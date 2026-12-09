@@ -37,7 +37,6 @@ from tests.contracts.platform.fakes import (
     FakeApprovals,
     FakeAudit,
     FakeBilling,
-    FakeGuardrails,
     FakeIdempotency,
     FakeLimitHistory,
     FakeSso,
@@ -90,7 +89,6 @@ class FakeWorld:
         self.assistants_per_tenant = 20
         self.jobs: list = []                     # kuyruğa giren işler (Jobs portu, H17)
         self.jobs_fail = False
-        self.guardrails: dict[UUID, tuple] = {}            # tenant_id → (ayarlar, applied_at)
         self.guardrail_rules_per_tenant = 30
         self.embeds: dict[tuple[UUID, UUID], object] = {}     # (tenant_id, asistan) → EmbedSettings
         # operatör şablonları (SK): (belge, sürüm, yayım zamanı, hedef kurumlar; None = herkes)
@@ -165,7 +163,7 @@ class FakeWorld:
         snapshot = (dict(self.tenants), {k: dict(v) for k, v in self.users.items()},
                     dict(self.requested_by), list(self.audit), dict(self.team_ids),
                     dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl),
-                    dict(self.assistants), dict(self.guardrails), dict(self.embeds), dict(self.mcp),
+                    dict(self.assistants), dict(self.embeds), dict(self.mcp),
                     dict(self.eval_cases), dict(self.eval_runs), dict(self.eval_results),
                     {k: {**v, "messages": list(v["messages"])} for k, v in self.conversations.items()},
                     dict(self.sso), list(self.jobs))
@@ -179,7 +177,7 @@ class FakeWorld:
             self.guard.profiles, self.guard.floors = guard
             (self.tenants, self.users, self.requested_by, self.audit, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
-             self.guardrails, self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results,
+             self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results,
              self.conversations, self.sso, self.jobs) = snapshot
             raise
 
@@ -199,7 +197,6 @@ class _FakeUoW:
         self.group_references = (FakeAssistantGroupRefs(world, tenant_id), FakeCollectionGroupRefs(world, tenant_id),
                                  FakeConnectionGroupRefs(world, tenant_id))
         self.voices = FakeVoiceAccess(world, tenant_id)
-        self.guardrails = FakeGuardrails(world, tenant_id)
         self.guard_profiles, self.guard_floor = FakeProfiles(world.guard, tenant_id), FakeFloor(world.guard, tenant_id)
         self.embeds = FakeEmbeds(world, tenant_id)
         self.catalog_templates = FakeCatalogTemplates(world, tenant_id)

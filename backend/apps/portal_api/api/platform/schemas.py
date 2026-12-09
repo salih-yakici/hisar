@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from apps.portal_api.api.schemas import GuardrailAction, OutModel
+from apps.portal_api.api.schemas import OutModel
 from apps.shared.api.schemas import SsoConfigOut
 from hisar_core.identity import Role
 from modules.platform.contract import (
@@ -131,71 +131,6 @@ class ApiKeyCreateIn(BaseModel):
     name: str = Field(min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$")
     max_budget: float | None = Field(default=None, ge=0, le=1_000_000)
     rpm_limit: int | None = Field(default=None, ge=1, le=100_000)
-
-
-class GuardrailEntityRuleIn(BaseModel):
-    enabled: bool
-    action: GuardrailAction
-
-
-class GuardrailCustomRuleIO(OutModel):
-    kind: Literal["keyword", "pattern"]
-    label: str = Field(min_length=1, max_length=40)
-    value: str = Field(min_length=1, max_length=120)
-    action: GuardrailAction
-
-
-class GuardrailsIn(BaseModel):
-    enabled: bool
-    scan_output: bool = False
-    scan_documents: bool = True
-    entities: dict[str, GuardrailEntityRuleIn] = Field(default_factory=dict[str, GuardrailEntityRuleIn], max_length=50)
-    custom: list[GuardrailCustomRuleIO] = Field(default_factory=list[GuardrailCustomRuleIO],
-                                                max_length=200)   # sınır serviste
-
-
-class GuardrailEntityOut(OutModel):
-    slug: str
-    name: str
-    label: str
-    description: str
-    default_enabled: bool
-    enabled: bool
-    action: GuardrailAction
-
-
-class GuardrailPackOut(OutModel):
-    name: str
-    version: int
-    description: str
-
-
-class GuardrailsOut(OutModel):
-    enabled: bool
-    scan_output: bool
-    scan_documents: bool
-    entities: list[GuardrailEntityOut]
-    custom: list[GuardrailCustomRuleIO]
-    pack: GuardrailPackOut
-    applied_at: datetime | None
-    max_rules: int
-
-
-class GuardrailPreviewIn(BaseModel):
-    settings: GuardrailsIn
-    text: str = Field(min_length=1, max_length=4000)
-
-
-class GuardrailFindingOut(OutModel):
-    label: str
-    count: int
-    action: GuardrailAction
-
-
-class GuardrailPreviewOut(OutModel):
-    text: str
-    blocked_by: str | None
-    findings: list[GuardrailFindingOut]
 
 
 class SsoServiceProviderOut(OutModel):

@@ -34,7 +34,6 @@ from modules.marketplace.contract import MarketplaceTablesFor
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_billing import PgBillingRepository
-from modules.platform.adapters.pg_guardrails import PgGuardrailRepository
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limit_history import PgLimitHistory
 from modules.platform.adapters.pg_sso import PgSsoRepository
@@ -96,7 +95,6 @@ class PgTenantUnitOfWork:
         studio_tables = studio(session, tenant_id)
         self.assistants, self.embeds = studio_tables.assistants, studio_tables.embeds
         self.catalog_templates = studio_tables.catalog_templates        # operatör şablonları (SK)
-        self.guardrails = PgGuardrailRepository(session, tenant_id)
         # guard tabloları guard sözleşmesinden (KS): profiller, taban, etkinlik; profili kullanan asistan sayısı
         # studio'nun dar okumasıyla aynı işlemde (`GuardUnit`)
         self._guard: PgGuardTables | None = guard(session, tenant_id) if guard is not None else None

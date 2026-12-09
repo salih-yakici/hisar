@@ -116,18 +116,29 @@ def test_every_path_the_portal_adapters_use_is_known():
     from pathlib import Path
     root = Path(__file__).resolve().parents[3]
     files = ["modules/platform/adapters/litellm_admin.py", "modules/connections/adapters/litellm_mcp.py",
-             "modules/platform/adapters/litellm_guardrails.py", "modules/platform/adapters/litellm_usage.py",
+             "modules/platform/adapters/litellm_usage.py",
              "modules/inference/adapters/litellm_models.py"]
     text = "\n".join((root / f).read_text(encoding="utf-8") for f in files)
     paths = set(_re.findall(r'f?"(/(?:key|team|model|v1|v2|policies|guardrails|tag)[a-z0-9_{}./\'\[\]-]*)"', text))
-    known = {"/guardrails/apply_guardrail", "/key/generate", "/key/update", "/key/delete", "/key/block",
+    known = {"/key/generate", "/key/update", "/key/delete", "/key/block",
              "/key/unblock", "/team/new", "/team/update", "/team/block", "/team/unblock", "/model/new",
              "/model/delete", "/model/{model_id}/update", "/v1/mcp/server", "/v1/mcp/server/{server_id}",
-             "/v1/mcp/server/{server_id}/oauth-user-credential", "/guardrails", "/guardrails/{found['guardrail_id']}",
-             "/guardrails/{g['guardrail_id']}", "/policies", "/policies/name/{name}/all-versions",
-             "/policies/attachments", "/policies/attachments/{a['attachment_id']}"}
+             "/v1/mcp/server/{server_id}/oauth-user-credential"}
     from modules.platform.domain.litellm_gate import READ
     assert paths <= known | READ, sorted(paths - known - READ)
+
+
+@pytest.mark.parametrize("method, path", [
+    ("POST", "/guardrails"), ("PUT", "/guardrails/g1"), ("DELETE", "/guardrails/g1"),
+    ("POST", "/guardrails/apply_guardrail"), ("POST", "/policies"), ("DELETE", "/policies/name/p/all-versions"),
+    ("POST", "/policies/attachments"), ("DELETE", "/policies/attachments/a1"),
+    ("GET", "/policies/list"), ("GET", "/policies/attachments/list"), ("GET", "/v2/guardrails/list"),
+])
+def test_portal_cannot_write_guardrails_or_policies(method, path):
+    """KS adım 21: kurum koruyucuları kalktı; portal koruyucu ve politika yazamaz, listeleyemez (eski kaynakların
+    temizliği ops CLI'de ana anahtarla, `make guardrails-sync`)."""
+    with pytest.raises(DeniedError):
+        check(method, path, {"guardrail": {"guardrail_name": "hisar-x"}, "policy_name": "hisar-x"}, RULES)
 
 
 # KS adım 9a — yönetim geçidi kuralı: korumadan çıkış alanları ve `models` yalnızca guard-service çağıranında, yalnızca

@@ -807,29 +807,15 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
   Koşuda bağlı sisteme gidilmez: kayıtlı yanıt, yoksa "kayıtlı yanıt yok". Sonuçta `steps[]`, `tools_ok`,
   `behavior_ok`, `budget_ok`, `step_count`, `notes[]`, `tokens`; koşuda `target`, `version`.
 
-### Koruma kuralları (1.10.6, ADR-019)
-
-```
-GET  /guardrails                 → {enabled, scan_output, scan_documents, entities: [{slug, name, label, description,
-                                    default_enabled, enabled, action}], custom: [{kind, label, value, action}],
-                                    pack: {name, version, description}, applied_at, max_rules}
-PUT  /guardrails  {enabled, scan_output?, scan_documents?, entities{slug: {enabled, action}}, custom[]}  (admin)
-POST /guardrails/preview {settings, text ≤ 4000}  (admin) → {text, blocked_by, findings: [{label, count, action}]}
-```
-
-- Herkes görür (şeffaflık), owner/admin değiştirir ve önizler. Hiç kaydedilmemişse paket varsayılanları, kapalı.
-- `action`: `MASK` (etiketle değiştir: `[TCKN_REDACTED]`, kelimede `[KEYWORD_REDACTED]`) ya da `BLOCK` (istek
-  reddedilir; agent-service `content_blocked` 400). Kural kurum genelinde: tüm asistanlar, API, portal sohbeti.
-- `custom.kind`: `keyword` (2–80, `*` yok, büyük/küçük harf duyarsız) veya `pattern` (3–40, en az bir `#` rakam /
-  `?` harf). Ham regex kabul edilmez. Etiket 2–24. Sınır `guardrail_rules_per_tenant` (`guardrail_rule_limit_reached`).
-- Kaydetme LiteLLM'e uygulanamazsa `guardrail_unavailable` (502) ve hiçbir şey yazılmaz; takım doğrulanamazsa
-  `guardrail_conflict` (409). Koruyucu geçidin belleğine yüklenmediyse (geri çağrı sınırı dolu) `guardrail_not_loaded`
-  (502) ve hiçbir şey yazılmaz (KR). Kapatılan koruyucu geçitten silinir. Önizleme metni saklanmaz; kural değerleri denetim kaydına yazılmaz.
-
 ### Koruma (KS, ADR-104)
 
-Profiller, kurum tabanı, Dene, etkinlik ve durum. Eski `GET` / `PUT /guardrails` ve `/guardrails/preview` KS adım 21'de
-kalkar (yukarıdaki bölüm).
+Profiller, kurum tabanı, Dene, etkinlik ve durum.
+
+**Değişiklik notu (KS adım 21):** kurum başına tek ayarlı eski uçlar `GET` / `PUT /guardrails` ve
+`POST /guardrails/preview` (1.10.6, ADR-019) ile hata kodları `guardrail_unavailable`, `guardrail_not_loaded` ve
+`guardrail_conflict` kalktı; yerlerini aşağıdaki profil, taban ve Dene uçları aldı (eski ayar göç 0115'le kurumun
+varsayılan profiline taşındı). Kurum koruyucusu artık model geçidine yazılmaz; `guardrail_rule_limit_reached` aynen
+(profil ve taban başına).
 
 ```
 GET    /guardrails/profiles                        → [Profile]   (varsayılan profil ilk okumada kurulur)
@@ -859,6 +845,9 @@ rules   = {input: {Category: RuleAction}, output: {…}, entities: {slug: {enabl
 
 - İzinler: görme `platform.guardrails.view`; profil ve Dene `platform.guardrails.manage`; taban yazma
   `platform.guardrails.floor` (yalnızca kurum sahibi; `manage` yetmez, 403).
+- Özel kural (`custom`): `keyword` (2–80 karakter, `*` yok, büyük / küçük harf duyarsız) ya da `pattern` (3–40, en az
+  bir `#` rakam / `?` harf); ham regex kabul edilmez; etiket 2–24. Maske etiketi `[TCKN_REDACTED]`, kelimede
+  `[KEYWORD_REDACTED]`; engelde istek reddedilir (agent-service `content_blocked` 400).
 - Değer kümeleri: `Category` (`prompt_attack`, `insult`, `hate`, `threat`, `self_harm`, `sexual`,
   `special_category`), `RuleAction` (`off`, `flag`, `block`), `Mode`, `Side`, `Verdict`, `Outcome`, `FindingKind`,
   `Source`; küme dışı değer, bilinmeyen paket varlığı, ham regex ve kötü konu kimliği `validation_error` (422).
@@ -1474,9 +1463,6 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `key_name_taken` | 409 | Bu kiracıda aynı adlı anahtar var |
 | `key_limit_reached` | 409 | Kiracının toplam anahtar sınırı (`keys_per_tenant`) dolu |
 | `guardrail_rule_limit_reached` | 409 | Kurumun koruma kuralı sınırı dolu |
-| `guardrail_unavailable` | 502 | Koruma kuralları LiteLLM'e uygulanamadı (kaydedilmedi) |
-| `guardrail_not_loaded` | 502 | Koruyucu LiteLLM'e yazıldı ama belleğe yüklenmedi; istek korumasız geçerdi (kaydedilmedi; KR) |
-| `guardrail_conflict` | 409 | Kurum takımı LiteLLM'de doğrulanamadı (ad tek değil / başka kiracının) |
 | `guard_profile_not_found` | 404 | Koruma profili yok ya da başka kurumun (KS) |
 | `guard_profile_name_taken` | 409 | Kurumda aynı adlı koruma profili var (büyük / küçük harf duyarsız) |
 | `guard_profile_limit_reached` | 409 | Kurumun koruma profili sınırı (`guard_profiles_per_tenant`) dolu |

@@ -55,7 +55,7 @@ def test_member_keeps_todays_member_routes():
     """Davranış: üyenin bugün kullandığı her uç sistem üye rolünün izinleriyle açık; kapanan yalnızca TL kararı."""
     member = permissions_for_role("member")
     closed = {k for k, v in ACCESS.items() if not {p.value for p in v} <= member}
-    assert {"GET /users", "PATCH /users/{user_id}", "GET /api-keys", "GET /guardrails"} <= closed
+    assert {"GET /users", "PATCH /users/{user_id}", "GET /api-keys", "GET /guardrails/profiles"} <= closed
     for key in ("POST /chat/stream", "GET /assistants", "POST /tasks", "POST /voice/speech", "GET /memory",
                 "POST /mcp/oauth/start", "GET /collections", "GET /models"):
         assert key not in closed, key

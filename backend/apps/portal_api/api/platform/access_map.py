@@ -119,9 +119,6 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     # /files
     "GET /files/{file_id}": (Perm.CHAT_USE,),
     # /guardrails
-    "GET /guardrails": (Perm.GUARDRAILS_VIEW,),
-    "PUT /guardrails": (Perm.GUARDRAILS_MANAGE,),
-    "POST /guardrails/preview": (Perm.GUARDRAILS_MANAGE,),
     "GET /guardrails/activity": (Perm.GUARDRAILS_VIEW,),
     "POST /guardrails/check": (Perm.GUARDRAILS_MANAGE,),
     "GET /guardrails/floor": (Perm.GUARDRAILS_VIEW,),

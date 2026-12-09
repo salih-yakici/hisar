@@ -133,7 +133,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `subtasks_per_run` | tenant | 0 | Koşu başına alt görev; 0 = sınırsız; kurum Ayarlar › Görev ayarları'ndan koyar | **AM3 (ADR-083) — uygulanıyor** |
 | `run_token_budget` | tenant | 0 | Koşu başına toplam jeton; aşılınca yeni alt görev yok; 0 = sınırsız | **AM3 (ADR-083) — uygulanıyor** |
 | `subtask_output_chars` | tenant | 6000 | Alt görev sonucunun orkestratöre giden kısmı | **AM3 (ADR-083) — uygulanıyor** |
-| `guardrail_rules_per_tenant` | tenant | 30 | Koruma profili (ve kurum tabanı) başına özel kural (KS'den önce kurum başına); portal-api `PUT /guardrails` ve guard profil / taban kaydı (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor; KS: profil başına** |
+| `guardrail_rules_per_tenant` | tenant | 30 | Koruma profili (ve kurum tabanı) başına özel kural (KS'den önce kurum başına); guard profil / taban kaydı (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor; KS: profil başına** |
 | `guard_profiles_per_tenant` | tenant | 20 | Kurumun koruma profilleri (varsayılan profil dahil; `guard_profile_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |
 | `guard_topics_per_profile` | tenant | 10 | Koruma profili (ve kurum tabanı) başına yasak konu (`guard_topic_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |
 | `guard_check_max_chars` | tenant | 20000 | Dene ve dış koruma API'sinde denetlenen metnin en çok karakteri (`guard_text_too_long`, 422). Önerilen varsayılan | **KS — guard alanı** |

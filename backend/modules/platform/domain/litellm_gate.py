@@ -34,21 +34,17 @@ JUDGE_METADATA_FIELDS = frozenset({"tenant_id", "purpose", "user_groups", *OPT_O
 
 READ = {
     "/team/list", "/team/info", "/key/list", "/key/info", "/v2/model/info", "/team/daily/activity",
-    "/tag/daily/activity", "/policies/list", "/policies/attachments/list", "/v2/guardrails/list",
+    "/tag/daily/activity",
 }
 # Bağlantı açma saga'sı (DZ3 A3): kayıt 400 dönerse sunucunun varlığı sorulur (yalnızca kimlikle okuma)
 READ_PATTERNS = [re.compile(r"^/v1/mcp/server/[^/]+$")]
-# Gövdesi serbest yazma işlemleri (MCP sunucu kaydı, koruma kuralı): içerik portalın işi, yetki yükseltmez
+# Gövdesi serbest yazma işlemleri (MCP sunucu kaydı): içerik portalın işi, yetki yükseltmez. Koruyucu ve politika
+# yazması yok (KS adım 21): kurum koruyucuları kalktı, eski kaynakların temizliği ops CLI'de ana anahtarla
 FREE_WRITES = [
     ("POST", re.compile(r"^/v1/mcp/server$")), ("PUT", re.compile(r"^/v1/mcp/server$")),
     ("DELETE", re.compile(r"^/v1/mcp/server/[^/]+$")),
     ("POST", re.compile(r"^/v1/mcp/server/[^/]+/oauth-user-credential$")),
     ("DELETE", re.compile(r"^/v1/mcp/server/[^/]+/oauth-user-credential$")),
-    ("POST", re.compile(r"^/guardrails$")), ("POST", re.compile(r"^/guardrails/apply_guardrail$")),
-    ("PUT", re.compile(r"^/guardrails/[^/]+$")),
-    ("DELETE", re.compile(r"^/guardrails/[^/]+$")),
-    ("POST", re.compile(r"^/policies$")), ("DELETE", re.compile(r"^/policies/name/[^/]+/all-versions$")),
-    ("POST", re.compile(r"^/policies/attachments$")), ("DELETE", re.compile(r"^/policies/attachments/[^/]+$")),
     ("POST", re.compile(r"^/model/delete$")),
 ]
 

@@ -310,10 +310,11 @@ CREATE TABLE tenant_guardrails (
 );  -- RLS: tenant_id = app.tenant_id (göç 0012)
 ```
 
-Doğruluk kaynağı bu tablo; LiteLLM'deki koruyucu + politika her kaydetmede buradan üretilir.
+KS'ye kadar doğruluk kaynağı bu tabloydu; LiteLLM'deki kurum koruyucusu + politika her kaydetmede buradan üretilirdi.
 
-**KS geçişi (ADR-104):** göç 0115 her satırı guard modülünün varsayılan profiline kopyalar (aşağıda). KS bitince
-(adım 21) bu tablo **okunmuyor**; §7.9 gereği KS sonrası ayrı göçle silinecek.
+**KS geçişi (ADR-104):** göç 0115 her satırı guard modülünün varsayılan profiline kopyalar (aşağıda). KS adım 21'den
+beri bu tabloyu **okuyan ya da yazan kod yok** (eski uçlar, uzlaştırıcı ve kurum koruyucuları kalktı); §7.9 gereği KS
+sonrası ayrı göçle silinecek.
 
 ## guard modülü — Koruma Servisi (göç 0115, KS, ADR-104)
 

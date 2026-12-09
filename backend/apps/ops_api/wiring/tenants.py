@@ -1,4 +1,5 @@
-"""Kurum, geçit ve MCP komutlarının bağlaması: onay kuyruğu, takım hız sınırı eşitlemesi, LiteLLM yönetim istemcisi."""
+"""Kurum, geçit ve MCP komutlarının bağlaması: onay kuyruğu, takım hız sınırı eşitlemesi, LiteLLM yönetim istemcisi,
+eski kurum koruyucularının temizliği."""
 import uuid
 
 import httpx
@@ -7,11 +8,16 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from apps.ops_api.config import OpsSettings, get_operator_settings
 from apps.ops_api.dependencies import build_mcp, build_provisioning
 from apps.shared.wiring.jobs import build_model_reconciler
+from hisar_core import durable
 from modules.connections.adapters.pg_review_queue import PgOpsMcpQueue
 from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
+from modules.platform.adapters.litellm_guardrail_cleanup import LiteLLMCleanupCounts, LiteLLMGuardrailCleanup
 from modules.platform.adapters.pg_ops import PgOpsDirectory
 from modules.platform.contract import TenantStatus
+
+# Koddan kalkan zamanlamalar: `apply_schedules` yalnızca koddakini yazar, kalkanı sistem veritabanından silmez
+RETIRED_SCHEDULES = ("platform.reconcile_guardrails",)      # KS adım 21: kurum koruyucu uzlaştırıcısı (KR)
 
 
 def gateway_admin(http: httpx.AsyncClient, s: OpsSettings) -> LiteLLMAdmin:
@@ -48,3 +54,16 @@ async def sync_team_limits(http: httpx.AsyncClient, app_engine: AsyncEngine, ro_
         if r["status"] in (TenantStatus.ACTIVE.value, TenantStatus.SUSPENDED.value)]
     svc = build_provisioning(http, app_engine)
     return len([i for i in ids if await svc.sync_team_limits(i)])
+
+
+async def cleanup_guardrails(http: httpx.AsyncClient, s: OpsSettings) -> LiteLLMCleanupCounts:
+    """`make guardrails-sync` (KS adım 21, tek seferlik, yeniden uygulanabilir): eski kurum koruyucuları, politikaları
+    ve bağları LiteLLM'den ana anahtarla; kalkan uzlaştırıcının DBOS zamanlaması sistem veritabanından."""
+    done = await LiteLLMGuardrailCleanup(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "").run()
+    client = durable.make_client()
+    try:
+        for name in RETIRED_SCHEDULES:
+            await client.delete_schedule_async(name)          # yoksa işlem yok
+    finally:
+        client.destroy()
+    return done

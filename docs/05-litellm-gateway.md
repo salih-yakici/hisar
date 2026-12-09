@@ -66,7 +66,6 @@ vLLM'in kimlik doğrulaması yoktur; `api_key: dummy` yazılır. Koruma ağ katm
 
 | Koruyucu | Kapsam | Nerede |
 |---|---|---|
-| Kurum içerik filtresi + sağlama (ADR-019, ADR-025 › 1) | Kurumun seçtiği desen, kelime, TCKN / IBAN sağlaması | Kurum başına `hisar-<kurum>` (+`-sagla`), politika takım adına bağlı; uzlaştırıcı (KR). Eski yol: adım 21'de kalkar, yerini Koruma Servisi profilleri alır |
 | `hisar-koruma` (KS, ADR-104) | Kural katmanı (maske, engel; istek ve cevap) ve cevabın anlam denetimi | Ortak, `default_on`, `pre_call` + `post_call`, akışta `incremental_diff` ve her parça (`streaming_sampling_rate: 1`); karar guard-service'te (`config.{ollama,vllm}.yaml` › `guardrails`) |
 | `hisar-koruma-anlam` (KS, ADR-104) | Girdinin anlam denetimi (son kullanıcı iletisi, yargıç) | Ortak, `default_on`, `during_call` (asıl çağrıyla paralel), `stage: semantic` |
 
@@ -78,7 +77,11 @@ korumadan çıkış (`opted_out_global_guardrails`) yalnızca genel koruyucuda �
 yargıç anahtarında bulunur (9a). **Açık hata (K3):** `unreachable_fallback: fail_open`, `fail_on_error: false` —
 servis erişilemezse ya da hata dönerse istek koruyucusuz geçer, LiteLLM CRITICAL "Generic Guardrail API error
 (fail-open)" satırı yazar (`GuardServiceUnreachable`). Eski süreç içi anlamsal koruyucu (`hisar-anlamsal`,
-`hisar_guard.py`, AK) kalktı; koruma yargıcı artık operatörün seçtiği açık müşteri modeli (aşağıda).
+`hisar_guard.py`, AK) kalktı; koruma yargıcı artık operatörün seçtiği açık müşteri modeli (aşağıda). Kurum başına
+koruyucular (`hisar-<kurum>`, `-sagla`; ADR-019, KR) ve uzlaştırıcıları da KS adım 21'de kalktı: kurumun desen, kelime
+ve sağlama kuralları Koruma Servisi profillerinde. Geçitte kalan eski koruyucu, politika ve bağları `make
+guardrails-sync` (ops CLI, ana anahtarla; tek seferlik, yeniden uygulanabilir) siler; `litellm-admin` portala koruyucu
+ve politika yazması ya da listelemesi vermez.
 
 **Koruma belirteci ve izler:** LiteLLM gelen başlıkları istek üst verisinde tutar (`metadata.headers`,
 `proxy_server_request.headers`; yalnızca kimlik başlıklarını gizler). Langfuse'a giden OTEL izi standart günlük üst
@@ -254,7 +257,7 @@ kurumun yargıç anahtarıdır ve yalnızca guard-service'in kendi geçit belirt
 - `models` tam bir öğe, katalogdaki müşteri modeli; başka alan (bütçe, kullanıcı, MCP izni, rota) yok.
 
 guard-service başka işlem yapamaz: yalnızca `POST /key/generate` (yukarıdaki biçim) ve `POST /key/delete {keys}`.
-Okuma, takım, model, koruma kuralı / politika (serbest yazmalar), MCP sunucu kaydı ve MCP protokol yolu 403
+Okuma, takım, model, MCP sunucu kaydı (serbest yazmalar) ve MCP protokol yolu 403
 `forbidden`. Ret logu `litellm_admin.denied` çağıran adıyla, gövdesiz.
 
 ## Fiyat ve kota modeli (ADR-030)

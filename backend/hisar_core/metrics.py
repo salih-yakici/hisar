@@ -137,15 +137,6 @@ def observe_dangling(counts: dict[str, int]) -> None:
         DANGLING_REFERENCES.labels(reference).set(n)
 
 
-# KR: kayıtlı ve etkin koruması geçidin belleğinde yüklü olmayan kurum sayısı (istekleri korumasız geçer); beklenen 0.
-GUARDRAILS_NOT_LOADED = Gauge("hisar_guardrails_not_loaded",
-                              "Koruması model geçidinde yüklenmeyen kurum (uzlaştırıcı, KR)")
-
-
-def observe_guardrails(not_loaded: int) -> None:
-    GUARDRAILS_NOT_LOADED.set(not_loaded)
-
-
 def route_template(request: Request) -> str:
     route = request.scope.get("route")
     return getattr(route, "path", None) or "unmatched"   # eşleşmeyen yol etiketi patlatmasın

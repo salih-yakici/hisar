@@ -24,7 +24,6 @@ from hisar_core.org_token import OrgToken
 from hisar_core.processes import PORTAL_APP
 from hisar_core.ratelimit import PER_MINUTE, RateBucket
 from hisar_core.resource_access import effective_groups
-from modules.platform.contract.guardrails import GuardrailSettings
 
 
 class TenantLimits(Protocol):
@@ -41,15 +40,6 @@ class TenantTimezones(Protocol):
 
     async def timezone(self, tenant_id: UUID) -> str:
         """IANA adı; kurum ayarlamamışsa kurulum varsayılanı."""
-        ...
-
-
-class TenantGuardrailSettings(Protocol):
-    """Kurumun koruma kuralı ayarı, kurum işlemi dışından (ADR-100, GS 1b): görüşme sonucunun metin alanlarını kurumun
-    kurallarıyla maskelemek için (voice-worker). Yalnızca okuma."""
-
-    async def settings(self, tenant_id: UUID) -> GuardrailSettings | None:
-        """Kurumun kayıtlı ayarı; kurum hiç ayarlamamışsa None (çağıran paketin varsayılanını kullanır)."""
         ...
 
 

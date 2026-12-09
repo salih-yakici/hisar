@@ -18,7 +18,7 @@ from apps.portal_api.api.harness import actions, files, memory, tasks, webhooks
 from apps.portal_api.api.inference import models
 from apps.portal_api.api.knowledge import collections, documents
 from apps.portal_api.api.marketplace import marketplace
-from apps.portal_api.api.platform import api_keys, auth, change_requests, guardrails, signup, sso, tenants, users
+from apps.portal_api.api.platform import api_keys, auth, change_requests, signup, sso, tenants, users
 from apps.portal_api.api.platform import groups as tenant_groups
 from apps.portal_api.api.platform import roles as tenant_roles
 from apps.portal_api.api.platform.security import require_csrf
@@ -94,7 +94,7 @@ ROUTERS = (
     assistant_dependencies.router,                # /assistants/{id} kalıbından önce
     assistants.router, lifecycle.router, template_export.router, template_updates.router, conversations.router,
     general_chat.router, evaluations.router, usage.router, overview.router, playground.router, models.router,
-    guardrails.router, guard_profiles.router, guard_floor.router, guard_check.router, guard_activity.router,
+    guard_profiles.router, guard_floor.router, guard_check.router, guard_activity.router,
     guard_status.router, embed.router, mcp.router, webhooks.router,
     tasks.router,                                 # otonom görevler (OT O1)
     actions.router,                               # asistan işlemine dört göz (KK-B)

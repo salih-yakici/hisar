@@ -18,7 +18,6 @@ from tests.contracts.knowledge.fakes import FakeIngestQueue, FakeObjectStore, Fa
 from tests.contracts.platform.fakes import (
     FakeApiKeyGateway,
     FakeChatKeyStore,
-    FakeGuardrailGateway,
     FakeIdentityUsers,
     FakeIdP,
     FakeLoginStateStore,
@@ -105,11 +104,6 @@ def usage():
 
 
 @pytest.fixture
-def guardrail_gw():
-    return FakeGuardrailGateway()
-
-
-@pytest.fixture
 def embed_sessions():
     return FakeEmbedSessionStore()
 
@@ -190,7 +184,7 @@ def sandbox_domains(sandbox_store, world):
 
 @pytest.fixture
 async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage,
-                 guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt, sandbox_files,
+                 embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt, sandbox_files,
                  webhook_queue, api_bridge, marketplace, sandbox_domains, job_results):
     app = create_app()
     login_states = FakeLoginStateStore()
@@ -212,7 +206,6 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_chat_key_store: lambda: chat_keys,
         deps.get_usage_source: lambda: usage,
         deps.get_service_probe: lambda: FakeServiceProbe(),
-        deps.get_guardrail_gateway: lambda: guardrail_gw,
         deps.get_embed_session_store: lambda: embed_sessions,
         deps.get_mcp_gateway: lambda: mcp_gw,
         deps.get_host_resolver: lambda: resolver,

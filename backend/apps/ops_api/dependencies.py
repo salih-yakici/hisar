@@ -21,7 +21,6 @@ from apps.ops_api.views.health import OpsHealthService
 from apps.shared.views.assistant_health import HealthThresholds
 from apps.shared.views.assistant_health_service import AssistantHealthService
 from apps.shared.wiring.catalog import usage_model_label
-from apps.shared.wiring.jobs import build_guardrail_reconciler
 from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.config import required
@@ -38,7 +37,6 @@ from modules.connections.services.mcp_service import McpService
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.conversations.contract import WORKFLOW_CLASSES as CONVERSATIONS_WORKFLOWS
 from modules.evaluation.contract import WORKFLOW_CLASSES as EVALUATION_WORKFLOWS
-from modules.guard.adapters.pack import load_pack
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.harness.adapters.redis_gate import RedisGateProbe
 from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
@@ -64,7 +62,6 @@ from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.adapters.redis_sessions import RedisLoginStateStore, RedisSessionStore
 from modules.platform.adapters.system_resolver import SystemResolver
 from modules.platform.contract import WORKFLOW_CLASSES as PLATFORM_WORKFLOWS
-from modules.platform.services.guardrail_reconciler import GuardrailReconciler
 from modules.platform.services.login import LoginService, SingleRealm
 from modules.platform.services.login_policies import OperatorOnly
 from modules.platform.services.ops_console import OpsConsoleService
@@ -187,13 +184,6 @@ def _tenant_scope(app_engine: AsyncEngine) -> tuple[async_sessionmaker[AsyncSess
                                    approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
                                    knowledge=PgKnowledgeTables, connections=PgConnectionsTables,
                                    studio=PgStudioTables, conversations=PgConversationsTables)
-
-
-def build_guardrail_sync(http: httpx.AsyncClient, app_engine: AsyncEngine) -> GuardrailReconciler:
-    """`make guardrails-sync`: zamanlanmış koruma uzlaştırıcısıyla aynı iş (KR)."""
-    sessions, scope = _tenant_scope(app_engine)
-    pack = load_pack(get_ops_settings().catalog_dir / "guardrails" / "kvkk.yaml")
-    return build_guardrail_reconciler(http, sessions, scope, pack, get_ops_settings())
 
 
 def build_package_publisher(ops_engine: AsyncEngine) -> PackagePublisher:

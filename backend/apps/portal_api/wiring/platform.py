@@ -9,7 +9,6 @@ from fastapi import Depends, Request
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
     get_api_key_gateway,
-    get_guardrail_gateway,
     get_host_resolver,
     get_rate_limiter,
     get_scope,
@@ -44,7 +43,6 @@ from modules.platform.contract import ChangeRequest
 from modules.platform.domain.session import SessionData
 from modules.platform.ports import (
     ApiKeyGateway,
-    GuardrailGateway,
     HostResolver,
     IdentityProviders,
     LoginStateStore,
@@ -60,7 +58,6 @@ from modules.platform.services.access_history import AccessHistoryService
 from modules.platform.services.api_keys import ApiKeysService
 from modules.platform.services.change_requests import Applier, ChangeRequestsService
 from modules.platform.services.groups import GroupsService
-from modules.platform.services.guardrails import GuardrailsService
 from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import TenantMembership
 from modules.platform.services.me import MeService
@@ -246,11 +243,6 @@ def get_api_keys_service(
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> ApiKeysService:
     return ApiKeysService(scope, gateway, limiter)
-
-
-def get_guardrails_service(request: Request, scope: PgTenantScope = Depends(get_scope),
-                           gateway: GuardrailGateway = Depends(get_guardrail_gateway)) -> GuardrailsService:
-    return GuardrailsService(scope, gateway, request.app.state.guardrail_pack)
 
 
 def storage_masker(pack: Pack | None) -> StorageUnitMasker | None:

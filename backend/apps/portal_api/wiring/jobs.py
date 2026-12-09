@@ -3,7 +3,7 @@ Altyapı sağlayıcıları `apps/portal_api/dependencies.py`'de."""
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.views.integrity_service import DanglingReferences
 from apps.portal_api.wiring.connections import catalog_refresher
-from apps.shared.wiring.jobs import build_guardrail_reconciler, build_model_reconciler
+from apps.shared.wiring.jobs import build_model_reconciler
 from apps.shared.wiring.transaction import AppState, tenant_scope
 from hisar_core.durable import DbosRetention
 from hisar_core.jobs import Schedule
@@ -21,7 +21,7 @@ from modules.studio.contract import WORKFLOW_CLASSES as STUDIO_WORKFLOWS
 from modules.voice.contract import WORKFLOW_CLASSES as VOICE_WORKFLOWS
 
 # Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096; eksiksizliği tests/test_workflow_wiring.py ölçer).
-# Uzlaştırıcıların kurulumu ops-api ile ortak (apps.shared.wiring.jobs).
+# Model uzlaştırıcısının kurulumu ops-api ile ortak (apps.shared.wiring.jobs).
 WORKFLOW_CLASSES = {**CONNECTIONS_WORKFLOWS, **CONVERSATIONS_WORKFLOWS, **EVALUATION_WORKFLOWS, **HARNESS_WORKFLOWS,
                     **KNOWLEDGE_WORKFLOWS, **PLATFORM_WORKFLOWS, **STUDIO_WORKFLOWS, **VOICE_WORKFLOWS}
 
@@ -38,7 +38,5 @@ def build_schedules(state: AppState) -> list[Schedule]:
             Schedule("connections.refresh_tools", "23 * * * *", catalog_refresher(state)),
             Schedule("inference.reconcile_models", "*/5 * * * *",
                      build_model_reconciler(state.http, state.engine, s).run),
-            Schedule("harness.task_digest", "0 6 * * 1", TaskDigest(directory, scope).run),   # OT O4: pazartesi
-            Schedule("platform.reconcile_guardrails", "*/10 * * * *",
-                     build_guardrail_reconciler(state.http, state.sessions, scope, state.guardrail_pack, s).sync)]
+            Schedule("harness.task_digest", "0 6 * * 1", TaskDigest(directory, scope).run)]   # OT O4: pazartesi
 

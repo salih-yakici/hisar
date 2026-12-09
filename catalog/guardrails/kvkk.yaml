@@ -1,9 +1,10 @@
 # KVKK koruma paketi (ADR-019). Platform yönetir; kurum her birini açar/kapatır ve eylemini seçer.
 #
-# Desenler LiteLLM içerik filtresinde Python `re` ile, büyük/küçük harf duyarsız derlenir; maskeleme
-# etiketi `[{label}_REDACTED]` (LiteLLM varsayılanı). `checksum` alanı olan desen içerik filtresinde değil, sağlama
-# yapan ayrı bir `custom_code` koruyucusunda çalışır (ADR-025 › 1): sağlaması tutmayan sayı maskelenmez. Her desenin `examples.match` ve `examples.no_match` örnekleri testte koşar
-# (tests/modules/platform/test_guardrails_domain.py) — örnekler gerçek kişiye ait değildir.
+# Desenler Koruma Servisi'nin kural katmanında (KS, `modules.guard.contract.evaluate_rules`) Python `re` ile,
+# büyük/küçük harf duyarsız derlenir; maskeleme etiketi `[{label}_REDACTED]`. `checksum` alanı olan desen önce ve
+# yalnızca sağlaması tutunca uygulanır (ADR-025 › 1): sağlaması tutmayan sayı maskelenmez. Her desenin
+# `examples.match` ve `examples.no_match` örnekleri testte koşar (tests/modules/guard/test_rules.py) — örnekler
+# gerçek kişiye ait değildir.
 version: 1
 name: KVKK kişisel veri paketi
 description: >-
