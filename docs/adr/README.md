@@ -652,6 +652,10 @@ ANAYASA §16'da tetikleyiciyle (koruması açık 300 kurum, sunucuda > 100 ms, y
 `policies: []`, `x-litellm-disable-callbacks` başlığı ve `mock_response`: on yolun hepsinde iki koruyucu uygulandı,
 TCKN maskelendi (LiteLLM bu alanları gövdeden siliyor; başlık yalnızca ücretli sürüm + yönetici ayarıyla).
 
+**Ek (KS, 2026-12-09): Koruma Servisi (ADR-104).** Kurum başına LiteLLM koruyucusu, uzlaştırıcı ve
+`GuardrailsNotLoaded` kalktı; doğruluk kaynağı guard profilleri. Atlatma denemesi bulgusu (istekle kapatılamaz) aynen
+geçerli; korumadan çıkış yalnızca yöneticinin yazdığı yargıç anahtarı üst verisiyle (ADR-104 madde 8).
+
 ## ADR-020 — Asistanı müşteri uygulamasına gömme: sunucudan kısa ömürlü opak belirteç
 
 **Sorun.** Müşteri asistanı kendi İK/ERP sayfasına koymak istiyor (iframe / SDK). API anahtarı tarayıcıya
@@ -991,6 +995,14 @@ gerekiyor; anlamsal koruyucu (b') deneme süresince pasiftir (TL kararı 2026-12
   (geri açma ölçüm ister); açılana kadar bu ek geçerlidir.
 - Geri açma yolu: `qwen3guard-8b` `state = "active"` ve `guard` rolü; akış docs/15 › Yaşam döngüsü › Aç (GPU önce,
   sonra uygulamada `update.sh`).
+
+**Ek (KS, 2026-12-09): Koruma Servisi (ADR-104).**
+- Kabul ölçütü bu iş için TL kararıyla askıda (T1: "ölçemeden ilerleyelim ölçmek ile şu an uğraşmak istemiyorum");
+  dengeleyici: profilde izle kipi.
+- "Her isteği genel amaçlı büyük modele sormak" reddi kısmen kalktı: yargıç yalnızca etkin kategori / konu varken,
+  girdide kullanıcı mesajı başına, çıktıda cümle başına çağrılır.
+- `hisar-anlamsal` ve `hisar_guard.py` kalktı; Qwen3Guard'a dönüş yeni bağdaştırıcı ister (Q4 ekindeki geri açma yolu
+  bununla değişir).
 
 ---
 
@@ -5387,3 +5399,81 @@ eklenen Türkçe adlı dosya ancak `main` push'unda kırmızı verirdi (hat sonu
 `DOCS_TESTS` aynı değişiklikle güncellendi; eşitlik testi değişmedi. Aynı incelemeyle `test_ci_parts.py`, `ci.yml`
 backend matrix `part:` listesinin `sorted(PARTS)`'a eşit olduğunu da denetler (yeniden dengelemede parça sessizce
 düşmez).
+
+---
+
+## ADR-104 — Koruma Servisi: guard modülü, Generic Guardrail API, profil + taban, LLM yargıç (KS, 2026-12-09)
+
+**Durum:** kabul (TL 2026-12-09: plan sürüm 2 "Onaylı, denetmene gönder (Önerilen)"; K1 "Müşteri bunu açıp
+kapatabilsin asistan özelinde , her kurumun kendi hesabına yazılmalı . Bu şekilde planla"; K2 "Kayıtlı modeli adıyla
+seçer (Önerilen)"; K3 "Model düşerse çalışma devam edebilir . Sadece guard modelinin düştüğü uyarı olarak
+verilmeli"; sürüm 3 "Onaylı, denetmene gönder (Önerilen)"). Plan `docs/planlar/KS.md` sürüm 3; kararlar
+`docs/denetim/2026-12-09-tl-karar-KS-kapsam.md`; tasarım kapısı `docs/denetim/2026-12-09-ks-tasarim.md`,
+`docs/denetim/2026-12-09-ks-tasarim-2.md`.
+
+**Bağlam.** Koruma iki parçaydı: kurum başına iki LiteLLM koruyucusu (ADR-019, KR; `LITELLM_MAX_CALLBACKS`
+sınırı, uzlaştırıcı, `GuardrailsNotLoaded`) ve boştaki tek ortak anlamsal koruyucu (ADR-025 b', Q4). Asistan başına
+koruma, dış koruma API'si ve "metni dene"de anlamsal sonuç yoktu; "metni dene" LiteLLM içerik filtresinin Python
+taklidiydi (iki kopya kural motoru). TL: "Guardrails ayrı bir servis olmalı api olarakta", profiller, asistan
+özelinde profil, arayüzden seçilen değiştirilebilir model.
+
+**Karar.**
+1. Yeni modül **guard** (§2) ve süreç **guard-service** (`apps/guard_service`). Tablolar `guard_profiles`,
+   `guard_floors`, `guard_activity`, `guard_model_changes`. Sahip platform-engineer.
+2. Geçit: LiteLLM'in Generic Guardrail API'si (çekirdek, MIT), iki genel koruyucu (`default_on: true`):
+   `hisar-koruma` (`pre_call` + `post_call`, akışta `incremental_diff` + `stream_holdback_chars`: cümle cümle) ve
+   `hisar-koruma-anlam` (`during_call`, girdi anlamı). Kurum başına koruyucu, uzlaştırıcı ve `hisar-anlamsal` kalkar.
+3. Tek kural motoru (kendi kodumuz, §6 istisnası; §16 "Ortak koruyucu" satırının öngördüğü): belirlenimci kurallar
+   önce, uygulanan engelde yargıca gidilmez; sonra `Judge` portu arkasında LLM yargıç
+   (`inference.ChatGateway.complete_json`). Aynı motor geçitte, dış API'de (`/v1/guard/check`, OpenAI uyumlu
+   `/v1/moderations`) ve portaldaki Dene'de.
+4. Profil (girdi / çıktı kategori eylemleri, KVKK varlıkları, kelime / kalıp, yasak konular, ret cümlesi, izle /
+   uygula kipi; yeni profil izle ile başlar), kurum varsayılanı ve kapatılamaz taban (kural başına
+   `max(taban, profil)`; taban her kipte uygulanır). Asistan tanımında profil ve "Anlamsal denetim" anahtarı; taban
+   anlamsal kategori zorluyorsa anahtar kapatılamaz.
+5. Koruma modeli operatör konsolundan, platform geneli, kayıtlı açık müşteri sohbet modelinden seçilir
+   (`guard_model_changes`, yalnızca ekleme: operatörün değişiklik kaydı); §7.5'e tek istisna.
+6. Maliyet (K1): yargıç çağrısı kurumun LiteLLM takımında üretilen kısa ömürlü, tek modelli `guard-judge`
+   anahtarıyla; harcama, bütçe ve hız sınırı kurumun. Döngü, yöneticinin yazdığı anahtar üst verisi
+   `opted_out_global_guardrails` ile kırılır. §7.6 değişmez.
+7. Erişilemezlik (K3): servis ya da yargıç modeli erişilemezse iki katman da açık-hata (`unreachable_fallback:
+   fail_open`, `fail_on_error: false`); uyarı: alarm (`GuardJudgeUnavailable`, `GuardServiceUnreachable`), Koruma
+   sayfası ve operatör kartında görünür uyarı, "denetlenmedi" sayacı. Saklama maskesi (`TenantMasking`) süreç içinde
+   çalışır, servis düşüşünden etkilenmez.
+8. Yönetim geçidi kuralı (sürüm 3): litellm-admin'e guard-service çağıranı eklenir. Korumadan çıkış alanları
+   (`opted_out_global_guardrails`, `disable_global_guardrails`) ve `models` yalnızca bu çağıranda, yalnızca
+   `purpose = guard-judge`, tek katalog müşteri modeli ve kısa ömürle geçer; portal-api için reddedilir; guard-service
+   belirteci başka işlem yapamaz. Portalın eski `/guardrails`, `/policies` serbest yazmaları kalkar.
+9. Profil seçiminin güveni (sürüm 3): profil ve anlamsal anahtar yalnızca harness'ın kasada imzaladığı kısa ömürlü
+   koruma belirtecinden (`x-hisar-guard-token`; iş belirteci mekanizması, `hisar_core.job_token`) okunur. Müşterinin
+   gönderdiği başlık ya da geçersiz belirteç yok sayılır, kurum varsayılanı uygulanır. Takımsız / tanınmayan takımlı
+   çağrı (sistem anahtarı) denetlenmeden geçer, sayılmaz (bugünkü davranış).
+10. Dış `/v1/guard/check` yargıcı kurum takımındaki anahtarla çağırır: harcama kuruma yazılır, ancak müşterinin
+    anahtar düzeyindeki bütçe ve tpm sınırları yargıç çağrısına uygulanmaz (ADR-020 gömme anahtarı emsali).
+11. `/v1/completions` (S1, TL): uç açık kalır; girdi ve akışsız çıktı denetlenir, akışlı çıktı denetlenmez (LiteLLM bu
+    yolda akış dönüşümü yapmıyor; belgelenmiş sınırlama, docs/03 ve docs/05).
+12. Kullanılan profil silinemez (`guard_profile_in_use`, 409).
+
+**Gerekçe.** TL isteği; ADR-019 KR sorunu (kurum başına koruyucu, profil sayısıyla katlanırdı); iki kopya kural
+motoru teke iner; geçit tarafında LiteLLM'in kendi mekanizması kullanılır (kaynakta ve deneyle doğrulandı, plan ›
+Bugün).
+
+**Reddedilenler.**
+- Kurum / profil başına LiteLLM koruyucusu: `MAX_CALLBACKS` sorununu büyütür.
+- LiteLLM `llm_as_a_judge`: koruyucu başına sabit ölçüt ve 0–100 puan; kurum / profil başına kategori taşımaz.
+- Harness / voice tarafında cümle tamponu: `/v1`'i açıkta bırakır, iki kopya.
+- Platform modülünde kalmak: çekirdek büyür, servis bütün platform tablolarına yetkili rolle koşar.
+- Yargıcın platform hesabına yazılması + §7.6 istisnası (K1 reddi); kural katmanında kapalı-hata (K3 reddi);
+  operatörün rol seçmesi (K2 reddi).
+- Profil seçiminde düz başlık (müşteri gönderebilir); `/v1/completions`'ı kapatmak (çalışmayı bozar) ya da akışı
+  reddeden kendi süzgecimiz (yama riski).
+
+**§7.13(d) notu.** Dış (frontier) model açıldığında zorunlu maskeleme bu açık-hata yoluna dayanamaz; dış model
+kararında kural katmanı kapalı-hata olmalıdır.
+
+**Geri dönüş koşulu.** Servis kaynaklı kesinti ya da gecikme kabul edilemezse, ya da servis düşüşünde maskesiz geçiş
+TL'ce kabul edilemez bulunursa, kural katmanı geçide geri alınabilir (`custom_code` emsali). Anlam katmanı ölçümü
+(sonraki iş) TL'nin kabul eşiğini sağlamazsa varsayılan profillerde anlamsal kategoriler izle kipinde tutulur.
+
+**Ek 1 — kural kapsamı.** `backend/tests/test_modules.py` modül kümesine `guard`; `PROCESS_MODULES`'e
+`apps/guard_service: {guard}`, `apps/portal_api` ve `apps/ops_api` kümelerine `guard` (KS adım 2).
