@@ -32,6 +32,9 @@ export function RulesEditor({
   const { t } = useTranslation()
   const limits = useTenantLimits()
   const disabled = !canManage
+  // Tabanın açtığı kapsam profilde kapatılamaz (tabanda doküman kapsamı yazılmamışsa kapalı)
+  const floorDocs = floor?.scan_documents === true
+  const floorOutput = floor?.scan_output === true
   return (
     <div className="flex min-w-0 flex-col gap-8">
       <CategoryGrid value={value} floor={floor} onChange={onChange} disabled={disabled} />
@@ -64,18 +67,20 @@ export function RulesEditor({
           {t("Kapsam")}
         </h3>
         <ScopeToggle
-          checked={value.scan_documents ?? !isFloor}
+          checked={floorDocs || (value.scan_documents ?? !isFloor)}
           onChange={(v) => onChange({ ...value, scan_documents: v })}
-          disabled={disabled}
+          disabled={disabled || floorDocs}
+          locked={floorDocs}
           title={t("Doküman parçalarında da uygula")}
           body={t(
             "Asistanın dokümanlardan bulduğu metinler de modele gitmeden işlenir. Kapalıysa yalnızca kullanıcının yazdığı."
           )}
         />
         <ScopeToggle
-          checked={value.scan_output}
+          checked={floorOutput || value.scan_output}
           onChange={(v) => onChange({ ...value, scan_output: v })}
-          disabled={disabled}
+          disabled={disabled || floorOutput}
+          locked={floorOutput}
           title={t("Model cevaplarını da tara")}
           body={t("Kişisel veri ve kelime kuralları cevap kullanıcıya dönmeden de uygulanır.")}
         />

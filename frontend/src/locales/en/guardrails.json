@@ -126,8 +126,8 @@
   "Engellenir": "Blocked",
   "Profil izle kipinde: uygulansaydı engellenirdi, şimdilik yalnızca sayılır.": "Profile is in monitor mode: this would be blocked; for now it is only counted.",
   "Kategori kırılımı": "Breakdown",
-  "{{count}} eşleşme_one": "{{count}} match",
-  "{{count}} eşleşme_other": "{{count}} matches",
+  "{{formatted}} eşleşme_one": "{{formatted}} match",
+  "{{formatted}} eşleşme_other": "{{formatted}} matches",
   "Hiçbir kural eşleşmedi.": "No rule matched.",
   "Metin modele gitmez; özel ret cümlesi yazılmamış.": "The text does not reach the model; no custom refusal message is set.",
   "Maskelenmiş metin": "Masked text",
@@ -170,5 +170,6 @@
   "Anlamsal denetim": "Semantic check",
   "Kapalıyken yargıç modeli çağrılmaz, maliyet oluşmaz; KVKK ve kelime kuralları sürer.": "When off, the judge model is not called and there is no cost; KVKK and keyword rules still apply.",
   "Kurum tabanı anlamsal denetim istiyor: {{categories}}": "The organization floor requires semantic checks: {{categories}}",
-  "Kurum varsayılanı · {{mode}}": "Organization default · {{mode}}"
+  "Kurum varsayılanı · {{mode}}": "Organization default · {{mode}}",
+  "Taslak kaydedilmediği için örnek kayıtlı profille (kurum varsayılanı); kaydedince profil adını yaz.": "Since the draft is not saved, the example uses a saved profile (organization default); after saving, add the profile name."
 }

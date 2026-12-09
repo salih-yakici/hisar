@@ -38,7 +38,7 @@ function FloorForm({ floor, status, canEdit }: { floor: GuardFloor; status: Guar
   const onSubmit = form.handleSubmit((v) =>
     save.mutate(v.rules, {
       onSuccess: () => toast.success(t("Taban kaydedildi; her profilde uygulanır.")),
-      onError: (error) => applyServerError(form, error, { guard_topic_limit_reached: "rules" }, ["rules"]),
+      onError: (error) => applyServerError(form, error, { guard_topic_limit_reached: "rules.topics" }, ["rules"]),
     })
   )
   return (

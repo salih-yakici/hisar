@@ -21,6 +21,7 @@ export function GuardProfileField({
   onProfile,
   semantic,
   onSemantic,
+  onSemanticSync,
   profileError,
   semanticError,
 }: {
@@ -29,6 +30,8 @@ export function GuardProfileField({
   onProfile: (id: string) => void
   semantic: boolean
   onSemantic: (on: boolean) => void
+  /** Kilit düzeltmesi: değeri formu kirletmeden yazar (kullanıcı değiştirmedi) */
+  onSemanticSync: (on: boolean) => void
   profileError?: string
   semanticError?: string
 }) {
@@ -40,8 +43,8 @@ export function GuardProfileField({
   const locked = forced.length > 0
   // Taban sonradan anlamsal kategori kazandıysa kayıtlı "kapalı" değer açık gösterilir ve öyle kaydedilir
   useEffect(() => {
-    if (locked && !semantic) onSemantic(true)
-  }, [locked, semantic, onSemantic])
+    if (locked && !semantic) onSemanticSync(true)
+  }, [locked, semantic, onSemanticSync])
 
   const failed = profiles.isError ? profiles : status.isError ? status : null
   if (failed) return <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
@@ -124,7 +127,7 @@ export function GuardProfileField({
             })}
           </p>
         )}
-        {semanticError && <p className="text-xs text-destructive">{t(semanticError)}</p>}
+        {semanticError && <p className="text-xs text-destructive">{semanticError}</p>}
       </div>
     </div>
   )

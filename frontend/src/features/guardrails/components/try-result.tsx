@@ -3,6 +3,7 @@
 import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
+import { formatNumber } from "@/lib/format"
 import { FINDING_KIND, OUTCOME, findingName } from "../labels"
 import { isSafe, wouldBlock } from "../rules"
 import type { GuardCheck, GuardStatus, GuardTopic, Side } from "../types"
@@ -16,6 +17,7 @@ export function TryResult({
   text,
   side,
   profileName,
+  draft = false,
 }: {
   result: GuardCheck
   status: GuardStatus
@@ -24,6 +26,8 @@ export function TryResult({
   side: Side
   /** Kayıtlı profille denendiyse adı (API örneğinde); taslakta yok */
   profileName?: string
+  /** Taslakla denendi: API örneği kayıtlı profil üzerinden */
+  draft?: boolean
 }) {
   const { t } = useTranslation()
   const safe = isSafe(r)
@@ -53,7 +57,8 @@ export function TryResult({
                   {t(findingName(f.kind, f.label, { entities: status.entities, topics }))}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {t(FINDING_KIND[f.kind])} · {t("{{count}} eşleşme", { count: f.count })}
+                  {t(FINDING_KIND[f.kind])} ·{" "}
+                  {t("{{formatted}} eşleşme", { count: f.count, formatted: formatNumber(f.count) })}
                 </span>
               </span>
               <StatusBadge tone={OUTCOME[f.outcome].tone}>{t(OUTCOME[f.outcome].label)}</StatusBadge>
@@ -88,7 +93,7 @@ export function TryResult({
               ? t("Koruma modeli: {{model}}", { model: status.service.judge_model })
               : t("Koruma modeli kapalı; yalnızca kişisel veri ve kelime kuralları.")}
         </p>
-        <GuardCodeDialog text={text} side={side} profile={profileName} />
+        <GuardCodeDialog text={text} side={side} profile={profileName} draft={draft} />
       </div>
     </div>
   )

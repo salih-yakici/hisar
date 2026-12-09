@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input"
 import { entityActionValues } from "@/lib/api-types.gen"
 import { formatNumber } from "@/lib/format"
 import { ENTITY_ACTION } from "../../labels"
-import { RULE_KIND, RULE_KINDS, checkRule, type RuleError } from "../../schemas"
+import { LABEL_MAX, RULE_KIND, RULE_KINDS, checkRule, type RuleError } from "../../schemas"
 import type { GuardCustomRule } from "../../types"
 import { ChoiceSelect } from "./choice-select"
 import { FloorLock } from "./floor-lock"
@@ -124,9 +124,15 @@ export function CustomRules({
                   id="rule-label"
                   {...aria}
                   value={draft.label}
-                  maxLength={24}
+                  maxLength={LABEL_MAX}
                   placeholder={t(row.labelPlaceholder)}
                   onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      add()
+                    }
+                  }}
                 />
               )}
             </FormField>

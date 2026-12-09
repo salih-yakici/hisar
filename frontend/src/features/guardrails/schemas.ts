@@ -13,6 +13,9 @@ import type { GuardRules } from "@/features/guardrails/types"
 
 /** Biçim sınırları (kısıt değil; sunucuyla aynı, `domain/policy.py`). */
 export const NAME_MAX = 60
+/** Özel kural etiketi (`contract/rules.py` `LABEL_MIN, LABEL_MAX`). */
+export const LABEL_MIN = 2
+export const LABEL_MAX = 24
 export const REFUSAL_MAX = 500
 export const TOPIC_LABEL = { min: 2, max: 60 } as const
 export const TOPIC_TEXT = { min: 10, max: 500 } as const
@@ -147,7 +150,7 @@ type RuleShape = { kind: (typeof RULE_KINDS)[number]; label: string; value: stri
 export function checkRule<R extends RuleShape>(rule: R, existing: readonly R[]): { rule: R } | { error: RuleError } {
   const label = squash(rule.label)
   const value = squash(rule.value)
-  if (label.length < 2 || label.length > 24 || !/[\p{L}\p{N}]/u.test(label)) {
+  if (label.length < LABEL_MIN || label.length > LABEL_MAX || !/[\p{L}\p{N}]/u.test(label)) {
     return { error: { key: k("Etiket 2–24 karakter olmalı ve harf ya da rakam içermeli.") } }
   }
   const row = RULE_KIND[rule.kind]

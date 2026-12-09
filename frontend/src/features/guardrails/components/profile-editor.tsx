@@ -1,6 +1,6 @@
 /** Profil düzenleyici (KS): ad, kip, kurallar (taban kilitli), ret cümlesi; yan sütunda taslakla Dene. Kayıtta
  * "uygulanacak" özeti; yeni profil izle kipinde başlar. */
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ArrowLeftIcon } from "lucide-react"
@@ -60,6 +60,8 @@ export function ProfileEditor({
   const resolver = useMemo(() => zodResolver(profileSchemaFor(limits)), [limits])
   const form = useForm<ProfileValues>({ resolver, defaultValues: valuesOf(profile, status) })
   const create = useCreateProfile()
+  // Düzenleyici başına bir anahtar; hatadan sonra gövde değişebileceği için yenilenir (idempotency_key_reused olmasın)
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const update = useUpdateProfile()
   const pending = create.isPending || update.isPending
   const { errors, isDirty } = form.formState
@@ -68,20 +70,26 @@ export function ProfileEditor({
 
   const onSubmit = form.handleSubmit((v) => {
     const body = { name: v.name, policy: policyOf(v) }
-    const onError = (error: unknown) =>
+    const onError = (error: unknown) => {
+      setIdempotencyKey(crypto.randomUUID())
       applyServerError(
         form,
         error,
-        { guard_profile_name_taken: "name", guard_profile_limit_reached: "name", guard_topic_limit_reached: "rules" },
+        {
+          guard_profile_name_taken: "name",
+          guard_profile_limit_reached: "name",
+          guard_topic_limit_reached: "rules.topics",
+        },
         FIELDS
       )
+    }
     const onSuccess = (p: GuardProfile) => {
       toast.success(t("“{{name}}” kaydedildi.", { name: p.name }))
       form.reset(valuesOf(p, status))
       onDone()
     }
     if (profile) update.mutate({ id: profile.id, body }, { onSuccess, onError })
-    else create.mutate(body, { onSuccess, onError })
+    else create.mutate({ body, idempotencyKey }, { onSuccess, onError })
   })
 
   return (

@@ -1,7 +1,7 @@
 /** Koruma kurallarının saf yardımcıları (KS): taban kilidi, yeni profilin kuralları, "uygulanacak" özeti, Dene sonucu
  * ve Etkinlik toplamları. Birleştirme kuralı sunucuyla aynı (`modules/guard/domain/floor.py`): taban hiçbir profilde
  * gevşetilemez; kategori ve konu kapalı < işaretle < engelle, varlık kapalı < maskele < engelle. */
-import { entityActionValues, ruleActionValues, sideValues } from "@/lib/api-types.gen"
+import { entityActionValues, outcomeValues, ruleActionValues, sideValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { lowerLocale } from "@/lib/format"
 import type {
@@ -113,11 +113,20 @@ function withoutFloorDuplicates(rules: GuardRules, floor: GuardRules): GuardRule
   return { ...rules, input: side("input"), output: side("output"), entities }
 }
 
-const UNSAFE = new Set<string>(["flagged", "blocked", "would_block"])
+/** Sonuç güvenliği düşürür mü (maske tek başına düşürmez). */
+const UNSAFE = enumMap(outcomeValues)<boolean>({
+  passed: false,
+  flagged: true,
+  masked: false,
+  blocked: true,
+  would_mask: false,
+  would_block: true,
+  unchecked: false,
+})
 
 /** Dene sonucu güvenli mi: kategori ya da konu tespit edildiyse veya engel kuralı eşleştiyse (izle kipinde
  * "uygulansaydı engellenirdi" dahil) değil; maske tek başına güvenliği düşürmez (docs/03 › `safe`). */
-export const isSafe = (r: GuardCheck) => r.verdict !== "block" && !r.findings.some((f) => UNSAFE.has(f.outcome))
+export const isSafe = (r: GuardCheck) => r.verdict !== "block" && !r.findings.some((f) => UNSAFE[f.outcome])
 
 /** İzle kipinde uygulansaydı engellenir miydi. */
 export const wouldBlock = (r: GuardCheck) => r.findings.some((f) => f.outcome === "would_block")
@@ -131,20 +140,17 @@ export interface ActivityTotals {
   unchecked: number
 }
 
-const bucket = (outcome: GuardActivityRow["outcome"]): keyof ActivityTotals | null => {
-  switch (outcome) {
-    case "blocked":
-    case "flagged":
-    case "masked":
-    case "unchecked":
-      return outcome
-    case "would_block":
-    case "would_mask":
-      return "would"
-    default:
-      return null
-  }
-}
+/** Etkinlik sonucunun toplam kutusu (geçen sayılmaz). */
+const BUCKET = enumMap(outcomeValues)<keyof ActivityTotals | null>({
+  passed: null,
+  flagged: "flagged",
+  masked: "masked",
+  blocked: "blocked",
+  would_mask: "would",
+  would_block: "would",
+  unchecked: "unchecked",
+})
+const bucket = (outcome: GuardActivityRow["outcome"]) => BUCKET[outcome]
 
 const emptyTotals = (): ActivityTotals => ({ blocked: 0, flagged: 0, masked: 0, would: 0, unchecked: 0 })
 

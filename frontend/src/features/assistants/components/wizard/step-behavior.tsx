@@ -45,6 +45,8 @@ export interface GuardSlot {
   onProfile: (id: string) => void
   semantic: boolean
   onSemantic: (on: boolean) => void
+  /** Değeri formu kirletmeden yazar (taban kilidi düzeltmesi) */
+  onSemanticSync: (on: boolean) => void
   profileError?: string
   semanticError?: string
 }
@@ -74,6 +76,10 @@ export function StepBehavior({
   const semanticGuard = useWatch({ control: form.control, name: "semantic_guard" })
   const onProfile = useCallback((id: string) => form.setValue("guard_profile", id, { shouldDirty: true }), [form])
   const onSemantic = useCallback((on: boolean) => form.setValue("semantic_guard", on, { shouldDirty: true }), [form])
+  const onSemanticSync = useCallback(
+    (on: boolean) => form.setValue("semantic_guard", on, { shouldDirty: false }),
+    [form]
+  )
   return (
     <>
       <StepHead title={t("Davranış")} body={t("Model ve talimat; ayrıntılı ayarlar aşağıdaki bölümlerde.")} />
@@ -176,6 +182,7 @@ export function StepBehavior({
             onProfile,
             semantic: semanticGuard,
             onSemantic,
+            onSemanticSync,
             profileError: errors.guard_profile?.message,
             semanticError: errors.semantic_guard?.message,
           })

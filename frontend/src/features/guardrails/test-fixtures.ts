@@ -1,5 +1,5 @@
-/** Koruma sayfası testlerinin sahte yanıtları (KS). */
-import type { GuardFloor, GuardProfile, GuardRules, GuardStatus } from "@/features/guardrails/types"
+/** Koruma testlerinin ortak sahte yanıtları (KS): sayfa ve profil alanı testleri. */
+import type { GuardFloor, GuardProfile, GuardRules, GuardStatus } from "./types"
 
 export const RULES: GuardRules = {
   input: {},
@@ -26,7 +26,10 @@ export const floor = (rules: Partial<GuardRules> = {}): GuardFloor => ({
   updated_at: null,
 })
 
-export const status = (service: Partial<GuardStatus["service"]> = {}): GuardStatus => ({
+export const status = (
+  service: Partial<GuardStatus["service"]> = {},
+  floorSemantic: GuardStatus["floor_semantic"] = []
+): GuardStatus => ({
   service: {
     reachable: true,
     judge_model: "Qwen4",
@@ -35,7 +38,7 @@ export const status = (service: Partial<GuardStatus["service"]> = {}): GuardStat
     judge_error_reason: null,
     ...service,
   },
-  floor_semantic: [],
+  floor_semantic: floorSemantic,
   categories: ["prompt_attack", "insult", "hate", "threat", "self_harm", "sexual", "special_category"],
   pack_name: "KVKK paketi",
   pack_version: 1,

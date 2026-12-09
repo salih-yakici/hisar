@@ -1,9 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { GuardCheck } from "@/features/guardrails/types"
 import { PENDING, apiError, content, me, renderRoute, stubApi } from "@/test/app-router"
-import { floor, profile, status } from "./guard-fixtures"
+import { floor, profile, status } from "@/features/guardrails/test-fixtures"
 
 const VIEW = "platform.guardrails.view"
 const MANAGE = "platform.guardrails.manage"
@@ -93,6 +94,7 @@ describe("Koruma sayfası", () => {
         "/guardrails/floor": floor({
           output: { threat: "block" },
           entities: { iban: { enabled: true, action: "mask" } },
+          scan_output: true,
         }),
       })
     )
@@ -104,7 +106,34 @@ describe("Koruma sayfası", () => {
     const iban = screen.getByRole("combobox", { name: "IBAN eylemi" })
     expect(iban).toHaveValue("mask")
     expect(within(iban).getByRole("option", { name: "Kapalı" })).toBeDisabled()
-    expect(screen.getAllByText("Tabandan")).toHaveLength(2)
+    const scan = screen.getByRole("switch", { name: /Model cevaplarını da tara/ })
+    expect(scan).toBeChecked()
+    expect(scan).toBeDisabled()
+    expect(screen.getAllByText("Tabandan")).toHaveLength(3)
+  })
+
+  it("Enter konu adında konuyu ekler, profili kaydetmez; kural etiketinde de", async () => {
+    const fetch = stubApi(base())
+    await renderRoute(`${PAGE}?profile=p-cs`, OWNER)
+    const user = userEvent.setup()
+    await user.type(await screen.findByRole("textbox", { name: "Tanım" }), "Rakip firmaların ürün fiyatlarını sorma.")
+    await user.type(screen.getByRole("textbox", { name: "Konu adı" }), "Rakip fiyatları{Enter}")
+    expect(await screen.findByText("Rakip fiyatları")).toBeInTheDocument()
+    await user.type(screen.getByRole("textbox", { name: "Kelime ya da ifade" }), "proje-zeytin")
+    await user.type(screen.getByRole("textbox", { name: "Etiket" }), "Gizli proje{Enter}")
+    expect(await screen.findByText("Gizli proje")).toBeInTheDocument()
+    // Kayıt ucu (PUT /guardrails/profiles/p-cs) hiç çağrılmadı
+    const writes = fetch.mock.calls.filter(([u]) => u.endsWith("/guardrails/profiles/p-cs"))
+    expect(writes).toHaveLength(0)
+  })
+
+  it("konu sınırı (409) konular alanının altında", async () => {
+    stubApi(base({ "/guardrails/profiles/p-cs": apiError(409, "guard_topic_limit_reached") }))
+    await renderRoute(`${PAGE}?profile=p-cs`, OWNER)
+    const user = userEvent.setup()
+    await user.type(await screen.findByRole("textbox", { name: "Ad" }), " 2")
+    await user.click(screen.getByRole("button", { name: "Kaydet" }))
+    expect(await screen.findByText(/Yasak konu sınırına ulaştın/)).toBeInTheDocument()
   })
 
   it("izin: üye profilleri görür, oluşturamaz, Dene sekmesi yok; taban salt okunur", async () => {

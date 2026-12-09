@@ -6,42 +6,14 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { stubApi } from "@/test/app-router"
-import type { GuardProfile, GuardStatus } from "../types"
+import { RULES, profile, status } from "../test-fixtures"
+import type { GuardStatus } from "../types"
 import { GuardProfileField } from "./guard-profile-field"
 
-const profile = (over: Partial<GuardProfile>): GuardProfile => ({
-  id: "p1",
-  name: "Genel",
-  is_default: true,
-  policy: { mode: "enforce", refusal: null, rules: { scan_output: false } },
-  created_at: "2026-12-01T09:00:00Z",
-  updated_at: "2026-12-01T09:00:00Z",
-  ...over,
-})
 const PROFILES = [
-  profile({}),
-  profile({
-    id: "p2",
-    name: "Müşteri hizmetleri",
-    is_default: false,
-    policy: { mode: "monitor", rules: { scan_output: false } },
-  }),
+  profile({ id: "p1", name: "Genel" }),
+  profile({ id: "p2", name: "Müşteri hizmetleri", is_default: false, policy: { mode: "monitor", rules: RULES } }),
 ]
-const status = (floor_semantic: GuardStatus["floor_semantic"] = []): GuardStatus => ({
-  service: {
-    reachable: true,
-    judge_model: "Qwen4",
-    judge_healthy: true,
-    judge_error_at: null,
-    judge_error_reason: null,
-  },
-  floor_semantic,
-  categories: [],
-  pack_name: "KVKK",
-  pack_version: 1,
-  entities: [],
-  limits: {},
-})
 
 const seen: { profile?: string; semantic?: boolean } = {}
 
@@ -64,6 +36,7 @@ function Harness({
       onProfile={setProfile}
       semantic={semantic}
       onSemantic={setSemantic}
+      onSemanticSync={setSemantic}
       semanticError={semanticError}
     />
   )
@@ -74,7 +47,7 @@ function renderField(
   initial = { profile: "", semantic: true },
   err?: string
 ) {
-  stubApi({ "/guardrails/profiles": PROFILES, "/guardrails/status": status(floor) })
+  stubApi({ "/guardrails/profiles": PROFILES, "/guardrails/status": status({}, floor) })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createRouter({
     routeTree: createRootRoute({ component: () => <Harness initial={initial} semanticError={err} /> }),

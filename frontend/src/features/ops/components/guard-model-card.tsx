@@ -22,6 +22,9 @@ import { formatDateTime } from "@/lib/format"
 import { useGuardModel, useSetGuardModel } from "../hooks"
 import type { OpsGuardModel } from "../types"
 
+/** guard-service seçimi en geç bu kadar saniyede okur (`ops_api/api/guard.py`, KS). */
+const APPLY_SECONDS = 30
+
 /** `""` = Kapalı. */
 const schema = z.object({ model: z.string() })
 type Values = z.infer<typeof schema>
@@ -77,7 +80,10 @@ function GuardModelForm({ data }: { data: OpsGuardModel }) {
       onSuccess: (r) =>
         toast.success(
           r.model
-            ? t("Koruma modeli: {{name}}. 30 sn içinde geçerli.", { name: r.name ?? r.model })
+            ? t("Koruma modeli: {{name}}. {{seconds}} sn içinde geçerli.", {
+                name: r.name ?? r.model,
+                seconds: APPLY_SECONDS,
+              })
             : t("Koruma modeli kapatıldı.")
         ),
       onError: (error) => applyServerError(form, error, { guard_model_not_available: "model" }, ["model"]),
@@ -96,7 +102,8 @@ function GuardModelForm({ data }: { data: OpsGuardModel }) {
         label={t("Model")}
         error={errors.model?.message}
         help={t(
-          "Liste kayıtlı ve açık sohbet modellerinden gelir. Değişiklik 30 sn içinde bütün kurumlarda geçerli olur."
+          "Liste kayıtlı ve açık sohbet modellerinden gelir. Değişiklik {{seconds}} sn içinde bütün kurumlarda geçerli olur.",
+          { seconds: APPLY_SECONDS }
         )}
       >
         {(aria) => (

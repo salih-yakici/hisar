@@ -125,6 +125,12 @@ export function TopicsEditor({
                 maxLength={TOPIC_LABEL.max}
                 placeholder={t("Rakip firmaların fiyatları")}
                 onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    add()
+                  }
+                }}
               />
             )}
           </FormField>

@@ -47,7 +47,9 @@ export const guardActivityQueryOptions = (days: number) =>
 
 export type ProfileBody = { name: string; policy: GuardPolicy }
 
-export const createProfile = (body: ProfileBody) => api.post<GuardProfile>("/guardrails/profiles", body)
+/** Idempotency-Key: düzenleyiciden çift gönderim ikinci profil açmaz (docs/03). */
+export const createProfile = ({ body, idempotencyKey }: { body: ProfileBody; idempotencyKey: string }) =>
+  api.post<GuardProfile>("/guardrails/profiles", body, { headers: { "Idempotency-Key": idempotencyKey } })
 
 export const updateProfile = ({ id, body }: { id: string; body: ProfileBody }) =>
   api.put<GuardProfile>(`/guardrails/profiles/${encodeURIComponent(id)}`, body)

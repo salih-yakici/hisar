@@ -153,6 +153,10 @@ describe("sihirbaz › Davranış › Koruma yuvası (KS)", () => {
               <button type="button" onClick={() => slot.onSemantic(false)}>
                 anlamsalı kapat
               </button>
+              <button type="button" onClick={() => slot.onSemanticSync(false)}>
+                kilit düzelt
+              </button>
+              <span>kirli: {String(form.formState.isDirty)}</span>
             </div>
           )}
         />
@@ -171,6 +175,10 @@ describe("sihirbaz › Davranış › Koruma yuvası (KS)", () => {
     const user = userEvent.setup()
     expect(screen.getByText("profil: varsayılan")).toBeInTheDocument()
     expect(await screen.findByText("hata: taban istiyor")).toBeInTheDocument()
+    // Kilit düzeltmesi formu kirletmez
+    await user.click(screen.getByRole("button", { name: "kilit düzelt" }))
+    expect(screen.getByText("anlamsal: false")).toBeInTheDocument()
+    expect(screen.getByText("kirli: false")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "profil seç" }))
     await user.click(screen.getByRole("button", { name: "anlamsalı kapat" }))
     expect(screen.getByText("profil: p2")).toBeInTheDocument()

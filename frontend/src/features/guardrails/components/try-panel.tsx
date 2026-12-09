@@ -1,6 +1,6 @@
 /** Dene (KS, ses stüdyosu gibi): metin girdi ya da çıktı olarak kayıtlı profille ya da düzenlenen taslakla denetlenir.
  * Metin saklanmaz, loglanmaz, Etkinlik'e sayılmaz. */
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ScanSearchIcon } from "lucide-react"
@@ -20,7 +20,7 @@ import { useCheckText } from "../hooks/use-guard"
 import { MODE, SIDE } from "../labels"
 import { sameAsDefaultLabel } from "../rules"
 import { trySchemaFor, type TryValues } from "../schemas"
-import type { GuardCheckIn, GuardPolicy, GuardProfile, GuardStatus, GuardTopic } from "../types"
+import type { GuardCheckIn, GuardPolicy, GuardProfile, GuardStatus, GuardTopic, Side } from "../types"
 import { TryResult } from "./try-result"
 
 export const SAMPLE = k(
@@ -55,11 +55,14 @@ export function TryPanel({
   const { errors } = form.formState
   const selected = useWatch({ control: form.control, name: "profile" })
   const target = profiles.find((p) => p.id === selected)
+  // API örneği gönderilen metin, taraf ve profilden (sonradan yazılan değil)
+  const [sent, setSent] = useState<{ text: string; side: Side; profile?: string } | null>(null)
 
   const onSubmit = form.handleSubmit((v) => {
     const body: GuardCheckIn = draft
       ? { text: v.text, side: v.side, policy: draft }
       : { text: v.text, side: v.side, profile_id: v.profile || null }
+    setSent({ text: v.text, side: v.side, profile: draft ? undefined : target?.name })
     check.mutate(body, {
       onError: (error) => applyServerError(form, error, { guard_text_too_long: "text" }, FIELDS),
     })
@@ -126,14 +129,15 @@ export function TryPanel({
         </Button>
       </form>
       <div aria-live="polite" className="min-w-0">
-        {check.data && (
+        {check.data && sent && (
           <TryResult
             result={check.data}
             status={status}
             topics={topics}
-            text={form.getValues("text")}
-            side={form.getValues("side")}
-            profileName={draft ? undefined : target?.name}
+            text={sent.text}
+            side={sent.side}
+            profileName={sent.profile}
+            draft={!!draft}
           />
         )}
       </div>

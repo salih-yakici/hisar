@@ -19,7 +19,18 @@ import type { Side } from "../types"
 /** Örnekteki metin kısaltılır (uzun metin pencereyi doldurmasın). */
 const EXAMPLE_CHARS = 200
 
-export function GuardCodeDialog({ text, side, profile }: { text: string; side: Side; profile?: string }) {
+export function GuardCodeDialog({
+  text,
+  side,
+  profile,
+  draft = false,
+}: {
+  text: string
+  side: Side
+  profile?: string
+  /** Taslak kaydedilmediği için örnek kayıtlı profil (kurum varsayılanı) üzerinden */
+  draft?: boolean
+}) {
   const { t } = useTranslation()
   const input = text.length > EXAMPLE_CHARS ? `${text.slice(0, EXAMPLE_CHARS)}…` : text
   const code = curlJson(PUBLIC_API_URL, "/guard/check", { input, side, ...(profile && { profile }) })
@@ -40,6 +51,11 @@ export function GuardCodeDialog({ text, side, profile }: { text: string; side: S
             )}
           </DialogDescription>
         </DialogHeader>
+        {draft && (
+          <p className="text-sm text-muted-foreground">
+            {t("Taslak kaydedilmediği için örnek kayıtlı profille (kurum varsayılanı); kaydedince profil adını yaz.")}
+          </p>
+        )}
         <CodeBlock code={code} label={t("Terminal")} />
       </DialogContent>
     </Dialog>
