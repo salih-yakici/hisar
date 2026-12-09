@@ -1,0 +1,75 @@
+# TL kararı — KS (Koruma Servisi): kapsam ve ön kararlar
+
+Tarih: 2026-12-09 · Plan: henüz yok (docs/planlar/KS.md yazılacak)
+
+Tür: işin kapsamı ve plan öncesi TL kararları (plan TL onayının yerine geçmez; plan yine TL onayı + denetmen UYGUN ister).
+
+## Görev (TL, aynen)
+
+"Şimdi bunu şöyle tasarla, ölçemeden ilerleyelim ölçmek ile şu an uğraşmak istemiyorum. Guardrails ayrı bir servis
+olmalı api olarakta , ayrıca guardrailsin ayrı bir sayfası olmalı ve ses gibi deneyebilmeliyiz bir içerik verip sonuç
+safe veya değil görebilmeliyiz . Ayrıca profilleme yapılabilmeli . Farklı profiller oluşturup asistan özelinde bu
+profili uygula diyebilmeliyiz . Sen bunun planını çıkart bugün qwen4 ile çalışır yarın başka model tak diye
+değiştirilebilir olmalı . Arayüzden seçerek yapılsın . Sen planı buna göre çıkar tüm uyarlama ve kodu yaz en son sonucu
+bana getir . Zaten denetmen vb ajanlar da süreci kontrol edecek . Önemli not : dünya bu işi nasıl yapıyor bu anlamadaki
+ticari ürünler nasıl yapıyor buna da bak . Benim önerim uygunsa ilerle . Önemli farklar Best practiceler varsa
+başlamadan beraber bakalım"
+
+Önceki mesajda (aynen): "guardda as a service olmalı aslında, burada kvkk + guard'ı as a service verebilmeli ve kendi
+ürünümüze entegre edebilmeliyiz."
+
+Bağlam (aynen): "bu modelleri önceden ölçmüştük türkçe de kötüydüler. 8b de 4b de kötüydü" (Qwen3Guard-Gen 0.6B / 4B /
+8B raporları: yakalama %61–66, eşik %90).
+
+## Ölçüm
+
+1. **Ölçümsüz ilerleme.** ADR-025'in "kabul ölçütü sağlanmadan model koruma olarak açılmaz" ilkesi bu iş için TL
+   kararıyla askıya alınır: "ölçemeden ilerleyelim ölçmek ile şu an uğraşmak istemiyorum". Dengeleyici: madde 2
+   (izle kipi). Ölçüm sonraki iş.
+
+## Yöneticinin sunduğu araştırma ve TL soruları (2026-12-09)
+
+Ticari ürünler incelendi (AWS Bedrock Guardrails / ApplyGuardrail, Azure AI Content Safety ve içerik süzgeçleri,
+Google Model Armor, NVIDIA NeMo Guardrails, Lakera Guard, Cloudflare AI Gateway, OpenAI Moderation, LiteLLM
+guardrails, Guardrails AI, Llama Guard / Prompt Guard). Ortak desen: yeniden kullanılır politika nesnesi (kategori +
+eylem, KVKK varlıkları maskele / engelle, kelime / desen, yasak konu, saldırı tespiti, özel ret cümlesi), girdi ve
+çıktı ayrı ayar, uygulamaya / anahtara bağlama, ayrı API (karar + kategori kırılımı + maskelenmiş metin), konsolda
+deneme ekranı, takılabilir model. Türkçe: AWS "destekli, iyileştirilmemiş"; Google ve Llama Guard değerlendirme
+dillerinde Türkçe yok.
+
+Yöneticinin TL'ye sormadan önerdiği (TL itiraz etmedi, plan girdisi): girdi / çıktı ayrı ayar; önce belirlenimci
+kurallar sonra model; kendi ucumuz + OpenAI `/v1/moderations` uyumlu uç; içerik loglanmaz; profil değişikliği denetim
+kaydına (sürümleme sonra); model erişilemezse davranışı profilde (varsayılan geç + alarm + "denetlenmedi" işareti);
+LiteLLM Generic Guardrail API ile geçit → koruma servisi; model port arkasında (büyük model yargıç bağdaştırıcısı,
+isteğe bağlı Qwen3Guard bağdaştırıcısı); yeni modül / süreç için anayasa değişikliği taslağı planda.
+
+TL cevapları (aynen):
+
+2. **İzle kipi.** "Profilde izle / uygula seçimi (Önerilen)" — her profilde kip; yeni profil "izle" ile başlar.
+3. **Model seçimi.** "Operatör konsolu, platform geneli (Önerilen)" — operatör kayıtlı modellerden birini koruma
+   modeli yapar; profiller yalnızca kategori ve eylem seçer.
+4. **Kurum tabanı.** "Kurum varsayılanı + kapatılamaz taban (Önerilen)" — kurum varsayılan profili profilsiz
+   asistana uygulanır; kurum yöneticisinin işaretlediği kurallar hiçbir asistan profilinde kapatılamaz.
+5. **Akış denetimi.** "Cümle cümle, söylemeden önce (Önerilen)" — ses ve akışlı sohbette her cümle korumadan geçince
+   seslendirilir / gösterilir.
+
+## Süreç
+
+6. Plan → TL onayı → denetmen UYGUN → kod (§10). TL "tüm uyarlama ve kodu yaz en son sonucu bana getir" dedi; ara
+   teknik kararları yönetici verir (ADR-102, TL'ye az sor), plan onayı, push ve sunucu TL'de kalır.
+
+## Plan sürüm 1 soruları ve onay (2026-12-09)
+
+Maket: https://claude.ai/artifact/SmWjbFVQQcbfCaKZdLTRXj (yedi ekran: Profiller, Profil düzenle, Taban, Dene,
+Etkinlik, Asistan › Davranış › Koruma profili, Operatör › Koruma modeli).
+
+7. **K1 — yargıç çağrılarının maliyeti.** Öneri platform hesabıydı. KARAR (TL, aynen): "Müşteri bunu açıp
+   kapatabilsin asistan özelinde , her kurumun kendi hesabına yazılmalı . Bu şekilde planla". Anlamsal denetim
+   asistan özelinde açılıp kapatılır; yargıç çağrılarının harcaması kurumun hesabına yazılır.
+8. **K2 — operatör seçimi.** KARAR (TL, aynen): "Kayıtlı modeli adıyla seçer (Önerilen)".
+9. **K3 — servis / model erişilemezse.** Öneri kural katmanında reddetmekti. KARAR (TL, aynen): "Model düşerse çalışma
+   devam edebilir . Sadece guard modelinin düştüğü uyarı olarak verilmeli". Erişilemezlikte istek geçer, yalnızca uyarı
+   (alarm ve ekranda uyarı) verilir; profil başına "engelle" seçeneği yok.
+10. **Plan onayı.** KARAR (TL, aynen): "Onaylı, denetmene gönder (Önerilen)" — plan, maket ve adım 3 istisnası
+    (voice_service/dependencies.py, tests/modules/voice/test_call_outcome.py, evals/guardrails/run_eval.py yalnızca
+    içe aktarma satırı) onaylı; K1 ve K3 cevapları plana işlenerek (sürüm 2) denetmene gider.
