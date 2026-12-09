@@ -67,7 +67,7 @@ servis yalnızca kendi `hisar/<servis>` sırrını, kendi AppRole kimliğiyle (`
 şablonlarında.
 
 **Kasa asıl kaynak (TL 2026-11-17).** İki tür değer var:
-- **Uygulamanın kendi sırları** (iç belirteçler `RAG_TOKEN_*`, `API_BRIDGE_TOKEN_PORTAL`, `API_BRIDGE_SECRET`,
+- **Uygulamanın kendi sırları** (iç belirteçler `RAG_TOKEN_*`, `GUARD_TOKEN_*`, `LITELLM_ADMIN_TOKEN_*`, `API_BRIDGE_TOKEN_PORTAL`, `API_BRIDGE_SECRET`,
   pazaryeri mühür anahtarı, sistem indeksleme anahtarı): **yalnızca kasada** (`hisar/shared`), `.env`'de yok. `make bao-import`
   eksik olanı bir kez üretir, var olanı **asla** yeniden üretmez. Bilinçli değişim: `make secret-rotate name=<AD>`
   → `make up-app`. İç servis belirteçlerinde (`*_TOKEN_*`) döndürme kesintisizdir (SG F2 P2): eski değer
@@ -96,7 +96,8 @@ rolüyle görünür. `make test-live` bu kimlikle parolayı okur, testleri `DATA
 basılmaz) ve bitince belirteci iptal eder. Kimlik `infra/secrets/openbao-local.json`'da.
 
 İç servis belirteçleri **çağıran-çağrılan çifti başına** (SG F1.4): `RAG_TOKEN_PORTAL` / `_AGENT` / `_RUNS`,
-`SANDBOX_TOKEN_AGENT` / `_RUNS`, `WATERMARK_TOKEN_PORTAL` / `_VOICE`, `API_BRIDGE_TOKEN_PORTAL`. Çağıranın ayar
+`SANDBOX_TOKEN_AGENT` / `_RUNS`, `WATERMARK_TOKEN_PORTAL` / `_VOICE`, `API_BRIDGE_TOKEN_PORTAL`, `GUARD_TOKEN_PORTAL` /
+`_AGENT` / `_RUNS`, `LITELLM_ADMIN_TOKEN_PORTAL` / `_GUARD`. Çağıranın ayar
 alanı aynı adla kalır (`RAG_SERVICE_TOKEN` …), değeri kasada çiftin sırrıdır; çağrılan hepsini ayrı tutar ve
 kimin çağırdığını bilir. Bir belirteç sızarsa yalnızca o çift döndürülür.
 Kasadaki değeri görmek: `make bao-root` sonrası `docker compose exec -e BAO_TOKEN openbao bao kv get -mount=hisar <servis>`
@@ -290,6 +291,7 @@ Bunlarla insan giriş yapmaz; servisler bağlanır. Parolaların hepsi `make ini
 | `agent` | `REDIS_AGENT_PASSWORD` | agent-service, runs-worker | yalnızca eşzamanlılık kapısı (`gate:*`, ADR-048) |
 | `rag` | `REDIS_RAG_PASSWORD` | rag-service | yalnızca genel RAG API'sinin hız sayacı (`rag:rl:*`; INCR/EXPIRE, M2) |
 | `voiceagent` | `REDIS_VOICE_AGENT_PASSWORD` | voice-agent | yalnızca görüşme bileti (`vt:*`, GETDEL) ve eşzamanlı görüşme sayacı (`vc:*`) |
+| `guard` | `REDIS_GUARD_PASSWORD` | guard-service | yalnızca `guard:*` (akış durumu: yargılanmış önek uzunluğu ve özeti, metin yok; KS) |
 | `ops` | `REDIS_OPS_PASSWORD` | ops-api | yalnızca `ops:*` |
 | `monitor` | `REDIS_MONITOR_PASSWORD` | redis-exporter | yalnızca bilgi okuma |
 | `admin` | `REDIS_ADMIN_PASSWORD` | yalnızca bakım (insan) | hepsi |
@@ -353,6 +355,10 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 | `MARKETPLACE_SEAL_PUBLIC_KEY` | operatör aracı (`make package-publish`) | açık anahtar, **sır değil**: gizli anahtardan türetilir; yalnızca mühürler |
 | `API_BRIDGE_SECRET` | portal-api, api-bridge | yalnızca LiteLLM → köprü bağlantı belirteçlerinin türetme anahtarı (HMAC, ADR-051) |
 | `API_BRIDGE_TOKEN_PORTAL` | portal-api, api-bridge | portal → köprü servis belirteci (SG F1.4: eskiden `API_BRIDGE_SECRET`'in ikinci işiydi) |
+| `GUARD_TOKEN_PORTAL` / `GUARD_TOKEN_AGENT` / `GUARD_TOKEN_RUNS` | çağıran (portal-api / agent-service / runs-worker) ve guard-service | Koruma Servisi iç uçları (Dene, kurallar), çift başına (KS, SG F1.4); yalnızca kasada |
+| `LITELLM_ADMIN_TOKEN_GUARD` | guard-service ve litellm-admin | guard-service → yönetim geçidi; yalnızca kurumun yargıç anahtarını üretip silebilir (KS 9a); yalnızca kasada |
+| `GUARD_GATEWAY_SECRET` | LiteLLM (`.env`) ve guard-service (kasa) | LiteLLM → geçit koruma ucu `x-api-key` (KS, ADR-104) |
+| kasa `transit/keys/guard-agent`, `guard-runs` | imza: agent-service / runs-worker (kasa politikası); açık anahtar: guard-service (`transit_public`) | koruma belirtecinin imza anahtarı (`x-hisar-guard-token`, RS256, `aud = guard-service`; KS) |
 | `API_SECRETS_KEY` | portal-api, api-bridge (yalnızca kasasız kurulumda) | müşterinin REST API sırrının şifresi (AES-GCM, bağlam bağlantı kimliği; ADR-051); en az 32 karakter. Kasa varken transit `api-secrets`, değer kasaya yazılmaz |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | LiteLLM → Langfuse | iz gönderimi |
 | `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` | Langfuse | **değiştirilmez**; değişirse kayıtlı veri / anahtarlar okunamaz |
@@ -376,6 +382,8 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | `LITELLM_MASTER_KEY` | **komut yok, elle:** `.env` → `make bao-import` → litellm, litellm-admin, ops-api yeniden başlatılır |
 | Nesne deposu kullanıcıları | **komut yok, elle:** `.env` → `objectstore-init` yeniden çalıştırılır → servis yeniden başlatılır |
 | `RAG_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → çağıran ve rag-service yeniden başlatılır (`make up-app`) |
+| `GUARD_TOKEN_*`, `LITELLM_ADMIN_TOKEN_GUARD` | `make secret-rotate name=<AD>` → `make up-app` → `make secret-retire name=<AD>` → `make up-app` (kesintisiz; çağrılan önceki değeri de kabul eder) |
+| `GUARD_GATEWAY_SECRET` | **elle, sırayla** (LiteLLM yalnızca güncel değeri taşır; litellm yeniden başlaması sohbeti kısa keser → bakım penceresinde): 1) `.env`'de eski değeri `GUARD_GATEWAY_SECRET_PREVIOUS` satırına taşı, `GUARD_GATEWAY_SECRET`'e yeni değer → `make bao-import` → `docker compose restart guard-service` (yeni + önceki kabul); 2) `docker compose up -d litellm` (yeni değerle); 3) `GUARD_GATEWAY_SECRET_PREVIOUS` satırını sil → `make bao-import` → `docker compose restart guard-service` |
 | `SANDBOX_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → `make up-app` (kümedeki Secret ve servis de yenilenir) |
 | `SANDBOX_EGRESS_SECRET` | **elle:** `.env` → `make sandbox-cluster-service` (sandbox-service ve vekil birlikte); açık ağlı oturumların belirteci geçersiz olur (en çok oturum süresi kadar etki) |
 | iş anahtarları (`sandbox-agent`, `sandbox-runs`) | kasada döndürülür (`transit/keys/<ad>/rotate`) → `make sandbox-cluster-service` (yeni açık anahtar; eskiler de JWKS'te kalır, uçuştaki belirteçler geçerli) |
@@ -492,7 +500,7 @@ Kasa seçimi:
 | Sıklık | Sırlar |
 |---|---|
 | **90 günde bir** | `LITELLM_MASTER_KEY`, Keycloak yönetici parolası, Grafana ve Langfuse yönetici parolaları |
-| **Yılda bir** | Postgres servis rolleri, Redis kullanıcıları, nesne deposu kullanıcıları, öteki Keycloak istemci sırları, iç servis belirteçleri (`RAG_TOKEN_*`, `SANDBOX_TOKEN_*`, `WATERMARK_TOKEN_*`, `API_BRIDGE_TOKEN_PORTAL`), `SYSTEM_INGEST_KEY`, `CLICKHOUSE_PASSWORD` |
+| **Yılda bir** | Postgres servis rolleri, Redis kullanıcıları, nesne deposu kullanıcıları, öteki Keycloak istemci sırları, iç servis belirteçleri (`RAG_TOKEN_*`, `SANDBOX_TOKEN_*`, `WATERMARK_TOKEN_*`, `API_BRIDGE_TOKEN_PORTAL`, `GUARD_TOKEN_*`, `LITELLM_ADMIN_TOKEN_GUARD`, `GUARD_GATEWAY_SECRET`), `SYSTEM_INGEST_KEY`, `CLICKHOUSE_PASSWORD` |
 | Kurumun kuralına göre | `SMTP_PASSWORD` (kurumun e-posta hesabı) |
 | **Değiştirilmez** | `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` — değişirse kayıtlı veri ve anahtarlar okunamaz |
 | Dikkatle | `BACKUP_PASSPHRASE` — değişirse eski yedekler **eski** parolayla açılır; eski parola, o yedeklerin saklama süresi bitene kadar kasada kalır |

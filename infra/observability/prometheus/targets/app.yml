@@ -15,6 +15,10 @@
 # LiteLLM yönetim geçidi (SG F1.8): ana anahtarı taşıyan süreç; düşerse portal model / anahtar yönetemez
 - targets: ["litellm-admin:9464"]
   labels: {service: litellm-admin}
+# Koruma Servisi (KS, ADR-104): düşerse LiteLLM istekleri korumasız geçirir (fail_open); ServiceDown + Loki
+# GuardServiceUnreachable. Yargıç göstergeleri (hisar_guard_*) burada üretilir.
+- targets: ["guard-service:9464"]
+  labels: {service: guard-service}
 # DBOS işçileri (H17): süreç göstergeleri; ölürse ServiceDown. İş kuyruğu göstergeleri portal-api'den.
 - targets: ["ingest-worker:9464"]
   labels: {service: ingest-worker}

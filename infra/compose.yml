@@ -102,6 +102,7 @@ services:
       REDIS_AGENT_PASSWORD: ${REDIS_AGENT_PASSWORD}
       REDIS_RAG_PASSWORD: ${REDIS_RAG_PASSWORD}
       REDIS_VOICE_AGENT_PASSWORD: ${REDIS_VOICE_AGENT_PASSWORD}
+      REDIS_GUARD_PASSWORD: ${REDIS_GUARD_PASSWORD}
     command:
       - sh
       - -c
@@ -122,6 +123,8 @@ services:
         -@all +incr +incrby +expire +multi +exec +discard +ping +hello +auth "+client|setinfo"
         --user voiceagent on ">$${REDIS_VOICE_AGENT_PASSWORD}" "~vt:*" "~vc:*"
         -@all +getdel +incrby +decrby +expire +ping +hello +auth "+client|setinfo"
+        --user guard on ">$${REDIS_GUARD_PASSWORD}" "~guard:*"
+        -@all +get +set +del +incr +incrby +expire +multi +exec +discard +ping +hello +auth "+client|setinfo"
         --user ops on ">$${REDIS_OPS_PASSWORD}" "~ops:*" "%R~gate:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo" +watch +unwatch +exists +pexpire +setex +info +zcount
@@ -293,7 +296,9 @@ services:
       # NO_PROXY yalnızca LiteLLM'in kendi iç bağımlılıkları; portal-api bu adları MCP adresi olarak kabul etmez.
       HTTP_PROXY: http://mcp-egress:3128
       HTTPS_PROXY: http://mcp-egress:3128
-      NO_PROXY: localhost,127.0.0.1,host.docker.internal,langfuse,gpu-server,api-bridge
+      NO_PROXY: localhost,127.0.0.1,host.docker.internal,langfuse,gpu-server,api-bridge,guard-service
+      # Koruma Servisi geçit ucu (KS, ADR-104): LiteLLM → guard-service `x-api-key`; aynı değer kasada guard-service'te
+      GUARD_GATEWAY_SECRET: ${GUARD_GATEWAY_SECRET}
     volumes:
       - ./litellm:/app/config:ro
       - ./models.toml:/app/models.toml:ro      # anlamsal koruyucu `guard` rolünü buradan okur (AK)
@@ -916,6 +921,48 @@ services:
       interval: 15s
       start_period: 20s
 
+  # Koruma Servisi (KS, ADR-104; guard modülü): LiteLLM'in geçit koruma ucu (Generic Guardrail API, `x-api-key`),
+  # iç uçlar (portal Dene'si, agent-service / runs-worker kuralları; çağıran başına servis belirteci) ve dış koruma
+  # API'si (Traefik `api.*` altında yalnızca `/v1/moderations` ve `/v1/guard/`, müşteri anahtarıyla). Yargıç çağrısı
+  # kurumun takımındaki anahtarla (litellm-admin'den kendi belirteciyle); LiteLLM ana anahtarı YOK. Servis düşerse
+  # LiteLLM isteği geçirir (fail_open) → GuardServiceUnreachable alarmı; `restart` ve sağlık denetimi bu yüzden.
+  guard-service:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: ${GUARD_SERVICE_MEM_LIMIT:-512m}
+    image: hisar-backend:local
+    command: ["uvicorn", "apps.guard_service.main:app", "--host", "0.0.0.0", "--port", "8500"]
+    environment:
+      <<: *backend-env
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › guard-service; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: guard-service
+      HISAR_ENV: ${HISAR_ENV:-local}
+      BAO_APPROLE_FILE: /run/secrets/approle
+      LITELLM_BASE_URL: http://litellm:4000              # yargıç çağrısı kurumun anahtarıyla (K1)
+      MODEL_BACKEND: ${MODEL_BACKEND:-ollama}            # yargıç modeli katalogdan (models.toml, ADR-026)
+      CATALOG_DIR: /etc/hisar/catalog                    # catalog/guardrails: KVKK paketi, yargıç istemi
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      METRICS_PORT: "9464"
+      EXPOSE_API_DOCS: "false"
+    volumes:
+      - ./limits.toml:/etc/hisar/limits.toml:ro
+      - ./models.toml:/etc/hisar/models.toml:ro
+      - ../catalog:/etc/hisar/catalog:ro
+    secrets: [{source: approle-guard-service, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    # llm: LiteLLM geçit ucunu çağırır, yargıç LiteLLM'e gider; app: portal-api / agent-service / runs-worker ve
+    # litellm-admin; edge: dış koruma API'si
+    networks: [vault, db, cache, llm, app, edge, metrics]
+    depends_on:
+      openbao: {condition: service_healthy}
+      portal-api: {condition: service_started}           # imajı portal-api derler
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8500/health')"]
+      interval: 15s
+      start_period: 20s
+
   # Genel ses API'si (ADR-088, SES): OpenAI uyumlu /v1/audio/*; müşterinin anahtarı doğrulanır ve LiteLLM'e aynen
   # geçer (bütçe, harcama). stt / tts rolü yoksa (yerel) uçlar 503. Yükleme gövdesi bellekte (25 MB, kurum kısıtı).
   voice-service:
@@ -1532,6 +1579,8 @@ secrets:
     file: ./secrets/approle/voice-worker.json
   approle-litellm-admin:
     file: ./secrets/approle/litellm-admin.json
+  approle-guard-service:
+    file: ./secrets/approle/guard-service.json
   approle-voice-agent:                             # DZ3 C8: yan konteyner secrets-voice-agent
     file: ./secrets/approle/voice-agent.json
   approle-watermark:                               # DZ3 C8: yan konteyner secrets-watermark

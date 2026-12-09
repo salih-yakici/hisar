@@ -155,6 +155,22 @@ def test_rag_face_exposes_only_the_public_rag_api():
         assert not _allowed(internal, exact, prefixes)
 
 
+def test_guard_face_exposes_only_the_public_guard_api():
+    """KS (ADR-104): api.* üzerinde guard-service yalnızca `/v1/moderations` ve `/v1/guard/`; LiteLLM'in çağırdığı
+    geçit ucu, iç uçlar (Dene, kurallar) ve /health dışarı açılmaz. Uygulamanın bütün /v1 uçları yönlendirilir."""
+    from apps.guard_service.main import create_app as guard_app
+    text = DYNAMIC.read_text()
+    block = text[text.index("    guard-public:\n"): text.index("    voice-public:\n")]
+    exact = set(re.findall(r"\bPath\(`([^`]+)`\)", block))
+    prefixes = set(re.findall(r"\bPathPrefix\(`([^`]+)`\)", block))
+    assert exact == {"/v1/moderations"} and prefixes == {"/v1/guard/"} and "service: guard-service" in block
+    paths = [re.sub(r"\{[^}]+\}", "x", p) for p in guard_app().openapi()["paths"]]
+    assert all(_allowed(p, exact, prefixes) for p in paths if p.startswith("/v1/"))
+    for internal in ("/beta/litellm_basic_guardrail_api", "/internal/check", "/internal/rules", "/health",
+                     "/metrics", "/docs", "/v1/guardx"):
+        assert not _allowed(internal, exact, prefixes), internal
+
+
 def test_voice_face_exposes_only_the_public_speech_api():
     """ADR-088: api.* üzerinde voice-service yalnızca genel ses API'si; /health ve /metrics dışarı açılmaz, LiteLLM'in
     ses uçları (ör. /v1/audio/translations) bu süreçte yok. Uygulamanın bütün /v1 uçları yönlendirilir. Görüşme sonucu

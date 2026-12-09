@@ -67,6 +67,9 @@ else printf "  HATA voice  GET    %-22s %s (voice-service yanıtı değil)\n" "$
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $A" -H "Authorization: Bearer x" "$BASE/v1/audio/calls/abc/outcome")
 if [[ $code == 401 || $code == 422 ]]; then printf "  ok   %-4s GET    %-22s %s\n" "$code" "$A" "/v1/audio/calls/abc/outcome → voice-service (uygulama yanıtı)"
 else printf "  HATA %-4s GET    %-22s %s (beklenen: voice-service 401/422)\n" "$code" "$A" "/v1/audio/calls/abc/outcome"; fail=1; fi
+# Koruma API'si (KS, ADR-104): guard-service yalnızca dış uçlarla
+check open POST "$A" /v1/guard/check
+check open POST "$A" /v1/moderations
 check open GET  "$A" //v1/models          # sanitizePath → /v1/models (izinli yola normalleşme atlatma değil)
 # --- kapalı olmalı (3. tur Z1 atlatmaları dahil)
 for path in /api/metrics /apimetrics /api%2Fmetrics /api%2fmetrics /api//metrics /api/metrics/ \
@@ -85,8 +88,13 @@ for path in /key/list /ui /team/list /spend/logs /model/info /v1/model/info /v1/
             /assistants /api-keys /auth/me /embed /embedv1/widget.js /v1/embed /v1/embed/sessions/x \
             /v1/audio/translations /v1/audio/voices/x /v1/audio \
             /v1/audio/calls /v1/audio/calls/x /v1/audio/calls/x/outcome/x /v1/audio/calls/x/outcome/ \
-            /v1/audio/calls/outcome /v1/audio/calls/a%2Fb/outcome /internal/voice/calls; do
+            /v1/audio/calls/outcome /v1/audio/calls/a%2Fb/outcome /internal/voice/calls \
+            /v1/guard /v1/guardx /v1/moderations/x; do
   check deny GET "$A" "$path"
+done
+# Koruma Servisi'nin geçit ucu (yalnızca LiteLLM, iç ağ) ve iç uçları (Dene, kurallar) dışarı kapalı
+for path in /internal/check /internal/rules /beta/litellm_basic_guardrail_api /v1/guard/../../internal/check; do
+  check deny POST "$A" "$path"
 done
 (( fail )) && { echo "YÖNLENDİRME TESTİ BAŞARISIZ"; exit 1; }
 echo "yönlendirme testi geçti"

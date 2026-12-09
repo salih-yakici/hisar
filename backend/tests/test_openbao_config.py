@@ -257,14 +257,32 @@ def test_rotation_previous_goes_only_to_the_callee():
     assert "RAG_TOKEN_PORTAL_PREVIOUS" not in bao_admin.with_previous(callee, values, {"RAG_TOKEN_PORTAL": "yeni"})
 
 
+def test_guard_gateway_secret_previous_reaches_guard_service_only():
+    """KS: geçit sırrı `.env`'de (LiteLLM okur); döndürmede önceki değer yalnızca guard-service'e gider ve ayarı onu
+    okur (LiteLLM güncel değeri taşır; sıra docs/18)."""
+    from apps.guard_service.config import GuardSettings
+    _, services = bao_admin.load_services()
+    values = {**bao_admin.read_env(INFRA_DIR / ".env.example"), "GUARD_GATEWAY_SECRET": "yeni",
+              "GUARD_GATEWAY_SECRET_PREVIOUS": "eski"}
+    names, optional = bao_admin.load_shared()
+    values |= {n: "kasadan" for n in [*names, *optional]}
+    for name, spec in services.items():
+        env = spec.get("env", {})
+        out = bao_admin.with_previous(env, values, bao_admin.render_env(env, values))
+        assert ("GUARD_GATEWAY_SECRET_PREVIOUS" in out) == (name == "guard-service"), name
+    assert "guard_gateway_secret_previous" in GuardSettings.model_fields
+
+
 def test_callee_settings_have_previous_fields_for_every_rotatable_token():
     """Kasa `<AD>_PREVIOUS` yazdığında çağrılanın ayarı onu okur (alan yoksa sessizce yok sayılırdı)."""
     from apps.api_bridge.config import BridgeSettings
+    from apps.guard_service.config import GuardSettings
     from apps.litellm_admin.config import AdminGateSettings
     from apps.rag_service.config import RagSettings
     _, services = bao_admin.load_services()
     names, _ = bao_admin.load_shared()
-    settings = {"rag-service": RagSettings, "api-bridge": BridgeSettings, "litellm-admin": AdminGateSettings}
+    settings = {"rag-service": RagSettings, "api-bridge": BridgeSettings, "litellm-admin": AdminGateSettings,
+                "guard-service": GuardSettings}
     for service, spec in services.items():
         for field, template in spec.get("env", {}).items():
             if field in names and "_TOKEN_" in field and template == f"${{{field}}}":

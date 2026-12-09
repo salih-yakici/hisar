@@ -7,7 +7,7 @@ from hisar_core.config import INFRA_DIR
 
 COMPOSE = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf-8"))
 SERVICES = COMPOSE["services"]
-API_SERVICES = ["portal-api", "agent-service", "rag-service"]
+API_SERVICES = ["portal-api", "agent-service", "rag-service", "guard-service"]
 
 
 @pytest.mark.parametrize("name", API_SERVICES)
@@ -27,6 +27,7 @@ HARDENED = [
     "portal-api",
     "agent-service",
     "rag-service",
+    "guard-service",
     "ingest-worker",
     "voice-service",
     "watermark",

@@ -39,6 +39,14 @@ def postgres(i: int) -> str:
     return f"2026-11-22 00:00:00.000 UTC [{1000 + i}] ERROR:  relation \"alarm_test_{i}\" does not exist"
 
 
+def litellm_fail_open(i: int) -> str:
+    """LiteLLM 1.103.4 (`JSON_LOGS`) Koruma Servisi'ne ulaşamayınca isteği geçirirken yazdığı satır (Generic
+    Guardrail API `_fail_open_passthrough`; KS, ADR-104). Sentetik: hata ayrıntısı uydurma, içerik yok."""
+    return json.dumps({"message": "Generic Guardrail API error (fail-open). Proceeding without guardrail. "
+                                  f"Error: alarm-test {RUN}-{i}", "level": "CRITICAL",
+                       "timestamp": "2026-12-09T00:00:00"})
+
+
 # Her durum: (ad, akış etiketleri, satırlar, beklenen alarmlar, olmaması gereken alarmlar). Alarm: etiket alt kümesi.
 CASES: list[tuple[str, dict, list[str], list[dict], list[dict]]] = [
     ("ErrorLogBurst: bir serviste 25 hata satırı",
@@ -72,6 +80,10 @@ CASES: list[tuple[str, dict, list[str], list[dict], list[dict]]] = [
     ("KeycloakUserUpdateBurst: kurum realm'inde 10 dakikada 6 kullanıcı güncellemesi",
      KEYCLOAK, [keycloak("UPDATE", TENANT, "USER", f"users/{RUN}-{i}") for i in range(6)],
      [{"alertname": "KeycloakUserUpdateBurst", "realm": TENANT}], []),
+    # KS: gruplanmayan kural (PostgresErrorBurst gibi); koşudan önce etkinse kanıt sayılmaz
+    ("GuardServiceUnreachable: LiteLLM 10 dakikada 6 kez Koruma Servisi'ni atlayıp geçirdi",
+     {"service": "litellm", "level": "error"}, [litellm_fail_open(i) for i in range(6)],
+     [{"alertname": "GuardServiceUnreachable"}], []),
 ]
 
 
