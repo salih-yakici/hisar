@@ -2193,6 +2193,13 @@ Uygulama kuralları:
 - Düz model adı (`hisar-qwen4-35b-a3b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
   takımı yalnızca müşteriye açık modelleri çağırabilir; müşteriye açık olmayan (`customer = false`) modeller kapalıdır; `stream: true`
   ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
+- Araç çağrısı argümanı (KS): istekte araç (`tools`) tanımlıysa cevaptaki `tool_calls[*].function.arguments` kurumun
+  varsayılan koruma profiliyle maskelenir (yalnızca çıktı taraması açıksa; kurallar alınamazsa denetimsiz geçer, K3).
+  Akışta bir cevabın (`choices[].index`) araç çağrısı parçaları argüman tamamlanınca o cevabın bütün çağrılarıyla tek
+  `delta.tool_calls` olayında gelir (çağrı `index`'leri korunur); metin parçaları beklemez. Engel kuralında akışsız
+  yanıt `content_blocked` 400; akışta, geçidin metin engelindekiyle aynı akış ortası çerçeve gelir ve akış biter
+  (`[DONE]` yok): `data: {"error": {"message": "Content blocked: <ETİKET>", "type": "None", "param": "None", "code": "400"}}`.
+  İstemci engeli `message` önekinden tanır. Araçsız istekte akış değişmez.
 - Düz model adının durumu (MY; ADR-026 eki, ADR-099 ek 1): aşağıdaki "Model adı kuralı".
 - `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `document-assistant` (kodda), sonra
   kiracının asistanları (tablo, 1.6); `assistant:taslak` yalnızca portal sohbet anahtarıyla.

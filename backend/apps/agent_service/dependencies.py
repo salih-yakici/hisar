@@ -279,12 +279,14 @@ def get_model_catalog() -> ModelCatalog:
 
 
 def get_chat_service(
+    request: Request,
     models: ModelGateway = Depends(get_model_gateway),
     limits: TenantLimits = Depends(get_tenant_limits),
     runner: AgentRunner = Depends(get_agent_runner),
     models_toml: ModelCatalog = Depends(get_model_catalog),
 ) -> ChatService:
-    service = ChatService(models, limits, models_toml.context_of, models_toml.inactive_model)
+    service = ChatService(models, limits, models_toml.context_of, models_toml.inactive_model,
+                          guard_rules=getattr(request.app.state, "guard_rules", None))   # KS 13b
     service.register_prefix(ASSISTANT_PREFIX, runner.handle)
     service.register_prefix(AGENT_PREFIX, runner.handle)              # kurulu ajan (MP adım 4)
     return service

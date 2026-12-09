@@ -4,6 +4,8 @@ tarafı — geçidin cevaptaki argümana uyguladığı taraf) maskelenir; ENGEL 
 uygulanan kurallar yalnızca tabanınkidir (`RuleSnapshot.applied`). İçerik loglanmaz; yalnızca kuralın etiketi."""
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from hisar_core.json_values import is_array, is_object
@@ -41,3 +43,21 @@ def check_arguments(value: object, snapshot: RuleSnapshot) -> ArgumentCheck:
     except _BlockedError as blocked:
         return ArgumentCheck(value, blocked.finding)
     return ArgumentCheck(value if masked == value else masked)
+
+
+# Düz model geçişinde (KS 13b) cevaptaki argüman metni (OpenAI `function.arguments`, JSON dizesi) → denetim
+ToolArgsGuard = Callable[[str], ArgumentCheck]
+
+
+def check_argument_text(raw: str, snapshot: RuleSnapshot) -> ArgumentCheck:
+    """JSON ise yaprakları maskelenip yeniden yazılır (değişmediyse aynen); JSON değilse dizenin kendisi denetlenir.
+    `value` her zaman `str`."""
+    try:
+        parsed: object = json.loads(raw)
+    except ValueError:
+        result = evaluate_rules(snapshot.applied, snapshot.pack, raw, Side.OUTPUT)
+        return ArgumentCheck(raw, result.blocked) if result.blocked else ArgumentCheck(result.text)
+    checked = check_arguments(parsed, snapshot)
+    if checked.blocked is not None:
+        return ArgumentCheck(raw, checked.blocked)
+    return ArgumentCheck(raw if checked.value is parsed else json.dumps(checked.value, ensure_ascii=False))

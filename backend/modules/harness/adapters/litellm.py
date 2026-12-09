@@ -22,6 +22,7 @@ from hisar_core.gateway_errors import CONTEXT_HINT, block_error, raise_for_statu
 from hisar_core.headers import GUARD_TOKEN_HEADER
 from hisar_core.json_values import as_array, as_object, is_object
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.guard_args import ToolArgsGuard
 
 log = logging.getLogger("hisar.agent")
 # (kurum, iddialar) → imzalı koruma belirteci (`JobTokens.for_tenant`; süresince önbellekte, bitmeden yenilenir)
@@ -41,13 +42,15 @@ class LiteLLMGateway:
         _raise_if_synthetic_block(data)
         return data
 
-    async def open_stream(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[bytes]:
+    async def open_stream(self, caller: CallerKey, body: dict[str, Any], *,
+                          tool_args: ToolArgsGuard | None = None) -> AsyncIterator[bytes]:
         r = await send(self._client, await self._chat_request(caller, body), stream=True)
         if r.status_code != HTTPStatus.OK:
             await r.aread()
             await r.aclose()
             _raise_for_status(r)
-        return await _relay_checked(r)
+        stream = await _relay_checked(r)
+        return _guard_tool_calls(stream, tool_args) if tool_args is not None else stream
 
     async def stream_chat(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
         """Model akışı ayrıştırılmış parçalar olarak (ajan döngüsü metni yazıldıkça iletir)."""
@@ -161,6 +164,122 @@ async def _relay(head: bytes, rest: AsyncIterator[bytes], r: httpx.Response) -> 
             yield chunk
     finally:
         await r.aclose()
+
+
+# YAMA(TL izni: docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md) — kaldırma en geç 2027-03-31 ya da LiteLLM
+# cevaptaki araç argümanını dönüştürdüğünde (geçit yoluna taşınır). Yalnızca düz model geçişi
+# (`ChatService._passthrough` `tool_args` verir); asistan yolu `GuardArgs` ara katmanında.
+_EVENT_END = b"\n\n"
+_BLOCK_FRAME = {"type": "None", "param": "None", "code": "400"}      # geçidin akış ortası engel çerçevesiyle aynı biçim
+
+
+async def _guard_tool_calls(stream: AsyncIterator[bytes], check: ToolArgsGuard) -> AsyncIterator[bytes]:
+    """Akışta araç çağrısı parçaları (`delta.tool_calls`) cevap (`choices[].index`) başına argüman tamamlanana kadar
+    (o cevabın `finish_reason`'ı, `[DONE]` ya da akış sonu) bekletilir, argüman denetlenip o cevabın bütün çağrıları
+    tek olayda (çağrı `index`'leri korunur, `finish_reason: null`) iletilir; metin ve diğer olaylar beklemeden aynen
+    (araçsız akışın baytları değişmez). ENGEL'de bekletilenler düşer, `Content blocked: <ETİKET>` hata çerçevesiyle
+    akış biter (`[DONE]` yok). Üst akışın hata olayı bekletileni düşürüp aynen geçer. İç akış her durumda kapanır
+    (engel, istemcinin kopması)."""
+    pending = b""
+    held: dict[int, dict[int, dict[str, Any]]] = {}           # cevap → çağrı index → birikim
+    base: dict[str, Any] = {}
+    try:
+        async for raw in stream:
+            pending += raw
+            *events, pending = pending.split(_EVENT_END)
+            for event in events:
+                data = _sse_data(event)
+                if is_object(data) and data.get("error"):
+                    held.clear()                           # üst akışın engeli / hatası: bekletilen çağrı düşer
+                    yield event + _EVENT_END
+                    continue
+                rest = _take_tool_calls(data, held, base) if is_object(data) else None
+                done = list(held) if data is _DONE else [i for i in _finished(data) if i in held] \
+                    if is_object(data) else []
+                for index in done:
+                    flushed, blocked = _flush(index, held.pop(index), base, check)
+                    if blocked is not None:
+                        yield _block_frame(blocked)
+                        return
+                    yield flushed
+                if rest is None:
+                    yield event + _EVENT_END
+                elif rest:
+                    yield _sse(rest)
+        for index in list(held):
+            flushed, blocked = _flush(index, held.pop(index), base, check)
+            if blocked is not None:
+                yield _block_frame(blocked)
+                return
+            yield flushed
+        if pending:
+            yield pending
+    finally:
+        await _aclose(stream)
+
+
+async def _aclose(stream: AsyncIterator[bytes]) -> None:
+    close = getattr(stream, "aclose", None)
+    if close is not None:
+        await close()
+
+
+def _block_frame(label: str) -> bytes:
+    return _sse({"error": {"message": f"Content blocked: {label}", **_BLOCK_FRAME}})
+
+
+def _finished(chunk: dict[str, Any]) -> list[int]:
+    """Bu olayda biten cevapların `index`'leri."""
+    return [_index(c.get("index")) for c in map(as_object, as_array(chunk.get("choices"))) if c.get("finish_reason")]
+
+
+def _index(value: object) -> int:
+    return value if isinstance(value, int) else 0
+
+
+def _take_tool_calls(chunk: dict[str, Any], held: dict[int, dict[int, dict[str, Any]]],
+                     base: dict[str, Any]) -> dict[str, Any] | None:
+    """Olaydaki bütün cevapların araç parçalarını birikime alır; dönen: araç parçaları çıkarılmış olay (içerik, bitiş
+    ya da kullanım kaldıysa) ya da `{}`. Araç parçası yoksa None (olay aynen geçer)."""
+    choices = [as_object(c) for c in as_array(chunk.get("choices"))]
+    if not any(as_array(as_object(c.get("delta")).get("tool_calls")) for c in choices):
+        return None
+    base.update({k: v for k, v in chunk.items() if k in ("id", "object", "created", "model")})
+    kept: list[dict[str, Any]] = []
+    for choice in choices:
+        delta = as_object(choice.get("delta"))
+        calls = held.setdefault(_index(choice.get("index")), {}) if delta.get("tool_calls") else {}
+        for part in map(as_object, as_array(delta.get("tool_calls"))):
+            call = calls.setdefault(_index(part.get("index")), {"name": "", "arguments": ""})
+            for key in ("id", "type"):
+                if part.get(key):
+                    call[key] = part[key]
+            fn = as_object(part.get("function"))
+            call["name"] += str(fn.get("name") or "")
+            call["arguments"] += str(fn.get("arguments") or "")
+        rest = {k: v for k, v in delta.items() if k != "tool_calls" and v not in (None, "")}
+        if rest or choice.get("finish_reason"):
+            kept.append({**choice, "delta": rest})
+    if not (kept or chunk.get("usage")):
+        return {}
+    return {**chunk, "choices": kept}
+
+
+def _flush(choice: int, calls: dict[int, dict[str, Any]], base: dict[str, Any],
+           check: ToolArgsGuard) -> tuple[bytes, str | None]:
+    out: list[dict[str, Any]] = []
+    for index in sorted(calls):
+        call = calls[index]
+        checked = check(call["arguments"])
+        if checked.blocked is not None:
+            return b"", checked.blocked.block_label
+        out.append({"index": index, "id": call.get("id") or f"call_{index}", "type": call.get("type") or "function",
+                    "function": {"name": call["name"], "arguments": str(checked.value)}})
+    return _sse({**base, "choices": [{"index": choice, "delta": {"tool_calls": out}, "finish_reason": None}]}), None
+
+
+def _sse(payload: dict[str, Any]) -> bytes:
+    return b"data: " + json.dumps(payload, ensure_ascii=False).encode() + _EVENT_END
 
 
 _DONE = object()          # SSE akışının sonu (`data: [DONE]`)

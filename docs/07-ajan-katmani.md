@@ -32,6 +32,11 @@
   thread'in sonraki iletisi normal işlenir). Kurallar guard-service iç ucundan (`GuardRules`, 10 sn önbellek) koşuda
   bir kez, ilk araç çağrısında alınır; alınamazsa araç maskesiz çalışır, `hisar_guard_checks_total{outcome="unchecked"}`
   ve `guard.rules_unavailable` uyarısı (K3). LangChain `PIIMiddleware` kullanılmaz (araç argümanını maskelemez).
+  **Düz model geçişi (KS 13b, TL yama izni `docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md`, en geç
+  2027-03-31):** asistansız `/v1/chat/completions`'ta araç tanımlı istekte `ChatService._passthrough` kurum varsayılan
+  profilinin kurallarını alır; akışsız cevaptaki argüman orada, akıştaki araç parçaları `LiteLLMGateway.open_stream`
+  (`tool_args`) içinde bekletilip maskeli tek olayda iletilir; ENGEL'de akış ortası `Content blocked` çerçevesi.
+  LiteLLM cevaptaki araç argümanını dönüştürmeyi desteklediğinde geçit yoluna taşınır ve bu kod silinir.
   **İstek durumu grafiğin durumunda (§6.1 Ç3, DZ3 A4):** `HisarMiddleware.state_schema` (`HisarState`) tur sayısını
   (`hisar_rounds`), yedek model kararını (`hisar_fallback`) ve `search_tools`'la açılan araçları (`hisar_opened`)
   taşır; model katmanı durumu çağrının girdisinden okur, güncellemeyi `ExtendedModelResponse(…, Command(update=…))`
