@@ -16,9 +16,10 @@ import pytest
 
 from hisar_core.config import INFRA_DIR
 from modules.conversations.contract import StorageMasker
-from modules.platform.adapters.guardrail_pack import load_pack
+from modules.guard.adapters.pack import load_pack
+from modules.guard.contract import CustomRule
 from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
-from modules.platform.contract import CustomRule, GuardrailSettings
+from modules.platform.contract import GuardrailSettings
 from tests.contracts.conftest import Side, fake_side, pg_scope
 from tests.contracts.conversations.fakes import FakeStorageMasker
 

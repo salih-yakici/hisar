@@ -8,7 +8,8 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
-from modules.platform.contract import GuardrailSettings, Pack, Preview, current_tenant, litellm_guardrails, preview
+from modules.guard.contract import Pack
+from modules.platform.contract import GuardrailSettings, Preview, current_tenant, litellm_guardrails, preview
 from modules.platform.ports import GuardrailGateway, PlatformScope
 
 

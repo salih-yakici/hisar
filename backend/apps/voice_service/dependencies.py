@@ -14,6 +14,8 @@ from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents, Subscription
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.processes import WEBHOOK_APP
+from modules.guard.adapters.pack import load_pack
+from modules.guard.contract import Pack
 from modules.harness.contract import ON_CALL_OUTCOME, WEBHOOK_QUEUE
 from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
 from modules.inference.adapters.litellm_audio import LiteLLMAudio
@@ -21,13 +23,12 @@ from modules.inference.adapters.omni_speakers import speaker_registry
 from modules.inference.adapters.omni_stream import speech_streamer
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
-from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.adapters.guardrail_storage_masker import mask_for_storage
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_tenant_guardrail_settings import PgTenantGuardrailSettings
 from modules.platform.adapters.pg_tenant_timezones import PgTenantTimezones
 from modules.platform.contract import WORKFLOW_CLASSES as PLATFORM_WORKFLOWS
-from modules.platform.contract import GuardrailSettings, Pack, TenantGuardrailSettings, TenantLimits
+from modules.platform.contract import GuardrailSettings, TenantGuardrailSettings, TenantLimits
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore

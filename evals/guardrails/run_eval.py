@@ -34,7 +34,8 @@ import httpx
 import yaml
 
 from hisar_core.config import CoreSettings
-from modules.platform.contract import CustomRule, GuardrailSettings, Pack, preview
+from modules.guard.contract import CustomRule, Pack
+from modules.platform.contract import GuardrailSettings, preview
 
 log = logging.getLogger("hisar.evals")
 HERE = Path(__file__).resolve().parent

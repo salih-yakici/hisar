@@ -12,7 +12,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from hisar_core.errors import AppError
-from modules.platform.contract import Pack, TenantStatus, litellm_guardrails
+from modules.guard.contract import Pack
+from modules.platform.contract import TenantStatus, litellm_guardrails
 from modules.platform.ports import GuardrailGateway, PlatformScope, TenantDirectory
 
 log = logging.getLogger("hisar.platform")

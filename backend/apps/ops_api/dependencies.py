@@ -38,6 +38,7 @@ from modules.connections.services.mcp_service import McpService
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.conversations.contract import WORKFLOW_CLASSES as CONVERSATIONS_WORKFLOWS
 from modules.evaluation.contract import WORKFLOW_CLASSES as EVALUATION_WORKFLOWS
+from modules.guard.adapters.pack import load_pack
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.harness.adapters.redis_gate import RedisGateProbe
 from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
@@ -50,7 +51,6 @@ from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
 from modules.marketplace.adapters.pg_catalog_writer import PgCatalogWriter
 from modules.marketplace.services.publishing import PackagePublisher
-from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.adapters.keycloak_oidc import KeycloakOIDC
 from modules.platform.adapters.keycloak_realm_sso import KeycloakRealmSso
 from modules.platform.adapters.keycloak_realms import KeycloakRealms

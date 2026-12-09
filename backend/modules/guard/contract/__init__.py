@@ -1,0 +1,48 @@
+"""guard sözleşmesi (ANAYASA §2, B2; KS): diğer modüllerin ve bileşimin guard'a dayandığı TEK yüzey. Sözleşme paketi:
+alt dosyalar aynı kurala tabidir; diğer modüller yalnızca `modules.guard.contract` import eder.
+"""
+from modules.guard.contract.rules import (  # koruma kurallarının saf ilkeleri
+    ACTIONS,
+    CHECKS,
+    KEYWORD_MAX,
+    KEYWORD_MIN,
+    LABEL_MAX,
+    LABEL_MIN,
+    PATTERN_MAX,
+    PATTERN_MIN,
+    Action,
+    Checksum,
+    CustomRule,
+    Entity,
+    EntityRule,
+    Pack,
+    RuleKind,
+    clean_rule,
+    iban_valid,
+    pattern_name,
+    tckn_valid,
+    template_regex,
+)
+
+__all__ = [
+    "ACTIONS",
+    "CHECKS",
+    "KEYWORD_MAX",
+    "KEYWORD_MIN",
+    "LABEL_MAX",
+    "LABEL_MIN",
+    "PATTERN_MAX",
+    "PATTERN_MIN",
+    "Action",
+    "Checksum",
+    "CustomRule",
+    "Entity",
+    "EntityRule",
+    "Pack",
+    "RuleKind",
+    "clean_rule",
+    "iban_valid",
+    "pattern_name",
+    "tckn_valid",
+    "template_regex",
+]

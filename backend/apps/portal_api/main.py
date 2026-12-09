@@ -64,12 +64,12 @@ from modules.conversations.workflows.events import ConversationEvents
 from modules.evaluation.contract import EVAL_QUEUE
 from modules.evaluation.workflows.eval import EvalWorkflows
 from modules.evaluation.workflows.events import EvaluationEvents
+from modules.guard.adapters.pack import load_pack
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
 from modules.harness.contract import TASK_QUEUE, WEBHOOK_QUEUE
 from modules.harness.workflows.tasks import TaskWorkflows
 from modules.knowledge.contract import INGEST_QUEUE
-from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.contract import NOTIFY_QUEUE, PendingApprovalError
 from modules.platform.workflows.notify import NotifyWorkflows
 from modules.studio.adapters.catalog_files import load_catalog, load_skills

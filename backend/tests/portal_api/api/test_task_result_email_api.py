@@ -6,7 +6,7 @@ import pytest
 
 from hisar_core.config import INFRA_DIR
 from hisar_core.limits import Limit
-from modules.platform.adapters.guardrail_pack import load_pack
+from modules.guard.adapters.pack import load_pack
 from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
 from modules.platform.contract import Notice, notify_job
 from tests.contracts.core.fakes import deliver_notices

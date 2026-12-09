@@ -12,9 +12,10 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
+from modules.guard.contract import CustomRule, EntityRule
 from modules.platform.adapters.pg_guardrails import PgGuardrailRepository
 from modules.platform.adapters.pg_tenant_guardrail_settings import PgTenantGuardrailSettings
-from modules.platform.contract import CustomRule, EntityRule, GuardrailSettings, TenantGuardrailSettings
+from modules.platform.contract import GuardrailSettings, TenantGuardrailSettings
 from tests.contracts.platform.fakes import FakeTenantGuardrailSettings
 
 

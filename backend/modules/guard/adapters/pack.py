@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-from modules.platform.contract import ACTIONS, CHECKS, Entity, Pack
+from modules.guard.contract import ACTIONS, CHECKS, Entity, Pack
 
 
 def load_pack(path: Path) -> Pack:

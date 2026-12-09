@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from apps.shared.config import PortalSettings
 from apps.shared.wiring.catalog import get_model_catalog
 from hisar_core import metrics
+from modules.guard.contract import Pack
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
 from modules.inference.adapters.pg_reconcile_log import PgReconcileLog
@@ -13,7 +14,6 @@ from modules.inference.services.reconciler import ModelReconciler
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.litellm_guardrails import LiteLLMGuardrails
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
-from modules.platform.contract import Pack
 from modules.platform.ports import PlatformScope
 from modules.platform.services.guardrail_reconciler import GuardrailReconciler
 

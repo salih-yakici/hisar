@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from hisar_core.config import INFRA_DIR
-from modules.platform.adapters.guardrail_pack import load_pack
+from modules.guard.adapters.pack import load_pack
 from modules.platform.contract import GuardrailSettings, TenantStatus
 from modules.platform.services.guardrail_reconciler import GuardrailReconciler
 from tests.contracts.platform.fakes import FakeGuardrailGateway

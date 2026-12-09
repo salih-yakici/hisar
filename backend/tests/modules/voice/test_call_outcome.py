@@ -7,7 +7,7 @@ from pathlib import Path
 
 from apps.voice_service.config import get_voice_settings
 from apps.voice_service.dependencies import GuardrailTextMasker
-from modules.platform.adapters.guardrail_pack import load_pack
+from modules.guard.adapters.pack import load_pack
 from modules.platform.contract import GuardrailSettings
 from modules.studio.contract import FieldType, OutcomeField, OutcomeSchema, RecordWhen, ValueContext
 from modules.voice.domain.call_outcome import build_outcome
