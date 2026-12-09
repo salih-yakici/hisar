@@ -83,3 +83,12 @@ Etkinlik, Asistan › Davranış › Koruma profili, Operatör › Koruma modeli
 12. **Sürüm 3 onayı.** KARAR (TL, aynen): "Onaylı, denetmene gönder (Önerilen)" — denetmen şartlarının işlenişi
     (geçit kuralı, imzalı koruma belirteci, takımsız çağrı, 409 profil silme, model değişikliği denetim kaydı, Dene
     HTTP ile) onaylı.
+
+## Adım 7 öncesi: araç argümanı maskesi (2026-12-09)
+
+13. **Araç argümanı.** Bulgu (platform-engineer, LiteLLM 1.103.4 denemesi): Generic Guardrail API cevaptaki araç
+    çağrısı argümanını görüp engelleyebiliyor ama maskeleyemiyor (`GenericGuardrailAPIResponse`'ta `tool_calls` yok);
+    bugün `scan_output` açık kurumda içerik filtresi argümanı maskeliyor. Kabul ölçütü "eşleşen her metin aynı
+    maskelenir" ile çelişki → ADR-102 madde 2 (C), plan sürüm 4. Soru: araç argümanında maskelenecek veri
+    yakalanırsa ne olsun? KARAR (TL, aynen): "Engelle (Önerilen)" — akışsız cevaptaki araç argümanında uygulanan MASKE
+    kuralı eşleşirse cevap engellenir; istekteki geçmiş mesaj argümanları `structured_messages` ile maskelenir.
