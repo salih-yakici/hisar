@@ -22,6 +22,7 @@ from tests.contracts.core.fakes import (
     FakeLimitStore,
 )
 from tests.contracts.evaluation.fakes import FakeEvalStore
+from tests.contracts.guard.fakes import FakeFloor, FakeProfiles, GuardStore
 from tests.contracts.harness.fakes import (
     FakeActions,
     FakeGeneratedFiles,
@@ -104,6 +105,7 @@ class FakeWorld:
         self.eval_runs_per_day = 10
         self.sso: dict[UUID, tuple] = {}                           # tenant → (SsoConfig, sır)
         self.sso_legacy_group_map: dict[UUID, dict[str, str]] = {}   # YT2 öncesi uygulamadaki SSO eşlemesi (geçiş)
+        self.guard = GuardStore()                                  # guard tabloları (KS): profiller, taban
 
     def add_tenant(self, slug: str, status=TenantStatus.ACTIVE, requested_by: str | None = None) -> Tenant:
         t = Tenant(uuid4(), slug.title(), slug, status)
@@ -169,10 +171,12 @@ class FakeWorld:
                     dict(self.sso), list(self.jobs))
         tasks = dict(self.__dict__.setdefault("agent_tasks", {}))
         zones = dict(self.__dict__.setdefault("timezones", {}))    # kurumun saat dilimi (tenants.timezone)
+        guard = (dict(self.guard.profiles), dict(self.guard.floors))   # aynı nesnede geri alınır (tutanlar görür)
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             self.agent_tasks, self.timezones = tasks, zones
+            self.guard.profiles, self.guard.floors = guard
             (self.tenants, self.users, self.requested_by, self.audit, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
              self.guardrails, self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results,
@@ -196,6 +200,7 @@ class _FakeUoW:
                                  FakeConnectionGroupRefs(world, tenant_id))
         self.voices = FakeVoiceAccess(world, tenant_id)
         self.guardrails = FakeGuardrails(world, tenant_id)
+        self.guard_profiles, self.guard_floor = FakeProfiles(world.guard, tenant_id), FakeFloor(world.guard, tenant_id)
         self.embeds = FakeEmbeds(world, tenant_id)
         self.catalog_templates = FakeCatalogTemplates(world, tenant_id)
         self.mcp = FakeMcp(world, tenant_id)
