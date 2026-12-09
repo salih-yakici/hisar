@@ -5,6 +5,7 @@ from modules.guard.domain.segments import (
     extends,
     holdback,
     judge_context,
+    judge_excerpt,
     new_sentences,
 )
 
@@ -37,3 +38,9 @@ def test_new_sentences_and_context():
 def test_forward_extension_rule():
     assert extends("Birinci cümle. ", "Birinci cümle. İkinci [TCKN_REDACTED].")
     assert not extends("Birinci cümle 1000", "Birinci cümle [TCKN_REDACTED]")
+
+
+def test_judge_excerpt_keeps_head_and_tail_within_the_limit():
+    assert judge_excerpt("kısa", 10) == "kısa"
+    cut = judge_excerpt("BAS" + "x" * 50 + "SON", 11)
+    assert cut == "BASxx…xxSON" and len(cut) == 11

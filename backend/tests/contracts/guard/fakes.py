@@ -192,7 +192,7 @@ class FakeJudge:
         self.calls: list[dict] = []
 
     async def judge(self, tenant_id, side, text, context, categories, topics):
-        self.calls.append({"tenant": tenant_id, "side": side, "categories": categories,
+        self.calls.append({"tenant": tenant_id, "side": side, "text": text, "categories": categories,
                            "topics": tuple(t.id for t in topics)})
         if self.fail:
             raise JudgeUnavailableError(self.fail)

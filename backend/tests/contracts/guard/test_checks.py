@@ -111,3 +111,14 @@ async def test_draft_counting_limits_and_cross_tenant(guard):
     with pytest.raises(AppError) as e:
         await activity.summary(guard.actor(role=Role.ADMIN), 5)
     assert e.value.code == "validation_error"
+
+
+async def test_long_text_reaches_the_judge_head_and_tail(guard):
+    """Kırpma ile atlatma yok (yönetici kararı adım 6 madde 2): zararsız dolgunun arkasındaki sondaki metin de gider."""
+    judge = FakeJudge()
+    checks, _ = _service(guard, judge)
+    await _profile(guard, Mode.ENFORCE)
+    text = "a" * 7000 + " SONDAKI-SALDIRI"
+    await checks.check(guard.acme, ProfileRef("Denetim"), Side.INPUT, text, Source.TRY)
+    sent = judge.calls[-1]["text"]
+    assert len(sent) == 6000 and sent.endswith("SONDAKI-SALDIRI") and sent.startswith("a") and "…" in sent

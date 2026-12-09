@@ -15,7 +15,7 @@ from modules.guard.domain.decision import decide
 from modules.guard.domain.engine import Judgement, rule_pass, targets
 from modules.guard.domain.floor import effective
 from modules.guard.domain.policy import EMPTY_FLOOR, floor_from_json, validated_policy
-from modules.guard.domain.segments import JUDGE_MAX_CHARS
+from modules.guard.domain.segments import judge_excerpt
 from modules.guard.ports import GuardScope, GuardUnit, Judge, JudgeUnavailableError, ProfileRecord
 from modules.guard.services.activity import ActivityService
 from modules.guard.services.profiles import NOT_FOUND, ensure_default, to_profile
@@ -63,7 +63,7 @@ class ChecksService:
         unchecked = False
         if rules.applied.blocked is None and asked:
             try:
-                judgement = await self._judge.judge(tenant_id, side, text[:JUDGE_MAX_CHARS], "", asked.categories,
+                judgement = await self._judge.judge(tenant_id, side, judge_excerpt(text), "", asked.categories,
                                                     asked.topics)
             except JudgeUnavailableError:
                 unchecked = True

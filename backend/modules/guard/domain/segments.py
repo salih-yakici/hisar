@@ -48,3 +48,12 @@ def judge_context(text: str, judged: int) -> str:
 def extends(sent: str, new: str) -> bool:
     """İleri uzantı kuralı: dönen metin daha önce gönderileni değiştiremez, yalnızca uzatabilir."""
     return new.startswith(sent)
+
+
+def judge_excerpt(text: str, limit: int = JUDGE_MAX_CHARS) -> str:
+    """Yargıca giden metin: sınırı aşarsa baştan yarım ve sondan yarım pay, arada `…` (zararsız dolgunun arkasına
+    saklanan saldırı da yargıca ulaşır; toplam aynı, ek çağrı yok). Kural katmanı zaten bütün metne bakar."""
+    if len(text) <= limit:
+        return text
+    head = (limit - 1) // 2
+    return f"{text[:head]}…{text[len(text) - (limit - 1 - head):]}"
