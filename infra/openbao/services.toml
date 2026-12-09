@@ -17,7 +17,7 @@
 # RUNS_KEY_SECRET, VOICE_BATCH_KEY_SECRET) yalnızca kasasız kurulumda (.env, LocalCrypto) okunur.
 names = ["RAG_TOKEN_PORTAL", "RAG_TOKEN_AGENT", "RAG_TOKEN_RUNS", "API_BRIDGE_TOKEN_PORTAL", "API_BRIDGE_SECRET",
          "LITELLM_ADMIN_TOKEN_PORTAL", "GUARD_TOKEN_PORTAL", "GUARD_TOKEN_AGENT", "GUARD_TOKEN_RUNS",
-         "LITELLM_ADMIN_TOKEN_GUARD"]
+         "LITELLM_ADMIN_TOKEN_GUARD", "GUARD_TOKEN_OPS"]
 optional = ["MARKETPLACE_SEAL_KEY", "SYSTEM_INGEST_KEY"]
 
 [settings]
@@ -81,6 +81,7 @@ DOCUMENTS_STORE_SECRET = "${OBJECTSTORE_PORTAL_DOCS_SECRET}"
 SANDBOX_FILES_SECRET = "${OBJECTSTORE_PORTAL_FILES_SECRET}"
 VOICE_FILES_SECRET = "${OBJECTSTORE_PORTAL_VOICE_SECRET}"
 RAG_SERVICE_TOKEN = "${RAG_TOKEN_PORTAL}"
+GUARD_SERVICE_TOKEN = "${GUARD_TOKEN_PORTAL}"           # portal-api → guard-service (Dene, durum; KS)
 
 [services.ops-api.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
@@ -90,6 +91,7 @@ OPS_REDIS_URL = "redis://ops:${REDIS_OPS_PASSWORD}@redis:6379/0"
 LITELLM_MASTER_KEY = "${LITELLM_MASTER_KEY}"
 KC_OPS_CLIENT_SECRET = "${KC_OPS_CLIENT_SECRET}"
 SMTP_PASSWORD = "${SMTP_PASSWORD:-}"
+GUARD_SERVICE_TOKEN = "${GUARD_TOKEN_OPS}"              # ops-api → guard-service (koruma modeli durumu; KS adım 11)
 
 [services.agent-service.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
@@ -163,6 +165,7 @@ GUARD_GATEWAY_SECRET = "${GUARD_GATEWAY_SECRET}"
 GUARD_TOKEN_PORTAL = "${GUARD_TOKEN_PORTAL}"             # çağıran başına servis belirteci (SG F1.4)
 GUARD_TOKEN_AGENT = "${GUARD_TOKEN_AGENT}"
 GUARD_TOKEN_RUNS = "${GUARD_TOKEN_RUNS}"
+GUARD_TOKEN_OPS = "${GUARD_TOKEN_OPS}"
 LITELLM_ADMIN_TOKEN = "${LITELLM_ADMIN_TOKEN_GUARD}"     # yargıç anahtarı üretme / silme (litellm-admin geçidi, 9a)
 
 # Kasaya kendisi erişmeyen servisler (DZ3 C8): AppRole kimliği `reader` yan konteynerinde (backend imajı,

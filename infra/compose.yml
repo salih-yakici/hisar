@@ -574,6 +574,8 @@ services:
       DOCUMENTS_BUCKET: ${DOCUMENTS_BUCKET}
       RAG_SERVICE_URL: http://rag-service:8200
       AGENT_SERVICE_URL: http://agent-service:8300     # Asistana sor: kiracının portal sohbet anahtarıyla
+      GUARD_SERVICE_URL: http://guard-service:8500      # Koruma: Dene ve durum (KS; app ağı)
+      GUARD_TIMEOUT_S: ${GUARD_TIMEOUT_S:-15}            # Dene yargıç süresini de bekler
       CATALOG_DIR: /etc/hisar/catalog                   # asistan şablonları (1.6)
       PUBLIC_API_URL: ${API_ORIGIN:-http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}}   # gömme: iframe ve widget adresi (ADR-020)
       MCP_DEV_HOSTS: ${MCP_DEV_HOSTS:-}                  # yalnızca geliştirme: demo MCP sunucusu (ADR-021)
@@ -637,6 +639,7 @@ services:
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
       CATALOG_DIR: /etc/hisar/catalog                   # MCP kartları (onayda adres denetimi)
+      GUARD_SERVICE_URL: http://guard-service:8500      # koruma modeli kartının durumu (KS adım 11; app ağı)
       TENANT_REALM_TEMPLATE: /etc/hisar/keycloak/tenant-realm.json   # kurum realm şablonu (YT1)
       # Konsoldaki araç bağlantıları (boş = gizli); sunucuda VPN / SSH tüneli adresleri
       OPS_LINK_GRAFANA: ${OPS_LINK_GRAFANA:-http://localhost:3001}

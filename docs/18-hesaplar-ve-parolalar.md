@@ -97,7 +97,7 @@ basılmaz) ve bitince belirteci iptal eder. Kimlik `infra/secrets/openbao-local.
 
 İç servis belirteçleri **çağıran-çağrılan çifti başına** (SG F1.4): `RAG_TOKEN_PORTAL` / `_AGENT` / `_RUNS`,
 `SANDBOX_TOKEN_AGENT` / `_RUNS`, `WATERMARK_TOKEN_PORTAL` / `_VOICE`, `API_BRIDGE_TOKEN_PORTAL`, `GUARD_TOKEN_PORTAL` /
-`_AGENT` / `_RUNS`, `LITELLM_ADMIN_TOKEN_PORTAL` / `_GUARD`. Çağıranın ayar
+`_AGENT` / `_RUNS` / `_OPS`, `LITELLM_ADMIN_TOKEN_PORTAL` / `_GUARD`. Çağıranın ayar
 alanı aynı adla kalır (`RAG_SERVICE_TOKEN` …), değeri kasada çiftin sırrıdır; çağrılan hepsini ayrı tutar ve
 kimin çağırdığını bilir. Bir belirteç sızarsa yalnızca o çift döndürülür.
 Kasadaki değeri görmek: `make bao-root` sonrası `docker compose exec -e BAO_TOKEN openbao bao kv get -mount=hisar <servis>`
@@ -355,7 +355,7 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 | `MARKETPLACE_SEAL_PUBLIC_KEY` | operatör aracı (`make package-publish`) | açık anahtar, **sır değil**: gizli anahtardan türetilir; yalnızca mühürler |
 | `API_BRIDGE_SECRET` | portal-api, api-bridge | yalnızca LiteLLM → köprü bağlantı belirteçlerinin türetme anahtarı (HMAC, ADR-051) |
 | `API_BRIDGE_TOKEN_PORTAL` | portal-api, api-bridge | portal → köprü servis belirteci (SG F1.4: eskiden `API_BRIDGE_SECRET`'in ikinci işiydi) |
-| `GUARD_TOKEN_PORTAL` / `GUARD_TOKEN_AGENT` / `GUARD_TOKEN_RUNS` | çağıran (portal-api / agent-service / runs-worker) ve guard-service | Koruma Servisi iç uçları (Dene, kurallar), çift başına (KS, SG F1.4); yalnızca kasada |
+| `GUARD_TOKEN_PORTAL` / `GUARD_TOKEN_AGENT` / `GUARD_TOKEN_RUNS` / `GUARD_TOKEN_OPS` | çağıran (portal-api / agent-service / runs-worker / ops-api) ve guard-service | Koruma Servisi iç uçları (Dene ve durum, kurallar, ops koruma modeli kartının durumu), çift başına (KS, SG F1.4); yalnızca kasada. guard-service dördü olmadan açılmaz |
 | `LITELLM_ADMIN_TOKEN_GUARD` | guard-service ve litellm-admin | guard-service → yönetim geçidi; yalnızca kurumun yargıç anahtarını üretip silebilir (KS 9a); yalnızca kasada |
 | `GUARD_GATEWAY_SECRET` | LiteLLM (`.env`) ve guard-service (kasa) | LiteLLM → geçit koruma ucu `x-api-key` (KS, ADR-104) |
 | kasa `transit/keys/guard-agent`, `guard-runs` | imza: agent-service / runs-worker (kasa politikası); açık anahtar: guard-service (`transit_public`) | koruma belirtecinin imza anahtarı (`x-hisar-guard-token`, RS256, `aud = guard-service`; KS) |

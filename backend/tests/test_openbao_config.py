@@ -179,7 +179,7 @@ def test_internal_tokens_are_per_caller_callee_pair():
     """SG F1.4: aynı çağrılanın çağıranları aynı `.env` sırrını paylaşmaz; çağrılan her çağıranın belirtecini tutar."""
     _, services = bao_admin.load_services()
     for field, callee in (("RAG_SERVICE_TOKEN", "rag-service"), ("SANDBOX_SERVICE_TOKEN", None),
-                          ("WATERMARK_TOKEN", None)):
+                          ("WATERMARK_TOKEN", None), ("GUARD_SERVICE_TOKEN", "guard-service")):
         sources = [s["env"][field] for s in services.values() if field in s.get("env", {})]
         assert len(sources) >= 2 and len(set(sources)) == len(sources), field
         if callee:
