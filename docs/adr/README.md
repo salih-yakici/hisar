@@ -5502,3 +5502,18 @@ TL'ce kabul edilemez bulunursa, kural katmanı geçide geri alınabilir (`custom
   koruma iletisi gösterilir (`content_blocked`), araç çalışmaz; görüşme ve servis sürer, sonraki mesaj normal işlenir.
 - `/v1/completions` akışı (madde 11 / S1): ölçüm sonucu **eşdeğer** — bugünkü içerik filtresi de bu yolda akışlı
   çıktıyı denetlemiyordu (adım 7 denemesi); docs/05'e adım 7 belgesiyle girer.
+
+**Ek 3 — araç argümanı maskelenmez, yama kapandı (KS, 2026-12-09; kayıt `docs/denetim/2026-12-09-tl-karar-KS-functions.md`,
+plan sürüm 7 @ 11824908, tasarım kaydı `docs/denetim/2026-12-09-ks-tasarim-7.md`).**
+- F2 (TL, "Araç argümanı hiç maskelenmesin"): araç çağrısı argümanı hiçbir yolda maskelenmez (asistan yolu, düz model
+  geçişi, geçit). Argümana yalnızca ENGEL kuralları geçitte uygulanır (çıktı taraması açık profilde; JSON anahtar ve
+  değer yaprakları denetlenir); geçmiş mesajdaki argüman denetlenmez. Ek 2'deki madde 14 (araç argümanı maskesi) ve
+  madde 15 (K4 yama izni) kalemleri bu ekle **geçersizdir**; asistan yolundaki `GuardArgs` katmanı ve `/internal/rules`
+  zinciri de kalktı (geçitteki ENGEL'in kopyası olurdu).
+- Yama kapandı: düz model geçişi tamponu ve `YAMA` işaretleri KS adım 24b'de silindi; ANAYASA §15.36 "Kapandı". İzin
+  kaydı değiştirilmez.
+- S2 (TL, "Onaylı, sınırlama kabul (Önerilen)"): düz model API'sinde akışlı + araçlı kullanımda ENGEL'e takılan araç
+  argümanı müşterinin istemcisine ulaşır, akış sonra `Content blocked` çerçevesiyle kesilir (docs/03); asistan, ses ve
+  portal yolunda araç çalışmaz.
+- F1 (TL, ADR-099 istisnası): düz geçişte `functions` / `function_call` geçişsiz 422 (`validation_error`); geçidin araç
+  argümanı engelini atlatırdı. docs/03 › Dış sözleşme değişiklikleri satırı.
