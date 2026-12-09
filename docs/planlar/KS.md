@@ -1,7 +1,8 @@
 # KS — Koruma Servisi: KVKK + anlamsal koruma, ayrı servis ve dış API, profiller, değiştirilebilir model
 
-**Durum: sürüm 2 (2026-12-09). TL onayı 2026-12-09 ("Onaylı, denetmene gönder (Önerilen)"; maket ve adım 3
-istisnası dahil); K1–K3 cevapları işlendi; denetmen tasarım kapısı bekliyor.** TL kayıtları
+**Durum: sürüm 3 (2026-12-09). Sürüm 2 @ 8497c0b7 ŞARTLI UYGUN (`docs/denetim/2026-12-09-ks-tasarim.md`); şartlar 1–5
+ve düzeltmeler 6–10 (§ "Şart → madde (sürüm 2 kaydı)") işlendi. TL onayı 2026-12-09 ("Onaylı, denetmene gönder (Önerilen)"; S1 kararı işlendi), denetmen 2. tur. Sürüm 2
+TL onayı 2026-12-09 ("Onaylı, denetmene gönder (Önerilen)"; maket ve adım 3 istisnası dahil).** TL kayıtları
 `docs/denetim/2026-12-09-tl-karar-KS-kapsam.md` (madde 1–10). Dal `claude/ks` (main @ 74fa58b9). Maket:
 https://claude.ai/artifact/SmWjbFVQQcbfCaKZdLTRXj (adım 0 tamam). Sürüm geçmişi sonda.
 
@@ -86,6 +87,30 @@ güncellenir).
 | K3 | Servis / model erişilemezse | "Model düşerse çalışma devam edebilir . Sadece guard modelinin düştüğü uyarı olarak verilmeli" → iki katman da açık-hata, uyarı görünür; profildeki "erişilemezse engelle" seçeneği kalkar. (Reddedilen: kural katmanında kapalı-hata) |
 | P | Plan | "Onaylı, denetmene gönder (Önerilen)"; maket ve adım 3 istisnası dahil |
 
+**Sürüm 3'te değişen (denetmen bulguları; TL'ye gösterilir):**
+1. **Yönetim geçidi kuralı (bulgu 1):** yargıç anahtarını yalnızca guard-service üretebilir. litellm-admin geçidine
+   guard-service çağıranı eklenir. Korumadan çıkış alanları (`opted_out_global_guardrails`,
+   `disable_global_guardrails`) yalnızca bu çağırana, yalnızca `purpose = guard-judge`, tek model ve kısa ömürle geçer.
+   portal-api bu alanları yazamaz. Yeni adım 9a, security danışması commit başına.
+2. **Profil seçimi istekle değiştirilemez (bulgu 2):** başlık yerine harness'ın kasada imzaladığı kısa ömürlü koruma
+   belirteci (bugünkü "iş belirteci" mekanizması). Müşterinin gönderdiği başlık yok sayılır, kurum varsayılanı uygulanır.
+   ADR-019'daki "istekle kapatılamaz" kuralı aynen geçerli.
+3. **Açık yollar ölçüldü (bulgu 3):** `/v1/completions` akışında çıktı hiç denetlenmiyor (LiteLLM bu yolda akış
+   dönüşümünü desteklemiyor). S1 kararı: uç açık kalır, belgelenmiş sınırlama (aşağıda).
+4. **Kuruma bağlanamayan çağrı (bulgu 4):** sistem anahtarı gibi takımsız çağrılar denetlenmeden geçer, sayılmaz,
+   metinsiz log yazılır. Bugün de kurum koruyucusu bu çağrılara uygulanmıyor; davranış değişmez.
+5. **Kullanılan profil silinemez (bulgu 5):** bir asistan kullanıyorsa 409 `guard_profile_in_use`.
+6. **Etkinlik sayımı:** akışta tekrar sayılmaz; çağrı ve taraf başına bir kez (bulgu 7).
+7. **Koruma modeli değişikliği kayıt altında:** kim, ne zaman, hangi modele; değişiklik geçmişi tablosu (KORUMA-ACKAPA
+   madde 5). `/v1/moderations` yeni uç olarak yazıldı (bugün kapalı). Eski hata kodlarının silinmesi, yeni dosyaların
+   tür denetimi ve veritabanı rolü satırları düzeltildi (bulgu 6, 8–10).
+
+**TL kararı (sürüm 3) — S1 `/v1/completions`:** TL (aynen): "Ucu kapatmak çalışmayı bozar ama . Bu işi zaten yeni
+kurduğumuz yapı yapmayacak mı bu uca dokunmaya gerek görmüyorum sence ?" → uç kapatılmaz (alternatif 2). Bu yolda
+girdi ve akışsız çıktı yeni yapıyla denetlenir (ölçüldü); akışlı çıktı denetlenmez (LiteLLM bu yolda akış dönüşümü
+yapmıyor). Belgelenmiş sınırlama: docs/03 ve docs/05'te bir cümle, ADR-104'te kalem. Reddedilenler: ucu kapatmak
+(çalışmayı bozar); akışlı isteği reddeden kendi süzgecimiz (gövde okuma, yama riski).
+
 **Plan kararları (plan onayıyla kesinleşti):**
 - **Yeni modül `guard` + yeni süreç `guard-service`** (§16 kural 1: kendi verisi ve dili olan yeni sınırlı bağlam;
   knowledge ve voice emsali, "X as a Service"). Alternatif: platform modülünde kalmak. Daha az taşıma gerektirir, ama
@@ -93,6 +118,10 @@ güncellenir).
   (bugünkü koruma kodunun sahibi).
 - **Qwen3Guard bağdaştırıcısı yazılmaz:** TL Türkçe ölçümünü kötü buldu; §1 "ileride lazım olur" katmanı yok. Yargıç
   portu açık kalır, gerekirse yeni sınıf eklenir.
+- **Yönetici kararları (sürüm 3, ADR-102 ara teknik karar):** bulgu 1 denetmenin düzeltmesi aynen; bulgu 2 seçenek (a)
+  (yalnızca güvenilir kaynak, imzalı belirteç); bulgu 4 takımsız → geçer, sayılmaz, log; bulgu 5 `guard_profile_in_use`
+  (`group_in_use` deseni); bulgular 6–10 aynen. Dene için B3 HTTP yolu kalır (yönetici süreç içi çağrı önermişti;
+  gerekçe: yargıç anahtarını bulgu 1 kuralıyla yalnızca guard-service üretebilir, portal-api bu yetkiyi almaz).
 - **Ret cümlesi** bu planda dış API'de ve Dene sekmesinde döner. Sohbet ve seste bugünkü engel iletisi kalır.
 - **İzin:** yeni `platform.guardrails.floor` (yalnızca sahip). Taban, profil düzenleyenden ayrı bir yetkidir. Var olan
   izin adları değişmez, çünkü Keycloak realm'lerinde saklı.
@@ -113,14 +142,26 @@ içe aktarma satırını değiştirir:
 - **Profil seçimi:**
   - asistanın profili yoksa kurum varsayılanı uygulanır;
   - asistansız `/v1` çağrısına kurum varsayılanı uygulanır;
-  - başka kurumun profil kimliği yok sayılır ve varsayılan uygulanır (geçit yolunda sızıntı yok); portal ve dış API'de
-    404 döner.
+  - profil ve anlamsal anahtar yalnızca harness'ın imzalı koruma belirtecinden okunur; müşterinin gönderdiği başlık,
+    süresi geçmiş, başka kuruma ait ya da imzası tutmayan belirteç yok sayılır ve kurum varsayılanı uygulanır;
+  - başka kurumun profil kimliği portal ve dış API'de 404 döner.
+- **Kuruma bağlanamayan çağrı:** takımsız ya da tanınmayan takımlı çağrı (sistem anahtarı) denetlenmeden geçer,
+  Etkinlik'e sayılmaz, metinsiz log ve gösterge (`outcome="no_tenant"`); bugünkü davranışla aynı.
+- **Yönetim geçidi:** portal-api belirteciyle korumadan çıkış alanı taşıyan anahtar üretilemez; guard-service
+  belirteciyle yalnızca `guard-judge` amaçlı, tek modelli, kısa ömürlü anahtar üretilebilir.
+- **Profil silme:** bir asistanın taslak ya da yayındaki tanımı profili kullanıyorsa silme 409 `guard_profile_in_use`
+  (kullanan asistan sayısıyla); varsayılan profil silinemez.
 - **Taban:**
   - tabanda engelli kategori, profilde kapalı olsa ve profil izle kipinde olsa da engellenir;
   - profil düzenleyen tabanı değiştiremez (`platform.guardrails.floor` ister).
 - **İzle kipi:** maske ve engel uygulanmaz; Etkinlik'te "uygulansaydı" sayısı artar; anlamsal denetim cevabı bekletmez.
-- **Akış:** uygula kipinde cümle denetlenmeden istemciye gitmez. Yasaklı cümleden önce gösterilmiş metin yalnızca
-  denetlenmiş cümlelerden oluşur; akış `content_blocked` ile biter. Ses aynı akışı kullanır.
+- **Yollar (ölçüldü, Teknik ek › Yol tablosu):** sohbet (`/v1/chat/completions`, portal, ses, gömme; hepsi
+  agent-service → LiteLLM sohbet yolu) akışlı ve akışsız tam kapsanır; `/v1/embeddings` girdi maskesi; `/v1/completions`
+  açık kalır: girdi ve akışsız çıktı denetlenir, akışlı çıktı denetlenmez (S1, belgelenmiş sınırlama; docs/03, docs/05).
+- **Akış (sohbet yolu):** uygula kipinde cümle denetlenmeden istemciye gitmez. Yasaklı cümleden önce gösterilmiş metin
+  yalnızca denetlenmiş cümlelerden oluşur; akış `content_blocked` ile biter. Ses aynı akışı kullanır.
+- **Etkinlik sayımı:** akışta aynı bulgu bir kez sayılır (çağrı ve taraf başına); girdide yalnızca son mesajın
+  bulguları sayılır (ajan turlarında geçmiş yeniden sayılmaz).
 - **Model değişimi:**
   - operatör konsolda modeli değiştirince en geç 30 sn içinde yargıç çağrıları yeni modelle yapılır;
   - "Kapalı" seçilince anlamsal kategoriler denetlenmez, "denetlenmedi" sayılır, kural katmanı sürer.
@@ -156,10 +197,11 @@ içe aktarma satırını değiştirir:
 | 7 | `guard-service` süreci: geçit ucu (Generic Guardrail API), iç denetim ucu, akış durumu | platform-engineer |
 | 8 | Geçit hata eşlemesi: engel etiketi iletiden | platform-engineer |
 | 9 | Dış API: `/v1/guard/check`, `/v1/moderations` | platform-engineer (public-api-engineer onayı) |
+| 9a | Yönetim geçidi kuralı: guard-service çağıranı, korumadan çıkış alanları yalnızca `guard-judge` anahtarında | platform-engineer (security danışması) |
 | 10 | Kurumun yargıç anahtarı (`CallKeys.judge_key`), ops koruma modeli uçları | platform-engineer |
 | 11 | Portal uçları: profiller, taban, dene, etkinlik, durum | platform-engineer |
 | 12 | Asistan tanımına `guard_profile` ve `semantic_guard`, doğrulama ve sözleşme | platform-engineer |
-| 13 | Harness: model çağrısına profil ve anlamsal denetim başlıkları | agent-engineer |
+| 13 | Harness: model çağrısına imzalı koruma belirteci (profil, anlamsal denetim) | agent-engineer |
 | 14 | Altyapı: compose, traefik, kasa, Makefile, `update.sh`, alarmlar | devops (security danışması) |
 | 15 | Ön yüz: Koruma sayfası (Profiller, Taban, Dene, Etkinlik) | frontend-engineer |
 | 16 | Ön yüz: asistan profil seçimi, ops koruma modeli kartı | frontend-engineer |
@@ -183,13 +225,19 @@ içe aktarma satırını değiştirir:
    çalışır. Azaltma: sağlık denetimi + `restart`, `GuardServiceUnreachable` alarmı (LiteLLM'in açık-hata log satırı).
    Bakım penceresinde (`update.sh`) geçit yeni yapılandırmayla servis kalkmadan önce açılır; pencere boyunca istekler
    denetimsiz geçer (pencere zaten kapalı).
-6. **Yargıç maliyeti kurumun hesabında (K1):** her yargıç çağrısı kurumun takım bütçesinden ve hız sınırından
-   (tpm / rpm) düşer. Bütçesi dolan kurumda anlamsal denetim durur ("denetlenmedi"), asıl çağrı da bütçe nedeniyle
-   zaten reddedilir.
 4. LiteLLM son akış turunu servise "son" diye bildirmiyor. Noktalama ya da satır sonu olmadan biten son parça anlam
    denetimine girmeden gösterilebilir; kural katmanı o parçayı da denetler. Test edilir ve belgelenir.
 5. Dar boğaz: akışta her parçada bir servis çağrısı yapılır. Kural katmanı hafif; yargıç yalnızca yeni biten cümlede
    çağrılır. Örnekleme aralığı geçit yapılandırmasında.
+6. **Yargıç maliyeti kurumun hesabında (K1):** her yargıç çağrısı kurumun takım bütçesinden ve hız sınırından
+   (tpm / rpm) düşer. Bütçesi dolan kurumda anlamsal denetim durur ("denetlenmedi"), asıl çağrı da bütçe nedeniyle
+   zaten reddedilir.
+7. **Yönetim geçidinde yeni yetki (bulgu 1):** korumadan çıkış alanı taşıyan anahtar yalnızca guard-service
+   belirteciyle üretilebilir. Bu belirteç sızarsa tek modelli, kısa ömürlü, korumasız anahtar üretilebilir. Azaltma:
+   çağıran başına belirteç (döndürülebilir), geçit kuralı ve kırmızı testleri, security danışması.
+8. **`/v1/completions` akışı (bulgu 3, S1):** bu yolda akışlı çıktı denetlenmez (maske ve engel yok); girdi ve akışsız
+   çıktı denetlenir. TL kararıyla kabul edilen, belgelenmiş sınırlama (docs/03, docs/05, ADR-104). Bugün kullanan
+   müşteri yok; akışlı çıktı denetimi isteyen müşteri `/v1/chat/completions` kullanır.
 
 ## Teknik ek
 
@@ -249,6 +297,26 @@ içe aktarma satırını değiştirir:
 - Engel sınıfı `content_blocked` → kategori `guard` (`modules/harness/domain/run_record.py:19`). Ön yüz etiketi
   `frontend/src/lib/errors.ts:223-260` (`GUARD_TEHDIT` …).
 
+**Yönetim geçidi (litellm-admin, ADR-091 F1.8)**
+- `apps/litellm_admin/main.py:73-74`: yalnızca `portal-api` çağıranı (`litellm_admin_token_portal`).
+- `modules/platform/domain/litellm_gate.py:21-22` `KEY_FIELDS`'te `models` yok; `metadata` denetimsiz geçiyor
+  (:86-99). `FREE_WRITES` portalın `/guardrails`, `/policies` yazmalarını geçiriyor (eski kurum koruyucuları için).
+  Testi `tests/modules/platform/test_litellm_gate.py`.
+
+**İmzalı iş belirteci (SG F2 K3)**
+- `hisar_core/job_token.py`: `JobTokens` (kasa transit `sign`, RS256, `tid`, `aud`, `exp` 5 dk, kurum başına önbellek),
+  `JobTokenVerifier` (JWKS, `kid` = `iss`). agent-service sandbox'a böyle bildiriyor (`apps/agent_service/wiring/infra.py:68`;
+  kasa `infra/openbao/services.toml:44-49` `transit_sign`: agent-service `sandbox-agent`, runs-worker `sandbox-runs`).
+
+**Açık yollar (traefik `infra/traefik/dynamic.yml`)**
+- `/v1/chat/completions` ve `/v1/runs` → agent-service (:159); agent-service düz model ve asistan çağrısını LiteLLM
+  sohbet ucuna yapar.
+- `litellm-public` (:193-201): `/v1/completions`, `/v1/embeddings`, `/v1/models`, sağlık → LiteLLM.
+- `litellm-closed` (:221-226): kalan her şey `deny`; `/v1/moderations` bugün kapalı, docs/03'te yok.
+- Takımsız çağrı: sistem indeksleme anahtarı (`SYSTEM_INGEST_KEY`, `infra/Makefile:358`) takıma bağlı değil. Kurum
+  koruyucuları takım politikası ekiyle bağlı ve `default_on: False` (`litellm_guardrails.py:40-52`): bugün bu çağrılar
+  kurum kurallarına girmiyor.
+
 **Asistan ve ön yüz**
 - `studio/contract/definition.py:158-196` `Definition`: koruma alanı yok. Yeni alan "kapalıyken sözlükte yok"
   kuralıyla eklenir, parmak izi değişmez.
@@ -299,6 +367,10 @@ içe aktarma satırını değiştirir:
      koruyucuyu bekledi (1,5 sn bekleten sahte servis → ilk parça +2,1 sn). Engelde yanıt başlamadan 400 döndü.
   6. 2 kısa akış için servis 52 kez çağrıldı (parça başına bir tur).
   7. `skip_system_message_in_guardrail` verilmeyince `texts` sistem mesajını da içerdi.
+- **Deneme 2 (2026-12-09, aynı yöntem; denetmen bulgusu 3):** her açık yol, girdi "TCKN123" maskesi, çıktıda maske ve
+  "YASAK" engeli. Sonuçlar "Yol tablosu"nda (Tasarım). Kaynak gerekçesi: `unified_guardrail.py:410-435`
+  `_resolve_transform_call_type` `incremental_diff`'i yalnızca `OpenAIChatCompletionsHandler` alt sınıflarına uygular;
+  `/v1/completions` işleyicisi (`llms/openai/completion/guardrail_translation/handler.py:20`) değil.
 
 ### Hazır çözüm notu (§6)
 
@@ -311,6 +383,8 @@ içe aktarma satırını değiştirir:
 | Cümle bölme | spaCy / NLTK (yığında yok); kendi düzenli ifademiz | Kendi kodumuz: `[.!?…]` + boşluk ya da satır sonu ya da `SEGMENT_MAX_CHARS`. Tek kullanımlık iş için bağımlılık yok (§6). Yanlış bölme (ör. "Dr. Ali") yalnızca daha kısa parça demek |
 | Akış durumu (hangi öneke kadar yargılandı) | süreç belleği; Redis | Redis (§8 önbellek). Kopyalar arasında doğru; yalnızca kimlik ve uzaklık saklanır, içerik saklanmaz |
 | Yargıç harcamasını kuruma yazmak (K1) | (a) sistem anahtarı + kendi sayacımız; (b) sistem anahtarıyla `user` / `metadata` alanında takım ataması (harcamayı takıma yazdırmaz: takım doğrulanan anahtarın kimliğinden okunur; ADR-019 atlatma denemesinde gövdedeki yönetim alanları LiteLLM'ce silindi); (c) kurum takımında kısa ömürlü anahtar (`CallKeys`, `create_chat_key`) + yönetici üst verisi `opted_out_global_guardrails` | **(c).** LiteLLM'in kendi muhasebesi: harcama, bütçe ve hız sınırı anahtarın takımına; portal sohbeti ve değerlendirme aynı yolu kullanıyor. Döngü yönetici üst verisiyle kırılır (kaynak alıntısı Bugün'de). Kendi sayaç yok |
+| Profil ve anlamsal seçimin güvenilir taşınması (bulgu 2) | (a) LiteLLM anahtar yönetici üst verisi (yalnızca portal çağrı anahtarlarında var; `/v1`'de çağrı müşterinin kendi anahtarıyla yapılır, üst verisi bizim değil); (b) düz başlık (müşteri de gönderebilir); (c) bugünkü imzalı iş belirteci (`hisar_core.job_token`, kasa transit `sign`) başlıkla, LiteLLM `extra_headers` ile iletilir | **(c).** Kendi kodumuzda var (§6 madde 0); bütün harness yollarını kapsar; müşteri imza üretemez. (a) tek başına `/v1` asistan çağrısını kapsamaz |
+| Dene'nin çağrı yolu (denetmen önerisi) | süreç içi (portal-api) ; B3 HTTP (guard-service) | **B3 HTTP kalır.** Yargıç anahtarı yalnızca guard-service çağıranıyla üretilebilir (bulgu 1 kuralı); portal-api'ye bu yetkiyi vermemek için Dene servise gider. Servis sağlığı da gerçek yansır |
 | Asistan başına anlamsal aç / kapa (K1) | (a) her asistana ayrı "anlamsız" profil kopyası; (b) profil seçiminin yanında tek anahtar (`semantic_guard`) | **(b).** En sade, maketteki Davranış ekranıyla uyumlu; profil kopyası çoğalmaz |
 | Erişilemezlik (K3) | `unreachable_fallback: fail_open` + `fail_on_error: false` (LiteLLM ayarı) | Hazır ayar; kod yok. Uyarı LiteLLM'in kendi açık-hata log satırından (Loki kuralı) ve servisin yargıç göstergesinden |
 | Profil / taban saklama, RLS | `tenant_guardrails` genişletmek; yeni tablolar | Yeni tablolar (çoklu profil, taban, etkinlik). Veri göçüyle davranışsız. Eski tablo §7.9 gereği sonraki dağıtımda silinir |
@@ -356,6 +430,7 @@ Dinamik yükleme yok (`grep "guardrail_pack"` yalnızca içe aktarma).
 | Ad | Tüketiciler (ölçülen) | Sıra |
 |---|---|---|
 | `GuardrailSettings`, `litellm_params`, `checksum_params`, `litellm_guardrails`, `preview`, `Preview`, `Finding`, `_CHECKSUM_CODE`, `guardrail_params.py` (bütün tipler) | platform içi; `evals/guardrails/run_eval.py` (`preview`, `GuardrailSettings`) | eval adım 19'da guard motoruna geçer → adım 21 siler |
+| `guardrail_unavailable`, `guardrail_not_loaded`, `guardrail_conflict` (hata kodları; `litellm_guardrails.py:26-27`, `platform/ports/core.py:209`) | docs/03 hata tablosu, `frontend/src/lib/errors.ts:168-169` | ön yüz adım 15'te siler (tüketici önce) → adım 21 arka uç + docs/03 |
 | `GuardrailsService`, `get_guardrails_service`, `apps/portal_api/api/platform/guardrails.py`, şemalar `Guardrail*In/Out` (`api/platform/schemas.py`), erişim haritası satırları `:121-124`, traefik `Path(/api/guardrails)` / `Path(/api/guardrails/preview)` (`dynamic.yml:86`) | ön yüz `features/guardrails/{api,hooks,components}` | ön yüz adım 15'te yeni uçlara geçer → adım 21 siler; traefik satırı adım 14'te önekle değişir |
 | `GuardrailReconciler`, `build_guardrail_reconciler`, zamanlama `platform.reconcile_guardrails`, `GuardrailGateway`, `LiteLLMGuardrails`, `get_guardrail_gateway`, `GUARDRAILS_NOT_LOADED` | `apps/{portal_api/{dependencies,wiring/jobs,wiring/platform},ops_api/dependencies,shared/wiring/jobs}.py`, testler (`test_guardrail_reconciler`, `test_litellm_guardrails`, `fakes/guardrail_gateway.py`, `tests/portal_api/api/conftest.py`), `infra/observability/{prometheus/rules/services.yml,prometheus/tests/rules_test.yml,grafana/dashboards/product.json,grafana/tools/product_dashboards.py}` | adım 21 (platform), adım 22 (devops, izleme) |
 | `TenantGuardrailSettings`, `PgTenantGuardrailSettings`, fake ve sözleşme testi | `apps/voice_service/dependencies.py`, `tests/modules/voice/test_call_outcome.py` | voice adım 18'de guard `TenantMasking`'e geçer → adım 21 siler |
@@ -373,18 +448,22 @@ Dinamik yükleme yok (`grep "guardrail_pack"` yalnızca içe aktarma).
 | Portal asistan şeması (`AssistantIn/Out`) | `guard_profile?: string \| null`, `semantic_guard?: boolean \| null` (varsayılan değersiz `T \| None = None`; `None` = açık; daraltılmayacak, çünkü eski istemci alanı göndermez) | ön yüz derlemesi kırılmaz (ADR-098 ek 2); kullanım adım 16 |
 | `make guardrails-sync` | Uzlaştırma yerine tek seferlik temizlik: LiteLLM'deki `hisar-<kurum>` / `-sagla` koruyucu ve politikalarını siler (yeniden uygulanabilir) | `infra/host/update.sh:209` çağırır; ad aynı, uyarı metni adım 22'de güncellenir |
 | `guardrail_rules_per_tenant` | Anlamı: profil (ve taban) başına özel kural sınırı | docs/11:136 adım 5'te; ön yüz `useTenantLimits` adım 15 |
-| Model çağrısı istek başlığı | Harness `x-hisar-guard-profile` ve kapalıysa `x-hisar-guard-semantic: off` ekler | LiteLLM (adım 20 `extra_headers`), guard-service (adım 7) |
+| Model çağrısı istek başlığı | Harness imzalı `x-hisar-guard-token` (`tid`, `profile`, `semantic`) ekler | LiteLLM (adım 20 `extra_headers`), guard-service (adım 7 doğrular) |
+| `hisar_core.job_token.JobTokens` / `JobTokenVerifier` | Ek iddia (`claims`) desteği: önbellek anahtarı iddiaları içerir; doğrulayıcı iddiaları da döner. Var olan çağıranlar (`for_tenant`, `verify`) aynen | agent-service sandbox yolu (`apps/agent_service/wiring/infra.py:68`), sandbox doğrulaması: davranış değişmez, testleri `tests/core/test_job_token*` adım 5'te koşar |
+| `modules/platform/domain/litellm_gate.py`, `apps/litellm_admin/{main,config}.py` | guard-service çağıranı; korumadan çıkış alanı ve `models` yalnızca guard-service + `guard-judge` için; portal için red; adım 21'de `/guardrails`, `/policies` serbest yazmaları kalkar | portal-api (`platform/adapters/litellm_admin.py`, `call_keys.py`): portalın bugünkü gövdeleri değişmez, testler adım 9a |
+| Eski hata kodları `guardrail_unavailable`, `guardrail_not_loaded`, `guardrail_conflict` | silinir | arka uç ve docs/03 hata tablosu adım 21; `frontend/src/lib/errors.ts:168-169` (ve `guardrail_conflict` satırı) adım 15 (frontend-engineer, tüketici önce) |
+| `/v1/completions` (S1) | uç değişmez; akışlı çıktının denetlenmediği docs/03'te bir cümle (dış sözleşme daralmıyor, duyuru gerekmez) | adım 9 (docs/03, public-api-engineer onayı), adım 7 (docs/05) |
 | `platform.contract.CallKeys` / `create_chat_key` | Yeni yöntem `judge_key(tenant_id, team, model)`: amaç `guard-judge`, üst veri `opted_out_global_guardrails`, `models` yalnızca seçili yargıç modeli, kısa ömür | çağıran yalnızca guard-service (adım 7); var olan `key` / `task_key` değişmez |
 | `/auth/me.features.semantic_guard` | Değişmez (`guard` rolü var mı). Ön yüz adım 15'te kullanmayı bırakır; kaldırma İleride | — |
 | `tenant_guardrails` (saklanan veri) | Adım 4 göçü varsayılan profile kopyalar; adım 21'den sonra okuyan kod kalmaz; tablo §7.9 gereği sonraki planda silinir | docs/02 adım 4 ("okunmuyor, KS sonrası silinecek") |
-| `/v1/moderations` (traefik varsayılanıyla bugün LiteLLM'e gidiyor) | guard-service'e yönlenir | dış istemci listelenemez (ADR-099); docs/03 › Dış sözleşme değişiklikleri duyurusu, adım 9 |
+| `/v1/moderations` | yeni uç (ekleme); bugün `litellm-closed` ile kapalı, docs/03'te yok | etki yok (yalnızca ekleme) |
 
 DBOS ve checkpoint'te saklanan ad etkilenmez. Zamanlanmış iş `platform.reconcile_guardrails` silinir. DBOS zamanlama
 satırı yeniden açılışta kayıttan düşer; kuyruk satırı yok, boşaltma gerekmez (ADR-096). Uygulamada doğrulanır.
 
 ### Tasarım
 
-**Modül (§2).** `guard` yeni modül; tablolar `guard_profiles`, `guard_floors`, `guard_activity`, `guard_settings`.
+**Modül (§2).** `guard` yeni modül; tablolar `guard_profiles`, `guard_floors`, `guard_activity`, `guard_model_changes`.
 Bağımlılıkları:
 - platform sözleşmesi: kimlik, `ApiKeys`, `TenantGuard` (takım → kurum; yeni ters arama yöntemi `tenant_of_team`),
   `AuditLog`, kısıt;
@@ -439,8 +518,9 @@ guard_profiles (id uuid PK, tenant_id uuid FK tenants ON DELETE CASCADE, name te
 guard_floors   (tenant_id uuid PK FK tenants, rules jsonb, updated_at, updated_by)
 guard_activity (tenant_id, day date, profile_id uuid, source text, side text, rule_kind text, rule text,
                 outcome text, count bigint, PRIMARY KEY (tenant_id, day, profile_id, source, side, rule_kind, rule, outcome))
-guard_settings (id smallint PK CHECK (id = 1), judge_model text NULL, updated_at, updated_by text)
-                -- platform kapsamlı, kiracısız (model_prices emsali); yalnızca ops-api yazar
+guard_model_changes (id bigserial PK, judge_model text NULL, changed_at timestamptz, changed_by text)
+                -- platform kapsamlı, kiracısız, yalnızca ekleme (fiyat geçmişi emsali); geçerli seçim son satır;
+                -- operatörün değişiklik kaydı (kim, ne zaman, hangi model; KORUMA-ACKAPA madde 5)
 ```
 
 - `rule` yalnızca etiket: kategori adı, varlık kısa adı, özel kural etiketi ya da konu kimliği. Kural değeri ve konu
@@ -457,14 +537,18 @@ guard_settings (id smallint PK CHECK (id = 1), judge_model text NULL, updated_at
 
 **Geçit akışı (değerlendirme sırası):**
 1. LiteLLM `hisar-koruma` (`pre_call` + `post_call`, `skip_system_message_in_guardrail: true`, `incremental_diff`,
-   `extra_headers: [x-hisar-guard-profile, x-hisar-guard-semantic]`, `unreachable_fallback: fail_open`,
+   `extra_headers: [x-hisar-guard-token]`, `default_on: true` (genel koruyucu), `unreachable_fallback: fail_open`,
    `fail_on_error: false`). LiteLLM `hisar-koruma-anlam` (`during_call`, `additional_provider_specific_params.stage:
-   semantic`, aynı açık-hata ayarları). K3: servis düşünce iki koruyucu da isteği geçirir.
-2. Servis kurumu `user_api_key_team_id`'den bulur (platform `tenant_of_team`, 60 sn önbellek). Profil sırası:
-   başlıktaki profil, kurumunsa o; değilse ya da yoksa kurum varsayılanı. `x-hisar-guard-semantic: off` → profilin
-   anlamsal kategorileri ve konuları kapalı sayılır, tabanınkiler kalır (başlığı müşteri de gönderebilir; yalnızca
-   kendi kurumunun kendi maliyetini kısar, taban her durumda uygulanır). Başka kurumun kimliği yok sayılır, metinsiz
-   uyarı logu yazılır. Profil ve taban 10 sn önbellekte (`PROFILE_CACHE_S`).
+   semantic`, `default_on: true`, aynı açık-hata ayarları). K3: servis düşünce iki koruyucu da isteği geçirir.
+   `opted_out_global_guardrails` yalnızca `default_on: true` koruyucuda çalışır (kaynak `custom_guardrail.py:1013`).
+2. Servis kurumu `user_api_key_team_id`'den bulur (platform `tenant_of_team`, 60 sn önbellek). Takım yoksa ya da
+   tanınmıyorsa (sistem anahtarı): `NONE`, sayılmaz, metinsiz log `guard.no_tenant` (anahtar takma adı) ve
+   `hisar_guard_checks_total{outcome="no_tenant"}`; bugün de kurum koruyucusu bu çağrılara uygulanmıyor.
+   Profil sırası: `x-hisar-guard-token` geçerliyse (imza `JobTokenVerifier`, `aud = guard-service`, imzalayan
+   `guard-agent` / `guard-runs`, süre, `tid` = takımın kurumu) içindeki profil ve anlamsal anahtar; aksi hâlde kurum
+   varsayılanı ve anlamsal açık. Geçersiz ya da başka kurumun belirteci yok sayılır, metinsiz uyarı logu
+   `guard.foreign_token`. Müşteri belirteç üretemez (özel anahtar kasada). Belirteçteki profil silinmişse varsayılan
+   (yarış durumu; `hisar_dangling_references`'a sayılır). Profil ve taban 10 sn önbellekte (`PROFILE_CACHE_S`).
 3. Kural katmanı her turda bütün metne uygulanır. Sıra bugünküyle aynı: sağlamalı varlık → desen varlık → özel kalıp
    → özel kelime. Araç mesajı `scan_documents` ile; çıktı varlıkları `scan_output` ile. Uygulanan engel varsa yargıca
    gidilmez, `BLOCKED` + `Content blocked: <ETİKET>` döner. Etiket bugünküyle aynı: varlık etiketi ya da özel kural
@@ -487,21 +571,38 @@ guard_settings (id smallint PK CHECK (id = 1), judge_model text NULL, updated_at
 7. Akış: tur başına servis tam birikmiş metni alır.
    - Son tamamlanmış cümleye kadarını denetler, maskelenmiş metni ve kalan kuyruk uzunluğunu
      `stream_holdback_chars` olarak döner.
-   - Yargılanmış önek Redis'te (`guard:stream:<litellm_call_id>`, 10 dk TTL; yalnızca uzaklık ve karar).
+   - Yargılanmış önek ve sayılmış bulgu kümesi Redis'te (`guard:stream:<litellm_call_id>`, 10 dk TTL; yalnızca
+     uzaklık, karar ve (kural, sonuç) etiketleri). Etkinlik yalnızca yeni (kural, sonuç) için yazılır: çağrı ve taraf
+     başına bir kez. Girdide yalnızca son mesajın bulguları sayılır.
    - Cümle sonu `[.!?…]` + boşluk ya da metin sonu, satır sonu ya da `SEGMENT_MAX_CHARS` (400).
    - Son parça noktalamasız biterse LiteLLM onu son turda bekletmeden gönderir. Kural katmanı o parçayı denetler,
      anlam katmanı denetleyemez (risk 4; test edilir, docs/05'te yazılır).
-8. Harness akış ortasındaki engeli bugünkü gibi `content_blocked`'a çevirir. Tek seferlik 400'de etiket adım 8 ile
+8. Akışta araç çağrısı argümanları `incremental_diff` ile dönüştürülmez; akış sonunda yalnızca engel incelemesi
+   yapılır (`unified_guardrail.py:700-735`). Bugün içerik filtresi de akışta araç argümanını maskelemiyor; adım 5'te
+   eşdeğerlik testiyle sabitlenir.
+9. Harness akış ortasındaki engeli bugünkü gibi `content_blocked`'a çevirir. Tek seferlik 400'de etiket adım 8 ile
    iletiden okunur. Ses kanalında voice-agent yalnızca denetlenmiş cümleleri alır, voice kodu değişmez.
+
+**Yol tablosu (deneme 2 + kaynak; LiteLLM 1.103.4):**
+
+| Yol | Girdi (maske / engel) | Çıktı akışsız | Çıktı akışlı | Bugünkü içerik filtresiyle |
+|---|---|---|---|---|
+| `/v1/chat/completions` (agent-service → LiteLLM sohbet; portal, ses, gömme, `/v1`) | var | var (engel 400, maske) | var: cümle cümle, maske, akış ortası engel | eşdeğer ya da güçlü (bugün akışta çıktı maskesi yok) |
+| `/v1/completions` (LiteLLM doğrudan) | var | var (engel 400 ölçüldü) | **yok**: koruyucu çıktı için hiç çağrılmadı, maske ve engel uygulanmadı | girdi eşdeğer; `scan_output` açık kurumda akışlı çıktı bugün de `block_only` yolunda (ölçülmedi). S1 |
+| `/v1/embeddings` (LiteLLM doğrudan) | var (koruyucu girdiyle çağrıldı; maskenin sağlayıcıya ulaştığı sahte modelle görülemedi, adım 20 testinde doğrulanır) | — | — | eşdeğer (bugün de `pre_call`) |
+| Sistem anahtarı (takımsız) | geçer (bulgu 4) | geçer | geçer | aynı (bugün kurum koruyucusu yok) |
+
+Davranışsız geçiş eşdeğerliği girdi tarafında yol bağımsızdır (aynı motor, `pre_call`); adım 5 eşdeğerlik testi ve
+adım 20'de yollar için koruyucu çağrısı testi.
 
 **Yargıç (`modules/guard/adapters/llm_judge.py`):**
 - `ChatGateway.complete_json(<kurumun yargıç anahtarı>, <seçili modelin dış adı>, istem, metin, şema)`. Anahtar
   `CallKeys.judge_key(tenant_id, team, model)` ile alınır (Redis önbellekli, `CALL_KEY_TTL_S` ömürlü; LiteLLM
-  yönetimi `litellm-admin` iç geçidinden, portal-api'nin bugünkü yolu).
+  yönetimi `litellm-admin` iç geçidinden, guard-service'in kendi çağıran belirteciyle (adım 9a kuralı).
 - Şema `{"categories": {<kategori>: bool}, "topics": {<konu id>: bool}}`.
 - İstem `catalog/guardrails/judge.yaml`: kategori tanımları Türkçe, ADR-025 tablosundaki ayrımlar (alıntı / anlatım
   hakaret değil). ai-quality onayı; ölçüm yok (T1).
-- Model `guard_settings.judge_model` (30 sn önbellek). Liste `ModelCatalog`'tan: `state = active`, `kind = chat`,
+- Model `guard_model_changes` son satırı (30 sn önbellek). Liste `ModelCatalog`'tan: `state = active`, `kind = chat`,
   `customer = true`. Yeni yöntem `name_of(key)`, inference sözleşmesi, adım 10.
 - Yargıç anahtarı kurumun LiteLLM takımında, `metadata.purpose = "guard-judge"`,
   `metadata.opted_out_global_guardrails = ["hisar-koruma", "hisar-koruma-anlam"]`, `models = [<yargıç modeli>]`
@@ -528,7 +629,7 @@ Portal (`apps/portal_api/api/guard/`, `wiring/guard.py`; erişim haritasında):
 | `GET /guardrails/status` (seçili model adı ya da yok, servis ve yargıç sağlığı + son hata zamanı, tabanın anlamsal kategorileri, kategori ve paket kataloğu, kısıtlar) | görme |
 
 Ops: `GET` / `PUT /ops/guard/model {model: <anahtar> | null}` (GET'te servis ve yargıç sağlığı da döner); operatör,
-metinsiz log `guard.model_changed`.
+`guard_model_changes`'e satır (operatörün kimliği; denetim kaydı) ve metinsiz log `guard.model_changed`.
 
 Dış (`guard-service`, traefik `API_HOST`, müşteri anahtarı `ApiKeys.authenticate`):
 - `POST /v1/guard/check {input: str, side?: "input"|"output", profile?: <id|ad>}` →
@@ -544,7 +645,7 @@ Dış (`guard-service`, traefik `API_HOST`, müşteri anahtarı `ApiKeys.authent
 - Hız kovası `RateBucket("guard-check", PER_MINUTE, "guard_checks_per_minute")`.
 
 İç: `POST /beta/litellm_basic_guardrail_api` (`x-api-key` = `GUARD_GATEWAY_SECRET`) ve `POST /internal/check`
-(servis belirteci; portal Dene'si).
+(servis belirteci; portal Dene'si; B3 HTTP, gerekçe Hazır çözüm notu › Dene).
 
 **Hata kodları** (docs/03 tablo satırı + `frontend/src/lib/errors.ts` Türkçe karşılık):
 
@@ -558,6 +659,7 @@ Dış (`guard-service`, traefik `API_HOST`, müşteri anahtarı `ApiKeys.authent
 | `guard_text_too_long` | 422 | Metin sınırı aşıldı |
 | `guard_model_not_available` | 422 | Ops: model açık değil ya da sohbet / müşteri modeli değil |
 | `guard_service_unavailable` | 503 | Portal Dene: servise ulaşılamadı |
+| `guard_profile_in_use` | 409 | Profili bir asistan kullanıyor (ayrıntıda sayı; `group_in_use` deseni) |
 | `guard_semantic_required` | 409 | Asistanda anlamsal denetim kapatılmak isteniyor ama taban anlamsal kategori zorluyor |
 
 **Asistan:**
@@ -566,9 +668,13 @@ Dış (`guard-service`, traefik `API_HOST`, müşteri anahtarı `ApiKeys.authent
   `semantic_guard=false` ise `GuardProfiles.floor_semantic(tenant_id)` boş değilse `guard_semantic_required` (409).
   Taban sonradan anlamsal kategori kazanırsa kayıtlı asistan bozulmaz: servis tabanı her durumda uygular, ekran
   anahtarı kilitli ve açık gösterir.
-- Silinmiş profile işaret eden yayın sürümü çalışmaya devam eder: servis varsayılana düşer. Bağ
-  `hisar_dangling_references`'a sayılır (`apps/portal_api/views/integrity_service.py`).
-- Harness `GatewayChatModel` isteğine başlık ekler. Alt asistan kendi tanımının profilini taşır.
+- Kullanılan profil silinemez: guard silmeden önce aynı işlemde studio'nun dar okuma sözleşmesi
+  `GuardProfileReferences.count(profile_id)` ile taslak ve yayındaki tanımları sayar (`group_references` deseni,
+  bileşim aynı işlem oturumunu verir); sayı > 0 → 409 `guard_profile_in_use`. Yarış durumunda kalan yetim bağ
+  çalışmayı bozmaz (servis varsayılana düşer) ve `hisar_dangling_references`'a sayılır
+  (`apps/portal_api/views/integrity_service.py`); tasarlanmış yol değil, görünürlük.
+- Harness `GatewayChatModel` isteğine imzalı koruma belirteci ekler (`JobTokens`, iddialar `profile`, `semantic`;
+  (kurum, profil, anlamsal) başına önbellek, kasaya her çağrıda gidilmez). Alt asistan kendi tanımının profilini taşır.
 
 **Kısıtlar (`infra/limits.toml`; docs/11; yeni anahtarda `make up-app`):**
 
@@ -614,7 +720,7 @@ Dış (`guard-service`, traefik `API_HOST`, müşteri anahtarı `ApiKeys.authent
 - Alarmlar: `GuardJudgeUnavailable` (yalnızca `reason` = `unavailable` / `timeout`, 10 dk'da > 5),
   `GuardServiceUnreachable` (Loki: LiteLLM'in "Generic Guardrail API error (fail-open)" satırı, 10 dk'da > 5), servis
   için var olan `ServiceDown` kapsamı.
-- Loglar `hisar.guard`: `guard.flag`, `guard.block`, `guard.unavailable`, `guard.foreign_profile`. İçeriksiz; kurum,
+- Loglar `hisar.guard`: `guard.flag`, `guard.block`, `guard.unavailable`, `guard.foreign_token`, `guard.no_tenant`. İçeriksiz; kurum,
   profil kimliği, kategori ve etiket yazılır.
 
 **Yama değildir, çünkü:**
@@ -632,6 +738,9 @@ Dış (`guard-service`, traefik `API_HOST`, müşteri anahtarı `ApiKeys.authent
   kalır). Harcama LiteLLM'in kendi takım muhasebesinde; kendi sayacımız yok.
 - *Taşıma ara süresi:* adım 3'ten 21'e kadar platformun eski kodu guard sözleşmesinden içe aktarır. Bu ekle → geç →
   kaldır sırasıdır ve kaldırma adımı planda sabittir (adım 21).
+- *İmzalı koruma belirteci:* bugünkü iş belirteci mekanizması (`hisar_core.job_token`) yeni iddialarla; ikinci
+  imza mekanizması yazılmaz. LiteLLM'in anahtar üst verisi `/v1` asistan çağrısında müşterinin anahtarı olduğu için
+  bu bilgiyi taşıyamıyor (Hazır çözüm notu).
 - *Etiket iletiden:* Generic API'nin yanıt biçimi (`blocked_reason`), harness'ın akış yolu bugün de böyle okuyor;
   tek seferlik yol eşitlenir.
 
@@ -654,8 +763,9 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 3. **Taşıma (davranışsız)** — platform-engineer.
    - Etki haritası › Taşınanlar; `modules/guard/{__init__,contract/__init__,contract/rules,adapters/__init__,adapters/pack}.py`.
    - Davranış ve ad değişmez (yalnızca `_clean_rule` → `clean_rule`).
+   - `backend/pyproject.toml` `[tool.pyright] strict` listesine `modules/guard` yol satırı (bağlı dosya).
    - TL istisnası satırları: voice_service, voice testi, eval betiği (yalnızca içe aktarma).
-   - `backend/pyproject.toml` strict listesinde taşınan dosyanın yol satırı (bağlı dosya, varsa).
+
 
    Test: taşınan ve tüketen her dosyanın testleri (`tests/modules/platform`, `tests/contracts/{platform,conversations}`,
    `tests/db/test_guardrail_repository.py`, `tests/portal_api/api/test_task_result_email_api.py`,
@@ -664,7 +774,8 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 4. **Göç 0115 + depolar** — platform-engineer (göç başı).
    - Dosyalar: `backend/migrations/versions/0115_ks_guard_tables.py`, `modules/guard/adapters/pg_{profiles,floors,activity,settings}.py`,
      `modules/guard/ports.py`.
-   - `scripts/db_roles` modül eşlemesi; bağlı dosya `infra/openbao/db-roles.toml`.
+   - `scripts/db_roles` modül eşlemesi (`hisar_m_guard`). Süreç satırları kod erişiminden üretildiği için
+     `db-roles.toml` bu adımda değişmez; değiştiği adımlar 5, 7, 10, 11, 18 (bağlı dosya + security danışması).
 
    Test (DB):
    - RLS: her guard kiracı tablosunda başka kurumun satırı görünmez, yazılamaz;
@@ -677,8 +788,11 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
    - Modül dosyaları: `modules/guard/{domain/{policy,floor,engine,segments,decision}.py, contract/{types,profiles,checks,masking}.py,
      services/{profiles,floor,checks,activity}.py}`.
    - `hisar_core/limits` (beş anahtar) + bağlı dosya `infra/limits.toml`; `hisar_core/permissions.py`
-     (`GUARDRAILS_FLOOR`, sahip, `IMPLIES` → view); `hisar_core/headers.py` (`GUARD_PROFILE_HEADER`);
-     `hisar_core/metrics.py` (üç gösterge).
+     (`GUARDRAILS_FLOOR`, sahip, `IMPLIES` → view); `hisar_core/headers.py` (`GUARD_TOKEN_HEADER =
+     "x-hisar-guard-token"`); `hisar_core/metrics.py` (üç gösterge); `hisar_core/job_token.py` ek iddia desteği
+     (var olan çağıranlar aynen).
+   - studio dar okuma sözleşmesi `GuardProfileReferences` (studio contract; aynı sahip) ve guard UoW'una bağlanması.
+   - portal-api'nin guard tablolarına erişimi: bağlı dosya `infra/openbao/db-roles.toml`, security danışması.
    - Platform `TenantGuard.tenant_of_team`.
    - Profil ve taban değişikliği `AuditLog` ile: `guard.profile_{created,updated,deleted}`, `guard.floor_updated`;
      ayrıntıda sayılar.
@@ -689,7 +803,13 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
      uzantı kuralı, noktalamasız son parça;
    - **eşdeğerlik testi:** taşınan her profil için eski `platform.contract.preview` ile yeni `evaluate_rules` aynı
      fikstürde aynı metni, aynı engel etiketini ve aynı bulguları verir; paket örnekleri ve özel kural örnekleri;
-   - sözleşme (sahte ve Postgres aynı test): `GuardProfiles`, `TenantMasking`;
+   - **araç argümanları:** akışta ve akışsız araç çağrısı argümanındaki TCKN'nin bugünkü davranışla eşdeğerliği
+     (denetmen önerisi);
+   - sayım: aynı bulgu akışın N turunda bir kez sayılır; girdide yalnızca son mesaj;
+   - silme: kullanılan profil 409 `guard_profile_in_use`, kullanılmayan silinir;
+   - sözleşme (sahte ve Postgres aynı test): `GuardProfiles`, `TenantMasking`, `GuardProfileReferences`;
+   - `JobTokens` / `JobTokenVerifier`: iddiasız eski kullanım aynen, iddialı belirteç doğrulanır, iddia değişince
+     önbellek ayrı (`tests/core`);
    - `tests/test_permissions.py`, `tests/test_modules.py`.
 
    Belge: docs/11 (beş satır + `guardrail_rules_per_tenant` anlamı).
@@ -700,7 +820,7 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
    - şema dışı yanıt → erişilemez yolu;
    - zaman aşımı → `guard_judge_timeout_ms`;
    - 429 bütçe / hız → `reason=budget`, alarm sayacına girmez;
-   - model adı `guard_settings`'ten;
+   - model adı `guard_model_changes`'ten;
    - konu kimlikleri;
    - içerik log'a düşmez (caplog).
 
@@ -708,19 +828,23 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 7. **`guard-service` süreci** — platform-engineer.
    - Dosyalar: `apps/guard_service/{__init__,main,config,dependencies}.py`, `apps/guard_service/api/{gateway,internal}.py`,
      `modules/guard/adapters/{redis_stream_state,http_checks}.py`.
+   - `backend/pyproject.toml` strict listesine `apps/guard_service` (bağlı dosya); `db-roles.toml` guard-service
+     satırları (bağlı dosya, security danışması).
 
    Test (API):
    - `x-api-key` yok ya da yanlış → 401;
-   - takım → kurum; başlıktaki profil başka kurumun → varsayılan + `guard.foreign_profile`;
+   - takım → kurum; takımsız ve tanınmayan takım → `NONE`, sayılmaz, `guard.no_tenant` (bulgu 4);
+   - geçerli belirteçle profil seçimi; **müşteri başlığıyla izle profili seçme denemesi** (imzasız / sahte / süresi
+     geçmiş / başka kurumun belirteci) → yok sayılır, kurum varsayılanı uygulanır, `guard.foreign_token` (bulgu 2);
    - LiteLLM 1.103.4 istek / yanıt biçimi fikstürü (kaynak tiplerinden);
    - akış turları (bekletme, maske, engel `Content blocked: <ETİKET>`);
    - izle kipinde yargıç beklenmez (yavaş sahte yargıç);
-   - `x-hisar-guard-semantic: off` → yargıç çağrılmaz, taban kategorisi varsa yalnız onlar;
+   - belirteçte `semantic: false` → yargıç çağrılmaz, taban kategorisi varsa yalnız onlar;
    - yargıç anahtarı kurumun takımından (`CallKeys.judge_key` sahtesi kurum ve model ile çağrılır);
    - `/internal/check` servis belirteci;
    - çapraz kiracı.
 
-   Belge: docs/05 (geçit akışı, risk 4), docs/01 (süreç).
+   Belge: docs/05 (geçit akışı, risk 4, yol tablosu ve `/v1/completions` akış sınırlaması cümlesi), docs/01 (süreç).
 8. **Geçit hata eşlemesi** — platform-engineer. `hisar_core/gateway_errors.py` `guardrail_block`: `pattern` yoksa
    etiket iletiden.
 
@@ -729,7 +853,8 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 9. **Dış API** — platform-engineer; public-api-engineer onayı (commit başına).
    - Dosyalar: `apps/guard_service/api/public.py`, dış şemalar.
    - Docs/03 dış bölüm: iki uç, hata kodları, hız sınırı, `/v1/moderations` eşleme tablosu ve puan notu.
-   - Docs/03 › Dış sözleşme değişiklikleri duyurusu: `/v1/moderations` artık guard-service'ten.
+   - Docs/03 `/v1/completions` satırına bir cümle: "Akışlı yanıtta çıktı koruma denetiminden geçmez; girdi ve akışsız
+     çıktı denetlenir" (S1). `/v1/moderations` yeni uç, duyuru gerekmez.
 
    Test (dış API sözleşmesi):
    - mutlu yol;
@@ -738,6 +863,19 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
    - metin sınırı 422;
    - hız sınırı 429;
    - OpenAI şeması (`input` dizi).
+9a. **Yönetim geçidi kuralı** — platform-engineer; security danışması commit başına (`Güvenlik danışması:` satırı).
+    - Dosyalar: `apps/litellm_admin/{main,config}.py` (çağıran `guard-service`, belirteci ve önceki belirteci),
+      `modules/platform/domain/litellm_gate.py`.
+    - Kural: `metadata.opted_out_global_guardrails` / `metadata.disable_global_guardrails` ve `models` yalnızca
+      guard-service çağıranında, yalnızca `metadata.purpose = "guard-judge"`, tek `models` öğesi katalogdaki müşteri
+      modeli, `duration` ≤ çağrı anahtarı ömrü, bir takıma bağlı. portal-api'den gelen aynı alanlar reddedilir.
+      guard-service başka işlem yapamaz (yalnızca anahtar üretme ve silme).
+
+    Test (kırmızı önce): portal belirteciyle opt-out reddedilir; portal belirteciyle `disable_global_guardrails`
+    reddedilir; guard belirteciyle iki model reddedilir; guard belirteciyle katalog dışı model reddedilir; uzun
+    `duration` reddedilir; guard belirteciyle takım listeleme reddedilir; portalın bugünkü gövdeleri geçer
+    (`tests/modules/platform/test_litellm_gate.py`, `tests/litellm_admin` varsa).
+    Belge: docs/05 › Yönetim geçidi, ADR-104 kalemi.
 10. **Kurumun yargıç anahtarı + ops koruma modeli** — platform-engineer.
     - Platform: `platform/contract/core.py` `CallKeys.judge_key`, `adapters/call_keys.py`, `adapters/litellm_admin.py`
       `create_chat_key` amaç `guard-judge` (üst veri `opted_out_global_guardrails`, `models`), kurum anahtar
@@ -745,6 +883,8 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
     - Ops: `apps/ops_api/api/guard.py`, `wiring`.
     - Inference: `inference/contract.py` `ModelCatalog.name_of(key)`.
     - Üretilen `frontend/src/lib/{ops-openapi.json,ops-api-types.gen.ts}` (bağlı dosya).
+    - Model seçimi `guard_model_changes`'e operatör kimliğiyle satır ekler (denetim kaydı); ops-api'nin guard erişimi
+      `db-roles.toml` (bağlı dosya, security danışması).
 
     Test:
     - ops API: seçim, açık olmayan model 422, `null` kapalı;
@@ -755,14 +895,15 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 
     Belge: docs/03 › Operatör, docs/05.
 11. **Portal uçları** — platform-engineer.
-    - Dosyalar: `apps/portal_api/api/guard/{__init__,profiles,floor,check,activity,status,schemas}.py`,
+    - Dosyalar: `apps/portal_api/api/guard/{__init__,profiles,floor,check,activity,status,schemas}.py` (Dene →
+      guard-service B3 HTTP),
       `wiring/guard.py`, `main.py` router kaydı, `api/platform/access_map.py` satırları.
     - Üretilen `openapi.json`, `api-types.gen.ts`.
 
     Test (API):
     - her uç için mutlu yol, yetkisiz (403: taban için `manage` yetmez), geçersiz girdi, çapraz kiracı 404;
     - sınırlar 409;
-    - varsayılan silinemez;
+    - varsayılan silinemez; kullanılan profil 409 `guard_profile_in_use`;
     - `Idempotency-Key`;
     - Dene metni loglanmaz ve sayılmaz.
 
@@ -783,12 +924,14 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
     Belge: docs/03 › Asistanlar alanı.
 13. **Harness başlığı** — agent-engineer.
     - Dosyalar: `modules/harness/services/{gateway_model,run_graph,retrieval_router}.py`, `adapters/litellm.py`
-      (başlık geçişi; `hisar_core.headers.GUARD_PROFILE_HEADER`).
+      (`hisar_core.headers.GUARD_TOKEN_HEADER`), `apps/agent_service/wiring/infra.py` (koruma `JobTokens`,
+      imzalayan `guard-agent` / runs-worker `guard-runs`, `aud = guard-service`).
     - Taslak ve alt asistan kendi tanımından.
 
     Test (birim):
-    - profilli asistan → başlık var, profilsiz → yok;
-    - `semantic_guard=false` → `x-hisar-guard-semantic: off`, açık → başlık yok;
+    - asistan çağrısında belirteç var ve doğrulanabilir (sahte imzalayıcı);
+    - belirteç iddiaları: profil, `semantic`; profilsiz asistanda da belirteç (`profile` boş, anlamsal bilgisi);
+    - asistansız düz model çağrısında belirteç yok;
     - alt asistan kendi profili;
     - değerlendirme kanalı aynı.
 
@@ -799,7 +942,8 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
       - `API_HOST`: `Path(/v1/moderations) || PathPrefix(/v1/guard/)` → guard-service, LiteLLM varsayılanından önce;
       - portal: `/api/guardrails` → `PathPrefix(/api/guardrails)`.
     - `infra/openbao/services.toml`: guard-service env (`GUARD_GATEWAY_SECRET`, litellm-admin belirteci
-      `LITELLM_ADMIN_TOKEN_GUARD`; portal-api emsali); LiteLLM tarafı `.env.example`.
+      `LITELLM_ADMIN_TOKEN_GUARD`; litellm-admin tarafında karşılığı); `transit_sign`: agent-service `guard-agent`,
+      runs-worker `guard-runs`; `transit_public`: guard-service iki açık anahtarı okur; LiteLLM tarafı `.env.example`.
     - Prometheus `GuardJudgeUnavailable` + birim testi; Loki `GuardServiceUnreachable` (LiteLLM açık-hata satırı) +
       testi; Loki `GuardModelUnavailable` silinir.
 
@@ -807,7 +951,8 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
     Belge: docs/08 (servis, iki alarm, açık-hata davranışı).
 15. **Ön yüz: Koruma sayfası** — frontend-engineer.
     - Dosyalar: `routes/_app/guardrails.tsx`; `features/guardrails/` (profil listesi, düzenleyici, taban, Dene,
-      Etkinlik, uyarı şeridi; var olan özel kural bileşeni yeniden kullanılır); `lib/errors.ts` yeni kodlar,
+      Etkinlik, uyarı şeridi; var olan özel kural bileşeni yeniden kullanılır); `lib/errors.ts`'ten
+      `guardrail_unavailable`, `guardrail_not_loaded`, `guardrail_conflict` satırları silinir (tüketici önce); `lib/errors.ts` yeni kodlar,
       `lib/permission-labels.ts`, `lib/permissions.ts`; `SemanticGuardNote` kullanımı kalkar; `locales/en`.
 
     Test (vitest):
@@ -838,7 +983,8 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
     Test: `tests/contracts/conversations/{test_storage_masker,test_conversations,test_feedback}.py`,
     `tests/portal_api/api/test_task_result_email_api.py`. Eşdeğerlik: aynı kurala aynı maske.
 18. **Görüşme sonucu maskesi** — voice-engineer. `apps/voice_service/dependencies.py` `GuardrailTextMasker` → guard
-    `TenantMasking`; voice-service'e `hisar_m_guard` okuma yetkisi (db-roles bağlı dosya, security danışması).
+    `TenantMasking`; voice-worker'a (`apps/voice_service/worker.py:61-63`) `hisar_m_guard` okuma yetkisi
+    (`db-roles.toml` bağlı dosya, security danışması).
 
     Test: `tests/modules/voice/test_call_outcome.py`.
 19. **Ölçüm betiği** — ai-quality. `evals/guardrails/run_eval.py` kelime kipi `evaluate_rules` ile; ölçüm koşulmaz.
@@ -846,16 +992,22 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
     Test: `tests/test_evals_import.py`, `ruff ../evals`.
 20. **Geçit geçişi** — devops.
     - `infra/litellm/config.{vllm,ollama}.yaml`: `hisar-anlamsal` kalkar; `hisar-koruma` + `hisar-koruma-anlam`
-      eklenir (Tasarım › Geçit akışı; `unreachable_fallback: fail_open`, `fail_on_error: false` (K3);
+      eklenir; ikisi de `default_on: true` (genel koruyucu; `opted_out_global_guardrails` yalnızca genel koruyucuda
+      çalışır), `extra_headers: [x-hisar-guard-token]` (Tasarım › Geçit akışı; `unreachable_fallback: fail_open`,
+      `fail_on_error: false` (K3);
       `streaming_sampling_rate` önerilen 1, yapılandırmada).
     - `infra/litellm/hisar_guard.py` ve `backend/tests/core/test_hisar_guard.py` silinir.
     - `infra/models.toml:61` yorum (koruma modeli artık ops konsolundan).
 
-    Test: `tests/test_litellm_config.py`; canlı yığın yalnızca TL isterse. Belge:
+    Test: `tests/test_litellm_config.py` (iki koruyucu `default_on: true`, `extra_headers`, açık-hata ayarları);
+    canlı yığın yalnızca TL isterse (yol tablosundaki gömme maskesinin sağlayıcıya ulaşması canlı denemede). Belge:
     docs/05 (koruyucu tablosu), docs/15:530.
 21. **Eski yolun silinmesi** — platform-engineer. Etki haritası › Silinenler (platform satırları).
     - `make guardrails-sync` tek seferlik temizliğe döner (`hisar-<kurum>` ve `-sagla` koruyucu + politikalar).
     - Eski portal uçları ve şemaları; erişim haritası satırları; `GUARDRAILS_NOT_LOADED`; zamanlama.
+    - Eski hata kodları (`guardrail_unavailable`, `guardrail_not_loaded`, `guardrail_conflict`) ve docs/03 satırları.
+    - `litellm_gate.py` `FREE_WRITES`'tan `/guardrails`, `/guardrails/apply_guardrail`, `/policies` yazmaları
+      (security danışması; temizlik ops CLI'de ana anahtarla).
 
     Test:
     - platform ve portal testleri: silinen dosyaların testleri silinir, kalanlar yeşil;
@@ -873,7 +1025,7 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 
 **Sıra ve paralellik:**
 - 1 → 2 arka arkaya. 3 → 4 → 5 sırayla (aynı sahip).
-- 6–12 platform-engineer sırayla.
+- 6–12 platform-engineer sırayla (9a, 10'dan önce).
 - 13 (agent-engineer) 12'den sonra.
 - 14 (devops) 7'den sonra, 8–13 ile paralel olabilir.
 - 15–16 (frontend-engineer) 11–12'den sonra.
@@ -891,7 +1043,7 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 | Birim | motor sırası, taban birleştirme, izle / uygula, başarısızlık politikası, cümle bölme ve bekletme, ileri uzantı, noktalamasız son parça, yargıç şeması, model değişimi (sahte geçit çağrılan adı kaydeder), harness başlığı |
 | Eşdeğerlik | eski `preview` ↔ yeni `evaluate_rules` (davranışsız geçiş kanıtı; adım 5, eski kod adım 21'de silinene kadar) |
 | Sözleşme | `GuardProfiles`, `TenantMasking`, `GuardChecks` (süreç içi ve HTTP), studio tanımı, platform `tenant_of_team` |
-| API | portal (izin, çapraz kiracı 404, sınırlar, varsayılan kilidi, idempotency), ops (model seçimi), guard-service iç (anahtar, takım → kurum, yabancı profil yok sayılır), dış (`/v1/guard/check`, `/v1/moderations`, 401 / 404 / 422 / 429) |
+| API | portal (izin, çapraz kiracı 404, sınırlar, varsayılan kilidi, kullanılan profil 409, idempotency), ops (model seçimi + değişiklik kaydı), yönetim geçidi kırmızı testleri, guard-service iç (anahtar, takım → kurum, takımsız geçer, müşteri başlığıyla profil seçme denemesi yok sayılır), dış (`/v1/guard/check`, `/v1/moderations`, 401 / 404 / 422 / 429) |
 | DB | RLS (dört tablo), göç geri alma, veri göçü üç durum |
 | İzleme | Prometheus `GuardJudgeUnavailable` kural testi |
 | E2E | yok (TL); seçiciler adım 23 |
@@ -903,12 +1055,12 @@ Adım 1'de TL onaylı commit; metin taslağı:
 - **§2 Modüller:** yeni satır **guard**.
   - Sorumluluk: "Koruma Servisi: KVKK ve anlamsal koruma profilleri, kurum tabanı, kural motoru, yargıç portu, geçit
     koruma ucu, dış koruma API'si, etkinlik sayacı".
-  - Tablolar: `guard_profiles`, `guard_floors`, `guard_activity`, `guard_settings`.
+  - Tablolar: `guard_profiles`, `guard_floors`, `guard_activity`, `guard_model_changes`.
   - Bağımsız: "Evet — kendi API'si ve kurum anahtarıyla 'Guard as a Service'".
   - platform satırından "koruma kuralları (guardrails)" sözü çıkar. `tenant_guardrails` silinene kadar platform
     satırında "(okunmuyor; KS sonrası silinir)" notuyla kalır.
   - Süreçler paragrafına `guard-service` (`apps/guard_service`; guard). portal-api ve ops-api parantezlerine guard.
-- **§7.5:** "Tek istisna: koruma modeli operatör verisidir (ops konsolu, `guard_settings`); seçenekleri `models.toml`'daki
+- **§7.5:** "Tek istisna: koruma modeli operatör verisidir (ops konsolu, `guard_model_changes`); seçenekleri `models.toml`'daki
   açık müşteri sohbet modelleridir (KS, ADR-104)." K2 alternatifi seçilirse bu madde yazılmaz.
 - **§7.6:** değişmez (K1: yargıç çağrıları kurumun takımındaki anahtarla, harcama kuruma; istisna gerekmez).
 - **§8:**
@@ -926,6 +1078,15 @@ Adım 1'de TL onaylı commit; metin taslağı:
     TL'ce kabul edilemez bulunursa, kural katmanı geçide geri alınabilir (`custom_code` emsali). Anlam katmanı ölçümü (sonraki iş) TL'nin kabul eşiğini sağlamazsa varsayılan profillerde
     anlamsal kategoriler izle kipinde tutulur.
   - Eki: test kuralı kapsamı (`test_modules.py` modül kümesi ve süreç eşlemesi).
+- **ADR-104 ek kalemleri (sürüm 3):**
+  - yönetim geçidi kuralı (bulgu 1): guard-service çağıranı ve korumadan çıkış alanlarının tek izinli biçimi;
+  - profil seçiminin güveni: harness'ın imzalı koruma belirteci (iş belirteci mekanizması);
+  - dış `/v1/guard/check` yargıcı kurum takımındaki anahtarla çağırır: harcama kuruma yazılır, ancak müşterinin
+    anahtar düzeyindeki bütçe ve tpm sınırları yargıç çağrısına uygulanmaz (ADR-020 gömme anahtarı emsali);
+  - §7.13(d) notu: dış model açıldığında zorunlu maskeleme bu açık-hata yoluna dayanamaz; dış model kararında kural
+    katmanı kapalı-hata olmalıdır;
+  - `/v1/completions` (S1, TL): uç açık; akışlı çıktı denetlenmez, belgelenmiş sınırlama. Reddedilen: ucu kapatmak,
+    akışı reddeden kendi süzgecimiz.
 - **ADR-019 eki:** kurum başına LiteLLM koruyucusu, uzlaştırıcı ve `GuardrailsNotLoaded` kalktı; doğruluk kaynağı
   guard profilleri; atlatma denemesi bulgusu (istekle kapatılamaz) aynen geçerli; korumadan çıkış yalnızca
   yöneticinin yazdığı yargıç anahtarı üst verisiyle.
@@ -943,9 +1104,10 @@ Adım 1'de TL onaylı commit; metin taslağı:
   - Madde 1 (operatör aç / kapa): ops koruma modeli "Kapalı".
   - Madde 2 (kurum bazında): profil kategorileri ve izle kipi.
   - Madde 3 (yalnızca cevap / ara turlarda atlama): girdi / çıktı ayrı ayar, ajan ara turları yargıca gitmez.
-  - Madde 5 (kapalı kurumda bilgi): Koruma sayfası durum satırı.
+  - Madde 5 (kapalı kurumda bilgi ve denetim kaydı): Koruma sayfası durum satırı; koruma modeli değişikliği
+    `guard_model_changes`'te operatörün kimliği ve zamanıyla kayıtlı.
   - Madde 4 (kapasite kartı) kapsam dışı, İleride.
-  - Planner, KS planının onay commit'inde ACKAPA durum satırına "KS kapsadı (madde 4 hariç)" yazar.
+  - ACKAPA durum satırı bu sürümle aynı commit'te güncellendi ("KS kapsadı, madde 4 hariç").
 
 ### Doğrulama
 
@@ -974,13 +1136,31 @@ Adım 1'de TL onaylı commit; metin taslağı:
 | "dünya bu işi nasıl yapıyor … ticari ürünler" | Hazır çözüm notu › Dış uç biçimi; profil içeriği (AWS / Azure / Google / Lakera ortak deseni) |
 | T1 ölçümsüz | Kapsam dışı; Test planı › Ölçüm; ADR-025 eki |
 | T2 izle / uygula | Policy.mode; Geçit akışı 5; kabul ölçütü |
-| T3 operatör konsolu | `guard_settings`, ops uçları; adım 10, 16 |
+| T3 operatör konsolu | `guard_model_changes`, ops uçları; adım 10, 16 |
 | T4 varsayılan + taban | `guard_floors`, `effective()`; adım 4, 5, 11, 15 |
 | T5 cümle cümle | Geçit akışı 7; deney sonucu 1–2; risk 4 |
-| K1 "açıp kapatabilsin asistan özelinde" | Ne değişir 5; `Definition.semantic_guard`; başlık; adım 12, 13, 16; kabul ölçütü › Asistan anahtarı |
+| K1 "açıp kapatabilsin asistan özelinde" | Ne değişir 5; `Definition.semantic_guard`; imzalı koruma belirteci; adım 12, 13, 16; kabul ölçütü › Asistan anahtarı |
 | K1 "her kurumun kendi hesabına yazılmalı" | Ne değişir 9; Yargıç (`CallKeys.judge_key`); hazır çözüm notu; adım 10; §7.6 değişmez |
 | K2 "Kayıtlı modeli adıyla seçer" | §7.5 istisnası; adım 10, 16 |
 | K3 "Model düşerse çalışma devam edebilir … uyarı" | Ne değişir 10; Geçit akışı 1, 6; uyarı şeridi; alarmlar; risk 3; adım 14, 15, 16, 20 |
+
+### Şart → madde (sürüm 2 kaydı)
+
+`docs/denetim/2026-12-09-ks-tasarim.md`:
+
+| Bulgu | Karşılayan madde |
+|---|---|
+| 1 Yönetim geçidi | Adım 9a; Yargıç; etki haritası `litellm_gate`; kabul ölçütü › Yönetim geçidi; risk 7; ADR-104 kalemi; adım 21 `FREE_WRITES` |
+| 2 Başlıkla profil | Seçenek (a): imzalı koruma belirteci; Geçit akışı 2; hazır çözüm notu; adım 5 (`job_token`), 7 (doğrulama + saldırı testi), 13 (imza), 14 (kasa); kabul ölçütü › Profil seçimi; ADR-019 eki cümlesi doğru kalır |
+| 3 Yollar | Yol tablosu (deneme 2 + kaynak); kabul ölçütü › Yollar; risk 8; S1 TL kararı (uç açık, belgelenmiş sınırlama) |
+| 4 Takımsız çağrı | Geçit akışı 2; Bugün › Açık yollar (kanıt); kabul ölçütü; adım 7 testi |
+| 5 Profil silme | `guard_profile_in_use` (hata tablosu), `GuardProfileReferences`; adım 5, 11 testleri |
+| 6 `/v1/moderations` | Etki haritası satırı "yeni uç"; adım 9 duyuru kalemi çıktı |
+| 7 Sayım katlanması | Geçit akışı 7; kabul ölçütü › Etkinlik sayımı; adım 5 testi |
+| 8 Eski hata kodları | Etki haritası › Silinenler; adım 15 (ön yüz), 21 (arka uç + docs/03) |
+| 9 ACKAPA | ACKAPA durum satırı güncellendi; `guard_model_changes` (madde 5 denetim kaydı) |
+| 10 Küçük eksikler | strict listesi adım 3 / 7; `db-roles.toml` adım 5 / 7 / 10 / 11 / 18; `GUARD_TOKEN_HEADER`; adım 20 `default_on: true` |
+| Öneriler | Dene B3 gerekçesi (hazır çözüm notu); ADR-104 bütçe farkı ve §7.13(d) notu; araç argümanı eşdeğerlik testi (adım 5) |
 
 ### Sürüm geçmişi
 
@@ -993,3 +1173,11 @@ Adım 1'de TL onaylı commit; metin taslağı:
   `fail_on_error: false`), profildeki "erişilemezse engelle" ve `FailPolicy` / `GUARD_UNCHECKED` kalktı, uyarı şeridi
   ve `GuardServiceUnreachable` alarmı eklendi, risk 3 yeniden yazıldı, risk 6 eklendi. Sorular bölümü TL kararları
   tablosuna taşındı.
+- **Sürüm 3 (2026-12-09):** denetmen kaydı `docs/denetim/2026-12-09-ks-tasarim.md` (sürüm 2 @ 8497c0b7 ŞARTLI UYGUN)
+  şartları 1–5 ve düzeltmeler 6–10 işlendi (yönetici kararları sayfa 1'de): yönetim geçidi adımı 9a; imzalı koruma
+  belirteci (başlık güveni); yol tablosu ve S1 sorusu; takımsız çağrı kuralı; `guard_profile_in_use`; `/v1/moderations`
+  yeni uç; sayım birimi; eski hata kodları; `guard_settings` → `guard_model_changes` (değişiklik kaydı); strict ve
+  `db-roles.toml` adımları; `default_on: true`; ADR-104 kalemleri; ACKAPA durum satırı.
+  Aynı sürüm içinde (TL onayından sonra, plan commit'inden önce): S1 TL kararı işlendi — `/v1/completions` açık kalır,
+  akışlı çıktı denetlenmez (belgelenmiş sınırlama: kabul ölçütü › Yollar, risk 8, adım 7 / 9 belgeleri, ADR-104
+  kalemi); kapatma ve süzgeç reddedildi.

@@ -73,3 +73,13 @@ Etkinlik, Asistan › Davranış › Koruma profili, Operatör › Koruma modeli
 10. **Plan onayı.** KARAR (TL, aynen): "Onaylı, denetmene gönder (Önerilen)" — plan, maket ve adım 3 istisnası
     (voice_service/dependencies.py, tests/modules/voice/test_call_outcome.py, evals/guardrails/run_eval.py yalnızca
     içe aktarma satırı) onaylı; K1 ve K3 cevapları plana işlenerek (sürüm 2) denetmene gider.
+
+## Plan sürüm 3 (denetmen şartları) ve S1 (2026-12-09)
+
+11. **S1 — `/v1/completions` akışlı çıktısı denetlenmiyor.** Öneri ucu kapatmaktı. KARAR (TL, aynen): "Ucu kapatmak
+    çalışmayı bozar ama . Bu işi zaten yeni kurduğumuz yapı yapmayacak mı bu uca dokunmaya gerek görmüyorum sence ?"
+    Yönetici cevabı ve yorumu: uç kapatılmaz; girdi ve akışsız çıktı yeni yapıyla denetlenir, akışlı çıktı belgelenmiş
+    sınırlama (alternatif 2).
+12. **Sürüm 3 onayı.** KARAR (TL, aynen): "Onaylı, denetmene gönder (Önerilen)" — denetmen şartlarının işlenişi
+    (geçit kuralı, imzalı koruma belirteci, takımsız çağrı, 409 profil silme, model değişikliği denetim kaydı, Dene
+    HTTP ile) onaylı.
