@@ -64,6 +64,7 @@ from modules.platform.contract.guardrails import (  # koruma kurallarının saf 
 )
 from modules.platform.contract.records import (
     EMBED_PURPOSE,
+    GUARD_JUDGE_PURPOSE,
     INTERNAL_PURPOSES,
     PORTAL_CHAT_PURPOSE,
     PORTAL_JOB_PURPOSE,
@@ -115,6 +116,7 @@ __all__ = [
     "GROUP_PATH_MAX",
     "GROUP_PATTERN",
     "GROUP_SEGMENT",
+    "GUARD_JUDGE_PURPOSE",
     "INTERNAL_PURPOSES",
     "KINDS",
     "MAX_GROUPS",

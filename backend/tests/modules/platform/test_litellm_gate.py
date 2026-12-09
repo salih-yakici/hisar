@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from modules.platform.domain.litellm_gate import DeniedError, GateRules, canonical, check
+from modules.platform.domain.litellm_gate import DeniedError, GateRules, canonical, check, check_guard
 
 DEPLOY = {"model_name": "hisar-qwen", "litellm_params": {"model": "ollama/qwen", "api_base": "http://ollama:11434"}}
 RULES = GateRules(deployments=frozenset({canonical(DEPLOY["model_name"], DEPLOY["litellm_params"])}),
@@ -128,3 +128,106 @@ def test_every_path_the_portal_adapters_use_is_known():
              "/policies/attachments", "/policies/attachments/{a['attachment_id']}"}
     from modules.platform.domain.litellm_gate import READ
     assert paths <= known | READ, sorted(paths - known - READ)
+
+
+# KS adım 9a — yönetim geçidi kuralı: korumadan çıkış alanları ve `models` yalnızca guard-service çağıranında, yalnızca
+# `guard-judge` amaçlı, tek müşteri modelli, kısa ömürlü, takıma bağlı anahtarda. guard-service başka işlem yapamaz.
+JUDGE = {"team_id": "t1", "duration": "3600s", "key_alias": "acme/guard-judge-1a2b",
+         "metadata": {"tenant_id": "x", "purpose": "guard-judge", "user_groups": [],
+                      "opted_out_global_guardrails": ["hisar-koruma", "hisar-koruma-anlam"]},
+         "models": ["hisar-qwen"]}
+
+
+@pytest.mark.parametrize("path, body", [
+    ("/key/generate", {"team_id": "t1", "metadata": {"opted_out_global_guardrails": ["hisar-koruma"]}}),
+    ("/key/generate", {"team_id": "t1", "metadata": {"disable_global_guardrails": True}}),
+    ("/key/generate", JUDGE),
+    ("/key/generate", {k: v for k, v in JUDGE.items() if k != "models"}),
+    ("/key/generate", {"team_id": "t1", "duration": "3600s", "metadata": {"tenant_id": "x", "purpose": "guard-judge"}}),
+    ("/team/new", {"team_alias": "acme", "metadata": {"opted_out_global_guardrails": ["hisar-koruma"]}}),
+    ("/team/new", {"team_alias": "acme", "metadata": {"disable_global_guardrails": True}}),
+])
+def test_portal_cannot_opt_out_of_guardrails(path, body):
+    with pytest.raises(DeniedError):
+        check("POST", path, body, RULES)
+
+
+def test_guard_judge_key_passes_and_can_be_deleted():
+    check_guard("POST", "/key/generate", JUDGE, RULES)
+    check_guard("POST", "/key/generate", {**JUDGE, "metadata": {**JUDGE["metadata"], "disable_global_guardrails": True}},
+                RULES)
+    check_guard("POST", "/key/delete", {"keys": ["sk-eski"]}, RULES)
+
+
+def _judge(**change):
+    return {**JUDGE, **change}
+
+
+@pytest.mark.parametrize("body", [
+    _judge(models=["hisar-qwen", "hisar-qwen"]),                                  # iki model
+    _judge(models=["hisar-bge"]),                                                 # müşteri modeli değil
+    _judge(models=["dis-model"]),                                                 # katalog dışı
+    _judge(models=[]),
+    _judge(duration="3601s"),                                                     # çağrı anahtarı ömründen uzun
+    _judge(duration="1h"),
+    {k: v for k, v in JUDGE.items() if k != "duration"},                          # ömürsüz
+    {k: v for k, v in JUDGE.items() if k != "team_id"},                           # takımsız
+    _judge(team_id=""),
+    _judge(metadata={**JUDGE["metadata"], "purpose": "portal-chat"}),            # amaç guard-judge değil
+    _judge(metadata={k: v for k, v in JUDGE["metadata"].items() if k != "purpose"}),
+    _judge(metadata={**JUDGE["metadata"], "user_groups": ["/yonetim"]}),         # grup taşımaz
+    _judge(metadata={**JUDGE["metadata"], "manager": True}),                     # bilinmeyen üst veri
+    _judge(user_id="kc-1"), _judge(max_budget=1), _judge(rpm_limit=1),
+    _judge(object_permission={"mcp_servers": ["s1"]}), _judge(allowed_routes=["/key/generate"]),
+    _judge(user_role="proxy_admin"), _judge(guardrails=[]),
+])
+def test_guard_judge_key_shape_is_strict(body):
+    with pytest.raises(DeniedError):
+        check_guard("POST", "/key/generate", body, RULES)
+
+
+@pytest.mark.parametrize("method, path, body", [
+    ("GET", "/team/list", None), ("GET", "/key/list", None), ("GET", "/key/info", None),
+    ("POST", "/key/update", {"key": "k", "models": ["hisar-qwen"]}), ("POST", "/key/block", {"key": "k"}),
+    ("POST", "/team/new", {"team_alias": "x"}), ("POST", "/team/update", {"team_id": "t"}),
+    ("POST", "/model/new", DEPLOY), ("POST", "/model/delete", {"id": "x"}),
+    # FREE_WRITES (teslim notu 1: guard belirteciyle reddedilir)
+    ("POST", "/guardrails", {}), ("PUT", "/guardrails/g1", {}), ("DELETE", "/guardrails/g1", None),
+    ("POST", "/guardrails/apply_guardrail", {}), ("POST", "/policies", {}), ("POST", "/policies/attachments", {}),
+    ("POST", "/v1/mcp/server", {}), ("DELETE", "/v1/mcp/server/s1", None),
+    ("POST", "/v1/mcp/server/s1/oauth-user-credential", {}),
+    # MCP protokol yolu (teslim notu 1)
+    ("POST", "/srv/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}), ("GET", "/srv/mcp", None),
+    ("POST", "/key/delete", {"keys": ["k"], "key_aliases": ["a"]}),
+])
+def test_guard_caller_can_do_nothing_else(method, path, body):
+    with pytest.raises(DeniedError):
+        check_guard(method, path, body, RULES)
+
+
+async def test_gateway_guard_token_only_judge_keys(monkeypatch):
+    monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-master")
+    monkeypatch.setenv("LITELLM_ADMIN_TOKEN_PORTAL", "p" * 40)
+    monkeypatch.setenv("LITELLM_ADMIN_TOKEN_GUARD", "g" * 40)
+    from apps.litellm_admin import config, main
+    config.get_admin_gate_settings.cache_clear()
+    seen = []
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path, request.headers.get("authorization")))
+        return httpx.Response(200, json={"key": "sk-judge"})
+
+    monkeypatch.setattr(main, "build_rules", lambda *a: RULES)
+    app = main.create_app(httpx.MockTransport(upstream))
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://gate") as c:
+        guard, portal = {"Authorization": "Bearer " + "g" * 40}, {"Authorization": "Bearer " + "p" * 40}
+        ok = await c.post("/key/generate", json=JUDGE, headers=guard)
+        portal_judge = await c.post("/key/generate", json=JUDGE, headers=portal)
+        free = await c.post("/guardrails", json={"guardrail": {}}, headers=guard)
+        mcp = await c.post("/srv/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers=guard)
+        listing = await c.get("/team/list", headers=guard)
+    assert ok.status_code == 200
+    assert [r.status_code for r in (portal_judge, free, mcp, listing)] == [403, 403, 403, 403]
+    assert seen == [("POST", "/key/generate", "Bearer sk-master")]
+    config.get_admin_gate_settings.cache_clear()

@@ -226,6 +226,24 @@ yeri yeniden doğrulanır. Ayar süreç içinde 10 dakika önbelleklenir; geçit
 `--num_workers` eklenirse yazma yalnızca bir işçinin önbelleğini tazeler, ötekiler eski değeri 10 dakikaya kadar
 tutabilir.
 
+### Yönetim geçidi: korumadan çıkış (KS adım 9a, ADR-104)
+
+LiteLLM genel koruyucuları (`default_on`) anahtarın ya da takımın yönetici üst verisindeki
+`opted_out_global_guardrails` / `disable_global_guardrails` ile kapatılabilir. `litellm-admin` geçidi
+(`modules/platform/domain/litellm_gate.py`) bu alanları portal-api'den gelen hiçbir gövdede geçirmez
+(`/key/generate`, `/team/new` üst verisi; `models` portalın anahtar üretiminde zaten yok). Korumadan çıkan tek anahtar
+kurumun yargıç anahtarıdır ve yalnızca guard-service'in kendi geçit belirteciyle (`LITELLM_ADMIN_TOKEN_GUARD`, döndürmede
+`_PREVIOUS`) üretilir (`check_guard`):
+
+- takıma bağlı (`team_id` boş değil), `duration` saniye biçiminde ve en çok `CALL_KEY_TTL_S`;
+- `metadata.purpose = "guard-judge"` (portal bu amaçla anahtar üretemez); üst veri yalnızca `tenant_id`, `purpose`,
+  boş `user_groups` ve iki çıkış alanı;
+- `models` tam bir öğe, katalogdaki müşteri modeli; başka alan (bütçe, kullanıcı, MCP izni, rota) yok.
+
+guard-service başka işlem yapamaz: yalnızca `POST /key/generate` (yukarıdaki biçim) ve `POST /key/delete {keys}`.
+Okuma, takım, model, koruma kuralı / politika (serbest yazmalar), MCP sunucu kaydı ve MCP protokol yolu 403
+`forbidden`. Ret logu `litellm_admin.denied` çağıran adıyla, gövdesiz.
+
 ## Fiyat ve kota modeli (ADR-030)
 
 **Fiyat.** Liste fiyatı `models.toml`'da model başına (`price_in` / `price_out`, 1M token, `[pricing].currency`);

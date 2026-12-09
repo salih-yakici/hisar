@@ -18,6 +18,8 @@ TASK_PURPOSE = "task"                 # otonom görev anahtarı (OT O1): sahibin
 
 
 EMBED_PURPOSE = "embed"                 # gömme oturumunun kısa ömürlü anahtarı (ADR-020); listede görünmez
+# Kurumun yargıç anahtarı (KS, K1): yalnızca guard-service üretir (litellm-admin kuralı, adım 9a); korumadan çıkar
+GUARD_JUDGE_PURPOSE = "guard-judge"
 
 
 INTERNAL_PURPOSES = frozenset({PORTAL_CHAT_PURPOSE, PORTAL_JOB_PURPOSE, EMBED_PURPOSE, "system-ingest"})

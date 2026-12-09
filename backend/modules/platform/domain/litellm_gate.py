@@ -6,6 +6,12 @@ anahtarı, `allowed_routes`, `user_role`, model listesi verilemez; tek istisna 5
 sunucusuna izinli kullanıcı anahtarı), takıma yalnızca katalogdaki müşteri modelleri verilir, model kaydı yalnızca
 `models.toml`'dan türetilen dağıtımla birebir aynıysa geçer (veri binadan çıkmaz: başka adrese yönlenen model
 yazılamaz), MCP protokol ucunda yalnızca araç listeleme. Bilinmeyen her istek reddedilir.
+
+Korumadan çıkış (KS adım 9a, ADR-104): LiteLLM'in genel koruyucularını kapatan yönetici üst verisi
+(`opted_out_global_guardrails`, `disable_global_guardrails`; anahtar ve takım üst verisinde okunur) portaldan gelen
+hiçbir gövdede geçmez. Yalnızca guard-service çağıranı (`check_guard`) kurumun yargıç anahtarını üretebilir: takıma
+bağlı, amacı `guard-judge`, tek müşteri modeli, ömrü çağrı anahtarınınkini aşmaz. guard-service başka işlem yapamaz
+(yalnızca anahtar üretme ve silme).
 """
 from __future__ import annotations
 
@@ -15,12 +21,16 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from hisar_core.json_values import is_array, is_object
+from modules.platform.contract import CALL_KEY_TTL_S, GUARD_JUDGE_PURPOSE
 
 MCP_PATH = re.compile(r"^/[A-Za-z0-9_.-]+/mcp/?$")
 MCP_READ_METHODS = frozenset({"initialize", "notifications/initialized", "tools/list", "ping"})
 KEY_FIELDS = frozenset({"team_id", "user_id", "duration", "key_alias", "max_budget", "rpm_limit", "tpm_limit",
                         "metadata", "object_permission"})
 USER_KEY_MAX_S = 300
+OPT_OUT_FIELDS = frozenset({"opted_out_global_guardrails", "disable_global_guardrails"})
+JUDGE_KEY_FIELDS = frozenset({"team_id", "duration", "key_alias", "metadata", "models"})
+JUDGE_METADATA_FIELDS = frozenset({"tenant_id", "purpose", "user_groups", *OPT_OUT_FIELDS})
 
 READ = {
     "/team/list", "/team/info", "/key/list", "/key/info", "/v2/model/info", "/team/daily/activity",
@@ -82,8 +92,18 @@ def _seconds(duration: Any) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def _no_opt_out(body: dict[str, object]) -> None:
+    metadata = body.get("metadata")
+    if is_object(metadata) and OPT_OUT_FIELDS & set(metadata):
+        raise DeniedError("korumadan çıkış alanı yalnızca yargıç anahtarında")
+
+
 def _key_generate(body: Any) -> None:
     body = _fields(body, KEY_FIELDS)
+    _no_opt_out(body)
+    metadata = body.get("metadata")
+    if is_object(metadata) and metadata.get("purpose") == GUARD_JUDGE_PURPOSE:
+        raise DeniedError("yargıç anahtarını yalnızca guard-service üretir")
     permission = body.get("object_permission")
     if permission is not None:
         _fields(permission, {"mcp_servers"})
@@ -142,7 +162,9 @@ def _check_post(path: str, body: Any, rules: GateRules) -> bool:
     if path == "/key/generate":
         _key_generate(body)
     elif path == "/team/new":
-        _models(_fields(body, {"team_alias", "metadata", "models"}, {"team_alias"}), rules.customer_models)
+        team = _fields(body, {"team_alias", "metadata", "models"}, {"team_alias"})
+        _no_opt_out(team)
+        _models(team, rules.customer_models)
     elif path == "/team/update":
         _models(_fields(body, {"team_id", "models", "max_budget", "tpm_limit", "rpm_limit", "object_permission"},
                         {"team_id"}), rules.customer_models)
@@ -155,3 +177,29 @@ def _check_post(path: str, body: Any, rules: GateRules) -> bool:
     else:
         return False
     return True
+
+
+def _judge_key(body: Any, rules: GateRules) -> None:
+    body = _fields(body, JUDGE_KEY_FIELDS, JUDGE_KEY_FIELDS - {"key_alias"})
+    if not isinstance(body["team_id"], str) or not body["team_id"]:
+        raise DeniedError("anahtar bir takıma bağlı olmalı")
+    seconds = _seconds(body["duration"])
+    if seconds is None or not 0 < seconds <= CALL_KEY_TTL_S:
+        raise DeniedError("yargıç anahtarı kısa ömürlü olmalı")
+    metadata = _fields(body["metadata"], JUDGE_METADATA_FIELDS, {"purpose"})
+    if metadata["purpose"] != GUARD_JUDGE_PURPOSE or metadata.get("user_groups") not in (None, []):
+        raise DeniedError("yalnızca yargıç anahtarı")
+    models = body["models"]
+    if not is_array(models) or len(models) != 1 or models[0] not in rules.customer_models:
+        raise DeniedError("yargıç anahtarı tek müşteri modeline bağlı olmalı")
+
+
+def check_guard(method: str, path: str, body: Any, rules: GateRules) -> None:
+    """guard-service'in isteği geçer mi (yalnızca yargıç anahtarı üretme ve silme); geçmezse `DeniedError`."""
+    method = method.upper()
+    if method == "POST" and path == "/key/generate":
+        return _judge_key(body, rules)
+    if method == "POST" and path == "/key/delete":
+        _fields(body, {"keys"}, {"keys"})
+        return None
+    raise DeniedError("izinsiz işlem")

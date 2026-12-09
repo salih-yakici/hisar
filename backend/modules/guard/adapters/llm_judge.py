@@ -31,10 +31,10 @@ from modules.guard.contract import Category, Side, Topic
 from modules.guard.domain.engine import Judgement
 from modules.guard.ports import JudgeUnavailableError, ModelChange
 from modules.inference.contract import ChatGateway
+from modules.platform.contract import GUARD_JUDGE_PURPOSE
 
 log = logging.getLogger("hisar.guard")
 MODEL_CACHE_S = 30                 # operatör modeli değiştirince en geç bu kadar sonra yeni modelle (kabul ölçütü)
-JUDGE_PURPOSE = "guard-judge"      # yargıç anahtarının ve çağrının amacı (kurum analitiğinde "Koruma")
 SCHEMA_NAME = "koruma_yargici"
 DISABLED = "disabled"              # model kapalı: alarm sayacına girmez
 OPEN, CLOSE = "<<<", ">>>"
@@ -142,7 +142,7 @@ class LlmJudge:
             key = await self._key_for(tenant_id, model)
             raw = await asyncio.wait_for(self._chat.complete_json(
                 key, model, self._prompt.system, judge_message(self._prompt, side, text, context, categories, topics),
-                judge_schema(categories, topics), SCHEMA_NAME, {"purpose": JUDGE_PURPOSE}), self._timeout_s)
+                judge_schema(categories, topics), SCHEMA_NAME, {"purpose": GUARD_JUDGE_PURPOSE}), self._timeout_s)
             found = parse_judgement(raw, categories, topics)
         except TimeoutError:
             raise self._fail(tenant_id, "timeout") from None
