@@ -51,6 +51,24 @@ def test_guardrail_label_in_details_word_list_hidden():
     assert e.value.details == [{"field": "rule", "issue": "word"}]
 
 
+@pytest.mark.parametrize(("message", "label"), [
+    ("Content blocked: TCKN", "TCKN"),                       # Koruma Servisi: kural etiketi iletide (KS adım 8)
+    ("Content blocked: GUARD_THREAT", "GUARD_THREAT"),
+    ("Content blocked: GUARD_TOPIC", "GUARD_TOPIC"),
+    ("Content blocked: word", None),                         # kelime engeli: etiket yok, issue "word"
+    ("Content blocked: keyword 'kartal' detected", None),     # içerik filtresi iletisi: gizli kelime aktarılmaz
+    ("Content blocked", None),
+])
+def test_guardrail_label_from_message_when_pattern_is_absent(message, label):
+    with pytest.raises(AppError) as e:
+        raise_for_status(httpx.Response(400, json={"error": {"message": message}}),
+                         denied=Shared.CHAT_MODEL_NOT_ALLOWED)
+    assert e.value.code == "content_blocked"
+    assert e.value.details == [{"field": "rule", "issue": label or "word"}]
+    assert e.value.message.endswith(f"({label})") if label else e.value.message.endswith("takıldı")
+    assert "kartal" not in e.value.message
+
+
 async def test_send_maps_timeout_and_transport_errors():
     def timeout(request):
         raise httpx.ReadTimeout("yavaş")

@@ -17,6 +17,9 @@ from hisar_core.json_values import as_object, is_object
 # Bağlam aşımı: LiteLLM ContextWindowExceededError, vLLM "maximum context length" (ham metin aktarılmaz)
 CONTEXT_HINT = re.compile(r"contextwindowexceeded|context length|context_length_exceeded|context window", re.I)
 GUARD_LABEL = re.compile(r"[A-Za-z0-9_]{1,24}")
+# Koruma Servisi'nin engel iletisi (KS, Generic Guardrail API `blocked_reason`): "Content blocked: <ETİKET>"
+_MESSAGE_LABEL = re.compile(r"Content blocked: ([A-Za-z0-9_]{1,24})")
+_WORD = "word"                  # kelime engelinin etiketi: gizli kelime yerine (ADR-019)
 _BLOCKED = "Content blocked"
 _TIMEOUTS = (HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.GATEWAY_TIMEOUT)
 _DENIED = (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN)
@@ -62,16 +65,22 @@ def is_budget(r: httpx.Response) -> bool:
 
 
 def guardrail_block(r: httpx.Response) -> str | None:
-    """Koruma kuralı engeli (ADR-019): LiteLLM içerik filtresi 400 "Content blocked". Desen etiketi (TCKN, IBAN…)
-    döner; kelime engelinde boş — kurumun gizli kelimesi yanıta yazılmaz."""
+    """Koruma kuralı engeli (ADR-019): 400 "Content blocked". Etiket (TCKN, IBAN, GUARD_<KATEGORİ>…) LiteLLM içerik
+    filtresinde `provider_specific_fields.pattern`'den; yoksa iletiden (Koruma Servisi: "Content blocked: <ETİKET>",
+    KS). Kelime engelinde ve etiketsiz iletide boş — kurumun gizli kelimesi yanıta yazılmaz (içerik filtresinin
+    "Content blocked: keyword '…' detected" iletisi etiket biçimine uymaz)."""
     if r.status_code != HTTPStatus.BAD_REQUEST:
         return None
     error = _error(r)
-    if not str(error.get("message", "")).startswith(_BLOCKED):
+    message = str(error.get("message", ""))
+    if not message.startswith(_BLOCKED):
         return None
     fields = error.get("provider_specific_fields")
     pattern = str(fields.get("pattern") or "") if is_object(fields) else ""
-    return pattern.upper() if GUARD_LABEL.fullmatch(pattern) else ""
+    if pattern:
+        return pattern.upper() if GUARD_LABEL.fullmatch(pattern) else ""
+    m = _MESSAGE_LABEL.fullmatch(message)
+    return m.group(1) if m and m.group(1) != _WORD else ""
 
 
 def block_error(label: str) -> AppError:
@@ -79,7 +88,7 @@ def block_error(label: str) -> AppError:
     asla yazılmaz (ADR-019)."""
     suffix = f" ({label})" if label else ""
     return AppError.shared(Shared.CONTENT_BLOCKED, f"İleti kurumun koruma kuralına takıldı{suffix}",
-                           [{"field": "rule", "issue": label or "word"}])
+                           [{"field": "rule", "issue": label or _WORD}])
 
 
 def _error(r: httpx.Response) -> dict[str, object]:
