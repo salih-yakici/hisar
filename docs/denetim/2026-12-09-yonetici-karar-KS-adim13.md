@@ -26,3 +26,7 @@ Tür: ADR-102 madde 2 (A); ajan commit'ten önce durdu.
    bu kapsamın taşıyıcısıdır, başka yol bu izne dayanamaz.
 6. **Devops ek commit'i:** agent-service ve runs-worker `GUARD_SERVICE_URL`, `GUARD_SERVICE_TOKEN`
    (`${GUARD_TOKEN_AGENT}` / `${GUARD_TOKEN_RUNS}`), isteğe bağlı `GUARD_RULES_TIMEOUT_S`.
+7. **Security 13b danışması (koşullu) — bu commit'te kapanır:** Y1 — düz geçişte eski `functions` / `function_call`
+   alanları 422 ile reddedilir (`mcp` araç türü reddi emsali); Y2 — araç tanımlı akışlı istekte `n > 1` 422 ile
+   reddedilir. Kırmızı testler önce. D3 (akış ortası engelde önceki metin istemcide) kabul. 13'teki kasa hatasında
+   kurum varsayılanına düşme uyarısı (`guard.token_unsigned`) teslimde alarm bağlantısıyla doğrulanır.
