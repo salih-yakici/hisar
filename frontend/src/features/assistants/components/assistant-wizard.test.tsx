@@ -42,18 +42,18 @@ describe("sihirbaz › Değerlendir adımı (SAS)", () => {
 })
 
 describe("sihirbaz › Koruma adımı yok (SAS)", () => {
-  it("eski ?step=guard ilk adımı açar; koruma özeti Davranış'ın sonunda", async () => {
+  it("eski ?step=guard ilk adımı açar; koruma profili Davranış'ın sonunda", async () => {
     stubApi({ "/catalog/assistants": [] })
     await renderRoute("/assistants/new?from=blank&step=guard", ADMIN)
     expect(await screen.findByRole("heading", { name: "Temel bilgiler" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Koruma/ })).toBeNull()
   })
 
-  it("Davranış adımının sonunda Kişisel veri koruması bölümü ve guard yuvası", async () => {
-    stubApi({ "/catalog/assistants": [], "/guardrails": PENDING })
+  it("Davranış adımının sonunda Koruma bölümü ve guard yuvası", async () => {
+    stubApi({ "/catalog/assistants": [], "/guardrails/profiles": PENDING })
     await renderRoute("/assistants/new?from=blank&step=behavior", ADMIN)
-    const section = await screen.findByRole("region", { name: "Kişisel veri koruması" })
-    // Yuva rota katmanından (GuardrailSummary): koruma kuralları yüklenirken iskelet
+    const section = await screen.findByRole("region", { name: "Koruma" })
+    // Yuva rota katmanından (GuardProfileField): profiller yüklenirken iskelet
     expect(within(section).getByRole("status")).toHaveTextContent("Yükleniyor…")
   })
 })

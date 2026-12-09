@@ -11,7 +11,7 @@ import { ExportTemplateButton } from "@/features/assistants/components/lifecycle
 import { DependencyStrip } from "@/features/assistants/components/dependency-issues-parts"
 import { SetupStrip } from "@/features/assistants/components/template-readiness-parts"
 import { EvalPanel } from "@/features/evaluations/components/eval-panel"
-import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
+import { GuardProfileField } from "@/features/guardrails/components/guard-profile-field"
 import { useAssistant, useRefreshPublishCheck } from "@/features/assistants/hooks/use-assistants"
 import { hasDefinition } from "@/features/assistants/types"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
@@ -83,7 +83,7 @@ export function AssistantPage() {
         />
       )}
       <AssistantWizard
-        guard={<GuardrailSummary canManage={canManage} />}
+        guard={(slot) => <GuardProfileField {...slot} />}
         actions={
           <>
             {canChangeAccess(current) && <AccessButton assistant={current} />}

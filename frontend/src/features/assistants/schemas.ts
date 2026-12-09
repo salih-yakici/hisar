@@ -314,6 +314,8 @@ const wizardFieldsFor = (limits: TenantLimits) =>
     output_format: z.enum(definitionIOOutput_formatValues),
     system_prompt: promptField(limits.assistant_prompt_max_chars),
     sampling: samplingField, // gelişmiş model ayarları (MAY); boş alan modele gitmez (K2)
+    guard_profile: z.string(), // koruma profili (KS); "" = kurum varsayılanı
+    semantic_guard: z.boolean(), // anlamsal denetim (KS K1); taban zorluyorsa kapatılamaz
   })
 /** Gelişmiş alanların aralığı seçili modelden (`models`; liste yüklenmediyse yalnızca sayı denetimi, MAY). */
 export const wizardSchemaFor = (limits: TenantLimits, models?: readonly AvailableModel[]) =>
@@ -371,6 +373,9 @@ export const WIZARD_STEPS = [
       "assistant_memory",
       "plan_approval",
       "task_memory",
+      // Koruma profili ve anlamsal denetim (KS): Davranış adımının sonunda
+      "guard_profile",
+      "semantic_guard",
     ],
   },
   { id: "evaluate", label: k("Değerlendir"), fields: [] },

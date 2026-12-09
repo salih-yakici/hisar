@@ -1,0 +1,128 @@
+/** Asistan formu › Davranış › Koruma profili (KS): profil seçimi (boş = kurum varsayılanı) ve "Anlamsal denetim"
+ * anahtarı. Denetimli bileşen; değerleri asistan formu tutar, rota katmanı `guard` yuvasıyla bağlar (özellikler
+ * birbirini import etmez). Taban anlamsal kategori zorluyorsa anahtar kilitli ve açık, nedeni yazılı. */
+import { useEffect, useId } from "react"
+import { Link } from "@tanstack/react-router"
+import { ExternalLinkIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
+
+import { ErrorState } from "@/components/shared/error-state"
+import { FormField } from "@/components/shared/form-field"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { StatusBadge } from "@/components/shared/status-badge"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Switch } from "@/components/ui/switch"
+import { useGuardProfiles, useGuardStatus } from "../hooks/use-guard"
+import { CATEGORY, MODE } from "../labels"
+
+export function GuardProfileField({
+  profile,
+  onProfile,
+  semantic,
+  onSemantic,
+  profileError,
+  semanticError,
+}: {
+  /** Profil kimliği; `""` kurum varsayılanı */
+  profile: string
+  onProfile: (id: string) => void
+  semantic: boolean
+  onSemantic: (on: boolean) => void
+  profileError?: string
+  semanticError?: string
+}) {
+  const { t } = useTranslation()
+  const switchId = useId()
+  const profiles = useGuardProfiles()
+  const status = useGuardStatus()
+  const forced = status.data?.floor_semantic ?? []
+  const locked = forced.length > 0
+  // Taban sonradan anlamsal kategori kazandıysa kayıtlı "kapalı" değer açık gösterilir ve öyle kaydedilir
+  useEffect(() => {
+    if (locked && !semantic) onSemantic(true)
+  }, [locked, semantic, onSemantic])
+
+  const failed = profiles.isError ? profiles : status.isError ? status : null
+  if (failed) return <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
+  if (!profiles.data || !status.data) return <LoadingSkeleton rows={2} />
+
+  const fallback = profiles.data.find((p) => p.is_default)
+  const choices = profiles.data.filter((p) => !p.is_default || p.id === profile)
+  const selected = profiles.data.find((p) => p.id === profile) ?? (profile ? undefined : fallback)
+  const missing = profile !== "" && !profiles.data.some((p) => p.id === profile)
+  const modeLabel = (mode: keyof typeof MODE) => t(MODE[mode].label)
+  return (
+    <div className="flex flex-col gap-4">
+      <FormField
+        id="wz-guard-profile"
+        label={t("Koruma profili")}
+        error={profileError}
+        help={t("Bu asistanın mesajları ve cevapları bu profile göre denetlenir. Taban kuralları her zaman geçerli.")}
+      >
+        {(aria) => (
+          <NativeSelect id="wz-guard-profile" {...aria} value={profile} onChange={(e) => onProfile(e.target.value)}>
+            <NativeSelectOption value="">
+              {fallback
+                ? t("Kurum varsayılanı ({{name}} · {{mode}})", {
+                    name: fallback.name,
+                    mode: modeLabel(fallback.policy.mode),
+                  })
+                : t("Kurum varsayılanı")}
+            </NativeSelectOption>
+            {choices.map((p) => (
+              <NativeSelectOption key={p.id} value={p.id}>
+                {t("{{name}} · {{mode}}", { name: p.name, mode: modeLabel(p.policy.mode) })}
+              </NativeSelectOption>
+            ))}
+            {missing && <NativeSelectOption value={profile}>{t("Silinmiş profil")}</NativeSelectOption>}
+          </NativeSelect>
+        )}
+      </FormField>
+      {missing && (
+        <p className="text-sm text-muted-foreground">
+          {t("Seçili profil artık yok; kurum varsayılanı uygulanır. Listeden bir profil seç.")}
+        </p>
+      )}
+      {selected && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <StatusBadge tone={MODE[selected.policy.mode].tone}>{modeLabel(selected.policy.mode)}</StatusBadge>
+          <Link
+            to="/guardrails"
+            search={{ profile: selected.id }}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 underline underline-offset-2"
+          >
+            {t("Koruma sayfasında düzenle")}
+            <ExternalLinkIcon aria-hidden className="size-3.5" />
+          </Link>
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5 rounded-lg border bg-card p-4">
+        <div className="flex items-start justify-between gap-4">
+          <label htmlFor={switchId} className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm font-medium">{t("Anlamsal denetim")}</span>
+            <span className="text-xs text-muted-foreground">
+              {t("Kapalıyken yargıç modeli çağrılmaz, maliyet oluşmaz; KVKK ve kelime kuralları sürer.")}
+            </span>
+          </label>
+          <Switch
+            id={switchId}
+            checked={locked || semantic}
+            disabled={locked}
+            onCheckedChange={onSemantic}
+            aria-describedby={locked ? `${switchId}-locked` : undefined}
+          />
+        </div>
+        {locked && (
+          <p id={`${switchId}-locked`} className="text-xs text-muted-foreground">
+            {t("Kurum tabanı anlamsal denetim istiyor: {{categories}}", {
+              categories: forced.map((c) => t(CATEGORY[c])).join(", "),
+            })}
+          </p>
+        )}
+        {semanticError && <p className="text-xs text-destructive">{t(semanticError)}</p>}
+      </div>
+    </div>
+  )
+}

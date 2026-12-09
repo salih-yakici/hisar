@@ -1,6 +1,6 @@
 /** Model kataloğu (ADR-026 eki, MY): açık, beklemede ve emekli modeller; salt okunur. Durum `infra/models.toml`'da
  * değişir (kısa plan + kapı, docs/15 › Yaşam döngüsü); konsol yalnızca gösterir. Rol adı (strong, medium…) ekranda
- * görünmez, yalnızca modelin adı (MAY). */
+ * görünmez, yalnızca modelin adı (MAY). Üstte koruma modeli kartı (KS). */
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -15,6 +15,7 @@ import { k } from "@/lib/i18n"
 import { type components, modelStateValues } from "@/lib/ops-api-types.gen"
 import { useOpsModels } from "../hooks"
 import { KIND } from "../kinds"
+import { GuardModelCard } from "./guard-model-card"
 
 type OpsModel = components["schemas"]["OpsModelOut"]
 
@@ -27,7 +28,17 @@ const MODEL_STATE = enumMap(modelStateValues)<{ label: string; tone: StatusTone 
 
 const dash = "—"
 
+/** Modeller: koruma modeli kartı (KS) ve model kataloğu; ikisi ayrı yüklenir. */
 export function ModelsPanel() {
+  return (
+    <div className="flex flex-col gap-6">
+      <GuardModelCard />
+      <ModelCatalog />
+    </div>
+  )
+}
+
+function ModelCatalog() {
   const { t } = useTranslation()
   const models = useOpsModels()
 

@@ -423,5 +423,15 @@
   "Emeklilik": "Retirement",
   "Müşteriye açık ad": "Customer-facing name",
   "Yalnızca iç kullanım": "Internal use only",
-  "Yerine: {{name}}": "Replaced by: {{name}}"
+  "Yerine: {{name}}": "Replaced by: {{name}}",
+  "Koruma modeli": "Guard model",
+  "Platform geneli; bütün kurumların anlamsal denetimi bu modelle yapılır.": "Platform-wide; every organization's semantic checks run on this model.",
+  "Sağlıklı": "Healthy",
+  "Sağlıksız": "Unhealthy",
+  "Koruma modeli: {{name}}. 30 sn içinde geçerli.": "Guard model: {{name}}. Takes effect within 30 s.",
+  "Koruma modeli kapatıldı.": "Guard model turned off.",
+  "Liste kayıtlı ve açık sohbet modellerinden gelir. Değişiklik 30 sn içinde bütün kurumlarda geçerli olur.": "The list comes from registered, active chat models. The change takes effect in every organization within 30 s.",
+  "Kapalı — yalnızca kural katmanı": "Off — rule layer only",
+  "Son değişiklik: {{date}} · {{by}}": "Last change: {{date}} · {{by}}",
+  "Henüz değiştirilmedi.": "Not changed yet."
 }

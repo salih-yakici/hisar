@@ -29,11 +29,17 @@ import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
 import { LifecycleStrip } from "@/features/assistants/components/lifecycle-strip"
 import { StepBasics, StepKnowledge } from "./wizard/step-basics"
-import { StepBehavior } from "./wizard/step-behavior"
+import { StepBehavior, type GuardSlot } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
 import { StepEvaluate } from "./wizard/step-evaluate"
 import { StepTry, Summary } from "./wizard/step-try"
-import { SERVER_FIELDS, fromAssistant, definitionOf, newAssistantValues } from "@/features/assistants/wizard-values"
+import {
+  SERVER_ERROR_FIELDS,
+  SERVER_FIELDS,
+  fromAssistant,
+  definitionOf,
+  newAssistantValues,
+} from "@/features/assistants/wizard-values"
 import { InlineError } from "@/components/shared/inline-error"
 import { STORAGE_KEYS } from "@/lib/storage"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
@@ -56,9 +62,9 @@ type WizardProps = {
   canPublish?: boolean
   /** Başlıktaki işlemler (erişim, şablon dışa aktarma, arşiv / kalıcı silme): kademeye göre rota katmanı verir */
   actions?: ReactNode
-  /** Davranış › Kişisel veri koruması içeriği (koruma kuralları özeti); rota katmanı verir — özellikler birbirini
-   * import etmez */
-  guard?: ReactNode
+  /** Davranış › Koruma içeriği (profil seçimi ve anlamsal anahtar); rota katmanı verir — özellikler birbirini import
+   * etmez */
+  guard?: (slot: GuardSlot) => ReactNode
   /** "Değerlendir" adımındaki değerlendirme paneli (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
   evaluation?: (draft: AssistantDraft | null) => ReactNode
   /** Yeni asistanda başlangıcı (sıfırdan / şablon) değiştir: seçim ekranına döner */
@@ -180,7 +186,7 @@ function WizardBody({
           })
         }
       } catch (error) {
-        applyServerError(form, error, { tool_limit_reached: "tools", assistant_limit_reached: "name" }, SERVER_FIELDS)
+        applyServerError(form, error, SERVER_ERROR_FIELDS, SERVER_FIELDS)
         const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => form.getFieldState(f).invalid))
         if (first >= 0) onStep(first)
       }

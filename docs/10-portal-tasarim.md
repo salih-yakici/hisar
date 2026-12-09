@@ -322,6 +322,10 @@ ipucu (limits.toml satır yorumu, `hint`), bu kurumun ve önerilen değer, "Kuru
 iç), durum rozeti (Etkin / Beklemede / Emekli), tür, takma adlar, GPU payı, bağlam, emeklilik (tarih ve yerine geçen
 ad); dar ekranda kart. Rol adı (`strong`, `medium` …) bu tabloda ve portalda görünmez, her yerde modelin adı görünür
 (MAY); asistan içeride rolü saklar. Model listesi yüklenirken ad boş kalır, rol kurumda yoksa "Kullanılamayan model".
+Üstte **Koruma modeli** kartı (KS, `/ops/guard/model`; katalogdan ayrı yüklenir, kendi dört durumu): sağlık rozeti
+(Sağlıklı / Sağlıksız / Kapalı), servis ya da model sağlıksızsa Koruma sayfasıyla ortak uyarı şeridi, model seçimi
+(kayıtlı ve açık sohbet modelleri + "Kapalı — yalnızca kural katmanı"), son değişiklik (zaman ve operatör) ve Kaydet;
+`guard_model_not_available` seçim alanına yazılır. Değişiklik 30 sn içinde bütün kurumlarda geçerli.
 
 ### Operatör konsolu › Şablonlar (SK, ADR-080)
 `ops.<alan adı>/ops/templates`; `platform-operator` ve `catalog-editor` (katalog editörü menüde yalnızca bunu
@@ -392,7 +396,7 @@ markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. ad�
 
 Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
 (`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
-(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, çıktı biçimi ve talimat; altında katlı **Çalışma biçimi** (akış, plan, plan onayı, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Kişisel veri koruması**: kurum koruma kurallarının özeti, 1.10.6)
+(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, çıktı biçimi ve talimat; altında katlı **Çalışma biçimi** (akış, plan, plan onayı, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
 ⑤ Değerlendir ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. Form adımlarında sağda canlı özet.
 ⑤ **Değerlendir** adımı (SAS): üstte kurumun yayın kurallarının durumu (son skor, "Değerlendirme zorunlu", "Asgari
@@ -585,9 +589,13 @@ açık sekme adreste (`?tab=profiles|floor|try|activity`):
   denetlenemeyen toplamları; profil ve kurala göre tablo (dar ekranda kart). Yalnızca sayı. Boşsa profillere yönlendiren
   boş durum.
 
-Üye salt okunur görür (profil Gör, taban salt okunur, Dene yok). Asistan formunun Davranış adımının sonunda **Kişisel
-veri koruması** bölümü kurum kurallarının özetini gösterir (rota katmanı `guard` yuvasıyla verir) ve ekrana bağlar
-(SAS; ayrı Koruma adımı yok).
+Üye salt okunur görür (profil Gör, taban salt okunur, Dene yok). Asistan formunun Davranış adımının sonunda **Koruma**
+bölümü (rota katmanı `guard` yuvasıyla `GuardProfileField`'ı verir; SAS, ayrı Koruma adımı yok): **Koruma profili**
+seçimi ("Kurum varsayılanı (<ad> · <kip>)" = boş, `guard_profile: null`; ardından öteki profiller), seçili profilin kip
+rozeti ve yeni sekmede "Koruma sayfasında düzenle"; altında **Anlamsal denetim** anahtarı ("Kapalıyken yargıç modeli
+çağrılmaz, maliyet oluşmaz; KVKK ve kelime kuralları sürer"). Taban anlamsal kategori zorluyorsa
+(`/guardrails/status.floor_semantic`) anahtar kilitli ve açık, altında "Kurum tabanı anlamsal denetim istiyor:
+<kategoriler>"; sunucunun `guard_semantic_required` / `guard_profile_not_found` hatası ilgili alana yazılır.
 
 Altında (yalnızca owner/admin) **İnternet erişimi** (ADR-053, ADR-081; kod çalıştırma ve web tarayıcısı aynı kural):
 açıklama (yalnızca HTTPS, iç ağ her durumda kapalı, asistanda ayrıca açılmalı, sonraki çalıştırmadan geçerli); **Kural**

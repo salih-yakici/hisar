@@ -12,6 +12,13 @@ import { cleanSampling, filledSampling, type SamplingParam } from "@/lib/models/
 export const FIELD_NAMES = wizardSchema.keyof().options
 /** Sunucunun alanlı 422'si (`applyServerError`): üst alanlar ve Gelişmiş alanları (`sampling.<ad>`, MAY). */
 export const SERVER_FIELDS = [...FIELD_NAMES, ...samplingNameValues.map((n) => `sampling.${n}` as const)]
+/** Alana yazılan sunucu hata kodları (kod → alan). */
+export const SERVER_ERROR_FIELDS = {
+  tool_limit_reached: "tools",
+  assistant_limit_reached: "name",
+  guard_profile_not_found: "guard_profile", // KS: başka kurumun ya da silinmiş profil
+  guard_semantic_required: "semantic_guard", // KS K1: taban anlamsal denetim istiyor
+} as const
 
 /** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */
 export const VOICE_OFF: WizardValues["voice"] = {
@@ -234,6 +241,8 @@ export function newAssistantValues(template?: Template): WizardValues {
     output_format: "markdown",
     sampling: {}, // yeni asistanda gelişmiş ayar yok: model kendi önerisiyle (MAY)
     system_prompt: "",
+    guard_profile: "", // kurum varsayılanı (KS)
+    semantic_guard: true,
     ...(template ? fromTemplate(template) : BLANK),
   }
 }
@@ -272,6 +281,8 @@ export function fromAssistant(a: Assistant): WizardValues {
     output_format: d.output_format ?? "markdown",
     sampling: d.sampling ?? {},
     system_prompt: d.system_prompt,
+    guard_profile: d.guard_profile ?? "",
+    semantic_guard: d.semantic_guard ?? true, // yazılmamış = açık (K1)
   }
 }
 /** Form → tanım. `sampling`: seçili modelin şeması (`samplingParamsFor`); yalnızca geçerli değerler gider, boş alan
@@ -320,6 +331,8 @@ export function definitionOf(v: WizardValues, sampling: readonly SamplingParam[]
     stream: v.stream,
     temperature: v.temperature,
     output_format: v.output_format,
+    guard_profile: v.guard_profile || null,
+    semantic_guard: v.semantic_guard,
     ...(Object.keys(values).length > 0 && { sampling: values }),
   }
 }

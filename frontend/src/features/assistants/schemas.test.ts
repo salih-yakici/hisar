@@ -72,6 +72,8 @@ describe("adım adım form", () => {
       delegates: [],
       stream: true,
       sampling: {},
+      guard_profile: "",
+      semantic_guard: true,
     })
     expect(r.success).toBe(false)
     expect(r.error?.issues.map((i) => i.path[0])).toEqual(["name"])

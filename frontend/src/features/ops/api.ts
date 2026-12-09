@@ -6,6 +6,7 @@ import type {
   OpsCentralLexicon,
   OpsCentralLexiconInput,
   OpsWaitPhrase,
+  OpsGuardModel,
   OpsAssistantHealthList,
   OpsLimits,
   OpsMcp,
@@ -37,6 +38,7 @@ export const opsKeys = {
   tools: ["ops", "tools"] as const,
   prices: ["ops", "prices"] as const,
   models: ["ops", "models"] as const,
+  guardModel: ["ops", "guard", "model"] as const,
   health: (days: number) => ["ops", "assistant-health", days] as const,
   tenantHealth: (slug: string, days: number) => ["ops", "tenant", slug, "assistant-health", days] as const,
   tenantLimits: (slug: string) => ["ops", "tenant", slug, "limits"] as const,
@@ -165,6 +167,15 @@ export const modelsQueryOptions = queryOptions({
   queryKey: opsKeys.models,
   queryFn: ({ signal }) => api.get<opsComponents["schemas"]["OpsModelsOut"]>("/ops/models", { signal }),
 })
+
+/** Koruma modeli (KS): platform geneli yargıç modeli seçimi, seçenekler, son değişiklikler, servis ve model sağlığı. */
+export const guardModelQueryOptions = queryOptions({
+  queryKey: opsKeys.guardModel,
+  queryFn: ({ signal }) => api.get<OpsGuardModel>("/ops/guard/model", { signal }),
+})
+
+/** `model: null` anlamsal denetimi kapatır (kural katmanı sürer). */
+export const setGuardModel = (model: string | null) => api.put<OpsGuardModel>("/ops/guard/model", { model })
 
 export const priceHistoryQueryOptions = (model: string) =>
   queryOptions({

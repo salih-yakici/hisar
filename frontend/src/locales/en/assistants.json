@@ -75,11 +75,9 @@
   "Kayıtlı ayarlara dön": "Back to saved settings",
   "Kendi sunucunda (Express): oturum açmış kullanıcın için belirteç üretir": "On your own server (Express): issues a token for your signed-in user",
   "Kendi sunucunda (ör. Flask/FastAPI): tarayıcı bu uca gelir, API anahtarı burada kalır": "On your own server (e.g. Flask/FastAPI): the browser calls this endpoint; the API key stays here",
-  "Kişisel verilerin modele ulaşmadan maskelenmesi (KVKK).": "Masking personal data before it reaches the model (KVKK).",
   "Kodu al": "Get code",
   "Koleksiyon": "Collection",
   "Koruma": "Guardrails",
-  "Koruma kuralları kurum genelinde, Koruma kuralları ekranından yönetilir.": "Guardrails apply organization-wide and are managed on the Guardrails screen.",
   "Kullan": "Use",
   "Kurumunda henüz asistan yok. Yöneticin katalogdan bir asistan oluşturduğunda burada görünür.": "Your organization has no agents yet. They'll appear here once your administrator creates one from the catalog.",
   "Kısa parçalar yetmediğinde tüm metne bakar.": "Looks at the full text when short passages aren't enough.",
@@ -632,12 +630,13 @@
   "Oluşturduktan sonra bu adımda pencere önizlemesi, yayın, sürümler, API ile kullanım ve sitene gömme seçenekleri açılır. Yayınlanana kadar Sohbet'te ve API'de görünmez.": "Once created, this step offers the widget preview, publishing, versions, API usage and embedding on your site. Until published it is not visible in Chat or the API.",
   "Kaydedilmemiş değişiklik var: önizleme kayıtlı taslakla, API yayındaki sürümle çalışır.": "There are unsaved changes: the preview uses the saved draft, the API uses the published version.",
   "Taslağı önizle, yayınla; API ve gömülü pencere yayındaki sürümü kullanır.": "Preview and publish the draft; the API and embedded widget use the published version.",
-  "Kişisel veri koruması": "Personal data protection",
   "v{{version}}": "v{{version}}",
   "OpenAI dışı parametreler": "Non-OpenAI parameters",
   "OpenAI dışı parametreler; sunucu kabul eder": "Non-OpenAI parameters; the server accepts them",
   "Gelişmiş parametrelerle": "With advanced parameters",
   "Yıllık izin 14 gündür.": "Annual leave is 14 days.",
   "Mesai 09.00'da başlar.": "Working hours start at 09:00.",
-  "Uzaktan çalışma haftada iki gündür.": "Remote work is two days a week."
+  "Uzaktan çalışma haftada iki gündür.": "Remote work is two days a week.",
+  "Kişisel veri maskeleme ve içerik denetimi; kurallar Koruma sayfasındaki profillerde.": "Personal data masking and content checks; the rules live in profiles on the Guard page.",
+  "Koruma profilleri kurum genelinde, Koruma sayfasından yönetilir.": "Guard profiles are organization-wide and managed on the Guard page."
 }

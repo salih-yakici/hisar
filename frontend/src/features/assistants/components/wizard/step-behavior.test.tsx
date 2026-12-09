@@ -118,3 +118,64 @@ describe("sihirbaz › Davranış: katlı bölümler (SAS)", () => {
     expect(advanced()).toHaveTextContent("kod için en az 16 tur önerilir")
   })
 })
+
+describe("sihirbaz › Davranış › Koruma yuvası (KS)", () => {
+  function GuardHarness({
+    onValues,
+  }: {
+    onValues: (v: Pick<WizardValues, "guard_profile" | "semantic_guard">) => void
+  }) {
+    const base = fromAssistant({
+      name: "İK",
+      collection_ids: [],
+      definition: { model: "strong", system_prompt: "Kaynak göster.", tools: [] },
+    } as never)
+    const form = useForm<WizardValues>({ defaultValues: base }) as Form
+    useEffect(() => {
+      form.setError("semantic_guard", { message: "taban istiyor" })
+    }, [form])
+    return (
+      <>
+        <button type="button" onClick={() => onValues(form.getValues())}>
+          değerleri oku
+        </button>
+        <StepBehavior
+          form={form}
+          templates={[]}
+          guard={(slot) => (
+            <div>
+              <span>profil: {slot.profile || "varsayılan"}</span>
+              <span>anlamsal: {String(slot.semantic)}</span>
+              <span>hata: {slot.semanticError}</span>
+              <button type="button" onClick={() => slot.onProfile("p2")}>
+                profil seç
+              </button>
+              <button type="button" onClick={() => slot.onSemantic(false)}>
+                anlamsalı kapat
+              </button>
+            </div>
+          )}
+        />
+      </>
+    )
+  }
+
+  it("yuva form değerini ve hatasını alır; seçim ve anahtar forma yazılır", async () => {
+    stubApi({ "/models": MODELS, "/playground/models": [] })
+    const onValues = vi.fn()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GuardHarness onValues={onValues} />
+      </QueryClientProvider>
+    )
+    const user = userEvent.setup()
+    expect(screen.getByText("profil: varsayılan")).toBeInTheDocument()
+    expect(await screen.findByText("hata: taban istiyor")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "profil seç" }))
+    await user.click(screen.getByRole("button", { name: "anlamsalı kapat" }))
+    expect(screen.getByText("profil: p2")).toBeInTheDocument()
+    expect(screen.getByText("anlamsal: false")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "değerleri oku" }))
+    expect(onValues).toHaveBeenCalledWith(expect.objectContaining({ guard_profile: "p2", semantic_guard: false }))
+  })
+})

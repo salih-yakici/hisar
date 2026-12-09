@@ -1,7 +1,12 @@
+import { act, renderHook } from "@testing-library/react"
+import { useForm } from "react-hook-form"
 import { describe, expect, it } from "vitest"
 
+import { ApiError } from "@/lib/api-error"
+import { applyServerError } from "@/lib/form-errors"
+import type { WizardValues } from "./schemas"
 import type { Template } from "./types"
-import { SERVER_FIELDS, definitionOf, fromAssistant, fromTemplate } from "./wizard-values"
+import { SERVER_ERROR_FIELDS, SERVER_FIELDS, definitionOf, fromAssistant, fromTemplate } from "./wizard-values"
 
 const template = (definition: Record<string, unknown>) =>
   ({ slug: "ik", definition: { model: "strong", system_prompt: "x", tools: [], ...definition } }) as unknown as Template
@@ -153,5 +158,45 @@ describe("sihirbaz değerleri › sunucu alanları (MAY)", () => {
   it("alanlı 422'de Gelişmiş alanları da forma yazılır (sampling.<ad>)", () => {
     expect(SERVER_FIELDS).toContain("sampling.top_k")
     expect(SERVER_FIELDS).toContain("model")
+  })
+})
+
+describe("sihirbaz değerleri › koruma profili (KS)", () => {
+  const base = () => fromAssistant({ name: "İK", collection_ids: [], definition: template({}).definition } as never)
+
+  it("profil yazılmamışsa boş (kurum varsayılanı), anlamsal denetim açık", () => {
+    const v = base()
+    expect(v.guard_profile).toBe("")
+    expect(v.semantic_guard).toBe(true)
+    expect(definitionOf(v, null)).toMatchObject({ guard_profile: null, semantic_guard: true })
+  })
+
+  it("seçilen profil ve kapalı anahtar tanıma gider", () => {
+    expect(definitionOf({ ...base(), guard_profile: "p2", semantic_guard: false }, null)).toMatchObject({
+      guard_profile: "p2",
+      semantic_guard: false,
+    })
+  })
+
+  it("guard_semantic_required ve guard_profile_not_found alana yazılır", () => {
+    const { result } = renderHook(() => useForm<WizardValues>({ defaultValues: base() }))
+    act(() =>
+      applyServerError(
+        result.current,
+        new ApiError(409, "guard_semantic_required", "r"),
+        SERVER_ERROR_FIELDS,
+        SERVER_FIELDS
+      )
+    )
+    expect(result.current.getFieldState("semantic_guard").error?.message).toMatch(/anahtar kapatılamaz/)
+    act(() =>
+      applyServerError(
+        result.current,
+        new ApiError(404, "guard_profile_not_found", "r"),
+        SERVER_ERROR_FIELDS,
+        SERVER_FIELDS
+      )
+    )
+    expect(result.current.getFieldState("guard_profile").error?.message).toMatch(/Koruma profili bulunamadı/)
   })
 })

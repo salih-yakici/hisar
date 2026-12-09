@@ -3,18 +3,13 @@
  * kurumdan (`useTenantLimits`). */
 import { z } from "zod"
 
-import {
-  guardCustomRuleIOKindValues,
-  guardrailCustomRuleIOActionValues,
-  modeValues,
-  sideValues,
-} from "@/lib/api-types.gen"
+import { guardCustomRuleIOKindValues, modeValues, sideValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { limitError } from "@/lib/form-errors"
 import { k, translate } from "@/lib/i18n"
 import { formatNumber } from "@/lib/format"
 import type { TenantLimits } from "@/lib/tenant-limits/defaults"
-import type { Guardrails, GuardrailsInput, GuardRules } from "@/features/guardrails/types"
+import type { GuardRules } from "@/features/guardrails/types"
 
 /** Biçim sınırları (kısıt değil; sunucuyla aynı, `domain/policy.py`). */
 export const NAME_MAX = 60
@@ -77,30 +72,6 @@ export const trySchemaFor = (limits: TenantLimits) =>
     profile: z.string(),
   })
 export type TryValues = z.infer<ReturnType<typeof trySchemaFor>>
-
-export const ACTION_LABELS = enumMap(guardrailCustomRuleIOActionValues)<string>({
-  MASK: k("Maskele"),
-  BLOCK: k("Engelle"),
-})
-
-export function toInput(g: Guardrails): GuardrailsInput {
-  return {
-    enabled: g.enabled,
-    scan_output: g.scan_output,
-    scan_documents: g.scan_documents,
-    entities: Object.fromEntries(g.entities.map((e) => [e.slug, { enabled: e.enabled, action: e.action }])),
-    custom: g.custom.map((c) => ({ ...c })),
-  }
-}
-
-export function sameInput(a: GuardrailsInput, b: GuardrailsInput): boolean {
-  return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b))
-}
-
-function normalize(i: GuardrailsInput) {
-  const entities = Object.fromEntries(Object.entries(i.entities ?? {}).sort(([x], [y]) => x.localeCompare(y)))
-  return { ...i, entities }
-}
 
 const squash = (s: string) => s.trim().split(/\s+/).filter(Boolean).join(" ")
 
@@ -169,7 +140,7 @@ export const RULE_KIND = enumMap(guardCustomRuleIOKindValues)<RuleKindRow>({
   },
 })
 
-/** Kuralın biçim alanları (eski ve yeni koruma kuralı aynı). */
+/** Kuralın biçim alanları. */
 type RuleShape = { kind: (typeof RULE_KINDS)[number]; label: string; value: string }
 
 /** Kuralı sadeleştirir ve doğrular; hata varsa ileti döner. */

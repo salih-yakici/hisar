@@ -1,6 +1,6 @@
-/** Sihirbaz adımı: davranış (açıkta model, çıktı biçimi, talimat; katlı Çalışma biçimi ve Gelişmiş; sonda kişisel veri
- * koruması özeti). */
-import type { ReactNode } from "react"
+/** Sihirbaz adımı: davranış (açıkta model, çıktı biçimi, talimat; katlı Çalışma biçimi ve Gelişmiş; sonda koruma
+ * profili ve anlamsal denetim). */
+import { useCallback, type ReactNode } from "react"
 import { useWatch } from "react-hook-form"
 import type { FieldErrors } from "react-hook-form"
 import { ListChecksIcon, SlidersHorizontalIcon } from "lucide-react"
@@ -39,6 +39,16 @@ function firstError(errors: FieldErrors<WizardValues>, names: (keyof WizardValue
   return undefined
 }
 
+/** Koruma yuvasına verilen denetimli değerler (KS): profil (`""` kurum varsayılanı) ve anlamsal denetim. */
+export interface GuardSlot {
+  profile: string
+  onProfile: (id: string) => void
+  semantic: boolean
+  onSemantic: (on: boolean) => void
+  profileError?: string
+  semanticError?: string
+}
+
 export function StepBehavior({
   form,
   templates,
@@ -46,9 +56,9 @@ export function StepBehavior({
 }: {
   form: Form
   templates: Template[]
-  /** Kişisel veri koruması bölümünün içeriği (kurum koruma kuralları özeti); rota katmanı verir — özellikler birbirini
-   * import etmez */
-  guard?: ReactNode
+  /** Koruma bölümünün içeriği (profil seçimi ve anlamsal anahtar); rota katmanı verir — özellikler birbirini import
+   * etmez */
+  guard?: (slot: GuardSlot) => ReactNode
 }) {
   const { errors } = form.formState
   const model = useWatch({ control: form.control, name: "model" })
@@ -60,6 +70,10 @@ export function StepBehavior({
   const toggles = useToggleCount(form)
   const advanced = useAdvancedStatus(form)
   const sampling = useSamplingCount(form)
+  const guardProfile = useWatch({ control: form.control, name: "guard_profile" })
+  const semanticGuard = useWatch({ control: form.control, name: "semantic_guard" })
+  const onProfile = useCallback((id: string) => form.setValue("guard_profile", id, { shouldDirty: true }), [form])
+  const onSemantic = useCallback((on: boolean) => form.setValue("semantic_guard", on, { shouldDirty: true }), [form])
   return (
     <>
       <StepHead title={t("Davranış")} body={t("Model ve talimat; ayrıntılı ayarlar aşağıdaki bölümlerde.")} />
@@ -150,15 +164,24 @@ export function StepBehavior({
       <section aria-labelledby="behavior-guard-title" className="flex flex-col gap-3 border-t pt-5">
         <div className="flex flex-col gap-1">
           <h3 id="behavior-guard-title" className="text-base font-semibold">
-            {t("Kişisel veri koruması")}
+            {t("Koruma")}
           </h3>
           <p className="text-sm text-muted-foreground">
-            {t("Kişisel verilerin modele ulaşmadan maskelenmesi (KVKK).")}
+            {t("Kişisel veri maskeleme ve içerik denetimi; kurallar Koruma sayfasındaki profillerde.")}
           </p>
         </div>
-        {guard ?? (
+        {guard ? (
+          guard({
+            profile: guardProfile,
+            onProfile,
+            semantic: semanticGuard,
+            onSemantic,
+            profileError: errors.guard_profile?.message,
+            semanticError: errors.semantic_guard?.message,
+          })
+        ) : (
           <p className="text-sm text-muted-foreground">
-            {t("Koruma kuralları kurum genelinde, Koruma kuralları ekranından yönetilir.")}
+            {t("Koruma profilleri kurum genelinde, Koruma sayfasından yönetilir.")}
           </p>
         )}
       </section>
