@@ -27,3 +27,8 @@ Tür: ADR-102 madde 2 (A); ajan commit'ten önce durdu.
    hatasının türünü değiştirmesin: kayıt `try` içinde, hata `exc_info` ile loglanır, asıl hata yeniden yükselir (adım
    11). D1 (yargıç sağlığı platform genelinde, yalnız zaman + neden) kabul. `GUARD_TOKEN_OPS` kasa satırı devops ek
    commit'inde; o girene kadar guard-service sunucuda açılmaz — dağıtım sırasına yazılır.
+7. **test-engineer önkoşulunda iki ayrıntı:** (a) `tests/db/test_guard_tables.py` göç turu testinin `finally` bloğu
+   paylaşılan kurumların guard tohumunu yeniden kurar (`_seed_guard`); aksi halde `test_rls` guard tablolarında boş
+   kalıyor. Kabul (test-engineer kendi dizini). (b) Yetim koruma profili testi (`test_integrity.py`) adım 12
+   davranışını sınadığı için platform-engineer'ın adım 12 commit'ine girer; önkoşul commit'i yalnızca fikstür,
+   `TENANT_TABLES` ve tohum düzeltmesini taşır (her commit yeşil kalır).
