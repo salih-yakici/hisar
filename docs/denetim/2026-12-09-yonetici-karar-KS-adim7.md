@@ -38,3 +38,14 @@ Tür: ADR-102 madde 2 (A); ajan commit'ten önce durdu, kayıt commit'ten önce.
     Silinmiyorsa iş durur, seçenek TL'ye gider (yama yok).
 11. **D1:** `/internal/rules` profil ve anlamsal bilgisini imzalı belirteç iddialarından okur (sorgu parametresi
     yok). **D2:** `guard.no_tenant` logunda `key_alias` yerine kısaltılmış `key_hash`.
+
+## Ek 2 — uygulama sonucu (commit 1cc9c255, 4ea1954b)
+
+12. Madde 6'daki "404 yalnızca başka kurumun profili" ayrımı yapılamadı: RLS ve kiracı süzgeci altında başka kurumun
+    profili silinmiş profilden ayırt edilemiyor; ikisi de kurum varsayılanına düşer. Başka kurumun kuralı hiç dönmez
+    (test). Profil imzalı belirteçten geldiği için durum yalnızca harness hatasında oluşur. Kabul (güvenli yön).
+13. Y2 canlı doğrulandı (yerel 1.103.4): istemcinin `litellm_metadata` / `metadata` içindeki `user_api_key_*` alanları
+    guard-service'e geçmiyor (`litellm_pre_call_utils.py` önekten siliyor). Sınır: denemede ana anahtar; kaynağa göre
+    anahtar türünden bağımsız.
+14. Plan metnindeki `guard:stream:<litellm_call_id>` cümlesi eski kaldı (karar düşmesin diye plan değişmez); geçerli
+    biçim docs/05'te.
