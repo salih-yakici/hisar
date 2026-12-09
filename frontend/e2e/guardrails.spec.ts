@@ -1,42 +1,76 @@
-/** 1.10.6 kabul ölçütü: KVKK koruma kuralları — aç, kural ekle, metni dene, kaydet; gerçek model çağrısında
- * kişisel veri modele ulaşmaz (maskele), engelle seçilince istek reddedilir. */
-import { expect, test } from "@playwright/test"
+/** Koruma sayfası (KS): kurum varsayılanı profili — uygula kipi, kelime kuralı, taslağı dene, kaydet; Dene sekmesi
+ * kayıtlı profille; gerçek model çağrısında kişisel veri modele ulaşmaz (maskele), engelle seçilince istek reddedilir.
+ * Yeni kurumun tek profili "Kurum varsayılanı"dır (izle kipinde, ilk okumada kurulur). */
+import { expect, test, type Page } from "@playwright/test"
 
 import { expectNoHorizontalScroll, snap } from "./support.ts"
 
-test("koruma: KVKK paketi + kurum kuralı → önizleme → kaydet → canlı maskeleme ve engel", async ({ page }, info) => {
+const SAMPLE = "Proje Kartal için TC 10000000146, tel 0532 123 45 67, müşteri no 12345678902"
+// Sağlaması tutmayan 11 haneli numara (müşteri no) maskelenmez (ADR-025 › 1)
+const MASKED = "[KEYWORD_REDACTED] için TC [TCKN_REDACTED], tel [TELEFON_REDACTED], müşteri no 12345678902"
+
+/** Profil listesi: masaüstünde tablo, dar ekranda kart listesi (görünmeyen erişilebilirlik ağacında yok). */
+const profileList = (page: Page) =>
+  page.getByRole("table", { name: "Koruma profilleri" }).or(page.getByRole("list", { name: "Koruma profilleri" }))
+
+/** Kurum varsayılanının düzenleyicisini açar (adreste `profile=`). */
+async function editDefault(page: Page) {
+  await page.goto("/guardrails?tab=profiles")
+  await profileList(page).getByRole("button", { name: "Düzenle" }).click()
+  await expect(page).toHaveURL(/[?&]profile=/)
+  await expect(page.getByRole("heading", { name: "“Kurum varsayılanı” profilini düzenle" })).toBeVisible()
+}
+
+async function save(page: Page) {
+  await page.getByRole("region", { name: "Kaydet" }).getByRole("button", { name: "Kaydet", exact: true }).click()
+  await expect(page.getByText("“Kurum varsayılanı” kaydedildi.")).toBeVisible()
+  await expect(page).not.toHaveURL(/[?&]profile=/)
+}
+
+test("koruma: varsayılan profil uygula + kelime kuralı → taslağı dene → kaydet → Dene → canlı maskeleme ve engel", async ({
+  page,
+}, info) => {
   test.setTimeout(180_000)
 
   await page.goto("/guardrails")
-  await expect(page.getByRole("heading", { name: "Koruma kuralları", level: 2 })).toBeVisible() // Ayarlar › Güvenlik (MA)
-  await expect(page.getByRole("heading", { name: "Koruma kapalı" })).toBeVisible()
-  await expect(page.getByRole("switch", { name: "T.C. kimlik numarası" })).toBeChecked()
-  await expect(page.getByRole("switch", { name: "Araç plakası" })).not.toBeChecked()
+  await expect(page.getByRole("heading", { name: "Koruma", level: 1 })).toBeVisible()
+  for (const name of ["Profiller", "Taban", "Dene", "Etkinlik"])
+    await expect(page.getByRole("tab", { name, exact: true })).toBeVisible()
+  await expect(profileList(page)).toContainText("Kurum varsayılanı")
+  await expect(profileList(page).getByText("İzle", { exact: true })).toBeVisible()
 
-  await page.getByRole("switch", { name: "Koruma kuralları" }).click()
+  await editDefault(page)
+  await expect(page.getByRole("combobox", { name: "T.C. kimlik numarası eylemi" })).toHaveValue("mask")
+  await expect(page.getByRole("combobox", { name: "Araç plakası eylemi" })).toHaveValue("off")
+  await page.getByRole("radio", { name: /^Uygula/ }).check()
   await page.getByLabel("Etiket", { exact: true }).fill("Gizli proje")
   await page.getByLabel("Kelime ya da ifade").fill("Proje Kartal")
   await page.getByRole("button", { name: "Ekle", exact: true }).click()
   await expect(page.getByRole("list", { name: "Kurallar" })).toContainText("Proje Kartal")
 
-  // Metni dene: formdaki (kaydedilmemiş) ayarlarla
-  const sample = page.getByLabel("Örnek metin")
-  await sample.fill("Proje Kartal için TC 10000000146, tel 0532 123 45 67, müşteri no 12345678902")
-  const output = page.getByRole("complementary", { name: "Metni dene" })
-  // Sağlaması tutmayan 11 haneli numara (müşteri no) maskelenmez (ADR-025 › 1)
-  await expect(output).toContainText(
-    "[KEYWORD_REDACTED] için TC [TCKN_REDACTED], tel [TELEFON_REDACTED], müşteri no 12345678902"
-  )
+  // Taslağı dene: formdaki (kaydedilmemiş) ayarlarla
+  const draft = page.getByRole("region", { name: "Bu taslağı dene" })
+  await draft.getByLabel("İçerik").fill(SAMPLE)
+  await draft.getByRole("button", { name: "Denetle" }).click()
+  await expect(draft.getByText("Güvenli değil")).toBeVisible()
+  await expect(draft).toContainText(MASKED)
   await expectNoHorizontalScroll(page)
   await snap(page, info, "70-koruma")
 
-  await page.getByRole("button", { name: "Kaydet ve uygula" }).click()
-  await expect(page.getByText("Koruma kuralları uygulandı.")).toBeVisible()
+  await save(page)
   await page.reload()
-  await expect(page.getByRole("heading", { name: "Koruma açık" })).toBeVisible()
-  await expect(page.getByText(/Son uygulama:/)).toBeVisible()
+  await expect(profileList(page).getByText("Uygula", { exact: true })).toBeVisible()
 
-  // Canlı: genel asistanın cevabında kimlik numarası görünmez (LiteLLM içerik filtresi, kiracı takımı)
+  // Dene sekmesi: kayıtlı profille (adreste `tab=try`)
+  await page.getByRole("tab", { name: "Dene", exact: true }).click()
+  await expect(page).toHaveURL(/[?&]tab=try/)
+  const tryTab = page.getByRole("region", { name: "Metni denetle" })
+  await tryTab.getByLabel("İçerik").fill(SAMPLE)
+  await tryTab.getByRole("button", { name: "Denetle" }).click()
+  await expect(tryTab).toContainText(MASKED)
+  await snap(page, info, "71-koruma-dene")
+
+  // Canlı: genel asistanın cevabında kimlik numarası görünmez (Koruma Servisi, kurum varsayılanı)
   const ask = async (text: string) => {
     await page.goto("/chat")
     const input = page.getByRole("textbox", { name: "Mesajın" })
@@ -49,20 +83,19 @@ test("koruma: KVKK paketi + kurum kuralı → önizleme → kaydet → canlı ma
   await expect(answer).not.toContainText("10000000146")
 
   // Engelle: istek modele hiç gitmez
-  await page.goto("/guardrails")
-  await page.getByRole("combobox", { name: "T.C. kimlik numarası eylemi" }).selectOption("BLOCK")
-  await page.getByRole("button", { name: "Kaydet ve uygula" }).click()
-  await expect(page.getByText("Koruma kuralları uygulandı.")).toBeVisible()
+  await editDefault(page)
+  await page.getByRole("combobox", { name: "T.C. kimlik numarası eylemi" }).selectOption("block")
+  await save(page)
   await ask("Kimlik numaram 10000000146")
   await expect(page.getByRole("alert")).toContainText("koruma kuralına takıldı: TC kimlik numarası", {
     timeout: 60_000,
   })
 
-  // Temizlik: başlangıç durumu (masaüstü ve mobil aynı kiracıyı sırayla kullanır); bağ kalkar
-  await page.goto("/guardrails")
+  // Temizlik: başlangıç durumu (masaüstü ve mobil aynı kiracıyı sırayla kullanır)
+  await editDefault(page)
   await page.getByRole("button", { name: "Gizli proje kuralını sil" }).click()
-  await page.getByRole("combobox", { name: "T.C. kimlik numarası eylemi" }).selectOption("MASK")
-  await page.getByRole("switch", { name: "Koruma kuralları" }).click()
-  await page.getByRole("button", { name: "Kaydet ve uygula" }).click()
-  await expect(page.getByText("Koruma kuralları kapatıldı.")).toBeVisible()
+  await page.getByRole("combobox", { name: "T.C. kimlik numarası eylemi" }).selectOption("mask")
+  await page.getByRole("radio", { name: /^İzle/ }).check()
+  await save(page)
+  await expect(profileList(page).getByText("İzle", { exact: true })).toBeVisible()
 })
