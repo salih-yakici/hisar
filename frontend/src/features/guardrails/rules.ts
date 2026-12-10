@@ -102,7 +102,8 @@ export function appliedSummary(policy: GuardPolicy, floor: GuardRules): AppliedS
 
 /** Profilin tabanla aynı ya da daha zayıf kurallarını çıkarır (özet iki kez saymasın). */
 function withoutFloorDuplicates(rules: GuardRules, floor: GuardRules): GuardRules {
-  const side = (s: Side): Record<string, RuleAction> =>
+  // Dönüş tipi üretilen alandan: kategori eylemi kümesi (Yönlendir'siz) sunucunun şemasıyla aynı kalır
+  const side = (s: Side): GuardRules["input"] =>
     Object.fromEntries(
       Object.entries(rules[SIDE_KEY[s]] ?? {}).filter(([c, a]) => {
         const f = floor[SIDE_KEY[s]]?.[c]
