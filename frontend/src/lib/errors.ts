@@ -307,6 +307,11 @@ function blockedMessage(side: string | undefined, rule: string | undefined): str
     : null
 }
 
+/** Kullanıcının mesajı girdi denetiminde engellendi mi (KSD): kayıtsız sohbet turu düşürür. */
+export function isInputBlock(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "content_blocked" && readDetail(error)("side") === "input"
+}
+
 /** Ayrıntıdan ileti kuran kodlar: çekirdek kayıtlar + alan dosyalarının kayıtları (tek kayıt defteri). */
 const DETAIL_MESSAGES: Record<string, DetailMessage> = {
   key_create_limit: (detail) => {

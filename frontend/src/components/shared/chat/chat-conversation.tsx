@@ -102,11 +102,13 @@ export function ChatConversation({
   label ??= t("Asistana sor")
   // Adım gelince adımın adı görünür (ör. kod çalıştırma); öncesinde genel ifade (SB: doküman araması varsayılmaz)
   pendingLabel ??= t("Asistan çalışıyor…")
-  const chat = useChatRun({ runKey, initialTurns, keepTurns, onConversation })
-  const { turns, pending, live, error, stopped, deciding } = chat
   const [draft, setDraft] = useSessionState(runKey ? `${STORAGE_KEYS.chatDraft}.${runKey}` : undefined, "", asString)
   const fileInput = useRef<HTMLInputElement>(null)
   const { files, uploading, ready, dragging, dropProps, onPick, remove, clear, restore } = usePendingFiles(attachments)
+  // Durdurulan ya da girdi engelinde düşen (KSD) turun sorusu ve ekleri kutuya döner
+  const giveBack = (turn: Extract<Turn, { role: "user" }>) => (setDraft(turn.content), restore(turn.attachments ?? []))
+  const chat = useChatRun({ runKey, initialTurns, keepTurns, onConversation, onDropped: giveBack })
+  const { turns, pending, live, error, stopped, deciding } = chat
   const inputId = useId()
   const endRef = useRef<HTMLDivElement>(null)
   const voiceMode = useChatVoice(voice, pending, onActivity) // sesli koşu da çalışma panelini doldurur
@@ -145,10 +147,7 @@ export function ChatConversation({
   function stop() {
     if (!chat.abort()) return
     const last = turns[turns.length - 1]
-    if (last?.role === "user" && !deciding) {
-      setDraft(last.content)
-      restore(last.attachments ?? [])
-    }
+    if (last?.role === "user" && !deciding) giveBack(last)
   }
   // Esc, süren koşuyu durdurur: dinleyici yalnızca koşu sürerken; durdurma olayı son hâliyle okunur
   const onEscape = useEffectEvent(() => stop())
@@ -286,7 +285,9 @@ export function ChatConversation({
         </ol>
       )}
 
-      {error != null && !pending && <ErrorState error={error} onRetry={() => void run(turns, deciding ?? undefined)} />}
+      {error != null && !pending && (
+        <ErrorState error={error} onRetry={chat.retryable ? () => void run(turns, deciding ?? undefined) : undefined} />
+      )}
 
       <NextSteps reply={pending || stopped ? null : lastReply} disabled={uploading} onPick={submit} />
       <form

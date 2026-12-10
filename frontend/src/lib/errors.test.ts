@@ -10,7 +10,7 @@ import { CONNECTION_ERRORS } from "@/lib/errors-connections"
 import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
-import { errorMessage, errorReference, guardRuleLabel, messageForCode } from "@/lib/errors"
+import { errorMessage, errorReference, guardRuleLabel, isInputBlock, messageForCode } from "@/lib/errors"
 import { setLanguage, translate } from "@/lib/i18n"
 
 const CONTRACT = readFileSync(join(import.meta.dirname, "../../../docs/03-api-sozlesmesi.md"), "utf8")
@@ -212,5 +212,13 @@ describe("koruma engeli: taraf ve neden (KSD)", () => {
     } finally {
       await setLanguage("tr")
     }
+  })
+
+  it("isInputBlock: yalnızca girdi tarafındaki koruma engeli", () => {
+    expect(isInputBlock(blocked("TCKN", "input"))).toBe(true)
+    expect(isInputBlock(blocked("TCKN", "output"))).toBe(false)
+    expect(isInputBlock(blocked("TCKN"))).toBe(false)
+    expect(isInputBlock(new ApiError(400, "validation_error", "r", [{ field: "side", issue: "input" }]))).toBe(false)
+    expect(isInputBlock(new Error("x"))).toBe(false)
   })
 })

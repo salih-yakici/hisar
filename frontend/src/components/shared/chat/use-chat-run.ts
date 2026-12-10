@@ -16,9 +16,11 @@ import {
 } from "react"
 import type { ReactNode } from "react"
 import type { ChatTurn } from "@/lib/chat/api"
+import { isInputBlock } from "@/lib/errors"
 import type { ChatDecision, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
 
 type Turn = ChatTurn
+type UserTurn = Extract<Turn, { role: "user" }>
 /** `queued`: kurumun kapısı doluyken sıradaki yer; koşu başlayınca kalkar (ADR-087). `statusLine`: çalışan aracın durum
  * satırı (bekleme ifadesi, göç 0096); araç bitince kalkar. */
 type Live = { text: string; steps: ChatStepRef[]; queued?: number; statusLine?: string }
@@ -30,6 +32,8 @@ interface RunState {
   error: unknown
   stopped: boolean
   deciding: ChatDecision | null
+  /** Girdi engelinde geçmişten düşen kullanıcı turu: ekran metnini ve eklerini yazma kutusuna bir kez geri alır */
+  dropped: UserTurn | null
 }
 
 class RunStore {
@@ -41,7 +45,15 @@ class RunStore {
   private listeners = new Set<() => void>()
 
   constructor(turns: Turn[]) {
-    this.state = { turns, pending: false, live: { text: "", steps: [] }, error: null, stopped: false, deciding: null }
+    this.state = {
+      turns,
+      pending: false,
+      live: { text: "", steps: [] },
+      error: null,
+      stopped: false,
+      deciding: null,
+      dropped: null,
+    }
   }
   get = () => this.state
   set = (patch: Partial<RunState> | ((s: RunState) => Partial<RunState>)) => {
@@ -70,6 +82,19 @@ class RunStore {
     this.controller.abort()
     return true
   }
+  /** Kullanıcının mesajı girdi denetiminde engellendi (KSD): tur geçmişten düşer, sonraki gönderimde yeniden
+   * gitmez; onay kararı değilse metni ve ekleri yazma kutusuna döner. Aynı metni yeniden denemek yine engellenir. */
+  private dropBlocked(history: Turn[], error: unknown, giveBack: boolean) {
+    const last = history[history.length - 1]
+    if (last?.role !== "user") return this.set({ error })
+    this.set({ turns: history.slice(0, -1), error, deciding: null, dropped: giveBack ? last : null })
+  }
+  /** Düşen turu bir kez verir (ekran yeniden bağlanınca kutuyu ezmez). */
+  takeDropped(): UserTurn | null {
+    const turn = this.state.dropped
+    if (turn) this.set({ dropped: null })
+    return turn
+  }
   async run(
     history: Turn[],
     send: (onProgress: (p: ChatProgress) => void, signal: AbortSignal) => Promise<ChatReply>,
@@ -96,6 +121,7 @@ class RunStore {
       if (this.mounted === 0) this.unclaimed = result
     } catch (e) {
       if (controller.signal.aborted) this.set({ stopped: true })
+      else if (isInputBlock(e)) this.dropBlocked(history, e, !action)
       else this.set({ error: e })
     } finally {
       this.controller = null
@@ -149,12 +175,15 @@ export function useChatRun({
   initialTurns,
   keepTurns = false,
   onConversation,
+  onDropped,
 }: {
   runKey?: string
   initialTurns: Turn[]
   keepTurns?: boolean
   /** Kimse bakmazken biten koşu yeni konuşma açtıysa, dönünce kimliği (çağıran adrese yazar) */
   onConversation?: (id: string) => void
+  /** Girdi engelinde düşen kullanıcı turu (KSD): çağıran metni ve ekleri yazma kutusuna geri koyar */
+  onDropped?: (turn: UserTurn) => void
 }) {
   const store = useRunStore(runKey, initialTurns, keepTurns)
   const state = useSyncExternalStore(store.subscribe, store.get)
@@ -167,6 +196,13 @@ export function useChatRun({
     return () => store.detach()
   }, [store])
 
+  // Düşen tur bir kez verilir; ekran yokken engellendiyse dönünce
+  const droppedTurn = useEffectEvent((turn: UserTurn) => onDropped?.(turn))
+  useEffect(() => {
+    const turn = state.dropped && store.takeDropped()
+    if (turn) droppedTurn(turn)
+  }, [store, state.dropped])
+
   return {
     ...state,
     run: (...args: Parameters<RunStore["run"]>) => store.run(...args),
@@ -174,5 +210,7 @@ export function useChatRun({
     abort: () => store.abort(),
     setTurns: (turns: Turn[]) => store.set({ turns }),
     reset: () => store.set({ turns: [], error: null, stopped: false }),
+    /** Girdi engelinde "Tekrar dene" yok: aynı metni yeniden göndermek yine engellenir */
+    retryable: !isInputBlock(state.error),
   }
 }
