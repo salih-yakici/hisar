@@ -3,5 +3,14 @@ profili ve anlamsal anahtarı yalnızca bundan seçer. Hedef guard-service; ça�
 sürecin belirteci başka sürecin imzasıyla geçmez (sandbox `SIGNER_OF` emsali)."""
 from __future__ import annotations
 
+from enum import StrEnum
+
 GUARD_TOKEN_AUDIENCE = "guard-service"
 GUARD_TOKEN_SIGNERS = {"agent-service": "guard-agent", "runs-worker": "guard-runs"}
+GUARD_INPUT_CLAIM = "input"          # girdi kipi iddiasının anahtarı (ADR-104 ek 4)
+
+
+class GuardInputMode(StrEnum):
+    """Belirteçteki girdi kipi iddiası (ADR-104 ek 4): harness yazar, geçit okur."""
+    JUDGE = "judge"                  # son kullanıcı metni girdi anlamında yargılanır, istek nasıl biterse bitsin
+    SKIP = "skip"                    # girdi anlamı koşmaz (kural katmanı her zaman koşar)

@@ -31,7 +31,19 @@ from uuid import UUID
 
 from hisar_core.job_token import Claim
 from hisar_core.metrics import GUARD_CHECKS
-from modules.guard.contract import CheckResult, Finding, Outcome, Pack, RuleResult, Side, Source, Verdict, rule_spans
+from modules.guard.contract import (
+    GUARD_INPUT_CLAIM,
+    CheckResult,
+    Finding,
+    GuardInputMode,
+    Outcome,
+    Pack,
+    RuleResult,
+    Side,
+    Source,
+    Verdict,
+    rule_spans,
+)
 from modules.guard.domain.decision import decide
 from modules.guard.domain.engine import (
     Judgement,
@@ -83,12 +95,6 @@ class Stage(StrEnum):
     SEMANTIC = "semantic"            # hisar-koruma-anlam: girdi anlamı
 
 
-class InputMode(StrEnum):
-    """İmzalı belirteçteki girdi kipi iddiası (`input`, ADR-104 ek 4)."""
-    JUDGE = "judge"                  # son kullanıcı metni girdi anlamında yargılanır, istek nasıl biterse bitsin
-    SKIP = "skip"                    # girdi anlamı koşmaz (kural katmanı her zaman koşar)
-
-
 class Action(StrEnum):
     """Generic Guardrail API yanıt eylemi (LiteLLM 1.103.4)."""
     NONE = "NONE"
@@ -123,7 +129,7 @@ class _Ctx:
     loaded: LoadedPolicy
     eff: Effective
     call: GatewayCall
-    input_mode: InputMode | None
+    input_mode: GuardInputMode | None
 
 
 class TeamTenants:
@@ -142,7 +148,7 @@ class TeamTenants:
         return found
 
 
-Selection = tuple[UUID | None, bool, InputMode | None]
+Selection = tuple[UUID | None, bool, GuardInputMode | None]
 
 
 def selection(claims: Mapping[str, Claim]) -> Selection:
@@ -152,19 +158,19 @@ def selection(claims: Mapping[str, Claim]) -> Selection:
         profile = UUID(str(claims["profile"])) if claims.get("profile") else None
     except ValueError:
         profile = None
-    semantic, claimed = claims.get("semantic"), claims.get("input")
-    mode = next((m for m in InputMode if m == claimed), None)
+    semantic, claimed = claims.get("semantic"), claims.get(GUARD_INPUT_CLAIM)
+    mode = next((m for m in GuardInputMode if m == claimed), None)
     return profile, semantic if isinstance(semantic, bool) else True, mode
 
 
-def input_text(call: GatewayCall, mode: InputMode | None) -> str | None:
+def input_text(call: GatewayCall, mode: GuardInputMode | None) -> str | None:
     """Girdi anlamında yargılanacak metin (ADR-104 ek 4). `skip`: yok. `judge`: son kullanıcı rolündeki metin, istek
     araçla bitse de. İddia yoksa ya da `judge`'da roller bilinmiyorsa (satır metinleri metin sayısını tutmaz; rol
     "son kullanıcı metni" güvenilir değil): istek kullanıcı iletisiyle bitiyorsa son metin (bugünkü kural)."""
-    if mode == InputMode.SKIP or not call.texts:
+    if mode == GuardInputMode.SKIP or not call.texts:
         return None
     roles = known_roles(call.texts, call.rows)
-    if mode == InputMode.JUDGE and roles is not None:
+    if mode == GuardInputMode.JUDGE and roles is not None:
         users = [t for t, r in zip(call.texts, roles, strict=True) if r == USER]
         return users[-1] if users else None
     return call.texts[-1] if ends_with_user(call.rows, text_roles(call.texts, call.rows)) else None
