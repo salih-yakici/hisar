@@ -26,7 +26,9 @@ def test_langfuse_address_is_internal():
     assert host == "http://langfuse:3000", "adres yoksa langfuse_otel Langfuse Cloud'a gönderir (§7.11)"
 
 
-GUARDS = {"hisar-koruma": ["pre_call", "post_call"], "hisar-koruma-anlam": "during_call"}
+GUARDS = {"hisar-koruma": ["pre_call", "post_call"], "hisar-koruma-anlam": "during_call",
+          "hisar-koruma-yonlendir": "pre_call"}
+REDIRECT = "hisar-koruma-yonlendir"           # KYR adım 10: sistem iletisini görür ve değiştirir
 
 
 def _guards(name: str) -> dict[str, dict]:
@@ -35,10 +37,11 @@ def _guards(name: str) -> dict[str, dict]:
 
 
 @pytest.mark.parametrize("name", CONFIGS)
-def test_both_guard_service_guardrails_are_global_and_fail_open(name):
-    """KS (ADR-104) adım 20: yalnızca Koruma Servisi'nin iki koruyucusu; ikisi de genel (`default_on`: korumadan çıkış
-    `opted_out_global_guardrails` yalnızca genel koruyucuda çalışır), yalnızca imzalı koruma belirteci iletilir, servis
-    düşerse istek geçer (K3). Eski süreç içi koruyucu (`hisar-anlamsal`, hisar_guard.py) yok."""
+def test_guard_service_guardrails_are_global_and_fail_open(name):
+    """KS (ADR-104) adım 20, KYR adım 10: yalnızca Koruma Servisi'nin üç koruyucusu; hepsi genel (`default_on`:
+    korumadan çıkış `opted_out_global_guardrails` yalnızca genel koruyucuda çalışır), yalnızca imzalı koruma belirteci
+    iletilir, servis düşerse istek geçer (K3). Sistem iletisini yalnızca yönlendirme koruyucusu görür; öteki ikisinde KS
+    değişmezi sürer. Eski süreç içi koruyucu (`hisar-anlamsal`, hisar_guard.py) yok."""
     guards = _guards(name)
     assert set(guards) == set(GUARDS)
     for guard, mode in GUARDS.items():
@@ -51,10 +54,12 @@ def test_both_guard_service_guardrails_are_global_and_fail_open(name):
         assert p["unreachable_fallback"] == "fail_open" and p["fail_on_error"] is False, guard
         assert p["api_base"] == "http://guard-service:8500", guard
         assert p["api_key"] == "os.environ/GUARD_GATEWAY_SECRET", guard
-        assert p["skip_system_message_in_guardrail"] is True, guard
+        assert p["skip_system_message_in_guardrail"] is (guard != REDIRECT), guard
     assert guards["hisar-koruma"]["streaming_transform_mode"] == "incremental_diff"
     assert guards["hisar-koruma"]["streaming_sampling_rate"] == 1             # her parça denetlenir
     assert guards["hisar-koruma-anlam"]["additional_provider_specific_params"] == {"stage": "semantic"}
+    assert guards[REDIRECT]["additional_provider_specific_params"] == {"stage": "redirect"}
+    assert guards[REDIRECT]["skip_system_message_in_guardrail"] is False
     assert "GUARD_GATEWAY_SECRET" in LITELLM_ENV and "guard-service" in LITELLM_ENV["NO_PROXY"].split(",")
     assert not (INFRA_DIR / "litellm" / "hisar_guard.py").exists()
 
