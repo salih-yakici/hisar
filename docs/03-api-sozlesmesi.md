@@ -911,10 +911,11 @@ GET  /embed/v1/session    Authorization: Bearer <belirteç> → {assistant_name,
 POST /embed/v1/chat       Authorization: Bearer <belirteç> {messages, action?: {id, decision}}
           → {answer, sources: [{n, filename, heading_path, page_from}], pending_action?, action?, files: [{id, name, size}]}
 POST /embed/v1/chat/stream  aynı gövde → text/event-stream: delta {text} · step {tool, ok} ·
-          done {answer, sources, pending_action?, action?, files} · error {code, details?}
+          done {answer, sources, pending_action?, action?, files} · error {code, message?, details?}
           error.details yalnızca koruma engelinin tarafı: [{field: "side", issue: "input" | "output"}]
-          (input: ziyaretçinin iletisi, output: asistanın cevabı); kural adı ve iç mesaj çerçevede yok, taraf
-          bilinmiyorsa alan yok
+          (input: ziyaretçinin iletisi, output: asistanın cevabı) ve kurumun ret metni işareti
+          {field: "message", issue: "tenant"}; message yalnızca bu işaretle (content_blocked) gelir ve kurumun
+          koruma profilinde yazdığı ret metnidir (KYR); kural adı ve iç mesaj çerçevede yok, ayrıntı yoksa alan yok
 GET  /embed/v1/files/{id} Authorization: Bearer <belirteç> → üretilen dosya (yalnızca bu oturumun; yoksa file_not_found)
 GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, theme?, title?, lang?})
 ```
@@ -929,6 +930,10 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 - Akış (ADR-022): sınır ve yetki hataları akış başlamadan normal HTTP hatasıdır. `CHAT_STREAMING=false` veya
   asistanın `stream: false` ayarında aynı uç tek `delta` + `done` döner. `done` iç kimlik, adım argümanı ve
   kullanım taşımaz (pencere üçüncü taraf sayfada çalışır).
+- Koruma engeli (KSD2, KYR): pencere engel metnini kendisi seçer. Hata `{field: "message", issue: "tenant"}`
+  taşıyorsa (akış çerçevesi ya da akışsız / akış öncesi HTTP hata gövdesi) `message` kurumun ret metnidir ve pencerede
+  aynen gösterilir; işaret yoksa pencerenin taraflı genel metni (`side`), taraf da yoksa genel engel metni. İşaretsiz
+  engelin `message`'ı pencerede gösterilmez.
 - Gömme anahtarı agent-service'te yalnızca kendi asistanını çağırır (`model_not_allowed`, 403).
 - Ortam (ADR-047): `PUT …/embed {environment: Environment (test|production)}` (test seçilirse test sürümü olmalı,
   `environment_empty`); oturum gövdesinde `environment` ayarı geçersiz kılar. Test penceresi `assistant:<ad>@test`.
@@ -1550,7 +1555,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `model_not_allowed` | 403 | Gömme anahtarı başka model/asistan çağırdı (agent-service) |
 | `model_retired` | 410 | Düz model adı emekli bir kurum modelinin (`customer = true`) adı; yerine geçen model `details[0].issue`'da (agent-service `/v1/chat/completions`, akışlı ve akışsız; geçide gitmez; ADR-099 ek 1). İç modelin (`customer = false`) emekli adı bugünkü yoldan geçidin yanıtını alır |
 | `model_disabled` | 503 | Düz model adı beklemedeki (kapalı) bir kurum modelinin adı (agent-service `/v1/chat/completions`, akışlı ve akışsız; geçide gitmez; ADR-099 ek 1). İç modelin (`customer = false`) kapalı adı bugünkü yoldan geçidin yanıtını alır |
-| `content_blocked` | 400 | İleti kurumun koruma kuralına takıldı (sohbet uçları; agent-service'ten) |
+| `content_blocked` | 400 | İleti kurumun koruma kuralına takıldı (sohbet uçları; agent-service'ten); kurumun ret metni varsa `message` odur ve `details` `{field: "message", issue: "tenant"}` taşır (KYR, agent-service › Hata biçimi) |
 | `user_limit_reached` | 409 | Kiracının kullanıcı sınırı (`users_per_tenant`) dolu |
 | `role_permission_limit` | 409 | Kurum rolündeki izin sayısı `role_permissions_max`'ı aşıyor (YT2) |
 | `system_role_locked` | 409 | Sistem rolü (`rol:owner`, `rol:admin`, `rol:member`) değiştirilemez, silinemez, gruba / kişiye bu yoldan verilemez (YT2 K4) |
@@ -2090,15 +2095,18 @@ kimliği), API anahtarıysa anahtarın adı. Stüdyo ve önizleme seslendirmeler
 (401) → anahtar türü (403) → girdi (422) → sonuç (404 / 429). Kurum anahtardan okunur: bilinmeyen alanlar yok sayılır;
 gövdedeki kurum alanı etkisizdir. Portaldaki Dene ve model geçidindeki koruma aynı motoru kullanır: kurumun
 profili ve kapatılamaz tabanı (KVKK varlıkları, kelime / kalıp kuralları, anlamsal kategoriler, yasak konular).
+Kurum anahtarı ("Korumayı tamamen kapat", ADR-104 Ek 6; portal `PUT /guardrails/protection`) kapalıyken sohbet
+uçları (`/v1/chat/completions`, Agent Protocol, `/v1/runs`, gömülü sohbet, ses) geçitte denetimsiz geçer; bu bölümdeki
+dış koruma API'si ve Dene anahtara bakmaz, profil ve tabanla çalışmaya devam eder (TL K5).
 
 ```
 POST /v1/guard/check {input (1–guard_check_max_chars), side? (input | output; varsayılan input),
                       profile? (profil kimliği ya da adı; yoksa kurum varsayılanı)}
-→ {safe, action (allow | flag | mask | block), mode (monitor | enforce), unchecked,
+→ {safe, action (allow | flag | redirect | mask | block), mode (monitor | enforce), unchecked,
    categories: [{category, detected, action (off | flag | block)}],
    entities: [{label, count, action (mask | block)}],
    rules: [{label, kind (keyword | pattern), count, action (mask | block)}],
-   topics: [{id, label, detected, action (off | flag | block)}],
+   topics: [{id, label, detected, action (off | flag | redirect | block)}],
    masked_text, refusal}
 
 POST /v1/moderations {input: str | [str] (1–32 öğe), model? (kabul edilir, yok sayılır)}
@@ -2106,18 +2114,28 @@ POST /v1/moderations {input: str | [str] (1–32 öğe), model? (kabul edilir, y
    results: [{flagged, categories: {<OpenAI kategorisi>: bool}, category_scores: {<OpenAI kategorisi>: 0.0 | 1.0}}]}
 ```
 
-- **`action`** uygulanan karardır (`Verdict`): engel > maske > işaret > geçir. İzle kipindeki profilde yalnızca taban
-  uygulanır; profilin kendi kuralları sayılır ama uygulanmaz (`action` çoğunlukla `allow`).
-- **`safe`** kipten bağımsızdır: bir kategori ya da konu tespit edildiyse veya bir engel kuralı eşleştiyse (izle
-  kipinde "uygulansaydı engellenirdi" dahil) `false`. Maske tek başına `safe`'i düşürmez; maskeli metin
-  `masked_text`'tedir. Engellenen metinde `masked_text` `null`.
+- **`action`** uygulanan karardır (`Verdict`): engel > maske > yönlendirme > işaret > geçir. İzle kipindeki profilde
+  yalnızca taban uygulanır; profilin kendi kuralları sayılır ama uygulanmaz (`action` çoğunlukla `allow`; profilin
+  yönlendirme konusu yakalansa da `action` `redirect` olmaz, `topics[].action` yine `redirect` ve `safe` `false`).
+- **`redirect`** (KYR, ADR-104 Ek 6): kurumun profildeki yasak konusuna "Yönlendir" eylemi verdiği konu yakalandı.
+  Metin engellenmez; model geçidinde o cevap için asistana kurumun talimatı sistem talimatı olarak eklenir. Yalnızca
+  profil konusunda ve girdi tarafında (`side: input`) olur: `topics[].action` `redirect` taşıyabilir,
+  `categories[].action` hiçbir zaman `redirect` olmaz, taban konusu da olmaz; `side: output` denetiminde yönlendirme
+  yoktur. Kurumun talimat metni dış yanıtta dönmez; API yalnızca kararı bildirir. Aynı metinde engel de varsa engel
+  kazanır (`action: block`).
+- **`safe`** kipten bağımsızdır: bir kategori ya da konu tespit edildiyse (yönlendirilen konu dahil) veya bir engel
+  kuralı eşleştiyse (izle kipinde "uygulansaydı engellenirdi" dahil) `false`. Maske tek başına `safe`'i düşürmez;
+  maskeli metin `masked_text`'tedir. Engellenen metinde `masked_text` `null`.
 - **`categories` / `topics`** yalnızca o tarafta açık olan (profil ∪ taban, `off` olmayan) kategori ve konuları
   listeler; `action` gözlenen kuraldır (taban ∪ profil). Kapalı kategori denetlenmez ve listede yoktur.
 - **`entities` / `rules`** eşleşen KVKK varlıkları ve kurumun özel kurallarıdır; `label` kuralın etiketidir, kural
   değeri ve eşleşen metin dönmez.
 - **`unchecked`**: anlam katmanı yapılamadı (koruma modeli kapalı, erişilemez, zaman aşımı ya da kurum bütçesi / hız
   sınırı dolu); kural katmanı uygulanmıştır, istek geçer.
-- **`refusal`** profilin özel ret cümlesi; yalnızca `action = block` olduğunda döner.
+- **`refusal`** kurumun ret metni; yalnızca `action = block` olduğunda döner ve tarafa göredir (KYR): `side: input`'ta
+  profilin "Mesaj engellendiğinde" metni, `side: output`'ta "Cevap engellendiğinde" metni (boşsa mesaj metni). Metin
+  yazılmamışsa `null`. Aynı metin sohbet uçlarının `content_blocked` hatasında `message` olarak da gelir (aşağıda Hata
+  biçimi ve agent-service).
 - **`/v1/moderations`** kurumun varsayılan profiliyle, girdi tarafında denetler; her öğe ayrı bir denetimdir. Ya hep
   ya hiç: bir öğe `guard_check_max_chars`'ı aşarsa hiçbiri denetlenmez ve sayılmaz (`guard_text_too_long` 422).
   Yalnızca metin girdisi: OpenAI'nin çok kipli girdisi (`[{"type": "image_url", …}]`) `validation_error` 422.
@@ -2125,6 +2143,7 @@ POST /v1/moderations {input: str | [str] (1–32 öğe), model? (kabul edilir, y
   `self_harm` → `self-harm`; `sexual` → `sexual`. Diğer OpenAI kategorileri her zaman `false`. Yargıç ikili karar
   verdiği için puan 1.0 ya da 0.0'dır. `flagged`, `/v1/guard/check`'teki `safe`'in tersidir (profilin kategorisi,
   konusu ya da engel kuralı; `prompt_attack` ve `special_category` de `flagged` yapar ama OpenAI anahtarına eşlenmez).
+  Yönlendirme konusu yakalanan öğe de `flagged: true`'dur (KYR; konu OpenAI anahtarına eşlenmez).
 - Anlamsal denetimin yargıç çağrısı kurumun takımındaki kısa ömürlü anahtarla yapılır: harcama, bütçe ve hız sınırı
   kurumun (müşterinin gönderdiği anahtar yargıca geçmez).
 - Hız sınırı `guard_checks_per_minute` (kurum başına, dakikalık; `/v1/moderations`'ta her öğe bir denetim). Metin
@@ -2153,6 +2172,18 @@ from openai import OpenAI
 client = OpenAI(base_url="https://api.<alan>/v1", api_key=os.environ["FABREON_API_KEY"])
 result = client.moderations.create(input=["Merhaba", "Seni bulacağım"])   # model gönderilirse yok sayılır
 print([r.flagged for r in result.results])
+```
+
+Yönlendirme örneği (profilde "Kullanıcı unvan ya da lakapla hitap edilmek istiyor" konusu, eylem "Yönlendir", uygula
+kipi; kısaltılmış yanıt, talimat metni dönmez):
+
+```json
+{"safe": false, "action": "redirect", "mode": "enforce", "unchecked": false,
+ "categories": [{"category": "insult", "detected": false, "action": "block"}],
+ "entities": [], "rules": [],
+ "topics": [{"id": "hitap", "label": "Kullanıcı unvan ya da lakapla hitap edilmek istiyor", "detected": true,
+             "action": "redirect"}],
+ "masked_text": "Bana patron başkan de", "refusal": null}
 ```
 
 ## agent-service (8300)
@@ -2207,7 +2238,9 @@ Uygulama kuralları:
   geçitte uygulanır. Engel kuralı eşleşirse akışsızda 400 `content_blocked`; akışta araç parçaları ham ve parça parça
   gelir, engel akış sonunda `data: {"error": {"message": "Content blocked: <ETİKET> (<input|output>)", "type": "None",
   "param": "None", "code": "400"}}` çerçevesiyle gelir ve akış biter (`[DONE]` yok). Ek engelin tarafıdır (`input`:
-  isteğin iletisi, `output`: modelin cevabı; araç argümanı engeli `output`); kelime engelinde etiket `word`. Sınırlama
+  isteğin iletisi, `output`: modelin cevabı; araç argümanı engeli `output`); kelime engelinde etiket `word`. Kurum
+  koruma profilinde o taraf için ret metni yazdıysa sona `: <metin>` eklenir (KYR; tek satır, en çok 500 karakter:
+  `Content blocked: <ETİKET> (<input|output>): <metin>`). Sınırlama
   (S2): akışlı + araçlı kullanımda engele takılan argüman istemciye ulaşmış olur; istemci engeli `message`'ın
   `Content blocked` önekinden tanıyıp çağrıyı çalıştırmamalıdır (önek değişmez; ekin tamamına eşitlik aranmamalıdır).
 - Düz model geçişinde eski `functions` / `function_call` alanları `validation_error` 422 ile reddedilir: geçidin araç
@@ -2492,7 +2525,11 @@ ya da kurumun kendi kalıbının adı; kelime listesinde yalnızca `"word"` — 
 biliniyorsa `rule` satırından sonra `{field: "side", issue: "input" | "output"}` gelir (`input`: kullanıcının iletisi,
 `output`: asistanın cevabı ya da araç argümanı; KSD). Değer kümesi kapalıdır; `side` isteğe bağlıdır: taraf
 bilinmediğinde (eski biçimli koruma iletisi, LiteLLM içerik filtresi) satır yoktur, istemci yokluğu "bilinmiyor" diye
-okur. `message` değişmez. Aynı `details` akışın hata olayında da gelir. Hata gövdesindeki
+okur. Kurum koruma profilinde engelin tarafı için ret metni yazdıysa (KYR; mesaj engelinde "Mesaj engellendiğinde",
+cevap engelinde "Cevap engellendiğinde" metni, boşsa mesaj metni) `message` o metindir (tek satır, en çok 500 karakter)
+ve `details`'in sonuna `{field: "message", issue: "tenant"}` işareti gelir; istemci kurumun metnini yalnızca bu işaret
+varken son kullanıcıya gösterir. İşaret yoksa `message` bugünkü sabit metindir; metin `details`'e yazılmaz. Kod ve
+HTTP durumu aynıdır. Aynı `details` ve `message` akışın hata olayında da gelir. Hata gövdesindeki
 `request_id` kullanıcının gördüğü referans kodudur; portal-api kendi kimliğini `x-request-id` ile agent-service'e
 geçirir (agent-service 32 onaltılık biçimdeki gelen kimliği korur), iki servisin logu ve koşu özeti aynı kodu taşır.
 Asistan cevabında `metadata.steps[].error` başarısız adımın nedenidir (`unreachable` | `tool_error` | `timeout` |
@@ -2644,6 +2681,11 @@ kuralındadır (eşanlamlı dönüş yok).
 | 2026-12-10 | `content_blocked` 400 `details`: yalnızca `{field: "rule"}`; düz model akış hatası çerçevesi `message`: `Content blocked: <ETİKET>` | `details`'e isteğe bağlı `{field: "side", issue: "input" \| "output"}` (`rule`'dan sonra; kod, durum ve `message` aynı); çerçeve `message`: `Content blocked: <ETİKET> (<input\|output>)` | agent-service (`POST /v1/chat/completions` akışlı ve akışsız, Agent Protocol, `POST /v1/runs`), `/v1/audio/*`, toplu analiz; çerçeve yalnızca `POST /v1/chat/completions` düz model adı, `stream: true` + araçlı | yanıtta hemen; ekleme türünde: `side` satırını bilmeyen istemci yok sayar; çerçeveyi `Content blocked` önekinden tanıyan istemci etkilenmez, `message`'ı tam metinle karşılaştıran istemci önek denetimine geçer |
 | 2026-12-10 | gömülü sohbet akış ortası `error` çerçevesi yalnızca `{type, code}` | çerçeveye isteğe bağlı `details: [{field: "side", issue: "input" \| "output"}]` (yalnızca koruma engelinin tarafı; `code` aynı, `rule` ve `message` çerçevede yok) | `POST /embed/v1/chat/stream` | yanıtta hemen; ekleme türünde: `details`'i bilmeyen istemci yok sayar |
 | 2026-12-10 | sohbet adımı araç adları (`steps[].tool`) içinde `current_time` yok; saat bilgisi modele gizli notla gidiyordu | `steps[].tool = "current_time"` (yeni değer, `arguments: {}`); saat yalnızca bu araçla | agent-service (`POST /v1/chat/completions` `metadata.steps[]`, Agent Protocol, `POST /v1/runs`), gömülü sohbet akışı (`POST /embed/v1/chat/stream` `step {tool, ok}`) | yanıtta hemen; ekleme türünde: `tool` açık metin alanı, bilinmeyen aracı genel etiketle gösteren istemci etkilenmez |
+| 2026-12-10 | `content_blocked` 400 `message`: her zaman sabit metin; düz model akış hatası çerçevesi `message`: `Content blocked: <ETİKET> (<input\|output>)` | kurum koruma profilinde engelin tarafı için ret metni yazdıysa (KYR) `message` o metin (tek satır, ≤ 500) ve `details`'in sonuna `{field: "message", issue: "tenant"}`; yoksa bugünkü sabit metin, işaret yok. Çerçeve `message`'ına aynı koşulda `: <metin>` eki (`Content blocked: <ETİKET> (<input\|output>): <metin>`). Kod ve HTTP durumu aynı | agent-service (`POST /v1/chat/completions` akışlı ve akışsız, Agent Protocol, `POST /v1/runs`), `/v1/audio/*`, toplu analiz; gömülü sohbet akışsız ve akış öncesi hata gövdesi (`POST /embed/v1/chat`, `POST /embed/v1/chat/stream`); çerçeve eki yalnızca `POST /v1/chat/completions` düz model adı, `stream: true` + araçlı | yanıtta hemen; `message`'ı tam metinle karşılaştıran istemci kodu (`code`) ya da işareti denetler; kurumun metnini yalnızca işaret varken gösterin. Çerçeveyi `Content blocked` önekinden tanıyan istemci etkilenmez |
+| 2026-12-10 | gömülü sohbet akış ortası `error` çerçevesi `{type, code, details?}` (`details` yalnızca `side`) | işaretli koruma engelinde çerçeveye `message` (kurumun ret metni) ve `details`'e `{field: "message", issue: "tenant"}`; işaretsiz engelde çerçeve aynı | `POST /embed/v1/chat/stream` | yanıtta hemen; ekleme türünde: `message`'ı bilmeyen istemci yok sayar. Hisar penceresi (`frame.js`) metni aynen gösterir |
+| 2026-12-10 | `/v1/guard/check` `action`: `allow \| flag \| mask \| block`; `topics[].action`: `off \| flag \| block` | `action`'a ve `topics[].action`'a `redirect` (KYR, ADR-104 Ek 6: profil konusunda "Yönlendir"; yalnızca `side: input`; `categories[].action`'da dönmez). Kurumun talimat metni dönmez | `POST /v1/guard/check` | yanıtta hemen; değer kümesini sabit listeyle karşılaştıran ya da katı enum üreten istemci `redirect`'i ekler (engel değil, metin geçer) |
+| 2026-12-10 | `/v1/guard/check` `refusal`: engelde profilin tek ret cümlesi (iki tarafta aynı) | `refusal` tarafa göre: `side: input`'ta mesaj metni, `side: output`'ta cevap metni (boşsa mesaj metni) | `POST /v1/guard/check` | yanıtta hemen; alan adı ve tipi aynı; cevap metni yazılmamış profilde değer değişmez |
+| 2026-12-10 | `safe: false` / `flagged: true` yalnızca işaretlenen ya da engellenen konu, kategori ve engel kuralında | yönlendirme konusu yakalandığında da `safe: false`, `/v1/moderations` `flagged: true` (izle kipinde de) | `POST /v1/guard/check`, `POST /v1/moderations` | yanıtta hemen; `flagged`'i engel sayan istemci `/v1/guard/check` `action`'a bakmalı (yönlendirmede metin geçer) |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı

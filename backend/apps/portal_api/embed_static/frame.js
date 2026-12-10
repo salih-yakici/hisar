@@ -70,17 +70,21 @@
     statusEl.hidden = !text
   }
 
-  /* Sunucu hatası → Error {code, detail, side}. Taraf (KSD2 K2) yalnızca `details` içindeki {field: "side"}
-   * satırından: input = ziyaretçinin iletisi, output = asistanın cevabı; yoksa bilinmiyor. */
+  /* Sunucu hatası → Error {code, detail, side, tenant}. Taraf (KSD2 K2) yalnızca `details` içindeki {field: "side"}
+   * satırından: input = ziyaretçinin iletisi, output = asistanın cevabı; yoksa bilinmiyor. Kurumun ret metni (KYR)
+   * yalnızca {field: "message", issue: "tenant"} işareti varken `message`'tan; işaretsiz ileti gösterilmez. */
   function failure(err) {
     err = err || {}
     var e = new Error(err.code || "error")
     e.code = err.code || "error"
     e.detail = err.message
-    var side = (Array.isArray(err.details) ? err.details : []).filter(function (d) {
+    var details = Array.isArray(err.details) ? err.details : []
+    var side = details.filter(function (d) {
       return d && d.field === "side" && (d.issue === "input" || d.issue === "output")
     })[0]
     e.side = side ? side.issue : null
+    var tenant = details.some(function (d) { return d && d.field === "message" && d.issue === "tenant" })
+    e.tenant = tenant && typeof err.message === "string" && err.message.trim() ? err.message : null
     return e
   }
 
@@ -318,9 +322,11 @@
         return
       }
       if (!action) turns.pop()
-      // Bilinen kod → pencerenin kendi metni (koruma engelinde tarafa göre); yoksa sunucunun açıklaması (ör. bağlam
-      // sınırı); o da yoksa genel. Engelin nedeni (kural adı) pencerede gösterilmez (KSD2 K2).
-      var blocked = e.code === "content_blocked" && e.side && MESSAGES["content_blocked_" + e.side]
+      // Koruma engelinde kurumun ret metni işaretliyse aynen (KYR C); yoksa bilinen kod → pencerenin kendi metni
+      // (tarafa göre); yoksa sunucunun açıklaması (ör. bağlam sınırı); o da yoksa genel. Engelin nedeni (kural adı)
+      // pencerede gösterilmez (KSD2 K2).
+      var blocked = e.code === "content_blocked" &&
+        (e.tenant || (e.side && MESSAGES["content_blocked_" + e.side]))
       var known = blocked || MESSAGES[e.code]
       bubble("err", known || (typeof e.detail === "string" && e.detail.slice(0, 300)) || T.generic)
     }).then(function () {

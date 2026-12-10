@@ -28,7 +28,7 @@ from apps.portal_api.views.embed import frame_ancestors
 from apps.portal_api.views.embed_service import EmbedService
 from apps.portal_api.wiring.studio import get_appearance_service
 from apps.portal_api.wiring.views import get_embed_service
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from modules.conversations.contract import (
     ChatAnswer,
@@ -179,13 +179,20 @@ def _done_payload(event: ChatAnswer) -> dict[str, Any]:
     return payload
 
 
+_TENANT_MESSAGE = {"field": "message", "issue": "tenant"}
+
+
 def _error_frame(exc: AppError) -> dict[str, object]:
-    """Akış ortası hata çerçevesi: yalnızca kod ve engelin tarafı (`side`, KSD2 K2). Kural adı ve iç mesaj dış
-    ziyaretçiye çıkmaz; taraf yoksa `details` hiç yazılmaz."""
+    """Akış ortası hata çerçevesi: kod, engelin tarafı (`side`, KSD2 K2) ve yalnızca kurumun ret metni işaretliyse
+    (`content_blocked` + `{field: "message", issue: "tenant"}`, KYR C) `message` ile o işaret. Kural adı ve iç mesaj
+    dış ziyaretçiye çıkmaz; ayrıntı yoksa `details` hiç yazılmaz."""
     frame: dict[str, object] = {"type": "error", "code": exc.code}
-    side = [d for d in exc.details if d.get("field") == "side"]
-    if side:
-        frame["details"] = side
+    tenant = exc.code == Shared.CONTENT_BLOCKED and _TENANT_MESSAGE in exc.details
+    if tenant:
+        frame["message"] = exc.message
+    details = [d for d in exc.details if d.get("field") == "side" or (tenant and d == _TENANT_MESSAGE)]
+    if details:
+        frame["details"] = details
     return frame
 
 
