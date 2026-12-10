@@ -157,6 +157,12 @@ koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hi
    da `skip`; tanınmayan değer iddiasız sayılır (madde 4). İmzası tutmayan, süresi geçmiş, başka kurumun ya da başka
    hedefin belirteci yok sayılır, metinsiz `guard.foreign_token`, kurum varsayılanı uygulanır. Belirteçteki profil silinmişse kurum
    varsayılanı. Profil ve taban 10 sn önbellekte (`PROFILE_CACHE_S`).
+   **Kurum anahtarı kapalıysa** (`guard_floors.protection_off`, KYR, ADR-104 Ek 6 madde 5; taban satırıyla aynı
+   okuma ve önbellek): profil yüklendikten hemen sonra bütün aşamalar (`rules` ve `semantic`, istek ve cevap) `NONE`
+   döner. Taban, kişisel veri maskesi, özel kural, konu, yargıç ve Etkinlik sayımı yok; gösterge
+   `hisar_guard_checks_total{outcome="disabled"}` (kurum etiketi yok). Anahtar açılınca koruma en geç 10 sn içinde
+   geri gelir. Takımsız çağrı kuralı (madde 1) ve yargıç anahtarının korumadan çıkışı değişmez. Dene, dış koruma API'si
+   ve saklama maskesi anahtara bakmaz (TL K4, K5).
 3. **Kural katmanı** her turda bütün metne (sağlamalı varlık → desen varlık → özel kalıp → özel kelime). Araç sonucu
    iletisi `scan_documents`, çıktı `scan_output` ile. Uygulanan engelde yargıca gidilmez:
    `BLOCKED` + `Content blocked: <ETİKET> (<input|output>)` (varlık ya da özel kural etiketi, kelimede `word`; ek

@@ -44,6 +44,7 @@ class FloorRecord:
     rules: JsonObject
     updated_at: datetime
     updated_by: UUID | None
+    protection_off: bool = False         # göç 0116: kurum anahtarı "Korumayı tamamen kapat" (KYR, ADR-104 Ek 6)
 
 
 @dataclass(frozen=True)
@@ -99,7 +100,13 @@ class GuardProfileRepository(Protocol):
 
 class GuardFloorRepository(Protocol):
     async def get(self) -> FloorRecord | None: ...
-    async def save(self, rules: JsonObject, actor: UUID | None) -> FloorRecord: ...
+    async def save(self, rules: JsonObject, actor: UUID | None) -> FloorRecord:
+        """Kuralları yazar; kurum anahtarına (`protection_off`) dokunmaz."""
+        ...
+    async def set_protection(self, *, off: bool, empty_rules: JsonObject, actor: UUID | None) -> bool:
+        """Kurum anahtarını yazar; satır yoksa `empty_rules` ile açar. Değer zaten aynıysa yazmaz ve False döner
+        (eşzamanlı aynı istekte denetim kaydı bir kez)."""
+        ...
 
 
 class GuardActivityRepository(Protocol):

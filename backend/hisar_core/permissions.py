@@ -119,7 +119,7 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.APPROVALS_REVIEW: PermInfo("Onay isteklerini gör, onayla, reddet; dört göz bildirimleri", _A),
     Perm.GUARDRAILS_VIEW: PermInfo("Koruma kurallarını gör", _A),
     Perm.GUARDRAILS_MANAGE: PermInfo("Koruma kurallarını düzenle", _A),
-    Perm.GUARDRAILS_FLOOR: PermInfo("Kurum koruma tabanını düzenle (hiçbir profilde gevşetilemeyen kurallar)", _O),
+    Perm.GUARDRAILS_FLOOR: PermInfo("Kurum koruma tabanını düzenle ve korumayı tamamen kapat", _O),
     Perm.CATALOG_VIEW: PermInfo("Şablon ve skill kataloğunu, modelleri gör", _M),
     Perm.SSO_VIEW: PermInfo("SSO ayarını gör", _A),
     Perm.SSO_MANAGE: PermInfo("SSO kur, alan adı doğrula, aç / kapat", _O),

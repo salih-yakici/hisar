@@ -123,6 +123,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /guardrails/check": (Perm.GUARDRAILS_MANAGE,),
     "GET /guardrails/floor": (Perm.GUARDRAILS_VIEW,),
     "PUT /guardrails/floor": (Perm.GUARDRAILS_FLOOR,),                # KS: taban yalnızca kurum sahibi
+    "PUT /guardrails/protection": (Perm.GUARDRAILS_FLOOR,),           # KYR: korumayı tamamen kapat, taban izniyle
     "GET /guardrails/profiles": (Perm.GUARDRAILS_VIEW,),
     "POST /guardrails/profiles": (Perm.GUARDRAILS_MANAGE,),
     "DELETE /guardrails/profiles/{profile_id}": (Perm.GUARDRAILS_MANAGE,),

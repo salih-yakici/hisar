@@ -133,6 +133,15 @@ class GuardFloorOut(OutModel):
         return cls.of(f, rules=GuardRulesIO.of_rules(f.rules))
 
 
+class GuardProtectionIn(BaseModel):
+    """Kurum anahtarı "Korumayı tamamen kapat" (KYR): `off: true` geçitte bütün korumayı kapatır."""
+    off: bool
+
+
+class GuardProtectionOut(BaseModel):
+    off: bool
+
+
 class GuardCheckIn(BaseModel):
     """Dene: kayıtlı profil (`profile_id`) ya da kaydedilmemiş taslak (`policy`); ikisi de yoksa kurum varsayılanı."""
     side: Side = Side.INPUT
@@ -213,7 +222,7 @@ class GuardPackEntityOut(OutModel):
         return value.lower() if isinstance(value, str) else value       # paket "MASK" / "BLOCK" yazar
 
 
-class GuardStatusOut(BaseModel):
+class GuardStatusOut(OutModel):
     service: GuardServiceStatusOut
     floor_semantic: list[Category]
     categories: list[Category]
@@ -221,13 +230,14 @@ class GuardStatusOut(BaseModel):
     pack_version: int
     entities: list[GuardPackEntityOut]
     limits: dict[str, int]
+    protection_off: bool | None = None       # KYR: kurum korumayı tamamen kapattı (uyarı şeridi)
 
     @classmethod
     def of_view(cls, v: StatusView) -> GuardStatusOut:
         e = v.service.judge_error
         service = GuardServiceStatusOut.of(v.service, judge_error_at=e.at if e else None,
                                            judge_error_reason=e.reason if e else None)
-        return cls(service=service, floor_semantic=sorted(v.floor_semantic), categories=list(Category),
-                   pack_name=v.pack.name, pack_version=v.pack.version,
-                   entities=[GuardPackEntityOut.of(x) for x in v.pack.entities],
-                   limits={k.value: n for k, n in v.limits.items()})
+        return cls.of(v, service=service, floor_semantic=sorted(v.floor_semantic), categories=list(Category),
+                      pack_name=v.pack.name, pack_version=v.pack.version,
+                      entities=[GuardPackEntityOut.of(x) for x in v.pack.entities],
+                      limits={k.value: n for k, n in v.limits.items()})

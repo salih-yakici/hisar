@@ -338,7 +338,10 @@ CREATE TABLE guard_floors (           -- kurum tabanı: her profilin altında ka
   tenant_id   uuid PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
   rules       jsonb NOT NULL,
   updated_at  timestamptz NOT NULL DEFAULT now(),
-  updated_by  uuid
+  updated_by  uuid,
+  protection_off boolean NOT NULL DEFAULT false  -- göç 0116 (KYR): "Korumayı tamamen kapat"; true iken geçitte hiçbir
+                                      --  koruma çalışmaz. Kuralların updated_at / updated_by'ı değişmez, kim ve ne
+                                      --  zaman denetim kaydında (guard.protection_disabled / _enabled)
 );  -- RLS + FORCE; hisar_ro kapalı
 
 CREATE TABLE guard_activity (         -- günlük toplam: INSERT … ON CONFLICT … DO UPDATE
@@ -369,6 +372,11 @@ CREATE TABLE guard_model_changes (    -- koruma (yargıç) modeli seçimi; kirac
   zorunlu; başka eylemde `instruction` saklanmaz. Tabanda (`guard_floors.rules`) ve kategoride `redirect` yok
   (kategoride okunurken düşer). Eski satırda anahtarlar yoktur, `null` okunur. `guard_activity.outcome` yeni değerleri
   `redirected`, `would_redirect` (değer CHECK'i yok).
+- **Kurum anahtarı (KYR, ADR-104 Ek 6 madde 5; göç 0116):** `guard_floors.protection_off` taban satırıyla aynı izinle
+  (`platform.guardrails.floor`) yazılır. Satırı olmayan kurum kapatırsa boş kurallı satır açılır; o satırın
+  `updated_at` / `updated_by`'ı kapatma zamanı ve kapatan olur (satır varsa anahtar bu iki alanı değiştirmez).
+  Varsayılan `false` (var olan satırlar korumalı). Geçit taban satırıyla birlikte okur (10 sn önbellek); saklama
+  maskesi, Dene ve dış koruma API'si sütunu okumaz (TL K4, K5). Downgrade sütunu düşürür.
 - **Veri göçü (davranışsız):** her `tenant_guardrails` satırı → varsayılan profil "Kurum varsayılanı";
   `enabled=true` → `enforce`, `enabled=false` → `monitor`; varlıklar, özel kurallar, `scan_output`,
   `scan_documents` aynen, eylem küçük harfe; kategoriler `off`, konu yok, `refusal` NULL. Satırı olmayan kurumun

@@ -3,7 +3,8 @@
 - `ServiceStatusReporter` (guard-service, `GET /internal/status`): seçili yargıç modelinin adı ve sağlığı (son alarm
   nedenli hata `JUDGE_ERROR_WINDOW_S` içinde mi).
 - `GuardStatusService` (portal-api, `GET /guardrails/status`): servis durumu (B3 HTTP; ulaşılamazsa uyarı), tabanın
-  zorladığı anlamsal kategoriler (asistan anahtarı kilidi), kategori ve paket kataloğu, kurumun kısıtları.
+  zorladığı anlamsal kategoriler (asistan anahtarı kilidi), kategori ve paket kataloğu, kurumun kısıtları, kurum
+  anahtarı "Korumayı tamamen kapat" (`protection_off`, KYR; Koruma sayfası ve asistan koruma alanı uyarısı).
 """
 from __future__ import annotations
 
@@ -44,6 +45,7 @@ class StatusView:
     floor_semantic: frozenset[Category]
     pack: Pack
     limits: Mapping[Limit, int]
+    protection_off: bool
 
 
 class GuardStatusService:
@@ -57,4 +59,4 @@ class GuardStatusService:
             limits = await uow.effective_limits()
         floor = floor_from_json(stored.rules) if stored else EMPTY_FLOOR
         return StatusView(await self._service.status(), floor_semantic(floor), self._pack,
-                          {k: limits[k] for k in STATUS_LIMITS})
+                          {k: limits[k] for k in STATUS_LIMITS}, stored.protection_off if stored else False)

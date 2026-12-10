@@ -1733,6 +1733,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guardrails/protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Protection
+         * @description Kapatma ve açma denetim kaydına yazılır; değişmeyen istek kayıt yazmaz.
+         */
+        put: operations["set_protection_guardrails_protection_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guardrails/status": {
         parameters: {
             query?: never;
@@ -7563,6 +7583,19 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * GuardProtectionIn
+         * @description Kurum anahtarı "Korumayı tamamen kapat" (KYR): `off: true` geçitte bütün korumayı kapatır.
+         */
+        GuardProtectionIn: {
+            /** Off */
+            off: boolean;
+        };
+        /** GuardProtectionOut */
+        GuardProtectionOut: {
+            /** Off */
+            off: boolean;
+        };
         /** GuardRulesIO */
         GuardRulesIO: {
             /** Custom */
@@ -7618,6 +7651,8 @@ export interface components {
             pack_name: string;
             /** Pack Version */
             pack_version: number;
+            /** Protection Off */
+            protection_off?: boolean | null;
             service: components["schemas"]["GuardServiceStatusOut"];
         };
         /** GuardTopicIO */
@@ -14483,6 +14518,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GuardProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_protection_guardrails_protection_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardProtectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardProtectionOut"];
                 };
             };
             /** @description Validation Error */

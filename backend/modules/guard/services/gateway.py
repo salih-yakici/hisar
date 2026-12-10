@@ -6,6 +6,8 @@ katmanı + çıktı anlamı) ve `hisar-koruma-anlam` (istek: girdi anlamı, `sta
 2. Profil, anlamsal anahtar ve girdi kipi yalnızca imzalı koruma belirtecinden (`aud = guard-service`, imzalayan
    `guard-agent` / `guard-runs`, `tid` = takımın kurumu). İddiasız belirteç = kurum varsayılanı, anlamsal açık, girdi
    kipi yok. Geçersiz ya da başka kurumun belirteci yok sayılır (`guard.foreign_token`), kurum varsayılanı uygulanır.
+   Kurum "Korumayı tamamen kapat" dediyse (`LoadedPolicy.disabled`, KYR) bütün aşamalar `NONE`: kural, maske, yargıç
+   ve sayım yok; gösterge `outcome="disabled"`.
 3. Kural katmanı her turda bütün metne; uygulanan engel varsa yargıca gidilmez. Araç sonucu `scan_documents`, çıktı
    `scan_output` ile. Araç argümanı hiçbir yolda maskelenmez (TL kararı F2): geçmiş asistan iletisinin argümanı
    denetlenmez, cevaptaki argümana yalnızca ENGEL (JSON metin yaprakları, `messages.argument_text`).
@@ -85,6 +87,7 @@ from modules.platform.contract import TenantGuard
 log = logging.getLogger("hisar.guard")
 BLOCK_REASON = "Content blocked: {label} ({side})"  # harness ve geçit hata eşlemesi etiketi ve tarafı okur (KSD)
 NO_TENANT = "no_tenant"
+PROTECTION_OFF = "disabled"      # kurum anahtarı kapalı (gösterge sonucu; kurum etiketi yok)
 TEAM_CACHE_S = 60
 KEY_HASH_LOG_CHARS = 12          # logda anahtar özetinin kısaltılmışı (anahtarı tanımaya yeter, özeti açmaz)
 _NO_TARGETS = Targets(frozenset(), ())
@@ -203,6 +206,9 @@ class GatewayService:
             return GatewayAnswer(Action.NONE)
         profile_id, semantic, mode = self._selection(tenant, call.token)
         loaded = await self.loader.load(tenant, profile_id)
+        if loaded.disabled:
+            GUARD_CHECKS.labels(call.stage, call.side.value, PROTECTION_OFF).inc()
+            return GatewayAnswer(Action.NONE)
         ctx = _Ctx(tenant, loaded, effective(loaded.policy, loaded.floor, semantic=semantic), call, mode)
         if call.stage == Stage.SEMANTIC:
             answer, verdict = await self._semantic_input(ctx)

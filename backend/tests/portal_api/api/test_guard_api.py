@@ -242,3 +242,29 @@ async def test_redirect_topic_refusal_output_and_try(client, idp, world, guard):
         assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), side
         r = await client.put("/guardrails/floor", json=bad, headers=CSRF)
         assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), side
+
+
+async def test_protection_switch_owner_only_audited_and_shown_in_status(client, idp, world, guard):
+    """KYR: `PUT /guardrails/protection` yalnızca `platform.guardrails.floor`; durum `protection_off` (herkes görür)."""
+    t = await _setup(client, idp, world)                           # yönetici (manage, floor değil)
+    assert (await client.get("/guardrails/status")).json()["protection_off"] is False
+    r = await client.put("/guardrails/protection", json={"off": True}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")
+    world.add_user(t, "u-sahip", role=Role.OWNER)
+    await sign_in(client, idp, claims("u-sahip"))
+    for bad in ({}, {"off": "belki"}):
+        r = await client.put("/guardrails/protection", json=bad, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), bad
+    for off in (True, True, False):
+        r = await client.put("/guardrails/protection", json={"off": off}, headers=CSRF)
+        assert (r.status_code, r.json()) == (200, {"off": off})
+        assert (await client.get("/guardrails/status")).json()["protection_off"] is off
+    assert [a[1] for a in guard.audit if a[0] == t.id and a[1].startswith("guard.protection_")] == \
+        ["guard.protection_disabled", "guard.protection_enabled"]              # aynı değer kayıt yazmaz
+    await client.put("/guardrails/protection", json={"off": True}, headers=CSRF)
+    await _setup(client, idp, world, slug="globex")
+    assert (await client.get("/guardrails/status")).json()["protection_off"] is False      # anahtar kurumun kendisinin
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye"))
+    r = await client.put("/guardrails/protection", json={"off": False}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")

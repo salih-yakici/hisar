@@ -64,6 +64,14 @@ async def test_tenant_masking_masks_everything_with_default_profile_and_floor(gu
     assert plain(f"Kartal {TCKN}", 1000) == "Kartal [TCKN_REDACTED]"                   # kuralsız kurum: yalnızca paket
 
 
+async def test_tenant_masking_still_masks_when_protection_is_off(guard):
+    """TL K4 (KYR): kurum anahtarı kapalıyken de saklama maskesi çalışır (kayıtlı başlık, geri bildirim, e-posta)."""
+    await FloorService(guard.scope, PACK).save(guard.actor(), Rules(
+        custom=(CustomRule("pattern", "Kod", "PRJ-####", "BLOCK"),), scan_documents=False), None)
+    await FloorService(guard.scope, PACK).set_protection(guard.actor(), off=True, user_id=None)
+    mask = await guard.masking().masker(guard.acme)
+    assert mask(f"PRJ-1234 {TCKN}", 1000) == "[KOD_REDACTED] [TCKN_REDACTED]"
+
 async def test_studio_guard_profile_references_count_draft_and_published(guard):
     made = await ProfilesService(guard.scope, PACK).create(guard.actor(), "Bağlı", Policy(Rules()), None)
     await guard.use_profile(guard.acme, made.id)

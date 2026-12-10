@@ -109,8 +109,20 @@ class FakeFloor:
         return self._s.floors.get(self._t)
 
     async def save(self, rules, actor):
-        self._s.floors[self._t] = FloorRecord(dict(rules), datetime.now(UTC), actor)
+        current = self._s.floors.get(self._t)
+        off = current.protection_off if current else False
+        self._s.floors[self._t] = FloorRecord(dict(rules), datetime.now(UTC), actor, off)
         return self._s.floors[self._t]
+
+    async def set_protection(self, *, off, empty_rules, actor):
+        current = self._s.floors.get(self._t)
+        if current is None:
+            self._s.floors[self._t] = FloorRecord(dict(empty_rules), datetime.now(UTC), actor, off)
+            return True
+        if current.protection_off == off:
+            return False
+        self._s.floors[self._t] = replace(current, protection_off=off)
+        return True
 
 
 class FakeActivity:

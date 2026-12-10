@@ -7979,6 +7979,33 @@
         "title": "GuardProfileOut",
         "type": "object"
       },
+      "GuardProtectionIn": {
+        "description": "Kurum anahtarı \"Korumayı tamamen kapat\" (KYR): `off: true` geçitte bütün korumayı kapatır.",
+        "properties": {
+          "off": {
+            "title": "Off",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "off"
+        ],
+        "title": "GuardProtectionIn",
+        "type": "object"
+      },
+      "GuardProtectionOut": {
+        "properties": {
+          "off": {
+            "title": "Off",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "off"
+        ],
+        "title": "GuardProtectionOut",
+        "type": "object"
+      },
       "GuardRulesIO": {
         "properties": {
           "custom": {
@@ -8146,6 +8173,17 @@
           "pack_version": {
             "title": "Pack Version",
             "type": "integer"
+          },
+          "protection_off": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protection Off"
           },
           "service": {
             "$ref": "#/components/schemas/GuardServiceStatusOut"
@@ -21932,6 +21970,45 @@
           }
         },
         "summary": "Set Default"
+      }
+    },
+    "/guardrails/protection": {
+      "put": {
+        "description": "Kapatma ve açma denetim kaydına yazılır; değişmeyen istek kayıt yazmaz.",
+        "operationId": "set_protection_guardrails_protection_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardProtectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardProtectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Protection"
       }
     },
     "/guardrails/status": {

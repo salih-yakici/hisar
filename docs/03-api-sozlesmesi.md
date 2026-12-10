@@ -826,6 +826,7 @@ POST   /guardrails/profiles/{id}/default           → Profile
 DELETE /guardrails/profiles/{id}                   → 204
 GET    /guardrails/floor                           → {rules, updated_at|null}
 PUT    /guardrails/floor {rules}                   → {rules, updated_at}
+PUT    /guardrails/protection {off}                → {off}
 POST   /guardrails/check {side? (input|output), text, profile_id? | policy?}
                                                    → {verdict, mode, text, blocked_by|null, unchecked, refusal|null,
                                                       profile_id|null, findings: [{kind, label, side, outcome, count}],
@@ -836,7 +837,8 @@ GET    /guardrails/status                          → {service: {reachable, jud
                                                       judge_error_at|null, judge_error_reason|null},
                                                       floor_semantic[], categories[], pack_name, pack_version,
                                                       entities: [{slug, name, label, description, default_enabled,
-                                                      default_action}], limits: {anahtar: değer}}
+                                                      default_action}], limits: {anahtar: değer},
+                                                      protection_off?}
 Profile = {id, name, is_default, policy, created_at, updated_at}
 policy  = {mode (monitor|enforce; varsayılan monitor), refusal|null (≤ 500), refusal_output?|null (≤ 500), rules}
 rules   = {input: {Category: off|flag|block}, output: {…}, entities: {slug: {enabled, action (mask|block)}},
@@ -844,8 +846,14 @@ rules   = {input: {Category: off|flag|block}, output: {…}, entities: {slug: {e
            sides[], action (RuleAction), instruction?|null}], scan_output, scan_documents}
 ```
 
-- İzinler: görme `platform.guardrails.view`; profil ve Dene `platform.guardrails.manage`; taban yazma
-  `platform.guardrails.floor` (yalnızca kurum sahibi; `manage` yetmez, 403).
+- İzinler: görme `platform.guardrails.view`; profil ve Dene `platform.guardrails.manage`; taban yazma ve kurum
+  anahtarı `platform.guardrails.floor` (yalnızca kurum sahibi; `manage` yetmez, 403).
+- Kurum anahtarı "Korumayı tamamen kapat" (KYR, ADR-104 Ek 6 madde 5): `PUT /guardrails/protection {off: true}`
+  geçitte kurumun bütün korumasını kapatır (taban, kişisel veri maskesi, kelime / kalıp kuralları, konu ve kategori
+  denetimi; sayım yok), `{off: false}` açar; en geç profil önbelleği süresinde (10 sn) geçerli. Durum
+  `GET /guardrails/status` `protection_off`'ta. Aynı değeri yeniden yazmak etkisizdir (`Idempotency-Key` gerekmez,
+  denetim kaydı yazılmaz). Dene, dış `/v1/guard/check`, `/v1/moderations` ve saklama maskesi anahtara bakmaz.
+  `off` boolean değilse 422 (`validation_error`).
 - Özel kural (`custom`): `keyword` (2–80 karakter, `*` yok, büyük / küçük harf duyarsız) ya da `pattern` (3–40, en az
   bir `#` rakam / `?` harf); ham regex kabul edilmez; etiket 2–24. Maske etiketi `[TCKN_REDACTED]`, kelimede
   `[KEYWORD_REDACTED]`; engelde istek reddedilir (agent-service `content_blocked` 400).
@@ -878,6 +886,7 @@ rules   = {input: {Category: off|flag|block}, output: {…}, entities: {slug: {e
   nedenli hata 10 dakikadan yeni). `floor_semantic` tabanın zorladığı anlamsal kategorilerdir (asistanda "Anlamsal
   denetim" anahtarı kilidi).
 - Denetim kaydı: `guard.profile_created` / `_updated` / `_deleted`, `guard.floor_updated`; ayrıntıda yalnızca sayılar.
+  Kurum anahtarı `guard.protection_disabled` / `guard.protection_enabled`; ayrıntıda yalnızca `by` (oturumdaki kimlik).
 
 ### Gömme (1.10.7, ADR-020)
 
