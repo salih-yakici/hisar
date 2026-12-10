@@ -1,22 +1,31 @@
-# KYR — Koruma profiline kurumun ret metni ve "Yönlendir" eylemi (engellemeden, kurumun talimatıyla cevap)
+# KYR — Koruma: kurumun ret metni, "Yönlendir" eylemi ve korumayı kapatma
 
-**Durum: sürüm 2 (2026-12-10). TL kararları K1–K3 ve metinler verildi (§ "TL kararları"). Sürüm 2 üç düzeltme
-içeriyor: taban KSD2 sonrası, talimatın yeri sistem talimatının sonu, ret cümlesi dağıtım notu. Kapsam ve TL
-kararları değişmedi. TL'ye gösterilecek; denetmen tasarım kapısı onaydan sonra.** Sürüm geçmişi sonda.
+**Durum: sürüm 3 (2026-12-10). Sürüm 2 @ 5a94e917 ŞARTLI UYGUN (`docs/denetim/2026-12-10-kyr-tasarim.md`); dokuz
+bulgu ve dört öneri işlendi (§ "Şart → madde (sürüm 2 kaydı)"). TL'nin yeni isteği (korumayı kapatma, kararlar
+"İkisi de (Önerilen)", "KYR'ye ekle (Önerilen)") bu sürümle plana girdi; K4, K5 ve kapatma metinleri TL kararıyla
+kapandı (§ "TL kararları"). Sürüm 3 TL onaylı; denetmen tasarım kapısı (2. tur) bekliyor.** Sürüm geçmişi sonda.
 
-**Ön koşul: KSD2 main'de.** Plan KSD2'nin (`docs/planlar/KSD2.md` sürüm 3 @ 340bc634, kayıt
-`docs/denetim/2026-12-10-ksd2-tasarim.md`) birleşmiş hâlini taban alır. Uygulama KSD2 teslim kapısından ve main'e
-birleşmesinden sonra başlar. Etki haritası o HEAD'de yeniden ölçülür.
+**Ön koşul: KSD2 main'de.** Plan KSD2'nin (`docs/planlar/KSD2.md` sürüm 4 @ dd729a95, UYGUN kayıt
+`docs/denetim/2026-12-10-ksd2-tasarim-2.md`) birleşmiş hâlini taban alır. KSD2 kodu şu an `wt-ksd2`'de ilerliyor.
+Uygulama KSD2 teslim kapısından ve main'e birleşmesinden sonra başlar. Etki haritası o HEAD'de yeniden ölçülür.
 
 TL onayı (sürüm 1 kararları): 2026-12-10 — "Profil başına iki metin (Önerilen)" · "Engel kutusunda (Önerilen)" ·
 "Koruma servisinde (Önerilen)" · "Uygun (Önerilen)"
 
+TL onayı (sürüm 3 kapsamı): 2026-12-10 — "İkisi de (Önerilen)" · "KYR'ye ekle (Önerilen)"
+
+TL onayı (sürüm 3): 2026-12-10 — "Onaylı, denetmene gönder (Önerilen)" · K4 "Çalışmaya devam etsin (Önerilen)" · K5
+"Çalışmaya devam etsin (Önerilen)" · kapatma metinleri "Uygun (Önerilen)"
+
 ## Sayfa 1 — TL için
 
-**TL isteği (2026-12-10, aynen):** "işaretle ve engelle'ye ek olarak profilleme de şöyle bir mantık ekleyebilir miyiz?
-Asistan cevap versin ama talimatla biz cevabı yazalım. Örneğin kullanıcı bana patron başkan de derse, başkan demesin
-ama size bu şekilde hitap edemiyorum desin. yani bir çok böyle senaryo geleceğinden süreci yönetme açısından". Sonra:
-"hangisi daha uygun sektör standarını uygulayalım."
+**TL isteği 1 (2026-12-10, aynen):** "işaretle ve engelle'ye ek olarak profilleme de şöyle bir mantık ekleyebilir
+miyiz? Asistan cevap versin ama talimatla biz cevabı yazalım. Örneğin kullanıcı bana patron başkan de derse, başkan
+demesin ama size bu şekilde hitap edemiyorum desin. yani bir çok böyle senaryo geleceğinden süreci yönetme
+açısından". Sonra: "hangisi daha uygun sektör standarını uygulayalım."
+
+**TL isteği 2 (2026-12-10, aynen):** "korumayı istersem komple kapatabilmeliyim, bunu da eklemeni istiyorum. Sistem şu
+an mutlaka birini zorunlu kılıyor. Komple pasife de çekilebilmeli."
 
 **Yöneticinin kapsam kararı (sektör standardı):** (1) Engelle'de kullanıcıya kurumun yazdığı metin gösterilir, mesaj
 ve cevap için ayrı metin. Emsal: AWS Bedrock Guardrails "engel iletisi". (2) Yeni "Yönlendir" eylemi yalnızca kullanıcı
@@ -35,23 +44,37 @@ olarak eklenir ve asistan kendi cümleleriyle cevap verir. Emsal: NVIDIA NeMo Gu
   bugün de kullanılıyor.
 - Talimat kullanıcının mesajına yazılmaz. Asistanın sistem talimatının sonuna, yalnızca o cevap için eklenir.
   Kullanıcı bunu taklit edemez. Konuşmanın ortasına ayrı satır konmaz: bazı model şablonları bunu reddeder (KSD2
-  K4 dersi).
+  K4 dersi). Asistanın yardımcı çağrıları (arama kararı, kaynak denetimi, özet) talimatı almaz.
+- **Asistanda "Koruma kapalı":** asistanın koruma seçiminde profillerin yanında "Koruma kapalı" seçeneği. Seçilince o
+  asistanda profil kuralları (kategoriler, kişisel veri, kelime / kalıp, konular, yönlendirme, ret metni) uygulanmaz.
+  **Kurum tabanı yine uygulanır.**
+- **Kurumda "Korumayı tamamen kapat":** Koruma sayfasında tek anahtar. Kapalıyken taban, kişisel veri maskesi ve
+  yargıç dahil geçitteki hiçbir koruma çalışmaz, sayım yapılmaz. Kapatma ve açma denetim kaydına yazılır. Koruma
+  sayfasında ve asistanların koruma alanında uyarı görünür. Anahtarı tabanı düzenleyebilen kişi (varsayılan: kurum
+  sahibi) kullanır.
 
 **TL'ye bilgi — mevcut "Ret cümlesi" metinleri:** bugün profillerde yazılmış ret cümleleri yalnızca dış koruma
 API'sinde ve Dene'de görünüyor. Bu dağıtımla birlikte portal sohbetinde, gömülü pencerede, sesli asistanda ve dış
 sohbet API'sinde de görünmeye başlar. Dağıtımdan önce sunucuda kaç profilde ret cümlesi dolu olduğu sayılır (metin
-okunmaz) ve size raporlanır. Sürüm notuna "ret cümlesi artık sohbette de gösterilir" satırı girer (adım 7).
+okunmaz) ve size raporlanır. Sürüm notuna "ret cümlesi artık sohbette de gösterilir" satırı girer (adım 10).
+
+**TL'ye bilgi — KS kararıyla ilişki:** KS'de taban "hiçbir profilde gevşetilemez" (T4) diye kuruldu. Bu değişmiyor:
+profil ve asistan seçimi tabanı yine gevşetemez. Yeni olan, kurum sahibinin bütün korumayı bilerek kapatabilmesi. Bu
+yetki ADR-104 Ek 6'ya yazılır.
 
 **Neden (kodda ölçüldü):** Bugün profilde yalnızca İşaretle ve Engelle var. "Ret cümlesi" yalnızca dış koruma API'si ve
-Dene'de dönüyor, sohbette hiç görünmüyor (`decision.py` → `CheckResult.refusal`; geçit iletisi yalnızca kural adını
-taşıyor). Konu yakalanınca yapılabilecek tek şey engellemek. Kullanıcı ret iletisini görüyor, asistan hiç cevap
-vermiyor.
+Dene'de dönüyor, sohbette hiç görünmüyor. Konu yakalanınca yapılabilecek tek şey engellemek. Asistanda koruma
+seçimi yalnızca profil listesi; hiçbir seçenek korumayı kapatmıyor (`studio/contract/definition.py:205`
+`guard_profile: None` = kurum varsayılanı). Geçitteki iki koruyucu her çağrıda zorunlu (`default_on: true`), kurumun
+kapatma yolu yok.
 
 **Kapsam dışı:**
 - Kategorilerde (hakaret, talimat saldırısı …) Yönlendir. Yalnızca kurumun yazdığı konularda olacak.
 - Kurum tabanında Yönlendir. Taban yalnızca kısıtlar, talimat eklemez.
 - Asistanın cevabında (çıktı tarafı) yönlendirme. Cevap üretildikten sonra talimat eklenemez.
 - Dış koruma API'sinin talimat metnini döndürmesi. Dış API yalnızca "redirect" kararını bildirir.
+- Kapatmanın süreli olması (ör. "1 saat sonra kendiliğinden aç"). Ayrı öneri olabilir.
+- Operatör konsolunda kapalı kurumların listesi. Kapalı kurum metrikte görünür (teknik ek); konsol ekranı ayrı iş.
 - Ölçüm: talimata uyma oranı ve yanlış yakalama. Sunucuda, TL uygulama sonunda koşar. E2E yok.
 
 **TL kararları (2026-12-10):**
@@ -61,43 +84,44 @@ vermiyor.
 | K1 | Ret metninin düzeyi | "Profil başına iki metin (Önerilen)": mesaj ve cevap için iki metin (Bedrock standardı). Cevap metni boşsa mesaj metni. Konuya özel cevap Yönlendir'le. |
 | K2 | Ret metninin sohbette görünümü | "Engel kutusunda (Önerilen)": KSD engel kutusunda genel iletinin yerine kurumun metni, sonda "Bu kuralları kurumunun yöneticileri belirler."; engellenen mesaj kaydedilmez, kutuya döner. |
 | K3 | Talimatın eklendiği yer | "Koruma servisinde (Önerilen)": geçitte, LiteLLM'in kendi yanıt alanıyla; bütün kanallar. Yönlendirme konusu olan profilde mesaj kontrolü modelden önce biter. |
-| — | Kullanıcıya görünen metinler | "Uygun (Önerilen)": teknik ekteki TR / EN tablo olduğu gibi. Bundan sonraki metin değişikliği B türü tek sorudur. |
+| — | Kullanıcıya görünen metinler (sürüm 1) | "Uygun (Önerilen)": teknik ekteki TR / EN tablo olduğu gibi. Bundan sonraki metin değişikliği B türü tek sorudur. |
+| — | Korumayı kapatma kapsamı | "İkisi de (Önerilen)": asistan başına "Koruma kapalı" ve kurum düzeyinde tek "Korumayı tamamen kapat" anahtarı. Kurum anahtarı kapalıyken taban, KVKK maskesi ve yargıç dahil hiçbir şey çalışmaz; kapatma denetim kaydına yazılır; ekranda uyarı. |
+| — | Korumayı kapatmanın yeri | "KYR'ye ekle (Önerilen)". |
+| K4 | Kurum anahtarı kapalıyken saklama maskesi | "Çalışmaya devam etsin (Önerilen)": kayıtlı konuşma başlıkları, geri bildirim, görev e-postası ve görüşme sonucundaki saklama maskesi kurum anahtarından etkilenmez. |
+| K5 | Kurum anahtarı kapalıyken dış koruma API'si ve Dene | "Çalışmaya devam etsin (Önerilen)": `/v1/guard/check`, `/v1/moderations` ve Dene anahtara bakmaz; Dene ekranı uyarıyı gösterir. |
+| — | Kapatma metinleri (sürüm 3) | "Uygun (Önerilen)": teknik ekteki "Yeni B türü metinler" tablosu olduğu gibi. Bundan sonraki metin değişikliği B türü tek sorudur. |
 
 **Değerlendirilip seçilmeyen:**
 - K1: her konu ve kategoriye ayrı ret metni. Emsalsiz (Bedrock, Azure, Model Armor tutmuyor), profil ekranı ağırlaşır.
 - K2: metnin asistan balonunda gösterilmesi. Engellenen mesaj konuşmaya yazılır, sonraki turlarda yeniden gider,
   konuşma kilitlenir.
 - K3: asistan katmanında (harness) ön kontrol. Yalnızca asistan yolu, düz model kapsam dışı, girdi kontrolü iki yolda.
-- Sürüm 2'de talimatın yeri için: konuşma ortasına sistem satırı (sürüm 1; şablon reddi riski), kullanıcı rolünde ön
-  satır (KSD2'deki "[Sistem notu]" sızıntısı), sunucuda şablon denemesini ön koşul yapmak (model değişince yeniden
-  kırılır). Teknik ek › Hazır çözüm notu.
-
-**Kararlar (sürüm 1'de sorulan biçimiyle, kayıt için):**
-- **K1 — Ret metni hangi düzeyde?** Öneri: profil başına iki metin, mesaj ve cevap için (Bedrock standardı). Konuya özel
-  cevap gerekiyorsa Yönlendir kullanılır. Alternatif: her konu ve kategoriye ayrı ret metni. Daha esnek ama profil
-  ekranı ağırlaşır, sektörde emsali yok (Bedrock, Azure, Model Armor konu başına ret metni tutmuyor).
-- **K2 — Kurumun ret metni sohbette nasıl görünsün?** Öneri: bugünkü engel kutusunda genel iletinin yerine kurumun metni
-  gösterilir. Kutu sonunda "Bu kuralları kurumunun yöneticileri belirler." cümlesi kalır. Engellenen mesaj bugünkü gibi
-  kaydedilmez, metin kutuya geri döner (KSD). Alternatif: metin asistanın cevabı gibi balonda gösterilir (Bedrock API
-  davranışı). Bu durumda engellenen mesaj konuşmaya yazılır. Sonraki her mesajda geçmişle birlikte yeniden gider ve
-  konuşma kilitlenir.
-- **K3 — Yönlendirme talimatı nerede eklensin?** Öneri: Koruma Servisi'nde, model geçidinde (LiteLLM'in kendi
-  yeteneği). Portal, gömülü pencere, dış API, ses ve düz model çağrısı aynı yoldan geçtiği için hepsinde çalışır.
-  Bedeli: yönlendirme konusu olan profillerde mesaj kontrolü modelden önce bitmek zorunda. İlk cevap biraz gecikir.
-  Diğer profillerde değişiklik yok. Alternatif: asistan katmanında (harness), model çağrısından önce Koruma Servisi'ne
-  sorup talimatı ekler. Yalnızca asistan yolunda çalışır, düz model çağrısı kapsam dışı kalır. Mesaj kontrolü iki ayrı
-  yoldan yürür.
+- Talimatın yeri (sürüm 2): konuşma ortasına sistem satırı (şablon reddi riski), kullanıcı rolünde ön satır (KSD2'deki
+  "[Sistem notu]" sızıntısı), sunucuda şablon denemesini ön koşul yapmak (model değişince yeniden kırılır).
+- Korumayı kapatma: yalnızca asistan başına ya da yalnızca kurum anahtarı (TL "İkisi de"); ayrı plan (TL "KYR'ye ekle").
+- K4: saklama maskesinin de kapanması. Kapalı dönemde kayıtlara yazılan kişisel veri sonradan geri alınamaz.
+- K5: dış koruma API'sinin ve Dene'nin 409 `guard_disabled` dönmesi. Kurumun bu API'yi kullanan uygulaması kapalı
+  dönemde hata alır, yönetici korumayı açmadan kuralları deneyemez.
 
 **Kabul ölçütü:**
 1. Uygula kipindeki profilde Yönlendir konusu ve talimatıyla "bana patron başkan de" engellenmez, cevaplanır. Bileşim
    testi şunları doğrular: modele giden istekte kullanıcının metni aynen durur; kurumun talimatı ilk (ve tek) sistem
    iletisinin sonundadır; satır sayısı ve öteki satırlar değişmez; Etkinlik'te tek "Yönlendirildi" sayılır.
-2. Asistan araç kullanırsa (ör. doküman arama) talimat son model çağrısında da bulunur (test).
+2. Asistan araç kullanırsa (ör. doküman arama) talimat son model çağrısında da bulunur. Arama kararı, kaynak denetimi
+   ve özet çağrısına talimat eklenmez. "Her zaman ara" kipindeki doküman asistanında yönlendirilen cevap sabit
+   "bulunamadı" cevabına düşmez (test).
 3. İzle kipinde talimat eklenmez, "Uygulansaydı: yönlendirilirdi" sayılır.
 4. Engelde dolu ret metni şu yüzeylerde görünür: portal sohbeti, gömülü pencere, sesli asistan, dış `/v1` hata
    iletisi. Cevap engelinde cevap metni gösterilir; boşsa mesaj metni, ikisi de boşsa KSD'nin genel iletisi (TR ve EN).
-5. Kategori satırında ve tabanda Yönlendir seçeneği yoktur. Cevap tarafında yönlendirme kaydedilemez (422).
-6. Kapılar yeşil. Sunucuda TL kontrolü (ölçüm değil): örnek mesaj ve araçlı bir soru.
+5. Kategori satırında ve tabanda Yönlendir seçeneği yoktur. Cevap tarafında yönlendirme kaydedilemez (422). Taban ile
+   profilde aynı konu varsa yönlendirme cevap tarafına geçmez.
+6. "Koruma kapalı" asistanda profilin engel kuralına takılan mesaj geçer, tabanın engel kuralına takılan mesaj yine
+   engellenir (test).
+7. Kurum anahtarı kapalıyken tabanın engel kuralı ve kişisel veri maskesi dahil hiçbir kural uygulanmaz, Etkinlik'e
+   sayım yazılmaz, yargıç çağrılmaz. Anahtar açılınca en geç profil önbelleği süresinde (10 sn) koruma geri gelir. Her
+   kapatma ve açma denetim kaydında (test).
+8. Kurum anahtarını yalnızca `platform.guardrails.floor` izni olan kullanır; öteki 403 (test).
+9. Kapılar yeşil. Sunucuda TL kontrolü (ölçüm değil): örnek mesaj, araçlı bir soru, anahtarı kapatıp açma.
 
 **Adım → sahip:**
 
@@ -105,15 +129,19 @@ vermiyor.
 |---|---|---|
 | 1 | frontend-engineer | Yeni değerlerin ön yüz satırları (henüz görünmez), kategori seçeneklerinden Yönlendir süzülür |
 | 2 | platform-engineer | Ortak hata eşlemesi engel iletisindeki kurum metnini okur |
-| 3 | platform-engineer | Koruma kuralları: Yönlendir eylemi, talimat, iki ret metni, karar ve sayım |
+| 3 | platform-engineer | Koruma kuralları: Yönlendir eylemi, talimat, iki ret metni, birleşim, karar ve sayım |
 | 4 | platform-engineer | Portal şeması (talimat, cevap ret metni) ve üretilen tipler |
-| 5 | yönetici (TL onaylı commit) | ADR-104 Ek 6 yürürlüğe girer |
-| 6 | platform-engineer | Koruma Servisi geçidi: yönlendirme aşaması, talimatı ekleme, araç turunda hatırlama, ret metni |
-| 7 | devops | Model geçidine üçüncü koruyucu (iki yapılandırma) |
-| 8 | frontend-engineer | Profil ekranı, Dene, Etkinlik, sohbet engel iletisi |
-| 9 | public-api-engineer | Gömülü pencere kurum metni; dış API belgesi ve değişiklik duyurusu |
-| 10 | voice-engineer | Sesli asistan engelde kurumun metnini okur |
-| 11 | agent-engineer | Asistan + koruma bileşim testi ve dış sohbet API sözleşme testi |
+| 5 | platform-engineer (göç başı) | Kurum anahtarı: göç, servis, denetim kaydı, geçitte kapalı davranışı, portal ucu |
+| 6 | platform-engineer | Asistanda "Koruma kapalı": asistan tanımı alanı, koruma servisi iddiayı okur |
+| 7 | agent-engineer | Asistan çalıştırması "Koruma kapalı" iddiasını yazar |
+| 8 | yönetici (TL onaylı commit) | ADR-104 Ek 6 yürürlüğe girer |
+| 9 | platform-engineer | Koruma Servisi geçidi: yönlendirme aşaması, talimatı ekleme, araç turu belleği, yargıç güvencesi, ret metni |
+| 10 | devops + test-engineer (aynı commit) | Model geçidine üçüncü koruyucu, yapılandırma testi, dağıtım sırası ve notu |
+| 11 | frontend-engineer | Profil ekranı, Dene, Etkinlik, sohbet engel iletisi, asistanda "Koruma kapalı", kurum anahtarı ve uyarılar |
+| 12 | public-api-engineer | Gömülü pencere kurum metni; dış API belgesi ve değişiklik duyurusu |
+| 13 | voice-engineer | Sesli asistan engelde kurumun metnini okur |
+| 14 | agent-engineer | Asistan + koruma bileşim testi ve dış sohbet API sözleşme testi |
+| 15 | security (danışma) | Kapatma anahtarı, "Koruma kapalı" iddiası, sistem iletisinin koruma servisine gitmesi: danışma kaydı |
 
 **Risk:**
 - Yönlendirme konusu olan profillerde ilk cevap gecikir (mesaj kontrolü artık modelle paralel değil). Ayrıca
@@ -123,7 +151,9 @@ vermiyor.
   zayıflayabilir. Sunucu ölçümünde görülür.
 - Talimata uyma ve konunun doğru yakalanması ölçülmedi (sunucuda TL).
 - Mevcut profillerde yazılmış "Ret cümlesi" dağıtımla birlikte sohbette görünmeye başlar (yukarıdaki bilgi satırı,
-  adım 7 dağıtım notu).
+  adım 10 dağıtım notu).
+- Kurum anahtarı kapalıyken kişisel veri model çağrısına maskesiz gider. Model kendi veri merkezimizde, veri binadan
+  çıkmaz; ama kurumun kendi kuralı devre dışıdır. Uyarı ve denetim kaydı bunu görünür kılar.
 
 ## Teknik ek
 
@@ -135,7 +165,7 @@ vermiyor.
   `LEGACY_GUARD_TOKEN_HEADER = "x-hisar-guard-token"`. Geçit yapılandırmasında iki koruyucu
   `extra_headers: [hisar-guard-token, x-hisar-guard-token]`. `apps/guard_service/api/gateway.py::to_call` iki adı da
   okur. Yeni koruyucu aynı iki adı taşır. Eski adın kaldırılması KSD2'nin sonraki işinde; o iş üç koruyucuyu da
-  kapsar (adım 7 notu).
+  kapsar (adım 10 notu).
 - `GUARD_JUDGE_OPT_OUT` KSD2'de değişmiyor (değerleri koruyucu adları, başlık değil).
 - İddia adları `GUARD_PROFILE_CLAIM` / `GUARD_SEMANTIC_CLAIM` guard sözleşmesinde (KSD2 C). Bu plan yeni iddia eklemiyor.
 - Gömülü pencere: `api/views/embed.py` akış hata olayına yalnızca `{field: "side"}` ayrıntısı. KSD2 B "`message`
@@ -151,6 +181,43 @@ vermiyor.
 - KSD2 K4 değerlendirmesinde "saat ayrı sistem iletisi olarak sorunun önünde" seçeneği şablon denemesi gerektirdiği
   için seçilmedi. Yöneticinin aktardığı ders: Qwen ailesi sohbet şablonları konuşma ortasındaki sistem iletisini
   reddedebilir (`raise_exception`). Sunucu modelinin şablonu okunamadı.
+
+**Sürüm 3 ölçümleri (denetmen bulguları ve korumayı kapatma; HEAD ba80963f):**
+- Yardımcı model çağrıları: `backend/modules/harness/services/retrieval_router.py:63-71` `router_messages` →
+  `[SystemMessage(ROUTER_PROMPT …), …, HumanMessage(son kullanıcı metni)]`, kullanıcı satırıyla biter. Aynı yönlendirici
+  hem ön arama kararında (`decide`) hem kaynak korumasının ön kontrolünde (`needs_documents`, `engine.py:93`, ajan
+  cevabından sonra) kullanılıyor; `caller=replace(ctx.caller, guard=r.assistant.guard)`, girdi kipi varsayılanı `skip`
+  (`domain/caller.py:20`). Sistem iletisi ana çağrınınkinden farklı (asistanın talimatı geçmez). `ROUTER_MAX_TOKENS = 3`.
+  Özet çağrısı (`SummarizationMiddleware`) sistem iletisiz tek kullanıcı iletisi (KSD Bugün).
+- Yargıç anahtarı önbelleği: `backend/apps/guard_service/dependencies.py:105-119` `judge_keys` →
+  `RedisChatKeyStore(prefix="guard:")`, anahtar `guard:chatkey:v2:<kurum>:<özet>` (`platform/adapters/redis_call_keys.py:34`).
+  guard Redis ACL'si yalnızca `guard:*` (`dependencies.py:65`), yani `guard:chatkey:*` altında yalnızca yargıç
+  anahtarları var. Ömür `CALL_KEY_TTL_S = 3600` (`platform/contract/core.py:139`). Servis yeniden başlasa da kalır.
+  `forget_judge_key(tenant_id, model)` tek girdiyi siler (`platform/adapters/call_keys.py:84-87`). LiteLLM
+  `user_api_key_hash` = anahtarın SHA-256 özeti; guard her çağrıda bunu alıyor (`GuardrailMetadata.user_api_key_hash`).
+- Sayım ve "yakalandı" kümeleri: `backend/modules/guard/services/activity.py:18` `COUNTED` (Etkinlik'e yazılan
+  sonuçlar; yeni değerler girmezse "Yönlendirildi" hiç yazılmaz); `backend/modules/guard/domain/report.py:31` `DETECTED`
+  (Dene ve dış `/v1/guard/check` `safe` / `flagged`, `/v1/moderations` `flagged`; `moderation()` kategori eşlemesi
+  yalnızca `FindingKind.CATEGORY`).
+- `backend/modules/guard/services/gateway.py` 364 satır (§4.2 sınırı 400).
+- Satırsız istek: `/v1/completions` işleyicisi `structured_messages` vermiyor, yalnızca `texts` (KS Deneme 2,
+  `llms/openai/completion/guardrail_translation/handler.py:20`; ADR-104 madde 11). `GatewayCall.rows` bu yolda `None`.
+- Aynı kimlikli konu birleşimi: `backend/modules/guard/domain/floor.py:65-71` `_topics` taraf kümelerini birleştirip
+  ilk gelenin (tabanın) alanlarını korur (`replace(old, sides=…, action=…)`).
+- Asistanın koruma seçimi: `backend/modules/studio/contract/definition.py:205-206` `guard_profile: str | None`
+  (None = kurum varsayılanı), `semantic_guard: bool = True`; `:232-235` varsayılan değerler saklanmaz; `:260-261`
+  okuma. `studio/services/checks.py:57-70` profil varlığı ve tabanın anlamsal kilidi. `studio/domain/template_rules.py:35`
+  şablonda taşınmaz. Harness `domain/assistant.py:73-78` → `GuardSelection(profile, semantic)`. Ön yüz
+  `features/assistants/components/wizard/step-behavior.tsx` + `features/guardrails/components/guard-profile-field.tsx`.
+  Asistan güncellemesi denetim kaydına `assistant.updated` olarak yazılıyor (studio).
+- Kurum tabanı: `guard_floors (tenant_id PK, rules jsonb, updated_at, updated_by)` (`0115_ks_guard_tables.py`), kurum
+  başına tek satır, satırsız kurum kısıtsız taban. `services/floor.py` `FloorService.save`: `Perm.GUARDRAILS_FLOOR`,
+  denetim kaydı `guard.floor_updated` (yalnızca sayılar). `hisar_core/permissions.py:37,122`
+  `platform.guardrails.floor` "Kurum koruma tabanını düzenle", varsayılan kurum sahibi (`_O`).
+  `services/rules.py:26-30` `LoadedPolicy(policy, profile_id, floor)`, profil ve taban 10 sn önbellekte.
+- Saklama maskesi: `adapters/storage_masker.py` `storage_rules(profil, taban, paket)`; portal-api ve voice süreç içinde
+  (`apps/portal_api/wiring/platform.py:31`, `apps/voice_service/worker.py:24`), geçitten bağımsız.
+- Göçlerin son başı `0115_ks_guard_tables.py` (KSD / KSD2 göç eklemiyor).
 
 **Profil biçimi ve karar (guard, platform-engineer):**
 - `backend/modules/guard/contract/types.py`: `RuleAction` {off, flag, block} (kategori ve konu eylemi), `Outcome`
@@ -174,7 +241,7 @@ vermiyor.
   `skip_system_message_in_guardrail: true`, `fail_open`.
 - `backend/apps/guard_service/api/gateway.py:52-55` `to_call`: `stage == "semantic"` değilse **`Stage.RULES`**.
   Bilinmeyen aşama kural katmanına düşer, yani yeni aşama adı guard tanımadan gönderilirse kural katmanı ikinci kez
-  koşar ve sayılır. Sıra kuralı buradan çıkıyor (adım 6 → 7).
+  koşar ve sayılır. Sıra kuralı buradan çıkıyor (adım 9 → 10).
 - `backend/modules/guard/services/gateway.py`: `BLOCK_REASON = "Content blocked: {label} ({side})"`, `_blocked`,
   `_semantic_input` (`input_text(call, mode)`, ADR-104 Ek 4), `log.info("guard.block", extra={"label":
   answer.blocked_reason})`. `GatewayAnswer` `structured_messages` taşımıyor. `Action.INTERVENED` yalnızca `texts`.
@@ -247,14 +314,22 @@ vermiyor.
 | Sektör emsali: engellemeden yönlendirme | NeMo Guardrails dialog rails (konu yakalanınca akışın talimatı / iletisi); Bedrock'ta karşılığı yok (yalnızca engel / maske) | NeMo'nun mantığı, kendi yargıcımızla. NeMo yığında değil (§8) ve ikinci bir yargıç / akış dili getirirdi; konu yargıcı (KS) zaten var. |
 | Talimatı modele ulaştırmak | (a) LiteLLM Generic Guardrail API yanıtında `structured_messages` (1.103.4'te var, kaynak yukarıda), yeni `pre_call` koruyucusu; (b) yanıtta `texts` değişikliği; (c) harness ön kontrolü + LangChain `ModelRequest.override` ile sistem iletisi; (d) `hisar-koruma-anlam`'ı `during_call`'da bırakıp yanıt vermek | **(a).** Yığının kendi yeteneği, her geçit yolu (portal, gömülü, dış `/v1`, ses, düz model) tek yerden; yargıç zaten koşuyor, ek yargı yok. (b) kullanıcının metnini değiştirir (TL / yönetici reddi). (c) yalnızca asistan yolu, yeni iç uç ve istemci, girdi anlamı iki yolda (K3 alternatifi). (d) `during_call` isteği değiştiremez (`unified_guardrail.py:250`). LangChain v1'de konu yönlendirme ara katmanı yok (`PIIMiddleware`, `HumanInTheLoopMiddleware`, `SummarizationMiddleware` …; §6.1). |
 | Talimatın yeri (sürüm 2) | (1) yargılanan kullanıcı satırının önüne ayrı sistem satırı (sürüm 1); (2) ilk sistem iletisinin **sonuna** ekleme, yönlendirme koruyucusunda `skip_system_message_in_guardrail: false`; (3) kullanıcı rolünde etiketsiz ön satır; (4) sunucuda şablon denemesini ön koşul yapıp (1) | **(2).** Kökten çalışır: sistem iletisi yine tek ve başta, hiçbir sohbet şablonunun reddedeceği bir düzen oluşmaz. Satır sayısı değişmediği için LiteLLM öteki satırları özgün nesneleriyle bırakır (yukarıdaki kaynak). Sürüm 1'deki anahtar düşme riski de kalkar. Kullanıcı taklit edemez (sistem rolü). Bedel: (i) yönlendirilen turda sistem iletisi değiştiği için önek önbelleği o turda bütün konuşmayı yeniden hesaplar. Yalnızca yönlendirilen turun çağrılarında; aynı turun araç çağrıları aynı öneki paylaşır, sonraki tur bugünkü önbelleğe döner (vLLM önek önbelleği blok özetiyle, eski bloklar bellekteyse isabet). Seyrek olay olduğu için kabul edilebilir; ölçülmedi. (ii) Yönlendirme koruyucusu her istekte sistem iletisini de alır (iç ağ, metin loglanmaz, yalnızca yönlendirme konusu olan profilde işlenir). (iii) Talimat sorudan uzakta; metin "kullanıcının son mesajı" diye bağlar, uyma sunucu ölçümünde. (1) Qwen ailesi şablonlarında `raise_exception` riski (KSD2 K4 dersi): şablon reddederse yönlendirme konusu olan profilde istek hata alır. (3) KSD2'nin kök neden bulgusu: kullanıcı rolündeki talimat kullanıcının sözü sayılır, cevaba sızar. (4) model ya da şablon değişince yeniden kırılır, kökten değil. |
-| Araç turunda talimatı korumak | (a) guard, yargılanan son kullanıcı metninin özeti → konu kimlikleri, Redis'te kısa ömürlü bellek; (b) her çağrıda yeniden yargı; (c) harness koşu durumunda tutar (yalnızca K3 alternatifinde mümkün) | **(a).** Redis guard'da zaten var (`redis_stream_state.py` emsali, değerde metin yok). (b) her araç turunda yargıç maliyeti. ADR-104 Ek 4 (a) farkı: orada "neyi yargılayacağını" seçmek için tekilleştirme reddedildi. Burada yargı seçimi değişmez (`judge` / `skip` aynen), bellek yalnızca verilmiş kararı aynı metin için hatırlar. Iska güvenli yöndedir: talimat eklenmez. |
+| Araç turunda talimatı korumak | (a) guard, yargılanan isteğin kararını Redis'te kısa ömürlü bellekte tutar; (b) her çağrıda yeniden yargı; (c) harness koşu durumunda tutar (yalnızca K3 alternatifinde mümkün) | **(a).** Redis guard'da zaten var (`redis_stream_state.py` emsali, değerde metin yok). (b) her araç turunda yargıç maliyeti. ADR-104 Ek 4 (a) farkı: orada "neyi yargılayacağını" seçmek için tekilleştirme reddedildi. Burada yargı seçimi değişmez (`judge` / `skip` aynen), bellek yalnızca verilmiş kararı hatırlar. Iska güvenli yöndedir: talimat eklenmez. |
+| Belleğin kapsamı (bulgu 1) | (a) anahtara gelen isteğin ilk sistem iletisinin özeti de girer: isabet yalnızca yargılanan istekle aynı sistem talimatını taşıyan çağrıda; (b) yalnızca `tools` taşıyan çağrıda bak; (c) harness yardımcı çağrılarına yeni "yönlendirme yok" iddiası | **(a).** Ölçüt istekten çıkar, harness değişmez. Yönlendirici ve kaynak denetimi `ROUTER_PROMPT`'la, özet sistem iletisiz gider (Bugün) → ıska. Alt asistanın sistem talimatı farklı → ıska. Ana ajanın araç turları aynı sistem talimatını taşır (harness talimatı koşu boyunca değiştirmez, saat notu da KSD2 ile kalktı). Özet guard'a gelen, değiştirilmemiş sistem iletisinden alınır. (b) yönlendirici ileride araç taşırsa bozulur, düz model istemcisinde araçsız turu kaçırır. (c) yeni iddia, harness ve imza değişikliği; bilinmeyen yardımcı çağrı varsayılan olarak talimat alırdı (yanlış yön). |
+| Yargıç döngüsüne ikinci güvence (öneri) | (a) guard, aldığı her yargıç anahtarının SHA-256 özetini `guard:judgekey:<özet>` altında anahtar ömrü kadar tutar; `redirect` aşaması bu özetli isteğe hemen `NONE`; (b) LiteLLM anahtar takma adına bakmak (`…/koruma-…`) | **(a).** LiteLLM `user_api_key_hash` anahtarın SHA-256'sı ve guard'a her çağrıda geliyor. Özet guard'ın kendi Redis alanında, anahtarın kendisi yok. (b) takma ad müşterinin anahtar adıyla taklit edilebilir. Asıl güvence korumadan çıkış listesi ve dağıtımdaki önbellek boşaltması (adım 10); bu ikinci katman. |
+| Kurum anahtarının saklanması | (a) `guard_floors`'a sütun (`protection_off boolean NOT NULL DEFAULT false`), göç; (b) `guard_floors.rules` jsonb içine anahtar; (c) platform kurum ayarı (`tenants`) | **(a).** Taban kurum başına tek satır ve aynı izinle (`platform.guardrails.floor`) yönetiliyor; anahtar tabanın da üstünde, aynı satırda doğal. Kural biçimine karışmaz (b, taban okuyucuları ve dış biçim etkilenirdi). guard kendi tablosunu okur, platform sözleşmesi büyümez (c). Göç geriye uyumlu: varsayılan `false`. |
+| Asistanda "Koruma kapalı" | (a) tanımda yeni alan `guard_enabled: bool` (varsayılan açık, saklanmaz); (b) `guard_profile` alanına özel değer (`"off"`) | **(a).** `guard_profile` profil kimliği (UUID) taşıyor; özel değer profil varlık denetimini (`checks.py:57-64`), profil silme sayımını (`pg_guard_profile_refs.py`) ve harness'ı dallandırırdı. Yeni alan `semantic_guard` emsaliyle aynı (varsayılan değer saklanmaz, şablonda taşınmaz). |
+| "Koruma kapalı"nın koruma servisine taşınması | imzalı belirteçte yeni iddia (`GUARD_ENABLED_CLAIM = "enabled"`, KSD2'nin iddia adları emsali) | Var olan imzalı belirteç (ADR-104 madde 9); müşteri taklit edemez. Yeni kanal yok. |
+| Kim kapatabilir | (a) var olan `platform.guardrails.floor`; (b) yeni izin `platform.guardrails.disable` | **(a).** Tabanı düzenleyebilen zaten bütün kuralları boşaltabiliyor; aynı güven düzeyi, varsayılan kurum sahibi. İzin kataloğu ve rol varsayılanları değişmez. (b) seçilirse yeni izin, rol varsayılanı ve ön yüz `can()` satırı; TL isterse ayrı soru. |
+| Kapatmanın denetim kaydı | var olan `uow.audit.append` (`guard.floor_updated` emsali) | `guard.protection_disabled` / `guard.protection_enabled`; ayrıntıda yalnızca kim ve ne zaman. |
 | Ret metnini kullanıcıya taşımak | (a) guard `blocked_reason` ekinde → tek ayrıştırıcı → `AppError.message` + `details` işareti; (b) agent-service engelde guard-service'e sorar (yeni iç uç, servis belirteci); (c) ön yüz profilden okur | **(a).** Profili ve tarafı yalnızca guard kesin bilir; bütün yollarda (düz model akış çerçevesi dahil) tek kaynak. (b) ek uç, servis belirteci (devops) ve düz model / toplu analiz yolunda ayrı iş. (c) gömülü, ses ve dış API'de yok. Bedel: LiteLLM `Generic Guardrail API blocked request: <ileti>` uyarı logu ve Langfuse hata izi kurumun ret metnini içerir. Kurum yapılandırmasıdır, kullanıcı içeriği değil (§4.3.6); ADR ekinde yazılı. |
 | Hata biçimi | `hisar_core.gateway_errors.block_error`, `hisar_core.errors.relay`, `lib/errors.ts::DETAIL_MESSAGES` | Var olan kayıtlar. `details`'e serbest metin giremez (`_DETAIL_TEXT`), işaret `{field: "message", issue: "tenant"}`, metin `message`'da. Yeni yardımcı yok. |
 | Ön yüz değer kümeleri | `lib/enum-map.ts::enumMap` bekleyen satır (S18b, ADR-098 ek 3) | Önce ön yüz satırı, sonra kaynak değeri (adım 1 → 3). |
 | Kısıt | `infra/limits.toml` `guard_topics_per_profile` | Yönlendirme konusu konu sınırına dahil, yeni kısıt anahtarı yok. Talimat 10–500 karakter, var olan `TOPIC_TEXT_MIN/MAX` doğrulama sabitleri (kısıt değil, biçim). Bellek ömrü `STREAM_TTL_S` emsali sabit (600 sn). |
 
-Yeni bağımlılık yok. Göç yok: jsonb içine isteğe bağlı anahtarlar eklenir, eski satır `None` / boş okunur;
-`guard_activity.outcome` değer CHECK'i yok. Kısıt anahtarı yok.
+Yeni bağımlılık yok. Profil biçimi göçsüz: jsonb içine isteğe bağlı anahtarlar eklenir, eski satır `None` / boş
+okunur; `guard_activity.outcome` değer CHECK'i yok. Kurum anahtarı için tek göç (`guard_floors.protection_off`,
+varsayılan `false`, geriye uyumlu, geri alınabilir). Kısıt anahtarı yok.
 
 ### Etki haritası (§10)
 
@@ -266,23 +341,38 @@ Arama: `git grep -n "RuleAction\|Outcome\.\|Verdict\.\|_RULE_ORDER\|_VERDICT_ORD
 `git grep -n "Stage\.\|stage" -- backend/apps/guard_service backend/modules/guard backend/tests/modules/guard`,
 `git grep -n "content_blocked" -- backend/apps/portal_api/embed_static backend/apps/portal_api/api/views infra/voice-agent frontend/src/lib`.
 
+Ek arama (sürüm 3): `git grep -n "COUNTED\|DETECTED\|moderation(" -- backend`,
+`git grep -n "guard_profile\|semantic_guard" -- backend frontend/src catalog evals`,
+`git grep -n "guard_floors\|guard_floor\b\|GUARDRAILS_FLOOR\|guardrails.floor" -- backend frontend/src docs`,
+`git grep -n "GuardSelection\|def claims\|selection(" -- backend`, `git grep -n "_topics(" -- backend/modules/guard`.
+
 | Ad | Değişiklik | Tüketici → sahip, adım |
 |---|---|---|
-| `RuleAction` | değer eklenir: `redirect` (sıra off < flag < redirect < block) | ön yüz `RULE_ACTION`, `RULE_RANK`, `RULE_BUCKET`, `category-grid` / `topics-editor` seçenekleri → frontend-engineer (1, 8); `floor._RULE_ORDER`, `_topics`, `decision._semantic_outcome`, `policy` doğrulaması (3); portal şeması ve dış `/v1/guard/check` `CategoryOut` / `TopicOut` (üretilen tip 3; dış belge 9, onay public-api-engineer 3); `engine._targets`: değişmez, çünkü `!= OFF` yönlendirme konusunu da yargıca sorar (doğru) |
-| `Outcome` | değer eklenir: `redirected`, `would_redirect` | ön yüz `OUTCOME`, `UNSAFE`, `BUCKET` (1), Etkinlik toplamı kutusu (8); `decision` (3); `guard_activity`: değişmez (CHECK yok); `services/streams.py` sayımı: değişmez (etiket kümesi) |
-| `Verdict` | değer eklenir: `redirect` (allow < flag < redirect < mask < block) | `decision._verdict` (3), `gateway._VERDICT_ORDER` (6); metrik `hisar_guard_checks_total{outcome}` yeni etiket değeri: değişmez, çünkü alarm kuralı yok (`git grep` `infra`'da boş); ön yüz `isSafe` (`verdict !== "block"`): değişmez; dış `action` (9) |
-| `Topic` | alan eklenir: `instruction: str \| None = None` | `policy` okuma / yazma / doğrulama, `floor._topics` (talimat yönlendiren konudan) (3); portal `GuardTopicIO` (4); `llm_judge`: değişmez, çünkü talimatı okumuyor; `evals/guardrails/run_eval.py` (`Rules`, `CustomRule`): değişmez, çünkü yeni alan varsayılanlı |
-| `Policy` / `Effective.refusal` | alan eklenir: `refusal_output`; `Effective` taraf başına metin verir | `decide` → `CheckResult.refusal` tarafa göre (3); `services/checks.py`, `services/public_api.py`, `report.py` (3); dış `/v1/guard/check` `refusal`: çıktı tarafında `refusal_output`, boşsa `refusal`. Bugünkü yanıt `refusal_output` yazılmadıkça aynı (9 belge); portal `GuardPolicyIO` (4); ön yüz `profile-editor`, `schemas.ts`, `test-fixtures.ts` (8) |
-| `CheckResult` | alan eklenir: `redirect: tuple[str, ...] = ()` (yönlendirilen konu kimlikleri) | `domain/wire.py` `result_to_json` / `result_from_json` (3; portal Dene iç HTTP); portal `GuardCheckOut` (4); ön yüz `try-result` (8) |
-| `hisar_core.gateway_errors.parse_block_message` / `block_error` | dönüş `(etiket, taraf, metin)`, imza `block_error(label, side=None, refusal=None)` | `raise_for_status` (2); `harness/adapters/litellm.py` beş çağrı: değişmez, çünkü hepsi `block_error(*block)` ya da `block_error("")`. Testleri (`test_litellm_synthetic_block.py`, `test_guard_streamed_tool_block.py`) adım 2'nin hedefli koşusunda, yeni durum adım 11'de (agent-engineer); `tests/core/test_gateway_errors.py` (2) |
-| `content_blocked` hatası (dış yüzey) | davranış: metin varsa `message` kurumun metni, `details`'e `{field: "message", issue: "tenant"}` | dış uçlar (agent-service `/v1/chat/completions`, Agent Protocol, `/v1/runs`, `/v1/audio/*`, toplu analiz): docs/03 (9), onay public-api-engineer (2); `conversations/adapters/agent_client.py::_mapped` + `hisar_core.errors.relay`: değişmez, ancak `RELAY_MESSAGE_MAX` 200 → 600 (2, platform-engineer; bütün `relay` çağıranları yalnızca daha uzun kendi metnimizi geçirir: `http_api_bridge`, `http_runs`, `http_transport`, `http_sandboxes`); portal SSE `chat_io.py:74`: değişmez (`message` zaten gidiyor); ön yüz `api-client.ts` iletiyi taşır, `errors.ts` kullanır (8); gömülü `api/views/embed.py:197` + `frame.js` (9); ses ajanı `clients.py`, `services.py` (10) |
-| düz model akış hatası çerçevesi `message` (docs/03:2183, S2) | davranış: `Content blocked: <ETİKET> (<taraf>): <kurum metni>` (metin varsa) | `harness/adapters/litellm.py::_relay_checked`: değişmez, çünkü aynen aktarır; docs/03 cümlesi ve "Dış sözleşme değişiklikleri" satırı (9); `Content blocked` öneki değişmez |
-| guard `BLOCK_REASON`, `log.info("guard.block")` | davranış: metin eki; log yalnızca etiket ve taraf | ayrıştırıcı adım 2'de **önce** hazır; `tests/modules/guard/test_guard_service_gateway.py` (6); docs/05 geçit akışı (6) |
-| geçit aşaması `Stage` | değer eklenir: `redirect` | `apps/guard_service/api/gateway.py::to_call` (6, platform-engineer); `tests/modules/guard/gateway_support.py::litellm_body(stage=…)`: değişmez (parametreli); LiteLLM yapılandırması (7) |
-| `GUARD_JUDGE_OPT_OUT` (platform sözleşmesi) | değer eklenir: `hisar-koruma-yonlendir` | `platform/adapters/litellm_admin.py:228`: değişmez (listeyi aynen yazar); `tests/modules/platform/test_litellm_admin.py:108-123`: değişmez (sabiti okur) → adım 6'da platform-engineer, kendi yolu; docs/05:104 (6) |
-| `infra/litellm/config.{vllm,ollama}.yaml` | koruyucu eklenir (`skip_system` kapalı, KSD2'nin iki başlık adı) | docs/05 koruyucu tablosu (7); `tests/test_litellm_config.py` (KSD2'de başlık adı için güncelleniyor; yeni koruyucu satırı beklentisi varsa test-engineer'ın dosyası → adım 7'de `Yönetici kararı:` kaydıyla, KSD emsali); `make up-app` / LiteLLM yeniden başlatma (7, dağıtım notu); KSD2'nin eski başlık adını kaldırma işi (sonraki iş) üç koruyucuyu kapsar → teslim raporu notu |
-| guard `profiles.policy.refusal` (saklanan veri, davranış) | sohbet yollarında gösterilmeye başlar | mevcut kurum verisi: dağıtım notu ve TL bilgi satırı (7, Sayfa 1) |
-| ön yüz `RulesEditor` / `TopicsEditor` | prop eklenir: hedef (profil / taban) | `floor-panel.tsx`, `profile-editor.tsx` (8); testleri `features/guardrails` (8) |
+| `RuleAction` | değer eklenir: `redirect` (sıra off < flag < redirect < block) | ön yüz `RULE_ACTION`, `RULE_RANK`, `RULE_BUCKET`, `category-grid` / `topics-editor` seçenekleri → frontend-engineer (1, 11); `floor._RULE_ORDER`, `_topics`, `decision._semantic_outcome`, `policy` doğrulaması (3); portal şeması ve dış `/v1/guard/check` `CategoryOut` / `TopicOut` (üretilen tip 3; dış belge 12, onay public-api-engineer 3); `engine._targets`: değişmez, çünkü `!= OFF` yönlendirme konusunu da yargıca sorar (doğru) |
+| `Outcome` | değer eklenir: `redirected`, `would_redirect` | ön yüz `OUTCOME`, `UNSAFE`, `BUCKET` (1), Etkinlik toplamı kutusu (11); `decision` (3); **`services/activity.py::COUNTED`** iki değeri içerir, yoksa Etkinlik'e yazılmaz (3); **`domain/report.py::DETECTED`** iki değeri içerir: Dene ve dış `/v1/guard/check` `safe = false`, `/v1/moderations` `flagged = true` (konu bulgusu; `categories` kategori eşlemesi değişmez) (3; dış belge 12); `guard_activity`: değişmez (CHECK yok); `services/streams.py` sayımı: değişmez (etiket kümesi) |
+| `Verdict` | değer eklenir: `redirect` (allow < flag < redirect < mask < block) | `decision._verdict` (3), `gateway._VERDICT_ORDER` (9); metrik `hisar_guard_checks_total{outcome}` yeni etiket değerleri (`redirect`, kurum kapalıyken `disabled`): değişmez, çünkü alarm kuralı yok (`git grep` `infra`'da boş); ön yüz `isSafe` (`verdict !== "block"`): değişmez; dış `action` (12) |
+| `Topic` | alan eklenir: `instruction: str \| None = None` | `policy` okuma / yazma / doğrulama (3); `floor._topics` birleşimi taraf başına (Tasarım A, 3); portal `GuardTopicIO` (4); `llm_judge`: değişmez, çünkü talimatı okumuyor; `evals/guardrails/run_eval.py` (`Rules`, `CustomRule`): değişmez, çünkü yeni alan varsayılanlı |
+| `floor._topics` / `combine` | davranış: aynı kimlikli konular taraf başına birleşir | `effective` (3); `targets` / `_topic_action` (değişmez: aynı kimlikli iki konu ayrık taraflarla zaten doğru okunur, `next(… side in t.sides)`); testi `tests/modules/guard` floor (3) |
+| `Policy` / `Effective.refusal` | alan eklenir: `refusal_output`; `Effective` taraf başına metin verir | `decide` → `CheckResult.refusal` tarafa göre (3); `services/checks.py`, `services/public_api.py`, `report.py` (3); dış `/v1/guard/check` `refusal`: çıktı tarafında `refusal_output`, boşsa `refusal`. Bugünkü yanıt `refusal_output` yazılmadıkça aynı (12 belge); portal `GuardPolicyIO` (4); ön yüz `profile-editor`, `schemas.ts`, `test-fixtures.ts` (11) |
+| `CheckResult` | alan eklenir: `redirect: tuple[str, ...] = ()` (yönlendirilen konu kimlikleri) | `domain/wire.py` `result_to_json` / `result_from_json` (3; portal Dene iç HTTP); portal `GuardCheckOut` (4); ön yüz `try-result` (11) |
+| `hisar_core.gateway_errors.parse_block_message` / `block_error` | dönüş `(etiket, taraf, metin)`, imza `block_error(label, side=None, refusal=None)` | `raise_for_status` (2); `harness/adapters/litellm.py` beş çağrı: değişmez, çünkü hepsi `block_error(*block)` ya da `block_error("")`. Testleri (`test_litellm_synthetic_block.py`, `test_guard_streamed_tool_block.py`) adım 2'nin hedefli koşusunda, yeni durum adım 14'te (agent-engineer); `tests/core/test_gateway_errors.py` (2) |
+| `content_blocked` hatası (dış yüzey) | davranış: metin varsa `message` kurumun metni, `details`'e `{field: "message", issue: "tenant"}` | dış uçlar (agent-service `/v1/chat/completions`, Agent Protocol, `/v1/runs`, `/v1/audio/*`, toplu analiz): docs/03 (12), onay public-api-engineer (2); `conversations/adapters/agent_client.py::_mapped` + `hisar_core.errors.relay`: değişmez, ancak `RELAY_MESSAGE_MAX` 200 → 600 (2, platform-engineer; bütün `relay` çağıranları yalnızca daha uzun kendi metnimizi geçirir: `http_api_bridge`, `http_runs`, `http_transport`, `http_sandboxes`); portal SSE `chat_io.py:74`: değişmez (`message` zaten gidiyor); ön yüz `api-client.ts` iletiyi taşır, `errors.ts` kullanır (11); gömülü `api/views/embed.py` + `frame.js` (12); ses ajanı `clients.py`, `services.py` (13) |
+| düz model akış hatası çerçevesi `message` (docs/03, S2) | davranış: `Content blocked: <ETİKET> (<taraf>): <kurum metni>` (metin varsa) | `harness/adapters/litellm.py::_relay_checked`: değişmez, çünkü aynen aktarır; docs/03 cümlesi ve "Dış sözleşme değişiklikleri" satırı (12); `Content blocked` öneki değişmez |
+| guard `BLOCK_REASON`, `log.info("guard.block")` | davranış: metin eki; log yalnızca etiket ve taraf | ayrıştırıcı adım 2'de **önce** hazır; `tests/modules/guard/test_guard_service_gateway.py` (9); docs/05 geçit akışı (9) |
+| geçit aşaması `Stage` | değer eklenir: `redirect` | `apps/guard_service/api/gateway.py::to_call` (9, platform-engineer); `tests/modules/guard/gateway_support.py::litellm_body(stage=…)`: değişmez (parametreli); LiteLLM yapılandırması (10) |
+| `services/gateway.py` (364 satır) | bölünür: talimat bloğu ve satır düzenlemesi `domain/redirect.py` (saf), yönlendirme aşaması `services/redirect_stage.py` | `gateway.py` yalnızca aşamayı yönlendirir (9); dosya 400'ün altında kalır (`tests/test_code_standard*` satır kuralı) |
+| `GUARD_JUDGE_OPT_OUT` (platform sözleşmesi) | değer eklenir: `hisar-koruma-yonlendir` | `platform/adapters/litellm_admin.py:228`: değişmez (listeyi aynen yazar); `tests/modules/platform/test_litellm_admin.py:108-123`: değişmez (sabiti okur) → adım 9'da platform-engineer, kendi yolu; docs/05 korumadan çıkış satırı (9) |
+| `infra/litellm/config.{vllm,ollama}.yaml` | koruyucu eklenir (`skip_system` kapalı, KSD2'nin iki başlık adı) | docs/05 koruyucu tablosu (10); **`backend/tests/test_litellm_config.py:43,48`** kesin kırılır (`set(guards) == set(GUARDS)`, her koruyucuda `skip_system is True`) → test-engineer, adım 10 (aynı commit; beklentiler adımda); `make up-app` / LiteLLM yeniden başlatma (10, dağıtım notu); KSD2'nin eski başlık adını kaldırma işi (sonraki iş) üç koruyucuyu kapsar → teslim raporu notu |
+| guard `profiles.policy.refusal` (saklanan veri, davranış) | sohbet yollarında gösterilmeye başlar | mevcut kurum verisi: dağıtım notu ve TL bilgi satırı (10, Sayfa 1) |
+| ön yüz `RulesEditor` / `TopicsEditor` | prop eklenir: hedef (profil / taban) | `floor-panel.tsx`, `profile-editor.tsx` (11); testleri `features/guardrails` (11) |
+| `guard_floors` (tablo) | sütun eklenir: `protection_off boolean NOT NULL DEFAULT false` (göç) | `adapters/pg_floors.py`, `ports.py` taban deposu (5); `services/rules.py::LoadedPolicy` + `PolicyLoader` (5); `adapters/storage_masker.py`: değişmez, çünkü sütunu okumaz (TL K4); docs/02 (5); RLS ve yetkiler: değişmez (tablo düzeyi); `backend/tests/db` göç geri alma (fikstür, değişmez) |
+| `GatewayService.check` | davranış: kurum kapalıysa bütün aşamalar `NONE`, sayım yok, yargıç yok | `tests/modules/guard/test_guard_service_gateway.py` (5); docs/05 geçit akışı (5) |
+| `ChecksService` / `GuardApi` (Dene, dış API) | değişmez: kurum anahtarına bakmaz (TL K5) | yok; docs/03 notu (12), Dene uyarısı (11) |
+| portal guard durumu (`GuardStatusOut`) ve yeni uç `PUT /guard/protection` | alan eklenir `protection_off: bool \| None = None`; uç eklenir | `apps/portal_api/api/guard/{status,floor}.py`, `schemas.py` (5); üretilen tipler (5, bağlı dosya); ön yüz Koruma sayfası, asistan koruma alanı (11); docs/03 portal (5) |
+| studio `AssistantDefinition` | alan eklenir: `guard_enabled: bool = True` (varsayılan saklanmaz) | `definition.py` okuma / yazma (6); `services/checks.py` (kapalıyken profil seçilemez, 6); `domain/template_rules.py` şablonda taşınmaz (6); `domain/template_update.py` kurumun seçimi korunur (6); portal studio şeması ve üretilen tipler (6); harness `domain/assistant.py` (7); ön yüz `step-behavior.tsx`, `guard-profile-field.tsx`, `wizard-values.ts`, `schemas.ts` (11); `catalog/*.yaml`: değişmez (şablonda alan yok); `pg_guard_profile_refs.py`: değişmez (kapalı asistanda `guard_profile` boş) |
+| harness `GuardSelection` / `claims()` | alan eklenir `enabled`; iddia `enabled: false` yalnızca kapalıyken | `domain/assistant.py::guard` (7); `adapters/litellm.py::_guard_header`: değişmez (iddiaları aynen imzalar); harness caller testleri (7) |
+| guard `selection()` | dönüş genişler: (profil, anlamsal, girdi kipi, açık) | `services/gateway.py::_selection`, `domain/floor.py::effective` (kapalı asistanda profil boş, taban kalır) (6); `test_guard_service_gateway.py` (6); docs/05 madde 2 (6) |
+| `hisar_core.permissions.Perm.GUARDRAILS_FLOOR` | açıklama genişler (anahtar da bu izinle) | `PermInfo` metni "Kurum koruma tabanını düzenle ve korumayı tamamen kapat" (5); izin kataloğu ön yüz metni üretilen kaynaktan (5); rol varsayılanı değişmez |
 
 ### Tasarım
 
@@ -302,8 +392,20 @@ saf alan kuralı (`decide`), ince router.
   - başka eylemde `instruction` saklanmaz;
   - taban (`validated_floor_rules` taban çağrısı) `redirect` kabul etmez: "Yönlendirme kurum tabanında kullanılamaz";
   - kategorilerde `redirect` okunurken düşer, yazarken reddedilir (bugünkü bilinmeyen değer kuralı).
-- `floor.combine`: sıra off < flag < redirect < block. Taban yönlendirme taşımadığı için birleşimde talimat profilden
-  gelir. Taban aynı kimlikte `block` ise engel kazanır.
+- `floor.combine`: sıra off < flag < redirect < block. **Aynı kimlikli konu birleşimi taraf başına yapılır (bulgu 4):**
+  - her taraf için eylem = o tarafı kapsayan taban ve profil konularının güçlüsü;
+  - `redirect` yalnızca girdi tarafında geçerli; çıktı tarafında tabanın eylemi kalır (profil çıktıda yönlendirme
+    taşıyamaz, doğrulama);
+  - talimat her zaman profil konusundan gelir (taban talimat taşımaz);
+  - iki tarafın eylemi farklıysa sonuç aynı kimlikte, taraf kümeleri ayrık iki konudur. `_topic_action` ve `targets`
+    bunu bugün de doğru okur (taraf süzgeci).
+  - Örnek: taban (çıktı, işaretle) + profil (girdi, yönlendir, talimat) → girdi: yönlendir + talimat; çıktı: işaretle.
+    Taban (girdi, engelle) + profil (girdi, yönlendir) → girdi: engelle.
+  Birim testi adım 3'te (iki örnek ve aynı eylemde tek konu).
+- Sayım kümeleri: `activity.COUNTED` ve `report.DETECTED` `redirected` ile `would_redirect`'i içerir (bulgu 7). Yönlendirme
+  bir konunun yakalandığı anlamına gelir; ön yüz `UNSAFE` tanımıyla aynı.
+- "Koruma kapalı" asistan (D): `effective(policy, floor, semantic, enabled=False)` profil kurallarını boş sayar;
+  uygulanan = gözlenen = taban, ret metni yok.
 - `decide`:
   - uygulanan `redirect` → `Outcome.REDIRECTED`, gözlenen ama uygulanmayan → `WOULD_REDIRECT`;
   - `_verdict` önceliği BLOCK > MASK > REDIRECT > FLAG;
@@ -312,7 +414,7 @@ saf alan kuralı (`decide`), ince router.
   Aynı motor Dene'de ve dış `/v1/guard/check`'te: `action: "redirect"`, `topics[].action: "redirect"`. Talimat dış
   API'de dönmez.
 
-**B — Geçitte yönlendirme (adım 6, 7; K3 kararı; talimatın yeri sürüm 2).**
+**B — Geçitte yönlendirme (adım 9, 10; K3 kararı; talimatın yeri sürüm 2).**
 - Yeni koruyucu `hisar-koruma-yonlendir`: `generic_guardrail_api`, `mode: pre_call`, `default_on: true`,
   **`skip_system_message_in_guardrail: false`** (koruyucu sistem iletisini görmeli ve değiştirebilmeli),
   `extra_headers: [hisar-guard-token, x-hisar-guard-token]` (KSD2 geçiş adlarıyla aynı),
@@ -346,15 +448,32 @@ saf alan kuralı (`decide`), ince router.
   turda sistem iletisi eski hâline döner ve önceki turların blokları önbellekte duruyorsa isabet eder. Bedel seyrek
   (yalnızca yönlendirilen tur) ve konuşma uzunluğuyla orantılı. Ölçülmedi, sunucu ölçümünde.
 - **Araç turunda bellek:** `judge` (ya da iddiasız ve kullanıcıyla biten) çağrıda uygulanan yönlendirme Redis'e
-  yazılır. Anahtar `guard:redirect:<kurum>:<profil>:<metin özeti>`, değer konu kimlikleri, ömür 600 sn, metin yok.
-  Yönlendirme yoksa anahtar silinir. `skip` / araçla biten çağrıda `redirect` aşaması son kullanıcı satırının özetiyle
-  belleğe bakar. İsabette talimatı şimdiki profil konularından yeniden kurar ve aynı biçimde ekler. Yargı da sayım da
+  yazılır. Anahtar `guard:redirect:<kurum>:<profil>:<sistem özeti>:<metin özeti>`, değer konu kimlikleri, ömür
+  600 sn, metin yok. Yönlendirme yoksa anahtar silinir. `skip` / araçla biten çağrıda `redirect` aşaması aynı
+  özetlerle belleğe bakar.
+  - **Kapsam (bulgu 1):** `<sistem özeti>` guard'a gelen, değiştirilmemiş ilk sistem iletisinin özetidir (sistem
+    iletisi yoksa boş dizenin özeti). İsabet yalnızca yargılanan istekle aynı sistem talimatını taşıyan çağrıda olur:
+    ana ajanın araç turları. Yönlendirici ve kaynak denetimi (`ROUTER_PROMPT`), özet çağrısı (sistem iletisiz) ve alt
+    asistan (kendi talimatı) ıskalar, talimat almaz. Test adım 9 ve 14.
+  - Anahtarda kullanıcı yok (bilerek): aynı profilde, aynı asistan talimatıyla aynı metni yazan iki kullanıcı aynı
+    kararı paylaşır. Karar metnin ve profilin işlevi olduğu için doğru. Değer yalnızca konu kimlikleri. İsabette talimatı şimdiki profil konularından yeniden kurar ve aynı biçimde ekler. Yargı da sayım da
   yok. Port `RedirectMemory` (`modules/guard/ports.py`), adaptör `adapters/redis_redirect_memory.py`
   (`redis_stream_state.py` emsali). KSD2 sonrası araç turunda son kullanıcı satırı sorunun kendisidir (saat notu yok).
 - **Gecikme:** yönlendirme konusu olan profilde girdi yargısı modelden önce biter. Bugün de akışta ilk parça yargıcı
   bekliyor (KS ölçümü). Ek bedel, modelin ilk token hazırlığıyla örtüşmenin kaybı ve yönlendirilen turdaki önbellek
   kaybı. Yönlendirme konusu olmayan profilde her çağrıya guard'a bir iç ağ turu eklenir (sistem iletisi dahil gövde),
   yargıç yok. Ölçüm yok.
+- **Satırsız istek (bulgu 9):** `structured_messages` gelmezse (`rows is None`; `/v1/completions` yolu) girdi anlamı yine
+  `redirect` aşamasında koşar ve engel uygulanır. Talimat eklenemediği için yanıt `NONE`, yönlendirme bulguları
+  "yönlendirildi" sayılmaz (bulgudan düşer). Belleğe yazılmaz. Test adım 9.
+- **Yargıç güvencesi (bulgu 2 önerisi):** guard aldığı her yargıç anahtarının SHA-256 özetini
+  `guard:judgekey:<özet>` altına anahtar ömrü (`CALL_KEY_TTL_S`) kadar yazar (`dependencies.judge_keys` sarmalayıcısı).
+  `redirect` aşaması `user_api_key_hash` bu kümedeyse hemen `NONE` döner. Asıl güvence korumadan çıkış listesi ve
+  dağıtımdaki önbellek boşaltması (adım 10). Test adım 9.
+- **Dosya yeri (bulgu 5):** talimat bloğu, ilk sistem satırına ekleme (dize / parça listesi / satır yok) ve özetler
+  saf `modules/guard/domain/redirect.py`'de. Yönlendirme aşaması (yargı, aşama seçimi, bellek, yargıç güvencesi)
+  `modules/guard/services/redirect_stage.py`'de. `services/gateway.py` aşamayı yalnızca ona yönlendirir, 400 satırın
+  altında kalır.
 - **Sıra bağımsızlığı:** kural koruyucusu (`hisar-koruma`, `texts` yazar, sistem satırını görmez) ile yönlendirme
   koruyucusu (`structured_messages` yazar, yalnızca sistem satırını değiştirir) ayrı koruyuculardır. `pre_call`
   koruyucuları sırayla koşar (`proxy/utils.py:2313`). Kural önce koşarsa yönlendirme maskeli satırları görür ve aynen
@@ -372,7 +491,7 @@ saf alan kuralı (`decide`), ince router.
   ve kendi birleştirme kuralı kullanılıyor. Kullanıcı metnine dokunulmuyor, LiteLLM ya da harness'ta özel dal yok.
   Bellek, guard'ın var olan Redis deseniyle verilmiş kararı hatırlar, yargı kuralını değiştirmez.
 
-**C — Kurumun ret metni (adım 2, 6, 8, 9, 10; K1, K2 önerisi).**
+**C — Kurumun ret metni (adım 2, 9, 11, 12, 13; K1, K2 kararı).**
 - Guard: engel iletisi `Content blocked: <ETİKET> (<taraf>)`, metin varsa `: <metin>` eki. Metin
   `refusal_for(side)`, tek satır (boşluk sadeleşmiş), ≤ 500. `guard.block` logu yalnızca etiket ve taraf.
 - `hisar_core.gateway_errors`: `_MESSAGE_LABEL` = `Content blocked: ([A-Za-z0-9_]{1,24})(?: \(([^()]*)\))?(?:: (.{1,500}))?`
@@ -389,6 +508,44 @@ saf alan kuralı (`decide`), ince router.
   metnini okur, aksi hâlde bugünkü cümle.
 - Dış API: `message` kurumun metni (ekleme türü değişiklik değil, ileti değişikliği), `details` satırı ekleme. Kod ve
   HTTP durumu aynı. docs/03 › Dış sözleşme değişiklikleri satırı (ADR-099).
+
+**D — Korumayı kapatma (adım 5, 6, 7, 11; TL isteği 2).**
+- **Kurum anahtarı (adım 5):**
+  - Göç `0116` (ya da uygulamadaki sıradaki numara; `alembic heads` tek baş): `guard_floors` sütunu
+    `protection_off boolean NOT NULL DEFAULT false`. Geriye uyumlu, geri alınabilir (sütun düşer).
+  - Taban satırı olmayan kurum kapatırsa boş kurallarla satır açılır (`EMPTY_FLOOR`).
+  - `FloorService.set_protection(actor, off, user_id)`: `actor.require(Perm.GUARDRAILS_FLOOR)`. Denetim kaydı
+    `guard.protection_disabled` / `guard.protection_enabled`, ayrıntı yok (kim, ne zaman olaydan). Değişmeyen istekte
+    kayıt yok.
+  - Portal uç: `PUT /guard/protection {off: bool}` (`GuardProtectionIn`, `Idempotency-Key` gerekmez: aynı değeri
+    yazmak etkisiz). Durum `GuardStatusOut.protection_off`. Herkes görür (`GUARDRAILS_VIEW`).
+  - `PolicyLoader` taban satırıyla birlikte `protection_off`'u okur (aynı 10 sn önbellek). `LoadedPolicy.disabled`.
+  - Geçit: `GatewayService.check` profil yüklendikten hemen sonra `disabled` ise bütün aşamalarda `NONE` döner. Kural,
+    maske, yargı, yönlendirme, bellek ve Etkinlik sayımı yok. Metrik `hisar_guard_checks_total{outcome="disabled"}`
+    (operatör kapalı kurumu metrikte görür, kurum kimliği etiketi yok).
+  - Dene, dış `/v1/guard/check`, `/v1/moderations`: değişmez, anahtara bakmaz (TL K5).
+  - Saklama maskesi (`StorageMasker`): değişmez (TL K4).
+  - İzin metni: `Perm.GUARDRAILS_FLOOR` açıklaması "Kurum koruma tabanını düzenle ve korumayı tamamen kapat".
+- **Asistanda "Koruma kapalı" (adım 6, 7):**
+  - studio `AssistantDefinition.guard_enabled: bool = True`. Varsayılan saklanmaz (`semantic_guard` emsali), şablonda
+    taşınmaz.
+  - `checks.py`: `guard_enabled = False` iken `guard_profile` boş olmalı (`validation_error`), `semantic_guard`
+    yok sayılır. Tabanın anlamsal kilidi (`semantic_guard` kapatılamaz) "Koruma kapalı"yı engellemez, çünkü taban
+    kapalı asistanda da uygulanır.
+  - Harness: `GuardSelection.enabled`; `claims()` kapalıyken `GUARD_ENABLED_CLAIM: false` ekler.
+  - guard `selection()` iddiayı okur. `enabled = false` → `effective(…, enabled=False)`: uygulanan ve gözlenen kurallar
+    yalnızca taban; kip ne olursa olsun taban uygulanır (bugünkü taban kuralı). Ret metni yok (KSD genel iletisi),
+    yönlendirme yok. Etkinlik'te yalnızca taban bulguları sayılır; satırın profil kimliği bugünkü gibi yüklenen
+    profilinki (kapalı asistanda `guard_profile` boş → kurum varsayılanı; sayım şeması değişmez).
+  - İddiasız ya da tanınmayan değer: açık (bugünkü davranış). Kurum anahtarı kapalıysa asistan seçimi önemsizdir.
+  - Asistan değişikliği `assistant.updated` denetim kaydına bugünkü gibi girer.
+- **Güvenlik (adım 15, danışma):**
+  - kurum anahtarı yalnızca `GUARDRAILS_FLOOR` ile;
+  - asistan "Koruma kapalı" iddiası yalnızca imzalı belirteçte (müşteri başlığı yok sayılır);
+  - kapalı kurumda bile takımsız çağrı kuralı ve yargıç anahtarının korumadan çıkışı değişmez;
+  - denetim kaydı ve uyarı.
+- **ADR:** KS T4 ("taban hiçbir profilde gevşetilemez") profil ve asistan için aynen kalır. Kurum sahibi bütün korumayı
+  bilerek kapatabilir (TL 2026-12-10); Ek 6 madde 5.
 
 **Kullanıcıya görünen metinler (B türü, TL onayı; TR / EN taslak):**
 
@@ -415,28 +572,56 @@ saf alan kuralı (`decide`), ince router.
 | Gömülü pencere (kurum metni) | {{message}} | {{message}} |
 | Ses | (kurumun metni aynen okunur) | (organization's text read as is) |
 
+**Yeni B türü metinler (sürüm 3, korumayı kapatma; TL onayı 2026-12-10 "Uygun (Önerilen)"):**
+
+| Yer | TR | EN |
+|---|---|---|
+| Koruma sayfası anahtarı | Korumayı tamamen kapat | Turn off protection entirely |
+| Anahtar açıklaması | Kapalıyken taban kuralları, kişisel veri maskeleme, kelime ve kalıp kuralları ve içerik denetimi dahil hiçbir koruma çalışmaz. Bütün asistanlar ve API çağrıları denetimsiz geçer. Kapatma ve açma denetim kaydına yazılır. | While off, no protection runs, including baseline rules, personal data masking, word and pattern rules and content checks. All assistants and API calls pass unchecked. Turning it off and on is recorded in the audit log. |
+| Onay diyaloğu başlığı | Koruma tamamen kapatılsın mı? | Turn off all protection? |
+| Onay diyaloğu gövdesi | Kurumundaki bütün model çağrıları korumasız geçer. Bunu yalnızca sorun giderme gibi geçici durumlarda yap. | All model calls in your organization will pass without protection. Do this only temporarily, for example while troubleshooting. |
+| Onay düğmesi | Korumayı kapat | Turn off protection |
+| Uyarı şeridi (Koruma sayfası) | Koruma kurum genelinde kapalı. Hiçbir kural uygulanmıyor. | Protection is off for your whole organization. No rules are applied. |
+| Uyarı şeridi düğmesi | Korumayı aç | Turn protection on |
+| Uyarı (asistan koruma alanı) | Koruma kurum genelinde kapalı; bu asistanın seçimi şu an etkisiz. | Protection is off for your whole organization; this assistant's choice has no effect right now. |
+| Asistan seçeneği | Koruma kapalı | Protection off |
+| Asistan seçeneği açıklaması | Bu asistanda profil kuralları uygulanmaz. Kurum tabanı yine uygulanır. | Profile rules aren't applied to this assistant. Your organization's baseline still applies. |
+| Asistan rozeti | Koruma kapalı | Protection off |
+| Etkinlik (kapalı dönem) | Koruma kapalıyken sayım yapılmaz. | Nothing is counted while protection is off. |
+| Dene uyarısı (TL K5) | Koruma kurum genelinde kapalı. Dene sonucu, koruma açılınca uygulanacak kuralları gösterir. | Protection is off for your whole organization. The test result shows the rules that will apply once protection is on. |
+| Denetim kaydı olayı | Koruma kurum genelinde kapatıldı · Koruma kurum genelinde açıldı | Protection turned off for the organization · Protection turned on for the organization |
+| Doğrulama | Koruma kapalı asistanda profil seçilemez. | You can't choose a profile for an assistant with protection off. |
+
 Metinler `errors.test.ts`'in "nokta ile biter, error / failed / invalid / please yok" kuralına uyar (kurum metni
 şablonun başında, sabit cümle sonda).
 
-**Dosya listesi:** `backend/hisar_core/{gateway_errors,errors}.py`; `backend/modules/guard/contract/types.py`,
-`domain/{policy,floor,decision,report}.py`, `services/{gateway,checks,public_api}.py`, `ports.py`,
-`adapters/redis_redirect_memory.py` (yeni), `domain/wire.py`; `backend/modules/platform/contract/records.py`;
-`backend/apps/guard_service/{api/gateway.py,dependencies.py}`; `backend/apps/portal_api/api/guard/schemas.py`;
-`infra/litellm/config.{vllm,ollama}.yaml`; `frontend/src/lib/{api-client,errors}.ts`,
-`frontend/src/features/guardrails/{labels,rules,schemas,test-fixtures}.ts`,
-`components/{profile-editor,try-result,activity-panel,floor-panel}.tsx`,
-`components/rules-editor/{rules-editor,topics-editor,category-grid}.tsx`, `locales/en/{guardrails,errors}.json`;
-`backend/apps/portal_api/{api/views/embed.py,embed_static/frame.js}`; `infra/voice-agent/agent/{clients,services}.py`;
-üretilen `frontend/src/lib/{openapi.json,api-types.gen.ts}`; belgeler adımlarda.
+**Dosya listesi:** `backend/hisar_core/{gateway_errors,errors,permissions}.py`; `backend/modules/guard/contract/{types,token}.py`,
+`domain/{policy,floor,decision,report,redirect}.py` (`redirect.py` yeni), `services/{gateway,redirect_stage,checks,public_api,
+activity,floor,rules}.py` (`redirect_stage.py` yeni), `ports.py`, `adapters/{redis_redirect_memory,pg_floors}.py`
+(`redis_redirect_memory.py` yeni), `domain/wire.py`; `backend/migrations/versions/0116_kyr_guard_protection_off.py` (yeni);
+`backend/modules/platform/contract/records.py`; `backend/modules/studio/{contract/definition.py,services/checks.py,
+domain/template_rules.py,domain/template_update.py}`; `backend/modules/harness/domain/{assistant,caller}.py`;
+`backend/apps/guard_service/{api/gateway.py,dependencies.py}`; `backend/apps/portal_api/api/guard/{schemas,status,floor}.py`,
+portal studio şeması; `infra/litellm/config.{vllm,ollama}.yaml`; `backend/tests/test_litellm_config.py`;
+`frontend/src/lib/{api-client,errors}.ts`, `frontend/src/features/guardrails/{labels,rules,schemas,test-fixtures}.ts`,
+`components/{profile-editor,try-result,activity-panel,floor-panel,guard-profile-field}.tsx`,
+`components/rules-editor/{rules-editor,topics-editor,category-grid}.tsx`,
+`frontend/src/features/assistants/{wizard-values,schemas}.ts`, `components/wizard/step-behavior.tsx`,
+`locales/en/{guardrails,errors,assistants}.json`; `backend/apps/portal_api/{api/views/embed.py,embed_static/frame.js}`;
+`infra/voice-agent/agent/{clients,services}.py`; üretilen `frontend/src/lib/{openapi.json,api-types.gen.ts}`; belgeler
+adımlarda.
 
 ### Adımlar (adım başı commit)
 
-Sıra: 1 → 2 → 3 → 4 → 5 → 6 → 7. Sonra 8, 9, 10 (dosyalar ayrık, aynı aşamada paralel olabilir), en son 11.
+Sıra: 1 → 2 → 3 → 4 → **8** → 5 → 6 → 7 → 9 → 10. Sonra 11, 12, 13 (dosyalar ayrık, aynı aşamada paralel olabilir),
+sonra 14, en son 15 (danışma kaydı teslim kapısından önce). Göç başı: platform-engineer (adım 5, tek göç).
 Gerekçeler:
 - 1, 3'ten önce: yeni değerin ön yüz satırı kaynaktan önce gelir (ADR-098 ek 3).
-- 2, 6'dan önce: ayrıştırıcı, metni yayan guard'dan önce hazır olur.
-- 6, 7'den önce: guard `redirect` aşamasını tanımadan LiteLLM o aşamayı gönderirse çağrı kural katmanına düşer (`to_call`).
-- 5, 6'dan önce: ADR eki yürürlükte olmalı.
+- 2, 9'dan önce: ayrıştırıcı, metni yayan guard'dan önce hazır olur.
+- 6 (guard iddiayı okur), 7'den (harness yazar) önce: eski guard tanımadığı iddiayı yok sayar ve profili uygulardı.
+- 8, 5'ten önce: Ek 6 hem kapatmayı (adım 5–7) hem yönlendirmeyi (adım 9) yürürlüğe koyar; numara tablo düzeni için
+  korunur, yürütme sırası 4'ten hemen sonra.
+- 9, 10'dan önce: guard `redirect` aşamasını tanımadan LiteLLM o aşamayı gönderirse çağrı kural katmanına düşer.
 
 1. **frontend-engineer — bekleyen değer satırları.**
    - `features/guardrails/labels.ts`: `RULE_ACTION.redirect` "Yönlendir", `OUTCOME.redirected` / `would_redirect`.
@@ -454,124 +639,206 @@ Gerekçeler:
    - `hisar_core` değişti: hedefli `tests/core` + `git grep -ln content_blocked -- backend/tests` dosyaları (harness
      dahil, değişmeden geçmeli). Tam koşu teslim kapısından önce bir kez (TL 2026-11-25).
    - Onay: public-api-engineer (dış hata iletisi ve ayrıntı).
-3. **platform-engineer — koruma kuralları: değerler, biçim, karar.**
+3. **platform-engineer — koruma kuralları: değerler, biçim, birleşim, karar, sayım.**
    - `contract/types.py`: `RuleAction.REDIRECT`, `Outcome.REDIRECTED` / `WOULD_REDIRECT`, `Verdict.REDIRECT`,
      `Topic.instruction`, `Policy.refusal_output`, `CheckResult.redirect`.
-   - `domain/policy.py` (okuma, yazma, doğrulama: A), `domain/floor.py` (sıra, `refusal_for`), `domain/decision.py`,
-     `domain/report.py`, `domain/wire.py`, `services/checks.py`, `services/public_api.py`.
+   - `domain/policy.py` (okuma, yazma, doğrulama: A), `domain/floor.py` (sıra, taraf başına konu birleşimi,
+     `refusal_for`, `effective(…, enabled)` parametresi varsayılan `True`), `domain/decision.py`, `domain/report.py`
+     (`DETECTED`), `domain/wire.py`, `services/activity.py` (`COUNTED`), `services/checks.py`, `services/public_api.py`.
    - Üretilen dosyalar `npm run gen:api` ile aynı commit'te (`Bağlı dosya:` satırları). Commit'ten önce ön yüz
      `npx tsc -b --noEmit`, `npx vitest run src/i18n-keys.test.ts src/enum-maps.test.ts src/features/guardrails`
      yeşil olmalı.
-   - Test: birim `tests/modules/guard` (policy doğrulaması: çıktıda yönlendirme 422, talimatsız 422, tabanda 422,
-     kategoride okunurken düşer; floor sırası; decide: uygulanan / gözlenen / engel önceliği / `refusal_for`). API:
-     dış `/v1/guard/check` `action: redirect`, `refusal` tarafa göre (`tests/modules/guard` ilgili dosya).
-     Sözleşme: `tests/contracts/guard`.
-   - Belge: `docs/02-veri-modeli.md` guard_profiles biçimi. docs/03 portal profil biçimi (`:830-840`) adım 4'te.
-   - Onay: public-api-engineer (dış şemada yeni değerler).
+   - Test: birim `tests/modules/guard`:
+     - policy doğrulaması: çıktıda yönlendirme 422, talimatsız 422, tabanda 422, kategoride okunurken düşer;
+     - floor: sıra; taraf başına birleşim (taban çıktı-işaretle + profil girdi-yönlendir → iki konu, talimat profilden;
+       taban girdi-engelle + profil girdi-yönlendir → engelle; aynı eylem → tek konu); `enabled=False` → yalnızca taban;
+     - decide: uygulanan / gözlenen / engel önceliği / `refusal_for`;
+     - `COUNTED`: yönlendirme bulguları Etkinlik'e yazılır; `DETECTED`: `safe = false`, moderasyon `flagged = true`.
+   - API: dış `/v1/guard/check` `action: redirect`, `refusal` tarafa göre; `/v1/moderations` yönlendirme konusunda
+     `flagged`. Sözleşme: `tests/contracts/guard`.
+   - Belge: `docs/02-veri-modeli.md` guard_profiles biçimi.
+   - Onay: public-api-engineer (dış şemada yeni değerler, moderasyon davranışı).
 4. **platform-engineer — portal şeması.**
    - `apps/portal_api/api/guard/schemas.py`: `GuardTopicIO.instruction: str | None = None`,
      `GuardPolicyIO.refusal_output: str | None = None`, `GuardCheckOut.redirect: list[str] | None = None`. Varsayılan
      değersiz biçim: üretilen tipte `?:`. Daraltılmayacak, çünkü eski istemci ve eski profil satırı alanı taşımaz.
    - `npm run gen:api`; ön yüz kapıları adım 3'teki gibi.
    - Test (API): `tests/portal_api` guard profilleri: talimatlı konu kaydı / okuma, `refusal_output`, Dene `redirect`.
-   - Belge: docs/03 portal guard bölümü (`:830-840`).
-5. **yönetici — ADR-104 Ek 6 yürürlüğe girer.** Aşağıdaki taslak `docs/adr/README.md` ADR-104 altına aynen işlenir.
-   Ajan dışı yol: TL onaylı commit ve anayasa değişikliği incelemesi (§10). `Denetim:` istemez. Adım 6'dan önce.
-6. **platform-engineer — Koruma Servisi geçidi.**
-   - `services/gateway.py`: `Stage.REDIRECT`, girdi anlamının aşama seçimi, `structured_messages` kurma, bellek,
-     `BLOCK_REASON` metin eki, log yalnızca etiket.
+   - Belge: docs/03 portal guard bölümü.
+5. **platform-engineer (göç başı) — kurum anahtarı.**
+   - Göç `0116_kyr_guard_protection_off.py` (D); `adapters/pg_floors.py`, `ports.py`, `services/floor.py`
+     (`set_protection`), `services/rules.py` (`LoadedPolicy.disabled`), `services/gateway.py` (kapalıysa `NONE`,
+     metrik), `hisar_core/permissions.py` (`GUARDRAILS_FLOOR` açıklaması).
+   - Portal: `api/guard/floor.py` (`PUT /guard/protection`), `status.py` + `schemas.py` (`protection_off`);
+     `npm run gen:api` (bağlı dosya).
+   - TL K4 / K5: saklama maskesi, Dene ve dış API değişmez; adım bu dosyalara dokunmaz (`storage_masker.py`,
+     `checks.py`, `public_api.py`). Test: kapalı kurumda Dene ve dış `/v1/guard/check` sonuç döner, saklama maskesi
+     maskeler.
+   - Test:
+     - göç: `backend/tests/db` geri alınabilirlik (fikstür kendiliğinden), varsayılan `false`;
+     - servis: izinsiz 403, izinli kapatma ve açma, denetim kaydı (iki olay; değişmeyen istekte kayıt yok);
+     - geçit (API): kapalı kurumda engel kuralı, kişisel veri maskesi, taban engeli ve yargıç uygulanmaz, Etkinlik'e
+       yazılmaz, metrik `disabled`; açınca önbellek süresi sonunda koruma geri gelir (sahte saat);
+     - portal API: `PUT /guard/protection` 200 / 403, durumda `protection_off`.
+   - Belge: docs/02 (`guard_floors` sütunu), docs/03 portal guard bölümü, docs/05 geçit akışı (kapalı kurum).
+   - Danış: security.
+6. **platform-engineer — asistanda "Koruma kapalı" (tanım ve koruma servisi).**
+   - studio: `contract/definition.py` (`guard_enabled`), `services/checks.py`, `domain/template_rules.py`,
+     `domain/template_update.py`; portal studio şeması; `npm run gen:api` (bağlı dosya).
+   - guard: `contract/token.py` `GUARD_ENABLED_CLAIM = "enabled"` (+ `__init__` dışa aktarır), `services/gateway.py`
+     `selection` / `_selection` (dördüncü değer), `effective(…, enabled)`.
+   - Test: studio (`tests/modules/studio`: alan yazılır / okunur, varsayılan saklanmaz, kapalıyken profil 422, şablonda
+     422, şablon güncellemesi seçimi korur); guard API (`test_guard_service_gateway.py`: `enabled: false` → profilin
+     engel kuralı uygulanmaz, tabanın engel kuralı uygulanır; iddiasız → profil; başka kurumun belirteci → yok
+     sayılır).
+   - Belge: docs/05 madde 2 (iddia), docs/03 portal asistan tanımı.
+   - Danış: security.
+7. **agent-engineer — harness "Koruma kapalı" iddiasını yazar.**
+   - `domain/assistant.py` (`guard_enabled` → `GuardSelection.enabled`), `domain/caller.py` (`claims()`).
+   - Test (birim): harness caller / assistant testleri: kapalıda iddia `enabled: false`, açıkta iddia yok ya da `true`
+     (adım 6'daki okuma kuralıyla tutarlı); belirteç iddialarında doğru değer (`tests/modules/harness/test_guard_token.py`).
+   - Danış: security.
+8. **yönetici — ADR-104 Ek 6 yürürlüğe girer.** Aşağıdaki taslak `docs/adr/README.md` ADR-104 altına aynen işlenir
+   (Ek 5 KSD2'nin; KSD2 main'de olmalı). Ajan dışı yol: TL onaylı commit ve anayasa değişikliği incelemesi (§10).
+   `Denetim:` istemez. Adım 5'ten önce (yukarıdaki sıra).
+9. **platform-engineer — Koruma Servisi geçidi: yönlendirme.**
+   - `domain/redirect.py` (yeni, saf): talimat bloğu, ilk sistem satırına ekleme (dize / parça listesi / satır yok),
+     sistem ve metin özetleri.
+   - `services/redirect_stage.py` (yeni): aşama seçimi, yargı, `structured_messages`, bellek (kapsamlı anahtar), satırsız
+     istek, yargıç güvencesi.
+   - `services/gateway.py`: `Stage.REDIRECT`, aşamayı yönlendirme, `BLOCK_REASON` metin eki, log yalnızca etiket;
+     400 satırın altında.
    - `apps/guard_service/api/gateway.py`: `to_call` aşama, `to_response` `structured_messages`.
-   - `ports.py` `RedirectMemory`, `adapters/redis_redirect_memory.py`, `apps/guard_service/dependencies.py` bağlama.
+   - `ports.py` `RedirectMemory`, `adapters/redis_redirect_memory.py`; `apps/guard_service/dependencies.py` bağlama ve
+     yargıç anahtarı özetinin kaydı (`judge_keys` sarmalayıcısı).
    - `modules/platform/contract/records.py` `GUARD_JUDGE_OPT_OUT` (kendi yolu).
-   - Test (API, `tests/modules/guard/test_guard_service_gateway.py` + `gateway_support`). Durumlar:
+   - Test (birim `domain/redirect.py`; API `tests/modules/guard/test_guard_service_gateway.py` + `gateway_support`).
+     Durumlar:
      - yönlendirme konusu yok → `redirect` aşaması `NONE`, `semantic` bugünkü gibi;
-     - var + uygula → `redirect` aşaması yargılar, `INTERVENED` + `structured_messages`: satır sayısı aynı, yalnızca
-       ilk sistem satırının sonunda talimat bloğu (dize ve parça listesi içerik), kullanıcı metni aynen, `semantic`
-       `NONE`, Etkinlik `redirected` bir kez;
+     - var + uygula → `INTERVENED` + `structured_messages`: satır sayısı aynı, yalnızca ilk sistem satırının sonunda
+       talimat bloğu (dize ve parça listesi içerik), kullanıcı metni aynen, `semantic` `NONE`, Etkinlik `redirected`
+       bir kez;
      - sistem satırı yok (düz model) → başa tek sistem satırı;
      - `redirect` aşamasına gelen sistem metni yargılanmaz, sayılmaz, loglanmaz;
      - `judge` + araçla biten (ön arama) → talimat sistem satırında, araç satırları aynen;
-     - `skip` + bellek isabeti → talimat, yargı ve sayım yok; ıska → `NONE`;
+     - `skip` + aynı sistem iletisi + aynı son kullanıcı metni → bellek isabeti, talimat, yargı ve sayım yok;
+     - **`skip` + farklı sistem iletisi (yönlendirici `ROUTER_PROMPT` biçimi) + aynı son kullanıcı metni → ıska, `NONE`**;
+     - **sistem iletisiz özet biçimi → ıska**;
+     - **satırsız istek (`rows = None`) → engel uygulanır; yönlendirme konusunda `NONE`, "yönlendirildi" sayılmaz,
+       belleğe yazılmaz**;
+     - **yargıç anahtarı özetli istek → `redirect` aşaması hemen `NONE`, yargıç çağrılmaz**;
      - izle kipi → `NONE`, `would_redirect`;
      - engel + yönlendirme → engel;
      - ret metni → `Content blocked: GUARD_TOPIC (input): <metin>`, cevap engelinde `refusal_output` / `refusal`;
      - log kaydında metin yok (caplog);
      - başka kurumun belirteci → kurum varsayılanı (bugünkü kural).
      - Adaptör testi: Redis (testcontainers deseni varsa onunla, yoksa sahte port; desen test-engineer'ın).
-   - Belge: `docs/05-litellm-gateway.md` › Koruma Servisi geçit akışı (aşama, talimat, bellek, engel iletisi eki) ve
-     korumadan çıkış listesi satırı (KSD2 sonrası satır numarası uygulamada ölçülür).
+   - Belge: `docs/05-litellm-gateway.md` › Koruma Servisi geçit akışı (aşama, talimat, bellek kapsamı, yargıç
+     güvencesi, engel iletisi eki) ve korumadan çıkış listesi satırı (KSD2 sonrası satır numarası uygulamada ölçülür).
    - Danış: security (sistem iletisine ekleme, sistem iletisinin guard'a gitmesi, belirteç, yargıç döngüsü),
      ai-quality (talimat bloğu metni).
-7. **devops — model geçidi yapılandırması.**
-   - `infra/litellm/config.vllm.yaml`, `config.ollama.yaml`: `hisar-koruma-yonlendir` (B; `skip_system` kapalı,
-     `extra_headers` KSD2'nin iki adıyla). KSD2'nin "eski başlık adını kaldırma" işi bu koruyucuyu da kapsamalı:
-     teslim raporunda yöneticiye not.
-   - Belge: docs/05 koruyucu tablosu (KSD2 sonrası satırlar).
-   - Dağıtım notu (teslim raporu ve sürüm notu):
-     - sıra guard-service + platform → LiteLLM;
-     - yargıç anahtarlarının yeni korumadan çıkış listesiyle yeniden basıldığı doğrulanır (kısa ömürlü anahtar);
-     - **mevcut ret cümleleri:** dağıtımdan önce TL sunucuda dolu ret cümlesi olan profil sayısını alır, metin
-       okunmaz (`SELECT count(*) FROM guard_profiles WHERE policy->>'refusal' IS NOT NULL`, ops yetkisiyle). Sayı
-       TL'ye raporlanır. Sürüm notuna "Koruma profilindeki ret cümlesi artık sohbette, gömülü pencerede, sesli
-       asistanda ve dış sohbet API'sinde de gösterilir; gözden geçirin" satırı girer.
-   - Ölçüm yok.
-   - Test: yapılandırma testleri varsa (`git grep -n "config.vllm" -- backend/tests infra`) güncellenir. Canlı
-     deneme TL isteyince.
-8. **frontend-engineer — ekranlar.**
-   - `profile-editor.tsx` + `schemas.ts`: iki ret metni alanı.
-   - `rules-editor.tsx` / `topics-editor.tsx`: hedef prop'u; profilde Yönlendir seçeneği; Yönlendir'de talimat
-     alanı, taraf yalnızca "Kullanıcı mesajı" ve kilitli.
-   - `floor-panel.tsx`: tabanda Yönlendir yok.
-   - `activity-panel.tsx`: Yönlendirildi kutusu.
-   - `try-result.tsx`: yönlendirme sonucu ve talimat önizlemesi, tarafa göre ret metni.
-   - `lib/api-client.ts`: `ApiError` sunucu iletisini taşır. `lib/errors.ts`: kurum metni, C.
-   - `locales/en`.
-   - Test: `features/guardrails` (editör, Dene, Etkinlik), `src/lib/errors.test.ts` (kurum metni / işaretsiz ileti
-     gösterilmez / KSD metinleri değişmez), `src/lib/api-client` testi, `chat-conversation.test.tsx` (kurum metniyle
-     girdi engelinde tur yine düşer).
-   - Görsel doğrulama: tarayıcıda profil ekranı (Yönlendir + talimat), Etkinlik, sohbette kurum metinli engel. TR ve
-     EN ekran görüntüsü.
-9. **public-api-engineer — gömülü pencere ve dış belge.**
-   - `api/views/embed.py`: KSD2'nin `side` ayrıntısına ek olarak, yalnızca `{field: "message", issue: "tenant"}`
-     varken `message` ve bu ayrıntı. İşaretsiz hatada çerçeve KSD2'deki gibi kalır (iç metin yok, KSD2 B kararı).
-   - `embed_static/frame.js`: işaret varsa kurumun metni, yoksa KSD2'nin taraflı metinleri aynen. Danış:
-     platform-engineer.
-   - docs/03:
-     - `content_blocked` paragrafı (`:2466`): `message` kurum metni ve `details` işareti;
-     - düz model akış çerçevesi cümlesi (`:2183`);
-     - Koruma API'si (`:2062-2110`): `action` / `topics[].action` `redirect`, `refusal` tarafa göre;
-     - hata tablosu satırı (`:1529`);
-     - "Dış sözleşme değişiklikleri" satırı (ADR-099).
-   - Test: gömülü API testi (`tests/portal_api` embed): işaretli hata olayı. `frame.js` için var olan test deseni.
-10. **voice-engineer — ses ajanı.** `infra/voice-agent/agent/clients.py` (`HisarError` iletisi ve işareti), `services.py`
+10. **devops + test-engineer (aynı commit) — model geçidi yapılandırması ve testi.**
+    - devops: `infra/litellm/config.vllm.yaml`, `config.ollama.yaml`: `hisar-koruma-yonlendir` (B; `skip_system`
+      kapalı, `extra_headers` KSD2'nin iki adıyla). Belge: docs/05 koruyucu tablosu.
+    - test-engineer: `backend/tests/test_litellm_config.py` (bulgu 3). Beklentiler:
+      - üç koruyucu var (`GUARDS` kümesi üç ad);
+      - `hisar-koruma-yonlendir`: `mode: pre_call`, `default_on: true`, `additional_provider_specific_params.stage ==
+        "redirect"`, `skip_system_message_in_guardrail is False`, `extra_headers` KSD2'nin başlık adları,
+        `unreachable_fallback: fail_open`, `fail_on_error: false`;
+      - `hisar-koruma` ve `hisar-koruma-anlam`'da `skip_system_message_in_guardrail is True` kalır (KS değişmezi bu iki
+        koruyucu için sürer).
+    - Tek commit: test-engineer test değişikliğini yazar, devops yapılandırmayla birlikte commit'ler. Commit
+      iletisinde iki yol için sahip satırı (`test: test-engineer yazdı`). Ara commit'te kırmızı test yok.
+    - **Dağıtım sırası ve notu (teslim raporu, sürüm notu; bulgu 2):**
+      1. Göç (`make migrate`), sonra guard-service, platform (portal-api, agent-service, runs-worker) ve ön yüz.
+      2. **Yargıç anahtar önbelleği boşaltılır** (LiteLLM yapılandırmasından önce). guard-service'in Redis
+         kullanıcısıyla: `redis-cli --user <guard ACL kullanıcısı> --scan --pattern 'guard:chatkey:*' | xargs -r
+         redis-cli --user <guard ACL kullanıcısı> DEL`. Doğrulama:
+         `redis-cli … --scan --pattern 'guard:chatkey:*' | wc -l` → 0. Bir sonraki yargıç çağrısında yeni anahtar
+         basılır; LiteLLM'de anahtarın `metadata.opted_out_global_guardrails` listesinde `hisar-koruma-yonlendir` var
+         (litellm-admin `key/info` ile, anahtar adı değil takım üzerinden; komut devops'un `infra/Makefile`
+         hedeflerinde, ana anahtar ekrana basılmaz). Bu yapılamazsa LiteLLM adımı `CALL_KEY_TTL_S` (3600 sn) bekler.
+         Adım 9'daki yargıç güvencesi ikinci katmandır.
+      3. LiteLLM yapılandırması (`make up-app`).
+      4. **Mevcut ret cümleleri:** dağıtımdan önce TL sunucuda dolu ret cümlesi olan profil sayısını alır, metin okunmaz
+         (`SELECT count(*) FROM guard_profiles WHERE policy->>'refusal' IS NOT NULL`, ops yetkisiyle). Sayı TL'ye
+         raporlanır. Sürüm notu: "Koruma profilindeki ret cümlesi artık sohbette, gömülü pencerede, sesli asistanda ve
+         dış sohbet API'sinde de gösterilir; gözden geçirin."
+      5. **Geri alma notu:** eski kod saklanan `redirect` konusunu okurken düşürür (`policy.py::_rule_action`). Geri
+         alınmış sürümde profil yeniden kaydedilirse konu ve talimat kaybolur. Geri almada profiller kaydedilmez;
+         göç geri alınırsa `protection_off` düşer (kapalı kurum yeniden açık olur, denetim kaydında görünür).
+    - KSD2'nin "eski başlık adını kaldırma" işi bu koruyucuyu da kapsamalı: teslim raporunda yöneticiye not.
+    - Test: `uv run pytest -q tests/test_litellm_config.py`. Canlı deneme TL isteyince.
+11. **frontend-engineer — ekranlar.**
+    - KYR: `profile-editor.tsx` + `schemas.ts` (iki ret metni); `rules-editor.tsx` / `topics-editor.tsx` (hedef prop'u,
+      profilde Yönlendir, talimat alanı, taraf yalnızca "Kullanıcı mesajı" ve kilitli); `floor-panel.tsx` (tabanda
+      Yönlendir yok); `activity-panel.tsx` (Yönlendirildi kutusu); `try-result.tsx` (yönlendirme sonucu, talimat
+      önizlemesi, tarafa göre ret metni); `lib/api-client.ts` (`ApiError` sunucu iletisini taşır), `lib/errors.ts`
+      (kurum metni, C; KSD2 metinlerinin üstüne).
+    - Kapatma: Koruma sayfasında anahtar + `ConfirmDialog` (yalnızca `can(me, "platform.guardrails.floor")`), uyarı
+      şeridi (herkes); `guard-profile-field.tsx` "Koruma kapalı" seçeneği ve kurum kapalı uyarısı;
+      `features/assistants` (`wizard-values.ts`, `schemas.ts`, `step-behavior.tsx`) `guard_enabled`; asistan rozeti;
+      Etkinlik ve Dene uyarıları.
+    - `locales/en`.
+    - Test: `features/guardrails` (editör, Dene, Etkinlik, anahtar: izinli / izinsiz, onay diyaloğu, uyarı şeridi),
+      `features/assistants` (Koruma kapalı seçimi profil alanını boşaltır, gönderilen gövde), `src/lib/errors.test.ts`
+      (kurum metni / işaretsiz ileti gösterilmez / KSD-KSD2 metinleri değişmez), `src/lib/api-client` testi,
+      `chat-conversation.test.tsx` (kurum metniyle girdi engelinde tur yine düşer).
+    - Görsel doğrulama: profil ekranı (Yönlendir + talimat), Etkinlik, sohbette kurum metinli engel, kapatma anahtarı ve
+      uyarılar, asistanda "Koruma kapalı". TR ve EN ekran görüntüsü.
+12. **public-api-engineer — gömülü pencere ve dış belge.**
+    - `api/views/embed.py`: KSD2'nin `side` ayrıntısına ek olarak, yalnızca `{field: "message", issue: "tenant"}`
+      varken `message` ve bu ayrıntı. İşaretsiz hatada çerçeve KSD2'deki gibi kalır (iç metin yok, KSD2 B kararı).
+    - `embed_static/frame.js`: işaret varsa kurumun metni, yoksa KSD2'nin taraflı metinleri aynen. Danış:
+      platform-engineer.
+    - docs/03: `content_blocked` paragrafı (`message` kurum metni, `details` işareti); düz model akış çerçevesi cümlesi;
+      Koruma API'si (`action` / `topics[].action` `redirect`, `refusal` tarafa göre, `/v1/moderations` yönlendirme
+      konusunda `flagged: true`, kurum anahtarı kapalıyken de çalışır, TL K5); hata tablosu satırı; "Dış sözleşme
+      değişiklikleri" satırı (ADR-099); kurum anahtarı kapalıyken sohbet uçlarının denetimsiz geçtiği notu.
+    - Test (açıkça, öneri): `tests/portal_api` gömülü API testi: akışlı ve akışsız `content_blocked`, işaretli (çerçevede
+      `message` ve `{field: "message"}`) ve işaretsiz (çerçevede `message` yok, KSD2 biçimi). `frame.js` için otomatik
+      desen yok (KSD2 K2); sunulan `frame.js`'in kurum metni dalını içerdiği metin denetimi (`test_embed_api.py`
+      emsali).
+13. **voice-engineer — ses ajanı.** `infra/voice-agent/agent/clients.py` (`HisarError` iletisi ve işareti), `services.py`
     (kurum metnini okur). Test: `infra/voice-agent/tests/test_agent.py` (işaretli `content_blocked` → kurum metni;
     işaretsiz → bugünkü cümle). Kapı: voice-agent ruff + pytest.
-11. **agent-engineer — bileşim ve dış sözleşme testi.**
-    - `backend/tests/agent_service/test_guard_gateway_flow.py` (KSD adım 12 düzeni: gerçek `create_agent` +
-      `HisarMiddleware` + `GatewayChatModel` + `LiteLLMGateway`, `httpx.MockTransport` + `gateway_support.world()`).
-      KSD2 adım 13 sonrası dosyanın üstüne. `redirect` aşamasının öykünmesi LiteLLM birleştirme kuralının bu
-      planda kaynaktan okunan biçiminden türetilir (`skip_system` kapalı koruyucu, aynı sayıda satır → değişmeyen
-      satır özgün nesne), ikinci kopya kural yazılmaz. Durumlar:
+14. **agent-engineer — bileşim ve dış sözleşme testi.**
+    - `backend/tests/agent_service/test_guard_gateway_flow.py` (KSD2 adım 13 sonrası dosyanın üstüne; gerçek
+      `create_agent` + `HisarMiddleware` + `GatewayChatModel` + `LiteLLMGateway`, `httpx.MockTransport` +
+      `gateway_support.world()`). `redirect` aşamasının öykünmesi LiteLLM birleştirme kuralının bu planda kaynaktan
+      okunan biçiminden türetilir (`skip_system` kapalı koruyucu, aynı sayıda satır → değişmeyen satır özgün nesne),
+      ikinci kopya kural yazılmaz. Durumlar:
       - (a) yönlendirme → modele giden istekte talimat ilk sistem iletisinin sonunda, satır sayısı ve öteki satırlar
         aynen, soru metni aynen, konuşma ortasında sistem satırı yok;
       - (b) araç turu → son çağrıda da talimat;
+      - (b') **"her zaman ara" kipi: yönlendirici ve kaynak denetimi (`needs_documents`) çağrısında talimat yok,
+        yönlendirici cevabı ayrıştırılır, cevap sabit "bulunamadı"ya düşmez; özet çağrısında talimat yok**;
       - (c) kurum ret metni → `AppError.message` ve `details` işareti, akışta da;
-      - (d) yönlendirme konusu yok → istek bugünküyle aynı.
+      - (d) yönlendirme konusu yok → istek bugünküyle aynı;
+      - (e) **"Koruma kapalı" asistan → belirteçte `enabled: false`, profilin engel kuralı geçer, tabanınki engeller**;
+      - (f) **kurum anahtarı kapalı → istek değişmeden geçer, engel yok**.
     - `backend/tests/agent_service/api/test_chat_api.py`: dış uçta `message` ve `{field: "message", issue: "tenant"}`.
       Onay: public-api-engineer.
     - `tests/modules/harness/test_litellm_synthetic_block.py`: metinli akış engeli durumu.
     - Danış: platform-engineer (guard destek dosyası yalnızca okunur).
+15. **security — danışma kaydı (TL isteği: güvenlik danışması adımı).** Adım 5, 6, 7 ve 9'un commit'lerine danışma
+    satırı; ayrıca teslim kapısından önce bütünsel inceleme: kurum anahtarının izni ve denetim kaydı, "Koruma kapalı"
+    iddiasının yalnızca imzalı belirteçte okunduğu, sistem iletisinin guard'a gidip loglanmadığı, yargıç döngüsünün iki
+    katmanla kapandığı, kapalı kurumda takımsız çağrı ve korumadan çıkış kurallarının değişmediği. Kayıt yöneticice
+    `docs/denetim/<tarih>-kyr-guvenlik-danisma.md` (metni değiştirmeden). Bulgu (C) türüyse plan sürümü.
 
-**Bağlı dosya / istisna:** adım 3 ve 4'te `frontend/src/lib/{openapi.json,api-types.gen.ts}` (kapalı liste, sahip
-frontend-engineer, danışıldı). Başka istisna yok.
+**Bağlı dosya / istisna:** adım 3, 4, 5 ve 6'da `frontend/src/lib/{openapi.json,api-types.gen.ts}` (kapalı liste, sahip
+frontend-engineer, danışıldı). Adım 10'daki ortak commit iki sahibin kendi yollarıdır (istisna değil). Başka istisna yok.
 
 ### Anayasa / ADR etkisi
 
 - Anayasa: yok.
-- ADR-104 **Ek 6** taslağı (adım 5'te yürürlüğe girer; Ek 5 KSD2'nindir, KSD2 main'de olmadan işlenmez):
+- ADR-104 **Ek 6** taslağı (adım 8'de, adım 5'ten önce yürürlüğe girer; Ek 5 KSD2'nindir, KSD2 main'de olmadan işlenmez):
 
-  "**Ek 6 — Yönlendir eylemi ve kurumun ret metni (KYR, 2026-12-10; plan `docs/planlar/KYR.md`; TL kararları K1
-  "Profil başına iki metin (Önerilen)", K2 "Engel kutusunda (Önerilen)", K3 "Koruma servisinde (Önerilen)").**
+  "**Ek 6 — Yönlendir eylemi, kurumun ret metni ve korumayı kapatma (KYR, 2026-12-10; plan `docs/planlar/KYR.md`;
+  TL kararları K1 "Profil başına iki metin (Önerilen)", K2 "Engel kutusunda (Önerilen)", K3 "Koruma servisinde
+  (Önerilen)", kapatma "İkisi de (Önerilen)", K4 "Çalışmaya devam etsin (Önerilen)", K5 "Çalışmaya devam etsin
+  (Önerilen)").**
   1. Yasak konu eylemi `redirect` alabilir (yalnızca girdi tarafı, yalnızca profil; kategori ve taban almaz). Konu
      yakalanınca istek engellenmez. O isteğin ilk sistem iletisinin sonuna kurumun talimatı eklenir (sistem iletisi
      yoksa başa tek sistem iletisi). Kullanıcının metni ve öteki satırlar değişmez, konuşma ortasına satır konmaz.
@@ -580,12 +847,25 @@ frontend-engineer, danışıldı). Başka istisna yok.
      alanıyla (satır sayısı korunarak) yapılır. Profilde girdi yönlendirmesi varsa girdi anlamı bu aşamada, yoksa
      `hisar-koruma-anlam`'da (`during_call`) koşar. Tek yargı kuralı ve Ek 4 değişmez. Bu koruyucunun gördüğü sistem
      iletisi yargılanmaz, sayılmaz, loglanmaz. Koruyucu yargıç anahtarının korumadan çıkış listesindedir.
-  3. Verilen yönlendirme kararı, yargılanan metnin özetiyle Redis'te kısa ömürlü tutulur (metin yok). Aynı koşunun
-     araç turlarında talimat yeniden eklenir, yargı ve sayım yapılmaz.
+  3. Verilen yönlendirme kararı, yargılanan isteğin ilk sistem iletisinin ve son kullanıcı metninin özetiyle Redis'te
+     kısa ömürlü tutulur (metin yok, kullanıcı yok: karar metnin ve profilin işlevidir). Aynı sistem talimatını
+     taşıyan araç turlarında talimat yeniden eklenir, yargı ve sayım yapılmaz; yardımcı çağrılar (yönlendirici, kaynak
+     denetimi, özet, alt asistan) farklı sistem iletisiyle ıskalar. Ek 4 (a) ile ilişki: Ek 4 (a) "neyin
+     yargılanacağını" metin özetiyle tekilleştirmeyi reddetti; burada yargı seçimi (`judge` / `skip`) değişmez, bellek
+     yalnızca verilmiş kararı hatırlar, ıska güvenli yöndedir (talimat eklenmez) ve kapsam sistem iletisiyle
+     yargılanan isteğe bağlıdır. Yargıç anahtarlı istek bu aşamada hiç işlenmez (anahtar özeti kaydı).
   4. Profil iki ret metni taşır (`refusal`: mesaj, `refusal_output`: cevap; boşsa `refusal`). Engelde metin geçit
      engel iletisinin ekinde taşınır (`Content blocked: <ETİKET> (<taraf>): <metin>`). `content_blocked` hatasında
      `message` olur ve `{field: "message", issue: "tenant"}` ayrıntısıyla işaretlenir. LiteLLM uyarı logu ve hata
      izi bu kurum yapılandırma metnini içerir (kullanıcı içeriği değil, §4.3.6).
+  5. Korumayı kapatma. (a) Asistan tanımında "Koruma kapalı" (`guard_enabled: false`, imzalı belirteçte `enabled`
+     iddiası): profil kuralları uygulanmaz, kurum tabanı uygulanır. (b) Kurum anahtarı (`guard_floors.protection_off`,
+     izin `platform.guardrails.floor`, denetim kaydı `guard.protection_disabled` / `guard.protection_enabled`):
+     açıkken geçitteki bütün aşamalar hiçbir şey uygulamaz ve saymaz; taban, kişisel veri maskesi ve yargıç dahil.
+     Saklama maskesi, dış koruma API'si ve Dene anahtardan etkilenmez (TL K4, K5). KS T4 ("taban hiçbir profilde
+     gevşetilemez") profil ve asistan için aynen geçerlidir; kurum sahibinin bütün korumayı bilerek kapatması T4'ün
+     istisnası olarak TL kararıyla (2026-12-10, "korumayı istersem komple kapatabilmeliyim") kabul edildi. Takımsız
+     çağrı kuralı ve yargıç anahtarının korumadan çıkışı değişmez.
 
   Gerekçe: TL isteği "Asistan cevap versin ama talimatla biz cevabı yazalım". Sektör emsalleri: Bedrock Guardrails
   engel iletisi, NeMo Guardrails konuşma kuralları. Geçitte LiteLLM'in kendi yeteneği kullanıldığı için bütün kanallar
@@ -600,6 +880,13 @@ frontend-engineer, danışıldı). Başka istisna yok.
     iletisini reddedebilir, yönlendirme konusu olan profilde istek hata alırdı;
   - kullanıcı rolünde ön satır: model kullanıcının sözü sayar, cevaba sızar (KSD2 bulgusu);
   - şablon denemesini ön koşul yapıp konuşma ortası satır: model değişince yeniden kırılır;
+  - araç turunda her çağrıda yeniden yargı (bellek yerine): her araç turunda yargıç maliyeti ve gecikmesi;
+  - belleği yalnızca metin özetiyle tutmak: yardımcı çağrılara (yönlendirici, kaynak denetimi) talimat sızar, "her
+    zaman ara" kipinde kaynak koruması yönlendirilen cevabın yerine sabit cevap koyabilir;
+  - kurum anahtarını taban kurallarının içinde (`rules` jsonb) tutmak: kural biçimine karışır; platform kurum ayarında
+    tutmak: guard kendi tablosunu okumaz olur;
+  - "Koruma kapalı"yı `guard_profile` özel değeriyle taşımak: profil kimliği alanı dallanır;
+  - kapatma için ayrı izin: tabanı düzenleyen zaten bütün kuralları boşaltabiliyor, aynı güven düzeyi;
   - ret metnini agent-service'in koruma servisinden sorması: ek uç, düz model ve toplu analiz yolu ayrı iş;
   - konu başına ret metni: emsalsiz, ekran ağırlaşır (TL K1).
 
@@ -608,41 +895,76 @@ frontend-engineer, danışıldı). Başka istisna yok.
     izle kipinde tutulur ve talimatın yeri ölçümle yeniden değerlendirilir (yeni plan);
   - yönlendirme konusu olan profillerde gecikme kabul edilemezse yönlendirme izle kipinde tutulur;
   - kurum metninin LiteLLM loguna düşmesi kabul edilemezse metin agent-service'te koruma servisinden okunur
-    (reddedilen seçenek)."
+    (reddedilen seçenek);
+  - kurum anahtarının kötüye kullanımı ya da unutulup açık kalması görülürse süreli kapatma ve operatör uyarısı ayrı
+    planla eklenir (kapsam dışı bırakıldı)."
 
 ### Doğrulama
 
 - Backend (`backend-gates`): adım başı hedefli `uv run pytest -q tests/modules/guard tests/contracts/guard
   tests/test_architecture.py tests/test_modules.py` + adımın tüketici testleri (`tests/core`, `tests/portal_api`
-  guard, `tests/agent_service`, `tests/modules/harness` engel testleri, `tests/modules/platform/test_litellm_admin.py`).
+  guard, `tests/agent_service`, `tests/modules/harness` engel testleri, `tests/modules/platform/test_litellm_admin.py`,
+  `tests/modules/studio` ve `tests/contracts/studio` (adım 6), `tests/test_litellm_config.py` (adım 10), göç
+  adımında `tests/db`).
   ruff `backend` ve `../evals ../infra`. Teslim kapısından önce bir kez tam takım (adım 2 `hisar_core`).
 - Ses ajanı: `cd infra/voice-agent && uv run --frozen ruff check . && uv run --frozen pytest -q`.
 - Ön yüz (`frontend-gates`): `npm run gen:types` + `git diff --exit-code`, `npx tsc -b --noEmit`, `npm run lint`,
   `npx prettier --check src e2e`, hedefli vitest, sonda `npx vitest run`.
-- Görsel: adım 8 (TR / EN ekran görüntüsü).
-- Kayıt: her commit'ten önce `python3 .github/scripts/tl_approval.py origin/main HEAD` tek başına; göç yok.
-- Teslim kapısı: auditor, aşama sonunda. Sunucuda TL kontrolü (kabul 6). Ölçüm (talimata uyma, yanlış yakalama)
+- Görsel: adım 11 (TR / EN ekran görüntüsü).
+- Kayıt: her commit'ten önce `python3 .github/scripts/tl_approval.py origin/main HEAD` tek başına. Göç adımında
+  `cd backend && uv run alembic heads` tek baş.
+- Güvenlik danışma kaydı (adım 15) teslim kapısından önce. Teslim kapısı: auditor, aşama sonunda. Sunucuda TL
+  kontrolü (kabul 9). Ölçüm (talimata uyma, yanlış yakalama)
   sunucuda TL'nin kararıyla.
 
 ### İzleme
 
 | İstek | Madde |
 |---|---|
-| "işaretle ve engelle'ye ek olarak … bir mantık" | Tasarım A (`RuleAction.redirect`), adım 1, 3, 8 |
-| "Asistan cevap versin ama talimatla biz cevabı yazalım" | Tasarım B (engellenmez, sistem talimatı), kabul 1, adım 6, 11 |
+| "işaretle ve engelle'ye ek olarak … bir mantık" | Tasarım A (`RuleAction.redirect`), adım 1, 3, 11 |
+| "Asistan cevap versin ama talimatla biz cevabı yazalım" | Tasarım B (engellenmez, sistem talimatı), kabul 1, adım 9, 14 |
 | "başkan demesin ama size bu şekilde hitap edemiyorum desin" | Sayfa 1 örnek konu / talimat, talimat yer tutucusu (B türü metin), kabul 1 |
-| "bir çok böyle senaryo … süreci yönetme açısından" | Konu başına talimat, Etkinlik "Yönlendirildi", Dene önizlemesi (adım 8) |
+| "bir çok böyle senaryo … süreci yönetme açısından" | Konu başına talimat, Etkinlik "Yönlendirildi", Dene önizlemesi (adım 11) |
 | "sektör standarını uygulayalım" | Hazır çözüm notu satır 1–2 (Bedrock, NeMo, Azure, Model Armor), K1 |
+| "korumayı istersem komple kapatabilmeliyim … Komple pasife de çekilebilmeli" | Tasarım D, kabul 6–8, adım 5, 6, 7, 11, 14 (e, f), 15; Ek 6 madde 5; K4, K5 |
+| TL kararı "İkisi de": asistan "Koruma kapalı" + kurum anahtarı; denetim kaydı; uyarı | Tasarım D, yeni B türü metinler, adım 5 (denetim kaydı), 11 (uyarılar) |
+| TL kararı "KYR'ye ekle" | Bu sürüm; Durum satırı |
+| Yönetici: asistan kapalıda taban çalışır, kurum kapalıda hiçbir şey | Tasarım D, kabul 6, 7 |
+| Yönetici: kurum anahtarının saklanması (göç), geçit davranışı, sayım | Hazır çözüm notu › Kurum anahtarının saklanması, Tasarım D, adım 5 |
+| Yönetici: dış `/v1/guard/check`, `/v1/moderations` davranışı | K5, Tasarım D, adım 12 |
+| Yönetici: kim kapatabilir (izin kataloğu) | Hazır çözüm notu › Kim kapatabilir, kabul 8, adım 5 |
+| Yönetici: KS T4 ilişkisi, ADR-104 Ek 6 | Sayfa 1 › KS kararıyla ilişki, Ek 6 madde 5 |
+| Yönetici: güvenlik danışması adımı | Adım 15; danışma satırları adım 5, 6, 7, 9 |
 | Yönetici 1: kurala özel ret metni, girdi / çıktı ayrı, boşsa KSD metni | Tasarım A `refusal` / `refusal_output`, C, kabul 4, K1, K2 |
-| Yönetici 1: sohbet yoluna taşıma (portal, gömülü, dış /v1) | Tasarım C, adım 2, 6, 8, 9, 10, 11 |
+| Yönetici 1: sohbet yoluna taşıma (portal, gömülü, dış /v1) | Tasarım C, adım 2, 9, 11, 12, 13, 14 |
 | Yönetici 2: Yönlendir yalnızca kullanıcı mesajında, sistem talimatı, Etkinlik "Yönlendirildi" | Tasarım A doğrulaması, B, kabul 1, 3, 5 |
-| Yönetici 2: LiteLLM yanıtı isteği değiştirebiliyor mu, harness mı ekler, gecikme | Bugün › LiteLLM kaynağı, Hazır çözüm notu satır 3–5, Tasarım B "Gecikme", K3 |
-| Yönetici 2: ses kanalı ve dış API davranışı | Tasarım B "Kanallar", C (ses, dış API), adım 9, 10 |
-| Yönetici (sürüm 2) 1: KSD2 önce birleşir, Ek 6, KSD2 sonrası adlar, `frame.js` / `errors.ts` KSD2 üstüne | Durum › Ön koşul, Bugün › KSD2 değişiklikleri, adım 7, 8, 9, 11, Anayasa / ADR etkisi |
-| Yönetici (sürüm 2) 2: konuşma ortası sistem satırı riski, seçenekler (a) / (b) / (c) | Hazır çözüm notu › Talimatın yeri (sürüm 2), Tasarım B, ADR Ek 6 reddedilenler, Açık riskler |
-| Yönetici (sürüm 2) 3: mevcut ret cümleleri dağıtım notu ve TL bilgisi | Sayfa 1 › TL'ye bilgi, adım 7 dağıtım notu, Etki haritası satırı |
+| Yönetici 2: LiteLLM yanıtı isteği değiştirebiliyor mu, harness mı ekler, gecikme | Bugün › LiteLLM kaynağı, Hazır çözüm notu, Tasarım B "Gecikme", K3 |
+| Yönetici 2: ses kanalı ve dış API davranışı | Tasarım B "Kanallar", C (ses, dış API), adım 12, 13 |
+| Yönetici (sürüm 2) 1: KSD2 önce birleşir, Ek 6, KSD2 sonrası adlar, `frame.js` / `errors.ts` KSD2 üstüne | Durum › Ön koşul, Bugün › KSD2 değişiklikleri, adım 10, 11, 12, 14, Anayasa / ADR etkisi |
+| Yönetici (sürüm 2) 2: konuşma ortası sistem satırı riski | Hazır çözüm notu › Talimatın yeri (sürüm 2), Tasarım B, Ek 6 reddedilenler, Açık riskler |
+| Yönetici (sürüm 2) 3: mevcut ret cümleleri dağıtım notu ve TL bilgisi | Sayfa 1 › TL'ye bilgi, adım 10 dağıtım notu 4, Etki haritası satırı |
 | TL kararları K1–K3, metinler (2026-12-10) | TL kararları tablosu, onay satırı, Değerlendirilip seçilmeyen |
-| Profil şeması değişirse göç ve geri uyum | Hazır çözüm notu son paragraf (göç yok, jsonb isteğe bağlı anahtar), adım 4 alan biçimi |
+| Profil şeması değişirse göç ve geri uyum | Hazır çözüm notu son paragraf (profil biçimi göçsüz; kurum anahtarı göçlü, geriye uyumlu), adım 4, 5 |
+
+### Şart → madde (sürüm 2 kaydı)
+
+Kayıt: `docs/denetim/2026-12-10-kyr-tasarim.md` (sürüm 2 @ 5a94e917, ŞARTLI UYGUN).
+
+| Şart / öneri | Karşılayan madde |
+|---|---|
+| Bulgu 1 — araç turu belleği yardımcı çağrılara talimat ekliyor | Hazır çözüm notu › Belleğin kapsamı (ölçüt: ilk sistem iletisinin özeti), Tasarım B › Araç turunda bellek › Kapsam, adım 9 testleri (yönlendirici biçimi, özet biçimi ıska), adım 14 (b'), kabul 2 |
+| Bulgu 2 — dağıtımda yargıç anahtar önbelleği | Adım 10 › Dağıtım sırası 2 (komut, doğrulama, `CALL_KEY_TTL_S` yedeği); öneri: Tasarım B › Yargıç güvencesi, adım 9 testi, Hazır çözüm notu satırı |
+| Bulgu 3 — `test_litellm_config.py` | Adım 10 (test-engineer, aynı commit, beklentiler), Etki haritası satırı |
+| Bulgu 4 — taban + profil konu birleşimi | Tasarım A (taraf başına birleşim, örnekler), adım 3 birim testleri, kabul 5, Etki haritası `floor._topics` satırı |
+| Bulgu 5 — `gateway.py` ≤ 400 | Tasarım B › Dosya yeri (`domain/redirect.py`, `services/redirect_stage.py`), adım 9, Etki haritası satırı |
+| Bulgu 6 — Ek 6'da Ek 4 (a) ilişkisi, reddedilen "her çağrıda yeniden yargı" | Ek 6 madde 3, Reddedilenler |
+| Bulgu 7 — `COUNTED`, `DETECTED`, `/v1/moderations` | Tasarım A › Sayım kümeleri, adım 3 (testler), adım 12 (belge), Etki haritası `Outcome` satırı |
+| Bulgu 8 — KSD2 ön koşulu sürüm 4 @ dd729a95, UYGUN kayıt | Durum › Ön koşul |
+| Bulgu 9 — satırsız istek | Tasarım B › Satırsız istek, adım 9 testi |
+| Öneri — yargıç ikinci güvencesi | Tasarım B › Yargıç güvencesi, Ek 6 madde 3 son cümle |
+| Öneri — `frame.js` gömülü API testi | Adım 12 › Test |
+| Öneri — bellek anahtarında kullanıcı yok | Tasarım B › Araç turunda bellek, Ek 6 madde 3 |
+| Öneri — geri alma notu | Adım 10 › Dağıtım sırası 5 |
 
 ### Açık riskler (doğrulanmadı)
 
@@ -662,12 +984,27 @@ frontend-engineer, danışıldı). Başka istisna yok.
   sıradan bağımsız, canlı denenmedi.
 - Dağıtım arasında eski yargıç anahtarı yeni koruyucudan çıkmamışsa yargıç çağrısı yönlendirme aşamasına gider.
   Yargıç isteği belirteçsiz ve kullanıcıyla biter, yönlendirme konusu olan profilde yargıç kendini yargılar.
-  Dağıtım sırası (adım 7) ve kısa ömürlü anahtar bunu kapatır. Canlı denenmedi.
+  Dağıtım sırası ve önbellek boşaltması (adım 10) ile yargıç anahtarı özeti güvencesi (adım 9) bunu kapatır. Canlı
+  denenmedi.
 - KSD2'nin son hâli (teslimde değişebilecek satırlar) uygulama başında main'de yeniden ölçülür. Ad ya da dosya
   farkı (A) uygulama kararıdır. Tasarım farkı çıkarsa (C) yeni sürüm.
 - Yönlendirme konusunu yakalayan yargıcın doğruluğu ve modelin talimata uyması ölçülmedi.
+- Kurum anahtarı kapalıyken kurumun bütün model trafiği maskesiz ve denetimsiz geçer. Unutulup açık kalabilir; süreli
+  kapatma ve operatör konsolu kapsam dışı. Uyarı şeridi, denetim kaydı ve `disabled` metriği görünürlüğü sağlar.
+- "Koruma kapalı" asistan seçimi profil silme sayımını etkilemez (`guard_profile` boş). Asistan yeniden açılınca profil
+  seçimi kurum varsayılanına döner; önceki profil hatırlanmaz (ön yüz bunu açıkça gösterir).
+- Bellek kapsamı ana ajanın sistem talimatının koşu boyunca sabit olmasına dayanır. Ortam bölümündeki tarih gece
+  yarısı değişirse o anda süren turda araç turları ıskalar, talimat düşer (güvenli yön).
+- Yargıç anahtarı önbelleğini boşaltma komutu sunucuda TL / devops tarafından koşulur; komut biçimi (`redis-cli`
+  ACL kullanıcısı) uygulamada `infra/Makefile` hedefiyle sabitlenir.
 
 ### Sürüm geçmişi
+
+- Sürüm 3 (2026-12-10): sürüm 2 kaydının (`docs/denetim/2026-12-10-kyr-tasarim.md`, ŞARTLI UYGUN) dokuz bulgusu ve
+  dört önerisi işlendi (§ "Şart → madde"). TL isteği 2 (korumayı kapatma; "İkisi de (Önerilen)", "KYR'ye ekle
+  (Önerilen)") eklendi: Tasarım D, adım 5–7 ve 15, göç, yeni B türü metinler, K4 / K5 (TL: ikisi de "Çalışmaya devam etsin (Önerilen)"), TL onayı "Onaylı, denetmene gönder
+  (Önerilen)". Adımlar yeniden
+  numaralandı (eski 5 → 8, 6 → 9, 7 → 10, 8 → 11, 9 → 12, 10 → 13, 11 → 14). Ön koşul KSD2 sürüm 4 @ dd729a95.
 
 - Sürüm 2 (2026-12-10): TL kararları (K1–K3, metinler) ve onay satırı işlendi. Üç değişiklik:
   - taban KSD2 sonrası (ön koşul "KSD2 main'de", ADR eki Ek 6, başlık adları, `frame.js` / `errors.ts` KSD2 metinlerinin
