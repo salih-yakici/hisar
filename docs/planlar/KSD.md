@@ -1,7 +1,9 @@
 # KSD — Koruma Servisi düzeltmesi: talimat saldırısı yargıcı kullanıcının mesajını görsün, engel iletisi nedenini söylesin
 
-**Durum: sürüm 1 (2026-12-10). TL kararları verildi (K1, K2, K3, metinler; § "TL kararları"); denetmen tasarım kapısı
-bekliyor.** Sürüm geçmişi sonda.
+**Durum: sürüm 2 (2026-12-10). Sürüm 1 @ 2b58105d ŞARTLI UYGUN (`docs/denetim/2026-12-10-ksd-tasarim.md`); iki şart
+(§ "Şart → madde (sürüm 1 kaydı)") ve iki teslim notu işlendi; denetmen tasarım kapısı (2. tur) bekliyor. TL kararları
+değişmedi (§ "TL kararları"); kapsam aynı (yönetici kararı: davranışsız plan metni tamamlaması, TL'ye teslimde
+raporlanır).** Sürüm geçmişi sonda.
 
 TL onayı: 2026-12-10 — "Son mesajın önüne (Önerilen)" · "Bu planda kapat (Önerilen)" · "Mesajın içinde 'Neden: …'
 (Önerilen)" · "Uygun (Önerilen)"
@@ -73,8 +75,8 @@ Bundan sonraki metin değişikliği B türü tek sorudur.
 2. Talimat saldırısı içeren mesaj engellenir. İleti "Mesajın güvenlik kurallarına takıldı … Neden: Talimat saldırısı"
    der. Cevap engelinde ileti cevabın takıldığını söyler. TR ve EN; hiçbir `GUARD_*` kodu ham görünmez.
 3. Kayıtsız sohbette engellenen mesaj geçmişten düşer, metin kutuya döner. Sonraki temiz mesaj cevaplanır.
-4. (K2) Ön aramalı asistanda kullanıcının mesajı bir kez yargılanır. Araç turu, özet ve yönlendirme çağrısı
-   yargılanmaz.
+4. (K2) Ön aramalı asistanda kullanıcının mesajı bir kez yargılanır (yeniden denemesiz turda; yeniden deneme ve yedek
+   model girdiyi yeniden yargılar). Araç turu, özet ve yönlendirme çağrısı yargılanmaz.
 5. Kapılar yeşil. Sunucuda TL "nasılsın" ile dener (ölçüm değil, kontrol).
 
 **Adım → sahip:**
@@ -89,7 +91,8 @@ Bundan sonraki metin değişikliği B türü tek sorudur.
 | 6 | frontend-engineer | Engel iletisi: taraf ve neden, TR / EN |
 | 7 | frontend-engineer | Kayıtsız sohbette engellenen mesaj geçmişten düşer |
 | 8 | platform-engineer | Koruma servisi engelin tarafını bildirir |
-| 9 | public-api-engineer | Dış API belgesi: hata ayrıntısında taraf |
+| 8b | agent-engineer | Dış API sözleşme testi: hata ayrıntısında taraf |
+| 9 | public-api-engineer | Dış API belgesi: hata ayrıntısında ve akış hatası çerçevesinde taraf |
 | 9a | yönetici (TL onaylı commit) | (K2) ADR-104 eki yürürlüğe girer |
 | 10 | platform-engineer | (K2) Koruma, belirteçteki "yargıla / yargılama" bilgisini okur |
 | 11 | agent-engineer | (K2) Asistan bu bilgiyi yalnızca yeni mesajın ilk çağrısında "yargıla" yazar |
@@ -196,7 +199,7 @@ Yeni bağımlılık yok. Göç yok. Kısıt anahtarı yok.
 
 ### Etki haritası (§10)
 
-Arama: `git grep -n "block_error\|guardrail_block\|_MESSAGE_LABEL\|_SYNTHETIC\|BLOCK_REASON\|Content blocked" -- backend evals frontend/src`,
+Arama (sürüm 2 eki: `git grep -n "Şu an" -- backend/tests evals`): `git grep -n "block_error\|guardrail_block\|_MESSAGE_LABEL\|_SYNTHETIC\|BLOCK_REASON\|Content blocked" -- backend evals frontend/src`,
 `git grep -n "time_note\|HINT_NOTE\|Sistem notu\|saat notu" -- backend evals docs`,
 `git grep -n "guardRuleLabel\|GUARD_RULES\|content_blocked" -- frontend/src backend/apps/portal_api/embed_static`,
 `git grep -n "CATEGORY\b" -- frontend/src`, `git grep -n "def claims\|selection(" -- backend`.
@@ -207,8 +210,9 @@ Arama: `git grep -n "block_error\|guardrail_block\|_MESSAGE_LABEL\|_SYNTHETIC\|B
 | `gateway_errors._MESSAGE_LABEL`, `guardrail_block` | biçim genişler (isteğe bağlı taraf eki) | yalnızca aynı dosya + `tests/core/test_gateway_errors.py` (1) |
 | `harness/adapters/litellm.py::_SYNTHETIC` | biçim genişler | yalnızca aynı dosya + iki test (2) |
 | `content_blocked` hata ayrıntısı | davranış: `{"field": "side", "issue": "input"\|"output"}` eklenir (dış yüzey) | dış uçlar (`/v1/chat/completions`, Agent Protocol, `/v1/runs`, `/v1/audio/*`, toplu analiz, inference): docs/03 (adım 9, public-api-engineer onayı adım 1, 2, 8'de); `frontend/src/lib/errors.ts` (6); `agent_client._mapped`, `hisar_core.errors._relayed_details`: değişmez, çünkü {field, issue}'yu aynen aktarıyor, `side` / `input` desene uyuyor; gömülü pencere `embed_static/frame.js:28,46`: değişmez, çünkü yalnızca kodu okuyor |
-| guard `BLOCK_REASON` | davranış: `"Content blocked: {label} ({side})"` | ayrıştırıcılar adım 1 ve 2'de **önce** hazır; `tests/modules/guard/test_guard_service_gateway.py`, `test_guard_service_internal.py` (8); `tests/agent_service/api/test_chat_api.py`: değişmez, çünkü taraf ekli iletiyi değil sahte LiteLLM iletisini kullanıyor (uygulamada yeniden ölçülür); docs/05 geçit akışı (8) |
-| `HisarMiddleware` saat notu / ipucu yeri | davranış (model isteği) | `tests/modules/harness/test_harness.py:140,199-215` (3); `prompt.py::time_note` belge dizesi (3); docs/07:60 (3); `evals/team_eval.py:124-130 request_question` ("saat notu sonraki iletidir") + `backend/tests/test_team_eval.py:184-191` → ai-quality (4); `token_budget.compact_tool_results` / `BudgetEdit` "son tur": değişmez, çünkü son `AIMessage`'tan sonraki ileti kümesi aynı; `tool_results.this_run`, `SummarizationMiddleware`: değişmez, çünkü durumu okuyorlar, not yalnızca istekte; `evals/patterns/run_eval.py:54 LEAKED_HINT`: değişmez (cevap metnine bakar) |
+| guard `BLOCK_REASON` | davranış: `"Content blocked: {label} ({side})"` | ayrıştırıcılar adım 1 ve 2'de **önce** hazır; `tests/modules/guard/test_guard_service_gateway.py`, `test_guard_service_internal.py` (8); dış API sözleşme testi `tests/agent_service/api/test_chat_api.py:254-267` (`test_guardrail_block_is_content_blocked`): taraf ekli LiteLLM iletisiyle `side` ayrıntısını dış uçta doğrulayan durum eklenir → agent-engineer, adım 8'in ardından adım 8b, public-api-engineer onayı (teslim notu b); docs/05 geçit akışı (8) |
+| düz model akış hatası çerçevesi `message` (dış yüzey, docs/03:2182-2185 S2) | davranış: `Content blocked: <ETİKET> (<input\|output>)`, `Content blocked` öneki değişmez; `harness/adapters/litellm.py::_relay_checked` / `_relay` akış ortası `error` çerçevesini aynen geçirir (`:103-153`) | docs/03:2184 cümlesi ve "Dış sözleşme değişiklikleri" satırı → public-api-engineer (9); adım 8'in public-api-engineer onayı bu yüzeyi kapsar; `_relay_checked`: değişmez, çünkü çerçeveyi ayrıştırmadan aktarıyor |
+| `HisarMiddleware` saat notu / ipucu yeri | davranış (model isteği) | `tests/modules/harness/test_harness.py:140,199-215` (3); `backend/tests/test_eval_patterns.py:272` (`"Şu an:" in …["messages"][-1]`; sahibi test-engineer) → adım 3, `Yönetici kararı:` kaydıyla (teslim notu a); `prompt.py::time_note` belge dizesi (3); docs/07:60 (3); `evals/team_eval.py:124-130 request_question` ("saat notu sonraki iletidir") + `backend/tests/test_team_eval.py:184-191` → ai-quality (4); `token_budget.compact_tool_results` / `BudgetEdit` "son tur": değişmez, çünkü son `AIMessage`'tan sonraki ileti kümesi aynı; `tool_results.this_run`, `SummarizationMiddleware`: değişmez, çünkü durumu okuyorlar, not yalnızca istekte; `evals/patterns/run_eval.py:54 LEAKED_HINT`: değişmez (cevap metnine bakar) |
 | `features/guardrails/labels.ts::CATEGORY` | taşınır → `frontend/src/lib/guard-categories.ts` | `features/guardrails/labels.ts::findingName`, `components/guard-profile-field.tsx:16`, `components/rules-editor/category-grid.tsx:5` (5) |
 | `lib/errors.ts::guardRuleLabel` | davranış: kategori ve konu etiketleri okunur adla | `components/shared/assistant-health-panel.tsx:71,209` + `assistant-health.test.tsx`, `features/analytics/components/run-timeline.test.tsx` (6, hedefli test) |
 | `lib/errors.ts` `content_blocked` metinleri | davranış + metin | `frontend/src/lib/errors.test.ts:57-71,101-106`; `locales/en/errors.json:87,117,190` (6) |
@@ -272,7 +276,9 @@ görünüm (sunucu zaten yazmıyor).
   `request.override(model_settings={…, GUARD_INPUT: "judge"})` verir. `GatewayChatModel` bu ayarı kendi
   çağıranının `guard`'ına uygular (`dataclasses.replace`), gövdeye yazmaz. Yönlendirme, özet ve AKK çağrıları ayarı
   taşımaz → `skip`. Alt asistanın ilk turu kendi ara katmanıyla `judge`.
-- Sonuç: kullanıcı mesajı yeni girdide bir kez yargılanır (Etkinlik sayımı da bir kez). Yönlendirme çağrısının
+- Sonuç: kullanıcı mesajı yeni girdide bir kez yargılanır (Etkinlik sayımı da bir kez). Sınır: `judge` ilk turun
+  bütün denemelerinde geçtiği için yeniden deneme ya da yedek model çağrısında girdi yeniden yargılanır ve sayılır
+  (bugün de böyle); "bir kez" yeniden denemesiz turu anlatır. Yönlendirme çağrısının
   yuttuğu engel artık ana çağrıda uygulanır. Özet çağrısındaki talimat metni yargılanmaz.
 - Güvenlik: iddia kasada imzalı (`guard-agent` / `guard-runs`). Müşteri başlığı yok sayılır (ADR-104 madde 9,
   değişmez). Harness hatası `skip`'e düşerse girdi anlamı açık-hata olur: bileşim testi (adım 12) bunu yakalar.
@@ -329,8 +335,10 @@ aynı aşamada paralel olabilir (dosyalar ayrık). 10 (guard iddiayı okur) 11'd
 3. **agent-engineer — notun yeri (A).** `services/harness.py` (not ve ipucu son `HumanMessage`'ın önüne),
    `domain/prompt.py::time_note` belge dizesi. Test (birim): `tests/modules/harness/test_harness.py`. Var olan
    `test_time_note_goes_last_each_call_and_stays_out_of_state` yeni düzene çevrilir (kullanıcı turu ve araç turunda
-   not sorudan hemen önce, durumda yok). İpucu testi (`:140`) ipucunun sorudan önce olduğunu doğrular. Belge:
-   `docs/07-ajan-katmani.md:60`.
+   not sorudan hemen önce, durumda yok). İpucu testi (`:140`) ipucunun sorudan önce olduğunu doğrular. Tüketici
+   testi `backend/tests/test_eval_patterns.py:272` (sahibi test-engineer) beklentisi yeni düzene çevrilir (not
+   sorudan hemen önce); başka sahipli olduğu için `docs/denetim/<tarih>-yonetici-karar-ksd-eval-patterns.md` ve
+   iletide `Yönetici kararı:` (ADR-102 madde 2 A; teslim notu a). Belge: `docs/07-ajan-katmani.md:60`.
 4. **ai-quality — değerlendirme betiği.** `evals/team_eval.py::request_question` alt koşunun sorusunu notun önüne
    geçmesinden etkilenmeden bulur (son kullanıcı iletisi; alt koşu isteğinde soru son kullanıcı iletisidir). Test:
    `backend/tests/test_team_eval.py:184-191` (yeni düzen örneği eklenir; dosya test-engineer'ın, değişikliği yapan
@@ -344,23 +352,35 @@ aynı aşamada paralel olabilir (dosyalar ayrık). 10 (guard iddiayı okur) 11'd
    üzerinde döngü), `GUARD_TOPIC`, bilinmeyen `GUARD_X`, eski biçim. Var olan iki beklenti
    (`:68-70`, `:101-106`) yeni metne çevrilir. Tüketici testleri: `src/components/shared/assistant-health.test.tsx`,
    `src/features/analytics`. Kapılar: `i18n-keys.test.ts`, `code-standard.test.ts`.
-7. **frontend-engineer — kayıtsız sohbet.** `components/shared/chat/chat-conversation.tsx`. Test:
-   `chat-conversation.test.tsx`. Girdi engelinde tur düşer, metin ve ek kutuya döner, "Tekrar dene" yok, sonraki
+7. **frontend-engineer — kayıtsız sohbet.** Turu düşürme mantığı `components/shared/chat/use-chat-run.ts`'te
+   (koşu durumu deposu); `chat-conversation.tsx` (394 satır, 400 sınırı §4.1 madde 8) yalnızca metni ve ekleri kutuya
+   geri koyar ve "Tekrar dene"yi gizler. Dosya yine 400'ü aşacaksa bölme davranışsız ayrı taşıma adımıdır, plan dışı:
+   dur. Test: `chat-conversation.test.tsx`. Girdi engelinde tur düşer, metin ve ek kutuya döner, "Tekrar dene" yok, sonraki
    gönderimde engellenen metin istekte yok. Cevap engelinde tur kalır. Görsel doğrulama: tarayıcıda deneme
    sohbetinde engel kutusu (TR ve EN, ekran görüntüsü).
 8. **platform-engineer — guard tarafı bildirir.** `modules/guard/services/gateway.py` (`BLOCK_REASON`,
    `_blocked(result, side)`). Test (API): `tests/modules/guard/test_guard_service_gateway.py` (girdi kural, girdi
    anlam, çıktı metni, araç argümanı → doğru ek). `test_guard_service_internal.py` etkileniyorsa beklenti. Belge:
-   `docs/05-litellm-gateway.md` › Koruma Servisi geçit akışı (engel iletisi biçimi). Onay: public-api-engineer.
+   `docs/05-litellm-gateway.md` › Koruma Servisi geçit akışı (engel iletisi biçimi). Onay: public-api-engineer; onay
+   düz model akışındaki ham `error` çerçevesinin yeni biçimini de kapsar (docs/03:2182-2185 S2).
+8b. **agent-engineer — dış API sözleşme testi (teslim notu b).** `backend/tests/agent_service/api/test_chat_api.py`
+   (`test_guardrail_block_is_content_blocked` yanına): sahte LiteLLM taraf ekli ileti (`Content blocked: TCKN
+   (input)` ve akışta `(output)`) döner → dış uçta `details` içinde `{"field": "side", …}` ve `rule`. Onay:
+   public-api-engineer. Adım 8'in ardından (biçim guard'da sabitlenmiş olur).
 9. **public-api-engineer — dış belge.** `docs/03-api-sozlesmesi.md:2464` paragrafı (`side` ayrıntısı, değerleri,
-   eski istemci için ekleme olduğu) ve "Dış sözleşme değişiklikleri" tablosuna satır (ADR-099). Adım 8'in hemen
+   eski istemci için ekleme olduğu); `docs/03-api-sozlesmesi.md:2184` cümlesi (düz model akış hatası çerçevesi
+   `Content blocked: <ETİKET> (<input|output>)`, istemci önekten tanır, önek değişmez); "Dış sözleşme değişiklikleri"
+   tablosuna satır (ADR-099): hata ayrıntısında `side` ve akış hatası çerçevesinde taraf eki. Adım 8'in hemen
    ardından.
 9a. **yönetici — ADR-104 eki yürürlüğe girer (K2).** Aşağıdaki "Anayasa / ADR etkisi"ndeki ek taslağı
     `docs/adr/README.md` ADR-104 altına aynen işlenir; ajan dışı yol: TL onaylı commit ve anayasa değişikliği
     incelemesi (§10). Kod yok, `Denetim:` istemez. Adım 10'dan önce; ek yürürlüğe girmeden adım 10 ve 11 başlamaz.
 10. **(K2) platform-engineer — guard girdi kipi.** `services/gateway.py` (`selection`, `_semantic_input`). Test (API):
     `test_guard_service_gateway.py`. `judge` + araçla biten istek → son kullanıcı metni yargılanır; `skip` +
-    kullanıcıyla biten → yargılanmaz; iddiasız → bugünkü kural; başka kurumun belirtecindeki iddia yok sayılır.
+    kullanıcıyla biten → yargılanmaz; iddiasız → bugünkü kural; başka kurumun belirtecindeki iddia yok sayılır;
+    `judge` kipinde `text_roles` satır sayısı tutmazsa (roller bilinmez, hepsi `user` döner) "son kullanıcı metni"
+    güvenilir değildir → bugünkü `ends_with_user` kuralına düşülür (testli: tutmayan satırlı `judge` + araçla biten
+    istek → araç sonucu yargılanmaz).
     Belge: docs/05 madde 2 ve 4. Danış: security. Önkoşul: adım 9a (ADR-104 eki yürürlükte).
 11. **(K2) agent-engineer — harness iddiayı yazar.** `domain/caller.py` (`input`, varsayılan `skip`, `claims()`),
     `services/harness.py` (ilk tur `model_settings`), `services/gateway_model.py` (ayarı çağırana uygular, gövdeye
@@ -369,16 +389,19 @@ aynı aşamada paralel olabilir (dosyalar ayrık). 10 (guard iddiayı okur) 11'd
 12. **agent-engineer — bileşim testi (D).** `backend/tests/agent_service/test_guard_gateway_flow.py` (§9 API / bileşim
     seviyesi, sahte port: `FakeJudge` yargıç portu; iç fonksiyon mock'u yok):
     - gerçek `create_agent` + `HisarMiddleware(now=sabit)` + `GatewayChatModel` + `LiteLLMGateway`;
-    - LiteLLM yerine `httpx.MockTransport`: giden sohbet gövdesinden LiteLLM 1.103.4 `handler.py`'nin kuralıyla
-      (sistem iletisi atlanır, metin ve `structured_messages` aynı kapsam) `litellm_body` kurar, gerçek guard-service
-      uygulamasına (`gateway_support.world()`, ASGI) önce `rules` sonra `semantic` aşamasını gönderir;
-    - `BLOCKED` → 400 `{"error": {"message": blocked_reason}}`, akışta ölçülen SSE hata çerçevesi;
+    - LiteLLM yerine `httpx.MockTransport`: giden sohbet gövdesinden `gateway_support.litellm_body` (KS'de ölçülen
+      `GenericGuardrailAPIRequest` biçimi) ile istek kurar; çıkarma kuralı (sistem iletisi atlanır, metin ve
+      `structured_messages` aynı kapsam) ikinci kez yazılmaz, `litellm_body` ve var olan guard testlerindeki
+      ölçülmüş örneklerden türetilir. Gerçek guard-service uygulamasına (`gateway_support.world()`, ASGI) önce `rules`
+      sonra `semantic` aşamasını gönderir;
+    - `BLOCKED` → 400 `{"error": {"message": blocked_reason}}`; akışta `test_guard_streamed_tool_block.py::MEASURED`
+      hata çerçevesinin biçimi;
     - belirteç `gateway_support` test anahtarlarıyla imzalanır.
 
     Durumlar: (a) "nasılsın", `prompt_attack` Engelle + uygula → cevap var, yargıca giden girdi metinleri tam olarak
     `["nasılsın"]`, hiçbir yargı metninde "Sistem notu" yok; (b) yargıç saldırı derse `AppError(content_blocked)`,
     ayrıntıda `rule=GUARD_PROMPT_ATTACK`, `side=input`; (c) bir araç turu + cevap → girdi yargısı bir kez; (d) çıktı
-    engeli → `side=output`; (e) (K2) ön aramalı girdi (`hisar_injected` çifti) → soru bir kez yargılanır; özet modeli
+    engeli → `side=output`; (e) (K2) ön aramalı girdi (`hisar_injected` çifti), yeniden denemesiz → soru bir kez yargılanır; özet modeli
     çağrısı yargılanmaz. Danış: platform-engineer (guard destek dosyası yalnızca okunur, değişmez).
 
 **Bağlı dosya / istisna:** yok (her adım kendi yolunda; üretilen dosya ve şema değişmiyor: hata ayrıntısı OpenAPI
@@ -393,7 +416,13 @@ aynı aşamada paralel olabilir (dosyalar ayrık). 10 (guard iddiayı okur) 11'd
   zaman koşar). İddia yoksa istek kullanıcı iletisiyle bitiyorsa son ileti yargılanır (bugünkü kural). Harness
   yalnızca yeni girdinin ilk model turunda `judge` yazar; yönlendirme, özet ve araç turları `skip`. Gerekçe: ön
   aramalı asistanlarda kullanıcı mesajı girdi anlamına hiç gitmiyordu, özet isteminin talimat metni kullanıcı girdisi
-  gibi yargılanıyordu." Yürürlük adım 9a'da (teslimde değil), adım 10'dan önce: TL onaylı commit ve anayasa
+  gibi yargılanıyordu. Reddedilenler: (a) guard'ın her çağrıda son kullanıcı iletisini yargılayıp Redis'te metin
+  özetiyle tekilleştirmesi — yeni depo yöntemi ve sezgisel seçim (uzun araç döngüsünde son kullanıcı iletisi özet
+  iletisi olabilir); (c) ön aramayı kullanıcı iletisinin önüne almak — bu koşunun araç çıktıları, ön arama artefaktı ve
+  kaynak koruması (AKK) etkilenir, RAG davranışı değişir; ayrıca guard'ın işaret tanıyıp notu atlaması (kullanıcı
+  işareti yazıp yargıçtan kaçar). Geri dönüş koşulu: harness `judge`'ı güvenilir biçimde yazamazsa ya da bileşim
+  testi veya sunucu kontrolü yeni girdide girdi anlamının atlandığını gösterirse `input` iddiası kaldırılır ve
+  `ends_with_user` kuralına dönülür (notun son kullanıcı iletisinin önünde durması kalır)." Yürürlük adım 9a'da (teslimde değil), adım 10'dan önce: TL onaylı commit ve anayasa
   değişikliği incelemesi (§10).
 
 ### Doğrulama
@@ -422,6 +451,21 @@ aynı aşamada paralel olabilir (dosyalar ayrık). 10 (guard iddiayı okur) 11'd
 | Geçici çözüm notu | Sayfa 1 › Şimdilik geçici çözüm |
 | TL kararları K1, K2, K3, metinler (2026-12-10) | TL kararları tablosu; K1 → adım 3; K2 → adım 9a, 10, 11, 12 (e); K3 ve metinler → adım 6 |
 
+### Şart → madde (sürüm 1 kaydı)
+
+Kayıt: `docs/denetim/2026-12-10-ksd-tasarim.md` (sürüm 1 @ 2b58105d, ŞARTLI UYGUN).
+
+| Şart / not | Karşılayan madde |
+|---|---|
+| Bulgu 1 — düz model akış hatası çerçevesi dış tüketicisi | Etki haritası › "düz model akış hatası çerçevesi" satırı; adım 8 (onay bu yüzeyi kapsar); adım 9 (docs/03:2184 cümlesi, "Dış sözleşme değişiklikleri" satırı) |
+| Bulgu 2 — ADR-104 ek taslağında reddedilenler ve geri dönüş koşulu | Anayasa / ADR etkisi › ek taslağı (reddedilenler a, c ve işaret tanıma; geri dönüş koşulu) |
+| Teslim notu a — `test_eval_patterns.py:272` | Etki haritası › `HisarMiddleware` satırı; adım 3 (`Yönetici kararı:` kaydı) |
+| Teslim notu b — `test_chat_api.py` `side` durumu | Etki haritası › guard `BLOCK_REASON` satırı; adım 8b (public-api-engineer onayı) |
+| Öneri — `chat-conversation.tsx` 400 satır | Adım 7 (mantık `use-chat-run.ts`'te; aşarsa dur) |
+| Öneri — yeniden deneme sayımı | Kabul 4, Tasarım › K2 "Sınır", adım 12 (e) yeniden denemesiz |
+| Öneri — `text_roles` tutmazsa `judge` kipi | Adım 10 (bugünkü kurala düşer, testli) |
+| Öneri — adım 12 öykünmesi ölçülen biçimden | Adım 12 (`litellm_body`, `MEASURED`) |
+
 ### Açık riskler (doğrulanmadı)
 
 - LiteLLM'in taraf ekli `blocked_reason`'ı da aynen hata iletisi yaptığı kaynaktan okundu, canlı denenmedi (KS'de ek
@@ -435,5 +479,8 @@ aynı aşamada paralel olabilir (dosyalar ayrık). 10 (guard iddiayı okur) 11'd
 
 ### Sürüm geçmişi
 
+- Sürüm 2 (2026-12-10): sürüm 1 kaydının iki şartı (düz akış engel çerçevesi etki haritasında ve adım 8 / 9'da;
+  ADR-104 ek taslağına reddedilenler ve geri dönüş koşulu), iki teslim notu (adım 3, yeni adım 8b) ve dört öneri
+  (adım 7, 10, 12, kabul 4) işlendi. TL kararları ve kapsam değişmedi.
 - Sürüm 1 (2026-12-10): ilk sürüm; TL kararları (K1, K2, K3, metinler) ve onay satırı işlendi (yeni sürüm değil: kararlar
   önerileri seçti, kapsam ve iş listesi değişmedi; K2 adımları kesinleşti, ADR eki yürürlük adımı 9a eklendi).
