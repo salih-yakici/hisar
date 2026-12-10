@@ -79,6 +79,8 @@ def _completion(key: str, request: httpx.Request) -> httpx.Response:
         return _synthetic_block(body)
     if "taraf çıktı" in text:                      # KSD: cevap tarafı engeli, sentetik / akış biçiminde taraf ekiyle
         return _synthetic_block(body, "Content blocked: TCKN (output)")
+    if "kurum metni çıktı" in text:                # KYR: cevap engeli, kurumun ret metniyle
+        return _synthetic_block(body, f"Content blocked: TCKN (output): {OUTPUT_REFUSAL}")
     if body["model"] not in ("strong", "medium"):
         return httpx.Response(400, json={"error": {"message": "Invalid model name"}})
     if body.get("stream"):
@@ -87,6 +89,9 @@ def _completion(key: str, request: httpx.Request) -> httpx.Response:
 
 
 def _refusal(text: str) -> httpx.Response | None:
+    if "kurum metni girdi" in text:                # KYR: Koruma Servisi girdi engeli, kurumun ret metniyle
+        return httpx.Response(400, json={"error": {"message": f"Content blocked: GUARD_TOPIC (input): {INPUT_REFUSAL}",
+                                                   "code": "400"}})
     if "taraf girdi" in text:                      # KSD: Koruma Servisi girdi engeli, taraf ekli ileti (adım 8)
         return httpx.Response(400, json={"error": {"message": "Content blocked: TCKN (input)", "code": "400"}})
     if "10000000146" in text or "gizli proje" in text:          # koruma kuralı engeli (ADR-019)
@@ -285,6 +290,32 @@ async def test_guardrail_block_names_the_side_in_details(client, stream, content
     error = r.json()["error"]
     assert error["code"] == "content_blocked" and error["message"] == "İleti kurumun koruma kuralına takıldı (TCKN)"
     assert error["details"] == [{"field": "rule", "issue": "TCKN"}, {"field": "side", "issue": side}]
+    assert "Content blocked" not in r.text and "(input)" not in r.text and "(output)" not in r.text
+
+
+INPUT_REFUSAL = "Bu konuda yardımcı olamıyorum (BT destek hattı: 1234)."     # parantez ve rakam: metin aynen
+OUTPUT_REFUSAL = "Cevap verilemiyor."
+
+
+@pytest.mark.parametrize(("stream", "content", "details", "message"), [
+    (False, "kurum metni girdi: unvanım", [{"field": "rule", "issue": "GUARD_TOPIC"}, {"field": "side", "issue": "input"}],
+     INPUT_REFUSAL),                                             # LiteLLM 400, kurumun metni ekli
+    (True, "kurum metni girdi: unvanım", [{"field": "rule", "issue": "GUARD_TOPIC"}, {"field": "side", "issue": "input"}],
+     INPUT_REFUSAL),                                             # akış başlamadan 400
+    (False, "kurum metni çıktı: bir soru", [{"field": "rule", "issue": "TCKN"}, {"field": "side", "issue": "output"}],
+     OUTPUT_REFUSAL),                                            # sentetik 200 + işaret
+    (True, "kurum metni çıktı: bir soru", [{"field": "rule", "issue": "TCKN"}, {"field": "side", "issue": "output"}],
+     OUTPUT_REFUSAL)])                                           # akış biçiminde sentetik işaret
+async def test_guardrail_block_with_tenant_refusal_carries_message_and_marker(client, stream, content, details, message):
+    """KYR adım 14 (dış sözleşme, ADR-104 Ek 6 madde 4): kurum profil için ret metni yazdıysa dış uçta `message` o
+    metindir ve `details` sonunda `{field: "message", issue: "tenant"}`; kod ve HTTP durumu aynı. Ham "Content
+    blocked" iletisi ve ek yanıtta yok. İşaretsiz biçim: yukarıdaki iki test (`message` sabit metin, işaret yok)."""
+    body = {"model": "strong", "messages": [{"role": "user", "content": content}], "stream": stream}
+    r = await client.post("/v1/chat/completions", json=body, headers={"Authorization": "Bearer sk-acme"})
+    assert r.status_code == 400
+    error = r.json()["error"]
+    assert error["code"] == "content_blocked" and error["message"] == message
+    assert error["details"] == [*details, {"field": "message", "issue": "tenant"}]
     assert "Content blocked" not in r.text and "(input)" not in r.text and "(output)" not in r.text
 
 

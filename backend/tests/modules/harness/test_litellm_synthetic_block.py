@@ -210,3 +210,34 @@ async def test_unshaped_block_frame_stays_unlabelled_and_never_names_the_word():
     with pytest.raises(AppError) as e:
         await _collect(_chunks(_aiter(parts)))
     assert e.value.code == "content_blocked" and not e.value.details and "kartal" not in e.value.message
+
+
+REFUSAL = "Bu konuda yardımcı olamıyorum (BT destek hattı: 1234)."
+TENANT = {"field": "message", "issue": "tenant"}
+
+
+@pytest.mark.parametrize(("marker", "details"), [
+    (f"Content blocked: GUARD_TOPIC (input): {REFUSAL}", [{"field": "rule", "issue": "GUARD_TOPIC"}, SIDE, TENANT]),
+    (f"Content blocked: word (output): {REFUSAL}", [*WORD, {"field": "side", "issue": "output"}, TENANT]),
+])
+async def test_tenant_refusal_in_every_streamed_and_synthetic_path(marker, details):
+    """KYR adım 14: kurumun ret metinli engel iletisi ("…: <metin>", ADR-104 Ek 6 madde 4) her yolda (akış hata
+    çerçevesi, akış başındaki işaret, ham aktarım, içerik filtresi bitişli yanıt) `message` = kurumun metni ve
+    `details` sonunda `{field: message, issue: tenant}`; kelime engelinde etiket yine yazılmaz."""
+    frame = {"error": {"message": marker, "code": "400"}}
+    parts = _sse("Bir cevap")[:-2] + [b"data: " + json.dumps(frame).encode() + b"\n\n"]
+    with pytest.raises(AppError) as e:
+        await _collect(_chunks(_aiter(parts)))
+    errors = [e.value]
+    with pytest.raises(AppError) as e:
+        await _collect(_chunks(_aiter(_sse(marker))))
+    errors.append(e.value)
+    r = httpx.Response(200, stream=_Stream(_sse(marker)))
+    with pytest.raises(AppError) as e:
+        await _relay_checked(r)
+    errors.append(e.value)
+    assert r.is_closed
+    with pytest.raises(AppError) as e:
+        _raise_if_synthetic_block({"choices": [{"finish_reason": "content_filter", "message": {"content": marker}}]})
+    errors.append(e.value)
+    assert [(x.code, x.message, x.details) for x in errors] == [("content_blocked", REFUSAL, details)] * 4
