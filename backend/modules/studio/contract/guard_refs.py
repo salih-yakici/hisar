@@ -6,6 +6,9 @@ from __future__ import annotations
 from typing import Protocol
 from uuid import UUID
 
+# Koruma seçimi kurumun asistanındadır: şablon ve pazaryeri paketi bu tanım alanlarını taşımaz (KS, KYR)
+GUARD_CHOICE_FIELDS = ("guard_profile", "semantic_guard", "guard_enabled")
+
 
 class GuardProfileReferences(Protocol):
     async def count(self, profile_id: UUID) -> int:

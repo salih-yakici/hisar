@@ -7,6 +7,7 @@ from typing import Any
 from hisar_core.errors import AppError
 from modules.studio.contract import (
     CONTEXT_KEEP_PCT_RANGE,
+    GUARD_CHOICE_FIELDS,
     SLUG_PATTERN,
     Definition,
     Evaluation,
@@ -16,7 +17,6 @@ from modules.studio.contract import (
 
 VERIFIED_MIN_CASES = 40      # docs/07: değerlendirme seti en az 40 senaryo olmadan şablon doğrulanmış sayılmaz
 _RETRIEVAL_MODES = tuple(m.value for m in RetrievalMode)
-_GUARD_CHOICE = ("guard_profile", "semantic_guard", "guard_enabled")      # koruma seçimi asistanda (KS, KYR)
 
 
 def parse_template(raw: dict[str, Any], *, max_tools: int, known_skills: frozenset[str] | set[str]) -> Template:
@@ -33,8 +33,9 @@ def parse_template(raw: dict[str, Any], *, max_tools: int, known_skills: frozens
         raise AppError("template_invalid", 422, f"context_keep_pct: {low}–{high} arası tamsayı")
     if "sampling" in raw:           # gelişmiş model ayarı modele bağlı, kurumun asistanında (MAY)
         raise AppError("template_invalid", 422, "sampling şablonda taşınmaz (asistanın Gelişmiş bölümünde ayarlanır)")
-    if any(raw.get(k) is not None for k in _GUARD_CHOICE):        # KS, KYR: kurumun seçimi
-        raise AppError("template_invalid", 422, f"{' / '.join(_GUARD_CHOICE)} şablonda taşınmaz (asistanda seçilir)")
+    if any(raw.get(k) is not None for k in GUARD_CHOICE_FIELDS):        # KS, KYR: kurumun seçimi
+        raise AppError("template_invalid", 422,
+                       f"{' / '.join(GUARD_CHOICE_FIELDS)} şablonda taşınmaz (asistanda seçilir)")
     try:
         definition = Definition.from_dict(raw).validated(max_tools, known_skills)
     except AppError as exc:
