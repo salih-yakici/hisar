@@ -2573,8 +2573,11 @@ Varsayılanda tanımda alan yoktur (parmak izi değişmez); şablonla taşınmaz
 kurumun seçimini korur. `false` iken `guard_profile` dolu ise `validation_error` (422, "Koruma kapalı asistanda profil
 seçilemez."); `semantic_guard` yok sayılır, tabanın anlamsal kilidi (`guard_semantic_required`) kapatmayı engellemez.
 Yetki asistanı düzenleme yetkisidir (`studio.assistants.manage` ya da `düzenler` kademesi); ayrı koruma izni
-istenmez. Denetim kaydında `assistant.created` ve `assistant.updated` `detail`'i `guard_enabled` (bool) taşır. Kapalıdan
-açığa dönüşte koruma alanları yeni seçim gibi denetlenir (tabanın anlamsal kilidi dahil).
+istenmez. Gövdeden gelen taslakta yalnızca izin geçerlidir: taslakla deneme (`POST /assistants/preview/chat*`,
+`POST /assistants/{id}/chat*` `draft`) ve formdaki taslakla değerlendirme (`POST /assistants/{id}/eval/runs` `draft`,
+hedef `draft`) `guard_enabled: false` taşıyorsa ayrıca `studio.assistants.manage` ister, yoksa `forbidden` (403);
+değerlendirme koşusu açılmaz. Denetim kaydında `assistant.created` ve `assistant.updated` `detail`'i `guard_enabled`
+(bool) taşır. Kapalıdan açığa dönüşte koruma alanları yeni seçim gibi denetlenir (tabanın anlamsal kilidi dahil).
 
 ## Hata biçimi
 

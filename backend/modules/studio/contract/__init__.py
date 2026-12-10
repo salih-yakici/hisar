@@ -95,6 +95,7 @@ from modules.studio.contract.records import (
     clean_collection_ids,
     is_verified,
     module_level,
+    require_guard_off_allowed,
     require_level,
 )
 from modules.studio.contract.services import (
@@ -308,6 +309,7 @@ __all__ = [
     "from_snapshot",
     "is_verified",
     "module_level",
+    "require_guard_off_allowed",
     "require_level",
     "select",
     "skill_from_md",
