@@ -12,7 +12,7 @@ GUARD_INPUT = "hisar_guard_input"
 class GuardSelection:
     """Asistan çağrısının koruma seçimi (KS, ADR-104): profil kimliği (None → kurum varsayılanı), anlamsal denetim ve
     girdi kipi (varsayılan `skip`; harness yeni girdinin ilk turunda `judge` yazar, KSD K2). Model geçidine imzalı
-    koruma belirteciyle (`x-hisar-guard-token`) gider; müşteri bunu üretemez."""
+    koruma belirteciyle (`hisar-guard-token`, ADR-104 Ek 5) gider; müşteri bunu üretemez."""
 
     profile: str | None = None
     semantic: bool = True

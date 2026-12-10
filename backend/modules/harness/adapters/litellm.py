@@ -3,8 +3,9 @@
 Bu modülde servis anahtarı alanı YOKTUR: her istek, doğrulanmış müşteri
 anahtarıyla yapılır. Master key okunmaz (05-litellm-gateway.md kural 3).
 
-Asistan çalıştırmasının model çağrısı imzalı koruma belirteci taşır (KS, ADR-104; `x-hisar-guard-token`): profil ve
-anlamsal denetim çağıranın koruma seçiminden (`CallerKey.guard`), imza kasada (`guard-agent` / `guard-runs`).
+Asistan çalıştırmasının model çağrısı imzalı koruma belirteci taşır (KS, ADR-104; `hisar-guard-token`, Ek 5: `x-`
+öneksiz, LiteLLM `x-` başlıklarını ize kopyalar): profil ve anlamsal denetim çağıranın koruma seçiminden
+(`CallerKey.guard`), imza kasada (`guard-agent` / `guard-runs`).
 """
 import json
 import logging
