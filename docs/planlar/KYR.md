@@ -1,8 +1,12 @@
 # KYR — Koruma: kurumun ret metni, "Yönlendir" eylemi ve korumayı kapatma
 
-**Durum: sürüm 4 (2026-12-10). Sürüm 3 @ 5aa12095 ŞARTLI UYGUN (`docs/denetim/2026-12-10-kyr-tasarim-2.md`); üç
+**Durum: sürüm 5 (2026-12-10), dar revizyon. Güvenlik danışmanının adım 7 danışmasındaki bulgu (commit 92a39642
+iletisi, `Danış:` satırı: taslak önizleme yolu "Koruma kapalı"yı asistan izni olmadan açıyor) TL kararıyla ("Asistan
+izni iste (Önerilen)") adım 16 olarak eklendi; denetmen tasarım kapısı (4. tur) bekliyor. Sürüm 4 @ 6f64b7cd UYGUN
+(`docs/denetim/2026-12-10-kyr-tasarim-3.md`); adım 1–8 o kayıtla dalda, plan değiştiği için karar düşer (§10).
+Sürüm 3 @ 5aa12095 ŞARTLI UYGUN (`docs/denetim/2026-12-10-kyr-tasarim-2.md`); üç
 şart ve iki öneri işlendi (§ "Şart → madde (2. tur kaydı)"); asistan kapatma yetkisi TL kararıyla ("Asistan yetkisi
-yeter"). Sürüm 4 TL onaylı; denetmen tasarım kapısı (3. tur) bekliyor. Sürüm 2 @ 5a94e917 ŞARTLI UYGUN (`docs/denetim/2026-12-10-kyr-tasarim.md`); dokuz
+yeter"). Sürüm 4 TL onaylı, 3. turda UYGUN. Sürüm 2 @ 5a94e917 ŞARTLI UYGUN (`docs/denetim/2026-12-10-kyr-tasarim.md`); dokuz
 bulgu ve dört öneri işlendi (§ "Şart → madde (sürüm 2 kaydı)"). TL'nin yeni isteği (korumayı kapatma, kararlar
 "İkisi de (Önerilen)", "KYR'ye ekle (Önerilen)") bu sürümle plana girdi; K4, K5 ve kapatma metinleri TL kararıyla
 kapandı (§ "TL kararları").** Sürüm geçmişi sonda.
@@ -20,6 +24,8 @@ TL onayı (sürüm 3): 2026-12-10 — "Onaylı, denetmene gönder (Önerilen)" �
 "Çalışmaya devam etsin (Önerilen)" · kapatma metinleri "Uygun (Önerilen)"
 
 TL onayı (sürüm 4): 2026-12-10 — "Onaylı (Önerilen)" · yetki "Asistan yetkisi yeter"
+
+TL onayı (sürüm 5 kararı): 2026-12-10 — "Asistan izni iste (Önerilen)" (plan metni TL'ye ayrıca gösterilecek)
 
 ## Sayfa 1 — TL için
 
@@ -52,6 +58,11 @@ olarak eklenir ve asistan kendi cümleleriyle cevap verir. Emsal: NVIDIA NeMo Gu
 - **Asistanda "Koruma kapalı":** asistanın koruma seçiminde profillerin yanında "Koruma kapalı" seçeneği. Seçilince o
   asistanda profil kuralları (kategoriler, kişisel veri, kelime / kalıp, konular, yönlendirme, ret metni) uygulanmaz.
   **Kurum tabanı yine uygulanır.**
+- **Denemede ve değerlendirmede "Koruma kapalı" (sürüm 5, güvenlik bulgusu):** asistan formundaki "Dene" ve
+  kaydedilmemiş ayarlarla değerlendirme, taslağı bugün yalnızca "taslakla sohbet" izniyle çalıştırıyor. Taslakta
+  "Koruma kapalı" seçiliyse artık ayrıca asistan düzenleme izni aranır. İzni olmayana bugünkü "Bu işlem için yetkin
+  yok" hatası döner. Böylece asistan izni olmayan biri denemede profil kurallarını kaldıramaz. Koruma açık taslakta
+  hiçbir şey değişmez. Yeni ekran metni yok.
 - **Kurumda "Korumayı tamamen kapat":** Koruma sayfasında tek anahtar. Kapalıyken taban, kişisel veri maskesi ve
   yargıç dahil geçitteki hiçbir koruma çalışmaz, sayım yapılmaz. Kapatma ve açma denetim kaydına yazılır. Koruma
   sayfasında ve asistanların koruma alanında uyarı görünür. Anahtarı tabanı düzenleyebilen kişi (varsayılan: kurum
@@ -95,6 +106,7 @@ kapatma yolu yok.
 | K4 | Kurum anahtarı kapalıyken saklama maskesi | "Çalışmaya devam etsin (Önerilen)": kayıtlı konuşma başlıkları, geri bildirim, görev e-postası ve görüşme sonucundaki saklama maskesi kurum anahtarından etkilenmez. |
 | K5 | Kurum anahtarı kapalıyken dış koruma API'si ve Dene | "Çalışmaya devam etsin (Önerilen)": `/v1/guard/check`, `/v1/moderations` ve Dene anahtara bakmaz; Dene ekranı uyarıyı gösterir. |
 | — | Asistanda "Koruma kapalı" yetkisi (2. tur bulgu 1) | "Asistan yetkisi yeter": asistanı düzenleyebilen herkes (`platform.assistants.manage`) o asistan için korumayı kapatabilir; ek koruma izni istenmez. Gerekçe: asistanın sahibi zaten profil seçebiliyor ve anlamsal denetimi kapatabiliyor; kurum tabanı kapalı asistanda da uygulanır; değişiklik denetim kaydına girer ve asistan listesinde "Koruma kapalı" rozeti görünür. |
+| — | Denemede / değerlendirmede "Koruma kapalı" yetkisi (sürüm 5; güvenlik danışması, adım 7) | "Asistan izni iste (Önerilen)": taslak tanım `guard_enabled: false` taşıyorsa ayrıca `studio.assistants.manage` aranır; yoksa var olan 403 `forbidden`. Gerekçe: "Asistan yetkisi yeter" kararı asistanı kaydetme yolu içindi; taslak yolu bugün yalnızca `conversations.chat.draft` istiyor ve bu kararın dışında bir kapatma yolu açıyordu. |
 | — | Kapatma metinleri (sürüm 3) | "Uygun (Önerilen)": teknik ekteki "Yeni B türü metinler" tablosu olduğu gibi. Bundan sonraki metin değişikliği B türü tek sorudur. |
 
 **Değerlendirilip seçilmeyen:**
@@ -108,6 +120,8 @@ kapatma yolu yok.
 - K4: saklama maskesinin de kapanması. Kapalı dönemde kayıtlara yazılan kişisel veri sonradan geri alınamaz.
 - 2. tur bulgu 1: "Koruma kapalı" için ayrıca `platform.guardrails.manage` izni istemek (denetmen önerisi). TL
   "Asistan yetkisi yeter" kararıyla seçilmedi.
+- Sürüm 5: taslak yolunu bugünkü gibi bırakıp riski kabul etmek (danışmanın öteki seçeneği). TL "Asistan izni iste
+  (Önerilen)" kararıyla seçilmedi.
 - K5: dış koruma API'sinin ve Dene'nin 409 `guard_disabled` dönmesi. Kurumun bu API'yi kullanan uygulaması kapalı
   dönemde hata alır, yönetici korumayı açmadan kuralları deneyemez.
 
@@ -130,6 +144,9 @@ kapatma yolu yok.
    kapatma ve açma denetim kaydında (test).
 8. Kurum anahtarını yalnızca `platform.guardrails.floor` izni olan kullanır; öteki 403 (test).
 9. Kapılar yeşil. Sunucuda TL kontrolü (ölçüm değil): örnek mesaj, araçlı bir soru, anahtarı kapatıp açma.
+10. Taslakla deneme ve formdaki taslakla değerlendirme "Koruma kapalı" taşıyorsa asistan izni olmayana 403
+    `forbidden` döner, istek asistana gitmez, koşu açılmaz. İzni olan geçer. Koruma açık taslakta davranış bugünkü
+    gibi (test).
 
 **Adım → sahip:**
 
@@ -150,6 +167,7 @@ kapatma yolu yok.
 | 13 | voice-engineer | Sesli asistan engelde kurumun metnini okur |
 | 14 | agent-engineer | Asistan + koruma bileşim testi ve dış sohbet API sözleşme testi |
 | 15 | security (danışma) | Kapatma anahtarı, "Koruma kapalı" iddiası, sistem iletisinin koruma servisine gitmesi: danışma kaydı |
+| 16 | platform-engineer | Denemede ve değerlendirmede "Koruma kapalı" için asistan izni (sürüm 5; sıra 9 → 16 → 10) |
 
 **Risk:**
 - Yönlendirme konusu olan profillerde ilk cevap gecikir (mesaj kontrolü artık modelle paralel değil). Ayrıca
@@ -162,6 +180,9 @@ kapatma yolu yok.
   adım 10 dağıtım notu).
 - Kurum anahtarı kapalıyken kişisel veri model çağrısına maskesiz gider. Model kendi veri merkezimizde, veri binadan
   çıkmaz; ama kurumun kendi kuralı devre dışıdır. Uyarı ve denetim kaydı bunu görünür kılar.
+- Sürüm 5: asistan izni olmayan ama asistanda "düzenler" kademesi olan kişi asistanı "Koruma kapalı" kaydedebilir,
+  ama TL kararıyla denemede ve değerlendirmede bu taslağı çalıştıramaz (403). Varsayılan rollerde görülmez:
+  taslakla sohbet izni de asistan izni de yalnızca sahip ve yöneticide var. Yalnızca özel rolde görülür.
 
 ## Teknik ek
 
@@ -226,6 +247,40 @@ kapatma yolu yok.
 - Saklama maskesi: `adapters/storage_masker.py` `storage_rules(profil, taban, paket)`; portal-api ve voice süreç içinde
   (`apps/portal_api/wiring/platform.py:31`, `apps/voice_service/worker.py:24`), geçitten bağımsız.
 - Göçlerin son başı `0115_ks_guard_tables.py` (KSD / KSD2 göç eklemiyor).
+
+**Sürüm 5 ölçümleri (taslak yolu; dal `claude/kyr`, HEAD 92a39642):**
+- Portal taslak yolu: `backend/modules/conversations/services/chat_calls.py` `ChatCalls.assistant(…, draft)`
+  `:99-101` (`actor.require(Perm.CHAT_DRAFT)` → `_validated`) ve `ChatCalls.preview` `:131-134` (aynı iki adım).
+  Çağıranlar `modules/conversations/services/chat.py:52,58,80,85` (`ask_assistant`, `ask_preview`, `stream_assistant`,
+  `stream_preview`). Tanım `metadata.draft.definition` olarak harness'e gider (`:110`, `:138`).
+- `_validated` (`:157-162`) yalnızca `Definition.validated`; `validated()` `guard_enabled=bool(self.guard_enabled)`
+  (`studio/contract/definition.py:291`) ile değeri korur. İzin denetimi yok.
+- Harness tarafı: `modules/harness/services/assistant_resolver.py:91-110` `_draft` yalnızca `caller.is_portal_chat`
+  çağıranı kabul eder, tanımı `Definition.from_dict` + `validated` ile okur. `CallerKey` kullanıcının izinlerini
+  taşımaz, yani denetim harness'te yapılamaz; portal tarafında (conversations) yapılmalı.
+- Kayıtlı taslak (`Channel.PREVIEW` / `Channel.EVAL`, gövdesiz) studio deposundan okunur (`assistant_resolver.py:60-61,
+  124-127`); kaydetme zaten asistan düzenleme yetkisi ister. Bulgu yalnızca gövdeden gelen taslakta.
+- İzinler (`hisar_core/permissions.py`): `CHAT_DRAFT = "conversations.chat.draft"` (`:63`, varsayılan sahip ve
+  yönetici, `:144`); `ASSISTANTS_MANAGE = "studio.assistants.manage"` (`:47`, sahip ve yönetici, `:130`);
+  `EVALUATION_MANAGE` (`:69`, sahip ve yönetici). Uç haritası (`apps/portal_api/api/platform/access_map.py:32-33`)
+  önizleme uçlarında `CHAT_DRAFT`, `:44` taslakla sohbette `CHAT_USE` (taslak denetimi serviste, modül belgesindeki
+  "kaynağa göre değişen denetim serviste" kuralı); `:59` `POST /assistants/{id}/eval/runs` `EVALUATION_MANAGE`.
+- Değerlendirme yolu: `apps/portal_api/api/evaluation/evaluations.py:105-109` `start` → `EvaluationService.start`
+  (`modules/evaluation/services/evaluation_service.py:116-160`): `actor.require(Perm.EVALUATION_MANAGE)`, asistanda
+  kullanır kademesi (`_assistant`, `:216`); test / üretim hedefinde `draft = None` (`:128-129`); taslak koşu kaydına
+  yazılır. `CHAT_DRAFT` başlatırken **aranmıyor**. İşçi `services/runner.py:49-53` kimliği `RunActor`'dan (konu, rol,
+  gruplar; `permissions=None` → rol varsayılanları) kurar ve `RunsAssistantProbe.ask` → `ChatCalls.evaluation` →
+  `assistant(…, draft)` yoluyla `CHAT_DRAFT`'ı orada, rol varsayılanlarıyla okur. Yani değerlendirme koşusu bugün
+  `evaluation.manage` ile açılır, taslağı işçide rol varsayılanıyla denetlenir; "Koruma kapalı" taslak da aynı yoldan
+  geçer. `record` (`:162-`) kayıtlı taslakla çalışır (gövde taslağı yok), etkilenmez.
+- Kapsam dışı gözlem (değişmez): özel rolde `evaluation.manage` + `conversations.chat.draft` taşıyan üye rolündeki
+  kişinin taslak değerlendirmesi bugün işçide rol varsayılanıyla 403'e düşer. Bu plan bunu değiştirmez.
+- Hata metni: `Principal.require` → `AppError("forbidden", 403, "Bu işlem için yetkin yok")`
+  (`hisar_core/identity.py:47-50`); ön yüz `frontend/src/lib/errors.ts:39` `forbidden` var olan Türkçe metin. Yeni
+  kullanıcı metni yok (B türü değil).
+- Testler: `tests/contracts/conversations/test_chat.py` (`test_assistant_published_and_draft`, `test_preview_and_general`,
+  `test_access_errors` üyenin taslağı 403), `tests/contracts/evaluation/test_evaluations.py` (`:145-148` taslakla
+  başlatma), `tests/contracts/evaluation/test_probe.py` (`:166-171` taslak gerçek `ChatCalls` üzerinden).
 
 **Profil biçimi ve karar (guard, platform-engineer):**
 - `backend/modules/guard/contract/types.py`: `RuleAction` {off, flag, block} (kategori ve konu eylemi), `Outcome`
@@ -330,6 +385,7 @@ kapatma yolu yok.
 | "Koruma kapalı"nın koruma servisine taşınması | imzalı belirteçte yeni iddia (`GUARD_ENABLED_CLAIM = "enabled"`, KSD2'nin iddia adları emsali) | Var olan imzalı belirteç (ADR-104 madde 9); müşteri taklit edemez. Yeni kanal yok. |
 | Kim kapatabilir | (a) var olan `platform.guardrails.floor`; (b) yeni izin `platform.guardrails.disable` | **(a).** Tabanı düzenleyebilen zaten bütün kuralları boşaltabiliyor; aynı güven düzeyi, varsayılan kurum sahibi. İzin kataloğu ve rol varsayılanları değişmez. (b) seçilirse yeni izin, rol varsayılanı ve ön yüz `can()` satırı; TL isterse ayrı soru. |
 | Asistanda "Koruma kapalı" yetkisi | (a) asistan izni (`platform.assistants.manage`) yeter; (b) ayrıca `platform.guardrails.manage` | **(a), TL kararı "Asistan yetkisi yeter" (2026-12-10).** Kurum özel rolünde asistan izni olup koruma izni olmayan biri o asistanda profilin kişisel veri maskesini ve engel kurallarını kaldırabilir; TL bunu bilerek kabul etti. Dengeleyiciler: taban uygulanır, `assistant.updated` denetim kaydı, asistan listesinde rozet. Danışma: security (adım 15). |
+| Taslak yolunda "Koruma kapalı" yetkisi (sürüm 5) | (a) var olan `Principal.require(Perm.ASSISTANTS_MANAGE)`, kural studio sözleşmesinde tek yardımcı, iki kullanıcı (conversations `ChatCalls`, evaluation `start`); (b) harness `_draft`'ta denetim; (c) uç haritasına (`access_map.py`) izin eklemek; (d) studio `access_level(…) >= Level.EDIT` (izin ya da "düzenler" kademesi) | **(a), TL kararı "Asistan izni iste (Önerilen)".** Var olan izin ve hata (`forbidden`), yeni izin ya da metin yok; kural "Koruma kapalı"nın sahibi studio'da tek yerde (§6 madde 0, ikinci kopya yok). (b) `CallerKey` kullanıcının izinlerini taşımaz. (c) harita gövdeye bakmaz; koşullu denetim serviste kalır (harita modül belgesi). (d) TL kararı yalnızca izni söylüyor, önizlemede asistan da yok; TL'ye ayrı soru (teslim raporu). |
 | Kapatmanın denetim kaydı | var olan `uow.audit.append` (`guard.floor_updated` emsali) | `guard.protection_disabled` / `guard.protection_enabled`; ayrıntıda yalnızca kim ve ne zaman. |
 | Ret metnini kullanıcıya taşımak | (a) guard `blocked_reason` ekinde → tek ayrıştırıcı → `AppError.message` + `details` işareti; (b) agent-service engelde guard-service'e sorar (yeni iç uç, servis belirteci); (c) ön yüz profilden okur | **(a).** Profili ve tarafı yalnızca guard kesin bilir; bütün yollarda (düz model akış çerçevesi dahil) tek kaynak. (b) ek uç, servis belirteci (devops) ve düz model / toplu analiz yolunda ayrı iş. (c) gömülü, ses ve dış API'de yok. Bedel: LiteLLM `Generic Guardrail API blocked request: <ileti>` uyarı logu ve Langfuse hata izi kurumun ret metnini içerir. Kurum yapılandırmasıdır, kullanıcı içeriği değil (§4.3.6); ADR ekinde yazılı. |
 | Hata biçimi | `hisar_core.gateway_errors.block_error`, `hisar_core.errors.relay`, `lib/errors.ts::DETAIL_MESSAGES` | Var olan kayıtlar. `details`'e serbest metin giremez (`_DETAIL_TEXT`), işaret `{field: "message", issue: "tenant"}`, metin `message`'da. Yeni yardımcı yok. |
@@ -354,6 +410,11 @@ Ek arama (sürüm 3): `git grep -n "COUNTED\|DETECTED\|moderation(" -- backend`,
 `git grep -n "guard_profile\|semantic_guard" -- backend frontend/src catalog evals`,
 `git grep -n "guard_floors\|guard_floor\b\|GUARDRAILS_FLOOR\|guardrails.floor" -- backend frontend/src docs`,
 `git grep -n "GuardSelection\|def claims\|selection(" -- backend`, `git grep -n "_topics(" -- backend/modules/guard`.
+
+Ek arama (sürüm 5): `git grep -n "\.preview(\|\.evaluation(\|calls\.assistant(\|CHAT_DRAFT" -- backend`,
+`git grep -n "draft" -- backend/modules/evaluation backend/apps/portal_api/api/evaluation`,
+`git grep -ln "CHAT_DRAFT\|ask_preview\|stream_preview\|draft=" -- backend/tests/contracts backend/tests/portal_api`,
+`git grep -n "chat.draft\|guard_enabled" -- docs/03-api-sozlesmesi.md frontend/src`.
 
 | Ad | Değişiklik | Tüketici → sahip, adım |
 |---|---|---|
@@ -381,6 +442,9 @@ Ek arama (sürüm 3): `git grep -n "COUNTED\|DETECTED\|moderation(" -- backend`,
 | studio `AssistantDefinition` | alan eklenir: `guard_enabled: bool = True` (varsayılan saklanmaz) | `definition.py` okuma / yazma (6); `services/checks.py` (kapalıyken profil seçilemez, 6); `domain/template_rules.py` şablonda taşınmaz (6); `domain/template_update.py` kurumun seçimi korunur (6); portal studio şeması ve üretilen tipler (6); harness `domain/assistant.py` (7); ön yüz `step-behavior.tsx`, `guard-profile-field.tsx`, `wizard-values.ts`, `schemas.ts` (11); `catalog/*.yaml`: değişmez (şablonda alan yok); `pg_guard_profile_refs.py`: değişmez (kapalı asistanda `guard_profile` boş) |
 | harness `GuardSelection` / `claims()` | alan eklenir `enabled`; iddia `enabled: false` yalnızca kapalıyken | `domain/assistant.py::guard` (7); `adapters/litellm.py::_guard_header`: değişmez (iddiaları aynen imzalar); harness caller testleri (7) |
 | guard `selection()` | dönüş genişler: (profil, anlamsal, girdi kipi, açık) | `services/gateway.py::_selection`, `domain/floor.py::effective` (kapalı asistanda profil boş, taban kalır) (6); `test_guard_service_gateway.py` (6); docs/05 madde 2 (6) |
+| studio sözleşmesi: yeni yardımcı (ad uygulamada, A; ör. `require_guard_off_allowed`) | yalnızca ekleme | kullanıcılar adım 16'da; `modules/studio/contract/__init__.py` dışa aktarır (16) |
+| `ChatCalls.assistant` (taslak dalı), `ChatCalls.preview` | davranış: taslak `guard_enabled: false` ise ayrıca `ASSISTANTS_MANAGE`, yoksa 403 `forbidden` (sürüm 5) | `conversations/services/chat.py:52,58,80,85`: değişmez, çünkü hatayı aynen yükseltir; portal yönlendiricileri `apps/portal_api/api/conversations/*` ve SSE: değişmez (var olan hata yolu); `ChatCalls.evaluation` → `evaluation/adapters/runs_assistant_probe.py:52` → `services/runner.py`: işçide aynı denetim, rol varsayılanlarıyla (bugünkü `CHAT_DRAFT` deseni; 16); `access_map.py:32-33,44`: değişmez, çünkü gövdeye göre denetim serviste (modül belgesi); harness `assistant_resolver._draft`: değişmez (izin bilgisi yok); testler `tests/contracts/conversations/test_chat.py`, `tests/contracts/evaluation/test_probe.py` (16); ön yüz Dene ve sohbet: değişmez, `messageForCode("forbidden")` var olan metin; docs/03 (16) |
+| `EvaluationService.start` | davranış: `target: draft` ve taslak `guard_enabled: false` ise ayrıca `ASSISTANTS_MANAGE`, koşu açılmadan 403 (sürüm 5) | `apps/portal_api/api/evaluation/evaluations.py:108`: değişmez (hatayı aynen döner); `tests/contracts/evaluation/test_evaluations.py` (16); `tests/portal_api/api/test_agent_eval_api.py`: hedefli koşuda (16); ön yüz değerlendirme ekranı: değişmez (var olan `forbidden` metni); docs/03 (16) |
 | `hisar_core.permissions.Perm.GUARDRAILS_FLOOR` | açıklama genişler (anahtar da bu izinle) | `PermInfo` metni "Kurum koruma tabanını düzenle ve korumayı tamamen kapat" (5); izin kataloğu ön yüz metni üretilen kaynaktan (5); rol varsayılanı değişmez |
 
 ### Tasarım
@@ -551,9 +615,14 @@ saf alan kuralı (`decide`), ince router.
     yazılır, ek izin denetimi yok. Asistan değişikliği `assistant.updated` denetim kaydına bugünkü gibi girer
     (korunur). Asistan listesinde ve kartında "Koruma kapalı" rozeti görünür (`assistant-card.tsx` /
     `assistant-badge.tsx`).
+  - Taslak yolu (sürüm 5, TL "Asistan izni iste (Önerilen)"): gövdeden gelen taslak tanım (önizleme, taslakla sohbet,
+    formdaki taslakla değerlendirme) `guard_enabled: false` taşıyorsa ayrıca `Perm.ASSISTANTS_MANAGE` aranır; yoksa
+    var olan 403 `forbidden`. Denetim portal tarafında (conversations `ChatCalls`, evaluation `start`); harness
+    taslağı bugünkü gibi yalnızca portal sohbet belirteciyle kabul eder. Adım 16.
 - **Güvenlik (adım 15, danışma):**
   - kurum anahtarı yalnızca `GUARDRAILS_FLOOR` ile;
   - asistan "Koruma kapalı" iddiası yalnızca imzalı belirteçte (müşteri başlığı yok sayılır);
+  - taslak yolunda "Koruma kapalı" yalnızca asistan izniyle (adım 16, sürüm 5);
   - kapalı kurumda bile takımsız çağrı kuralı ve yargıç anahtarının korumadan çıkışı değişmez;
   - denetim kaydı ve uyarı.
 - **ADR:** KS T4 ("taban hiçbir profilde gevşetilemez") profil ve asistan için aynen kalır. Kurum sahibi bütün korumayı
@@ -621,11 +690,12 @@ portal studio şeması; `infra/litellm/config.{vllm,ollama}.yaml`; `backend/test
 `frontend/src/features/assistants/{wizard-values,schemas}.ts`, `components/wizard/step-behavior.tsx`,
 `locales/en/{guardrails,errors,assistants}.json`; `backend/apps/portal_api/{api/views/embed.py,embed_static/frame.js}`;
 `infra/voice-agent/agent/{clients,services}.py`; üretilen `frontend/src/lib/{openapi.json,api-types.gen.ts}`; belgeler
-adımlarda.
+adımlarda. Sürüm 5 (adım 16): `backend/modules/studio/contract/{records,__init__}.py`,
+`backend/modules/conversations/services/chat_calls.py`, `backend/modules/evaluation/services/evaluation_service.py`.
 
 ### Adımlar (adım başı commit)
 
-Sıra: 1 → 2 → 3 → 4 → **8** → 5 → 6 → 7 → 9 → 10. Sonra 11, 12, 13 (dosyalar ayrık, aynı aşamada paralel olabilir),
+Sıra: 1 → 2 → 3 → 4 → **8** → 5 → 6 → 7 → 9 → **16** → 10. Sonra 11, 12, 13 (dosyalar ayrık, aynı aşamada paralel olabilir),
 sonra 14, en son 15 (danışma kaydı teslim kapısından önce). Göç başı: platform-engineer (adım 5, tek göç).
 Gerekçeler:
 - 1, 3'ten önce: yeni değerin ön yüz satırı kaynaktan önce gelir (ADR-098 ek 3).
@@ -634,6 +704,10 @@ Gerekçeler:
 - 8, 5'ten önce: Ek 6 hem kapatmayı (adım 5–7) hem yönlendirmeyi (adım 9) yürürlüğe koyar; numara tablo düzeni için
   korunur, yürütme sırası 4'ten hemen sonra.
 - 9, 10'dan önce: guard `redirect` aşamasını tanımadan LiteLLM o aşamayı gönderirse çağrı kural katmanına düşer.
+- 16, 9'dan hemen sonra (sürüm 5): aynı sahip (platform-engineer, adım 9'u şu an yazıyor; aynı ajana iki adım
+  aynı anda verilmez), dosyalar 9 ve 10'la ayrık (studio sözleşmesi, conversations, evaluation; ne guard ne
+  `infra/litellm`), başka adıma girdi değil. Güvenlik şartı "teslimden önce" olduğu için 11–14'ü beklemez; adım 15'in
+  bütünsel incelemesi bu adımı da kapsar. Numara tablo düzeni için sonda (adım 8 emsali).
 
 1. **frontend-engineer — bekleyen değer satırları.**
    - `features/guardrails/labels.ts`: `RULE_ACTION.redirect` "Yönlendir", `OUTCOME.redirected` / `would_redirect`.
@@ -847,14 +921,67 @@ Gerekçeler:
     kaldırabilmesi; dengeleyiciler: taban, `assistant.updated` kaydı, liste rozeti), "Koruma kapalı"
     iddiasının yalnızca imzalı belirteçte okunduğu, sistem iletisinin guard'a gidip loglanmadığı, yargıç döngüsünün iki
     katmanla kapandığı, kapalı kurumda takımsız çağrı ve korumadan çıkış kurallarının değişmediği. Kayıt yöneticice
-    `docs/denetim/<tarih>-kyr-guvenlik-danisma.md` (metni değiştirmeden). Bulgu (C) türüyse plan sürümü.
+    `docs/denetim/<tarih>-kyr-guvenlik-danisma.md` (metni değiştirmeden). Bulgu (C) türüyse plan sürümü. Sürüm 5:
+    adım 16'nın commit'ine danışma satırı; bütünsel inceleme taslak yolunu (önizleme, taslakla sohbet, değerlendirme)
+    da kapsar.
+16. **platform-engineer — denemede ve değerlendirmede "Koruma kapalı" için asistan izni (sürüm 5; TL "Asistan izni
+    iste (Önerilen)"; sıra 9 → 16 → 10).**
+    - studio sözleşmesi (`modules/studio/contract/records.py`, `can_change_access` yanında; `__init__` dışa aktarır):
+      yeni yardımcı, tanım "Koruma kapalı" ise (`not definition.guard_enabled`) `actor.require(Perm.ASSISTANTS_MANAGE)`;
+      açık tanımda hiçbir şey yapmaz. Ad ve dosya içi yer uygulama kararı (A). `is False` değil `not`: `validated()`
+      değeri `bool(...)` ile daralttığı için yanlış değerli hiçbir ham değer denetimden kaçmaz. Kural tek yerde, iki
+      kullanıcı (§6 madde 0).
+    - conversations `services/chat_calls.py`: `assistant()` taslak dalında (`:99-102`) ve `preview()`'da (`:131-134`)
+      `actor.require(Perm.CHAT_DRAFT)`'ın hemen ardından, `_validated`'dan önce gelen tanımla çağrılır (izinsiz kişiye
+      doğrulama hatası değil 403 döner). `evaluation()` `assistant()`'ı çağırdığı için değerlendirme işçisi de aynı
+      denetimden geçer; işçide izinler `RunActor`'dan kurulan kimliğin rol varsayılanlarıdır (bugünkü `CHAT_DRAFT`
+      deseni, `runner.py:49-53`).
+    - evaluation `services/evaluation_service.py::start`: hedef dalından sonra (test / üretim hedefinde `draft = None`,
+      `:128-129`), `draft is not None` ise aynı yardımcı; asistan kademesi denetiminden sonra, koşu kaydı, denetim kaydı
+      ve kuyruktan önce. Gerekçe: portal isteğindeki gerçek izinlerle (belirteç) karar verilir, 403 hemen döner; koşu
+      açılıp işçide `failed` olmaz.
+    - Değişmeyen: yönlendiriciler, uç haritası, şemalar ve üretilen tipler, harness, ön yüz (etki haritası). Hata var
+      olan `forbidden` 403, ileti "Bu işlem için yetkin yok"; ön yüz var olan `forbidden` metnini gösterir. Yeni
+      kullanıcı metni yok.
+    - Test (sözleşme, `tests/contracts/conversations/test_chat.py`; sahte ve Postgres kapsamı, özel izin kümesi
+      `Principal(…, permissions=frozenset({...}))` ile):
+      - `CHAT_USE` + `CHAT_DRAFT` var, `ASSISTANTS_MANAGE` yok, taslak `guard_enabled=False` → `ask_preview`,
+        `stream_preview`, `ask_assistant(…, draft)`, `stream_assistant(…, draft)` 403 `forbidden`; asistana çağrı
+        gitmez (`gw.calls` artmaz);
+      - aynı kişi, taslak `guard_enabled=True` → bugünkü gibi geçer;
+      - ikisi de var, taslak `guard_enabled=False` → geçer, `metadata.draft.definition.guard_enabled is False`;
+      - `CHAT_DRAFT` yok → bugünkü 403 (`test_access_errors`, değişmez).
+    - Test (sözleşme, `tests/contracts/evaluation/test_evaluations.py`): `EVALUATION_MANAGE` var, `ASSISTANTS_MANAGE`
+      yok, taslak `guard_enabled=False`, `target: draft` → `start` 403, koşu açılmaz, `assistant.eval_started`
+      yazılmaz, kuyruğa iş girmez; aynı taslak `target: test` / `production` → taslak yok sayılır, 403 yok (bugünkü
+      kural); ikisi de var → koşu açılır, taslak kayıtta `guard_enabled: false` taşır; taslak `guard_enabled=True` →
+      bugünkü gibi.
+    - Test (sözleşme, `tests/contracts/evaluation/test_probe.py`, gerçek `ChatCalls`): işçi yolu, taslak
+      `guard_enabled=False` ile `ASSISTANTS_MANAGE`'siz kimlik → 403, asistana çağrı gitmez; sahip / yönetici rolü →
+      geçer.
+    - Test (sözleşme, studio, `tests/contracts/studio/test_assistant_records.py`): yardımcı — açık tanımda izin
+      aranmaz; kapalıda izinsiz 403 `forbidden`, izinli geçer.
+    - Hedefli koşu: `uv run pytest -q tests/contracts/conversations tests/contracts/evaluation tests/contracts/studio
+      tests/modules/studio tests/portal_api/api/test_chat_stream_api.py tests/portal_api/api/test_agent_eval_api.py
+      tests/portal_api/api/test_assistants_api.py tests/test_access_map.py tests/test_architecture.py
+      tests/test_modules.py`; ruff.
+    - Belge: docs/03 › asistan tanımı "Koruma kapalı" paragrafının "Yetki" cümlesi (`:2575-2576`): taslakla deneme
+      (`POST /assistants/preview/chat*`, `POST /assistants/{id}/chat*` `draft`) ve formdaki taslakla değerlendirme
+      (`POST /assistants/{id}/eval/runs` `draft`, hedef `draft`) `guard_enabled: false` taşıyorsa ayrıca
+      `studio.assistants.manage` ister, yoksa `forbidden` (403). Portal bölümü; dış yüzey değil, `public-api-engineer`
+      onayı gerekmez.
+    - Danış: security (bulgunun sahibi; commit iletisinde `Danış:` satırı).
 
 **Bağlı dosya / istisna:** adım 3, 4, 5 ve 6'da `frontend/src/lib/{openapi.json,api-types.gen.ts}` (kapalı liste, sahip
-frontend-engineer, danışıldı). Adım 10 iki ayrı commit'tir (her biri kendi sahibinin yolunda). Başka istisna yok.
+frontend-engineer, danışıldı). Adım 10 iki ayrı commit'tir (her biri kendi sahibinin yolunda). Adım 16'da üretilen
+dosya yok (şema ve uç değişmez); dosyaların hepsi platform-engineer'ın. Başka istisna yok.
 
 ### Anayasa / ADR etkisi
 
 - Anayasa: yok.
+- Sürüm 5: Ek 6 metni (adım 8'de yürürlükte, e4ebb308) değişmez. Madde 5 (a) "asistanı düzenleyebilen herkes
+  (`studio.assistants.manage`) o asistan için korumayı kapatabilir" diyor; adım 16 taslak yolunu bu metne uydurur,
+  yeni yetki kuralı getirmez.
 - ADR-104 **Ek 6** taslağı (adım 8'de, adım 5'ten önce yürürlüğe girer; Ek 5 KSD2'nindir, KSD2 main'de olmadan işlenmez):
 
   "**Ek 6 — Yönlendir eylemi, kurumun ret metni ve korumayı kapatma (KYR, 2026-12-10; plan `docs/planlar/KYR.md`;
@@ -935,7 +1062,8 @@ frontend-engineer, danışıldı). Adım 10 iki ayrı commit'tir (her biri kendi
   tests/test_architecture.py tests/test_modules.py` + adımın tüketici testleri (`tests/core`, `tests/portal_api`
   guard, `tests/agent_service`, `tests/modules/harness` engel testleri, `tests/modules/platform/test_litellm_admin.py`,
   `tests/modules/studio` ve `tests/contracts/studio` (adım 6), `tests/test_litellm_config.py` (adım 10), göç
-  adımında `tests/db`).
+  adımında `tests/db`; adım 16'da `tests/contracts/{conversations,evaluation,studio}`, portal sohbet / değerlendirme /
+  asistan API testleri ve `tests/test_access_map.py`).
   ruff `backend` ve `../evals ../infra`. Teslim kapısından önce bir kez tam takım (adım 2 `hisar_core`).
 - Ses ajanı: `cd infra/voice-agent && uv run --frozen ruff check . && uv run --frozen pytest -q`.
 - Ön yüz (`frontend-gates`): `npm run gen:types` + `git diff --exit-code`, `npx tsc -b --noEmit`, `npm run lint`,
@@ -974,7 +1102,18 @@ frontend-engineer, danışıldı). Adım 10 iki ayrı commit'tir (her biri kendi
 | Yönetici (sürüm 2) 2: konuşma ortası sistem satırı riski | Hazır çözüm notu › Talimatın yeri (sürüm 2), Tasarım B, Ek 6 reddedilenler, Açık riskler |
 | Yönetici (sürüm 2) 3: mevcut ret cümleleri dağıtım notu ve TL bilgisi | Sayfa 1 › TL'ye bilgi, adım 10 dağıtım notu 4, Etki haritası satırı |
 | TL kararları K1–K3, metinler (2026-12-10) | TL kararları tablosu, onay satırı, Değerlendirilip seçilmeyen |
+| TL kararı (sürüm 5) "Asistan izni iste (Önerilen)": taslakta `guard_enabled: false` → ayrıca `ASSISTANTS_MANAGE`, yoksa 403 `forbidden`; değerlendirme de | TL kararları tablosu, Sayfa 1 › Ne yapılacak, kabul 10, Tasarım D › Taslak yolu, Hazır çözüm notu satırı, Etki haritası (`ChatCalls`, `EvaluationService.start`, studio yardımcısı), adım 16 |
 | Profil şeması değişirse göç ve geri uyum | Hazır çözüm notu son paragraf (profil biçimi göçsüz; kurum anahtarı göçlü, geriye uyumlu), adım 4, 5 |
+
+### Şart → madde (sürüm 5, güvenlik danışması adım 7)
+
+Kaynak: commit 92a39642 iletisindeki `Danış: security` satırı (ŞARTLI UYGUN; şart: taslak önizleme yolu
+`guard_enabled: false`'u asistan izni olmadan açıyor, "TL kabulü ya da (C) ile ASSISTANTS_MANAGE denetimi").
+
+| Şart | Karşılayan madde |
+|---|---|
+| Taslak önizleme yolu (`chat_calls.py:99-101, 131-133`, yalnızca `CHAT_DRAFT`) "Koruma kapalı"yı asistan izni olmadan açıyor | TL kararı "Asistan izni iste (Önerilen)" → (C) bu sürüm: adım 16 (studio yardımcısı, `ChatCalls.assistant` / `preview`, `EvaluationService.start`), kabul 10, adım 15 bütünsel inceleme |
+| Aynı taslak yolunu kullanan değerlendirme (yöneticinin ölçüm isteği) | Bugün › Sürüm 5 ölçümleri (başlatma `evaluation.manage`, işçi rol varsayılanı), adım 16 (başlatmada gerçek izinle, işçide `ChatCalls` üzerinden) |
 
 ### Şart → madde (2. tur kaydı)
 
@@ -1042,6 +1181,10 @@ Kayıt: `docs/denetim/2026-12-10-kyr-tasarim.md` (sürüm 2 @ 5a94e917, ŞARTLI 
 
 ### Sürüm geçmişi
 
+- Sürüm 5 (2026-12-10), dar revizyon: güvenlik danışmanının adım 7 bulgusu (taslak önizleme yolu "Koruma kapalı"yı
+  asistan izni olmadan açıyor) ve TL kararı "Asistan izni iste (Önerilen)": adım 16 (platform-engineer; studio
+  sözleşmesinde tek yardımcı, conversations taslak yolu, evaluation başlatma), kabul 10, Etki haritası ve Bugün
+  satırları, Tasarım D › Taslak yolu. Ek 6 metni değişmez. C türü: yetki (ADR-102 madde 2).
 - Sürüm 4 (2026-12-10): 2. tur kaydının (`docs/denetim/2026-12-10-kyr-tasarim-2.md`, ŞARTLI UYGUN) üç şartı ve iki
   önerisi işlendi: asistan kapatma yetkisi TL kararıyla ("Asistan yetkisi yeter"), adım 10 iki ardışık commit, Ek 6
   madde 5'te ADR-104 madde 4 istisnası ve §7.13 cümlesi. TL onayı "Onaylı (Önerilen)".
