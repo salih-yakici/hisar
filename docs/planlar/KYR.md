@@ -27,6 +27,11 @@ TL onayı (sürüm 4): 2026-12-10 — "Onaylı (Önerilen)" · yetki "Asistan ye
 
 TL onayı (sürüm 5 kararı): 2026-12-10 — "Asistan izni iste (Önerilen)" (plan metni TL'ye ayrıca gösterilecek)
 
+TL onayı (sürüm 5 planı): 2026-12-10 — "Onaylı, denetmene gönder (Önerilen)"
+
+TL kararı (düzenler kademesi): 2026-12-10 — "Yalnızca izin (Önerilen)" — denemede ve değerlendirmede yalnızca
+studio.assistants.manage aranır; kademe sayılmaz (Risk notundaki soru kapandı).
+
 ## Sayfa 1 — TL için
 
 **TL isteği 1 (2026-12-10, aynen):** "işaretle ve engelle'ye ek olarak profilleme de şöyle bir mantık ekleyebilir
@@ -182,7 +187,8 @@ kapatma yolu yok.
   çıkmaz; ama kurumun kendi kuralı devre dışıdır. Uyarı ve denetim kaydı bunu görünür kılar.
 - Sürüm 5: asistan izni olmayan ama asistanda "düzenler" kademesi olan kişi asistanı "Koruma kapalı" kaydedebilir,
   ama TL kararıyla denemede ve değerlendirmede bu taslağı çalıştıramaz (403). Varsayılan rollerde görülmez:
-  taslakla sohbet izni de asistan izni de yalnızca sahip ve yöneticide var. Yalnızca özel rolde görülür.
+  taslakla sohbet izni de asistan izni de yalnızca sahip ve yöneticide var. Yalnızca özel rolde görülür. Kapandı: TL
+  kararı "Yalnızca izin (Önerilen)" (2026-12-10); kademe sayılmaz, bu durum bilerek kabul edildi.
 
 ## Teknik ek
 
