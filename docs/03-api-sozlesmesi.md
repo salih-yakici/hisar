@@ -2528,7 +2528,9 @@ bilinmediğinde (eski biçimli koruma iletisi, LiteLLM içerik filtresi) satır 
 okur. Kurum koruma profilinde engelin tarafı için ret metni yazdıysa (KYR; mesaj engelinde "Mesaj engellendiğinde",
 cevap engelinde "Cevap engellendiğinde" metni, boşsa mesaj metni) `message` o metindir (tek satır, en çok 500 karakter)
 ve `details`'in sonuna `{field: "message", issue: "tenant"}` işareti gelir; istemci kurumun metnini yalnızca bu işaret
-varken son kullanıcıya gösterir. İşaret yoksa `message` bugünkü sabit metindir; metin `details`'e yazılmaz. Kod ve
+varken son kullanıcıya gösterir. Metin yalnızca geçidin kendi engel yanıtlarından gelir (400, akış hata çerçevesi,
+`content_filter` bitişli akışsız yanıt); akış içindeki sentetik içerik işaretinde `message` sabit metindir, işaret
+yoktur (ADR-104 Ek 6 madde 4). İşaret yoksa `message` bugünkü sabit metindir; metin `details`'e yazılmaz. Kod ve
 HTTP durumu aynıdır. Aynı `details` ve `message` akışın hata olayında da gelir. Hata gövdesindeki
 `request_id` kullanıcının gördüğü referans kodudur; portal-api kendi kimliğini `x-request-id` ile agent-service'e
 geçirir (agent-service 32 onaltılık biçimdeki gelen kimliği korur), iki servisin logu ve koşu özeti aynı kodu taşır.
