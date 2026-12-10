@@ -2,7 +2,8 @@
 import { useTranslation } from "react-i18next"
 
 import { categoryValues, ruleActionValues, sideValues } from "@/lib/api-types.gen"
-import { CATEGORY, RULE_ACTION, SIDE } from "../../labels"
+import { CATEGORY } from "@/lib/guard-categories"
+import { RULE_ACTION, SIDE } from "../../labels"
 import { SIDE_KEY, categoryAction, ruleAtLeast, strongerRule } from "../../rules"
 import type { Category, GuardRules, RuleAction, Side } from "../../types"
 import { ChoiceSelect } from "./choice-select"

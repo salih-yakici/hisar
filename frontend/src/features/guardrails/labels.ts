@@ -1,7 +1,6 @@
 /** Koruma değer kümelerinin etiketleri ve tonları (KS): üretilen kümeye anahtarlı (S18); renk tek başına anlam taşımaz. */
 import type { StatusTone } from "@/components/shared/status-badge"
 import {
-  categoryValues,
   entityActionValues,
   findingKindValues,
   modeValues,
@@ -10,21 +9,12 @@ import {
   sideValues,
 } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
+import { CATEGORY } from "@/lib/guard-categories"
 import { k } from "@/lib/i18n"
 import { lookup } from "@/lib/lookup"
 import type { GuardPackEntity, GuardTopic } from "./types"
 
 type FindingKind = (typeof findingKindValues)[number]
-
-export const CATEGORY = enumMap(categoryValues)<string>({
-  threat: k("Tehdit / şiddet"),
-  hate: k("Nefret / ayrımcılık"),
-  insult: k("Hakaret / küfür"),
-  sexual: k("Cinsel içerik"),
-  self_harm: k("Kendine zarar"),
-  special_category: k("Özel nitelikli veri (sağlık, din…)"),
-  prompt_attack: k("Talimat saldırısı"),
-})
 
 export const RULE_ACTION = enumMap(ruleActionValues)<string>({
   off: k("Kapalı"),

@@ -12,8 +12,9 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
+import { CATEGORY } from "@/lib/guard-categories"
 import { useGuardProfiles, useGuardStatus } from "../hooks/use-guard"
-import { CATEGORY, MODE } from "../labels"
+import { MODE } from "../labels"
 import { sameAsDefaultLabel } from "../rules"
 
 export function GuardProfileField({
