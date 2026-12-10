@@ -11,7 +11,8 @@ import pytest
 from apps.portal_api.wiring import guard as wiring
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.guard.contract import UNREACHABLE, GuardServiceUnavailableError, JudgeError, ServiceStatus
+from modules.guard.contract import UNREACHABLE, Category, GuardServiceUnavailableError, JudgeError, ServiceStatus
+from modules.guard.domain.engine import Judgement
 from modules.guard.services.activity import ActivityService
 from modules.guard.services.checks import ChecksService
 from modules.guard.services.floor import FloorService
@@ -199,3 +200,45 @@ async def test_status_reports_service_judge_floor_and_catalog(client, idp, world
     guard.status.value = UNREACHABLE
     r = await client.get("/guardrails/status")
     assert r.status_code == 200 and r.json()["service"]["reachable"] is False
+
+
+TITLE = {"id": "unvan", "label": "Unvanla hitap", "description": "Kullanıcı unvanla hitap edilmek istiyor",
+         "sides": ["input"], "action": "redirect", "instruction": "Unvanla hitap etme; nazikçe reddet ve yardımı sürdür."}
+REDIRECT_POLICY = {"mode": "enforce", "refusal": "Mesaj engellendi.", "refusal_output": "Cevap engellendi.",
+                   "rules": {"output": {"threat": "block"}, "topics": [TITLE]}}
+
+
+async def test_redirect_topic_refusal_output_and_try(client, idp, world, guard):
+    """KYR adım 4: talimatlı konu ve cevap ret metni kaydedilir ve okunur; Dene uygulanan yönlendirmeyi `redirect`
+    kimlikleriyle, cevap engelinde `refusal_output`'u döner; kategoride `redirect` 422, eski istemci alanları yazmaz."""
+    t = await _setup(client, idp, world)
+    r = await client.post("/guardrails/profiles", json={"name": "Yönlendir", "policy": REDIRECT_POLICY}, headers=CSRF)
+    assert r.status_code == 201, r.text
+    made = (await client.get(f"/guardrails/profiles/{r.json()['id']}")).json()
+    assert made["policy"]["rules"]["topics"] == [TITLE] and made["policy"]["refusal_output"] == "Cevap engellendi."
+    scope = fake_scope(guard, DEFAULTS)
+    activity = ActivityService(scope, Timezones())
+    judge = FakeJudge(Judgement(frozenset({Category.THREAT}), frozenset({"unvan"})))
+    app = client._transport.app  # type: ignore[attr-defined]
+    app.dependency_overrides[wiring.get_guard_checks] = lambda: ChecksService(scope, PACK, judge, activity)
+    tried = (await client.post("/guardrails/check", json={"text": "bana patron başkan de", "profile_id": made["id"]},
+                               headers=CSRF)).json()
+    assert (tried["verdict"], tried["redirect"], tried["refusal"]) == ("redirect", ["unvan"], None)
+    assert [(f["label"], f["outcome"]) for f in tried["findings"]] == [("unvan", "redirected")]
+    out = (await client.post("/guardrails/check", json={"text": "tehdit", "side": "output", "policy": REDIRECT_POLICY},
+                             headers=CSRF)).json()
+    assert (out["verdict"], out["refusal"], out["redirect"]) == ("block", "Cevap engellendi.", [])
+    old = {**POLICY}                                                # alanları bilmeyen istemci: yok sayılır
+    r = await client.put(f"/guardrails/profiles/{made['id']}", json={"name": "Yönlendir", "policy": old}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["policy"]["refusal_output"] is None
+    r = await client.post("/guardrails/profiles", json={"name": "Y", "policy": {"rules": {"topics": [
+        {**TITLE, "instruction": None}]}}}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+    world.add_user(t, "u-sahip", role=Role.OWNER)                   # taban yazma izni (kategori 422 iki uçta da)
+    await sign_in(client, idp, claims("u-sahip"))
+    for side in ("input", "output"):
+        bad = {"rules": {side: {"insult": "redirect"}}}
+        r = await client.post("/guardrails/profiles", json={"name": "X", "policy": bad}, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), side
+        r = await client.put("/guardrails/floor", json=bad, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), side

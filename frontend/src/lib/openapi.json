@@ -7679,6 +7679,20 @@
             ],
             "title": "Profile Id"
           },
+          "redirect": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect"
+          },
           "refusal": {
             "anyOf": [
               {
@@ -7887,6 +7901,18 @@
             ],
             "title": "Refusal"
           },
+          "refusal_output": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal Output"
+          },
           "rules": {
             "$ref": "#/components/schemas/GuardRulesIO"
           }
@@ -7972,7 +7998,12 @@
           },
           "input": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/RuleAction"
+              "enum": [
+                "off",
+                "flag",
+                "block"
+              ],
+              "type": "string"
             },
             "propertyNames": {
               "$ref": "#/components/schemas/Category"
@@ -7982,7 +8013,12 @@
           },
           "output": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/RuleAction"
+              "enum": [
+                "off",
+                "flag",
+                "block"
+              ],
+              "type": "string"
             },
             "propertyNames": {
               "$ref": "#/components/schemas/Category"
@@ -8141,6 +8177,18 @@
             "maxLength": 40,
             "title": "Id",
             "type": "string"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
           },
           "label": {
             "maxLength": 100,

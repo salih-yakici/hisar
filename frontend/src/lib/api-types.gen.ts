@@ -7461,6 +7461,8 @@ export interface components {
             mode: components["schemas"]["Mode"];
             /** Profile Id */
             profile_id: string | null;
+            /** Redirect */
+            redirect?: string[] | null;
             /** Refusal */
             refusal: string | null;
             /** Text */
@@ -7528,6 +7530,8 @@ export interface components {
             mode: components["schemas"]["Mode"];
             /** Refusal */
             refusal?: string | null;
+            /** Refusal Output */
+            refusal_output?: string | null;
             rules?: components["schemas"]["GuardRulesIO"];
         };
         /** GuardProfileIn */
@@ -7569,11 +7573,11 @@ export interface components {
             };
             /** Input */
             input?: {
-                [key: string]: components["schemas"]["RuleAction"];
+                [key: string]: "off" | "flag" | "block";
             };
             /** Output */
             output?: {
-                [key: string]: components["schemas"]["RuleAction"];
+                [key: string]: "off" | "flag" | "block";
             };
             /** Scan Documents */
             scan_documents?: boolean | null;
@@ -7623,6 +7627,8 @@ export interface components {
             description: string;
             /** Id */
             id: string;
+            /** Instruction */
+            instruction?: string | null;
             /** Label */
             label: string;
             /** Sides */
@@ -20512,6 +20518,8 @@ export const feedbackInReasonAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<c
 export const fieldTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FieldType"]> = ["integer", "choice", "boolean", "text", "date", "datetime", "money"];
 export const findingKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FindingKind"]> = ["category", "entity", "custom", "topic"];
 export const guardCustomRuleIOKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardCustomRuleIO"]["kind"]> = ["keyword", "pattern"];
+export const guardRulesIOInputValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardRulesIO"]["input"][string]> = ["off", "flag", "block"];
+export const guardRulesIOOutputValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardRulesIO"]["output"][string]> = ["off", "flag", "block"];
 export const identityModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IdentityMode"]> = ["tenant", "user", "mixed"];
 export const installStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InstallStatus"]> = ["active", "needs_config"];
 export const internetModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InternetMode"]> = ["allowlist", "open"];

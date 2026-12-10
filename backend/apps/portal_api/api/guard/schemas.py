@@ -41,6 +41,10 @@ from modules.guard.services.status import StatusView
 CUSTOM_MAX = 200                # şema tavanı; asıl sınır kurum kısıtı (`guardrail_rules_per_tenant`, 409)
 TOPICS_MAX = 50                 # şema tavanı; asıl sınır `guard_topics_per_profile` (409)
 TEXT_MAX = 1_000_000            # şema tavanı; asıl sınır `guard_check_max_chars` (422)
+INSTRUCTION_MAX = 1000          # şema tavanı; asıl sınır guard doğrulaması (10–500, boşluk sadeleşir)
+
+# Kategori eylemi: `redirect` yalnızca konuda (KYR, ADR-104 Ek 6) — kategoride küme dışı, Pydantic 422
+CategoryAction = Literal[RuleAction.OFF, RuleAction.FLAG, RuleAction.BLOCK]
 
 
 class GuardEntityRuleIO(BaseModel):
@@ -61,11 +65,12 @@ class GuardTopicIO(BaseModel):
     description: str = Field(max_length=1000)
     sides: list[Side] = Field(min_length=1, max_length=2)
     action: RuleAction
+    instruction: str | None = Field(default=None, max_length=INSTRUCTION_MAX)   # yalnızca `redirect`te saklanır
 
 
 class GuardRulesIO(BaseModel):
-    input: dict[Category, RuleAction] = Field(default_factory=dict[Category, RuleAction])
-    output: dict[Category, RuleAction] = Field(default_factory=dict[Category, RuleAction])
+    input: dict[Category, CategoryAction] = Field(default_factory=dict[Category, CategoryAction])
+    output: dict[Category, CategoryAction] = Field(default_factory=dict[Category, CategoryAction])
     entities: dict[str, GuardEntityRuleIO] = Field(default_factory=dict[str, GuardEntityRuleIO])
     custom: list[GuardCustomRuleIO] = Field(default_factory=list[GuardCustomRuleIO], max_length=CUSTOM_MAX)
     topics: list[GuardTopicIO] = Field(default_factory=list[GuardTopicIO], max_length=TOPICS_MAX)
@@ -85,7 +90,8 @@ class GuardRulesIO(BaseModel):
 
 class GuardPolicyIO(OutModel):
     mode: Mode = Mode.MONITOR
-    refusal: str | None = Field(default=None, max_length=REFUSAL_MAX)
+    refusal: str | None = Field(default=None, max_length=REFUSAL_MAX)                  # mesaj engelinde
+    refusal_output: str | None = Field(default=None, max_length=REFUSAL_MAX)           # cevap engelinde; boşsa refusal
     rules: GuardRulesIO = Field(default_factory=GuardRulesIO)
 
     def to_policy(self) -> Policy:
@@ -158,6 +164,7 @@ class GuardCheckOut(OutModel):
     refusal: str | None
     profile_id: UUID | None
     findings: list[GuardFindingOut]
+    redirect: list[str] | None = None            # uygulanan yönlendirme konularının kimlikleri
 
     @classmethod
     def of_result(cls, r: CheckResult) -> GuardCheckOut:

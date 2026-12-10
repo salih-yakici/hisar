@@ -828,7 +828,8 @@ GET    /guardrails/floor                           → {rules, updated_at|null}
 PUT    /guardrails/floor {rules}                   → {rules, updated_at}
 POST   /guardrails/check {side? (input|output), text, profile_id? | policy?}
                                                    → {verdict, mode, text, blocked_by|null, unchecked, refusal|null,
-                                                      profile_id|null, findings: [{kind, label, side, outcome, count}]}
+                                                      profile_id|null, findings: [{kind, label, side, outcome, count}],
+                                                      redirect?: [konu kimliği]}
 GET    /guardrails/activity?days=7|30              → {days, rows: [{day, profile_id, source, side, rule_kind, rule,
                                                                      outcome, count}]}
 GET    /guardrails/status                          → {service: {reachable, judge_model|null, judge_healthy,
@@ -837,10 +838,10 @@ GET    /guardrails/status                          → {service: {reachable, jud
                                                       entities: [{slug, name, label, description, default_enabled,
                                                       default_action}], limits: {anahtar: değer}}
 Profile = {id, name, is_default, policy, created_at, updated_at}
-policy  = {mode (monitor|enforce; varsayılan monitor), refusal|null (≤ 500), rules}
-rules   = {input: {Category: RuleAction}, output: {…}, entities: {slug: {enabled, action (mask|block)}},
+policy  = {mode (monitor|enforce; varsayılan monitor), refusal|null (≤ 500), refusal_output?|null (≤ 500), rules}
+rules   = {input: {Category: off|flag|block}, output: {…}, entities: {slug: {enabled, action (mask|block)}},
            custom: [{kind (keyword|pattern), label, value, action}], topics: [{id, label, description,
-           sides[], action}], scan_output, scan_documents}
+           sides[], action (RuleAction), instruction?|null}], scan_output, scan_documents}
 ```
 
 - İzinler: görme `platform.guardrails.view`; profil ve Dene `platform.guardrails.manage`; taban yazma
@@ -849,8 +850,16 @@ rules   = {input: {Category: RuleAction}, output: {…}, entities: {slug: {enabl
   bir `#` rakam / `?` harf); ham regex kabul edilmez; etiket 2–24. Maske etiketi `[TCKN_REDACTED]`, kelimede
   `[KEYWORD_REDACTED]`; engelde istek reddedilir (agent-service `content_blocked` 400).
 - Değer kümeleri: `Category` (`prompt_attack`, `insult`, `hate`, `threat`, `self_harm`, `sexual`,
-  `special_category`), `RuleAction` (`off`, `flag`, `block`), `Mode`, `Side`, `Verdict`, `Outcome`, `FindingKind`,
-  `Source`; küme dışı değer, bilinmeyen paket varlığı, ham regex ve kötü konu kimliği `validation_error` (422).
+  `special_category`), `RuleAction` (`off`, `flag`, `redirect`, `block`; kategoride `redirect` yok), `Mode`, `Side`,
+  `Verdict` (`allow`, `flag`, `redirect`, `mask`, `block`), `Outcome` (`redirected`, `would_redirect` dahil),
+  `FindingKind`, `Source`; küme dışı değer, bilinmeyen paket varlığı, ham regex ve kötü konu kimliği
+  `validation_error` (422).
+- Ret metinleri ve yönlendirme (KYR, ADR-104 Ek 6): `refusal` mesaj engelinde, `refusal_output` cevap engelinde
+  gösterilen kurum metni (boşsa `refusal`); Dene'nin `refusal`'ı tarafa göre. Konu eylemi `redirect` yalnızca profilde,
+  yalnızca `sides: ["input"]` ve `instruction` (10–500 karakter) ile; aksi, tabanda ya da kategoride `redirect`
+  `validation_error` (422). Başka eylemde `instruction` saklanmaz. Dene'de uygulanan yönlendirme `verdict: redirect`
+  ve `redirect` konu kimlikleriyle döner (talimat dönmez). Alanları göndermeyen eski istemci profili kaydederse
+  `refusal_output` düşer, talimatsız yönlendirme konusu 422 alır.
 - Sınırlar: profil `guard_profiles_per_tenant` (`guard_profile_limit_reached` 409), özel kural
   `guardrail_rules_per_tenant` (profil ve taban başına; `guardrail_rule_limit_reached` 409), konu
   `guard_topics_per_profile` (`guard_topic_limit_reached` 409), Dene metni `guard_check_max_chars`
