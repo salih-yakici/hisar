@@ -40,6 +40,10 @@ TL kararı (sürüm 6, ret metni sahteciliği): 2026-12-10 — "Yalnız güvenil
 
 TL kararı (sürüm 6, pazaryeri paketi): 2026-12-10 — "KYR'ye girsin (Önerilen)"
 
+TL onayı (sürüm 6 planı): 2026-12-10 — "Onaylı, denetmene gönder (Önerilen)"
+
+TL onayı (pazaryeri paket iletisi, B): 2026-12-10 — "Uygun (Önerilen)"
+
 ## Sayfa 1 — TL için
 
 **TL isteği 1 (2026-12-10, aynen):** "işaretle ve engelle'ye ek olarak profilleme de şöyle bir mantık ekleyebilir
@@ -1102,7 +1106,7 @@ Gerekçeler:
        değişmeden yeşil.
     2. Davranış: `marketplace/domain/package.py::_definition`, `sampling` denetiminin yanında: `any(raw.get(k) is not
        None for k in GUARD_CHOICE_FIELDS)` → `_bad(...)` (`validation_error` 422, "Paket: …"; şablon kuralıyla aynı
-       ölçüt: `None` olmayan her değer, `true` dahil). Önerilen ileti (B türü, aşağıda): "Paket: guard_profile /
+       ölçüt: `None` olmayan her değer, `true` dahil). İleti (B türü, TL onaylı): "Paket: guard_profile /
        semantic_guard / guard_enabled pakette taşınmaz (kurumun asistanında seçilir)".
     - Test (birim, `tests/modules/marketplace/test_packages.py` `test_invalid_packages_are_rejected_with_reason`
       parametre satırları): `guard_profile`, `semantic_guard: false`, `semantic_guard: true`, `guard_enabled: false`,
