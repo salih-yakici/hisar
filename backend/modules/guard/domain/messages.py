@@ -16,9 +16,10 @@ import json
 from collections.abc import Mapping, Sequence
 
 from hisar_core.json_values import as_array, as_object, is_object
+from modules.guard.contract import GuardInputMode
 
 Row = Mapping[str, object]
-USER, TOOL = "user", "tool"
+USER, TOOL, SYSTEM = "user", "tool", "system"
 
 
 def row_texts(row: Row) -> list[str]:
@@ -46,6 +47,26 @@ def ends_with_user(rows: Sequence[Row] | None, roles: Sequence[str]) -> bool:
     if rows:
         return str(rows[-1].get("role") or "") == USER
     return bool(roles) and roles[-1] == USER
+
+
+def input_text(texts: Sequence[str], rows: Sequence[Row] | None, mode: GuardInputMode | None) -> str | None:
+    """Girdi anlamında yargılanacak metin (ADR-104 ek 4). `skip`: yok. `judge`: son kullanıcı rolündeki metin, istek
+    araçla bitse de. İddia yoksa ya da `judge`'da roller bilinmiyorsa (satır metinleri metin sayısını tutmaz; rol
+    "son kullanıcı metni" güvenilir değil): istek kullanıcı iletisiyle bitiyorsa son metin (bugünkü kural). Sistem
+    iletisinin metni hiçbir yolda yargılanmaz (KYR: yönlendirme koruyucusu sistem iletisini de `texts`'te görür): rol
+    biliniyorsa son metnin rolü kullanıcı olmalı, bilinmiyorsa son metin sistem satırının metni olmamalı."""
+    if mode == GuardInputMode.SKIP or not texts:
+        return None
+    roles = known_roles(texts, rows)
+    if mode == GuardInputMode.JUDGE and roles is not None:
+        users = [t for t, r in zip(texts, roles, strict=True) if r == USER]
+        return users[-1] if users else None
+    if not ends_with_user(rows, roles if roles is not None else (USER,) * len(texts)):
+        return None
+    if roles is not None:
+        return texts[-1] if roles[-1] == USER else None
+    system = {t for row in rows or () if row.get("role") == SYSTEM for t in row_texts(row)}
+    return None if texts[-1] in system else texts[-1]
 
 
 def tool_arguments(calls: Sequence[object]) -> tuple[str, ...]:

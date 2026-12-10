@@ -1,5 +1,6 @@
 """Geçit koruma ucu (KS › Geçit akışı; LiteLLM 1.103.4 Generic Guardrail API): `hisar-koruma` (istek ve cevap: kural
-katmanı + çıktı anlamı) ve `hisar-koruma-anlam` (istek: girdi anlamı, `stage: semantic`).
+katmanı + çıktı anlamı), `hisar-koruma-anlam` (istek: girdi anlamı, `stage: semantic`) ve `hisar-koruma-yonlendir`
+(istek: girdi yönlendirmesi olan profilde girdi anlamı ve talimat, `stage: redirect`; `redirect_stage.py`, KYR).
 
 1. Kurum `user_api_key_team_id`'den (`TEAM_CACHE_S`; "bulunamadı" da önbellekte). Takımsız / tanınmayan → geçer,
    sayılmaz, metinsiz `guard.no_tenant`.
@@ -13,14 +14,14 @@ katmanı + çıktı anlamı) ve `hisar-koruma-anlam` (istek: girdi anlamı, `sta
 3. Kural katmanı her turda bütün metne; uygulanan engel varsa yargıca gidilmez. Araç sonucu `scan_documents`, çıktı
    `scan_output` ile. Araç argümanı hiçbir yolda maskelenmez (TL kararı F2): geçmiş asistan iletisinin argümanı
    denetlenmez, cevaptaki argümana yalnızca ENGEL (JSON metin yaprakları, `messages.argument_text`).
-4. Anlam: girdide kip iddiasına göre (ADR-104 ek 4; `input_text`): `judge` son kullanıcı metni (istek nasıl biterse
-   bitsin), `skip` hiç; iddia yoksa ya da `judge`'da roller bilinmiyorsa yalnızca istek kullanıcı iletisiyle bitiyorsa
-   son ileti. Çıktıda yeni biten cümleler (önceki bağlamla).
+4. Anlam: girdide kip iddiasına göre (ADR-104 ek 4; `messages.input_text`): `judge` son kullanıcı metni (istek nasıl
+   biterse bitsin), `skip` hiç; iddia yoksa ya da `judge`'da roller bilinmiyorsa yalnızca istek kullanıcı iletisiyle
+   bitiyorsa son ileti. Çıktıda yeni biten cümleler (önceki bağlamla).
    Uygulanan kurallarda hedef yoksa (izle kipi) yargıç beklenmez, arka planda koşar ve sayılır.
 5. Sayım: akışta (tür, etiket, sonuç) çağrı ve taraf başına bir kez (`services/streams.py`); girdide yalnızca son
    iletinin bulguları.
 6. Akışta bekletme: kesim noktası kural eşleşmesini ve maske etiketini bölmez (`segments.complete_length`).
-Metin loglanmaz; log ve göstergede kurum, profil, etiket ve sayı.
+Metin ve ret metni loglanmaz; log ve göstergede kurum, profil, etiket, taraf ve sayı.
 """
 from __future__ import annotations
 
@@ -63,16 +64,9 @@ from modules.guard.domain.engine import (
 )
 from modules.guard.domain.expiring import ExpiringCache
 from modules.guard.domain.floor import Effective, effective
-from modules.guard.domain.messages import (
-    TOOL,
-    USER,
-    Row,
-    argument_text,
-    ends_with_user,
-    known_roles,
-    text_roles,
-    tool_arguments,
-)
+from modules.guard.domain.messages import TOOL, Row, argument_text, input_text, text_roles, tool_arguments
+from modules.guard.domain.policy import REFUSAL_MAX
+from modules.guard.domain.redirect import has_redirect
 from modules.guard.domain.segments import (
     complete_length,
     holdback,
@@ -83,6 +77,7 @@ from modules.guard.domain.segments import (
 )
 from modules.guard.ports import Judge, JudgeUnavailableError, StreamStates
 from modules.guard.services.activity import ActivityService
+from modules.guard.services.redirect_stage import JudgeHooks, RedirectCall, RedirectStage
 from modules.guard.services.rules import LoadedPolicy, PolicyLoader
 from modules.guard.services.streams import StreamTracker, stream_key
 from modules.platform.contract import TenantGuard
@@ -101,6 +96,7 @@ class Stage(StrEnum):
     """Geçitteki koruyucu (`additional_provider_specific_params.stage`)."""
     RULES = "rules"                  # hisar-koruma: kural katmanı + çıktı anlamı
     SEMANTIC = "semantic"            # hisar-koruma-anlam: girdi anlamı
+    REDIRECT = "redirect"            # hisar-koruma-yonlendir: girdi yönlendirmesi olan profilde girdi anlamı + talimat
 
 
 class Action(StrEnum):
@@ -129,6 +125,8 @@ class GatewayAnswer:
     texts: tuple[str, ...] | None = None
     holdback: tuple[int, ...] | None = None
     blocked_reason: str | None = None
+    structured_messages: tuple[Row, ...] | None = None
+    label: str | None = None         # yalnızca log: engel etiketi (ileti ret metni taşıyabilir, loglanmaz)
 
 
 @dataclass(frozen=True)
@@ -173,34 +171,26 @@ def selection(claims: Mapping[str, Claim]) -> Selection:
     return profile, semantic if isinstance(semantic, bool) else True, mode, claims.get(GUARD_ENABLED_CLAIM) is not False
 
 
-def input_text(call: GatewayCall, mode: GuardInputMode | None) -> str | None:
-    """Girdi anlamında yargılanacak metin (ADR-104 ek 4). `skip`: yok. `judge`: son kullanıcı rolündeki metin, istek
-    araçla bitse de. İddia yoksa ya da `judge`'da roller bilinmiyorsa (satır metinleri metin sayısını tutmaz; rol
-    "son kullanıcı metni" güvenilir değil): istek kullanıcı iletisiyle bitiyorsa son metin (bugünkü kural)."""
-    if mode == GuardInputMode.SKIP or not call.texts:
-        return None
-    roles = known_roles(call.texts, call.rows)
-    if mode == GuardInputMode.JUDGE and roles is not None:
-        users = [t for t, r in zip(call.texts, roles, strict=True) if r == USER]
-        return users[-1] if users else None
-    return call.texts[-1] if ends_with_user(call.rows, text_roles(call.texts, call.rows)) else None
-
-
 def _empty(text: str) -> RulePass:
     nothing = RuleResult(text, None, ())
     return RulePass(nothing, nothing)
 
 
 def _blocked(result: CheckResult, side: Side) -> GatewayAnswer:
-    """Engel iletisi taraf ekiyle; cevaptaki araç argümanı engeli de `output`."""
-    return GatewayAnswer(Action.BLOCKED, blocked_reason=BLOCK_REASON.format(label=result.blocked_by, side=side.value))
+    """Engel iletisi taraf ekiyle (cevaptaki araç argümanı engeli de `output`) ve tarafın ret metniyle (KYR, ADR-104
+    Ek 6 madde 4): metin tek satıra (CR ve U+2028 dahil bütün boşluklar tek boşluk) ve `REFUSAL_MAX`'a indirilir."""
+    refusal = " ".join((result.refusal or "").split())[:REFUSAL_MAX].rstrip()
+    reason = BLOCK_REASON.format(label=result.blocked_by, side=side.value)
+    return GatewayAnswer(Action.BLOCKED, blocked_reason=f"{reason}: {refusal}" if refusal else reason,
+                         label=result.blocked_by)
 
 
 class GatewayService:
     def __init__(self, tenants: TeamTenants, verify: TokenVerifier, loader: PolicyLoader, pack: Pack, judge: Judge,
-                 activity: ActivityService, streams: StreamStates) -> None:
+                 activity: ActivityService, streams: StreamStates, redirects: RedirectStage) -> None:
         self.tenants, self.verify, self.loader, self.pack = tenants, verify, loader, pack
         self.judge, self.activity, self.streams = judge, activity, StreamTracker(streams)
+        self.redirects = redirects
         self._tasks: set[asyncio.Task[None]] = set()
 
     async def check(self, call: GatewayCall) -> GatewayAnswer:
@@ -216,7 +206,9 @@ class GatewayService:
             return GatewayAnswer(Action.NONE)
         eff = effective(loaded.policy, loaded.floor, semantic=semantic, enabled=enabled)
         ctx = _Ctx(tenant, loaded, eff, call, mode)
-        if call.stage == Stage.SEMANTIC:
+        if call.stage == Stage.REDIRECT:
+            answer, verdict = await self._redirect(ctx)
+        elif call.stage == Stage.SEMANTIC:
             answer, verdict = await self._semantic_input(ctx)
         elif call.side == Side.INPUT:
             answer, verdict = await self._rules_input(ctx)
@@ -225,7 +217,7 @@ class GatewayService:
         GUARD_CHECKS.labels(call.stage, call.side.value, verdict.value).inc()
         if answer.action == Action.BLOCKED:
             log.info("guard.block", extra={"tenant_id": str(tenant), "profile_id": str(loaded.profile_id),
-                                           "label": answer.blocked_reason})
+                                           "label": answer.label, "side": call.side.value})
         return answer
 
     def _selection(self, tenant: UUID, token: str | None) -> Selection:
@@ -271,8 +263,9 @@ class GatewayService:
     # --- istek: anlam katmanı -----------------------------------------------------------------------------------
 
     async def _semantic_input(self, ctx: _Ctx) -> tuple[GatewayAnswer, Verdict]:
-        asked = targets(ctx.eff, Side.INPUT)
-        text = input_text(ctx.call, ctx.input_mode) if asked else None
+        asked = targets(ctx.eff, Side.INPUT)        # girdi yönlendirmesi varsa anlam `redirect` aşamasında (tek yargı)
+        call = ctx.call
+        text = input_text(call.texts, call.rows, ctx.input_mode) if asked and not has_redirect(ctx.eff) else None
         if text is None:
             return GatewayAnswer(Action.NONE), Verdict.ALLOW
         if not enforced_targets(ctx.eff, Side.INPUT):
@@ -283,6 +276,21 @@ class GatewayService:
         if result.blocked_by:
             return _blocked(result, Side.INPUT), Verdict.BLOCK
         return GatewayAnswer(Action.NONE), result.verdict
+
+    async def _redirect(self, ctx: _Ctx) -> tuple[GatewayAnswer, Verdict]:
+        call = ctx.call
+        if call.side != Side.INPUT:      # yönlendirme yalnızca istekte (`pre_call`)
+            return GatewayAnswer(Action.NONE), Verdict.ALLOW
+        hooks = JudgeHooks(lambda t, asked: self._judged(ctx, Side.INPUT, t, "", asked, _empty(t)),
+                           lambda findings: self._record(ctx, findings),
+                           lambda t, asked: self._later(self._judge_and_count(ctx, Side.INPUT, t, "", asked)))
+        judged = input_text(call.texts, call.rows, ctx.input_mode)
+        out = await self.redirects.run(RedirectCall(ctx.tenant_id, ctx.loaded.profile_id, ctx.eff, call.texts,
+                                                    call.rows, judged, call.key_hash), hooks)
+        if out.blocked is not None:
+            return _blocked(out.blocked, Side.INPUT), Verdict.BLOCK
+        action = Action.NONE if out.rows is None else Action.INTERVENED
+        return GatewayAnswer(action, structured_messages=out.rows), out.verdict
 
     # --- cevap ----------------------------------------------------------------------------------------------------
 
@@ -376,4 +384,4 @@ class GatewayService:
         await self.activity.record(ctx.tenant_id, ctx.loaded.profile_id, Source.GATEWAY, findings)
 
 
-_VERDICT_ORDER = [Verdict.ALLOW, Verdict.FLAG, Verdict.MASK, Verdict.BLOCK]
+_VERDICT_ORDER = [Verdict.ALLOW, Verdict.FLAG, Verdict.REDIRECT, Verdict.MASK, Verdict.BLOCK]

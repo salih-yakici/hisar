@@ -21,8 +21,8 @@ EMBED_PURPOSE = "embed"                 # gömme oturumunun kısa ömürlü anah
 # Kurumun yargıç anahtarı (KS, K1): yalnızca guard-service üretir (litellm-admin kuralı, adım 9a); korumadan çıkar
 GUARD_JUDGE_PURPOSE = "guard-judge"
 # Yargıç anahtarının kapattığı genel koruyucular (LiteLLM `default_on`; geçit yapılandırması adım 20): yargıç çağrısı
-# yeniden korumaya takılmasın
-GUARD_JUDGE_OPT_OUT = ("hisar-koruma", "hisar-koruma-anlam")
+# yeniden korumaya takılmasın (yönlendirme koruyucusu KYR, ADR-104 Ek 6 madde 2: yargıç döngüsü kapanır)
+GUARD_JUDGE_OPT_OUT = ("hisar-koruma", "hisar-koruma-anlam", "hisar-koruma-yonlendir")
 GUARD_JUDGE_ALIAS = "koruma"            # anahtar takma adı "<kısa ad>/koruma-<ek>": analitikte "Koruma" satırı
 
 

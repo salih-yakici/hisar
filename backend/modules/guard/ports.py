@@ -171,6 +171,21 @@ class StreamStates(Protocol):
         ...
 
 
+class RedirectMemory(Protocol):
+    """Verilmiş yönlendirme kararı (KYR, ADR-104 Ek 6 madde 3; Redis `guard:redirect:<anahtar>`, 10 dk ömür). Anahtarı
+    çağıran kurar (kurum, profil, sistem iletisi özeti, son kullanıcı metni özeti); değer yalnızca konu kimlikleri."""
+    async def recall(self, key: str) -> tuple[str, ...]: ...
+    async def remember(self, key: str, topic_ids: Sequence[str]) -> None: ...
+    async def forget(self, key: str) -> None: ...
+
+
+class JudgeKeyMarks(Protocol):
+    """guard'ın aldığı yargıç anahtarlarının SHA-256 özetleri (KYR yargıç güvencesi; Redis `guard:judgekey:<özet>`,
+    anahtar ömrü kadar). LiteLLM `user_api_key_hash` aynı özettir; anahtarın kendisi saklanmaz."""
+    async def mark(self, key_hash: str) -> None: ...
+    async def marked(self, key_hash: str) -> bool: ...
+
+
 class JudgeUnavailableError(Exception):
     """Yargıç kararı alınamadı (K3: istek geçer, `unchecked`). `reason`: unavailable | timeout | budget | denied."""
 
