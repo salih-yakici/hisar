@@ -140,3 +140,32 @@ async def test_end_of_stream_block_frame_side_suffix(message, details):
     with pytest.raises(AppError) as e:
         await _collect(_chunks(_aiter(parts)))
     assert e.value.code == "content_blocked" and e.value.details == details
+
+
+@pytest.mark.parametrize("content", ["Content blocked: TCKN (both)", "Content blocked: TCKN ()"])
+async def test_unknown_side_suffix_is_still_a_block_with_its_label_in_every_synthetic_path(content):
+    """Yönetici kararı KSD adım 2: bilinmeyen ekli sentetik engel yine engel; etiket kalır, taraf yok (adım 1 kuralı)."""
+    rule = [{"field": "rule", "issue": "TCKN"}]
+    with pytest.raises(AppError) as e:
+        await _collect(_chunks(_aiter(_sse(content))))
+    assert e.value.details == rule
+    r = httpx.Response(200, stream=_Stream(_sse(content)))
+    with pytest.raises(AppError) as e:
+        await _relay_checked(r)
+    assert e.value.details == rule and r.is_closed
+    with pytest.raises(AppError) as e:
+        _raise_if_synthetic_block({"choices": [{"finish_reason": "content_filter", "message": {"content": content}}]})
+    assert e.value.details == rule
+
+
+async def test_free_text_after_the_suffix_is_not_a_marker_in_any_synthetic_path():
+    """Ekten sonra serbest metin: işaret değil (bugünkü gibi) — akışta cevap aynen akar; içerik filtresi bitişli tek
+    seferlik yanıtta engel yine engel ama etiket uymayan metinden alınmaz (`word`)."""
+    content = "Content blocked: TCKN (input) diye bir ileti"
+    chunks = await _collect(_chunks(_aiter(_sse(content))))
+    assert "".join((c["choices"][0]["delta"].get("content") or "") for c in chunks) == content
+    parts = _sse(content)
+    assert b"".join(await _collect(await _relay_checked(httpx.Response(200, stream=_Stream(parts))))) == b"".join(parts)
+    with pytest.raises(AppError) as e:
+        _raise_if_synthetic_block({"choices": [{"finish_reason": "content_filter", "message": {"content": content}}]})
+    assert e.value.details == [{"field": "rule", "issue": "word"}]

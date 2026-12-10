@@ -89,13 +89,16 @@ def _raise_for_status(r: httpx.Response) -> None:
 # tek seferlik yanıtta `finish_reason: content_filter`, akışta "stop" (kaybolur) — akışta işaret, cevabın
 # TAMAMININ bu metin olmasıdır. Modele bu cümleyi aynen yazdıran kullanıcı yalnızca kendi oturumunda hata görür.
 # Koruma Servisi iletisinin isteğe bağlı taraf eki ("Content blocked: TCKN (input)", KSD) `block_error`'a geçer.
-_SYNTHETIC = re.compile(r"Content blocked: ([A-Z0-9_]{1,24})(?: \((input|output)\))?")
-# Engel: (etiket, taraf); taraf ek yoksa None
+# Kural `hisar_core.gateway_errors` ile aynı: ekin içi bilinmiyorsa yine engel, etiket kalır, taraf yok; ekten sonra
+# serbest metin varsa işaret değil.
+_SYNTHETIC = re.compile(r"Content blocked: ([A-Z0-9_]{1,24})(?: \(([^()]*)\))?")
+_SIDES = frozenset({"input", "output"})
+# Engel: (etiket, taraf); taraf ek yoksa ya da bilinmiyorsa None
 Block = tuple[str, str | None]
 
 
 def _block(m: re.Match[str]) -> Block:
-    return m.group(1), m.group(2)
+    return m.group(1), m.group(2) if m.group(2) in _SIDES else None
 
 
 def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
