@@ -8,6 +8,8 @@ from enum import StrEnum
 GUARD_TOKEN_AUDIENCE = "guard-service"
 GUARD_TOKEN_SIGNERS = {"agent-service": "guard-agent", "runs-worker": "guard-runs"}
 GUARD_INPUT_CLAIM = "input"          # girdi kipi iddiasının anahtarı (ADR-104 ek 4)
+GUARD_PROFILE_CLAIM = "profile"      # koruma profili iddiasının anahtarı (profil kimliği)
+GUARD_SEMANTIC_CLAIM = "semantic"    # anlamsal denetim iddiasının anahtarı (bool)
 
 
 class GuardInputMode(StrEnum):

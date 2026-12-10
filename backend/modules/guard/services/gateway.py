@@ -33,6 +33,8 @@ from hisar_core.job_token import Claim
 from hisar_core.metrics import GUARD_CHECKS
 from modules.guard.contract import (
     GUARD_INPUT_CLAIM,
+    GUARD_PROFILE_CLAIM,
+    GUARD_SEMANTIC_CLAIM,
     CheckResult,
     Finding,
     GuardInputMode,
@@ -155,10 +157,10 @@ def selection(claims: Mapping[str, Claim]) -> Selection:
     """İmzalı koruma belirtecinin iddiaları → (profil, anlamsal, girdi kipi). İddiasız: kurum varsayılanı, anlamsal
     açık, girdi kipi yok (bugünkü kural). Tanınmayan kip değeri iddiasız sayılır."""
     try:
-        profile = UUID(str(claims["profile"])) if claims.get("profile") else None
+        profile = UUID(str(claims[GUARD_PROFILE_CLAIM])) if claims.get(GUARD_PROFILE_CLAIM) else None
     except ValueError:
         profile = None
-    semantic, claimed = claims.get("semantic"), claims.get(GUARD_INPUT_CLAIM)
+    semantic, claimed = claims.get(GUARD_SEMANTIC_CLAIM), claims.get(GUARD_INPUT_CLAIM)
     mode = next((m for m in GuardInputMode if m == claimed), None)
     return profile, semantic if isinstance(semantic, bool) else True, mode
 
