@@ -925,7 +925,8 @@ async def test_mcp_tool_offered_called_with_caller_key_and_grounds_answer():
     out = await mcp_runner(model, client=client).handle(CALLER, body(model="assistant:ik"))
     sent = model.calls[0][1]
     names = [t["function"]["name"] for t in sent["tools"]]
-    assert names == ["ik-sistemi__izin_bakiyesi", "read_tool_result"]     # kendi bağlantısının aracı + okuma (BG)
+    assert names == ["ik-sistemi__izin_bakiyesi", "read_tool_result",
+                     "current_time"]                                      # bağlantının aracı + okuma (BG) + saat (K4)
     assert sent["tools"][0]["function"]["description"].startswith("[İK sistemi]")
     assert "Bağlı sistemler (canlı veri): İK sistemi" in sent["messages"][0]["content"]
     assert client.calls == [("sk-acme", "hx_ik_sistemi-izin_bakiyesi", {"personel_no": "1002"})]   # ADR-009
@@ -934,10 +935,11 @@ async def test_mcp_tool_offered_called_with_caller_key_and_grounds_answer():
     assert out.body["choices"][0]["message"]["content"] == "Kalan izniniz 20 gün."   # kaynaksız ama dayanaklı
 
 
-async def test_mcp_no_open_tools_or_unapproved_means_no_tools():
+async def test_mcp_no_open_tools_or_unapproved_means_only_the_clock_tool():
     model = ScriptedModel(answer("İK sistemine şu an ulaşılamıyor."))
     out = await mcp_runner(model, directory=McpDir(tools=())).handle(CALLER, body(model="assistant:ik"))
-    assert not model.calls[0][1].get("tools")
+    # Bağlantı aracı ve okuma aracı yok; yalnızca saat aracı gider (KSD2 K4: her çalıştırmada)
+    assert [t["function"]["name"] for t in model.calls[0][1]["tools"]] == ["current_time"]
     assert "Bağlı sistemlere şu an ulaşılamıyor" in model.calls[0][1]["messages"][0]["content"]
     # Dokümansız asistanda kaynak koruması yok (selamlaşma vb. engellenmez); model ulaşılamadığını söyler
     assert out.body["choices"][0]["message"]["content"] == "İK sistemine şu an ulaşılamıyor."
@@ -966,7 +968,7 @@ async def test_semantic_selection_and_search_tools_opens_reserve_tool():
                            limits=Limits(tools_selected_per_run=2)).handle(CALLER, body(model="assistant:ik"))
     first = [t["function"]["name"] for t in model.calls[0][1]["tools"]]
     assert first == ["ik-sistemi__arac_3", "ik-sistemi__arac_1", "search_tools",
-                     "read_tool_result"]                                    # eşik altı (0.1) verilmedi
+                     "read_tool_result", "current_time"]                    # eşik altı (0.1) verilmedi
     second = [t["function"]["name"] for t in model.calls[1][1]["tools"]]
     assert "ik-sistemi__izin_talebi" in second                                # search_tools açtı
     assert client.calls[-1][1] == "hx_ik_sistemi-izin_talebi"
@@ -1219,7 +1221,8 @@ async def test_general_assistant_answers_without_sources_with_tenant_instruction
     system = model.calls[0][1]["messages"][0]["content"]
     assert task(system).startswith(assistants.GENERAL_ASSISTANT.system_prompt)
     assert task(system).endswith("Resmi bir dil kullan.")
-    assert {t["function"]["name"] for t in model.calls[0][1]["tools"]} == {"calculate", "read_tool_result"}
+    assert {t["function"]["name"] for t in model.calls[0][1]["tools"]} == {"calculate", "read_tool_result",
+                                                                         "current_time"}
     assert model.calls[0][1]["metadata"]["tags"] == [f"t:{TENANT}:assistant:general-assistant"]
 
     with pytest.raises(AppError) as e:
@@ -1268,7 +1271,7 @@ async def test_mcp_schemas_over_budget_are_trimmed_not_failed():
     out = await runner.handle(CALLER, body(model="assistant:ik"))
     names = [t["function"]["name"] for t in model.calls[0][1]["tools"]]
     assert "search_tools" in names                                  # sığmayanlar yedekte, aranarak açılır
-    offered = len(names) - 2                                        # search_tools ve okuma aracı (BG) düşülür
+    offered = len(names) - 3                                        # search_tools, okuma (BG) ve saat (K4) düşülür
     assert 0 < offered < 12
     assert out.body["metadata"]["context"]["mcp_tools_dropped"] == 12 - offered
 

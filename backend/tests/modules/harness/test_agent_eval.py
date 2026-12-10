@@ -65,7 +65,7 @@ async def test_eval_uses_recorded_responses_and_never_calls_live_system():
                                    "response": "SCRUM-1, SCRUM-2"}]}))
     assert client.calls == []                                              # canlıya hiç gidilmedi
     assert tool_names(model) == ["jira__searchJiraIssuesUsingJql", "jira__createJiraIssue",
-                                 "read_tool_result"]                        # katalog + kayıt + okuma (BG)
+                                 "read_tool_result", "current_time"]        # katalog + kayıt + okuma (BG) + saat
     steps = out.body["metadata"]["steps"]
     assert steps[0]["ok"] is True and steps[0]["arguments"] == {"jql": "project = SCRUM"}
     assert steps[1]["ok"] is False and steps[1]["message"].startswith("Kayıtlı yanıt yok")

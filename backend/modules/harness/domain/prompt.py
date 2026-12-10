@@ -107,6 +107,12 @@ def time_note(now: datetime) -> str:
             f"{now.year} {_DAYS[now.weekday()]}, {now:%H:%M}.")
 
 
+def clock_text(now: datetime, timezone: str) -> str:
+    """`current_time` aracının sonucu (KSD2 K4): kurumun saatiyle tarih, hafta günü, saat:dakika ve dilim adı."""
+    return (f"Şu an: {now.day} {_MONTHS[now.month - 1]} {now.year} {_DAYS[now.weekday()]}, {now:%H:%M} "
+            f"({timezone}).")
+
+
 def environment_text(env: PromptEnvironment) -> str:
     zone = f" Saat dilimi: {env.timezone}." if env.timezone else ""
     lines = [f"- Bugün: {env.today.day} {_MONTHS[env.today.month - 1]} {env.today.year}, {_DAYS[env.today.weekday()]} "

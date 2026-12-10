@@ -32,7 +32,14 @@ from modules.harness.services.harness import (
     hisar_tool,
     tool_schema,
 )
-from modules.harness.services.harness_tools import DelegateTool, SearchTool, read_tool, reopened
+from modules.harness.services.harness_tools import (
+    CURRENT_TIME,
+    DelegateTool,
+    SearchTool,
+    clock_tool,
+    read_tool,
+    reopened,
+)
 from modules.harness.services.run_layers import (
     RunState,
     Sink,
@@ -158,6 +165,8 @@ class RunGraph:
             tools[SEARCH_TOOLS] = SearchTool(ctx, r.tool_run, self._setup, r.spare).as_tool(SEARCH_TOOLS_SCHEMA)
         if READ_TOOL_RESULT in tools:
             tools[READ_TOOL_RESULT] = read_tool(r.tool_run)
+        if CURRENT_TIME in tools:
+            tools[CURRENT_TIME] = clock_tool(r.tool_run, r.now, r.timezone)
         if r.long_memory is not None:
             r.long_memory.add_step = r.tool_run.add_step
             tools.update({n: hisar_tool(schema, call) for n, (schema, call) in r.long_memory.tools().items()})

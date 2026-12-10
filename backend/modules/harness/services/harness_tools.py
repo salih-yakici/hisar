@@ -1,5 +1,5 @@
-"""Harness'in kendi araçları (H20 adım 3): `search_tools` (ADR-048), alt asistan `ask_assistant` (ADR-047, ADR-054) ve
-`read_tool_result` (BG). Üçü de adımını kendisi yazar (`tool_middleware` onlara dokunmaz)."""
+"""Harness'in kendi araçları (H20 adım 3): `search_tools` (ADR-048), alt asistan `ask_assistant` (ADR-047, ADR-054),
+`read_tool_result` (BG) ve `current_time` (KSD2 K4). Hepsi adımını kendisi yazar (`tool_middleware` onlara dokunmaz)."""
 from __future__ import annotations
 
 import asyncio
@@ -7,6 +7,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Annotated, Any
 
 from langchain.tools import ToolRuntime
@@ -21,11 +22,12 @@ from hisar_core.limits import Limit
 from modules.harness.domain import tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.context import READ_TOOL_RESULT
+from modules.harness.domain.prompt import clock_text
 from modules.harness.domain.run_context import RunContext
 from modules.harness.ports import TenantLimits
 from modules.harness.services.answer_checks import executed_message
 from modules.harness.services.assistant_resolver import AssistantResolver
-from modules.harness.services.harness import search_tool
+from modules.harness.services.harness import hisar_tool, search_tool
 from modules.harness.services.run_result import delegate_output
 from modules.harness.services.sub_run import absorb
 from modules.harness.services.tool_middleware import ApprovalScope, SubRun, ToolRun, step_detail
@@ -93,6 +95,25 @@ READ_TOOL_RESULT_SCHEMA: dict[str, Any] = {"type": "function", "function": {
         "type": "string",
         "description": ("Okunacak sonucun başvurusu (nottaki ref= değeri). Boş bırakırsan okunabilir sonuçlar "
                         "listelenir.")}}}}}
+
+
+CURRENT_TIME = "current_time"
+# Saat araçla (KSD2 K4): gizli saat notu yok; model saati yalnızca gerektiğinde ister (tarih ve hafta günü talimatta)
+CURRENT_TIME_SCHEMA: dict[str, Any] = {"type": "function", "function": {
+    "name": CURRENT_TIME,
+    "description": ("Şu anki saati ve tarihi kurumun saat diliminde verir. Yalnızca saat ya da dakika gerektiğinde "
+                    "çağır; bugünün tarihi ve hafta günü talimatta var."),
+    "parameters": {"type": "object", "properties": {}}}}
+
+
+def clock_tool(run: ToolRun, now: Callable[[], datetime], timezone: str) -> BaseTool:
+    """`current_time`: kurumun saati (`RunState.now`, dilimi `timezone`), salt okunur, onaysız; adımını kendisi yazar
+    (argümansız, içerik yok)."""
+    async def _call(args: dict[str, Any]) -> str:
+        await run.add_step(Step(CURRENT_TIME, {}, True, None))
+        return clock_text(now(), timezone)
+
+    return hisar_tool(CURRENT_TIME_SCHEMA, _call)
 
 
 class _ReadArgs(BaseModel):

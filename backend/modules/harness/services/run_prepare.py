@@ -30,7 +30,7 @@ from modules.harness.ports import (
 )
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.context_summary import fit_history
-from modules.harness.services.harness_tools import READ_TOOL_RESULT_SCHEMA
+from modules.harness.services.harness_tools import CURRENT_TIME, CURRENT_TIME_SCHEMA, READ_TOOL_RESULT_SCHEMA
 from modules.harness.services.long_memory import PROPOSE_MEMORY, RECALL, REMEMBER, REMEMBER_USER, memory_context
 from modules.harness.services.retrieval_router import RetrievalRouter
 from modules.harness.services.run_layers import RunState, Sink, prompt_hints
@@ -110,6 +110,7 @@ class RunPreparation:
             r.long_memory.schemas() if r.long_memory else [])
         # Okuma aracı (BG, K4′): yalnızca araçlı koşuda, koşu başında sabit (araçsız koşuda araç çıktısı oluşmaz)
         r.tool_schemas += [READ_TOOL_RESULT_SCHEMA] if r.tool_schemas else []
+        r.tool_schemas += [CURRENT_TIME_SCHEMA]      # saat araçla, her çalıştırmada (KSD2 K4); okuma aracından sonra
         r.fixed = TOKEN_COUNTER([SystemMessage(r.system_prompt)], tools=[*r.tool_schemas])
         r.room = r.budget - r.fixed
 
@@ -145,7 +146,8 @@ class RunPreparation:
                              thread=r.thread, pending=self._pending, directory=self._mcp_directory,
                              hint=self._setup.hint,
                              harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, SEARCH_TOOLS, REMEMBER, RECALL,
-                                                      REMEMBER_USER, PROPOSE_MEMORY, READ_TOOL_RESULT}),
+                                                      REMEMBER_USER, PROPOSE_MEMORY, READ_TOOL_RESULT,
+                                                      CURRENT_TIME}),
                              autonomy=self._autonomy,
                              wait=await self._wait_phrases.effective(tenant)
                              if sink is not None and self._wait_phrases is not None else {})

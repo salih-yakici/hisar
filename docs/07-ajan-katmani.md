@@ -42,7 +42,7 @@
   özeti. `services/engine.py` — motor: aşama sırası; hazırlık (araç seçimi, katmanlı talimat, bağlam bütçesi, ön
   arama) `run_prepare.py`, harness grafiği ve çalıştırma (akışta `stream_mode=["messages","values","custom"]`)
   `run_graph.py`, kesintili çalıştırma ve bitiş (sonuç) `run_resume.py`. Asistan çözme `assistant_resolver.py`, araç
-  kurulumu `tool_setup.py`, alt asistan ve `search_tools` `harness_tools.py`, araç katmanları `tool_middleware.py`, cevabın son
+  kurulumu `tool_setup.py`, alt asistan, `search_tools`, `read_tool_result` ve `current_time` `harness_tools.py`, araç katmanları `tool_middleware.py`, cevabın son
   hâli `run_result.py`. Bütün kanallar ve alt asistan aynı motordan geçer (Ç4).
 - **Koşu ve kalıcılık (H20, ADR-059):** tek koşu tablosu `runs`; arka plan koşusu DBOS'ta (`harness.runs`,
   runs-worker), düşerse grafik checkpointer'dan sürer (birikimler `ToolMessage.artifact`'ta). Agent Protocol
@@ -60,6 +60,17 @@ ortak kalır. Kodda dağınık platform metni yok.
 Saat ayrı: her model çağrısında (araç turu dahil) son kullanıcı iletisinin hemen önüne geçici sistem notu (yeniden
 denemede düzeltme ipucu da notun ardına, sorudan önce; KSD), duruma yazılmaz; sistem talimatının önek önbelleği
 bozulmaz. Koruma "son kullanıcı iletisi" olarak notu değil soruyu yargılar.
+
+**Saat aracı (KSD2 K4).** `current_time` her asistan çalıştırmasında (kök, alt asistan, alt görev, görev, ses, gömülü
+pencere) modele gider: araçsız asistanda da tek araç olarak; okuma aracı koşulu (`read_tool_result` yalnızca başka
+araç varsa) ondan önce değerlendirilir. Argümansızdır, sonucu kurumun saatiyle (`RunState.now`, kurumun dilimi)
+`Şu an: <gün> <ay> <yıl> <hafta günü>, <SS:DD> (<dilim>).` (`prompt.clock_text`). Açıklaması modele yalnızca saat ya
+da dakika gerektiğinde çağırmasını söyler; tarih ve hafta günü `# Ortam`'da. Salt okunur, onay istemez, adımını
+kendisi yazar (`current_time`, argümansız; portal etiketi "Saate baktı"), bekleme cümlesi yoktur (`wait._SKIP`).
+Araç başına sınıra ve tur sınırına bugünkü gibi sayılır. Kaynak koruması listesine (`GROUNDED_WITHOUT_SOURCES`)
+girmez: arama boş dönüp saate de bakılan turda sabit "bulunamadı" kalır; aramasız turda koruma zaten uygulanmaz.
+Ölçüm ajanında (`agent_service/dependencies.py`) yoktur. Gerçek motorlu değerlendirmelerde araç listesi ve adım
+sayıları bu değişiklikten önceki raporlarla birebir karşılaştırılamaz.
 
 **Araç sonucu sözleşmesi (H1, docs/19 §3.3).** Her araç sonucu modele etiketle gider: `[sonuç: N kayıt]`,
 `[sonuç: boş]`, `[hata]` (`domain/tool_result.py`); boş tespiti temkinli (JSON'da bilinen liste alanı — issues,
