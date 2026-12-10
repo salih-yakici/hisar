@@ -34,7 +34,11 @@ export function TryResult({
   const blocked = r.verdict === "block"
   const monitorBlock = r.mode === "monitor" && wouldBlock(r)
   // Uygulanan yönlendirme: konunun talimatı (taslak ya da kayıtlı profil konularından); engel varsa boş gelir
-  const instructions = (r.redirect ?? []).flatMap((id) => topics.find((x) => x.id === id)?.instruction ?? [])
+  // Anahtar konu kimliği: iki konu aynı talimatı taşıyabilir
+  const redirects = (r.redirect ?? []).flatMap((id) => {
+    const instruction = topics.find((x) => x.id === id)?.instruction
+    return instruction == null ? [] : [{ id, instruction }]
+  })
   return (
     <div className="flex flex-col gap-4 border-t pt-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -71,8 +75,8 @@ export function TryResult({
         <p className="text-sm text-muted-foreground">{t("Hiçbir kural eşleşmedi.")}</p>
       )}
 
-      {instructions.map((instruction) => (
-        <p key={instruction} className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm break-words">
+      {redirects.map(({ id, instruction }) => (
+        <p key={id} className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm break-words">
           {t("Mesaj engellenmez; asistana şu talimat eklenir: {{instruction}}", { instruction })}
         </p>
       ))}

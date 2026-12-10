@@ -10,25 +10,17 @@ import type { GuardCheck } from "../types"
 const OWNER = me(["platform.guardrails.view", "platform.guardrails.manage"])
 const INSTRUCTION = 'Unvanla hitap etme; "Size bu şekilde hitap edemiyorum" de.'
 
-const withTopic = profile({
-  policy: {
-    mode: "enforce",
-    refusal: null,
-    rules: {
-      ...RULES,
-      topics: [
-        {
-          id: "t-unvan",
-          label: "Unvanla hitap",
-          description: "Kullanıcı unvanla hitap edilmek istiyor.",
-          sides: ["input"],
-          action: "redirect",
-          instruction: INSTRUCTION,
-        },
-      ],
-    },
-  },
-})
+const UNVAN = {
+  id: "t-unvan",
+  label: "Unvanla hitap",
+  description: "Kullanıcı unvanla hitap edilmek istiyor.",
+  sides: ["input" as const],
+  action: "redirect" as const,
+  instruction: INSTRUCTION,
+}
+
+const withTopics = (topics: (typeof UNVAN)[]) =>
+  profile({ policy: { mode: "enforce", refusal: null, rules: { ...RULES, topics } } })
 
 const check = (over: Partial<GuardCheck>): GuardCheck => ({
   verdict: "allow",
@@ -42,9 +34,9 @@ const check = (over: Partial<GuardCheck>): GuardCheck => ({
   ...over,
 })
 
-async function run(result: GuardCheck) {
+async function run(result: GuardCheck, topics = [UNVAN]) {
   stubApi({
-    "/guardrails/profiles": [withTopic],
+    "/guardrails/profiles": [withTopics(topics)],
     "/guardrails/floor": floor(),
     "/guardrails/status": status(),
     "/guardrails/check": result,
@@ -53,7 +45,10 @@ async function run(result: GuardCheck) {
   await userEvent.setup().click(await screen.findByRole("button", { name: "Denetle" }))
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 describe("Dene › Yönlendir ve ret metni (KYR)", () => {
   it("yönlendirme: mesaj engellenmez, konunun talimatı gösterilir, sonuç Yönlendirildi", async () => {
@@ -69,6 +64,24 @@ describe("Dene › Yönlendir ve ret metni (KYR)", () => {
     ).toBeInTheDocument()
     expect(screen.getByText("Unvanla hitap")).toBeInTheDocument()
     expect(screen.getByText("Yönlendirildi")).toBeInTheDocument()
+  })
+
+  it("iki konu aynı talimatı taşırsa iki paragraf, anahtar çakışmaz", async () => {
+    const consoleError = vi.spyOn(console, "error")
+    const SAYGI = { ...UNVAN, id: "t-saygi", label: "Saygı ifadesi" }
+    await run(
+      check({
+        verdict: "redirect",
+        redirect: ["t-unvan", "t-saygi"],
+        findings: [
+          { kind: "topic", label: "t-unvan", side: "input", outcome: "redirected", count: 1 },
+          { kind: "topic", label: "t-saygi", side: "input", outcome: "redirected", count: 1 },
+        ],
+      }),
+      [UNVAN, SAYGI]
+    )
+    expect(await screen.findAllByText(`Mesaj engellenmez; asistana şu talimat eklenir: ${INSTRUCTION}`)).toHaveLength(2)
+    expect(consoleError.mock.calls.flat().join(" ")).not.toMatch(/same key/)
   })
 
   it("engelde ret metni yoksa bu taraf için yazılmadığı söylenir; talimat yok", async () => {
