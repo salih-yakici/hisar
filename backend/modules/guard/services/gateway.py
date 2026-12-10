@@ -66,7 +66,7 @@ from modules.guard.services.streams import StreamTracker, stream_key
 from modules.platform.contract import TenantGuard
 
 log = logging.getLogger("hisar.guard")
-BLOCK_REASON = "Content blocked: {label}"          # harness ve geçit hata eşlemesi etiketi buradan okur (adım 8)
+BLOCK_REASON = "Content blocked: {label} ({side})"  # harness ve geçit hata eşlemesi etiketi ve tarafı okur (KSD)
 NO_TENANT = "no_tenant"
 TEAM_CACHE_S = 60
 KEY_HASH_LOG_CHARS = 12          # logda anahtar özetinin kısaltılmışı (anahtarı tanımaya yeter, özeti açmaz)
@@ -147,8 +147,9 @@ def _empty(text: str) -> RulePass:
     return RulePass(nothing, nothing)
 
 
-def _blocked(result: CheckResult) -> GatewayAnswer:
-    return GatewayAnswer(Action.BLOCKED, blocked_reason=BLOCK_REASON.format(label=result.blocked_by))
+def _blocked(result: CheckResult, side: Side) -> GatewayAnswer:
+    """Engel iletisi taraf ekiyle; cevaptaki araç argümanı engeli de `output`."""
+    return GatewayAnswer(Action.BLOCKED, blocked_reason=BLOCK_REASON.format(label=result.blocked_by, side=side.value))
 
 
 class GatewayService:
@@ -211,7 +212,7 @@ class GatewayService:
             # geçmişteki engel yalnızca engel olarak sayılır (son ileti dışındaki bulgular yeniden sayılmaz)
             await self._record(ctx, blocked.findings if block is last else
                                [f for f in blocked.findings if f.outcome == Outcome.BLOCKED])
-            return _blocked(blocked), Verdict.BLOCK
+            return _blocked(blocked, Side.INPUT), Verdict.BLOCK
         await self._record(ctx, result.findings)
         texts = tuple(p.applied.text for p in passes)
         if texts != call.texts:
@@ -232,7 +233,9 @@ class GatewayService:
             return GatewayAnswer(Action.NONE), Verdict.ALLOW
         result = await self._judged(ctx, Side.INPUT, text, "", asked, _empty(text))
         await self._record(ctx, result.findings)
-        return (_blocked(result), Verdict.BLOCK) if result.blocked_by else (GatewayAnswer(Action.NONE), result.verdict)
+        if result.blocked_by:
+            return _blocked(result, Side.INPUT), Verdict.BLOCK
+        return GatewayAnswer(Action.NONE), result.verdict
 
     # --- cevap ----------------------------------------------------------------------------------------------------
 
@@ -245,7 +248,7 @@ class GatewayService:
             result = decide(eff, Side.OUTPUT, a, arg, None, _NO_TARGETS)
             await self._count_stream(ctx, result.findings)
             if result.blocked_by:
-                return _blocked(result), Verdict.BLOCK
+                return _blocked(result, Side.OUTPUT), Verdict.BLOCK
         judged, findings, out, verdict = dict(state.judged), list[Finding](), list[str](), Verdict.ALLOW
         asked, enforced = targets(eff, Side.OUTPUT), bool(enforced_targets(eff, Side.OUTPUT))
         digests = dict(state.digests)
@@ -266,7 +269,7 @@ class GatewayService:
             if result.blocked_by:
                 await self.streams.save(key, judged, digests)
                 await self._count_stream(ctx, findings)
-                return _blocked(result), Verdict.BLOCK
+                return _blocked(result, Side.OUTPUT), Verdict.BLOCK
             out.append(result.text)
             verdict = max(verdict, result.verdict, key=_VERDICT_ORDER.index)
         await self.streams.save(key, judged, digests)

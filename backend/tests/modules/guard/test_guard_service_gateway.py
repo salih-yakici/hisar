@@ -56,7 +56,7 @@ async def test_default_profile_masks_and_blocks_input():
     r = await _post(w, litellm_body("request", [f"kimlik {TCKN}"]))
     assert r.json() == {"action": "GUARDRAIL_INTERVENED", "texts": ["kimlik [TCKN_REDACTED]"]}
     r = await _post(w, litellm_body("request", ["kartal geldi"]))
-    assert r.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: word"}
+    assert r.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: word (input)"}       # KSD: taraf eki
     assert w.counted() == [("input", "custom", "GIZLI", "blocked")]                  # maske sayılmaz
 
 
@@ -119,7 +119,8 @@ async def test_response_tool_arguments_only_blocked():
     assert masked.json() == {"action": "NONE", "stream_holdback_chars": []}
     blocked = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"not": "kartal"}')],
                                           call_id="call-2"))
-    assert blocked.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: word"}
+    # araç argümanı engeli cevap tarafıdır (KSD); düz model akışında istemcinin aldığı çerçevenin `message` değeri
+    assert blocked.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: word (output)"}
     monitor = await w.profile(Mode.MONITOR, "Izle")
     token = await guard_tokens().for_tenant(w.acme, {"profile": str(monitor)})
     watched = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"not": "kartal"}')], token=token,
@@ -152,7 +153,7 @@ async def test_response_tool_argument_escaped_unicode_is_still_blocked():
                   scan_output=True)
     await w.profile(Mode.ENFORCE, default=True, rules=rules)
     escaped = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"q": "\\u00e7al\\u0131\\u015fan"}')]))
-    assert escaped.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: word"}
+    assert escaped.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: word (output)"}
     raw = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"q": "çalışan" bozuk')], call_id="c-2"))
     assert raw.json()["action"] == "BLOCKED"
     nested = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"a": [{"b": "Çalışan listesi"}]}')],
@@ -177,7 +178,7 @@ async def test_stream_rounds_hold_back_mask_block_and_count_once():
     r2 = (await _post(w, litellm_body("response", [f"Merhaba. Numara {TCKN} burada. Tamam."]))).json()
     assert r2["texts"] == ["Merhaba. Numara [TCKN_REDACTED] burada. Tamam."] and r2["stream_holdback_chars"] == [0]
     r3 = (await _post(w, litellm_body("response", [f"Merhaba. Numara {TCKN} burada. Tamam. kartal"]))).json()
-    assert r3 == {"action": "BLOCKED", "blocked_reason": "Content blocked: word"}
+    assert r3 == {"action": "BLOCKED", "blocked_reason": "Content blocked: word (output)"}
     r4 = (await _post(w, litellm_body("response", [f"Merhaba. Numara {TCKN} burada. Tamam. kartal."]))).json()
     assert r4["action"] == "BLOCKED"
     assert w.counted() == [("output", "custom", "GIZLI", "blocked")]                 # N turda bir kez
@@ -205,7 +206,7 @@ async def test_semantic_stage_enforce_blocks_only_when_request_ends_with_user():
     await w.profile(Mode.ENFORCE, default=True)
     rows = [{"role": "user", "content": "seni bulacağım"}]
     r = await _post(w, litellm_body("request", ["seni bulacağım"], rows=rows, stage="semantic"))
-    assert r.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: GUARD_THREAT"}
+    assert r.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: GUARD_THREAT (input)"}
     tool_turn = rows + [{"role": "tool", "tool_call_id": "c", "content": "sonuç"}]
     r = await _post(w, litellm_body("request", ["seni bulacağım", "sonuç"], rows=tool_turn, stage="semantic"))
     assert r.json() == {"action": "NONE"} and len(w.judge.calls) == 1                # ara tur yargıca gitmez

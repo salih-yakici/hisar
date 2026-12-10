@@ -139,11 +139,13 @@ koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hi
    varsayılanı. Profil ve taban 10 sn önbellekte (`PROFILE_CACHE_S`).
 3. **Kural katmanı** her turda bütün metne (sağlamalı varlık → desen varlık → özel kalıp → özel kelime). Araç sonucu
    iletisi `scan_documents`, çıktı `scan_output` ile. Uygulanan engelde yargıca gidilmez:
-   `BLOCKED` + `Content blocked: <ETİKET>` (varlık ya da özel kural etiketi, kelimede `word`).
+   `BLOCKED` + `Content blocked: <ETİKET> (<input|output>)` (varlık ya da özel kural etiketi, kelimede `word`; ek
+   engelin tarafı, cevaptaki araç argümanı engelinde `output`). Harness ve ortak hata eşlemesi ekten `side` ayrıntısını
+   okur; eksiz eski biçim de tanınır (taraf yok).
 4. **Anlam katmanı:** girdide yalnızca istek kullanıcı iletisiyle bitiyorsa son ileti (ajan döngüsünün ara turları
    yargıca gitmez); çıktıda yeni biten cümleler, önceki 300 karakter bağlamla. Uygulanan kurallarda hedef yoksa (izle
    kipi) yargıç beklenmez, arka planda koşar ve sonucu sayılır; taban kategori zorluyorsa beklenir. Engel:
-   `Content blocked: GUARD_<KATEGORİ>` ya da `GUARD_TOPIC`.
+   `Content blocked: GUARD_<KATEGORİ> (<input|output>)` ya da `GUARD_TOPIC` aynı ekle.
 5. **Karar:** maske → `GUARDRAIL_INTERVENED` + `texts`; işaret yalnızca sayılır; izle kipinde yalnızca taban uygulanır,
    gerisi "uygulansaydı" sayılır.
 6. **Akış (`incremental_diff`):** her turda birikmiş metin gelir; son tamamlanmış cümleye kadarı denetlenir, kalan kuyruk
@@ -176,8 +178,8 @@ uygulanır ve o cevabı koruma iletisiyle değiştirir (`content_blocked`, K5).
   geçersiz ya da çözülemeyecek kadar derin iç içe JSON'da ham metin.
   LiteLLM cevaptaki argümanı geri yazamaz (akışsız yanıtta `tool_calls` alanı yok; akışta araç parçası `tool_only`
   olarak engel kararından önce ham iletilir). Akışta engel kararı akış sonunda gelir: istemci araç parçalarını aldıktan
-  sonra `{"error": {"message": "Content blocked: <ETİKET>"}}` çerçevesi gelir, `finish_reason` ve `[DONE]` gelmez
-  (ölçüldü). Harness araç çağrısını yalnızca akış hatasız bitince verir: araç çalışmaz, argüman kullanıcıya akmaz
+  sonra `{"error": {"message": "Content blocked: <ETİKET> (output)"}}` çerçevesi gelir, `finish_reason` ve `[DONE]`
+  gelmez (çerçeve biçimi ölçüldü; `message` guard'ın `blocked_reason` değeridir). Harness araç çağrısını yalnızca akış hatasız bitince verir: araç çalışmaz, argüman kullanıcıya akmaz
   (`tests/modules/harness/test_guard_streamed_tool_block.py`).
 - **Belgelenmiş sınırlama (S2):** düz model akışında müşteri istemcisi araç argümanını engel çerçevesinden önce alır.
   Bugünkü içerik filtresi akıştaki araç argümanını hiç denetlemiyordu (ölçüldü: maskesiz, engelsiz); `scan_output`

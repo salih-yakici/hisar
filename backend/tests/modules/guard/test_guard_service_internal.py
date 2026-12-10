@@ -99,7 +99,7 @@ async def test_output_judges_new_sentences_with_context():
     async with w.client() as c:
         r1 = await c.post("/beta/litellm_basic_guardrail_api", headers={"x-api-key": SECRET},
                           json=litellm_body("response", ["İlk cümle. İkinci"]))
-    assert r1.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: GUARD_INSULT"}
+    assert r1.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: GUARD_INSULT (output)"}
     assert [c["text"] for c in w.judge.calls] == ["İlk cümle."]                      # yarım cümle yargıca gitmez
 
 
