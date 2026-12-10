@@ -21,7 +21,7 @@ Row = Mapping[str, object]
 USER, TOOL = "user", "tool"
 
 
-def _row_texts(row: Row) -> list[str]:
+def row_texts(row: Row) -> list[str]:
     content = row.get("content")
     if isinstance(content, str):
         return [content]
@@ -30,7 +30,7 @@ def _row_texts(row: Row) -> list[str]:
 
 def known_roles(texts: Sequence[str], rows: Sequence[Row] | None) -> tuple[str, ...] | None:
     """Her metnin rolü satırlardan; satır metinleri metin sayısını tutmazsa `None` (roller bilinmez)."""
-    roles = [str(row.get("role") or USER) for row in rows or () for _ in _row_texts(row)]
+    roles = [str(row.get("role") or USER) for row in rows or () for _ in row_texts(row)]
     return tuple(roles) if len(roles) == len(texts) else None
 
 

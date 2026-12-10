@@ -3,7 +3,7 @@
 gerçek istek biçimiyle bağlanır: iki sürecin bileşimi.
 
 LiteLLM yerine `httpx.MockTransport`: giden sohbet gövdesinden LiteLLM 1.103.4'ün Generic Guardrail API isteğini
-`gateway_support.litellm_body` ile kurar; metin çıkarma kuralı guard'ın kendi kuralıdır (`messages._row_texts`; sistem
+`gateway_support.litellm_body` ile kurar; metin çıkarma kuralı guard'ın kendi kuralıdır (`messages.row_texts`; sistem
 iletisi kapsam dışı, `skip_system_message_in_guardrail`), ikinci kez yazılmaz. Önce `rules`, sonra `semantic` aşaması;
 `BLOCKED` → 400 `{"error": {"message": blocked_reason}}`, akışta `test_guard_streamed_tool_block.MEASURED` hata
 çerçevesi. Belirteç `gateway_support` test anahtarlarıyla imzalanır. Yargıç sahte port (`FakeJudge`), yargılananı
@@ -23,7 +23,7 @@ from hisar_core.errors import AppError
 from hisar_core.headers import GUARD_TOKEN_HEADER
 from modules.guard.contract import Category, CustomRule, EntityRule, Mode, RuleAction, Rules, Side
 from modules.guard.domain.engine import Judgement
-from modules.guard.domain.messages import _row_texts
+from modules.guard.domain.messages import row_texts
 from modules.harness.adapters.litellm import LiteLLMGateway
 from modules.harness.domain.caller import CallerKey, GuardSelection
 from modules.harness.ports import StoredAssistant
@@ -58,7 +58,7 @@ class FakeLiteLLM:
         token = request.headers.get(GUARD_TOKEN_HEADER)
         claims = verifier().verify_claims(token, "guard-agent")[1] if token else {}
         rows = [m for m in body["messages"] if m["role"] != "system"]
-        texts = [t for row in rows for t in _row_texts(row)]
+        texts = [t for row in rows for t in row_texts(row)]
         self.requests.append((str(body["messages"][-1].get("content") or ""), claims.get("input")))
         for stage in ("rules", "semantic"):
             verdict = await self._guard(litellm_body("request", texts, rows=rows, token=token, stage=stage))
