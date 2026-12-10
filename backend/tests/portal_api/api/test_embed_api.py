@@ -200,6 +200,8 @@ async def test_frame_script_has_approved_block_texts_by_side(client):
         assert text in r.text, text
     assert "kişisel veri içeriyor olabilir" not in r.text and "it may contain personal data" not in r.text
     assert 'd.field === "side"' in r.text and r.text.count("throw failure(") == 3      # api, stream HTTP, akış olayı
+    # KSD2 K4: saat aracının canlı adım metni (onaylı, TR / EN)
+    assert 'current_time: "Saate bakıyor…"' in r.text and 'current_time: "Checking the time…"' in r.text
 
 
 async def test_widget_stream_sends_deltas_and_embed_safe_done(client, idp, world, gateway, assistants, limiter):

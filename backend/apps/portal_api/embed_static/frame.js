@@ -21,7 +21,8 @@
     renewing: "Renewing the session…", generic: "Something went wrong; try again.",
     dry: "DRY RUN: {tools} was not sent to the real system (preview).",
     steps: { search_documents: "Searching the documents…", get_document: "Reading the document…",
-      list_documents: "Looking at the document list…", calculate: "Calculating…" },
+      list_documents: "Looking at the document list…", calculate: "Calculating…",
+      current_time: "Checking the time…" },
     messages: {
       embed_session_invalid: "The session has expired. Refresh the page.",
       embed_disabled: "This assistant is currently unavailable.",
@@ -41,7 +42,8 @@
     renewing: "Oturum yenileniyor…", generic: "Bir sorun oluştu; tekrar dene.",
     dry: "KURU ÇALIŞTIRMA: {tools} gerçek sisteme gönderilmedi (önizleme).",
     steps: { search_documents: "Dokümanlarda arıyor…", get_document: "Dokümanı okuyor…",
-      list_documents: "Doküman listesine bakıyor…", calculate: "Hesaplıyor…" },
+      list_documents: "Doküman listesine bakıyor…", calculate: "Hesaplıyor…",
+      current_time: "Saate bakıyor…" },
     messages: {
       embed_session_invalid: "Oturumun süresi doldu. Sayfayı yenile.",
       embed_disabled: "Bu asistan şu an kullanıma kapalı.",

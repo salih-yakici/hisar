@@ -1024,6 +1024,9 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
   sunucudan yeniler; ayrıca saatte bir süresi dolanlar (`mcp_catalog_refresh_h`). Bağlantı başına en çok 200 araç;
   asistan başına `mcp_per_assistant` bağlantı (`validation_error`). Bağlantı bilgisi değişince araçlar yeniden gömülür.
 - Sohbet adımında `search_tools` (`arguments: {sorgu}`, `count`: açılan araç sayısı).
+- Sohbet adımında `current_time` (`arguments: {}`, argümansız; KSD2 K4): asistan saate baktı. Araç her asistan
+  çalıştırmasında bulunur ve onaysızdır; sonucu (kurumun saati) adımda yer almaz. Gömülü pencerede canlı adım
+  metniyle görünür.
 
 **Kurum araç kuralları (ADR-049, owner/admin)**
 
@@ -2610,6 +2613,7 @@ kuralındadır (eşanlamlı dönüş yok).
 | 2026-12-09 | `functions` / `function_call` (eski OpenAI araç alanları) LiteLLM'e geçiyordu | 422 `validation_error`; yerine `tools` / `tool_choice` | `POST /v1/chat/completions` (düz model adı) | yok — güvenlik (ENGEL atlatılıyordu, KS); TL kararı `docs/denetim/2026-12-09-tl-karar-KS-functions.md` |
 | 2026-12-10 | `content_blocked` 400 `details`: yalnızca `{field: "rule"}`; düz model akış hatası çerçevesi `message`: `Content blocked: <ETİKET>` | `details`'e isteğe bağlı `{field: "side", issue: "input" \| "output"}` (`rule`'dan sonra; kod, durum ve `message` aynı); çerçeve `message`: `Content blocked: <ETİKET> (<input\|output>)` | agent-service (`POST /v1/chat/completions` akışlı ve akışsız, Agent Protocol, `POST /v1/runs`), `/v1/audio/*`, toplu analiz; çerçeve yalnızca `POST /v1/chat/completions` düz model adı, `stream: true` + araçlı | yanıtta hemen; ekleme türünde: `side` satırını bilmeyen istemci yok sayar; çerçeveyi `Content blocked` önekinden tanıyan istemci etkilenmez, `message`'ı tam metinle karşılaştıran istemci önek denetimine geçer |
 | 2026-12-10 | gömülü sohbet akış ortası `error` çerçevesi yalnızca `{type, code}` | çerçeveye isteğe bağlı `details: [{field: "side", issue: "input" \| "output"}]` (yalnızca koruma engelinin tarafı; `code` aynı, `rule` ve `message` çerçevede yok) | `POST /embed/v1/chat/stream` | yanıtta hemen; ekleme türünde: `details`'i bilmeyen istemci yok sayar |
+| 2026-12-10 | sohbet adımı araç adları (`steps[].tool`) içinde `current_time` yok; saat bilgisi modele gizli notla gidiyordu | `steps[].tool = "current_time"` (yeni değer, `arguments: {}`); saat yalnızca bu araçla | agent-service (`POST /v1/chat/completions` `metadata.steps[]`, Agent Protocol, `POST /v1/runs`), gömülü sohbet akışı (`POST /embed/v1/chat/stream` `step {tool, ok}`) | yanıtta hemen; ekleme türünde: `tool` açık metin alanı, bilinmeyen aracı genel etiketle gösteren istemci etkilenmez |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı
