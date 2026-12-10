@@ -65,7 +65,9 @@ class RunStore {
     return () => this.listeners.delete(listener)
   }
   reset(turns: Turn[]) {
-    this.state = { ...this.state, turns, error: null, stopped: false, deciding: null, live: { text: "", steps: [] } }
+    // Ekran yokken girdi engeline takılan tur varsa engel iletisi kalır: kullanıcı metinle birlikte nedeni de görür
+    const error = this.state.dropped ? this.state.error : null
+    this.state = { ...this.state, turns, error, stopped: false, deciding: null, live: { text: "", steps: [] } }
   }
   /** Ekran bağlandı: kimse bakmazken biten koşunun cevabı (bir kez) döner. */
   attach(): ChatReply | null {
@@ -83,7 +85,7 @@ class RunStore {
     return true
   }
   /** Kullanıcının mesajı girdi denetiminde engellendi (KSD): tur geçmişten düşer, sonraki gönderimde yeniden
-   * gitmez; onay kararı değilse metni ve ekleri yazma kutusuna döner. Aynı metni yeniden denemek yine engellenir. */
+   * gitmez; kullanıcının yazdığı metin (soru ya da onay kartındaki not) ve ekleri yazma kutusuna döner. Aynı metni yeniden denemek yine engellenir. */
   private dropBlocked(history: Turn[], error: unknown, giveBack: boolean) {
     const last = history[history.length - 1]
     if (last?.role !== "user") return this.set({ error })
@@ -121,7 +123,7 @@ class RunStore {
       if (this.mounted === 0) this.unclaimed = result
     } catch (e) {
       if (controller.signal.aborted) this.set({ stopped: true })
-      else if (isInputBlock(e)) this.dropBlocked(history, e, !action)
+      else if (isInputBlock(e)) this.dropBlocked(history, e, !action || action.decision === "respond")
       else this.set({ error: e })
     } finally {
       this.controller = null
