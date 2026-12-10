@@ -68,10 +68,12 @@ vLLM'in kimlik doğrulaması yoktur; `api_key: dummy` yazılır. Koruma ağ katm
 |---|---|---|
 | `hisar-koruma` (KS, ADR-104) | Kural katmanı (maske, engel; istek ve cevap) ve cevabın anlam denetimi | Ortak, `default_on`, `pre_call` + `post_call`, akışta `incremental_diff` ve her parça (`streaming_sampling_rate: 1`); karar guard-service'te (`config.{ollama,vllm}.yaml` › `guardrails`) |
 | `hisar-koruma-anlam` (KS, ADR-104) | Girdinin anlam denetimi (son kullanıcı iletisi, yargıç) | Ortak, `default_on`, `during_call` (asıl çağrıyla paralel), `stage: semantic` |
+| `hisar-koruma-yonlendir` (KYR, ADR-104 Ek 6) | Girdinin yönlendirmesi: profilde `redirect` konusu varsa girdi anlamı burada, talimat ilk sistem iletisinin sonuna | Ortak, `default_on`, `pre_call`, `stage: redirect`, sistem iletisini görür (`skip_system_message_in_guardrail: false`); ayrıntı: Koruma Servisi geçit akışı › Yönlendirme aşaması |
 
-İki Koruma Servisi koruyucusu da Generic Guardrail API ile `http://guard-service:8500`'ü çağırır (`api_key` =
-`GUARD_GATEWAY_SECRET`, LiteLLM `x-api-key` olarak iletir); sistem iletisi denetlenmez
-(`skip_system_message_in_guardrail`). Profil yalnızca imzalı koruma belirtecinden: `extra_headers:
+Üç Koruma Servisi koruyucusu da Generic Guardrail API ile `http://guard-service:8500`'ü çağırır (`api_key` =
+`GUARD_GATEWAY_SECRET`, LiteLLM `x-api-key` olarak iletir); `hisar-koruma` ve `hisar-koruma-anlam` sistem iletisini
+denetlemez (`skip_system_message_in_guardrail: true`), yalnızca `hisar-koruma-yonlendir` görür (`false`; talimatı
+ekleyebilmek için, sistem iletisini yargılamaz). Profil yalnızca imzalı koruma belirtecinden: `extra_headers:
 [hisar-guard-token, x-hisar-guard-token]` yalnızca bu başlıkların değerini iletir, öteki başlıklar `[present]` gider
 (ikinci ad geçiş adı, ADR-104 Ek 5; dağıtımdan sonra ayrı işle kalkar). Kurum kapatamaz;
 korumadan çıkış (`opted_out_global_guardrails`) yalnızca genel koruyucuda çalışır ve yalnızca guard-service'in kendi

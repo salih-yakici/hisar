@@ -20,7 +20,7 @@ router_settings:
   routing_strategy: least-busy
   num_retries: 2
 
-# Koruma Servisi (KS, ADR-104): iki ortak koruyucu, her istekte (default_on: kurum kapatamaz; korumadan çıkış
+# Koruma Servisi (KS, ADR-104): üç ortak koruyucu, her istekte (default_on: kurum kapatamaz; korumadan çıkış
 # `opted_out_global_guardrails` yalnızca guard-service'in yargıç anahtarında, 9a). Kural, maske ve anlam kararı
 # guard-service'te (Generic Guardrail API, `POST /beta/litellm_basic_guardrail_api`, `x-api-key`); profil yalnızca
 # harness'ın imzalı koruma belirtecinden (`hisar-guard-token`; yalnızca `extra_headers`'taki başlıklar iletilir). Ad
@@ -52,5 +52,17 @@ guardrails:
       extra_headers: [hisar-guard-token, x-hisar-guard-token]   # yeni ad, geçiş adı (ADR-104 Ek 5)
       skip_system_message_in_guardrail: true
       additional_provider_specific_params: {stage: semantic}
+      unreachable_fallback: fail_open
+      fail_on_error: false
+  - guardrail_name: hisar-koruma-yonlendir           # girdi yönlendirmesi, talimat sistem iletisine (KYR, Ek 6)
+    litellm_params:
+      guardrail: generic_guardrail_api
+      mode: pre_call
+      default_on: true
+      api_base: http://guard-service:8500
+      api_key: os.environ/GUARD_GATEWAY_SECRET
+      extra_headers: [hisar-guard-token, x-hisar-guard-token]   # yeni ad, geçiş adı (ADR-104 Ek 5)
+      skip_system_message_in_guardrail: false        # sistem iletisini görür ve değiştirir; öteki ikisi görmez
+      additional_provider_specific_params: {stage: redirect}
       unreachable_fallback: fail_open
       fail_on_error: false
