@@ -1,6 +1,7 @@
-"""İmzalı koruma belirteci (`hisar_core.job_token`, KS): harness model çağrısına `x-hisar-guard-token` ekler, geçit
-profili ve anlamsal anahtarı yalnızca bundan seçer. Hedef guard-service; çağıran süreç → imzalayan kasa anahtarı. Bir
-sürecin belirteci başka sürecin imzasıyla geçmez (sandbox `SIGNER_OF` emsali)."""
+"""İmzalı koruma belirteci (`hisar_core.job_token`, KS): harness model çağrısına `hisar-guard-token` ekler (geçişte
+geçit eski `x-hisar-guard-token` adını da okur, ADR-104 Ek 5), geçit profili ve anlamsal anahtarı yalnızca bundan
+seçer. Hedef guard-service; çağıran süreç → imzalayan kasa anahtarı. Bir sürecin belirteci başka sürecin imzasıyla
+geçmez (sandbox `SIGNER_OF` emsali)."""
 from __future__ import annotations
 
 from enum import StrEnum

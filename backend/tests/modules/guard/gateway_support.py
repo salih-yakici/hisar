@@ -18,6 +18,7 @@ from fastapi import FastAPI
 from apps.guard_service.api import gateway, internal, public
 from apps.guard_service.dependencies import GuardServices
 from hisar_core import errors
+from hisar_core.headers import GUARD_TOKEN_HEADER, LEGACY_GUARD_TOKEN_HEADER
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.job_token import JobTokens, JobTokenVerifier
 from modules.guard.contract import (
@@ -184,12 +185,16 @@ def world(judge: Any = None, limits: Any = DEFAULTS, model: str | None = "hisar-
 
 
 def litellm_body(input_type: str, texts: list[str], *, team: str | None = "team-acme", token: str | None = None,
-                 rows: list[dict[str, Any]] | None = None, tool_calls: list[dict[str, Any]] | None = None,
-                 call_id: str = "call-1", stage: str | None = None, key_hash: str = "hash-acme-key") -> dict[str, Any]:
-    """LiteLLM 1.103.4 `GenericGuardrailAPIRequest.model_dump(mode="json")` biçimi."""
+                 legacy_token: str | None = None, rows: list[dict[str, Any]] | None = None,
+                 tool_calls: list[dict[str, Any]] | None = None, call_id: str = "call-1", stage: str | None = None,
+                 key_hash: str = "hash-acme-key") -> dict[str, Any]:
+    """LiteLLM 1.103.4 `GenericGuardrailAPIRequest.model_dump(mode="json")` biçimi. `token` yeni adla, `legacy_token`
+    geçiş adıyla (ADR-104 Ek 5)."""
     headers = {"content-type": "application/json", "authorization": "[present]"}
     if token is not None:
-        headers["x-hisar-guard-token"] = token
+        headers[GUARD_TOKEN_HEADER] = token
+    if legacy_token is not None:
+        headers[LEGACY_GUARD_TOKEN_HEADER] = legacy_token
     return {"input_type": input_type, "litellm_call_id": call_id, "litellm_trace_id": "trace-1",
             "structured_messages": rows, "images": None, "tools": None, "texts": texts,
             "request_data": {"user_api_key_team_id": team, "user_api_key_hash": key_hash,
