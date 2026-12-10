@@ -1,6 +1,6 @@
 """Koruma belirteci (KS adım 13, ADR-104 Ek 5): asistan çalıştırmasının model çağrısı imzalı `hisar-guard-token` taşır
-(kurum, profil, anlamsal; `aud = guard-service`); profil ve anlamsal anahtar asistanın kendi tanımından (taslak ve alt
-asistan dahil), değerlendirme kanalı aynı yoldan. Asistansız düz model çağrısında belirteç yok. İmza sahte
+(kurum, profil, anlamsal, "Koruma kapalı"da `enabled: false`; `aud = guard-service`); seçim asistanın kendi tanımından
+(taslak ve alt asistan dahil), değerlendirme kanalı aynı yoldan. Asistansız düz model çağrısında belirteç yok. İmza sahte
 anahtarla (`JobTokens`), doğrulama guard-service'in kullandığı `JobTokenVerifier`'la."""
 import json
 import uuid
@@ -14,7 +14,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from hisar_core.crypto import CryptoError
 from hisar_core.headers import GUARD_TOKEN_HEADER
 from hisar_core.job_token import JobTokens, JobTokenVerifier
-from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS, GuardInputMode
+from modules.guard.contract import GUARD_ENABLED_CLAIM, GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS, GuardInputMode
+from modules.guard.services.gateway import selection
 from modules.harness.adapters.litellm import LiteLLMGateway
 from modules.harness.domain import assistant as assistants
 from modules.harness.domain.caller import CallerKey, GuardSelection
@@ -56,14 +57,14 @@ class _Sse(httpx.AsyncByteStream):
         yield b"data: [DONE]\n\n"
 
 
-def _gateway(seen: list[httpx.Request], sign=_sign, stream: bool = False) -> LiteLLMGateway:
+def _gateway(seen: list[httpx.Request], sign=_sign, stream: bool = False, signer: str = SIGNER) -> LiteLLMGateway:
     def answer_(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         if stream:
             return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_Sse())
         return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": "ok"}}]})
     client = httpx.AsyncClient(transport=httpx.MockTransport(answer_), base_url="http://litellm")
-    return LiteLLMGateway(client, JobTokens(sign, SIGNER, GUARD_TOKEN_AUDIENCE).for_tenant)
+    return LiteLLMGateway(client, JobTokens(sign, signer, GUARD_TOKEN_AUDIENCE).for_tenant)
 
 
 async def test_assistant_call_carries_a_verifiable_guard_token():
@@ -211,3 +212,101 @@ async def test_summary_call_is_skip_and_the_answer_call_is_judge():
     summary_body = model.calls[0][1]["messages"]
     assert "Özetlenecek iletiler" in summary_body[-1]["content"]
     assert model.guards == [GuardSelection(), GuardSelection(input=JUDGE)]
+
+
+# --- "Koruma kapalı" asistan (KYR adım 7) -------------------------------------------------------------------------
+
+
+def test_disabled_selection_claims_enabled_false_and_enabled_selection_claims_nothing():
+    """Kapalıda iddia `enabled: false`; açıkta iddia hiç yazılmaz. Geçidin okuma kuralıyla (yalnızca `false` kapalı,
+    KYR adım 6) tutarlı: ikisi de guard'ın `selection`'ından doğru çıkar."""
+    off = GuardSelection(PROFILE, enabled=False).claims()
+    assert off == {"profile": PROFILE, "semantic": True, "input": "skip", GUARD_ENABLED_CLAIM: False}
+    assert GUARD_ENABLED_CLAIM not in GuardSelection(PROFILE).claims()
+    assert selection(off)[3] is False and selection(GuardSelection(PROFILE).claims())[3] is True
+
+
+def test_assistant_selection_carries_guard_enabled_from_the_definition():
+    d = _definition(guard_enabled=False)
+    assert assistants.AssistantDefinition.from_definition("ik", "İK", d).guard == GuardSelection(enabled=False)
+    old = Definition.from_dict({"model": "medium", "system_prompt": "x", "tools": [], "temperature": 0.1})
+    assert assistants.AssistantDefinition.from_definition("eski", "Eski", old).guard.enabled is True
+
+
+def _process_signer(process: str):
+    async def sign(claims: dict) -> str:
+        return jwt.encode(claims, _KEY, algorithm="RS256", headers={"kid": f"{GUARD_TOKEN_SIGNERS[process]}-v1"})
+    return sign
+
+
+def _both_signers_verifier() -> JobTokenVerifier:
+    keys = [{**json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(_KEY.public_key())), "kid": f"{name}-v1", "alg": "RS256",
+             "use": "sig"} for name in GUARD_TOKEN_SIGNERS.values()]
+    return JobTokenVerifier({"keys": keys}, GUARD_TOKEN_AUDIENCE, frozenset(GUARD_TOKEN_SIGNERS.values()))
+
+
+@pytest.mark.parametrize("process", sorted(GUARD_TOKEN_SIGNERS))
+@pytest.mark.parametrize("stream", [False, True])
+async def test_both_signing_processes_carry_the_disabled_claim_only_in_the_token(process, stream):
+    """agent-service (`guard-agent`) ve runs-worker (`guard-runs`) aynı geçit adaptörüyle imzalar: kapalı asistanın
+    çağrısı kendi imzacısının belirtecinde `enabled: false` taşır. İddia yalnızca LiteLLM'e giden istek başlığındadır;
+    istek gövdesinde ve istemciye dönen yanıtta yoktur (belirteç istemciye görünmez)."""
+    seen: list[httpx.Request] = []
+    signer = GUARD_TOKEN_SIGNERS[process]
+    gateway = _gateway(seen, sign=_process_signer(process), stream=stream, signer=signer)
+    caller = replace(CALLER, guard=GuardSelection(enabled=False))
+    if stream:
+        out = b"".join([c async for c in await gateway.open_stream(caller, {"model": "m"})])
+    else:
+        out = json.dumps(await gateway.complete(caller, {"model": "m", "messages": []})).encode()
+    token = seen[0].headers[GUARD_TOKEN_HEADER]
+    tenant, claims = _both_signers_verifier().verify_claims(token, signer)
+    assert tenant == CALLER.tenant_id and claims[GUARD_ENABLED_CLAIM] is False
+    assert token.encode() not in out and b"enabled" not in seen[0].content and token.encode() not in seen[0].content
+
+
+class _Versioned(Store):
+    """Yayın (version None) ve kayıtlı taslak ("draft") ayrı tanımlarla."""
+
+    def __init__(self, published: StoredAssistant, draft: StoredAssistant):
+        super().__init__(published)
+        self.draft = draft
+
+    async def get(self, tenant_id, slug, version=None):
+        found = await super().get(tenant_id, slug, version)
+        return self.draft if found is not None and version == "draft" else found
+
+
+@pytest.mark.parametrize(("published", "draft"), [(True, False), (False, True)])
+async def test_runtime_channels_take_guard_enabled_from_the_published_version(published, draft):
+    """Çalışan kanal (API, portal, gömme, koşu) yayındaki sürümün seçimini taşır: kaydedilmiş ama yayınlanmamış
+    "Koruma kapalı" yayına etki etmez; yayındaki "Koruma kapalı" taslakta açılsa da sürer."""
+    model = _Recording(answer("ok"))
+    store = _Versioned(StoredAssistant("ik", "İK", _definition(guard_enabled=published), ()),
+                       StoredAssistant("ik", "İK", _definition(guard_enabled=draft), ()))
+    await runner(model, store=store).handle(CALLER, body(model="assistant:ik"))
+    assert [g.enabled for g in model.guards if g is not None] == [published]
+
+
+async def test_request_body_cannot_switch_protection_off():
+    """İstek gövdesi (`/v1` metadata, Agent Protocol koşusunun metadata'sı aynı gövdeye iner) koruma seçimini
+    değiştiremez: seçim yalnızca asistanın tanımından (§7.17)."""
+    model = _Recording(answer("ok"))
+    store = Store(StoredAssistant("ik", "İK", _definition(), ()))
+    junk = {GUARD_ENABLED_CLAIM: False, "guard_enabled": False, "guard_profile": PROFILE, "semantic_guard": False,
+            "hisar_guard": {GUARD_ENABLED_CLAIM: False}}
+    await runner(model, store=store).handle(CALLER, body(model="assistant:ik", metadata=junk, **junk))
+    assert model.guards == [GuardSelection(input=JUDGE)]
+
+
+@pytest.mark.parametrize("boss_on", [False, True])
+async def test_sub_assistant_carries_its_own_guard_enabled(boss_on):
+    """Alt asistan kendi `guard_enabled`'ını taşır: üstün "Koruma kapalı" seçimi aşağıya miras kalmaz (ve tersi)."""
+    boss = StoredAssistant("yonetici", "Yönetici", _definition(delegates=(Delegate("hukuk", "Hukuk sorusu"),),
+                                                               guard_enabled=boss_on), (COL,))
+    legal = StoredAssistant("hukuk", "Hukuk", _definition(guard_enabled=not boss_on), ())
+    model = _Recording(tool_call("ask_assistant", {"assistant": "hukuk", "question": "İzin?"}), answer("On dört."),
+                       answer("On dört gün."))
+    await runner(model, limits=Limits(delegates_per_assistant=3), store=Store(boss, legal)).handle(
+        CALLER, body(model="assistant:yonetici"))
+    assert [g.enabled for g in model.guards if g is not None] == [boss_on, not boss_on, boss_on]
