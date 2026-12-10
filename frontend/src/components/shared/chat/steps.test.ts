@@ -22,6 +22,12 @@ describe("stepLabel", () => {
     expect(stepLabel(step("memory"))).toBe("Belleğe not için onay istedi")
   })
 
+  it("saat aracı okunur etiketle görünür, ham ad görünmez", () => {
+    const label = stepLabel({ tool: "current_time", ok: true, arguments: {} } as ChatStepRef)
+    expect(label).toBe("Saate baktı")
+    expect(label).not.toContain("current_time")
+  })
+
   it("ad bilinmiyorsa eski etikete düşer", () => {
     expect(stepLabel(read({ document_id: "yok" }), names)).toBe("Bir dokümanın tamamını okudu")
     expect(stepLabel(read({ document_id: "d1" }))).toBe("Bir dokümanın tamamını okudu")
