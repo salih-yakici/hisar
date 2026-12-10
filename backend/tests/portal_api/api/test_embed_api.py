@@ -2,7 +2,10 @@
 import hashlib
 import json
 
+from hisar_core.errors import AppError
+from hisar_core.gateway_errors import block_error
 from hisar_core.identity import Role
+from modules.conversations.contract import ChatProgress, ChatStep
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
@@ -206,6 +209,37 @@ async def test_widget_stream_respects_assistant_switch(client, idp, world, gatew
     r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "x"}]}, headers=auth)
     events = [json.loads(b[6:]) for b in r.text.split("\n\n") if b.startswith("data: ")]
     assert [e["type"] for e in events] == ["delta", "done"] and getattr(assistants, "streams", 0) == 0
+
+
+async def test_widget_stream_error_frame_carries_only_side(client, idp, world, gateway, assistants, monkeypatch):
+    """Dış sözleşme (KSD2 K2, docs/03 › Gömme): akış ortası hata çerçevesi `code` ve yalnızca `side` ayrıntısını
+    taşır; kural adı (`rule`) ve iç mesaj ziyaretçiye çıkmaz. Ayrıntısız hatada `details` hiç yazılmaz."""
+    _, a, key = await _ready(client, idp, world, gateway)
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    msg = {"messages": [{"role": "user", "content": "x"}]}
+    raised: list[AppError] = []
+
+    async def blocked(*_args, **_kwargs):
+        yield ChatProgress(ChatStep("search_documents", {"query": "x"}, True))   # ön arama adımı engelden önce
+        raise raised[-1]
+
+    monkeypatch.setattr(assistants, "stream", blocked)
+
+    async def frame(exc: AppError) -> dict:
+        raised.append(exc)
+        r = await client.post("/embed/v1/chat/stream", json=msg, headers=auth)
+        assert r.status_code == 200
+        events = [json.loads(b[6:]) for b in r.text.split("\n\n") if b.startswith("data: ")]
+        assert events[0]["type"] == "step"
+        return events[-1]
+
+    assert await frame(block_error("TCKN", "input")) == {
+        "type": "error", "code": "content_blocked", "details": [{"field": "side", "issue": "input"}]}
+    assert await frame(block_error("", "output")) == {
+        "type": "error", "code": "content_blocked", "details": [{"field": "side", "issue": "output"}]}
+    assert await frame(block_error("TCKN")) == {"type": "error", "code": "content_blocked"}      # taraf bilinmiyor
+    assert await frame(AppError("assistant_unavailable", 502, "kesildi")) == {
+        "type": "error", "code": "assistant_unavailable"}                                        # bugünkü çerçeve
 
 
 async def test_embed_paths_enforce_body_limit_in_app(client):
