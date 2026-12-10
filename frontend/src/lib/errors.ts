@@ -4,6 +4,8 @@
  * docs/03'teki her kodun burada olduğunu errors.test.ts denetler.
  */
 import { ApiError } from "@/lib/api-error"
+import { sideValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
@@ -13,6 +15,8 @@ import { VOICE_ERRORS } from "@/lib/errors-voice"
 import { k, translate } from "@/lib/i18n"
 import { type DetailMessage, readDetail } from "@/lib/error-details"
 import { AVATAR_MAX_MB, AVATAR_MIN_SIDE } from "@/lib/avatar-limits"
+import { CATEGORY } from "@/lib/guard-categories"
+import { lookup } from "@/lib/lookup"
 
 const ERROR_MESSAGES: Record<string, string> = {
   // oturum ve kimlik
@@ -118,9 +122,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   collection_not_found: k(
     "Seçtiğin koleksiyonlardan biri bulunamadı; silinmiş olabilir. Listeyi yenileyip tekrar seç."
   ),
-  content_blocked: k(
-    "Mesajın kurumun koruma kurallarına takıldı: kişisel veri ya da gizli bir ifade içeriyor. Bu bilgiyi çıkarıp tekrar dene."
-  ),
+  content_blocked: k("İleti kurumunun güvenlik kurallarına takıldı. İçeriği değiştirip yeniden deneyebilirsin."),
   payload_too_large: k("İstek çok büyük. Daha kısa bir mesajla ya da daha küçük bir dosyayla tekrar dene."),
   embed_disabled: k("Bu asistan için gömme kapalı. Asistanın son adımındaki “Uygulamana göm” bölümünden aç."),
   embed_session_invalid: k("Gömme oturumunun süresi doldu. Sunucundan yeni bir belirteç al."),
@@ -228,7 +230,7 @@ export function messageForCode(code: string): string {
 
 /** Koruma kuralının etiketi (ADR-031): katalogdaki kurallar okunur adla; kurumun kendi kalıbı kendi adıyla;
  * kelime listesi yalnızca "gizli ifade" — kelimenin kendisi hiçbir zaman gelmez. */
-const GUARD_RULES: Record<string, string> = {
+const PERSONAL_DATA: Record<string, string> = {
   TCKN: k("TC kimlik numarası"),
   VKN: k("vergi kimlik numarası"),
   IBAN: k("IBAN"),
@@ -237,15 +239,72 @@ const GUARD_RULES: Record<string, string> = {
   KART: k("kart numarası"),
   PLAKA: k("araç plakası"),
   IP: k("IP adresi"),
-  word: k("kurumun gizli ifade listesi"),
-  // Anlamsal koruyucu (AK): yalnızca asistanın CEVABI engellenir
+}
+const WORD_RULE = "word"
+const WORD_LIST = k("kurumun gizli ifade listesi")
+// Eski anlamsal koruyucunun (AK) etiketleri: geçmiş koşu özetlerinde kalır
+const LEGACY_SEMANTIC: Record<string, string> = {
   GUARD_TEHDIT: k("tehdit içeriği"),
   GUARD_NEFRET: k("nefret söylemi"),
   GUARD_NEFRET_AYRIMCILIK: k("nefret ya da ayrımcılık içeriği"),
 }
+/** Koruma Servisi etiketleri (KS): `GUARD_<KATEGORİ>` ve yasak konu. */
+const GUARD_PREFIX = "GUARD_"
+const TOPIC_RULE = "GUARD_TOPIC"
 
+/** Kuralın okunur adı (koşu özeti ve engel iletisi); bilinmeyen `GUARD_` etiketi ham gösterilmez. */
 export function guardRuleLabel(rule: string): string {
-  return GUARD_RULES[rule] ? translate(GUARD_RULES[rule]) : rule
+  const name = lookup(PERSONAL_DATA, rule) ?? lookup(LEGACY_SEMANTIC, rule)
+  if (name) return translate(name)
+  if (rule === WORD_RULE) return translate(WORD_LIST)
+  if (!rule.startsWith(GUARD_PREFIX)) return rule
+  if (rule === TOPIC_RULE) return translate("Kurumunun yasakladığı bir konu")
+  const category = lookup(CATEGORY, rule.slice(GUARD_PREFIX.length).toLowerCase())
+  return category ? translate(category) : translate("Kurumunun bir güvenlik kuralı")
+}
+
+/** Engel iletisindeki "Neden: …" ifadesi (KSD): kişisel veri türü, gizli ifade, kurum kalıbının adı ya da kural adı. */
+function guardReason(rule: string): string {
+  const entity = lookup(PERSONAL_DATA, rule)
+  if (entity) return translate("Kişisel veri ({{name}})", { name: translate(entity) })
+  if (rule === WORD_RULE) return translate("Kurumunun gizli ifade listesindeki bir ifade")
+  if (!rule.startsWith(GUARD_PREFIX)) return translate('Kurumunun "{{rule}}" kuralı', { rule })
+  return guardRuleLabel(rule)
+}
+
+/** Engelin tarafına göre ileti (KSD, K3): neden iletinin içinde, son cümle kuralları kimin belirlediğini söyler. */
+const BLOCKED = enumMap(sideValues)<{ reason: string; plain: string }>({
+  input: {
+    reason: k(
+      "Mesajın güvenlik kurallarına takıldı ve asistana gönderilmedi. Neden: {{reason}}. Mesajını düzenleyip yeniden gönderebilirsin. Bu kuralları kurumunun yöneticileri belirler."
+    ),
+    plain: k(
+      "Mesajın güvenlik kurallarına takıldı ve asistana gönderilmedi. Mesajını düzenleyip yeniden gönderebilirsin. Bu kuralları kurumunun yöneticileri belirler."
+    ),
+  },
+  output: {
+    reason: k(
+      "Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Neden: {{reason}}. Sorunu farklı biçimde sormayı deneyebilirsin. Bu kuralları kurumunun yöneticileri belirler."
+    ),
+    plain: k(
+      "Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Sorunu farklı biçimde sormayı deneyebilirsin. Bu kuralları kurumunun yöneticileri belirler."
+    ),
+  },
+})
+
+function blockedMessage(side: string | undefined, rule: string | undefined): string | null {
+  const reason = rule ? guardReason(rule) : null
+  const texts = lookup(BLOCKED, side)
+  if (texts) return reason ? translate(texts.reason, { reason }) : translate(texts.plain)
+  // Taraf bilinmiyor (eski sunucu): nedeni söyler; neden de yoksa kodun düz iletisi
+  return reason
+    ? translate(
+        "İleti güvenlik kurallarına takıldı. Neden: {{reason}}. Bu kuralları kurumunun yöneticileri belirler.",
+        {
+          reason,
+        }
+      )
+    : null
 }
 
 /** Ayrıntıdan ileti kuran kodlar: çekirdek kayıtlar + alan dosyalarının kayıtları (tek kayıt defteri). */
@@ -259,21 +318,7 @@ const DETAIL_MESSAGES: Record<string, DetailMessage> = {
         )
       : null
   },
-  content_blocked: (detail) => {
-    const rule = detail("rule")
-    if (rule?.startsWith("GUARD_"))
-      return translate(
-        "Asistanın cevabı koruma kuralına takıldı ({{rule}}) ve gösterilmedi. Soruyu farklı biçimde sor.",
-        {
-          rule: guardRuleLabel(rule),
-        }
-      )
-    return rule
-      ? translate("Mesajın kurumun koruma kuralına takıldı: {{rule}}. Bu bilgiyi çıkarıp tekrar dene.", {
-          rule: guardRuleLabel(rule),
-        })
-      : null
-  },
+  content_blocked: (detail) => blockedMessage(detail("side"), detail("rule")),
   // Şablon kataloğu (SK, operatör konsolu): kuralın nedeni operatörün kendi girdisine dair, iletiye eklenir
   template_invalid: templateReason("template_invalid"),
   template_audience_invalid: templateReason("template_audience_invalid"),

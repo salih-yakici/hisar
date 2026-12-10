@@ -3,14 +3,15 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { ApiError } from "@/lib/api-error"
+import { categoryValues } from "@/lib/api-types.gen"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
 import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
-import { errorMessage, errorReference, messageForCode } from "@/lib/errors"
-import { translate } from "@/lib/i18n"
+import { errorMessage, errorReference, guardRuleLabel, messageForCode } from "@/lib/errors"
+import { setLanguage, translate } from "@/lib/i18n"
 
 const CONTRACT = readFileSync(join(import.meta.dirname, "../../../docs/03-api-sozlesmesi.md"), "utf8")
 const CODES = [...CONTRACT.matchAll(/^\| `([a-z_]+)` \|/gm)].map((m) => m[1])
@@ -64,9 +65,9 @@ describe("hata kodu eşlemesi", () => {
     expect(errorMessage(new ApiError(429, "key_create_limit", "r", [{ field: "limit", issue: "10" }]))).toContain(
       "sınırını (10 anahtar) aştın"
     )
-    // Anlamsal koruyucu cevabı engeller (AK): ileti kullanıcının mesajını suçlamaz
+    // Taraf bilinmiyor (eski sunucu): ileti mesajı da cevabı da suçlamaz, nedeni söyler
     expect(errorMessage(blocked("GUARD_TEHDIT"))).toBe(
-      "Asistanın cevabı koruma kuralına takıldı (tehdit içeriği) ve gösterilmedi. Soruyu farklı biçimde sor."
+      "İleti güvenlik kurallarına takıldı. Neden: tehdit içeriği. Bu kuralları kurumunun yöneticileri belirler."
     )
   })
 
@@ -99,10 +100,10 @@ describe("ayrıntıdan ileti kayıt defteri (DZ5 adım 11)", () => {
   it("dört eski dal aynı iletiyi verir", () => {
     expect(errorMessage(new ApiError(429, "key_create_limit", "r", [detail("limit", "5")]))).toContain("(5 anahtar)")
     expect(errorMessage(new ApiError(400, "content_blocked", "r", [detail("rule", "IBAN")]))).toBe(
-      "Mesajın kurumun koruma kuralına takıldı: IBAN. Bu bilgiyi çıkarıp tekrar dene."
+      "İleti güvenlik kurallarına takıldı. Neden: Kişisel veri (IBAN). Bu kuralları kurumunun yöneticileri belirler."
     )
     expect(errorMessage(new ApiError(400, "content_blocked", "r", [detail("rule", "GUARD_TEHDIT")]))).toContain(
-      "(tehdit içeriği)"
+      "Neden: tehdit içeriği."
     )
     expect(
       errorMessage(
@@ -119,5 +120,97 @@ describe("ayrıntıdan ileti kayıt defteri (DZ5 adım 11)", () => {
   it("avatar sınırları sabitten, ayrıntısız kodda düz ileti", () => {
     expect(errorMessage(new ApiError(413, "avatar_too_large", "r"))).toBe("Görsel çok büyük. En fazla 1 MB yükle.")
     expect(errorMessage(new ApiError(409, "key_create_limit", "r"))).toBe(messageForCode("key_create_limit"))
+  })
+})
+
+describe("koruma engeli: taraf ve neden (KSD)", () => {
+  const blocked = (rule?: string, side?: string) =>
+    new ApiError(400, "content_blocked", "r", [
+      ...(rule ? [{ field: "rule", issue: rule }] : []),
+      ...(side ? [{ field: "side", issue: side }] : []),
+    ])
+  const RULES = "Bu kuralları kurumunun yöneticileri belirler."
+
+  it.each([
+    [
+      "mesaj, neden var",
+      blocked("GUARD_PROMPT_ATTACK", "input"),
+      `Mesajın güvenlik kurallarına takıldı ve asistana gönderilmedi. Neden: Talimat saldırısı. Mesajını düzenleyip yeniden gönderebilirsin. ${RULES}`,
+    ],
+    [
+      "mesaj, neden yok",
+      blocked(undefined, "input"),
+      `Mesajın güvenlik kurallarına takıldı ve asistana gönderilmedi. Mesajını düzenleyip yeniden gönderebilirsin. ${RULES}`,
+    ],
+    [
+      "cevap, neden var",
+      blocked("TCKN", "output"),
+      `Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Neden: Kişisel veri (TC kimlik numarası). Sorunu farklı biçimde sormayı deneyebilirsin. ${RULES}`,
+    ],
+    [
+      "cevap, neden yok",
+      blocked(undefined, "output"),
+      `Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Sorunu farklı biçimde sormayı deneyebilirsin. ${RULES}`,
+    ],
+    [
+      "taraf bilinmiyor, neden var",
+      blocked("word"),
+      `İleti güvenlik kurallarına takıldı. Neden: Kurumunun gizli ifade listesindeki bir ifade. ${RULES}`,
+    ],
+    [
+      "bilinmeyen taraf değeri: taraf bilinmiyor sayılır",
+      blocked("word", "middle"),
+      `İleti güvenlik kurallarına takıldı. Neden: Kurumunun gizli ifade listesindeki bir ifade. ${RULES}`,
+    ],
+    [
+      "yalnızca kod",
+      new ApiError(400, "content_blocked", "r"),
+      "İleti kurumunun güvenlik kurallarına takıldı. İçeriği değiştirip yeniden deneyebilirsin.",
+    ],
+  ])("%s", (_, error, expected) => {
+    expect(errorMessage(error)).toBe(expected)
+  })
+
+  it("neden türleri: konu, kurum kalıbı, bilinmeyen GUARD_ etiketi; ham kod görünmez", () => {
+    const reason = (rule: string) => errorMessage(blocked(rule, "input"))
+    expect(reason("GUARD_TOPIC")).toContain("Neden: Kurumunun yasakladığı bir konu.")
+    expect(reason("PROJE_KODU")).toContain('Neden: Kurumunun "PROJE_KODU" kuralı.')
+    expect(reason("GUARD_X")).toContain("Neden: Kurumunun bir güvenlik kuralı.")
+    expect(reason("GUARD_X")).not.toContain("GUARD_")
+  })
+
+  it("her kategori okunur adla; GUARD_ kodu iletide de koşu özetinde de ham görünmez", () => {
+    for (const category of categoryValues) {
+      const rule = `GUARD_${category.toUpperCase()}`
+      expect(errorMessage(blocked(rule, "input")), rule).not.toContain("GUARD_")
+      expect(errorMessage(blocked(rule, "output")), rule).not.toContain("GUARD_")
+      expect(guardRuleLabel(rule), rule).not.toMatch(/GUARD_|güvenlik kuralı/)
+    }
+    expect(guardRuleLabel("GUARD_SPECIAL_CATEGORY")).toBe("Özel nitelikli veri (sağlık, din…)")
+  })
+
+  it("koşu özeti etiketi: varlık, kelime listesi ve kurum kalıbı bugünkü gibi", () => {
+    expect(guardRuleLabel("TCKN")).toBe("TC kimlik numarası")
+    expect(guardRuleLabel("word")).toBe("kurumun gizli ifade listesi")
+    expect(guardRuleLabel("PROJE_KODU")).toBe("PROJE_KODU")
+    expect(guardRuleLabel("GUARD_TEHDIT")).toBe("tehdit içeriği")
+    expect(guardRuleLabel("GUARD_TOPIC")).toBe("Kurumunun yasakladığı bir konu")
+  })
+
+  it("İngilizce: taraf ve neden çevrilir", async () => {
+    await setLanguage("en")
+    try {
+      expect(errorMessage(blocked("GUARD_PROMPT_ATTACK", "input"))).toBe(
+        "Your message was blocked by security rules and wasn't sent to the assistant. Reason: Prompt attack. Edit your message and send it again. Your organization's administrators set these rules."
+      )
+      expect(errorMessage(blocked("TCKN", "output"))).toBe(
+        "The assistant's answer was blocked by security rules and wasn't shown. Reason: Personal data (Turkish ID number). Try rephrasing your question. Your organization's administrators set these rules."
+      )
+      expect(errorMessage(blocked("PROJE_KODU"))).toBe(
+        "The message was blocked by security rules. Reason: Your organization's \"PROJE_KODU\" rule. Your organization's administrators set these rules."
+      )
+    } finally {
+      await setLanguage("tr")
+    }
   })
 })
