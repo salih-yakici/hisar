@@ -53,7 +53,7 @@ from modules.studio.contract.embeds import (
     clean_origin,
     clean_settings,
 )
-from modules.studio.contract.guard_refs import GuardProfileReferences
+from modules.studio.contract.guard_refs import GUARD_CHOICE_FIELDS, GuardProfileReferences
 from modules.studio.contract.outcome import (  # görüşme sonucu şeması (ADR-100, GS)
     FieldType,
     OutcomeField,
@@ -95,6 +95,7 @@ from modules.studio.contract.records import (
     clean_collection_ids,
     is_verified,
     module_level,
+    require_guard_off_allowed,
     require_level,
 )
 from modules.studio.contract.services import (
@@ -192,6 +193,7 @@ __all__ = [
     "GENERAL_MODEL",
     "GENERAL_NAME",
     "GENERAL_SLUG",
+    "GUARD_CHOICE_FIELDS",
     "INFO",
     "INSTALLED_AGENT",
     "KINDS",
@@ -308,6 +310,7 @@ __all__ = [
     "from_snapshot",
     "is_verified",
     "module_level",
+    "require_guard_off_allowed",
     "require_level",
     "select",
     "skill_from_md",

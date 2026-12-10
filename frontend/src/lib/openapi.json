@@ -5166,6 +5166,17 @@
             "title": "Delegates",
             "type": "array"
           },
+          "guard_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guard Enabled"
+          },
           "guard_profile": {
             "anyOf": [
               {
@@ -7679,6 +7690,20 @@
             ],
             "title": "Profile Id"
           },
+          "redirect": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect"
+          },
           "refusal": {
             "anyOf": [
               {
@@ -7887,6 +7912,18 @@
             ],
             "title": "Refusal"
           },
+          "refusal_output": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal Output"
+          },
           "rules": {
             "$ref": "#/components/schemas/GuardRulesIO"
           }
@@ -7953,6 +7990,33 @@
         "title": "GuardProfileOut",
         "type": "object"
       },
+      "GuardProtectionIn": {
+        "description": "Kurum anahtarı \"Korumayı tamamen kapat\" (KYR): `off: true` geçitte bütün korumayı kapatır.",
+        "properties": {
+          "off": {
+            "title": "Off",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "off"
+        ],
+        "title": "GuardProtectionIn",
+        "type": "object"
+      },
+      "GuardProtectionOut": {
+        "properties": {
+          "off": {
+            "title": "Off",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "off"
+        ],
+        "title": "GuardProtectionOut",
+        "type": "object"
+      },
       "GuardRulesIO": {
         "properties": {
           "custom": {
@@ -7972,7 +8036,12 @@
           },
           "input": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/RuleAction"
+              "enum": [
+                "off",
+                "flag",
+                "block"
+              ],
+              "type": "string"
             },
             "propertyNames": {
               "$ref": "#/components/schemas/Category"
@@ -7982,7 +8051,12 @@
           },
           "output": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/RuleAction"
+              "enum": [
+                "off",
+                "flag",
+                "block"
+              ],
+              "type": "string"
             },
             "propertyNames": {
               "$ref": "#/components/schemas/Category"
@@ -8111,6 +8185,17 @@
             "title": "Pack Version",
             "type": "integer"
           },
+          "protection_off": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protection Off"
+          },
           "service": {
             "$ref": "#/components/schemas/GuardServiceStatusOut"
           }
@@ -8141,6 +8226,18 @@
             "maxLength": 40,
             "title": "Id",
             "type": "string"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
           },
           "label": {
             "maxLength": 100,
@@ -9678,8 +9775,10 @@
           "flagged",
           "masked",
           "blocked",
+          "redirected",
           "would_mask",
           "would_block",
+          "would_redirect",
           "unchecked"
         ],
         "title": "Outcome",
@@ -11288,6 +11387,7 @@
         "enum": [
           "off",
           "flag",
+          "redirect",
           "block"
         ],
         "title": "RuleAction",
@@ -16194,6 +16294,7 @@
         "enum": [
           "allow",
           "flag",
+          "redirect",
           "mask",
           "block"
         ],
@@ -21880,6 +21981,45 @@
           }
         },
         "summary": "Set Default"
+      }
+    },
+    "/guardrails/protection": {
+      "put": {
+        "description": "Kapatma ve açma denetim kaydına yazılır; değişmeyen istek kayıt yazmaz.",
+        "operationId": "set_protection_guardrails_protection_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardProtectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardProtectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Protection"
       }
     },
     "/guardrails/status": {

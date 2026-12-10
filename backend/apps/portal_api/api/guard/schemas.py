@@ -41,6 +41,10 @@ from modules.guard.services.status import StatusView
 CUSTOM_MAX = 200                # şema tavanı; asıl sınır kurum kısıtı (`guardrail_rules_per_tenant`, 409)
 TOPICS_MAX = 50                 # şema tavanı; asıl sınır `guard_topics_per_profile` (409)
 TEXT_MAX = 1_000_000            # şema tavanı; asıl sınır `guard_check_max_chars` (422)
+INSTRUCTION_MAX = 1000          # şema tavanı; asıl sınır guard doğrulaması (10–500, boşluk sadeleşir)
+
+# Kategori eylemi: `redirect` yalnızca konuda (KYR, ADR-104 Ek 6) — kategoride küme dışı, Pydantic 422
+CategoryAction = Literal[RuleAction.OFF, RuleAction.FLAG, RuleAction.BLOCK]
 
 
 class GuardEntityRuleIO(BaseModel):
@@ -61,11 +65,12 @@ class GuardTopicIO(BaseModel):
     description: str = Field(max_length=1000)
     sides: list[Side] = Field(min_length=1, max_length=2)
     action: RuleAction
+    instruction: str | None = Field(default=None, max_length=INSTRUCTION_MAX)   # yalnızca `redirect`te saklanır
 
 
 class GuardRulesIO(BaseModel):
-    input: dict[Category, RuleAction] = Field(default_factory=dict[Category, RuleAction])
-    output: dict[Category, RuleAction] = Field(default_factory=dict[Category, RuleAction])
+    input: dict[Category, CategoryAction] = Field(default_factory=dict[Category, CategoryAction])
+    output: dict[Category, CategoryAction] = Field(default_factory=dict[Category, CategoryAction])
     entities: dict[str, GuardEntityRuleIO] = Field(default_factory=dict[str, GuardEntityRuleIO])
     custom: list[GuardCustomRuleIO] = Field(default_factory=list[GuardCustomRuleIO], max_length=CUSTOM_MAX)
     topics: list[GuardTopicIO] = Field(default_factory=list[GuardTopicIO], max_length=TOPICS_MAX)
@@ -85,7 +90,8 @@ class GuardRulesIO(BaseModel):
 
 class GuardPolicyIO(OutModel):
     mode: Mode = Mode.MONITOR
-    refusal: str | None = Field(default=None, max_length=REFUSAL_MAX)
+    refusal: str | None = Field(default=None, max_length=REFUSAL_MAX)                  # mesaj engelinde
+    refusal_output: str | None = Field(default=None, max_length=REFUSAL_MAX)           # cevap engelinde; boşsa refusal
     rules: GuardRulesIO = Field(default_factory=GuardRulesIO)
 
     def to_policy(self) -> Policy:
@@ -127,6 +133,15 @@ class GuardFloorOut(OutModel):
         return cls.of(f, rules=GuardRulesIO.of_rules(f.rules))
 
 
+class GuardProtectionIn(BaseModel):
+    """Kurum anahtarı "Korumayı tamamen kapat" (KYR): `off: true` geçitte bütün korumayı kapatır."""
+    off: bool
+
+
+class GuardProtectionOut(BaseModel):
+    off: bool
+
+
 class GuardCheckIn(BaseModel):
     """Dene: kayıtlı profil (`profile_id`) ya da kaydedilmemiş taslak (`policy`); ikisi de yoksa kurum varsayılanı."""
     side: Side = Side.INPUT
@@ -158,6 +173,7 @@ class GuardCheckOut(OutModel):
     refusal: str | None
     profile_id: UUID | None
     findings: list[GuardFindingOut]
+    redirect: list[str] | None = None            # uygulanan yönlendirme konularının kimlikleri
 
     @classmethod
     def of_result(cls, r: CheckResult) -> GuardCheckOut:
@@ -206,7 +222,7 @@ class GuardPackEntityOut(OutModel):
         return value.lower() if isinstance(value, str) else value       # paket "MASK" / "BLOCK" yazar
 
 
-class GuardStatusOut(BaseModel):
+class GuardStatusOut(OutModel):
     service: GuardServiceStatusOut
     floor_semantic: list[Category]
     categories: list[Category]
@@ -214,13 +230,14 @@ class GuardStatusOut(BaseModel):
     pack_version: int
     entities: list[GuardPackEntityOut]
     limits: dict[str, int]
+    protection_off: bool | None = None       # KYR: kurum korumayı tamamen kapattı (uyarı şeridi)
 
     @classmethod
     def of_view(cls, v: StatusView) -> GuardStatusOut:
         e = v.service.judge_error
         service = GuardServiceStatusOut.of(v.service, judge_error_at=e.at if e else None,
                                            judge_error_reason=e.reason if e else None)
-        return cls(service=service, floor_semantic=sorted(v.floor_semantic), categories=list(Category),
-                   pack_name=v.pack.name, pack_version=v.pack.version,
-                   entities=[GuardPackEntityOut.of(x) for x in v.pack.entities],
-                   limits={k.value: n for k, n in v.limits.items()})
+        return cls.of(v, service=service, floor_semantic=sorted(v.floor_semantic), categories=list(Category),
+                      pack_name=v.pack.name, pack_version=v.pack.version,
+                      entities=[GuardPackEntityOut.of(x) for x in v.pack.entities],
+                      limits={k.value: n for k, n in v.limits.items()})

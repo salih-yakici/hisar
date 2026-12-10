@@ -268,6 +268,80 @@ async def test_widget_stream_error_frame_carries_only_side(client, idp, world, g
         "type": "error", "code": "assistant_unavailable"}                                        # bugünkü çerçeve
 
 
+REFUSAL = "Bu konuda yardımcı olamıyorum. Sorularınız için BT destek hattını arayabilirsiniz."
+TENANT = {"field": "message", "issue": "tenant"}
+
+
+async def test_widget_error_carries_tenant_refusal_only_when_marked(client, idp, world, gateway, assistants,
+                                                                    monkeypatch):
+    """Dış sözleşme (KYR C, docs/03 › Gömme): kurumun ret metni işaretliyse (`{field: "message", issue: "tenant"}`)
+    akış ortası çerçeve `message` ve işareti taşır; akışsız ve akış öncesi hata gövdesi de aynı ileti ve işareti.
+    İşaretsiz engelde çerçeve KSD2 biçiminde kalır (iç mesaj yok); işaret yalnızca `content_blocked`'da geçerli."""
+    _, a, key = await _ready(client, idp, world, gateway)
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    msg = {"messages": [{"role": "user", "content": "x"}]}
+    raised: list[AppError] = []
+
+    async def mid_stream(*_args, **_kwargs):
+        yield ChatProgress(ChatStep("search_documents", {"query": "x"}, True))
+        raise raised[-1]
+
+    async def at_once(*_args, **_kwargs):
+        raise raised[-1]
+
+    async def first_event(*_args, **_kwargs):          # ilk olaydan önce: akış açılmadan HTTP hatası
+        raise raised[-1]
+        yield
+
+    async def frame(exc: AppError) -> dict:
+        raised.append(exc)
+        monkeypatch.setattr(assistants, "stream", mid_stream)
+        r = await client.post("/embed/v1/chat/stream", json=msg, headers=auth)
+        assert r.status_code == 200
+        return [json.loads(b[6:]) for b in r.text.split("\n\n") if b.startswith("data: ")][-1]
+
+    # Akış ortası: işaretli → message + side + işaret; kural adı (`rule`) yine yok
+    assert await frame(block_error("GUARD_TOPIC", "input", REFUSAL)) == {
+        "type": "error", "code": "content_blocked", "message": REFUSAL,
+        "details": [{"field": "side", "issue": "input"}, TENANT]}
+    assert await frame(block_error("TCKN", "output", REFUSAL)) == {
+        "type": "error", "code": "content_blocked", "message": REFUSAL,
+        "details": [{"field": "side", "issue": "output"}, TENANT]}
+    assert await frame(block_error("TCKN", None, REFUSAL)) == {
+        "type": "error", "code": "content_blocked", "message": REFUSAL, "details": [TENANT]}
+    # İşaretsiz: KSD2 biçimi, `message` yok
+    assert await frame(block_error("GUARD_TOPIC", "input")) == {
+        "type": "error", "code": "content_blocked", "details": [{"field": "side", "issue": "input"}]}
+    # İşaret başka kodda geçersiz: iç servisin iletisi ziyaretçiye çıkmaz
+    assert await frame(AppError("assistant_unavailable", 502, "iç ayrıntı", [TENANT])) == {
+        "type": "error", "code": "assistant_unavailable"}
+
+    # Akışsız ve akış öncesi: normal HTTP hata gövdesi; işaretliyse ileti kurumun metni
+    raised.append(block_error("GUARD_TOPIC", "input", REFUSAL))
+    monkeypatch.setattr(assistants, "ask", at_once)
+    monkeypatch.setattr(assistants, "stream", first_event)
+    for path in ("/embed/v1/chat", "/embed/v1/chat/stream"):
+        r = await client.post(path, json=msg, headers=auth)
+        err = r.json()["error"]
+        assert (r.status_code, err["code"], err["message"]) == (400, "content_blocked", REFUSAL), path
+        assert err["details"][-2:] == [{"field": "side", "issue": "input"}, TENANT]
+    raised.append(block_error("GUARD_TOPIC", "input"))
+    for path in ("/embed/v1/chat", "/embed/v1/chat/stream"):
+        err = (await client.post(path, json=msg, headers=auth)).json()["error"]
+        assert err["code"] == "content_blocked" and TENANT not in err["details"] and err["message"] != REFUSAL, path
+
+
+async def test_frame_script_shows_tenant_refusal_only_when_marked(client):
+    """KYR C (gömülü pencere kurum metni = `{{message}}` aynen): `frame.js` kurumun metnini yalnızca
+    {field: "message", issue: "tenant"} işaretinden okur ve engel kutusunda ek cümlesiz gösterir; işaret yoksa KSD2'nin
+    taraflı metinleri. Metin `textContent` ile yazılır (HTML değil)."""
+    js = (await client.get("/embed/v1/frame.js")).text
+    assert 'd.field === "message" && d.issue === "tenant"' in js
+    assert 'e.tenant = tenant && typeof err.message === "string" && err.message.trim() ? err.message : null' in js
+    assert '(e.tenant || (e.side && MESSAGES["content_blocked_" + e.side]))' in js
+    assert 'e.code === "content_blocked" &&' in js and "innerHTML" not in js
+
+
 async def test_embed_paths_enforce_body_limit_in_app(client):
     """Gömme yolları traefik'te tamponsuz (ADR-022): gövde sınırı uygulamada."""
     for path in ("/embed/v1/chat/stream", "/embed/v1/chat", "/v1/embed/sessions"):

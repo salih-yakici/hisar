@@ -1,6 +1,7 @@
 """guard-service bağlaması (KS adım 10): koruma belirteci doğrulayıcısının açık anahtarları kasadan
 (`TransitSigner.public_jwks`, bütün sürümler), `GUARD_JOB_JWKS` yalnızca yerel / test yedeği; kurumun yargıç anahtarı
 kurum takımından `CallKeys.judge_key` ile, takımsız kurumda yargıç yapılamaz (K3)."""
+import hashlib
 import json
 from uuid import uuid4
 
@@ -11,7 +12,7 @@ from apps.guard_service import dependencies as deps
 from apps.guard_service.config import GuardSettings
 from hisar_core.crypto import VaultRequiredError
 from modules.guard.ports import JudgeUnavailableError
-from tests.modules.guard.gateway_support import _KEYS, guard_tokens
+from tests.modules.guard.gateway_support import _KEYS, MemoryJudgeKeys, guard_tokens
 
 
 class Signer:
@@ -78,10 +79,13 @@ async def test_judge_key_from_the_tenants_team(monkeypatch):
     monkeypatch.setattr(deps, "PgTenantGuard", lambda sessions: Tenants({acme: ("active", "team-acme"),
                                                                         orphan: ("active", None)}))
     monkeypatch.setattr(deps, "make_crypto", lambda *a: None)
-    key_for, forget = deps.judge_keys(GuardSettings(litellm_admin_token="g" * 32), None, None, None)
+    marks = MemoryJudgeKeys()
+    key_for, forget = deps.judge_keys(GuardSettings(litellm_admin_token="g" * 32), None, None, None, marks)
     assert forget == keys.forget_judge_key
     assert await key_for(acme, "hisar-qwen") == "sk-judge"
     assert keys.calls == [(acme, "team-acme", "hisar-qwen")]
+    # KYR yargıç güvencesi: anahtarın LiteLLM `user_api_key_hash` biçimindeki özeti (SHA-256) kaydedilir, kendisi değil
+    assert marks.hashes == {hashlib.sha256(b"sk-judge").hexdigest()}
     for tenant in (orphan, uuid4()):
         with pytest.raises(JudgeUnavailableError):
             await key_for(tenant, "hisar-qwen")

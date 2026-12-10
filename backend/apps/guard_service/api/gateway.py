@@ -1,7 +1,8 @@
 """Geçit koruma ucu (KS): LiteLLM 1.103.4 Generic Guardrail API'nin çağırdığı `POST /beta/litellm_basic_guardrail_api`
-(`hisar-koruma` ve `hisar-koruma-anlam`). Kimlik `x-api-key` (`GUARD_GATEWAY_SECRET`); ince router, karar
-`GatewayService`'te. İstek / yanıt biçimi LiteLLM kaynak tiplerinden (`GenericGuardrailAPIRequest`,
-`GenericGuardrailAPIResponse`); bilinmeyen alanlar yok sayılır. Gövde loglanmaz."""
+(`hisar-koruma`, `hisar-koruma-anlam` ve `hisar-koruma-yonlendir`). Kimlik `x-api-key` (`GUARD_GATEWAY_SECRET`); ince
+router, karar `GatewayService`'te. İstek / yanıt biçimi LiteLLM kaynak tiplerinden (`GenericGuardrailAPIRequest`,
+`GenericGuardrailAPIResponse`); bilinmeyen alanlar yok sayılır. Bilinmeyen ya da eksik aşama kural katmanına düşer.
+Yönlendirmede yanıt `structured_messages` taşır (KYR). Gövde loglanmaz."""
 from __future__ import annotations
 
 from typing import Any, Literal
@@ -56,7 +57,7 @@ def _guard_token(headers: dict[str, str] | None) -> str | None:
 
 def to_call(body: GuardrailRequest) -> GatewayCall:
     stage = (body.additional_provider_specific_params or {}).get("stage")
-    return GatewayCall(_SIDES[body.input_type], Stage.SEMANTIC if stage == Stage.SEMANTIC else Stage.RULES,
+    return GatewayCall(_SIDES[body.input_type], next((s for s in Stage if s == stage), Stage.RULES),
                        tuple(body.texts or ()), tuple(body.structured_messages) if body.structured_messages else None,
                        tuple(body.tool_calls or ()), body.litellm_call_id, body.request_data.user_api_key_team_id,
                        body.request_data.user_api_key_hash, _guard_token(body.request_headers))
@@ -70,6 +71,8 @@ def to_response(answer: GatewayAnswer) -> dict[str, object]:
         out["stream_holdback_chars"] = list(answer.holdback)
     if answer.blocked_reason is not None:
         out["blocked_reason"] = answer.blocked_reason
+    if answer.structured_messages is not None:
+        out["structured_messages"] = list(answer.structured_messages)
     return out
 
 

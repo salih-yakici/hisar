@@ -9,6 +9,7 @@ import type {
   GuardFloor,
   GuardPolicy,
   GuardProfile,
+  GuardProtection,
   GuardRules,
   GuardStatus,
 } from "./types"
@@ -60,6 +61,9 @@ export const setDefaultProfile = (id: string) =>
   api.post<GuardProfile>(`/guardrails/profiles/${encodeURIComponent(id)}/default`)
 
 export const saveFloor = (rules: GuardRules) => api.put<GuardFloor>("/guardrails/floor", { rules })
+
+/** Kurum anahtarı "Korumayı tamamen kapat" (KYR): `off: true` geçitte bütün korumayı kapatır; aynı değer etkisiz. */
+export const setProtection = (off: boolean) => api.put<GuardProtection>("/guardrails/protection", { off })
 
 /** Dene: kayıtlı profil ya da kaydedilmemiş taslak; metin saklanmaz, Etkinlik'e sayılmaz. */
 export const checkText = (body: GuardCheckIn) => api.post<GuardCheck>("/guardrails/check", body)

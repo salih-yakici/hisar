@@ -17,6 +17,9 @@ Kullanıcı tarafı — portalın Değerlendirme ekranı (studio) ve işçideki 
 - koşu başlatılınca kuyruğa girer (aynı işlemde; kurum başına bölümlü); boş set `eval_set_empty` 422, süren koşu
   `eval_run_active` 409, günlük sınır `eval_run_limit_reached` 429, ortamda sürüm yoksa `environment_empty` 409,
   geçersiz hedef / tekrar `validation_error` 422; koşu başlangıçtaki setin anlık görüntüsüyle yürür;
+- formdaki taslak "Koruma kapalı" ise (hedef `draft`; KYR sürüm 5) başlatma ayrıca `studio.assistants.manage` ister:
+  yoksa `forbidden` 403, koşu açılmaz, denetime ve kuyruğa bir şey girmez; test / üretim hedefinde taslak yok
+  sayılır, izin aranmaz;
 - koşular en yeni önce; ayrıntı ve iptal yalnızca o asistanın koşusunda (`not_found` 404), biten koşu iptal edilmez;
 - kayıt kipi soruyu bir kez çalıştırır, okunan yanıtlardan senaryo önerir (KAYDETMEZ), araç şemalarını saklar
   (bağlantı ve araç adına göre sıralı);
@@ -32,8 +35,9 @@ import pytest
 from apps.portal_api.adapters.evaluation import eval_scope
 from hisar_core.archive import bounds_from
 from hisar_core.errors import AppError
-from hisar_core.identity import Role
+from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.conversations.contract import ChatAnswer, ChatUsage
 from modules.evaluation.adapters.spreadsheet_case_importer import SpreadsheetCaseImporter
 from modules.evaluation.contract import EVAL_WORKFLOW, EvalCase, Evaluations, RunStatus, ToolExpectation
@@ -166,6 +170,44 @@ async def test_start_runs_detail_cancel(ev):
     await _limit(side, Limit.EVAL_RUNS_PER_DAY, 3)
     await _fails(s.start(owner, a.id), ("eval_run_limit_reached", 429))
     assert [r.id for r in await s.runs(owner, b.id)] == [second.id]
+
+
+async def test_start_guard_off_draft_requires_assistant_permission(ev):
+    side, m = ev.side, ev.made
+    s: Evaluations = ev.svc
+    owner = side.actor()
+
+    def person(*perms: Perm) -> Principal:     # ayırt edici izin kümesi: varsayılan rollerde ikisi hep birlikte
+        return Principal(side.acme, Actor.USER, "kc-acme", Role.MEMBER,
+                         permissions=frozenset(p.value for p in (Perm.EVALUATION_MANAGE, Perm.CHAT_USE,
+                                                                 Perm.CHAT_DRAFT, *perms)))
+
+    async def stop(run) -> None:
+        await s.cancel(owner, a.id, run.id)
+
+    evaluator, editor = person(), person(Perm.ASSISTANTS_MANAGE)
+    off = (Definition("strong", "Taslak", (), guard_enabled=False), [])
+    on = (Definition("strong", "Taslak", ()), [])
+    a = await m.new(publish=True)                              # test ve üretim etiketi v1; kullanır listesi boş
+    await s.replace_cases(owner, a.id, CASES[:1])
+    audited, queued = await audit_actions(side, side.acme), side.queued(EVAL_WORKFLOW)
+    for call in (s.start(evaluator, a.id, draft=off), s.start(evaluator, a.id, draft=off, target="draft")):
+        await _fails(call, ("forbidden", 403))
+    assert await s.runs(owner, a.id) == []                                            # koşu açılmadı
+    assert await audit_actions(side, side.acme) == audited                            # eval_started yazılmadı
+    assert side.queued(EVAL_WORKFLOW) == queued                                       # kuyruğa iş girmedi
+
+    for target in ("test", "production"):                      # ortam hedefinde taslak yok sayılır: izin aranmaz
+        run = await s.start(evaluator, a.id, draft=off, target=target)
+        assert (run.target, run.version, run.draft) == (target, 1, None)
+        await stop(run)
+    run = await s.start(evaluator, a.id, draft=on)                                    # açık taslak: bugünkü gibi
+    assert run.draft is not None and "guard_enabled" not in run.draft["definition"]
+    await stop(run)
+    run = await s.start(editor, a.id, draft=off)                                      # asistan izniyle geçer
+    assert run.draft is not None and run.draft["definition"]["guard_enabled"] is False
+    assert (await audit_actions(side, side.acme)).count("assistant.eval_started") == audited.count(
+        "assistant.eval_started") + 4
 
 
 async def test_suggest(ev):

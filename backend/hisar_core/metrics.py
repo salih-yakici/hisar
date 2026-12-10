@@ -190,7 +190,8 @@ SEARCH_RERANK_FAILURES = Counter("hisar_search_rerank_failures_total",
 
 
 # KS (ADR-104): Koruma Servisi. Kurum, profil ve kural etiket DEĞİL (kardinalite; kırılım Etkinlik tablosunda).
-# `stage`: rules | semantic; `outcome`: Outcome değerleri + no_tenant (kuruma bağlanamayan çağrı).
+# `stage`: rules | semantic | redirect (KYR); `outcome`: Outcome değerleri + no_tenant (kuruma bağlanamayan çağrı) +
+# disabled (kurum korumayı tamamen kapattı, KYR).
 GUARD_CHECKS = Counter("hisar_guard_checks_total", "Koruma denetimi sonuçları (aşama, taraf, sonuç)",
                        ["stage", "side", "outcome"])
 GUARD_JUDGE_SECONDS = Histogram("hisar_guard_judge_seconds", "Koruma yargıcı çağrısının süresi",

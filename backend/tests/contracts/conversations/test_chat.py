@@ -20,7 +20,9 @@ Kullanıcı tarafı — portal router'ları şuna dayanır:
   `assistant_archived` 409; yayınlanmamış asistan (taslaksız) `assistant_not_published` 409; kullanır listesi dışı
   üye `assistant_access_removed` 403; üyenin taslağı / denemesi `forbidden` 403; boş ya da asistanla biten ileti
   listesi `validation_error` 422; takımı olmayan kurum `tenant_not_active` 403; kapalı genel asistan
-  `general_assistant_disabled` 403. Akışlı eşlerde hata akış başlamadan atılır.
+  `general_assistant_disabled` 403. Akışlı eşlerde hata akış başlamadan atılır;
+- "Koruma kapalı" taslak (deneme ve taslakla sohbet; KYR sürüm 5): taslak izni yetmez, ayrıca
+  `studio.assistants.manage` aranır, yoksa `forbidden` 403 ve asistana çağrı gitmez; açık taslak bugünkü gibi.
 """
 from __future__ import annotations
 
@@ -29,7 +31,8 @@ from uuid import uuid4
 
 import pytest
 
-from hisar_core.identity import Role
+from hisar_core.identity import Actor, Principal, Role
+from hisar_core.permissions import Perm
 from hisar_core.resource_access import Grants
 from modules.conversations.contract import (
     PORTAL_ASSISTANT,
@@ -49,6 +52,7 @@ from tests.contracts.studio.support import made as made_assistants
 
 ASK = [ChatMessage("user", "Yıllık izin kaç gün?")]
 DRAFT = Definition("strong", "Taslak talimatı", ())
+GUARD_OFF = Definition("strong", "Taslak talimatı", (), guard_enabled=False)
 
 
 @pytest.fixture(params=["sahte", "postgres"])
@@ -168,6 +172,40 @@ async def test_access_errors(chat):
             await fails(call, expected)
         assert len(gw.calls) == calls                                             # hiçbiri geçide gitmedi
         assert (await s.ask_assistant(member, a.id, ASK)).answer                  # üye yayın sürümünü kullanır
+
+
+def _with(side, *perms: Perm) -> Principal:
+    """Özel izin kümesi: varsayılan rollerde taslak izni ile asistan izni hep birlikte gelir (ayırt edici değil)."""
+    return Principal(side.acme, Actor.USER, "kc-acme", Role.MEMBER, permissions=frozenset(p.value for p in perms))
+
+
+async def test_guard_off_draft_requires_assistant_permission(chat):
+    side, gw = chat.side, chat.gw
+    s: Chat = chat.svc
+    drafter = _with(side, Perm.CHAT_USE, Perm.CHAT_DRAFT)
+    editor = _with(side, Perm.CHAT_USE, Perm.CHAT_DRAFT, Perm.ASSISTANTS_MANAGE)
+    async with made_assistants(side) as ma:
+        a = await ma.new(publish=True)
+        calls = len(gw.calls)
+        for call in (s.ask_preview(drafter, GUARD_OFF, [], ASK),
+                     s.stream_preview(drafter, GUARD_OFF, [], ASK),
+                     s.ask_assistant(drafter, a.id, ASK, (GUARD_OFF, [])),
+                     s.stream_assistant(drafter, a.id, ASK, (GUARD_OFF, []))):
+            await fails(call, ("forbidden", 403))
+        assert len(gw.calls) == calls                                             # asistana çağrı gitmedi
+
+        await s.ask_preview(drafter, DRAFT, [], ASK)                              # açık taslak: bugünkü gibi
+        assert gw.calls[-1]["metadata"]["draft"]["definition"]["system_prompt"] == "Taslak talimatı"
+        _assert_stream(await _streamed(s.stream_assistant(drafter, a.id, ASK, (DRAFT, []))))
+        assert len(gw.calls) == calls + 2
+
+        await s.ask_preview(editor, GUARD_OFF, [], ASK)                           # asistan izniyle geçer
+        assert gw.calls[-1]["metadata"]["draft"]["definition"]["guard_enabled"] is False
+        _assert_stream(await _streamed(s.stream_preview(editor, GUARD_OFF, [], ASK)))
+        await s.ask_assistant(editor, a.id, ASK, (GUARD_OFF, []))
+        assert gw.calls[-1]["metadata"]["draft"]["definition"]["guard_enabled"] is False
+        _assert_stream(await _streamed(s.stream_assistant(editor, a.id, ASK, (GUARD_OFF, []))))
+        assert gw.calls[-1]["metadata"]["draft"]["definition"]["guard_enabled"] is False
 
 
 async def test_tenant_and_general_switches(chat):

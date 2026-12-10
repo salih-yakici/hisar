@@ -1,6 +1,8 @@
 """Profil + taban yükleme (KS › Geçit akışı 2; geçit ve denetim).
 
 - Profil ve taban `PROFILE_CACHE_S` önbellekte (kurum, profil) başına; değişiklik en geç bu kadar sonra geçerli.
+  Kurum anahtarı (`disabled`, `guard_floors.protection_off`, KYR) taban satırıyla aynı okumada ve aynı önbellekte:
+  açılınca koruma en geç `PROFILE_CACHE_S` sonra geri gelir.
 - Belirteçteki profil silinmişse (yarış durumu; sallanan bağ portalın bütünlük görünümünde sayılır) ya da kurumda
   görünmüyorsa kurum varsayılanı. Başka kurumun profili
   RLS + `tenant_id` süzgeciyle silinmişten ayırt edilemez; o kurumun kuralı hiçbir zaman dönmez.
@@ -27,6 +29,7 @@ class LoadedPolicy:
     policy: Policy
     profile_id: UUID
     floor: Rules
+    disabled: bool               # kurum "Korumayı tamamen kapat" dedi: geçitte hiçbir koruma çalışmaz
 
 
 class PolicyLoader:
@@ -44,6 +47,7 @@ class PolicyLoader:
             record = record or await ensure_default(uow, self._pack)
             stored = await uow.guard_floor.get()
         profile = to_profile(record, self._pack)
-        loaded = LoadedPolicy(profile.policy, profile.id, floor_from_json(stored.rules) if stored else EMPTY_FLOOR)
+        loaded = LoadedPolicy(profile.policy, profile.id, floor_from_json(stored.rules) if stored else EMPTY_FLOOR,
+                              stored.protection_off if stored else False)
         self._cache.put(key, loaded)
         return loaded

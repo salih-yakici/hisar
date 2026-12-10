@@ -2,7 +2,13 @@ from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 from hisar_core.resource_access import Grants, Level, level
-from modules.guard.contract import GUARD_INPUT_CLAIM, GUARD_PROFILE_CLAIM, GUARD_SEMANTIC_CLAIM, GuardInputMode
+from modules.guard.contract import (
+    GUARD_ENABLED_CLAIM,
+    GUARD_INPUT_CLAIM,
+    GUARD_PROFILE_CLAIM,
+    GUARD_SEMANTIC_CLAIM,
+    GuardInputMode,
+)
 
 # Çağrı başı girdi kipi: çerçevenin `ModelRequest.model_settings` kanalıyla modele gelir (gövdeye yazılmaz)
 GUARD_INPUT = "hisar_guard_input"
@@ -18,12 +24,16 @@ class GuardSelection:
     semantic: bool = True
     # judge: yalnızca yeni girdinin ilk model turu (yeniden deneme ve yedek dahil); skip: araç turu, yönlendirme, özet
     input: GuardInputMode = GuardInputMode.SKIP
+    # "Koruma kapalı" asistan (KYR): False → geçit profil kurallarını uygulamaz, yalnızca kurum tabanı
+    enabled: bool = True
 
     def claims(self) -> dict[str, str | bool]:
-        """Belirtecin ek iddiaları (guard-service `selection` okur): anlamsal anahtar ve girdi kipi; profil varsa o.
-        Anahtar adları guard sözleşmesinden (tek yer, KSD2)."""
+        """Belirtecin ek iddiaları (guard-service `selection` okur): anlamsal anahtar ve girdi kipi; profil varsa o;
+        "Koruma kapalı"ysa `enabled: false` (açıkta iddia yok: geçit yalnızca `false`'u kapalı okur, KYR). Anahtar
+        adları guard sözleşmesinden (tek yer, KSD2)."""
         return ({GUARD_SEMANTIC_CLAIM: self.semantic, GUARD_INPUT_CLAIM: self.input.value}
-                | ({GUARD_PROFILE_CLAIM: self.profile} if self.profile else {}))
+                | ({GUARD_PROFILE_CLAIM: self.profile} if self.profile else {})
+                | ({} if self.enabled else {GUARD_ENABLED_CLAIM: False}))
 
 
 @dataclass(frozen=True)

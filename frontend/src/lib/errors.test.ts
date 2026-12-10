@@ -222,3 +222,57 @@ describe("koruma engeli: taraf ve neden (KSD)", () => {
     expect(isInputBlock(new Error("x"))).toBe(false)
   })
 })
+
+describe("koruma engeli: kurumun ret metni (KYR)", () => {
+  const tenant = (message: string | null, side = "input", marked = true) =>
+    new ApiError(
+      400,
+      "content_blocked",
+      "r",
+      [
+        { field: "rule", issue: "GUARD_TOPIC" },
+        { field: "side", issue: side },
+        ...(marked ? [{ field: "message", issue: "tenant" }] : []),
+      ],
+      message
+    )
+  const TEXT = "Bu konuda yardımcı olamıyorum. BT destek hattını arayabilirsin."
+
+  it("işaretliyse kurumun metni ve sonda kuralları kimin belirlediği (girdi ve çıktı)", () => {
+    const expected = `${TEXT} Bu kuralları kurumunun yöneticileri belirler.`
+    expect(errorMessage(tenant(TEXT))).toBe(expected)
+    expect(errorMessage(tenant(TEXT, "output"))).toBe(expected)
+  })
+
+  it("işaretsiz sunucu iletisi gösterilmez: KSD / KSD2 metinleri aynen", () => {
+    const msg = errorMessage(tenant("Content blocked: GUARD_TOPIC (input)", "input", false))
+    expect(msg).toBe(
+      "Mesajın güvenlik kurallarına takıldı ve asistana gönderilmedi. Neden: Kurumunun yasakladığı bir konu. Mesajını düzenleyip yeniden gönderebilirsin. Bu kuralları kurumunun yöneticileri belirler."
+    )
+    expect(msg).not.toContain("Content blocked")
+  })
+
+  it("işaret var ama ileti boşsa KSD metnine düşer", () => {
+    expect(errorMessage(tenant(null))).toContain("Mesajın güvenlik kurallarına takıldı")
+    expect(errorMessage(tenant("   "))).toContain("Mesajın güvenlik kurallarına takıldı")
+  })
+
+  it("başka kodda işaretli ileti de gösterilmez", () => {
+    const other = new ApiError(400, "validation_error", "r", [{ field: "message", issue: "tenant" }], "ham ileti")
+    expect(errorMessage(other)).not.toContain("ham ileti")
+  })
+
+  it("İngilizce: kurumun metni aynen, sabit cümle çevrilir", async () => {
+    await setLanguage("en")
+    try {
+      expect(errorMessage(tenant(TEXT))).toBe(`${TEXT} Your organization's administrators set these rules.`)
+    } finally {
+      await setLanguage("tr")
+    }
+  })
+
+  it("isInputBlock kurum metniyle de girdi engelini tanır", () => {
+    expect(isInputBlock(tenant(TEXT))).toBe(true)
+    expect(isInputBlock(tenant(TEXT, "output"))).toBe(false)
+  })
+})

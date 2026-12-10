@@ -43,6 +43,7 @@ from modules.guard.contract.status import (
     ServiceStatus,
 )
 from modules.guard.contract.token import (
+    GUARD_ENABLED_CLAIM,
     GUARD_INPUT_CLAIM,
     GUARD_PROFILE_CLAIM,
     GUARD_SEMANTIC_CLAIM,
@@ -69,6 +70,7 @@ from modules.guard.contract.types import (
 )
 
 __all__ = [
+    "GUARD_ENABLED_CLAIM",
     "GUARD_INPUT_CLAIM",
     "GUARD_PROFILE_CLAIM",
     "GUARD_SEMANTIC_CLAIM",

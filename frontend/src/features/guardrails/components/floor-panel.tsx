@@ -1,5 +1,6 @@
 /** Koruma › Taban: her profilde ve her kipte uygulanan kurallar; profil düzenleyen gevşetemez. Yalnızca
- * `platform.guardrails.floor` (kurum sahibi) değiştirir, diğerleri salt okur. */
+ * `platform.guardrails.floor` (kurum sahibi) değiştirir, diğerleri salt okur. Kurum anahtarı ("Korumayı tamamen
+ * kapat", KYR) da burada ve aynı izinle; tabanda Yönlendir yok (`RulesEditor` `isFloor`). */
 import { useMemo } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -17,6 +18,7 @@ import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { useGuardFloor, useGuardStatus, useSaveFloor } from "../hooks/use-guard"
 import { floorSchemaFor, type FloorValues } from "../schemas"
 import type { GuardFloor, GuardStatus } from "../types"
+import { ProtectionSwitch } from "./protection-switch"
 import { RulesEditor } from "./rules-editor/rules-editor"
 
 export function FloorPanel({ canEdit }: { canEdit: boolean }) {
@@ -25,7 +27,12 @@ export function FloorPanel({ canEdit }: { canEdit: boolean }) {
   const failed = floor.isError ? floor : status.isError ? status : null
   if (failed) return <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
   if (!floor.data || !status.data) return <LoadingSkeleton rows={5} />
-  return <FloorForm key={floor.data.updated_at ?? "ilk"} floor={floor.data} status={status.data} canEdit={canEdit} />
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      {canEdit && <ProtectionSwitch off={status.data.protection_off ?? false} />}
+      <FloorForm key={floor.data.updated_at ?? "ilk"} floor={floor.data} status={status.data} canEdit={canEdit} />
+    </div>
+  )
 }
 
 function FloorForm({ floor, status, canEdit }: { floor: GuardFloor; status: GuardStatus; canEdit: boolean }) {

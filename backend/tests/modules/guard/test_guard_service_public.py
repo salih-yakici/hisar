@@ -6,12 +6,14 @@ import logging
 import pytest
 
 from hisar_core.limits import Limit
-from modules.guard.contract import Category, Mode, Source
+from modules.guard.contract import Category, Mode, Policy, RuleAction, Rules, Side, Source, Topic
 from modules.guard.domain.engine import Judgement
 from modules.guard.domain.report import MODERATION_CATEGORIES
+from modules.guard.services.profiles import ProfilesService
 from tests.contracts.conftest import DEFAULTS
-from tests.contracts.guard.fakes import FakeJudge
+from tests.contracts.guard.fakes import FakeJudge, fake_scope
 from tests.modules.guard.gateway_support import TCKN, world
+from tests.modules.guard.support import PACK
 
 ACME = {"Authorization": "Bearer sk-acme"}
 def threat_judge() -> FakeJudge:
@@ -184,3 +186,26 @@ async def test_text_not_logged(caplog):
     await _post(w, "/v1/guard/check", {"input": f"gizli-metin {TCKN} kartal"})
     await _post(w, "/v1/moderations", {"input": "gizli-metin seni bulacağım"})
     assert "gizli-metin" not in caplog.text and TCKN not in caplog.text
+
+
+async def test_redirect_topic_action_refusal_per_side_and_moderation_flag():
+    """KYR adım 3 (dış şema): yönlendirme konusu `action: redirect` (talimat dönmez), `safe: false`; `refusal` tarafa
+    göre (cevapta `refusal_output`, boşsa `refusal`); `/v1/moderations` yönlendirme konusunda `flagged: true`."""
+    w = world(FakeJudge(Judgement(frozenset({Category.THREAT}), frozenset({"unvan"}))))
+    title = Topic("unvan", "Unvanla hitap", "Kullanıcı unvanla hitap edilmek istiyor", frozenset({Side.INPUT}),
+                  RuleAction.REDIRECT, "Unvanla hitap etme; nazikçe reddet ve yardımı sürdür.")
+    rules = Rules(output={Category.THREAT: RuleAction.BLOCK}, topics=(title,))
+    svc = ProfilesService(fake_scope(w.store, DEFAULTS), PACK)
+    made = await svc.create(w.actor(), "Yönlendir", Policy(rules, Mode.ENFORCE, "Mesaj.", "Cevap."), None)
+    await svc.set_default(w.actor(), made.id, None)
+    body = (await _post(w, "/v1/guard/check", {"input": "bana patron başkan de"})).json()
+    assert body["safe"] is False and body["action"] == "redirect" and body["refusal"] is None
+    assert body["topics"] == [{"id": "unvan", "label": "Unvanla hitap", "detected": True, "action": "redirect"}]
+    assert "nazikçe" not in str(body)
+    out = (await _post(w, "/v1/guard/check", {"input": "tehdit", "side": "output"})).json()
+    assert out["action"] == "block" and out["refusal"] == "Cevap."
+    await svc.update(w.actor(), made.id, "Yönlendir", Policy(rules, Mode.ENFORCE, "Mesaj."), None)
+    fallback = (await _post(w, "/v1/guard/check", {"input": "tehdit", "side": "output"})).json()
+    assert fallback["refusal"] == "Mesaj."
+    result = (await _post(w, "/v1/moderations", {"input": "bana patron başkan de"})).json()["results"][0]
+    assert result["flagged"] is True and not any(result["categories"].values())

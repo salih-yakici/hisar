@@ -1,5 +1,6 @@
-/** Koruma › Etkinlik: son 7 / 30 günde engellenen, işaretlenen, maskelenen, izle kipinde "uygulansaydı" olan ve
- * denetlenemeyen sayılar; profil ve kurala göre. Yalnızca sayı; denetlenen metin hiçbir yerde saklanmaz. */
+/** Koruma › Etkinlik: son 7 / 30 günde engellenen, işaretlenen, maskelenen, yönlendirilen (KYR), izle kipinde
+ * "uygulansaydı" olan ve denetlenemeyen sayılar; profil ve kurala göre. Yalnızca sayı; denetlenen metin hiçbir yerde
+ * saklanmaz. Kurum anahtarı kapalıyken sayım yapılmaz (not). */
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
@@ -21,6 +22,7 @@ const TOTALS: { key: keyof ActivityTotals; label: string }[] = [
   { key: "blocked", label: k("Engellenen") },
   { key: "flagged", label: k("İşaretlenen") },
   { key: "masked", label: k("Maskelenen") },
+  { key: "redirected", label: k("Yönlendirildi") },
   { key: "would", label: k("Uygulansaydı (izle kipi)") },
   { key: "unchecked", label: k("Denetlenemeyen") },
 ]
@@ -28,6 +30,7 @@ const COLUMNS: { key: keyof ActivityTotals; label: string }[] = [
   { key: "blocked", label: k("Engel") },
   { key: "flagged", label: k("İşaret") },
   { key: "masked", label: k("Maske") },
+  { key: "redirected", label: k("Yönlendirildi") },
   { key: "would", label: k("Uygulansaydı") },
   { key: "unchecked", label: k("Denetlenmedi") },
 ]
@@ -71,7 +74,7 @@ export function ActivityPanel({
     const cell = (n: number) => (n ? formatNumber(n) : "—")
     return (
       <div className="flex flex-col gap-4">
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {TOTALS.map((s) => (
             <div key={s.key} className="flex flex-col gap-1 rounded-lg border bg-card p-4">
               <dt className="text-xs text-muted-foreground">{t(s.label)}</dt>
@@ -157,6 +160,11 @@ export function ActivityPanel({
           ))}
         </div>
       </div>
+      {status.data?.protection_off && (
+        <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
+          {t("Koruma kapalıyken sayım yapılmaz.")}
+        </p>
+      )}
       {body}
     </div>
   )

@@ -6,18 +6,22 @@ sahte kapsamla ve Postgres kapsamıyla (bileşimin `GuardUnit`'i) aynı testten 
 - Taslak ya da yayındaki tanımı profili kullanan asistan varken silme 409 `guard_profile_in_use` (sayıyla);
   kullanılmayan silinir. Varsayılan taşınır.
 - Taban yalnızca `platform.guardrails.floor` ile (yönetici 403); denetim kaydında kural değeri yok.
+- Kurum anahtarı "Korumayı tamamen kapat" (KYR, göç 0116) aynı izinle; varsayılan kapalı değil (`false`), kapatma ve
+  açma denetim kaydında, değişmeyen istek kayıt yazmaz, tabanı kaydetmek anahtarı değiştirmez.
 """
 import asyncio
 from dataclasses import replace
 
 import pytest
+from sqlalchemy import text
 
+from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.guard.contract import Category, CustomRule, EntityRule, Mode, Policy, RuleAction, Rules
 from modules.guard.domain.policy import DEFAULT_PROFILE_NAME
-from modules.guard.services.floor import FloorService
+from modules.guard.services.floor import PROTECTION_DISABLED, PROTECTION_ENABLED, FloorService
 from modules.guard.services.profiles import ProfilesService, ensure_default
 from tests.contracts.conftest import DEFAULTS
 from tests.contracts.guard.fakes import fake_scope
@@ -140,3 +144,58 @@ async def test_create_with_idempotency_key_replays_the_first_profile(guard):
     assert _code(e) == ("idempotency_key_reused", 422)
     other = await svc.create(guard.actor(guard.globex), "Çağrı", POLICY, None, "anahtar-0001")
     assert other.id != first.id
+
+
+async def _protection_events(guard, tenant) -> list[str]:
+    """Kurumun koruma anahtarı denetim olayları, eskiden yeniye (Postgres'te paylaşılan kurumun önceki izleri de)."""
+    if guard.fake:
+        return [a[1] for a in guard.store.audit if a[0] == tenant and a[1].startswith("guard.protection_")]
+    async with tenant_session(guard.sessions, tenant) as s:
+        rows = await s.execute(text("SELECT action FROM audit_log WHERE tenant_id = :t AND action LIKE "
+                                    "'guard.protection_%' ORDER BY created_at, id"), {"t": tenant})
+        return [r.action for r in rows]
+
+
+async def _protection_details(guard, tenant) -> list[dict]:
+    if guard.fake:
+        return [a[3] for a in guard.store.audit if a[0] == tenant and a[1].startswith("guard.protection_")]
+    async with tenant_session(guard.sessions, tenant) as s:
+        rows = await s.execute(text("SELECT detail FROM audit_log WHERE tenant_id = :t AND action LIKE "
+                                    "'guard.protection_%' ORDER BY created_at, id"), {"t": tenant})
+        return [r.detail for r in rows]
+
+
+async def _protection_off(guard, tenant) -> bool | None:
+    async with guard.scope(tenant) as uow:
+        stored = await uow.guard_floor.get()
+    return stored.protection_off if stored else None
+
+
+async def test_protection_switch_needs_floor_permission_is_audited_and_survives_floor_saves(guard):
+    svc = FloorService(guard.scope, PACK)
+    owner = guard.actor()
+    before = await _protection_events(guard, guard.acme)
+    with pytest.raises(AppError) as e:
+        await svc.set_protection(guard.actor(role=Role.ADMIN), off=True, user_id=None)    # profil düzenleyen kapatamaz
+    assert _code(e) == ("forbidden", 403)
+    assert await svc.set_protection(owner, off=False, user_id=None) is False              # zaten açık: satır, kayıt yok
+    assert await _protection_off(guard, guard.acme) is None
+    assert await svc.set_protection(owner, off=True, user_id=None) is True                # satırsız kurum: boş tabanla
+    assert await _protection_off(guard, guard.acme) is True
+    assert (await svc.get(guard.actor())).rules.custom == ()
+    assert await svc.set_protection(owner, off=True, user_id=None) is True                # değişmedi: kayıt yok
+    await svc.save(guard.actor(), Rules(input={Category.HATE: RuleAction.BLOCK}), None)
+    assert await _protection_off(guard, guard.acme) is True                               # taban kaydı anahtarı korur
+    assert await svc.set_protection(owner, off=False, user_id=None) is False
+    assert await _protection_off(guard, guard.acme) is False
+    assert (await svc.get(guard.actor())).rules.input == {Category.HATE: RuleAction.BLOCK}
+    events = await _protection_events(guard, guard.acme)
+    assert events[len(before):] == [PROTECTION_DISABLED, PROTECTION_ENABLED]
+    by = {"by": owner.subject}                                  # ayrıntıda yalnızca kim (user_id None olabilir)
+    assert (await _protection_details(guard, guard.acme))[len(before):] == [by, by]
+
+
+async def test_floor_row_defaults_to_protection_on(guard):
+    """Göç 0116: sütunu vermeyen yazım (taban kaydı) `protection_off = false`."""
+    await FloorService(guard.scope, PACK).save(guard.actor(guard.globex), Rules(), None)
+    assert await _protection_off(guard, guard.globex) is False

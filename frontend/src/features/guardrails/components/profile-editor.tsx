@@ -1,5 +1,5 @@
-/** Profil düzenleyici (KS): ad, kip, kurallar (taban kilitli), ret cümlesi; yan sütunda taslakla Dene. Kayıtta
- * "uygulanacak" özeti; yeni profil izle kipinde başlar. */
+/** Profil düzenleyici (KS): ad, kip, kurallar (taban kilitli), engel metinleri (mesaj ve cevap, KYR K1); yan sütunda
+ * taslakla Dene. Kayıtta "uygulanacak" özeti; yeni profil izle kipinde başlar. */
 import { useMemo, useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { applyServerError } from "@/lib/form-errors"
+import { k } from "@/lib/i18n"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { useCreateProfile, useUpdateProfile } from "../hooks/use-guard"
 import { newRules } from "../rules"
@@ -24,18 +25,21 @@ import { ModePicker } from "./mode-picker"
 import { RulesEditor } from "./rules-editor/rules-editor"
 import { TryPanel } from "./try-panel"
 
-const FIELDS = ["name", "mode", "refusal", "rules"] as const
+const REFUSAL_PLACEHOLDER = k("Örn. Bu konuda yardımcı olamıyorum. Sorularınız için BT destek hattını arayabilirsiniz.")
+const FIELDS = ["name", "mode", "refusal", "refusal_output", "rules"] as const
 
 const valuesOf = (p: GuardProfile | undefined, status: GuardStatus): ProfileValues => ({
   name: p?.name ?? "",
   mode: p?.policy.mode ?? "monitor",
   refusal: p?.policy.refusal ?? "",
+  refusal_output: p?.policy.refusal_output ?? "",
   rules: p?.policy.rules ?? newRules(status.entities),
 })
 
 const policyOf = (v: ProfileValues): GuardPolicy => ({
   mode: v.mode,
   refusal: v.refusal.trim() || null,
+  refusal_output: v.refusal_output.trim() || null,
   rules: v.rules,
 })
 
@@ -65,8 +69,11 @@ export function ProfileEditor({
   const update = useUpdateProfile()
   const pending = create.isPending || update.isPending
   const { errors, isDirty } = form.formState
-  const [mode, refusal, rules] = useWatch({ control: form.control, name: ["mode", "refusal", "rules"] })
-  const draft = policyOf({ name: "", mode, refusal, rules })
+  const [mode, refusal, refusalOutput, rules] = useWatch({
+    control: form.control,
+    name: ["mode", "refusal", "refusal_output", "rules"],
+  })
+  const draft = policyOf({ name: "", mode, refusal, refusal_output: refusalOutput, rules })
 
   const onSubmit = form.handleSubmit((v) => {
     const body = { name: v.name, policy: policyOf(v) }
@@ -131,23 +138,49 @@ export function ProfileEditor({
               />
             )}
           />
-          <FormField
-            id="profile-refusal"
-            label={t("Ret cümlesi")}
-            error={errors.refusal?.message}
-            help={t("Engellenen istekte dış koruma API'si ve Dene bu cümleyi döner.")}
-          >
-            {(aria) => (
-              <Textarea
-                id="profile-refusal"
-                {...aria}
-                rows={2}
-                maxLength={REFUSAL_MAX}
-                placeholder={t("Bu konuda yardımcı olamıyorum.")}
-                {...form.register("refusal")}
-              />
-            )}
-          </FormField>
+          <section aria-labelledby="profile-refusals" className="flex flex-col gap-4">
+            <h3 id="profile-refusals" className="text-base font-semibold">
+              {t("Engel metinleri")}
+            </h3>
+            <FormField
+              id="profile-refusal"
+              label={t("Mesaj engellendiğinde gösterilecek metin")}
+              error={errors.refusal?.message}
+              help={t(
+                "Kullanıcının mesajı engellendiğinde sohbette, gömülü pencerede, sesli asistanda ve dış API'de bu metin gösterilir. Boş bırakırsan genel engel iletisi gösterilir."
+              )}
+            >
+              {(aria) => (
+                <Textarea
+                  id="profile-refusal"
+                  {...aria}
+                  rows={2}
+                  maxLength={REFUSAL_MAX}
+                  placeholder={t(REFUSAL_PLACEHOLDER)}
+                  {...form.register("refusal")}
+                />
+              )}
+            </FormField>
+            <FormField
+              id="profile-refusal-output"
+              label={t("Cevap engellendiğinde gösterilecek metin")}
+              error={errors.refusal_output?.message}
+              help={t(
+                "Asistanın cevabı engellendiğinde bu metin gösterilir. Boş bırakırsan mesaj metni kullanılır; o da boşsa genel engel iletisi."
+              )}
+            >
+              {(aria) => (
+                <Textarea
+                  id="profile-refusal-output"
+                  {...aria}
+                  rows={2}
+                  maxLength={REFUSAL_MAX}
+                  placeholder={t(REFUSAL_PLACEHOLDER)}
+                  {...form.register("refusal_output")}
+                />
+              )}
+            </FormField>
+          </section>
         </fieldset>
         {canManage && (
           <div

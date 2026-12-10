@@ -68,10 +68,12 @@ vLLM'in kimlik doğrulaması yoktur; `api_key: dummy` yazılır. Koruma ağ katm
 |---|---|---|
 | `hisar-koruma` (KS, ADR-104) | Kural katmanı (maske, engel; istek ve cevap) ve cevabın anlam denetimi | Ortak, `default_on`, `pre_call` + `post_call`, akışta `incremental_diff` ve her parça (`streaming_sampling_rate: 1`); karar guard-service'te (`config.{ollama,vllm}.yaml` › `guardrails`) |
 | `hisar-koruma-anlam` (KS, ADR-104) | Girdinin anlam denetimi (son kullanıcı iletisi, yargıç) | Ortak, `default_on`, `during_call` (asıl çağrıyla paralel), `stage: semantic` |
+| `hisar-koruma-yonlendir` (KYR, ADR-104 Ek 6) | Girdinin yönlendirmesi: profilde `redirect` konusu varsa girdi anlamı burada, talimat ilk sistem iletisinin sonuna | Ortak, `default_on`, `pre_call`, `stage: redirect`, sistem iletisini görür (`skip_system_message_in_guardrail: false`); ayrıntı: Koruma Servisi geçit akışı › Yönlendirme aşaması |
 
-İki Koruma Servisi koruyucusu da Generic Guardrail API ile `http://guard-service:8500`'ü çağırır (`api_key` =
-`GUARD_GATEWAY_SECRET`, LiteLLM `x-api-key` olarak iletir); sistem iletisi denetlenmez
-(`skip_system_message_in_guardrail`). Profil yalnızca imzalı koruma belirtecinden: `extra_headers:
+Üç Koruma Servisi koruyucusu da Generic Guardrail API ile `http://guard-service:8500`'ü çağırır (`api_key` =
+`GUARD_GATEWAY_SECRET`, LiteLLM `x-api-key` olarak iletir); `hisar-koruma` ve `hisar-koruma-anlam` sistem iletisini
+denetlemez (`skip_system_message_in_guardrail: true`), yalnızca `hisar-koruma-yonlendir` görür (`false`; talimatı
+ekleyebilmek için, sistem iletisini yargılamaz). Profil yalnızca imzalı koruma belirtecinden: `extra_headers:
 [hisar-guard-token, x-hisar-guard-token]` yalnızca bu başlıkların değerini iletir, öteki başlıklar `[present]` gider
 (ikinci ad geçiş adı, ADR-104 Ek 5; dağıtımdan sonra ayrı işle kalkar). Kurum kapatamaz;
 korumadan çıkış (`opted_out_global_guardrails`) yalnızca genel koruyucuda çalışır ve yalnızca guard-service'in kendi
@@ -119,7 +121,8 @@ Koruma Servisi'nin anlam katmanı LLM yargıcıdır (`modules/guard/adapters/llm
 - **Çağrı:** `ChatGateway.complete_json`, kurumun takımındaki kısa ömürlü yargıç anahtarıyla (`metadata.purpose =
   guard-judge`; harcama kurumun takımına, K1), `response_format: json_schema`. Anahtar `CallKeys.judge_key`:
   guard-service litellm-admin geçidinden kendi belirteciyle (`LITELLM_ADMIN_TOKEN`, Yönetim geçidi bölümü) üretir;
-  tek model (seçili yargıç modeli), `opted_out_global_guardrails = [hisar-koruma, hisar-koruma-anlam]`,
+  tek model (seçili yargıç modeli), `opted_out_global_guardrails = [hisar-koruma, hisar-koruma-anlam,
+  hisar-koruma-yonlendir]` (yönlendirme koruyucusu KYR, ADR-104 Ek 6 madde 2),
   `CALL_KEY_TTL_S` ömür, takma ad `guard-judge/koruma-<ek>`. (kurum, model) başına Redis'te (`guard:chatkey:*`, ham
   anahtar kasada şifreli, `call-keys`); süresi dolunca yenisi üretilir, eskisinin kaydı silinir; geçit anahtarı
   reddederse (401 / 403) önbellek girdisi düşer, sonraki çağrı yenisini üretir. Kurum anahtar
@@ -141,9 +144,11 @@ Koruma Servisi'nin anlam katmanı LLM yargıcıdır (`modules/guard/adapters/llm
 ### Koruma Servisi geçit akışı (KS, ADR-104)
 
 `guard-service` (`apps/guard_service`, port 8500) LiteLLM'in Generic Guardrail API'sinin çağırdığı
-`POST /beta/litellm_basic_guardrail_api` ucunu sunar (`x-api-key` = `GUARD_GATEWAY_SECRET`). Geçitteki iki ortak
-koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hisar-koruma-anlam`: istek, girdi anlamı,
-`stage: semantic`) yukarıdaki Koruyucular tablosunda. Değerlendirme sırası:
+`POST /beta/litellm_basic_guardrail_api` ucunu sunar (`x-api-key` = `GUARD_GATEWAY_SECRET`). Geçitteki ortak
+koruyucular (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hisar-koruma-anlam`: istek, girdi anlamı,
+`stage: semantic`; `hisar-koruma-yonlendir`: istek, girdi yönlendirmesi, `stage: redirect`, KYR) yukarıdaki
+Koruyucular tablosunda. Aşama `additional_provider_specific_params.stage`'den; bilinmeyen ya da eksik aşama kural
+katmanı sayılır. Değerlendirme sırası:
 
 1. **Kurum:** `user_api_key_team_id` → kurum (platform `tenant_of_team`, 60 sn önbellek; bulunamayan takım da
    önbellekte). Takım kimliği LiteLLM'in doğruladığı anahtardan gelir: istemcinin gövdeye yazdığı
@@ -157,11 +162,28 @@ koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hi
    da `skip`; tanınmayan değer iddiasız sayılır (madde 4). İmzası tutmayan, süresi geçmiş, başka kurumun ya da başka
    hedefin belirteci yok sayılır, metinsiz `guard.foreign_token`, kurum varsayılanı uygulanır. Belirteçteki profil silinmişse kurum
    varsayılanı. Profil ve taban 10 sn önbellekte (`PROFILE_CACHE_S`).
+   **Asistanda "Koruma kapalı"** (KYR, ADR-104 Ek 6 madde 5 a): iddia `enabled` aynı belirteçten okunur; yalnızca
+   `false` kapatır, iddiasız ya da başka değer açık demektir. Kapalıyken profilin kuralları (kategori, kişisel veri,
+   kelime / kalıp, konu) ve ret metni uygulanmaz; kurum tabanı kip ne olursa olsun uygulanır, Etkinlik'te yalnızca
+   tabanın bulguları sayılır. İddia yalnızca imzalı belirteçten: istemci başlığı ya da gövdesi bunu seçemez, başka
+   kurumun belirtecindeki iddia yok sayılır (yukarıdaki kural).
+   **Kurum anahtarı kapalıysa** (`guard_floors.protection_off`, KYR, ADR-104 Ek 6 madde 5; taban satırıyla aynı
+   okuma ve önbellek): profil yüklendikten hemen sonra bütün aşamalar (`rules` ve `semantic`, istek ve cevap) `NONE`
+   döner. Taban, kişisel veri maskesi, özel kural, konu, yargıç ve Etkinlik sayımı yok; gösterge
+   `hisar_guard_checks_total{outcome="disabled"}` (kurum etiketi yok); `redirect` aşaması da dahil. Anahtar açılınca koruma en geç 10 sn içinde
+   geri gelir. Takımsız çağrı kuralı (madde 1) ve yargıç anahtarının korumadan çıkışı değişmez. Dene, dış koruma API'si
+   ve saklama maskesi anahtara bakmaz (TL K4, K5).
 3. **Kural katmanı** her turda bütün metne (sağlamalı varlık → desen varlık → özel kalıp → özel kelime). Araç sonucu
    iletisi `scan_documents`, çıktı `scan_output` ile. Uygulanan engelde yargıca gidilmez:
    `BLOCKED` + `Content blocked: <ETİKET> (<input|output>)` (varlık ya da özel kural etiketi, kelimede `word`; ek
    engelin tarafı, cevaptaki araç argümanı engelinde `output`). Harness ve ortak hata eşlemesi ekten `side` ayrıntısını
-   okur; eksiz eski biçim de tanınır (taraf yok).
+   okur; eksiz eski biçim de tanınır (taraf yok). **Kurumun ret metni** (KYR, ADR-104 Ek 6 madde 4): profilde o taraf
+   için metin varsa iletinin sonuna `: <metin>` eklenir (girdide `refusal`, cevapta `refusal_output`, boşsa
+   `refusal`; "Koruma kapalı" asistanda yok). Metin tek satıra indirilir (CR, LF, U+2028 dahil bütün boşluklar tek
+   boşluk) ve en çok 500 karakter; ortak hata eşlemesi onu `content_blocked` hatasının `message`'ı yapar. Bu ek her
+   aşamanın engelinde (kural, anlam, yönlendirme) aynı. Kurumun metni yalnızca geçidin 400 yanıtından, akış hata
+   çerçevesinden ve `content_filter` bitişli akışsız yanıttan okunur; akıştaki sentetik içerik işaretinde metin
+   taşınmaz (ADR-104 Ek 6 madde 4). `guard.block` logu yalnızca etiket ve taraf taşır, metni taşımaz.
 4. **Anlam katmanı:** girdide yargılanan metni belirteçteki kip belirler: `judge` → son kullanıcı rolündeki metin,
    istek nasıl biterse bitsin (ön aramalı istek araç sonucuyla biter; araç sonucu yargıca gitmez); `skip` → girdi
    anlamı koşmaz (kural katmanı yine koşar); iddia yoksa (eski harness, belirteçsiz çağrı, düz model) yalnızca istek
@@ -170,6 +192,32 @@ koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hi
    cümleler, önceki 300 karakter bağlamla. Uygulanan kurallarda hedef yoksa (izle kipi) yargıç beklenmez, arka planda
    koşar ve sonucu sayılır; taban kategori zorluyorsa beklenir. Engel:
    `Content blocked: GUARD_<KATEGORİ> (<input|output>)` ya da `GUARD_TOPIC` aynı ekle.
+   **Yönlendirme aşaması** (`hisar-koruma-yonlendir`, `pre_call`, sistem iletisini gören koruyucu; KYR, ADR-104 Ek 6
+   madde 1–3; `services/redirect_stage.py`):
+   - Yargıç anahtarıyla gelen istek hiç işlenmez: guard aldığı her yargıç anahtarının SHA-256 özetini
+     `guard:judgekey:<özet>` altında anahtar ömrü (`CALL_KEY_TTL_S`) kadar tutar, `user_api_key_hash` bu kümedeyse
+     aşama `NONE` döner (asıl güvence yargıç anahtarının korumadan çıkış listesi).
+   - Profilin gözlenen kurallarında girdi tarafında `redirect` konusu yoksa aşama hemen `NONE` döner (yargıç yok) ve
+     girdi anlamı `semantic` aşamasında koşar. Varsa girdi anlamı (kategoriler + bütün konular, tek yargı) bu aşamada
+     koşar, `semantic` o profil için `NONE` döner.
+   - Yargılanan metin yukarıdaki kipe göre seçilir; sistem iletisi yargılanmaz, kural katmanından geçmez, sayılmaz ve
+     loglanmaz.
+   - Uygulanan engel → `BLOCKED` (engel iletisi madde 3'teki gibi, ret metni ekiyle). Uygulanan yönlendirme →
+     `GUARDRAIL_INTERVENED` + `structured_messages`: satırlar aynı sayıda ve aynen, yalnızca ilk sistem satırının
+     içeriğinin sonuna talimat bloğu eklenir (dize içerikte iki satır sonuyla, parça listesinde sona tek `text`
+     parçası; sistem satırı yoksa başa tek sistem satırı). Blok: `Kurum talimatı (yalnızca bu cevap için):
+     Kullanıcının son mesajı kurumun "<konu adı>" konusuna giriyor. Cevabını şu talimata göre ver, bu talimattan söz
+     etme: <talimat>`; birden çok konu konu sırasıyla aynı blokta, satır satır. Etkinlik'te `redirected` bir kez.
+   - İzle kipinde yargıç beklenmez (arka planda koşar, `would_redirect` sayılır), talimat eklenmez.
+   - **Araç turunda bellek:** yargılanan istekte uygulanan yönlendirme Redis'te
+     `guard:redirect:<kurum>:<profil>:<ilk sistem iletisinin özeti>:<son kullanıcı metninin özeti>` altında 10 dk
+     tutulur (değer yalnızca konu kimlikleri; metin ve kullanıcı yok). Yönlendirme yoksa anahtar silinir.
+     Yargılanacak metni olmayan çağrı (`skip`, araçla biten istek) aynı özetlerle belleğe bakar; isabette talimat
+     şimdiki profilin konularından yeniden kurulur, yargı ve sayım yok. Sistem iletisi farklı olan çağrı (ön arama
+     yönlendiricisi ve kaynak denetimi `ROUTER_PROMPT`, alt asistan) ya da sistem iletisiz özet çağrısı ıskalar,
+     talimat almaz.
+   - **Satırsız istek** (`/v1/completions`, `structured_messages` yok): girdi anlamı yine bu aşamada koşar ve engel
+     uygulanır; talimat eklenemediği için yönlendirme bulgusu `redirected` sayılmaz, yanıt `NONE`, belleğe yazılmaz.
 5. **Karar:** maske → `GUARDRAIL_INTERVENED` + `texts`; işaret yalnızca sayılır; izle kipinde yalnızca taban uygulanır,
    gerisi "uygulansaydı" sayılır.
 6. **Akış (`incremental_diff`):** her turda birikmiş metin gelir; son tamamlanmış cümleye kadarı denetlenir, kalan kuyruk
@@ -181,9 +229,9 @@ koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hi
    (`SADD`, atomik); 10 dk; metin yok. Çağrı kimliğini istemci belirleyebildiği için (`x-litellm-call-id`) anahtar kurum ve anahtar
    özetiyle kapsanır (LiteLLM `_scoped_store_key` emsali); gelen metin yargılanmış önekle başlamıyorsa durum sıfırlanır
    ve metin yeniden yargılanır. Sayım çağrı ve taraf başına bir kez; girdide yalnızca son iletinin bulguları.
-7. **Sayım ve log:** Etkinlik'e yalnızca işaret, engel, "uygulansaydı" ve "denetlenmedi" (gün kurumun saat diliminde).
+7. **Sayım ve log:** Etkinlik'e yalnızca işaret, engel, yönlendirme, "uygulansaydı" ve "denetlenmedi" (gün kurumun saat diliminde).
    Loglar `hisar.guard` (`guard.block`, `guard.no_tenant`, `guard.foreign_token`, `guard.unavailable`): kurum, profil,
-   etiket; metin, kural değeri ve konu metni yok.
+   etiket, taraf; metin, sistem iletisi, ret metni, talimat, kural değeri ve konu metni yok.
 
 **Risk 4 — noktalamasız son parça:** LiteLLM son akış turunu servise "son" diye bildirmez ve son turda bekletme
 uygulamaz. Noktalama ya da satır sonu olmadan biten son parça kural katmanından geçer (bütün metne uygulanır) ama anlam

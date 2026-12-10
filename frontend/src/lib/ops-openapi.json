@@ -251,6 +251,17 @@
             "title": "Delegates",
             "type": "array"
           },
+          "guard_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guard Enabled"
+          },
           "guard_profile": {
             "anyOf": [
               {

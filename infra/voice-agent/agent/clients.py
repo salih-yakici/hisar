@@ -54,19 +54,30 @@ def _reply(chunk: dict) -> dict:
 
 
 class HisarError(Exception):
-    """Servis hatası; `code` docs/03 hata kodu (içerik yok)."""
+    """Servis hatası; `code` docs/03 hata kodu. `tenant` işaretliyse (`details` içinde
+    `{field: "message", issue: "tenant"}`, KYR) `message` kurumun yazdığı metindir ve aynen okunur; işaretsiz ileti
+    taşınmaz. Loga yalnızca kod yazılır (içerik loglanmaz)."""
 
-    def __init__(self, code: str, status: int) -> None:
+    def __init__(self, code: str, status: int, message: str = "", tenant: bool = False) -> None:
         super().__init__(code)
-        self.code, self.status = code, status
+        self.code, self.status, self.message, self.tenant = code, status, message, tenant
+
+
+def _from_body(error: object, status: int) -> HisarError:
+    err = error if isinstance(error, dict) else {}
+    code = str(err.get("code") or "unexpected_error")
+    details = err.get("details") if isinstance(err.get("details"), list) else []
+    tenant = any(isinstance(d, dict) and d.get("field") == "message" and d.get("issue") == "tenant" for d in details)
+    message = err.get("message") if isinstance(err.get("message"), str) else ""
+    return HisarError(code, status, message.strip(), True) if tenant and message.strip() else HisarError(code, status)
 
 
 def _error(r: httpx.Response) -> HisarError:
     try:
-        code = str(r.json().get("error", {}).get("code") or "unexpected_error")
+        body = r.json()
     except ValueError:
-        code = "unexpected_error"
-    return HisarError(code, r.status_code)
+        body = None
+    return _from_body(body.get("error") if isinstance(body, dict) else None, r.status_code)
 
 
 ORG_TOKEN_HEADER = "x-hisar-org-token"
@@ -157,8 +168,7 @@ class HisarClient:
                 except ValueError:
                     continue
                 if chunk.get("error"):
-                    err = chunk["error"] if isinstance(chunk["error"], dict) else {}
-                    raise HisarError(str(err.get("code") or "unexpected_error"), 502)
+                    raise _from_body(chunk["error"], 502)
                 hisar = chunk.get("hisar")
                 if isinstance(hisar, dict) and hisar.get("type") == "step_started":
                     if isinstance(hisar.get("say"), str) and hisar["say"].strip():

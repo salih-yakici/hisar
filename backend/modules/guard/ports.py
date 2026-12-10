@@ -44,6 +44,7 @@ class FloorRecord:
     rules: JsonObject
     updated_at: datetime
     updated_by: UUID | None
+    protection_off: bool = False         # göç 0116: kurum anahtarı "Korumayı tamamen kapat" (KYR, ADR-104 Ek 6)
 
 
 @dataclass(frozen=True)
@@ -99,7 +100,13 @@ class GuardProfileRepository(Protocol):
 
 class GuardFloorRepository(Protocol):
     async def get(self) -> FloorRecord | None: ...
-    async def save(self, rules: JsonObject, actor: UUID | None) -> FloorRecord: ...
+    async def save(self, rules: JsonObject, actor: UUID | None) -> FloorRecord:
+        """Kuralları yazar; kurum anahtarına (`protection_off`) dokunmaz."""
+        ...
+    async def set_protection(self, *, off: bool, empty_rules: JsonObject, actor: UUID | None) -> bool:
+        """Kurum anahtarını yazar; satır yoksa `empty_rules` ile açar. Değer zaten aynıysa yazmaz ve False döner
+        (eşzamanlı aynı istekte denetim kaydı bir kez)."""
+        ...
 
 
 class GuardActivityRepository(Protocol):
@@ -162,6 +169,21 @@ class StreamStates(Protocol):
         """Sayılmış (tür, etiket, sonuç) kümesine atomik ekleme (Redis `SADD`): yalnızca ilk kez eklenenler döner —
         eşzamanlı iki tur aynı bulguyu iki kez saymaz."""
         ...
+
+
+class RedirectMemory(Protocol):
+    """Verilmiş yönlendirme kararı (KYR, ADR-104 Ek 6 madde 3; Redis `guard:redirect:<anahtar>`, 10 dk ömür). Anahtarı
+    çağıran kurar (kurum, profil, sistem iletisi özeti, son kullanıcı metni özeti); değer yalnızca konu kimlikleri."""
+    async def recall(self, key: str) -> tuple[str, ...]: ...
+    async def remember(self, key: str, topic_ids: Sequence[str]) -> None: ...
+    async def forget(self, key: str) -> None: ...
+
+
+class JudgeKeyMarks(Protocol):
+    """guard'ın aldığı yargıç anahtarlarının SHA-256 özetleri (KYR yargıç güvencesi; Redis `guard:judgekey:<özet>`,
+    anahtar ömrü kadar). LiteLLM `user_api_key_hash` aynı özettir; anahtarın kendisi saklanmaz."""
+    async def mark(self, key_hash: str) -> None: ...
+    async def marked(self, key_hash: str) -> bool: ...
 
 
 class JudgeUnavailableError(Exception):

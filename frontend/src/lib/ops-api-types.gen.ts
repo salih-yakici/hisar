@@ -907,6 +907,8 @@ export interface components {
             context_keep_pct?: number | null;
             /** Delegates */
             delegates?: components["schemas"]["DelegateIO"][];
+            /** Guard Enabled */
+            guard_enabled?: boolean | null;
             /** Guard Profile */
             guard_profile?: string | null;
             /**

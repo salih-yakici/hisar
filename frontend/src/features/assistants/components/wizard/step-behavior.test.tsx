@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { StepBehavior } from "@/features/assistants/components/wizard/step-behavior"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import type { WizardValues } from "@/features/assistants/schemas"
-import { fromAssistant } from "@/features/assistants/wizard-values"
+import { definitionOf, fromAssistant } from "@/features/assistants/wizard-values"
 import { stubApi } from "@/test/app-router"
 
 const MODELS = [
@@ -185,5 +185,58 @@ describe("sihirbaz › Davranış › Koruma yuvası (KS)", () => {
     expect(screen.getByText("anlamsal: false")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "değerleri oku" }))
     expect(onValues).toHaveBeenCalledWith(expect.objectContaining({ guard_profile: "p2", semantic_guard: false }))
+  })
+})
+
+describe("sihirbaz › Davranış › Koruma kapalı (KYR)", () => {
+  function OffHarness({ onValues }: { onValues: (v: WizardValues) => void }) {
+    const base = fromAssistant({
+      name: "İK",
+      collection_ids: [],
+      definition: { model: "strong", system_prompt: "Kaynak göster.", tools: [], guard_profile: "p2" },
+    } as never)
+    const form = useForm<WizardValues>({ defaultValues: base }) as Form
+    return (
+      <>
+        <button type="button" onClick={() => onValues(form.getValues())}>
+          değerleri oku
+        </button>
+        <StepBehavior
+          form={form}
+          templates={[]}
+          guard={(slot) => (
+            <div>
+              <span>profil: {slot.profile || "boş"}</span>
+              <span>açık: {String(slot.enabled)}</span>
+              <button type="button" onClick={() => slot.onEnabled(false)}>
+                korumayı kapat
+              </button>
+              <span>kirli: {String(form.formState.isDirty)}</span>
+            </div>
+          )}
+        />
+      </>
+    )
+  }
+
+  it("kapatınca profil alanı boşalır, form kirlenir; tanımda profil yok", async () => {
+    stubApi({ "/models": MODELS, "/playground/models": [] })
+    const onValues = vi.fn()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OffHarness onValues={onValues} />
+      </QueryClientProvider>
+    )
+    const user = userEvent.setup()
+    expect(screen.getByText("profil: p2")).toBeInTheDocument()
+    expect(screen.getByText("açık: true")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "korumayı kapat" }))
+    expect(screen.getByText("profil: boş")).toBeInTheDocument()
+    expect(screen.getByText("açık: false")).toBeInTheDocument()
+    expect(screen.getByText("kirli: true")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "değerleri oku" }))
+    const values = onValues.mock.calls[0][0] as WizardValues
+    expect(values).toMatchObject({ guard_enabled: false, guard_profile: "" })
+    expect(definitionOf(values, null)).toMatchObject({ guard_enabled: false, guard_profile: null })
   })
 })

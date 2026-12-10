@@ -243,6 +243,7 @@ export function newAssistantValues(template?: Template): WizardValues {
     system_prompt: "",
     guard_profile: "", // kurum varsayılanı (KS)
     semantic_guard: true,
+    guard_enabled: true, // koruma açık (KYR)
     ...(template ? fromTemplate(template) : BLANK),
   }
 }
@@ -283,6 +284,7 @@ export function fromAssistant(a: Assistant): WizardValues {
     system_prompt: d.system_prompt,
     guard_profile: d.guard_profile ?? "",
     semantic_guard: d.semantic_guard ?? true, // yazılmamış = açık (K1)
+    guard_enabled: d.guard_enabled ?? true, // yazılmamış = açık (KYR)
   }
 }
 /** Form → tanım. `sampling`: seçili modelin şeması (`samplingParamsFor`); yalnızca geçerli değerler gider, boş alan
@@ -331,8 +333,10 @@ export function definitionOf(v: WizardValues, sampling: readonly SamplingParam[]
     stream: v.stream,
     temperature: v.temperature,
     output_format: v.output_format,
-    guard_profile: v.guard_profile || null,
+    // "Koruma kapalı" (KYR): profil gitmez (sunucu kapalıyken profili reddeder)
+    guard_profile: (v.guard_enabled && v.guard_profile) || null,
     semantic_guard: v.semantic_guard,
+    guard_enabled: v.guard_enabled,
     ...(Object.keys(values).length > 0 && { sampling: values }),
   }
 }

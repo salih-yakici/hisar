@@ -114,6 +114,13 @@ def can_change_access(principal: Principal) -> bool:
     return principal.can(Perm.ASSISTANTS_MANAGE)
 
 
+def require_guard_off_allowed(principal: Principal, definition: Definition) -> None:
+    """Gövdeden gelen taslakta (deneme, taslakla sohbet, formdaki taslakla değerlendirme) "Koruma kapalı" yalnızca
+    asistan izniyle (KYR sürüm 5; Ek 6 madde 5 a): yoksa 403 `forbidden`. Açık tanımda bir şey aranmaz."""
+    if not definition.guard_enabled:
+        principal.require(Perm.ASSISTANTS_MANAGE)
+
+
 def require_level[A: Granted](principal: Principal, assistant: A | None, needed: Level, *,
                               publish: bool = False) -> A:
     """Kaynak kapısı (YT3 §4): kullanamıyorsa 404 (varlık sızmaz), kullanıp kademesi yetmiyorsa 403.

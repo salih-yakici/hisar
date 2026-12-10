@@ -4,7 +4,7 @@ değiştirir. Kullanılan profil silinmez (studio `GuardProfileReferences`, ayn�
 Denetim kaydında kural değeri ve konu metni yok, yalnızca sayılar (ADR-019 madde 5)."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from uuid import UUID
 
@@ -42,7 +42,7 @@ class Profile:
 
 def to_profile(r: ProfileRecord, pack: Pack) -> Profile:
     policy = policy_from_json(r.policy)
-    return Profile(r.id, r.name, r.is_default, Policy(with_pack(policy.rules, pack), policy.mode, policy.refusal),
+    return Profile(r.id, r.name, r.is_default, replace(policy, rules=with_pack(policy.rules, pack)),
                    r.created_at, r.updated_at, r.updated_by)
 
 

@@ -1,6 +1,6 @@
 /** Koruma kurallarının saf yardımcıları (KS): taban kilidi, yeni profilin kuralları, "uygulanacak" özeti, Dene sonucu
  * ve Etkinlik toplamları. Birleştirme kuralı sunucuyla aynı (`modules/guard/domain/floor.py`): taban hiçbir profilde
- * gevşetilemez; kategori ve konu kapalı < işaretle < engelle, varlık kapalı < maskele < engelle. */
+ * gevşetilemez; kategori ve konu kapalı < işaretle < yönlendir < engelle, varlık kapalı < maskele < engelle. */
 import { entityActionValues, outcomeValues, ruleActionValues, sideValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { lowerLocale } from "@/lib/format"
@@ -17,7 +17,7 @@ import type {
   Side,
 } from "./types"
 
-const RULE_RANK = enumMap(ruleActionValues)<number>({ off: 0, flag: 1, block: 2 })
+const RULE_RANK = enumMap(ruleActionValues)<number>({ off: 0, flag: 1, redirect: 2, block: 3 })
 const ENTITY_RANK = enumMap(entityActionValues)<number>({ mask: 1, block: 2 })
 
 /** Tarafın kural alanı (kullanıcı mesajı → `input`, asistan cevabı → `output`). */
@@ -72,7 +72,12 @@ export interface AppliedSummary {
   mask: number
 }
 
-const RULE_BUCKET = enumMap(ruleActionValues)<keyof AppliedSummary | null>({ off: null, flag: "flag", block: "block" })
+const RULE_BUCKET = enumMap(ruleActionValues)<keyof AppliedSummary | null>({
+  off: null,
+  flag: "flag",
+  redirect: "flag",
+  block: "block",
+})
 const ENTITY_BUCKET = enumMap(entityActionValues)<keyof AppliedSummary>({ mask: "mask", block: "block" })
 
 function count(rules: GuardRules, into: AppliedSummary) {
@@ -97,7 +102,8 @@ export function appliedSummary(policy: GuardPolicy, floor: GuardRules): AppliedS
 
 /** Profilin tabanla aynı ya da daha zayıf kurallarını çıkarır (özet iki kez saymasın). */
 function withoutFloorDuplicates(rules: GuardRules, floor: GuardRules): GuardRules {
-  const side = (s: Side): Record<string, RuleAction> =>
+  // Dönüş tipi üretilen alandan: kategori eylemi kümesi (Yönlendir'siz) sunucunun şemasıyla aynı kalır
+  const side = (s: Side): GuardRules["input"] =>
     Object.fromEntries(
       Object.entries(rules[SIDE_KEY[s]] ?? {}).filter(([c, a]) => {
         const f = floor[SIDE_KEY[s]]?.[c]
@@ -119,8 +125,10 @@ const UNSAFE = enumMap(outcomeValues)<boolean>({
   flagged: true,
   masked: false,
   blocked: true,
+  redirected: true,
   would_mask: false,
   would_block: true,
+  would_redirect: true,
   unchecked: false,
 })
 
@@ -136,6 +144,7 @@ export interface ActivityTotals {
   blocked: number
   flagged: number
   masked: number
+  redirected: number
   would: number
   unchecked: number
 }
@@ -146,13 +155,22 @@ const BUCKET = enumMap(outcomeValues)<keyof ActivityTotals | null>({
   flagged: "flagged",
   masked: "masked",
   blocked: "blocked",
+  redirected: "redirected",
   would_mask: "would",
   would_block: "would",
+  would_redirect: "would",
   unchecked: "unchecked",
 })
 const bucket = (outcome: GuardActivityRow["outcome"]) => BUCKET[outcome]
 
-const emptyTotals = (): ActivityTotals => ({ blocked: 0, flagged: 0, masked: 0, would: 0, unchecked: 0 })
+const emptyTotals = (): ActivityTotals => ({
+  blocked: 0,
+  flagged: 0,
+  masked: 0,
+  redirected: 0,
+  would: 0,
+  unchecked: 0,
+})
 
 export function activityTotals(rows: GuardActivityRow[]): ActivityTotals {
   const sum = emptyTotals()
@@ -181,7 +199,7 @@ export function activityLines(rows: GuardActivityRow[]): ActivityLine[] {
     line[b] += r.count
     lines.set(key, line)
   }
-  const total = (l: ActivityLine) => l.blocked + l.flagged + l.masked + l.would + l.unchecked
+  const total = (l: ActivityLine) => l.blocked + l.flagged + l.masked + l.redirected + l.would + l.unchecked
   return [...lines.values()].sort((a, b) => total(b) - total(a))
 }
 

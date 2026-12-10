@@ -1,19 +1,25 @@
 """KS adım 12: asistan tanımında koruma profili (`guard_profile`) ve anlamsal denetim (`semantic_guard`, K1).
 Varsayılanda sözlükte yok (kayıtlı tanımların parmak izi değişmez); profil bu kurumda olmalı (başka kurumun profili
 404 `guard_profile_not_found`); taban anlamsal kategori zorluyorken anlamsal denetim kapatılamaz (409
-`guard_semantic_required`). Şablon taşımaz, dışa aktarma yazmaz, şablon güncellemesi kurumun seçimini korur."""
+`guard_semantic_required`). Şablon taşımaz, dışa aktarma yazmaz, şablon güncellemesi kurumun seçimini korur.
+KYR adım 6: "Koruma kapalı" (`guard_enabled`) aynı kurallarla; kapalıyken profil seçilemez (422), tabanın anlamsal
+kilidi engellemez; yetki asistanınki (TL "Asistan yetkisi yeter"), değişiklik `assistant.updated` kaydına girer."""
 from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
 
 from hisar_core.errors import AppError
+from hisar_core.identity import Actor, Principal, Role
+from hisar_core.permissions import Perm
 from modules.guard.ports import FloorRecord
 from modules.studio.contract import Definition, fingerprint
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.domain.template_update import apply_template
 from modules.studio.services.checks import check_guard
+from modules.studio.services.definitions import AssistantDefinitionsService
 from tests.contracts.guard.fakes import FakeGuardProfiles, GuardStore
+from tests.contracts.world import FakeWorld
 from tests.modules.studio.test_retrieval_mode import COLLECTION, STORED, STORED_FINGERPRINT
 from tests.modules.studio.test_sampling import RAW
 
@@ -89,3 +95,59 @@ async def test_only_changed_guard_fields_are_checked_against_the_saved_draft():
         await _check(store, acme, Definition.from_dict({**STORED, "semantic_guard": False}), on)
     assert e.value.code == "guard_semantic_required"
 
+
+
+def test_protection_off_is_stored_only_when_off_and_survives_template_update():
+    old = Definition.from_dict(STORED)
+    assert old.guard_enabled is True and "guard_enabled" not in old.to_dict()
+    assert fingerprint(old, [COLLECTION]) == STORED_FINGERPRINT                 # varsayılan saklanmaz
+    off = Definition.from_dict({**STORED, "guard_enabled": False})
+    assert off.to_dict()["guard_enabled"] is False and Definition.from_dict(off.to_dict()) == off
+    assert off.validated(6) == off
+    assert Definition.from_dict({**STORED, "guard_enabled": None}).guard_enabled is True       # boş → açık
+    with pytest.raises(AppError) as e:
+        parse_template({**RAW, "guard_enabled": False}, max_tools=6, known_skills=set())
+    assert (e.value.code, e.value.status) == ("template_invalid", 422)
+    template = parse_template(RAW, max_tools=6, known_skills=set()).definition
+    assert apply_template(off, template, frozenset()).guard_enabled is False
+
+
+async def test_protection_off_rejects_a_profile_and_ignores_the_floor_semantic_lock():
+    store, acme, now = GuardStore(), uuid4(), datetime.now(UTC)
+    store.floors[acme] = FloorRecord({"input": {"threat": "block"}}, now, None)
+    with pytest.raises(AppError) as e:
+        await _check(store, acme, Definition.from_dict({**STORED, "guard_enabled": False, "guard_profile": PROFILE}))
+    assert (e.value.code, e.value.status, e.value.message) == (
+        "validation_error", 422, "Koruma kapalı asistanda profil seçilemez.")
+    off = Definition.from_dict({**STORED, "guard_enabled": False, "semantic_guard": False})
+    await _check(store, acme, off)
+    with pytest.raises(AppError) as e:          # kapalı → açık: kayıtlı `semantic_guard: false` yeniden denetlenir
+        await _check(store, acme, Definition.from_dict({**STORED, "semantic_guard": False}), off)
+    assert e.value.code == "guard_semantic_required"
+    await _check(store, acme, Definition.from_dict(STORED), off)                       # anlamsal açık: geçer
+
+
+def _person(tenant, *perms: Perm) -> Principal:
+    return Principal(tenant, Actor.USER, "kc-ozel", Role.MEMBER, permissions=frozenset(p.value for p in perms))
+
+
+async def test_assistant_permission_alone_turns_protection_off_and_is_audited():
+    """TL "Asistan yetkisi yeter": koruma izni olmayan, asistan izni olan özel rol kapatabilir; asistan izni olmayan
+    403 (bugünkü kural); değişiklik `assistant.updated` denetim kaydına yazılır."""
+    world = FakeWorld()
+    acme = world.add_tenant("acme").id
+    svc = AssistantDefinitionsService(world, {})
+    editor = _person(acme, Perm.ASSISTANTS_MANAGE)
+    assert not any(editor.can(p) for p in (Perm.GUARDRAILS_MANAGE, Perm.GUARDRAILS_FLOOR))
+    off = Definition.from_dict({**STORED, "guard_enabled": False})
+    created = await svc.create(editor, None, "Jira", [], None, None, off)
+    updated = await svc.update(editor, created.id, "Jira", None, off, [])
+    assert updated.definition.guard_enabled is False
+    flags = [(a, r, d["guard_enabled"]) for _, a, r, d in world.audit if a.startswith("assistant.")]
+    assert flags == [("assistant.created", str(created.id), False), ("assistant.updated", str(created.id), False)]
+    await svc.update(editor, created.id, "Jira", None, Definition.from_dict(STORED), [])
+    assert world.audit[-1][1:3] == ("assistant.updated", str(created.id)) and world.audit[-1][3]["guard_enabled"]
+    with pytest.raises(AppError) as e:
+        await svc.update(_person(acme, Perm.ASSISTANTS_PUBLISH), created.id, "Jira", None,
+                         Definition.from_dict(STORED), [])
+    assert (e.value.code, e.value.status) == ("forbidden", 403)

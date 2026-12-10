@@ -53,7 +53,16 @@ async def check_guard(uow: StudioUnit, tenant_id: UUID, definition: Definition,
     zorluyorsa "Anlamsal denetim" kapatılamaz (409 `guard_semantic_required`). Guard'ın dar okumasıyla, aynı işlemde.
     `previous` (kayıtlı taslak): yalnızca değişen alan denetlenir — koruma alanına dokunmayan düzenleme ve şablon
     güncellemesi, sonradan silinen profil ya da sonradan anlamsal isteyen taban yüzünden reddedilmez (kayıtlı asistan
-    bozulmaz; yetim bağ çalışmada kurum varsayılanına düşer)."""
+    bozulmaz; yetim bağ çalışmada kurum varsayılanına düşer).
+    "Koruma kapalı" (KYR, `guard_enabled = False`): profil seçilemez (422); anlamsal anahtar yok sayılır, tabanın
+    anlamsal kilidi engellemez (taban kapalı asistanda da uygulanır). Yetki asistanınkidir (TL "Asistan yetkisi
+    yeter"): ek koruma izni denetlenmez."""
+    if not definition.guard_enabled:
+        if definition.guard_profile is not None:
+            raise AppError("validation_error", 422, "Koruma kapalı asistanda profil seçilemez.")
+        return
+    if previous is not None and not previous.guard_enabled:
+        previous = None              # kapalı → açık: yeni seçim gibi denetlenir (tabanın anlamsal kilidi dahil)
     if definition.guard_profile is not None and (previous is None
                                                  or definition.guard_profile != previous.guard_profile):
         try:

@@ -1,5 +1,6 @@
-/** Asistanlar listesindeki sade kart (docs/10 › Asistanlar, SAS): avatar ve ad, kalite ve durum rozeti, iki satır
- * açıklama, tek bilgi satırı, yalnızca gerekirse uyarı satırı; altta İstatistik ya da güncellenme tarihi. */
+/** Asistanlar listesindeki sade kart (docs/10 › Asistanlar, SAS): avatar ve ad, kalite ve durum rozeti (gerekirse
+ * "Koruma kapalı", KYR), iki satır açıklama, tek bilgi satırı, yalnızca gerekirse uyarı satırı; altta İstatistik ya da
+ * güncellenme tarihi. */
 import { Link } from "@tanstack/react-router"
 import { AudioLinesIcon, BarChart3Icon, LockIcon, TriangleAlertIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -13,7 +14,7 @@ import { formatDate } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { useModelLabel } from "@/lib/models/hooks"
 import type { Assistant } from "../types"
-import { AssistantBadge } from "./assistant-badge"
+import { AssistantBadge, GuardOffBadge } from "./assistant-badge"
 
 /** Kartın tek durum rozeti, öncelik sırasıyla: arşivde → yayınlanmadı → yayında, değişiklik var → yayında. */
 export function assistantStatus(a: Pick<Assistant, "archived_at" | "published_version" | "has_unpublished_changes">): {
@@ -72,6 +73,7 @@ export function AssistantCard({
           <div className="flex flex-wrap gap-1.5">
             <AssistantBadge verified={assistant.verified} />
             <StatusBadge tone={status.tone}>{t(status.label, { version: status.version })}</StatusBadge>
+            {assistant.definition.guard_enabled === false && <GuardOffBadge />}
           </div>
         </div>
         {assistant.definition.voice && (

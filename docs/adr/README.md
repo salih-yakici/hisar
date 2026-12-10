@@ -5546,3 +5546,78 @@ eski adın kaldırılması dağıtımdan sonra ayrı iştir (ekle → dağıt �
 bileşen; (f) `litellm_enterprise`'ı görüntüden çıkarmak — yama. Geri dönüş koşulu: LiteLLM öneksiz başlığı da ize
 yazarsa ya da `extra_headers` öneksiz adı iletmezse eski ada dönülmez (sızıntıya dönmek olur); TL'ye seçenek sunulur:
 (b) harcama kaydı yerel denemeyle doğrulanarak ya da (e) OTel toplayıcı ve öznitelik süzgeci (yeni bileşen).
+
+**Ek 6 — Yönlendir eylemi, kurumun ret metni ve korumayı kapatma (KYR, 2026-12-10; plan `docs/planlar/KYR.md`;
+TL kararları K1 "Profil başına iki metin (Önerilen)", K2 "Engel kutusunda (Önerilen)", K3 "Koruma servisinde
+(Önerilen)", kapatma "İkisi de (Önerilen)", K4 "Çalışmaya devam etsin (Önerilen)", K5 "Çalışmaya devam etsin
+(Önerilen)").**
+1. Yasak konu eylemi `redirect` alabilir (yalnızca girdi tarafı, yalnızca profil; kategori ve taban almaz). Konu
+   yakalanınca istek engellenmez. O isteğin ilk sistem iletisinin sonuna kurumun talimatı eklenir (sistem iletisi
+   yoksa başa tek sistem iletisi). Kullanıcının metni ve öteki satırlar değişmez, konuşma ortasına satır konmaz.
+2. Ekleme geçitte, üçüncü genel koruyucuyla (`hisar-koruma-yonlendir`, `pre_call`, `stage: redirect`,
+   `skip_system_message_in_guardrail: false`) ve LiteLLM Generic Guardrail API yanıtının `structured_messages`
+   alanıyla (satır sayısı korunarak) yapılır. Profilde girdi yönlendirmesi varsa girdi anlamı bu aşamada, yoksa
+   `hisar-koruma-anlam`'da (`during_call`) koşar. Tek yargı kuralı ve Ek 4 değişmez. Bu koruyucunun gördüğü sistem
+   iletisi yargılanmaz, sayılmaz, loglanmaz. Koruyucu yargıç anahtarının korumadan çıkış listesindedir.
+3. Verilen yönlendirme kararı, yargılanan isteğin ilk sistem iletisinin ve son kullanıcı metninin özetiyle Redis'te
+   kısa ömürlü tutulur (metin yok, kullanıcı yok: karar metnin ve profilin işlevidir). Aynı sistem talimatını
+   taşıyan araç turlarında talimat yeniden eklenir, yargı ve sayım yapılmaz; yardımcı çağrılar (yönlendirici, kaynak
+   denetimi, özet, alt asistan) farklı sistem iletisiyle ıskalar. Ek 4 (a) ile ilişki: Ek 4 (a) "neyin
+   yargılanacağını" metin özetiyle tekilleştirmeyi reddetti; burada yargı seçimi (`judge` / `skip`) değişmez, bellek
+   yalnızca verilmiş kararı hatırlar, ıska güvenli yöndedir (talimat eklenmez) ve kapsam sistem iletisiyle
+   yargılanan isteğe bağlıdır. Yargıç anahtarlı istek bu aşamada hiç işlenmez (anahtar özeti kaydı).
+4. Profil iki ret metni taşır (`refusal`: mesaj, `refusal_output`: cevap; boşsa `refusal`). Engelde metin geçit
+   engel iletisinin ekinde taşınır (`Content blocked: <ETİKET> (<taraf>): <metin>`). `content_blocked` hatasında
+   `message` olur ve `{field: "message", issue: "tenant"}` ayrıntısıyla işaretlenir. LiteLLM uyarı logu ve hata
+   izi bu kurum yapılandırma metnini içerir (kullanıcı içeriği değil, §4.3.6). Kurumun metni yalnızca geçidin
+   kendi engel yanıtlarından okunur (HTTP 400, akış hata çerçevesi, akışsız `content_filter` bitişli yanıt);
+   akıştaki içerik işaretinde (sağlama koruyucusunun sentetik cevabı) metin taşınmaz, çünkü bu yol modelin kendi
+   yazdığı cevaptan ayırt edilemez (KYR sürüm 6, TL 2026-12-10 "Yalnız güvenilir yoldan (Önerilen)").
+5. Korumayı kapatma. (a) Asistan tanımında "Koruma kapalı" (`guard_enabled: false`, imzalı belirteçte `enabled`
+   iddiası): profil kuralları uygulanmaz, kurum tabanı uygulanır. (b) Kurum anahtarı (`guard_floors.protection_off`,
+   izin `platform.guardrails.floor`, denetim kaydı `guard.protection_disabled` / `guard.protection_enabled`):
+   açıkken geçitteki bütün aşamalar hiçbir şey uygulamaz ve saymaz; taban, kişisel veri maskesi ve yargıç dahil.
+   Saklama maskesi, dış koruma API'si ve Dene anahtardan etkilenmez (TL K4, K5).
+   (a) için yetki: asistanı düzenleyebilen herkes (`studio.assistants.manage`) o asistan için korumayı kapatabilir,
+   ek koruma izni istenmez (TL 2026-12-10, "Asistan yetkisi yeter"). Gerekçe: asistanın sahibi zaten profil seçip
+   anlamsal denetimi kapatabiliyor; taban kapalı asistanda da uygulanır; değişiklik `assistant.updated` denetim
+   kaydına girer ve asistan listesinde "Koruma kapalı" rozeti görünür.
+   ADR-104 madde 4'teki "kapatılamaz taban" yalnızca şu istisnayla daralır: kurum sahibinin
+   (`platform.guardrails.floor`) kurum anahtarı (`guard_floors.protection_off`) açıkken taban dahil geçitteki hiçbir
+   kural uygulanmaz (TL 2026-12-10, "korumayı istersem komple kapatabilmeliyim"). Profil ve asistan seçimi tabanı yine
+   gevşetemez; madde 4'ün geri kalanı aynen geçerlidir.
+   Kurum anahtarı §7.13 madde 13'teki zorunlu maskelemeyi kapsamaz; dış (frontier) model kararı bunu ayrıca kurar
+   (ADR-104 §7.13(d) notu: dış modelde kural katmanı kapalı-hata, kurum anahtarından bağımsız).
+   Takımsız çağrı kuralı ve yargıç anahtarının korumadan çıkışı değişmez.
+
+Gerekçe: TL isteği "Asistan cevap versin ama talimatla biz cevabı yazalım". Sektör emsalleri: Bedrock Guardrails
+engel iletisi, NeMo Guardrails konuşma kuralları. Geçitte LiteLLM'in kendi yeteneği kullanıldığı için bütün kanallar
+tek yerden kapsanır. Talimatın yeri, sohbet şablonlarının konuşma ortasındaki sistem iletisini reddedebilmesi
+yüzünden sistem iletisinin sonu (KSD2 K4 dersi).
+
+Reddedilenler:
+- kullanıcı metnini yeniden yazmak (`texts`): kullanıcı metnine dokunur;
+- `during_call` aşamasında eklemek: LiteLLM bu aşamada isteği değiştiremez;
+- harness ön kontrolü: yalnızca asistan yolu, girdi anlamı iki yolda (TL K3);
+- yargılanan kullanıcı satırının önüne ayrı sistem satırı: Qwen ailesi şablonları konuşma ortasındaki sistem
+  iletisini reddedebilir, yönlendirme konusu olan profilde istek hata alırdı;
+- kullanıcı rolünde ön satır: model kullanıcının sözü sayar, cevaba sızar (KSD2 bulgusu);
+- şablon denemesini ön koşul yapıp konuşma ortası satır: model değişince yeniden kırılır;
+- araç turunda her çağrıda yeniden yargı (bellek yerine): her araç turunda yargıç maliyeti ve gecikmesi;
+- belleği yalnızca metin özetiyle tutmak: yardımcı çağrılara (yönlendirici, kaynak denetimi) talimat sızar, "her
+  zaman ara" kipinde kaynak koruması yönlendirilen cevabın yerine sabit cevap koyabilir;
+- kurum anahtarını taban kurallarının içinde (`rules` jsonb) tutmak: kural biçimine karışır; platform kurum ayarında
+  tutmak: guard kendi tablosunu okumaz olur;
+- "Koruma kapalı"yı `guard_profile` özel değeriyle taşımak: profil kimliği alanı dallanır;
+- kapatma için ayrı izin: tabanı düzenleyen zaten bütün kuralları boşaltabiliyor, aynı güven düzeyi;
+- ret metnini agent-service'in koruma servisinden sorması: ek uç, düz model ve toplu analiz yolu ayrı iş;
+- konu başına ret metni: emsalsiz, ekran ağırlaşır (TL K1).
+
+Geri dönüş koşulu:
+- talimata uyma sunucu ölçümünde yetersizse ya da yönlendirilen turdaki önbellek kaybı kabul edilemezse yönlendirme
+  izle kipinde tutulur ve talimatın yeri ölçümle yeniden değerlendirilir (yeni plan);
+- yönlendirme konusu olan profillerde gecikme kabul edilemezse yönlendirme izle kipinde tutulur;
+- kurum metninin LiteLLM loguna düşmesi kabul edilemezse metin agent-service'te koruma servisinden okunur
+  (reddedilen seçenek);
+- kurum anahtarının kötüye kullanımı ya da unutulup açık kalması görülürse süreli kapatma ve operatör uyarısı ayrı
+  planla eklenir (kapsam dışı bırakıldı).

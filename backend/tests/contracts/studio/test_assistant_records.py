@@ -12,6 +12,9 @@ Kullanıcı tarafı — modüllerin dayandığı davranış:
 - GeneralAssistantLookup (sohbet çağrısı, kurum özeti): satır yoksa açık ve talimatsız; kayıt kurum başına.
 - Granted (studio `Assistant`, evaluation `EvalAssistant`, hisar_core `GrantedRecord`): `grants` dört kademeyi
   taşır; `access_level` / `require_level` bunu okur — kullanamayana 404 (varlık sızmaz), kademesi yetmeyene 403.
+- require_guard_off_allowed (conversations taslakla deneme / sohbet, evaluation formdaki taslakla başlatma; KYR
+  sürüm 5): "Koruma kapalı" taslak `studio.assistants.manage` ister, yoksa 403 `forbidden`; açık taslakta izin
+  aranmaz.
 """
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -20,6 +23,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
+from hisar_core.permissions import Perm
 from hisar_core.resource_access import GrantedRecord, Grants, Level
 from modules.evaluation.contract import EvalAssistant
 from modules.studio.contract import (
@@ -31,6 +35,7 @@ from modules.studio.contract import (
     GeneralAssistantSettings,
     Granted,
     access_level,
+    require_guard_off_allowed,
     require_level,
 )
 from tests.contracts.studio.support import DEF, made
@@ -129,3 +134,16 @@ def test_granted_records_carry_levels(record):
 def test_granted_empty_use_group_means_everyone(record):
     assert access_level(_member(), record) == Level.USE
     assert access_level(_member(role=Role.OWNER), record) >= Level.EDIT          # modül izni (studio.assistants.manage)
+
+
+def test_guard_off_draft_requires_assistant_permission():
+    drafter = Principal(uuid4(), Actor.USER, "kc-deneyen", Role.MEMBER,
+                        permissions=frozenset({Perm.CHAT_USE.value, Perm.CHAT_DRAFT.value}))
+    editor = Principal(uuid4(), Actor.USER, "kc-yazar", Role.MEMBER,
+                       permissions=frozenset({Perm.CHAT_DRAFT.value, Perm.ASSISTANTS_MANAGE.value}))
+    off = Definition("strong", "Taslak", (), guard_enabled=False)
+    require_guard_off_allowed(drafter, DEF)                              # açık tanımda izin aranmaz
+    require_guard_off_allowed(editor, off)                               # asistan izniyle kapalı geçer
+    with pytest.raises(AppError) as e:
+        require_guard_off_allowed(drafter, off)
+    assert (e.value.code, e.value.status) == ("forbidden", 403)

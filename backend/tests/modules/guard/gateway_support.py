@@ -1,5 +1,5 @@
 """guard-service API testlerinin ortak kurgusu (KS adım 7): sahte kapsam (`tests/contracts/guard/fakes.py`), sahte
-takım → kurum, bellek içi akış durumu, test anahtarlarıyla imzalı koruma belirteci ve LiteLLM 1.103.4 istek biçimi
+takım → kurum, bellek içi akış durumu, yönlendirme belleği ve yargıç anahtarı kaydı (KYR), test anahtarlarıyla imzalı koruma belirteci ve LiteLLM 1.103.4 istek biçimi
 (`GenericGuardrailAPIRequest`; canlı deneme `scratchpad/ks7b-exp`)."""
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ from modules.guard.services.checks import ChecksService
 from modules.guard.services.gateway import GatewayService, TeamTenants
 from modules.guard.services.profiles import ProfilesService
 from modules.guard.services.public_api import GuardApi
+from modules.guard.services.redirect_stage import RedirectStage
 from modules.guard.services.rules import PolicyLoader
 from modules.guard.services.status import ServiceStatusReporter
 from tests.contracts.conftest import DEFAULTS
@@ -96,6 +97,35 @@ class MemoryStreams:
         return fresh
 
 
+class MemoryRedirects:
+    """`RedisRedirectMemory` sahtesi (anahtar → konu kimlikleri; ömür testte dolmaz)."""
+
+    def __init__(self) -> None:
+        self.keys: dict[str, tuple[str, ...]] = {}
+
+    async def recall(self, key: str) -> tuple[str, ...]:
+        return self.keys.get(key, ())
+
+    async def remember(self, key: str, topic_ids) -> None:
+        self.keys[key] = tuple(topic_ids)
+
+    async def forget(self, key: str) -> None:
+        self.keys.pop(key, None)
+
+
+class MemoryJudgeKeys:
+    """`RedisJudgeKeyMarks` sahtesi."""
+
+    def __init__(self) -> None:
+        self.hashes: set[str] = set()
+
+    async def mark(self, key_hash: str) -> None:
+        self.hashes.add(key_hash)
+
+    async def marked(self, key_hash: str) -> bool:
+        return key_hash in self.hashes
+
+
 class MemoryLimiter:
     """`RedisRateLimiter` sahtesi (sabit pencere; pencere testte ilerlemez)."""
 
@@ -122,6 +152,8 @@ class World:
     globex: UUID
     services: GuardServices
     keys: FakeApiKeys
+    redirects: MemoryRedirects
+    judge_keys: MemoryJudgeKeys
 
     def actor(self, tenant: UUID | None = None) -> Principal:
         return Principal(tenant or self.acme, Actor.USER, "kc-owner", Role.OWNER)
@@ -171,8 +203,9 @@ def world(judge: Any = None, limits: Any = DEFAULTS, model: str | None = "hisar-
 
     async def model_name() -> str | None:
         return model
+    redirects, judge_keys = MemoryRedirects(), MemoryJudgeKeys()
     services = GuardServices(GatewayService(TeamTenants(guard), v.verify_claims, loader, PACK, judge, activity,
-                                            MemoryStreams()),
+                                            MemoryStreams(), RedirectStage(redirects, judge_keys)),
                              checks, v, GuardApi(scope, checks, MemoryLimiter()), keys,
                              ServiceStatusReporter(model_name, health))
     app = FastAPI()
@@ -181,7 +214,7 @@ def world(judge: Any = None, limits: Any = DEFAULTS, model: str | None = "hisar-
     app.include_router(gateway.router)
     app.include_router(public.router)
     app.state.services, app.state.service_tokens, app.state.gateway_secrets = services, TOKENS, (SECRET, None)
-    return World(app, store, judge, acme, globex, services, keys)
+    return World(app, store, judge, acme, globex, services, keys, redirects, judge_keys)
 
 
 def litellm_body(input_type: str, texts: list[str], *, team: str | None = "team-acme", token: str | None = None,

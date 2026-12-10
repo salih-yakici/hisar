@@ -1,7 +1,8 @@
 """KS adım 12 HTTP sözleşmesi: asistan tanımında `guard_profile` ve `semantic_guard` (portal şeması `T | None = None`;
 boş → kurum varsayılanı / açık). Başka kurumun profili 404 `guard_profile_not_found`; taban anlamsal kategori
 zorluyorken `semantic_guard: false` 409 `guard_semantic_required`; biçimsiz kimlik 422. Guard'ın dar okuması sahte
-kapsamla (kurumun işleminde `guard_reader`)."""
+kapsamla (kurumun işleminde `guard_reader`). KYR adım 6: `guard_enabled` (boş → açık; `false` → "Koruma kapalı",
+profil seçiliyken 422)."""
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -99,3 +100,22 @@ async def test_unchanged_guard_choice_survives_deleted_profile_and_later_floor(c
     body["definition"]["guard_profile"] = _profile(guard, uuid4())             # yeni seçim yine denetlenir
     r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "guard_profile_not_found")
+
+
+async def test_protection_off_round_trips_and_rejects_a_profile(client, idp, world, guard):
+    acme = await _setup(client, idp, world)
+    r = await client.post("/assistants", json={"name": "Jira", "definition": DEFINITION}, headers=CSRF)
+    assert r.status_code == 201 and r.json()["definition"]["guard_enabled"] is True        # boş → açık
+    assistant = r.json()
+    guard.floors[acme.id] = FloorRecord({"input": {"threat": "block"}}, datetime.now(UTC), None)
+    body = {"name": "Jira", "collection_ids": [],
+            "definition": {**DEFINITION, "guard_enabled": False, "semantic_guard": False}}   # taban kilidi engellemez
+    r = await client.put(f"/assistants/{assistant['id']}", json=body, headers=CSRF)
+    assert r.status_code == 200 and r.json()["definition"]["guard_enabled"] is False, r.text
+    body["definition"]["guard_profile"] = _profile(guard, acme.id)
+    r = await client.put(f"/assistants/{assistant['id']}", json=body, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+    assert r.json()["error"]["message"] == "Koruma kapalı asistanda profil seçilemez."
+    body["definition"].update(guard_enabled=None, guard_profile=None, semantic_guard=None)
+    r = await client.put(f"/assistants/{assistant['id']}", json=body, headers=CSRF)
+    assert r.status_code == 200 and r.json()["definition"]["guard_enabled"] is True

@@ -25,6 +25,16 @@ META = {"slug": "deneme", "publisher": {"slug": "hisar", "name": "Hisar", "kind"
         "definition": {"model": "strong", "tools": ["calculate"], "mcp": ["jira"]}}
 
 
+# KYR adım 18: koruma seçimi kurumun asistanında; `None` olmayan her değer (`true` dahil) reddedilir
+GUARD_MESSAGE = "Paket: guard_profile / semantic_guard / guard_enabled pakette taşınmaz (kurumun asistanında seçilir)"
+GUARD_CHOICES = [{"guard_profile": str(uuid4())}, {"semantic_guard": False}, {"semantic_guard": True},
+                 {"guard_enabled": False}, {"guard_enabled": True}]
+
+
+def _guarded(choice):
+    return {"definition": {**META["definition"], **choice}}
+
+
 def _build(meta=None, instructions="Talimat.", skills=None):
     return build_package("deneme", meta or META, instructions, skills or {}, PLATFORM_SKILLS, mustache_tags)
 
@@ -51,11 +61,20 @@ def test_template_package_loads_and_seals_content_only():
     ({"definition": {"model": "strong", "tools": ["calculate"], "mcp": ["jira"], "sampling": {"top_k": 20}}},
      "sampling"),                                   # MAY: gelişmiş model ayarı kurumun asistanında
     ({"config_schema": {"fields": [{"key": "a b", "type": "text", "label": "x"}]}}, "config_schema"),
+    *[(_guarded(choice), GUARD_MESSAGE) for choice in GUARD_CHOICES],
 ])
 def test_invalid_packages_are_rejected_with_reason(change, message):
     with pytest.raises(AppError) as e:
         _build(META | change)
     assert e.value.code == "validation_error" and message in e.value.message
+
+
+@pytest.mark.parametrize("choice", GUARD_CHOICES)
+def test_guard_choice_message_is_exact(choice):
+    """TL onaylı metin birebir; `_bad` öneki tek (tasarım kaydı TESLİM NOTU 2)."""
+    with pytest.raises(AppError) as e:
+        _build(META | _guarded(choice))
+    assert (e.value.code, e.value.status, e.value.message) == ("validation_error", 422, GUARD_MESSAGE)
 
 
 def test_unknown_skill_and_missing_instructions():

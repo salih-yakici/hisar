@@ -1733,6 +1733,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guardrails/protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Protection
+         * @description Kapatma ve açma denetim kaydına yazılır; değişmeyen istek kayıt yazmaz.
+         */
+        put: operations["set_protection_guardrails_protection_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guardrails/status": {
         parameters: {
             query?: never;
@@ -6507,6 +6527,8 @@ export interface components {
             context_keep_pct?: number | null;
             /** Delegates */
             delegates?: components["schemas"]["DelegateIO"][];
+            /** Guard Enabled */
+            guard_enabled?: boolean | null;
             /** Guard Profile */
             guard_profile?: string | null;
             /**
@@ -7461,6 +7483,8 @@ export interface components {
             mode: components["schemas"]["Mode"];
             /** Profile Id */
             profile_id: string | null;
+            /** Redirect */
+            redirect?: string[] | null;
             /** Refusal */
             refusal: string | null;
             /** Text */
@@ -7528,6 +7552,8 @@ export interface components {
             mode: components["schemas"]["Mode"];
             /** Refusal */
             refusal?: string | null;
+            /** Refusal Output */
+            refusal_output?: string | null;
             rules?: components["schemas"]["GuardRulesIO"];
         };
         /** GuardProfileIn */
@@ -7559,6 +7585,19 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * GuardProtectionIn
+         * @description Kurum anahtarı "Korumayı tamamen kapat" (KYR): `off: true` geçitte bütün korumayı kapatır.
+         */
+        GuardProtectionIn: {
+            /** Off */
+            off: boolean;
+        };
+        /** GuardProtectionOut */
+        GuardProtectionOut: {
+            /** Off */
+            off: boolean;
+        };
         /** GuardRulesIO */
         GuardRulesIO: {
             /** Custom */
@@ -7569,11 +7608,11 @@ export interface components {
             };
             /** Input */
             input?: {
-                [key: string]: components["schemas"]["RuleAction"];
+                [key: string]: "off" | "flag" | "block";
             };
             /** Output */
             output?: {
-                [key: string]: components["schemas"]["RuleAction"];
+                [key: string]: "off" | "flag" | "block";
             };
             /** Scan Documents */
             scan_documents?: boolean | null;
@@ -7614,6 +7653,8 @@ export interface components {
             pack_name: string;
             /** Pack Version */
             pack_version: number;
+            /** Protection Off */
+            protection_off?: boolean | null;
             service: components["schemas"]["GuardServiceStatusOut"];
         };
         /** GuardTopicIO */
@@ -7623,6 +7664,8 @@ export interface components {
             description: string;
             /** Id */
             id: string;
+            /** Instruction */
+            instruction?: string | null;
             /** Label */
             label: string;
             /** Sides */
@@ -8179,7 +8222,7 @@ export interface components {
          * Outcome
          * @enum {string}
          */
-        Outcome: "passed" | "flagged" | "masked" | "blocked" | "would_mask" | "would_block" | "unchecked";
+        Outcome: "passed" | "flagged" | "masked" | "blocked" | "redirected" | "would_mask" | "would_block" | "would_redirect" | "unchecked";
         /**
          * OutcomeFieldIO
          * @description Görüşme sonucu alanı: makinenin okuduğu ad, tür, türün kuralı (aralık, değer listesi, uzunluk, tarih aralığı,
@@ -8820,7 +8863,7 @@ export interface components {
          * RuleAction
          * @enum {string}
          */
-        RuleAction: "off" | "flag" | "block";
+        RuleAction: "off" | "flag" | "redirect" | "block";
         /** RuleResultOut */
         RuleResultOut: {
             /** Detail */
@@ -10723,7 +10766,7 @@ export interface components {
          * @description Denetimin uygulanan sonucu (dış API `action`).
          * @enum {string}
          */
-        Verdict: "allow" | "flag" | "mask" | "block";
+        Verdict: "allow" | "flag" | "redirect" | "mask" | "block";
         /** VersionSkillOut */
         VersionSkillOut: {
             /** Name */
@@ -14477,6 +14520,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GuardProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_protection_guardrails_protection_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardProtectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardProtectionOut"];
                 };
             };
             /** @description Validation Error */
@@ -20512,6 +20588,8 @@ export const feedbackInReasonAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<c
 export const fieldTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FieldType"]> = ["integer", "choice", "boolean", "text", "date", "datetime", "money"];
 export const findingKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FindingKind"]> = ["category", "entity", "custom", "topic"];
 export const guardCustomRuleIOKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardCustomRuleIO"]["kind"]> = ["keyword", "pattern"];
+export const guardRulesIOInputValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardRulesIO"]["input"][string]> = ["off", "flag", "block"];
+export const guardRulesIOOutputValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardRulesIO"]["output"][string]> = ["off", "flag", "block"];
 export const identityModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IdentityMode"]> = ["tenant", "user", "mixed"];
 export const installStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InstallStatus"]> = ["active", "needs_config"];
 export const internetModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InternetMode"]> = ["allowlist", "open"];
@@ -20529,7 +20607,7 @@ export const modeValues: ReadonlyArray<FlattenedDeepRequired<components>["schema
 export const modelOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["kind"]> = ["chat", "embedding", "transcription", "speech", "rerank"];
 export const modelOutRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["role"]> = ["strong", "medium", "embedding", "stt", "tts", "reranker"];
 export const operationKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationKind"]> = ["read", "write", "destructive"];
-export const outcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Outcome"]> = ["passed", "flagged", "masked", "blocked", "would_mask", "would_block", "unchecked"];
+export const outcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Outcome"]> = ["passed", "flagged", "masked", "blocked", "redirected", "would_mask", "would_block", "would_redirect", "unchecked"];
 export const outcomeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OutcomeStatus"]> = ["ok", "unanswered", "invalid"];
 export const packageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PackageKind"]> = ["open", "sealed"];
 export const platformSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformSkillOut"]["source"]> = ["platform", "org"];
@@ -20539,7 +20617,7 @@ export const resourceAccessOutKindValues: ReadonlyArray<FlattenedDeepRequired<co
 export const resourceAccessOutLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ResourceAccessOut"]["level"]> = ["use", "view", "edit", "delete"];
 export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["owner", "admin", "member"];
-export const ruleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleAction"]> = ["off", "flag", "block"];
+export const ruleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleAction"]> = ["off", "flag", "redirect", "block"];
 export const ruleResultOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleResultOut"]["rule"]> = ["min_eval_score", "require_eval"];
 export const runEventOutKValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["k"]> = ["model", "tool", "retry", "fallback", "route"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["answered", "not_found", "error", "cancelled"];
@@ -20589,7 +20667,7 @@ export const turnOutRoleValues: ReadonlyArray<FlattenedDeepRequired<components>[
 export const usageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageKind"]> = ["", "customer", "portal", "embed"];
 export const usageLimitOutGroupValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageLimitOut"]["group"]> = ["user_budget", "platform"];
 export const usageLimitOutSet_byAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageLimitOut"]["set_by"]> = ["tenant", "operator"];
-export const verdictValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Verdict"]> = ["allow", "flag", "mask", "block"];
+export const verdictValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Verdict"]> = ["allow", "flag", "redirect", "mask", "block"];
 export const versionSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VersionSkillOut"]["source"]> = ["platform", "org"];
 export const voiceGenderValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceGender"]> = ["female", "male"];
 export const voiceKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceKind"]> = ["preset", "clone"];

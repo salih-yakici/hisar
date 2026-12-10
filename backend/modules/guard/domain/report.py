@@ -1,8 +1,9 @@
 """Denetim raporu (KS › Uçlar › Dış): bir denetimin sonucu + kırılımı (kategori, KVKK varlığı, özel kural, konu) ve
 OpenAI uyumlu moderasyon eşlemesi. Dış koruma API'si (`/v1/guard/check`, `/v1/moderations`) bu biçimi taşır.
 
-- **Tespit:** bulgunun sonucu işaret, engel ya da izle kipinde "uygulansaydı engellenirdi"; kipten bağımsız. Maske
-  tespit sayılmaz (metin maskelenmiş döner).
+- **Tespit:** bulgunun sonucu işaret, yönlendirme, engel ya da izle kipinde "uygulansaydı engellenirdi /
+  yönlendirilirdi"; kipten bağımsız (konu yakalandı: `safe = false`, moderasyonda `flagged`). Maske tespit sayılmaz
+  (metin maskelenmiş döner).
 - **Kategori ve konu kırılımı:** yalnızca o tarafta yargıca sorulanlar (profil ∪ taban, kapalı olmayan); `action`
   gözlenen kural (taban ∪ profil). Kapalı kategori denetlenmez, listede yoktur.
 - **Moderasyon:** yargıç ikili karar verir: puan 1.0 / 0.0. Eşlenmeyen OpenAI anahtarları `false`.
@@ -28,7 +29,8 @@ from modules.guard.contract import (
 from modules.guard.domain.engine import Targets
 from modules.guard.domain.floor import Effective
 
-DETECTED = frozenset({Outcome.FLAGGED, Outcome.BLOCKED, Outcome.WOULD_BLOCK})
+DETECTED = frozenset({Outcome.FLAGGED, Outcome.REDIRECTED, Outcome.BLOCKED, Outcome.WOULD_REDIRECT,
+                      Outcome.WOULD_BLOCK})
 _BLOCKING = frozenset({Outcome.BLOCKED, Outcome.WOULD_BLOCK})
 
 # OpenAI `omni-moderation` kategori anahtarları (yanıtta hepsi döner) ve bizim kategorilerimizin eşlemesi
@@ -86,7 +88,7 @@ class CheckReport:
 
     @property
     def flagged(self) -> bool:
-        """Kategori, konu ya da engel kuralı yakalandı (izle kipinde de)."""
+        """Kategori, konu (yönlendirme dahil) ya da engel kuralı yakalandı (izle kipinde de)."""
         return any(f.outcome in DETECTED for f in self.result.findings)
 
     @property

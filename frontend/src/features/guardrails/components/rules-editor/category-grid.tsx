@@ -9,6 +9,11 @@ import type { Category, GuardRules, RuleAction, Side } from "../../types"
 import { ChoiceSelect } from "./choice-select"
 import { FloorLock } from "./floor-lock"
 
+/** Kategoride Yönlendir yok: yönlendirme yalnızca kurumun yazdığı konularda (KYR). Küme `string` ki değer üretilen
+ * tipte henüz yokken de derlensin. */
+const TOPIC_ONLY: ReadonlySet<string> = new Set(["redirect"])
+const CATEGORY_ACTIONS = ruleActionValues.filter((a) => !TOPIC_ONLY.has(a))
+
 export function CategoryGrid({
   value,
   floor,
@@ -63,7 +68,7 @@ export function CategoryGrid({
                   <span className="w-28 text-xs text-muted-foreground sm:hidden">{t(SIDE[side])}</span>
                   <ChoiceSelect
                     value={strongerRule(categoryAction(value, side, category), min)}
-                    options={ruleActionValues}
+                    options={CATEGORY_ACTIONS}
                     labels={RULE_ACTION}
                     label={name}
                     disabled={disabled}

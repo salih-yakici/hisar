@@ -19,6 +19,7 @@ type FindingKind = (typeof findingKindValues)[number]
 export const RULE_ACTION = enumMap(ruleActionValues)<string>({
   off: k("Kapalı"),
   flag: k("İşaretle"),
+  redirect: k("Yönlendir"),
   block: k("Engelle"),
 })
 
@@ -43,8 +44,10 @@ export const OUTCOME = enumMap(outcomeValues)<{ label: string; tone: StatusTone 
   flagged: { label: k("İşaretlendi"), tone: "warning" },
   masked: { label: k("Maskelendi"), tone: "neutral" },
   blocked: { label: k("Engellendi"), tone: "danger" },
+  redirected: { label: k("Yönlendirildi"), tone: "warning" },
   would_mask: { label: k("Uygulansaydı: maskelenirdi"), tone: "warning" },
   would_block: { label: k("Uygulansaydı: engellenirdi"), tone: "warning" },
+  would_redirect: { label: k("Uygulansaydı: yönlendirilirdi"), tone: "warning" },
   unchecked: { label: k("Denetlenmedi"), tone: "neutral" },
 })
 

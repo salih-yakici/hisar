@@ -35,6 +35,7 @@ export function GuardrailsPage() {
   const { t } = useTranslation()
   const me = useMe()
   const manager = can(me, "platform.guardrails.manage")
+  const canEditFloor = can(me, "platform.guardrails.floor")
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const hash = useLocation({ select: (l) => l.hash })
@@ -69,7 +70,7 @@ export function GuardrailsPage() {
           "Kişisel veri maskeleme ve içerik denetimi. Asistanlar, sohbet, ses ve API aynı kuralları kullanır."
         )}
       />
-      <GuardStatusStrip />
+      <GuardStatusStrip canEdit={canEditFloor} />
       <section id="guard-rules" aria-label={t("Koruma kuralları")} className="flex scroll-mt-20 flex-col gap-4">
         <Tabs value={tab} onValueChange={(v) => isTab(v) && go({ tab: v, profile: undefined })}>
           <TabsList className="max-w-full overflow-x-auto">
@@ -87,7 +88,7 @@ export function GuardrailsPage() {
             />
           </TabsContent>
           <TabsContent value="floor" className="pt-2">
-            <FloorPanel canEdit={can(me, "platform.guardrails.floor")} />
+            <FloorPanel canEdit={canEditFloor} />
           </TabsContent>
           {manager && (
             <TabsContent value="try" className="pt-2">

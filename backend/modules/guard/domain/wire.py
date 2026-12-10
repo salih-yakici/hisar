@@ -23,7 +23,7 @@ from modules.guard.contract import (
 def result_to_json(r: CheckResult) -> dict[str, object]:
     return {"verdict": r.verdict.value, "mode": r.mode.value, "text": r.text, "blocked_by": r.blocked_by,
             "unchecked": r.unchecked, "refusal": r.refusal,
-            "profile_id": str(r.profile_id) if r.profile_id else None,
+            "profile_id": str(r.profile_id) if r.profile_id else None, "redirect": list(r.redirect),
             "findings": [{"kind": f.kind.value, "label": f.label, "side": f.side.value, "outcome": f.outcome.value,
                           "count": f.count} for f in r.findings]}
 
@@ -41,7 +41,8 @@ def result_from_json(raw: object) -> CheckResult:
     return CheckResult(Verdict(str(d.get("verdict"))), Mode(str(d.get("mode"))), str(d.get("text", "")),
                        blocked if isinstance(blocked, str) else None,
                        tuple(_finding(f) for f in as_array(d.get("findings"))), bool(d.get("unchecked")),
-                       refusal if isinstance(refusal, str) else None, UUID(str(profile)) if profile else None)
+                       refusal if isinstance(refusal, str) else None, UUID(str(profile)) if profile else None,
+                       tuple(str(t) for t in as_array(d.get("redirect"))))
 
 
 def status_to_json(s: ServiceStatus) -> dict[str, object]:
