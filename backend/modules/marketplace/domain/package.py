@@ -21,7 +21,7 @@ from hisar_core.errors import AppError
 from hisar_core.json_values import is_array, is_object
 from modules.harness.contract import ConfigField, ConfigSchema
 from modules.marketplace.contract import PACKAGE_KINDS, PUBLISHER_KINDS, VISIBILITIES, PackageKind, PublisherKind
-from modules.studio.contract import Definition, skill_from_md
+from modules.studio.contract import GUARD_CHOICE_FIELDS, Definition, skill_from_md
 
 SLUG_CHARS = set("abcdefghijklmnopqrstuvwxyz0123456789-")
 MAX_TOOLS = 20                     # paket başına araç (kurumun kısıtı kurulumda ayrıca)
@@ -151,6 +151,8 @@ def _definition(raw: object, instructions: str | None, schema: ConfigSchema, kno
         raise _bad("pakette alt asistan yok (kurumun asistanlarına bağlanmak açılış kararı)")
     if "sampling" in raw:
         raise _bad("pakette gelişmiş model ayarı (sampling) yok; kurumun asistanında ayarlanır")
+    if any(raw.get(k) is not None for k in GUARD_CHOICE_FIELDS):        # KYR: koruma seçimi kurumun (şablon kuralı)
+        raise _bad(f"{' / '.join(GUARD_CHOICE_FIELDS)} pakette taşınmaz (kurumun asistanında seçilir)")
     if instructions is None:
         raise _bad("instructions.md yok")
     _check_placeholders(instructions, schema, tags)
