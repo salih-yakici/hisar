@@ -106,9 +106,10 @@ test("koruma: varsayılan profil uygula + kelime kuralı → taslağı dene → 
     await page.getByRole("combobox", { name: "T.C. kimlik numarası eylemi" }).selectOption("block")
     await save(page)
     await ask("Kimlik numaram 10000000146")
-    await expect(page.getByRole("alert")).toContainText("koruma kuralına takıldı: TC kimlik numarası", {
-      timeout: 60_000,
-    })
+    await expect(page.getByRole("alert")).toContainText(
+      "Mesajın güvenlik kurallarına takıldı ve asistana gönderilmedi. Neden: Kişisel veri (TC kimlik numarası).",
+      { timeout: 60_000 }
+    )
   } finally {
     await restore(page)
   }
