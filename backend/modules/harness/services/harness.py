@@ -41,6 +41,7 @@ from pydantic import BaseModel
 
 from hisar_core.errors import AppError, Shared
 from hisar_core.json_values import as_object, is_object
+from modules.harness.domain.caller import GUARD_INPUT, GuardInput
 from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE
 from modules.harness.domain.prompt import time_note
 from modules.harness.services.answer_checks import (
@@ -163,7 +164,9 @@ class HisarMiddleware(AgentMiddleware):
         denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek); `proposed`: bu
         koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil); `now`: verilirse her model
         çağrısına saat notu eklenir (son kullanıcı iletisinin hemen önüne, `_before_question`), duruma yazılmaz;
-        `write_tools`: koşunun yazma araçları — boşsa yazma yolu yok, onay ve yazma iddiası denetlenmez (YI)."""
+        `write_tools`: koşunun yazma araçları — boşsa yazma yolu yok, onay ve yazma iddiası denetlenmez (YI).
+        Yeni girdinin ilk model turunda (araç turu yok; yeniden deneme ve yedek model dahil) koruma girdi kipi `judge`
+        (`model_settings`, KSD K2); araç turları ve ara katmanın dışındaki çağrılar (yönlendirme, özet) `skip`."""
         super().__init__()
         self._allowed, self._max_turns = frozenset(allowed), max_turns
         self._on_response = on_response
@@ -187,7 +190,9 @@ class HisarMiddleware(AgentMiddleware):
         tools = [] if limited else [t for t in request.tools if _tool_name(t) in allowed]
         messages = list(request.messages)
         notes = [] if self._now is None else [HumanMessage(content=time_note(self._now()), id=f"{INJECTED_PREFIX}time")]
-        base = request.override(tools=tools, messages=_before_question(messages, notes))
+        # Girdi kipi (KSD K2, ADR-104 ek 4): yeni girdinin ilk turunda bütün denemeler `judge`; araç turu `skip`
+        settings = request.model_settings if rounds else {**request.model_settings, GUARD_INPUT: GuardInput.JUDGE}
+        base = request.override(tools=tools, messages=_before_question(messages, notes), model_settings=settings)
         attempt, hint = 0, None
         while True:
             req = base if hint is None else base.override(messages=_before_question(messages, [

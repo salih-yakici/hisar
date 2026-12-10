@@ -1,20 +1,34 @@
 from dataclasses import dataclass, field, replace
+from enum import StrEnum
 from uuid import UUID
 
 from hisar_core.resource_access import Grants, Level, level
 
 
+class GuardInput(StrEnum):
+    """Girdi kipi iddiası (ADR-104 ek 4): bu çağrının son kullanıcı metni girdi anlamında yargılanır mı."""
+    JUDGE = "judge"          # yalnızca yeni girdinin ilk model turu (yeniden deneme ve yedek model dahil)
+    SKIP = "skip"            # araç turu, yönlendirme, özet ve diğer yardımcı çağrılar
+
+
+# Çağrı başı girdi kipi: çerçevenin `ModelRequest.model_settings` kanalıyla modele gelir (gövdeye yazılmaz)
+GUARD_INPUT = "hisar_guard_input"
+
+
 @dataclass(frozen=True)
 class GuardSelection:
-    """Asistan çağrısının koruma seçimi (KS, ADR-104): profil kimliği (None → kurum varsayılanı) ve anlamsal denetim.
-    Model geçidine imzalı koruma belirteciyle (`x-hisar-guard-token`) gider; müşteri bunu üretemez."""
+    """Asistan çağrısının koruma seçimi (KS, ADR-104): profil kimliği (None → kurum varsayılanı), anlamsal denetim ve
+    girdi kipi (varsayılan `skip`; harness yeni girdinin ilk turunda `judge` yazar, KSD K2). Model geçidine imzalı
+    koruma belirteciyle (`x-hisar-guard-token`) gider; müşteri bunu üretemez."""
 
     profile: str | None = None
     semantic: bool = True
+    input: GuardInput = GuardInput.SKIP
 
     def claims(self) -> dict[str, str | bool]:
-        """Belirtecin ek iddiaları (guard-service `selection` okur): profilsizde yalnızca anlamsal anahtar."""
-        return {"semantic": self.semantic} | ({"profile": self.profile} if self.profile else {})
+        """Belirtecin ek iddiaları (guard-service `selection` okur): anlamsal anahtar ve girdi kipi; profil varsa o."""
+        return ({"semantic": self.semantic, "input": self.input.value}
+                | ({"profile": self.profile} if self.profile else {}))
 
 
 @dataclass(frozen=True)
