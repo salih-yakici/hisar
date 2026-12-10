@@ -2181,9 +2181,11 @@ Uygulama kuralları:
   ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
 - Araç çağrısı argümanı (KS): koruma kuralları araç çağrısı argümanını maskelemez; argümana yalnızca engel kuralları
   geçitte uygulanır. Engel kuralı eşleşirse akışsızda 400 `content_blocked`; akışta araç parçaları ham ve parça parça
-  gelir, engel akış sonunda `data: {"error": {"message": "Content blocked: <ETİKET>", "type": "None", "param": "None",
-  "code": "400"}}` çerçevesiyle gelir ve akış biter (`[DONE]` yok). Sınırlama (S2): akışlı + araçlı kullanımda engele
-  takılan argüman istemciye ulaşmış olur; istemci engeli `message` önekinden tanıyıp çağrıyı çalıştırmamalıdır.
+  gelir, engel akış sonunda `data: {"error": {"message": "Content blocked: <ETİKET> (<input|output>)", "type": "None",
+  "param": "None", "code": "400"}}` çerçevesiyle gelir ve akış biter (`[DONE]` yok). Ek engelin tarafıdır (`input`:
+  isteğin iletisi, `output`: modelin cevabı; araç argümanı engeli `output`); kelime engelinde etiket `word`. Sınırlama
+  (S2): akışlı + araçlı kullanımda engele takılan argüman istemciye ulaşmış olur; istemci engeli `message`'ın
+  `Content blocked` önekinden tanıyıp çağrıyı çalıştırmamalıdır (önek değişmez; ekin tamamına eşitlik aranmamalıdır).
 - Düz model geçişinde eski `functions` / `function_call` alanları `validation_error` 422 ile reddedilir: geçidin araç
   argümanı engelini atlatırdı (KS); yerine `tools` / `tool_choice` kullanın. Araç türü yalnızca `function`.
 - Düz model adının durumu (MY; ADR-026 eki, ADR-099 ek 1): aşağıdaki "Model adı kuralı".
@@ -2462,7 +2464,11 @@ Ayrıca portal-api hata kodları tablosundaki `tenant_not_active`, `agent_busy` 
 satırda, DZ4 adım 2).
 
 `content_blocked` hatası kural etiketini `details: [{field: "rule", issue: "TCKN"}]` ile taşır (katalog etiketi
-ya da kurumun kendi kalıbının adı; kelime listesinde yalnızca `"word"` — kelimenin kendisi asla). Hata gövdesindeki
+ya da kurumun kendi kalıbının adı; kelime listesinde yalnızca `"word"` — kelimenin kendisi asla). Engelin tarafı
+biliniyorsa `rule` satırından sonra `{field: "side", issue: "input" | "output"}` gelir (`input`: kullanıcının iletisi,
+`output`: asistanın cevabı ya da araç argümanı; KSD). Değer kümesi kapalıdır; `side` isteğe bağlıdır: taraf
+bilinmediğinde (eski biçimli koruma iletisi, LiteLLM içerik filtresi) satır yoktur, istemci yokluğu "bilinmiyor" diye
+okur. `message` değişmez. Aynı `details` akışın hata olayında da gelir. Hata gövdesindeki
 `request_id` kullanıcının gördüğü referans kodudur; portal-api kendi kimliğini `x-request-id` ile agent-service'e
 geçirir (agent-service 32 onaltılık biçimdeki gelen kimliği korur), iki servisin logu ve koşu özeti aynı kodu taşır.
 Asistan cevabında `metadata.steps[].error` başarısız adımın nedenidir (`unreachable` | `tool_error` | `timeout` |
@@ -2599,6 +2605,7 @@ kuralındadır (eşanlamlı dönüş yok).
 | SON sürümü | ses etiketi `cagri_merkezi` / `duyuru` / `anlatim` | `call_center` / `announcement` / `narration` | `GET /v1/audio/voices` `voices[].tags` | yanıtta hemen |
 | Q4 sürümü | `hisar-qwen3.8-27b` açık (geçide gider) | `model_disabled` 503 (beklemede, deneme süresince); yeni açık model `hisar-qwen4-35b-a3b` | agent-service `POST /v1/chat/completions` düz model adı (akışlı ve akışsız), portal sohbetinin düz model çağrısı; geçidin doğrudan uçları (`/v1/completions`: LiteLLM'in 401'i; `/v1/models` listesinde yok) | yanıtta hemen; eşanlamlı yok, eski ad yeni modeli göstermez (ADR-099 ek 1); istemci `hisar-qwen4-35b-a3b`'ye geçer |
 | 2026-12-09 | `functions` / `function_call` (eski OpenAI araç alanları) LiteLLM'e geçiyordu | 422 `validation_error`; yerine `tools` / `tool_choice` | `POST /v1/chat/completions` (düz model adı) | yok — güvenlik (ENGEL atlatılıyordu, KS); TL kararı `docs/denetim/2026-12-09-tl-karar-KS-functions.md` |
+| 2026-12-10 | `content_blocked` 400 `details`: yalnızca `{field: "rule"}`; düz model akış hatası çerçevesi `message`: `Content blocked: <ETİKET>` | `details`'e isteğe bağlı `{field: "side", issue: "input" \| "output"}` (`rule`'dan sonra; kod, durum ve `message` aynı); çerçeve `message`: `Content blocked: <ETİKET> (<input\|output>)` | agent-service (`POST /v1/chat/completions` akışlı ve akışsız, Agent Protocol, `POST /v1/runs`), `/v1/audio/*`, toplu analiz; çerçeve yalnızca `POST /v1/chat/completions` düz model adı, `stream: true` + araçlı | yanıtta hemen; ekleme türünde: `side` satırını bilmeyen istemci yok sayar; çerçeveyi `Content blocked` önekinden tanıyan istemci etkilenmez, `message`'ı tam metinle karşılaştıran istemci önek denetimine geçer |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı
