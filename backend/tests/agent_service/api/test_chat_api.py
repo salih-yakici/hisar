@@ -77,6 +77,8 @@ def _completion(key: str, request: httpx.Request) -> httpx.Response:
         return refused
     if "TR330006100519786457841326" in text:      # sağlama koruyucusu: 200 + sentetik cevap (ADR-025)
         return _synthetic_block(body)
+    if "taraf çıktı" in text:                      # KSD: cevap tarafı engeli, sentetik / akış biçiminde taraf ekiyle
+        return _synthetic_block(body, "Content blocked: TCKN (output)")
     if body["model"] not in ("strong", "medium"):
         return httpx.Response(400, json={"error": {"message": "Invalid model name"}})
     if body.get("stream"):
@@ -85,6 +87,8 @@ def _completion(key: str, request: httpx.Request) -> httpx.Response:
 
 
 def _refusal(text: str) -> httpx.Response | None:
+    if "taraf girdi" in text:                      # KSD: Koruma Servisi girdi engeli, taraf ekli ileti (adım 8)
+        return httpx.Response(400, json={"error": {"message": "Content blocked: TCKN (input)", "code": "400"}})
     if "10000000146" in text or "gizli proje" in text:          # koruma kuralı engeli (ADR-019)
         kind = {"pattern": "tckn"} if "10000000146" in text else {}
         return httpx.Response(400, json={"error": {"message": "Content blocked: x detected", "code": "400",
@@ -97,11 +101,11 @@ def _refusal(text: str) -> httpx.Response | None:
     return None
 
 
-def _synthetic_block(body: dict) -> httpx.Response:
+def _synthetic_block(body: dict, marker: str = "Content blocked: IBAN") -> httpx.Response:
     synthetic = {"choices": [{"index": 0, "finish_reason": "content_filter",
-                              "message": {"role": "assistant", "content": "Content blocked: IBAN"}}]}
+                              "message": {"role": "assistant", "content": marker}}]}
     if body.get("stream"):                   # LiteLLM'in gerçek biçimi: içerik ve bitiş ayrı olaylarda
-        events = [{"choices": [{"index": 0, "delta": {"role": "assistant", "content": "Content blocked: IBAN"},
+        events = [{"choices": [{"index": 0, "delta": {"role": "assistant", "content": marker},
                                 "finish_reason": None}]},
                   {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}]          # akışta "stop" (ölçüldü)
         body_bytes = b"".join(b"data: " + json.dumps(e).encode() + b"\n\n" for e in events) + b"data: [DONE]\n\n"
@@ -265,6 +269,23 @@ async def test_guardrail_block_is_content_blocked(client, stream, content, messa
     # ADR-031: kural etiketi yapılandırılmış alanda; kelime engelinde yalnızca "word" (kelimenin kendisi asla)
     rule = message.rsplit("(", 1)[1].rstrip(")") if "(" in message else "word"
     assert r.json()["error"]["details"] == [{"field": "rule", "issue": rule}]
+
+
+@pytest.mark.parametrize(("stream", "content", "side"), [
+    (False, "taraf girdi: TC kimlik numaram", "input"),        # LiteLLM 400 "Content blocked: TCKN (input)"
+    (True, "taraf girdi: TC kimlik numaram", "input"),         # akış başlamadan 400
+    (False, "taraf çıktı: bir soru", "output"),                # sentetik 200 + "Content blocked: TCKN (output)"
+    (True, "taraf çıktı: bir soru", "output")])                # akış biçiminde sentetik işaret
+async def test_guardrail_block_names_the_side_in_details(client, stream, content, side):
+    """KSD adım 8b (dış sözleşme): taraf ekli engel iletisi dış uçta `details`'e `side` olarak çıkar (rule'dan sonra);
+    `message` eksiz biçimle aynı, ham "Content blocked" ve ek yanıtta yok. Eksiz biçim: yukarıdaki test (side yok)."""
+    body = {"model": "strong", "messages": [{"role": "user", "content": content}], "stream": stream}
+    r = await client.post("/v1/chat/completions", json=body, headers={"Authorization": "Bearer sk-acme"})
+    assert r.status_code == 400
+    error = r.json()["error"]
+    assert error["code"] == "content_blocked" and error["message"] == "İleti kurumun koruma kuralına takıldı (TCKN)"
+    assert error["details"] == [{"field": "rule", "issue": "TCKN"}, {"field": "side", "issue": side}]
+    assert "Content blocked" not in r.text and "(input)" not in r.text and "(output)" not in r.text
 
 
 @pytest.mark.parametrize("content,expected", [("çok uzun belge", (400, "context_too_long")),
