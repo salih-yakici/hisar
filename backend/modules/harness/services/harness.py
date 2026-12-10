@@ -188,15 +188,15 @@ class HisarMiddleware(AgentMiddleware):
         seen = rounds
         limited = rounds >= self._max_turns
         tools = [] if limited else [t for t in request.tools if _tool_name(t) in allowed]
-        messages = list(request.messages)
         notes = [] if self._now is None else [HumanMessage(content=time_note(self._now()), id=f"{INJECTED_PREFIX}time")]
-        # Girdi kipi (KSD K2, ADR-104 ek 4): yeni girdinin ilk turunda bütün denemeler `judge`; araç turu `skip`
-        settings = request.model_settings if rounds else {**request.model_settings, GUARD_INPUT: GuardInput.JUDGE}
-        base = request.override(tools=tools, messages=_before_question(messages, notes), model_settings=settings)
+        messages = _before_question(list(request.messages), notes)
+        base = request.override(tools=tools, messages=messages)
+        if not rounds:            # girdi kipi (KSD K2, ADR-104 ek 4): yeni girdinin ilk turu, bütün denemeler `judge`
+            base = base.override(model_settings={**request.model_settings, GUARD_INPUT: GuardInput.JUDGE})
         attempt, hint = 0, None
-        while True:
+        while True:               # ipucu notun ardına, sorunun hemen önüne: […, not, ipucu, soru]
             req = base if hint is None else base.override(messages=_before_question(messages, [
-                *notes, HumanMessage(content=HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")]))
+                HumanMessage(content=HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")]))
             if fallback_used:
                 req = req.override(model=self._fallback)
             started = time.monotonic()

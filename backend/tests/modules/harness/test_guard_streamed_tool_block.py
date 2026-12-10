@@ -1,6 +1,6 @@
 """Akışlı cevapta araç argümanının engeli (KS adım 7, TL kararı madde 14; LiteLLM 1.103.4 denemesi
 `scratchpad/ks7b-exp`): geçit araç çağrısı parçalarını engel kararından önce ham iletir (`tool_only`), akış sonunda
-koruma servisinin ENGEL kararıyla `{"error": {"message": "Content blocked: <ETİKET>"}}` çerçevesi gelir; `finish_reason`
+koruma servisinin ENGEL kararıyla `{"error": {"message": "Content blocked: <ETİKET> (<input|output>)"}}` çerçevesi gelir; `finish_reason`
 ve `[DONE]` gelmez. Harness araç çağrısını yalnızca akış hatasız bitince verir: koşu `content_blocked` ile biter, araç
 çalışmaz, argüman kullanıcıya akmaz. Akış biçimi denemede ölçülen baytlardır."""
 import json

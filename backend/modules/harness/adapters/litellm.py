@@ -8,7 +8,6 @@ anlamsal denetim çağıranın koruma seçiminden (`CallerKey.guard`), imza kasa
 """
 import json
 import logging
-import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from http import HTTPStatus
 from typing import Any, NoReturn
@@ -18,7 +17,7 @@ import httpx
 
 from hisar_core.crypto import CryptoError
 from hisar_core.errors import AppError, Shared
-from hisar_core.gateway_errors import CONTEXT_HINT, block_error, raise_for_status, send
+from hisar_core.gateway_errors import CONTEXT_HINT, block_error, parse_block_message, raise_for_status, send
 from hisar_core.headers import GUARD_TOKEN_HEADER
 from hisar_core.json_values import as_array, as_object, is_object
 from modules.harness.domain.caller import CallerKey
@@ -88,19 +87,10 @@ def _raise_for_status(r: httpx.Response) -> None:
 # burada 400 content_blocked'a çeviririz — müşteri iki koruyucuda aynı hatayı görür. Ölçüldü (LiteLLM 1.103):
 # tek seferlik yanıtta `finish_reason: content_filter`, akışta "stop" (kaybolur) — akışta işaret, cevabın
 # TAMAMININ bu metin olmasıdır. Modele bu cümleyi aynen yazdıran kullanıcı yalnızca kendi oturumunda hata görür.
-# Koruma Servisi iletisinin isteğe bağlı taraf eki ("Content blocked: TCKN (input)", KSD) `block_error`'a geçer.
-# Kural `hisar_core.gateway_errors` ile aynı (etiket `[A-Za-z0-9_]{1,24}`, tam eşleşme): ekin içi bilinmiyorsa yine
-# engel, etiket kalır, taraf yok; ekten sonra serbest metin varsa işaret değil; kelime engelinin etiketi `word` gizli
-# kelime yerine (ADR-019) → `rule=word`, ileti etiketsiz (akışsız yolla aynı ayrıntı).
-_SYNTHETIC = re.compile(r"Content blocked: ([A-Za-z0-9_]{1,24})(?: \(([^()]*)\))?")
-_SIDES = frozenset({"input", "output"})
-_WORD = "word"
+# İşaret ve akış hata çerçevesi tek ayrıştırıcıyla okunur (`hisar_core.gateway_errors.parse_block_message`; isteğe
+# bağlı taraf eki, kelime engelinde etiketsiz `rule=word`, ADR-019): akışsız yolla aynı ayrıntı.
 # Engel: (etiket, taraf); kelime engelinde etiket boş, taraf ek yoksa ya da bilinmiyorsa None
 Block = tuple[str, str | None]
-
-
-def _block(m: re.Match[str]) -> Block:
-    return ("" if m.group(1) == _WORD else m.group(1)), m.group(2) if m.group(2) in _SIDES else None
 
 
 def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
@@ -108,8 +98,8 @@ def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
     if not choices or not is_object(first := choices[0]) or first.get("finish_reason") != "content_filter":
         return
     message = as_object(first.get("message") or first.get("delta"))
-    m = _SYNTHETIC.fullmatch(str(message.get("content") or ""))
-    raise block_error(*_block(m)) if m else block_error("")
+    block = parse_block_message(str(message.get("content") or ""))
+    raise block_error(*block) if block else block_error("")
 
 
 async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
@@ -157,10 +147,10 @@ def _scan(head: bytes, seen: int, *, marked: Block | None) -> tuple[bool, int, B
         content = str(delta.get("content") or "")
         finish = choice.get("finish_reason")
         if content:
-            m = None if marked else _SYNTHETIC.fullmatch(content)
-            if not m:
+            block = None if marked else parse_block_message(content)
+            if not block:
                 return True, seen, None, None                      # gerçek cevap: bekletme bitti
-            marked = _block(m)
+            marked = block
         if finish:
             return True, seen, marked, finish
     return False, seen, marked, finish
@@ -196,8 +186,8 @@ def _sse_data(line: bytes) -> Any:
 def _raise_stream_error(error: object) -> NoReturn:
     message = str((error or {}).get("message", "")) if is_object(error) else ""
     if message.startswith("Content blocked"):
-        m = _SYNTHETIC.fullmatch(message)          # biçime uymayan ileti (ör. içerik filtresi) etiketsiz
-        raise block_error(*_block(m)) if m else AppError.shared(Shared.CONTENT_BLOCKED)
+        block = parse_block_message(message)       # biçime uymayan ileti (ör. içerik filtresi) etiketsiz
+        raise block_error(*block) if block else AppError.shared(Shared.CONTENT_BLOCKED)
     if CONTEXT_HINT.search(message):
         raise AppError.shared(Shared.CONTEXT_TOO_LONG)
     raise AppError.shared(Shared.GATEWAY_UNAVAILABLE, "Model akışı yarıda kesildi")
@@ -225,8 +215,7 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict[str, Any]]
             delta = as_object(choice.get("delta"))
             content = str(delta.get("content") or "")
             if content:
-                m = _SYNTHETIC.fullmatch(content) if first else None
-                marked, first = (_block(m) if m else None), False
+                marked, first = (parse_block_message(content) if first else None), False
             if choice.get("finish_reason") and marked is not None:
                 raise block_error(*marked)
             if marked is not None:
