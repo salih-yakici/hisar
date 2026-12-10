@@ -1,15 +1,8 @@
 from dataclasses import dataclass, field, replace
-from enum import StrEnum
 from uuid import UUID
 
 from hisar_core.resource_access import Grants, Level, level
-
-
-class GuardInput(StrEnum):
-    """Girdi kipi iddiası (ADR-104 ek 4): bu çağrının son kullanıcı metni girdi anlamında yargılanır mı."""
-    JUDGE = "judge"          # yalnızca yeni girdinin ilk model turu (yeniden deneme ve yedek model dahil)
-    SKIP = "skip"            # araç turu, yönlendirme, özet ve diğer yardımcı çağrılar
-
+from modules.guard.contract import GUARD_INPUT_CLAIM, GuardInputMode
 
 # Çağrı başı girdi kipi: çerçevenin `ModelRequest.model_settings` kanalıyla modele gelir (gövdeye yazılmaz)
 GUARD_INPUT = "hisar_guard_input"
@@ -23,11 +16,12 @@ class GuardSelection:
 
     profile: str | None = None
     semantic: bool = True
-    input: GuardInput = GuardInput.SKIP
+    # judge: yalnızca yeni girdinin ilk model turu (yeniden deneme ve yedek dahil); skip: araç turu, yönlendirme, özet
+    input: GuardInputMode = GuardInputMode.SKIP
 
     def claims(self) -> dict[str, str | bool]:
         """Belirtecin ek iddiaları (guard-service `selection` okur): anlamsal anahtar ve girdi kipi; profil varsa o."""
-        return ({"semantic": self.semantic, "input": self.input.value}
+        return ({"semantic": self.semantic, GUARD_INPUT_CLAIM: self.input.value}
                 | ({"profile": self.profile} if self.profile else {}))
 
 

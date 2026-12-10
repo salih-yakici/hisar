@@ -14,10 +14,10 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from hisar_core.crypto import CryptoError
 from hisar_core.headers import GUARD_TOKEN_HEADER
 from hisar_core.job_token import JobTokens, JobTokenVerifier
-from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS
+from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS, GuardInputMode
 from modules.harness.adapters.litellm import LiteLLMGateway
 from modules.harness.domain import assistant as assistants
-from modules.harness.domain.caller import CallerKey, GuardInput, GuardSelection
+from modules.harness.domain.caller import CallerKey, GuardSelection
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.chat_service import ChatService
 from modules.studio.contract import Definition, Delegate, RetrievalMode
@@ -73,7 +73,7 @@ async def test_assistant_call_carries_a_verifiable_guard_token():
     verified = _verifier().verify_claims(seen[0].headers[GUARD_TOKEN_HEADER], SIGNER)
     assert verified == (CALLER.tenant_id, {"profile": PROFILE, "semantic": False, "input": "skip"})
     seen.clear()                                    # KSD K2: girdi kipi imzalı iddia (judge yalnızca seçimden)
-    await _gateway(seen).complete(replace(caller, guard=replace(caller.guard, input=GuardInput.JUDGE)),
+    await _gateway(seen).complete(replace(caller, guard=replace(caller.guard, input=GuardInputMode.JUDGE)),
                                   {"model": "m", "messages": []})
     claims = _verifier().verify_claims(seen[0].headers[GUARD_TOKEN_HEADER], SIGNER)[1]
     assert claims["input"] == "judge" and "hisar_guard_input" not in seen[0].content.decode()
@@ -129,7 +129,7 @@ class _Recording(ScriptedModel):
         return await super().stream_chat(caller, body)
 
 
-JUDGE = GuardInput.JUDGE
+JUDGE = GuardInputMode.JUDGE
 
 
 def _definition(**kw) -> Definition:

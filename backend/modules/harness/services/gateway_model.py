@@ -33,7 +33,8 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import ConfigDict
 
 from hisar_core.json_values import is_object
-from modules.harness.domain.caller import GUARD_INPUT, CallerKey, GuardInput
+from modules.guard.contract import GuardInputMode
+from modules.harness.domain.caller import GUARD_INPUT, CallerKey
 from modules.harness.domain.streaming import ChunkAccumulator
 from modules.harness.ports import ModelGateway
 
@@ -93,7 +94,7 @@ class GatewayChatModel(BaseChatModel):
         mode = settings.get(GUARD_INPUT)
         if self.caller.guard is None or mode is None:
             return self.caller
-        return replace(self.caller, guard=replace(self.caller.guard, input=GuardInput(mode)))
+        return replace(self.caller, guard=replace(self.caller.guard, input=GuardInputMode(mode)))
 
     def _generate(self, *args: Any, **kwargs: Any) -> ChatResult:  # pragma: no cover - yalnızca async
         raise NotImplementedError("GatewayChatModel yalnızca async çalışır")

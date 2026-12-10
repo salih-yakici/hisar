@@ -41,7 +41,8 @@ from pydantic import BaseModel
 
 from hisar_core.errors import AppError, Shared
 from hisar_core.json_values import as_object, is_object
-from modules.harness.domain.caller import GUARD_INPUT, GuardInput
+from modules.guard.contract import GuardInputMode
+from modules.harness.domain.caller import GUARD_INPUT
 from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE
 from modules.harness.domain.prompt import time_note
 from modules.harness.services.answer_checks import (
@@ -192,7 +193,7 @@ class HisarMiddleware(AgentMiddleware):
         messages = _before_question(list(request.messages), notes)
         base = request.override(tools=tools, messages=messages)
         if not rounds:            # girdi kipi (KSD K2, ADR-104 ek 4): yeni girdinin ilk turu, bütün denemeler `judge`
-            base = base.override(model_settings={**request.model_settings, GUARD_INPUT: GuardInput.JUDGE})
+            base = base.override(model_settings={**request.model_settings, GUARD_INPUT: GuardInputMode.JUDGE})
         attempt, hint = 0, None
         while True:               # ipucu notun ardına, sorunun hemen önüne: […, not, ipucu, soru]
             req = base if hint is None else base.override(messages=_before_question(messages, [

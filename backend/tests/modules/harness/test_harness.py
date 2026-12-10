@@ -8,7 +8,8 @@ import uuid
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from modules.harness.domain.caller import CallerKey, GuardInput, GuardSelection
+from modules.guard.contract import GuardInputMode
+from modules.harness.domain.caller import CallerKey, GuardSelection
 from modules.harness.services.gateway_model import GatewayChatModel, from_openai, to_langchain, to_openai
 from modules.harness.services.harness import HisarMiddleware, build_agent, hisar_tool
 
@@ -255,7 +256,7 @@ async def test_recursion_limit_covers_a_long_run_with_per_tool_limits():
 
 
 GUARDED = CallerKey(key="sk-acme", tenant_id=CALLER.tenant_id, alias="acme", guard=GuardSelection())
-JUDGE, SKIP = GuardSelection(input=GuardInput.JUDGE), GuardSelection()
+JUDGE, SKIP = GuardSelection(input=GuardInputMode.JUDGE), GuardSelection()
 
 
 async def test_first_round_judges_input_in_every_attempt_and_tool_round_skips():

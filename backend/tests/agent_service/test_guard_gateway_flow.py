@@ -21,7 +21,7 @@ from langchain_core.messages import HumanMessage
 from apps.guard_service.api.gateway import GATEWAY_PATH
 from hisar_core.errors import AppError
 from hisar_core.headers import GUARD_TOKEN_HEADER
-from modules.guard.contract import Category, CustomRule, EntityRule, Mode, RuleAction, Rules, Side
+from modules.guard.contract import GUARD_INPUT_CLAIM, Category, CustomRule, EntityRule, Mode, RuleAction, Rules, Side
 from modules.guard.domain.engine import Judgement
 from modules.guard.domain.messages import row_texts
 from modules.harness.adapters.litellm import LiteLLMGateway
@@ -59,7 +59,7 @@ class FakeLiteLLM:
         claims = verifier().verify_claims(token, "guard-agent")[1] if token else {}
         rows = [m for m in body["messages"] if m["role"] != "system"]
         texts = [t for row in rows for t in row_texts(row)]
-        self.requests.append((str(body["messages"][-1].get("content") or ""), claims.get("input")))
+        self.requests.append((str(body["messages"][-1].get("content") or ""), claims.get(GUARD_INPUT_CLAIM)))
         for stage in ("rules", "semantic"):
             verdict = await self._guard(litellm_body("request", texts, rows=rows, token=token, stage=stage))
             if verdict["action"] == "BLOCKED":
