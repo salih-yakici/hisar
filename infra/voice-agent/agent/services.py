@@ -112,6 +112,14 @@ def _ms(start: float) -> float:
     return (time.perf_counter() - start) * 1000
 
 
+UNAVAILABLE = "Şu an cevap veremiyorum, lütfen biraz sonra tekrar deneyin."
+
+
+def _spoken(exc: HisarError) -> str:
+    """Hatada okunan cümle: kurumun ret metni işaretliyse o aynen (KYR), aksi hâlde genel cümle."""
+    return exc.message if exc.code == "content_blocked" and exc.tenant and exc.message else UNAVAILABLE
+
+
 class HisarSTT(SegmentedSTTService):
     def __init__(self, client: HisarClient, stats: CallStats, language: str | None = "tr", **kwargs) -> None:
         # Model ve dil voice-service'te (rol + kurum sözlüğü); Pipecat'in çalışırken değişen ayarları yok → None
@@ -230,7 +238,7 @@ sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
             if self._on_error:
                 self._on_error(exc.code)
             await self._run({"event": "failed", "code": exc.code})
-            await self.push_frame(LLMTextFrame("Şu an cevap veremiyorum, lütfen biraz sonra tekrar deneyin."))
+            await self.push_frame(LLMTextFrame(_spoken(exc)))
         finally:
             self.busy = False
             for task in (late, tool):
