@@ -21,7 +21,9 @@ router_settings:
 # Koruma Servisi (KS, ADR-104): iki ortak koruyucu, her istekte (default_on: kurum kapatamaz; korumadan çıkış
 # `opted_out_global_guardrails` yalnızca guard-service'in yargıç anahtarında, 9a). Kural, maske ve anlam kararı
 # guard-service'te (Generic Guardrail API, `POST /beta/litellm_basic_guardrail_api`, `x-api-key`); profil yalnızca
-# harness'ın imzalı koruma belirtecinden (`x-hisar-guard-token`, yalnızca bu başlık iletilir). K3: servis düşerse
+# harness'ın imzalı koruma belirtecinden (`hisar-guard-token`; yalnızca `extra_headers`'taki başlıklar iletilir). Ad
+# `x-` öneksiz: LiteLLM `x-` başlıklarını izleme üst verisine (`requester_custom_headers`, Langfuse) kopyalar
+# (ADR-104 Ek 5). `x-hisar-guard-token` geçiş adıdır, dağıtımdan sonra ayrı işle kalkar. K3: servis düşerse
 # istek geçer (`fail_open` → GuardServiceUnreachable). Akışta her parça denetlenir; maske bitmemiş cümlede bekletilir
 # (servisin `stream_holdback_chars`'ı). Ayrıntı: docs/05 › Koruma Servisi geçit akışı.
 guardrails:
@@ -32,7 +34,7 @@ guardrails:
       default_on: true
       api_base: http://guard-service:8500
       api_key: os.environ/GUARD_GATEWAY_SECRET
-      extra_headers: [x-hisar-guard-token]
+      extra_headers: [hisar-guard-token, x-hisar-guard-token]   # yeni ad, geçiş adı (ADR-104 Ek 5)
       skip_system_message_in_guardrail: true
       streaming_transform_mode: incremental_diff
       streaming_sampling_rate: 1
@@ -45,7 +47,7 @@ guardrails:
       default_on: true
       api_base: http://guard-service:8500
       api_key: os.environ/GUARD_GATEWAY_SECRET
-      extra_headers: [x-hisar-guard-token]
+      extra_headers: [hisar-guard-token, x-hisar-guard-token]   # yeni ad, geçiş adı (ADR-104 Ek 5)
       skip_system_message_in_guardrail: true
       additional_provider_specific_params: {stage: semantic}
       unreachable_fallback: fail_open
