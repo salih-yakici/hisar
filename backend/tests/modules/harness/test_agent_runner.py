@@ -1747,7 +1747,7 @@ async def test_effective_summary_threshold_is_capped_by_history_window():
 
     from modules.harness.services.context_summary import summary_layer
     model = FakeListChatModel(responses=[])
-    layer, threshold = await summary_layer(model, Limits(), None, 10000, 4000, keep_pct=None)
+    layer, threshold, _ = await summary_layer(model, Limits(), None, 10000, 4000, keep_pct=None)
     assert layer is not None and threshold == 4000                              # min(10000 × %70, 4000)
     assert (await summary_layer(model, Limits(), None, 10000, 12000, keep_pct=None))[1] == 7000
     assert (await summary_layer(model, Limits(), None, 10000, None, keep_pct=None))[1] == 7000
@@ -1783,7 +1783,7 @@ async def test_summary_leaves_state_below_threshold_and_is_not_retriggered():
     gw = Reporting(*[tool_call("ara", {"q": str(i)}, cid=f"c{i}") for i in range(8)], answer("Bitti."))
     model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
     room, used = 20000, []
-    summary, threshold = await summary_layer(model, Limits(), None, room, None, keep_pct=None)
+    summary, threshold, _ = await summary_layer(model, Limits(), None, room, None, keep_pct=None)
     assert threshold == 14000 and summary is not None and summary.keep == ("tokens", 5600)   # 14000 × %40
     tool = StructuredTool.from_function(coroutine=ara, name="ara", description="Arama aracı; sorguyla arar ve döner.")
     agent = build_agent(model, [tool], "S", [HisarMiddleware(allowed=["ara"], max_turns=10, on_response=lambda m: None),
@@ -1830,6 +1830,61 @@ async def test_assistant_keep_pct_overrides_tenant_and_is_capped():
     layers = [next(x for x in b if type(x).__name__ == "SummarizationMiddleware") for b in built]
     assert [x.keep for x in layers] == [("tokens", int(x.trigger[1]) * pct // 100)
                                         for x, pct in zip(layers, (25, 40), strict=True)]
+
+
+async def test_prefetched_turn_raises_keep_above_the_base_only():
+    """KSD2 K1: ön aramalı turun boyu (`turn_tokens`) tabanın üstündeyse çerçevenin kalan kısmı o kadar, altındaysa
+    taban; dönüşün üçüncü değeri her durumda taban (toplu temizlemenin hedefi, BGD)."""
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+
+    from modules.harness.services.context_summary import summary_layer
+    fake = FakeListChatModel(responses=[])
+    layer, threshold, base = await summary_layer(fake, Limits(), None, 10000, None, keep_pct=None)
+    assert (threshold, base, layer.keep) == (7000, 2800, ("tokens", 2800))      # ön aramasız: taban (7000 × %40)
+    layer, _, base = await summary_layer(fake, Limits(), None, 10000, None, keep_pct=None, turn_tokens=4500)
+    assert (base, layer.keep) == (2800, ("tokens", 4500))                       # tur tabandan büyük: tur korunur
+    layer, _, base = await summary_layer(fake, Limits(), None, 10000, None, keep_pct=None, turn_tokens=900)
+    assert (base, layer.keep) == (2800, ("tokens", 2800))                       # tur küçük: taban
+
+
+class BigSearch(Search):
+    """Ön aramanın büyük sonucu (~2000 token): özetin kalan kısmı tabanından büyük."""
+
+    async def search(self, collection_ids, query, top_k, caller_key, org_token=None):
+        self.calls.append((caller_key, collection_ids, query, top_k))
+        return [SearchHit("Yıllık izin on dört gündür. " * 220, DOC, "izin.md", ("Madde 2",), 3, 3, 0.03)]
+
+
+async def test_prefetched_question_is_kept_out_of_the_summary(monkeypatch):
+    """KSD2 K1 (B2): ön aramalı (`always`) turda özetin kalan kısmı en az bu turun sorusu + ön arama çağrısı + sonucu;
+    uzun geçmiş ilk model çağrısından önce özetlense de soru özete girmez, ana model soruyu aynen görür ve ilk tur
+    girdiyi yargılatır (`judge`). Çerçevenin kendi `keep` ayarı (taban burada 58 token, ön arama turu ~2150)."""
+    from modules.guard.contract import GuardInputMode
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", _mode(RetrievalMode.ALWAYS))
+    question, found = "Yıllık izin kaç gün?", "Yıllık izin on dört gündür [1]."
+
+    class Summarizing(ScriptedModel):
+        summarized, guards = "", []
+
+        async def complete(self, caller, body):
+            if "Özetlenecek iletiler" in json.dumps(body["messages"], ensure_ascii=False):
+                self.summarized += json.dumps(body["messages"], ensure_ascii=False)
+                return {"choices": [{"message": answer("## ÖZET\nEski konuşma.")}], "usage": {}}
+            self.guards.append(caller.guard)
+            return await super().complete(caller, body)
+    history = [{"role": r, "content": f"eski {i} " + "x" * 300} for i in range(6) for r in ("user", "assistant")]
+    model, search = Summarizing(answer(found)), BigSearch()
+    limits = Limits(context_summary_trigger_pct=10, context_summary_keep_pct=10, context_summary_tokens=300)
+    out = await runner(model, limits=limits, search=search).handle(
+        CALLER, body(messages=[*history, {"role": "user", "content": question}]))
+    assert search.calls and search.calls[0][2] == question                     # ön arama koştu
+    assert "eski 0" in model.summarized and question not in model.summarized   # özet çıktı, soru özette yok
+    main = model.calls[-1][1]["messages"]
+    assert [m["content"] for m in main if m["role"] == "user"][-1] == question
+    assert main[-2]["tool_calls"][0]["id"].startswith("prefetch-") and main[-1]["role"] == "tool"
+    assert "Yıllık izin on dört gündür. " * 220 in main[-1]["content"]          # sonuç aynen
+    assert [g.input for g in model.guards] == [GuardInputMode.JUDGE]
+    assert out.body["choices"][0]["message"]["content"] == found
 
 
 async def test_sub_assistants_routing_call_never_reaches_the_parents_stream():

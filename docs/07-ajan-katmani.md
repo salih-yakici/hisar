@@ -227,7 +227,12 @@ kalır, öncesi Türkçe özet istemiyle özetlenir (çerçevenin `keep=("tokens
 kayıpsız temizleme çalışır (yukarıda); özet ancak ondan sonra hâlâ eşiğin üstündeyse:
 - N = eşik × yüzde, en çok `eşik − context_summary_tokens`, en az 1; özet ile kalan kısım birlikte eşiğin altında
   kalır, özet bir sonraki çağrıda yeniden tetiklenmez (eski "son 8 ileti" kuralında kalan kısım eşiği aşıyor, özet
-  her çağrıda yeniden tetikleniyordu);
+  her çağrıda yeniden tetikleniyordu). İstisna ön aramalı tur;
+- ön aramalı turda (`always`, `routed` evet) kalan kısım en az bu turun sorusu + ön arama çağrısı + sonucu kadardır
+  (N = max(taban, tur), koşu başına; KSD2 K1): soru özete girmez, model soruyu aynen görür, girdi koruması özeti değil
+  soruyu yargılar. Ön arama sonucu tek başına büyükse o koşuda özet ile kalan kısım eşiğin üstünde kalabilir (bağlam
+  taşmaz; bütçe kesmesi geçerli). Kayıpsız temizlemenin hedefi taban N'dir. Sonraki araç turlarında kesim sorunun
+  ötesine geçebilir (çerçevenin olağan davranışı; o turlarda girdi yargılanmaz);
 - asistan tanımında `context_keep_pct` varsa kurumun `context_summary_keep_pct`'sinin yerine geçer (aynı 10–60
   aralığı); boşsa kurumun değeri (BGD K2);
 - araç çağrısı / sonucu çifti bölünmez: kesim bir araç sonucuna düşerse çağrısının iletisine geri gider, son araç turu

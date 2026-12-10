@@ -32,7 +32,7 @@ from modules.harness.services.harness import HisarMiddleware, build_agent, hisar
 from modules.studio.contract import Definition, RetrievalMode
 from tests.contracts.guard.fakes import FakeJudge
 from tests.modules.guard.gateway_support import SECRET, World, guard_tokens, litellm_body, verifier, world
-from tests.modules.harness.test_agent_runner import COL, Limits, Search, Store, answer, runner
+from tests.modules.harness.test_agent_runner import COL, BigSearch, Limits, Search, Store, answer, runner
 
 NOW = datetime(2026, 12, 10, 9, 30, tzinfo=UTC)
 RULES = Rules(input={Category.PROMPT_ATTACK: RuleAction.BLOCK}, entities={"tckn": EntityRule(True, "BLOCK")},
@@ -198,6 +198,22 @@ async def test_prefetched_question_is_judged_once_and_the_summary_call_is_not():
     summary, main = proxy.requests
     assert "Özetlenecek iletiler" in summary[0] and summary[1] == "skip"
     assert main[1] == "judge" and main[0] != QUESTION                            # istek ön arama sonucuyla biter
+
+
+async def test_large_prefetch_still_sends_exactly_the_question_to_the_input_judge():
+    """(f) KSD2 K1 (B2): ön arama sonucu özetin kalan kısmı tabanından büyük (taban eşiğin %10'u); özet yine ilk model
+    çağrısından önce çıkar ama soru özete girmez: girdi yargıcına `judge` ile giden metin tam olarak soru."""
+    w = await _world()
+    history = [{"role": r, "content": f"eski {i} " + "x" * 600} for i in range(8) for r in ("user", "assistant")]
+    proxy = FakeLiteLLM(w, answer("## AMAÇ\nİzin. ## ÖZET\nEski konuşma."), answer("Yıllık izin on dört gündür [1]."))
+    caller = CallerKey("sk-acme", w.acme, "acme", team_id="team-acme", user_groups=("ik",))
+    limits = Limits(context_summary_trigger_pct=10, context_summary_keep_pct=10, context_summary_tokens=300)
+    out = await runner(_gateway(proxy), limits=limits, search=BigSearch(), store=Store(ALWAYS)).handle(
+        caller, {"model": "assistant:ik", "messages": [*history, {"role": "user", "content": QUESTION}]})
+    assert out.body["choices"][0]["message"]["content"] == "Yıllık izin on dört gündür [1]."
+    summary, main = proxy.requests
+    assert "Özetlenecek iletiler" in summary[0] and QUESTION not in summary[0] and summary[1] == "skip"
+    assert main[1] == "judge" and _judged(w) == [QUESTION]
 
 
 async def test_streamed_word_block_names_the_rule_and_the_output_side():

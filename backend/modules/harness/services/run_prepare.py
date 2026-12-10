@@ -158,6 +158,7 @@ class RunPreparation:
                                               str(r.ctx.run_id) if r.ctx.run_id else None)
         r.result.steps[-1] = seal_step(r.result.steps[-1], sealed=assistant.sealed, hide_tools=assistant.hide_tools)
         r.prefetched = True                  # kaynak koruması ön kontrolü (AKK) bu adımı modelin aramasından ayırır
+        r.turn_tokens = TOKEN_COUNTER(messages[-3:])     # soru + çağrı + sonuç özetten korunur (KSD2 K1)
         if sink is not None:
             last = r.result.steps[-1]
             await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments})
