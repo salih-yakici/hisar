@@ -57,7 +57,9 @@ talimatı + biçim skill'leri) → `# Skill'ler` (görev skill'lerinin dizini, A
 önümüzdeki 7 gün, kanal, bağlı sistemler ve bağlantı bilgileri, onaylı yazma araçları, kanal kısıtı, ulaşılamayan
 sistem). Ortam en sonda (BG): istekten isteğe değişir; asistan başına sabit Skill dizini önünde, önek önbelleğinde
 ortak kalır. Kodda dağınık platform metni yok.
-Saat ayrı: her model çağrısının sonuna geçici sistem notu, duruma yazılmaz; önek önbelleği bozulmaz.
+Saat ayrı: her model çağrısında (araç turu dahil) son kullanıcı iletisinin hemen önüne geçici sistem notu (yeniden
+denemede düzeltme ipucu da notun ardına, sorudan önce; KSD), duruma yazılmaz; sistem talimatının önek önbelleği
+bozulmaz. Koruma "son kullanıcı iletisi" olarak notu değil soruyu yargılar.
 
 **Araç sonucu sözleşmesi (H1, docs/19 §3.3).** Her araç sonucu modele etiketle gider: `[sonuç: N kayıt]`,
 `[sonuç: boş]`, `[hata]` (`domain/tool_result.py`); boş tespiti temkinli (JSON'da bilinen liste alanı — issues,

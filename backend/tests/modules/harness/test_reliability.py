@@ -293,7 +293,8 @@ async def test_write_claim_without_card_is_retried_then_tool_is_called():
     out = await write_runner(model, log).handle(PORTAL, ask())
     assert out.body["metadata"]["pending_action"]["tool"] == "createJiraIssue"
     assert any(e.get("reason") == "fabricated_write" for e in log.records[-1][1].timeline)
-    assert HINTS["fabricated_write"] in model.calls[1][1]["messages"][-1]["content"]
+    retried = model.calls[1][1]["messages"]                  # ipucu sorunun hemen önünde (KSD A)
+    assert HINTS["fabricated_write"] in retried[-2]["content"] and retried[-1]["role"] == "user"
 
 
 async def test_write_claim_is_replaced_when_retries_run_out():

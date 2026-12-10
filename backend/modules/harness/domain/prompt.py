@@ -101,8 +101,8 @@ def local_clock(now: Callable[[], datetime], timezone: str) -> Callable[[], date
 
 
 def time_note(now: datetime) -> str:
-    """Her model çağrısının sonuna eklenen saat. Sistem talimatında değil: dakikada bir değişip önek önbelleğini
-    bozardı."""
+    """Her model çağrısında son kullanıcı iletisinin hemen önüne eklenen saat (KSD A). Sistem talimatında değil:
+    dakikada bir değişip önek önbelleğini bozardı."""
     return (f"[Sistem notu, kullanıcı yazmadı; bu nottan söz etme.] Şu an: {now.day} {_MONTHS[now.month - 1]} "
             f"{now.year} {_DAYS[now.weekday()]}, {now:%H:%M}.")
 

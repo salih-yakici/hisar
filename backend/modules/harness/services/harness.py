@@ -141,6 +141,16 @@ TRANSIENT = frozenset({"gateway_unavailable", "model_timeout"})
 Layer = AgentMiddleware[Any, Any, Any]
 
 
+def _before_question(messages: list[AnyMessage], notes: list[HumanMessage]) -> list[AnyMessage]:
+    """Saat notu ve yeniden deneme ipucu son `HumanMessage`'ın hemen önüne (KSD A; ekler gibi "son sorudan önce");
+    istekte kullanıcı iletisi yoksa başa. Araç turunda da: `[…, not, (ipucu), soru, assistant(araç), tool]`. Koruma
+    "son kullanıcı iletisi" olarak notu değil soruyu yargılar; aynı turun araç çağrıları önek önbelleğini paylaşır."""
+    if not notes:
+        return messages
+    at = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage)), 0)
+    return [*messages[:at], *notes, *messages[at:]]
+
+
 class HisarMiddleware(AgentMiddleware):
     state_schema = HisarState
 
@@ -152,8 +162,8 @@ class HisarMiddleware(AgentMiddleware):
         """`retries`: kullanılamaz cevapta aynı turun yeniden istenme sayısı; `fallback`: yedek model (yoksa
         denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek); `proposed`: bu
         koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil); `now`: verilirse her model
-        çağrısına saat notu eklenir, duruma yazılmaz; `write_tools`: koşunun yazma araçları — boşsa yazma yolu yok,
-        onay ve yazma iddiası denetlenmez (YI)."""
+        çağrısına saat notu eklenir (son kullanıcı iletisinin hemen önüne, `_before_question`), duruma yazılmaz;
+        `write_tools`: koşunun yazma araçları — boşsa yazma yolu yok, onay ve yazma iddiası denetlenmez (YI)."""
         super().__init__()
         self._allowed, self._max_turns = frozenset(allowed), max_turns
         self._on_response = on_response
@@ -176,13 +186,12 @@ class HisarMiddleware(AgentMiddleware):
         limited = rounds >= self._max_turns
         tools = [] if limited else [t for t in request.tools if _tool_name(t) in allowed]
         messages = list(request.messages)
-        if self._now is not None:
-            messages.append(HumanMessage(content=time_note(self._now()), id=f"{INJECTED_PREFIX}time"))
-        base = request.override(tools=tools, messages=messages)
+        notes = [] if self._now is None else [HumanMessage(content=time_note(self._now()), id=f"{INJECTED_PREFIX}time")]
+        base = request.override(tools=tools, messages=_before_question(messages, notes))
         attempt, hint = 0, None
         while True:
-            req = base if hint is None else base.override(
-                messages=[*messages, HumanMessage(content=HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")])
+            req = base if hint is None else base.override(messages=_before_question(messages, [
+                *notes, HumanMessage(content=HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")]))
             if fallback_used:
                 req = req.override(model=self._fallback)
             started = time.monotonic()
