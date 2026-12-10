@@ -14,7 +14,8 @@
   loglanır); boş alan hiç gitmez (modelin önerisi). **Yedek modelde gönderilmez:** yedek başka model olabilir,
   kendi önerisiyle çalışır. Özet katmanı aynı modeli kullanır; arama kipi ön kararı (`temperature 0`) kullanmaz.
   **Koruma belirteci (KS, ADR-104):** asistan çalıştırmasının her model çağrısı (özet, yedek, arama kipi ön kararı
-  dahil) imzalı `x-hisar-guard-token` taşır: iddialar kurum, asistanın kendi tanımındaki `guard_profile` ve
+  dahil) imzalı `hisar-guard-token` başlığını taşır (ADR-104 Ek 5: `x-` öneksiz, çünkü LiteLLM `x-` başlıklarını
+  izleme üst verisine kopyalıyordu; geçişte guard-service eski `x-hisar-guard-token` adını da okur): iddialar kurum, asistanın kendi tanımındaki `guard_profile` ve
   `semantic_guard` (taslak ve alt asistan kendi tanımından), `aud = guard-service`, imza kasada (agent-service
   `guard-agent`, runs-worker `guard-runs`; `CallerKey.guard` → `LiteLLMGateway`). Asistansız düz model çağrısında
   belirteç yok (geçit kurum varsayılanını uygular); kasa imzalayamazsa çağrı belirteçsiz sürer (K3, uyarı logu).
@@ -42,7 +43,7 @@
   özeti. `services/engine.py` — motor: aşama sırası; hazırlık (araç seçimi, katmanlı talimat, bağlam bütçesi, ön
   arama) `run_prepare.py`, harness grafiği ve çalıştırma (akışta `stream_mode=["messages","values","custom"]`)
   `run_graph.py`, kesintili çalıştırma ve bitiş (sonuç) `run_resume.py`. Asistan çözme `assistant_resolver.py`, araç
-  kurulumu `tool_setup.py`, alt asistan ve `search_tools` `harness_tools.py`, araç katmanları `tool_middleware.py`, cevabın son
+  kurulumu `tool_setup.py`, alt asistan, `search_tools`, `read_tool_result` ve `current_time` `harness_tools.py`, araç katmanları `tool_middleware.py`, cevabın son
   hâli `run_result.py`. Bütün kanallar ve alt asistan aynı motordan geçer (Ç4).
 - **Koşu ve kalıcılık (H20, ADR-059):** tek koşu tablosu `runs`; arka plan koşusu DBOS'ta (`harness.runs`,
   runs-worker), düşerse grafik checkpointer'dan sürer (birikimler `ToolMessage.artifact`'ta). Agent Protocol
@@ -57,9 +58,22 @@ talimatı + biçim skill'leri) → `# Skill'ler` (görev skill'lerinin dizini, A
 önümüzdeki 7 gün, kanal, bağlı sistemler ve bağlantı bilgileri, onaylı yazma araçları, kanal kısıtı, ulaşılamayan
 sistem). Ortam en sonda (BG): istekten isteğe değişir; asistan başına sabit Skill dizini önünde, önek önbelleğinde
 ortak kalır. Kodda dağınık platform metni yok.
-Saat ayrı: her model çağrısında (araç turu dahil) son kullanıcı iletisinin hemen önüne geçici sistem notu (yeniden
-denemede düzeltme ipucu da notun ardına, sorudan önce; KSD), duruma yazılmaz; sistem talimatının önek önbelleği
-bozulmaz. Koruma "son kullanıcı iletisi" olarak notu değil soruyu yargılar.
+Saat talimatta ve gizli notta değil, araçla (KSD2 K4, aşağıda "Saat aracı"): eskiden her model çağrısında sorunun
+önüne konan `[Sistem notu …] Şu an: …` iletisi kalktı; model bu etiketi kullanıcıya aktarabiliyordu ve saat çoğu
+soruda gereksizdi. Tarih ve hafta günü `# Ortam`'da kalır. Yeniden denemede düzeltme ipucu yine son kullanıcı
+iletisinin hemen önüne konur (KSD), duruma yazılmaz; koruma "son kullanıcı iletisi" olarak ipucunu değil soruyu
+yargılar.
+
+**Saat aracı (KSD2 K4).** `current_time` her asistan çalıştırmasında (kök, alt asistan, alt görev, görev, ses, gömülü
+pencere) modele gider: araçsız asistanda da tek araç olarak; okuma aracı koşulu (`read_tool_result` yalnızca başka
+araç varsa) ondan önce değerlendirilir. Argümansızdır, sonucu kurumun saatiyle (`RunState.now`, kurumun dilimi)
+`Şu an: <gün> <ay> <yıl> <hafta günü>, <SS:DD> (<dilim>).` (`prompt.clock_text`). Açıklaması modele yalnızca saat ya
+da dakika gerektiğinde çağırmasını söyler; tarih ve hafta günü `# Ortam`'da. Salt okunur, onay istemez, adımını
+kendisi yazar (`current_time`, argümansız; portal etiketi "Saate baktı"), bekleme cümlesi yoktur (`wait._SKIP`).
+Araç başına sınıra ve tur sınırına bugünkü gibi sayılır. Kaynak koruması listesine (`GROUNDED_WITHOUT_SOURCES`)
+girmez: arama boş dönüp saate de bakılan turda sabit "bulunamadı" kalır; aramasız turda koruma zaten uygulanmaz.
+Ölçüm ajanında (`agent_service/dependencies.py`) yoktur. Gerçek motorlu değerlendirmelerde araç listesi ve adım
+sayıları bu değişiklikten önceki raporlarla birebir karşılaştırılamaz.
 
 **Araç sonucu sözleşmesi (H1, docs/19 §3.3).** Her araç sonucu modele etiketle gider: `[sonuç: N kayıt]`,
 `[sonuç: boş]`, `[hata]` (`domain/tool_result.py`); boş tespiti temkinli (JSON'da bilinen liste alanı — issues,
@@ -227,7 +241,12 @@ kalır, öncesi Türkçe özet istemiyle özetlenir (çerçevenin `keep=("tokens
 kayıpsız temizleme çalışır (yukarıda); özet ancak ondan sonra hâlâ eşiğin üstündeyse:
 - N = eşik × yüzde, en çok `eşik − context_summary_tokens`, en az 1; özet ile kalan kısım birlikte eşiğin altında
   kalır, özet bir sonraki çağrıda yeniden tetiklenmez (eski "son 8 ileti" kuralında kalan kısım eşiği aşıyor, özet
-  her çağrıda yeniden tetikleniyordu);
+  her çağrıda yeniden tetikleniyordu). İstisna ön aramalı tur;
+- ön aramalı turda (`always`, `routed` evet) kalan kısım en az bu turun sorusu + ön arama çağrısı + sonucu kadardır
+  (N = max(taban, tur), koşu başına; KSD2 K1): soru özete girmez, model soruyu aynen görür, girdi koruması özeti değil
+  soruyu yargılar. Ön arama sonucu tek başına büyükse o koşuda özet ile kalan kısım eşiğin üstünde kalabilir (bağlam
+  taşmaz; bütçe kesmesi geçerli). Kayıpsız temizlemenin hedefi taban N'dir. Sonraki araç turlarında kesim sorunun
+  ötesine geçebilir (çerçevenin olağan davranışı; o turlarda girdi yargılanmaz);
 - asistan tanımında `context_keep_pct` varsa kurumun `context_summary_keep_pct`'sinin yerine geçer (aynı 10–60
   aralığı); boşsa kurumun değeri (BGD K2);
 - araç çağrısı / sonucu çifti bölünmez: kesim bir araç sonucuna düşerse çağrısının iletisine geri gider, son araç turu

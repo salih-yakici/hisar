@@ -6,7 +6,7 @@ kurumun ayarı görünmez.
 
 Kullanıcı tarafı — modüllerin dayandığı davranış:
 - harness: görev cron'u ve günlük görev kotası kurumun dilimiyle (`TaskScheduler.create(..., timezone)`,
-  `runs_today(timezone)`), ajan koşusunda bugün / saat notu / aylık bütçe (`TenantTimezones`); dilim değişince cron
+  `runs_today(timezone)`), ajan koşusunda bugün / saat aracı / aylık bütçe (`TenantTimezones`); dilim değişince cron
   kayıtları yeniden kurulur (`TaskFire.reschedule`).
 - voice: görüşme günleri ve toplu işin gece penceresi (`window_start(..., timezone)`).
 - portal görünümü: kişi bütçesinin ayı ve yoğunluk haritası (`TenantAccount.timezone()`).

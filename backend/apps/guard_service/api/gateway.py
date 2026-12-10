@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict
 
 from hisar_core.errors import AppError
-from hisar_core.headers import GUARD_TOKEN_HEADER
+from hisar_core.headers import GUARD_TOKEN_HEADER, LEGACY_GUARD_TOKEN_HEADER
 from hisar_core.service_token import match_service_token
 from modules.guard.contract import Side
 from modules.guard.services.gateway import GatewayAnswer, GatewayCall, GatewayService, Stage
@@ -49,12 +49,17 @@ def _header(headers: dict[str, str] | None, name: str) -> str | None:
     return value if value and value != "[present]" else None
 
 
+def _guard_token(headers: dict[str, str] | None) -> str | None:
+    """Koruma belirteci: önce yeni ad, yoksa geçiş adı (ADR-104 Ek 5). Doğrulama ikisinde de aynı (`GatewayService`)."""
+    return _header(headers, GUARD_TOKEN_HEADER) or _header(headers, LEGACY_GUARD_TOKEN_HEADER)
+
+
 def to_call(body: GuardrailRequest) -> GatewayCall:
     stage = (body.additional_provider_specific_params or {}).get("stage")
     return GatewayCall(_SIDES[body.input_type], Stage.SEMANTIC if stage == Stage.SEMANTIC else Stage.RULES,
                        tuple(body.texts or ()), tuple(body.structured_messages) if body.structured_messages else None,
                        tuple(body.tool_calls or ()), body.litellm_call_id, body.request_data.user_api_key_team_id,
-                       body.request_data.user_api_key_hash, _header(body.request_headers, GUARD_TOKEN_HEADER))
+                       body.request_data.user_api_key_hash, _guard_token(body.request_headers))
 
 
 def to_response(answer: GatewayAnswer) -> dict[str, object]:

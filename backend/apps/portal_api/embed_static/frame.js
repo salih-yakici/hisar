@@ -21,11 +21,14 @@
     renewing: "Renewing the session…", generic: "Something went wrong; try again.",
     dry: "DRY RUN: {tools} was not sent to the real system (preview).",
     steps: { search_documents: "Searching the documents…", get_document: "Reading the document…",
-      list_documents: "Looking at the document list…", calculate: "Calculating…" },
+      list_documents: "Looking at the document list…", calculate: "Calculating…",
+      current_time: "Checking the time…" },
     messages: {
       embed_session_invalid: "The session has expired. Refresh the page.",
       embed_disabled: "This assistant is currently unavailable.",
-      content_blocked: "Your message was stopped by the organization's guardrails (it may contain personal data).",
+      content_blocked: "The message was blocked by security rules. Change the content and try again. The organization providing this assistant sets these rules.",
+      content_blocked_input: "Your message was blocked by security rules and wasn't sent to the assistant. Edit your message and send it again. The organization providing this assistant sets these rules.",
+      content_blocked_output: "The assistant's answer was blocked by security rules and wasn't shown. Try rephrasing your question. The organization providing this assistant sets these rules.",
       rate_limited: "You're asking too fast; wait a moment and try again.",
       agent_busy: "The assistant is busy right now; try again shortly.",
     },
@@ -39,11 +42,14 @@
     renewing: "Oturum yenileniyor…", generic: "Bir sorun oluştu; tekrar dene.",
     dry: "KURU ÇALIŞTIRMA: {tools} gerçek sisteme gönderilmedi (önizleme).",
     steps: { search_documents: "Dokümanlarda arıyor…", get_document: "Dokümanı okuyor…",
-      list_documents: "Doküman listesine bakıyor…", calculate: "Hesaplıyor…" },
+      list_documents: "Doküman listesine bakıyor…", calculate: "Hesaplıyor…",
+      current_time: "Saate bakıyor…" },
     messages: {
       embed_session_invalid: "Oturumun süresi doldu. Sayfayı yenile.",
       embed_disabled: "Bu asistan şu an kullanıma kapalı.",
-      content_blocked: "Mesajın kurumun koruma kurallarına takıldı (kişisel veri içeriyor olabilir).",
+      content_blocked: "İleti güvenlik kurallarına takıldı. İçeriği değiştirip yeniden deneyebilirsin. Bu kuralları asistanı sunan kurum belirler.",
+      content_blocked_input: "Mesajın güvenlik kurallarına takıldı ve asistana gönderilmedi. Mesajını düzenleyip yeniden gönderebilirsin. Bu kuralları asistanı sunan kurum belirler.",
+      content_blocked_output: "Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Sorunu farklı biçimde sormayı deneyebilirsin. Bu kuralları asistanı sunan kurum belirler.",
       rate_limited: "Çok hızlı soruyorsun; biraz bekleyip tekrar dene.",
       agent_busy: "Asistan şu an yoğun; biraz sonra tekrar dene.",
     },
@@ -64,6 +70,20 @@
     statusEl.hidden = !text
   }
 
+  /* Sunucu hatası → Error {code, detail, side}. Taraf (KSD2 K2) yalnızca `details` içindeki {field: "side"}
+   * satırından: input = ziyaretçinin iletisi, output = asistanın cevabı; yoksa bilinmiyor. */
+  function failure(err) {
+    err = err || {}
+    var e = new Error(err.code || "error")
+    e.code = err.code || "error"
+    e.detail = err.message
+    var side = (Array.isArray(err.details) ? err.details : []).filter(function (d) {
+      return d && d.field === "side" && (d.issue === "input" || d.issue === "output")
+    })[0]
+    e.side = side ? side.issue : null
+    return e
+  }
+
   function api(path, body) {
     return fetch(path, {
       method: body ? "POST" : "GET",
@@ -72,12 +92,7 @@
       credentials: "omit",
     }).then(function (r) {
       return r.json().catch(function () { return {} }).then(function (data) {
-        if (!r.ok) {
-          var e = new Error((data.error && data.error.code) || "error")
-          e.code = (data.error && data.error.code) || "error"
-          e.detail = data.error && data.error.message
-          throw e
-        }
+        if (!r.ok) throw failure(data.error)
         return data
       })
     })
@@ -93,12 +108,7 @@
       credentials: "omit",
     }).then(function (r) {
       if (!r.ok || !r.body) {
-        return r.json().catch(function () { return {} }).then(function (data) {
-          var e = new Error((data.error && data.error.code) || "error")
-          e.code = (data.error && data.error.code) || "error"
-          e.detail = data.error && data.error.message
-          throw e
-        })
+        return r.json().catch(function () { return {} }).then(function (data) { throw failure(data.error) })
       }
       var reader = r.body.getReader()
       var decoder = new TextDecoder()
@@ -112,12 +122,7 @@
           blocks.forEach(function (block) {
             if (block.indexOf("data: ") !== 0) return
             var event = JSON.parse(block.slice(6))
-            if (event.type === "error") {
-              var e = new Error(event.code)
-              e.code = event.code
-              e.detail = event.message
-              throw e
-            }
+            if (event.type === "error") throw failure(event)
             if (event.type === "done") done = event
             else onEvent(event)
           })
@@ -313,8 +318,11 @@
         return
       }
       if (!action) turns.pop()
-      // Bilinen kod → pencerenin kendi metni; yoksa sunucunun açıklaması (ör. bağlam sınırı); o da yoksa genel
-      bubble("err", MESSAGES[e.code] || (typeof e.detail === "string" && e.detail.slice(0, 300)) || T.generic)
+      // Bilinen kod → pencerenin kendi metni (koruma engelinde tarafa göre); yoksa sunucunun açıklaması (ör. bağlam
+      // sınırı); o da yoksa genel. Engelin nedeni (kural adı) pencerede gösterilmez (KSD2 K2).
+      var blocked = e.code === "content_blocked" && e.side && MESSAGES["content_blocked_" + e.side]
+      var known = blocked || MESSAGES[e.code]
+      bubble("err", known || (typeof e.detail === "string" && e.detail.slice(0, 300)) || T.generic)
     }).then(function () {
       if (pendingRetry) return
       send.disabled = false

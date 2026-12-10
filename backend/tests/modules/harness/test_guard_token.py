@@ -1,4 +1,4 @@
-"""Koruma belirteci (KS adım 13, ADR-104): asistan çalıştırmasının model çağrısı imzalı `x-hisar-guard-token` taşır
+"""Koruma belirteci (KS adım 13, ADR-104 Ek 5): asistan çalıştırmasının model çağrısı imzalı `hisar-guard-token` taşır
 (kurum, profil, anlamsal; `aud = guard-service`); profil ve anlamsal anahtar asistanın kendi tanımından (taslak ve alt
 asistan dahil), değerlendirme kanalı aynı yoldan. Asistansız düz model çağrısında belirteç yok. İmza sahte
 anahtarla (`JobTokens`), doğrulama guard-service'in kullandığı `JobTokenVerifier`'la."""

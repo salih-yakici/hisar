@@ -49,7 +49,7 @@ def _call(args):
         {"id": "c1", "type": "function", "function": {"name": "calculate", "arguments": json.dumps(args)}}]}
 
 
-def _agent(gateway, ran, max_turns=8, retries=0, fallback_gateway=None, events=None, now=None, caller=CALLER):
+def _agent(gateway, ran, max_turns=8, retries=0, fallback_gateway=None, events=None, caller=CALLER):
     model = GatewayChatModel(gateway=gateway, caller=caller, model_name="hisar-x", tags_metadata=["t:x"])
     fallback = (GatewayChatModel(gateway=fallback_gateway, caller=caller, model_name="hisar-yedek")
                 if fallback_gateway is not None else None)
@@ -59,7 +59,7 @@ def _agent(gateway, ran, max_turns=8, retries=0, fallback_gateway=None, events=N
         return "2"
     middleware = HisarMiddleware(allowed=["calculate"], max_turns=max_turns, on_response=lambda m: None, retries=retries, fallback=fallback,
                                  on_event=lambda kind, data: (events if events is not None else []).append(
-                                     (kind, data.get("reason") or data.get("problem"))), now=now)
+                                     (kind, data.get("reason") or data.get("problem"))))
     return build_agent(model, [hisar_tool(SCHEMA, lambda args: run_tool("calculate", args))], "SİSTEM", middleware)
 
 
@@ -135,17 +135,14 @@ EMPTY = {"role": "assistant", "content": ""}
 
 
 async def test_empty_answer_is_retried_with_a_hint():
-    """ADR-050: boş cevap aynı turda düzeltme ipucuyla yeniden istenir; ipucu kalıcı geçmişe girmez. KSD A: saat notu
-    ve ipucu sorunun hemen önünde (`[…, not, ipucu, soru]`); koruma son kullanıcı iletisi olarak soruyu görür."""
-    from datetime import UTC, datetime
-
+    """ADR-050: boş cevap aynı turda düzeltme ipucuyla yeniden istenir; ipucu kalıcı geçmişe girmez. KSD A: ipucu
+    sorunun hemen önünde (`[…, ipucu, soru]`); koruma son kullanıcı iletisi olarak soruyu görür (K5, değişmez)."""
     gw, ran, events = Gateway(EMPTY, {"role": "assistant", "content": "Cevap"}), [], []
-    out = await _agent(gw, ran, retries=2, events=events, now=lambda: datetime(2026, 11, 1, 14, 5, tzinfo=UTC)).ainvoke(
-        {"messages": [HumanMessage("soru")]})
+    out = await _agent(gw, ran, retries=2, events=events).ainvoke({"messages": [HumanMessage("soru")]})
     assert out["messages"][-1].content == "Cevap"
     retried = gw.bodies[1][1]["messages"]
     assert retried[-1] == {"role": "user", "content": "soru"}
-    assert "boştu" in retried[-2]["content"] and "14:05" in retried[-3]["content"]
+    assert "boştu" in retried[-2]["content"] and [m["role"] for m in retried] == ["system", "user", "user"]
     assert ("retry", "empty") in events
     assert not any("boştu" in str(m.content) for m in out["messages"])
 
@@ -204,26 +201,22 @@ async def test_context_budget_runs_inside_framework_context_editing():
     assert [m.content for m in out["messages"] if m.type == "tool"] == ["x" * 6000] * 2   # durum değişmez
 
 
-async def test_time_note_goes_right_before_the_question_each_call_and_stays_out_of_state():
-    """KSD A: saat notu her çağrıda (araç turu dahil) son kullanıcı iletisinin hemen önünde; koruma son kullanıcı
-    iletisi olarak soruyu yargılar, araç turu araçla biter. Sonraki çağrıda eski saat kalmaz, duruma yazılmaz."""
-    from datetime import UTC, datetime
-
+async def test_no_time_note_in_any_call_including_the_tool_round():
+    """KSD2 K4: saat notu kalktı; hiçbir model çağrısında (araç turu dahil) `Şu an:` ya da `[Sistem notu` yok, istek
+    soruyla (ilk tur) ya da araç sonucuyla biter. Saat `current_time` aracıyla gelir (`test_clock_tool`)."""
     gw = Gateway(_call({"expression": "1"}), {"role": "assistant", "content": "bitti"})
     model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
-    times = iter([datetime(2026, 11, 1, 14, 5, tzinfo=UTC), datetime(2026, 11, 1, 14, 6, tzinfo=UTC)])
-    middleware = HisarMiddleware(allowed=["calculate"], max_turns=8, on_response=lambda m: None, now=lambda: next(times))
+    middleware = HisarMiddleware(allowed=["calculate"], max_turns=8, on_response=lambda m: None)
 
     async def tool(args):
         return "1"
     agent = build_agent(model, [hisar_tool(SCHEMA, tool)], "S", middleware)
     out = await agent.ainvoke({"messages": [HumanMessage("hesapla")]})
     first, second = gw.bodies[0][1]["messages"], gw.bodies[1][1]["messages"]
-    assert [m["role"] for m in first] == ["system", "user", "user"] and first[-1]["content"] == "hesapla"
-    assert "14:05" in first[-2]["content"]
-    assert [m["role"] for m in second] == ["system", "user", "user", "assistant", "tool"]
-    assert "14:06" in second[1]["content"] and second[2]["content"] == "hesapla"
-    assert not any("14:05" in str(m.get("content")) for m in second)
+    assert first == [{"role": "system", "content": "S"}, {"role": "user", "content": "hesapla"}]
+    assert [m["role"] for m in second] == ["system", "user", "assistant", "tool"]
+    assert not any("Şu an:" in str(m.get("content")) or "Sistem notu" in str(m.get("content"))
+                   for body in gw.bodies for m in body[1]["messages"])
     assert not any("Sistem notu" in str(m.content) for m in out["messages"])
 
 

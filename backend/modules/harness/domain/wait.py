@@ -6,7 +6,7 @@ _DOCUMENTS = frozenset({"search_documents", "list_documents", "get_document"})
 _CODE = frozenset({"run_code", "write_file", "read_file", "list_files"})
 _MEMORY = frozenset({"remember", "recall", "remember_user", "propose_memory", "memory"})
 _DELEGATE = frozenset({"ask_assistant", "sub_task"})
-_SKIP = frozenset({"write_todos"})
+_SKIP = frozenset({"write_todos", "current_time"})     # saat aracı anında döner (KSD2 K4)
 GENERAL_WAIT = "general"    # araçsız bekleme de (akışın metni tuttuğu tur, RM)
 
 

@@ -120,14 +120,17 @@ def summary_keep_tokens(threshold: int, keep_pct: int, summary_tokens: int) -> i
 
 
 async def summary_layer(model: Any, limits: Any, tenant: Any, room: int, history_cap: int | None,
-                        *, keep_pct: int | None) -> tuple[SummarizationMiddleware | None, int]:
-    """Kurumun kısıtlarıyla özet ara katmanı ve etkin eşiği (token). Eşik bütçenin `context_summary_trigger_pct`'si;
-    özet kipinde (`history_cap` verilmiş) en çok `chat_history_tokens`: geçmiş eskisi gibi o pencereyi aşmaz, düşmek
-    yerine özetlenir. Etkin eşik toplu kesmenin kademesini verir (`room − eşik`, BG). Kalan kısmın yüzdesi
-    asistanınki (`keep_pct`) varsa o, yoksa kurumun `context_summary_keep_pct`'si (BGD K2)."""
+                        *, keep_pct: int | None, turn_tokens: int = 0
+                        ) -> tuple[SummarizationMiddleware | None, int, int]:
+    """Kurumun kısıtlarıyla özet ara katmanı, etkin eşiği ve kalan kısmın tabanı (token). Eşik bütçenin
+    `context_summary_trigger_pct`'si; özet kipinde (`history_cap` verilmiş) en çok `chat_history_tokens`: geçmiş eskisi
+    gibi o pencereyi aşmaz, düşmek yerine özetlenir. Etkin eşik toplu kesmenin kademesini verir (`room − eşik`, BG).
+    Kalan kısmın yüzdesi asistanınki (`keep_pct`) varsa o, yoksa kurumun `context_summary_keep_pct`'si (BGD K2).
+    Ön aramalı turda (`turn_tokens`: soru + ön arama çağrısı + sonucu) çerçevenin kalan kısmı en az bu tur kadardır:
+    soru özete girmez (KSD2 K1); taban (temizlemenin hedefi) değişmez."""
     trigger = room * await limits.get(tenant, Limit.CONTEXT_SUMMARY_TRIGGER_PCT) // 100
     threshold = min(trigger, history_cap) if history_cap is not None else trigger
     pct = keep_pct if keep_pct is not None else await limits.get(tenant, Limit.CONTEXT_SUMMARY_KEEP_PCT)
     summary_tokens = await limits.get(tenant, Limit.CONTEXT_SUMMARY_TOKENS)
-    return context_summary(model, threshold, room, summary_keep_tokens(threshold, pct, summary_tokens),
-                           summary_tokens), threshold
+    base = summary_keep_tokens(threshold, pct, summary_tokens)
+    return context_summary(model, threshold, room, max(base, turn_tokens), summary_tokens), threshold, base

@@ -42,7 +42,14 @@ from modules.guard.contract.status import (
     JudgeError,
     ServiceStatus,
 )
-from modules.guard.contract.token import GUARD_INPUT_CLAIM, GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS, GuardInputMode
+from modules.guard.contract.token import (
+    GUARD_INPUT_CLAIM,
+    GUARD_PROFILE_CLAIM,
+    GUARD_SEMANTIC_CLAIM,
+    GUARD_TOKEN_AUDIENCE,
+    GUARD_TOKEN_SIGNERS,
+    GuardInputMode,
+)
 from modules.guard.contract.types import (
     Category,
     CheckResult,
@@ -63,6 +70,8 @@ from modules.guard.contract.types import (
 
 __all__ = [
     "GUARD_INPUT_CLAIM",
+    "GUARD_PROFILE_CLAIM",
+    "GUARD_SEMANTIC_CLAIM",
     "GUARD_TOKEN_AUDIENCE",
     "GUARD_TOKEN_SIGNERS",
     "JUDGE_ERROR_WINDOW_S",

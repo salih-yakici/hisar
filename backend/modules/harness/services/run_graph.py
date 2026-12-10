@@ -32,7 +32,14 @@ from modules.harness.services.harness import (
     hisar_tool,
     tool_schema,
 )
-from modules.harness.services.harness_tools import DelegateTool, SearchTool, read_tool, reopened
+from modules.harness.services.harness_tools import (
+    CURRENT_TIME,
+    DelegateTool,
+    SearchTool,
+    clock_tool,
+    read_tool,
+    reopened,
+)
 from modules.harness.services.run_layers import (
     RunState,
     Sink,
@@ -88,7 +95,7 @@ class RunGraph:
                                      fallback=r.model.model_copy(update={"model_name": fallback_name,
                                                                          "model_kwargs": {}})
                                      if fallback_name else None, on_event=partial(trace_event, r.result),
-                                     proposed=lambda: r.result.pending_action is not None, now=r.now,
+                                     proposed=lambda: r.result.pending_action is not None,
                                      write_tools=[name for name, b in r.mcp.items() if b.write])
         # Koşunun alt koşu yuvası: alt asistan ve alt görev aynı semaforu paylaşır (toplam delegate_parallel_max);
         # kurumun kapısından yer almaz (ADR-087). Alt asistanın kendi alt koşuları kendi seviyesinde.
@@ -98,16 +105,17 @@ class RunGraph:
         layers = tool_layers(r.tool_run, lambda name: hisar_tool(tool_schema(tools[name]),
                                                                  execute_tool(r.toolbox, name, confirmed=True)))
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
-        summary, threshold = await summary_layer(r.model, self._limits, tenant, r.room,
-                                                 r.history_cap if r.summarize_history else None,
-                                                 keep_pct=assistant.context_keep_pct)
+        # Ön aramalı turda kalan kısım en az soru + ön arama: soru özete girmez (KSD2 K1)
+        summary, threshold, keep = await summary_layer(r.model, self._limits, tenant, r.room,
+                                                       r.history_cap if r.summarize_history else None,
+                                                       keep_pct=assistant.context_keep_pct, turn_tokens=r.turn_tokens)
         # Toplu kesme (BG): kademe özetin etkin eşiğinden; özet yoksa kademe yok (sığacak kadar)
         step = r.room - threshold if summary else 0
         pages = await page_cleanup(self._limits, tenant, tools) if r.browser is not None else None
         # Kayıpsız araç çıktısı (BG): okuma aracı varsa özetin sileceği çıktıların kopyası, özetten önce
         store = [ToolResultStore()] if READ_TOOL_RESULT in tools else []
         # Önce kayıpsız temizleme, sonra özet (BGD sürüm 5): kopya varken, özetin eşiğinde, kalan kısmına kadar
-        clearing = [ResultClearing(threshold, int(summary.keep[1]))] if store and summary else []
+        clearing = [ResultClearing(threshold, keep)] if store and summary else []
         agent = build_agent(r.model, list(tools.values()), r.system_prompt, [
             middleware, *store, *clearing, *([summary] if summary else []),
             context_budget(r.room, r.measured, pages, step),
@@ -157,6 +165,8 @@ class RunGraph:
             tools[SEARCH_TOOLS] = SearchTool(ctx, r.tool_run, self._setup, r.spare).as_tool(SEARCH_TOOLS_SCHEMA)
         if READ_TOOL_RESULT in tools:
             tools[READ_TOOL_RESULT] = read_tool(r.tool_run)
+        if CURRENT_TIME in tools:
+            tools[CURRENT_TIME] = clock_tool(r.tool_run, r.now, r.timezone)
         if r.long_memory is not None:
             r.long_memory.add_step = r.tool_run.add_step
             tools.update({n: hisar_tool(schema, call) for n, (schema, call) in r.long_memory.tools().items()})

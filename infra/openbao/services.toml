@@ -49,8 +49,9 @@ ops-api = ["ops-provisioner"]       # kurum realm'lerini açan master istemcisin
 # İş belirteci (SG F2 K3): sandbox-service'e kurum bildirimi; çağıran başına ayrı anahtar, açık anahtarı sandbox'ta
 agent-service = ["sandbox-agent", "guard-agent"]
 runs-worker = ["sandbox-runs", "guard-runs"]
-# Koruma belirteci (KS, ADR-104): harness'ın model çağrısına eklediği profil / anlamsal iddiası (`x-hisar-guard-token`,
-# aud = guard-service); müşteri imza üretemez. Doğrulayan guard-service yalnızca açık anahtarları okur.
+# Koruma belirteci (KS, ADR-104): harness'ın model çağrısına eklediği profil / anlamsal iddiası (`hisar-guard-token`,
+# geçişte eski ad `x-hisar-guard-token` da, ADR-104 Ek 5; aud = guard-service); müşteri imza üretemez.
+# Doğrulayan guard-service yalnızca açık anahtarları okur.
 
 # Açık anahtarını okuyabilenler (kurum realm'ini kuran ops-api şablona yazar; guard-service koruma belirtecini doğrular)
 [transit_public]

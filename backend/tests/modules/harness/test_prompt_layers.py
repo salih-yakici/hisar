@@ -11,9 +11,9 @@ from modules.harness.domain.prompt import (
     Connection,
     HarnessPrompt,
     PromptEnvironment,
+    clock_text,
     compose,
     parse_harness,
-    time_note,
 )
 
 CATALOG = Path(__file__).resolve().parents[4] / "catalog"
@@ -49,8 +49,11 @@ def test_upcoming_days_cross_year_with_correct_weekdays():
     assert "6 Ocak Çarşamba." in text
 
 
-def test_time_note_names_day_and_minute():
-    assert time_note(datetime(2026, 11, 2, 9, 5, tzinfo=UTC)).endswith("Şu an: 2 Kasım 2026 Pazartesi, 09:05.")
+def test_clock_text_names_day_month_weekday_minute_and_zone():
+    """`current_time` sonucu (KSD2 K4): kurumun saatiyle; yıl geçişi dahil."""
+    assert clock_text(datetime(2026, 11, 2, 9, 5, tzinfo=UTC), "Europe/Istanbul") == \
+        "Şu an: 2 Kasım 2026 Pazartesi, 09:05 (Europe/Istanbul)."
+    assert clock_text(datetime(2027, 1, 1, 0, 0, tzinfo=UTC), "Asia/Tokyo") == "Şu an: 1 Ocak 2027 Cuma, 00:00 (Asia/Tokyo)."
 
 
 def test_channel_limits_and_unreachable_are_environment_facts():

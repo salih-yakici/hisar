@@ -893,7 +893,10 @@ GET  /embed/v1/session    Authorization: Bearer <belirteç> → {assistant_name,
 POST /embed/v1/chat       Authorization: Bearer <belirteç> {messages, action?: {id, decision}}
           → {answer, sources: [{n, filename, heading_path, page_from}], pending_action?, action?, files: [{id, name, size}]}
 POST /embed/v1/chat/stream  aynı gövde → text/event-stream: delta {text} · step {tool, ok} ·
-          done {answer, sources, pending_action?, action?, files} · error {code}
+          done {answer, sources, pending_action?, action?, files} · error {code, details?}
+          error.details yalnızca koruma engelinin tarafı: [{field: "side", issue: "input" | "output"}]
+          (input: ziyaretçinin iletisi, output: asistanın cevabı); kural adı ve iç mesaj çerçevede yok, taraf
+          bilinmiyorsa alan yok
 GET  /embed/v1/files/{id} Authorization: Bearer <belirteç> → üretilen dosya (yalnızca bu oturumun; yoksa file_not_found)
 GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, theme?, title?, lang?})
 ```
@@ -1021,6 +1024,9 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
   sunucudan yeniler; ayrıca saatte bir süresi dolanlar (`mcp_catalog_refresh_h`). Bağlantı başına en çok 200 araç;
   asistan başına `mcp_per_assistant` bağlantı (`validation_error`). Bağlantı bilgisi değişince araçlar yeniden gömülür.
 - Sohbet adımında `search_tools` (`arguments: {sorgu}`, `count`: açılan araç sayısı).
+- Sohbet adımında `current_time` (`arguments: {}`, argümansız; KSD2 K4): asistan saate baktı. Araç her asistan
+  çalıştırmasında bulunur ve onaysızdır; sonucu (kurumun saati) adımda yer almaz. Gömülü pencerede canlı adım
+  metniyle görünür.
 
 **Kurum araç kuralları (ADR-049, owner/admin)**
 
@@ -2606,6 +2612,8 @@ kuralındadır (eşanlamlı dönüş yok).
 | Q4 sürümü | `hisar-qwen3.8-27b` açık (geçide gider) | `model_disabled` 503 (beklemede, deneme süresince); yeni açık model `hisar-qwen4-35b-a3b` | agent-service `POST /v1/chat/completions` düz model adı (akışlı ve akışsız), portal sohbetinin düz model çağrısı; geçidin doğrudan uçları (`/v1/completions`: LiteLLM'in 401'i; `/v1/models` listesinde yok) | yanıtta hemen; eşanlamlı yok, eski ad yeni modeli göstermez (ADR-099 ek 1); istemci `hisar-qwen4-35b-a3b`'ye geçer |
 | 2026-12-09 | `functions` / `function_call` (eski OpenAI araç alanları) LiteLLM'e geçiyordu | 422 `validation_error`; yerine `tools` / `tool_choice` | `POST /v1/chat/completions` (düz model adı) | yok — güvenlik (ENGEL atlatılıyordu, KS); TL kararı `docs/denetim/2026-12-09-tl-karar-KS-functions.md` |
 | 2026-12-10 | `content_blocked` 400 `details`: yalnızca `{field: "rule"}`; düz model akış hatası çerçevesi `message`: `Content blocked: <ETİKET>` | `details`'e isteğe bağlı `{field: "side", issue: "input" \| "output"}` (`rule`'dan sonra; kod, durum ve `message` aynı); çerçeve `message`: `Content blocked: <ETİKET> (<input\|output>)` | agent-service (`POST /v1/chat/completions` akışlı ve akışsız, Agent Protocol, `POST /v1/runs`), `/v1/audio/*`, toplu analiz; çerçeve yalnızca `POST /v1/chat/completions` düz model adı, `stream: true` + araçlı | yanıtta hemen; ekleme türünde: `side` satırını bilmeyen istemci yok sayar; çerçeveyi `Content blocked` önekinden tanıyan istemci etkilenmez, `message`'ı tam metinle karşılaştıran istemci önek denetimine geçer |
+| 2026-12-10 | gömülü sohbet akış ortası `error` çerçevesi yalnızca `{type, code}` | çerçeveye isteğe bağlı `details: [{field: "side", issue: "input" \| "output"}]` (yalnızca koruma engelinin tarafı; `code` aynı, `rule` ve `message` çerçevede yok) | `POST /embed/v1/chat/stream` | yanıtta hemen; ekleme türünde: `details`'i bilmeyen istemci yok sayar |
+| 2026-12-10 | sohbet adımı araç adları (`steps[].tool`) içinde `current_time` yok; saat bilgisi modele gizli notla gidiyordu | `steps[].tool = "current_time"` (yeni değer, `arguments: {}`); saat yalnızca bu araçla | agent-service (`POST /v1/chat/completions` `metadata.steps[]`, Agent Protocol, `POST /v1/runs`), gömülü sohbet akışı (`POST /embed/v1/chat/stream` `step {tool, ok}`) | yanıtta hemen; ekleme türünde: `tool` açık metin alanı, bilinmeyen aracı genel etiketle gösteren istemci etkilenmez |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı

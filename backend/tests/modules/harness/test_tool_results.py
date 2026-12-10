@@ -233,8 +233,8 @@ async def test_read_tool_counts_against_per_tool_limit():
     assert "2" in tools[1]["content"] and "limit" in tools[2]["content"].lower()
 
 
-async def test_toolless_run_gets_no_read_tool_and_no_layer(monkeypatch):
-    """K4′: araçsız asistanda modele araç gitmez, kopya katmanı yoktur (davranış bugünküyle aynı)."""
+async def test_toolless_run_gets_only_the_clock_tool_and_no_layer(monkeypatch):
+    """K4′: araçsız asistanda okuma aracı ve kopya katmanı yoktur; modele yalnızca saat aracı gider (KSD2 K4)."""
     from modules.harness.services import run_graph
     built = []
     original = run_graph.build_agent
@@ -246,7 +246,7 @@ async def test_toolless_run_gets_no_read_tool_and_no_layer(monkeypatch):
     bare = StoredAssistant("sohbet", "Sohbet", Definition("medium", "Sen sohbet asistanısın.", (), 0.1), ())
     model = ScriptedModel(answer("Merhaba"))
     await runner(model, store=Store(bare)).handle(RUNNER_CALLER, body(model="assistant:sohbet"))
-    assert not model.calls[0][1].get("tools")
+    assert [t["function"]["name"] for t in model.calls[0][1]["tools"]] == ["current_time"]
     assert built and not any(isinstance(layer, ToolResultStore) for layer in built[0])
 
 

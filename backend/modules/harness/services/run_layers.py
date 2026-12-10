@@ -158,6 +158,7 @@ class RunState:
     model: Any = None
     prefetched: bool = False            # ön aramayı ajan yaptı (adım modelin kendi aramasından ayırt edilmez)
     needs_documents: bool = True        # kaynak koruması uygulanır; yalnızca always ön kontrolü yanlışa çevirir (AKK)
+    turn_tokens: int = 0                # ön aramalı turun boyu (soru + çağrı + sonuç): özetin kalan kısmı (KSD2 K1)
 
     def measured(self, used: int) -> None:
         """Bağlam bütçesi (ADR-032): modele giden girdinin en büyüğü (konuşma + sabit kısım)."""

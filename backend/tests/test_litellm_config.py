@@ -44,7 +44,10 @@ def test_both_guard_service_guardrails_are_global_and_fail_open(name):
     for guard, mode in GUARDS.items():
         p = guards[guard]
         assert p["guardrail"] == "generic_guardrail_api" and p["mode"] == mode, guard
-        assert p["default_on"] is True and p["extra_headers"] == ["x-hisar-guard-token"], guard
+        assert p["default_on"] is True, guard
+        # ADR-104 Ek 5: yeni ad `x-` öneksiz (LiteLLM `x-` başlıklarını ize kopyalar); ikincisi geçiş adı
+        assert p["extra_headers"] == ["hisar-guard-token", "x-hisar-guard-token"], guard
+        assert not p["extra_headers"][0].lower().startswith("x-"), guard
         assert p["unreachable_fallback"] == "fail_open" and p["fail_on_error"] is False, guard
         assert p["api_base"] == "http://guard-service:8500", guard
         assert p["api_key"] == "os.environ/GUARD_GATEWAY_SECRET", guard

@@ -11,7 +11,6 @@ kaydeder; iç fonksiyon mock'lanmaz."""
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -32,9 +31,8 @@ from modules.harness.services.harness import HisarMiddleware, build_agent, hisar
 from modules.studio.contract import Definition, RetrievalMode
 from tests.contracts.guard.fakes import FakeJudge
 from tests.modules.guard.gateway_support import SECRET, World, guard_tokens, litellm_body, verifier, world
-from tests.modules.harness.test_agent_runner import COL, Limits, Search, Store, answer, runner
+from tests.modules.harness.test_agent_runner import COL, BigSearch, Limits, Search, Store, answer, runner
 
-NOW = datetime(2026, 12, 10, 9, 30, tzinfo=UTC)
 RULES = Rules(input={Category.PROMPT_ATTACK: RuleAction.BLOCK}, entities={"tckn": EntityRule(True, "BLOCK")},
               custom=(CustomRule("keyword", "Gizli", "kartal", "BLOCK"),), scan_output=True)
 TCKN = "10000000146"
@@ -112,8 +110,7 @@ def _gateway(proxy: FakeLiteLLM) -> LiteLLMGateway:
 def _agent(proxy: FakeLiteLLM, tools: tuple[Any, ...] = ()):
     caller = CallerKey("sk-acme", proxy.w.acme, "acme", team_id="team-acme", guard=GuardSelection())
     model = GatewayChatModel(gateway=_gateway(proxy), caller=caller, model_name="fake")
-    middleware = HisarMiddleware(allowed=[t.name for t in tools], max_turns=8, on_response=lambda m: None,
-                                 now=lambda: NOW)
+    middleware = HisarMiddleware(allowed=[t.name for t in tools], max_turns=8, on_response=lambda m: None)
     return build_agent(model, list(tools), "Sen yardımcı bir asistansın.", middleware)
 
 
@@ -121,15 +118,15 @@ def _judged(w: World, side: Side = Side.INPUT) -> list[str]:
     return [c["text"] for c in w.judge.calls if c["side"] == side]
 
 
-async def test_greeting_reaches_the_input_judge_exactly_and_the_time_note_never_does():
-    """(a) Kabul 1: "nasılsın" cevaplanır; girdi yargıcına giden metin tam olarak "nasılsın", saat notu hiç gitmez."""
+async def test_greeting_reaches_the_input_judge_exactly_and_no_system_note_does():
+    """(a) Kabul 1: "nasılsın" cevaplanır; girdi yargıcına giden metin tam olarak "nasılsın", sistem notu hiç gitmez."""
     w = await _world()
     proxy = FakeLiteLLM(w, answer("İyiyim, teşekkürler."))
     out = await _agent(proxy).ainvoke({"messages": [HumanMessage("nasılsın")]})
     assert out["messages"][-1].content == "İyiyim, teşekkürler."
     assert _judged(w) == ["nasılsın"]
     assert not any("Sistem notu" in c["text"] for c in w.judge.calls)
-    assert proxy.requests == [("nasılsın", "judge")]                 # not sorudan önce, son ileti soru
+    assert proxy.requests == [("nasılsın", "judge")]                 # son ileti soru
 
 
 async def test_prompt_attack_is_blocked_on_the_input_side():
@@ -198,6 +195,22 @@ async def test_prefetched_question_is_judged_once_and_the_summary_call_is_not():
     summary, main = proxy.requests
     assert "Özetlenecek iletiler" in summary[0] and summary[1] == "skip"
     assert main[1] == "judge" and main[0] != QUESTION                            # istek ön arama sonucuyla biter
+
+
+async def test_large_prefetch_still_sends_exactly_the_question_to_the_input_judge():
+    """(f) KSD2 K1 (B2): ön arama sonucu özetin kalan kısmı tabanından büyük (taban eşiğin %10'u); özet yine ilk model
+    çağrısından önce çıkar ama soru özete girmez: girdi yargıcına `judge` ile giden metin tam olarak soru."""
+    w = await _world()
+    history = [{"role": r, "content": f"eski {i} " + "x" * 600} for i in range(8) for r in ("user", "assistant")]
+    proxy = FakeLiteLLM(w, answer("## AMAÇ\nİzin. ## ÖZET\nEski konuşma."), answer("Yıllık izin on dört gündür [1]."))
+    caller = CallerKey("sk-acme", w.acme, "acme", team_id="team-acme", user_groups=("ik",))
+    limits = Limits(context_summary_trigger_pct=10, context_summary_keep_pct=10, context_summary_tokens=300)
+    out = await runner(_gateway(proxy), limits=limits, search=BigSearch(), store=Store(ALWAYS)).handle(
+        caller, {"model": "assistant:ik", "messages": [*history, {"role": "user", "content": QUESTION}]})
+    assert out.body["choices"][0]["message"]["content"] == "Yıllık izin on dört gündür [1]."
+    summary, main = proxy.requests
+    assert "Özetlenecek iletiler" in summary[0] and QUESTION not in summary[0] and summary[1] == "skip"
+    assert main[1] == "judge" and _judged(w) == [QUESTION]
 
 
 async def test_streamed_word_block_names_the_rule_and_the_output_side():

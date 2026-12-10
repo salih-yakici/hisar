@@ -19,7 +19,6 @@ import operator
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Annotated, Any, NotRequired, Protocol, cast
 
 from langchain import agents
@@ -44,7 +43,6 @@ from hisar_core.json_values import as_object, is_object
 from modules.guard.contract import GuardInputMode
 from modules.harness.domain.caller import GUARD_INPUT
 from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE
-from modules.harness.domain.prompt import time_note
 from modules.harness.services.answer_checks import (
     HINT_NOTE,
     HINTS,
@@ -144,9 +142,9 @@ Layer = AgentMiddleware[Any, Any, Any]
 
 
 def _before_question(messages: list[AnyMessage], notes: list[HumanMessage]) -> list[AnyMessage]:
-    """Saat notu ve yeniden deneme ipucu son `HumanMessage`'ın hemen önüne (KSD A; ekler gibi "son sorudan önce");
-    istekte kullanıcı iletisi yoksa başa. Araç turunda da: `[…, not, (ipucu), soru, assistant(araç), tool]`. Koruma
-    "son kullanıcı iletisi" olarak notu değil soruyu yargılar; aynı turun araç çağrıları önek önbelleğini paylaşır."""
+    """Yeniden deneme ipucu son `HumanMessage`'ın hemen önüne (KSD A; ekler gibi "son sorudan önce"); istekte
+    kullanıcı iletisi yoksa başa. Araç turunda da: `[…, ipucu, soru, assistant(araç), tool]`. Koruma "son kullanıcı
+    iletisi" olarak ipucunu değil soruyu yargılar. Saat notu yok: saat `current_time` aracıyla (KSD2 K4)."""
     if not notes:
         return messages
     at = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage)), 0)
@@ -159,20 +157,18 @@ class HisarMiddleware(AgentMiddleware):
     def __init__(self, *, allowed: Sequence[str], max_turns: int,
                  on_response: Callable[[AIMessage], None], retries: int = 0, fallback: Any = None,
                  on_event: Callable[[str, dict[str, Any]], None] = lambda kind, data: None,
-                 proposed: Callable[[], bool] = lambda: False, now: Callable[[], datetime] | None = None,
-                 write_tools: Sequence[str] = ()) -> None:
+                 proposed: Callable[[], bool] = lambda: False, write_tools: Sequence[str] = ()) -> None:
         """`retries`: kullanılamaz cevapta aynı turun yeniden istenme sayısı; `fallback`: yedek model (yoksa
         denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek); `proposed`: bu
-        koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil); `now`: verilirse her model
-        çağrısına saat notu eklenir (son kullanıcı iletisinin hemen önüne, `_before_question`), duruma yazılmaz;
-        `write_tools`: koşunun yazma araçları — boşsa yazma yolu yok, onay ve yazma iddiası denetlenmez (YI).
+        koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil); `write_tools`: koşunun yazma
+        araçları — boşsa yazma yolu yok, onay ve yazma iddiası denetlenmez (YI).
         Yeni girdinin ilk model turunda (araç turu yok; yeniden deneme ve yedek model dahil) koruma girdi kipi `judge`
         (`model_settings`, KSD K2); araç turları ve ara katmanın dışındaki çağrılar (yönlendirme, özet) `skip`."""
         super().__init__()
         self._allowed, self._max_turns = frozenset(allowed), max_turns
         self._on_response = on_response
         self._retries, self._fallback, self._on_event = retries, fallback, on_event
-        self._proposed, self._now, self._write_path = proposed, now, bool(write_tools)
+        self._proposed, self._write_path = proposed, bool(write_tools)
 
     async def abefore_agent(self, state: AgentState[Any], runtime: Runtime[None]) -> dict[str, Any] | None:
         """Yeni girdiyle başlayan koşu (onaydan devam ve kurtarma bu düğümden geçmez): durum sıfırdan."""
@@ -189,13 +185,12 @@ class HisarMiddleware(AgentMiddleware):
         seen = rounds
         limited = rounds >= self._max_turns
         tools = [] if limited else [t for t in request.tools if _tool_name(t) in allowed]
-        notes = [] if self._now is None else [HumanMessage(content=time_note(self._now()), id=f"{INJECTED_PREFIX}time")]
-        messages = _before_question(list(request.messages), notes)
+        messages = list(request.messages)
         base = request.override(tools=tools, messages=messages)
         if not rounds:            # girdi kipi (KSD K2, ADR-104 ek 4): yeni girdinin ilk turu, bütün denemeler `judge`
             base = base.override(model_settings={**request.model_settings, GUARD_INPUT: GuardInputMode.JUDGE})
         attempt, hint = 0, None
-        while True:               # ipucu notun ardına, sorunun hemen önüne: […, not, ipucu, soru]
+        while True:               # ipucu sorunun hemen önüne: […, ipucu, soru]
             req = base if hint is None else base.override(messages=_before_question(messages, [
                 HumanMessage(content=HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")]))
             if fallback_used:

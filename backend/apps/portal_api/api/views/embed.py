@@ -179,6 +179,16 @@ def _done_payload(event: ChatAnswer) -> dict[str, Any]:
     return payload
 
 
+def _error_frame(exc: AppError) -> dict[str, object]:
+    """Akış ortası hata çerçevesi: yalnızca kod ve engelin tarafı (`side`, KSD2 K2). Kural adı ve iç mesaj dış
+    ziyaretçiye çıkmaz; taraf yoksa `details` hiç yazılmaz."""
+    frame: dict[str, object] = {"type": "error", "code": exc.code}
+    side = [d for d in exc.details if d.get("field") == "side"]
+    if side:
+        frame["details"] = side
+    return frame
+
+
 @router.post("/embed/v1/chat/stream", response_class=StreamingResponse,
              responses={200: {"content": {"text/event-stream": {}}}})
 async def chat_stream(body: ChatIn, authorization: str | None = Header(default=None),
@@ -194,7 +204,7 @@ async def chat_stream(body: ChatIn, authorization: str | None = Header(default=N
             async for event in events:
                 yield _encode_event(event)
         except AppError as exc:
-            yield f"data: {json.dumps({'type': 'error', 'code': exc.code}, ensure_ascii=False)}\n\n".encode()
+            yield f"data: {json.dumps(_error_frame(exc), ensure_ascii=False)}\n\n".encode()
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={**_BASE_HEADERS, "Cache-Control": "no-cache, no-transform",

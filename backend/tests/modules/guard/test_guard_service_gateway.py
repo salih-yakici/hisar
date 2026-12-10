@@ -83,6 +83,32 @@ async def test_signed_token_selects_profile_and_forged_tokens_fall_back(caplog):
     assert (await _post(w, litellm_body("request", [TCKN], token=deleted))).json()["action"] == "GUARDRAIL_INTERVENED"
 
 
+async def test_token_header_new_name_legacy_name_and_precedence(caplog):
+    """ADR-104 Ek 5: belirteç yeni adla (`hisar-guard-token`) ve geçişte eski adla (`x-hisar-guard-token`) geçerli;
+    ikisi birden gelirse yeni ad. `[present]` ya da yoksa iddiasız (kurum varsayılanı); yabancı belirteç yok sayılır."""
+    w = world()
+    await w.profile(Mode.ENFORCE, "Uygula", default=True)
+    monitor = await w.profile(Mode.MONITOR, "Izle")
+    good = await guard_tokens().for_tenant(w.acme, {"profile": str(monitor)})
+    default = await guard_tokens().for_tenant(w.acme)                                   # iddiasız = varsayılan
+
+    async def action(**headers) -> str:
+        return (await _post(w, litellm_body("request", [f"kimlik {TCKN}"], **headers))).json()["action"]
+    assert await action(token=good) == "NONE"                                            # yeni ad: izle kipi
+    assert await action(legacy_token=good) == "NONE"                                     # geçiş adı
+    assert await action(token=good, legacy_token=default) == "NONE"                      # ikisi birden: yeni ad
+    assert await action(token=default, legacy_token=good) == "GUARDRAIL_INTERVENED"
+    for headers in ({}, {"token": "[present]"}, {"legacy_token": "[present]"},
+                    {"token": "[present]", "legacy_token": "[present]"}):
+        assert await action(**headers) == "GUARDRAIL_INTERVENED"                         # iddiasız: kurum varsayılanı
+    caplog.set_level(logging.WARNING, logger="hisar.guard")
+    foreign = [await guard_tokens().for_tenant(w.globex, {"profile": str(monitor)}), "imzasiz-baslik"]
+    for token in foreign:
+        assert await action(token=token) == "GUARDRAIL_INTERVENED"
+        assert await action(legacy_token=token) == "GUARDRAIL_INTERVENED"
+    assert [r.message for r in caplog.records].count("guard.foreign_token") == 2 * len(foreign)
+
+
 async def test_history_tool_arguments_neither_masked_nor_blocked():
     """TL kararı F2 (adım 24a): geçmiş asistan iletisindeki araç argümanı ne maskelenir ne engellenir; satır geri
     yazımı yok, yanıt yalnızca `texts` (içerik metinleri kurallara tabi)."""

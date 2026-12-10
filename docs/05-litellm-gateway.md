@@ -72,7 +72,8 @@ vLLM'in kimlik doğrulaması yoktur; `api_key: dummy` yazılır. Koruma ağ katm
 İki Koruma Servisi koruyucusu da Generic Guardrail API ile `http://guard-service:8500`'ü çağırır (`api_key` =
 `GUARD_GATEWAY_SECRET`, LiteLLM `x-api-key` olarak iletir); sistem iletisi denetlenmez
 (`skip_system_message_in_guardrail`). Profil yalnızca imzalı koruma belirtecinden: `extra_headers:
-[x-hisar-guard-token]` yalnızca bu başlığın değerini iletir, öteki başlıklar `[present]` gider. Kurum kapatamaz;
+[hisar-guard-token, x-hisar-guard-token]` yalnızca bu başlıkların değerini iletir, öteki başlıklar `[present]` gider
+(ikinci ad geçiş adı, ADR-104 Ek 5; dağıtımdan sonra ayrı işle kalkar). Kurum kapatamaz;
 korumadan çıkış (`opted_out_global_guardrails`) yalnızca genel koruyucuda çalışır ve yalnızca guard-service'in kendi
 yargıç anahtarında bulunur (9a). **Açık hata (K3):** `unreachable_fallback: fail_open`, `fail_on_error: false` —
 servis erişilemezse ya da hata dönerse istek koruyucusuz geçer, LiteLLM CRITICAL "Generic Guardrail API error
@@ -83,12 +84,29 @@ ve sağlama kuralları Koruma Servisi profillerinde. Geçitte kalan eski koruyuc
 guardrails-sync` (ops CLI, ana anahtarla; tek seferlik, yeniden uygulanabilir) siler; `litellm-admin` portala koruyucu
 ve politika yazması ya da listelemesi vermez.
 
-**Koruma belirteci ve izler:** LiteLLM gelen başlıkları istek üst verisinde tutar (`metadata.headers`,
+**Koruma belirteci ve izler (ADR-104 Ek 5):** LiteLLM gelen başlıkları istek üst verisinde tutar (`metadata.headers`,
 `proxy_server_request.headers`; yalnızca kimlik başlıklarını gizler). Langfuse'a giden OTEL izi standart günlük üst
-verisinden üretilir (izinli alanlar; `requester_custom_headers` boş), harcama kaydına yalnızca gövde yazılır ve
-`turn_off_message_logging` açık: belirteç ize ve harcama kaydına yazılmaz (LiteLLM 1.103.4 kaynağı, 2026-12-09).
-Yalnızca LiteLLM DEBUG günlüğü başlıkları basar; geçit DEBUG'da çalıştırılmaz. Belirteç 5 dk geçerli ve yalnızca
-guard-service hedefli (`aud`).
+verisinin tamamını span'in `metadata` özniteliğine yazar (`integrations/arize/_utils.py`); bu üst verideki
+`requester_custom_headers`, `litellm_enterprise` kuruluyken adı `x-` ile başlayan **bütün** istek başlıklarını taşır
+(`litellm_enterprise/litellm_core_utils/litellm_logging.py`, `litellm/types/utils.py` "custom (`x-`) headers";
+LiteLLM 1.103.4 kaynağı ve konteynerde deneme, 2026-12-10). `turn_off_message_logging` yalnızca iletileri ve cevabı
+gizler. Bu yüzden eski ad `x-hisar-guard-token` ize yazılıyordu (bu bölümün önceki "belirteç ize yazılmaz" cümlesi
+yanlıştı); belirteç başlığı `x-` öneksiz `hisar-guard-token` oldu, öneksiz başlık standart üst veriye girmez.
+`extra_headers` adın biçimine bakmadan iletir. Geçişte harness yeni adı gönderir, geçit iki adı da iletir; eski adın
+kaldırılması ayrı iştir. Harcama kaydında belirteç bulunmadığı sunucuda kontrol edilir (KSD2 adım 10). Yalnızca
+LiteLLM DEBUG günlüğü başlıkları basar; geçit DEBUG'da çalıştırılmaz. Belirteç 5 dk geçerli ve yalnızca guard-service
+hedefli (`aud`).
+
+**Geçit yükseltmesinde (koruma belirteci):** "yalnızca `x-` başlıkları ize" kuralı yeniden denetlenir; kural öneksiz
+başlıkları da kapsarsa ya da `extra_headers` öneksiz adı iletmezse eski ada dönülmez, TL'ye seçenek sunulur
+(ADR-104 Ek 5). Uyum denemesi (yükseltme kontrol listesi, CI'da değil): yeni görüntünün LiteLLM konteynerinde
+`python -I -c` ile `litellm.litellm_core_utils.litellm_logging.StandardLoggingPayloadSetup.get_standard_logging_metadata(
+metadata=None, proxy_server_request={"headers": {"hisar-guard-token": "DENEME"}})` çağrılır (durum değiştirmez);
+sonuçta (`requester_custom_headers` dahil) `DENEME` geçmemelidir. Aynı deneme başlıklar
+`metadata={"headers": {"hisar-guard-token": "DENEME"}}` yolundan verilerek de koşulur (`proxy_server_request=None`),
+sonuç aynı olmalıdır. Aynı çağrılar `x-hisar-guard-token` ile `DENEME`'yi `requester_custom_headers`'ta gösteriyorsa
+kural değişmemiştir. Geçidin geri çağırma listesi (`success_callback`, `failure_callback`, `callbacks`) değişince de bu denetim yeniden
+yapılır: yeni geri çağırma üst veriyi başka yoldan ize yazabilir.
 
 ### Koruma yargıcı (KS, ADR-104)
 
@@ -132,7 +150,8 @@ koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hi
    `metadata` / `litellm_metadata.user_api_key_*` alanlarını LiteLLM siler (1.103.4, `/v1/chat/completions` ve
    `/v1/completions` için canlı doğrulandı). Takımsız ya da tanınmayan takım (sistem anahtarı): geçer, sayılmaz,
    metinsiz `guard.no_tenant` (anahtar özetinin ilk 12 karakteri) ve `hisar_guard_checks_total{outcome="no_tenant"}`.
-2. **Profil:** yalnızca imzalı koruma belirtecinden (`x-hisar-guard-token`, LiteLLM `extra_headers` ile iletir; RS256,
+2. **Profil:** yalnızca imzalı koruma belirtecinden (`hisar-guard-token`, geçişte eski ad `x-hisar-guard-token` da;
+   LiteLLM `extra_headers` ile iletir, koruma servisi önce yeni adı okur; RS256,
    `aud = guard-service`, imzalayan `guard-agent` / `guard-runs`, `tid` = takımın kurumu). İddiasız belirteç kurum
    varsayılanı ve anlamsal açık demektir. Girdi kipi iddiası `input` (ADR-104 ek 4) aynı belirteçten okunur: `judge` ya
    da `skip`; tanınmayan değer iddiasız sayılır (madde 4). İmzası tutmayan, süresi geçmiş, başka kurumun ya da başka

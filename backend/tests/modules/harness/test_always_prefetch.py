@@ -64,7 +64,7 @@ def _assert_model_saw_empty_prefetch_and_the_connection_tool(model, search):
     first = model.calls[0][1]
     assert TOOL in [t["function"]["name"] for t in first.get("tools") or []]   # bağlantı aracı modele gitti
     messages = first["messages"]
-    # ön arama, sorudan sonra bir araç turu gibi durur; sıra soruya göre (saat notu gibi eklenen iletiler araya girse de)
+    # ön arama, sorudan sonra bir araç turu gibi durur; sıra soruya göre (yeniden deneme ipucu gibi eklenen iletiler araya girse de)
     question = next(i for i, m in enumerate(messages) if m["role"] == "user" and m["content"] == QUESTION)
     injected = [m for m in messages[question + 1:] if m["role"] == "assistant" and m.get("tool_calls")]
     assert injected and injected[0]["tool_calls"][0]["function"]["name"] == "search_documents"
