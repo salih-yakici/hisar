@@ -1,8 +1,9 @@
 # KSD2 — KSD takipleri: yargıçta soru özete karışmasın, gömülü pencerenin engel metni, belirteç iddia adları, Langfuse'ta belirteç, saat notunun cevaba sızması
 
-**Durum: sürüm 3 (2026-12-10). TL kararları K1–K4 ve metinler verildi (§ "TL kararları"). Sürüm 3, madde 5'i K4
-kararına göre yeniden yazar: saat notu kalkar, saat bir araçtan alınır. Yeniden deneme ipucu için tek açık soru var
-(K5); TL kararı verildi. Araç adımı metinleri onaylandı. Denetmen tasarım kapısı bekleniyor.** Taban `ba80963f` (KSD sonu, dal `claude/ksd2`). Sürüm geçmişi sonda.
+**Durum: sürüm 4 (2026-12-10). Sürüm 3 @ 340bc634 ŞARTLI UYGUN (`docs/denetim/2026-12-10-ksd2-tasarim.md`):
+bulgu 1 (C) yol (a) ile işlendi, `current_time` kaynak koruması listesine eklenmez. Bulgu 2–5 (A) ilgili adımlara,
+öneriler ilgili maddelere işlendi (§ "Şart → madde (sürüm 3 kaydı)"). TL sürüm 4'ü gördü ve onayladı. Denetmen
+tasarım kapısı (2. tur) bekleniyor.** Taban `ba80963f` (KSD sonu, dal `claude/ksd2`). Sürüm geçmişi sonda.
 
 TL onayı (sürüm 1 kararları): 2026-12-10 — "Soru özetten korunsun (Önerilen)" · "hangisi daha uygun sektör
 standarını uygulayalım." · "Başlık adını değiştir (Önerilen)" · "Uygun (Önerilen)" · "Not kalksın, saat araçla
@@ -10,6 +11,9 @@ standarını uygulayalım." · "Başlık adını değiştir (Önerilen)" · "Uyg
 
 TL onayı (sürüm 3): 2026-12-10 — "Onaylı, denetmene gönder (Önerilen)" · K5 "Şimdilik dokunma, ölç (Önerilen)" ·
 saat adım metinleri "Uygun (Önerilen)"
+
+TL onayı (sürüm 4): 2026-12-10 — "Onaylı (Önerilen)" (current_time kaynak koruması listesine eklenmez)
+TL onayı (sürüm 4, ADR-104 Ek 5 geri dönüş koşulu): 2026-12-10 — "Onaylı, gönder (Önerilen)" (eski ada dönülmez, TL'ye seçenek)
 
 ## Sayfa 1 — TL için
 
@@ -48,13 +52,17 @@ sonra genel asistan (Hisar Doküman Asistanı) bir cevaba "Yarın 11 Aralık 202
    değiştirmek bunu çözmez. TL kararı (K4): not kalkar; model saati yalnızca gerektiğinde bir "saat" aracından alır.
    "Yarın ne gün" gibi sorular sistem talimatındaki tarihle cevaplanır. Yeniden deneme ipucu da kullanıcı rolünde,
    aynı etiketle gidiyor (K5).
+   Saat aracı, doküman asistanlarındaki "kaynak bulunamadıysa uydurma" korumasını gevşetmez (denetmen bulgusu 1).
+   Doküman araması boş dönüp model ayrıca saate baktığında sabit "bulunamadı" cevabı yine devreye girer. Bedel:
+   doküman asistanında arama yapılmadan yalnızca saatle cevaplanan bir soruda cevap akışla harf harf gelmez, ileti
+   bitince tek seferde görünür. Bugün araç kullanmadan cevaplanan sorularda da durum böyle.
 
 **Kapsam dışı:**
 - Gömülü pencerede engellenen mesajın yazma kutusuna geri gelmesi. Bugün mesaj geçmişten zaten düşüyor, balonu
   ekranda kalıyor. Ayrı öneri olabilir.
-- Gömülü pencerenin akışsız hata gövdesindeki kural adı. Kurum kalıbının adı bugün de üçüncü taraf sayfadaki
-  tarayıcıya geliyor; ekranda görünmüyor ama geliştirici araçlarında okunabiliyor. Bu planda değişmez, risk
-  listesinde.
+- Gömülü pencerenin akışsız hata gövdesindeki kural adı (`details` içinde `rule`). Kurum kalıbının adı bugün de
+  üçüncü taraf sayfadaki tarayıcıya geliyor; ekranda görünmüyor ama geliştirici araçlarında okunabiliyor. Bu planda
+  değişmez. **TL'ye ayrı iş olarak sunulur** (denetmen önerisi; sahip public-api-engineer, danış security).
 - Eski başlık adının (K3) kaldırılması. Önce sunucuya dağıtım, sonra ayrı küçük iş (ekle → dağıt → kaldır).
 - Ölçüm; E2E.
 
@@ -113,8 +121,10 @@ Metinler portalın onaylı KSD metinlerinden türer. Ayrılan tek yer son cümle
    denendiğinde belirteci içermez. Sunucuda dağıtımdan sonra Langfuse izinde belirteç yoktur (kontrol, ölçüm değil).
 5. (K4) Model isteklerinde saat notu yok: hiçbir istekte `Şu an:` metni ya da `[Sistem notu` etiketli saat iletisi
    bulunmaz. Her asistan çalıştırmasında (kök, alt asistan, görev, ses, gömülü pencere) `current_time` aracı vardır.
-   Aracın sonucu kurumun saat diliminde tarih, hafta günü ve saat:dakikadır. Araç onaysızdır, kaynaksız cevapta
-   kaynak korumasını tetiklemez. Portal ve gömülü pencerede adımı onaylı metinle görünür. Sunucuda TL bir "yarın ne
+   Aracın sonucu kurumun saat diliminde tarih, hafta günü ve saat:dakikadır. Araç onaysızdır. Kaynak koruması
+   listesine (`GROUNDED_WITHOUT_SOURCES`) girmez. Saat sorusu korumaya bugünkü yolla takılmaz: `auto` kipinde
+   yalnızca saat aracı çağrılırsa ve `always` kipinde ön karar "doküman gerekmez" derse sabit cevap dönmez. Arama boş
+   dönüp saat aracı da çağrılmışsa sabit "bulunamadı" cevabı döner (gerçek motor testleri). Portal ve gömülü pencerede adımı onaylı metinle görünür. Sunucuda TL bir "yarın ne
    gün", bir "saat kaç" ve bir genel soruyla dener: cevapta not ya da etiket yok, saat sorusunda araç çağrılmış
    (kontrol, ölçüm değil).
 6. Kapılar yeşil.
@@ -156,6 +166,13 @@ Metinler portalın onaylı KSD metinlerinden türer. Ayrılan tek yer son cümle
   döner.
 - (K5) Yeniden deneme ipucunun etiketi kaldığı için aynı tür sızıntı seyrek de olsa sürebilir. Ölçüm setinde
   sayılıyor.
+- (K4, bulgu 1 yol a) Doküman okuma aracı olan asistanda arama yapılmadan cevaplanan turda (saat sorusu dahil)
+  akış metni ileti bitene kadar tutulur (`grounding.undecided`). Bu bir engel değil, bekletme. Bugünkü davranış
+  araçsız cevaplarda da böyle.
+- (K4) Gerçek motoru kullanan değerlendirmeler (`evals/patterns`, `evals/compaction`, `evals/team_eval.py`,
+  `engine_bench`) artık `current_time` şemasını görür. Araç ve adım sayıları önceki raporlarla birebir
+  karşılaştırılamaz (adım 12 ai-quality danışması, sunucu ölçümü notu). `evals/harness` etkilenmez
+  (`build_harness_agent`).
 
 ## Teknik ek
 
@@ -325,7 +342,7 @@ Arama komutları (depo kökünden):
 | `prompt.time_note` (K4) | silinir; yerine aracın sonuç metni `prompt.clock_text(now, timezone)` (`"Şu an: <gün> <ay> <yıl> <hafta günü>, <SS:DD> (<dilim>)."`) | `harness.py:47,192` (13); `test_prompt_layers.py:16,52-53` (13, yeni ad); `tenant_clock.py:1` belge dizesi "saat notu" (13) |
 | `HisarMiddleware(now=…)` (K4) | imza: `now` parametresi kalkar (yalnızca saat notu için) | `run_graph.py:91` (13); `tests/modules/harness/conftest.py:8-10` `_no_time_note` fikstürü silinir (13); öteki kurucular (`agent_service/dependencies.py:181`, `test_guard_gateway_flow.py:115`, `test_checkpointer.py:43`, `test_agent_runner.py:1789`, `test_mcp_write.py:317`, `test_tool_results.py:95,332`) `now` vermiyor: değişmez |
 | Model isteği (K4) | davranış: saat notu yok, `tools`'ta `current_time` var | `test_harness.py:207-227` (13: "her çağrıda istekte saat notu yok"); `backend/tests/test_eval_patterns.py:272` `"Şu an:" in messages[-2]` → `current_time` şemada ve sondan ikinci ileti not değil (13, başka sahipli: test-engineer, `Yönetici kararı:` kaydıyla aynı commit, KSD adım 3 emsali); `test_guard_gateway_flow.py:124-131,197`: değişmez, çünkü beklentiler (yargıca giden metin tam olarak "nasılsın", "Sistem notu" yargıca gitmez) not yokken de doğru (yalnızca test adı / belge dizesi, 13); `_before_question`: yalnızca ipucu için kalır, ön aramalı akış (KSD) değişmez; `evals/team_eval.py::request_question`: davranış aynı (son `user` iletisi soru), belge dizesi "saat notu" (15, ai-quality); `test_team_eval.py:173-191`: kendi örnek gövdeleri, değişmez; `evals/patterns/run_eval.py:54` `LEAKED_HINT`: değişmez (ipucu etiketi kalıyor, K5); docs/07:58-62 (13); `prompt.environment_text`: değişmez (tarih ve hafta günü kalır) |
-| `current_time` (yeni harness aracı) | ekleme; adım kaydı `steps[].tool = "current_time"` dış yanıtlarda görünür (açık metin alanı, yeni değer) | portal `steps.tsx` etiketi ve `locales/en/chat.json` (11, önce); `frame.js` `T.steps` (14); docs/03:1023 adım listesi (14, public-api-engineer); `grounding.GROUNDED_WITHOUT_SOURCES`, `wait._SKIP` (12); `run_prepare` okuma aracı koşulu: değişmez, çünkü koşul saat aracı eklenmeden önce değerlendirilir (12); `subtask.py:39` kapsam süzgeci: değişmez, çünkü yalnızca asistan araçlarını süzüyor, harness araçları alt görevde de eklenir |
+| `current_time` (yeni harness aracı) | ekleme; adım kaydı `steps[].tool = "current_time"` dış yanıtlarda görünür (açık metin alanı, yeni değer) | portal `steps.tsx` etiketi ve `locales/en/chat.json` (11, önce); `frame.js` `T.steps` (14); docs/03:1023 adım listesi (14, public-api-engineer); `wait._SKIP` (12); `grounding.GROUNDED_WITHOUT_SOURCES`: değişmez (bulgu 1 yol a; kaynak koruması `_anchored` koşudaki her başarılı adıma bakıyor, saat aracını eklemek bütün doküman asistanlarında korumayı gevşetirdi); `test_agent_runner.py:927,967-968,1222,1270-1271` araç listesi eşitlik beklentileri (12; `current_time` eklenir, altkümeye gevşetilmez, `- 2` → `- 3`); `run_prepare` okuma aracı koşulu: değişmez, çünkü koşul saat aracı eklenmeden önce değerlendirilir (12); `subtask.py:39` kapsam süzgeci: değişmez, çünkü yalnızca asistan araçlarını süzüyor, harness araçları alt görevde de eklenir |
 
 ### Tasarım
 
@@ -383,8 +400,12 @@ Değerler aynı.
   bağlar (`hisar_tool` + adım kaydı `r.tool_run.add_step`, `read_tool` deseni). `ToolRun.harness_tools`'a eklenir.
   Kök, alt asistan, alt görev, görev ve ses aynı `RunPrepare`'den geçtiği için hepsinde var. Ölçüm ajanında
   (`agent_service/dependencies.py`) yok, bugün de notu yok.
-- Onay ve yetki: salt okunur, yazma aracı değil, onay istemez. `grounding.GROUNDED_WITHOUT_SOURCES`'e eklenir: saat
-  cevabı doküman asistanında kaynak korumasına takılmaz. `wait._SKIP`'e eklenir: araç anında döner, bekleme cümlesi
+- Onay ve yetki: salt okunur, yazma aracı değil, onay istemez. `grounding.GROUNDED_WITHOUT_SOURCES`'e **eklenmez**
+  (denetmen bulgusu 1, yol a). `_anchored` (`grounding.py:30-32`) koşudaki herhangi bir başarılı adıma baktığı için
+  ekleme, arama boş dönüp saate de bakılan turda sabit "bulunamadı" cevabını kapatırdı. Saf saat sorusu korumaya
+  zaten takılmaz: `auto` kipinde arama koşmadıysa `searched` yanlış; `always` kipinde AKK ön kararı
+  (`needs_documents`) karar verir. Bedel: arama koşmayan turda `undecided` (`grounding.py:49-54`) akış metnini
+  ileti sonuna kadar tutar. `wait._SKIP`'e eklenir: araç anında döner, bekleme cümlesi
   yok. Mühürlü asistanda adım görünürlüğü bugünkü kuralla (`seal_step`). Araç başına çağrı sınırı ve tur sınırı
   bugünkü gibi sayar.
 - Koruma: araç sonucu `tool` rolünde, geçitte belge taraması (`scan_documents`). Girdi kipi (KSD) etkilenmez: saat
@@ -400,10 +421,11 @@ run_prepare.py,run_layers.py}`, `backend/modules/harness/adapters/litellm.py` (b
 `backend/apps/portal_api/api/views/embed.py`, `backend/apps/portal_api/embed_static/frame.js`;
 `backend/hisar_core/headers.py`, `backend/apps/guard_service/api/gateway.py`;
 `infra/litellm/config.{vllm,ollama}.yaml`, `infra/openbao/services.toml`; testler adımlarda;
-`backend/modules/harness/domain/{prompt.py,grounding.py,wait.py}`, `backend/modules/harness/services/{harness_tools.py,
+`backend/modules/harness/domain/{prompt.py,wait.py}`, `backend/modules/harness/services/{harness_tools.py,
 tenant_clock.py}` (K4); `frontend/src/components/shared/chat/steps.tsx`, `frontend/src/locales/en/chat.json`;
 `evals/team_eval.py`;
-`docs/03-api-sozlesmesi.md`, `docs/05-litellm-gateway.md`, `docs/07-ajan-katmani.md`, `docs/adr/README.md`.
+`docs/03-api-sozlesmesi.md`, `docs/05-litellm-gateway.md`, `docs/07-ajan-katmani.md`,
+`docs/18-hesaplar-ve-parolalar.md`, `docs/adr/README.md`.
 
 ### Adımlar (adım başı commit)
 
@@ -446,23 +468,30 @@ Sıra: 1 → 2 (iddia adları). 3 bağımsız. 4 → 5. 6 → 7 → 8 → 9. 11 
 6. **yönetici — (K3) ADR-104 Ek 5.** `docs/adr/README.md` ADR-104 altına: madde 9'daki başlık adı
    `hisar-guard-token`, gerekçe (LiteLLM `x-` başlıklarını izleme üst verisine kopyalıyor; kaynak satırları bu
    plandan), geçişte eski ad da kabul, eski adın kaldırılması sonraki iş, reddedilenler (Hazır çözüm notu (b), (e),
-   (f)), geri dönüş koşulu (LiteLLM öneksiz başlığı da ize yazarsa ya da `extra_headers` öneksiz adı iletmezse eski
-   ada dönülür ve K3 alternatifi uygulanır). Ajan dışı yol: TL onaylı commit, anayasa değişikliği incelemesi (§10).
+   (f)), geri dönüş koşulu (LiteLLM öneksiz başlığı da ize yazarsa ya da `extra_headers` öneksiz adı iletmezse
+   eski ada dönülmez, çünkü bu sızıntıya dönmek olur; TL'ye seçenek sunulur: Hazır çözüm notu (b) yerel denemeyle
+   harcama kaydı doğrulanarak, ya da (e) OTel toplayıcı ve öznitelik süzgeci, yeni bileşen; denetmen önerisi). Ajan dışı yol: TL onaylı commit, anayasa değişikliği incelemesi (§10).
    Kod yok, `Denetim:` istemez. 7–9'dan önce.
 7. **devops — (K3) geçit iki adı iletir.** `infra/litellm/config.{vllm,ollama}.yaml` `extra_headers` iki ad ve yorum,
    `infra/openbao/services.toml:52` yorum. `tests/test_litellm_config.py:47` beklentisi iki ad ve "ilk ad `x-` ile
    başlamaz" denetimi (başka sahipli: `Yönetici kararı:` kaydı, danış test-engineer). docs/05:75,86-91,135: izlere
    yazılma düzeltmesi (bugün `x-` başlığı ize giriyordu, yeni ad girmez, kaynak satırları) ve LiteLLM yükseltme notu
-   ("`x-` kuralı yeniden denetlenir"). Test: `tests/test_litellm_config.py`. Danış: security.
+   ("`x-` kuralı yeniden denetlenir"). Notun yanına yükseltme uyum testi tarifi: LiteLLM konteynerinde `python -I`
+   ile `get_standard_logging_metadata(proxy_server_request={"headers": {"hisar-guard-token": …}})` çağrılır, sonuçta
+   belirteç olmamalı (denetmen önerisi; yükseltme kontrol listesinde, CI'da değil). Test: `tests/test_litellm_config.py`.
+   Danış: security.
 8. **platform-engineer — (K3) yeni ad.** `hisar_core/headers.py`, `apps/guard_service/api/gateway.py::to_call`,
-   `modules/guard/contract/token.py:1` (belge dizesi), `tests/modules/guard/gateway_support.py:192` (sabit). Test
+   `modules/guard/contract/token.py:1` (belge dizesi), `tests/modules/guard/gateway_support.py:192` (sabit),
+   `hisar_core/headers.py:1` modül belge dizesi ("`x-hisar-*` adlarının tek tanımı" → öneksiz `hisar-*` adı da
+   burada; bulgu 3), `docs/18-hesaplar-ve-parolalar.md:361` yeni ad ve geçiş adı notu (bulgu 2; aynı commit). Test
    (API, `tests/modules/guard/test_guard_service_gateway.py`): yeni adla belirteç geçerli. Eski adla geçerli (geçiş).
    İkisi de `[present]` ya da yoksa iddiasız (kurum varsayılanı). İkisi birden gelirse yeni ad. Başka kurumun ya da
    imzasız belirteç yine yok sayılır. `hisar_core` değiştiği için hedefli takıma ek olarak
    `tests/core`, `tests/agent_service/test_guard_gateway_flow.py`, `tests/modules/harness/test_guard_token.py`.
+   `hisar_core` değiştiği için commit'ten önce tam takım (`uv run --frozen pytest -q`), çıkış kodu raporda (bulgu 5).
    Danış: security.
-9. **agent-engineer — (K3) harness belgesi.** `adapters/litellm.py:6`, `domain/caller.py:15` belge dizeleri,
-   docs/07:17. Test: `tests/modules/harness/test_guard_token.py`, `tests/agent_service/test_guard_gateway_flow.py`
+9. **agent-engineer — (K3) harness belgesi.** `adapters/litellm.py:6`, `domain/caller.py:15`,
+   `tests/modules/harness/test_guard_token.py:1` belge dizeleri (beklentiler değişmez; bulgu 3), docs/07:17. Test: `tests/modules/harness/test_guard_token.py`, `tests/agent_service/test_guard_gateway_flow.py`
    (değişmeden yeşil; giden başlık sabitten).
 10. **devops (sunucu, TL ile) — Langfuse kontrolü.** Dağıtımdan önce: güncel bir asistan çağrısının Langfuse izinde
     `metadata` → `requester_custom_headers` içinde `x-hisar-guard-token` var mı (riskin canlı kanıtı). Dağıtımdan
@@ -475,18 +504,29 @@ Sıra: 1 → 2 (iddia adları). 3 bağımsız. 4 → 5. 6 → 7 → 8 → 9. 11 
     `src/i18n-keys.test.ts`, `npx tsc -b --noEmit`. 12'den önce: arka uç adımı yaymadan etiket hazır olur.
 12. **agent-engineer — (K4) saat aracı.** `services/harness_tools.py` (şema), `domain/prompt.py::clock_text`,
     `services/run_prepare.py` (şema her çalıştırmada; okuma aracı koşulu önce), `services/run_graph.py` (yürütücü,
-    adım kaydı), `domain/grounding.py`, `domain/wait.py`. Saat notu bu adımda kalır, 13'te kalkar. Testler:
+    adım kaydı), `domain/wait.py`. `domain/grounding.py` değişmez (bulgu 1 yol a). Saat notu bu adımda kalır, 13'te
+    kalkar. Testler:
     - modül: `clock_text` gün, ay, hafta günü, dakika, dilim adı (yıl geçişi dahil); `wait_kind("current_time")`
-      `None`; `GROUNDED_WITHOUT_SOURCES`.
+      `None`; `current_time` `GROUNDED_WITHOUT_SOURCES`'te değil.
     - gerçek motor (`tests/modules/harness/test_agent_runner.py` düzeni): araçsız asistanda da şemada
       `current_time` var; okuma aracı araçsız asistanda yine yok; model aracı çağırınca sonuç kurumun saat diliminde
-      (sahte saat ve `Europe/Istanbul` dışında bir dilim); adım kaydı `current_time`, onay istenmez; kaynaksız saat
-      cevabı doküman asistanında kaynak korumasına takılmaz; alt asistan koşusunda da araç var.
+      (sahte saat ve `Europe/Istanbul` dışında bir dilim); adım kaydı `current_time`, onay istenmez; alt asistan
+      koşusunda da araç var.
+    - Kaynak koruması (gerçek motor, doküman asistanı): `auto` kipinde yalnızca saat aracı çağrılır → sabit cevap
+      yok; `always` kipinde `needs_documents` hayır → sabit cevap yok; karma (arama boş + saat aracı çağrılmış) →
+      sabit "bulunamadı" cevabı döner.
+    - Araç listesi tam eşitlik beklentileri: `test_agent_runner.py:927`, `:967-968`, `:1222` beklentisine
+      `current_time` eklenir; `:1270-1271` `len(names) - 2` → `- 3`. Eşitlik altkümeye gevşetilmez (bulgu 4;
+      `Tüketici:` satırı).
     - Belge: docs/07 araç listesi ve bağlam bölümü (araç).
-    - Danış: ai-quality (araç açıklaması).
+    - Danış: ai-quality (araç açıklaması; gerçek motorlu değerlendirmelerde araç ve adım sayılarının önceki
+      raporlarla karşılaştırılamaması, sunucu ölçümü notuna).
 13. **agent-engineer — (K4) saat notu kalkar.** `services/harness.py` (`now`, saat notu), `domain/prompt.py`
-    (`time_note` silinir), `services/run_graph.py:91`, `services/tenant_clock.py:1` belge dizesi,
-    `tests/modules/harness/conftest.py` (fikstür silinir). Testler:
+    (`time_note` silinir; `:93,98` "saat notu" yorumu ve belge dizesi), `services/run_graph.py:91`,
+    `services/tenant_clock.py:1` belge dizesi, `tests/modules/harness/conftest.py` (fikstür silinir),
+    `tests/modules/harness/test_always_prefetch.py:67` ve `test_harness.py:138` yorum / belge dizesi (`Tüketici:`
+    satırı; bulgu 3). `backend/tests/contracts/platform/test_tenant_timezone.py:9` "saat notu" belge dizesi: başka
+    sahipli (platform-engineer), `Yönetici kararı:` kaydıyla aynı commit (bulgu 3). Testler:
     - `test_harness.py`: her model çağrısında (araç turu dahil) istekte `Şu an:` / saat notu yok; yeniden deneme
       ipucu hâlâ sorudan hemen önce (K5, değişmez).
     - `test_prompt_layers.py`: `time_note` testi `clock_text` testine dönüşür (12'deki ile birleşir).
@@ -523,6 +563,22 @@ Sıra: 1 → 2 (iddia adları). 3 bağımsız. 4 → 5. 6 → 7 → 8 → 9. 11 
   origin/main HEAD` tek başına, çıkış kodu okunarak.
 - Sunucu kontrolü adım 10 (TL ile).
 
+### Şart → madde (sürüm 3 kaydı)
+
+Kayıt `docs/denetim/2026-12-10-ksd2-tasarim.md` (sürüm 3 @ 340bc634, ŞARTLI UYGUN).
+
+| Şart / öneri | Madde |
+|---|---|
+| Bulgu 1 (C): `current_time` `GROUNDED_WITHOUT_SOURCES`'e eklenmemeli | Yol (a): Sayfa 1 madde 5 (bedel), kabul 5, Risk, Tasarım E › Onay ve yetki, Etki haritası `current_time` satırı, adım 12 (kaynak koruması testleri); TL onayı (sürüm 4) |
+| Bulgu 2 (A): `docs/18-hesaplar-ve-parolalar.md:361` | Adım 8 |
+| Bulgu 3 (A): `prompt.py:93,98`, `test_tenant_timezone.py:9`, `test_always_prefetch.py:67`, `test_harness.py:138`, `headers.py:1`, `test_guard_token.py:1` | Adım 13 (ilk dördü; `test_tenant_timezone.py` `Yönetici kararı:`), adım 8 (`headers.py`), adım 9 (`test_guard_token.py`) |
+| Bulgu 4 (A): `test_agent_runner.py:927,967-968,1222,1270-1271` | Adım 12, Etki haritası `current_time` satırı |
+| Bulgu 5 (A): `hisar_core` → tam takım | Adım 8 |
+| Öneri K4: değerlendirme sayılarının karşılaştırılamaması | Risk, adım 12 danışması |
+| Öneri K3: geri dönüş koşulu "TL'ye seçenek"; yükseltme uyum testi | Adım 6, adım 7 |
+| Öneri: gömülü akışsız hata gövdesindeki `rule` | Kapsam dışı (TL'ye ayrı iş) |
+| Öneri K1 (ek iletisi "tur" sayılmıyor), K2 (`frame.js` seçim mantığının otomatik testi yok) | Değişiklik yok; bugünkü davranış, ileride ele alınabilir |
+
 ### İzleme
 
 | İstek | Madde |
@@ -546,3 +602,6 @@ Sıra: 1 → 2 (iddia adları). 3 bağımsız. 4 → 5. 6 → 7 → 8 → 9. 11 
   saat notu kalkar, `current_time` harness aracı gelir (Tasarım E, adım 11–15). Şablon denemesi (eski adım 11)
   düştü. Yeniden deneme ipucu için K5 TL kararı ("Şimdilik dokunma, ölç (Önerilen)"). Araç adımı metinleri onaylandı
   ("Uygun (Önerilen)").
+- Sürüm 4 (2026-12-10): tasarım kaydı (1. tur, ŞARTLI UYGUN) işlendi. Bulgu 1 (C) yol (a): `current_time` kaynak
+  koruması listesine eklenmez, kabul 5, Tasarım E, Risk ve adım 12 testleri buna göre; TL onayı "Onaylı
+  (Önerilen)". Bulgu 2–5 (A) adım 8, 9, 12, 13'e; öneriler adım 6, 7, Risk ve Kapsam dışına.
