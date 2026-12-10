@@ -1,9 +1,11 @@
 # KYR — Koruma: kurumun ret metni, "Yönlendir" eylemi ve korumayı kapatma
 
-**Durum: sürüm 3 (2026-12-10). Sürüm 2 @ 5a94e917 ŞARTLI UYGUN (`docs/denetim/2026-12-10-kyr-tasarim.md`); dokuz
+**Durum: sürüm 4 (2026-12-10). Sürüm 3 @ 5aa12095 ŞARTLI UYGUN (`docs/denetim/2026-12-10-kyr-tasarim-2.md`); üç
+şart ve iki öneri işlendi (§ "Şart → madde (2. tur kaydı)"); asistan kapatma yetkisi TL kararıyla ("Asistan yetkisi
+yeter"). Sürüm 4 TL onaylı; denetmen tasarım kapısı (3. tur) bekliyor. Sürüm 2 @ 5a94e917 ŞARTLI UYGUN (`docs/denetim/2026-12-10-kyr-tasarim.md`); dokuz
 bulgu ve dört öneri işlendi (§ "Şart → madde (sürüm 2 kaydı)"). TL'nin yeni isteği (korumayı kapatma, kararlar
 "İkisi de (Önerilen)", "KYR'ye ekle (Önerilen)") bu sürümle plana girdi; K4, K5 ve kapatma metinleri TL kararıyla
-kapandı (§ "TL kararları"). Sürüm 3 TL onaylı; denetmen tasarım kapısı (2. tur) bekliyor.** Sürüm geçmişi sonda.
+kapandı (§ "TL kararları").** Sürüm geçmişi sonda.
 
 **Ön koşul: KSD2 main'de.** Plan KSD2'nin (`docs/planlar/KSD2.md` sürüm 4 @ dd729a95, UYGUN kayıt
 `docs/denetim/2026-12-10-ksd2-tasarim-2.md`) birleşmiş hâlini taban alır. KSD2 kodu şu an `wt-ksd2`'de ilerliyor.
@@ -16,6 +18,8 @@ TL onayı (sürüm 3 kapsamı): 2026-12-10 — "İkisi de (Önerilen)" · "KYR'y
 
 TL onayı (sürüm 3): 2026-12-10 — "Onaylı, denetmene gönder (Önerilen)" · K4 "Çalışmaya devam etsin (Önerilen)" · K5
 "Çalışmaya devam etsin (Önerilen)" · kapatma metinleri "Uygun (Önerilen)"
+
+TL onayı (sürüm 4): 2026-12-10 — "Onaylı (Önerilen)" · yetki "Asistan yetkisi yeter"
 
 ## Sayfa 1 — TL için
 
@@ -74,7 +78,8 @@ kapatma yolu yok.
 - Asistanın cevabında (çıktı tarafı) yönlendirme. Cevap üretildikten sonra talimat eklenemez.
 - Dış koruma API'sinin talimat metnini döndürmesi. Dış API yalnızca "redirect" kararını bildirir.
 - Kapatmanın süreli olması (ör. "1 saat sonra kendiliğinden aç"). Ayrı öneri olabilir.
-- Operatör konsolunda kapalı kurumların listesi. Kapalı kurum metrikte görünür (teknik ek); konsol ekranı ayrı iş.
+- Operatör konsolunda kapalı kurumların listesi. Kapalı kurum metrikte görünür (teknik ek), ama metrikte kurum etiketi
+  yok: operatör hangi kurumun kapalı olduğunu göremez. Konsol ekranı ayrı iş; bu not o işe girer.
 - Ölçüm: talimata uyma oranı ve yanlış yakalama. Sunucuda, TL uygulama sonunda koşar. E2E yok.
 
 **TL kararları (2026-12-10):**
@@ -89,6 +94,7 @@ kapatma yolu yok.
 | — | Korumayı kapatmanın yeri | "KYR'ye ekle (Önerilen)". |
 | K4 | Kurum anahtarı kapalıyken saklama maskesi | "Çalışmaya devam etsin (Önerilen)": kayıtlı konuşma başlıkları, geri bildirim, görev e-postası ve görüşme sonucundaki saklama maskesi kurum anahtarından etkilenmez. |
 | K5 | Kurum anahtarı kapalıyken dış koruma API'si ve Dene | "Çalışmaya devam etsin (Önerilen)": `/v1/guard/check`, `/v1/moderations` ve Dene anahtara bakmaz; Dene ekranı uyarıyı gösterir. |
+| — | Asistanda "Koruma kapalı" yetkisi (2. tur bulgu 1) | "Asistan yetkisi yeter": asistanı düzenleyebilen herkes (`platform.assistants.manage`) o asistan için korumayı kapatabilir; ek koruma izni istenmez. Gerekçe: asistanın sahibi zaten profil seçebiliyor ve anlamsal denetimi kapatabiliyor; kurum tabanı kapalı asistanda da uygulanır; değişiklik denetim kaydına girer ve asistan listesinde "Koruma kapalı" rozeti görünür. |
 | — | Kapatma metinleri (sürüm 3) | "Uygun (Önerilen)": teknik ekteki "Yeni B türü metinler" tablosu olduğu gibi. Bundan sonraki metin değişikliği B türü tek sorudur. |
 
 **Değerlendirilip seçilmeyen:**
@@ -100,6 +106,8 @@ kapatma yolu yok.
   "[Sistem notu]" sızıntısı), sunucuda şablon denemesini ön koşul yapmak (model değişince yeniden kırılır).
 - Korumayı kapatma: yalnızca asistan başına ya da yalnızca kurum anahtarı (TL "İkisi de"); ayrı plan (TL "KYR'ye ekle").
 - K4: saklama maskesinin de kapanması. Kapalı dönemde kayıtlara yazılan kişisel veri sonradan geri alınamaz.
+- 2. tur bulgu 1: "Koruma kapalı" için ayrıca `platform.guardrails.manage` izni istemek (denetmen önerisi). TL
+  "Asistan yetkisi yeter" kararıyla seçilmedi.
 - K5: dış koruma API'sinin ve Dene'nin 409 `guard_disabled` dönmesi. Kurumun bu API'yi kullanan uygulaması kapalı
   dönemde hata alır, yönetici korumayı açmadan kuralları deneyemez.
 
@@ -136,7 +144,7 @@ kapatma yolu yok.
 | 7 | agent-engineer | Asistan çalıştırması "Koruma kapalı" iddiasını yazar |
 | 8 | yönetici (TL onaylı commit) | ADR-104 Ek 6 yürürlüğe girer |
 | 9 | platform-engineer | Koruma Servisi geçidi: yönlendirme aşaması, talimatı ekleme, araç turu belleği, yargıç güvencesi, ret metni |
-| 10 | devops + test-engineer (aynı commit) | Model geçidine üçüncü koruyucu, yapılandırma testi, dağıtım sırası ve notu |
+| 10 | devops, ardından test-engineer (iki ardışık commit) | Model geçidine üçüncü koruyucu, yapılandırma testi, dağıtım sırası ve notu |
 | 11 | frontend-engineer | Profil ekranı, Dene, Etkinlik, sohbet engel iletisi, asistanda "Koruma kapalı", kurum anahtarı ve uyarılar |
 | 12 | public-api-engineer | Gömülü pencere kurum metni; dış API belgesi ve değişiklik duyurusu |
 | 13 | voice-engineer | Sesli asistan engelde kurumun metnini okur |
@@ -321,6 +329,7 @@ kapatma yolu yok.
 | Asistanda "Koruma kapalı" | (a) tanımda yeni alan `guard_enabled: bool` (varsayılan açık, saklanmaz); (b) `guard_profile` alanına özel değer (`"off"`) | **(a).** `guard_profile` profil kimliği (UUID) taşıyor; özel değer profil varlık denetimini (`checks.py:57-64`), profil silme sayımını (`pg_guard_profile_refs.py`) ve harness'ı dallandırırdı. Yeni alan `semantic_guard` emsaliyle aynı (varsayılan değer saklanmaz, şablonda taşınmaz). |
 | "Koruma kapalı"nın koruma servisine taşınması | imzalı belirteçte yeni iddia (`GUARD_ENABLED_CLAIM = "enabled"`, KSD2'nin iddia adları emsali) | Var olan imzalı belirteç (ADR-104 madde 9); müşteri taklit edemez. Yeni kanal yok. |
 | Kim kapatabilir | (a) var olan `platform.guardrails.floor`; (b) yeni izin `platform.guardrails.disable` | **(a).** Tabanı düzenleyebilen zaten bütün kuralları boşaltabiliyor; aynı güven düzeyi, varsayılan kurum sahibi. İzin kataloğu ve rol varsayılanları değişmez. (b) seçilirse yeni izin, rol varsayılanı ve ön yüz `can()` satırı; TL isterse ayrı soru. |
+| Asistanda "Koruma kapalı" yetkisi | (a) asistan izni (`platform.assistants.manage`) yeter; (b) ayrıca `platform.guardrails.manage` | **(a), TL kararı "Asistan yetkisi yeter" (2026-12-10).** Kurum özel rolünde asistan izni olup koruma izni olmayan biri o asistanda profilin kişisel veri maskesini ve engel kurallarını kaldırabilir; TL bunu bilerek kabul etti. Dengeleyiciler: taban uygulanır, `assistant.updated` denetim kaydı, asistan listesinde rozet. Danışma: security (adım 15). |
 | Kapatmanın denetim kaydı | var olan `uow.audit.append` (`guard.floor_updated` emsali) | `guard.protection_disabled` / `guard.protection_enabled`; ayrıntıda yalnızca kim ve ne zaman. |
 | Ret metnini kullanıcıya taşımak | (a) guard `blocked_reason` ekinde → tek ayrıştırıcı → `AppError.message` + `details` işareti; (b) agent-service engelde guard-service'e sorar (yeni iç uç, servis belirteci); (c) ön yüz profilden okur | **(a).** Profili ve tarafı yalnızca guard kesin bilir; bütün yollarda (düz model akış çerçevesi dahil) tek kaynak. (b) ek uç, servis belirteci (devops) ve düz model / toplu analiz yolunda ayrı iş. (c) gömülü, ses ve dış API'de yok. Bedel: LiteLLM `Generic Guardrail API blocked request: <ileti>` uyarı logu ve Langfuse hata izi kurumun ret metnini içerir. Kurum yapılandırmasıdır, kullanıcı içeriği değil (§4.3.6); ADR ekinde yazılı. |
 | Hata biçimi | `hisar_core.gateway_errors.block_error`, `hisar_core.errors.relay`, `lib/errors.ts::DETAIL_MESSAGES` | Var olan kayıtlar. `details`'e serbest metin giremez (`_DETAIL_TEXT`), işaret `{field: "message", issue: "tenant"}`, metin `message`'da. Yeni yardımcı yok. |
@@ -362,7 +371,7 @@ Ek arama (sürüm 3): `git grep -n "COUNTED\|DETECTED\|moderation(" -- backend`,
 | geçit aşaması `Stage` | değer eklenir: `redirect` | `apps/guard_service/api/gateway.py::to_call` (9, platform-engineer); `tests/modules/guard/gateway_support.py::litellm_body(stage=…)`: değişmez (parametreli); LiteLLM yapılandırması (10) |
 | `services/gateway.py` (364 satır) | bölünür: talimat bloğu ve satır düzenlemesi `domain/redirect.py` (saf), yönlendirme aşaması `services/redirect_stage.py` | `gateway.py` yalnızca aşamayı yönlendirir (9); dosya 400'ün altında kalır (`tests/test_code_standard*` satır kuralı) |
 | `GUARD_JUDGE_OPT_OUT` (platform sözleşmesi) | değer eklenir: `hisar-koruma-yonlendir` | `platform/adapters/litellm_admin.py:228`: değişmez (listeyi aynen yazar); `tests/modules/platform/test_litellm_admin.py:108-123`: değişmez (sabiti okur) → adım 9'da platform-engineer, kendi yolu; docs/05 korumadan çıkış satırı (9) |
-| `infra/litellm/config.{vllm,ollama}.yaml` | koruyucu eklenir (`skip_system` kapalı, KSD2'nin iki başlık adı) | docs/05 koruyucu tablosu (10); **`backend/tests/test_litellm_config.py:43,48`** kesin kırılır (`set(guards) == set(GUARDS)`, her koruyucuda `skip_system is True`) → test-engineer, adım 10 (aynı commit; beklentiler adımda); `make up-app` / LiteLLM yeniden başlatma (10, dağıtım notu); KSD2'nin eski başlık adını kaldırma işi (sonraki iş) üç koruyucuyu kapsar → teslim raporu notu |
+| `infra/litellm/config.{vllm,ollama}.yaml` | koruyucu eklenir (`skip_system` kapalı, KSD2'nin iki başlık adı) | docs/05 koruyucu tablosu (10); **`backend/tests/test_litellm_config.py:43,48`** kesin kırılır (`set(guards) == set(GUARDS)`, her koruyucuda `skip_system is True`) → test-engineer, adım 10 (devops commit'inin hemen ardından ayrı commit; beklentiler adımda); `make up-app` / LiteLLM yeniden başlatma (10, dağıtım notu); KSD2'nin eski başlık adını kaldırma işi (sonraki iş) üç koruyucuyu kapsar → teslim raporu notu |
 | guard `profiles.policy.refusal` (saklanan veri, davranış) | sohbet yollarında gösterilmeye başlar | mevcut kurum verisi: dağıtım notu ve TL bilgi satırı (10, Sayfa 1) |
 | ön yüz `RulesEditor` / `TopicsEditor` | prop eklenir: hedef (profil / taban) | `floor-panel.tsx`, `profile-editor.tsx` (11); testleri `features/guardrails` (11) |
 | `guard_floors` (tablo) | sütun eklenir: `protection_off boolean NOT NULL DEFAULT false` (göç) | `adapters/pg_floors.py`, `ports.py` taban deposu (5); `services/rules.py::LoadedPolicy` + `PolicyLoader` (5); `adapters/storage_masker.py`: değişmez, çünkü sütunu okumaz (TL K4); docs/02 (5); RLS ve yetkiler: değişmez (tablo düzeyi); `backend/tests/db` göç geri alma (fikstür, değişmez) |
@@ -538,7 +547,10 @@ saf alan kuralı (`decide`), ince router.
     yönlendirme yok. Etkinlik'te yalnızca taban bulguları sayılır; satırın profil kimliği bugünkü gibi yüklenen
     profilinki (kapalı asistanda `guard_profile` boş → kurum varsayılanı; sayım şeması değişmez).
   - İddiasız ya da tanınmayan değer: açık (bugünkü davranış). Kurum anahtarı kapalıysa asistan seçimi önemsizdir.
-  - Asistan değişikliği `assistant.updated` denetim kaydına bugünkü gibi girer.
+  - Yetki (TL "Asistan yetkisi yeter"): `guard_enabled` asistanın geri kalanı gibi `Perm.ASSISTANTS_MANAGE` ile
+    yazılır, ek izin denetimi yok. Asistan değişikliği `assistant.updated` denetim kaydına bugünkü gibi girer
+    (korunur). Asistan listesinde ve kartında "Koruma kapalı" rozeti görünür (`assistant-card.tsx` /
+    `assistant-badge.tsx`).
 - **Güvenlik (adım 15, danışma):**
   - kurum anahtarı yalnızca `GUARDRAILS_FLOOR` ile;
   - asistan "Koruma kapalı" iddiası yalnızca imzalı belirteçte (müşteri başlığı yok sayılır);
@@ -688,7 +700,8 @@ Gerekçeler:
    - guard: `contract/token.py` `GUARD_ENABLED_CLAIM = "enabled"` (+ `__init__` dışa aktarır), `services/gateway.py`
      `selection` / `_selection` (dördüncü değer), `effective(…, enabled)`.
    - Test: studio (`tests/modules/studio`: alan yazılır / okunur, varsayılan saklanmaz, kapalıyken profil 422, şablonda
-     422, şablon güncellemesi seçimi korur); guard API (`test_guard_service_gateway.py`: `enabled: false` → profilin
+     422, şablon güncellemesi seçimi korur; koruma izni olmayan ama asistan izni olan özel rol kapatabilir (TL kararı);
+     asistan izni olmayan 403 (bugünkü kural); `assistant.updated` kaydı yazılır); guard API (`test_guard_service_gateway.py`: `enabled: false` → profilin
      engel kuralı uygulanmaz, tabanın engel kuralı uygulanır; iddiasız → profil; başka kurumun belirteci → yok
      sayılır).
    - Belge: docs/05 madde 2 (iddia), docs/03 portal asistan tanımı.
@@ -737,7 +750,7 @@ Gerekçeler:
      güvencesi, engel iletisi eki) ve korumadan çıkış listesi satırı (KSD2 sonrası satır numarası uygulamada ölçülür).
    - Danış: security (sistem iletisine ekleme, sistem iletisinin guard'a gitmesi, belirteç, yargıç döngüsü),
      ai-quality (talimat bloğu metni).
-10. **devops + test-engineer (aynı commit) — model geçidi yapılandırması ve testi.**
+10. **devops, ardından test-engineer (iki ardışık commit) — model geçidi yapılandırması ve testi.**
     - devops: `infra/litellm/config.vllm.yaml`, `config.ollama.yaml`: `hisar-koruma-yonlendir` (B; `skip_system`
       kapalı, `extra_headers` KSD2'nin iki adıyla). Belge: docs/05 koruyucu tablosu.
     - test-engineer: `backend/tests/test_litellm_config.py` (bulgu 3). Beklentiler:
@@ -747,8 +760,12 @@ Gerekçeler:
         `unreachable_fallback: fail_open`, `fail_on_error: false`;
       - `hisar-koruma` ve `hisar-koruma-anlam`'da `skip_system_message_in_guardrail is True` kalır (KS değişmezi bu iki
         koruyucu için sürer).
-    - Tek commit: test-engineer test değişikliğini yazar, devops yapılandırmayla birlikte commit'ler. Commit
-      iletisinde iki yol için sahip satırı (`test: test-engineer yazdı`). Ara commit'te kırmızı test yok.
+    - İki commit, bu sırayla ve arada başka commit yok (2. tur bulgu 2):
+      1. devops: yalnızca `infra/litellm/*` ve docs/05 tablosu. Bu commit'te `tests/test_litellm_config.py` kırmızıdır
+         (üç koruyucu, yeni koruyucuda `skip_system` false); beklenen ara durum, commit iletisinde yazılır.
+      2. test-engineer, hemen ardından: yalnızca `backend/tests/test_litellm_config.py`. Hat sonu yeşil.
+      Her commit yalnızca kendi sahibinin yollarına dokunur; istisna satırı gerekmez. Hedefli test ikinci commit'te
+      koşulur; tam koşu teslim kapısından önce.
     - **Dağıtım sırası ve notu (teslim raporu, sürüm notu; bulgu 2):**
       1. Göç (`make migrate`), sonra guard-service, platform (portal-api, agent-service, runs-worker) ve ön yüz.
       2. **Yargıç anahtar önbelleği boşaltılır** (LiteLLM yapılandırmasından önce). guard-service'in Redis
@@ -777,7 +794,8 @@ Gerekçeler:
       (kurum metni, C; KSD2 metinlerinin üstüne).
     - Kapatma: Koruma sayfasında anahtar + `ConfirmDialog` (yalnızca `can(me, "platform.guardrails.floor")`), uyarı
       şeridi (herkes); `guard-profile-field.tsx` "Koruma kapalı" seçeneği ve kurum kapalı uyarısı;
-      `features/assistants` (`wizard-values.ts`, `schemas.ts`, `step-behavior.tsx`) `guard_enabled`; asistan rozeti;
+      `features/assistants` (`wizard-values.ts`, `schemas.ts`, `step-behavior.tsx`) `guard_enabled`; asistan listesinde ve
+      kartında "Koruma kapalı" rozeti (`assistant-card.tsx`, `assistant-badge.tsx`);
       Etkinlik ve Dene uyarıları.
     - `locales/en`.
     - Test: `features/guardrails` (editör, Dene, Etkinlik, anahtar: izinli / izinsiz, onay diyaloğu, uyarı şeridi),
@@ -791,6 +809,8 @@ Gerekçeler:
       varken `message` ve bu ayrıntı. İşaretsiz hatada çerçeve KSD2'deki gibi kalır (iç metin yok, KSD2 B kararı).
     - `embed_static/frame.js`: işaret varsa kurumun metni, yoksa KSD2'nin taraflı metinleri aynen. Danış:
       platform-engineer.
+    - docs/03 › Koruma API'si "kapatılamaz taban" cümlesi (`:2068`) dış koruma API'si için doğru kalır (TL K5); yanına
+      "kurum anahtarı kapalıyken sohbet uçları denetimsiz geçer, dış koruma API'si çalışmaya devam eder" notu (öneri).
     - docs/03: `content_blocked` paragrafı (`message` kurum metni, `details` işareti); düz model akış çerçevesi cümlesi;
       Koruma API'si (`action` / `topics[].action` `redirect`, `refusal` tarafa göre, `/v1/moderations` yönlendirme
       konusunda `flagged: true`, kurum anahtarı kapalıyken de çalışır, TL K5); hata tablosu satırı; "Dış sözleşme
@@ -823,12 +843,14 @@ Gerekçeler:
     - Danış: platform-engineer (guard destek dosyası yalnızca okunur).
 15. **security — danışma kaydı (TL isteği: güvenlik danışması adımı).** Adım 5, 6, 7 ve 9'un commit'lerine danışma
     satırı; ayrıca teslim kapısından önce bütünsel inceleme: kurum anahtarının izni ve denetim kaydı, "Koruma kapalı"
+    yetkisinin TL kararıyla asistan izni olması (özel rolde koruma izni olmayan asistan sahibinin profil kurallarını
+    kaldırabilmesi; dengeleyiciler: taban, `assistant.updated` kaydı, liste rozeti), "Koruma kapalı"
     iddiasının yalnızca imzalı belirteçte okunduğu, sistem iletisinin guard'a gidip loglanmadığı, yargıç döngüsünün iki
     katmanla kapandığı, kapalı kurumda takımsız çağrı ve korumadan çıkış kurallarının değişmediği. Kayıt yöneticice
     `docs/denetim/<tarih>-kyr-guvenlik-danisma.md` (metni değiştirmeden). Bulgu (C) türüyse plan sürümü.
 
 **Bağlı dosya / istisna:** adım 3, 4, 5 ve 6'da `frontend/src/lib/{openapi.json,api-types.gen.ts}` (kapalı liste, sahip
-frontend-engineer, danışıldı). Adım 10'daki ortak commit iki sahibin kendi yollarıdır (istisna değil). Başka istisna yok.
+frontend-engineer, danışıldı). Adım 10 iki ayrı commit'tir (her biri kendi sahibinin yolunda). Başka istisna yok.
 
 ### Anayasa / ADR etkisi
 
@@ -862,10 +884,18 @@ frontend-engineer, danışıldı). Adım 10'daki ortak commit iki sahibin kendi 
      iddiası): profil kuralları uygulanmaz, kurum tabanı uygulanır. (b) Kurum anahtarı (`guard_floors.protection_off`,
      izin `platform.guardrails.floor`, denetim kaydı `guard.protection_disabled` / `guard.protection_enabled`):
      açıkken geçitteki bütün aşamalar hiçbir şey uygulamaz ve saymaz; taban, kişisel veri maskesi ve yargıç dahil.
-     Saklama maskesi, dış koruma API'si ve Dene anahtardan etkilenmez (TL K4, K5). KS T4 ("taban hiçbir profilde
-     gevşetilemez") profil ve asistan için aynen geçerlidir; kurum sahibinin bütün korumayı bilerek kapatması T4'ün
-     istisnası olarak TL kararıyla (2026-12-10, "korumayı istersem komple kapatabilmeliyim") kabul edildi. Takımsız
-     çağrı kuralı ve yargıç anahtarının korumadan çıkışı değişmez.
+     Saklama maskesi, dış koruma API'si ve Dene anahtardan etkilenmez (TL K4, K5).
+     (a) için yetki: asistanı düzenleyebilen herkes (`platform.assistants.manage`) o asistan için korumayı kapatabilir,
+     ek koruma izni istenmez (TL 2026-12-10, "Asistan yetkisi yeter"). Gerekçe: asistanın sahibi zaten profil seçip
+     anlamsal denetimi kapatabiliyor; taban kapalı asistanda da uygulanır; değişiklik `assistant.updated` denetim
+     kaydına girer ve asistan listesinde "Koruma kapalı" rozeti görünür.
+     ADR-104 madde 4'teki "kapatılamaz taban" yalnızca şu istisnayla daralır: kurum sahibinin
+     (`platform.guardrails.floor`) kurum anahtarı (`guard_floors.protection_off`) açıkken taban dahil geçitteki hiçbir
+     kural uygulanmaz (TL 2026-12-10, "korumayı istersem komple kapatabilmeliyim"). Profil ve asistan seçimi tabanı yine
+     gevşetemez; madde 4'ün geri kalanı aynen geçerlidir.
+     Kurum anahtarı §7.13 madde 13'teki zorunlu maskelemeyi kapsamaz; dış (frontier) model kararı bunu ayrıca kurar
+     (ADR-104 §7.13(d) notu: dış modelde kural katmanı kapalı-hata, kurum anahtarından bağımsız).
+     Takımsız çağrı kuralı ve yargıç anahtarının korumadan çıkışı değişmez.
 
   Gerekçe: TL isteği "Asistan cevap versin ama talimatla biz cevabı yazalım". Sektör emsalleri: Bedrock Guardrails
   engel iletisi, NeMo Guardrails konuşma kuralları. Geçitte LiteLLM'in kendi yeteneği kullanıldığı için bütün kanallar
@@ -946,6 +976,18 @@ frontend-engineer, danışıldı). Adım 10'daki ortak commit iki sahibin kendi 
 | TL kararları K1–K3, metinler (2026-12-10) | TL kararları tablosu, onay satırı, Değerlendirilip seçilmeyen |
 | Profil şeması değişirse göç ve geri uyum | Hazır çözüm notu son paragraf (profil biçimi göçsüz; kurum anahtarı göçlü, geriye uyumlu), adım 4, 5 |
 
+### Şart → madde (2. tur kaydı)
+
+Kayıt: `docs/denetim/2026-12-10-kyr-tasarim-2.md` (sürüm 3 @ 5aa12095, ŞARTLI UYGUN).
+
+| Şart / öneri | Karşılayan madde |
+|---|---|
+| Bulgu 1 — "Koruma kapalı" için gereken izin tanımsız | TL kararı "Asistan yetkisi yeter": TL kararları tablosu, Değerlendirilip seçilmeyen, Hazır çözüm notu satırı, Tasarım D › Yetki, adım 6 testleri, adım 11 rozet, adım 15, Ek 6 madde 5 (a) |
+| Bulgu 2 — adım 10 iki sahipli tek commit | Adım 10 iki ardışık commit (önce devops, hemen ardından test-engineer; ara commit kırmızı, hat sonu yeşil); "istisna değil" ifadesi kaldırıldı (Bağlı dosya / istisna satırı) |
+| Bulgu 3 — Ek 6 madde 5'te ADR-104 madde 4 ve §7.13 | Ek 6 madde 5: madde 4'ün daraldığı tek istisna ve §7.13 madde 13 cümlesi |
+| Öneri — docs/03:2068 yanına not | Adım 12 › docs/03 |
+| Öneri — metrikte kurum etiketi yok | Sayfa 1 › Kapsam dışı (konsol işi notu) |
+
 ### Şart → madde (sürüm 2 kaydı)
 
 Kayıt: `docs/denetim/2026-12-10-kyr-tasarim.md` (sürüm 2 @ 5a94e917, ŞARTLI UYGUN).
@@ -954,7 +996,7 @@ Kayıt: `docs/denetim/2026-12-10-kyr-tasarim.md` (sürüm 2 @ 5a94e917, ŞARTLI 
 |---|---|
 | Bulgu 1 — araç turu belleği yardımcı çağrılara talimat ekliyor | Hazır çözüm notu › Belleğin kapsamı (ölçüt: ilk sistem iletisinin özeti), Tasarım B › Araç turunda bellek › Kapsam, adım 9 testleri (yönlendirici biçimi, özet biçimi ıska), adım 14 (b'), kabul 2 |
 | Bulgu 2 — dağıtımda yargıç anahtar önbelleği | Adım 10 › Dağıtım sırası 2 (komut, doğrulama, `CALL_KEY_TTL_S` yedeği); öneri: Tasarım B › Yargıç güvencesi, adım 9 testi, Hazır çözüm notu satırı |
-| Bulgu 3 — `test_litellm_config.py` | Adım 10 (test-engineer, aynı commit, beklentiler), Etki haritası satırı |
+| Bulgu 3 — `test_litellm_config.py` | Adım 10 (test-engineer, beklentiler; commit biçimi sürüm 4'te iki ardışık commit), Etki haritası satırı |
 | Bulgu 4 — taban + profil konu birleşimi | Tasarım A (taraf başına birleşim, örnekler), adım 3 birim testleri, kabul 5, Etki haritası `floor._topics` satırı |
 | Bulgu 5 — `gateway.py` ≤ 400 | Tasarım B › Dosya yeri (`domain/redirect.py`, `services/redirect_stage.py`), adım 9, Etki haritası satırı |
 | Bulgu 6 — Ek 6'da Ek 4 (a) ilişkisi, reddedilen "her çağrıda yeniden yargı" | Ek 6 madde 3, Reddedilenler |
@@ -1000,6 +1042,9 @@ Kayıt: `docs/denetim/2026-12-10-kyr-tasarim.md` (sürüm 2 @ 5a94e917, ŞARTLI 
 
 ### Sürüm geçmişi
 
+- Sürüm 4 (2026-12-10): 2. tur kaydının (`docs/denetim/2026-12-10-kyr-tasarim-2.md`, ŞARTLI UYGUN) üç şartı ve iki
+  önerisi işlendi: asistan kapatma yetkisi TL kararıyla ("Asistan yetkisi yeter"), adım 10 iki ardışık commit, Ek 6
+  madde 5'te ADR-104 madde 4 istisnası ve §7.13 cümlesi. TL onayı "Onaylı (Önerilen)".
 - Sürüm 3 (2026-12-10): sürüm 2 kaydının (`docs/denetim/2026-12-10-kyr-tasarim.md`, ŞARTLI UYGUN) dokuz bulgusu ve
   dört önerisi işlendi (§ "Şart → madde"). TL isteği 2 (korumayı kapatma; "İkisi de (Önerilen)", "KYR'ye ekle
   (Önerilen)") eklendi: Tasarım D, adım 5–7 ve 15, göç, yeni B türü metinler, K4 / K5 (TL: ikisi de "Çalışmaya devam etsin (Önerilen)"), TL onayı "Onaylı, denetmene gönder
