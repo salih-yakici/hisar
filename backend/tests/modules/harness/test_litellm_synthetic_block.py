@@ -169,3 +169,44 @@ async def test_free_text_after_the_suffix_is_not_a_marker_in_any_synthetic_path(
     with pytest.raises(AppError) as e:
         _raise_if_synthetic_block({"choices": [{"finish_reason": "content_filter", "message": {"content": content}}]})
     assert e.value.details == [{"field": "rule", "issue": "word"}]
+
+
+WORD = [{"field": "rule", "issue": "word"}]
+
+
+@pytest.mark.parametrize(("marker", "details"), [
+    ("Content blocked: word (output)", [*WORD, {"field": "side", "issue": "output"}]),
+    ("Content blocked: word", WORD),
+    ("Content blocked: Kurum_Kalibi (input)", [{"field": "rule", "issue": "Kurum_Kalibi"}, SIDE]),
+])
+async def test_lowercase_labels_and_word_match_the_shared_mapping_in_every_path(marker, details):
+    """Yönetici kararı KSD adım 12 (B1): etiket kümesi `hisar_core` ile aynı (`[A-Za-z0-9_]{1,24}`); kelime engeli
+    (`word`) akışsız yolla aynı ayrıntıyı üretir (`rule=word` + taraf), ileti etiketsiz. Sentetik yollar ve akış hata
+    çerçevesi."""
+    with pytest.raises(AppError) as e:
+        await _collect(_chunks(_aiter(_sse(marker))))
+    assert e.value.details == details
+    r = httpx.Response(200, stream=_Stream(_sse(marker)))
+    with pytest.raises(AppError) as e:
+        await _relay_checked(r)
+    assert e.value.details == details
+    with pytest.raises(AppError) as e:
+        _raise_if_synthetic_block({"choices": [{"finish_reason": "content_filter", "message": {"content": marker}}]})
+    assert e.value.details == details
+    frame = {"error": {"message": marker, "code": "400"}}
+    parts = _sse("Bir cevap")[:-2] + [b"data: " + json.dumps(frame).encode() + b"\n\n"]
+    with pytest.raises(AppError) as e:
+        await _collect(_chunks(_aiter(parts)))
+    assert e.value.details == details
+    if details[0]["issue"] == "word":
+        assert e.value.message == "İleti kurumun koruma kuralına takıldı"           # kelime / etiket yazılmaz
+
+
+async def test_unshaped_block_frame_stays_unlabelled_and_never_names_the_word():
+    """Biçime uymayan engel iletisi (içerik filtresinin kelime iletisi) akış hata çerçevesinde etiketsiz kalır; gizli
+    kelime ayrıntıya ya da iletiye girmez (ADR-019)."""
+    frame = {"error": {"message": "Content blocked: keyword 'kartal' detected", "code": "400"}}
+    parts = _sse("Bir cevap")[:-2] + [b"data: " + json.dumps(frame).encode() + b"\n\n"]
+    with pytest.raises(AppError) as e:
+        await _collect(_chunks(_aiter(parts)))
+    assert e.value.code == "content_blocked" and not e.value.details and "kartal" not in e.value.message

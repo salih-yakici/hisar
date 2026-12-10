@@ -89,16 +89,18 @@ def _raise_for_status(r: httpx.Response) -> None:
 # tek seferlik yanıtta `finish_reason: content_filter`, akışta "stop" (kaybolur) — akışta işaret, cevabın
 # TAMAMININ bu metin olmasıdır. Modele bu cümleyi aynen yazdıran kullanıcı yalnızca kendi oturumunda hata görür.
 # Koruma Servisi iletisinin isteğe bağlı taraf eki ("Content blocked: TCKN (input)", KSD) `block_error`'a geçer.
-# Kural `hisar_core.gateway_errors` ile aynı: ekin içi bilinmiyorsa yine engel, etiket kalır, taraf yok; ekten sonra
-# serbest metin varsa işaret değil.
-_SYNTHETIC = re.compile(r"Content blocked: ([A-Z0-9_]{1,24})(?: \(([^()]*)\))?")
+# Kural `hisar_core.gateway_errors` ile aynı (etiket `[A-Za-z0-9_]{1,24}`, tam eşleşme): ekin içi bilinmiyorsa yine
+# engel, etiket kalır, taraf yok; ekten sonra serbest metin varsa işaret değil; kelime engelinin etiketi `word` gizli
+# kelime yerine (ADR-019) → `rule=word`, ileti etiketsiz (akışsız yolla aynı ayrıntı).
+_SYNTHETIC = re.compile(r"Content blocked: ([A-Za-z0-9_]{1,24})(?: \(([^()]*)\))?")
 _SIDES = frozenset({"input", "output"})
-# Engel: (etiket, taraf); taraf ek yoksa ya da bilinmiyorsa None
+_WORD = "word"
+# Engel: (etiket, taraf); kelime engelinde etiket boş, taraf ek yoksa ya da bilinmiyorsa None
 Block = tuple[str, str | None]
 
 
 def _block(m: re.Match[str]) -> Block:
-    return m.group(1), m.group(2) if m.group(2) in _SIDES else None
+    return ("" if m.group(1) == _WORD else m.group(1)), m.group(2) if m.group(2) in _SIDES else None
 
 
 def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
@@ -194,7 +196,7 @@ def _sse_data(line: bytes) -> Any:
 def _raise_stream_error(error: object) -> NoReturn:
     message = str((error or {}).get("message", "")) if is_object(error) else ""
     if message.startswith("Content blocked"):
-        m = _SYNTHETIC.match(message)
+        m = _SYNTHETIC.fullmatch(message)          # biçime uymayan ileti (ör. içerik filtresi) etiketsiz
         raise block_error(*_block(m)) if m else AppError.shared(Shared.CONTENT_BLOCKED)
     if CONTEXT_HINT.search(message):
         raise AppError.shared(Shared.CONTEXT_TOO_LONG)

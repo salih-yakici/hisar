@@ -198,3 +198,15 @@ async def test_prefetched_question_is_judged_once_and_the_summary_call_is_not():
     summary, main = proxy.requests
     assert "Özetlenecek iletiler" in summary[0] and summary[1] == "skip"
     assert main[1] == "judge" and main[0] != QUESTION                            # istek ön arama sonucuyla biter
+
+
+async def test_streamed_word_block_names_the_rule_and_the_output_side():
+    """(d, yönetici kararı KSD adım 12 B1) Akışta kelime listesi engeli: guard `Content blocked: word (output)` yayar;
+    harness akışsız yolla aynı ayrıntıyı üretir (`rule=word`, `side=output`), gizli kelime yazılmaz."""
+    w = await _world()
+    agent = _agent(FakeLiteLLM(w, answer("Parola kartal.")))
+    with pytest.raises(AppError) as e:
+        async for _ in agent.astream({"messages": [HumanMessage("parola ne?")]}, stream_mode="messages"):
+            pass
+    assert e.value.code == "content_blocked" and "kartal" not in e.value.message
+    assert e.value.details == [{"field": "rule", "issue": "word"}, {"field": "side", "issue": "output"}]
