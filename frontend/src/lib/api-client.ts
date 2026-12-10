@@ -4,7 +4,7 @@
  * - Aynı köken: /api/* → portal-api (Vite proxy yerelde, ters proxy sunucuda); çerez otomatik.
  * - GET dışı her istekte X-Hisar-CSRF (docs/03 › Oturum ve CSRF).
  * - Hata gövdesi standart biçimden ApiError'a çevrilir; ham mesaj kullanıcıya gösterilmez,
- *   Türkçe karşılık lib/errors.ts'ten gelir.
+ *   Türkçe karşılık lib/errors.ts'ten gelir (sunucu iletisi yalnızca taşınır, KYR kurum metni için).
  */
 import { z } from "zod"
 
@@ -32,6 +32,7 @@ function fromServer<T>(payload: unknown): T {
 const errorBody = z.object({
   error: z.object({
     code: z.string().optional().catch(undefined),
+    message: z.string().optional().catch(undefined),
     request_id: z.string().nullable().optional().catch(undefined),
     details: z
       .array(z.object({ field: z.string(), issue: z.string() }))
@@ -45,7 +46,13 @@ function errorFrom(status: number, payload: unknown, requestId: string | null): 
   const error = errorBody.safeParse(payload).data?.error
   // Gövdesiz 502/503/504: proxy arka uca ulaşamadı (servis kapalı / yeniden başlıyor)
   const fallback = status >= 502 && status <= 504 ? "service_unavailable" : "unexpected_error"
-  return new ApiError(status, error?.code ?? fallback, error?.request_id ?? requestId, error?.details ?? [])
+  return new ApiError(
+    status,
+    error?.code ?? fallback,
+    error?.request_id ?? requestId,
+    error?.details ?? [],
+    error?.message ?? null
+  )
 }
 
 async function apiRequest<T>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
@@ -184,7 +191,7 @@ export type StreamEvent =
 
 /**
  * POST + SSE: olaylar geldikçe `onEvent`; `done` gövdesini döner. Akış başlamadan hata → ApiError (aynı
- * eşleme); akış ortasındaki `error` olayı → ApiError(502, kod).
+ * eşleme); akış ortasındaki `error` olayı → ApiError(502, kod, ayrıntı, ileti).
  */
 export async function apiStream<T>(
   path: string,
@@ -220,7 +227,8 @@ export async function apiStream<T>(
       buffer = buffer.slice(cut + 2)
       if (!block.startsWith("data: ")) continue
       const event = fromServer<StreamEvent>(JSON.parse(block.slice(6)))
-      if (event.type === "error") throw new ApiError(502, event.code, requestId, event.details ?? [])
+      if (event.type === "error")
+        throw new ApiError(502, event.code, requestId, event.details ?? [], event.message || null)
       onEvent(event)
       if (event.type === "done") return fromServer<T>(event) // `type` alanı ChatOut'ta yok sayılır
     }

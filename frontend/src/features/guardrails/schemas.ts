@@ -39,7 +39,7 @@ const rulesFieldFor = (limits: TenantLimits) =>
       })
   })
 
-/** Profil düzenleyici: ad, kip, ret cümlesi ve kurallar. */
+/** Profil düzenleyici: ad, kip, iki engel metni (mesaj ve cevap, KYR K1) ve kurallar. */
 export const profileSchemaFor = (limits: TenantLimits) =>
   z.object({
     name: z
@@ -52,6 +52,10 @@ export const profileSchemaFor = (limits: TenantLimits) =>
       .string()
       .trim()
       .max(REFUSAL_MAX, limitError(k("Ret cümlesi en fazla {{max}} karakter."), REFUSAL_MAX)),
+    refusal_output: z
+      .string()
+      .trim()
+      .max(REFUSAL_MAX, limitError(k("Cevap ret metni en çok {{max}} karakter."), REFUSAL_MAX)),
     rules: rulesFieldFor(limits),
   })
 export type ProfileValues = z.infer<ReturnType<typeof profileSchemaFor>>

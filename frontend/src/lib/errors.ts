@@ -307,6 +307,17 @@ function blockedMessage(side: string | undefined, rule: string | undefined): str
     : null
 }
 
+/** Kurumun ret metni (KYR, ADR-104 Ek 6): sunucu `{field: "message", issue: "tenant"}` ile işaretlediyse ileti
+ * kurumun yöneticisinin yazdığı metindir, sonuna kuralları kimin belirlediği eklenir. İşaretsiz sunucu iletisi hiçbir
+ * kodda gösterilmez (ham ileti kuralı). */
+const TENANT_MESSAGE = "tenant"
+
+function tenantRefusal(detail: (field: string) => string | undefined, error: ApiError): string | null {
+  const message = error.serverMessage?.trim()
+  if (detail("message") !== TENANT_MESSAGE || !message) return null
+  return translate("{{message}} Bu kuralları kurumunun yöneticileri belirler.", { message })
+}
+
 /** Kullanıcının mesajı girdi denetiminde engellendi mi (KSD): kayıtsız sohbet turu düşürür. */
 export function isInputBlock(error: unknown): boolean {
   return error instanceof ApiError && error.code === "content_blocked" && readDetail(error)("side") === "input"
@@ -323,7 +334,7 @@ const DETAIL_MESSAGES: Record<string, DetailMessage> = {
         )
       : null
   },
-  content_blocked: (detail) => blockedMessage(detail("side"), detail("rule")),
+  content_blocked: (detail, error) => tenantRefusal(detail, error) ?? blockedMessage(detail("side"), detail("rule")),
   // Şablon kataloğu (SK, operatör konsolu): kuralın nedeni operatörün kendi girdisine dair, iletiye eklenir
   template_invalid: templateReason("template_invalid"),
   template_audience_invalid: templateReason("template_audience_invalid"),

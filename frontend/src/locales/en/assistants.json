@@ -638,5 +638,6 @@
   "Mesai 09.00'da başlar.": "Working hours start at 09:00.",
   "Uzaktan çalışma haftada iki gündür.": "Remote work is two days a week.",
   "Kişisel veri maskeleme ve içerik denetimi; kurallar Koruma sayfasındaki profillerde.": "Personal data masking and content checks; the rules live in profiles on the Guard page.",
-  "Koruma profilleri kurum genelinde, Koruma sayfasından yönetilir.": "Guard profiles are organization-wide and managed on the Guard page."
+  "Koruma profilleri kurum genelinde, Koruma sayfasından yönetilir.": "Guard profiles are organization-wide and managed on the Guard page.",
+  "Koruma kapalı asistanda profil seçilemez.": "You can't choose a profile for an assistant with protection off."
 }

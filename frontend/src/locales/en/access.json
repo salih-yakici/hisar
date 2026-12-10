@@ -118,7 +118,7 @@
   "Kurum API anahtarı oluştur, sil": "Create and delete organization API keys",
   "Onay isteklerini gör, onayla, reddet; dört göz bildirimleri": "View, approve and reject approval requests; four-eyes notifications",
   "Koruma kurallarını düzenle": "Edit guardrails",
-  "Kurum koruma tabanını düzenle": "Edit the organization's guardrail floor",
+  "Kurum koruma tabanını düzenle ve korumayı tamamen kapat": "Edit the organization's guardrail floor and turn off protection entirely",
   "Şablon ve skill kataloğunu, modelleri gör": "View the template and skill catalog and models",
   "SSO ayarını gör": "View SSO settings",
   "SSO kur, alan adı doğrula, aç / kapat": "Set up SSO, verify domains, turn it on / off",

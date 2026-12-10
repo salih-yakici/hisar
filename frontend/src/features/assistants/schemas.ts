@@ -316,13 +316,17 @@ const wizardFieldsFor = (limits: TenantLimits) =>
     sampling: samplingField, // gelişmiş model ayarları (MAY); boş alan modele gitmez (K2)
     guard_profile: z.string(), // koruma profili (KS); "" = kurum varsayılanı
     semantic_guard: z.boolean(), // anlamsal denetim (KS K1); taban zorluyorsa kapatılamaz
+    guard_enabled: z.boolean(), // false = "Koruma kapalı" (KYR): profil kuralları yok, taban kalır; profil boş
   })
-/** Gelişmiş alanların aralığı seçili modelden (`models`; liste yüklenmediyse yalnızca sayı denetimi, MAY). */
+const OFF = k("Koruma kapalı asistanda profil seçilemez.")
+/** Gelişmiş alanların aralığı seçili modelden (`models`; liste yüklenmediyse yalnızca sayı denetimi, MAY); "Koruma
+ * kapalı"da profil boş (KYR, sunucuyla aynı kural). */
 export const wizardSchemaFor = (limits: TenantLimits, models?: readonly AvailableModel[]) =>
   wizardFieldsFor(limits).superRefine(
     (v, ctx) => {
       for (const { name, message } of samplingIssues(v.sampling, samplingParamsFor(models, v.model) ?? []))
         ctx.addIssue({ code: "custom", path: ["sampling", name], message })
+      if (!v.guard_enabled && v.guard_profile) ctx.addIssue({ code: "custom", path: ["guard_profile"], message: OFF })
     },
     // Başka adımdaki hata (ör. boş ad) Gelişmiş denetimini atlatmasın: yalnızca model ve sampling geçerliyse koşar
     { when: (p) => !p.issues.some((i) => i.path?.[0] === "model" || i.path?.[0] === "sampling") }
@@ -376,6 +380,7 @@ export const WIZARD_STEPS = [
       // Koruma profili ve anlamsal denetim (KS): Davranış adımının sonunda
       "guard_profile",
       "semantic_guard",
+      "guard_enabled",
     ],
   },
   { id: "evaluate", label: k("Değerlendir"), fields: [] },

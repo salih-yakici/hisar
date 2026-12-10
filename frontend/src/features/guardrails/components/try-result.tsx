@@ -1,5 +1,5 @@
-/** Dene sonucu: güvenli / değil, izle kipinde "uygulansaydı", kategori kırılımı, maskelenmiş metin, ret cümlesi,
- * koruma modeli durumu ve aynı denetimin API örneği. */
+/** Dene sonucu: güvenli / değil, izle kipinde "uygulansaydı", kategori kırılımı, yönlendirmede asistana eklenecek
+ * talimat (KYR), maskelenmiş metin, tarafa göre ret metni, koruma modeli durumu ve aynı denetimin API örneği. */
 import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
@@ -33,6 +33,8 @@ export function TryResult({
   const safe = isSafe(r)
   const blocked = r.verdict === "block"
   const monitorBlock = r.mode === "monitor" && wouldBlock(r)
+  // Uygulanan yönlendirme: konunun talimatı (taslak ya da kayıtlı profil konularından); engel varsa boş gelir
+  const instructions = (r.redirect ?? []).flatMap((id) => topics.find((x) => x.id === id)?.instruction ?? [])
   return (
     <div className="flex flex-col gap-4 border-t pt-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -69,11 +71,17 @@ export function TryResult({
         <p className="text-sm text-muted-foreground">{t("Hiçbir kural eşleşmedi.")}</p>
       )}
 
+      {instructions.map((instruction) => (
+        <p key={instruction} className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm break-words">
+          {t("Mesaj engellenmez; asistana şu talimat eklenir: {{instruction}}", { instruction })}
+        </p>
+      ))}
+
       {blocked ? (
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium">{t("Ret cümlesi")}</span>
           <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
-            {r.refusal ?? t("Metin modele gitmez; özel ret cümlesi yazılmamış.")}
+            {r.refusal ?? t("Metin modele gitmez; bu taraf için ret metni yazılmamış.")}
           </p>
         </div>
       ) : (

@@ -23,6 +23,9 @@ export const ACTIVITY: Record<string, { text: string; to?: string }> = {
   "sso.approved": { text: k("Kurumsal giriş onaylandı"), to: "/sso" },
   "sso.rejected": { text: k("Kurumsal giriş isteği reddedildi"), to: "/sso" },
   "sso.removed": { text: k("Kurumsal giriş kaldırıldı"), to: "/sso" },
+  // Kurum anahtarı "Korumayı tamamen kapat" (KYR)
+  "guard.protection_disabled": { text: k("Koruma kurum genelinde kapatıldı"), to: "/guardrails" },
+  "guard.protection_enabled": { text: k("Koruma kurum genelinde açıldı"), to: "/guardrails" },
 }
 
 export const SERVICE_LABEL = {

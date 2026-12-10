@@ -130,3 +130,16 @@ describe("asistan kartı › içerik (SAS)", () => {
     expect(within(card).getByText("Sesli")).toHaveClass("sr-only")
   })
 })
+
+describe("AssistantCard › Koruma kapalı rozeti (KYR)", () => {
+  it("guard_enabled: false ise rozet görünür; açık ya da yazılmamışsa görünmez", () => {
+    const off = asst({ definition: { guard_enabled: false } } as unknown as Partial<Assistant>)
+    const { badges } = renderCard(off)
+    expect(within(badges as HTMLElement).getByText("Koruma kapalı")).toBeInTheDocument()
+  })
+
+  it("koruma açıkken rozet yok", () => {
+    renderCard(asst({ definition: { guard_enabled: true } } as unknown as Partial<Assistant>))
+    expect(screen.queryByText("Koruma kapalı")).toBeNull()
+  })
+})

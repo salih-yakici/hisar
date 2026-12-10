@@ -74,6 +74,7 @@ describe("adım adım form", () => {
       sampling: {},
       guard_profile: "",
       semantic_guard: true,
+      guard_enabled: true,
     })
     expect(r.success).toBe(false)
     expect(r.error?.issues.map((i) => i.path[0])).toEqual(["name"])
@@ -99,6 +100,24 @@ describe("adım adım form", () => {
     // Başka adımdaki hata (boş ad) Gelişmiş denetimini atlatmaz (adım geçişi yalnızca o adımın alanlarına bakar)
     const issues = withModels.safeParse({ ...valid, name: " ", sampling: { top_k: 500 } }).error?.issues ?? []
     expect(issues.map((i) => i.path.join("."))).toEqual(["name", "sampling.top_k"])
+  })
+})
+
+describe("Koruma kapalı (KYR)", () => {
+  it("kapalı asistanda profil seçilemez; profil boşken ya da koruma açıkken geçer", async () => {
+    const { wizardSchemaFor } = await import("./schemas")
+    const schema = wizardSchemaFor(TENANT_LIMITS_DEFAULT)
+    const valid = fromAssistant({
+      name: "İK",
+      collection_ids: [],
+      definition: { model: "strong", system_prompt: "x", tools: [] },
+    } as never)
+    const issues = schema.safeParse({ ...valid, guard_enabled: false, guard_profile: "p2" }).error?.issues ?? []
+    expect(issues.map((i) => [i.path.join("."), i.message])).toEqual([
+      ["guard_profile", "Koruma kapalı asistanda profil seçilemez."],
+    ])
+    expect(schema.safeParse({ ...valid, guard_enabled: false, guard_profile: "" }).success).toBe(true)
+    expect(schema.safeParse({ ...valid, guard_enabled: true, guard_profile: "p2" }).success).toBe(true)
   })
 })
 

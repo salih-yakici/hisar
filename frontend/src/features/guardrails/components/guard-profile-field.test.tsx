@@ -15,25 +15,33 @@ const PROFILES = [
   profile({ id: "p2", name: "Müşteri hizmetleri", is_default: false, policy: { mode: "monitor", rules: RULES } }),
 ]
 
-const seen: { profile?: string; semantic?: boolean } = {}
+const seen: { profile?: string; semantic?: boolean; enabled?: boolean } = {}
 
 function Harness({
   initial,
   semanticError,
 }: {
-  initial: { profile: string; semantic: boolean }
+  initial: { profile: string; semantic: boolean; enabled?: boolean }
   semanticError?: string
 }) {
   const [profile, setProfile] = useState(initial.profile)
   const [semantic, setSemantic] = useState(initial.semantic)
+  const [enabled, setEnabled] = useState(initial.enabled ?? true)
   useEffect(() => {
     seen.profile = profile
     seen.semantic = semantic
-  }, [profile, semantic])
+    seen.enabled = enabled
+  }, [profile, semantic, enabled])
   return (
     <GuardProfileField
       profile={profile}
       onProfile={setProfile}
+      enabled={enabled}
+      // Formun işi (step-behavior): kapatınca profil boşalır
+      onEnabled={(on) => {
+        setEnabled(on)
+        if (!on) setProfile("")
+      }}
       semantic={semantic}
       onSemantic={setSemantic}
       onSemanticSync={setSemantic}
@@ -44,10 +52,11 @@ function Harness({
 
 function renderField(
   floor: GuardStatus["floor_semantic"] = [],
-  initial = { profile: "", semantic: true },
-  err?: string
+  initial: { profile: string; semantic: boolean; enabled?: boolean } = { profile: "", semantic: true },
+  err?: string,
+  over: Partial<GuardStatus> = {}
 ) {
-  stubApi({ "/guardrails/profiles": PROFILES, "/guardrails/status": status({}, floor) })
+  stubApi({ "/guardrails/profiles": PROFILES, "/guardrails/status": { ...status({}, floor), ...over } })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createRouter({
     routeTree: createRootRoute({ component: () => <Harness initial={initial} semanticError={err} /> }),
@@ -116,5 +125,42 @@ describe("asistan › Koruma profili (KS)", () => {
       "Kurum tabanı bu asistanda anlamsal denetim istiyor; anahtar kapatılamaz."
     )
     expect(await screen.findByText(/anahtar kapatılamaz/)).toBeInTheDocument()
+  })
+})
+
+describe("asistan › Koruma kapalı (KYR)", () => {
+  it("seçilince profil boşalır, açıklama görünür; anlamsal anahtar ve düzenle bağlantısı gizlenir", async () => {
+    const user = renderField([], { profile: "p2", semantic: true })
+    const select = await screen.findByRole("combobox", { name: "Koruma profili" })
+    await user.selectOptions(select, screen.getByRole("option", { name: "Koruma kapalı" }))
+    expect(seen.enabled).toBe(false)
+    expect(seen.profile).toBe("")
+    expect(select).toHaveValue("off")
+    expect(screen.getByText("Bu asistanda profil kuralları uygulanmaz. Kurum tabanı yine uygulanır.")).toBeVisible()
+    expect(screen.queryByRole("switch", { name: /Anlamsal denetim/ })).toBeNull()
+    expect(screen.queryByRole("link", { name: /Koruma sayfasında düzenle/ })).toBeNull()
+  })
+
+  it("kapalıdan profil seçimine dönünce koruma açılır ve profil yazılır", async () => {
+    const user = renderField([], { profile: "", semantic: true, enabled: false })
+    const select = await screen.findByRole("combobox", { name: "Koruma profili" })
+    expect(select).toHaveValue("off")
+    await user.selectOptions(select, "p2")
+    expect(seen.enabled).toBe(true)
+    expect(seen.profile).toBe("p2")
+    expect(screen.getByRole("switch", { name: /Anlamsal denetim/ })).toBeInTheDocument()
+  })
+
+  it("kurum anahtarı kapalıyken seçimin etkisiz olduğu yazılır", async () => {
+    renderField([], { profile: "", semantic: true }, undefined, { protection_off: true })
+    expect(
+      await screen.findByText("Koruma kurum genelinde kapalı; bu asistanın seçimi şu an etkisiz.")
+    ).toBeInTheDocument()
+  })
+
+  it("kurum anahtarı açıkken uyarı yok", async () => {
+    renderField([], { profile: "", semantic: true }, undefined, { protection_off: false })
+    await screen.findByRole("combobox", { name: "Koruma profili" })
+    expect(screen.queryByText(/Koruma kurum genelinde kapalı/)).toBeNull()
   })
 })

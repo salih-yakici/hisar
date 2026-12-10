@@ -200,3 +200,28 @@ describe("sihirbaz değerleri › koruma profili (KS)", () => {
     expect(result.current.getFieldState("guard_profile").error?.message).toMatch(/Koruma profili bulunamadı/)
   })
 })
+
+describe("sihirbaz değerleri › Koruma kapalı (KYR)", () => {
+  const base = () => fromAssistant({ name: "İK", collection_ids: [], definition: template({}).definition } as never)
+
+  it("yazılmamışsa koruma açık; açık tanım guard_enabled: true taşır", () => {
+    expect(base().guard_enabled).toBe(true)
+    expect(definitionOf(base(), null)).toMatchObject({ guard_enabled: true, guard_profile: null })
+  })
+
+  it("kayıtlı kapalı tanım forma kapalı gelir", () => {
+    const v = fromAssistant({
+      name: "İK",
+      collection_ids: [],
+      definition: template({ guard_enabled: false }).definition,
+    } as never)
+    expect(v.guard_enabled).toBe(false)
+  })
+
+  it("kapalıyken gönderilen gövdede profil yok, guard_enabled: false", () => {
+    expect(definitionOf({ ...base(), guard_enabled: false, guard_profile: "p2" }, null)).toMatchObject({
+      guard_enabled: false,
+      guard_profile: null,
+    })
+  })
+})

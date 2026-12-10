@@ -1,5 +1,5 @@
 /** Dene (KS, ses stüdyosu gibi): metin girdi ya da çıktı olarak kayıtlı profille ya da düzenlenen taslakla denetlenir.
- * Metin saklanmaz, loglanmaz, Etkinlik'e sayılmaz. */
+ * Metin saklanmaz, loglanmaz, Etkinlik'e sayılmaz. Kurum anahtarı kapalıyken de çalışır (TL K5), uyarıyla. */
 import { useMemo, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -85,6 +85,11 @@ export function TryPanel({
           {draft ? t("Kaydetmeden, formdaki ayarlarla. Metin saklanmaz, loglanmaz.") : t("Metin saklanmaz, loglanmaz.")}
         </p>
       </div>
+      {status.protection_off && (
+        <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
+          {t("Koruma kurum genelinde kapalı. Dene sonucu, koruma açılınca uygulanacak kuralları gösterir.")}
+        </p>
+      )}
       <form onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4" noValidate>
         <div className={cn("grid gap-4", !compact && "sm:grid-cols-2")}>
           {!draft && (

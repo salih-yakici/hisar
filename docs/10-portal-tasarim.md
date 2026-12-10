@@ -567,7 +567,9 @@ Dört durum (yükleniyor / boş / hata / dolu), hata kodları Türkçe (`lib/err
 Ana menüde **Koruma** (`/guardrails`; ayarlardan çıktı, eski `/settings?section=security` buraya yönlenir, çapa
 korunur). Üstte durum ucu (`GET /guardrails/status`) servis ya da koruma modeli sağlıksız diyorsa uyarı şeridi
 ("Koruma servisine ulaşılamıyor; istekler denetimsiz geçiyor" / "Koruma modeli yanıt vermiyor; istekler anlamsal
-denetimsiz geçiyor", son hata zamanı; `components/shared/guard-health-strip.tsx`, operatör kartıyla ortak). Dört sekme,
+denetimsiz geçiyor", son hata zamanı; `components/shared/guard-health-strip.tsx`, operatör kartıyla ortak). Kurum
+anahtarı kapalıysa (`GET /guardrails/status.protection_off`, KYR) en üstte herkese "Koruma kurum genelinde kapalı.
+Hiçbir kural uygulanmıyor." şeridi; `platform.guardrails.floor` iznine şeritte **Korumayı aç** (onaysız). Dört sekme,
 açık sekme adreste (`?tab=profiles|floor|try|activity`):
 - **Profiller:** TanStack Table (ad, kip rozeti İzle / Uygula, "Kurum varsayılanı", kullanan asistan sayısı; sayı
   asistan listesinden rota katmanında birleşir, listeyi göremeyene "—"); dar ekranda kart. Satırda Düzenle (üyede
@@ -575,24 +577,39 @@ açık sekme adreste (`?tab=profiles|floor|try|activity`):
   kurumun `guard_profiles_per_tenant` sınırında kapanır ("En fazla {{max}} profil."). **Düzenleyici** (`?profile=<kimlik>|new`,
   react-hook-form + zod): ad, kip (yeni profil izle kipinde), içerik kategorileri ızgarası (kullanıcı mesajı / asistan
   cevabı: Kapalı / İşaretle / Engelle), KVKK varlıkları (Kapalı / Maskele / Engelle), yasak konular (doğal dille ad +
-  tanım, taraf, eylem; sınır `guard_topics_per_profile`), kelime / kalıp kuralları (`#` rakam, `?` harf, canlı örnek;
-  sınır `guardrail_rules_per_tenant`), kapsam (doküman parçaları, model cevapları), ret cümlesi. Tabandaki kural kilit
+  tanım, taraf, eylem Kapalı / İşaretle / Yönlendir / Engelle; sınır `guard_topics_per_profile`; **Yönlendir** (KYR)
+  yalnızca profilde: taraf "Kullanıcı mesajı"na kilitlenir, "Asistana talimat" 10–500 karakter istenir, satırda
+  talimat görünür; kayıtlı konu yalnızca talimatlı ve yalnızca kullanıcı mesajındaysa Yönlendir'e geçer), kelime /
+  kalıp kuralları (`#` rakam, `?` harf, canlı örnek; sınır `guardrail_rules_per_tenant`), kapsam (doküman parçaları,
+  model cevapları), **Engel metinleri** (KYR K1: "Mesaj engellendiğinde gösterilecek metin" `refusal` ve "Cevap
+  engellendiğinde gösterilecek metin" `refusal_output`; cevap boşsa mesaj metni, ikisi de boşsa genel engel iletisi;
+  sohbette, gömülü pencerede, seste ve dış API'de gösterilir). Tabandaki kural kilit
   simgesi ve "Tabandan" etiketiyle, tabanın altındaki seçenek kapalı; tabandaki konu ve kurallar salt okunur satır.
   Yapışkan alt çubukta "uygulanacak" özeti (uygula kipinde taban ∪ profil, izle kipinde yalnızca taban) ve Kaydet. Sağda
   (dar ekranda altta) **Bu taslağı dene**: kaydetmeden formdaki ayarlarla.
-- **Taban:** aynı ızgara; yalnızca `platform.guardrails.floor` (kurum sahibi) kaydeder, diğerleri salt okur.
+- **Taban:** aynı ızgara (konularda Yönlendir yok); yalnızca `platform.guardrails.floor` (kurum sahibi, izin etiketi
+  "Kurum koruma tabanını düzenle ve korumayı tamamen kapat") kaydeder, diğerleri salt okur. Aynı izne ızgaranın üstünde
+  **Korumayı tamamen kapat** anahtarı (KYR, `PUT /guardrails/protection`): kapatmak onay diyaloğu ister ("Koruma
+  tamamen kapatılsın mı?" → **Korumayı kapat**), açmak istemez; kapatma ve açma denetim kaydına (panelin son
+  etkinliklerinde "Koruma kurum genelinde kapatıldı / açıldı").
 - **Dene** (yalnızca `platform.guardrails.manage`): profil seçimi, Kullanıcı mesajı / Asistan cevabı, metin (sınır
   `guard_check_max_chars`). Sonuç: Güvenli / Güvenli değil rozeti (izle kipinde "uygulansaydı engellenirdi"), kategori
-  kırılımı (kural adı, tür, eşleşme, sonuç rozeti), maskelenmiş metin ya da engelde ret cümlesi, koruma modeli durumu
-  (denetlenmedi / kapalı), "Kodu göster" (`POST /v1/guard/check` curl). Metin saklanmaz, loglanmaz, sayılmaz.
-- **Etkinlik:** 7 / 30 gün (`?days=`); engellenen, işaretlenen, maskelenen, "uygulansaydı" (izle kipi) ve
-  denetlenemeyen toplamları; profil ve kurala göre tablo (dar ekranda kart). Yalnızca sayı. Boşsa profillere yönlendiren
-  boş durum.
+  kırılımı (kural adı, tür, eşleşme, sonuç rozeti), yönlendirmede "Mesaj engellenmez; asistana şu talimat eklenir:
+  <talimat>", maskelenmiş metin ya da engelde tarafa göre ret metni (yoksa "bu taraf için ret metni yazılmamış"), koruma
+  modeli durumu (denetlenmedi / kapalı), "Kodu göster" (`POST /v1/guard/check` curl). Metin saklanmaz, loglanmaz,
+  sayılmaz. Kurum anahtarı kapalıyken de çalışır (TL K5), üstte "Dene sonucu, koruma açılınca uygulanacak kuralları
+  gösterir" uyarısıyla.
+- **Etkinlik:** 7 / 30 gün (`?days=`); engellenen, işaretlenen, maskelenen, yönlendirilen (KYR), "uygulansaydı" (izle
+  kipi) ve denetlenemeyen toplamları; profil ve kurala göre tablo (dar ekranda kart). Yalnızca sayı. Boşsa profillere
+  yönlendiren boş durum. Kurum anahtarı kapalıyken "Koruma kapalıyken sayım yapılmaz." notu.
 
 Üye salt okunur görür (profil Gör, taban salt okunur, Dene yok). Asistan formunun Davranış adımının sonunda **Koruma**
 bölümü (rota katmanı `guard` yuvasıyla `GuardProfileField`'ı verir; SAS, ayrı Koruma adımı yok): **Koruma profili**
-seçimi ("Kurum varsayılanı (<ad> · <kip>)" = boş, `guard_profile: null`; ardından öteki profiller), seçili profilin kip
-rozeti ve yeni sekmede "Koruma sayfasında düzenle"; altında **Anlamsal denetim** anahtarı ("Kapalıyken yargıç modeli
+seçimi ("Kurum varsayılanı (<ad> · <kip>)" = boş, `guard_profile: null`; ardından öteki profiller; sonda **Koruma
+kapalı**, KYR: `guard_enabled: false`, profil boşalır, "Bu asistanda profil kuralları uygulanmaz. Kurum tabanı yine
+uygulanır."; kartta "Koruma kapalı" rozeti; kurum anahtarı kapalıysa üstte "bu asistanın seçimi şu an etkisiz"),
+seçili profilin kip rozeti ve yeni sekmede "Koruma sayfasında düzenle"; altında (koruma açıkken) **Anlamsal denetim**
+anahtarı ("Kapalıyken yargıç modeli
 çağrılmaz, maliyet oluşmaz; KVKK ve kelime kuralları sürer"). Taban anlamsal kategori zorluyorsa
 (`/guardrails/status.floor_semantic`) anahtar kilitli ve açık, altında "Kurum tabanı anlamsal denetim istiyor:
 <kategoriler>"; sunucunun `guard_semantic_required` / `guard_profile_not_found` hatası ilgili alana yazılır.

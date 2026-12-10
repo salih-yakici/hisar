@@ -39,10 +39,13 @@ function firstError(errors: FieldErrors<WizardValues>, names: (keyof WizardValue
   return undefined
 }
 
-/** Koruma yuvasına verilen denetimli değerler (KS): profil (`""` kurum varsayılanı) ve anlamsal denetim. */
+/** Koruma yuvasına verilen denetimli değerler (KS): profil (`""` kurum varsayılanı), anlamsal denetim ve "Koruma
+ * kapalı" (KYR; kapatınca profil boşalır). */
 export interface GuardSlot {
   profile: string
   onProfile: (id: string) => void
+  enabled: boolean
+  onEnabled: (on: boolean) => void
   semantic: boolean
   onSemantic: (on: boolean) => void
   /** Değeri formu kirletmeden yazar (taban kilidi düzeltmesi) */
@@ -74,7 +77,15 @@ export function StepBehavior({
   const sampling = useSamplingCount(form)
   const guardProfile = useWatch({ control: form.control, name: "guard_profile" })
   const semanticGuard = useWatch({ control: form.control, name: "semantic_guard" })
+  const guardEnabled = useWatch({ control: form.control, name: "guard_enabled" })
   const onProfile = useCallback((id: string) => form.setValue("guard_profile", id, { shouldDirty: true }), [form])
+  const onEnabled = useCallback(
+    (on: boolean) => {
+      form.setValue("guard_enabled", on, { shouldDirty: true })
+      if (!on) form.setValue("guard_profile", "", { shouldDirty: true, shouldValidate: true })
+    },
+    [form]
+  )
   const onSemantic = useCallback((on: boolean) => form.setValue("semantic_guard", on, { shouldDirty: true }), [form])
   const onSemanticSync = useCallback(
     (on: boolean) => form.setValue("semantic_guard", on, { shouldDirty: false }),
@@ -180,6 +191,8 @@ export function StepBehavior({
           guard({
             profile: guardProfile,
             onProfile,
+            enabled: guardEnabled,
+            onEnabled,
             semantic: semanticGuard,
             onSemantic,
             onSemanticSync,

@@ -1,5 +1,6 @@
 /** Kural düzenleyici (profil ve taban aynı ızgara, KS): kategoriler, KVKK varlıkları, yasak konular, kelime / kalıp
- * kuralları ve kapsam. `floor` verilirse tabandaki kurallar kilitli gösterilir (profil gevşetemez). */
+ * kuralları ve kapsam. `floor` verilirse tabandaki kurallar kilitli gösterilir (profil gevşetemez). Hedef `isFloor`:
+ * tabanda konu eyleminde Yönlendir yok (KYR). */
 import { useTranslation } from "react-i18next"
 
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
@@ -53,6 +54,7 @@ export function RulesEditor({
         onChange={(topics) => onChange({ ...value, topics })}
         canManage={canManage}
         error={errors?.topics}
+        target={isFloor ? "floor" : "profile"}
       />
       <CustomRules
         rules={value.custom ?? []}
