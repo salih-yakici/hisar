@@ -52,6 +52,9 @@ class DefinitionIO(OutModel):
     # yoksa 404 `guard_profile_not_found`; taban anlamsal kategori zorluyorken `false` 409 `guard_semantic_required`
     guard_profile: UUID | None = None
     semantic_guard: bool | None = None
+    # "Koruma kapalı" (KYR; boş → açık): `false` → bu asistanda profil kuralları uygulanmaz, kurum tabanı yine
+    # uygulanır; profil seçiliyken 422 `validation_error`. Yetki asistanınki (`studio.assistants.manage`)
+    guard_enabled: bool | None = None
 
 
 class VoiceChannelIO(OutModel):

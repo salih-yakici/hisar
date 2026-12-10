@@ -2567,6 +2567,15 @@ kategori kazanırsa kayıtlı asistan bozulmaz: taban her durumda uygulanır, so
 Silinmiş profile bağlı kalan asistan kurum varsayılanıyla çalışır ve `hisar_dangling_references{reference=
 "assistants.guard_profile"}`'a sayılır.
 
+**Koruma kapalı** (`guard_enabled`; KYR, ADR-104 Ek 6 madde 5 a): boş ya da `true` → açık; `false` → bu asistanda
+profil kuralları (kategori, kişisel veri, kelime / kalıp, konu) ve ret metni uygulanmaz, kurum tabanı yine uygulanır.
+Varsayılanda tanımda alan yoktur (parmak izi değişmez); şablonla taşınmaz (`template_invalid`), şablon güncellemesi
+kurumun seçimini korur. `false` iken `guard_profile` dolu ise `validation_error` (422, "Koruma kapalı asistanda profil
+seçilemez."); `semantic_guard` yok sayılır, tabanın anlamsal kilidi (`guard_semantic_required`) kapatmayı engellemez.
+Yetki asistanı düzenleme yetkisidir (`studio.assistants.manage` ya da `düzenler` kademesi); ayrı koruma izni
+istenmez. Denetim kaydında `assistant.created` ve `assistant.updated` `detail`'i `guard_enabled` (bool) taşır. Kapalıdan
+açığa dönüşte koruma alanları yeni seçim gibi denetlenir (tabanın anlamsal kilidi dahil).
+
 ## Hata biçimi
 
 ```json

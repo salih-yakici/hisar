@@ -157,6 +157,11 @@ koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hi
    da `skip`; tanınmayan değer iddiasız sayılır (madde 4). İmzası tutmayan, süresi geçmiş, başka kurumun ya da başka
    hedefin belirteci yok sayılır, metinsiz `guard.foreign_token`, kurum varsayılanı uygulanır. Belirteçteki profil silinmişse kurum
    varsayılanı. Profil ve taban 10 sn önbellekte (`PROFILE_CACHE_S`).
+   **Asistanda "Koruma kapalı"** (KYR, ADR-104 Ek 6 madde 5 a): iddia `enabled` aynı belirteçten okunur; yalnızca
+   `false` kapatır, iddiasız ya da başka değer açık demektir. Kapalıyken profilin kuralları (kategori, kişisel veri,
+   kelime / kalıp, konu) ve ret metni uygulanmaz; kurum tabanı kip ne olursa olsun uygulanır, Etkinlik'te yalnızca
+   tabanın bulguları sayılır. İddia yalnızca imzalı belirteçten: istemci başlığı ya da gövdesi bunu seçemez, başka
+   kurumun belirtecindeki iddia yok sayılır (yukarıdaki kural).
    **Kurum anahtarı kapalıysa** (`guard_floors.protection_off`, KYR, ADR-104 Ek 6 madde 5; taban satırıyla aynı
    okuma ve önbellek): profil yüklendikten hemen sonra bütün aşamalar (`rules` ve `semantic`, istek ve cevap) `NONE`
    döner. Taban, kişisel veri maskesi, özel kural, konu, yargıç ve Etkinlik sayımı yok; gösterge

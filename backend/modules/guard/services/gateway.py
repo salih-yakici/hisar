@@ -3,9 +3,11 @@ katmanı + çıktı anlamı) ve `hisar-koruma-anlam` (istek: girdi anlamı, `sta
 
 1. Kurum `user_api_key_team_id`'den (`TEAM_CACHE_S`; "bulunamadı" da önbellekte). Takımsız / tanınmayan → geçer,
    sayılmaz, metinsiz `guard.no_tenant`.
-2. Profil, anlamsal anahtar ve girdi kipi yalnızca imzalı koruma belirtecinden (`aud = guard-service`, imzalayan
-   `guard-agent` / `guard-runs`, `tid` = takımın kurumu). İddiasız belirteç = kurum varsayılanı, anlamsal açık, girdi
-   kipi yok. Geçersiz ya da başka kurumun belirteci yok sayılır (`guard.foreign_token`), kurum varsayılanı uygulanır.
+2. Profil, anlamsal anahtar, girdi kipi ve "Koruma kapalı" yalnızca imzalı koruma belirtecinden (`aud = guard-service`,
+   imzalayan `guard-agent` / `guard-runs`, `tid` = takımın kurumu). İddiasız belirteç = kurum varsayılanı, anlamsal
+   açık, girdi kipi yok, koruma açık. Geçersiz ya da başka kurumun belirteci yok sayılır (`guard.foreign_token`), kurum
+   varsayılanı uygulanır. `enabled: false` (KYR, asistanda "Koruma kapalı"): profil kuralları ve ret metni yok, kurum
+   tabanı kip ne olursa olsun uygulanır (`effective(…, enabled=False)`).
    Kurum "Korumayı tamamen kapat" dediyse (`LoadedPolicy.disabled`, KYR) bütün aşamalar `NONE`: kural, maske, yargıç
    ve sayım yok; gösterge `outcome="disabled"`.
 3. Kural katmanı her turda bütün metne; uygulanan engel varsa yargıca gidilmez. Araç sonucu `scan_documents`, çıktı
@@ -34,6 +36,7 @@ from uuid import UUID
 from hisar_core.job_token import Claim
 from hisar_core.metrics import GUARD_CHECKS
 from modules.guard.contract import (
+    GUARD_ENABLED_CLAIM,
     GUARD_INPUT_CLAIM,
     GUARD_PROFILE_CLAIM,
     GUARD_SEMANTIC_CLAIM,
@@ -153,19 +156,21 @@ class TeamTenants:
         return found
 
 
-Selection = tuple[UUID | None, bool, GuardInputMode | None]
+Selection = tuple[UUID | None, bool, GuardInputMode | None, bool]
+_DEFAULT_SELECTION: Selection = (None, True, None, True)
 
 
 def selection(claims: Mapping[str, Claim]) -> Selection:
-    """İmzalı koruma belirtecinin iddiaları → (profil, anlamsal, girdi kipi). İddiasız: kurum varsayılanı, anlamsal
-    açık, girdi kipi yok (bugünkü kural). Tanınmayan kip değeri iddiasız sayılır."""
+    """İmzalı koruma belirtecinin iddiaları → (profil, anlamsal, girdi kipi, açık). İddiasız: kurum varsayılanı,
+    anlamsal açık, girdi kipi yok, koruma açık (bugünkü kural). Tanınmayan kip değeri iddiasız sayılır; "Koruma kapalı"
+    yalnızca `enabled: false` iddiasıyla (KYR; başka değer açık)."""
     try:
         profile = UUID(str(claims[GUARD_PROFILE_CLAIM])) if claims.get(GUARD_PROFILE_CLAIM) else None
     except ValueError:
         profile = None
     semantic, claimed = claims.get(GUARD_SEMANTIC_CLAIM), claims.get(GUARD_INPUT_CLAIM)
     mode = next((m for m in GuardInputMode if m == claimed), None)
-    return profile, semantic if isinstance(semantic, bool) else True, mode
+    return profile, semantic if isinstance(semantic, bool) else True, mode, claims.get(GUARD_ENABLED_CLAIM) is not False
 
 
 def input_text(call: GatewayCall, mode: GuardInputMode | None) -> str | None:
@@ -204,12 +209,13 @@ class GatewayService:
             GUARD_CHECKS.labels(call.stage, call.side.value, NO_TENANT).inc()
             log.info("guard.no_tenant", extra={"key_hash": (call.key_hash or "")[:KEY_HASH_LOG_CHARS]})
             return GatewayAnswer(Action.NONE)
-        profile_id, semantic, mode = self._selection(tenant, call.token)
+        profile_id, semantic, mode, enabled = self._selection(tenant, call.token)
         loaded = await self.loader.load(tenant, profile_id)
         if loaded.disabled:
             GUARD_CHECKS.labels(call.stage, call.side.value, PROTECTION_OFF).inc()
             return GatewayAnswer(Action.NONE)
-        ctx = _Ctx(tenant, loaded, effective(loaded.policy, loaded.floor, semantic=semantic), call, mode)
+        eff = effective(loaded.policy, loaded.floor, semantic=semantic, enabled=enabled)
+        ctx = _Ctx(tenant, loaded, eff, call, mode)
         if call.stage == Stage.SEMANTIC:
             answer, verdict = await self._semantic_input(ctx)
         elif call.side == Side.INPUT:
@@ -223,13 +229,14 @@ class GatewayService:
         return answer
 
     def _selection(self, tenant: UUID, token: str | None) -> Selection:
-        """(profil, anlamsal, girdi kipi); belirteç yoksa ya da geçersizse kurum varsayılanı, anlamsal açık, kip yok."""
+        """(profil, anlamsal, girdi kipi, açık); belirteç yoksa ya da geçersizse kurum varsayılanı, anlamsal açık, kip
+        yok, koruma açık (başka kurumun "Koruma kapalı" iddiası da yok sayılır)."""
         if not token:
-            return None, True, None
+            return _DEFAULT_SELECTION
         verified = self.verify(token)
         if verified is None or verified[0] != tenant:
             log.warning("guard.foreign_token", extra={"tenant_id": str(tenant)})
-            return None, True, None
+            return _DEFAULT_SELECTION
         return selection(verified[1])
 
     # --- istek: kural katmanı -----------------------------------------------------------------------------------

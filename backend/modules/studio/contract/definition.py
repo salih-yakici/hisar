@@ -201,9 +201,10 @@ class Definition:
     context_keep_pct: int | None = None
     # Gelişmiş model ayarları (MAY): ad → değer, rolün modelinin şemasından (models.toml); boşken sözlükte yok
     sampling: Mapping[str, float] = field(default_factory=dict[str, float], hash=False)   # tanım hash'lenebilir kalır
-    # Koruma (KS): profil kimliği (None → kurum varsayılanı) ve anlamsal denetim (K1); varsayılanda sözlükte yok
+    # Koruma: profil (None → kurum varsayılanı), anlamsal (K1), "Koruma kapalı" (KYR: yalnızca taban); varsayılan yok
     guard_profile: str | None = None
     semantic_guard: bool = True
+    guard_enabled: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
@@ -231,8 +232,9 @@ class Definition:
             d.pop("sampling")
         if self.guard_profile is None:
             d.pop("guard_profile")
-        if self.semantic_guard:
-            d.pop("semantic_guard")
+        for on in ("semantic_guard", "guard_enabled"):          # varsayılanı açık: açıkken sözlükte yok
+            if getattr(self, on):
+                d.pop(on)
         return d
 
     @classmethod
@@ -258,7 +260,8 @@ class Definition:
                    outcome=OutcomeSchema.from_dict(d["outcome"]) if is_object(d.get("outcome")) else None,
                    context_keep_pct=_keep_pct(d.get("context_keep_pct")), sampling=_sampling(d.get("sampling")),
                    guard_profile=str(d["guard_profile"]) if d.get("guard_profile") else None,
-                   semantic_guard=d.get("semantic_guard") is not False)
+                   semantic_guard=d.get("semantic_guard") is not False,
+                   guard_enabled=d.get("guard_enabled") is not False)
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
@@ -279,13 +282,13 @@ class Definition:
                           code_network=bool(self.code_network) and bool(self.code_exec),
                           planning=bool(self.planning), task_memory=bool(self.task_memory),
                           browser=bool(self.browser), browser_read_only=bool(self.browser_read_only),
-                          subtasks=bool(self.subtasks),
+                          subtasks=bool(self.subtasks), assistant_memory=bool(self.assistant_memory),
                           plan_approval=bool(self.plan_approval), user_memory=bool(self.user_memory),
-                          assistant_memory=bool(self.assistant_memory),
                           voice=self.voice.validated() if self.voice else None,
                           retrieval_mode=self._retrieval(tools), outcome=self._outcome(),
                           context_keep_pct=self._keep_pct(), sampling=self._sampling(sampling_params),
-                          guard_profile=self.guard_profile, semantic_guard=bool(self.semantic_guard))
+                          guard_profile=self.guard_profile, semantic_guard=bool(self.semantic_guard),
+                          guard_enabled=bool(self.guard_enabled))
 
     def _keep_pct(self) -> int | None:
         """Özetten sonra kalan kısım: boş (kurum ayarı) ya da kurum ayarının aralığında tamsayı; dışı → 422."""

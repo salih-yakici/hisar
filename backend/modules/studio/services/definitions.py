@@ -149,7 +149,7 @@ class AssistantDefinitionsService:
             await uow.assistants.set_collections(assistant_id, ids)
             await uow.audit.append("assistant.created", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "template": template.slug if template else None,
-                                           "collections": len(ids)})
+                                           "collections": len(ids), "guard_enabled": definition.guard_enabled})
             created = await uow.assistants.get(assistant_id)
         return found(created)
 
@@ -169,7 +169,8 @@ class AssistantDefinitionsService:
             await uow.audit.append("assistant.updated", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "prompt_changed":
                                            definition.system_prompt != current.definition.system_prompt,
-                                           "tools": list(definition.tools), "collections": len(ids)})
+                                           "tools": list(definition.tools), "collections": len(ids),
+                                           "guard_enabled": definition.guard_enabled})     # KYR "Koruma kapalı"
             updated = await uow.assistants.get(assistant_id)
         return found(updated)
 

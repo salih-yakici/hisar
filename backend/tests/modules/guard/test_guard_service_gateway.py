@@ -309,6 +309,26 @@ async def test_semantic_off_token_judges_only_floor_categories():
         assert [c["categories"] for c in w.judge.calls] == expected                  # profilin THREAT'i sorulmaz
 
 
+async def test_protection_off_claim_applies_only_the_floor(caplog):
+    """KYR adım 6: `enabled: false` (asistanda "Koruma kapalı") → profilin engel ve maske kuralı uygulanmaz, tabanın
+    engel kuralı uygulanır; iddiasız ya da `false` dışı değer → profil; başka kurumun belirteci yok sayılır."""
+    w = world()
+    await w.profile(Mode.ENFORCE, default=True)
+    floor = Rules(custom=(CustomRule("keyword", "Zehir", "zehir", "BLOCK"),))
+    await FloorService(fake_scope(w.store, DEFAULTS), PACK).save(w.actor(), floor, None)
+    off = await guard_tokens().for_tenant(w.acme, {"enabled": False})
+
+    async def action(text, token):
+        return (await _post(w, litellm_body("request", [text], token=token))).json()["action"]
+    assert [await action(t, off) for t in ("kartal geldi", f"kimlik {TCKN}", "zehir")] == ["NONE", "NONE", "BLOCKED"]
+    assert w.counted() == [("input", "custom", "ZEHIR", "blocked")]               # yalnızca tabanın bulgusu
+    caplog.set_level(logging.WARNING, logger="hisar.guard")
+    others = [await guard_tokens().for_tenant(w.acme), await guard_tokens().for_tenant(w.acme, {"enabled": "false"}),
+              await guard_tokens().for_tenant(w.globex, {"enabled": False})]           # son: başka kurum
+    assert [await action("kartal geldi", t) for t in others] == ["BLOCKED"] * 3
+    assert [r.message for r in caplog.records].count("guard.foreign_token") == 1
+
+
 async def test_cross_tenant_profile_in_token_is_not_used():
     w = world()
     await w.profile(Mode.ENFORCE, default=True, tenant=w.globex)
