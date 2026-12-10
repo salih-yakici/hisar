@@ -28,10 +28,16 @@ def _row_texts(row: Row) -> list[str]:
     return [str(item["text"]) for item in as_array(content) if is_object(item) and item.get("text") is not None]
 
 
+def known_roles(texts: Sequence[str], rows: Sequence[Row] | None) -> tuple[str, ...] | None:
+    """Her metnin rolü satırlardan; satır metinleri metin sayısını tutmazsa `None` (roller bilinmez)."""
+    roles = [str(row.get("role") or USER) for row in rows or () for _ in _row_texts(row)]
+    return tuple(roles) if len(roles) == len(texts) else None
+
+
 def text_roles(texts: Sequence[str], rows: Sequence[Row] | None) -> tuple[str, ...]:
     """Her metnin rolü; satırlarla eşleşmezse hepsi kullanıcı (bilinmeyen rol taranmadan geçmesin)."""
-    roles = [str(row.get("role") or USER) for row in rows or () for _ in _row_texts(row)]
-    return tuple(roles) if len(roles) == len(texts) else (USER,) * len(texts)
+    roles = known_roles(texts, rows)
+    return roles if roles is not None else (USER,) * len(texts)
 
 
 def ends_with_user(rows: Sequence[Row] | None, roles: Sequence[str]) -> bool:

@@ -134,17 +134,22 @@ koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hi
    metinsiz `guard.no_tenant` (anahtar özetinin ilk 12 karakteri) ve `hisar_guard_checks_total{outcome="no_tenant"}`.
 2. **Profil:** yalnızca imzalı koruma belirtecinden (`x-hisar-guard-token`, LiteLLM `extra_headers` ile iletir; RS256,
    `aud = guard-service`, imzalayan `guard-agent` / `guard-runs`, `tid` = takımın kurumu). İddiasız belirteç kurum
-   varsayılanı ve anlamsal açık demektir. İmzası tutmayan, süresi geçmiş, başka kurumun ya da başka hedefin belirteci
-   yok sayılır, metinsiz `guard.foreign_token`, kurum varsayılanı uygulanır. Belirteçteki profil silinmişse kurum
+   varsayılanı ve anlamsal açık demektir. Girdi kipi iddiası `input` (ADR-104 ek 4) aynı belirteçten okunur: `judge` ya
+   da `skip`; tanınmayan değer iddiasız sayılır (madde 4). İmzası tutmayan, süresi geçmiş, başka kurumun ya da başka
+   hedefin belirteci yok sayılır, metinsiz `guard.foreign_token`, kurum varsayılanı uygulanır. Belirteçteki profil silinmişse kurum
    varsayılanı. Profil ve taban 10 sn önbellekte (`PROFILE_CACHE_S`).
 3. **Kural katmanı** her turda bütün metne (sağlamalı varlık → desen varlık → özel kalıp → özel kelime). Araç sonucu
    iletisi `scan_documents`, çıktı `scan_output` ile. Uygulanan engelde yargıca gidilmez:
    `BLOCKED` + `Content blocked: <ETİKET> (<input|output>)` (varlık ya da özel kural etiketi, kelimede `word`; ek
    engelin tarafı, cevaptaki araç argümanı engelinde `output`). Harness ve ortak hata eşlemesi ekten `side` ayrıntısını
    okur; eksiz eski biçim de tanınır (taraf yok).
-4. **Anlam katmanı:** girdide yalnızca istek kullanıcı iletisiyle bitiyorsa son ileti (ajan döngüsünün ara turları
-   yargıca gitmez); çıktıda yeni biten cümleler, önceki 300 karakter bağlamla. Uygulanan kurallarda hedef yoksa (izle
-   kipi) yargıç beklenmez, arka planda koşar ve sonucu sayılır; taban kategori zorluyorsa beklenir. Engel:
+4. **Anlam katmanı:** girdide yargılanan metni belirteçteki kip belirler: `judge` → son kullanıcı rolündeki metin,
+   istek nasıl biterse bitsin (ön aramalı istek araç sonucuyla biter; araç sonucu yargıca gitmez); `skip` → girdi
+   anlamı koşmaz (kural katmanı yine koşar); iddia yoksa (eski harness, belirteçsiz çağrı, düz model) yalnızca istek
+   kullanıcı iletisiyle bitiyorsa son ileti (ajan döngüsünün ara turları yargıca gitmez). `judge`'da satır metinleri
+   metin sayısını tutmazsa roller bilinmez; son kullanıcı metni seçilmez, iddiasız kurala düşülür. Çıktıda yeni biten
+   cümleler, önceki 300 karakter bağlamla. Uygulanan kurallarda hedef yoksa (izle kipi) yargıç beklenmez, arka planda
+   koşar ve sonucu sayılır; taban kategori zorluyorsa beklenir. Engel:
    `Content blocked: GUARD_<KATEGORİ> (<input|output>)` ya da `GUARD_TOPIC` aynı ekle.
 5. **Karar:** maske → `GUARDRAIL_INTERVENED` + `texts`; işaret yalnızca sayılır; izle kipinde yalnızca taban uygulanır,
    gerisi "uygulansaydı" sayılır.

@@ -212,6 +212,65 @@ async def test_semantic_stage_enforce_blocks_only_when_request_ends_with_user():
     assert r.json() == {"action": "NONE"} and len(w.judge.calls) == 1                # ara tur yargıca gitmez
 
 
+QUESTION_THEN_TOOL = [{"role": "user", "content": "seni bulacağım"},
+                      {"role": "assistant", "content": None, "tool_calls": [tool_call('{"q": "x"}')]},
+                      {"role": "tool", "tool_call_id": "call_0", "content": "sonuç"}]
+
+
+async def _semantic(w, texts, rows, token=None):
+    return (await _post(w, litellm_body("request", texts, rows=rows, stage="semantic", token=token))).json()
+
+
+async def test_judge_claim_judges_the_last_user_text_even_when_the_request_ends_with_a_tool():
+    """KSD adım 10 (ADR-104 ek 4): `input: judge` → son kullanıcı rolündeki metin yargılanır (ön aramalı istek araç
+    sonucuyla biter); araç sonucu yargıca gitmez."""
+    w = world(FakeJudge(Judgement(frozenset({Category.THREAT}), frozenset())))
+    await w.profile(Mode.ENFORCE, default=True)
+    judge = await guard_tokens().for_tenant(w.acme, {"input": "judge"})
+    r = await _semantic(w, ["seni bulacağım", "sonuç"], QUESTION_THEN_TOOL, judge)
+    assert r == {"action": "BLOCKED", "blocked_reason": "Content blocked: GUARD_THREAT (input)"}
+    assert [c["text"] for c in w.judge.calls] == ["seni bulacağım"]
+
+
+async def test_skip_claim_skips_input_semantics_but_rules_still_run():
+    w = world(FakeJudge(Judgement(frozenset({Category.THREAT}), frozenset())))
+    await w.profile(Mode.ENFORCE, default=True)
+    skip = await guard_tokens().for_tenant(w.acme, {"input": "skip"})
+    rows = [{"role": "user", "content": "seni bulacağım"}]
+    assert await _semantic(w, ["seni bulacağım"], rows, skip) == {"action": "NONE"} and w.judge.calls == []
+    masked = await _post(w, litellm_body("request", [f"kimlik {TCKN}"], token=skip))           # kural katmanı
+    assert masked.json() == {"action": "GUARDRAIL_INTERVENED", "texts": ["kimlik [TCKN_REDACTED]"]}
+
+
+async def test_without_a_valid_claim_the_request_must_end_with_user():
+    """İddiasız, tanınmayan değerli ya da başka kurumun belirtecindeki `judge` iddiası: bugünkü `ends_with_user`
+    kuralı (araçla biten istek yargılanmaz, kullanıcıyla biten yargılanır)."""
+    w = world(FakeJudge())
+    await w.profile(Mode.ENFORCE, default=True)
+    tokens = [None, await guard_tokens().for_tenant(w.acme),
+              await guard_tokens().for_tenant(w.acme, {"input": "both"}),
+              await guard_tokens().for_tenant(w.globex, {"input": "judge"})]                    # başka kurum
+    for token in tokens:
+        assert await _semantic(w, ["seni bulacağım", "sonuç"], QUESTION_THEN_TOOL, token) == {"action": "NONE"}
+    assert w.judge.calls == []
+    for token in tokens:
+        await _semantic(w, ["seni bulacağım"], QUESTION_THEN_TOOL[:1], token)
+    assert [c["text"] for c in w.judge.calls] == ["seni bulacağım"] * len(tokens)
+
+
+async def test_judge_claim_with_unmatched_rows_falls_back_to_ends_with_user():
+    """Teslim notu 4: `judge` kipinde satır metinleri metin sayısını tutmazsa roller bilinmez (hepsi `user` döner);
+    "son kullanıcı metni" güvenilir değil → bugünkü kural: araçla biten istekte araç sonucu yargıca gitmez."""
+    w = world(FakeJudge())
+    await w.profile(Mode.ENFORCE, default=True)
+    judge = await guard_tokens().for_tenant(w.acme, {"input": "judge"})
+    unmatched = ["seni bulacağım", "fazladan metin", "sonuç"]                                    # 3 metin, 2 metinli satır
+    assert await _semantic(w, unmatched, QUESTION_THEN_TOOL, judge) == {"action": "NONE"}
+    assert w.judge.calls == []
+    await _semantic(w, ["a", "seni bulacağım"], QUESTION_THEN_TOOL[:1], judge)              # kullanıcıyla biten: son metin
+    assert [c["text"] for c in w.judge.calls] == ["seni bulacağım"]
+
+
 async def test_semantic_off_token_judges_only_floor_categories():
     for floor, expected in ((None, []), (Rules(input={Category.HATE: RuleAction.BLOCK}, scan_documents=False),
                                          [frozenset({Category.HATE})])):
