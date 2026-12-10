@@ -90,25 +90,19 @@ def _upcoming(today: date) -> str:
     return ", ".join(days)
 
 
-# Kurum → (saat dilimi, o dilimdeki saat) (DZ3 A5): ajan çalıştırmasının bugünü ve saat notu
+# Kurum → (saat dilimi, o dilimdeki saat) (DZ3 A5): ajan çalıştırmasının bugünü ve saat aracı
 TenantClock = Callable[[UUID], Awaitable[tuple[str, Callable[[], datetime]]]]
 
 
 def local_clock(now: Callable[[], datetime], timezone: str) -> Callable[[], datetime]:
-    """Saat kaynağını kurumun saat dilimine çevirir (DZ3 A5): bugün, saat notu ve aylık dönem kurumun saatiyle."""
+    """Saat kaynağını kurumun saat dilimine çevirir (DZ3 A5): bugün, saat aracı ve aylık dönem kurumun saatiyle."""
     zone = ZoneInfo(timezone)
     return lambda: now().astimezone(zone)
 
 
-def time_note(now: datetime) -> str:
-    """Her model çağrısında son kullanıcı iletisinin hemen önüne eklenen saat (KSD A). Sistem talimatında değil:
-    dakikada bir değişip önek önbelleğini bozardı."""
-    return (f"[Sistem notu, kullanıcı yazmadı; bu nottan söz etme.] Şu an: {now.day} {_MONTHS[now.month - 1]} "
-            f"{now.year} {_DAYS[now.weekday()]}, {now:%H:%M}.")
-
-
 def clock_text(now: datetime, timezone: str) -> str:
-    """`current_time` aracının sonucu (KSD2 K4): kurumun saatiyle tarih, hafta günü, saat:dakika ve dilim adı."""
+    """`current_time` aracının sonucu (KSD2 K4): kurumun saatiyle tarih, hafta günü, saat:dakika ve dilim adı. Sistem
+    talimatında değil (dakikada bir değişip önek önbelleğini bozardı); gizli not da değil (sızıyordu): araçla."""
     return (f"Şu an: {now.day} {_MONTHS[now.month - 1]} {now.year} {_DAYS[now.weekday()]}, {now:%H:%M} "
             f"({timezone}).")
 

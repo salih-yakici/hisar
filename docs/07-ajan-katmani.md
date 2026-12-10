@@ -57,9 +57,11 @@ talimatı + biçim skill'leri) → `# Skill'ler` (görev skill'lerinin dizini, A
 önümüzdeki 7 gün, kanal, bağlı sistemler ve bağlantı bilgileri, onaylı yazma araçları, kanal kısıtı, ulaşılamayan
 sistem). Ortam en sonda (BG): istekten isteğe değişir; asistan başına sabit Skill dizini önünde, önek önbelleğinde
 ortak kalır. Kodda dağınık platform metni yok.
-Saat ayrı: her model çağrısında (araç turu dahil) son kullanıcı iletisinin hemen önüne geçici sistem notu (yeniden
-denemede düzeltme ipucu da notun ardına, sorudan önce; KSD), duruma yazılmaz; sistem talimatının önek önbelleği
-bozulmaz. Koruma "son kullanıcı iletisi" olarak notu değil soruyu yargılar.
+Saat talimatta ve gizli notta değil, araçla (KSD2 K4, aşağıda "Saat aracı"): eskiden her model çağrısında sorunun
+önüne konan `[Sistem notu …] Şu an: …` iletisi kalktı; model bu etiketi kullanıcıya aktarabiliyordu ve saat çoğu
+soruda gereksizdi. Tarih ve hafta günü `# Ortam`'da kalır. Yeniden denemede düzeltme ipucu yine son kullanıcı
+iletisinin hemen önüne konur (KSD), duruma yazılmaz; koruma "son kullanıcı iletisi" olarak ipucunu değil soruyu
+yargılar.
 
 **Saat aracı (KSD2 K4).** `current_time` her asistan çalıştırmasında (kök, alt asistan, alt görev, görev, ses, gömülü
 pencere) modele gider: araçsız asistanda da tek araç olarak; okuma aracı koşulu (`read_tool_result` yalnızca başka

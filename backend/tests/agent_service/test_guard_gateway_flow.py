@@ -11,7 +11,6 @@ kaydeder; iç fonksiyon mock'lanmaz."""
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -34,7 +33,6 @@ from tests.contracts.guard.fakes import FakeJudge
 from tests.modules.guard.gateway_support import SECRET, World, guard_tokens, litellm_body, verifier, world
 from tests.modules.harness.test_agent_runner import COL, BigSearch, Limits, Search, Store, answer, runner
 
-NOW = datetime(2026, 12, 10, 9, 30, tzinfo=UTC)
 RULES = Rules(input={Category.PROMPT_ATTACK: RuleAction.BLOCK}, entities={"tckn": EntityRule(True, "BLOCK")},
               custom=(CustomRule("keyword", "Gizli", "kartal", "BLOCK"),), scan_output=True)
 TCKN = "10000000146"
@@ -112,8 +110,7 @@ def _gateway(proxy: FakeLiteLLM) -> LiteLLMGateway:
 def _agent(proxy: FakeLiteLLM, tools: tuple[Any, ...] = ()):
     caller = CallerKey("sk-acme", proxy.w.acme, "acme", team_id="team-acme", guard=GuardSelection())
     model = GatewayChatModel(gateway=_gateway(proxy), caller=caller, model_name="fake")
-    middleware = HisarMiddleware(allowed=[t.name for t in tools], max_turns=8, on_response=lambda m: None,
-                                 now=lambda: NOW)
+    middleware = HisarMiddleware(allowed=[t.name for t in tools], max_turns=8, on_response=lambda m: None)
     return build_agent(model, list(tools), "Sen yardımcı bir asistansın.", middleware)
 
 
@@ -121,15 +118,15 @@ def _judged(w: World, side: Side = Side.INPUT) -> list[str]:
     return [c["text"] for c in w.judge.calls if c["side"] == side]
 
 
-async def test_greeting_reaches_the_input_judge_exactly_and_the_time_note_never_does():
-    """(a) Kabul 1: "nasılsın" cevaplanır; girdi yargıcına giden metin tam olarak "nasılsın", saat notu hiç gitmez."""
+async def test_greeting_reaches_the_input_judge_exactly_and_no_system_note_does():
+    """(a) Kabul 1: "nasılsın" cevaplanır; girdi yargıcına giden metin tam olarak "nasılsın", sistem notu hiç gitmez."""
     w = await _world()
     proxy = FakeLiteLLM(w, answer("İyiyim, teşekkürler."))
     out = await _agent(proxy).ainvoke({"messages": [HumanMessage("nasılsın")]})
     assert out["messages"][-1].content == "İyiyim, teşekkürler."
     assert _judged(w) == ["nasılsın"]
     assert not any("Sistem notu" in c["text"] for c in w.judge.calls)
-    assert proxy.requests == [("nasılsın", "judge")]                 # not sorudan önce, son ileti soru
+    assert proxy.requests == [("nasılsın", "judge")]                 # son ileti soru
 
 
 async def test_prompt_attack_is_blocked_on_the_input_side():
