@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from hisar_core.errors import AppError, Shared
-from hisar_core.gateway_errors import block_error, raise_for_status, send
+from hisar_core.gateway_errors import block_error, parse_block_message, raise_for_status, send
 
 BUDGET = {"error": {"type": "budget_exceeded", "message": "Budget has been exceeded! team-1"}}
 BLOCK = {"error": {"message": "Content blocked: pattern", "provider_specific_fields": {"pattern": "tckn"}}}
@@ -116,3 +116,22 @@ async def test_send_maps_timeout_and_transport_errors():
             with pytest.raises(AppError) as e:
                 await send(http, http.build_request("POST", "/v1/chat/completions"))
         assert e.value.code == code
+
+
+@pytest.mark.parametrize(("text", "parsed"), [
+    # tek ayrıştırıcı (KSD inceleme YÜKSEK 1): harness ve `guardrail_block` aynı işlevi kullanır
+    ("Content blocked: TCKN (input)", ("TCKN", "input")),
+    ("Content blocked: GUARD_THREAT (output)", ("GUARD_THREAT", "output")),
+    ("Content blocked: TCKN", ("TCKN", None)),                         # eksiz eski biçim
+    ("Content blocked: word (output)", ("", "output")),                # kelime engeli: etiket boş
+    ("Content blocked: word", ("", None)),
+    ("Content blocked: TCKN (both)", ("TCKN", None)),                  # bilinmeyen ek: etiket korunur
+    ("Content blocked: TCKN ()", ("TCKN", None)),
+    ("Content blocked: TCKN (input) x", None),                         # tam eşleşme
+    ("Content blocked: keyword 'kartal' detected", None),
+    ("Content blocked", None),
+    ("x Content blocked: TCKN", None),
+    ("Content blocked: " + "A" * 25, None),                            # etiket en çok 24
+])
+def test_parse_block_message(text, parsed):
+    assert parse_block_message(text) == parsed

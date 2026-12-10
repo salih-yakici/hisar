@@ -84,9 +84,17 @@ def guardrail_block(r: httpx.Response) -> tuple[str, str | None] | None:
     pattern = str(fields.get("pattern") or "") if is_object(fields) else ""
     if pattern:
         return (pattern.upper() if GUARD_LABEL.fullmatch(pattern) else "", None)
-    m = _MESSAGE_LABEL.fullmatch(message)
+    return parse_block_message(message) or ("", None)
+
+
+def parse_block_message(text: str) -> tuple[str, str | None] | None:
+    """Koruma Servisi engel iletisi → (etiket, taraf); tek ayrıştırıcı (harness akış ve sentetik engel de bunu
+    kullanır). Tam eşleşme: "Content blocked: <ETİKET>" ya da "Content blocked: <ETİKET> (input|output)"; uymazsa
+    `None`. Kelime engelinde etiket boş dize (gizli kelime yazılmaz, ADR-019). Taraf yalnızca `input` / `output`;
+    ekin içi bilinmiyorsa taraf `None`, etiket korunur."""
+    m = _MESSAGE_LABEL.fullmatch(text)
     if m is None:
-        return ("", None)
+        return None
     side = m.group(2) if m.group(2) in _SIDES else None
     return (m.group(1) if m.group(1) != _WORD else "", side)
 
