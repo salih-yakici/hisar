@@ -90,8 +90,9 @@ def _raise_for_status(r: httpx.Response) -> None:
 # TAMAMININ bu metin olmasıdır. Modele bu cümleyi aynen yazdıran kullanıcı yalnızca kendi oturumunda hata görür.
 # İşaret ve akış hata çerçevesi tek ayrıştırıcıyla okunur (`hisar_core.gateway_errors.parse_block_message`; isteğe
 # bağlı taraf eki, kelime engelinde etiketsiz `rule=word`, ADR-019): akışsız yolla aynı ayrıntı.
-# Engel: (etiket, taraf); kelime engelinde etiket boş, taraf ek yoksa ya da bilinmiyorsa None
-Block = tuple[str, str | None]
+# Engel: (etiket, taraf, kurum ret metni); kelime engelinde etiket boş, taraf ek yoksa ya da bilinmiyorsa None,
+# kurum ret metni yoksa None
+Block = tuple[str, str | None, str | None]
 
 
 def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
