@@ -5569,7 +5569,10 @@ TL kararları K1 "Profil başına iki metin (Önerilen)", K2 "Engel kutusunda (�
 4. Profil iki ret metni taşır (`refusal`: mesaj, `refusal_output`: cevap; boşsa `refusal`). Engelde metin geçit
    engel iletisinin ekinde taşınır (`Content blocked: <ETİKET> (<taraf>): <metin>`). `content_blocked` hatasında
    `message` olur ve `{field: "message", issue: "tenant"}` ayrıntısıyla işaretlenir. LiteLLM uyarı logu ve hata
-   izi bu kurum yapılandırma metnini içerir (kullanıcı içeriği değil, §4.3.6).
+   izi bu kurum yapılandırma metnini içerir (kullanıcı içeriği değil, §4.3.6). Kurumun metni yalnızca geçidin
+   kendi engel yanıtlarından okunur (HTTP 400, akış hata çerçevesi, akışsız `content_filter` bitişli yanıt);
+   akıştaki içerik işaretinde (sağlama koruyucusunun sentetik cevabı) metin taşınmaz, çünkü bu yol modelin kendi
+   yazdığı cevaptan ayırt edilemez (KYR sürüm 6, TL 2026-12-10 "Yalnız güvenilir yoldan (Önerilen)").
 5. Korumayı kapatma. (a) Asistan tanımında "Koruma kapalı" (`guard_enabled: false`, imzalı belirteçte `enabled`
    iddiası): profil kuralları uygulanmaz, kurum tabanı uygulanır. (b) Kurum anahtarı (`guard_floors.protection_off`,
    izin `platform.guardrails.floor`, denetim kaydı `guard.protection_disabled` / `guard.protection_enabled`):
