@@ -122,11 +122,12 @@ def stalled(steps) -> bool:
 
 
 def request_question(body: dict) -> str:
-    """Model isteğindeki ilk kullanıcı iletisi: alt koşuda asistana giden soru (tam; saat notu sonraki iletidir)."""
-    first = next((m.get("content") for m in body.get("messages") or () if m.get("role") == "user"), None)
-    if isinstance(first, list):
-        return "".join(str(p.get("text", "")) for p in first if isinstance(p, dict))
-    return first if isinstance(first, str) else ""
+    """Model isteğindeki son kullanıcı iletisi: alt koşuda asistana giden soru (tam; saat notu ve yeniden deneme
+    ipucu ondan hemen önceki iletilerdir, KSD; araç turunda da soru son kullanıcı iletisi kalır)."""
+    last = next((m.get("content") for m in reversed(body.get("messages") or ()) if m.get("role") == "user"), None)
+    if isinstance(last, list):
+        return "".join(str(p.get("text", "")) for p in last if isinstance(p, dict))
+    return last if isinstance(last, str) else ""
 
 
 class Inflight(httpx.AsyncBaseTransport):

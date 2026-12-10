@@ -169,8 +169,8 @@ async def test_inflight_records_subrun_full_question_once_and_not_the_root():
     counter = team_eval.inflight(TEAM, "delegate", httpx.MockTransport(lambda r: httpx.Response(200, json={})))
 
     def body(instructions: str, question: str) -> dict:
-        return {"messages": [{"role": "system", "content": instructions}, {"role": "user", "content": question},
-                             {"role": "user", "content": "Şu an: 2026-11-28 10:00"}]}
+        return {"messages": [{"role": "system", "content": instructions},
+                             {"role": "user", "content": "Şu an: 2026-11-28 10:00"}, {"role": "user", "content": question}]}
     async with httpx.AsyncClient(base_url="http://litellm.test", transport=counter) as http:
         for payload in (body(TEAM["experts"]["it"]["instructions"], LONG),
                         body(TEAM["experts"]["it"]["instructions"], LONG),
@@ -181,10 +181,14 @@ async def test_inflight_records_subrun_full_question_once_and_not_the_root():
     assert counter.peak == {1: 1, 0: 1} and counter.now == {1: 0, 0: 0}
 
 
-def test_request_question_is_the_first_user_message():
+def test_request_question_is_the_last_user_message():
     assert team_eval.request_question({"messages": [
-        {"role": "system", "content": "talimat"}, {"role": "user", "content": LONG},
-        {"role": "user", "content": "Şu an: 2026-11-28"}]}) == LONG
+        {"role": "system", "content": "talimat"}, {"role": "user", "content": "Şu an: 2026-11-28"},
+        {"role": "user", "content": LONG}]}) == LONG
+    tool_turn = [{"role": "system", "content": "talimat"}, {"role": "user", "content": "Şu an: 2026-11-28"},
+                 {"role": "user", "content": LONG}, {"role": "assistant", "content": "", "tool_calls": []},
+                 {"role": "tool", "tool_call_id": "c0", "content": "NB-1877"}]
+    assert team_eval.request_question({"messages": tool_turn}) == LONG
     parts = [{"type": "text", "text": "Burak Tan "}, {"type": "text", "text": "S-11873"}, "atlanır"]
     assert team_eval.request_question({"messages": [{"role": "user", "content": parts}]}) == "Burak Tan S-11873"
     assert team_eval.request_question({"messages": [{"role": "system", "content": "talimat"}]}) == ""
