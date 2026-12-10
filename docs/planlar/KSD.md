@@ -1,11 +1,14 @@
 # KSD — Koruma Servisi düzeltmesi: talimat saldırısı yargıcı kullanıcının mesajını görsün, engel iletisi nedenini söylesin
 
 **Durum: sürüm 2 (2026-12-10). Sürüm 1 @ 2b58105d ŞARTLI UYGUN (`docs/denetim/2026-12-10-ksd-tasarim.md`); iki şart
-(§ "Şart → madde (sürüm 1 kaydı)") ve iki teslim notu işlendi; denetmen tasarım kapısı (2. tur) bekliyor. TL kararları
-değişmedi (§ "TL kararları"); kapsam aynı (yönetici kararı: davranışsız plan metni tamamlaması, TL'ye teslimde
-raporlanır).** Sürüm geçmişi sonda.
+(§ "Şart → madde (sürüm 1 kaydı)") ve iki teslim notu işlendi. Sürüm 2 @ fe143702 ŞARTLI UYGUN
+(`docs/denetim/2026-12-10-ksd-tasarim-2.md`): tek şart sürüm 2'nin TL'ye gösterilmesi; gösterildi ve onaylandı.
+TL kararları değişmedi (§ "TL kararları"); kapsam aynı.** Sürüm geçmişi sonda.
 
-TL onayı: 2026-12-10 — "Son mesajın önüne (Önerilen)" · "Bu planda kapat (Önerilen)" · "Mesajın içinde 'Neden: …'
+TL onayı (sürüm 2): 2026-12-10 — "Onaylı (Önerilen)" (ADR-104 eki reddedilenler ve geri dönüş koşulu, adım 10 düşüş
+kuralı, dış akış engel çerçevesi biçimi gösterilerek)
+
+TL onayı (sürüm 1): 2026-12-10 — "Son mesajın önüne (Önerilen)" · "Bu planda kapat (Önerilen)" · "Mesajın içinde 'Neden: …'
 (Önerilen)" · "Uygun (Önerilen)"
 
 ## Sayfa 1 — TL için
