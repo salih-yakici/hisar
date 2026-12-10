@@ -1,10 +1,13 @@
 """Profil ve taban kurallarının saklanan biçimi ve doğrulaması (göç 0115 jsonb biçimi, docs/02).
 
-`policy`: `{mode, refusal, rules}`; `rules`: `{input{kategori: eylem}, output{…}, entities{slug: {enabled, action}},
-custom[{kind, label, value, action}], topics[{id, label, description, sides[], action}], scan_output,
-scan_documents}`. Eylemler küçük harf (`EntityAction`); bellekte varlık ve özel kural bugünkü `Action` ("MASK" /
-"BLOCK") ile — kural motoru (`evaluate_rules`) aynı kalır. Bilinmeyen kategori / eylem değeri okunurken düşer, yazarken
-reddedilir.
+`policy`: `{mode, refusal, refusal_output, rules}` (mesaj ve cevap engelinin ret metni, KYR K1); `rules`:
+`{input{kategori: eylem}, output{…}, entities{slug: {enabled, action}}, custom[{kind, label, value, action}],
+topics[{id, label, description, sides[], action, instruction?}], scan_output, scan_documents}`. Eylemler küçük harf
+(`EntityAction`); bellekte varlık ve özel kural bugünkü `Action` ("MASK" / "BLOCK") ile — kural motoru
+(`evaluate_rules`) aynı kalır. Bilinmeyen kategori / eylem değeri okunurken düşer, yazarken reddedilir.
+
+Yönlendirme (`redirect`, ADR-104 Ek 6): yalnızca profil konusunda, yalnızca girdi tarafında ve talimatla; kategoride
+okunurken düşer, tabanda ve çıktı tarafında reddedilir. Başka eylemde talimat saklanmaz.
 """
 from __future__ import annotations
 
@@ -52,11 +55,15 @@ def _rule_action(value: object) -> RuleAction | None:
     return RuleAction(value) if value in tuple(RuleAction) else None
 
 
+def _text(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
 def _categories(raw: object) -> dict[Category, RuleAction]:
     out: dict[Category, RuleAction] = {}
     for key, value in as_object(raw).items():
         action = _rule_action(value)
-        if key in tuple(Category) and action is not None:
+        if key in tuple(Category) and action is not None and action != RuleAction.REDIRECT:
             out[Category(key)] = action
     return out
 
@@ -89,7 +96,7 @@ def _topics(raw: object) -> tuple[Topic, ...]:
         sides = frozenset(Side(s) for s in as_array(topic.get("sides")) if s in tuple(Side))
         if action is not None and topic.get("id"):
             out.append(Topic(str(topic["id"]), str(topic.get("label", "")), str(topic.get("description", "")),
-                             sides, action))
+                             sides, action, _text(topic.get("instruction"))))
     return tuple(out)
 
 
@@ -107,9 +114,17 @@ def floor_from_json(raw: object) -> Rules:
 
 
 def policy_from_json(raw: Mapping[str, object]) -> Policy:
-    mode, refusal = raw.get("mode"), raw.get("refusal")
+    mode = raw.get("mode")
     return Policy(rules_from_json(raw.get("rules")), Mode(mode) if mode in tuple(Mode) else Mode.MONITOR,
-                  refusal if isinstance(refusal, str) and refusal else None)
+                  _text(raw.get("refusal")), _text(raw.get("refusal_output")))
+
+
+def _topic_to_json(t: Topic) -> dict[str, object]:
+    out: dict[str, object] = {"id": t.id, "label": t.label, "description": t.description,
+                              "sides": sorted(s.value for s in t.sides), "action": t.action.value}
+    if t.instruction is not None:
+        out["instruction"] = t.instruction
+    return out
 
 
 def rules_to_json(rules: Rules) -> dict[str, object]:
@@ -120,15 +135,19 @@ def rules_to_json(rules: Rules) -> dict[str, object]:
                      for slug, r in rules.entities.items()},
         "custom": [{"kind": c.kind, "label": c.label, "value": c.value, "action": EntityAction(c.action.lower()).value}
                    for c in rules.custom],
-        "topics": [{"id": t.id, "label": t.label, "description": t.description,
-                    "sides": sorted(s.value for s in t.sides), "action": t.action.value} for t in rules.topics],
+        "topics": [_topic_to_json(t) for t in rules.topics],
         "scan_output": rules.scan_output,
         "scan_documents": rules.scan_documents,
     }
 
 
 def policy_to_json(policy: Policy) -> dict[str, object]:
-    return {"mode": policy.mode.value, "refusal": policy.refusal, "rules": rules_to_json(policy.rules)}
+    """`refusal_output` yalnızca yazılmışsa (eski satırın biçimi ve özeti değişmez)."""
+    out: dict[str, object] = {"mode": policy.mode.value, "refusal": policy.refusal,
+                              "rules": rules_to_json(policy.rules)}
+    if policy.refusal_output is not None:
+        out["refusal_output"] = policy.refusal_output
+    return out
 
 
 def default_policy(pack: Pack) -> Policy:
@@ -149,7 +168,21 @@ def clean_name(name: str) -> str:
     return cleaned
 
 
-def _clean_topic(t: Topic) -> Topic:
+def _clean_instruction(t: Topic, *, floor: bool) -> str | None:
+    """Talimat yalnızca yönlendirmede: profil konusu, yalnızca girdi tarafı, 10–500 karakter."""
+    if t.action != RuleAction.REDIRECT:
+        return None
+    if floor:
+        raise AppError("validation_error", 422, "Yönlendirme kurum tabanında kullanılamaz")
+    if t.sides != frozenset({Side.INPUT}):
+        raise AppError("validation_error", 422, "Yönlendirme yalnızca kullanıcı mesajında çalışır")
+    instruction = " ".join((t.instruction or "").split())
+    if not TOPIC_TEXT_MIN <= len(instruction) <= TOPIC_TEXT_MAX:
+        raise AppError("validation_error", 422, f"Talimat {TOPIC_TEXT_MIN}–{TOPIC_TEXT_MAX} karakter olmalı")
+    return instruction
+
+
+def _clean_topic(t: Topic, *, floor: bool) -> Topic:
     label, description = " ".join(t.label.split()), " ".join(t.description.split())
     if not TOPIC_ID.fullmatch(t.id):
         raise AppError("validation_error", 422, "Konu kimliği küçük harf, rakam, - ve _ (en çok 40)")
@@ -159,17 +192,23 @@ def _clean_topic(t: Topic) -> Topic:
         raise AppError("validation_error", 422, f"Konu tanımı {TOPIC_TEXT_MIN}–{TOPIC_TEXT_MAX} karakter olmalı")
     if not t.sides:
         raise AppError("validation_error", 422, "Konu en az bir tarafta (girdi / çıktı) denetlenmeli")
-    return replace(t, label=label, description=description)
+    return replace(t, label=label, description=description, instruction=_clean_instruction(t, floor=floor))
 
 
 def validated_rules(rules: Rules, pack: Pack, max_rules: int, max_topics: int) -> Rules:
-    """Profilin kaydedilecek kuralları: paketin bütün varlıkları görünür (eksik varlık varsayılanıyla)."""
-    return with_pack(validated_floor_rules(rules, pack, max_rules, max_topics), pack)
+    """Profilin kaydedilecek kuralları: paketin bütün varlıkları görünür (eksik varlık varsayılanıyla); konuda
+    yönlendirme olabilir."""
+    return with_pack(_validated(rules, pack, max_rules, max_topics, floor=False), pack)
 
 
 def validated_floor_rules(rules: Rules, pack: Pack, max_rules: int, max_topics: int) -> Rules:
-    """Tabanın kaydedilecek kuralları (profil de bunlardan geçer): bilinmeyen varlık reddedilir, özel kural bugünkü
-    sözdizimiyle (`clean_rule`), kısıtlar profil ve taban başına; tabanda yalnız işaretli varlıklar kalır."""
+    """Tabanın kaydedilecek kuralları: yönlendirme yok (taban yalnızca kısıtlar, talimat eklemez)."""
+    return _validated(rules, pack, max_rules, max_topics, floor=True)
+
+
+def _validated(rules: Rules, pack: Pack, max_rules: int, max_topics: int, *, floor: bool) -> Rules:
+    """Taban ve profilin ortak doğrulaması: bilinmeyen varlık reddedilir, özel kural bugünkü sözdizimiyle
+    (`clean_rule`), kısıtlar profil ve taban başına; tabanda yalnız işaretli varlıklar kalır."""
     unknown = set(rules.entities) - {e.slug for e in pack.entities}
     if unknown:
         raise AppError("validation_error", 422, f"Bilinmeyen desen: {', '.join(sorted(unknown))}")
@@ -182,14 +221,20 @@ def validated_floor_rules(rules: Rules, pack: Pack, max_rules: int, max_topics: 
     custom = tuple(clean_rule(c) for c in rules.custom)
     if len({(c.kind, c.value.casefold()) for c in custom}) != len(custom):
         raise AppError("validation_error", 422, "Aynı kural iki kez eklenmiş")
-    topics = tuple(_clean_topic(t) for t in rules.topics)
+    topics = tuple(_clean_topic(t, floor=floor) for t in rules.topics)
     if len({t.id for t in topics}) != len(topics):
         raise AppError("validation_error", 422, "Aynı konu kimliği iki kez eklenmiş")
     return replace(rules, custom=custom, topics=topics)
 
 
-def validated_policy(policy: Policy, pack: Pack, max_rules: int, max_topics: int) -> Policy:
-    refusal = " ".join((policy.refusal or "").split()) or None
+def _clean_refusal(value: str | None, what: str) -> str | None:
+    refusal = " ".join((value or "").split()) or None
     if refusal is not None and len(refusal) > REFUSAL_MAX:
-        raise AppError("validation_error", 422, f"Ret cümlesi en çok {REFUSAL_MAX} karakter")
-    return replace(policy, rules=validated_rules(policy.rules, pack, max_rules, max_topics), refusal=refusal)
+        raise AppError("validation_error", 422, f"{what} en çok {REFUSAL_MAX} karakter")
+    return refusal
+
+
+def validated_policy(policy: Policy, pack: Pack, max_rules: int, max_topics: int) -> Policy:
+    return replace(policy, rules=validated_rules(policy.rules, pack, max_rules, max_topics),
+                   refusal=_clean_refusal(policy.refusal, "Ret cümlesi"),
+                   refusal_output=_clean_refusal(policy.refusal_output, "Cevap ret metni"))

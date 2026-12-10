@@ -324,9 +324,11 @@ CREATE TABLE guard_profiles (
   tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   name        text NOT NULL,          -- kurumda büyük / küçük harf duyarsız tekil: UNIQUE (tenant_id, lower(name))
   is_default  boolean NOT NULL DEFAULT false,   -- kurum başına tek: UNIQUE (tenant_id) WHERE is_default
-  policy      jsonb NOT NULL,         -- {mode: monitor | enforce, refusal, rules: {input{kategori: off | flag | block},
-                                      --  output{…}, entities{slug: {enabled, action: mask | block}}, custom[{kind,
-                                      --  label, value, action}], topics[], scan_output, scan_documents}}
+  policy      jsonb NOT NULL,         -- {mode: monitor | enforce, refusal, refusal_output, rules: {input{kategori:
+                                      --  off | flag | block}, output{…}, entities{slug: {enabled, action: mask |
+                                      --  block}}, custom[{kind, label, value, action}], topics[{id, label,
+                                      --  description, sides[], action: off | flag | redirect | block, instruction?}],
+                                      --  scan_output, scan_documents}}
   created_at  timestamptz NOT NULL DEFAULT now(),
   updated_at  timestamptz NOT NULL DEFAULT now(),
   updated_by  uuid
@@ -361,6 +363,12 @@ CREATE TABLE guard_model_changes (    -- koruma (yargıç) modeli seçimi; kirac
 ```
 
 - **Etkinlikte içerik yok:** `rule` yalnızca etikettir; kural değeri ve konu metni yazılmaz (ADR-019 madde 5).
+- **Ret metinleri ve yönlendirme (KYR, ADR-104 Ek 6; göçsüz, isteğe bağlı jsonb anahtarları):** `refusal` mesaj
+  engelinde, `refusal_output` cevap engelinde gösterilen kurum metni (boşsa `refusal`); ikisi de ≤ 500 karakter;
+  boş `refusal` `null`, boş `refusal_output` yazılmaz. Konu eylemi `redirect` yalnızca profilde ve yalnızca `sides: ["input"]` ile, `instruction` (10–500 karakter)
+  zorunlu; başka eylemde `instruction` saklanmaz. Tabanda (`guard_floors.rules`) ve kategoride `redirect` yok
+  (kategoride okunurken düşer). Eski satırda anahtarlar yoktur, `null` okunur. `guard_activity.outcome` yeni değerleri
+  `redirected`, `would_redirect` (değer CHECK'i yok).
 - **Veri göçü (davranışsız):** her `tenant_guardrails` satırı → varsayılan profil "Kurum varsayılanı";
   `enabled=true` → `enforce`, `enabled=false` → `monitor`; varlıklar, özel kurallar, `scan_output`,
   `scan_documents` aynen, eylem küçük harfe; kategoriler `off`, konu yok, `refusal` NULL. Satırı olmayan kurumun

@@ -1,7 +1,8 @@
 """guard sözleşmesinin değer kümeleri ve kural biçimi (KS, ADR-104). Değerler İngilizce (göç 0108 kuralı); saklanan
 biçim `guard_profiles.policy` / `guard_floors.rules` jsonb'si (göç 0115, docs/02).
 
-- Kategori ve konu eylemi: kapalı < işaretle < engelle (`RuleAction`).
+- Kategori ve konu eylemi: kapalı < işaretle < yönlendir < engelle (`RuleAction`); yönlendir yalnızca profil
+  konusunda ve girdi tarafında (KYR, ADR-104 Ek 6).
 - KVKK varlığı ve özel kural eylemi: maskele < engelle (`EntityAction`; bellekte bugünkü `Action` "MASK" / "BLOCK").
 - Kip: izle (yalnızca sayılır, taban yine uygulanır) / uygula.
 """
@@ -29,6 +30,7 @@ class Category(StrEnum):
 class RuleAction(StrEnum):
     OFF = "off"
     FLAG = "flag"
+    REDIRECT = "redirect"              # yalnızca profil konusu, girdi tarafı: engellenmez, kurumun talimatı eklenir
     BLOCK = "block"
 
 
@@ -52,8 +54,10 @@ class Outcome(StrEnum):
     FLAGGED = "flagged"
     MASKED = "masked"
     BLOCKED = "blocked"
+    REDIRECTED = "redirected"          # konu yakalandı, kurumun talimatıyla cevaplandı
     WOULD_MASK = "would_mask"          # izle kipinde: uygulansaydı maskelenirdi
     WOULD_BLOCK = "would_block"        # izle kipinde: uygulansaydı engellenirdi
+    WOULD_REDIRECT = "would_redirect"  # izle kipinde: uygulansaydı yönlendirilirdi
     UNCHECKED = "unchecked"            # yargıç erişilemedi / zaman aşımı / bütçe: istek geçti
 
 
@@ -75,18 +79,21 @@ class Verdict(StrEnum):
     """Denetimin uygulanan sonucu (dış API `action`)."""
     ALLOW = "allow"
     FLAG = "flag"
+    REDIRECT = "redirect"
     MASK = "mask"
     BLOCK = "block"
 
 
 @dataclass(frozen=True)
 class Topic:
-    """Yasak konu: kurumun doğal dille yazdığı tanım; yargıç `id` ile döner. Metin loglanmaz, sayılmaz."""
+    """Yasak konu: kurumun doğal dille yazdığı tanım; yargıç `id` ile döner. Metin loglanmaz, sayılmaz.
+    `instruction`: yalnızca `redirect` eyleminde, kurumun asistana talimatı (yargıca gitmez, dış API'de dönmez)."""
     id: str
     label: str
     description: str
     sides: frozenset[Side]
     action: RuleAction
+    instruction: str | None = None
 
 
 def _no_categories() -> dict[Category, RuleAction]:
@@ -117,10 +124,12 @@ class Rules:
 
 @dataclass(frozen=True)
 class Policy:
-    """Profil: kurallar, kip ve ret cümlesi (dış API ve Dene'de döner)."""
+    """Profil: kurallar, kip ve iki ret metni: `refusal` mesaj engelinde, `refusal_output` cevap engelinde (boşsa
+    `refusal`; K1)."""
     rules: Rules
     mode: Mode = Mode.MONITOR
     refusal: str | None = None
+    refusal_output: str | None = None
 
 
 @dataclass(frozen=True)
@@ -142,7 +151,8 @@ class Finding:
 @dataclass(frozen=True)
 class CheckResult:
     """Bir metnin denetimi. `text`: uygulanan maskeyle (engelde değişmeden). `blocked_by`: geçit etiketi
-    (`Content blocked: <etiket>`). `unchecked`: anlam katmanı yapılamadı, istek geçti (K3)."""
+    (`Content blocked: <etiket>`). `unchecked`: anlam katmanı yapılamadı, istek geçti (K3). `refusal`: engelde tarafın
+    ret metni. `redirect`: uygulanan yönlendirme konularının kimlikleri (engelde boş)."""
     verdict: Verdict
     mode: Mode
     text: str
@@ -151,3 +161,4 @@ class CheckResult:
     unchecked: bool = False
     refusal: str | None = None
     profile_id: UUID | None = None
+    redirect: tuple[str, ...] = ()

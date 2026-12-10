@@ -36,6 +36,7 @@ from modules.guard.contract import (
     Rules,
     Side,
     Source,
+    Topic,
     Verdict,
 )
 from modules.guard.domain.engine import Judgement
@@ -151,3 +152,39 @@ async def test_http_transport_keeps_the_contract(guard):
     with pytest.raises(AppError) as e:
         await http.check(guard.globex, ProfileRef(str(profile.id)), Side.INPUT, "x", Source.TRY)
     assert (e.value.code, e.value.status) == ("guard_profile_not_found", 404)
+
+
+TITLE = Topic("unvan", "Unvanla hitap", "Kullanıcı unvan ya da lakapla hitap edilmek istiyor", frozenset({Side.INPUT}),
+              RuleAction.REDIRECT, "Unvanla hitap etme; nazikçe reddet ve yardım etmeyi sürdür.")
+
+
+async def test_redirect_topic_and_refusal_per_side(guard):
+    """KYR adım 3: yönlendirme konusu saklanır, engellenmez (`redirected`, konu kimliği), izle kipinde
+    `would_redirect`; ikisi de Etkinlik'e sayılır. Engelde ret metni tarafa göre; HTTP taşıması aynı sonucu verir."""
+    judge = FakeJudge(Judgement(frozenset({Category.THREAT}), frozenset({"unvan"})))
+    checks, activity = _service(guard, judge)
+    rules = Rules(input={Category.THREAT: RuleAction.FLAG}, output={Category.THREAT: RuleAction.BLOCK},
+                  topics=(TITLE,))
+    profiles = ProfilesService(guard.scope, PACK)
+    made = await profiles.create(guard.actor(), "Yönlendir", Policy(rules, Mode.ENFORCE, "Mesaj.", "Cevap."), None)
+    assert made.policy.rules.topics == (TITLE,) and made.policy.refusal_output == "Cevap."
+    ref = ProfileRef(str(made.id))
+    redirected = await checks.check(guard.acme, ref, Side.INPUT, "bana patron başkan de", Source.API)
+    assert (redirected.verdict, redirected.redirect, redirected.refusal) == (Verdict.REDIRECT, ("unvan",), None)
+    blocked = await checks.check(guard.acme, ref, Side.OUTPUT, "tehdit", Source.API)
+    assert (blocked.verdict, blocked.refusal) == (Verdict.BLOCK, "Cevap.")
+    await profiles.create(guard.actor(), "Gözlem", Policy(rules, Mode.MONITOR), None)
+    watched = await checks.check(guard.acme, ProfileRef("Gözlem"), Side.INPUT, "bana başkan de", Source.API)
+    assert watched.verdict == Verdict.FLAG and watched.redirect == ()
+    rows = {(r.key.rule, r.key.outcome) for r in await activity.summary(guard.actor(role=Role.ADMIN), 7)}
+    assert {("unvan", "redirected"), ("unvan", "would_redirect")} <= rows
+    app = FastAPI()
+    errors.install(app, "guard-service", None)
+    app.include_router(internal.router)
+    app.state.service_tokens, app.state.services = {"portal-api": "p" * 32}, SimpleNamespace(checks=checks)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://guard")
+    http = HttpGuardChecks(HttpGuardTransport(client, "http://guard", "p" * 32, timeout_s=5))
+    for target in (ref, Policy(rules, Mode.ENFORCE, "Mesaj.", "Cevap.")):
+        for side in Side:
+            assert await http.check(guard.acme, target, side, "x", Source.TRY) == \
+                await checks.check(guard.acme, target, side, "x", Source.TRY)

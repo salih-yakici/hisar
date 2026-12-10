@@ -2,10 +2,12 @@
 
 - uygulanan = max(taban, profil uygula kipindeyse); izle kipinde yalnızca taban uygulanır;
 - gözlenen = max(taban, profil) — izle kipinde "uygulansaydı" sayısı buradan;
-- anlamsal anahtar kapalı asistanda (K1) profilin kategori ve konuları kapalı sayılır, tabanınkiler kalır.
+- anlamsal anahtar kapalı asistanda (K1) profilin kategori ve konuları kapalı sayılır, tabanınkiler kalır;
+- "Koruma kapalı" asistanda (KYR D, `enabled=False`) profil kuralları yok sayılır: uygulanan = gözlenen = taban.
 
-Taban hiçbir profilde gevşetilemez: kategori ve konu kapalı < işaretle < engelle; varlık kapalı < maskele < engelle;
-özel kurallar birleşir (aynı kural iki yerdeyse güçlü eylem).
+Taban hiçbir profilde gevşetilemez: kategori ve konu kapalı < işaretle < yönlendir < engelle; varlık kapalı < maskele
+< engelle; özel kurallar birleşir (aynı kural iki yerdeyse güçlü eylem). Aynı kimlikli konu taraf başına birleşir:
+yönlendirme yalnızca girdide geçerli, talimat profilden (taban talimat taşımaz).
 """
 from __future__ import annotations
 
@@ -26,7 +28,7 @@ from modules.guard.contract import (
     Topic,
 )
 
-_RULE_ORDER = {RuleAction.OFF: 0, RuleAction.FLAG: 1, RuleAction.BLOCK: 2}
+_RULE_ORDER = {RuleAction.OFF: 0, RuleAction.FLAG: 1, RuleAction.REDIRECT: 2, RuleAction.BLOCK: 3}
 _ENTITY_ORDER: dict[Action, int] = {"MASK": 1, "BLOCK": 2}
 
 
@@ -36,6 +38,11 @@ class Effective:
     observed: Rules
     mode: Mode
     refusal: str | None
+    refusal_output: str | None = None
+
+    def refusal_for(self, side: Side) -> str | None:
+        """Engelde gösterilecek kurum metni: cevapta `refusal_output`, boşsa mesaj metni (K1)."""
+        return (self.refusal_output or self.refusal) if side == Side.OUTPUT else self.refusal
 
 
 def _stronger(a: RuleAction, b: RuleAction) -> RuleAction:
@@ -63,13 +70,37 @@ def _custom(a: tuple[CustomRule, ...], b: tuple[CustomRule, ...]) -> tuple[Custo
     return tuple(merged.values())
 
 
-def _topics(a: tuple[Topic, ...], b: tuple[Topic, ...]) -> tuple[Topic, ...]:
-    merged: dict[str, Topic] = {}
-    for topic in (*a, *b):
-        old = merged.get(topic.id)
-        merged[topic.id] = topic if old is None else replace(
-            old, sides=old.sides | topic.sides, action=_stronger(old.action, topic.action))
-    return tuple(merged.values())
+def _covering(topics: tuple[Topic, ...], topic_id: str, side: Side) -> Topic | None:
+    return next((t for t in topics if t.id == topic_id and side in t.sides), None)
+
+
+def _side_rule(floor: Topic | None, profile: Topic | None, side: Side) -> tuple[RuleAction, str | None] | None:
+    """Bir taraf için (eylem, talimat): güçlü eylem; yönlendirme yalnızca girdide (çıktıda tabanın eylemi kalır);
+    talimat yalnızca profilin yönlendirmesinden."""
+    if profile is not None and profile.action == RuleAction.REDIRECT and side != Side.INPUT:
+        profile = None
+    if floor is None and profile is None:
+        return None
+    action = _stronger(floor.action if floor else RuleAction.OFF, profile.action if profile else RuleAction.OFF)
+    return action, profile.instruction if profile and action == RuleAction.REDIRECT else None
+
+
+def _topics(floor: tuple[Topic, ...], profile: tuple[Topic, ...]) -> tuple[Topic, ...]:
+    """Aynı kimlikli konular taraf başına birleşir (ad ve tanım tabandan): iki tarafın eylemi ve talimatı aynıysa tek
+    konu, farklıysa aynı kimlikte, taraf kümeleri ayrık iki konu (`_topic_action` / `targets` taraf süzgeciyle okur)."""
+    named: dict[str, Topic] = {}
+    for t in (*floor, *profile):
+        named.setdefault(t.id, t)
+    out: list[Topic] = []
+    for base in named.values():
+        parts: dict[tuple[RuleAction, str | None], frozenset[Side]] = {}
+        for side in Side:
+            rule = _side_rule(_covering(floor, base.id, side), _covering(profile, base.id, side), side)
+            if rule is not None:
+                parts[rule] = parts.get(rule, frozenset()) | {side}
+        out += [replace(base, sides=sides, action=action, instruction=instruction)
+                for (action, instruction), sides in parts.items()]
+    return tuple(out)
 
 
 def combine(floor: Rules, profile: Rules) -> Rules:
@@ -89,11 +120,15 @@ def without_semantic(rules: Rules) -> Rules:
     return replace(rules, input={}, output={}, topics=())
 
 
-def effective(policy: Policy, floor: Rules, *, semantic: bool) -> Effective:
+def effective(policy: Policy, floor: Rules, *, semantic: bool, enabled: bool = True) -> Effective:
+    """`enabled=False` ("Koruma kapalı" asistan): profil kuralları ve ret metni yok, kip ne olursa olsun taban
+    uygulanır."""
+    if not enabled:
+        return Effective(floor, floor, policy.mode, None)
     profile = policy.rules if semantic else without_semantic(policy.rules)
     observed = combine(floor, profile)
     applied = observed if policy.mode == Mode.ENFORCE else floor
-    return Effective(applied, observed, policy.mode, policy.refusal)
+    return Effective(applied, observed, policy.mode, policy.refusal, policy.refusal_output)
 
 
 def floor_semantic(floor: Rules) -> frozenset[Category]:

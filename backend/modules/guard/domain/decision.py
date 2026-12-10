@@ -2,6 +2,9 @@
 
 - Uygulanan maske / engel → `masked` / `blocked`; yalnızca gözlenen (izle kipi) → `would_mask` / `would_block`;
   işaret her kipte yalnızca sayılır (`flagged`). Tabandan gelen kural her kipte uygulanır (uygulanan kurallarda).
+- Konu yönlendirmesi (KYR): uygulanan → `redirected` (engellenmez, `CheckResult.redirect` konu kimlikleri), yalnızca
+  gözlenen → `would_redirect`. Öncelik engel > maske > yönlendirme > işaret.
+- Engelde ret metni tarafa göre (`Effective.refusal_for`).
 - Yargıç yapılamadıysa (K3) istek geçer, `unchecked` bulgusu.
 - Sayım: akışta aynı (tür, etiket, sonuç) çağrı ve taraf başına bir kez; girdide yalnızca son mesajın bulguları.
 """
@@ -47,12 +50,17 @@ def _rule_findings(rules: RulePass, side: Side) -> list[Finding]:
     return out
 
 
+_WOULD = {RuleAction.BLOCK: Outcome.WOULD_BLOCK, RuleAction.REDIRECT: Outcome.WOULD_REDIRECT}
+
+
 def _semantic_outcome(applied: RuleAction, observed: RuleAction) -> Outcome | None:
     if applied == RuleAction.BLOCK:
         return Outcome.BLOCKED
+    if applied == RuleAction.REDIRECT:
+        return Outcome.REDIRECTED
     if applied == RuleAction.FLAG or observed == RuleAction.FLAG:
         return Outcome.FLAGGED
-    return Outcome.WOULD_BLOCK if observed == RuleAction.BLOCK else None
+    return _WOULD.get(observed)
 
 
 def _topic_action(rules: Rules, topic_id: str, side: Side) -> RuleAction:
@@ -78,7 +86,7 @@ def _semantic_findings(effective: Effective, side: Side, judgement: Judgement, a
 def _verdict(findings: Sequence[Finding]) -> Verdict:
     outcomes = {f.outcome for f in findings}
     for outcome, verdict in ((Outcome.BLOCKED, Verdict.BLOCK), (Outcome.MASKED, Verdict.MASK),
-                             (Outcome.FLAGGED, Verdict.FLAG)):
+                             (Outcome.REDIRECTED, Verdict.REDIRECT), (Outcome.FLAGGED, Verdict.FLAG)):
         if outcome in outcomes:
             return verdict
     return Verdict.ALLOW
@@ -102,8 +110,12 @@ def decide(effective: Effective, side: Side, text: str, rules: RulePass, judgeme
         findings.append(Finding(FindingKind.CATEGORY, UNCHECKED_LABEL, side, Outcome.UNCHECKED))
     verdict = _verdict(findings)
     blocked_by = _blocked_by(rules, semantic)
+    blocked = verdict == Verdict.BLOCK
+    redirect = () if blocked else tuple(f.label for f in semantic
+                                        if f.kind == FindingKind.TOPIC and f.outcome == Outcome.REDIRECTED)
     return CheckResult(verdict, effective.mode, text if blocked_by else rules.applied.text, blocked_by,
-                       tuple(findings), unchecked, effective.refusal if verdict == Verdict.BLOCK else None, profile_id)
+                       tuple(findings), unchecked, effective.refusal_for(side) if blocked else None, profile_id,
+                       redirect)
 
 
 def seen_key(f: Finding) -> SeenKey:

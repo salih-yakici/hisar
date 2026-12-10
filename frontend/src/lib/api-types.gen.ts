@@ -8179,7 +8179,7 @@ export interface components {
          * Outcome
          * @enum {string}
          */
-        Outcome: "passed" | "flagged" | "masked" | "blocked" | "would_mask" | "would_block" | "unchecked";
+        Outcome: "passed" | "flagged" | "masked" | "blocked" | "redirected" | "would_mask" | "would_block" | "would_redirect" | "unchecked";
         /**
          * OutcomeFieldIO
          * @description Görüşme sonucu alanı: makinenin okuduğu ad, tür, türün kuralı (aralık, değer listesi, uzunluk, tarih aralığı,
@@ -8820,7 +8820,7 @@ export interface components {
          * RuleAction
          * @enum {string}
          */
-        RuleAction: "off" | "flag" | "block";
+        RuleAction: "off" | "flag" | "redirect" | "block";
         /** RuleResultOut */
         RuleResultOut: {
             /** Detail */
@@ -10723,7 +10723,7 @@ export interface components {
          * @description Denetimin uygulanan sonucu (dış API `action`).
          * @enum {string}
          */
-        Verdict: "allow" | "flag" | "mask" | "block";
+        Verdict: "allow" | "flag" | "redirect" | "mask" | "block";
         /** VersionSkillOut */
         VersionSkillOut: {
             /** Name */
@@ -20529,7 +20529,7 @@ export const modeValues: ReadonlyArray<FlattenedDeepRequired<components>["schema
 export const modelOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["kind"]> = ["chat", "embedding", "transcription", "speech", "rerank"];
 export const modelOutRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["role"]> = ["strong", "medium", "embedding", "stt", "tts", "reranker"];
 export const operationKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationKind"]> = ["read", "write", "destructive"];
-export const outcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Outcome"]> = ["passed", "flagged", "masked", "blocked", "would_mask", "would_block", "unchecked"];
+export const outcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Outcome"]> = ["passed", "flagged", "masked", "blocked", "redirected", "would_mask", "would_block", "would_redirect", "unchecked"];
 export const outcomeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OutcomeStatus"]> = ["ok", "unanswered", "invalid"];
 export const packageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PackageKind"]> = ["open", "sealed"];
 export const platformSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformSkillOut"]["source"]> = ["platform", "org"];
@@ -20539,7 +20539,7 @@ export const resourceAccessOutKindValues: ReadonlyArray<FlattenedDeepRequired<co
 export const resourceAccessOutLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ResourceAccessOut"]["level"]> = ["use", "view", "edit", "delete"];
 export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["owner", "admin", "member"];
-export const ruleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleAction"]> = ["off", "flag", "block"];
+export const ruleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleAction"]> = ["off", "flag", "redirect", "block"];
 export const ruleResultOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleResultOut"]["rule"]> = ["min_eval_score", "require_eval"];
 export const runEventOutKValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["k"]> = ["model", "tool", "retry", "fallback", "route"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["answered", "not_found", "error", "cancelled"];
@@ -20589,7 +20589,7 @@ export const turnOutRoleValues: ReadonlyArray<FlattenedDeepRequired<components>[
 export const usageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageKind"]> = ["", "customer", "portal", "embed"];
 export const usageLimitOutGroupValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageLimitOut"]["group"]> = ["user_budget", "platform"];
 export const usageLimitOutSet_byAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageLimitOut"]["set_by"]> = ["tenant", "operator"];
-export const verdictValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Verdict"]> = ["allow", "flag", "mask", "block"];
+export const verdictValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Verdict"]> = ["allow", "flag", "redirect", "mask", "block"];
 export const versionSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VersionSkillOut"]["source"]> = ["platform", "org"];
 export const voiceGenderValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceGender"]> = ["female", "male"];
 export const voiceKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceKind"]> = ["preset", "clone"];

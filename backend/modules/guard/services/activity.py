@@ -1,5 +1,5 @@
-"""Koruma etkinliği (KS): günlük toplam; yalnızca işaret, engel, "uygulansaydı" ve "denetlenmedi" yazılır. Gün kurumun
-saat diliminde. Dene (`Source.TRY`) sayılmaz. Yalnızca etiket ve sayı (ADR-019 madde 5)."""
+"""Koruma etkinliği (KS): günlük toplam; yalnızca işaret, yönlendirme, engel, "uygulansaydı" ve "denetlenmedi"
+yazılır. Gün kurumun saat diliminde. Dene (`Source.TRY`) sayılmaz. Yalnızca etiket ve sayı (ADR-019 madde 5)."""
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -15,7 +15,8 @@ from modules.guard.ports import ActivityCount, ActivityKey, GuardCheckScope
 from modules.platform.contract import TenantTimezones
 
 ACTIVITY_DAYS = (7, 30)
-COUNTED = frozenset({Outcome.FLAGGED, Outcome.BLOCKED, Outcome.WOULD_MASK, Outcome.WOULD_BLOCK, Outcome.UNCHECKED})
+COUNTED = frozenset({Outcome.FLAGGED, Outcome.REDIRECTED, Outcome.BLOCKED, Outcome.WOULD_MASK, Outcome.WOULD_REDIRECT,
+                     Outcome.WOULD_BLOCK, Outcome.UNCHECKED})
 
 
 class ActivityService:

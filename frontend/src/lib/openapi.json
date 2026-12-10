@@ -9678,8 +9678,10 @@
           "flagged",
           "masked",
           "blocked",
+          "redirected",
           "would_mask",
           "would_block",
+          "would_redirect",
           "unchecked"
         ],
         "title": "Outcome",
@@ -11288,6 +11290,7 @@
         "enum": [
           "off",
           "flag",
+          "redirect",
           "block"
         ],
         "title": "RuleAction",
@@ -16194,6 +16197,7 @@
         "enum": [
           "allow",
           "flag",
+          "redirect",
           "mask",
           "block"
         ],
