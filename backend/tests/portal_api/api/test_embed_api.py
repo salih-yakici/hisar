@@ -178,6 +178,30 @@ async def test_widget_script_is_served_cross_origin(client):
     assert (await client.get("/embed/v1/frame.html")).status_code == 404            # şablon doğrudan sunulmaz
 
 
+async def test_frame_script_has_approved_block_texts_by_side(client):
+    """KSD2 K2: pencere engel metni tarafa göre (mesaj / cevap / bilinmiyor), TR ve EN onaylı metinler aynen; eski
+    "kişisel veri" metni yok. Taraf yalnızca `details` içindeki {field: "side"} satırından okunur."""
+    r = await client.get("/embed/v1/frame.js")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/javascript")
+    for text in (
+        "Mesajın güvenlik kurallarına takıldı ve asistana gönderilmedi. Mesajını düzenleyip yeniden gönderebilirsin. "
+        "Bu kuralları asistanı sunan kurum belirler.",
+        "Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Sorunu farklı biçimde sormayı deneyebilirsin. "
+        "Bu kuralları asistanı sunan kurum belirler.",
+        "İleti güvenlik kurallarına takıldı. İçeriği değiştirip yeniden deneyebilirsin. Bu kuralları asistanı sunan "
+        "kurum belirler.",
+        "Your message was blocked by security rules and wasn't sent to the assistant. Edit your message and send it "
+        "again. The organization providing this assistant sets these rules.",
+        "The assistant's answer was blocked by security rules and wasn't shown. Try rephrasing your question. The "
+        "organization providing this assistant sets these rules.",
+        "The message was blocked by security rules. Change the content and try again. The organization providing "
+        "this assistant sets these rules.",
+    ):
+        assert text in r.text, text
+    assert "kişisel veri içeriyor olabilir" not in r.text and "it may contain personal data" not in r.text
+    assert 'd.field === "side"' in r.text and r.text.count("throw failure(") == 3      # api, stream HTTP, akış olayı
+
+
 async def test_widget_stream_sends_deltas_and_embed_safe_done(client, idp, world, gateway, assistants, limiter):
     _, a, key = await _ready(client, idp, world, gateway)
     auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
