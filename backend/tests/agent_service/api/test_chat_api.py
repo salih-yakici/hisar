@@ -295,28 +295,35 @@ async def test_guardrail_block_names_the_side_in_details(client, stream, content
 
 INPUT_REFUSAL = "Bu konuda yardımcı olamıyorum (BT destek hattı: 1234)."     # parantez ve rakam: metin aynen
 OUTPUT_REFUSAL = "Cevap verilemiyor."
+TENANT_MARK = [{"field": "message", "issue": "tenant"}]
 
 
-@pytest.mark.parametrize(("stream", "content", "details", "message"), [
+@pytest.mark.parametrize(("stream", "content", "details", "message", "mark"), [
     (False, "kurum metni girdi: unvanım", [{"field": "rule", "issue": "GUARD_TOPIC"}, {"field": "side", "issue": "input"}],
-     INPUT_REFUSAL),                                             # LiteLLM 400, kurumun metni ekli
+     INPUT_REFUSAL, TENANT_MARK),                                # LiteLLM 400, kurumun metni ekli
     (True, "kurum metni girdi: unvanım", [{"field": "rule", "issue": "GUARD_TOPIC"}, {"field": "side", "issue": "input"}],
-     INPUT_REFUSAL),                                             # akış başlamadan 400
+     INPUT_REFUSAL, TENANT_MARK),                                # akış başlamadan 400
     (False, "kurum metni çıktı: bir soru", [{"field": "rule", "issue": "TCKN"}, {"field": "side", "issue": "output"}],
-     OUTPUT_REFUSAL),                                            # sentetik 200 + işaret
+     OUTPUT_REFUSAL, TENANT_MARK),                               # sentetik 200 + işaret, content_filter bitişi
     (True, "kurum metni çıktı: bir soru", [{"field": "rule", "issue": "TCKN"}, {"field": "side", "issue": "output"}],
-     OUTPUT_REFUSAL)])                                           # akış biçiminde sentetik işaret
-async def test_guardrail_block_with_tenant_refusal_carries_message_and_marker(client, stream, content, details, message):
+     "İleti kurumun koruma kuralına takıldı (TCKN)", [])])     # akış biçiminde sentetik işaret: metin düşer (KYR 17)
+async def test_guardrail_block_with_tenant_refusal_carries_message_and_marker(client, stream, content, details, message,
+                                                                               mark):
     """KYR adım 14 (dış sözleşme, ADR-104 Ek 6 madde 4): kurum profil için ret metni yazdıysa dış uçta `message` o
     metindir ve `details` sonunda `{field: "message", issue: "tenant"}`; kod ve HTTP durumu aynı. Ham "Content
-    blocked" iletisi ve ek yanıtta yok. İşaretsiz biçim: yukarıdaki iki test (`message` sabit metin, işaret yok)."""
+    blocked" iletisi ve ek yanıtta yok. İşaretsiz biçim: yukarıdaki iki test (`message` sabit metin, işaret yok).
+    KYR adım 17 (güvenilir kaynak): metin yalnızca geçidin kendi engel yanıtlarından (400, akış hata çerçevesi,
+    `content_filter` bitişli akışsız yanıt); akıştaki içerik işareti modelin cevabından ayırt edilemez, orada `message`
+    sabit metin, işaret yok."""
     body = {"model": "strong", "messages": [{"role": "user", "content": content}], "stream": stream}
     r = await client.post("/v1/chat/completions", json=body, headers={"Authorization": "Bearer sk-acme"})
     assert r.status_code == 400
     error = r.json()["error"]
     assert error["code"] == "content_blocked" and error["message"] == message
-    assert error["details"] == [*details, {"field": "message", "issue": "tenant"}]
+    assert error["details"] == [*details, *mark]
     assert "Content blocked" not in r.text and "(input)" not in r.text and "(output)" not in r.text
+    if not mark:
+        assert OUTPUT_REFUSAL not in r.text
 
 
 @pytest.mark.parametrize("content,expected", [("çok uzun belge", (400, "context_too_long")),

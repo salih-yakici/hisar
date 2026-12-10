@@ -90,9 +90,13 @@ def _raise_for_status(r: httpx.Response) -> None:
 # TAMAMININ bu metin olmasıdır. Modele bu cümleyi aynen yazdıran kullanıcı yalnızca kendi oturumunda hata görür.
 # İşaret ve akış hata çerçevesi tek ayrıştırıcıyla okunur (`hisar_core.gateway_errors.parse_block_message`; isteğe
 # bağlı taraf eki, kelime engelinde etiketsiz `rule=word`, ADR-019): akışsız yolla aynı ayrıntı.
-# Engel: (etiket, taraf, kurum ret metni); kelime engelinde etiket boş, taraf ek yoksa ya da bilinmiyorsa None,
-# kurum ret metni yoksa None
-Block = tuple[str, str | None, str | None]
+# Kurumun ret metni yalnızca geçidin kendi engel yanıtlarından okunur (ADR-104 Ek 6 madde 4): HTTP 400
+# (`raise_for_status`), akış hata çerçevesi (`_raise_stream_error`) ve `content_filter` bitişli akışsız yanıt
+# (`_raise_if_synthetic_block`). Akıştaki içerik işareti modelin cevabından ayırt edilemez: orada metin düşer, etiket ve
+# taraf kalır (model kurumun metnini taklit edemez). Dış (frontier) model arka ucunda `content_filter` yolu yeniden
+# değerlendirilir (ADR-104 §7.13(d)): LiteLLM sağlayıcının güvenlik durmasını da `content_filter`'a eşler.
+# Engel: (etiket, taraf); kelime engelinde etiket boş, taraf ek yoksa ya da bilinmiyorsa None
+Block = tuple[str, str | None]
 
 
 def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
@@ -102,6 +106,12 @@ def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
     message = as_object(first.get("message") or first.get("delta"))
     block = parse_block_message(str(message.get("content") or ""))
     raise block_error(*block) if block else block_error("")
+
+
+def _marker(content: str) -> Block | None:
+    """Akıştaki içerik işareti → (etiket, taraf); ekteki kurum metni okunmaz (güvenilmeyen kanal, yukarıdaki kural)."""
+    block = parse_block_message(content)
+    return block[:2] if block else None
 
 
 async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
@@ -149,7 +159,7 @@ def _scan(head: bytes, seen: int, *, marked: Block | None) -> tuple[bool, int, B
         content = str(delta.get("content") or "")
         finish = choice.get("finish_reason")
         if content:
-            block = None if marked else parse_block_message(content)
+            block = None if marked else _marker(content)
             if not block:
                 return True, seen, None, None                      # gerçek cevap: bekletme bitti
             marked = block
@@ -217,7 +227,7 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict[str, Any]]
             delta = as_object(choice.get("delta"))
             content = str(delta.get("content") or "")
             if content:
-                marked, first = (parse_block_message(content) if first else None), False
+                marked, first = (_marker(content) if first else None), False
             if choice.get("finish_reason") and marked is not None:
                 raise block_error(*marked)
             if marked is not None:

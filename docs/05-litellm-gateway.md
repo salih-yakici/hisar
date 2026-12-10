@@ -181,8 +181,9 @@ katmanı sayılır. Değerlendirme sırası:
    için metin varsa iletinin sonuna `: <metin>` eklenir (girdide `refusal`, cevapta `refusal_output`, boşsa
    `refusal`; "Koruma kapalı" asistanda yok). Metin tek satıra indirilir (CR, LF, U+2028 dahil bütün boşluklar tek
    boşluk) ve en çok 500 karakter; ortak hata eşlemesi onu `content_blocked` hatasının `message`'ı yapar. Bu ek her
-   aşamanın engelinde (kural, anlam, yönlendirme) aynı. `guard.block` logu yalnızca etiket ve taraf taşır, metni
-   taşımaz.
+   aşamanın engelinde (kural, anlam, yönlendirme) aynı. Kurumun metni yalnızca geçidin 400 yanıtından, akış hata
+   çerçevesinden ve `content_filter` bitişli akışsız yanıttan okunur; akıştaki sentetik içerik işaretinde metin
+   taşınmaz (ADR-104 Ek 6 madde 4). `guard.block` logu yalnızca etiket ve taraf taşır, metni taşımaz.
 4. **Anlam katmanı:** girdide yargılanan metni belirteçteki kip belirler: `judge` → son kullanıcı rolündeki metin,
    istek nasıl biterse bitsin (ön aramalı istek araç sonucuyla biter; araç sonucu yargıca gitmez); `skip` → girdi
    anlamı koşmaz (kural katmanı yine koşar); iddia yoksa (eski harness, belirteçsiz çağrı, düz model) yalnızca istek
