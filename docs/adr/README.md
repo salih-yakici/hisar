@@ -5517,3 +5517,18 @@ plan sürüm 7 @ 11824908, tasarım kaydı `docs/denetim/2026-12-09-ks-tasarim-7
   portal yolunda araç çalışmaz.
 - F1 (TL, ADR-099 istisnası): düz geçişte `functions` / `function_call` geçişsiz 422 (`validation_error`); geçidin araç
   argümanı engelini atlatırdı. docs/03 › Dış sözleşme değişiklikleri satırı.
+
+**Ek 4 — girdi kipi iddiası (KSD, 2026-12-10; plan `docs/planlar/KSD.md` sürüm 2 @ d92679e9, tasarım kaydı
+`docs/denetim/2026-12-10-ksd-tasarim-3.md`; TL kararı K2 "Bu planda kapat (Önerilen)").** Madde 9'daki imzalı
+koruma belirteci, profil ve anlamsal anahtara ek olarak `input` iddiasını taşıyabilir: `judge` (son kullanıcı
+metni, istek nasıl biterse bitsin, girdi anlamında yargılanır), `skip` (girdi anlamı koşmaz; kural katmanı her
+zaman koşar). İddia yoksa istek kullanıcı iletisiyle bitiyorsa son ileti yargılanır (bugünkü kural). Harness
+yalnızca yeni girdinin ilk model turunda `judge` yazar; yönlendirme, özet ve araç turları `skip`. Gerekçe: ön
+aramalı asistanlarda kullanıcı mesajı girdi anlamına hiç gitmiyordu, özet isteminin talimat metni kullanıcı girdisi
+gibi yargılanıyordu. Reddedilenler: (a) guard'ın her çağrıda son kullanıcı iletisini yargılayıp Redis'te metin
+özetiyle tekilleştirmesi — yeni depo yöntemi ve sezgisel seçim (uzun araç döngüsünde son kullanıcı iletisi özet
+iletisi olabilir); (c) ön aramayı kullanıcı iletisinin önüne almak — bu koşunun araç çıktıları, ön arama artefaktı ve
+kaynak koruması (AKK) etkilenir, RAG davranışı değişir; ayrıca guard'ın işaret tanıyıp notu atlaması (kullanıcı
+işareti yazıp yargıçtan kaçar). Geri dönüş koşulu: harness `judge`'ı güvenilir biçimde yazamazsa ya da bileşim
+testi veya sunucu kontrolü yeni girdide girdi anlamının atlandığını gösterirse `input` iddiası kaldırılır ve
+`ends_with_user` kuralına dönülür (notun son kullanıcı iletisinin önünde durması kalır).
