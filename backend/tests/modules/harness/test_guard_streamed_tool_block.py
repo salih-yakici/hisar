@@ -69,6 +69,19 @@ async def test_streamed_tool_call_is_not_yielded_before_the_block_frame():
     assert [c["args"] for p in passed for c in p.message.tool_call_chunks] == [ARGS]
 
 
+async def test_streamed_block_frame_with_side_suffix_names_the_side():
+    """KSD adım 2: ölçülen bayt biçimine Koruma Servisi'nin taraf eki ("Content blocked: TCKN (output)"): engel
+    `side=output` ayrıntısıyla; araç çağrısı yine verilmez."""
+    parts = [*MEASURED[:3], _event({"error": {"message": "Content blocked: TCKN (output)", "type": "None",
+                                              "param": "None", "code": "400"}})]
+    pieces = []
+    with pytest.raises(AppError) as e:
+        async for piece in _model(parts)._astream([HumanMessage("kaydet")]):
+            pieces.append(piece)
+    assert e.value.details == [{"field": "rule", "issue": "TCKN"}, {"field": "side", "issue": "output"}]
+    assert all(not p.message.tool_call_chunks for p in pieces)
+
+
 async def test_agent_does_not_run_the_tool_when_the_stream_is_blocked():
     ran: list[dict] = []
 

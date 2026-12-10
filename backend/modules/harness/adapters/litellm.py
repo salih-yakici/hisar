@@ -88,7 +88,14 @@ def _raise_for_status(r: httpx.Response) -> None:
 # burada 400 content_blocked'a çeviririz — müşteri iki koruyucuda aynı hatayı görür. Ölçüldü (LiteLLM 1.103):
 # tek seferlik yanıtta `finish_reason: content_filter`, akışta "stop" (kaybolur) — akışta işaret, cevabın
 # TAMAMININ bu metin olmasıdır. Modele bu cümleyi aynen yazdıran kullanıcı yalnızca kendi oturumunda hata görür.
-_SYNTHETIC = re.compile(r"Content blocked: ([A-Z0-9_]{1,24})")
+# Koruma Servisi iletisinin isteğe bağlı taraf eki ("Content blocked: TCKN (input)", KSD) `block_error`'a geçer.
+_SYNTHETIC = re.compile(r"Content blocked: ([A-Z0-9_]{1,24})(?: \((input|output)\))?")
+# Engel: (etiket, taraf); taraf ek yoksa None
+Block = tuple[str, str | None]
+
+
+def _block(m: re.Match[str]) -> Block:
+    return m.group(1), m.group(2)
 
 
 def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
@@ -97,7 +104,7 @@ def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
         return
     message = as_object(first.get("message") or first.get("delta"))
     m = _SYNTHETIC.fullmatch(str(message.get("content") or ""))
-    raise block_error(m.group(1) if m else "")
+    raise block_error(*_block(m)) if m else block_error("")
 
 
 async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
@@ -105,7 +112,7 @@ async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
     400'e çevrilir. İçerik taşıyan ilk olay işarete uymuyorsa okunan aynen iletilir;
     gerçek akışta bu yalnızca ilk metin parçasını bekletir."""
     raw = r.aiter_raw()
-    head, events, marked = b"", 0, False
+    head, events, marked = b"", 0, None
     try:
         while True:
             try:
@@ -114,7 +121,7 @@ async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
                 break
             done, events, marked, finish = _scan(head, events, marked=marked)
             if finish and marked:
-                raise block_error(marked if isinstance(marked, str) else "")
+                raise block_error(*marked)
             if done:
                 break
     except BaseException:
@@ -123,8 +130,9 @@ async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
     return _relay(head, raw, r)
 
 
-def _scan(head: bytes, seen: int, *, marked: bool | str) -> tuple[bool, int, bool | str, str | None]:
-    """Tamamlanmış SSE olaylarını sırayla inceler. Döner: (karar verildi, incelenen olay sayısı, işaret, bitiş)."""
+def _scan(head: bytes, seen: int, *, marked: Block | None) -> tuple[bool, int, Block | None, str | None]:
+    """Tamamlanmış SSE olaylarını sırayla inceler. Döner: (karar verildi, incelenen olay sayısı, işaret (engel ya da
+    None), bitiş)."""
     complete = head.split(b"\n\n")[:-1]
     finish: str | None = None
     for event in complete[seen:]:
@@ -146,8 +154,8 @@ def _scan(head: bytes, seen: int, *, marked: bool | str) -> tuple[bool, int, boo
         if content:
             m = None if marked else _SYNTHETIC.fullmatch(content)
             if not m:
-                return True, seen, False, None                     # gerçek cevap: bekletme bitti
-            marked = m.group(1)
+                return True, seen, None, None                      # gerçek cevap: bekletme bitti
+            marked = _block(m)
         if finish:
             return True, seen, marked, finish
     return False, seen, marked, finish
@@ -184,7 +192,7 @@ def _raise_stream_error(error: object) -> NoReturn:
     message = str((error or {}).get("message", "")) if is_object(error) else ""
     if message.startswith("Content blocked"):
         m = _SYNTHETIC.match(message)
-        raise block_error(m.group(1)) if m else AppError.shared(Shared.CONTENT_BLOCKED)
+        raise block_error(*_block(m)) if m else AppError.shared(Shared.CONTENT_BLOCKED)
     if CONTEXT_HINT.search(message):
         raise AppError.shared(Shared.CONTEXT_TOO_LONG)
     raise AppError.shared(Shared.GATEWAY_UNAVAILABLE, "Model akışı yarıda kesildi")
@@ -193,7 +201,8 @@ def _raise_stream_error(error: object) -> NoReturn:
 async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict[str, Any]]:
     """SSE baytları → JSON parçalar. Akış ortasındaki hata (ör. çıktı koruma kuralı) AppError olur."""
     # İlk içerik işaretse bitişe kadar tutulur (sentetik engel); değilse parçalar aynen akar
-    buffer, marked, first = b"", None, True
+    buffer, first = b"", True
+    marked: Block | None = None
     held: list[Any] = []
     async for raw in stream:
         buffer += raw
@@ -212,9 +221,9 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict[str, Any]]
             content = str(delta.get("content") or "")
             if content:
                 m = _SYNTHETIC.fullmatch(content) if first else None
-                marked, first = (m.group(1) if m else None), False
+                marked, first = (_block(m) if m else None), False
             if choice.get("finish_reason") and marked is not None:
-                raise block_error(marked)
+                raise block_error(*marked)
             if marked is not None:
                 held.append(chunk)
                 continue

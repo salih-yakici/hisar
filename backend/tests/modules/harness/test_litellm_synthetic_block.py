@@ -1,12 +1,14 @@
 """Sağlama koruyucusunun sentetik engeli (ADR-025 › 1): LiteLLM 200 + "Content blocked: X" döner; ajan akışında ve
 ham aktarımda 400 content_blocked olur. Aynı metinle başlayıp devam eden gerçek cevap aynen akar."""
 import json
+from uuid import uuid4
 
 import httpx
 import pytest
 
 from hisar_core.errors import AppError
-from modules.harness.adapters.litellm import _chunks, _relay_checked
+from modules.harness.adapters.litellm import LiteLLMGateway, _chunks, _raise_if_synthetic_block, _relay_checked
+from modules.harness.domain.caller import CallerKey
 
 
 def _sse(*contents: str, finish: str = "stop") -> list[bytes]:
@@ -90,3 +92,51 @@ async def test_semantic_guard_end_of_stream_block_is_content_blocked(label):
             seen.append(chunk)
     assert e.value.code == "content_blocked" and e.value.details == [{"field": "rule", "issue": label}]
     assert seen                                              # metin akmıştı; geri çekme portalda
+
+
+SIDE = {"field": "side", "issue": "input"}
+
+
+async def test_marker_side_suffix_reaches_block_error_in_every_path():
+    """KSD adım 2: "Content blocked: <ETİKET> (input|output)" eki her yolda `block_error`'a geçer (`side` ayrıntısı);
+    eksiz eski biçimde `side` yok (yukarıdaki testler)."""
+    rule = {"field": "rule", "issue": "TCKN"}
+    with pytest.raises(AppError) as e:
+        await _collect(_chunks(_aiter(_sse("Content blocked: TCKN (input)"))))
+    assert e.value.details == [rule, SIDE] and e.value.message.endswith("(TCKN)")
+    r = httpx.Response(200, stream=_Stream(_sse("Content blocked: TCKN (input)")))
+    with pytest.raises(AppError) as e:
+        await _relay_checked(r)
+    assert e.value.details == [rule, SIDE] and r.is_closed
+    data = {"choices": [{"finish_reason": "content_filter", "message": {"content": "Content blocked: TCKN (input)"}}]}
+    with pytest.raises(AppError) as e:
+        _raise_if_synthetic_block(data)
+    assert e.value.details == [rule, SIDE]
+    with pytest.raises(AppError) as e:
+        _raise_if_synthetic_block({"choices": [{"finish_reason": "content_filter",
+                                                "message": {"content": "Content blocked: TCKN"}}]})
+    assert e.value.details == [rule]
+
+
+async def test_non_streamed_guard_block_carries_side_through_the_shared_mapping():
+    """Akışsız engel (400) ortak eşlemeden (`raise_for_status`, adım 1) geçer: taraf `side` ayrıntısında."""
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"error": {"message": "Content blocked: GUARD_PROMPT_ATTACK (input)",
+                                                   "code": "400"}})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer), base_url="http://litellm")
+    with pytest.raises(AppError) as e:
+        await LiteLLMGateway(client).complete(CallerKey("sk-test", uuid4(), None), {"model": "m", "messages": []})
+    assert e.value.details == [{"field": "rule", "issue": "GUARD_PROMPT_ATTACK"}, SIDE]
+
+
+@pytest.mark.parametrize(("message", "details"), [
+    ("Content blocked: GUARD_TEHDIT (output)", [{"field": "rule", "issue": "GUARD_TEHDIT"},
+                                                {"field": "side", "issue": "output"}]),
+    ("Content blocked: GUARD_TEHDIT (both)", [{"field": "rule", "issue": "GUARD_TEHDIT"}]),   # bilinmeyen ek: taraf yok
+])
+async def test_end_of_stream_block_frame_side_suffix(message, details):
+    error = {"error": {"message": message, "code": "400"}}
+    parts = _sse("Bir cevap")[:-2] + [b"data: " + json.dumps(error).encode() + b"\n\n", b"data: [DONE]\n\n"]
+    with pytest.raises(AppError) as e:
+        await _collect(_chunks(_aiter(parts)))
+    assert e.value.code == "content_blocked" and e.value.details == details
