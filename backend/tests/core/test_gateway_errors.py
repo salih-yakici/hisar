@@ -120,14 +120,27 @@ async def test_send_maps_timeout_and_transport_errors():
 
 @pytest.mark.parametrize(("text", "parsed"), [
     # tek ayrıştırıcı (KSD inceleme YÜKSEK 1): harness ve `guardrail_block` aynı işlevi kullanır
-    ("Content blocked: TCKN (input)", ("TCKN", "input")),
-    ("Content blocked: GUARD_THREAT (output)", ("GUARD_THREAT", "output")),
-    ("Content blocked: TCKN", ("TCKN", None)),                         # eksiz eski biçim
-    ("Content blocked: word (output)", ("", "output")),                # kelime engeli: etiket boş
-    ("Content blocked: word", ("", None)),
-    ("Content blocked: TCKN (both)", ("TCKN", None)),                  # bilinmeyen ek: etiket korunur
-    ("Content blocked: TCKN ()", ("TCKN", None)),
+    ("Content blocked: TCKN (input)", ("TCKN", "input", None)),
+    ("Content blocked: GUARD_THREAT (output)", ("GUARD_THREAT", "output", None)),
+    ("Content blocked: TCKN", ("TCKN", None, None)),                   # eksiz eski biçim
+    ("Content blocked: word (output)", ("", "output", None)),          # kelime engeli: etiket boş
+    ("Content blocked: word", ("", None, None)),
+    ("Content blocked: TCKN (both)", ("TCKN", None, None)),            # bilinmeyen ek: etiket korunur
+    ("Content blocked: TCKN ()", ("TCKN", None, None)),
     ("Content blocked: TCKN (input) x", None),                         # tam eşleşme
+    # KYR: kurumun ret metni ": <metin>" ekiyle; taraf ekli ya da eksiz
+    ("Content blocked: GUARD_TOPIC (input): Bu konuda yardımcı olamıyorum.",
+     ("GUARD_TOPIC", "input", "Bu konuda yardımcı olamıyorum.")),
+    ("Content blocked: GUARD_TOPIC: Bu konuda yardımcı olamıyorum.",
+     ("GUARD_TOPIC", None, "Bu konuda yardımcı olamıyorum.")),
+    ("Content blocked: word (output): Yanıt verilemiyor.", ("", "output", "Yanıt verilemiyor.")),
+    ("Content blocked: TCKN (both): Metin.", ("TCKN", None, "Metin.")),                # bilinmeyen ek, metin kalır
+    ("Content blocked: GUARD_X (input): Bkz. (İK) politikası: madde 3",                # metinde parantez ve iki nokta
+     ("GUARD_X", "input", "Bkz. (İK) politikası: madde 3")),
+    ("Content blocked: GUARD_X (input): " + "a" * 500, ("GUARD_X", "input", "a" * 500)),    # en çok 500
+    ("Content blocked: GUARD_X (input): " + "a" * 501, None),
+    ("Content blocked: GUARD_X (input): ", None),                      # boş metin biçime uymaz
+    ("Content blocked: GUARD_X (input): satır\nsatır", None),          # tek satır
     ("Content blocked: keyword 'kartal' detected", None),
     ("Content blocked", None),
     ("x Content blocked: TCKN", None),
@@ -135,3 +148,40 @@ async def test_send_maps_timeout_and_transport_errors():
 ])
 def test_parse_block_message(text, parsed):
     assert parse_block_message(text) == parsed
+
+
+def test_block_error_with_tenant_refusal_carries_message_and_marker():
+    """KYR: kurum metni varsa ileti odur, `details` sonunda `{message: tenant}` işareti; metin `details`'e girmez."""
+    e = block_error("GUARD_TOPIC", "input", "Bu konuda yardımcı olamıyorum.")
+    assert (e.code, e.status, e.message) == ("content_blocked", 400, "Bu konuda yardımcı olamıyorum.")
+    assert e.details == [{"field": "rule", "issue": "GUARD_TOPIC"}, {"field": "side", "issue": "input"},
+                         {"field": "message", "issue": "tenant"}]
+    assert block_error("", None, "Metin.").details == [{"field": "rule", "issue": "word"},
+                                                       {"field": "message", "issue": "tenant"}]
+    for refusal in (None, ""):                         # metin yoksa bugünkü ileti ve işaretsiz ayrıntı
+        e = block_error("TCKN", "output", refusal)
+        assert e.message == block_error("TCKN").message
+        assert {"field": "message", "issue": "tenant"} not in e.details
+
+
+@pytest.mark.parametrize(("message", "text", "details"), [
+    ("Content blocked: GUARD_TOPIC (input): Bu konuyu konuşamıyoruz.", "Bu konuyu konuşamıyoruz.",
+     [{"field": "rule", "issue": "GUARD_TOPIC"}, {"field": "side", "issue": "input"},
+      {"field": "message", "issue": "tenant"}]),
+    ("Content blocked: word: Yanıt verilemiyor.", "Yanıt verilemiyor.",
+     [{"field": "rule", "issue": "word"}, {"field": "message", "issue": "tenant"}]),
+])
+def test_gateway_block_with_tenant_refusal(message, text, details):
+    with pytest.raises(AppError) as e:
+        raise_for_status(httpx.Response(400, json={"error": {"message": message}}),
+                         denied=Shared.CHAT_MODEL_NOT_ALLOWED)
+    assert (e.value.code, e.value.message, e.value.details) == ("content_blocked", text, details)
+
+
+def test_content_filter_pattern_ignores_refusal_text():
+    body = {"error": {"message": "Content blocked: pattern (input): metin",
+                      "provider_specific_fields": {"pattern": "iban"}}}
+    with pytest.raises(AppError) as e:
+        raise_for_status(httpx.Response(400, json=body), denied=Shared.CHAT_MODEL_NOT_ALLOWED)
+    assert e.value.details == [{"field": "rule", "issue": "IBAN"}]
+    assert e.value.message == "İleti kurumun koruma kuralına takıldı (IBAN)"

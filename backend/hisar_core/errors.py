@@ -68,7 +68,7 @@ SHARED: Mapping[Shared, tuple[int, str]] = MappingProxyType({
 })
 
 RELAY_STATUS = 502              # aktarılamayan iç servis hatası: üst servis bozuk yanıt verdi (ADR-095)
-RELAY_MESSAGE_MAX = 200
+RELAY_MESSAGE_MAX = 600         # kurumun ret metni en çok 500 + pay (KYR)
 RELAY_DETAILS_MAX = 10
 _DETAIL_TEXT = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 

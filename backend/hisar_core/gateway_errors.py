@@ -19,8 +19,9 @@ CONTEXT_HINT = re.compile(r"contextwindowexceeded|context length|context_length_
 GUARD_LABEL = re.compile(r"[A-Za-z0-9_]{1,24}")
 # Koruma Servisi'nin engel iletisi (KS, Generic Guardrail API `blocked_reason`): "Content blocked: <ETİKET>", isteğe
 # bağlı taraf ekiyle "Content blocked: <ETİKET> (input|output)" (KSD); eksiz eski biçim de geçerli (taraf yok).
-# Ekin içi bilinmiyorsa yalnızca ek düşer, etiket kalır; ekten sonra serbest metin varsa ileti biçime uymaz.
-_MESSAGE_LABEL = re.compile(r"Content blocked: ([A-Za-z0-9_]{1,24})(?: \(([^()]*)\))?")
+# Ekin içi bilinmiyorsa yalnızca ek düşer, etiket kalır. Kurumun ret metni varsa sonda ": <metin>" (tek satır, en çok
+# 500; KYR); ekten sonra başka biçimde serbest metin varsa ileti biçime uymaz.
+_MESSAGE_LABEL = re.compile(r"Content blocked: ([A-Za-z0-9_]{1,24})(?: \(([^()]*)\))?(?:: (.{1,500}))?")
 _SIDES = frozenset({"input", "output"})
 _WORD = "word"                  # kelime engelinin etiketi: gizli kelime yerine (ADR-019)
 _BLOCKED = "Content blocked"
@@ -67,13 +68,13 @@ def is_budget(r: httpx.Response) -> bool:
     return error.get("type") == "budget_exceeded" or "budget has been exceeded" in str(error.get("message", "")).lower()
 
 
-def guardrail_block(r: httpx.Response) -> tuple[str, str | None] | None:
-    """Koruma kuralı engeli (ADR-019): 400 "Content blocked" → (etiket, taraf). Etiket (TCKN, IBAN,
+def guardrail_block(r: httpx.Response) -> tuple[str, str | None, str | None] | None:
+    """Koruma kuralı engeli (ADR-019): 400 "Content blocked" → (etiket, taraf, kurum metni). Etiket (TCKN, IBAN,
     GUARD_<KATEGORİ>…) LiteLLM içerik filtresinde `provider_specific_fields.pattern`'den; yoksa iletiden (Koruma
     Servisi: "Content blocked: <ETİKET>", KS). Kelime engelinde ve etiketsiz iletide boş — kurumun gizli kelimesi
     yanıta yazılmaz (içerik filtresinin "Content blocked: keyword '…' detected" iletisi etiket biçimine uymaz).
-    Taraf (`input` / `output`) yalnızca Koruma Servisi iletisinin ekinden (KSD); ek yoksa ya da içi bilinmiyorsa
-    yok (etiket kalır)."""
+    Taraf (`input` / `output`) ve kurumun ret metni yalnızca Koruma Servisi iletisinden (KSD, KYR); ek yoksa ya da
+    içi bilinmiyorsa taraf yok (etiket kalır)."""
     if r.status_code != HTTPStatus.BAD_REQUEST:
         return None
     error = _error(r)
@@ -83,31 +84,35 @@ def guardrail_block(r: httpx.Response) -> tuple[str, str | None] | None:
     fields = error.get("provider_specific_fields")
     pattern = str(fields.get("pattern") or "") if is_object(fields) else ""
     if pattern:
-        return (pattern.upper() if GUARD_LABEL.fullmatch(pattern) else "", None)
-    return parse_block_message(message) or ("", None)
+        return (pattern.upper() if GUARD_LABEL.fullmatch(pattern) else "", None, None)
+    return parse_block_message(message) or ("", None, None)
 
 
-def parse_block_message(text: str) -> tuple[str, str | None] | None:
-    """Koruma Servisi engel iletisi → (etiket, taraf); tek ayrıştırıcı (harness akış ve sentetik engel de bunu
-    kullanır). Tam eşleşme: "Content blocked: <ETİKET>" ya da "Content blocked: <ETİKET> (input|output)"; uymazsa
-    `None`. Kelime engelinde etiket boş dize (gizli kelime yazılmaz, ADR-019). Taraf yalnızca `input` / `output`;
-    ekin içi bilinmiyorsa taraf `None`, etiket korunur."""
+def parse_block_message(text: str) -> tuple[str, str | None, str | None] | None:
+    """Koruma Servisi engel iletisi → (etiket, taraf, kurum metni); tek ayrıştırıcı (harness akış ve sentetik engel
+    de bunu kullanır). Tam eşleşme: "Content blocked: <ETİKET>", isteğe bağlı " (input|output)" eki ve isteğe bağlı
+    ": <metin>" (kurumun ret metni, en çok 500; KYR); uymazsa `None`. Kelime engelinde etiket boş dize (gizli kelime
+    yazılmaz, ADR-019). Taraf yalnızca `input` / `output`; ekin içi bilinmiyorsa taraf `None`, etiket korunur."""
     m = _MESSAGE_LABEL.fullmatch(text)
     if m is None:
         return None
     side = m.group(2) if m.group(2) in _SIDES else None
-    return (m.group(1) if m.group(1) != _WORD else "", side)
+    return (m.group(1) if m.group(1) != _WORD else "", side, m.group(3))
 
 
-def block_error(label: str, side: str | None = None) -> AppError:
+def block_error(label: str, side: str | None = None, refusal: str | None = None) -> AppError:
     """Kural etiketi (TCKN, IBAN…) `details` ile; kelime listesi engelinde etiket "word" — kurumun gizli kelimesi
     asla yazılmaz (ADR-019). Taraf (`input`: kullanıcının iletisi, `output`: asistanın cevabı) biliniyorsa ayrıca
-    `side` ayrıntısı (KSD); ileti metni değişmez."""
+    `side` ayrıntısı (KSD). Kurumun ret metni (`refusal`) varsa ileti odur ve `{field: "message", issue: "tenant"}`
+    işareti eklenir (KYR; metin `details`'e yazılmaz); yoksa ileti bugünkü sabit metin."""
     suffix = f" ({label})" if label else ""
     details = [{"field": "rule", "issue": label or _WORD}]
     if side:
         details.append({"field": "side", "issue": side})
-    return AppError.shared(Shared.CONTENT_BLOCKED, f"İleti kurumun koruma kuralına takıldı{suffix}", details)
+    if refusal:
+        details.append({"field": "message", "issue": "tenant"})
+    message = refusal or f"İleti kurumun koruma kuralına takıldı{suffix}"
+    return AppError.shared(Shared.CONTENT_BLOCKED, message, details)
 
 
 def _error(r: httpx.Response) -> dict[str, object]:
