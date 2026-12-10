@@ -5532,3 +5532,17 @@ kaynak koruması (AKK) etkilenir, RAG davranışı değişir; ayrıca guard'ın 
 işareti yazıp yargıçtan kaçar). Geri dönüş koşulu: harness `judge`'ı güvenilir biçimde yazamazsa ya da bileşim
 testi veya sunucu kontrolü yeni girdide girdi anlamının atlandığını gösterirse `input` iddiası kaldırılır ve
 `ends_with_user` kuralına dönülür (notun son kullanıcı iletisinin önünde durması kalır).
+
+**Ek 5 — koruma belirteci başlığının adı (KSD2, 2026-12-10; plan `docs/planlar/KSD2.md` sürüm 4 @ dd729a95, tasarım
+kaydı `docs/denetim/2026-12-10-ksd2-tasarim-2.md`; TL kararı K3 "Başlık adını değiştir (Önerilen)").** Madde 9'daki
+imzalı koruma belirtecinin başlık adı `x-hisar-guard-token` yerine `hisar-guard-token` olur. Gerekçe: LiteLLM 1.103.4
+(`litellm_enterprise`) adı `x-` ile başlayan her istek başlığını `requester_custom_headers` olarak izleme üst verisine
+kopyalıyor ve `langfuse_otel` bu üst veriyi iz özniteliğine yazıyor; belirteç Langfuse izinde görünüyordu. Generic
+Guardrail API `extra_headers` adın biçimine bakmadan başlığı koruma servisine iletir; öneksiz ad ize kopyalanmaz (RFC
+6648 de `X-` önekini önermiyor). Geçiş: geçit iki adı da iletir, koruma servisi önce yeni adı, yoksa eski adı okur;
+eski adın kaldırılması dağıtımdan sonra ayrı iştir (ekle → dağıt → kaldır). Reddedilenler: (b)
+`standard_logging_payload_excluded_fields: ["metadata"]` — bütün geri çağırmalara uygulanır, harcama kaydı aynı
+`metadata`'yı okur (harcama kaydı riski); (e) araya OTel toplayıcı ve öznitelik süzgeci — yığında yok (§8), yeni
+bileşen; (f) `litellm_enterprise`'ı görüntüden çıkarmak — yama. Geri dönüş koşulu: LiteLLM öneksiz başlığı da ize
+yazarsa ya da `extra_headers` öneksiz adı iletmezse eski ada dönülmez (sızıntıya dönmek olur); TL'ye seçenek sunulur:
+(b) harcama kaydı yerel denemeyle doğrulanarak ya da (e) OTel toplayıcı ve öznitelik süzgeci (yeni bileşen).
