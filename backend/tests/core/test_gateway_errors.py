@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from hisar_core.errors import AppError, Shared
-from hisar_core.gateway_errors import raise_for_status, send
+from hisar_core.gateway_errors import block_error, raise_for_status, send
 
 BUDGET = {"error": {"type": "budget_exceeded", "message": "Budget has been exceeded! team-1"}}
 BLOCK = {"error": {"message": "Content blocked: pattern", "provider_specific_fields": {"pattern": "tckn"}}}
@@ -67,6 +67,41 @@ def test_guardrail_label_from_message_when_pattern_is_absent(message, label):
     assert e.value.details == [{"field": "rule", "issue": label or "word"}]
     assert e.value.message.endswith(f"({label})") if label else e.value.message.endswith("takıldı")
     assert "kartal" not in e.value.message
+
+
+@pytest.mark.parametrize(("message", "details"), [
+    # KSD: Koruma Servisi iletisinin taraf eki `side` ayrıntısına; ileti metni değişmez
+    ("Content blocked: TCKN (input)", [{"field": "rule", "issue": "TCKN"}, {"field": "side", "issue": "input"}]),
+    ("Content blocked: GUARD_PROMPT_ATTACK (input)",
+     [{"field": "rule", "issue": "GUARD_PROMPT_ATTACK"}, {"field": "side", "issue": "input"}]),
+    ("Content blocked: GUARD_THREAT (output)",
+     [{"field": "rule", "issue": "GUARD_THREAT"}, {"field": "side", "issue": "output"}]),
+    ("Content blocked: word (output)", [{"field": "rule", "issue": "word"}, {"field": "side", "issue": "output"}]),
+    ("Content blocked: TCKN", [{"field": "rule", "issue": "TCKN"}]),                 # eksiz eski biçim: taraf yok
+    ("Content blocked: TCKN (both)", [{"field": "rule", "issue": "TCKN"}]),          # bilinmeyen ek: yalnızca ek düşer
+    ("Content blocked: TCKN ()", [{"field": "rule", "issue": "TCKN"}]),
+    ("Content blocked: TCKN (input) x", [{"field": "rule", "issue": "word"}]),       # sonda serbest metin: uymaz
+])
+def test_guardrail_side_suffix_in_details(message, details):
+    with pytest.raises(AppError) as e:
+        raise_for_status(httpx.Response(400, json={"error": {"message": message}}),
+                         denied=Shared.CHAT_MODEL_NOT_ALLOWED)
+    assert e.value.code == "content_blocked"
+    assert e.value.details == details
+    assert "input" not in e.value.message and "output" not in e.value.message
+
+
+def test_content_filter_pattern_has_no_side():
+    body = {"error": {"message": "Content blocked: pattern (input)", "provider_specific_fields": {"pattern": "iban"}}}
+    with pytest.raises(AppError) as e:
+        raise_for_status(httpx.Response(400, json=body), denied=Shared.CHAT_MODEL_NOT_ALLOWED)
+    assert e.value.details == [{"field": "rule", "issue": "IBAN"}]
+
+
+def test_block_error_side_is_optional():
+    assert block_error("TCKN").details == [{"field": "rule", "issue": "TCKN"}]
+    assert block_error("", "input").details == [{"field": "rule", "issue": "word"}, {"field": "side", "issue": "input"}]
+    assert block_error("TCKN", "output").message == block_error("TCKN").message
 
 
 async def test_send_maps_timeout_and_transport_errors():

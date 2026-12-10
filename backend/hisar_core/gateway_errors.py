@@ -17,8 +17,11 @@ from hisar_core.json_values import as_object, is_object
 # Bağlam aşımı: LiteLLM ContextWindowExceededError, vLLM "maximum context length" (ham metin aktarılmaz)
 CONTEXT_HINT = re.compile(r"contextwindowexceeded|context length|context_length_exceeded|context window", re.I)
 GUARD_LABEL = re.compile(r"[A-Za-z0-9_]{1,24}")
-# Koruma Servisi'nin engel iletisi (KS, Generic Guardrail API `blocked_reason`): "Content blocked: <ETİKET>"
-_MESSAGE_LABEL = re.compile(r"Content blocked: ([A-Za-z0-9_]{1,24})")
+# Koruma Servisi'nin engel iletisi (KS, Generic Guardrail API `blocked_reason`): "Content blocked: <ETİKET>", isteğe
+# bağlı taraf ekiyle "Content blocked: <ETİKET> (input|output)" (KSD); eksiz eski biçim de geçerli (taraf yok).
+# Ekin içi bilinmiyorsa yalnızca ek düşer, etiket kalır; ekten sonra serbest metin varsa ileti biçime uymaz.
+_MESSAGE_LABEL = re.compile(r"Content blocked: ([A-Za-z0-9_]{1,24})(?: \(([^()]*)\))?")
+_SIDES = frozenset({"input", "output"})
 _WORD = "word"                  # kelime engelinin etiketi: gizli kelime yerine (ADR-019)
 _BLOCKED = "Content blocked"
 _TIMEOUTS = (HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.GATEWAY_TIMEOUT)
@@ -50,9 +53,9 @@ def raise_for_status(r: httpx.Response, *, denied: Shared) -> None:
         raise AppError.shared(Shared.CONTEXT_TOO_LONG)
     if r.is_server_error:
         raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
-    label = guardrail_block(r)
-    if label is not None:
-        raise block_error(label)
+    block = guardrail_block(r)
+    if block is not None:
+        raise block_error(*block)
     if is_budget(r):            # LiteLLM bütçe aşımını 400 ile de döndürebiliyor
         raise AppError.shared(Shared.BUDGET_EXCEEDED)
     raise AppError.shared(Shared.GATEWAY_REJECTED)
@@ -64,11 +67,13 @@ def is_budget(r: httpx.Response) -> bool:
     return error.get("type") == "budget_exceeded" or "budget has been exceeded" in str(error.get("message", "")).lower()
 
 
-def guardrail_block(r: httpx.Response) -> str | None:
-    """Koruma kuralı engeli (ADR-019): 400 "Content blocked". Etiket (TCKN, IBAN, GUARD_<KATEGORİ>…) LiteLLM içerik
-    filtresinde `provider_specific_fields.pattern`'den; yoksa iletiden (Koruma Servisi: "Content blocked: <ETİKET>",
-    KS). Kelime engelinde ve etiketsiz iletide boş — kurumun gizli kelimesi yanıta yazılmaz (içerik filtresinin
-    "Content blocked: keyword '…' detected" iletisi etiket biçimine uymaz)."""
+def guardrail_block(r: httpx.Response) -> tuple[str, str | None] | None:
+    """Koruma kuralı engeli (ADR-019): 400 "Content blocked" → (etiket, taraf). Etiket (TCKN, IBAN,
+    GUARD_<KATEGORİ>…) LiteLLM içerik filtresinde `provider_specific_fields.pattern`'den; yoksa iletiden (Koruma
+    Servisi: "Content blocked: <ETİKET>", KS). Kelime engelinde ve etiketsiz iletide boş — kurumun gizli kelimesi
+    yanıta yazılmaz (içerik filtresinin "Content blocked: keyword '…' detected" iletisi etiket biçimine uymaz).
+    Taraf (`input` / `output`) yalnızca Koruma Servisi iletisinin ekinden (KSD); ek yoksa ya da içi bilinmiyorsa
+    yok (etiket kalır)."""
     if r.status_code != HTTPStatus.BAD_REQUEST:
         return None
     error = _error(r)
@@ -78,17 +83,23 @@ def guardrail_block(r: httpx.Response) -> str | None:
     fields = error.get("provider_specific_fields")
     pattern = str(fields.get("pattern") or "") if is_object(fields) else ""
     if pattern:
-        return pattern.upper() if GUARD_LABEL.fullmatch(pattern) else ""
+        return (pattern.upper() if GUARD_LABEL.fullmatch(pattern) else "", None)
     m = _MESSAGE_LABEL.fullmatch(message)
-    return m.group(1) if m and m.group(1) != _WORD else ""
+    if m is None:
+        return ("", None)
+    side = m.group(2) if m.group(2) in _SIDES else None
+    return (m.group(1) if m.group(1) != _WORD else "", side)
 
 
-def block_error(label: str) -> AppError:
+def block_error(label: str, side: str | None = None) -> AppError:
     """Kural etiketi (TCKN, IBAN…) `details` ile; kelime listesi engelinde etiket "word" — kurumun gizli kelimesi
-    asla yazılmaz (ADR-019)."""
+    asla yazılmaz (ADR-019). Taraf (`input`: kullanıcının iletisi, `output`: asistanın cevabı) biliniyorsa ayrıca
+    `side` ayrıntısı (KSD); ileti metni değişmez."""
     suffix = f" ({label})" if label else ""
-    return AppError.shared(Shared.CONTENT_BLOCKED, f"İleti kurumun koruma kuralına takıldı{suffix}",
-                           [{"field": "rule", "issue": label or _WORD}])
+    details = [{"field": "rule", "issue": label or _WORD}]
+    if side:
+        details.append({"field": "side", "issue": side})
+    return AppError.shared(Shared.CONTENT_BLOCKED, f"İleti kurumun koruma kuralına takıldı{suffix}", details)
 
 
 def _error(r: httpx.Response) -> dict[str, object]:
