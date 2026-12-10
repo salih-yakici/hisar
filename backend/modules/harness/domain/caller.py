@@ -2,7 +2,7 @@ from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 from hisar_core.resource_access import Grants, Level, level
-from modules.guard.contract import GUARD_INPUT_CLAIM, GuardInputMode
+from modules.guard.contract import GUARD_INPUT_CLAIM, GUARD_PROFILE_CLAIM, GUARD_SEMANTIC_CLAIM, GuardInputMode
 
 # Çağrı başı girdi kipi: çerçevenin `ModelRequest.model_settings` kanalıyla modele gelir (gövdeye yazılmaz)
 GUARD_INPUT = "hisar_guard_input"
@@ -20,9 +20,10 @@ class GuardSelection:
     input: GuardInputMode = GuardInputMode.SKIP
 
     def claims(self) -> dict[str, str | bool]:
-        """Belirtecin ek iddiaları (guard-service `selection` okur): anlamsal anahtar ve girdi kipi; profil varsa o."""
-        return ({"semantic": self.semantic, GUARD_INPUT_CLAIM: self.input.value}
-                | ({"profile": self.profile} if self.profile else {}))
+        """Belirtecin ek iddiaları (guard-service `selection` okur): anlamsal anahtar ve girdi kipi; profil varsa o.
+        Anahtar adları guard sözleşmesinden (tek yer, KSD2)."""
+        return ({GUARD_SEMANTIC_CLAIM: self.semantic, GUARD_INPUT_CLAIM: self.input.value}
+                | ({GUARD_PROFILE_CLAIM: self.profile} if self.profile else {}))
 
 
 @dataclass(frozen=True)
