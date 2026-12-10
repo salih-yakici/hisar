@@ -102,8 +102,11 @@ başlıkları da kapsarsa ya da `extra_headers` öneksiz adı iletmezse eski ada
 (ADR-104 Ek 5). Uyum denemesi (yükseltme kontrol listesi, CI'da değil): yeni görüntünün LiteLLM konteynerinde
 `python -I -c` ile `litellm.litellm_core_utils.litellm_logging.StandardLoggingPayloadSetup.get_standard_logging_metadata(
 metadata=None, proxy_server_request={"headers": {"hisar-guard-token": "DENEME"}})` çağrılır (durum değiştirmez);
-sonuçta (`requester_custom_headers` dahil) `DENEME` geçmemelidir. Aynı çağrı `x-hisar-guard-token` ile `DENEME`'yi
-`requester_custom_headers`'ta gösteriyorsa kural değişmemiştir.
+sonuçta (`requester_custom_headers` dahil) `DENEME` geçmemelidir. Aynı deneme başlıklar
+`metadata={"headers": {"hisar-guard-token": "DENEME"}}` yolundan verilerek de koşulur (`proxy_server_request=None`),
+sonuç aynı olmalıdır. Aynı çağrılar `x-hisar-guard-token` ile `DENEME`'yi `requester_custom_headers`'ta gösteriyorsa
+kural değişmemiştir. Geçidin geri çağırma listesi (`success_callback`, `failure_callback`, `callbacks`) değişince de bu denetim yeniden
+yapılır: yeni geri çağırma üst veriyi başka yoldan ize yazabilir.
 
 ### Koruma yargıcı (KS, ADR-104)
 
