@@ -1,6 +1,6 @@
 # HG — Tek akış (ADR-105) ve ajan hook'ları
 
-**Durum:** sürüm 4 (2026-12-14). Planı yönetici yazdı (TL: "ana oturumu sen al planı sen yaz"). Harfiyen metinler
+**Durum:** sürüm 5 (2026-12-14). Planı yönetici yazdı (TL: "ana oturumu sen al planı sen yaz"). Harfiyen metinler
 (ADR-105, anayasa, rol dosyaları, `settings.json`) `docs/planlar/HG-ekler.md`'de.
 
 ## Ne istiyoruz
@@ -67,22 +67,29 @@ Betik `.github/scripts/agent_hooks.py` (yalnızca standart kütüphane), ayar `.
 | Ne zaman | Engeller | Yalnızca bildirir |
 |---|---|---|
 | Dosya okuma / düzenleme öncesi | `.env` ve `.env.*` (`*.example` hariç) | — |
-| Bash öncesi | `.env` okuyan komut, `infra`'da özyinelemeli grep, `git push --force`, `git rebase`, trailer denetiminden (`tl_approval.py --pending`) geçmeyen `git commit` | — |
+| Bash öncesi | `.env` okuyan komut, `infra`'da özyinelemeli grep, `git push --force` (`--force-with-lease`, `+refspec` dahil), `git commit --amend`, `git rebase`, `-F` dışı ya da trailer denetiminden (`tl_approval.py --pending`) geçmeyen `git commit` | — |
 | Dosya düzenleme sonrası | — | ruff (py), prettier + eslint (ts/tsx); yalnızca o dosya, 2,5 sn altı |
 | Alt ajan bitince | `tl_approval.py origin/main HEAD` sıfır dönmezse bir kez | — |
 
 Hook erken uyarıdır; bağlayıcı denetim CI'da kalır. Biçim, adım 2'de Claude Code'un resmi hook belgesiyle doğrulanır.
 
+## Etki haritası
+- `tl_approval.py` davranışı: `git grep -n tl_approval -- . ':!docs/denetim' ':!docs/planlar' ':!docs/adr'` → `ci.yml:30` değişmez (arayüz `<taban> <uç>` aynı; `--pending` ekleme); `test_tl_approval_check.py` adım 1 (devops); `test_agent_docs.py:57,615,625` ve `ci_parts.py:33` değişmez (komut ve ad aynı); ANAYASA §10, team-workflow, auditor.md, `docs/denetim/README.md` adım 3 (E2–E5).
+- §15 / §17 madde numaraları: `git grep -nE "§ ?15[ .]?(madde )?[0-9]+"` → numara korunur; kapanan her madde numarasıyla tek satır kalır (`13. Kapandı (H20 adım 7b, ADR-059).`); kod ve belge atıfları değişmez.
+- Süreç metni (`Tüketici:`, `Yönetici kararı:`, ŞARTLI, ADR-102 madde 2): `git grep -nE "Tüketici:|Yönetici kararı|ŞARTLI|ADR-102 madde 2" -- docs/ANAYASA.md CLAUDE.md .claude` → E2, E4–E7, E9.3; ek olarak team-workflow:145 Görev özeti `Etki:` satırı → "…tüketicilerini zorunlu ara; listede olmayan → `Keşif:`; tetikse → dur" ve auditor.md:177–178 → "(`KARAR:` yalnızca UYGUN; SHA son tasarım bölümünün `PLAN SÜRÜMÜ` satırındaki ilk SHA; plan o SHA'dan beri değişmemiş, kayda yalnızca sona eklenmiş)" (adım 3).
+- Eski kayıtların silinmesi: `git grep -oE "docs/denetim/[A-Za-z0-9._-]+\.md" -- ':!docs/denetim' ':!docs/planlar' ':!docs/adr'` → E4–E6 atıfları kaldırdıktan sonra kalan dosyalar ve bütün `*-yama-izni-*` kayıtları kalır; ADR metinlerindeki atıflar tarihçedir, değişmez.
+
 ## Adımlar
 
 | # | Sahip | İş | Test |
 |---|---|---|---|
-| 1 | devops | `tl_approval.py`: tek kayıt dosyası (sona ekleme, bölüm okuma), `--pending` kipi | `test_tl_approval_check.py`, her kurala kırmızı + yeşil örnek; bugünkü geçmiş 0 döner |
-| 2 | devops | `agent_hooks.py` | `test_agent_hooks.py`, her kural için kırmızı + yeşil örnek |
-| 3 | yönetici | ADR-105, ANAYASA §10/§12/§13, `docs/denetim/README.md`, `.claude` süreç metinleri, `CLAUDE.md`, `settings.json`, `ci_parts.py` belge testi listesi (E0–E8) | `test_agent_docs.py`, `test_ci_parts.py`, `test_tl_approval_check.py` |
+| 1 | devops | `tl_approval.py`: tek kayıt dosyası (sona ekleme, bölüm okuma), `--pending` kipi | `test_tl_approval_check.py`, her kurala kırmızı + yeşil örnek; bugünkü geçmiş 0 döner; kırmızı: önceki bölüm değişti, son tasarım bölümü başka SHA, son tasarım bölümü UYGUN DEĞİL (düşürme), yalnızca teslim bölümünde `KARAR: UYGUN`, yürürlükten sonra bölümsüz yeni kayıt; yeşil: sona ekleme, bölümsüz eski kayıt; `test_record_falls_when_record_changed_after_it_was_added` beklentisi değişmez (önceki bölüm değişikliğinin kırmızı örneği); `--pending`: ileti `-F` dosyasından, dosya listesi `git commit -- <yollar>` yollarından (yoksa `git diff --cached --name-only`), ata HEAD |
+| 2 | devops | `agent_hooks.py`; git işlemleri komuttaki `git -C <yol>` / baştaki `cd <yol>` hedefinde, yoksa girdideki `cwd`'de koşar; `git grep` engellenmez; Grep / Glob'da `path` `infra` ise `glob` `.env` dışlamadıkça engellenir | `test_agent_hooks.py`, her kural için kırmızı + yeşil örnek (geçici dizinde sahte `settings.json` ile); gerçek `.claude/settings.json` denetimi adım 3'te açılır |
+| 3 | yönetici | E0–E8: ADR-105, ANAYASA §10/§12/§13, `docs/denetim/README.md`, `.claude` süreç metinleri, `CLAUDE.md`, `settings.json`; `ci_parts.py` `DOCS_TESTS` satırı aynı commit'te `TL istisnası:` satırıyla (sahip devops, danışıldı); ADR-103 madde 3 belge testleri listesinin sonuna `` `backend/tests/test_agent_hooks.py` (`.claude/settings.json`'u okur; ek 2) `` eklenir (E1) | `test_agent_docs.py`, `test_ci_parts.py`, `test_tl_approval_check.py`, `test_agent_hooks.py` |
 | 4 | yönetici | Temizlik (E9.1–E9.3): ADR durum dizini ve işaret notları, ANAYASA düzeltmeleri, CLAUDE.md ve `.claude` kopyalarının sadeleşmesi | `test_agent_docs.py`, `test_english_code.py`, `git grep` ile ölü atıf yok |
-| 5 | yönetici | Deneme: her hook kuralı bir kez engellesin, bir kez geçirsin (ana kopya, çalışma kopyası, alt ajan) | sonuç iş kaydında |
-| 6 | yönetici | GGI kapandıktan sonra eski kayıtların silinmesi (atıf alanlar kalır) | `tl_approval.py origin/main HEAD` 0, `test_agent_docs.py` |
+| 5 | yönetici | Deneme: her hook kuralı bir kez engellesin, bir kez geçirsin (ana kopya, çalışma kopyası, alt ajan); deneme, çalışma kopyasında başlatılan yeni bir Claude Code oturumunda | sonuç iş kaydında |
+
+**Geçiş.** HG eski kurallarla yürür: tasarım ve teslim kararları ayrı kayıt dosyası, ŞARTLI UYGUN kod izni değildir, uygulamada çıkan değişiklik ADR-102 madde 2'ye göre. Teslim kapısı ve anayasa incelemesi aynı turda. Adım 6 bu plandan çıkar: GGI kapandıktan sonra ADR-105'e göre ayrı tek sayfa planla yapılır. GGI'nin açık kodu varken HG kod commit'leri için TL'nin yazılı paralel aşama istisnası bu dala kayıt olarak girer (`docs/denetim/2026-12-14-tl-karar-HG-s5.md`).
 
 Sonra tek kontrol (reviewer + denetmen; anayasa değişikliği olduğu için denetmen anayasa incelemesi de yapar), TL push
 onayı. ADR-105 yürürlüğe girince bekleyen GGI yeni kurallarla kapatılır.
@@ -104,5 +111,9 @@ onayı. ADR-105 yürürlüğe girince bekleyen GGI yeni kurallarla kapatılır.
 
 - **Yönetici kararı:** `Keşif:` satırı commit iletisine yazılır; yönetici teslimde iş kaydına tek tabloyla toplar
   (iki ajan aynı dosyaya yazmaz).
-- **TL kararı — eski 552 kayıt dosyası:** "GGI kapanınca silinsin". Adım 6; kod, belge ya da anayasa atfı alan 13
+- **TL kararı — eski 552 kayıt dosyası:** "GGI kapanınca silinsin". Ayrı plan (Geçiş); kod, belge ya da anayasa atfı alan 13
   dosya kalır.
+
+## Sürüm geçmişi
+
+- Sürüm 5 (2026-12-14): sürüm 4 @ 5d876481 tasarım kaydının (`docs/denetim/2026-12-14-hg-tasarim.md`, ŞARTLI UYGUN) 11 bulgusundaki düzeltme metinleri harfiyen işlendi (adım 6 çıktı, Geçiş ve Etki haritası eklendi); öneri olarak yalnızca hook'ta `git commit --amend` / `--force-with-lease` / `+refspec` engeli ve ADR-105 madde 10'da kullanıcıya görünen metin; TL kararı `docs/denetim/2026-12-14-tl-karar-HG-s5.md`.
