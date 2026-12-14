@@ -1,7 +1,7 @@
 """Tarayıcılı sandbox denemeleri (TA, ADR-078): `make sandbox-browser-check` agent-service'in içinde koşar (kümedeki
 sandbox-service'e servis belirteciyle, MCP geçidinden). İzinli alan adı açılır; izinsiz alan adı, düz HTTP ve özel
 adres vekilde reddedilir (düz HTTP ve loopback yalnızca "sandbox-egress: method" ile geçer); pod içi loopback
-servisleri (sandboxd 8080 / 9090, Playwright MCP 8931) tarayıcıdan açılmaz; sunucunun araç şemaları sabitlenen
+servisleri (sandboxd REST / gRPC, Playwright MCP; port k8s.py) tarayıcıdan açılmaz; sunucunun araç şemaları sabitlenen
 sürümün üst kümesidir (GGI 4c: eksik araç SAPMA, fazladan sunulan araç adıyla bilgi; `required` ve bizim her alanımız
 iç içe şemasıyla birebir; yalnızca sunucunun eklediği isteğe bağlı alan hoş görülür ve adıyla yazılır); konuşmaya
 bağlı oturum sürer. Sapma varsa çıkış kodu 1. İnternet gerektirir (example.com). Oturumlar sonda kapanır;
@@ -22,6 +22,7 @@ from apps.agent_service.config import get_agent_settings
 from hisar_core.crypto import make_signer
 from hisar_core.job_token import JOB_TOKEN_HEADER, JobTokens
 from modules.harness.domain.browser import SCHEMAS
+from modules.sandbox.domain.k8s import BROWSER_PORT, SANDBOXD_PORTS
 
 # agent-service'in ayarları (SG F1.4: belirteç ve imza anahtarı kasadan, ortamda yok)
 _S = get_agent_settings().model_dump()
@@ -42,9 +43,11 @@ H = {"x-hisar-service-token": _S["sandbox_service_token"],   # SG F2 K3: kurum k
      JOB_TOKEN_HEADER: _job(T)}
 LIM = {"cpu_millis": 1000, "memory_mb": 1024, "pids": 256, "disk_mb": 256, "exec_timeout_s": 60, "ttl_s": 600}
 KEY = "0" * 23 + "1"
-# Pod içi loopback (k8s.py SANDBOXD_PORTS, BROWSER_PORT): vekil düz HTTP'yi reddeder (`sandbox-egress: method`)
-LOOPBACK = (("sandboxd REST", "http://127.0.0.1:8080"), ("sandboxd gRPC", "http://localhost:9090"),
-            ("Playwright MCP", "http://127.0.0.1:8931"))
+# Pod içi loopback (k8s.py SANDBOXD_PORTS, BROWSER_PORT; tek kaynak): vekil düz HTTP'yi reddeder
+# (`sandbox-egress: method`). 127.0.0.1 ve localhost ikisi de denenir.
+_REST_PORT, _GRPC_PORT = SANDBOXD_PORTS
+LOOPBACK = (("sandboxd REST", f"http://127.0.0.1:{_REST_PORT}"), ("sandboxd gRPC", f"http://localhost:{_GRPC_PORT}"),
+            ("Playwright MCP", f"http://127.0.0.1:{BROWSER_PORT}"))
 LEAK = ("jsonrpc", "sandboxd", "404 page not found")      # sandboxd / MCP yanıtından gelebilecek içerik
 DENIED = "sandbox-egress: method"                          # vekilin CONNECT dışı isteğe gövdesi (egress_proxy._deny)
 results = []
