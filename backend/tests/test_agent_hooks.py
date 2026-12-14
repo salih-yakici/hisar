@@ -66,7 +66,8 @@ def make_repo(path: Path) -> Path:
 @pytest.fixture
 def project(tmp_path, monkeypatch):
     root = make_repo(tmp_path / "proje")
-    shutil.copy(HOOKS, root / ".github" / "scripts" / "agent_hooks.py")
+    for script in ("agent_hooks.py", "hook_shell.py"):
+        shutil.copy(HOOKS.parent / script, root / ".github" / "scripts" / script)
     (root / ".claude").mkdir()
     shutil.copy(REAL_SETTINGS, root / ".claude" / "settings.json")
     monkeypatch.setenv("HOOK_LOG", str(tmp_path / "log.jsonl"))

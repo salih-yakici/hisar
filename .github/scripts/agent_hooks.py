@@ -19,33 +19,29 @@ Engellenenler:
   `git commit --amend`, `-F <dosya>` dışı `git commit`, `tl_approval.py --pending`'den geçmeyen `git commit`.
 - Alt ajan bitince `tl_approval.py origin/main HEAD` sıfır dönmezse bir kez (`stop_hook_active` doğruysa geçer).
 
-Git işlemleri komuttaki `git -C <yol>` ya da önceki `cd <yol>` hedefinde, yoksa girdideki `cwd`'de koşar.
-Yalnızca standart kütüphane.
+Git işlemleri komuttaki `git -C <yol>` ya da önceki `cd <yol>` hedefinde, yoksa girdideki `cwd`'de koşar. Komut
+ayrıştırma `hook_shell.py`'de. Yalnızca standart kütüphane.
 """
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 import time
 from fnmatch import fnmatch
 from pathlib import Path
 
+from hook_shell import git_call, grep_targets, resolve, segments, words
+
 BLOCK = 2                                     # PreToolUse: çıkış kodu 2 engeller, stderr ajana gider
 ENV_NAME = re.compile(r"^\.env(\..+)?$")
 ENV_SAMPLES = (".env", ".env.local", ".env.production")   # dışlama denetiminde örnek adlar
-SEPARATORS = {";", "&", "&&", "|", "||", "(", ")", "|&", ";;"}
-REDIRECTS = {"<", ">", ">>", "<<", "<<<", ">&", "<&", "&>", "&>>", ">|"}
-HEREDOC = re.compile(r"(?<!<)<<-?(?!<)\s*(['\"]?)([A-Za-z_][\w-]*)\1")
 CHECK_SCRIPT = Path(".github") / "scripts" / "tl_approval.py"
 POST_EDIT_BUDGET = 2.5                        # saniye; düzenleme sonrası denetimin toplam süresi
 GIT_TIMEOUT = 25
-GREP_VALUED = set("efmABCdD")
 COMMIT_VALUED = set("FmcCt")
 COMMIT_VALUED_LONG = {"--file", "--message", "--reuse-message", "--reedit-message", "--template", "--author",
                       "--date", "--cleanup", "--fixup", "--squash", "--trailer", "--pathspec-from-file"}
-GIT_GLOBAL_VALUED = {"-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 
 
 class BlockedError(Exception):
@@ -119,62 +115,6 @@ def pre_file(data: dict) -> None:
                       "(ör. `*.yml`) ya da Bash'te `git grep` kullan")
 
 
-# --- pre-bash: ayrıştırma ------------------------------------------------------------------------------------------
-def strip_heredocs(command: str) -> str:
-    """Heredoc gövdelerini çıkarır (gövdedeki metin komut değildir)."""
-    lines, out, pending = command.split("\n"), [], []
-    for line in lines:
-        if pending:
-            if line.strip() == pending[0]:
-                pending.pop(0)
-            continue
-        out.append(line)
-        pending.extend(match.group(2) for match in HEREDOC.finditer(line))
-    return "\n".join(out)
-
-
-def segments(command: str) -> list[list[str]]:
-    """Komutu basit komutlara böler (`;`, `&&`, `||`, `|`, satır sonu)."""
-    text = strip_heredocs(command).replace("\n", " ; ")
-    lexer = shlex.shlex(text, posix=True, punctuation_chars=";&|()<>")
-    lexer.whitespace_split = True
-    try:
-        tokens = list(lexer)
-    except ValueError:                                  # kapanmamış tırnak: kaba bölme
-        tokens = re.split(r"\s+", text)
-    result, current = [], []
-    for token in tokens:
-        if token in SEPARATORS:
-            if current:
-                result.append(current)
-            current = []
-        else:
-            current.append(token)
-    if current:
-        result.append(current)
-    return result
-
-
-def words(segment: list[str]) -> list[str]:
-    """Baştaki `AD=değer` atamaları ve yönlendirmeler (hedefleriyle) çıkmış sözcükler."""
-    out, skip = [], False
-    for token in segment:
-        if skip:
-            skip = False
-            continue
-        if token in REDIRECTS:
-            skip = True
-            continue
-        if not out and re.match(r"^[A-Za-z_]\w*=", token):
-            continue
-        out.append(token)
-    return out
-
-
-def resolve(base: Path, path: str) -> Path:
-    return (base / os.path.expanduser(path)).resolve() if path else base
-
-
 # --- pre-bash: kurallar --------------------------------------------------------------------------------------------
 def check_env_tokens(segment: list[str], cmd: list[str]) -> None:
     counting = bool(cmd) and cmd[0] == "grep" and any(t in ("-c", "--count") or re.match(r"^-[a-zA-Z]*c[a-zA-Z]*$", t)
@@ -186,44 +126,6 @@ def check_env_tokens(segment: list[str], cmd: list[str]) -> None:
             continue
         raise BlockedError(f"Bash: `.env` dosyası komuta verilmez ({token}); sır basılmaz, anahtar varlığı "
                       "`grep -c \"^AD=\" .env` ile değer okumadan denetlenir")
-
-
-def grep_targets(args: list[str]) -> tuple[list[str], list[str], list[str], bool]:
-    """grep / rg argümanları → (hedefler, içerme, dışlama, desen ayrı verildi mi)."""
-    targets, includes, excludes, explicit = [], [], [], False
-    i = 0
-    while i < len(args):
-        token = args[i]
-        if token == "--":
-            targets.extend(args[i + 1:])
-            break
-        if token.startswith("--"):
-            name, _, value = token.partition("=")
-            if name in ("--include", "--glob", "-g") and value:
-                (excludes if value.startswith("!") else includes).append(value.lstrip("!"))
-            elif name in ("--exclude", "--exclude-dir") and value:
-                excludes.append(value)
-            elif name in ("--regexp", "--file"):
-                explicit = True
-                i += 0 if value else 1
-        elif token.startswith("-") and len(token) > 1:
-            if token[1:2] == "g" and token != "-g":
-                (excludes if token[2:].startswith("!") else includes).append(token[2:].lstrip("!"))
-            elif token == "-g" and i + 1 < len(args):
-                value = args[i + 1]
-                (excludes if value.startswith("!") else includes).append(value.lstrip("!"))
-                i += 1
-            else:
-                letters = token[1:]
-                for position, letter in enumerate(letters):
-                    if letter in GREP_VALUED:
-                        explicit = explicit or letter in "ef"
-                        i += 1 if position == len(letters) - 1 else 0
-                        break
-        else:
-            targets.append(token)
-        i += 1
-    return targets, includes, excludes, explicit
 
 
 def check_recursive_grep(cmd: list[str], cwd: Path) -> None:
@@ -245,22 +147,6 @@ def check_recursive_grep(cmd: list[str], cwd: Path) -> None:
         if in_infra(target) or (tool != "rg" and (target / "infra").is_dir()):
             raise BlockedError(f"Bash: `infra`'da özyinelemeli {tool} `.env`'i de tarar ({target}); `git grep` kullan "
                           "ya da `--exclude=.env*` ver")
-
-
-def git_call(cmd: list[str], cwd: Path) -> tuple[Path, str, list[str]] | None:
-    """`git [-C yol] … <alt komut> <argümanlar>` → (hedef dizin, alt komut, argümanlar)."""
-    if not cmd or os.path.basename(cmd[0]) != "git":
-        return None
-    i, where = 1, cwd
-    while i < len(cmd) and cmd[i].startswith("-"):
-        token = cmd[i]
-        if token == "-C" and i + 1 < len(cmd):
-            where, i = resolve(where, cmd[i + 1]), i + 2
-        elif token in GIT_GLOBAL_VALUED:
-            i += 2
-        else:
-            i += 1
-    return (where, cmd[i], cmd[i + 1:]) if i < len(cmd) else None
 
 
 def check_push(args: list[str]) -> None:
