@@ -10,4 +10,22 @@
 #     statement: "Daraltılamaz: <neden>; <gerekçe>"
 # Süresi geçen satırı Trivy uygulamaz (iş kırmızıya döner); uzatmak TL kararı. hisar-sandbox / hisar-sandbox-browser
 # için satır security danışmasıyla. Denetim: backend/tests/test_pip_audit_ignore.py.
-vulnerabilities: []
+vulnerabilities:
+  - id: CVE-2026-136270
+    purls: [pkg:deb/debian/libc-bin, pkg:deb/debian/libc6]
+    statement: >-
+      glibc 2.41-12+deb13u6 (DSA-6693-1, 2026-12-08) iki haftalık değil (§7.14); APT_SNAPSHOT 20261125T120000Z
+      getirmez. hisar-watermark ve hisar-sandbox; GGI adım 7 (anlık görüntü >= 20261208, 2026-12-22 sonrası) kapatır.
+    expired_at: 2026-12-31
+  - id: CVE-2026-107494
+    purls: [pkg:deb/debian/libssl3t64, pkg:deb/debian/openssl, pkg:deb/debian/openssl-provider-legacy]
+    statement: >-
+      openssl 3.5.10-1~deb13u1 (DSA-6682-1, 2026-12-04) iki haftalık değil (§7.14); APT_SNAPSHOT 20261125T120000Z
+      getirmez. hisar-watermark ve hisar-sandbox; GGI adım 7 kapatır.
+    expired_at: 2026-12-31
+  - id: CVE-2026-124709
+    purls: [pkg:deb/debian/libssl3t64, pkg:deb/debian/openssl, pkg:deb/debian/openssl-provider-legacy]
+    statement: >-
+      openssl 3.5.10-1~deb13u1 (DSA-6682-1, 2026-12-04) iki haftalık değil (§7.14); APT_SNAPSHOT 20261125T120000Z
+      getirmez. hisar-watermark ve hisar-sandbox; GGI adım 7 kapatır.
+    expired_at: 2026-12-31
