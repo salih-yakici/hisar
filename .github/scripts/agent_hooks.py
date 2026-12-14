@@ -10,38 +10,58 @@ PreToolUse'da çıkış kodu 2 + stderr; SubagentStop'ta `{"decision": "block", 
 bildirimi `hookSpecificOutput.additionalContext`.
 
 Engellenenler:
-- `.env` ve `.env.*` (`*.example` hariç) okuma / düzenleme; Bash'te `.env` dosyasını argüman alan komut (değer basmayan
-  `grep -c` sayımı hariç, devops rol dosyası).
-- `infra`'da özyinelemeli arama: Grep / Glob'da `path` `infra` (ya da altı) ise `glob` `.env`'i dışlamadıkça;
-  Bash'te `grep -r` (hedef `infra`, altı ya da `infra`'yı içeren dizin) ve `rg` (hedef `infra` ya da altı),
-  `--exclude` / `--include` `.env`'i dışlamadıkça. `git grep` engellenmez.
-- `git push --force` (`-f`, `--force-with-lease`, `+refspec` dahil), `git rebase` (`git pull --rebase` dahil),
-  `git commit --amend`, `-F <dosya>` dışı `git commit`, `tl_approval.py --pending`'den geçmeyen `git commit`.
+- `.env` ve `.env.*` (`*.example` hariç) okuma / düzenleme; Bash'te `.env` dosyasını (ya da onu kapsayan glob'u) argüman
+  alan komut. İçerik okumayanlar geçer: değer basmayan `grep -c` sayımı (backend-gates › Sık hatalar), `test`, `[`,
+  `ls`, `echo`, `git check-ignore` (bunlarda yalnızca yönlendirme hedefi denetlenir).
+- `infra`'da özyinelemeli arama: Grep / Glob'da `path` `infra` (ya da altı; tek dosya değil) ise `glob` `.env`'i
+  dışlamadıkça; Bash'te `grep -r` (hedef `infra`, altı ya da `infra`'yı içeren dizin) ve `rg` (hedef `infra` ya da
+  altı), `--exclude` / `--include` `.env`'i dışlamadıkça. `git grep` engellenmez.
+- `git push --force` (`-f`, `--force-with-lease`, `+refspec` dahil), `git rebase` (`git pull --rebase` ve `pull.rebase`
+  ayarlı düz `git pull` dahil), `git -c alias.*=` / `-c pull.rebase=`, `git commit --amend`, `-F <dosya>` dışı
+  `git commit`, `tl_approval.py --pending`'den geçmeyen `git commit`, aynı komutta önce index'i değiştiren
+  (`git add` / `rm` / `mv`) `git commit`.
 - Alt ajan bitince `tl_approval.py origin/main HEAD` sıfır dönmezse bir kez (`stop_hook_active` doğruysa geçer).
+- pre-* kiplerinde iç hata (bozuk girdi, yok dizin, zaman aşımı): engellenir (fail-closed).
 
-Git işlemleri komuttaki `git -C <yol>` ya da önceki `cd <yol>` hedefinde, yoksa girdideki `cwd`'de koşar. Komut
-ayrıştırma `hook_shell.py`'de. Yalnızca standart kütüphane.
+Git işlemleri komuttaki `git -C <yol>` ya da önceki `cd <yol>` hedefinde, yoksa girdideki `cwd`'de koşar. Sarıcılar
+(`env`, `sudo`, `timeout` …) soyulur; `sh -c` / `eval` metni aynı kurallarla denetlenir. Komut ayrıştırma
+`hook_shell.py`'de. Yalnızca standart kütüphane.
 """
 import json
+import logging
 import os
 import re
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
 
-from hook_shell import git_call, grep_targets, resolve, segments, words
+from hook_shell import (
+    git_call,
+    grep_targets,
+    inline_script,
+    parse_commit,
+    redirect_targets,
+    resolve,
+    segments,
+    substitutions,
+    unwrap,
+    words,
+)
 
+log = logging.getLogger("hisar.hooks")         # yapılandırmasız: hata stderr'e (logging.lastResort)
 BLOCK = 2                                     # PreToolUse: çıkış kodu 2 engeller, stderr ajana gider
 ENV_NAME = re.compile(r"^\.env(\..+)?$")
 ENV_SAMPLES = (".env", ".env.local", ".env.production")   # dışlama denetiminde örnek adlar
 CHECK_SCRIPT = Path(".github") / "scripts" / "tl_approval.py"
 POST_EDIT_BUDGET = 2.5                        # saniye; düzenleme sonrası denetimin toplam süresi
 GIT_TIMEOUT = 25
-COMMIT_VALUED = set("FmcCt")
-COMMIT_VALUED_LONG = {"--file", "--message", "--reuse-message", "--reedit-message", "--template", "--author",
-                      "--date", "--cleanup", "--fixup", "--squash", "--trailer", "--pathspec-from-file"}
+GLOB_CHARS = re.compile(r"[*?\[]")
+NAME_ONLY = {"test", "[", "[[", "ls", "echo"}    # `.env` adını alır, içeriği okumaz (yalnızca yönlendirme denetlenir)
+INDEX_CHANGING = {"add", "rm", "mv", "stage"}
+MAX_NESTING = 5
 
 
 class BlockedError(Exception):
@@ -85,17 +105,27 @@ def in_infra(target: Path) -> bool:
     return bool(relative.parts) and relative.parts[0] == "infra"
 
 
-def check_script(where: Path) -> Path:
-    """Hedef deponun `tl_approval.py`'si (dalın kuralı); yoksa bu betiğin yanındaki."""
+def check_script(where: Path, needs: str | None = None) -> Path:
+    """Hedef deponun `tl_approval.py`'si (dalın kuralı); yoksa ya da gereken kipi (`needs`, ör. `"--pending"`)
+    tanımıyorsa (eski dal) bu betiğin yanındaki."""
     root = repo_root(where)
-    if root is not None and (root / CHECK_SCRIPT).is_file():
-        return root / CHECK_SCRIPT
+    script = root / CHECK_SCRIPT if root is not None else None
+    if script is not None and script.is_file() and (needs is None or f'"{needs}"' in script.read_text("utf-8")):
+        return script
     return Path(__file__).resolve().parent / "tl_approval.py"
+
+
+def tool_input(data: dict) -> dict:
+    """PreToolUse girdisinin `tool_input`'u; sözlük değilse hata (engellenir)."""
+    args = data.get("tool_input")
+    if not isinstance(args, dict):
+        raise TypeError("tool_input sözlük değil")
+    return args
 
 
 # --- pre-file ------------------------------------------------------------------------------------------------------
 def pre_file(data: dict) -> None:
-    tool, args = data.get("tool_name", ""), data.get("tool_input") or {}
+    tool, args = data.get("tool_name", ""), tool_input(data)
     cwd = Path(data.get("cwd") or os.getcwd())
     for key in ("file_path", "notebook_path", "path"):
         value = args.get(key)
@@ -105,6 +135,8 @@ def pre_file(data: dict) -> None:
     if tool not in ("Grep", "Glob"):
         return
     target = cwd / args["path"] if isinstance(args.get("path"), str) else cwd
+    if target.is_file():
+        return                                          # tek dosya (`.env` değil, yukarıda denetlendi)
     globs = [args["glob"]] if tool == "Grep" and isinstance(args.get("glob"), str) else []
     if tool == "Glob" and isinstance(args.get("pattern"), str):
         globs = [args["pattern"]]
@@ -115,17 +147,25 @@ def pre_file(data: dict) -> None:
                       "(ör. `*.yml`) ya da Bash'te `git grep` kullan")
 
 
-# --- pre-bash: kurallar --------------------------------------------------------------------------------------------
+# --- pre-bash ------------------------------------------------------------------------------------------------------
+def is_env_word(token: str) -> bool:
+    """`.env` dosyası ya da onu kapsayan glob (kabukta `*` / `?` baştaki noktayla eşleşmez: desen `.` ile başlamalı)."""
+    if is_env_file(token):
+        return True
+    name = os.path.basename(token.rstrip("/"))
+    globbed = bool(GLOB_CHARS.search(name)) and name.startswith(".")
+    return globbed and any(fnmatch(sample, name) for sample in ENV_SAMPLES)
+
+
 def check_env_tokens(segment: list[str], cmd: list[str]) -> None:
     counting = bool(cmd) and cmd[0] == "grep" and any(t in ("-c", "--count") or re.match(r"^-[a-zA-Z]*c[a-zA-Z]*$", t)
                                                      for t in cmd[1:])
-    for token in segment:
-        if token.startswith(("-", ":")) or not is_env_file(token):
-            continue
-        if counting:
+    names_only = bool(cmd) and (cmd[0] in NAME_ONLY or cmd[:2] == ["git", "check-ignore"])
+    for token in redirect_targets(segment) if counting or names_only else segment:
+        if token.startswith(("-", ":")) or not is_env_word(token):
             continue
         raise BlockedError(f"Bash: `.env` dosyası komuta verilmez ({token}); sır basılmaz, anahtar varlığı "
-                      "`grep -c \"^AD=\" .env` ile değer okumadan denetlenir")
+                           "`grep -c \"^AD=\" .env` ile değer okumadan denetlenir")
 
 
 def check_recursive_grep(cmd: list[str], cwd: Path) -> None:
@@ -146,7 +186,7 @@ def check_recursive_grep(cmd: list[str], cwd: Path) -> None:
             continue
         if in_infra(target) or (tool != "rg" and (target / "infra").is_dir()):
             raise BlockedError(f"Bash: `infra`'da özyinelemeli {tool} `.env`'i de tarar ({target}); `git grep` kullan "
-                          "ya da `--exclude=.env*` ver")
+                               "ya da `--exclude=.env*` ver")
 
 
 def check_push(args: list[str]) -> None:
@@ -157,99 +197,107 @@ def check_push(args: list[str]) -> None:
             raise BlockedError(f"Bash: `git push {token}` (+refspec) zorla itmedir; engellenir")
 
 
-NOT_F = "Bash: commit iletisi yalnızca `-F <dosya>` ile verilir (`-m` / `-c` / `-C` değil)"
+def _git_lines(args: list[str], where: Path) -> list[str]:
+    result = subprocess.run(["git", *args], cwd=where, capture_output=True, text=True, timeout=GIT_TIMEOUT, check=True)
+    return [line for line in result.stdout.split("\0" if "-z" in args else "\n") if line]
 
 
-def _commit_long(token: str, following: str | None) -> tuple[str | None, bool, bool]:
-    """Uzun seçenek → (`--file` değeri, sonraki argüman değer olarak tüketildi mi, `--all` mı)."""
-    name, eq, value = token.partition("=")
-    if name == "--amend":
+def check_commit(args: list[str], where: Path, *, index_changed: bool) -> None:
+    commit = parse_commit(args)
+    if "amend" in commit.flags:
         raise BlockedError("Bash: `git commit --amend` engellenir; düzeltme yeni commit'tir")
-    if name in ("--message", "--reuse-message", "--reedit-message"):
-        raise BlockedError(NOT_F)
-    consumed = name in COMMIT_VALUED_LONG and not eq
-    if consumed:
-        value = following or ""
-    return (value if name == "--file" else None), consumed, name == "--all"
-
-
-def _commit_short(token: str, following: str | None) -> tuple[str | None, bool, bool]:
-    """Kısa seçenek öbeği (`-aF`, `-Fileti`) → (`-F` değeri, sonraki argüman tüketildi mi, `-a` var mı)."""
-    letters, every = token[1:], False
-    for position, letter in enumerate(letters):
-        every = every or letter == "a"
-        if letter in "mcC":
-            raise BlockedError(NOT_F)
-        if letter in COMMIT_VALUED:
-            value, consumed = letters[position + 1:], False
-            if not value:
-                value, consumed = following or "", True
-            return (value if letter == "F" else None), consumed, every
-    return None, False, every
-
-
-def parse_commit(args: list[str]) -> tuple[str | None, list[str], bool]:
-    """`git commit` argümanları → (ileti dosyası, yollar, `-a`). `-F` dışı ileti kaynağı ya da `--amend` engellenir."""
-    message, paths, every, i = None, [], False, 0
-    while i < len(args):
-        token, following = args[i], (args[i + 1] if i + 1 < len(args) else None)
-        if token == "--":
-            paths.extend(args[i + 1:])
-            break
-        if token.startswith("-") and len(token) > 1:
-            handler = _commit_long if token.startswith("--") else _commit_short
-            value, consumed, all_flag = handler(token, following)
-            message, every, i = value or message, every or all_flag, i + int(consumed)
-        else:
-            paths.append(token)
-        i += 1
-    return message, paths, every
-
-
-def check_commit(args: list[str], where: Path) -> None:
-    message, paths, every = parse_commit(args)
-    if not message or message == "-":
-        raise BlockedError("Bash: `git commit` yalnızca `-F <ileti dosyası>` ile; ileti trailer denetiminden "
-                      "(`tl_approval.py --pending`) geçmeli")
-    message_path = resolve(where, message)
+    if "message" in commit.flags or not commit.message or commit.message == "-":
+        raise BlockedError("Bash: `git commit` yalnızca `-F <ileti dosyası>` ile (`-m` / `-c` / `-C` değil); ileti "
+                           "trailer denetiminden (`tl_approval.py --pending`) geçmeli")
+    if index_changed:
+        raise BlockedError("Bash: aynı komutta commit'ten önce index değişiyor (`git add` / `rm` / `mv`); denetim "
+                           "index'i commit anındaki hâliyle göremez — commit'i ayrı komutla at")
+    if not where.is_dir():
+        raise BlockedError(f"Bash: commit dizini yok ({where}); dizini önce oluştur, commit'i ayrı komutla at")
+    message_path = resolve(where, commit.message)
     if not message_path.is_file():
         raise BlockedError(f"Bash: ileti dosyası yok ({message_path}); dosyayı önce yaz, commit'i ayrı komutla at")
-    if every and not paths:
-        changed = subprocess.run(["git", "diff", "--name-only", "HEAD"], cwd=where, capture_output=True, text=True,
-                                 timeout=GIT_TIMEOUT)
-        paths = changed.stdout.split()
-    result = subprocess.run([sys.executable, str(check_script(where)), "--pending", str(message_path), *paths],
-                            cwd=where, capture_output=True, text=True, timeout=GIT_TIMEOUT)
+    paths, include = commit.paths, "include" in commit.flags and bool(commit.paths)
+    try:
+        if "all" in commit.flags and not paths:          # -a: değişen izlenen yollar (kökten, `:(top)` yol belirteci)
+            paths = [f":(top){name}" for name in _git_lines(["diff", "--name-only", "-z", "HEAD"], where)]
+        script = check_script(where, "--include" if include else "--pending")
+        result = subprocess.run([sys.executable, str(script), "--pending", str(message_path),
+                                 *(["--include"] if include else []), *paths],
+                                cwd=where, capture_output=True, text=True, timeout=GIT_TIMEOUT)
+    except subprocess.TimeoutExpired as expired:
+        raise BlockedError(f"Bash: trailer denetimi {GIT_TIMEOUT} sn'de bitmedi; commit engellendi") from expired
     if result.returncode != 0:
         raise BlockedError("Bash: trailer denetimi (`tl_approval.py --pending`) geçmedi:\n"
                            f"{result.stdout}{result.stderr}")
 
 
-def check_git(cmd: list[str], cwd: Path) -> None:
-    call = git_call(cmd, cwd)
+def rebases_on_pull(args: list[str], where: Path) -> bool:
+    """`git pull` yeniden temellendirir mi: `-r` / `--rebase[=…]` ya da (açıkça kapatılmadıkça) `pull.rebase` ayarı."""
+    if any(t in ("--no-rebase", "--rebase=false") for t in args):
+        return False
+    if any(t in ("-r", "--rebase") or t.startswith("--rebase=") for t in args):
+        return True
+    configured = subprocess.run(["git", "config", "--get", "pull.rebase"], cwd=where, capture_output=True, text=True,
+                                timeout=GIT_TIMEOUT).stdout.strip().lower()
+    return configured not in ("", "false")
+
+
+def check_git(cmd: list[str], shell: "Shell") -> None:
+    call = git_call(cmd, shell.cwd)
     if call is None:
         return
-    where, sub, args = call
-    if sub == "push":
-        check_push(args)
-    elif sub == "rebase" or (sub == "pull" and any(t in ("-r", "--rebase") or t.startswith("--rebase=")
-                                                  and t != "--rebase=false" for t in args)):
+    for config in call.configs:
+        key = config.partition("=")[0].lower()
+        if key.startswith("alias.") or key == "pull.rebase":
+            raise BlockedError(f"Bash: `git -c {config}` engellenir (takma ad ya da pull.rebase ile kural atlatılır)")
+    if call.sub == "push":
+        check_push(call.args)
+    elif call.sub == "rebase" or (call.sub == "pull" and rebases_on_pull(call.args, call.where)):
         raise BlockedError("Bash: `git rebase` engellenir; main'e yetiştirme trailer'lı merge commit'iyle")
-    elif sub == "commit":
-        check_commit(args, where)
+    elif call.sub == "commit":
+        check_commit(call.args, call.where, index_changed=shell.index_changed)
+    elif call.sub in INDEX_CHANGING:
+        shell.index_changed = True
+
+
+@dataclass
+class Shell:
+    """Komut boyunca taşınan durum: çalışma dizini ve commit'ten önce index değişti mi."""
+    cwd: Path
+    index_changed: bool = False
+
+
+def check_command(command: str, shell: Shell, depth: int = 0) -> None:
+    if depth > MAX_NESTING:
+        raise BlockedError("Bash: iç içe kabuk metni çok derin; komutu sadeleştir")
+    for segment in segments(command):
+        for inner in (text for token in segment for text in substitutions(token)):
+            check_command(inner, shell, depth + 1)
+        cmd, chdir = unwrap(words(segment))
+        check_env_tokens(segment, cmd)
+        if not cmd:
+            continue
+        if cmd[0] == "cd":
+            shell.cwd = resolve(shell.cwd, cmd[1]) if len(cmd) > 1 else Path.home()
+            continue
+        if (script := inline_script(cmd)) is not None:
+            outer = shell.cwd
+            check_command(script, shell, depth + 1)
+            shell.cwd = outer
+            continue
+        outer = shell.cwd
+        shell.cwd = resolve(outer, chdir) if chdir else outer
+        check_recursive_grep(cmd, shell.cwd)
+        check_git(cmd, shell)
+        shell.cwd = outer
 
 
 def pre_bash(data: dict) -> None:
-    command = (data.get("tool_input") or {}).get("command") or ""
-    cwd = Path(data.get("cwd") or os.getcwd())
-    for segment in segments(command):
-        cmd = words(segment)
-        check_env_tokens(segment, cmd)
-        if cmd[:1] == ["cd"]:
-            cwd = resolve(cwd, cmd[1]) if len(cmd) > 1 else Path.home()
-            continue
-        check_recursive_grep(cmd, cwd)
-        check_git(cmd, cwd)
+    command = tool_input(data).get("command", "")
+    if not isinstance(command, str):
+        raise TypeError("tool_input.command metin değil")
+    check_command(command, Shell(Path(data.get("cwd") or os.getcwd())))
 
 
 # --- post-edit (yalnızca bildirir) ---------------------------------------------------------------------------------
@@ -299,17 +347,21 @@ def subagent_stop(data: dict) -> str | None:
 
 
 def main(mode: str) -> int:
-    try:
-        data = json.load(sys.stdin)
-    except ValueError:
-        print("agent_hooks: hook girdisi JSON değil", file=sys.stderr)
-        return BLOCK if mode.startswith("pre-") else 0
     if mode in ("pre-file", "pre-bash"):
         try:
+            data = json.load(sys.stdin)
             (pre_file if mode == "pre-file" else pre_bash)(data)
         except BlockedError as blocked:
             print(str(blocked), file=sys.stderr)
             return BLOCK
+        except Exception as error:                     # iç hata: engellenir (fail-closed), neden ve iz ajana gider
+            log.exception("agent_hooks: iç hata (%s): %s", type(error).__name__, error)
+            return BLOCK
+        return 0
+    try:
+        data = json.load(sys.stdin)
+    except ValueError:
+        print("agent_hooks: hook girdisi JSON değil", file=sys.stderr)
         return 0
     if mode == "post-edit" and (note := post_edit(data)):
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": note}},
