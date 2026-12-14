@@ -1,14 +1,26 @@
 # GGI — Gecelik güvenlik taramasında kendi imajlarımızı yeşile çekmek
 
-**Durum: sürüm 5 (2026-12-14). TL onayı (sürüm 5): 2026-12-14 — "Şimdi yap + süreli istisna (Önerilen)".** Sürüm 5
-kalan adımlara (1, 2, 3, 6) yeni ölçümü ve süreli istisnayı (5c, 5d), takip adımını (7, aşama 2) ekler. Bitmiş
-adımların kodunu değiştirmez. Denetmen tasarım kapısı (5. tur) bekliyor. Sürüm 4 @ d1d48421 UYGUN
-(`docs/denetim/2026-12-04-ggi-tasarim-4.md`). Önceki sürümler ve TL sözleri: § Sürüm geçmişi.
+**Durum: sürüm 6 (2026-12-14). TL onayı (sürüm 6): 2026-12-14 — "Önce birleştir, sonra sunucu (Önerilen)".** Sürüm 6
+aşama 1 teslim kapısının (`docs/denetim/2026-12-14-ggi-teslim.md`, sürüm 5 @ 840af37d ŞARTLI UYGUN) bulgu 1–2'sini
+işler: adım 6b ikiye bölünür (6b yerel tarayıcı denetimi teslimden önce, 6c sunucu doğrulaması birleştirmeden sonra),
+kabul ölçütü ve risk tarihi buna göre düzelir. Kod değiştirmez. Denetmen tasarım kapısı (6. tur) bekliyor. Sürüm 5
+@ 840af37d tasarımda UYGUN (`docs/denetim/2026-12-14-ggi-tasarim-5.md`). Önceki sürümler ve TL sözleri: § Sürüm
+geçmişi.
 
 ## Sayfa 1 — TL için
 
 **TL isteği (2026-12-04):** gecelik güvenlik taraması kırmızısı için "ikisini ayrı ayrı planlayıp yapalım" (bu plan
-güvenlik taraması). **2026-12-14:** "Şimdi yap + süreli istisna (Önerilen)".
+güvenlik taraması). **2026-12-14:** "Şimdi yap + süreli istisna (Önerilen)". **2026-12-14 (sürüm 6):** "Önce
+birleştir, sonra sunucu (Önerilen)" ve yerel tarayıcı denetimi için "Evet, yerelde koş (Önerilen)".
+
+**Sürüm 6'da değişen (yalnızca bu):**
+- Adım 6b ikiye bölündü. **6b (teslimden önce):** tarayıcı denetimi yerelde, yeni tarayıcı imajıyla koşulur; sonuç
+  teslim kaydına girer, security kendi iki şartına bu sonuçla karar verir. Sorun çıkarsa iş durur. **6c (yeni,
+  birleştirmeden sonra):** siz sunucuda güncellemeyi ve iki denetimi koşarsınız; sonuç teslim kaydına ek satır olur.
+  Sorun çıkarsa düzeltme ana dalda, yeni bir kapıyla.
+- Kabul ölçütünde "sunucuda temiz" 6c'ye geçti.
+- Risk tarihi düzeldi: istisna satırları 12-30 sonuna kadar geçerli; adım 7 ve S2 için son gün 12-30.
+- Adım 7a: yalnızca Debian satırları silinir, tarayıcının Ubuntu glibc satırı S2 planınındır.
 
 **Ne:** Kendi derlediğimiz üç imaj (filigran, sandbox, sandbox tarayıcısı) gecelik taramada temiz çıksın.
 - **Yapıldı:** tarayıcı imajı Playwright MCP 0.0.86 (adım 4, 4b, 4c), istisna kuralı ve dosyası (5a, 5b).
@@ -45,8 +57,10 @@ görüntüsüyle şimdi yapılır. Kalan bulgular gerekçeli, pakete daraltılm�
   iner.
 
 **Kabul ölçütü:** Daldan elle tetiklenen gecelik taramada "Kendi imajlarımız" işi yeşil. İstisna dosyasındaki her
-satırın gerekçesi, paket daraltması ve 2026-12-31 bitişi var, testi yeşil. Sandbox denetimi ve tarayıcı denetimi
-sunucuda temiz (açıksa). Aşama 2 (adım 7) sonunda Debian satırları dosyada yok, tarama yine yeşil.
+satırın gerekçesi, paket daraltması ve 2026-12-31 bitişi var, testi yeşil. Teslimden önce tarayıcı denetimi yerelde
+yeni tarayıcı imajıyla temiz, sonucu teslim kaydında ve security şartları kararlı (6b). Birleştirmeden sonra sandbox
+denetimi ve tarayıcı denetimi sunucuda temiz (açıksa), sonucu teslim kaydında ek satır (6c). Aşama 2 (adım 7) sonunda
+Debian satırları dosyada yok, tarama yine yeşil.
 
 | Adım | Ne | Sahip |
 |---|---|---|
@@ -58,15 +72,19 @@ sunucuda temiz (açıksa). Aşama 2 (adım 7) sonunda Debian satırları dosyada
 | 5c | İstisna: filigran ve sandbox'ın Debian bulguları (glibc, OpenSSL; 3 satır, 12-31) | devops (security danışılır) |
 | 6a | Dalda elle tarama: Debian temiz mi, tarayıcının bulguları ne | yönetici (push ve tetikleme sizin onayınızla) |
 | 5d | İstisna: tarayıcının ölçülen bulguları (12-31) | devops (security danışılır) |
-| 6b | Dalda yeniden tarama yeşil; sunucuda güncelleme ve iki denetim | yönetici; sunucu: TL |
+| 6b | Dalda yeniden tarama yeşil; yerelde tarayıcı denetimi (yeni imaj), security kararı — teslimden önce | yönetici; yerel denetim: devops; karar: security |
+| 6c | Birleştirmeden sonra sunucuda güncelleme ve iki denetim; sonuç teslim kaydına ek satır | TL; kayıt: yönetici |
 | 7 (aşama 2) | 12-23'ten sonra anlık görüntü ileri, Debian satırları silinir, filigran 3 / sandbox 4 (S1'e bağlı) | devops (veto security), agent-engineer |
 
 **Risk:**
 - İstisna dosyası tek: aynı paket ve bulgu, dış imajlar taramasında da 12-31'e kadar gizlenir. O iş zaten kırmızı
   (K1).
-- 2027-01-01'den sonra dosyada satır kalırsa yalnızca gecelik iş değil, her push'taki kural testi de kırmızı olur.
-  Bu bilinçli bir zorlama: adım 7 ve tarayıcı kararı (S2) 12-31'den önce bitmeli.
+- İstisna satırları 2026-12-30 sonuna kadar geçerli. 12-31'de dosyada satır kalırsa yalnızca gecelik iş değil, her
+  push'taki kural testi de kırmızı olur (testte bitiş günü "geçmiş" sayılır). Bu bilinçli bir zorlama: adım 7 ve
+  tarayıcı kararı (S2) için fiilî son gün 2026-12-30.
 - Trivy bitiş gününü gece yarısı UTC'den sayar: 12-31 gecelik koşusu bu satırları artık uygulamaz.
+- Sunucu doğrulaması (6c) birleştirmeden sonra: gVisor'a özgü bir sorun ana dalda görülür, düzeltme yeni kapıyla
+  gelir. Yerel denetim (6b) aynı denemeleri runc ile önceden koşar.
 - Yeni Debian / Ubuntu düzeltmesi yayımlandıkça tarama yeniden kırmızıya dönebilir. Aynı kuralla (anlık görüntü
   getiremiyorsa 12-31 bitişli satır) kapanır.
 - Pillow ana sürüm atlaması sandbox'ta grafik ve PDF üretimini etkileyebilir; sandbox denetimiyle denenir.
@@ -155,6 +173,13 @@ sunucuda temiz (açıksa). Aşama 2 (adım 7) sonunda Debian satırları dosyada
   (geçişli). `requirements.in`'de Pillow yok. Üretme komutu `requirements.txt` 1. satırda.
 - **Sunucu:** `infra/host/update.sh:187` `make up-app`; `:245` `sandbox-check`, `:247` `sandbox-browser-check`
   (açıksa).
+- **Sandbox imaj adı ve `.env` (sürüm 6, HEAD 00792b81):** `infra/compose.yml:1160` `${SANDBOX_IMAGE:-hisar-sandbox:3}`,
+  `infra/Makefile:114,167` aynı varsayılan. `.env`'de `SANDBOX_IMAGE` yazılıysa varsayılanı ezer; sunucuda eski `:2`
+  kalmışsa 6c yeni imajı denemez.
+- **Aşama 1 teslim kapısı (sürüm 6 kaydı):** `docs/denetim/2026-12-14-ggi-teslim.md` ŞARTLI UYGUN. Bulgu 1: 6b
+  sırası plan sürümü ister. Bulgu 2: security şart 1–2 (`2026-12-04-ggi-security-adim4.md`,
+  `2026-12-04-ggi-security-4c.md` §2) için `:2` ile tarayıcı denetimi koşulmadı. TL kararı
+  `2026-12-14-tl-karar-GGI-6b.md`. Canlı kural testi (ORTA-1 sonrası) bitiş günü `end <= today` için "geçmiş" der.
 - **Yerel araç:** `trivy` kurulu değil. Asıl ölçüm dalda `workflow_dispatch` ile (`security-nightly.yml:13`).
 
 ### Hazır çözüm notu (§6)
@@ -187,7 +212,7 @@ Arama: § Bugün'deki iki `git grep` ile `git grep -n "trivyignore" -- . ':!docs
 | Python taban özeti | § Bugün, sekiz yer | değişmez (K2 tabanı korur) |
 | Davranış: sandbox imaj içeriği (Pillow 13) | sandbox'ta kullanıcı kodu (matplotlib, reportlab); sözleşme ya da şema yok | devops (2), `make sandbox-check` |
 | Saklanan veri / dış yüzey | yok | — |
-| Sunucu | `update.sh:187` `make up-app` imajları derler, kümeye yükler, `:245,247` denetimleri koşar | TL (6b; aşama 2'de yeniden) |
+| Sunucu | `update.sh:187` `make up-app` imajları derler, kümeye yükler, `:245,247` denetimleri koşar | TL (6c; aşama 2'de yeniden) |
 
 Test dosyaları (`test_images_pinned.py`, `test_pip_audit_ignore.py`) test-engineer yolundadır. Etiketi değiştiren
 sahip aynı commit'te testini günceller (team-workflow › Testi kim yazar). Etiket aynı commit'te değişmezse test
@@ -300,19 +325,40 @@ kırılır. Adım 4 ve 5b'deki sahiplik kararı aynen uygulanır.
    - İleti: satır sayısı ve koşu numarası.
 6b. **Doğrulama (teslimden önce).**
    - TL onayıyla push, `gh workflow run … --ref claude/ggi`. `own-images` yeşil olmalı.
-   - Sunucu: TL `update.sh`. Beklenen: `sandbox-check` / `sandbox-browser-check` temiz (şema üst küme, üç loopback
-     denemesi reddedildi, imaj ortamında atlatma ayarı yok).
-   - Sonuç teslim kaydına yazılır: security şartı 1–2, `<-loopback>` ampirik doğrulaması, sürüm 4 kaydının teslim
-     notları 3–4.
-   - Tarayıcı sunucuda kapalıysa (`BROWSER_ENABLED=false`) TL `make sandbox-browser-check`'i elle koşar.
+   - **Yerel tarayıcı denetimi (devops; TL: "Evet, yerelde koş (Önerilen)").** Yerel k3d (runc),
+     `hisar-sandbox-browser:2` ile `make sandbox-browser-check`.
+   - Tam çıktı teslim kaydına girer (yönetici yazar):
+     - şema üst küme satırı;
+     - her `bilgi` satırı (sürüm 4 teslim notu 4);
+     - üç loopback denemesinin sonucu;
+     - düz HTTP denemesinin sonucu (`2026-12-04-tl-karar-ggi-duz-http.md`);
+     - "imaj ortamında loopback atlatma ayarı yok" satırı.
+   - Security bu çıktıyla şart 1–2'ye karar verir. Aynı kayıtta gVisor / sunucu doğrulamasının 6c'ye kalmasını kabul
+     eder ya da reddeder. Karar `Güvenlik onayı:` ile teslim kaydına girer.
+   - Sürüm 4 teslim notu 3'ün yerel kısmı (kümede SAPMA işi durdurur) bu koşuyla doğrulanır.
+   - **SAPMA ya da erişilebilir loopback çıkarsa iş durur.** Kural gevşetilmez; devops yöneticiye bildirir, düzeltme
+     yeni plan sürümüyle.
    - Aşama 1 teslim kapısı (auditor) → TL onayıyla birleştirme.
+6c. **Sunucu doğrulaması (birleştirmeden sonra; TL: "Önce birleştir, sonra sunucu (Önerilen)").**
+   - Dağıtımdan önce TL, `.env`'de `SANDBOX_IMAGE`'ın açıkça yazılı olup olmadığına değeri basmadan bakar:
+     `grep -c '^SANDBOX_IMAGE=' infra/.env` (0 beklenir). 1 ise `grep -c '^SANDBOX_IMAGE=hisar-sandbox:2$' infra/.env`
+     ile eski etiket mi bakılır. Eski etiketse satır kaldırılır ya da `:3` yapılır, sonra dağıtım.
+   - TL `update.sh` koşar, ardından `make sandbox-check` ve `make sandbox-browser-check` (gVisor). Tarayıcı sunucuda
+     kapalıysa (`BROWSER_ENABLED=false`) `make sandbox-browser-check` elle koşulur.
+   - Beklenen: iki denetim temiz (şema üst küme, üç loopback denemesi reddedildi, düz HTTP reddedildi, imaj ortamında
+     atlatma ayarı yok).
+   - Sonuç teslim kaydına ek satır olarak girer (yönetici yazar): `<-loopback>` ampirik doğrulaması gVisor'da,
+     sürüm 4 teslim notu 3'ün sunucu kısmı.
+   - **SAPMA çıkarsa** kural gevşetilmez; düzeltme main'de, yeni plan sürümü ya da yeni plan ve yeni kapıyla.
 
-**Aşama 2 (S1 öneriyle kabul edilirse; en erken 2026-12-23, 12-31'den önce).**
+**Aşama 2 (S1 öneriyle kabul edilirse; en erken 2026-12-23, en geç 2026-12-30).**
 
 7a. **devops (veto security).**
    - `infra/watermark/Dockerfile` ve `infra/sandbox/Dockerfile`'da `APT_SNAPSHOT` → § Tasarım › Adım 7 ID.
    - Sürüm: filigran `:3`, sandbox `:4` (`LABEL 4`). Tüketiciler etki haritasındaki adım 1–2 satırlarıyla aynı.
-   - `trivyignore.yaml`'dan üç Debian satırı silinir. Tarayıcı satırları S2 planının işi.
+   - `trivyignore.yaml`'dan üç Debian satırı silinir: yalnızca `pkg:deb/debian/` purl'lü satırlar. Tarayıcı
+     satırları S2 planının işi; Ubuntu glibc satırı (`pkg:deb/ubuntu/…`) Debian satırıyla aynı `id`'yi
+     (CVE-2026-136270) taşısa da silinmez, S2 planınındır (teslim önerisi).
    - Test: adım 1–2 ile aynı; `make sandbox-check` yerel.
    - Belge: `docs/08-dagitim.md:154`.
 7b. **agent-engineer.** `config.py:9` → `hisar-sandbox:4`. Test: adım 3 ile aynı.
@@ -330,7 +376,8 @@ hücresini ve ADR-078'i değiştirir. Bu planın işi değildir.
   pytest.
 - Teslim kapısı öncesi tek tam koşu (`uv run --frozen pytest -q`).
 - `python3 .github/scripts/tl_approval.py origin/main HEAD` tek başına, çıkış koduyla.
-- Dalda `workflow_dispatch` (6a, 6b; aşama 2'de 7c). Görsel doğrulama yok. Teslim kapısı: auditor, aşama başına.
+- Dalda `workflow_dispatch` (6a, 6b; aşama 2'de 7c). Yerel `make sandbox-browser-check` (6b), sunucuda iki denetim
+  (6c; aşama 2'de 7c). Görsel doğrulama yok. Teslim kapısı: auditor, aşama başına.
 
 ### İzleme
 
@@ -349,6 +396,8 @@ hücresini ve ADR-078'i değiştirir. Bu planın işi değildir.
 | Yönetici: Pillow dışında Python paketi var mı | § Bugün (yok) |
 | Yönetici: Ubuntu 6 HIGH imajı v0.0.86 mı | § Bugün (değil, `grafana/alloy`); tarayıcı tahmini; S2 |
 | Yönetici: main birleştirmesinden sonra atıfları yeniden ölç; taban özeti | § Bugün (atıflar, Python özeti değişmedi), Etki haritası |
+| "Önce birleştir, sonra sunucu (Önerilen)" (2026-12-14) | Adım 6c, kabul ölçütü, risk |
+| "Evet, yerelde koş (Önerilen)" (2026-12-14) | Adım 6b yerel tarayıcı denetimi |
 
 ### Şart ve teslim notu → madde
 
@@ -359,8 +408,18 @@ Teslim notları:
 |---|---|
 | 1 — 5b daraltmasız satır öneki, kırmızı örnekler | yapıldı (202b88c3); 5c ve 5d aynı testle denetlenir |
 | 2 — 4b beklenti yeni metinden | yapıldı (bffd01dd) |
-| 3 — 4c üst küme, iç içe şema birebir; adım 6 SAPMA işi durdurur | 6b |
+| 3 — 4c üst küme, iç içe şema birebir; adım 6 SAPMA işi durdurur | yerel kısmı 6b, sunucu kısmı 6c |
 | 4 — fazla araçların `bilgi` satırları teslim kaydına | 6b |
+
+Aşama 1 teslim kaydı (`2026-12-14-ggi-teslim.md`, sürüm 5 @ 840af37d, ŞARTLI UYGUN):
+
+| Bulgu / öneri | Madde |
+|---|---|
+| 1 — 6b sırası ve kabul ölçütü plan sürümü ister | sürüm 6: 6b / 6c bölünmesi, kabul ölçütü |
+| 2 — security şart 1–2: `:2` ile tarayıcı denetimi, tam çıktı teslim kaydına | 6b yerel tarayıcı denetimi, security kararı |
+| Öneri — Risk'teki "2027-01-01"; son gün 12-30 | Risk |
+| Öneri — 7a yalnızca `pkg:deb/debian/` satırlarını siler, Ubuntu satırı S2'nin | 7a |
+| Öneri — `Güvenlik danışması:` satır biçimi (tarih, rol öneki) | sonraki commit'lerde `d22b8a8f` biçimi (plan metni değişmez) |
 
 ### Sonraya (plan dışı)
 
@@ -381,7 +440,12 @@ Teslim notları:
   TL: "Yeni alanı açma, kontrolü ayarla (Önerilen)" / "En çok 45 gün (Önerilen)" / "Onayla (Önerilen)".
 - Sürüm 4 (2026-12-04) @ d1d48421: (C) 4c kural metinleri security görüşüyle; adım 6'ya `<-loopback>` doğrulaması.
   UYGUN. TL: "Evet, sürüm 4 (Önerilen)".
-- Sürüm 5 (2026-12-14): (C) koşu 49123066641 ölçümü. Kalan adımlar ve 5c / 5d (glibc, OpenSSL ve tarayıcı bulguları
+- Sürüm 5 (2026-12-14) @ 840af37d: (C) koşu 49123066641 ölçümü. Kalan adımlar ve 5c / 5d (glibc, OpenSSL ve tarayıcı bulguları
   için 2026-12-31 bitişli istisna; TL K4) eklendi. Adım 6, 6a / 6b'ye bölündü. Aşama 2 (adım 7: anlık görüntü ileri,
   Debian satırları silinir, filigran 3 / sandbox 4) eklendi. Main birleştirmesi sonrası atıflar yeniden ölçüldü
   (Python taban özeti değişmedi). Yapılmış adımların metni kısaltıldı (kod ve kayıtlar git'te). Açık sorular S1, S2.
+  Tasarımda UYGUN; aşama 1 teslim kapısı ŞARTLI UYGUN (`2026-12-14-ggi-teslim.md`).
+- Sürüm 6 (2026-12-14): (C) teslim kapısı bulgu 1–2. 6b ikiye bölündü: yerel tarayıcı denetimi `:2` ile teslimden
+  önce (security şart 1–2), yeni 6c sunucu doğrulaması birleştirmeden sonra (`.env` `SANDBOX_IMAGE` denetimi dahil).
+  Kabul ölçütü buna göre; Risk tarihi 12-30; 7a yalnızca `pkg:deb/debian/` satırları. TL: "Önce birleştir, sonra
+  sunucu (Önerilen)" / "Evet, yerelde koş (Önerilen)".
