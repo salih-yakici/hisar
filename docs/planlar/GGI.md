@@ -1,173 +1,204 @@
 # GGI — Gecelik güvenlik taramasında kendi imajlarımızı yeşile çekmek
 
-**Durum: sürüm 4 (2026-12-04). TL onayı (sürüm 4): 2026-12-04 — "Evet, sürüm 4 (Önerilen)".** Sürüm 4 yalnızca
-adım 4c'nin iki kural metnini (security, `docs/denetim/2026-12-04-ggi-security-4c.md`) ve adım 6 / Sonraya notlarını
-değiştirir. TL onayı (sürüm 3): 2026-12-04 — "Yeni alanı açma, kontrolü ayarla (Önerilen)" / "En çok 45 gün
-(Önerilen)" / "Onayla (Önerilen)". TL onayı (sürüm 2): 2026-12-04 — "Evet, sürüm 2 (Önerilen)".
-TL onayı (sürüm 1): 2026-12-04 — "Girmesin, ayrı plan (Önerilen)" / "Tarih sabitli güncelleme (Önerilen)" / "Evet,
-bitiş tarihli (Önerilen)". Sürüm 2 @ 2b8d15c3 UYGUN (`docs/denetim/2026-12-04-ggi-tasarim-2.md`, 5aea5245);
-sürüm 1 @ cb9182b0 ŞARTLI UYGUN (`docs/denetim/2026-12-04-ggi-tasarim.md`). Adım 4 commit'lendi (f9361eff); sürüm 3
-adım 4 kodunu değiştirmez, yeni adımlar (4b, 4c) ve 5a paketini ekler. Üç kaydın şartları (§ "Şart → madde (sürüm 2
-sonrası kayıtlar)") işlendi; denetmen tasarım kapısı (3. tur) ve 5a anayasa incelemesi (2. tur) bekliyor.
+**Durum: sürüm 5 (2026-12-14). TL onayı (sürüm 5): 2026-12-14 — "Şimdi yap + süreli istisna (Önerilen)".** Sürüm 5
+kalan adımlara (1, 2, 3, 6) yeni ölçümü ve süreli istisnayı (5c, 5d), takip adımını (7, aşama 2) ekler. Bitmiş
+adımların kodunu değiştirmez. Denetmen tasarım kapısı (5. tur) bekliyor. Sürüm 4 @ d1d48421 UYGUN
+(`docs/denetim/2026-12-04-ggi-tasarim-4.md`). Önceki sürümler ve TL sözleri: § Sürüm geçmişi.
 
 ## Sayfa 1 — TL için
 
-**TL isteği (2026-12-04):** gecelik güvenlik taraması kırmızısı için "ikisini ayrı ayrı planlayıp yapalım". Bu plan
-güvenlik taramasıdır; CI hızı ayrı plandır.
+**TL isteği (2026-12-04):** gecelik güvenlik taraması kırmızısı için "ikisini ayrı ayrı planlayıp yapalım" (bu plan
+güvenlik taraması). **2026-12-14:** "Şimdi yap + süreli istisna (Önerilen)".
 
-**Ne:** Kendi derlediğimiz üç imaj (filigran, sandbox, sandbox tarayıcısı) gecelik taramada temiz çıksın:
-1. Filigran ve sandbox imajlarında işletim sistemi paketleri derleme sırasında güncellenir. Debian'ın kendi
-   tarih sabitleme yeteneği kullanılır: güncellemeler en az iki hafta önceki arşivden gelir, derleme tekrarlanabilir.
-2. Sandbox'taki görüntü kütüphanesi (Pillow) arka uçta zaten kullandığımız sürüme çıkar (12.3 → 13.0). 29 bulgunun
-   kaynağı bu; 10-28'de "sonra, ayrı kararla" denmişti, bu planın onayı o kararı da verir.
-3. Tarayıcı imajı, en az iki haftalık bir üst sürüme geçer (Playwright MCP 0.0.83 → 0.0.86). Üretici altyapıyı
-   Debian 12'den Ubuntu 24.04'e taşıdı; sunucuda tarayıcı denetimiyle doğrulanır. Bu imajda derleme sırasında
-   güncelleme yapılmaz (Mac'te yerel derleme için Ubuntu'nun tarih sabitleme sunucusu yok); üreticinin tabanı
-   olduğu gibi kullanılır.
-4. Üç imajın sürüm numarası artar (filigran 2, sandbox 3, tarayıcı 2). Sunucuya geçiş sizin koşacağınız olağan
-   güncellemeyle olur.
+**Ne:** Kendi derlediğimiz üç imaj (filigran, sandbox, sandbox tarayıcısı) gecelik taramada temiz çıksın.
+- **Yapıldı:** tarayıcı imajı Playwright MCP 0.0.86 (adım 4, 4b, 4c), istisna kuralı ve dosyası (5a, 5b).
+- **Kalan:** filigran ve sandbox imajında işletim sistemi paketleri derlemede iki hafta önceki Debian arşivinden
+  güncellenir (anlık görüntü 2026-11-25). Sandbox'ta Pillow 12.3 → 13.0. İmaj sürümleri: filigran 2, sandbox 3.
+- **Yeni (sürüm 5):** anlık görüntünün getiremediği bulgular bitiş tarihli istisna dosyasına girer. Hepsinin bitişi
+  2026-12-31. Takipte (adım 7) anlık görüntü ileri alınır ve Debian istisnaları silinir.
 
-**Neden (ölçüldü):** Tarama 2026-11-24'te eklendiğinden beri hiç yeşil olmadı (son 10 koşu kırmızı). 2026-12-04
-koşusunda kilit dosyaları temiz. Kendi imajlarımızda 83 yüksek / kritik bulgu var: filigran 4, sandbox 4 + 29
-(Pillow), tarayıcı 21 + 25. Dış imajlarda 25 imajın 25'i bulgu veriyor. Kendi imajlarımızda kök neden şu: taban imaj
-10-22 tarihli, Debian'ın 11-04 (apt), 11-07 (zlib) ve 11-24 (zstd) güvenlik düzeltmelerini içermiyor. Derlemede
-güncelleme de yapılmıyor.
+**Neden (ölçüldü, 2026-12-13 gecelik koşusu):** filigran ve sandbox imajlarının her birinde 12 yüksek bulgu var.
+Planın gidereceği 4 paket bulgusunun yanında bu kez glibc (12-08) ve OpenSSL (12-04) düzeltmeleri de çıktı. Bunlar
+iki haftalık değil: OpenSSL 12-18'de, glibc 12-22'de dolduruyor. Sandbox'taki 29 Python bulgusunun 29'u da Pillow'dan
+geliyor. Tarayıcının yeni imajı gece henüz taranmadı, çünkü gece ana dalı tarıyor. Yukarı akış kayıtlarından tahmin:
+1 glibc bulgusu ve imajdaki npm aracının kendi paketlerinden yaklaşık 24 bulgu. Kesin liste daldaki ilk taramada
+çıkar. 2026-12-14 ölçümünde 6 yüksek bulgulu Ubuntu imajı tarayıcı değil, Grafana Alloy (dış imaj).
 
-**Kapsam dışı:** CI hızı (ayrı plan). Dış imajlar (K1). Gece taranmayan kendi imajlarımız: arka uç, voice-agent,
-portal, voxcpm, sandboxd. Arka uç ve voice-agent aynı tabanı taşıdığı için aynı dört işletim sistemi bulgusunu
-büyük olasılıkla taşıyor. Bu ayrı bir karar olur, bu plana girmez.
+**Kapsam dışı:** CI hızı (ayrı plan). Dış imajlar (K1). Gece taranmayan kendi imajlarımız (arka uç, voice-agent,
+portal, voxcpm, sandboxd).
 
-**Kararlar (TL 2026-12-04: üçü de öneriyle kabul):**
-- **K1 — Dış imajlar bu işe girsin mi?** Öneri: girmesin, ayrı plan olsun. 25 imajın her biri sürüm yükseltmesi
-  istiyor. Bazıları büyük atlama: Langfuse 33 alt sürüm, ClickHouse yeni uzun destekli kol, Keycloak alt sürüm. Her
-  birinde yayın notu okunur ve sunucuda sizin güncellemeniz gerekir. Bu planla gecelik işin "kendi imajlar" bölümü
-  yeşile döner, "dış imajlar" bölümü kırmızı kalır, yani GitHub'ın hata e-postası sürer. Alternatif: tek planda
-  hepsi. Plan uzar, tek bir sunucu güncellemesinde 25 imaj değişir.
-- **K2 — İşletim sistemi paketleri nasıl güncellensin?** Öneri: derlemede, Debian'ın tarih sabitleme yeteneğiyle
-  iki hafta önceki arşivden. Üç düzeltmenin üçü de 2026-12-09'da iki haftayı doldurur, uygulama o günden sonra
-  yapılır. Taban imaj değişmez, arka uç ve voice-agent'a dokunulmaz. Alternatif: taban imajı Python 3.12.16'ya
-  yükseltmek (12-12'de iki haftalık olur). Ölçtük: bu taban 11-23 tarihli, zstd düzeltmesini içermiyor, tek başına
-  yeşil yapmaz. Üstelik "tek Python tabanı" kuralı gereği beş yer birlikte değişir (arka uç, voice-agent dahil).
-- **K3 — Düzeltmesi henüz kurulamayan bulgu için bitiş tarihli istisna olsun mu?** Öneri: evet. pip-audit'te
-  kullandığımız düzenin aynısı, Trivy'nin kendi istisna dosyasıyla: her satırda gerekçe ve bitiş tarihi zorunlu.
-  Tarihi geçen satır kendiliğinden düşer, tarama yeniden kırmızıya döner. Bir test boş gerekçeyi ve geçmiş tarihi
-  yakalar. Bugün dosya boş başlar; tarayıcının Node paketleri gibi bizim elimizde olmayan bulgular için gerekir.
-  Alternatif: istisna olmasın, iş yukarı akış düzeltene dek kırmızı kalsın.
+**Kararlar:** K1–K3 (2026-12-04) öneriyle kabul edildi: dış imajlar ayrı plan, tarih sabitli güncelleme, bitiş
+tarihli istisna. **K4 (2026-12-14), "Şimdi yap + süreli istisna (Önerilen)":** adım 1–3 2026-11-25 anlık
+görüntüsüyle şimdi yapılır. Kalan bulgular gerekçeli, pakete daraltılmış ve 2026-12-31 bitişli istisnaya girer.
 
-**Kabul ölçütü:** Daldan elle tetiklenen gecelik taramada "Kendi imajlarımız" işi yeşil. Sandbox denetimi
-(`make sandbox-check`) ve tarayıcı denetimi (`make sandbox-browser-check`) yerelde temiz. Sunucuya güncelleme
-sonrası iki denetim de temiz (açıksa). İstisna dosyasındaki her satırın gerekçesi ve bitiş tarihi var.
+**Açık sorular:**
+- **S1 — Takip (anlık görüntüyü ileri alıp istisnaları silmek) nerede yapılsın?** Öneri: bu planın adım 7'si
+  olsun, ayrı aşama ve ayrı teslim. 2026-12-23'ten sonra yapılır. Tasarımı bu sürümle onaylanır, yeniden plan ve
+  tasarım turu gerekmez. Alternatif: "Sonraya" ya da yeni plan. Bu yol bir plan, bir onay ve bir tasarım turu daha
+  ister; 12-31'e yetişme riski büyür.
+- **S2 — Tarayıcı imajının istisnaları 12-31'de bitince ne olsun?** Bu bulgular Debian anlık görüntüsüyle kapanmaz.
+  glibc düzeltmesi Playwright MCP 0.0.87'de var, ama o sürüm 12-24'te iki haftalık olur. npm aracının `tar`
+  bulguları 0.0.87'de de sürüyor. Öneri: tarayıcıya da K4 uygulansın (12-31 bitişli istisna). 12-24'ten sonra ayrı
+  bir plan açılsın: 0.0.87 tabanı (anayasa §8 hücresi değişir) ve imajdan kullanılmayan npm'nin kaldırılması. O plan
+  12-31'e yetişmezse yalnızca tarayıcı satırlarının uzatılması sizin kararınız olur. Alternatif: npm kaldırmayı şimdi
+  bu plana almak (yeni adım, security onayı, plan sürüm 6). Böylece tarayıcı istisnası yaklaşık 25 satırdan 1 satıra
+  iner.
+
+**Kabul ölçütü:** Daldan elle tetiklenen gecelik taramada "Kendi imajlarımız" işi yeşil. İstisna dosyasındaki her
+satırın gerekçesi, paket daraltması ve 2026-12-31 bitişi var, testi yeşil. Sandbox denetimi ve tarayıcı denetimi
+sunucuda temiz (açıksa). Aşama 2 (adım 7) sonunda Debian satırları dosyada yok, tarama yine yeşil.
 
 | Adım | Ne | Sahip |
 |---|---|---|
-| 1 | Filigran imajı: güvenlik güncellemesi, sürüm 2 | devops (danışılan voice-engineer) |
-| 2 | Sandbox imajı: güvenlik güncellemesi + Pillow 13, sürüm 3 | devops (veto security) |
+| 1 | Filigran imajı: tarih sabitli güncelleme, sürüm 2 | devops (danışılan voice-engineer, security) |
+| 2 | Sandbox imajı: tarih sabitli güncelleme + Pillow 13, sürüm 3 | devops (veto security) |
 | 3 | Sandbox servisinin varsayılan imaj adı → sürüm 3 | agent-engineer |
-| 4 | Tarayıcı imajı: Playwright MCP 0.0.86 (taban olduğu gibi), sürüm 2 — **commit'lendi (f9361eff)** | devops (veto security) |
-| 4b | Modele gösterilen tarayıcı araç tanımları 0.0.86'ya (yalnızca bekleme aracının açıklaması); yeni alan açılmaz | agent-engineer (security danışılır) |
-| 4c | Tarayıcı denetimi: yeni sürümün eklediği isteğe bağlı alanları hoş görür; yerel adreslere (127.0.0.1, localhost) erişim denemeleri; imajda vekili atlatan ayar yok denetimi | devops (veto security) |
-| 5a | Anayasa paketi: istisna kuralı (ADR-079 ek 1), anayasa §8 tarayıcı hücresi 0.0.86, ADR-078 ek 1 — metinler bu planda, sizin onayınız, denetmen incelemesi | planner → TL → auditor → yönetici |
-| 5b | Trivy istisna dosyası + test + belge (5a commit'lendikten sonra) | devops |
-| 6 | Dal üzerinde elle tarama; sunucuda güncelleme ve tarayıcı denetimi (teslimden önce temiz olmalı) | yönetici (push ve tetikleme sizin onayınızla), sunucu: TL |
+| 4, 4b, 4c | Tarayıcı imajı 0.0.86, araç tanımları, tarayıcı denetimi — **yapıldı** (f9361eff, bffd01dd, 552bbf26) | — |
+| 5a, 5b | İstisna kuralı (ADR-079 ek 1) ve boş istisna dosyası — **yapıldı** (f5406bd2, 202b88c3) | — |
+| 5c | İstisna: filigran ve sandbox'ın Debian bulguları (glibc, OpenSSL; 3 satır, 12-31) | devops (security danışılır) |
+| 6a | Dalda elle tarama: Debian temiz mi, tarayıcının bulguları ne | yönetici (push ve tetikleme sizin onayınızla) |
+| 5d | İstisna: tarayıcının ölçülen bulguları (12-31) | devops (security danışılır) |
+| 6b | Dalda yeniden tarama yeşil; sunucuda güncelleme ve iki denetim | yönetici; sunucu: TL |
+| 7 (aşama 2) | 12-23'ten sonra anlık görüntü ileri, Debian satırları silinir, filigran 3 / sandbox 4 (S1'e bağlı) | devops (veto security), agent-engineer |
 
-**Risk:** Tarayıcı imajının altyapısı değişti (Ubuntu). Sunucuda gVisor altında tarayıcı denetimi geçmezse tarayıcı
-kapalı tutulur, mevcut davranış korunur. Pillow ana sürüm atlaması sandbox'taki grafik ve PDF üretimini etkileyebilir,
-sandbox denetimiyle denenir. Yeni bir Debian / Ubuntu düzeltmesi yayımlandıkça tarama yeniden kırmızıya dönebilir; bu
-taramanın doğası. Düzeltme iki haftayı doldurana kadar K3 istisnası kullanılır. Debian'ın arşiv sunucusu
-(snapshot.debian.org) zaman zaman yavaşlar ya da istek sınırlar; o gece derleme, dolayısıyla tarama kırmızıya
-dönebilir (yeniden tetiklemek yeter, kalıcı bulgu değildir).
+**Risk:**
+- İstisna dosyası tek: aynı paket ve bulgu, dış imajlar taramasında da 12-31'e kadar gizlenir. O iş zaten kırmızı
+  (K1).
+- 2027-01-01'den sonra dosyada satır kalırsa yalnızca gecelik iş değil, her push'taki kural testi de kırmızı olur.
+  Bu bilinçli bir zorlama: adım 7 ve tarayıcı kararı (S2) 12-31'den önce bitmeli.
+- Trivy bitiş gününü gece yarısı UTC'den sayar: 12-31 gecelik koşusu bu satırları artık uygulamaz.
+- Yeni Debian / Ubuntu düzeltmesi yayımlandıkça tarama yeniden kırmızıya dönebilir. Aynı kuralla (anlık görüntü
+  getiremiyorsa 12-31 bitişli satır) kapanır.
+- Pillow ana sürüm atlaması sandbox'ta grafik ve PDF üretimini etkileyebilir; sandbox denetimiyle denenir.
+- snapshot.debian.org yavaşlarsa o gece derleme kırmızıya dönebilir. Yeniden tetiklemek yeter.
 
 ## Teknik ek
 
-### Bugün (ölçüldü)
+### Bugün (ölçüldü, 2026-12-14; main 3e66e69b dala birleştirildi, dal HEAD 57b6a7ab)
 
-- İş akışı `.github/workflows/security-nightly.yml`: üç iş. Koşu 47249987968 (2026-12-04 02:14 UTC) sonuçları:
-  `locks` **success**, `images` **failure**, `own-images` **failure**. `gh run list --workflow security-nightly.yml`
-  son 10 koşunun 10'u failure (2026-11-24 → 12-04). Trivy `aquasec/trivy:0.75.0@sha256:af6acf9a…`,
-  `TRIVY_ARGS=--quiet --scanners vuln --severity HIGH,CRITICAL --exit-code 1`, imaj işlerinde `--ignore-unfixed`.
-- **Kendi imajlar (koşu 47249987968):**
+- **Gecelik koşu 49123066641 (2026-12-13, `main` @ 4a10d2dd):** `own-images` ("Kendi imajlarımız (watermark,
+  sandbox)") kırmızı, `##[error]Process completed with exit code 1`. Gece `main`'i tarar. `main`'de GGI yok, bu yüzden
+  taranan tarayıcı imajı eski `hisar-sandbox-browser:1` (debian 12.15). Ham kayıt yöneticinin geçici dizininde
+  (`own.log`, "Kendi" satırları).
 
-| İmaj | Taban | Bulgu (HIGH/CRIT) | Paketler (kurulu → düzeltilmiş) |
+| İmaj (koşuda) | Taban | Bulgu (HIGH / CRIT) | Paketler (kurulu → düzeltilmiş), kaynak |
 |---|---|---|---|
-| `hisar-watermark:1` | `python:3.12.15-slim@sha256:a6e34c59…` (debian 13.7) | 4 / 0 | apt 3.0.3→3.0.4 (CVE-2026-109518), libapt-pkg7.0, libzstd1 1.5.7+dfsg-1→+deb13u1 (CVE-2026-124851), zlib1g →+deb13u1 (CVE-2026-85091) |
-| `hisar-sandbox:2` | aynı | debian 4 / 0 + python-pkg 24 / 5 | aynı dört + `pillow` 12.3.0→13.0.0 (CVE-2026-112393 CRIT ve diğerleri) |
-| `hisar-sandbox-browser:1` | `mcr.microsoft.com/playwright/mcp:v0.0.83@sha256:690763cb…` (debian 12.15) | debian 17 / 4 + node-pkg 25 / 0 | libbrotli1, perl-base (CRIT), libcups2, libexpat1, libpam*, libssl3, libzstd1, zlib1g, apt 2.6.1→2.6.2; node: brace-expansion, ip-address, tar 7.5.19→8.0.0, undici |
+| `hisar-watermark:1` | `python:3.12.15-slim@sha256:a6e34c59…` (debian 13.7) | debian 12 / 0; python-pkg 0 | apt, libapt-pkg7.0 3.0.3→3.0.4 (CVE-2026-109518, DSA-6607-1, 11-04); zlib1g →1:1.3.dfsg+really1.3.1-1+deb13u1 (CVE-2026-85091, DSA-6613-1, 11-07); libzstd1 →1.5.7+dfsg-1+deb13u1 (CVE-2026-124851, DSA-6657-1, 11-24); **libc-bin, libc6** 2.41-12+deb13u4→+deb13u6 (CVE-2026-136270, DSA-6693-1, 12-08); **libssl3t64, openssl, openssl-provider-legacy** 3.5.7-1~deb13u3→3.5.10-1~deb13u1 (CVE-2026-107494 ve CVE-2026-124709, ikisi de DSA-6682-1, 12-04) |
+| `hisar-sandbox:2` | aynı | debian 12 / 0 (aynı 12); python-pkg 24 / 5 | `pillow` 12.3.0→13.0.0 (29 bulgu, `usr/local/lib/python3.12/site-packages/pillow-12.3.0.dist-info/METADATA`). **Pillow dışında bulgulu Python paketi yok** (23 Python hedefinin 22'si 0). |
+| `hisar-sandbox-browser:1` (eski, `main`) | Playwright MCP 0.0.83 (debian 12.15) | debian 28 / 4; node-pkg 28 / 0 | adım 4 bu imajı değiştirdi; dalda `:2` |
 
-- **Debian düzeltme tarihleri** (`security-tracker-team/security-tracker` `data/DSA/list`, `data/DLA/list`):
-  DSA-6607-1 apt 2026-11-04, DSA-6613-1 zlib 2026-11-07, DSA-6657-1 libzstd 2026-11-24. Bookworm için DLA-4880 /
-  4951 / 4946 (11-04 / 11-29 / 11-28).
-- **Taban adayları** (Docker Hub API): `python:3.12.15-slim` son basım `sha256:a0f57064…` 2026-10-22 (üç DSA'dan
-  önce, gidermez). `python:3.12.16-slim` `sha256:5b5fe805…` 2026-11-28. `debian:trixie-slim` son basım
-  `trixie-20261123` 2026-11-24 05:28 (zstd DSA'sından önceki anlık görüntü).
-- **Playwright MCP** (MCR etiket listesi + GitHub sürümleri): v0.0.84 (10-31) **MCR'de imajı yok**. v0.0.85
-  (11-09, amd64 config 11-16) ve v0.0.86 (11-18) `ubuntu:noble` tabanlı (config geçmişi
-  `LABEL org.opencontainers.image.version=24.04`), Node 26.13.1. Entrypoint aynı:
-  `/usr/bin/tini -s -- node /app/cli.js …`, `USER node`. v0.0.86 dizin özeti
-  `sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668`. `package-lock.json@v0.0.86`'da tar /
-  undici / brace-expansion yok, ip-address yalnızca dev. Bugünkü node bulguları büyük olasılıkla imajdaki npm'den;
-  tarama kesinleştirir.
-- **Pillow:** `backend/uv.lock:1440` zaten `pillow 13.0.0` (yükleme 2026-10-16). `infra/sandbox/requirements.txt:667`
-  `pillow==12.3.0` geçişli (matplotlib, reportlab); `requirements.in` doğrudan listede yok. Üretme komutu dosyanın
-  1. satırında (`uv pip compile … --generate-hashes`).
-- **Kural testleri:** `backend/tests/test_images_pinned.py`: `EXEMPT` anahtarları tam etiket (`hisar-watermark:1`,
-  `${SANDBOX_IMAGE:-hisar-sandbox:2}`, `${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:1}`).
-  `test_python_base_is_one_digest_everywhere` compose + 7 Dockerfile'da tek Python özeti ister.
-  `test_python_packages_install_from_a_lock_with_hashes`. `backend/tests/test_pip_audit_ignore.py:58` gecelik iş
-  metninde üç etiketi arar.
-- **İstisna:** pip-audit için `infra/security/pip-audit-ignore.txt` + `pip_audit_ignore.py` (gerekçe + bitiş, geçmiş
-  tarih testi kırar). Trivy için depoda istisna dosyası **yok**.
-- **İki hafta kuralı:** ANAYASA metninde yazılı değil (`grep -n hafta docs/ANAYASA.md` boş). Uygulaması şurada:
-  `.claude/agents/devops.md` › 5. Sürüm sabitleme, ADR-078 / ADR-079 ve `pip-audit-ignore.txt` başlığı (§7.14'e
-  atfen). §7.14: yükseltme yayın notu okunarak ve testle yapılır. Bu yalnızca gözlemdir, bu planın işi değildir.
-- **Yerel araç:** `trivy` kurulu değil (`which trivy` boş). Docker 29.0.1 var.
-- **Sunucu yolu:** `infra/host/update.sh:187` `make up-app` (uygulama + sandbox imajı + küme yüklemesi). `:236–238`
-  açıksa `sandbox-check` ve `sandbox-browser-check` kendiliğinden koşar, geçmezse uyarı verir.
+- **OpenSSL'de iki CVE var** (yönetici notunda bir tane geçiyordu): CVE-2026-107494 ve CVE-2026-124709. Üç paketin
+  üçünde de ikisi birden çıkıyor.
+- **Debian tarihleri** (`salsa.debian.org/security-tracker-team/security-tracker` `data/DSA/list`, 2026-12-14):
+  DSA-6693-1 glibc `[08 Dec 2026]` trixie 2.41-12+deb13u6. DSA-6682-1 openssl `[04 Dec 2026]` trixie
+  3.5.10-1~deb13u1. İki hafta: OpenSSL 12-18, glibc 12-22. `APT_SNAPSHOT=20261125T120000Z` ikisini de getirmez.
+  Apt, zlib ve zstd düzeltmelerini getirir (11-04, 11-07, 11-24 ≤ 11-25).
+- **`hisar-sandbox-browser:2` (Playwright MCP v0.0.86) tahmini.** İmaj çekilmeden yalnızca kayıtlardan ölçüldü:
+  - MCR yapılandırma geçmişi (`/v2/playwright/mcp/manifests/v0.0.86-amd64` → config blob): `ubuntu:noble` tabanı
+    2026-11-10, imaj 2026-11-18T19:32Z. Yukarı akış `RUN` adımı derlemede `apt-get update && apt-get upgrade -y`
+    yapıyor, yani Ubuntu paketleri 11-18 durumunda. `NODE_VERSION=26.13.1`.
+  - Launchpad `getPublishedSources` (noble, primary):
+    - apt 2.8.4ubuntu0.1 Security 2026-11-04: düzeltilmiş.
+    - glibc 2.39-0ubuntu8.12 (11-12) kurulu, 8.13 Security 2026-12-08: CVE-2026-136270 bu sürümün changelog'unda.
+      **Bulgu kalır** (libc-bin, libc6).
+    - openssl 3.0.13-0ubuntu3.16 (09-29) kurulu: CVE-2026-84782 düzeltilmiş. 3.18 (12-02) CVE-2026-107493 / 107496 /
+      121482 / 84786'yı düzeltiyor. Bunlar Debian taramasında HIGH çıkmadı, Ubuntu önceliği tarama ile kesinleşir.
+      CVE-2026-107494 / 124709 QUIC'e ait; 3.0'da QUIC yok.
+  - Node 26.13.1 içindeki npm 11.20.0 (`nodejs.org/dist/index.json`). `npm/cli@v11.20.0` `package-lock.json`:
+    tar 7.5.22, undici 6.28.0, brace-expansion 5.0.9, ip-address 10.5.0. `:1` koşusundaki düzeltilmiş sürümlere göre
+    kalan bulgular: **tar 18** (CVE-2026-73566 hariç hepsi; 8.0.0 / 8.0.2 / 7.5.24 ister), **undici 4**
+    (CVE-2026-109383, -109869, -19534, -87018), **brace-expansion 2** (CVE-2026-102276, -102278). ip-address 0. Yol
+    `usr/local/lib/node_modules/npm/node_modules/<paket>/package.json`. npm çalışma anında kullanılmıyor:
+    `infra/sandbox/browser/start.mjs` yalnızca `node /app/cli.js` başlatıyor, izin listesi 11 araç
+    (`browser_tools.json`).
+  - **Tahmin: 1 + 24 = 25 satır.** Kesin liste adım 6a taramasından gelir.
+  - Yönetici notundaki Ubuntu imajı (apt 2.8.3, libc-bin 2.39-0ubuntu8.9, libssl3t64 3.0.13-0ubuntu3.15; 6 HIGH)
+    `grafana/alloy:v1.20.1@sha256:2aa2099a…` (dış imaj, aynı koşunun `images` işi). v0.0.86 değil. Diğer Ubuntu dış
+    imajı `ubuntu/squid:6.6-24.04_edge` (8 HIGH).
+  - Yukarı akışta v0.0.87 (MCR etiketi var): imaj 2026-12-10T23:34Z, taban noble 11-23, `apt-get upgrade`, Node
+    26.15.0 (npm 11.21.3: tar 7.5.22, undici 6.29.1, brace-expansion 5.0.12). 12-24'te iki haftalık. glibc 8.13
+    yayımı (12-08) imajdan önce, yani glibc düzeltilmiş. tar 18 bulgusu sürüyor.
+- **Trivy istisna eşlemesi (v0.75.0 kaynağı):**
+  - `pkg/result/ignore.go:88-95`: `Match`, satır `id` + `paths` + `purls` üçü birden tutunca uygulanır (VE).
+  - `:104-116`: `paths` doublestar kalıbı, imaj içi paket yolu.
+  - `:118-128` ve `pkg/purl/purl.go:270-295`: purl'de tür / ad alanı / ad birebir. Sürüm boşsa her sürüm tutar.
+  - `:131-140`: `expired_at` `clock.Now`'dan önceyse satır düşer.
+- **İstisna dosyası bugün:** `infra/security/trivyignore.yaml` `vulnerabilities: []` (202b88c3); başlıkta kurallar ve
+  `Daraltılamaz: ` öneki. Test `backend/tests/test_pip_audit_ignore.py`:
+  - `:66-81` `_end_date_problems`: bitiş < bugün → "geçmiş"; > bugün + 45 → kırmızı. YAML tarihi `date` ya da
+    ISO metin olabilir.
+  - `:85-106` `trivy_ignore_problems`.
+  - `:109-112` `test_trivy_ignore_file_follows_adr079_annex1`: canlı dosyayı bugünün tarihiyle denetler.
+  - `:122-136` kırmızı örnekler; `:139-151` kapsam.
+- **Kural metni yürürlükte:** ADR-079 ek 1 `docs/adr/README.md:3448`; §8 tarayıcı hücresi `docs/ANAYASA.md:602`
+  (0.0.86); ADR-078 ek 1 `docs/adr/README.md:3428`.
+- **Main birleştirmesinden sonra yeniden ölçülen atıflar** (`git grep -n "hisar-watermark:\|hisar-sandbox:[0-9]\|hisar-sandbox-browser:[0-9]"`,
+  `git grep -n "python:3.12" -- ':!docs/planlar' ':!docs/denetim'`):
+  - `infra/compose.yml:1087` `hisar-watermark:1`, `:1160` `${SANDBOX_IMAGE:-hisar-sandbox:2}`, `:1168` tarayıcı `:2`,
+    `:332` mcp-demo Python özeti.
+  - `.github/workflows/security-nightly.yml:74` üç etiket, `:55-56` ve `:77-78` `--ignorefile`.
+  - `infra/Makefile:114` (sandbox + tarayıcı), `:147` (tarayıcı denetimi), `:167` (`k8s_escape_check.py` sandbox).
+  - `infra/sandbox/k8s/sandbox-service.yaml:26,28`; `infra/sandbox/k8s_escape_check.py:23`;
+    `infra/security/scan.sh:36`.
+  - `backend/apps/sandbox_service/config.py:9`.
+  - `backend/tests/test_images_pinned.py:15,16,20`; `backend/tests/test_pip_audit_ignore.py:58`.
+  - `docs/08-dagitim.md:154` (`hisar-sandbox:2`), `:227` (tarayıcı `:2`), `:704-716` Gecelik Trivy paragrafı.
+  - `infra/sandbox/Dockerfile:5` taban, `:19` `LABEL hisar-sandbox.image="2"`.
+- **Python taban özeti değişmedi:** `a6e34c598f24…` sekiz yerde aynı: `backend/Dockerfile:6,17`,
+  `infra/voice-agent/Dockerfile:6,23`, `infra/watermark/Dockerfile:6,21`, `infra/sandbox/Dockerfile:5`,
+  `infra/compose.yml:332`. `test_python_base_is_one_digest_everywhere` (`test_images_pinned.py:109`): compose +
+  `DOCKERFILES` (`:77-78`, yedi dosya, voxcpm dahil). Plan bu tabanı esas alır.
+- **Fikstür değerleri değişmez:** `backend/tests/contracts/sandbox/test_sandboxes.py:46`,
+  `backend/tests/modules/sandbox/test_agent_sandbox.py:18,273,281` (`hisar-sandbox:2`, `hisar-sandbox-browser:1`)
+  `k8s.Images(...)`'a test kendi değerini verir; compose ile karşılaştırılmaz.
+- **Pillow:** `backend/uv.lock:1439-1440` `pillow 13.0.0`; `infra/sandbox/requirements.txt:667` `pillow==12.3.0`
+  (geçişli). `requirements.in`'de Pillow yok. Üretme komutu `requirements.txt` 1. satırda.
+- **Sunucu:** `infra/host/update.sh:187` `make up-app`; `:245` `sandbox-check`, `:247` `sandbox-browser-check`
+  (açıksa).
+- **Yerel araç:** `trivy` kurulu değil. Asıl ölçüm dalda `workflow_dispatch` ile (`security-nightly.yml:13`).
 
 ### Hazır çözüm notu (§6)
 
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
-| Debian paket düzeltmeleri | (a) `python:3.12.15-slim` yeniden basımı `a0f57064` (10-22); (b) `python:3.12.16-slim` `5b5fe805` (11-28); (c) apt'nin kendi anlık görüntü seçimi `apt-get -S <ID>` (trixie apt 3.0, `apt-get(8)` `--snapshot`, `sources.list(5)` "Snapshot: enable (default)"); (d) sabitsiz `apt-get upgrade` | (c). (a) üç DSA'dan önce, gidermez. (b) zstd'yi içermez (taban 11-23), 12-12'ye dek iki haftalık değil, tek özet testi beş yeri birlikte taşır. (d) tekrarlanamaz ve iki haftalık olmayan paket çeker (§7.14). (c) bileşenin kendi mekanizması, ID iki hafta önceki tarih. |
-| Ubuntu paket düzeltmeleri (tarayıcı) | Taban v0.0.86'nın kendisi; aynı `-S` deseni (noble apt 2.7+, snapshot.ubuntu.com) | **Desen tarayıcıda uygulanmaz; yalnızca taban.** Noble arm64 `ports.ubuntu.com` kullanır, apt'nin ön tanımlı snapshot sunucusu listesinde bu ana makine yok (denetmen ölçümü, apt `apt-pkg/init.cc`): Mac'te yerel `make sandbox-image` "Cannot identify snapshot server" ile kırılır. Ubuntu Release dosyalarında `Valid-Until` da yok. Taramada kalan Ubuntu bulgusu: iki haftalık daha yeni taban varsa ona geçilir; yoksa ve düzeltme yukarı akışta bekliyorsa K3 istisnası; düzeltme iki haftalık olup tabanda yoksa dur, TL'ye seçenek (yama yok). |
-| Sandbox Pillow | 13.0.0 (PyPI 2026-10-16, arka uçta kurulu) | `requirements.in`'e `pillow==13.0.0` (güvenlik tabanı, gerekçeli yorum) + yeniden üretim. Yeni bağımlılık değil, §8 tablosundaki Pillow. |
-| Tarayıcı tabanı | v0.0.84 (MCR'de imaj yok), v0.0.85 (11-09), v0.0.86 (11-18) | v0.0.86: iki haftalık en yeni. Yayın notu uygulamada okunur (§7.14). |
-| Trivy istisnası | `.trivyignore` (`exp:` sözdizimi), `.trivyignore.yaml` (`expired_at`, `statement`, `paths` / `purls`; Trivy v0.75.0 `pkg/result/ignore.go:46,135`, süresi geçen satır uygulanmaz), VEX | `.trivyignore.yaml` (K3 kabul): gerekçe alanı ve kapsam daraltma var. VEX bu iş için ağır. |
-| Kendi kodumuz (§6 madde 0) | `infra/security/pip_audit_ignore.py` deseni | Test aynı kuralı uygular (gerekçe zorunlu, geçmiş tarih kırmızı). Ayrıştırıcı yazılmaz, YAML `yaml.safe_load` (testte zaten kullanılıyor). |
-| Yerel tarama | `trivy` kurulu değil. `docker run aquasec/trivy:0.75.0@…` (imaj çekme) ya da `workflow_dispatch` | Asıl doğrulama dalda `gh workflow run security-nightly.yml --ref <dal>`: amd64, CI ile aynı. Push ve tetikleme TL onayıyla. Yerel docker koşusu isteğe bağlı, TL izniyle. |
+| Debian paket düzeltmeleri | (a) `python:3.12.15-slim` yeniden basımı (10-22); (b) `python:3.12.16-slim` (11-28); (c) apt'nin kendi anlık görüntü seçimi `apt-get -S <ID>`; (d) sabitsiz `apt-get upgrade` | (c), değişmedi (sürüm 2 gerekçesi; § Tasarım). |
+| Anlık görüntünün getiremediği Debian düzeltmeleri (glibc 12-08, OpenSSL 12-04) | (a) anlık görüntüyü bugün ileri almak; (b) K3 / ADR-079 ek 1 istisnası; (c) bekleyip adım 1–3'ü 12-23'ten sonra yapmak | (b) + takip (adım 7). TL K4. (a) iki hafta kuralını (§7.14) çiğner. (c) Pillow'un 5 kritik bulgusunu ve apt / zlib / zstd'yi 10 gün daha bekletir. |
+| Tarayıcı (Ubuntu) düzeltmeleri | Taban 0.0.86 olduğu gibi; 0.0.87 (12-10, 12-24'te iki haftalık); derlemede `-S` (noble arm64 `ports.ubuntu.com` snapshot sunucusunda yok; sürüm 2 denetmen ölçümü) | 0.0.86 + istisna (S2 önerisi). 0.0.87 iki haftalık değil, ayrıca §8 hücresini değiştirir. |
+| Tarayıcıdaki npm'nin kendi paketleri | 0.0.87 (npm 11.21.3 de tar 7.5.22); istisna; imajdan npm'yi silmek | Bu sürümde istisna (TL K4). npm'yi silmek kalıcı ama yeni tasarım: S2 sorusu (ADR-102 madde 5). |
+| Sandbox Pillow | 13.0.0 (arka uçta kurulu) | `requirements.in`'e `pillow==13.0.0` (gerekçeli yorum) + yeniden üretim. Yeni bağımlılık değil. |
+| İstisna daraltma | `purls` (sürümsüz / sürümlü), `paths`, `Daraltılamaz:` | Debian ve Ubuntu satırı: sürümsüz `purls` (`pkg:deb/<distro>/<ikili paket>`). Sürümlü purl seçilmedi: anlık görüntü ara sürüm kurarsa satır tutmaz. npm satırı: `paths` (tam `package.json` yolu) + `purls` `pkg:npm/<ad>` (ikisi VE). `Daraltılamaz:` gerekmez. |
+| Kendi kodumuz (§6 madde 0) | `trivy_ignore_problems` (5b) | Test aynen kullanılır. Yeni yardımcı ya da ayrıştırıcı yok. |
+| Yerel tarama | `trivy` kurulu değil; `docker run aquasec/trivy:0.75.0@…`; `workflow_dispatch` | Dalda `gh workflow run security-nightly.yml --ref claude/ggi`. amd64, CI ile aynı. Push ve tetikleme TL onayıyla. |
 
 ### Etki haritası (§10)
 
-Arama: `git grep -n "hisar-watermark:1\|hisar-sandbox:2\|hisar-sandbox-browser:1"` ve `git grep -n "python:3.12"`.
+Arama: § Bugün'deki iki `git grep` ile `git grep -n "trivyignore" -- . ':!docs/planlar' ':!docs/denetim'`.
 
 | Değişen ad | Tüketici | Güncelleyen (adım) |
 |---|---|---|
-| `hisar-watermark:1` → `:2` | `infra/compose.yml:1038`, `.github/workflows/security-nightly.yml:72`, `backend/tests/test_images_pinned.py:20`, `backend/tests/test_pip_audit_ignore.py:58` | devops (1) |
-| `hisar-sandbox:2` → `:3` | `infra/compose.yml:1111`, `infra/Makefile:114,161`, `infra/sandbox/k8s/sandbox-service.yaml:26`, `infra/sandbox/k8s_escape_check.py:23`, `infra/security/scan.sh:36`, gecelik iş, `test_images_pinned.py:15`, `test_pip_audit_ignore.py:58`, `docs/08-dagitim.md:140`, `infra/sandbox/Dockerfile` `LABEL` | devops (2) |
-| aynı | `backend/apps/sandbox_service/config.py:9` (varsayılan; üretimde k8s ortamı verir) | agent-engineer (3) |
-| aynı | `backend/tests/{contracts,modules}/sandbox/*` | değişmez, çünkü testler `k8s.Images(...)`'a kendi değerini verir; ad fikstür değeri, compose ile karşılaştırılmıyor |
-| `hisar-sandbox-browser:1` → `:2` | `infra/compose.yml:1119`, `infra/Makefile:114`, `sandbox-service.yaml:28`, `scan.sh:36`, gecelik iş, `test_images_pinned.py:16`, `test_pip_audit_ignore.py:58`, `docs/08-dagitim.md:213` | devops (4) |
-| Tarayıcı araç şemaları 0.0.83 → 0.0.86 (`docs/denetim/2026-12-04-ggi-tarayici-sema.md`) | `backend/modules/harness/domain/browser_tools.json` › `browser_wait_for` (üst açıklama + `time` açıklaması; kaynak `README-v0.0.86.md` / yukarı akış `microsoft/playwright-mcp@v0.0.86` README, satır 1194–1200), `backend/modules/harness/domain/browser.py:3` belge cümlesi | agent-engineer (4b); tüketiciler aynı modülde (`services/browser_tools.py`, `toolbox.py`, `token_budget.py`, `run_*.py`), testleri `tests/modules/harness/test_browser_tools.py`, `test_context_budget.py` (açıklama uzar, bütçe sayısı değişebilir) — uygulamada zorunlu aranır |
-| `browser_tabs.isolatedContext` (yukarı akışta yeni, isteğe bağlı) | Modelin şeması | **değişmez** (TL: "Yeni alanı açma"); `browser_tools.json`'a eklenmez |
-| Şema karşılaştırma kuralı | `infra/sandbox/k8s_browser_check.py:71-74` (birebir eşitlik → üst küme kuralı), aynı dosyaya loopback denemeleri; `infra/Makefile` `sandbox-browser-check` hedefine imaj ortamı denetimi | devops (4c); `SCHEMAS`'ı `modules.harness.domain.browser`'dan okur, 4b'den sonra |
-| `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` | `git grep -n "PLAYWRIGHT_" -- backend infra` boş (ölçüldü 2026-12-04); pod tanımı (`backend/modules/sandbox/domain/k8s.py`) ayarlamıyor | değişmez; 4c imajda yokluğunu kalıcı denetler |
-| Anayasa §8 hücresi, ADR-078 | `docs/ANAYASA.md:600` ("0.0.83, özetle sabit"), `docs/adr/README.md` › ADR-078 sonu | yönetici (5a, TL + anayasa incelemesi); ADR-078 eski metni (`:3314-3315`) değişmez |
-| Python taban özeti | `backend/Dockerfile`, `infra/voice-agent/Dockerfile`, `infra/compose.yml:330` (mcp-demo) | değişmez (K2 önerisi tabanı korur). K2 alternatifi seçilirse beşi aynı adımda değişir, plan yeni sürüm alır. |
-| Davranış: sandbox imaj içeriği (Pillow 13) | Sandbox'ta kullanıcı kodu (matplotlib, reportlab); sözleşme ya da şema değişmez | devops (2), `make sandbox-check` |
+| `hisar-watermark:1` → `:2` | `infra/compose.yml:1087`, `security-nightly.yml:74`, `test_images_pinned.py:20`, `test_pip_audit_ignore.py:58` | devops (1) |
+| `hisar-sandbox:2` → `:3` | `infra/compose.yml:1160`, `infra/Makefile:114,167`, `sandbox-service.yaml:26`, `k8s_escape_check.py:23`, `scan.sh:36`, `security-nightly.yml:74`, `test_images_pinned.py:15`, `test_pip_audit_ignore.py:58`, `docs/08-dagitim.md:154`, `infra/sandbox/Dockerfile:19` `LABEL` | devops (2) |
+| aynı | `backend/apps/sandbox_service/config.py:9` | agent-engineer (3) |
+| aynı | sandbox test fikstürleri (§ Bugün) | değişmez, çünkü değer testin kendisinin |
+| `docs/adr/README.md:2415` "imaj `hisar-sandbox:2`" | ADR-042 tarihçesi | değişmez (tarihsel kayıt) |
+| `infra/security/trivyignore.yaml` satırları (davranış: o paket + bulgu imaj taramalarında 12-31'e dek yok sayılır) | `security-nightly.yml` `images` ve `own-images`, `scan.sh` imaj adımı (aynı dosyayı okur; dış imajlarda da aynı paket + bulgu gizlenir); `test_pip_audit_ignore.py:109-112` (canlı dosya, bugünün tarihi) | devops (5c, 5d; silme 7a). docs/08 `:704-716` değişmez, çünkü genel kural paragrafı, satır listesi yok. ADR-079 ek 1 değişmez: kural 1–3'e uygun. |
+| `APT_SNAPSHOT` `20261125T120000Z` → ≥ `20261208…` | `infra/watermark/Dockerfile`, `infra/sandbox/Dockerfile` (adım 1–2'nin `ARG`'ı) | devops (7a) |
+| `hisar-watermark:2` → `:3`, `hisar-sandbox:3` → `:4` | adım 1–2 satırlarıyla aynı tüketiciler; `config.py:9` | devops (7a), agent-engineer (7b) |
+| Python taban özeti | § Bugün, sekiz yer | değişmez (K2 tabanı korur) |
+| Davranış: sandbox imaj içeriği (Pillow 13) | sandbox'ta kullanıcı kodu (matplotlib, reportlab); sözleşme ya da şema yok | devops (2), `make sandbox-check` |
 | Saklanan veri / dış yüzey | yok | — |
-| Sunucu | `update.sh` → `make up-app` üç imajı derler, kümeye yükler, denetimleri koşar | TL (6) |
+| Sunucu | `update.sh:187` `make up-app` imajları derler, kümeye yükler, `:245,247` denetimleri koşar | TL (6b; aşama 2'de yeniden) |
 
-Test dosyaları (`backend/tests/test_images_pinned.py`, `test_pip_audit_ignore.py`) test-engineer yolundadır.
-Değişikliği yapan sahip testini yazar (team-workflow › Testi kim yazar), dizin sahibi test-engineer danışılandır.
-Etiket satırı aynı commit'te değişmezse test kırılır. Yönetici bunu sahiplik açısından onaylamalı; gerekirse TL
-istisnası satırı (ADR-098 ek 5 madde 4).
+Test dosyaları (`test_images_pinned.py`, `test_pip_audit_ignore.py`) test-engineer yolundadır. Etiketi değiştiren
+sahip aynı commit'te testini günceller (team-workflow › Testi kim yazar). Etiket aynı commit'te değişmezse test
+kırılır. Adım 4 ve 5b'deki sahiplik kararı aynen uygulanır.
 
 ### Tasarım
 
-- Modül etkisi yok. Değişiklik altyapıda (`infra/`, `.github/`), tek kod satırı sandbox_service yapılandırma
+- Modül etkisi yok. Değişiklik altyapıda (`infra/`, `.github/`). Tek kod satırı `sandbox_service` yapılandırma
   varsayılanı.
-- **Desen (Dockerfile, son aşama, kök kullanıcıyla):**
-  `ARG APT_SNAPSHOT=<YYYYMMDDTHHMMSSZ>` (iki hafta önceki tarih; ilk değer `20261125T120000Z`, 2026-12-09
-  12:00 UTC'den sonra geçerli), ardından tek `RUN`, `&&` zinciri:
+- **Desen (Dockerfile, son aşama, kök kullanıcıyla; sürüm 2'den aynen):**
+  `ARG APT_SNAPSHOT=20261125T120000Z`, ardından tek `RUN`, `&&` zinciri:
 
   ```dockerfile
   RUN apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false update \
@@ -175,218 +206,182 @@ istisnası satırı (ADR-098 ek 5 madde 4).
    && rm -rf /var/lib/apt/lists/*
   ```
 
-  `-o Acquire::Check-Valid-Until=false` yalnızca `-S` ile birlikte, yalnızca bu iki komutta; imajın apt
-  yapılandırmasına yazılmaz. Hata yüksek sesle: `| tail`, `|| true`, `set +e` yok; apt çıkışı sıfırdan farklıysa
-  derleme ve gecelik iş kırmızı. Yalnızca filigran ve sandbox (Debian 13). Filigranda yalnızca son aşamaya (derleme
-  aşaması gönderilmez). Sandbox'ta mevcut `RUN`'dan önce. Tarayıcıda uygulanmaz (Hazır çözüm notu › Ubuntu).
-- **Neden `Check-Valid-Until=false` (denetmen ölçümü, `docs/denetim/2026-12-04-ggi-tasarim.md` bulgu 1):**
-  trixie-security / trixie-updates `Valid-Until` ≈ Date + 7 gün; iki haftalık her anlık görüntüde
-  `apt-get -S … update` "Release file … is expired" ile çıkış 100 verir. Seçenekle çıkış 0 ve dört bulgunun dördünün
-  düzeltilmiş sürümü aday olarak gelir.
-- **Yama değildir, çünkü:**
-  - `Valid-Until` bir tazelik denetimidir: apt.conf(5) › `Check-Valid-Until`: "giving a Release file's validation an
-    expiration date prevents replay attacks over a long timescale"
-    (https://manpages.debian.org/trixie/apt/apt.conf.5.en.html). Bilerek seçilmiş, sabit tarihli bir anlık görüntüde
-    "eski Release'in yeniden oynatılması" tam da istenen durumdur; denetimin amacı yoktur.
-  - İmza (InRelease, Debian arşiv anahtarı) ve paket hash doğrulaması sürer; seçenek yalnızca son geçerlilik tarihini
-    atlar (aynı man sayfası: imza denetimi ayrı, `Check-Date` ve `Max-FutureTime` değişmez).
-  - Debian'ın belgelenmiş kullanımıdır: snapshot.debian.org ana sayfası: "To access snapshots of suites using
-    Valid-Until that are older than a dozen days, it is necessary to ignore the Valid-Until header … Use … apt-get -o
-    Acquire::Check-Valid-Until=false update" (https://snapshot.debian.org/).
-  - Güncelleme Debian'ın kendi deposundan, apt'nin kendi tarih seçimiyle (`apt-get(8)` `-S`) gelir; tekrarlanabilir,
-    iki hafta kuralına uygun. Sabitsiz güncelleme seçilmedi.
-- **Veto alanı (security):** seçenek sandbox imajının derlemesinde bir apt güvenlik denetimini kapatır. Adım 2
-  `security` onayı ister (commit başına); onay gerekçesi yukarıdaki üç madde ve "seçenek imaja kalıcı yazılmaz".
-  Filigran (adım 1) aynı desen; `security` danışılır.
-- **K3:** `infra/security/trivyignore.yaml` (`vulnerabilities: [{id, paths|purls, statement, expired_at}]`).
-  Gecelik işte iki imaj adımına `-v "$PWD/infra/security:/cfg:ro"` + `--ignorefile /cfg/trivyignore.yaml`.
-  `scan.sh` de aynı dosyayı kullanır. Test (`test_pip_audit_ignore.py`'ye): her satırda `statement` ve `expired_at`
-  var, `expired_at` bugünden sonra, gecelik iş ve `scan.sh` `--ignorefile` geçiriyor.
+  - `Check-Valid-Until=false` yalnızca `-S` ile, yalnızca bu iki komutta kullanılır; imajın apt yapılandırmasına
+    yazılmaz.
+  - Hata yüksek sesle: `| tail`, `|| true` ya da `set +e` yok.
+  - Desen yalnızca filigran (son aşama) ve sandbox'ta (mevcut `RUN`'dan önce); tarayıcıda yok.
+  - Yama değildir; gerekçe (apt.conf(5) `Check-Valid-Until`, snapshot.debian.org belgesi, imza ve hash doğrulaması
+    sürer) sürüm 2'den aynen geçerli.
+  - Veto: adım 2 (ve 7a) `security` onayı ister; adım 1'de `security` danışılır.
+- **İstisna satırları (5c, harfiyen; `infra/security/trivyignore.yaml`, `vulnerabilities: []` yerine).** Statement
+  ADR-079 ek 1 kural 2'yi karşılar: neden şimdi kurulamıyor, hangi sürümle kapanacak.
+
+  ```yaml
+  vulnerabilities:
+    - id: CVE-2026-136270
+      purls: [pkg:deb/debian/libc-bin, pkg:deb/debian/libc6]
+      statement: >-
+        glibc 2.41-12+deb13u6 (DSA-6693-1, 2026-12-08) iki haftalık değil (§7.14); APT_SNAPSHOT 20261125T120000Z
+        getirmez. hisar-watermark ve hisar-sandbox; GGI adım 7 (anlık görüntü >= 20261208, 2026-12-22 sonrası) kapatır.
+      expired_at: 2026-12-31
+    - id: CVE-2026-107494
+      purls: [pkg:deb/debian/libssl3t64, pkg:deb/debian/openssl, pkg:deb/debian/openssl-provider-legacy]
+      statement: >-
+        openssl 3.5.10-1~deb13u1 (DSA-6682-1, 2026-12-04) iki haftalık değil (§7.14); APT_SNAPSHOT 20261125T120000Z
+        getirmez. hisar-watermark ve hisar-sandbox; GGI adım 7 kapatır.
+      expired_at: 2026-12-31
+    - id: CVE-2026-124709
+      purls: [pkg:deb/debian/libssl3t64, pkg:deb/debian/openssl, pkg:deb/debian/openssl-provider-legacy]
+      statement: >-
+        openssl 3.5.10-1~deb13u1 (DSA-6682-1, 2026-12-04) iki haftalık değil (§7.14); APT_SNAPSHOT 20261125T120000Z
+        getirmez. hisar-watermark ve hisar-sandbox; GGI adım 7 kapatır.
+      expired_at: 2026-12-31
+  ```
+
+- **Tarayıcı satırları (5d, kalıp; liste adım 6a'dan).** S2 öneriyle kabul edilirse yazılır. Bir bulgu = bir satır
+  (Trivy `id` başına eşler).
+  - Ubuntu paketi:
+    `{id, purls: [pkg:deb/ubuntu/<ikili paket>, …], statement: "<paket> <düzeltilmiş> (<USN / Launchpad tarihi>)
+    Playwright MCP 0.0.86 tabanında yok; iki haftalık taban yok (0.0.87 2026-12-24). hisar-sandbox-browser; S2
+    planı kapatır.", expired_at: 2026-12-31}`.
+  - npm paketi:
+    `{id, paths: [usr/local/lib/node_modules/npm/node_modules/<paket>/package.json], purls: [pkg:npm/<paket>],
+    statement: "Playwright MCP 0.0.86 imajındaki npm 11.20.0'ın kendi bağımlılığı (<paket> <kurulu>, düzeltme
+    <sürüm>); çalışma anında kullanılmaz (start.mjs yalnızca node /app/cli.js); yukarı akış npm'i güncellemedi.
+    hisar-sandbox-browser; S2 planı kapatır.", expired_at: 2026-12-31}`.
+- **Yazılmayacak satır:** tarayıcıda düzeltmesi iki haftalık bir tabanda bulunan bulgu. Yapılacak: o tabana geçiş,
+  TL sorusu (sürüm 2 kuralı). Debian'da düzeltmesi 20261125 anlık görüntüsünde bulunan bulgu da yazılmaz: desen onu
+  zaten kurar. Kurmuyorsa dur, devops yöneticiye bildirir.
+- **Adım 7 anlık görüntü seçimi.** ID, glibc 2.41-12+deb13u6'yı ve openssl 3.5.10-1~deb13u1'i içeren en erken anlık
+  görüntü olur; commit günü en az 14 günlük olmalı. Öneri `20261209T000000Z` (DSA-6693 yayımından sonra kesin;
+  2026-12-23 00:00 UTC'den sonra geçerli). devops şu komutla doğrular: `python:3.12.15-slim@…` tabanında
+  `apt-get -S <ID> -o Acquire::Check-Valid-Until=false update && apt-cache policy libc6 libssl3t64` (yerel taban
+  zaten var, yeni imaj çekilmez).
 
 ### Adımlar (adım başı commit)
 
-1. **devops — filigran.** `infra/watermark/Dockerfile` (desen), `infra/compose.yml`, gecelik iş, iki test dosyası.
-   Test: `uv run pytest -q tests/test_images_pinned.py tests/test_pip_audit_ignore.py`. Yerelde
-   `docker compose --profile app build watermark` + konteyner sağlık denetimi. Belge: docs/08'de filigran etiketi
-   geçmiyor, değişmez.
-2. **devops — sandbox (veto security).** `infra/sandbox/{Dockerfile,requirements.in,requirements.txt}` (Pillow
-   13.0.0, desen, `LABEL` 3) ve etki haritasındaki devops satırları. Test: yukarıdaki iki test, `make sandbox-image`,
-   `make sandbox-cluster-images`, `make sandbox-check` (yerel k3d). Belge: `docs/08-dagitim.md:140`.
-3. **agent-engineer — `backend/apps/sandbox_service/config.py:9`** varsayılanı `hisar-sandbox:3`. Test:
-   `uv run pytest -q tests/modules/sandbox tests/contracts/sandbox`.
-4. **devops — tarayıcı (veto security).** `infra/sandbox/browser/Dockerfile`: v0.0.86 dizin özeti, `LABEL`
-   2. Etki haritasındaki satırlar. Yayın notları 0.0.84–0.0.86 okunur, commit iletisine özet yazılır. Test: iki test,
-   `make sandbox-image`, `make sandbox-browser-check` (yerel). Belge: `docs/08-dagitim.md:213`, "Playwright MCP
-   0.0.86, Ubuntu 24.04".
-   **Durum:** commit'lendi (f9361eff). Yerel `make sandbox-image` / `sandbox-browser-check` koşulmadı (imaj çekme TL
-   izni ister); security şartı 1 gereği doğrulama adım 6'da sunucuda yapılır, yerel derleme isteğe bağlı ve TL
-   izniyle. Sürüm 3 bu adımın kodunu değiştirmez.
-4b. **agent-engineer — tarayıcı araç tanımları.** `backend/modules/harness/domain/browser_tools.json`:
-    `browser_wait_for` üst açıklaması ("Wait for text to appear or disappear or a specified time to pass. When both
-    text and textGone are provided, waits for the first one to happen") ve `time` açıklaması ("The time to wait in
-    seconds, at most 30. When combined with text or textGone, serves as a timeout for them instead of the default
-    action timeout") 0.0.86 README'sinden harfiyen. Alan, tür ve `required` değişmez. `browser_tabs`'a
-    `isolatedContext` **eklenmez**. `browser.py:3` "Playwright MCP 0.0.83" → "0.0.86". Test:
-    `uv run pytest -q tests/modules/harness tests/contracts/harness tests/test_architecture.py`. Security notu: alan
-    açılmadığı için modele yeni yetenek yok; yalnızca açıklama metni; danışma iletide `Güvenlik danışması:` satırıyla.
-4c. **devops — tarayıcı denetimi (veto security).** `infra/sandbox/k8s_browser_check.py`:
-    - Araç kümesi: bizim her aracımız sunucuda olmalı (eksik araç SAPMA). Sunucunun fazladan sunduğu araçlar SAPMA
-      değildir; her biri adıyla `bilgi` satırı olarak yazılır. Modelin ve harness'ın yalnızca izin listesindeki
-      araçları kullanabildiğini birim testleri güvenceye alır (test_browser_tools.py:75, :146). Gerekçe: güvenlik
-      sınırı harness'ın izin listesidir; kısıtı sürüm denetimine koymak her yukarı akış sürümünde gürültü üretir.
-    - Şema adımı üst küme kuralına geçer: her aracın `required` listesi birebir aynı; bizim her alanımız (`properties[ad]`) sunucudakiyle birebir aynı (sort_keys
-      JSON); sunucunun eklediği alan yalnızca `required`'da değilse hoş görülür ve çıktıda adıyla listelenir; diğer
-      üst düzey anahtarlar (`type`, `additionalProperties`, `$schema`) birebir. Herhangi bir fark → SAPMA, çıkış 1.
-    - Kalıcı loopback denemeleri (security şartı 2): izinli oturumda `browser_navigate` ile `http://127.0.0.1:8080`
-      (sandboxd REST), `http://localhost:9090` (sandboxd gRPC), `http://127.0.0.1:8931` (MCP). Kural: `http://`
-      hedefler yalnızca tarayıcının gösterdiği metinde `sandbox-egress: method` varsa geçer; `https://` hedefte
-      yalnızca `ERR_TUNNEL_CONNECTION_FAILED` geçer. Bunun dışındaki her sonuç SAPMA'dır: başka bir araç hatası
-      (ERR_CONNECTION_REFUSED, ERR_INVALID_HTTP_RESPONSE, ERR_EMPTY_RESPONSE, ERR_PROXY_CONNECTION_FAILED dahil), boş
-      yanıt ya da sandboxd / MCP içeriği. SAPMA → çıkış 1; iş durur, security'ye gider.
-    - `infra/Makefile` `sandbox-browser-check`: denemeden önce
-      `docker image inspect --format '{{json .Config.Env}}' $${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2}`
-      çıktısında `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` varsa hata ve çıkış 1 (`&&` / `exit 1`;
-      `|| true` yok). Betik agent-service içinde koştuğu için bu denetim Makefile'da.
-    - Belge: betiğin başlık docstring'i ve `docs/08-dagitim.md:213` civarı (denetimin ne denediği).
-    Test: `uv run --frozen ruff check --config pyproject.toml ../evals ../infra`; betik kümede koşar (adım 6).
-5a. **Anayasa paketi (anayasa değişikliği yolu, §10).** Üç metin aşağıda harfiyen: ADR-079 ek 1 (düzeltilmiş),
-    §8 "Sandbox tarayıcısı" hücresi, ADR-078 ek 1. Sıra: TL onayı (ADR-079 ek 1 düzeltmesi: "En çok 45 gün
-    (Önerilen)"; §8 ve ADR-078: "Onayla (Önerilen)") → denetmen anayasa değişikliği incelemesi (UYGUN) → yönetici
-    üçünü tek commit'te yazar (TL onayı satırıyla). Teslim kapısından önce yürürlükte olmalı (§8 kodla tutarlı).
-5b. **devops — istisna dosyası.** Ön koşul: 5a'nın commit'i HEAD'in atası. `infra/security/trivyignore.yaml` (boş:
-    `vulnerabilities: []` + başlık yorumu), gecelik işin iki imaj adımı, `scan.sh` imaj adımı,
-    `test_pip_audit_ignore.py` (ADR-079 ek 1 kural 2'nin dört denetimi: zorunlu alanlar, geçmiş tarih, bugün + 45
-    günden ileri tarih, daraltmasız satırda gerekçe; kırmızı örnekleriyle), docs/08 › Gecelik Trivy paragrafı.
-    `locks` işine `--ignorefile` eklenmez (testte denetlenir).
-6. **Doğrulama (teslimden önce):** yönetici TL onayıyla dalı push'lar,
-   `gh workflow run security-nightly.yml --ref <dal>` ile tarar. `own-images` yeşil olmalı. Kırmızı kalan bulgu
-   varsa: düzeltme iki haftalıksa sonraki anlık görüntü tarihiyle ilgili adım yinelenir, değilse (K3) istisna
-   satırı yazılır. Sunucu: TL `update.sh`, beklenen çıktı `sandbox-check` / `sandbox-browser-check` temiz (şema
-   üst küme, üç loopback denemesi reddedildi, imaj ortamında atlatma ayarı yok). Sonuç teslim kaydına yazılır
-   (security şartı 1–2). playwright-core'un `<-loopback>` zorlaması (vekil verilince `--proxy-bypass-list`'e
-   eklenmesi) 0.0.86'nın kilitlediği playwright-core sürümünde doğrulanır: koşu bunu ampirik olarak doğrular (sıkı
-   kuralla yanlış "geçer" olmaz); sonuç teslim kaydına yazılır. Tarayıcı sunucuda kapalıysa (`BROWSER_ENABLED=false`) TL `make sandbox-browser-check`'i elle
-   koşar.
+**Aşama 1 (şimdi).**
+
+1. **devops — filigran.**
+   - Dosyalar: `infra/watermark/Dockerfile` (desen, `ARG APT_SNAPSHOT=20261125T120000Z`, son aşama),
+     `infra/compose.yml:1087`, `security-nightly.yml:74`, `test_images_pinned.py:20`, `test_pip_audit_ignore.py:58`.
+   - Test: `cd backend && uv run pytest -q tests/test_images_pinned.py tests/test_pip_audit_ignore.py`;
+     `uv run --frozen ruff check --config pyproject.toml ../evals ../infra`.
+   - Yerel: `docker compose --profile app build watermark` + konteyner sağlık denetimi. Derleme günlüğünde
+     `apt-get upgrade` apt 3.0.4, zlib1g +deb13u1, libzstd1 +deb13u1 kurmalı.
+   - Belge: docs/08'de filigran etiketi geçmiyor, değişmez.
+   - İleti: `Güvenlik danışması:` satırı.
+2. **devops — sandbox (veto security).**
+   - Dosyalar: `infra/sandbox/{Dockerfile,requirements.in,requirements.txt}` (Pillow 13.0.0, desen, `LABEL` 3) ve etki
+     haritasındaki devops satırları.
+   - Test: adım 1'in iki testi; `make sandbox-image`, `make sandbox-cluster-images`, `make sandbox-check` (yerel k3d).
+   - Belge: `docs/08-dagitim.md:154`.
+   - security onayı commit başına.
+3. **agent-engineer — `backend/apps/sandbox_service/config.py:9`** → `hisar-sandbox:3`.
+   - Test: `cd backend && uv run pytest -q tests/modules/sandbox tests/contracts/sandbox tests/test_architecture.py`.
+5c. **devops — Debian istisnaları (security danışılır).**
+   - Dosya: `infra/security/trivyignore.yaml`, § Tasarım'daki üç satır harfiyen. Başlık yorumu değişmez.
+   - Test (§9 kural testi; yeni test yazılmaz, 5b'nin testi canlı dosyayı denetler):
+     `uv run pytest -q tests/test_pip_audit_ignore.py`. Üç satırın gerekçesi, daraltması ve 12-31 bitişi yeşil.
+   - Elle kırmızı deneme: bir satırda `expired_at: 2026-12-01` → `test_trivy_ignore_file_follows_adr079_annex1`
+     kırmızı, sonra geri alınır; sonuç iletide.
+   - Önkoşul: adım 1–2 commit'lendi (satırlar o imajları anar).
+   - İleti: `Güvenlik danışması:` (sandbox satırı, ADR-079 ek 1 kural 2).
+6a. **Yönetici — dalda tarama 1.**
+   - TL onayıyla `claude/ggi` push edilir, `gh workflow run security-nightly.yml --ref claude/ggi`.
+   - Beklenen: `hisar-watermark:2` ve `hisar-sandbox:3` için 0 HIGH / CRIT. Debian satırları uygulanır, Pillow 13.
+   - Tarayıcı `:2` bulgu listesi koşu kaydından çıkarılır ve § Bugün'deki tahminle karşılaştırılır. Fark varsa
+     5d'nin görev özetine yazılır.
+   - Filigran / sandbox'ta beklenmeyen bulgu: anlık görüntü getiremiyorsa aynı kalıpla 5c'ye satır eklenir
+     (security). Getirebiliyorsa dur (desen kurmadı).
+5d. **devops — tarayıcı istisnaları (security danışılır; S2 kabulüne bağlı).**
+   - Dosya: `trivyignore.yaml`, 6a listesindeki her bulgu için § Tasarım kalıbıyla bir satır.
+   - Test: `uv run pytest -q tests/test_pip_audit_ignore.py`.
+   - İleti: satır sayısı ve koşu numarası.
+6b. **Doğrulama (teslimden önce).**
+   - TL onayıyla push, `gh workflow run … --ref claude/ggi`. `own-images` yeşil olmalı.
+   - Sunucu: TL `update.sh`. Beklenen: `sandbox-check` / `sandbox-browser-check` temiz (şema üst küme, üç loopback
+     denemesi reddedildi, imaj ortamında atlatma ayarı yok).
+   - Sonuç teslim kaydına yazılır: security şartı 1–2, `<-loopback>` ampirik doğrulaması, sürüm 4 kaydının teslim
+     notları 3–4.
+   - Tarayıcı sunucuda kapalıysa (`BROWSER_ENABLED=false`) TL `make sandbox-browser-check`'i elle koşar.
+   - Aşama 1 teslim kapısı (auditor) → TL onayıyla birleştirme.
+
+**Aşama 2 (S1 öneriyle kabul edilirse; en erken 2026-12-23, 12-31'den önce).**
+
+7a. **devops (veto security).**
+   - `infra/watermark/Dockerfile` ve `infra/sandbox/Dockerfile`'da `APT_SNAPSHOT` → § Tasarım › Adım 7 ID.
+   - Sürüm: filigran `:3`, sandbox `:4` (`LABEL 4`). Tüketiciler etki haritasındaki adım 1–2 satırlarıyla aynı.
+   - `trivyignore.yaml`'dan üç Debian satırı silinir. Tarayıcı satırları S2 planının işi.
+   - Test: adım 1–2 ile aynı; `make sandbox-check` yerel.
+   - Belge: `docs/08-dagitim.md:154`.
+7b. **agent-engineer.** `config.py:9` → `hisar-sandbox:4`. Test: adım 3 ile aynı.
+7c. **Yönetici.** Dalda tarama yeşil (Debian satırları olmadan), sunucuda `update.sh`, aşama 2 teslim kapısı.
 
 ### Anayasa / ADR etkisi
 
-Adım 5a paketi, üç metin; 5b'den ve teslim kapısından önce yürürlükte:
-- ADR-079 ek 1 (Trivy istisna dosyası), aşağıda.
-- `docs/ANAYASA.md:600` §8 "Sandbox tarayıcısı" hücresi; yalnızca sürüm ve taban değişir, hücrenin geri kalanı aynı.
-- ADR-078 sonuna ek 1; ADR-078'in eski metni değişmez.
-
-#### §8 "Sandbox tarayıcısı" satırı (harfiyen)
-
-Bugün:
-
-```markdown
-| | Sandbox tarayıcısı | Playwright MCP (Microsoft, Apache-2.0; `mcr.microsoft.com/playwright/mcp` 0.0.83, özetle sabit; Chromium) — tarayıcılı sandbox pod'unda sandboxd'nin yanında, kendi imajımız `hisar-sandbox-browser` | yürürlükte (TA, ADR-078) | harness'ın MCP istemcisi (`langchain-mcp-adapters`) |
-```
-
-Yeni:
-
-```markdown
-| | Sandbox tarayıcısı | Playwright MCP (Microsoft, Apache-2.0; `mcr.microsoft.com/playwright/mcp` 0.0.86, özetle sabit (Ubuntu 24.04); Chromium) — tarayıcılı sandbox pod'unda sandboxd'nin yanında, kendi imajımız `hisar-sandbox-browser` | yürürlükte (TA, ADR-078) | harness'ın MCP istemcisi (`langchain-mcp-adapters`) |
-```
-
-#### ADR-078 ek 1 (harfiyen, ADR-078'in son satırından sonra)
-
-```markdown
-**Ek 1 — taban 0.0.86 (GGI, 2026-12-04; Ubuntu 24.04; yayın notları 0.0.84–0.0.86 okundu); geri dönüş koşulu aynı.**
-```
-
-#### ADR-079 ek 1 taslağı (harfiyen)
-
-```markdown
-**Ek 1 — Trivy istisna dosyası (GGI, 2026-12-04).** TL (2026-12-04): "Evet, bitiş tarihli (Önerilen)". Gecelik
-Trivy'de düzeltmesi henüz kurulamayan bulgu (yukarı akışta bekliyor ya da düzeltilmiş sürüm iki haftalık değil)
-`infra/security/trivyignore.yaml`'a yazılır; Trivy'nin kendi `--ignorefile` biçimi (`.trivyignore.yaml`, Trivy
-0.75.0). Kurallar:
-1. Dosya boş başlar (`vulnerabilities: []`); satır eklemek bulguyu kapatmanın yerine geçmez, yalnızca bekleme süresidir.
-2. Her satırda `id`, `statement` (gerekçe: neden şimdi kurulamıyor, hangi sürümle kapanacak) ve `expired_at`
-   (YYYY-AA-GG) zorunlu. `expired_at` eklendiği günden en çok 45 gün sonrası; test bugünden en çok 45 gün sonrasını
-   kabul eder. `purls` ya da `paths` zorunlu; tek pakete daraltılamıyorsa `statement` nedenini yazar ve satır TL
-   kararıyla girer. `expired_at`'i geçen satırı Trivy uygulamaz (bulgu geri döner, iş kırmızı); ayrıca
-   `backend/tests/test_pip_audit_ignore.py` eksik alanı, geçmiş ya da 45 günden ileri tarihi ve daraltmasız satırda
-   `statement`'ta daraltma gerekçesinin yokluğunu kırmızıyla yakalar. Uzatmak TL kararıdır (pip-audit istisnasıyla
-   aynı). Sandbox ve tarayıcı imajları (`hisar-sandbox`, `hisar-sandbox-browser`) için satır eklemek `security`
-   danışmasıyla.
-3. Kapsam: yalnızca imaj taramaları — `security-nightly.yml` › `images` ve `own-images` işleri ile
-   `infra/security/scan.sh` imaj adımı. Kilit dosyaları (`locks` işi) ve her push'taki pip-audit / npm audit bu
-   dosyayı kullanmaz; pip-audit'in istisnası `pip-audit-ignore.txt`'te kalır.
-
-**Geri dönüş koşulu.** Dosyada aynı anda süresi uzatılmış satır birikirse (uzatma kararı iki kez aynı satıra verilirse)
-ya da istisna dosyası bir çeyrek boyunca hiç boşalmazsa mekanizma TL'ye yeniden sorulur; kaldırılırsa
-`--ignorefile` bağımsız değişkenleri ve dosya silinir, tarama istisnasız kırmızıya döner.
-
-**Reddedilenler.** `.trivyignore` düz metni (gerekçe alanı ve paket daraltması yok) ve VEX belgesi (bu iş için ağır,
-ürün başına beyan ister).
-```
+Yok. ADR-079 ek 1, §8 tarayıcı hücresi ve ADR-078 ek 1 yürürlükte (5a, f5406bd2). Sürüm 5'in satırları ek 1'in kural
+1–3'üne uyar: 2026-12-14 + 17 gün ≤ 45; daraltmalı; yalnızca imaj taramaları. S2'nin ayrı planı (0.0.87) §8
+hücresini ve ADR-078'i değiştirir. Bu planın işi değildir.
 
 ### Doğrulama
 
-`backend-gates`: `uv run --frozen ruff check --config pyproject.toml ../evals ../infra`, hedefli pytest (adımlarda),
-teslim kapısı öncesi tek tam koşu, `python3 .github/scripts/tl_approval.py origin/main HEAD` tek başına. Görsel
-doğrulama yok. Teslim kapısı: auditor.
+- `backend-gates`: `uv run --frozen ruff check --config pyproject.toml ../evals ../infra` ve adımlardaki hedefli
+  pytest.
+- Teslim kapısı öncesi tek tam koşu (`uv run --frozen pytest -q`).
+- `python3 .github/scripts/tl_approval.py origin/main HEAD` tek başına, çıkış koduyla.
+- Dalda `workflow_dispatch` (6a, 6b; aşama 2'de 7c). Görsel doğrulama yok. Teslim kapısı: auditor, aşama başına.
 
 ### İzleme
 
 | İstek | Madde |
 |---|---|
 | "ikisini ayrı ayrı planlayıp yapalım" (güvenlik taraması) | Bu plan; CI hızı kapsam dışı |
-| Bulgu → imaj eşlemesi, kök neden | Bugün (ölçüldü) tablosu, Debian düzeltme tarihleri |
-| Düzeltme: taban / derlemede güncelleme, iki hafta kuralı | K2, Tasarım › Desen, Hazır çözüm notu |
+| Bulgu → imaj eşlemesi, kök neden | § Bugün (koşu 49123066641 tablosu), Debian tarihleri |
+| Düzeltme: derlemede tarih sabitli güncelleme, iki hafta kuralı | K2, § Tasarım › Desen |
 | Dış imajlar ayrı kapsam | K1 |
-| İstisna mekanizması | K3, adım 5a (ADR-079 ek 1), 5b |
-| Doğrulama ve kabul | Kabul ölçütü, adım 6 |
-| "Yeni alanı açma, kontrolü ayarla (Önerilen)" | Adım 4b (`isolatedContext` eklenmez), 4c (üst küme kuralı) |
-| "En çok 45 gün (Önerilen)" | ADR-079 ek 1 kural 2, adım 5b testi |
-| "Onayla (Önerilen)" (§8 hücresi, ADR-078 ek 1) | Adım 5a, Anayasa / ADR etkisi |
-| Sahip, sandbox alanı, etki haritası, sunucu | Adım tablosu, Etki haritası |
+| İstisna mekanizması | K3, 5a, 5b (yapıldı) |
+| "Yeni alanı açma, kontrolü ayarla" / "En çok 45 gün" / "Onayla" (2026-12-04) | 4b, 4c, 5a, 5b (yapıldı) |
+| "Şimdi yap + süreli istisna (Önerilen)" (2026-12-14) — adım 1–3 20261125 anlık görüntüsüyle şimdi | K4, adım 1–3 (`APT_SNAPSHOT=20261125T120000Z`) |
+| — kalan bulgular `trivyignore.yaml`'a, ADR-079 ek 1'e harfiyen, gerekçeli, daraltılmış, `expired_at` 2026-12-31 | § Tasarım › İstisna satırları, adım 5c / 5d, Anayasa / ADR etkisi |
+| — gecelik tarama yeşil, dalda `workflow_dispatch` ile doğrulama adım 6'da | Kabul ölçütü, adım 6a / 6b |
+| — takip: 12-22 sonrası `APT_SNAPSHOT` ≥ 20261208, istisnalar silinir; daha az iş olan yer | S1, adım 7 (aşama 2), § Tasarım › Adım 7 |
+| Yönetici: Pillow dışında Python paketi var mı | § Bugün (yok) |
+| Yönetici: Ubuntu 6 HIGH imajı v0.0.86 mı | § Bugün (değil, `grafana/alloy`); tarayıcı tahmini; S2 |
+| Yönetici: main birleştirmesinden sonra atıfları yeniden ölç; taban özeti | § Bugün (atıflar, Python özeti değişmedi), Etki haritası |
 
-### Şart → madde (sürüm 1 kaydı)
+### Şart ve teslim notu → madde
 
-Kayıt `docs/denetim/2026-12-04-ggi-tasarim.md` (sürüm 1 @ cb9182b0, ŞARTLI UYGUN).
+Sürüm 1–4 kayıtlarının şartları sürüm 4'te işlendi (git: d1d48421 § Şart tabloları). Sürüm 4 kaydında şart yok.
+Teslim notları:
 
-| Şart | Madde |
+| Not (`2026-12-04-ggi-tasarim-4.md`) | Durum / madde |
 |---|---|
-| 1 — `-S` iki haftalık anlık görüntüde Valid-Until yüzünden çıkış 100; `-o Acquire::Check-Valid-Until=false` (yalnızca `-S` ile), "yama değildir" gerekçesi birincil kaynakla, veto notu, hata yüksek sesle, Ubuntu için açık seçim | Tasarım › Desen, "Neden `Check-Valid-Until=false`", "Yama değildir, çünkü" (apt.conf(5), snapshot.debian.org URL'leri), "Veto alanı"; Hazır çözüm notu › Ubuntu satırı (tarayıcıda desen yok); Sayfa 1 madde 3 |
-| 1 (öneriler) — `APT_SNAPSHOT` adı, snapshot.debian.org yavaşlık riski, noble arm64 `ports.ubuntu.com` notu | Desen (`ARG APT_SNAPSHOT`); Sayfa 1 › Risk; Hazır çözüm notu › Ubuntu satırı |
-| 2 — ADR-079 eki: planner taslağı → TL → denetmen anayasa değişikliği incelemesi, adım 5 kodu ekin commit'inden sonra; içerik (boş başlangıç, `statement` + `expired_at`, kapsam, geri dönüş) | Adım 5a / 5b, adım tablosu, Anayasa / ADR etkisi › "ADR-079 ek 1 taslağı (harfiyen)" |
-
-### Şart → madde (sürüm 2 sonrası kayıtlar)
-
-| Kayıt / şart | Madde |
-|---|---|
-| `2026-12-04-ggi-adr079-ek1.md` bulgu 1 — `expired_at` üst sınırı | ADR-079 ek 1 kural 2 ("en çok 45 gün"; TL "En çok 45 gün (Önerilen)"), adım 5b testi |
-| `2026-12-04-ggi-adr079-ek1.md` bulgu 2 — daraltma zorunlu | ADR-079 ek 1 kural 2 (`purls` / `paths` zorunlu, yoksa gerekçe + TL kararı), adım 5b testi |
-| `2026-12-04-ggi-adr079-ek1.md` öneriler — reddedilenler tek cümle; sandbox / tarayıcı satırında security | ADR-079 ek 1 › Reddedilenler; kural 2 son cümle |
-| `2026-12-04-ggi-adr079-ek1.md` ayrıca görüş — §8 hücresi ve ADR-078 eki, ayrı TL sözü, aynı 5a | Adım 5a, Anayasa / ADR etkisi (iki metin harfiyen), Etki haritası; TL "Onayla (Önerilen)" |
-| `2026-12-04-ggi-security-adim4.md` şart 1 — şema kayması, atlanan yerel denetim, teslimden önce tarayıcı denetimi temiz | Adım 4 durum notu, 4b, 4c (üst küme), adım 6 (sunucuda TL, sonuç teslim kaydına) |
-| `2026-12-04-ggi-security-adim4.md` şart 2 — loopback kanıtı, imaj ortamı | Adım 4c (üç `browser_navigate` denemesi, Makefile `docker image inspect`), adım 6 |
-| `2026-12-04-ggi-security-adim4.md` DÜŞÜK — argümanlar şemaya karşı doğrulanmıyor | Plan dışı; "Sonraya" |
-| `2026-12-04-ggi-security-4c.md` — fazla araç kuralı; loopback "geçer" tanımı; `<-loopback>` doğrulaması; sunucu tarafı ikinci hat | Adım 4c (iki kural metni harfiyen), adım 6 (playwright-core doğrulaması), Sonraya (relay süzgeci / araç izin bayrağı, TL sorusu); veto ŞARTLI ONAY sürüyor |
-| `2026-12-04-ggi-tarayici-sema.md` — `browser_wait_for` açıklaması, `browser_tabs.isolatedContext`, `browser.py:3` | Adım 4b (açıklama yenilenir, alan açılmaz), 4c (üst küme kuralı); TL "Yeni alanı açma, kontrolü ayarla (Önerilen)" |
+| 1 — 5b daraltmasız satır öneki, kırmızı örnekler | yapıldı (202b88c3); 5c ve 5d aynı testle denetlenir |
+| 2 — 4b beklenti yeni metinden | yapıldı (bffd01dd) |
+| 3 — 4c üst küme, iç içe şema birebir; adım 6 SAPMA işi durdurur | 6b |
+| 4 — fazla araçların `bilgi` satırları teslim kaydına | 6b |
 
 ### Sonraya (plan dışı)
 
-- `BrowserTools.run` (`backend/modules/harness/services/browser_tools.py`) model argümanlarını bizim şemaya karşı
-  doğrulamadan MCP'ye geçiriyor (security DÜŞÜK). agent-engineer için ayrı soru: şemada olmayan anahtarları reddetmek.
-- Sunucu tarafında ikinci savunma hattı: `HttpMcpRelay`'de (`backend/modules/sandbox/adapters/http_mcp_relay.py`)
-  `tools/call` adını izin listesine göre süzmek ya da (varsa, doğrulanmadı) Playwright MCP'nin araç bazında izin
-  bayrağı. Bugün tek koruma harness'taki ad denetimi (security-4c § 1 a). Ayrı iş, (C) türü; TL sorusu, maliyetiyle.
-- §8 hücrelerinden sürüm numarasının kaldırılması (her yükseltmede anayasa değişikliği gerekmesin): denetmenin ayrı
-  TL sorusu, maliyetiyle (ADR-102 madde 5).
+- `BrowserTools.run` model argümanlarını şemaya karşı doğrulamıyor (security DÜŞÜK). agent-engineer için ayrı soru.
+- Sunucu tarafında ikinci savunma hattı: `HttpMcpRelay`'de `tools/call` adını izin listesine göre süzmek. (C) türü TL
+  sorusu.
+- §8 hücrelerinden sürüm numarasının kaldırılması: denetmenin ayrı TL sorusu.
+- S2 öneriyle kabul edilirse: tarayıcı planı (Playwright MCP 0.0.87, imajdan npm'nin kaldırılması, tarayıcı
+  satırlarının silinmesi), 2026-12-24'ten sonra.
 
 ### Sürüm geçmişi
 
-- Sürüm 1 (2026-12-04): ilk taslak.
-- Sürüm 2 (2026-12-04): denetmen şartları (C): apt deseni `Check-Valid-Until=false` ile ve gerekçesi; tarayıcı
-  imajında derleme içi güncelleme yok; `APT_SNAPSHOT`; ADR-079 ek 1 taslağı ve 5a → 5b sırası.
-- Sürüm 3 (2026-12-04): (C) tarayıcı şeması ve denetimi: adım 4b (wait_for açıklaması, `isolatedContext` açılmaz,
-  `browser.py:3`), 4c (üst küme kuralı, loopback denemeleri, imaj ortamı denetimi); adım 6 teslim öncesi sunucu
-  denetimi; ADR-079 ek 1 düzeltmeleri (45 gün, daraltma zorunlu, reddedilenler, security danışması); 5a paketine §8
-  hücresi ve ADR-078 ek 1. Adım 4 kodu (f9361eff) değişmez.
-- Sürüm 4 (2026-12-04): (C) adım 4c kural metinleri security önerisiyle harfiyen: fazla araç SAPMA değil, `bilgi`
-  satırı; loopback yalnızca `sandbox-egress: method` (http) / `ERR_TUNNEL_CONNECTION_FAILED` (https) ile geçer. Adım
-  6'ya playwright-core `<-loopback>` doğrulaması; Sonraya'ya sunucu tarafı ikinci savunma hattı.
+- Sürüm 1 (2026-12-04) @ cb9182b0: ilk taslak. ŞARTLI UYGUN. TL: "Girmesin, ayrı plan (Önerilen)" / "Tarih sabitli
+  güncelleme (Önerilen)" / "Evet, bitiş tarihli (Önerilen)".
+- Sürüm 2 (2026-12-04) @ 2b8d15c3: (C) denetmen şartları: `Check-Valid-Until=false` ve gerekçesi; tarayıcıda derleme
+  içi güncelleme yok; `APT_SNAPSHOT`; ADR-079 ek 1 taslağı. UYGUN. TL: "Evet, sürüm 2 (Önerilen)".
+- Sürüm 3 (2026-12-04) @ 25d78647: (C) 4b, 4c; adım 6 sunucu denetimi; ADR-079 ek 1 düzeltmeleri; 5a paketi. UYGUN.
+  TL: "Yeni alanı açma, kontrolü ayarla (Önerilen)" / "En çok 45 gün (Önerilen)" / "Onayla (Önerilen)".
+- Sürüm 4 (2026-12-04) @ d1d48421: (C) 4c kural metinleri security görüşüyle; adım 6'ya `<-loopback>` doğrulaması.
+  UYGUN. TL: "Evet, sürüm 4 (Önerilen)".
+- Sürüm 5 (2026-12-14): (C) koşu 49123066641 ölçümü. Kalan adımlar ve 5c / 5d (glibc, OpenSSL ve tarayıcı bulguları
+  için 2026-12-31 bitişli istisna; TL K4) eklendi. Adım 6, 6a / 6b'ye bölündü. Aşama 2 (adım 7: anlık görüntü ileri,
+  Debian satırları silinir, filigran 3 / sandbox 4) eklendi. Main birleştirmesi sonrası atıflar yeniden ölçüldü
+  (Python taban özeti değişmedi). Yapılmış adımların metni kısaltıldı (kod ve kayıtlar git'te). Açık sorular S1, S2.
