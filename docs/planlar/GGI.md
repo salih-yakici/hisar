@@ -1,39 +1,36 @@
 # GGI — Gecelik güvenlik taramasında kendi imajlarımızı yeşile çekmek
 
-**Durum: sürüm 7 (2026-12-14). TL onayı (sürüm 7'ye giden karar): 2026-12-14 — "Derle + seçenekleri araştır
-(Önerilen)" (`docs/denetim/2026-12-14-tl-karar-GGI-tarayici-sapma.md`).** Sürüm 6 @ 138d25bb tasarımda ŞARTLI UYGUN
-(`docs/denetim/2026-12-14-ggi-tasarim-6.md`, 6. tur); iki bulgusu (kayıt yeri) ve iki önerisi işlendi. Yerel tarayıcı
-denetimi (6b) SAPMA verdi; araştırma ve security görüşü (`docs/denetim/2026-12-14-ggi-security-loopback-kanit.md`)
-yeni kod adımı 4d–4f'yi getirdi. Sürüm 7 TL onayı ve denetmen tasarım kapısı (7. tur) bekliyor; 7. tur olduğu için
-sayfa 1'de K5 (ADR-102 madde 5). Önceki sürümler ve TL sözleri: § Sürüm geçmişi.
+**Durum: sürüm 8 (2026-12-14). TL onayı (sürüm 8'e giden karar): 2026-12-14 — "Küçük düzeltme + yeniden koşu
+(Önerilen)" (`docs/denetim/2026-12-14-tl-karar-GGI-4g.md`).** Sürüm 7 @ d205a1c8 tasarımda UYGUN (7. tur); aşama 1
+teslim kapısı 2. tur ŞARTLI UYGUN (`docs/denetim/2026-12-14-ggi-teslim-2.md`): bulgu 1 (6b ölçütü, 6c koşulları)
+bu sürümde işlendi, bulgu 2 (c8f64da6 (B) kaydı) TL kaydıyla kapandı. Sürüm 8 denetmen tasarım kapısı (8. tur)
+bekliyor; ADR-102 madde 5 için TL kararı "devam" yönünde (yeni küçük adım 4g, bölme yok). Önceki sürümler ve TL
+sözleri: § Sürüm geçmişi.
 
 ## Sayfa 1 — TL için
 
 **TL isteği (2026-12-04):** gecelik güvenlik taraması kırmızısı için "ikisini ayrı ayrı planlayıp yapalım" (bu plan
 güvenlik taraması). **2026-12-14:** "Şimdi yap + süreli istisna (Önerilen)". **2026-12-14 (sürüm 6):** "Önce
 birleştir, sonra sunucu (Önerilen)" ve yerel tarayıcı denetimi için "Evet, yerelde koş (Önerilen)".
-**2026-12-14 (sürüm 7):** yerel denetimdeki SAPMA için "Derle + seçenekleri araştır (Önerilen)".
+**2026-12-14 (sürüm 7):** yerel denetimdeki SAPMA için "Derle + seçenekleri araştır (Önerilen)". **2026-12-14
+(sürüm 8):** teslim 2. tur şartları için "Küçük düzeltme + yeniden koşu (Önerilen)".
 
-**Sürüm 7'de değişen (yalnızca bu):**
-- **Yerel tarayıcı denetimi neden SAPMA verdi (ölçüldü):** şema satırı eski arka uç imajından geliyordu; dal koduyla
-  derlenince temiz. Düz HTTP ve üç iç adres denemesi ise denetimin kendi hatası: denetim, vekilin red yazısını
-  tarayıcının "sayfaya git" yanıtında arıyor. Bu yazı denenen iki sürümde de (0.0.83, 0.0.86) orada yok, ardından alınan
-  "sayfa görüntüsünde" var. Model sayfayı zaten bu ikinci yoldan görüyor; çalışma anında sorun yok.
-- **Yeni kod adımı 4d–4f (devops, security vetosu):** denetim security'nin yazdığı kuralla düzelir (sayfa görüntüsü
-  zorunlu, vekil günlüğü destekleyici; hiçbir kural gevşemez) ve bu kuralın kalıcı birim testi yazılır.
-- **Ara sıra kesinti:** düz HTTP denemesi bazen "başka gezinme tarafından kesildi" hatası veriyor. Bu istek dış ağa hiç
-  çıkmıyor (vekil, adres çözmeden reddediyor); kesinti büyük olasılıkla hemen önceki reddedilen gezinmenin hata
-  sayfasından. Önce ölçülür (4d), sonra deneme sırası düzelir; kural yine SAPMA sayar (K6).
-- **Kayıt yeri (denetmen 6. tur):** yerel denetim çıktısı, security kararı ve sunucu sonucu teslim kaydına eklenmez,
-  her biri ayrı kayda girer (§ Adımlar 6b, 6c).
-- `.env` denetimine tarayıcı imajı da eklendi; gerekçe cümlesi düzeldi.
+**Sürüm 8'de değişen (yalnızca bu):**
+- **Neden:** 4f'den sonraki ilk yerel koşu SAPMA verdi. Denemeler temizdi; vekil günlüğü sayımı, betiğin Makefile'ın
+  `COMPOSE` ayarını almaması yüzünden okunamadı. Koşu 2 bu ölçütü karşılamadı (teslim 2. tur bulgu 1).
+- **Yeni adım 4g (devops, security vetosu):** iki denetim betiği compose komutunu Makefile'dan alır (tek kaynak),
+  birim testiyle.
+- **6b yeniden:** 4g'den sonraki ilk tam koşu esas; TL kendi terminalinde koşar, tam çıktı yeni kayda girer. Önceki
+  6b kaydı değişmez.
+- **6c:** security'nin iki koşulu harfiyen (SAPMA'da aynı oturumda kapatma; tek koşunun tam çıktısı).
+- Kabul ölçütü "4f'den sonraki" yerine "4g'den sonraki".
 
 **Ne:** Kendi derlediğimiz üç imaj (filigran, sandbox, sandbox tarayıcısı) gecelik taramada temiz çıksın.
 - **Yapıldı:** tarayıcı imajı Playwright MCP 0.0.86 (adım 4, 4b, 4c), istisna kuralı ve dosyası (5a, 5b); filigran
   ve sandbox imajında iki hafta önceki Debian arşivinden güncelleme, Pillow 13, filigran 2 / sandbox 3 (adım 1–3);
   bitiş tarihli istisnalar (5c, 5d) ve dalda tarama (6a).
-- **Kalan (aşama 1):** tarayıcı denetiminin düzeltilmesi (4d–4f), yerel tarayıcı denetimi ve security kararı (6b),
-  teslim kapısı; birleştirmeden sonra sunucu doğrulaması (6c).
+- **Kalan (aşama 1):** compose ayarının betiklere geçmesi (4g), yerel tarayıcı denetiminin yeniden koşusu (6b),
+  teslim kapısı (3. tur); birleştirmeden sonra sunucu doğrulaması (6c). Denetim kuralı düzeldi (4d–4f, yapıldı).
 - **Aşama 2 (adım 7):** anlık görüntü ileri alınır ve Debian istisnaları silinir.
 
 **Neden (ölçüldü, 2026-12-13 gecelik koşusu):** filigran ve sandbox imajlarının her birinde 12 yüksek bulgu var.
@@ -50,7 +47,8 @@ portal, voxcpm, sandboxd).
 tarihli istisna. **K4 (2026-12-14), "Şimdi yap + süreli istisna (Önerilen)":** adım 1–3 2026-11-25 anlık
 görüntüsüyle şimdi yapılır. Kalan bulgular gerekçeli, pakete daraltılmış ve 2026-12-31 bitişli istisnaya girer.
 
-**Açık sorular (sürüm 7):**
+**Açık soru (sürüm 8):** yok; TL kararı 4g kaydında. **Kapanan sorular (sürüm 7; TL "Onaylı, devam (Önerilen)",
+`2026-12-14-tl-karar-GGI-s7.md`):**
 - **K5 — Plan 7. turda: böl / daralt / devam? (ADR-102 madde 5)** Öneri: **devam.** Sürüm 7 tek bir yeni kod
   adımı (4d–4f: tarayıcı denetiminin kuralı ve testi) ve kayıt yeri düzeltmesi getiriyor; ikisi de 6b'nin önkoşulu,
   işin geri kalanı (adım 1–6a) bitti. Alternatif **böl:** 4d–4f ayrı plan olur; 6b o plan bitene kadar bekler, bir
@@ -81,9 +79,10 @@ görüntüsüyle şimdi yapılır. Kalan bulgular gerekçeli, pakete daraltılm�
 
 **Kabul ölçütü:** Daldan elle tetiklenen gecelik taramada "Kendi imajlarımız" işi yeşil. İstisna dosyasındaki her
 satırın gerekçesi, paket daraltması ve 2026-12-31 bitişi var, testi yeşil. Tarayıcı denetimi security'nin kuralıyla
-düzeldi (4f), kuralın birim testi yeşil ve her SAPMA örneği kırmızı. Teslimden önce tarayıcı denetimi yerelde yeni
-tarayıcı imajıyla, 4f'den sonraki ilk tam koşuda temiz; çıktı `docs/denetim/<tarih>-ggi-tarayici-denetimi.md`'de,
-security kararı `docs/denetim/<tarih>-ggi-security-6b.md`'de (6b). Birleştirmeden sonra sandbox denetimi ve tarayıcı
+düzeldi (4f), kuralın birim testi yeşil ve her SAPMA örneği kırmızı. İki denetim betiği compose komutunu Makefile'ın
+`COMPOSE` ayarından alır, birim testi yeşil (4g). Teslimden önce tarayıcı denetimi yerelde yeni tarayıcı imajıyla,
+4g'den sonraki ilk tam koşuda temiz; tam çıktı `docs/denetim/<tarih>-ggi-tarayici-denetimi-2.md`'de, security kararı
+`docs/denetim/2026-12-14-ggi-security-6b.md`'de (6b). Birleştirmeden sonra sandbox denetimi ve tarayıcı
 denetimi sunucuda temiz (açıksa), sonuç `docs/denetim/<tarih>-ggi-sunucu-dogrulama.md`'de (6c). Aşama 2 (adım 7)
 sonunda Debian satırları dosyada yok, tarama yine yeşil.
 
@@ -93,11 +92,10 @@ sonunda Debian satırları dosyada yok, tarama yine yeşil.
 | 4, 4b, 4c | Tarayıcı imajı 0.0.86, araç tanımları, tarayıcı denetimi — **yapıldı** (f9361eff, bffd01dd, 552bbf26) | — |
 | 5a, 5b | İstisna kuralı (ADR-079 ek 1) ve boş istisna dosyası — **yapıldı** (f5406bd2, 202b88c3) | — |
 | 5c, 6a, 5d | Debian istisnaları, dalda tarama, tarayıcı istisnaları — **yapıldı** (683d945f, 914738bd) | — |
-| 4d (yeni) | Kesintinin nedenini ölçmek (depoya yazılmaz) | devops |
-| 4e (yeni) | Denetim betiğini teste açmak (davranış değişmez) | devops |
-| 4f (yeni) | Denetim kuralı security metniyle, deneme sırası, vekil günlüğü sayımı, birim testi | devops (veto security) |
-| 6b | Dalda yeniden tarama yeşil; yerelde tarayıcı denetimi (yeni imaj); çıktı ve security kararı ayrı kayıtlarda — teslimden önce | yönetici; yerel denetim: devops; karar: security |
-| 6c | Birleştirmeden sonra sunucuda güncelleme ve iki denetim; sonuç ayrı kayıtta | TL; kayıt: yönetici |
+| 4d, 4e, 4f | Kesinti ölçümü, betik teste açıldı, denetim kuralı ve birim testi — **yapıldı** (4d depoya yazılmaz; e5b51c83, 48775d63; c8f64da6 (B)) | — |
+| 4g (yeni) | İki denetim betiği compose komutunu Makefile'ın `COMPOSE` ayarından alır; birim testi | devops (veto security) |
+| 6b | Dalda tarama yeşil (yapıldı, 49254664613); 4g'den sonraki ilk tam yerel tarayıcı denetimi, tam çıktı yeni kayda — teslimden önce | koşu: TL (kendi terminali); kayıt: yönetici |
+| 6c | Birleştirmeden sonra sunucuda güncelleme ve iki denetim; SAPMA'da aynı oturumda kapatma; sonuç ayrı kayıtta | TL; kayıt: yönetici |
 | 7 (aşama 2) | 12-23'ten sonra anlık görüntü ileri, Debian satırları silinir, filigran 3 / sandbox 4 (S1'e bağlı) | devops (veto security), agent-engineer |
 
 **Risk:**
@@ -112,7 +110,9 @@ sonunda Debian satırları dosyada yok, tarama yine yeşil.
 - Yeni Debian / Ubuntu düzeltmesi yayımlandıkça tarama yeniden kırmızıya dönebilir. Aynı kuralla (anlık görüntü
   getiremiyorsa 12-31 bitişli satır) kapanır.
 - Kesinti yeni sırada da sürerse (4d ölçümü ya da 6b koşusu) iş durur; kural gevşetilmez, size seçenekle gelinir.
-  Bu, teslimi ve 12-30 son gününü geciktirebilir.
+  Bu, teslimi ve 12-30 son gününü geciktirebilir. 4g'den sonraki ilk koşu yeniden SAPMA verirse de aynısı.
+- Sunucuda gVisor açıkken Makefile'ın compose komutuna `compose.gvisor.yml` eklenir; 4g'den sonra denetim betikleri de
+  bu eki alır. Komut yalnızca çalışan konteynerde `exec` yaptığı için sonucu değişmemeli (security-6b); 6c'de görülür.
 - Vekil günlüğü sayımı (destekleyici kanıt) iki kopyanın günlüğünü okur; kopya denetim sırasında yeniden başlarsa
   sayım eksik çıkar ve denetim SAPMA verir (yanlış "geçer" değil, yanlış "kırmızı").
 - Pillow ana sürüm atlaması sandbox'ta grafik ve PDF üretimini etkileyebilir; sandbox denetimiyle denenir.
@@ -255,6 +255,26 @@ sonunda Debian satırları dosyada yok, tarama yine yeşil.
 - **Yerel ortam:** agent-service şu an dal imajında (`hisar-backend:ggi`). 6b yeniden koşusu bu imajla yapılır; main'e
   dönüş komutu devops raporundadır, yönetici 6b kaydına yazar.
 
+#### Sürüm 8 ölçümü (2026-12-14, dal HEAD b1573446)
+
+- `infra/Makefile:4` `COMPOSE := docker compose --env-file .env -f compose.yml` (+ gVisor'da `-f compose.gvisor.yml`);
+  Makefile'da 30'dan fazla hedef bunu kullanır. Komut satırında `make … COMPOSE="…"` ile ezilebilir.
+- Compose komutunu sabit kuran iki denetim betiği: `infra/sandbox/egress_denials.py:21` ve
+  `infra/sandbox/k8s_escape_check.py:16`, aynı liste `["docker", "compose", "--env-file", ".env", "-f",
+  "compose.yml", "exec", "-T", "sandbox-k8s"]`; çağrı yerleri `egress_denials.py:63` (`_read_logs`),
+  `k8s_escape_check.py:29` (`kubectl`). Makefile tüketicileri: `infra/Makefile:158` (`sandbox-browser-check`),
+  `:172` (`sandbox-check`); ikisi de `python3 sandbox/<betik>.py` ile, `COMPOSE` geçirmeden.
+- Emsal (ortam değişkeni): `infra/Makefile:38,70,124` `COMPOSE="$(COMPOSE)" python3 …`; betikte
+  `shlex.split(os.environ.get("COMPOSE", "docker compose --env-file .env -f compose.yml"))` (`bao_admin.py:119,195,629,688`,
+  `totp_code.py:126`).
+- Koşu 1 (6b, `2026-12-14-ggi-tarayici-denetimi.md`): `make sandbox-browser-check COMPOSE="docker compose -p hisar
+  --env-file <ana>/infra/.env -f <ana>/infra/compose.yml"` → denemeler tamam, sayım `couldn't find env file:
+  <wt-ggi2>/infra/.env`, SAPMA, make çıkışı 2.
+- `k8s_escape_check.py` içe aktarılınca yan etkisiz (giriş `:257` `if __name__ == "__main__"`; modül düzeyinde yalnızca
+  `uuid` ve `sys.argv` okuması), `egress_denials.py` de (`:88`); ikisi `importlib` ile test edilebilir.
+- Aynı sabit liste `infra/drill/restart_drill.py:19`'da da var (sandbox dışı, `make drill-restart`); TL kararı iki
+  betiği adlandırıyor, bu dosya § Sonraya.
+
 ### Hazır çözüm notu (§6)
 
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
@@ -270,13 +290,15 @@ sonunda Debian satırları dosyada yok, tarama yine yeşil.
 | Vekil günlüğünü okumak (D) | Loki; `kubectl logs -l app=sandbox-egress` (k3s içinden, `k8s_escape_check.py:15` deseni `docker compose exec sandbox-k8s kubectl`); vekile hedef / sayaç eklemek | `kubectl logs` + yalnızca standart kütüphane (k8s_escape_check emsali). Loki isteğe bağlı `monitoring` profilinde (`compose.yml:1303-1305`) ve `infra/observability`'de küme pod günlüğü toplayan yapılandırma bulunamadı (yalnızca Prometheus küme hedefi); denetim ona bağlanmaz. Vekile değişiklik security vetolu ayrı iş (§ Sonraya). |
 | Betiğin birim testi | Kök testte `importlib` ile yükleme (`test_update_plan.py:17-20` emsali); kuralı `backend/` altına taşımak | `importlib` emsali; kural `infra/sandbox`'ta kalır (betiğin sahibi devops). Yeni test aracı yok. |
 | Kesinti (chrome-error) | Yeniden deneme; hedefi kontrollü bir adrese almak; sıra; her gezinmeden önce `about:blank` | Sıra (4d ölçümüne bağlı, K6). Yeniden deneme security kuralıyla yasak. Hedef değiştirmek sorunu çözmez: düz HTTP dış ağa çıkmıyor (§ Sürüm 7 ölçümü). `about:blank` ek gezinme, ek araç çağrısı; sıra yetmezse TL seçeneği. |
+| Betiğin compose komutu (sürüm 8, 4g) | (a) ortam değişkeni `COMPOSE` (Makefile `COMPOSE="$(COMPOSE)"`; `bao_admin.py`, `totp_code.py` emsali); (b) komut satırı argümanı; (c) betiklerin Makefile'ı okuması; (d) ortak yardımcı modül | **(a).** Depoda bu iş için yerleşik yol; tek kaynak Makefile `COMPOSE` (§6 madde 0), betikteki varsayılan yalnızca make dışı elle koşu için bugünkü değer. (b) `k8s_escape_check.py` ilk argümanı (imaj) ve `egress_denials.py`'nin iki argümanıyla karışır, boşluklu komutu tırnaklamak ister. (c) yama. (d) betikler `python3 sandbox/<betik>.py` ile tek başına koşar, `infra/` kökünden içe aktarma yolu yok; emsal satırı bir satır. Değer `shlex.split` ile ayrılır, çağrı anında okunur (test için). |
 | Yerel tarama | `trivy` kurulu değil; `docker run aquasec/trivy:0.75.0@…`; `workflow_dispatch` | Dalda `gh workflow run security-nightly.yml --ref claude/ggi`. amd64, CI ile aynı. Push ve tetikleme TL onayıyla. |
 
 ### Etki haritası (§10)
 
 Arama: § Bugün'deki iki `git grep` ile `git grep -n "trivyignore" -- . ':!docs/planlar' ':!docs/denetim'`; sürüm 7
 için `git grep -n "sandbox-browser-check\|sandbox-egress: method\|k8s_browser_check" -- . ':!docs/planlar' ':!docs/denetim' ':!evals/reports'`
-(`.claude` dahil; orada sonuç yok).
+(`.claude` dahil; orada sonuç yok). Sürüm 8 için `git grep -n "egress_denials\|k8s_escape_check\|sandbox-check\b" --
+. ':!docs/planlar' ':!docs/denetim' ':!evals/reports'` ve `git grep -n "COMPOSE" -- 'infra/**/*.py' infra/Makefile`.
 
 | Değişen ad | Tüketici | Güncelleyen (adım) |
 |---|---|---|
@@ -295,6 +317,8 @@ için `git grep -n "sandbox-browser-check\|sandbox-egress: method\|k8s_browser_c
 | `k8s_browser_check.py` modül düzeyi yan etkiler → `main` altı (4e, davranışsız) | `infra/Makefile:154` (`python -` ile `__main__` olarak koşar, değişmez) | devops (4e) |
 | Davranış: `sandbox-browser-check`'in `http://` kuralı (4f; yeni SAPMA nedenleri: navigate hatası, URL uyuşmazlığı, snapshot'ta red yok ya da fazla içerik, vekil sayımı eksik), deneme sırası | `infra/Makefile:145-154` hedef (vekil sayımı adımı eklenir); `update.sh:247` `run_check` (çıkış kodu sözleşmesi aynı: 0 temiz, değilse kırmızı); `docs/08-dagitim.md:231-233` kural anlatımı; betiğin belge dizgesi `:1-8` | devops (4f, aynı commit). Değişmez: `docs/16-uretim-gecisi.md:126`, `docs/demo/sov-bt.md:78`, `infra/.env.example:172` (yalnızca hedef adı); `browser.py:4` (şema cümlesi); `infra/host/affected.py:26` (`infra/sandbox/` zaten `app`, sunucuda denetim koşar); `docs/guvenlik/2026-10-tarama.md:108` (tarihsel) |
 | Yeni dosyalar `infra/sandbox/egress_denials.py`, `backend/tests/test_browser_check_rule.py` | yok (yalnızca ekleme); tüketici `infra/Makefile` (4f) | devops (4f); test kök `test_*.py` test-engineer yolunda, değişikliği yapan sahip yazar (team-workflow › Testi kim yazar; adım 4 / 5b emsali), test-engineer danışılır |
+| Davranış (4g): `egress_denials.py` ve `k8s_escape_check.py`'deki modül düzeyi `COMPOSE` listesi → çağrı anında `COMPOSE` ortam değişkeninden (yoksa bugünkü değer) | `infra/Makefile:158` `sandbox-browser-check`, `:172` `sandbox-check` (`COMPOSE="$(COMPOSE)"` eklenir); `backend/tests/test_browser_check_rule.py` (`denials` modülünü yükler; `COMPOSE` adına başvurmuyor, değişmez); betiklerin belge dizgeleri (`egress_denials.py:6-9`, `k8s_escape_check.py:7`) | devops (4g, aynı commit). Değişmez: `update.sh:245,247` `run_check` (make'i `infra/`'dan koşar; hedef adı ve çıkış kodu sözleşmesi aynı; gVisor'da betikler `compose.gvisor.yml`'i de alır, § Risk); `docs/08-dagitim.md:237,256` (betik adı ve ne denetlediği; compose komutu anlatılmıyor); `infra/host/affected.py:26` (`infra/sandbox/` zaten `app`); `infra/drill/restart_drill.py:19` (§ Sonraya) |
+| Yeni dosya `backend/tests/test_sandbox_compose_env.py` (4g) | yok (yalnızca ekleme) | devops (4g); test-engineer yolu, 4f emsaliyle değişikliği yapan sahip yazar, test-engineer danışılır |
 
 Test dosyaları (`test_images_pinned.py`, `test_pip_audit_ignore.py`) test-engineer yolundadır. Etiketi değiştiren
 sahip aynı commit'te testini günceller (team-workflow › Testi kim yazar). Etiket aynı commit'te değişmezse test
@@ -418,8 +442,8 @@ kırılır. Adım 4 ve 5b'deki sahiplik kararı aynen uygulanır.
 
 ### Adımlar (adım başı commit)
 
-**Aşama 1 (şimdi).** 1, 2, 3, 5c, 6a ve 5d yapıldı (sayfa 1 tablosu); metinleri tarihçe olarak aşağıda. Sıradaki:
-4d → 4e → 4f → 6b → teslim kapısı → birleştirme → 6c.
+**Aşama 1 (şimdi).** 1, 2, 3, 5c, 6a, 5d, 4d, 4e ve 4f yapıldı (sayfa 1 tablosu); metinleri tarihçe olarak aşağıda.
+Sıradaki (sürüm 8): 4g → 6b (yeniden koşu) → teslim kapısı (3. tur) → birleştirme → 6c.
 
 1. **devops — filigran.**
    - Dosyalar: `infra/watermark/Dockerfile` (desen, `ARG APT_SNAPSHOT=20261125T120000Z`, son aşama),
@@ -492,13 +516,48 @@ kırılır. Adım 4 ve 5b'deki sahiplik kararı aynen uygulanır.
    - security onayı commit başına: kararı `docs/denetim/<tarih>-ggi-security-4f.md` (yönetici aynen yazar), iletide
      `Güvenlik onayı:` satırı bu kayda atıf verir. security, kuralın harfiyen uygulandığına ve 4d sonucuna bakar.
    - İleti: 4d sayıları; `Tüketici:` satırları (Makefile, docs/08).
+4g. **devops — denetim betikleri compose komutunu Makefile'dan alır (veto security; sürüm 8, TL 4g kaydı).**
+   - Dosyalar: `infra/sandbox/egress_denials.py` (`:21` modül düzeyi liste → çağrı anında
+     `[*shlex.split(os.environ.get("COMPOSE", "docker compose --env-file .env -f compose.yml")), "exec", "-T",
+     "sandbox-k8s"]`, kullanım yeri `:63`; belge dizgesine `COMPOSE` cümlesi), `infra/sandbox/k8s_escape_check.py`
+     (`:16` aynı biçim, kullanım yeri `:29`; belge dizgesi `:7`), `infra/Makefile:158,172` (`COMPOSE="$(COMPOSE)"`
+     ön eki; `:38,70` emsali). Varsayılan değer bugünkü listenin aynısı; sunucuda ve make ile davranış Makefile'ın
+     değeridir (tek kaynak, § Hazır çözüm notu). Başka davranış değişmez: kural, sayım, deneme listesi, çıkış kodları.
+   - Test (§9 birim): yeni `backend/tests/test_sandbox_compose_env.py`, `importlib` ile iki betik
+     (`test_browser_check_rule.py:16-21` deseni). Her betik için iki durum: `monkeypatch.setenv("COMPOSE",
+     "docker compose -p hisar --env-file /x/.env -f /x/compose.yml")` → betiğin kurduğu komut bu değerle başlar,
+     ardından `exec -T sandbox-k8s kubectl …`; `monkeypatch.delenv("COMPOSE", raising=False)` → bugünkü varsayılan
+     liste. Komut, `subprocess.run` yerine testte verilen sahte koşucuyla yakalanır (dış süreç sınırı; iç fonksiyon
+     mock'lanmaz, §9) ya da betiğin komutu kuran küçük fonksiyonu doğrudan çağrılır; seçim devops'un (uygulama kararı).
+     Koşu: `cd backend && uv run pytest -q tests/test_sandbox_compose_env.py tests/test_browser_check_rule.py
+     tests/test_ruff_baseline.py tests/test_type_checking.py`; iki ruff komutu. Elle kırmızı deneme: betiklerden birinde
+     ortam değişkeni okuması geçici olarak kaldırılınca `COMPOSE` verili durum kırmızı, geri alınır; sonuç iletide.
+   - Yerel duman (6b değildir): dal worktree'sinde `.env` yokken `make sandbox-check COMPOSE="…"` ve
+     `make sandbox-browser-check COMPOSE="…"` birer kez; sayım satırı `env file` hatası vermemeli. Sonuç iletide; duman
+     SAPMA verirse dur, yöneticiye bildir.
+   - security onayı commit başına (`docs/denetim/<tarih>-ggi-security-4g.md`, yönetici aynen yazar; iletide
+     `Güvenlik onayı:`). security, varsayılanın bugünkü değerle aynı olduğuna ve okuma başarısızlığının yine SAPMA
+     verdiğine (kapalı yön) bakar.
+   - İleti: `Tüketici:` satırları (Makefile; test dosyası).
 6b. **Doğrulama (teslimden önce).**
-   - Dalda gecelik tarama: TL onayıyla push, `gh workflow run … --ref claude/ggi`. `own-images` yeşil olmalı.
-   - **Yerel tarayıcı denetimi (devops; TL: "Evet, yerelde koş (Önerilen)").** Yerel k3d (runc),
-     `hisar-sandbox-browser:2`, agent-service `hisar-backend:ggi` (§ Sürüm 7 ölçümü › Yerel ortam), 4f commit'inden
+   - Dalda gecelik tarama: yapıldı (49254664613, own-images success; teslim 2. tur: imaj girdisi değişmedi, yeniden
+     tarama gerekmiyor).
+   - **Sürüm 8 (TL 4g kaydı): 4g'den sonraki ilk tam koşu esastır.** Sürüm 7'deki koşu (Koşu 1 SAPMA, Koşu 2) ve
+     kaydı `2026-12-14-ggi-tarayici-denetimi.md` değişmez, tarihçedir; 6b'yi geçirmez.
+   - Koşu TL'nin terminalinde (`.env` TL'nin), dal worktree'sinde, worktree'de `.env` ya da `.env` bağı olmadan:
+     `cd infra && make sandbox-browser-check COMPOSE="docker compose -p hisar --env-file <ana>/infra/.env -f
+     <ana>/infra/compose.yml"` (Koşu 1 komutunun aynısı). Önkoşul: 4g commit'i ve security-4g kaydı; agent-service
+     ve küme dal imajlarıyla (§ Sürüm 7 ölçümü › Yerel ortam). Koşudan önce başka tam koşu yapılmaz.
+   - Tam çıktı yeni kayda girer: `docs/denetim/<tarih>-ggi-tarayici-denetimi-2.md` (yönetici yazar, TL'nin terminal
+     çıktısı aynen, tek koşudan, başka koşudan satır alınmaz; kalemler aşağıdaki listeyle aynı). `.env` içeriği
+     okunmaz, basılmaz.
+   - Bu kayıtla teslim kapısı 3. tur yapılır. security-6b kararı (şart 1–2) değişmez.
+   - Sürüm 7 (tarihçe; c76ba5bb, e55f96a7) — **yerel tarayıcı denetimi (devops; TL: "Evet, yerelde koş
+     (Önerilen)").** Yerel k3d (runc), `hisar-sandbox-browser:2`, agent-service `hisar-backend:ggi` (§ Sürüm 7 ölçümü › Yerel ortam), 4f commit'inden
      sonra `make sandbox-browser-check`. **4f'den sonraki ilk tam koşu esastır;** SAPMA'dan sonra yeniden koşup
      yeşil almak 6b'yi geçirmez, kararsızlık ayrı bulgu olur ve iş durur.
-   - Çıktı ayrı kayda girer: `docs/denetim/<tarih>-ggi-tarayici-denetimi.md` (yönetici yazar, devops çıktısı aynen):
+   - Kayıt kalemleri (sürüm 7 kaydı `<tarih>-ggi-tarayici-denetimi.md` ve sürüm 8 kaydı `-2` için aynı; yönetici
+     yazar, çıktı aynen):
      - şema üst küme satırı;
      - her `bilgi` satırı (sürüm 4 teslim notu 4);
      - üç loopback denemesinin sonucu;
@@ -509,10 +568,10 @@ kırılır. Adım 4 ve 5b'deki sahiplik kararı aynen uygulanır.
    - Security bu kayıtla şart 1–2'ye karar verir; gVisor / sunucu doğrulamasının 6c'ye kalmasını kabul eder ya da
      reddeder. Karar kendi kaydına girer: `docs/denetim/<tarih>-ggi-security-6b.md` (yönetici aynen yazar).
    - Sürüm 4 teslim notu 3'ün yerel kısmı (kümede SAPMA işi durdurur) bu koşuyla doğrulanır.
-   - **SAPMA ya da erişilebilir loopback çıkarsa iş durur.** Kural gevşetilmez; devops yöneticiye bildirir, düzeltme
-     yeni plan sürümüyle.
-   - Aşama 1 teslim kapısı (auditor, 2. tur) bu iki kaydı okur ve atıf verir; teslim kaydına başka metin eklenmez →
-     TL onayıyla birleştirme.
+   - **SAPMA ya da erişilebilir loopback çıkarsa iş durur** (sürüm 8 koşusu dahil; yeniden koşu yok). Kural
+     gevşetilmez; yönetici TL'ye bildirir, düzeltme yeni plan sürümüyle.
+   - Aşama 1 teslim kapısı (auditor; sürüm 8'de 3. tur) `ggi-tarayici-denetimi-2`, `ggi-security-6b` ve
+     `ggi-security-4g` kayıtlarını okur ve atıf verir; teslim kaydına başka metin eklenmez → TL onayıyla birleştirme.
 6c. **Sunucu doğrulaması (birleştirmeden sonra; TL: "Önce birleştir, sonra sunucu (Önerilen)").**
    - Dağıtımdan önce TL, `.env`'de iki imaj adının açıkça yazılı olup olmadığına değeri basmadan bakar:
      `grep -c '^SANDBOX_IMAGE=' infra/.env` ve `grep -c '^SANDBOX_BROWSER_IMAGE=' infra/.env` (ikisi de 0 beklenir).
@@ -526,7 +585,17 @@ kırılır. Adım 4 ve 5b'deki sahiplik kararı aynen uygulanır.
    - Sonuç ayrı kayda girer: `docs/denetim/<tarih>-ggi-sunucu-dogrulama.md` (yönetici yazar): TL'nin koşu çıktısı,
      `.env` denetiminin sonucu (yalnızca sayılar, değer değil), `<-loopback>` gVisor doğrulaması, sürüm 4 teslim notu
      3'ün sunucu kısmı. Teslim kaydı değişmez.
-   - **SAPMA çıkarsa** kural gevşetilmez; düzeltme main'de, yeni plan sürümü ya da yeni plan ve yeni kapıyla.
+   - **security-6b koşulları (harfiyen, sürüm 8):**
+     - **Koşul 1:** `sandbox-browser-check` herhangi bir SAPMA verirse (loopback, düz HTTP, izinsiz alan adı, özel
+       adres, imaj ortamı ya da okunamayan sayım) TL aynı oturumda `.env`'de `BROWSER_ENABLED=false` yazar ve
+       `make up-app` koşar; düzeltme kapısı beklenmez. `sandbox-check` SAPMA'sında aynısı `SANDBOX_ENABLED=false` için
+       (§15.27). Tarayıcı kısmı yalnızca tarayıcı sunucuda açıksa işler (kapalıysa kiracıya açılan yüzey yok,
+       security-6b).
+     - **Koşul 2:** sunucudaki ilk tam koşu esastır. Kayda ilk tam koşunun tam çıktısı tek koşudan girer: üç loopback
+       satırı, düz HTTP satırı, imaj ortamı satırı, vekil penceresi ve sayım satırı, `.env` sayıları (yalnızca sayı,
+       değer değil).
+   - **SAPMA çıkarsa** kural gevşetilmez; koşul 1 uygulanır, düzeltme main'de, yeni plan sürümü ya da yeni plan ve
+     yeni kapıyla.
 
 **Aşama 2 (S1 öneriyle kabul edilirse; en erken 2026-12-23, en geç 2026-12-30).**
 
@@ -546,7 +615,8 @@ kırılır. Adım 4 ve 5b'deki sahiplik kararı aynen uygulanır.
 Yok. ADR-079 ek 1, §8 tarayıcı hücresi ve ADR-078 ek 1 yürürlükte (5a, f5406bd2). Sürüm 5'in satırları ek 1'in kural
 1–3'üne uyar: 2026-12-14 + 17 gün ≤ 45; daraltmalı; yalnızca imaj taramaları. S2'nin ayrı planı (0.0.87) §8
 hücresini ve ADR-078'i değiştirir. Bu planın işi değildir. Sürüm 7: yok; 4f yalnızca denetim betiğinin kuralını
-security görüşüyle düzeltir (kural `backend/tests/arch_rules.py` ya da taban listesi değil).
+security görüşüyle düzeltir (kural `backend/tests/arch_rules.py` ya da taban listesi değil). Sürüm 8: yok; 4g
+yalnızca iki betiğin compose komutunu Makefile'dan almasıdır.
 
 ### Doğrulama
 
@@ -556,9 +626,13 @@ security görüşüyle düzeltir (kural `backend/tests/arch_rules.py` ya da taba
 - `python3 .github/scripts/tl_approval.py origin/main HEAD` tek başına, çıkış koduyla.
 - 4f: `tests/test_browser_check_rule.py` (yeşil + her SAPMA örneği kırmızı), `tests/test_type_checking.py`,
   `tests/test_ruff_baseline.py`; elle kırmızı deneme iletide.
-- Dalda `workflow_dispatch` (6a, 6b; aşama 2'de 7c). Yerel `make sandbox-browser-check` (6b; 4f'den sonraki ilk tam
-  koşu esas), sunucuda iki denetim (6c; aşama 2'de 7c). Görsel doğrulama yok. Teslim kapısı: auditor, aşama başına;
-  aşama 1'in 2. turu `ggi-tarayici-denetimi`, `ggi-security-4f` ve `ggi-security-6b` kayıtlarını okur.
+- 4g: `tests/test_sandbox_compose_env.py` (`COMPOSE` verili → o komut; verilmemiş → bugünkü varsayılan; iki betik),
+  4f testleri yine yeşil; elle kırmızı deneme iletide. 4g'den sonra kod değiştiği için teslim kapısı öncesi tek tam
+  koşu yeniden.
+- Dalda `workflow_dispatch` (6a, 6b; aşama 2'de 7c). Yerel `make sandbox-browser-check` (6b; 4g'den sonraki ilk tam
+  koşu esas, TL terminalinde `COMPOSE` ile), sunucuda iki denetim (6c; security-6b koşul 1–2; aşama 2'de 7c). Görsel
+  doğrulama yok. Teslim kapısı: auditor, aşama başına; aşama 1'in 3. turu `ggi-tarayici-denetimi-2`,
+  `ggi-security-4f`, `ggi-security-4g` ve `ggi-security-6b` kayıtlarını okur.
 
 ### İzleme
 
@@ -582,6 +656,10 @@ security görüşüyle düzeltir (kural `backend/tests/arch_rules.py` ya da taba
 | "Derle + seçenekleri araştır (Önerilen)" (2026-12-14) — backend imajı dal koduyla, şema satırı yeniden | § Sürüm 7 ölçümü (şema `tamam, 11 araç`; yerel ortam notu) |
 | — 0.0.86 yanıt biçimi: konsolu yanıta alan ayar / kanıtın başka yerden okunması / modelin çalışma anına etkisi | § Sürüm 7 ölçümü (ayar yok, `snapshot.mode` yama; kanıt `browser_snapshot`; model yolu etkilenmez); § Hazır çözüm notu; adım 4d–4f |
 | — sonuç plan sürüm 7 olarak TL onayına | Bu sürüm; K5–K7 |
+| "Küçük düzeltme + yeniden koşu (Önerilen)" (2026-12-14) — 4g: iki betik Makefile `COMPOSE`'unu alır | Adım 4g, § Sürüm 8 ölçümü, § Hazır çözüm notu, etki haritası 4g satırları |
+| — 6b yeniden, "4g'den sonraki ilk tam koşu" esas, tam çıktı yeni kayda | 6b (sürüm 8), kabul ölçütü |
+| — 6c'ye security-6b'nin iki koşulu | 6c › security-6b koşulları |
+| — c8f64da6 (B) kabul; yönetici hatası kayda geçer | `2026-12-14-tl-karar-GGI-4g.md` (plan metni değişmez); sayfa 1 tablosu 4d–4f satırı |
 
 ### Şart ve teslim notu → madde
 
@@ -609,7 +687,7 @@ Tasarım 6. tur (`2026-12-14-ggi-tasarim-6.md`, sürüm 6 @ 138d25bb, ŞARTLI UY
 
 | Şart / öneri | Madde |
 |---|---|
-| Bulgu 1 — 6c sunucu sonucu teslim kaydına "ek satır" olamaz | 6c: `docs/denetim/<tarih>-ggi-sunucu-dogrulama.md` (içerik: koşu çıktısı, `.env` sayıları, `<-loopback>` gVisor, teslim notu 3 sunucu kısmı); kabul ölçütü; sayfa 1 tablosu 6c satırı; "Sürüm 7'de değişen" |
+| Bulgu 1 — 6c sunucu sonucu teslim kaydına "ek satır" olamaz | 6c: `docs/denetim/<tarih>-ggi-sunucu-dogrulama.md` (içerik: koşu çıktısı, `.env` sayıları, `<-loopback>` gVisor, teslim notu 3 sunucu kısmı); kabul ölçütü; sayfa 1 tablosu 6c satırı; "Sürüm 7'de değişen" (sayfa 1, d205a1c8) |
 | Bulgu 2 — 6b çıktısı ve security kararı teslim kaydına yazılamaz | 6b: `docs/denetim/<tarih>-ggi-tarayici-denetimi.md` (beş kalem + vekil sayımı) ve `docs/denetim/<tarih>-ggi-security-6b.md`; teslim kapısı 2. tur ikisine atıf verir; kabul ölçütü; sayfa 1 tablosu 6b satırı; teslim notu 4 satırı ve bulgu 2 satırı (yukarıda) |
 | Öneri — `.env` gerekçe cümlesi | § Bugün › Sandbox imaj adı ve `.env` |
 | Öneri — `grep -c`'ye `SANDBOX_BROWSER_IMAGE` | 6c ilk madde |
@@ -625,7 +703,21 @@ Security görüşü (`2026-12-14-ggi-security-loopback-kanit.md`) → madde:
 | Kesintinin nedeni ayrıca incelenmeli | 4d, K6 |
 | `method` reddinde hedefin loglanması ayrı iş, veto | § Sonraya |
 
+Aşama 1 teslim kapısı 2. tur (`2026-12-14-ggi-teslim-2.md`, sürüm 7 @ d205a1c8, ŞARTLI UYGUN) → sürüm 8:
+
+| Bulgu / öneri | Madde |
+|---|---|
+| 1 (a) — Koşu 1 için TL kararı; seçilen (i): 4g + "4g'den sonraki ilk tam koşu", tam çıktı yeni kayda | 4g; 6b (sürüm 8); kabul ölçütü; Doğrulama |
+| 1 — kayıtta tek koşunun tam çıktısı | 6b: `ggi-tarayici-denetimi-2`, tek koşudan, aynen |
+| 1 (b) — 6c'ye security-6b koşul 1 ve 2 | 6c › security-6b koşulları (harfiyen) |
+| 2 — c8f64da6 (B) TL kaydı | `2026-12-14-tl-karar-GGI-4g.md` (TL kararı; plan metni değişmez) |
+| Öneri — `k8s_escape_check.py:16` aynı adımda | 4g |
+| Öneri — security-4f DÜŞÜK'leri, reviewer DÜŞÜK'leri S2 planına | § Sonraya (değişmedi) |
+
 ### Sonraya (plan dışı)
+
+- `infra/drill/restart_drill.py:19` aynı sabit compose listesini taşıyor (`make drill-restart`); sandbox denetimi değil,
+  TL kararı iki betiği adlandırıyor. devops için ayrı soru.
 
 - `BrowserTools.run` model argümanlarını şemaya karşı doğrulamıyor (security DÜŞÜK). agent-engineer için ayrı soru.
 - Sunucu tarafında ikinci savunma hattı: `HttpMcpRelay`'de `tools/call` adını izin listesine göre süzmek. (C) türü TL
@@ -666,3 +758,9 @@ Security görüşü (`2026-12-14-ggi-security-loopback-kanit.md`) → madde:
   denemeleri: denetim navigate metnine bakıyordu, kanıt `browser_snapshot`'ta); yeni adımlar 4d (kesinti ölçümü),
   4e (betik teste açılır, davranışsız), 4f (security kural metni harfiyen, sıra, vekil sayımı, birim testi; veto
   security); kabul ölçütü; Sonraya'ya dört madde. K5 (ADR-102 madde 5), K6, K7.
+  Tasarımda UYGUN (7. tur); aşama 1 teslim kapısı 2. tur ŞARTLI UYGUN (`2026-12-14-ggi-teslim-2.md`).
+- Sürüm 8 (2026-12-14): (C) teslim 2. tur bulgu 1: yeni adım 4g (devops, veto security; `egress_denials.py` ve
+  `k8s_escape_check.py` compose komutunu Makefile `COMPOSE`'undan ortam değişkeniyle alır, birim testi); 6b yeniden
+  tanımlandı (4g'den sonraki ilk tam koşu, TL terminalinde `COMPOSE` ile, tam çıktı `ggi-tarayici-denetimi-2`;
+  önceki kayıt değişmez); 6c'ye security-6b koşul 1–2 harfiyen; kabul ölçütü "4g'den sonraki". TL: "Küçük düzeltme +
+  yeniden koşu (Önerilen)".
