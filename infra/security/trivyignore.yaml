@@ -6,6 +6,7 @@
 #     purls: [pkg:deb/debian/…]        # ya da paths: […]; tek pakete daraltma zorunlu
 #     statement: neden şimdi kurulamıyor, hangi sürümle kapanacak
 #     expired_at: YYYY-AA-GG            # eklendiği günden en çok 45 gün sonrası
+# Bitiş günü dahil değil: Trivy `expired_at`'ı gün başında düşürür (2026-12-31 satırı 12-30 sonuna dek geçerli).
 # Tek pakete daraltılamıyorsa purls / paths yazılmaz, `statement` sabit önekle başlar ve satır TL kararıyla girer:
 #     statement: "Daraltılamaz: <neden>; <gerekçe>"
 # Süresi geçen satırı Trivy uygulamaz (iş kırmızıya döner); uzatmak TL kararı. hisar-sandbox / hisar-sandbox-browser

@@ -709,7 +709,8 @@ duyurulur. Kapsam: `compose.yml` ve `compose.gpu.yml`'deki dış imajlar (özeti
 imajları (`compose.gpu.models.yml`, onlarca GB) runner diskine sığmaz, gecelik kapsamın dışında (özetle sabit;
 yükseltmede yayın notu ve taramayla). Düzeltmesi henüz kurulamayan imaj bulgusu (ADR-079 ek 1)
 `infra/security/trivyignore.yaml`'a (Trivy'nin `--ignorefile` biçimi; dosya boş başlar) `id`, `purls` / `paths`,
-`statement` ve `expired_at` ile yazılır: bitiş eklendiği günden en çok 45 gün sonrası, tek pakete daraltılamayan satırın
+`statement` ve `expired_at` ile yazılır: bitiş eklendiği günden en çok 45 gün sonrası (bitiş günü dahil değil, çünkü
+Trivy `expired_at`'ı gün başında düşürür), tek pakete daraltılamayan satırın
 `statement`'ı `Daraltılamaz: ` önekiyle başlar ve satır TL kararıyla girer; sandbox ve tarayıcı imajı satırı `security`
 danışmasıyla. Süresi geçen satırı Trivy uygulamaz (iş kırmızıya döner); uzatmak TL kararı. Dosyayı yalnızca `images` ve
 `own-images` işleri ile `scan.sh` imaj adımı okur; `locks` işi ve pip-audit / npm audit okumaz;

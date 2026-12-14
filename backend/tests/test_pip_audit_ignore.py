@@ -66,6 +66,10 @@ NO_NARROWING = "Daraltılamaz: "        # tek pakete daraltılamayan satırın `
 
 
 def _end_date_problems(end: object, today: dt.date) -> list[str]:
+    """Yalnızca Trivy satırları: Trivy `expired_at`'ı gün başında düşürür, bitiş günü dahil değil (`end <= today`
+    geçmiş). pip-audit istisnası ayrı kuraldır (`ignore.expired`, bitiş günü dahil); bu işlev onu kullanmaz."""
+    if end is None:
+        return []                                   # eksikse "expired_at eksik" ayrıca yazılır
     if isinstance(end, dt.datetime):
         end = end.date()
     if isinstance(end, str):
@@ -74,17 +78,17 @@ def _end_date_problems(end: object, today: dt.date) -> list[str]:
         except ValueError:
             return ["expired_at YYYY-AA-GG değil"]
     if not isinstance(end, dt.date):
-        return []                                   # eksikse "expired_at eksik" ayrıca yazılır
-    if end < today:
-        return [f"expired_at geçmiş ({end})"]
+        return [f"expired_at YYYY-AA-GG değil ({type(end).__name__})"]
+    if end <= today:
+        return [f"expired_at geçmiş ya da bugün ({end})"]
     if end > today + dt.timedelta(days=TRIVY_MAX_DAYS):
         return [f"expired_at {TRIVY_MAX_DAYS} günden ileri ({end})"]
     return []
 
 
 def trivy_ignore_problems(text: str, today: dt.date) -> list[str]:
-    """ADR-079 ek 1 kural 1–2: yalnızca `vulnerabilities`; her satırda id, statement, expired_at; bitiş bugünden önce
-    değil ve bugünden en çok 45 gün sonra; purls / paths ya da `Daraltılamaz: ` önekli gerekçe."""
+    """ADR-079 ek 1 kural 1–2: yalnızca `vulnerabilities`; her satırda id, statement, expired_at; bitiş bugünden sonra
+    (bitiş günü dahil değil) ve bugünden en çok 45 gün sonra; purls / paths ya da `Daraltılamaz: ` önekli gerekçe."""
     data = yaml.safe_load(text)
     if not isinstance(data, dict) or set(data) != {"vulnerabilities"} or not isinstance(data["vulnerabilities"], list):
         return ["dosya yalnızca `vulnerabilities:` listesi olmalı"]
@@ -123,12 +127,15 @@ def test_trivy_ignore_rules_have_red_examples():
     today = dt.date(2026, 12, 4)
     assert trivy_ignore_problems("vulnerabilities: []\n", today) == []
     assert trivy_ignore_problems(_entry(expired_at=str(today + dt.timedelta(days=45))), today) == []
-    assert trivy_ignore_problems(_entry(expired_at=str(today)), today) == []
+    assert trivy_ignore_problems(_entry(expired_at=str(today + dt.timedelta(days=1))), today) == []
     assert trivy_ignore_problems(_entry(purls=None, paths=["usr/lib/x.so"]), today) == []
     assert trivy_ignore_problems(_entry(purls=None, statement="Daraltılamaz: purl yok; TL 2026-12-04"), today) == []
     for field in ("id", "statement", "expired_at"):                                         # eksik alan
         assert any(f"{field} eksik" in p for p in trivy_ignore_problems(_entry(**{field: None}), today)), field
     assert any("geçmiş" in p for p in trivy_ignore_problems(_entry(expired_at="2026-12-03"), today))
+    assert any("geçmiş" in p for p in trivy_ignore_problems(_entry(expired_at=str(today)), today))  # gün başında düşer
+    for bad in (20261231, "31.12.2026"):                                                     # tarih değil
+        assert any("YYYY-AA-GG değil" in p for p in trivy_ignore_problems(_entry(expired_at=bad), today)), bad
     assert any("45 günden ileri" in p
                for p in trivy_ignore_problems(_entry(expired_at=str(today + dt.timedelta(days=46))), today))
     assert any("önekiyle" in p for p in trivy_ignore_problems(_entry(purls=None), today))   # öneksiz, daraltmasız
