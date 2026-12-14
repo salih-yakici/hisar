@@ -1,7 +1,7 @@
 """Ajan hook'ları (.github/scripts/agent_hooks.py, ADR-105 madde 8): her kural için kırmızı (engeller / bildirir) ve
-yeşil (geçirir) örnek. Hook'lar geçici dizindeki sahte `.claude/settings.json` (plan HG ek E8) üzerinden, Claude Code
-gibi çağrılır: olay ve eşleyiciye göre komut seçilir, `CLAUDE_PROJECT_DIR` verilir, girdi stdin'de JSON. Gerçek
-`.claude/settings.json` denetimi HG adım 3'te açılır. `tl_approval.py` sahtedir: argümanlarını ve dizinini kaydeder."""
+yeşil (geçirir) örnek. Hook'lar geçici dizine kopyalanan gerçek `.claude/settings.json` (plan HG ek E8) üzerinden,
+Claude Code gibi çağrılır: olay ve eşleyiciye göre komut seçilir, `CLAUDE_PROJECT_DIR` verilir, girdi stdin'de JSON.
+`tl_approval.py` sahtedir: argümanlarını ve dizinini kaydeder."""
 import json
 import os
 import re
@@ -15,6 +15,7 @@ import pytest
 from hisar_core.config import INFRA_DIR
 
 HOOKS = INFRA_DIR.parent / ".github" / "scripts" / "agent_hooks.py"
+REAL_SETTINGS = INFRA_DIR.parent / ".claude" / "settings.json"
 AGENTS = ("agent-engineer|ai-quality|devops|frontend-engineer|integrations-engineer|planner|platform-engineer|"
           "public-api-engineer|rag-engineer|security|test-engineer|voice-engineer")
 
@@ -67,10 +68,15 @@ def project(tmp_path, monkeypatch):
     root = make_repo(tmp_path / "proje")
     shutil.copy(HOOKS, root / ".github" / "scripts" / "agent_hooks.py")
     (root / ".claude").mkdir()
-    (root / ".claude" / "settings.json").write_text(json.dumps(SETTINGS))
+    shutil.copy(REAL_SETTINGS, root / ".claude" / "settings.json")
     monkeypatch.setenv("HOOK_LOG", str(tmp_path / "log.jsonl"))
     (tmp_path / "log.jsonl").write_text("")
     return root
+
+
+def test_real_settings_equal_e8():
+    """Depodaki `.claude/settings.json` plan HG ek E8'deki ayarla aynı (kural kümesi değişmez, ADR-105 madde 8)."""
+    assert json.loads(REAL_SETTINGS.read_text()) == SETTINGS
 
 
 def matches(matcher: str, name: str) -> bool:

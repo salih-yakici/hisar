@@ -24,7 +24,7 @@ skills:
 
 ## Yazmadan önce
 
-1. **Kapı (§10):** plan → TL onayı → denetmen UYGUN; ŞARTLI UYGUN kod izni değildir, "başla" kapı atlatmaz.
+1. **Kapı (§10):** plan → TL onayı → denetmen UYGUN; tasarım kapısı tek tur, kod yalnızca UYGUN'la, "başla" kapı atlatmaz.
 2. **Bağlamı yükle** (web'e çıkıp rastgele örnek arama): `docs/10-portal-tasarim.md` › Ekranlar (ekranların tek
    kaynağı: ne yapar, kime görünür) ve › Kod standardı; `docs/design-dna.md` (renk, tipografi, boşluk; tokenler
    `frontend/src/index.css`); `docs/vendor/shadcn-llms.txt` ve `docs/vendor/shadcn-SKILL.md` (hangi bileşen var);

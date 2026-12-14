@@ -1,26 +1,26 @@
 # Denetmen kararları
 
-ANAYASA §10 ve §12: her tasarım kapısı ve teslim kapısı kararı burada bir dosyadır. Kod bu kayıt olmadan yazılmaz;
-uygulama commit'i kayda atıf verir.
+ANAYASA §10 ve §12, ADR-105: her işin burada tek kayıt dosyası vardır. Kod bu kayıt olmadan yazılmaz; uygulama
+commit'i kayda atıf verir.
 
-- Dosya adı: `<YYYY-MM-DD>-<aşama>-<tasarim|teslim>[-n].md`
-- İçerik: denetmen çıktısı **değiştirilmeden** (PLAN SÜRÜMÜ = TL onaylı plan commit'inin SHA'sı, KARAR, ÖZET,
-  BULGULAR, UYGUN'da varsa TESLİM NOTLARI, ÖNERİLER). Kaydı yönetici (ana oturum)
-  yazar ve commit'ler; denetmen dosya yazmaz (ANAYASA §10 › Kayıt, ADR-098).
-- ŞARTLI UYGUN'dan sonraki yeniden denetim yeni dosyadır (`-2`, `-3`); önceki dosya değiştirilmez ve yeniden adlandırılmaz
-  (CI kaydın değişmediğini yol geçmişiyle denetler).
+- Dosya adı: `<YYYY-MM-DD>-<iş>.md` (işin ilk kaydının tarihi).
+- Her karar sona numaralı bölüm olarak eklenir: `## <n>. Tasarım kapısı — <tarih>`, `## <n>. Teslim kapısı — <tarih>`,
+  `## <n>. TL kararı — <tarih>`, `## <n>. Anayasa incelemesi — <tarih>`; kararı düşürme `## <n>. Tasarım kapısı —
+  <tarih>` başlığıyla yazılır. Önceki bölüm değiştirilmez (CI kayda yalnızca sona eklendiğini denetler).
+- Bölüm içeriği: denetmen çıktısı **değiştirilmeden** (PLAN SÜRÜMÜ = TL onaylı plan commit'inin SHA'sı ve plan yolu,
+  KARAR, ÖZET, BULGULAR, TESLİM NOTLARI, ÖNERİLER); teslimde reviewer ve veto rollerinin karar satırı aynen ve kapanış
+  (açık bulguyu kapatan commit'ler, doğrulayan rol). Kaydı yönetici yazar ve commit'ler; denetmen dosya yazmaz.
+- Uygulama commit'i: `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>`. Karar kayıttaki son `Tasarım kapısı`
+  bölümünden okunur; o bölümün ilk iki satırı `PLAN SÜRÜMÜ` (ilk SHA = `<plan-sha>`, tam ya da en az 7 hex) ile
+  `KARAR: UYGUN`'dur. SHA commit'in atası, plan o SHA'dan beri değişmemiş, kayıt yalnızca sona eklenmiş olmalı (kaydın
+  eklendiği commit'ten atıf yapan commit'e kadar her sürüm bir öncekini önek olarak içerir). Denetmenin kararı
+  düşürmesi (§12) aynı `PLAN SÜRÜMÜ` ile yeni bir `Tasarım kapısı` bölümüdür. ADR-105 yürürlük commit'inin torunu olan
+  commit'te eklenen kayıt bölümlüdür; bölümsüz dosya yalnızca öncekilerde tek tasarım bölümüdür
+  (`.github/scripts/tl_approval.py`). Kayıtlarda `Kapı muafı: yazım` geçmez.
 - TL onayı plan commit'inin iletisinde durur: `TL onayı: <tarih> — "<TL'nin sözü>"`.
-- Uygulama commit'i kayda atıf satırı taşır (§10 › Otomatik denetim, ADR-093):
-  `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>`. `<plan-sha>` kaydın `PLAN SÜRÜMÜ` satırındaki SHA'dır (tam ya da
-  en az 7 hex önek); kaydın `KARAR:` satırı UYGUN olmalı, SHA commit'in atası olmalı ve kayıttaki plan dosyası o
-  SHA'dan beri değişmemiş olmalı. Kayıt da eklendiği commit'ten sonra değişmemiş olmalı (değiştiyse karar düşer);
-  kayıtlarda `Kapı muafı: yazım` geçmez. SHA, `PLAN SÜRÜMÜ` satırındaki ilk SHA'dır. CI (`.github/scripts/tl_approval.py`) bunu kod alanlarını ya da alan belgelerini
-  değiştiren her commit'te denetler. `PLAN SÜRÜMÜ` satırı plan SHA'sını ve plan yolunu (`docs/planlar/<ad>.md`)
-  taşır, ör. ``PLAN SÜRÜMÜ: `<sha>` — `docs/planlar/<ad>.md` ``.
-- TL yama izni (§1.1) ADR + burada kayıt olur: `<tarih>-yama-izni-<konu>.md` (kapsam, gerekçe, kaldırma koşulu ve tarihi).
-- TL kararı (tek seferlik istisna, vazgeçme, ADR-102 madde 2 (B) tek soru): `<tarih>-tl-karar-<plan>-<konu>.md` (TL'nin
-  sözü aynen, kapsam). `TL istisnası:` bu kayda atıf verir (ADR-098 ek 5 madde 4).
-- Yönetici uygulama kararı (ADR-102 madde 2 A; başka sahipli tüketici ya da plan metni farkı):
-  `<tarih>-yonetici-karar-<plan>-<konu>.md` (konu, seçenekler, karar, gerekçe, madde 2 (C) dışında olduğunun
-  gerekçesi); uygulayan commit `Yönetici kararı:` satırıyla atıf verir. Aynı sahibin kendi yolundaki tüketici kayıtsız,
-  iletide `Tüketici:` satırıyla.
+- TL kararı (tek seferlik istisna, vazgeçme, tetik sorusu): işin kaydında `TL kararı` bölümü (söz aynen, kapsam).
+  `TL istisnası:` bu kayda atıf verir (ADR-098 ek 5 madde 4).
+- TL yama izni (§1.1) ADR + ayrı kayıt: `<tarih>-yama-izni-<konu>.md` (kapsam, gerekçe, kaldırma koşulu ve tarihi);
+  işler arası geçerli olduğu için iş kaydına girmez.
+- ADR-105'ten önceki dosyalar (`<tarih>-<aşama>-<tasarim|teslim>[-n].md`, `-tl-karar-`, `-yonetici-karar-`) arşivdir:
+  geçmiş commit'lerin atıfları için durur, yeni kural doğurmaz.

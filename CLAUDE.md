@@ -28,9 +28,11 @@ söyle.
 - **Değişmezler:** kiracı süzgeci + RLS, `hisar_app` rolü, sır kodda değil, model rolü (ad değil), müşteri anahtarı
   aşağıya geçer, içerik loglanmaz, yazma araçları onaylı, göçsüz şema yok, kısıtlar yapılandırmadan.
 - **Yama yasak (§1.1).** Yalnızca TL yazılı izin verirse. Seçilen bileşen kendi mekanizmasıyla kullanılır.
-- **Kapısız kod yok (§10).** Sıra her işte, bir satır dahil: **plan → TL onayı → denetmen UYGUN → kod** →
-  teslim kapısı → TL onayıyla commit. ŞARTLI UYGUN kod izni değildir; plan değişirse karar düşer; "başla" kapı
-  atlatmaz. Kararlar `docs/denetim/`'de.
+- **Kapısız kod yok (§10, ADR-105).** Her işte, bir satır dahil, tek akış: **tek sayfa plan → TL onayı → tasarım
+  kapısı (tek tur) → kod → tek kontrol (sonda) → TL onayıyla push**. Keşif tur açmaz; yeni tur yalnızca üç tetikte:
+  kabul ölçütü değişir (kullanıcıya görünen davranış; veto alanında eşik, set ya da ölçüm tabanı dahil);
+  kapsam genişler (yeni iş, yeni bağımlılık ya da teknoloji, §6 hazır çözüm seçiminin değişmesi, yama; sahiplik ya da istisnası; mimari / kod standardı kuralının, taban ya da izin listesinin kapsamı);
+  güvenlik ya da yetki, kiracı sınırı, veri (göç, saklanan ad), modüller arası sözleşme, üretilen şema ya da dış API'ye planda olmayan bir dokunuş. Plan değişirse karar düşer. "Başla" kapı atlatmaz. Kararlar `docs/denetim/`'de.
 - **Teknoloji yığını bağlayıcı (§8):** tabloda olmayan teknoloji kullanılmaz; "geçişte" olanın yeni kullanımı yasak.
 - **E2E yalnızca TL isterse** ya da çok büyük değişiklikte.
 
