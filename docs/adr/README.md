@@ -5890,6 +5890,8 @@ eklendi. Bu kurallar aynı işe birden çok kez baktırır; denetimin gücünü 
    izolasyonu, §8 yığın tablosu, "bir satır dahil kapısız kod yok", `TL onayı:` ve `Denetim:` satırları, CI, etki
    haritası, adım başı commit, aynı anda tek aşama kodu, acil durum yolu, düzenli denetim, anayasa değişikliği
    incelemesi. Değişen yalnızca aynı işe kaç kez bakıldığıdır.
+   **İstisna (TL 2026-12-14):** `infra/openbao/db-roles.toml`'da rol yetkisini genişleten satır commit başına `security`
+   danışması ve `Güvenlik danışması:` satırı ister (ADR-098 ek 5 madde 3); madde 6'daki "commit başına onay yok" buna uygulanmaz.
    **Yürürlük.** Bu karar yürürlük commit'inden sonra TL onayı alan plan sürümlerine uygulanır (ADR-101 emsali).
    İstisna: GGI, TL kararıyla (2026-12-14, "GGI'yi ADR-105 kabul edilene kadar beklet") bu kurallarla kapanır. HG'nin
    kendisi baştan sona önceki kurallarla tamamlanır.
