@@ -1,6 +1,6 @@
 # HG ekleri — harfiyen metinler (plan `docs/planlar/HG.md` sürüm 2)
 
-Yürürlük adım 3a'da TL onaylı commit'le. Satır numaraları `3e66e69b` (main) içindir. Uygulayan, satırları güncel
+Yürürlük adım 3'te TL onaylı commit'le. Satır numaraları `3e66e69b` (main) içindir. Uygulayan, satırları güncel
 HEAD'de yeniden bulur; metin aynıysa numara farkı yalnızca yerdir (keşif). "→" sağındaki metin harfiyen girer.
 
 ## E0 — ADR-105 (`docs/adr/README.md` sonuna, ADR-104'ten sonra `---` ile)
@@ -9,7 +9,7 @@ HEAD'de yeniden bulur; metin aynıysa numara farkı yalnızca yerdir (keşif). "
 ## ADR-105 — Tek akış: tek plan, tek tasarım turu, tek kontrol; ajan hook'ları (HG, 2026-12-14)
 
 **Durum:** kabul (TL 2026-12-14: "Bu ADR son geliştirmeden bağımsız tüm platfromu kapsamalı hook tarafı okey";
-"Kritikleri engellesin"; iş başına tek kayıt: "Evet, tek dosya"). Plan `docs/planlar/HG.md` sürüm 2.
+"Kritikleri engellesin"; iş başına tek kayıt: "Evet, tek dosya"). Plan `docs/planlar/HG.md` sürüm 3.
 
 **Bağlam.** Platformdaki her iş (kod, test, altyapı, katalog, değerlendirme, alan belgesi) aynı sırayla ilerler: plan,
 TL onayı, tasarım kapısı, kod, inceleme, teslim kapısı, push. Bu sıra doğrudur ve kalır. Zamanla sıranın içine,
