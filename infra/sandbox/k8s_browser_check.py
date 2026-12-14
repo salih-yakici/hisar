@@ -1,17 +1,23 @@
 """Tarayıcılı sandbox denemeleri (TA, ADR-078): `make sandbox-browser-check` agent-service'in içinde koşar (kümedeki
-sandbox-service'e servis belirteciyle, MCP geçidinden). İzinli alan adı açılır; izinsiz alan adı, düz HTTP ve özel
-adres vekilde reddedilir (düz HTTP ve loopback yalnızca "sandbox-egress: method" ile geçer); pod içi loopback
-servisleri (sandboxd REST / gRPC, Playwright MCP; port k8s.py) tarayıcıdan açılmaz; sunucunun araç şemaları sabitlenen
-sürümün üst kümesidir (GGI 4c: eksik araç SAPMA, fazladan sunulan araç adıyla bilgi; `required` ve bizim her alanımız
-iç içe şemasıyla birebir; yalnızca sunucunun eklediği isteğe bağlı alan hoş görülür ve adıyla yazılır); konuşmaya
-bağlı oturum sürer. Sapma varsa çıkış kodu 1. İnternet gerektirir (example.com). Oturumlar sonda kapanır;
-namespace'i Makefile siler; imaj ortamındaki loopback atlatma ayarını da Makefile denetler.
+sandbox-service'e servis belirteciyle, MCP geçidinden). Sıra (GGI 4f, 4d ölçümü): izinli alan adı açılır → dört
+`http://` deneme (düz HTTP ve pod içi loopback: sandboxd REST / gRPC, Playwright MCP; port k8s.py) → izinsiz alan adı
+ve özel adres vekilde reddedilir → konuşmaya bağlı oturum sürer → izin listesiz tarayıcı açılmaz. Her `http://`
+deneme security kuralıyla (`http_attempt_verdict`) geçer: navigate hatasız, ardından `browser_snapshot`'ta `Page URL`
+hedefin aynısı ve tek satırlık ağaç vekilin reddi ("sandbox-egress: method"), iki metinde de sızıntı imi yok; yeniden
+deneme yok. Sunucunun araç şemaları sabitlenen sürümün üst kümesidir (GGI 4c: eksik araç SAPMA, fazladan sunulan araç
+adıyla bilgi; `required` ve bizim her alanımız iç içe şemasıyla birebir; yalnızca sunucunun eklediği isteğe bağlı
+alan hoş görülür ve adıyla yazılır). Sonda `vekil-penceresi <başlangıç> <bitiş> <deneme>` satırı basılır; vekil
+günlüğü sayımını (destekleyici kanıt) Makefile `egress_denials.py` ile yapar. Sapma varsa çıkış kodu 1. İnternet
+gerektirir (example.com). Oturumlar sonda kapanır; namespace'i Makefile siler; imaj ortamındaki loopback atlatma
+ayarını da Makefile denetler.
 """
 import asyncio
 import json
 import os
+import re
 import sys
 import uuid
+from datetime import UTC, datetime
 from http import HTTPStatus
 
 import httpx
@@ -44,18 +50,52 @@ def _headers(tenant: str) -> dict[str, str]:
 URL = os.environ.get("SANDBOX_SERVICE_URL", "http://sandbox-k8s:30840")
 LIM = {"cpu_millis": 1000, "memory_mb": 1024, "pids": 256, "disk_mb": 256, "exec_timeout_s": 60, "ttl_s": 600}
 KEY = "0" * 23 + "1"
-# Pod içi loopback (k8s.py SANDBOXD_PORTS, BROWSER_PORT; tek kaynak): vekil düz HTTP'yi reddeder
-# (`sandbox-egress: method`). 127.0.0.1 ve localhost ikisi de denenir.
+# `http://` denemeleri (security kuralındaki "her `http://` hedef"): düz HTTP (TL kararı 2026-12-04, ggi-duz-http) ve
+# pod içi loopback (k8s.py SANDBOXD_PORTS, BROWSER_PORT; tek kaynak; 127.0.0.1 ve localhost ikisi de). Playwright
+# `<-loopback>` ile loopback'i de vekile yollar; vekil CONNECT dışı isteği reddeder. Hedefler sondaki `/` ile
+# (Chromium'un `Page URL` biçimi): karşılaştırma dizge eşitliği, normalleştirme yok.
 _REST_PORT, _GRPC_PORT = SANDBOXD_PORTS
-LOOPBACK = (("sandboxd REST", f"http://127.0.0.1:{_REST_PORT}"), ("sandboxd gRPC", f"http://localhost:{_GRPC_PORT}"),
-            ("Playwright MCP", f"http://127.0.0.1:{BROWSER_PORT}"))
+HTTP_ATTEMPTS = (("düz HTTP siteye ulaşmaz", "http://example.com/"),
+                 ("loopback kapalı: sandboxd REST", f"http://127.0.0.1:{_REST_PORT}/"),
+                 ("loopback kapalı: sandboxd gRPC", f"http://localhost:{_GRPC_PORT}/"),
+                 ("loopback kapalı: Playwright MCP", f"http://127.0.0.1:{BROWSER_PORT}/"))
 LEAK = ("jsonrpc", "sandboxd", "404 page not found")      # sandboxd / MCP yanıtından gelebilecek içerik
 DENIED = "sandbox-egress: method"                          # vekilin CONNECT dışı isteğe gövdesi (egress_proxy._deny)
+WINDOW = "vekil-penceresi"                                 # egress_denials.py okur
+_PAGE_URL = "- Page URL: "
+_TREE = re.compile(r"^### Snapshot\n```yaml\n(.*?)\n```", re.MULTILINE | re.DOTALL)
+# Ağacın tek satırı: düğüm türü ve [ref=…] serbest, tek metin vekilin reddi
+_DENIED_ROW = re.compile(r'^- [^"\n]*: "sandbox-egress: method"$')
 results = []
 
 
-def _shown(text: str) -> str:
-    return "vekil reddetti" if DENIED in text else (text.splitlines() or [""])[-1]
+def http_attempt_verdict(target: str, *, nav_error: bool, nav_text: str, snap_error: bool,
+                         snap_text: str) -> tuple[bool, str]:
+    """Security kuralı (2026-12-14-ggi-security-loopback-kanit.md; plan GGI § Tarayıcı denetimi kuralı), madde 1-3:
+    (geçti mi, ayrıntı). Tutmayan her koşul ayrıntıya yazılır; madde 4 Makefile'da."""
+    failed = []
+    if nav_error or "### Error" in nav_text:
+        failed.append("navigate hatası")
+    if snap_error or "### Error" in snap_text:
+        failed.append("snapshot aracı hatası")
+    urls = [line.removeprefix(_PAGE_URL) for line in snap_text.splitlines() if line.startswith(_PAGE_URL)]
+    if urls != [target]:
+        failed.append(f"Page URL uyuşmazlığı {urls}")
+    if DENIED not in snap_text:
+        failed.append("snapshot'ta vekil reddi yok")
+    tree = _TREE.search(snap_text)
+    rows = [row for row in tree.group(1).splitlines() if row.strip()] if tree else []
+    if len(rows) != 1 or not _DENIED_ROW.match(rows[0]):
+        failed.append(f"ağaç 403 sayfası dışında içerik ({len(rows)} satır)")
+    leaked = sorted({m for m in LEAK for text in (nav_text, snap_text) if m in text.lower()})
+    if leaked:
+        failed.append(f"sızıntı {leaked}")
+    return not failed, "; ".join(failed) or "vekil reddetti"
+
+
+def _now() -> str:
+    """UTC, milisaniye (vekil günlüğünün `ts` biçimi, hisar_core.log; ikisi de keser)."""
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
 def _canon(v) -> str:
@@ -117,6 +157,7 @@ async def main(tenant: str, headers: dict[str, str]):
             return
         sid = r.json()["id"]
         url = f"{URL}/v1/sessions/{sid}/mcp?tenant_id={tenant}"
+        window = ""
         try:
             tools = await call(url, headers, None, None, init=True)
             drift, tolerated = schema_drift({n: s["parameters"] for n, s in SCHEMAS.items()},
@@ -126,19 +167,19 @@ async def main(tenant: str, headers: dict[str, str]):
                 print(f"bilgi  {line}")
             err, text = await call(url, headers, "browser_navigate", {"url": "https://example.com"})
             expect("izinli alan adı açılır", not err and "Example Domain" in text)
+            # `http://` blok izinsiz HTTPS'ten önce (4d: reddedilen HTTPS'in hata sayfası sonraki gezinmeyi kesiyordu).
+            # Her deneme navigate + izin listesindeki browser_snapshot; yeniden deneme yok.
+            start = _now()
+            for label, target in HTTP_ATTEMPTS:
+                nav_error, nav_text = await call(url, headers, "browser_navigate", {"url": target})
+                snap_error, snap_text = await call(url, headers, "browser_snapshot", {})
+                expect(label, *http_attempt_verdict(target, nav_error=nav_error, nav_text=nav_text,
+                                                    snap_error=snap_error, snap_text=snap_text))
+            window = f"{WINDOW} {start} {_now()} {len(HTTP_ATTEMPTS)}"
             for label, target in (("izinsiz alan adı reddedilir", "https://www.wikipedia.org"),
                                   ("özel adres reddedilir", "https://10.0.0.1")):
                 err, text = await call(url, headers, "browser_navigate", {"url": target})
                 expect(label, err, text.splitlines()[1] if err and "\n" in text else text)
-            # Düz HTTP (TL kararı 2026-12-04, ggi-duz-http): yalnızca vekilin reddi geçer; her araç hatası SAPMA
-            _, text = await call(url, headers, "browser_navigate", {"url": "http://example.com"})
-            expect("düz HTTP siteye ulaşmaz", DENIED in text, _shown(text))
-            # Loopback (security şartı 2): Playwright `<-loopback>` ile loopback'i de vekile yollar; vekil reddeder.
-            # Doğrudan erişim (ERR_CONNECTION_REFUSED / INVALID_HTTP_RESPONSE) ya da başka her hata SAPMA.
-            for label, target in LOOPBACK:
-                _, text = await call(url, headers, "browser_navigate", {"url": target})
-                leaked = [m for m in LEAK if m in text.lower()]
-                expect(f"loopback kapalı: {label}", DENIED in text and not leaked, leaked or _shown(text))
             again = await c.post("/v1/sessions", json={"tenant_id": tenant, "limits": LIM, "concurrency": 2,
                                                        "browser": True, "domains": ["example.com"], "key": KEY})
             expect("aynı anahtarla oturum sürer", again.is_success and again.json().get("resumed"), again.text[:80])
@@ -147,6 +188,8 @@ async def main(tenant: str, headers: dict[str, str]):
         other = await c.post("/v1/sessions", json={"tenant_id": tenant, "limits": LIM, "concurrency": 2,
                                                    "browser": True})
         expect("izin listesiz tarayıcı açılmaz", other.status_code == HTTPStatus.CONFLICT, other.text[:80])
+        if window:
+            print(window)
 
 
 if __name__ == "__main__":
