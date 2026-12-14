@@ -14,19 +14,23 @@ değişen tek şey aynı işe kaç kez bakıldığı. Standart denetimler hook'l
 plan (1 sayfa) → TL onayı → tasarım kapısı (1 tur) → kod → tek kontrol (sonda) → TL push onayı → CI → birleştirme
 ```
 
-1. **Plan bir sayfa.** Amaç, kabul ölçütleri, etki haritası, riskli alanlar (güvenlik / kiracı / veri / dış API),
-   adım → sahip, en çok 3 soru. Uygulama ayrıntısı (iç ad, kod, test metni) yazılmaz.
+1. **Plan bir sayfa.** Amaç, kabul ölçütleri, etki haritası, riskli alanlar (güvenlik ve yetki / kiracı / veri /
+   dış API / kalite veto alanı), modül ve sözleşme / şema taslağı, adım → sahip ve test seviyesi, en çok 3 soru. Uygulama ayrıntısı (iç ad, kod, test metni) yazılmaz.
 2. **Önce dene.** Altyapı ya da dış bileşen işinde gerçek denetim veya derleme, plan onayından önce bir kez koşulur.
-3. **Tasarım kapısı tek tur.** Denetmen ve gerekiyorsa security / public-api-engineer / ai-quality aynı turda bakar.
+3. **Tasarım kapısı tek tur.** Denetmen ve değişiklik §11 veto konusuna dokunuyorsa security / public-api-engineer / ai-quality
+   aynı turda bakar.
    - `UYGUN`: bulgular kayda not olarak girer, plan değişmez, kod başlar.
-   - `YENİDEN`: yalnızca kabul ölçütü ya da kapsam değişiyorsa.
+   - `YENİDEN`: bulgu madde 4'teki üç tetikten birine giriyorsa (tasarımda da aynı liste) ya da plan riskli alanı
+     işaretlememiş ama içeriği §11 veto konusuna veya dış API'ye dokunuyorsa.
    - `UYGUN DEĞİL`: iş durur.
 4. **Kod sırasında çıkanlar "keşif"tir, tur açmaz.** Ajan çözer, commit iletisine `Keşif:` satırı yazar; teslimde TL'ye
    tek tabloyla raporlanır. Yeni tur yalnızca şu üç durumda açılır, TL'ye tek soru gider:
-   - kabul ölçütü değişir;
-   - kapsam genişler (yeni iş, yeni teknoloji, yama);
-   - güvenlik, kiracı, veri ya da dış API'ye planda olmayan bir dokunuş.
-5. **Sonda tek kontrol.** Reviewer, denetmen ve gerekiyorsa security birlikte bakar. Kod / test bulgusu aynı kapıda
+   - kabul ölçütü değişir (kullanıcıya görünen davranış; veto alanında eşik, set ya da ölçüm tabanı dahil);
+   - kapsam genişler (yeni iş, yeni bağımlılık ya da teknoloji, §6 hazır çözüm seçiminin değişmesi, yama; sahiplik ya
+     da istisnası; mimari / kod standardı kuralının, taban ya da izin listesinin kapsamı);
+   - güvenlik ya da yetki, kiracı sınırı, veri (göç, saklanan ad), modüller arası sözleşme, üretilen şema ya da dış
+     API'ye planda olmayan bir dokunuş.
+5. **Sonda tek kontrol.** Reviewer, denetmen ve değişiklik §11 veto konusuna dokunuyorsa security birlikte bakar. Kod / test bulgusu aynı kapıda
    düzeltilir ve doğrulanır; yeni tur yok. Commit başına ayrı onay ve iş ortasında ara inceleme yok.
 6. **İş başına tek kayıt dosyası.** Kararlar sona eklenir, eski bölüm değişmez (değişirse CI kararı düşürür).
 

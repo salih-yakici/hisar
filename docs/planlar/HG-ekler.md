@@ -126,7 +126,8 @@ ADR-103'ün sonuna (ek 1'den sonra):
 
 ```markdown
 **Ek 2 (2026-12-14, HG; ADR-105 madde 8).** Madde 3 belge testleri listesine `backend/tests/test_agent_hooks.py`
-eklendi: test `.claude/settings.json`'u okur, belge PR'ında da koşmalıdır. `ci_parts.py` › `DOCS_TESTS` aynı işte
+eklendi: test `.claude/settings.json`'u okur, belge PR'ında da koşmalıdır. Madde 3 belge testleri listesine
+`backend/tests/test_agent_hooks.py` eklenir. `ci_parts.py` › `DOCS_TESTS` aynı işte
 güncellenir; eşitlik testi değişmez.
 ```
 
@@ -397,7 +398,7 @@ koşar ve sonuç aynı bölüme yazılır; aynı bölüme kapanışı yazarsın.
 - `:159–172` →
 
 ~~~text
-- **UYGUN** — ihlal yok; ya da bulgular kabul ölçütünü ve kapsamı değiştirmiyor ve `TESLİM NOTLARI` olarak yazılır
+- **UYGUN** — ihlal yok; ya da bulgular ADR-105 madde 5 tetiklerine girmiyor ve `TESLİM NOTLARI` olarak yazılır
   (teslimde tek tek doğrularsın).
 - **YENİDEN** (yalnızca tasarım kapısı) — bulgu ADR-105 madde 5'teki üç tetikten birine giriyor (tasarımda da aynı
   liste) ya da plan riskli alanı işaretlememiş ama içeriği §11 veto konusuna veya dış API'ye dokunuyor; yeni plan
@@ -468,7 +469,7 @@ Yeni sürüm yalnızca tasarım kapısı YENİDEN dediğinde ya da TL tetiği ka
       { "matcher": "Read|Grep|Glob|Edit|Write|NotebookEdit", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.github/scripts/agent_hooks.py\" pre-file", "timeout": 5 }] }
     ],
     "PostToolUse": [
-      { "matcher": "Edit|Write|MultiEdit", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.github/scripts/agent_hooks.py\" post-edit", "timeout": 60 }] }
+      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.github/scripts/agent_hooks.py\" post-edit", "timeout": 60 }] }
     ],
     "SubagentStop": [
       { "matcher": "agent-engineer|ai-quality|devops|frontend-engineer|integrations-engineer|planner|platform-engineer|public-api-engineer|rag-engineer|security|test-engineer|voice-engineer", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.github/scripts/agent_hooks.py\" subagent-stop", "timeout": 30 }] }
@@ -479,10 +480,9 @@ Yeni sürüm yalnızca tasarım kapısı YENİDEN dediğinde ya da TL tetiği ka
 
 ## E9 — Kural ve ADR temizliği (düzenli denetim 2026-12-14, üç kol, main `3e66e69b`)
 
-Bu tablo, kayda yazılmamış düzenli denetim özetidir; her satır uygulanmadan önce HEAD'de `git grep` ile doğrulanır,
-doğrulanmayan satır uygulanmaz ve teslimde listelenir. Düzenli denetimin kanıtı artık şu üç kayıtta durur:
-`docs/denetim/2026-12-14-duzenli-adr-001-052.md`, `docs/denetim/2026-12-14-duzenli-adr-053-104.md`,
-`docs/denetim/2026-12-14-duzenli-kural-dosyalari.md`.
+Bu tablo düzenli denetim özetidir; kanıt üç kayıtta (`docs/denetim/2026-12-14-duzenli-adr-001-052.md`,
+`docs/denetim/2026-12-14-duzenli-adr-053-104.md`, `docs/denetim/2026-12-14-duzenli-kural-dosyalari.md`). Her satır
+uygulanmadan önce HEAD'de `git grep` ile doğrulanır, doğrulanmayan satır uygulanmaz ve teslimde listelenir.
 
 Kaynak: denetmenin üç düzenli denetimi (ADR-001–052, ADR-053–104, ANAYASA / CLAUDE.md / `.claude`). Hepsi `git grep`
 kanıtlı; satır numaraları `3e66e69b` içindir, uygulayan güncel HEAD'de yeniden bulur. Kural gevşemez; yalnızca
