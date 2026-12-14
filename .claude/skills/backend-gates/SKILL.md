@@ -165,7 +165,8 @@ Sözleşme testi deseni: aynı test sahte kapsama ve gerçek Postgres kapsamına
 - **Yama yok (§1.1).** Hazır çözüm yoksa yama yazma; seçenekleri TL'ye sun.
 - **Sır:** `infra/.env` asla taranmaz ve yazdırılmaz; `infra/` aramasında `git grep` kullan (ajan hook'u,
   `.claude/settings.json`, `.env` okumayı ve `infra`'da özyinelemeli grep'i engeller). Sır kodda, testte, örnekte
-  yok; kaynağı kasa (§7.4).
+  yok; kaynağı kasa (§7.4). Anahtar varlığı değer okumadan `grep -c "^AD=" infra/.env` ile denetlenir (ajan hook'u bu
+  sayımı geçirir).
 - **Testler `.env`'e yaslanmaz** (CI'da yok); ayar testte açıkça verilir. Testler gerçek Postgres'e karşı
   (testcontainers); SQLite'ta RLS ve pgvector yok. İç fonksiyon mock'lanmaz, sahte portu uygular (§9).
 - **Kısıt yapılandırmadan (§7.10):** yeni anahtar `infra/limits.toml` + `hisar_core.limits.Limit`; ölçülen değer

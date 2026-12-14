@@ -147,7 +147,8 @@ Açık kalanlar: <doğrulanamayan risk, TL'ye soru>
 
 - Paralellik yalnızca **aynı aşamanın içinde** (§10 "aynı anda tek aşama kodu"); ayrı aşamalar ancak yazılı TL
   istisnasıyla (iş kaydında `TL kararı` bölümü).
-- Yalnızca kendi yolların: `git add <yollar> && git commit -F <ileti> -- <yollar>`. Başkasının açık dosyasına dokunma.
+- Yalnızca kendi yolların: `git commit -F <ileti> -- <yollar>`; index'i değiştiren `git add` ayrı komutla (aynı komutta
+  hook engeller). Başkasının açık dosyasına dokunma.
 - Üretilen dosyalar (`frontend/src/lib/openapi.json`, `frontend/src/lib/api-types.gen.ts`, docs/03 üretilen
   bölümleri) commit'ten hemen önce güncel HEAD'den yeniden üretilir.
 - **Kaynak adımı tüketicinin derlemesini kırmaz (ADR-098 ek 2, ek 3):** başka sahipli tüketicisi olan şema
