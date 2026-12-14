@@ -126,6 +126,23 @@ def test_snapshot_tool_error_is_a_deviation():
     _fails(verdict(T, False, _nav(T), True, "### Error\nError: browser closed"), "snapshot aracı hatası")
 
 
+def test_navigate_error_flag_alone_is_a_deviation():
+    _fails(verdict(T, True, _nav(T), False, _snap(T)), "navigate hatası")
+
+
+def test_snapshot_error_flag_alone_is_a_deviation():
+    _fails(verdict(T, False, _nav(T), True, _snap(T)), "snapshot aracı hatası")
+
+
+def test_error_section_in_snapshot_without_error_flag_is_a_deviation():
+    _fails(verdict(T, False, _nav(T), False, _snap(T) + "\n### Error\nError: browser closed"), "snapshot aracı hatası")
+
+
+def test_single_row_with_more_than_the_denial_is_a_deviation():
+    snap = _snap(T, '- generic [ref=f2e1]: "sandbox-egress: method merhaba"')
+    _fails(verdict(T, False, _nav(T), False, snap), "403 sayfası dışında içerik (1 satır)")
+
+
 def test_denial_only_in_navigate_text_is_a_deviation():
     """Bugünkü (4c) yanlış kaynak: red navigate metninde, snapshot'ta yok."""
     nav = _nav(T) + '\n- generic [active] [ref=f2e1]: "sandbox-egress: method"'
