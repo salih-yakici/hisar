@@ -1,6 +1,6 @@
 # HG — Tek akış (ADR-105) ve ajan hook'ları
 
-**Durum:** sürüm 3 (2026-12-14). Planı yönetici yazdı (TL: "ana oturumu sen al planı sen yaz"). Harfiyen metinler
+**Durum:** sürüm 4 (2026-12-14). Planı yönetici yazdı (TL: "ana oturumu sen al planı sen yaz"). Harfiyen metinler
 (ADR-105, anayasa, rol dosyaları, `settings.json`) `docs/planlar/HG-ekler.md`'de.
 
 ## Ne istiyoruz
@@ -47,6 +47,19 @@ Kaldırılan kuralların metni ANAYASA §10 / §12 / §13'ten ve `.claude` rol d
 ADR-101, ADR-102 metinleri tarihçe olduğu için silinmez; "ADR-105 ile değişti" notu alır. Tam liste ve harfiyen
 metinler ekte (E0–E7).
 
+## Kural ve ADR temizliği (TL: "Tüm ADR, anayasa, CLAUDE.md ve agentları bir kontrol edelim")
+
+Denetmen üç kolda tam düzenli denetim yaptı (ayrıntı ve kanıt: ek E9). Özet:
+
+| Alan | Bulunan | Yapılacak |
+|---|---|---|
+| ADR'ler (104) | 54 geçerli, 38 sonradan değişmiş ama çoğunda işaret yok, 1 atıl, 9 süreç | ADR dosyasının başına **durum dizini**; değişen her ADR'ye tek satır "Değişti → ADR-x" notu. Karar metni değişmez. |
+| ANAYASA | 4 satır gerçekle tutmuyor, ~10 atıl ifade, 3 çelişki, §15'te 29 kapanmış madde, 2 geçiş kodu yazılmamış | düzeltme listesi E9.2; §15 ve §17 kısalır (~ −105 satır) |
+| CLAUDE.md, `.claude` | guard modülü 4 yerde eksik (kopya kayması), kurulu olmayan skill atfı, 5 kopya kural öbeği, ADR-105 dışında kalmış 8 süreç satırı | kopyalar tek yere iner, atıf kalır (~ −150 satır); E9.3 |
+| Kod | eski kalıntılar (ör. kullanılmayan tablo, eski hata kodu eşanlamlısı) | bu planda değil; sahiplerine ayrı plan (E9.4) |
+
+Toplam yaklaşık 330 satır kısalır; hiçbir kural gevşemez.
+
 ## Hook'lar (TL: "Kritikleri engellesin")
 
 Betik `.github/scripts/agent_hooks.py` (yalnızca standart kütüphane), ayar `.claude/settings.json` (projede paylaşılır).
@@ -66,14 +79,17 @@ Hook erken uyarıdır; bağlayıcı denetim CI'da kalır. Biçim, adım 2'de Cla
 |---|---|---|---|
 | 1 | devops | `tl_approval.py`: tek kayıt dosyası (sona ekleme, bölüm okuma), `--pending` kipi | `test_tl_approval_check.py`, her kurala kırmızı + yeşil örnek; bugünkü geçmiş 0 döner |
 | 2 | devops | `agent_hooks.py` | `test_agent_hooks.py`, her kural için kırmızı + yeşil örnek |
-| 3 | yönetici | ADR-105, ANAYASA, `docs/denetim/README.md`, `.claude` rol dosyaları, `CLAUDE.md`, `settings.json`, `ci_parts.py` belge testi listesi | `test_agent_docs.py`, `test_ci_parts.py`, `test_tl_approval_check.py` |
-| 4 | yönetici | Deneme: her hook kuralı bir kez engellesin, bir kez geçirsin (ana kopya, çalışma kopyası, alt ajan) | sonuç iş kaydında |
+| 3 | yönetici | ADR-105, ANAYASA §10/§12/§13, `docs/denetim/README.md`, `.claude` süreç metinleri, `CLAUDE.md`, `settings.json`, `ci_parts.py` belge testi listesi (E0–E8) | `test_agent_docs.py`, `test_ci_parts.py`, `test_tl_approval_check.py` |
+| 4 | yönetici | Temizlik (E9.1–E9.3): ADR durum dizini ve işaret notları, ANAYASA düzeltmeleri, CLAUDE.md ve `.claude` kopyalarının sadeleşmesi | `test_agent_docs.py`, `test_english_code.py`, `git grep` ile ölü atıf yok |
+| 5 | yönetici | Deneme: her hook kuralı bir kez engellesin, bir kez geçirsin (ana kopya, çalışma kopyası, alt ajan) | sonuç iş kaydında |
+| 6 | yönetici | GGI kapandıktan sonra eski kayıtların silinmesi (atıf alanlar kalır) | `tl_approval.py origin/main HEAD` 0, `test_agent_docs.py` |
 
 Sonra tek kontrol (reviewer + denetmen; anayasa değişikliği olduğu için denetmen anayasa incelemesi de yapar), TL push
 onayı. ADR-105 yürürlüğe girince bekleyen GGI yeni kurallarla kapatılır.
 
 ## Kabul ölçütleri
 
+- ADR durum dizini 104 ADR'nin hepsini kapsıyor; değişen ADR'lerde işaret notu var; E9.2–E9.3 listesi kapandı.
 - ADR-105 main'de; tablodaki "kalkıyor" kuralları anayasa ve rol dosyalarında yok, "kalıyor" kuralları değişmemiş.
 - Dört hook kuralı denemede engelliyor / bildiriyor; CI değişmeden yeşil.
 - Sonraki 3 işte: tasarım turu 1, iş başına kayıt dosyası 1, TL'ye giden soru iş başına en çok 3.
@@ -88,6 +104,5 @@ onayı. ADR-105 yürürlüğe girince bekleyen GGI yeni kurallarla kapatılır.
 
 - **Yönetici kararı:** `Keşif:` satırı commit iletisine yazılır; yönetici teslimde iş kaydına tek tabloyla toplar
   (iki ajan aynı dosyaya yazmaz).
-- **TL sorusu — eski 552 kayıt dosyası:** öneri **yerinde kalsın, arşiv olsun, kural doğurmasın**. Silmek CI'ı
-  bozmaz (içerik git geçmişinde durur), ama açık GGI dalı kapanmadan yapılamaz ve kod / belgelerden 13 atıf vardır.
-  Silmek istersen GGI kapandıktan sonra ayrı adımda, açık onayınla yapılır.
+- **TL kararı — eski 552 kayıt dosyası:** "GGI kapanınca silinsin". Adım 6; kod, belge ya da anayasa atfı alan 13
+  dosya kalır.

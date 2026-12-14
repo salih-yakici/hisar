@@ -67,6 +67,12 @@ eklendi. Bu kurallar aynı işe birden çok kez baktırır; denetimin gücünü 
     tüketicinin işi durdurması; iki tur hedefi ve üçüncü tur sorusu; teslimde şart sonrası yeni kayıt dosyasıyla
     yeniden teslim; sahipler arası zincirde ara inceleme; veto ve dış sözleşme onayının commit başına verilmesi; her
     kararın ayrı dosyası.
+11. **ADR durum dizini.** `docs/adr/README.md`'nin başındaki dizin her ADR'nin durumunu (`geçerli`, `değişti → ADR-x`,
+    `atıl`, `süreç → ADR-105`) gösterir ve bağlayıcıdır. Bir ADR'yi değiştiren yeni ADR, eskisinin başlığının altına tek
+    satır işaret notu ekler ve dizini aynı commit'te günceller. Eski ADR metinlerinde geçen eski adlar (EN planı) ve
+    ölü yollar dizindeki notla karşılanır; karar metinleri değişmez.
+12. **Eski kayıtlar.** `docs/denetim/` altındaki eski kayıtlar, açık dal (`claude/ggi`) kapandıktan sonra silinir;
+    kod, belge ya da anayasa atfı alan dosyalar kalır. İçerik git geçmişinde durur.
 
 **Gerekçe.** Bir işe ne kadar sık bakıldığı ile ne kadar iyi bakıldığı ayrı şeylerdir; güvence, doğru noktada bir kez
 ve eksiksiz bakmaktan gelir. Tasarımda kabul ölçütü, kapsam ve riskli alanlar; sonda ise kodun kendisi denetlenir, bu
@@ -430,3 +436,84 @@ Yeni sürüm yalnızca tasarım kapısı YENİDEN dediğinde ya da TL tetiği ka
   }
 }
 ```
+
+## E9 — Kural ve ADR temizliği (düzenli denetim 2026-12-14, üç kol, main `3e66e69b`)
+
+Kaynak: denetmenin üç düzenli denetimi (ADR-001–052, ADR-053–104, ANAYASA / CLAUDE.md / `.claude`). Hepsi `git grep`
+kanıtlı; satır numaraları `3e66e69b` içindir, uygulayan güncel HEAD'de yeniden bulur. Kural gevşemez; yalnızca
+tarihçe, kopya ve gerçekle tutmayan metin düzelir.
+
+### E9.1 ADR durum dizini ve işaret notları (`docs/adr/README.md`)
+
+- Dosyanın başına **durum dizini** eklenir: `ADR | başlık | durum | yerine geçen`. Durum: `geçerli`, `değişti → ADR-x`,
+  `atıl`, `süreç → ADR-105`. Okuyan önce bu tabloya bakar.
+- Değişen her ADR'nin başlığının altına tek satır: `> **Değişti → ADR-x** (<ne değişti, ≤ 12 kelime>).` Karar metni
+  değişmez.
+
+| Durum | ADR |
+|---|---|
+| geçerli | 001, 002, 003, 005, 006, 009, 011, 017, 020–023, 027*, 030, 033, 035, 036, 039, 043, 050–052, 057, 059–067, 069–074, 077–078, 080–087, 089, 090, 091*, 092, 095–097, 099, 100, 104 |
+| değişti → (işaret notu) | 004→013 (var), 007→040, 010→091, 012→040, 013→092, 014→092, 015→092, 016→029, 018→104, 019→104 (var), 024→058, 025→104 (Durum satırı "Taslak" düzelir), 026→057, 028→H15 eki, 029→069, 031→059, 032→082, 034→092, 038→042, 040→044, 041→059 ("kısmen" → "tamamen"), 042→065 (var), 044→064, 045→055, 046→059, 047→054 (var), 048→059, 049→085, 053→065/081, 054→059/087, 056→059 (K1 istisnası kalktı), 058→059, 068→104, 075→082, 076→082/086, 079→gecelik tarama (ek gerekir), 088→089 ek 4 |
+| atıl | 008 (not var); 015 eki ve 013'teki `hisar-admin` riski |
+| süreç → ADR-105 | 055 eki 1, 077, 093, 094 (süreç ekleri), 098, 101, 102, 103; 026 MY eki madde 7 |
+
+\* 027: görünüm ADR-090 ek 2 ile değişti (işaret notu). 091: `make bao-export` hiç eklenmedi (not). 072: KK4 OBO
+yapılmadı (not).
+
+- ADR adları için tek not (ADR-105 madde 11): EN planı (`505bebb2`) `genel-asistan` → `general-assistant`,
+  `skill_oku` → `read_skill`, `arac_ara` → `search_tools`, `asistana_sor` → `ask_assistant`, `hatirla` → `remember`,
+  `tl_onayi.py` → `tl_approval.py`, `denetmen.md` → `auditor.md` adlarını değiştirdi; eski ADR metinleri eski adı taşır.
+- Ölü yol notu: `hisar_core/sandbox_net.py` (053), `.github/scripts/tl_onayi.py` (077), `make bao-export` (091).
+- ADR-055 bölümü içindeki ADR-028 eki (R2429) ve ADR-005 eki (R2446) kendi ADR'lerinin altına taşınmaz (tarihçe);
+  dizin satırı yerlerini gösterir.
+
+### E9.2 ANAYASA düzeltmeleri (gerçekle tutmayan, atıl, çelişen)
+
+| Yer | Sorun | Düzeltme |
+|---|---|---|
+| :574 | "RFC 8693 belirteç değişimi" — kod `refresh_token` (ADR-092) | ADR-092'ye göre yaz |
+| :1074 | "on bir modül" — 12 (guard) | "on iki" |
+| :582 | dnspython 2.9.0 — kilit 2.9.2 | sürümü kilitle hizala ya da sürüm yazma (ADR-094 ek) |
+| :94, :568 | `SpeechEngine` portu yok; `Transcriber` / `Synthesizer` | adları düzelt |
+| :462, :478 | ADR-010 / ADR-040'ın eski hâlini gösteriyor | ADR-091 / ADR-044 atfı ekle |
+| :575, :581 | OpenBao / hvac "karar" — §15.28 "sunucuda" | "yürürlükte" |
+| :364 | silinmiş `scripts/limits.py`; liste eksik | "liste `tests/test_logging.py` `CLI_FILES`" |
+| :352-353, :586, :639, :341, :528-529 | "… ile yürürlüğe girer / kurulur" — çoktan kurulu | yürürlük ifadeleri silinir, denetleyen test yazılır |
+| :629 | `/v1/runs` Arq istisnası — §15.13 kapandı | cümle silinir |
+| :949-950 | docs/20 tarihçe | cümle silinir |
+| :171 / :174 | `ports.py` iki kez | biri silinir |
+| :665 | `Tüketici:` satırı (ADR-102 A) | `Keşif:` (ADR-105) |
+| :786-804 | muafiyet üç yerde, :804 "başka istisna yoktur" çelişiyor | tek muafiyet listesi |
+| :869 | "her üç aşamada düzenli denetim" — 2026-11-22'den beri uygulanmıyor | "TL istediğinde ya da ADR-105 ölçümünde" |
+| :85 | `tenant_guardrails (KS sonrası silinir)` — kaldırma maddesi yok | §15'e madde (kaldırma göçü ayrı plan) |
+| §15 (:966-1136) | 36 maddenin 29'u "Kapandı" (108 satır) | kapananlar tek satırlık listeye iner (ADR'lerde kalır) |
+| §15 | eksik geçiş kodu: `LEGACY_GUARD_TOKEN_HEADER` (`hisar_core/headers.py:15`), ön yüz `mcp_url_*` eşanlamlısı | iki madde, kaldırma koşuluyla (§1.1) |
+| §17 (:1195-1206) | 12 satırın 11'i "Kapandı", kendi kuralı "silinir" diyor | kapananlar silinir; `public-api-engineer.md:14` atfı güncellenir |
+| §14 | ADR'ler arası geçersiz kılma kuralı yalnızca ADR README:4-5'te | §14'e bir cümle: durum dizini bağlayıcıdır |
+
+### E9.3 CLAUDE.md ve `.claude`
+
+| Yer | Sorun | Düzeltme |
+|---|---|---|
+| CLAUDE.md:17-19, `.claude/README.md:16`, `platform-engineer.md:3,20,22-23` | modül listesinde `guard` yok (kopya kayması) | liste yerine §2 / team-workflow matrisi atfı |
+| CLAUDE.md:68 | `frontend-design` skill'i kurulu değil | satır kalkar (TL sorusu yok; kurulu olmayan araç anılmaz) |
+| CLAUDE.md değişmezler | "`hisar_app` rolü" — §7.2: `hisar_app` girişsiz şablon, süreçler `hisar_svc_*` | §7.2'ye göre yaz |
+| `.claude/agents/*` (6 dosya) "Sahip olduğun yollar" | team-workflow matrisini yeniden yazıyor; kayma kaynağı | yol listesi silinir, matris atfı (~ −25 satır) |
+| `test-engineer.md:19` | `frontend/playwright.config.ts` matriste yok | matrise test-engineer satırı (E2E sahibi) |
+| `devops.md:122-196` | docs/08'i tekrar ediyor; `app` profilinde guard-service yok | docs/08 bölüm atıfları + "Sık sorunlar" (~ −50) |
+| `reviewer.md:3` | "her adımdan sonra" — ADR-105 "sonda tek kontrol" | ADR-105'e göre |
+| `review-format:36-37` ↔ `auditor.md:185,192` | denetmen biçimi çelişiyor | "denetmen kendi biçimiyle" |
+| planner:107-121, team-workflow:167-174, auditor:70-76/131-136, backend-gates:43-48 | ADR-098 ek 2/3 enum kuralı 5 yerde | tek yer (planner), diğerleri atıf (~ −30) |
+| planner:33-37, backend-gates:159-165, platform:45-47 | "yığın dışı kütüphane yok" 3 yerde | backend-gates'te kalır |
+| devops:36-38, security:45, backend-gates:166-167, review-format:117 | `.env` kuralı 4 yerde | bir yer + hook atfı |
+| platform-engineer:64-211 | backend-gates örnekleriyle çakışan örnekler | çakışan örnekler silinir (~ −20) |
+| planner:3, :95-99; `.claude/README.md:14, :32-33`; team-workflow:179; auditor:127-128 | ADR-105 dışında kalmış süreç satırları (ŞARTLI, (A), ayrı reviewer adımı, commit başına danışma) | ADR-105'e göre |
+| frontend-gates:8 | "yedi kural" — §4.1'de 8 | sayı silinir |
+
+### E9.4 Kapsam dışı (ayrı plan, sahibinde)
+
+- `tenant_guardrails` tablosunun kaldırma göçü (platform-engineer).
+- Ön yüz `mcp_url_*` eşanlamlısının silinmesi (frontend-engineer).
+- `infra/limits.toml:200` yorumu, `harness/services/engine.py:2` ADR atfı (sahipleri).
+- ADR-094'ün 23 boş taban dosyası (devops): madde 7'ye göre sil ya da "boş dosya kalır" eki.
+- `infra/drill/restart_drill.py:19` sabit compose listesi (devops).
