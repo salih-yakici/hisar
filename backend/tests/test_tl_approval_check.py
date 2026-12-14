@@ -292,10 +292,43 @@ def test_sectionless_old_record_is_accepted(repo):
     assert check(path, rec, plan) is None
 
 
+def test_sectionless_record_append_without_section_drops_decision(repo):
+    """Kırmızı: bölümsüz eski kayda başlıksız satır eklendi; karar ne yöne değişirse değişsin düşer (yalnızca
+    `## <n>.` başlıklı bölüm eklenebilir)."""
+    path, _, plan = repo
+    old_adr = {ADR: "# ADR\n\n## ADR-104 — önceki\n"}
+    rec = "docs/denetim/2026-12-14-i.md"
+    add_record(path, rec, record(plan, "ŞARTLI UYGUN"), old_adr)
+    add_record(path, rec, record(plan, "ŞARTLI UYGUN") + "\nKARAR: UYGUN\n")
+    assert "karar düştü" in check(path, rec, plan)
+    rec2 = "docs/denetim/2026-12-14-j.md"
+    add_record(path, rec2, record(plan))
+    assert check(path, rec2, plan) is None
+    add_record(path, rec2, record(plan) + "\nKARAR: UYGUN DEĞİL\n")
+    assert "karar düştü" in check(path, rec2, plan)
+
+
 # --- `--pending` kipi (ADR-105 madde 8): atılacak commit, atası HEAD --------------------------------------------------
-def pending(path, message: str, paths: list[str], start: str) -> int:
+def pending(path, message: str, paths: list[str], start: str, *, include: bool = False) -> int:
     (path / ".git" / "MSG").write_text(message)
-    return tl_approval.pending_main(str(path / ".git" / "MSG"), paths, start=start)
+    return tl_approval.pending_main(str(path / ".git" / "MSG"), paths, start=start, include=include)
+
+
+def test_pending_paths_cover_untracked_and_included_index(repo, capsys):
+    """Kırmızı: yollar altındaki izlenmeyen dosya ve `-i` ile index'teki yol da commit'e girer; kayıt ister."""
+    path, base, _ = repo
+    no_record = f"X: kod\n\n{APPROVAL_LINE}\n"
+    (path / "backend").mkdir(exist_ok=True)
+    (path / "backend" / "yeni.py").write_text("y = 1\n")                          # izlenmeyen
+    assert pending(path, no_record, ["backend"], base) == 1
+    assert "Denetim:" in capsys.readouterr().out
+    assert pending(path, no_record, [":(top)backend/yeni.py"], base) == 1        # hook'un -a biçimi
+    git("add", "backend/yeni.py")
+    (path / "docs" / "planlar").mkdir(parents=True, exist_ok=True)
+    (path / "docs" / "planlar" / "Y.md").write_text("plan\n")
+    assert pending(path, no_record, ["docs/planlar/Y.md"], base) == 0            # yalnızca yol (--only)
+    assert pending(path, no_record, ["docs/planlar/Y.md"], base, include=True) == 1
+    assert "Denetim:" in capsys.readouterr().out
 
 
 def test_pending_checks_message_and_record(repo, capsys):

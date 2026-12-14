@@ -2,7 +2,7 @@
 kaydı.
 
     python .github/scripts/tl_approval.py <taban> <uç>              # taban..uç aralığı (birleştirmeler hariç)
-    python .github/scripts/tl_approval.py --pending <ileti> [yol…]  # atılacak commit (ajan hook'u, ADR-105 madde 8)
+    python .github/scripts/tl_approval.py --pending <ileti> [--include] [yol…]  # atılacak commit (hook, ADR-105 m. 8)
 
 1. **TL onayı:** her commit'te `TL onayı: <tarih> — "<söz>"` satırı. Muaf olan yalnızca belgedeki yazım hatası ve
    kırık bağlantı: commit yalnızca `docs/` altındaki (anayasa, ADR, plan ve kayıt dışı) Markdown dosyalarını
@@ -15,7 +15,8 @@ kaydı.
    - Bölümlü kayıtta (`## <n>. <başlık> — <tarih>`) karar son `Tasarım kapısı` bölümünden okunur; o bölümün ilk iki
      (boş olmayan) satırı `PLAN SÜRÜMÜ` ile `KARAR: UYGUN`'dur. Teslim ya da TL kararı bölümündeki `KARAR:` sayılmaz;
      kararı düşürme aynı `PLAN SÜRÜMÜ` ile yeni bir `Tasarım kapısı` bölümüdür.
-   - Bölümsüz kayıt tek tasarım bölümüdür ve yalnızca ADR-105 yürürlüğünden önce eklenmişse geçer. Yürürlük ölçütü:
+   - Bölümsüz kayıt tek tasarım bölümüdür ve yalnızca ADR-105 yürürlüğünden önce eklenmişse geçer; bölümsüz kayıt
+     eklendikten sonra değişmez (sona yalnızca `## <n>.` başlıklı bölüm eklenebilir). Yürürlük ölçütü:
      kaydı ekleyen commit'te `docs/adr/README.md` `## ADR-105 ` başlığını içeriyor mu (SHA sabitlenmez).
    - `KARAR:` UYGUN olmalı (ŞARTLI UYGUN ve UYGUN DEĞİL reddedilir); SHA (en az 7 hex) `PLAN SÜRÜMÜ` satırındaki ilk
      SHA olmalı, commit'in atası olmalı ve satırdaki plan dosyası o SHA'dan bu commit'e değişmemiş olmalı.
@@ -25,8 +26,10 @@ kaydı.
    Yalnızca `RECORD_CHECK_AFTER`'ın torunları denetlenir (geçmiş yeniden yazılmaz). Sabit, bu denetimi ekleyen
    commit'in atasıdır: bir commit kendi SHA'sını içeremez, atası ise sabittir; böylece denetimi ekleyen commit de
    denetlenir. Commit iletisindeki bir işarete dayanmaz (işaret unutulabilir ya da sonraki commit'e kopyalanabilir).
-3. **`--pending`:** ileti `git commit -F` dosyasından; dosya listesi verilen yollardan (`git commit -- <yollar>`:
-   çalışma ağacı) ya da yoksa `git diff --cached --name-only`'den (index); commit'in atası HEAD'dir.
+3. **`--pending`:** ileti `git commit -F` dosyasından; commit'in atası HEAD'dir. Yol verilmezse dosya listesi
+   `git diff --cached --name-only` (index). Yol verilirse (`git commit -- <yollar>`, çalışma ağacı) şunların
+   birleşimi: `git diff --name-only HEAD -- <yollar>`, `git ls-files --others --exclude-standard -- <yollar>` ve
+   `--include` (`git commit -i`) ile `git diff --cached --name-only` (yolların dışındakiler index'ten okunur).
 
 Taban sıfırsa (ilk itme) yalnızca uç denetlenir. Yalnızca standart kütüphane.
 """
@@ -62,16 +65,17 @@ DROPPED = "kayıt eklendiği commit'ten sonra değişmiş; karar düştü (kayda
 
 @dataclass(frozen=True)
 class Pending:
-    """Henüz atılmamış commit: değişen yollar ve içerikleri (çalışma ağacından ya da index'ten); atası HEAD."""
+    """Henüz atılmamış commit: değişen yollar ve içerikleri (`worktree`'dekiler çalışma ağacından, öbürleri
+    index'ten); atası HEAD."""
     files: frozenset[str]
-    from_worktree: bool
+    worktree: frozenset[str] = frozenset()
     root: Path = field(default_factory=Path.cwd)
 
     def read(self, path: str) -> str | None:
         """Yolun commit'e girecek içeriği; yol commit'te değilse HEAD'deki, silinmişse None."""
         if path not in self.files:
             return _git_ok("show", f"HEAD:{path}")
-        if self.from_worktree:
+        if path in self.worktree:
             target = self.root / path
             return target.read_text(encoding="utf-8") if target.is_file() else None
         return _git_ok("show", f":{path}")
@@ -166,6 +170,8 @@ def _one_record(path: str, sha: str, commit: str, pending: Pending | None = None
         return "kayıt bu commit'te yok"
     if not _appended_only(versions):
         return DROPPED
+    if not SECTION.search(versions[-1][1]) and any(text != versions[0][1] for _, text in versions):
+        return DROPPED                                  # bölümsüz kayıt tek tasarım bölümüdür; değişemez
     head = _design_head(versions[-1][1], sectioned_required=_in_force_when_added(versions[0][0], pending))
     if isinstance(head, str):
         return head
@@ -230,15 +236,28 @@ def main(base: str, head: str, start: str = RECORD_CHECK_AFTER) -> int:
     return 1 if failures else 0
 
 
-def pending_main(message_file: str, paths: list[str], start: str = RECORD_CHECK_AFTER) -> int:
-    """Atılacak commit'i denetler (`git commit -F <ileti> [-- <yollar>]`); atası HEAD."""
+def _names(*args: str) -> set[str]:
+    """`git <alt komut> -z …` çıktısındaki yollar (kök göreli)."""
+    return {name for name in _git(args[0], "-z", *args[1:]).split("\0") if name}
+
+
+def pending_files(paths: list[str], *, include: bool) -> tuple[set[str], set[str]]:
+    """Atılacak commit'in yolları ve bunlardan çalışma ağacından okunanlar (madde 3)."""
+    if not paths:
+        return _names("diff", "--cached", "--name-only"), set()
+    worktree = _names("diff", "--name-only", "HEAD", "--", *paths)
+    worktree |= _names("ls-files", "--others", "--exclude-standard", "--full-name", "--", *paths)
+    return worktree | (_names("diff", "--cached", "--name-only") if include else set()), worktree
+
+
+def pending_main(message_file: str, paths: list[str], start: str = RECORD_CHECK_AFTER, *,
+                 include: bool = False) -> int:
+    """Atılacak commit'i denetler (`git commit -F <ileti> [-i] [-- <yollar>]`); atası HEAD."""
     message = Path(message_file).read_text(encoding="utf-8")
-    if paths:
-        files = _git("diff", "--name-only", "HEAD", "--", *paths).split()
-    else:
-        files = _git("diff", "--cached", "--name-only").split()
+    files, worktree = pending_files(paths, include=include)
     root = Path(_git("rev-parse", "--show-toplevel").strip())
-    pending = Pending(frozenset(files), from_worktree=bool(paths), root=root)
+    pending = Pending(frozenset(files), frozenset(worktree), root=root)
+    files = sorted(files)
     _git("cat-file", "-e", f"{start}^{{commit}}")
     commit = "HEAD" if _succeeds("merge-base", "--is-ancestor", start, "HEAD") else None
     if reason := problem(message, files, commit, pending):
@@ -250,5 +269,6 @@ def pending_main(message_file: str, paths: list[str], start: str = RECORD_CHECK_
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--pending"]:
-        sys.exit(pending_main(sys.argv[2], sys.argv[3:]))
+        include = sys.argv[3:4] == ["--include"]
+        sys.exit(pending_main(sys.argv[2], sys.argv[3 + include:], include=include))
     sys.exit(main(sys.argv[1], sys.argv[2]))
