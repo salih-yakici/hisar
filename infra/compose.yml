@@ -1157,7 +1157,7 @@ services:
   # Sandbox imajı (yalnızca derleme): make sandbox-image; kümeye make sandbox-cluster-images yükler.
   sandbox-image:
     profiles: [build]
-    image: ${SANDBOX_IMAGE:-hisar-sandbox:2}
+    image: ${SANDBOX_IMAGE:-hisar-sandbox:3}
     build: ./sandbox
 
   # Sandbox tarayıcısı (yalnızca derleme, TA / ADR-078): Playwright MCP + Chromium; tarayıcılı sandbox pod'unda

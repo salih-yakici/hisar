@@ -12,7 +12,7 @@ FILES = ["compose.yml", "compose.gpu.yml", "compose.gpu.models.yml"]
 EXEMPT = {
     "hisar-backend:local": "kendi derlememiz (backend/Dockerfile)",
     "hisar-portal:local": "kendi derlememiz (frontend/Dockerfile)",
-    "${SANDBOX_IMAGE:-hisar-sandbox:2}": "kendi derlememiz (infra/sandbox; taban imaj özetle sabit, ADR-042)",
+    "${SANDBOX_IMAGE:-hisar-sandbox:3}": "kendi derlememiz (infra/sandbox; taban imaj özetle sabit, ADR-042)",
     "${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2}": "kendi derlememiz (infra/sandbox/browser; taban Playwright MCP "
                                                          "özetle sabit, ADR-078)",
     "hisar-voice-agent:1": "kendi derlememiz (infra/voice-agent; taban python özetle, paketler uv.lock, DPDFNet modeli "

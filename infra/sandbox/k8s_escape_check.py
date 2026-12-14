@@ -20,7 +20,7 @@ NS, OTHER = f"kurum-kacis-{RUN}", f"kurum-kacis-baska-{RUN}"
 PROBE = f"kacis-servis-{RUN}"
 SA = "system:serviceaccount:hisar-sandbox:sandbox-service"
 SIGKILL_EXIT = 137                    # 128 + SIGKILL (9): süre sınırında öldürülen süreç
-SANDBOX_IMAGE = sys.argv[1] if len(sys.argv) > 1 else "hisar-sandbox:2"
+SANDBOX_IMAGE = sys.argv[1] if len(sys.argv) > 1 else "hisar-sandbox:3"
 
 SECURE = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
 

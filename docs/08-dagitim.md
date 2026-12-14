@@ -151,7 +151,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme + koruma API'si (g
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
 | `sandbox-k8s` | `rancher/k3s` (özetle sabit) | kod çalıştırma kümesi (ADR-042, M1): tek düğümlü k3s, `privileged` (kendi containerd'si; Docker soketi yok). İçinde agent-sandbox denetleyicisi, `sandbox-service` (2 kopya, NodePort 30840 yalnızca `sandboxk8s` iç ağında), çıkış vekili `sandbox-egress` (2 kopya) ve kurumların sandbox pod'ları — aşağıda › Sandbox |
-| (sandbox pod'ları) | `hisar-sandbox:2` + `hisar-sandboxd:v1.0.6` | kurumun namespace'inde, agent-sandbox şablonundan; gVisor (sunucu), ağ yok (izin listesi varsa yalnızca vekil), kök değil, salt okunur kök, CPU / bellek sınırı, süre claim'in ömrü |
+| (sandbox pod'ları) | `hisar-sandbox:3` + `hisar-sandboxd:v1.0.6` | kurumun namespace'inde, agent-sandbox şablonundan; gVisor (sunucu), ağ yok (izin listesi varsa yalnızca vekil), kök değil, salt okunur kök, CPU / bellek sınırı, süre claim'in ömrü |
 
 **Süreç paketleri (M6, ADR-069).** portal-api `apps/portal_api`, ops-api ve operatör CLI'ı `apps/ops_api`
 (`python -m apps.ops_api.cli`, `infra/Makefile` hedefleri). İki bileşimin ortak kodu (ayar sınıfı, kiracı işlemi,
