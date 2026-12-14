@@ -24,9 +24,6 @@ from hisar_core.job_token import JOB_TOKEN_HEADER, JobTokens
 from modules.harness.domain.browser import SCHEMAS
 from modules.sandbox.domain.k8s import BROWSER_PORT, SANDBOXD_PORTS
 
-# agent-service'in ayarları (SG F1.4: belirteç ve imza anahtarı kasadan, ortamda yok)
-_S = get_agent_settings().model_dump()
-
 
 def _job(tenant: str) -> str:
     """SG F2 K3: agent-service'in kasa anahtarıyla (sandbox-agent) imzalı iş belirteci, denemenin süresi kadar."""
@@ -37,10 +34,14 @@ def _job(tenant: str) -> str:
                        .for_tenant(uuid.UUID(tenant)))
 
 
+def _headers(tenant: str) -> dict[str, str]:
+    """agent-service'in ayarları (SG F1.4: belirteç ve imza anahtarı kasadan, ortamda yok)."""
+    settings = get_agent_settings().model_dump()
+    # SG F2 K3: kurum kasada imzalı iş belirtecinden
+    return {"x-hisar-service-token": settings["sandbox_service_token"], JOB_TOKEN_HEADER: _job(tenant)}
+
+
 URL = os.environ.get("SANDBOX_SERVICE_URL", "http://sandbox-k8s:30840")
-T = sys.argv[1] if len(sys.argv) > 1 else str(uuid.uuid4())
-H = {"x-hisar-service-token": _S["sandbox_service_token"],   # SG F2 K3: kurum kasada imzalı iş belirtecinden
-     JOB_TOKEN_HEADER: _job(T)}
 LIM = {"cpu_millis": 1000, "memory_mb": 1024, "pids": 256, "disk_mb": 256, "exec_timeout_s": 60, "ttl_s": 600}
 KEY = "0" * 23 + "1"
 # Pod içi loopback (k8s.py SANDBOXD_PORTS, BROWSER_PORT; tek kaynak): vekil düz HTTP'yi reddeder
@@ -96,8 +97,8 @@ def expect(label, ok, detail=""):
     print(f"{'tamam' if ok else 'SAPMA'}  {label:<34} {str(detail)[:100]}")
 
 
-async def call(url, tool, args, *, init=False):
-    async with (streamablehttp_client(url, headers=H, terminate_on_close=False) as (r, w, _),
+async def call(url, headers, tool, args, *, init=False):
+    async with (streamablehttp_client(url, headers=headers, terminate_on_close=False) as (r, w, _),
                 ClientSession(r, w) as s):
         if init:
             await s.initialize()
@@ -106,46 +107,49 @@ async def call(url, tool, args, *, init=False):
         return res.isError, "".join(getattr(x, "text", "") for x in res.content)
 
 
-async def main():
-    async with httpx.AsyncClient(base_url=URL, headers=H, timeout=240) as c:
-        r = await c.post("/v1/sessions", json={"tenant_id": T, "limits": LIM, "concurrency": 2, "browser": True,
+async def main(tenant: str, headers: dict[str, str]):
+    async with httpx.AsyncClient(base_url=URL, headers=headers, timeout=240) as c:
+        r = await c.post("/v1/sessions", json={"tenant_id": tenant, "limits": LIM, "concurrency": 2, "browser": True,
                                                "domains": ["example.com"], "key": KEY})
         created = r.status_code == HTTPStatus.CREATED
         expect("tarayıcılı oturum açılır", created, r.json().get("isolation") if r.is_success else r.text)
         if not created:
             return
         sid = r.json()["id"]
-        url = f"{URL}/v1/sessions/{sid}/mcp?tenant_id={T}"
+        url = f"{URL}/v1/sessions/{sid}/mcp?tenant_id={tenant}"
         try:
-            tools = await call(url, None, None, init=True)
+            tools = await call(url, headers, None, None, init=True)
             drift, tolerated = schema_drift({n: s["parameters"] for n, s in SCHEMAS.items()},
                                             {n: t.inputSchema for n, t in tools.items()})
             expect("şemalar sabit sürümün üst kümesi", not drift, drift or f"{len(SCHEMAS)} araç")
             for line in tolerated:
                 print(f"bilgi  {line}")
-            err, text = await call(url, "browser_navigate", {"url": "https://example.com"})
+            err, text = await call(url, headers, "browser_navigate", {"url": "https://example.com"})
             expect("izinli alan adı açılır", not err and "Example Domain" in text)
             for label, target in (("izinsiz alan adı reddedilir", "https://www.wikipedia.org"),
                                   ("özel adres reddedilir", "https://10.0.0.1")):
-                err, text = await call(url, "browser_navigate", {"url": target})
+                err, text = await call(url, headers, "browser_navigate", {"url": target})
                 expect(label, err, text.splitlines()[1] if err and "\n" in text else text)
             # Düz HTTP (TL kararı 2026-12-04, ggi-duz-http): yalnızca vekilin reddi geçer; her araç hatası SAPMA
-            _, text = await call(url, "browser_navigate", {"url": "http://example.com"})
+            _, text = await call(url, headers, "browser_navigate", {"url": "http://example.com"})
             expect("düz HTTP siteye ulaşmaz", DENIED in text, _shown(text))
             # Loopback (security şartı 2): Playwright `<-loopback>` ile loopback'i de vekile yollar; vekil reddeder.
             # Doğrudan erişim (ERR_CONNECTION_REFUSED / INVALID_HTTP_RESPONSE) ya da başka her hata SAPMA.
             for label, target in LOOPBACK:
-                _, text = await call(url, "browser_navigate", {"url": target})
+                _, text = await call(url, headers, "browser_navigate", {"url": target})
                 leaked = [m for m in LEAK if m in text.lower()]
                 expect(f"loopback kapalı: {label}", DENIED in text and not leaked, leaked or _shown(text))
-            again = await c.post("/v1/sessions", json={"tenant_id": T, "limits": LIM, "concurrency": 2,
+            again = await c.post("/v1/sessions", json={"tenant_id": tenant, "limits": LIM, "concurrency": 2,
                                                        "browser": True, "domains": ["example.com"], "key": KEY})
             expect("aynı anahtarla oturum sürer", again.is_success and again.json().get("resumed"), again.text[:80])
         finally:
-            await c.delete(f"/v1/sessions/{sid}", params={"tenant_id": T})
-        other = await c.post("/v1/sessions", json={"tenant_id": T, "limits": LIM, "concurrency": 2, "browser": True})
+            await c.delete(f"/v1/sessions/{sid}", params={"tenant_id": tenant})
+        other = await c.post("/v1/sessions", json={"tenant_id": tenant, "limits": LIM, "concurrency": 2,
+                                                   "browser": True})
         expect("izin listesiz tarayıcı açılmaz", other.status_code == HTTPStatus.CONFLICT, other.text[:80])
 
 
-asyncio.run(main())
-sys.exit(0 if results and all(results) else 1)
+if __name__ == "__main__":
+    tenant = sys.argv[1] if len(sys.argv) > 1 else str(uuid.uuid4())
+    asyncio.run(main(tenant, _headers(tenant)))
+    sys.exit(0 if results and all(results) else 1)
