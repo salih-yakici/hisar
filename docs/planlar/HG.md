@@ -1,6 +1,6 @@
 # HG — Tek akış (ADR-105) ve ajan hook'ları
 
-**Durum:** sürüm 5 (2026-12-14). Planı yönetici yazdı (TL: "ana oturumu sen al planı sen yaz"). Harfiyen metinler
+**Durum:** sürüm 6 (2026-12-14). Planı yönetici yazdı (TL: "ana oturumu sen al planı sen yaz"). Harfiyen metinler
 (ADR-105, anayasa, rol dosyaları, `settings.json`) `docs/planlar/HG-ekler.md`'de.
 
 ## Ne istiyoruz
@@ -17,8 +17,8 @@ plan (1 sayfa) → TL onayı → tasarım kapısı (1 tur) → kod → tek kontr
 1. **Plan bir sayfa.** Amaç, kabul ölçütleri, etki haritası, riskli alanlar (güvenlik ve yetki / kiracı / veri /
    dış API / kalite veto alanı), modül ve sözleşme / şema taslağı, adım → sahip ve test seviyesi, en çok 3 soru. Uygulama ayrıntısı (iç ad, kod, test metni) yazılmaz.
 2. **Önce dene.** Altyapı ya da dış bileşen işinde gerçek denetim veya derleme, plan onayından önce bir kez koşulur.
-3. **Tasarım kapısı tek tur.** Denetmen ve değişiklik §11 veto konusuna dokunuyorsa security / public-api-engineer / ai-quality
-   aynı turda bakar.
+3. **Tasarım kapısı tek tur.** Denetmen; değişiklik §11 veto konusuna dokunuyorsa security / ai-quality, dış API'de
+   public-api-engineer aynı turda bakar.
    - `UYGUN`: bulgular kayda not olarak girer, plan değişmez, kod başlar.
    - `YENİDEN`: bulgu madde 4'teki üç tetikten birine giriyorsa (tasarımda da aynı liste) ya da plan riskli alanı
      işaretlememiş ama içeriği §11 veto konusuna veya dış API'ye dokunuyorsa.
@@ -30,8 +30,8 @@ plan (1 sayfa) → TL onayı → tasarım kapısı (1 tur) → kod → tek kontr
      da istisnası; mimari / kod standardı kuralının, taban ya da izin listesinin kapsamı);
    - güvenlik ya da yetki, kiracı sınırı, veri (göç, saklanan ad), modüller arası sözleşme, üretilen şema ya da dış
      API'ye planda olmayan bir dokunuş.
-5. **Sonda tek kontrol.** Reviewer, denetmen ve değişiklik §11 veto konusuna dokunuyorsa security birlikte bakar. Kod / test bulgusu aynı kapıda
-   düzeltilir ve doğrulanır; yeni tur yok. Commit başına ayrı onay ve iş ortasında ara inceleme yok.
+5. **Sonda tek kontrol.** Reviewer ve denetmen; değişiklik §11 veto konusuna dokunuyorsa security / ai-quality, dış API'de
+   public-api-engineer birlikte bakar. Kod / test bulgusu aynı kapıda düzeltilir ve doğrulanır; yeni tur yok. Commit başına ayrı onay ve iş ortasında ara inceleme yok.
 6. **İş başına tek kayıt dosyası.** Kararlar sona eklenir, eski bölüm değişmez (değişirse CI kararı düşürür).
 
 ## Ne kalkıyor, ne kalıyor
@@ -46,6 +46,7 @@ plan (1 sayfa) → TL onayı → tasarım kapısı (1 tur) → kod → tek kontr
 | Commit başına veto onayı, ara inceleme → tasarımda ve sonda | Etki haritası, test zayıflatma yasağı |
 | Teslimde şart → yeniden teslim turu → aynı kapıda kapanış | UYGUN DEĞİL'de iş durur, TL karar verir |
 | İki tur hedefi, üçüncü tur sorusu | Acil durum yolu, düzenli denetim, anayasa incelemesi |
+| Kullanıcıya görünen metin için önceden TL sorusu → keşif, TL teslimde görür | — |
 
 Kaldırılan kuralların metni ANAYASA §10 / §12 / §13'ten ve `.claude` rol dosyalarından aynı commit'te silinir. ADR-093,
 ADR-101, ADR-102 metinleri tarihçe olduğu için silinmez; "ADR-105 ile değişti" notu alır. Tam liste ve harfiyen
@@ -87,9 +88,9 @@ Hook erken uyarıdır; bağlayıcı denetim CI'da kalır. Biçim, adım 2'de Cla
 
 | # | Sahip | İş | Test |
 |---|---|---|---|
-| 1 | devops | `tl_approval.py`: tek kayıt dosyası (sona ekleme, bölüm okuma), `--pending` kipi | `test_tl_approval_check.py`, her kurala kırmızı + yeşil örnek; bugünkü geçmiş 0 döner; kırmızı: önceki bölüm değişti, son tasarım bölümü başka SHA, son tasarım bölümü UYGUN DEĞİL (düşürme), yalnızca teslim bölümünde `KARAR: UYGUN`, yürürlükten sonra bölümsüz yeni kayıt; yeşil: sona ekleme, bölümsüz eski kayıt; `test_record_falls_when_record_changed_after_it_was_added` beklentisi değişmez (önceki bölüm değişikliğinin kırmızı örneği); `--pending`: ileti `-F` dosyasından, dosya listesi `git commit -- <yollar>` yollarından (yoksa `git diff --cached --name-only`), ata HEAD |
+| 1 | devops | `tl_approval.py`: tek kayıt dosyası (sona ekleme, bölüm okuma), `--pending` kipi; yürürlük ölçütü: kaydı ekleyen commit'te `docs/adr/README.md` `## ADR-105 ` başlığını içeriyorsa kayıt yürürlükten sonradır (adım 1'de yürürlük commit'i yoktur, SHA sabitlenmez) | `test_tl_approval_check.py`, her kurala kırmızı + yeşil örnek; bugünkü geçmiş 0 döner; kırmızı: önceki bölüm değişti, son tasarım bölümü başka SHA, son tasarım bölümü UYGUN DEĞİL (düşürme), yalnızca teslim bölümünde `KARAR: UYGUN`, yürürlükten sonra bölümsüz yeni kayıt; yeşil: sona ekleme, bölümsüz eski kayıt; `test_record_falls_when_record_changed_after_it_was_added` beklentisi değişmez (önceki bölüm değişikliğinin kırmızı örneği); `--pending`: ileti `-F` dosyasından, dosya listesi `git commit -- <yollar>` yollarından (yoksa `git diff --cached --name-only`), ata HEAD |
 | 2 | devops | `agent_hooks.py`; git işlemleri komuttaki `git -C <yol>` / baştaki `cd <yol>` hedefinde, yoksa girdideki `cwd`'de koşar; `git grep` engellenmez; Grep / Glob'da `path` `infra` ise `glob` `.env` dışlamadıkça engellenir | `test_agent_hooks.py`, her kural için kırmızı + yeşil örnek (geçici dizinde sahte `settings.json` ile); gerçek `.claude/settings.json` denetimi adım 3'te açılır |
-| 3 | yönetici | E0–E8: ADR-105, ANAYASA §10/§12/§13, `docs/denetim/README.md`, `.claude` süreç metinleri, `CLAUDE.md`, `settings.json`; `ci_parts.py` `DOCS_TESTS` satırı aynı commit'te `TL istisnası:` satırıyla (sahip devops, danışıldı); ADR-103 madde 3 belge testleri listesinin sonuna `` `backend/tests/test_agent_hooks.py` (`.claude/settings.json`'u okur; ek 2) `` eklenir (E1) | `test_agent_docs.py`, `test_ci_parts.py`, `test_tl_approval_check.py`, `test_agent_hooks.py` |
+| 3 | yönetici | E0–E8: ADR-105, ANAYASA §10/§12/§13, `docs/denetim/README.md`, `.claude` süreç metinleri, `CLAUDE.md`, `settings.json`; `ci_parts.py` `DOCS_TESTS` satırı aynı commit'te `TL istisnası:` satırıyla (sahip devops, danışıldı); ADR-103 madde 3'te `` `backend/tests/test_english_code.py` (.claude altındaki dosya adlarını denetler; ek 1). `` → `` `backend/tests/test_english_code.py` (.claude altındaki dosya adlarını denetler; ek 1), `backend/tests/test_agent_hooks.py` (.claude/settings.json dosyasını okur; ek 2). `` (E1; açıklamada ters tırnak yok: `test_ci_parts.py` `_adr103_lists` her ters tırnaklı öğeyi listeye alır) | `test_agent_docs.py`, `test_ci_parts.py`, `test_tl_approval_check.py`, `test_agent_hooks.py` |
 | 4 | yönetici | Temizlik (E9.1–E9.3): ADR durum dizini ve işaret notları, ANAYASA düzeltmeleri, CLAUDE.md ve `.claude` kopyalarının sadeleşmesi | `test_agent_docs.py`, `test_english_code.py`, `git grep` ile ölü atıf yok |
 | 5 | yönetici | Deneme: her hook kuralı bir kez engellesin, bir kez geçirsin (ana kopya, çalışma kopyası, alt ajan); deneme, çalışma kopyasında başlatılan yeni bir Claude Code oturumunda | sonuç iş kaydında |
 
@@ -121,3 +122,4 @@ onayı. ADR-105 yürürlüğe girince bekleyen GGI yeni kurallarla kapatılır.
 ## Sürüm geçmişi
 
 - Sürüm 5 (2026-12-14): sürüm 4 @ 5d876481 tasarım kaydının (`docs/denetim/2026-12-14-hg-tasarim.md`, ŞARTLI UYGUN) 11 bulgusundaki düzeltme metinleri harfiyen işlendi (adım 6 çıktı, Geçiş ve Etki haritası eklendi); öneri olarak yalnızca hook'ta `git commit --amend` / `--force-with-lease` / `+refspec` engeli ve ADR-105 madde 10'da kullanıcıya görünen metin; TL kararı `docs/denetim/2026-12-14-tl-karar-HG-s5.md`.
+- Sürüm 6 (2026-12-14): sürüm 5 @ 14417b85 tasarım kaydının (`docs/denetim/2026-12-14-hg-tasarim-2.md`, ŞARTLI UYGUN) 7 bulgusundaki düzeltme metinleri harfiyen işlendi; öneriden E9.4 satırının eylemi geri eklendi; TL kararı `docs/denetim/2026-12-14-tl-karar-HG-s6.md`.

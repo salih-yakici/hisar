@@ -43,8 +43,8 @@ eklendi. Bu kurallar aynı işe birden çok kez baktırır; denetimin gücünü 
    Tetikte iş durur, TL'ye tek soru gider; TL kabul ederse madde 4'teki `YENİDEN` yolu izlenir. Tür belirsizse
    tetiktir. Hiçbir keşif şunlara izin vermez: testi silmek, atlatmak ya da beklentisini zayıflatmak, planlanan testi
    daraltmak, kabul ölçütünü gevşetmek, kapı atlatmak, denetmen kararını yorumlamak.
-6. **Tek kontrol, sonda.** Aşama sonunda, push'tan önce reviewer, denetmen ve değişiklik §11 veto konusuna dokunuyorsa `security` / `ai-quality`
-   (veto alanı) ile `public-api-engineer` (dış API) birlikte bakar. Kod ya da teste ait bulgu aynı kapıda kapanır:
+6. **Tek kontrol, sonda.** Aşama sonunda, push'tan önce reviewer ve denetmen; değişiklik §11 veto konusuna dokunuyorsa `security` /
+   `ai-quality`, dış API'de `public-api-engineer` birlikte bakar. Kod ya da teste ait bulgu aynı kapıda kapanır:
    düzeltme commit'leri atılır, bulguyu veren rol açık bulguları ve düzeltme commit'lerinin diff'inin tamamını okur; düzeltme diff'i açık bulguların dışına çıkıyorsa kapanış verilmez (o değişiklik keşif ya da tetik olarak değerlendirilir); kapı komutları düzeltmeden sonra yeniden koşar ve sonuç aynı bölüme yazılır; karar aynı kayıt
    bölümüne yazılır.
    Teslimdeki `ŞARTLI UYGUN` böylece kapının içinde `UYGUN`'a döner; yeni tur açılmaz. Bulgu bir tetikse madde 5.
@@ -86,8 +86,9 @@ eklendi. Bu kurallar aynı işe birden çok kez baktırır; denetimin gücünü 
 
 **Gerekçe.** Bir işe ne kadar sık bakıldığı ile ne kadar iyi bakıldığı ayrı şeylerdir; güvence, doğru noktada bir kez
 ve eksiksiz bakmaktan gelir. Tasarımda kabul ölçütü, kapsam ve riskli alanlar; sonda ise kodun kendisi denetlenir, bu
-iki nokta arasında çıkan küçük konular kaydedilip sonda doğrulanır. Gerçek risk taşıyan değişiklikler (kabul ölçütü,
-kapsam, güvenlik, kiracı, veri, dış API) yine yeni tura gider; bu yüzden hiçbir güvence gevşemez. Kayıt tek dosyada
+iki nokta arasında çıkan küçük konular kaydedilip sonda doğrulanır. Gerçek risk taşıyan değişiklikler (madde 5'teki
+üç tetik) yine yeni tura gider. Bilinçli tek gevşeme madde 10'daki kullanıcıya görünen metindir: TL onu önceden değil
+teslimde görür. Kayıt tek dosyada
 toplanınca hem karar izi korunur hem de kaydın kendisi yeni iş doğurmaz.
 
 **Reddedilenler.**
@@ -118,7 +119,7 @@ Her işaret ilgili maddenin başına köşeli parantezle eklenir (ADR-101 / ADR-
 | ADR-101 madde 1 (`:5193`, mevcut işaretten sonra) | `[**ADR-105 madde 5 ile değişti:** listede olmayan tüketici keşiftir; riskli alana değiyorsa tetiktir.]` |
 | ADR-102 madde 1 (`:5270`) | `[**ADR-105 madde 2 ile değişti:** plan tek sayfa, uygulama ayrıntısız.]` |
 | ADR-102 madde 2 (`:5274`) | `[**ADR-105 madde 5 ile kaldırıldı:** (A) / (B) / (C) yerine keşif ve üç tetik; son alt madde (yasaklar) aynen kalır.]` |
-| ADR-102 madde 3 (`:5309`) | `[**ADR-105 madde 4 ile değişti:** kabul ölçütünü ya da kapsamı değiştirmeyen her bulgu not; "tek yol" ölçütü yok.]` |
+| ADR-102 madde 3 (`:5309`) | `[**ADR-105 madde 4 ile değişti:** ADR-105 madde 5 tetiklerine girmeyen her bulgu not; "tek yol" ölçütü yok.]` |
 | ADR-102 madde 5 (`:5323`) | `[**ADR-105 ile kaldırıldı:** iki tur hedefi ve üçüncü tur sorusu; tasarım kapısı tek tur. Son alt madde (TL isteğini aşan öneri) kalır.]` |
 | ADR-093 madde 2 (`:4186`) | `[**ADR-105 madde 7 ile değişti:** kayıt yalnızca sona eklenir; karar son tasarım bölümünden okunur.]` |
 
@@ -126,8 +127,7 @@ ADR-103'ün sonuna (ek 1'den sonra):
 
 ```markdown
 **Ek 2 (2026-12-14, HG; ADR-105 madde 8).** Madde 3 belge testleri listesine `backend/tests/test_agent_hooks.py`
-eklendi: test `.claude/settings.json`'u okur, belge PR'ında da koşmalıdır. Madde 3 belge testleri listesine
-`backend/tests/test_agent_hooks.py` eklenir. `ci_parts.py` › `DOCS_TESTS` aynı işte
+eklendi: test .claude/settings.json dosyasını okur, belge PR'ında da koşmalıdır. `ci_parts.py` › `DOCS_TESTS` aynı işte
 güncellenir; eşitlik testi değişmez.
 ```
 
@@ -315,8 +315,10 @@ commit'i kayda atıf verir.
 ## Akış (§10'un ekipteki karşılığı, ADR-105)
 
 1. **Görev** — TL: kapsam ve kabul ölçütü.
-2. **Plan** — `planner`, tek sayfa: amaç, kabul ölçütleri, etki haritası, riskli alanlar, adım → sahip, en çok 3 TL
-   sorusu; altyapı / dış bileşen işinde ön doğrulama çıktısı. Uygulama ayrıntısı yok. **Dur:** TL'ye sunulur.
+2. **Plan** — `planner`, tek sayfa: amaç, kabul ölçütleri, etki haritası, riskli alanlar (güvenlik ve yetki, kiracı,
+   veri, dış API, kalite veto alanı), modül (§2) ve sözleşme / şema taslağı (alan düzeyi), adım → sahip ve test
+   seviyesi (§9), en çok 3 TL sorusu; altyapı / dış bileşen işinde ön doğrulama çıktısı. Uygulama ayrıntısı yok.
+   **Dur:** TL'ye sunulur.
 3. **TL onayı** — onaylanan plan `TL onayı:` satırıyla commit edilir.
 4. **Tasarım kapısı (tek tur)** — `auditor` o commit'teki planı kendisi okur; değişiklik §11 veto konusuna
    dokunuyorsa `security`, dış API'de `public-api-engineer`, veto alanında `ai-quality` aynı turda bakar. Kaydı yönetici
@@ -327,8 +329,8 @@ commit'i kayda atıf verir.
    ölçer, davranış değişikliğinin çağıran, test, eval ve belge tüketicilerini `git grep` ile arar. Adım başı commit,
    `Denetim:` satırıyla; push yok. Keşif `Keşif:` satırıyla (aşağıda).
 6. **Öz-kontrol** — §13 bitti tanımı ve kapı komutları (`backend-gates` / `frontend-gates`), çıkış koduyla.
-7. **Teslim kapısı (tek kontrol)** — aşama sonunda, push'tan önce `reviewer`, `auditor` ve değişiklik §11 veto
-   konusuna dokunuyorsa `security` / `ai-quality` / `public-api-engineer` birlikte. Kod ya da test bulgusu aynı kapıda
+7. **Teslim kapısı (tek kontrol)** — aşama sonunda, push'tan önce `reviewer`, `auditor`; değişiklik §11 veto
+   konusuna dokunuyorsa `security` / `ai-quality`, dış API'de `public-api-engineer` birlikte. Kod ya da test bulgusu aynı kapıda
    kapanır: düzeltme commit'i, bulguyu veren rol açık bulguları ve düzeltme commit'lerinin diff'inin tamamını okur;
    düzeltme diff'i açık bulguların dışına çıkıyorsa kapanış verilmez (o değişiklik keşif ya da tetik olarak
    değerlendirilir); kapı komutları düzeltmeden sonra yeniden koşar ve sonuç aynı bölüme yazılır; karar aynı kayıt
@@ -377,7 +379,7 @@ kararını yorumlama hiçbir durumda yapılmaz. İş sonunda TL'ye tek özet: ya
 ## E5 — `.claude/agents/auditor.md`
 
 - `:3` içinde `UYGUN / ŞARTLI UYGUN / UYGUN DEĞİL` → `UYGUN / YENİDEN / UYGUN DEĞİL (tasarım), UYGUN / ŞARTLI UYGUN / UYGUN DEĞİL (teslim; açık bulgu aynı kapıda kapanır)`.
-- `:50` sonuna: ` Tek tursun: madde 5 tetiklerine girmeyen her bulgu `TESLİM NOTLARI`'dır; plan metninin üslubu bulgu
+- `:50` sonuna: ` Tek tursun: ADR-105 madde 5 tetiklerine girmeyen her bulgu `TESLİM NOTLARI`'dır; plan metninin üslubu bulgu
   değildir.`
 - `:91–93` →
 
@@ -558,5 +560,5 @@ yapılmadı (not).
 - `tenant_guardrails` tablosunun kaldırma göçü (platform-engineer).
 - Ön yüz `mcp_url_*` eşanlamlısının silinmesi (frontend-engineer).
 - `infra/limits.toml:200` yorumu, `harness/services/engine.py:2` ADR atfı (sahipleri).
-- ADR-094'ün 23 boş taban dosyası: 22 `backend/tests/baselines` (test-engineer), 1 `frontend/src/baselines` (frontend-engineer)
+- ADR-094'ün 23 boş taban dosyası: 22 `backend/tests/baselines` (test-engineer), 1 `frontend/src/baselines` (frontend-engineer): madde 7'ye göre sil ya da "boş dosya kalır" eki.
 - `infra/drill/restart_drill.py:19` sabit compose listesi (devops).
