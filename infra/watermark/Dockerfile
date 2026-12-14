@@ -19,6 +19,13 @@ ADD --checksum=sha256:8a78e8a83584113523e161fc599fcab10fd0e94c04d2eb9d2fa1e9ec91
 COPY server.py ./
 
 FROM python:3.12.15-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1
+# Debian güvenlik düzeltmeleri iki hafta önceki anlık görüntüden (§7.14, GGI; apt-get(8) -S). Valid-Until yalnızca bu
+# iki komutta atlanır: sabit tarihli anlık görüntüde tazelik denetiminin amacı yok, imza ve hash doğrulaması sürer
+# (apt.conf(5), snapshot.debian.org); imajın apt yapılandırmasına yazılmaz.
+ARG APT_SNAPSHOT=20261125T120000Z
+RUN apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false update \
+ && apt-get -S "$APT_SNAPSHOT" -o Acquire::Check-Valid-Until=false -y upgrade \
+ && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin hisar
 WORKDIR /app
 COPY --from=build --chmod=a+rX /app /app

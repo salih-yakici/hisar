@@ -1084,7 +1084,7 @@ services:
     <<: [*restart, *hardened]
     profiles: [app]
     build: ./watermark
-    image: hisar-watermark:1
+    image: hisar-watermark:2
     mem_limit: ${WATERMARK_MEM_LIMIT:-1g}
     cpus: ${WATERMARK_CPUS:-2}
     environment:

@@ -55,7 +55,7 @@ def test_nightly_trivy_covers_images_locks_and_own_builds():
     for lock in ("backend/uv.lock", "infra/voice-agent/uv.lock", "infra/watermark/uv.lock",
                  "frontend/package-lock.json", "tools/pyright/package-lock.json"):
         assert lock in text, lock
-    for image in ("hisar-watermark:1", "hisar-sandbox:2", "hisar-sandbox-browser:2"):
+    for image in ("hisar-watermark:2", "hisar-sandbox:2", "hisar-sandbox-browser:2"):
         assert image in text, image
 
 
