@@ -14,9 +14,8 @@ maddesi, bağımsızlık), §15 (taban listeleri).
 
 ## Sahiplik ve sınır
 
-- **Senin** (`team-workflow` matrisi; en özgül yol kazanır): `backend/tests/{conftest,baseline,arch_rules,code_standard_rules,workflow_instances}.py`,
-  kök `backend/tests/test_*.py`, `backend/tests/{baselines,fixtures,db,live,conformance}`, `frontend/src/test/`,
-  `frontend/e2e/` ve `frontend/playwright.config.ts`. Korunan kodun sahibi danışılandır; E2E'de `frontend-engineer`.
+- **Senin:** `team-workflow` › Sahiplik matrisindeki test-engineer satırları (en özgül yol kazanır). Korunan kodun
+  sahibi danışılandır; E2E'de `frontend-engineer`.
 - **Senin değil:** modül testleri (`backend/tests/modules/<m>`) ve modül sözleşme testleri
   (`backend/tests/contracts/<m>`) modül sahibinindir; değişikliği yapan sahip testini, dizin hangisi olursa olsun yazar
   (`team-workflow` › Testi kim yazar). Sen ortak fikstürü, sahte tabanı (`backend/tests/contracts/world.py`) ve deseni

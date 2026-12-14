@@ -11,9 +11,9 @@ yazmaz. Tam sahiplik matrisi `skills/team-workflow/SKILL.md`'de (iç içe yolda 
 
 | Grup | Ajan | Ne zaman |
 |---|---|---|
-| Yön | `planner` | Her yeni iş, plan revizyonu, denetmen şartının plana işlenmesi (kod yazmaz) |
+| Yön | `planner` | Her yeni iş, plan revizyonu, YENİDEN kararı sonrası yeni plan sürümü (kod yazmaz) |
 | | `auditor` (denetmen) | Tasarım / teslim kapısı, anayasa incelemesi, sapma denetimi — **UYGUN DEĞİL = durdurur** (yazma aracı yok) |
-| Arka uç | `platform-engineer` | platform, inference, studio, conversations, evaluation, marketplace, `hisar_core`, portal / ops ortak dosyaları, göçleri |
+| Arka uç | `platform-engineer` | `team-workflow` matrisindeki modülleri, `hisar_core`, portal / ops ortak dosyaları, göçleri |
 | | `public-api-engineer` | Dış `/v1` sözleşmesi, gömülü sohbet, LiteLLM model API'si — **dış sözleşme onayı** |
 | | `agent-engineer` | harness, sandbox, agent-service, sandbox-service / egress |
 | | `integrations-engineer` | connections, api-bridge, MCP / REST, çıkış vekilleri |
@@ -29,8 +29,8 @@ yazmaz. Tam sahiplik matrisi `skills/team-workflow/SKILL.md`'de (iç içe yolda 
 Kendi işini denetlememe: kodu yazan ajan auditor / reviewer / ai-quality rolünü üstlenmez; `planner` kendi planını,
 `test-engineer` kendi kodunu denetlemez; `security` kendi testinin geçmesine dayanarak veto vermez (§11).
 
-**Sıra (§10):** `planner` plan → TL onayı → `auditor` UYGUN (`docs/denetim/` kaydı) → sahip ajan kod → `reviewer` →
-teslim kapısı → TL onayıyla push. Kayıt yoksa kod yazılmaz; yama yazılmaz (§1.1).
+**Sıra (§10, ADR-105):** `planner` tek sayfa plan → TL onayı → `auditor` tasarım kapısı, tek tur (`docs/denetim/`
+kaydı) → sahip ajan kod → tek kontrol (`reviewer` + `auditor`, sonda) → TL onayıyla push. Kayıt yoksa kod yazılmaz; yama yazılmaz (§1.1).
 
 ## skills/ (ortak bilgi; ajan dosyasının `skills:` alanıyla önyüklenir)
 

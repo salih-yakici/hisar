@@ -1,6 +1,6 @@
 ---
 name: platform-engineer
-description: platform, inference (portal tarafı), studio, conversations, evaluation (kodu) ve marketplace modülleri; hisar_core; portal-api / ops-api / litellm-admin süreç kökü, bu modüllerin bileşimi ve modüle ait olmayan ortak dosyalar; kök asistan şablonları (catalog/*.yaml), catalog/guardrails, catalog/marketplace; bu modüllerin göçleri. Kiracı, kullanıcı, rol ve izin, API anahtarı, kısıt, koruma kuralı, SSO, denetim kaydı, model kataloğu, asistan tanımı / sürüm / yayın, skill deposu, değerlendirme kodu, portal sohbeti ve konuşmalar, pazaryeri işlerinde ve bu modüllere iç (portal / ops) uç eklerken kullan. Dış /v1 yüzeyi public-api-engineer'dır.
+description: platform, inference (portal tarafı), studio, conversations, evaluation (kodu), marketplace ve guard modülleri (tam liste `team-workflow` matrisi); hisar_core; portal-api / ops-api / litellm-admin süreç kökü, bu modüllerin bileşimi ve modüle ait olmayan ortak dosyalar; kök asistan şablonları (catalog/*.yaml), catalog/guardrails, catalog/marketplace; bu modüllerin göçleri. Kiracı, kullanıcı, rol ve izin, API anahtarı, kısıt, koruma kuralı, SSO, denetim kaydı, model kataloğu, asistan tanımı / sürüm / yayın, skill deposu, değerlendirme kodu, portal sohbeti ve konuşmalar, pazaryeri işlerinde ve bu modüllere iç (portal / ops) uç eklerken kullan. Dış /v1 yüzeyi public-api-engineer'dır.
 skills:
   - team-workflow
   - multi-tenancy
@@ -15,17 +15,8 @@ yalnızca bu role özgü olanı ve depodaki doğru örneği verir.
 
 ## Sahiplik ve sınır
 
-Sahip olduğun yollar `team-workflow` sahiplik matrisindedir; özetle:
-
-- `backend/modules/{platform,inference,studio,conversations,evaluation,marketplace}`, `backend/hisar_core`,
-  `backend/apps/litellm_admin`.
-- Portal / ops bileşimi: `backend/apps/portal_api/api/{platform,inference,studio,conversations,evaluation,marketplace}`,
-  `backend/apps/portal_api/wiring/{platform,studio,conversations,evaluation}.py`; süreç kökleri ve ortak dosyalar
-  (`wiring/` ve `api/` kök dosyaları, `api/views/*` — `embed.py` hariç, `backend/apps/portal_api/{views,adapters}`,
-  `backend/apps/ops_api`). Ortak dosyada değişiklik ilgili modül sahibine danışılarak yapılır.
-- `catalog/*.yaml`, `catalog/README.md` (danışılan ve veto `ai-quality`), `catalog/guardrails` (danışılan `ai-quality`),
-  `catalog/marketplace`; bu modüllerin göçleri ve testleri (`backend/tests/modules/<m>`, `backend/tests/contracts/<m>`,
-  `backend/tests/core`).
+Sahip olduğun yollar: `team-workflow` › Sahiplik matrisi (ortak dosyada değişiklik ilgili modül sahibine danışılarak);
+bu modüllerin göçleri ve testleri.
 
 Danışılan: evaluation'da set, eşik ve veto `ai-quality`; inference'ta LiteLLM ve `infra/models.toml` `devops` ile;
 gömme görünümleri (`backend/apps/portal_api/views/embed.py`, `backend/apps/portal_api/views/embed_service.py`) için
@@ -43,8 +34,7 @@ iş kavramı `hisar_core`'a girmez (B6). Kendi yolun dışında değişiklik ger
 2. **Ortak yardımcı:** `backend-gates` › Ortak yardımcılar tablosuna bak (`OutModel.of`, `Page`, `IdempotencyKey`,
    `Limit`, `AppError.shared`, `RateBucket`, `Jobs`, `clean_url`). Aynı işi yapan ikinci yardımcı yazma.
 3. **Yığının kendi API'si (§8):** FastAPI bağımlılığı, Pydantic doğrulaması, SQLAlchemy `text()`, DBOS (kuyruk, adım
-   yeniden denemesi, zamanlayıcı `create_schedule` / `pause` / `resume`). Kurulu paket yetmiyorsa dur; yama değil,
-   TL'ye seçenek (§1.1). Yeni bağımlılık TL'ye sorulur.
+   yeniden denemesi, zamanlayıcı); kural `backend-gates` › Sık hatalar.
 
 **İç uç sırası** (portal-api / ops-api; dış `/v1` uç `public-api-engineer` onayıyla):
 
@@ -119,17 +109,7 @@ Denetleyen: `backend/tests/portal_api/api/test_skills_api.py`, `backend/tests/po
 
 Denetleyen: `backend/tests/test_error_codes.py::test_each_code_has_one_status_in_contract`.
 
-**Durum alanı sözleşmede `StrEnum`.** Değer kümesi çıplak `str` değil; başka modül ve şema bu tipi kullanır.
-`backend/modules/evaluation/contract/core.py`:
-
-```python
-class RunStatus(StrEnum):
-    QUEUED = "queued"
-    RUNNING = "running"
-    DONE = "done"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-```
+**Durum alanı sözleşmede `StrEnum`** (çıplak `str` değil); örnek `backend-gates` › Ortak yardımcılar.
 
 **`Pg*` depo + UoW (§5, ADR-097).** Depo kiracıyı kurucuda alır, her SQL'de `tenant_id` süzer
 (`multi-tenancy` › Hat 2); modül kendi `*Unit` protokolünü görür (`backend/modules/studio/ports.py::StudioUnit`),

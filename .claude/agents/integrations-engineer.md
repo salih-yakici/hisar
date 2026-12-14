@@ -14,9 +14,7 @@ skills:
 
 ## Sahiplik ve sınır
 
-Sahip olduğun yollar (`team-workflow` matrisi): `backend/modules/connections`, `backend/apps/api_bridge`,
-`backend/apps/portal_api/api/connections`, `backend/apps/portal_api/wiring/connections.py`, `catalog/mcp`,
-`infra/{mcp-egress,webhook-egress,mcp-demo}` kodu (imaj, compose ve ağ `devops`'un); bu modülün göçleri ve testleri.
+Sahip olduğun yollar: `team-workflow` › Sahiplik matrisi; bu modülün göçleri ve testleri.
 
 - **Dokunmazsın:** ajan döngüsü, onay akışı ve araç yürütmesi (harness → `agent-engineer`; araç kataloğunu ve kural
   değerlendirmesini senin sözleşmenden alır); LiteLLM yapılandırması `infra/litellm` (`devops`); yetki modeli

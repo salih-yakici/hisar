@@ -6,6 +6,133 @@ Yeni karar → bu dosyaya ekle. Mevcut kararı değiştiriyorsan eskisini silme,
 
 ---
 
+## Durum dizini (ADR-105 madde 11)
+
+Okuyan önce bu tabloya bakar. Durum: `geçerli`, `değişti` (yerine geçen ADR; eski ADR'nin başlığı altında işaret
+notu), `atıl`, `süreç → ADR-105`. Çelişkide ADR metni ve işaret notunun gösterdiği yerine geçen ADR'nin metni
+geçerlidir; karar metinleri değişmez.
+
+| ADR | Başlık | Durum | Yerine geçen / not |
+|---|---|---|---|
+| 001 | Vektör deposu: pgvector | geçerli |  |
+| 002 | Ajan çalışma zamanı: LangGraph | geçerli |  |
+| 003 | Gateway: LiteLLM, portal ayrı | geçerli |  |
+| 004 | Keycloak Faz 1'de yok | değişti | ADR-013 |
+| 005 | Langfuse self-hosted, içerik loglaması kapalı | geçerli |  |
+| 006 | Görsel ajan tasarımcısı yapılmayacak | geçerli |  |
+| 007 | Salt okunur başlangıç | değişti | ADR-040 |
+| 008 | Open WebUI: tek demo instance, müşteriye özel talep üzerine | atıl | kurulmadı (ADR'deki not) |
+| 009 | Tek giriş kapısı ve anahtar devri | geçerli |  |
+| 010 | Veritabanı rol ayrımı (RLS'in gerçekten çalışması) | değişti | ADR-091 |
+| 011 | Gömme modeli geçiş yolu | geçerli |  |
+| 012 | RAG ve ajan birinci günden, kısıtlarla | değişti | ADR-040 |
+| 013 | Kimlik: Keycloak, Aşama 1.1'den itibaren | değişti | ADR-092 |
+| 014 | Kendi kendine kayıt + operatör onayı | değişti | ADR-092 |
+| 015 | Kiracı üyeliğinin doğruluk kaynağı: `users` tablosu | değişti | ADR-092 |
+| 016 | Gözlemlenebilirlik: Prometheus + Loki + Grafana, kendi sunucumuzda | değişti | ADR-029 |
+| 017 | Doküman ayrıştırma: hafif kütüphaneler + kayıt defteri, OCR sonra | geçerli |  |
+| 018 | LiteLLM özellikleri bizim portalımız üzerinden sunulur | değişti | ADR-104 |
+| 019 | KVKK koruma kuralları: LiteLLM içerik filtresi, kiracı takımına bağlı politika | değişti | ADR-104 |
+| 020 | Asistanı müşteri uygulamasına gömme: sunucudan kısa ömürlü opak belirteç | geçerli |  |
+| 021 | MCP bağlantıları: LiteLLM MCP geçidi, çıkış vekili, operatör onayı, yalnızca okuma araçları | geçerli |  |
+| 022 | Sohbet akışı: gerçek token akışı, tamponsuz yönlendirme, gövde sınırı uygulamada | geçerli |  |
+| 023 | Çoklu dil: i18next, Türkçe metin anahtar, İngilizce karşılıklar ayrı dosyada | geçerli |  |
+| 024 | Asistan değerlendirmesi: müşterinin altın seti, yargıç + kesin kontroller, süreç içi işçi | değişti | ADR-058 |
+| 025 | Anlamsal koruma katmanı: desen + küçük koruma modeli + eylem politikası (b' dar kapsamla karar) | değişti | ADR-104 |
+| 026 | GPU sunucusu modelleri: tek H200, Qwen3.8-27B + bge-m3 + Qwen3-Reranker + Qwen3Guard, `bp-` adları | değişti | ADR-057 |
+| 027 | Keycloak giriş ve e-posta teması: keycloak.v2 üstüne marka, kayıt Keycloak'ta kalır | geçerli | görünüm: ADR-090 ek 2 |
+| 028 | Nesne deposu RustFS (MinIO dağıtımı bıraktı); sürümler özetle sabit | değişti | ADR-028 eki (H15) |
+| 029 | Operatör konsolu: ayrı süreç, ayrı realm (parola + OTP), ayrı ana makine | değişti | ADR-069 |
+| 030 | Fiyat: liste fiyatı (models.toml) × kurum çarpanı; aylık bütçe LiteLLM'de zorlanır | geçerli |  |
+| 031 | Asistan sağlığı: içeriksiz koşu özeti, kategorili hata, referans kodu | değişti | ADR-059 |
+| 032 | Konuşma geçmişi (portal), bağlam bütçesi, operatör asistan sağlığı ve konsoldan kurum kısıtları | değişti | ADR-082 |
+| 033 | Asistan istatistiği ve k-anonim soru konuları (kurum açar) | geçerli |  |
+| 034 | Kurum SSO'su: sihirbaz + DNS kanıtı + operatör onayı | değişti | ADR-092 |
+| 035 | Üretimde dış erişim: TLS Traefik'te, Let's Encrypt, öndeki WAF, operatör konsolu VPN'siz | geçerli |  |
+| 036 | Kendini iyileştiren döngü: geri bildirim, değerlendirme adayı, eksik bilgi | geçerli |  |
+| 037 | Sohbet ekranı ve yerleşik genel asistan | geçerli | EN planı adları (aşağıda) |
+| 038 | Sohbete dosya ekleme; memnuniyet her asistanda | değişti | ADR-042 |
+| 039 | Asistan avatarı ve asistanlara özgü kart görseli | geçerli |  |
+| 040 | Onaylı yazma: MCP yazma araçları kullanıcı onayıyla (insan döngüde) | değişti | ADR-044 |
+| 041 | Ajan harness: LangChain Deep Agents üzerinde, politika middleware'de | değişti | ADR-055 / ADR-059 |
+| 042 | Yalıtılmış çalışma ortamı (sandbox): gVisor, aynı sunucuda süzgeçli Docker API | değişti | ADR-065 |
+| 043 | Asistan yaşam döngüsü: taslak, sürüm, yayın, yönetişim kuralları | geçerli |  |
+| 044 | İzin katmanı ve kesintili çalıştırma (onayda dur, kaldığı yerden devam) | değişti | ADR-064 |
+| 045 | Skill deposu: biçim ve görev skill'leri, aşamalı yükleme, kurum skill'i | değişti | ADR-055 |
+| 046 | Çalıştırma API'si, kanal başına yazma politikası, gömülü pencerede onaylı yazma | değişti | ADR-059 |
+| 047 | Ajan değerlendirmesi (kayıtlı yanıt), alt asistan, test / üretim ortamları | değişti | ADR-054 |
+| 048 | Ölçek: araç kataloğu, anlamsal araç seçimi, çok kopyalı yürütücü, webhook | değişti | ADR-059 |
+| 049 | Yönetişim: bağlı sistem araçları için kurum kuralları, bağımlılık uyarıları | değişti | ADR-085 |
+| 050 | Güvenilirlik ve gözlem: boş cevap koruması, yedek model, içeriksiz koşu izi | geçerli |  |
+| 051 | REST API bağlantısı: OpenAPI ya da elle uç, iç köprü (api-bridge) üzerinden MCP | geçerli |  |
+| 052 | Dört göz: değişiklik istekleri | geçerli |  |
+| 053 | Sandbox: kurumun izin listesiyle ağ, kalıcı çalışma alanı | değişti | ADR-065 / ADR-081 |
+| 054 | Alt asistan: onaylı yazma, derinlik 2, paralel | değişti | ADR-059 / ADR-087 |
+| 055 | Mimari anayasa: modüler monolit, çerçeve önce, bağımsız denetmen | geçerli | eki 1: süreç → ADR-105 |
+| 056 | İş kuyruğu ve dayanıklı iş akışı: DBOS Transact (H17, 2026-10-13) | değişti | ADR-059 |
+| 057 | inference modülü; dış (frontier) modeller mekanizmayla kapalı (H18, 2026-10-14) | geçerli |  |
+| 058 | evaluation modülü; ölçüm Langfuse deneyi; evals/ iki katman (H19, 2026-10-14) | değişti | ADR-059 |
+| 059 | harness çerçevenin üzerinde; tek koşu tablosu, DBOS'ta dayanıklı koşu, Agent Protocol (H20, 2026-10-14) | geçerli |  |
+| 060 | Modül sözleşmeleri, olaylarla silme, harness koşu sözleşmesi (HS, 2026-10-13) | geçerli |  |
+| 061 | knowledge modülü; `VectorIndex` portu; genel RAG API'si rag-service'te (M2, 2026-10-15) | geçerli |  |
+| 062 | Ajan pazaryeri kapalı altyapı olarak; mühürlü paket, `agent:` kaynağı, kurumun değerleri (MP, 2026-10-14) | geçerli |  |
+| 063 | Agent Protocol: asistan uçları ve thread kaydı; kalanı LangGraph yöntemiyle H20'de (AP, 2026-10-13) | geçerli |  |
+| 064 | Checkpointer: resmî `langgraph-checkpoint-postgres`, kiracı ayrımı üstünde (H20 ön adımı, 2026-10-13) | geçerli |  |
+| 065 | Sandbox Kubernetes'te: k3s + agent-sandbox tam kullanım, kümede kendi çıkış vekilimiz (M1, 2026-10-15) | geçerli |  |
+| 066 | connections modülü; api-bridge'de resmî MCP sunucusu; takım izni DBOS'ta (M3, 2026-10-15) | geçerli |  |
+| 067 | studio modülü; sözleşme paketi; asistan servisi üçe bölündü (M4, 2026-10-15) | geçerli |  |
+| 068 | conversations modülü; saklanan metnin maskelenmesi port arkasında (M5, 2026-10-15) | değişti | ADR-104 |
+| 069 | Bileşim: apps/portal_api ve apps/ops_api; platform modülü; tek UoW kalktı; dnspython (M6, 2026-10-15) | geçerli |  |
+| 070 | Anayasa uyumu: harness modülde, bütün süreçler bileşimde (M7, 2026-10-15) | geçerli |  |
+| 071 | Asistana grup erişimi (AY, 2026-10-18) | geçerli |  |
+| 072 | Bağlı sistemlerde kullanıcı başına kimlik (KK; karar 2026-10-19) | geçerli | KK4 (OBO) yapılmadı |
+| 073 | Otonom görevler, salt okunur (OT O1, 2026-10-19) | geçerli |  |
+| 074 | Asistan arşivi: silme yerine pasife alma (AR, 2026-10-19) | geçerli |  |
+| 075 | Otonom görevler, kademe 3: kurala uyan yazma onaysız (OT O3, 2026-10-19) | değişti | ADR-082 |
+| 076 | Otonom görevler, kademe 4: tam otonomi (OT O4, 2026-10-19) | değişti | ADR-082 / ADR-086 |
+| 077 | Süreç boşlukları: otomatik kapı denetimi, acil durum, anayasa değişikliğinin yürürlüğü (TB5.5, 2026-10-24) | süreç → ADR-105 | ADR-105 |
+| 078 | Tarayıcı ajanı: Playwright MCP sandbox pod'unda (TA, 2026-10-25) | geçerli |  |
+| 079 | Güvenlik tarama araçları (GT, 2026-10-25) | değişti | gecelik tarama |
+| 080 | Şablon kataloğu: operatörden kurumlara dağıtım (SK, 2026-10-28) | geçerli |  |
+| 081 | Sandbox internet erişiminde kurumun seçtiği kip (IE, 2026-10-28) | geçerli |  |
+| 082 | Görev koşusu kendi thread'inde, plan her kanalda, bağlam özeti (AM2, 2026-10-29) | geçerli |  |
+| 083 | Alt görev: orkestratör ve skill kapsamlı alt ajan (AM3, 2026-10-30) | geçerli |  |
+| 084 | Kullanıcı ve asistan belleği: Store anlamsal dizini (AM5, 2026-11-01) | geçerli |  |
+| 085 | Asistan işlemine dört göz: kurum kuralı "İkinci kişi onaylar" (KK-B, 2026-11-03) | geçerli |  |
+| 086 | Görev yalnızca tetikler; ajan çalıştırıcısı tek kurulum (2026-11-04) | geçerli |  |
+| 087 | Kurum kapısında sıra; kapasite planı (2026-11-04) | geçerli |  |
+| 088 | Ses hizmetleri: Whisper + VoxCPM2, voice modülü ve voice-service (SES, 2026-11-07) | değişti | ADR-089 ek 4 |
+| 089 | Ses ajanı: Pipecat oturumu, harness beyin, DPDFNet gürültü bastırma (SES S6, 2026-11-09) | geçerli |  |
+| 090 | Karşılama sayfası hareketi: Motion (Framer Motion), yalnızca landing (2026-11-10) | geçerli |  |
+| 091 | Sır kasası: OpenBao; static seal ile otomatik kilit açma; LiteLLM ana anahtarı iç servise (2026-11-16) | geçerli | `make bao-export` hiç eklenmedi |
+| 092 | Kurum belirteci ve yetkinin kaynağı Keycloak; kurum başına realm (2026-11-17) | geçerli |  |
+| 093 | Dönüşüm dönemi kapandı: denetmen kapıları yeniden zorunlu, kayıt CI'da denetlenir; anayasa belge düzeltmeleri (DZ1, 2026-11-22) | süreç → ADR-105 | ADR-105 |
+| 094 | Taban listeli kod standardı ve koruma kuralları; tür denetleyicisi pyright (DZ2, 2026-11-22) | geçerli | süreç ekleri → ADR-105 |
+| 095 | Hata kodu kuralı: 502 / 503 / 504, değişiklik notu, dış API duyurusu boşluğu (DZ4, 2026-11-23) | geçerli |  |
+| 096 | İş akışı örnekleri (DBOSConfiguredInstance) ve boşaltarak dağıtım (DZ4, 2026-11-23) | geçerli |  |
+| 097 | Modül iç düzeni: `repositories/` yok, depolar `adapters/pg_*`; logger adı `hisar.<alan>` (DZ4, 2026-11-23) | geçerli |  |
+| 098 | Mühendislik ekibi yapısı: 14 ajan, önyüklemeli ortak skill'ler (AS, 2026-11-23) | süreç → ADR-105 | ADR-105 |
+| 099 | Dış HTTP API değişiklik kuralı: duyuru, istekte bir sürüm eşanlamlı, yanıtta hemen (SON, 2026-11-25) | geçerli |  |
+| 100 | Görüşme sonucu şeması: seçimli, yayın sürümünde tanım, voice'ta JSONB, içeriksiz webhook ve okuma API'si (GS, 2026-11-27) | geçerli |  |
+| 101 | Etki haritası, önce kendi kodumuz, davranışsız taşıma (ET, 2026-11-30) | süreç → ADR-105 | ADR-105 |
+| 102 | Süreç sadeleştirme: tek sayfa plan, uygulama kararı, teslim notlu UYGUN, etki haritası eşiği (SS, 2026-12-04) | süreç → ADR-105 | ADR-105 |
+| 103 | CI kapsamı: parçalı tam takım, belge PR'ında belge testleri (CIH, 2026-12-04) | süreç → ADR-105 | ADR-105 |
+| 104 | Koruma Servisi: guard modülü, Generic Guardrail API, profil + taban, LLM yargıç (KS, 2026-12-09) | geçerli |  |
+| 105 | Tek akış: tek plan, tek tasarım turu, tek kontrol; ajan hook'ları (HG, 2026-12-14) | geçerli |  |
+
+- **Eski adlar (EN planı, `505bebb2`):** `genel-asistan` → `general-assistant`, `skill_oku` → `read_skill`,
+  `arac_ara` → `search_tools`, `asistana_sor` → `ask_assistant`, `hatirla` → `remember`, `tl_onayi.py` →
+  `tl_approval.py`, `denetmen.md` → `auditor.md`. Eski ADR metinleri eski adı taşır.
+- **Ölü yollar:** `hisar_core/sandbox_net.py` (ADR-053; kural sandbox sözleşmesinde), `.github/scripts/tl_onayi.py`
+  (ADR-077; bugün `tl_approval.py`), `make bao-export` (ADR-091; hiç eklenmedi).
+- **Başka ADR'nin bölümündeki ekler:** ADR-028 eki (H15) ve ADR-005 eki (H16) ADR-055 bölümünün içindedir
+  (tarihçe; taşınmaz).
+- **Atıl kısımlar:** ADR-015 eki (`hisar-admin`'e `manage-users`) ve ADR-013'teki `hisar-admin` riski (istemci
+  kaldırıldı, ADR-092).
+- ADR-072: KK4 (OBO, belirteç değişimi) yapılmadı. ADR-091: geri dönüş komutu `make bao-export` hiç eklenmedi.
+
+---
+
 ## ADR-001 — Vektör deposu: pgvector
 
 **Karar.** Vektörler Postgres'te pgvector uzantısıyla saklanır.
@@ -118,6 +245,8 @@ ve cevabı yeni bir şablondur.
 
 ## ADR-007 — Salt okunur başlangıç
 
+> **Değişti → ADR-040** (yazma araçları onaylı yazmayla açıldı; salt okunur kısıt kalktı).
+
 **Karar.** Faz 2 ve Faz 3'ün başında ajanlar yalnızca okur.
 
 **Gerekçe.** Yazma yetkisi olunca onay motoru, geri alma semantiği ve etki alanı
@@ -192,6 +321,8 @@ görünmez.
 
 ## ADR-010 — Veritabanı rol ayrımı (RLS'in gerçekten çalışması)
 
+> **Değişti → ADR-091** (süreçler `hisar_svc_*` kullanıcısıyla bağlanır; `hisar_app` girişsiz şablon).
+
 **Sorun.** Postgres'te tablo sahibi ve superuser rolleri RLS politikalarını
 varsayılan olarak **atlar**. Uygulama tabloların sahibi rolle bağlanırsa
 politikalar hiç uygulanmaz — testler geçer, sızıntı sessizce mümkün olur.
@@ -244,6 +375,8 @@ Düşüş varsa geçiş geri alınır.
 
 ## ADR-012 — RAG ve ajan birinci günden, kısıtlarla
 
+> **Değişti → ADR-040** (salt okunur araç kısıtı onaylı yazmayla kalktı).
+
 **Karar.** Mimari tam kapsamlı kurulur: RAG hattı ve ajan katmanı birinci
 günden mevcuttur. Kontrol, kapsamı daraltarak değil kısıt koyarak sağlanır.
 
@@ -264,6 +397,8 @@ artırılmaz; değişiklik denetim kaydına düşer.
 ---
 
 ## ADR-013 — Kimlik: Keycloak, Aşama 1.1'den itibaren
+
+> **Değişti → ADR-092** (tek realm yerine kurum başına realm; Organization ve `hisar-admin` riski atıl).
 
 ADR-004'ü geçersiz kılar.
 
@@ -321,6 +456,8 @@ değiştirmez.
 ---
 
 ## ADR-014 — Kendi kendine kayıt + operatör onayı
+
+> **Değişti → ADR-092** (kurum açılışı kurum realm'iyle; Keycloak organizasyonu yok).
 
 **Sorun.** Kiracı oluşturma yolu tanımlı değildi. Pilot dönemde aktif kiracı
 sınırı 3 ve hepsi tek GPU'yu paylaşıyor; kimin gireceği kontrolsüz olamaz. Öte
@@ -382,6 +519,8 @@ müşteriyle birlikte gelir.
 ---
 
 ## ADR-015 — Kiracı üyeliğinin doğruluk kaynağı: `users` tablosu
+
+> **Değişti → ADR-092** (rol ve grup kurum realm'inde; `tenant_members` izdüşüm; ek atıl).
 
 ADR-013'ün 2. maddesindeki kiracı çözümünü ve 5. maddesindeki "ilk girişte
 satır oluşur" kuralını değiştirir.
@@ -451,6 +590,8 @@ Reddedilen: üyeliği `hisar-users`'a yaptırmak (ops-api'ye portalın hesabı d
 ---
 
 ## ADR-016 — Gözlemlenebilirlik: Prometheus + Loki + Grafana, kendi sunucumuzda
+
+> **Değişti → ADR-029** (Grafana girişi `hisar-ops` realm'inde).
 
 **Sorun.** Loglar on konteynerin `docker logs` çıktısına dağılmış; uygulama logu
 yapılandırılmamış, satırlarda `request_id`/kiracı yok — müşteri "şu istek kimliğinde
@@ -566,6 +707,8 @@ sıralar; GPU sunucusunda vLLM ile), CPU yedeği PP-OCR / Tesseract `tur`. Kıya
 Çince/İngilizce; karar Türkçe taranmış belge setinde ölçülerek verilir.
 
 ## ADR-018 — LiteLLM özellikleri bizim portalımız üzerinden sunulur
+
+> **Değişti → ADR-104** (güvenlik filtreleri LiteLLM yerine Koruma Servisi'nde (guard)).
 
 **Sorun.** LiteLLM (1.103) model geçidinin ötesine geçti: günlük kullanım analitiği, bütçe/limit,
 güvenlik filtreleri (guardrails, policies), MCP geçidi, A2A ajan kaydı, prompt yönetimi, RAG/vektör
@@ -821,6 +964,8 @@ anlamsal anahtara taşınır; sözleşme testi aynı kalır.
 
 ## ADR-024 — Asistan değerlendirmesi: müşterinin altın seti, yargıç + kesin kontroller, süreç içi işçi
 
+> **Değişti → ADR-058** (değerlendirme evaluation modülünde, DBOS'ta; Arq yok).
+
 **Sorun.** Şablon değerlendirmesi (1.7) bizim derlemimizle ve bizim sorularımızla; müşteri kendi dokümanında,
 kendi doğru cevaplarıyla asistanın ne kadar doğru olduğunu ve talimat/model değişince neyin bozulduğunu
 göremiyor.
@@ -866,7 +1011,9 @@ ayrı servise taşınır; master key ihtiyacı için yalnızca o servise verilir
 
 ## ADR-025 — Anlamsal koruma katmanı: desen + küçük koruma modeli + eylem politikası (b' dar kapsamla karar)
 
-**Durum.** Taslak (2026-10-05); **karar (AK, 2026-10-16): b' dar kullanım** — aşağıdaki "Ölçüm, GPU" ve "Uygulama (AK)" ekleri. Taslağın tam kapsamı (talimat saldırısı, küfür, kurum başına kategori ayarı, işaret ekranı) açık kalır.
+> **Değişti → ADR-104** (anlamsal koruma Koruma Servisi'nde (guard modülü)).
+
+**Durum.** Değişti → ADR-104 (Koruma Servisi). Önce taslak (2026-10-05); **karar (AK, 2026-10-16): b' dar kullanım** — aşağıdaki "Ölçüm, GPU" ve "Uygulama (AK)" ekleri. Taslağın tam kapsamı (talimat saldırısı, küfür, kurum başına kategori ayarı, işaret ekranı) açık kalır.
 
 **Sorun.** ADR-019'un koruması desen ve kelimedir. Biçimi belli kişisel veride (TCKN, IBAN, kart) doğru araç,
 ama küfür, hakaret, nefret, İK kararında ayrımcılık, tehdit, kendine zarar, talimat saldırısı (özellikle
@@ -1008,6 +1155,8 @@ gerekiyor; anlamsal koruyucu (b') deneme süresince pasiftir (TL kararı 2026-12
 
 ## ADR-026 — GPU sunucusu modelleri: tek H200, Qwen3.8-27B + bge-m3 + Qwen3-Reranker + Qwen3Guard, `bp-` adları
 
+> **Değişti → ADR-057** (model adı öneki `hisar`, `bp-` eski önek; MY eki madde 7 süreç).
+
 **Durum.** Kabul (2026-10-05). Kurulum elle (ağırlıklar), servisler `compose.gpu.yml`'de; kod tamamlama
 kurulum ve ölçümden sonra. OCR bu aşamada yok.
 
@@ -1140,6 +1289,8 @@ Qwen3.8-27B ve Qwen3Guard-8B `standby` (MY); ağırlıklar diskte. Bilinen zayı
 
 ## ADR-027 — Keycloak giriş ve e-posta teması: keycloak.v2 üstüne marka, kayıt Keycloak'ta kalır
 
+> **Değişti → ADR-090 ek 2** (giriş görünümü sabit koyu tema, Inter).
+
 **Durum.** Kabul (2026-10-05).
 
 **Sorun.** Kayıt ve giriş Keycloak'ın varsayılan görünümünde (koyu çokgen zemin, PatternFly düğmeleri); kullanıcı
@@ -1168,6 +1319,8 @@ değerlendirilir.
 ---
 
 ## ADR-028 — Nesne deposu RustFS (MinIO dağıtımı bıraktı); sürümler özetle sabit
+
+> **Değişti → ADR-028 eki (H15)** (MinIO kaldırıldı; ek ADR-055 bölümünde).
 
 **Durum.** Kabul (2026-10-05). İlk sürümde MinIO resmî ikiliden kendi imajımızla tutuldu; aynı gün **RustFS'e
 geçildi** (aşağıda "Güncelleme").
@@ -1218,6 +1371,8 @@ günlük doğrulanmış yedek; yükseltme bilinçli ve ölçümle. Varsayılan y
 giremez: compose `MINIO_ROOT_*` boşsa açılmaz.
 
 ## ADR-029 — Operatör konsolu: ayrı süreç, ayrı realm (parola + OTP), ayrı ana makine
+
+> **Değişti → ADR-069** (konsol ayrı paket `apps/ops_api` oldu).
 
 **Bağlam.** Başvuru onayı yalnızca sunucuda CLI'dandı ve operatöre bildirim gitmiyordu; operatör kimliği müşteri
 realm'indeydi (kayıt açık, MFA yok, `manage-users` ile operatör rolü atanabiliyordu — 3. tur Y2). Tüm kurumları
@@ -1294,6 +1449,8 @@ anındaki fiyatla yazar); takma ad (bp-judge) modelinin fiyatını taşır. İle
 
 ## ADR-031 — Asistan sağlığı: içeriksiz koşu özeti, kategorili hata, referans kodu
 
+> **Değişti → ADR-059** (koşu kaydı tek `runs` tablosunda; eski tablolar düştü).
+
 **Sorun.** Kurum yöneticisi "asistan yavaş", "cevap vermiyor", "hep bulamadım diyor" şikâyetlerini sayıya
 çeviremiyordu; sohbette hata tek tip mesajdı ("asistan yanıt vermiyor"), müşterinin kendi çözebileceği durumlar
 (bütçe, koruma kuralı, kendi sistemine ulaşılamaması) bizim hatamızdan ayrılmıyordu.
@@ -1333,6 +1490,8 @@ adı, süresi, sonucu ve kayıt sayısı; yeniden deneme / yedek model olayları
 `fallback_used`, `model_role`, `api_run_id`). İçerik yine yok; portalda Analitik › Koşular.
 
 ## ADR-032 — Konuşma geçmişi (portal), bağlam bütçesi, operatör asistan sağlığı ve konsoldan kurum kısıtları
+
+> **Değişti → ADR-082** (bağlam özeti geldi; bütçe ara katmanı son çare).
 
 **Sorun.** (1) Portal sohbeti tarayıcı belleğindeydi: sayfa yenilenince gidiyor, her soruda son 20 ileti
 yeniden yollanıyordu. (2) Modele giden bağlamın sınırı yoktu: `request_input_tokens` tanımlı ama uygulanmıyordu;
@@ -1394,6 +1553,8 @@ saklama bu yüzden ayrıca vardır. Tohum soru tek kişinin ifadesidir ama ancak
 
 
 ## ADR-034 — Kurum SSO'su: sihirbaz + DNS kanıtı + operatör onayı
+
+> **Değişti → ADR-092** (kurum SSO'su kurum realm'inde; DNS kanıtı dnspython'la).
 
 **Sorun.** Kurumlar çalışanlarının kendi kimlik sağlayıcısıyla (Entra ID, AD FS, Google Workspace, Okta) girmesini
 istiyor; rol ve gruplar elle verilmek yerine sağlayıcıdan gelsin. Her kuruma AD FS zorunlu değil: çoğu küçük kurum
@@ -1540,6 +1701,8 @@ yayındaki asistanın denemesidir; `GET /playground/models` (model adları, baş
 
 ## ADR-038 — Sohbete dosya ekleme; memnuniyet her asistanda
 
+> **Değişti → ADR-042** (ham ek kod çalıştırma için 24 saat saklanır).
+
 **Sorun.** (1) Çalışan Sohbet'te "şu PDF'i özetle / bu sözleşmeyi yönetmelikle karşılaştır" diyemiyor; dokümanı
 koleksiyona yüklemek hem yetki (yalnızca yönetici) hem de kalıcılık açısından bu iş için yanlış yer. (2) Genel
 asistanın ve koleksiyon sohbetinin 👍/👎'ı hiçbir sayımda görünmüyordu (sayım `assistants` tablosuna bağlıydı).
@@ -1593,6 +1756,8 @@ vermek istiyor; ama kullanıcı bir yapay zekâyla konuştuğunu her zaman bilme
    - Varsayılan avatar seçimi ön yüzle aynı karma (test iki tarafı da denetler).
 
 ## ADR-040 — Onaylı yazma: MCP yazma araçları kullanıcı onayıyla (insan döngüde)
+
+> **Değişti → ADR-044** (yeni tur yerine kesintili çalıştırma (interrupt)).
 
 **Sorun.** Kurumlar asistanın bağlı sistemlerde iş yapmasını istiyor (Jira'da kayıt açmak, yorum yazmak, izin
 talebi oluşturmak). ANAYASA §7.8 ve ADR-021 madde 5 yazma araçlarını "onay akışı gelene kadar" kapalı tutuyordu.
@@ -1748,6 +1913,8 @@ ortam); "Üretime al" test sürümünü üretime geçirir ve yayın kuralları o
 
 ## ADR-044 — İzin katmanı ve kesintili çalıştırma (onayda dur, kaldığı yerden devam)
 
+> **Değişti → ADR-064** (checkpointer `langgraph-checkpoint-postgres`; kendi saver'ımız kalktı).
+
 **Sorun.** Onaylı yazma (ADR-040) "öneri + yeni tur" ile çalışıyordu: onaydan sonra yeni bir çalıştırma açılıp araç
 çağrısı ve sonucu konuşmaya yapay olarak ekleniyordu; model planına kaldığı yerden devam edemiyordu. Karar kuralları
 kodda dağınıktı; önizleme ve değerlendirmede yazma tamamen gizliydi, yazmalı asistan üretimden önce denenemiyordu.
@@ -1815,6 +1982,8 @@ dosya sistemi + `read_file` ile sunmak (çerçeve araçlarını açmak, ADR-041 
 betik çalıştırma (H5).
 
 ## ADR-046 — Çalıştırma API'si, kanal başına yazma politikası, gömülü pencerede onaylı yazma
+
+> **Değişti → ADR-059** (arka plan DBOS'ta; `api_runs` tablosu düştü).
 
 **Sorun.** Asistan tam yetenekle (onaylı yazma, kod çalıştırma, dosya) yalnızca portal sohbetinde çalışıyordu.
 API'den çağıran uygulama yazma yapamıyor, onay veremiyor, üretilen dosyayı alamıyordu; `/v1/chat/completions`
@@ -1918,6 +2087,8 @@ oran ölçüm betiklerinde Langfuse deneyiyle (H19). OT kademe kapısı son koş
 
 ## ADR-048 — Ölçek: araç kataloğu, anlamsal araç seçimi, çok kopyalı yürütücü, webhook
 
+> **Değişti → ADR-059** (yürütücü Arq değil DBOS; Redis yalnızca kiracı kapısı).
+
 **Sorun.** Kurum yüzlerce sistem bağlayabilir. agent-service her çalıştırmada LiteLLM `/mcp` ucundan kurumun bütün
 sunucularının araçlarını canlı listeliyordu: yavaş, ve tek sunucu sorunluysa (ya da bağlantı yeni silindiyse) liste
 toptan düşüyordu — H7 e2e'sinde "bağlantı silinince araçlar düşüyor" böyle görüldü. Modele verilen araçlar sunucu
@@ -1967,6 +2138,8 @@ e2e yeniden açıldı). Ayrıca bulunan: `sandbox-sweep` politikasında `s3:GetB
 kovasını H5'ten beri silemiyordu — düzeltildi, politika testi eklendi.
 
 ## ADR-049 — Yönetişim: bağlı sistem araçları için kurum kuralları, bağımlılık uyarıları
+
+> **Değişti → ADR-085** (kural sonucuna `second` (işleme dört göz) eklendi).
 
 **Sorun.** Bir araç ya açık ya kapalıydı. "Jira'ya yalnızca SCRUM projesinde kayıt açılsın", "API'den otomatik yazmada
 5 günden uzun izin yine onaya gitsin", "JQL bir proje içersin" gibi kurallar için yer yoktu; izin katmanındaki kanca
@@ -2160,6 +2333,8 @@ eklendi). Kademe 4 isteği (`payload.level = 4`, O4): yalnızca kademe 3'teki g�
 
 ## ADR-053 — Sandbox: kurumun izin listesiyle ağ, kalıcı çalışma alanı
 
+> **Değişti → ADR-065 / ADR-081** (Docker ağı yerine küme vekili; internet kipi eklendi).
+
 **Sorun.** Kod çalıştırma (ADR-042) tamamen ağsız: kurumun kendi kur / stok servisinden veri çeken ya da genel bir
 API'den bilgi alan analiz yapılamıyor. Ayrıca oturum bir çalıştırmayla bitiyor: aynı konuşmada ikinci soruda önceki
 turun ürettiği dosya yok, her şey baştan.
@@ -2208,6 +2383,8 @@ kalıcı diskinde (askıya alma / sürdürme); `sandbox/workspaces/` öneki, kay
 `SANDBOX_EGRESS_SECRET`; portalda Koruma › Kod çalıştırmada internet erişimi (IE sonrası: Koruma › İnternet erişimi) ve Yetenekler › İnternete çıkabilir.
 
 ## ADR-054 — Alt asistan: onaylı yazma, derinlik 2, paralel
+
+> **Değişti → ADR-059 / ADR-087** (onay alt çizge ad alanında; alt asistan kapıdan yer almaz).
 
 > **Kısmen geçersiz — ANAYASA §14, ADR-055.** `ApprovalScope` + `uuid5` ile elle iç içe onay geçici çözümdür; §6.1 Ç1'e göre LangGraph alt çizge ad alanlarına taşınır.
 
@@ -2461,6 +2638,8 @@ sarılır ya da H16 öncesi yedeklerden (`infra/backups/clickhouse-v3-*`, `make 
 
 ## ADR-056 — İş kuyruğu ve dayanıklı iş akışı: DBOS Transact (H17, 2026-10-13)
 
+> **Değişti → ADR-059** (K1 istisnası kalktı; `/v1/runs` da DBOS'ta).
+
 **Karar.** Arq ve kendi süpürücü / yeniden kuyruklama / kurtarma kodumuz yerine DBOS Transact 3.2.0 (MIT), Postgres
 üzerinde. Uygulama sürücüsü asyncpg → psycopg 3 (DBOS'un sürücüsü; serileştirme yeniden denemesi yalnızca onunla).
 - **Üretici:** `Jobs` portu (`hisar_core/jobs.py`, stdlib) → adaptör `DbosJobs` (`DBOSClient.enqueue_in_transaction`):
@@ -2638,6 +2817,8 @@ ayırmayı (ayrı yetki) gerektirir — LiteLLM yeteneğine bağlı, ayrı karar
 (ayrı çıkış vekili) birlikte kurulur, ret kaldırılır.
 
 ## ADR-058 — evaluation modülü; ölçüm Langfuse deneyi; evals/ iki katman (H19, 2026-10-14)
+
+> **Değişti → ADR-059** (yoklama `Runs` üzerinden; `ChatService` yolu kalktı).
 
 **Karar.** Asistan değerlendirmesi `backend/modules/evaluation/` (ADR-024, ADR-047'ye ek).
 - **Sözleşme:** `Evaluations` (set, koşu, kayıt, okuma — portal router'ı), `EvalRecords` / `EvalRecordsFor`
@@ -2970,6 +3151,8 @@ ADR-058 (`AssistantFacts` studio'da), ADR-060 (`AssistantSlugs` okuma sözleşme
 
 ## ADR-068 — conversations modülü; saklanan metnin maskelenmesi port arkasında (M5, 2026-10-15)
 
+> **Değişti → ADR-104** (saklanan metin maskesi guard modülünde (`StorageMasker`)).
+
 **Sorun.** Konuşma geçmişi, sohbet ekleri, geri bildirim, soru konuları ve sohbet çağrısı portalda; iş akışları iki
 süreç paketine dağılmıştı (`portal_api/workflows/conversations`, `ingest_worker/workflows/conversations`, ingest-worker
 servisi); konuşma ve geri bildirim SQL'i asistan / koleksiyon tablolarına JOIN yapıyordu; yükleme kodu dört router'da
@@ -3279,6 +3462,8 @@ bağlı). İstenirse dört göz türü olarak eklenir.
 
 ## ADR-075 — Otonom görevler, kademe 3: kurala uyan yazma onaysız (OT O3, 2026-10-19)
 
+> **Değişti → ADR-082** (görevin ortak thread'i kalktı).
+
 **Bağlam.** O2'de görevin her yazması sahibinin onay kutusuna düşüyordu. Tekrar eden, sınırları belli işler (ör. "SCRUM
 projesinde kapanan kartın notunu ekle") için her seferinde onay iş yükü; ama yazmayı onaysız açmak §7.8'in istisnasıdır.
 TL kararı (2026-10-19, "uygundur çerçeveye göre ilerle"; K1 kurum kuralı, K2 `api_auto_tools` taşınmaz, K3 eşikler,
@@ -3322,6 +3507,8 @@ imzalı olay → kendisi yaptı). O3 dışında kalan çerçeve boşlukları: on
 zamanlanmış koşu ucu, uzun işte plan aracı (O4).
 
 ## ADR-076 — Otonom görevler, kademe 4: tam otonomi (OT O4, 2026-10-19)
+
+> **Değişti → ADR-082 / ADR-086** (plan ve belleğin kademe şartı, ayrı `task_memory` anahtarı kalktı).
 
 **Bağlam.** O3'te görev yalnızca kurum kuralına uyan yazmaları onaysız yapıyordu. Sınırları belli, kademe 3'te sorunsuz
 çalışmış görevler için her işleme kural yazmak yük; ama onaylı yazma listesinin tamamını açmak §7.8'in en geniş
@@ -3427,6 +3614,8 @@ sunucudan okundu.
 
 
 ## ADR-079 — Güvenlik tarama araçları (GT, 2026-10-25)
+
+> **Değişti → gecelik tarama** (gecelik Trivy taraması CI'a bağlandı (`security-nightly.yml`); ADR eki yok).
 
 **Bağlam.** TL (2026-10-25): "sistemde full bir security scan yapalım"; araçlar test aracı olarak eklenir, önce rapor.
 Yığında güvenlik taraması yoktu (ruff'ın `S` kuralları bilerek kapalı; bağımlılık ve imaj zafiyeti hiç taranmıyordu).
@@ -3656,6 +3845,8 @@ ops-api `GET /ops/capacity` (operatör). Redis'te `ops` kullanıcısına `%R~gat
 ---
 
 ## ADR-088 — Ses hizmetleri: Whisper + VoxCPM2, voice modülü ve voice-service (SES, 2026-11-07)
+
+> **Değişti → ADR-089 ek 4** (S4b'deki "akmaz" kararı değişti).
 
 **Bağlam.** STT / TTS hizmet olarak, ses stüdyosu, klonlama, ses ajanı ve santral istendi (TL, 2026-11-06 / 07);
 veri binadan çıkmamalı. 0. aşama ölçümü (docs/planlar/SES.md): VoxCPM2 TTFA p95 4 eşzamanlıda 338 ms, RTF 0,19;

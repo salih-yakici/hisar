@@ -41,9 +41,9 @@ python3 .github/scripts/tl_approval.py origin/main HEAD
 - Uç ya da şema değişince ön yüz tiplerini üret (`frontend-gates` › `npm run gen:api`); yoksa
   `backend/tests/test_openapi_contract.py` kırılır. Üretilen tip değiştiyse commit'ten önce
   `cd frontend && npx tsc -b --noEmit && npx vitest run src/i18n-keys.test.ts src/enum-maps.test.ts` da koş: kırılırsa
-  başka sahipli tüketici bozulmuş demektir (ADR-098 ek 2, ek 3) — commit'leme, yöneticiye bildir. Enum değeri
-  ekliyorsan ön yüz satırı senden önce gelmiş olmalı; kaldırıyorsan adım 1 (değişmez başvurular) bitmiş olmalı. Enum
-  değeri ekleyen ya da kaldıran kaynak adımında tüketici özelliğin vitest dizinini de koş
+  başka sahipli tüketici bozulmuş demektir (ADR-098 ek 2, ek 3) — commit'leme, yöneticiye bildir. Adım sırası
+  `.claude/agents/planner.md` › İş bölümü'nde. Enum değeri ekleyen ya da kaldıran kaynak adımında tüketici özelliğin
+  vitest dizinini de koş
   (`npx vitest run src/features/<özellik>`; özellikler plandaki `enumMap` / `xValues` kullanım yerlerinden): test düzeyindeki
   kırılmayı S18a görmez (EN2 3h, `retrieval.test.ts`).
 - Canlı yığın testleri (`make test-live`) ve E2E yalnızca TL isteyince.
@@ -163,7 +163,8 @@ Sözleşme testi deseni: aynı test sahte kapsama ve gerçek Postgres kapsamına
   vardı: `create_schedule`, `pause`, `resume`). Ajan katmanında önce LangChain / LangGraph hazır ara katmanı (§6.1);
   iç kural engelliyorsa TL'ye istisna sor.
 - **Yama yok (§1.1).** Hazır çözüm yoksa yama yazma; seçenekleri TL'ye sun.
-- **Sır:** `infra/.env` asla taranmaz ve yazdırılmaz; `infra/` aramasında `git grep` kullan. Sır kodda, testte, örnekte
+- **Sır:** `infra/.env` asla taranmaz ve yazdırılmaz; `infra/` aramasında `git grep` kullan (ajan hook'u,
+  `.claude/settings.json`, `.env` okumayı ve `infra`'da özyinelemeli grep'i engeller). Sır kodda, testte, örnekte
   yok; kaynağı kasa (§7.4).
 - **Testler `.env`'e yaslanmaz** (CI'da yok); ayar testte açıkça verilir. Testler gerçek Postgres'e karşı
   (testcontainers); SQLite'ta RLS ve pgvector yok. İç fonksiyon mock'lanmaz, sahte portu uygular (§9).

@@ -113,7 +113,7 @@ tarafından okunur); bulgularını bu biçimde yazar.
 ## Gizlilik ve model kullanımı (§7)
 
 - [ ] Prompt, araç çıktısı, belge metni log ya da metriğe girmiyor (§7.7); hata mesajı müşteri verisi taşımıyor.
-- [ ] Sır kodda, testte, örnek dosyada yok (§7.4); `infra/.env` taranmamış.
+- [ ] Sır kodda, testte, örnek dosyada yok (§7.4).
 - [ ] Denetim kaydı (`audit_log`) iş kanıtı olarak yazılıyor, sistem logunun yerine geçmiyor.
 - [ ] Model rol adıyla (§7.5); araç çağrısı tavanı `agent_tool_calls_per_run` gibi kısıttan; yazma aracı varsayılan
       kapalı ve onaylı (§7.8).

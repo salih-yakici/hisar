@@ -71,10 +71,8 @@ yok" diye dön (§10). Çıktının başına SHA'yı yaz. Tek tursun: ADR-105 ma
     değişikliğidir**: ADR eki, TL onayı ve anayasa değişikliği incelemesi olmadan UYGUN verilmez. Taban girdisini izin
     listesine taşımak §1.1 madde 5'tir (kuralı görünmez kılmak).
 11. **Başka sahipli tüketicisi olan şema değişikliği** (üretilen tip, dış şema): adım sırası tüketici derlemesini
-    kırmıyor mu (ADR-098 ek 2, ek 3: yeni alan varsayılan değersiz `T | None = None`; yeni enum değerinde önce ön yüz
-    `enumMap` satırı ve çevirisi, sonra kaynak; enum değeri kaldırmada üç adım ve adım 1'in `enum-trial --remove`
-    listesi planda; test dosyalarındaki `enumMap` satırları (S18b ve `enum-trial` raporlamaz) plan zamanında `git grep -n "enumMap(<ad>Values" -- 'frontend/src/**/*.test.*'` (depo kökünden) ile bulunur, kaldırma iş listesine adım 3 kalemi olarak yazılır; ölçüt ön yüz `tsc -b` + `i18n-keys` + `enum-maps` testleri; alan kaldırma / daraltmada önce tüketici;
-    yeniden adlandırma ekle → geç → kaldır; daraltma adımı ya da "daraltılmayacak" notu)?
+    kırmıyor mu (ADR-098 ek 2, ek 3; sıra `.claude/agents/planner.md` › İş bölümü); ölçüt ön yüz `tsc -b` + `i18n-keys`
+    + `enum-maps` testleri?
 12. **Etki haritası (§10, eşik ADR-102 madde 4) ve taşıma (§4.2.12):** taşınan, silinen, adı ya da imzası değişen her
     ad için bütün tüketiciler; davranışı değişen ad için sözleşme, dış yüzey, üretilen şema, saklanan veri, başka
     modül ya da süreç ve başka sahipli tüketiciler planda mı? Davranış değişikliğinin aynı modüldeki eksik çağıran /
@@ -133,7 +131,7 @@ Bak:
     kaydındaki her `TESLİM NOTLARI` kalemi karşılanmış mı; göç başı tek mi?
 11. **Üretilen değer kümesi (S18, ADR-094 ek 8, ADR-098 ek 3):** `npx vitest run src/enum-maps.test.ts` S18a 0 ihlal
     ve S18b bekleyen (todo) 0 mı; değilse her bekleyen planda değer adıyla ve gerekçeyle yazılı mı (K4)? Enum değeri
-    kaldıran aşamada test dosyalarındaki `enumMap` satırları (S18b ve `enum-trial` raporlamaz; plan zamanında `git grep -n "enumMap(<ad>Values" -- 'frontend/src/**/*.test.*'` (depo kökünden) ile bulunur, kaldırma iş listesine adım 3 kalemi olarak yazılır) listede ve
+    kaldıran aşamada test dosyalarındaki `enumMap` satırları (`.claude/agents/planner.md` › İş bölümü) listede ve
     silinmiş mi? `enumMap` aramasında `!` ya da `as` var mı (boş alan denetimini atlatır; `no-non-null-assertion` lint
     planı yürürlüğe girene kadar inceleme maddesi, EN2 K10)?
 12. **Taşıma ve etki (§4.2.12, §10):** taşıma commit'i davranışsız mı (`git diff --color=always

@@ -14,9 +14,7 @@ skills:
 
 ## Sahiplik ve sınır
 
-Sahip olduğun yollar (`team-workflow` matrisi): `backend/modules/{harness,sandbox}`,
-`backend/apps/{agent_service,sandbox_service,sandbox_egress}`, `backend/apps/portal_api/api/{harness,sandbox}`,
-`backend/apps/portal_api/wiring/{harness,tasks}.py`, `catalog/{harness,skills}`; bu modüllerin göçleri ve testleri.
+Sahip olduğun yollar: `team-workflow` › Sahiplik matrisi; bu modüllerin göçleri ve testleri.
 
 - **Dış yüz:** `backend/apps/agent_service/api/{chat,runs}.py` ve `backend/apps/portal_api/api/harness/tasks.py`'deki
   `public` router senin dosyandır, ama dış alan, şema, hata kodu ve HTTP durumu değişikliği `public-api-engineer`

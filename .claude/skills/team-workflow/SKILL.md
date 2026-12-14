@@ -41,7 +41,7 @@ kapalı listesi.
 | `catalog/voices` | voice-engineer | — |
 | `evals/` | ai-quality | — |
 | `frontend/` | frontend-engineer | — |
-| `frontend/e2e/`, `frontend/src/test/` | test-engineer | frontend-engineer |
+| `frontend/e2e/`, `frontend/src/test/`, `frontend/playwright.config.ts` | test-engineer | frontend-engineer |
 | `backend/tests/{conftest,baseline,arch_rules,code_standard_rules,workflow_instances}.py`, kök `__init__.py` ve `test_*.py`, `backend/tests/{baselines,fixtures,db,live,conformance}` | test-engineer | korunan dosyanın sahibi |
 | `backend/tests/contracts/{conftest,world,deletion_support}.py` (ortak sözleşme fikstürü ve deseni) | test-engineer | sözleşmesi kullanılan modül sahibi |
 | `docs/planlar/` | planner | — |
@@ -152,12 +152,8 @@ Açık kalanlar: <doğrulanamayan risk, TL'ye soru>
   bölümleri) commit'ten hemen önce güncel HEAD'den yeniden üretilir.
 - **Kaynak adımı tüketicinin derlemesini kırmaz (ADR-098 ek 2, ek 3):** başka sahipli tüketicisi olan şema
   değişikliğinde kaynak adımın commit'inde ön yüz `npx tsc -b --noEmit` ve
-  `npx vitest run src/i18n-keys.test.ts src/enum-maps.test.ts` de yeşil olmalı. Yeni alan varsayılan değersiz
-  `T | None = None` (üretilen tipte `?:`); yeni enum değerinde önce frontend-engineer `enumMap` satırını ve
-  `locales/en` karşılığını yazar, sonra kaynak değeri ekler; enum değeri kaldırmada üç adım: tüketici değişmez
-  başvuruları kaldırır → kaynak değeri kaldırır → tüketici satırı ve çevirisini siler (iş listesi
-  `npm run enum-trial -- --remove <Şema>=<değer>`); alan kaldırma / daraltmada önce tüketici; yeniden adlandırma ekle →
-  geç → kaldır. Ayrıntı: `.claude/agents/planner.md` › İş bölümü.
+  `npx vitest run src/i18n-keys.test.ts src/enum-maps.test.ts` de yeşil olmalı. Adım sırası (yeni alan, enum değeri
+  ekleme / kaldırma, alan kaldırma, yeniden adlandırma): `.claude/agents/planner.md` › İş bölümü.
 - **Kaynağa bağlı dosyalar (ADR-098 ek 1, ek 3, ek 4, ek 5) — kapalı liste:** yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ESLint toplu bastırma dosyası, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma; taban dosyalarında kural düzeltmesiyle kalkan (yanlış pozitif) satırı silme — kural düzeltmesi önceden ADR ekiyle onaylı, satırın kodu değişmeden, kırmızı örnek gerçek ihlali yakalarken, iletide öğe adıyla (ADR-098 ek 4 madde 2 b); `backend/pyproject.toml` `[tool.pyright] strict` listesinde strict'e alınan, taşınan ya da bölünen dosyanın yol satırı (listeden çıkarma hariç; ADR-098 ek 4 madde 2 a); `infra/openbao/db-roles.toml`'da yalnızca `python -m scripts.db_roles toml` çıktısı olan satırlar (sahip devops; bir sürece modül rolü ekleyen satırda ayrıca `security` danışması ve `Güvenlik danışması:` ileti satırı; ADR-098 ek 5 madde 3). Bunlar testler gereği
   kaynağı değiştiren sahibin commit'ine girer; dosyanın sahibi danışılandır. Commit iletisinde her biri için satır:
   `Bağlı dosya: <yol> (sahip: <rol>, danışıldı)`. Listeye ekleme ADR ekidir; listede olmayan yol için "yalnızca

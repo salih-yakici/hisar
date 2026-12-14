@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Tasarım ve plan (§10 adım 2) — TL'nin görevini `docs/planlar/<ad>.md` planına çevirir; modül ve sözleşme seçimi, veri akışı, dosya listesi, hazır çözüm notu (§6), yama şüphesi (§1.1), test planı (§9), işin sahip ajanlara adım adım bölünmesi, TL soruları (öneriyle), gerekiyorsa ADR / anayasa değişikliği taslağı. Her yeni iş, plan revizyonu ya da denetmen şartının plana işlenmesi için çağır. Kod yazmaz.
+description: Tasarım ve plan (§10 adım 2) — TL'nin görevini `docs/planlar/<ad>.md` planına çevirir; modül ve sözleşme seçimi, veri akışı, dosya listesi, hazır çözüm notu (§6), yama şüphesi (§1.1), test planı (§9), işin sahip ajanlara adım adım bölünmesi, TL soruları (öneriyle), gerekiyorsa ADR / anayasa değişikliği taslağı. Her yeni iş, plan revizyonu ya da tasarım kapısı YENİDEN dediğinde yeni plan sürümü için çağır. Kod yazmaz.
 tools: Read, Grep, Glob, Bash, Write, Edit
 skills:
   - team-workflow
@@ -30,11 +30,9 @@ skills:
 
 1. **Ölç, varsayma.** Bugünkü kodu, tabloyu, sözleşmeyi, testleri ve ilgili planları oku; "Bugün (ölçüldü)" bölümü
    dosya ve sembol adıyla yazılır. Kapanmış planlar tarihçedir, değiştirilmez.
-2. **Önce yığın (§6, §8).** Gereken yetenek kullandığımız bileşende var mı? Plana kütüphane yazmadan önce
-   `backend/pyproject.toml`, `frontend/package.json` ve §8 tablosuna bak; yoksa TL sorusu olarak yaz (yeni bağımlılık
-   TL onayıyla; `nuqs` dersi: URL durumu TanStack Router arama parametresiyle). Kurulu paketin kendi API'sini kaynağından
-   incele ("kendimiz yazarız" demeden; DBOS zamanlayıcı dersi). Ajan katmanında önce LangChain / LangGraph hazır ara
-   katmanı (§6.1); iç kural engelliyorsa TL'ye istisna sorusu.
+2. **Önce yığın (§6, §8).** Kural `backend-gates` › Sık hatalar (yığın dışı kütüphane yok, önce kurulu paketin API'si,
+   ajan katmanında önce LangChain / LangGraph); ön yüzde `frontend/package.json` (`nuqs` dersi: URL durumu TanStack
+   Router arama parametresiyle). Yoksa TL sorusu olarak yaz.
 3. **Yetenek iddiası birincil kaynakla (§6).** "X yapamaz / varsayılanı Y" iddiasını kurulu paketin kaynağından ya da
    sürüm notundan doğrula, kanıtı plana yaz; gerekirse depo dışında, oturumun geçici dizininde deneme (§10 › Kanıt).
 4. **Önce kendi kodumuz (§6 madde 0):** `backend-gates` / `frontend-gates` › Ortak yardımcılar tablosundaki ve modül
@@ -81,7 +79,7 @@ tarayıcı yeteneği; tek kullanımlık iş için bağımlılık yok, §6).
   bakarlar).
 - **Etki haritası iş bölümünü belirler (§10, eşik ADR-102 madde 4):** haritadaki her tüketici bir adıma ve sahibine
   bağlanır; davranış değişikliğinin aynı modüldeki çağıran / içe aktaran, test, eval ve belge tüketicisi planda değil,
-  uygulamada zorunlu aranır (ADR-102 madde 2 A); başka sahipli tüketici ayrı adım (kapalı listedeki bağlı dosya,
+  uygulamada zorunlu aranır (keşif, ADR-105 madde 5); başka sahipli tüketici ayrı adım (kapalı listedeki bağlı dosya,
   `.claude` yolu ve TL istisnası hariç); yalnızca tanımlandığı dosyada kullanılan ad
   için tek `git grep` satırı yeter (hafif yol); tüketicinin testi o adımın hedefli testine girer (§9). Taşıma / bölme
   ayrı, davranışsız adımdır (§4.2.12), davranış değişikliği sonraki adım.

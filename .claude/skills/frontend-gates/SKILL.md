@@ -5,7 +5,7 @@ description: Ön yüz kapı komutları (CI ile aynı; tsc -b, vitest, prettier s
 
 # Ön yüz kapıları ve ortak yardımcılar
 
-Kurallar `docs/ANAYASA.md` §4.1 (düzen ve yedi kural), §4.2 (temiz kod, kod standardı), §13 Ekran; tasarım
+Kurallar `docs/ANAYASA.md` §4.1 (düzen ve kurallar), §4.2 (temiz kod, kod standardı), §13 Ekran; tasarım
 `docs/design-dna.md`; ayrıntılı ön yüz kod standardı `docs/10-portal-tasarim.md` › Kod standardı. Denetleyen testler
 `frontend/src/architecture.test.ts`, `frontend/src/code-standard.test.ts`, `frontend/src/i18n-keys.test.ts`,
 `frontend/src/enum-maps.test.ts`.
