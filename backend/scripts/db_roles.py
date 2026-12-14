@@ -43,6 +43,7 @@ ENTRIES: dict[str, tuple[str, ...]] = {
     "api-bridge": ("apps.api_bridge.main",),
     "voice-service": ("apps.voice_service.main",),
     "voice-worker": ("apps.voice_service.worker",),
+    "guard-service": ("apps.guard_service.main",),
 }
 DATA_LAYERS = ("adapters", "workflows")
 # Veri katmanındaki dosya veritabanı kullanıyor mu (SQL'siz ORM / LangGraph Postgres saklayıcısı dahil); model,

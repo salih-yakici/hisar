@@ -21,6 +21,23 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(rows.map((r) => r.key)).toEqual(["request_output_tokens"])
   })
 
+  it("arama sınırının etiketi kapsamını söyler (MH S5)", () => {
+    expect(limitLabel("search_per_minute")).toBe("Dakikada arama (kurum geneli; portal ve API birlikte)")
+  })
+
+  it("customerLimits: anahtar listesi verilmezse kurum ayarlarındaki satırlar, verilirse yalnızca onlar (MH)", () => {
+    const limits = { request_output_tokens: 8000, team_rpm: 600, search_per_minute: 60, agent_calls_per_minute: 30 }
+    expect(customerLimits(limits).map((r) => r.key)).toEqual([
+      "request_output_tokens",
+      "agent_calls_per_minute",
+      "search_per_minute",
+    ])
+    expect(customerLimits(limits, ["team_rpm"])).toEqual([
+      { key: "team_rpm", label: "Dakikada istek (kurum)", value: "600" },
+    ])
+    expect(customerLimits(limits, ["team_tpm"])).toEqual([])
+  })
+
   // DZ4 adım 6d kısıtları ve tarayıcı sonucu (teslim şartı 5)
   it("araç sonucu ve bütçe kısıtlarının panel adı ve birimi var", () => {
     for (const key of [
@@ -56,5 +73,11 @@ describe("kısıt etiketi ve biçimi", () => {
       expect(limitLabel(key), key).not.toBe(key)
     expect(limitLabel("voice_speaker_check")).toBe("Konuşmacı doğrulama (1 açık, 0 kapalı)")
     expect(formatLimit("voice_speaker_window_ms", 800)).toBe("800")
+  })
+
+  it("özetten sonra kalan kısmın panel adı ve birimi var; eski anahtarın etiketi yok (BGD)", () => {
+    expect(limitLabel("context_summary_keep_pct")).toBe("Özetten sonra aynen kalan kısım: özet eşiğinin yüzdesi")
+    expect(formatLimit("context_summary_keep_pct", 40)).toBe("40")
+    expect(limitLabel("context_summary_keep")).toBe("context_summary_keep")
   })
 })

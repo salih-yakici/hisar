@@ -15,7 +15,6 @@ from modules.platform.contract import Approvals, Idempotency
 from modules.platform.ports.audit import AuditLog
 from modules.platform.ports.core import (
     BillingRepository,
-    GuardrailRepository,
     LimitHistory,
     SsoRepository,
     TenantRepository,
@@ -33,8 +32,6 @@ class PlatformUnit(Protocol):
     def tenants(self) -> TenantRepository: ...
     @property
     def audit(self) -> AuditLog: ...
-    @property
-    def guardrails(self) -> GuardrailRepository: ...
     @property
     def billing(self) -> BillingRepository: ...
     @property

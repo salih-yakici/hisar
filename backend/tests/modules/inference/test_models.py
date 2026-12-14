@@ -1,13 +1,15 @@
 """Model kataloğu (ADR-026, ANAYASA §7.5): models.toml tek kaynak; doğrulama, rol → ad, üretilen dosyaların eşitliği."""
+import re
 import tomllib
 from copy import deepcopy
+from datetime import date
 
 import pytest
 
 from hisar_core.config import INFRA_DIR
-from modules.inference.adapters.gpu_compose import outputs, render_gpu_compose
+from modules.inference.adapters.gpu_compose import MODELS_BRIDGE, outputs, render_gpu_compose
 from modules.inference.adapters.litellm_deployments import deployments
-from modules.inference.contract import AUDIO_KINDS, ModelCatalogError
+from modules.inference.contract import AUDIO_KINDS, ModelCatalogError, ModelState
 from modules.inference.domain.catalog import parse
 
 
@@ -15,12 +17,79 @@ def _entries(raw, backend, prices=None):
     return {e["model_name"]: e for e in deployments(parse(raw, backend), prices)}
 
 RAW = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+RETIRED_ON = date(2027, 1, 15)
+STRONG = RAW["vllm"]["roles"]["strong"]          # gerçek katalogdaki anahtar (model değişince test değişmez)
+PLATFORM_TRIAL = "deneme-platform"
+
+
+def _block(raw, key, spec):
+    """vllm'e blok ekler; `None` değerli alan yazılmamış sayılır."""
+    raw["vllm"]["models"][key] = {k: v for k, v in spec.items() if v is not None}
+    return raw
+
+
+def _standby(raw, key="yedek-27b", **spec):
+    """Açık strong modelinin kopyası (ayrı port), beklemede."""
+    return _block(raw, key, deepcopy(raw["vllm"]["models"][STRONG]) | {"port": 8099, "state": "standby"} | spec)
+
+
+def _retired(raw, key="eski-14b", **spec):
+    return _block(raw, key, {"state": "retired", "kind": "chat", "customer": True, "replacement": STRONG,
+                             "retired_on": RETIRED_ON} | spec)
+
+
+def _add_platform_model(raw, **spec) -> str:
+    """Kopyaya `customer = false` deneme sohbet modeli ekler; gerçek dosya değişmez. Koruma modeli beklemedeyken de
+    (Q4) platform modeli kontrolleri anlamlı kalsın diye: boş port, pay 0 (toplam sınırı aşılmaz)."""
+    models = raw["vllm"]["models"]
+    port = max(m.get("port", 0) for m in models.values()) + 1
+    _block(raw, PLATFORM_TRIAL, {"kind": "chat", "customer": False, "port": port, "gpu_share": 0.0, "context": 8192,
+                                 "args": []} | spec)
+    return PLATFORM_TRIAL
+
+
+def _with_guard(raw, **spec):
+    """Katalog + deneme platform modeli, koruma rolü ona bağlı (gerçek katalogda koruma beklemede olabilir, Q4)."""
+    raw["vllm"]["roles"]["guard"] = _add_platform_model(raw, **spec)
+    return raw
 
 
 def test_generated_files_match_models_toml():
     """Elle düzenleme ya da `make models` unutulursa burada yakalanır."""
     for path, text in outputs(INFRA_DIR).items():
         assert path.read_text(encoding="utf-8") == text, f"{path.name} güncel değil: make models"
+
+
+@pytest.mark.parametrize("raw", [RAW, _standby(deepcopy(RAW))], ids=["katalog", "beklemedeki-model"])
+def test_gpu_services_are_unprivileged_and_isolated(raw):
+    """VS: model konteyneri yetkisiz, kendi köprüsünde, dış çözücüsüz; araçlar yetkisiz ve ağsız (GD TN3)."""
+    import yaml
+    doc = yaml.safe_load(render_gpu_compose(raw))
+    services = doc["services"]
+    models = {k: s for k, s in services.items() if k.startswith("vllm-")}
+    assert len(models) == len(parse(raw, "vllm").models) > 0     # her açık model servis; hepsi kurala tabi
+    for name, svc in models.items():
+        assert svc["cap_drop"] == ["ALL"] and "cap_add" not in svc and "privileged" not in svc, name
+        assert "no-new-privileges:true" in svc["security_opt"], name
+        assert svc["networks"] == ["models"] and svc["dns"] == ["127.0.0.1"], name
+    gpu = {"driver": "nvidia", "device_ids": ["0"], "capabilities": ["gpu"]}
+    for m in parse(raw, "vllm").models.values():       # korunan ayarlar (güvenlik danışması DÜŞÜK 1)
+        svc = models[f"vllm-{re.sub(r'[^a-z0-9]+', '-', m.key)}"]
+        assert svc["environment"]["VLLM_API_KEY"].startswith("${VLLM_API_KEY:?"), m.key     # anahtar zorunlu
+        assert svc["environment"]["HF_HUB_OFFLINE"] == "1", m.key
+        assert svc["ports"] == [f"${{HOST_IP}}:{m.spec['port']}:8000"], m.key          # yalnızca özel IP
+        assert svc["volumes"] == ["/data/models:/models:ro"], m.key
+        assert svc["ipc"] == "host" and svc["ulimits"]["memlock"] == -1, m.key
+        assert svc["deploy"]["resources"]["reservations"]["devices"] == [gpu], m.key
+    assert doc["networks"]["models"]["driver_opts"]["com.docker.network.bridge.name"] == MODELS_BRIDGE
+    assert doc["networks"]["models"]["enable_ipv6"] is False           # IPv6 açıkça kapalı (daemon varsayılanına karşı)
+    assert len(MODELS_BRIDGE) <= 15                    # Linux arayüz adı sınırı
+    tools = {k: services[k] for k in ("gpu-test", "model-tools")}
+    for name, svc in tools.items():
+        assert svc["cap_drop"] == ["ALL"] and "privileged" not in svc, name
+        assert svc["network_mode"] == "none" and "no-new-privileges:true" in svc["security_opt"], name
+    assert "cap_add" not in tools["gpu-test"]
+    assert tools["model-tools"]["cap_add"] == ["DAC_OVERRIDE"]     # model klasörüne root yazar (fetch-models.sh)
 
 
 @pytest.mark.parametrize("backend", ["vllm", "ollama"])
@@ -35,8 +104,9 @@ def test_every_name_carries_prefix_and_tenant_roles_are_customer_models(backend)
 
 
 def test_server_platform_models_are_not_customer_models():
+    trial = parse(_with_guard(deepcopy(RAW)), "vllm")
+    assert trial.name("guard") not in trial.customer_names()
     cat = parse(RAW, "vllm")
-    assert cat.name("guard") not in cat.customer_names()
     # Yeniden sıralayıcı kurumun aramasında kurumun anahtarıyla çağrılır (RR K1): takım izninde, fiyatlı
     assert cat.name("reranker") in cat.customer_names()
     assert "input_cost_per_token" in _entries(RAW, "vllm")[cat.name("reranker")]["litellm_params"]
@@ -48,8 +118,8 @@ def test_prefix_change_renames_every_layer():
     raw = deepcopy(RAW)
     raw["prefix"] = "acme"
     cat = parse(raw, "vllm")
-    assert cat.name("strong") == "acme-qwen3.8-27b"
-    assert "acme-qwen3.8-27b" in _entries(raw, "vllm") and "acme-qwen3.8-27b" in render_gpu_compose(raw)
+    assert cat.name("strong") == f"acme-{STRONG}"
+    assert f"acme-{STRONG}" in _entries(raw, "vllm") and f"acme-{STRONG}" in render_gpu_compose(raw)
     entries = _entries(raw, "vllm")
     assert all(name.startswith("acme-") for name in entries)                   # LiteLLM model adları
     assert all(e["model_info"]["id"] == f"hisar-{n}" for n, e in entries.items())   # dağıtım kimliği öneki ayrı
@@ -59,7 +129,7 @@ def test_prefix_change_renames_every_layer():
 def test_previous_prefix_maps_history_to_current_names():
     cat = parse(deepcopy(RAW), "vllm")
     legacy = cat.legacy_names()
-    assert legacy["bp-qwen3.8-27b"] == "hisar-qwen3.8-27b" and legacy["bp-judge"] == cat.name("judge")
+    assert legacy[f"bp-{STRONG}"] == f"hisar-{STRONG}" and legacy["bp-judge"] == cat.name("judge")
     with pytest.raises(ModelCatalogError, match="previous_prefixes"):
         parse(deepcopy(RAW) | {"previous_prefixes": ["hisar"]}, "vllm")
 
@@ -69,11 +139,11 @@ def test_previous_prefix_maps_history_to_current_names():
     (lambda r: r["vllm"]["roles"].update(strong="yok"), "tanımlı model değil"),
     (lambda r: r["vllm"]["roles"].pop("embedding"), "zorunlu roller eksik"),
     (lambda r: r["vllm"]["roles"].update(strong="bge-m3"), "chat türünde"),
-    (lambda r: r["vllm"]["roles"].update(judge="qwen3guard-8b"), "customer = true"),
+    (lambda r: r["vllm"]["roles"].update(judge=_add_platform_model(r)), "customer = true"),
     (lambda r: r["vllm"]["models"]["bge-m3"].update(port=8001), "port"),
-    (lambda r: r["vllm"]["models"]["qwen3.8-27b"].update(gpu_share=0.80), "0.92"),
-    (lambda r: r["vllm"]["aliases"].update(judge="qwen3.8-27b"), "çakışıyor"),
-    (lambda r: r["vllm"]["models"]["qwen3.8-27b"].pop("price_out"), "fiyat ister"),
+    (lambda r: r["vllm"]["models"][STRONG].update(gpu_share=0.80), "0.92"),
+    (lambda r: r["vllm"]["aliases"].update(judge=STRONG), "çakışıyor"),
+    (lambda r: r["vllm"]["models"][STRONG].pop("price_out"), "fiyat ister"),
     (lambda r: r["vllm"]["models"]["bge-m3"].update(price_in=-1), "negatif olmayan"),
     (lambda r: r["pricing"].update(currency="GBP"), "currency"),
     (lambda r: r["vllm"]["aliases"].update(reranker="Rerank"), "geçersiz"),
@@ -91,12 +161,73 @@ def test_previous_prefix_maps_history_to_current_names():
     (lambda r: r["vllm"]["models"]["voxcpm2"].pop("image"), "image"),
     (lambda r: r["vllm"]["roles"].update(tts="whisper-large-v3-turbo"), "speech türünde"),
     (lambda r: r["vllm"]["models"]["whisper-large-v3-turbo"].update(customer=False), "stt rolü kurum anahtarıyla"),
+    # MY (ADR-026 eki) kural 2: rol yalnızca açık modeli gösterir — takma ad ve yedek rol üzerinden tanımlı, aynı ret
+    (lambda r: _with_guard(r, state="standby"),
+     f"guard rolü '{PLATFORM_TRIAL}' modeline bağlı ama model standby: önce rolü açık bir modele bağla"),
+    (lambda r: _retired(_with_guard(r), PLATFORM_TRIAL, customer=False),
+     f"guard rolü '{PLATFORM_TRIAL}' .* model retired"),
+    (lambda r: _standby(r)["vllm"]["roles"].update(judge="yedek-27b"), "judge rolü 'yedek-27b' .* standby"),
+    (lambda r: _standby(r)["vllm"].update(fallbacks={"strong": "medium"}, roles=r["vllm"]["roles"] | {
+        "medium": "yedek-27b"}), "medium rolü 'yedek-27b' .* standby"),
+    (lambda r: _standby(r)["vllm"]["aliases"].update(judge="yedek-27b"), "çakışıyor"),   # ad beklemedekiyle de tek
+    # kural 1, 4: durum değeri ve emekli model alanları
+    (lambda r: _standby(r, state="paused"), "bilinmeyen state 'paused'"),
+    (lambda r: _retired(r, replacement=None), "replacement"),
+    (lambda r: _retired(_standby(r), replacement="yedek-27b"), "replacement 'yedek-27b' açık ve aynı türde"),
+    (lambda r: _retired(r, replacement="bge-m3"), "replacement 'bge-m3' açık ve aynı türde"),
+    (lambda r: _retired(r, replacement="eski-14b"), "replacement 'eski-14b' açık"),
+    (lambda r: _retired(r, retired_on=None), "retired_on"),
+    (lambda r: _retired(r, retired_on="2027-01-15"), "retired_on"),
+    (lambda r: _retired(r, customer=None), "customer"),
+    # kural 3, 5: beklemedeki model tam alan kurallarından geçer; port ve image açık + beklemedekinden, pay açıktan
+    (lambda r: _standby(r, port=8001), "port"),
+    (lambda r: _standby(r, build="gpu/x", image=None), "image"),
+    (lambda r: _standby(r, price_in=None), "fiyat ister"),
+    (lambda r: _standby(r, gpu_share=0.5, state="active"), "0.92"),
 ])
 def test_invalid_catalog_is_rejected(mutate, message):
     raw = deepcopy(RAW)
     mutate(raw)
     with pytest.raises(ModelCatalogError, match=message):
         parse(raw, "vllm")
+
+
+def test_state_omitted_is_active_and_output_is_unchanged():
+    """`state` yazılmamış model = açık; GPU dosyası (pay toplamı satırı dahil) ve geçit kaydı aynı. Gerçek katalogda
+    durumu açıkça yazılmış (beklemede, Q4) modeller olabilir: yalnızca onlar `inactive`'de."""
+    raw = deepcopy(RAW)
+    omitted = [spec for spec in raw["vllm"]["models"].values() if "state" not in spec]
+    assert omitted                                                   # kontrol en az bir modelde anlamlı
+    for spec in omitted:
+        spec["state"] = "active"
+    assert render_gpu_compose(raw) == render_gpu_compose(RAW)
+    assert _entries(raw, "vllm") == _entries(RAW, "vllm")
+    cat = parse(RAW, "vllm")
+    stated = {k for k, spec in RAW["vllm"]["models"].items() if spec.get("state", "active") != "active"}
+    assert all(m.state == ModelState.ACTIVE for m in cat.models.values()) and set(cat.inactive) == stated
+    assert "# Bellek payı toplamı: 0.92\n" in render_gpu_compose(RAW)
+
+
+def test_standby_model_is_validated_but_not_served_priced_or_permitted():
+    """Beklemedeki model diskte durur: GPU servisi, pay toplamı, geçit kaydı ve takım izni yok; açılışa hazır."""
+    raw = _standby(deepcopy(RAW), gpu_share=0.5)
+    cat = parse(raw, "vllm")
+    assert "yedek-27b" not in cat.models and cat.inactive["yedek-27b"].state == ModelState.STANDBY
+    assert render_gpu_compose(raw) == render_gpu_compose(RAW)        # servis yok, pay toplamı 0.92 kalır
+    assert "hisar-yedek-27b" not in cat.customer_names() and "hisar-yedek-27b" not in _entries(raw, "vllm")
+    assert cat.inactive_model("hisar-yedek-27b") is cat.inactive["yedek-27b"]
+
+
+def test_retired_model_needs_no_price_port_or_context():
+    """Emekli model: yalnızca tür, müşteri, tarih ve (müşteri modelinde) yerine geçen açık model."""
+    raw = _retired(deepcopy(RAW))
+    cat = parse(raw, "vllm")
+    old = cat.inactive["eski-14b"]
+    assert (old.state, old.replacement, old.retired_on) == (ModelState.RETIRED, f"hisar-{STRONG}", RETIRED_ON)
+    assert render_gpu_compose(raw) == render_gpu_compose(RAW) and "hisar-eski-14b" not in _entries(raw, "vllm")
+    assert "hisar-eski-14b" not in cat.customer_names()
+    internal = parse(_retired(deepcopy(RAW), customer=False, replacement=None), "vllm")   # iç model: yerine geçen yok
+    assert internal.inactive["eski-14b"].replacement is None
 
 
 def test_unknown_role_lookup_is_configuration_error():

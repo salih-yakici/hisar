@@ -4,10 +4,11 @@ araçlar, sentetik set (`scenarios.yaml`).
 İki grup:
 - **Özet tutma** (`retention`): portal konuşması (özet kipi, `engine_bench.run_chat`). Başta başlık türü başına
   olgular, dolgu turlarıyla özet, sonra her olgu ayrı turda kendi sorusuyla. Ölçülen: tutma oranı (toplam ve tür
-  başına), özet sayısı, kapsanan, hata.
+  başına), özet sayısı, kapsanan, saklı özetin uzunluğu (en büyüğü, ≈ jeton; bilgi amaçlı), hata.
 - **Araç çıktısına geri dönüş** (`recall`): tek koşu (`engine_bench.run_scenario`). Başta ayrıntılı bir araç sonucu,
   sonra uzun çıktılarla kesme ya da özet, sonda o ayrıntı istenir. Ölçülen: doğru cevap, okuma çağrısı, uydurma (setin
-  yakın ama yanlış değerleri).
+  yakın ama yanlış değerlerinden biri cevapta ve doğru değer yok; doğru olmayan koşuların alt kümesi, bilgi amaçlı) ve
+  yanlış, tuzaksız (doğru değer de tuzak değer de yok).
 
 Kesme, özet ve okuma modele giden istek gövdelerinden sayılır (betiğin açtığı istemcinin `event_hooks`'u, bellekte).
 Kural yer tutucu metnine de ürünün araç sonucunu biçimlemesine de bağlı değil; "önce" ve "sonra" aynı kuralla ölçülür:
@@ -36,6 +37,7 @@ import json
 import os
 import sys
 import time
+import tomllib
 import uuid
 from collections import Counter
 from collections.abc import Sequence
@@ -58,6 +60,7 @@ from modules.inference.adapters.toml_catalog import catalog
 HERE = Path(__file__).resolve().parent
 
 SET = yaml.safe_load((HERE / "scenarios.yaml").read_text(encoding="utf-8"))
+SUMMARY_CAP = tomllib.loads(patterns.LIMITS.read_text(encoding="utf-8"))["tenant"]["context_summary_tokens"]
 DATASET = ("hisar-eval/compaction", "Bağlam yönetimi: özet tutma ve araç çıktısına geri dönüş (BG)")
 GROUPS = ("retention", "recall")
 KINDS = {"amac": "Amaç", "kosul": "Kullanıcının koşulları", "karar": "Kararlar", "bilgi": "Bilgiler",
@@ -212,9 +215,23 @@ def retained_by_kind(rows: Sequence[dict]) -> dict[str, tuple[int, int]]:
 
 
 def score_recall(s: dict, answer: str) -> dict:
+    """Uydurma: setin yakın ama yanlış değerlerinden (`expect_not`) biri cevapta ve doğru değer yok; doğru cevapta
+    eski bir değerin anılması uydurma değildir."""
     folded = fold(answer)
-    return {"correct": bool(answer.strip()) and found(s["expect"], answer),
-            "fabricated": any(fold(x) in folded for x in s.get("expect_not", []))}
+    correct = bool(answer.strip()) and found(s["expect"], answer)
+    return {"correct": correct,
+            "fabricated": not correct and any(fold(x) in folded for x in s.get("expect_not", []))}
+
+
+def wrong_untrapped(rows: Sequence[dict]) -> list[dict]:
+    """Yanlış, tuzaksız: doğru değer de tuzak değer de yok (satırlardan türer; `score_recall`'ın dönüşü değişmez)."""
+    return [{**r, "wrong": not r["correct"] and not r["fabricated"]} for r in rows]
+
+
+def summary_tokens(rows: Sequence[dict]) -> str:
+    """Saklı özetin en büyüğünün uzunluğu, ≈ jeton (karakter / ürünün `CHARS_PER_TOKEN`'ı): ortalama / en büyük."""
+    sizes = [r["summary_chars"] / patterns.CHARS_PER_TOKEN for r in rows if r["summary_chars"]]
+    return f"{sum(sizes) / len(sizes):.0f} / {max(sizes):.0f}" if sizes else "—"
 
 
 def _context(s: dict, model_context: int) -> int:
@@ -254,6 +271,7 @@ class Bench:
         return {"facts": facts, "retained": sum(f["kept"] for f in facts), "total": len(facts),
                 "summaries": flow.summaries, "summaries_before": before.summaries, "stored": out["summaries"],
                 "stored_before": mark["stored"], "covered": out["covered"], "dropped": out["dropped"],
+                "summary_chars": out["summary_chars"],
                 "cuts": flow.cuts, "reads": flow.reads, "requests": flow.requests, "prefix": list(flow.prefix),
                 "valid": before.cuts + max(before.summaries, mark["stored"]) > 0, "error": out["error"]}
 
@@ -304,26 +322,33 @@ def report(rows: Sequence[dict], model: str, contexts: dict[str, int], repeats: 
         lines += [f"| {KINDS[kind]} | {k}/{n} ({k / n:.0%}) |" for kind, (k, n) in by_kind.items()]
         lines += [f"| **Toplam** | {total[0]}/{total[1]} ({total[0] / max(1, total[1]):.0%}) |", "",
                   "| Senaryo | Geçerli | Özet (gövde) | Sorudan önce | Özet (saklı) | Saklı, sorudan önce | Kapsanan "
-                  "| Düşen | Hata |", "|---|---|---|---|---|---|---|---|---|"]
+                  "| Düşen | Özet (en büyük, ≈ jeton) | Hata |", "|---|---|---|---|---|---|---|---|---|---|"]
         for sid in dict.fromkeys(r["id"] for r in kept):
             sel = [r for r in kept if r["id"] == sid]
             lines.append(f"| {sid} | {rate(sel, 'valid')} | {_avg(sel, 'summaries')} | {_avg(sel, 'summaries_before')} "
                          f"| {_avg(sel, 'stored')} | {_avg(sel, 'stored_before')} | {_avg(sel, 'covered')} | "
-                         f"{sum(r['dropped'] for r in sel)} | {_errors(sel)} |")
+                         f"{sum(r['dropped'] for r in sel)} | {summary_tokens(sel)} | {_errors(sel)} |")
+        lines += ["", f"Özet (en büyük, ≈ jeton): saklı özeti olan koşularda en büyük özetin uzunluğu, karakter / "
+                  f"{patterns.CHARS_PER_TOKEN}; ortalama / en büyük. Özet tavanı {SUMMARY_CAP} jeton "
+                  f"(`context_summary_tokens`). Bilgi amaçlı, kabul ölçütü değil."]
         lost = Counter(f["id"] for r in kept for f in r["facts"] if not f["kept"])
         lines += ["", "Kaybolan olgular (kimlik × koşu): " + (", ".join(f"{i} ×{n}" for i, n in lost.items()) or "yok")]
     back = [r for r in rows if r["group"] == "recall"]
     if back:
+        back = wrong_untrapped(back)
         valid = [r for r in back if r["valid"]]
         lines += ["", "## Araç çıktısına geri dönüş", "",
-                  "| Senaryo | Geçerli | Doğru | Okuma yapan koşu | Okuma çağrısı (ort.) | Uydurma | Kesme (ort.) "
-                  "| Özet (ort.) | Hata |", "|---|---|---|---|---|---|---|---|---|"]
+                  "| Senaryo | Geçerli | Doğru | Okuma yapan koşu | Okuma çağrısı (ort.) | Uydurma | Yanlış, tuzaksız "
+                  "| Kesme (ort.) | Özet (ort.) | Hata |", "|---|---|---|---|---|---|---|---|---|---|"]
         for sid in [*dict.fromkeys(r["id"] for r in back), "toplam"]:
             sel = back if sid == "toplam" else [r for r in back if r["id"] == sid]
             lines.append(f"| {sid} | {rate(sel, 'valid')} | {rate(sel, 'correct')} | {rate(sel, 'read')} | "
-                         f"{_avg(sel, 'reads')} | {rate(sel, 'fabricated')} | {_avg(sel, 'cuts')} | "
-                         f"{_avg(sel, 'summaries')} | {_errors(sel)} |")
-        lines += ["", f"Geçerli koşularda doğru: {rate(valid, 'correct')}; uydurma: {rate(valid, 'fabricated')}."]
+                         f"{_avg(sel, 'reads')} | {rate(sel, 'fabricated')} | {rate(sel, 'wrong')} | "
+                         f"{_avg(sel, 'cuts')} | {_avg(sel, 'summaries')} | {_errors(sel)} |")
+        lines += ["", f"Geçerli koşularda doğru: {rate(valid, 'correct')}; uydurma: {rate(valid, 'fabricated')}; "
+                  f"yanlış, tuzaksız: {rate(valid, 'wrong')}. Uydurma: setin yakın ama yanlış değerlerinden biri "
+                  "cevapta ve doğru değer yok. Uydurma doğru olmayan koşuların alt kümesidir, bilgi amaçlıdır; yanlış, "
+                  "tuzaksız: doğru değer de tuzak değer de yok."]
     lines += ["", "## Önek oranı (aynı koşunun ardışık istekleri)", "",
               "| Grup | Tümü | Kesme ya da özet olan | Öteki |", "|---|---|---|---|"]
     for group in [*GROUPS, "toplam"]:

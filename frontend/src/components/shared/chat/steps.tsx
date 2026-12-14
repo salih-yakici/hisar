@@ -317,6 +317,8 @@ export function stepLabel(step: ChatStepRef, documents?: DocumentNames): string 
       })
     case "read_tool_result":
       return translate("Önceki araç sonuçlarına yeniden baktı")
+    case "current_time":
+      return translate("Saate baktı")
     default:
       if (s.tool.startsWith("sub_task:"))
         return translate("Alt görev ({{skill}}): {{task}}", {

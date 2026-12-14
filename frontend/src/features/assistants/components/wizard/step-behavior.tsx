@@ -1,39 +1,99 @@
-/** Sihirbaz adımları: davranış (model, talimat, biçim) ve koruma bilgisi. */
-import type { ReactNode } from "react"
-import { Controller, useWatch } from "react-hook-form"
+/** Sihirbaz adımı: davranış (açıkta model, çıktı biçimi, talimat; katlı Çalışma biçimi ve Gelişmiş; sonda koruma
+ * profili ve anlamsal denetim). */
+import { useCallback, type ReactNode } from "react"
+import { useWatch } from "react-hook-form"
+import type { FieldErrors } from "react-hook-form"
+import { ListChecksIcon, SlidersHorizontalIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { distinctModels } from "@/lib/models/distinct"
-import { useAvailableModels } from "@/lib/models/hooks"
+import { useAvailableModels, useModelLabel } from "@/lib/models/hooks"
 import { formatNumber } from "@/lib/format"
 import type { Template } from "../../types"
-import { StepHead, ToggleCard } from "@/features/assistants/components/wizard/wizard-parts"
+import type { WizardValues } from "@/features/assistants/schemas"
+import { BehaviorAdvanced, useAdvancedStatus } from "@/features/assistants/components/wizard/behavior-advanced"
+import {
+  BEHAVIOR_TOGGLES,
+  BehaviorToggles,
+  useToggleCount,
+} from "@/features/assistants/components/wizard/behavior-toggles"
+import { useSamplingCount } from "@/features/assistants/components/wizard/sampling-card"
+import { CapabilitySection, StepHead } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
-/** Kod çalıştıran asistan için önerilen en az araç turu. */
-const CODE_EXEC_TURNS = 16
+/** Katın alanlarından ilk hata mesajı (iç içe alan, ör. örnekleme, ilk alt hatasıyla): varsa kat açılır. */
+function firstError(errors: FieldErrors<WizardValues>, names: (keyof WizardValues)[]): string | undefined {
+  for (const name of names) {
+    const e = errors[name]
+    if (!e) continue
+    if (typeof e.message === "string" && e.message) return e.message
+    const nested = Object.values(e).find(
+      (x): x is { message: string } =>
+        typeof x === "object" && x !== null && "message" in x && typeof x.message === "string"
+    )
+    if (nested) return nested.message
+  }
+  return undefined
+}
 
-export function StepBehavior({ form, templates }: { form: Form; templates: Template[] }) {
+/** Koruma yuvasına verilen denetimli değerler (KS): profil (`""` kurum varsayılanı), anlamsal denetim ve "Koruma
+ * kapalı" (KYR; kapatınca profil boşalır). */
+export interface GuardSlot {
+  profile: string
+  onProfile: (id: string) => void
+  enabled: boolean
+  onEnabled: (on: boolean) => void
+  semantic: boolean
+  onSemantic: (on: boolean) => void
+  /** Değeri formu kirletmeden yazar (taban kilidi düzeltmesi) */
+  onSemanticSync: (on: boolean) => void
+  profileError?: string
+  semanticError?: string
+}
+
+export function StepBehavior({
+  form,
+  templates,
+  guard,
+}: {
+  form: Form
+  templates: Template[]
+  /** Koruma bölümünün içeriği (profil seçimi ve anlamsal anahtar); rota katmanı verir — özellikler birbirini import
+   * etmez */
+  guard?: (slot: GuardSlot) => ReactNode
+}) {
   const { errors } = form.formState
   const model = useWatch({ control: form.control, name: "model" })
-  const temperature = useWatch({ control: form.control, name: "temperature" })
-  const turns = useWatch({ control: form.control, name: "max_tool_calls" })
-  const codeExec = useWatch({ control: form.control, name: "code_exec" })
   const slug = useWatch({ control: form.control, name: "template_slug" })
-  const legacyTaskMemory = useWatch({ control: form.control, name: "task_memory" })
   const template = templates.find((x) => x.slug === slug)
   const { t } = useTranslation()
   const availableModels = useAvailableModels()
+  const modelLabel = useModelLabel()
+  const toggles = useToggleCount(form)
+  const advanced = useAdvancedStatus(form)
+  const sampling = useSamplingCount(form)
+  const guardProfile = useWatch({ control: form.control, name: "guard_profile" })
+  const semanticGuard = useWatch({ control: form.control, name: "semantic_guard" })
+  const guardEnabled = useWatch({ control: form.control, name: "guard_enabled" })
+  const onProfile = useCallback((id: string) => form.setValue("guard_profile", id, { shouldDirty: true }), [form])
+  const onEnabled = useCallback(
+    (on: boolean) => {
+      form.setValue("guard_enabled", on, { shouldDirty: true })
+      if (!on) form.setValue("guard_profile", "", { shouldDirty: true, shouldValidate: true })
+    },
+    [form]
+  )
+  const onSemantic = useCallback((on: boolean) => form.setValue("semantic_guard", on, { shouldDirty: true }), [form])
+  const onSemanticSync = useCallback(
+    (on: boolean) => form.setValue("semantic_guard", on, { shouldDirty: false }),
+    [form]
+  )
   return (
     <>
-      <StepHead
-        title={t("Davranış")}
-        body={t("Model, yaratıcılık ve talimat. Talimat asistanın temel kurallarıdır.")}
-      />
+      <StepHead title={t("Davranış")} body={t("Model ve talimat; ayrıntılı ayarlar aşağıdaki bölümlerde.")} />
       <div className="grid gap-5 sm:grid-cols-2">
         <FormField
           id="wz-model"
@@ -46,13 +106,14 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
         >
           {(aria) => (
             <NativeSelect id="wz-model" {...aria} {...form.register("model")}>
-              {(availableModels.length ? distinctModels(availableModels, model) : [{ role: model, name: model }]).map(
-                (m) => (
-                  <NativeSelectOption key={m.role} value={m.role}>
-                    {m.name}
-                  </NativeSelectOption>
-                )
-              )}
+              {(availableModels.length
+                ? distinctModels(availableModels, model)
+                : [{ role: model, name: modelLabel(model) }]
+              ).map((m) => (
+                <NativeSelectOption key={m.role} value={m.role}>
+                  {m.name}
+                </NativeSelectOption>
+              ))}
             </NativeSelect>
           )}
         </FormField>
@@ -69,138 +130,6 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
             </NativeSelect>
           )}
         </FormField>
-      </div>
-      <div className="flex flex-col gap-2">
-        <label htmlFor="wz-temp" className="flex items-center justify-between text-sm font-medium">
-          {t("Yaratıcılık")}
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">{temperature.toFixed(1)}</span>
-        </label>
-        <input
-          id="wz-temp"
-          type="range"
-          min={0}
-          max={1}
-          step={0.1}
-          className="w-full accent-[var(--primary)]"
-          {...form.register("temperature", { valueAsNumber: true })}
-        />
-        <div className="flex justify-between text-xs text-muted-foreground">
-          <span>{t("Tutarlı — doküman sorularında önerilen")}</span>
-          <span>{t("Yaratıcı")}</span>
-        </div>
-        <FormField
-          id="wz-turns"
-          label={t("Araç turu sınırı")}
-          error={errors.max_tool_calls?.message}
-          help={
-            codeExec && turns < CODE_EXEC_TURNS
-              ? t("Kod çalıştıran asistanda en az {{min}} önerilir (dosya okuma, hesap, grafik, rapor ayrı turlar).", {
-                  min: CODE_EXEC_TURNS,
-                })
-              : t("Bir cevapta en çok kaç araç adımı (arama, kod, bağlı sistem). Kurumun sınırını aşamaz.")
-          }
-        >
-          {(aria) => (
-            <Input
-              id="wz-turns"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={64}
-              className="w-28 tabular-nums"
-              {...aria}
-              {...form.register("max_tool_calls", { valueAsNumber: true })}
-            />
-          )}
-        </FormField>
-        <Controller
-          control={form.control}
-          name="stream"
-          render={({ field }) => (
-            <ToggleCard
-              checked={field.value}
-              onChange={field.onChange}
-              title={t("Cevabı yazıldıkça göster (akış)")}
-              body={t(
-                "Açıkken cevap kelime kelime gelir; kapalıysa tamamlanınca tek seferde. API'de stream: true isteyen uygulamalara da uygulanır."
-              )}
-            />
-          )}
-        />
-        <Controller
-          control={form.control}
-          name="planning"
-          render={({ field }) => (
-            <ToggleCard
-              checked={field.value}
-              onChange={field.onChange}
-              title={t("Uzun işte plan yap")}
-              body={t(
-                "Çok adımlı işte önce yapılacaklar listesini yazar ve ilerledikçe işaretler; liste sohbette ve görevde görünür."
-              )}
-            />
-          )}
-        />
-        <Controller
-          control={form.control}
-          name="plan_approval"
-          render={({ field }) => (
-            <ToggleCard
-              checked={field.value}
-              onChange={field.onChange}
-              title={t("Planı önce bana sor")}
-              body={t(
-                "Asistan ilk planı onaya sunar; onaylamadan işe başlamaz. Otonom görevlerde (kademe 3–4) sorulmaz."
-              )}
-            />
-          )}
-        />
-        <Controller
-          control={form.control}
-          name="user_memory"
-          render={({ field }) => (
-            <ToggleCard
-              checked={field.value}
-              onChange={field.onChange}
-              title={t("Kullanıcı belleği")}
-              body={t(
-                "Kullanıcının kalıcı tercihlerini sonraki sohbetlerde hatırlar. Kullanıcı Belleğim'den görür, düzeltir, siler."
-              )}
-            />
-          )}
-        />
-        <Controller
-          control={form.control}
-          name="assistant_memory"
-          render={({ field }) => (
-            <ToggleCard
-              // Eski tanımlardaki "görev belleği" (ADR-086) bu ayarın parçası: dokunulmazsa olduğu gibi kalır
-              checked={field.value || legacyTaskMemory}
-              onChange={(on) => {
-                field.onChange(on)
-                if (!on) form.setValue("task_memory", false, { shouldDirty: true })
-              }}
-              title={t("Asistan belleği")}
-              body={t(
-                "Bu asistana özgü bilgiyi herkes için hatırlar; yalnızca asistanı düzenleyebilen kişi onay kartıyla ekler. Görevden çalışınca o görevin önceki koşularındaki notları da hatırlar; notlar görev ayrıntısında görünür ve silinebilir."
-              )}
-            />
-          )}
-        />
-        <Controller
-          control={form.control}
-          name="subtasks"
-          render={({ field }) => (
-            <ToggleCard
-              checked={field.value}
-              onChange={field.onChange}
-              title={t("İşi alt görevlere böl")}
-              body={t(
-                "Çok adımlı işte büyük parçaları ayrı alt ajanlara verir; her alt ajan yalnızca skill'inin izin verdiği araçları görür. Bağlı sistemde kayıt açma gibi tek yazma işini asistan kendisi yapar ve her yazma onay kartıyla sorulur (otonom görevlerde kurum kuralına göre). Tarayıcıda yazma alt görevde yapılır."
-              )}
-            />
-          )}
-        />
       </div>
       <FormField
         id="wz-prompt"
@@ -229,19 +158,53 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
           {t("Şablondaki talimata dön")}
         </Button>
       )}
-    </>
-  )
-}
-export function StepGuard({ guard }: { guard?: ReactNode }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      <StepHead title={t("Koruma")} body={t("Kişisel verilerin modele ulaşmadan maskelenmesi (KVKK).")} />
-      {guard ?? (
-        <p className="text-sm text-muted-foreground">
-          {t("Koruma kuralları kurum genelinde, Koruma kuralları ekranından yönetilir.")}
-        </p>
-      )}
+      <CapabilitySection
+        id="behavior-work"
+        icon={ListChecksIcon}
+        title={t("Çalışma biçimi")}
+        selected={toggles}
+        total={BEHAVIOR_TOGGLES.length}
+        error={firstError(errors, [...BEHAVIOR_TOGGLES, "task_memory"])}
+      >
+        <BehaviorToggles form={form} />
+      </CapabilitySection>
+      <CapabilitySection
+        id="behavior-advanced"
+        icon={SlidersHorizontalIcon}
+        title={t("Gelişmiş")}
+        summary={advanced}
+        defaultOpen={sampling > 0}
+        error={firstError(errors, ["temperature", "max_tool_calls", "context_keep_pct", "sampling"])}
+      >
+        <BehaviorAdvanced form={form} />
+      </CapabilitySection>
+      <section aria-labelledby="behavior-guard-title" className="flex flex-col gap-3 border-t pt-5">
+        <div className="flex flex-col gap-1">
+          <h3 id="behavior-guard-title" className="text-base font-semibold">
+            {t("Koruma")}
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {t("Kişisel veri maskeleme ve içerik denetimi; kurallar Koruma sayfasındaki profillerde.")}
+          </p>
+        </div>
+        {guard ? (
+          guard({
+            profile: guardProfile,
+            onProfile,
+            enabled: guardEnabled,
+            onEnabled,
+            semantic: semanticGuard,
+            onSemantic,
+            onSemanticSync,
+            profileError: errors.guard_profile?.message,
+            semanticError: errors.semantic_guard?.message,
+          })
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t("Koruma profilleri kurum genelinde, Koruma sayfasından yönetilir.")}
+          </p>
+        )}
+      </section>
     </>
   )
 }

@@ -7,7 +7,14 @@ import httpx
 from fastapi import Depends, Request
 
 from apps.agent_service.config import get_agent_settings
-from apps.agent_service.wiring.infra import AppState, assistant_roles, build_browser, build_run_service, wait_phrases
+from apps.agent_service.wiring.infra import (
+    AppState,
+    assistant_roles,
+    build_browser,
+    build_run_service,
+    model_sampling,
+    wait_phrases,
+)
 from hisar_core.config import INFRA_DIR
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents
@@ -59,6 +66,7 @@ from modules.harness.services.thread_runs import ThreadRunService
 from modules.harness.services.thread_service import ThreadService
 from modules.harness.services.tool_results import ToolResultStore
 from modules.inference.adapters.toml_catalog import catalog
+from modules.inference.contract import ModelCatalog
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.knowledge.adapters.rag_client import RagServiceClient
 from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
@@ -84,8 +92,14 @@ def get_http_client(request: Request) -> httpx.AsyncClient:
     return request.app.state.http
 
 
-def get_model_gateway(client: httpx.AsyncClient = Depends(get_http_client)) -> ModelGateway:
-    return LiteLLMGateway(client)
+def model_gateway(state: AppState) -> LiteLLMGateway:
+    """Model geçidi: asistan çağrısı sürecin koruma belirteciyle (KS; `state.guard_tokens`, kasa yoksa belirteçsiz)."""
+    tokens = getattr(state, "guard_tokens", None)
+    return LiteLLMGateway(state.http, tokens.for_tenant if tokens is not None else None)
+
+
+def get_model_gateway(request: Request) -> ModelGateway:
+    return model_gateway(request.app.state)
 
 
 def get_tenant_limits(request: Request) -> TenantLimits:
@@ -121,12 +135,13 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
     models_toml = catalog(s.models_file, s.model_backend)
     store = store or PgAssistantCatalog(state.sessions)
     limits = limits or PgTenantLimits(state.sessions, state.limit_defaults)
-    return AgentRunner(models or LiteLLMGateway(state.http), limits,
+    return AgentRunner(models or model_gateway(state), limits,
                        search or RagServiceClient(state.http, s.rag_service_url, s.rag_service_token or "",
                                            timeout_s=s.internal_http_timeout_s),
                        library or PgLibrary(state.sessions), state.agent_gate, store,
                        state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(s.litellm_base_url),
                        streaming=s.chat_streaming, model_name=models_toml.name, model_fallback=models_toml.fallback,
+                       model_sampling=model_sampling(s),
                        model_context=lambda role: models_toml.model(role).context,
                        calculator=SimpleEvalCalculator(),
                        run_log=(log := PgRunLog(state.sessions)), user_tokens=log,
@@ -256,13 +271,19 @@ def get_thread_service(
     return ThreadService(threads, limits, PgRunStore(request.app.state.sessions), request.app.state.checkpointers)
 
 
+def get_model_catalog() -> ModelCatalog:
+    """models.toml, ortamın arka ucu (ADR-026); süreç başına bir kez okunur (`catalog` önbelleği)."""
+    s = get_agent_settings()
+    return catalog(s.models_file, s.model_backend)
+
+
 def get_chat_service(
     models: ModelGateway = Depends(get_model_gateway),
     limits: TenantLimits = Depends(get_tenant_limits),
     runner: AgentRunner = Depends(get_agent_runner),
+    models_toml: ModelCatalog = Depends(get_model_catalog),
 ) -> ChatService:
-    s = get_agent_settings()
-    service = ChatService(models, limits, catalog(s.models_file, s.model_backend).context_of)
+    service = ChatService(models, limits, models_toml.context_of, models_toml.inactive_model)
     service.register_prefix(ASSISTANT_PREFIX, runner.handle)
     service.register_prefix(AGENT_PREFIX, runner.handle)              # kurulu ajan (MP adım 4)
     return service

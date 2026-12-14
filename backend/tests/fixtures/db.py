@@ -29,7 +29,8 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "tenant_sandbox_domains", "tenant_sandbox_internet", "mcp_oauth_clients", "mcp_user_links", "agent_tasks", "task_events",
                  "task_auto_writes", "task_level_changes", "task_settings", "store", "voice_lexicon_entries",
                  "voice_profiles", "voice_consents", "voice_syntheses", "voice_batches", "voice_batch_items",
-                 "voice_design_candidates", "voice_calls", "voice_call_turns"]
+                 "voice_design_candidates", "voice_calls", "voice_call_turns",
+                 "guard_profiles", "guard_floors", "guard_activity"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -288,7 +289,25 @@ async def _seed_tenant(sessions, slug: str) -> dict:
 async def tenants(owner_engine):
     """İki kiracı: tek kiracıyla sızıntı hataları görünmez (docs/04)."""
     sessions = async_sessionmaker(owner_engine)
-    return {
+    seeded = {
         "acme": await _seed_tenant(sessions, "acme"),
         "globex": await _seed_tenant(sessions, "globex"),
     }
+    for ids in seeded.values():
+        await _seed_guard(sessions, ids["tenant"])
+    return seeded
+
+
+async def _seed_guard(sessions, tenant: uuid.UUID) -> None:
+    """guard tabloları (KS) yalnızca bu kurumlarda: sözleşme kurumları (`acme-c`, `globex-c`) boş başlar, guard
+    sözleşme testleri ilk okumada varsayılan profilin kurulmasını sınar."""
+    async with tenant_session(sessions, tenant) as s:
+        profile = (await s.execute(text(
+            "INSERT INTO guard_profiles (tenant_id, name, is_default, policy) VALUES (:t, 'Varsayılan', true, "
+            "'{\"mode\": \"monitor\", \"refusal\": null, \"rules\": {\"custom\": []}}'::jsonb) RETURNING id"),
+            {"t": tenant})).scalar_one()
+        await s.execute(text("INSERT INTO guard_floors (tenant_id, rules) VALUES (:t, '{\"custom\": []}'::jsonb)"),
+                        {"t": tenant})
+        await s.execute(text("INSERT INTO guard_activity (tenant_id, day, profile_id, source, side, rule_kind, rule, "
+                             "outcome, count) VALUES (:t, current_date, :p, 'gateway', 'input', 'entity', 'TCKN', "
+                             "'masked', 1)"), {"t": tenant, "p": profile})

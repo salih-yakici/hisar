@@ -1,10 +1,10 @@
 """platform modülünün dış bağımlılıkları (ANAYASA §4): kimlik sağlayıcı (Keycloak), oturum ve giriş durumu (Redis),
-LiteLLM yönetimi / kullanım / koruma, e-posta, DNS ve kendi tabloları (kiracı işlemi `unit`). Servisler yalnızca
+LiteLLM yönetimi / kullanım, e-posta, DNS ve kendi tabloları (kiracı işlemi `unit`). Servisler yalnızca
 bunları bilir."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -14,8 +14,6 @@ from modules.platform.contract import (
     PORTAL_CHAT_PURPOSE,
     DayUsage,
     DirectoryEntry,
-    GuardrailParams,
-    GuardrailSettings,
     Metrics,
     Tenant,
     TenantStatus,
@@ -185,41 +183,9 @@ class TenantRepository(Protocol):
         ...
 
 
-class GuardrailRepository(Protocol):
-    async def get(self) -> tuple[GuardrailSettings, datetime | None] | None: ...
-
-    async def save(self, settings: GuardrailSettings, pack_version: int, updated_by: UUID | None) -> datetime:
-        """Ayarları yazar, `applied_at` = şimdi (çağıran LiteLLM'e uyguladıktan sonra)."""
-        ...
-
-
 class HostResolver(Protocol):
     async def resolve(self, host: str) -> list[str]:
         """Adın IP adresleri; çözülemezse boş liste."""
-        ...
-
-
-class GuardrailGateway(Protocol):
-    """LiteLLM koruyucuları (ADR-019): kiracı başına, ad ekine göre (içerik filtresi "", sağlama "-sagla")
-    koruyucu + politika + takım bağı. Yeniden uygulanabilir. Parametre None → o koruyucu bağı ve politikasıyla
-    silinir (KR: geçidin geri çağrı sınırı)."""
-
-    async def apply(self, tenant_id: UUID, team_alias: str, guardrails: dict[str, GuardrailParams | None]) -> None:
-        """Takım adı benzersiz değil: bağdan önce adın tek ve bu kiracının takımı olduğu doğrulanır;
-        değilse AppError(guardrail_conflict). Ulaşılamazsa AppError(guardrail_unavailable). Uygulanan koruyucu
-        geçidin belleğine yüklenmediyse AppError(guardrail_not_loaded): istek korumasız geçerdi."""
-        ...
-
-    async def tenants(self) -> set[UUID]:
-        """Geçitte koruyucusu kayıtlı kiracılar."""
-        ...
-
-    async def missing(self, tenant_id: UUID, suffixes: list[str]) -> list[str]:
-        """Verilen eklerden geçidin belleğinde yüklü olmayanlar."""
-        ...
-
-    async def remove(self, tenant_id: UUID) -> None:
-        """Kiracının bütün koruyucuları, politikaları ve bağları."""
         ...
 
 
@@ -307,10 +273,11 @@ class ApiKeyGateway(Protocol):
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
                               ttl_s: int, user: str | None = None, *, manager: bool = False,
                               task_id: UUID | None = None, task_level: int = 0, tpm_limit: int = 0,
-                              max_budget: float | None = None, purpose: str = PORTAL_CHAT_PURPOSE
-                              ) -> tuple[str, str]:
+                              max_budget: float | None = None, purpose: str = PORTAL_CHAT_PURPOSE,
+                              models: tuple[str, ...] = ()) -> tuple[str, str]:
         """(anahtar kimliği, ham anahtar). metadata.purpose = `purpose`; `task_id` verilirse task (OT O1);
-        `tpm_limit` / `max_budget` LiteLLM'in kendi anahtar sınırları (görev bütçesi, OT O4; 0 / None = yok)."""
+        `tpm_limit` / `max_budget` LiteLLM'in kendi anahtar sınırları (görev bütçesi, OT O4; 0 / None = yok);
+        `models` yalnızca kurumun yargıç anahtarında (KS, `guard-judge`)."""
         ...
 
     async def verify_secret(self, secret: str) -> VerifiedKey | None:
@@ -329,7 +296,7 @@ class ApiKeyGateway(Protocol):
 
 
 class TextMasker(Protocol):
-    """Kurumun koruma kuralları + desen paketi, MASKE kipinde (`GuardrailStorageMasker`): görev sonucu e-postası (TB3)
+    """Kurumun koruma kuralları + desen paketi, MASKE kipinde (guard `StorageUnitMasker`): görev sonucu e-postası (TB3)
     gibi platformdan çıkan metin için. (metin, en çok karakter) → maskeli metin."""
 
     async def for_tenant(self, uow: Any) -> Callable[[str, int], str]: ...

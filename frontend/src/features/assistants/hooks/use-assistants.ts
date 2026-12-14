@@ -1,3 +1,4 @@
+import { useCallback } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
@@ -40,7 +41,8 @@ import { mcpCatalogQueryOptions, mcpConnectionsQueryOptions } from "@/lib/mcp-co
 import { collectionsListQueryOptions } from "@/lib/collections/api"
 
 export const useCatalog = () => useQuery(catalogQueryOptions)
-export const useAssistants = () => useQuery(assistantsQueryOptions)
+/** Asistan listesi; `enabled` false iken istenmez (listeyi göremeyen kullanıcı). */
+export const useAssistants = (enabled = true) => useQuery({ ...assistantsQueryOptions, enabled })
 export const useAssistant = (id: string) => useQuery(assistantQueryOptions(id))
 // Sihirbazdaki "yeni sekmede oluştur" bağlantılarından dönünce liste tazelensin (genel ayar: odakta tazeleme kapalı)
 export const useCollectionChoices = () => useQuery({ ...collectionsListQueryOptions, refetchOnWindowFocus: true })
@@ -101,6 +103,14 @@ export const useAssistantDependencies = (id: string, enabled = true) =>
   useQuery({ ...dependenciesQueryOptions(id), enabled })
 export const useDependencyIssues = (enabled = true) => useQuery({ ...dependencyIssuesQueryOptions, enabled })
 export const usePublishCheck = (id: string, enabled = true) => useQuery({ ...publishCheckQueryOptions(id), enabled })
+/** Yayın kuralları kutusunu tazeler (Değerlendir adımı: koşu bitince son skor ve kurallar yeniden okunur). */
+export function useRefreshPublishCheck(id: string) {
+  const queryClient = useQueryClient()
+  return useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: assistantKeys.publishCheck(id) }),
+    [queryClient, id]
+  )
+}
 export const useVersions = (id: string, enabled = true) => useQuery({ ...versionsQueryOptions(id), enabled })
 export const useVersion = (id: string, version: number | null) =>
   useQuery({ ...versionQueryOptions(id, version ?? 0), enabled: version !== null })

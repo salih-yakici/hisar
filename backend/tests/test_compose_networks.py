@@ -10,16 +10,16 @@ SERVICES, NETWORKS = COMPOSE["services"], COMPOSE["networks"]
 # Bileşen ağı → üyeleri (bileşenin kendisi + istemcileri). İç ağ: dışarı rota yok.
 MEMBERS = {
     "db": {"postgres", "keycloak", "litellm", "langfuse", "langfuse-worker", "portal-api", "ops-api", "agent-service",
-           "runs-worker", "webhook-worker", "api-bridge", "rag-service", "voice-service", "voice-worker",
-           "ingest-worker", "postgres-exporter"},
-    "cache": {"redis", "portal-api", "ops-api", "agent-service", "runs-worker", "rag-service", "voice-agent",
-              "redis-exporter"},
+           "runs-worker", "webhook-worker", "api-bridge", "rag-service", "guard-service", "voice-service",
+           "voice-worker", "ingest-worker", "postgres-exporter"},
+    "cache": {"redis", "portal-api", "ops-api", "agent-service", "runs-worker", "rag-service", "guard-service",
+              "voice-agent", "redis-exporter"},
     "objects": {"objectstore", "objectstore-init", "backup-objectstore", "langfuse", "langfuse-worker", "portal-api",
                 "agent-service", "runs-worker", "rag-service", "voice-service", "voice-worker", "ingest-worker"},
     "llm": {"litellm", "litellm-admin", "portal-api", "ops-api", "agent-service", "runs-worker", "rag-service",
-            "voice-service", "voice-worker", "ingest-worker"},
-    "app": {"portal-api", "ops-api", "agent-service", "runs-worker", "rag-service", "litellm-admin", "api-bridge",
-            "voice-service", "voice-agent", "mailpit"},
+            "guard-service", "voice-service", "voice-worker", "ingest-worker"},
+    "app": {"portal-api", "ops-api", "agent-service", "runs-worker", "rag-service", "guard-service", "litellm-admin",
+            "api-bridge", "voice-service", "voice-agent", "mailpit"},
     "iam": {"keycloak", "portal-api", "ops-api", "agent-service", "rag-service", "voice-service", "mailpit"},
     "obs": {"clickhouse", "redis-langfuse", "langfuse", "langfuse-worker", "litellm"},
 }

@@ -28,6 +28,7 @@ from hisar_core.limits import load_defaults
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.evaluation.adapters.pg_evals import PgEvalStore
+from modules.guard.adapters.pg_tables import PgGuardTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.knowledge.contract import Collection
@@ -119,7 +120,7 @@ def pg_scope(app_engine, jobs_client: Any = None) -> tuple[PgTenantScope, async_
     return PgTenantScope(sessions, DEFAULTS, jobs_client, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency,
                          harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables,
                          studio=PgStudioTables, conversations=PgConversationsTables, evals=PgEvalStore,
-                         marketplace=PgMarketplaceTables, voice=PgVoiceTables), sessions
+                         marketplace=PgMarketplaceTables, voice=PgVoiceTables, guard=PgGuardTables), sessions
 
 
 @pytest.fixture(scope="session")

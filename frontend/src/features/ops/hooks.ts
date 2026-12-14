@@ -24,6 +24,9 @@ import {
   withdrawTemplate,
   priceHistoryQueryOptions,
   pricesQueryOptions,
+  modelsQueryOptions,
+  guardModelQueryOptions,
+  setGuardModel,
   reactivateTenant,
   rejectApplication,
   reviewMcp,
@@ -57,6 +60,8 @@ export const useMcpPending = () => useQuery(mcpQueryOptions)
 export const useOpsTools = () => useQuery(toolsQueryOptions)
 export const useCapacity = () => useQuery(capacityQueryOptions)
 export const usePrices = () => useQuery(pricesQueryOptions)
+export const useOpsModels = () => useQuery(modelsQueryOptions)
+export const useGuardModel = () => useQuery(guardModelQueryOptions)
 export const useAssistantHealthOverview = (days: number) => useQuery(assistantHealthQueryOptions(days))
 export const useTenantLimits = (slug: string) => useQuery(tenantLimitsQueryOptions(slug))
 export const useTenantAssistantHealth = (slug: string, days: number) =>
@@ -83,6 +88,14 @@ export const useReactivate = () => useOpsMutation(reactivateTenant)
 export const useReviewMcp = () => useOpsMutation(reviewMcp)
 export const useUpdateBilling = () => useOpsMutation(setBilling)
 export const useUpdatePrice = () => useOpsMutation(setPrice)
+/** Koruma modeli: yanıt önbelleğe yazılır; yalnızca bu kart tazelenir (hata alanda kalsın, konsol yeniden yüklenmesin). */
+export function useSetGuardModel() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: setGuardModel,
+    onSuccess: (data) => queryClient.setQueryData(opsKeys.guardModel, data),
+  })
+}
 export const useUpdateTenantLimit = () => useOpsMutation(setTenantLimit)
 export const useResetTenantLimit = () => useOpsMutation(resetTenantLimit)
 export const useApproveSso = () => useOpsMutation(approveSso)

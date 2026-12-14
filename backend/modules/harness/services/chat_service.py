@@ -10,8 +10,12 @@ from modules.harness.domain.context import input_budget
 from modules.harness.domain.token_cap import apply_output_cap
 from modules.harness.ports import ModelGateway, TenantLimits
 from modules.harness.services.token_budget import TOKEN_COUNTER
+from modules.inference.contract import Model, ModelState
 
 Handler = Callable[..., Awaitable[ChatOutcome]]          # (caller, body, *, protocol) → sonuç
+# Kapalı / emekli müşteri modeli (ADR-099 ek 1, ADR-095 madde 1): emeklide yerine geçen ad `details[0].issue`'da
+_RETIRED = ("model_retired", 410)
+_DISABLED = ("model_disabled", 503, "Bu model şu an kapalı")
 
 
 class ChatService:
@@ -22,9 +26,11 @@ class ChatService:
     """
 
     def __init__(self, models: ModelGateway, limits: TenantLimits,
-                 context_of: Callable[[str], int | None] = lambda name: None) -> None:
-        """`context_of`: model adı → bağlam (token); düz model çağrısında girdi bütçesi (ADR-032)."""
-        self._models, self._limits, self._context_of = models, limits, context_of
+                 context_of: Callable[[str], int | None] = lambda name: None,
+                 inactive_of: Callable[[str], Model | None] = lambda name: None) -> None:
+        """`context_of`: model adı → bağlam (token); düz model çağrısında girdi bütçesi (ADR-032).
+        `inactive_of`: model adı → beklemedeki ya da emekli model (açık / bilinmeyen ad None; inference kataloğu)."""
+        self._models, self._limits, self._context_of, self._inactive_of = models, limits, context_of, inactive_of
         self._prefixed: dict[str, Handler] = {}
 
     def register_prefix(self, prefix: str, handler: Handler) -> None:
@@ -48,12 +54,17 @@ class ChatService:
     async def _passthrough(self, caller: CallerKey, body: dict[str, Any]) -> ChatOutcome:
         """Düz model adı: LiteLLM'e aynen, müşterinin anahtarıyla. Girdi bütçeyi aşıyorsa modele gitmeden ret
         (ADR-032): kırpmak istemcinin geçmişini sessizce değiştirmek olur."""
+        self._reject_inactive(str(body.get("model", "")))
         tools = body.get("tools")
         if tools is not None and (not is_array(tools) or any(
                 not is_object(t) or t.get("type") != "function" for t in tools)):
             # LiteLLM'in "mcp" araç türü, bağlı sistemlerin araçlarını müşterinin anahtarıyla onaysız çalıştırır;
             # MCP yalnızca asistan üzerinden (salt okunur + onaylı yazma, ADR-021/040)
             raise AppError("validation_error", 422, "Yalnızca function türünde araç tanımlanabilir")
+        if body.get("functions") is not None or body.get("function_call") is not None:
+            # Eski OpenAI araç alanları: geçidin araç argümanı denetimini (ENGEL) atlatırdı (KS, TL kararı
+            # docs/denetim/2026-12-09-tl-karar-KS-functions.md); yalnızca `tools` / `tool_choice`
+            raise AppError("validation_error", 422, "functions / function_call desteklenmez; tools kullanın")
         context = self._context_of(str(body.get("model", "")))
         messages = messages if is_array(messages := body.get("messages")) else []
         if context is not None:
@@ -70,3 +81,15 @@ class ChatService:
         if body.get("stream"):
             return Stream(await self._models.open_stream(caller, body))
         return Completion(await self._models.complete(caller, body))
+
+    def _reject_inactive(self, name: str) -> None:
+        """Müşteri modelinin kapalı / emekli adı geçide gitmeden açık hatayla döner (akışlı ve akışsız aynı yerde).
+        `customer = false` model bugünkü yoldan gider: iç modelin varlığı açığa çıkmaz, yerine geçen ad aranmaz."""
+        model = self._inactive_of(name)
+        if model is None or not model.customer:
+            return
+        if model.state is ModelState.RETIRED:
+            replacement = model.replacement or ""
+            raise AppError(*_RETIRED, f"Bu model kullanımdan kaldırıldı; yerine {replacement} kullanın",
+                           [{"field": "model", "issue": replacement}])
+        raise AppError(*_DISABLED)

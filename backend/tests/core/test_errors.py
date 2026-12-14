@@ -33,9 +33,14 @@ def test_unknown_code_unreadable_body_and_server_errors_fall_back_to_502():
 
 
 def test_message_is_cut_and_details_are_filtered():
-    long = "x" * 500
+    long = "x" * 700
     details = [{"field": "rule", "issue": "TCKN"}, {"field": "a b", "issue": "x"}, {"field": "f"}, "metin",
                {"field": "body.query", "issue": "string_too_long", "input": "gizli"}]
     e = relay(422, _body("validation_error", long, details), "sandbox_unavailable", ALLOW)
-    assert len(e.message) == 200
+    assert len(e.message) == 600                      # kurumun ret metni (≤ 500) kesilmez (KYR)
     assert e.details == [{"field": "rule", "issue": "TCKN"}, {"field": "body.query", "issue": "string_too_long"}]
+
+
+def test_tenant_refusal_up_to_600_is_relayed_whole():
+    text = "y" * 600
+    assert relay(400, _body("validation_error", text), "sandbox_unavailable", ALLOW).message == text

@@ -24,7 +24,6 @@ from hisar_core.org_token import OrgToken
 from hisar_core.processes import PORTAL_APP
 from hisar_core.ratelimit import PER_MINUTE, RateBucket
 from hisar_core.resource_access import effective_groups
-from modules.platform.contract.guardrails import GuardrailSettings
 
 
 class TenantLimits(Protocol):
@@ -44,18 +43,14 @@ class TenantTimezones(Protocol):
         ...
 
 
-class TenantGuardrailSettings(Protocol):
-    """Kurumun koruma kuralı ayarı, kurum işlemi dışından (ADR-100, GS 1b): görüşme sonucunun metin alanlarını kurumun
-    kurallarıyla maskelemek için (voice-worker). Yalnızca okuma."""
-
-    async def settings(self, tenant_id: UUID) -> GuardrailSettings | None:
-        """Kurumun kayıtlı ayarı; kurum hiç ayarlamamışsa None (çağıran paketin varsayılanını kullanır)."""
-        ...
-
-
 class TenantGuard(Protocol):
     async def binding(self, tenant_id: UUID) -> tuple[str, str | None] | None:
         """(durum, litellm_team_id) ya da kiracı yoksa None."""
+        ...
+
+    async def tenant_of_team(self, team_id: str) -> UUID | None:
+        """Ters arama (KS): LiteLLM takımı → kurum (etkin, kurulumda ya da askıda); tanınmayan takım None. Takım
+        geçidin doğruladığı anahtardan gelir (Generic Guardrail API); çağıran önbellekler (her çağrı bütün kurumlar)."""
         ...
 
 
@@ -177,6 +172,10 @@ class CallKeys(Protocol):
     async def batch_key(self, tenant_id: UUID, team: str, slug: str, subject: str) -> str:
         """Toplu ses işi (SES S5): kişinin kimliğiyle, grupsuz, önbelleğe girmeyen, `BATCH_KEY_TTL_S` ömürlü anahtar
         (iş kuyrukta şifreli saklanır; harcama kurum takımına, kişiyle)."""
+        ...
+
+    async def judge_key(self, tenant_id: UUID, team: str, model: str) -> str:
+        """Kurumun yargıç anahtarı (KS K1, guard-service): tek model, korumadan çıkmış; (kurum, model) önbellekli."""
         ...
 
     async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], *, manager: bool = False) -> None:

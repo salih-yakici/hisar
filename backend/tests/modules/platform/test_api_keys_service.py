@@ -143,3 +143,11 @@ async def test_failed_creation_is_not_counted(svc, limiter, gateway, acme, monke
     with pytest.raises(RuntimeError):
         await svc.create(_admin(acme), "x", None, None, None)
     assert limiter.counts.get(f"key-create:{acme.id}", 0) == 0
+
+
+async def test_internal_keys_are_hidden_from_the_list(svc, gateway, acme):
+    """Portal sohbeti, gömme ve kurumun yargıç anahtarı (KS K1, `guard-judge`) müşterinin listesinde görünmez."""
+    await svc.create(_admin(acme), "prod", None, None, None)
+    for purpose in ("portal-chat", "guard-judge"):
+        await gateway.create_chat_key("team-acme", acme.id, "acme", (), 600, purpose=purpose)
+    assert [k.name for k in await svc.list(_admin(acme))] == ["prod"]

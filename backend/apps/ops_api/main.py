@@ -11,7 +11,7 @@ import httpx
 from fastapi import Depends, FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from apps.ops_api.api import ops, templates, voice_lexicon, wait_phrases
+from apps.ops_api.api import guard, ops, templates, voice_lexicon, wait_phrases
 from apps.ops_api.config import get_operator_settings, get_ops_settings
 from apps.ops_api.dependencies import build_pricing
 from apps.shared.api import health
@@ -81,6 +81,7 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, *, sy
     app.include_router(templates.router)
     app.include_router(voice_lexicon.router)
     app.include_router(wait_phrases.router)
+    app.include_router(guard.router)
     return app
 
 

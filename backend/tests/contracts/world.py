@@ -22,6 +22,7 @@ from tests.contracts.core.fakes import (
     FakeLimitStore,
 )
 from tests.contracts.evaluation.fakes import FakeEvalStore
+from tests.contracts.guard.fakes import FakeFloor, FakeProfiles, GuardStore
 from tests.contracts.harness.fakes import (
     FakeActions,
     FakeGeneratedFiles,
@@ -36,7 +37,6 @@ from tests.contracts.platform.fakes import (
     FakeApprovals,
     FakeAudit,
     FakeBilling,
-    FakeGuardrails,
     FakeIdempotency,
     FakeLimitHistory,
     FakeSso,
@@ -89,7 +89,6 @@ class FakeWorld:
         self.assistants_per_tenant = 20
         self.jobs: list = []                     # kuyruğa giren işler (Jobs portu, H17)
         self.jobs_fail = False
-        self.guardrails: dict[UUID, tuple] = {}            # tenant_id → (ayarlar, applied_at)
         self.guardrail_rules_per_tenant = 30
         self.embeds: dict[tuple[UUID, UUID], object] = {}     # (tenant_id, asistan) → EmbedSettings
         # operatör şablonları (SK): (belge, sürüm, yayım zamanı, hedef kurumlar; None = herkes)
@@ -104,6 +103,7 @@ class FakeWorld:
         self.eval_runs_per_day = 10
         self.sso: dict[UUID, tuple] = {}                           # tenant → (SsoConfig, sır)
         self.sso_legacy_group_map: dict[UUID, dict[str, str]] = {}   # YT2 öncesi uygulamadaki SSO eşlemesi (geçiş)
+        self.guard = GuardStore()                                  # guard tabloları (KS): profiller, taban
 
     def add_tenant(self, slug: str, status=TenantStatus.ACTIVE, requested_by: str | None = None) -> Tenant:
         t = Tenant(uuid4(), slug.title(), slug, status)
@@ -163,19 +163,21 @@ class FakeWorld:
         snapshot = (dict(self.tenants), {k: dict(v) for k, v in self.users.items()},
                     dict(self.requested_by), list(self.audit), dict(self.team_ids),
                     dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl),
-                    dict(self.assistants), dict(self.guardrails), dict(self.embeds), dict(self.mcp),
+                    dict(self.assistants), dict(self.embeds), dict(self.mcp),
                     dict(self.eval_cases), dict(self.eval_runs), dict(self.eval_results),
                     {k: {**v, "messages": list(v["messages"])} for k, v in self.conversations.items()},
                     dict(self.sso), list(self.jobs))
         tasks = dict(self.__dict__.setdefault("agent_tasks", {}))
         zones = dict(self.__dict__.setdefault("timezones", {}))    # kurumun saat dilimi (tenants.timezone)
+        guard = (dict(self.guard.profiles), dict(self.guard.floors))   # aynı nesnede geri alınır (tutanlar görür)
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             self.agent_tasks, self.timezones = tasks, zones
+            self.guard.profiles, self.guard.floors = guard
             (self.tenants, self.users, self.requested_by, self.audit, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
-             self.guardrails, self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results,
+             self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results,
              self.conversations, self.sso, self.jobs) = snapshot
             raise
 
@@ -195,7 +197,7 @@ class _FakeUoW:
         self.group_references = (FakeAssistantGroupRefs(world, tenant_id), FakeCollectionGroupRefs(world, tenant_id),
                                  FakeConnectionGroupRefs(world, tenant_id))
         self.voices = FakeVoiceAccess(world, tenant_id)
-        self.guardrails = FakeGuardrails(world, tenant_id)
+        self.guard_profiles, self.guard_floor = FakeProfiles(world.guard, tenant_id), FakeFloor(world.guard, tenant_id)
         self.embeds = FakeEmbeds(world, tenant_id)
         self.catalog_templates = FakeCatalogTemplates(world, tenant_id)
         self.mcp = FakeMcp(world, tenant_id)
@@ -282,7 +284,8 @@ class _FakeUoW:
                 Limit.DOCUMENT_RESULT_CHARS: 8000, Limit.CODE_OUTPUT_CHARS: 6000, Limit.ATTACHMENT_TOOL_RESERVE_TOKENS: 4000, Limit.MCP_SCHEMA_BUDGET_PCT: 50, Limit.SEARCH_TOOLS_RESULTS: 5,
                 Limit.MCP_CATALOG_REFRESH_H: 24, Limit.TOOL_RULES_PER_TENANT: getattr(self._w, "tool_rules_max", 100),
                 Limit.AGENT_TOOL_CALLS_PER_RUN: 15, Limit.AGENT_CALLS_PER_TOOL: 6, Limit.AGENT_EMPTY_RETRIES: 2, Limit.AGENT_FALLBACK_ENABLED: 1,
-                Limit.CONTEXT_SUMMARY_TRIGGER_PCT: 70, Limit.CONTEXT_SUMMARY_KEEP: 8, Limit.CONTEXT_SUMMARY_TOKENS: 1500,
+                Limit.CONTEXT_SUMMARY_TRIGGER_PCT: 70, Limit.CONTEXT_SUMMARY_KEEP_PCT: 40,
+                Limit.CONTEXT_SUMMARY_TOKENS: 1500,
                 Limit.MEMORY_ENABLED: 1, Limit.MEMORY_ITEMS_PER_SCOPE: 100, Limit.MEMORY_NOTE_CHARS: 500,
                 Limit.MEMORY_RECALL_TOP_K: 5, Limit.MEMORY_MIN_SCORE_PCT: 30, Limit.MEMORY_RETENTION_DAYS: 365,
                 Limit.SUBTASKS_PER_RUN: 0, Limit.RUN_TOKEN_BUDGET: 0, Limit.SUBTASK_OUTPUT_CHARS: 6000,

@@ -13,7 +13,14 @@ import httpx
 from hisar_core.errors import AppError, Shared
 from hisar_core.json_values import is_object
 from modules.inference.contract import ModelCatalog
-from modules.platform.contract import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, TASK_PURPOSE
+from modules.platform.contract import (
+    EMBED_PURPOSE,
+    GUARD_JUDGE_ALIAS,
+    GUARD_JUDGE_OPT_OUT,
+    GUARD_JUDGE_PURPOSE,
+    PORTAL_CHAT_PURPOSE,
+    TASK_PURPOSE,
+)
 from modules.platform.domain.api_key import ApiKey, VerifiedKey
 from modules.platform.domain.billing import BUDGET_DURATION
 
@@ -198,11 +205,14 @@ class LiteLLMAdmin:
                               ttl_s: int, user: str | None = None, *, manager: bool = False,
                               task_id: UUID | None = None, task_level: int = 0, tpm_limit: int = 0,
                               max_budget: float | None = None,
-                              purpose: str = PORTAL_CHAT_PURPOSE) -> tuple[str, str]:
+                              purpose: str = PORTAL_CHAT_PURPOSE, models: tuple[str, ...] = ()) -> tuple[str, str]:
         """Portal "Asistana sor" anahtarı: kiracı takımında (harcama kiracıya, ADR-009), kısa ömürlü,
         kullanıcının grupları ve kimliği metadata'da (agent-service yalnızca bunu güvenilir kaynak sayar;
         kimlik onaylı yazmada işlemi öneren kişiyi bağlar, ADR-040). `user_id` aynı kimlik: geçit kullanıcı başına
-        MCP belirtecini buna bağlar (ADR-072; takım üyeliği ve LiteLLM kullanıcı kaydı gerekmez, KK0)."""
+        MCP belirtecini buna bağlar (ADR-072; takım üyeliği ve LiteLLM kullanıcı kaydı gerekmez, KK0).
+
+        Kurumun yargıç anahtarı (`purpose = guard-judge`, KS K1): yalnızca `models` (seçili yargıç modeli) ve genel
+        koruyuculardan çıkış üst verisiyle; yalnızca guard-service'in geçit belirteci üretebilir (litellm-admin 9a)."""
         purpose = TASK_PURPOSE if task_id else purpose
         meta: dict[str, object] = {"tenant_id": str(tenant_id), "purpose": purpose,
                 "user_groups": list(groups)}
@@ -213,9 +223,14 @@ class LiteLLMAdmin:
             meta["user"] = user
         if manager:                     # AY: gruba kısıtlı asistan yöneticiye açık
             meta["manager"] = True
+        judge = purpose == GUARD_JUDGE_PURPOSE
+        if judge:
+            meta["opted_out_global_guardrails"] = list(GUARD_JUDGE_OPT_OUT)
+        kind = "task" if task_id else GUARD_JUDGE_ALIAS if judge else "portal-sohbet"
         body: dict[str, object] = {"team_id": team_id, "duration": f"{ttl_s}s",
-                "key_alias": f"{slug}/{'task' if task_id else 'portal-sohbet'}-{secrets.token_hex(4)}",
-                "metadata": meta}
+                "key_alias": f"{slug}/{kind}-{secrets.token_hex(4)}", "metadata": meta}
+        if models:
+            body["models"] = list(models)
         if user:
             body["user_id"] = user
         if tpm_limit:                   # OT O4: görev bütçesi LiteLLM'in kendi sınırlarıyla (aşımda istek reddedilir)

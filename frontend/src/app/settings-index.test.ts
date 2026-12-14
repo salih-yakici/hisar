@@ -46,7 +46,7 @@ describe("ayar dizini (MA)", () => {
       join(import.meta.dirname, "../features/sandbox/components/sandbox-domains-panel.tsx"),
       "utf8"
     )
-    const guard = readFileSync(join(import.meta.dirname, "../routes/_app/guardrails.tsx"), "utf8")
+    const guard = readFileSync(join(import.meta.dirname, "../routes/_app/-guardrails/guardrails-page.tsx"), "utf8")
     const sections = new Set<string>([...SETTINGS_SECTIONS.map((s) => s.id), "guard"])
     for (const e of SETTINGS) {
       expect(sections.has(e.section), e.id).toBe(true)

@@ -39,6 +39,71 @@ def test_compact_tool_results_spares_latest():
     assert n == 0 and same == msgs
 
 
+def _parallel(cids, size=6000, name="ara"):
+    return [AIMessage("", tool_calls=[{"id": c, "name": name, "args": {}} for c in cids]),
+            *[ToolMessage("x" * size, tool_call_id=c, name=name) for c in cids]]
+
+
+def test_parallel_results_of_the_last_turn_are_not_cut():
+    """BGD B (sürüm 2): aynı `AIMessage`'ın iki paralel sonucu birlikte sığıyorsa kesilmez; bütçe önceki turların
+    kesilmesiyle tutulur."""
+    msgs = [HumanMessage("soru"), *_parallel(["a1"]), *_parallel(["a2"]), *_parallel(["p1", "p2"])]
+    for step in (0, 3000):                                     # kademe hedefi son tura uzanmaz (eskiden p1 de)
+        out, n = compact_tool_results(msgs, 4600, step)
+        assert n == 2 and _cut(out) == {"a1", "a2"} and TOKEN_COUNTER(out) <= 4600
+        assert [m.content for m in out[-2:]] == ["x" * 6000] * 2
+
+
+def test_limit_error_beside_real_result_keeps_both():
+    """BGD B: son tur = gerçek okuma sonucu + çerçevenin sınır hata iletisi (`ToolCallLimitMiddleware`); birlikte
+    sığıyorlarsa ikisi de korunur, önceki turlar kesilir (eskiden sınır iletisi sonuncu olduğu için gerçek sonuç da
+    kesiliyordu)."""
+    limit_error = "Tool call limit exceeded. Do not call 'ara' again."
+    last = AIMessage("", tool_calls=[{"id": "r1", "name": "read_tool_result", "args": {"ref": "c1"}},
+                                     {"id": "c3", "name": "ara", "args": {}}])
+    msgs = [HumanMessage("soru"), *_turn("c1", "ara"), *_turn("c2", "ara"), last,
+            ToolMessage("x" * 6000, tool_call_id="r1", name="read_tool_result"),
+            ToolMessage(limit_error, tool_call_id="c3", name="ara", status="error")]
+    for step in (0, 2000):
+        out, n = compact_tool_results(msgs, 2500, step)
+        assert n == 2 and _cut(out) == {"c1", "c2"} and TOKEN_COUNTER(out) <= 2500
+        assert [m.content for m in out[-2:]] == ["x" * 6000, limit_error]
+
+
+def test_previous_turn_can_be_cut_when_conversation_ends_with_user():
+    """BGD B: konuşma kullanıcı iletisiyle bitiyorsa son `AIMessage`'tan sonra araç iletisi yok; önceki turun son
+    çıktısı artık muaf değil (tamamı `read_tool_result` ile okunur)."""
+    msgs = [HumanMessage("soru"), *_turn("c1", "ara"), AIMessage("Cevap."), HumanMessage("Yeni soru")]
+    out, n = compact_tool_results(msgs, budget=1000)
+    assert n == 1 and _cut(out) == {"c1"} and TOKEN_COUNTER(out) <= 1000
+
+
+def test_without_ai_message_second_queue_spares_only_the_last_output():
+    """BGD sürüm 2: `AIMessage` yoksa birinci sıra boş; ikinci sıra son araç iletisi hariç en eskiden bütçeye sığana
+    kadar keser (`step = 0`'da BG kuralı). Kademe verilmişse hedef kademe katı değil bütçedir."""
+    msgs = [HumanMessage("soru"), *[ToolMessage("x" * 6000, tool_call_id=f"t{i}") for i in range(4)]]
+    budget = 5000
+    for step in (0, 3000):
+        out, n = compact_tool_results(msgs, budget, step)
+        assert n == 2 and _cut(out) == {"t0", "t1"} and TOKEN_COUNTER(out) <= budget
+        assert out[-1].content == "x" * 6000
+
+
+def test_last_turn_that_does_not_fit_falls_back_to_the_old_rule():
+    """BGD sürüm 2: son turun paralel sonuçları birlikte sığmıyorsa eski kurala dönülür: önce önceki turlar (kademe
+    hedefi), sonra son turdan en eskiden, en son araç iletisi hariç, **bütçeye** sığana kadar (kademe katına değil);
+    hata yok, en son araç iletisi aynen kalır."""
+    from modules.harness.services.harness import BudgetEdit
+    msgs = [HumanMessage("soru"), *_turn("c1", "ara"), *_parallel(["p1", "p2", "p3"])]
+    for step in (0, 3000):
+        out, n = compact_tool_results(msgs, 5000, step)
+        assert n == 2 and _cut(out) == {"c1", "p1"} and TOKEN_COUNTER(out) <= 5000      # p2 de kesilmez (kademe değil)
+        assert [m.content for m in out[-2:]] == ["x" * 6000] * 2
+        edited = list(msgs)
+        BudgetEdit(5000, step=step).apply(edited, count_tokens=TOKEN_COUNTER)          # hata yok
+        assert _cut(edited) == {"c1", "p1"} and edited[-1].content == "x" * 6000
+
+
 def test_budget_edit_compacts_until_fit_and_refuses_when_impossible():
     """H20 adım 4: aynı kural çerçevenin ContextEditingMiddleware'i içinde (BudgetEdit)."""
     import pytest

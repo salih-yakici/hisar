@@ -122,7 +122,7 @@ describe("sihirbaz › arama kipi kartı (RM)", () => {
     expect(latest?.retrieval_mode).toBe("auto")
     await press("ArrowDown", /Her soruda ara/)
     expect(latest?.retrieval_mode).toBe("always")
-    expect(latest && definitionOf(latest).retrieval_mode).toBe("always")
+    expect(latest && definitionOf(latest, null).retrieval_mode).toBe("always")
     await press("ArrowUp", /Model karar versin/)
     expect(latest?.retrieval_mode).toBe("auto")
   })

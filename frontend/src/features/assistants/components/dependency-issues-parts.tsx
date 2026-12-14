@@ -36,8 +36,8 @@ const STEP = enumMap(issueKindValues)<WizardStepId>({
   delegate_narrower_access: "capabilities",
   connection_narrower_access: "capabilities",
   voice_narrower_access: "capabilities",
-  eval_tool_missing: "try",
-  eval_schema_changed: "try",
+  eval_tool_missing: "evaluate",
+  eval_schema_changed: "evaluate",
 })
 
 /** Erişim daralması uyarıları (YT3 K9) arayüz dilinde; diğer türlerde sunucunun iletisi. */
@@ -80,7 +80,7 @@ export function DependencyList({
                     onClick={() => onStep(step)}
                     className="rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
-                    {step === "try" ? t("Değerlendirmeye git") : t("Yeteneklere git")}
+                    {step === "evaluate" ? t("Değerlendirmeye git") : t("Yeteneklere git")}
                   </button>
                 )}
                 {issue.kind === "voice_narrower_access" && (

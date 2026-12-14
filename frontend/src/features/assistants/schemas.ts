@@ -7,8 +7,9 @@ import {
   retrievalModeValues,
 } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
-import { DEFAULT_VOICE } from "@/lib/voice"
 import { limitError, rangeError } from "@/lib/form-errors"
+import type { AvailableModel } from "@/lib/models/api"
+import { samplingField, samplingIssues, samplingParamsFor } from "@/lib/models/sampling"
 import { TENANT_LIMITS_DEFAULT, type TenantLimits } from "@/lib/tenant-limits/defaults"
 
 /**
@@ -28,6 +29,7 @@ const CHECKLIST_ITEM_MAX = 200
 const API_AUTO_TOOLS_MAX = 20
 const TEMPERATURE_MAX = 1
 const TOOL_CALLS = { min: 1, max: 64 } as const
+export const KEEP_PCT = { min: 10, max: 60 } as const // özetten sonra kalan kısım, eşiğin yüzdesi (BOUNDS; BGD)
 
 /** Ses kanalı kalite kontrol listesinin en çok maddesi (backend VoiceChannel ile aynı). */
 export const CHECKLIST_MAX = 10
@@ -77,6 +79,8 @@ export type EditorValues = z.output<typeof editorSchema>
 
 const SILENCE_MSG = k("{{min}} ile {{max}} arasında bir sayı yaz.")
 const FILLER_MSG = k("{{min}} ile {{max}} arasında, 0,5'lik adımla bir sayı yaz.")
+const intRange = (r: { min: number; max: number }) =>
+  rangeField(SILENCE_MSG, r).int(rangeError(SILENCE_MSG, r.min, r.max))
 
 /**
  * Görüşme sonucu şeması (GS, ADR-100): kurallar sunucunun `OutcomeSchema.validated()` kurallarıyla aynı (studio
@@ -239,7 +243,7 @@ export const outcomeForm = z
 export type OutcomeValues = z.infer<typeof outcomeForm>
 
 /** Adım adım asistan formu (1.10.4): oluşturma ve düzenleme aynı şema; seçim sınırları kurumdan (sunucuyla aynı). */
-export const wizardSchemaFor = (limits: TenantLimits) =>
+const wizardFieldsFor = (limits: TenantLimits) =>
   z.object({
     template_slug: z.string(), // "" = boş asistan (şablonsuz)
     name: nameField,
@@ -271,10 +275,8 @@ export const wizardSchemaFor = (limits: TenantLimits) =>
       voice: z.string().min(1).max(VOICE_ID_MAX),
       greeting: textField,
       interruptions: z.boolean(),
-      silence_s: rangeField(SILENCE_MSG, SILENCE).int(rangeError(SILENCE_MSG, SILENCE.min, SILENCE.max)),
-      max_minutes: rangeField(SILENCE_MSG, CALL_MINUTES).int(
-        rangeError(SILENCE_MSG, CALL_MINUTES.min, CALL_MINUTES.max)
-      ),
+      silence_s: intRange(SILENCE),
+      max_minutes: intRange(CALL_MINUTES),
       handoff: textField,
       filler: z.boolean(), // beklerken ara cümle (bekleme ifadeleri)
       // araç başlayınca ara cümle bu süre içinde cevap gelmezse (0–10 sn, 0,5 adım)
@@ -307,10 +309,28 @@ export const wizardSchemaFor = (limits: TenantLimits) =>
     stream: z.boolean(),
     model: z.string().min(1),
     temperature: z.number().min(0).max(TEMPERATURE_MAX),
-    max_tool_calls: rangeField(SILENCE_MSG, TOOL_CALLS).int(rangeError(SILENCE_MSG, TOOL_CALLS.min, TOOL_CALLS.max)),
+    max_tool_calls: intRange(TOOL_CALLS),
+    context_keep_pct: intRange(KEEP_PCT).nullable(), // boş = kurum ayarı; değer kurumunkinin yerine geçer (BGD K2)
     output_format: z.enum(definitionIOOutput_formatValues),
     system_prompt: promptField(limits.assistant_prompt_max_chars),
+    sampling: samplingField, // gelişmiş model ayarları (MAY); boş alan modele gitmez (K2)
+    guard_profile: z.string(), // koruma profili (KS); "" = kurum varsayılanı
+    semantic_guard: z.boolean(), // anlamsal denetim (KS K1); taban zorluyorsa kapatılamaz
+    guard_enabled: z.boolean(), // false = "Koruma kapalı" (KYR): profil kuralları yok, taban kalır; profil boş
   })
+const OFF = k("Koruma kapalı asistanda profil seçilemez.")
+/** Gelişmiş alanların aralığı seçili modelden (`models`; liste yüklenmediyse yalnızca sayı denetimi, MAY); "Koruma
+ * kapalı"da profil boş (KYR, sunucuyla aynı kural). */
+export const wizardSchemaFor = (limits: TenantLimits, models?: readonly AvailableModel[]) =>
+  wizardFieldsFor(limits).superRefine(
+    (v, ctx) => {
+      for (const { name, message } of samplingIssues(v.sampling, samplingParamsFor(models, v.model) ?? []))
+        ctx.addIssue({ code: "custom", path: ["sampling", name], message })
+      if (!v.guard_enabled && v.guard_profile) ctx.addIssue({ code: "custom", path: ["guard_profile"], message: OFF })
+    },
+    // Başka adımdaki hata (ör. boş ad) Gelişmiş denetimini atlatmasın: yalnızca model ve sampling geçerliyse koşar
+    { when: (p) => !p.issues.some((i) => i.path?.[0] === "model" || i.path?.[0] === "sampling") }
+  )
 /** Varsayılan kısıtlarla şema: alan adları, adımlar ve tip (sınır her çizimde kurumdan, `wizardSchemaFor`). */
 export const wizardSchema = wizardSchemaFor(TENANT_LIMITS_DEFAULT)
 export type WizardValues = z.infer<typeof wizardSchema>
@@ -328,12 +348,6 @@ export const WIZARD_STEPS = [
       "mcp_write",
       "code_exec",
       "code_network",
-      "planning",
-      "subtasks",
-      "user_memory",
-      "assistant_memory",
-      "plan_approval",
-      "task_memory",
       "browser",
       "browser_read_only",
       "retrieval_mode",
@@ -347,47 +361,33 @@ export const WIZARD_STEPS = [
   {
     id: "behavior",
     label: k("Davranış"),
-    fields: ["model", "temperature", "max_tool_calls", "output_format", "system_prompt", "stream"],
+    fields: [
+      "model",
+      "temperature",
+      "max_tool_calls",
+      "context_keep_pct",
+      "output_format",
+      "system_prompt",
+      "stream",
+      "sampling",
+      // Çalışma biçimi katı (SAS): çizildikleri adım; doğrulama ve gönderim hatası buraya döner
+      "planning",
+      "subtasks",
+      "user_memory",
+      "assistant_memory",
+      "plan_approval",
+      "task_memory",
+      // Koruma profili ve anlamsal denetim (KS): Davranış adımının sonunda
+      "guard_profile",
+      "semantic_guard",
+      "guard_enabled",
+    ],
   },
-  { id: "guard", label: k("Koruma"), fields: [] },
+  { id: "evaluate", label: k("Değerlendir"), fields: [] },
   { id: "try", label: k("Dene ve yayınla"), fields: [] },
 ] as const satisfies readonly { id: string; label: string; fields: readonly (keyof WizardValues)[] }[]
 
 export type WizardStepId = (typeof WIZARD_STEPS)[number]["id"]
-
-/** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */
-export const VOICE_OFF: WizardValues["voice"] = {
-  enabled: false,
-  voice: DEFAULT_VOICE,
-  greeting: "",
-  interruptions: true,
-  silence_s: 20,
-  max_minutes: 10,
-  handoff: "",
-  filler: true,
-  filler_after_s: 2,
-  silence_check: true,
-  checklist: "",
-}
-
-/** Sonuç şeması yokken formun başlangıç değeri (tanıma gitmez). */
-export const OUTCOME_OFF: OutcomeValues = { enabled: false, name: "", fields: [], when_field: "", when_equals: "" }
-
-/** Yeni alan satırı (tür: metin). */
-export const OUTCOME_FIELD_NEW: OutcomeFieldValues = {
-  key: "",
-  type: "text",
-  description: "",
-  min: "",
-  max: "",
-  choices: "",
-  max_length: "",
-  min_days: "",
-  max_days: "",
-  hours_start: "",
-  hours_end: "",
-  currency: "TRY",
-}
 
 /** Kontrol listesi metni → maddeler: satır başına bir madde, boş satır atlanır. */
 export function checklistItems(text: string): string[] {

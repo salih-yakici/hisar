@@ -269,7 +269,11 @@ async def test_engine_path_measures_with_platform_rules(monkeypatch):
     rules = parse_harness((EVALS.parent / "catalog" / "harness" / "system.md").read_text(encoding="utf-8")).text
     assert rules in bodies[0]["messages"][0]["content"]
     assert "Önümüzdeki günler:" in bodies[0]["messages"][0]["content"]
-    assert "Şu an:" in bodies[0]["messages"][-1]["content"]       # gerçek motor saati verir
+    # gerçek motor saati araçla verir (KSD2 K4): `current_time` şemada, istekte saat notu yok
+    assert "current_time" in [t["function"]["name"] for t in bodies[0]["tools"]]
+    assert bodies[0]["messages"][-2]["role"] == "system"
+    assert not any("Şu an:" in str(m.get("content")) for m in bodies[0]["messages"])
+    assert bodies[0]["messages"][-1] == {"role": "user", "content": "Ara"}
 
 
 async def test_long_chat_sends_stored_summary_and_skips_covered_messages(monkeypatch):

@@ -33,7 +33,7 @@ def test_transit_keys_only_where_used():
     _, services = bao_admin.load_services()
     users = {k: sorted(n for n, s in services.items() if k in s.get("transit", [])) for k in
              bao_admin.transit_keys(services)}
-    assert users == {"api-secrets": ["api-bridge", "portal-api"], "call-keys": ["portal-api"], "runs-key": ["agent-service", "runs-worker"],
+    assert users == {"api-secrets": ["api-bridge", "portal-api"], "call-keys": ["guard-service", "portal-api"], "runs-key": ["agent-service", "runs-worker"],
                      "voice-batch": ["portal-api", "voice-service", "voice-worker"],
                      "webhook": ["portal-api", "webhook-worker"]}
 
@@ -179,7 +179,7 @@ def test_internal_tokens_are_per_caller_callee_pair():
     """SG F1.4: aynı çağrılanın çağıranları aynı `.env` sırrını paylaşmaz; çağrılan her çağıranın belirtecini tutar."""
     _, services = bao_admin.load_services()
     for field, callee in (("RAG_SERVICE_TOKEN", "rag-service"), ("SANDBOX_SERVICE_TOKEN", None),
-                          ("WATERMARK_TOKEN", None)):
+                          ("WATERMARK_TOKEN", None), ("GUARD_SERVICE_TOKEN", "guard-service")):
         sources = [s["env"][field] for s in services.values() if field in s.get("env", {})]
         assert len(sources) >= 2 and len(set(sources)) == len(sources), field
         if callee:
@@ -257,14 +257,32 @@ def test_rotation_previous_goes_only_to_the_callee():
     assert "RAG_TOKEN_PORTAL_PREVIOUS" not in bao_admin.with_previous(callee, values, {"RAG_TOKEN_PORTAL": "yeni"})
 
 
+def test_guard_gateway_secret_previous_reaches_guard_service_only():
+    """KS: geçit sırrı `.env`'de (LiteLLM okur); döndürmede önceki değer yalnızca guard-service'e gider ve ayarı onu
+    okur (LiteLLM güncel değeri taşır; sıra docs/18)."""
+    from apps.guard_service.config import GuardSettings
+    _, services = bao_admin.load_services()
+    values = {**bao_admin.read_env(INFRA_DIR / ".env.example"), "GUARD_GATEWAY_SECRET": "yeni",
+              "GUARD_GATEWAY_SECRET_PREVIOUS": "eski"}
+    names, optional = bao_admin.load_shared()
+    values |= {n: "kasadan" for n in [*names, *optional]}
+    for name, spec in services.items():
+        env = spec.get("env", {})
+        out = bao_admin.with_previous(env, values, bao_admin.render_env(env, values))
+        assert ("GUARD_GATEWAY_SECRET_PREVIOUS" in out) == (name == "guard-service"), name
+    assert "guard_gateway_secret_previous" in GuardSettings.model_fields
+
+
 def test_callee_settings_have_previous_fields_for_every_rotatable_token():
     """Kasa `<AD>_PREVIOUS` yazdığında çağrılanın ayarı onu okur (alan yoksa sessizce yok sayılırdı)."""
     from apps.api_bridge.config import BridgeSettings
+    from apps.guard_service.config import GuardSettings
     from apps.litellm_admin.config import AdminGateSettings
     from apps.rag_service.config import RagSettings
     _, services = bao_admin.load_services()
     names, _ = bao_admin.load_shared()
-    settings = {"rag-service": RagSettings, "api-bridge": BridgeSettings, "litellm-admin": AdminGateSettings}
+    settings = {"rag-service": RagSettings, "api-bridge": BridgeSettings, "litellm-admin": AdminGateSettings,
+                "guard-service": GuardSettings}
     for service, spec in services.items():
         for field, template in spec.get("env", {}).items():
             if field in names and "_TOKEN_" in field and template == f"${{{field}}}":

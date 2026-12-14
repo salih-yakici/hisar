@@ -23,6 +23,7 @@ import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
 import { Route as AppChatRouteImport } from './routes/_app/chat'
 import { Route as AppGuardrailsRouteImport } from './routes/_app/guardrails'
 import { Route as AppMcpRouteImport } from './routes/_app/mcp'
+import { Route as AppModelsRouteImport } from './routes/_app/models'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSsoRouteImport } from './routes/_app/sso'
@@ -33,6 +34,7 @@ import { Route as OpsIndexRouteImport } from './routes/ops/index'
 import { Route as OpsApplicationsRouteImport } from './routes/ops/applications'
 import { Route as OpsAssistantHealthRouteImport } from './routes/ops/assistant-health'
 import { Route as OpsMcpRouteImport } from './routes/ops/mcp'
+import { Route as OpsModelsRouteImport } from './routes/ops/models'
 import { Route as OpsOverviewRouteImport } from './routes/ops/overview'
 import { Route as OpsPricesRouteImport } from './routes/ops/prices'
 import { Route as OpsSsoRouteImport } from './routes/ops/sso'
@@ -138,6 +140,11 @@ const AppMcpRoute = AppMcpRouteImport.update({
   path: '/mcp',
   getParentRoute: () => AppRoute,
 } as any)
+const AppModelsRoute = AppModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPlaygroundRoute = AppPlaygroundRouteImport.update({
   id: '/playground',
   path: '/playground',
@@ -186,6 +193,11 @@ const OpsAssistantHealthRoute = OpsAssistantHealthRouteImport.update({
 const OpsMcpRoute = OpsMcpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsModelsRoute = OpsModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
   getParentRoute: () => OpsRoute,
 } as any)
 const OpsOverviewRoute = OpsOverviewRouteImport.update({
@@ -381,6 +393,7 @@ export interface FileRoutesByFullPath {
   '/chat': typeof AppChatRoute
   '/guardrails': typeof AppGuardrailsRoute
   '/mcp': typeof AppMcpRoute
+  '/models': typeof AppModelsRoute
   '/playground': typeof AppPlaygroundRoute
   '/settings': typeof AppSettingsRoute
   '/sso': typeof AppSsoRoute
@@ -390,6 +403,7 @@ export interface FileRoutesByFullPath {
   '/ops/applications': typeof OpsApplicationsRoute
   '/ops/assistant-health': typeof OpsAssistantHealthRoute
   '/ops/mcp': typeof OpsMcpRoute
+  '/ops/models': typeof OpsModelsRoute
   '/ops/overview': typeof OpsOverviewRoute
   '/ops/prices': typeof OpsPricesRoute
   '/ops/sso': typeof OpsSsoRoute
@@ -439,6 +453,7 @@ export interface FileRoutesByTo {
   '/chat': typeof AppChatRoute
   '/guardrails': typeof AppGuardrailsRoute
   '/mcp': typeof AppMcpRoute
+  '/models': typeof AppModelsRoute
   '/playground': typeof AppPlaygroundRoute
   '/settings': typeof AppSettingsRoute
   '/sso': typeof AppSsoRoute
@@ -448,6 +463,7 @@ export interface FileRoutesByTo {
   '/ops/applications': typeof OpsApplicationsRoute
   '/ops/assistant-health': typeof OpsAssistantHealthRoute
   '/ops/mcp': typeof OpsMcpRoute
+  '/ops/models': typeof OpsModelsRoute
   '/ops/overview': typeof OpsOverviewRoute
   '/ops/prices': typeof OpsPricesRoute
   '/ops/sso': typeof OpsSsoRoute
@@ -501,6 +517,7 @@ export interface FileRoutesById {
   '/_app/chat': typeof AppChatRoute
   '/_app/guardrails': typeof AppGuardrailsRoute
   '/_app/mcp': typeof AppMcpRoute
+  '/_app/models': typeof AppModelsRoute
   '/_app/playground': typeof AppPlaygroundRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/sso': typeof AppSsoRoute
@@ -510,6 +527,7 @@ export interface FileRoutesById {
   '/ops/applications': typeof OpsApplicationsRoute
   '/ops/assistant-health': typeof OpsAssistantHealthRoute
   '/ops/mcp': typeof OpsMcpRoute
+  '/ops/models': typeof OpsModelsRoute
   '/ops/overview': typeof OpsOverviewRoute
   '/ops/prices': typeof OpsPricesRoute
   '/ops/sso': typeof OpsSsoRoute
@@ -564,6 +582,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/guardrails'
     | '/mcp'
+    | '/models'
     | '/playground'
     | '/settings'
     | '/sso'
@@ -573,6 +592,7 @@ export interface FileRouteTypes {
     | '/ops/applications'
     | '/ops/assistant-health'
     | '/ops/mcp'
+    | '/ops/models'
     | '/ops/overview'
     | '/ops/prices'
     | '/ops/sso'
@@ -622,6 +642,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/guardrails'
     | '/mcp'
+    | '/models'
     | '/playground'
     | '/settings'
     | '/sso'
@@ -631,6 +652,7 @@ export interface FileRouteTypes {
     | '/ops/applications'
     | '/ops/assistant-health'
     | '/ops/mcp'
+    | '/ops/models'
     | '/ops/overview'
     | '/ops/prices'
     | '/ops/sso'
@@ -683,6 +705,7 @@ export interface FileRouteTypes {
     | '/_app/chat'
     | '/_app/guardrails'
     | '/_app/mcp'
+    | '/_app/models'
     | '/_app/playground'
     | '/_app/settings'
     | '/_app/sso'
@@ -692,6 +715,7 @@ export interface FileRouteTypes {
     | '/ops/applications'
     | '/ops/assistant-health'
     | '/ops/mcp'
+    | '/ops/models'
     | '/ops/overview'
     | '/ops/prices'
     | '/ops/sso'
@@ -841,6 +865,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMcpRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/models': {
+      id: '/_app/models'
+      path: '/models'
+      fullPath: '/models'
+      preLoaderRoute: typeof AppModelsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/playground': {
       id: '/_app/playground'
       path: '/playground'
@@ -909,6 +940,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/ops/mcp'
       preLoaderRoute: typeof OpsMcpRouteImport
+      parentRoute: typeof OpsRoute
+    }
+    '/ops/models': {
+      id: '/ops/models'
+      path: '/models'
+      fullPath: '/ops/models'
+      preLoaderRoute: typeof OpsModelsRouteImport
       parentRoute: typeof OpsRoute
     }
     '/ops/overview': {
@@ -1167,6 +1205,7 @@ interface AppRouteChildren {
   AppChatRoute: typeof AppChatRoute
   AppGuardrailsRoute: typeof AppGuardrailsRoute
   AppMcpRoute: typeof AppMcpRoute
+  AppModelsRoute: typeof AppModelsRoute
   AppPlaygroundRoute: typeof AppPlaygroundRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppSsoRoute: typeof AppSsoRoute
@@ -1207,6 +1246,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppChatRoute: AppChatRoute,
   AppGuardrailsRoute: AppGuardrailsRoute,
   AppMcpRoute: AppMcpRoute,
+  AppModelsRoute: AppModelsRoute,
   AppPlaygroundRoute: AppPlaygroundRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppSsoRoute: AppSsoRoute,
@@ -1245,6 +1285,7 @@ interface OpsRouteChildren {
   OpsApplicationsRoute: typeof OpsApplicationsRoute
   OpsAssistantHealthRoute: typeof OpsAssistantHealthRoute
   OpsMcpRoute: typeof OpsMcpRoute
+  OpsModelsRoute: typeof OpsModelsRoute
   OpsOverviewRoute: typeof OpsOverviewRoute
   OpsPricesRoute: typeof OpsPricesRoute
   OpsSsoRoute: typeof OpsSsoRoute
@@ -1263,6 +1304,7 @@ const OpsRouteChildren: OpsRouteChildren = {
   OpsApplicationsRoute: OpsApplicationsRoute,
   OpsAssistantHealthRoute: OpsAssistantHealthRoute,
   OpsMcpRoute: OpsMcpRoute,
+  OpsModelsRoute: OpsModelsRoute,
   OpsOverviewRoute: OpsOverviewRoute,
   OpsPricesRoute: OpsPricesRoute,
   OpsSsoRoute: OpsSsoRoute,

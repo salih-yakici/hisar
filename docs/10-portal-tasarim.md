@@ -221,8 +221,36 @@ Tablo: ad, maskeli anahtar, bütçe, harcama, son kullanım, durum.
 Oluştur → modal (ad, aylık bütçe, hız limiti) → anahtar **bir kez** gösterilir,
 kopyala butonu, "bir daha gösterilmeyecek" uyarısı.
 
-Yanında başlangıç kılavuzu: `base_url`, örnek curl, örnek Python/TS kodu,
-model kataloğu (`strong`, `medium`, `embedding`) ve limitler.
+Altında başlangıç kılavuzu (API kullanımının tek başlangıç noktası, AKB): `base_url`, "Her anahtar tüm hizmetlerde
+çalışır; hizmet başına ayrı anahtar gerekmez." ve "Nereden başlamalı?" altında yönlendirmeler; her biri yalnızca
+hedefini görebilene: Modeller (`platform.catalog.view`), Asistanlar (`studio.assistants.view`; asistan › Dene ve yayınla
+› API ile kullan, yerleşik doküman asistanının model adı `assistant:document-assistant`), Koleksiyonlar
+(`knowledge.collections.manage`, koleksiyonun API sekmesinin koşulu). Hiç izin yoksa bölüm görünmez.
+Anahtar bir kez gösterilirken altında tek satır: "Bu anahtar tüm hizmetlerde çalışır. Nereden başlayacağın bu sayfadaki
+Başlangıç kılavuzunda." (bağlantı, seçim ve örnek yok; AKB). Anahtar gösterilirken Esc ve dışarı tıklama pencereyi
+kapatmaz; "Kopyaladım, kapat" kapatır.
+
+### Modeller (MH)
+Entegrasyon menüsünde, API anahtarlarının önünde; izin `platform.catalog.view` (sahip, yönetici, üye). Kurumda açık her
+model için bir kart: sohbet, vektör gömme, ses tanıma, seslendirme (yerel katalogda ses kartları yok). Asistan ve bilgi
+tabanı model değildir, API'leri kendi sayfasında (asistan › Dene ve yayınla › API ile kullan; koleksiyon › API sekmesi;
+AKB). Kartta başlık, tür rozeti, sunucudan gelen gerçek ad (mono; rol adı görünmez), tek satır kullanım ve özellik
+çipleri (sohbette "Bağlam: … token", gömmede vektör boyu). Üstte `base_url`.
+
+Karta tıklanınca ayrıntı sağdan panelde açılır, adres `?model=<hizmet>` (paylaşılabilir; geçersiz değer, eski
+`assistant` / `knowledge` dahil, düşer; panel kapanınca parametre kalkar). Panel sırası: başlık ve rozet, gerçek ad
+(kopyala), ne işe yarar, Sınırlar, Parametreler, Örnek (curl · Python · TypeScript; sohbet, gömme, ses tanıma ve
+seslendirmede "Gelişmiş parametrelerle"), anahtar notu (`FABREON_API_KEY`; anahtarları görebilene API anahtarları
+bağlantısı).
+- Sınırlar kurumun kısıtlarından: sohbette "Girdi" (kurumun istek başına girdisi ile model bağlamından küçük olanı) ve
+  "Çıktı"; model kullanan her kartta kurum geneli hız sınırı (dakikada istek, dakikada token) ve "kurumun bütün
+  anahtarları birlikte" notu; ses kartlarında dosya boyutu / metin uzunluğu. Vektör gömme panelinde "Sıralama" başlığı
+  altında "Arama sonuçları şu modelle sıralanır: <ad>" (sıralama rolü açıksa; K1); gömme açıklaması koleksiyonları
+  yönetene koleksiyon › API sekmesini gösterir.
+- Parametreler: sohbette modelin şemasından ad, açıklama, aralık ve önerilen değer; seste yalnızca ad ve açıklama.
+- Örnekler tek kaynaktan (`lib/api-examples`), hizmet kataloğu `lib/models/services.ts`.
+- Dört durum: model listeleri ve kurum ayarları birlikte beklenir (iskelet); biri hata verirse hata + "Tekrar dene"
+  (üçünü de yeniden ister); model yoksa "Kurumunda açık model yok; operatör açınca burada görünür."
 
 ### Koleksiyonlar
 Kart görünümü: ad, doküman sayısı, toplam boyut, erişim grupları, son güncelleme.
@@ -289,6 +317,16 @@ Onaylar (sayılı), Kurumlar, İzleme, Katalog. Yalnızca sayılar, müşteri i�
 token / istek), sonra grup kartları; ad, anahtar, ipucu ve grupta arama, "yalnızca kuruma özel" süzgeci. Her satırda
 ipucu (limits.toml satır yorumu, `hint`), bu kurumun ve önerilen değer, "Kuruma özel" rozeti, "Önerilene dön".
 
+### Operatör konsolu › Modeller (ADR-026 eki)
+`ops.<alan adı>/ops/models`, salt okunur (durum `infra/models.toml`'da değişir): model adı ve kullanım (müşteriye açık /
+iç), durum rozeti (Etkin / Beklemede / Emekli), tür, takma adlar, GPU payı, bağlam, emeklilik (tarih ve yerine geçen
+ad); dar ekranda kart. Rol adı (`strong`, `medium` …) bu tabloda ve portalda görünmez, her yerde modelin adı görünür
+(MAY); asistan içeride rolü saklar. Model listesi yüklenirken ad boş kalır, rol kurumda yoksa "Kullanılamayan model".
+Üstte **Koruma modeli** kartı (KS, `/ops/guard/model`; katalogdan ayrı yüklenir, kendi dört durumu): sağlık rozeti
+(Sağlıklı / Sağlıksız / Kapalı), servis ya da model sağlıksızsa Koruma sayfasıyla ortak uyarı şeridi, model seçimi
+(kayıtlı ve açık sohbet modelleri + "Kapalı — yalnızca kural katmanı"), son değişiklik (zaman ve operatör) ve Kaydet;
+`guard_model_not_available` seçim alanına yazılır. Değişiklik 30 sn içinde bütün kurumlarda geçerli.
+
 ### Operatör konsolu › Şablonlar (SK, ADR-080)
 `ops.<alan adı>/ops/templates`; `platform-operator` ve `catalog-editor` (katalog editörü menüde yalnızca bunu
 görür, konsol girişi onu buraya yönlendirir). Liste: konsol şablonları önce (durum Taslak / Yayında / Geri çekildi,
@@ -307,8 +345,10 @@ Liste ekranı; başlıkta (owner/admin) **Asistan ayarları** bağlantısı → 
 asistanlar için geçerli Kurum talimatı, Yayın kuralları (dört göz dahil) ve Genel asistan kartları. Eski adres
 `?tab=settings` oraya yönlenir.
 
-Liste: ad, kaynak şablon, bağlı koleksiyonlar, son kullanım, rozet
-(**doğrulanmış şablon** / **özel asistan**; gruba kısıtlıysa kilitli "<gruplar> grubuna açık"). Liste yalnızca
+Liste (SAS, sade kart): avatar, ad, kalite rozeti (**doğrulanmış şablon** / **özel asistan**) ve tek durum rozeti
+(Arşivde / Yayınlanmadı / vN · değişiklik var / vN), iki satır açıklama, bilgi satırı (şablon, model, koleksiyon
+sayısı, grup kısıtı: kilitli "<gruplar> grubuna açık"), varsa uyarı satırı (uyarı sayısı, şablonda yeni sürüm);
+altta İstatistik (yönetici) ya da güncellenme tarihi. Sesli asistanda ses işareti. Liste yalnızca
 tanımını görebildiği (görür ve üstü) asistanları gösterir; yalnızca kullanabildiği asistan sayısı notla ("Sohbet
 ekranından kullanırsın"). Yalnızca kullanan asistan ayrıntısına girerse doğrudan sohbete yönlenir (YT3 K7).
 **Erişim paneli** (YT3; asistan başlığında "Erişim", yalnızca `studio.assistants.manage`): dört grup seçici —
@@ -356,14 +396,29 @@ markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. ad�
 
 Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
 (`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
-(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (model, çıktı biçimi, sıcaklık, talimat)
-⑤ Koruma (KVKK, 1.10.6'da dolar) ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
-ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. 1–5'te sağda canlı özet.
-⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Değerlendir** · **API ile kullan**
-(model adı, curl — anahtar `HISAR_API_KEY` değişkeninden; Playground bağlantısı) · **Sitene göm**. Ayrı deneme
-sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑥ yalnızca "oluşturduktan sonra açılır" der. Önizleme
-kayıtlı taslakla, API yayındaki sürümle, değerlendirme kirli formda form değerleriyle çalışır. Düzenlemede her adımda
+(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, çıktı biçimi ve talimat; altında katlı **Çalışma biçimi** (akış, plan, plan onayı, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
+⑤ Değerlendir ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
+ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. Form adımlarında sağda canlı özet.
+⑤ **Değerlendir** adımı (SAS): üstte kurumun yayın kurallarının durumu (son skor, "Değerlendirme zorunlu", "Asgari
+değerlendirme skoru"; yayın penceresindeki kutunun aynısı, salt okunur, yalnızca yayınlayabilene; değerlendirme koşusu
+bitince kendiliğinden tazelenir), altında değerlendirme paneli (soru seti, koşu, rapor, adaylar; düzenleyebilene).
+⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Sesli dene** · **API ile kullan**
+(model adı, curl — anahtar `FABREON_API_KEY` değişkeninden; Playground bağlantısı) · **Sitene göm** · **Sürümler**. Ayrı
+deneme sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑤ ve ⑥ yalnızca "oluşturduktan sonra
+açılır" der. ⑤ ve ⑥'da dış form ve sağ özet yok; İleri form göndermez, adım değiştirir. Önizleme kayıtlı
+taslakla, API yayındaki sürümle, değerlendirme kirli formda form değerleriyle çalışır. Düzenlemede her adımda
 "Taslağı şimdi kaydet". Üye doğrudan ⑥'ya düşer, alanlar kilitli, yalnızca API sekmesi. Hızlı yol "Kullan" diyaloğu korunur.
+
+**Davranış › Gelişmiş (MAY, SAS):** katlı bölüm (başlıkta "Yaratıcılık 0,2 · 8 araç turu" ve örnekleme ayarı sayısı ya da "model önerisiyle"; örnekleme değeri girilmişse ya da bir alanı hatalıysa açık gelir); örnekleme alanları seçili modelin
+parametreleri (`GET /models` `sampling`, kaynağı `infra/models.toml`; ör. top_p, top_k, min_p, presence_penalty). Her
+alanda Türkçe ad ve teknik ad, kısa açıklama, modelin aralığı, yer tutucuda "Önerilen: <değer>"; dolu alanda
+"Önerilene dön" alanı boşaltır. Boş alan modele gönderilmez, model kendi önerisiyle çalışır (K2). Aralık dışı değer
+alanda hata verir (`{{min}} ile {{max}} arasında …`; sunucunun `sampling.<ad>` 422'si de alana yazılır). Model
+değişince yeni modelde olmayan ya da aralık dışı kalan değer düşer; kayıtta yalnızca seçili modelin şemasına uyan
+değerler gider (model listesi yüklenmediyse dolu değerler olduğu gibi gider, sunucu denetler). Parametresi olmayan
+modelde "Bu model için ayarlanabilir parametre yok."; liste yüklenirken iskelet, alınamazsa hata ve "Tekrar dene".
+Şablondan başlayan ya da yeni asistanda bölüm boş gelir (şablon gelişmiş ayar taşımaz). Sürüm farkında
+"Gelişmiş · top_k: 20 → 40" (boş değer "Önerilen").
 
 **Yaşam döngüsü (H3, ADR-043):** form **taslağı** kaydeder ("Taslağı kaydet", "Taslak olarak oluştur"). Başlığın
 altında şerit: "Yayında: v3 · tarih" ya da "Yayınlanmadı" (+ "Sohbet, API ve gömülü pencerede kapalı"),
@@ -508,14 +563,56 @@ Kaynak Keycloak (kurum realm'i); ekranlar `features/access/`. Her değişiklikte
   kurumun `resource_groups_max`'ı (`/tenants/me`).
 Dört durum (yükleniyor / boş / hata / dolu), hata kodları Türkçe (`lib/errors.ts`), dar ekranda kart listesi.
 
-### Koruma kuralları (1.10.6)
-Ana menüde **Koruma** (`/guardrails`; ayarlardan çıktı, eski `/settings?section=security` buraya yönlenir, çapa korunur). Üstte durum kartı (açık/kapalı anahtarı, kural sayısı, son uygulama);
-KVKK paketi kartları (aç/kapa + Maskele/Engelle, gerçek etiket `[TCKN_REDACTED]`); "Kurumunun kuralları"
-(kelime / kalıp; `#` rakam, `?` harf, canlı örnek); Kapsam (doküman parçaları, model cevapları). Sağda
-(mobilde altta) **Metni dene**: formdaki kaydedilmemiş ayarlarla 400 ms gecikmeli önizleme, etiketler
-vurgulu, bulunanlar rozetle; engelde kırmızı uyarı. Kirli formda yapışkan alt çubuk: Vazgeç / Kaydet ve uygula.
-Üye salt okunur görür, önizleme yok. Asistan formunun ⑤ Koruma adımı kurum kurallarının özetini gösterir
-(rota katmanı `guard` yuvasıyla verir) ve ekrana bağlar.
+### Koruma (1.10.6, KS)
+Ana menüde **Koruma** (`/guardrails`; ayarlardan çıktı, eski `/settings?section=security` buraya yönlenir, çapa
+korunur). Üstte durum ucu (`GET /guardrails/status`) servis ya da koruma modeli sağlıksız diyorsa uyarı şeridi
+("Koruma servisine ulaşılamıyor; istekler denetimsiz geçiyor" / "Koruma modeli yanıt vermiyor; istekler anlamsal
+denetimsiz geçiyor", son hata zamanı; `components/shared/guard-health-strip.tsx`, operatör kartıyla ortak). Kurum
+anahtarı kapalıysa (`GET /guardrails/status.protection_off`, KYR) en üstte herkese "Koruma kurum genelinde kapalı.
+Hiçbir kural uygulanmıyor." şeridi; `platform.guardrails.floor` iznine şeritte **Korumayı aç** (onaysız). Dört sekme,
+açık sekme adreste (`?tab=profiles|floor|try|activity`):
+- **Profiller:** TanStack Table (ad, kip rozeti İzle / Uygula, "Kurum varsayılanı", kullanan asistan sayısı; sayı
+  asistan listesinden rota katmanında birleşir, listeyi göremeyene "—"); dar ekranda kart. Satırda Düzenle (üyede
+  Gör), Varsayılan yap, Sil (onaylı; kullanılan profil `guard_profile_in_use`, varsayılan silinmez). "Yeni profil"
+  kurumun `guard_profiles_per_tenant` sınırında kapanır ("En fazla {{max}} profil."). **Düzenleyici** (`?profile=<kimlik>|new`,
+  react-hook-form + zod): ad, kip (yeni profil izle kipinde), içerik kategorileri ızgarası (kullanıcı mesajı / asistan
+  cevabı: Kapalı / İşaretle / Engelle), KVKK varlıkları (Kapalı / Maskele / Engelle), yasak konular (doğal dille ad +
+  tanım, taraf, eylem Kapalı / İşaretle / Yönlendir / Engelle; sınır `guard_topics_per_profile`; **Yönlendir** (KYR)
+  yalnızca profilde: taraf "Kullanıcı mesajı"na kilitlenir, "Asistana talimat" 10–500 karakter istenir, satırda
+  talimat görünür; kayıtlı konu yalnızca talimatlı ve yalnızca kullanıcı mesajındaysa Yönlendir'e geçer), kelime /
+  kalıp kuralları (`#` rakam, `?` harf, canlı örnek; sınır `guardrail_rules_per_tenant`), kapsam (doküman parçaları,
+  model cevapları), **Engel metinleri** (KYR K1: "Mesaj engellendiğinde gösterilecek metin" `refusal` ve "Cevap
+  engellendiğinde gösterilecek metin" `refusal_output`; cevap boşsa mesaj metni, ikisi de boşsa genel engel iletisi;
+  sohbette, gömülü pencerede, seste ve dış API'de gösterilir). Tabandaki kural kilit
+  simgesi ve "Tabandan" etiketiyle, tabanın altındaki seçenek kapalı; tabandaki konu ve kurallar salt okunur satır.
+  Yapışkan alt çubukta "uygulanacak" özeti (uygula kipinde taban ∪ profil, izle kipinde yalnızca taban) ve Kaydet. Sağda
+  (dar ekranda altta) **Bu taslağı dene**: kaydetmeden formdaki ayarlarla.
+- **Taban:** aynı ızgara (konularda Yönlendir yok); yalnızca `platform.guardrails.floor` (kurum sahibi, izin etiketi
+  "Kurum koruma tabanını düzenle ve korumayı tamamen kapat") kaydeder, diğerleri salt okur. Aynı izne ızgaranın üstünde
+  **Korumayı tamamen kapat** anahtarı (KYR, `PUT /guardrails/protection`): kapatmak onay diyaloğu ister ("Koruma
+  tamamen kapatılsın mı?" → **Korumayı kapat**), açmak istemez; kapatma ve açma denetim kaydına (panelin son
+  etkinliklerinde "Koruma kurum genelinde kapatıldı / açıldı").
+- **Dene** (yalnızca `platform.guardrails.manage`): profil seçimi, Kullanıcı mesajı / Asistan cevabı, metin (sınır
+  `guard_check_max_chars`). Sonuç: Güvenli / Güvenli değil rozeti (izle kipinde "uygulansaydı engellenirdi"), kategori
+  kırılımı (kural adı, tür, eşleşme, sonuç rozeti), yönlendirmede "Mesaj engellenmez; asistana şu talimat eklenir:
+  <talimat>", maskelenmiş metin ya da engelde tarafa göre ret metni (yoksa "bu taraf için ret metni yazılmamış"), koruma
+  modeli durumu (denetlenmedi / kapalı), "Kodu göster" (`POST /v1/guard/check` curl). Metin saklanmaz, loglanmaz,
+  sayılmaz. Kurum anahtarı kapalıyken de çalışır (TL K5), üstte "Dene sonucu, koruma açılınca uygulanacak kuralları
+  gösterir" uyarısıyla.
+- **Etkinlik:** 7 / 30 gün (`?days=`); engellenen, işaretlenen, maskelenen, yönlendirilen (KYR), "uygulansaydı" (izle
+  kipi) ve denetlenemeyen toplamları; profil ve kurala göre tablo (dar ekranda kart). Yalnızca sayı. Boşsa profillere
+  yönlendiren boş durum. Kurum anahtarı kapalıyken "Koruma kapalıyken sayım yapılmaz." notu.
+
+Üye salt okunur görür (profil Gör, taban salt okunur, Dene yok). Asistan formunun Davranış adımının sonunda **Koruma**
+bölümü (rota katmanı `guard` yuvasıyla `GuardProfileField`'ı verir; SAS, ayrı Koruma adımı yok): **Koruma profili**
+seçimi ("Kurum varsayılanı (<ad> · <kip>)" = boş, `guard_profile: null`; ardından öteki profiller; sonda **Koruma
+kapalı**, KYR: `guard_enabled: false`, profil boşalır, "Bu asistanda profil kuralları uygulanmaz. Kurum tabanı yine
+uygulanır."; kartta "Koruma kapalı" rozeti; kurum anahtarı kapalıysa üstte "bu asistanın seçimi şu an etkisiz"),
+seçili profilin kip rozeti ve yeni sekmede "Koruma sayfasında düzenle"; altında (koruma açıkken) **Anlamsal denetim**
+anahtarı ("Kapalıyken yargıç modeli
+çağrılmaz, maliyet oluşmaz; KVKK ve kelime kuralları sürer"). Taban anlamsal kategori zorluyorsa
+(`/guardrails/status.floor_semantic`) anahtar kilitli ve açık, altında "Kurum tabanı anlamsal denetim istiyor:
+<kategoriler>"; sunucunun `guard_semantic_required` / `guard_profile_not_found` hatası ilgili alana yazılır.
 
 Altında (yalnızca owner/admin) **İnternet erişimi** (ADR-053, ADR-081; kod çalıştırma ve web tarayıcısı aynı kural):
 açıklama (yalnızca HTTPS, iç ağ her durumda kapalı, asistanda ayrıca açılmalı, sonraki çalıştırmadan geçerli); **Kural**
@@ -581,7 +678,7 @@ farkında görünür. ⑥ › API ile kullan: `/v1/runs` örneği (senkron, onay
 ver" anahtarı (yalnızca asistanda onaylı yazma açıkken; ziyaretçi kimliği şartı anlatılır), oturum örneklerinde
 `user`. Pencerede onay kartı (araç, alanlar, Onayla / Vazgeç) ve üretilen dosya bağlantıları.
 
-**Ajan değerlendirmesi, alt asistan, ortamlar (H7, ADR-047):** Değerlendirme › Soru seti'nde her sorunun altında
+**Ajan değerlendirmesi, alt asistan, ortamlar (H7, ADR-047):** Sihirbaz › Değerlendir › Soru seti'nde her sorunun altında
 açılır "Ajan beklentileri" (beklenen araçlar + girdi örüntüsü, yasak araçlar, davranış, adım / token sınırı, kayıtlı
 yanıtlar); üstte "Bağlı sistemden kaydet" (soru bir kez çalışır, önerilen senaryo düzenleyiciye eklenir). Sonuç
 ayrıntısında ajan kontrolleri rozet olarak ve adım listesi. Koşu çubuğunda hedef (Taslak / Test vN / Üretim vN)
@@ -619,7 +716,7 @@ söyler). Düzenleyici pencere: ad → bağlantı → araç (katalogdan ya da "B
 mesaj → kapsam (asistanlar, kanallar) → **Dene** (JSON girdi, kanal, asistan → hangi kural, hangi sonuç). Kaydetmede
 şema uyarısı bildirimle. Sohbette engellenen adım "<sistem>: kurum kuralı bu işlemi engelledi · Kural: <ad>: <mesaj>".
 Bağımlılık: asistan kartında "N uyarı" rozeti; asistan sayfasının üstünde açılır şerit (sorun, yer — Taslak / Üretim
-vN / Test vN / Değerlendirme, "Yeteneklere git" / "Değerlendirmeye git" / "Bağlantılara git"); yayın ve üretime alma
+vN / Test vN / Değerlendirme, "Yeteneklere git" / "Değerlendirmeye git" (Değerlendir adımı) / "Bağlantılara git"); yayın ve üretime alma
 penceresinde "Bağımlılık uyarıları" bölümü (engellemez); panelde "Dikkat isteyen asistanlar" kartı (sorun yoksa
 görünmez); bağlantı silme, araç kapatma (araç penceresinde bir aracın işareti kalkınca) ve skill silme onayında
 "Etkilenecek asistanlar".
@@ -650,8 +747,8 @@ Sohbet ve Playground'ın kayıtlı asistan sohbetinde düğmeli; başka yerde ya
 ### Akış (ADR-022)
 Tüm sohbet bileşenleri (koleksiyon, asistan formu, playground) akış ucunu kullanır: önce son adım ("Dokümanlarda
 aradı…", "Bağlı sistemi sorguladı…"), metin gelmeye başlayınca imleçli "Asistan yazıyor…" balonu, `done` ile
-kaynaklar ve ölçü satırı. Hareket azaltma tercihinde imleç yanıp sönmez. Asistan formunun Davranış adımında
-"Cevabı yazıldıkça göster (akış)" anahtarı.
+kaynaklar ve ölçü satırı. Hareket azaltma tercihinde imleç yanıp sönmez. Asistan formunun Davranış › Çalışma biçimi
+bölümünde "Cevabı yazıldıkça göster (akış)" anahtarı.
 
 ### Ses Stüdyosu (SES S2, ADR-088)
 
@@ -662,7 +759,8 @@ ekranları):
   + indir. Ton ayarı modelde yok, ekranda yazılı.
 - **Sesten yazıya:** dil, yazım ipucu; mikrofon (tarayıcıda 16 kHz WAV'a çevrilir) ya da dosya; sonuç metin +
   segment zamanları + güven (Whisper'ın segment log-olasılığı). Kelime zamanı ve konuşmacı ayrımı yok (vLLM / S5).
-- Her sekmede **"Kodu göster"**: aynı ayarların genel ses API'sindeki curl ve Python karşılığı, anahtar yer tutucu.
+- Her sekmede **"Kodu göster"**: aynı ayarların genel ses API'sindeki curl, Python ve TypeScript karşılığı; modelin
+  gerçek adıyla (rol adı değil; ad görülemiyorsa `<model>`), anahtar `FABREON_API_KEY` ortam değişkeninden.
 - Durumlar: ses rolü yoksa boş durum (operatör açınca çalışır), yükleniyor iskeleti, hata (Türkçe + tekrar dene).
 - Çağrılar portal-api `/api/voice/*` → voice modülü, kullanıcının kısa ömürlü portal anahtarıyla (harcama kuruma).
 
@@ -995,7 +1093,7 @@ Bir sayının kısıt kaynaklı olup olmadığı anlamsaldır; testle değil inc
 - **OT O4:** Görevler sayfasında kurum satırı — son 7 günde kendisi yaptığı işlem, **Tam otonomiye izin ver**
   (yalnızca owner), **Tam otonomiyi durdur (n görev)** (yönetici). Görev ayrıntısında hedef kademe (3 ya da 4) şartları,
   kademe 4'te "Kademe 4'te kalma şartları"; **Görev belleği** listesi (sil). Onay kartında **Düzenle** (alanlar
-  türüne göre) ve **Not düş**. Asistan sihirbazı › Davranış'ta **Uzun işte plan yap** (her kanalda; sohbette plan kartı: maddeler, durum, "n/m tamam"), Görev belleği ayrı anahtar değil (ADR-086): Davranış › **Asistan belleği** açıksa görevden çalışınca o görevin önceki koşularındaki notlar (her görev koşusu temiz başlar, AM2).
+  türüne göre) ve **Not düş**. Asistan sihirbazı › Davranış › Çalışma biçimi'nde **Uzun işte plan yap** (her kanalda; sohbette plan kartı: maddeler, durum, "n/m tamam"), Görev belleği ayrı anahtar değil (ADR-086): Davranış › Çalışma biçimi › **Asistan belleği** açıksa görevden çalışınca o görevin önceki koşularındaki notlar (her görev koşusu temiz başlar, AM2).
 - **Koşu dökümü (GK):** geçmiş satırında "Adımları göster" (yalnızca görevin sahibi; süren koşuda açık gelir): plan kartı,
   adımlar (alt görevler iç içe), onay kartı, cevap. Koşu sürerken 3 sn'de bir yenilenir, üstte "Çalışıyor: <son adım>".
   Onay bölümünde "Koşuyu aç" (`/tasks/<id>?run=<koşu>`), kenar çubuğunda bekleyen onay sayısı. Görev formunda alan
@@ -1036,6 +1134,6 @@ Bir sayının kısıt kaynaklı olup olmadığı anlamsaldır; testle değil inc
 ## Bellek (AM5)
 
 Ayarlar › **Belleğim**: bütün asistanlardaki notlar (asistan adıyla), düzelt, sil, tümünü sil, "Asistanlar benim için not tutabilir" anahtarı. Asistan sayfasında,
-asistan belleği açıksa ve kullanıcı yöneticiyse **Asistan belleği**. Sihirbaz › Davranış: "Kullanıcı belleği", "Asistan
+asistan belleği açıksa ve kullanıcı yöneticiyse **Asistan belleği**. Sihirbaz › Davranış › Çalışma biçimi: "Kullanıcı belleği", "Asistan
 belleği" (varsayılan kapalı). Sohbette kaydedilen not adım olarak görünür, geri alma Belleğim'den.
 

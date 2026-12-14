@@ -2,13 +2,15 @@
 
 Harness (LangChain `create_agent`) modeli bu sınıftan çağırır; çağrı her zaman müşterinin
 anahtarıyla, LiteLLM adaptörünün hata eşlemesi, koruma ve bütçe davranışıyla gider (ADR-009). Gövde biçimi
-öncekiyle birebir: `model`, `temperature`, `messages`, `max_tokens?`, `metadata.tags`, `tools?`.
+öncekiyle birebir: `model`, `temperature`, `messages`, `max_tokens?`, asistanın gelişmiş örnekleme değerleri
+(`model_kwargs`, düz alan: `top_k` …), `metadata.tags`, `tools?`.
 """
 from __future__ import annotations
 
 import json
 import uuid
 from collections.abc import AsyncIterator, Callable, Sequence
+from dataclasses import replace
 from typing import Any
 
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun
@@ -31,7 +33,8 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import ConfigDict
 
 from hisar_core.json_values import is_object
-from modules.harness.domain.caller import CallerKey
+from modules.guard.contract import GuardInputMode
+from modules.harness.domain.caller import GUARD_INPUT, CallerKey
 from modules.harness.domain.streaming import ChunkAccumulator
 from modules.harness.ports import ModelGateway
 
@@ -47,6 +50,9 @@ class GatewayChatModel(BaseChatModel):
     model_name: str                    # LiteLLM'deki ad (models.toml)
     temperature: float = 0.2
     max_tokens: int | None = None
+    # Asistanın gelişmiş örnekleme değerleri (MAY; adı LangChain'deki gibi), `clean_sampling`'den geçmiş: ad kapalı
+    # listeden (`SamplingName`), gövdeye düz alan; LiteLLM `openai/` sağlayıcısı OpenAI dışı adı `extra_body`'ye taşır
+    model_kwargs: dict[str, float | int] = {}
     tags_metadata: list[str] = []      # ADR-018 kullanım etiketi
     session_id: str | None = None      # koşu kimliği (ADR-050): Langfuse izleri koşuya göre gruplanır
     end_user: str | None = None        # LiteLLM `user` (son kullanıcı ölçümü, H20 adım 8d); kiracı önekli
@@ -69,6 +75,7 @@ class GatewayChatModel(BaseChatModel):
                       "messages": [to_openai(m) for m in messages]}
         if self.max_tokens:
             body["max_tokens"] = self.max_tokens
+        body.update(self.model_kwargs)
         metadata: dict[str, object] = {"tags": list(self.tags_metadata)}
         if self.session_id:
             metadata["session_id"] = self.session_id
@@ -81,13 +88,21 @@ class GatewayChatModel(BaseChatModel):
             self.on_body(body)
         return body
 
+    def _caller(self, settings: dict[str, Any]) -> CallerKey:
+        """Çağrı başı girdi kipi (`GUARD_INPUT`, `ModelRequest.model_settings`) çağıranın koruma seçimine uygulanır,
+        gövdeye yazılmaz (KSD K2). Koruma seçimi yoksa (düz model) ya da ayar yoksa çağıran aynen."""
+        mode = settings.get(GUARD_INPUT)
+        if self.caller.guard is None or mode is None:
+            return self.caller
+        return replace(self.caller, guard=replace(self.caller.guard, input=GuardInputMode(mode)))
+
     def _generate(self, *args: Any, **kwargs: Any) -> ChatResult:  # pragma: no cover - yalnızca async
         raise NotImplementedError("GatewayChatModel yalnızca async çalışır")
 
     async def _agenerate(self, messages: list[BaseMessage], stop: list[str] | None = None,
                          run_manager: AsyncCallbackManagerForLLMRun | None = None, **kwargs: Any) -> ChatResult:
         gateway: ModelGateway = self.gateway
-        response = await gateway.complete(self.caller, self._body(messages, kwargs.get("tools")))
+        response = await gateway.complete(self._caller(kwargs), self._body(messages, kwargs.get("tools")))
         message = response["choices"][0]["message"]
         ai = from_openai(message)
         ai.usage_metadata = _usage(response.get("usage") or {})
@@ -98,7 +113,7 @@ class GatewayChatModel(BaseChatModel):
                        **kwargs: Any) -> AsyncIterator[ChatGenerationChunk]:
         gateway: ModelGateway = self.gateway
         acc = ChunkAccumulator()
-        async for chunk in await gateway.stream_chat(self.caller, self._body(messages, kwargs.get("tools"))):
+        async for chunk in await gateway.stream_chat(self._caller(kwargs), self._body(messages, kwargs.get("tools"))):
             text = acc.feed(chunk)
             if text:
                 piece = ChatGenerationChunk(message=AIMessageChunk(content=text))

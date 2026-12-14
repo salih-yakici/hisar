@@ -96,13 +96,10 @@ def product():
                      [("max by (workflow) (hisar_jobs_failed_recent)", "{{workflow}}")]), 8, 8)
     grid.row("Arama, koruma ve platform")
     grid.add(timeseries("Yeniden sıralama hatası (/ saat)",
-                     [("sum(rate(hisar_search_rerank_failures_total[15m])) * 3600", "rerank hatası")]), 6, 7)
-    grid.add(stat("Koruma kuralları", "max(hisar_guardrails_not_loaded)", thresholds=steps((OK, None), (BAD, 1)),
-               mappings=[{"type": "value", "options": {"0": {"text": "YÜKLÜ"}, "1": {"text": "YÜKLENEMEDİ"}}}],
-               no_value="YÜKLÜ"), 6, 7)
-    grid.add(timeseries("Kopuk referans", [("max by (reference) (hisar_dangling_references)", "{{reference}}")]), 6, 7)
+                     [("sum(rate(hisar_search_rerank_failures_total[15m])) * 3600", "rerank hatası")]), 8, 7)
+    grid.add(timeseries("Kopuk referans", [("max by (reference) (hisar_dangling_references)", "{{reference}}")]), 8, 7)
     grid.add(timeseries("Model kataloğu uzlaştırma (son 24 sa)",
-                     [("sum by (action) (increase(hisar_models_reconciled_total[24h]))", "{{action}}")]), 6, 7)
+                     [("sum by (action) (increase(hisar_models_reconciled_total[24h]))", "{{action}}")]), 8, 7)
     grid.add(timeseries("Dış API (/v1): istek ve hata (istek / sn)",
                      [('sum by (route) (rate(hisar_http_request_duration_seconds_count{route=~"/v1/.*"}[5m]))',
                        "{{route}}"),

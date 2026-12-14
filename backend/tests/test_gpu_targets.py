@@ -1,6 +1,7 @@
 """GPU sunucusunun Prometheus hedefleri (infra/observability/prometheus/gpu_targets.py, `make gpu-targets`): vLLM
 portları models.toml'dan, izleme hedefleri sabit; DZ1 B6 ile GPU'daki Alloy (12345) da kazınır (düşerse ServiceDown).
-GPU yoksa boş liste. Hedef listesi güvenlik duvarının açtığı portlarla aynı (host/docker-firewall.sh gpu)."""
+GPU yoksa boş liste. Hedef listesi güvenlik duvarının açtığı portlarla aynı (host/docker-firewall.sh gpu). Yalnızca açık
+modeller (ADR-026 eki, MY): beklemedeki ve emekli modelin hedefi yok, kapatılan model ServiceDown çaldırmaz."""
 import importlib.util
 
 import pytest
@@ -12,7 +13,9 @@ spec = importlib.util.spec_from_file_location("gpu_targets", INFRA_DIR / "observ
 gpu_targets = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gpu_targets)
 
-MODELS = '[vllm.models.strong]\nport = 8001\n[vllm.models.embedding]\nport = 8003\n'
+# strong açık (state yazılmamış), embedding açık; spare beklemede, old emekli: ikisinin de hedefi yok
+MODELS = ('[vllm.models.strong]\nport = 8001\n[vllm.models.embedding]\nstate = "active"\nport = 8003\n'
+          '[vllm.models.spare]\nstate = "standby"\nport = 8005\n[vllm.models.old]\nstate = "retired"\nport = 8009\n')
 
 
 @pytest.fixture

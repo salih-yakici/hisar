@@ -52,21 +52,25 @@ elle, resmî depolardan indirilir.
 
 | Servis | Ağırlık (Hugging Face) | Ad (API, LiteLLM, vLLM) | Rol | Port | Pay |
 |---|---|---|---|---|---|
-| vllm-llm | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0, 31 GB) | `hisar-qwen3.8-27b` | strong, medium, judge | 8001 | 0,66 |
+| vllm-qwen4-35b-a3b | `Qwen/Qwen4-35B-A3B-FP8` (Apache-2.0, ~40 GB; Q4 denemesi, kendi vLLM imajı) | `hisar-qwen4-35b-a3b` | strong, medium, judge | 8008 | 0,71 |
 | vllm-embedding | `BAAI/bge-m3` (MIT, 2,3 GB) | `hisar-bge-m3` | embedding | 8003 | 0,04 |
-| vllm-reranker | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0, 1,2 GB) | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,04 |
-| vllm-guard | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0, 16 GB) | `hisar-qwen3guard-8b` | guard | 8005 | 0,17 |
+| vllm-reranker | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0, 1,2 GB) | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,03 |
+| — (beklemede) | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0, 31 GB) | `hisar-qwen3.8-27b` | — (Q4: `standby`, ağırlık diskte) | 8001 | — |
+| — (beklemede) | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0, 16 GB) | `hisar-qwen3guard-8b` | — (Q4: `standby`, `guard` rolü yok) | 8005 | — |
 
-Toplam pay 0,91 (≤ 0,92). İlk kurulumda `make gpu-ps` ile gerçek kullanım ölçülür, paylar güncellenir.
+Beklemedeki modeller GPU servisi üretmez, pay toplamına girmez; portları ayrılmış kalır (MY). Ses modelleri
+(whisper 0,03, voxcpm2 0,11; ADR-088) ile açık pay toplamı 0,92 (≤ 0,92). İlk kurulumda `make gpu-ps` ile gerçek
+kullanım ölçülür, paylar güncellenir.
 
 **1. Ağırlıklar** (GPU sunucusunda, `/data/models` ayrı bölümde):
 ```bash
 pip install -U "huggingface_hub[cli]"
 cd /data/models
-hf download Qwen/Qwen3.8-27B-FP8      --local-dir Qwen3.8-27B-FP8
+hf download Qwen/Qwen4-35B-A3B-FP8    --local-dir Qwen4-35B-A3B-FP8 --revision aeea6b313e3ce2b4df043194bcb0aa3a5a25ec9c  # MTP güncellemesi, 2026-12-07; önceki 4d35041f
+hf download Qwen/Qwen3.8-27B-FP8      --local-dir Qwen3.8-27B-FP8      # beklemede (Q4); geri dönüş için diskte
 hf download BAAI/bge-m3               --local-dir bge-m3 --exclude "onnx/*" "colbert*" "sparse*"
 hf download Qwen/Qwen3-Reranker-0.6B  --local-dir Qwen3-Reranker-0.6B
-hf download Qwen/Qwen3Guard-Gen-8B    --local-dir Qwen3Guard-Gen-8B
+hf download Qwen/Qwen3Guard-Gen-8B    --local-dir Qwen3Guard-Gen-8B    # beklemede (Q4)
 ```
 bge-m3 yalnızca `pytorch_model.bin` (pickle) yayınlıyor: bir kez safetensors'a çevir, `.bin`'i sil
 (vLLM önce safetensors'u yükler; pickle yüklemesi kod çalıştırma riski taşır):
@@ -83,22 +87,31 @@ cd infra && cp .env.gpu.example .env.gpu    # HOST_IP, LOKI_PUSH_URL, DCGM_EXPOR
 make gpu-up && make gpu-ps                  # sağlıklı olana kadar (ilk yükleme ~10 dk)
 ```
 
-**3. Ağ:** vLLM'de kimlik doğrulama yok. Portlar yalnızca özel IP'ye bağlı; güvenlik duvarında 8001–8005,
-9100, 9400 yalnızca uygulama sunucusunun IP'sine açılır. İnternete çıkış gerekmez (`HF_HUB_OFFLINE=1`).
+**3. Ağ:** vLLM'de kimlik doğrulama yok. Portlar yalnızca özel IP'ye bağlı; güvenlik duvarında
+`models.toml`'daki açık + beklemedeki model portları (`make gpu-firewall`), 9100, 9400, 12345 yalnızca uygulama
+sunucusunun IP'sine açılır. İnternete çıkış gerekmez (`HF_HUB_OFFLINE=1`).
+vLLM konteynerleri yetkisiz (`cap_drop: [ALL]`, `no-new-privileges`), kendi `models` ağında (köprü
+`hisar-models`), dış ad çözümü kapalı (`dns: 127.0.0.1`; `gpu_compose.py`). Bu, dockerd'nin loopback adresli çözücüye
+giden isteği host ad alanından iletmesine dayanır: host'ta 127.0.0.1:53 boş kalmalıdır (çözücü 127.0.0.53).
 
 **4. Uygulama sunucusundan doğrulama:** `.env` içinde `MODEL_BACKEND=vllm` ve `GPU_HOST_IP` (LiteLLM GPU
 sunucusuna `gpu-server` adıyla ulaşır), `make up`, `make models-sync`, sonra `make gpu-check` (LiteLLM
 üzerinden her modele gerçek istek).
 
-**Model ya da ad değişikliği:** `models.toml` → `make models` → GPU'da `make gpu-up`, uygulamada `make up` →
-`make models-sync`. Müşteri API'de adı kullandığı için ad değişikliği önceden duyurulur.
+**Model ya da ad değişikliği:** `models.toml` → `make models` → GPU'da `make gpu-up`, uygulamada `update.sh`
+(`make models-sync` + `make gpu-targets`). Müşteri API'de adı kullandığı için ad değişikliği önceden duyurulur.
+**Ekle / aç / kapa / emekli** tek `state` satırıdır (`active` | `standby` | `retired`; ADR-026 eki); adımlar
+docs/15 › Yaşam döngüsü. Sıra: açarken önce GPU, sonra uygulama; kapatırken önce uygulama (`update.sh` hedefi
+kaldırır), sonra GPU'da `make gpu-up` (`--remove-orphans`: dosyadan çıkan servis kaldırılır).
 
 Kritik noktalar:
 - `ipc: host` — yoksa vLLM çöker
 - `start_period: 600s` — erken sağlık kontrolü sonsuz yeniden başlatma döngüsü yaratır
 - Tek kartta TP yok; payları birlikte hesapla (vLLM payı TOPLAM bellekten alır)
-- Ana modelde düşünme kipi varsayılan kapalı (`--default-chat-template-kwargs`); araç çağrısı
-  `--tool-call-parser qwen3_coder`, görsel girdi kapalı (`--language-model-only`)
+- vLLM bayraklarının tek kaynağı `infra/models.toml` (model başına `args`). Ana modelde düşünme kipi varsayılan kapalı
+  (`--default-chat-template-kwargs`), görsel girdi kapalı (`--language-model-only`); Q4 denemesinde araç çağrısı ve
+  akıl yürütme ayrıştırıcıları `qwen4`, tokenizer modelin deposunda (`--trust-remote-code`, revizyon aeea6b31;
+  MANIFEST.tsv ile denetlenir), n-gram tablosu GPU'da (`--engram-config`, TL kararı)
 - Ağırlıklar imajda değil diskte: vLLM sürümü değişince yeniden indirme yok
 
 ## Sanal sunucu yığını
@@ -120,7 +133,7 @@ boş (Mailpit yok), `KC_SMTP_*` kurumun SMTP'si. Realm `infra/keycloak/realm-his
 yalnızca ilk açılışta içe aktarılır (`IGNORE_EXISTING`); sonraki değişiklikler
 yönetim API'si veya yeni dosya + bakım penceresiyle.
 
-Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → portal, `ops.` → operatör konsolu (ADR-029).
+Alt alan adları: `api.` → litellm + agent-service + gömme + koruma API'si (guard-service), `portal.` → portal, `ops.` → operatör konsolu (ADR-029).
 
 ### Uygulama konteynerleri (1.2c)
 
@@ -129,6 +142,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | `portal-api` | `hisar-backend` (tek imaj, komutla seçilir) | uvicorn `--proxy-headers`; root olmayan kullanıcı |
 | `agent-service` | `hisar-backend` | aynı imaj, farklı komut; master key YOK (Z4). Checkpointer (ADR-064): kiracı başına en çok 2 Postgres bağlantısı (`hisar_app`), boşta 60 sn sonra kapanır — runs-worker'da da aynı |
 | `rag-service` | `hisar-backend` | `uvicorn apps.rag_service.main:app` (8200); iç `/search` servis belirteciyle (yalnızca iç ağ). Genel RAG API'si (M2, ADR-061): Traefik `api.*` altında yalnızca `/v1/collections`, `/v1/documents`, `/v1/search`, müşteri anahtarıyla; yükleme kendi nesne deposu kullanıcısıyla (`rag-docs`), hız sınırı kendi Redis kullanıcısıyla (`rag`, `rag:rl:*`), indeksleme işi DBOS kuyruğuna |
+| `guard-service` | `hisar-backend` | `uvicorn apps.guard_service.main:app` (8500). Koruma Servisi (KS, ADR-104): LiteLLM'in geçit koruma ucu (Generic Guardrail API, `GUARD_GATEWAY_SECRET` ile `x-api-key`), iç uçlar (portal Dene'si ve durum, ops-api koruma modeli durumu; çağıran başına `GUARD_TOKEN_PORTAL` / `GUARD_TOKEN_OPS`, çağıranda `GUARD_SERVICE_URL` / `GUARD_SERVICE_TOKEN`, portal-api `GUARD_TIMEOUT_S` 15 sn), dış koruma API'si (Traefik `api.*` altında yalnızca `/v1/moderations` ve `/v1/guard/`, müşteri anahtarıyla). Profil ve anlamsal seçim harness'ın imzalı koruma belirtecinden (kasa `guard-agent` / `guard-runs`, guard-service yalnızca açık anahtarı okur). Yargıç çağrısı kurumun takımındaki kısa ömürlü anahtarla (litellm-admin'den `LITELLM_ADMIN_TOKEN_GUARD` ile; Redis `guard:chatkey:*` önbelleğinde kasa transit `call-keys` ile şifreli); LiteLLM ana anahtarı yok. Akış durumu kendi Redis kullanıcısıyla (`guard`, `guard:*`; metin saklanmaz). **Açık hata:** servis düşerse LiteLLM isteği korumasız geçirir (`fail_open`) — `restart` + sağlık denetimi, `ServiceDown` ve `GuardServiceUnreachable`; yargıç düşerse istek geçer, `unchecked` sayılır (`GuardJudgeUnavailable`). `GUARD_SERVICE_MEM_LIMIT` (512m) |
 | `voice-service` | `hisar-backend` | `uvicorn apps.voice_service.main:app` (8400). Genel ses API'si (ADR-088): Traefik `api.*` altında yalnızca `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, müşteri anahtarıyla; çağrı kurum anahtarıyla LiteLLM'in ses uçlarına (stt / tts rolü). Ses kataloğu `catalog/voices` salt okunur; yerelde ses rolü yok (503) |
 | `watermark` | `hisar-watermark` (`infra/watermark`) | Filigran (SES S4b, ADR-088 eki): AudioSeal 0.2.0 CPU'da (torch CPU, ağırlıklar Hugging Face commit + SHA-256 ile imajda; çalışırken ağ yok), `POST /embed` · `POST /detect` (8600). Veri tutmaz, içerik loglanmaz. Yalnızca `watermark` ağı (dışarı rota yok): voice-service ve portal-api erişir. `WATERMARK_CPUS` (2), `WATERMARK_MEM_LIMIT` (1g); servis yoksa seslendirme `watermark_unavailable` (filigransız ses verilmez) |
 | `voice-worker` | `hisar-backend` | `python -m apps.voice_service.worker`. Toplu transkripsiyon ve analiz (SES S5): DBOS kuyruğu `voice.batch` (görüşme analizi `voice.call`; kurum başına bölümlü, global `voice_batch_concurrency`), gece penceresi; işin anahtarı şifreli satırda (transit `voice-batch`; kasasız `VOICE_BATCH_KEY_SECRET`). Nesne deposuna `voice-worker` kullanıcısıyla (yalnızca `voice/*/batches/*`). Toplu iş saklama işi (günlük). Port yayımlamaz |
@@ -315,11 +329,11 @@ rota yok. Tablo `tests/test_compose_networks.py`'de sabit; yeni servis ya da ba�
 
 | Ağ | Bileşen | İstemciler |
 |---|---|---|
-| `db` | postgres | keycloak, litellm, langfuse (+işçi), portal-api, ops-api, agent-service, runs-worker, webhook-worker, api-bridge, rag-service, voice-service, voice-worker, ingest-worker, postgres-exporter |
-| `cache` | redis | portal-api, ops-api, agent-service, runs-worker, rag-service, voice-agent, redis-exporter |
+| `db` | postgres | keycloak, litellm, langfuse (+işçi), portal-api, ops-api, agent-service, runs-worker, webhook-worker, api-bridge, rag-service, guard-service, voice-service, voice-worker, ingest-worker, postgres-exporter |
+| `cache` | redis | portal-api, ops-api, agent-service, runs-worker, rag-service, guard-service, voice-agent, redis-exporter |
 | `objects` | nesne deposu | objectstore-init, backup-objectstore, langfuse (+işçi), portal-api, agent-service, runs-worker, rag-service, voice-service, voice-worker, ingest-worker |
-| `llm` | litellm | litellm-admin, portal-api, ops-api, agent-service, runs-worker, rag-service, voice-service, voice-worker, ingest-worker |
-| `app` | uygulama arası HTTP | portal-api, ops-api, agent-service, runs-worker, rag-service, litellm-admin, api-bridge, voice-service, voice-agent, mailpit |
+| `llm` | litellm | litellm-admin, portal-api, ops-api, agent-service, runs-worker, rag-service, guard-service (LiteLLM geçit ucunu çağırır), voice-service, voice-worker, ingest-worker |
+| `app` | uygulama arası HTTP | portal-api, ops-api, agent-service, runs-worker, rag-service, guard-service, litellm-admin, api-bridge, voice-service, voice-agent, mailpit |
 | `iam` | keycloak | portal-api, ops-api, agent-service, rag-service, voice-service (kurum belirteci JWKS), mailpit |
 | `obs` | Langfuse yığını | litellm (iz) |
 | `metrics` | Prometheus kazıması | kazınan servisler (iç ağ: üyesine dış rota açmaz) |
@@ -551,7 +565,7 @@ süzmez: koruma bağlanılan adrestir (özel IP), dış erişim ağ geçidinde k
                                                               ├─ hisargiris.bulutpark.cloud  → Keycloak hisar / hisar-ops (admin kapalı)
                                                               └─ hisarops.bulutpark.cloud    → operatör konsolu (parola + TOTP)
                                                               127.0.0.1: Grafana, Prometheus, Langfuse, LiteLLM UI, Keycloak yönetimi
-                                                       ┌──── 8001, 8003–8005 (vLLM), 9100, 9400 (izleme) ────┐
+                                                       ┌────── models.toml portları, 9100, 9400, 12345 ──────┐
                                                        ▼                                                      │
                                           GPU sunucusu 172.16.225.20 ── 3100 (Alloy → Loki) ─────────────────┘
 ```
@@ -559,18 +573,22 @@ süzmez: koruma bağlanılan adrestir (özel IP), dış erişim ağ geçidinde k
 | Kaynak → hedef | Port | Not |
 |---|---|---|
 | İnternet → WAF/LB → uygulama | 80, 443 | Tek giriş; 80 yalnızca yönlendirme + ACME |
-| Uygulama → GPU | 8001, 8003–8005 | Model istekleri |
-| Uygulama → GPU | 9100, 9400 | Prometheus kazıması |
+| Uygulama → GPU | `models.toml`'daki açık + beklemedeki model portları (`make gpu-firewall`) | Model istekleri |
+| Uygulama → GPU | 9100, 9400, 12345 | Prometheus kazıması (`make gpu-targets`) |
 | GPU → uygulama | 3100 | Alloy log gönderimi (`LOKI_BIND`, `.env.gpu` `LOKI_PUSH_URL`) |
 | Yönetim (VPN) → iki sunucu | 22 | SSH; internete kapalı |
 | Uygulama → dışarı | 587 / 465, 443 | SMTP; Let's Encrypt; MCP yalnızca squid izin listesi; yedek kopyası |
-| GPU → dışarı | 443 | Yalnızca model indirirken (Hugging Face) |
+| GPU → dışarı | 443 | Yalnızca sunucu, model indirirken (Hugging Face); model konteynerleri sunucu dışına yeni bağlantı açamaz (`hisar-models` köprüsünden dışarı DROP); sunucunun kendisine erişim ufw INPUT kurallarına bağlı |
 
 **Docker portları ve ufw.** Docker yayımladığı portların kuralını ufw'den önce ekler; ufw bunları süzmez. Sunucu içi
 kısıtlar `make host-firewall` (uygulama) ve `make gpu-firewall` (GPU) ile `DOCKER-USER` zincirine yazılır
 (`infra/host/docker-firewall.sh`, açılışta systemd). SSH (22) bu zincirde değildir; kilitlenme riski yok. Ayar ve
 bütün değerler (`.env` / `.env.gpu`, `models.toml` portları) zincire dokunmadan önce okunur; zincir tek
 `iptables-restore --noflush` işlemiyle değişir (ya tamamen ya hiç). Ayar eksikse önceki kurallar kalır, betik durur.
+GPU'da model köprüsünden (`hisar-models`) dışarı yeni bağlantı düşürülür (`-i hisar-models ! -o hisar-models -j DROP`,
+`ESTABLISHED` kuralından sonra): uygulama sunucusundan gelen istekler ve yanıtları geçer, konteyner sunucu dışına
+yeni bağlantı açamaz (sunucunun kendisine erişim ufw INPUT kurallarına bağlı). Kural köprü kurulmadan da geçerlidir;
+sıra `make gpu-firewall` → `make gpu-up`.
 
 **Ağ ekibinden istenecekler.**
 1. DNS A kayıtları: `hisarportal`, `hisarapi`, `hisargiris`, `hisarops` (`.bulutpark.cloud`) → WAF/LB genel IP'si.
@@ -646,16 +664,23 @@ Sunucuda sürüm yükseltme `infra/host/update.sh` ile (docs/16 › Sürüm yük
 
 ## Sürekli tümleştirme (CI)
 
-`.github/workflows/ci.yml`, her push ve PR'da:
+`.github/workflows/ci.yml` (ADR-103): kod değişen her PR'da ve `main`'e her push'ta tam takım; yalnızca belge
+değişen PR'da (belge tanımı ADR-103 madde 3, `.github/scripts/ci_parts.py`) ağır işler atlanır, kapı kaydı, güvenlik
+taraması ve belge testleri koşar. Atlanan iş "Success" raporlar.
 
 | İş | Ne yapar |
 |---|---|
-| Kapı kaydı | `.github/scripts/tl_approval.py`: her commit'te `TL onayı:` satırı, kod / alan belgesi değiştirende `Denetim:` kaydı (ANAYASA §10, ADR-093) |
-| Backend testleri | `uv sync --frozen`; Node 24 + `npm ci --prefix ../tools/pyright` (kilitli pyright 1.1.414, ADR-094); ruff; `pytest -q` (canlı testler hariç) |
+| Kapı kaydı | `.github/scripts/tl_approval.py`: her commit'te `TL onayı:` satırı, kod / alan belgesi değiştirende `Denetim:` kaydı (ANAYASA §10, ADR-093); koşulsuz |
+| Kapsam | `ci_parts.py scope`: PR'da fark `git diff --name-only BASE...HEAD` (birleşme tabanı), yalnızca belgeyse `docs_only=true`; boş fark, hata ya da push tam koşu |
+| Backend testleri (3 parça) | matrix; `uv sync --frozen`; Node 24 + `npm ci --prefix ../tools/pyright` (kilitli pyright 1.1.414, ADR-094); `pytest -q` parçanın yollarıyla (`ci_parts.py args <n>`; son parça "geri kalan her şey", canlı testler hariç) |
+| Backend denetimi | ruff (iki komut); `ci_parts.py check`: üç parçanın `--collect-only` birleşimi aynı commit'in tam listesine eşit, kesişim boş |
+| Belge testleri | yalnızca belge PR'ında: `ci_parts.py docs-tests` listesi (ADR-103 madde 3) |
 | Ayrı servisler | `infra/voice-agent` kendi ruff + pytest'i; `infra/watermark` ruff (backend yapılandırmasıyla) |
-| Ön yüz denetimleri | `npm ci`; API tipleri `openapi.json` ile aynı; `tsc -b --noEmit`; eslint; `prettier --check src e2e`; `vitest run` |
+| Ön yüz denetimleri | `npm ci`; API tipleri `openapi.json` ile aynı; `tsc -b --noEmit`; eslint; `prettier --check src e2e` |
+| Ön yüz testleri (2 parça) | matrix; `vitest run --shard=<n>/2` |
 | Altyapı yapılandırması | compose dosyaları örnek ortamla; sunucu betikleri (shellcheck); alarm kuralları (promtool) |
-| Güvenlik taraması (DZ3 C9) | `infra/security/pip-audit.sh`: üç kilit (backend, voice-agent, watermark), her bulguda kırmızı; `npm audit --omit=dev --audit-level=high` (ön yüz) |
+| Güvenlik taraması (DZ3 C9) | `infra/security/pip-audit.sh`: üç kilit (backend, voice-agent, watermark), her bulguda kırmızı; `npm audit --omit=dev --audit-level=high` (ön yüz); koşulsuz |
+| CI sonucu | her zaman koşar (`if: always()`); bir iş `failure` ya da `cancelled` ise kırmızı, `skipped` geçer; zorunlu kontrol açılırsa yalnızca buna bağlanır |
 
 **Ruff kapsamı (DZ2, yığın 19):** `ruff check .` (backend) ve `ruff check --config pyproject.toml ../evals ../infra`.
 `--config` verilince ruff iç içe yapılandırmayı okumadığı için `infra/voice-agent` `extend-exclude` ile açıkça
@@ -708,7 +733,7 @@ denetler), içerik `turn_off_message_logging` ile gizli. Okuma API'si v4'te Obse
 
 | Kaynak | Metrik | Log | Nerede |
 |---|---|---|---|
-| portal-api (iş kuyruğu göstergeleri dahil), agent-service, rag-service, voice-service, ingest-worker, webhook-worker, runs-worker (görev göstergeleri), voice-worker, litellm-admin | İstek sayısı, 5xx, p95 gecikme (`/metrics`, iç `METRICS_PORT`; her biri `targets/app.yml`'de, `tests/test_compose_hardening.py` denetler) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
+| portal-api (iş kuyruğu göstergeleri dahil), agent-service, rag-service, guard-service (koruma denetimi ve yargıç göstergeleri), voice-service, ingest-worker, webhook-worker, runs-worker (görev göstergeleri), voice-worker, litellm-admin | İstek sayısı, 5xx, p95 gecikme (`/metrics`, iç `METRICS_PORT`; her biri `targets/app.yml`'de, `tests/test_compose_hardening.py` denetler) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
 | voice-agent, watermark | — (metrik ucu yok; konteyner healthcheck'i ve cAdvisor) | Konteyner çıktısı | Sanal sunucu |
 | LiteLLM | İstek, hata, harcama (Prometheus çıktısı lisans gerektirirse harcama tablosundan) | Konteyner çıktısı, içerik kapalı | Sanal sunucu |
 | Keycloak | — | Kullanıcı ve yönetim olayları (`jboss-logging` dinleyicisi) | Sanal sunucu |
@@ -726,8 +751,10 @@ için `rslave`'i reddeder: Makefile macOS'ta `NODE_EXPORTER_MOUNT_OPTS=ro` verir
 makinesidir); sunucu biçimi değişmez.
 
 **GPU hedefleri:** Prometheus GPU sunucusunu `targets/gpu*.yml`'den kazır. `make gpu-targets` (`make up-mon` de
-çağırır) `.env`'deki `GPU_HOST_IP` ve `models.toml`'daki vLLM portlarından `gpu.local.yml`'i üretir (git'te
-izlenmez; GPU yoksa boş liste). GPU sunucusunun güvenlik duvarı bu portları yalnızca uygulama sunucusuna açar.
+çağırır; model kataloğu değişen her güncellemede `update.sh` da, `models-sync` ile aynı koşulda) `.env`'deki
+`GPU_HOST_IP` ve `models.toml`'daki **açık** vLLM modellerinin portlarından `gpu.local.yml`'i üretir (git'te
+izlenmez; GPU yoksa boş liste). Beklemedeki ya da emekli modelin hedefi yoktur; durum süzgeci GPU betikleriyle ortak
+(`infra/gpu/model_states.py`). GPU sunucusunun güvenlik duvarı bu portları yalnızca uygulama sunucusuna açar.
 Hedefler: vLLM portları, dcgm-exporter (9400), node-exporter (9100) ve GPU'daki Alloy (12345, DZ1 B6; log gönderimi
 durursa `ServiceDown`). Alloy `${HOST_IP}:12345`'te yayımlanır ve uygulama sunucusundaki kalıpla `bash` / `/dev/tcp`
 healthcheck taşır (imajda wget / curl yok). **12345 Alloy'un hata ayıklama arayüzünü de sunar; daraltma yalnızca
@@ -781,7 +808,7 @@ indirir: debug | info | warn | error (panic → error; log, information, notice 
 | `TaskFullAutonomyEnabled` | Bir kurum sahibi "Tam otonomiye izin ver"i açtı (son 15 dk; OT O4, operatörün bilgisi için); kurum denetim kaydında `task.full_autonomy_enabled` | — | uyarı |
 | `JobsWaitingTooLong` | Bir DBOS kuyruğunda bekleyen işlerin p95 yaşı > 30 dk (`hisar_jobs_wait_p95_seconds`, H17): işçi durmuş ya da kuyruk taşıyor; derinlik `hisar_jobs_queued` | 15 dk | uyarı |
 | `JobsFailing` | Bir iş akışında son bir saatte 3'ten fazla iş denemelere rağmen hatayla bitti (`hisar_jobs_failed_recent`); ayrıntı yalnızca logda (Loki'de `level=error` ve `job_id`) | 5 dk | uyarı |
-| `GuardrailsNotLoaded` | Koruması açık kurumun koruyucusu model geçidinde yüklü değil (koruma uzlaştırıcısı, 10 dk; KR): istekleri korumasız geçer. `LITELLM_MAX_CALLBACKS`'i yükselt, litellm'i yeniden başlat, `make guardrails-sync` | — | kritik |
+| `GuardJudgeUnavailable` | Koruma yargıcına 10 dk'da 5'ten fazla kez ulaşılamadı ya da zaman aşımı (`hisar_guard_judge_unavailable_total`, yalnızca `reason` = `unavailable` / `timeout`; bütçe ve izin kurumun durumu, sayılmaz): istekler geçer, `unchecked` sayılır, kural katmanı sürer (KS K3). Seçili yargıç modeline ve LiteLLM'e bak | 10 dk | uyarı |
 | `OpenBaoDown` | Sır kasasına ulaşılamıyor (`up{job="openbao"} == 0`): servisler eldeki parolayla sürer, döndürme durur; `make bao-status`, Loki'de openbao logları | 2 dk | kritik |
 | `OpenBaoSealed` | Sır kasası kilitli (`vault_core_unsealed{job="openbao"} == 0`): kilit kendiliğinden açılmadı; baoseal volume'unda anahtar ve `current_key_id` (docs/08 › Sır kasası). Kilitliyken metrik ucu 200 döner ve seri kazınır (DZ1 B5 tatbikatı, `bao operator seal`; yeniden başlatmada static seal açar) | 2 dk | kritik |
 | `ModelCatalogDrift` | LiteLLM'e `models.toml` dışında model eklenmiş, uzlaştırıcı sildi (son 15 dk; H18, `model_reconcile_log`); dış model açmak §7.13 kararı ister | — | uyarı |
@@ -801,7 +828,8 @@ indirir: debug | info | warn | error (panic → error; log, information, notice 
 | `KeycloakAdminEventOutsideFlow` | Yapı değişikliği (realm, istemci, akış, rol, grup üyeliği, anonim istemci kaydı, kaba kuvvet kilidi kaldırma, impersonation, parola sıfırlama, kullanıcı silme; Z11/Y9, 3. tur Y3). Kurum realm'lerinde (`t-*`) portalın olağan işlemleri (rol eşleme, grup üyeliği, kurum rolü) hariç (DZ1 B5) | anında | kritik |
 | `KeycloakTenantRoleMappingBurst` | Bir kurum realm'inde 10 dk'da 30'dan fazla rol eşleme / grup üyeliği / kurum rolü olayı (yukarıdaki muafiyetin karşılığı: portal-client anahtarı çalınırsa sessiz kalmasın; yerel ölçümde realm başına en çok 8) | 10 dk | uyarı |
 | `LiteLLMAuthFailureSpike` | Model geçidinde 5 dk'da 100+ geçersiz anahtarlı istek (anahtar tahmini); tek tük 401 `ErrorLogBurst`'e girmez (Alloy `warn`) | 5 dk | uyarı |
-| `GuardModelUnavailable` | Anlamsal koruma modeli 10 dk'da 5+ kez yanıt vermedi: istekler anlamsal korumasız geçiyor (desen katmanı sürer; AK K2) | 10 dk | uyarı |
+| `HarnessGuardDegraded` | agent-service / runs-worker'da 10 dk'da 5'ten fazla `guard.token_unsigned` (kasa koruma belirtecini imzalayamadı, geçit kurumun varsayılan profilini uyguladı); servis başına (KS K3). Kasa durumuna (`OpenBaoDown`) ve transit `guard-agent` / `guard-runs` politikasına bak | 10 dk | uyarı |
+| `GuardServiceUnreachable` | Model geçidi 10 dk'da 5'ten fazla kez Koruma Servisi'ne ulaşamadı (Loki: LiteLLM'in "Generic Guardrail API error (fail-open)" satırı): istekler kural ve anlamsal denetimsiz geçiyor (açık hata, KS K3). `docker compose ps guard-service`, `ServiceDown` ile birlikte gelir | 10 dk | uyarı |
 | `KeycloakMasterAdminActivity` | Önyükleme yöneticisinden (master realm) diğer her yönetim işlemi — operatör hesabı açma dahil; portalın akış istisnaları yalnızca `hisar` realm'indeki servis hesaplarına tanınır | 10 dk | uyarı |
 | `KeycloakUserUpdateBurst` | Bir realm'de (kurum realm'leri `t-*` ve `hisar`, realm başına) 10 dk'da 5'ten fazla kullanıcı güncellemesi (e-posta değiştirip parola sıfırlatma girişimi) | 10 dk | uyarı |
 
@@ -827,8 +855,8 @@ döndür (anahtar sil, istemci sırrı yenile). 1.2c'de bulunan: Traefik JSON'un
 silme isteği verildi (değerler tek kullanımlık ve tüketilmişti).
 
 **Sunucuda ağ (1.9).** GPU sunucusundaki Alloy, sanal sunucudaki Loki'ye özel ağdan iter;
-sanal sunucudaki Prometheus GPU sunucusunun 8001/8003 (vLLM), 9400 (dcgm), 9100 (node)
-portlarını özel ağdan kazır. Loki'nin 3100'ü yalnızca özel ağ arayüzüne açılır, dışarıya asla.
+sanal sunucudaki Prometheus GPU sunucusunun açık model portlarını (vLLM), 9400 (dcgm), 9100 (node) ve 12345
+(Alloy) portlarını özel ağdan kazır; hedef dosyasını `make gpu-targets` `models.toml`'dan üretir. Loki'nin 3100'ü yalnızca özel ağ arayüzüne açılır, dışarıya asla.
 Alarm hattının kendisi (Prometheus/Alertmanager düşerse) için dışarıdan "ölü adam" denetimi
 1.9'da eklenir; yoksa izleme düştüğünde kimse haber almaz.
 

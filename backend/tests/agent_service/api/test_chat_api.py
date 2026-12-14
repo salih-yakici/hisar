@@ -1,13 +1,23 @@
 """Aşama 0.3 kabul testleri: anahtar devri sözleşmesi (ADR-009, docs/03 agent-service)."""
 import json
+import tomllib
 import uuid
+from copy import deepcopy
+from datetime import date
 from pathlib import Path
 
 import httpx
 import pytest
 
-from apps.agent_service.dependencies import get_assistant_store, get_tenant_guard, get_tenant_limits
+from apps.agent_service.dependencies import (
+    get_assistant_store,
+    get_model_catalog,
+    get_tenant_guard,
+    get_tenant_limits,
+)
 from apps.agent_service.main import create_app
+from hisar_core.config import INFRA_DIR
+from modules.inference.domain.catalog import parse
 
 from ..fakes import FakeTenantGuard, FakeTenantLimits
 
@@ -67,6 +77,10 @@ def _completion(key: str, request: httpx.Request) -> httpx.Response:
         return refused
     if "TR330006100519786457841326" in text:      # sağlama koruyucusu: 200 + sentetik cevap (ADR-025)
         return _synthetic_block(body)
+    if "taraf çıktı" in text:                      # KSD: cevap tarafı engeli, sentetik / akış biçiminde taraf ekiyle
+        return _synthetic_block(body, "Content blocked: TCKN (output)")
+    if "kurum metni çıktı" in text:                # KYR: cevap engeli, kurumun ret metniyle
+        return _synthetic_block(body, f"Content blocked: TCKN (output): {OUTPUT_REFUSAL}")
     if body["model"] not in ("strong", "medium"):
         return httpx.Response(400, json={"error": {"message": "Invalid model name"}})
     if body.get("stream"):
@@ -75,6 +89,11 @@ def _completion(key: str, request: httpx.Request) -> httpx.Response:
 
 
 def _refusal(text: str) -> httpx.Response | None:
+    if "kurum metni girdi" in text:                # KYR: Koruma Servisi girdi engeli, kurumun ret metniyle
+        return httpx.Response(400, json={"error": {"message": f"Content blocked: GUARD_TOPIC (input): {INPUT_REFUSAL}",
+                                                   "code": "400"}})
+    if "taraf girdi" in text:                      # KSD: Koruma Servisi girdi engeli, taraf ekli ileti (adım 8)
+        return httpx.Response(400, json={"error": {"message": "Content blocked: TCKN (input)", "code": "400"}})
     if "10000000146" in text or "gizli proje" in text:          # koruma kuralı engeli (ADR-019)
         kind = {"pattern": "tckn"} if "10000000146" in text else {}
         return httpx.Response(400, json={"error": {"message": "Content blocked: x detected", "code": "400",
@@ -87,11 +106,11 @@ def _refusal(text: str) -> httpx.Response | None:
     return None
 
 
-def _synthetic_block(body: dict) -> httpx.Response:
+def _synthetic_block(body: dict, marker: str = "Content blocked: IBAN") -> httpx.Response:
     synthetic = {"choices": [{"index": 0, "finish_reason": "content_filter",
-                              "message": {"role": "assistant", "content": "Content blocked: IBAN"}}]}
+                              "message": {"role": "assistant", "content": marker}}]}
     if body.get("stream"):                   # LiteLLM'in gerçek biçimi: içerik ve bitiş ayrı olaylarda
-        events = [{"choices": [{"index": 0, "delta": {"role": "assistant", "content": "Content blocked: IBAN"},
+        events = [{"choices": [{"index": 0, "delta": {"role": "assistant", "content": marker},
                                 "finish_reason": None}]},
                   {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}]          # akışta "stop" (ölçüldü)
         body_bytes = b"".join(b"data: " + json.dumps(e).encode() + b"\n\n" for e in events) + b"data: [DONE]\n\n"
@@ -257,6 +276,56 @@ async def test_guardrail_block_is_content_blocked(client, stream, content, messa
     assert r.json()["error"]["details"] == [{"field": "rule", "issue": rule}]
 
 
+@pytest.mark.parametrize(("stream", "content", "side"), [
+    (False, "taraf girdi: TC kimlik numaram", "input"),        # LiteLLM 400 "Content blocked: TCKN (input)"
+    (True, "taraf girdi: TC kimlik numaram", "input"),         # akış başlamadan 400
+    (False, "taraf çıktı: bir soru", "output"),                # sentetik 200 + "Content blocked: TCKN (output)"
+    (True, "taraf çıktı: bir soru", "output")])                # akış biçiminde sentetik işaret
+async def test_guardrail_block_names_the_side_in_details(client, stream, content, side):
+    """KSD adım 8b (dış sözleşme): taraf ekli engel iletisi dış uçta `details`'e `side` olarak çıkar (rule'dan sonra);
+    `message` eksiz biçimle aynı, ham "Content blocked" ve ek yanıtta yok. Eksiz biçim: yukarıdaki test (side yok)."""
+    body = {"model": "strong", "messages": [{"role": "user", "content": content}], "stream": stream}
+    r = await client.post("/v1/chat/completions", json=body, headers={"Authorization": "Bearer sk-acme"})
+    assert r.status_code == 400
+    error = r.json()["error"]
+    assert error["code"] == "content_blocked" and error["message"] == "İleti kurumun koruma kuralına takıldı (TCKN)"
+    assert error["details"] == [{"field": "rule", "issue": "TCKN"}, {"field": "side", "issue": side}]
+    assert "Content blocked" not in r.text and "(input)" not in r.text and "(output)" not in r.text
+
+
+INPUT_REFUSAL = "Bu konuda yardımcı olamıyorum (BT destek hattı: 1234)."     # parantez ve rakam: metin aynen
+OUTPUT_REFUSAL = "Cevap verilemiyor."
+TENANT_MARK = [{"field": "message", "issue": "tenant"}]
+
+
+@pytest.mark.parametrize(("stream", "content", "details", "message", "mark"), [
+    (False, "kurum metni girdi: unvanım", [{"field": "rule", "issue": "GUARD_TOPIC"}, {"field": "side", "issue": "input"}],
+     INPUT_REFUSAL, TENANT_MARK),                                # LiteLLM 400, kurumun metni ekli
+    (True, "kurum metni girdi: unvanım", [{"field": "rule", "issue": "GUARD_TOPIC"}, {"field": "side", "issue": "input"}],
+     INPUT_REFUSAL, TENANT_MARK),                                # akış başlamadan 400
+    (False, "kurum metni çıktı: bir soru", [{"field": "rule", "issue": "TCKN"}, {"field": "side", "issue": "output"}],
+     OUTPUT_REFUSAL, TENANT_MARK),                               # sentetik 200 + işaret, content_filter bitişi
+    (True, "kurum metni çıktı: bir soru", [{"field": "rule", "issue": "TCKN"}, {"field": "side", "issue": "output"}],
+     "İleti kurumun koruma kuralına takıldı (TCKN)", [])])     # akış biçiminde sentetik işaret: metin düşer (KYR 17)
+async def test_guardrail_block_with_tenant_refusal_carries_message_and_marker(client, stream, content, details, message,
+                                                                               mark):
+    """KYR adım 14 (dış sözleşme, ADR-104 Ek 6 madde 4): kurum profil için ret metni yazdıysa dış uçta `message` o
+    metindir ve `details` sonunda `{field: "message", issue: "tenant"}`; kod ve HTTP durumu aynı. Ham "Content
+    blocked" iletisi ve ek yanıtta yok. İşaretsiz biçim: yukarıdaki iki test (`message` sabit metin, işaret yok).
+    KYR adım 17 (güvenilir kaynak): metin yalnızca geçidin kendi engel yanıtlarından (400, akış hata çerçevesi,
+    `content_filter` bitişli akışsız yanıt); akıştaki içerik işareti modelin cevabından ayırt edilemez, orada `message`
+    sabit metin, işaret yok."""
+    body = {"model": "strong", "messages": [{"role": "user", "content": content}], "stream": stream}
+    r = await client.post("/v1/chat/completions", json=body, headers={"Authorization": "Bearer sk-acme"})
+    assert r.status_code == 400
+    error = r.json()["error"]
+    assert error["code"] == "content_blocked" and error["message"] == message
+    assert error["details"] == [*details, *mark]
+    assert "Content blocked" not in r.text and "(input)" not in r.text and "(output)" not in r.text
+    if not mark:
+        assert OUTPUT_REFUSAL not in r.text
+
+
 @pytest.mark.parametrize("content,expected", [("çok uzun belge", (400, "context_too_long")),
                                               ("yavaş soru", (504, "model_timeout"))])
 async def test_context_and_timeout_have_own_codes_without_raw_text(client, content, expected):
@@ -343,3 +412,66 @@ async def test_inactive_tenant_key_rejected(client, litellm):
 async def test_health(client):
     r = await client.get("/health")
     assert r.json() == {"status": "ok"}
+
+
+def _real_vllm_catalog() -> dict:
+    return tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+
+
+def _strong_model() -> str:
+    """Gerçek kataloğun açık sohbet modeli: anahtar sabit yazılmaz, `strong` rolünden okunur (Q4)."""
+    return _real_vllm_catalog()["vllm"]["roles"]["strong"]
+
+
+def _lifecycle_catalog():
+    """Gerçek models.toml (vllm) + beklemedeki ve emekli bloklar (MY K3); `.env`'e yaslanmaz."""
+    raw = _real_vllm_catalog()
+    models, strong, retired_on = raw["vllm"]["models"], raw["vllm"]["roles"]["strong"], date(2027, 1, 15)
+    models["yedek-27b"] = deepcopy(models[strong]) | {"port": 8099, "state": "standby"}
+    models["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True, "replacement": strong,
+                          "retired_on": retired_on}
+    models["eski-guard"] = {"state": "retired", "kind": "chat", "customer": False, "retired_on": retired_on}
+    return parse(raw, "vllm")
+
+
+@pytest.fixture
+async def lifecycle_client(litellm):
+    app = _app(litellm)
+    app.dependency_overrides[get_model_catalog] = _lifecycle_catalog
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c,
+    ):
+        yield c
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_retired_customer_model_is_410_with_replacement(lifecycle_client, litellm, stream):
+    """Dış sözleşme (MY K3, ADR-099 ek 1): emekli müşteri modeli 410 `model_retired`, yerine geçen ad
+    `details[0].issue`'da; geçide model çağrısı yok (yalnızca anahtar doğrulaması)."""
+    r = await lifecycle_client.post("/v1/chat/completions", **_chat("sk-acme", model="hisar-eski-14b", stream=stream))
+    assert r.status_code == 410
+    err = r.json()["error"]
+    assert set(err) == {"code", "message", "details", "request_id"}
+    assert err["code"] == "model_retired"
+    assert err["details"][0] == {"field": "model", "issue": f"hisar-{_strong_model()}"}
+    assert err["request_id"] == r.headers["x-request-id"]
+    assert litellm.calls == [("/key/info", "sk-acme")]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_standby_customer_model_is_503_disabled(lifecycle_client, litellm, stream):
+    r = await lifecycle_client.post("/v1/chat/completions", **_chat("sk-acme", model="hisar-yedek-27b", stream=stream))
+    assert r.status_code == 503
+    err = r.json()["error"]
+    assert err["code"] == "model_disabled" and err["request_id"] == r.headers["x-request-id"]
+    assert litellm.calls == [("/key/info", "sk-acme")]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_retired_internal_model_takes_todays_path(lifecycle_client, litellm, stream):
+    """`customer = false` emekli ad bugünkü yoldan geçide gider (iç modelin durumu açığa çıkmaz)."""
+    r = await lifecycle_client.post("/v1/chat/completions",
+                                    **_chat("sk-acme", model="hisar-eski-guard", stream=stream))
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "gateway_rejected")
+    assert litellm.calls == [("/key/info", "sk-acme"), ("/v1/chat/completions", "sk-acme")]

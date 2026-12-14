@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Model ağırlıklarını resmî Hugging Face depolarından indirir (docs/15 › Aşama 2). Yeniden çalıştırılabilir:
 # inmiş dosyalar atlanır. Her model belirli bir commit'e (revision) sabitlenir ve MANIFEST.tsv'ye yazılır.
-#   make gpu-fetch                 # models.toml [vllm.models] içindeki hepsi
+#   make gpu-fetch                 # models.toml [vllm.models] içindeki açık + beklemedeki modeller (emekli hariç)
 #   make gpu-fetch m="bge-m3"      # yalnızca seçilenler (models.toml anahtarı)
-# Liste, depo ve klasör adları TEK yerde: models.toml (hf, hf_exclude, dir).
+# Liste, depo ve klasör adları TEK yerde: models.toml (hf, hf_exclude, dir). Beklemedeki (standby) model de indirilir:
+# açılınca yeniden indirme gerekmez (ADR-026 eki, MY; durum süzgeci gpu/model_states.py).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -12,21 +13,33 @@ VENV=${HF_VENV:-$HOME/.cache/hisar-hf-venv}
 export HF_HUB_ENABLE_HF_TRANSFER=1 HF_HUB_DISABLE_TELEMETRY=1
 SELECTED=" ${*:-} "
 
+# models.toml (açık + beklemede) → anahtar \t depo \t klasör \t hariç-tutma (JSON). Önce değişkene: bilinmeyen
+# state ya da bozuk dosyada errexit durdurur (süreç ikamesinde hata görünmez, liste boş kalırdı)
+rows=$(python3 - <<'PY'
+import json, sys, tomllib
+sys.path.insert(0, "gpu")
+from model_states import on_disk
+raw = tomllib.load(open("models.toml", "rb"))
+for key, m in on_disk(raw).items():
+    print("\t".join([key, m["hf"], m["dir"], json.dumps(m.get("hf_exclude", []))]))
+PY
+)
+[[ -n "$rows" ]] || { echo "HATA: models.toml'da indirilecek (açık ya da beklemede) model yok"; exit 1; }
+# Seçilen her anahtar listede olmalı: yazım hatası ya da emekli model sessizce atlanıp "Bitti" demez (indirme
+# aracı kurulmadan önce)
+keys=$'\n'$(cut -f1 <<<"$rows")$'\n'
+for key in "$@"; do
+  [[ $keys == *$'\n'"$key"$'\n'* ]] \
+    || { echo "HATA: $key indirilecekler arasında yok (emekli ya da katalogda yok; models.toml)"; exit 1; }
+done
+mapfile -t ROWS <<<"$rows"
+
 if [[ ! -x "$VENV/bin/hf" ]]; then
   echo "→ huggingface_hub kuruluyor ($VENV)"
   python3 -m venv "$VENV"
   "$VENV/bin/pip" install -q --upgrade pip
   "$VENV/bin/pip" install -q "huggingface_hub[hf_transfer]>=0.34,<2"
 fi
-
-# models.toml → anahtar \t depo \t klasör \t hariç-tutma (JSON)
-mapfile -t ROWS < <(python3 - <<'PY'
-import json, tomllib
-raw = tomllib.load(open("models.toml", "rb"))
-for key, m in raw["vllm"]["models"].items():
-    print("\t".join([key, m["hf"], m["dir"], json.dumps(m.get("hf_exclude", []))]))
-PY
-)
 
 manifest="$MODELS_DIR/MANIFEST.tsv"
 [[ -f "$manifest" ]] || printf 'dir\trepo\trevision\tbytes\tfetched_at\n' > "$manifest"

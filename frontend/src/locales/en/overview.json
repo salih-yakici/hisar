@@ -73,5 +73,7 @@
   "Bekleyen yok": "Nothing waiting",
   "Bugünkü jeton": "Tokens today",
   "Son 7 gün {{value}}": "Last 7 days: {{value}}",
-  "Kullanıcının rolü Keycloak'a göre düzeltildi": "User's role corrected to match Keycloak"
+  "Kullanıcının rolü Keycloak'a göre düzeltildi": "User's role corrected to match Keycloak",
+  "Koruma kurum genelinde kapatıldı": "Protection turned off for the organization",
+  "Koruma kurum genelinde açıldı": "Protection turned on for the organization"
 }

@@ -2,6 +2,38 @@ from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 from hisar_core.resource_access import Grants, Level, level
+from modules.guard.contract import (
+    GUARD_ENABLED_CLAIM,
+    GUARD_INPUT_CLAIM,
+    GUARD_PROFILE_CLAIM,
+    GUARD_SEMANTIC_CLAIM,
+    GuardInputMode,
+)
+
+# Çağrı başı girdi kipi: çerçevenin `ModelRequest.model_settings` kanalıyla modele gelir (gövdeye yazılmaz)
+GUARD_INPUT = "hisar_guard_input"
+
+
+@dataclass(frozen=True)
+class GuardSelection:
+    """Asistan çağrısının koruma seçimi (KS, ADR-104): profil kimliği (None → kurum varsayılanı), anlamsal denetim ve
+    girdi kipi (varsayılan `skip`; harness yeni girdinin ilk turunda `judge` yazar, KSD K2). Model geçidine imzalı
+    koruma belirteciyle (`hisar-guard-token`, ADR-104 Ek 5) gider; müşteri bunu üretemez."""
+
+    profile: str | None = None
+    semantic: bool = True
+    # judge: yalnızca yeni girdinin ilk model turu (yeniden deneme ve yedek dahil); skip: araç turu, yönlendirme, özet
+    input: GuardInputMode = GuardInputMode.SKIP
+    # "Koruma kapalı" asistan (KYR): False → geçit profil kurallarını uygulamaz, yalnızca kurum tabanı
+    enabled: bool = True
+
+    def claims(self) -> dict[str, str | bool]:
+        """Belirtecin ek iddiaları (guard-service `selection` okur): anlamsal anahtar ve girdi kipi; profil varsa o;
+        "Koruma kapalı"ysa `enabled: false` (açıkta iddia yok: geçit yalnızca `false`'u kapalı okur, KYR). Anahtar
+        adları guard sözleşmesinden (tek yer, KSD2)."""
+        return ({GUARD_SEMANTIC_CLAIM: self.semantic, GUARD_INPUT_CLAIM: self.input.value}
+                | ({GUARD_PROFILE_CLAIM: self.profile} if self.profile else {})
+                | ({} if self.enabled else {GUARD_ENABLED_CLAIM: False}))
 
 
 @dataclass(frozen=True)
@@ -34,6 +66,9 @@ class CallerKey:
     background: bool = False
     permissions: frozenset[str] | None = None
     org_token: str | None = field(default=None, repr=False)
+    # Koruma seçimi (KS): yalnızca asistan çalıştırmasının model çağrılarında (kendi tanımından); düz model çağrısında
+    # yok → belirteç gitmez, geçit kurum varsayılanını uygular
+    guard: GuardSelection | None = None
 
     @property
     def is_portal_chat(self) -> bool:

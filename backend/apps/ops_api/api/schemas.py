@@ -1,13 +1,13 @@
 """ops router'larının şemaları (M6 adım 6; ortak olanlar `apps/shared/api/`)."""
-from datetime import datetime
-from typing import Any, Literal
+from datetime import date, datetime
+from typing import Any, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from apps.shared.api.schemas import MetricsOut, NamedUsageOut, SsoConfigOut, UsageDayOut
+from apps.shared.api.schemas import MetricsOut, NamedUsageOut, OutModel, SsoConfigOut, UsageDayOut
 from apps.shared.api.templates import TemplateOut
-from modules.inference.contract import ModelKind
+from modules.inference.contract import Model, ModelCatalog, ModelKind, ModelState
 from modules.platform.contract import TenantStatus
 from modules.platform.domain.sso import SsoLabel, SsoStatus
 
@@ -163,6 +163,44 @@ class OpsModelPriceOut(BaseModel):
 class OpsPricesOut(BaseModel):
     currency: str
     models: list[OpsModelPriceOut]
+
+
+class OpsModelOut(OutModel):
+    """Katalogdaki model (salt okunur, ADR-026 eki): açık, beklemede ya da emekli."""
+    model: str                        # dışarıya görünen ad, ör. hisar-qwen3.8-27b
+    key: str                          # models.toml anahtarı
+    kind: ModelKind
+    state: ModelState
+    customer: bool
+    roles: list[str]                  # modele bağlı roller (yalnızca açık model)
+    aliases: list[str]                # rol takma adları, ör. hisar-judge
+    gpu_share: float | None           # vLLM GPU bellek payı; ollama, emekli model → None
+    context: int | None               # bağlam (token); ses ve emekli model → None
+    replacement: str | None           # emekli müşteri modelinde yerine geçen ad
+    retired_on: date | None
+
+    @classmethod
+    def row(cls, catalog: ModelCatalog, m: Model) -> Self:
+        roles = [role for role, bound in catalog.roles.items() if bound.key == m.key]
+        retired = m.state == ModelState.RETIRED
+        share = m.spec.get("gpu_share")
+        return cls.of(m, model=m.name, roles=roles, aliases=[catalog.aliases[r] for r in roles if r in catalog.aliases],
+                      gpu_share=None if retired or share is None else float(share), context=m.context or None)
+
+
+class OpsModelsOut(OutModel):
+    """`GET /ops/models`: önce açık modeller, sonra beklemedeki ve emekli olanlar; pay toplamı yalnızca açıklardan."""
+    backend: str                      # MODEL_BACKEND: vllm | ollama
+    share_total: float                # ModelCatalog.gpu_share_total (tek hesap)
+    models: list[OpsModelOut]
+
+    @classmethod
+    def of(cls, view: object, /, **changed: object) -> Self:
+        """`view` model kataloğudur; rol ve takma ad modele göre burada ters çevrilir (router ince kalır)."""
+        if not isinstance(view, ModelCatalog):
+            raise TypeError("OpsModelsOut.of ModelCatalog ister")
+        rows = [OpsModelOut.row(view, m) for m in (*view.models.values(), *view.inactive.values())]
+        return super().of(view, share_total=view.gpu_share_total, models=rows, **changed)
 
 
 class OpsPriceIn(BaseModel):

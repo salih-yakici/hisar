@@ -11,9 +11,11 @@ from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit
 from modules.conversations.ports import ConversationRepository, FeedbackRepository, QuestionInsightRepository
 from modules.evaluation.contract import EvalRecords
+from modules.guard.ports import GuardProfileRepository
 from modules.harness.contract import ActionWriteCounts, GeneratedFiles, RunStats
 from modules.knowledge.contract import CollectionRepository
 from modules.platform.ports import AuditLog, BillingRepository, TenantRepository, UserRepository
+from modules.studio.contract import GuardProfileReferences
 from modules.studio.ports import AssistantRepository, EmbedRepository
 
 
@@ -49,6 +51,10 @@ class ViewUnit(Protocol):
     def audit(self) -> AuditLog: ...
     @property
     def jobs(self) -> Jobs: ...
+    @property
+    def guard_profiles(self) -> GuardProfileRepository: ...
+    @property
+    def guard_references(self) -> GuardProfileReferences: ...
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

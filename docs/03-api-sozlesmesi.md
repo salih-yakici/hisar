@@ -523,9 +523,17 @@ yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında 
 ### Playground (1.10.5)
 
 ```
-GET  /models            → [{role, name, context}]   kurumun asistanda ve playground'da seçebileceği modeller (H18):
-                           rol saklanır, ekranda modelin gerçek adı (`hisar-…`); inference `available_models`
-GET  /playground/models → [{role: strong|medium|embedding, name, kind}]   API'de kullanılan ad (models.toml, ADR-026)
+GET  /models            → [{role, name, context, sampling}]   kurumun asistanda ve playground'da seçebileceği
+                           modeller (H18): rol saklanır, ekranda modelin gerçek adı (`hisar-…`); inference
+                           `available_models`. `sampling` (MAY): asistanın Gelişmiş bölümünde ayarlanabilen
+                           parametreler [{name: top_p|top_k|min_p|presence_penalty|frequency_penalty|
+                           repetition_penalty, integer, low, high, default, step}] — aralık ve öneri (`default`)
+                           models.toml'da model başına; şemasız modelde []
+GET  /playground/models → [{role: strong|medium|embedding|stt|tts|reranker, name,
+                            kind: chat|embedding|transcription|speech|rerank, context?, dimensions?}]
+                           API'de kullanılan ad (models.toml, ADR-026); inference `api_models` (MH). Ses ve yeniden
+                           sıralama rolü yalnızca katalogda açıksa; reranker yalnızca adı için (genel API'de
+                           çağrılmaz). `context` ses modelinde yok; `dimensions` yalnızca gömme modelinde
 ```
 
 - Playground asistan denemesidir (`POST /assistants/{id}/chat[/stream]`, taslakla `draft`). Düz model sohbeti
@@ -567,8 +575,9 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
 - **Slug** addan üretilir, kiracıda benzersiz (`-2`, `-3`), sonradan değişmez: API'de model adı
   `assistant:<slug>` (`model_name`). `document-assistant` ve `taslak` ayrılmıştır.
 - **Rozet** `verified`: şablon doğrulanmış (değerlendirme seti, docs/07) **ve** tanım şablondakiyle
-  aynı. Talimat/araç/model değiştiyse "özel asistan".
-- **Tanım** (`definition`): `model` strong|medium, `system_prompt` ≤ 8000, `tools` yerleşik havuzdan
+  aynı. Talimat/araç/model değiştiyse "özel asistan". Gelişmiş model ayarı (`sampling`) girilen asistan da "özel"
+  olur (şablon alanı taşımaz; doğrulanmış rozeti düşer).
+- **Tanım** (`definition`): `model` strong|medium (rol saklanır; ekranda rolün modelinin adı, `GET /models`), `system_prompt` ≤ 8000, `tools` yerleşik havuzdan
   ≤ `tools_per_assistant` (`tool_limit_reached`), `temperature` 0–1, `output_format`, `max_tool_calls` 1–8, `skills` ≤ 6 (`catalog/skills/*.yaml`;
   bilinmeyen slug → 422). Skill hazır bir yönerge paketidir; agent-service sistem promptunun sonuna
   ekler (`compose_system_prompt`), tanımdaki `system_prompt` değişmez.
@@ -580,6 +589,22 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   yazar; mevcut asistanlar değişmez (şablon sürümü yalnızca güncelleme bildirimi açar). Küme dışı değer
   `validation_error` (422); tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı
   taşıyabilir; dışa aktarmada yalnızca varsayılan dışı değer yazılır.
+- **Özetten sonra aynen kalan kısım** (`definition.context_keep_pct`, BGD; docs/07 › Bağlam özeti): uzun
+  konuşmada eski kısım özetlenince son kısmın ne kadarının aynen kalacağı, özet eşiğinin yüzdesi. Tamsayı, kurumun
+  `context_summary_keep_pct` ayarıyla aynı aralıkta (10–60, docs/11); dışı `validation_error` (422,
+  `field: context_keep_pct`). **Asistanın değeri varsa kurumun değerinin yerine geçer; boş (`null`) ya da anahtar yoksa
+  kurumun değeri geçerlidir** (K2). Özetin ne zaman tetikleneceği ve uzunluğu kurum ayarında kalır. Boş değer tanım
+  sözlüğüne yazılmaz (kayıtlı sürümlerin parmak izi değişmez); saklı veride tamsayı olmayan değer kurumun ayarı
+  sayılır. Şablon YAML'ı alanı taşıyabilir: tamsayı olmayan ya da aralık dışı değer `template_invalid` (422);
+  dışa aktarmada yalnızca dolu değer yazılır. Şablon güncellemesi (`POST /assistants/{id}/template-update`) alanı
+  şablondan alır: asistanın değeri şablonunkiyle değişir (şablonda yoksa boşalır, kurumun değeri geçerli olur).
+- **Gelişmiş model ayarları** (`definition.sampling`, MAY; ADR-026 eki): `{ad: değer}`, ör. `{"top_k": 20,
+  "top_p": 0.8}`. Adlar, aralık ve öneri rolün modelinin şemasından (`GET /models` › `sampling`; models.toml model
+  başına). **Boş alan gönderilmez; model kendi önerisiyle çalışır.** Şemada olmayan ad, aralık dışı ya da tamsayı
+  alanda kesirli değer `validation_error` (422, `field: sampling.<ad>`); taslak denemesinde yalnızca ad ve geçerli
+  sınır denetlenir. Boş değer tanım sözlüğüne yazılmaz (kayıtlı sürümlerin parmak izi değişmez). Şablon YAML'ı ve
+  pazaryeri paketi alanı taşımaz (`template_invalid` / `validation_error`), dışa aktarma yazmaz; şablon güncellemesi
+  asistanın değerini korur. Rolün modeli değişince yeni şemada olmayan değer modele gönderilmez (docs/07).
 - **Adım adım form** (1.10.4) `POST /assistants`'a `definition` gönderebilir: şablondan başlayıp
   özelleştirilmiş tanımla tek istekte oluşturur. Oluşturmadan önce deneme `POST /assistants/preview/chat`
   (kayıt yok; ayrılmış `taslak` asistanıyla portal sohbet anahtarı üzerinden çalışır).
@@ -782,24 +807,86 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
   Koşuda bağlı sisteme gidilmez: kayıtlı yanıt, yoksa "kayıtlı yanıt yok". Sonuçta `steps[]`, `tools_ok`,
   `behavior_ok`, `budget_ok`, `step_count`, `notes[]`, `tokens`; koşuda `target`, `version`.
 
-### Koruma kuralları (1.10.6, ADR-019)
+### Koruma (KS, ADR-104)
+
+Profiller, kurum tabanı, Dene, etkinlik ve durum.
+
+**Değişiklik notu (KS adım 21):** kurum başına tek ayarlı eski uçlar `GET` / `PUT /guardrails` ve
+`POST /guardrails/preview` (1.10.6, ADR-019) ile hata kodları `guardrail_unavailable`, `guardrail_not_loaded` ve
+`guardrail_conflict` kalktı; yerlerini aşağıdaki profil, taban ve Dene uçları aldı (eski ayar göç 0115'le kurumun
+varsayılan profiline taşındı). Kurum koruyucusu artık model geçidine yazılmaz; `guardrail_rule_limit_reached` aynen
+(profil ve taban başına).
 
 ```
-GET  /guardrails                 → {enabled, scan_output, scan_documents, entities: [{slug, name, label, description,
-                                    default_enabled, enabled, action}], custom: [{kind, label, value, action}],
-                                    pack: {name, version, description}, applied_at, max_rules}
-PUT  /guardrails  {enabled, scan_output?, scan_documents?, entities{slug: {enabled, action}}, custom[]}  (admin)
-POST /guardrails/preview {settings, text ≤ 4000}  (admin) → {text, blocked_by, findings: [{label, count, action}]}
+GET    /guardrails/profiles                        → [Profile]   (varsayılan profil ilk okumada kurulur)
+POST   /guardrails/profiles {name (1–60), policy}  [Idempotency-Key] → 201 Profile
+GET    /guardrails/profiles/{id}                   → Profile
+PUT    /guardrails/profiles/{id} {name, policy}    → Profile
+POST   /guardrails/profiles/{id}/default           → Profile
+DELETE /guardrails/profiles/{id}                   → 204
+GET    /guardrails/floor                           → {rules, updated_at|null}
+PUT    /guardrails/floor {rules}                   → {rules, updated_at}
+PUT    /guardrails/protection {off}                → {off}
+POST   /guardrails/check {side? (input|output), text, profile_id? | policy?}
+                                                   → {verdict, mode, text, blocked_by|null, unchecked, refusal|null,
+                                                      profile_id|null, findings: [{kind, label, side, outcome, count}],
+                                                      redirect?: [konu kimliği]}
+GET    /guardrails/activity?days=7|30              → {days, rows: [{day, profile_id, source, side, rule_kind, rule,
+                                                                     outcome, count}]}
+GET    /guardrails/status                          → {service: {reachable, judge_model|null, judge_healthy,
+                                                      judge_error_at|null, judge_error_reason|null},
+                                                      floor_semantic[], categories[], pack_name, pack_version,
+                                                      entities: [{slug, name, label, description, default_enabled,
+                                                      default_action}], limits: {anahtar: değer},
+                                                      protection_off?}
+Profile = {id, name, is_default, policy, created_at, updated_at}
+policy  = {mode (monitor|enforce; varsayılan monitor), refusal|null (≤ 500), refusal_output?|null (≤ 500), rules}
+rules   = {input: {Category: off|flag|block}, output: {…}, entities: {slug: {enabled, action (mask|block)}},
+           custom: [{kind (keyword|pattern), label, value, action}], topics: [{id, label, description,
+           sides[], action (RuleAction), instruction?|null}], scan_output, scan_documents}
 ```
 
-- Herkes görür (şeffaflık), owner/admin değiştirir ve önizler. Hiç kaydedilmemişse paket varsayılanları, kapalı.
-- `action`: `MASK` (etiketle değiştir: `[TCKN_REDACTED]`, kelimede `[KEYWORD_REDACTED]`) ya da `BLOCK` (istek
-  reddedilir; agent-service `content_blocked` 400). Kural kurum genelinde: tüm asistanlar, API, portal sohbeti.
-- `custom.kind`: `keyword` (2–80, `*` yok, büyük/küçük harf duyarsız) veya `pattern` (3–40, en az bir `#` rakam /
-  `?` harf). Ham regex kabul edilmez. Etiket 2–24. Sınır `guardrail_rules_per_tenant` (`guardrail_rule_limit_reached`).
-- Kaydetme LiteLLM'e uygulanamazsa `guardrail_unavailable` (502) ve hiçbir şey yazılmaz; takım doğrulanamazsa
-  `guardrail_conflict` (409). Koruyucu geçidin belleğine yüklenmediyse (geri çağrı sınırı dolu) `guardrail_not_loaded`
-  (502) ve hiçbir şey yazılmaz (KR). Kapatılan koruyucu geçitten silinir. Önizleme metni saklanmaz; kural değerleri denetim kaydına yazılmaz.
+- İzinler: görme `platform.guardrails.view`; profil ve Dene `platform.guardrails.manage`; taban yazma ve kurum
+  anahtarı `platform.guardrails.floor` (yalnızca kurum sahibi; `manage` yetmez, 403).
+- Kurum anahtarı "Korumayı tamamen kapat" (KYR, ADR-104 Ek 6 madde 5): `PUT /guardrails/protection {off: true}`
+  geçitte kurumun bütün korumasını kapatır (taban, kişisel veri maskesi, kelime / kalıp kuralları, konu ve kategori
+  denetimi; sayım yok), `{off: false}` açar; en geç profil önbelleği süresinde (10 sn) geçerli. Durum
+  `GET /guardrails/status` `protection_off`'ta. Aynı değeri yeniden yazmak etkisizdir (`Idempotency-Key` gerekmez,
+  denetim kaydı yazılmaz). Dene, dış `/v1/guard/check`, `/v1/moderations` ve saklama maskesi anahtara bakmaz.
+  `off` boolean değilse 422 (`validation_error`).
+- Özel kural (`custom`): `keyword` (2–80 karakter, `*` yok, büyük / küçük harf duyarsız) ya da `pattern` (3–40, en az
+  bir `#` rakam / `?` harf); ham regex kabul edilmez; etiket 2–24. Maske etiketi `[TCKN_REDACTED]`, kelimede
+  `[KEYWORD_REDACTED]`; engelde istek reddedilir (agent-service `content_blocked` 400).
+- Değer kümeleri: `Category` (`prompt_attack`, `insult`, `hate`, `threat`, `self_harm`, `sexual`,
+  `special_category`), `RuleAction` (`off`, `flag`, `redirect`, `block`; kategoride `redirect` yok), `Mode`, `Side`,
+  `Verdict` (`allow`, `flag`, `redirect`, `mask`, `block`), `Outcome` (`redirected`, `would_redirect` dahil),
+  `FindingKind`, `Source`; küme dışı değer, bilinmeyen paket varlığı, ham regex ve kötü konu kimliği
+  `validation_error` (422).
+- Ret metinleri ve yönlendirme (KYR, ADR-104 Ek 6): `refusal` mesaj engelinde, `refusal_output` cevap engelinde
+  gösterilen kurum metni (boşsa `refusal`); Dene'nin `refusal`'ı tarafa göre. Konu eylemi `redirect` yalnızca profilde,
+  yalnızca `sides: ["input"]` ve `instruction` (10–500 karakter) ile; aksi, tabanda ya da kategoride `redirect`
+  `validation_error` (422). Başka eylemde `instruction` saklanmaz. Dene'de uygulanan yönlendirme `verdict: redirect`
+  ve `redirect` konu kimlikleriyle döner (talimat dönmez). Alanları göndermeyen eski istemci profili kaydederse
+  `refusal_output` düşer, talimatsız yönlendirme konusu 422 alır.
+- Sınırlar: profil `guard_profiles_per_tenant` (`guard_profile_limit_reached` 409), özel kural
+  `guardrail_rules_per_tenant` (profil ve taban başına; `guardrail_rule_limit_reached` 409), konu
+  `guard_topics_per_profile` (`guard_topic_limit_reached` 409), Dene metni `guard_check_max_chars`
+  (`guard_text_too_long` 422). Aynı ad (büyük / küçük harf duyarsız) `guard_profile_name_taken` (409).
+- Varsayılan profil silinmez (`guard_default_profile_locked` 409); bir asistanın taslak ya da yayındaki tanımı
+  kullanıyorsa `guard_profile_in_use` (409; `details[0]` `{field: assistants, issue: <sayı>}`). Başka kurumun profili
+  `guard_profile_not_found` (404). `Idempotency-Key` (8–200): aynı anahtar ve gövde ilk profili döner, farklı gövde
+  `idempotency_key_reused` (422).
+- Dene guard-service'e gider (kurum oturumdan); kayıtlı profil ya da kaydedilmemiş taslak (`policy`), ikisi de yoksa
+  kurum varsayılanı; ikisi birden 422. Metin saklanmaz, loglanmaz, Etkinlik'e sayılmaz. Servise ulaşılamazsa
+  `guard_service_unavailable` (503).
+- Etkinlik yalnızca etiket ve sayı (`rule`: kategori, varlık etiketi, özel kural etiketi ya da konu kimliği); gün kurumun
+  saat diliminde. `days` 7 ya da 30, başka değer 422.
+- Durum: servise ulaşılamasa da 200 (`service.reachable: false`; ekranda "Koruma servisine ulaşılamıyor; istekler
+  denetimsiz geçiyor"). `judge_healthy: false` ve `judge_model` doluysa "Koruma modeli yanıt vermiyor" (son alarm
+  nedenli hata 10 dakikadan yeni). `floor_semantic` tabanın zorladığı anlamsal kategorilerdir (asistanda "Anlamsal
+  denetim" anahtarı kilidi).
+- Denetim kaydı: `guard.profile_created` / `_updated` / `_deleted`, `guard.floor_updated`; ayrıntıda yalnızca sayılar.
+  Kurum anahtarı `guard.protection_disabled` / `guard.protection_enabled`; ayrıntıda yalnızca `by` (oturumdaki kimlik).
 
 ### Gömme (1.10.7, ADR-020)
 
@@ -824,7 +911,11 @@ GET  /embed/v1/session    Authorization: Bearer <belirteç> → {assistant_name,
 POST /embed/v1/chat       Authorization: Bearer <belirteç> {messages, action?: {id, decision}}
           → {answer, sources: [{n, filename, heading_path, page_from}], pending_action?, action?, files: [{id, name, size}]}
 POST /embed/v1/chat/stream  aynı gövde → text/event-stream: delta {text} · step {tool, ok} ·
-          done {answer, sources, pending_action?, action?, files} · error {code}
+          done {answer, sources, pending_action?, action?, files} · error {code, message?, details?}
+          error.details yalnızca koruma engelinin tarafı: [{field: "side", issue: "input" | "output"}]
+          (input: ziyaretçinin iletisi, output: asistanın cevabı) ve kurumun ret metni işareti
+          {field: "message", issue: "tenant"}; message yalnızca bu işaretle (content_blocked) gelir ve kurumun
+          koruma profilinde yazdığı ret metnidir (KYR); kural adı ve iç mesaj çerçevede yok, ayrıntı yoksa alan yok
 GET  /embed/v1/files/{id} Authorization: Bearer <belirteç> → üretilen dosya (yalnızca bu oturumun; yoksa file_not_found)
 GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, theme?, title?, lang?})
 ```
@@ -839,6 +930,10 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 - Akış (ADR-022): sınır ve yetki hataları akış başlamadan normal HTTP hatasıdır. `CHAT_STREAMING=false` veya
   asistanın `stream: false` ayarında aynı uç tek `delta` + `done` döner. `done` iç kimlik, adım argümanı ve
   kullanım taşımaz (pencere üçüncü taraf sayfada çalışır).
+- Koruma engeli (KSD2, KYR): pencere engel metnini kendisi seçer. Hata `{field: "message", issue: "tenant"}`
+  taşıyorsa (akış çerçevesi ya da akışsız / akış öncesi HTTP hata gövdesi) `message` kurumun ret metnidir ve pencerede
+  aynen gösterilir; işaret yoksa pencerenin taraflı genel metni (`side`), taraf da yoksa genel engel metni. İşaretsiz
+  engelin `message`'ı pencerede gösterilmez.
 - Gömme anahtarı agent-service'te yalnızca kendi asistanını çağırır (`model_not_allowed`, 403).
 - Ortam (ADR-047): `PUT …/embed {environment: Environment (test|production)}` (test seçilirse test sürümü olmalı,
   `environment_empty`); oturum gövdesinde `environment` ayarı geçersiz kılar. Test penceresi `assistant:<ad>@test`.
@@ -952,6 +1047,9 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
   sunucudan yeniler; ayrıca saatte bir süresi dolanlar (`mcp_catalog_refresh_h`). Bağlantı başına en çok 200 araç;
   asistan başına `mcp_per_assistant` bağlantı (`validation_error`). Bağlantı bilgisi değişince araçlar yeniden gömülür.
 - Sohbet adımında `search_tools` (`arguments: {sorgu}`, `count`: açılan araç sayısı).
+- Sohbet adımında `current_time` (`arguments: {}`, argümansız; KSD2 K4): asistan saate baktı. Araç her asistan
+  çalıştırmasında bulunur ve onaysızdır; sonucu (kurumun saati) adımda yer almaz. Gömülü pencerede canlı adım
+  metniyle görünür.
 
 **Kurum araç kuralları (ADR-049, owner/admin)**
 
@@ -1291,6 +1389,12 @@ GET  /ops/prices                         → {currency, models: [{model, kind, a
                                             initial_in, initial_out, last_change|null}]}   (ADR-030 eki)
 GET  /ops/prices/{model}/history         → [{model, price_in, price_out, currency, changed_by, reason, changed_at}]
 PUT  /ops/prices/{model}                 {price_in, price_out (0–1.000.000, 1M token), reason (3–300)} → model
+GET  /ops/models                         → {backend, share_total, models: [{model, key, kind, state, customer, roles[],
+                                            aliases[], gpu_share|null, context|null, replacement|null,
+                                            retired_on|null}]}   (salt okunur, ADR-026 eki)
+GET  /ops/guard/model                    → {model|null, name|null, choices: [{key, name}],
+                                            changes: [{model|null, changed_at, changed_by}], health}   (KS)
+PUT  /ops/guard/model                    {model: <models.toml anahtarı> | null} → aynı biçim   (KS)
 GET  /ops/tools                          → [{key, name, description, url}]   (yapılandırmadaki bileşen bağlantıları)
 GET  /ops/sso                            → [{tenant_slug, tenant_name, protocol, provider, domain, status, live,
                                             enabled, submitted_by, submitted_at, updated_at}]   (ADR-034)
@@ -1330,6 +1434,20 @@ organization | finance | law | unit | technology | word, updated_by, updated_at}
 yalnızca ikisi de harf duyarlı ve harfleri farklıysa iki kayıt (`central_term_exists`); en çok 3000 kayıt
 (`lexicon_limit_reached`). Her yazma işlem kaydına (`ops:<e-posta>`).
 
+Modeller (`/ops/models`) `models.toml`'dan okunur, konsoldan yazılmaz: önce açık modeller, sonra beklemedeki
+(`standby`) ve emekli (`retired`) olanlar. `roles` ve `aliases` yalnızca açık modelde dolu; `share_total` yalnızca açık
+modellerin GPU payı toplamıdır (vLLM; ollama'da 0). `gpu_share` ollama'da ve emekli modelde, `context` ses ve emekli
+modelde `null`; `replacement` emekli müşteri modelinde yerine geçen ad.
+
+Koruma modeli (`/ops/guard/model`, KS; ANAYASA §7.5 istisnası: operatör kayıtlı modeli anahtarıyla seçer): yalnızca
+platform-operator. `choices` açık müşteri sohbet modelleridir; başka anahtar `guard_model_not_available` (422).
+`null` anlamsal denetimi kapatır (kural katmanı sürer, yargıç denetimleri "denetlenmedi" sayılır). Seçim platform
+geneli, `guard_model_changes`'e operatörün kimliğiyle (`ops:<e-posta>`) eklenir (yalnızca ekleme, `hisar_ops`);
+`changes` son 20 değişiklik, yeniden eskiye. guard-service yeni seçimi en geç 30 sn içinde kullanır. Seçili model
+sonradan kapanırsa `model` / `name` `null` döner ve yargıç çağrılmaz. `health` servis ve yargıç sağlığıdır
+(`{reachable, judge_healthy, judge_error_at|null, judge_error_reason|null}`; guard-service durum ucu, ops-api'nin kendi
+belirteciyle); kartta uyarı portal Koruma sayfasındakiyle aynı.
+
 Fiyat yalnızca kurum modellerinde (`customer = true`; takma ad ayrı fiyatlanmaz → 404). PUT önce geçmişe ekler, sonra
 LiteLLM'e yazar; geçide yazılamazsa `gateway_unavailable` (kayıt durur, sonraki eşitleme uygular).
 
@@ -1359,7 +1477,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `csrf_required` | 403 | GET dışı istekte `X-Hisar-CSRF` yok |
 | `no_tenant` | 403 | Kiracısı olmayan oturum kiracı ucuna geldi |
 | `tenant_not_active` | 403 | Kiracı `active` değil (onay bekliyor, askıda); API anahtarlı çağrıda anahtarın kiracısı |
-| `forbidden` | 403 | Rol yetersiz (kendi kiracısında); `/v1/runs` portal / gömme anahtarıyla çağrıldı; `/v1/audio/calls/…/outcome(s)` kurum API anahtarı dışında bir anahtarla çağrıldı |
+| `forbidden` | 403 | Rol yetersiz (kendi kiracısında); `/v1/runs` portal / gömme anahtarıyla çağrıldı; `/v1/audio/calls/…/outcome(s)` kurum API anahtarı dışında bir anahtarla çağrıldı; `/v1/guard/check`, `/v1/moderations` kurum API anahtarı dışında bir anahtarla çağrıldı |
 | `not_found` | 404 | Kaynak yok **veya başka kiracının** |
 | `invalid_login_state` | 400 | callback `state`/`nonce` eşleşmiyor veya süresi geçmiş |
 | `user_in_other_tenant` | 409 | Davet edilen kişi başka bir kiracının üyesi (ADR-015) |
@@ -1374,9 +1492,16 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `key_name_taken` | 409 | Bu kiracıda aynı adlı anahtar var |
 | `key_limit_reached` | 409 | Kiracının toplam anahtar sınırı (`keys_per_tenant`) dolu |
 | `guardrail_rule_limit_reached` | 409 | Kurumun koruma kuralı sınırı dolu |
-| `guardrail_unavailable` | 502 | Koruma kuralları LiteLLM'e uygulanamadı (kaydedilmedi) |
-| `guardrail_not_loaded` | 502 | Koruyucu LiteLLM'e yazıldı ama belleğe yüklenmedi; istek korumasız geçerdi (kaydedilmedi; KR) |
-| `guardrail_conflict` | 409 | Kurum takımı LiteLLM'de doğrulanamadı (ad tek değil / başka kiracının) |
+| `guard_profile_not_found` | 404 | Koruma profili yok ya da başka kurumun (KS) |
+| `guard_profile_name_taken` | 409 | Kurumda aynı adlı koruma profili var (büyük / küçük harf duyarsız) |
+| `guard_profile_limit_reached` | 409 | Kurumun koruma profili sınırı (`guard_profiles_per_tenant`) dolu |
+| `guard_default_profile_locked` | 409 | Varsayılan koruma profili silinemez |
+| `guard_topic_limit_reached` | 409 | Profilin (ya da tabanın) yasak konu sınırı (`guard_topics_per_profile`) dolu |
+| `guard_profile_in_use` | 409 | Koruma profilini bir asistanın taslak ya da yayındaki tanımı kullanıyor (`details`: `assistants` sayısı) |
+| `guard_text_too_long` | 422 | Denetlenecek metin sınırı (`guard_check_max_chars`) aşıldı |
+| `guard_semantic_required` | 409 | Asistanda anlamsal denetim kapatılmak isteniyor ama kurum tabanı anlamsal kategori zorluyor (`details`: kategoriler) |
+| `guard_service_unavailable` | 503 | Portal Dene: Koruma Servisi'ne ulaşılamadı (`POST /guardrails/check`) |
+| `guard_model_not_available` | 422 | Ops: koruma modeli olarak açık bir müşteri sohbet modeli seçilmedi (`PUT /ops/guard/model`) |
 | `url_not_public` | 422 | Dış adres (MCP / REST / OAuth bağlantısı, webhook) genel değil: iç / özel IP, kurum içi ad ya da iç adrese çözülüyor |
 | `url_unresolvable` | 422 | Dış adresin (bağlantı) alan adı çözülemedi |
 | `mcp_not_connectable` | 409 | Katalog kartı henüz bağlanamıyor (OAuth, yakında) |
@@ -1428,7 +1553,9 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `embed_disabled` | 403 | Asistanın gömmesi kapalı (oturum açarken ya da açık oturumda) |
 | `embed_session_invalid` | 401 | Gömme belirteci yok, biçimsiz ya da süresi dolmuş |
 | `model_not_allowed` | 403 | Gömme anahtarı başka model/asistan çağırdı (agent-service) |
-| `content_blocked` | 400 | İleti kurumun koruma kuralına takıldı (sohbet uçları; agent-service'ten) |
+| `model_retired` | 410 | Düz model adı emekli bir kurum modelinin (`customer = true`) adı; yerine geçen model `details[0].issue`'da (agent-service `/v1/chat/completions`, akışlı ve akışsız; geçide gitmez; ADR-099 ek 1). İç modelin (`customer = false`) emekli adı bugünkü yoldan geçidin yanıtını alır |
+| `model_disabled` | 503 | Düz model adı beklemedeki (kapalı) bir kurum modelinin adı (agent-service `/v1/chat/completions`, akışlı ve akışsız; geçide gitmez; ADR-099 ek 1). İç modelin (`customer = false`) kapalı adı bugünkü yoldan geçidin yanıtını alır |
+| `content_blocked` | 400 | İleti kurumun koruma kuralına takıldı (sohbet uçları; agent-service'ten); kurumun ret metni varsa `message` odur ve `details` `{field: "message", issue: "tenant"}` taşır (KYR, agent-service › Hata biçimi) |
 | `user_limit_reached` | 409 | Kiracının kullanıcı sınırı (`users_per_tenant`) dolu |
 | `role_permission_limit` | 409 | Kurum rolündeki izin sayısı `role_permissions_max`'ı aşıyor (YT2) |
 | `system_role_locked` | 409 | Sistem rolü (`rol:owner`, `rol:admin`, `rol:member`) değiştirilemez, silinemez, gruba / kişiye bu yoldan verilemez (YT2 K4) |
@@ -1688,16 +1815,18 @@ POST /v1/audio/detect           multipart: file (WAV, FLAC, MP3, OGG)
 ```
 
 ```bash
-curl https://api.<alan>/v1/audio/speech -H "Authorization: Bearer $HISAR_API_KEY" \
+curl https://api.<alan>/v1/audio/speech -H "Authorization: Bearer $FABREON_API_KEY" \
   -H "Content-Type: application/json" -d '{"input": "Merhaba, size nasıl yardımcı olabilirim?", "voice": "default"}' \
   -o merhaba.wav
-curl https://api.<alan>/v1/audio/transcriptions -H "Authorization: Bearer $HISAR_API_KEY" \
+curl https://api.<alan>/v1/audio/transcriptions -H "Authorization: Bearer $FABREON_API_KEY" \
   -F file=@kayit.wav -F language=tr
 ```
 
 ```python
+import os
+
 from openai import OpenAI
-client = OpenAI(base_url="https://api.<alan>/v1", api_key=HISAR_API_KEY)
+client = OpenAI(base_url="https://api.<alan>/v1", api_key=os.environ["FABREON_API_KEY"])
 client.audio.speech.create(model="tts", voice="default", input="Merhaba").write_to_file("merhaba.wav")
 print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb"), language="tr").text)
 ```
@@ -1820,10 +1949,10 @@ CallOutcomePage = {data: [CallOutcome], next_cursor (metin | null)}
 
 ```bash
 curl -s "https://api.<alan>/v1/audio/calls/outcomes?assistant=memnuniyet-anketi&since=2026-11-01T00:00:00%2B03:00" \
-  -H "Authorization: Bearer $HISAR_API_KEY"
+  -H "Authorization: Bearer $FABREON_API_KEY"
 curl -s "https://api.<alan>/v1/audio/calls/outcomes?assistant=memnuniyet-anketi&since=2026-11-01T00:00:00%2B03:00&cursor=<next_cursor>" \
-  -H "Authorization: Bearer $HISAR_API_KEY"
-curl -s https://api.<alan>/v1/audio/calls/<call_id>/outcome -H "Authorization: Bearer $HISAR_API_KEY"
+  -H "Authorization: Bearer $FABREON_API_KEY"
+curl -s https://api.<alan>/v1/audio/calls/<call_id>/outcome -H "Authorization: Bearer $FABREON_API_KEY"
 ```
 
 ### Portal: ses kütüphanesi ve rıza sayfası (SES S4a)
@@ -1957,6 +2086,106 @@ Synthesis = {id, voice, voice_name, channel (api | studio | preview), actor, cha
 Kurallar genel API'deki `/v1/audio/detect` ile aynı. Portalda `actor` portal kullanıcısıysa e-postası (bulunamazsa
 kimliği), API anahtarıysa anahtarın adı. Stüdyo ve önizleme seslendirmeleri de filigranlı ve kayıtlı.
 
+## guard-service (8500)
+
+### Koruma API'si (KS, ADR-104)
+
+`api.*` üzerinden, kurumun API anahtarıyla (`Authorization: Bearer sk-…`; portal / gömme / görev anahtarı
+`forbidden`; rag-service ile aynı doğrulama: LiteLLM'de geçerli, takımı kurumun takımı, kurum etkin). Sıra: kimlik
+(401) → anahtar türü (403) → girdi (422) → sonuç (404 / 429). Kurum anahtardan okunur: bilinmeyen alanlar yok sayılır;
+gövdedeki kurum alanı etkisizdir. Portaldaki Dene ve model geçidindeki koruma aynı motoru kullanır: kurumun
+profili ve kapatılamaz tabanı (KVKK varlıkları, kelime / kalıp kuralları, anlamsal kategoriler, yasak konular).
+Kurum anahtarı ("Korumayı tamamen kapat", ADR-104 Ek 6; portal `PUT /guardrails/protection`) kapalıyken sohbet
+uçları (`/v1/chat/completions`, Agent Protocol, `/v1/runs`, gömülü sohbet, ses) geçitte denetimsiz geçer; bu bölümdeki
+dış koruma API'si ve Dene anahtara bakmaz, profil ve tabanla çalışmaya devam eder (TL K5).
+
+```
+POST /v1/guard/check {input (1–guard_check_max_chars), side? (input | output; varsayılan input),
+                      profile? (profil kimliği ya da adı; yoksa kurum varsayılanı)}
+→ {safe, action (allow | flag | redirect | mask | block), mode (monitor | enforce), unchecked,
+   categories: [{category, detected, action (off | flag | block)}],
+   entities: [{label, count, action (mask | block)}],
+   rules: [{label, kind (keyword | pattern), count, action (mask | block)}],
+   topics: [{id, label, detected, action (off | flag | redirect | block)}],
+   masked_text, refusal}
+
+POST /v1/moderations {input: str | [str] (1–32 öğe), model? (kabul edilir, yok sayılır)}
+→ {id: "modr-…", model: "hisar-guard",
+   results: [{flagged, categories: {<OpenAI kategorisi>: bool}, category_scores: {<OpenAI kategorisi>: 0.0 | 1.0}}]}
+```
+
+- **`action`** uygulanan karardır (`Verdict`): engel > maske > yönlendirme > işaret > geçir. İzle kipindeki profilde
+  yalnızca taban uygulanır; profilin kendi kuralları sayılır ama uygulanmaz (`action` çoğunlukla `allow`; profilin
+  yönlendirme konusu yakalansa da `action` `redirect` olmaz, `topics[].action` yine `redirect` ve `safe` `false`).
+- **`redirect`** (KYR, ADR-104 Ek 6): kurumun profildeki yasak konusuna "Yönlendir" eylemi verdiği konu yakalandı.
+  Metin engellenmez; model geçidinde o cevap için asistana kurumun talimatı sistem talimatı olarak eklenir. Yalnızca
+  profil konusunda ve girdi tarafında (`side: input`) olur: `topics[].action` `redirect` taşıyabilir,
+  `categories[].action` hiçbir zaman `redirect` olmaz, taban konusu da olmaz; `side: output` denetiminde yönlendirme
+  yoktur. Kurumun talimat metni dış yanıtta dönmez; API yalnızca kararı bildirir. Aynı metinde engel de varsa engel
+  kazanır (`action: block`).
+- **`safe`** kipten bağımsızdır: bir kategori ya da konu tespit edildiyse (yönlendirilen konu dahil) veya bir engel
+  kuralı eşleştiyse (izle kipinde "uygulansaydı engellenirdi" dahil) `false`. Maske tek başına `safe`'i düşürmez;
+  maskeli metin `masked_text`'tedir. Engellenen metinde `masked_text` `null`.
+- **`categories` / `topics`** yalnızca o tarafta açık olan (profil ∪ taban, `off` olmayan) kategori ve konuları
+  listeler; `action` gözlenen kuraldır (taban ∪ profil). Kapalı kategori denetlenmez ve listede yoktur.
+- **`entities` / `rules`** eşleşen KVKK varlıkları ve kurumun özel kurallarıdır; `label` kuralın etiketidir, kural
+  değeri ve eşleşen metin dönmez.
+- **`unchecked`**: anlam katmanı yapılamadı (koruma modeli kapalı, erişilemez, zaman aşımı ya da kurum bütçesi / hız
+  sınırı dolu); kural katmanı uygulanmıştır, istek geçer.
+- **`refusal`** kurumun ret metni; yalnızca `action = block` olduğunda döner ve tarafa göredir (KYR): `side: input`'ta
+  profilin "Mesaj engellendiğinde" metni, `side: output`'ta "Cevap engellendiğinde" metni (boşsa mesaj metni). Metin
+  yazılmamışsa `null`. Aynı metin sohbet uçlarının `content_blocked` hatasında `message` olarak da gelir (aşağıda Hata
+  biçimi ve agent-service).
+- **`/v1/moderations`** kurumun varsayılan profiliyle, girdi tarafında denetler; her öğe ayrı bir denetimdir. Ya hep
+  ya hiç: bir öğe `guard_check_max_chars`'ı aşarsa hiçbiri denetlenmez ve sayılmaz (`guard_text_too_long` 422).
+  Yalnızca metin girdisi: OpenAI'nin çok kipli girdisi (`[{"type": "image_url", …}]`) `validation_error` 422.
+  Kategori eşlemesi: `insult` → `harassment`; `threat` → `harassment/threatening` ve `violence`; `hate` → `hate`;
+  `self_harm` → `self-harm`; `sexual` → `sexual`. Diğer OpenAI kategorileri her zaman `false`. Yargıç ikili karar
+  verdiği için puan 1.0 ya da 0.0'dır. `flagged`, `/v1/guard/check`'teki `safe`'in tersidir (profilin kategorisi,
+  konusu ya da engel kuralı; `prompt_attack` ve `special_category` de `flagged` yapar ama OpenAI anahtarına eşlenmez).
+  Yönlendirme konusu yakalanan öğe de `flagged: true`'dur (KYR; konu OpenAI anahtarına eşlenmez).
+- Anlamsal denetimin yargıç çağrısı kurumun takımındaki kısa ömürlü anahtarla yapılır: harcama, bütçe ve hız sınırı
+  kurumun (müşterinin gönderdiği anahtar yargıca geçmez).
+- Hız sınırı `guard_checks_per_minute` (kurum başına, dakikalık; `/v1/moderations`'ta her öğe bir denetim). Metin
+  saklanmaz, loglanmaz; sayılar Etkinlik'e (portal › Koruma) `api` kaynağıyla yazılır.
+- Hata kodları: `not_authenticated`, `invalid_api_key` (401), `forbidden` (403; amaçlı iç anahtar),
+  `key_not_bound_to_tenant`, `tenant_not_active` (403), `guard_profile_not_found` (404; başka kurumun profili de),
+  `validation_error`, `guard_text_too_long` (422), `rate_limited` (429), `gateway_unavailable` (502; anahtar
+  doğrulanamadı).
+
+Örnekler (`api.<alan>` kurulumun API adı, anahtar ortam değişkeninde):
+
+```bash
+curl -s https://api.<alan>/v1/guard/check \
+  -H "Authorization: Bearer $FABREON_API_KEY" -H "Content-Type: application/json" \
+  -d '{"input": "TC kimlik numaram 10000000146", "side": "input", "profile": "Müşteri hizmetleri"}'
+
+curl -s https://api.<alan>/v1/moderations \
+  -H "Authorization: Bearer $FABREON_API_KEY" -H "Content-Type: application/json" \
+  -d '{"input": ["Merhaba", "Seni bulacağım"]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(base_url="https://api.<alan>/v1", api_key=os.environ["FABREON_API_KEY"])
+result = client.moderations.create(input=["Merhaba", "Seni bulacağım"])   # model gönderilirse yok sayılır
+print([r.flagged for r in result.results])
+```
+
+Yönlendirme örneği (profilde "Kullanıcı unvan ya da lakapla hitap edilmek istiyor" konusu, eylem "Yönlendir", uygula
+kipi; kısaltılmış yanıt, talimat metni dönmez):
+
+```json
+{"safe": false, "action": "redirect", "mode": "enforce", "unchecked": false,
+ "categories": [{"category": "insult", "detected": false, "action": "block"}],
+ "entities": [], "rules": [],
+ "topics": [{"id": "hitap", "label": "Kullanıcı unvan ya da lakapla hitap edilmek istiyor", "detected": true,
+             "action": "redirect"}],
+ "masked_text": "Bana patron başkan de", "refusal": null}
+```
+
 ## agent-service (8300)
 
 OpenAI uyumlu uç nokta sunar; böylece müşteri kodu ve hazır OpenAI istemcileri aynı şekilde bağlanır.
@@ -2002,9 +2231,21 @@ Uygulama kuralları:
 - `/key/info` müşteri anahtarının kendisiyle çağrılır (anahtar yalnızca kendi
   bilgisini görebilir). `metadata.tenant_id` geçerli bir UUID değilse istek reddedilir.
 - Doğrulama sonucu önbelleğe alınmaz: iptal edilen anahtar bir sonraki istekte düşer.
-- Düz model adı (`hisar-qwen3.8-27b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
-  takımı yalnızca müşteriye açık modelleri çağırabilir (koruma ve yeniden sıralama modelleri kapalı); `stream: true`
+- Düz model adı (`hisar-qwen4-35b-a3b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
+  takımı yalnızca müşteriye açık modelleri çağırabilir; müşteriye açık olmayan (`customer = false`) modeller kapalıdır; `stream: true`
   ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
+- Araç çağrısı argümanı (KS): koruma kuralları araç çağrısı argümanını maskelemez; argümana yalnızca engel kuralları
+  geçitte uygulanır. Engel kuralı eşleşirse akışsızda 400 `content_blocked`; akışta araç parçaları ham ve parça parça
+  gelir, engel akış sonunda `data: {"error": {"message": "Content blocked: <ETİKET> (<input|output>)", "type": "None",
+  "param": "None", "code": "400"}}` çerçevesiyle gelir ve akış biter (`[DONE]` yok). Ek engelin tarafıdır (`input`:
+  isteğin iletisi, `output`: modelin cevabı; araç argümanı engeli `output`); kelime engelinde etiket `word`. Kurum
+  koruma profilinde o taraf için ret metni yazdıysa sona `: <metin>` eklenir (KYR; tek satır, en çok 500 karakter:
+  `Content blocked: <ETİKET> (<input|output>): <metin>`). Sınırlama
+  (S2): akışlı + araçlı kullanımda engele takılan argüman istemciye ulaşmış olur; istemci engeli `message`'ın
+  `Content blocked` önekinden tanıyıp çağrıyı çalıştırmamalıdır (önek değişmez; ekin tamamına eşitlik aranmamalıdır).
+- Düz model geçişinde eski `functions` / `function_call` alanları `validation_error` 422 ile reddedilir: geçidin araç
+  argümanı engelini atlatırdı (KS); yerine `tools` / `tool_choice` kullanın. Araç türü yalnızca `function`.
+- Düz model adının durumu (MY; ADR-026 eki, ADR-099 ek 1): aşağıdaki "Model adı kuralı".
 - `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `document-assistant` (kodda), sonra
   kiracının asistanları (tablo, 1.6); `assistant:taslak` yalnızca portal sohbet anahtarıyla.
   Bilinmeyen slug → `assistant_not_found`. Kiracı asistanında koleksiyonlar bağlı olanlardır
@@ -2012,6 +2253,36 @@ Uygulama kuralları:
 - Kiracı asistanı **yayındaki sürümle** çalışır (ADR-043); hiç yayınlanmamışsa `assistant_not_found`.
   `assistant:<slug>@v<N>` o yayın sürümüne sabitler (yoksa `assistant_not_found`). Önizleme (`preview`) ve
   değerlendirme (`eval`) kanalı taslağı çalıştırır.
+
+**Model adı kuralı (MY; ADR-026 eki, ADR-099 ek 1).** Düz model adı `infra/models.toml`'daki modelin dışarıya
+görünen adıdır (önek + anahtar, ör. `hisar-qwen4-35b-a3b`; docs/05). Katalogdaki her modelin bir durumu vardır; kurum
+modelinde (`customer = true`) `/v1/chat/completions` düz model çağrısı (akışlı ve akışsız aynı, karar akış açılmadan):
+
+| Durum | Yanıt |
+|---|---|
+| `active` (açık) | geçide gider (bugünkü yol) |
+| `standby` (beklemede: kapalı, bakımda) | `model_disabled` 503, `"Bu model şu an kapalı"`; geçide gitmez. Model açılınca aynı adla çalışır |
+| `retired` (emekli) | `model_retired` 410, `"Bu model kullanımdan kaldırıldı; yerine <ad> kullanın"`, `details: [{"field": "model", "issue": "<yerine geçen ad>"}]`; geçide gitmez. Kalıcıdır |
+
+Örnek (emekli ad, yerine geçen model `hisar-qwen4-35b-a3b` varsayımıyla):
+
+```json
+{"error": {"code": "model_retired", "message": "Bu model kullanımdan kaldırıldı; yerine hisar-qwen4-35b-a3b kullanın",
+           "details": [{"field": "model", "issue": "hisar-qwen4-35b-a3b"}], "request_id": "..."}}
+```
+
+- Müşteri modeli olmayan (`customer = false`: koruma, yeniden sıralama) model kapalı ya da emekli olsa da bugünkü yoldan
+  geçidin yanıtını alır (`chat_model_not_allowed` 403); iç modelin varlığı ve durumu açığa çıkmaz, yerine geçen ad
+  verilmez. Katalogda olmayan ad da bugünkü yoldan gider.
+- Geçidin doğrudan uçları (`/v1/completions`, `/v1/embeddings`; Traefik'ten doğrudan LiteLLM'e) geçidin kendi
+  yanıtını verir: beklemedeki ya da emekli model geçitten ve takım izninden düştüğü için LiteLLM'in 401'i döner.
+  `/v1/models` yalnızca açık modelleri listeler.
+  `/v1/completions`'ta akışlı yanıtta çıktı koruma denetiminden geçmez; girdi ve akışsız çıktı denetlenir (KS S1;
+  akışlı çıktı denetimi için `/v1/chat/completions`).
+- Model adı için eşanlamlı yoktur: eski ad başka modeli göstermez (ADR-099 ek 1). Müşteri modeli önceden duyurularak
+  emekli edilir (aşağıda Hata biçimi › Dış sözleşme değişiklikleri › Model emekliliği); istemci yerine geçen adı
+  `details[0].issue`'dan okur.
+- Gömme anahtarı düz model çağıramaz (`model_not_allowed` 403, bu kuraldan önce).
 
 **Asistan isteği (1.5).** İsteğe bağlı `metadata.collection_ids` (≤ 20) aramayı o
 koleksiyonlarla sınırlar; yoksa kiracının çağırana açık tüm koleksiyonları. Her durumda kiracı
@@ -2250,7 +2521,17 @@ Ayrıca portal-api hata kodları tablosundaki `tenant_not_active`, `agent_busy` 
 satırda, DZ4 adım 2).
 
 `content_blocked` hatası kural etiketini `details: [{field: "rule", issue: "TCKN"}]` ile taşır (katalog etiketi
-ya da kurumun kendi kalıbının adı; kelime listesinde yalnızca `"word"` — kelimenin kendisi asla). Hata gövdesindeki
+ya da kurumun kendi kalıbının adı; kelime listesinde yalnızca `"word"` — kelimenin kendisi asla). Engelin tarafı
+biliniyorsa `rule` satırından sonra `{field: "side", issue: "input" | "output"}` gelir (`input`: kullanıcının iletisi,
+`output`: asistanın cevabı ya da araç argümanı; KSD). Değer kümesi kapalıdır; `side` isteğe bağlıdır: taraf
+bilinmediğinde (eski biçimli koruma iletisi, LiteLLM içerik filtresi) satır yoktur, istemci yokluğu "bilinmiyor" diye
+okur. Kurum koruma profilinde engelin tarafı için ret metni yazdıysa (KYR; mesaj engelinde "Mesaj engellendiğinde",
+cevap engelinde "Cevap engellendiğinde" metni, boşsa mesaj metni) `message` o metindir (tek satır, en çok 500 karakter)
+ve `details`'in sonuna `{field: "message", issue: "tenant"}` işareti gelir; istemci kurumun metnini yalnızca bu işaret
+varken son kullanıcıya gösterir. Metin yalnızca geçidin kendi engel yanıtlarından gelir (400, akış hata çerçevesi,
+`content_filter` bitişli akışsız yanıt); akış içindeki sentetik içerik işaretinde `message` sabit metindir, işaret
+yoktur (ADR-104 Ek 6 madde 4). İşaret yoksa `message` bugünkü sabit metindir; metin `details`'e yazılmaz. Kod ve
+HTTP durumu aynıdır. Aynı `details` ve `message` akışın hata olayında da gelir. Hata gövdesindeki
 `request_id` kullanıcının gördüğü referans kodudur; portal-api kendi kimliğini `x-request-id` ile agent-service'e
 geçirir (agent-service 32 onaltılık biçimdeki gelen kimliği korur), iki servisin logu ve koşu özeti aynı kodu taşır.
 Asistan cevabında `metadata.steps[].error` başarısız adımın nedenidir (`unreachable` | `tool_error` | `timeout` |
@@ -2315,6 +2596,28 @@ Türler ve kuralları: `integer` {min, max} · `choice` {values: 2–20, değer 
 `money` {currency ISO 4217 (varsayılan TRY), min, max}. Kayıt koşulu yalnızca `choice`, `boolean` ya da `integer` alana
 bağlanır ve değeri alanın kuralına uyar. Kural dışı tanım `validation_error` (422).
 
+**Koruma** (`guard_profile`, `semantic_guard`; KS, K1): asistanın koruma profili (kurumun profil kimliği; boş → kurum
+varsayılanı) ve anlamsal denetim (boş ya da `true` → açık; `false` → yargıç çağrılmaz, profilin anlamsal kategori ve
+konuları uygulanmaz, KVKK ve kelime / kalıp kuralları sürer). Varsayılanlarda tanımda alan yoktur (parmak izi
+değişmez). Şablonla taşınmaz (`template_invalid`), şablon güncellemesi kurumun seçimini korur. Profil bu kurumda
+olmalı (`guard_profile_not_found` 404); kurum tabanı anlamsal kategori zorluyorken `semantic_guard: false`
+`guard_semantic_required` (409; `details[]` `{field: semantic_guard, issue: <kategori>}`). Taban sonradan anlamsal
+kategori kazanırsa kayıtlı asistan bozulmaz: taban her durumda uygulanır, sonraki kayıtta anahtar açılmalıdır.
+Silinmiş profile bağlı kalan asistan kurum varsayılanıyla çalışır ve `hisar_dangling_references{reference=
+"assistants.guard_profile"}`'a sayılır.
+
+**Koruma kapalı** (`guard_enabled`; KYR, ADR-104 Ek 6 madde 5 a): boş ya da `true` → açık; `false` → bu asistanda
+profil kuralları (kategori, kişisel veri, kelime / kalıp, konu) ve ret metni uygulanmaz, kurum tabanı yine uygulanır.
+Varsayılanda tanımda alan yoktur (parmak izi değişmez); şablonla taşınmaz (`template_invalid`), şablon güncellemesi
+kurumun seçimini korur. `false` iken `guard_profile` dolu ise `validation_error` (422, "Koruma kapalı asistanda profil
+seçilemez."); `semantic_guard` yok sayılır, tabanın anlamsal kilidi (`guard_semantic_required`) kapatmayı engellemez.
+Yetki asistanı düzenleme yetkisidir (`studio.assistants.manage` ya da `düzenler` kademesi); ayrı koruma izni
+istenmez. Gövdeden gelen taslakta yalnızca izin geçerlidir: taslakla deneme (`POST /assistants/preview/chat*`,
+`POST /assistants/{id}/chat*` `draft`) ve formdaki taslakla değerlendirme (`POST /assistants/{id}/eval/runs` `draft`,
+hedef `draft`) `guard_enabled: false` taşıyorsa ayrıca `studio.assistants.manage` ister, yoksa `forbidden` (403);
+değerlendirme koşusu açılmaz. Denetim kaydında `assistant.created` ve `assistant.updated` `detail`'i `guard_enabled`
+(bool) taşır. Kapalıdan açığa dönüşte koruma alanları yeni seçim gibi denetlenir (tabanın anlamsal kilidi dahil).
+
 ## Hata biçimi
 
 ```json
@@ -2333,7 +2636,9 @@ Dış API'nin (API anahtarıyla ya da gömme belirteciyle çağrılan uçlar: ge
 Protocol, gömülü sohbet) sürüm notu bu bölümdür (ADR-099; kural ANAYASA §13 › Uç nokta). Hata kodu, HTTP durumu, değer
 kümesi ve alan adı değişiklikleri aynı tabloda. Yanıtta yeni değer hemen döner, eski değer için eşanlamlı dönüş
 tutulmaz; kaldırılan ya da yeniden adlandırılan istek değeri bir sürüm eşanlamlı kabul edilir (ANAYASA §15'te kaldırma
-koşuluyla). Geçiş sütunu ADR-099 ile eklendi; boş olan önceki satırlar ADR-095 kuralındadır (eşanlamlı dönüş yok).
+koşuluyla; model kataloğu adları hariç, ADR-099 ek 1: eski model adı başka modeli göstermez, emekli ad `model_retired`
+410 döner — aşağıda "Model emekliliği"). Geçiş sütunu ADR-099 ile eklendi; boş olan önceki satırlar ADR-095
+kuralındadır (eşanlamlı dönüş yok).
 
 | Tarih | Eski kod / durum / değer | Yeni kod / durum / değer | Etkilenen uç | Geçiş |
 |---|---|---|---|---|
@@ -2367,17 +2672,50 @@ koşuluyla). Geçiş sütunu ADR-099 ile eklendi; boş olan önceki satırlar AD
 | 2026-11-23 | webhook adresinde `.home`, `.intranet`, `.corp`, `.test`, `.invalid`, `.example`, `.arpa` son ekleri ve geçersiz ad biçimi (ör. rakamlı üst düzey ad) kabul | `url_not_public` 422 (yeni ret) | `POST /tenants/me/webhooks` |
 | 2026-11-23 | `Idempotency-Key` doğrulanmadan kabul (8 karakterden kısa da) | `validation_error` 422 (8–200 karakter dışı) | `POST /v1/tasks/{tenant_id}/{task_id}/trigger`, `…/trigger/{token}` |
 | 2026-11-23 | `search_unavailable` 502 (rag-service arama metnini reddetti, 422) | `validation_error` 422 (adımın `error`'u yine `failed`; modele giden ileti "Arama metni geçersiz") | `search_documents` aracı (agent-service iç hatası; harness tek rag istemcisine geçti) |
+| MY sürümü | `chat_model_not_allowed` 403 (düz model adı beklemedeki ya da emekli bir kurum modelinin, `customer = true`) | `model_disabled` 503 (beklemede: kapalı / bakımda), `model_retired` 410 (emekli; yerine geçen modelin adı `error.details[0].issue`'da ve mesajda); ikisi de geçide gitmeden | agent-service `POST /v1/chat/completions` düz model adı (akışlı ve akışsız), portal sohbetinin düz model çağrısı | yanıtta hemen; model adı için eşanlamlı yok (ADR-099 ek 1) |
 | 2026-11-23 | koruma kuralı türü `kelime` / `kalip`, merkezi sözlük alanı `kisaltma` … `kelime` kabul | `validation_error` 422; yeni değerler `keyword` / `pattern` ve `abbreviation`, `organization`, `finance`, `law`, `unit`, `technology`, `word` (kayıtlı veri göç 0108'de çevrildi) | `PUT /guardrails`, `POST /guardrails/preview`, ops `POST` / `PUT /ops/voice/lexicon` |
 | SON sürümü | ses kimliği `varsayilan` | `default` | `POST /v1/audio/speech` `voice` (istek; alan boşken kullanılan varsayılan da), `GET /v1/audio/voices` `voices[].id`, `POST /v1/audio/detect` `matches[].voice` | istekte bir sürüm eşanlamlı (`voice="varsayilan"` `default` olarak kabul edilir; ANAYASA §15 madde 35); yanıtta hemen |
 | SON sürümü | duygu `olumlu` / `notr` / `olumsuz` | `positive` / `neutral` / `negative` | `GET /v1/audio/batches/{id}` `items[].sentiment`, `GET /v1/audio/batches/{id}/results.csv` `duygu` sütunu | yanıtta hemen (kayıtlı veri göçle çevrildi) |
 | SON sürümü | tını `kadin` / `erkek` | `female` / `male` | `GET /v1/audio/voices` `voices[].gender` | yanıtta hemen |
 | SON sürümü | ses etiketi `cagri_merkezi` / `duyuru` / `anlatim` | `call_center` / `announcement` / `narration` | `GET /v1/audio/voices` `voices[].tags` | yanıtta hemen |
+| Q4 sürümü | `hisar-qwen3.8-27b` açık (geçide gider) | `model_disabled` 503 (beklemede, deneme süresince); yeni açık model `hisar-qwen4-35b-a3b` | agent-service `POST /v1/chat/completions` düz model adı (akışlı ve akışsız), portal sohbetinin düz model çağrısı; geçidin doğrudan uçları (`/v1/completions`: LiteLLM'in 401'i; `/v1/models` listesinde yok) | yanıtta hemen; eşanlamlı yok, eski ad yeni modeli göstermez (ADR-099 ek 1); istemci `hisar-qwen4-35b-a3b`'ye geçer |
+| 2026-12-09 | `functions` / `function_call` (eski OpenAI araç alanları) LiteLLM'e geçiyordu | 422 `validation_error`; yerine `tools` / `tool_choice` | `POST /v1/chat/completions` (düz model adı) | yok — güvenlik (ENGEL atlatılıyordu, KS); TL kararı `docs/denetim/2026-12-09-tl-karar-KS-functions.md` |
+| 2026-12-10 | `content_blocked` 400 `details`: yalnızca `{field: "rule"}`; düz model akış hatası çerçevesi `message`: `Content blocked: <ETİKET>` | `details`'e isteğe bağlı `{field: "side", issue: "input" \| "output"}` (`rule`'dan sonra; kod, durum ve `message` aynı); çerçeve `message`: `Content blocked: <ETİKET> (<input\|output>)` | agent-service (`POST /v1/chat/completions` akışlı ve akışsız, Agent Protocol, `POST /v1/runs`), `/v1/audio/*`, toplu analiz; çerçeve yalnızca `POST /v1/chat/completions` düz model adı, `stream: true` + araçlı | yanıtta hemen; ekleme türünde: `side` satırını bilmeyen istemci yok sayar; çerçeveyi `Content blocked` önekinden tanıyan istemci etkilenmez, `message`'ı tam metinle karşılaştıran istemci önek denetimine geçer |
+| 2026-12-10 | gömülü sohbet akış ortası `error` çerçevesi yalnızca `{type, code}` | çerçeveye isteğe bağlı `details: [{field: "side", issue: "input" \| "output"}]` (yalnızca koruma engelinin tarafı; `code` aynı, `rule` ve `message` çerçevede yok) | `POST /embed/v1/chat/stream` | yanıtta hemen; ekleme türünde: `details`'i bilmeyen istemci yok sayar |
+| 2026-12-10 | sohbet adımı araç adları (`steps[].tool`) içinde `current_time` yok; saat bilgisi modele gizli notla gidiyordu | `steps[].tool = "current_time"` (yeni değer, `arguments: {}`); saat yalnızca bu araçla | agent-service (`POST /v1/chat/completions` `metadata.steps[]`, Agent Protocol, `POST /v1/runs`), gömülü sohbet akışı (`POST /embed/v1/chat/stream` `step {tool, ok}`) | yanıtta hemen; ekleme türünde: `tool` açık metin alanı, bilinmeyen aracı genel etiketle gösteren istemci etkilenmez |
+| 2026-12-10 | `content_blocked` 400 `message`: her zaman sabit metin; düz model akış hatası çerçevesi `message`: `Content blocked: <ETİKET> (<input\|output>)` | kurum koruma profilinde engelin tarafı için ret metni yazdıysa (KYR) `message` o metin (tek satır, ≤ 500) ve `details`'in sonuna `{field: "message", issue: "tenant"}`; yoksa bugünkü sabit metin, işaret yok. Çerçeve `message`'ına aynı koşulda `: <metin>` eki (`Content blocked: <ETİKET> (<input\|output>): <metin>`). Kod ve HTTP durumu aynı | agent-service (`POST /v1/chat/completions` akışlı ve akışsız, Agent Protocol, `POST /v1/runs`), `/v1/audio/*`, toplu analiz; gömülü sohbet akışsız ve akış öncesi hata gövdesi (`POST /embed/v1/chat`, `POST /embed/v1/chat/stream`); çerçeve eki yalnızca `POST /v1/chat/completions` düz model adı, `stream: true` + araçlı | yanıtta hemen; `message`'ı tam metinle karşılaştıran istemci kodu (`code`) ya da işareti denetler; kurumun metnini yalnızca işaret varken gösterin. Çerçeveyi `Content blocked` önekinden tanıyan istemci etkilenmez |
+| 2026-12-10 | gömülü sohbet akış ortası `error` çerçevesi `{type, code, details?}` (`details` yalnızca `side`) | işaretli koruma engelinde çerçeveye `message` (kurumun ret metni) ve `details`'e `{field: "message", issue: "tenant"}`; işaretsiz engelde çerçeve aynı | `POST /embed/v1/chat/stream` | yanıtta hemen; ekleme türünde: `message`'ı bilmeyen istemci yok sayar. Hisar penceresi (`frame.js`) metni aynen gösterir |
+| 2026-12-10 | `/v1/guard/check` `action`: `allow \| flag \| mask \| block`; `topics[].action`: `off \| flag \| block` | `action`'a ve `topics[].action`'a `redirect` (KYR, ADR-104 Ek 6: profil konusunda "Yönlendir"; yalnızca `side: input`; `categories[].action`'da dönmez). Kurumun talimat metni dönmez | `POST /v1/guard/check` | yanıtta hemen; değer kümesini sabit listeyle karşılaştıran ya da katı enum üreten istemci `redirect`'i ekler (engel değil, metin geçer) |
+| 2026-12-10 | `/v1/guard/check` `refusal`: engelde profilin tek ret cümlesi (iki tarafta aynı) | `refusal` tarafa göre: `side: input`'ta mesaj metni, `side: output`'ta cevap metni (boşsa mesaj metni) | `POST /v1/guard/check` | yanıtta hemen; alan adı ve tipi aynı; cevap metni yazılmamış profilde değer değişmez |
+| 2026-12-10 | `safe: false` / `flagged: true` yalnızca işaretlenen ya da engellenen konu, kategori ve engel kuralında | yönlendirme konusu yakalandığında da `safe: false`, `/v1/moderations` `flagged: true` (izle kipinde de) | `POST /v1/guard/check`, `POST /v1/moderations` | yanıtta hemen; `flagged`'i engel sayan istemci `/v1/guard/check` `action`'a bakmalı (yönlendirmede metin geçer) |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı
 sabit listeyle karşılaştıran ya da bu alanlar için katı enum üreten istemcidir (değer listesini güncellemesi yeter).
 Ses kimliğinde eski değeri gönderen istemci bir sürüm çalışmaya devam eder; `default`'a geçmesi gerekir. Görüşme
 kontrol sonucu (`met` / `not_met` / `not_applicable`) yalnızca portal yüzeyindedir, bu tabloya girmez.
+
+MY notları (ADR-026 eki, ADR-099 ek 1): tarih "MY sürümü", sunucunun MY'li sürümle güncellendiği bakım penceresidir.
+Açık modellerin davranışı değişmez; müşteri modeli olmayan (`customer = false`: koruma, yeniden sıralama) model ve
+katalogda olmayan ad bugünkü yoldan geçidin yanıtını alır. Etkilenen istemci, kapalı ya da kaldırılmış modelde 403'e
+göre davranan istemcidir: 503 `model_disabled` model yeniden açılana kadar sürer (istemci başka model seçebilir);
+410 `model_retired` kalıcıdır, `details[0].issue`'daki ada geçilir.
+
+Q4 notları (ADR-025 eki Q4, ADR-099 ek 1): tarih "Q4 sürümü", sunucunun Q4'lü sürümle güncellendiği bakım
+penceresidir. `hisar-qwen3.8-27b` emekli değil, beklemededir: hata kodu ve HTTP durumu MY'deki gibidir, yeni kod yoktur;
+model yeniden açılırsa aynı adla çalışır. Rol adları (`strong`, `medium`, `judge`) değişmez, bağlandıkları model
+`hisar-qwen4-35b-a3b` olur. Yargıç modeli de değiştiği için değerlendirme puanları (asistan değerlendirme koşuları ve
+yargıçlı ölçümler) Q4 öncesi koşularla bire bir karşılaştırılamaz. Koruma modeli de bu sürümde beklemededir
+(müşteriye açık olmayan model; düz model çağrısı bugünkü yoldan geçidin yanıtını alır).
+
+**Model emekliliği (duyuru akışı).** Müşteri modeli şu sırayla emekli edilir:
+1. Bu tabloya duyuru satırı, emeklilik tarihinden önce: Tarih = emeklilik tarihi (`models.toml` `retired_on`);
+   Eski = emekli adın kendisi (ör. `hisar-qwen3.8-27b` çalışır); Yeni = `model_retired` 410, yerine geçen ad (ör.
+   `hisar-qwen4-35b-a3b`); Etkilenen uç = `POST /v1/chat/completions` (düz model), geçidin doğrudan uçları
+   (`/v1/completions`, `/v1/embeddings`, `/v1/models`); Geçiş = "eşanlamlı yok; tarihe kadar eski ad çalışır, tarihte
+   410 (ADR-099 ek 1)".
+2. Tarihte `models.toml`'da `state = "retired"`, `replacement`, `retired_on` (docs/15 › Yaşam döngüsü).
+3. Ad geri gelmez ve başka modele verilmez; kullanım geçmişinde kendi adıyla kalır.
 
 ## Bellek (AM5, ADR-084)
 

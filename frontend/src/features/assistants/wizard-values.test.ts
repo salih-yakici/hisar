@@ -1,7 +1,12 @@
+import { act, renderHook } from "@testing-library/react"
+import { useForm } from "react-hook-form"
 import { describe, expect, it } from "vitest"
 
+import { ApiError } from "@/lib/api-error"
+import { applyServerError } from "@/lib/form-errors"
+import type { WizardValues } from "./schemas"
 import type { Template } from "./types"
-import { definitionOf, fromAssistant, fromTemplate } from "./wizard-values"
+import { SERVER_ERROR_FIELDS, SERVER_FIELDS, definitionOf, fromAssistant, fromTemplate } from "./wizard-values"
 
 const template = (definition: Record<string, unknown>) =>
   ({ slug: "ik", definition: { model: "strong", system_prompt: "x", tools: [], ...definition } }) as unknown as Template
@@ -18,8 +23,8 @@ describe("sihirbaz değerleri › arama kipi (RM)", () => {
       collection_ids: [],
       definition: { ...template({ retrieval_mode: "auto", tools: ["search_documents"] }).definition },
     } as never)
-    expect(definitionOf(values).retrieval_mode).toBe("auto")
-    expect(definitionOf({ ...values, tools: ["calculate"] }).retrieval_mode).toBe("always")
+    expect(definitionOf(values, null).retrieval_mode).toBe("auto")
+    expect(definitionOf({ ...values, tools: ["calculate"] }, null).retrieval_mode).toBe("always")
   })
 })
 
@@ -44,7 +49,7 @@ describe("sihirbaz değerleri › görüşme sonucu (GS, ADR-100)", () => {
     } as never)
     expect(values.outcome.fields.map((f) => f.key)).toEqual(["onay", "puan", "an", "tutar"])
     expect(values.outcome.fields[0].choices).toBe("evet\nhayır")
-    expect(definitionOf(values).outcome).toEqual(io)
+    expect(definitionOf(values, null).outcome).toEqual(io)
   })
 
   it("sesli ve şemalı şablon: ses kanalı ve şema forma gelir, tanıma aynen gider (GS 6b)", () => {
@@ -62,18 +67,18 @@ describe("sihirbaz değerleri › görüşme sonucu (GS, ADR-100)", () => {
       ...fromTemplate(template({ voice, outcome: io })),
     }
     expect(values.voice.enabled).toBe(true)
-    expect(definitionOf(values).voice).toMatchObject({
+    expect(definitionOf(values, null).voice).toMatchObject({
       greeting: "Merhaba",
       max_minutes: 5,
       checklist: ["Puan alındı mı?"],
     })
-    expect(definitionOf(values).outcome).toEqual(io)
+    expect(definitionOf(values, null).outcome).toEqual(io)
   })
 
   it("şablondaki şema forma gelir; şemasız asistan tanımına şema gitmez", () => {
     expect(fromTemplate(template({ outcome: io })).outcome?.name).toBe("memnuniyet-anketi")
     const bare = fromAssistant({ name: "Destek", collection_ids: [], definition: template({}).definition } as never)
-    expect(definitionOf(bare).outcome).toBeNull()
+    expect(definitionOf(bare, null).outcome).toBeNull()
   })
 
   it("kapatılan ama alanlı şema korunur; evet/hayır ve tam sayı koşulu doğru türle gider", () => {
@@ -82,14 +87,141 @@ describe("sihirbaz değerleri › görüşme sonucu (GS, ADR-100)", () => {
       collection_ids: [],
       definition: template({ outcome: io }).definition,
     } as never)
-    expect(definitionOf({ ...values, outcome: { ...values.outcome, enabled: false } }).outcome?.enabled).toBe(false)
+    expect(definitionOf({ ...values, outcome: { ...values.outcome, enabled: false } }, null).outcome?.enabled).toBe(
+      false
+    )
     const boolField = { ...values.outcome.fields[0], key: "aranmali", type: "boolean" as const }
     const withBool = { ...values.outcome, fields: [boolField], when_field: "aranmali", when_equals: "false" }
-    expect(definitionOf({ ...values, outcome: withBool }).outcome?.record_when).toEqual({
+    expect(definitionOf({ ...values, outcome: withBool }, null).outcome?.record_when).toEqual({
       field: "aranmali",
       equals: false,
     })
     const withInt = { ...values.outcome, when_field: "puan", when_equals: "7" }
-    expect(definitionOf({ ...values, outcome: withInt }).outcome?.record_when).toEqual({ field: "puan", equals: 7 })
+    expect(definitionOf({ ...values, outcome: withInt }, null).outcome?.record_when).toEqual({
+      field: "puan",
+      equals: 7,
+    })
+  })
+})
+
+describe("sihirbaz değerleri › özetten sonra kalan kısım (BGD)", () => {
+  const assistant = (definition: Record<string, unknown>) =>
+    fromAssistant({ name: "İK", collection_ids: [], definition: template(definition).definition } as never)
+
+  it("şablonda ya da asistanda yoksa null (kurum ayarı), varsa değeri", () => {
+    expect(fromTemplate(template({})).context_keep_pct).toBeNull()
+    expect(fromTemplate(template({ context_keep_pct: 30 })).context_keep_pct).toBe(30)
+    expect(assistant({}).context_keep_pct).toBeNull()
+    expect(assistant({ context_keep_pct: 50 }).context_keep_pct).toBe(50)
+  })
+
+  it("tanıma aynen gider; boş null olarak gider", () => {
+    expect(definitionOf(assistant({ context_keep_pct: 50 }), null).context_keep_pct).toBe(50)
+    expect(definitionOf(assistant({}), null).context_keep_pct).toBeNull()
+  })
+})
+
+describe("sihirbaz değerleri › gelişmiş ayarlar (MAY)", () => {
+  const assistant = (definition: Record<string, unknown>) =>
+    fromAssistant({ name: "İK", collection_ids: [], definition: template(definition).definition } as never)
+  const topK = { name: "top_k" as const, integer: true, low: 1, high: 100, default: 20 }
+  const topP = { name: "top_p" as const, integer: false, low: 0.05, high: 1, default: 0.8, step: 0.05 }
+
+  it("şablon gelişmiş ayar taşımaz; asistanın değeri forma gelir", () => {
+    expect(fromTemplate(template({ sampling: { top_k: 5 } })).sampling).toEqual({})
+    expect(assistant({ sampling: { top_k: 40 } }).sampling).toEqual({ top_k: 40 })
+    expect(assistant({}).sampling).toEqual({})
+  })
+
+  it("boş alan gitmez; hiç değer yoksa tanımda sampling yok (K2)", () => {
+    const values = { ...assistant({}), sampling: { top_k: null, top_p: null } }
+    expect(definitionOf(values, [topK, topP])).not.toHaveProperty("sampling")
+    expect(definitionOf({ ...values, sampling: { top_k: 40, top_p: null } }, [topK, topP]).sampling).toEqual({
+      top_k: 40,
+    })
+  })
+
+  it("modelin şemasında olmayan ya da aralık dışı değer gitmez (model değişince arka uç 422 vermez)", () => {
+    const values = { ...assistant({}), sampling: { top_k: 40, top_p: 0.9, min_p: 0.1 } }
+    expect(definitionOf(values, [topP]).sampling).toEqual({ top_p: 0.9 })
+    expect(definitionOf(values, [])).not.toHaveProperty("sampling")
+    expect(definitionOf({ ...values, sampling: { top_k: 500 } }, [topK])).not.toHaveProperty("sampling")
+  })
+
+  it("şema bilinmezken (liste yüklenmedi) dolu değerler olduğu gibi gider", () => {
+    const values = { ...assistant({}), sampling: { top_k: 40, top_p: null } }
+    expect(definitionOf(values, null).sampling).toEqual({ top_k: 40 })
+  })
+})
+
+describe("sihirbaz değerleri › sunucu alanları (MAY)", () => {
+  it("alanlı 422'de Gelişmiş alanları da forma yazılır (sampling.<ad>)", () => {
+    expect(SERVER_FIELDS).toContain("sampling.top_k")
+    expect(SERVER_FIELDS).toContain("model")
+  })
+})
+
+describe("sihirbaz değerleri › koruma profili (KS)", () => {
+  const base = () => fromAssistant({ name: "İK", collection_ids: [], definition: template({}).definition } as never)
+
+  it("profil yazılmamışsa boş (kurum varsayılanı), anlamsal denetim açık", () => {
+    const v = base()
+    expect(v.guard_profile).toBe("")
+    expect(v.semantic_guard).toBe(true)
+    expect(definitionOf(v, null)).toMatchObject({ guard_profile: null, semantic_guard: true })
+  })
+
+  it("seçilen profil ve kapalı anahtar tanıma gider", () => {
+    expect(definitionOf({ ...base(), guard_profile: "p2", semantic_guard: false }, null)).toMatchObject({
+      guard_profile: "p2",
+      semantic_guard: false,
+    })
+  })
+
+  it("guard_semantic_required ve guard_profile_not_found alana yazılır", () => {
+    const { result } = renderHook(() => useForm<WizardValues>({ defaultValues: base() }))
+    act(() =>
+      applyServerError(
+        result.current,
+        new ApiError(409, "guard_semantic_required", "r"),
+        SERVER_ERROR_FIELDS,
+        SERVER_FIELDS
+      )
+    )
+    expect(result.current.getFieldState("semantic_guard").error?.message).toMatch(/anahtar kapatılamaz/)
+    act(() =>
+      applyServerError(
+        result.current,
+        new ApiError(404, "guard_profile_not_found", "r"),
+        SERVER_ERROR_FIELDS,
+        SERVER_FIELDS
+      )
+    )
+    expect(result.current.getFieldState("guard_profile").error?.message).toMatch(/Koruma profili bulunamadı/)
+  })
+})
+
+describe("sihirbaz değerleri › Koruma kapalı (KYR)", () => {
+  const base = () => fromAssistant({ name: "İK", collection_ids: [], definition: template({}).definition } as never)
+
+  it("yazılmamışsa koruma açık; açık tanım guard_enabled: true taşır", () => {
+    expect(base().guard_enabled).toBe(true)
+    expect(definitionOf(base(), null)).toMatchObject({ guard_enabled: true, guard_profile: null })
+  })
+
+  it("kayıtlı kapalı tanım forma kapalı gelir", () => {
+    const v = fromAssistant({
+      name: "İK",
+      collection_ids: [],
+      definition: template({ guard_enabled: false }).definition,
+    } as never)
+    expect(v.guard_enabled).toBe(false)
+  })
+
+  it("kapalıyken gönderilen gövdede profil yok, guard_enabled: false", () => {
+    expect(definitionOf({ ...base(), guard_enabled: false, guard_profile: "p2" }, null)).toMatchObject({
+      guard_enabled: false,
+      guard_profile: null,
+    })
   })
 })

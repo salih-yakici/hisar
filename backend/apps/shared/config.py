@@ -64,6 +64,11 @@ class PortalSettings(CoreSettings):
     # Arama (rag-service, yalnızca iç ağ). Belirteç rag-service ile ortak sır.
     rag_service_url: str = "http://localhost:8200"
     rag_service_token: str | None = None
+    # Koruma Servisi (KS, iç ağ): portal Dene'si ve durum (ops-api'de koruma modeli kartının durumu); çağıran başına
+    # servis belirteci (portal-api GUARD_TOKEN_PORTAL, ops-api GUARD_TOKEN_OPS). Dene yargıç süresini de bekler.
+    guard_service_url: str = "http://localhost:8500"
+    guard_service_token: str | None = None
+    guard_timeout_s: float = 15.0
     # Asistana sor (1.5): agent-service, kiracının portal sohbet anahtarıyla. Ajan birkaç model turu sürer.
     agent_service_url: str = "http://localhost:8300"
     agent_timeout_s: float = 180.0

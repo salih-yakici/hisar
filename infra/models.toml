@@ -4,16 +4,34 @@
 # dışarıya görünen ad (önek + model anahtarı, ör. "hisar-qwen3.8-27b") buradan gelir; portal, API, LiteLLM ve
 # GPU sunucusundaki vLLM aynı adı kullanır.
 #
-# Değişiklik akışı (ad, önek ya da model):
-#   1. Bu dosyayı düzenle
-#   2. make models          → compose.gpu.models.yml üretilir (sunucuda GPU tarafında make gpu-up)
-#   3. make up-app          → servisler yeni adları okur
-#   4. make models-sync     → LiteLLM modelleri (veritabanında), kurum takımlarının model izinleri ve sistem
-#                             anahtarları güncellenir
-# Müşteri API'de adı kullandığı için ad değişikliği müşterinin kodunu da değiştirir: önceden duyur.
+# Model yaşam döngüsü (ADR-026 eki; adım adım docs/15 › Yaşam döngüsü). Her modelin bloğunda tek satır:
+#   state = "active"   açık: GPU'da çalışır, pay toplamına girer, geçitte kayıtlı, izlenir (yazılmazsa active)
+#   state = "standby"  beklemede (kapalı / pasif / bakımda): blok tam tanımlı, ağırlık diskte, portu ayrılmış; GPU
+#                      servisi üretilmez, pay toplamına girmez, geçitten ve kurum izinlerinden düşer, izlenmez
+#   state = "retired"  emekli: kalıcı kapalı; retired_on (tarih) ve müşteri modelinde replacement (açık, aynı türde
+#                      model anahtarı) zorunlu; adı kullanım geçmişinde kalır. Blok silinmez, anahtarı yeniden
+#                      kullanılmaz
+# Rol, takma ad ve yedek yalnızca açık modeli gösterir; açık payların toplamı GPU_SHARE_MAX'ı (0,92) geçemez.
+# Her durum değişikliği kısa plan + denetmen + TL onaylı commit'le (K1). Sıra:
+#   Ekle:   yeni blok state = "standby" → make models → GPU'da make gpu-fetch m=<anahtar>
+#   Aç:     state = "active" → make models → GPU'da (ayrı imaj / build varsa make gpu-pull) make gpu-up, make gpu-ps
+#           (bellek), make gpu-smoke m=<anahtar> → uygulamada update.sh (LiteLLM, models-sync, gpu-targets)
+#   Kapa:   state = "standby" (bağlı isteğe bağlı rol satırı silinir) → make models → ÖNCE uygulamada update.sh,
+#           SONRA GPU'da make gpu-up (kapatılan servis kaldırılır; ağırlık diskte kalır)
+#   Emekli: docs/03 duyurusu → tarihte state = "retired", replacement, retired_on → Kapa ile aynı sıra
+# Ad ya da önek değişikliği müşterinin kodunu da değiştirir (müşteri API'de adı kullanır): önceden duyur.
 #
 # `customer = true` → kurum anahtarları çağırabilir (takım izni, fiyatlanır). false → yalnızca platform (koruma)
 # kullanır; kurum takımlarına izin verilmez. Yeniden sıralayıcı kurumun aramasında çağrıldığı için kurum modeli (RR).
+#
+# Örnekleme (MAY, ADR-026 eki): sohbet modeli `[<arka uç>.models."<anahtar>".sampling]` alt tablosunda asistanın
+# Gelişmiş bölümünde ayarlanabilen parametreleri bildirir: `ad = { min, max, default, step? }`. Ad kapalı listeden
+# (top_p, top_k, min_p, presence_penalty, frequency_penalty, repetition_penalty), aralık sözleşmedeki sınırın içinde;
+# inference kataloğu açılışta denetler (backend/modules/inference/domain/sampling.py), portal GET /models ile ekrana,
+# studio ve harness asistanın değerini temizlerken okur. Tablo GPU compose'una girmez. Boş bırakılan alan modele
+# gönderilmez, model sunucusu kendi varsayılanını uygular; `default` bu varsayılandır (ekranda "Önerilen"):
+# vLLM'de modelin sabitlenmiş sürümdeki generation_config.json'ı (yoksa model kartı), Ollama'da modelin Modelfile
+# parametreleri (yoksa Ollama'nın varsayılanı). Kaynak her tablonun üstünde yazılır.
 
 prefix = "hisar"
 # Önceki önekler: kullanım geçmişinde (LiteLLM harcama kayıtları) eski adlar güncel ada birleşir. Önek değişince eskisi
@@ -33,19 +51,61 @@ currency = "TRY"                 # TRY | USD | EUR
 image = "vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90"          # Qwen3.6+ için >= 0.19; yükseltme ölçümle
 
 [vllm.roles]
-strong = "qwen3.8-27b"
-medium = "qwen3.8-27b"          # tek GPU: ayrı orta model yok
-judge = "qwen3.8-27b"           # değerlendirme yargıcı (ADR-024)
+strong = "qwen4-35b-a3b"
+medium = "qwen4-35b-a3b"        # tek GPU: ayrı orta model yok
+judge = "qwen4-35b-a3b"         # değerlendirme yargıcı (ADR-024)
 embedding = "bge-m3"
 reranker = "qwen3-reranker-0.6b"
-guard = "qwen3guard-8b"
 stt = "whisper-large-v3-turbo"  # ses (ADR-088): rol yoksa ses uçları kapalı
 tts = "voxcpm2"
+# guard rolü yok: koruma yargıcı (KS, ADR-104) operatörün ops konsolunda seçtiği açık müşteri modeli; qwen3guard-8b beklemede
 
 [vllm.aliases]                  # rolün kendi adı: aynı modele gider, kullanımda ayrı satır (ad = önek-takma ad)
 judge = "judge"                 # hisar-judge: değerlendirme harcaması analitikte ayrı görünür
 
+[vllm.models."qwen4-35b-a3b"]
+kind = "chat"
+customer = true
+price_in = 40.0                 # 1M girdi tokeni (Qwen 3.8 ile aynı başlangıç; konsoldan değişir)
+price_out = 120.0
+hf = "Qwen/Qwen4-35B-A3B-FP8"               # Apache-2.0; revizyon aeea6b31 (MANIFEST.tsv ile denetlenir, Q4)
+# MTP güncellemesi, 2026-12-07; önceki 4d35041f (yalnızca MTP ağırlıkları + model kartı; kod, config, tokenizer aynı)
+dir = "Qwen4-35B-A3B-FP8"                    # /data/models altında
+port = 8008                     # 8001 beklemedeki qwen3.8-27b'de (port açık + beklemede benzersiz, MY)
+gpu_share = 0.71                # ~100 GB: 39,7 GB ağırlık + 20,5 GB n-gram tablosu (GPU'da, TL) + çalışma + önbellek
+context = 1048576               # bağlam (token): vLLM --max-model-len buradan; ajan bağlam bütçesi de (ADR-032).
+                                # Modelin yerel penceresi (config.json max_position_embeddings; uzatma yok). B1M,
+                                # 2026-12-08: KV ~1,99 M token (Q4 açılış logu) → 1M'de ~1,9× tam dizi; kısa isteğin
+                                # eşzamanlılığı değişmez (bloklar istek uzunluğu kadar). Etkin girdi tavanı kurum
+                                # kısıtı request_input_tokens (100.000)
+# Qwen4 tarifi; kanal etiketi (resmî sürümlü etiket yok, TL kararı 2026-12-05): asıl sabitleme içerik özeti (sha256);
+# CUDA 13.2.1, yapı commit'i f247de72 (imaj etiketi; herkese açık vLLM deposunda bulunamadı, 2026-12-05);
+# kabulde resmî sürümlü vLLM etiketine geçilir
+image = "vllm/vllm-openai:qwen4@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286"
+# --trust-remote-code: tokenizer modelin deposunda (security incelemesi, Q4). Önbellek NVFP4 (tarif, H200);
+# --max-num-seqs: karma mimari (Gated DeltaNet) dizi başına durum bloğu ister, Qwen 3.8'deki gibi 256.
+# --engram-config cpu_offload false: n-gram tablosu GPU'da (TL kararı; tarif varsayılanı ana bellek)
+args = ["--trust-remote-code", "--language-model-only", "--enable-prefix-caching", "--max-num-seqs", "256",
+        "--kv-cache-dtype", "nvfp4", "--attention-config.indexer_kv_dtype", "fp8", "--disable-flashinfer-autotune",
+        "--reasoning-parser", "qwen4", "--enable-auto-tool-choice", "--tool-call-parser", "qwen4",
+        "--speculative-config", '{"method": "mtp", "num_speculative_tokens": 3, "index_share_for_mtp_iteration": true}',
+        "--engram-config", '{"cpu_offload": false}',
+        "--default-chat-template-kwargs", '{"enable_thinking": false}']
+
+# Kaynak: huggingface.co/Qwen/Qwen4-35B-A3B-FP8 revizyon aeea6b31 generation_config.json (top_p 0.95, top_k 20;
+# vLLM generation_config "auto" bunu uygular); min_p ve presence_penalty orada yok → model kartı › Best Practices 0.0
+# (vLLM de 0.0 uygular). Kart Qwen 3.8 ile aynı parametreleri önerir; repetition_penalty 1.0 (vLLM'in nötr değeri) 5a
+# gibi açılmadı. Not: kart düşünmesiz kip için top_p 0.80 ve presence_penalty 1.5 önerir; sunucu enable_thinking=false
+# ile çalışır ama boş alanda generation_config uygulandığından "Önerilen" uygulanan değerdir. Sunucuda açılış logundaki
+# "default sampling parameters" satırı bu default'larla karşılaştırılır (Q4 S4; 2026-12-07).
+[vllm.models."qwen4-35b-a3b".sampling]
+top_p = { min = 0.05, max = 1.0, default = 0.95, step = 0.05 }
+top_k = { min = 1, max = 100, default = 20 }
+min_p = { min = 0.0, max = 0.5, default = 0.0, step = 0.01 }
+presence_penalty = { min = 0.0, max = 2.0, default = 0.0, step = 0.1 }
+
 [vllm.models."qwen3.8-27b"]
+state = "standby"               # Q4 denemesi: beklemede (geri açma: active + roller)
 kind = "chat"
 customer = true
 price_in = 40.0                 # 1M girdi tokeni
@@ -60,6 +120,16 @@ context = 65536                 # bağlam (token): vLLM --max-model-len buradan;
 args = ["--language-model-only", "--enable-prefix-caching", "--max-num-seqs", "256",
         "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
         "--default-chat-template-kwargs", '{"enable_thinking": false}']
+
+# Kaynak: huggingface.co/Qwen/Qwen3.8-27B-FP8 generation_config.json (top_p 0.95, top_k 20; vLLM generation_config
+# "auto" bunu uygular); min_p ve presence_penalty orada yok → model kartı › Best Practices 0.0 (vLLM de 0.0 uygular).
+# Not: kart düşünmesiz kip için top_p 0.80 ve presence_penalty 1.5 önerir; sunucu enable_thinking=false ile çalışır
+# ama boş alanda generation_config uygulandığından "Önerilen" uygulanan değerdir (2026-12-07).
+[vllm.models."qwen3.8-27b".sampling]
+top_p = { min = 0.05, max = 1.0, default = 0.95, step = 0.05 }
+top_k = { min = 1, max = 100, default = 20 }
+min_p = { min = 0.0, max = 0.5, default = 0.0, step = 0.01 }
+presence_penalty = { min = 0.0, max = 2.0, default = 0.0, step = 0.1 }
 
 [vllm.models."bge-m3"]
 kind = "embedding"
@@ -93,6 +163,7 @@ rerank_query = "<|im_start|>system\nJudge whether the Document meets the require
 rerank_document = "<Document>: {document}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
 
 [vllm.models."qwen3guard-8b"]
+state = "standby"               # Q4: GPU payı Qwen4'e (ADR-025 eki Q4); geri açma: active + guard rolü
 kind = "chat"
 customer = false
 hf = "Qwen/Qwen3Guard-Gen-8B"                # Apache-2.0; 4B için gpu_share 0.10
@@ -151,6 +222,16 @@ price_in = 40.0                 # 1M girdi tokeni
 price_out = 120.0
 ollama = "qwen2.5:14b"
 context = 16384                 # Ollama num_ctx buradan (ADR-032)
+
+# Kaynak: `ollama show qwen2.5:14b --parameters` boş (Modelfile'da PARAMETER yok) → Ollama varsayılanı
+# (ollama/ollama api/types.go DefaultOptions: top_k 40, top_p 0.9; min_p atanmaz, 0). Yalnızca top_p, top_k, min_p:
+# LiteLLM ollama_chat sağlayıcısı presence_penalty'yi drop_params ile düşürür, frequency_penalty'yi repeat_penalty'ye
+# çevirir (imajda get_optional_params ölçümü, docs/denetim/2026-12-06-may-tasarim.md teslim notu 1); repetition_penalty
+# Ollama'da repeat_penalty adıyla, sözleşmede karşılığı yok. HF generation_config (top_p 0.8, top_k 20) Ollama'da uygulanmaz.
+[ollama.models."qwen2.5-14b".sampling]
+top_p = { min = 0.05, max = 1.0, default = 0.9, step = 0.05 }
+top_k = { min = 1, max = 100, default = 40 }
+min_p = { min = 0.0, max = 0.5, default = 0.0, step = 0.01 }
 
 [ollama.models."bge-m3"]
 kind = "embedding"

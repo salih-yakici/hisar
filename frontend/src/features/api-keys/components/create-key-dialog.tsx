@@ -157,7 +157,7 @@ export function CreateKeyDialog({
 function CreatedView({ created, onDone }: { created: ApiKeyCreated; onDone: () => void }) {
   const { t } = useTranslation()
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <DialogHeader>
         <DialogTitle>{t("“{{name}}” oluşturuldu", { name: created.name })}</DialogTitle>
         <DialogDescription>
@@ -169,6 +169,10 @@ function CreatedView({ created, onDone }: { created: ApiKeyCreated; onDone: () =
         </DialogDescription>
       </DialogHeader>
       {created.key && <CodeBlock code={created.key} label={t("API anahtarı")} />}
+      {/* Anahtar her hizmette çalışır; nereden başlanacağı sayfadaki kılavuzda (AKB, K2: bağlantı yok) */}
+      <p className="text-label">
+        {t("Bu anahtar tüm hizmetlerde çalışır. Nereden başlayacağın bu sayfadaki Başlangıç kılavuzunda.")}
+      </p>
       <DialogFooter>
         <Button onClick={onDone}>{created.key ? t("Kopyaladım, kapat") : t("Tamam")}</Button>
       </DialogFooter>

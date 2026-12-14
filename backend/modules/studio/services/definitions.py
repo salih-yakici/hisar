@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -15,6 +15,7 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from hisar_core.resource_access import Grants, Level
+from modules.inference.contract import SamplingParam
 from modules.platform.contract import normalize_groups
 from modules.studio.contract import (
     Assistant,
@@ -32,7 +33,7 @@ from modules.studio.domain.assistant import clean_description, clean_name, found
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.domain.template_update import apply_template
 from modules.studio.ports import StudioScope, StudioUnit
-from modules.studio.services.checks import check_auto_tools, check_delegates, require_collections
+from modules.studio.services.checks import check_auto_tools, check_delegates, check_guard, require_collections
 from modules.studio.services.skills import available_skills
 
 log = logging.getLogger("hisar.studio")
@@ -41,13 +42,18 @@ log = logging.getLogger("hisar.studio")
 class AssistantDefinitionsService:
     def __init__(self, scope: StudioScope, catalog: dict[str, Template], skills: dict[str, Skill] | None = None,
                  assistant_models: Callable[[UUID], frozenset[str] | None] | None = None,
-                 template_max_tools: int | None = None) -> None:
+                 template_max_tools: int | None = None,
+                 assistant_sampling: Callable[[UUID], Mapping[str, Sequence[SamplingParam]] | None] | None = None
+                 ) -> None:
         """`catalog`: yerleşik (dosya) şablonlar. `assistant_models`: kiracı → seçebileceği roller (inference
-        `available_models`, H18). `template_max_tools`: operatör şablonlarının doğrulandığı platform araç tavanı
-        (dosya şablonlarıyla aynı); verilmezse kurumun sınırı."""
+        `available_models`, H18). `assistant_sampling`: kiracı → rol → modelin örnekleme şeması (MAY); verilmezse
+        yalnızca ad ve geçerli sınır denetlenir. `template_max_tools`: operatör şablonlarının doğrulandığı platform
+        araç tavanı (dosya şablonlarıyla aynı); verilmezse kurumun sınırı."""
         self._scope, self._catalog, self._skills = scope, catalog, skills or {}
         self._roles: Callable[[UUID], frozenset[str] | None] = assistant_models or (lambda tenant_id: None)
         self._max_tools = template_max_tools
+        self._sampling: Callable[[UUID], Mapping[str, Sequence[SamplingParam]] | None] = (
+            assistant_sampling or (lambda tenant_id: None))
 
     async def catalog(self, actor: Principal) -> list[Template]:
         return list((await self.templates(actor)).values())
@@ -143,7 +149,7 @@ class AssistantDefinitionsService:
             await uow.assistants.set_collections(assistant_id, ids)
             await uow.audit.append("assistant.created", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "template": template.slug if template else None,
-                                           "collections": len(ids)})
+                                           "collections": len(ids), "guard_enabled": definition.guard_enabled})
             created = await uow.assistants.get(assistant_id)
         return found(created)
 
@@ -154,7 +160,7 @@ class AssistantDefinitionsService:
         ids = clean_collection_ids(collection_ids)
         async with self._scope(actor.tenant_id) as uow:
             current = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)
-            definition = await self._validated(uow, actor, definition)
+            definition = await self._validated(uow, actor, definition, current.definition)
             await check_auto_tools(uow, definition)
             await check_delegates(uow, definition, current.slug)
             await require_collections(uow, ids)
@@ -163,7 +169,8 @@ class AssistantDefinitionsService:
             await uow.audit.append("assistant.updated", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "prompt_changed":
                                            definition.system_prompt != current.definition.system_prompt,
-                                           "tools": list(definition.tools), "collections": len(ids)})
+                                           "tools": list(definition.tools), "collections": len(ids),
+                                           "guard_enabled": definition.guard_enabled})     # KYR "Koruma kapalı"
             updated = await uow.assistants.get(assistant_id)
         return found(updated)
 
@@ -182,7 +189,7 @@ class AssistantDefinitionsService:
             update = self._update_of(assistant, await self._templates(uow))
             if update.to_version != version:
                 raise AppError("template_update_stale", 409, "Şablonun daha yeni sürümü var; farkı yeniden aç")
-            definition = await self._validated(uow, actor, update.proposed)
+            definition = await self._validated(uow, actor, update.proposed, assistant.definition)
             await check_auto_tools(uow, definition)
             await check_delegates(uow, definition, assistant.slug)
             await uow.assistants.apply_template(assistant_id, version, definition)
@@ -211,14 +218,17 @@ class AssistantDefinitionsService:
         return TemplateUpdate(template.slug, template.name, assistant.template_version, version, assistant.definition,
                               apply_template(assistant.definition, template.definition, frozenset(self._skills)))
 
-    async def _validated(self, uow: StudioUnit, actor: Principal, definition: Definition) -> Definition:
+    async def _validated(self, uow: StudioUnit, actor: Principal, definition: Definition,
+                         previous: Definition | None = None) -> Definition:
+        await check_guard(uow, actor.tenant_id, definition, previous)
         limits = await uow.effective_limits()
         return definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
                                     frozenset(await available_skills(uow, self._skills)),
                                     await uow.mcp.approved_slugs(),
                                     limits[Limit.MCP_PER_ASSISTANT], self._roles(actor.tenant_id),
                                     max_prompt=limits[Limit.ASSISTANT_PROMPT_MAX_CHARS],
-                                    max_skills=limits[Limit.SKILLS_PER_ASSISTANT])
+                                    max_skills=limits[Limit.SKILLS_PER_ASSISTANT],
+                                    sampling_params=self._sampling(actor.tenant_id))
 
 
 def _listed(actor: Principal, a: Assistant) -> bool:

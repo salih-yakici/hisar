@@ -3,12 +3,14 @@
 portal şemalarıyla aynı."""
 from datetime import datetime
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 import yaml
-from pydantic import Field
+from pydantic import Field, StrictFloat, StrictInt
 
 from apps.shared.api.schemas import OutModel
-from modules.studio.contract import DEFAULT_RETRIEVAL_MODE, FieldType, RetrievalMode, Template
+from modules.inference.contract import SamplingName
+from modules.studio.contract import CONTEXT_KEEP_PCT_RANGE, DEFAULT_RETRIEVAL_MODE, FieldType, RetrievalMode, Template
 from modules.studio.domain.template_export import TemplateExport
 from modules.voice.contract import DEFAULT_VOICE
 
@@ -40,6 +42,19 @@ class DefinitionIO(OutModel):
     voice: "VoiceChannelIO | None" = None                         # ses kanalı (SES S6); yoksa kapalı
     retrieval_mode: RetrievalMode = DEFAULT_RETRIEVAL_MODE        # doküman araması kipi (RM)
     outcome: "OutcomeIO | None" = None                            # görüşme sonucu şeması (ADR-100); yoksa kapalı
+    # Özetten sonra aynen kalan kısım, özet eşiğinin yüzdesi (BGD); boş → kurumun ayarı (context_summary_keep_pct)
+    context_keep_pct: int | None = Field(default=None, ge=CONTEXT_KEEP_PCT_RANGE[0], le=CONTEXT_KEEP_PCT_RANGE[1])
+    # Gelişmiş model ayarları (MAY): ad → değer; adlar ve aralık rolün modelinin şemasından (GET /models `sampling`),
+    # boş alan gönderilmez (model kendi önerisiyle çalışır); bilinmeyen ad, bool ve dize burada 422, modelin şeması ve
+    # aralığı studio'da (422 `sampling.<ad>`)
+    sampling: dict[SamplingName, StrictFloat | StrictInt] | None = None
+    # Koruma (KS): profil kimliği (boş → kurum varsayılanı) ve anlamsal denetim (boş → açık; K1). Kurumun profili
+    # yoksa 404 `guard_profile_not_found`; taban anlamsal kategori zorluyorken `false` 409 `guard_semantic_required`
+    guard_profile: UUID | None = None
+    semantic_guard: bool | None = None
+    # "Koruma kapalı" (KYR; boş → açık): `false` → bu asistanda profil kuralları uygulanmaz, kurum tabanı yine
+    # uygulanır; profil seçiliyken 422 `validation_error`. Yetki asistanınki (`studio.assistants.manage`)
+    guard_enabled: bool | None = None
 
 
 class VoiceChannelIO(OutModel):

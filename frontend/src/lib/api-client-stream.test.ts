@@ -44,4 +44,17 @@ describe("apiStream", () => {
     )
     await expect(apiStream("/x", {}, () => {})).rejects.toBeInstanceOf(ApiError)
   })
+
+  it("akış ortası error olayının iletisi ve ayrıntısı taşınır (KYR kurum metni)", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      sseResponse([
+        'data: {"type":"error","code":"content_blocked","message":"Yardımcı olamıyorum.","details":[{"field":"message","issue":"tenant"}]}\n\n',
+      ])
+    )
+    await expect(apiStream("/x", {}, () => {})).rejects.toMatchObject({
+      code: "content_blocked",
+      serverMessage: "Yardımcı olamıyorum.",
+      details: [{ field: "message", issue: "tenant" }],
+    })
+  })
 })

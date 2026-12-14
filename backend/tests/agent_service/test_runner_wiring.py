@@ -38,3 +38,14 @@ def test_chat_and_worker_share_one_wiring_with_model_context():
 def test_runner_refuses_missing_model_context():
     with pytest.raises(TypeError, match="model_context"):
         AgentRunner(object(), object(), object(), object(), object(), object())
+
+
+def test_runner_cleans_assistant_sampling_with_catalog_schema():
+    """MAY: rol → modelin örnekleme şeması kataloğun `available_models` listesinden (studio'nun kayıtta denetlediği);
+    asistana kapalı rolde boş."""
+    state, _ = _state()
+    s = get_agent_settings()
+    schema = build_runner(state)._engine._graph._model_sampling
+    expected = {m.role: m.sampling for m in catalog(s.models_file, s.model_backend).available_models(None)}
+    assert {role: schema(role) for role in expected} == expected
+    assert schema("embedding") == () and schema("yok") == ()

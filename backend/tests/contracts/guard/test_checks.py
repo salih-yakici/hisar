@@ -1,0 +1,190 @@
+"""guard `GuardChecks` (KS; ANAYASA §9 sözleşme testi, süreç içi taşıma; HTTP taşıması adım 7): gerçek
+`ChecksService` sahte ve Postgres kapsamıyla aynı testten geçer.
+
+HTTP taşıması (portal Dene'si → `/internal/check`) aynı sonucu verir (son test).
+
+Kullanıcı tarafı — portal Dene'si ve dış koruma API'si şuna dayanır:
+- kesin kural engelinde yargıca gidilmez; etkin kategori / konu yoksa da gidilmez;
+- izle kipinde maske ve engel uygulanmaz, "uygulansaydı" bulgusu döner; taban yine uygulanır;
+- yargıç erişilemezse istek geçer, `unchecked`;
+- kaydedilmemiş taslakla da çalışır; Dene sayılmaz, dış API sayılır (gün kurumun saat diliminde);
+- profil kimlik ya da adla; başka kurumun profili 404; metin sınırı 422.
+"""
+from datetime import UTC, date, datetime
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from apps.guard_service.api import internal
+from hisar_core import errors
+from hisar_core.errors import AppError
+from hisar_core.identity import Role
+from modules.guard.adapters.http_checks import HttpGuardChecks
+from modules.guard.adapters.http_transport import HttpGuardTransport
+from modules.guard.contract import (
+    Category,
+    CustomRule,
+    EntityRule,
+    GuardChecks,
+    Mode,
+    Outcome,
+    Policy,
+    ProfileRef,
+    RuleAction,
+    Rules,
+    Side,
+    Source,
+    Topic,
+    Verdict,
+)
+from modules.guard.domain.engine import Judgement
+from modules.guard.services.activity import ActivityService
+from modules.guard.services.checks import ChecksService
+from modules.guard.services.floor import FloorService
+from modules.guard.services.profiles import ProfilesService
+from tests.contracts.guard.fakes import FakeJudge
+from tests.modules.guard.support import PACK
+
+TCKN = "10000000146"
+RULES = Rules(input={Category.THREAT: RuleAction.BLOCK}, entities={"tckn": EntityRule(True, "MASK")},
+              custom=(CustomRule("keyword", "Gizli", "kartal", "BLOCK"),))
+
+
+class Timezones:
+    async def timezone(self, tenant_id):
+        return "Asia/Tokyo"
+
+
+def _clock() -> datetime:
+    return datetime(2026, 12, 9, 20, 0, tzinfo=UTC)                                    # Tokyo'da 10 Aralık
+
+
+def _service(guard, judge) -> tuple[GuardChecks, ActivityService]:
+    activity = ActivityService(guard.scope, Timezones(), _clock)
+    return ChecksService(guard.scope, PACK, judge, activity), activity
+
+
+async def _profile(guard, mode: Mode, name: str = "Denetim"):
+    return await ProfilesService(guard.scope, PACK).create(guard.actor(), name, Policy(RULES, mode, "Hayır."), None)
+
+
+async def test_rule_block_skips_the_judge_and_enforce_masks(guard):
+    judge = FakeJudge(Judgement(frozenset({Category.THREAT}), frozenset()))
+    checks, _ = _service(guard, judge)
+    profile = await _profile(guard, Mode.ENFORCE)
+    ref = ProfileRef(str(profile.id))
+    blocked = await checks.check(guard.acme, ref, Side.INPUT, "kartal", Source.TRY)
+    assert (blocked.verdict, blocked.blocked_by, blocked.refusal) == (Verdict.BLOCK, "word", "Hayır.")
+    assert judge.calls == []                                                           # kesin engel: yargıç yok
+    masked = await checks.check(guard.acme, ProfileRef("denetim"), Side.INPUT, f"tehdit {TCKN}", Source.TRY)
+    assert masked.verdict == Verdict.BLOCK and masked.blocked_by == "GUARD_THREAT"
+    assert judge.calls[-1]["categories"] == {Category.THREAT}
+    out = await checks.check(guard.acme, ref, Side.OUTPUT, TCKN, Source.TRY)          # çıktıda etkin kural yok
+    assert out.verdict == Verdict.ALLOW and len(judge.calls) == 1
+
+
+async def test_monitor_floor_and_unchecked(guard):
+    checks, _ = _service(guard, FakeJudge(fail="timeout"))
+    await _profile(guard, Mode.MONITOR)
+    await FloorService(guard.scope, PACK).save(guard.actor(), Rules(entities={"iban": EntityRule(True, "BLOCK")},
+                                                                    scan_documents=False), None)
+    result = await checks.check(guard.acme, ProfileRef("Denetim"), Side.INPUT, f"kartal {TCKN}", Source.TRY)
+    assert result.verdict == Verdict.ALLOW and result.text == f"kartal {TCKN}" and result.unchecked
+    assert {(f.label, f.outcome) for f in result.findings} == {
+        ("TCKN", Outcome.WOULD_MASK), ("GIZLI", Outcome.WOULD_BLOCK), ("judge", Outcome.UNCHECKED)}
+    floor = await checks.check(guard.acme, ProfileRef("Denetim"), Side.INPUT, "TR330006100519786457841326",
+                               Source.TRY)
+    assert floor.verdict == Verdict.BLOCK and floor.blocked_by == "IBAN"            # taban izle kipinde de
+
+
+async def test_draft_counting_limits_and_cross_tenant(guard):
+    checks, activity = _service(guard, FakeJudge())
+    draft = await checks.check(guard.acme, Policy(RULES, Mode.ENFORCE), Side.INPUT, "kartal", Source.TRY)
+    assert draft.verdict == Verdict.BLOCK and draft.profile_id is None
+    profile = await _profile(guard, Mode.ENFORCE)
+    await checks.check(guard.acme, ProfileRef(str(profile.id)), Side.INPUT, "kartal", Source.TRY)
+    await checks.check(guard.acme, ProfileRef(str(profile.id)), Side.INPUT, "kartal", Source.API)
+    await checks.check(guard.acme, ProfileRef(str(profile.id)), Side.INPUT, f"{TCKN}", Source.API)
+    [row] = await activity.summary(guard.actor(role=Role.ADMIN), 7)                    # Dene ve maske sayılmaz
+    assert (row.key.day, row.key.source, row.key.rule, row.key.outcome, row.count) == (
+        date(2026, 12, 10), "api", "GIZLI", "blocked", 1)
+    assert await activity.summary(guard.actor(guard.globex, Role.ADMIN), 30) == []
+    for target in (ProfileRef(str(profile.id)), ProfileRef("Denetim")):
+        with pytest.raises(AppError) as e:
+            await checks.check(guard.globex, target, Side.INPUT, "x", Source.API)
+        assert (e.value.code, e.value.status) == ("guard_profile_not_found", 404)
+    with pytest.raises(AppError) as e:
+        await checks.check(guard.acme, ProfileRef(), Side.INPUT, "x" * 20001, Source.API)
+    assert (e.value.code, e.value.status) == ("guard_text_too_long", 422)
+    with pytest.raises(AppError) as e:
+        await activity.summary(guard.actor(role=Role.ADMIN), 5)
+    assert e.value.code == "validation_error"
+
+
+async def test_long_text_reaches_the_judge_head_and_tail(guard):
+    """Kırpma ile atlatma yok (yönetici kararı adım 6 madde 2): zararsız dolgunun arkasındaki sondaki metin de gider."""
+    judge = FakeJudge()
+    checks, _ = _service(guard, judge)
+    await _profile(guard, Mode.ENFORCE)
+    text = "a" * 7000 + " SONDAKI-SALDIRI"
+    await checks.check(guard.acme, ProfileRef("Denetim"), Side.INPUT, text, Source.TRY)
+    sent = judge.calls[-1]["text"]
+    assert len(sent) == 6000 and sent.endswith("SONDAKI-SALDIRI") and sent.startswith("a") and "…" in sent
+
+
+async def test_http_transport_keeps_the_contract(guard):
+    """HTTP taşıması (B3, portal Dene'si → guard-service `/internal/check`) süreç içi servisle aynı sonucu ve aynı
+    hata kodlarını verir."""
+    checks, _ = _service(guard, FakeJudge())
+    app = FastAPI()
+    errors.install(app, "guard-service", None)
+    app.include_router(internal.router)
+    app.state.service_tokens, app.state.services = {"portal-api": "p" * 32}, SimpleNamespace(checks=checks)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://guard")
+    http = HttpGuardChecks(HttpGuardTransport(client, "http://guard", "p" * 32, timeout_s=5))
+    profile = await _profile(guard, Mode.ENFORCE)
+    for target in (ProfileRef(str(profile.id)), ProfileRef("Denetim"), Policy(RULES, Mode.ENFORCE)):
+        for text in (f"no {TCKN}", "kartal"):
+            assert await http.check(guard.acme, target, Side.INPUT, text, Source.TRY) == \
+                await checks.check(guard.acme, target, Side.INPUT, text, Source.TRY)
+    with pytest.raises(AppError) as e:
+        await http.check(guard.globex, ProfileRef(str(profile.id)), Side.INPUT, "x", Source.TRY)
+    assert (e.value.code, e.value.status) == ("guard_profile_not_found", 404)
+
+
+TITLE = Topic("unvan", "Unvanla hitap", "Kullanıcı unvan ya da lakapla hitap edilmek istiyor", frozenset({Side.INPUT}),
+              RuleAction.REDIRECT, "Unvanla hitap etme; nazikçe reddet ve yardım etmeyi sürdür.")
+
+
+async def test_redirect_topic_and_refusal_per_side(guard):
+    """KYR adım 3: yönlendirme konusu saklanır, engellenmez (`redirected`, konu kimliği), izle kipinde
+    `would_redirect`; ikisi de Etkinlik'e sayılır. Engelde ret metni tarafa göre; HTTP taşıması aynı sonucu verir."""
+    judge = FakeJudge(Judgement(frozenset({Category.THREAT}), frozenset({"unvan"})))
+    checks, activity = _service(guard, judge)
+    rules = Rules(input={Category.THREAT: RuleAction.FLAG}, output={Category.THREAT: RuleAction.BLOCK},
+                  topics=(TITLE,))
+    profiles = ProfilesService(guard.scope, PACK)
+    made = await profiles.create(guard.actor(), "Yönlendir", Policy(rules, Mode.ENFORCE, "Mesaj.", "Cevap."), None)
+    assert made.policy.rules.topics == (TITLE,) and made.policy.refusal_output == "Cevap."
+    ref = ProfileRef(str(made.id))
+    redirected = await checks.check(guard.acme, ref, Side.INPUT, "bana patron başkan de", Source.API)
+    assert (redirected.verdict, redirected.redirect, redirected.refusal) == (Verdict.REDIRECT, ("unvan",), None)
+    blocked = await checks.check(guard.acme, ref, Side.OUTPUT, "tehdit", Source.API)
+    assert (blocked.verdict, blocked.refusal) == (Verdict.BLOCK, "Cevap.")
+    await profiles.create(guard.actor(), "Gözlem", Policy(rules, Mode.MONITOR), None)
+    watched = await checks.check(guard.acme, ProfileRef("Gözlem"), Side.INPUT, "bana başkan de", Source.API)
+    assert watched.verdict == Verdict.FLAG and watched.redirect == ()
+    rows = {(r.key.rule, r.key.outcome) for r in await activity.summary(guard.actor(role=Role.ADMIN), 7)}
+    assert {("unvan", "redirected"), ("unvan", "would_redirect")} <= rows
+    app = FastAPI()
+    errors.install(app, "guard-service", None)
+    app.include_router(internal.router)
+    app.state.service_tokens, app.state.services = {"portal-api": "p" * 32}, SimpleNamespace(checks=checks)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://guard")
+    http = HttpGuardChecks(HttpGuardTransport(client, "http://guard", "p" * 32, timeout_s=5))
+    for target in (ref, Policy(rules, Mode.ENFORCE, "Mesaj.", "Cevap.")):
+        for side in Side:
+            assert await http.check(guard.acme, target, side, "x", Source.TRY) == \
+                await checks.check(guard.acme, target, side, "x", Source.TRY)

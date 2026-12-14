@@ -30,14 +30,6 @@ export type BatchTranscript = S["BatchTranscriptOut"]
 export type VoiceStatus = S["VoiceStatus"]
 export type VoiceAction = "approve" | "suspend" | "resume" | "revoke"
 
-/** Stüdyonun seslendirme ayarları (genel API'deki /v1/audio/speech gövdesiyle aynı alanlar). */
-export interface SpeechSettings {
-  input: string
-  voice: string
-  speed: number
-  normalize: boolean
-}
-
 /** Yazıya dökme sonucu (verbose_json; Whisper / vLLM segment zamanlı, kelime zamanı yok). */
 export interface TranscriptSegment {
   id: number

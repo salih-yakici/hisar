@@ -7,7 +7,7 @@ from hisar_core.config import INFRA_DIR
 
 COMPOSE = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf-8"))
 SERVICES = COMPOSE["services"]
-API_SERVICES = ["portal-api", "agent-service", "rag-service"]
+API_SERVICES = ["portal-api", "agent-service", "rag-service", "guard-service"]
 
 
 @pytest.mark.parametrize("name", API_SERVICES)
@@ -16,12 +16,18 @@ def test_api_docs_closed_in_containers(name):
     assert SERVICES[name]["environment"]["EXPOSE_API_DOCS"] == "false"
 
 
+def test_litellm_generates_256_bit_keys():
+    """AKS: geçidin ürettiği ve döndürdüğü sanal anahtar 32 bayt (256 bit) rastgelelik; LiteLLM varsayılanı 16."""
+    assert SERVICES["litellm"]["environment"]["LENGTH_OF_LITELLM_GENERATED_KEY"] == "32"
+
+
 HARDENED = [
     "traefik",
     "portal",
     "portal-api",
     "agent-service",
     "rag-service",
+    "guard-service",
     "ingest-worker",
     "voice-service",
     "watermark",
@@ -387,3 +393,13 @@ def test_langsmith_tracing_is_off_in_backend_services(name):
     """DZ4 adım 11 (S9): LangChain bulut izlemesi tek yerde (`x-backend-env`) ve backend imajlı her serviste kapalı."""
     env = SERVICES[name]["environment"]
     assert env["LANGSMITH_TRACING"] == "false" and env["LANGCHAIN_TRACING_V2"] == "false"
+
+
+def test_gpu_compose_mounts_only_the_model_folder():
+    """GD TN2: üretilen GPU dosyasının bütünü (araçlar dahil) yalnızca model klasörünü bağlar — vllm-* salt okunur,
+    model-tools yazar, öteki servislerde bağlama yok; kök ya da başka host yolu konteynere girmez."""
+    assert "model-tools" in GPU_MODELS and any(n.startswith("vllm-") for n in GPU_MODELS)
+    for name, svc in GPU_MODELS.items():
+        want = ["/data/models:/models:ro"] if name.startswith("vllm-") else None
+        want = ["/data/models:/models"] if name == "model-tools" else want
+        assert svc.get("volumes") == want, f"{name}: {svc.get('volumes')}"

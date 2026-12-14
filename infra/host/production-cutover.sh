@@ -54,6 +54,7 @@ make up-obs
 adim "Keycloak adresleri, SMTP; LiteLLM modelleri"
 make kc-portal
 make kc-smtp
+make litellm-settings      # AKS: elle anahtar değeri kapalı
 make models-sync
 
 adim "Sunucu güvenlik duvarı (Docker portları)"

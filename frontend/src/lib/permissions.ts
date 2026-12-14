@@ -13,6 +13,7 @@ type PermissionCatalog = readonly [
   "platform.approvals.review",
   "platform.guardrails.view",
   "platform.guardrails.manage",
+  "platform.guardrails.floor",
   "platform.catalog.view",
   "platform.sso.view",
   "platform.sso.manage",

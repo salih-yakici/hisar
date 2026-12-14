@@ -1,12 +1,59 @@
 /** Sihirbaz değerleri: boş / şablondan / asistandan form değerleri ve tanıma çevirme (saf). */
-import { OUTCOME_FIELD_NEW, OUTCOME_OFF, outcomeChoices, outcomeNumber } from "@/features/assistants/schemas"
+import { outcomeChoices, outcomeNumber } from "@/features/assistants/schemas"
 import type { OutcomeFieldValues, OutcomeValues } from "@/features/assistants/schemas"
-import { VOICE_OFF, checklistItems, wizardSchema } from "@/features/assistants/schemas"
+import { checklistItems, wizardSchema } from "@/features/assistants/schemas"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
-import { DEFAULT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
+import { DEFAULT_RETRIEVAL_MODE, NEW_ASSISTANT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
+import { samplingNameValues } from "@/lib/api-types.gen"
+import { DEFAULT_VOICE } from "@/lib/voice"
+import { cleanSampling, filledSampling, type SamplingParam } from "@/lib/models/sampling"
 
 export const FIELD_NAMES = wizardSchema.keyof().options
+/** Sunucunun alanlı 422'si (`applyServerError`): üst alanlar ve Gelişmiş alanları (`sampling.<ad>`, MAY). */
+export const SERVER_FIELDS = [...FIELD_NAMES, ...samplingNameValues.map((n) => `sampling.${n}` as const)]
+/** Alana yazılan sunucu hata kodları (kod → alan). */
+export const SERVER_ERROR_FIELDS = {
+  tool_limit_reached: "tools",
+  assistant_limit_reached: "name",
+  guard_profile_not_found: "guard_profile", // KS: başka kurumun ya da silinmiş profil
+  guard_semantic_required: "semantic_guard", // KS K1: taban anlamsal denetim istiyor
+} as const
+
+/** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */
+export const VOICE_OFF: WizardValues["voice"] = {
+  enabled: false,
+  voice: DEFAULT_VOICE,
+  greeting: "",
+  interruptions: true,
+  silence_s: 20,
+  max_minutes: 10,
+  handoff: "",
+  filler: true,
+  filler_after_s: 2,
+  silence_check: true,
+  checklist: "",
+}
+
+/** Sonuç şeması yokken formun başlangıç değeri (tanıma gitmez). */
+export const OUTCOME_OFF: OutcomeValues = { enabled: false, name: "", fields: [], when_field: "", when_equals: "" }
+
+/** Yeni alan satırı (tür: metin). */
+export const OUTCOME_FIELD_NEW: OutcomeFieldValues = {
+  key: "",
+  type: "text",
+  description: "",
+  min: "",
+  max: "",
+  choices: "",
+  max_length: "",
+  min_days: "",
+  max_days: "",
+  hours_start: "",
+  hours_end: "",
+  currency: "TRY",
+}
+
 /** Boş asistan (şablonsuz): araçsız, genel bir talimatla başlar; hepsi sonraki adımlarda değişir. */
 export const BLANK: Partial<WizardValues> = {
   template_slug: "",
@@ -16,10 +63,18 @@ export const BLANK: Partial<WizardValues> = {
   model: "strong",
   temperature: 0.2,
   max_tool_calls: 8,
+  context_keep_pct: null,
   output_format: "markdown",
+  sampling: {},
   system_prompt:
     "Sen kurumun asistanısın. Sorulara kısa, doğru ve Türkçe cevap ver. Bilmediğin ya da araçlardan gelmeyen bilgiyi uydurma.",
 }
+/** Sayı kutusunun metni → form değeri: boş = null (kurum ayarı), değilse sayı (aralığı şema denetler). */
+export const optionalNumber = (raw: unknown): number | null => {
+  const text = String(raw ?? "").trim()
+  return text === "" ? null : Number(text)
+}
+
 type OutcomeIO = NonNullable<Definition["outcome"]>
 type OutcomeFieldIO = NonNullable<OutcomeIO["fields"]>[number]
 
@@ -142,11 +197,54 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     model: d.model,
     temperature: d.temperature ?? 0.2,
     max_tool_calls: d.max_tool_calls ?? 8,
+    context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
     retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
     voice: voiceValues(d.voice), // memnuniyet şablonu gibi sesli şablonlar (GS 6b)
     outcome: outcomeValues(d.outcome),
+    sampling: {}, // şablon gelişmiş ayar taşımaz (MAY)
     system_prompt: d.system_prompt,
+  }
+}
+/** Yeni asistanın form değerleri: boş taban, şablon seçildiyse adı ve şablonun tanımı (sihirbazdan taşındı, SAS). */
+export function newAssistantValues(template?: Template): WizardValues {
+  return {
+    template_slug: "",
+    name: template?.name ?? "",
+    description: "",
+    collection_ids: [],
+    tools: [],
+    skills: [],
+    mcp: [],
+    mcp_write: false,
+    code_exec: false,
+    code_network: false,
+    planning: false,
+    subtasks: false,
+    user_memory: false,
+    assistant_memory: false,
+    plan_approval: false,
+    task_memory: false,
+    browser: false,
+    browser_read_only: false,
+    retrieval_mode: NEW_ASSISTANT_RETRIEVAL_MODE,
+    voice: VOICE_OFF,
+    outcome: OUTCOME_OFF,
+    api_write: "off",
+    api_auto_tools: [],
+    delegates: [],
+    stream: true,
+    model: "strong",
+    temperature: 0.2,
+    max_tool_calls: 8,
+    context_keep_pct: null,
+    output_format: "markdown",
+    sampling: {}, // yeni asistanda gelişmiş ayar yok: model kendi önerisiyle (MAY)
+    system_prompt: "",
+    guard_profile: "", // kurum varsayılanı (KS)
+    semantic_guard: true,
+    guard_enabled: true, // koruma açık (KYR)
+    ...(template ? fromTemplate(template) : BLANK),
   }
 }
 export function fromAssistant(a: Assistant): WizardValues {
@@ -180,13 +278,22 @@ export function fromAssistant(a: Assistant): WizardValues {
     model: d.model,
     temperature: d.temperature ?? 0.2,
     max_tool_calls: d.max_tool_calls ?? 8,
+    context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
+    sampling: d.sampling ?? {},
     system_prompt: d.system_prompt,
+    guard_profile: d.guard_profile ?? "",
+    semantic_guard: d.semantic_guard ?? true, // yazılmamış = açık (K1)
+    guard_enabled: d.guard_enabled ?? true, // yazılmamış = açık (KYR)
   }
 }
-export function definitionOf(v: WizardValues): Definition {
+/** Form → tanım. `sampling`: seçili modelin şeması (`samplingParamsFor`); yalnızca geçerli değerler gider, boş alan
+ * gitmez (K2). Şema bilinmiyorsa (`null`, liste yüklenmedi) dolu değerler olduğu gibi gider, arka uç denetler. */
+export function definitionOf(v: WizardValues, sampling: readonly SamplingParam[] | null): Definition {
+  const values = sampling ? cleanSampling(v.sampling, sampling) : filledSampling(v.sampling)
   return {
     max_tool_calls: v.max_tool_calls,
+    context_keep_pct: v.context_keep_pct,
     model: v.model,
     system_prompt: v.system_prompt.trim(),
     tools: v.tools,
@@ -226,5 +333,10 @@ export function definitionOf(v: WizardValues): Definition {
     stream: v.stream,
     temperature: v.temperature,
     output_format: v.output_format,
+    // "Koruma kapalı" (KYR): profil gitmez (sunucu kapalıyken profili reddeder)
+    guard_profile: (v.guard_enabled && v.guard_profile) || null,
+    semantic_guard: v.semantic_guard,
+    guard_enabled: v.guard_enabled,
+    ...(Object.keys(values).length > 0 && { sampling: values }),
   }
 }

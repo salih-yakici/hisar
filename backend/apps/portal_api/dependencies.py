@@ -42,7 +42,6 @@ from modules.marketplace.contract import Marketplace
 from modules.marketplace.services.catalog import MarketplaceService
 from modules.platform.adapters.call_keys import CallKeysAdapter
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
-from modules.platform.adapters.litellm_guardrails import LiteLLMGuardrails
 from modules.platform.adapters.litellm_usage import LiteLLMUsage
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_limits import PgTenantLimits
@@ -53,7 +52,6 @@ from modules.platform.contract import CallKeys
 from modules.platform.ports import (
     ApiKeyGateway,
     ChatKeyStore,
-    GuardrailGateway,
     HostResolver,
     RateLimiter,
     SessionStore,
@@ -234,11 +232,6 @@ def get_mcp_oauth_flows(request: Request) -> OAuthFlows:
 def get_oauth_secret_box() -> Crypto | None:
     """OAuth istemci sırrı aynı anahtarla (`api-secrets`) şifrelenir; yoksa kullanıcı / karma kip kapalı."""
     return make_crypto("api-secrets", get_portal_settings().api_secrets_key)
-
-
-def get_guardrail_gateway(request: Request) -> GuardrailGateway:
-    s = get_portal_settings()
-    return LiteLLMGuardrails(request.app.state.http, **s.litellm_admin_kwargs())
 
 
 def get_usage_source(request: Request) -> UsageSource:

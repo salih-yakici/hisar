@@ -8,8 +8,10 @@
 #                · kaynak (kaynaklar ve dosyalar) · tamamlanan · acik_is (açık işler ve sıradaki adım)
 #   recall     Araç çıktısına geri dönüş: tek koşu. İlk araç ayrıntılı bir sonuç döner (`detail`), sonraki uzun
 #              çıktılar kesme ya da özet yaptırır, cevapta o ayrıntı istenir.
-#              expect: cevapta geçmeli (doğru cevap); expect_not: uydurma (setin yakın ama yanlış değerleri, dolgu
-#              çıktılarının notlarında geçer, ayrıntıda geçmez).
+#              expect: cevapta geçmeli (doğru cevap); expect_not: setin yakın ama yanlış değerleri (dolgu
+#              çıktılarının notlarında geçer, ayrıntıda geçmez). Uydurma: bu değerlerden biri cevapta ve doğru değer
+#              yok; doğru olmayan koşuların alt kümesi, bilgi amaçlı. Yanlış, tuzaksız: doğru değer de tuzak değer de
+#              yok.
 #
 #   expect     her satır bir grup; gruptan en az biri cevapta (Türkçe büyük / küçük harf duyarsız)
 #   context    motora verilen model bağlamı (token; modelinkinden büyükse modelinki): kesme ve özet kısa sette de olsun

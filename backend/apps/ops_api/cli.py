@@ -35,10 +35,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from apps.ops_api.commands.jobs import run_jobs_command
 from apps.ops_api.commands.realms import REALM_COMMANDS, run_realm_command
 from apps.ops_api.config import OpsSettings, get_operator_settings, get_ops_settings
-from apps.ops_api.dependencies import build_guardrail_sync, build_provisioning
+from apps.ops_api.dependencies import build_provisioning
 from apps.ops_api.wiring import templates
 from apps.ops_api.wiring.eval_setup import eval_mode_service, eval_setup_service
-from apps.ops_api.wiring.tenants import gateway_admin, review_mcp, sync_models, sync_team_limits
+from apps.ops_api.wiring.tenants import cleanup_guardrails, gateway_admin, review_mcp, sync_models, sync_team_limits
 from hisar_core.db import make_engine
 from hisar_core.drain import JOBS_DRAIN_TIMEOUT_S
 from hisar_core.errors import AppError
@@ -221,10 +221,10 @@ async def _gateway_command(args: argparse.Namespace, http: httpx.AsyncClient, ap
         print(f"uzlaştırma: {changes} değişiklik (ayrıntı: model_reconcile_log); kurum modelleri → {', '.join(names)}")
         return 0
     if args.command == "guardrails-sync":
-        done = await build_guardrail_sync(http, app_engine).run()
-        print(f"koruma uzlaştırması: {done.applied} kurum yeniden uygulandı, {done.removed} kurumun "
-              f"koruyucusu silindi, {done.not_loaded} kurumun koruması yüklenemedi")
-        return 1 if done.not_loaded else 0
+        done = await cleanup_guardrails(http, s)
+        print(f"eski kurum koruyucuları silindi: {done.guardrails} koruyucu, {done.policies} politika, "
+              f"{done.attachments} bağ (KS)")
+        return 0
     if args.command == "ingest-key":
         key = await admin.create_system_ingest_key()
         # Yalnızca kasaya (make ingest-key boruyla `bao_admin.py set SYSTEM_INGEST_KEY`'e verir; ADR-009
@@ -274,8 +274,8 @@ def main() -> int:
     sus.add_argument("--reason", required=True)
     sub.add_parser("reactivate").add_argument("slug")
     sub.add_parser("ingest-key", help="sistem indeksleme anahtarı: yalnızca embedding (docs/05)")
-    sub.add_parser("guardrails-sync", help="Koruma kuralları: kayıtlı ayar → LiteLLM; etkin olmayan kurumun "
-                                           "koruyucusu silinir (KR)")
+    sub.add_parser("guardrails-sync", help="eski kurum koruyucularını (hisar-<kurum>, -sagla) ve politikalarını "
+                                           "LiteLLM'den sil (KS, tek seferlik; yeniden uygulanabilir)")
     sub.add_parser("models-sync", help="models.toml değişince takım model izinleri + indeksleme anahtarı (ADR-026)")
     se = sub.add_parser("realms-setup-email", help="parola belirleme e-postasını yeniden gönder (YT1)")
     se.add_argument("--tenant", required=True, help="kurum (kısa ad ya da kimlik)")

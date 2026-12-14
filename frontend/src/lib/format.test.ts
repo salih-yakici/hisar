@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { formatDate, formatNumber, formatSpend } from "@/lib/format"
+import { formatCalendarDate, formatDate, formatNumber, formatSpend } from "@/lib/format"
 
 describe("tr-TR biçim", () => {
   it("sayı binlik ayracı nokta", () => expect(formatNumber(200000)).toBe("200.000"))
@@ -10,6 +10,16 @@ describe("tr-TR biçim", () => {
     expect(formatSpend(12, "TRY")).toContain("₺")
     expect(formatSpend(0.0008, "TRY")).toContain("0,0008")
     expect(formatSpend(3, "USD")).toContain("$")
+  })
+})
+
+describe("takvim günü (saatsiz tarih)", () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it("UTC'nin batısında bir gün önceye kaymaz", () => {
+    vi.stubEnv("TZ", "America/New_York")
+    expect(formatCalendarDate("2026-12-01")).toBe("1 Ara 2026")
+    expect(formatCalendarDate(null)).toBe("—")
   })
 })
 

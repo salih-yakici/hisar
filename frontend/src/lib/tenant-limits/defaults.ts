@@ -19,4 +19,9 @@ export const TENANT_LIMITS_DEFAULT: TenantLimits = {
   skill_files_max: 10,
   voice_call_analysis: 1,
   skill_format_body_max_chars: 1500,
+  // Koruma (KS): yanıtta ek alan; profil, kural, konu ve Dene metni sınırları
+  guard_profiles_per_tenant: 20,
+  guardrail_rules_per_tenant: 30,
+  guard_topics_per_profile: 10,
+  guard_check_max_chars: 20000,
 }

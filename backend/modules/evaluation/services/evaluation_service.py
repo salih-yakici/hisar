@@ -44,7 +44,7 @@ from modules.evaluation.domain.suggest import (
 )
 from modules.evaluation.ports import CaseImporter, EvalScope, EvalUnit
 from modules.knowledge.contract import Library
-from modules.studio.contract import Definition, fingerprint, require_level
+from modules.studio.contract import Definition, fingerprint, require_guard_off_allowed, require_level
 
 RUN_HISTORY = 20
 
@@ -131,6 +131,8 @@ class EvaluationService:
                 if version is None:
                     where = "teste yayınla" if target == EvalTarget.TEST else "yayınla"
                     raise AppError("environment_empty", 409, f"Bu ortamda sürüm yok; önce {where}")
+            if draft is not None:          # "Koruma kapalı" taslak: asistan izni, gerçek izinlerle ve koşu açılmadan
+                require_guard_off_allowed(actor, draft[0])
             cases = await unit.evals.cases(assistant_id)
             if not cases:
                 raise AppError("eval_set_empty", 422, "Önce değerlendirme setine soru ekle")

@@ -89,7 +89,8 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "hisar_core/processes.py", "hisar_core/ratelimit.py", "hisar_core/redis_client.py",
           "hisar_core/resource_access.py", "hisar_core/sealedbox.py", "hisar_core/secretbox.py",
           "hisar_core/service_token.py", "hisar_core/text.py", "hisar_core/urls.py", "hisar_core/vault.py",
-          "hisar_core/vault_files.py", "hisar_core/limits", "modules/platform", "modules/studio/__init__.py",
+          "hisar_core/vault_files.py", "hisar_core/limits", "modules/guard", "modules/platform",
+          "modules/studio/__init__.py",
           "modules/studio/adapters/__init__.py", "modules/studio/adapters/assistant_facts.py",
           "modules/studio/adapters/avatar_image.py", "modules/studio/adapters/avatar_icons.py",
           "modules/studio/adapters/avatar_svg.py", "modules/studio/adapters/cached_wait_phrases.py",
@@ -98,6 +99,7 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "modules/studio/adapters/pg_assistants.py", "modules/studio/adapters/pg_catalog_store.py",
           "modules/studio/adapters/pg_catalog_templates.py", "modules/studio/adapters/pg_embeds.py",
           "modules/studio/adapters/pg_general_assistant.py", "modules/studio/adapters/pg_group_refs.py",
+          "modules/studio/adapters/pg_guard_profile_refs.py",
           "modules/studio/adapters/pg_publish_rules.py", "modules/studio/adapters/pg_skills.py",
           "modules/studio/adapters/pg_tables.py", "modules/studio/adapters/pg_wait_phrases.py",
           "modules/studio/contract", "modules/studio/domain", "modules/studio/ports.py", "modules/studio/services",
@@ -128,7 +130,7 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "apps/portal_api", "apps/ops_api", "apps/rag_service", "modules/__init__.py", "apps/__init__.py",
           "apps/shared", "apps/api_bridge", "apps/ingest_worker", "apps/litellm_admin", "apps/sandbox_egress",
           "apps/sandbox_service/__init__.py", "apps/sandbox_service/config.py", "apps/sandbox_service/main.py",
-          "apps/sandbox_service/dependencies.py", "apps/voice_service", "scripts"]
+          "apps/sandbox_service/dependencies.py", "apps/voice_service", "apps/guard_service", "scripts"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]

@@ -18,6 +18,7 @@ from modules.studio.contract.avatar import MAX_UPLOAD_BYTES, PRESETS, default_pr
 from modules.studio.contract.definition import (
     API_WRITE_MODES,
     BUILTIN_TOOLS,
+    CONTEXT_KEEP_PCT_RANGE,
     DEFAULT_RETRIEVAL_MODE,
     DELEGATE_WHEN_MAX,
     DESCRIPTION_MAX,
@@ -52,6 +53,7 @@ from modules.studio.contract.embeds import (
     clean_origin,
     clean_settings,
 )
+from modules.studio.contract.guard_refs import GUARD_CHOICE_FIELDS, GuardProfileReferences
 from modules.studio.contract.outcome import (  # görüşme sonucu şeması (ADR-100, GS)
     FieldType,
     OutcomeField,
@@ -93,6 +95,7 @@ from modules.studio.contract.records import (
     clean_collection_ids,
     is_verified,
     module_level,
+    require_guard_off_allowed,
     require_level,
 )
 from modules.studio.contract.services import (
@@ -177,6 +180,7 @@ __all__ = [
     "ASSISTANT_SORTS",
     "BUILTIN_TOOLS",
     "CATEGORY_MAX",
+    "CONTEXT_KEEP_PCT_RANGE",
     "DEFAULT_RETRIEVAL_MODE",
     "DELEGATE_WHEN_MAX",
     "DESCRIPTION_MAX",
@@ -189,6 +193,7 @@ __all__ = [
     "GENERAL_MODEL",
     "GENERAL_NAME",
     "GENERAL_SLUG",
+    "GUARD_CHOICE_FIELDS",
     "INFO",
     "INSTALLED_AGENT",
     "KINDS",
@@ -257,6 +262,7 @@ __all__ = [
     "GeneralAssistantLookup",
     "GeneralAssistantSettings",
     "Granted",
+    "GuardProfileReferences",
     "Issue",
     "IssueKind",
     "IssueTarget",
@@ -304,6 +310,7 @@ __all__ = [
     "from_snapshot",
     "is_verified",
     "module_level",
+    "require_guard_off_allowed",
     "require_level",
     "select",
     "skill_from_md",

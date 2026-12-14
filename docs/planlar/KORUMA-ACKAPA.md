@@ -2,7 +2,8 @@
 
 TL (2026-11-06): "koruma modeli belleği az ve default herkese açık, eğer çok istek gelirse bu tıkanacağı için
 asistanlar yavaş çalışabilir. Bunun operatör tarafından açılır kapanır olması gerekir, ya da kurum bazında".
-Durum: **bekliyor** — ses işlerinden (SES) sonra; plan → TL onayı → kod.
+Durum: **KS kapsadı (madde 4 hariç)** — `docs/planlar/KS.md` (Anayasa / ADR etkisi › KORUMA-ACKAPA ile ilişki);
+madde 4 (kapasite kartı) açık, İleride.
 
 ## Bugün
 

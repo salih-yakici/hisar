@@ -8,7 +8,8 @@ import uuid
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from modules.harness.domain.caller import CallerKey
+from modules.guard.contract import GuardInputMode
+from modules.harness.domain.caller import CallerKey, GuardSelection
 from modules.harness.services.gateway_model import GatewayChatModel, from_openai, to_langchain, to_openai
 from modules.harness.services.harness import HisarMiddleware, build_agent, hisar_tool
 
@@ -21,10 +22,11 @@ SCHEMA = {"type": "function", "function": {"name": "calculate", "description": "
 
 class Gateway:
     def __init__(self, *messages):
-        self.script, self.bodies = list(messages), []
+        self.script, self.bodies, self.guards = list(messages), [], []
 
     async def complete(self, caller, body):
         self.bodies.append((caller.key, body))
+        self.guards.append(caller.guard)
         return {"choices": [{"message": self.script.pop(0)}],
                 "usage": {"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 10}}
 
@@ -47,9 +49,9 @@ def _call(args):
         {"id": "c1", "type": "function", "function": {"name": "calculate", "arguments": json.dumps(args)}}]}
 
 
-def _agent(gateway, ran, max_turns=8, retries=0, fallback_gateway=None, events=None):
-    model = GatewayChatModel(gateway=gateway, caller=CALLER, model_name="hisar-x", tags_metadata=["t:x"])
-    fallback = (GatewayChatModel(gateway=fallback_gateway, caller=CALLER, model_name="hisar-yedek")
+def _agent(gateway, ran, max_turns=8, retries=0, fallback_gateway=None, events=None, caller=CALLER):
+    model = GatewayChatModel(gateway=gateway, caller=caller, model_name="hisar-x", tags_metadata=["t:x"])
+    fallback = (GatewayChatModel(gateway=fallback_gateway, caller=caller, model_name="hisar-yedek")
                 if fallback_gateway is not None else None)
 
     async def run_tool(name, args, call_id=""):
@@ -133,11 +135,14 @@ EMPTY = {"role": "assistant", "content": ""}
 
 
 async def test_empty_answer_is_retried_with_a_hint():
-    """ADR-050: boş cevap aynı turda düzeltme ipucuyla yeniden istenir; ipucu kalıcı geçmişe girmez."""
+    """ADR-050: boş cevap aynı turda düzeltme ipucuyla yeniden istenir; ipucu kalıcı geçmişe girmez. KSD A: ipucu
+    sorunun hemen önünde (`[…, ipucu, soru]`); koruma son kullanıcı iletisi olarak soruyu görür (K5, değişmez)."""
     gw, ran, events = Gateway(EMPTY, {"role": "assistant", "content": "Cevap"}), [], []
     out = await _agent(gw, ran, retries=2, events=events).ainvoke({"messages": [HumanMessage("soru")]})
     assert out["messages"][-1].content == "Cevap"
-    assert "boştu" in gw.bodies[1][1]["messages"][-1]["content"]
+    retried = gw.bodies[1][1]["messages"]
+    assert retried[-1] == {"role": "user", "content": "soru"}
+    assert "boştu" in retried[-2]["content"] and [m["role"] for m in retried] == ["system", "user", "user"]
     assert ("retry", "empty") in events
     assert not any("boştu" in str(m.content) for m in out["messages"])
 
@@ -196,22 +201,22 @@ async def test_context_budget_runs_inside_framework_context_editing():
     assert [m.content for m in out["messages"] if m.type == "tool"] == ["x" * 6000] * 2   # durum değişmez
 
 
-async def test_time_note_goes_last_each_call_and_stays_out_of_state():
-    """Saat önek önbelleğini bozmaz: yalnızca son ileti, sonraki çağrıda yerinde kalmaz, duruma yazılmaz."""
-    from datetime import UTC, datetime
-
+async def test_no_time_note_in_any_call_including_the_tool_round():
+    """KSD2 K4: saat notu kalktı; hiçbir model çağrısında (araç turu dahil) `Şu an:` ya da `[Sistem notu` yok, istek
+    soruyla (ilk tur) ya da araç sonucuyla biter. Saat `current_time` aracıyla gelir (`test_clock_tool`)."""
     gw = Gateway(_call({"expression": "1"}), {"role": "assistant", "content": "bitti"})
     model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
-    times = iter([datetime(2026, 11, 1, 14, 5, tzinfo=UTC), datetime(2026, 11, 1, 14, 6, tzinfo=UTC)])
-    middleware = HisarMiddleware(allowed=["calculate"], max_turns=8, on_response=lambda m: None, now=lambda: next(times))
+    middleware = HisarMiddleware(allowed=["calculate"], max_turns=8, on_response=lambda m: None)
 
     async def tool(args):
         return "1"
     agent = build_agent(model, [hisar_tool(SCHEMA, tool)], "S", middleware)
     out = await agent.ainvoke({"messages": [HumanMessage("hesapla")]})
     first, second = gw.bodies[0][1]["messages"], gw.bodies[1][1]["messages"]
-    assert "14:05" in first[-1]["content"] and "14:06" in second[-1]["content"]
-    assert not any("14:05" in str(m.get("content")) for m in second)
+    assert first == [{"role": "system", "content": "S"}, {"role": "user", "content": "hesapla"}]
+    assert [m["role"] for m in second] == ["system", "user", "assistant", "tool"]
+    assert not any("Şu an:" in str(m.get("content")) or "Sistem notu" in str(m.get("content"))
+                   for body in gw.bodies for m in body[1]["messages"])
     assert not any("Sistem notu" in str(m.content) for m in out["messages"])
 
 
@@ -241,3 +246,31 @@ async def test_recursion_limit_covers_a_long_run_with_per_tool_limits():
     except GraphRecursionError:
         return
     raise AssertionError("eski formül koşuyu kesmeliydi")
+
+
+GUARDED = CallerKey(key="sk-acme", tenant_id=CALLER.tenant_id, alias="acme", guard=GuardSelection())
+JUDGE, SKIP = GuardSelection(input=GuardInputMode.JUDGE), GuardSelection()
+
+
+async def test_first_round_judges_input_in_every_attempt_and_tool_round_skips():
+    """KSD K2: yeni girdinin ilk turunda bütün denemeler (yeniden deneme ve yedek model) `judge` — geçici hata yargıyı
+    atlatmaz; araç sonrası tur `skip`. Ayar gövdeye yazılmaz (model_settings → çağıranın koruma seçimi)."""
+    gw, fb = Gateway(EMPTY, EMPTY), Gateway(_call({"expression": "1"}), {"role": "assistant", "content": "bitti"})
+    out = await _agent(gw, [], retries=1, fallback_gateway=fb, caller=GUARDED).ainvoke(
+        {"messages": [HumanMessage("x")]})
+    assert out["messages"][-1].content == "bitti"
+    assert gw.guards == [JUDGE, JUDGE] and fb.guards == [JUDGE, SKIP]
+    assert not any("hisar_guard_input" in json.dumps(b) for _, b in gw.bodies + fb.bodies)
+
+
+async def test_tool_round_in_the_request_means_skip_and_plain_caller_stays_without_selection():
+    """İstekte (son kullanıcı iletisinden sonra) modelin araç turu varsa ilk tur değildir → `skip`; koruma seçimi
+    olmayan çağıran (düz model) seçimsiz kalır."""
+    gw = Gateway({"role": "assistant", "content": "tamam"})
+    history = [HumanMessage("x"), AIMessage("", tool_calls=[{"id": "c0", "name": "calculate", "args": {}}]),
+               ToolMessage("1", tool_call_id="c0")]
+    await _agent(gw, [], caller=GUARDED).ainvoke({"messages": history})
+    assert gw.guards == [SKIP]
+    plain = Gateway({"role": "assistant", "content": "tamam"})
+    await _agent(plain, []).ainvoke({"messages": [HumanMessage("x")]})
+    assert plain.guards == [None]

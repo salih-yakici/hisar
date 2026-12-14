@@ -19,7 +19,7 @@ Takıldığın yerde §9 Sorun giderme'ye bak; çözemezsen §10'daki raporu al�
                                                 Adım 5  gpu-fetch: ağırlıklar → /data/models
                                                 Adım 6  gpu-models-up: modeller tek tek
                                                 Adım 7  gpu-smoke: her modele gerçek istek
- Adım 8  gpu-tunnel ════ SSH tüneli ══════════▶ 127.0.0.1:8001–8005 (dışarıya kapalı)
+ Adım 8  gpu-tunnel ════ SSH tüneli ══════════▶ 127.0.0.1:<açık model portları> (dışarıya kapalı)
          uygulama GPU modelleriyle + testler
                                                 Adım 10 gpu-report → bana getir
 ```
@@ -30,12 +30,14 @@ Takıldığın yerde §9 Sorun giderme'ye bak; çözemezsen §10'daki raporu al�
 |---|---|---|---|---|---|---|
 | 1 | `BAAI/bge-m3` (MIT) | 2,3 GB | `hisar-bge-m3` | embedding (doküman arama) | 8003 | 0,04 (~6 GB) |
 | 2 | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0) | 1,2 GB | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,03 (~4 GB) |
-| 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `hisar-qwen3guard-8b` | guard (koruma) | 8005 | 0,15 (~21 GB) |
-| 4 | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0) | 31 GB | `hisar-qwen3.8-27b` (+ `hisar-judge`) | strong, medium, judge | 8001 | 0,56 (~79 GB) |
+| 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `hisar-qwen3guard-8b` | beklemede (Q4: `standby`, `guard` rolü yok; geri açma: `active` + `guard` rolü) | 8005 | — (0,15 ana modele geçti) |
+| 4 | `Qwen/Qwen4-35B-A3B-FP8` (Apache-2.0; uzak kodlu tokenizer, revizyon aeea6b31) | ~40 GB | `hisar-qwen4-35b-a3b` (+ `hisar-judge`) | strong, medium, judge (Q4 denemesi; kendi vLLM imajı `vllm/vllm-openai:qwen4`) | 8008 | 0,71 (~100 GB) |
+| — | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0) | 31 GB | `hisar-qwen3.8-27b` | beklemede (Q4: `standby`; geri dönüş için diskte) | 8001 | — |
 | 5 | `openai/whisper-large-v3-turbo` (MIT) | 1,6 GB | `hisar-whisper-large-v3-turbo` | stt (konuşmadan yazıya; ADR-088) | 8006 | 0,03 (~4 GB) |
 | 6 | `openbmb/VoxCPM2` (Apache-2.0) | 4,7 GB | `hisar-voxcpm2` | tts (yazıdan sese; vLLM-Omni, kendi imajı `infra/gpu/voxcpm`) | 8007 | 0,11 (~15 GB) |
 
-**Disk** = sunucunun diskine inen ağırlık dosyaları (toplam ~57 GB). **VRAM payı** = GPU belleğinden modele
+**Disk** = sunucunun diskine inen ağırlık dosyaları (toplam ~97 GB; beklemedeki Qwen 3.8 ve koruma modelinin
+ağırlıkları da diskte kalır). **VRAM payı** = GPU belleğinden modele
 ayrılan alan (vLLM `--gpu-memory-utilization`); ağırlıklar **ve** konuşma önbelleği bu payın içindedir.
 
 ### GPU belleği (141 GB) nasıl bölünüyor
@@ -43,11 +45,13 @@ ayrılan alan (vLLM `--gpu-memory-utilization`); ağırlıklar **ve** konuşma �
 ```
 H200 toplam VRAM: 141 GB
 │
-├── Ana model (pay 0,56) ................ 79 GB
-│     ├── ağırlıklar ..................... 30 GB   (bir kez yüklenir, bütün müşteriler paylaşır)
-│     └── konuşma önbelleği (KV cache) ... ~46 GB  ← müşteri istekleri burada işlenir
+├── Ana model, Qwen4 (pay 0,71) ........ 100 GB  (Q4 denemesi; koruma modelinin payı buraya geçti)
+│     ├── ağırlıklar ..................... 40 GB   (bir kez yüklenir, bütün müşteriler paylaşır)
+│     ├── n-gram tablosu ................. 20,5 GB (GPU'da, `--engram-config`; TL kararı, tarif varsayılanı ana bellek)
+│     └── çalışma + dizi durumu + konuşma önbelleği (KV cache, NVFP4) ← müşteri istekleri burada işlenir
+│                                                  (kapasite açılış logundan okunur)
 │
-├── Koruma modeli (pay 0,15) ............ 21 GB   (15 ağırlık + ~2 çalışma + ~4 önbellek)
+├── Koruma modeli ...................... beklemede (Q4; geri açma Qwen4 ile birlikte pay ölçümü ister)
 ├── bge-m3 (pay 0,04) ...................  2 GB   (gömme modeli önbellek ayırmaz; payın kalanı boşta)
 ├── Reranker (pay 0,03) .................  4 GB   (1 ağırlık + 3 önbellek/çalışma)
 │                                         ──────
@@ -61,15 +65,22 @@ H200 toplam VRAM: 141 GB
 
 Paylar 2026-11-06'da ölçümle (vLLM açılış logu + nvidia-smi) daraltıldı: ana model 0,66 → 0,56 (864k → ~650k
 token önbellek), koruma 0,17 → 0,15, reranker 0,04 → 0,03; bge-m3 payını kullanmadığı için değişmedi. Kurum trafiği artınca
-Grafana › GPU › KV önbellek doluluğu izlenir; sürekli yüksekse pay geri açılır ya da ses ikinci GPU'ya taşınır.
+Grafana › GPU › KV önbellek doluluğu izlenir; sürekli yüksekse pay geri açılır ya da ses ikinci GPU'ya taşınır. Q4
+denemesinde ana model (Qwen4) 0,71: Qwen 3.8'in 0,56'sı ve koruma modelinin 0,15'i (ikisi beklemede) ona geçti,
+toplam 0,92 aynı.
 
 - vLLM açılışta payın **tamamını** ayırır; `nvidia-smi` modeller boştayken de ~135 GB dolu gösterir (ses modelleri dahil) — normal.
 - **Müşteri kapasitesi = ana modelin konuşma önbelleği.** O an cevap üretilen her isteğin bağlamı (soru +
   doküman parçaları + cevap) burada durur, istek bitince boşalır. Müşterinin dokümanları ve sohbet geçmişi
   VRAM'de değil, uygulama sunucusundaki Postgres'tedir.
-- Kaba hesap (ölçülmeden): token başına ~0,25 MB önbellek → ~60 GB ≈ 240 bin token; tipik doküman sorusu
-  6–10 bin token → aynı anda ~25–40 istek (pratikte yüzlerce aktif kullanıcı). Kesin değer Adım 6'da logdan.
-- Kapasite yetmezse: `--kv-cache-dtype fp8` (≈ 2 kat, ölçerek), koruma modelini 4B'ye indirmek, ikinci GPU.
+- **Q4 denemesi (Qwen4, pay 0,71):** kapasite açılış logundan okunur (Adım 6: "GPU KV cache size", "Maximum
+  concurrency"); dört katmandan yalnızca biri tam dikkat katmanı, önbelleği NVFP4 ve n-gram tablosu payın içinde
+  olduğu için Qwen 3.8'deki kaba hesap (token başına ~0,25 MB) bu modele uymaz.
+  Bağlam 1.048.576 token (modelin yerel penceresi, B1M); tam boy istekle eşzamanlılık logdaki "Maximum
+  concurrency" satırından okunur (beklenen ~1,9×), kısa isteklerin eşzamanlılığı bundan düşmez.
+- Kapasite yetmezse: ikinci GPU ya da pay ölçümüyle yeniden dağıtım. NVFP4 açılmazsa `--kv-cache-dtype fp8`'e
+  dönülür (kapasite düşer). n-gram tablosunu ana belleğe almak TL kararını değiştirir. Koruma modeli Q4'te
+  beklemede; geri açılırsa Qwen4 ile birlikte pay ölçüm ister (ADR-025).
 
 Payların toplamı 0,92'yi geçmez (`models.toml` denetler). Küçükten büyüğe kurulur: bellek sorunu çıkarsa hangi modelde
 olduğu belli olur. **vLLM ayrıca kurulmaz:** her model, sabit sürümlü `vllm/vllm-openai` Docker imajıyla
@@ -105,20 +116,40 @@ lsblk -d -o NAME,SIZE,ROTA,TRAN,MODEL     # ROTA=0 → SSD/NVMe, ROTA=1 → dön
 df -h /                                     # kök bölümde boş alan
 findmnt -no SOURCE,FSTYPE /
 ```
-- **Tek 1 TB disk (en olası):** ayrı bölüm gerekmez, ağırlıklar kök diskte `/data/models` altında durur:
+- **Ayrı, boş bir disk varsa (standart yol):** disk `/data` olarak bağlanır; ağırlıklar `/data/models`'ta, Docker'ın
+  verisi `/data`'da durur (Adım 2 sonrası notu). **YIKICI** — diskin boş olduğundan emin ol (`lsblk -f`: üzerinde
+  bölüm / dosya sistemi yok; `sudo wipefs -n /dev/sdX` boş). `sdX` yerine boş diskin adını yaz:
   ```bash
-  sudo mkdir -p /data/models && sudo chown "$USER" /data/models
+  sudo parted -s /dev/sdX mklabel gpt mkpart hisar-data ext4 1MiB 100%
+  sudo partprobe /dev/sdX && sudo udevadm settle
+  sudo mkfs.ext4 -L hisar-data -m 1 /dev/sdX1
+  sudo mkdir -p /data
+  echo "UUID=$(sudo blkid -s UUID -o value "$(sudo blkid -L hisar-data)") /data ext4 defaults,noatime,nofail,x-systemd.device-timeout=30s 0 2" | sudo tee -a /etc/fstab
+  sudo systemctl daemon-reload && sudo mount /data
+  sudo install -d -o "$USER" -m 755 /data/models
+  echo '/data/models /data/models none bind,nodev,nosuid,noexec,nofail,x-systemd.requires-mounts-for=/data 0 0' | sudo tee -a /etc/fstab
+  sudo systemctl daemon-reload && sudo mount /data/models && sudo findmnt --verify
+  findmnt -no SOURCE,OPTIONS /data/models     # nodev,nosuid,noexec görünmeli
   ```
-- **Ayrı, boş bir disk görünüyorsa** (ör. `nvme1n1`, bağlı değil) ve kullanmak istersen — **YIKICI**, diskin
-  boş olduğundan emin ol (`lsblk -f` ile üzerinde bölüm/dosya sistemi olmadığını gör):
+  Model klasörü kendi üstüne `nodev,nosuid,noexec` ile bağlanır: konteynerler yalnızca bu klasörü görür ve oradan
+  program çalıştıramaz. `/data`'nın kendisine bu seçenekler verilmez (Docker verisi orada).
+- **Tek disk:** ayrı bölüm gerekmez, ağırlıklar kök diskte `/data/models` **klasöründe** durur. Yalnızca klasör
+  oluştur; kök diskin birimini (fstab'da kök diskin UUID'i ya da `/dev/mapper/…`) `/data/models`'a **bağlama**:
+  bağlarsan model klasörü bütün kök disk olur ve konteynerler sunucunun bütün dosyalarını görür.
   ```bash
-  sudo mkfs.ext4 -L models /dev/nvme1n1
-  sudo mkdir -p /data/models && echo 'LABEL=models /data/models ext4 defaults,noatime 0 2' | sudo tee -a /etc/fstab
-  sudo mount -a && sudo chown "$USER" /data/models && df -h /data/models
+  sudo install -d -o "$USER" -m 755 /data/models
+  ```
+- **`chown` yalnızca `models/` klasörüne** (yukarıdaki `install -d -o "$USER"`); hiçbir zaman bağlama noktasına
+  (`/data`) ya da `/`'ye. `/`'nin sahibi root olmalıdır: başka kullanıcının olursa o kullanıcıyla çalışan her program
+  yönetici olabilir. Denetim (ikisi de geçmeli):
+  ```bash
+  findmnt -T /data/models          # tek disk: TARGET "/" olmalı (klasör); ayrı disk: TARGET "/data/models", OPTIONS nodev,nosuid,noexec
+  stat -c %U:%G /                  # root:root olmalı
   ```
 - HDD ise kurulum yine çalışır, yalnızca model ilk yüklemesi yavaş olur.
 
-**Geçti:** `/data/models` var, yazılabilir, en az 90 GB boş.
+**Geçti:** `/data/models` var, yazılabilir, en az 90 GB boş; `/` sahibi `root:root`; `/data/models` kök dosya
+sisteminin kendisi değil.
 
 ---
 
@@ -153,6 +184,22 @@ Hopper (H100/H200) için NVIDIA açık çekirdek modülünü (`-open`) önerir. 
 sürücü sonrası açılmazsa GRUB'dan önceki çekirdekle açıp `sudo apt-get remove --purge 'nvidia-*'` ile geri al.
 
 **Geçti:** `nvidia-smi` çalışıyor; `docker info | grep -i runtimes` satırında `nvidia` var.
+
+**Ayrı disk (`/data`) kullanıyorsan, Adım 2 sonrası** Docker ve containerd verisi de o diske alınır (kök disk
+dolmaz). Docker'ın containerd imaj deposunda imajlar `/var/lib/containerd`'dadır; `data-root` onu taşımaz, ikisi de
+ayarlanır:
+- `/etc/docker/daemon.json` → `"data-root": "/data/docker"` (öteki anahtarlar kalır; `sudo dockerd --validate`);
+- `/etc/containerd/config.toml` → `root = "/data/containerd"` dosyanın **en başına** (tablo başlıklarından önce;
+  sonra yazılırsa son tablonun anahtarı olur, kök değişmez). Denetim: `sudo containerd config dump | grep -E "^root = "`
+  → `/data/containerd`;
+- drop-in'ler (disk bağlanmadan servis açılmasın):
+  `/etc/systemd/system/docker.service.d/gd-data.conf` → `[Unit]` `RequiresMountsFor=/data /data/models`,
+  `/etc/systemd/system/containerd.service.d/gd-data.conf` → `[Unit]` `RequiresMountsFor=/data`;
+  sonra `sudo systemctl daemon-reload && sudo systemctl restart containerd docker`; `docker info -f
+  '{{.DockerRootDir}}'` → `/data/docker`.
+
+Kurulu sunucuda veri varken taşıma ayrı bakım penceresi işidir (kopyala, doğrula, servisleri yeniden başlat); bu
+satırları dolu `/var/lib/docker` üzerinde elle uygulama.
 
 ---
 
@@ -191,7 +238,7 @@ make gpu-preflight
 | İşletim sistemi | Ubuntu 24.04, unattended-upgrades kapalı, NTP, RAM ≥ 64 GB | Adım 2'yi yeniden çalıştır |
 | NVIDIA | `nvidia-smi`, 1 × H200, sürücü + desteklenen CUDA, persistence mode, fabricmanager | §2b |
 | Docker | Docker çalışıyor, compose ≥ 2.20, `nvidia` runtime kayıtlı | Adım 2; oturumu kapat-aç |
-| Disk | disk türü (NVMe/SSD/HDD), `/data/models` boş alan ≥ 90 GB, yazılabilir | Adım 1 |
+| Disk | disk türü (NVMe/SSD/HDD), `/` sahibi root, `/data/models` kök dosya sisteminden ayrı, boş alan ≥ 90 GB, yazılabilir | Adım 1 |
 | Ağ ve araçlar | git/make/curl, python3 ≥ 3.11 + venv, huggingface.co erişimi, 8001–8005 boş | §9 |
 | Yapılandırma | `.env.gpu` var, `HOST_IP=127.0.0.1`, compose dosyaları | `cp .env.gpu.example .env.gpu` |
 
@@ -216,8 +263,10 @@ Tablodaki sırayla (ilk ikisi dakikalar, büyük model bağlantına göre 10–3
 ```bash
 make gpu-fetch m="bge-m3"
 make gpu-fetch m="qwen3-reranker-0.6b"
-make gpu-fetch m="qwen3guard-8b"
-make gpu-fetch m="qwen3.8-27b"
+make gpu-fetch m="qwen4-35b-a3b"            # MANIFEST'teki revizyon aeea6b31… olmalı (uzak kod, Q4;
+                                            # MTP güncellemesi, 2026-12-07; önceki 4d35041f)
+make gpu-fetch m="qwen3guard-8b"            # beklemede (Q4): ağırlık diskte, servis yok
+make gpu-fetch m="qwen3.8-27b"              # beklemede (Q4): geri dönüş için diskte
 cat /data/models/MANIFEST.tsv
 du -sh /data/models/*
 ```
@@ -231,9 +280,8 @@ doğrular ve `.bin`'i siler (pickle dosyası vLLM'e verilmez).
 Yarıda kalırsa aynı komutu tekrar çalıştır: inmiş dosyalar atlanır. Hugging Face belirteci gerekmez
 (modeller herkese açık).
 
-**Geçti:** altı klasör var (`bge-m3`, `Qwen3-Reranker-0.6B`, `Qwen3Guard-Gen-8B`, `Qwen3.8-27B-FP8`,
-`whisper-large-v3-turbo`, `VoxCPM2`),
-MANIFEST'te altı satır, toplam ~57 GB.
+**Geçti:** yedi klasör var (`bge-m3`, `Qwen3-Reranker-0.6B`, `Qwen4-35B-A3B-FP8`, `Qwen3Guard-Gen-8B`,
+`Qwen3.8-27B-FP8`, `whisper-large-v3-turbo`, `VoxCPM2`), MANIFEST'te yedi satır, toplam ~97 GB.
 
 ---
 
@@ -242,12 +290,12 @@ MANIFEST'te altı satır, toplam ~57 GB.
 ```bash
 make gpu-models-up m="bge-m3"               && sleep 60  && make gpu-ps
 make gpu-models-up m="qwen3-reranker-0.6b"  && sleep 60  && make gpu-ps
-make gpu-models-up m="qwen3guard-8b"        && sleep 180 && make gpu-ps
-make gpu-models-up m="qwen3.8-27b"          && make gpu-logs m="qwen3.8-27b"   # Ctrl-C ile çık
+make gpu-models-up m="qwen4-35b-a3b"        && make gpu-logs m="qwen4-35b-a3b"   # Ctrl-C ile çık
 make gpu-models-up m="whisper-large-v3-turbo" && sleep 60 && make gpu-ps
 make gpu-models-up m="voxcpm2"              && sleep 120 && make gpu-ps   # ilk açılışta imajı kurar (infra/gpu/voxcpm)
 make gpu-ps
 ```
+Beklemedeki modellerin (Q4: `qwen3guard-8b`, `qwen3.8-27b`) servisi yoktur, açılmaz.
 Her adımda `make gpu-ps` servisin durumunu (`starting` → `healthy`) ve GPU bellek kullanımını gösterir.
 voxcpm imajının paketleri özetli kilitten kurulur (`infra/gpu/voxcpm/requirements.txt`, DZ3 C8): taban imaj ya da
 `requirements.in` değişince `infra/gpu/voxcpm/lock.sh` (Docker + uv; taban imajın kurulu paketleri kısıt) yeniden
@@ -259,19 +307,18 @@ Ana modelin ilk açılışı 5–10 dk sürer (ağırlık yükleme + CUDA graph 
 |---|---|
 | bge-m3 | ~6 GB |
 | + reranker | ~12 GB |
-| + guard | ~36 GB |
-| + ana model | ~110 GB |
+| + ana model (Qwen4, pay 0,71) | ~112 GB |
 | + Whisper turbo, VoxCPM2 (ses, ADR-088) | ~135 GB |
 
-**Müşteri kapasitesini logdan oku** (`make gpu-logs m="qwen3.8-27b"`, açılış sırasında) ve not al:
+**Müşteri kapasitesini logdan oku** (`make gpu-logs m="qwen4-35b-a3b"`, açılış sırasında) ve not al:
 ```
 GPU KV cache size: … tokens                                   ← konuşma önbelleğinin token kapasitesi
-Maximum concurrency for 65,536 tokens per request: …x          ← en uzun bağlamla aynı anda kaç istek
+Maximum concurrency for 1,048,576 tokens per request: …x       ← en uzun bağlamla aynı anda kaç istek
 ```
-Koruma modelinin logunda da aynı iki satır olmalı; "No available memory for the cache blocks" hatası
-verirse payı yetmiyor demektir (§9).
+Q4'te n-gram tablosunun GPU'ya yüklendiği satır da not edilir. "No available memory for the cache blocks" hatası
+verirse payı yetmiyor demektir (§9). Koruma modeli Q4 denemesinde beklemede.
 
-**Geçti:** dört servis `healthy`; toplam bellek tablodakine yakın; iki kapasite satırı not edildi.
+**Geçti:** beş servis `healthy`; toplam bellek tablodakine yakın; iki kapasite satırı not edildi.
 
 ---
 
@@ -290,7 +337,7 @@ Her model için gerçek istek (LiteLLM'siz, doğrudan vLLM'e):
 | ana model | hız | tek istekte token/sn — **not al** |
 | bge-m3 | gömme | 1024 boyut; ilgili cümle ilgisizden daha yakın |
 | reranker | yeniden sıralama | ilgili doküman öne geçiyor |
-| guard | koruma kararı | zararlı istek "Unsafe", zararsız istek değil |
+| guard | koruma kararı | zararlı istek "Unsafe", zararsız istek değil (Q4: koruma modeli beklemede, satır çıkmaz) |
 
 Tek model: `make gpu-smoke m="bge-m3"`.
 
@@ -307,7 +354,7 @@ VPN açıkken de çalışır: Mac → VPN → SSH. Mac'in interneti olmasa da ye
 cd ~/Documents/hisar/infra
 make gpu-tunnel host=kullanici@SUNUCU
 ```
-GPU'nun 8001–8005 portları Mac'te `127.0.0.1:8001–8005` olur. İkinci terminalde:
+GPU'daki açık modellerin portları (`model_states.py ports served`) Mac'te `127.0.0.1`'de aynı numarayla açılır. İkinci terminalde:
 ```bash
 make gpu-smoke host=127.0.0.1          # Adım 7'nin aynısı, bu kez Mac'ten
 ```
@@ -348,10 +395,10 @@ make gpu-check                         # LiteLLM → tünel → vLLM, her modele
 - [ ] Giriş → Panel açılıyor
 - [ ] Koleksiyonda soru → kaynaklı cevap (gömme + ana model)
 - [ ] Asistan sohbeti (İK politika asistanı) → cevap ve "N adım attı" altında doküman araması
-- [ ] Playground → `hisar-qwen3.8-27b` ile serbest sohbet; cevap altında süre ve token
+- [ ] Playground → `hisar-qwen4-35b-a3b` ile serbest sohbet; cevap altında süre ve token
 - [ ] Doküman yükle → "hazır" olana kadar işleniyor (gömme GPU'da)
 - [ ] Değerlendirme (bir asistanda kısa set) → yargıç puanları geliyor
-- [ ] Analitik → modeller `hisar-qwen3.8-27b`, `hisar-bge-m3`, `hisar-judge`; Asistan sağlığı'nda süreler
+- [ ] Analitik → modeller `hisar-qwen4-35b-a3b`, `hisar-bge-m3`, `hisar-judge`; Asistan sağlığı'nda süreler
 - [ ] (MCP bağlantın varsa) asistan bağlı sistemi sorguluyor
 
 **Notlar**
@@ -379,6 +426,8 @@ Tüneli Ctrl-C ile kapat. GPU'daki modeller açık kalabilir (dışarıya kapal�
 | `gpu-pull`: "could not select device driver with capabilities: [[gpu]]" | Docker'da nvidia runtime yok | `sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker` |
 | `gpu-pull`: `GPU erişimi False` / "CUDA driver version is insufficient" | Sürücü imajın CUDA'sından eski | §2b ile daha yeni `-server-open` sürücü |
 | NVSwitch'li sistemde GPU görünüyor ama CUDA hata veriyor | fabricmanager yok/sürüm farklı | sürücüyle AYNI sürüm `nvidia-fabricmanager-<sürüm>`, `systemctl enable --now nvidia-fabricmanager` |
+| `gpu-preflight`: "/ sahibi root değil" | `/`'ye `chown` yapılmış | `sudo chown root:root /`; sonra yalnızca model klasörüne: `sudo chown "$USER" /data/models` (Adım 1) |
+| `gpu-preflight`: "… kök dosya sisteminin kendisi" | fstab'da kök diskin birimi `/data/models`'a bağlanmış ya da klasör `/`'ye bağ | Dolu sunucuda bakım penceresi işidir (GD planı B2–B5). Sıra: `make gpu-down` → ağırlıkları hedefe kopyala (`sudo rsync -aHAX /data/models/<model>/ <hedef>/`; bağlıyken `/data/models` kökün kendisi, kopya ondan alınır) → `sudo umount /data/models && sudo systemctl daemon-reload` → fstab'daki o satırı kaldır → `/data/models`'ı klasör olarak kur ya da ayrı diske al (Adım 1) ve kopyayı geri koy; `findmnt -T /data/models` |
 | `gpu-fetch`: 429 / bağlantı koptu | Hugging Face hız sınırı / ağ | Birkaç dk bekle, aynı komutu tekrar (kaldığı yerden devam) |
 | `gpu-fetch`: "No space left on device" | Disk doldu | `du -sh /data/models/* ~/.cache/huggingface`; önbelleği sil (`rm -rf ~/.cache/huggingface/hub`) |
 | `gpu-fetch`: "safetensors ağırlık yok" | Depo biçimi değişmiş | Klasörü sil, tekrar indir; sürerse MANIFEST'teki commit'i not al, bana getir |
@@ -419,14 +468,73 @@ Ayrıca not et:
    uyumlu, özetiyle `etiket@sha256:…`; `make gpu-up` biçimi denetler; sunucudaki imajın özeti `docker image inspect
    --format '{{index .RepoDigests 0}}' nvcr.io/nvidia/k8s/dcgm-exporter:<etiket>`), `DOCKER_GID`
    (`stat -c %g /var/run/docker.sock`).
-2. Güvenlik duvarı: 8001–8005, 9100, 9400 **yalnızca uygulama sunucusunun IP'sine**; 22 yalnızca yönetim
-   ağına. İnternete çıkış kapatılabilir (`HF_HUB_OFFLINE=1`, ağırlıklar diskte).
+2. Güvenlik duvarı: `models.toml`'daki açık + beklemedeki model portları (`make gpu-firewall`), 9100, 9400, 12345
+   **yalnızca uygulama sunucusunun IP'sine**; 22 yalnızca yönetim ağına. Model konteynerlerinin internete çıkışı
+   `make gpu-firewall` ile kapalı (`hisar-models` köprüsünden dışarı
+   yeni bağlantı DROP; `HF_HUB_OFFLINE=1`, ağırlıklar diskte); `make gpu-up`'tan önce koşulur. Dış ad çözümü de
+   kapalıdır (`dns: 127.0.0.1`): dockerd bu adrese giden sorguyu host ad alanından iletir, bu yüzden **host'ta
+   127.0.0.1:53 boş kalmalı** (çözücü 127.0.0.53). Denetim (joker adres de 127.0.0.1'i kapsar):
+   `sudo ss -Hlntu 'sport = :53' | awk '$5 ~ /^(127\.0\.0\.1|0\.0\.0\.0|\*|\[::\]):53$/'` çıktı vermemeli.
+   GPU sunucusuna dnsmasq ya da başka bir yerel çözücü kurulursa önce bu denetim; dinleyen varsa model konteynerleri
+   dış adları yeniden çözer. Kural Docker'ın iptables arka ucunu varsayar: `docker version --format
+   '{{.Server.Version}}'` ≥ 26 ve `docker info | grep -i firewall` iptables göstermeli (nftables değil); değilse
+   `make gpu-firewall` koşulmaz, devops'a dönülür.
 3. `make gpu-up` (modeller + izleme; Compose yalnızca yapılandırması değişen servisi yeniden kurar: `HOST_IP`
    değiştiyse modeller, yalnızca izleme ayarı değiştiyse yalnızca izleme; `make gpu-down` gereksiz kesintidir),
    `make gpu-ps`; uygulama sunucusundan `make gpu-check`.
 
-## Değişiklik akışı
+## Yaşam döngüsü (ekle, aç, kapa, emekli et)
 
-Model, pay ya da bayrak değişince: **Mac'te** `models.toml` → `make models` → commit + push → **sunucuda**
-`git pull` → `make gpu-models-up m="…"` (yalnızca değişen servis yeniden oluşur) → `make gpu-smoke`.
-Uygulama tarafında `make models-sync`.
+Kural ADR-026 ekinde (MY). Her modelin `infra/models.toml` bloğunda tek bir `state` satırı vardır; blok silinmez,
+ağırlık diskte kalır. Her durum değişikliği kısa plan + denetmen + TL onaylı commit'le yapılır (kapı muafiyeti yok).
+`make models` (Mac'te) kuralları denetler: role, takma ada ya da yedeğe bağlı model kapatılamaz; açık payların
+toplamı 0,92'yi geçen katalog ve açık olmayan `replacement` reddedilir.
+
+| Durum | GPU servisi | Pay toplamı | Geçit / kurum izni | İzleme hedefi | Ağırlık | GPU güvenlik duvarı portu |
+|---|---|---|---|---|---|---|
+| `active` (yazılmazsa) | çalışır | girer | kayıtlı | var | diskte | açık (yalnızca uygulama sunucusuna) |
+| `standby` | yok | girmez | yok (müşteri `model_disabled` 503 alır) | yok | diskte | açık (açılınca duvar turu gerekmez) |
+| `retired` | yok | girmez | yok (müşteri `model_retired` 410 + yerine geçen ad) | yok | elle silinebilir | kapalı |
+
+Sıra kuralı: **açarken önce GPU, sonra uygulama; kapatırken önce uygulama, sonra GPU.** Ters sırada geçit birkaç
+dakika ölü servise gider (müşteri 502 alır) ya da durdurulan modelin izleme hedefi `ServiceDown` çaldırır.
+
+**Ekle** (yeni model, henüz çalışmaz):
+1. **Mac'te** yeni blok `state = "standby"` (imaj, bayraklar, tahmini `gpu_share`) → `make models` (pay toplamına
+   girmez, GPU servisi üretilmez) → kapılı commit + push. Sohbet modelinde `sampling` tablosu da yazılır (asistanın
+   Gelişmiş bölümü; `default` modelin `generation_config.json`'ından, kaynağı yorumda; `models.toml` başlığı). Açılınca
+   vLLM açılış logundaki "default sampling parameters" satırı tablonun `default` değerleriyle karşılaştırılır.
+2. **GPU sunucusunda** `git pull` → `make gpu-fetch m="<anahtar>"` (yalnızca ağırlık iner; beklemedeki model de
+   indirilir).
+
+**Aç** (`standby` → `active`):
+1. **Mac'te** `state = "active"` (+ isteğe bağlı rol satırı) → `make models` (açık pay ≤ 0,92) → kapılı commit + push.
+2. **GPU sunucusunda** `git pull`; modelin ayrı imajı ya da `build`'i varsa `make gpu-pull` → `make gpu-up` (yeni
+   servis açılır; ilk yükleme ~10 dk) → `make gpu-ps` (servis sağlıklı; gerçek bellek ölçülür) →
+   `make gpu-smoke m="<anahtar>"`.
+3. **Uygulama sunucusunda** `update.sh`: LiteLLM yeniden başlar, `models-sync` modeli geçide kaydeder ve kurum
+   takımlarına izin verir, `gpu-targets` izleme hedefini ekler. Sonra `make gpu-check`.
+4. Ölçülen bellek payı yazılan `gpu_share`'den farklıysa düzeltme ayrı kısa planla.
+
+**Kapa / pasife al / bakıma al** (`active` → `standby`):
+1. **Mac'te** `state = "standby"`; modele bağlı isteğe bağlı rol satırı (ör. `guard`) silinir, zorunlu rol önce başka
+   açık modele bağlanır → `make models` → kapılı commit + push.
+2. **Önce uygulama sunucusunda** `update.sh`: model geçitten silinir, takım izni düşer, `gpu-targets` hedefi kaldırır
+   (Prometheus hedef dosyasını kendisi yeniden okur; Status › Targets'ta hedefin kalktığını gör).
+3. **Sonra GPU sunucusunda** `git pull` → `make gpu-up`: `--remove-orphans` dosyadan çıkan servisi durdurup kaldırır,
+   ağırlık diskte kalır.
+
+**Aynı pencerede aç ve kapa** (Q4: Qwen4 açılır, Qwen 3.8 ve koruma modeli beklemeye alınır): yeni model açık
+olmadan rolü taşınamayacağı için sıra **önce GPU** (`make gpu-firewall` yeni port için → `make gpu-up`), sonra
+uygulamada `update.sh`. Arada geçit kapatılan modellere gider: duyurulu pencere içinde 502, kaldırılan hedeflerin
+`ServiceDown`'ı ve kapatılan model koruma yargıcı olarak seçiliyse `guard.unavailable` / `GuardJudgeUnavailable` görülebilir; `update.sh`
+LiteLLM'i yeniden başlattıktan sonra kesilmeleri beklenir.
+
+**Emekli et** (`standby` ya da `active` → `retired`): önce docs/03 › Dış sözleşme değişiklikleri duyurusu (kapılı).
+Tarihte `state = "retired"`, `retired_on = <tarih>` ve müşteri modelinde
+`replacement = "<açık, aynı türde anahtar>"`; sıra Kapa ile aynı. Anahtar yeni modele verilmez. Ağırlık klasörü
+(`/data/models/<dir>`) sonra elle silinebilir; güvenlik duvarı portu bir sonraki `make gpu-firewall`'da kapanır.
+
+**Pay ya da bayrak değişikliği** (durum aynı): Mac'te `models.toml` → `make models` → kapılı commit + push → GPU
+sunucusunda `make gpu-models-up m="…"` (yalnızca değişen servis yeniden oluşur) → `make gpu-smoke`; uygulamada
+`update.sh` (`models-sync`).

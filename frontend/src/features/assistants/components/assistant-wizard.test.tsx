@@ -1,8 +1,8 @@
-import { screen } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { me, renderRoute, stubApi } from "@/test/app-router"
+import { PENDING, me, renderRoute, stubApi } from "@/test/app-router"
 
 const ADMIN = me(["studio.assistants.manage"])
 
@@ -25,5 +25,35 @@ describe("sihirbaz › yeni asistanın arama kipi (AKK)", () => {
     expect(auto.closest("label")).toHaveTextContent("Önerilen")
     expect(screen.getByRole("radio", { name: /Her soruda ara/ })).not.toBeChecked()
     expect(screen.getByRole("radio", { name: /Gerektiğinde ara/ })).not.toBeChecked()
+  })
+})
+
+describe("sihirbaz › Değerlendir adımı (SAS)", () => {
+  it("dış form yok; İleri form göndermeden Dene ve yayınla'ya geçer", async () => {
+    stubApi({ "/catalog/assistants": [] })
+    const { router } = await renderRoute("/assistants/new?from=blank&step=evaluate", ADMIN)
+    const user = userEvent.setup()
+    const heading = await screen.findByRole("heading", { name: "Değerlendir" })
+    expect(heading.closest("form")).toBeNull()
+    await user.click(screen.getByRole("button", { name: /İleri/ }))
+    expect(await screen.findByRole("heading", { name: "Dene ve yayınla" })).toBeInTheDocument()
+    expect(router.state.location.search).toMatchObject({ step: "try" })
+  })
+})
+
+describe("sihirbaz › Koruma adımı yok (SAS)", () => {
+  it("eski ?step=guard ilk adımı açar; koruma profili Davranış'ın sonunda", async () => {
+    stubApi({ "/catalog/assistants": [] })
+    await renderRoute("/assistants/new?from=blank&step=guard", ADMIN)
+    expect(await screen.findByRole("heading", { name: "Temel bilgiler" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Koruma/ })).toBeNull()
+  })
+
+  it("Davranış adımının sonunda Koruma bölümü ve guard yuvası", async () => {
+    stubApi({ "/catalog/assistants": [], "/guardrails/profiles": PENDING })
+    await renderRoute("/assistants/new?from=blank&step=behavior", ADMIN)
+    const section = await screen.findByRole("region", { name: "Koruma" })
+    // Yuva rota katmanından (GuardProfileField): profiller yüklenirken iskelet
+    expect(within(section).getByRole("status")).toHaveTextContent("Yükleniyor…")
   })
 })

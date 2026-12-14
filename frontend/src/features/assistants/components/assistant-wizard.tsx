@@ -23,21 +23,28 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { OUTCOME_OFF } from "../schemas"
-import { VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
-import type { WizardValues } from "../schemas"
+import { WIZARD_STEPS, wizardSchemaFor } from "../schemas"
+import type { WizardStepId, WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
 import { LifecycleStrip } from "@/features/assistants/components/lifecycle-strip"
 import { StepBasics, StepKnowledge } from "./wizard/step-basics"
-import { StepBehavior, StepGuard } from "./wizard/step-behavior"
+import { StepBehavior, type GuardSlot } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
+import { StepEvaluate } from "./wizard/step-evaluate"
 import { StepTry, Summary } from "./wizard/step-try"
-import { FIELD_NAMES, BLANK, fromTemplate, fromAssistant, definitionOf } from "@/features/assistants/wizard-values"
-import { NEW_ASSISTANT_RETRIEVAL_MODE } from "@/features/assistants/retrieval"
+import {
+  SERVER_ERROR_FIELDS,
+  SERVER_FIELDS,
+  fromAssistant,
+  definitionOf,
+  newAssistantValues,
+} from "@/features/assistants/wizard-values"
 import { InlineError } from "@/components/shared/inline-error"
 import { STORAGE_KEYS } from "@/lib/storage"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
+import { useAvailableModelsQuery } from "@/lib/models/hooks"
+import { samplingParamsFor } from "@/lib/models/sampling"
 
 /**
  * Adım adım asistan formu (docs/10 › Asistanlar, 1.10.4). Oluşturma ve düzenleme aynı akış; adım URL'de.
@@ -55,14 +62,13 @@ type WizardProps = {
   canPublish?: boolean
   /** Başlıktaki işlemler (erişim, şablon dışa aktarma, arşiv / kalıcı silme): kademeye göre rota katmanı verir */
   actions?: ReactNode
-  /** "Koruma" adımının içeriği (koruma kuralları özeti); rota katmanı verir — özellikler birbirini import etmez */
-  guard?: ReactNode
-  /** "Dene ve yayınla" adımındaki değerlendirme sekmesi (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
+  /** Davranış › Koruma içeriği (profil seçimi ve anlamsal anahtar); rota katmanı verir — özellikler birbirini import
+   * etmez */
+  guard?: (slot: GuardSlot) => ReactNode
+  /** "Değerlendir" adımındaki değerlendirme paneli (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
   evaluation?: (draft: AssistantDraft | null) => ReactNode
   /** Yeni asistanda başlangıcı (sıfırdan / şablon) değiştir: seçim ekranına döner */
   onChangeStart?: () => void
-  /** Son adım değerlendirme sekmesiyle açılsın (istatistikten "Adaylara bak") */
-  openEvaluation?: boolean
   /** Kod çalıştırma bu kurulumda açık mı (/auth/me features.code_exec; rota verir — DP) */
   codeExecAvailable?: boolean
   /** Web tarayıcısı bu kurulumda açık mı (/auth/me features.browser; TA) */
@@ -70,6 +76,9 @@ type WizardProps = {
   /** Kurumun tarayıcı izin listesi boş (rota okur; yalnızca yönetici görür) */
   browserNoDomains?: boolean
 }
+/** Dış formsuz adımlar (Değerlendir, Dene ve yayınla): İleri form göndermez, adım değiştirir. */
+const UNFRAMED: WizardStepId[] = ["evaluate", "try"]
+
 export function AssistantWizard(props: WizardProps) {
   // Form varsayılanları ilk çizimde sabitlenir: şablon önden doldurulacaksa katalog önce yüklenmeli
   const catalog = useCatalog()
@@ -86,7 +95,6 @@ function WizardBody({
   actions,
   guard,
   evaluation,
-  openEvaluation,
   codeExecAvailable = true,
   browserAvailable = false,
   browserNoDomains = false,
@@ -111,48 +119,16 @@ function WizardBody({
   const template = templates.find((x) => x.slug === initialTemplate)
   // Yeni asistan taslağı sekmede kalır: başka sayfaya gidip dönünce form kaldığı yerden (düzenlemede sayfa uyarır)
   const draftKey = assistant ? undefined : `${STORAGE_KEYS.wizardDraft}.${initialTemplate || "blank"}`
-  const base: WizardValues = assistant
-    ? fromAssistant(assistant)
-    : {
-        template_slug: "",
-        name: template?.name ?? "",
-        description: "",
-        collection_ids: [],
-        tools: [],
-        skills: [],
-        mcp: [],
-        mcp_write: false,
-        code_exec: false,
-        code_network: false,
-        planning: false,
-        subtasks: false,
-        user_memory: false,
-        assistant_memory: false,
-        plan_approval: false,
-        task_memory: false,
-        browser: false,
-        browser_read_only: false,
-        retrieval_mode: NEW_ASSISTANT_RETRIEVAL_MODE,
-        voice: VOICE_OFF,
-        outcome: OUTCOME_OFF,
-        api_write: "off",
-        api_auto_tools: [],
-        delegates: [],
-        stream: true,
-        model: "strong",
-        temperature: 0.2,
-        max_tool_calls: 8,
-        output_format: "markdown",
-        system_prompt: "",
-        ...(template ? fromTemplate(template) : BLANK),
-      }
+  const base: WizardValues = assistant ? fromAssistant(assistant) : newAssistantValues(template)
   // Yarım taslak alan alan korunur: tabandaki alan ve JS tipi tutan her saklı değer (doğrulama göndermede)
   const defaults: WizardValues = draftKey
     ? readSession(draftKey, base, sessionOwner, (raw) => draftOver(base, raw))
     : base
   // Seçim ve talimat sınırları kurumdan (/tenants/me); yüklenince şema yeniden kurulur (DZ5 adım 1)
   const limits = useTenantLimits()
-  const resolver = useMemo(() => zodResolver(wizardSchemaFor(limits)), [limits])
+  // Gelişmiş alanların aralığı seçili modelin şemasından (MAY); liste yüklenince şema yeniden kurulur
+  const models = useAvailableModelsQuery().data
+  const resolver = useMemo(() => zodResolver(wizardSchemaFor(limits, models)), [limits, models])
   const form = useForm<WizardValues>({
     resolver,
     defaultValues: defaults,
@@ -185,7 +161,7 @@ function WizardBody({
             body: {
               name: v.name,
               description: v.description || null,
-              definition: definitionOf(v),
+              definition: definitionOf(v, samplingParamsFor(models, v.model)),
               collection_ids: v.collection_ids,
             },
           })
@@ -197,7 +173,7 @@ function WizardBody({
             name: v.name,
             description: v.description || null,
             collection_ids: v.collection_ids,
-            definition: definitionOf(v),
+            definition: definitionOf(v, samplingParamsFor(models, v.model)),
           })
           if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
           else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
@@ -210,7 +186,7 @@ function WizardBody({
           })
         }
       } catch (error) {
-        applyServerError(form, error, { tool_limit_reached: "tools", assistant_limit_reached: "name" }, FIELD_NAMES)
+        applyServerError(form, error, SERVER_ERROR_FIELDS, SERVER_FIELDS)
         const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => form.getFieldState(f).invalid))
         if (first >= 0) onStep(first)
       }
@@ -222,7 +198,10 @@ function WizardBody({
   )
 
   const last = step === WIZARD_STEPS.length - 1
-  const Shell = last ? "div" : "form"
+  const id = WIZARD_STEPS[step].id
+  // Formsuz adımlar: dış form yok (panellerin kendi formu iç içe girmesin), sağ özet yok
+  const unframed = UNFRAMED.includes(id)
+  const Shell = unframed ? "div" : "form"
   return (
     <div className="flex flex-col gap-6">
       {editing && <UnsavedGuard dirty={isDirty && !pending} />}
@@ -262,9 +241,10 @@ function WizardBody({
         onSelect={(i) => void go(i)}
       />
 
-      {/* Son adımda dış form yok: sohbetin kendi formu iç içe girmesin (geçersiz HTML, Enter yanlış formu gönderir). */}
+      {/* Değerlendir ve son adımda dış form yok: panellerin kendi formu iç içe girmesin (geçersiz HTML, Enter yanlış formu
+          gönderir). */}
       <Shell
-        {...(last
+        {...(unframed
           ? {}
           : {
               onSubmit: (e: FormEvent) => {
@@ -273,14 +253,14 @@ function WizardBody({
               },
               noValidate: true,
             })}
-        className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", !last && "lg:grid-cols-[minmax(0,1fr)_320px]")}
+        className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", !unframed && "lg:grid-cols-[minmax(0,1fr)_320px]")}
       >
         <fieldset
-          disabled={pending || (!canManage && !last)}
+          disabled={pending || (!canManage && !unframed)}
           className="flex min-w-0 flex-col gap-6 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
         >
           <legend className="sr-only">{t(WIZARD_STEPS[step].label)}</legend>
-          {step === 0 && (
+          {id === "basics" && (
             <StepBasics
               form={form}
               editing={editing}
@@ -324,8 +304,8 @@ function WizardBody({
               }
             />
           )}
-          {step === 1 && <StepKnowledge form={form} />}
-          {step === 2 && (
+          {id === "knowledge" && <StepKnowledge form={form} />}
+          {id === "capabilities" && (
             <StepCapabilities
               form={form}
               self={assistant?.slug}
@@ -334,18 +314,19 @@ function WizardBody({
               browserNoDomains={browserNoDomains}
             />
           )}
-          {step === 3 && <StepBehavior form={form} templates={templates} />}
-          {step === 4 && <StepGuard guard={guard} />}
-          {step === 5 && (
-            <StepTry
+          {id === "behavior" && <StepBehavior form={form} templates={templates} guard={guard} />}
+          {id === "evaluate" && (
+            <StepEvaluate
               assistant={assistant}
               values={values}
               dirty={isDirty}
               canManage={canManage}
               canPublish={canPublish}
               evaluation={evaluation}
-              openEvaluation={openEvaluation}
             />
+          )}
+          {id === "try" && (
+            <StepTry assistant={assistant} dirty={isDirty} canManage={canManage} canPublish={canPublish} />
           )}
           {form.formState.errors.root && <InlineError>{form.formState.errors.root.message}</InlineError>}
           {canManage && (
@@ -356,7 +337,7 @@ function WizardBody({
                 </Button>
               )}
               {!last ? (
-                <Button type="submit">
+                <Button type={unframed ? "button" : "submit"} onClick={unframed ? () => void go(step + 1) : undefined}>
                   {t("İleri")} <ArrowRightIcon aria-hidden />
                 </Button>
               ) : (
@@ -376,7 +357,7 @@ function WizardBody({
             </div>
           )}
         </fieldset>
-        {!last && <Summary values={values} templates={templates} assistant={assistant} />}
+        {!unframed && <Summary values={values} templates={templates} assistant={assistant} />}
       </Shell>
     </div>
   )

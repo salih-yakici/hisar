@@ -122,7 +122,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `sandbox_workspaces_per_tenant` | tenant | 20 | Kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede kalıcı disk kotası); doluysa oturum geçici açılır, alan saklanmaz | **M1 — kümede** |
 | `agent_fallback_enabled` | tenant | 1 | 1: denemeler tükenince ya da model geçidi düşünce yedek rol (`models.toml` `fallbacks`) bir kez denenir; kurtarılamazsa `empty_answer` | **H10 — uygulanıyor** |
 | `context_summary_trigger_pct` | tenant | 70 | Konuşma bağlam bütçesinin bu yüzdesini aşınca eski kısım özetlenir (portal konuşmasında en çok `chat_history_tokens`); 0 = kapalı | **AM2 (ADR-082) — uygulanıyor** |
-| `context_summary_keep` | tenant | 8 | Özetten sonra aynen kalan son ileti; 4 denendi, özet sıklığını değiştirmedi (ölçüm 2026-10-31). Operatör konsolundan kurum başına değişir | **AM2 (ADR-082) — uygulanıyor** |
+| `context_summary_keep_pct` | tenant | 40 | Özetten sonra aynen kalan kısım: özet eşiğinin yüzdesi (izinli aralık 10–60); jetonla ölçülür, eşikten özetin tavanı düşülerek sınırlanır. Önerilen varsayılan; ölçümle netleşir. Operatör konsolundan kurum başına değişir; asistan tanımında değer varsa kurumunkinin yerine geçer, aralık aynıdır | **BGD — uygulanıyor** |
 | `context_summary_tokens` | tenant | 1500 | Özetin tavanı (çıktı token) | **AM2 (ADR-082) — uygulanıyor** |
 | `memory_enabled` | tenant | 1 | Kurum belleği kapatır; asistan ayarı ayrıca gerekir (varsayılan kapalı) | **AM5 (ADR-084) — uygulanıyor** |
 | `memory_items_per_scope` | tenant | 100 | Kullanıcının asistan başına notu ya da asistan başına ortak not | **AM5 (ADR-084) — uygulanıyor** |
@@ -133,11 +133,15 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `subtasks_per_run` | tenant | 0 | Koşu başına alt görev; 0 = sınırsız; kurum Ayarlar › Görev ayarları'ndan koyar | **AM3 (ADR-083) — uygulanıyor** |
 | `run_token_budget` | tenant | 0 | Koşu başına toplam jeton; aşılınca yeni alt görev yok; 0 = sınırsız | **AM3 (ADR-083) — uygulanıyor** |
 | `subtask_output_chars` | tenant | 6000 | Alt görev sonucunun orkestratöre giden kısmı | **AM3 (ADR-083) — uygulanıyor** |
-| `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
+| `guardrail_rules_per_tenant` | tenant | 30 | Koruma profili (ve kurum tabanı) başına özel kural (KS'den önce kurum başına); guard profil / taban kaydı (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor; KS: profil başına** |
+| `guard_profiles_per_tenant` | tenant | 20 | Kurumun koruma profilleri (varsayılan profil dahil; `guard_profile_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |
+| `guard_topics_per_profile` | tenant | 10 | Koruma profili (ve kurum tabanı) başına yasak konu (`guard_topic_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |
+| `guard_check_max_chars` | tenant | 20000 | Dene ve dış koruma API'sinde denetlenen metnin en çok karakteri (`guard_text_too_long`, 422). Önerilen varsayılan | **KS — guard alanı** |
+| `guard_checks_per_minute` | tenant | 600 | Dış koruma API'sinde (`/v1/guard/check`, `/v1/moderations`) kurumun dakikalık denetimi (429). Önerilen varsayılan | **KS — adım 9** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
 | `team_tpm` | tenant | 2 000 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |
 | `team_rpm` | tenant | 2000 | LiteLLM takımı `rpm_limit`; aynı | **Y12 — uygulanıyor** |
-| `search_per_minute` | tenant | 60 | portal-api arama denemesi (1.5'te agent-service araç çağrısı) | **1.4 — uygulanıyor** |
+| `search_per_minute` | tenant | 60 | portal-api arama denemesi ve RAG API'si `POST /v1/search` (aynı kurum kovası; 1.5'te agent-service araç çağrısı) | **1.4 — uygulanıyor** |
 | `agent_calls_per_minute` | tenant | 30 | portal-api "Asistana sor" (API tarafında anahtarın `rpm_limit`'i; agent-service'te Redis 1.9) | **1.5 — portalda uygulanıyor** |
 | `key_create_per_day` | tenant | 10 | portal-api | 1.1 |
 | `keys_per_tenant` | tenant | 50 | portal-api `POST /api-keys` (security Y2) | 1.1 |
@@ -214,6 +218,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |
 | `identity_outage_grace_s` | global | 900 | portal-api: izinler 5 dk'da bir Keycloak'tan tazelenir; Keycloak'a ulaşılamazsa (`identity_unavailable`) oturumdaki izinler bu kadar daha geçerli (0–3600, 0 = yok). Bitmiş Keycloak oturumu ek süre almaz; kurum belirteci (sohbet) Keycloak'sız basılamaz | **SG F2 — uygulanıyor** |
+| `guard_judge_timeout_ms` | global | 3000 | Koruma yargıcı çağrısının üst süresi (ms); aşılırsa istek geçer, "denetlenmedi" sayılır (K3). Önerilen varsayılan; sunucu ölçümüyle güncellenir | **KS — adım 6** |
 
 **Saat dilimi değişiminde sınırlar (DZ3 A5):** günlük (`task_runs_per_day`) ve aylık (`user_monthly_tokens`) sınırlar
 kurumun saat dilimiyle, değerlendirme anında okunan dilimle hesaplanır. Dilim değişince o anki gün / ay penceresi yeni

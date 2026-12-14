@@ -129,7 +129,7 @@ class RunOut(BaseModel):
 **Örnek istemci (`curl`)** — docs/03 › Genel ses API'si; sır yerine ortam değişkeni, alan adı yer tutucu:
 
 ```bash
-curl https://api.<alan>/v1/audio/speech -H "Authorization: Bearer $HISAR_API_KEY" \
+curl https://api.<alan>/v1/audio/speech -H "Authorization: Bearer $FABREON_API_KEY" \
   -H "Content-Type: application/json" -d '{"input": "Merhaba, size nasıl yardımcı olabilirim?"}' -o merhaba.wav
 ```
 

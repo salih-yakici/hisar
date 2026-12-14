@@ -18,9 +18,16 @@ TASK_PURPOSE = "task"                 # otonom görev anahtarı (OT O1): sahibin
 
 
 EMBED_PURPOSE = "embed"                 # gömme oturumunun kısa ömürlü anahtarı (ADR-020); listede görünmez
+# Kurumun yargıç anahtarı (KS, K1): yalnızca guard-service üretir (litellm-admin kuralı, adım 9a); korumadan çıkar
+GUARD_JUDGE_PURPOSE = "guard-judge"
+# Yargıç anahtarının kapattığı genel koruyucular (LiteLLM `default_on`; geçit yapılandırması adım 20): yargıç çağrısı
+# yeniden korumaya takılmasın (yönlendirme koruyucusu KYR, ADR-104 Ek 6 madde 2: yargıç döngüsü kapanır)
+GUARD_JUDGE_OPT_OUT = ("hisar-koruma", "hisar-koruma-anlam", "hisar-koruma-yonlendir")
+GUARD_JUDGE_ALIAS = "koruma"            # anahtar takma adı "<kısa ad>/koruma-<ek>": analitikte "Koruma" satırı
 
 
-INTERNAL_PURPOSES = frozenset({PORTAL_CHAT_PURPOSE, PORTAL_JOB_PURPOSE, EMBED_PURPOSE, "system-ingest"})
+INTERNAL_PURPOSES = frozenset({PORTAL_CHAT_PURPOSE, PORTAL_JOB_PURPOSE, EMBED_PURPOSE, GUARD_JUDGE_PURPOSE,
+                               "system-ingest"})
 
 
 class TenantStatus(StrEnum):

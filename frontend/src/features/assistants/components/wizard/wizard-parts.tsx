@@ -1,4 +1,4 @@
-/** Sihirbazın ortak parçaları: adım başlığı, açma kartı, yetenek bölümü, özet satırı. */
+/** Sihirbazın ortak parçaları: adım başlığı, açma kartı, yetenek bölümü, anahtarlı yetenek, özet satırı. */
 import { useState } from "react"
 import type { ReactNode } from "react"
 import type { UseFormReturn } from "react-hook-form"
@@ -6,6 +6,7 @@ import { ChevronDownIcon } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
+import { Switch } from "@/components/ui/switch"
 import type { WizardValues } from "@/features/assistants/schemas"
 
 export type Form = UseFormReturn<WizardValues>
@@ -54,29 +55,42 @@ export function ToggleCard({
   )
 }
 /**
- * Yetenekler adımında açılır kapanır grup: başlıkta ad ve seçili sayısı, tıklanınca seçenekler. Kapalı başlar;
- * hata varsa açılır (hata başlığın altında her zaman görünür).
+ * Sihirbazda açılır kapanır bölüm (Yetenekler grupları, Davranış katları): başlıkta ad ve özet (seçili sayısı ya da
+ * `summary`), tıklanınca içerik. Kapalı başlar (`defaultOpen` ilk çizimde açar); hata gelince açılır ve hata
+ * düzelince de açık kalır (odak gizlenen alanda kalmasın); hata varken de kullanıcı kapatabilir (hata başlığın altında
+ * her zaman görünür).
  */
 export function CapabilitySection({
   id,
   icon: Icon,
   title,
-  selected,
+  selected = 0,
   total,
+  summary,
+  defaultOpen = false,
   error,
   children,
 }: {
   id: string
   icon: LucideIcon
   title: string
-  selected: number
+  selected?: number
   total?: number
+  /** Başlık altındaki özet (verilirse seçili sayısının yerine; ör. Gelişmiş'in güncel değerleri) */
+  summary?: string
+  defaultOpen?: boolean
   error?: string
   children: ReactNode
 }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const expanded = open || !!error
+  const [open, setOpen] = useState(defaultOpen || !!error)
+  // Türetilmiş durum: yeni hata katı açar (bir kez); hata kalkınca açıklık korunur
+  const [seenError, setSeenError] = useState(error)
+  if (error !== seenError) {
+    setSeenError(error)
+    if (error) setOpen(true)
+  }
+  const expanded = open
   return (
     <section className={cn("rounded-xl border bg-card", error && "border-destructive/50")}>
       <button
@@ -93,11 +107,12 @@ export function CapabilitySection({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm font-medium">{title}</span>
           <span className="text-xs text-muted-foreground">
-            {selected > 0
-              ? total != null
-                ? t("{{count}} / {{total}} seçili", { count: selected, total })
-                : t("{{count}} seçili", { count: selected })
-              : t("Seçili yok")}
+            {summary ??
+              (selected > 0
+                ? total != null
+                  ? t("{{count}} / {{total}} seçili", { count: selected, total })
+                  : t("{{count}} seçili", { count: selected })
+                : t("Seçili yok"))}
           </span>
         </span>
         <ChevronDownIcon
@@ -111,6 +126,77 @@ export function CapabilitySection({
         {children}
       </fieldset>
     </section>
+  )
+}
+/**
+ * Yetenekler adımında anahtarlı tek yetenek (kod çalıştırma, tarayıcı, ses kanalı, görüşme sonucu): kapalıyken tek
+ * satır (ikon, ad, kısa açıklama, anahtar); açıkken uzun açıklama (`detail`) ve altında yeteneğin kendi ayarları
+ * (`children`; kapalıyken de görünmesi gereken uyarıyı çağıran koşullar). Anahtarın erişilebilir adı `label`,
+ * açıklamaları `aria-describedby` ile bağlı.
+ */
+export function CapabilityToggle({
+  id,
+  icon: Icon,
+  tone = "primary",
+  title,
+  summary,
+  detail,
+  checked,
+  onChange,
+  disabled,
+  className,
+  children,
+}: {
+  id: string
+  icon: LucideIcon
+  tone?: "primary" | "voice"
+  title: string
+  summary: string
+  detail?: string
+  checked: boolean
+  onChange: (on: boolean) => void
+  disabled?: boolean
+  className?: string
+  children?: ReactNode
+}) {
+  const open = checked && !!detail
+  return (
+    <div className={cn("flex flex-col gap-2 rounded-lg border p-4", className)}>
+      {/* Kapalıyken tek satır: ikon, metin ve anahtar ortada hizalı; açıkken uzun metin yukarıdan akar */}
+      <div className={cn("flex justify-between gap-4", open ? "items-start" : "items-center")}>
+        <div className={cn("flex min-w-0 gap-3", open ? "items-start" : "items-center")}>
+          <span
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-lg",
+              tone === "voice" ? "bg-voice/10 text-voice" : "bg-primary/10 text-primary"
+            )}
+          >
+            <Icon aria-hidden className="size-4" />
+          </span>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <label htmlFor={id} className="text-sm font-medium">
+              {title}
+            </label>
+            <p id={`${id}-description`} className="text-label break-words text-muted-foreground">
+              {summary}
+            </p>
+            {open && (
+              <p id={`${id}-detail`} className="text-label break-words text-muted-foreground">
+                {detail}
+              </p>
+            )}
+          </div>
+        </div>
+        <Switch
+          id={id}
+          aria-describedby={open ? `${id}-description ${id}-detail` : `${id}-description`}
+          checked={checked}
+          onCheckedChange={onChange}
+          disabled={disabled}
+        />
+      </div>
+      {children}
+    </div>
   )
 }
 export function SummaryRow({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {

@@ -20,3 +20,9 @@ export function TemplateBadge({ verified }: { verified: boolean }) {
     <StatusBadge tone="neutral">{t("Önizleme")}</StatusBadge>
   )
 }
+
+/** "Koruma kapalı" (KYR, ADR-104 Ek 6 madde 5a): asistanda profil kuralları uygulanmıyor; listede ve kartta görünür. */
+export function GuardOffBadge() {
+  const { t } = useTranslation()
+  return <StatusBadge tone="warning">{t("Koruma kapalı")}</StatusBadge>
+}

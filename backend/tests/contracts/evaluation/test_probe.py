@@ -15,6 +15,8 @@ Kullanıcı tarafı — `EvaluationService` (kayıt, soru önerisi) ve işçidek
   çalışır;
 - olmayan ya da başka kurumun asistanı `assistant_not_found` 404, arşivdeki `assistant_archived` 409, servis kapalıysa
   `assistant_unavailable` 502;
+- "Koruma kapalı" taslak (KYR sürüm 5) işçide de `ChatCalls` denetiminden geçer: `studio.assistants.manage`'siz
+  kimlik `forbidden` 403 alır, asistana çağrı gitmez; sahip / yönetici rolünün varsayılan izinleriyle geçer;
 - `judge` `judge` rolüyle sıcaklık 0, `complete` verilen rol / sistem / sıcaklıkla; cevap metni döner.
 """
 from __future__ import annotations
@@ -30,6 +32,8 @@ from apps.agent_service.api.auth import get_caller
 from apps.agent_service.dependencies import get_chat_service
 from apps.agent_service.main import create_app
 from hisar_core.errors import AppError
+from hisar_core.identity import Actor, Principal, Role
+from hisar_core.permissions import Perm
 from modules.conversations.adapters.agent_client import AgentModelChatClient, AgentServiceClient
 from modules.conversations.contract import ChatAnswer, ChatSource, ChatStep, ChatUsage
 from modules.conversations.services.chat_calls import CallSender, ChatCalls
@@ -182,6 +186,24 @@ async def test_ask_errors(probe):
         await _fails(p.ask(side.actor(), a.id, "x"), ("assistant_archived", 409))
         b = await m.new()
         await _fails(probe.down().ask(side.actor(), b.id, "x"), ("assistant_unavailable", 502))
+
+
+async def test_ask_guard_off_draft_requires_assistant_permission(probe):
+    side, p = probe.side, probe.probe
+    off = (Definition("strong", "Taslak talimatı", (), guard_enabled=False), [])
+    # ayırt edici izin kümesi: taslak izni var, asistan izni yok (varsayılan rollerde ikisi hep birlikte)
+    drafter = Principal(side.acme, Actor.USER, "kc-acme", Role.MEMBER,
+                        permissions=frozenset({Perm.CHAT_USE.value, Perm.CHAT_DRAFT.value}))
+    async with made(side) as m:
+        a = await m.new()
+        calls = len(probe.agent())
+        await _fails(p.ask(drafter, a.id, "Taslakla?", draft=off), ("forbidden", 403))
+        assert len(probe.agent()) == calls                              # asistana çağrı gitmedi
+        for role in (Role.OWNER, Role.ADMIN):                           # işçi kimliği: rol varsayılanları
+            await p.ask(side.actor(role=role), a.id, "Taslakla?", draft=off)
+            _, meta = probe.agent()[-1]
+            assert meta["draft"]["definition"]["guard_enabled"] is False
+        assert len(probe.agent()) == calls + 2
 
 
 async def test_judge_and_complete(probe):

@@ -83,7 +83,7 @@ http:
         || PathPrefix(`/api/files/`)
         || Path(`/api/usage`) || Path(`/api/usage/assistant-health`) || Path(`/api/usage/patterns`) || PathPrefix(`/api/usage/assistants/`) || Path(`/api/usage/runs`) || PathPrefix(`/api/usage/runs/`) || Path(`/api/usage/end-users`) || Path(`/api/usage/users`) || Path(`/api/usage/value`) || PathPrefix(`/api/usage/value/`) || Path(`/api/usage/me`) || Path(`/api/usage/limits`) || PathPrefix(`/api/usage/limits/`) || PathPrefix(`/api/marketplace/`) || Path(`/api/status`) || Path(`/api/activity`)
         || Path(`/api/playground/models`) || Path(`/api/models`)
-        || Path(`/api/guardrails`) || Path(`/api/guardrails/preview`)
+        || Path(`/api/guardrails`) || PathPrefix(`/api/guardrails/`)
         || PathPrefix(`/api/mcp/`) || Path(`/api/change-requests`) || PathPrefix(`/api/change-requests/`)
         || Path(`/api/tasks`) || PathPrefix(`/api/tasks/`) || PathPrefix(`/api/actions/`)
         || Path(`/api/memory`) || PathPrefix(`/api/memory/`)
@@ -201,6 +201,15 @@ http:
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       service: litellm
       priority: 50
+    # Koruma API'si (KS, ADR-104): müşterinin anahtarıyla metin denetimi (`/v1/guard/check`) ve OpenAI uyumlu
+    # `/v1/moderations`; guard-service anahtarı platform sözleşmesiyle doğrular. Geçit ucu (LiteLLM'in çağırdığı) ve
+    # iç uçlar (/internal/*, /health) dışarı açılmaz. litellm-closed'un (öncelik 10) önünde.
+    guard-public:
+      rule: >-
+        Host(`{{ env "API_HOST" }}`) && (Path(`/v1/moderations`) || PathPrefix(`/v1/guard/`))
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
+      service: guard-service
+      priority: 60
     # Genel ses API'si (ADR-088): müşterinin anahtarıyla STT / TTS; voice-service anahtarı platform sözleşmesiyle
     # doğrular, LiteLLM'in ses uçları dışarı açılmaz. Gövde sınırı voice-service'te (Content-Length + stt_file_max_bytes).
     # detect: filigran okuması (SES S4b); batches: toplu transkripsiyon (S5; önek segmentli, kendi alt yolları).
@@ -271,3 +280,6 @@ http:
     voice-agent:
       loadBalancer:
         servers: [{url: "http://voice-agent:8700"}]
+    guard-service:
+      loadBalancer:
+        servers: [{url: "http://guard-service:8500"}]

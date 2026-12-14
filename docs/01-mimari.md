@@ -19,6 +19,7 @@
 | `rag-service` | 8200 | Alma hattı, arama, bağlam derleme |
 | `agent-service` | 8300 | Asistan çalıştırma, araç çağrısı |
 | `litellm` | 4000 | Gateway: anahtar, kota, yönlendirme, kayıt |
+| `guard-service` | 8500 | Koruma Servisi (guard modülü, KS, ADR-104): geçit koruma ucu (LiteLLM Generic Guardrail API), Dene ve araç argümanı kuralları için iç uçlar, dış koruma API'si |
 | `ingest-worker` | — | Asenkron doküman işleme (DBOS işçisi, `knowledge.ingest` kuyruğu) |
 
 ### Veri katmanı

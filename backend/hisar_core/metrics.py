@@ -137,15 +137,6 @@ def observe_dangling(counts: dict[str, int]) -> None:
         DANGLING_REFERENCES.labels(reference).set(n)
 
 
-# KR: kayıtlı ve etkin koruması geçidin belleğinde yüklü olmayan kurum sayısı (istekleri korumasız geçer); beklenen 0.
-GUARDRAILS_NOT_LOADED = Gauge("hisar_guardrails_not_loaded",
-                              "Koruması model geçidinde yüklenmeyen kurum (uzlaştırıcı, KR)")
-
-
-def observe_guardrails(not_loaded: int) -> None:
-    GUARDRAILS_NOT_LOADED.set(not_loaded)
-
-
 def route_template(request: Request) -> str:
     route = request.scope.get("route")
     return getattr(route, "path", None) or "unmatched"   # eşleşmeyen yol etiketi patlatmasın
@@ -196,3 +187,16 @@ def observe_reconciled(changes: Iterable[_Change]) -> None:
 # RR: yeniden sıralayıcı hatası → arama RRF sırasıyla döndü (kalite düşer, arama durmaz). Etiket yok.
 SEARCH_RERANK_FAILURES = Counter("hisar_search_rerank_failures_total",
                                  "Yeniden sıralayıcı yanıt vermediği için RRF sırasıyla dönen aramalar")
+
+
+# KS (ADR-104): Koruma Servisi. Kurum, profil ve kural etiket DEĞİL (kardinalite; kırılım Etkinlik tablosunda).
+# `stage`: rules | semantic | redirect (KYR); `outcome`: Outcome değerleri + no_tenant (kuruma bağlanamayan çağrı) +
+# disabled (kurum korumayı tamamen kapattı, KYR).
+GUARD_CHECKS = Counter("hisar_guard_checks_total", "Koruma denetimi sonuçları (aşama, taraf, sonuç)",
+                       ["stage", "side", "outcome"])
+GUARD_JUDGE_SECONDS = Histogram("hisar_guard_judge_seconds", "Koruma yargıcı çağrısının süresi",
+                                buckets=(0.1, 0.25, 0.5, 1, 2, 3, 5, 10))
+# `reason`: unavailable | timeout | budget | denied — alarm (GuardJudgeUnavailable) yalnızca ilk ikisine bakar
+GUARD_JUDGE_UNAVAILABLE = Counter("hisar_guard_judge_unavailable_total",
+                                  "Koruma yargıcına ulaşılamadığı için denetlenmeyen istekler (nedene göre)",
+                                  ["reason"])

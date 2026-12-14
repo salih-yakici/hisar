@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
+from modules.harness.domain.caller import GuardSelection
 from modules.studio.contract import (
     DEFAULT_RETRIEVAL_MODE,
     Definition,
@@ -65,6 +66,18 @@ class AssistantDefinition:
     plan_approval: bool = False     # ilk plan kullanıcı onayına düşer (AM3)
     user_memory: bool = False       # kullanıcı belleği (AM5, ADR-084)
     assistant_memory: bool = False  # asistan belleği, onay kartıyla (AM5)
+    context_keep_pct: int | None = None  # özetten sonra aynen kalan kısım, eşiğin %'si (BGD K2); None: kurumun ayarı
+    # Gelişmiş örnekleme değerleri (MAY; ad → değer, boş: modelin önerisi); çağrıda rolün bugünkü şemasıyla temizlenir
+    sampling: Mapping[str, float] = field(default_factory=dict[str, float], hash=False)
+    # Koruma (KS): profil kimliği (None → kurum varsayılanı), anlamsal denetim ve "Koruma kapalı" (KYR); model
+    # çağrısının belirtecine gider. Her asistan kendi tanımından: alt asistan üstün seçimini devralmaz
+    guard_profile: str | None = None
+    semantic_guard: bool = True
+    guard_enabled: bool = True
+
+    @property
+    def guard(self) -> GuardSelection:
+        return GuardSelection(self.guard_profile, self.semantic_guard, enabled=self.guard_enabled)
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -90,7 +103,9 @@ class AssistantDefinition:
                    planning=d.planning, task_memory=d.task_memory, browser=d.browser,
                    browser_read_only=d.browser_read_only,
                    subtasks=d.subtasks, plan_approval=d.plan_approval, user_memory=d.user_memory,
-                   assistant_memory=d.assistant_memory)
+                   assistant_memory=d.assistant_memory, context_keep_pct=d.context_keep_pct,
+                   sampling=dict(d.sampling), guard_profile=d.guard_profile, semantic_guard=d.semantic_guard,
+                   guard_enabled=d.guard_enabled)
 
 
 NO_COLLECTIONS_ANSWER = (

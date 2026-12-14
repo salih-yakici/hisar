@@ -7,7 +7,6 @@
   "Bu dönemde asistan çağrısı yok.": "No agent calls in this period.",
   "Dokümanlarına dayanarak cevap veren asistanların. Portaldan dene, uygulamandan API ile kullan.": "Your agents that answer based on your documents. Try them in the portal; use them from your app via the API.",
   "Harcama (30 gün)": "Spend (30 days)",
-  "Kişisel veriler modele ulaşmadan maskelenir ya da istek engellenir (KVKK). Kurallar tüm asistanlarda ve API'de geçerli.": "Personal data is masked before it reaches the model, or the request is blocked (KVKK). Rules apply to all agents and the API.",
   "Kullanım ve harcama bilgisini kurum yöneticileri görür.": "Usage and spend are visible to organization administrators.",
   "Kurumundaki kişiler, rolleri ve grupları.": "People in your organization, their roles and groups.",
   "MCP bağlantılarını kurum yöneticisi yönetir.": "MCP connections are managed by the organization's administrator.",

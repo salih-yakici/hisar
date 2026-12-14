@@ -652,6 +652,10 @@ ANAYASA §16'da tetikleyiciyle (koruması açık 300 kurum, sunucuda > 100 ms, y
 `policies: []`, `x-litellm-disable-callbacks` başlığı ve `mock_response`: on yolun hepsinde iki koruyucu uygulandı,
 TCKN maskelendi (LiteLLM bu alanları gövdeden siliyor; başlık yalnızca ücretli sürüm + yönetici ayarıyla).
 
+**Ek (KS, 2026-12-09): Koruma Servisi (ADR-104).** Kurum başına LiteLLM koruyucusu, uzlaştırıcı ve
+`GuardrailsNotLoaded` kalktı; doğruluk kaynağı guard profilleri. Atlatma denemesi bulgusu (istekle kapatılamaz) aynen
+geçerli; korumadan çıkış yalnızca yöneticinin yazdığı yargıç anahtarı üst verisiyle (ADR-104 madde 8).
+
 ## ADR-020 — Asistanı müşteri uygulamasına gömme: sunucudan kısa ömürlü opak belirteç
 
 **Sorun.** Müşteri asistanı kendi İK/ERP sayfasına koymak istiyor (iframe / SDK). API anahtarı tarayıcıya
@@ -976,6 +980,30 @@ ekranı sonraki iş. Ollama'da `guard` rolü yok (sohbet ucu şablonu bozuyor): 
 **Geri dönüş koşulu.** Seçilen model kabul ölçütünü sağlamazsa koruma modeli yalnızca talimat saldırısı ve
 cevap tarafında çalışır, kullanıcı mesajı yalnızca işaret için arka planda sınıflandırılır.
 
+**Ek (Q4, 2026-12-05): deneme süresince pasif.** Ana modelin Qwen4-35B-A3B-FP8 ile denenmesi için GPU payı
+gerekiyor; anlamsal koruyucu (b') deneme süresince pasiftir (TL kararı 2026-12-05, plan `docs/planlar/Q4.md`).
+- `guard` rolü katalogda (`infra/models.toml`) yok; `hisar_guard.py` rol yokken girdiyi aynen döner, sınıflandırıcıyı
+  çağırmaz (tasarlanmış yol, `test_without_guard_role_the_guard_is_idle`); Koruma ekranındaki "Anlamsal koruma açık"
+  kutusu gizlenir (`/auth/me` `semantic_guard=false`).
+- Kapalıyken cevapta tehdit / nefret / ayrımcılık engeli ve `guard.flag` işareti yoktur; `guard.unavailable` ve
+  `GuardModelUnavailable` alarmı da üretilmez (security kaydı `docs/denetim/2026-12-05-q4-security.md`, veto yok).
+- Kurum koruma kuralları (ADR-019, KR) sürer: TCKN / IBAN maskeleme, kelime ve desen engeli rol kullanmaz.
+- Reddedilenler: koruma modelini açık tutan seçenekler — Qwen3Guard-Gen-4B 0,10 payla (yukarıdaki "Açık" maddesi) ve
+  Qwen4 0,61; Qwen4 0,56 ile Qwen3Guard-Gen-8B. İkisi de Qwen4'ün payını ölçülmemiş bir sınıra indirir.
+- Geri açma koşulu: (a) deneme retle biterse sunucu main'e döner, koruma kendiliğinden açılır; (b) kabulde koruma,
+  Qwen4 ile birlikte sığdığı ölçülen bir payla ya da daha küçük bir koruma modeli ölçülünce ayrı işle geri açılır
+  (geri açma ölçüm ister); açılana kadar bu ek geçerlidir.
+- Geri açma yolu: `qwen3guard-8b` `state = "active"` ve `guard` rolü; akış docs/15 › Yaşam döngüsü › Aç (GPU önce,
+  sonra uygulamada `update.sh`).
+
+**Ek (KS, 2026-12-09): Koruma Servisi (ADR-104).**
+- Kabul ölçütü bu iş için TL kararıyla askıda (T1: "ölçemeden ilerleyelim ölçmek ile şu an uğraşmak istemiyorum");
+  dengeleyici: profilde izle kipi.
+- "Her isteği genel amaçlı büyük modele sormak" reddi kısmen kalktı: yargıç yalnızca etkin kategori / konu varken,
+  girdide kullanıcı mesajı başına, çıktıda cümle başına çağrılır.
+- `hisar-anlamsal` ve `hisar_guard.py` kalktı; Qwen3Guard'a dönüş yeni bağdaştırıcı ister (Q4 ekindeki geri açma yolu
+  bununla değişir).
+
 ---
 
 ## ADR-026 — GPU sunucusu modelleri: tek H200, Qwen3.8-27B + bge-m3 + Qwen3-Reranker + Qwen3Guard, `bp-` adları
@@ -1047,8 +1075,66 @@ istisnası gerekmez); kurum anahtarıyla `/v1/rerank` doğrudan da çağrılabil
 Qwen3-Reranker model kartının talimat biçimi `models.toml`'da (`rerank_query` / `rerank_document`); ham metinle
 sıralama bozuluyor. Ölçüm `evals/reports/2026-10-16-rerank.md` (uzun set MRR 0,66 → 0,86).
 
+**Ek (MY, 2026-12-05): model yaşam döngüsü.** TL: "bizim yeni modeller eklememiz çok esnek olmalı … aç, kapa ekle,
+pasife al bakıma al vs, yönetilmesi lazım. Emekli de edeceğimiz modeller olacak."; plan `docs/planlar/MY.md`
+(sürüm 2, TL: "Onaylıyorum (Önerilen)"; denetmen UYGUN `docs/denetim/2026-12-06-my-tasarim-2.md`).
+1. Her model `state` taşır: `active` | `standby` | `retired`; yazılmazsa `active`.
+2. Çalışan her şey yalnızca açık modellerden üretilir: GPU servisi, geçit kaydı, takım izni, fiyat, izleme hedefi ve
+   pay toplamı (≤ 0,92; tek hesap `gpu_share_total`).
+3. Rol, takma ad ve yedek yalnızca açık modeli gösterir.
+4. Beklemedeki model tam tanımlıdır, ağırlığı diskte kalır, portu ayrılmıştır; açmak tek satırdır.
+5. Emekli model `retired_on` ve (müşteri modelinde) açık, aynı türde `replacement` taşır. Adı kullanım geçmişinde
+   kendi adıyla kalır, fiyat geçmişi tabloda kalır.
+6. Sıra: ekleme = blok (`standby`) + ağırlık indirme; açarken önce GPU (imaj, açılış, bellek ölçümü, duman testi),
+   sonra uygulama; kapatırken önce uygulama, sonra GPU. `make gpu-up` dosyadan çıkan servisi kaldırır; güncelleme
+   betiği model kataloğu değişince izleme hedeflerini yeniden üretir.
+7. Süreç: ekleme, açma, kapatma ve emeklilik — her durum değişikliği — kısa plan, denetmen tasarım kapısı ve TL
+   onaylı commit'le yapılır; kapı muafiyeti yoktur (TL kararı K1, 2026-12-05, "Evet, her seferinde plan").
+
+Gerekçe: bugün katalogdaki her model GPU'da çalışmak zorunda; altı model pay sınırını (0,92) tam dolduruyor ve bir
+modeli kapatmanın tek yolu bloğunu silmek (Q4'ün ilk sürümü Qwen 3.8'i ve koruma modelini böyle silecekti; tanım,
+port ve geçmiş ad kaybolacaktı). 6–7 yeni model katalogda dururken GPU'ya ancak sığanlar açık olabilir. Durumun yeri `models.toml`'dur,
+çünkü GPU dosyası Mac'te `make models` ile katalogdan üretilip pakete giriyor ve GPU sunucusu veritabanına erişmiyor;
+adların tek kaynağı da bu dosyadır (§7.5). Üretici bugün de katalogdan yazdığı için açık olmayan bloğu atlamak tek
+kaynakta kalır. Rol ve takma adın yalnızca açık modeli göstermesi, kapatılan modelin asistanları sessizce başka modele
+düşürmesini önler; yanlış satır dağıtımdan önce katalog doğrulamasında hata verir. İki durum yerine üç durum (bakım =
+beklemede) akışı tek tutar.
+
+Reddedilenler:
+- durum Postgres'te (uzaktan GPU yönetimi);
+- Compose profili (iki kaynak);
+- örtük rol düşürme;
+- ayrı `maintenance` durumu (TL K2: "Aynı olsun");
+- durum değişikliği için kapı muafiyeti (TL K1: "Evet, her seferinde plan");
+- izleme hedefini elle yenileme (unutulan adımı alarm yakalamaz).
+
+Geri dönüş koşulu: GPU sunucusu ikinci karta ya da ikinci sunucuya çıkarsa (pay modeli tek kart varsayar) ya da
+durumun uzaktan, konsoldan yazılması gerekirse ek yeniden değerlendirilir (anayasa değişikliği). Geri alma: `state`
+satırları silinirse katalog bugünkü davranışa döner (yazılmayan `active`); beklemedeki / emekli bloklar ancak o
+zaman silinmelidir.
+
 **Geri dönüş koşulu.** İK setinde başarı yerel 14B'nin (37/40) altında kalırsa ya da p95 ilk token > 2 sn ise
 Qwen3.6-35B-A3B'ye (ya da yeni bir Qwen sürümüne) geçilir; değişen yalnızca `models.toml` (+ `make models`, `make models-sync`).
+
+**Ek (MAY, 2026-12-07): model başına örnekleme parametreleri ve ekranda ad.** Sohbet modeli `models.toml`'da
+`[…models."<anahtar>".sampling]` alt tablosuyla asistanda ayarlanabilen parametreleri, aralığını ve önerisini
+(modelin `generation_config.json`'ı ya da model kartı) bildirir; adlar sözleşmedeki kapalı listeden
+(`SamplingName`). Asistan değeri sürümünde `definition.sampling` olarak saklar; boş alan gönderilmez (vLLM
+`generation_config`). Asistan modeli rolle tutmayı sürdürür (H18 K1); ekranda yalnızca modelin adı görünür.
+Model ya da rolün modeli değişince yeni şemada olmayan değer gönderilmez. Reddedilenler: asistanın modeli adla
+tutması (beklemeye alınan modelde bütün asistanlar durur); serbest parametre adı (denetim alanlarını ezebilir);
+önerinin her istekte gönderilmesi (bütün asistanların davranışı değişir, K2). Geri dönüş: tablolar silinirse
+Gelişmiş bölüm boşalır, kayıtlı değerler gönderilmez. Plan `docs/planlar/MAY.md`, kayıt
+`docs/denetim/2026-12-06-may-tasarim.md`.
+
+**Ek (Q4, 2026-12-08): sohbet rolleri Qwen4-35B-A3B-FP8'de.** strong, medium ve judge `qwen4-35b-a3b`'ye geçti (TL
+2026-12-05; kabul TL 2026-12-08 "Kabul et (Önerilen)", ölçüm `docs/denetim/2026-12-08-q4-kabul.md`). Kendi vLLM imajı
+`vllm/vllm-openai:qwen4@sha256:63a1…` (kanal etiketi, TL kararıyla; yapı commit'i `f247de72` herkese açık depoda
+doğrulanamadı, asıl sabitleme özet; resmî sürümlü etikete geçiş kabul şartı, ayrı iş). Uzak kod revizyon aeea6b31 (kod
+4d35041f ile aynı; yalnızca MTP ağırlıkları), security incelemesiyle; konteyner önkoşulları VS. n-gram tablosu GPU'da
+(TL), MTP açık, pay 0,71, bağlam 65 536, port 8008. Sunucu örnekleme varsayılanı yok (modelin generation_config'i);
+denenen top_p 0,8 + presence_penalty 1,5 sıkıştırmada doğruyu 19/24'ten 5/24'e düşürdüğü için reddedildi (S5b).
+Qwen3.8-27B ve Qwen3Guard-8B `standby` (MY); ağırlıklar diskte. Bilinen zayıflık: uydurma tabandan yüksek (takip).
 
 ---
 
@@ -1385,6 +1471,11 @@ sertifikası WAF ile sunucu arasında kalır ve HTTP-01 için WAF'ın `/.well-kn
 80'den Traefik'e geçirmesi gerekir. Bu ADR yazılırken Loki'deki `LoginFailureSpike` kuralının hiç tetiklenmediği
 bulundu (ham JSON satırındaki `\"` LogQL'de çift tırnakla kaçış sayılıyordu); kural ve Grafana paneli ham dizeyle
 düzeltildi.
+
+**Ek (VS, 2026-12-07).** GPU sunucusunda aynı zincir model konteynerlerinin köprüsünden (`hisar-models`) dışarı yeni
+bağlantıyı da düşürür (Q4 uzak kodu, GD TN3). Yanıtlar `ESTABLISHED` kuralıyla geçer. Model konteynerleri ayrıca
+`cap_drop: [ALL]`, `no-new-privileges` ve dış çözücüsüz (`dns: 127.0.0.1`). Docker iç ağı (`internal: true`)
+yayımlanan portu kapattığı için seçilmedi. Plan `docs/planlar/VS.md`, kayıt `docs/denetim/2026-12-07-vs-tasarim.md`.
 
 ## ADR-036 — Kendini iyileştiren döngü: geri bildirim, değerlendirme adayı, eksik bilgi
 
@@ -5030,6 +5121,34 @@ sürüm başlığı (`Api-Version`) (bugün tek sürüm yaşıyor, istemci sayı
 Geri dönüş: dış istemci sözleşmesi (SLA) birden fazla sürümün eşzamanlı yaşamasını isterse sürüm başlığı ya da yol
 sürümü için yeni ADR; eşanlamlı sürenin "bir sürüm" yetmediği bir müşteri kaydı olursa madde 4 süresi ADR ekiyle uzar.
 
+**Ek 1 (MY, 2026-12-05): model kataloğu adları.** Plan `docs/planlar/MY.md` (sürüm 2, TL: "Onaylıyorum (Önerilen)";
+denetmen UYGUN `docs/denetim/2026-12-06-my-tasarim-2.md`); yaşam döngüsü ADR-026 ekinde (MY).
+- Madde 4'ün istekte bir sürüm eşanlamlı kuralı model adlarına uygulanmaz: eski ad başka modeli gösteremez (§7.5).
+- Modelden çıkış emeklilikle olur: docs/03 `### Dış sözleşme değişiklikleri` duyurusu, tarihte `model_retired`
+  410 ve yerine geçen ad `details[0].issue`'da. Beklemedeki müşteri modeli `model_disabled` 503 döner (ADR-095
+  madde 1: kurulumda kapalı). Müşteri modeli olmayan (`customer = false`) model kapalı ya da emekli olsa da
+  geçidin bugünkü yanıtını alır.
+- Geçidin doğrudan uçları geçidin kendi yanıtını verir.
+- Bu ek Q4 planındaki ADR-099 eki taslağının yerine geçer. Q4 sürüm 3 kendi taslağını düşürür ve bu eke başvurur.
+
+Gerekçe: model adı bir yeteneği ve fiyatı adlandırır; eski adın bir sürüm boyunca başka modeli göstermesi
+müşteriye haber vermeden farklı kalite ve fiyat vermek olur, adın tek kaynağı da `models.toml`'dur (§7.5). Eski adın
+eski modeli göstermeye devam etmesi ise GPU'da çalışmayan model için mümkün değildir (pay sınırı). Açık hata ve
+duyuru, müşterinin geçişi kendi zamanında yapmasını sağlar.
+
+Reddedilenler:
+- LiteLLM `model_group_alias` ile eski adı yeni modele yönlendirmek (Q4'te TL reddi; ad `models.toml` dışına
+  yazılır);
+- bir sürüm boyunca eski modeli çalışır tutmak (tek kartta pay sınırı);
+- bugünkü `chat_model_not_allowed` 403 (yanıltıcı: anahtarın izni var, model yok);
+- emekli ad için 404 (yerine geçen ad verilemez, ad hiç yokmuş gibi görünür);
+- beklemedeki model için `model_unavailable` 503 (ADR-095: `_unavailable` = 502, istemci yeniden dener).
+
+Geri dönüş koşulu: geçidin kendisi emekli ya da kapalı ada takım izni denetiminden önce açık hata üretebilir hâle
+gelirse (ör. kimlik doğrulamadan önce çalışan kanca ya da dağıtım tarihine göre ret) agent-service denetimi
+kaldırılır ve geçidin yanıtına geçilir; TL eski adla yönlendirmeyi isterse ek düşer ve ADR-099 madde 4 model
+adlarına da uygulanır (ikisi de anayasa değişikliği).
+
 ## ADR-100 — Görüşme sonucu şeması: seçimli, yayın sürümünde tanım, voice'ta JSONB, içeriksiz webhook ve okuma API'si (GS, 2026-11-27)
 
 Bağlam: Sesli asistanlar (memnuniyet anketi, tahsilat hatırlatma) görüşmede kurumun kaydetmek ve kendi sistemine
@@ -5253,3 +5372,276 @@ gerçek karardır.
 - Sonraki üç planda hat sonu, teslim ya da CI'da madde 4 yüzünden plan dışında kalan bir sözleşme ya da kalıcı ad
   kırığı çıkarsa madde 4 geri alınır.
 - Üç planın sonunda TL ölçümleri değerlendirir: sürüm, tur, soru ve uygulama kararı sayısı.
+
+## ADR-103 — CI kapsamı: parçalı tam takım, belge PR'ında belge testleri (CIH, 2026-12-04)
+
+**Durum:** kabul (TL 2026-12-04: "Evet, atlansın (Önerilen)" / "Actions'ın kendi iş koşulu (Önerilen)" / "Evet, iki
+parça (Önerilen)"; sürüm 3: "Devam, sürüm 3 (Önerilen)"). Plan `docs/planlar/CIH.md` sürüm 3 @ `09dd385a`; tasarım ve
+anayasa incelemesi `docs/denetim/2026-12-04-cih-tasarim-3.md`.
+
+**Bağlam.** CI 7 dk 20 sn sürüyordu (koşu 47291474255); backend testleri tek süreçte 7 dk 1 sn, ön yüz 3 dk 57 sn.
+Yalnızca plan ya da kayıt değişen PR da aynı süreyi bekliyordu.
+
+**Karar.**
+1. Backend takımı GitHub Actions matrix ile üç parçada koşar; parçalar `.github/scripts/ci_parts.py` › `PARTS`'ta
+   dizin listesiyle, son parça "geri kalan her şey"dir (`--ignore=`). `backend-check` işi her koşuda parçaların
+   `--collect-only` kimliklerinin birleşiminin aynı commit'in tam listesine eşit, kesişimin boş olduğunu denetler.
+2. Ön yüz testleri vitest'in kendi `--shard` seçeneğiyle iki parçada; tür denetimi, lint, biçim ve üretilen tip
+   denetimi ayrı işte.
+3. Yalnızca belge değişen PR'da ağır işler (backend parçaları, `backend-check`, ön yüz, servisler, altyapı) atlanır;
+   kapı kaydı, güvenlik taraması ve belge testleri koşar. Fark `git diff --name-only BASE...HEAD` (birleşme tabanı);
+   boş fark ya da hata tam koşudur. `main`'e her push tam takımdır.
+   - Belge: `docs/**`, `.claude/**`, `CLAUDE.md`, `README.md`.
+   - Belge sayılmayan: `docs/03-api-sozlesmesi.md`, `docs/demo/**` (testlerce okunur).
+   - Belge testleri: `backend/tests/test_agent_docs.py`, `backend/tests/test_modules.py`,
+     `backend/tests/test_update_plan.py`, `backend/tests/test_tl_approval_check.py`, `backend/tests/test_ci_parts.py`
+     (ADR-103 metnini okuyan eşitlik testi; bu listeyi değiştiren belge PR'ında da koşar),
+     `backend/tests/test_english_code.py` (.claude altındaki dosya adlarını denetler; ek 1).
+
+   Bu listeler `ci_parts.py`'de harfiyen aynıdır (`backend/tests/test_ci_parts.py` eşitlik testi); değiştirmek
+   anayasa değişikliğidir (`PARTS` hariç).
+4. Atlama Actions'ın iş koşuluyla (`needs` + `if`); atlanan iş "Success" raporlar. Her zaman koşan "CI sonucu" işi
+   bütün işlerin sonucunu toplar; zorunlu kontrol açılırsa yalnızca ona bağlanır.
+
+**ADR-101 / ADR-102 ile ilişki.** "Kaçan tüketiciyi CI tam takımı yakalar" gerekçesi (ADR-101 › Reddedilenler,
+ADR-102 › Gerekçe) kod değişen her PR'da ve `main` push'unda geçerli kalır: kod değişen PR hiçbir testi atlamaz.
+
+**Reddedilenler.**
+- İş akışı düzeyi `paths-ignore`: kapı kaydını da atlatır; zorunlu kontrol açılırsa belge PR'ı beklemede kalır.
+- `dorny/paths-filter`: yığında yok (§8), yerleşik iş koşulu aynı işi görür.
+- pytest-xdist: yığında yok; oturum fikstürlerini (Postgres, DBOS) işçi başına ayırmak ister.
+- pytest-split: yığında yok; dizin listesi ve `--collect-only` denetimi yeterli.
+- Yalnızca bölme (atlama yok): belge PR'ı ≈ 3 dk beklerdi; TL atlamayı seçti.
+
+**Geri dönüş koşulu.** Belge listesi dışında bir belgeyi okuyan test `main` push'unda kırılırsa belge tanımı ya da
+belge testi listesi anayasa değişikliğiyle güncellenir; aynı durum tekrarlarsa belge atlaması kaldırılır (madde 3).
+
+**Ek 1 (2026-12-04, CIH sürüm 4; TL: "Evet, listeye ekle (Önerilen)").** Madde 3 belge testleri listesine
+`backend/tests/test_english_code.py` eklendi. Test `.claude` altındaki izlenen dosya adlarını denetler
+(`test_file_names_are_english`); plan onu "belge okumuyor" diye listeden çıkarmıştı ve belge PR'ında `.claude`'a
+eklenen Türkçe adlı dosya ancak `main` push'unda kırmızı verirdi (hat sonu incelemesi, ORTA). `ci_parts.py` ›
+`DOCS_TESTS` aynı değişiklikle güncellendi; eşitlik testi değişmedi. Aynı incelemeyle `test_ci_parts.py`, `ci.yml`
+backend matrix `part:` listesinin `sorted(PARTS)`'a eşit olduğunu da denetler (yeniden dengelemede parça sessizce
+düşmez).
+
+---
+
+## ADR-104 — Koruma Servisi: guard modülü, Generic Guardrail API, profil + taban, LLM yargıç (KS, 2026-12-09)
+
+**Durum:** kabul (TL 2026-12-09: plan sürüm 2 "Onaylı, denetmene gönder (Önerilen)"; K1 "Müşteri bunu açıp
+kapatabilsin asistan özelinde , her kurumun kendi hesabına yazılmalı . Bu şekilde planla"; K2 "Kayıtlı modeli adıyla
+seçer (Önerilen)"; K3 "Model düşerse çalışma devam edebilir . Sadece guard modelinin düştüğü uyarı olarak
+verilmeli"; sürüm 3 "Onaylı, denetmene gönder (Önerilen)"). Plan `docs/planlar/KS.md` sürüm 3; kararlar
+`docs/denetim/2026-12-09-tl-karar-KS-kapsam.md`; tasarım kapısı `docs/denetim/2026-12-09-ks-tasarim.md`,
+`docs/denetim/2026-12-09-ks-tasarim-2.md`.
+
+**Bağlam.** Koruma iki parçaydı: kurum başına iki LiteLLM koruyucusu (ADR-019, KR; `LITELLM_MAX_CALLBACKS`
+sınırı, uzlaştırıcı, `GuardrailsNotLoaded`) ve boştaki tek ortak anlamsal koruyucu (ADR-025 b', Q4). Asistan başına
+koruma, dış koruma API'si ve "metni dene"de anlamsal sonuç yoktu; "metni dene" LiteLLM içerik filtresinin Python
+taklidiydi (iki kopya kural motoru). TL: "Guardrails ayrı bir servis olmalı api olarakta", profiller, asistan
+özelinde profil, arayüzden seçilen değiştirilebilir model.
+
+**Karar.**
+1. Yeni modül **guard** (§2) ve süreç **guard-service** (`apps/guard_service`). Tablolar `guard_profiles`,
+   `guard_floors`, `guard_activity`, `guard_model_changes`. Sahip platform-engineer.
+2. Geçit: LiteLLM'in Generic Guardrail API'si (çekirdek, MIT), iki genel koruyucu (`default_on: true`):
+   `hisar-koruma` (`pre_call` + `post_call`, akışta `incremental_diff` + `stream_holdback_chars`: cümle cümle) ve
+   `hisar-koruma-anlam` (`during_call`, girdi anlamı). Kurum başına koruyucu, uzlaştırıcı ve `hisar-anlamsal` kalkar.
+3. Tek kural motoru (kendi kodumuz, §6 istisnası; §16 "Ortak koruyucu" satırının öngördüğü): belirlenimci kurallar
+   önce, uygulanan engelde yargıca gidilmez; sonra `Judge` portu arkasında LLM yargıç
+   (`inference.ChatGateway.complete_json`). Aynı motor geçitte, dış API'de (`/v1/guard/check`, OpenAI uyumlu
+   `/v1/moderations`) ve portaldaki Dene'de.
+4. Profil (girdi / çıktı kategori eylemleri, KVKK varlıkları, kelime / kalıp, yasak konular, ret cümlesi, izle /
+   uygula kipi; yeni profil izle ile başlar), kurum varsayılanı ve kapatılamaz taban (kural başına
+   `max(taban, profil)`; taban her kipte uygulanır). Asistan tanımında profil ve "Anlamsal denetim" anahtarı; taban
+   anlamsal kategori zorluyorsa anahtar kapatılamaz.
+5. Koruma modeli operatör konsolundan, platform geneli, kayıtlı açık müşteri sohbet modelinden seçilir
+   (`guard_model_changes`, yalnızca ekleme: operatörün değişiklik kaydı); §7.5'e tek istisna.
+6. Maliyet (K1): yargıç çağrısı kurumun LiteLLM takımında üretilen kısa ömürlü, tek modelli `guard-judge`
+   anahtarıyla; harcama, bütçe ve hız sınırı kurumun. Döngü, yöneticinin yazdığı anahtar üst verisi
+   `opted_out_global_guardrails` ile kırılır. §7.6 değişmez.
+7. Erişilemezlik (K3): servis ya da yargıç modeli erişilemezse iki katman da açık-hata (`unreachable_fallback:
+   fail_open`, `fail_on_error: false`); uyarı: alarm (`GuardJudgeUnavailable`, `GuardServiceUnreachable`), Koruma
+   sayfası ve operatör kartında görünür uyarı, "denetlenmedi" sayacı. Saklama maskesi (`TenantMasking`) süreç içinde
+   çalışır, servis düşüşünden etkilenmez.
+8. Yönetim geçidi kuralı (sürüm 3): litellm-admin'e guard-service çağıranı eklenir. Korumadan çıkış alanları
+   (`opted_out_global_guardrails`, `disable_global_guardrails`) ve `models` yalnızca bu çağıranda, yalnızca
+   `purpose = guard-judge`, tek katalog müşteri modeli ve kısa ömürle geçer; portal-api için reddedilir; guard-service
+   belirteci başka işlem yapamaz. Portalın eski `/guardrails`, `/policies` serbest yazmaları kalkar.
+9. Profil seçiminin güveni (sürüm 3): profil ve anlamsal anahtar yalnızca harness'ın kasada imzaladığı kısa ömürlü
+   koruma belirtecinden (`x-hisar-guard-token`; iş belirteci mekanizması, `hisar_core.job_token`) okunur. Müşterinin
+   gönderdiği başlık ya da geçersiz belirteç yok sayılır, kurum varsayılanı uygulanır. Takımsız / tanınmayan takımlı
+   çağrı (sistem anahtarı) denetlenmeden geçer, sayılmaz (bugünkü davranış).
+10. Dış `/v1/guard/check` yargıcı kurum takımındaki anahtarla çağırır: harcama kuruma yazılır, ancak müşterinin
+    anahtar düzeyindeki bütçe ve tpm sınırları yargıç çağrısına uygulanmaz (ADR-020 gömme anahtarı emsali).
+11. `/v1/completions` (S1, TL): uç açık kalır; girdi ve akışsız çıktı denetlenir, akışlı çıktı denetlenmez (LiteLLM bu
+    yolda akış dönüşümü yapmıyor; belgelenmiş sınırlama, docs/03 ve docs/05).
+12. Kullanılan profil silinemez (`guard_profile_in_use`, 409).
+
+**Gerekçe.** TL isteği; ADR-019 KR sorunu (kurum başına koruyucu, profil sayısıyla katlanırdı); iki kopya kural
+motoru teke iner; geçit tarafında LiteLLM'in kendi mekanizması kullanılır (kaynakta ve deneyle doğrulandı, plan ›
+Bugün).
+
+**Reddedilenler.**
+- Kurum / profil başına LiteLLM koruyucusu: `MAX_CALLBACKS` sorununu büyütür.
+- LiteLLM `llm_as_a_judge`: koruyucu başına sabit ölçüt ve 0–100 puan; kurum / profil başına kategori taşımaz.
+- Harness / voice tarafında cümle tamponu: `/v1`'i açıkta bırakır, iki kopya.
+- Platform modülünde kalmak: çekirdek büyür, servis bütün platform tablolarına yetkili rolle koşar.
+- Yargıcın platform hesabına yazılması + §7.6 istisnası (K1 reddi); kural katmanında kapalı-hata (K3 reddi);
+  operatörün rol seçmesi (K2 reddi).
+- Profil seçiminde düz başlık (müşteri gönderebilir); `/v1/completions`'ı kapatmak (çalışmayı bozar) ya da akışı
+  reddeden kendi süzgecimiz (yama riski).
+
+**§7.13(d) notu.** Dış (frontier) model açıldığında zorunlu maskeleme bu açık-hata yoluna dayanamaz; dış model
+kararında kural katmanı kapalı-hata olmalıdır.
+
+**Geri dönüş koşulu.** Servis kaynaklı kesinti ya da gecikme kabul edilemezse, ya da servis düşüşünde maskesiz geçiş
+TL'ce kabul edilemez bulunursa, kural katmanı geçide geri alınabilir (`custom_code` emsali). Anlam katmanı ölçümü
+(sonraki iş) TL'nin kabul eşiğini sağlamazsa varsayılan profillerde anlamsal kategoriler izle kipinde tutulur.
+
+**Ek 1 — kural kapsamı.** `backend/tests/test_modules.py` modül kümesine `guard`; `PROCESS_MODULES`'e
+`apps/guard_service: {guard}`, `apps/portal_api` ve `apps/ops_api` kümelerine `guard` (KS adım 2).
+
+**Ek 2 — araç argümanı ve yama izni (KS, 2026-12-09; kayıt `docs/denetim/2026-12-09-tl-karar-KS-kapsam.md` madde
+13–17).**
+- Madde 13 ("Engelle (Önerilen)"): akışsız cevaptaki araç argümanında maske eşleşmesinin engele dönmesi; madde 14 ile
+  yerini aldı.
+- Madde 14 (TL: "Bunu anlamadım, bu bilgiyi maskeleyip geçecek akış ve servis durmaması lazım"): model cevabındaki
+  araç çağrısı argümanında maskelenecek veri maskelenir, akış ve görüşme sürer (akışlı ve akışsız). LiteLLM 1.103.4
+  Generic Guardrail API cevaptaki araç argümanını dönüştürmediği için (akış: "v1 does not transform streamed tool
+  calls"; akışsız: yanıtta `tool_calls` yok) maske agent-service'te guard kural motoruyla (`evaluate_rules`) yapılır:
+  - istekteki geçmiş asistan mesajı argümanı geçitte `structured_messages` geri yazımıyla (canlıda doğrulandı; servis
+    satır içeriklerini de maskeler);
+  - asistan yolunda kendi `AgentMiddleware`'imizin `awrap_tool_call` kancası, araç çalışmadan hemen önce (§6.1 Ç1;
+    LangChain `PIIMiddleware` 1.4.4'te araç argümanını araç çalışmadan önce maskelemediği için kullanılmaz). Kural
+    alınamazsa (guard-service erişilemez) araç maskesiz çalışır, "denetlenmedi" ve uyarı (madde 7, K3);
+  - düz model yolunda (`ChatService._passthrough`, `adapters/litellm.py` akış aktarımı) araç argümanı bekletilip
+    maskelenir; metin parçaları beklemez.
+- Madde 15 (K4, "İzin veriyorum (Önerilen)"): düz model yolu §1.1 madde 2 yamasıdır, TL yazılı izniyle girer. İzin
+  kaydı `docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md`, ANAYASA §15.36, kod işareti `YAMA(TL izni:
+  docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md)`; kapsam yalnızca bu yol, yeni kullanım yasak. Kaldırma
+  koşulu: LiteLLM cevapta araç argümanı dönüştürmeyi desteklediğinde geçit yoluna taşınır; tarih en geç 2027-03-31
+  (madde 17).
+- Madde 16 (K5) ve 17 (teyit, "Onaylı, devam (Önerilen)"): araç argümanında ENGEL kuralı eşleşirse o cevabın yerine
+  koruma iletisi gösterilir (`content_blocked`), araç çalışmaz; görüşme ve servis sürer, sonraki mesaj normal işlenir.
+- `/v1/completions` akışı (madde 11 / S1): ölçüm sonucu **eşdeğer** — bugünkü içerik filtresi de bu yolda akışlı
+  çıktıyı denetlemiyordu (adım 7 denemesi); docs/05'e adım 7 belgesiyle girer.
+
+**Ek 3 — araç argümanı maskelenmez, yama kapandı (KS, 2026-12-09; kayıt `docs/denetim/2026-12-09-tl-karar-KS-functions.md`,
+plan sürüm 7 @ 11824908, tasarım kaydı `docs/denetim/2026-12-09-ks-tasarim-7.md`).**
+- F2 (TL, "Araç argümanı hiç maskelenmesin"): araç çağrısı argümanı hiçbir yolda maskelenmez (asistan yolu, düz model
+  geçişi, geçit). Argümana yalnızca ENGEL kuralları geçitte uygulanır (çıktı taraması açık profilde; JSON anahtar ve
+  değer yaprakları denetlenir); geçmiş mesajdaki argüman denetlenmez. Ek 2'deki madde 14 (araç argümanı maskesi) ve
+  madde 15 (K4 yama izni) kalemleri bu ekle **geçersizdir**; asistan yolundaki `GuardArgs` katmanı ve `/internal/rules`
+  zinciri de kalktı (geçitteki ENGEL'in kopyası olurdu).
+- Yama kapandı: düz model geçişi tamponu ve `YAMA` işaretleri KS adım 24b'de silindi; ANAYASA §15.36 "Kapandı". İzin
+  kaydı değiştirilmez.
+- S2 (TL, "Onaylı, sınırlama kabul (Önerilen)"): düz model API'sinde akışlı + araçlı kullanımda ENGEL'e takılan araç
+  argümanı müşterinin istemcisine ulaşır, akış sonra `Content blocked` çerçevesiyle kesilir (docs/03); asistan, ses ve
+  portal yolunda araç çalışmaz.
+- F1 (TL, ADR-099 istisnası): düz geçişte `functions` / `function_call` geçişsiz 422 (`validation_error`); geçidin araç
+  argümanı engelini atlatırdı. docs/03 › Dış sözleşme değişiklikleri satırı.
+
+**Ek 4 — girdi kipi iddiası (KSD, 2026-12-10; plan `docs/planlar/KSD.md` sürüm 2 @ d92679e9, tasarım kaydı
+`docs/denetim/2026-12-10-ksd-tasarim-3.md`; TL kararı K2 "Bu planda kapat (Önerilen)").** Madde 9'daki imzalı
+koruma belirteci, profil ve anlamsal anahtara ek olarak `input` iddiasını taşıyabilir: `judge` (son kullanıcı
+metni, istek nasıl biterse bitsin, girdi anlamında yargılanır), `skip` (girdi anlamı koşmaz; kural katmanı her
+zaman koşar). İddia yoksa istek kullanıcı iletisiyle bitiyorsa son ileti yargılanır (bugünkü kural). Harness
+yalnızca yeni girdinin ilk model turunda `judge` yazar; yönlendirme, özet ve araç turları `skip`. Gerekçe: ön
+aramalı asistanlarda kullanıcı mesajı girdi anlamına hiç gitmiyordu, özet isteminin talimat metni kullanıcı girdisi
+gibi yargılanıyordu. Reddedilenler: (a) guard'ın her çağrıda son kullanıcı iletisini yargılayıp Redis'te metin
+özetiyle tekilleştirmesi — yeni depo yöntemi ve sezgisel seçim (uzun araç döngüsünde son kullanıcı iletisi özet
+iletisi olabilir); (c) ön aramayı kullanıcı iletisinin önüne almak — bu koşunun araç çıktıları, ön arama artefaktı ve
+kaynak koruması (AKK) etkilenir, RAG davranışı değişir; ayrıca guard'ın işaret tanıyıp notu atlaması (kullanıcı
+işareti yazıp yargıçtan kaçar). Geri dönüş koşulu: harness `judge`'ı güvenilir biçimde yazamazsa ya da bileşim
+testi veya sunucu kontrolü yeni girdide girdi anlamının atlandığını gösterirse `input` iddiası kaldırılır ve
+`ends_with_user` kuralına dönülür (notun son kullanıcı iletisinin önünde durması kalır).
+
+**Ek 5 — koruma belirteci başlığının adı (KSD2, 2026-12-10; plan `docs/planlar/KSD2.md` sürüm 4 @ dd729a95, tasarım
+kaydı `docs/denetim/2026-12-10-ksd2-tasarim-2.md`; TL kararı K3 "Başlık adını değiştir (Önerilen)").** Madde 9'daki
+imzalı koruma belirtecinin başlık adı `x-hisar-guard-token` yerine `hisar-guard-token` olur. Gerekçe: LiteLLM 1.103.4
+(`litellm_enterprise`) adı `x-` ile başlayan her istek başlığını `requester_custom_headers` olarak izleme üst verisine
+kopyalıyor ve `langfuse_otel` bu üst veriyi iz özniteliğine yazıyor; belirteç Langfuse izinde görünüyordu. Generic
+Guardrail API `extra_headers` adın biçimine bakmadan başlığı koruma servisine iletir; öneksiz ad ize kopyalanmaz (RFC
+6648 de `X-` önekini önermiyor). Geçiş: geçit iki adı da iletir, koruma servisi önce yeni adı, yoksa eski adı okur;
+eski adın kaldırılması dağıtımdan sonra ayrı iştir (ekle → dağıt → kaldır). Reddedilenler: (b)
+`standard_logging_payload_excluded_fields: ["metadata"]` — bütün geri çağırmalara uygulanır, harcama kaydı aynı
+`metadata`'yı okur (harcama kaydı riski); (e) araya OTel toplayıcı ve öznitelik süzgeci — yığında yok (§8), yeni
+bileşen; (f) `litellm_enterprise`'ı görüntüden çıkarmak — yama. Geri dönüş koşulu: LiteLLM öneksiz başlığı da ize
+yazarsa ya da `extra_headers` öneksiz adı iletmezse eski ada dönülmez (sızıntıya dönmek olur); TL'ye seçenek sunulur:
+(b) harcama kaydı yerel denemeyle doğrulanarak ya da (e) OTel toplayıcı ve öznitelik süzgeci (yeni bileşen).
+
+**Ek 6 — Yönlendir eylemi, kurumun ret metni ve korumayı kapatma (KYR, 2026-12-10; plan `docs/planlar/KYR.md`;
+TL kararları K1 "Profil başına iki metin (Önerilen)", K2 "Engel kutusunda (Önerilen)", K3 "Koruma servisinde
+(Önerilen)", kapatma "İkisi de (Önerilen)", K4 "Çalışmaya devam etsin (Önerilen)", K5 "Çalışmaya devam etsin
+(Önerilen)").**
+1. Yasak konu eylemi `redirect` alabilir (yalnızca girdi tarafı, yalnızca profil; kategori ve taban almaz). Konu
+   yakalanınca istek engellenmez. O isteğin ilk sistem iletisinin sonuna kurumun talimatı eklenir (sistem iletisi
+   yoksa başa tek sistem iletisi). Kullanıcının metni ve öteki satırlar değişmez, konuşma ortasına satır konmaz.
+2. Ekleme geçitte, üçüncü genel koruyucuyla (`hisar-koruma-yonlendir`, `pre_call`, `stage: redirect`,
+   `skip_system_message_in_guardrail: false`) ve LiteLLM Generic Guardrail API yanıtının `structured_messages`
+   alanıyla (satır sayısı korunarak) yapılır. Profilde girdi yönlendirmesi varsa girdi anlamı bu aşamada, yoksa
+   `hisar-koruma-anlam`'da (`during_call`) koşar. Tek yargı kuralı ve Ek 4 değişmez. Bu koruyucunun gördüğü sistem
+   iletisi yargılanmaz, sayılmaz, loglanmaz. Koruyucu yargıç anahtarının korumadan çıkış listesindedir.
+3. Verilen yönlendirme kararı, yargılanan isteğin ilk sistem iletisinin ve son kullanıcı metninin özetiyle Redis'te
+   kısa ömürlü tutulur (metin yok, kullanıcı yok: karar metnin ve profilin işlevidir). Aynı sistem talimatını
+   taşıyan araç turlarında talimat yeniden eklenir, yargı ve sayım yapılmaz; yardımcı çağrılar (yönlendirici, kaynak
+   denetimi, özet, alt asistan) farklı sistem iletisiyle ıskalar. Ek 4 (a) ile ilişki: Ek 4 (a) "neyin
+   yargılanacağını" metin özetiyle tekilleştirmeyi reddetti; burada yargı seçimi (`judge` / `skip`) değişmez, bellek
+   yalnızca verilmiş kararı hatırlar, ıska güvenli yöndedir (talimat eklenmez) ve kapsam sistem iletisiyle
+   yargılanan isteğe bağlıdır. Yargıç anahtarlı istek bu aşamada hiç işlenmez (anahtar özeti kaydı).
+4. Profil iki ret metni taşır (`refusal`: mesaj, `refusal_output`: cevap; boşsa `refusal`). Engelde metin geçit
+   engel iletisinin ekinde taşınır (`Content blocked: <ETİKET> (<taraf>): <metin>`). `content_blocked` hatasında
+   `message` olur ve `{field: "message", issue: "tenant"}` ayrıntısıyla işaretlenir. LiteLLM uyarı logu ve hata
+   izi bu kurum yapılandırma metnini içerir (kullanıcı içeriği değil, §4.3.6). Kurumun metni yalnızca geçidin
+   kendi engel yanıtlarından okunur (HTTP 400, akış hata çerçevesi, akışsız `content_filter` bitişli yanıt);
+   akıştaki içerik işaretinde (sağlama koruyucusunun sentetik cevabı) metin taşınmaz, çünkü bu yol modelin kendi
+   yazdığı cevaptan ayırt edilemez (KYR sürüm 6, TL 2026-12-10 "Yalnız güvenilir yoldan (Önerilen)").
+5. Korumayı kapatma. (a) Asistan tanımında "Koruma kapalı" (`guard_enabled: false`, imzalı belirteçte `enabled`
+   iddiası): profil kuralları uygulanmaz, kurum tabanı uygulanır. (b) Kurum anahtarı (`guard_floors.protection_off`,
+   izin `platform.guardrails.floor`, denetim kaydı `guard.protection_disabled` / `guard.protection_enabled`):
+   açıkken geçitteki bütün aşamalar hiçbir şey uygulamaz ve saymaz; taban, kişisel veri maskesi ve yargıç dahil.
+   Saklama maskesi, dış koruma API'si ve Dene anahtardan etkilenmez (TL K4, K5).
+   (a) için yetki: asistanı düzenleyebilen herkes (`studio.assistants.manage`) o asistan için korumayı kapatabilir,
+   ek koruma izni istenmez (TL 2026-12-10, "Asistan yetkisi yeter"). Gerekçe: asistanın sahibi zaten profil seçip
+   anlamsal denetimi kapatabiliyor; taban kapalı asistanda da uygulanır; değişiklik `assistant.updated` denetim
+   kaydına girer ve asistan listesinde "Koruma kapalı" rozeti görünür.
+   ADR-104 madde 4'teki "kapatılamaz taban" yalnızca şu istisnayla daralır: kurum sahibinin
+   (`platform.guardrails.floor`) kurum anahtarı (`guard_floors.protection_off`) açıkken taban dahil geçitteki hiçbir
+   kural uygulanmaz (TL 2026-12-10, "korumayı istersem komple kapatabilmeliyim"). Profil ve asistan seçimi tabanı yine
+   gevşetemez; madde 4'ün geri kalanı aynen geçerlidir.
+   Kurum anahtarı §7.13 madde 13'teki zorunlu maskelemeyi kapsamaz; dış (frontier) model kararı bunu ayrıca kurar
+   (ADR-104 §7.13(d) notu: dış modelde kural katmanı kapalı-hata, kurum anahtarından bağımsız).
+   Takımsız çağrı kuralı ve yargıç anahtarının korumadan çıkışı değişmez.
+
+Gerekçe: TL isteği "Asistan cevap versin ama talimatla biz cevabı yazalım". Sektör emsalleri: Bedrock Guardrails
+engel iletisi, NeMo Guardrails konuşma kuralları. Geçitte LiteLLM'in kendi yeteneği kullanıldığı için bütün kanallar
+tek yerden kapsanır. Talimatın yeri, sohbet şablonlarının konuşma ortasındaki sistem iletisini reddedebilmesi
+yüzünden sistem iletisinin sonu (KSD2 K4 dersi).
+
+Reddedilenler:
+- kullanıcı metnini yeniden yazmak (`texts`): kullanıcı metnine dokunur;
+- `during_call` aşamasında eklemek: LiteLLM bu aşamada isteği değiştiremez;
+- harness ön kontrolü: yalnızca asistan yolu, girdi anlamı iki yolda (TL K3);
+- yargılanan kullanıcı satırının önüne ayrı sistem satırı: Qwen ailesi şablonları konuşma ortasındaki sistem
+  iletisini reddedebilir, yönlendirme konusu olan profilde istek hata alırdı;
+- kullanıcı rolünde ön satır: model kullanıcının sözü sayar, cevaba sızar (KSD2 bulgusu);
+- şablon denemesini ön koşul yapıp konuşma ortası satır: model değişince yeniden kırılır;
+- araç turunda her çağrıda yeniden yargı (bellek yerine): her araç turunda yargıç maliyeti ve gecikmesi;
+- belleği yalnızca metin özetiyle tutmak: yardımcı çağrılara (yönlendirici, kaynak denetimi) talimat sızar, "her
+  zaman ara" kipinde kaynak koruması yönlendirilen cevabın yerine sabit cevap koyabilir;
+- kurum anahtarını taban kurallarının içinde (`rules` jsonb) tutmak: kural biçimine karışır; platform kurum ayarında
+  tutmak: guard kendi tablosunu okumaz olur;
+- "Koruma kapalı"yı `guard_profile` özel değeriyle taşımak: profil kimliği alanı dallanır;
+- kapatma için ayrı izin: tabanı düzenleyen zaten bütün kuralları boşaltabiliyor, aynı güven düzeyi;
+- ret metnini agent-service'in koruma servisinden sorması: ek uç, düz model ve toplu analiz yolu ayrı iş;
+- konu başına ret metni: emsalsiz, ekran ağırlaşır (TL K1).
+
+Geri dönüş koşulu:
+- talimata uyma sunucu ölçümünde yetersizse ya da yönlendirilen turdaki önbellek kaybı kabul edilemezse yönlendirme
+  izle kipinde tutulur ve talimatın yeri ölçümle yeniden değerlendirilir (yeni plan);
+- yönlendirme konusu olan profillerde gecikme kabul edilemezse yönlendirme izle kipinde tutulur;
+- kurum metninin LiteLLM loguna düşmesi kabul edilemezse metin agent-service'te koruma servisinden okunur
+  (reddedilen seçenek);
+- kurum anahtarının kötüye kullanımı ya da unutulup açık kalması görülürse süreli kapatma ve operatör uyarısı ayrı
+  planla eklenir (kapsam dışı bırakıldı).

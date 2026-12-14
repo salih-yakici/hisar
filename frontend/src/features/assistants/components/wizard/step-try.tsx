@@ -1,5 +1,4 @@
-/** Sihirbaz adımı: dene (taslakla sohbet) ve özet. */
-import type { ReactNode } from "react"
+/** Sihirbaz adımı: dene ve yayınla (önizleme, sesli deneme, API, gömme, sürümler) ve özet. */
 import { Link } from "@tanstack/react-router"
 import { FlaskConicalIcon, MessageSquareIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -11,40 +10,30 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useModelLabel } from "@/lib/models/hooks"
+import { KEY_ENV, KEY_PLACEHOLDER } from "@/lib/api-examples/snippet"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { useCollectionChoices, useSkills } from "../../hooks/use-assistants"
 import type { WizardValues } from "../../schemas"
 import { TOOLS } from "../../tools"
-import type { Assistant, AssistantDraft, Template } from "../../types"
+import type { Assistant, Template } from "../../types"
 import { EmbedPanel } from "../embed-panel"
 import { VersionsPanel } from "@/features/assistants/components/lifecycle/versions-panel"
 import { VoiceTryPanel } from "../voice-try-panel"
 import { SummaryRow, StepHead } from "@/features/assistants/components/wizard/wizard-parts"
-import { definitionOf } from "@/features/assistants/wizard-values"
 
 export function StepTry({
   assistant,
-  values,
   dirty,
   canManage,
   canPublish = canManage,
-  evaluation,
-  openEvaluation,
 }: {
   assistant?: Assistant
-  values: WizardValues
   dirty: boolean
   canManage: boolean
   /** Sürümler sekmesi ve "Bu sürüme dön" yayın işlemidir: `düzenler` ya da `studio.assistants.publish` (YT3 K8) */
   canPublish?: boolean
-  evaluation?: (draft: AssistantDraft | null) => ReactNode
-  openEvaluation?: boolean
 }) {
   const { t } = useTranslation()
-  const draft: AssistantDraft = {
-    definition: definitionOf(values),
-    collection_ids: values.collection_ids,
-  }
   if (!assistant) {
     return (
       <>
@@ -54,14 +43,14 @@ export function StepTry({
         />
         <p className="rounded-lg border border-dashed bg-card p-5 text-sm text-muted-foreground">
           {t(
-            "Oluşturduktan sonra bu adımda pencere önizlemesi, değerlendirme, yayın, sürümler, API ile kullanım ve sitene gömme seçenekleri açılır. Yayınlanana kadar Sohbet'te ve API'de görünmez."
+            "Oluşturduktan sonra bu adımda pencere önizlemesi, yayın, sürümler, API ile kullanım ve sitene gömme seçenekleri açılır. Yayınlanana kadar Sohbet'te ve API'de görünmez."
           )}
         </p>
       </>
     )
   }
-  const manage = canManage && !!evaluation
-  const versions = canPublish && !!evaluation
+  const manage = canManage
+  const versions = canPublish
   // Ses kanalı kayıtlı tanımda açıksa (SES S6); görüşme yayındaki sürümle
   const voice = !!assistant.definition.voice
   return (
@@ -70,16 +59,13 @@ export function StepTry({
         title={t("Dene ve yayınla")}
         body={
           dirty
-            ? t(
-                "Kaydedilmemiş değişiklik var: önizleme kayıtlı taslakla, API yayındaki sürümle çalışır; değerlendirme formdaki ayarlarla."
-              )
-            : t("Taslağı önizle ve ölç, yayınla; API ve gömülü pencere yayındaki sürümü kullanır.")
+            ? t("Kaydedilmemiş değişiklik var: önizleme kayıtlı taslakla, API yayındaki sürümle çalışır.")
+            : t("Taslağı önizle, yayınla; API ve gömülü pencere yayındaki sürümü kullanır.")
         }
       />
-      <Tabs defaultValue={openEvaluation && manage ? "degerlendir" : manage ? "onizleme" : "api"} className="gap-4">
+      <Tabs defaultValue={manage ? "onizleme" : "api"} className="gap-4">
         <TabsList className="max-w-full justify-start overflow-x-auto">
           {manage && <TabsTrigger value="onizleme">{t("Önizleme")}</TabsTrigger>}
-          {manage && <TabsTrigger value="degerlendir">{t("Değerlendir")}</TabsTrigger>}
           {voice && <TabsTrigger value="sesli">{t("Sesli dene")}</TabsTrigger>}
           <TabsTrigger value="api">{t("API ile kullan")}</TabsTrigger>
           {manage && <TabsTrigger value="gom">{t("Sitene göm")}</TabsTrigger>}
@@ -90,7 +76,6 @@ export function StepTry({
             <EmbedPreview assistant={assistant} />
           </TabsContent>
         )}
-        {manage && evaluation && <TabsContent value="degerlendir">{evaluation(dirty ? draft : null)}</TabsContent>}
         {voice && (
           <TabsContent value="sesli">
             <VoiceTryPanel assistant={assistant} />
@@ -138,10 +123,10 @@ export function StepTry({
             <CodeBlock
               label={t("Terminal")}
               code={`# Anahtarı bir kez değişkene ata ("$" işaretsiz, tırnak içinde)
-export HISAR_API_KEY="sk-..."
+export ${KEY_ENV}="${KEY_PLACEHOLDER}"
 
 curl ${PUBLIC_API_URL}/chat/completions \\
-  -H "Authorization: Bearer $HISAR_API_KEY" \\
+  -H "Authorization: Bearer $${KEY_ENV}" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "${assistant.model_name}", "messages": [{"role": "user", "content": "Merhaba"}]}'`}
             />
@@ -149,18 +134,18 @@ curl ${PUBLIC_API_URL}/chat/completions \\
               label={t("Çalıştırma API'si: onay ve dosya")}
               code={`# ${t("Bitene ya da onay gerekene kadar bekler (stream: true → olaylar, background: true → 202)")}
 curl ${PUBLIC_API_URL}/runs \\
-  -H "Authorization: Bearer $HISAR_API_KEY" \\
+  -H "Authorization: Bearer $${KEY_ENV}" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "${assistant.model_name}", "input": "Merhaba"}'
 # → {"id": "…", "status": "completed" | "requires_action", "output": {"text", "files"}, "required_action": …}
 
 # ${t("Onay gerekiyorsa (API'de yazma: Onaylı): aynı anahtarla karar ver, çalıştırma kaldığı yerden sürer")}
 curl ${PUBLIC_API_URL}/runs/<run_id>/actions/<action_id> \\
-  -H "Authorization: Bearer $HISAR_API_KEY" -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $${KEY_ENV}" -H "Content-Type: application/json" \\
   -d '{"decision": "approve"}'
 
 # ${t("Üretilen dosya (kod çalıştırma): output.files[].id")}
-curl -OJ ${PUBLIC_API_URL}/runs/<run_id>/files/<file_id> -H "Authorization: Bearer $HISAR_API_KEY"`}
+curl -OJ ${PUBLIC_API_URL}/runs/<run_id>/files/<file_id> -H "Authorization: Bearer $${KEY_ENV}"`}
             />
           </div>
         </TabsContent>

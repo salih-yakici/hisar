@@ -173,7 +173,7 @@ export function AssistantView({
                 {t("Henüz ölçülmedi. Bir soru seti oluşturup değerlendirmeyi çalıştır.")}
                 {assistantId && (
                   <Button asChild size="sm" variant="outline">
-                    <Link to="/assistants/$assistantId" params={{ assistantId }} search={{ step: "try" }}>
+                    <Link to="/assistants/$assistantId" params={{ assistantId }} search={{ step: "evaluate" }}>
                       {t("Değerlendirmeyi çalıştır")}
                     </Link>
                   </Button>
@@ -251,7 +251,7 @@ export function AssistantView({
                     <Link
                       to="/assistants/$assistantId"
                       params={{ assistantId }}
-                      search={{ step: "try", tab: "candidates" }}
+                      search={{ step: "evaluate", tab: "candidates" }}
                     >
                       {t("Adaylara bak")}
                     </Link>

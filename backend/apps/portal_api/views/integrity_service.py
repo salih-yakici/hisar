@@ -16,7 +16,8 @@ from modules.platform.ports import TenantDirectory
 
 log = logging.getLogger("hisar.integrity")
 REFERENCES = ("assistant_collections.collection", "conversations.assistant", "conversations.collection",
-              "message_feedback.assistant", "message_feedback.collection", "evaluation.assistant")
+              "message_feedback.assistant", "message_feedback.collection", "evaluation.assistant",
+              "assistants.guard_profile")
 
 
 class DanglingReferences:
@@ -40,9 +41,13 @@ class DanglingReferences:
             conv_assistants, conv_collections = await uow.conversations.target_ids()
             fb_assistants, fb_collections = await uow.feedback.target_ids()
             eval_assistants = await uow.evals.assistant_ids()
+            # KS: silinmiş koruma profiline bağlı asistan (yarış; çalışma kurum varsayılanına düşer, bozulmaz)
+            guard_used = await uow.guard_references.profile_ids()
+            guard_profiles = {p.id for p in await uow.guard_profiles.list()}
         return {"assistant_collections.collection": len(linked - collections),
                 "conversations.assistant": len(conv_assistants - assistants),
                 "conversations.collection": len(conv_collections - collections),
                 "message_feedback.assistant": len(fb_assistants - assistants),
                 "message_feedback.collection": len(fb_collections - collections),
-                "evaluation.assistant": len(eval_assistants - assistants)}
+                "evaluation.assistant": len(eval_assistants - assistants),
+                "assistants.guard_profile": len(guard_used - guard_profiles)}

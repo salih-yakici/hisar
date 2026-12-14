@@ -62,6 +62,25 @@ def test_model_catalog_syncs_models_and_team_rate_change_syncs_limits():
     assert not plan(["infra/limits.toml"], "+agent_concurrency = 10\n").limits_sync
 
 
+def test_model_state_filter_syncs_models_but_other_gpu_files_stay_ignored():
+    """Durum süzgeci uygulama sunucusunda izleme hedeflerini belirler (gpu_targets.py): değişince models (→ models-sync
+    + gpu-targets); infra/gpu/ altındaki diğer dosyalar yok sayılmaya devam eder (ADR-026 eki, MY)."""
+    p = plan(["infra/gpu/model_states.py"])
+    assert p.models and not (p.full or p.app or p.monitoring) and p.unknown == []
+    for path in ("infra/gpu/fetch-models.sh", "infra/gpu/smoke.py", "infra/gpu/model_states.pyc"):
+        q = plan([path])
+        assert not (q.full or q.app or q.models or q.monitoring), path
+
+
+def test_update_script_regenerates_gpu_targets_whenever_models_sync():
+    """Kabul 7 (MY): model kataloğu değişince izleme hedefleri yeniden üretilir — models-sync ile aynı koşulda."""
+    lines = (HOST / "update.sh").read_text(encoding="utf-8").splitlines()
+    start = next(i for i, line in enumerate(lines) if line.strip() == 'if should_run "$PLAN_MODELS"; then')
+    end = next(i for i in range(start, len(lines)) if lines[i].strip() == "else")
+    assert [line.strip() for line in lines[start + 1:end]] == ["make models-sync", "make gpu-targets"]
+    assert sum("make gpu-targets" in line for line in lines if not line.lstrip().startswith("#")) == 1
+
+
 def test_unknown_path_falls_back_to_full_update():
     p = plan(["infra/yeni-bilesen/ayar.yml"])
     assert p.full and p.unknown == ["infra/yeni-bilesen/ayar.yml"]

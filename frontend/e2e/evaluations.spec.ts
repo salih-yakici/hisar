@@ -18,8 +18,7 @@ test("değerlendirme: set içe aktar → kaydet → koş → rapor", async ({ pa
   await page.getByRole("button", { name: "Asistanı oluştur" }).click()
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
 
-  await page.goto(`${page.url().split("?")[0]}?step=try`)
-  await page.getByRole("tab", { name: "Değerlendir" }).click()
+  await page.goto(`${page.url().split("?")[0]}?step=evaluate`)
   await page.getByRole("tab", { name: /Soru seti/ }).click()
   // Soru önerisi: kurumun hazır dokümanı yok → nedenini söyler (öneri üretimi canlıda ayrıca denendi)
   await page.getByRole("button", { name: "Dokümanlardan soru öner" }).click()

@@ -178,8 +178,8 @@ ayrı `DBOS__VMID`). Nesne deposu (RustFS) kova başına politika `infra/objects
 sandbox-service / sandbox-egress'i kurar; `make sandbox-check` kaçış ve ağ denemeleri; sunucuda gVisor (`make sandbox-init`),
 yerel macOS'ta runc ("yalıtım zayıf"). Yeni Python paketi = `infra/sandbox/requirements.txt` + yeni imaj sürümü.
 
-**CI işleri (`.github/workflows/ci.yml`):** Kapı kaydı, Backend, Ayrı servisler, Güvenlik taraması, Ön yüz, Altyapı; imaj
-derleme yok. Komutların tam metni `backend-gates` / `frontend-gates`'te.
+**CI işleri (`.github/workflows/ci.yml`):** Kapı kaydı, Kapsam, Backend (3 parça), Backend denetimi, Belge testleri,
+Ayrı servisler, Güvenlik taraması, Ön yüz, Ön yüz testleri (2 parça), Altyapı, CI sonucu; imaj derleme yok. Komutların tam metni `backend-gates` / `frontend-gates`'te.
 
 **Sık sorunlar:** vLLM yeniden başlıyor → `start_period` kısa; vLLM çöküyor → `ipc: host` yok; Redis `NOAUTH` / `NOPERM`
 → servis kendi ACL kullanıcısıyla mı, önek izinli mi; ADR-010 rolleri yok → `postgres/init` yalnızca boş birimde koşar;

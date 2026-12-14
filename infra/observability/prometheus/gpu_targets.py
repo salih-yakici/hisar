@@ -1,16 +1,23 @@
 """GPU sunucusunun Prometheus hedefleri (ADR-016): .env'deki GPU_HOST_IP + models.toml'daki vLLM portları, dcgm-exporter
 (9400), node-exporter (9100) ve log toplayıcı Alloy (12345; DZ1 B6, düşerse ServiceDown). Çıktı targets/gpu.local.yml
 (git'te izlenmez; sunucuya özgü). GPU yoksa (MODEL_BACKEND≠vllm ya da adres yok) boş liste yazılır. Prometheus
-dosyayı kendiliğinden yeniden okur.
+dosyayı kendiliğinden yeniden okur. Yalnızca açık modeller (gpu/model_states.py `served`, ADR-026 eki): beklemedeki
+ya da emekli modelin hedefi yok, kapatılan model ServiceDown çaldırmaz.
 
-Çalıştır: make gpu-targets (make up-mon da çağırır). Değer basılmaz; yalnızca hedef sayısı.
+Çalıştır: make gpu-targets (make up-mon ve model kataloğu değişince update.sh da çağırır). Değer basılmaz; yalnızca
+hedef sayısı.
 """
+import importlib.util
 import sys
 import tomllib
 from pathlib import Path
 
 INFRA = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent / "targets" / "gpu.local.yml"
+# Durum süzgeci GPU betikleriyle tek (infra/gpu/model_states.py; stdlib, paket değil): dosya yolundan yüklenir
+_spec = importlib.util.spec_from_file_location("model_states", INFRA / "gpu" / "model_states.py")
+model_states = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(model_states)
 
 
 def env(name: str) -> str:
@@ -29,7 +36,7 @@ def main() -> int:
         OUT.write_text("# GPU yok (MODEL_BACKEND≠vllm ya da GPU_HOST_IP yok): make gpu-targets\n[]\n")
         print("gpu-targets: GPU yok, boş liste")
         return 0
-    models = tomllib.loads((INFRA / "models.toml").read_text())["vllm"]["models"]
+    models = model_states.served(tomllib.loads((INFRA / "models.toml").read_text()))
     lines = ["# make gpu-targets üretir (gpu_targets.py); elle düzenleme. Kaynak: .env GPU_HOST_IP + models.toml"]
     for key, model in models.items():
         lines += [f'- targets: ["{host}:{model["port"]}"]', f'  labels: {{service: vllm, model: "{key}"}}']

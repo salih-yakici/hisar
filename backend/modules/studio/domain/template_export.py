@@ -1,9 +1,10 @@
 """Asistanı katalog şablonu olarak dışa aktarma (SD): tanım → `catalog/<ad>.yaml` sözlüğü. Saf; IO yok.
 
 Kurumun kendi işlemi (owner / admin): kuruma özgü parçalar çıkarılır — koleksiyonlar, bağlantılar (MCP / REST) ve
-yazma ayarları, alt asistanlar, erişim grupları, kurumun kendi skill'leri. Katalog kartından kurulmuş bağlantıların
-yalnızca kart adı önerilir (adres, belirteç, bağlantı adı yok). Kurum adı yazılmaz. Sonuç katalog yükleyicisinin
-kurallarından geçmeli (`catalog_files.load_catalog`): slug, ad / açıklama, tanım doğrulaması.
+yazma ayarları, alt asistanlar, erişim grupları, kurumun kendi skill'leri, gelişmiş model ayarları (MAY; modele bağlı,
+şablon taşımaz). Katalog kartından kurulmuş bağlantıların yalnızca kart adı önerilir (adres, belirteç, bağlantı adı
+yok). Kurum adı yazılmaz. Sonuç katalog yükleyicisinin kurallarından geçmeli (`catalog_files.load_catalog`): slug,
+ad / açıklama, tanım doğrulaması.
 """
 from __future__ import annotations
 
@@ -41,7 +42,7 @@ def export_template(slug: str, name: str, description: str | None, definition: D
                        subtasks=d.subtasks,
                        plan_approval=d.plan_approval, user_memory=d.user_memory,
                        assistant_memory=d.assistant_memory, voice=d.voice, retrieval_mode=d.retrieval_mode,
-                       outcome=d.outcome)
+                       outcome=d.outcome, context_keep_pct=d.context_keep_pct)
     try:
         clean = clean.validated(max_tools, catalog_skills)     # katalog yükleyicisiyle aynı denetim
     except AppError as exc:
@@ -62,5 +63,7 @@ def export_template(slug: str, name: str, description: str | None, definition: D
         doc["retrieval_mode"] = str(clean.retrieval_mode)
     if clean.outcome is not None:                                # görüşme sonucu şeması (ADR-100); şablonla taşınır
         doc["outcome"] = clean.outcome.to_dict()
+    if clean.context_keep_pct is not None:                       # boş: kurum ayarı, yazılmaz (tanım sözlüğüyle aynı)
+        doc["context_keep_pct"] = clean.context_keep_pct
     doc["system_prompt"] = clean.system_prompt
     return TemplateExport(doc, dropped, tuple(dict.fromkeys(c for c in cards if c)))

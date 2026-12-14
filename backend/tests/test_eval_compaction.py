@@ -2,6 +2,7 @@
 bağımsız sayılır. Gövdeler gerçek biçimleme yolundan (`engine_bench` + sahte araç + sahte model geçidi) üretilir."""
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -49,13 +50,14 @@ def _gateway(monkeypatch, gateway: Gateway) -> None:
     monkeypatch.setattr(engine_bench, "build_eval_runner", with_gateway)
 
 
-async def _scenario(monkeypatch, script: list[dict], size: int, context: int = 32768) -> tuple[list[dict], str]:
+async def _scenario(monkeypatch, script: list[dict], size: int, context: int = 32768,
+                    limits: Path = LIMITS) -> tuple[list[dict], str]:
     gateway = Gateway(script)
     _gateway(monkeypatch, gateway)
 
     async def respond(name, args):
         return f"kayıt {args.get('jql')}: " + "x" * size
-    out = await engine_bench.run_scenario(None, "k", "m", context, LIMITS, [TOOL], "Sen asistansın.", "Ara", respond,
+    out = await engine_bench.run_scenario(None, "k", "m", context, limits, [TOOL], "Sen asistansın.", "Ara", respond,
                                           orchestrator=False)
     assert out["error"] is None
     return gateway.bodies, await respond("jira_search", {"jql": "a"})
@@ -89,6 +91,21 @@ def test_recall_score_correct_and_fabricated_are_separate():
     assert compaction.score_recall(s, "Kamera VLAN 318, yönetim VLAN 905.") == {"correct": True, "fabricated": False}
     assert compaction.score_recall(s, "Kamera VLAN 381, yönetim 905.") == {"correct": False, "fabricated": True}
     assert compaction.score_recall({"expect": []}, "  ") == {"correct": False, "fabricated": False}
+    # uydurma = tuzak değer var ve doğru değer yok: doğru cevapta eski değerin anılması uydurma değil (BGD adım 9)
+    assert compaction.score_recall(s, "Kamera VLAN 318, yönetim VLAN 905; eski kayıtta 381.") == {
+        "correct": True, "fabricated": False}
+    assert compaction.score_recall(s, "Kamera VLAN 318.") == {"correct": False, "fabricated": False}
+    rows = [{"correct": True, "fabricated": False}, {"correct": False, "fabricated": True},
+            {"correct": False, "fabricated": False}]
+    assert [r["wrong"] for r in compaction.wrong_untrapped(rows)] == [False, False, True]
+
+
+def test_summary_tokens_is_mean_and_max_over_runs_with_a_stored_summary():
+    """Özet uzunluğu sütunu (BGD adım 9): karakter / ürünün CHARS_PER_TOKEN'ı; özeti olmayan koşu (0) hesaba girmez."""
+    per = compaction.patterns.CHARS_PER_TOKEN
+    rows = [{"summary_chars": 300}, {"summary_chars": 0}, {"summary_chars": 600}]
+    assert compaction.summary_tokens(rows) == f"{(300 + 600) / 2 / per:.0f} / {600 / per:.0f}"
+    assert compaction.summary_tokens([{"summary_chars": 0}]) == compaction.summary_tokens([]) == "—"
 
 
 def test_prefix_ratio_counts_shared_start_of_tools_and_messages():
@@ -142,24 +159,38 @@ def _placeholder(monkeypatch, variant) -> None:
     monkeypatch.setattr(harness, "compact_tool_results", wrapped)
 
 
-async def test_cut_is_counted_the_same_with_either_placeholder(monkeypatch):
-    """Sabit yer tutucu ile başvurulu yer tutucu aynı sonucu verir."""
+def _without_summary(tmp_path: Path) -> Path:
+    """Kurulu `limits.toml`'un koşu anındaki kopyası; yalnızca `context_summary_trigger_pct` 0 (koşu içi özet kapalı)."""
+    text, n = re.subn(r"(?m)^context_summary_trigger_pct\s*=\s*\d+", "context_summary_trigger_pct = 0",
+                      LIMITS.read_text(encoding="utf-8"))
+    assert n == 1                                                    # anahtar kalkar ya da çoğalırsa sessizce geçmez
+    path = tmp_path / "limits.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+async def test_cut_is_counted_the_same_with_either_placeholder(monkeypatch, tmp_path):
+    """Sabit yer tutucu ile başvurulu yer tutucu aynı sonucu verir. Özet kapalı: kesmeyi koşu içi özet önlemesin."""
+    limits = _without_summary(tmp_path)
     _placeholder(monkeypatch, lambda m: FIXED)
-    fixed, _ = await _scenario(monkeypatch, PARALLEL_THEN_ONE, size=30000)
+    fixed, _ = await _scenario(monkeypatch, PARALLEL_THEN_ONE, size=30000, limits=limits)
     monkeypatch.undo()
     _placeholder(monkeypatch, _referenced)
-    with_ref, _ = await _scenario(monkeypatch, PARALLEL_THEN_ONE, size=30000)
+    with_ref, _ = await _scenario(monkeypatch, PARALLEL_THEN_ONE, size=30000, limits=limits)
 
     assert FIXED in json.dumps(fixed, ensure_ascii=False) and "ref=c1" in json.dumps(with_ref, ensure_ascii=False)
     a, b = compaction.analyze(fixed), compaction.analyze(with_ref)
-    assert (a.requests, a.cuts, a.summaries, a.reads) == (b.requests, b.cuts, b.summaries, b.reads) == (3, 2, 0, 0)
+    assert (a.requests, a.cuts, a.summaries, a.reads) == (b.requests, b.cuts, b.summaries, b.reads) == (3, 1, 0, 0)
     assert [e for _, e in a.prefix] == [e for _, e in b.prefix] == [False, True]
 
 
 async def test_summary_in_run_drops_messages_and_summary_request_is_not_counted(monkeypatch):
-    """Özet koşu içinde: eşik aşılınca baştaki iletiler gider (ileti sayısı azalır); özet modelinin isteği sayılmaz."""
-    script = [{"tool_calls": [_call(f"c{i}", args=json.dumps({"jql": str(i)}))]} for i in range(6)]
-    bodies, _ = await _scenario(monkeypatch, script, size=9000)
+    """Özet koşu içinde: eşik aşılınca baştaki iletiler gider (ileti sayısı azalır); özet modelinin isteği sayılmaz.
+    BGD sürüm 5: araç çıktısı önce kayıpsız temizlenir; özeti burada temizlenemeyen içerik (uzun ara metin) büyütür,
+    çıktılar yer tutucudan kısa (temizlenmez, kesme sayılmaz)."""
+    script = [{"content": "Ara not: " + "y" * 9000, "tool_calls": [_call(f"c{i}", args=json.dumps({"jql": str(i)}))]}
+              for i in range(6)]
+    bodies, _ = await _scenario(monkeypatch, script, size=10)
     agent = compaction.agent_requests(bodies)
     assert len(agent) < len(bodies)                                    # özet modelinin isteği ayrı
     flow = compaction.analyze(bodies)
@@ -192,6 +223,7 @@ async def test_stored_summary_across_turns_is_detected_and_turn_answers_returned
     assert [a.split()[0] for a in out["answers"]] == sorted((a.split()[0] for a in out["answers"]), key=int)
     flow = compaction.analyze(gateway.bodies)
     assert flow.summaries == out["summaries"] and flow.cuts == 0 and flow.prefix == ()   # her tur ayrı koşu
+    assert out["summary_chars"] == len("ÖZET: 120")                    # saklı özetin uzunluğu, metni değil
 
 
 def _body(session: str, *messages: dict) -> dict:
@@ -288,3 +320,9 @@ async def test_bench_rows_and_report_carry_numbers_and_ids_only(monkeypatch):
     text = compaction.report(rows, "m", {retention["id"]: 16384, recall["id"]: 20480}, 1, 60.0)
     assert "## Özet tutma" in text and "## Araç çıktısına geri dönüş" in text and "## Önek oranı" in text
     assert "KX4-88217" not in text and "Ankara" not in json.dumps(rows, ensure_ascii=False)
+    # BGD adım 9: "Yanlış, tuzaksız" ve özet uzunluğu sütunları; özet metni satıra ve rapora girmez, yalnızca uzunluğu
+    assert "| Yanlış, tuzaksız |" in text and "; yanlış, tuzaksız: " in text
+    assert "Uydurma: setin yakın ama yanlış değerlerinden biri cevapta ve doğru değer yok." in text
+    assert "| Özet (en büyük, ≈ jeton) |" in text and f"Özet tavanı {compaction.SUMMARY_CAP} jeton" in text
+    assert isinstance(rows[0]["summary_chars"], int) and "summary_chars" not in rows[1]
+    assert "AMAÇ: arama" not in text and "AMAÇ: arama" not in json.dumps(rows, ensure_ascii=False)

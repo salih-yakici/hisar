@@ -1,32 +1,84 @@
-/** Koruma kuralları formu: sunucu yanıtı ↔ kaydetme gövdesi, kural doğrulaması (sunucuyla aynı kurallar). */
-import { guardrailCustomRuleIOActionValues, guardrailCustomRuleIOKindValues } from "@/lib/api-types.gen"
+/** Koruma formları (KS): profil, taban ve Dene şemaları; özel kural doğrulaması (sunucuyla aynı biçim kuralları,
+ * `backend/modules/guard/contract/rules.py`, `backend/modules/guard/domain/policy.py`). Kısıt kaynaklı sınırlar
+ * kurumdan (`useTenantLimits`). */
+import { z } from "zod"
+
+import { guardCustomRuleIOKindValues, modeValues, sideValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
-import { k } from "@/lib/i18n"
-import type { CustomRule, Guardrails, GuardrailsInput } from "@/features/guardrails/types"
+import { limitError } from "@/lib/form-errors"
+import { k, translate } from "@/lib/i18n"
+import { formatNumber } from "@/lib/format"
+import type { TenantLimits } from "@/lib/tenant-limits/defaults"
+import type { GuardRules } from "@/features/guardrails/types"
 
-export const ACTION_LABELS = enumMap(guardrailCustomRuleIOActionValues)<string>({
-  MASK: k("Maskele"),
-  BLOCK: k("Engelle"),
-})
+/** Biçim sınırları (kısıt değil; sunucuyla aynı, `domain/policy.py`). */
+export const NAME_MAX = 60
+/** Özel kural etiketi (`contract/rules.py` `LABEL_MIN, LABEL_MAX`). */
+export const LABEL_MIN = 2
+export const LABEL_MAX = 24
+export const REFUSAL_MAX = 500
+export const TOPIC_LABEL = { min: 2, max: 60 } as const
+export const TOPIC_TEXT = { min: 10, max: 500 } as const
 
-export function toInput(g: Guardrails): GuardrailsInput {
-  return {
-    enabled: g.enabled,
-    scan_output: g.scan_output,
-    scan_documents: g.scan_documents,
-    entities: Object.fromEntries(g.entities.map((e) => [e.slug, { enabled: e.enabled, action: e.action }])),
-    custom: g.custom.map((c) => ({ ...c })),
-  }
-}
+/** Kural listesi kısıtları: özel kural (`guardrail_rules_per_tenant`) ve yasak konu (`guard_topics_per_profile`). */
+const rulesFieldFor = (limits: TenantLimits) =>
+  z.custom<GuardRules>().superRefine((r, ctx) => {
+    const rules = limits.guardrail_rules_per_tenant
+    if ((r.custom?.length ?? 0) > rules)
+      ctx.addIssue({
+        code: "custom",
+        path: ["custom"],
+        message: translate(k("En fazla {{max}} kelime / kalıp kuralı."), { max: formatNumber(rules) }),
+      })
+    const topics = limits.guard_topics_per_profile
+    if ((r.topics?.length ?? 0) > topics)
+      ctx.addIssue({
+        code: "custom",
+        path: ["topics"],
+        message: translate(k("En fazla {{max}} yasak konu."), { max: formatNumber(topics) }),
+      })
+  })
 
-export function sameInput(a: GuardrailsInput, b: GuardrailsInput): boolean {
-  return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b))
-}
+/** Profil düzenleyici: ad, kip, iki engel metni (mesaj ve cevap, KYR K1) ve kurallar. */
+export const profileSchemaFor = (limits: TenantLimits) =>
+  z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1, k("Profile bir ad ver."))
+      .max(NAME_MAX, limitError(k("Ad en fazla {{max}} karakter."), NAME_MAX)),
+    mode: z.enum(modeValues),
+    refusal: z
+      .string()
+      .trim()
+      .max(REFUSAL_MAX, limitError(k("Ret cümlesi en fazla {{max}} karakter."), REFUSAL_MAX)),
+    refusal_output: z
+      .string()
+      .trim()
+      .max(REFUSAL_MAX, limitError(k("Cevap ret metni en çok {{max}} karakter."), REFUSAL_MAX)),
+    rules: rulesFieldFor(limits),
+  })
+export type ProfileValues = z.infer<ReturnType<typeof profileSchemaFor>>
 
-function normalize(i: GuardrailsInput) {
-  const entities = Object.fromEntries(Object.entries(i.entities ?? {}).sort(([x], [y]) => x.localeCompare(y)))
-  return { ...i, entities }
-}
+/** Taban: yalnızca kurallar. */
+export const floorSchemaFor = (limits: TenantLimits) => z.object({ rules: rulesFieldFor(limits) })
+export type FloorValues = z.infer<ReturnType<typeof floorSchemaFor>>
+
+/** Dene: metin, taraf ve hedef (`""` kurum varsayılanı, profil kimliği ya da düzenlenen taslak). */
+export const trySchemaFor = (limits: TenantLimits) =>
+  z.object({
+    text: z
+      .string()
+      .trim()
+      .min(1, k("Denetlenecek metni yaz."))
+      .max(
+        limits.guard_check_max_chars,
+        limitError(k("Metin en fazla {{max}} karakter olabilir."), limits.guard_check_max_chars)
+      ),
+    side: z.enum(sideValues),
+    profile: z.string(),
+  })
+export type TryValues = z.infer<ReturnType<typeof trySchemaFor>>
 
 const squash = (s: string) => s.trim().split(/\s+/).filter(Boolean).join(" ")
 
@@ -46,7 +98,7 @@ type RuleKindRow = {
   help: string
   example?: (value: string) => string
   /** Değer uzunluğu sınırları: biçim kuralı, kısıt değil; sunucuyla aynı
-   * (`backend/modules/platform/contract/guardrails.py` `KEYWORD_MIN, KEYWORD_MAX`, `PATTERN_MIN, PATTERN_MAX`) */
+   * (`backend/modules/guard/contract/rules.py` `KEYWORD_MIN, KEYWORD_MAX`, `PATTERN_MIN, PATTERN_MAX`) */
   minLength: number
   maxLength: number
   mono: boolean
@@ -61,9 +113,9 @@ const lengthError = (value: string, row: { minLength: number; maxLength: number 
     : null
 
 /** Özel kural türleri: üretilen küme, sıra üretilen sıra. Yeni tür `RULE_KIND` satırı ister. */
-export const RULE_KINDS = guardrailCustomRuleIOKindValues
+export const RULE_KINDS = guardCustomRuleIOKindValues
 
-export const RULE_KIND = enumMap(guardrailCustomRuleIOKindValues)<RuleKindRow>({
+export const RULE_KIND = enumMap(guardCustomRuleIOKindValues)<RuleKindRow>({
   keyword: {
     button: k("Kelime / ifade"),
     badge: k("Kelime"),
@@ -95,11 +147,14 @@ export const RULE_KIND = enumMap(guardrailCustomRuleIOKindValues)<RuleKindRow>({
   },
 })
 
+/** Kuralın biçim alanları. */
+type RuleShape = { kind: (typeof RULE_KINDS)[number]; label: string; value: string }
+
 /** Kuralı sadeleştirir ve doğrular; hata varsa ileti döner. */
-export function checkRule(rule: CustomRule, existing: CustomRule[]): { rule: CustomRule } | { error: RuleError } {
+export function checkRule<R extends RuleShape>(rule: R, existing: readonly R[]): { rule: R } | { error: RuleError } {
   const label = squash(rule.label)
   const value = squash(rule.value)
-  if (label.length < 2 || label.length > 24 || !/[\p{L}\p{N}]/u.test(label)) {
+  if (label.length < LABEL_MIN || label.length > LABEL_MAX || !/[\p{L}\p{N}]/u.test(label)) {
     return { error: { key: k("Etiket 2–24 karakter olmalı ve harf ya da rakam içermeli.") } }
   }
   const row = RULE_KIND[rule.kind]

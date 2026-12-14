@@ -3,7 +3,7 @@ Gerçek `FeedbackService` iki bileşimle aynı testten geçer:
 - sahte: `FakeWorld` kapsamı (`FakeConversations`, `FakeFeedback`, `FakeEvalStore`, `FakeAssistants`) +
   `FakeStorageMasker`;
 - gerçek: `PgTenantScope` (Postgres + RLS; geri bildirim, konuşma, değerlendirme seti, asistan tabloları) +
-  platformun `GuardrailStorageMasker`'ı (KVKK desen paketi).
+  guard'ın `StorageUnitMasker`'ı (KVKK desen paketi).
 
 Kullanıcı tarafı — portalın sohbet ekranı (👍 / 👎) ve asistanın "Geri bildirimden öneriler" sekmesi şuna dayanır:
 - kişi yalnızca kendi konuşmasındaki asistan cevabına geri bildirim verir: başkasının ya da başka kurumun konuşması,
@@ -27,7 +27,7 @@ from modules.conversations.contract import FeedbackLoop, Target
 from modules.conversations.domain.feedback import CANDIDATE_TAG
 from modules.conversations.services.feedback import FeedbackService
 from modules.evaluation.contract import EvalCase
-from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
+from modules.guard.adapters.storage_masker import StorageUnitMasker
 from tests.contracts.conversations.fakes import FakeStorageMasker
 from tests.contracts.conversations.support import audit_actions, fails, made, make_side
 from tests.contracts.conversations.test_storage_masker import PACK
@@ -39,7 +39,7 @@ SOURCES = [{"n": 1, "document_id": str(uuid4()), "filename": "izin.md", "heading
 @pytest.fixture(params=["sahte", "postgres"])
 def loop(request):
     side = make_side(request)
-    masker = FakeStorageMasker() if side.fake else GuardrailStorageMasker(PACK)
+    masker = FakeStorageMasker() if side.fake else StorageUnitMasker(PACK)
     return side, FeedbackService(side.scope, masker)
 
 

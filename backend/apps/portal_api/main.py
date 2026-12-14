@@ -9,11 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from apps.portal_api.api.connections import mcp
 from apps.portal_api.api.conversations import conversations, general_chat, playground, question_insights
 from apps.portal_api.api.evaluation import evaluations
+from apps.portal_api.api.guard import activity as guard_activity
+from apps.portal_api.api.guard import check as guard_check
+from apps.portal_api.api.guard import floor as guard_floor
+from apps.portal_api.api.guard import profiles as guard_profiles
+from apps.portal_api.api.guard import status as guard_status
 from apps.portal_api.api.harness import actions, files, memory, tasks, webhooks
 from apps.portal_api.api.inference import models
 from apps.portal_api.api.knowledge import collections, documents
 from apps.portal_api.api.marketplace import marketplace
-from apps.portal_api.api.platform import api_keys, auth, change_requests, guardrails, signup, sso, tenants, users
+from apps.portal_api.api.platform import api_keys, auth, change_requests, signup, sso, tenants, users
 from apps.portal_api.api.platform import groups as tenant_groups
 from apps.portal_api.api.platform import roles as tenant_roles
 from apps.portal_api.api.platform.security import require_csrf
@@ -64,12 +69,12 @@ from modules.conversations.workflows.events import ConversationEvents
 from modules.evaluation.contract import EVAL_QUEUE
 from modules.evaluation.workflows.eval import EvalWorkflows
 from modules.evaluation.workflows.events import EvaluationEvents
+from modules.guard.adapters.pack import load_pack
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
 from modules.harness.contract import TASK_QUEUE, WEBHOOK_QUEUE
 from modules.harness.workflows.tasks import TaskWorkflows
 from modules.knowledge.contract import INGEST_QUEUE
-from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.contract import NOTIFY_QUEUE, PendingApprovalError
 from modules.platform.workflows.notify import NotifyWorkflows
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
@@ -89,7 +94,8 @@ ROUTERS = (
     assistant_dependencies.router,                # /assistants/{id} kalıbından önce
     assistants.router, lifecycle.router, template_export.router, template_updates.router, conversations.router,
     general_chat.router, evaluations.router, usage.router, overview.router, playground.router, models.router,
-    guardrails.router, embed.router, mcp.router, webhooks.router,
+    guard_profiles.router, guard_floor.router, guard_check.router, guard_activity.router,
+    guard_status.router, embed.router, mcp.router, webhooks.router,
     tasks.router,                                 # otonom görevler (OT O1)
     actions.router,                               # asistan işlemine dört göz (KK-B)
     tasks.public,                                 # görev olay tetiği (OT O2; API ana makinesi)

@@ -31,7 +31,14 @@ from modules.conversations.contract import (
 from modules.conversations.ports import ConversationsScope, ConversationsUnit
 from modules.knowledge.contract import Collection, can_view, is_manager, require_active, search_groups
 from modules.platform.contract import CallKeys, current_tenant
-from modules.studio.contract import DRAFT_SLUG, GENERAL_MODEL, Definition, can_use, clean_collection_ids
+from modules.studio.contract import (
+    DRAFT_SLUG,
+    GENERAL_MODEL,
+    Definition,
+    can_use,
+    clean_collection_ids,
+    require_guard_off_allowed,
+)
 
 
 @dataclass(frozen=True)
@@ -98,6 +105,7 @@ class ChatCalls:
             definition = None
             if draft is not None:
                 actor.require(Perm.CHAT_DRAFT)
+                require_guard_off_allowed(actor, draft[0])      # "Koruma kapalı" taslak: asistan izni (KYR)
                 definition = await self._validated(uow, actor, draft[0])
                 collection_ids = clean_collection_ids(draft[1])
             collections = [c for c in [await uow.collections.get(cid) for cid in collection_ids] if c]
@@ -129,6 +137,7 @@ class ChatCalls:
     async def preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                       messages: list[ChatMessage]) -> Call:
         actor.require(Perm.CHAT_DRAFT)
+        require_guard_off_allowed(actor, definition)            # "Koruma kapalı" taslak: asistan izni (KYR)
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             definition = await self._validated(uow, actor, definition)

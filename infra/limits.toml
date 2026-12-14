@@ -14,6 +14,7 @@ archive_max_unpacked_bytes = 268435456   # 256 MB: docx/xlsx/pptx açılmış to
 archive_max_members = 10000              # zip içindeki dosya sayısı
 dbos_retention_days = 7              # H17: biten iş kayıtları (DBOS) bundan sonra silinir; denetim kaydı ayrı, silinmez
 agent_protocol_page_max = 100       # Agent Protocol listeleri (asistan, thread, koşu): tek sayfada en çok kayıt
+guard_judge_timeout_ms = 3000       # KS: koruma yargıcının üst süresi (ms); aşılırsa istek geçer, "denetlenmedi" sayılır; önerilen varsayılan
 identity_outage_grace_s = 900       # SG F2: Keycloak'a ulaşılamazken portal oturumdaki izinleri bu kadar daha geçerli sayar (0–3600; 0 = yok)
 voice_batch_concurrency = 1         # SES S5 (global): aynı anda işlenen toplu iş; GPU sohbetle paylaşılır
 voice_batch_window_start = 22       # SES S5 (global): gece penceresi başı, İstanbul saati (0–23)
@@ -45,6 +46,10 @@ skills_per_assistant = 20            # KA: asistan formu; ölçümle netleşir
 assistant_prompt_max_chars = 20000   # asistan talimatı (~6 bin token, her turda modele gider); uzun yöntem → skill
 assistants_per_tenant = 20           # kurumun oluşturabileceği asistan sayısı
 guardrail_rules_per_tenant = 30      # kurumun kendi koruma kuralları (ADR-019)
+guard_profiles_per_tenant = 20       # KS: kurumun koruma profilleri; önerilen varsayılan
+guard_topics_per_profile = 10        # KS: koruma profili (ve kurum tabanı) başına yasak konu; önerilen varsayılan
+guard_check_max_chars = 20000        # KS: Dene ve dış koruma API'sinde denetlenen metnin en çok karakteri; önerilen varsayılan
+guard_checks_per_minute = 600        # KS: dış koruma API'sinde kurumun dakikalık denetimi; önerilen varsayılan
 mcp_connections_per_tenant = 100     # MCP bağlantıları (ADR-021; ADR-048 ile 10 → 100)
 skills_per_tenant = 30               # kurumun kendi skill'leri (ADR-045)
 skill_body_max_chars = 20000         # görev skill'i gövdesi; biçim skill'i en çok 1500
@@ -82,7 +87,7 @@ tool_rules_per_tenant = 100          # bağlı sistem araçları için kurum kur
 agent_empty_retries = 2              # boş cevap / geçersiz araç argümanında aynı turun yeniden istenmesi (ADR-050)
 agent_fallback_enabled = 1           # 1: denemeler tükenince ya da model geçidi düşünce yedek rol bir kez denenir
 context_summary_trigger_pct = 70     # AM2: konuşma bağlam bütçesinin %70'ini aşınca eski kısım özetlenir (0 = kapalı)
-context_summary_keep = 8             # AM2: özetten sonra aynen kalan son ileti
+context_summary_keep_pct = 40        # BGD: özetten sonra aynen kalan kısım, özet eşiğinin yüzdesi (10–60); önerilen varsayılan; ölçümle netleşir
 context_summary_tokens = 1500        # AM2: özetin tavanı (token)
 memory_enabled = 1                   # AM5: kurum belleği kapatabilir; asistan ayarı ayrıca gerekir (varsayılan kapalı)
 memory_items_per_scope = 100         # AM5: bellekte kullanıcı ya da asistan başına en çok not
@@ -140,7 +145,7 @@ upload_per_hour = 20                 # kurumun saatte yükleyebileceği doküman
 # Değişince: make limits-sync (kurum değeri: make limit-set … → otomatik)
 team_tpm = 2000000                   # kurumun model geçidinde dakikada token (bütün anahtarlar); 0 = sınırsız; önerilen 10 kişi × ağır ajan koşusu
 team_rpm = 2000                      # kurumun model geçidinde dakikada istek (bütün anahtarlar); 0 = sınırsız
-search_per_minute = 60               # RAG API'sinde dakikada arama (anahtar başına)
+search_per_minute = 60               # dakikada arama (kurum başına; portal araması ve RAG API'si aynı kova)
 agent_calls_per_minute = 30          # kişinin dakikada başlatabileceği asistan koşusu
 key_create_per_day = 10              # kurumun günde oluşturabileceği API anahtarı
 keys_per_tenant = 50                 # security Y2: toplam anahtar (listeleme + anında askıya alma)

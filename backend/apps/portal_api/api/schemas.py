@@ -59,9 +59,6 @@ class QuestionTopicOut(OutModel):
     not_found: int
 
 
-GuardrailAction = Literal["MASK", "BLOCK"]
-
-
 # --- REST API bağlantısı (ADR-051) ---
 ApiAuth = Literal["none", "bearer", "api_key_header", "api_key_query", "basic"]
 

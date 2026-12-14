@@ -17,7 +17,7 @@ kapalı listesi.
 
 | Yol | Sahip | Danışılan / onay |
 |---|---|---|
-| `backend/modules/{platform,inference,studio,conversations,evaluation,marketplace}` | platform-engineer | evaluation: set, eşik ve veto `ai-quality`; inference: LiteLLM ve `models.toml` `devops` ile |
+| `backend/modules/{platform,inference,studio,conversations,evaluation,marketplace,guard}` | platform-engineer | evaluation: set, eşik ve veto `ai-quality`; inference: LiteLLM ve `models.toml` `devops` ile |
 | `backend/hisar_core`, `backend/{modules,apps}/__init__.py` | platform-engineer | — |
 | `backend/pyproject.toml` | platform-engineer | bağımlılık değişikliği TL onayıyla (§6, §8); `[tool.pyright] strict` yol satırı: Kaynağa bağlı dosyalar |
 | `backend/modules/{harness,sandbox}` | agent-engineer | sandbox altyapısı `devops`, veto `security` |
@@ -29,6 +29,7 @@ kapalı listesi.
 | `backend/apps/{rag_service,ingest_worker}` | rag-engineer | — |
 | `backend/apps/voice_service` | voice-engineer | — |
 | `backend/apps/litellm_admin` | platform-engineer | — |
+| `backend/apps/guard_service` | platform-engineer | `backend/apps/guard_service/api/public.py` dış şeması: public-api-engineer onayı (KS, ADR-104) |
 | `infra/{mcp-egress,webhook-egress,mcp-demo}` | integrations-engineer | imaj, compose, ağ `devops` |
 | `infra/{voice-agent,watermark}` | voice-engineer | imaj, compose, ağ `devops` |
 | `infra/{limits.toml,models.toml,litellm}` | devops | anahtarı ekleyen modül sahibi (yeni kısıt anahtarı satırı: Kaynağa bağlı dosyalar); `infra/litellm` dış sözleşmesi public-api-engineer |
@@ -50,7 +51,7 @@ kapalı listesi.
 
 | Yol | Sahip | Danışılan / onay |
 |---|---|---|
-| `backend/apps/portal_api/api/{platform,inference,studio,conversations,evaluation,marketplace}`, `backend/apps/portal_api/wiring/{platform,studio,conversations,evaluation}.py` | platform-engineer | — |
+| `backend/apps/portal_api/api/{platform,inference,studio,conversations,evaluation,marketplace,guard}`, `backend/apps/portal_api/wiring/{platform,studio,conversations,evaluation,guard}.py` | platform-engineer | — |
 | `backend/apps/portal_api/api/{harness,sandbox}`, `backend/apps/portal_api/wiring/{harness,tasks}.py` | agent-engineer | `api/harness/tasks.py` içindeki `public` router ve şemaları: public-api-engineer onayı |
 | `backend/apps/portal_api/api/connections`, `backend/apps/portal_api/wiring/connections.py` | integrations-engineer | — |
 | `backend/apps/portal_api/api/knowledge`, `backend/apps/portal_api/wiring/knowledge.py` | rag-engineer | — |

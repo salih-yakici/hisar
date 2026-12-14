@@ -31,10 +31,15 @@ class RedisRateLimiter:
     def __init__(self, redis: Redis, prefix: str = "") -> None:
         self._redis, self._p = redis, prefix
 
-    async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
+    async def hit(self, bucket: str, limit: int, window_s: int, cost: int = 1) -> bool:
+        """`cost`: tek çağrıda sayılan iş (ör. toplu denetimde metin sayısı; `INCRBY`, yalnızca cost > 1'de — ACL'inde
+        `incrby` olmayan kullanıcılar için `INCR` aynen)."""
         key = f"{self._p}rl:{bucket}"
         async with self._redis.pipeline(transaction=True) as pipe:
-            pipe.incr(key)
+            if cost == 1:
+                pipe.incr(key)
+            else:
+                pipe.incrby(key, cost)
             pipe.expire(key, window_s, nx=True)
             count, _ = await pipe.execute()
         return count <= limit

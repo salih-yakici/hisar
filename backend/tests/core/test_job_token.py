@@ -5,6 +5,7 @@ import time
 import uuid
 
 import jwt
+import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from hisar_core.job_token import JobTokens, JobTokenVerifier
@@ -63,3 +64,26 @@ async def test_token_cached_per_tenant_until_near_expiry():
     await j.for_tenant(OTHER)
     clock[0] += 250                                                                      # 50 sn kaldı → yenilenir
     assert await j.for_tenant(TENANT) != first and len(calls) == 3
+
+
+async def test_claims_are_signed_verified_and_cached_separately():
+    """KS (koruma belirteci): ek iddialar imzanın içinde; iddiasız eski kullanım aynen; iddia değişince ayrı önbellek."""
+    calls = []
+    j, v = jobs(calls=calls), verifier()
+    plain = await j.for_tenant(TENANT)
+    assert v.verify_claims(plain) == (TENANT, {})                                         # eski kullanım: iddia yok
+    guarded = await j.for_tenant(TENANT, {"profile": "p-1", "semantic": False})
+    assert v.verify(guarded) == TENANT
+    assert v.verify_claims(guarded) == (TENANT, {"profile": "p-1", "semantic": False})
+    assert await j.for_tenant(TENANT, {"semantic": False, "profile": "p-1"}) == guarded and len(calls) == 2
+    other = await j.for_tenant(TENANT, {"profile": "p-2", "semantic": False})
+    assert other != guarded and len(calls) == 3                                          # iddia değişti → yeni imza
+    assert v.verify_claims(other, issuer="sandbox-runs") is None                         # imzalayan eşleşmeli
+
+
+async def test_reserved_claims_cannot_be_overridden():
+    with pytest.raises(ValueError, match="ayrılmış"):
+        await jobs().for_tenant(TENANT, {"tid": str(OTHER)})
+    for name in ("nbf", "sub", "jti"):
+        with pytest.raises(ValueError, match="ayrılmış"):
+            await jobs().for_tenant(TENANT, {name: "x"})

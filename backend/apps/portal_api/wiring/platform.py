@@ -9,7 +9,6 @@ from fastapi import Depends, Request
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
     get_api_key_gateway,
-    get_guardrail_gateway,
     get_host_resolver,
     get_rate_limiter,
     get_scope,
@@ -29,21 +28,21 @@ from hisar_core.limits import Limit
 from hisar_core.org_token import REQUESTER
 from modules.connections.services.mcp_service import McpService
 from modules.connections.services.tool_rules_service import ToolRulesService
+from modules.guard.adapters.storage_masker import StorageUnitMasker
+from modules.guard.contract import Pack
 from modules.harness.services.action_approvals import ActionApprovalsService
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.knowledge.services.collection_archive import CollectionArchive
-from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
 from modules.platform.adapters.keycloak_oidc import KeycloakIdentityProviders, KeycloakOIDC
 from modules.platform.adapters.keycloak_realm_admin import KeycloakRealmUsers
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.adapters.redis_sessions import RedisLoginStateStore
 from modules.platform.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
 from modules.platform.adapters.system_txt_resolver import SystemTxtResolver
-from modules.platform.contract import ChangeRequest, Pack
+from modules.platform.contract import ChangeRequest
 from modules.platform.domain.session import SessionData
 from modules.platform.ports import (
     ApiKeyGateway,
-    GuardrailGateway,
     HostResolver,
     IdentityProviders,
     LoginStateStore,
@@ -59,7 +58,6 @@ from modules.platform.services.access_history import AccessHistoryService
 from modules.platform.services.api_keys import ApiKeysService
 from modules.platform.services.change_requests import Applier, ChangeRequestsService
 from modules.platform.services.groups import GroupsService
-from modules.platform.services.guardrails import GuardrailsService
 from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import TenantMembership
 from modules.platform.services.me import MeService
@@ -247,14 +245,10 @@ def get_api_keys_service(
     return ApiKeysService(scope, gateway, limiter)
 
 
-def get_guardrails_service(request: Request, scope: PgTenantScope = Depends(get_scope),
-                           gateway: GuardrailGateway = Depends(get_guardrail_gateway)) -> GuardrailsService:
-    return GuardrailsService(scope, gateway, request.app.state.guardrail_pack)
-
-
-def storage_masker(pack: Pack | None) -> GuardrailStorageMasker | None:
-    """conversations'ın `StorageMasker`'ı (M5 K1 a): desen paketi yoksa yok (soru saklanmaz, paylaşım kapanır)."""
-    return GuardrailStorageMasker(pack) if pack is not None else None
+def storage_masker(pack: Pack | None) -> StorageUnitMasker | None:
+    """conversations'ın `StorageMasker`'ı ve platformun `TextMasker`'ı (M5 K1 a; KS adım 17: kurallar guard'ın
+    varsayılan profili ∪ tabanı, çağıranın işleminde): desen paketi yoksa yok (soru saklanmaz, paylaşım kapanır)."""
+    return StorageUnitMasker(pack) if pack is not None else None
 
 
 def get_sso_service(scope: PgTenantScope = Depends(get_scope), txt: TxtResolver = Depends(get_txt_resolver),

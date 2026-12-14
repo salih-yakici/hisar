@@ -114,6 +114,26 @@ async def test_client_errors_carry_codes():
         [d async for d in c.chat("destek", [])]
 
 
+async def test_client_carries_tenant_message_only_when_flagged():
+    """KYR: `details`'te `{field: "message", issue: "tenant"}` varsa ileti kurumun metnidir; işaretsiz ileti taşınmaz."""
+    flagged = {"code": "content_blocked", "message": "Bu konuda yardımcı olamıyorum.",
+               "details": [{"field": "rule", "issue": "word"}, {"field": "message", "issue": "tenant"}]}
+    c = _client(lambda r: httpx.Response(200, text="data: " + json.dumps({"error": flagged})))
+    with pytest.raises(HisarError) as err:
+        [d async for d in c.chat("destek", [])]
+    assert (err.value.code, err.value.tenant, err.value.message) == ("content_blocked", True,
+                                                                     "Bu konuda yardımcı olamıyorum.")
+    c = _client(lambda r: httpx.Response(400, json={"error": flagged}))
+    with pytest.raises(HisarError) as err:
+        [d async for d in c.chat("destek", [])]
+    assert err.value.tenant and err.value.message == "Bu konuda yardımcı olamıyorum."
+    plain = {"code": "content_blocked", "message": "İçerik engellendi", "details": [{"field": "rule", "issue": "word"}]}
+    c = _client(lambda r: httpx.Response(200, text="data: " + json.dumps({"error": plain})))
+    with pytest.raises(HisarError) as err:
+        [d async for d in c.chat("destek", [])]
+    assert (err.value.tenant, err.value.message) == (False, "")
+
+
 def test_context_is_wired_as_text_with_handoff_first():
     out = wire([{"role": "developer", "content": "Kısa ol"}, {"role": "user", "content": [{"type": "text",
                 "text": "Fatura"}, {"type": "image_url"}]}, {"role": "tool", "content": "x"},
@@ -624,3 +644,23 @@ async def test_outcome_schema_and_version_ride_the_ticket_into_the_call_record()
     assert (bare.outcome, bare.assistant_version) == (None, None)        # bozuk alan özelliği kapatır, bilet geçerli
     await finish_call(_client(handler), bare, CallStats(), None, 0.0, "hangup")
     assert "outcome" not in sent[-1] and "assistant_version" not in sent[-1]
+
+
+async def test_blocked_turn_reads_the_tenant_message_as_is():
+    """KYR Tasarım C: işaretli `content_blocked` → kurumun metni aynen okunur; işaretsiz → bugünkü cümle."""
+    from pipecat.frames.frames import LLMTextFrame
+
+    class Blocked:
+        def __init__(self, err: HisarError) -> None:
+            self.err = err
+
+        async def chat(self, assistant, messages):
+            raise self.err
+            yield ""
+    tenant = HisarError("content_blocked", 502, "Bu konuda yardımcı olamıyorum.", True)
+    pushed = await _answer(HisarAgent(Blocked(tenant), "destek", CallStats()))
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["Bu konuda yardımcı olamıyorum."]
+    for err in (HisarError("content_blocked", 502), HisarError("rate_limited", 429, "Kurum metni", True)):
+        pushed = await _answer(HisarAgent(Blocked(err), "destek", CallStats()))
+        assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == [
+            "Şu an cevap veremiyorum, lütfen biraz sonra tekrar deneyin."]

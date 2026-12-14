@@ -1,4 +1,4 @@
-"""Kurumun saati (DZ3 A5, ANAYASA §7.15): ajan çalıştırmasının bugünü, saat notu ve kişinin aylık bütçe dönemi
+"""Kurumun saati (DZ3 A5, ANAYASA §7.15): ajan çalıştırmasının bugünü, saat aracı ve kişinin aylık bütçe dönemi
 kurumun saat dilimiyle. Dilim platform sözleşmesinden (`TenantTimezones`), değerlendirme anında okunur."""
 from __future__ import annotations
 

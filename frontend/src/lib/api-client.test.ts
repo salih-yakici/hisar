@@ -40,6 +40,22 @@ describe("api-client", () => {
     await expect(api.post("/signup", {})).rejects.toMatchObject({ status: 409, code: "slug_taken", requestId: "r1" })
   })
 
+  it("sunucu iletisi ApiError'da taşınır (gösterimi lib/errors.ts'in işi, KYR)", async () => {
+    mockFetch(400, {
+      error: {
+        code: "content_blocked",
+        message: "Yardımcı olamıyorum.",
+        request_id: "r",
+        details: [{ field: "message", issue: "tenant" }],
+      },
+    })
+    const err = (await api.post("/x", {}).catch((e: unknown) => e)) as ApiError
+    expect(err.serverMessage).toBe("Yardımcı olamıyorum.")
+    mockFetch(409, { error: { code: "slug_taken", request_id: "r" } })
+    const bare = (await api.post("/x", {}).catch((e: unknown) => e)) as ApiError
+    expect(bare.serverMessage).toBeNull()
+  })
+
   it("doğrulama ayrıntıları taşınır", async () => {
     mockFetch(422, {
       error: { code: "validation_error", message: "x", request_id: "r", details: [{ field: "slug", issue: "x" }] },

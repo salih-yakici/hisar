@@ -54,6 +54,14 @@ def test_bounded_default_outside_range_fails(tmp_path):
         load_defaults(_write(tmp_path, {"task_failures_to_pause": "9"}))
 
 
+def test_context_summary_keep_pct_default_and_bounds(tmp_path):
+    """BGD K1: kalan kısım eşiğin yüzdesi; önerilen varsayılan 40, izinli aralık 10–60."""
+    assert load_defaults(get_settings().limits_file)[Limit.CONTEXT_SUMMARY_KEEP_PCT] == 40
+    for value in ("9", "61"):
+        with pytest.raises(LimitsConfigError, match="context_summary_keep_pct 10–60"):
+            load_defaults(_write(tmp_path, {"context_summary_keep_pct": value}))
+
+
 def test_hints_come_from_limits_toml_comments_without_internal_tags(tmp_path):
     """Kısıtın ipucu limits.toml satır yorumundan; baştaki iç etiket ve yalın ADR göndermesi atılır."""
     from hisar_core.config import INFRA_DIR

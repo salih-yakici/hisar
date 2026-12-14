@@ -4,6 +4,7 @@ import {
   BarChart3Icon,
   BookOpenIcon,
   BotIcon,
+  BoxesIcon,
   CheckCheckIcon,
   Building2Icon,
   FlaskConicalIcon,
@@ -18,6 +19,7 @@ import {
   PlugIcon,
   SpellCheckIcon,
   TagIcon,
+  CpuIcon,
   SettingsIcon,
   ShieldCheckIcon,
   SparklesIcon,
@@ -53,6 +55,7 @@ export interface NavItem {
     | "/voice/library"
     | "/voice/detect"
     | "/voice/batches"
+    | "/models"
     | "/api-keys"
     | "/mcp"
     | "/users"
@@ -65,6 +68,7 @@ export interface NavItem {
     | "/ops/tenants"
     | "/ops/assistant-health"
     | "/ops/prices"
+    | "/ops/models"
     | "/ops/mcp"
     | "/ops/tools"
     | "/ops/templates"
@@ -127,6 +131,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: k("Entegrasyon"),
     items: [
+      { to: "/models", label: k("Modeller"), icon: BoxesIcon, perm: "platform.catalog.view" },
       { to: "/mcp", label: k("MCP"), icon: PlugIcon, perm: "connections.view" },
       { to: "/api-keys", label: k("API anahtarları"), icon: KeyRoundIcon, perm: "platform.api_keys.view" },
     ],
@@ -170,6 +175,7 @@ export const OPS_NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/ops/templates", label: k("Şablonlar"), icon: LayoutTemplateIcon, catalogEditor: true },
       { to: "/ops/wait-phrases", label: k("Bekleme ifadeleri"), icon: MessageCircleMoreIcon, catalogEditor: true },
+      { to: "/ops/models", label: k("Modeller"), icon: CpuIcon },
       { to: "/ops/prices", label: k("Fiyatlar"), icon: TagIcon },
     ],
   },

@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
 import { StartChooser, TemplatePicker } from "@/features/assistants/components/template-picker"
 import { TemplateReadinessPanel } from "@/features/assistants/components/template-readiness-parts"
-import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
+import { GuardProfileField } from "@/features/guardrails/components/guard-profile-field"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useNetworkClosed } from "@/features/sandbox/hooks"
@@ -64,7 +64,7 @@ function NewAssistantPage() {
   )
   const wizard = (
     <AssistantWizard
-      guard={<GuardrailSummary canManage={canManage} />}
+      guard={(slot) => <GuardProfileField {...slot} />}
       codeExecAvailable={me.features?.code_exec ?? true}
       browserAvailable={me.features?.browser ?? false}
       browserNoDomains={networkClosed}

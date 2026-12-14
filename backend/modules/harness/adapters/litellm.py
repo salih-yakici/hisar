@@ -2,34 +2,47 @@
 
 Bu modülde servis anahtarı alanı YOKTUR: her istek, doğrulanmış müşteri
 anahtarıyla yapılır. Master key okunmaz (05-litellm-gateway.md kural 3).
+
+Asistan çalıştırmasının model çağrısı imzalı koruma belirteci taşır (KS, ADR-104; `hisar-guard-token`, Ek 5: `x-`
+öneksiz, LiteLLM `x-` başlıklarını ize kopyalar): profil ve anlamsal denetim çağıranın koruma seçiminden
+(`CallerKey.guard`), imza kasada (`guard-agent` / `guard-runs`).
 """
 import json
-import re
-from collections.abc import AsyncIterator
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from http import HTTPStatus
 from typing import Any, NoReturn
+from uuid import UUID
 
 import httpx
 
+from hisar_core.crypto import CryptoError
 from hisar_core.errors import AppError, Shared
-from hisar_core.gateway_errors import CONTEXT_HINT, block_error, raise_for_status, send
+from hisar_core.gateway_errors import CONTEXT_HINT, block_error, parse_block_message, raise_for_status, send
+from hisar_core.headers import GUARD_TOKEN_HEADER
 from hisar_core.json_values import as_array, as_object, is_object
 from modules.harness.domain.caller import CallerKey
 
+log = logging.getLogger("hisar.agent")
+# (kurum, iddialar) → imzalı koruma belirteci (`JobTokens.for_tenant`; süresince önbellekte, bitmeden yenilenir)
+GuardTokenFor = Callable[[UUID, Mapping[str, str | bool]], Awaitable[str]]
+
 
 class LiteLLMGateway:
-    def __init__(self, client: httpx.AsyncClient) -> None:
-        self._client = client
+    def __init__(self, client: httpx.AsyncClient, guard_token: GuardTokenFor | None = None) -> None:
+        """`guard_token`: koruma belirteci imzalayıcısı (kasa yoksa None: belirteç gitmez, geçit kurum varsayılanını
+        uygular)."""
+        self._client, self._guard_token = client, guard_token
 
     async def complete(self, caller: CallerKey, body: dict[str, Any]) -> dict[str, Any]:
-        r = await send(self._client, self._chat_request(caller, body))
+        r = await send(self._client, await self._chat_request(caller, body))
         _raise_for_status(r)
         data = r.json()
         _raise_if_synthetic_block(data)
         return data
 
     async def open_stream(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[bytes]:
-        r = await send(self._client, self._chat_request(caller, body), stream=True)
+        r = await send(self._client, await self._chat_request(caller, body), stream=True)
         if r.status_code != HTTPStatus.OK:
             await r.aread()
             await r.aclose()
@@ -49,8 +62,20 @@ class LiteLLMGateway:
         _raise_for_status(r)
         return list(r.json()["data"][0]["embedding"])
 
-    def _chat_request(self, caller: CallerKey, body: dict[str, Any]) -> httpx.Request:
-        return self._client.build_request("POST", "/v1/chat/completions", json=body, headers=_auth(caller.key))
+    async def _chat_request(self, caller: CallerKey, body: dict[str, Any]) -> httpx.Request:
+        return self._client.build_request("POST", "/v1/chat/completions", json=body,
+                                          headers=_auth(caller.key) | await self._guard_header(caller))
+
+    async def _guard_header(self, caller: CallerKey) -> dict[str, str]:
+        """Asistan çağrısında koruma belirteci; düz model çağrısında (seçim yok) hiç. İmzalanamazsa (kasa erişilemez)
+        çağrı belirteçsiz sürer, geçit kurum varsayılanını uygular (K3: koruma çalışmayı durdurmaz)."""
+        if caller.guard is None or self._guard_token is None:
+            return {}
+        try:
+            return {GUARD_TOKEN_HEADER: await self._guard_token(caller.tenant_id, caller.guard.claims())}
+        except CryptoError:
+            log.warning("guard.token_unsigned", exc_info=True)
+            return {}
 
 
 def _raise_for_status(r: httpx.Response) -> None:
@@ -63,7 +88,15 @@ def _raise_for_status(r: httpx.Response) -> None:
 # burada 400 content_blocked'a çeviririz — müşteri iki koruyucuda aynı hatayı görür. Ölçüldü (LiteLLM 1.103):
 # tek seferlik yanıtta `finish_reason: content_filter`, akışta "stop" (kaybolur) — akışta işaret, cevabın
 # TAMAMININ bu metin olmasıdır. Modele bu cümleyi aynen yazdıran kullanıcı yalnızca kendi oturumunda hata görür.
-_SYNTHETIC = re.compile(r"Content blocked: ([A-Z0-9_]{1,24})")
+# İşaret ve akış hata çerçevesi tek ayrıştırıcıyla okunur (`hisar_core.gateway_errors.parse_block_message`; isteğe
+# bağlı taraf eki, kelime engelinde etiketsiz `rule=word`, ADR-019): akışsız yolla aynı ayrıntı.
+# Kurumun ret metni yalnızca geçidin kendi engel yanıtlarından okunur (ADR-104 Ek 6 madde 4): HTTP 400
+# (`raise_for_status`), akış hata çerçevesi (`_raise_stream_error`) ve `content_filter` bitişli akışsız yanıt
+# (`_raise_if_synthetic_block`). Akıştaki içerik işareti modelin cevabından ayırt edilemez: orada metin düşer, etiket ve
+# taraf kalır (model kurumun metnini taklit edemez). Dış (frontier) model arka ucunda `content_filter` yolu yeniden
+# değerlendirilir (ADR-104 §7.13(d)): LiteLLM sağlayıcının güvenlik durmasını da `content_filter`'a eşler.
+# Engel: (etiket, taraf); kelime engelinde etiket boş, taraf ek yoksa ya da bilinmiyorsa None
+Block = tuple[str, str | None]
 
 
 def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
@@ -71,8 +104,14 @@ def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
     if not choices or not is_object(first := choices[0]) or first.get("finish_reason") != "content_filter":
         return
     message = as_object(first.get("message") or first.get("delta"))
-    m = _SYNTHETIC.fullmatch(str(message.get("content") or ""))
-    raise block_error(m.group(1) if m else "")
+    block = parse_block_message(str(message.get("content") or ""))
+    raise block_error(*block) if block else block_error("")
+
+
+def _marker(content: str) -> Block | None:
+    """Akıştaki içerik işareti → (etiket, taraf); ekteki kurum metni okunmaz (güvenilmeyen kanal, yukarıdaki kural)."""
+    block = parse_block_message(content)
+    return block[:2] if block else None
 
 
 async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
@@ -80,7 +119,7 @@ async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
     400'e çevrilir. İçerik taşıyan ilk olay işarete uymuyorsa okunan aynen iletilir;
     gerçek akışta bu yalnızca ilk metin parçasını bekletir."""
     raw = r.aiter_raw()
-    head, events, marked = b"", 0, False
+    head, events, marked = b"", 0, None
     try:
         while True:
             try:
@@ -89,7 +128,7 @@ async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
                 break
             done, events, marked, finish = _scan(head, events, marked=marked)
             if finish and marked:
-                raise block_error(marked if isinstance(marked, str) else "")
+                raise block_error(*marked)
             if done:
                 break
     except BaseException:
@@ -98,8 +137,9 @@ async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
     return _relay(head, raw, r)
 
 
-def _scan(head: bytes, seen: int, *, marked: bool | str) -> tuple[bool, int, bool | str, str | None]:
-    """Tamamlanmış SSE olaylarını sırayla inceler. Döner: (karar verildi, incelenen olay sayısı, işaret, bitiş)."""
+def _scan(head: bytes, seen: int, *, marked: Block | None) -> tuple[bool, int, Block | None, str | None]:
+    """Tamamlanmış SSE olaylarını sırayla inceler. Döner: (karar verildi, incelenen olay sayısı, işaret (engel ya da
+    None), bitiş)."""
     complete = head.split(b"\n\n")[:-1]
     finish: str | None = None
     for event in complete[seen:]:
@@ -119,10 +159,10 @@ def _scan(head: bytes, seen: int, *, marked: bool | str) -> tuple[bool, int, boo
         content = str(delta.get("content") or "")
         finish = choice.get("finish_reason")
         if content:
-            m = None if marked else _SYNTHETIC.fullmatch(content)
-            if not m:
-                return True, seen, False, None                     # gerçek cevap: bekletme bitti
-            marked = m.group(1)
+            block = None if marked else _marker(content)
+            if not block:
+                return True, seen, None, None                      # gerçek cevap: bekletme bitti
+            marked = block
         if finish:
             return True, seen, marked, finish
     return False, seen, marked, finish
@@ -158,8 +198,8 @@ def _sse_data(line: bytes) -> Any:
 def _raise_stream_error(error: object) -> NoReturn:
     message = str((error or {}).get("message", "")) if is_object(error) else ""
     if message.startswith("Content blocked"):
-        m = _SYNTHETIC.match(message)
-        raise block_error(m.group(1)) if m else AppError.shared(Shared.CONTENT_BLOCKED)
+        block = parse_block_message(message)       # biçime uymayan ileti (ör. içerik filtresi) etiketsiz
+        raise block_error(*block) if block else AppError.shared(Shared.CONTENT_BLOCKED)
     if CONTEXT_HINT.search(message):
         raise AppError.shared(Shared.CONTEXT_TOO_LONG)
     raise AppError.shared(Shared.GATEWAY_UNAVAILABLE, "Model akışı yarıda kesildi")
@@ -168,7 +208,8 @@ def _raise_stream_error(error: object) -> NoReturn:
 async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict[str, Any]]:
     """SSE baytları → JSON parçalar. Akış ortasındaki hata (ör. çıktı koruma kuralı) AppError olur."""
     # İlk içerik işaretse bitişe kadar tutulur (sentetik engel); değilse parçalar aynen akar
-    buffer, marked, first = b"", None, True
+    buffer, first = b"", True
+    marked: Block | None = None
     held: list[Any] = []
     async for raw in stream:
         buffer += raw
@@ -186,10 +227,9 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict[str, Any]]
             delta = as_object(choice.get("delta"))
             content = str(delta.get("content") or "")
             if content:
-                m = _SYNTHETIC.fullmatch(content) if first else None
-                marked, first = (m.group(1) if m else None), False
+                marked, first = (_marker(content) if first else None), False
             if choice.get("finish_reason") and marked is not None:
-                raise block_error(marked)
+                raise block_error(*marked)
             if marked is not None:
                 held.append(chunk)
                 continue

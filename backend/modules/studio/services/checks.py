@@ -1,5 +1,5 @@
 """Asistan tanımının kiracı durumuna göre denetimleri (aynı işlemde): koleksiyonlar, alt asistanlar, MCP bağlantıları
-ve API otomatik yazma listesi. Tanım ve yayın servisleri ortak kullanır."""
+ve API otomatik yazma listesi, koruma profili. Tanım ve yayın servisleri ortak kullanır."""
 from __future__ import annotations
 
 from uuid import UUID
@@ -45,3 +45,35 @@ async def check_auto_tools(uow: StudioUnit, definition: Definition) -> None:
     if unknown or not definition.api_auto_tools:
         raise AppError("validation_error", 422, "Otomatik yazma için seçili bağlantıların yazma araçlarından en az "
                        "birini seç" + (f"; tanınmayan: {', '.join(unknown)}" if unknown else ""))
+
+
+async def check_guard(uow: StudioUnit, tenant_id: UUID, definition: Definition,
+                      previous: Definition | None = None) -> None:
+    """Koruma (KS, K1): seçilen profil bu kurumda olmalı (başka kurumun profili 404); kurum tabanı anlamsal kategori
+    zorluyorsa "Anlamsal denetim" kapatılamaz (409 `guard_semantic_required`). Guard'ın dar okumasıyla, aynı işlemde.
+    `previous` (kayıtlı taslak): yalnızca değişen alan denetlenir — koruma alanına dokunmayan düzenleme ve şablon
+    güncellemesi, sonradan silinen profil ya da sonradan anlamsal isteyen taban yüzünden reddedilmez (kayıtlı asistan
+    bozulmaz; yetim bağ çalışmada kurum varsayılanına düşer).
+    "Koruma kapalı" (KYR, `guard_enabled = False`): profil seçilemez (422); anlamsal anahtar yok sayılır, tabanın
+    anlamsal kilidi engellemez (taban kapalı asistanda da uygulanır). Yetki asistanınkidir (TL "Asistan yetkisi
+    yeter"): ek koruma izni denetlenmez."""
+    if not definition.guard_enabled:
+        if definition.guard_profile is not None:
+            raise AppError("validation_error", 422, "Koruma kapalı asistanda profil seçilemez.")
+        return
+    if previous is not None and not previous.guard_enabled:
+        previous = None              # kapalı → açık: yeni seçim gibi denetlenir (tabanın anlamsal kilidi dahil)
+    if definition.guard_profile is not None and (previous is None
+                                                 or definition.guard_profile != previous.guard_profile):
+        try:
+            profile_id = UUID(definition.guard_profile)
+        except ValueError:
+            raise AppError("validation_error", 422, "Koruma profili kimliği geçersiz") from None
+        if not await uow.guard_reader.exists(tenant_id, profile_id):
+            raise AppError("guard_profile_not_found", 404, "Koruma profili bulunamadı")
+    if not definition.semantic_guard and (previous is None or previous.semantic_guard):
+        forced = await uow.guard_reader.floor_semantic(tenant_id)
+        if forced:
+            raise AppError("guard_semantic_required", 409,
+                           f"Kurum tabanı anlamsal denetim istiyor: {', '.join(sorted(forced))}",
+                           details=[{"field": "semantic_guard", "issue": c} for c in sorted(forced)])

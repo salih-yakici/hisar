@@ -22,6 +22,7 @@ from apps.ops_api.api.schemas import (
     OpsMcpReviewIn,
     OpsMeOut,
     OpsModelPriceOut,
+    OpsModelsOut,
     OpsPriceChangeOut,
     OpsPriceIn,
     OpsPricesOut,
@@ -50,8 +51,9 @@ from apps.shared.api.schemas import AssistantHealthReportOut, LogoutOut, NamedUs
 from apps.shared.api.sso import config_out
 from apps.shared.api.usage import health_report_out, metrics_out
 from apps.shared.http import client_ip, cookie_name
+from apps.shared.wiring.catalog import get_model_catalog
 from hisar_core.errors import AppError
-from modules.inference.contract import ModelPrice, PriceChange, Pricing
+from modules.inference.contract import ModelCatalog, ModelPrice, PriceChange, Pricing
 from modules.platform.contract import TenantStatus
 from modules.platform.domain.operator import (
     CATALOG_EDITOR_ROLE,
@@ -260,6 +262,12 @@ async def set_price(model: str, body: OpsPriceIn, op: SessionData = Depends(plat
                     svc: Pricing = Depends(get_pricing)):
     """Yeni liste fiyatı: geçmişe eklenir ve LiteLLM'e hemen yazılır; geçmiş harcama değişmez."""
     return _price(await svc.set_price(model, body.price_in, body.price_out, body.reason, operator_of(op)))
+
+
+@router.get("/models", response_model=OpsModelsOut)
+async def models(_: SessionData = Depends(platform_operator), catalog: ModelCatalog = Depends(get_model_catalog)):
+    """Model kataloğu (ADR-026 eki, salt okunur): durum, rol, takma ad, GPU payı; değişiklik models.toml'dan."""
+    return OpsModelsOut.of(catalog)
 
 
 # --- canlı kapasite (ADR-087) -----------------------------------------------------------------------------

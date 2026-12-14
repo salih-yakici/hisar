@@ -45,7 +45,7 @@ ayırır. `hisargiris` ve `hisarops` adları öneri, onay bekliyor.
 | G1 | İnternet | WAF/LB genel IP | 443/TCP | Portal, API, giriş, konsol (HTTPS) | Henüz yok |
 | G2 | İnternet | WAF/LB genel IP | 80/TCP | Yalnızca 443'e yönlendirme + Let's Encrypt doğrulaması | Henüz yok |
 | G3 | WAF/LB iç IP'leri | 172.16.225.10 | 443/TCP, 80/TCP | Uygulama sunucusunun tek girişi (Traefik) | Traefik bugün yalnızca 127.0.0.1:8088'de — ağdan erişilemiyor |
-| G4 | 172.16.225.10 | 172.16.225.20 | 8001, 8003, 8004, 8005/TCP (HTTP) | Model istekleri | Çalışıyor |
+| G4 | 172.16.225.10 | 172.16.225.20 | 8001, 8003, 8004, 8005, 8008/TCP (HTTP) | Model istekleri | Çalışıyor; 8001 ve 8005 beklemede (Q4: dinleyen servis yok, kural kalır), 8008 Qwen4 |
 | G5 | 172.16.225.10 | 172.16.225.20 | 9100, 9400/TCP (HTTP) | GPU sunucusu ve GPU kartı metrikleri (Prometheus kazıması) | Çalışıyor |
 | G6 | 172.16.225.20 | 172.16.225.10 | 3100/TCP (HTTP) | GPU sunucusunun logları (Loki) | **Çalışmıyor**: Loki bugün 127.0.0.1'de |
 | G7 | Yönetim ağı / VPN | 172.16.225.10, .20 | 22/TCP (SSH) | Yönetim; yönetim araçlarına SSH tüneliyle erişim | Açık (0.0.0.0) — kaynak daraltılmalı |
@@ -72,6 +72,11 @@ Aşağıdaki çıkışların hepsi olaya bağlıdır (biri giriş yaptığında,
 | Ç9 | 172.16.225.10 | Kurumların sandbox izin listesindeki alan adları | 443/TCP | Kod çalıştırma ve web tarayıcısında internet erişimi (ADR-053, ADR-078); yalnızca sunucu içindeki ayrı vekil (sandbox-egress) üzerinden, iç / özel adresler reddedilir | Kod çalıştıkça | Koddan |
 
 Telemetri / dışarıya kullanım bildirimi kapalı: Langfuse, Grafana, Traefik, vLLM.
+
+GPU sunucusunda model konteynerleri sunucu dışına yeni bağlantı açamaz; sunucunun kendisine erişim ufw INPUT
+kurallarına bağlı. `hisar-models` köprüsünden dışarı yeni bağlantı sunucu içinde düşürülür (`make gpu-firewall`, VS)
+ve dış ad çözümü kapalıdır. Gelen model istekleri (G4) ve yanıtları etkilenmez. Ç5 yalnızca sunucunun kendisi içindir
+(model indirme, bakımda).
 
 ### 4.3 Sandbox (ADR-042)
 
@@ -109,10 +114,11 @@ Bugün ağdan erişilebilen tek port 22. Beklenmeyen bir servis yok.
 | Port | Bileşen | Bağlı adres (bugün) | Üretim hedefi |
 |---|---|---|---|
 | 22/TCP | SSH | 0.0.0.0, [::] | Yalnızca yönetim ağı / VPN'den |
-| 8001/TCP | Ana model (Qwen 3.8 27B) | 172.16.225.20 | Yalnızca 172.16.225.10'dan |
+| 8001/TCP | Qwen 3.8 27B — beklemede (Q4: dinleyen servis yok) | 172.16.225.20 | Yalnızca 172.16.225.10'dan |
 | 8003/TCP | Gömme modeli (bge-m3) | 172.16.225.20 | Yalnızca 172.16.225.10'dan |
 | 8004/TCP | Sıralama modeli (reranker) | 172.16.225.20 | Yalnızca 172.16.225.10'dan |
-| 8005/TCP | Koruma modeli (guard) | 172.16.225.20 | Yalnızca 172.16.225.10'dan |
+| 8005/TCP | Koruma modeli (guard) — beklemede (Q4: dinleyen servis yok) | 172.16.225.20 | Yalnızca 172.16.225.10'dan |
+| 8008/TCP | Ana model (Qwen4 35B-A3B, Q4 denemesi) | 172.16.225.20 | Yalnızca 172.16.225.10'dan (`make gpu-firewall`, `gpu-up`'tan önce) |
 | 9100/TCP | Sunucu metrikleri (node-exporter) | 172.16.225.20 | Yalnızca 172.16.225.10'dan |
 | 9400/TCP | GPU metrikleri (dcgm-exporter) | 172.16.225.20 | Yalnızca 172.16.225.10'dan |
 | 53/UDP+TCP | Yerel DNS çözücü | 127.0.0.53 | Aynı kalır |
@@ -165,4 +171,5 @@ etkilemez.
 4. Yedeğin sunucu dışı kopyası nereye (NFS, nesne deposu, başka sunucu)?
 5. VLAN içinde GPU portlarını (8001, 8003–8005, 9100, 9400) yalnızca 172.16.225.10'a daraltan ACL mümkün mü?
 6. SSH ve yönetim tüneli hangi VPN / yönetim ağından olacak (22'nin kaynağı)?
-7. Sunucuların dışarı çıkışı bugün serbest mi? Değilse Ç1–Ç6'nın izin listesine alınması.
+7. Sunucuların dışarı çıkışı bugün serbest mi? Değilse Ç1–Ç6'nın izin listesine alınması. (GPU model konteynerleri
+   için sunucu içinde kapalı (VS); ağ katmanı sorusu sürer.)

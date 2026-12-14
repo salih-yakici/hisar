@@ -2,6 +2,7 @@
 dosyaları, taslak rolleri, pazaryeri kaynağı, arka plan koşusu ve bekleme ifadeleri önbelleği. Süreçler (`main`,
 `runs_worker`) açılışta çağırır; istek sağlayıcıları `dependencies.py`'de, webhook-worker'ın teslimcisi
 `webhooks.py`'de."""
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import httpx
@@ -14,6 +15,7 @@ from hisar_core.job_token import JobTokens
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.redis_client import redis_from_url
 from hisar_core.sealedbox import SealedBoxOpener
+from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS
 from modules.harness.adapters.http_browser_mcp import HttpBrowserMcp
 from modules.harness.adapters.pg_run_idempotency import PgRunIdempotency
 from modules.harness.adapters.pg_runs import PgRunStore
@@ -27,6 +29,7 @@ from modules.harness.services.caller_service import CallerService
 from modules.harness.services.run_service import Handler, RunService
 from modules.harness.services.webhook_service import WebhookNotifier
 from modules.inference.adapters.toml_catalog import catalog
+from modules.inference.contract import SamplingParam
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.services.catalog import InstalledAgentDirectory
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
@@ -67,6 +70,15 @@ def build_sandbox(settings: AgentSettings, client: httpx.AsyncClient,
                          timeout_s=settings.internal_http_timeout_s, open_timeout_s=settings.sandbox_open_timeout_s)
 
 
+def build_guard_tokens(process: str) -> JobTokens | None:
+    """Koruma belirteci (KS, ADR-104): asistan çağrısının profil / anlamsal iddiası, kasada sürecin kendi anahtarıyla
+    (`GUARD_TOKEN_SIGNERS`: agent-service `guard-agent`, runs-worker `guard-runs`; `aud = guard-service`). Kasa yoksa
+    None: model çağrısı belirteçsiz gider, geçit kurum varsayılanını uygular."""
+    key = GUARD_TOKEN_SIGNERS[process]
+    signer = make_signer(key)
+    return JobTokens(signer.sign_jwt, key, GUARD_TOKEN_AUDIENCE) if signer is not None else None
+
+
 def build_browser(settings: AgentSettings, sandbox: object) -> HttpBrowserMcp | None:
     """Web tarayıcısı (TA, ADR-078): platform anahtarı açık ve sandbox bağlıysa; yoksa tarayıcı araçları verilmez."""
     return HttpBrowserMcp() if settings.browser_enabled and sandbox is not None else None
@@ -84,6 +96,13 @@ def build_file_store(settings: AgentSettings, sessions: async_sessionmaker[Async
 def assistant_roles(s: AgentSettings) -> frozenset[str]:
     """Taslakta izinli roller (inference `available_models`, H18; bugün kiracıdan bağımsız)."""
     return frozenset(m.role for m in catalog(s.models_file, s.model_backend).available_models(None))
+
+
+def model_sampling(s: AgentSettings) -> Callable[[str], tuple[SamplingParam, ...]]:
+    """Rol → modelin örnekleme şeması (MAY; inference `available_models`, studio'nun kayıtta denetlediği liste):
+    asistanın gelişmiş değerleri çağrıda bununla temizlenir; şemasız ya da asistana kapalı rolde boş."""
+    schema = {m.role: m.sampling for m in catalog(s.models_file, s.model_backend).available_models(None)}
+    return lambda role: schema.get(role, ())
 
 
 def build_marketplace_source(settings: AgentSettings, state: AppState) -> MarketplaceAgentSource | None:

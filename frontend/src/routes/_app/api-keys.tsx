@@ -5,6 +5,7 @@ import { z } from "zod"
 import { PageHeader } from "@/components/shared/page-header"
 import { ApiKeysPanel } from "@/features/api-keys/components/api-keys-panel"
 import { Quickstart } from "@/features/api-keys/components/quickstart"
+import { START_LINKS } from "@/features/api-keys/start-links"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { WebhooksPanel } from "@/features/webhooks/components/webhooks-panel"
 import { can } from "@/lib/permissions"
@@ -33,7 +34,8 @@ function ApiKeysPage() {
         // Yenilemede tekrar açılmasın: parametre ilk açılışta adresten silinir
         onCreateOpened={() => navigate({ search: {}, replace: true })}
       />
-      <Quickstart />
+      {/* Yönlendirme yalnızca hedefini görebilene (AKB) */}
+      <Quickstart links={START_LINKS.filter((l) => can(me, l.perm))} />
       {canManage && <WebhooksPanel />}
     </div>
   )

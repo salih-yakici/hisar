@@ -23,9 +23,13 @@ export type SettingChange = {
     | "task_memory"
     | "api_write"
     | "max_tool_calls"
+    | "context_keep_pct"
   from: string
   to: string
 }
+
+/** Gelişmiş ayar farkı (MAY): `null` = boş, model kendi önerisiyle. */
+export type SamplingChange = { name: string; from: number | null; to: number | null }
 
 export type DefinitionDiff = {
   prompt: PromptLine[] | null // null: talimat aynı
@@ -36,6 +40,7 @@ export type DefinitionDiff = {
   delegates: ListChange
   collections: ListChange
   settings: SettingChange[]
+  sampling: SamplingChange[]
   empty: boolean
 }
 
@@ -59,7 +64,17 @@ const SETTINGS: SettingChange["field"][] = [
   "retrieval_mode",
   "api_write",
   "max_tool_calls",
+  "context_keep_pct",
 ]
+
+function samplingChanges(a: Definition["sampling"], b: Definition["sampling"]): SamplingChange[] {
+  const names = [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].sort()
+  return names.flatMap((name) => {
+    const from = a?.[name] ?? null
+    const to = b?.[name] ?? null
+    return from === to ? [] : [{ name, from, to }]
+  })
+}
 
 export function diffDefinitions(
   before: { definition: Definition; collection_ids: readonly string[] },
@@ -69,7 +84,8 @@ export function diffDefinitions(
   const b = after.definition
   const prompt = a.system_prompt === b.system_prompt ? null : lineDiff(a.system_prompt, b.system_prompt)
   const settings = SETTINGS.flatMap((field) => {
-    // Sonradan eklenen bayrak eski tanımda yok: yok = kapalı (ADR-053); arama kipi yok = varsayılan, `always` (RM K4)
+    // Sonradan eklenen bayrak eski tanımda yok: yok = kapalı (ADR-053); arama kipi yok = varsayılan, `always` (RM K4);
+    // kalan kısım yok ya da null = kurum ayarı, "" (BGD K2)
     const fallback =
       field === "retrieval_mode"
         ? DEFAULT_RETRIEVAL_MODE
@@ -92,7 +108,9 @@ export function diffDefinitions(
     ),
     collections: listChange(before.collection_ids, after.collection_ids),
     settings,
+    sampling: samplingChanges(a.sampling, b.sampling),
   }
   const lists = [diff.tools, diff.skills, diff.mcp, diff.auto, diff.delegates, diff.collections]
-  return { ...diff, empty: !prompt && !settings.length && lists.every((l) => !l.added.length && !l.removed.length) }
+  const same = !prompt && !settings.length && !diff.sampling.length
+  return { ...diff, empty: same && lists.every((l) => !l.added.length && !l.removed.length) }
 }

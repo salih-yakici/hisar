@@ -19,7 +19,6 @@ import operator
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Annotated, Any, NotRequired, Protocol, cast
 
 from langchain import agents
@@ -41,8 +40,9 @@ from pydantic import BaseModel
 
 from hisar_core.errors import AppError, Shared
 from hisar_core.json_values import as_object, is_object
+from modules.guard.contract import GuardInputMode
+from modules.harness.domain.caller import GUARD_INPUT
 from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE
-from modules.harness.domain.prompt import time_note
 from modules.harness.services.answer_checks import (
     HINT_NOTE,
     HINTS,
@@ -141,24 +141,34 @@ TRANSIENT = frozenset({"gateway_unavailable", "model_timeout"})
 Layer = AgentMiddleware[Any, Any, Any]
 
 
+def _before_question(messages: list[AnyMessage], notes: list[HumanMessage]) -> list[AnyMessage]:
+    """Yeniden deneme ipucu son `HumanMessage`'ın hemen önüne (KSD A; ekler gibi "son sorudan önce"); istekte
+    kullanıcı iletisi yoksa başa. Araç turunda da: `[…, ipucu, soru, assistant(araç), tool]`. Koruma "son kullanıcı
+    iletisi" olarak ipucunu değil soruyu yargılar. Saat notu yok: saat `current_time` aracıyla (KSD2 K4)."""
+    if not notes:
+        return messages
+    at = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage)), 0)
+    return [*messages[:at], *notes, *messages[at:]]
+
+
 class HisarMiddleware(AgentMiddleware):
     state_schema = HisarState
 
     def __init__(self, *, allowed: Sequence[str], max_turns: int,
                  on_response: Callable[[AIMessage], None], retries: int = 0, fallback: Any = None,
                  on_event: Callable[[str, dict[str, Any]], None] = lambda kind, data: None,
-                 proposed: Callable[[], bool] = lambda: False, now: Callable[[], datetime] | None = None,
-                 write_tools: Sequence[str] = ()) -> None:
+                 proposed: Callable[[], bool] = lambda: False, write_tools: Sequence[str] = ()) -> None:
         """`retries`: kullanılamaz cevapta aynı turun yeniden istenme sayısı; `fallback`: yedek model (yoksa
         denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek); `proposed`: bu
-        koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil); `now`: verilirse her model
-        çağrısına saat notu eklenir, duruma yazılmaz; `write_tools`: koşunun yazma araçları — boşsa yazma yolu yok,
-        onay ve yazma iddiası denetlenmez (YI)."""
+        koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil); `write_tools`: koşunun yazma
+        araçları — boşsa yazma yolu yok, onay ve yazma iddiası denetlenmez (YI).
+        Yeni girdinin ilk model turunda (araç turu yok; yeniden deneme ve yedek model dahil) koruma girdi kipi `judge`
+        (`model_settings`, KSD K2); araç turları ve ara katmanın dışındaki çağrılar (yönlendirme, özet) `skip`."""
         super().__init__()
         self._allowed, self._max_turns = frozenset(allowed), max_turns
         self._on_response = on_response
         self._retries, self._fallback, self._on_event = retries, fallback, on_event
-        self._proposed, self._now, self._write_path = proposed, now, bool(write_tools)
+        self._proposed, self._write_path = proposed, bool(write_tools)
 
     async def abefore_agent(self, state: AgentState[Any], runtime: Runtime[None]) -> dict[str, Any] | None:
         """Yeni girdiyle başlayan koşu (onaydan devam ve kurtarma bu düğümden geçmez): durum sıfırdan."""
@@ -176,13 +186,13 @@ class HisarMiddleware(AgentMiddleware):
         limited = rounds >= self._max_turns
         tools = [] if limited else [t for t in request.tools if _tool_name(t) in allowed]
         messages = list(request.messages)
-        if self._now is not None:
-            messages.append(HumanMessage(content=time_note(self._now()), id=f"{INJECTED_PREFIX}time"))
         base = request.override(tools=tools, messages=messages)
+        if not rounds:            # girdi kipi (KSD K2, ADR-104 ek 4): yeni girdinin ilk turu, bütün denemeler `judge`
+            base = base.override(model_settings={**request.model_settings, GUARD_INPUT: GuardInputMode.JUDGE})
         attempt, hint = 0, None
-        while True:
-            req = base if hint is None else base.override(
-                messages=[*messages, HumanMessage(content=HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")])
+        while True:               # ipucu sorunun hemen önüne: […, ipucu, soru]
+            req = base if hint is None else base.override(messages=_before_question(messages, [
+                HumanMessage(content=HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")]))
             if fallback_used:
                 req = req.override(model=self._fallback)
             started = time.monotonic()
@@ -250,11 +260,13 @@ def _cleaned(result: list[BaseMessage], last: AIMessage | None, problem: str | N
 @dataclass
 class BudgetEdit:
     """Bağlam bütçesi (ADR-032) çerçevenin `ContextEditingMiddleware`'i içinde (`ContextEdit`, H20 adım 4): bütçe
-    aşılırsa en eski araç çıktıları (sonuncusu hariç) başvurulu yer tutucuya (BG; tamamı durumda, `read_tool_result`
-    ile okunur), **sığana kadar** ya da `step` verilmişse kademe katı kadar (toplu kesme, BG: kesilen küme yalnızca
-    kademe aşılınca değişir, önek önbelleği korunur); yine sığmazsa `context_too_long`. Hazır `ClearToolUsesEdit`
-    `clear_at_least` yalnızca alt sınırdır, bütçeyi tutturmaz; bu düzenleme ikisini de tutar. `on_measure`: modele
-    giden konuşmanın tahmini (token)."""
+    aşılırsa en eski araç çıktıları başvurulu yer tutucuya (BG; tamamı durumda, `read_tool_result` ile okunur),
+    **sığana kadar** ya da `step` verilmişse kademe katı kadar (toplu kesme, BG: kesilen küme yalnızca kademe aşılınca
+    değişir, önek önbelleği korunur). Son tur (son `AIMessage`'tan sonraki araç iletileri) sığıyorsa korunur;
+    sığmıyorsa en son araç iletisi hariç ondan da bütçeye sığana kadar kesilir (BGD sürüm 2); yine sığmazsa
+    `context_too_long`.
+    Hazır `ClearToolUsesEdit` `clear_at_least` yalnızca alt sınırdır, bütçeyi tutturmaz; bu düzenleme ikisini de tutar.
+    `on_measure`: modele giden konuşmanın tahmini (token)."""
     room: int
     on_measure: Callable[[int], None] = lambda used: None
     step: int = 0

@@ -8,6 +8,8 @@ class AdminGateSettings(CoreSettings):
     litellm_master_key: str | None = None
     litellm_admin_token_portal: str | None = None     # portal-api → litellm-admin (çift başına belirteç, SG F1.4)
     litellm_admin_token_portal_previous: str | None = None    # döndürme örtüşmesi (SG F2 P2)
+    litellm_admin_token_guard: str | None = None      # guard-service → litellm-admin: yalnızca yargıç anahtarı (KS 9a)
+    litellm_admin_token_guard_previous: str | None = None
 
 
 @lru_cache

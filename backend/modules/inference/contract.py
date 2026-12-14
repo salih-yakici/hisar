@@ -4,12 +4,20 @@ Model adlarının tek kaynağı `infra/models.toml` (ADR-026, ANAYASA §7.5). Ko
 `embedding`…); `ModelCatalog.name(rol)` ortamın arka ucuna (MODEL_BACKEND: vllm | ollama) göre dışarıya görünen adı
 döner — önek + model anahtarı, ör. `hisar-qwen3.8-27b`. Katalog süreç başına bir kez okunur; uygulamayı bağlama
 dosyaları verir (`modules.inference.adapters.toml_catalog.catalog`).
+
+Modelin durumu (`ModelState`, ADR-026 eki): açık model çalışır (geçit, GPU, fiyat, takım izni); beklemedeki model
+diskte durur, açılışa hazırdır; emekli model kaldırılmıştır. `ModelCatalog.models` yalnızca açık modellerdir, diğerleri
+`ModelCatalog.inactive`'te (sohbet ucunun açık hatası, kullanım geçmişi, konsol).
+
+Örnekleme parametreleri (MAY, ADR-026 eki): sohbet modeli `models.toml`'da asistanda ayarlanabilen parametreleri,
+aralığını ve önerisini bildirir (`Model.sampling`); adlar kapalı listeden (`SamplingName`). Değer temizleme kuralı tek
+yerde: `clean_sampling` (studio kayıtta katı, harness çağrıda yumuşak kullanır).
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -19,6 +27,8 @@ REQUIRED_ROLES = ("strong", "medium", "judge", "embedding")
 # Kurumun anahtarıyla çağrılır → takım izninde olmalı (customer = true); reranker: arama (RR K1); stt / tts: ses API'si
 TENANT_ROLES = (*REQUIRED_ROLES, "reranker", "stt", "tts")
 ASSISTANT_ROLES = ("strong", "medium")   # kurumun asistanda seçebileceği roller (bugün; c, §15.10)
+# API'de müşteriye gösterilen roller (model sayfası, MH); reranker yalnızca ad: aramada kullanılır, /v1/rerank yok
+API_ROLES = ("strong", "medium", "embedding", "stt", "tts", "reranker")
 BACKENDS = ("vllm", "ollama")
 CURRENCIES = ("TRY", "USD", "EUR")
 
@@ -37,16 +47,86 @@ KINDS = tuple(ModelKind)
 AUDIO_KINDS = (ModelKind.TRANSCRIPTION, ModelKind.SPEECH)
 
 
+class SamplingName(StrEnum):
+    """Asistanda ayarlanabilen örnekleme parametresi (vLLM / OpenAI sözlüğü; MAY). Model hangilerini açtığını
+    models.toml'da seçer; yeni ad önce ön yüz satırı, sonra burada (enum ekleme kuralı)."""
+    TOP_P = "top_p"
+    TOP_K = "top_k"
+    MIN_P = "min_p"
+    PRESENCE_PENALTY = "presence_penalty"
+    FREQUENCY_PENALTY = "frequency_penalty"
+    REPETITION_PENALTY = "repetition_penalty"
+
+
+# Ad → (tamsayı mı, alt sınır, üst sınır; ikisi dahil): vLLM'in geçerli aralığının alt kümesi (top_p ve
+# repetition_penalty 0'dan büyük; top_k'nın kapatma değeri -1 asistanda yok). models.toml aralığı bunun içinde olmalı.
+SAMPLING_BOUNDS: dict[SamplingName, tuple[bool, float, float]] = {
+    SamplingName.TOP_P: (False, 0.01, 1.0),
+    SamplingName.TOP_K: (True, 1, 1000),
+    SamplingName.MIN_P: (False, 0.0, 1.0),
+    SamplingName.PRESENCE_PENALTY: (False, -2.0, 2.0),
+    SamplingName.FREQUENCY_PENALTY: (False, -2.0, 2.0),
+    SamplingName.REPETITION_PENALTY: (False, 0.01, 2.0),
+}
+
+
+@dataclass(frozen=True)
+class SamplingParam:
+    """Modelin asistanda açtığı bir örnekleme parametresi (models.toml `[…models."<anahtar>".sampling]`)."""
+    name: SamplingName
+    integer: bool
+    low: float
+    high: float
+    default: float          # modelin önerisi (generation_config.json / model kartı); ekranda "Önerilen"
+    step: float | None = None
+
+
+def clean_sampling(values: Mapping[str, object], params: Sequence[SamplingParam]
+                   ) -> tuple[dict[str, float | int], tuple[str, ...]]:
+    """(geçerli değerler, düşenlerin adları): şemada olmayan ad, sayı olmayan (bool dahil), aralık dışı ya da
+    tamsayı alanda kesirli değer düşer. Tamsayı alanda değer `int`, ötekinde `float` döner."""
+    schema = {p.name.value: p for p in params}
+    kept: dict[str, float | int] = {}
+    dropped: list[str] = []
+    for name, value in values.items():
+        param = schema.get(name)
+        if param is None or isinstance(value, bool) or not isinstance(value, int | float):
+            dropped.append(name)
+        elif not param.low <= value <= param.high or (param.integer and not float(value).is_integer()):
+            dropped.append(name)        # NaN karşılaştırmada düşer
+        else:
+            kept[name] = int(value) if param.integer else float(value)
+    return kept, tuple(dropped)
+
+
 @dataclass(frozen=True)
 class AvailableModel:
     """Kurumun asistanda seçebileceği model: rol saklanır, ekranda modelin gerçek adı görünür (H18 K1, TL)."""
     role: str
     name: str                   # dışarıya görünen ad, ör. "hisar-qwen3.8-27b"
     context: int
+    sampling: tuple[SamplingParam, ...] = ()    # asistanın Gelişmiş bölümü (MAY); şemasız modelde boş
+
+
+@dataclass(frozen=True)
+class ApiModel:
+    """Müşterinin API'de gördüğü model (portal model sayfası, MH): rol, dışarıya görünen ad, tür, bağlam, boy."""
+    role: str
+    name: str
+    kind: ModelKind
+    context: int | None         # ses türlerinde (AUDIO_KINDS) None
+    dimensions: int | None      # yalnızca gömme modelinde
 
 
 class ModelCatalogError(ValueError):
     pass
+
+
+class ModelState(StrEnum):
+    """`models.toml` `state` (ADR-026 eki); yazılmazsa açık."""
+    ACTIVE = "active"           # çalışır: geçitte kayıtlı, GPU servisi var, fiyatlanır
+    STANDBY = "standby"         # diskte, kapalı: açılışa hazır (tam alan kuralları), pay toplamına girmez
+    RETIRED = "retired"         # kaldırıldı: ad yeniden kullanılmaz, müşteri modelinde yerine geçen ad zorunlu
 
 
 @dataclass(frozen=True)
@@ -59,6 +139,15 @@ class Model:
     price_in: float = 0.0       # liste fiyatı, 1M girdi tokeni (models.toml [pricing].currency); ses: AUDIO_KINDS
     price_out: float = 0.0      # liste fiyatı, 1M çıktı tokeni; ses modelinde 0
     context: int = 8192         # bağlam (token): vLLM --max-model-len / Ollama num_ctx; ajan bütçesi (ADR-032); ses: 0
+    state: ModelState = ModelState.ACTIVE
+    replacement: str | None = None      # emekli modelin yerine geçen açık modelin dışarıya görünen adı
+    retired_on: date | None = None      # emeklilik tarihi (emekli modelde zorunlu)
+    sampling: tuple[SamplingParam, ...] = ()    # asistanda ayarlanabilen parametreler (MAY; yalnızca sohbet modeli)
+
+
+def gpu_share_total(models: Iterable[Model]) -> float:
+    """GPU bellek payı toplamı (vLLM `gpu_share`; payı olmayan model 0). Tek hesap: doğrulama, GPU dosyası, konsol."""
+    return sum(float(m.spec.get("gpu_share", 0)) for m in models)
 
 
 @dataclass(frozen=True)
@@ -73,6 +162,9 @@ class ModelCatalog:
     # Yedek rol (ADR-050): rol cevap üretemezse ajan bir kez bunu dener; aynı modele gidiyorsa yedek yok
     fallbacks: dict[str, str] = field(default_factory=dict[str, str])
     previous_prefixes: tuple[str, ...] = ()     # eski önekler (kullanım geçmişi birleştirmesi, H18: bp → hisar)
+    # Beklemedeki ve emekli modeller (anahtar → model). `models` yalnızca açık modeller: rol, takma ad ve yedek yalnızca
+    # açık modeli gösterir (ayrıştırma reddeder)
+    inactive: dict[str, Model] = field(default_factory=dict[str, Model])
 
     def name(self, role: str) -> str:
         """Rolün dışarıya görünen model adı. Tanımsız rol yapılandırma hatasıdır (açılışta yakalanır)."""
@@ -107,17 +199,51 @@ class ModelCatalog:
                 return self.roles[role].context
         return next((m.context for m in self.models.values() if m.name == name), None)
 
+    @property
+    def gpu_share_total(self) -> float:
+        """Açık modellerin GPU bellek payı toplamı (beklemedeki model sayılmaz)."""
+        return gpu_share_total(self.models.values())
+
+    def inactive_model(self, name: str) -> Model | None:
+        """Dışarıya görünen ad → beklemedeki ya da emekli model; açık ya da bilinmeyen ad None."""
+        return next((m for m in self.inactive.values() if m.name == name), None)
+
+    def known_names(self) -> set[str]:
+        """Katalogdaki bütün dışarıya görünen adlar: açık, beklemedeki ve emekli modeller ile takma adlar."""
+        models = [*self.models.values(), *self.inactive.values()]
+        return {m.name for m in models} | set(self.aliases.values())
+
     def legacy_names(self) -> dict[str, str]:
-        """Eski önekli ad → güncel ad (modeller ve takma adlar): kullanım geçmişi güncel ada birleşir."""
-        current = [m.name for m in self.models.values()] + list(self.aliases.values())
+        """Eski önekli ad → güncel ad (bilinen her ad, `known_names`): kullanım geçmişi güncel ada birleşir."""
         return {f"{old}-{name.removeprefix(self.prefix + '-')}": name
-                for old in self.previous_prefixes for name in current}
+                for old in self.previous_prefixes for name in sorted(self.known_names())}
 
     def available_models(self, tenant_id: object) -> list[AvailableModel]:
         """Kurumun asistanda seçebileceği modeller (yerel, `customer = true`). Kiracı parametresi kurum bazlı açma
         için (§16, b); bugün her kurum aynı listeyi görür."""
-        return [AvailableModel(role, self.name(role), self.roles[role].context)
+        return [AvailableModel(role, self.name(role), self.roles[role].context, self.roles[role].sampling)
                 for role in ASSISTANT_ROLES if role in self.roles and self.roles[role].customer]
+
+    def api_models(self, tenant_id: object) -> list[ApiModel]:
+        """Müşterinin API'de gördüğü modeller: `API_ROLES` içinden katalogda olan ve `customer = true` roller (ses ve
+        yeniden sıralama rolü yalnızca katalogda varsa). Kiracı parametresi `available_models` gibi (§16, b)."""
+        return [self._api_model(role) for role in API_ROLES if role in self.roles and self.roles[role].customer]
+
+    def _api_model(self, role: str) -> ApiModel:
+        model = self.roles[role]
+        return ApiModel(role, self.name(role), model.kind, None if model.kind in AUDIO_KINDS else model.context,
+                        self.dimensions(role) if model.kind is ModelKind.EMBEDDING else None)
+
+    def name_of(self, key: str) -> str | None:
+        """Koruma modeli seçimi (KS, ANAYASA §7.5 istisnası: operatör kayıtlı modeli adıyla seçer): `models.toml`
+        anahtarı → açık müşteri sohbet modelinin dışarıya görünen adı; beklemede, emekli, iç ya da sohbet dışı
+        modelde ve bilinmeyen anahtarda None."""
+        m = self.models.get(key)
+        return m.name if m is not None and m.kind == ModelKind.CHAT and m.customer else None
+
+    def judge_choices(self) -> list[Model]:
+        """Koruma modeli olarak seçilebilecek modeller: açık müşteri sohbet modelleri (`name_of` ile aynı kural)."""
+        return [m for k, m in sorted(self.models.items()) if self.name_of(k) is not None]
 
     def customer_names(self) -> list[str]:
         """Kurum takımlarının çağırabileceği modeller (LiteLLM takım izni), müşteri modeline giden takma adlar dahil."""

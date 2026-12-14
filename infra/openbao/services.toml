@@ -16,7 +16,8 @@
 # Şifreleme anahtarları burada değil: kasada transit (aşağıda [transit]); eski SecretBox kopyaları (API_SECRETS_KEY,
 # RUNS_KEY_SECRET, VOICE_BATCH_KEY_SECRET) yalnızca kasasız kurulumda (.env, LocalCrypto) okunur.
 names = ["RAG_TOKEN_PORTAL", "RAG_TOKEN_AGENT", "RAG_TOKEN_RUNS", "API_BRIDGE_TOKEN_PORTAL", "API_BRIDGE_SECRET",
-         "LITELLM_ADMIN_TOKEN_PORTAL"]
+         "LITELLM_ADMIN_TOKEN_PORTAL", "GUARD_TOKEN_PORTAL",
+         "LITELLM_ADMIN_TOKEN_GUARD", "GUARD_TOKEN_OPS"]
 optional = ["MARKETPLACE_SEAL_KEY", "SYSTEM_INGEST_KEY"]
 
 [settings]
@@ -28,10 +29,11 @@ db_rotation_period = "24h"       # SR: servis veritabanı parolasının döndür
 
 # Şifreleme anahtarları (F1.7, transit): servis → kullanabildiği anahtarlar (şifrele / çöz); anahtar kasadan çıkmaz.
 # `api-secrets`: müşteri REST API sırrı, OAuth istemci sırrı, görev tetikleyici sırrı; `runs-key`: kuyruktaki koşunun
-# müşteri anahtarı; `call-keys`: Redis'teki kısa ömürlü sohbet anahtarı; `voice-batch`: toplu ses / görüşme analizinin anahtarı; `webhook`: çalıştırma bildirimi imza sırrı.
+# müşteri anahtarı; `call-keys`: Redis'teki kısa ömürlü sohbet anahtarı (guard-service: kurumun yargıç anahtarı, KS); `voice-batch`: toplu ses / görüşme analizinin anahtarı; `webhook`: çalıştırma bildirimi imza sırrı.
 [transit]
 portal-api = ["api-secrets", "call-keys", "voice-batch", "webhook"]
 api-bridge = ["api-secrets"]
+guard-service = ["call-keys"]
 agent-service = ["runs-key"]
 runs-worker = ["runs-key"]
 webhook-worker = ["webhook"]
@@ -45,18 +47,24 @@ voice-worker = ["voice-batch"]
 portal-api = ["portal-client"]
 ops-api = ["ops-provisioner"]       # kurum realm'lerini açan master istemcisinin kimliği (hisar-provisioner)
 # İş belirteci (SG F2 K3): sandbox-service'e kurum bildirimi; çağıran başına ayrı anahtar, açık anahtarı sandbox'ta
-agent-service = ["sandbox-agent"]
-runs-worker = ["sandbox-runs"]
+agent-service = ["sandbox-agent", "guard-agent"]
+runs-worker = ["sandbox-runs", "guard-runs"]
+# Koruma belirteci (KS, ADR-104): harness'ın model çağrısına eklediği profil / anlamsal iddiası (`hisar-guard-token`,
+# geçişte eski ad `x-hisar-guard-token` da, ADR-104 Ek 5; aud = guard-service); müşteri imza üretemez.
+# Doğrulayan guard-service yalnızca açık anahtarları okur.
 
-# Açık anahtarını okuyabilenler (kurum realm'ini kuran ops-api şablona yazar)
+# Açık anahtarını okuyabilenler (kurum realm'ini kuran ops-api şablona yazar; guard-service koruma belirtecini doğrular)
 [transit_public]
 ops-api = ["portal-client"]
+guard-service = ["guard-agent", "guard-runs"]
 
 [transit_key_types]
 portal-client = "rsa-2048"
 ops-provisioner = "rsa-2048"
 sandbox-agent = "rsa-2048"
 sandbox-runs = "rsa-2048"
+guard-agent = "rsa-2048"
+guard-runs = "rsa-2048"
 
 [services.portal-api.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
@@ -74,6 +82,7 @@ DOCUMENTS_STORE_SECRET = "${OBJECTSTORE_PORTAL_DOCS_SECRET}"
 SANDBOX_FILES_SECRET = "${OBJECTSTORE_PORTAL_FILES_SECRET}"
 VOICE_FILES_SECRET = "${OBJECTSTORE_PORTAL_VOICE_SECRET}"
 RAG_SERVICE_TOKEN = "${RAG_TOKEN_PORTAL}"
+GUARD_SERVICE_TOKEN = "${GUARD_TOKEN_PORTAL}"           # portal-api → guard-service (Dene, durum; KS)
 
 [services.ops-api.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
@@ -83,6 +92,7 @@ OPS_REDIS_URL = "redis://ops:${REDIS_OPS_PASSWORD}@redis:6379/0"
 LITELLM_MASTER_KEY = "${LITELLM_MASTER_KEY}"
 KC_OPS_CLIENT_SECRET = "${KC_OPS_CLIENT_SECRET}"
 SMTP_PASSWORD = "${SMTP_PASSWORD:-}"
+GUARD_SERVICE_TOKEN = "${GUARD_TOKEN_OPS}"              # ops-api → guard-service (koruma modeli durumu; KS adım 11)
 
 [services.agent-service.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
@@ -142,6 +152,20 @@ VOICE_FILES_SECRET = "${OBJECTSTORE_VOICE_WORKER_SECRET}"
 [services.litellm-admin.env]                         # F1.8: ana anahtar burada (ve ops-api'de); veritabanı yok
 LITELLM_MASTER_KEY = "${LITELLM_MASTER_KEY}"
 LITELLM_ADMIN_TOKEN_PORTAL = "${LITELLM_ADMIN_TOKEN_PORTAL}"
+LITELLM_ADMIN_TOKEN_GUARD = "${LITELLM_ADMIN_TOKEN_GUARD}"   # guard-service → litellm-admin (KS 9a: yalnızca yargıç anahtarı)
+
+# Koruma Servisi (KS, ADR-104). Ana anahtar ve Keycloak sırrı YOK (security Z4); yargıç anahtarı litellm-admin'den.
+[services.guard-service.env]
+DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
+DATABASE_ROLE = "guard-service"
+GUARD_REDIS_URL = "redis://guard:${REDIS_GUARD_PASSWORD}@redis:6379/0"
+# LiteLLM → geçit koruma ucu (LiteLLM .env'den okur). Döndürmede `.env`'deki GUARD_GATEWAY_SECRET_PREVIOUS kendi
+# adıyla tutulduğu için kasaya GUARD_GATEWAY_SECRET_PREVIOUS olarak da yazılır (with_previous); LiteLLM yalnızca
+# güncel değeri taşır → önce guard-service, sonra litellm (docs/18)
+GUARD_GATEWAY_SECRET = "${GUARD_GATEWAY_SECRET}"
+GUARD_TOKEN_PORTAL = "${GUARD_TOKEN_PORTAL}"             # çağıran başına servis belirteci (SG F1.4)
+GUARD_TOKEN_OPS = "${GUARD_TOKEN_OPS}"
+LITELLM_ADMIN_TOKEN = "${LITELLM_ADMIN_TOKEN_GUARD}"     # yargıç anahtarı üretme / silme (litellm-admin geçidi, 9a)
 
 # Kasaya kendisi erişmeyen servisler (DZ3 C8): AppRole kimliği `reader` yan konteynerinde (backend imajı,
 # hisar_core/vault_files.py). Yan konteyner servisin sırrını okur, her alanı paylaşımlı tmpfs birimine `<ALAN>` dosyası

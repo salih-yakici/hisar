@@ -21,6 +21,7 @@ from hisar_core.db import make_engine
 from hisar_core.jobs import Queue, Schedule
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
+from modules.guard.adapters.storage_masker import StorageMasker
 from modules.inference.adapters.litellm_chat import LiteLLMChat
 from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
@@ -54,7 +55,7 @@ async def main() -> None:
     store = PgBatchStore(sessions, PgAuditLog)
     keys = LiteLLMApiKeys(http, PgTenantGuard(sessions))
     strong = catalog(settings.models_file, settings.model_backend).name("strong")
-    call_log, timezones, masker, close_jobs = build_call_analysis(settings, sessions)   # görüşme sonucu (ADR-100)
+    call_log, timezones, masker, close_jobs = build_call_analysis(settings, sessions, StorageMasker)  # ADR-100, KS
     # İş akışı örnekleri launch'tan önce, bağımlılıkları kurucuda (ADR-096)
     workflows = [BatchWorkflows(BatchRunner(store, objects, build_speech(settings, http, limits, sessions),
                                             LiteLLMChat(http, settings.batch_analysis_timeout_s), strong,
