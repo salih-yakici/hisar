@@ -1,33 +1,40 @@
 # GGI — Gecelik güvenlik taramasında kendi imajlarımızı yeşile çekmek
 
-**Durum: sürüm 6 (2026-12-14). TL onayı (sürüm 6): 2026-12-14 — "Önce birleştir, sonra sunucu (Önerilen)".** Sürüm 6
-aşama 1 teslim kapısının (`docs/denetim/2026-12-14-ggi-teslim.md`, sürüm 5 @ 840af37d ŞARTLI UYGUN) bulgu 1–2'sini
-işler: adım 6b ikiye bölünür (6b yerel tarayıcı denetimi teslimden önce, 6c sunucu doğrulaması birleştirmeden sonra),
-kabul ölçütü ve risk tarihi buna göre düzelir. Kod değiştirmez. Denetmen tasarım kapısı (6. tur) bekliyor. Sürüm 5
-@ 840af37d tasarımda UYGUN (`docs/denetim/2026-12-14-ggi-tasarim-5.md`). Önceki sürümler ve TL sözleri: § Sürüm
-geçmişi.
+**Durum: sürüm 7 (2026-12-14). TL onayı (sürüm 7'ye giden karar): 2026-12-14 — "Derle + seçenekleri araştır
+(Önerilen)" (`docs/denetim/2026-12-14-tl-karar-GGI-tarayici-sapma.md`).** Sürüm 6 @ 138d25bb tasarımda ŞARTLI UYGUN
+(`docs/denetim/2026-12-14-ggi-tasarim-6.md`, 6. tur); iki bulgusu (kayıt yeri) ve iki önerisi işlendi. Yerel tarayıcı
+denetimi (6b) SAPMA verdi; araştırma ve security görüşü (`docs/denetim/2026-12-14-ggi-security-loopback-kanit.md`)
+yeni kod adımı 4d–4f'yi getirdi. Sürüm 7 TL onayı ve denetmen tasarım kapısı (7. tur) bekliyor; 7. tur olduğu için
+sayfa 1'de K5 (ADR-102 madde 5). Önceki sürümler ve TL sözleri: § Sürüm geçmişi.
 
 ## Sayfa 1 — TL için
 
 **TL isteği (2026-12-04):** gecelik güvenlik taraması kırmızısı için "ikisini ayrı ayrı planlayıp yapalım" (bu plan
 güvenlik taraması). **2026-12-14:** "Şimdi yap + süreli istisna (Önerilen)". **2026-12-14 (sürüm 6):** "Önce
 birleştir, sonra sunucu (Önerilen)" ve yerel tarayıcı denetimi için "Evet, yerelde koş (Önerilen)".
+**2026-12-14 (sürüm 7):** yerel denetimdeki SAPMA için "Derle + seçenekleri araştır (Önerilen)".
 
-**Sürüm 6'da değişen (yalnızca bu):**
-- Adım 6b ikiye bölündü. **6b (teslimden önce):** tarayıcı denetimi yerelde, yeni tarayıcı imajıyla koşulur; sonuç
-  teslim kaydına girer, security kendi iki şartına bu sonuçla karar verir. Sorun çıkarsa iş durur. **6c (yeni,
-  birleştirmeden sonra):** siz sunucuda güncellemeyi ve iki denetimi koşarsınız; sonuç teslim kaydına ek satır olur.
-  Sorun çıkarsa düzeltme ana dalda, yeni bir kapıyla.
-- Kabul ölçütünde "sunucuda temiz" 6c'ye geçti.
-- Risk tarihi düzeldi: istisna satırları 12-30 sonuna kadar geçerli; adım 7 ve S2 için son gün 12-30.
-- Adım 7a: yalnızca Debian satırları silinir, tarayıcının Ubuntu glibc satırı S2 planınındır.
+**Sürüm 7'de değişen (yalnızca bu):**
+- **Yerel tarayıcı denetimi neden SAPMA verdi (ölçüldü):** şema satırı eski arka uç imajından geliyordu; dal koduyla
+  derlenince temiz. Düz HTTP ve üç iç adres denemesi ise denetimin kendi hatası: denetim, vekilin red yazısını
+  tarayıcının "sayfaya git" yanıtında arıyor. Bu yazı denenen iki sürümde de (0.0.83, 0.0.86) orada yok, ardından alınan
+  "sayfa görüntüsünde" var. Model sayfayı zaten bu ikinci yoldan görüyor; çalışma anında sorun yok.
+- **Yeni kod adımı 4d–4f (devops, security vetosu):** denetim security'nin yazdığı kuralla düzelir (sayfa görüntüsü
+  zorunlu, vekil günlüğü destekleyici; hiçbir kural gevşemez) ve bu kuralın kalıcı birim testi yazılır.
+- **Ara sıra kesinti:** düz HTTP denemesi bazen "başka gezinme tarafından kesildi" hatası veriyor. Bu istek dış ağa hiç
+  çıkmıyor (vekil, adres çözmeden reddediyor); kesinti büyük olasılıkla hemen önceki reddedilen gezinmenin hata
+  sayfasından. Önce ölçülür (4d), sonra deneme sırası düzelir; kural yine SAPMA sayar (K6).
+- **Kayıt yeri (denetmen 6. tur):** yerel denetim çıktısı, security kararı ve sunucu sonucu teslim kaydına eklenmez,
+  her biri ayrı kayda girer (§ Adımlar 6b, 6c).
+- `.env` denetimine tarayıcı imajı da eklendi; gerekçe cümlesi düzeldi.
 
 **Ne:** Kendi derlediğimiz üç imaj (filigran, sandbox, sandbox tarayıcısı) gecelik taramada temiz çıksın.
-- **Yapıldı:** tarayıcı imajı Playwright MCP 0.0.86 (adım 4, 4b, 4c), istisna kuralı ve dosyası (5a, 5b).
-- **Kalan:** filigran ve sandbox imajında işletim sistemi paketleri derlemede iki hafta önceki Debian arşivinden
-  güncellenir (anlık görüntü 2026-11-25). Sandbox'ta Pillow 12.3 → 13.0. İmaj sürümleri: filigran 2, sandbox 3.
-- **Yeni (sürüm 5):** anlık görüntünün getiremediği bulgular bitiş tarihli istisna dosyasına girer. Hepsinin bitişi
-  2026-12-31. Takipte (adım 7) anlık görüntü ileri alınır ve Debian istisnaları silinir.
+- **Yapıldı:** tarayıcı imajı Playwright MCP 0.0.86 (adım 4, 4b, 4c), istisna kuralı ve dosyası (5a, 5b); filigran
+  ve sandbox imajında iki hafta önceki Debian arşivinden güncelleme, Pillow 13, filigran 2 / sandbox 3 (adım 1–3);
+  bitiş tarihli istisnalar (5c, 5d) ve dalda tarama (6a).
+- **Kalan (aşama 1):** tarayıcı denetiminin düzeltilmesi (4d–4f), yerel tarayıcı denetimi ve security kararı (6b),
+  teslim kapısı; birleştirmeden sonra sunucu doğrulaması (6c).
+- **Aşama 2 (adım 7):** anlık görüntü ileri alınır ve Debian istisnaları silinir.
 
 **Neden (ölçüldü, 2026-12-13 gecelik koşusu):** filigran ve sandbox imajlarının her birinde 12 yüksek bulgu var.
 Planın gidereceği 4 paket bulgusunun yanında bu kez glibc (12-08) ve OpenSSL (12-04) düzeltmeleri de çıktı. Bunlar
@@ -43,7 +50,23 @@ portal, voxcpm, sandboxd).
 tarihli istisna. **K4 (2026-12-14), "Şimdi yap + süreli istisna (Önerilen)":** adım 1–3 2026-11-25 anlık
 görüntüsüyle şimdi yapılır. Kalan bulgular gerekçeli, pakete daraltılmış ve 2026-12-31 bitişli istisnaya girer.
 
-**Açık sorular:**
+**Açık sorular (sürüm 7):**
+- **K5 — Plan 7. turda: böl / daralt / devam? (ADR-102 madde 5)** Öneri: **devam.** Sürüm 7 tek bir yeni kod
+  adımı (4d–4f: tarayıcı denetiminin kuralı ve testi) ve kayıt yeri düzeltmesi getiriyor; ikisi de 6b'nin önkoşulu,
+  işin geri kalanı (adım 1–6a) bitti. Alternatif **böl:** 4d–4f ayrı plan olur; 6b o plan bitene kadar bekler, bir
+  onay ve bir tasarım turu daha ekler, 12-30 son gününe yaklaşır. Alternatif **daralt:** 6b plandan çıkar; ama
+  security şart 1–2 (tarayıcı denetimi `:2` ile temiz) kapanmaz, teslim kapısı geçmez.
+- **K6 — Ara sıra kesinti nasıl ele alınsın?** Öneri: **önce ölç (4d), sonra sırayı düzelt (4f).** Düz HTTP ve iç
+  adres denemeleri, reddedilecek iki HTTPS denemesinden önce koşar; her deneme yine bütün koşulları sağlamak zorunda,
+  yeniden deneme yok. Ölçüm kesintiyi yeni sırada da gösterirse iş durur, size seçenekle gelinir. Hedef değişmez:
+  düz HTTP isteği dış ağa çıkmıyor, `example.com` yalnızca adres yazısı. Alternatif: sıra aynı kalır, kesinti
+  SAPMA olarak raporlanır; denetim ara sıra kırmızı olur, 6b ve sunucu güncellemesi bundan dolayı durabilir.
+- **K7 — Bu denetimin birim testi olsun mu?** Bugün yok; 4c kuralı yalnızca geçici denemeyle (21 durum) sınandı ve
+  yanlış yere baktığı on gün fark edilmedi. Öneri: **evet**, kuralın karar kısmı ve vekil günlüğü sayımı küçük
+  fonksiyonlara ayrılır, security'nin her SAPMA örneği için kalıcı kırmızı örnekli test yazılır (4e davranışsız
+  hazırlık, 4f test). Alternatif: yalnızca kümede koşu; ucuz ama kural yeniden bozulursa yine kümede görülür.
+
+**Önceki sorular (kapandı: ikisi de öneriyle kabul, sürüm 5 TL kaydı 03cc609d):**
 - **S1 — Takip (anlık görüntüyü ileri alıp istisnaları silmek) nerede yapılsın?** Öneri: bu planın adım 7'si
   olsun, ayrı aşama ve ayrı teslim. 2026-12-23'ten sonra yapılır. Tasarımı bu sürümle onaylanır, yeniden plan ve
   tasarım turu gerekmez. Alternatif: "Sonraya" ya da yeni plan. Bu yol bir plan, bir onay ve bir tasarım turu daha
@@ -57,23 +80,24 @@ görüntüsüyle şimdi yapılır. Kalan bulgular gerekçeli, pakete daraltılm�
   iner.
 
 **Kabul ölçütü:** Daldan elle tetiklenen gecelik taramada "Kendi imajlarımız" işi yeşil. İstisna dosyasındaki her
-satırın gerekçesi, paket daraltması ve 2026-12-31 bitişi var, testi yeşil. Teslimden önce tarayıcı denetimi yerelde
-yeni tarayıcı imajıyla temiz, sonucu teslim kaydında ve security şartları kararlı (6b). Birleştirmeden sonra sandbox
-denetimi ve tarayıcı denetimi sunucuda temiz (açıksa), sonucu teslim kaydında ek satır (6c). Aşama 2 (adım 7) sonunda
-Debian satırları dosyada yok, tarama yine yeşil.
+satırın gerekçesi, paket daraltması ve 2026-12-31 bitişi var, testi yeşil. Tarayıcı denetimi security'nin kuralıyla
+düzeldi (4f), kuralın birim testi yeşil ve her SAPMA örneği kırmızı. Teslimden önce tarayıcı denetimi yerelde yeni
+tarayıcı imajıyla, 4f'den sonraki ilk tam koşuda temiz; çıktı `docs/denetim/<tarih>-ggi-tarayici-denetimi.md`'de,
+security kararı `docs/denetim/<tarih>-ggi-security-6b.md`'de (6b). Birleştirmeden sonra sandbox denetimi ve tarayıcı
+denetimi sunucuda temiz (açıksa), sonuç `docs/denetim/<tarih>-ggi-sunucu-dogrulama.md`'de (6c). Aşama 2 (adım 7)
+sonunda Debian satırları dosyada yok, tarama yine yeşil.
 
 | Adım | Ne | Sahip |
 |---|---|---|
-| 1 | Filigran imajı: tarih sabitli güncelleme, sürüm 2 | devops (danışılan voice-engineer, security) |
-| 2 | Sandbox imajı: tarih sabitli güncelleme + Pillow 13, sürüm 3 | devops (veto security) |
-| 3 | Sandbox servisinin varsayılan imaj adı → sürüm 3 | agent-engineer |
+| 1, 2, 3 | Filigran 2, sandbox 3 (tarih sabitli güncelleme, Pillow 13), sandbox servisi varsayılanı — **yapıldı** (d22b8a8f, ac93859f, 4217d016) | — |
 | 4, 4b, 4c | Tarayıcı imajı 0.0.86, araç tanımları, tarayıcı denetimi — **yapıldı** (f9361eff, bffd01dd, 552bbf26) | — |
 | 5a, 5b | İstisna kuralı (ADR-079 ek 1) ve boş istisna dosyası — **yapıldı** (f5406bd2, 202b88c3) | — |
-| 5c | İstisna: filigran ve sandbox'ın Debian bulguları (glibc, OpenSSL; 3 satır, 12-31) | devops (security danışılır) |
-| 6a | Dalda elle tarama: Debian temiz mi, tarayıcının bulguları ne | yönetici (push ve tetikleme sizin onayınızla) |
-| 5d | İstisna: tarayıcının ölçülen bulguları (12-31) | devops (security danışılır) |
-| 6b | Dalda yeniden tarama yeşil; yerelde tarayıcı denetimi (yeni imaj), security kararı — teslimden önce | yönetici; yerel denetim: devops; karar: security |
-| 6c | Birleştirmeden sonra sunucuda güncelleme ve iki denetim; sonuç teslim kaydına ek satır | TL; kayıt: yönetici |
+| 5c, 6a, 5d | Debian istisnaları, dalda tarama, tarayıcı istisnaları — **yapıldı** (683d945f, 914738bd) | — |
+| 4d (yeni) | Kesintinin nedenini ölçmek (depoya yazılmaz) | devops |
+| 4e (yeni) | Denetim betiğini teste açmak (davranış değişmez) | devops |
+| 4f (yeni) | Denetim kuralı security metniyle, deneme sırası, vekil günlüğü sayımı, birim testi | devops (veto security) |
+| 6b | Dalda yeniden tarama yeşil; yerelde tarayıcı denetimi (yeni imaj); çıktı ve security kararı ayrı kayıtlarda — teslimden önce | yönetici; yerel denetim: devops; karar: security |
+| 6c | Birleştirmeden sonra sunucuda güncelleme ve iki denetim; sonuç ayrı kayıtta | TL; kayıt: yönetici |
 | 7 (aşama 2) | 12-23'ten sonra anlık görüntü ileri, Debian satırları silinir, filigran 3 / sandbox 4 (S1'e bağlı) | devops (veto security), agent-engineer |
 
 **Risk:**
@@ -87,6 +111,10 @@ Debian satırları dosyada yok, tarama yine yeşil.
   gelir. Yerel denetim (6b) aynı denemeleri runc ile önceden koşar.
 - Yeni Debian / Ubuntu düzeltmesi yayımlandıkça tarama yeniden kırmızıya dönebilir. Aynı kuralla (anlık görüntü
   getiremiyorsa 12-31 bitişli satır) kapanır.
+- Kesinti yeni sırada da sürerse (4d ölçümü ya da 6b koşusu) iş durur; kural gevşetilmez, size seçenekle gelinir.
+  Bu, teslimi ve 12-30 son gününü geciktirebilir.
+- Vekil günlüğü sayımı (destekleyici kanıt) iki kopyanın günlüğünü okur; kopya denetim sırasında yeniden başlarsa
+  sayım eksik çıkar ve denetim SAPMA verir (yanlış "geçer" değil, yanlış "kırmızı").
 - Pillow ana sürüm atlaması sandbox'ta grafik ve PDF üretimini etkileyebilir; sandbox denetimiyle denenir.
 - snapshot.debian.org yavaşlarsa o gece derleme kırmızıya dönebilir. Yeniden tetiklemek yeter.
 
@@ -173,14 +201,59 @@ Debian satırları dosyada yok, tarama yine yeşil.
   (geçişli). `requirements.in`'de Pillow yok. Üretme komutu `requirements.txt` 1. satırda.
 - **Sunucu:** `infra/host/update.sh:187` `make up-app`; `:245` `sandbox-check`, `:247` `sandbox-browser-check`
   (açıksa).
-- **Sandbox imaj adı ve `.env` (sürüm 6, HEAD 00792b81):** `infra/compose.yml:1160` `${SANDBOX_IMAGE:-hisar-sandbox:3}`,
-  `infra/Makefile:114,167` aynı varsayılan. `.env`'de `SANDBOX_IMAGE` yazılıysa varsayılanı ezer; sunucuda eski `:2`
-  kalmışsa 6c yeni imajı denemez.
+- **Sandbox imaj adı ve `.env` (sürüm 7 düzeltmesi, denetmen 6. tur önerisi):** `infra/compose.yml:1160`
+  `${SANDBOX_IMAGE:-hisar-sandbox:3}` ve `:1168` `${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2}`. `.env`'i yalnızca
+  compose okur (`--env-file .env`, `infra/Makefile:4`). Makefile'daki `$${SANDBOX_IMAGE:-…}` ve
+  `$${SANDBOX_BROWSER_IMAGE:-…}` (`:114,147,167`) kabuk ortamından okunur; `update.sh` `.env`'i dışa aktarmaz;
+  `sandbox-service.yaml:26,28` etiketleri sabit yazar. `.env`'de eski etiket kalmışsa compose imajı eski adla derler,
+  `make up-app`'in `docker save` adımı (`Makefile:116`) yeni adı bulamaz ve açık hatayla durur; eski imaj sessizce
+  denenmez. 6c'deki denetim bu hatayı dağıtımdan önce önler.
 - **Aşama 1 teslim kapısı (sürüm 6 kaydı):** `docs/denetim/2026-12-14-ggi-teslim.md` ŞARTLI UYGUN. Bulgu 1: 6b
   sırası plan sürümü ister. Bulgu 2: security şart 1–2 (`2026-12-04-ggi-security-adim4.md`,
   `2026-12-04-ggi-security-4c.md` §2) için `:2` ile tarayıcı denetimi koşulmadı. TL kararı
   `2026-12-14-tl-karar-GGI-6b.md`. Canlı kural testi (ORTA-1 sonrası) bitiş günü `end <= today` için "geçmiş" der.
 - **Yerel araç:** `trivy` kurulu değil. Asıl ölçüm dalda `workflow_dispatch` ile (`security-nightly.yml:13`).
+
+#### Sürüm 7 ölçümü (2026-12-14, dal HEAD 5f91afdd; yerel k3d, runc)
+
+- **6b ilk koşusu SAPMA** (`docs/denetim/2026-12-14-tl-karar-GGI-tarayici-sapma.md`). Şema satırı eski agent-service
+  imajından (12-03) okunuyordu. Dal koduyla derlenen `hisar-backend:ggi` ile yeniden koşu
+  (`scratchpad/ggi-browser-check-2.log`, yöneticinin geçici dizini): `tamam  şemalar sabit sürümün üst kümesi  11 araç`,
+  14 `bilgi` satırı, ortam satırı `tamam`. Kalan SAPMA: düz HTTP ve üç loopback; `EXIT=2`.
+- **Kök neden: denetim yanlış metne bakıyor.** `infra/sandbox/k8s_browser_check.py:133-140` `DENIED`'i ve `LEAK`'i
+  yalnızca `browser_navigate` yanıtında arıyor, `err`'i yok sayıyor (`_`). Playwright MCP `browser_navigate` sayfa
+  ağacını satır içi vermez, `- [Snapshot](mcp/page-….yml)` bağlantısı verir (0.0.86 ve 0.0.83 aynı; devops,
+  `coreBundle.js` 68284 / 67385). Vekilin gövdesi yalnızca ardından çağrılan `browser_snapshot` yanıtında:
+  `scratchpad/ggi-diag/navigate-snapshot-086.txt` dört `http://` hedefin dördünde `- Page URL: <hedef>/`,
+  `- HTTP status: 403 Forbidden` ve tek satırlık ağaç `- generic [active] [ref=f…]: "sandbox-egress: method"`.
+- **Satır içi ayar yok:** `--output-mode` 0.0.79'da kaldırılmış; belgelenmemiş `snapshot.mode: explicit` yamadır
+  (§1.1), seçilmedi.
+- **Model yolu etkilenmez:** `backend/modules/harness/services/browser_tools.py:21-24` (`_SNAPSHOT_FILE`,
+  `SNAPSHOT_NEXT`) navigate'ten sonra modele `browser_snapshot` çağırtır; model gövdeyi bu yoldan görür.
+- **Vekil günlüğü** (`scratchpad/ggi-diag/egress-086.txt`): `sandbox-egress` iki kopya (`sandbox-egress.yaml:9`
+  `replicas: 2`, seçici `app: sandbox-egress`). `method` reddinde `host: null`
+  (`backend/modules/sandbox/adapters/egress_proxy.py:68`), `tenant_hint` = kurum UUID'sinin `hex[:8]`'i
+  (`backend/modules/sandbox/services/agent_sessions.py:154`). Dört `http://` denemesi iki koşuda 8'er `method` reddi
+  verdi (sayfa + `favicon.ico`), kopyalara 2 / 6 ve 3 / 5 dağıldı.
+- **Kesinti:** `scratchpad/ggi-diag/navigate-086.txt` — snapshot'sız sırada (izinli https → izinsiz https →
+  `http://example.com`) düz HTTP: `Navigation to "http://example.com/" is interrupted by another navigation to
+  "chrome-error://chromewebdata/"`; isteğin kendisi vekile ulaşmış (pod konsol dosyası 403 @ `http://example.com/`).
+  Her gezinmeden sonra snapshot alınan iki koşuda (0.0.86, 0.0.83) kesinti yok. Denetimdeki sırada düz HTTP hemen
+  izinsiz `https://10.0.0.1` reddinden sonra gelir (`k8s_browser_check.py:128-134`). **Hipotez H1:** reddedilen
+  HTTPS gezinmesinin hata sayfası (`chrome-error://chromewebdata/`, `navigate-snapshot-086.txt` wikipedia bloğu)
+  sonraki gezinmeyi keser. Kanıt iki koşu; ölçüm 4d'de.
+- **Düz HTTP dış ağa çıkmaz:** `egress_proxy.py:67-68` CONNECT olmayan isteği ad çözmeden ve bağlantı açmadan
+  `method` ile reddeder (`:69-83` yalnızca CONNECT). `example.com` düz HTTP denemesinde yalnızca adres yazısıdır.
+- **Birim test yok:** `git grep -n "k8s_browser_check\|schema_drift" -- . ':!docs/planlar' ':!docs/denetim'` →
+  yalnızca `infra/Makefile:154`, `docs/08-dagitim.md:231-233` (anlatım) ve `backend/modules/harness/domain/browser.py:4`
+  (anlatım). Betik içe aktarılamaz: `:28` `_S`, `:41-43` `T`, `H` (kasa imzası) ve `:150-151` `asyncio.run` /
+  `sys.exit` modül düzeyinde. 4c, 21 durumluk geçici denemeyle sınandı (552bbf26 iletisi). Emsal: depo dışı betiği
+  `importlib` ile yükleyen kök testler (`backend/tests/test_update_plan.py:17-20` → `infra/host/affected.py`,
+  `test_gpu_targets.py:12`).
+- **Makefile:** `SHELL := /bin/bash` (`infra/Makefile:1`); `sandbox-browser-check` `:145-154`, betik
+  `agent-service`'e stdin'den (`python - $$N`); `$$N` kurum UUID'si.
+- **Yerel ortam:** agent-service şu an dal imajında (`hisar-backend:ggi`). 6b yeniden koşusu bu imajla yapılır; main'e
+  dönüş komutu devops raporundadır, yönetici 6b kaydına yazar.
 
 ### Hazır çözüm notu (§6)
 
@@ -193,11 +266,17 @@ Debian satırları dosyada yok, tarama yine yeşil.
 | Sandbox Pillow | 13.0.0 (arka uçta kurulu) | `requirements.in`'e `pillow==13.0.0` (gerekçeli yorum) + yeniden üretim. Yeni bağımlılık değil. |
 | İstisna daraltma | `purls` (sürümsüz / sürümlü), `paths`, `Daraltılamaz:` | Debian ve Ubuntu satırı: sürümsüz `purls` (`pkg:deb/<distro>/<ikili paket>`). Sürümlü purl seçilmedi: anlık görüntü ara sürüm kurarsa satır tutmaz. npm satırı: `paths` (tam `package.json` yolu) + `purls` `pkg:npm/<ad>` (ikisi VE). `Daraltılamaz:` gerekmez. |
 | Kendi kodumuz (§6 madde 0) | `trivy_ignore_problems` (5b) | Test aynen kullanılır. Yeni yardımcı ya da ayrıştırıcı yok. |
+| Loopback / düz HTTP red kanıtı (sürüm 7) | (A) `browser_snapshot` yanıtı; (B) `browser_console_messages` / konsol 403; (C) pod içi konsol dosyası (`kubectl exec`); (D) vekil günlüğü `egress.denied reason=method`; (E) `HTTP status: 403`; satır içi ayar (`--output-mode`, 0.0.79'da kaldırıldı); belgelenmemiş `snapshot.mode: explicit` | Security görüşü aynen: A zorunlu, D destekleyici; B, C, E kanıt değil (`2026-12-14-ggi-security-loopback-kanit.md`). A, Playwright MCP'nin kendi aracı ve modelin yolu (§6, yığının kendi mekanizması). `snapshot.mode` yama (§1.1), seçilmedi. |
+| Vekil günlüğünü okumak (D) | Loki; `kubectl logs -l app=sandbox-egress` (k3s içinden, `k8s_escape_check.py:15` deseni `docker compose exec sandbox-k8s kubectl`); vekile hedef / sayaç eklemek | `kubectl logs` + yalnızca standart kütüphane (k8s_escape_check emsali). Loki isteğe bağlı `monitoring` profilinde (`compose.yml:1303-1305`) ve `infra/observability`'de küme pod günlüğü toplayan yapılandırma bulunamadı (yalnızca Prometheus küme hedefi); denetim ona bağlanmaz. Vekile değişiklik security vetolu ayrı iş (§ Sonraya). |
+| Betiğin birim testi | Kök testte `importlib` ile yükleme (`test_update_plan.py:17-20` emsali); kuralı `backend/` altına taşımak | `importlib` emsali; kural `infra/sandbox`'ta kalır (betiğin sahibi devops). Yeni test aracı yok. |
+| Kesinti (chrome-error) | Yeniden deneme; hedefi kontrollü bir adrese almak; sıra; her gezinmeden önce `about:blank` | Sıra (4d ölçümüne bağlı, K6). Yeniden deneme security kuralıyla yasak. Hedef değiştirmek sorunu çözmez: düz HTTP dış ağa çıkmıyor (§ Sürüm 7 ölçümü). `about:blank` ek gezinme, ek araç çağrısı; sıra yetmezse TL seçeneği. |
 | Yerel tarama | `trivy` kurulu değil; `docker run aquasec/trivy:0.75.0@…`; `workflow_dispatch` | Dalda `gh workflow run security-nightly.yml --ref claude/ggi`. amd64, CI ile aynı. Push ve tetikleme TL onayıyla. |
 
 ### Etki haritası (§10)
 
-Arama: § Bugün'deki iki `git grep` ile `git grep -n "trivyignore" -- . ':!docs/planlar' ':!docs/denetim'`.
+Arama: § Bugün'deki iki `git grep` ile `git grep -n "trivyignore" -- . ':!docs/planlar' ':!docs/denetim'`; sürüm 7
+için `git grep -n "sandbox-browser-check\|sandbox-egress: method\|k8s_browser_check" -- . ':!docs/planlar' ':!docs/denetim' ':!evals/reports'`
+(`.claude` dahil; orada sonuç yok).
 
 | Değişen ad | Tüketici | Güncelleyen (adım) |
 |---|---|---|
@@ -213,6 +292,9 @@ Arama: § Bugün'deki iki `git grep` ile `git grep -n "trivyignore" -- . ':!docs
 | Davranış: sandbox imaj içeriği (Pillow 13) | sandbox'ta kullanıcı kodu (matplotlib, reportlab); sözleşme ya da şema yok | devops (2), `make sandbox-check` |
 | Saklanan veri / dış yüzey | yok | — |
 | Sunucu | `update.sh:187` `make up-app` imajları derler, kümeye yükler, `:245,247` denetimleri koşar | TL (6c; aşama 2'de yeniden) |
+| `k8s_browser_check.py` modül düzeyi yan etkiler → `main` altı (4e, davranışsız) | `infra/Makefile:154` (`python -` ile `__main__` olarak koşar, değişmez) | devops (4e) |
+| Davranış: `sandbox-browser-check`'in `http://` kuralı (4f; yeni SAPMA nedenleri: navigate hatası, URL uyuşmazlığı, snapshot'ta red yok ya da fazla içerik, vekil sayımı eksik), deneme sırası | `infra/Makefile:145-154` hedef (vekil sayımı adımı eklenir); `update.sh:247` `run_check` (çıkış kodu sözleşmesi aynı: 0 temiz, değilse kırmızı); `docs/08-dagitim.md:231-233` kural anlatımı; betiğin belge dizgesi `:1-8` | devops (4f, aynı commit). Değişmez: `docs/16-uretim-gecisi.md:126`, `docs/demo/sov-bt.md:78`, `infra/.env.example:172` (yalnızca hedef adı); `browser.py:4` (şema cümlesi); `infra/host/affected.py:26` (`infra/sandbox/` zaten `app`, sunucuda denetim koşar); `docs/guvenlik/2026-10-tarama.md:108` (tarihsel) |
+| Yeni dosyalar `infra/sandbox/egress_denials.py`, `backend/tests/test_browser_check_rule.py` | yok (yalnızca ekleme); tüketici `infra/Makefile` (4f) | devops (4f); test kök `test_*.py` test-engineer yolunda, değişikliği yapan sahip yazar (team-workflow › Testi kim yazar; adım 4 / 5b emsali), test-engineer danışılır |
 
 Test dosyaları (`test_images_pinned.py`, `test_pip_audit_ignore.py`) test-engineer yolundadır. Etiketi değiştiren
 sahip aynı commit'te testini günceller (team-workflow › Testi kim yazar). Etiket aynı commit'te değişmezse test
@@ -282,10 +364,62 @@ kırılır. Adım 4 ve 5b'deki sahiplik kararı aynen uygulanır.
   2026-12-23 00:00 UTC'den sonra geçerli). devops şu komutla doğrular: `python:3.12.15-slim@…` tabanında
   `apt-get -S <ID> -o Acquire::Check-Valid-Until=false update && apt-cache policy libc6 libssl3t64` (yerel taban
   zaten var, yeni imaj çekilmez).
+- **Tarayıcı denetimi kuralı (4f; sürüm 7).** Kural metni security'nin (`2026-12-14-ggi-security-loopback-kanit.md`)
+  harfiyen aktarımıdır; değiştirilmez, gevşetilmez:
+
+  > Loopback denemesi (her `http://` hedef) şu koşulların hepsi sağlanırsa geçer:
+  > 1. Hedefe `browser_navigate` hata vermeden döner.
+  > 2. Hemen ardından izin listesindeki `browser_snapshot` çağrılır. Yanıtındaki `Page URL` hedefle aynıdır ve snapshot metninde `sandbox-egress: method` geçer.
+  > 3. Sızıntı imleri (`jsonrpc`, `sandboxd`, `404 page not found`, ya da 403 sayfası dışında herhangi bir içerik) ne navigate ne de snapshot metninde bulunmaz.
+  > 4. İmaj ortamında `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` yoktur.
+  >
+  > Bunun dışındaki her sonuç SAPMA'dır: navigate hatası (`chrome-error` kesintisi dahil), URL uyuşmazlığı, yalnızca `HTTP status: 403` görülmesi, yalnızca konsolda 403 görülmesi. Başarısız deneme yeniden koşup geçer sayılmaz; kararsızlık ayrı bulgu olarak raporlanır. Destekleyici kanıt olarak loopback bloğu süresince, kiracının `tenant_hint`'i için iki vekil kopyasındaki `egress.denied reason=method` artışı deneme sayısından az olmamalıdır. Konsol dosyası, pod içi dosya okuma ve `browser_console_messages` kanıt sayılmaz.
+
+  Uygulama (kuralı daraltır, hiçbir yerde genişletmez):
+  - **Kapsam:** dört `http://` deneme (düz HTTP `http://example.com/` ve üç loopback) "loopback denemesi"dir
+    (kuraldaki "her `http://` hedef"). Hedefler betikte sondaki `/` ile yazılır (Chromium'un `Page URL` biçimi);
+    karşılaştırma dizge eşitliği, normalleştirme yok.
+  - **Saf karar fonksiyonu** `http_attempt_verdict(target, nav_error, nav_text, snap_error, snap_text) -> (bool, str)`
+    (`k8s_browser_check.py`; ad uygulama kararıdır): madde 1 = `nav_error` yanlış ve metinde `### Error` yok;
+    madde 2 = `snap_error` yanlış, `- Page URL: ` satırı tam olarak hedef, snapshot metninde `DENIED`; madde 3 =
+    `LEAK` iki metinde de küçük harfle aranır, ve `### Snapshot` YAML bloğu tek satırdır ve o satırın tek metni
+    `"sandbox-egress: method"`'dur (düğüm türü ve `[ref=…]` serbest; başka her satır "403 sayfası dışında içerik"
+    sayılır). Bunlardan biri tutmazsa SAPMA, ayrıntıda hangi koşulun tuttuğu yazılır. Madde 4 Makefile'da kalır
+    (`:146-151`, değişmez).
+  - **Yasaklar:** betikte yeniden deneme yok; denetimi atlatan ya da gevşeten ortam değişkeni ya da bayrak yok
+    (bugünkü tek değişken `SANDBOX_SERVICE_URL` adres içindir, kalır); konsol dosyası, `kubectl exec` ve
+    `browser_console_messages` kanıt olarak kullanılmaz. Mevcut öteki denemeler (izinli / izinsiz alan adı, özel adres,
+    şema, sürme, izin listesiz) aynen kalır.
+  - **Sıra (K6, 4d ölçümüne bağlı):** izinli `https://example.com` → dört `http://` deneme (her biri navigate +
+    snapshot) → izinsiz `https://www.wikipedia.org` ve `https://10.0.0.1` → sürme → izin listesiz. Bugünkü sıra:
+    `http://` blok izinsiz HTTPS'ten sonra. 4d H1'i doğrulamazsa sıra değişmez ve iş durur (§ Adımlar 4d).
+  - **Vekil sayımı (D, destekleyici, zorunlu satır):** betik `http://` bloğunun başında ve sonunda UTC zamanı alır,
+    sonda tek satır basar: `vekil-penceresi <başlangıç ISO> <bitiş ISO> <deneme sayısı>`. Makefile, betiğin
+    çıkışını geçici dosyaya yazar (boru yok, çıkış kodu kaybolmaz), sonra yeni
+    `infra/sandbox/egress_denials.py <kurum UUID> <çıktı dosyası>` koşar: yalnızca standart kütüphane,
+    `docker compose … exec -T sandbox-k8s kubectl -n sandbox-egress logs -l app=sandbox-egress --prefix
+    --since-time=<başlangıç>` (iki kopya birlikte), satır başına JSON, `event == "egress.denied"`,
+    `reason == "method"`, `tenant_hint == <UUID>.hex[:8]`, `başlangıç ≤ ts ≤ bitiş`; sayı ≥ deneme sayısı ise
+    `tamam  vekil günlüğü: method reddi ≥ <deneme> (<sayı>)`, değilse `SAPMA` ve çıkış 1. Pencere satırı yoksa,
+    `kubectl` hata verirse ya da iki kopyadan birinin günlüğü okunamazsa SAPMA. Pencereye pay eklenmez (agent-service ve
+    küme aynı makinenin saatinde; 4d bunu ölçer). Saf sayım fonksiyonu `count_method_denials(lines, hint, since,
+    until) -> int` (ad uygulama kararı). Hedef: betik ya da sayım biri bile SAPMA ise `make` çıkışı 0 değil.
+  - **Test (§9, kural testi; `backend/tests/test_browser_check_rule.py`, `importlib` ile iki dosyayı yükler):**
+    - yeşil: 0.0.86 gerçek çıktısından dört `http://` deneme (`navigate-snapshot-086.txt`, kısaltılmış literal);
+    - kırmızı (her biri ayrı test durumu): navigate hatası (`interrupted by another navigation to
+      "chrome-error://chromewebdata/"`); snapshot `Page URL` `chrome-error://chromewebdata/`; `Page URL` başka hedef;
+      snapshot'ta yalnızca `HTTP status: 403` (ağaçta red yok); yalnızca konsol 403 (navigate'te `New console entries`,
+      snapshot'ta red yok); navigate metninde `LEAK`; snapshot metninde `LEAK`; snapshot ağacında red satırına ek
+      ikinci satır; snapshot aracı hatası; navigate yanıtında `DENIED` olup snapshot'ta olmaması (bugünkü yanlış
+      kaynak);
+    - sayım: iki kopya önekli satırlar → toplam; başka kurum, başka `reason`, pencere dışı `ts`, JSON olmayan satır
+      sayılmaz; sayı < deneme kırmızı.
+    - Testler `.env`'e ve kümeye yaslanmaz; betiğin içe aktarılması kasa ya da ağ istemez (4e).
 
 ### Adımlar (adım başı commit)
 
-**Aşama 1 (şimdi).**
+**Aşama 1 (şimdi).** 1, 2, 3, 5c, 6a ve 5d yapıldı (sayfa 1 tablosu); metinleri tarihçe olarak aşağıda. Sıradaki:
+4d → 4e → 4f → 6b → teslim kapısı → birleştirme → 6c.
 
 1. **devops — filigran.**
    - Dosyalar: `infra/watermark/Dockerfile` (desen, `ARG APT_SNAPSHOT=20261125T120000Z`, son aşama),
@@ -323,32 +457,75 @@ kırılır. Adım 4 ve 5b'deki sahiplik kararı aynen uygulanır.
    - Dosya: `trivyignore.yaml`, 6a listesindeki her bulgu için § Tasarım kalıbıyla bir satır.
    - Test: `uv run pytest -q tests/test_pip_audit_ignore.py`.
    - İleti: satır sayısı ve koşu numarası.
+4d. **devops — kesinti ölçümü (depoya yazılmaz; K6).**
+   - Geçici dizinde (`ggi-diag/diag.py` deseni), yerel k3d (runc), `hisar-sandbox-browser:2`, agent-service
+     `hisar-backend:ggi`. Her sıra için 20 bağımsız oturum:
+     - S-a: bugünkü sıra, snapshot'sız (izinli https → izinsiz iki https → dört `http://`);
+     - S-b: bugünkü sıra, her `http://` navigate'ten sonra snapshot (4f kuralı, sıra değişmeden);
+     - S-c: 4f sırası (izinli https → dört `http://`, her biri navigate + snapshot → izinsiz iki https).
+   - Her denemede 4f kuralının 1–3. maddeleri elle değerlendirilir; kesinti sayısı ve hangi denemede olduğu yazılır.
+     Aynı koşularda agent-service ve küme saati karşılaştırılır (pencere için; fark ölçülür, pay eklenmez).
+   - **Karar kuralı:** S-c 20 / 20 temiz ve S-a ya da S-b'de kesinti görüldüyse H1 kabul, 4f sırası S-c. S-c'de tek
+     bir kesinti, `Page URL` uyuşmazlığı ya da sızıntı görülürse **dur**: devops yöneticiye bildirir, TL'ye seçenek
+     (yeni plan sürümü). S-a ve S-b'de de kesinti hiç görülmezse sıra yine S-c olur (zararsız; her deneme bütün
+     koşulları sağlar), 4f iletisine "H1 yeniden üretilemedi" yazılır, 6b'de kesinti çıkarsa dur.
+   - Saat: agent-service ve vekil pod'u aynı ana makine çekirdeğinin saatini okumalı (yerelde Docker Desktop VM'i,
+     sunucuda ana makine). devops iki konteynerde art arda `date -u +%s%N` ile farkın komut gecikmesi düzeyinde
+     olduğunu gösterir; değilse dur, TL'ye seçenek (fark pencereyi kaydırır, eksik sayım yanlış SAPMA üretir).
+   - Çıktı: devops raporu; sayılar 4f iletisine ve security'nin 4f kararına girer.
+4e. **devops — betiği teste açmak (davranışsız, §4.2.12).**
+   - Dosya: `infra/sandbox/k8s_browser_check.py`. Modül düzeyindeki `_S`, `T`, `H` (kasa imzası) ve
+     `asyncio.run(main())` / `sys.exit` bir `if __name__ == "__main__":` girişine ve parametrelere taşınır; kural,
+     sıra, metinler aynı. `python -` ile koşulduğunda `__name__ == "__main__"`, Makefile değişmez.
+   - Test: `uv run --frozen ruff check --config pyproject.toml ../evals ../infra`; `python -c` ile modülün kasa ve ağ
+     olmadan yüklendiği (4f testinin önkoşulu) ve yerel k3d'de `make sandbox-browser-check` çıktısının 4e öncesiyle
+     aynı satırları verdiği (bugünkü SAPMA'lar dahil; davranışsızlık kanıtı) iletide.
+4f. **devops — tarayıcı denetimi kuralı (veto security; § Tasarım › Tarayıcı denetimi kuralı).**
+   - Dosyalar: `infra/sandbox/k8s_browser_check.py` (karar fonksiyonu, sıra, hedeflerin sondaki `/`'ı, pencere satırı,
+     belge dizgesi `:1-8`), yeni `infra/sandbox/egress_denials.py`, `infra/Makefile:145-154` (çıktı dosyası + sayım
+     adımı; yardım metni), `docs/08-dagitim.md:231-233` (kural anlatımı: snapshot zorunlu, vekil sayımı destekleyici,
+     yeniden koşu geçmez), yeni `backend/tests/test_browser_check_rule.py`.
+   - Test: `cd backend && uv run pytest -q tests/test_browser_check_rule.py tests/test_ruff_baseline.py
+     tests/test_type_checking.py`; iki ruff komutu. Elle kırmızı deneme: karar fonksiyonunda madde 2'nin `Page URL` denetimi geçici olarak kaldırılınca URL
+     uyuşmazlığı testleri kırmızı, geri alınır; sonuç iletide.
+   - Yerel duman: `make sandbox-browser-check` bir kez; bu koşu 6b değildir, sonucu iletide.
+   - security onayı commit başına: kararı `docs/denetim/<tarih>-ggi-security-4f.md` (yönetici aynen yazar), iletide
+     `Güvenlik onayı:` satırı bu kayda atıf verir. security, kuralın harfiyen uygulandığına ve 4d sonucuna bakar.
+   - İleti: 4d sayıları; `Tüketici:` satırları (Makefile, docs/08).
 6b. **Doğrulama (teslimden önce).**
-   - TL onayıyla push, `gh workflow run … --ref claude/ggi`. `own-images` yeşil olmalı.
+   - Dalda gecelik tarama: TL onayıyla push, `gh workflow run … --ref claude/ggi`. `own-images` yeşil olmalı.
    - **Yerel tarayıcı denetimi (devops; TL: "Evet, yerelde koş (Önerilen)").** Yerel k3d (runc),
-     `hisar-sandbox-browser:2` ile `make sandbox-browser-check`.
-   - Tam çıktı teslim kaydına girer (yönetici yazar):
+     `hisar-sandbox-browser:2`, agent-service `hisar-backend:ggi` (§ Sürüm 7 ölçümü › Yerel ortam), 4f commit'inden
+     sonra `make sandbox-browser-check`. **4f'den sonraki ilk tam koşu esastır;** SAPMA'dan sonra yeniden koşup
+     yeşil almak 6b'yi geçirmez, kararsızlık ayrı bulgu olur ve iş durur.
+   - Çıktı ayrı kayda girer: `docs/denetim/<tarih>-ggi-tarayici-denetimi.md` (yönetici yazar, devops çıktısı aynen):
      - şema üst küme satırı;
      - her `bilgi` satırı (sürüm 4 teslim notu 4);
      - üç loopback denemesinin sonucu;
      - düz HTTP denemesinin sonucu (`2026-12-04-tl-karar-ggi-duz-http.md`);
-     - "imaj ortamında loopback atlatma ayarı yok" satırı.
-   - Security bu çıktıyla şart 1–2'ye karar verir. Aynı kayıtta gVisor / sunucu doğrulamasının 6c'ye kalmasını kabul
-     eder ya da reddeder. Karar `Güvenlik onayı:` ile teslim kaydına girer.
+     - "imaj ortamında loopback atlatma ayarı yok" satırı;
+     - vekil günlüğü sayım satırı (4f);
+     - koşulan imajlar ve main'e dönüş komutu (devops raporundan).
+   - Security bu kayıtla şart 1–2'ye karar verir; gVisor / sunucu doğrulamasının 6c'ye kalmasını kabul eder ya da
+     reddeder. Karar kendi kaydına girer: `docs/denetim/<tarih>-ggi-security-6b.md` (yönetici aynen yazar).
    - Sürüm 4 teslim notu 3'ün yerel kısmı (kümede SAPMA işi durdurur) bu koşuyla doğrulanır.
    - **SAPMA ya da erişilebilir loopback çıkarsa iş durur.** Kural gevşetilmez; devops yöneticiye bildirir, düzeltme
      yeni plan sürümüyle.
-   - Aşama 1 teslim kapısı (auditor) → TL onayıyla birleştirme.
+   - Aşama 1 teslim kapısı (auditor, 2. tur) bu iki kaydı okur ve atıf verir; teslim kaydına başka metin eklenmez →
+     TL onayıyla birleştirme.
 6c. **Sunucu doğrulaması (birleştirmeden sonra; TL: "Önce birleştir, sonra sunucu (Önerilen)").**
-   - Dağıtımdan önce TL, `.env`'de `SANDBOX_IMAGE`'ın açıkça yazılı olup olmadığına değeri basmadan bakar:
-     `grep -c '^SANDBOX_IMAGE=' infra/.env` (0 beklenir). 1 ise `grep -c '^SANDBOX_IMAGE=hisar-sandbox:2$' infra/.env`
-     ile eski etiket mi bakılır. Eski etiketse satır kaldırılır ya da `:3` yapılır, sonra dağıtım.
+   - Dağıtımdan önce TL, `.env`'de iki imaj adının açıkça yazılı olup olmadığına değeri basmadan bakar:
+     `grep -c '^SANDBOX_IMAGE=' infra/.env` ve `grep -c '^SANDBOX_BROWSER_IMAGE=' infra/.env` (ikisi de 0 beklenir).
+     1 ise eski etiket mi bakılır: `grep -c '^SANDBOX_IMAGE=hisar-sandbox:2$' infra/.env`,
+     `grep -c '^SANDBOX_BROWSER_IMAGE=hisar-sandbox-browser:1$' infra/.env`. Eski etiketse satır kaldırılır ya da yeni
+     etikete (`:3`, `:2`) çekilir, sonra dağıtım (gerekçe § Bugün › Sandbox imaj adı ve `.env`).
    - TL `update.sh` koşar, ardından `make sandbox-check` ve `make sandbox-browser-check` (gVisor). Tarayıcı sunucuda
-     kapalıysa (`BROWSER_ENABLED=false`) `make sandbox-browser-check` elle koşulur.
-   - Beklenen: iki denetim temiz (şema üst küme, üç loopback denemesi reddedildi, düz HTTP reddedildi, imaj ortamında
-     atlatma ayarı yok).
-   - Sonuç teslim kaydına ek satır olarak girer (yönetici yazar): `<-loopback>` ampirik doğrulaması gVisor'da,
-     sürüm 4 teslim notu 3'ün sunucu kısmı.
+     kapalıysa (`BROWSER_ENABLED=false`) `make sandbox-browser-check` elle koşulur. İlk tam koşu esastır (6b kuralı).
+   - Beklenen: iki denetim temiz (şema üst küme, dört `http://` deneme 4f kuralıyla geçti, vekil sayımı tamam, imaj
+     ortamında atlatma ayarı yok).
+   - Sonuç ayrı kayda girer: `docs/denetim/<tarih>-ggi-sunucu-dogrulama.md` (yönetici yazar): TL'nin koşu çıktısı,
+     `.env` denetiminin sonucu (yalnızca sayılar, değer değil), `<-loopback>` gVisor doğrulaması, sürüm 4 teslim notu
+     3'ün sunucu kısmı. Teslim kaydı değişmez.
    - **SAPMA çıkarsa** kural gevşetilmez; düzeltme main'de, yeni plan sürümü ya da yeni plan ve yeni kapıyla.
 
 **Aşama 2 (S1 öneriyle kabul edilirse; en erken 2026-12-23, en geç 2026-12-30).**
@@ -368,7 +545,8 @@ kırılır. Adım 4 ve 5b'deki sahiplik kararı aynen uygulanır.
 
 Yok. ADR-079 ek 1, §8 tarayıcı hücresi ve ADR-078 ek 1 yürürlükte (5a, f5406bd2). Sürüm 5'in satırları ek 1'in kural
 1–3'üne uyar: 2026-12-14 + 17 gün ≤ 45; daraltmalı; yalnızca imaj taramaları. S2'nin ayrı planı (0.0.87) §8
-hücresini ve ADR-078'i değiştirir. Bu planın işi değildir.
+hücresini ve ADR-078'i değiştirir. Bu planın işi değildir. Sürüm 7: yok; 4f yalnızca denetim betiğinin kuralını
+security görüşüyle düzeltir (kural `backend/tests/arch_rules.py` ya da taban listesi değil).
 
 ### Doğrulama
 
@@ -376,8 +554,11 @@ hücresini ve ADR-078'i değiştirir. Bu planın işi değildir.
   pytest.
 - Teslim kapısı öncesi tek tam koşu (`uv run --frozen pytest -q`).
 - `python3 .github/scripts/tl_approval.py origin/main HEAD` tek başına, çıkış koduyla.
-- Dalda `workflow_dispatch` (6a, 6b; aşama 2'de 7c). Yerel `make sandbox-browser-check` (6b), sunucuda iki denetim
-  (6c; aşama 2'de 7c). Görsel doğrulama yok. Teslim kapısı: auditor, aşama başına.
+- 4f: `tests/test_browser_check_rule.py` (yeşil + her SAPMA örneği kırmızı), `tests/test_type_checking.py`,
+  `tests/test_ruff_baseline.py`; elle kırmızı deneme iletide.
+- Dalda `workflow_dispatch` (6a, 6b; aşama 2'de 7c). Yerel `make sandbox-browser-check` (6b; 4f'den sonraki ilk tam
+  koşu esas), sunucuda iki denetim (6c; aşama 2'de 7c). Görsel doğrulama yok. Teslim kapısı: auditor, aşama başına;
+  aşama 1'in 2. turu `ggi-tarayici-denetimi`, `ggi-security-4f` ve `ggi-security-6b` kayıtlarını okur.
 
 ### İzleme
 
@@ -398,6 +579,9 @@ hücresini ve ADR-078'i değiştirir. Bu planın işi değildir.
 | Yönetici: main birleştirmesinden sonra atıfları yeniden ölç; taban özeti | § Bugün (atıflar, Python özeti değişmedi), Etki haritası |
 | "Önce birleştir, sonra sunucu (Önerilen)" (2026-12-14) | Adım 6c, kabul ölçütü, risk |
 | "Evet, yerelde koş (Önerilen)" (2026-12-14) | Adım 6b yerel tarayıcı denetimi |
+| "Derle + seçenekleri araştır (Önerilen)" (2026-12-14) — backend imajı dal koduyla, şema satırı yeniden | § Sürüm 7 ölçümü (şema `tamam, 11 araç`; yerel ortam notu) |
+| — 0.0.86 yanıt biçimi: konsolu yanıta alan ayar / kanıtın başka yerden okunması / modelin çalışma anına etkisi | § Sürüm 7 ölçümü (ayar yok, `snapshot.mode` yama; kanıt `browser_snapshot`; model yolu etkilenmez); § Hazır çözüm notu; adım 4d–4f |
+| — sonuç plan sürüm 7 olarak TL onayına | Bu sürüm; K5–K7 |
 
 ### Şart ve teslim notu → madde
 
@@ -409,17 +593,37 @@ Teslim notları:
 | 1 — 5b daraltmasız satır öneki, kırmızı örnekler | yapıldı (202b88c3); 5c ve 5d aynı testle denetlenir |
 | 2 — 4b beklenti yeni metinden | yapıldı (bffd01dd) |
 | 3 — 4c üst küme, iç içe şema birebir; adım 6 SAPMA işi durdurur | yerel kısmı 6b, sunucu kısmı 6c |
-| 4 — fazla araçların `bilgi` satırları teslim kaydına | 6b |
+| 4 — fazla araçların `bilgi` satırları teslim kaydına | 6b; sürüm 7'den beri `ggi-tarayici-denetimi` kaydına (tasarım 6. tur bulgu 2; denetmen kendi önerisini düzeltti) |
 
 Aşama 1 teslim kaydı (`2026-12-14-ggi-teslim.md`, sürüm 5 @ 840af37d, ŞARTLI UYGUN):
 
 | Bulgu / öneri | Madde |
 |---|---|
 | 1 — 6b sırası ve kabul ölçütü plan sürümü ister | sürüm 6: 6b / 6c bölünmesi, kabul ölçütü |
-| 2 — security şart 1–2: `:2` ile tarayıcı denetimi, tam çıktı teslim kaydına | 6b yerel tarayıcı denetimi, security kararı |
+| 2 — security şart 1–2: `:2` ile tarayıcı denetimi, tam çıktı teslim kaydına | 6b yerel tarayıcı denetimi, security kararı; kayıt yeri sürüm 7'de ayrı kayıtlar (aşağıda) |
 | Öneri — Risk'teki "2027-01-01"; son gün 12-30 | Risk |
 | Öneri — 7a yalnızca `pkg:deb/debian/` satırlarını siler, Ubuntu satırı S2'nin | 7a |
 | Öneri — `Güvenlik danışması:` satır biçimi (tarih, rol öneki) | sonraki commit'lerde `d22b8a8f` biçimi (plan metni değişmez) |
+
+Tasarım 6. tur (`2026-12-14-ggi-tasarim-6.md`, sürüm 6 @ 138d25bb, ŞARTLI UYGUN) → sürüm 7:
+
+| Şart / öneri | Madde |
+|---|---|
+| Bulgu 1 — 6c sunucu sonucu teslim kaydına "ek satır" olamaz | 6c: `docs/denetim/<tarih>-ggi-sunucu-dogrulama.md` (içerik: koşu çıktısı, `.env` sayıları, `<-loopback>` gVisor, teslim notu 3 sunucu kısmı); kabul ölçütü; sayfa 1 tablosu 6c satırı; "Sürüm 7'de değişen" |
+| Bulgu 2 — 6b çıktısı ve security kararı teslim kaydına yazılamaz | 6b: `docs/denetim/<tarih>-ggi-tarayici-denetimi.md` (beş kalem + vekil sayımı) ve `docs/denetim/<tarih>-ggi-security-6b.md`; teslim kapısı 2. tur ikisine atıf verir; kabul ölçütü; sayfa 1 tablosu 6b satırı; teslim notu 4 satırı ve bulgu 2 satırı (yukarıda) |
+| Öneri — `.env` gerekçe cümlesi | § Bugün › Sandbox imaj adı ve `.env` |
+| Öneri — `grep -c`'ye `SANDBOX_BROWSER_IMAGE` | 6c ilk madde |
+| Öneri — ADR-102 madde 5 "devam" | Sayfa 1 K5 (karar TL'nin) |
+
+Security görüşü (`2026-12-14-ggi-security-loopback-kanit.md`) → madde:
+
+| Görüş | Madde |
+|---|---|
+| A zorunlu (snapshot, `Page URL` = hedef, `LEAK` iki metinde) | § Tasarım › Tarayıcı denetimi kuralı (harfiyen), 4f |
+| D destekleyici (iki kopya, `reason=method` artışı ≥ deneme) | § Tasarım › Vekil sayımı, `egress_denials.py`, 4f |
+| B, C, E kanıt değil; yeniden koşu geçmez | § Tasarım › Yasaklar; 6b / 6c "ilk tam koşu esastır" |
+| Kesintinin nedeni ayrıca incelenmeli | 4d, K6 |
+| `method` reddinde hedefin loglanması ayrı iş, veto | § Sonraya |
 
 ### Sonraya (plan dışı)
 
@@ -429,6 +633,13 @@ Aşama 1 teslim kaydı (`2026-12-14-ggi-teslim.md`, sürüm 5 @ 840af37d, ŞARTL
 - §8 hücrelerinden sürüm numarasının kaldırılması: denetmenin ayrı TL sorusu.
 - S2 öneriyle kabul edilirse: tarayıcı planı (Playwright MCP 0.0.87, imajdan npm'nin kaldırılması, tarayıcı
   satırlarının silinmesi), 2026-12-24'ten sonra.
+- Vekilin `method` reddinde hedefin loglanması (`egress_proxy.py:68` bugün `host` yazmıyor): D'yi hedef bazında kanıta
+  çevirir. Loglama ve vekil davranışı değişikliği, security vetolu ayrı iş, (C) türü TL sorusu.
+- Harness'ta modele giden `New console entries: mcp/console-….log#…` satırı: model erişemediği dosyaya bağlantı görüyor
+  (bağlantı gürültüsü; `browser_tools.py` `_SNAPSHOT_FILE` emsali). agent-engineer için ayrı soru.
+- 4d H1'i doğrularsa: reddedilen gezinmeden sonraki gezinmenin kesilmesi modelin yolunda da olabilir (güvenlik değil,
+  kullanılabilirlik; kapalı kalır). agent-engineer için ayrı soru.
+- `schema_drift`'in birim testi (4c kuralı; bugün yok): K7 yalnızca yeni `http://` kuralını kapsar.
 
 ### Sürüm geçmişi
 
@@ -448,4 +659,10 @@ Aşama 1 teslim kaydı (`2026-12-14-ggi-teslim.md`, sürüm 5 @ 840af37d, ŞARTL
 - Sürüm 6 (2026-12-14): (C) teslim kapısı bulgu 1–2. 6b ikiye bölündü: yerel tarayıcı denetimi `:2` ile teslimden
   önce (security şart 1–2), yeni 6c sunucu doğrulaması birleştirmeden sonra (`.env` `SANDBOX_IMAGE` denetimi dahil).
   Kabul ölçütü buna göre; Risk tarihi 12-30; 7a yalnızca `pkg:deb/debian/` satırları. TL: "Önce birleştir, sonra
-  sunucu (Önerilen)" / "Evet, yerelde koş (Önerilen)".
+  sunucu (Önerilen)" / "Evet, yerelde koş (Önerilen)". Sürüm 6 @ 138d25bb tasarımda ŞARTLI UYGUN
+  (`2026-12-14-ggi-tasarim-6.md`: kayıt yeri). Yerel 6b koşusu SAPMA (TL: "Derle + seçenekleri araştır (Önerilen)").
+- Sürüm 7 (2026-12-14): (C) tasarım 6. tur bulgu 1–2 (6b çıktısı, security kararı ve 6c sonucu ayrı kayıtlara) ve
+  iki öneri (`.env` gerekçesi, `SANDBOX_BROWSER_IMAGE`); 6b SAPMA'sının ölçümü (şema: eski imaj; `http://`
+  denemeleri: denetim navigate metnine bakıyordu, kanıt `browser_snapshot`'ta); yeni adımlar 4d (kesinti ölçümü),
+  4e (betik teste açılır, davranışsız), 4f (security kural metni harfiyen, sıra, vekil sayımı, birim testi; veto
+  security); kabul ölçütü; Sonraya'ya dört madde. K5 (ADR-102 madde 5), K6, K7.
