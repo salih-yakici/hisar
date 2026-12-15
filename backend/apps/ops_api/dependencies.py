@@ -83,8 +83,10 @@ from modules.studio.contract import CentralWaitPhrasesAdmin
 from modules.studio.services.template_catalog import TemplateCatalogService
 from modules.studio.services.wait_phrases import CentralWaitPhrasesService
 from modules.voice.adapters.pg_central_lexicon import PgCentralLexiconStore
-from modules.voice.contract import CentralLexiconAdmin
+from modules.voice.adapters.pg_phone import PgPhoneNumberStore
+from modules.voice.contract import CentralLexiconAdmin, PhoneNumbers
 from modules.voice.services.central_lexicon_service import CentralLexiconService
+from modules.voice.services.phone_numbers import PhoneNumberService
 
 # Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096): ops-api ve CLI'ı (tests/test_workflow_wiring.py)
 WORKFLOW_CLASSES = {**CONNECTIONS_WORKFLOWS, **CONVERSATIONS_WORKFLOWS, **EVALUATION_WORKFLOWS, **HARNESS_WORKFLOWS,
@@ -196,6 +198,11 @@ def build_package_publisher(ops_engine: AsyncEngine) -> PackagePublisher:
     async def tenant_ids(slugs: tuple[str, ...]) -> dict[str, UUID]:
         return {r["slug"]: r["tenant_id"] for r in await directory.list() if r["slug"] in slugs}
     return PackagePublisher(PgCatalogWriter(ops_engine), SealedBox(key), tenant_ids)
+
+
+def build_phone_numbers(ops_engine: AsyncEngine) -> PhoneNumbers:
+    """Telefon numarası eşlemesi (TEL, ADR-106): `hisar_ops` okur; yazma göç 0119'un fonksiyonlarıyla tek işlemde."""
+    return PhoneNumberService(PgPhoneNumberStore(ops_engine))
 
 
 def build_mcp(http: httpx.AsyncClient, app_engine: AsyncEngine) -> McpService:

@@ -17,6 +17,11 @@ Kuyruk boşaltma (ADR-096; make jobs-drain / jobs-resume, yeni imajdan tek sefer
   python -m apps.ops_api.cli eval-setup <kurum> <şablon> [--new-key | --remove]
   python -m apps.ops_api.cli eval-mode <şablon>   # anahtar stdin'den; çıktı yayındaki sürümün arama kipi (AKK)
 
+Telefon numarası eşlemesi (TEL, ADR-106; `hisar_ops`, işlemi yapan operatör kimliği):
+  python -m apps.ops_api.cli voice-phone assign <numara> <kurum-id> <asistan-id>
+  python -m apps.ops_api.cli voice-phone list [--tenant <kurum-id>]
+  python -m apps.ops_api.cli voice-phone disable <numara>
+
 Giriş noktası: komut satırı, yönlendirme ve çıktı burada; komutların servis kurulumu `apps/ops_api/wiring/`
 (sonuç döner, yazdırmaz), servis sağlayıcıları `apps/ops_api/dependencies.py` (ANAYASA §4).
 """
@@ -34,8 +39,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from apps.ops_api.commands.jobs import run_jobs_command
 from apps.ops_api.commands.realms import REALM_COMMANDS, run_realm_command
+from apps.ops_api.commands.voice_phone import VOICE_PHONE_COMMAND, add_voice_phone_args, voice_phone
 from apps.ops_api.config import OpsSettings, get_operator_settings, get_ops_settings
-from apps.ops_api.dependencies import build_provisioning
+from apps.ops_api.dependencies import build_phone_numbers, build_provisioning
 from apps.ops_api.wiring import templates
 from apps.ops_api.wiring.eval_setup import eval_mode_service, eval_setup_service
 from apps.ops_api.wiring.tenants import cleanup_guardrails, gateway_admin, review_mcp, sync_models, sync_team_limits
@@ -143,6 +149,24 @@ async def _package_publish(args: argparse.Namespace) -> int:
     return 0
 
 
+async def _voice_phone(args: argparse.Namespace) -> int:
+    """Telefon numarası eşlemesi (TEL, ADR-106): `hisar_ops` ile; işlemi yapan operatör kimliği (argüman değil)."""
+    url = get_ops_settings().ops_database_url
+    if not url:
+        print("HATA: OPS_DATABASE_URL gerekli (infra/.env)", file=sys.stderr)
+        return 2
+    engine = make_engine(url)
+    try:
+        for line in await voice_phone(args, build_phone_numbers(engine), operator_identity()):
+            print(line)
+    except AppError as exc:
+        print(f"HATA [{exc.code}]: {exc.message}", file=sys.stderr)
+        return 1
+    finally:
+        await engine.dispose()
+    return 0
+
+
 # --- kurum asistanını şablon olarak dışa aktarma (SD eki, TL 2026-10-25): kurumun izniyle, gerekçe zorunlu ----------
 # Asistan verilmezse kurumun asistanları listelenir; bağlama `wiring/templates.py`.
 async def assistant_export(tenant_slug: str, assistant_slug: str | None, reason: str, version: int | None,
@@ -179,6 +203,8 @@ async def _run(args: argparse.Namespace) -> int:
         return await _package_publish(args)
     if args.command == "jobs":
         return await run_jobs_command(args)
+    if args.command == VOICE_PHONE_COMMAND:
+        return await _voice_phone(args)
     s = get_ops_settings()
     if not (s.ops_database_url and s.litellm_master_key):
         print("HATA: OPS_DATABASE_URL, LITELLM_MASTER_KEY gerekli (infra/.env)", file=sys.stderr)
@@ -305,6 +331,7 @@ def main() -> int:
     exp.add_argument("--out", default="../catalog/gelen", help="çıktı dizini (gitignore'da)")
     sub.add_parser("package-publish", help="ajan paketini yayımla (MP): catalog/marketplace/<paket>").add_argument(
         "package")
+    add_voice_phone_args(sub.add_parser(VOICE_PHONE_COMMAND, help="telefon numarası → kurum ve asistan (TEL)"))
     jobs = sub.add_parser("jobs", help="kuyruk boşaltma (ADR-096): drain, resume-schedules")
     jobs_cmd = jobs.add_subparsers(dest="jobs_command", required=True)
     drain = jobs_cmd.add_parser("drain", help="zamanlamaları duraklat, kuyruk boşalana kadar bekle")
