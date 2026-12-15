@@ -1,5 +1,6 @@
-"""Kapı kaydı denetimi (.github/scripts/tl_approval.py, ANAYASA §10, TB5.5, ADR-093): onay satırı biçimi, yazım
-muafiyeti ve denetmen kaydı (kayıt, karar, plan SHA'sı; gerçek git deposu tmp_path'te)."""
+"""Kapı kaydı denetimi (.github/scripts/tl_approval.py, ANAYASA §10, TB5.5, ADR-093, ADR-105 madde 7): onay satırı
+biçimi, yazım muafiyeti, denetmen kaydı (kayıt, karar, plan SHA'sı; tek kayıt dosyası: yalnızca sona ekleme, bölüm
+okuma, yürürlük) ve `--pending` kipi; gerçek git deposu tmp_path'te."""
 import importlib.util
 import itertools
 import subprocess
@@ -188,3 +189,187 @@ def test_only_the_first_sha_of_the_plan_version_line_counts(repo):
     assert tl_approval.problem(message, ["backend/a.py"], sha) is None
     message, sha = code_commit(path, plan, rec, ref_sha=base)                      # satırda geçiyor ama ilk değil
     assert "ilk SHA değil" in tl_approval.problem(message, ["backend/a.py"], sha)
+
+
+# --- Tek kayıt dosyası (ADR-105 madde 7): yalnızca sona ekleme, son tasarım bölümü, yürürlük --------------------------
+ADR = "docs/adr/README.md"
+IN_FORCE_ADR = "# ADR\n\n## ADR-104 — önceki\n\n---\n\n## ADR-105 — Tek akış\n"
+
+
+def section(n: int, title: str, plan_sha: str, decision: str = "UYGUN") -> str:
+    return f"## {n}. {title} — 2026-12-14\n\nPLAN SÜRÜMÜ: `{plan_sha}` — `{PLAN}` (sürüm 1)\nKARAR: {decision}\n\nÖZET: …\n\n"
+
+
+def add_record(path, rec: str, text: str, extra: dict[str, str] | None = None) -> str:
+    return commit(path, {rec: text, **(extra or {})}, f"kayıt\n\n{APPROVAL_LINE}")
+
+
+def check(path, rec: str, plan_sha: str) -> str | None:
+    message = code_message(f"{rec} @ {plan_sha}")
+    sha = commit(path, {"backend/a.py": f"v = {next(_records)}\n"}, message)
+    return tl_approval.problem(message, ["backend/a.py"], sha)
+
+
+def test_sectioned_record_appended_is_accepted(repo):
+    """Yeşil: kayda yeni bölüm sona eklenir; karar son tasarım bölümünden (ADR-105 yürürlükteyken de)."""
+    path, _, plan = repo
+    rec = "docs/denetim/2026-12-14-a.md"
+    first = "# A\n\n" + section(1, "Tasarım kapısı", plan)
+    add_record(path, rec, first, {ADR: IN_FORCE_ADR})
+    assert check(path, rec, plan) is None
+    add_record(path, rec, first + section(2, "Teslim kapısı", plan, "ŞARTLI UYGUN") + section(3, "TL kararı", plan, "—"))
+    assert check(path, rec, plan) is None
+
+
+def test_record_falls_when_earlier_section_changed(repo):
+    """Kırmızı: önceki bölüm sonradan değişti (sona ekleme değil)."""
+    path, _, plan = repo
+    rec = "docs/denetim/2026-12-14-b.md"
+    first = "# B\n\n" + section(1, "Tasarım kapısı", plan, "UYGUN DEĞİL")
+    add_record(path, rec, first)
+    add_record(path, rec, first.replace("UYGUN DEĞİL", "UYGUN") + section(2, "TL kararı", plan, "—"))
+    assert "değişmiş; karar düştü" in check(path, rec, plan)
+
+
+def test_last_design_section_with_other_sha_falls(repo):
+    """Kırmızı: son tasarım bölümü başka plan sürümüne ait; atıftaki SHA ilk bölümde UYGUN olsa da geçmez."""
+    path, _, plan = repo
+    plan2 = commit(path, {PLAN: "plan sürüm 2\n"}, f"X plan sürüm 2\n\n{APPROVAL_LINE}")
+    rec = "docs/denetim/2026-12-14-c.md"
+    add_record(path, rec, "# C\n\n" + section(1, "Tasarım kapısı", plan) + section(2, "Tasarım kapısı", plan2))
+    assert "ilk SHA değil" in check(path, rec, plan)
+    assert check(path, rec, plan2) is None
+
+
+def test_last_design_section_not_uygun_drops_decision(repo):
+    """Kırmızı: denetmen kararı düşürdü (aynı PLAN SÜRÜMÜ ile yeni tasarım bölümü, UYGUN DEĞİL)."""
+    path, _, plan = repo
+    rec = "docs/denetim/2026-12-14-d.md"
+    first = "# D\n\n" + section(1, "Tasarım kapısı", plan)
+    add_record(path, rec, first)
+    assert check(path, rec, plan) is None
+    add_record(path, rec, first + section(2, "Tasarım kapısı", plan, "UYGUN DEĞİL"))
+    assert "KARAR" in check(path, rec, plan)
+
+
+def test_uygun_only_in_delivery_section_is_not_a_design_decision(repo):
+    """Kırmızı: `KARAR: UYGUN` yalnızca teslim bölümünde; tasarım bölümü yok ya da UYGUN değil."""
+    path, _, plan = repo
+    rec = "docs/denetim/2026-12-14-e.md"
+    add_record(path, rec, "# E\n\n" + section(1, "Teslim kapısı", plan))
+    assert "Tasarım kapısı` bölümü yok" in check(path, rec, plan)
+    rec2 = "docs/denetim/2026-12-14-e2.md"
+    add_record(path, rec2, "# E2\n\n" + section(1, "Tasarım kapısı", plan, "ŞARTLI UYGUN")
+               + section(2, "Teslim kapısı", plan))
+    assert "KARAR" in check(path, rec2, plan)
+
+
+def test_design_section_head_must_be_its_first_two_lines(repo):
+    """Kırmızı: tasarım bölümünün ilk iki satırı PLAN SÜRÜMÜ ve KARAR değil (KARAR bölümün içinde aşağıda)."""
+    path, _, plan = repo
+    rec = "docs/denetim/2026-12-14-f.md"
+    text = f"## 1. Tasarım kapısı — 2026-12-14\n\nÖZET: …\nPLAN SÜRÜMÜ: `{plan}` — `{PLAN}`\nKARAR: UYGUN\n"
+    add_record(path, rec, text)
+    assert "KARAR" in check(path, rec, plan)
+
+
+def test_sectionless_record_after_adr105_falls(repo):
+    """Kırmızı: kaydı ekleyen commit'te ADR-105 başlığı var ve kayıt bölümsüz. Ağaçta ADR-105 başlığı olmalı."""
+    path, _, plan = repo
+    rec = "docs/denetim/2026-12-14-g.md"
+    add_record(path, rec, record(plan), {ADR: IN_FORCE_ADR})
+    assert "bölümlü olmalı" in check(path, rec, plan)
+
+
+def test_sectionless_old_record_is_accepted(repo):
+    """Yeşil: ADR-105'ten önce eklenmiş bölümsüz kayıt tek tasarım bölümüdür; ADR-105 sonra gelse de geçer.
+    Yürürlük ölçütü başlık: ADR-104 ya da gövdede geçen `ADR-105` adı yürürlük sayılmaz."""
+    path, _, plan = repo
+    rec = "docs/denetim/2026-12-14-h.md"
+    add_record(path, rec, record(plan), {ADR: "# ADR\n\n## ADR-104 — önceki\n\nADR-105 ile değişti.\n"})
+    assert check(path, rec, plan) is None
+    commit(path, {ADR: IN_FORCE_ADR}, f"ADR-105 yürürlük\n\n{APPROVAL_LINE}")
+    assert check(path, rec, plan) is None
+
+
+def test_sectionless_record_append_without_section_drops_decision(repo):
+    """Kırmızı: bölümsüz eski kayda başlıksız satır eklendi; karar ne yöne değişirse değişsin düşer (yalnızca
+    `## <n>.` başlıklı bölüm eklenebilir)."""
+    path, _, plan = repo
+    old_adr = {ADR: "# ADR\n\n## ADR-104 — önceki\n"}
+    rec = "docs/denetim/2026-12-14-i.md"
+    add_record(path, rec, record(plan, "ŞARTLI UYGUN"), old_adr)
+    add_record(path, rec, record(plan, "ŞARTLI UYGUN") + "\nKARAR: UYGUN\n")
+    assert "karar düştü" in check(path, rec, plan)
+    rec2 = "docs/denetim/2026-12-14-j.md"
+    add_record(path, rec2, record(plan))
+    assert check(path, rec2, plan) is None
+    add_record(path, rec2, record(plan) + "\nKARAR: UYGUN DEĞİL\n")
+    assert "karar düştü" in check(path, rec2, plan)
+
+
+# --- `--pending` kipi (ADR-105 madde 8): atılacak commit, atası HEAD --------------------------------------------------
+def pending(path, message: str, paths: list[str], start: str, *, include: bool = False) -> int:
+    (path / ".git" / "MSG").write_text(message)
+    return tl_approval.pending_main(str(path / ".git" / "MSG"), paths, start=start, include=include)
+
+
+def test_pending_paths_cover_untracked_and_included_index(repo, capsys):
+    """Kırmızı: yollar altındaki izlenmeyen dosya ve `-i` ile index'teki yol da commit'e girer; kayıt ister."""
+    path, base, _ = repo
+    no_record = f"X: kod\n\n{APPROVAL_LINE}\n"
+    (path / "backend").mkdir(exist_ok=True)
+    (path / "backend" / "yeni.py").write_text("y = 1\n")                          # izlenmeyen
+    assert pending(path, no_record, ["backend"], base) == 1
+    assert "Denetim:" in capsys.readouterr().out
+    assert pending(path, no_record, [":(top)backend/yeni.py"], base) == 1        # hook'un -a biçimi
+    git("add", "backend/yeni.py")
+    (path / "docs" / "planlar").mkdir(parents=True, exist_ok=True)
+    (path / "docs" / "planlar" / "Y.md").write_text("plan\n")
+    assert pending(path, no_record, ["docs/planlar/Y.md"], base) == 0            # yalnızca yol (--only)
+    assert pending(path, no_record, ["docs/planlar/Y.md"], base, include=True) == 1
+    assert "Denetim:" in capsys.readouterr().out
+
+
+def test_pending_checks_message_and_record(repo, capsys):
+    path, base, plan = repo
+    rec = "docs/denetim/2026-12-14-p.md"
+    add_record(path, rec, "# P\n\n" + section(1, "Tasarım kapısı", plan))
+    (path / "backend").mkdir(exist_ok=True)
+    (path / "backend" / "a.py").write_text("p = 1\n")
+    git("add", "backend/a.py")
+    good = code_message(f"{rec} @ {plan}")
+    assert pending(path, good, ["backend/a.py"], base) == 0                    # yeşil: yollar verildi
+    assert pending(path, good, [], base) == 0                                  # yeşil: index (git diff --cached)
+    assert pending(path, "X: kod\n", ["backend/a.py"], base) == 1              # kırmızı: TL onayı yok
+    assert "TL onayı" in capsys.readouterr().out
+    no_record = f"X: kod\n\n{APPROVAL_LINE}\n"
+    assert pending(path, no_record, ["backend/a.py"], base) == 1               # kırmızı: Denetim satırı yok
+    assert "Denetim:" in capsys.readouterr().out
+    assert pending(path, no_record, ["docs/ANAYASA.md"], base) == 0            # yönetişim belgesi: kayıt istemez
+
+
+def test_pending_sees_plan_and_record_changes_of_the_commit(repo, capsys):
+    """Kırmızı: atılacak commit planı ya da kaydın önceki bölümünü değiştiriyor; yeşil: kayda sona ekliyor, yeni kayıt."""
+    path, base, plan = repo
+    rec = "docs/denetim/2026-12-14-q.md"
+    first = "# Q\n\n" + section(1, "Tasarım kapısı", plan)
+    add_record(path, rec, first)
+    good = code_message(f"{rec} @ {plan}")
+    (path / "backend").mkdir(exist_ok=True)
+    (path / "backend" / "a.py").write_text("q = 1\n")
+    git("add", "backend/a.py")
+    (path / PLAN).write_text("plan, değişti\n")
+    assert pending(path, good, ["backend/a.py", PLAN], base) == 1
+    assert "karar düştü" in capsys.readouterr().out
+    assert pending(path, good, ["backend/a.py"], base) == 0                    # plan commit'e girmiyor
+    git("checkout", "-q", "--", PLAN)
+    (path / rec).write_text(first.replace("UYGUN", "UYGUN DEĞİL"))
+    assert pending(path, good, ["backend/a.py", rec], base) == 1
+    assert "değişmiş; karar düştü" in capsys.readouterr().out
+    (path / rec).write_text(first + section(2, "TL kararı", plan, "—"))
+    assert pending(path, good, ["backend/a.py", rec], base) == 0
+    new = "docs/denetim/2026-12-14-q2.md"
+    (path / new).write_text("# Q2\n\n" + section(1, "Tasarım kapısı", plan))
+    git("add", new)
+    assert pending(path, code_message(f"{new} @ {plan}"), ["backend/a.py", new], base) == 0

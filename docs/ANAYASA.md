@@ -82,7 +82,7 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 
 | Modül | Sorumluluk | Sahip olduğu tablolar | Bağımsız çalışır |
 |---|---|---|---|
-| **platform** | Kiracı, kullanıcı, kimlik, SSO, anahtar, kısıt, faturalama ve kullanım ölçümü, denetim kaydı, idempotency, onay (dört göz, genel onay sözleşmesi; HS) | `tenants` `users` `tenant_members` `tenant_directory` `tenant_sso` `tenant_billing` `limits` `tenant_guardrails` (okunmuyor; KS sonrası silinir) `audit_log` `idempotency_keys` `change_requests` `tenant_approval_rules` | çekirdek; diğerleri buna bağlı |
+| **platform** | Kiracı, kullanıcı, kimlik, SSO, anahtar, kısıt, faturalama ve kullanım ölçümü, denetim kaydı, idempotency, onay (dört göz, genel onay sözleşmesi; HS) | `tenants` `users` `tenant_members` `tenant_directory` `tenant_sso` `tenant_billing` `limits` `tenant_guardrails` (okunmuyor; kaldırma §15.37) `audit_log` `idempotency_keys` `change_requests` `tenant_approval_rules` | çekirdek; diğerleri buna bağlı |
 | **inference** (Model Hub) | Model kataloğu (rol → model), kuruma model erişimi, fiyat, ayrılmış uçlar, dış (frontier) model politikası; veri düzlemi LiteLLM | `model_prices` `model_reconcile_log` | evet — OpenAI uyumlu API (LiteLLM) |
 | **knowledge** (bilgi) | Koleksiyon, doküman, alma hattı (ayrıştır → normalize → parçala → göm → indeksle), arama, ileride kaynak senkronu | `collections` `documents` `chunks` | **Evet** — kendi API'si ve anahtarıyla "RAG as a Service" |
 | **studio** (asistan stüdyosu) | Asistan tanımı, sürüm, yayın kuralı (eşik karşılaştırması dahil), kurum skill'i, gömme ayarı, kurum talimatı, genel asistan ayarı, şablon kataloğu (ADR-080), bekleme ifadeleri | `assistants` `assistant_versions` `assistant_collections` `assistant_avatars` `assistant_embeds` `tenant_publish_rules` `tenant_skills` `tenant_skill_versions` `tenant_agent_settings` `tenant_general_assistant` `catalog_templates` `catalog_template_versions` `catalog_template_audience` `catalog_template_events` `wait_phrases` `tenant_wait_phrases` | portal içinde |
@@ -91,7 +91,7 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 | **connections** (bağlantılar) | MCP ve REST API bağlantıları, araç kataloğu, kurum araç kuralları, operatör onay kuyruğu | `mcp_connections` `mcp_tools` `mcp_review_queue` `api_connections` `api_operations` `tool_rules` `mcp_oauth_clients` `mcp_user_links` | evet |
 | **sandbox** | Yalıtılmış kod çalıştırma, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains`, `tenant_sandbox_internet` | evet |
 | **conversations** (sohbet) | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri | `conversations` `conversation_messages` `conversation_summaries` `conversation_attachments` `message_feedback` `assistant_questions` `question_topics` `question_insights` | portal içinde |
-| **voice** (ses; SES, ADR-088) | Hizmet olarak STT / TTS (OpenAI uyumlu ses uçları), ses kataloğu, Türkçe metin düzeltme, sözlük, kurum sesi ve klon rızası, filigran, sentez denetimi, toplu transkripsiyon, ses kanalı ve santral eşlemesi; modele özgü farklar `SpeechEngine` bağdaştırıcısında (`models.toml` `family`) | `voice_lexicon_entries` (S3), `voice_central_lexicon`, `voice_central_lexicon_events` (merkezi sözlük, kiracısız), `voice_profiles`, `voice_consents` (S4a), `voice_syntheses` (S4b), `voice_batches`, `voice_batch_items` (S5), `voice_design_candidates` (ses tasarlama), `voice_calls` (S6), `voice_call_turns` (S6b), `voice_call_outcomes` (görüşme sonucu, ADR-100); sonraki tablolar aşamasında eklenir (S7, docs/planlar/SES.md) | **Evet** — kendi API'si, kurum anahtarıyla "Speech as a Service" |
+| **voice** (ses; SES, ADR-088) | Hizmet olarak STT / TTS (OpenAI uyumlu ses uçları), ses kataloğu, Türkçe metin düzeltme, sözlük, kurum sesi ve klon rızası, filigran, sentez denetimi, toplu transkripsiyon, ses kanalı ve santral eşlemesi; modele özgü farklar `Transcriber` / `Synthesizer` bağdaştırıcılarında (`models.toml` `family`) | `voice_lexicon_entries` (S3), `voice_central_lexicon`, `voice_central_lexicon_events` (merkezi sözlük, kiracısız), `voice_profiles`, `voice_consents` (S4a), `voice_syntheses` (S4b), `voice_batches`, `voice_batch_items` (S5), `voice_design_candidates` (ses tasarlama), `voice_calls` (S6), `voice_call_turns` (S6b), `voice_call_outcomes` (görüşme sonucu, ADR-100); sonraki tablolar aşamasında eklenir (S7, docs/planlar/SES.md) | **Evet** — kendi API'si, kurum anahtarıyla "Speech as a Service" |
 | **marketplace** (ajan pazaryeri; MP, ADR-062) | Yayıncı, mühürlü ajan paketi ve sürümleri, görünürlük, kurumun kurulumu ve yapılandırma değerleri; bu aşamada kapalı altyapı (`marketplace_enabled`) | `publishers` `agent_packages` `package_versions` `package_audience` `installations` | evet — paket katalogu ve kurulum sözleşmesi (içerik yalnızca harness'te açılır) |
 | **guard** (Koruma Servisi; KS, ADR-104) | Koruma Servisi: KVKK ve anlamsal koruma profilleri, kurum tabanı, kural motoru, yargıç portu, geçit koruma ucu, dış koruma API'si, etkinlik sayacı | `guard_profiles` `guard_floors` `guard_activity` `guard_model_changes` | **Evet** — kendi API'si ve kurum anahtarıyla "Guard as a Service" |
 
@@ -168,10 +168,9 @@ backend/
   modules/<modül>/
     contract.py                 dışa açık TEK yüzey: Protocol'ler, veri tipleri, olaylar (B2); büyürse
                                 `contract/` paketi (alt dosyalar aynı kurala tabi, dışarıdan yalnızca paket; M4)
-    ports.py                    büyürse `ports/` paketi (M6)
     domain/                     saf modeller ve kurallar (IO yok)
     services/                   kullanım senaryoları (port'lara bağımlı)
-    ports.py                    altyapı ve diğer modüllerin Protocol'leri
+    ports.py                    altyapı ve diğer modüllerin Protocol'leri; büyürse `ports/` paketi (M6)
     adapters/                   port uygulamaları (Postgres, pgvector, LiteLLM, Redis, RustFS, HTTP istemcileri);
                                 modülün kendi tablolarının depoları `pg_*.py`, modül başına Unit of Work (ADR-097)
     api/                        HTTP uçları (ince) + şemalar
@@ -338,7 +337,7 @@ Bu koşulları sağlamayan taşıma §1.1 madde 5'tir. Ruff'ta izin listesi gird
 | Backend | Domain ve services açık listesi, `apps/` alt katman tablosu, süreç listesinin `apps/*/main.py`'den türemesi | §4 | `tests/test_architecture.py`, `tests/test_modules.py` (`tests/arch_rules.py`) |
 | Ön yüz | Katman (`components/shared` → `features` / `routes` yasak), ince rota, ham `fetch` yalnızca `api-client`, tek tuş kısayolu yok, satır içi `queryKey` yok, izin denetimi `can()` ile, elle API tipi yok, gerekçesiz `exhaustive-deps` bastırması yok, `cn` tek yoldan; ürün kodunda `!` yok (`no-non-null-assertion`) ve güvensiz tip dönüşümü yok (`no-unsafe-type-assertion`, tip bilgili; test dosyaları ve `components/ui` hariç; taban yok, dış sınırda tavanlı izin listesi — ADR-094 ek 9, ek 10) | §4.1, §4.2.10 | `frontend/src/architecture.test.ts`, eslint (`frontend/eslint.config.js`; yapılandırma `src/code-standard.test.ts`'te `calculateConfigForFile` ile ölçülür) |
 | Ön yüz | Tasarım değişmezleri, renk ve palet, uyarı ve diyalog tek bileşende, biçim ve depolama tek yardımcıda, zamanlayıcı sayısı adlı, değer kümesi tipli, kısıt mesajında sayı gömülmez (`t("…")` / zod mesajında "en fazla / en çok / en az <sayı>" yasak, yer tutucu `{{max}}`; `schemas.ts`'te `.max(<sayı>)` taban listeli — S11 otomatik kısmı, ADR-094 ek 2), dosya adı = bileşen, `features/<x>/` kök adları (S13), kullanılmayan dışa aktarım yok, kopya blok (içe aktarma bildirimleri sayılmaz, ADR-094 ek 9), veri girişi formu react-hook-form ile, saat dilimi ayardan, sıralanan tablo TanStack Table ile, üretilen değer kümesi tüketimi `enumMap` / `xValues` ile — yeni değer yalnızca `enumMap` satırını kırar (S1–S18) | §4.1, §4.2, docs/design-dna | `frontend/src/code-standard.test.ts`, `frontend/src/enum-maps.test.ts` (S18) |
-| Her iki taraf | Rol adıyla karar yok: aktörün rolüyle karar yasak; hedef kaydın rol değeriyle karşılaştırma ön yüzde yalnızca `features/users/roles.ts`'te (rol etiket haritası `lib/roles.ts`'te, `enumMap(roleValues)`), arka uçta `Role` enum'uyla veri olarak (§7.18) | §7.18 | `backend/tests/test_permissions.py` (`ROLE_DATA` / `ROLE_AUTH` arka uç; ön yüz rol adı değişmezi karşılaştırması DZ2 adım 6 / 7 ile kurulur) |
+| Her iki taraf | Rol adıyla karar yok: aktörün rolüyle karar yasak; hedef kaydın rol değeriyle karşılaştırma ön yüzde yalnızca `features/users/roles.ts`'te (rol etiket haritası `lib/roles.ts`'te, `enumMap(roleValues)`), arka uçta `Role` enum'uyla veri olarak (§7.18) | §7.18 | `backend/tests/test_permissions.py` (`ROLE_DATA` / `ROLE_AUTH` arka uç; ön yüz rol adı değişmezi karşılaştırması `frontend/src/architecture.test.ts` `ROLE_ALLOWLIST`) |
 | Ön yüz | Kısıt kaynaklı sayının `useTenantLimits()`'ten gelmesi (S11 anlamsal kısmı) | §7.10 | inceleme kapısı (reviewer, denetmen teslim kapısı; docs/10 kontrol listesi) |
 
 ### §4.3 Sistem logları
@@ -350,7 +349,7 @@ istisna mesajının gizlenmesi. Standart (`tests/test_logging.py` denetler; kaps
    biçimlendirme (`%s`, f-string) yok.
 2. **Bağlam alanları otomatik:** `service`, `logger`, bilindiğinde `request_id`, `tenant_id`, `job_id`. **Logger adı
    `hisar.<alan>` biçimindedir** (ör. `hisar.agent`, `hisar.jobs`); `getLogger(__name__)` kullanılmaz. AST testi
-   denetler; kural ve testi DZ4 adım 10 ile yürürlüğe girer (ADR-097).
+   denetler (`tests/test_logging.py`, ADR-097).
 3. **Seviye:** `error` insan müdahalesi ister (alarm buna bağlı); `warning` bozuldu ama toparlandı; `info` durum
    değişikliği; `debug` üretimde kapalı.
 4. **Hata bir kez, sınırda loglanır:** dış sistemi konuşan adaptör kategori (`error_code`), süre ve hedefle; üst
@@ -361,7 +360,7 @@ istisna mesajının gizlenmesi. Standart (`tests/test_logging.py` denetler; kaps
    `chunk`, `snippet`, `instructions`).
 7. **Uzun işler** başlangıç ve bitişte birer `info` satırı yazar (kimlik, süre, `outcome`).
 8. **Denetim kaydı (`audit_log`) iş kanıtıdır, sistem logu işletim içindir;** biri ötekinin yerine kullanılmaz.
-9. **`print` yalnızca CLI'da** (`modules/inference/adapters/gpu_compose.py`, `apps/ops_api/cli.py`, `scripts/limits.py`, `evals/**/run_*.py`).
+9. **`print` yalnızca CLI'da** (liste `tests/test_logging.py` `CLI_FILES`).
 
 Gözlem: "Hisar — Loglar" panosu (olaya göre hata/uyarı paneli dahil) ve `ErrorLogBurst` alarmı.
 
@@ -459,7 +458,7 @@ ve Agent Protocol biçimindedir (Ç6).
 ## §7 Değişmez kurallar (veri, güvenlik, model)
 
 1. **Her sorgu kiracı süzgeçli.** `tenant_id` olmadan SELECT yazılmaz; RLS açık olsa da uygulama süzgeci ayrıca.
-2. **Uygulama tablo sahibi olmayan, RLS'e tabi rolle bağlanır**; her kiracı tablosunda RLS + FORCE (ADR-010).
+2. **Uygulama tablo sahibi olmayan, RLS'e tabi rolle bağlanır**; her kiracı tablosunda RLS + FORCE (ADR-010, ADR-091).
    İstisna yalnızca §2'deki altyapı tablolarıdır. Her süreç kendi **kalıcı** kullanıcısıyla (`hisar_svc_<süreç>`;
    parolası kasada döndürülür, ADR-091 eki SR), yalnızca kullandığı modüllerin tablolarına yetkili (`hisar_m_<modül>`
    rolleri, ADR-091); `hisar_app` girişsiz yetki şablonudur. Kural tetikleyicileri rol adına değil "sahip ve süper kullanıcı dışındaki herkes"e bakar.
@@ -475,7 +474,7 @@ ve Agent Protocol biçimindedir (Ç6).
    hattı gömmesi, soru konuları ve araç kataloğu gömmesi platform maliyetidir; sistem anahtarıyla yapılır, harcama
    platform hesabına yazılır. Başka istisna yoktur (geçiş kaydı §15.16).
 7. **İçerik loglanmaz.** Prompt, araç çıktısı, doküman metni varsayılan olarak log ve metriğe girmez.
-8. **Yazma yetkili araçlar varsayılan kapalı** ve onay gerektirir (ADR-040).
+8. **Yazma yetkili araçlar varsayılan kapalı** ve onay gerektirir (ADR-040, ADR-044).
 9. **Şema değişikliği yalnızca Alembic göçüyle**, geriye uyumlu (ekle → dağıt → kaldır). Tek istisna: DBOS'un
    `dbos` şeması kendi göç aracıyla (§2 altyapı tabloları).
 10. **Kısıtlar yapılandırmadan** (`infra/limits.toml`), kod sabitinden değil; yeni kısıt anahtarında bütün uygulama
@@ -525,8 +524,8 @@ ve Agent Protocol biçimindedir (Ç6).
     **Sahip rolü (TL 2026-11-22, ADR-094):** kod, eylemi yapanın rol adına göre karar vermez; hedef kaydın rol değeri
     veri olarak kullanılabilir. **Ön yüzde** hedef kaydın rol değeri yalnızca `features/users/roles.ts`'te
     karşılaştırılır (izin listesinde tek dosya, gerekçeli); öteki dosyalarda rol adı değişmezine (`"owner"`,
-    `"admin"`, `"member"`) her karşılaştırmayı DZ2 adım 6 / 7 ile kurulan test yakalar (bugünkü
-    `backend/tests/test_permissions.py` regex'i yalnızca `role ===` biçimini yakalıyor). **Arka uçta** hedef kaydın
+    `"admin"`, `"member"`) her karşılaştırmayı
+    `frontend/src/architecture.test.ts` (`ROLE_ALLOWLIST`) yakalar. **Arka uçta** hedef kaydın
     rolü `Role` enum'uyla veri olarak kullanılır (sahip koruması `modules/platform/domain/users.py`, rol sorgusu
     `with_role`); aktörün rolüyle karar yasağını `test_permissions.py` `ROLE_DATA` / `ROLE_AUTH` denetler.
     `users.role` ve `users.permissions` Keycloak'ın izdüşümüdür (giriş, UsersService, `kc-sync-realms` yazar);
@@ -565,27 +564,27 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Model sunumu | vLLM (sunucu), Ollama (yerel); ses (TTS) vLLM-Omni (sunucu, imaj özetle sabit; modelin kendi paketi bağımlılıksız eklenir, `infra/gpu/voxcpm/`) | yürürlükte (vLLM-Omni: ADR-088) | `infra/models.toml` → LiteLLM |
 | | Dış (frontier) modeller | LiteLLM sağlayıcısı | kapalı (mekanizmayla, H18); açma koşulları §7.13, açık kalemler (b, d, f) §16 | §7.13 |
 | | Kişisel veri maskeleme | kendi kodumuz (guard modülü; Türkçe tanıyıcılar TCKN, IBAN …); geçitte LiteLLM Generic Guardrail API ile (KS, ADR-104) | yürürlükte | Presidio: yok — dış model açma kararıyla değerlendirilir (K13/K14) |
-| | Ses (ASR / TTS) | Whisper large-v3-turbo (vLLM) ve VoxCPM2 (vLLM-Omni); roller `stt` / `tts`, LiteLLM ses uçlarından | yürürlükte (ADR-088) | voice `Speech` sözleşmesi, `SpeechEngine` portu (model ailesi bağdaştırıcısı) |
+| | Ses (ASR / TTS) | Whisper large-v3-turbo (vLLM) ve VoxCPM2 (vLLM-Omni); roller `stt` / `tts`, LiteLLM ses uçlarından | yürürlükte (ADR-088) | voice `Speech` sözleşmesi, `Transcriber` / `Synthesizer` portları (model ailesi bağdaştırıcısı) |
 | | Türkçe metin düzeltme (TTS okunuşu) | kendi kodumuz (`modules/voice/domain`) — §6 istisnası: num2words Türkçeyi bitişik yazıyor, olgun Türkçe kütüphane yok (ADR-088 eki) | yürürlükte (SES S2) | `normalize()`; olgun kütüphane çıkarsa test setiyle değiştirilir |
 | | Ses ajanı oturumu | Pipecat 1.14.0 (BSD-2, kütüphane; ayrı `voice-agent` imajı, kendi kilidi — ADR-089 eki) + Silero VAD (MIT, ONNX); tarayıcıda `@pipecat-ai/client-js` 1.15.0 (BSD-2) + kendi WebSocket taşıyıcımız (`@protobuf-ts/runtime` 2.11.1, Apache-2.0; Daily SDK'lı `websocket-transport` kullanılmaz — ADR-089 ek 2) | yürürlükte (SES S6, ADR-089) | LLM adımı harness (Pipecat'in model döngüsü kullanılmaz); STT / TTS voice `Speech` sözleşmesi |
 | | Gürültü bastırma | DPDFNet (Ceva, Apache-2.0; ağırlık sabit + SHA-256) + sherpa-onnx 2.0.0 (Apache-2.0, ONNX, CPU) | yürürlükte (SES S6, ADR-089) | Pipecat ses filtresi (`BaseAudioFilter`) bağdaştırıcısı; varsayılan kapalı |
 | | Konuşmacı doğrulama | 3D-Speaker CAM++ (`3dspeaker_speech_campplus_sv_en_voxceleb_16k`, Apache-2.0; ağırlık sabit + SHA-256) + sherpa-onnx 2.0.0 (`SpeakerEmbeddingExtractor`) | yürürlükte (KV, ADR-089 ek 6) | voice-agent hattında VAD'dan sonra, STT'den önce kapı; ses izi yalnızca oturum belleğinde; varsayılan kapalı |
 | | Ses filigranı | AudioSeal 0.2.0 (Meta, MIT — kod ve ağırlık; 16 bit ileti), ayrı CPU konteyneri `infra/watermark` (torch CPU, scipy, soundfile yalnızca bu imajda; kilit `uv.lock`, ağırlık commit + SHA-256) | yürürlükte (SES S4b, ADR-088 eki) | voice `Watermarker` portu; başka filigran modeli bağdaştırıcıyla |
-| | Kimlik sağlayıcı, yetki kaynağı | Keycloak; kurum başına realm (`t-<kısa ad>`, şablondan), standart belirteç değişimi (RFC 8693) ile kurum belirteci, roller / gruplar / izinler Keycloak'ta (ADR-092) | yürürlükte (SG F2, YT; eski yol kaldırıldı, §15.29) | OIDC (standart), `org_token` doğrulaması, izin kataloğu |
-| | Sır kasası, şifreleme hizmeti | **OpenBao** (Linux Foundation, MPL-2.0; Vault API'si; imaj özetle sabit): KV v2, transit, veritabanı motoru (sabit rol: süreç kullanıcısının parolası döndürülür, ADR-091 eki), AppRole; tek düğüm gömülü depolama; kilit **static seal** ile otomatik (anahtar dosyası sunucuda, sınırı ADR-091) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` portları (`hisar_core`); başka Vault API'li kasa ya da kurumun kasası (CyberArk / Conjur, F4) adaptörle |
+| | Kimlik sağlayıcı, yetki kaynağı | Keycloak; kurum başına realm (`t-<kısa ad>`, şablondan), kurum belirteci oturumun yenileme belirteciyle kurum realm'inden (belirteç değişimi yok), roller / gruplar / izinler Keycloak'ta (ADR-092) | yürürlükte (SG F2, YT; eski yol kaldırıldı, §15.29) | OIDC (standart), `org_token` doğrulaması, izin kataloğu |
+| | Sır kasası, şifreleme hizmeti | **OpenBao** (Linux Foundation, MPL-2.0; Vault API'si; imaj özetle sabit): KV v2, transit, veritabanı motoru (sabit rol: süreç kullanıcısının parolası döndürülür, ADR-091 eki), AppRole; tek düğüm gömülü depolama; kilit **static seal** ile otomatik (anahtar dosyası sunucuda, sınırı ADR-091) | yürürlükte (SG F1, ADR-091) | `Secrets` / `Crypto` portları (`hisar_core`); başka Vault API'li kasa ya da kurumun kasası (CyberArk / Conjur, F4) adaptörle |
 | | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; şifreleme kasada (transit; geçiş §15.28 kapandı); `LocalCrypto` (yerel AES-GCM) `Crypto` portunun kalıcı test / CI bağdaştırıcısı, gevşek olmayan ortamda kasasız açılış durur (`make_crypto`, `make check-env`; DZ3 A5, ADR-094 ek 5) | `Notifier`, `SecretBox` → `Crypto` |
 | | Asimetrik mühür (pazaryeri paketi) | X25519 + HKDF-SHA256 + AES-GCM (`cryptography`); gizli anahtar yalnızca harness süreçlerinde, kurulum kanaryası aynı sırla HMAC | yürürlükte (MP, ADR-062) | `SealedBox` / `SealedBoxOpener` (`hisar_core/sealedbox.py`) |
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
 | | JWT, YAML | pyjwt, PyYAML | yürürlükte | — |
-| | Kasa istemcisi | hvac (Apache-2.0; Vault / OpenBao HTTP API'si; eşzamanlı, açılışta ve arka plan yenilemesinde iş parçacığında) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` adaptörü |
-| | DNS sorgusu (SSO alan adı kanıtı) | dnspython (ISC, 2.9.0) | yürürlükte (M6, ADR-069) | `TxtResolver` |
+| | Kasa istemcisi | hvac (Apache-2.0; Vault / OpenBao HTTP API'si; eşzamanlı, açılışta ve arka plan yenilemesinde iş parçacığında) | yürürlükte (SG F1, ADR-091) | `Secrets` / `Crypto` adaptörü |
+| | DNS sorgusu (SSO alan adı kanıtı) | dnspython (ISC, 2.9.2) | yürürlükte (M6, ADR-069) | `TxtResolver` |
 | | Metrik dışa aktarımı | prometheus-client | yürürlükte | `hisar_core/metrics.py` |
 | | Çok parçalı form ayrıştırma | python-multipart (FastAPI / Starlette form bağımlılığı) | yürürlükte | `apps/portal_api/api/uploads.py` |
 | | Hesap aracı | `simpleeval` (güvenliğe duyarlı, §15.12) | yürürlükte | gerekirse kısıtlı kendi değerlendiricimiz |
-| **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Dayanıklı iş akışı, iş yürütme, zamanlanmış iş, outbox | **DBOS Transact** (MIT, ≥ 3.x): sistem tabloları `hisar` veritabanında `dbos` şemasında (§2 altyapı tabloları); veritabanı işi DBOS async transaction'ıyla (`AsyncSQLAlchemyDatasource`, kendi engine'imiz, `hisar_app`, kiracı bağlamı oturum kurulumunda); düz adım yalnızca veritabanı dışı idempotent çağrı için. DBOS sürücüsü **psycopg 3**'tür (sistem veritabanı ve serileştirme yeniden denemesi yalnızca psycopg ile çalışır); uygulama sürücüsü de psycopg 3 (H17). Uygulama sürümü uygulama başına sabit ad (`hisar-ingest`, `hisar-portal`, …), iş akışı değişikliği `DBOS.patch_async`. Kuyruktaki satırın çözümlenmesini değiştiren değişiklik (sınıf / örnek adı, kuyruk ya da iş akışı adı) `patch_async` ile yapılamaz; kuyruk boşaltılarak dağıtılır (`update.sh` boşaltma adımı, `infra/host/drain-required`; DZ4 adım 9 ile yürürlüğe girer, ADR-096); biten iş kayıtları `dbos_retention_days` sonra silinir | yürürlükte (H17) | başka dayanıklı iş akışı çatısı (Temporal vb.) — ADR + `workflows/` katmanının yeniden yazılması |
+| **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Dayanıklı iş akışı, iş yürütme, zamanlanmış iş, outbox | **DBOS Transact** (MIT, ≥ 3.x): sistem tabloları `hisar` veritabanında `dbos` şemasında (§2 altyapı tabloları); veritabanı işi DBOS async transaction'ıyla (`AsyncSQLAlchemyDatasource`, kendi engine'imiz, `hisar_app`, kiracı bağlamı oturum kurulumunda); düz adım yalnızca veritabanı dışı idempotent çağrı için. DBOS sürücüsü **psycopg 3**'tür (sistem veritabanı ve serileştirme yeniden denemesi yalnızca psycopg ile çalışır); uygulama sürücüsü de psycopg 3 (H17). Uygulama sürümü uygulama başına sabit ad (`hisar-ingest`, `hisar-portal`, …), iş akışı değişikliği `DBOS.patch_async`. Kuyruktaki satırın çözümlenmesini değiştiren değişiklik (sınıf / örnek adı, kuyruk ya da iş akışı adı) `patch_async` ile yapılamaz; kuyruk boşaltılarak dağıtılır (`update.sh` boşaltma adımı, `infra/host/drain-required`; `tests/test_update_plan.py`, ADR-096); biten iş kayıtları `dbos_retention_days` sonra silinir | yürürlükte (H17) | başka dayanıklı iş akışı çatısı (Temporal vb.) — ADR + `workflows/` katmanının yeniden yazılması |
 | | Ajan çalışma zamanı | LangGraph + LangChain v1 | yürürlükte | §6.1 |
-| | ↳ checkpointer | `langgraph-checkpoint-postgres` (MIT, 3.1.3; bağımlılığı `psycopg-pool`): `AsyncPostgresSaver`, şema bizim göçümüzle (`setup()` çağrılmaz), kiracı ayrımı üstünde (kiracı başına havuz, `tenant_id` varsayılanı + RLS) | yürürlükte (ADR-064) | `BaseCheckpointSaver` |
+| | ↳ checkpointer | `langgraph-checkpoint-postgres` (MIT, 3.3.0; bağımlılığı `psycopg-pool`): `AsyncPostgresSaver`, şema bizim göçümüzle (`setup()` çağrılmaz), kiracı ayrımı üstünde (kiracı başına havuz, `tenant_id` varsayılanı + RLS) | yürürlükte (ADR-064) | `BaseCheckpointSaver` |
 | | ↳ Agent Protocol istemci ve tipleri | `langgraph-sdk` (MIT) | yürürlükte (ADR-060) | sözleşmede yalnızca `langgraph_sdk.schema` |
 | | ↳ MCP istemcisi | `langchain-mcp-adapters` (MIT, 0.3.2; resmî `mcp` SDK'sı): oturum ve taşıma (`create_session`, Streamable HTTP); araç tanımı katalogdan (ADR-048) | yürürlükte (H20 adım 6) | M3'teki sunucu tarafıyla aynı `mcp` yığını |
 | | ↳ MCP sunucusu (api-bridge) | resmî `mcp` SDK'sı (1.30): `Server` + `StreamableHTTPSessionManager`, durumsuz JSON, DNS rebinding koruması | yürürlükte (M3, ADR-066) | istemciyle aynı `mcp` yığını |
@@ -625,8 +624,7 @@ paketi (§7.14); Celery; RabbitMQ (§16 tetikleyicisi oluşana kadar); mikroserv
   yazım adımın içinde, tek transaction'da ve idempotent yapılır; adımın sonucu yalnızca durumdur (içerik DBOS'a
   girmez). DBOS'ta saklanan her şeyde yalnızca kimlik bulunur (kural ve kapsamı §2 altyapı
   tabloları); müşteri anahtarı DBOS'a girmez (ADR-048'deki şifreli yol ya da kimlikten çözülür).
-- **Redis** önbellek, oturum, hız sınırı ve canlı eşzamanlılık kapısı içindir; kuyruk için kullanılmaz (tek
-  istisna H20'ye kadar `/v1/runs` kuyruğu, §15.13).
+- **Redis** önbellek, oturum, hız sınırı ve canlı eşzamanlılık kapısı içindir; kuyruk için kullanılmaz.
 - **LiteLLM** modele ve anahtara tek kapıdır; sağlayıcı değişimi LiteLLM yapılandırmasıdır.
 - **Nesne deposu** (RustFS) `ObjectStore` portu arkasındadır.
 - **Ölçek:** süreçler yatay çoğaltılır. DBOS, Conductor olmadan yalnızca aynı executor kimliğiyle yeniden başlayan
@@ -636,7 +634,7 @@ paketi (§7.14); Celery; RabbitMQ (§16 tetikleyicisi oluşana kadar); mikroserv
   (H17): sürüm adı uygulama başına sabit, iş akışı değişikliği `DBOS.patch_async` ile — yarım kalan iş yeni sürümde
   eski dalında kurtarılır (`tests/db/test_recovery.py`). Kuyruktaki satırın çözümlenmesini değiştiren değişiklik (sınıf /
   örnek adı, kuyruk ya da iş akışı adı) `patch_async` ile yapılamaz; kuyruk boşaltılarak dağıtılır (`update.sh`
-  boşaltma adımı, `infra/host/drain-required`; DZ4 adım 9 ile yürürlüğe girer, ADR-096). Geri gelmeyen işçinin işlerinin devri §17'de açıktır; bilgi katmanında kiracı
+  boşaltma adımı, `infra/host/drain-required`; `tests/test_update_plan.py`, ADR-096). Geri gelmeyen işçinin işlerinin devri §17'de açıktır; bilgi katmanında kiracı
   başına iş kotası; tablolar büyüdükçe bölümleme (önce `chunks`, `audit_log`, çalıştırma tabloları).
 
 ---
@@ -662,7 +660,7 @@ katman testleri `tests/db`, `tests/live`, `tests/conformance`. Düzeni mimari te
 |---|---|
 | Modülün içi (sözleşme değişmeden) | o modülün testleri + o modülün sözleşme testleri + mimari testleri |
 | Sözleşmenin kendisi (B8) | yukarıdakiler + onu kullanan her modülün testleri |
-| Bir ad taşındı, yeniden adlandırıldı, silindi ya da imzası / davranışı değişti (sözleşme dışında da) | ilk satır + etki haritasındaki (§10) ve uygulamada bulunan (ADR-102 madde 2 A: uygulama kararı, `Tüketici:` satırı) her tüketicinin testleri (tüketici test dosyasıysa kendisi); tür denetimi (`tests/test_type_checking.py`, ön yüzde `tsc -b`) yalnızca taşıma, yeniden adlandırma, silme ve imza değişikliğinde |
+| Bir ad taşındı, yeniden adlandırıldı, silindi ya da imzası / davranışı değişti (sözleşme dışında da) | ilk satır + etki haritasındaki (§10) ve uygulamada bulunan (ADR-105 madde 5: `Keşif:` satırı) her tüketicinin testleri (tüketici test dosyasıysa kendisi); tür denetimi (`tests/test_type_checking.py`, ön yüzde `tsc -b`) yalnızca taşıma, yeniden adlandırma, silme ve imza değişikliğinde |
 | `hisar_core`, göç altyapısı, bağlama | tam takım |
 
 CI kod değişen her PR'da ve `main`'e her push'ta tam takımı koşar; yalnızca belge değişen PR'da belge testlerini ve kapı
@@ -681,69 +679,68 @@ Sıra değişmez:
 
 ```
 1. Görev        (TL)        → kapsam ve kabul ölçütü
-2. Plan         (planner)   → sayfa 1 TL için (ne, neden, en çok 3 karar sorusu, kabul ölçütü, adım → sahip, risk);
-                              teknik ek: modül(ler), sözleşme taslağı (docs/03, docs/02, contract.py), etki haritası
-                              (§10), hazır çözüm notu (§6), yama şüphesi varsa "Yama değildir, çünkü …" (§1.1), test
-                              planı (§9). docs/ altında (ADR-102).
+2. Plan         (planner)   → tek sayfa (ADR-105): amaç, kabul ölçütleri, etki haritası (§10), riskli alanlar
+                              (güvenlik ve yetki, kiracı, veri, dış API, kalite veto alanı), modül (§2) ve sözleşme /
+                              şema taslağı (contract, docs/03, docs/02; alan düzeyinde), adım → sahip ve test seviyesi
+                              (§9), en çok 3 karar sorusu; hazır çözüm notu (§6), yama şüphesi varsa "Yama değildir,
+                              çünkü …" (§1.1); altyapı ve dış bileşen işinde ön doğrulamanın çıktısı. Uygulama
+                              ayrıntısı yok. docs/planlar/ altında.
    ── DUR: planı TL'ye sun, cevabı bekle ──
 3. TL onayı     (TL)        → planı onaylar, düzeltir ya da reddeder; onaylanan plan commit edilir (onay kanıtıyla)
-4. Tasarım kapısı (denetmen) → o commit'teki planı kendisi okur ve denetler; kayıt docs/denetim/
+4. Tasarım kapısı (denetmen; değişiklik §11 veto konusuna dokunuyorsa security, dış API'de public-api-engineer,
+                   veto alanında ai-quality aynı turda) → tek tur; o commit'teki planı kendisi okur; karar işin docs/denetim/ kaydına
    ── DUR: karar UYGUN değilse kod yok ──
-5. Uygulama     (sahip ajan) → yalnızca UYGUN planın kapsamı; küçük, geri alınabilir adımlar; testler yeşil; adım
-                              başı commit, tasarım kaydına atıfla (`Denetim:` satırı) main'e girer, push edilmez
+5. Uygulama     (sahip ajan) → planın ve kayıttaki TESLİM NOTLARI'nın kapsamı; küçük, geri alınabilir adımlar; testler
+                              yeşil; adım başı commit, `Denetim:` satırıyla main'e girer, push edilmez; keşif `Keşif:`
+                              satırıyla
 6. Öz-kontrol   (uygulayan) → bitti tanımı (§13)
-7. Kod incelemesi (reviewer) ve veto alanındaysa security / ai-quality (§11)
-8. Teslim kapısı (denetmen) → aşama sonunda, push'tan önce; push öncesi yerelde
+7. Teslim kapısı (tek kontrol: reviewer ve denetmen; değişiklik §11 veto konusuna dokunuyorsa security / ai-quality; dış API'de
+                   public-api-engineer; birlikte) → aşama sonunda, push'tan önce; push öncesi yerelde
                               `python3 .github/scripts/tl_approval.py origin/main HEAD` yeşil
-9. TL onayı     (TL)        → push (TL isteyince)
+8. TL onayı     (TL)        → push (TL isteyince) → CI → birleştirme
 ```
 
 **Kurallar:**
 - **Yönetici (ana oturum):** işi ajanlara dağıtır (§11 sahiplik), çakışmayı önler, TL'ye raporlar; planı `planner`,
   kodu sahip ajan yazar. `test-engineer` akışta zorunlu adım değildir, gerektiğinde çağrılır (AS, ADR-098).
-- **TL'ye ulaşılamıyorsa iş durur;** yetki devri yoktur. Tek istisna yöneticinin uygulama kararıdır (ADR-102 madde 2
-  (A), kalıcı). Kapsamı:
-  - planın adını vermediği iç ad, hat içi sıra ve planın listelediği eşdeğer seçenek;
-  - planlanan değişikliğin uygulamada bulunan içe aktarma, çağıran, test beklentisi, belge ya da eval tüketicisi;
-  - plan metniyle gerçekleşen arasındaki davranışsız fark.
-
-  Kayıt, `Tüketici:` ve `Yönetici kararı:` satırları ADR-102 madde 2'dedir; kararlar iş sonunda TL'ye tek tabloyla
-  raporlanır. Şunlar bu istisnaya girmez: kapı, denetmen kararı, kullanıcıya görünen davranış, kabul ölçütü, veto
-  alanında eşik / set / ölçüm tabanı, planın sabitlediği ad ve yol, test beklentisini zayıflatmak ya da planlanan
-  testi daraltmak ve ADR-102 madde 2 (C) listesi.
+- **TL'ye ulaşılamıyorsa iş durur;** yetki devri yoktur. Uygulamadaki keşif bu kurala girmez: sahip ajan çözer,
+  `Keşif:` satırı yazar, teslimde TL'ye tek tabloyla raporlanır (ADR-105 madde 5).
 - **Aşama = UYGUN kararı alan bir plan.** Bir satırlık düzeltme de bir plandır (küçük işler tek planda toplanabilir);
   teslim kapısı her plan için yapılır.
 - **TL onayının kanıtı:** onaylanan plan commit'inin iletisinde `TL onayı: <tarih> — "<TL'nin sözü>"` satırı; her plan
   commit'inde zorunludur, başka kanıt biçimi yoktur. Bu satır olmadan denetmen tasarım kapısını açmaz.
 - **Karar plan sürümüne bağlıdır.** Plan sürümü = TL onaylı plan commit'inin SHA'sı; kayda yazılır. Teslim kapısında
-  `git diff <SHA> -- <plan>` boş olmalıdır; değilse karar düşmüştür. Plan değişirse: TL'ye gösterilir → yeni onay
-  commit'i → denetmen yeniden denetler. Plan yalnızca ADR-102 madde 2 (C) türünde değişir; (A) ve (B) türü kayıtla
-  girer, plan metni değişmez. Hedef plan başına en çok iki sürüm ve iki tasarım turudur. Üçüncü tur gerekirse yönetici
-  TL'ye önce "böl / daralt / devam" sorar.
+  `git diff <SHA> -- <plan>` boş olmalıdır; değilse karar düşmüştür. Plan yalnızca yeni tur tetiğinde değişir: TL'ye
+  tek soru → yeni sürüm ve onay commit'i → tek tur tasarım kapısı. Tasarım kapısının bulguları plan dosyasına değil
+  kayda `TESLİM NOTLARI` olarak girer; plan ve notlar birlikte işin tanımıdır.
 - **Adım commit'leri ve teslim kapısı (ADR-093 eki):** aşama içindeki adım commit'leri tasarım kaydına atıfla
   (`Denetim:` satırı) yerel `main`'e girer; teslim kapısı aşama sonunda, push'tan önce yapılır; push TL isteyince.
   **Aynı anda tek aşama kodu:** bir aşamanın kodu teslim kapısından geçmeden sonraki aşamanın kod commit'i atılmaz;
   öteki aşamalarda yalnızca plan / kayıt commit'i. Push edilen aralıktaki her adım commit'inin aşaması teslim
-  kapısından UYGUN almış olmalıdır; değilse push edilmez. Teslim kapısı ŞARTLI UYGUN ise şartlar, UYGUN planın
-  kapsamında yeni adım commit'leriyle karşılanır ve teslim kapısı yeniden yapılır (yeni kayıt dosyası). UYGUN DEĞİL
-  ise iş durur ve TL karar verir; plan değişecekse yeni plan sürümü, TL onayı ve tasarım kapısı gerekir. Geri alma
-  revert commit'iyle yapılır; geçmiş yeniden yazılmaz.
-- **ŞARTLI UYGUN kod izni değildir.** Şartlar plana işlenir, değişen plan TL'ye gösterilir, denetmen şartların
-  karşılandığını doğrulayıp UYGUN verir; ancak ondan sonra kod yazılır. Yalnızca ADR-102 madde 2 (A) / (B) türünde
-  kalan bulgular için karar `UYGUN` olur ve kayıtta `TESLİM NOTLARI` yazılır (eksik test, belge ya da tablo satırı,
-  gerekçe). Ölçüt: notun karşılanması tek yol bırakır; planın davranış, kabul ölçütü, test seviyesi ya da etki
-  haritasının zorunlu tür cümlesini değiştirmez; değiştiriyorsa ŞARTLI UYGUN. Notları sahip ajan uygulamada karşılar,
-  teslim kapısı her notu tek tek doğrular (ADR-102 madde 3).
+  kapısından UYGUN almış olmalıdır; değilse push edilmez.
+  Teslim kapısında kod ya da teste ait bulgu aynı kapıda kapanır: düzeltme commit'leri atılır, bulguyu veren rol
+  açık bulguları ve düzeltme commit'lerinin diff'inin tamamını okur; düzeltme diff'i açık bulguların dışına çıkıyorsa
+  kapanış verilmez (o değişiklik keşif ya da tetik olarak değerlendirilir); kapı komutları düzeltmeden sonra yeniden
+  koşar ve sonuç aynı bölüme yazılır; karar aynı kayıt bölümüne yazılır; yeni tur açılmaz (ADR-105 madde 6).
+  UYGUN DEĞİL ise iş durur ve TL karar verir; plan değişecekse yeni plan sürümü, TL onayı ve tasarım kapısı
+  gerekir. Geri alma revert commit'iyle yapılır; geçmiş yeniden yazılmaz.
+- **Tasarım kapısı tek turdur.** Karar `UYGUN` (bulgular `TESLİM NOTLARI` olarak kayda; sahip ajan uygulamada
+  karşılar, teslim kapısı her notu doğrular), `YENİDEN` (bulgu ADR-105 madde 5'teki üç tetikten birine giriyorsa
+  (tasarımda da aynı liste) ya da plan riskli alanı işaretlememiş ama içeriği §11 veto konusuna veya dış API'ye
+  dokunuyorsa: yeni plan sürümü, TL onayı, tek tur) ya da `UYGUN DEĞİL`. Kod yalnızca `UYGUN` kararla yazılır; tasarım kapısında
+  `ŞARTLI UYGUN` kararı yoktur (ADR-105 madde 4).
 - **UYGUN DEĞİL** ise iş durur; anlaşmazlıkta TL karar verir. Uygulayan ajan denetmen kararını kendi başına geçersiz
   sayamaz, yorumlayamaz, değiştirmeden TL'ye aktarır.
-- **Uygulamada plan dışına çıkmak gerekirse durulur** (yeni bulgu, yeni bağımlılık, plana sığmayan değişiklik) ve
-  yönetici türü belirler (ADR-102 madde 2):
-  - (A) uygulama kararı;
-  - (B) TL'ye tek soru, plan sürümü yok;
-  - (C) 2. adıma dönülür.
-
-  Tür belirsizse (C) geçerlidir. "Küçük olduğu için" kapı atlanmaz. Yönetici ve planner, TL isteğini aşan öneriyi
-  plana koymaz; öneri önce TL'ye ayrı soru olarak, maliyetiyle gider.
+- **Uygulamada çıkan keşif** (yeni sürüm bulgusu, betik hatası, eksik tüketici, iç ad, sıra, kayıt yeri …) planı
+  iptal etmez, tur açmaz: sahip ajan çözer, commit iletisine `Keşif: <ne> — <çözüm>` yazar. **Yeni tur tetikleri**
+  yalnızca: (1) kabul ölçütü değişir (kullanıcıya görünen davranış; veto alanında eşik, set ya da ölçüm tabanı dahil);
+  (2) kapsam genişler (yeni iş, yeni bağımlılık ya da teknoloji, §6 hazır çözüm seçiminin değişmesi, yama; sahiplik ya
+  da istisnası; mimari / kod standardı kuralının, taban ya da izin listesinin kapsamı); (3) güvenlik ya da yetki,
+  kiracı sınırı, veri (göç, saklanan ad), modüller arası sözleşme, üretilen şema ya da dış API'ye planda olmayan bir
+  dokunuş. Tetikte iş durur, TL'ye tek soru gider. Tür belirsizse tetiktir. Hiçbir
+  keşif şunlara izin vermez: test silme ya da atlatma, test beklentisini zayıflatma, planlanan testi daraltma, kabul
+  ölçütünü gevşetme, kapı atlatma, denetmen kararını yorumlama. "Küçük olduğu için" kapı atlanmaz. Yönetici ve planner,
+  TL isteğini aşan öneriyi plana koymaz; öneri önce TL'ye ayrı soru olarak, maliyetiyle gider.
 - **Etki haritası.** Plan var olan bir adın (fonksiyon, sınıf, sabit, modül, dosya, uç, olay, kısıt anahtarı, tablo /
   sütun) yerini, adını ya da imzasını değiştiriyor ya da onu siliyorsa her ad için bütün tüketicileri; davranışını
   değiştiriyorsa yalnızca sözleşme (`contract`), dış yüzey, üretilen şema, saklanan veri, başka modül ya da süreç
@@ -760,9 +757,9 @@ Sıra değişmez:
   madde 5 `.claude` yolu ve TL istisnası (ADR-098 ek 5 madde 4) hariç — bunlar kaynağın commit'ine girer. Üretilen şema
   tüketicileri için ADR-098 ek 2 / ek 3 sırası aynen geçerlidir. Uygulayan ajan yazmadan önce haritayı güncel HEAD'de
   yeniden ölçer. Davranış değişikliğinin çağıran / içe aktaran, test, eval ve belge tüketicilerini de `git grep` ile
-  zorunlu olarak arar; testleri adımın hedefli testine girer, bunlar ADR-102 madde 2 (A)'dır. Planda yazılması zorunlu
-  türden olup listede olmayan tüketici plan dışıdır (yukarıdaki madde). Yalnızca ekleme yapan plan "Etki haritası: yok
-  (yalnızca ekleme)" yazar (ADR-101).
+  zorunlu olarak arar; testleri adımın hedefli testine girer. Listede olmayan tüketici keşiftir; riskli alana (dış
+  API, veri, kiracı) değiyorsa tetiktir. Yalnızca ekleme yapan plan "Etki haritası: yok (yalnızca ekleme)" yazar
+  (ADR-101).
 - **"Başla", "devam et", "düzelt" gibi talimatlar kapıları atlatmaz;** uygulayan ajan bunları "kapılardan geçirerek
   başla" diye okur. Kapı atlatma yetkisi kimsede yoktur; tek kısa yol aşağıdaki acil
   durumdur.
@@ -774,37 +771,48 @@ Sıra değişmez:
   onunla birleştirilir (geçmiş yeniden yazılmaz). Acil düzeltme "aynı anda tek aşama kodu" sayımına girmez (TL
   2026-11-22, ADR-093 3. tur eki).
 - **Otomatik denetim (CI › Kapı kaydı, `.github/scripts/tl_approval.py`):** itilen her commit'in (birleştirmeler
-  hariç) iletisinde `TL onayı:` satırı aranır; yoksa CI kırılır. Yazım muafiyeti `Kapı muafı: yazım` satırıyla ve
-  yalnızca `docs/` altındaki Markdown düzeltmesinde geçer (anayasa, ADR, plan ve kayıtlar hariç). **Denetmen kaydı (ADR-093):**
+  hariç) iletisinde `TL onayı:` satırı aranır; yoksa CI kırılır. Muafiyetler aşağıdaki **Kapı
+  muafiyetleri** maddesindedir. **Denetmen kaydı (ADR-093):**
   `backend/`, `frontend/`, `infra/`, `catalog/`, `evals/`, `.github/` ya da alan belgelerinden (`docs/` altında;
   `docs/ANAYASA.md`, `docs/adr/`, `docs/planlar/`, `docs/denetim/` dışı) birini değiştiren commit iletisinde ayrıca
   `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>` satırı taşır. Betik kaydın `KARAR:` satırında yalnızca UYGUN'u kabul
   eder (ŞARTLI UYGUN ve UYGUN DEĞİL reddedilir), atıf yapılan SHA'nın (en az 7 hex önek ya da tam SHA) kaydın `PLAN
   SÜRÜMÜ` satırında geçtiğini, commit'in atası olduğunu ve kayıttaki plan dosyasının o SHA'dan bu commit'e
-  değişmediğini (`git diff <sha> <commit> -- <plan>` boş) denetler; kayıt da eklendiği commit'ten beri değişmemiş
-  olmalıdır (değiştiyse karar düşer; ŞARTLI UYGUN sonrası yeniden denetim yeni dosyadır). SHA, `PLAN SÜRÜMÜ`
-  satırındaki ilk SHA'dır. Muaf: yalnızca anayasa / ADR / `CLAUDE.md` /
-  `.claude/` / plan / kayıt değiştiren commit (yürürlük TL onaylı commit'le, inceleme sonra), `Acil:` satırlı commit
-  (kapılar 24 saatte sonradan) ve `Kapı muafı: yazım`. Denetim, eklendiği commit'ten sonrasına uygulanır; geçmiş
+  değişmediğini (`git diff <sha> <commit> -- <plan>` boş) denetler; kayıt yalnızca sona eklenmiş olmalıdır (kaydın
+  eklendiği commit'ten atıf yapan commit'e kadar her sürüm bir öncekini önek olarak içerir; önceki bölüm değiştiyse
+  karar düşer). Karar kayıttaki son `Tasarım kapısı` bölümünden okunur ve o bölümün ilk iki satırı `PLAN SÜRÜMÜ` (ilk
+  SHA = atıftaki SHA) ile `KARAR: UYGUN`'dur. Denetmenin kararı düşürmesi (§12) aynı `PLAN SÜRÜMÜ` ile yeni bir
+  `Tasarım kapısı` bölümüdür. ADR-105 yürürlük commit'inin torunu olan commit'te eklenen kayıt bölümlüdür; bölümsüz
+  dosya yalnızca öncekilerde tek tasarım bölümüdür. Commit'ten önce aynı denetim
+  ajan hook'unda `tl_approval.py --pending` ile koşar (ADR-105). Muafiyetler **Kapı muafiyetleri** maddesindedir. Denetim, eklendiği commit'ten sonrasına uygulanır; geçmiş
   yeniden yazılmaz.
 - **Anayasa ve rol dosyası değişikliğinin yürürlüğü:** TL onaylı commit'le yürürlüğe girer. Denetmen sonradan UYGUN
   DEĞİL derse TL karar verir; değişiklik kalkacaksa TL onaylı geri alma commit'i yapılır ve karar `docs/denetim/`'e
   yazılır. Aradaki sürede yazılan kod, geri alınan kurala göre yeniden denetlenir.
-- **Kayıt:** her denetmen kararı `docs/denetim/` altına bir dosya olarak yazılır (adlandırma `docs/denetim/README.md`): plan sürümü (commit SHA'sı),
-  karar, bulgular, şartların durumu. Denetmen dosya yazmadığı için kaydı yönetici (ana oturum), denetmen
-  çıktısını **değiştirmeden** yazar ve commit'ler. Uygulama commit'i bu kayda atıf verir. Teslim kapısı kaydın varlığını ve
-  kapsamın kayıtla aynı olduğunu denetler.
+- **Kayıt:** her işin `docs/denetim/` altında tek kayıt dosyası vardır (adlandırma `docs/denetim/README.md`). Her
+  kapı kararı (plan sürümü SHA'sı, karar, bulgular, notlar) ve TL kararı sona numaralı bölüm olarak eklenir; önceki
+  bölüm değişmez. Denetmen dosya yazmadığı için kaydı yönetici, denetmen çıktısını **değiştirmeden** yazar ve
+  commit'ler. Uygulama commit'i bu kayda atıf verir. Teslim kapısı kapsamın plan, notlar ve `Keşif:` satırlarıyla aynı
+  olduğunu denetler.
 - **Kapsam:** kapı `backend/`, `frontend/`, `infra/` (`*.toml` dahil), `catalog/` (istem, skill, şablon), `evals/`
   (setler dahil), `.github/` (CI), ön yüz çeviri dosyaları, bağımlılık değişikliği ve `docs/` altındaki alan
   belgelerinin (docs/02, 03, 06 …) içerik değişikliğinin hepsi içindir; alan belgesi değişikliği ilgili kod planının
   parçası olarak ya da kendi planıyla yapılır. `.claude/` altındaki her şey (`agents/`, `skills/`, `README.md`) ve
-  kök `CLAUDE.md` anayasa değişikliği gibi işlem görür (TL onayı + denetmen incelemesi); tek istisna, kodu taşıyan /
-  bölen commit'te yalnızca yol ve çapa güncellemesidir (ADR-098 ek 5 madde 5). Plan belgesi ve
+  kök `CLAUDE.md` anayasa değişikliği gibi işlem görür (TL onayı + denetmen incelemesi); istisnası **Kapı muafiyetleri**
+  maddesindedir. Plan belgesi ve
   bu anayasa TL onayı olmadan commit edilmez; anayasa değişikliği ayrıca ADR ister.
-- **Kapıdan muaf olan yalnızca** belgedeki yazım hatası ve kırık bağlantı düzeltmesidir; başka istisna yoktur.
-- **Kanıt için deneme:** bir yetenek iddiasını (§6) doğrulamak için depo dışında, oturumun geçici dizininde,
-  commit edilmeyen ve depoya kopyalanmayan deneme yapılabilir. Deneme kodu üretim koduna taşınmaz; sonucu plana kanıt
-  olarak yazılır.
+- **Kapı muafiyetleri** (tek liste; başka istisna yoktur):
+  - belgedeki yazım hatası ve kırık bağlantı düzeltmesi: `Kapı muafı: yazım` satırıyla, yalnızca `docs/` altındaki
+    Markdown'da (anayasa, ADR, plan ve kayıtlar hariç); `TL onayı:` ve `Denetim:` satırı istemez;
+  - yalnızca anayasa / ADR / `CLAUDE.md` / `.claude/` / plan / kayıt değiştiren commit: `Denetim:` satırı istemez,
+    `TL onayı:` ister (yürürlük TL onaylı commit'le, inceleme sonra);
+  - `Acil:` satırlı commit: `Denetim:` satırı istemez, TL onay satırı ister; kapılar 24 saatte sonradan (acil durum);
+  - kodu taşıyan / bölen commit'te yalnızca `.claude` yol ve çapa güncellemesi: anayasa değişikliği incelemesi
+    istemez (ADR-098 ek 5 madde 5).
+- **Kanıt için deneme ve erken doğrulama:** bir yetenek iddiasını (§6) doğrulamak için depo dışında, oturumun geçici
+  dizininde, commit edilmeyen ve depoya kopyalanmayan deneme yapılabilir; sonucu plana kanıt olarak yazılır. Altyapı ve
+  dış bileşen işinde kabul ölçütünü sınayan gerçek denetim ya da derleme plan onayından önce bir kez koşulur;
+  koşulamıyorsa nedeni ve koşulacağı adım planda yazılır (ADR-105 madde 3).
 - **ADR gerekenler:** yeni altyapı bileşeni ya da §8 tablosunda her değişiklik; vektör deposu, çalışma zamanı ya da
   geçit değişimi; yetki modeli değişikliği; yazma yetkili araç; gömme modeli değişimi; kısıt gevşetme; §5
   "kullanılmayanlar"a ekleme; TL yama izni (§1.1); bu anayasanın değişmesi. Biçim: karar, gerekçe, reddedilenler,
@@ -862,9 +870,9 @@ karar verir. Her çağrıda temiz bağlamla başlar; uygulayıcının özetine v
 nereye bakacağını söyler.
 
 **Ne zaman çağrılır (zorunlu):**
-- **Tasarım kapısı:** her kod değişikliğinin, TL'nin onayladığı planı üzerinde, koddan önce (§10 adım 4).
-  ŞARTLI UYGUN sonrası şartların doğrulanması da tasarım kapısıdır.
-- **Teslim kapısı:** her aşamanın sonunda, push'tan önce (adım commit'leri tasarım kaydıyla main'de, §10).
+- **Tasarım kapısı:** her kod değişikliğinin, TL'nin onayladığı planı üzerinde, koddan önce (§10 adım 4); tek tur.
+- **Teslim kapısı (tek kontrol):** her aşamanın sonunda, push'tan önce, reviewer ve veto rolleriyle birlikte (§10
+  adım 7); açık bulgu aynı kapıda kapanır.
 - **Anayasa ve §8 değişikliği:** ADR ile birlikte inceleme.
 - **Düzenli denetim:** her üç aşamada bir ya da TL istediğinde, bütün kod tabanında sapma taraması.
 
@@ -879,24 +887,22 @@ planlanan amaçtan sapma, gereksiz karmaşıklık ve teknik borç.
 kaynaktan kendisi doğrular; doğrulayamadığı iddiaya dayanan planı UYGUN saymaz. Hazır yeteneğin atlandığını ya da
 seçilen bileşenin mekanizmasının kısmen kullanıldığını yakalamak denetmenin birinci işidir.
 
-**Çıktı:** `UYGUN` (varsa `TESLİM NOTLARI`, ADR-102 madde 3) / `ŞARTLI UYGUN` (düzeltme listesi) / `UYGUN DEĞİL`
-(gerekçe), her bulgu `dosya:satır`, kanıt ve
-önerilen düzeltmeyle; bulgular önem sırasıyla. Hangi plan sürümünü (SHA) denetlediği yazılır. Karar `docs/denetim/`'e
-kaydedilir (§10).
+**Çıktı:** tasarımda `UYGUN` (varsa `TESLİM NOTLARI`) / `YENİDEN` / `UYGUN DEĞİL`; teslimde `UYGUN` / `ŞARTLI UYGUN`
+(açık bulgular; aynı kapıda kapanır) / `UYGUN DEĞİL`. Her bulgu `dosya:satır`, kanıt ve önerilen düzeltmeyle, önem
+sırasıyla. Hangi plan sürümünü (SHA) denetlediği yazılır. Karar işin `docs/denetim/` kaydına bölüm olarak girer (§10).
 
-**Denetmenin kendi hatası:** önceki bir kararın yanlış olduğu (sonraki denetimde, TL'nin ya da başka rolün
-bulgusuyla) anlaşılırsa denetmen yeni kayıtta kararı düşürür ve gerekçesini yazar; o karara dayanan iş durur, TL
-karar verir. Eski kayıt değiştirilmez.
+**Denetmenin kendi hatası:** önceki bir kararın yanlış olduğu anlaşılırsa denetmen işin kaydına yeni bölümle kararı
+düşürür ve gerekçesini yazar; o karara dayanan iş durur, TL karar verir. Önceki bölüm değiştirilmez.
 
 ---
 
 ## §13 Bitti tanımı
 
 **Her değişiklik:** TL onaylı plan commit'i ve denetmen UYGUN kaydı var, uygulama commit'i kayda atıf veriyor ve
-kapsam planla, kayıtlı uygulama kararları, (B) TL kararı kayıtları ve `Tüketici:` satırlarıyla aynı (§10, ADR-102);
-mimari testleri, `make lint`, `make test` yeşil; push sonrası CI yeşil; yeni tablo bir modüle atanmış; yeni kalıp
-§5'teki ihtiyaç noktasında; etki haritasındaki (§10) ve uygulamada bulunan (ADR-102 madde 2 A) her tüketici güncel ya da
-değişmediği gerekçeli; `TESLİM NOTLARI` karşılanmış; belge ve sözleşme güncel.
+kapsam plan, `TESLİM NOTLARI` ve `Keşif:` satırlarıyla aynı (§10, ADR-105); mimari testleri, `make lint`, `make test`
+yeşil; push sonrası CI yeşil; yeni tablo bir modüle atanmış; yeni kalıp §5'teki ihtiyaç noktasında; etki haritasındaki
+(§10) ve uygulamada bulunan her tüketici güncel ya da değişmediği gerekçeli; `TESLİM NOTLARI` karşılanmış; belge ve
+sözleşme güncel.
 
 **Uç nokta:** sözleşme `docs/03`'te; kiracı süzgeci + yetki; dört test (mutlu yol, yetkisiz, geçersiz girdi, çapraz
 kiracı); hata kodu docs/03 hata tablosunda satır (`tests/test_error_codes.py`) ve ön yüzde Türkçe karşılığı; uzun işse kuyrukta; kısıt uygulanıyor; dış sistemde kaynak yaratıyor ya da tekrarı
@@ -947,9 +953,11 @@ güncel, sır yok.
   §7.10 ölçütü, §8 maskeleme (Presidio park), §10 (TL ulaşılamazken), §13 (altyapı, log, hata kodu), §15.11–12
   kapandı, §15.16–19, §17.2–5 ve 8 kapandı.
 - `docs/20-donusum-plani.md`'deki **"Tasarım kapısı: hayır" sütunu ve "denetmen ŞARTLI UYGUN" onayı geçersizdir;**
-  her aşama §10'a tabidir. Plan bir sonraki TL onaylı sürümünde buna göre düzeltilir.
+  her aşama §10'a tabidir.
 - ADR-055'in geri dönüş koşulundaki "kapı kapsamı daraltılabilir" ifadesi ek 1 ile kalkmıştır.
-- Diğer ADR'ler bu belgeyle çelişmedikçe geçerlidir.
+- Diğer ADR'ler bu belgeyle çelişmedikçe geçerlidir. ADR'lerin birbirini değiştirmesi `docs/adr/README.md`'nin
+  başındaki durum dizininde gösterilir; bağlayıcı olan ADR metinleri ve işaret notunun gösterdiği yerine geçen
+  ADR'dir (ADR-105 madde 11).
 
 ---
 
@@ -964,26 +972,11 @@ ihlal listeden silinmezse test yine kırılır. Anahtar dosya → öğedir (kaps
 değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya boyutu, rota inceliği) dosyadır.
 
 **Testle izlenen** (taban listeleri; yukarıdaki dosyalar):
-1. **Kapandı (HS, ADR-060):** harness başka modüllerin tablolarını sözleşmeler üzerinden okuyor
-   (`AssistantCatalog`, `Library`, `ToolCatalog`, `SandboxPolicy`, platform sözleşmesi).
-2. **Kapandı (HS):** ingest-worker'ın denetim kaydı platform sözleşmesiyle (`AuditLogFor`).
-3. **Kapandı.** Sandbox izin listesi (M1 adım 2): `tenant_sandbox_domains` sandbox modülünün deposunda
-   (`modules/sandbox/adapters/pg_domains.py`), portal router'ı `SandboxDomains` sözleşmesini çağırır. **Harness tabloları (H20 adım 10):**
-   `runs`, `generated_files`, `tenant_webhooks`, `webhook_deliveries` harness sözleşmesinden (`RunStats`,
-   `GeneratedFiles`, `WebhookSettings`, `HarnessTablesFor`), SQL `modules/harness/adapters/`'ta; portal router'ı
-   sözleşmeyi çağırır (H19 emsali; router'lar M6'da `apps/` bileşimine).
-4. **Kapandı (M6, ADR-069): 400 satırı aşan dosya yok.** `assistants_service.py` (M4: tanım / yayın / görünüm),
-   `schemas.py` (modül başına `apps/portal_api/api/<modül>/schemas.py`), `ports.py` (dağıldı: modül portları,
-   görünüm portları, bağlama), `dependencies.py` (modül başına `wiring/`; kalan altyapı sağlayıcıları 366 satır);
-   `portal_api/domain/evaluation.py` (H19) ve `agent_runner.py` (H20) önceden kapanmıştı.
-5. **Kapandı (M4, ADR-067): `hisar_core`'da iş kavramı yok.** `assistants`, `skills` studio sözleşmesinde
-   (tanım, skill biçimi ve seçimi); şablon ve platform skill yükleyicisi adaptörde, ön bilgi ayrıştırma altyapı
-   (`hisar_core/frontmatter.py`). `api_tools`, `tool_rules`, `patterns` kapandı (M3: connections domain / sözleşme; argüman örüntüleri evaluation
-   sözleşmesinde, ADR-047; dış adres güvenliği `hisar_core/urls.py`, kısa ad `hisar_core/text.py` altyapı). `documents/` kapandı (M2: `modules/knowledge/domain/documents/`; zip bombası denetimi
-   altyapı olarak `hisar_core/archive.py`, sohbet ekleri `DocumentReader` sözleşmesiyle). `sandbox_net` kapandı (M1 adım 2: alan adı kuralı sandbox
-   sözleşmesinde). `mcp_rpc` kapandı (H20 adım 6:
-   `langchain-mcp-adapters` oturumu). **`models` ve `embeddings` kapandı
-   (H18):** `modules/inference/` (sözleşme `ModelCatalog`, `EmbeddingGateway`).
+1. Kapandı (HS, ADR-060).
+2. Kapandı (HS).
+3. Kapandı (M1 adım 2, H20 adım 10).
+4. Kapandı (M6, ADR-069).
+5. Kapandı (M4, ADR-067).
 
 32. **Kod standardı ve koruma kurallarının tabanları** (DZ2, ADR-094; 31 numarası ADR-093 ekiyle silindi, yeniden
     kullanılmaz). Kurallar ve tabanları DZ2 adım 2–7 ile kurulur. Her taban, onu boşaltacak adımla aşağıdadır;
@@ -1028,70 +1021,29 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
       yazılacağını tanımlar. Teslim kapısında denetmen bakar.
 
 **Elle izlenen** (henüz testi yok; denetmen düzenli denetimde bakar):
-6. **Kapandı (M2 adım 3, ADR-061):** parça arama ve yazımı `VectorIndex` portunda (`PgVectorIndex`); `chunks`'a
-   yazan SQL yalnızca adaptörde (`tests/test_modules.py`).
-7. **Kapandı (M6, ADR-069; K3 a):** tek dev `TenantUnitOfWork` tipi kalktı. Bileşim tek transaction oturumunu tutar
-   (`apps/shared/wiring/transaction.py`); her modül yalnızca kendi `*Unit`'ini görür, başka modülün verisi dar
-   okuma sözleşmeleriyle (`CollectionLookup`, `McpLookup`, `AssistantLookup`, `Members`, `TenantAccount`…).
-8. **Kapandı (H20, ADR-059):** ajan çalıştırıcısı çerçevenin üzerinde — motor, tipli bağlam (`RunContext`), araç
-   katmanları (`wrap_tool_call`), bağlam bütçesi (`ContextEditingMiddleware`), iç içe grafik onayı, akış olayları
-   (`get_stream_writer`); tek koşu tablosu (`runs`), DBOS'ta dayanıklı arka plan koşusu ve kurtarma; Agent Protocol
-   thread koşuları. Eski `api_runs` / `assistant_runs` tabloları silindi (madde 25, göç 0069).
-9. **Kapandı (M1–M7, ADR-069, ADR-070; BK, ADR-069 ek 1):** iş kodu `backend/modules/`'te; bütün süreçler bileşimde
-   (`apps/`), kökte süreç paketi yok. M6'daki kapanış eksikti: harness'in iş kodu `agent_service`'te kalmıştı (M7'de
-   `modules/harness`'a). ops-api'nin portal bileşimine bağı BK ile kalktı: iki bileşimin ortak kodu `apps/shared/`'te
-   (süreç değil), operatöre özgü olan `apps/ops_api`'de; `backend/tests/baselines/cross_service.json` boş, süreçler
-   arası içe aktarma tam yasak.
-10. **Dış (frontier) model ön koşulları** (§7.13). **Kapandı (H18, ADR-057):** a (sağlayıcı kayıt defteri),
-    c (asistan model seçimi katalogdan, `available_models`), e (yerel modelin yedeği yalnızca yerel; dış tanım reddi),
-    g (katalog dışı model uzlaştırıcıyla silinir, `model_reconcile_log`, alarm `ModelCatalogDrift`; kalan risk: iki tur
-    arası ≤ 5 dk). **§16'ya taşındı:** b (kurum bazlı açma), d (zorunlu maskeleme), f (ayrı çıkış vekili) — dış model
-    açma kararıyla birlikte kurulur.
-11. **Kapandı (P0):** Dockerfile taban imajları sürüm + özetle; `ubuntu/squid` yalnızca kanal etiketi yayımlandığı
-    için özetle sabit, gerekçeli istisna (`tests/test_images_pinned.py`).
-12. **Kapandı (P0):** `simpleeval` 1.0.8 (MIT, bakımı sürüyor; bilinen tek açık GHSA-44vg-5wv2-h2hg 1.0.5'te
-    kapandı ve bizim kullanımımızda — ad yok, yalnızca izinli fonksiyon — etkisiz), domain'den adaptöre taşındı.
-    npm `cn` shadcn'in kendi paketi (`github.com/shadcn-ui/cn`, güvenilir yayıncı + SLSA kanıtı), kilitli.
-13. **Kapandı (H20 adım 7b):** `/v1/runs` arka plan kuyruğu DBOS'ta (`agent-runs`, runs-worker DBOS işçisi); Arq,
-    Redis'teki Arq izinleri ve kendi koşu süpürücümüz kalktı. DBOS'ta yalnızca koşu kimliği; şifreli anahtar, satır
-    içi dosyalar ve devam kararı `runs` satırında, koşu bitince silinir (göç 0056). Düşen iş kurtarılır, grafik
-    checkpointer'dan sürer. (MinIO istemcisi, `mc` ve `minio-eski` H15'te; `deepagents` H20 adım 1'de kalktı.)
-14. **Kapandı (H20 adım 5):** iç içe onay LangGraph'ın iç içe grafik mekanizmasıyla — alt asistan üstün aracında
-    koşar, interrupt'ı kökün thread'inde ad alanıyla durur, tek `Command(resume)` zinciri sürer. Elle alt thread,
-    "durdu mu" yoklaması ve ara interrupt kalktı; `ApprovalScope` yalnızca bekleyen işlem kaydının anahtarı.
-15. **Kapandı (H17):** DBOS'ta yalnızca kimlik — `tests/test_dbos_ids_only.py` (iş akışı / adım imzaları),
-    `Job` argüman denetimi, `tests/db/test_workflows.py` (DBOS tablolarında içerik ve hata metni yok).
-16. **Kapandı (M2 adım 5, ADR-061):** "Arama dene" kurumun kısa ömürlü çağrı anahtarıyla; rag-service başlıksız
-    isteği reddeder, sistem anahtarına düşüş yok.
-17. **Kapandı (F1):** ön yüzde 400 satırı aşan dosya yok (12 dosya bölündü; taban listesi boş); özellik sınırları
-    `features/conversations`, `features/analytics` (`features/models` UX1'de playground'un düz model kipiyle kalktı); özellikler arası sohbet ve model verisi
-    `lib/chat`, `lib/models`.
-18. **Kapandı (M6):** `evals/` bileşen katmanı yalnızca sözleşme, adaptör, bağlama ve çekirdek import eder; son import
-    (koruma kuralları) platform sözleşmesinde. Ürün katmanı (`evals/assistants/`) yalnızca genel HTTP API. Betikler CI'da
-    import edilerek denetlenir (`tests/test_evals_import.py`).
-19. **Kapandı (M1 adım 3):** sandbox çıkış vekilinin girişi `apps/sandbox_egress/main.py`, vekil
-    `modules/sandbox/adapters/egress_proxy.py`; M1 adım 4'te kümeye taşındı (K2: kendi vekilimiz, ADR-065).
-20. **Kapandı (TB5.2):** testler modül başına — `tests/modules/<modül>/` (on bir modülün hepsi), sözleşme testleri
-    `tests/contracts/<modül>/`; süreç dizinlerinde (`tests/portal_api`, `tests/agent_service`) yalnızca süreç testleri
-    (HTTP `api/`, `apps.*` birimleri). Mimari test düzeni zorunlu kılar (`test_tests_are_laid_out_per_module`).
-21. **Kapandı (M6):** onay sözleşmesinin kalıntıları — `four_eyes_*` sütunları (AP, göç 0049) ve onay iş akışı servisi
-    (`modules/platform/services/change_requests.py`); router'ı bileşimde (`apps/portal_api/api/platform/`).
-22. **Kapandı (H19, göç 0054):** eski checkpoint tabloları (`agent_checkpoints`, `agent_checkpoint_writes`,
-    `agent_checkpoint_blobs`) silindi.
-23. **Kapandı (H20 adım 9):** evaluation'ın asistan çağrısı `AssistantProbe` → `RunsAssistantProbe`: harness `Runs`
-    + platformun `CallKeys` sözleşmesi (kurumun kısa ömürlü çağrı anahtarı, dakikalık sınır;
-    `modules/platform/adapters/call_keys.py`). Portal sohbetinden (`ChatService`) bağımsız; çağrı planı ortak
-    (`modules/conversations/services/chat_calls.py`, M5). Değerlendirmeyi ayrı sürece almak §16'daki koşula bağlı.
-24. **Kapandı (M4 adım 3, ADR-067):** evaluation'ın `AssistantFacts`'i studio'da
-    (`modules/studio/adapters/assistant_facts.py`); portal `eval_scope` uygulamayı bağlamadan alır.
-25. **Kapandı (TB5.1, göç 0069):** eski koşu tabloları (`assistant_runs`, `api_runs`) silindi.
-26. **Kapandı (TB5.7):** pazaryeri kapalı altyapısı (MP, ADR-062) borç değil, bilinçli kapalı yetenek; açılışı §16 ›
-    "Ajan pazaryeri açılışı" satırında (tetikleyici: ilk kurumda açılma kararı, önce docs/20 › MP açılışı kontrol
-    listesi). Bugünkü sınırlar (ekran yok; kurulu ajan gömmede, portal sohbetinde, değerlendirmede çağrılamaz) oradadır.
-27. **Sunucuda gVisor doğrulaması** (M1, ADR-065) — **kapandı (2026-10-20, SG):** `runsc` (20261012.0) k3s'in
-    containerd'sinde, `RuntimeClass gvisor`; uygulama sunucusunda `make sandbox-check` kaçış 30/30, ağ 13/13, kalıcı
-    alan 8/8 + disk silme, sağlık `isolation: gvisor`, havuzdan açılış 2,9 sn; `SANDBOX_ENABLED=true`. Kural sürer:
-    `make check-env` sunucuda kod çalıştırma açıkken `SANDBOX_RUNTIME_CLASS=gvisor` ister.
+6. Kapandı (M2 adım 3, ADR-061).
+7. Kapandı (M6, ADR-069; K3 a).
+8. Kapandı (H20, ADR-059).
+9. Kapandı (M1–M7, ADR-069, ADR-070; BK, ADR-069 ek 1).
+10. Kapandı (H18, ADR-057); açık kalan b, d, f §16 › Dış (frontier) modeller satırında.
+11. Kapandı (P0).
+12. Kapandı (P0).
+13. Kapandı (H20 adım 7b, ADR-059).
+14. Kapandı (H20 adım 5, ADR-059).
+15. Kapandı (H17).
+16. Kapandı (M2 adım 5, ADR-061).
+17. Kapandı (F1).
+18. Kapandı (M6).
+19. Kapandı (M1 adım 3, ADR-065).
+20. Kapandı (TB5.2).
+21. Kapandı (M6).
+22. Kapandı (H19, göç 0054).
+23. Kapandı (H20 adım 9, ADR-059).
+24. Kapandı (M4 adım 3, ADR-067).
+25. Kapandı (TB5.1, göç 0069).
+26. Kapandı (TB5.7, ADR-062).
+27. Kapandı (M1, SG 2026-10-20, ADR-065). Kural sürer: `make check-env` sunucuda kod çalıştırma açıkken
+    `SANDBOX_RUNTIME_CLASS=gvisor` ister.
 
 28. **Sır kasasına geçiş** (SG F1, ADR-091) — **kod kapandı (2026-11-17):** uygulama sırları yalnızca kasada (§7.4),
     süreçler modül rollü kendi kullanıcılarıyla (2026-11-22 SR: geçici kullanıcıdan kasanın döndürdüğü sabit role), `hisar_app` girişsiz yetki şablonu (§7.2), şifreleme transit'te (§7.16),
@@ -1119,9 +1071,7 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
     testlerin sahte ve parametreli yapısı ilk turda gürültü. Testlerin tür denetimine alınması ayrı karardır (TL);
     karar verilene kadar bu madde açık kalır.
 
-34. **Kapandı.** TL yazılı izinli S12 izin listesi girdileri (§1.1; izin kaydı
-    `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`): DZ5 adım 11 dosyaları kaynak ad kalıbına böldü
-    (`voice-chart-parts.tsx`, karşılama `*-sections.tsx` / `kit-parts.tsx`); izin girdileri ve `YAMA` işaretleri silindi.
+34. Kapandı.
 
 35. **DZ6 dış ses kimliği eşanlamlısı** (SON, ADR-099 madde 4; geçiş kodu): `/v1/audio/speech` ve ses kimliği alan
     öteki dış isteklerde `voice="varsayilan"` `default` olarak kabul edilir; eşleme yalnızca `modules/voice/domain`'de,
@@ -1129,10 +1079,18 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
     koşulu:** sunucu SON'lu sürümle güncellendikten sonraki ilk plan eşlemeyi ve testini siler (`docs/planlar/SON.md`
     › İleride).
 
-36. **Kapandı.** TL yazılı izinli KS düz model geçişi araç argümanı maskesi (§1.1; izin kaydı
-    `docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md`): TL kararı "Araç argümanı hiç maskelenmesin"
-    (`docs/denetim/2026-12-09-tl-karar-KS-functions.md`) ile gerekçesi düştü; KS adım 24b yamayı, `YAMA` işaretlerini ve
-    testlerini sildi (ADR-104 ek 3).
+36. Kapandı (ADR-104).
+
+37. **`tenant_guardrails` tablosu** (KS, ADR-104): hiçbir modül okumaz; göç 0115 kopyalamak için kullandı. Yeni
+    kullanım yasak. **Kaldırma koşulu:** ayrı planla, tabloyu düşüren göç (sahip platform-engineer).
+
+38. **Eski koruma belirteci başlığı** (KS, ADR-104 ek 5; geçiş kodu): `hisar_core/headers.py`
+    `LEGACY_GUARD_TOKEN_HEADER` (`x-hisar-guard-token`) geçitte yine okunur. Yeni kullanım yasak. **Kaldırma koşulu:**
+    sunucu KS'li sürümle güncellendikten sonraki ilk plan sabiti ve okuma dalını siler.
+
+39. **Ön yüz `mcp_url_*` hata kodu eşanlamlısı** (ADR-095 madde 1, ADR-099 madde 3; geçiş kodu):
+    `frontend/src/lib/errors-connections.ts`, `connect-form.tsx`; arka uç bu kodları artık üretmez. Yeni kullanım
+    yasak. **Kaldırma koşulu:** ayrı planla silinir (sahip frontend-engineer).
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
@@ -1188,20 +1146,20 @@ koda iskelet olarak bile girmez.
 ## §17 Açık anayasa boşlukları
 
 Anayasanın henüz hüküm vermediği konular. Uygulayan ajan bunları varsayımla doldurmaz; ilgili aşamanın planında TL'ye
-sorar. Karar verilen madde ilgili bölüme taşınır ve buradan silinir.
+sorar. Karar verilen madde ilgili bölüme taşınır; satırı numarasıyla tek satır "Kapandı" olarak kalır (atıflar kırılmaz).
 
 | # | Boşluk | Etkilediği aşama |
 |---|---|---|
-| 1 | Kapandı (HS): modüller arası FK yok (olay + idempotent tüketici), `tenants` / `users` FK'ları platform çekirdeği istisnası (§2) | — |
+| 1 | Kapandı (HS): §2 | — |
 | 2 | Kapandı (P0): §13 Altyapı | — |
 | 3 | Kapandı (P0): §7.6, §15.16 | — |
 | 4 | Kapandı (P0): §4.1 madde 8 | — |
 | 5 | Kapandı (P0): §7.10 | — |
-| 6 | Kapandı (TB5.5): §10 › otomatik kapı denetimi (ADR-077) | — |
-| 7 | Kapandı (TB5.5): §10 › acil durum (ADR-077) | — |
+| 6 | Kapandı (TB5.5): §10, ADR-077 | — |
+| 7 | Kapandı (TB5.5): §10, ADR-077 | — |
 | 8 | Kapandı (P0): §10 | — |
-| 9 | Kapandı (H17): uygulama sürücüsü psycopg 3 | — |
+| 9 | Kapandı (H17): §8 | — |
 | 10 | DBOS çoklu işçide kurtarma (Conductor yok). Kapandı (H17): executor kimliği kopya başına `DBOS__VMID`; sürüm politikası (sabit ad + patching); §5 kira yalnızca canlı sohbet kapısında. Açık: geri gelmeyen işçinin işlerinin devri (DBOS 3.2'de yönetim sunucusu yok) | çoklu kopya |
-| 11 | Kapandı (TB5.5): §10 › anayasa değişikliğinin yürürlüğü (ADR-077) | — |
-| 12 | Kapandı (SON A1): §13 › Uç nokta, ADR-099 (dış sözleşme değişikliği: duyuru tablosu, yanıtta hemen, istekte bir sürüm eşanlamlı, biçimde `/v2`) | — |
+| 11 | Kapandı (TB5.5): §10, ADR-077 | — |
+| 12 | Kapandı (SON A1): §13 › Uç nokta, ADR-099 | — |
 

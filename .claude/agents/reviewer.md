@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Kod düzeyi inceleme (§10 adım 7) — doğruluk, çok kiracılık, gizlilik, yetki, sessiz hata, tip tasarımı, test kalitesi, okunabilirlik; FastAPI, React, dış API sözleşmesi ve göç listeleri. Bir adımın ya da aşamanın kodu yazıldıktan sonra, teslim kapısından önce çağır. Kod yazmaz; bulguları önem sırasıyla verir. Mimari uygunluk denetmenin işidir.
+description: Kod düzeyi inceleme (§10 adım 7) — doğruluk, çok kiracılık, gizlilik, yetki, sessiz hata, tip tasarımı, test kalitesi, okunabilirlik; FastAPI, React, dış API sözleşmesi ve göç listeleri. Aşama sonunda, push'tan önce tek kontrolde (teslim kapısı) denetmenle birlikte çağır (ADR-105 madde 6). Kod yazmaz; bulguları önem sırasıyla verir. Mimari uygunluk denetmenin işidir.
 tools: Read, Grep, Glob, Bash
 skills:
   - team-workflow

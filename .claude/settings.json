@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.github/scripts/agent_hooks.py\" pre-bash", "timeout": 30 }] },
+      { "matcher": "Read|Grep|Glob|Edit|Write|NotebookEdit", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.github/scripts/agent_hooks.py\" pre-file", "timeout": 5 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.github/scripts/agent_hooks.py\" post-edit", "timeout": 60 }] }
+    ],
+    "SubagentStop": [
+      { "matcher": "agent-engineer|ai-quality|devops|frontend-engineer|integrations-engineer|planner|platform-engineer|public-api-engineer|rag-engineer|security|test-engineer|voice-engineer", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.github/scripts/agent_hooks.py\" subagent-stop", "timeout": 30 }] }
+    ]
+  }
+}

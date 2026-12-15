@@ -6,6 +6,133 @@ Yeni karar → bu dosyaya ekle. Mevcut kararı değiştiriyorsan eskisini silme,
 
 ---
 
+## Durum dizini (ADR-105 madde 11)
+
+Okuyan önce bu tabloya bakar. Durum: `geçerli`, `değişti` (yerine geçen ADR; eski ADR'nin başlığı altında işaret
+notu), `atıl`, `süreç → ADR-105`. Çelişkide ADR metni ve işaret notunun gösterdiği yerine geçen ADR'nin metni
+geçerlidir; karar metinleri değişmez.
+
+| ADR | Başlık | Durum | Yerine geçen / not |
+|---|---|---|---|
+| 001 | Vektör deposu: pgvector | geçerli |  |
+| 002 | Ajan çalışma zamanı: LangGraph | geçerli |  |
+| 003 | Gateway: LiteLLM, portal ayrı | geçerli |  |
+| 004 | Keycloak Faz 1'de yok | değişti | ADR-013 |
+| 005 | Langfuse self-hosted, içerik loglaması kapalı | geçerli |  |
+| 006 | Görsel ajan tasarımcısı yapılmayacak | geçerli |  |
+| 007 | Salt okunur başlangıç | değişti | ADR-040 |
+| 008 | Open WebUI: tek demo instance, müşteriye özel talep üzerine | atıl | kurulmadı (ADR'deki not) |
+| 009 | Tek giriş kapısı ve anahtar devri | geçerli |  |
+| 010 | Veritabanı rol ayrımı (RLS'in gerçekten çalışması) | değişti | ADR-091 |
+| 011 | Gömme modeli geçiş yolu | geçerli |  |
+| 012 | RAG ve ajan birinci günden, kısıtlarla | değişti | ADR-040 |
+| 013 | Kimlik: Keycloak, Aşama 1.1'den itibaren | değişti | ADR-092 |
+| 014 | Kendi kendine kayıt + operatör onayı | değişti | ADR-092 |
+| 015 | Kiracı üyeliğinin doğruluk kaynağı: `users` tablosu | değişti | ADR-092 |
+| 016 | Gözlemlenebilirlik: Prometheus + Loki + Grafana, kendi sunucumuzda | değişti | ADR-029 |
+| 017 | Doküman ayrıştırma: hafif kütüphaneler + kayıt defteri, OCR sonra | geçerli |  |
+| 018 | LiteLLM özellikleri bizim portalımız üzerinden sunulur | değişti | ADR-104 |
+| 019 | KVKK koruma kuralları: LiteLLM içerik filtresi, kiracı takımına bağlı politika | değişti | ADR-104 |
+| 020 | Asistanı müşteri uygulamasına gömme: sunucudan kısa ömürlü opak belirteç | geçerli |  |
+| 021 | MCP bağlantıları: LiteLLM MCP geçidi, çıkış vekili, operatör onayı, yalnızca okuma araçları | geçerli |  |
+| 022 | Sohbet akışı: gerçek token akışı, tamponsuz yönlendirme, gövde sınırı uygulamada | geçerli |  |
+| 023 | Çoklu dil: i18next, Türkçe metin anahtar, İngilizce karşılıklar ayrı dosyada | geçerli |  |
+| 024 | Asistan değerlendirmesi: müşterinin altın seti, yargıç + kesin kontroller, süreç içi işçi | değişti | ADR-058 |
+| 025 | Anlamsal koruma katmanı: desen + küçük koruma modeli + eylem politikası (b' dar kapsamla karar) | değişti | ADR-104 |
+| 026 | GPU sunucusu modelleri: tek H200, Qwen3.8-27B + bge-m3 + Qwen3-Reranker + Qwen3Guard, `bp-` adları | değişti | ADR-057 |
+| 027 | Keycloak giriş ve e-posta teması: keycloak.v2 üstüne marka, kayıt Keycloak'ta kalır | geçerli | görünüm: ADR-090 ek 2 |
+| 028 | Nesne deposu RustFS (MinIO dağıtımı bıraktı); sürümler özetle sabit | değişti | ADR-028 eki (H15) |
+| 029 | Operatör konsolu: ayrı süreç, ayrı realm (parola + OTP), ayrı ana makine | değişti | ADR-069 |
+| 030 | Fiyat: liste fiyatı (models.toml) × kurum çarpanı; aylık bütçe LiteLLM'de zorlanır | geçerli |  |
+| 031 | Asistan sağlığı: içeriksiz koşu özeti, kategorili hata, referans kodu | değişti | ADR-059 |
+| 032 | Konuşma geçmişi (portal), bağlam bütçesi, operatör asistan sağlığı ve konsoldan kurum kısıtları | değişti | ADR-082 |
+| 033 | Asistan istatistiği ve k-anonim soru konuları (kurum açar) | geçerli |  |
+| 034 | Kurum SSO'su: sihirbaz + DNS kanıtı + operatör onayı | değişti | ADR-092 |
+| 035 | Üretimde dış erişim: TLS Traefik'te, Let's Encrypt, öndeki WAF, operatör konsolu VPN'siz | geçerli |  |
+| 036 | Kendini iyileştiren döngü: geri bildirim, değerlendirme adayı, eksik bilgi | geçerli |  |
+| 037 | Sohbet ekranı ve yerleşik genel asistan | geçerli | EN planı adları (aşağıda) |
+| 038 | Sohbete dosya ekleme; memnuniyet her asistanda | değişti | ADR-042 |
+| 039 | Asistan avatarı ve asistanlara özgü kart görseli | geçerli |  |
+| 040 | Onaylı yazma: MCP yazma araçları kullanıcı onayıyla (insan döngüde) | değişti | ADR-044 |
+| 041 | Ajan harness: LangChain Deep Agents üzerinde, politika middleware'de | değişti | ADR-055 / ADR-059 |
+| 042 | Yalıtılmış çalışma ortamı (sandbox): gVisor, aynı sunucuda süzgeçli Docker API | değişti | ADR-065 |
+| 043 | Asistan yaşam döngüsü: taslak, sürüm, yayın, yönetişim kuralları | geçerli |  |
+| 044 | İzin katmanı ve kesintili çalıştırma (onayda dur, kaldığı yerden devam) | değişti | ADR-064 |
+| 045 | Skill deposu: biçim ve görev skill'leri, aşamalı yükleme, kurum skill'i | değişti | ADR-055 |
+| 046 | Çalıştırma API'si, kanal başına yazma politikası, gömülü pencerede onaylı yazma | değişti | ADR-059 |
+| 047 | Ajan değerlendirmesi (kayıtlı yanıt), alt asistan, test / üretim ortamları | değişti | ADR-054 |
+| 048 | Ölçek: araç kataloğu, anlamsal araç seçimi, çok kopyalı yürütücü, webhook | değişti | ADR-059 |
+| 049 | Yönetişim: bağlı sistem araçları için kurum kuralları, bağımlılık uyarıları | değişti | ADR-085 |
+| 050 | Güvenilirlik ve gözlem: boş cevap koruması, yedek model, içeriksiz koşu izi | geçerli |  |
+| 051 | REST API bağlantısı: OpenAPI ya da elle uç, iç köprü (api-bridge) üzerinden MCP | geçerli |  |
+| 052 | Dört göz: değişiklik istekleri | geçerli |  |
+| 053 | Sandbox: kurumun izin listesiyle ağ, kalıcı çalışma alanı | değişti | ADR-065 / ADR-081 |
+| 054 | Alt asistan: onaylı yazma, derinlik 2, paralel | değişti | ADR-059 / ADR-087 |
+| 055 | Mimari anayasa: modüler monolit, çerçeve önce, bağımsız denetmen | geçerli | eki 1: süreç → ADR-105 |
+| 056 | İş kuyruğu ve dayanıklı iş akışı: DBOS Transact (H17, 2026-10-13) | değişti | ADR-059 |
+| 057 | inference modülü; dış (frontier) modeller mekanizmayla kapalı (H18, 2026-10-14) | geçerli |  |
+| 058 | evaluation modülü; ölçüm Langfuse deneyi; evals/ iki katman (H19, 2026-10-14) | değişti | ADR-059 |
+| 059 | harness çerçevenin üzerinde; tek koşu tablosu, DBOS'ta dayanıklı koşu, Agent Protocol (H20, 2026-10-14) | geçerli |  |
+| 060 | Modül sözleşmeleri, olaylarla silme, harness koşu sözleşmesi (HS, 2026-10-13) | geçerli |  |
+| 061 | knowledge modülü; `VectorIndex` portu; genel RAG API'si rag-service'te (M2, 2026-10-15) | geçerli |  |
+| 062 | Ajan pazaryeri kapalı altyapı olarak; mühürlü paket, `agent:` kaynağı, kurumun değerleri (MP, 2026-10-14) | geçerli |  |
+| 063 | Agent Protocol: asistan uçları ve thread kaydı; kalanı LangGraph yöntemiyle H20'de (AP, 2026-10-13) | geçerli |  |
+| 064 | Checkpointer: resmî `langgraph-checkpoint-postgres`, kiracı ayrımı üstünde (H20 ön adımı, 2026-10-13) | geçerli |  |
+| 065 | Sandbox Kubernetes'te: k3s + agent-sandbox tam kullanım, kümede kendi çıkış vekilimiz (M1, 2026-10-15) | geçerli |  |
+| 066 | connections modülü; api-bridge'de resmî MCP sunucusu; takım izni DBOS'ta (M3, 2026-10-15) | geçerli |  |
+| 067 | studio modülü; sözleşme paketi; asistan servisi üçe bölündü (M4, 2026-10-15) | geçerli |  |
+| 068 | conversations modülü; saklanan metnin maskelenmesi port arkasında (M5, 2026-10-15) | değişti | ADR-104 |
+| 069 | Bileşim: apps/portal_api ve apps/ops_api; platform modülü; tek UoW kalktı; dnspython (M6, 2026-10-15) | geçerli |  |
+| 070 | Anayasa uyumu: harness modülde, bütün süreçler bileşimde (M7, 2026-10-15) | geçerli |  |
+| 071 | Asistana grup erişimi (AY, 2026-10-18) | geçerli |  |
+| 072 | Bağlı sistemlerde kullanıcı başına kimlik (KK; karar 2026-10-19) | geçerli | KK4 (OBO) yapılmadı |
+| 073 | Otonom görevler, salt okunur (OT O1, 2026-10-19) | geçerli |  |
+| 074 | Asistan arşivi: silme yerine pasife alma (AR, 2026-10-19) | geçerli |  |
+| 075 | Otonom görevler, kademe 3: kurala uyan yazma onaysız (OT O3, 2026-10-19) | değişti | ADR-082 |
+| 076 | Otonom görevler, kademe 4: tam otonomi (OT O4, 2026-10-19) | değişti | ADR-082 / ADR-086 |
+| 077 | Süreç boşlukları: otomatik kapı denetimi, acil durum, anayasa değişikliğinin yürürlüğü (TB5.5, 2026-10-24) | süreç → ADR-105 | ADR-105 |
+| 078 | Tarayıcı ajanı: Playwright MCP sandbox pod'unda (TA, 2026-10-25) | geçerli |  |
+| 079 | Güvenlik tarama araçları (GT, 2026-10-25) | değişti | gecelik tarama |
+| 080 | Şablon kataloğu: operatörden kurumlara dağıtım (SK, 2026-10-28) | geçerli |  |
+| 081 | Sandbox internet erişiminde kurumun seçtiği kip (IE, 2026-10-28) | geçerli |  |
+| 082 | Görev koşusu kendi thread'inde, plan her kanalda, bağlam özeti (AM2, 2026-10-29) | geçerli |  |
+| 083 | Alt görev: orkestratör ve skill kapsamlı alt ajan (AM3, 2026-10-30) | geçerli |  |
+| 084 | Kullanıcı ve asistan belleği: Store anlamsal dizini (AM5, 2026-11-01) | geçerli |  |
+| 085 | Asistan işlemine dört göz: kurum kuralı "İkinci kişi onaylar" (KK-B, 2026-11-03) | geçerli |  |
+| 086 | Görev yalnızca tetikler; ajan çalıştırıcısı tek kurulum (2026-11-04) | geçerli |  |
+| 087 | Kurum kapısında sıra; kapasite planı (2026-11-04) | geçerli |  |
+| 088 | Ses hizmetleri: Whisper + VoxCPM2, voice modülü ve voice-service (SES, 2026-11-07) | değişti | ADR-089 ek 4 |
+| 089 | Ses ajanı: Pipecat oturumu, harness beyin, DPDFNet gürültü bastırma (SES S6, 2026-11-09) | geçerli |  |
+| 090 | Karşılama sayfası hareketi: Motion (Framer Motion), yalnızca landing (2026-11-10) | geçerli |  |
+| 091 | Sır kasası: OpenBao; static seal ile otomatik kilit açma; LiteLLM ana anahtarı iç servise (2026-11-16) | geçerli | `make bao-export` hiç eklenmedi |
+| 092 | Kurum belirteci ve yetkinin kaynağı Keycloak; kurum başına realm (2026-11-17) | geçerli |  |
+| 093 | Dönüşüm dönemi kapandı: denetmen kapıları yeniden zorunlu, kayıt CI'da denetlenir; anayasa belge düzeltmeleri (DZ1, 2026-11-22) | süreç → ADR-105 | ADR-105 |
+| 094 | Taban listeli kod standardı ve koruma kuralları; tür denetleyicisi pyright (DZ2, 2026-11-22) | geçerli | süreç ekleri → ADR-105 |
+| 095 | Hata kodu kuralı: 502 / 503 / 504, değişiklik notu, dış API duyurusu boşluğu (DZ4, 2026-11-23) | geçerli |  |
+| 096 | İş akışı örnekleri (DBOSConfiguredInstance) ve boşaltarak dağıtım (DZ4, 2026-11-23) | geçerli |  |
+| 097 | Modül iç düzeni: `repositories/` yok, depolar `adapters/pg_*`; logger adı `hisar.<alan>` (DZ4, 2026-11-23) | geçerli |  |
+| 098 | Mühendislik ekibi yapısı: 14 ajan, önyüklemeli ortak skill'ler (AS, 2026-11-23) | süreç → ADR-105 | ADR-105 |
+| 099 | Dış HTTP API değişiklik kuralı: duyuru, istekte bir sürüm eşanlamlı, yanıtta hemen (SON, 2026-11-25) | geçerli |  |
+| 100 | Görüşme sonucu şeması: seçimli, yayın sürümünde tanım, voice'ta JSONB, içeriksiz webhook ve okuma API'si (GS, 2026-11-27) | geçerli |  |
+| 101 | Etki haritası, önce kendi kodumuz, davranışsız taşıma (ET, 2026-11-30) | süreç → ADR-105 | ADR-105 |
+| 102 | Süreç sadeleştirme: tek sayfa plan, uygulama kararı, teslim notlu UYGUN, etki haritası eşiği (SS, 2026-12-04) | süreç → ADR-105 | ADR-105 |
+| 103 | CI kapsamı: parçalı tam takım, belge PR'ında belge testleri (CIH, 2026-12-04) | süreç → ADR-105 | ADR-105 |
+| 104 | Koruma Servisi: guard modülü, Generic Guardrail API, profil + taban, LLM yargıç (KS, 2026-12-09) | geçerli |  |
+| 105 | Tek akış: tek plan, tek tasarım turu, tek kontrol; ajan hook'ları (HG, 2026-12-14) | geçerli |  |
+
+- **Eski adlar (EN planı, `505bebb2`):** `genel-asistan` → `general-assistant`, `skill_oku` → `read_skill`,
+  `arac_ara` → `search_tools`, `asistana_sor` → `ask_assistant`, `hatirla` → `remember`, `tl_onayi.py` →
+  `tl_approval.py`, `denetmen.md` → `auditor.md`. Eski ADR metinleri eski adı taşır.
+- **Ölü yollar:** `hisar_core/sandbox_net.py` (ADR-053; kural sandbox sözleşmesinde), `.github/scripts/tl_onayi.py`
+  (ADR-077; bugün `tl_approval.py`), `make bao-export` (ADR-091; hiç eklenmedi).
+- **Başka ADR'nin bölümündeki ekler:** ADR-028 eki (H15) ve ADR-005 eki (H16) ADR-055 bölümünün içindedir
+  (tarihçe; taşınmaz).
+- **Atıl kısımlar:** ADR-015 eki (`hisar-admin`'e `manage-users`) ve ADR-013'teki `hisar-admin` riski (istemci
+  kaldırıldı, ADR-092).
+- ADR-072: KK4 (OBO, belirteç değişimi) yapılmadı. ADR-091: geri dönüş komutu `make bao-export` hiç eklenmedi.
+
+---
+
 ## ADR-001 — Vektör deposu: pgvector
 
 **Karar.** Vektörler Postgres'te pgvector uzantısıyla saklanır.
@@ -118,6 +245,8 @@ ve cevabı yeni bir şablondur.
 
 ## ADR-007 — Salt okunur başlangıç
 
+> **Değişti → ADR-040** (yazma araçları onaylı yazmayla açıldı; salt okunur kısıt kalktı).
+
 **Karar.** Faz 2 ve Faz 3'ün başında ajanlar yalnızca okur.
 
 **Gerekçe.** Yazma yetkisi olunca onay motoru, geri alma semantiği ve etki alanı
@@ -192,6 +321,8 @@ görünmez.
 
 ## ADR-010 — Veritabanı rol ayrımı (RLS'in gerçekten çalışması)
 
+> **Değişti → ADR-091** (süreçler `hisar_svc_*` kullanıcısıyla bağlanır; `hisar_app` girişsiz şablon).
+
 **Sorun.** Postgres'te tablo sahibi ve superuser rolleri RLS politikalarını
 varsayılan olarak **atlar**. Uygulama tabloların sahibi rolle bağlanırsa
 politikalar hiç uygulanmaz — testler geçer, sızıntı sessizce mümkün olur.
@@ -244,6 +375,8 @@ Düşüş varsa geçiş geri alınır.
 
 ## ADR-012 — RAG ve ajan birinci günden, kısıtlarla
 
+> **Değişti → ADR-040** (salt okunur araç kısıtı onaylı yazmayla kalktı).
+
 **Karar.** Mimari tam kapsamlı kurulur: RAG hattı ve ajan katmanı birinci
 günden mevcuttur. Kontrol, kapsamı daraltarak değil kısıt koyarak sağlanır.
 
@@ -264,6 +397,8 @@ artırılmaz; değişiklik denetim kaydına düşer.
 ---
 
 ## ADR-013 — Kimlik: Keycloak, Aşama 1.1'den itibaren
+
+> **Değişti → ADR-092** (tek realm yerine kurum başına realm; Organization ve `hisar-admin` riski atıl).
 
 ADR-004'ü geçersiz kılar.
 
@@ -321,6 +456,8 @@ değiştirmez.
 ---
 
 ## ADR-014 — Kendi kendine kayıt + operatör onayı
+
+> **Değişti → ADR-092** (kurum açılışı kurum realm'iyle; Keycloak organizasyonu yok).
 
 **Sorun.** Kiracı oluşturma yolu tanımlı değildi. Pilot dönemde aktif kiracı
 sınırı 3 ve hepsi tek GPU'yu paylaşıyor; kimin gireceği kontrolsüz olamaz. Öte
@@ -382,6 +519,8 @@ müşteriyle birlikte gelir.
 ---
 
 ## ADR-015 — Kiracı üyeliğinin doğruluk kaynağı: `users` tablosu
+
+> **Değişti → ADR-092** (rol ve grup kurum realm'inde; `tenant_members` izdüşüm; ek atıl).
 
 ADR-013'ün 2. maddesindeki kiracı çözümünü ve 5. maddesindeki "ilk girişte
 satır oluşur" kuralını değiştirir.
@@ -451,6 +590,8 @@ Reddedilen: üyeliği `hisar-users`'a yaptırmak (ops-api'ye portalın hesabı d
 ---
 
 ## ADR-016 — Gözlemlenebilirlik: Prometheus + Loki + Grafana, kendi sunucumuzda
+
+> **Değişti → ADR-029** (Grafana girişi `hisar-ops` realm'inde).
 
 **Sorun.** Loglar on konteynerin `docker logs` çıktısına dağılmış; uygulama logu
 yapılandırılmamış, satırlarda `request_id`/kiracı yok — müşteri "şu istek kimliğinde
@@ -566,6 +707,8 @@ sıralar; GPU sunucusunda vLLM ile), CPU yedeği PP-OCR / Tesseract `tur`. Kıya
 Çince/İngilizce; karar Türkçe taranmış belge setinde ölçülerek verilir.
 
 ## ADR-018 — LiteLLM özellikleri bizim portalımız üzerinden sunulur
+
+> **Değişti → ADR-104** (güvenlik filtreleri LiteLLM yerine Koruma Servisi'nde (guard)).
 
 **Sorun.** LiteLLM (1.103) model geçidinin ötesine geçti: günlük kullanım analitiği, bütçe/limit,
 güvenlik filtreleri (guardrails, policies), MCP geçidi, A2A ajan kaydı, prompt yönetimi, RAG/vektör
@@ -821,6 +964,8 @@ anlamsal anahtara taşınır; sözleşme testi aynı kalır.
 
 ## ADR-024 — Asistan değerlendirmesi: müşterinin altın seti, yargıç + kesin kontroller, süreç içi işçi
 
+> **Değişti → ADR-058** (değerlendirme evaluation modülünde, DBOS'ta; Arq yok).
+
 **Sorun.** Şablon değerlendirmesi (1.7) bizim derlemimizle ve bizim sorularımızla; müşteri kendi dokümanında,
 kendi doğru cevaplarıyla asistanın ne kadar doğru olduğunu ve talimat/model değişince neyin bozulduğunu
 göremiyor.
@@ -866,7 +1011,9 @@ ayrı servise taşınır; master key ihtiyacı için yalnızca o servise verilir
 
 ## ADR-025 — Anlamsal koruma katmanı: desen + küçük koruma modeli + eylem politikası (b' dar kapsamla karar)
 
-**Durum.** Taslak (2026-10-05); **karar (AK, 2026-10-16): b' dar kullanım** — aşağıdaki "Ölçüm, GPU" ve "Uygulama (AK)" ekleri. Taslağın tam kapsamı (talimat saldırısı, küfür, kurum başına kategori ayarı, işaret ekranı) açık kalır.
+> **Değişti → ADR-104** (anlamsal koruma Koruma Servisi'nde (guard modülü)).
+
+**Durum.** Değişti → ADR-104 (Koruma Servisi). Önce taslak (2026-10-05); **karar (AK, 2026-10-16): b' dar kullanım** — aşağıdaki "Ölçüm, GPU" ve "Uygulama (AK)" ekleri. Taslağın tam kapsamı (talimat saldırısı, küfür, kurum başına kategori ayarı, işaret ekranı) açık kalır.
 
 **Sorun.** ADR-019'un koruması desen ve kelimedir. Biçimi belli kişisel veride (TCKN, IBAN, kart) doğru araç,
 ama küfür, hakaret, nefret, İK kararında ayrımcılık, tehdit, kendine zarar, talimat saldırısı (özellikle
@@ -1008,6 +1155,8 @@ gerekiyor; anlamsal koruyucu (b') deneme süresince pasiftir (TL kararı 2026-12
 
 ## ADR-026 — GPU sunucusu modelleri: tek H200, Qwen3.8-27B + bge-m3 + Qwen3-Reranker + Qwen3Guard, `bp-` adları
 
+> **Değişti → ADR-057** (model adı öneki `hisar`, `bp-` eski önek; MY eki madde 7 süreç).
+
 **Durum.** Kabul (2026-10-05). Kurulum elle (ağırlıklar), servisler `compose.gpu.yml`'de; kod tamamlama
 kurulum ve ölçümden sonra. OCR bu aşamada yok.
 
@@ -1140,6 +1289,8 @@ Qwen3.8-27B ve Qwen3Guard-8B `standby` (MY); ağırlıklar diskte. Bilinen zayı
 
 ## ADR-027 — Keycloak giriş ve e-posta teması: keycloak.v2 üstüne marka, kayıt Keycloak'ta kalır
 
+> **Değişti → ADR-090 ek 2** (giriş görünümü sabit koyu tema, Inter).
+
 **Durum.** Kabul (2026-10-05).
 
 **Sorun.** Kayıt ve giriş Keycloak'ın varsayılan görünümünde (koyu çokgen zemin, PatternFly düğmeleri); kullanıcı
@@ -1168,6 +1319,8 @@ değerlendirilir.
 ---
 
 ## ADR-028 — Nesne deposu RustFS (MinIO dağıtımı bıraktı); sürümler özetle sabit
+
+> **Değişti → ADR-028 eki (H15)** (MinIO kaldırıldı; ek ADR-055 bölümünde).
 
 **Durum.** Kabul (2026-10-05). İlk sürümde MinIO resmî ikiliden kendi imajımızla tutuldu; aynı gün **RustFS'e
 geçildi** (aşağıda "Güncelleme").
@@ -1218,6 +1371,8 @@ günlük doğrulanmış yedek; yükseltme bilinçli ve ölçümle. Varsayılan y
 giremez: compose `MINIO_ROOT_*` boşsa açılmaz.
 
 ## ADR-029 — Operatör konsolu: ayrı süreç, ayrı realm (parola + OTP), ayrı ana makine
+
+> **Değişti → ADR-069** (konsol ayrı paket `apps/ops_api` oldu).
 
 **Bağlam.** Başvuru onayı yalnızca sunucuda CLI'dandı ve operatöre bildirim gitmiyordu; operatör kimliği müşteri
 realm'indeydi (kayıt açık, MFA yok, `manage-users` ile operatör rolü atanabiliyordu — 3. tur Y2). Tüm kurumları
@@ -1294,6 +1449,8 @@ anındaki fiyatla yazar); takma ad (bp-judge) modelinin fiyatını taşır. İle
 
 ## ADR-031 — Asistan sağlığı: içeriksiz koşu özeti, kategorili hata, referans kodu
 
+> **Değişti → ADR-059** (koşu kaydı tek `runs` tablosunda; eski tablolar düştü).
+
 **Sorun.** Kurum yöneticisi "asistan yavaş", "cevap vermiyor", "hep bulamadım diyor" şikâyetlerini sayıya
 çeviremiyordu; sohbette hata tek tip mesajdı ("asistan yanıt vermiyor"), müşterinin kendi çözebileceği durumlar
 (bütçe, koruma kuralı, kendi sistemine ulaşılamaması) bizim hatamızdan ayrılmıyordu.
@@ -1333,6 +1490,8 @@ adı, süresi, sonucu ve kayıt sayısı; yeniden deneme / yedek model olayları
 `fallback_used`, `model_role`, `api_run_id`). İçerik yine yok; portalda Analitik › Koşular.
 
 ## ADR-032 — Konuşma geçmişi (portal), bağlam bütçesi, operatör asistan sağlığı ve konsoldan kurum kısıtları
+
+> **Değişti → ADR-082** (bağlam özeti geldi; bütçe ara katmanı son çare).
 
 **Sorun.** (1) Portal sohbeti tarayıcı belleğindeydi: sayfa yenilenince gidiyor, her soruda son 20 ileti
 yeniden yollanıyordu. (2) Modele giden bağlamın sınırı yoktu: `request_input_tokens` tanımlı ama uygulanmıyordu;
@@ -1394,6 +1553,8 @@ saklama bu yüzden ayrıca vardır. Tohum soru tek kişinin ifadesidir ama ancak
 
 
 ## ADR-034 — Kurum SSO'su: sihirbaz + DNS kanıtı + operatör onayı
+
+> **Değişti → ADR-092** (kurum SSO'su kurum realm'inde; DNS kanıtı dnspython'la).
 
 **Sorun.** Kurumlar çalışanlarının kendi kimlik sağlayıcısıyla (Entra ID, AD FS, Google Workspace, Okta) girmesini
 istiyor; rol ve gruplar elle verilmek yerine sağlayıcıdan gelsin. Her kuruma AD FS zorunlu değil: çoğu küçük kurum
@@ -1540,6 +1701,8 @@ yayındaki asistanın denemesidir; `GET /playground/models` (model adları, baş
 
 ## ADR-038 — Sohbete dosya ekleme; memnuniyet her asistanda
 
+> **Değişti → ADR-042** (ham ek kod çalıştırma için 24 saat saklanır).
+
 **Sorun.** (1) Çalışan Sohbet'te "şu PDF'i özetle / bu sözleşmeyi yönetmelikle karşılaştır" diyemiyor; dokümanı
 koleksiyona yüklemek hem yetki (yalnızca yönetici) hem de kalıcılık açısından bu iş için yanlış yer. (2) Genel
 asistanın ve koleksiyon sohbetinin 👍/👎'ı hiçbir sayımda görünmüyordu (sayım `assistants` tablosuna bağlıydı).
@@ -1593,6 +1756,8 @@ vermek istiyor; ama kullanıcı bir yapay zekâyla konuştuğunu her zaman bilme
    - Varsayılan avatar seçimi ön yüzle aynı karma (test iki tarafı da denetler).
 
 ## ADR-040 — Onaylı yazma: MCP yazma araçları kullanıcı onayıyla (insan döngüde)
+
+> **Değişti → ADR-044** (yeni tur yerine kesintili çalıştırma (interrupt)).
 
 **Sorun.** Kurumlar asistanın bağlı sistemlerde iş yapmasını istiyor (Jira'da kayıt açmak, yorum yazmak, izin
 talebi oluşturmak). ANAYASA §7.8 ve ADR-021 madde 5 yazma araçlarını "onay akışı gelene kadar" kapalı tutuyordu.
@@ -1748,6 +1913,8 @@ ortam); "Üretime al" test sürümünü üretime geçirir ve yayın kuralları o
 
 ## ADR-044 — İzin katmanı ve kesintili çalıştırma (onayda dur, kaldığı yerden devam)
 
+> **Değişti → ADR-064** (checkpointer `langgraph-checkpoint-postgres`; kendi saver'ımız kalktı).
+
 **Sorun.** Onaylı yazma (ADR-040) "öneri + yeni tur" ile çalışıyordu: onaydan sonra yeni bir çalıştırma açılıp araç
 çağrısı ve sonucu konuşmaya yapay olarak ekleniyordu; model planına kaldığı yerden devam edemiyordu. Karar kuralları
 kodda dağınıktı; önizleme ve değerlendirmede yazma tamamen gizliydi, yazmalı asistan üretimden önce denenemiyordu.
@@ -1815,6 +1982,8 @@ dosya sistemi + `read_file` ile sunmak (çerçeve araçlarını açmak, ADR-041 
 betik çalıştırma (H5).
 
 ## ADR-046 — Çalıştırma API'si, kanal başına yazma politikası, gömülü pencerede onaylı yazma
+
+> **Değişti → ADR-059** (arka plan DBOS'ta; `api_runs` tablosu düştü).
 
 **Sorun.** Asistan tam yetenekle (onaylı yazma, kod çalıştırma, dosya) yalnızca portal sohbetinde çalışıyordu.
 API'den çağıran uygulama yazma yapamıyor, onay veremiyor, üretilen dosyayı alamıyordu; `/v1/chat/completions`
@@ -1918,6 +2087,8 @@ oran ölçüm betiklerinde Langfuse deneyiyle (H19). OT kademe kapısı son koş
 
 ## ADR-048 — Ölçek: araç kataloğu, anlamsal araç seçimi, çok kopyalı yürütücü, webhook
 
+> **Değişti → ADR-059** (yürütücü Arq değil DBOS; Redis yalnızca kiracı kapısı).
+
 **Sorun.** Kurum yüzlerce sistem bağlayabilir. agent-service her çalıştırmada LiteLLM `/mcp` ucundan kurumun bütün
 sunucularının araçlarını canlı listeliyordu: yavaş, ve tek sunucu sorunluysa (ya da bağlantı yeni silindiyse) liste
 toptan düşüyordu — H7 e2e'sinde "bağlantı silinince araçlar düşüyor" böyle görüldü. Modele verilen araçlar sunucu
@@ -1967,6 +2138,8 @@ e2e yeniden açıldı). Ayrıca bulunan: `sandbox-sweep` politikasında `s3:GetB
 kovasını H5'ten beri silemiyordu — düzeltildi, politika testi eklendi.
 
 ## ADR-049 — Yönetişim: bağlı sistem araçları için kurum kuralları, bağımlılık uyarıları
+
+> **Değişti → ADR-085** (kural sonucuna `second` (işleme dört göz) eklendi).
 
 **Sorun.** Bir araç ya açık ya kapalıydı. "Jira'ya yalnızca SCRUM projesinde kayıt açılsın", "API'den otomatik yazmada
 5 günden uzun izin yine onaya gitsin", "JQL bir proje içersin" gibi kurallar için yer yoktu; izin katmanındaki kanca
@@ -2160,6 +2333,8 @@ eklendi). Kademe 4 isteği (`payload.level = 4`, O4): yalnızca kademe 3'teki g�
 
 ## ADR-053 — Sandbox: kurumun izin listesiyle ağ, kalıcı çalışma alanı
 
+> **Değişti → ADR-065 / ADR-081** (Docker ağı yerine küme vekili; internet kipi eklendi).
+
 **Sorun.** Kod çalıştırma (ADR-042) tamamen ağsız: kurumun kendi kur / stok servisinden veri çeken ya da genel bir
 API'den bilgi alan analiz yapılamıyor. Ayrıca oturum bir çalıştırmayla bitiyor: aynı konuşmada ikinci soruda önceki
 turun ürettiği dosya yok, her şey baştan.
@@ -2208,6 +2383,8 @@ kalıcı diskinde (askıya alma / sürdürme); `sandbox/workspaces/` öneki, kay
 `SANDBOX_EGRESS_SECRET`; portalda Koruma › Kod çalıştırmada internet erişimi (IE sonrası: Koruma › İnternet erişimi) ve Yetenekler › İnternete çıkabilir.
 
 ## ADR-054 — Alt asistan: onaylı yazma, derinlik 2, paralel
+
+> **Değişti → ADR-059 / ADR-087** (onay alt çizge ad alanında; alt asistan kapıdan yer almaz).
 
 > **Kısmen geçersiz — ANAYASA §14, ADR-055.** `ApprovalScope` + `uuid5` ile elle iç içe onay geçici çözümdür; §6.1 Ç1'e göre LangGraph alt çizge ad alanlarına taşınır.
 
@@ -2461,6 +2638,8 @@ sarılır ya da H16 öncesi yedeklerden (`infra/backups/clickhouse-v3-*`, `make 
 
 ## ADR-056 — İş kuyruğu ve dayanıklı iş akışı: DBOS Transact (H17, 2026-10-13)
 
+> **Değişti → ADR-059** (K1 istisnası kalktı; `/v1/runs` da DBOS'ta).
+
 **Karar.** Arq ve kendi süpürücü / yeniden kuyruklama / kurtarma kodumuz yerine DBOS Transact 3.2.0 (MIT), Postgres
 üzerinde. Uygulama sürücüsü asyncpg → psycopg 3 (DBOS'un sürücüsü; serileştirme yeniden denemesi yalnızca onunla).
 - **Üretici:** `Jobs` portu (`hisar_core/jobs.py`, stdlib) → adaptör `DbosJobs` (`DBOSClient.enqueue_in_transaction`):
@@ -2602,6 +2781,15 @@ onay bu checkpointer'a dayanacak.
 `tests/db/test_task_store.py` denetler), `tenant_id` varsayılanı + RLS. Ad alanı görevin kimliği (UUID) olduğu için
 kiracılar arası anahtar çakışması yok.
 
+**Ek — OJ (2026-12-15).** Paket 3.3.0'a çıkar (zincirle langgraph-sdk 0.4.17, langsmith 0.16.12). Gerekçe: orjson
+3.12.0'da PYSEC-2026-4403 (`loads`'ta hash çakışmasıyla anahtar yer değiştirmesi), 4404 ve 4406 (`dumps`'ta heap
+taşması), 4405 (`loads`'ta serbest bırakılmış memoryview kullanımı); 3.13.0 dahil düzeltme yok. Zincirin yeni sürümleri
+orjson yerine meteorjson kullanır (Trail of Bits çatalı, aynı lisans, Trusted Publishing). Şema (`MIGRATIONS`, store
+`MIGRATIONS` / `VECTOR_MIGRATIONS`) 3.1.3 ile aynı; göç yok. Reddedilen: pip-audit süreli istisnası (açık kodda
+kalırdı). Geri dönüş koşulu: meteorjson'ın Trail of Bits bakımı 2027-05-31'de biter (README: geçici çatal); o tarihten
+önce zincirin orjson'a dönüşü ya da kalıcı yer gözden geçirilir; sorun çıkarsa yükseltme geri alınır ve orjson için
+süreli istisna planlanır.
+
 ---
 
 ## ADR-057 — inference modülü; dış (frontier) modeller mekanizmayla kapalı (H18, 2026-10-14)
@@ -2638,6 +2826,8 @@ ayırmayı (ayrı yetki) gerektirir — LiteLLM yeteneğine bağlı, ayrı karar
 (ayrı çıkış vekili) birlikte kurulur, ret kaldırılır.
 
 ## ADR-058 — evaluation modülü; ölçüm Langfuse deneyi; evals/ iki katman (H19, 2026-10-14)
+
+> **Değişti → ADR-059** (yoklama `Runs` üzerinden; `ChatService` yolu kalktı).
 
 **Karar.** Asistan değerlendirmesi `backend/modules/evaluation/` (ADR-024, ADR-047'ye ek).
 - **Sözleşme:** `Evaluations` (set, koşu, kayıt, okuma — portal router'ı), `EvalRecords` / `EvalRecordsFor`
@@ -2970,6 +3160,8 @@ ADR-058 (`AssistantFacts` studio'da), ADR-060 (`AssistantSlugs` okuma sözleşme
 
 ## ADR-068 — conversations modülü; saklanan metnin maskelenmesi port arkasında (M5, 2026-10-15)
 
+> **Değişti → ADR-104** (saklanan metin maskesi guard modülünde (`StorageMasker`)).
+
 **Sorun.** Konuşma geçmişi, sohbet ekleri, geri bildirim, soru konuları ve sohbet çağrısı portalda; iş akışları iki
 süreç paketine dağılmıştı (`portal_api/workflows/conversations`, `ingest_worker/workflows/conversations`, ingest-worker
 servisi); konuşma ve geri bildirim SQL'i asistan / koleksiyon tablolarına JOIN yapıyordu; yükleme kodu dört router'da
@@ -3279,6 +3471,8 @@ bağlı). İstenirse dört göz türü olarak eklenir.
 
 ## ADR-075 — Otonom görevler, kademe 3: kurala uyan yazma onaysız (OT O3, 2026-10-19)
 
+> **Değişti → ADR-082** (görevin ortak thread'i kalktı).
+
 **Bağlam.** O2'de görevin her yazması sahibinin onay kutusuna düşüyordu. Tekrar eden, sınırları belli işler (ör. "SCRUM
 projesinde kapanan kartın notunu ekle") için her seferinde onay iş yükü; ama yazmayı onaysız açmak §7.8'in istisnasıdır.
 TL kararı (2026-10-19, "uygundur çerçeveye göre ilerle"; K1 kurum kuralı, K2 `api_auto_tools` taşınmaz, K3 eşikler,
@@ -3322,6 +3516,8 @@ imzalı olay → kendisi yaptı). O3 dışında kalan çerçeve boşlukları: on
 zamanlanmış koşu ucu, uzun işte plan aracı (O4).
 
 ## ADR-076 — Otonom görevler, kademe 4: tam otonomi (OT O4, 2026-10-19)
+
+> **Değişti → ADR-082 / ADR-086** (plan ve belleğin kademe şartı, ayrı `task_memory` anahtarı kalktı).
 
 **Bağlam.** O3'te görev yalnızca kurum kuralına uyan yazmaları onaysız yapıyordu. Sınırları belli, kademe 3'te sorunsuz
 çalışmış görevler için her işleme kural yazmak yük; ama onaylı yazma listesinin tamamını açmak §7.8'in en geniş
@@ -3428,6 +3624,8 @@ sunucudan okundu.
 **Ek 1 — taban 0.0.86 (GGI, 2026-12-04; Ubuntu 24.04; yayın notları 0.0.84–0.0.86 okundu); geri dönüş koşulu aynı.**
 
 ## ADR-079 — Güvenlik tarama araçları (GT, 2026-10-25)
+
+> **Değişti → gecelik tarama** (gecelik Trivy taraması CI'a bağlandı (`security-nightly.yml`); ADR eki yok).
 
 **Bağlam.** TL (2026-10-25): "sistemde full bir security scan yapalım"; araçlar test aracı olarak eklenir, önce rapor.
 Yığında güvenlik taraması yoktu (ruff'ın `S` kuralları bilerek kapalı; bağımlılık ve imaj zafiyeti hiç taranmıyordu).
@@ -3680,6 +3878,8 @@ ops-api `GET /ops/capacity` (operatör). Redis'te `ops` kullanıcısına `%R~gat
 ---
 
 ## ADR-088 — Ses hizmetleri: Whisper + VoxCPM2, voice modülü ve voice-service (SES, 2026-11-07)
+
+> **Değişti → ADR-089 ek 4** (S4b'deki "akmaz" kararı değişti).
 
 **Bağlam.** STT / TTS hizmet olarak, ses stüdyosu, klonlama, ses ajanı ve santral istendi (TL, 2026-11-06 / 07);
 veri binadan çıkmamalı. 0. aşama ölçümü (docs/planlar/SES.md): VoxCPM2 TTFA p95 4 eşzamanlıda 338 ms, RTF 0,19;
@@ -4207,7 +4407,8 @@ açılınca" eklemeyi ertelemişti. Aynı denetim §8 ve §2'de gerçeği yansı
 1. **§10 dönüşüm notu kalkar;** tasarım ve teslim kapıları, `docs/denetim/` kaydı ve reviewer turu yeniden zorunlu.
    docs/20 "tamamlandı"; açık maddeleri §15.9, §15.30 ve §17.10'da izlenir. CLAUDE.md'deki "Dönüşüm dönemi"
    satırı kalkar.
-2. **CI › Kapı kaydı genişler** (`.github/scripts/tl_approval.py`, yalnızca standart kütüphane, yeni bağımlılık yok):
+2. [**ADR-105 madde 7 ile değişti:** kayıt yalnızca sona eklenir; karar son tasarım bölümünden okunur.]
+   **CI › Kapı kaydı genişler** (`.github/scripts/tl_approval.py`, yalnızca standart kütüphane, yeni bağımlılık yok):
    - Kapsam: `backend/`, `frontend/`, `infra/`, `catalog/`, `evals/`, `.github/` ya da alan belgelerinden (`docs/`
      altında; `docs/ANAYASA.md`, `docs/adr/`, `docs/planlar/`, `docs/denetim/` dışı) birini değiştiren commit
      iletisinde `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>` satırı.
@@ -5020,6 +5221,7 @@ yanlış pozitif silmeleri yeniden ayrı TL onaylı commit'e döner.
 `docs/denetim/2026-11-25-tl-karar-son-kapanis.md`): yönetici kapanış kararı ve hat sonu reviewer; BK teslim kaydı
 (`docs/denetim/2026-11-25-bk-teslim.md`) bulgu 2. **Karar:**
 1. [**ADR-102 ile değişti:** yetki kalıcıdır, plan başına TL kaydı gerekmez; kapsam ve sınırlar ADR-102 madde 2'de.]
+   [**ADR-105 ile kaldırıldı:** kayıt dosyası ve `Yönetici kararı:` satırı yok; uygulama seçimi `Keşif:` satırıdır.]
    **Yönetici kapanış kararı (§10'a sınırlı istisna).** TL bir plan için yetkiyi kendi sözüyle bir `docs/denetim/`
    kaydına (`<tarih>-tl-karar-<plan>-<konu>.md`) yazdırırsa yönetici o planın kapsamı içinde **davranışı değiştirmeyen
    kapanış kararlarını** verir. Tanım: planın açıkça adını vermediği iç ad (yardımcı, sınıf, test kurumu kısa adı) ya da
@@ -5038,7 +5240,8 @@ yanlış pozitif silmeleri yeniden ayrı TL onaylı commit'e döner.
      her commit iletisinde `Yönetici kararı: docs/denetim/<kayıt>.md` satırı bulunur; TL kararı geri alabilir (yeni
      commit'le); teslim kapısı kayıtları ve ileti atıflarını tek tek denetler;
    - (e) yetki TL'nin kayıtta adını verdiği planla sınırlıdır; başka plana taşınmaz.
-2. **Hat sonu toplu reviewer.** Hat: aynı aşamada aynı sahibin sırayla yürüttüğü adımlar. `reviewer` her adım
+2. [**ADR-105 madde 6 ile kaldırıldı:** ara inceleme ve commit başına veto / onay yok; tek kontrol sonda.]
+   **Hat sonu toplu reviewer.** Hat: aynı aşamada aynı sahibin sırayla yürüttüğü adımlar. `reviewer` her adım
    commit'ini ayrı değil, hattın son commit'inden sonra hattın commit'lerini birlikte inceler. **Sahipler arası zincir:**
    bir commit başka sahibin adımının girdisiyse (plan sırasında o adım bu commit'ten sonra başlıyorsa) hat o noktada
    kapanır; reviewer o noktaya kadarki commit'leri bağımlı adım başlamadan inceler, bulgu aynı sahibin düzeltme
@@ -5052,7 +5255,8 @@ yanlış pozitif silmeleri yeniden ayrı TL onaylı commit'e döner.
    `Bağlı dosya: infra/openbao/db-roles.toml (sahip: devops, danışıldı)`. **Bir sürece modül rolü ekleyen (yetkiyi
    genişleten) satırda** `security` danışılır ve iletide ayrıca `Güvenlik danışması: <rol> (<süreç> += <modül>)`
    yazılır; daraltan satır için security danışması plana bağlıdır.
-4. **`TL istisnası:` ileti satırı.** Kapalı listede olmayan başka sahipli bir dosyaya TL'nin tek seferlik yazılı
+4. [**ADR-105 madde 7 ile değişti:** TL kararı işin kayıt dosyasında bölümdür; `TL istisnası:` satırı kalır.]
+   **`TL istisnası:` ileti satırı.** Kapalı listede olmayan başka sahipli bir dosyaya TL'nin tek seferlik yazılı
    kararıyla dokunulan commit'te `Bağlı dosya:` yerine
    `TL istisnası: <YYYY-AA-GG> — "<TL'nin sözü>" — <yol> (sahip: <rol>, danışıldı; kayıt docs/denetim/<kayıt>.md)`
    yazılır; karar önce `docs/denetim/<tarih>-tl-karar-<plan>-<konu>.md` kaydına yazılır. `Bağlı dosya:` etiketi yalnızca
@@ -5218,6 +5422,7 @@ ayıran kural yoktu.
    saklanan veri, başka modül ya da süreç ve başka sahipli tüketiciler; çağıran / içe aktaran, test, eval ve belge
    tüketicileri uygulamada zorunlu aranır. Bu maddedeki "Yönetici kapanış kararına girmez (ADR-098 ek 5 madde 1 a)"
    cümlesi yalnızca planda yazılması zorunlu türler için geçerlidir; öteki tüketiciler ADR-102 madde 2 (A)'dır.]
+   [**ADR-105 madde 5 ile değişti:** listede olmayan tüketici keşiftir; riskli alana değiyorsa tetiktir.]
    **Etki haritası (§10).** Var olan bir adın yerini, adını, imzasını ya da davranışını değiştiren ya da onu silen plan,
    her ad için tüketicileri ölçümle listeler (arama komutu ve sonucu). Her tüketicinin güncelleyeni ve adımı, B8 / §7.9
    sırası ya da "değişmez, çünkü …" yazılır. Uygulayan ajan yazmadan önce haritayı güncel HEAD'de yeniden ölçer.
@@ -5291,11 +5496,14 @@ listede olmayan tüketiciyi dışarıda bırakıyordu. ADR-101 geri dönüş mad
 değerlendirilmesini istiyordu; BG bu değerlendirmedir.
 
 **Karar.**
-1. **Plan biçimi.** Plan iki bölümdür.
+1. [**ADR-105 madde 2 ile değişti:** plan tek sayfa, uygulama ayrıntısız.]
+   **Plan biçimi.** Plan iki bölümdür.
    - Sayfa 1 TL içindir: ne, neden, kapsam dışı, en çok 3 karar sorusu (önerili), kabul ölçütü, adım → sahip, risk.
    - Teknik ek denetmen içindir.
    - Üçten çok karar sorusu planın bölünmesi demektir.
-2. **Uygulamada çıkan değişiklik (§10).** Uygulayan ajan durur, yönetici türü belirler:
+2. [**ADR-105 madde 5 ile kaldırıldı:** (A) / (B) / (C) yerine keşif ve üç tetik; son alt madde (yasaklar) aynen
+   kalır.]
+   **Uygulamada çıkan değişiklik (§10).** Uygulayan ajan durur, yönetici türü belirler:
    - (A) **Yönetici uygulama kararı.** Kalıcı yetkidir; ADR-098 ek 5 madde 1'in plan başına TL kaydı şartı kalkar.
      Kapsamı:
      - ek 5'in üç türü (iç ad, hat içi sıra, planın listelediği eşdeğer seçenek);
@@ -5330,7 +5538,8 @@ değerlendirilmesini istiyordu; BG bu değerlendirmedir.
    - Hiçbir tür şunlara izin vermez: test silme ya da atlatma; test beklentisini zayıflatmak (assert kaldırma ya da
      gevşetme, skip / xfail, toleransı genişletme) ya da planlanan testi daraltmak (seviye, kapsam); kabul ölçütünü
      gevşetme; kapı atlatma; denetmen kararını yorumlama. Tür belirsizse (C) geçerlidir.
-3. **Teslim notlu UYGUN (§10, §12).**
+3. [**ADR-105 madde 4 ile değişti:** ADR-105 madde 5 tetiklerine girmeyen her bulgu not; "tek yol" ölçütü yok.]
+   **Teslim notlu UYGUN (§10, §12).**
    - Denetmen, yalnızca madde 2 (A) / (B) türünde kalan bulgularda `KARAR: UYGUN` ve `TESLİM NOTLARI` listesi yazar.
      Ölçüt: notun karşılanması tek yol bırakır; planın davranış, kabul ölçütü, test seviyesi ya da etki haritasının
      zorunlu tür cümlesini değiştirmez. Değiştiriyorsa bulgu (C) türüdür ve karar ŞARTLI UYGUN olur. Örnek notlar:
@@ -5344,7 +5553,9 @@ değerlendirilmesini istiyordu; BG bu değerlendirmedir.
    - Aynı değişikliğin çağıran / içe aktaran, test, eval ve belge tüketicileri uygulamada sahip ajanca `git grep` ile
      zorunlu olarak aranır; testleri adımın hedefli testine girer. Bunlar madde 2 (A)'dır.
    - "Listede olmayan tüketici plan dışıdır" kuralı yalnızca planda yazılması zorunlu olan türler için geçerlidir.
-5. **Tur, soru ve kapsam.**
+5. [**ADR-105 ile kaldırıldı:** iki tur hedefi ve üçüncü tur sorusu; tasarım kapısı tek tur. Son alt madde (TL
+   isteğini aşan öneri) kalır.]
+   **Tur, soru ve kapsam.**
    - Hedef plan başına en çok 2 sürüm ve en çok 2 tasarım turudur.
    - Üçüncü tur gerekirse yönetici, turdan önce TL'ye tek soru sorar: böl, daralt ya da devam.
    - Uygulama boyunca TL'ye yalnızca madde 2 (B) / (C) soruları gider. İş sonunda tek özet verilir: yapılan, uygulama
@@ -5396,7 +5607,8 @@ Yalnızca plan ya da kayıt değişen PR da aynı süreyi bekliyordu.
    - Belge testleri: `backend/tests/test_agent_docs.py`, `backend/tests/test_modules.py`,
      `backend/tests/test_update_plan.py`, `backend/tests/test_tl_approval_check.py`, `backend/tests/test_ci_parts.py`
      (ADR-103 metnini okuyan eşitlik testi; bu listeyi değiştiren belge PR'ında da koşar),
-     `backend/tests/test_english_code.py` (.claude altındaki dosya adlarını denetler; ek 1).
+     `backend/tests/test_english_code.py` (.claude altındaki dosya adlarını denetler; ek 1),
+     `backend/tests/test_agent_hooks.py` (.claude/settings.json dosyasını okur; ek 2).
 
    Bu listeler `ci_parts.py`'de harfiyen aynıdır (`backend/tests/test_ci_parts.py` eşitlik testi); değiştirmek
    anayasa değişikliğidir (`PARTS` hariç).
@@ -5423,6 +5635,10 @@ eklenen Türkçe adlı dosya ancak `main` push'unda kırmızı verirdi (hat sonu
 `DOCS_TESTS` aynı değişiklikle güncellendi; eşitlik testi değişmedi. Aynı incelemeyle `test_ci_parts.py`, `ci.yml`
 backend matrix `part:` listesinin `sorted(PARTS)`'a eşit olduğunu da denetler (yeniden dengelemede parça sessizce
 düşmez).
+
+**Ek 2 (2026-12-14, HG; ADR-105 madde 8).** Madde 3 belge testleri listesine `backend/tests/test_agent_hooks.py`
+eklendi: test .claude/settings.json dosyasını okur, belge PR'ında da koşmalıdır. `ci_parts.py` › `DOCS_TESTS` aynı işte
+güncellenir; eşitlik testi değişmez.
 
 ---
 
@@ -5645,3 +5861,107 @@ Geri dönüş koşulu:
   (reddedilen seçenek);
 - kurum anahtarının kötüye kullanımı ya da unutulup açık kalması görülürse süreli kapatma ve operatör uyarısı ayrı
   planla eklenir (kapsam dışı bırakıldı).
+
+---
+
+## ADR-105 — Tek akış: tek plan, tek tasarım turu, tek kontrol; ajan hook'ları (HG, 2026-12-14)
+
+**Durum:** kabul (TL 2026-12-14: "Bu ADR son geliştirmeden bağımsız tüm platfromu kapsamalı hook tarafı okey";
+"Kritikleri engellesin"; iş başına tek kayıt: "Evet, tek dosya"). Plan `docs/planlar/HG.md` sürüm 5.
+
+**Bağlam.** Platformdaki her iş (kod, test, altyapı, katalog, değerlendirme, alan belgesi) aynı sırayla ilerler: plan,
+TL onayı, tasarım kapısı, kod, inceleme, teslim kapısı, push. Bu sıra doğrudur ve kalır. Zamanla sıranın içine,
+küçük bir bulguyu yeni plan sürümüne, yeni tasarım turuna, ara incelemeye ya da yeni kayıt dosyasına çeviren kurallar
+eklendi. Bu kurallar aynı işe birden çok kez baktırır; denetimin gücünü artırmaz.
+
+**Karar.**
+1. **Tek akış.** Hangi iş olursa olsun: plan → TL onayı → tasarım kapısı (tek tur) → kod → tek kontrol (sonda) →
+   TL push onayı → CI → birleştirme. İş türüne göre ayrı yol (hafif / tam) yoktur.
+2. **Plan tek sayfadır:** amaç, kabul ölçütleri, etki haritası (§10, eşik ADR-102 madde 4), riskli alanlar (güvenlik ve
+   yetki, kiracı, veri, dış API, kalite veto alanı: şablon / arama / değerlendirme seti ve eşiği), modül (§2) ve modüller
+   arası sözleşme, üretilen ya da dış şema değişikliğinin alan düzeyinde taslağı, adım → sahip ve test seviyesi (§9), en
+   çok üç TL sorusu (önerili); varsa hazır çözüm notu (§6) ve yama şüphesi (§1.1). Uygulama ayrıntısı (iç ad, dosya içi yapı, kod ya da test metni) planda yer almaz. Harfiyen metin yalnızca
+   işin konusu anayasa, ADR, `.claude` ya da kullanıcıya görünen metinse yazılır ve ayrı ek dosyada durur.
+3. **Doğrulama erken yapılır.** Altyapı ya da dış bileşen (imaj, sürüm, model, tarayıcı, dış API, LiteLLM, küme)
+   işinde kabul ölçütünü sınayan gerçek denetim ya da derleme plan onayından önce bir kez, oturumun geçici dizininde
+   koşulur; çıktısı plana girer. Koşulamıyorsa nedeni ve koşulacağı adım planda yazılır.
+4. **Tasarım kapısı tek turdur.** Denetmen bakar; değişiklik §11 veto konusuna dokunuyorsa `security`, dış API'de
+   `public-api-engineer`, kalite veto alanında `ai-quality` aynı turda bakar. Kararlar:
+   - `UYGUN`: bulgular `TESLİM NOTLARI` olarak kayda yazılır. Plan dosyası değişmez; plan ve notlar birlikte işin
+     tanımıdır. Notları sahip ajan karşılar, tek kontrol her notu doğrular.
+   - `YENİDEN`: bulgu madde 5'teki üç tetikten birine giriyorsa (tasarımda da aynı liste) ya da plan riskli alanı işaretlememiş ama içeriği §11 veto konusuna veya dış API'ye dokunuyorsa. Yeni plan sürümü, TL onayı, yine tek tur.
+   - `UYGUN DEĞİL`: iş durur, TL karar verir.
+   Kod yalnızca `UYGUN` kararla yazılır. Tasarım kapısında `ŞARTLI UYGUN` kararı yoktur.
+5. **Keşif tur açmaz.** Kod sırasında çıkan her şey (yeni sürüm bulgusu, betik hatası, eksik tüketici, iç ad, sıra,
+   kayıt yeri …) planı iptal etmez. Sahip ajan çözer, commit iletisine `Keşif: <ne> — <çözüm>` yazar; keşifler teslimde
+   TL'ye tek tabloyla raporlanır. **Yeni tur yalnızca şu üç tetikle açılır:**
+   - kabul ölçütü değişir (kullanıcıya görünen davranış; veto alanında eşik, set ya da ölçüm tabanı dahil);
+   - kapsam genişler (yeni iş, yeni bağımlılık ya da teknoloji, §6 hazır çözüm seçiminin değişmesi, yama; sahiplik ya da istisnası; mimari / kod standardı kuralının, taban ya da izin listesinin kapsamı);
+   - güvenlik ya da yetki, kiracı sınırı, veri (göç, saklanan ad), modüller arası sözleşme, üretilen şema ya da dış API'ye planda olmayan bir dokunuş.
+   Tetikte iş durur, TL'ye tek soru gider; TL kabul ederse madde 4'teki `YENİDEN` yolu izlenir. Tür belirsizse
+   tetiktir. Hiçbir keşif şunlara izin vermez: testi silmek, atlatmak ya da beklentisini zayıflatmak, planlanan testi
+   daraltmak, kabul ölçütünü gevşetmek, kapı atlatmak, denetmen kararını yorumlamak.
+6. **Tek kontrol, sonda.** Aşama sonunda, push'tan önce reviewer ve denetmen; değişiklik §11 veto konusuna dokunuyorsa `security` /
+   `ai-quality`, dış API'de `public-api-engineer` birlikte bakar. Kod ya da teste ait bulgu aynı kapıda kapanır:
+   düzeltme commit'leri atılır, bulguyu veren rol açık bulguları ve düzeltme commit'lerinin diff'inin tamamını okur; düzeltme diff'i açık bulguların dışına çıkıyorsa kapanış verilmez (o değişiklik keşif ya da tetik olarak değerlendirilir); kapı komutları düzeltmeden sonra yeniden koşar ve sonuç aynı bölüme yazılır; karar aynı kayıt
+   bölümüne yazılır.
+   Teslimdeki `ŞARTLI UYGUN` böylece kapının içinde `UYGUN`'a döner; yeni tur açılmaz. Bulgu bir tetikse madde 5.
+   Veto ve dış sözleşme onayı bu iki noktada (tasarım, tek kontrol) verilir; commit başına ayrı onay ve iş ortasında
+   ara inceleme yoktur. Push yalnızca `UYGUN` tek kontrolle yapılır.
+7. **İş başına tek kayıt dosyası** (`docs/denetim/<tarih>-<iş>.md`). Her kapı kararı ve TL kararı sona numaralı bölüm
+   olarak eklenir; önceki bölüm değişmez, değişirse karar düşer. CI (`tl_approval.py`) şunları denetler: kayıt yalnızca
+   sona eklenmiştir (kaydın eklendiği commit'ten atıf yapan commit'e kadar her sürüm bir öncekini önek olarak içerir);
+   karar kayıttaki son `Tasarım kapısı` bölümünden okunur ve o bölümün ilk iki satırı `PLAN SÜRÜMÜ` (ilk SHA = atıftaki
+   SHA) ile `KARAR: UYGUN`'dur. Denetmenin kararı düşürmesi (§12) aynı `PLAN SÜRÜMÜ` ile yeni bir `Tasarım kapısı`
+   bölümüdür. Bu kararın yürürlük commit'inin torunu olan commit'te eklenen kayıt bölümlüdür; bölümsüz dosya yalnızca
+   öncekilerde tek tasarım bölümüdür.
+8. **Ajan hook'ları** (`.claude/settings.json`, betik `.github/scripts/agent_hooks.py`). Engeller: `.env` okuma ya da
+   tarama, `git push --force` ve türevleri (`--force-with-lease`, `+refspec`), `git commit --amend`, `git rebase`, `-F` dışı ya da `tl_approval.py --pending`'den geçmeyen
+   `git commit`. Geri bildirim: düzenlenen dosyada ruff, prettier, eslint. Alt ajan bitişinde aralık denetimi. Hook
+   erken uyarıdır, CI bağlayıcı kalır. `.claude/settings.json` değişikliği anayasa değişikliği gibi işlem görür.
+9. **Değişmeyenler.** §7 değişmezleri, `security` ve `ai-quality` vetosu, `public-api-engineer` onayı, kiracı
+   izolasyonu, §8 yığın tablosu, "bir satır dahil kapısız kod yok", `TL onayı:` ve `Denetim:` satırları, CI, etki
+   haritası, adım başı commit, aynı anda tek aşama kodu, acil durum yolu, düzenli denetim, anayasa değişikliği
+   incelemesi. Değişen yalnızca aynı işe kaç kez bakıldığıdır.
+   **İstisna (TL 2026-12-14):** `infra/openbao/db-roles.toml`'da rol yetkisini genişleten satır commit başına `security`
+   danışması ve `Güvenlik danışması:` satırı ister (ADR-098 ek 5 madde 3); madde 6'daki "commit başına onay yok" buna uygulanmaz.
+   **Yürürlük.** Bu karar yürürlük commit'inden sonra TL onayı alan plan sürümlerine uygulanır (ADR-101 emsali).
+   İstisna: GGI, TL kararıyla (2026-12-14, "GGI'yi ADR-105 kabul edilene kadar beklet") bu kurallarla kapanır. HG'nin
+   kendisi baştan sona önceki kurallarla tamamlanır.
+10. **Yürürlükten kaldırılanlar.** Bu karar şunları kaldırır ya da değiştirir (metinler anayasa ve rol dosyalarından
+    aynı commit'te silinir): tasarım kapısında `ŞARTLI UYGUN` ve şart sonrası yeniden denetim; `TESLİM NOTLARI`'nın
+    "tek yol" ölçütü; ADR-102 madde 2'nin (A) / (B) / (C) ayrımı ve kayıt dosyaları (`yonetici-karar`, `tl-karar`),
+    `Yönetici kararı:` ve `Tüketici:` satırları; "planın sabitlediği ad ve yol"un yeni sürüm açması; listede olmayan
+    tüketicinin işi durdurması; iki tur hedefi ve üçüncü tur sorusu; teslimde şart sonrası yeni kayıt dosyasıyla
+    yeniden teslim; sahipler arası zincirde ara inceleme; veto ve dış sözleşme onayının commit başına verilmesi; her
+    kararın ayrı dosyası; kullanıcıya görünen metnin (bugünkü (B) türü) TL'ye önceden sorulması: kullanıcıya görünen
+    metin keşif olur, TL onu teslimde görür.
+11. **ADR durum dizini.** `docs/adr/README.md`'nin başındaki dizin her ADR'nin durumunu (`geçerli`, `değişti → ADR-x`,
+    `atıl`, `süreç → ADR-105`) gösterir; çelişkide ADR metni ve işaret notunun gösterdiği yerine geçen ADR'nin metni
+    geçerlidir. Bir ADR'yi değiştiren yeni ADR, eskisinin başlığının altına tek
+    satır işaret notu ekler ve dizini aynı commit'te günceller. Eski ADR metinlerinde geçen eski adlar (EN planı) ve
+    ölü yollar dizindeki notla karşılanır; karar metinleri değişmez.
+12. **Eski kayıtlar.** `docs/denetim/` altındaki eski kayıtlar, açık dal (`claude/ggi`) kapandıktan sonra silinir;
+    kod, belge ya da anayasa atfı alan dosyalar kalır. İçerik git geçmişinde durur.
+
+**Gerekçe.** Bir işe ne kadar sık bakıldığı ile ne kadar iyi bakıldığı ayrı şeylerdir; güvence, doğru noktada bir kez
+ve eksiksiz bakmaktan gelir. Tasarımda kabul ölçütü, kapsam ve riskli alanlar; sonda ise kodun kendisi denetlenir, bu
+iki nokta arasında çıkan küçük konular kaydedilip sonda doğrulanır. Gerçek risk taşıyan değişiklikler (madde 5'teki
+üç tetik) yine yeni tura gider. Bilinçli tek gevşeme madde 10'daki kullanıcıya görünen metindir: TL onu önceden değil
+teslimde görür. Kayıt tek dosyada
+toplanınca hem karar izi korunur hem de kaydın kendisi yeni iş doğurmaz.
+
+**Reddedilenler.**
+- Tasarım kapısını küçük işlerde atlamak: "bir satır dahil" ilkesini boşaltır.
+- `ŞARTLI UYGUN`'u kod izni yapmak: kabul ölçütünü değiştiren bulgu da kodu başlatırdı; yerine `YENİDEN` ayrımı.
+- İşe göre hafif / tam yol: ikinci bir akış ve sınıflama tartışması doğurur; riskli alan işareti aynı işi görür.
+- Yalnızca CI'a güvenip tek kontrolü kaldırmak: CI mimari uygunluğu ve kapsamı ölçmez.
+- Git `commit-msg` kancası: yerelde atlanabilir (ADR-093); Claude Code hook'u ajan araç çağrısına bağlıdır.
+
+**Geri dönüş koşulu.**
+- Kaldırılan bir ara kontrolün yakalayacağı bir hata push'tan sonra (CI ya da sunucuda) çıkarsa o kontrol bu ADR'ye
+  ekle geri gelir.
+- Bir keşfin sonradan tetik türünde olduğu anlaşılırsa o tür madde 5 tetik listesine ekle girer.
+- Tek kayıt dosyası bir karar düşmesini kaçırırsa madde 7 geri alınır, dosya başına karara dönülür.
+- Hook kuralı yanlış pozitifle işi engellerse kural TL onaylı `settings.json` commit'iyle kapatılır; CI kalır.
+- Sonraki üç işte yönetici tasarım ve teslim turu, kayıt dosyası ve TL sorusu sayısını TL'ye tek tabloyla raporlar.

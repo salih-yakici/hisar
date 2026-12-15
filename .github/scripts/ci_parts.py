@@ -33,6 +33,7 @@ DOCS_TESTS = (
     "backend/tests/test_tl_approval_check.py",
     "backend/tests/test_ci_parts.py",
     "backend/tests/test_english_code.py",
+    "backend/tests/test_agent_hooks.py",
 )
 
 

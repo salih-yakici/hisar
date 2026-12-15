@@ -42,7 +42,7 @@ ADR-092 (`docs/adr/README.md`).
   › Ortak yardımcılar (`hisar_core.urls.clean_url`, `hisar_core.vault.Secrets`, `hisar_core.crypto.Crypto`,
   `hisar_core.permissions.Perm`). Yeni koruma yazmadan önce yığının kendi mekanizmasına bak (§6, §8: OpenBao
   politikası, Postgres rolü, Traefik / çıkış vekili izin listesi, Keycloak); yoksa dur, TL'ye seçenek (§1.1).
-- Sır asla yazdırılmaz; `infra/.env` taranmaz (`git grep` kullan). Test sırrı her koşuda üretilir
+- Sır asla yazdırılmaz; `.env` kuralı `backend-gates` › Sık hatalar (ajan hook'u engeller). Test sırrı her koşuda üretilir
   (`secrets.token_urlsafe`), dosyaya yazılmaz.
 
 ## Standartlar ve örnekler

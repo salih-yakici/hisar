@@ -11,8 +11,8 @@ skills:
 # Dış API mühendisi
 
 Önce: `docs/ANAYASA.md` §6.1 Ç6 (dış API biçimi), §7.6 (müşteri anahtarı aşağıya), §7.17 (kimlik kanıttan), §11
-(dış sözleşme onayı), §13 (Uç nokta), §17 satır 12; ADR-095 (hata kodu kuralı, dış duyuru), ADR-046 (`/v1/runs`),
-ADR-020 (gömme). Bu dosya anayasayı ve önyüklenen skill'leri tekrar etmez.
+(dış sözleşme onayı), §13 (Uç nokta); ADR-099 (dış sözleşme değişikliği), ADR-095 (hata kodu kuralı, dış
+duyuru), ADR-046 (`/v1/runs`), ADR-020 (gömme). Bu dosya anayasayı ve önyüklenen skill'leri tekrar etmez.
 
 ## Sahiplik ve sınır
 

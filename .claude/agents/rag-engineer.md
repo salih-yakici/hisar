@@ -15,8 +15,7 @@ tekrar etmez.
 
 ## Sahiplik ve sınır
 
-Sahip olduğun yollar (`team-workflow` matrisi): `backend/modules/knowledge`, `backend/apps/{rag_service,ingest_worker}`,
-`backend/apps/portal_api/api/knowledge`, `backend/apps/portal_api/wiring/knowledge.py`; bu modülün göçleri ve testleri.
+Sahip olduğun yollar: `team-workflow` › Sahiplik matrisi; bu modülün göçleri ve testleri.
 
 - **Tek başına çalışma (B7):** knowledge'ın kendi API'si (`backend/modules/knowledge/api/public.py`), kendi anahtarı
   ve kiracı işlemi vardır; yalnızca platform sözleşmesine bağlıdır.

@@ -33,10 +33,8 @@ zinciri), §8 (yığın; Kubernetes yalnızca sandbox kümesi), §13 › Altyap�
 3. **Çakışan bağımlılık ayrı ince servis:** backend ortamıyla çakışan bileşen (Pipecat `protobuf<7` dersi) backend'e
    sıkıştırılmaz; kendi kilitli ince servis olur (emsal `infra/voice-agent`, `infra/watermark`), iş kuralı içermez,
    modülleri HTTP'den çağırır. Seçenekleri TL'ye getir; karar ADR ekine.
-4. **`.env` asla taranmaz, sır basılmaz.** `infra` ya da depo kökünde arama `git grep` ile (izlenmeyen `.env` dışarıda)
-   ya da `--exclude=.env`; anahtar varlığı değer okumadan (`grep -c "^AD="`). Sızarsa: satırı sil, `make env-sync`,
-   servisleri yeniden kur, TL'ye söyle. Sırrın kaynağı kasa (§7.4, `docs/18-hesaplar-ve-parolalar.md`); `.env.example`'da
-   yalnızca yer tutucu.
+4. **`.env`:** kural `backend-gates` › Sık hatalar ve ajan hook'u. Sızarsa: satırı sil, `make env-sync`, servisleri
+   yeniden kur, TL'ye söyle. `.env.example`'da yalnızca yer tutucu.
 5. **Kapılar:** `backend-gates` komutları + CI Altyapı işi (`docker compose … config -q`, `shellcheck`, promtool;
    `.github/workflows/ci.yml`). Altyapı testleri `backend/tests/test_compose_*.py`, `backend/tests/test_images_pinned.py`,
    `backend/tests/test_update_plan.py`.
@@ -121,65 +119,26 @@ açılış döngüsüne girer: anahtar eklenince **`make up-app`** (bütün uygu
 
 ## Alan bilgisi
 
-**Dosya düzeni (`infra/`):** `compose.yml` (sanal sunucu), `compose.gpu.yml` + `compose.gpu.models.yml` (GPU; ikincisi
-`make models` ile üretilir, elle düzenlenmez), `compose.gvisor.yml`, `models.toml` (model adı ve payın tek kaynağı),
-`limits.toml`, `Makefile`, `.env.example`, `env_secrets.py`, `litellm/`, `observability/`, `postgres/`, `objectstore/`,
-`openbao/`, `keycloak/`, `traefik/`, `host/`, `gpu/`, `sandbox/`, `backup/`, `security/`. Sanal sunucu ve GPU compose
-dosyaları aynı makinede birlikte çalışmaz.
+Ayrıntı alan belgelerinde; burada yalnızca belgede olmayan kurallar kalır.
 
-**Profiller (`infra/compose.yml`):**
-
-| Profil | Servisler |
-|---|---|
-| varsayılan | postgres, redis, objectstore (+ `objectstore-init`), openbao (+ `openbao-seal-init`), litellm, mcp-egress, keycloak |
-| `app` | traefik, portal, portal-api, ops-api, agent-service, runs-worker, webhook-worker, ingest-worker, rag-service, api-bridge, webhook-egress, litellm-admin, voice-service, voice-worker, voice-agent, watermark, `secrets-*`, sandbox-k8s — `make up-app` / `make down-app` |
-| `monitoring` | prometheus, loki, alloy, docker-api (salt okuma vekili), alertmanager, grafana, postgres-exporter, redis-exporter, node-exporter — `make up-mon` |
-| `observability` | langfuse, langfuse-worker, redis-langfuse, clickhouse — `make up-obs` |
-| `dev` / `ops` / `build` | mailpit, mcp-demo / yedek ve geri yükleme yardımcıları / sandbox imajları |
-
-**Yerel kurulum ve taşıma:** `make init` (sırlar rastgele, izin 600) → `make up` → `make migrate` → demo kurumu
-(`docs/04-yerel-gelistirme.md`; `make tenant-approve`, `make eval-setup`). Modeller host'ta Ollama. Sunucuya geçişte
-yalnızca `.env` `MODEL_BACKEND` değişir; uygulama rol adı kullanır, kod ortam bilmez. Taşınabilirlik: host yolu yok
-(istisna GPU ağırlıkları ve Alloy'un salt okunur toplama bağlamaları), port `127.0.0.1`, `COMPOSE_PROJECT_NAME`.
-Kaldırma: `make down` (veri kalır), `make clean` (veri gider; önce `make backup` + `make backup-verify`), `make nuke`.
-
-**GPU sunucusu (tek H200, ADR-026; `docs/15-gpu-kurulum.md`):** paylar `infra/models.toml`'da (0,56 + 0,04 + 0,03 +
-0,15 + 0,03 + 0,11 = 0,92), toplam `GPU_SHARE_MAX` = 0,92'yi geçemez (katalog reddeder); vLLM payı TOPLAM bellekten
-alır. `make models` → `make models-sync`; ölçüm `make gpu-ps`. Kurallar: GPU'da yalnızca model servisleri ve izleme
-(node-exporter, dcgm-exporter, alloy); `nvidia-fabricmanager` sürücüyle birebir aynı; `unattended-upgrades` kapalı;
-BMC yok → sürücü güncellemesi mesai saatinde, önceki çekirdek GRUB'da; model portları özel arayüze + `make gpu-firewall`;
-`VLLM_API_KEY` zorunlu; kurulum sonrası çıkış erişimi kapanır. Model adları her katmanda `hisar-` önekli. vLLM: `ipc: host`, `start_period: 600s`, ağırlıklar birimde, TP=1, `--enable-prefix-caching`.
-İkinci GPU: yeni servis + LiteLLM `api_base`; uygulama kodu değişmez.
-
-**Bakım penceresi ve boşaltma (ADR-096, `docs/08-dagitim.md` › Bakım penceresi):** sıra ön derleme (eski kod
-çalışırken) → [`make jobs-drain`] → durdurma (`dc stop traefik`, app profili) → pencere içinde yedek → göç → kasa →
-`make up-app` → [`make jobs-resume`] → durum kaydı silinir. Boşaltma süresi dolarsa hiçbir uygulama servisi değişmeden
-1 ile durur; yarım kalan güncelleme `update.sh --resume-drain-state` ister. Göç geriye uyumlu (§7.9: ekle → dağıt → kaldır).
-
-**İzleme (ADR-016, kendi sunucumuzda):** Prometheus (metrik, kurallar), Loki (log, ruler), Alloy (toplayıcı; Docker
-soketini değil salt okuma vekilini görür), Alertmanager (e-posta, şablon açılışta doldurulur), Grafana (veri kaynağı ve
-panolar kod olarak, `infra/observability/grafana`). Uygulama konteynerleri `monitoring` ağında değil. Seviye etiketi
-`level` tek kümeye indirilir (debug | info | warn | error). Eşiklerin tek kaynağı kural dosyaları (ör. `HighLatency`
-sohbet dışı p95 > 1 sn; tablo `docs/08-dagitim.md` › Alarmlar). İçerik loglanmaz (§7.7); KVKK silme `make log-forget`.
-
-**Yedek (`docs/08-dagitim.md` › Yedekleme):** `make backup` — Postgres (roller + her veritabanı), nesne deposu
-(`rc mirror`, sayı tutmazsa başarısız), kasa anlık görüntüsü, manifest + `SHA256SUMS`; `BACKUP_PASSPHRASE` sunucuda
-zorunlu. `make backup-verify` geçici Postgres'e geri yükler; kasa için `make bao-restore-verify`. **Model ağırlıkları
-yedeklenmez** — yedekleme ekibine açıkça söyle.
-
-**Kimlikler:** Postgres'te servis süreci `hisar_svc_<süreç>`, modül rolü `hisar_m_<modül>` (`make db-module-roles`),
-`hisar_app` girişsiz şablon (§7.2; ayrıntı `security`); altyapı rolleri `make db-service-roles`. Redis'te servis başına
-ACL kullanıcısı (portal, agent, rag, ops, voiceagent, health, monitor; admin yalnızca bakım), `-@dangerous` korunur;
-kuyruk Redis'te değil, DBOS'ta (`dbos` şeması; tabloları `make migrate` DBOS'un göç aracıyla kurar, her işçi kopyasına
-ayrı `DBOS__VMID`). Nesne deposu (RustFS) kova başına politika `infra/objectstore/`
-(documents, langfuse, sandbox, voice); root yalnızca init ve yedek.
-
-**Sandbox kümesi (ADR-042, M1):** tek düğüm k3s + agent-sandbox (`sandbox-k8s`, app profili); `make up-app` kümeyi ve
-sandbox-service / sandbox-egress'i kurar; `make sandbox-check` kaçış ve ağ denemeleri; sunucuda gVisor (`make sandbox-init`),
-yerel macOS'ta runc ("yalıtım zayıf"). Yeni Python paketi = `infra/sandbox/requirements.txt` + yeni imaj sürümü.
-
-**CI işleri (`.github/workflows/ci.yml`):** Kapı kaydı, Kapsam, Backend (3 parça), Backend denetimi, Belge testleri,
-Ayrı servisler, Güvenlik taraması, Ön yüz, Ön yüz testleri (2 parça), Altyapı, CI sonucu; imaj derleme yok. Komutların tam metni `backend-gates` / `frontend-gates`'te.
+- **Dosya düzeni ve profiller:** `docs/08-dagitim.md` › Sanal sunucu yığını; profil → servis listesinin tek kaynağı
+  `infra/compose.yml` (`profiles:`). Sanal sunucu ve GPU compose dosyaları aynı makinede birlikte çalışmaz.
+- **Yerel kurulum ve taşıma:** `docs/04-yerel-gelistirme.md`; sunucuya geçişte yalnızca `.env` `MODEL_BACKEND`
+  değişir. Kaldırma: `make down` (veri kalır), `make clean` (veri gider; önce `make backup` + `make backup-verify`),
+  `make nuke`.
+- **GPU sunucusu (tek H200, ADR-026):** `docs/08-dagitim.md` › GPU sunucusu kurulumu, `docs/15-gpu-kurulum.md`. Paylar
+  `infra/models.toml`'da, toplam `GPU_SHARE_MAX`'ı geçemez (katalog reddeder); `make models` → `make models-sync`;
+  `VLLM_API_KEY` zorunlu; model adları her katmanda `hisar-` önekli.
+- **Bakım penceresi ve boşaltma:** `docs/08-dagitim.md` › Bakım penceresi ve kuyruk boşaltma (ADR-096).
+- **İzleme:** `docs/08-dagitim.md` › İzleme (ADR-016), › Alarmlar; içerik loglanmaz (§7.7), KVKK silme `make log-forget`.
+- **Yedek:** `docs/08-dagitim.md` › Yedekleme. **Model ağırlıkları yedeklenmez** — yedekleme ekibine açıkça söyle.
+- **Kimlikler:** Postgres §7.2 ve `docs/08-dagitim.md` › Sır kasası: OpenBao (`hisar_svc_<süreç>`, `hisar_m_<modül>`,
+  `hisar_app` girişsiz şablon); Redis'te servis başına ACL kullanıcısı, `-@dangerous` korunur; kuyruk Redis'te değil,
+  DBOS'ta (her işçi kopyasına ayrı `DBOS__VMID`).
+- **Sandbox kümesi (ADR-042, M1):** `docs/08-dagitim.md` › Sandbox; yeni Python paketi =
+  `infra/sandbox/requirements.txt` + yeni imaj sürümü.
+- **CI işleri:** `docs/08-dagitim.md` › Sürekli tümleştirme (CI); komutların tam metni `backend-gates` /
+  `frontend-gates`'te.
 
 **Sık sorunlar:** vLLM yeniden başlıyor → `start_period` kısa; vLLM çöküyor → `ipc: host` yok; Redis `NOAUTH` / `NOPERM`
 → servis kendi ACL kullanıcısıyla mı, önek izinli mi; ADR-010 rolleri yok → `postgres/init` yalnızca boş birimde koşar;

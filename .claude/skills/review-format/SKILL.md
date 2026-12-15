@@ -95,8 +95,7 @@ tarafından okunur); bulgularını bu biçimde yazar.
 - [ ] Taşıma / bölme commit'i davranışsız: `git diff --color=always --color-moved=dimmed-zebra` çıktısında taşınan
       bloklar değişmemiş; hata yönetimi, doğrulama, varsayılan değer ve log satırı aynen.
 - [ ] Testler yalnızca içe aktarma yolu için değişmiş; beklenti değişmemiş.
-- [ ] Dokunulan her tüketici planın etki haritasında ya da commit iletisinde `Tüketici:` / `Yönetici kararı:` satırında
-      (ADR-102 madde 2 A); haritada olup dokunulmayan tüketici gerekçeli; davranış değişikliğinin `git grep` ile
+- [ ] Dokunulan her tüketici planın etki haritasında ya da commit iletisinde `Keşif:` satırında (ADR-105 madde 5); haritada olup dokunulmayan tüketici gerekçeli; davranış değişikliğinin `git grep` ile
       bulunan çağıran / içe aktaran, test, eval ve belge tüketicisi atlanmamış; test beklentisi zayıflatılmamış.
 - [ ] Eski yerde yeniden dışa aktarım yok ya da B8 ara adımı olarak işaretli ve kaldırma adımı planda.
 - [ ] Sözleşmede ya da ortak yardımcıda karşılığı olan iş yeniden yazılmamış (§6 madde 0).
@@ -114,7 +113,7 @@ tarafından okunur); bulgularını bu biçimde yazar.
 ## Gizlilik ve model kullanımı (§7)
 
 - [ ] Prompt, araç çıktısı, belge metni log ya da metriğe girmiyor (§7.7); hata mesajı müşteri verisi taşımıyor.
-- [ ] Sır kodda, testte, örnek dosyada yok (§7.4); `infra/.env` taranmamış.
+- [ ] Sır kodda, testte, örnek dosyada yok (§7.4).
 - [ ] Denetim kaydı (`audit_log`) iş kanıtı olarak yazılıyor, sistem logunun yerine geçmiyor.
 - [ ] Model rol adıyla (§7.5); araç çağrısı tavanı `agent_tool_calls_per_run` gibi kısıttan; yazma aracı varsayılan
       kapalı ve onaylı (§7.8).

@@ -8,7 +8,7 @@ ulaşılamazsa `assistant_unavailable`.
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable
 from typing import Any, Protocol, TypedDict, cast
 
 import httpx
@@ -47,8 +47,9 @@ class HttpRuns:
     def __init__(self, http: httpx.AsyncClient) -> None:
         """`http`: taban adresi agent-service olan istemci (süreç ömrü boyunca açık)."""
         self._runs = LangGraphClient(http).runs
-        # langgraph-sdk 0.4.6: `wait` dönüşü `list[dict] | dict` (öğe tipi yazılmamış; dış kütüphane tip sınırı);
-        # durumsuz koşunun son durumu `wait` içinde nesne diye denetlenir
+        # langgraph-sdk 0.4.17: `wait` dönüşü `list[dict] | dict[str, Any]` (liste öğesi `dict` parametresiz; dış
+        # kütüphane tip sınırı; `context` artık aşırı yüklemede); durumsuz koşunun son durumu `wait` içinde nesne diye
+        # denetlenir
         self._wait = cast(_StatelessWait, self._runs).wait
 
     async def wait(self, key: str, assistant_id: str, messages: list[dict[str, Any]], context: RunContext,
@@ -69,11 +70,9 @@ class HttpRuns:
     async def stream(self, key: str, assistant_id: str, messages: list[dict[str, Any]], context: RunContext,
                      command: Command | None = None) -> AsyncIterator[StreamPart]:
         try:
-            # langgraph-sdk 0.4.6: durumsuz (`thread_id=None`) `stream` aşırı yüklemesinde `context` yazılmamış;
-            # uygulama imzası alır (dış kütüphane tip sınırı)
-            stream = cast(Callable[..., AsyncIterator[StreamPart]], self._runs.stream)
-            async for part in stream(None, assistant_id, input=_RunInput(messages=messages), context=context,
-                                     command=command, stream_mode=list(STREAM_MODES), headers=await agent_headers(key)):
+            async for part in self._runs.stream(None, assistant_id, input=_RunInput(messages=messages),
+                                                context=context, command=command, stream_mode=list(STREAM_MODES),
+                                                headers=await agent_headers(key)):
                 yield part
         except APIStatusError as exc:                    # stream: akış başlamadan HTTP durumu
             raise agent_error(exc.status_code, exc.body) from None

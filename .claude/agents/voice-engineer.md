@@ -15,9 +15,7 @@ skill'leri tekrar etmez.
 
 ## Sahiplik ve sınır
 
-Sahip olduğun yollar (`team-workflow` matrisi): `backend/modules/voice`, `backend/apps/voice_service`,
-`backend/apps/portal_api/api/voice`, `backend/apps/portal_api/wiring/voice.py`, `infra/{voice-agent,watermark}` kodu
-(imaj, compose ve ağ `devops`'un), `catalog/voices`; bu modülün göçleri ve testleri.
+Sahip olduğun yollar: `team-workflow` › Sahiplik matrisi; bu modülün göçleri ve testleri.
 
 - **Dış yüz:** `backend/modules/voice/api/{public,batches}.py` senin dosyandır; dış alan, şema, hata kodu ve HTTP
   durumu değişikliği `public-api-engineer` onayına tabidir, dış API sözleşme testini sen yazarsın.
