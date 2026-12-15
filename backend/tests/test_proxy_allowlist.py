@@ -52,6 +52,34 @@ def test_internal_paths_are_not_allowed():
     assert not leaked, f"izin listesinde olmaması gereken yol: {leaked}"
 
 
+INTERNAL_ONLY = ["/api/voice/agent/phone-sessions"]   # iç ağdan (portal-api:8100) çağrılan uçlar; Traefik'te 403
+
+
+def _router(text: str, name: str) -> str:
+    """`    <ad>:` satırından bir sonraki yönlendiriciye (aynı girinti) kadar."""
+    start = text.index(f"    {name}:\n")
+    nxt = re.search(r"^    [\w-]+:\n", text[start + 1:], re.M)
+    return text[start: start + 1 + nxt.start()] if nxt else text[start:]
+
+
+def _priority(block: str) -> int:
+    return int(re.search(r"^\s+priority: (\d+)$", block, re.M).group(1))
+
+
+def test_internal_endpoints_are_denied_ahead_of_the_allow_list():
+    """TEL (T7): telefon bileti ucu /api/voice/ önekiyle izin listesine düşer; yalnızca voice-agent iç ağdan çağırır.
+    Tam yolu reddeden yönlendirici, yolu eşleyebilecek her portal-api yönlendiricisinden yüksek öncelikte."""
+    text = DYNAMIC.read_text()
+    closed = _router(text, "portal-api-internal-closed")
+    assert sorted(re.findall(r"\bPath\(`([^`]+)`\)", closed)) == sorted(INTERNAL_ONLY)
+    assert "PathPrefix" not in closed and "middlewares: [deny]" in closed
+    assert "PORTAL_HOST" in closed
+    for router in ("portal-api", "portal-api-stream", "portal-api-closed"):
+        assert _priority(closed) > _priority(_router(text, router)), router
+    exact, prefixes = _allow_rules()
+    assert all(_allowed(p, exact, prefixes) for p in INTERNAL_ONLY)    # kural kalkarsa yol açık kalırdı
+
+
 def test_embed_face_exposes_only_embed_paths():
     """api.* yüzünden yalnızca gömme ve görev tetiği uçları geçer; oturum çerezli uçlar (ör. /assistants) geçmez."""
     exact, prefixes = _embed_rules()

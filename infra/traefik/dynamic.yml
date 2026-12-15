@@ -109,6 +109,14 @@ http:
       middlewares: [deny]
       service: portal-api
       priority: 20
+    # İç uç (TEL, ADR-106): telefon bileti yalnızca voice-agent'tan iç ağdan (portal-api:8100, servis belirteci);
+    # portal-api'nin /api/voice/ önekini (öncelik 50) ve akış yolunu (60) geçer, dışarıdan 403 (T7)
+    portal-api-internal-closed:
+      rule: Host(`{{ env "PORTAL_HOST" }}`) && Path(`/api/voice/agent/phone-sessions`)
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
+      middlewares: [deny]
+      service: portal-api
+      priority: 70
     # Portal sayfası: adı /api ile başlıyor ama API değil (portal-api-closed'ın önüne geçer)
     portal-page-api-keys:
       rule: Host(`{{ env "PORTAL_HOST" }}`) && Path(`/api-keys`)
