@@ -1,4 +1,7 @@
-# TEL ekleri — harfiyen metin (sürüm 2; taslak, yürürlük TL onaylı commit ve anayasa değişikliği incelemesiyle)
+# TEL ekleri — harfiyen metin (sürüm 4; yürürlük TL onaylı commit ve anayasa değişikliği incelemesiyle)
+
+Durum: §1–§5 d52f4154'te (TEL adım 2) yürürlüğe girdi. §3, yürürlükteki metne göre düzeltildi (aşağıdaki not). §6
+sürüm 4'ün ADR-106 ekidir, henüz yürürlükte değil.
 
 Yürürlük commit'inde ADR-106'nın Durum satırı ile dizin satırı aynı olur: TL onayı gelince ikisi de "kabul" /
 "geçerli" yazılır. Aşağıdaki metin onaydan önceki taslaktır.
@@ -104,8 +107,13 @@ Bugünkü hücrenin sonu:
 Yeni hücre sonu:
 
 ```markdown
-`voice_call_outcomes` (görüşme sonucu, ADR-100), `voice_phone_numbers`, `voice_phone_number_events` (telefon numarası → asistan eşlemesi ve operatör işlem kaydı; kiracısız, `tenant_directory` deseni — TEL, ADR-106); sonraki tablolar aşamasında eklenir (S7, docs/planlar/SES.md)
+`voice_call_outcomes` (görüşme sonucu, ADR-100), `voice_phone_numbers`, `voice_phone_number_events` (telefon numarası → asistan eşlemesi ve operatör işlem kaydı; kiracısız, tenant_directory deseni — TEL, ADR-106); sonraki tablolar aşamasında eklenir (S7, docs/planlar/SES.md)
 ```
+
+Not (sürüm 4): bu metin d52f4154'te yürürlüğe giren hâldir. Sürüm 2 metnindeki ters tırnaklı `tenant_directory`,
+`backend/tests/test_modules.py`'nin §2 tablo ayrıştırıcısında `tenant_directory` tablosunu voice'a da sahiplendiriyordu
+(5 test kırmızı). Bu yüzden adın ters tırnakları kaldırıldı; anlam aynı. Bu bir anayasa metni değişikliğidir ve TL
+onayıyla bu biçimde kayda geçer.
 
 ## 4. `docs/ANAYASA.md` › §2 süreç listesi (voice-agent cümlesinin ardına)
 
@@ -118,4 +126,32 @@ Yeni hücre sonu:
 
 ```markdown
 | | Telefon santrali | Asterisk 22.12.0 LTS (GPLv2, ayrı süreç; resmî kaynaktan kendi imajımız, SHA-256 sabit; PJSIP TLS + SRTP, `chan_websocket`; ARI yüklenmez, HTTP sunucusu / AMI / CDR / CEL kapalı) | yürürlükte (TEL, ADR-106) | voice-agent Asterisk serileştiricisi (Pipecat `FrameSerializer`) |
+```
+
+## 6. `docs/adr/README.md` › ADR-106 eki (sürüm 4; Sonuçlar'ın ardına, Geri dönüş koşulu'ndan önce)
+
+```markdown
+**Ek (2026-12-15, TEL sürüm 4; TL: "Sahip fonksiyonları, sürüm 4 (Önerilen)"): operatör yazması sahip
+fonksiyonlarıyla.**
+- **Sorun:** `hisar_ops` kurumun `audit_log`'una yazamıyor ve `assistants`'ı okuyamıyor. Voice'un fonksiyonunun bu
+  tablolara doğrudan dokunması §3 B1'i bozar; asistan denetimini ayrı işleme almak §2'yi ("bağ yazılırken sahibin
+  kaydı aynı işlemde denetlenir") bozar.
+- **Karar:** her tabloya sahibinin kodu dokunur.
+  - Platform (göç 0117): `audit_append_ops(tenant, action, resource, ref, by)`, SECURITY DEFINER. Kurum bağlamını
+    kendisi kurar ve geri yükler, tek denetim satırı ekler (`actor_type 'system'`, `detail = {by, ref}`). Eylem
+    platformun izin verdiği sabit kümededir (bu dilimde `voice.phone_assigned`, `voice.phone_reassigned`,
+    `voice.phone_disabled`).
+  - Studio (göç 0118): `studio_assistant_exists(tenant, assistant)`, SECURITY DEFINER. Satırı kilitler (`FOR KEY
+    SHARE`) ve tek boolean döner.
+  - İkisinin de EXECUTE yetkisi hiçbir çalışma zamanı rolünde yoktur (`REVOKE ALL FROM PUBLIC`, GRANT yok). Yalnızca
+    göçle kurulmuş SECURITY DEFINER fonksiyonların içinden çağrılır.
+  - Voice (göç 0119): `voice_phone_assign` / `voice_phone_disable` yalnızca `hisar_ops`'a açıktır (`hisar_ops`
+    tablolarda yalnızca SELECT yapar). Asistan denetimini, numara satırını, olay satırını ve denetim kaydını tek
+    işlemde yapar; `audit_log`'a ve `assistants`'a doğrudan dokunmaz.
+- Bu, Karar › "Numara → asistan"daki "yazan `hisar_ops`", "`audit_log`'una da yazılır" ve "bağı yazılırken studio
+  sözleşmesiyle denetlenir" maddelerinin uygulama biçimidir: `hisar_ops` yalnızca voice'un yazma fonksiyonlarıyla
+  yazar; denetim kaydı platformun, asistan denetimi studio'nun fonksiyonuyla ve aynı işlemde yapılır.
+- **Reddedilenler:** voice fonksiyonunun `audit_log`'a doğrudan yazması (B1); asistan denetimini servis katmanında
+  ayrı işlemde yapmak (§2); `hisar_ops`'a `audit_log` / `assistants` yetkisi vermek (operatör rolü bütün kurumların
+  verisine açılırdı).
 ```
