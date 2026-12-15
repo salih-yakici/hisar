@@ -6,7 +6,7 @@ from hisar_core.config import CoreSettings
 
 
 class SandboxSettings(CoreSettings):
-    sandbox_image: str = "hisar-sandbox:2"
+    sandbox_image: str = "hisar-sandbox:3"
     sandboxd_image: str = "hisar-sandboxd:v1.0.6"
     sandbox_runtime_class: str | None = None   # gvisor (sunucu); boş = runc (yalnızca yerel geliştirme)
     sandbox_browser_image: str | None = None   # tarayıcı (TA, ADR-078); boş = tarayıcılı oturum yok

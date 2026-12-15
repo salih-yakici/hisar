@@ -1086,7 +1086,7 @@ services:
     <<: [*restart, *hardened]
     profiles: [app]
     build: ./watermark
-    image: hisar-watermark:1
+    image: hisar-watermark:2
     mem_limit: ${WATERMARK_MEM_LIMIT:-1g}
     cpus: ${WATERMARK_CPUS:-2}
     environment:
@@ -1215,7 +1215,7 @@ services:
   # Sandbox imajı (yalnızca derleme): make sandbox-image; kümeye make sandbox-cluster-images yükler.
   sandbox-image:
     profiles: [build]
-    image: ${SANDBOX_IMAGE:-hisar-sandbox:2}
+    image: ${SANDBOX_IMAGE:-hisar-sandbox:3}
     build: ./sandbox
 
   # Sandbox tarayıcısı (yalnızca derleme, TA / ADR-078): Playwright MCP + Chromium; tarayıcılı sandbox pod'unda
@@ -1223,7 +1223,7 @@ services:
     network_mode: none                    # yalnızca imaj / yerel deneme: ağ gerekmez (P1)
   sandbox-browser-image:
     profiles: [build]
-    image: ${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:1}
+    image: ${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2}
     build: ./sandbox/browser
 
   # agent-sandbox'ın sandbox içi daemon'ı (M1 K9): komut + dosya (gRPC / REST). Sürümlü resmî imaj yok (yalnızca

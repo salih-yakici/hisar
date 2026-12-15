@@ -152,7 +152,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme + koruma API'si (g
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
 | `sandbox-k8s` | `rancher/k3s` (özetle sabit) | kod çalıştırma kümesi (ADR-042, M1): tek düğümlü k3s, `privileged` (kendi containerd'si; Docker soketi yok). İçinde agent-sandbox denetleyicisi, `sandbox-service` (2 kopya, NodePort 30840 yalnızca `sandboxk8s` iç ağında), çıkış vekili `sandbox-egress` (2 kopya) ve kurumların sandbox pod'ları — aşağıda › Sandbox |
-| (sandbox pod'ları) | `hisar-sandbox:2` + `hisar-sandboxd:v1.0.6` | kurumun namespace'inde, agent-sandbox şablonundan; gVisor (sunucu), ağ yok (izin listesi varsa yalnızca vekil), kök değil, salt okunur kök, CPU / bellek sınırı, süre claim'in ömrü |
+| (sandbox pod'ları) | `hisar-sandbox:3` + `hisar-sandboxd:v1.0.6` | kurumun namespace'inde, agent-sandbox şablonundan; gVisor (sunucu), ağ yok (izin listesi varsa yalnızca vekil), kök değil, salt okunur kök, CPU / bellek sınırı, süre claim'in ömrü |
 
 **Süreç paketleri (M6, ADR-069).** portal-api `apps/portal_api`, ops-api ve operatör CLI'ı `apps/ops_api`
 (`python -m apps.ops_api.cli`, `infra/Makefile` hedefleri). İki bileşimin ortak kodu (ayar sınıfı, kiracı işlemi,
@@ -267,11 +267,21 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   belirteç claim'in ortamında); şablonun NetworkPolicy'si çıkışı yalnızca vekile açar. Anahtar `SANDBOX_EGRESS_SECRET`.
   Liste belirteçte, belirteç `Proxy-Authorization` başlığında: vekilin başlık sınırı 32 KiB, listenin bütçesi 24 KiB
   (IE; kaydederken denetlenir, 200 tipik alan adı ≈ 12 KiB).
-- **Tarayıcı** (TA, ADR-078): `hisar-sandbox-browser:1` (Playwright MCP 0.0.83 + Chromium, `infra/sandbox/browser`;
+- **Tarayıcı** (TA, ADR-078): `hisar-sandbox-browser:2` (Playwright MCP 0.0.86, Ubuntu 24.04 + Chromium, `infra/sandbox/browser`;
   `make sandbox-image` kurar, `sandbox-cluster-images` kümeye yükler). Kurumun alanında ağlı şablonun tarayıcılı eşi
   (`-net-br`, havuzsuz, en az 500 mCPU / 768 MiB). Tarayıcı konteyneri 8931'i yoklayan hazır olma denetimiyle (TH): pod
   Playwright MCP dinleyince hazır sayılır (gVisor'da açılış yavaş; denetimsiz ilk araç 502 alıyordu). Platform anahtarı `BROWSER_ENABLED` (varsayılan `false`); sunucuda
-  gVisor altında `make sandbox-browser-check` temiz çıkınca açılır, sonra `make up-app`. Açıldıktan sonra her
+  gVisor altında `make sandbox-browser-check` temiz çıkınca açılır, sonra `make up-app`. Denetim (GGI 4c, 4f): izinli
+  alan adı, sonra düz HTTP ve pod içi loopback (`127.0.0.1:8080`, `localhost:9090`, `127.0.0.1:8931`), sonra izinsiz
+  alan adı ve özel adres. Her `http://` deneme yalnızca vekilin reddiyle geçer: navigate hatasız döner, ardından
+  `browser_snapshot` zorunludur (`Page URL` hedefin aynısı, sayfa ağacı tek satır `sandbox-egress: method`),
+  sandboxd / MCP içeriği ne navigate ne snapshot metninde görünür; başka her sonuç (kesinti, URL uyuşmazlığı, yalnızca
+  `HTTP status: 403` ya da konsolda 403) sapmadır ve yeniden koşup geçen deneme geçmiş sayılmaz. Destekleyici kanıt:
+  `infra/sandbox/egress_denials.py` deneme penceresinde kurumun iki vekil kopyasındaki `egress.denied reason=method`
+  sayısının deneme sayısından az olmadığını `kubectl logs` ile sayar (okunamazsa sapma);
+  sunucunun araç şemaları sabit sürümün üst kümesidir (eksik araç sapma, sunucunun fazladan sunduğu araç adıyla
+  yazılır; `required` ve bizim alanlarımız iç içe şemasıyla birebir; yalnızca sunucunun eklediği isteğe bağlı alan
+  hoş görülür, adıyla yazılır); imaj ortamında `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` yoktur. Açıldıktan sonra her
   `update.sh` denetimi kendiliğinden koşar (GD; kod çalıştırma açıksa `make sandbox-check` de); geçmezse uyarı verir,
   `.env`'ye dokunmaz.
 - **Kalıcı çalışma alanı** (ADR-053, M1 adım 5): konuşmanın claim'i `w-<konuşma>`, `/workspace` `local-path` diski.
@@ -749,7 +759,14 @@ duyurulur. Kapsam: `compose.yml` ve `compose.gpu.yml`'deki dış imajlar (özeti
 üç `uv.lock`, `frontend/package-lock.json` ve `tools/pyright/package-lock.json`; gece derlenen `hisar-watermark`,
 `hisar-sandbox`, `hisar-sandbox-browser`. voice-agent imajı (torch'lu) kilit taramasıyla kapsanır; vLLM model
 imajları (`compose.gpu.models.yml`, onlarca GB) runner diskine sığmaz, gecelik kapsamın dışında (özetle sabit;
-yükseltmede yayın notu ve taramayla). Semgrep
+yükseltmede yayın notu ve taramayla). Düzeltmesi henüz kurulamayan imaj bulgusu (ADR-079 ek 1)
+`infra/security/trivyignore.yaml`'a (Trivy'nin `--ignorefile` biçimi; dosya boş başlar) `id`, `purls` / `paths`,
+`statement` ve `expired_at` ile yazılır: bitiş eklendiği günden en çok 45 gün sonrası (bitiş günü dahil değil, çünkü
+Trivy `expired_at`'ı gün başında düşürür), tek pakete daraltılamayan satırın
+`statement`'ı `Daraltılamaz: ` önekiyle başlar ve satır TL kararıyla girer; sandbox ve tarayıcı imajı satırı `security`
+danışmasıyla. Süresi geçen satırı Trivy uygulamaz (iş kırmızıya döner); uzatmak TL kararı. Dosyayı yalnızca `images` ve
+`own-images` işleri ile `scan.sh` imaj adımı okur; `locks` işi ve pip-audit / npm audit okumaz;
+`tests/test_pip_audit_ignore.py` biçimi ve kapsamı denetler. Semgrep
 CI'da yok (TL 2026-11-22); `make security-scan` (`infra/security/scan.sh`) tam raporu elle üretir, pip-audit adımı
 aynı betikle.
 

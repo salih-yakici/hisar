@@ -4,29 +4,37 @@ Bugünkü `escape_check.py`'nin denetimleri + Kubernetes'e özgü olanlar. Sandb
 şablonla aynı kurallarla açılır: kök olmayan kullanıcı, salt okunur kök, yetkiler boş, servis hesabı jetonu yok,
 ağ politikası (giriş yalnızca sandbox-service'ten `sandboxd`'ye, çıkış yok), sandboxd initContainer ile.
 Beklenen her satır "BEKLENEN" ile karşılaştırılır; sapma varsa çıkış kodu 1. Deneme nesneleri sonda silinir.
-Yalnızca standart kütüphane; kubectl k3s konteynerinin içinden (`docker compose exec sandbox-k8s kubectl`).
+Yalnızca standart kütüphane; kubectl k3s konteynerinin içinden (`<COMPOSE> exec sandbox-k8s kubectl`; `COMPOSE` ortam
+değişkeni, make Makefile'ınkini geçirir, yoksa `docker compose --env-file .env -f compose.yml`; çağrı anında okunur).
 """
 from __future__ import annotations
 
 import json
+import os
+import shlex
 import subprocess
 import sys
 import time
 
-COMPOSE = ["docker", "compose", "--env-file", ".env", "-f", "compose.yml", "exec", "-T", "sandbox-k8s"]
 # Her koşuda ayrı adlar: önceki koşunun sonlanan nesnesine çarpmaz
 RUN = __import__("uuid").uuid4().hex[:6]
 NS, OTHER = f"kurum-kacis-{RUN}", f"kurum-kacis-baska-{RUN}"
 PROBE = f"kacis-servis-{RUN}"
 SA = "system:serviceaccount:hisar-sandbox:sandbox-service"
 SIGKILL_EXIT = 137                    # 128 + SIGKILL (9): süre sınırında öldürülen süreç
-SANDBOX_IMAGE = sys.argv[1] if len(sys.argv) > 1 else "hisar-sandbox:2"
+SANDBOX_IMAGE = sys.argv[1] if len(sys.argv) > 1 else "hisar-sandbox:3"
 
 SECURE = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
 
 
+def compose_exec() -> list[str]:
+    """k3s konteynerinde komut öneki; compose komutu Makefile'ın `COMPOSE`'u (tek kaynak, bao_admin.py emsali)."""
+    compose = shlex.split(os.environ.get("COMPOSE", "docker compose --env-file .env -f compose.yml"))
+    return [*compose, "exec", "-T", "sandbox-k8s"]
+
+
 def kubectl(*args: str, stdin: str | None = None, check: bool = False) -> tuple[int, str]:
-    r = subprocess.run([*COMPOSE, "kubectl", *args], input=stdin, capture_output=True, text=True)
+    r = subprocess.run([*compose_exec(), "kubectl", *args], input=stdin, capture_output=True, text=True)
     if check and r.returncode:
         raise SystemExit(f"kubectl {' '.join(args)}: {r.stderr.strip()}")
     return r.returncode, (r.stdout + r.stderr).strip()

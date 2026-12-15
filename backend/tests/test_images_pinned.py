@@ -12,12 +12,12 @@ FILES = ["compose.yml", "compose.gpu.yml", "compose.gpu.models.yml"]
 EXEMPT = {
     "hisar-backend:local": "kendi derlememiz (backend/Dockerfile)",
     "hisar-portal:local": "kendi derlememiz (frontend/Dockerfile)",
-    "${SANDBOX_IMAGE:-hisar-sandbox:2}": "kendi derlememiz (infra/sandbox; taban imaj özetle sabit, ADR-042)",
-    "${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:1}": "kendi derlememiz (infra/sandbox/browser; taban Playwright MCP "
+    "${SANDBOX_IMAGE:-hisar-sandbox:3}": "kendi derlememiz (infra/sandbox; taban imaj özetle sabit, ADR-042)",
+    "${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2}": "kendi derlememiz (infra/sandbox/browser; taban Playwright MCP "
                                                          "özetle sabit, ADR-078)",
     "hisar-voice-agent:1": "kendi derlememiz (infra/voice-agent; taban python özetle, paketler uv.lock, DPDFNet modeli "
                            "SHA-256 ile, SES S6)",
-    "hisar-watermark:1": "kendi derlememiz (infra/watermark; taban python özetle, paketler uv.lock, AudioSeal ağırlıkları "
+    "hisar-watermark:2": "kendi derlememiz (infra/watermark; taban python özetle, paketler uv.lock, AudioSeal ağırlıkları "
                          "commit + SHA-256 ile, SES S4b)",
     "hisar-voxcpm2:2.0.3": "kendi derlememiz (infra/gpu/voxcpm; taban vLLM-Omni özetle sabit, voxcpm sürüme sabit, ADR-088)",
     "hisar-asterisk:1": "kendi derlememiz (infra/asterisk; taban debian özetle, Asterisk kaynağı SHA-256 ve snapshot "

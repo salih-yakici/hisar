@@ -115,7 +115,7 @@ sandbox-cluster-up: check-env ## Sandbox kümesi (M1): k3s + agent-sandbox + tem
 
 sandbox-cluster-images: sandbox-image ## Sandbox ve sandboxd imajlarını kümenin containerd'sine yükler
 	$(COMPOSE) --profile build build sandboxd-image
-	@for img in $${SANDBOX_IMAGE:-hisar-sandbox:2} $${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:1} hisar-sandboxd:v1.0.6; do \
+	@for img in $${SANDBOX_IMAGE:-hisar-sandbox:3} $${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2} hisar-sandboxd:v1.0.6; do \
 		echo ">> $$img → sandbox-k8s"; \
 		docker save $$img | $(COMPOSE) exec -T sandbox-k8s ctr -n k8s.io images import - >/dev/null || exit 1; \
 	done
@@ -146,10 +146,21 @@ sandbox-cluster-service: check-env ## M1: sandbox-service + çıkış vekili kü
 	$(COMPOSE) exec -T sandbox-k8s kubectl -n sandbox-egress rollout status deploy/sandbox-egress --timeout=180s
 	$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox rollout status deploy/sandbox-service --timeout=180s
 
-sandbox-browser-check: ## Tarayıcılı sandbox denemeleri (TA, ADR-078): izinli / izinsiz alan adı, şemalar, sürme; sunucuda gVisor ile
-	@N=$$(python3 -c 'import uuid;print(uuid.uuid4())'); \
-	trap '$(COMPOSE) exec -T sandbox-k8s kubectl delete namespace kurum-$$(echo $$N | tr -d -) --wait=false --ignore-not-found >/dev/null' EXIT; \
-	$(COMPOSE) exec -T agent-service python - $$N < sandbox/k8s_browser_check.py
+sandbox-browser-check: ## Tarayıcılı sandbox denemeleri (TA, ADR-078): izinli / izinsiz alan adı, düz HTTP ve loopback (snapshot + vekil günlüğü sayımı), şemalar, sürme; sunucuda gVisor ile
+	@# GGI 4c: imaj ortamında Playwright'ın loopback'i vekile zorlamasını kapatan ayar olmamalı (betik agent-service'te koşar)
+	@img=$${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2}; \
+	env=$$(docker image inspect --format '{{json .Config.Env}}' $$img) || exit 1; \
+	case "$$env" in *PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK*) \
+		echo "SAPMA  $$img ortamında PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK var"; exit 1;; esac; \
+	echo "tamam  imaj ortamında loopback atlatma ayarı yok        $$img"
+	@# GGI 4f: betiğin çıktısı dosyaya (boru yok, çıkış kodu korunur), sonra stdout'a; vekil günlüğü sayımı (destekleyici
+	@# kanıt) ana makinede kubectl ile. Biri bile SAPMA ise çıkış 0 değil.
+	@N=$$(python3 -c 'import uuid;print(uuid.uuid4())'); out=$$(mktemp); \
+	trap '$(COMPOSE) exec -T sandbox-k8s kubectl delete namespace kurum-$$(echo $$N | tr -d -) --wait=false --ignore-not-found >/dev/null; rm -f "$$out"' EXIT; \
+	$(COMPOSE) exec -T agent-service python - $$N < sandbox/k8s_browser_check.py > "$$out"; check=$$?; \
+	cat "$$out"; \
+	COMPOSE="$(COMPOSE)" python3 sandbox/egress_denials.py $$N "$$out"; count=$$?; \
+	[ $$check -eq 0 ] && [ $$count -eq 0 ]
 
 security-scan: ## Güvenlik taraması (GT, ADR-079): pip-audit, npm audit, Trivy (depo + imajlar), Semgrep, ruff S → evals/reports/guvenlik/
 	bash security/scan.sh
@@ -162,7 +173,7 @@ drill-restart: ## SG F2 P3: yeniden başlatma tatbikatı — koşu sürerken iş
 	python3 drill/restart_drill.py $(t) $(a)
 
 sandbox-check: ## Sandbox kaçış, ağ ve kalıcı alan denemeleri (ADR-042, M1); make up-app sonrası, sunucuda gVisor ile de
-	python3 sandbox/k8s_escape_check.py $${SANDBOX_IMAGE:-hisar-sandbox:2}
+	COMPOSE="$(COMPOSE)" python3 sandbox/k8s_escape_check.py $${SANDBOX_IMAGE:-hisar-sandbox:3}
 	@N=$$(python3 -c 'import uuid;print(uuid.uuid4())'); W=$$(python3 -c 'import uuid;print(uuid.uuid4())'); \
 	ns(){ echo kurum-$$(echo $$1 | tr -d -); }; \
 	cleanup(){ $(COMPOSE) exec -T sandbox-k8s kubectl delete namespace $$(ns $$N) $$(ns $$W) --wait=false \
