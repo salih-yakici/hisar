@@ -3,6 +3,7 @@ parolası aynı kullanıcının değişkeniyle tutar, biçim önekleri korunur; 
 import importlib.util
 import re
 
+import pytest
 import yaml
 
 from hisar_core.config import INFRA_DIR
@@ -248,9 +249,53 @@ def test_core_targets_need_no_identity_app_targets_do():
     for name, svc in compose["services"].items():
         sources = [s if isinstance(s, str) else s.get("source", "") for s in svc.get("secrets") or []]
         if any(s.startswith("approle-") for s in sources):
-            assert "app" in (svc.get("profiles") or []), name
+            # telephony yalnızca uygulama hedefleriyle açılır (Makefile APP_PROFILES; TEL)
+            assert {"app", "telephony"} & set(svc.get("profiles") or []), name
     _, services = bao_admin.load_services()
     assert env_secrets._APPROLE.findall(text)
     assert _identities_unknown_to_vault(text, services) == []
     red = text + "  approle-yok:\n    file: ./secrets/approle/yok.json\n"     # kırmızı örnek: kasada servis yok
     assert _identities_unknown_to_vault(red, services) == ["yok"]
+
+
+
+# ---------- TEL (ADR-106): telefon profili ----------
+
+TELEPHONY_ON = {"TELEPHONY_ENABLED": "true", "TELEPHONY_ALLOW_IPS": "192.0.2.10,198.51.100.0/24",
+                "TELEPHONY_ADDRESS": "10.0.0.5"}
+
+
+def test_telephony_check_only_when_enabled():
+    assert env_secrets.telephony_problems({}) == []
+    assert env_secrets.telephony_problems({"TELEPHONY_ENABLED": "false", "TELEPHONY_ALLOW_IPS": "x"}) == []
+    assert env_secrets.telephony_problems(TELEPHONY_ON) == []
+
+
+@pytest.mark.parametrize(("key", "value", "problem"), [
+    ("TELEPHONY_ALLOW_IPS", "", "TELEPHONY_ALLOW_IPS (softphone"),
+    ("TELEPHONY_ALLOW_IPS", "0.0.0.0/0", "geçersiz girdi: 0.0.0.0/0"),
+    ("TELEPHONY_ALLOW_IPS", "192.0.2.10,10.0.0.1;x", "geçersiz girdi: 10.0.0.1;x"),
+    ("TELEPHONY_ALLOW_IPS", "fe80::1", "geçersiz girdi: fe80::1"),
+    ("TELEPHONY_ALLOW_IPS", "10.0.0.256", "geçersiz girdi: 10.0.0.256"),
+    ("TELEPHONY_ADDRESS", "", "TELEPHONY_ADDRESS"),
+    ("TELEPHONY_ADDRESS", "sip.example", "TELEPHONY_ADDRESS"),
+])
+def test_telephony_on_requires_allow_list_and_address(key, value, problem):
+    """T2: telefon açıkken izin listesi boşsa profil açılmaz (check-env up-app'ten önce durur); liste Asterisk ACL'ine
+    ve güvenlik duvarına aynen gittiği için her girdi IPv4 adres / ağ, herkesi kapsayan /0 yok."""
+    problems = env_secrets.telephony_problems({**TELEPHONY_ON, key: value})
+    assert any(problem in p for p in problems), problems
+
+
+def test_check_stops_when_telephony_is_on_without_allow_list(tmp_path, monkeypatch, capsys):
+    """Yerelde de (HISAR_ENV=local): telefon güvenlik ayarı ortama bağlı değil."""
+    example = (INFRA_DIR / ".env.example").read_text(encoding="utf-8")
+    env = env_secrets.fill(example).replace("TELEPHONY_ENABLED=false", "TELEPHONY_ENABLED=true")
+    (tmp_path / ".env.example").write_text(example)
+    (tmp_path / ".env").write_text(env)
+    (tmp_path / "compose.yml").write_text("services: {}\n")
+    monkeypatch.setattr(env_secrets, "HERE", tmp_path)
+    assert env_secrets.main(["env_secrets.py", "check-core"]) == 1
+    assert "TELEPHONY_ALLOW_IPS" in capsys.readouterr().err
+    (tmp_path / ".env").write_text(env.replace("TELEPHONY_ALLOW_IPS=", "TELEPHONY_ALLOW_IPS=192.0.2.10"))
+    assert env_secrets.main(["env_secrets.py", "check-core"]) == 0, capsys.readouterr().err

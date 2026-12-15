@@ -11,6 +11,11 @@
 #
 # app (infra/.env):     PROXY_PORT, PROXY_TLS_PORT → yalnızca TRUSTED_PROXY_IPS (WAF/LB; boşsa herkese açık)
 #                       3100 (Loki) → yalnızca GPU_HOST_IP
+#                       telefon (TEL, ADR-106): SIP TLS 5061/tcp ve RTP aralığı/udp (asterisk/config/rtp.conf) →
+#                       yalnızca TELEPHONY_ALLOW_IPS (Asterisk ACL ile aynı liste); liste boşsa kapalı, her zaman.
+#                       TELEPHONY_ENABLED=true iken liste boşsa ya da geçersizse betik durur (sessizce açmaz).
+#                       Asterisk köprüsünden (ASTERISK_BRIDGE, compose pub-asterisk ile aynı ad) dışarı yeni bağlantı
+#                       yok (dış arama / ücret dolandırıcılığına dialplan'den bağımsız ikinci hat; T1)
 # gpu (infra/.env.gpu): vLLM + izleme portları (9100 node, 9400 dcgm, 12345 Alloy — hata ayıklama arayüzü de
 #                       burada, daraltma yalnızca bu kuralla) → yalnızca APP_HOST_IP. vLLM portları açık +
 #                       beklemedeki modellerin (emekli hariç; gpu/model_states.py on_disk);
@@ -24,6 +29,8 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CHAIN=HISAR-FW
 MODELS_BRIDGE=hisar-models   # compose.gpu.models.yml networks.models köprü adı (gpu_compose.py MODELS_BRIDGE)
+ASTERISK_BRIDGE=hisar-asterisk   # compose.yml networks.pub-asterisk köprü adı (TEL)
+SIP_TLS_PORT=5061                # asterisk/config/pjsip.conf transport-tls; compose aynı portu yayımlar
 UNIT=/etc/systemd/system/hisar-docker-firewall.service
 
 die() { echo "HATA: $*" >&2; exit 1; }
@@ -37,16 +44,49 @@ env_get() {  # dosya anahtar [varsayılan]
 ext_if() { ip -4 route show default | awk '{print $5; exit}'; }
 
 allow_only() {  # port "ip1,ip2" → stdout: kurallar + "# port ← kaynaklar"; liste boşsa kural yok, yalnızca UYARI satırı
-  local port=$1 sources=$2 ip
+  local port=$1 sources=$2
   if [[ -z "$sources" ]]; then
     echo "# UYARI: $port herkese açık (kaynak listesi boş)"
     return 0
   fi
-  for ip in ${sources//,/ }; do
-    echo "-A $CHAIN -i $IF -p tcp -s $ip -m conntrack --ctorigdstport $port -j RETURN"
-  done
-  echo "-A $CHAIN -i $IF -p tcp -m conntrack --ctorigdstport $port -j DROP"
+  listed_only tcp "$port" "$sources"
   echo "# $port ← $sources"
+}
+
+listed_only() {  # proto port|a:b "ip1,ip2" → yalnızca listedekiler RETURN, geri kalanı DROP; liste boşsa herkes DROP
+  local proto=$1 port=$2 sources=$3 ip
+  for ip in ${sources//,/ }; do
+    echo "-A $CHAIN -i $IF -p $proto -s $ip -m conntrack --ctorigdstport $port -j RETURN"
+  done
+  echo "-A $CHAIN -i $IF -p $proto -m conntrack --ctorigdstport $port -j DROP"
+}
+
+rtp_range() {  # asterisk/config/rtp.conf → "başlangıç:bitiş" (tek kaynak); okunamazsa ya da geçersizse çıkış 1
+  local conf=$HERE/asterisk/config/rtp.conf start end
+  [[ -f "$conf" ]] || return 1
+  start=$(sed -n 's/^rtpstart[[:space:]]*=[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' "$conf")
+  end=$(sed -n 's/^rtpend[[:space:]]*=[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' "$conf")
+  [[ -n "$start" && -n "$end" ]] && (( start >= 1024 && start <= end && end <= 65535 )) || return 1
+  echo "$start:$end"
+}
+
+telephony_rules() {  # <.env> → SIP / RTP izin listesi ve köprüden çıkış DROP'u (profil kapalıyken de: kapalı varsayılan)
+  local env=$1 enabled sources rtp ip
+  enabled=$(env_get "$env" TELEPHONY_ENABLED false) || die "$env okunamadı"
+  sources=$(env_get "$env" TELEPHONY_ALLOW_IPS) || die "$env okunamadı"
+  for ip in ${sources//,/ }; do                      # Asterisk ACL de bu listeyi okur: biçim burada da sıkı
+    [[ $ip =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}(/([0-9]|[12][0-9]|3[0-2]))?$ ]] || die "TELEPHONY_ALLOW_IPS geçersiz: $ip"
+    [[ $ip != */0 ]] || die "TELEPHONY_ALLOW_IPS herkesi kapsayamaz: $ip"
+  done
+  if [[ $enabled == true && -z "$sources" ]]; then
+    die "TELEPHONY_ENABLED=true ama TELEPHONY_ALLOW_IPS boş (SIP / RTP herkese açılmaz)"
+  fi
+  rtp=$(rtp_range) || die "RTP aralığı okunamadı ($HERE/asterisk/config/rtp.conf)"
+  listed_only tcp "$SIP_TLS_PORT" "$sources"
+  listed_only udp "$rtp" "$sources"
+  echo "-A $CHAIN -i $ASTERISK_BRIDGE ! -o $ASTERISK_BRIDGE -j DROP"
+  echo "# $SIP_TLS_PORT/tcp, $rtp/udp (telefon) ← ${sources:-kimse}"
+  echo "# $ASTERISK_BRIDGE → dışarı yeni bağlantı yok (Asterisk, TEL)"
 }
 
 chain_rules() {  # <rol> → stdout: HISAR-FW kuralları ve "# …" özet satırları; yan etkisiz (iptables çağırmaz)
@@ -65,6 +105,7 @@ chain_rules() {  # <rol> → stdout: HISAR-FW kuralları ve "# …" özet satır
       allow_only "$http" "$proxies"
       allow_only "$tls" "$proxies"
       allow_only 3100 "$loki"
+      telephony_rules "$env"
       ;;
     gpu)
       env="$HERE/.env.gpu"

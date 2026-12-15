@@ -4,11 +4,24 @@
 # Asterisk arşivinin içindeki third-party/pjproject/pjproject-2.17.tar.bz2.md5 ile aynı). Yalnızca beyaz listedeki
 # modüller derlenir (menuselect --disable-all); yüklenecekler config/modules.conf'ta (autoload=no). ARI, AMI'nin
 # web yüzü, CDR / CEL sürücüleri, kayıt, aktarma, kabuk, dış arama ve realtime modülleri imajda yok (S3, T4, T8).
-# İmajda sır yok: parolalar, TLS anahtarı ve izin listesi çalışırken /run/hisar-asterisk'ten #include ile (T5).
+# İmajda sır yok: parolalar, TLS anahtarı ve izin listesi çalışırken kasa okuyucu yan konteynerin tmpfs biriminden
+# (/run/hisar-secrets, salt okunur) #include ile (T5; compose secrets-asterisk).
 FROM debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS build
 ARG DEBIAN_FRONTEND=noninteractive
-RUN apt-get update \
- && apt-get install -y --no-install-recommends build-essential pkg-config bzip2 patch \
+# Debian paketleri sabit tarihli anlık görüntüden (§7.14, GGI deseni; apt-get(8) -S): aynı Dockerfile her derlemede
+# aynı paket sürümlerini kurar. Valid-Until yalnızca bu komutlarda atlanır: sabit tarihli anlık görüntüde tazelik
+# denetiminin amacı yok, imza ve hash doğrulaması sürer (apt.conf(5), snapshot.debian.org); imajın apt yapılandırmasına
+# yazılmaz. debian-slim'de CA sertifikası yok: anlık görüntü http'den (Debian'ın kendi kaynakları gibi; bütünlük
+# imzalı Release'ten). apt'nin yerleşik https adresleri dizin (Host), paket (Origin) ve güvenlik (Label) için ayrı
+# ayarlarla http'ye çevrilir. İki aşamada aynı tarih.
+ARG APT_SNAPSHOT=20261125T120000Z
+RUN s=http://snapshot.debian.org/archive \
+ && apt="apt-get -S $APT_SNAPSHOT -o Acquire::Check-Valid-Until=false \
+        -o Acquire::Snapshots::URI::Host::deb.debian.org=$s/@PATH@/@SNAPSHOTID@/ \
+        -o Acquire::Snapshots::URI::Origin::Debian=$s/debian/@SNAPSHOTID@/ \
+        -o Acquire::Snapshots::URI::Override::Label::Debian-Security=$s/debian-security/@SNAPSHOTID@/" \
+ && $apt update \
+ && $apt install -y --no-install-recommends build-essential pkg-config bzip2 patch \
         libedit-dev libjansson-dev libsqlite3-dev uuid-dev libxml2-dev libssl-dev libsrtp2-dev \
  && rm -rf /var/lib/apt/lists/*
 ADD --checksum=sha256:f8b2ba98aac6c4ff3376bc0a2868bea6ed577ca684efb7ec739ae6e8ce6e35e2 \
@@ -39,8 +52,16 @@ RUN --network=none tar -xzf /src/asterisk.tar.gz --strip-components=1 \
 
 FROM debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 ARG DEBIAN_FRONTEND=noninteractive
-RUN apt-get update \
- && apt-get install -y --no-install-recommends libedit2 libjansson4 libsqlite3-0 libuuid1 libxml2 libssl3t64 libsrtp2-1 \
+# Güvenlik düzeltmeleri ve çalışma kitaplıkları derleme aşamasıyla aynı anlık görüntüden (yukarıda)
+ARG APT_SNAPSHOT=20261125T120000Z
+RUN s=http://snapshot.debian.org/archive \
+ && apt="apt-get -S $APT_SNAPSHOT -o Acquire::Check-Valid-Until=false \
+        -o Acquire::Snapshots::URI::Host::deb.debian.org=$s/@PATH@/@SNAPSHOTID@/ \
+        -o Acquire::Snapshots::URI::Origin::Debian=$s/debian/@SNAPSHOTID@/ \
+        -o Acquire::Snapshots::URI::Override::Label::Debian-Security=$s/debian-security/@SNAPSHOTID@/" \
+ && $apt update \
+ && $apt -y upgrade \
+ && $apt install -y --no-install-recommends libedit2 libjansson4 libsqlite3-0 libuuid1 libxml2 libssl3t64 libsrtp2-1 \
         libstdc++6 \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 asterisk \

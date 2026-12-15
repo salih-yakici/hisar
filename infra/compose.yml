@@ -1060,6 +1060,8 @@ services:
       # Sırlar kasadan, yan konteynerin tmpfs dosyalarıyla (DZ3 C8; services.toml › voice-agent): yalnızca açılışta okunur
       REDIS_URL_FILE: /run/hisar-secrets/REDIS_URL
       PORTAL_TOKEN_VOICE_AGENT_FILE: /run/hisar-secrets/PORTAL_TOKEN_VOICE_AGENT
+      # Telefon yolu (TEL, ADR-106): Asterisk'in Basic parolası (`/voice-agent/sip`; boşsa her bağlantı reddedilir)
+      TELEPHONY_WS_PASSWORD_FILE: /run/hisar-secrets/TELEPHONY_WS_PASSWORD
       VOICE_SERVICE_URL: http://voice-service:8400
       AGENT_SERVICE_URL: http://agent-service:8300
       PORTAL_API_URL: http://portal-api:8100               # görüşmenin kurum belirteci yenilemesi (SG F2)
@@ -1068,7 +1070,7 @@ services:
       VOICE_AGENT_SPEAKER_WORKERS: ${VOICE_AGENT_SPEAKER_WORKERS:-2}   # konuşmacı doğrulama: süreçte eşzamanlı iz hesabı (KV)
       ORT_DISABLE_TELEMETRY: "1"                           # ONNX Runtime telemetrisi kapalı (imajda da)
     volumes: ["voiceagentsecrets:/run/hisar-secrets:ro"]
-    networks: [cache, app, edge]
+    networks: [cache, app, edge, sip]   # sip: yalnızca Asterisk'ten telefon yolu (telephony profili; Traefik'te yok)
     depends_on:
       secrets-voice-agent: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -1148,6 +1150,62 @@ services:
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
+    healthcheck:
+      test: ["CMD", "test", "-f", "/run/hisar-secrets/ready"]
+      interval: 10s
+      start_period: 10s
+
+  # ---------- profil: telephony (TEL, ADR-106) ----------
+  # Telefon santrali: Asterisk 22 LTS, kendi imajımız (infra/asterisk; yalnızca beyaz listedeki modüller, ARI / AMI /
+  # CDR / HTTP kapalı). Yalnızca operatörün deneme softphone'u: SIP TLS 5061 + SRTP, RTP aralığı rtp.conf'tan; ikisi de
+  # yalnızca TELEPHONY_ALLOW_IPS'ten (host/docker-firewall.sh, Asterisk ACL ile aynı liste). voice-agent'a yalnızca
+  # `sip` iç ağından. Yayın için tek üyeli, köprü adı sabit `pub-asterisk` ağı: güvenlik duvarı bu köprüden dışarı yeni
+  # bağlantıyı düşürür (dış arama / ücret dolandırıcılığına dialplan'den bağımsız ikinci hat; T1). network_mode: host
+  # yok (DOCKER-USER'ı atlardı). Profil `app` ile birlikte açılır (Makefile APP_PROFILES, .env TELEPHONY_ENABLED);
+  # kapalıyken kurulum değişmez.
+  asterisk:
+    <<: [*restart, *hardened]
+    profiles: [telephony]
+    build: ./asterisk
+    image: hisar-asterisk:1
+    mem_limit: ${ASTERISK_MEM_LIMIT:-256m}
+    # Yazılabilir yollar (T9): denetim soketi bellekte; astdb ve spool kendi birimlerinde; kök salt okunur
+    tmpfs: ["/tmp:size=16m,mode=1777", "/var/run/asterisk:size=1m,uid=10001,gid=10001,mode=0750"]
+    volumes:
+      - asteriskdb:/var/lib/asterisk
+      - asteriskspool:/var/spool/asterisk
+      - asterisksecrets:/run/hisar-secrets:ro          # kasa alanları; yapılandırma #include ile okur (T5)
+    ports:
+      - "${TELEPHONY_BIND:-127.0.0.1}:5061:5061/tcp"
+      - "${TELEPHONY_BIND:-127.0.0.1}:20000-20099:20000-20099/udp"
+    networks: [sip, pub-asterisk]
+    depends_on:
+      secrets-asterisk: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "asterisk", "-rx", "core waitfullybooted"]
+      interval: 15s
+      start_period: 20s
+
+  # Asterisk'in kasa okuyucusu (DZ3 C8 deseni): alanlar (izin listesi, hesap, voice-agent parolası, TLS, adres)
+  # tmpfs birimine dosya olarak; Asterisk salt okunur bağlar. İmajı up-app'te portal-api derler (profiller birlikte).
+  secrets-asterisk:
+    <<: [*restart, *hardened]
+    profiles: [telephony]
+    mem_limit: 128m
+    image: hisar-backend:local
+    command: ["python", "-m", "hisar_core.vault_files", "/run/hisar-secrets"]
+    environment:
+      <<: *backend-env
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: asterisk
+      HISAR_ENV: ${HISAR_ENV:-local}
+      BAO_APPROLE_FILE: /run/secrets/approle
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes: ["asterisksecrets:/run/hisar-secrets"]
+    secrets: [{source: approle-asterisk, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault]
+    depends_on:
+      openbao: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "test", "-f", "/run/hisar-secrets/ready"]
       interval: 10s
@@ -1542,6 +1600,14 @@ networks:
   # SES S4b: voice-service / portal-api ↔ filigran servisi yalnızca; dışarı rota yok
   watermark:
     internal: true
+  # TEL (ADR-106): Asterisk ↔ voice-agent telefon yolu yalnızca; dışarı rota yok (T1)
+  sip:
+    internal: true
+  # TEL: Asterisk'in port yayını (iç ağda yayın çalışmaz). Tek üyeli; köprü adı sabit — güvenlik duvarı bu köprüden
+  # dışarı yeni bağlantıyı DROP eder (host/docker-firewall.sh ASTERISK_BRIDGE; MODELS_BRIDGE emsali)
+  pub-asterisk:
+    driver_opts:
+      com.docker.network.bridge.name: hisar-asterisk
   # M1: agent-service / runs-worker ↔ kümedeki sandbox-service (k3s NodePort 30840 yalnızca bu alt ağda)
   sandboxk8s:
     internal: true
@@ -1585,6 +1651,8 @@ secrets:
     file: ./secrets/approle/voice-agent.json
   approle-watermark:                               # DZ3 C8: yan konteyner secrets-watermark
     file: ./secrets/approle/watermark.json
+  approle-asterisk:                                # TEL: yan konteyner secrets-asterisk
+    file: ./secrets/approle/asterisk.json
 
 volumes:
   baodata:             # SG F1: kasanın gömülü depolaması (şifreli; kilit anahtarı olmadan açılmaz)
@@ -1608,3 +1676,7 @@ volumes:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=10001,gid=10001,mode=0700"}
   watermarksecrets:
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=10001,gid=10001,mode=0700"}
+  asterisksecrets:     # TEL: Asterisk'in kasa alanları (bellekte)
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=10001,gid=10001,mode=0700"}
+  asteriskdb:          # TEL: astdb (kayıtlı softphone iletişim adresi); kayıt / CDR yok
+  asteriskspool:       # TEL: Asterisk spool (kayıt / sesli posta yok; Asterisk'in yazılabilir istediği dizin)

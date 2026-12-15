@@ -104,7 +104,7 @@ def _secret_names() -> set[str]:
 
 def _leaked(svc: dict) -> list[str]:
     secrets = _secret_names()
-    return [k for k, v in svc["environment"].items() if set(re.findall(r"\$\{([A-Z0-9_]+)", str(v))) & secrets]
+    return [k for k, v in svc.get("environment", {}).items() if set(re.findall(r"\$\{([A-Z0-9_]+)", str(v))) & secrets]
 
 
 def test_app_services_get_secrets_only_from_the_vault():
@@ -137,7 +137,8 @@ def test_reader_sidecar_holds_the_identity_and_shares_secrets_through_tmpfs():
     ikisi de yeniden başlatma politikalı. Servis kasaya erişmez; her kasa alanını `<ALAN>_FILE`'dan okur."""
     _, services = bao_admin.load_services()
     readers = {name: spec_["reader"] for name, spec_ in services.items() if "reader" in spec_}
-    assert readers == {"voice-agent": "secrets-voice-agent", "watermark": "secrets-watermark"}
+    assert readers == {"voice-agent": "secrets-voice-agent", "watermark": "secrets-watermark",
+                       "asterisk": "secrets-asterisk"}
     for name, reader in readers.items():
         svc, side = COMPOSE["services"][name], COMPOSE["services"][reader]
         assert side["image"] == COMPOSE["services"]["portal-api"]["image"]
@@ -150,8 +151,11 @@ def test_reader_sidecar_holds_the_identity_and_shares_secrets_through_tmpfs():
         assert COMPOSE["volumes"][volume]["driver_opts"]["type"] == "tmpfs"
         assert svc["depends_on"][reader] == {"condition": "service_healthy"}
         assert "vault" not in svc["networks"] and "secrets" not in svc
-        assert not {k for k in svc["environment"] if k.startswith("BAO_")}
+        assert not {k for k in svc.get("environment", {}) if k.startswith("BAO_")}
         fields = set(services[name]["env"])
+        if name == "asterisk":                    # ortam okumaz: alanlar yapılandırmada #include (aşağıdaki test)
+            assert "environment" not in svc
+            continue
         assert {k: v for k, v in svc["environment"].items() if k.endswith("_FILE")} == {
             f"{f}_FILE": f"{SECRETS_DIR}/{f}" for f in fields}
         assert not fields & set(svc["environment"]), name
@@ -310,3 +314,35 @@ def test_legacy_secretbox_keys_left_the_vault_config():
     for name, spec in services.items():
         assert not legacy & set(spec.get("env", {})), name
     assert legacy <= set(bao_admin.LEGACY_ENV)
+
+
+
+def test_asterisk_reads_every_vault_field_from_the_reader_volume_and_nothing_else():
+    """TEL (T5): Asterisk'in her kasa alanı yapılandırmada tam olarak bir kez, yan konteynerin salt okunur biriminden
+    (`/run/hisar-secrets/<ALAN>`) okunur; birim dışından dosya okunmaz, `#exec` yok, yapılandırmada sır yok."""
+    _, services = bao_admin.load_services()
+    fields = set(services["asterisk"]["env"])
+    conf = "\n".join(p.read_text(encoding="utf-8") for p in sorted((INFRA_DIR / "asterisk" / "config").glob("*.conf")))
+    used = re.findall(rf"{SECRETS_DIR}/([A-Z_]+)", conf)
+    assert sorted(used) == sorted(fields)
+    assert not re.findall(r"^\s*#include\s+(?!/run/hisar-secrets/)", conf, re.M)
+    assert not re.search(r"^\s*#exec", conf, re.M) and re.search(r"^execincludes\s*=\s*no", conf, re.M)
+    assert not re.search(r"^\s*(password|secret)\s*=", conf, re.M)
+    for field in ("ACL_PERMIT", "TRANSPORT_ADDRESS"):     # sır değil ama tek kaynak .env: varsayılanı kapalı / yerel
+        assert ":-" in services["asterisk"]["env"][field]
+
+
+def test_telephony_secrets_are_generated_by_the_vault_and_shared_with_voice_agent():
+    """T5: softphone ve telefon yolu parolaları kasanın ürettiği 32 bayt uygulama sırrı; voice-agent ile Asterisk aynı
+    telefon yolu parolasını okur; TLS anahtarı isteğe bağlı (make telephony-tls), yoksa alan yazılmaz."""
+    names, optional = bao_admin.load_shared()
+    assert {"TELEPHONY_SOFTPHONE_PASSWORD", "TELEPHONY_WS_PASSWORD"} <= set(names)
+    assert {"TELEPHONY_TLS_CERT", "TELEPHONY_TLS_KEY"} <= set(optional)
+    _, services = bao_admin.load_services()
+    assert services["voice-agent"]["env"]["TELEPHONY_WS_PASSWORD"] == "${TELEPHONY_WS_PASSWORD}"
+    env = services["asterisk"]["env"]
+    assert "password = ${TELEPHONY_WS_PASSWORD}" in env["WEBSOCKET_AUTH"]
+    assert "password = ${TELEPHONY_SOFTPHONE_PASSWORD}" in env["PJSIP_ACCOUNTS"]
+    rendered = bao_admin.render_env(env, {"TELEPHONY_SOFTPHONE_PASSWORD": "a", "TELEPHONY_WS_PASSWORD": "b"})
+    assert "TLS_CERT" not in rendered and "TLS_KEY" not in rendered
+    assert rendered["ACL_PERMIT"] == "permit = 127.0.0.1/32"

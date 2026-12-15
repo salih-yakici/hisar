@@ -2,6 +2,10 @@ SHELL := /bin/bash
 # Sunucuda gVisor (ANAYASA §15.27): .env'de SANDBOX_RUNTIME_CLASS=gvisor iken compose.gvisor.yml eklenir (k3s'e runsc)
 SANDBOX_RUNTIME_CLASS ?= $(shell sed -n 's/^SANDBOX_RUNTIME_CLASS=\([^ \#]*\).*/\1/p' .env 2>/dev/null)
 COMPOSE := docker compose --env-file .env -f compose.yml$(if $(filter gvisor,$(SANDBOX_RUNTIME_CLASS)), -f compose.gvisor.yml,)
+# Telefon (TEL, ADR-106): .env'de TELEPHONY_ENABLED=true iken uygulama hedefleri telephony profilini de açar (Asterisk +
+# kasa okuyucusu); kapalıyken kurulum değişmez. İzin listesi boşsa check-env durdurur, güvenlik duvarı da (T2)
+TELEPHONY_ENABLED ?= $(shell sed -n 's/^TELEPHONY_ENABLED=\([^ \#]*\).*/\1/p' .env 2>/dev/null)
+APP_PROFILES := --profile app$(if $(filter true,$(TELEPHONY_ENABLED)), --profile telephony,)
 # Operatör komutları ops-api kapsayıcısında (SG F1, TL 2026-11-17): veritabanına kasanın geçici kullanıcısıyla, LiteLLM
 # ve Keycloak sırları kasadan; makinede uygulama sırrı yok. Denetim kaydına makinedeki kullanıcı yazılır.
 # node-exporter (DZ1 B3): Docker Desktop host kökünü rslave ile bağlamaz; yerelde yalnızca salt okunur (sunucu: ro,rslave)
@@ -18,7 +22,7 @@ OPS_RUN = $(COMPOSE) run --rm --no-deps -T -e HISAR_OPERATOR="operator:$$(id -un
 # betikler sys.path'e dokunmaz (SON O1 / Q1)
 EVAL_PY = PYTHONPATH=.:../evals uv run python
 
-.PHONY: help lint init check-env check-env-core bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire log-alarm-test kc-ops-cleanup kc-smtp kc-password-policy kc-operator kc-operator-test up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-voice-outcome eval-guard eval-tools eval-harness eval-patterns eval-retrieval eval-compaction eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-setup-email kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync litellm-settings gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild jobs-drain jobs-resume gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env check-env-core bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire log-alarm-test kc-ops-cleanup kc-smtp kc-password-policy kc-operator kc-operator-test up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-voice-outcome eval-guard eval-tools eval-harness eval-patterns eval-retrieval eval-compaction eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-setup-email kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync litellm-settings gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild telephony-tls jobs-drain jobs-resume gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -83,10 +87,10 @@ log-alarm-test: ## Loki (log) alarm kurallarının yerel denemesi: örnek satır
 	@python3 observability/loki/log_alarm_test.py
 
 up-app-nobuild: check-env ## Uygulama konteynerleri, imaj DERLEMEDEN (internet yokken: VPN; docs/15 › Adım 8)
-	$(COMPOSE) --profile app up -d
+	$(COMPOSE) $(APP_PROFILES) up -d
 
-up-app: check-env sandbox-image ## Uygulama konteynerleri + sandbox kümesi (k3s, sandbox-service, vekil) → http://portal.localhost:8088
-	$(COMPOSE) --profile app up -d --build
+up-app: check-env sandbox-image ## Uygulama konteynerleri + sandbox kümesi (k3s, sandbox-service, vekil) [+ telefon: TELEPHONY_ENABLED] → http://portal.localhost:8088
+	$(COMPOSE) $(APP_PROFILES) up -d --build
 	$(MAKE) --no-print-directory sandbox-cluster-up sandbox-cluster-service
 
 sandbox-image: ## Sandbox imajları (ADR-042, ADR-078): python + kilitli paketler, tarayıcı; kümeye sandbox-cluster-images
@@ -246,9 +250,11 @@ proxy-test: ## Ters proxy izin listesi regresyon testi (çalışan app profiline
 
 down-app: ## Uygulama profilindeki bütün servisleri durdur (çekirdeğe dokunmaz; liste compose'dan, host/compose_services.py)
 	@set -euo pipefail; out=$$($(COMPOSE) --profile app config --format json | python3 host/compose_services.py app) || exit 1; test -n "$$out" || exit 1; read -r -a names <<<"$${out//$$'\n'/ }"; $(COMPOSE) stop "$${names[@]}"
+	@# telefon profili ayar ne olursa olsun durur (kapatılmış ama çalışan Asterisk kalmasın)
+	@set -euo pipefail; out=$$($(COMPOSE) --profile telephony config --format json | python3 host/compose_services.py telephony) || exit 1; test -n "$$out" || exit 1; read -r -a names <<<"$${out//$$'\n'/ }"; $(COMPOSE) stop "$${names[@]}"
 
-up-all: check-env ## Çekirdek + app + observability + monitoring
-	$(COMPOSE) --profile app --profile observability --profile monitoring up -d --build
+up-all: check-env ## Çekirdek + app + observability + monitoring [+ telefon: TELEPHONY_ENABLED]
+	$(COMPOSE) $(APP_PROFILES) --profile observability --profile monitoring up -d --build
 
 down: ## Durdur (veri korunur)
 	$(COMPOSE) --profile observability down
@@ -354,6 +360,16 @@ tenant-suspend: ## Kiracıyı askıya al; anahtarlar anında durur (make tenant-
 
 tenant-reactivate: ## Askıyı kaldır (make tenant-reactivate s=<slug>)
 	$(OPS_CLI) reactivate $(s)
+
+telephony-tls: ## Telefon (TEL): Asterisk'in SIP TLS anahtarı + öz imzalı sertifikası (EC P-256, 825 gün, SAN = .env TELEPHONY_ADDRESS) kasaya; anahtar ekrana ve diske yazılmaz, softphone için SHA-256 parmak izi basılır
+	@set -euo pipefail; addr=$$(sed -n 's/^TELEPHONY_ADDRESS=\([^ #]*\).*/\1/p' .env); \
+	[[ $$addr =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$$ ]] || { echo "HATA: .env TELEPHONY_ADDRESS (softphone'un ulaştığı sunucu IP'si) yok ya da geçersiz"; exit 1; }; \
+	key=$$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256); \
+	crt=$$(printf '%s\n' "$$key" | openssl req -new -x509 -key /dev/stdin -days 825 -subj /CN=hisar-telefon -addext "subjectAltName=IP:$$addr"); \
+	printf '%s\n' "$$key" | COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py set TELEPHONY_TLS_KEY; \
+	printf '%s\n' "$$crt" | COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py set TELEPHONY_TLS_CERT; \
+	echo ">> softphone'da sunucu sertifikasının parmak izi (kontrol listesine):"; printf '%s\n' "$$crt" | openssl x509 -noout -fingerprint -sha256; \
+	echo ">> Asterisk sertifikayı açılışta okur (yan konteyner 60 sn içinde yazar): $(COMPOSE) --profile telephony restart asterisk"
 
 ingest-key: ## Sistem indeksleme anahtarı (yalnızca embedding; docs/05): üretilir, doğrudan kasaya yazılır (ekrana basılmaz)
 	@$(OPS_CLI) ingest-key | COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py set SYSTEM_INGEST_KEY

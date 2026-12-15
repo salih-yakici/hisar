@@ -17,8 +17,11 @@
 # RUNS_KEY_SECRET, VOICE_BATCH_KEY_SECRET) yalnızca kasasız kurulumda (.env, LocalCrypto) okunur.
 names = ["RAG_TOKEN_PORTAL", "RAG_TOKEN_AGENT", "RAG_TOKEN_RUNS", "API_BRIDGE_TOKEN_PORTAL", "API_BRIDGE_SECRET",
          "LITELLM_ADMIN_TOKEN_PORTAL", "GUARD_TOKEN_PORTAL",
-         "LITELLM_ADMIN_TOKEN_GUARD", "GUARD_TOKEN_OPS"]
-optional = ["MARKETPLACE_SEAL_KEY", "SYSTEM_INGEST_KEY"]
+         "LITELLM_ADMIN_TOKEN_GUARD", "GUARD_TOKEN_OPS",
+         # TEL (ADR-106): deneme softphone'unun SIP parolası, Asterisk → voice-agent telefon yolu parolası (32 bayt)
+         "TELEPHONY_SOFTPHONE_PASSWORD", "TELEPHONY_WS_PASSWORD"]
+# TELEPHONY_TLS_*: Asterisk'in SIP TLS sertifikası ve anahtarı (make telephony-tls üretir)
+optional = ["MARKETPLACE_SEAL_KEY", "SYSTEM_INGEST_KEY", "TELEPHONY_TLS_CERT", "TELEPHONY_TLS_KEY"]
 
 [settings]
 mount = "hisar"                  # KV v2
@@ -176,6 +179,7 @@ reader = "secrets-voice-agent"
 [services.voice-agent.env]
 REDIS_URL = "redis://voiceagent:${REDIS_VOICE_AGENT_PASSWORD}@redis:6379/0"
 PORTAL_TOKEN_VOICE_AGENT = "${PORTAL_TOKEN_VOICE_AGENT}"   # voice-agent → portal-api (SG F2)
+TELEPHONY_WS_PASSWORD = "${TELEPHONY_WS_PASSWORD}"         # Asterisk → voice-agent telefon yolu (Basic; TEL)
 
 [services.watermark]
 reader = "secrets-watermark"
@@ -183,3 +187,26 @@ reader = "secrets-watermark"
 [services.watermark.env]
 WATERMARK_TOKEN_PORTAL = "${WATERMARK_TOKEN_PORTAL}"       # çağıran başına servis belirteci (SG F0.4, F1.4)
 WATERMARK_TOKEN_VOICE = "${WATERMARK_TOKEN_VOICE}"
+
+# Telefon santrali (TEL, ADR-106): Asterisk ortam değişkeni okumaz; her alan Asterisk yapılandırmasının `#include`
+# ettiği dosyadır (infra/asterisk/config; /run/hisar-secrets/<ALAN>). İzin listesi ve adres sır değildir ama tek çalışma
+# zamanı yapılandırma kanalı budur: izin listesi `.env` TELEPHONY_ALLOW_IPS, güvenlik duvarıyla (DOCKER-USER) aynı
+# değişken. Softphone hesabı yalnızca operatörün deneme hesabı (`hisar-deneme`, T5).
+[services.asterisk]
+reader = "secrets-asterisk"
+
+[services.asterisk.env]
+ACL_PERMIT = "permit = ${TELEPHONY_ALLOW_IPS:-127.0.0.1/32}"
+TRANSPORT_ADDRESS = """external_media_address = ${TELEPHONY_ADDRESS:-127.0.0.1}
+external_signaling_address = ${TELEPHONY_ADDRESS:-127.0.0.1}"""
+PJSIP_ACCOUNTS = """[hisar-deneme](softphone)
+auth = hisar-deneme
+aors = hisar-deneme
+[hisar-deneme](softphone-auth)
+username = hisar-deneme
+password = ${TELEPHONY_SOFTPHONE_PASSWORD}
+[hisar-deneme](softphone-aor)"""
+WEBSOCKET_AUTH = """username = asterisk
+password = ${TELEPHONY_WS_PASSWORD}"""
+TLS_CERT = "${TELEPHONY_TLS_CERT:-}"          # yoksa alan yazılmaz: TLS taşıyıcısı açılmaz (SIP yok, kapalı varsayılan)
+TLS_KEY = "${TELEPHONY_TLS_KEY:-}"

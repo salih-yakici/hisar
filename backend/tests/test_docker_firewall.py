@@ -18,6 +18,14 @@ SCRIPT = INFRA_DIR / "host" / "docker-firewall.sh"
 BRIDGE = yaml.safe_load((INFRA_DIR / "compose.gpu.models.yml").read_text(encoding="utf-8"))[
     "networks"]["models"]["driver_opts"]["com.docker.network.bridge.name"]
 MODELS_DROP = f"-A HISAR-FW -i {BRIDGE} ! -o {BRIDGE} -j DROP"
+# TEL: Asterisk'in yayın köprüsü compose'dan (pub-asterisk); RTP aralığı Asterisk yapılandırmasından (tek kaynak)
+_COMPOSE = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf-8"))
+ASTERISK_BRIDGE = _COMPOSE["networks"]["pub-asterisk"]["driver_opts"]["com.docker.network.bridge.name"]
+ASTERISK_DROP = f"-A HISAR-FW -i {ASTERISK_BRIDGE} ! -o {ASTERISK_BRIDGE} -j DROP"
+RTP_CONF = INFRA_DIR / "asterisk" / "config" / "rtp.conf"
+_RTP = dict(line.replace(" ", "").split("=") for line in RTP_CONF.read_text(encoding="utf-8").splitlines()
+            if line.startswith(("rtpstart", "rtpend")))
+RTP = f"{_RTP['rtpstart']}:{_RTP['rtpend']}"
 APP_HOST = "10.0.0.10"
 # a açık (state yazılmamış), b açık, c beklemede (portu açık kalır: açılınca güvenlik duvarı turu gerekmez), d emekli
 MODELS = ('[vllm.models."a"]\nport = 8001\n[vllm.models."b"]\nstate = "active"\nport = 8003\n'
@@ -38,6 +46,8 @@ def fw(tmp_path):
     root = tmp_path / "infra"
     (root / "gpu").mkdir(parents=True)
     shutil.copy(INFRA_DIR / "gpu" / "model_states.py", root / "gpu")       # port süzgeci (GPU paketinde de)
+    (root / "asterisk" / "config").mkdir(parents=True)
+    shutil.copy(RTP_CONF, root / "asterisk" / "config")                     # RTP aralığının tek kaynağı (TEL)
     bindir = tmp_path / "bin"
     bindir.mkdir()
     real_python = shutil.which("python3")
@@ -146,7 +156,8 @@ def test_app_role_rules(fw):
         returns = [line for line in restore.splitlines() if f"--ctorigdstport {port} -j RETURN" in line]
         assert [line.split(" -s ")[1].split()[0] for line in returns] == ["172.16.0.1", "172.16.0.2"], port
         assert f"-A HISAR-FW -i eth0 -p tcp -m conntrack --ctorigdstport {port} -j DROP" in restore
-    assert BRIDGE not in restore and " -o " not in restore             # model köprüsü kuralı yalnızca gpu rolünde
+    assert BRIDGE not in restore                                       # model köprüsü kuralı yalnızca gpu rolünde
+    assert [line for line in restore.splitlines() if " -o " in line] == [ASTERISK_DROP]   # tek çıkış kuralı: telefon
     loki = [line for line in restore.splitlines() if "--ctorigdstport 3100 -j RETURN" in line]
     assert loki == ["-A HISAR-FW -i eth0 -p tcp -s 10.0.0.20 -m conntrack --ctorigdstport 3100 -j RETURN"]
     (root / ".env").write_text("GPU_HOST_IP=10.0.0.20\n")
@@ -206,3 +217,95 @@ def test_sourcing_does_not_require_root(fw):
     assert len(rules) == 1 and re.search(r'\|\| die "[^"]+"$', rules[0])
     assert len(ports) == 1 and re.search(r'\|\| die "[^"]+"$', ports[0])
     assert not [line for line in code if "for port in $(" in line]
+
+
+# ---------- TEL (ADR-106): telefon yüzeyi — SIP TLS + RTP aralığı yalnızca izin listesinden, köprüden çıkış yok ----------
+
+def _app_env(root: Path, extra: str = "") -> None:
+    (root / ".env").write_text("TRUSTED_PROXY_IPS=172.16.0.1\nGPU_HOST_IP=10.0.0.20\n" + extra)
+
+
+def _rules(restore: str) -> list[str]:
+    return [line for line in restore.splitlines() if line.startswith("-A HISAR-FW")]
+
+
+@pytest.mark.parametrize("extra", ["TELEPHONY_ENABLED=true\n", "TELEPHONY_ENABLED=true\nTELEPHONY_ALLOW_IPS=\n",
+                                   "TELEPHONY_ENABLED=true   # açık\nTELEPHONY_ALLOW_IPS=   # boş\n"])
+def test_telephony_on_with_empty_allow_list_stops_and_changes_nothing(fw, extra):
+    """T2: telefon açıkken izin listesi boşsa betik durur; SIP / RTP sessizce herkese açılmaz, zincir değişmez."""
+    run, root = fw
+    _app_env(root, extra)
+    rc, calls, restore, out, _ = run("apply app")
+    assert rc != 0 and "TELEPHONY_ALLOW_IPS boş" in out and "zincir değişmedi" in out, out
+    assert _mutations(calls) == [] and restore == ""
+
+
+@pytest.mark.parametrize("bad", ["0.0.0.0/0", "10.0.0.1/33", "10.0.0.x", "10.0.0.1;DROP", "fe80::1", "1.2.3"])
+def test_telephony_allow_list_entries_must_be_ipv4(fw, bad):
+    """Liste Asterisk ACL'ine de gider: biçim dışı girdi (ya da herkesi kapsayan /0) zinciri değiştirmeden durdurur."""
+    run, root = fw
+    _app_env(root, f"TELEPHONY_ENABLED=true\nTELEPHONY_ALLOW_IPS=192.0.2.10,{bad}\n")
+    rc, calls, restore, out, _ = run("apply app")
+    assert rc != 0 and "TELEPHONY_ALLOW_IPS" in out and "zincir değişmedi" in out, out
+    assert _mutations(calls) == [] and restore == ""
+
+
+def test_telephony_sip_tls_and_rtp_range_only_from_the_allow_list(fw):
+    """T2: SIP TLS (TCP 5061) ve RTP (UDP, `--ctorigdstport a:b`, aralık rtp.conf'tan) izinliye RETURN, kalanı DROP;
+    köprüden dışarı yeni bağlantı DROP (T1), ESTABLISHED'dan sonra ve son RETURN'dan önce."""
+    run, root = fw
+    _app_env(root, "TELEPHONY_ENABLED=true\nTELEPHONY_ALLOW_IPS=192.0.2.10,198.51.100.0/24\n")
+    rc, _, restore, out, _ = run("apply app")
+    assert rc == 0, out
+    rules = _rules(restore)
+    for proto, port in (("tcp", "5061"), ("udp", RTP)):
+        allow = [f"-A HISAR-FW -i eth0 -p {proto} -s {ip} -m conntrack --ctorigdstport {port} -j RETURN"
+                 for ip in ("192.0.2.10", "198.51.100.0/24")]
+        drop = f"-A HISAR-FW -i eth0 -p {proto} -m conntrack --ctorigdstport {port} -j DROP"
+        assert rules.index(allow[0]) + 1 == rules.index(allow[1]) and rules.index(allow[1]) + 1 == rules.index(drop)
+    assert RTP == "20000:20099"
+    assert rules.count(ASTERISK_DROP) == 1
+    assert 0 < rules.index(ASTERISK_DROP) < len(rules) - 1 and rules[-1] == "-A HISAR-FW -j RETURN"
+    assert not re.search(r"--ctorigdstport 5060\b", restore)          # UDP/TCP 5060 hiç yok
+    assert f"5061/tcp, {RTP}/udp (telefon) ← 192.0.2.10,198.51.100.0/24" in out
+    assert re.search(rf"^ASTERISK_BRIDGE={re.escape(ASTERISK_BRIDGE)}(\s|$)", SCRIPT.read_text(encoding="utf-8"), re.M)
+
+
+@pytest.mark.parametrize("extra", ["", "TELEPHONY_ENABLED=false\nTELEPHONY_ALLOW_IPS=\n"])
+def test_telephony_off_keeps_sip_and_rtp_closed(fw, extra):
+    """Profil kapalıyken (ya da hiç ayarlanmamışken) kapalı varsayılan: RETURN yok, yalnızca DROP; çalışmaya devam
+    eden bir Asterisk de dışarıdan ulaşılamaz ve dışarı yeni bağlantı açamaz."""
+    run, root = fw
+    _app_env(root, extra)
+    rc, _, restore, out, _ = run("apply app")
+    assert rc == 0, out
+    telephony = [r for r in _rules(restore) if "--ctorigdstport 5061 " in r or f"--ctorigdstport {RTP} " in r]
+    assert telephony == ["-A HISAR-FW -i eth0 -p tcp -m conntrack --ctorigdstport 5061 -j DROP",
+                         f"-A HISAR-FW -i eth0 -p udp -m conntrack --ctorigdstport {RTP} -j DROP"]
+    assert ASTERISK_DROP in _rules(restore) and "(telefon) ← kimse" in out
+
+
+@pytest.mark.parametrize("conf", [None, "[general]\nrtpstart = 20000\n", "rtpstart = 30000\nrtpend = 20000\n",
+                                  "rtpstart = 80\nrtpend = 90\n"], ids=["missing", "no_end", "reversed", "privileged"])
+def test_unreadable_rtp_range_changes_nothing(fw, conf):
+    run, root = fw
+    _app_env(root)
+    path = root / "asterisk" / "config" / "rtp.conf"
+    if conf is None:
+        path.unlink()
+    else:
+        path.write_text(conf)
+    rc, calls, restore, out, _ = run("apply app")
+    assert rc != 0 and "RTP aralığı okunamadı" in out and "zincir değişmedi" in out, out
+    assert _mutations(calls) == [] and restore == ""
+
+
+def test_compose_publishes_the_firewalled_ports_only():
+    """Yayımlanan portlar güvenlik duvarının süzdüğüyle aynı: 5061/tcp ve rtp.conf aralığı/udp (5060 yok)."""
+    asterisk = _COMPOSE["services"]["asterisk"]
+    targets = sorted(":".join(p.split(":")[-2:]) for p in asterisk["ports"])   # yayın adresinden sonrası
+    start, end = RTP.split(":")
+    assert targets == sorted(["5061:5061/tcp", f"{start}-{end}:{start}-{end}/udp"])
+    assert asterisk.get("network_mode") is None
+    members = {n for n, s in _COMPOSE["services"].items() if "pub-asterisk" in (s.get("networks") or [])}
+    assert members == {"asterisk"}

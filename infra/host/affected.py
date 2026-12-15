@@ -25,7 +25,8 @@ NOT_IGNORED = ("infra/gpu/model_states.py",)
 # (kısıt anahtarı değişince hepsi — limits.toml; compose değişince up-app değişeni yeniden kurar)
 APP = ("backend/", "catalog/", "infra/limits.toml", "infra/models.toml", "infra/sandbox/", "infra/watermark/",
        "infra/voice-agent/", "infra/compose.yml", "infra/postgres/", "infra/objectstore/", "infra/mcp-egress/",
-       "infra/webhook-egress/", "infra/traefik/", "infra/keycloak/", "infra/mcp-demo/", "infra/compose.gvisor.yml")
+       "infra/webhook-egress/", "infra/traefik/", "infra/keycloak/", "infra/mcp-demo/", "infra/compose.gvisor.yml",
+       "infra/asterisk/")   # telefon santrali (TEL): up-app telephony profiliyle (.env TELEPHONY_ENABLED) yeniden kurar
 PORTAL = ("frontend/",)
 # Model kaydını üreten kod da (ör. model_info alanı) — models-sync özetle karşılaştırır, değişmeyeni yeniden yazmaz;
 # update.sh bu bayrakla izleme hedeflerini de yeniler (gpu-targets)

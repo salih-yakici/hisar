@@ -146,7 +146,8 @@ Alt alan adları: `api.` → litellm + agent-service + gömme + koruma API'si (g
 | `voice-service` | `hisar-backend` | `uvicorn apps.voice_service.main:app` (8400). Genel ses API'si (ADR-088): Traefik `api.*` altında yalnızca `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, müşteri anahtarıyla; çağrı kurum anahtarıyla LiteLLM'in ses uçlarına (stt / tts rolü). Ses kataloğu `catalog/voices` salt okunur; yerelde ses rolü yok (503) |
 | `watermark` | `hisar-watermark` (`infra/watermark`) | Filigran (SES S4b, ADR-088 eki): AudioSeal 0.2.0 CPU'da (torch CPU, ağırlıklar Hugging Face commit + SHA-256 ile imajda; çalışırken ağ yok), `POST /embed` · `POST /detect` (8600). Veri tutmaz, içerik loglanmaz. Yalnızca `watermark` ağı (dışarı rota yok): voice-service ve portal-api erişir. `WATERMARK_CPUS` (2), `WATERMARK_MEM_LIMIT` (1g); servis yoksa seslendirme `watermark_unavailable` (filigransız ses verilmez) |
 | `voice-worker` | `hisar-backend` | `python -m apps.voice_service.worker`. Toplu transkripsiyon ve analiz (SES S5): DBOS kuyruğu `voice.batch` (görüşme analizi `voice.call`; kurum başına bölümlü, global `voice_batch_concurrency`), gece penceresi; işin anahtarı şifreli satırda (transit `voice-batch`; kasasız `VOICE_BATCH_KEY_SECRET`). Nesne deposuna `voice-worker` kullanıcısıyla (yalnızca `voice/*/batches/*`). Toplu iş saklama işi (günlük). Port yayımlamaz |
-| `voice-agent` | `hisar-voice-agent` (`infra/voice-agent`) | Sesli görüşme (SES S6, ADR-089 eki): Pipecat 1.14 + Silero VAD + DPDFNet (sherpa-onnx; model SHA-256 ile imajda) + konuşmacı doğrulama (KV, ADR-089 ek 6: 3D-Speaker CAM++ `3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx`, Apache-2.0, SHA-256 ile imajda; eğitim verisi VoxCeleb1/2, CC BY 4.0 — Nagrani ve ark. 2017, Chung ve ark. 2018; kurum başına `voice_speaker_*` kısıtları biletle, varsayılan kapalı), kendi `uv.lock`'u (Pipecat `protobuf<7`). `WS /voice-agent/ws` (8700; Traefik portal ana makinesinde yalnızca bu yol). İş kuralı yok: STT / TTS voice-service'ten, cevap agent-service'ten görüşmenin anahtarıyla. Redis kullanıcısı `voiceagent` (`vt:*` bilet, `vc:*` sayaç). `VOICE_AGENT_MAX_SESSIONS` (8), `VOICE_AGENT_DENOISE` (0; ölçümle), `VOICE_AGENT_SPEAKER_MODEL` (imajdaki CAM++), `VOICE_AGENT_SPEAKER_WORKERS` (2; süreçte eşzamanlı iz hesabı), `VOICE_AGENT_MEM_LIMIT` (1g). `ORT_DISABLE_TELEMETRY=1`. İçerik ve bilet loglanmaz |
+| `voice-agent` | `hisar-voice-agent` (`infra/voice-agent`) | Sesli görüşme (SES S6, ADR-089 eki): Pipecat 1.14 + Silero VAD + DPDFNet (sherpa-onnx; model SHA-256 ile imajda) + konuşmacı doğrulama (KV, ADR-089 ek 6: 3D-Speaker CAM++ `3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx`, Apache-2.0, SHA-256 ile imajda; eğitim verisi VoxCeleb1/2, CC BY 4.0 — Nagrani ve ark. 2017, Chung ve ark. 2018; kurum başına `voice_speaker_*` kısıtları biletle, varsayılan kapalı), kendi `uv.lock`'u (Pipecat `protobuf<7`). `WS /voice-agent/ws` (8700; Traefik portal ana makinesinde yalnızca bu yol). Telefon yolu `WS /voice-agent/sip` (TEL, ADR-106): yalnızca `sip` iç ağından Asterisk'ten, Traefik'te yok; Basic kimlik kabulden önce (`TELEPHONY_WS_USER`, varsayılan `asterisk`; parola kasadan `TELEPHONY_WS_PASSWORD_FILE`, yoksa her bağlantı reddedilir). İş kuralı yok: STT / TTS voice-service'ten, cevap agent-service'ten görüşmenin anahtarıyla. Redis kullanıcısı `voiceagent` (`vt:*` bilet, `vc:*` sayaç). `VOICE_AGENT_MAX_SESSIONS` (8), `VOICE_AGENT_DENOISE` (0; ölçümle), `VOICE_AGENT_SPEAKER_MODEL` (imajdaki CAM++), `VOICE_AGENT_SPEAKER_WORKERS` (2; süreçte eşzamanlı iz hesabı), `VOICE_AGENT_MEM_LIMIT` (1g). `ORT_DISABLE_TELEMETRY=1`. İçerik ve bilet loglanmaz |
+| `asterisk` (profil `telephony`) | `hisar-asterisk:1` (`infra/asterisk`) | Telefon denemesi (TEL, ADR-106): Asterisk 22.12.0 LTS; ayrıntı aşağıda › Telefon denemesi. Kapalıyken (`TELEPHONY_ENABLED=false`) kurulum değişmez |
 | `ingest-worker` | `hisar-backend` | `python -m ingest_worker.main` (DBOS işçisi, H17): `knowledge.ingest` kuyruğu (kiracı başına bölümlü, `concurrent_ingest_jobs` eşzamanlı) ve zamanlanmış işler (knowledge, connections, conversations, sandbox); `DBOS__VMID`; sağlık: iç `/metrics` (9464) |
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
@@ -194,6 +195,48 @@ Kodlanmış yol karakterleri (`%2F`, `%00`, `%3B`…) giriş noktasında 400. İ
 konteynerde `/metrics` ayrı iç portta (9464), `/docs` ve `/openapi.json` kapalı (`EXPOSE_API_DOCS=false`).
 Doğrulama: `make proxy-test` (atlatma matrisi, çalışan yığına karşı) ve `tests/test_proxy_allowlist.py`
 (yeni uç izin listesine eklenmeden test geçmez).
+
+### Telefon denemesi: Asterisk (TEL, ADR-106)
+
+Operatörün deneme softphone'u dahili numarayı arar; Asterisk çağrıyı `chan_websocket` ile voice-agent'ın
+`/voice-agent/sip` yoluna verir, görüşme tarayıcıdaki "Sesli dene" ile aynı hatta yürür. Gerçek operatör hattı
+(trunk / DID), aktarma ve ses kaydı yok.
+
+- **Açma:** `.env` `TELEPHONY_ENABLED=true`, `TELEPHONY_ALLOW_IPS` (softphone'un VPN / ofis çıkış adresleri, virgülle
+  IPv4 / CIDR), `TELEPHONY_BIND` (yayın adresi; sunucuda özel IP) ve `TELEPHONY_ADDRESS` (softphone'un ulaştığı
+  adres). Uygulama hedefleri (`make up-app`, `up-app-nobuild`, `up-all`) `--profile telephony`'yi de ekler
+  (Makefile `APP_PROFILES`); `make down-app` iki profili de durdurur. Telefon açıkken liste boşsa ya da girdi
+  geçersizse `make check-env` durur (profil açılmaz).
+- **İmaj** (`infra/asterisk`): resmî kaynaktan, arşiv SHA-256 ile; Debian paketleri sabit tarihli anlık görüntüden
+  (`APT_SNAPSHOT`); yalnızca beyaz listedeki modüller derlenir ve yüklenir. HTTP sunucusu, AMI, ARI, CDR ve CEL kapalı;
+  log yalnızca konsola (`notice,warning,error,security`), arayan numarası loga yazılmaz. Yapılandırmanın tek
+  dialplan bağlamı gelen çağrıdır; desen yalnızca 3–15 haneli, 0 ile başlamayan numara (`+…`, `00…` eşleşmez).
+- **Ağ:** `sip` (iç; yalnızca asterisk ↔ voice-agent) ve `pub-asterisk` (tek üyeli; köprü adı `hisar-asterisk`).
+  Yayın: `TELEPHONY_BIND:5061/tcp` (SIP TLS 1.2+, SRTP zorunlu) ve RTP aralığı `20000–20099/udp`
+  (`infra/asterisk/config/rtp.conf` tek kaynak). UDP/TCP 5060 yok, `network_mode: host` yok. voice-agent'ın telefon
+  yolu Traefik'te yok (yalnızca `/voice-agent/ws`).
+- **Güvenlik duvarı** (`make host-firewall`): 5061/tcp ve RTP aralığı yalnızca `TELEPHONY_ALLOW_IPS`'ten; liste
+  boşsa ikisi de kapalı (profil kapalıyken de). Telefon açıkken liste boşsa betik durur, zincir değişmez.
+  `hisar-asterisk` köprüsünden dışarı yeni bağlantı düşer (dış arama / ücret dolandırıcılığına dialplan'den bağımsız
+  ikinci hat; yanıtlar `ESTABLISHED` kuralından geçer).
+- **Sırlar** (kasa; `services.toml` › `asterisk`): yan konteyner `secrets-asterisk` alanları tmpfs birimine yazar,
+  Asterisk salt okunur bağlar ve `#include` eder (`/run/hisar-secrets/<ALAN>`): `PJSIP_ACCOUNTS` (hesap
+  `hisar-deneme`, parola `TELEPHONY_SOFTPHONE_PASSWORD`, 32 bayt rastgele), `WEBSOCKET_AUTH` (kullanıcı `asterisk`,
+  parola `TELEPHONY_WS_PASSWORD`; voice-agent aynı sırrı `TELEPHONY_WS_PASSWORD_FILE`'dan okur), `TLS_CERT` /
+  `TLS_KEY` (`make telephony-tls`), `ACL_PERMIT` (`TELEPHONY_ALLOW_IPS`; güvenlik duvarıyla aynı değişken) ve
+  `TRANSPORT_ADDRESS` (`TELEPHONY_ADDRESS`). İmajda, depoda ve compose ortamında sır yok. Sertifika yoksa TLS
+  taşıyıcısı açılmaz (SIP yok).
+- **Konteyner:** `*hardened` (cap_drop, no-new-privileges, salt okunur kök), kullanıcı 10001; yazılabilir yalnızca
+  `asteriskdb` (astdb) ve `asteriskspool` birimleri, denetim soketi ve `/tmp` bellekte. `ASTERISK_MEM_LIMIT` (256m).
+- **İlk kurulum (sunucu):** `.env` ayarları → `make env-sync` (yeni sırlar kasada) → `make telephony-tls` (parmak izi
+  softphone kontrol listesine) → `make host-firewall` → `make up-app`. Softphone parolası operatöre:
+  `docker compose --env-file .env -f compose.yml --profile telephony exec secrets-asterisk cat
+  /run/hisar-secrets/PJSIP_ACCOUNTS` (yalnızca yönetim oturumunda; ekran kaydı / paylaşım yok).
+- **İzin listesi ya da adres değişince:** `make env-sync` → `make host-firewall` → yan konteyner 60 sn içinde yazar →
+  `docker compose … --profile telephony restart asterisk` (Asterisk yapılandırmayı açılışta okur). Parola döndürme:
+  `make secret-rotate name=TELEPHONY_SOFTPHONE_PASSWORD` (ya da `TELEPHONY_WS_PASSWORD`; sonra Asterisk ve voice-agent
+  yeniden başlatılır).
+- **Numara eşleme:** operatör, ops-api komutuyla (`voice-phone assign | list | disable`; ekran yok).
 
 ### Sandbox (ADR-042, M1): k3s + agent-sandbox
 
@@ -334,6 +377,8 @@ rota yok. Tablo `tests/test_compose_networks.py`'de sabit; yeni servis ya da ba�
 | `metrics` | Prometheus kazıması | kazınan servisler (iç ağ: üyesine dış rota açmaz) |
 | `pub-db`, `pub-cache`, `pub-objects`, `pub-langfuse` | tek üyeli dış ağ | yalnızca 127.0.0.1 port yayını için (iç ağda yayın çalışmaz) |
 | `gpu` | dış ağ | ingest-worker (vLLM `/metrics`) |
+| `sip` | telefon yolu (TEL) | asterisk ↔ voice-agent (iç ağ; profil `telephony`) |
+| `pub-asterisk` | tek üyeli dış ağ (köprü `hisar-asterisk`) | yalnızca asterisk'in SIP / RTP yayını; köprüden dışarı yeni bağlantı güvenlik duvarında düşer |
 
 Değişmeyenler: `edge` (Traefik), `vault`, `vaultdb`, `egress`, `hookegress`, `outbound`, `sandboxk8s`, `watermark`,
 `idp` (yalnızca Keycloak ↔ Grafana), `monitoring`, `dockerapi`. Dışarı çıkan işçi yok (runs-worker, voice-worker,
@@ -572,6 +617,7 @@ süzmez: koruma bağlanılan adrestir (özel IP), dış erişim ağ geçidinde k
 | Uygulama → GPU | 9100, 9400, 12345 | Prometheus kazıması (`make gpu-targets`) |
 | GPU → uygulama | 3100 | Alloy log gönderimi (`LOKI_BIND`, `.env.gpu` `LOKI_PUSH_URL`) |
 | Yönetim (VPN) → iki sunucu | 22 | SSH; internete kapalı |
+| Deneme softphone'u (VPN / ofis) → uygulama | 5061/tcp, 20000–20099/udp | Yalnızca telefon açıkken ve `TELEPHONY_ALLOW_IPS`'ten (SIP TLS + SRTP; TEL, ADR-106) |
 | Uygulama → dışarı | 587 / 465, 443 | SMTP; Let's Encrypt; MCP yalnızca squid izin listesi; yedek kopyası |
 | GPU → dışarı | 443 | Yalnızca sunucu, model indirirken (Hugging Face); model konteynerleri sunucu dışına yeni bağlantı açamaz (`hisar-models` köprüsünden dışarı DROP); sunucunun kendisine erişim ufw INPUT kurallarına bağlı |
 
@@ -583,7 +629,8 @@ bütün değerler (`.env` / `.env.gpu`, `models.toml` portları) zincire dokunma
 GPU'da model köprüsünden (`hisar-models`) dışarı yeni bağlantı düşürülür (`-i hisar-models ! -o hisar-models -j DROP`,
 `ESTABLISHED` kuralından sonra): uygulama sunucusundan gelen istekler ve yanıtları geçer, konteyner sunucu dışına
 yeni bağlantı açamaz (sunucunun kendisine erişim ufw INPUT kurallarına bağlı). Kural köprü kurulmadan da geçerlidir;
-sıra `make gpu-firewall` → `make gpu-up`.
+sıra `make gpu-firewall` → `make gpu-up`. Uygulama sunucusunda aynı desen telefon köprüsü (`hisar-asterisk`) için;
+SIP TLS ve RTP aralığı yalnızca `TELEPHONY_ALLOW_IPS`'ten, liste boşsa kapalı (yukarıda › Telefon denemesi).
 
 **Ağ ekibinden istenecekler.**
 1. DNS A kayıtları: `hisarportal`, `hisarapi`, `hisargiris`, `hisarops` (`.bulutpark.cloud`) → WAF/LB genel IP'si.

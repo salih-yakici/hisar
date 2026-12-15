@@ -18,6 +18,7 @@ Yalnızca standart kütüphane: sunucuda uv/backend kurulmadan çalışır. Dosy
 """
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 import secrets
@@ -109,6 +110,32 @@ def production_problems(values: dict[str, str], approles_missing: list[str] | No
         problems.append("ALERT_SMTP_TLS")
     if _on(values, "SMTP_AUTH") and not (values.get("SMTP_USER") and values.get("SMTP_PASSWORD")):
         problems.append("SMTP_USER ve SMTP_PASSWORD (SMTP_AUTH=true)")
+    return problems
+
+
+_IPV4 = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){3}")
+_IPV4_NET = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?")
+
+
+def telephony_problems(values: dict[str, str]) -> list[str]:
+    """Telefon profili (TEL, ADR-106; her ortamda): açıkken izin listesi boş olamaz (SIP / RTP herkese açılmaz, T2)
+    ve her girdi IPv4 adres / ağ olmalı — liste Asterisk ACL'ine ve güvenlik duvarına aynen gider. Kapalıyken denetim
+    yok."""
+    if not _on(values, "TELEPHONY_ENABLED"):
+        return []
+    problems = []
+    sources = values.get("TELEPHONY_ALLOW_IPS", "")
+    if not sources:
+        problems.append("TELEPHONY_ALLOW_IPS (softphone'un VPN / ofis çıkış adresleri; boşken telefon açılmaz)")
+    for item in filter(None, sources.split(",")):
+        try:
+            net = ipaddress.IPv4Network(item, strict=False)
+        except ValueError:
+            net = None
+        if net is None or not _IPV4_NET.fullmatch(item) or net.prefixlen == 0:
+            problems.append(f"TELEPHONY_ALLOW_IPS geçersiz girdi: {item}")
+    if not _IPV4.fullmatch(values.get("TELEPHONY_ADDRESS", "")):
+        problems.append("TELEPHONY_ADDRESS (softphone'un ulaştığı sunucu IPv4 adresi)")
     return problems
 
 
@@ -267,7 +294,7 @@ def _verify(approles_missing: list[str]) -> int:
         return 1
     values = {m.group(1): m.group(2) for line in _env().read_text(encoding="utf-8").splitlines()
               if (m := _LINE.match(line))}
-    insecure = production_problems(values, approles_missing)
+    insecure = production_problems(values, approles_missing) + telephony_problems(values)
     if insecure:
         print(f"HATA: HISAR_ENV={values.get('HISAR_ENV')} için ayarlanmalı: {', '.join(insecure)}", file=sys.stderr)
         return 1
