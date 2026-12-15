@@ -1,6 +1,7 @@
 """Ayarlar ortamdan. Kişinin kısa ömürlü anahtarı ve yenileme yetkisi oturum biletiyle (Redis) gelir; sırlar portal-api
-servis belirteci (SG F2) ve Redis adresi (ACL parolası). Sırlar kasadan: kasa okuyucu yan konteyner tmpfs'e yazar,
-burada `<AD>_FILE`'dan açılışta okunur (DZ3 C8); dosya henüz yoksa süreç açılmaz, konteyner yeniden başlar."""
+servis belirteci (SG F2), Redis adresi (ACL parolası) ve telefon yolunun Basic parolası (TEL). Sırlar kasadan: kasa
+okuyucu yan konteyner tmpfs'e yazar, burada `<AD>_FILE`'dan açılışta okunur (DZ3 C8); dosya henüz yoksa süreç açılmaz,
+konteyner yeniden başlar."""
 from __future__ import annotations
 
 import os
@@ -23,6 +24,10 @@ class Settings:
     portal_url: str = os.environ.get("PORTAL_API_URL", "http://portal-api:8100")
     # voice-agent → portal-api servis belirteci (SG F2): görüşmede kurum belirtecini yeniler; yerelde boş olabilir
     portal_token: str = secret("PORTAL_TOKEN_VOICE_AGENT")
+    # Telefon yolu (TEL, ADR-106): Asterisk'in Basic kimliği (`/voice-agent/sip`); parola kasadan, boşsa her bağlantı
+    # reddedilir (T6). Kullanıcı adı sır değil, Asterisk'in `websocket_client` kaydıyla aynı
+    telephony_user: str = os.environ.get("TELEPHONY_WS_USER", "asterisk")
+    telephony_password: str = secret("TELEPHONY_WS_PASSWORD")
     max_sessions: int = int(os.environ.get("VOICE_AGENT_MAX_SESSIONS", "8"))        # bu süreçte aynı anda görüşme
     denoise: bool = os.environ.get("VOICE_AGENT_DENOISE", "0") == "1"                # DPDFNet (ölçümle karar)
     denoise_model: str = os.environ.get("VOICE_AGENT_DENOISE_MODEL", "/app/models/dpdfnet2.onnx")

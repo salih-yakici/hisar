@@ -2039,6 +2039,22 @@ turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; a
   ve sürüm; voice-agent aynen geçirir. Şema geçersiz ya da kapalıysa görüşme yine kaydedilir, sonuç çıkarılmaz
   (içeriksiz uyarı `voice.call_outcome_schema_invalid`).
 
+**Telefon yolu (TEL, ADR-106; iç, Traefik'te yok):**
+
+```
+WS   /voice-agent/sip?number=<dahili>   (yalnızca `sip` iç ağında Asterisk'ten; chan_websocket: JSON denetim + slin16)
+```
+
+- Kimlik: Basic (`TELEPHONY_WS_USER`, parola kasadan `TELEPHONY_WS_PASSWORD`); kullanıcı ve parola birlikte sabit
+  süreli karşılaştırılır. Parola yapılandırılmamışsa her bağlantı reddedilir. `number` yalnızca rakam, 3–15 hane, ilk
+  hane 1–9. İkisi de `accept()`'ten önce: red el sıkışmayı kurmaz (HTTP 403).
+- Kabulden sonra bilet portal-api'den (`POST /voice/agent/phone-sessions`, servis belirteci); ret 4401 (`rate_limited`
+  4429), süreç dolu 4503, kurumun eşzamanlı görüşme sınırı (tarayıcıyla ortak) 4429.
+- Kareler: Asterisk'ten `MEDIA_START` (yalnızca `format`, `optimal_frame_size`, `ptime` okunur; kanal adı ve kanal
+  değişkenleri okunmaz, loglanmaz), `MEDIA_XOFF` / `MEDIA_XON` (ses gönderimi bekler / sürer), ikili slin16 (16 kHz,
+  20 ms = 640 bayt). voice-agent'tan ikili slin16, araya girmede `{"command": "FLUSH_MEDIA"}`, bitişte
+  `{"command": "HANGUP"}`. Karşılama bağlantıda; RTVI ve koşu olayları yok. Kayıt `channel: phone`.
+
 ### Portal: Analitik › Sesli görüşmeler (SES S6b, ADR-089 ek 3)
 
 ```

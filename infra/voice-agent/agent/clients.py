@@ -80,6 +80,20 @@ def _error(r: httpx.Response) -> HisarError:
     return _from_body(body.get("error") if isinstance(body, dict) else None, r.status_code)
 
 
+SERVICE_TOKEN_HEADER = "x-hisar-service-token"
+
+
+async def phone_session(http: httpx.AsyncClient, portal_url: str, portal_token: str, number: str) -> bytes:
+    """Telefon bileti (TEL, ADR-106): portal-api numarayı kuruma ve asistana çözer, kişisiz kısa ömürlü anahtar basar
+    (servis belirteciyle; oturum yok). Gövde tarayıcı biletiyle aynı alanlar + `channel: phone`; anahtar ve numara
+    loglanmaz. Ret: HisarError (ör. `not_found`, `rate_limited` 429, `voice_channel_off` 409)."""
+    r = await http.post(f"{portal_url.rstrip('/')}/voice/agent/phone-sessions", json={"number": number},
+                        headers={SERVICE_TOKEN_HEADER: portal_token}, timeout=10)
+    if r.status_code != 200:
+        raise _error(r)
+    return r.content
+
+
 ORG_TOKEN_HEADER = "x-hisar-org-token"
 _RENEW_BEFORE_S = 60            # belirteç bitmeden yenilenir (yolda düşmesin)
 
@@ -100,7 +114,7 @@ class HisarClient:
             return self._auth
         if self._clock() > self._org_exp - _RENEW_BEFORE_S:
             r = await self._http.post(f"{self._portal}/voice/agent/org-token", json={"renew": self._renew},
-                                      headers={"x-hisar-service-token": self._portal_token}, timeout=10)
+                                      headers={SERVICE_TOKEN_HEADER: self._portal_token}, timeout=10)
             if r.status_code != 200:
                 raise _error(r)
             body = r.json()

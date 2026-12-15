@@ -5,13 +5,17 @@ Bilet portal-api'den (Redis `vt:<bilet>`, 60 sn, tek kullanım — GETDEL): kuru
 (`vc:<kurum>`), süreç sınırı semaforla. Görüşme bitince üst veri (süre, tur, gecikmeler, bitiş nedeni), konuşma
 ölçüleri ve turlar (denetim izi, ADR-089 ek 3) voice-service'e; turlar Pipecat'in tur olaylarından
 (`on_user_turn_stopped`, `on_assistant_turn_stopped`), gecikme `UserBotLatencyObserver`'dan, konuşma süreleri
-`SpeakingObserver`'dan. Metin loglanmaz."""
+`SpeakingObserver`'dan. Metin loglanmaz.
+
+Telefon (TEL, ADR-106): bilet Redis'ten değil, portal-api'nin telefon bileti ucundan (numara → kurum ve asistan,
+kişisiz anahtar); aynı hat Asterisk serileştiricisiyle (slin16, 16 kHz giriş ve çıkış), RTVI yok, karşılama bağlantıda.
+Kurumun eşzamanlı görüşme sayacı tarayıcıyla ortak; kayıt `channel = phone`."""
 from __future__ import annotations
 
 import asyncio
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import httpx
 from loguru import logger
@@ -31,7 +35,8 @@ from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy, VADUser
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
-from agent.clients import HisarClient, HisarError
+from agent.asterisk import ASTERISK_RATE, AsteriskFrameSerializer
+from agent.clients import HisarClient, HisarError, phone_session
 from agent.config import Settings
 from agent.services import CallStats, DenoiseFilter, Fillers, HisarAgent, HisarSTT, HisarTTS
 from agent.speaker import SpeakerGate, SpeakerParams
@@ -39,6 +44,7 @@ from agent.speaker_model import Embedder, GateObserver, SpeakerStats, load_speak
 
 TICKET_PREFIX = "vt:"
 COUNTER_PREFIX = "vc:"
+BROWSER, PHONE = "browser", "phone"         # görüşmenin geldiği yol (voice `CallChannel`)
 
 
 @dataclass(frozen=True)
@@ -66,6 +72,7 @@ class Ticket:
     # doğrulaması orada (geçersizse sonuç çıkarılmaz)
     outcome: dict | None = None
     assistant_version: int | None = None
+    channel: str = BROWSER                 # yolu bağlantı belirler (gövdedeki değere bakılmaz)
 
 
 class TicketError(Exception):
@@ -120,6 +127,12 @@ async def take_ticket(redis, token: str) -> Ticket:
     if not token or len(token) > 128:
         raise TicketError("invalid")
     return parse_ticket(await redis.getdel(TICKET_PREFIX + token))
+
+
+async def phone_ticket(http: httpx.AsyncClient, settings: Settings, number: str) -> Ticket:
+    """Telefon bileti portal-api'den (servis belirteciyle); ret HisarError, bozuk gövde TicketError."""
+    raw = await phone_session(http, settings.portal_url, settings.portal_token, number)
+    return replace(parse_ticket(raw), channel=PHONE, renew=None)
 
 
 async def acquire_slot(redis, ticket: Ticket) -> bool:
@@ -202,16 +215,30 @@ def observers(stats: CallStats) -> list:
     return [latency, speaking]
 
 
+def out_rate(ticket: Ticket, settings: Settings) -> int:
+    """Hattın çıkış hızı: telefonda Asterisk'in slin16'sı (48 → 16 kHz dönüşümü Pipecat'in çıkışında), tarayıcıda
+    seslendirmenin hızı."""
+    return ASTERISK_RATE if ticket.channel == PHONE else settings.sample_rate_out
+
+
+def call_transport(websocket, ticket: Ticket, settings: Settings) -> FastAPIWebsocketTransport:
+    """Tarayıcı: Pipecat protobuf (RTVI); telefon: Asterisk `chan_websocket` (JSON denetim + slin16)."""
+    phone = ticket.channel == PHONE
+    return FastAPIWebsocketTransport(websocket=websocket, params=FastAPIWebsocketParams(
+        audio_in_enabled=True, audio_out_enabled=True, add_wav_header=False,
+        audio_in_sample_rate=settings.sample_rate_in, audio_out_sample_rate=out_rate(ticket, settings),
+        serializer=AsteriskFrameSerializer() if phone else ProtobufFrameSerializer(),
+        audio_in_filter=DenoiseFilter(settings.denoise_model) if settings.denoise else None))
+
+
 async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.AsyncClient) -> dict:
     """Görüşmeyi yürütür; bitince kayıt özetini (ölçüler ve turlar) döner."""
     stats, started, reason = CallStats(), time.time(), {"value": "client_left"}
     client = HisarClient(http, settings.voice_url, settings.agent_url, ticket.key, ticket.renew,
                          settings.portal_url, settings.portal_token)
-    transport = FastAPIWebsocketTransport(websocket=websocket, params=FastAPIWebsocketParams(
-        audio_in_enabled=True, audio_out_enabled=True, add_wav_header=False,
-        audio_in_sample_rate=settings.sample_rate_in, audio_out_sample_rate=settings.sample_rate_out,
-        serializer=ProtobufFrameSerializer(),
-        audio_in_filter=DenoiseFilter(settings.denoise_model) if settings.denoise else None))
+    phone = ticket.channel == PHONE
+    rate_out = out_rate(ticket, settings)
+    transport = call_transport(websocket, ticket, settings)
     embedder = await load_speaker_model(settings.speaker_model) if ticket.speaker else None
     speaker_stats = SpeakerStats() if embedder is not None else None
     pipeline, user_agg, agent = build_pipeline(transport, ticket, client, stats, settings, embedder, speaker_stats)
@@ -219,9 +246,9 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
     watch = observers(stats)
     if gate is not None:                        # gözlemciler VAD karelerini kapının çıkışında görür (KV)
         watch = [GateObserver(o, gate) for o in watch]
-    worker = PipelineWorker(pipeline, idle_timeout_secs=None, observers=watch, params=PipelineParams(
-        audio_in_sample_rate=settings.sample_rate_in, audio_out_sample_rate=settings.sample_rate_out,
-        enable_metrics=True))
+    worker = PipelineWorker(pipeline, idle_timeout_secs=None, observers=watch, enable_rtvi=not phone,
+                            params=PipelineParams(audio_in_sample_rate=settings.sample_rate_in,
+                                                  audio_out_sample_rate=rate_out, enable_metrics=True))
     runner = WorkerRunner(handle_sigint=False)
     await runner.add_workers(worker)
 
@@ -229,10 +256,15 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
         reason["value"] = why
         await worker.queue_frames([EndFrame()])
 
-    @worker.rtvi.event_handler("on_client_ready")
-    async def on_ready(_rtvi):
+    async def greet(*_args) -> None:
         if ticket.greeting:
             await worker.queue_frames([TTSSpeakFrame(ticket.greeting)])
+
+    # Tarayıcı RTVI istemcisi hazır olunca; telefonda (RTVI yok) Asterisk bağlanınca
+    if phone:
+        transport.add_event_handler("on_client_connected", greet)
+    else:
+        worker.rtvi.add_event_handler("on_client_ready", greet)
 
     silence = Silence(ticket)
 
@@ -274,6 +306,8 @@ async def finish_call(client: HisarClient, ticket: Ticket, stats: CallStats, spe
         summary["outcome"] = ticket.outcome
     if ticket.assistant_version is not None:
         summary["assistant_version"] = ticket.assistant_version
+    if ticket.channel == PHONE:                 # tarayıcı alanı göndermez (voice-service varsayılanı browser)
+        summary["channel"] = PHONE
     await record(client, summary)
     if speaker_stats is not None:
         logger.info(speaker_stats.line())

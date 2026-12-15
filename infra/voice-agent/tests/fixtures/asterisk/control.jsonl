@@ -1,0 +1,5 @@
+{"event":"MEDIA_START","connection_id":"voice-agent","channel":"WebSocket/voice-agent/0xffff100014a8","channel_id":"1797326780.0","format":"slin16","optimal_frame_size":640,"ptime":20,"passthrough":false,"unbuffered":false,"channel_variables":{"MEDIA_WEBSOCKET_CONNECTION_ID":"voice-agent","MEDIA_WEBSOCKET_OPTIMAL_FRAME_SIZE":"640"}}
+{"event":"MEDIA_XOFF","channel_id":"1797326780.0"}
+{"event":"STATUS","channel_id":"1797326780.0","queue_length":973,"xon_level":800,"xoff_level":900,"queue_full":true,"bulk_media":false,"media_paused":false}
+{"event":"MEDIA_XON","channel_id":"1797326780.0"}
+{"event":"STATUS","channel_id":"1797326780.0","queue_length":0,"xon_level":800,"xoff_level":900,"queue_full":false,"bulk_media":false,"media_paused":false}
