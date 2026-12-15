@@ -6016,6 +6016,30 @@ tarayıcıdaki görüşmeyle aynı kalır (ADR-089).
 - Gerçek operatör hattı (trunk / DID), aktarma, kayıt, kurum yöneticisinin numara ekranı ve telefon için erişim
   grupları ayrı dilimler ve ADR ekiyle gelir.
 
+**Ek (2026-12-15, TEL sürüm 4; TL: "Sahip fonksiyonları, sürüm 4 (Önerilen)"): operatör yazması sahip
+fonksiyonlarıyla.**
+- **Sorun:** `hisar_ops` kurumun `audit_log`'una yazamıyor ve `assistants`'ı okuyamıyor. Voice'un fonksiyonunun bu
+  tablolara doğrudan dokunması §3 B1'i bozar; asistan denetimini ayrı işleme almak §2'yi ("bağ yazılırken sahibin
+  kaydı aynı işlemde denetlenir") bozar.
+- **Karar:** her tabloya sahibinin kodu dokunur.
+  - Platform (göç 0117): `audit_append_ops(tenant, action, resource, ref, by)`, SECURITY DEFINER. Kurum bağlamını
+    kendisi kurar ve geri yükler, tek denetim satırı ekler (`actor_type 'system'`, `detail = {by, ref}`). Eylem
+    platformun izin verdiği sabit kümededir (bu dilimde `voice.phone_assigned`, `voice.phone_reassigned`,
+    `voice.phone_disabled`).
+  - Studio (göç 0118): `studio_assistant_exists(tenant, assistant)`, SECURITY DEFINER. Satırı kilitler (`FOR KEY
+    SHARE`) ve tek boolean döner.
+  - İkisinin de EXECUTE yetkisi hiçbir çalışma zamanı rolünde yoktur (`REVOKE ALL FROM PUBLIC`, GRANT yok). Yalnızca
+    göçle kurulmuş SECURITY DEFINER fonksiyonların içinden çağrılır.
+  - Voice (göç 0119): `voice_phone_assign` / `voice_phone_disable` yalnızca `hisar_ops`'a açıktır (`hisar_ops`
+    tablolarda yalnızca SELECT yapar). Asistan denetimini, numara satırını, olay satırını ve denetim kaydını tek
+    işlemde yapar; `audit_log`'a ve `assistants`'a doğrudan dokunmaz.
+- Bu, Karar › "Numara → asistan"daki "yazan `hisar_ops`", "`audit_log`'una da yazılır" ve "bağı yazılırken studio
+  sözleşmesiyle denetlenir" maddelerinin uygulama biçimidir: `hisar_ops` yalnızca voice'un yazma fonksiyonlarıyla
+  yazar; denetim kaydı platformun, asistan denetimi studio'nun fonksiyonuyla ve aynı işlemde yapılır.
+- **Reddedilenler:** voice fonksiyonunun `audit_log`'a doğrudan yazması (B1); asistan denetimini servis katmanında
+  ayrı işlemde yapmak (§2); `hisar_ops`'a `audit_log` / `assistants` yetkisi vermek (operatör rolü bütün kurumların
+  verisine açılırdı).
+
 **Geri dönüş koşulu.** Şu durumlarda ADR eki ve TL kararıyla yeniden değerlendirilir:
 - 22.x için güvenlik sürümü çıkmaz ya da bir açık zamanında kapanmaz;
 - `chan_websocket` ileti biçimi uyumsuz değişir;
