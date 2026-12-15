@@ -119,6 +119,7 @@ geçerlidir; karar metinleri değişmez.
 | 103 | CI kapsamı: parçalı tam takım, belge PR'ında belge testleri (CIH, 2026-12-04) | süreç → ADR-105 | ADR-105 |
 | 104 | Koruma Servisi: guard modülü, Generic Guardrail API, profil + taban, LLM yargıç (KS, 2026-12-09) | geçerli |  |
 | 105 | Tek akış: tek plan, tek tasarım turu, tek kontrol; ajan hook'ları (HG, 2026-12-14) | geçerli |  |
+| 106 | Telefon: Asterisk santrali, chan_websocket ile voice-agent (TEL, 2026-12-15) | geçerli |  |
 
 - **Eski adlar (EN planı, `505bebb2`):** `genel-asistan` → `general-assistant`, `skill_oku` → `read_skill`,
   `arac_ara` → `search_tools`, `asistana_sor` → `ask_assistant`, `hatirla` → `remember`, `tl_onayi.py` →
@@ -5941,3 +5942,83 @@ toplanınca hem karar izi korunur hem de kaydın kendisi yeni iş doğurmaz.
 - Tek kayıt dosyası bir karar düşmesini kaçırırsa madde 7 geri alınır, dosya başına karara dönülür.
 - Hook kuralı yanlış pozitifle işi engellerse kural TL onaylı `settings.json` commit'iyle kapatılır; CI kalır.
 - Sonraki üç işte yönetici tasarım ve teslim turu, kayıt dosyası ve TL sorusu sayısını TL'ye tek tabloyla raporlar.
+
+## ADR-106 — Telefon: Asterisk santrali, chan_websocket ile voice-agent (TEL, 2026-12-15)
+
+**Durum:** kabul (TL: "Yeni 'voice-phone' amacı + onay (Önerilen)").
+
+**Bağlam.** SES planının ADR taslağı (`docs/planlar/SES.md`, "ADR-088 taslağı") santral olarak Asterisk'i öneriyordu,
+FreeSWITCH'i reddediyordu. Ancak yürürlükteki ADR-088 metni santrali kapsamıyor. ADR-089, Asterisk'i "S7'de
+değerlendirilir" notuyla reddedilenler arasında bıraktı. §8'de santral satırı yok. SES S7'nin ilk dilimi, sesli
+asistanı telefondan (önce operatörün deneme dahilisinden) aranabilir yapar. Görüşmenin beyni, STT / TTS'si ve kaydı
+tarayıcıdaki görüşmeyle aynı kalır (ADR-089).
+
+**Karar.**
+- **Asterisk 22.12.0 (LTS, GPLv2):**
+  - Ayrı süreç ve imaj (`infra/asterisk`); resmî kaynaktan derlenir, SHA-256 sabit. Compose `telephony` profili,
+    varsayılan kurulumda kapalı.
+  - Yüklenen modüller: PJSIP, `chan_websocket`, `res_websocket_client` ve kodekler. `res_http_websocket` yalnızca
+    `chan_websocket`'in bağımlılığı olarak yüklenir (çekirdekteki `http`'yi ister).
+  - HTTP sunucusu dinlemez (`http.conf` kapalı), AMI kapalı (`manager.conf`), CDR ve CEL kapalı.
+  - ARI, kayıt, aktarma, kabuk ve dış arama modülleri yüklenmez.
+- **Medya:**
+  - Dialplan çağrıyı `Dial(WebSocket/…/c(slin16)f(json)v(number=…))` ile voice-agent'ın iç yoluna verir:
+    `/voice-agent/sip`, yalnızca `sip` iç ağında, parolası kasadan.
+  - voice-agent, Pipecat'in WebSocket taşıyıcısını Asterisk serileştiricisiyle (`FrameSerializer`) kullanır. Araya
+    girmede `FLUSH_MEDIA`, kapanışta `HANGUP` gönderir.
+- **Numara → asistan:**
+  - voice modülünde `voice_phone_numbers` ve işlem kaydı `voice_phone_number_events`, `tenant_directory` deseniyle
+    (ADR-014 emsali): `hisar_app` ve `hisar_ro` tabloları okuyamaz, yazan `hisar_ops` (operatör).
+  - Çözümleme `SECURITY DEFINER` `voice_phone_route(number)` ile yapılır: tam eşleşme, tek satır, dar alan. Bu,
+    §7.2'nin adıyla yazılmış istisnasıdır (`NO_RLS_BY_DESIGN`, security onayı).
+  - Atama ve kapatma kurumun `audit_log`'una da yazılır.
+  - `assistant_id` bağı yazılırken studio sözleşmesiyle denetlenir. Silmeye abonelik yoktur: tablo uygulama rolüne
+    yazılamaz. Silinmiş asistan çağrı anında reddedilir, yetim bağ `hisar_dangling_references` ile izlenir.
+- **Kişisiz görüşme anahtarı:**
+  - Yeni amaç `voice-phone`: tek asistana bağlıdır (gömme emsali), kanalı her zaman VOICE'tur (yazma aracı yok).
+  - Kişisi `phone:<numara kimliği>`; grubu, yöneticisi ve izni yoktur; kurum belirteci istenmez.
+  - Gruba kısıtlı asistan ya da ses telefonda karşılanmaz.
+  - Basan iç uç (`POST /voice/agent/phone-sessions`) yalnızca voice-agent servis belirteciyle çalışır ve kurumun
+    dakikalık asistan sınırını uygular.
+- **Güvenlik:**
+  - SIP yalnızca TLS, medya SRTP.
+  - Adres izin listesi hem PJSIP ACL'de hem DOCKER-USER'da (TCP + UDP aralığı) uygulanır. Liste boşsa profil açılmaz.
+  - Asterisk'in yayın köprüsünden dışarı yeni bağlantı düşer.
+  - Dışarı arama bağlamı yok. Ses kaydı ve aktarma bu dilimde yok.
+  - Arayan numarası bizim logumuza, Asterisk loguna ve görüşme kaydına yazılmaz.
+  - Sırlar kasadan.
+
+**Gerekçe.**
+- Asterisk'in yerleşik `chan_websocket`'i, Pipecat'in var olan WebSocket taşıyıcısıyla buluşur: yalnızca belgeli
+  bir serileştirici yazılır. Ayrı medya sunucusu, ARI uygulaması ya da TCP taşıyıcı gerekmez.
+- 22.x LTS'in tam desteği 2028-10'a, güvenlik desteği 2029-10'a kadar sürer.
+- Numara tablosu kurumdan önce çözüldüğü için `tenant_directory` deseni, RLS'nin olmadığı tek yeri dar bir
+  fonksiyona indirir.
+- Yeni amaç, kişisiz arayanın anahtarını tek asistan ve yazmasız kanalla sınırlar. Değerlendirme işinin `portal-job`
+  kuralı (SG-F2 §10.1) genişletilmez.
+
+**Reddedilenler.**
+- FreeSWITCH: Asterisk'in WebSocket medya kanalı yeterli; ekipte bilinirlik ve SES taslağındaki seçim.
+- `pipecat-asterisk`: lisans belirsiz.
+- AudioSocket: TCP taşıyıcıyı kendimiz yazmamız gerekirdi.
+- ARI ile arama kontrolü: bu dilimde gereksiz yüzey.
+- Topluluk Asterisk imajı: tedarik zinciri belirsiz.
+- Numara eşlemesini Asterisk yapılandırmasına yazmak: kiracı bilgisi santrale girer, denetim izi olmaz.
+- RLS'li tablo + `hisar_app` SELECT: bütün kurumların eşlemesi uygulama rolüne açılırdı.
+- `portal-job` anahtarı: değerlendirme kuralını genişletir ve anahtar asistana bağlı olmaz.
+- Eşlemede erişim grupları: operatör kurum adına grup yetkisi verirdi.
+
+**Sonuçlar.**
+- Yeni süreç `asterisk`; yeni ağlar `sip` (iç) ve `pub-asterisk`; yeni dış port (SIP TLS + RTP aralığı, izin
+  listeli).
+- Yeni anahtar amacı `voice-phone`; iki yeni voice tablosu ve iki definer fonksiyonu.
+- İşletme yükü: Asterisk güvenlik sürümleri izlenir.
+- Gerçek operatör hattı (trunk / DID), aktarma, kayıt, kurum yöneticisinin numara ekranı ve telefon için erişim
+  grupları ayrı dilimler ve ADR ekiyle gelir.
+
+**Geri dönüş koşulu.** Şu durumlarda ADR eki ve TL kararıyla yeniden değerlendirilir:
+- 22.x için güvenlik sürümü çıkmaz ya da bir açık zamanında kapanmaz;
+- `chan_websocket` ileti biçimi uyumsuz değişir;
+- 22.x yaşam sonu yaklaşır (24.x LTS'e geçiş).
+
+Telefon kapatılmak istenirse `telephony` profili kapatılır; uygulama ve tarayıcı yolu etkilenmez.
