@@ -170,3 +170,47 @@ async def test_app_role_cannot_read_mcp_review_queue(app_engine, tenants):
     with pytest.raises(DBAPIError, match="permission denied"):
         async with app_engine.connect() as conn:
             await conn.execute(text("SELECT count(*) FROM mcp_review_queue"))
+
+
+# Telefon numarası eşlemesi (göç 0117, ADR-106): tenant_directory deseni — tablolar hisar_app ve hisar_ro'ya kapalı,
+# çözümleme yalnızca SECURITY DEFINER fonksiyonla; fonksiyonlar PUBLIC'e kapalı, hisar_app'e açık (TEL S1, S2).
+PHONE_TABLES = ("voice_phone_numbers", "voice_phone_number_events")
+PHONE_CALLS = ("SELECT * FROM voice_phone_route('905550000000')", "SELECT * FROM voice_phone_assistant_refs()")
+
+
+@pytest.mark.parametrize("table", PHONE_TABLES)
+async def test_phone_tables_closed_to_app_and_ro(app_engine, ro_engine, table):
+    for engine in (app_engine, ro_engine):
+        with pytest.raises(DBAPIError, match="permission denied"):
+            async with engine.connect() as conn:
+                await conn.execute(text(f"SELECT count(*) FROM {table}"))
+
+
+@pytest.mark.parametrize("call", PHONE_CALLS)
+async def test_phone_functions_callable_by_app_not_ro(app_engine, ro_engine, call):
+    async with app_engine.connect() as conn:
+        await conn.execute(text(call))
+    with pytest.raises(DBAPIError, match="permission denied"):
+        async with ro_engine.connect() as conn:
+            await conn.execute(text(call))
+
+
+async def test_phone_assistant_refs_reads_tenant_from_session(owner_engine, app_engine, app_sessions, tenants):
+    """S2: kurum oturumdan okunur; bağlamsız çağrı boş, başka kurumun eşlemesi görünmez."""
+    acme, globex, assistant = tenants["acme"]["tenant"], tenants["globex"]["tenant"], uuid.uuid4()
+    number = f"90{uuid.uuid4().int % 10**10:010d}"
+    async with owner_engine.begin() as conn:
+        await conn.execute(text("INSERT INTO voice_phone_numbers (number, tenant_id, assistant_id, created_by) "
+                                "VALUES (:n, :t, :a, 'ops:test')"), {"n": number, "t": acme, "a": assistant})
+    try:
+        async with app_engine.connect() as conn:
+            assert (await conn.execute(text("SELECT * FROM voice_phone_assistant_refs()"))).all() == []
+            route = (await conn.execute(text("SELECT * FROM voice_phone_route(:n)"), {"n": number})).one()
+            assert (route.tenant_id, route.assistant_id) == (acme, assistant)
+        async with tenant_session(app_sessions, acme) as s:
+            assert assistant in (await s.execute(text("SELECT * FROM voice_phone_assistant_refs()"))).scalars().all()
+        async with tenant_session(app_sessions, globex) as s:
+            assert assistant not in (await s.execute(text("SELECT * FROM voice_phone_assistant_refs()"))).scalars().all()
+    finally:
+        async with owner_engine.begin() as conn:
+            await conn.execute(text("DELETE FROM voice_phone_numbers WHERE number = :n"), {"n": number})
