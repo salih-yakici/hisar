@@ -18,6 +18,7 @@ from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.contract import WORKFLOW_CLASSES as PLATFORM_WORKFLOWS
 from modules.platform.workflows.retention import IdempotencyRetention
 from modules.studio.contract import WORKFLOW_CLASSES as STUDIO_WORKFLOWS
+from modules.voice.adapters.pg_phone import PgPhoneDirectory
 from modules.voice.contract import WORKFLOW_CLASSES as VOICE_WORKFLOWS
 
 # Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096; eksiksizliği tests/test_workflow_wiring.py ölçer).
@@ -32,9 +33,10 @@ def build_schedules(state: AppState) -> list[Schedule]:
     scope = tenant_scope(state)
     s = get_portal_settings()
     retention = DbosRetention(state.jobs_client, state.limit_defaults[Limit.DBOS_RETENTION_DAYS])
+    dangling = DanglingReferences(directory, scope, PgPhoneDirectory(state.sessions))
     return [Schedule("platform.idempotency_retention", "*/5 * * * *", IdempotencyRetention(directory, scope).run),
             Schedule("platform.dbos_retention", "17 3 * * *", retention.run),
-            Schedule("platform.dangling_references", "*/15 * * * *", DanglingReferences(directory, scope).run),
+            Schedule("platform.dangling_references", "*/15 * * * *", dangling.run),
             Schedule("connections.refresh_tools", "23 * * * *", catalog_refresher(state)),
             Schedule("inference.reconcile_models", "*/5 * * * *",
                      build_model_reconciler(state.http, state.engine, s).run),

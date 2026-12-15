@@ -20,6 +20,7 @@ from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.studio.adapters.pg_tables import PgStudioTables
+from modules.voice.adapters.pg_phone import PgPhoneDirectory
 
 
 @pytest.fixture
@@ -28,7 +29,7 @@ def integrity(app_engine):
     scope = PgTenantScope(sessions, load_defaults(get_settings().limits_file), audit=PgAuditLog, approvals=PgApprovals,
                           idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables, evals=PgEvalStore,
                           guard=PgGuardTables)
-    return DanglingReferences(None, scope), sessions
+    return DanglingReferences(None, scope, PgPhoneDirectory(sessions)), sessions
 
 
 async def test_dangling_conversation_is_counted_not_deleted(integrity, tenants):
@@ -83,3 +84,33 @@ async def test_dangling_guard_profile_is_counted_not_deleted(integrity, tenants)
         assert (await s.execute(text("SELECT count(*) FROM assistants WHERE id = :a"), {"a": aid})).scalar() == 1
         await s.execute(text("DELETE FROM assistants WHERE id = :a"), {"a": aid})
     assert await checker.count(globex["tenant"]) == before
+
+
+async def test_phone_number_of_a_deleted_assistant_is_counted_not_closed(integrity, tenants, owner_engine, ops_engine):
+    """TEL (ADR-106): açık numaranın asistanı silinirse yetim sayılır; numara kendiliğinden kapanmaz (abonelik yok,
+    operatör kapatır); kapalı numara sayılmaz."""
+    checker, sessions = integrity
+    globex = tenants["globex"]
+    before = await checker.count(globex["tenant"])
+    aid, number = uuid.uuid4(), f"6{uuid.uuid4().int % 10**8:08d}"
+    async with tenant_session(sessions, globex["tenant"]) as s:
+        await s.execute(text("INSERT INTO assistants (id, tenant_id, slug, name, definition) "
+                             "VALUES (:a, :t, 'telefon-yetim', 'Telefon', '{}'::jsonb)"), {"a": aid, "t": globex["tenant"]})
+    try:
+        async with ops_engine.begin() as conn:
+            await conn.execute(text("SELECT voice_phone_assign(:n, :t, :a, 'ops:test')"),
+                               {"n": number, "t": globex["tenant"], "a": aid})
+        assert await checker.count(globex["tenant"]) == before                 # asistan var: yetim değil
+        async with tenant_session(sessions, globex["tenant"]) as s:
+            await s.execute(text("DELETE FROM assistants WHERE id = :a"), {"a": aid})
+        counts = await checker.count(globex["tenant"])
+        assert counts["voice_phone_numbers.assistant"] == before["voice_phone_numbers.assistant"] + 1
+        async with ops_engine.connect() as conn:                                # kendiliğinden kapanmadı
+            assert (await conn.execute(text("SELECT enabled FROM voice_phone_numbers WHERE number = :n"),
+                                       {"n": number})).scalar_one() is True
+        async with ops_engine.begin() as conn:
+            await conn.execute(text("SELECT voice_phone_disable(:n, 'ops:test')"), {"n": number})
+        assert await checker.count(globex["tenant"]) == before                 # kapalı numara sayılmaz
+    finally:
+        async with owner_engine.begin() as conn:
+            await conn.execute(text("DELETE FROM voice_phone_numbers WHERE number = :n"), {"n": number})

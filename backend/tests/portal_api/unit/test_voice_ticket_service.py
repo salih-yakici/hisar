@@ -1,19 +1,22 @@
 """Sesli görüşme bileti görünümü (GS K11, `apps/portal_api/views/voice_ticket_service.py`): kararlar sahte sözleşmelerle —
 sonuç şeması yayın sürümünden ve yalnızca açıksa, 409'lar, ses ve kurum 403'leri sırası, kısıt tavanı. Davranışın HTTP
-yüzü `tests/portal_api/api/test_voice_agent_api.py`'de."""
+yüzü `tests/portal_api/api/test_voice_agent_api.py`'de. Telefon bileti (TEL adım 7): kişisiz yol, her ret dalı ve
+sırası; numara deposu `FakePhoneBook` (göç 0119'un davranışı)."""
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
 
-from apps.portal_api.views.voice_ticket_service import VoiceTicketService
+from apps.portal_api.views.voice_ticket_service import PhoneTicketService, VoiceTicketService
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit
-from modules.platform.contract import ApiKeyIdentity
+from modules.platform.contract import ApiKeyIdentity, Tenant, TenantStatus
 from modules.studio.contract import (
+    Assistant,
     Definition,
     FieldType,
     OutcomeField,
@@ -22,6 +25,7 @@ from modules.studio.contract import (
     VoiceChannel,
     WaitPhrase,
 )
+from tests.contracts.voice.fakes import FakePhoneBook
 
 T = uuid.uuid4()
 PRINCIPAL = Principal(T, Actor.USER, "u-1", Role.MEMBER, ("ik",))
@@ -135,3 +139,156 @@ async def test_refusals_happen_before_a_key_is_minted(kwargs, code):
     with pytest.raises(AppError) as err:
         await service.ticket(PRINCIPAL, uuid.uuid4(), IDENTITY)
     assert err.value.code == code and keys.calls == 0
+
+
+# --- Telefon bileti (TEL adım 7, ADR-106): kişisiz arayan; numara kurumdan önce, her ret dalında anahtar yok --------
+
+NUMBER = "4321"
+OTHER = uuid.uuid4()                    # başka kurum
+
+
+def _assistant(**kw):
+    now = datetime.now(UTC)
+    fields = {"id": uuid.uuid4(), "slug": "santral", "name": "Santral", "description": None, "template_slug": None,
+              "template_version": None, "definition": BASE, "collection_ids": (), "created_at": now,
+              "updated_at": now, "published_version": 3, **kw}
+    return Assistant(**fields)
+
+
+class PhoneKeys:
+    def __init__(self, limited=False):
+        self.limited, self.admitted, self.minted = limited, [], []
+
+    async def admit(self, tenant_id, per_minute):
+        self.admitted.append((tenant_id, per_minute))
+        if self.limited:
+            raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
+
+    async def phone_key(self, tenant_id, team, slug, assistant_slug, number_id):
+        self.minted.append((tenant_id, team, slug, assistant_slug, number_id))
+        return "sk-phone-x"
+
+    async def fresh_key(self, *args, **kwargs):
+        raise AssertionError("telefon yolu kişi anahtarı basmaz")
+
+
+class SeenSpeech(Speech):
+    def __init__(self, ok=True):
+        super().__init__(ok)
+        self.seen = []
+
+    async def usable(self, identity, voice):
+        self.seen.append((identity, voice))
+        return self.ok
+
+
+def _phone_scope(assistants: dict, status=TenantStatus.ACTIVE, team="team-1"):
+    """Kurum işlemi: asistan yalnızca kendi kurumunda görünür (RLS'in sahtesi); girilen kurumlar `entered`'da."""
+    entered = []
+
+    @asynccontextmanager
+    async def scope(tenant_id):
+        entered.append(tenant_id)
+        tenant = Tenant(tenant_id, "Acme", "acme", status) if status is not None else None
+        found = assistants.get(tenant_id, {})
+        yield SimpleNamespace(tenants=SimpleNamespace(get=_value(tenant), litellm_team=_value(team)),
+                              assistants=SimpleNamespace(get=lambda aid: _value(found.get(aid))()))
+    scope.entered = entered
+    return scope
+
+
+async def _phone(assistant=None, *, mapped_to=None, keys=None, speech=None, catalog=None,
+                 status=TenantStatus.ACTIVE, team="team-1"):
+    """Numara `T`'ye ve `mapped_to` asistanına (yoksa `assistant`; "foreign": `OTHER`'ın asistanı) eşli."""
+    assistant = assistant if assistant is not None else _assistant()
+    foreign = _assistant(slug="baska")
+    book = FakePhoneBook({T: {assistant.id}, OTHER: {foreign.id}})
+    row = await book.assign("ops:ali", NUMBER, T, assistant.id)
+    if mapped_to is not None:                       # operatör fonksiyonu atlasa bile (U6): başka kurumun asistanı
+        book.numbers[NUMBER] = replace(row, assistant_id=foreign.id if mapped_to == "foreign" else mapped_to)
+    scope = _phone_scope({T: {assistant.id: assistant}, OTHER: {foreign.id: foreign}}, status, team)
+    keys, speech = keys or PhoneKeys(), speech or SeenSpeech()
+    service = PhoneTicketService(book, catalog or Catalog(BASE), Phrases(), speech, keys,
+                                 Limits(**{Limit.AGENT_CALLS_PER_MINUTE: 7}), scope)
+    return service, SimpleNamespace(row=row, keys=keys, speech=speech, scope=scope, book=book)
+
+
+async def test_phone_ticket_is_personless_bound_to_the_assistant_and_marked_phone():
+    service, w = await _phone()
+    built = await service.ticket(NUMBER)
+    assert w.keys.admitted == [(T, 7)]
+    assert w.keys.minted == [(T, "team-1", "acme", "santral", w.row.id)]
+    assert built.payload["key"] == "sk-phone-x" and built.payload["channel"] == "phone"
+    assert built.payload["assistant"] == "santral" and built.payload["assistant_version"] == 3
+    assert built.payload["tenant_id"] == str(T) and built.payload["max_concurrent"] == 3
+    assert built.max_minutes == 10                                  # kurum tavanı yayın sürümünün süresini keser
+    identity, voice = w.speech.seen[0]                              # ses grupsuz, kişisiz kimlikle denetlenir
+    assert voice == "ebru" and identity.user_groups == () and identity.metadata["user"] == f"phone:{w.row.id}"
+    assert identity.metadata["purpose"] == "voice-phone" and identity.permissions == frozenset()
+
+
+async def test_voice_comes_from_the_published_version_not_the_draft():
+    draft = _assistant(definition=replace(BASE, voice=None))      # taslakta ses kapalı, yayında açık
+    service, _ = await _phone(draft)
+    assert (await service.ticket(NUMBER)).payload["voice"]["voice"] == "ebru"
+    published_off, _ = await _phone(catalog=Catalog(replace(BASE, voice=None)))
+    with pytest.raises(AppError) as err:
+        await published_off.ticket(NUMBER)
+    assert (err.value.code, err.value.status) == ("voice_channel_off", 409)
+
+
+@pytest.mark.parametrize("number", ["432", "43210", "+4321", "004321", " 4321", ""])
+async def test_unknown_or_foreign_format_number_is_not_found_before_any_tenant_work(number):
+    service, w = await _phone()
+    with pytest.raises(AppError) as err:
+        await service.ticket(number)
+    assert (err.value.code, err.value.status) == ("not_found", 404)
+    assert w.keys.admitted == [] and w.scope.entered == [] and w.keys.minted == []
+
+
+async def test_disabled_number_is_not_found():
+    service, w = await _phone()
+    await w.book.disable("ops:ali", NUMBER)                         # sahte depo: PhoneNumberStore + PhoneDirectory
+    with pytest.raises(AppError) as err:
+        await service.ticket(NUMBER)
+    assert err.value.code == "not_found" and w.keys.minted == []
+
+
+async def test_per_minute_limit_comes_first_after_the_number():
+    service, w = await _phone(keys=PhoneKeys(limited=True))
+    with pytest.raises(AppError) as err:
+        await service.ticket(NUMBER)
+    assert (err.value.code, err.value.status) == ("rate_limited", 429)
+    assert w.scope.entered == [] and w.keys.minted == [] and w.speech.seen == []
+
+
+class _NoVersion:
+    async def get(self, tenant_id, slug, version=None):
+        return None
+
+
+REFUSALS = {      # dal → (_phone argümanları, kod, durum)
+    "suspended": (lambda: {"status": TenantStatus.SUSPENDED}, "tenant_not_active", 403),
+    "no_tenant": (lambda: {"status": None}, "tenant_not_active", 403),
+    "no_team": (lambda: {"team": None}, "tenant_not_active", 403),
+    "deleted": (lambda: {"mapped_to": uuid.uuid4()}, "not_found", 404),
+    "other_tenant": (lambda: {"mapped_to": "foreign"}, "not_found", 404),        # eşlemede başka kurumun (U6)
+    "archived": (lambda: {"assistant": _assistant(archived_at=datetime.now(UTC))}, "assistant_archived", 409),
+    "unpublished": (lambda: {"assistant": _assistant(published_version=None)}, "assistant_not_published", 409),
+    "version_gone": (lambda: {"catalog": _NoVersion()}, "assistant_not_published", 409),
+    "voice_off": (lambda: {"catalog": Catalog(replace(BASE, voice=None))}, "voice_channel_off", 409),
+    "group_assistant": (lambda: {"assistant": _assistant(allowed_groups=("ik",))}, "forbidden", 403),
+    "group_view_only": (lambda: {"assistant": _assistant(allowed_groups=("ik",), view_groups=("satis",))},
+                        "forbidden", 403),
+    "group_voice": (lambda: {"speech": SeenSpeech(ok=False)}, "forbidden", 403),
+}
+
+
+@pytest.mark.parametrize("case", REFUSALS)
+async def test_every_refusal_mints_no_key(case):
+    kwargs, code, status = REFUSALS[case]
+    service, w = await _phone(**kwargs())
+    with pytest.raises(AppError) as err:
+        await service.ticket(NUMBER)
+    assert (err.value.code, err.value.status) == (code, status)
+    assert w.keys.minted == []

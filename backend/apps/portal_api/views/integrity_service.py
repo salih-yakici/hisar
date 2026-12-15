@@ -13,16 +13,17 @@ from uuid import UUID
 from apps.shared.views.ports import ViewScope
 from hisar_core import metrics
 from modules.platform.ports import TenantDirectory
+from modules.voice.contract import PhoneDirectory
 
 log = logging.getLogger("hisar.integrity")
 REFERENCES = ("assistant_collections.collection", "conversations.assistant", "conversations.collection",
               "message_feedback.assistant", "message_feedback.collection", "evaluation.assistant",
-              "assistants.guard_profile")
+              "assistants.guard_profile", "voice_phone_numbers.assistant")
 
 
 class DanglingReferences:
-    def __init__(self, directory: TenantDirectory, scope: ViewScope) -> None:
-        self._dir, self._scope = directory, scope
+    def __init__(self, directory: TenantDirectory, scope: ViewScope, phones: PhoneDirectory) -> None:
+        self._dir, self._scope, self._phones = directory, scope, phones
 
     async def run(self) -> int:
         totals: dict[str, int] = dict.fromkeys(REFERENCES, 0)
@@ -44,10 +45,13 @@ class DanglingReferences:
             # KS: silinmiş koruma profiline bağlı asistan (yarış; çalışma kurum varsayılanına düşer, bozulmaz)
             guard_used = await uow.guard_references.profile_ids()
             guard_profiles = {p.id for p in await uow.guard_profiles.list()}
+        # TEL (ADR-106): açık numaranın asistanı silinmiş (abonelik yok; çağrı anında red, operatör numarayı kapatır)
+        phone_assistants = await self._phones.assistant_refs(tenant_id)
         return {"assistant_collections.collection": len(linked - collections),
                 "conversations.assistant": len(conv_assistants - assistants),
                 "conversations.collection": len(conv_collections - collections),
                 "message_feedback.assistant": len(fb_assistants - assistants),
                 "message_feedback.collection": len(fb_collections - collections),
                 "evaluation.assistant": len(eval_assistants - assistants),
-                "assistants.guard_profile": len(guard_used - guard_profiles)}
+                "assistants.guard_profile": len(guard_used - guard_profiles),
+                "voice_phone_numbers.assistant": len(phone_assistants - assistants)}

@@ -4,6 +4,9 @@ Bilet kurgusunun kararları burada (§4 "router iş kararı vermez"): asistana e
 açıklığı, kurum durumu, taze çağrı anahtarı, kurum kısıtlarından süre / eşzamanlılık / konuşmacı doğrulama, yayın
 sürümünün sonuç şeması ve bekleme ifadeleri. HTTP'ye özgü olan (oturum, kurum belirteci yenilemesi, bilet belirteci ve
 Redis) router'da; görünüm bilet gövdesini ve görüşmenin süresini döner.
+
+Telefon bileti (TEL, ADR-106; `PhoneTicketService`): arayan kişisizdir. Numara kurumdan önce çözülür; asistan kurumun
+işleminde kimlikle ve yayın sürümüyle okunur (var olan studio okuma yolları), kısıtı görünüm kendisi denetler.
 """
 from __future__ import annotations
 
@@ -12,13 +15,21 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from apps.shared.views.ports import ViewScope
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
-from modules.platform.contract import ApiKeyIdentity, CallKeys, TenantLimits
-from modules.studio.contract import VOICE_KINDS, AssistantCatalog, AssistantDefinitions, WaitPhraseSource
-from modules.voice.contract import Speech
+from modules.platform.contract import PHONE_PURPOSE, ApiKeyIdentity, CallKeys, TenantLimits, TenantStatus
+from modules.studio.contract import (
+    VOICE_KINDS,
+    AssistantCatalog,
+    AssistantDefinitions,
+    StoredAssistant,
+    VoiceChannel,
+    WaitPhraseSource,
+    can_use,
+)
+from modules.voice.contract import CallChannel, PhoneDirectory, Speech
 
 
 @dataclass(frozen=True)
@@ -55,27 +66,80 @@ class VoiceTicketService:
             raise AppError("tenant_not_active", 403, "Kurum hesabı hazır değil")
         key = await self._keys.fresh_key(tenant_id, team, tenant.slug, principal.subject, principal.groups,
                                          manager=principal.can(Perm.CONTENT_VIEW_ALL))
-        effective = await self._limits.effective(tenant_id)
-        max_minutes = min(voice.max_minutes, effective[Limit.VOICE_CALL_MAX_MINUTES])
-        payload: dict[str, object] = {"tenant_id": str(tenant_id), "assistant": assistant.slug, "key": key,
-                                      "max_concurrent": effective[Limit.VOICE_CALLS_CONCURRENT_PER_TENANT],
-                                      "voice": {**voice.to_dict(), "max_minutes": max_minutes},
-                                      "wait": await self._voice_phrases(tenant_id)}
-        if effective[Limit.VOICE_SPEAKER_CHECK]:
-            payload["speaker"] = _speaker_params(effective)
-        # Sonuç şeması yayın sürümünden (ADR-100), taslaktan değil; yalnızca açıksa
-        payload["assistant_version"] = assistant.published_version
         published = await self._catalog.get(tenant_id, assistant.slug, version=assistant.published_version)
-        outcome = published.definition.outcome if published is not None else None
-        if outcome is not None and outcome.enabled:
-            payload["outcome"] = outcome.to_dict()
-        return VoiceTicket(payload, max_minutes)
+        return await _ticket(self._phrases, tenant_id, assistant.slug, assistant.published_version, published, voice,
+                             key, await self._limits.effective(tenant_id))
 
-    async def _voice_phrases(self, tenant_id: UUID) -> dict[str, list[str]]:
-        """Görüşmenin ses türü cümleleri (bekleme ifadeleri, göç 0096): cevap gecikince, sessizlikte, vedada; araç
-        türleri koşunun akışında gelir."""
-        effective = await self._phrases.effective(tenant_id)
-        return {k: list(effective[k].phrases) for k in VOICE_KINDS if k in effective}
+
+class PhoneTicketService:
+    """Telefon bileti (TEL, ADR-106): servis belirteçli iç uç (router adım 8) numarayla çağırır; oturum yok."""
+
+    def __init__(self, phones: PhoneDirectory, catalog: AssistantCatalog, phrases: WaitPhraseSource, speech: Speech,
+                 keys: CallKeys, limits: TenantLimits, scope: ViewScope) -> None:
+        self._phones, self._catalog, self._phrases, self._speech = phones, catalog, phrases, speech
+        self._keys, self._limits, self._scope = keys, limits, scope
+
+    async def ticket(self, number: str) -> VoiceTicket:
+        """Sıra: numara (404; başka kurumda var olduğu sızmaz) → kurumun dakikalık sınırı (429; sınır kurum başına,
+        kurum numaradan) → kurum etkin (403) → asistan: silinmiş 404, arşivde / yayında değil / ses kanalı kapalı 409
+        → gruba kısıtlı asistan ya da ses 403 (arayanın grubu yok) → anahtar. Ret dallarında anahtar basılmaz."""
+        route = await self._phones.resolve(number)
+        if route is None:
+            raise AppError.shared(Shared.NOT_FOUND, "Numara bulunamadı")
+        tenant_id = route.tenant_id
+        effective = await self._limits.effective(tenant_id)
+        await self._keys.admit(tenant_id, effective[Limit.AGENT_CALLS_PER_MINUTE])
+        async with self._scope(tenant_id) as uow:
+            tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+            assistant = await uow.assistants.get(route.assistant_id)
+        if tenant is None or tenant.status != TenantStatus.ACTIVE or team is None:
+            raise AppError("tenant_not_active", 403, "Kurum hesabı etkin değil")
+        if assistant is None:
+            raise AppError.shared(Shared.NOT_FOUND, "Asistan bulunamadı")
+        if assistant.archived_at is not None:
+            raise AppError("assistant_archived", 409, "Bu asistan arşivde")
+        published = (None if assistant.published_version is None else
+                     await self._catalog.get(tenant_id, assistant.slug, version=assistant.published_version))
+        if published is None:
+            raise AppError("assistant_not_published", 409, "Asistan yayında değil")
+        voice = published.definition.voice
+        if voice is None:
+            raise AppError("voice_channel_off", 409, "Bu asistanda ses kanalı kapalı")
+        caller = ApiKeyIdentity("", tenant_id, team, None, {"purpose": PHONE_PURPOSE, "user_groups": [],
+                                                            "user": f"phone:{route.number_id}"})
+        if not can_use(manager=False, groups=(), grants=assistant.grants) or not await self._speech.usable(
+                caller, voice.voice):
+            raise AppError("forbidden", 403, "Asistan ya da sesi gruba kısıtlı; telefonda karşılanmaz")
+        key = await self._keys.phone_key(tenant_id, team, tenant.slug, assistant.slug, route.number_id)
+        built = await _ticket(self._phrases, tenant_id, assistant.slug, assistant.published_version, published, voice,
+                              key, effective)
+        return VoiceTicket({**built.payload, "channel": CallChannel.PHONE.value}, built.max_minutes)
+
+
+async def _ticket(phrases: WaitPhraseSource, tenant_id: UUID, slug: str, version: int | None,
+                  published: StoredAssistant | None, voice: VoiceChannel, key: str,
+                  effective: Mapping[Limit, int]) -> VoiceTicket:
+    """Bilet gövdesi (tarayıcı ve telefon ortak): kurum tavanıyla süre, eşzamanlılık, ses türü cümleleri, konuşmacı
+    doğrulama; sonuç şeması yayın sürümünden (ADR-100), taslaktan değil, yalnızca açıksa."""
+    max_minutes = min(voice.max_minutes, effective[Limit.VOICE_CALL_MAX_MINUTES])
+    payload: dict[str, object] = {"tenant_id": str(tenant_id), "assistant": slug, "key": key,
+                                  "max_concurrent": effective[Limit.VOICE_CALLS_CONCURRENT_PER_TENANT],
+                                  "voice": {**voice.to_dict(), "max_minutes": max_minutes},
+                                  "wait": await _voice_phrases(phrases, tenant_id)}
+    if effective[Limit.VOICE_SPEAKER_CHECK]:
+        payload["speaker"] = _speaker_params(effective)
+    payload["assistant_version"] = version
+    outcome = published.definition.outcome if published is not None else None
+    if outcome is not None and outcome.enabled:
+        payload["outcome"] = outcome.to_dict()
+    return VoiceTicket(payload, max_minutes)
+
+
+async def _voice_phrases(phrases: WaitPhraseSource, tenant_id: UUID) -> dict[str, list[str]]:
+    """Görüşmenin ses türü cümleleri (bekleme ifadeleri, göç 0096): cevap gecikince, sessizlikte, vedada; araç
+    türleri koşunun akışında gelir."""
+    effective = await phrases.effective(tenant_id)
+    return {k: list(effective[k].phrases) for k in VOICE_KINDS if k in effective}
 
 
 def _speaker_params(effective: Mapping[Limit, int]) -> dict[str, float | int]:
