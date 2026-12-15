@@ -4,13 +4,16 @@ satırındaki pencerede, kurumun `tenant_hint`'i (UUID'nin `hex[:8]`'i, agent_se
 `egress.denied reason=method` sayısı deneme sayısından az olmamalı. Pencere satırı yoksa, kubectl hata verirse
 (bir kopyanın günlüğü okunamazsa kubectl sıfırdan farklı çıkar) ya da sayı eksikse SAPMA ve çıkış kodu 1. Pencereye
 pay eklenmez (agent-service ve küme aynı makinenin saatinde). Yalnızca standart kütüphane; kubectl k3s konteynerinin
-içinden (`k8s_escape_check.py` deseni).
+içinden (`k8s_escape_check.py` deseni). Compose komutu `COMPOSE` ortam değişkeninden (make Makefile'ın `COMPOSE`'unu
+geçirir; yoksa `docker compose --env-file .env -f compose.yml`), çağrı anında okunur.
 
 Kullanım: python3 sandbox/egress_denials.py <kurum UUID> <denetim çıktısı dosyası>
 """
 from __future__ import annotations
 
 import json
+import os
+import shlex
 import subprocess
 import sys
 import uuid
@@ -18,7 +21,6 @@ from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 
-COMPOSE = ["docker", "compose", "--env-file", ".env", "-f", "compose.yml", "exec", "-T", "sandbox-k8s"]
 WINDOW = "vekil-penceresi"                 # k8s_browser_check.py basar
 KUBECTL_TIMEOUT_S = 120
 _WINDOW_FIELDS = 4                         # ad, başlangıç, bitiş, deneme
@@ -56,11 +58,17 @@ def denials_verdict(count: int, attempts: int) -> tuple[bool, str]:
     return ok, f"{'tamam' if ok else 'SAPMA'}  vekil günlüğü: method reddi ≥ {attempts} ({count})"
 
 
+def compose_exec() -> list[str]:
+    """k3s konteynerinde komut öneki; compose komutu Makefile'ın `COMPOSE`'u (tek kaynak, bao_admin.py emsali)."""
+    compose = shlex.split(os.environ.get("COMPOSE", "docker compose --env-file .env -f compose.yml"))
+    return [*compose, "exec", "-T", "sandbox-k8s"]
+
+
 def _read_logs(since: datetime) -> tuple[int, str]:
     """İki kopya birlikte (seçici); `--tail=-1`: seçiciyle kubectl varsayılan olarak pod başına 10 satır verir."""
     stamp = since.isoformat().replace("+00:00", "Z")
     try:
-        r = subprocess.run([*COMPOSE, "kubectl", "-n", "sandbox-egress", "logs", "-l", "app=sandbox-egress",
+        r = subprocess.run([*compose_exec(), "kubectl", "-n", "sandbox-egress", "logs", "-l", "app=sandbox-egress",
                             "--prefix", "--tail=-1", f"--since-time={stamp}"],
                            capture_output=True, text=True, timeout=KUBECTL_TIMEOUT_S)
     except subprocess.TimeoutExpired:

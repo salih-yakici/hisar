@@ -155,7 +155,7 @@ sandbox-browser-check: ## Tarayıcılı sandbox denemeleri (TA, ADR-078): izinli
 	trap '$(COMPOSE) exec -T sandbox-k8s kubectl delete namespace kurum-$$(echo $$N | tr -d -) --wait=false --ignore-not-found >/dev/null; rm -f "$$out"' EXIT; \
 	$(COMPOSE) exec -T agent-service python - $$N < sandbox/k8s_browser_check.py > "$$out"; check=$$?; \
 	cat "$$out"; \
-	python3 sandbox/egress_denials.py $$N "$$out"; count=$$?; \
+	COMPOSE="$(COMPOSE)" python3 sandbox/egress_denials.py $$N "$$out"; count=$$?; \
 	[ $$check -eq 0 ] && [ $$count -eq 0 ]
 
 security-scan: ## Güvenlik taraması (GT, ADR-079): pip-audit, npm audit, Trivy (depo + imajlar), Semgrep, ruff S → evals/reports/guvenlik/
@@ -169,7 +169,7 @@ drill-restart: ## SG F2 P3: yeniden başlatma tatbikatı — koşu sürerken iş
 	python3 drill/restart_drill.py $(t) $(a)
 
 sandbox-check: ## Sandbox kaçış, ağ ve kalıcı alan denemeleri (ADR-042, M1); make up-app sonrası, sunucuda gVisor ile de
-	python3 sandbox/k8s_escape_check.py $${SANDBOX_IMAGE:-hisar-sandbox:3}
+	COMPOSE="$(COMPOSE)" python3 sandbox/k8s_escape_check.py $${SANDBOX_IMAGE:-hisar-sandbox:3}
 	@N=$$(python3 -c 'import uuid;print(uuid.uuid4())'); W=$$(python3 -c 'import uuid;print(uuid.uuid4())'); \
 	ns(){ echo kurum-$$(echo $$1 | tr -d -); }; \
 	cleanup(){ $(COMPOSE) exec -T sandbox-k8s kubectl delete namespace $$(ns $$N) $$(ns $$W) --wait=false \
