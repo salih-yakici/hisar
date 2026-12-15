@@ -1423,6 +1423,10 @@ skill'leri, koleksiyonlar ve erişim grupları korunur.
 ALTER TABLE assistants ADD archived_at timestamptz, ADD archived_by text;   -- arşivde: hiçbir kanalda çalışmaz
 ```
 
+## Asistan varlık denetimi (göç 0118, studio, TEL adım 2b)
+
+`studio_assistant_exists(p_tenant, p_assistant) RETURNS boolean` (SECURITY DEFINER, sahibi `hisar_owner`, `search_path` sabit): başka modülün kiracılar arası yazması (voice'un `voice_phone_assign`'ı, göç 0119) asistanın o kurumda var olduğunu yazmayla aynı işlemde bununla denetler; `assistants` tablosu ve yetkileri değişmez. Kurum bağlamını işlem yerel kurar, `WHERE tenant_id = p_tenant AND id = p_assistant` (açık süzgeç + FORCE RLS) satırını `FOR KEY SHARE` ile kilitler, önceki bağlamı geri yükler ve yalnızca boolean döner. Başka kurumun asistanı, bilinmeyen kurum ya da kimlik `false`. Kilit işlem sonuna kadar sürer: asistanın silinmesi (DELETE) bekler. "Var mı"ya bakar: **arşivli asistan için de `true`**; arşivdeki asistanın telefonda karşılanmaması çağrı anındaki okuma yolunun işidir. **EXECUTE:** `PUBLIC`'ten geri alınır, hiçbir role verilmez — yalnızca sahip, yani göçle kurulmuş SECURITY DEFINER fonksiyonların içinden; `hisar_app`, `hisar_ro`, `hisar_ops` ve `hisar_m_*` doğrudan çağıramaz.
+
 ## Kaynak düzeyinde yetki (göç 0104–0105, YT3, ADR-092)
 
 ```sql
