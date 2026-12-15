@@ -20,6 +20,8 @@ EXEMPT = {
     "hisar-watermark:1": "kendi derlememiz (infra/watermark; taban python özetle, paketler uv.lock, AudioSeal ağırlıkları "
                          "commit + SHA-256 ile, SES S4b)",
     "hisar-voxcpm2:2.0.3": "kendi derlememiz (infra/gpu/voxcpm; taban vLLM-Omni özetle sabit, voxcpm sürüme sabit, ADR-088)",
+    "hisar-asterisk:1": "kendi derlememiz (infra/asterisk; taban debian özetle, Asterisk kaynağı SHA-256 ve snapshot "
+                        "deposu tarihe sabit, ADR-106)",
     "hisar-sandboxd:v1.0.6": "agent-sandbox kaynağından derleme, commit'e sabit (M1 K9; sürümlü resmî imaj yok)",
 }
 IMAGE = re.compile(r"^\s*image:\s*(?:&\S+\s+)?(?!\*)(\S+)", re.M)   # YAML çapası atlanır, takma ad (*) sayılmaz
@@ -75,7 +77,8 @@ def test_floating_pattern_catches_channel_suffixes():
 
 
 DOCKERFILES = ["backend/Dockerfile", "frontend/Dockerfile", "infra/sandbox/Dockerfile", "infra/sandbox/browser/Dockerfile",
-               "infra/watermark/Dockerfile", "infra/voice-agent/Dockerfile", "infra/gpu/voxcpm/Dockerfile"]
+               "infra/watermark/Dockerfile", "infra/voice-agent/Dockerfile", "infra/gpu/voxcpm/Dockerfile",
+               "infra/asterisk/Dockerfile"]
 
 
 @pytest.mark.parametrize("dockerfile", DOCKERFILES)

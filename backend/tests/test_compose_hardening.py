@@ -35,6 +35,8 @@ HARDENED = [
     "voice-agent",
     "secrets-voice-agent",
     "secrets-watermark",
+    "asterisk",
+    "secrets-asterisk",
 ]
 
 
@@ -139,7 +141,10 @@ def test_watermark_reachable_only_from_voice_callers():
 
 # ADR-035: dışarıya (VLAN / internet) bağlanabilen yalnızca Traefik (tek giriş) ve Loki (GPU logları, host
 # güvenlik duvarıyla yalnızca GPU'ya). Diğer her yayımlanan port 127.0.0.1'e sabit.
-CONFIGURABLE_BIND = {"traefik": "${PROXY_BIND:-127.0.0.1}:", "loki": "${LOKI_BIND:-127.0.0.1}:"}
+CONFIGURABLE_BIND = {"traefik": "${PROXY_BIND:-127.0.0.1}:", "loki": "${LOKI_BIND:-127.0.0.1}:",
+                     # Asterisk SIP TLS + RTP (ADR-106, TEL T1/T2): yalnızca TELEPHONY_ALLOW_IPS'ten — host güvenlik
+                     # duvarı (docker-firewall.sh, boş liste DROP) ve PJSIP ACL aynı izin listesiyle
+                     "asterisk": "${TELEPHONY_BIND:-127.0.0.1}:"}
 
 
 @pytest.mark.parametrize("name", sorted(n for n, s in SERVICES.items() if s.get("ports")))
@@ -403,3 +408,29 @@ def test_gpu_compose_mounts_only_the_model_folder():
         want = ["/data/models:/models:ro"] if name.startswith("vllm-") else None
         want = ["/data/models:/models"] if name == "model-tools" else want
         assert svc.get("volumes") == want, f"{name}: {svc.get('volumes')}"
+
+
+def test_asterisk_is_isolated_and_writes_only_its_volumes():
+    """TEL T1 / T9 (ADR-106): host ağı yok, root değil; kök salt okunur, yazılabilir yalnızca astdb ve spool birimleri
+    (kasa alanları salt okunur); yayın yalnızca SIP TLS ve RTP aralığı; telephony profili kapalıyken kurulmaz."""
+    svc = SERVICES["asterisk"]
+    assert "network_mode" not in svc and svc["networks"] == ["sip", "pub-asterisk"]
+    assert svc.get("user") in (None, "") and "USER 10001:10001" in (INFRA_DIR / "asterisk/Dockerfile").read_text()
+    assert svc["volumes"] == ["asteriskdb:/var/lib/asterisk", "asteriskspool:/var/spool/asterisk",
+                              "asterisksecrets:/run/hisar-secrets:ro"]
+    assert {str(p).rsplit(":", 1)[-1] for p in svc["ports"]} == {"5061/tcp", "20000-20099/udp"}
+    for name in ("asterisk", "secrets-asterisk"):
+        assert SERVICES[name]["profiles"] == ["telephony"], name
+    assert SERVICES["secrets-asterisk"]["networks"] == ["vault"] and "ports" not in SERVICES["secrets-asterisk"]
+
+
+def test_proxy_routes_only_the_browser_voice_socket():
+    """TEL (ADR-106): Traefik voice-agent'a yalnızca tarayıcının `/voice-agent/ws` yolunu açar; Asterisk'in
+    `/voice-agent/sip` yolu yalnızca iç `sip` ağından erişilir, Asterisk'e de rota yok."""
+    import re
+
+    texts = [p.read_text(encoding="utf-8") for p in sorted((INFRA_DIR / "traefik").iterdir()) if p.is_file()]
+    paths = [m for t in texts for m in re.findall(r"`(/voice-agent[^`]*)`", t)]
+    routed = [m for t in texts for m in re.findall(r"^\s+service:\s*voice-agent\s*$", t, re.M)]
+    assert paths == ["/voice-agent/ws"] and len(routed) == 1
+    assert not any("asterisk" in t or "/voice-agent/sip" in t for t in texts)

@@ -22,6 +22,7 @@ MEMBERS = {
             "api-bridge", "voice-service", "voice-agent", "mailpit"},
     "iam": {"keycloak", "portal-api", "ops-api", "agent-service", "rag-service", "voice-service", "mailpit"},
     "obs": {"clickhouse", "redis-langfuse", "langfuse", "langfuse-worker", "litellm"},
+    "sip": {"asterisk", "voice-agent"},                 # TEL T1: Asterisk ↔ voice-agent telefon yolu yalnızca
 }
 PUBLISH = {"pub-db": "postgres", "pub-cache": "redis", "pub-objects": "objectstore", "pub-langfuse": "langfuse"}
 
@@ -55,6 +56,15 @@ def test_workers_have_no_outbound_route_except_named_ones():
     outbound = {n for n, v in NETWORKS.items() if not (v or {}).get("internal")}
     assert NETWORKS["metrics"] == {"internal": True}            # kazıma ağı işçilere dış rota açmaz
     for worker in ("runs-worker", "voice-worker", "webhook-worker", "litellm-admin", "api-bridge", "openbao",
-                   "postgres-exporter", "redis-exporter", "secrets-voice-agent", "secrets-watermark"):
+                   "postgres-exporter", "redis-exporter", "secrets-voice-agent", "secrets-watermark",
+                   "secrets-asterisk"):
         assert not set(SERVICES[worker]["networks"]) & outbound, worker
     assert set(SERVICES["ingest-worker"]["networks"]) & outbound == {"gpu"}
+
+
+def test_asterisk_publishes_from_its_own_single_member_bridge():
+    """TEL T1 (ADR-106): iç ağdan yayın olmaz; yayın tek üyeli, köprü adı sabit ağdan (güvenlik duvarı bu köprüden
+    dışarı yeni bağlantıyı düşürür; `pub-db` / MODELS_BRIDGE emsali)."""
+    assert _members("pub-asterisk") == {"asterisk"}
+    assert NETWORKS["pub-asterisk"] == {"driver_opts": {"com.docker.network.bridge.name": "hisar-asterisk"}}
+    assert set(SERVICES["asterisk"]["networks"]) - {"pub-asterisk"} == {"sip"}
