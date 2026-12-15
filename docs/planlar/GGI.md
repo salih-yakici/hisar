@@ -1,6 +1,11 @@
 # GGI — Gecelik güvenlik taramasında kendi imajlarımızı yeşile çekmek
 
-**Durum: sürüm 8 (2026-12-14). TL onayı (sürüm 8'e giden karar): 2026-12-14 — "Küçük düzeltme + yeniden koşu
+**Durum: sürüm 9 (2026-12-15, ADR-105 ile kapanış).** Sürüm 9'da değişen yalnızca: 8. tur bulgu 1 (6c'de esas
+koşunun tanımı) ve bulgu 2 (6b'de "4g commit'inden sonra" sınırı) denetmenin düzeltme metniyle; bundan sonraki
+kayıtlar tek kayıt dosyasında (`docs/denetim/2026-12-15-ggi.md`, ADR-105). Kod, test ve kabul ölçütünün kapsamı
+değişmez.
+
+**Sürüm 8 (2026-12-14). TL onayı (sürüm 8'e giden karar): 2026-12-14 — "Küçük düzeltme + yeniden koşu
 (Önerilen)" (`docs/denetim/2026-12-14-tl-karar-GGI-4g.md`).** Sürüm 7 @ d205a1c8 tasarımda UYGUN (7. tur); aşama 1
 teslim kapısı 2. tur ŞARTLI UYGUN (`docs/denetim/2026-12-14-ggi-teslim-2.md`): bulgu 1 (6b ölçütü, 6c koşulları)
 bu sürümde işlendi, bulgu 2 (c8f64da6 (B) kaydı) TL kaydıyla kapandı. Sürüm 8 denetmen tasarım kapısı (8. tur)
@@ -81,9 +86,9 @@ görüntüsüyle şimdi yapılır. Kalan bulgular gerekçeli, pakete daraltılm�
 satırın gerekçesi, paket daraltması ve 2026-12-31 bitişi var, testi yeşil. Tarayıcı denetimi security'nin kuralıyla
 düzeldi (4f), kuralın birim testi yeşil ve her SAPMA örneği kırmızı. İki denetim betiği compose komutunu Makefile'ın
 `COMPOSE` ayarından alır, birim testi yeşil (4g). Teslimden önce tarayıcı denetimi yerelde yeni tarayıcı imajıyla,
-4g'den sonraki ilk tam koşuda temiz; tam çıktı `docs/denetim/<tarih>-ggi-tarayici-denetimi-2.md`'de, security kararı
+4g commit'inden ve security-4g kaydından sonraki ilk tam koşuda temiz; tam çıktı `docs/denetim/2026-12-15-ggi.md`'de, security kararı
 `docs/denetim/2026-12-14-ggi-security-6b.md`'de (6b). Birleştirmeden sonra sandbox denetimi ve tarayıcı
-denetimi sunucuda temiz (açıksa), sonuç `docs/denetim/<tarih>-ggi-sunucu-dogrulama.md`'de (6c). Aşama 2 (adım 7)
+denetimi sunucuda temiz (açıksa), sonuç `docs/denetim/2026-12-15-ggi.md`'de (6c). Aşama 2 (adım 7)
 sonunda Debian satırları dosyada yok, tarama yine yeşil.
 
 | Adım | Ne | Sahip |
@@ -535,7 +540,7 @@ Sıradaki (sürüm 8): 4g → 6b (yeniden koşu) → teslim kapısı (3. tur) �
    - Yerel duman (6b değildir): dal worktree'sinde `.env` yokken `make sandbox-check COMPOSE="…"` ve
      `make sandbox-browser-check COMPOSE="…"` birer kez; sayım satırı `env file` hatası vermemeli. Sonuç iletide; duman
      SAPMA verirse dur, yöneticiye bildir.
-   - security onayı commit başına (`docs/denetim/<tarih>-ggi-security-4g.md`, yönetici aynen yazar; iletide
+   - security onayı commit başına (`docs/denetim/2026-12-15-ggi.md` bölümü, yönetici aynen yazar; iletide
      `Güvenlik onayı:`). security, varsayılanın bugünkü değerle aynı olduğuna ve okuma başarısızlığının yine SAPMA
      verdiğine (kapalı yön) bakar.
    - İleti: `Tüketici:` satırları (Makefile; test dosyası).
@@ -547,8 +552,9 @@ Sıradaki (sürüm 8): 4g → 6b (yeniden koşu) → teslim kapısı (3. tur) �
    - Koşu TL'nin terminalinde (`.env` TL'nin), dal worktree'sinde, worktree'de `.env` ya da `.env` bağı olmadan:
      `cd infra && make sandbox-browser-check COMPOSE="docker compose -p hisar --env-file <ana>/infra/.env -f
      <ana>/infra/compose.yml"` (Koşu 1 komutunun aynısı). Önkoşul: 4g commit'i ve security-4g kaydı; agent-service
-     ve küme dal imajlarıyla (§ Sürüm 7 ölçümü › Yerel ortam). Koşudan önce başka tam koşu yapılmaz.
-   - Tam çıktı yeni kayda girer: `docs/denetim/<tarih>-ggi-tarayici-denetimi-2.md` (yönetici yazar, TL'nin terminal
+     ve küme dal imajlarıyla (§ Sürüm 7 ölçümü › Yerel ortam). 4g commit'inden sonra 6b koşusundan önce başka tam
+     koşu yapılmaz; 4g dumanı commit'ten öncedir (sürüm 9).
+   - Tam çıktı yeni kayda girer: `docs/denetim/2026-12-15-ggi.md` bölümü (yönetici yazar, TL'nin terminal
      çıktısı aynen, tek koşudan, başka koşudan satır alınmaz; kalemler aşağıdaki listeyle aynı). `.env` içeriği
      okunmaz, basılmaz.
    - Bu kayıtla teslim kapısı 3. tur yapılır. security-6b kararı (şart 1–2) değişmez.
@@ -570,8 +576,8 @@ Sıradaki (sürüm 8): 4g → 6b (yeniden koşu) → teslim kapısı (3. tur) �
    - Sürüm 4 teslim notu 3'ün yerel kısmı (kümede SAPMA işi durdurur) bu koşuyla doğrulanır.
    - **SAPMA ya da erişilebilir loopback çıkarsa iş durur** (sürüm 8 koşusu dahil; yeniden koşu yok). Kural
      gevşetilmez; yönetici TL'ye bildirir, düzeltme yeni plan sürümüyle.
-   - Aşama 1 teslim kapısı (auditor; sürüm 8'de 3. tur) `ggi-tarayici-denetimi-2`, `ggi-security-6b` ve
-     `ggi-security-4g` kayıtlarını okur ve atıf verir; teslim kaydına başka metin eklenmez → TL onayıyla birleştirme.
+   - Aşama 1 teslim kapısı (ADR-105 tek son kontrol: reviewer, auditor, security) `2026-12-15-ggi.md`'deki 4g
+     security ve 6b bölümlerini ve `ggi-security-6b` kaydını okur ve atıf verir → TL onayıyla birleştirme.
 6c. **Sunucu doğrulaması (birleştirmeden sonra; TL: "Önce birleştir, sonra sunucu (Önerilen)").**
    - Dağıtımdan önce TL, `.env`'de iki imaj adının açıkça yazılı olup olmadığına değeri basmadan bakar:
      `grep -c '^SANDBOX_IMAGE=' infra/.env` ve `grep -c '^SANDBOX_BROWSER_IMAGE=' infra/.env` (ikisi de 0 beklenir).
@@ -579,10 +585,15 @@ Sıradaki (sürüm 8): 4g → 6b (yeniden koşu) → teslim kapısı (3. tur) �
      `grep -c '^SANDBOX_BROWSER_IMAGE=hisar-sandbox-browser:1$' infra/.env`. Eski etiketse satır kaldırılır ya da yeni
      etikete (`:3`, `:2`) çekilir, sonra dağıtım (gerekçe § Bugün › Sandbox imaj adı ve `.env`).
    - TL `update.sh` koşar, ardından `make sandbox-check` ve `make sandbox-browser-check` (gVisor). Tarayıcı sunucuda
-     kapalıysa (`BROWSER_ENABLED=false`) `make sandbox-browser-check` elle koşulur. İlk tam koşu esastır (6b kuralı).
+     kapalıysa (`BROWSER_ENABLED=false`) `make sandbox-browser-check` elle koşulur.
+   - **Esas koşu (sürüm 9):** `update.sh` bir hedefi koştuysa sunucudaki ilk tam koşu odur; tam çıktısı
+     `/tmp/hisar-<hedef>-<STAMP>.log`'dan değiştirilmeden kayda girer. Elle koşu (`make sandbox-check` /
+     `make sandbox-browser-check`) yalnızca `update.sh` o hedefi atladıysa (kapalı, "değişmedi" ya da
+     `BROWSER_ENABLED=false`) ilk tam koşudur. `update.sh` koşusu SAPMA verdiyse yeniden koşu yapılmaz; koşul 1
+     uygulanır.
    - Beklenen: iki denetim temiz (şema üst küme, dört `http://` deneme 4f kuralıyla geçti, vekil sayımı tamam, imaj
      ortamında atlatma ayarı yok).
-   - Sonuç ayrı kayda girer: `docs/denetim/<tarih>-ggi-sunucu-dogrulama.md` (yönetici yazar): TL'nin koşu çıktısı,
+   - Sonuç kayda girer: `docs/denetim/2026-12-15-ggi.md` bölümü (yönetici yazar): esas koşunun (yukarıdaki tanım) tam çıktısı,
      `.env` denetiminin sonucu (yalnızca sayılar, değer değil), `<-loopback>` gVisor doğrulaması, sürüm 4 teslim notu
      3'ün sunucu kısmı. Teslim kaydı değişmez.
    - **security-6b koşulları (harfiyen, sürüm 8):**
