@@ -33,6 +33,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   tenant_not_found: k("Kurum bulunamadı. Listeyi yenile; kısa ad değişmiş olabilir."),
   provisioning_in_progress: k("Başka bir onay işlemi sürüyor. Birkaç saniye sonra tekrar dene."),
   invalid_tenant_status: k("Kurumun durumu bu arada değişmiş. Listeyi yenileyip tekrar bak."),
+  phone_number_taken: k("Bu telefon numarası başka bir kuruma atanmış. Numara listesine bakıp başka bir numara seç."),
   // kiracı ve yetki
   no_tenant: k("Hesabın henüz bir kuruma bağlı değil. Başvuru yapabilir ya da davet bekleyebilirsin."),
   tenant_not_active: k("Kurum hesabı şu an etkin değil. Yöneticinle ya da destekle iletişime geç."),

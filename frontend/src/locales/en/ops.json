@@ -60,6 +60,7 @@
   "Kurum bulunamadı. Listeyi yenile; kısa ad değişmiş olabilir.": "Organization not found. Refresh the list; the short name may have changed.",
   "Başka bir onay işlemi sürüyor. Birkaç saniye sonra tekrar dene.": "Another approval is in progress. Try again in a few seconds.",
   "Kurumun durumu bu arada değişmiş. Listeyi yenileyip tekrar bak.": "The organization's status changed in the meantime. Refresh the list and check again.",
+  "Bu telefon numarası başka bir kuruma atanmış. Numara listesine bakıp başka bir numara seç.": "This phone number is assigned to another organization. Check the number list and choose a different number.",
   "Onay bekleyen kurumlar. Kurum adını, kısa adı ve başvuranın alan adını birlikte kontrol et.": "Organizations waiting for approval. Check the organization name, short name and the applicant's domain together.",
   "Tüm müşteriler: durum, hacim ve son 30 günün kullanımı.": "All customers: status, volume and usage over the last 30 days.",
   "Kurumların eklediği araç sunucuları. Adresi ve verinin nereye gittiğini kontrol et.": "Tool servers added by organizations. Check the address and where the data goes.",
