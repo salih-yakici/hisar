@@ -18,6 +18,7 @@ from modules.platform.contract import (
     GUARD_JUDGE_ALIAS,
     GUARD_JUDGE_OPT_OUT,
     GUARD_JUDGE_PURPOSE,
+    PHONE_PURPOSE,
     PORTAL_CHAT_PURPOSE,
     TASK_PURPOSE,
 )
@@ -260,6 +261,20 @@ class LiteLLMAdmin:
             "key_alias": f"{slug}/gomme-{assistant_slug}-{secrets.token_hex(4)}",
             "metadata": {"tenant_id": str(tenant_id), "purpose": EMBED_PURPOSE, "user_groups": list(groups),
                          "embed": {"assistant": assistant_slug, "restricted": restricted}},
+        })
+        await self._ok(r)
+        body: dict[str, Any] = r.json()
+        return body.get("token") or body.get("token_id") or "", body["key"]
+
+    async def create_phone_key(self, team_id: str, tenant_id: UUID, slug: str, assistant_slug: str,
+                               number_id: UUID, *, ttl_s: int) -> tuple[str, str]:
+        """Telefon görüşmesi (TEL K1, ADR-106): bağlı asistan yalnızca bu üst veride (master key yazar; istek gövdesi
+        değiştiremez). Kişi, grup ve yönetici yok; `user_id` verilmez (kişisel MCP belirteci yok)."""
+        r = await self._request("POST", "/key/generate", json={
+            "team_id": team_id, "duration": f"{ttl_s}s",
+            "key_alias": f"{slug}/telefon-{assistant_slug}-{secrets.token_hex(4)}",
+            "metadata": {"tenant_id": str(tenant_id), "purpose": PHONE_PURPOSE, "user_groups": [],
+                         "user": f"phone:{number_id}", "phone": {"assistant": assistant_slug}},
         })
         await self._ok(r)
         body: dict[str, Any] = r.json()

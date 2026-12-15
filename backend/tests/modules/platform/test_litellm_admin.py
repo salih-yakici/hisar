@@ -129,6 +129,32 @@ async def test_judge_key_body_passes_the_admin_gate():
     assert "guard-judge" in INTERNAL_PURPOSES
 
 
+
+async def test_phone_key_is_bound_to_one_assistant_without_person_or_groups():
+    """TEL K1 (security P1, S4): telefon anahtarı amaç `voice-phone`, bağlı asistan yalnızca üst veride
+    (`phone.assistant`), kimlik `phone:<numara kimliği>`; grup, yönetici, `user_id` ve model listesi yok. Gövde
+    portalın geçit kuralından geçer (yargıç dışı amaç); anahtar müşteri listesinde görünmez."""
+    from modules.platform.contract import CALL_KEY_TTL_S, INTERNAL_PURPOSES, PHONE_PURPOSE
+    from modules.platform.domain.litellm_gate import GateRules, check
+    sent: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"key": "sk-x", "token": "h1"})
+
+    tenant, number = uuid.uuid4(), uuid.uuid4()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        assert await LiteLLMAdmin(http, base_url="http://gate", master_key="g").create_phone_key(
+            "team-a", tenant, "acme", "destek", number, ttl_s=CALL_KEY_TTL_S) == ("h1", "sk-x")
+    body = sent[0]
+    assert body["metadata"] == {"tenant_id": str(tenant), "purpose": "voice-phone", "user_groups": [],
+                                "user": f"phone:{number}", "phone": {"assistant": "destek"}}
+    assert set(body) == {"team_id", "duration", "key_alias", "metadata"}
+    assert body["team_id"] == "team-a" and body["duration"] == f"{CALL_KEY_TTL_S}s"
+    assert body["key_alias"].startswith("acme/telefon-destek-")
+    check("POST", "/key/generate", body, GateRules())
+    assert PHONE_PURPOSE == "voice-phone" and PHONE_PURPOSE in INTERNAL_PURPOSES
+
 async def test_team_gets_only_customer_models_and_sync_updates_teams_and_ingest_key():
     """Takım izni yalnızca kurum modelleri. Gerçek katalogda açık `customer = false` model olmayabilir (Q4: koruma
     beklemede), bu yüzden katalog kopyasına deneme platform modeli eklenir; kurum süzgeci kalkarsa test düşer."""

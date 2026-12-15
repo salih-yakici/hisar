@@ -29,6 +29,9 @@ class _KeyIssuer(Protocol):
                               max_budget: float | None = None, purpose: str = PORTAL_CHAT_PURPOSE,
                               models: tuple[str, ...] = ()) -> tuple[str, str]: ...
 
+    async def create_phone_key(self, team_id: str, tenant_id: UUID, slug: str, assistant_slug: str,
+                               number_id: UUID, *, ttl_s: int) -> tuple[str, str]: ...
+
     async def delete_key(self, key_id: str) -> None: ...
 
 
@@ -110,6 +113,13 @@ class CallKeysAdapter:
                         *, manager: bool = False) -> str:
         _, secret = await self._issuer.create_chat_key(team, tenant_id, slug, groups, CALL_KEY_TTL_S, user=subject,
                                                        manager=manager)
+        return secret
+
+    async def phone_key(self, tenant_id: UUID, team: str, slug: str, assistant_slug: str, number_id: UUID) -> str:
+        # Kişisiz telefon görüşmesi (TEL K1): bileşimin amacından bağımsız, her zaman `voice-phone`; görüşme boyunca
+        # geçerli kalsın diye önbelleksiz, tam ömürlü
+        _, secret = await self._issuer.create_phone_key(team, tenant_id, slug, assistant_slug, number_id,
+                                                        ttl_s=CALL_KEY_TTL_S)
         return secret
 
     async def batch_key(self, tenant_id: UUID, team: str, slug: str, subject: str) -> str:

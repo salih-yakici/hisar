@@ -70,6 +70,16 @@ class FakeApiKeyGateway:
         self.embed_meta[secret] = (assistant_slug, restricted)
         return key.id, secret
 
+    async def create_phone_key(self, team_id, tenant_id, slug, assistant_slug, number_id, *, ttl_s):
+        """TEL K1: LiteLLM üst verisinin karşılığı (amaç, bağlı asistan, kimlik; grup ve yönetici yok)."""
+        secret = "sk-phone-" + secrets.token_urlsafe(8)
+        key = ApiKey(secrets.token_hex(16), team_id, f"telefon-{assistant_slug}", "sk-...tlfn", None, None,
+                     0.0, False, datetime.now(UTC), purpose="voice-phone")
+        self.keys[key.id] = key
+        self.chat_secrets[secret] = (key.id, (), ttl_s)
+        self.__dict__.setdefault("phone_meta", {})[secret] = (tenant_id, assistant_slug, f"phone:{number_id}")
+        return key.id, secret
+
     async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s, user=None, manager=False,
                               task_id=None, task_level=0, tpm_limit=0, max_budget=None, purpose="portal-chat",
                               models=()):

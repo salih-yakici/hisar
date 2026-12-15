@@ -174,6 +174,12 @@ class CallKeys(Protocol):
         (iş kuyrukta şifreli saklanır; harcama kurum takımına, kişiyle)."""
         ...
 
+    async def phone_key(self, tenant_id: UUID, team: str, slug: str, assistant_slug: str, number_id: UUID) -> str:
+        """Telefon görüşmesi (TEL K1, ADR-106): kişisiz, amaç `voice-phone`, yalnızca `assistant_slug` asistanına bağlı
+        (üst veri `phone.assistant`), kimlik `phone:<number_id>`, grupsuz ve yöneticisiz; önbelleğe girmeyen,
+        `CALL_KEY_TTL_S` ömürlü yeni anahtar (harcama kurum takımına)."""
+        ...
+
     async def judge_key(self, tenant_id: UUID, team: str, model: str) -> str:
         """Kurumun yargıç anahtarı (KS K1, guard-service): tek model, korumadan çıkmış; (kurum, model) önbellekli."""
         ...

@@ -7,10 +7,12 @@ Kullanıcı tarafı — portal sohbeti, değerlendirme ve ses (conversations, ev
 - `admit`: dakikalık sınır kurum başına; dolunca `rate_limited` (429), öteki kurum etkilenmez;
 - `key`: aynı (kişi, gruplar, rol) önbellekten aynı anahtar; grup kümesinin sırası önemsiz; başka grup ya da
   yönetici rolü ayrı anahtar; `renew` sonrası yeni anahtar üretilir ve öncekinin LiteLLM kaydı silinir;
-- `fresh_key`, `task_key`, `batch_key` önbelleğe girmez (her çağrı yeni anahtar), önbellekteki anahtarı bozmaz;
+- `fresh_key`, `task_key`, `batch_key`, `phone_key` önbelleğe girmez (her çağrı yeni anahtar), önbellekteki anahtarı bozmaz;
 - `judge_key` (KS K1, guard-service): kurum takımında, amaç `guard-judge`, tek model, çağrı anahtarı ömrü; (kurum,
   model) başına önbellekte (süresi dolunca yenisi, eskisinin kaydı silinir — `key` ile aynı yol); model değişince
-  ayrı anahtar; kişinin anahtarını bozmaz.
+  ayrı anahtar; kişinin anahtarını bozmaz;
+- `phone_key` (TEL K1, ADR-106; harness ve telefon bileti): bileşimin amacı ne olursa olsun `voice-phone`, tek
+  asistana bağlı, kimlik `phone:<numara kimliği>`, grupsuz, çağrı anahtarı ömrü; müşteri listesine girmez.
 """
 from uuid import uuid4
 
@@ -22,7 +24,14 @@ from hisar_core.ratelimit import RedisRateLimiter
 from hisar_core.secretbox import SecretBox
 from modules.platform.adapters.call_keys import CallKeysAdapter
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
-from modules.platform.contract import CALL_KEY_TTL_S, GUARD_JUDGE_PURPOSE, CallKeys
+from modules.platform.contract import (
+    CALL_KEY_TTL_S,
+    GUARD_JUDGE_PURPOSE,
+    INTERNAL_PURPOSES,
+    PHONE_PURPOSE,
+    PORTAL_JOB_PURPOSE,
+    CallKeys,
+)
 from tests.contracts.platform.fakes import FakeApiKeyGateway, FakeChatKeyStore, FakeRateLimiter
 
 
@@ -72,7 +81,9 @@ async def test_uncached_keys_do_not_touch_the_cache(keys):
     fresh = {await calls.fresh_key(t, "takim", "acme", "ayse", ()) for _ in range(2)}
     tasks = {await calls.task_key(t, "takim", "acme", "ayse", (), manager=False, task_id=uuid4()) for _ in range(2)}
     batch = {await calls.batch_key(t, "takim", "acme", "ayse") for _ in range(2)}
-    assert len(fresh) == len(tasks) == len(batch) == 2 and cached not in fresh | tasks | batch
+    phone = {await calls.phone_key(t, "takim", "acme", "destek", uuid4()) for _ in range(2)}
+    assert len(fresh) == len(tasks) == len(batch) == len(phone) == 2
+    assert cached not in fresh | tasks | batch | phone
     assert await calls.key(t, "takim", "acme", "ayse", ()) == cached
 
 
@@ -93,3 +104,17 @@ async def test_judge_key_per_tenant_and_model(keys):
     await svc.forget_judge_key(t, "hisar-yeni")                     # security B2: reddedilen anahtar önbellekten düşer
     third = await calls.judge_key(t, "takim", "hisar-yeni")
     assert third != second and await calls.judge_key(t, "takim", "hisar-qwen") == first
+
+
+@pytest.mark.parametrize("composed", [None, PORTAL_JOB_PURPOSE])
+async def test_phone_key_is_bound_and_personless_whatever_the_composition(composed):
+    gateway = FakeApiKeyGateway()
+    extra = {"purpose": composed} if composed else {}
+    calls: CallKeys = CallKeysAdapter(gateway, FakeChatKeyStore(), FakeRateLimiter(), **extra)
+    t, number = uuid4(), uuid4()
+    secret = await calls.phone_key(t, "takim", "acme", "destek", number)
+    key_id, groups, ttl = gateway.chat_secrets[secret]
+    assert gateway.keys[key_id].purpose == PHONE_PURPOSE and PHONE_PURPOSE in INTERNAL_PURPOSES
+    assert (groups, ttl) == ((), CALL_KEY_TTL_S) and gateway.keys[key_id].team_id == "takim"
+    assert gateway.phone_meta[secret] == (t, "destek", f"phone:{number}")
+    assert "chat_managers" not in vars(gateway)          # kişi / grup / yönetici taşıyan sohbet yolu kullanılmaz

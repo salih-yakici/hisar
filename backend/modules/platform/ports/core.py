@@ -289,6 +289,12 @@ class ApiKeyGateway(Protocol):
         """Gömme anahtarı: metadata.purpose = embed, yalnızca bu asistan (agent-service zorlar)."""
         ...
 
+    async def create_phone_key(self, team_id: str, tenant_id: UUID, slug: str, assistant_slug: str,
+                               number_id: UUID, *, ttl_s: int) -> tuple[str, str]:
+        """Telefon anahtarı (TEL K1): metadata.purpose = voice-phone, yalnızca bu asistan (`phone.assistant`; harness
+        zorlar), kimlik `phone:<number_id>`, grupsuz, yöneticisiz."""
+        ...
+
 
     async def team_spend(self, team_id: str) -> float:
         """Bu takvim ayının takım harcaması, LİSTE biriminde (bütçe dönemi, ADR-030)."""
