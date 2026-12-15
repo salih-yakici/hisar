@@ -135,7 +135,11 @@ async def test_roles_cannot_bypass_rls(owner_engine):
 # Bilerek RLS'siz: kiracılar arası izdüşüm, hisar_app'e kapalı (ADR-014).
 # Buraya ekleme yapmak security onayı ister.
 # Tetikleyiciyle beslenen izdüşümler: hisar_app okuyamaz (aşağıdaki test), yalnızca operatör rolü
-NO_RLS_BY_DESIGN = {"tenant_directory", "tenant_members", "mcp_review_queue"}
+NO_RLS_BY_DESIGN = {"tenant_directory", "tenant_members", "mcp_review_queue",
+                    # Telefon numarası eşlemesi ve işlem kaydı: tenant_directory deseni (ADR-106);
+                    # hisar_app ve hisar_ro okuyamaz, çözümleme yalnızca SECURITY DEFINER fonksiyonla;
+                    # security onayı docs/denetim/2026-12-15-tel.md
+                    "voice_phone_numbers", "voice_phone_number_events"}
 
 
 async def test_every_tenant_table_has_forced_rls(owner_engine):
