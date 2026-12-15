@@ -46,6 +46,9 @@ class ChatService:
             # Gömme anahtarı (ADR-020) yalnızca kendi asistanını çağırır (üretim ya da test ortamı, ADR-047): düz
             # model, başka asistan ya da sabit sürüm yok
             raise AppError("model_not_allowed", 403, "Bu anahtar yalnızca gömülü asistanı çağırabilir")
+        if caller.is_phone and model != f"assistant:{caller.phone_assistant}":
+            # Telefon anahtarı (TEL): yalnızca numaraya bağlı asistanın yayın sürümü; bağ anahtar üst verisinden
+            raise AppError("model_not_allowed", 403, "Bu anahtar yalnızca bağlı asistanı çağırabilir")
         for prefix, handler in self._prefixed.items():
             if model.startswith(prefix):
                 return await handler(caller, body, protocol=protocol)

@@ -237,8 +237,8 @@ class ThreadService:
 
 
 def _owner(caller: CallerKey) -> str:
-    """Thread'in sahibi API anahtarı; portal sohbet ve gömme anahtarında thread yok (404)."""
-    if caller.is_portal_chat or caller.is_embed:
+    """Thread'in sahibi API anahtarı; portal sohbet, gömme ve telefon anahtarında thread yok (404)."""
+    if caller.is_portal_chat or caller.is_embed or caller.is_phone:
         raise AppError("not_found", 404, "Bulunamadı")
     return key_ref(caller.key)
 

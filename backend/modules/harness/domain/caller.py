@@ -9,6 +9,7 @@ from modules.guard.contract import (
     GUARD_SEMANTIC_CLAIM,
     GuardInputMode,
 )
+from modules.platform.contract import PHONE_PURPOSE
 
 # Çağrı başı girdi kipi: çerçevenin `ModelRequest.model_settings` kanalıyla modele gelir (gövdeye yazılmaz)
 GUARD_INPUT = "hisar_guard_input"
@@ -52,6 +53,9 @@ class CallerKey:
     # metadata.embed (ADR-020): gömme anahtarı yalnızca bu asistanı çağırır; restricted → grupla daralır
     embed_assistant: str | None = None
     embed_restricted: bool = False
+    # metadata.phone (TEL, ADR-106): telefon anahtarı yalnızca bu asistanı çağırır; kişisiz (`phone:<numara>`),
+    # grupsuz, yöneticisiz, kanal her zaman ses. Bağ yalnızca anahtar üst verisinden (master key yazar)
+    phone_assistant: str | None = None
     # metadata.user (yalnızca portal sohbet anahtarı, master key yazar): onaylı yazmada işlemi öneren ve
     # onaylayabilecek tek kişi (ADR-040). Yoksa yazma araçları verilmez.
     user: str | None = None
@@ -90,6 +94,11 @@ class CallerKey:
         return self.purpose == "embed"
 
     @property
+    def is_phone(self) -> bool:
+        """Telefon görüşmesi (TEL): portalın numara eşlemesinden bastığı kısa ömürlü anahtar; kurum belirteci yok."""
+        return self.purpose == PHONE_PURPOSE
+
+    @property
     def is_task(self) -> bool:
         """Otonom görev (OT O1): portalın, görev sahibi adına bastığı kısa ömürlü anahtar."""
         return self.purpose == "task"
@@ -107,9 +116,9 @@ class CallerKey:
     def may_use(self, allowed_groups: tuple[str, ...]) -> bool:
         """Gruba kısıtlı ürünün kullanır kuralı (AY; YT3 K1, K9): asistan, kurulu ajan, bağlantı. Boş liste herkes.
         Portal sohbeti ve kullanıcının görevi: grubu (etkin, alt gruplar dahil) kesişen kişi ya da yönetici
-        (`content.view_all`); gömmede kurumun imzaladığı oturumun grubu; API anahtarında kapalı (K1 a: anahtarın
-        kullanıcısı yok — çözümlemenin anahtara eklediği koleksiyon grupları burada sayılmaz). Alt asistan
-        çağıranın (son kullanıcının) anahtarıyla aynı kurala girer."""
+        (`content.view_all`); gömmede kurumun imzaladığı oturumun grubu; API ve telefon anahtarında kapalı (K1 a:
+        anahtarın kullanıcısı ya da grubu yok — çözümlemenin anahtara eklediği koleksiyon grupları burada sayılmaz).
+        Alt asistan çağıranın (son kullanıcının) anahtarıyla aynı kurala girer."""
         if not allowed_groups:
             return True
         grants = Grants(allowed_groups)

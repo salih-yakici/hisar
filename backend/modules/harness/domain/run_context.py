@@ -152,6 +152,9 @@ def action(body: dict[str, Any]) -> Decision | None:
 def channel_of(caller: CallerKey, body: dict[str, Any]) -> Channel:
     """Koşu kanalı (ADR-031). Değerlendirme koşusu portal anahtarıyla gelir ve kendini işaretler: sağlık
     ölçülerine girmez. İşareti başka anahtar koysa yalnızca kendi kurumunun ölçüsünü etkiler."""
+    if caller.is_phone:
+        # Telefon (TEL, ADR-106): kanal anahtarın amacından, her zaman ses (yazma aracı yok); gövde işareti genişletemez
+        return Channel.VOICE
     meta = meta if is_object(meta := body.get("metadata")) else {}
     if caller.is_portal_chat and meta.get("hisar_channel") == Channel.EVAL:
         return Channel.EVAL

@@ -335,7 +335,7 @@ def _fingerprint(body: object) -> str:
 
 
 def _api_only(caller: CallerKey) -> None:
-    if caller.is_portal_chat or caller.is_embed:
+    if caller.is_portal_chat or caller.is_embed or caller.is_phone:
         raise AppError("forbidden", 403, "Çalıştırma API'si yalnızca kurumun API anahtarıyla")
 
 
