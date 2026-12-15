@@ -2043,7 +2043,16 @@ turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; a
 
 ```
 WS   /voice-agent/sip?number=<dahili>   (yalnızca `sip` iç ağında Asterisk'ten; chan_websocket: JSON denetim + slin16)
+POST /voice/agent/phone-sessions {number}   (portal-api iç ucu; yalnızca voice-agent servis belirteci)
+     → tarayıcı biletinin alanları + channel: "phone"   (kişisiz kısa ömürlü anahtar yalnızca gövdede)
 ```
+
+- `phone-sessions`: yalnızca `x-hisar-service-token` (voice-agent); çerez ve oturum okunmaz, bu yüzden CSRF muaf.
+  Belirteçsiz ya da yanlış belirteç 401 `not_authenticated`. Sıra: numara (eşsiz, kapalı ya da başka biçim 404
+  `not_found`; başka kurumda var olduğu sızmaz) → kurumun dakikalık sınırı (`agent_calls_per_minute`, 429
+  `rate_limited`) → kurum etkin (403 `tenant_not_active`) → asistan (silinmiş 404 `not_found`; arşivde 409
+  `assistant_archived`; yayında değil 409 `assistant_not_published`; ses kanalı kapalı 409 `voice_channel_off`) →
+  gruba kısıtlı asistan ya da ses 403 `forbidden`. Ret dallarında anahtar basılmaz; anahtar ve numara loglanmaz.
 
 - Kimlik: Basic (`TELEPHONY_WS_USER`, parola kasadan `TELEPHONY_WS_PASSWORD`); kullanıcı ve parola birlikte sabit
   süreli karşılaştırılır. Parola yapılandırılmamışsa her bağlantı reddedilir. `number` yalnızca rakam, 3–15 hane, ilk

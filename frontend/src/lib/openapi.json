@@ -10252,6 +10252,21 @@
         "title": "PermissionSourceOut",
         "type": "object"
       },
+      "PhoneSessionIn": {
+        "properties": {
+          "number": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "PhoneSessionIn",
+        "type": "object"
+      },
       "PhraseCheckOut": {
         "properties": {
           "attempts_left": {
@@ -28210,6 +28225,47 @@
           }
         },
         "summary": "Org Token"
+      }
+    },
+    "/voice/agent/phone-sessions": {
+      "post": {
+        "description": "voice-agent: telefon bileti — tarayıcı biletiyle aynı alanlar + `channel: phone` (kişisiz kısa ömürlü anahtar\nyalnızca bu gövdede). Ret: `not_found` 404 (eşsiz / kapalı numara; başka kurumda var olduğu sızmaz),\n`rate_limited` 429, `tenant_not_active` 403, `assistant_archived` / `assistant_not_published` /\n`voice_channel_off` 409, `forbidden` 403 (gruba kısıtlı asistan ya da ses).",
+        "operationId": "phone_session_voice_agent_phone_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneSessionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Phone Session Voice Agent Phone Sessions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Phone Session"
       }
     },
     "/voice/agent/sessions": {

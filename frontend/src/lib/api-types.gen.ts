@@ -4064,6 +4064,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/voice/agent/phone-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Phone Session
+         * @description voice-agent: telefon bileti — tarayıcı biletiyle aynı alanlar + `channel: phone` (kişisiz kısa ömürlü anahtar
+         *     yalnızca bu gövdede). Ret: `not_found` 404 (eşsiz / kapalı numara; başka kurumda var olduğu sızmaz),
+         *     `rate_limited` 429, `tenant_not_active` 403, `assistant_archived` / `assistant_not_published` /
+         *     `voice_channel_off` 409, `forbidden` 403 (gruba kısıtlı asistan ya da ses).
+         */
+        post: operations["phone_session_voice_agent_phone_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/voice/agent/sessions": {
         parameters: {
             query?: never;
@@ -8407,6 +8430,11 @@ export interface components {
              * @description İzni veren rol (ya da doğrudan verilmiş izin rolü)
              */
             role: string;
+        };
+        /** PhoneSessionIn */
+        PhoneSessionIn: {
+            /** Number */
+            number: string;
         };
         /** PhraseCheckOut */
         PhraseCheckOut: {
@@ -19154,6 +19182,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RenewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    phone_session_voice_agent_phone_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneSessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

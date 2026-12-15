@@ -2,6 +2,9 @@
 içinde kurum, asistanın kısa adı, taze anahtar, kurum sınırları (asistanın süresi kurum üst süresini aşamaz).
 Anahtar tarayıcıya gitmez; erişemediği asistan not_found."""
 import json
+import logging
+
+import pytest
 
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
@@ -172,3 +175,84 @@ async def test_ticket_has_no_outcome_when_schema_disabled(client, idp, world):
     r = await client.post("/voice/agent/sessions", headers=CSRF, json={"assistant_id": a["id"]})
     payload, _ = tickets.saved[r.json()["token"]]
     assert "outcome" not in payload and payload["assistant_version"] == 1
+
+
+# --- Telefon bileti (TEL adım 8, T7): yalnızca voice-agent servis belirteci; çerez / oturum okunmaz ------------------
+
+SERVICE = {"x-hisar-service-token": "svc-voice-agent"}
+PHONE_KEY = "sk-phone-gizli-anahtar"
+
+
+class PhoneTickets:
+    """`PhoneTicketService` sahtesi: kurgu görünümde (birim testleri `unit/test_voice_ticket_service.py`)."""
+
+    def __init__(self):
+        self.numbers = []
+
+    async def ticket(self, number):
+        from apps.portal_api.views.voice_ticket_service import VoiceTicket
+        from hisar_core.errors import AppError, Shared
+        self.numbers.append(number)
+        if number == "4321":
+            return VoiceTicket({"tenant_id": "t", "assistant": "santral", "key": PHONE_KEY, "channel": "phone"}, 10)
+        raise AppError.shared(Shared.NOT_FOUND, "Numara bulunamadı")      # eşsiz, kapalı ya da başka kurumda
+
+
+@pytest.fixture
+def phone(client, monkeypatch):
+    from apps.portal_api.config import get_portal_settings
+    from apps.portal_api.wiring.voice import get_phone_ticket_service
+    monkeypatch.setenv("PORTAL_TOKEN_VOICE_AGENT", SERVICE["x-hisar-service-token"])
+    get_portal_settings.cache_clear()
+    tickets = PhoneTickets()
+    client._transport.app.dependency_overrides[get_phone_ticket_service] = lambda: tickets
+    yield tickets
+    get_portal_settings.cache_clear()
+
+
+async def test_phone_ticket_with_the_service_token_without_cookie_or_csrf(client, phone, caplog):
+    """CSRF muafiyeti (T7): çerezsiz, CSRF başlıksız; anahtar yalnızca gövdede, logda ne anahtar ne numara."""
+    caplog.set_level(logging.DEBUG)
+    client.cookies.clear()
+    r = await client.post("/voice/agent/phone-sessions", headers=SERVICE, json={"number": "4321"})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"tenant_id": "t", "assistant": "santral", "key": PHONE_KEY, "channel": "phone"}
+    assert phone.numbers == ["4321"]
+    assert PHONE_KEY not in caplog.text and "4321" not in caplog.text
+
+
+async def test_phone_ticket_without_or_with_wrong_service_token_is_401(client, phone):
+    for headers in ({}, {"x-hisar-service-token": "yanlis"}, {"x-hisar-service-token": ""}):
+        r = await client.post("/voice/agent/phone-sessions", headers=headers, json={"number": "4321"})
+        assert (r.status_code, r.json()["error"]["code"]) == (401, "not_authenticated")
+    assert phone.numbers == []                          # belirteçsiz istekte görünüm hiç çağrılmaz
+
+
+async def test_session_cookie_alone_does_not_open_the_phone_ticket(client, idp, world, phone):
+    """Oturum çerezi (ve CSRF başlığı) kimlik yerine geçmez: muafiyet yalnızca servis belirteci koşuluyla güvenli."""
+    await _setup(client, idp, world)
+    r = await client.post("/voice/agent/phone-sessions", headers=CSRF, json={"number": "4321"})
+    assert (r.status_code, r.json()["error"]["code"]) == (401, "not_authenticated")
+    r = await client.post("/voice/agent/phone-sessions", json={"number": "4321"})
+    assert r.status_code == 401
+    assert phone.numbers == []
+
+
+async def test_service_token_is_not_configured_then_every_call_is_401(client, phone, monkeypatch):
+    from apps.portal_api.config import get_portal_settings
+    monkeypatch.delenv("PORTAL_TOKEN_VOICE_AGENT")
+    get_portal_settings.cache_clear()
+    for headers in ({}, {"x-hisar-service-token": ""}, SERVICE):
+        r = await client.post("/voice/agent/phone-sessions", headers=headers, json={"number": "4321"})
+        assert r.status_code == 401
+    assert phone.numbers == []
+
+
+async def test_unknown_number_is_not_found_with_the_same_body_as_any_refusal(client, phone):
+    """Eşsiz, kapalı ve başka kurumdaki numara aynı `not_found` (varlık sızmaz)."""
+    bodies = [(await client.post("/voice/agent/phone-sessions", headers=SERVICE, json={"number": n})).json()
+              for n in ("9999", "+4321", "004321")]
+    assert all(b["error"]["code"] == "not_found" for b in bodies)
+    assert len({(b["error"]["code"], b["error"]["message"]) for b in bodies}) == 1     # istek kimliği dışında aynı
+    r = await client.post("/voice/agent/phone-sessions", headers=SERVICE, json={})
+    assert r.status_code == 422

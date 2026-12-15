@@ -14,7 +14,7 @@ from apps.portal_api.adapters.portal_search_keys import PortalSearchKeys
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_call_keys, get_scope
-from apps.portal_api.views.voice_ticket_service import VoiceTicketService
+from apps.portal_api.views.voice_ticket_service import PhoneTicketService, VoiceTicketService
 from apps.portal_api.wiring.studio import get_assistants_service, get_wait_phrase_source
 from apps.shared.views.days import Clock
 from apps.shared.wiring.transaction import AppState, PgTenantScope
@@ -40,6 +40,7 @@ from modules.voice.adapters.pg_call_insights import PgCallInsights
 from modules.voice.adapters.pg_central_lexicon import PgCachedCentralLexicon
 from modules.voice.adapters.pg_lexicon import PgCachedLexicon, PgLexiconStore
 from modules.voice.adapters.pg_library import PgDesignCandidates, PgVoiceStore
+from modules.voice.adapters.pg_phone import PgPhoneDirectory
 from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
 from modules.voice.adapters.yaml_voices import load_voices
@@ -239,3 +240,18 @@ def get_voice_ticket_service(
 ) -> VoiceTicketService:
     """Görüşme bileti görünümü (GS K11): mevcut sağlayıcılar `Depends` ile (testlerin override'ları geçerli)."""
     return VoiceTicketService(assistants, catalog, phrases, speech, keys, limits, scope)
+
+
+def get_phone_ticket_service(
+    request: Request,
+    catalog: PgAssistantCatalog = Depends(get_assistant_catalog),
+    phrases: WaitPhraseSource = Depends(get_wait_phrase_source),
+    speech: Speech = Depends(get_speech),
+    keys: CallKeys = Depends(get_call_keys),
+    limits: PgTenantLimits = Depends(get_voice_limits),
+    scope: PgTenantScope = Depends(get_scope),
+) -> PhoneTicketService:
+    """Telefon bileti görünümü (TEL, ADR-106): numara `voice_phone_route` okuma fonksiyonuyla (kurumdan önce);
+    oturum ve kişi bağımlılığı yok."""
+    return PhoneTicketService(PgPhoneDirectory(request.app.state.sessions), catalog, phrases, speech, keys, limits,
+                              scope)

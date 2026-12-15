@@ -4,7 +4,11 @@ voice-agent'a bu biletle bağlanır. Anahtar tarayıcıya gitmez.
 
 Kurum belirteci (SG F2; TL 2026-11-19 "biletle taze belirteç"): görüşme belirteçten (5 dk) uzun sürer; bilet bir
 yenileme yetkisi taşır, voice-agent belirteci bitince `/voice/agent/org-token`'dan (servis belirteciyle) yenisini
-alır — portal onu kişinin oturumundan Keycloak'tan alır. Oturum kapanınca yenileme 401, görüşme biter."""
+alır — portal onu kişinin oturumundan Keycloak'tan alır. Oturum kapanınca yenileme 401, görüşme biter.
+
+Telefon bileti (TEL, ADR-106; T7): voice-agent Asterisk'ten gelen çağrının numarasıyla `/voice/agent/phone-sessions`'ı
+yalnızca servis belirteciyle çağırır; çerez ve oturum okunmaz (CSRF muafiyeti bu koşulla güvenli). Bilet gövdesi
+yanıttadır (Redis'e yazılmaz); anahtar ve numara loglanmaz."""
 from __future__ import annotations
 
 import json
@@ -12,14 +16,20 @@ import secrets
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.views.voice_ticket_service import VoiceTicketService
+from apps.portal_api.views.voice_ticket_service import PhoneTicketService, VoiceTicketService
 from apps.portal_api.wiring.platform import current_session, get_org_tokens, session_id
-from apps.portal_api.wiring.voice import RedisVoiceTickets, get_voice_ticket_service, get_voice_tickets, voice_identity
+from apps.portal_api.wiring.voice import (
+    RedisVoiceTickets,
+    get_phone_ticket_service,
+    get_voice_ticket_service,
+    get_voice_tickets,
+    voice_identity,
+)
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.service_token import SERVICE_TOKEN_HEADER, match_service_token
@@ -34,6 +44,10 @@ SAMPLE_RATE_IN, SAMPLE_RATE_OUT = 16_000, 48_000
 
 class SessionIn(BaseModel):
     assistant_id: UUID
+
+
+class PhoneSessionIn(BaseModel):
+    number: str = Field(min_length=1, max_length=32)       # biçimi görünüm çözer (eşsiz biçim not_found)
 
 
 class RenewIn(BaseModel):
@@ -70,13 +84,28 @@ async def start(body: SessionIn, request: Request, principal: Principal = Depend
                       sample_rate_out=SAMPLE_RATE_OUT)
 
 
-@router.post("/org-token", response_model=RenewOut)
-async def org_token(body: RenewIn, request: Request, tokens: OrgTokens = Depends(get_org_tokens)) -> RenewOut:
-    """voice-agent: görüşmenin yenileme yetkisiyle taze kurum belirteci (oturumsuz, çerezsiz; servis belirteci)."""
+def _voice_agent(request: Request) -> None:
+    """Yalnızca voice-agent'ın servis belirteci (çerez ve oturum okunmaz)."""
     caller = match_service_token(request.headers.get(SERVICE_TOKEN_HEADER, ""),
                                  {"voice-agent": get_portal_settings().portal_token_voice_agent})
     if caller is None:
         raise AppError("not_authenticated", 401, "Servis belirteci geçersiz")
+
+
+@router.post("/phone-sessions")
+async def phone_session(body: PhoneSessionIn, _caller: None = Depends(_voice_agent),
+                        service: PhoneTicketService = Depends(get_phone_ticket_service)) -> dict[str, object]:
+    """voice-agent: telefon bileti — tarayıcı biletiyle aynı alanlar + `channel: phone` (kişisiz kısa ömürlü anahtar
+    yalnızca bu gövdede). Ret: `not_found` 404 (eşsiz / kapalı numara; başka kurumda var olduğu sızmaz),
+    `rate_limited` 429, `tenant_not_active` 403, `assistant_archived` / `assistant_not_published` /
+    `voice_channel_off` 409, `forbidden` 403 (gruba kısıtlı asistan ya da ses)."""
+    return (await service.ticket(body.number)).payload
+
+
+@router.post("/org-token", response_model=RenewOut)
+async def org_token(body: RenewIn, request: Request, tokens: OrgTokens = Depends(get_org_tokens)) -> RenewOut:
+    """voice-agent: görüşmenin yenileme yetkisiyle taze kurum belirteci (oturumsuz, çerezsiz; servis belirteci)."""
+    _voice_agent(request)
     token, expires_in = await tokens.renew(body.renew)
     return RenewOut(token=token, expires_in=expires_in)
 
