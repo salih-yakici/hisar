@@ -29,7 +29,16 @@ from pipecat.serializers.protobuf import ProtobufFrameSerializer
 from agent.asterisk import AsteriskFrameSerializer, MediaStart, sip_authorized, valid_number
 from agent.clients import HisarError
 from agent.config import Settings
-from agent.session import PHONE, Ticket, call_transport, finish_call, out_rate, parse_ticket, phone_ticket
+from agent.session import (
+    PHONE,
+    Ticket,
+    call_serializer,
+    call_transport,
+    finish_call,
+    out_rate,
+    parse_ticket,
+    phone_ticket,
+)
 from tests.test_agent import TICKET
 
 FIXTURES = Path(__file__).parent / "fixtures" / "asterisk"
@@ -100,6 +109,34 @@ async def test_xoff_holds_audio_until_xon():
     assert await s.deserialize(XON) is None
     assert await asyncio.wait_for(send, 1) == MEDIA[:FRAME]
     assert await s.deserialize(STATUS_EMPTY) is None
+
+
+async def test_xoff_without_xon_hangs_up_once_and_ends_the_call():
+    """Santral XON göndermezse ses süresiz beklemez: sınırda HANGUP, görüşme kapanır (bitiş nedeni session'da `error`),
+    sonraki ses atılır."""
+    s = AsteriskFrameSerializer(xoff_max_s=0.05)
+    await s.setup(SimpleNamespace(audio_in_sample_rate=16_000))
+    ended = asyncio.Event()
+
+    async def on_stall():
+        ended.set()
+
+    s.on_stall = on_stall
+    await s.deserialize(XOFF)
+    assert await asyncio.wait_for(s.serialize(OutputAudioRawFrame(MEDIA[:FRAME], 16_000, 1)), 1) == HANGUP_SENT
+    await asyncio.wait_for(ended.wait(), 1)
+    assert await s.serialize(OutputAudioRawFrame(MEDIA[:FRAME], 16_000, 1)) is None
+    await s.deserialize(XON)
+    assert await s.serialize(OutputAudioRawFrame(MEDIA[:FRAME], 16_000, 1)) is None     # kapandı, XON açmaz
+
+
+async def test_end_during_xoff_hangs_up_at_once_and_drops_held_audio():
+    s = await _serializer()
+    await s.deserialize(XOFF)
+    held = asyncio.create_task(s.serialize(OutputAudioRawFrame(MEDIA[:FRAME], 16_000, 1)))
+    await asyncio.sleep(0.02)
+    assert await asyncio.wait_for(s.serialize(EndFrame()), 0.5) == HANGUP_SENT          # beklemeye takılmaz
+    assert await asyncio.wait_for(held, 0.5) is None
 
 
 async def test_interruption_releases_held_audio():
@@ -248,8 +285,10 @@ def test_browser_ticket_stays_browser_even_if_the_body_says_phone():
 def test_phone_call_uses_the_asterisk_serializer_at_16_khz():
     settings, browser = Settings(), parse_ticket(json.dumps(TICKET))
     phone = replace(browser, channel=PHONE)
-    assert isinstance(call_transport(object(), phone, settings)._params.serializer, AsteriskFrameSerializer)
-    assert isinstance(call_transport(object(), browser, settings)._params.serializer, ProtobufFrameSerializer)
+    assert isinstance(call_serializer(phone), AsteriskFrameSerializer)
+    assert isinstance(call_serializer(browser), ProtobufFrameSerializer)
+    serializer = call_serializer(phone)
+    assert call_transport(object(), phone, settings, serializer)._params.serializer is serializer
     assert (out_rate(phone, settings), out_rate(browser, settings)) == (16_000, settings.sample_rate_out)
 
 

@@ -221,13 +221,17 @@ def out_rate(ticket: Ticket, settings: Settings) -> int:
     return ASTERISK_RATE if ticket.channel == PHONE else settings.sample_rate_out
 
 
-def call_transport(websocket, ticket: Ticket, settings: Settings) -> FastAPIWebsocketTransport:
+def call_serializer(ticket: Ticket) -> AsteriskFrameSerializer | ProtobufFrameSerializer:
     """Tarayıcı: Pipecat protobuf (RTVI); telefon: Asterisk `chan_websocket` (JSON denetim + slin16)."""
-    phone = ticket.channel == PHONE
+    return AsteriskFrameSerializer() if ticket.channel == PHONE else ProtobufFrameSerializer()
+
+
+def call_transport(websocket, ticket: Ticket, settings: Settings,
+                   serializer: AsteriskFrameSerializer | ProtobufFrameSerializer) -> FastAPIWebsocketTransport:
     return FastAPIWebsocketTransport(websocket=websocket, params=FastAPIWebsocketParams(
         audio_in_enabled=True, audio_out_enabled=True, add_wav_header=False,
         audio_in_sample_rate=settings.sample_rate_in, audio_out_sample_rate=out_rate(ticket, settings),
-        serializer=AsteriskFrameSerializer() if phone else ProtobufFrameSerializer(),
+        serializer=serializer,
         audio_in_filter=DenoiseFilter(settings.denoise_model) if settings.denoise else None))
 
 
@@ -238,7 +242,8 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
                          settings.portal_url, settings.portal_token)
     phone = ticket.channel == PHONE
     rate_out = out_rate(ticket, settings)
-    transport = call_transport(websocket, ticket, settings)
+    serializer = call_serializer(ticket)
+    transport = call_transport(websocket, ticket, settings, serializer)
     embedder = await load_speaker_model(settings.speaker_model) if ticket.speaker else None
     speaker_stats = SpeakerStats() if embedder is not None else None
     pipeline, user_agg, agent = build_pipeline(transport, ticket, client, stats, settings, embedder, speaker_stats)
@@ -284,6 +289,13 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
     @transport.event_handler("on_client_disconnected")
     async def on_left(_transport, _client):
         await runner.cancel()
+
+    async def stalled() -> None:            # santral XON göndermedi (HANGUP gitti): görüşme hata ile kapanır
+        reason["value"] = "error"
+        await runner.cancel()
+
+    if isinstance(serializer, AsteriskFrameSerializer):
+        serializer.on_stall = stalled
 
     async def limit() -> None:
         await asyncio.sleep(ticket.max_minutes * 60)

@@ -7,7 +7,8 @@ kanal, küçük uçlu; 20 ms = 640 bayt). Kareler gerçek Asterisk 22.12.0'dan y
 
 - Gelen: `MEDIA_START` (yalnızca `format`, `optimal_frame_size`, `ptime` okunur; kanal adı ve kanal değişkenleri
   okunmaz, loglanmaz — T8), `MEDIA_XOFF` / `MEDIA_XON` (Asterisk'in kuyruğu dolu / boşaldı: ses gönderimi bekler),
-  ikili ses → `InputAudioRawFrame`.
+  ikili ses → `InputAudioRawFrame`. XON `XOFF_MAX_S` içinde gelmezse santral takılmış sayılır: `HANGUP` gönderilir,
+  sonraki ses atılır ve `on_stall` görüşmeyi kapatır (bitiş nedeni `error`).
 - Giden: ses → ikili slin16; araya girme → `FLUSH_MEDIA` (Asterisk'in kuyruğundaki söylenmemiş ses atılır); bitiş →
   `HANGUP`. Tarayıcıya giden ileti kareleri (RTVI, koşu olayları) Asterisk'e gönderilmez.
 """
@@ -19,6 +20,7 @@ import binascii
 import json
 import re
 import secrets
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from loguru import logger
@@ -38,6 +40,7 @@ ASTERISK_RATE = 16_000                      # slin16
 ASTERISK_FORMAT = "slin16"
 FLUSH_MEDIA = json.dumps({"command": "FLUSH_MEDIA"})
 HANGUP = json.dumps({"command": "HANGUP"})
+XOFF_MAX_S = 5.0                            # Asterisk'in kuyruğu 18 sn sesle dolar; XON bundan uzun gecikmez
 _NUMBER = re.compile(r"[1-9][0-9]{2,14}")   # yalnızca rakam, 3–15 hane, ilk hane 1–9 (CHECK ve dialplan ile aynı)
 
 
@@ -50,14 +53,17 @@ class MediaStart:
 
 
 class AsteriskFrameSerializer(FrameSerializer):
-    def __init__(self) -> None:
+    def __init__(self, xoff_max_s: float = XOFF_MAX_S) -> None:
         super().__init__(FrameSerializer.InputParams(resampler_clear_after_secs=None))
-        self._rate = ASTERISK_RATE
+        self._rate, self._xoff_max_s = ASTERISK_RATE, xoff_max_s
         self._in = create_stream_resampler(clear_after_secs=None)
         self._out = create_stream_resampler(clear_after_secs=None)
         self._flowing = asyncio.Event()
         self._flowing.set()
+        self._closing = False               # HANGUP gönderildi: ses artık gönderilmez
+        self._stall: asyncio.Task | None = None
         self.media: MediaStart | None = None
+        self.on_stall: Callable[[], Awaitable[None]] | None = None     # XON gelmedi: görüşmeyi kapatır (session)
 
     async def setup(self, setup: FrameProcessorSetup) -> None:
         self._rate = setup.audio_in_sample_rate or ASTERISK_RATE
@@ -67,12 +73,35 @@ class AsteriskFrameSerializer(FrameSerializer):
             self._flowing.set()             # FLUSH kuyruğu boşaltır; Asterisk XON'u da gönderir
             return FLUSH_MEDIA
         if isinstance(frame, (EndFrame, CancelFrame)):
+            self._close()                   # XOFF'ta bekleyen ses bırakılır (atılır), bitiş beklemeye takılmaz
             return HANGUP
         if isinstance(frame, AudioRawFrame):
-            await self._flowing.wait()      # MEDIA_XOFF: Asterisk'in kuyruğu dolu, XON'a kadar gönderme
-            audio = await self._out.resample(frame.audio, frame.sample_rate, ASTERISK_RATE)
-            return audio or None
+            return await self._audio(frame)
         return None
+
+    async def _audio(self, frame: AudioRawFrame) -> bytes | str | None:
+        if not self._closing and not self._flowing.is_set():
+            try:                            # MEDIA_XOFF: Asterisk'in kuyruğu dolu, XON'a kadar gönderme (sınırlı)
+                await asyncio.wait_for(self._flowing.wait(), self._xoff_max_s)
+            except TimeoutError:
+                return self._stalled()
+        if self._closing:
+            return None
+        audio = await self._out.resample(frame.audio, frame.sample_rate, ASTERISK_RATE)
+        return audio or None
+
+    def _close(self) -> None:
+        self._closing = True
+        self._flowing.set()
+
+    def _stalled(self) -> str | None:
+        if self._closing:
+            return None
+        self._close()
+        logger.warning("voice.phone_media_stalled")
+        if self.on_stall is not None:       # ayrı görev: görüşmeyi kapatmak bu çıkış görevini de iptal eder
+            self._stall = asyncio.create_task(self.on_stall())
+        return HANGUP
 
     async def deserialize(self, data: str | bytes) -> Frame | None:
         if isinstance(data, bytes):

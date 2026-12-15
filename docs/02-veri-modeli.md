@@ -956,7 +956,7 @@ CREATE TABLE voice_phone_numbers (                     -- voice modülü; tenant
   id, number (UNIQUE; yalnızca rakam, 3–15 hane,        -- hisar_app ve hisar_ro okuyamaz (REVOKE ALL),
           ilk hane 1–9: CHECK),                         -- hisar_ops yalnızca SELECT; yazma yalnızca fonksiyonla
   tenant_id → tenants ON DELETE CASCADE, assistant_id (studio; FK yok, §2), enabled,
-  created_by (ops:<e-posta>), created_at, updated_at,
+  created_by (operatör kimliği: `operator:<kullanıcı>@<makine>`, ops-api `operator_identity()`), created_at, updated_at,
   INDEX (tenant_id, assistant_id)
 );
 CREATE TABLE voice_phone_number_events (               -- operatör işlem kaydı; yalnızca eklenir, aynı yetkiler
@@ -977,7 +977,9 @@ Numara kurumdan önce çözülür (telefon bileti, iç uç). Arayanın numarası
 
 Yazma fonksiyonları kurum bağlamı kurmaz, `audit_log` ve `assistants`'a doğrudan dokunmaz (B1): bunu platformun
 `audit_append_ops`'u ve studio'nun `studio_assistant_exists`'i yapar. Bir adım hata verirse hiçbiri yazılmaz. Arşivli
-asistana atama kabul edilir ("var mı"); arşivli ya da silinmiş asistanın numarası çağrı anında karşılanmaz. Asistan
+asistana atama kabul edilir ("var mı"); arşivli ya da silinmiş asistanın numarası çağrı anında karşılanmaz. Zaten
+kapalı numarayı yeniden kapatmak hata vermez ve yeni bir `disabled` olayı ile `audit_log` satırı yazar: bilinçli
+tercih, operatörün her eylemi iz bırakır (eylem tekrarı da denetimde görünür). Asistan
 silinince satır kalır (abonelik yok, ADR-106): `hisar_dangling_references` `voice_phone_assistant_refs` ile sayar,
 operatör numarayı kapatır.
 

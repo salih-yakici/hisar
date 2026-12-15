@@ -224,3 +224,15 @@ def test_token_carries_tenant_and_consent_but_stores_only_a_hash():
     assert str(T) not in token and json.dumps(token)
     with pytest.raises(AppError):
         parse_token(token[:-2])
+
+
+def test_phone_caller_cannot_use_a_group_restricted_voice():
+    """TEL (ADR-106): telefonda arayan kişisiz ve grupsuz (`voice-phone` anahtarı, `phone:<numara kimliği>`); gruba
+    kısıtlı ses kullanılamaz, kısıtsız ses kullanılır (portal bileti bu sonuçla `forbidden` verir)."""
+    from modules.platform.contract import PHONE_PURPOSE
+    from modules.voice.contract.access import may_use_voice
+    phone = ApiKeyIdentity("", uuid.uuid4(), "team-1", None,
+                           {"purpose": PHONE_PURPOSE, "user_groups": [], "user": f"phone:{uuid.uuid4()}"})
+    assert may_use_voice(("finans",), (), phone) is False
+    assert may_use_voice(("finans",), ("santral",), phone) is False
+    assert may_use_voice((), (), phone) is True
