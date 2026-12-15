@@ -110,8 +110,9 @@ class CallerKey:
 
     @property
     def narrows_by_groups(self) -> bool:
-        """Bağlı koleksiyonlar çağıranın gruplarıyla kesişir: portal kullanıcısı (ve görevi), grup verilmiş gömme."""
-        return self.acts_as_user or (self.is_embed and self.embed_restricted)
+        """Bağlı koleksiyonlar çağıranın gruplarıyla kesişir: portal kullanıcısı (ve görevi), grup verilmiş gömme ve
+        telefon (TEL, ADR-106: grupsuz → yalnızca herkese açık koleksiyonlar; bağlama yetki vermez)."""
+        return self.acts_as_user or (self.is_embed and self.embed_restricted) or self.is_phone
 
     def may_use(self, allowed_groups: tuple[str, ...]) -> bool:
         """Gruba kısıtlı ürünün kullanır kuralı (AY; YT3 K1, K9): asistan, kurulu ajan, bağlantı. Boş liste herkes.

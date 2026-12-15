@@ -56,9 +56,9 @@ class AssistantResolver:
             return await self._draft(caller, body)
         if slug.startswith(AGENT_PREFIX):
             # Kurulu ajan (MP adım 4): tam kimlikle çözülür (D2); kurulu sürüm çalışır, sürüm eki yok. Önizleme,
-            # değerlendirme ve gömme bu adımda kapalı (D4)
-            stored = None if "@" in slug or channel in (Channel.PREVIEW, Channel.EVAL) or caller.is_embed else \
-                await self._sources.resolve(tenant, slug, None)
+            # değerlendirme, gömme ve telefon (TEL) bu adımda kapalı (D4)
+            stored = None if "@" in slug or channel in (Channel.PREVIEW, Channel.EVAL) or caller.is_embed \
+                or caller.is_phone else await self._sources.resolve(tenant, slug, None)
         else:
             stored = await self._studio(tenant, slug, channel, delegate=delegate, environment=environment)
         if stored is None or not caller.may_use(stored.allowed_groups):
@@ -80,8 +80,9 @@ class AssistantResolver:
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
 
     async def _general(self, caller: CallerKey) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
-        """Genel asistan (ADR-037): dokümansız, koleksiyon yok. Gömülü pencere asistana bağlıdır, burada yok."""
-        if caller.is_embed:
+        """Genel asistan (ADR-037): dokümansız, koleksiyon yok. Gömülü pencere ve telefon asistana bağlıdır, burada
+        yok."""
+        if caller.is_embed or caller.is_phone:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         enabled, instructions = await self._store.general(caller.tenant_id)
         if not enabled:
