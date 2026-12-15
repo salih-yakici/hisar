@@ -1467,6 +1467,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `sso_changed` | 409 | Kurum isteği inceleme sırasında değiştirdi (Keycloak'a uygulanan eski hâl; yeniden onay) |
 | `sso_metadata_unreadable` | 422 | Keycloak meta veri adresini okuyamadı |
 | `central_term_exists` | 409 | Merkezi sözlükte aynı yazılış var (harf duyarsız; ikisi de harf duyarlıysa harfleri farklı olabilir) |
+| `phone_number_taken` | 409 | Telefon numarası başka bir kuruma atanmış (kapalı olsa da; TEL, ADR-106) |
 
 ### portal-api hata kodları
 
@@ -2026,12 +2027,14 @@ sources, steps, not_found?, files?, usage?}}` cevabın sonu (adım çıktısı �
 İç uç (voice-service, Traefik'ten açılmaz): `POST /internal/voice/calls` (görüşmenin anahtarıyla → 204). Gövde:
 `{assistant, duration_s, turns, stt|llm|tts: {avg_ms, max_ms, total_ms, count} (tts: ortalama / en yüksek her cevabın ilk sesine kadar, total_ms bütün seslendirmeler), end_reason, errors, talk: {user_s, bot_s},
 interruptions, latency: {avg_ms, p95_ms} (Pipecat `USER_SILENCE` kırılımının ölçtüğü aralık `total_secs`; karşılama ve araya girilen tur girmez — GA), latency_parts: {parça: ms}, transcript: [{role, text, at_ms, interrupted}],
-checklist: [madde], outcome?: {sonuç şeması}, assistant_version?: sayı}` — `latency_parts`: kullanıcı susunca ilk sese kadar geçen sürenin parçaları, cevap başına
+checklist: [madde], outcome?: {sonuç şeması}, assistant_version?: sayı, channel?: browser | phone}` — `latency_parts`: kullanıcı susunca ilk sese kadar geçen sürenin parçaları, cevap başına
 ortalama (Pipecat `UserBotLatencyObserver`; bilinen parçalar `endpointing_wait`, `transcription`, `turn_detection`,
 `llm_inference`, `sentence_aggregation`, `speech_synthesis`, `output_transport`, `pipeline`; bilinmeyen parça `pipeline`'a eklenir, böylece parçaların toplamı `latency.avg_ms` ile aynı cevaplardan) —
 turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; analiz açıksa iş aynı transaction'da
 `voice.call` kuyruğuna (S6b).
 
+- `channel` (TEL, ADR-106): görüşmenin geldiği yol; yoksa `browser` (tarayıcı yolu göndermez), bilinmeyen değer
+  `validation_error` (422).
 - `outcome`, `assistant_version` (GS, ADR-100): portalın bilete koyduğu yayın sürümünün sonuç şeması (yalnızca açıksa)
   ve sürüm; voice-agent aynen geçirir. Şema geçersiz ya da kapalıysa görüşme yine kaydedilir, sonuç çıkarılmaz
   (içeriksiz uyarı `voice.call_outcome_schema_invalid`).
@@ -2056,7 +2059,7 @@ GET /api/voice/calls/{id}
               outcome {schema_name, assistant_version, created_at, fields: {alan: {value, status, turn, reason}}} | null}
 GET /api/voice/calls/outcomes.csv?assistant&start&end                → text/csv (görüşme sonucu, GS)
 Call = {id, assistant (kısa ad), actor (e-posta), created_at, duration_s, turns, end_reason, errors, interruptions,
-        latency_avg_ms, analysis_status, sentiment, quality_score}
+        latency_avg_ms, analysis_status, sentiment, quality_score, channel (browser | phone; TEL)}
 ```
 
 - **Görüşme sonucu (GS, ADR-100):** ayrıntıdaki `outcome` dış okumayla aynı alan şeklidir (docs/03 › Görüşme sonucu);

@@ -7,7 +7,7 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID
 
-from modules.voice.contract.values import CheckResult, Sentiment
+from modules.voice.contract.values import CallChannel, CheckResult, Sentiment
 
 if TYPE_CHECKING:     # yalnızca tip: çalışma anında döngü olurdu (studio → voice `DEFAULT_VOICE`)
     from modules.studio.contract import OutcomeSchema
@@ -73,6 +73,7 @@ class CallRow:
     analysis_status: str
     sentiment: Sentiment | None
     quality_score: float | None
+    channel: CallChannel = CallChannel.BROWSER     # görüşmenin geldiği yol (TEL, göç 0119)
 
 
 @dataclass(frozen=True)

@@ -9,6 +9,7 @@ from typing import Any
 from hisar_core.errors import AppError
 from hisar_core.json_values import as_array, as_object, is_object
 from modules.studio.contract import OutcomeSchema
+from modules.voice.contract import CallChannel
 
 END_REASONS = ("client_left", "silence", "max_duration", "error")
 ROLES = ("user", "assistant")
@@ -54,6 +55,7 @@ class CallSummary:
     outcome_schema: dict[str, Any] | None = None              # asistanın yayın sürümündeki sonuç şeması (ADR-100)
     assistant_version: int | None = None                      # o yayın sürümü
     outcome_dropped: bool = False                             # gövdede şema vardı ama geçersiz ya da kapalıydı
+    channel: CallChannel = CallChannel.BROWSER                # görüşmenin geldiği yol (TEL; yoksa tarayıcı)
 
 
 def _pair(raw: object) -> tuple[int | None, int | None]:
@@ -102,8 +104,9 @@ def parse_summary(raw: dict[str, Any], turns_max: int = TURNS_MAX, chars_max: in
         duration, turns = float(raw.get("duration_s", -1)), int(raw.get("turns", -1))
     except (TypeError, ValueError):
         duration, turns = -1.0, -1
+    channel = raw.get("channel") or CallChannel.BROWSER
     valid = (1 <= len(assistant) <= ASSISTANT_SLUG_MAX and reason in END_REASONS and 0 <= duration <= CALL_S_MAX
-             and 0 <= turns <= COUNT_MAX)
+             and 0 <= turns <= COUNT_MAX and channel in tuple(CallChannel))
     if not valid:
         raise AppError("validation_error", 422, "Görüşme özeti geçersiz")
     errors = tuple(e for e in (raw.get("errors") or ())[:20] if isinstance(e, str) and _CODE.fullmatch(e))
@@ -120,7 +123,7 @@ def parse_summary(raw: dict[str, Any], turns_max: int = TURNS_MAX, chars_max: in
         parse_turns(raw.get("transcript"), turns_max, chars_max), parse_checklist(raw.get("checklist")),
         (_total(raw.get("stt")), _total(raw.get("llm")), _total(raw.get("tts"))),
         parse_latency_parts(raw.get("latency_parts")), outcome, _version(raw.get("assistant_version")),
-        raw.get("outcome") is not None and outcome is None)
+        raw.get("outcome") is not None and outcome is None, CallChannel(channel))
 
 
 def parse_outcome_schema(raw: object) -> dict[str, Any] | None:

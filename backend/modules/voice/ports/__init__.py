@@ -3,7 +3,7 @@ bağdaştırıcılarıdır: model ailesine özgü fark (biçimler, ses adı, par
 `models.toml` `family` alanından seçilir. Model değişince aile aynıysa kod değişmez.
 
 Paket (GS adım 4, §4 M6): `core` (ses hizmeti, sözlük, kütüphane, filigran, toplu iş, tasarlama) ve `calls`
-(görüşme kaydı, analiz, maske, sonuç okuma). Servisler yalnızca bu paketi bilir."""
+(görüşme kaydı, analiz, maske, sonuç okuma), `phone` (telefon numaraları, TEL). Servisler yalnızca bu paketi bilir."""
 from modules.voice.ports.calls import CallLog as CallLog
 from modules.voice.ports.calls import CallOutcomes as CallOutcomes
 from modules.voice.ports.calls import PendingAnalysis as PendingAnalysis
@@ -29,3 +29,4 @@ from modules.voice.ports.core import Transcriber as Transcriber
 from modules.voice.ports.core import VoiceRecord as VoiceRecord
 from modules.voice.ports.core import VoiceStore as VoiceStore
 from modules.voice.ports.core import Watermarker as Watermarker
+from modules.voice.ports.phone import PhoneNumberStore as PhoneNumberStore

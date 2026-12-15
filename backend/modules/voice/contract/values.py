@@ -41,6 +41,12 @@ class SynthesisChannel(StrEnum):
     PREVIEW = "preview"
 
 
+class CallChannel(StrEnum):
+    """Sesli görüşmenin geldiği yol (TEL, ADR-106): tarayıcıdaki "Sesli dene" ya da telefon (Asterisk)."""
+    BROWSER = "browser"
+    PHONE = "phone"
+
+
 class LexiconKind(StrEnum):
     TTS = "tts"                # yazılış → okunuş
     STT = "stt"                # tanınacak kelime (Whisper ipucu)

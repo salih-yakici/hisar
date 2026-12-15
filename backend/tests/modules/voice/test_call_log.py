@@ -170,3 +170,13 @@ async def test_recorder_logs_a_dropped_outcome_schema_without_content(caplog):
     assert calls.saved[-1][2].outcome_schema is None
     warned = [r for r in caplog.records if r.message == "voice.call_outcome_schema_invalid"]
     assert len(warned) == 1 and warned[0].tenant_id == str(t) and "Gizli" not in caplog.text
+
+
+def test_channel_defaults_to_browser_and_rejects_unknown():
+    """TEL (ADR-106): tarayıcı yolu kanal göndermez; telefon yolu `phone`; bilinmeyen değer özeti geçersiz kılar."""
+    from modules.voice.contract import CallChannel
+    assert parse_summary(SUMMARY).channel is CallChannel.BROWSER
+    assert parse_summary({**SUMMARY, "channel": "phone"}).channel is CallChannel.PHONE
+    for bad in ("sip", 1, ["phone"]):
+        with pytest.raises(AppError):
+            parse_summary({**SUMMARY, "channel": bad})

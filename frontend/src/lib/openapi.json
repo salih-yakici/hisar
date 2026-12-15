@@ -2653,6 +2653,15 @@
         "title": "BatchTranscriptOut",
         "type": "object"
       },
+      "CallChannel": {
+        "description": "Sesli görüşmenin geldiği yol (TEL, ADR-106): tarayıcıdaki \"Sesli dene\" ya da telefon (Asterisk).",
+        "enum": [
+          "browser",
+          "phone"
+        ],
+        "title": "CallChannel",
+        "type": "string"
+      },
       "CallDetailOut": {
         "properties": {
           "actor": {
@@ -2688,6 +2697,16 @@
               }
             ],
             "title": "Bot Talk S"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "checklist": {
             "items": {
@@ -2900,6 +2919,16 @@
           "assistant": {
             "title": "Assistant",
             "type": "string"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
             "format": "date-time",

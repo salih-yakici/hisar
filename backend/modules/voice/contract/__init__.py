@@ -80,11 +80,13 @@ from modules.voice.contract.core import (
     VoiceProfile,
 )
 from modules.voice.contract.events import CallOutcomeRecorded  # olaylar (ADR-100)
+from modules.voice.contract.phone import PhoneDirectory, PhoneNumber, PhoneNumbers, PhoneRoute
 from modules.voice.contract.values import (
     CHECK_RESULTS,
     SENTIMENTS,
     VOICE_GENDERS,
     VOICE_TAGS,
+    CallChannel,
     CheckResult,
     CheckResultIn,
     ConsentStatus,
@@ -124,6 +126,7 @@ __all__ = [
     "CENTRAL_DOMAINS",
     "CHECK_RESULTS",
     "CONSENT_STATUSES",
+    "CallChannel",
     "CallCheckRate",
     "CallDay",
     "CallDetail",
@@ -160,6 +163,10 @@ __all__ = [
     "LexiconKind",
     "Normalized",
     "OutcomePosition",
+    "PhoneDirectory",
+    "PhoneNumber",
+    "PhoneNumbers",
+    "PhoneRoute",
     "PhraseCheck",
     "SENTIMENTS",
     "SYNTHESIS_CHANNELS",

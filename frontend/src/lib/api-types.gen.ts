@@ -5669,6 +5669,12 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * CallChannel
+         * @description Sesli görüşmenin geldiği yol (TEL, ADR-106): tarayıcıdaki "Sesli dene" ya da telefon (Asterisk).
+         * @enum {string}
+         */
+        CallChannel: "browser" | "phone";
         /** CallDetailOut */
         CallDetailOut: {
             /** Actor */
@@ -5681,6 +5687,7 @@ export interface components {
             assistant: string;
             /** Bot Talk S */
             bot_talk_s: number | null;
+            channel?: components["schemas"]["CallChannel"] | null;
             /** Checklist */
             checklist: components["schemas"]["CheckOut"][];
             /**
@@ -5736,6 +5743,7 @@ export interface components {
             analysis_status: string;
             /** Assistant */
             assistant: string;
+            channel?: components["schemas"]["CallChannel"] | null;
             /**
              * Created At
              * Format: date-time
@@ -20562,6 +20570,7 @@ export const assistantOutAccessValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const assistantShowcaseOutAccessValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantShowcaseOut"]["access"]> = ["use"];
 export const batchChannelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BatchChannel"]> = ["api", "portal"];
 export const batchStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BatchStatus"]> = ["draft", "waiting_window", "queued", "running", "done", "failed", "canceled"];
+export const callChannelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CallChannel"]> = ["browser", "phone"];
 export const categoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Category"]> = ["prompt_attack", "insult", "hate", "threat", "self_harm", "sexual", "special_category"];
 export const changeKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChangeKind"]> = ["assistant_publish", "assistant_promote", "mcp_write_tools", "skill_publish", "tool_rules", "publish_rules", "task_autonomy", "agent_action", "resource_delete"];
 export const changeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChangeStatus"]> = ["pending", "approved", "rejected", "stale", "withdrawn", "expired"];

@@ -111,7 +111,7 @@ class FakeCallInsights:
             "analysis_error": None, "purged": False, "totals": tuple(call.totals),
             "latency_parts": dict(call.latency_parts) if call.latency_parts else None,
             "transcript": tuple(call.transcript), "outcome_schema": call.outcome_schema,
-            "assistant_version": call.assistant_version, "outcome": None}
+            "assistant_version": call.assistant_version, "outcome": None, "channel": call.channel}
         return call_id
 
     async def save_analysis(self, tenant_id, call_id, analysis, outcome=None):
@@ -130,7 +130,7 @@ class FakeCallInsights:
         from modules.voice.contract import CallRow
         return CallRow(c["id"], c["assistant"], c["actor"], c["created_at"], c["duration_s"], c["turns"],
                        c["end_reason"], c["errors"], c["interruptions"], c["latency"][0], c["analysis_status"],
-                       c["sentiment"], c["quality_score"])
+                       c["sentiment"], c["quality_score"], c["channel"])
 
     def _base(self, tenant_id, start, end, tz, assistant=None, check_item=None, check_result=None):
         zone = ZoneInfo(tz)

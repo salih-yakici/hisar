@@ -25,6 +25,7 @@ from modules.platform.contract import TenantLimits
 from modules.studio.contract import OutcomeStatus
 from modules.voice.contract import (
     CHECK_RESULTS,
+    CallChannel,
     CallFilter,
     CallInsights,
     CallRow,
@@ -55,6 +56,7 @@ class CallOut(OutModel):
     analysis_status: str
     sentiment: Sentiment | None      # positive · neutral · negative
     quality_score: float | None
+    channel: CallChannel | None = None   # browser · phone (TEL; ön yüz bu dilimde göstermez; ilk adım, ADR-098 ek 3)
 
 
 class CallPageOut(OutModel):
@@ -201,7 +203,8 @@ def _out(c: CallRow, names: dict[str, str]) -> dict[str, Any]:
     return {"id": str(c.id), "assistant": c.assistant, "actor": names.get(c.actor, c.actor),
             "created_at": c.created_at, "duration_s": c.duration_s, "turns": c.turns, "end_reason": c.end_reason,
             "errors": list(c.errors), "interruptions": c.interruptions, "latency_avg_ms": c.latency_avg_ms,
-            "analysis_status": c.analysis_status, "sentiment": c.sentiment, "quality_score": c.quality_score}
+            "analysis_status": c.analysis_status, "sentiment": c.sentiment, "quality_score": c.quality_score,
+            "channel": c.channel}
 
 
 @router.get("", response_model=CallPageOut)

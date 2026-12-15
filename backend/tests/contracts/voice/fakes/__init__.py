@@ -6,6 +6,7 @@ from tests.contracts.voice.fakes.design_candidates import FakeDesignCandidates a
 from tests.contracts.voice.fakes.jobs import FakeJobs as FakeJobs
 from tests.contracts.voice.fakes.lexicon_store import FakeLexiconStore as FakeLexiconStore
 from tests.contracts.voice.fakes.objects import FakeObjects as FakeObjects
+from tests.contracts.voice.fakes.phone_book import FakePhoneBook as FakePhoneBook
 from tests.contracts.voice.fakes.synthesis_log import FakeSynthesisLog as FakeSynthesisLog
 from tests.contracts.voice.fakes.voice_access import FakeVoiceAccess as FakeVoiceAccess
 from tests.contracts.voice.fakes.voice_store import FakeVoiceStore as FakeVoiceStore

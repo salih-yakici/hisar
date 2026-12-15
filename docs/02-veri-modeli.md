@@ -949,6 +949,38 @@ sözlüğüyle aynı aşamada, kurumun aynı yazılıştaki kaydı (harf duyars�
 yazılış (harf duyarsız) bir kez — yalnızca ikisi de harf duyarlıysa harfleri farklı iki kayıt ("Sn." · "sn.");
 uygulamada denetlenir. İlk içerik göçle (308 kayıt).
 
+## Telefon numaraları (göç 0119, TEL, ADR-106 ve eki)
+
+```sql
+CREATE TABLE voice_phone_numbers (                     -- voice modülü; tenant_directory deseni: RLS yok (NO_RLS_BY_DESIGN),
+  id, number (UNIQUE; yalnızca rakam, 3–15 hane,        -- hisar_app ve hisar_ro okuyamaz (REVOKE ALL),
+          ilk hane 1–9: CHECK),                         -- hisar_ops yalnızca SELECT; yazma yalnızca fonksiyonla
+  tenant_id → tenants ON DELETE CASCADE, assistant_id (studio; FK yok, §2), enabled,
+  created_by (ops:<e-posta>), created_at, updated_at,
+  INDEX (tenant_id, assistant_id)
+);
+CREATE TABLE voice_phone_number_events (               -- operatör işlem kaydı; yalnızca eklenir, aynı yetkiler
+  id, number_id → voice_phone_numbers ON DELETE CASCADE, tenant_id → tenants ON DELETE CASCADE,
+  action (assigned | reassigned | disabled), actor, at  -- içerik ve arayan bilgisi yok
+);
+```
+
+Numara kurumdan önce çözülür (telefon bileti, iç uç). Arayanın numarası ve ses saklanmaz. Dört fonksiyon, hepsi
+`SECURITY DEFINER SET search_path = public, pg_temp`, sahibi `hisar_owner`, `PUBLIC`'ten geri alınır, dinamik SQL yok:
+
+| Fonksiyon | Ne yapar | EXECUTE |
+|---|---|---|
+| `voice_phone_route(p_number)` | Tam eşleşme, yalnızca açık numara; tek satır `(number_id, tenant_id, assistant_id)` | `hisar_app` (modül rolüne `db_roles` kopyalar) |
+| `voice_phone_assistant_refs()` | Parametresiz: kurumu oturum bağlamından (`app.tenant_id`) okur, kurumun açık numaralarındaki asistanlar; bağlamsız boş (yetim bağ göstergesi) | `hisar_app` (aynı) |
+| `voice_phone_assign(p_number, p_tenant, p_assistant, p_actor)` | Tek işlemde: `studio_assistant_exists` (yoksa `P0002`) → numara `INSERT … ON CONFLICT (number) DO UPDATE … WHERE tenant_id = p_tenant` (başka kurumda, kapalı da olsa `VP409` → `phone_number_taken`; aynı kurumda asistanı değiştirir ve açar) → olay (`assigned` / `reassigned`) → `audit_append_ops` (`voice.phone_assigned` / `voice.phone_reassigned`) | yalnızca `hisar_ops` |
+| `voice_phone_disable(p_number, p_actor)` | Tek işlemde: numara satırı `FOR UPDATE` (yoksa `P0002`) → `enabled = false` → olay (`disabled`) → `audit_append_ops(<satırın kurumu>, 'voice.phone_disabled', …)` | yalnızca `hisar_ops` |
+
+Yazma fonksiyonları kurum bağlamı kurmaz, `audit_log` ve `assistants`'a doğrudan dokunmaz (B1): bunu platformun
+`audit_append_ops`'u ve studio'nun `studio_assistant_exists`'i yapar. Bir adım hata verirse hiçbiri yazılmaz. Arşivli
+asistana atama kabul edilir ("var mı"); arşivli ya da silinmiş asistanın numarası çağrı anında karşılanmaz. Asistan
+silinince satır kalır (abonelik yok, ADR-106): `hisar_dangling_references` `voice_phone_assistant_refs` ile sayar,
+operatör numarayı kapatır.
+
 ## Ses kütüphanesi (göç 0086, SES S4a, ADR-088 eki)
 
 ```sql
@@ -1036,6 +1068,8 @@ ALTER TABLE voice_calls ADD                             -- göç 0093: aşama to
   stt_total_ms, llm_total_ms, tts_total_ms int;
 ALTER TABLE voice_calls ADD                             -- göç 0095: bekleme kırılımı (eski NULL)
   latency_parts jsonb;                                  -- {parça: cevap başına ortalama ms}, Pipecat kırılımı
+ALTER TABLE voice_calls ADD                             -- göç 0119, TEL (ADR-106); eski satırlar browser
+  channel text NOT NULL DEFAULT 'browser' (browser | phone: CHECK);  -- telefonda kişi `phone:<numara kimliği>`
 -- göç 0110 / 0112 (DZ6, SON V3–V4): sentiment (olumlu | notr | olumsuz → yeni küme; 0112 CHECK yalnızca yeni); satırlar ve
 -- checklist[].result (uydu | uymadi | gecersiz → met | not_met | not_applicable) yeni değere çevrildi
 CREATE TABLE voice_call_turns (                         -- RLS + FORCE, hisar_ro kapalı

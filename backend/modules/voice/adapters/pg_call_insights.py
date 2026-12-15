@@ -15,6 +15,7 @@ from hisar_core.json_values import as_object, is_object
 from modules.platform.contract import AuditLogFor
 from modules.studio.contract import OutcomeSchema
 from modules.voice.contract import (
+    CallChannel,
     CallCheckRate,
     CallDay,
     CallDetail,
@@ -33,7 +34,7 @@ from modules.voice.contract import (
 
 _DAY = "(created_at AT TIME ZONE :tz)::date"
 _ROW = """id, assistant, actor, created_at, duration_s, turns, end_reason, errors, interruptions, latency_avg_ms,
-          analysis_status, sentiment, quality_score"""
+          analysis_status, sentiment, quality_score, channel"""
 STAGES = ("stt", "llm", "tts")
 
 
@@ -74,7 +75,8 @@ def _outcome(raw: object) -> StoredOutcome | None:
 
 def _row(r: Row[Any]) -> CallRow:
     return CallRow(r.id, r.assistant, r.actor, r.created_at, r.duration_s, r.turns, r.end_reason, tuple(r.errors),
-                   r.interruptions, r.latency_avg_ms, r.analysis_status, r.sentiment, r.quality_score)
+                   r.interruptions, r.latency_avg_ms, r.analysis_status, r.sentiment, r.quality_score,
+                   CallChannel(r.channel))
 
 
 def _round(v: SupportsFloat | None, digits: int = 1) -> float | None:
