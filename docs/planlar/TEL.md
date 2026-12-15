@@ -1,6 +1,7 @@
 # TEL — Telefon denemesi: Asterisk ile dahili numaradan sesli asistan
 
-Sürüm 2 · 2026-12-15 · ADR-105 tek sayfa plan · **TL onayı bekliyor.** Sürüm 1'in (4fc22497) tasarım kapısı YENİDEN
+Sürüm 3 · 2026-12-15 · ADR-105 tek sayfa plan · **TL kararıyla sürüm 3** (adım 3 tetiği: operatör yazması iki dar
+yazma fonksiyonuyla; ayrıntı "Sürüm geçmişi"nde). Sürüm 1'in (4fc22497) tasarım kapısı YENİDEN
 ve security vetosu verdi (`docs/denetim/2026-12-15-tel.md`). Sürüm 2 denetmen bulgularını 1–5'i, security P1–P3'ü ve
 planı etkileyen teslim notlarını işler; ayrıntı "Sürüm geçmişi"nde. Kardeş plan: `docs/planlar/SESI.md`. Ek metin:
 `docs/planlar/TEL-ekler.md` (ADR-106 taslağı, §2 ve §8 metni).
@@ -209,19 +210,29 @@ aranır (ADR-105 madde 5).
 
 **voice tabloları (tenant_directory deseni):**
 - `voice_phone_numbers`:
-  - `id`, `number` (benzersiz; yalnızca rakam, 3–15 hane), `tenant_id` (FK `tenants` `ON DELETE CASCADE`),
+  - `id`, `number` (benzersiz; yalnızca rakam, 3–15 hane, ilk hane 1–9: veritabanında CHECK, voice domain'inde
+    doğrulama), `tenant_id` (FK `tenants` `ON DELETE CASCADE`),
     `assistant_id`, `enabled`, `created_by`, `created_at`, `updated_at`.
   - Gruplar sütunu yok.
-  - `REVOKE ALL … FROM hisar_app, hisar_ro`; yazma `hisar_ops`.
+  - `REVOKE ALL … FROM hisar_app, hisar_ro`; `hisar_ops` yalnızca SELECT (list). Doğrudan yazma yok: yazma
+    yalnızca aşağıdaki iki yazma fonksiyonuyla.
 - `voice_phone_number_events` (operatör işlem kaydı; `voice_central_lexicon_events` emsali):
   - `number_id`, `tenant_id`, `action` (`assigned | reassigned | disabled`), `actor`, `at`.
   - İçerik ve arayan bilgisi yok. Yalnızca eklenir.
-  - `hisar_ops` INSERT/SELECT; `hisar_app` ve `hisar_ro` kapalı.
-- Fonksiyonlar (`SECURITY DEFINER SET search_path = public, pg_temp`, `GRANT EXECUTE` `hisar_app`'e; modül rolüne
-  `db_roles` kopyalar):
+  - `hisar_ops` yalnızca SELECT; `hisar_app` ve `hisar_ro` kapalı. Satırı yalnızca yazma fonksiyonları ekler.
+- Okuma fonksiyonları (`SECURITY DEFINER SET search_path = public, pg_temp`, `GRANT EXECUTE` `hisar_app`'e; modül
+  rolüne `db_roles` kopyalar):
   - `voice_phone_route(number text)`: tam eşleşme, `enabled` süzülmüş, tek satır `(number_id, tenant_id,
     assistant_id)`.
   - `voice_phone_assistant_refs(tenant uuid)`: yalnızca o kurumun eşli `assistant_id` kümesi, gösterge için.
+- Yazma fonksiyonları (TL kararı A, sürüm 3; `SECURITY DEFINER SET search_path = public, pg_temp`; `REVOKE ALL …
+  FROM PUBLIC`, `GRANT EXECUTE` yalnızca `hisar_ops`'a; emsal 0018 `set_tenant_billing`):
+  - `voice_phone_assign(number, tenant, assistant, actor)`: tek işlemde numara satırı (ekleme ya da aynı kurumda
+    yeniden atama; başka kurumdaysa hata → `phone_number_taken`), olay satırı (`assigned | reassigned`) ve kurum
+    bağlamı kurulup kurumun `audit_log`'una satır.
+  - `voice_phone_disable(number, actor)`: tek işlemde `enabled = false`, olay satırı (`disabled`) ve kurumun
+    `audit_log`'una satır.
+  - Denetim satırında yalnızca eylem, numara kimliği ve asistan kimliği; içerik ve arayan bilgisi yok.
 - `voice_calls.channel`: `browser | phone`, mevcut satırlar `browser`.
 
 **voice sözleşmesi:**
@@ -233,15 +244,17 @@ aranır (ADR-105 madde 5).
     (409). Aynı kurumda yeniden atama `reassigned` olayıdır.
   - `list(tenant_id | None) → list[PhoneNumber]`.
   - `disable(actor, number) → PhoneNumber`.
-  - Her yazma, olay satırı ve kurumun `audit_log` kaydıyla aynı işlemdedir (T10). Denetim kaydında yalnızca
-    eylem, numara kimliği ve asistan kimliği bulunur.
+  - `assign` / `disable` yalnızca yazma fonksiyonlarını çağırır: numara, olay ve kurumun `audit_log` kaydı fonksiyonun
+    tek işleminde (T10). Denetim kaydında yalnızca eylem, numara kimliği ve asistan kimliği bulunur.
 - `CallChannel` StrEnum.
 - Kayıt girdisinde `channel: CallChannel | None = None` (yoksa `browser`). Bu alan daraltılmayacak, çünkü tarayıcı
   yolu alanı göndermiyor ve göndermesi gerekmiyor.
 
 **Bağ denetimi ve silme (§2 modüller arası bağ):**
-- `assign`, asistanın o kurumda var olduğunu studio sözleşmesiyle (`AssistantLookup.get`, kurum kapsamı) aynı
-  işlemde denetler.
+- `assign`, asistanın o kurumda var olduğunu studio sözleşmesiyle (`AssistantLookup.get`, kurum kapsamı) servis
+  katmanında, uygulama bağlantısıyla, yazmadan hemen önce denetler (sürüm 3: `hisar_ops` `assistants`'ı okuyamaz,
+  bu yüzden denetim ile yazma aynı işlemde değildir). Arada asistan silinirse çağrı anında red ve
+  `hisar_dangling_references` aşağıdaki gibi yakalar.
 - **Abonelik yok, gerekçesi:** tablo yalnızca operatöre yazılabilir (P3). `AssistantDeleted` tüketicisi
   `hisar_app` ile çalışır; satırı temizlemesi için kiracılar arası tabloya uygulama rolü yazma yetkisi gerekirdi, bu
   P3'ü tersine çevirir.
@@ -283,7 +296,7 @@ aranır (ADR-105 madde 5).
 **voice-agent:**
 - `WS /voice-agent/sip` (yalnızca `sip` iç ağında Asterisk'ten). Temel kimlik doğrulama `accept()`'ten önce;
   kullanıcı ve parola birlikte, `secrets.compare_digest` ile bayt üzerinde karşılaştırılır. Parola yapılandırılmamışsa
-  her bağlantı reddedilir. `number` yalnızca rakam ve 3–15 hane olabilir.
+  her bağlantı reddedilir. `number` yalnızca rakam, 3–15 hane ve ilk hane 1–9 olabilir.
 - Asterisk serileştiricisi (Pipecat `FrameSerializer`):
   - slin16 ikili ↔ ses karesi;
   - araya girme → `FLUSH_MEDIA`, bitiş → `HANGUP`;
@@ -328,10 +341,10 @@ aranır (ADR-105 madde 5).
 |---|---|---|---|
 | 1 | Ön doğrulama V1–V4 (TL imaj onayıyla, depo dışında); çıktısı bu plana "Ön doğrulama" eki olarak girer | devops (V1–V3), voice-engineer (V4) | — |
 | 2 | ADR-106, §2 voice satırı ve süreç listesi, §8 satırı (`TEL-ekler.md` metni aynen) | yönetici commit'ler, TL onayı | — |
-| 3 | Göç 0117 (iki tablo, iki fonksiyon, `voice_calls.channel`); `PhoneDirectory`, `PhoneNumbers`, `CallChannel`; bağdaştırıcılar; iç kayıt ucu alanı; portal `/voice/calls` çıkış alanı; docs/02 | voice-engineer (göç başı) | modül + sözleşme (gerçek Postgres): tam eşleşme, kapalı numara, yeniden atama, olay + `audit_log` aynı işlemde; göç geri alma; `test_openapi_contract`; ön yüz tsc + `enum-maps` |
-| 4 | `NO_RLS_BY_DESIGN` girdisi (gerekçe satırı = security onayı); `hisar_app` tabloları okuyamaz ama fonksiyonu çağırabilir testi | test-engineer (danışılan security, voice-engineer) | `test_rls.py` |
+| 3 | Göç 0117 (iki tablo, iki fonksiyon, `voice_calls.channel`); `PhoneDirectory`, `PhoneNumbers`, `CallChannel`; bağdaştırıcılar; iç kayıt ucu alanı; portal `/voice/calls` çıkış alanı; docs/02 | voice-engineer (göç başı) | modül + sözleşme (gerçek Postgres): tam eşleşme, kapalı numara, yeniden atama, yazma fonksiyonlarında numara + olay + `audit_log` tek işlemde, numara biçimi CHECK; göç geri alma; `test_openapi_contract`; ön yüz tsc + `enum-maps` |
+| 4 | `NO_RLS_BY_DESIGN` girdisi (gerekçe satırı = security onayı); `hisar_app` tabloları okuyamaz ama okuma fonksiyonlarını çağırabilir testi; `hisar_app` ve `hisar_ro` `voice_phone_assign` / `voice_phone_disable`'ı çağıramaz, `hisar_ops` tablolara doğrudan yazamaz testi (emsal 0018 `set_tenant_billing`) | test-engineer (danışılan security, voice-engineer) | `test_rls.py` |
 | 4a | Yeni hata kodu `phone_number_taken` için `frontend/src/lib/errors.ts` Türkçe satırı (kaynaktan önce) | frontend-engineer | `test_error_codes` 3'te, vitest |
-| 4b | ops-api `voice-phone assign / list / disable` (studio sözleşmesiyle bağ denetimi) | platform-engineer (danışılan voice-engineer) | birim + db: başka kurumun numarası 409, olmayan asistan red |
+| 4b | ops-api `voice-phone assign / list / disable` (studio sözleşmesiyle bağ denetimi yazmadan hemen önce, uygulama bağlantısıyla; yazma fonksiyonlar üzerinden) | platform-engineer (danışılan voice-engineer) | birim + db: başka kurumun numarası 409, olmayan asistan red |
 | 5 | `voice-phone` amacı, `CallKeys.phone_key`, `INTERNAL_PURPOSES`, LiteLLM üst verisi, sözleşme fakeleri | platform-engineer | `tests/contracts/platform/test_call_keys.py`, adaptör testi |
 | 6 | harness: amaç, bağlı asistan, `channel_of` VOICE, `may_use`, belirteçsiz | agent-engineer | harness birim: VOICE dışına çıkamaz, başka asistan red, yazma aracı yok, kısıtlı asistan red |
 | 7 | Telefon bileti görünümü (sıra yukarıda), CSRF muaf listesi, `integrity_service` `REFERENCES` | platform-engineer | birim (sahte portlar): her ret dalı, sınır, gruba kısıtlı ses / asistan |
@@ -426,3 +439,10 @@ Yama değildir, çünkü:
 | Security T3, T4, T7, T8, T9 | Asterisk taslağı, iç uç, adım 8 (teslim notu olarak da geçer) |
 | Security önerisi (`CallKeys.admit`) | Telefon bileti sırası, kabul ölçütü 2 |
 | Denetmen önerisi (Asterisk logları) | Kabul ölçütü 4 › Veri |
+
+**Sürüm 3 (2026-12-15; adım 3 tetiği, voice-engineer):** `hisar_ops`'un `audit_log`'a (RLS'li, platform) yetkisi yok
+ve `assistants`'ı okuyamıyor. TL kararı (aynen): "A: iki dar yazma fonksiyonu (Önerilen)" → sözleşme taslağı ›
+yazma fonksiyonları, `hisar_ops` yalnızca SELECT, `PhoneNumbers`, bağ denetimi (yazmadan hemen önce, ayrı işlem);
+adım 3, 4, 4b testleri. V1 keşfi: numara biçimi 3–15 hane, ilk hane 1–9 (CHECK + domain doğrulaması, voice-agent).
+ADR-106 metni (d52f4154) değişmez: "yazan `hisar_ops`", "`audit_log`'una da yazılır" ve "bağı yazılırken studio
+sözleşmesiyle denetlenir" ifadeleri yeni yolla da doğru.
