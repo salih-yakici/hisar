@@ -2781,6 +2781,15 @@ onay bu checkpointer'a dayanacak.
 `tests/db/test_task_store.py` denetler), `tenant_id` varsayılanı + RLS. Ad alanı görevin kimliği (UUID) olduğu için
 kiracılar arası anahtar çakışması yok.
 
+**Ek — OJ (2026-12-15).** Paket 3.3.0'a çıkar (zincirle langgraph-sdk 0.4.17, langsmith 0.16.12). Gerekçe: orjson
+3.12.0'da PYSEC-2026-4403 (`loads`'ta hash çakışmasıyla anahtar yer değiştirmesi), 4404 ve 4406 (`dumps`'ta heap
+taşması), 4405 (`loads`'ta serbest bırakılmış memoryview kullanımı); 3.13.0 dahil düzeltme yok. Zincirin yeni sürümleri
+orjson yerine meteorjson kullanır (Trail of Bits çatalı, aynı lisans, Trusted Publishing). Şema (`MIGRATIONS`, store
+`MIGRATIONS` / `VECTOR_MIGRATIONS`) 3.1.3 ile aynı; göç yok. Reddedilen: pip-audit süreli istisnası (açık kodda
+kalırdı). Geri dönüş koşulu: meteorjson'ın Trail of Bits bakımı 2027-05-31'de biter (README: geçici çatal); o tarihten
+önce zincirin orjson'a dönüşü ya da kalıcı yer gözden geçirilir; sorun çıkarsa yükseltme geri alınır ve orjson için
+süreli istisna planlanır.
+
 ---
 
 ## ADR-057 — inference modülü; dış (frontier) modeller mekanizmayla kapalı (H18, 2026-10-14)
