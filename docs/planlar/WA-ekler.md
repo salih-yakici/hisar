@@ -1,6 +1,6 @@
 # WA — ekler (harfiyen metin; yürürlük TL onaylı commit ve anayasa değişikliği incelemesiyle)
 
-Taslak, K1–K3'ün önerilen cevaplarıyla yazıldı. TL başka seçenek seçerse metin o seçeneğe göre değişir.
+Taslak, TL'nin K1–K3 kararlarıyla (2026-12-16, üçü de önerilen seçenek) yazıldı.
 
 ## Ek 1 — `docs/ANAYASA.md` §8, "Port arkasında" sınıfına yeni satır ("Dış (frontier) modeller" satırından sonra)
 

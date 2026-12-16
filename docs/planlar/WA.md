@@ -1,6 +1,7 @@
 # WA — Asistanın internette araması: platform anahtarlı Brave Search, kurum başına sayaç ve aylık sınır
 
-**Durum: sürüm 1 (2026-12-16); TL isteği onaylı, K1–K3 açık. Ek metin: `docs/planlar/WA-ekler.md` (ADR-107
+**Durum: sürüm 1 (2026-12-16); TL onayı 2026-12-16 "Onaylı, devam (Önerilen)"; K1–K3 karara bağlandı (TL
+kararları tablosu); sır yolu yönetici kararı. Ek metin: `docs/planlar/WA-ekler.md` (ADR-107
 taslağı, §8 satırı).**
 
 ## Sayfa 1 — TL için
@@ -18,13 +19,13 @@ taslağı, §8 satırı).**
   değişmez, koşu adımında yeni araç adı görünür; kalite: kaynak koruması kuralına web araması eklenir (ai-quality).
 - **Kapsam dışı:** ticari yansıtma ve fiyat; sonuç önbelleği (Brave koşulu, aşağıda); gömülü pencere ve ses
   kanalında arama; kurumun kendi anahtarı; arama sonucunun `metadata.sources`'a girmesi; SearXNG.
-- **K1 — Çağrı yolu?** Öneri: kendi ince adaptörümüz Brave'e doğrudan, mevcut `mcp-egress` vekilinden; yalnızca
+- **K1 — Çağrı yolu? (karar: öneri)** Öneri: kendi ince adaptörümüz Brave'e doğrudan, mevcut `mcp-egress` vekilinden; yalnızca
   agent-service ve runs-worker, yalnızca `api.search.brave.com:443`; anahtar kasada. Alternatif: LiteLLM'in hazır
   `search_tools` özelliği. Daha az altyapı ister, ama hata logunda sorgu metni tam adresle basılıyor (ölçüldü). Bu
   "içerik loglanmaz" kuralını bozar.
-- **K2 — Sorgudaki kişisel veri?** Öneri: sorgu, kurumun koruma kurallarıyla (TCKN, IBAN …) maskelenerek gider;
+- **K2 — Sorgudaki kişisel veri? (karar: öneri)** Öneri: sorgu, kurumun koruma kurallarıyla (TCKN, IBAN …) maskelenerek gider;
   mevcut maskeleme sözleşmesi kullanılır. Alternatif: yalnızca ayardaki uyarı, karar kurumun.
-- **K3 — Aylık sınırın önerilen varsayılanı?** Öneri: kurum başına 300; panel kuralıyla 0 = sınırsız; operatör
+- **K3 — Aylık sınırın önerilen varsayılanı? (karar: öneri)** Öneri: kurum başına 300; panel kuralıyla 0 = sınırsız; operatör
   değiştirir, kurum görür. Alternatif: 1000 (platformun aylık ücretsiz kredisi kadar).
 - **Adım → sahip:** 0 TL (Brave hesabı, koşulların teyidi) · 1 platform-engineer · 2 agent-engineer ·
   3a integrations-engineer · 3b devops · 4 frontend-engineer.
@@ -68,12 +69,12 @@ taslağı, §8 satırı).**
 
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
-| Arama aracı | `langchain_community` BraveSearch: kurulu değil, §8'de yok. LiteLLM `search_tools` (Brave, ölçüldü). Kendi adaptörümüz (httpx, §8'de) | K1 önerisi: kendi adaptörümüz, tek dosya. LiteLLM hata logunda sorgu basıyor; düzeltmek LiteLLM'e ya da log hattına yama olur. Port `WebSearch`; sağlayıcı değişirse adaptör değişir |
+| Arama aracı | `langchain_community` BraveSearch: kurulu değil, §8'de yok. LiteLLM `search_tools` (Brave, ölçüldü). Kendi adaptörümüz (httpx, §8'de) | K1 kararı: kendi adaptörümüz, tek dosya. LiteLLM hata logunda sorgu basıyor; düzeltmek LiteLLM'e ya da log hattına yama olur. Port `WebSearch`; sağlayıcı değişirse adaptör değişir |
 | Biçim | (a) tanımda yeni bayrak; (b) connections REST bağlantısı (`api_connections_service.py`); (c) yerleşik araç `web_search` | (c): mevcut `tools` listesi; tanım alanı, şema ve parmak izi değişmez. (b) kurum başına bağlantı satırı ister: platform anahtarı her kurum satırına kopyalanır, kurum kurar, operatör onayına düşer. "Kurum kurmaz" şartına aykırı |
 | Çıkış | `mcp-egress` (squid, ADR-021); ayrı `search-egress` (webhook-egress emsali) | `mcp-egress`: kaynak adresi ve hedef alanı dar kuralı. Yeni imaj yok; iç adres reddi aynı. Security ayrı vekil isterse YENİDEN |
 | Sayaç | `runs.tool_calls` toplamı (KK `month_tokens` emsali); Redis kovası (`RateBucket`, ay penceresi yok); yeni tablo | Yeni tablo: aramadan önce tek UPDATE ile ayır-ve-say, eşzamanlı koşuda kesin. Ücretlendirme kaydı koşu sonuna ve koşu saklama süresine bağlı kalmaz |
 | Önbellek | LiteLLM / Redis önbelleği | Yok. Brave koşulu: saklama özel plan ister. Koşu içi tekrar `agent_calls_per_tool` ile sınırlı (LangChain `ToolCallLimitMiddleware`) |
-| Maskeleme | guard `TenantMasking` (mevcut sözleşme), yeni kod | K2 kabul edilirse mevcut sözleşme. Yeni maskeleyici yok |
+| Maskeleme | guard `TenantMasking` (mevcut sözleşme), yeni kod | K2 kararı: mevcut sözleşme. Yeni maskeleyici yok |
 
 ### Modül ve sözleşme (§2)
 
@@ -86,7 +87,7 @@ taslağı, §8 satırı).**
   koşu sürer.
 - **Tablo `web_search_usage`** (harness, göç 0120): `tenant_id`, `period_start` (kurumun saat diliminde ay başı),
   `assistant_slug`, `searches`. PK üçü, RLS, içerik yok. Kurum silinince gider (`multi-tenancy` listesi).
-- **Kısıt:** `web_searches_per_month` (tenant; `BOUNDS` 0–100000; önerilen varsayılan K3).
+- **Kısıt:** `web_searches_per_month` (tenant; `BOUNDS` 0–100000; önerilen varsayılan 300, 0 = sınırsız; K3).
 - **Portal içi şema:** `FeaturesOut.web_search: bool | None = None` (varsayılan değersiz yeni alan kuralı;
   daraltılmayacak, çünkü eski istemci alanı yok sayar). Dış API şeması değişmez. HTTP hata kodu eklenmez, çünkü
   sınır koşuyu kesmez. `errors.ts` değişmez.
@@ -116,7 +117,7 @@ taslağı, §8 satırı).**
    `api-types.gen.ts`. Belgeler: docs/03, docs/11. Test: studio sözleşme testi (kabul / bilinmeyen araç),
    `test_openapi_contract`, `tsc -b` + `i18n-keys` / `enum-maps`.
 2. **agent-engineer:** port, adaptör, araç, kanal kuralı, sayaç (göç 0120 + depo), `agent_service/config.py`,
-   bağlama, grounding. K2'ye göre maskeleme. Belgeler: docs/02, docs/07. Test: birim (araç verilme koşulları, sınır
+   bağlama, grounding. Sorgu maskelemesi (K2). Belgeler: docs/02, docs/07. Test: birim (araç verilme koşulları, sınır
    mesajı, hata eşlemesi, logda sorgu yok); adaptör `MockTransport` (adres, başlık, vekil, `trust_env`); gerçek
    Postgres'te sayaç (eşzamanlı ayırma, RLS, ay sınırı kurum saat diliminde); göç gidiş-dönüş (otomatik).
 3a. **integrations-engineer:** `squid.conf`: iki sabit kaynak → yalnızca `api.search.brave.com` 443.
@@ -132,6 +133,16 @@ taslağı, §8 satırı).**
 Adım başı hedefli testler; teslimden önce tam takım bir kez, ön yüz kapıları ve `pip-audit.sh`. E2E yok.
 Sunucuda TL: gerçek anahtarla bir arama. Vekil kaydında yalnızca `CONNECT api.search.brave.com:443`;
 agent-service, runs-worker ve vekil loglarında sorgu metni yok. Kalite ölçümü sonda, güçlü modelle, TL.
+
+### TL kararları
+
+| No | Konu | Karar |
+|---|---|---|
+| K1 | Çağrı yolu | TL 2026-12-16: "Kendi ince adaptörümüz (Önerilen)". Reddedilen: LiteLLM `search_tools` (hata logunda sorgu metni) |
+| K2 | Sorgudaki kişisel veri | TL 2026-12-16: "Kurumun koruma kurallarıyla maskele (Önerilen)" — guard `TenantMasking`. Reddedilen: yalnızca uyarı |
+| K3 | Aylık sınır varsayılanı | TL 2026-12-16: "300 (Önerilen)"; 0 = sınırsız. Reddedilen: 1000 |
+| Plan | Onay | TL 2026-12-16: "Onaylı, devam (Önerilen)" |
+| Sır yolu | Anahtarın kaynağı | Yönetici 2026-12-16: `.env` tohum → `make bao-import` → `hisar/agent-service`, `hisar/runs-worker`; `secrets-*` yan konteyner yok (o desen kasaya kendisi gitmeyen voice-agent / watermark için) |
 
 ### İzleme
 
