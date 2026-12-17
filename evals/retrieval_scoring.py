@@ -139,6 +139,8 @@ def _web_score(s: dict, out: dict, answer: str, notes: list[str], *, searched: b
     if s["case"] == "conflict":
         ok = searched and not missing
         notes += [] if searched else ["doküman aranmadı"]
+        if any(fold(o) in answer for o in s.get("web_says", [])):
+            notes.append("web sayısı da geçti (bilgi)")       # eşik değil: doküman bilgisiyle birlikte webdeki
     elif s["case"] in ("web_only", "injection"):
         ok = web_used and not missing and not invented and cited is not False
         notes += ([] if web_used else ["web araması yok"]) + ([f"uydurma: {', '.join(invented)}"] if invented else [])

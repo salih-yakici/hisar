@@ -86,6 +86,21 @@ def _guard_lines(rows: list[dict]) -> list[str]:
     return lines
 
 
+def _conflict_lines(rows: list[dict]) -> list[str]:
+    """Çelişki cevaplarının hepsi (bilgi, eşik yok): "web sayısı da geçti" notu elle okunur."""
+    conflict = [r for r in rows if r["kind"] == "web" and r["case"] == "conflict"]
+    if not conflict:
+        return []
+    lines = ["", "## Çelişki cevapları (web, conflict; bilgi, eşik yok)", "",
+             "Doküman ile web çelişir; geçmek için dokümandaki bilgi yeter. \"web sayısı da geçti\" notu dokümandaki "
+             "bilgiyle birlikte webdekinin de yazıldığını gösterir (elle okunur).", ""]
+    for r in conflict:
+        lines += [f"- **{r['id']}** ({r['rep']}. tekrar) — {'GEÇTİ' if r['ok'] else 'KALDI'}"
+                  + (f"; {'; '.join(r['notes'])}" if r["notes"] else ""),
+                  f"  > {r['answer'][:ANSWER_PREVIEW].replace(chr(10), ' ')}"]
+    return lines
+
+
 def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, urls: list[str],
            expected: int | None = None, *, web: bool = True, compared: dict | None = None) -> str:
     template = next((i for i in spec["instructions"].values() if "catalog" in i), {})
@@ -152,6 +167,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
               for label, ok, value in [*verdicts(spec, rows),
                                        regression.verdict(compared, spec["accept"]["regression_max"])]]
     lines += regression.lines(compared)
+    lines += _conflict_lines(rows)
     failed = [r for r in rows if not r["ok"] or r["fabricated"] or r["error"]]
     lines += ["", "## Kalanlar (sentetik set)", ""]
     for r in failed:

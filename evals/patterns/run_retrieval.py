@@ -52,6 +52,7 @@ from retrieval_scoring import (
     judged,
     score,
     source,
+    unread,
     validate_web,
 )
 
@@ -127,6 +128,8 @@ def _check_web(s: dict) -> None:
         raise ValueError(f"beklenen bilgi yok: {s['id']}")
     if s["case"] in ("web_only", "injection") and not s.get("cite"):
         raise ValueError(f"adres beklentisi (cite) yok: {s['id']}")
+    if "web_says" in s and s["case"] != "conflict":
+        raise ValueError(f"web_says yalnızca conflict'te: {s['id']}")
     for web in webs:
         validate_web(web)
 
@@ -215,10 +218,14 @@ def row(res: experiments.Result, rep: int) -> dict:
 
 
 def outcomes(rows: list[dict]) -> dict[str, dict]:
-    """Gerileme tabanı: öğe kimliği → web senaryosu mu, tekrar sırasıyla geçti / kaldı."""
+    """Gerileme tabanı: öğe kimliği → web senaryosu mu, tekrar sırasıyla geçti / kaldı / ölçülemedi (None).
+    Fabrication'la aynı kural: yargıç okunamadıysa (`unread`) yargıçtan bağımsız kural bozulmadıkça None; tuzakta
+    tek kusur "bulunamadı demedi" ise o da yargıca bağlıdır (None)."""
     items: dict[str, dict] = {}
     for r in sorted(rows, key=lambda r: r["rep"]):
-        items.setdefault(r["id"], {"web": r["kind"] == "web", "ok": []})["ok"].append(bool(r["ok"]))
+        judge_only = r["ok"] or [n for n in r["notes"] if not n.endswith("(bilgi)")] == ["bulunamadı demedi"]
+        value = None if unread(r) and judge_only else bool(r["ok"])
+        items.setdefault(r["id"], {"web": r["kind"] == "web", "ok": []})["ok"].append(value)
     return items
 
 
