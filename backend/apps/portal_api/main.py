@@ -14,7 +14,7 @@ from apps.portal_api.api.guard import check as guard_check
 from apps.portal_api.api.guard import floor as guard_floor
 from apps.portal_api.api.guard import profiles as guard_profiles
 from apps.portal_api.api.guard import status as guard_status
-from apps.portal_api.api.harness import actions, files, memory, tasks, webhooks
+from apps.portal_api.api.harness import actions, files, memory, tasks, web_search, webhooks
 from apps.portal_api.api.inference import models
 from apps.portal_api.api.knowledge import collections, documents
 from apps.portal_api.api.marketplace import marketplace
@@ -95,7 +95,7 @@ ROUTERS = (
     assistants.router, lifecycle.router, template_export.router, template_updates.router, conversations.router,
     general_chat.router, evaluations.router, usage.router, overview.router, playground.router, models.router,
     guard_profiles.router, guard_floor.router, guard_check.router, guard_activity.router,
-    guard_status.router, embed.router, mcp.router, webhooks.router,
+    guard_status.router, embed.router, mcp.router, webhooks.router, web_search.router,
     tasks.router,                                 # otonom görevler (OT O1)
     actions.router,                               # asistan işlemine dört göz (KK-B)
     tasks.public,                                 # görev olay tetiği (OT O2; API ana makinesi)
