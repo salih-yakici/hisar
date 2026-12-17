@@ -1,6 +1,8 @@
 # Gecelik güvenlik taraması (DZ3 C9, ADR-079): Trivy, yalnızca HIGH / CRITICAL; bulgu varsa iş kırmızı. Başarısız
 # zamanlanmış iş GitHub'ın kendi bildirimiyle (iş akışını son değiştirene e-posta) duyurulur. Her push'ta koşan
-# pip-audit + npm audit ci.yml › security'de. Kaynak kodu dışarı gitmez: Trivy yalnızca açık zafiyet veritabanını indirir.
+# pip-audit + npm audit (üretim bağımlılıkları, HIGH) ci.yml › security'de; gecelik npm-audit işi ön yüzün tam ağacını
+# (geliştirme dahil, HIGH; Trivy fs geliştirme bağımlılıklarını raporlamaz) denetler (NA2). Kaynak kodu dışarı gitmez:
+# Trivy yalnızca açık zafiyet veritabanını indirir, npm audit kilitteki ad ve sürümleri npm kayıt defterine sorar.
 # Kapsam: compose.yml + compose.gpu.yml'deki dış imajlar (özetle), üç uv.lock ve iki package-lock.json, gece derlenen
 # watermark ve sandbox imajları. voice-agent imajı (torch'lu, büyük) kilit taramasıyla kapsanır; vLLM model imajları
 # (compose.gpu.models.yml, onlarca GB) runner diskine sığmaz: kapsam dışı (özetle sabit; yükseltmede taranır, docs/08).
@@ -35,6 +37,20 @@ jobs:
             docker run --rm -v "$PWD:/src:ro" -v trivy-cache:/root/.cache "$TRIVY" fs $TRIVY_ARGS "/src/$f" || rc=1
           done
           exit $rc
+
+  npm-audit:
+    name: Ön yüz tam ağaç (npm audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+      # Kilitten okur, kurulum gerekmez (ci.yml › security ile aynı); geliştirme bağımlılıkları dahil
+      - name: npm audit (ön yüz, tam ağaç)
+        working-directory: frontend
+        run: npm audit --audit-level=high
 
   images:
     name: Dış imajlar (trivy image)

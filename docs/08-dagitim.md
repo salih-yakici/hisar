@@ -751,12 +751,15 @@ kapsayan ad [kural] → sayı), `pyright_standard.json` (standart kipteki eski d
 okumadığı için betik kilidi `uv export` ile sabit sürüm listesine çevirir (`--no-deps --disable-pip`; pip-audit backend
 kilidinin geliştirme grubundan). Düzeltme kurulamıyorsa (ör. düzeltilmiş sürüm iki haftalık değil, §7.14) bulgu
 `infra/security/pip-audit-ignore.txt`'e kimlik, bitiş tarihi ve gerekçeyle yazılır (`--ignore-vuln`); bitiş tarihi
-geçen satır `tests/test_pip_audit_ignore.py`'yi ve taramayı kırar (uzatmak TL kararı). npm audit üretim
-bağımlılıklarında HIGH ve üstünde kırar.
-**Gecelik Trivy** (`.github/workflows/security-nightly.yml`, 04:30 TSİ ve elle): Trivy 0.75.0 (özetle), yalnızca HIGH /
+geçen satır `tests/test_pip_audit_ignore.py`'yi ve taramayı kırar (uzatmak TL kararı). npm audit PR kapısında
+(`ci.yml` › security) üretim bağımlılıklarında HIGH ve üstünde kırar (`--omit=dev`); gecelik iş ön yüzün tam ağacını
+(geliştirme bağımlılıkları dahil) HIGH ve üstünde denetler (NA2).
+**Gecelik tarama** (`.github/workflows/security-nightly.yml`, 04:30 TSİ ve elle): Trivy 0.75.0 (özetle), yalnızca HIGH /
 CRITICAL, bulguda iş kırmızı; başarısız zamanlanmış iş GitHub bildirimiyle (iş akışını son değiştirene e-posta)
 duyurulur. Kapsam: `compose.yml` ve `compose.gpu.yml`'deki dış imajlar (özetiyle, `--ignore-unfixed`); `trivy fs` ile
-üç `uv.lock`, `frontend/package-lock.json` ve `tools/pyright/package-lock.json`; gece derlenen `hisar-watermark`,
+üç `uv.lock`, `frontend/package-lock.json` ve `tools/pyright/package-lock.json` (Trivy npm kilidinde geliştirme
+bağımlılıklarını raporlamaz; ön yüzün geliştirme ağacını aynı iş akışının `npm-audit` işi `npm audit
+--audit-level=high` ile kapsar); gece derlenen `hisar-watermark`,
 `hisar-sandbox`, `hisar-sandbox-browser`. voice-agent imajı (torch'lu) kilit taramasıyla kapsanır; vLLM model
 imajları (`compose.gpu.models.yml`, onlarca GB) runner diskine sığmaz, gecelik kapsamın dışında (özetle sabit;
 yükseltmede yayın notu ve taramayla). Düzeltmesi henüz kurulamayan imaj bulgusu (ADR-079 ek 1)
