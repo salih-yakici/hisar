@@ -102,5 +102,6 @@
   "Sesli görüşme": "Voice call",
   "Yazılı sohbete dön": "Back to text chat",
   "Sesli konuş": "Talk by voice",
-  "Sesli konuş: asistanla mikrofondan görüş": "Talk by voice: speak with the assistant through your microphone"
+  "Sesli konuş: asistanla mikrofondan görüş": "Talk by voice: speak with the assistant through your microphone",
+  "İnternette aradı: “{{query}}”": "Searched the web: “{{query}}”"
 }

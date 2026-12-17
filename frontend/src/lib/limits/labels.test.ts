@@ -80,4 +80,16 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(formatLimit("context_summary_keep_pct", 40)).toBe("40")
     expect(limitLabel("context_summary_keep")).toBe("context_summary_keep")
   })
+
+  it("web araması kısıtları: bayrak açık / kapalı, aylık sınırda 0 sınırsız; ikisi de kurum ayarlarında (WA)", () => {
+    expect(limitLabel("web_search_allowed")).toBe("Asistanlar internette arayabilir")
+    expect(formatLimit("web_search_allowed", 1)).toBe("açık")
+    expect(formatLimit("web_search_allowed", 0)).toBe("kapalı")
+    expect(formatLimit("web_searches_per_month", 300)).toBe("300")
+    expect(formatLimit("web_searches_per_month", 0)).toBe("sınırsız")
+    expect(customerLimits({ web_search_allowed: 0, web_searches_per_month: 300 })).toEqual([
+      { key: "web_search_allowed", label: "Asistanlar internette arayabilir", value: "kapalı" },
+      { key: "web_searches_per_month", label: "Aylık web araması (kurum geneli)", value: "300" },
+    ])
+  })
 })

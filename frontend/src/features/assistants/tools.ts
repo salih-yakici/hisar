@@ -1,6 +1,8 @@
 import { k } from "@/lib/i18n"
+import { WEB_SEARCH_TOOL } from "@/lib/web-search/api"
 
-/** Yerleşik araçlar (docs/07) — formdaki kutucuk listesi. Ad backend ile aynı. label/help çeviri anahtarı. */
+/** Yerleşik araçlar (docs/07): ad backend ile aynı, label/help çeviri anahtarı. Fark, şablon ve özet görünümleri
+ * etiketi buradan okur; `web_search` Araçlar kutucuklarında değil, kendi kartında (WA, `WebSearchCard`). */
 export const TOOLS = [
   {
     name: "search_documents",
@@ -18,4 +20,12 @@ export const TOOLS = [
     label: k("Hesapla"),
     help: k("Tarih, süre ve tutar hesabını kesin yapar (kıdem, ihbar tarihi)."),
   },
+  {
+    name: WEB_SEARCH_TOOL,
+    label: k("İnternette ara"),
+    help: k("İnternette arar; cevapta kaynak adresini gösterir."),
+  },
 ] as const
+
+/** Araçlar bölümündeki kutucuklar: kendi kartı olan araç hariç. */
+export const CHECKBOX_TOOLS = TOOLS.filter((x) => x.name !== WEB_SEARCH_TOOL)

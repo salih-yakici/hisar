@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { changes, previousDone, rowProblems, score } from "./report"
+import { changes, previousDone, rowProblems, score, usedWebSearch } from "./report"
 import type { EvalResult, EvalRun } from "./types"
 
 const run = (id: string, created_at: string, status = "done", passed = 1, total = 2) =>
@@ -41,5 +41,17 @@ describe("değerlendirme raporu", () => {
       { question: "D?", expected: "", must_include: [], refuse: true },
     ])
     expect([...problems.keys()]).toEqual([1, 2, 3])
+  })
+})
+
+describe("usedWebSearch (WA)", () => {
+  const step = (tool: string, steps?: unknown[]) => ({ tool, ok: true, arguments: {}, steps })
+  it("doğrudan ya da alt adımda web_search varsa true; yoksa ve adım yoksa false", () => {
+    expect(usedWebSearch({ steps: [step("web_search")] } as EvalResult)).toBe(true)
+    expect(
+      usedWebSearch({ steps: [step("sub_task:x", [step("calculate", [step("web_search")])])] } as EvalResult)
+    ).toBe(true)
+    expect(usedWebSearch({ steps: [step("search_documents")] } as EvalResult)).toBe(false)
+    expect(usedWebSearch({} as EvalResult)).toBe(false)
   })
 })

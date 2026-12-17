@@ -57,5 +57,21 @@
   "İzin listen silinmez; İzin listesi kipine dönünce yeniden geçerli olur.": "Your allow list is not deleted; it applies again when you switch back to Allow list.",
   "Bütün internet açıldı. Engellemek istediklerini listeye ekle.": "The whole internet is open. Add what you want to block to the list.",
   "Bütün internete aç": "Open to the whole internet",
-  "Alan adını gir.": "Enter the domain name."
+  "Alan adını gir.": "Enter the domain name.",
+  "İnternette arama": "Web search",
+  "Açıkken, asistan ayarında \"İnternette ara\" seçili asistanlar internette arar ve cevapta kaynak adresini gösterir. Sayfa açmaz; sayfa açmak web tarayıcısının işidir.": "When on, assistants with \"Search the web\" selected search the internet and show the source address in the answer. They do not open pages; opening pages is the web browser's job.",
+  "Asistanlar internette arayabilir": "Assistants can search the web",
+  "Açık. Yalnızca İnternette ara seçili asistanlar arar.": "On. Only assistants with Search the web selected search.",
+  "Kapalı. Açmadıkça hiçbir asistan internette aramaz.": "Off. No assistant searches the web until you turn it on.",
+  "Arama sorgusu, kişisel veriler kurumun koruma kurallarıyla maskelendikten sonra yurt dışındaki arama hizmetine (Brave Search, ABD) gider; bu bir yurt dışı veri aktarımıdır. Sonuçlar ayrıca saklanmaz, konuşmanın içinde konuşma saklama kuralıyla kalır.": "The search query goes to a search service abroad (Brave Search, USA) after personal data is masked with your organization's guardrail rules; this is a cross-border data transfer. Results are not stored separately; they stay inside the conversation under the conversation retention rule.",
+  "Aylık arama sınırı (kurum geneli, platform belirler):": "Monthly search limit (organization-wide, set by the platform):",
+  "İnternette arama bu kurulumda henüz kapalı. Ayar saklanır; kurulumda açılınca geçerli olur.": "Web search is not yet enabled in this installation. The setting is kept and applies once it is enabled.",
+  "Bu ayarı kurum sahibi ya da görev ayarlarını değiştirme izni olan kişi değiştirir.": "This setting is changed by the organization owner or someone allowed to change task settings.",
+  "İnternette arama kapatıldı.": "Web search turned off.",
+  "Asistanlar internette arayabilsin mi?": "Allow assistants to search the web?",
+  "Arama yalnızca asistan ayarında İnternette ara seçili asistanlarda yapılır.": "Searches run only in assistants with Search the web selected.",
+  "Maskeleme yapılamazsa arama yapılmaz.": "If masking cannot be done, no search is made.",
+  "Bu değişiklik denetim kaydına yazılır; istediğin an kapatabilirsin.": "This change is written to the audit log; you can turn it off at any time.",
+  "İnternette aramayı aç": "Turn on web search",
+  "İnternette arama açıldı.": "Web search turned on."
 }

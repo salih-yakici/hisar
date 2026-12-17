@@ -6,10 +6,11 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { useMcpConnections, useSkills } from "../../hooks/use-assistants"
-import { TOOLS } from "../../tools"
+import { CHECKBOX_TOOLS, TOOLS } from "../../tools"
 import { RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
 import { RetrievalCard } from "@/features/assistants/components/wizard/retrieval-card"
 import { BrowserCard } from "@/features/assistants/components/wizard/browser-card"
+import { WebSearchCard } from "@/features/assistants/components/wizard/web-search-card"
 import { OutcomeCard } from "@/features/assistants/components/wizard/outcome-card"
 import { VoiceChannelCard } from "@/features/assistants/components/wizard/voice-channel-card"
 import { CodeExecCard } from "@/features/assistants/components/wizard/code-exec-card"
@@ -25,12 +26,14 @@ export function StepCapabilities({
   codeExecAvailable = true,
   browserAvailable = false,
   browserNoDomains = false,
+  webSearchAvailable = false,
 }: {
   form: Form
   self?: string
   codeExecAvailable?: boolean
   browserAvailable?: boolean
   browserNoDomains?: boolean
+  webSearchAvailable?: boolean
 }) {
   const skills = useSkills()
   const { errors } = form.formState
@@ -81,7 +84,7 @@ export function StepCapabilities({
           name="tools"
           render={({ field }) => (
             <div className="grid gap-2 sm:grid-cols-2">
-              {TOOLS.map((tool) => (
+              {CHECKBOX_TOOLS.map((tool) => (
                 <ToggleCard
                   key={tool.name}
                   checked={field.value.includes(tool.name)}
@@ -178,6 +181,7 @@ export function StepCapabilities({
       <McpPicker form={form} />
       <CodeExecCard form={form} available={codeExecAvailable} />
       <BrowserCard form={form} available={browserAvailable} noDomains={browserNoDomains} />
+      <WebSearchCard form={form} installed={webSearchAvailable} />
       <VoiceChannelCard form={form} />
       {voiceOn ? (
         <OutcomeCard form={form} />

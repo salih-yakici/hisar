@@ -8,7 +8,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Switch } from "@/components/ui/switch"
 import { k } from "@/lib/i18n"
 import { problemLabel } from "@/lib/problems"
-import type { Change } from "../report"
+import { usedWebSearch, type Change } from "../report"
 import type { EvalResult } from "../types"
 import { formatSeconds } from "@/lib/format"
 import { lookup } from "@/lib/lookup"
@@ -31,8 +31,17 @@ export function RunResults({ results, changes }: { results: EvalResult[]; change
     const cur = rates.get(r.position) ?? { passed: 0, total: 0 }
     rates.set(r.position, { passed: cur.passed + (r.passed ? 1 : 0), total: cur.total + 1 })
   }
+  const webCount = new Set(results.filter(usedWebSearch).map((r) => r.position)).size
   return (
     <div className="flex flex-col gap-3">
+      {webCount > 0 && (
+        <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-label">
+          {t(
+            "Web araması açık: {{count}} soruda cevap internet sonucuna dayanıyor. İnternet sonuçları zamanla değiştiği için bu sorular tekrar koşuda farklı sonuç verebilir.",
+            { count: webCount }
+          )}
+        </p>
+      )}
       <label className="flex items-center gap-2 self-end text-sm text-muted-foreground">
         <Switch checked={onlyFailing} onCheckedChange={setOnlyFailing} />
         {t("Yalnızca geçmeyenler")}
@@ -84,6 +93,11 @@ function ResultRow({
             {r.passed ? t("Geçti") : t(verdict.label)}
           </StatusBadge>
           <span className="min-w-0 flex-1 truncate text-sm">{r.question}</span>
+          {usedWebSearch(r) && (
+            <span className="shrink-0">
+              <StatusBadge tone="warning">{t("Web araması")}</StatusBadge>
+            </span>
+          )}
           {rate && rate.total > 1 && (
             <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
               {t("deneme {{n}}", { n: (r.attempt ?? 0) + 1 })}

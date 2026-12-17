@@ -28,6 +28,13 @@ describe("stepLabel", () => {
     expect(label).not.toContain("current_time")
   })
 
+  it("web araması sorgusuyla okunur etiket; ham ad görünmez (WA)", () => {
+    const args: Record<string, unknown> = { query: "KVKK md. 9" }
+    const label = stepLabel({ tool: "web_search", ok: true, arguments: args } as ChatStepRef)
+    expect(label).toBe("İnternette aradı: “KVKK md. 9”")
+    expect(label).not.toContain("web_search")
+  })
+
   it("ad bilinmiyorsa eski etikete düşer", () => {
     expect(stepLabel(read({ document_id: "yok" }), names)).toBe("Bir dokümanın tamamını okudu")
     expect(stepLabel(read({ document_id: "d1" }))).toBe("Bir dokümanın tamamını okudu")

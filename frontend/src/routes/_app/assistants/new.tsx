@@ -67,6 +67,7 @@ function NewAssistantPage() {
       guard={(slot) => <GuardProfileField {...slot} />}
       codeExecAvailable={me.features?.code_exec ?? true}
       browserAvailable={me.features?.browser ?? false}
+      webSearchAvailable={me.features?.web_search ?? false}
       browserNoDomains={networkClosed}
       initialTemplate={template}
       onChangeStart={() => start({ from: template ? "template" : undefined })}
