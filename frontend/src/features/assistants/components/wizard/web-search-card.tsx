@@ -44,6 +44,11 @@ export function WebSearchCard({ form, installed = false }: { form: Form; install
           {t("İnternette arama bu kurulumda henüz kapalı. Ayar saklanır; açılınca asistan internette arar.")}
         </p>
       )}
+      {installed && settings.isError && (
+        <InlineError className="text-label">
+          {t("Kurumun internette arama ayarı okunamadı; asistanın arayıp aramayacağı bilinmiyor.")}
+        </InlineError>
+      )}
       {tenantOff && (
         <InlineError className="text-label text-warning">
           {t("Kurumunda internette arama kapalı; açılana kadar asistan aramaz.")}{" "}

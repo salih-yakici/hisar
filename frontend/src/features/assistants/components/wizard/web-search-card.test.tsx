@@ -46,20 +46,23 @@ function renderCard({
   tools = [],
   installed = true,
   allowed,
+  failed = false,
 }: {
   tools?: string[]
   installed?: boolean
   allowed?: boolean
+  failed?: boolean
 }) {
+  const reply = (status: number, body: unknown) =>
+    Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }))
   const fetch = vi.fn((url: string) =>
-    url.endsWith("/tenants/me/web-search") && allowed !== undefined
-      ? Promise.resolve(
-          new Response(JSON.stringify({ allowed, editable: false, set_by: null, monthly_limit: 300 }), {
-            status: 200,
-            headers: { "content-type": "application/json" },
-          })
-        )
-      : new Promise<Response>(() => {})
+    !url.endsWith("/tenants/me/web-search")
+      ? new Promise<Response>(() => {})
+      : failed
+        ? reply(500, { error: { code: "internal", message: "x", request_id: "r" } })
+        : allowed !== undefined
+          ? reply(200, { allowed, editable: false, set_by: null, monthly_limit: 300 })
+          : new Promise<Response>(() => {})
   )
   vi.stubGlobal("fetch", fetch)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -127,5 +130,12 @@ describe("sihirbaz › İnternette ara kartı (WA)", () => {
       expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/tenants/me/web-search"))).toBe(true)
     )
     expect(screen.queryByText(/Kurumunda internette arama kapalı/)).toBeNull()
+  })
+
+  it("kurum ayarı okunamazsa kısa hata notu; anahtar yine kullanılabilir", async () => {
+    renderCard({ failed: true })
+    expect(await screen.findByText(/Kurumun internette arama ayarı okunamadı/)).toBeInTheDocument()
+    expect(screen.queryByText(/Kurumunda internette arama kapalı/)).toBeNull()
+    expect(screen.getByRole("switch", SWITCH)).toBeEnabled()
   })
 })
