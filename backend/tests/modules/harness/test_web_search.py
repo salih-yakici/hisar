@@ -2,6 +2,8 @@
 kanalıyla), akış sırası (maskele → kurum kilidiyle ayır → ara), fail-closed, dört dayanaksız durum, numarasız sonuç
 ve web sonucundan sonra bellek yazımının onaya düşmesi. Sağlayıcı, maskeleyici ve sayaç sahte (gerçek adaptörler
 `test_web_search_adapters.py`, sayaç `tests/db/test_web_search_usage_db.py`)."""
+import asyncio
+import math
 import re
 from dataclasses import replace
 from datetime import date
@@ -11,17 +13,19 @@ from langchain_core.messages import ToolMessage
 from langgraph.store.memory import InMemoryStore
 
 from modules.harness.domain.agent import Step
-from modules.harness.domain.assistant import DOCUMENT_ASSISTANT
+from modules.harness.domain.assistant import DOCUMENT_ASSISTANT, NO_COLLECTIONS_ANSWER, NOT_FOUND_ANSWER
 from modules.harness.domain.grounding import ungrounded
 from modules.harness.domain.web_search import (
     DESCRIPTION,
     HEADER,
+    LIMIT_NOTE,
     LIMIT_REACHED,
     NO_RESULTS,
     UNAVAILABLE,
     MaskingError,
     WebResult,
     WebSearchError,
+    search_args,
 )
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
@@ -45,11 +49,12 @@ FOUND = [WebResult("KVKK kararları", "https://kvkk.gov.tr/karar", "Kurul karar�
 
 
 class Masker:
-    def __init__(self, fail: str | None = None):
-        self.seen, self.fail = [], fail
+    def __init__(self, fail: str | None = None, delay_s: float = 0):
+        self.seen, self.fail, self.delay_s = [], fail, delay_s
 
     async def mask(self, tenant_id, text):
         self.seen.append((tenant_id, text))
+        await asyncio.sleep(self.delay_s)
         if self.fail:
             raise MaskingError(self.fail)
         return TCKN.sub("[TCKN]", text)
@@ -84,8 +89,8 @@ def limits(**over):
                      "delegates_per_assistant": 3, **over})
 
 
-def runner(model, web_ports, definition=WEB_DEF, store=None, lim=None, stores=None):
-    return AgentRunner(model, lim or limits(), Search(), Library(), ConcurrencyGate(),
+def runner(model, web_ports, definition=WEB_DEF, store=None, lim=None, stores=None, search=None):
+    return AgentRunner(model, lim or limits(), search or Search(), Library(), ConcurrencyGate(),
                        store or Store(StoredAssistant(SLUG, "Araştırma", definition, ())), {}, None, None,
                        pending=Pending(), checkpoints=checkpoints_of(SAVER), model_context=lambda role: 16384,
                        web_search=web_ports, stores=stores)
@@ -108,6 +113,7 @@ PHONE = replace(PORTAL, purpose=PHONE_PURPOSE, phone_assistant=SLUG, user="phone
 # Kanal → (çağıran, gövde işareti)
 CLOSED = {"embed": (EMBED, {}), "voice": (PORTAL, {"hisar_channel": "voice"}), "phone": (PHONE, {})}
 OPEN = {"portal": (PORTAL, {}), "eval": (PORTAL, {"hisar_channel": "eval"}),
+        "task": (replace(PORTAL, purpose="task", task_id="t-1"), {}),
         "api": (replace(PORTAL, purpose=None, user=None), {})}
 
 
@@ -120,7 +126,9 @@ async def test_search_masks_then_reserves_then_searches_and_returns_unnumbered_r
     assert masker.seen == [(PORTAL.tenant_id, QUERY)]
     (reserved,) = usage.reserved
     assert reserved[:2] == (PORTAL.tenant_id, SLUG) and reserved[2].day == 1 and reserved[3] == MONTHLY
-    assert web.queries == [("[TCKN] numaralı kişinin şirketi KVKK cezası", 3, TIMEOUT_S - PROVIDER_MARGIN_S)]
+    ((query, count, provider_s),) = web.queries
+    assert (query, count) == ("[TCKN] numaralı kişinin şirketi KVKK cezası", 3)       # maskeli
+    assert TIMEOUT_S - PROVIDER_MARGIN_S - 1 < provider_s <= TIMEOUT_S - PROVIDER_MARGIN_S  # kalan bütçe
     (result,) = tool_messages(model)
     assert HEADER in result and "- Başlık: KVKK kararları" in result and "  Adres: https://kvkk.gov.tr/karar" in result
     assert "[1]" not in result                                                 # numarasız: doküman atıfıyla karışmaz
@@ -269,3 +277,44 @@ def test_month_is_the_first_day_in_the_tenant_zone():
     from modules.harness.domain.web_search import month_of
     istanbul = datetime(2026, 11, 30, 21, 30, tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo("Europe/Istanbul"))
     assert month_of(istanbul) == date(2026, 12, 1)                             # UTC'de hâlâ kasım
+
+
+@pytest.mark.parametrize("raw", [1e400, -1e400, math.nan, "abc", "1e400", None, [3]])
+def test_count_extremes_fall_back_without_crashing(raw):
+    _, count = search_args({"query": "x", "count": raw})
+    assert 1 <= count <= 10
+
+
+def test_count_is_clamped():
+    assert search_args({"query": "x", "count": 99})[1] == 10 and search_args({"query": "x", "count": -3})[1] == 1
+
+
+async def test_slow_masker_returns_unavailable_before_the_tool_timeout():
+    """Yavaş guard: bütçe (süre sınırı − pay) dolunca model genel zaman aşımını değil Türkçe dönüşü görür; ayırma yok."""
+    web, usage = Web(), Usage()
+    model = ScriptedModel(tool_call("web_search", {"query": QUERY}), answer("Arayamadım."))
+    await runner(model, ports(web, Masker(delay_s=10), usage), lim=limits(tool_call_timeout_s=3)).handle(PORTAL, ask())
+    (result,) = tool_messages(model)
+    assert UNAVAILABLE in result and "yanıt vermedi" not in result
+    assert web.queries == [] and usage.reserved == []
+
+
+class NoHits:
+    async def search(self, collection_ids, query, top_k, caller_key, org_token=None):
+        return []
+
+
+@pytest.mark.parametrize("case", ["limit", "provider"])
+async def test_fixed_not_found_answer_tells_the_monthly_limit(case):
+    """Kabul 5: kaynak isteyen asistanda doküman araması da koştuysa sabit "bulunamadı" cevabı; sınır doluysa
+    kullanıcı bunu da görür. Sağlayıcı hatasında not yok (başka davranış değişmez)."""
+    definition = Definition("medium", "Sen araştırmacısın.", ("search_documents", "web_search"), 0.1)
+    model = ScriptedModel(tool_call("search_documents", {"query": "KVKK"}, cid="c0"),
+                          tool_call("web_search", {"query": QUERY}), answer("Uydurma cevap."))
+    web_ports = ports(usage=Usage(allow=False)) if case == "limit" else ports(Web(fail="upstream"))
+    out = await runner(model, web_ports, definition, search=NoHits()).handle(PORTAL, ask())
+    text = out.body["choices"][0]["message"]["content"]
+    assert text.startswith((NOT_FOUND_ANSWER, NO_COLLECTIONS_ANSWER)) and "Uydurma" not in text
+    assert (LIMIT_NOTE in text) is (case == "limit")
+    web_step = next(s for s in out.body["metadata"]["steps"] if s["tool"] == "web_search")
+    assert web_step["ok"] is False and web_step["message"] == (LIMIT_NOTE if case == "limit" else UNAVAILABLE)

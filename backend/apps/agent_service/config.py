@@ -35,6 +35,9 @@ class AgentSettings(CoreSettings):
     egress_proxy: str | None = None
     guard_service_url: str | None = None
     guard_service_token: str | None = None
+    # Maskeleme çağrısının süresi: kısa ve ayrı (araç bütçesi `tool_call_timeout_s`'nin içinde; yavaş guard aramayı
+    # bekletmez, araç "yapılamıyor" der). Varsayılan yeterli; ortamda ayrıca verilmesi gerekmez
+    web_search_mask_timeout_s: float = Field(default=5.0, gt=0, le=30)
     sandbox_service_token: str | None = None
     # Sandbox dosyaları: agent-files kullanıcısı (ham eki oku, üretilen dosyayı yaz; başka yetki yok)
     objectstore_endpoint: str = "localhost:9000"

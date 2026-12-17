@@ -110,7 +110,7 @@ def build_web_search(settings: AgentSettings, state: AppState) -> None:
                                        timeout=settings.internal_http_timeout_s)
     state.web_search = WebSearchPorts(
         BraveWebSearch(state.web_http, key),
-        HttpQueryMasker(state.http, guard_url, guard_token, timeout_s=settings.internal_http_timeout_s),
+        HttpQueryMasker(state.http, guard_url, guard_token, timeout_s=settings.web_search_mask_timeout_s),
         PgWebSearchUsage(state.sessions))
 
 

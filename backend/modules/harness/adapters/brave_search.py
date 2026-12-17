@@ -33,11 +33,11 @@ class BraveWebSearch:
         web = data.get("web") if is_object(data) else None
         if not is_object(web):
             raise WebSearchError("bad_response", response.status_code) from None
-        results = [WebResult(clean(str(x.get("title") or ""), TITLE_MAX), str(x.get("url") or "")[:URL_MAX],
+        # Adres de tek satır: sonuç metnindeki yeni satır modele giden listeye sahte satır sokamaz
+        results = [WebResult(clean(str(x.get("title") or ""), TITLE_MAX), clean(str(x.get("url") or ""), URL_MAX),
                              clean(str(x.get("description") or ""), SNIPPET_MAX))
-                   for x in as_array(web.get("results"))
-                   if is_object(x) and str(x.get("url") or "").startswith(("https://", "http://"))]
-        return results[:count]
+                   for x in as_array(web.get("results")) if is_object(x)]
+        return [r for r in results if r.url.startswith(("https://", "http://"))][:count]
 
     async def _get(self, query: str, count: int, timeout_s: float) -> tuple[httpx.Response | None, str]:
         """(yanıt, "") ya da (None, neden kodu)."""

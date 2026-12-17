@@ -470,8 +470,10 @@ anahtarlı Brave Search; kurum anahtar girmez, maliyet platformda (§7.6 istisna
   diliminde. **Ayrılan arama sağlayıcı hata verse ya da zaman aşımına uğrasa da sayılır** (istek gitmiş olabilir;
   sayaç geri alınmaz). Sonra Brave çağrısı (`adapters/brave_search.py`): sabit `https://api.search.brave.com`, sorgu
   `params=`, anahtar başlıkta, genel User-Agent, `trust_env=False`, yalnızca çıkış vekilinden (`search-egress` →
-  mcp-egress), yönlendirme izlenmez, süre `tool_call_timeout_s`'den 2 sn önce dolar. Sonuç önbelleğe alınmaz; koşu
-  içi tekrar `agent_calls_per_tool` ile sınırlı.
+  mcp-egress), yönlendirme izlenmez. Maskeleme ve sağlayıcı tek bütçeden harcar: bütçe `tool_call_timeout_s`'den 2 sn
+  önce biter, sağlayıcının süresi kalan bütçedir; maskeleme çağrısı ayrıca kısa (`WEB_SEARCH_MASK_TIMEOUT_S`,
+  varsayılan 5 sn). Yavaş guard ya da sağlayıcıda model genel zaman aşımını değil "yapılamıyor" dönüşünü görür.
+  Sonuç önbelleğe alınmaz; koşu içi tekrar `agent_calls_per_tool` ile sınırlı.
 - **Danışma kilidi ad alanı:** iki anahtarlı biçim `pg_advisory_xact_lock(107001, hashtext(<kurum kimliği>))`
   (`pg_web_search_usage.LOCK_CLASS`). Postgres'te iki 32 bit anahtarlı kilitler tek 64 bit anahtarlılarla ayrı
   uzaydır; depodaki öteki kilitler tek anahtarlı: platform hazırlık kilidi `7_212_100_001` (`pg_ops`), DBOS göç kilidi
@@ -481,7 +483,9 @@ anahtarlı Brave Search; kurum anahtar girmez, maliyet platformda (§7.6 istisna
   doküman atıfı `[n]` ile karışmaz, `metadata.sources`'a girmez). Dört durum dayanak sayılmaz ve modele Türkçe döner:
   sıfır sonuç ("Web aramasında sonuç bulunamadı.", boş adım), sınır dolu ("Bu ayın web araması sınırı doldu; …"),
   sağlayıcı hatası ya da zaman aşımı ve maskeleme yok ("Web araması şu an yapılamıyor.", başarısız adım). Sonuç bulan
-  adım kaynak korumasında dayanaktır (`grounding.GROUNDED_IF_FOUND`). Araç açıklaması belge önceliğini, adres
+  adım kaynak korumasında dayanaktır (`grounding.GROUNDED_IF_FOUND`). Başarısız adımın iletisi sabit Türkçe nedendir;
+  koruma sabit "bulunamadı" cevabı verirse ve arama sınırdan yapılamadıysa cevaba "Bu ayın web araması sınırı doldu."
+  eklenir (kabul 5; mühürlü ajanda adım iletisi ayıklandığı için eklenmez). Araç açıklaması belge önceliğini, adres
   gösterimini ve sonuçtaki talimatın uygulanmamasını söyler; web sonucu güvenilmeyen içeriktir: sonrasında kullanıcı
   belleği yazımı onay kartına düşer (`write_gate.untrusted_seen`).
 - **Gizlilik:** sorgu, sonuç ve anahtar log, metrik ve sayaçta yok; hata yolunda yalnızca sabit neden kodu

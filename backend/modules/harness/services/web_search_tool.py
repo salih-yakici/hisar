@@ -9,7 +9,9 @@ Sorgu ve sonuç loglanmaz; logda yalnızca sabit neden kodu (§7.7).
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -30,7 +32,7 @@ from modules.harness.domain.web_search import (
 from modules.harness.ports import QueryMasker, TenantLimits, WebSearch, WebSearchUsage
 
 log = logging.getLogger("hisar.agent")
-PROVIDER_MARGIN_S = 2           # sağlayıcı zaman aşımı aracın süre sınırından önce dolsun (Türkçe dönüş modele gitsin)
+PROVIDER_MARGIN_S = 2           # maskeleme + sağlayıcı bütçesi aracın süre sınırından önce biter (Türkçe dönüş)
 
 
 @dataclass(frozen=True)
@@ -51,19 +53,25 @@ class WebSearchFailedError(Exception):
 
 class WebSearchTool:
     def __init__(self, ports: WebSearchPorts, limits: TenantLimits, local_now: Callable[[UUID], Awaitable[datetime]],
-                 tenant_id: UUID, assistant_slug: str, timeout_s: int) -> None:
+                 tenant_id: UUID, assistant_slug: str, timeout_s: int,
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        """`timeout_s`: aracın süre sınırı (`tool_call_timeout_s`). Maskeleme ve sağlayıcı aynı bütçeden harcar; bütçe
+        sınırdan `PROVIDER_MARGIN_S` önce biter: model genel zaman aşımını değil Türkçe dönüşü görür."""
         self._ports, self._limits, self._local_now = ports, limits, local_now
         self._tenant, self._slug = tenant_id, assistant_slug
-        self._timeout = max(1, timeout_s - PROVIDER_MARGIN_S)
+        self._budget, self._clock = max(1, timeout_s - PROVIDER_MARGIN_S), clock
 
     async def run(self, args: dict[str, Any]) -> str:
         query, count = search_args(args)
         if not query:
             raise WebSearchFailedError("query boş olamaz")
+        deadline = self._clock() + self._budget
         try:
-            masked = (await self._ports.masker.mask(self._tenant, query)).strip()
-        except MaskingError as exc:
-            log.warning("agent.web_search_failed", extra={"reason": "masking", "detail": exc.reason})
+            masked = (await asyncio.wait_for(self._ports.masker.mask(self._tenant, query),
+                                             timeout=deadline - self._clock())).strip()
+        except (MaskingError, TimeoutError) as exc:
+            reason = exc.reason if isinstance(exc, MaskingError) else "timeout"
+            log.warning("agent.web_search_failed", extra={"stage": "mask", "reason": reason, "status": None})
             raise WebSearchFailedError(UNAVAILABLE) from None
         limit = await self._limits.get(self._tenant, Limit.WEB_SEARCHES_PER_MONTH)
         month = month_of(await self._local_now(self._tenant))
@@ -71,8 +79,12 @@ class WebSearchTool:
             log.info("agent.web_search_limit", extra={"limit": limit})
             raise WebSearchFailedError(LIMIT_REACHED)
         try:
-            results = await self._ports.search.search(masked, count, self._timeout)
+            remaining = deadline - self._clock()
+            if remaining <= 0:
+                raise WebSearchError("timeout")
+            results = await self._ports.search.search(masked, count, remaining)
         except WebSearchError as exc:
-            log.warning("agent.web_search_failed", extra={"reason": exc.reason, "status": exc.status})
+            log.warning("agent.web_search_failed", extra={"stage": "search", "reason": exc.reason,
+                                                          "status": exc.status})
             raise WebSearchFailedError(UNAVAILABLE) from None
         return render(results) if results else NO_RESULTS

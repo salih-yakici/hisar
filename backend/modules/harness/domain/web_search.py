@@ -32,6 +32,8 @@ SCHEMA: dict[str, Any] = {"type": "function", "function": {
 NO_RESULTS = "Web aramasında sonuç bulunamadı."
 LIMIT_REACHED = "Bu ayın web araması sınırı doldu; kullanıcıya söyle, aramadan devam et."
 UNAVAILABLE = "Web araması şu an yapılamıyor."      # sağlayıcı hatası, zaman aşımı ve maskeleme yok
+# Kullanıcıya giden not (adım iletisi; kaynak koruması sabit "bulunamadı" verirse cevaba eklenir — kabul 5)
+LIMIT_NOTE = "Bu ayın web araması sınırı doldu."
 HEADER = "Web sonuçları:"
 _TAG = re.compile(r"<[^>]{0,200}>")
 
@@ -78,9 +80,14 @@ def search_args(args: dict[str, Any]) -> tuple[str, int]:
     raw = args.get("count")
     try:
         count = int(raw) if isinstance(raw, int | float | str) else COUNT_DEFAULT
-    except ValueError:
+    except (ValueError, OverflowError):        # "abc", NaN; 1e400 (sonsuz)
         count = COUNT_DEFAULT
     return query, max(1, min(COUNT_MAX, count))
+
+
+def step_message(error_text: str) -> str | None:
+    """Başarısız web araması adımının kullanıcıya görünen kısa iletisi (sabit; sorgu taşımaz)."""
+    return LIMIT_NOTE if error_text == LIMIT_REACHED else UNAVAILABLE if error_text == UNAVAILABLE else None
 
 
 def month_of(local_now: datetime) -> date:
