@@ -58,7 +58,7 @@ services:
   # ---------- çekirdek ----------
   postgres:
     <<: *restart
-    image: pgvector/pgvector:0.8.6-pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
+    image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     # Kurum başına 10 eşzamanlı koşu: süreç havuzları + checkpoint havuzları + LiteLLM / Keycloak / Langfuse (100 dar)
     # Günlükte değer sızıntısı yok (DZ3 A5, ANAYASA §7.7; PostgreSQL 16 belgesi): terse DETAIL / HINT / QUERY /
     # CONTEXT satırlarını (kısıt ihlalindeki değerler), panic hatalı ifadenin STATEMENT satırını kaldırır
@@ -93,7 +93,7 @@ services:
   # H17; /v1/runs H20 adım 7b).
   redis:
     <<: *restart
-    image: redis:7.4.9-alpine@sha256:286bd4264adb303147270bb2d735352497e950f7b73b2ca42364d63d7daf61ee
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     environment:
       REDIS_PORTAL_PASSWORD: ${REDIS_PORTAL_PASSWORD}
       REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD}
@@ -141,7 +141,7 @@ services:
     networks: [cache, pub-cache]
   objectstore:
     <<: *restart
-    image: rustfs/rustfs:1.0.1@sha256:1803faef57627e2d9c2e7d89d655d712ddded5389040054987163043fecb6a3c
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     environment:
       RUSTFS_ACCESS_KEY: ${OBJECTSTORE_ROOT_USER:?OBJECTSTORE_ROOT_USER gerekli}
       RUSTFS_SECRET_KEY: ${OBJECTSTORE_ROOT_PASSWORD:?OBJECTSTORE_ROOT_PASSWORD gerekli}
@@ -159,7 +159,7 @@ services:
     networks: [objects, pub-objects]
   backup-objectstore:
     profiles: ["ops"]
-    image: &rc-image rustfs/rc:v0.1.36@sha256:ab024bfebee49a750ce886b4c70963ccd9ddaa03f491704a90710641d7a26699  # RustFS CLI (ADR-028)
+    image: &rc-image rustfs/rc:v0.1.38@sha256:3c080aff53f0d3b06554fd08711d05c80be40bd7e56001874d7df5e18d5ec88a  # RustFS CLI (ADR-028)
     depends_on:
       objectstore: {condition: service_healthy}
     environment:
@@ -174,7 +174,7 @@ services:
     networks: [objects]
   restore-test-db:
     profiles: ["ops"]
-    image: pgvector/pgvector:0.8.6-pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
+    image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${RESTORE_TEST_PASSWORD:-yalnizca-gecici}
@@ -235,7 +235,7 @@ services:
   # (anahtar `baoseal` volume'unda, salt okunur). İlk kurulum: make bao-init → make bao-bootstrap.
     networks: [objects]
   openbao-seal-init:
-    image: &openbao-image openbao/openbao:2.7.1@sha256:6d2b93856e3fcf7b18ad855a0b51eaba474dc8b79cf554379ea32034797d2acf
+    image: &openbao-image openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9
     user: "0"
     network_mode: none
     volumes: ["baoseal:/openbao/seal"]
@@ -270,7 +270,7 @@ services:
 
   litellm:
     <<: *restart
-    image: ghcr.io/berriai/litellm:v1.103.4@sha256:8a372e5c22acddcd78e86a68e1c054bd97768ae600006a776475d2d8d4e7574b
+    image: ghcr.io/berriai/litellm:v1.103.11@sha256:d92b1ac78d39048cb22385e4adf0cd70ee150a325fe244def2e7c8c96700c208
     depends_on:
       postgres: {condition: service_healthy}
     environment:
@@ -314,7 +314,7 @@ services:
   # ADR-107): agent-service / runs-worker `search-egress`'ten gelir, yalnızca api.search.brave.com:443 (squid kuralı)
   mcp-egress:
     <<: *restart
-    image: ubuntu/squid:6.6-24.04_edge@sha256:8a3baed477e2c282ab8aa5edad442f69873246964f225c5c2ae8364b6610963c
+    image: ubuntu/squid:6.6-24.04_edge@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506
     volumes:
       - ./mcp-egress/squid.conf:/etc/squid/squid.conf:ro
     networks:
@@ -407,7 +407,7 @@ services:
   mailpit:
     <<: *restart
     profiles: [dev]
-    image: axllent/mailpit:v1.31.3@sha256:ed9b00c609e77e99c79b93f1178255ebc271868920f2c69a8d166bd5634ed10d
+    image: axllent/mailpit:v1.31.6@sha256:23fe39e81bde596a918000b3135c0f85dc8bb4c9ea6be274b051143f3e300387
     ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]   # arayüz, SMTP (host'taki portal-api)
     # monitoring: Alertmanager yalnızca o ağda (Y4); yerel alarm e-postası buraya gelsin. Sunucuda Mailpit yok,
     # Alertmanager kurumun SMTP'sine dışarıdan ulaşır.
@@ -442,7 +442,7 @@ services:
   redis-langfuse:
     <<: *restart
     profiles: [observability]
-    image: redis:7.4.9-alpine@sha256:286bd4264adb303147270bb2d735352497e950f7b73b2ca42364d63d7daf61ee
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     environment:
       LANGFUSE_REDIS_PASSWORD: ${LANGFUSE_REDIS_PASSWORD}
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$${LANGFUSE_REDIS_PASSWORD}\""]
@@ -493,7 +493,7 @@ services:
   traefik:
     <<: [*restart, *hardened]
     profiles: [app]
-    image: traefik:v3.7.13@sha256:24841fe2de7304c149343d877d2923b4c8800a38ba015dea9174c23b20e344a0
+    image: traefik:v3.7.20@sha256:8301d6f60957a422f98918aacf2b01482abde3e74ead3719aabdb7c64045fe28
     # Statik ayar: yerelde traefik.yml (HTTP); üretimde traefik.prod.yml (make traefik-config ile .env'den, TLS +
     # Let's Encrypt, ADR-035). TRAEFIK_ENTRYPOINT: yönlendirmelerin bağlandığı giriş (web | websecure)
     command: ["--configFile=/etc/traefik/${TRAEFIK_STATIC:-traefik.yml}"]
@@ -846,7 +846,7 @@ services:
   webhook-egress:
     <<: *restart
     profiles: [app]
-    image: ubuntu/squid:6.6-24.04_edge@sha256:8a3baed477e2c282ab8aa5edad442f69873246964f225c5c2ae8364b6610963c
+    image: ubuntu/squid:6.6-24.04_edge@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506
     volumes:
       - ./webhook-egress/squid.conf:/etc/squid/squid.conf:ro
     networks:
@@ -1262,7 +1262,7 @@ services:
   sandbox-k8s:
     <<: *restart
     profiles: [app]
-    image: rancher/k3s:v1.35.5-k3s1@sha256:2074403abe1bded11ef3dde09d457e13be8e0b64c218b1c4f8269b4565cfbc65
+    image: rancher/k3s:v1.35.11-k3s1@sha256:3bbeca94f0c61095d6426f42985d54f0d287bdacb24234041df12533a2ce133e
     command:
       - server
       - --disable=traefik
@@ -1354,7 +1354,7 @@ services:
   prometheus:
     <<: *restart
     profiles: [monitoring]
-    image: prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+    image: prom/prometheus:v3.15.1@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2
     environment:
       HISAR_ENV: ${HISAR_ENV:-local}         # external_labels.env
     command:
@@ -1377,7 +1377,7 @@ services:
   loki:
     <<: *restart
     profiles: [monitoring]
-    image: grafana/loki:3.7.8@sha256:1107dd5274e0ada47e42472b7a7e71f3b2a2fe878878108f3e2f9e51528f0193
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
     networks: [monitoring]
     command: ["-config.file=/etc/loki/loki.yml", "-config.expand-env=true"]
@@ -1397,7 +1397,7 @@ services:
   docker-api:
     <<: [*restart, *hardened]
     profiles: [monitoring]
-    image: nginxinc/nginx-unprivileged:1.31.6-alpine@sha256:b9241c6e7b8e9a862f129d8d4199ab64b10390949a78bdd5603379b32c844083
+    image: nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
     command: ["nginx", "-g", "daemon off;", "-c", "/etc/nginx/docker-api.conf"]
     group_add: ["${DOCKER_GID:-0}"]    # soketin grubu (sunucuda: stat -c %g /var/run/docker.sock); kök değil
     mem_limit: 64m
@@ -1413,7 +1413,7 @@ services:
   alloy:
     <<: [*restart, *hardened]
     profiles: [monitoring]
-    image: grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
     user: "473:473"                    # imajın alloy kullanıcısı; kök değil (3. tur Y5)
     # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz); Docker API yalnızca vekilden
     networks: [monitoring, dockerapi]
@@ -1437,7 +1437,7 @@ services:
   alertmanager:
     <<: *restart
     profiles: [monitoring]
-    image: prom/alertmanager:v0.34.1@sha256:e9733bafb1bdef9b00e25a21f8f99dc26a22224bf16641ad754d1649f4c3357a
+    image: prom/alertmanager:v0.34.2@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b
     # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz)
     networks: [monitoring]
     environment:
@@ -1469,7 +1469,7 @@ services:
   grafana:
     <<: *restart
     profiles: [monitoring]
-    image: grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572
+    image: grafana/grafana:13.2.7@sha256:9fd7619deb8923fc422f2183c3f82fc8dc2f668fd2b54b087336f597cfd92b0d
     # Y4: uygulama konteynerleri bu ağda değil (silence/delete/push kimliksiz). idp: yalnızca Keycloak'a
     # token/userinfo (OIDC girişi); Keycloak monitoring ağına girmez, Grafana uygulama ağına girmez.
     networks: [monitoring, idp]
@@ -1523,7 +1523,7 @@ services:
   postgres-exporter:
     <<: *restart
     profiles: [monitoring]
-    image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
+    image: prometheuscommunity/postgres-exporter:v0.21.1@sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7
     networks: [db, metrics]
     depends_on:
       postgres: {condition: service_healthy}
@@ -1539,7 +1539,7 @@ services:
   redis-exporter:
     <<: *restart
     profiles: [monitoring]
-    image: oliver006/redis_exporter:v1.93.0@sha256:6ca518a72f30f7f576ef92963de1b91d3c3f5fd3aeac949f878bfda183587820
+    image: oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
     networks: [cache, metrics]
     environment:
       REDIS_ADDR: redis://redis:6379
@@ -1554,7 +1554,7 @@ services:
   node-exporter:
     <<: *restart
     profiles: [monitoring]
-    image: prom/node-exporter:v1.10.2@sha256:3ac34ce007accad95afed72149e0d2b927b7e42fd1c866149b945b84737c62c3
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
     command: ["--path.rootfs=/host"]
     # Sunucu biçimi ro,rslave (sonradan bağlanan diskler de görünür). Docker Desktop kökü paylaşımlı bağlamadığı için
     # rslave'i reddeder; yerelde Makefile NODE_EXPORTER_MOUNT_OPTS=ro verir (VM'in diski, yalnızca deneme için)

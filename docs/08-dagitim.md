@@ -522,7 +522,7 @@ veya tek seferlik konteyner) çalışır.
 ### Sır kasası: OpenBao (SG F1, ADR-091)
 
 Uygulama sırlarının kaynağı, servis kimlikleri, veritabanı parolaları ve şifreleme hizmeti. Kapsayıcı
-`openbao` (2.7.1, özetle sabit), yalnızca `vault` (iç, `172.30.246.0/24`), `vaultdb` (iç; yalnızca postgres) ve
+`openbao` (2.7.3, özetle sabit), yalnızca `vault` (iç, `172.30.246.0/24`), `vaultdb` (iç; yalnızca postgres) ve
 `metrics` ağlarında; host'a port yok.
 Yapılandırma `infra/openbao/bao.hcl`, servis yetkileri `infra/openbao/services.toml` (politikalar buradan üretilir).
 

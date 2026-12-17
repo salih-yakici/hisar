@@ -39,7 +39,7 @@ Sunucu (`vllm`): tek H200 — `hisar-qwen4-35b-a3b` (strong, medium, judge; Q4 d
 `hisar-voxcpm2` (`tts`, mod `audio_speech`, OpenAI uyumlu yol; vLLM-Omni). Fiyat tek birim: STT `price_in` 1 dakika →
 `input_cost_per_second` (LiteLLM dosya süresinden hesaplar), TTS 1M karakter → `input_cost_per_character`. Müşteri
 LiteLLM'in ses uçlarına doğrudan gelmez (Traefik kapalı): voice-service anahtarı doğrular ve kurum anahtarıyla
-çağırır. Bilinen sınır: v1.103.4 `/v1/audio/speech` `stream` parametresini iletmez, yanıtı tamamlanınca gönderir
+çağırır. Bilinen sınır: v1.103.11 `/v1/audio/speech` `stream` parametresini iletmez, yanıtı tamamlanınca gönderir
 (kaynakta doğrulandı); ses ajanı (S6) için akış kararı TL'de. Koruyucu ses çağrısında taranacak sohbet metni
 bulmaz, isteği geçirir.
 
