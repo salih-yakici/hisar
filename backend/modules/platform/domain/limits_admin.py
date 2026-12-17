@@ -31,7 +31,7 @@ GROUPS: dict[str, tuple[Limit, ...]] = {
              Limit.CONVERSATION_MESSAGES_MAX, Limit.CONVERSATION_RETENTION_DAYS, Limit.CHAT_ATTACHMENT_MAX_BYTES,
              Limit.CHAT_ATTACHMENTS_PER_MESSAGE, Limit.CHAT_ATTACHMENT_CHARS, Limit.CHAT_ATTACHMENTS_PER_HOUR),
     "rate": (Limit.TEAM_TPM, Limit.TEAM_RPM, Limit.AGENT_CALLS_PER_MINUTE, Limit.SEARCH_PER_MINUTE,
-             Limit.UPLOAD_PER_HOUR, Limit.EVAL_RUNS_PER_DAY),
+             Limit.UPLOAD_PER_HOUR, Limit.EVAL_RUNS_PER_DAY, Limit.WEB_SEARCHES_PER_MONTH),
     "content": (Limit.COLLECTIONS_PER_TENANT, Limit.DOCUMENTS_PER_COLLECTION, Limit.DOCUMENT_MAX_BYTES,
                 Limit.CHUNKS_PER_TENANT, Limit.ASSISTANTS_PER_TENANT, Limit.TOOLS_PER_ASSISTANT,
                 Limit.SKILLS_PER_ASSISTANT,
@@ -55,6 +55,7 @@ GROUPS: dict[str, tuple[Limit, ...]] = {
               Limit.VOICE_SPEAKER_THRESHOLD_PCT, Limit.VOICE_SPEAKER_ENROLL_MS, Limit.VOICE_SPEAKER_WINDOW_MS,
               Limit.VOICE_SPEAKER_MIN_MS, Limit.VOICE_SPEAKER_REJECT_STREAK),
 }
+# `web_search_allowed` hiçbir grupta değil: kurumun kararı (`TENANT_DECIDED`), konsolda değiştirilemez (WA)
 HISTORY = 20
 
 

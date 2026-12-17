@@ -7,8 +7,9 @@ import json
 import logging
 import re
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from datetime import datetime
 from typing import Any, Literal
 
 from hisar_core.errors import AppError
@@ -21,9 +22,10 @@ from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.attachments import Attachment
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.context import current_question
-from modules.harness.domain.policy import browser_tools_allowed, code_tools_allowed
+from modules.harness.domain.policy import browser_tools_allowed, code_tools_allowed, web_search_allowed
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tool_result import ToolStatus
+from modules.harness.domain.web_search import WEB_SEARCH
 from modules.harness.ports import (
     BrowserMcp,
     CatalogTool,
@@ -40,6 +42,7 @@ from modules.harness.services.code_tools import CodeTools
 from modules.harness.services.token_budget import TOKEN_COUNTER
 from modules.harness.services.tool_middleware import public_args
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
+from modules.harness.services.web_search_tool import WebSearchPorts, WebSearchTool
 from modules.sandbox.contract import WorkspaceSpec
 
 log = logging.getLogger("hisar.agent")
@@ -69,11 +72,14 @@ class ToolSetup:
                  mcp_directory: ToolCatalog | None, mcp_tools: McpTools | None,
                  mcp_hints: dict[str, dict[str, str]], sandbox: Sandbox | None,
                  files: FileStore | None, sandbox_domains: SandboxPolicy | None,
-                 browser: BrowserMcp | None = None) -> None:
+                 browser: BrowserMcp | None = None, web_search: WebSearchPorts | None = None,
+                 local_now: Callable[[uuid.UUID], Awaitable[datetime]] | None = None) -> None:
+        """`web_search`: kurulumun web araması (WA); `local_now`: kurumun saati (sayaç dönemi)."""
         self._models, self._limits, self._model_name = models, limits, model_name
         self._mcp_directory, self._mcp_tools, self._mcp_hints = mcp_directory, mcp_tools, mcp_hints
         self._sandbox, self._files, self._sandbox_domains = sandbox, files, sandbox_domains
         self._browser = browser
+        self._web_search, self._local_now = web_search, local_now
 
     async def code_tools(self, ctx: RunContext, assistant: AssistantDefinition,
                          attachments: list[Attachment], depth: int = 0) -> CodeTools | None:
@@ -139,6 +145,19 @@ class ToolSetup:
                   "ttl_s": await get(tenant, Limit.SANDBOX_SESSION_TTL_S)}
         return BrowserTools(self._sandbox, self._browser, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY),
                             tuple(domains), await get(tenant, Limit.BROWSER_RESULT_CHARS), write=write)
+
+    async def web_search(self, ctx: RunContext, assistant: AssistantDefinition, timeout_s: int) -> WebSearchTool | None:
+        """Web araması (WA, ADR-107): hepsi birlikte — kurulumda açık (bayrak, anahtar, vekil ve maskeleyici:
+        `WebSearchPorts`), tanımda `web_search`, kanal izinli (alt asistan ve alt görev kökün kanalıyla) ve kurum
+        açmış (`web_search_allowed`, varsayılan kapalı). Biri yoksa araç modele hiç verilmez."""
+        if self._web_search is None or self._local_now is None or WEB_SEARCH not in assistant.tools \
+                or not web_search_allowed(ctx.channel):
+            return None
+        tenant = ctx.caller.tenant_id
+        if not await self._limits.get(tenant, Limit.WEB_SEARCH_ALLOWED):
+            log.info("agent.web_search_off")
+            return None
+        return WebSearchTool(self._web_search, self._limits, self._local_now, tenant, assistant.slug, timeout_s)
 
     def saver(self, ctx: RunContext, assistant: AssistantDefinition):
         """Çıktı teslimi: sahibi bilinen çağrıya (portal kullanıcısı, API anahtarı, gömme ziyaretçisi / oturumu);

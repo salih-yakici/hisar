@@ -201,6 +201,20 @@ class TaskLimitResetIn(BaseModel):
     reason: str | None = Field(default=None, max_length=300)
 
 
+class WebSearchSettingsOut(OutModel):
+    """Kurumun web araması ayarı (WA, ADR-107): açık mı, bu kişi değiştirebilir mi, kimin koyduğu; aylık sınır
+    operatörün (0 = sınırsız). Kurulumda açık olup olmadığı `/auth/me` `features.web_search`."""
+    allowed: bool
+    editable: bool
+    set_by: Literal["tenant", "operator"] | None
+    monthly_limit: int
+
+
+class WebSearchSettingsIn(BaseModel):
+    allowed: bool
+    reason: str | None = Field(default=None, max_length=300)
+
+
 class TaskWeeklyOut(OutModel):
     """Son 7 gün (OT O4): görevlerin kendisi yaptığı işlem, başarısız, kademe inişi."""
     auto_writes: int

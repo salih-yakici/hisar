@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from modules.harness.domain.assistant import DOCUMENT_TOOLS, AssistantDefinition
+from modules.harness.domain.web_search import WEB_SEARCH
 from modules.studio.contract import RetrievalMode, Skill
 
 SUB_TASK_TOOL = "sub_task"
@@ -35,8 +36,10 @@ def narrowed(assistant: AssistantDefinition, skill: Skill | None) -> AssistantDe
         prompt += f"\n\n# Yöntem: {skill.name}\n{skill.instruction}"
     browser_write = "browser_write" in scope
     connections_write = "connections_write" in scope
+    # Web araması (WA) web okuması sayılır: tarayıcı kapsamıyla (genel alt görevde de); verilmesi yine kanal ve kurum
     tools = tuple(t for t in assistant.tools
-                  if (t in DOCUMENT_TOOLS and "documents" in scope) or (t == "calculate" and "code" in scope))
+                  if (t in DOCUMENT_TOOLS and "documents" in scope) or (t == "calculate" and "code" in scope)
+                  or (t == WEB_SEARCH and "browser" in scope))
     return replace(
         assistant, system_prompt=prompt, tools=tools, retrieval=RetrievalMode.AUTO, require_sources=False,
         mcp=assistant.mcp if connections_write or "connections" in scope else (),

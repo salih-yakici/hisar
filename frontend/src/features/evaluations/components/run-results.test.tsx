@@ -40,3 +40,29 @@ describe("RunResults (DG tekrar)", () => {
     expect(screen.getByText(/yapacağını söyleyip yapmama/)).toBeInTheDocument()
   })
 })
+
+const step = (tool: string, steps: unknown[] = []) => ({ tool, ok: true, arguments: { query: "kur" }, steps })
+
+describe("RunResults (WA web araması işareti)", () => {
+  it("web araması kullanılan soruda rozet ve raporda değişebilir notu; soru sayısı tekrarları tekil sayar", () => {
+    const web = { ...row(0, 0, true), steps: [step("web_search")] } as unknown as EvalResult
+    const webAgain = { ...row(0, 1, true), steps: [step("web_search")] } as unknown as EvalResult
+    const nested = { ...row(1, 0, false), steps: [step("assistant:arastirma", [step("web_search")])] }
+    render(
+      <RunResults results={[web, webAgain, nested as unknown as EvalResult, row(2, 0, true)]} changes={new Map()} />
+    )
+    expect(screen.getByText(/Web araması açık: 2 soruda cevap internet sonucuna dayanıyor/)).toBeInTheDocument()
+    expect(screen.getAllByText("Web araması")).toHaveLength(3)
+  })
+
+  it("web araması yoksa işaret yok", () => {
+    render(
+      <RunResults
+        results={[{ ...row(0, 0, true), steps: [step("search_documents")] } as unknown as EvalResult]}
+        changes={new Map()}
+      />
+    )
+    expect(screen.queryByText(/Web araması açık/)).toBeNull()
+    expect(screen.queryByText("Web araması")).toBeNull()
+  })
+})

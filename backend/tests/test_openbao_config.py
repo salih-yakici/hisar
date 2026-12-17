@@ -346,3 +346,34 @@ def test_telephony_secrets_are_generated_by_the_vault_and_shared_with_voice_agen
     rendered = bao_admin.render_env(env, {"TELEPHONY_SOFTPHONE_PASSWORD": "a", "TELEPHONY_WS_PASSWORD": "b"})
     assert "TLS_CERT" not in rendered and "TLS_KEY" not in rendered
     assert rendered["ACL_PERMIT"] == "permit = 127.0.0.1/32"
+
+
+def test_web_search_secrets_reach_only_their_processes():
+    """WA (ADR-107): platformun Brave anahtarı yalnızca agent-service ve runs-worker'da (`.env` tohumu, boşsa yazılmaz);
+    guard-service maskeleme ucunun belirteçleri kasanın ürettiği uygulama sırları, çift başına ayrı (security teslim
+    notu): çağıran `GUARD_SERVICE_TOKEN` alanında yalnızca kendisininkini, guard-service ikisini ayrı alanda (+ önceki)
+    tutar ve ayarı okur."""
+    from apps.agent_service.config import AgentSettings
+    from apps.guard_service.config import GuardSettings
+    _, services = bao_admin.load_services()
+    names, _ = bao_admin.load_shared()
+    holders = sorted(n for n, s in services.items() if any("BRAVE_API_KEY" in v for v in s.get("env", {}).values()))
+    assert holders == ["agent-service", "runs-worker"]
+    for name in holders:
+        assert services[name]["env"]["BRAVE_API_KEY"] == "${BRAVE_API_KEY:-}"
+    assert "BRAVE_API_KEY" not in names and {"GUARD_TOKEN_AGENT", "GUARD_TOKEN_RUNS"} <= set(names)
+    assert services["agent-service"]["env"]["GUARD_SERVICE_TOKEN"] == "${GUARD_TOKEN_AGENT}"
+    assert services["runs-worker"]["env"]["GUARD_SERVICE_TOKEN"] == "${GUARD_TOKEN_RUNS}"
+    guard = services["guard-service"]["env"]
+    assert guard["GUARD_TOKEN_AGENT"] == "${GUARD_TOKEN_AGENT}" and guard["GUARD_TOKEN_RUNS"] == "${GUARD_TOKEN_RUNS}"
+    users = {n for n, s in services.items() for v in s.get("env", {}).values()
+             if "${GUARD_TOKEN_AGENT}" in v or "${GUARD_TOKEN_RUNS}" in v}
+    assert users == {"agent-service", "runs-worker", "guard-service"}
+    assert {"brave_api_key", "guard_service_token"} <= set(AgentSettings.model_fields)
+    assert {"guard_token_agent", "guard_token_runs"} <= set(GuardSettings.model_fields)
+    seeded, _ = bao_admin.seed_shared({}, ["GUARD_TOKEN_AGENT", "GUARD_TOKEN_RUNS"], {})
+    assert seeded["GUARD_TOKEN_AGENT"] != seeded["GUARD_TOKEN_RUNS"]
+    rendered = bao_admin.render_env(services["agent-service"]["env"],
+                                    {**bao_admin.read_env(INFRA_DIR / ".env.example"), **seeded,
+                                     **{n: "kasadan" for n in names if n not in seeded}})
+    assert "BRAVE_API_KEY" not in rendered                  # örnekte boş: kasaya yazılmaz

@@ -639,5 +639,12 @@
   "Uzaktan çalışma haftada iki gündür.": "Remote work is two days a week.",
   "Kişisel veri maskeleme ve içerik denetimi; kurallar Koruma sayfasındaki profillerde.": "Personal data masking and content checks; the rules live in profiles on the Guard page.",
   "Koruma profilleri kurum genelinde, Koruma sayfasından yönetilir.": "Guard profiles are organization-wide and managed on the Guard page.",
-  "Koruma kapalı asistanda profil seçilemez.": "You can't choose a profile for an assistant with protection off."
+  "Koruma kapalı asistanda profil seçilemez.": "You can't choose a profile for an assistant with protection off.",
+  "İnternette ara": "Search the web",
+  "İnternette arar; cevapta kaynak adresini gösterir.": "Searches the internet; shows the source address in the answer.",
+  "Asistan kurum belgelerinde olmayan güncel bilgiyi internette arar ve cevapta kullandığı her sonucun adresini yazar. Belgeyle çelişkide belgedeki bilgiyi verir. Sayfa açmaz; sayfa açmak için Web tarayıcısı gerekir.": "The assistant searches the internet for current information not in your organization's documents and writes the address of every result it uses in the answer. When the web conflicts with a document, it gives the document's information. It does not open pages; opening pages needs the Web browser.",
+  "İnternette arama bu kurulumda henüz kapalı. Ayar saklanır; açılınca asistan internette arar.": "Web search is not yet enabled in this installation. The setting is kept; once enabled, the assistant searches the web.",
+  "Kurumunda internette arama kapalı; açılana kadar asistan aramaz.": "Web search is off in your organization; the assistant will not search until it is turned on.",
+  "Koruma › İnternette arama": "Guardrails › Web search",
+  "Kurumun internette arama ayarı okunamadı; asistanın arayıp aramayacağı bilinmiyor.": "Couldn't read your organization's web search setting; whether the assistant can search is unknown."
 }

@@ -562,6 +562,15 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     assert r.status_code == 204
     assert {r["key"]: r["override"] for r in (await client.get("/ops/tenants/acme/limits")).json()["rows"]}[
         "chat_history_tokens"] is None
+    # WA (ADR-107): web araması açma kurumun kararı — konsolda yok, değiştirilemez; aylık sınır operatörün (2× kuralı)
+    assert "web_search_allowed" not in rows
+    assert (rows["web_searches_per_month"]["group"], rows["web_searches_per_month"]["default"]) == ("rate", 300)
+    assert (await put("web_search_allowed", 1)).json()["error"]["code"] == "limit_not_tenant_scoped"
+    r = await client.post("/ops/tenants/acme/limits/web_search_allowed/reset", json={"reason": "deneme"},
+                          headers=CSRF)
+    assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
+    assert (await put("web_searches_per_month", 601)).json()["error"]["code"] == "limit_increase_too_large"
+    assert (await put("web_searches_per_month", 600)).status_code == 204
 
 
 async def test_sso_queue_approve_and_remove(client, parts):

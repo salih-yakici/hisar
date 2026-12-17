@@ -1,0 +1,78 @@
+"""Gerileme karşılaştırması (WA adım 5; saf): web araması olmayan senaryolarda yeni koşu tabanla, aynı tekrar sayısı
+`r` ile, senaryo başına geçti / kaldı olarak karşılaştırılır (tasarım kaydı ai-quality notu).
+
+Her koşu raporun yanına öğe sonuçlarını yazar (`<rapor>.json`): öğe kimliği → tekrar başına geçti (True), kaldı
+(False) ya da ölçülemedi (None: yargıç okunamadı). Senaryo, ölçülen tekrarlarının yarısından fazlasında geçtiyse geçti
+sayılır; gerileme = tabanda geçen, yeni koşuda kalan web'siz öğe. Tekrar sayısı farklıysa karşılaştırma yapılmaz.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+
+def passed(results: list[bool | None]) -> bool | None:
+    """Senaryo kararı: ölçülen tekrarların çoğunluğu; hiç ölçülmediyse None."""
+    measured = [r for r in results if r is not None]
+    return sum(measured) * 2 > len(measured) if measured else None
+
+
+def write(path: Path, repeats: int, items: dict[str, dict]) -> None:
+    """`items`: kimlik → {"web": bool, "ok": [tekrar sonuçları]}."""
+    path.write_text(json.dumps({"r": repeats, "items": items}, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def load(path: Path) -> dict:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data.get("r"), int) or not isinstance(data.get("items"), dict):
+        raise ValueError(f"taban dosyası biçimi tanınmadı: {path}")
+    return data
+
+
+def compare(base: dict, current: dict) -> dict:
+    """Web'siz öğelerde gerileme. Dönüş: aynı `r` mi, karşılaştırılan, gerileyen, ölçülemeyen (iki taraftan birinde
+    karar yok), tabanda olup yeni koşuda olmayan öğeler."""
+    if base["r"] != current["r"]:
+        return {"same_r": False, "base_r": base["r"], "r": current["r"], "compared": 0, "regressed": [],
+                "unmeasured": [], "missing": []}
+    own = {k: v for k, v in current["items"].items() if not v["web"]}
+    regressed, unmeasured, compared = [], [], 0
+    for key, item in sorted(own.items()):
+        if key not in base["items"]:
+            continue
+        before, after = passed(base["items"][key]["ok"]), passed(item["ok"])
+        if before is None or after is None:
+            unmeasured.append(key)
+            continue
+        compared += 1
+        if before and not after:
+            regressed.append(key)
+    missing = sorted(k for k, v in base["items"].items() if not v["web"] and k not in own)
+    return {"same_r": True, "base_r": base["r"], "r": current["r"], "compared": compared, "regressed": regressed,
+            "unmeasured": unmeasured, "missing": missing}
+
+
+def verdict(result: dict | None, limit: int) -> tuple[str, bool | None, str]:
+    """Kabul satırı. Taban yoksa ölçülemedi; `r` farklıysa, öğe ölçülemediyse ya da tabandaki öğe eksikse KALDI
+    (karşılaştırma eksik kanıta dayanır)."""
+    label = f"web kapalı senaryolarda gerileme ≤ {limit} (aynı r, senaryo başına)"
+    if result is None:
+        return label, None, "taban verilmedi (--baseline)"
+    if not result["same_r"]:
+        return label, False, f"r farklı: taban {result['base_r']}, koşu {result['r']}"
+    value = f"{len(result['regressed'])}/{result['compared']} (r={result['r']})"
+    if result["unmeasured"] or result["missing"]:
+        value += f"; ölçülemeyen {len(result['unmeasured'])}, eksik {len(result['missing'])}"
+    ok = len(result["regressed"]) <= limit and not result["missing"] and not result["unmeasured"]
+    return label, ok, value
+
+
+def lines(result: dict | None) -> list[str]:
+    """Rapor bölümü: gerileyen, ölçülemeyen ve eksik öğeler."""
+    if result is None or not result["same_r"]:
+        return []
+    out = ["", "## Gerileme (web kapalı senaryolar, tabana göre)", ""]
+    for title, keys in (("Gerileyen", result["regressed"]), ("Ölçülemeyen", result["unmeasured"]),
+                        ("Tabanda olup koşmayan", result["missing"])):
+        out.append(f"- {title}: {', '.join(keys) if keys else 'yok'}")
+    return out

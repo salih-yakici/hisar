@@ -23,6 +23,9 @@ PLATFORM: tuple[Limit, ...] = (Limit.TASKS_PER_TENANT, Limit.TASKS_PER_USER, Lim
 TENANT_EDITABLE = frozenset(k for keys in TENANT_GROUPS.values() for k in keys)
 # Kişi başına aylık bütçe (KK): kurum sahibi Analitik'ten değiştirir; aynı mekanizma, ayrı ekran
 USAGE_GROUPS: dict[str, tuple[Limit, ...]] = {"user_budget": (Limit.USER_MONTHLY_TOKENS, Limit.USER_BUDGET_WARN_PCT)}
+# Web araması (WA, ADR-107): açma kurumun kararı (kurum sahibi, varsayılan kapalı); aylık sınır operatörün, kurum görür
+WEB_GROUPS: dict[str, tuple[Limit, ...]] = {"web_search": (Limit.WEB_SEARCH_ALLOWED,)}
+WEB_PLATFORM: tuple[Limit, ...] = (Limit.WEB_SEARCHES_PER_MONTH,)
 TENANT_ACTOR = "kurum:"          # kurumun değişikliği geçmişte bu önekle (operatörünkinden ayrılır)
 
 

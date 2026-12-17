@@ -42,6 +42,8 @@ from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import SharedSessions
 from modules.harness.domain.tool_result import ToolStatus
 from modules.harness.domain.wait import wait_kind
+from modules.harness.domain.web_search import WEB_SEARCH
+from modules.harness.domain.web_search import step_message as web_step_message
 from modules.harness.ports import PendingActions, TaskAutonomy, ToolCatalog
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
 from modules.platform.contract import TenantLimits
@@ -342,6 +344,8 @@ class ToolSteps(AgentMiddleware):
                 output, ok = f"Araç başarısız: {exc}", False
                 error = "tool_error" if step.startswith("mcp:") else "failed"
                 message = short(str(exc)) if step.startswith("mcp:") and caller.is_portal_chat else None
+                if step == WEB_SEARCH:      # sabit Türkçe neden (sınır / yapılamıyor); kaynak koruması okur (kabul 5)
+                    message = web_step_message(str(exc))
             except TimeoutError:
                 output, ok, error = f"Araç başarısız: {run.timeout_s} sn içinde yanıt vermedi", False, "timeout"
             except AppError as exc:                  # alt servis (rag, MCP geçidi) hatası: döngü sürer

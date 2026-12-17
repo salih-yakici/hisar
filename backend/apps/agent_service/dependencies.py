@@ -65,6 +65,7 @@ from modules.harness.services.run_service import RunService
 from modules.harness.services.thread_runs import ThreadRunService
 from modules.harness.services.thread_service import ThreadService
 from modules.harness.services.tool_results import ToolResultStore
+from modules.harness.services.web_search_tool import WebSearchPorts
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import ModelCatalog
 from modules.knowledge.adapters.pg_library import PgLibrary
@@ -155,7 +156,8 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        stores=getattr(state.checkpointers, "store", None),   # görev belleği (OT O4), bellek (AM5)
                        members=PgMemberCheck(state.sessions),                # AM5: silinen üye belleğe yazamaz
                        browser=build_browser(s, getattr(state, "sandbox", None)),
-                       wait_phrases=wait_phrases(state), zones=PgTenantTimezones(state.sessions))
+                       wait_phrases=wait_phrases(state), zones=PgTenantTimezones(state.sessions),
+                       web_search=getattr(state, "web_search", None))               # WA: kurulumda açıksa
 
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict[str, Any]],
@@ -191,9 +193,11 @@ def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tool
 def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, limits: TenantLimits,
                       directory: ToolCatalog, client: McpTools, pending: PendingActions, store: AssistantCatalog,
                       skills: dict[str, Any], saver: Any, stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
-                      *, search: SearchGateway | None = None, library: Library | None = None) -> AgentRunner:
+                      *, search: SearchGateway | None = None, library: Library | None = None,
+                      web_search: WebSearchPorts | None = None) -> AgentRunner:
     """Motor ölçümü (evals/patterns, AM3): gerçek model + gerçek motor (`AgentRunner`) + ürünün platform
-    kuralları (`catalog/harness/system.md`), sahte bağlı sistem ve depo; doküman parçaları `search` / `library` (RM)."""
+    kuralları (`catalog/harness/system.md`), sahte bağlı sistem ve depo; doküman parçaları `search` / `library` (RM);
+    `web_search`: sahte, deterministik web sonucu (WA; Brave çağrılmaz, kurum bayrağı `limits`'ten)."""
     async def checkpoints(tenant_id: uuid.UUID) -> Any:
         return saver
 
@@ -228,7 +232,7 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
     return AgentRunner(LiteLLMGateway(http), limits, search or _NoSearch(), library or _NoLibrary(), ConcurrencyGate(),
                        store, skills, directory, client, pending=pending, checkpoints=checkpoints, stores=stores,
                        harness=load_harness(INFRA_DIR.parent / "catalog" / "harness" / "system.md"),
-                       model_name=lambda role: model_name, model_context=lambda role: context)
+                       model_name=lambda role: model_name, model_context=lambda role: context, web_search=web_search)
 
 
 def get_agent_runner(

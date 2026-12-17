@@ -63,6 +63,7 @@ from modules.harness.services.gate_queue import enter, new_ticket, turns
 from modules.harness.services.run_result import as_sse, completion, error_body, final_events, finish
 from modules.harness.services.tenant_clock import TenantClockSource
 from modules.harness.services.tool_setup import ToolSetup
+from modules.harness.services.web_search_tool import WebSearchPorts
 from modules.inference.contract import SamplingParam
 from modules.platform.contract import TenantTimezones
 from modules.studio.contract import DRAFT_SLUG, WaitPhraseSource
@@ -142,7 +143,8 @@ class AgentRunner:
                  assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
                  browser: BrowserMcp | None = None, user_tokens: UserTokens | None = None,
-                 wait_phrases: WaitPhraseSource | None = None, zones: TenantTimezones | None = None) -> None:
+                 wait_phrases: WaitPhraseSource | None = None, zones: TenantTimezones | None = None,
+                 web_search: WebSearchPorts | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi) — zorunlu:
         sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
         rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5). `model_sampling`: rol → modelin örnekleme
@@ -171,7 +173,8 @@ class AgentRunner:
         self._assistant_models = assistant_models   # taslakta izinli roller (inference kataloğu, H18)
         self._resolver = AssistantResolver(store, library, limits, self._skills, self._sources, assistant_models)
         setup = ToolSetup(models, limits, model_name, mcp_directory, mcp_tools, self._mcp_hints, sandbox, files,
-                          sandbox_domains, browser)     # tarayıcı (TA): sandbox + MCP istemcisi varsa
+                          sandbox_domains, browser,     # tarayıcı (TA): sandbox + MCP istemcisi varsa
+                          web_search, self._clock.local)   # web araması (WA): kurulumda açıksa; ay kurumun saatiyle
         self._engine = AgentEngine(
             models=models, limits=limits, search=search, library=library, store=store,
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,

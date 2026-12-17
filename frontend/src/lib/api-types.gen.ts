@@ -3549,6 +3549,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/web-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Web Search Settings */
+        get: operations["web_search_settings_tenants_me_web_search_get"];
+        /**
+         * Set Web Search
+         * @description Kurum açar ya da kapatır (varsayılan kapalı); sorgu yurt dışındaki arama hizmetine gider (ADR-107).
+         */
+        put: operations["set_web_search_tenants_me_web_search_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/webhooks": {
         parameters: {
             query?: never;
@@ -7266,6 +7287,8 @@ export interface components {
              * @default false
              */
             semantic_guard: boolean;
+            /** Web Search */
+            web_search?: boolean | null;
         };
         /** FeedbackIn */
         FeedbackIn: {
@@ -10997,6 +11020,28 @@ export interface components {
             status: string | null;
             /** Updated At */
             updated_at: string | null;
+        };
+        /** WebSearchSettingsIn */
+        WebSearchSettingsIn: {
+            /** Allowed */
+            allowed: boolean;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * WebSearchSettingsOut
+         * @description Kurumun web araması ayarı (WA, ADR-107): açık mı, bu kişi değiştirebilir mi, kimin koyduğu; aylık sınır
+         *     operatörün (0 = sınırsız). Kurulumda açık olup olmadığı `/auth/me` `features.web_search`.
+         */
+        WebSearchSettingsOut: {
+            /** Allowed */
+            allowed: boolean;
+            /** Editable */
+            editable: boolean;
+            /** Monthly Limit */
+            monthly_limit: number;
+            /** Set By */
+            set_by: ("tenant" | "operator") | null;
         };
         /** WebhookCreatedOut */
         WebhookCreatedOut: {
@@ -18271,6 +18316,59 @@ export interface operations {
             };
         };
     };
+    web_search_settings_tenants_me_web_search_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSearchSettingsOut"];
+                };
+            };
+        };
+    };
+    set_web_search_tenants_me_web_search_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebSearchSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSearchSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_webhooks_tenants_me_webhooks_get: {
         parameters: {
             query?: never;
@@ -20747,5 +20845,6 @@ export const voiceProfileKindValues: ReadonlyArray<FlattenedDeepRequired<compone
 export const voiceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceStatus"]> = ["draft", "consent_pending", "approval_pending", "approved", "suspended", "revoked"];
 export const voiceTagValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceTag"]> = ["call_center", "announcement", "narration"];
 export const waitKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WaitKind"]> = ["documents", "system", "calculation", "code", "web", "delegate", "memory", "general", "waiting", "silence", "farewell"];
+export const webSearchSettingsOutSet_byAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebSearchSettingsOut"]["set_by"]> = ["tenant", "operator"];
 export const webhookInEventsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebhookIn"]["events"]> = ["run.requires_action", "run.completed", "run.failed", "voice.call.outcome_recorded"];
 export const webhookStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebhookStatus"]> = ["active", "suspended"];

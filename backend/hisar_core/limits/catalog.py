@@ -122,6 +122,8 @@ class Limit(StrEnum):
     SEARCH_TOOLS_RESULTS = "search_tools_results"               # search_tools aramasının açtığı en çok araç
     BROWSER_STEPS_PER_RUN = "browser_steps_per_run"             # TA: bir koşuda en çok tarayıcı aracı çağrısı
     BROWSER_HISTORY_TOKENS = "browser_history_tokens"           # TA: konuşma bunu aşınca eski sayfa sonuçları silinir
+    WEB_SEARCH_ALLOWED = "web_search_allowed"                   # WA: 1 → kurumda web araması açık (kurumun kararı)
+    WEB_SEARCHES_PER_MONTH = "web_searches_per_month"           # WA: kurumun aylık web araması; 0 = sınırsız
     SANDBOX_WORKSPACE_MB = "sandbox_workspace_mb"         # ADR-053: konuşmanın kalıcı çalışma alanı (sıkıştırılmış)
     SANDBOX_WORKSPACE_TTL_MIN = "sandbox_workspace_ttl_min"   # ADR-053: son kullanımdan sonra saklama
     SANDBOX_WORKSPACES_PER_TENANT = "sandbox_workspaces_per_tenant"   # M1: kurumun aynı anda tuttuğu kalıcı alan
@@ -243,7 +245,11 @@ _GLOBAL = {
 
 # Açma / kapama bayrakları: yalnızca 0 ya da 1; iki kat kuralı uygulanmaz (0'ın iki katı 0, docs/11)
 FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limit.TASK_FULL_AUTONOMY_ALLOWED,
-                   Limit.TASK_RESULT_EMAIL, Limit.VOICE_CALL_ANALYSIS, Limit.VOICE_SPEAKER_CHECK})
+                   Limit.TASK_RESULT_EMAIL, Limit.VOICE_CALL_ANALYSIS, Limit.VOICE_SPEAKER_CHECK,
+                   Limit.WEB_SEARCH_ALLOWED})
+# Kurumun kararı: yalnızca kurum kendi ayarından değiştirir (`within_bounds` / `by_tenant`); operatör değiştiremez
+# (konsolda yok, `make limit-set` / `limit-reset` 403). WA, ADR-107 Karar 1: sorgunun yurt dışına gitmesi kurumun kararı
+TENANT_DECIDED = frozenset({Limit.WEB_SEARCH_ALLOWED})
 # Platformun izin verdiği aralık (alt, üst): kurum değeri ve varsayılan bunun dışına çıkamaz. Ör. görev hata sınırı:
 # 0 "hiç durma" olurdu, 5'ten büyüğü hatalı görevin sürekli denemesi (TL, 2026-10-19).
 # Kademe 3'ün koruyucu eşikleri: kurum yalnızca sıkılaştırır (TL, O3 K3) — alt sınır varsayılan (puan, tekrar, soru,
@@ -287,6 +293,8 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.RETRIEVAL_ROUTER_TIMEOUT_S: (1, 30), Limit.RETRIEVAL_ROUTER_HISTORY_MESSAGES: (1, 20),
     # BGD K1: kalan kısım eşiğin yüzdesi; azı bağlamı boşaltır, çoğu özeti her çağrıda yeniden tetikler
     Limit.CONTEXT_SUMMARY_KEEP_PCT: (10, 60),
+    # WA (ADR-107): web araması kurum sahibinin kararı (varsayılan kapalı); aylık sınır operatörün, 0 = sınırsız
+    Limit.WEB_SEARCH_ALLOWED: (0, 1), Limit.WEB_SEARCHES_PER_MONTH: (0, 100_000),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

@@ -3,6 +3,10 @@
 - `POST /internal/check`: portal-api Dene'si (kaydedilmemiş taslak da). Yalnızca portal-api; kurum gövdede — portal-api
   kanıttan (oturum) okuyup iletir, başka çağıran bu ucu kullanamaz. Metin saklanmaz, loglanmaz, sayılmaz (`try`).
 - `GET /internal/status`: portal-api ve ops-api; seçili yargıç modeli ve sağlığı (K3 uyarısı). Metin yok.
+- `POST /internal/mask`: yalnızca agent-service ve runs-worker (WA, ADR-107); web araması sorgusu dışarı gitmeden
+  kurumun saklama maskesiyle (varsayılan profil ∪ taban, MASKE kipi) maskelenir. Kurum gövdede — çağıran koşunun
+  kanıtından okur. Metin saklanmaz, loglanmaz, sayılmaz (`guard_activity` yok). Hata olursa maskesiz metin dönmez:
+  çağıran aramayı yapmaz (fail-closed).
 - `GET /health`.
 """
 from __future__ import annotations
@@ -11,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from hisar_core.errors import AppError
 from hisar_core.service_token import require_service_token
@@ -23,6 +27,8 @@ from modules.guard.services.checks import ChecksService
 router = APIRouter()
 PORTAL = "portal-api"
 STATUS_CALLERS = frozenset({PORTAL, "ops-api"})
+MASK_CALLERS = frozenset({"agent-service", "runs-worker"})
+MASK_MAX_CHARS = 400            # WA: maskelenen sorgu (Brave arama sorgusu en çok 400 karakter); aşan istek 422
 
 
 async def require_service(request: Request) -> None:
@@ -41,6 +47,12 @@ class CheckIn(BaseModel):
     source: Source = Source.TRY
     profile: str | None = None
     policy: dict[str, Any] | None = None
+
+
+class MaskIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tenant_id: UUID
+    text: str = Field(min_length=1, max_length=MASK_MAX_CHARS)
 
 
 def get_checks(request: Request) -> ChecksService:
@@ -68,3 +80,11 @@ async def internal_status(request: Request) -> dict[str, object]:
     if _caller(request) not in STATUS_CALLERS:
         raise AppError("not_authenticated", 401, "Bu uç yalnızca portal-api ve ops-api'ye açık")
     return status_to_json(await request.app.state.services.status.status())
+
+
+@router.post("/internal/mask", dependencies=[Depends(require_service)])
+async def internal_mask(body: MaskIn, request: Request) -> dict[str, str]:
+    if _caller(request) not in MASK_CALLERS:
+        raise AppError("not_authenticated", 401, "Bu uç yalnızca agent-service ve runs-worker'a açık")
+    mask = await request.app.state.services.masking.masker(body.tenant_id)
+    return {"text": mask(body.text, MASK_MAX_CHARS)}

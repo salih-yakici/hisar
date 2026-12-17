@@ -75,6 +75,8 @@ type WizardProps = {
   browserAvailable?: boolean
   /** Kurumun tarayıcı izin listesi boş (rota okur; yalnızca yönetici görür) */
   browserNoDomains?: boolean
+  /** İnternette arama bu kurulumda açık mı (/auth/me features.web_search; WA) */
+  webSearchAvailable?: boolean
 }
 /** Dış formsuz adımlar (Değerlendir, Dene ve yayınla): İleri form göndermez, adım değiştirir. */
 const UNFRAMED: WizardStepId[] = ["evaluate", "try"]
@@ -98,6 +100,7 @@ function WizardBody({
   codeExecAvailable = true,
   browserAvailable = false,
   browserNoDomains = false,
+  webSearchAvailable = false,
   templates,
   onChangeStart,
 }: WizardProps & { templates: Template[] }) {
@@ -312,6 +315,7 @@ function WizardBody({
               codeExecAvailable={codeExecAvailable}
               browserAvailable={browserAvailable}
               browserNoDomains={browserNoDomains}
+              webSearchAvailable={webSearchAvailable}
             />
           )}
           {id === "behavior" && <StepBehavior form={form} templates={templates} guard={guard} />}

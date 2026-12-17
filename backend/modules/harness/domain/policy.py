@@ -90,6 +90,12 @@ def browser_tools_allowed(channel: str, *, assistant_browser: bool) -> bool:
     return assistant_browser and channel in BROWSER_CHANNELS
 
 
+def web_search_allowed(channel: str) -> bool:
+    """Web araması (WA, ADR-107): tarayıcıyla aynı kanallar; gömülü pencere, ses ve telefonda yok. Alt asistan ve alt
+    görev kökün kanalıyla koşar (`RunContext`), kural onlarda da aynı."""
+    return channel in BROWSER_CHANNELS
+
+
 def code_tools_allowed(*, assistant_code_exec: bool) -> bool:
     """Kod çalıştırma (ADR-042): yan etkisi sandbox'ta kalır; asistanın ayarıyla her kanalda — görevde de (ADR-086:
     görev asistanı tetikler, yeteneğini değiştirmez). API ve gömülü pencerede dosya teslimi ADR-046 ile."""

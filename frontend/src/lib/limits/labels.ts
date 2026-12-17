@@ -1,12 +1,12 @@
 /**
  * Kurum kısıtlarının okunur adı, birimi ve tek biçimleyicisi (docs/11). Operatör konsolu bütün kısıtları, kurum
  * ayarları yalnızca `CUSTOMER_LIMITS`'i gösterir (platform iç ayarları — GPU, giriş sınırı — müşteriye gösterilmez).
- * 0 değeri "sınırsız" (sayı ve token kısıtları), bayt `formatBytes`.
+ * 0 değeri "sınırsız" (sayı ve token kısıtları), bayt `formatBytes`, açma / kapama bayrağı (`flag`) "açık" / "kapalı".
  */
 import { formatBytes, formatNumber } from "@/lib/format"
 import { k, translate } from "@/lib/i18n"
 
-type LimitUnit = "count" | "tokens" | "bytes" | "per_minute" | "per_hour" | "per_day" | "days" | "seconds"
+type LimitUnit = "count" | "tokens" | "bytes" | "per_minute" | "per_hour" | "per_day" | "days" | "seconds" | "flag"
 
 const LIMIT_LABELS = {
   chat_history_tokens: { label: k("Sohbet geçmişi penceresi"), unit: "tokens" },
@@ -130,6 +130,8 @@ const LIMIT_LABELS = {
   task_tpm: { label: k("Görev: dakikada token"), unit: "tokens" },
   task_run_max_spend_cents: { label: k("Görev: harcama sınırı (kuruş)"), unit: "count" },
   task_memory_items: { label: k("Görev belleği: en çok kayıt"), unit: "count" },
+  web_search_allowed: { label: k("Asistanlar internette arayabilir"), unit: "flag" },
+  web_searches_per_month: { label: k("Aylık web araması (kurum geneli)"), unit: "count" },
 } as const
 
 export type LimitKey = keyof typeof LIMIT_LABELS
@@ -154,11 +156,14 @@ const CUSTOMER_LIMITS: readonly LimitKey[] = [
   "documents_per_collection",
   "document_max_bytes",
   "upload_per_hour",
+  "web_search_allowed",
+  "web_searches_per_month",
 ]
 
 /** Tek biçimleyici: birimiyle, seçili dilde; 0 sayı / token kısıtında "sınırsız". */
 export function formatLimit(key: string, value: number): string {
   const unit: LimitUnit = isLimitKey(key) ? LIMIT_LABELS[key].unit : "count"
+  if (unit === "flag") return value ? translate("açık") : translate("kapalı")
   if (value === 0 && (unit === "count" || unit === "tokens")) return translate("sınırsız")
   const n = formatNumber(value)
   switch (unit) {

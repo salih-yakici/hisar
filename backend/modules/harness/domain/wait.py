@@ -2,6 +2,8 @@
 seste ara cümle bu türün ifadesinden. Plan aracı (çerçevenin `write_todos`) bekleme değil: tür yok. Saf."""
 from __future__ import annotations
 
+from modules.harness.domain.web_search import WEB_SEARCH
+
 _DOCUMENTS = frozenset({"search_documents", "list_documents", "get_document"})
 _CODE = frozenset({"run_code", "write_file", "read_file", "list_files"})
 _MEMORY = frozenset({"remember", "recall", "remember_user", "propose_memory", "memory"})
@@ -22,7 +24,7 @@ def wait_kind(tool: str) -> str | None:
         return "calculation"
     if tool in _CODE:
         return "code"
-    if tool.startswith("browser_"):
+    if tool.startswith("browser_") or tool == WEB_SEARCH:
         return "web"
     if tool in _DELEGATE or tool.startswith(("assistant:", "sub_task:")):
         return "delegate"

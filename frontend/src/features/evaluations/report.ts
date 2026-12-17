@@ -1,5 +1,6 @@
 /** Değerlendirme raporu yardımcıları (saf, testli): puan, önceki koşuyla karşılaştırma, şablon. */
 import { k } from "@/lib/i18n"
+import { WEB_SEARCH_TOOL } from "@/lib/web-search/api"
 import { isAgentic } from "./agent-case"
 import type { EvalCase, EvalResult, EvalRun } from "./types"
 
@@ -24,6 +25,13 @@ export function changes(current: EvalResult[], previous: EvalResult[] | undefine
     })
   )
 }
+
+type StepTree = { tool: string; steps?: StepTree[] }
+const searched = (steps: StepTree[] | undefined): boolean =>
+  (steps ?? []).some((s) => s.tool === WEB_SEARCH_TOOL || searched(s.steps))
+
+/** Cevapta web araması kullanıldı mı (alt adımlar dahil; WA, TL kararı 4): sonuç zamanla değişebilir, rapor işaretler. */
+export const usedWebSearch = (result: Pick<EvalResult, "steps">) => searched(result.steps)
 
 const key = (q: string) => q.trim().toLocaleLowerCase("tr").replace(/\s+/g, " ")
 

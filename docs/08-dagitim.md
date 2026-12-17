@@ -187,7 +187,7 @@ Yönlendirme (yerelde `portal.localhost`, `api.localhost`; sunucuda gerçek alt 
 | `portal.*/api/…` | portal-api (`/api` öneki silinir) | **İzin listesi** (3. tur Z1): yalnızca sözleşmedeki uçlar; `/api` altındaki geri kalan her şey 403 (backchannel, metrics, docs dahil) |
 | `portal.*/*` | portal (statik) | |
 | `api.*` | agent-service | Yalnızca `/v1/chat/completions`: `assistant:<slug>` ajanı çalıştırır, düz model adı müşterinin anahtarıyla LiteLLM'e aktarılır (tek adres, tek anahtar) |
-| — | mcp-egress | LiteLLM'in MCP istemcisinin tek çıkışı (squid, ADR-021): iç/özel adresler reddedilir; yalnızca `egress` (internal) ve `outbound` ağlarında |
+| — | mcp-egress | LiteLLM'in MCP istemcisinin tek çıkışı (squid, ADR-021): iç/özel adresler reddedilir; `egress` (internal; LiteLLM, portal-api OAuth), `search-egress` (internal; web araması, aşağıda) ve `outbound` ağlarında |
 | `api.*` | portal-api | Yalnızca `/v1/embed/sessions` ve `/embed/v1/*` (gömme, ADR-020): çerezsiz yüz, kimlik `Authorization` başlığında |
 | `api.*` | litellm | Yalnızca `/v1/completions`, `/v1/embeddings`, `/v1/models`, `/health/liveliness` (Ö12, 3. tur Ö7) |
 
@@ -370,6 +370,33 @@ değişikliğin ona geçmesi için asistan yeniden yayınlanır.
 - **Araç kataloğu**: portal-api saatte bir süresi dolan bağlantıları (`mcp_catalog_refresh_h`) listeler; ingest-worker
   dakikada bir gömmesi eksik araçları gömer.
 
+### Web araması (WA, ADR-107)
+
+Asistan internette platformun Brave Search anahtarıyla arar (araç `web_search`, docs/07 › Web araması). Sorgu yurt
+dışındaki hizmete gider: "verinin binadan çıkmaması" bu özellikte bilinçli olarak askıya alınır, açma kararı
+kurumundur (kurum ayarı `web_search_allowed`, varsayılan kapalı). Kurulumda açmadan önce TL'nin hukuki teyidi
+(veri işleme sözleşmesi, KVKK bildirimi, alt işleyen listesi; ADR-107) kayıtta olmalı.
+
+- **Bayrak:** `.env` `WEB_SEARCH_ENABLED` (varsayılan `false`); dört süreç okur: agent-service ve runs-worker (araç),
+  portal-api (`/auth/me` › `features.web_search`), guard-service (açılış denetimi). `true` iken `make check-env`
+  `BRAVE_API_KEY`'i ister.
+- **Sırlar (kasa):** `BRAVE_API_KEY` `.env` tohumu, `make bao-import` yalnızca `hisar/agent-service` ve
+  `hisar/runs-worker`'a yazar (boşsa yazmaz). Sorgu maskesinin belirteçleri `GUARD_TOKEN_AGENT` / `GUARD_TOKEN_RUNS`
+  kasanın ürettiği uygulama sırları (`hisar/shared`, çift başına ayrı; `.env`'de yok). guard-service bayrak açıkken
+  ikisi olmadan ya da ikisi aynıyken açılmaz.
+- **Ağ:** agent-service ve runs-worker iç `search-egress` ağıyla (`172.30.247.0/24`, sabit adres yok) yalnızca
+  `mcp-egress`'e (`EGRESS_PROXY=http://mcp-egress:3128`); squid bu alt ağdan yalnızca `api.search.brave.com:443`'e
+  CONNECT geçirir, iç adres ve başka alan reddedilir (`infra/mcp-egress/squid.conf`, `tests/test_egress_proxy.py`).
+  Sorgu önce guard-service `/internal/mask`'te kurumun saklama maskesiyle maskelenir (`app` ağı,
+  `GUARD_SERVICE_URL`); maske alınamazsa arama yapılmaz. Squid yalnızca istek satırını loglar (CONNECT'te ad:port,
+  sorgu tünelin içinde).
+- **Açma (sunucu):** `.env`'de `WEB_SEARCH_ENABLED=true` ve `BRAVE_API_KEY` → `make bao-import` → `make up-app`
+  (dört süreç yeni ayarla kurulur) → kurum sahibi portalda kendi kurumu için açar. Kapama: bayrak `false` →
+  `make up-app`.
+- **Güncelleme notu (göç 0120):** `web_search_usage` tablosunun `hisar_m_harness` yetkisi `make db-module-roles` ile
+  gelir. `make migrate` (ve `update.sh`) bunu kendisi koşar; göç elle (`alembic upgrade`) koşulduysa ardından
+  `make db-module-roles` şarttır, yoksa agent-service ve runs-worker tabloya yazamaz (arama sayacı hatası).
+
 ### Ağlar: tek sunucuda ayrım (SG F2 P1)
 
 Varsayılan Compose ağı yok: her servis yalnızca bağlandığı bileşenin ağında; iç ağlarda (`internal: true`) dışarı
@@ -387,6 +414,7 @@ rota yok. Tablo `tests/test_compose_networks.py`'de sabit; yeni servis ya da ba�
 | `metrics` | Prometheus kazıması | kazınan servisler (iç ağ: üyesine dış rota açmaz) |
 | `pub-db`, `pub-cache`, `pub-objects`, `pub-langfuse` | tek üyeli dış ağ | yalnızca 127.0.0.1 port yayını için (iç ağda yayın çalışmaz) |
 | `gpu` | dış ağ | ingest-worker (vLLM `/metrics`) |
+| `search-egress` | mcp-egress (web araması, WA) | agent-service, runs-worker (iç ağ, `172.30.247.0/24`; squid yalnızca Brave'e) |
 | `sip` | telefon yolu (TEL) | asterisk ↔ voice-agent (iç ağ; profil `telephony`) |
 | `pub-asterisk` | tek üyeli dış ağ (köprü `hisar-asterisk`) | yalnızca asterisk'in SIP / RTP yayını; köprüden dışarı yeni bağlantı güvenlik duvarında düşer |
 

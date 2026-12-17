@@ -23,8 +23,9 @@ from modules.harness.domain.assistant import (
 )
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.citations import repair_citations
-from modules.harness.domain.grounding import ungrounded
+from modules.harness.domain.grounding import ungrounded, web_limit_reached
 from modules.harness.domain.run_stream import Encoder
+from modules.harness.domain.web_search import LIMIT_NOTE
 from modules.harness.ports import Library
 
 log = logging.getLogger("hisar.agent")
@@ -148,6 +149,8 @@ async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDe
                   needs_documents=needs_documents):
         # Arama koştu, dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez
         result.answer = NOT_FOUND_ANSWER if collections else NO_COLLECTIONS_ANSWER
+        if web_limit_reached(result.steps):     # WA kabul 5: web araması sınırdan yapılamadıysa kullanıcı bunu da görür
+            result.answer += f"\n\n{LIMIT_NOTE}"
         result.not_found = "no_match" if collections else "no_collections"
         if caller.is_portal_chat:     # aranan koleksiyonların adı: yalnızca portal kullanıcısına (zaten görür)
             try:

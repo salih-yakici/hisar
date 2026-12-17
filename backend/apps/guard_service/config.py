@@ -11,11 +11,17 @@ class GuardSettings(CoreSettings):
     guard_gateway_secret: str | None = None
     guard_gateway_secret_previous: str | None = None
     # Servisler arası belirteçler, çağıran başına (SG F1.4): portal-api Dene'si ve durum, ops-api durum bilgisi.
-    # agent-service / runs-worker iç uç çağırmaz (KS adım 24c); onların imzalı koruma belirteci geçitte doğrulanır.
+    # agent-service / runs-worker yalnızca web araması sorgusunun maskesi için (`/internal/mask`, WA); koruma
+    # denetimleri onların imzalı koruma belirteciyle geçitte (KS adım 24c). İki ayrı değer: sızan çift yenilenir
     guard_token_portal: str | None = None
     guard_token_ops: str | None = None            # ops-api: koruma modeli kartının durum bilgisi (KS adım 11)
+    guard_token_agent: str | None = None          # agent-service: web araması sorgusu maskesi (WA)
+    guard_token_runs: str | None = None           # runs-worker: web araması sorgusu maskesi (WA)
     guard_token_portal_previous: str | None = None
     guard_token_ops_previous: str | None = None
+    guard_token_agent_previous: str | None = None
+    guard_token_runs_previous: str | None = None
+    web_search_enabled: bool = False              # WA (ADR-107): açıkken agent / runs belirteçleri açılışta zorunlu
     # Koruma belirtecinin açık anahtarları (JWKS, sır değil): agent-service `guard-agent`, runs-worker `guard-runs`
     guard_job_jwks: str | None = None
     guard_redis_url: str | None = None            # guard kullanıcısı: yalnızca guard:*
@@ -29,7 +35,21 @@ class GuardSettings(CoreSettings):
 
     def service_tokens(self) -> dict[str, tuple[str | None, ...]]:
         return {"portal-api": (self.guard_token_portal, self.guard_token_portal_previous),
-                "ops-api": (self.guard_token_ops, self.guard_token_ops_previous)}
+                "ops-api": (self.guard_token_ops, self.guard_token_ops_previous),
+                "agent-service": (self.guard_token_agent, self.guard_token_agent_previous),
+                "runs-worker": (self.guard_token_runs, self.guard_token_runs_previous)}
+
+    def token_problems(self) -> list[str]:
+        """Açılışı durduran sır sorunları (kasa). agent / runs belirteçleri yalnızca web araması açıkken zorunlu (WA):
+        kapalı kurulumda tanımsız belirteç hiçbir çağrıyı geçirmez. Tanımlıysa iki ayrı değer olmalı (SG F1.4)."""
+        required = {"GUARD_GATEWAY_SECRET": self.guard_gateway_secret, "GUARD_TOKEN_PORTAL": self.guard_token_portal,
+                    "GUARD_TOKEN_OPS": self.guard_token_ops}
+        if self.web_search_enabled:
+            required |= {"GUARD_TOKEN_AGENT": self.guard_token_agent, "GUARD_TOKEN_RUNS": self.guard_token_runs}
+        problems = [f"{name} tanımlı değil" for name, value in required.items() if not value]
+        if self.guard_token_agent and self.guard_token_agent == self.guard_token_runs:
+            problems.append("GUARD_TOKEN_AGENT ile GUARD_TOKEN_RUNS aynı")
+        return problems
 
 
 @lru_cache

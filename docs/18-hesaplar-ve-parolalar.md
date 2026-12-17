@@ -97,7 +97,7 @@ basılmaz) ve bitince belirteci iptal eder. Kimlik `infra/secrets/openbao-local.
 
 İç servis belirteçleri **çağıran-çağrılan çifti başına** (SG F1.4): `RAG_TOKEN_PORTAL` / `_AGENT` / `_RUNS`,
 `SANDBOX_TOKEN_AGENT` / `_RUNS`, `WATERMARK_TOKEN_PORTAL` / `_VOICE`, `API_BRIDGE_TOKEN_PORTAL`, `GUARD_TOKEN_PORTAL` /
-`_OPS`, `LITELLM_ADMIN_TOKEN_PORTAL` / `_GUARD`. Çağıranın ayar
+`_OPS` / `_AGENT` / `_RUNS`, `LITELLM_ADMIN_TOKEN_PORTAL` / `_GUARD`. Çağıranın ayar
 alanı aynı adla kalır (`RAG_SERVICE_TOKEN` …), değeri kasada çiftin sırrıdır; çağrılan hepsini ayrı tutar ve
 kimin çağırdığını bilir. Bir belirteç sızarsa yalnızca o çift döndürülür.
 Kasadaki değeri görmek: `make bao-root` sonrası `docker compose exec -e BAO_TOKEN openbao bao kv get -mount=hisar <servis>`
@@ -355,7 +355,9 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 | `MARKETPLACE_SEAL_PUBLIC_KEY` | operatör aracı (`make package-publish`) | açık anahtar, **sır değil**: gizli anahtardan türetilir; yalnızca mühürler |
 | `API_BRIDGE_SECRET` | portal-api, api-bridge | yalnızca LiteLLM → köprü bağlantı belirteçlerinin türetme anahtarı (HMAC, ADR-051) |
 | `API_BRIDGE_TOKEN_PORTAL` | portal-api, api-bridge | portal → köprü servis belirteci (SG F1.4: eskiden `API_BRIDGE_SECRET`'in ikinci işiydi) |
-| `GUARD_TOKEN_PORTAL` / `GUARD_TOKEN_OPS` | çağıran (portal-api / ops-api) ve guard-service | Koruma Servisi iç uçları (Dene ve durum, ops koruma modeli kartının durumu), çift başına (KS, SG F1.4); yalnızca kasada; çağıranın alanı `GUARD_SERVICE_TOKEN`. guard-service ikisi olmadan açılmaz. agent-service / runs-worker iç uç çağırmaz (KS adım 24c); onların imzalı koruma belirteci (`guard-agent`, `guard-runs` transit anahtarı) geçitte doğrulanır |
+| `GUARD_TOKEN_PORTAL` / `GUARD_TOKEN_OPS` | çağıran (portal-api / ops-api) ve guard-service | Koruma Servisi iç uçları (Dene ve durum, ops koruma modeli kartının durumu), çift başına (KS, SG F1.4); yalnızca kasada; çağıranın alanı `GUARD_SERVICE_TOKEN`. guard-service ikisi olmadan açılmaz. Koruma denetiminde agent-service / runs-worker'ın imzalı koruma belirteci (`guard-agent`, `guard-runs` transit anahtarı) geçitte doğrulanır (KS adım 24c) |
+| `GUARD_TOKEN_AGENT` / `GUARD_TOKEN_RUNS` | çağıran (agent-service / runs-worker) ve guard-service | yalnızca web araması sorgusunun maskesi (`/internal/mask`; WA, ADR-107), çift başına iki ayrı değer; yalnızca kasada (`make bao-import` üretir); çağıranın alanı `GUARD_SERVICE_TOKEN`. guard-service `WEB_SEARCH_ENABLED=true` iken ikisi olmadan ya da ikisi aynıyken açılmaz; kapalıyken isteğe bağlı |
+| `BRAVE_API_KEY` | agent-service, runs-worker (kasa; `.env` tohumu) | platformun Brave Search API anahtarı (WA, ADR-107); başka süreçte yok. `WEB_SEARCH_ENABLED=true` iken `make check-env` ister; boşsa kasaya yazılmaz ve araç verilmez |
 | `LITELLM_ADMIN_TOKEN_GUARD` | guard-service ve litellm-admin | guard-service → yönetim geçidi; yalnızca kurumun yargıç anahtarını üretip silebilir (KS 9a); yalnızca kasada |
 | `GUARD_GATEWAY_SECRET` | LiteLLM (`.env`) ve guard-service (kasa) | LiteLLM → geçit koruma ucu `x-api-key` (KS, ADR-104) |
 | kasa `transit/keys/guard-agent`, `guard-runs` | imza: agent-service / runs-worker (kasa politikası); açık anahtar: guard-service (`transit_public`) | koruma belirtecinin imza anahtarı (başlık `hisar-guard-token`; geçişte eski ad `x-hisar-guard-token` da okunur, kaldırma sonraki iş, ADR-104 Ek 5; RS256, `aud = guard-service`; KS) |
@@ -382,6 +384,7 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | `LITELLM_MASTER_KEY` | **komut yok, elle:** `.env` → `make bao-import` → litellm, litellm-admin, ops-api yeniden başlatılır |
 | Nesne deposu kullanıcıları | **komut yok, elle:** `.env` → `objectstore-init` yeniden çalıştırılır → servis yeniden başlatılır |
 | `RAG_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → çağıran ve rag-service yeniden başlatılır (`make up-app`) |
+| `BRAVE_API_KEY` | **elle:** Brave panelinde yeni anahtar → `.env` → `make bao-import` → `make up-app` (agent-service, runs-worker); eski anahtar ikisi yeniden açıldıktan sonra Brave panelinde silinir |
 | `GUARD_TOKEN_*`, `LITELLM_ADMIN_TOKEN_GUARD` | `make secret-rotate name=<AD>` → `make up-app` → `make secret-retire name=<AD>` → `make up-app` (kesintisiz; çağrılan önceki değeri de kabul eder) |
 | `GUARD_GATEWAY_SECRET` | **elle, sırayla** (LiteLLM yalnızca güncel değeri taşır; litellm yeniden başlaması sohbeti kısa keser → bakım penceresinde): 1) `.env`'de eski değeri `GUARD_GATEWAY_SECRET_PREVIOUS` satırına taşı, `GUARD_GATEWAY_SECRET`'e yeni değer → `make bao-import` → `docker compose restart guard-service` (yeni + önceki kabul); 2) `docker compose up -d litellm` (yeni değerle); 3) `GUARD_GATEWAY_SECRET_PREVIOUS` satırını sil → `make bao-import` → `docker compose restart guard-service` |
 | `SANDBOX_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → `make up-app` (kümedeki Secret ve servis de yenilenir) |

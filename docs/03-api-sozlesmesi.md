@@ -1105,6 +1105,16 @@ GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, 
 - Olaylar, gövdeleri, en az bir kez teslim ve deneme kuralı: Çalıştırmalar › **Webhook** (dış istemcinin bölümü, tek
   kaynak). Görüşme sonucu olayını harness tüketir (voice'un iç olayı `voice.call_outcome_recorded`, B4).
 
+```
+GET /tenants/me/web-search                (asistan gören herkes) → {allowed, editable, set_by: tenant|operator|null, monthly_limit}
+PUT /tenants/me/web-search {allowed, reason?}   (harness.tasks.limits; varsayılan owner) → aynı gövde
+```
+
+- Kurumun web araması ayarı (WA, ADR-107): `allowed` = kısıt bayrağı `web_search_allowed` (varsayılan kapalı; kurumun
+  kararı, operatör değiştiremez). Görev ayarlarıyla aynı mekanizma: değişiklik "kurum:" izli `limit.changed` olarak
+  `audit_log`'da, gerekçe isteğe bağlı. `monthly_limit` = `web_searches_per_month` (operatörün; 0 = sınırsız).
+  Kurulumda açık olup olmadığı `/auth/me` › `features.web_search`. Yeni hata kodu yok (izinsiz değişiklik `forbidden`).
+
 ### Asistan arşivi (AR, ADR-074)
 
 ```
@@ -1238,6 +1248,8 @@ PUT    /tenants/me/sandbox-internet {mode}       → {mode}
   alanlara HTTPS ile çıkar. Değişiklik sonraki çalıştırmadan geçerli. Ekleme / silme denetime yazılır.
 - Asistan tanımında `browser` (TA, ADR-078; kapalıyken sözlükte yok): web tarayıcısı aynı listeyle; liste boşsa
   tarayıcı araçları verilmez. Platform açıklığı `/auth/me` › `features.browser` (`BROWSER_ENABLED` ve sandbox).
+- `/auth/me` › `features.web_search` (WA, ADR-107): kurulumda web araması açık mı (`WEB_SEARCH_ENABLED`); eski
+  istemci alanı yok sayar. Kurumun ayrıca açması gerekir (`web_search_allowed`, kurum sahibi).
   `browser_read_only` (kapalıyken sözlükte yok): yazan araçlar verilmez.
   Tarayıcının yazan araçları (tıklama, yazma, form) onay kartında `connection: "browser"`, `tool: browser_…`.
 - Asistan tanımında `voice` (SES S6, ADR-089; kapalıyken sözlükte yok): `{voice (hazır ses ya da kurum sesinin
@@ -2214,6 +2226,23 @@ kipi; kısaltılmış yanıt, talimat metni dönmez):
  "masked_text": "Bana patron başkan de", "refusal": null}
 ```
 
+### İç uç: web araması sorgusu maskesi (WA, ADR-107)
+
+İç ağ, Traefik'ten açılmaz. Yalnızca agent-service ve runs-worker (çağıran başına servis belirteci
+`GUARD_TOKEN_AGENT` / `GUARD_TOKEN_RUNS`, iki ayrı değer; başka çağıran ve belirteçsiz istek `not_authenticated` 401).
+
+```
+POST /internal/mask {tenant_id, text (1–400)} → {text}
+```
+
+- Kurumun saklama maskesi uygulanır: varsayılan profil ∪ taban, KVKK varlıkları ve özel kurallar MASKE kipinde
+  (sohbet soru konuları ve görev e-postasıyla aynı kural). Kurum gövdede; çağıran koşunun kanıtından okur.
+- Gövde katı: bilinmeyen alan ya da 400 karakteri aşan metin `validation_error` (422; girdi yansıtılmaz).
+- Metin saklanmaz, loglanmaz, sayılmaz (`guard_activity` ve metrik yok).
+- Hata (kurallar okunamadı) `internal_error` 500; maskesiz metin dönmez. Çağıran bu durumda aramayı yapmaz (fail-closed).
+- guard-service açılışta `WEB_SEARCH_ENABLED` açıksa iki belirteci ister; kapalıyken isteğe bağlı (tanımsız belirteç
+  hiçbir çağrıyı geçirmez).
+
 ## agent-service (8300)
 
 OpenAI uyumlu uç nokta sunar; böylece müşteri kodu ve hazır OpenAI istemcileri aynı şekilde bağlanır.
@@ -2600,6 +2629,12 @@ max_tool_calls: 8
 ```
 
 Katalog şablonlarında `knowledge_bases` boştur; müşteri çatallarken doldurur.
+
+Yerleşik araçlar (`tools`): `search_documents`, `list_documents`, `get_document`, `calculate`, `web_search`; başka ad
+`validation_error` (422). `web_search` (WA, ADR-107) internette arar; koşuda yalnızca kurulum (`WEB_SEARCH_ENABLED`,
+`/auth/me` › `features.web_search`) ve kurum ayarı (`web_search_allowed`) açıkken verilir, kapalıyken tanımda kalır
+ama etkisizdir. Şablondan türetilen asistanda araç listesi değişirse (ör. `web_search` eklenirse) "doğrulanmış şablon"
+rozeti düşer (`verified: false`). Kök ve demo şablonlarında `web_search` yoktur.
 
 **Görüşme sonucu şeması** (`outcome`, ADR-100, GS): asistanın görüşmeden sonra kaydedeceği alanlar. Varsayılan kapalı;
 yoksa tanımda alan yoktur (parmak izi değişmez). Şablonla taşınır.

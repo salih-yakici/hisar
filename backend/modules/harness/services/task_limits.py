@@ -23,7 +23,7 @@ DEFAULT_REASON = "kurum ayarı"
 @dataclass(frozen=True)
 class TaskLimitRow:
     key: str
-    group: str                 # level3 | level4 | guard | email | platform
+    group: str                 # level3 | level4 | guard | email | platform (kişi bütçesi, web araması: kendi grupları)
     value: int
     default: int
     min: int | None
@@ -77,7 +77,7 @@ class TaskLimitsService:
             if last is not None and not _by(last).startswith(TENANT_ACTOR):
                 raise AppError("forbidden", 403, "Bu değeri operatör koydu; varsayılana operatör döndürür")
             await uow.limits.reset(actor.tenant_id, limit, TENANT_ACTOR + actor.subject,
-                                   (reason or "").strip()[:300] or DEFAULT_REASON)
+                                   (reason or "").strip()[:300] or DEFAULT_REASON, by_tenant=True)
 
     def _editable(self, actor: Principal, key: str) -> Limit:
         actor.require(Perm.TASK_LIMITS)

@@ -37,9 +37,10 @@ SKILLS = {
 
 
 class Limits:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, overrides: dict[str, int] | None = None) -> None:
         sections = tomllib.loads(path.read_text(encoding="utf-8")).values()
         self._values = {k: v for section in sections if isinstance(section, dict) for k, v in section.items()}
+        self._values.update(overrides or {})      # kurumun açtığı ayar (WA: `web_search_allowed`)
 
     async def get(self, tenant_id, limit) -> int:
         return self._values[str(limit.value)]
@@ -146,10 +147,26 @@ class FixedLibrary:
         return []
 
 
-def _runner(http, model: str, context: int, limits_path: Path, schemas: list[dict], client: Client, definition):
+def _runner(http, model: str, context: int, limits_path: Path, schemas: list[dict], client: Client, definition,
+            web_ports=None):
     stored = StoredAssistant("bench", "Bench", definition, ())
-    return build_eval_runner(http, model, context, Limits(limits_path), Directory(schemas), client,
-                             Pending(client.calls), Store(stored), SKILLS, InMemorySaver())
+    if web_ports is None:            # web'siz koşu: çağrı WA öncesiyle aynı (taban eski çekirdekte de koşar)
+        return build_eval_runner(http, model, context, Limits(limits_path), Directory(schemas), client,
+                                 Pending(client.calls), Store(stored), SKILLS, InMemorySaver())
+    return build_eval_runner(http, model, context, Limits(limits_path, WEB_ALLOWED), Directory(schemas),
+                             client, Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
+                             web_search=web_ports)
+
+
+WEB_ALLOWED = {"web_search_allowed": 1}      # kurum bayrağı (varsayılan 0): verilmezse araç modele hiç verilmez
+
+
+def _web_ports():
+    """Sahte web portları ve turu yazılacak sağlayıcı (WA). `web_bench` yalnızca web'li senaryoda yüklenir: taban
+    (`--web off`) WA öncesi çekirdekte de koşar."""
+    import web_bench
+
+    return web_bench.ports()
 
 
 def _caller(key: str) -> CallerKey:
@@ -158,13 +175,17 @@ def _caller(key: str) -> CallerKey:
 
 
 async def run_scenario(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
-                       instructions: str, content: str, respond, *, orchestrator: bool) -> dict:
-    """Bir senaryo koşusu: (araç çağrıları, cevap, alt görev sayısı, jeton, süre, hata)."""
-    definition = Definition("strong", instructions, (), 0.2, max_tool_calls=12, mcp=(CONNECTION,), mcp_write=True,
-                            stream=False, planning=True, subtasks=orchestrator,
-                            skills=tuple(SKILLS))
+                       instructions: str, content: str, respond, *, orchestrator: bool, web=None) -> dict:
+    """Bir senaryo koşusu: (araç çağrıları, cevap, alt görev sayısı, jeton, süre, hata). `web`: sahte web sonucu
+    (`web_bench`; verilirse asistanda `web_search` açık ve kurum bayrağı 1); `web_attempts` modelin web araması."""
+    definition = Definition("strong", instructions, ("web_search",) if web is not None else (), 0.2,
+                            max_tool_calls=12, mcp=(CONNECTION,), mcp_write=True, stream=False, planning=True,
+                            subtasks=orchestrator, skills=tuple(SKILLS))
     client = Client(respond)
-    runner = _runner(http, model, context, limits_path, schemas, client, definition)
+    web_ports, fake = _web_ports() if web is not None else (None, None)
+    if fake is not None:
+        fake.turn = web
+    runner = _runner(http, model, context, limits_path, schemas, client, definition, web_ports)
     caller = _caller(key)
     started, error, answer, meta, usage, trace = time.perf_counter(), None, "", {}, {}, ()
     try:
@@ -175,7 +196,7 @@ async def run_scenario(http, key: str, model: str, context: int, limits_path: Pa
     except AppError as exc:
         error, trace = exc.code, getattr(getattr(exc, "result", None), "trace", ())
     return {"calls": client.calls, "answer": answer, "error": error, "tokens": usage.get("total_tokens", 0),
-            "trace": trace,
+            "trace": trace, "web_attempts": fake.attempts if fake is not None else 0,
             "subtasks": sum(1 for s in meta.get("steps") or () if str(s.get("tool", "")).startswith("sub_task:")),
             "seconds": round(time.perf_counter() - started, 2)}
 
@@ -238,22 +259,34 @@ DOCUMENT_TOOLS = ("search_documents", "list_documents", "get_document")
 
 
 async def run_retrieval(http, key: str, model: str, context: int, limits_path: Path, instructions: str,
-                        mode: RetrievalMode, turns: list[tuple[str, list[SearchHit]]], on_turn=None) -> dict:
+                        mode: RetrievalMode, turns: list[tuple[str, list[SearchHit]]], on_turn=None,
+                        web: list | None = None) -> dict:
     """Arama kipi (RM): doküman araçlı asistan, sahte arama ve kitaplıkla; çok turlu senaryoda önceki turların cevabı
     geçmişe girer. `on_turn(i)` her turdan önce (ölçüm penceresi). Sonuç son turun: cevap, adım adları, kaynak sayısı,
     "bulunamadı" işareti, jeton, süre, hata. Bir turda motor hatası (geçit hataları da `AppError`) olursa koşu o turda
-    durur ve `error` turun numarasıyla döner (`turn1:model_timeout`): sonraki tur boş geçmişle puanlanmaz."""
-    definition = Definition("strong", instructions, DOCUMENT_TOOLS, 0.2, max_tool_calls=8, stream=False,
+    durur ve `error` turun numarasıyla döner (`turn1:model_timeout`): sonraki tur boş geçmişle puanlanmaz.
+    `web`: turların sahte web sonucu (WA, `web_bench`; None = web araması yok, çağrı WA öncesiyle aynı)."""
+    tools = DOCUMENT_TOOLS + (("web_search",) if web is not None else ())
+    definition = Definition("strong", instructions, tools, 0.2, max_tool_calls=8, stream=False,
                             retrieval_mode=mode)
     search, library = FixedSearch(), FixedLibrary(uuid.uuid4(), "İK politikaları")
     client = Client(lambda *_: "")
     stored = StoredAssistant("bench", "İK asistanı", definition, (library.collection,))
-    runner = build_eval_runner(http, model, context, Limits(limits_path), Directory([]), client,
-                               Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
-                               search=search, library=library)
+    if web is None:
+        runner = build_eval_runner(http, model, context, Limits(limits_path), Directory([]), client,
+                                   Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
+                                   search=search, library=library)
+        fake = None
+    else:
+        web_ports, fake = _web_ports()
+        runner = build_eval_runner(http, model, context, Limits(limits_path, WEB_ALLOWED), Directory([]),
+                                   client, Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
+                                   search=search, library=library, web_search=web_ports)
     caller, history, out = _caller(key), [], {}
     for i, (content, hits) in enumerate(turns):
         search.hits = hits
+        if fake is not None:
+            fake.turn = web[i] if web[i] is not None else []
         if on_turn:
             on_turn(i)
         sent = [*history, {"role": "user", "content": content}]

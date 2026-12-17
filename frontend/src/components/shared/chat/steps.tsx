@@ -310,6 +310,8 @@ export function stepLabel(step: ChatStepRef, documents?: DocumentNames): string 
     }
     case "calculate":
       return translate("Hesapladı: {{expression}}", { expression: String(a.expression ?? "") })
+    case "web_search":
+      return translate("İnternette aradı: “{{query}}”", { query: String(a.query ?? "") })
     case "search_tools":
       return translate("Araç aradı: “{{query}}” — {{count}} araç bulundu", {
         query: String(a.query ?? ""),

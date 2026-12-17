@@ -139,6 +139,24 @@ def telephony_problems(values: dict[str, str]) -> list[str]:
     return problems
 
 
+def web_search_problems(values: dict[str, str]) -> list[str]:
+    """Web araması (WA, ADR-107; her ortamda): açıkken platformun Brave anahtarı şart (`make bao-import` kasaya yalnızca
+    agent-service ve runs-worker'a yazar; yoksa araç hiçbir koşuya verilmez). guard-service belirteçleri
+    (`GUARD_TOKEN_AGENT` / `_RUNS`) kasanın ürettiği uygulama sırlarıdır, `.env`'de olmaz; ilk geçişte `.env`'den
+    alınırlarsa iki ayrı değer olmalı (guard-service aynı değerle açılmaz). Çıkış vekili (`EGRESS_PROXY`,
+    `search-egress` ağı) compose'da sabit (tests/test_compose_hardening.py). Kapalıyken denetim yok."""
+    if not _on(values, "WEB_SEARCH_ENABLED"):
+        return []
+    problems = []
+    key = values.get("BRAVE_API_KEY", "")
+    if not key or PLACEHOLDER in key:
+        problems.append("BRAVE_API_KEY (WEB_SEARCH_ENABLED=true; anahtarsız web araması açılmaz)")
+    agent, runs = values.get("GUARD_TOKEN_AGENT"), values.get("GUARD_TOKEN_RUNS")
+    if agent and agent == runs:
+        problems.append("GUARD_TOKEN_AGENT ile GUARD_TOKEN_RUNS ayrı değer olmalı")
+    return problems
+
+
 def fill(text: str) -> str:
     lines = text.splitlines(keepends=True)
     values: dict[str, str] = {}
@@ -294,7 +312,8 @@ def _verify(approles_missing: list[str]) -> int:
         return 1
     values = {m.group(1): m.group(2) for line in _env().read_text(encoding="utf-8").splitlines()
               if (m := _LINE.match(line))}
-    insecure = production_problems(values, approles_missing) + telephony_problems(values)
+    insecure = (production_problems(values, approles_missing) + telephony_problems(values)
+                + web_search_problems(values))
     if insecure:
         print(f"HATA: HISAR_ENV={values.get('HISAR_ENV')} için ayarlanmalı: {', '.join(insecure)}", file=sys.stderr)
         return 1

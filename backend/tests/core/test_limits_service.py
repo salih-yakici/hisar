@@ -8,7 +8,7 @@ from hisar_core.limits import Limit, LimitsService
 
 DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.ACTIVE_TENANTS: 3, Limit.AGENT_MAX_TURNS: 8,
             Limit.MARKETPLACE_ENABLED: 0, Limit.TASK_FAILURES_TO_PAUSE: 3,
-            Limit.TASK_FULL_MIN_DAYS: 30, Limit.TASK_TPM: 20000}
+            Limit.TASK_FULL_MIN_DAYS: 30, Limit.TASK_TPM: 20000, Limit.WEB_SEARCH_ALLOWED: 0}
 T = uuid.uuid4()
 
 
@@ -145,3 +145,21 @@ async def test_within_bounds_skips_double_rule_but_needs_platform_range():
         await svc.change(T, Limit.TASK_TPM, 1, "kurum:u", "pilot", within_bounds=True)
     assert exc.value.code == "limit_not_tenant_scoped"
     assert svc.default(Limit.TASK_FULL_MIN_DAYS) == 30
+
+
+async def test_tenant_decided_flag_is_read_only_for_the_operator():
+    """WA (ADR-107 Karar 1): `web_search_allowed` kurumun kararı — operatör yolu (konsol, `make limit-set` / `reset`)
+    açamaz, kapatamaz, varsayılana döndüremez; kurum kendi ayarından (aralık içinde) değiştirir ve geri alır."""
+    svc, store = _svc()
+    for call in (svc.change(T, Limit.WEB_SEARCH_ALLOWED, 1, "ops:nobetci", "müşteri istedi"),
+                 svc.change(T, Limit.WEB_SEARCH_ALLOWED, 0, "ops:nobetci", "kapat")):
+        with pytest.raises(AppError) as exc:
+            await call
+        assert (exc.value.code, exc.value.status) == ("forbidden", 403)
+    assert store.saved == []
+    assert await svc.change(T, Limit.WEB_SEARCH_ALLOWED, 1, "kurum:u", "kurum ayarı", within_bounds=True) == 0
+    with pytest.raises(AppError) as exc:
+        await svc.reset(T, Limit.WEB_SEARCH_ALLOWED, "ops:nobetci", "kapat")
+    assert (exc.value.code, exc.value.status) == ("forbidden", 403)
+    assert await svc.get(T, Limit.WEB_SEARCH_ALLOWED) == 1
+    assert await svc.reset(T, Limit.WEB_SEARCH_ALLOWED, "kurum:u", "kurum ayarı", by_tenant=True) == (1, 0)

@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from hisar_core.json_values import is_array, is_object
+from modules.harness.domain.web_search import NO_RESULTS as NO_WEB_RESULTS
 
-# Yerleşik araçların boş sonuç metinleri (toolbox.py)
+# Yerleşik araçların boş sonuç metinleri (toolbox.py; web araması `domain/web_search.py`)
 BUILTIN_EMPTY = frozenset({"Sonuç yok.", "Hazır doküman yok.", "Erişilebilir koleksiyon yok.", "Sonuç boş.",
-                           "Doküman boş."})
+                           "Doküman boş.", NO_WEB_RESULTS})
 LIST_SEARCH_DEPTH = 3       # liste alanı en çok bu derinlikte aranır
 _LIST_KEYS = ("issues", "results", "items", "values", "records", "rows", "nodes", "pages", "documents", "entries",
               "data", "resources")

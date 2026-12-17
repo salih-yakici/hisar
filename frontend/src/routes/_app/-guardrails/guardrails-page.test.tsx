@@ -237,3 +237,28 @@ describe("Koruma › Dene", () => {
     await waitFor(() => expect(screen.getByText("Uygulansaydı: engellenirdi")).toBeInTheDocument())
   })
 })
+
+describe("Koruma › İnternette arama (WA)", () => {
+  const SETTINGS = { allowed: false, editable: true, set_by: null, monthly_limit: 300 }
+
+  it("asistanları görene panel; izinli kişi anahtarı değiştirebilir", async () => {
+    stubApi(base({ "/tenants/me/web-search": SETTINGS, "/assistants": [] }))
+    await renderRoute(PAGE, me([VIEW, "studio.assistants.view", "harness.tasks.limits"]))
+    const panel = await screen.findByRole("region", { name: "İnternette arama" })
+    expect(await within(panel).findByRole("switch", { name: "Asistanlar internette arayabilir" })).toBeEnabled()
+  })
+
+  it("görev ayarı izni yoksa salt okunur", async () => {
+    stubApi(base({ "/tenants/me/web-search": SETTINGS, "/assistants": [] }))
+    await renderRoute(PAGE, me([VIEW, "studio.assistants.view"]))
+    const panel = await screen.findByRole("region", { name: "İnternette arama" })
+    expect(await within(panel).findByRole("switch", { name: "Asistanlar internette arayabilir" })).toBeDisabled()
+  })
+
+  it("asistanları göremeyene panel yok", async () => {
+    stubApi(base())
+    await renderRoute(PAGE, MEMBER)
+    await screen.findByRole("heading", { level: 1, name: "Koruma" })
+    expect(screen.queryByRole("region", { name: "İnternette arama" })).toBeNull()
+  })
+})

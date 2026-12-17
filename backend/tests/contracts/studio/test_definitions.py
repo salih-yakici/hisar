@@ -21,8 +21,14 @@ Kullanıcı tarafı — harness (koşuda arama kipi, RM) şuna dayanır:
 - `Definition.context_keep_pct` (BGD, özetten sonra aynen kalan kısım): boş → `None` (kurumun ayarı), kaydedilen
   değer aynen döner; aralık dışı `validation_error` (422) ve taslak değişmez;
 - `Definition.sampling` (MAY, gelişmiş model ayarları): boş → `{}`; rolün modelinin şemasındaki değer kaydedilip aynen
-  döner; şemada olmayan ad ya da aralık dışı değer `validation_error` (422, `sampling.<ad>`) ve taslak değişmez.
+  döner; şemada olmayan ad ya da aralık dışı değer `validation_error` (422, `sampling.<ad>`) ve taslak değişmez;
+- yerleşik araç `web_search` (WA, ADR-107; `BUILTIN_TOOLS`): tanımda kaydedilip aynen döner, bilinmeyen araç
+  `validation_error` (422). Verilip verilmemesi koşuda (kurulum, kurum ayarı, kanal) harness'ın kararıdır.
+
+Kullanıcı tarafı — portal ("doğrulanmış şablon" rozeti, `is_verified`): şablondan türetilen asistanın araç listesi
+değişince (ör. `web_search` eklenince) rozet düşer; garanti şablonun tanımına aittir (WA teslim notu, ai-quality).
 """
+from dataclasses import replace
 from uuid import uuid4
 
 import pytest
@@ -36,6 +42,7 @@ from modules.studio.contract import (
     AssistantLevels,
     Definition,
     RetrievalMode,
+    is_verified,
 )
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.services.definitions import AssistantDefinitionsService
@@ -220,3 +227,22 @@ async def test_sampling_for_harness(scope):
             assert _code(e) == ("validation_error", 422)
             assert e.value.details == [{"field": f"sampling.{next(iter(bad))}", "issue": "invalid"}]
         assert (await svc.get(owner, a.id)).definition.sampling == {"top_k": 40}
+
+
+async def test_web_search_tool_and_verified_badge(scope):
+    verified = {"soz-satis": replace(V1["soz-satis"], verified=True)}
+    svc: AssistantDefinitions = AssistantDefinitionsService(scope.scope, verified)
+    owner = scope.actor()
+    async with made(scope) as m:
+        a = await svc.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
+        m.track(scope.acme, a.id)
+        assert is_verified(a, verified)                                     # şablondakiyle aynı tanım
+        web = replace(a.definition, tools=("search_documents", "web_search"))
+        u = await svc.update(owner, a.id, a.name, None, web, [])
+        assert (await svc.get(owner, a.id)).definition.tools == ("search_documents", "web_search")
+        assert not is_verified(u, verified)                                 # araç listesi değişti: rozet düşer
+        back = await svc.update(owner, a.id, a.name, None, a.definition, [])
+        assert is_verified(back, verified)
+        with pytest.raises(AppError) as e:
+            await svc.update(owner, a.id, a.name, None, replace(a.definition, tools=("web_fetch",)), [])
+        assert _code(e) == ("validation_error", 422)

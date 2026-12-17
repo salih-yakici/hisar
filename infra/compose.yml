@@ -310,7 +310,8 @@ services:
       retries: 10
 
   # MCP çıkış vekili (ADR-021): LiteLLM'in MCP istemcisi dışarıya yalnızca buradan çıkar; iç/özel adresler
-  # ağ düzeyinde reddedilir (DNS hilesi dahil). Önbellek yok, yalnızca istek satırı loglanır.
+  # ağ düzeyinde reddedilir (DNS hilesi dahil). Önbellek yok, yalnızca istek satırı loglanır. Web araması (WA,
+  # ADR-107): agent-service / runs-worker `search-egress`'ten gelir, yalnızca api.search.brave.com:443 (squid kuralı)
   mcp-egress:
     <<: *restart
     image: ubuntu/squid:6.6-24.04_edge@sha256:8a3baed477e2c282ab8aa5edad442f69873246964f225c5c2ae8364b6610963c
@@ -318,6 +319,7 @@ services:
       - ./mcp-egress/squid.conf:/etc/squid/squid.conf:ro
     networks:
       egress: {ipv4_address: 172.30.241.250}
+      search-egress: {}
       outbound: {}
       mcp-demo: {}
     healthcheck:
@@ -581,6 +583,7 @@ services:
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # cevaplar yazıldıkça aksın (asistan başına ayrıca)
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}          # kod çalıştırma (DP K1 b: sunucuda gVisor doğrulanana kadar false)
       BROWSER_ENABLED: ${BROWSER_ENABLED:-false}         # web tarayıcısı (TA, ADR-078): sunucuda gVisor altında denenince
+      WEB_SEARCH_ENABLED: ${WEB_SEARCH_ENABLED:-false}   # web araması (WA, ADR-107): /auth/me features.web_search
       EVAL_WORKER_ENABLED: "true"                        # DBOS işçisi bu süreçte: değerlendirme, bildirim (H17)
       DBOS__VMID: portal-api-1                           # DBOS executor kimliği: kopya başına benzersiz ve kalıcı
     # gpu-server: kurum sesinin örneği TTS modelinin kayıt defterine yüklenir (SES S4a, ADR-088 eki; models.toml portu)
@@ -679,6 +682,11 @@ services:
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # platform anahtarı; portal-api ile aynı değer
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}          # kod çalıştırma (DP K1 b: sunucuda gVisor doğrulanana kadar false)
       BROWSER_ENABLED: ${BROWSER_ENABLED:-false}         # web tarayıcısı (TA, ADR-078): sunucuda gVisor altında denenince
+      # Web araması (WA, ADR-107): Brave'e yalnızca search-egress → mcp-egress; sorgu önce guard-service'te maskelenir.
+      # BRAVE_API_KEY ve GUARD_SERVICE_TOKEN (GUARD_TOKEN_AGENT) kasadan (services.toml)
+      WEB_SEARCH_ENABLED: ${WEB_SEARCH_ENABLED:-false}
+      EGRESS_PROXY: http://mcp-egress:3128
+      GUARD_SERVICE_URL: http://guard-service:8500
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: müşteri anahtarı geçer (ADR-009)
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}                 # kurum belirtecinin iss tabanı (SG F2)
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080         # realm JWKS
@@ -698,9 +706,10 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
-    # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08); sandbox: kod çalıştırma (ADR-042)
+    # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08); sandbox: kod çalıştırma (ADR-042);
+    # search-egress: yalnızca web araması vekili (WA)
     secrets: [{source: approle-agent-service, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, db, cache, objects, llm, iam, app, edge, metrics, sandboxk8s]
+    networks: [vault, db, cache, objects, llm, iam, app, edge, metrics, sandboxk8s, search-egress]
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -730,6 +739,10 @@ services:
       CHAT_STREAMING: ${CHAT_STREAMING:-true}
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}          # kod çalıştırma (DP K1 b: sunucuda gVisor doğrulanana kadar false)
       BROWSER_ENABLED: ${BROWSER_ENABLED:-false}         # web tarayıcısı (TA, ADR-078): sunucuda gVisor altında denenince
+      # Web araması (WA, ADR-107): agent-service ile aynı; GUARD_SERVICE_TOKEN kasada GUARD_TOKEN_RUNS
+      WEB_SEARCH_ENABLED: ${WEB_SEARCH_ENABLED:-false}
+      EGRESS_PROXY: http://mcp-egress:3128
+      GUARD_SERVICE_URL: http://guard-service:8500
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: kuyruktaki müşteri anahtarı (ADR-009)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       RAG_SERVICE_URL: http://rag-service:8200
@@ -745,7 +758,8 @@ services:
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     secrets: [{source: approle-runs-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, db, cache, objects, llm, app, sandboxk8s, metrics]   # metrics: Prometheus kazıması (DZ1 B2)
+    # metrics: Prometheus kazıması (DZ1 B2); search-egress: yalnızca web araması vekili (WA, iç ağ)
+    networks: [vault, db, cache, objects, llm, app, sandboxk8s, metrics, search-egress]
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -942,6 +956,8 @@ services:
       CATALOG_DIR: /etc/hisar/catalog                    # catalog/guardrails: KVKK paketi, yargıç istemi
       # Yargıç anahtarı (K1): kurumun takımında kısa ömürlü anahtar, yönetim geçidinden kendi belirteciyle (9a)
       LITELLM_ADMIN_URL: http://litellm-admin:8700
+      # WA (ADR-107): açıkken GUARD_TOKEN_AGENT / _RUNS (kasa) açılışta zorunlu ve ayrı (`/internal/mask`)
+      WEB_SEARCH_ENABLED: ${WEB_SEARCH_ENABLED:-false}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
@@ -1575,11 +1591,18 @@ networks:
   edge:
     ipam:
       config: [{subnet: 172.30.240.0/24, ip_range: 172.30.240.0/25}]   # dinamik adresler .0–.127; traefik .250
-  # ADR-021: LiteLLM ↔ mcp-egress yalnızca. internal: dışarıya rota yok; squid bu alt ağı tanır (src ACL)
+  # ADR-021: mcp-egress ↔ LiteLLM (MCP) ve portal-api (OAuth, ADR-072). internal: dışarıya rota yok; squid bu alt ağı
+  # tanır (src ACL). Web araması bu ağda değil: search-egress (WA, ADR-107)
   egress:
     internal: true
     ipam:
       config: [{subnet: 172.30.241.0/24, ip_range: 172.30.241.0/25}]
+  # WA (ADR-107): agent-service / runs-worker ↔ mcp-egress yalnızca, web araması için. internal; sabit adres yok. Alt ağ
+  # squid'in `search_clients` ACL'iyle aynı (infra/mcp-egress/squid.conf): bu kaynaktan yalnızca Brave'e CONNECT
+  search-egress:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.247.0/24}]
   # ADR-048: webhook-worker ↔ webhook-egress yalnızca; squid bu alt ağı tanır (src ACL)
   hookegress:
     internal: true

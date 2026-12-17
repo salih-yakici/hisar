@@ -14,6 +14,7 @@ from apps.agent_service.wiring.infra import (
     build_marketplace_source,
     build_sandbox,
     build_scaling,
+    build_web_search,
 )
 from hisar_core import durable, errors, metrics
 from hisar_core.body_limit import BodyLimitMiddleware
@@ -62,6 +63,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 transport=transport,
             ) as client:
                 app.state.http = client
+                build_web_search(settings, app.state)          # WA; kurulumda kapalıysa None
                 # sandbox-service: komutlar uzun sürebilir; ayrı istemci (zaman aşımı istek başına)
                 async with httpx.AsyncClient(timeout=settings.sandbox_http_timeout_s) as sandbox_client:
                     app.state.sandbox = build_sandbox(settings, sandbox_client)
@@ -69,6 +71,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                         yield
         finally:
             await app.state.checkpointers.close()
+            if getattr(app.state, "web_http", None) is not None:
+                await app.state.web_http.aclose()
             if app.state.file_store is not None:
                 await app.state.file_store.aclose()
             app.state.jobs_client.destroy()

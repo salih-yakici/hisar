@@ -15,6 +15,7 @@ import { ProfilesPanel } from "@/features/guardrails/components/profiles-panel"
 import { TryTab } from "@/features/guardrails/components/try-tab"
 import { useGuardProfiles } from "@/features/guardrails/hooks/use-guard"
 import { SandboxDomainsPanel } from "@/features/sandbox/components/sandbox-domains-panel"
+import { WebSearchPanel } from "@/features/web-search/components/web-search-panel"
 import { can } from "@/lib/permissions"
 import { profileUsage } from "./profile-usage"
 
@@ -29,7 +30,8 @@ export const searchSchema = z.object({
   days: z.literal(ACTIVITY_DAYS).optional().catch(undefined),
 })
 
-/** Koruma (ana menü, KS): profiller, kurum tabanı, Dene ve Etkinlik; altında internet erişimi (yalnızca yönetici).
+/** Koruma (ana menü, KS): profiller, kurum tabanı, Dene ve Etkinlik; altında internet erişimi (yalnızca yönetici) ve
+ * internette arama (WA; asistanları gören okur, `harness.tasks.limits` değiştirir).
  * Üye salt okunur görür; Dene profil düzenleyene. Yetki backend'de. Eski Ayarlar › Güvenlik adresi buraya yönlenir. */
 export function GuardrailsPage() {
   const { t } = useTranslation()
@@ -109,6 +111,9 @@ export function GuardrailsPage() {
         </Tabs>
       </section>
       {manager && <SandboxDomainsPanel />}
+      {canSeeAssistants && (
+        <WebSearchPanel canEdit={can(me, "harness.tasks.limits")} installed={me.features?.web_search ?? false} />
+      )}
     </div>
   )
 }

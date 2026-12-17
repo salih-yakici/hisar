@@ -7087,6 +7087,17 @@
             "default": false,
             "title": "Semantic Guard",
             "type": "boolean"
+          },
+          "web_search": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Web Search"
           }
         },
         "title": "FeaturesOut",
@@ -16848,6 +16859,71 @@
           "updated_at"
         ],
         "title": "WaitPhraseOut",
+        "type": "object"
+      },
+      "WebSearchSettingsIn": {
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "WebSearchSettingsIn",
+        "type": "object"
+      },
+      "WebSearchSettingsOut": {
+        "description": "Kurumun web araması ayarı (WA, ADR-107): açık mı, bu kişi değiştirebilir mi, kimin koyduğu; aylık sınır\noperatörün (0 = sınırsız). Kurulumda açık olup olmadığı `/auth/me` `features.web_search`.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "monthly_limit": {
+            "title": "Monthly Limit",
+            "type": "integer"
+          },
+          "set_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tenant",
+                  "operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set By"
+          }
+        },
+        "required": [
+          "allowed",
+          "editable",
+          "set_by",
+          "monthly_limit"
+        ],
+        "title": "WebSearchSettingsOut",
         "type": "object"
       },
       "WebhookCreatedOut": {
@@ -26717,6 +26793,61 @@
           }
         },
         "summary": "Save Wait Phrase"
+      }
+    },
+    "/tenants/me/web-search": {
+      "get": {
+        "operationId": "web_search_settings_tenants_me_web_search_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSearchSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Web Search Settings"
+      },
+      "put": {
+        "description": "Kurum açar ya da kapatır (varsayılan kapalı); sorgu yurt dışındaki arama hizmetine gider (ADR-107).",
+        "operationId": "set_web_search_tenants_me_web_search_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebSearchSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSearchSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Web Search"
       }
     },
     "/tenants/me/webhooks": {

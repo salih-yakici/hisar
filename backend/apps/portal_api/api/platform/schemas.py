@@ -41,6 +41,7 @@ class FeaturesOut(OutModel):
     chat_streaming: bool = True
     code_exec: bool = True          # kod çalıştırma bu kurulumda açık mı (DP; sunucuda gVisor doğrulanana kadar kapalı)
     browser: bool = False           # web tarayıcısı (TA, ADR-078): sandbox + BROWSER_ENABLED
+    web_search: bool | None = None  # web araması (WA, ADR-107): WEB_SEARCH_ENABLED; kurum ayarı ayrıca
     semantic_guard: bool = False    # anlamsal koruyucu bu kurulumda çalışıyor mu (AK; yalnızca GPU sunucusunda)
 
 

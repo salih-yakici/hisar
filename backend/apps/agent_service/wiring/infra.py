@@ -1,7 +1,8 @@
-"""agent-service altyapı kurucuları (BK D2): kiracı kapısı ve şifre kutusu, kod çalıştırma ve tarayıcı, sandbox
-dosyaları, taslak rolleri, pazaryeri kaynağı, arka plan koşusu ve bekleme ifadeleri önbelleği. Süreçler (`main`,
+"""agent-service altyapı kurucuları (BK D2): kiracı kapısı ve şifre kutusu, kod çalıştırma ve tarayıcı, web araması,
+sandbox dosyaları, taslak rolleri, pazaryeri kaynağı, arka plan koşusu ve bekleme ifadeleri önbelleği. Süreçler (`main`,
 `runs_worker`) açılışta çağırır; istek sağlayıcıları `dependencies.py`'de, webhook-worker'ın teslimcisi
 `webhooks.py`'de."""
+import logging
 from collections.abc import Callable
 from types import SimpleNamespace
 
@@ -16,10 +17,13 @@ from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.redis_client import redis_from_url
 from hisar_core.sealedbox import SealedBoxOpener
 from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS
+from modules.harness.adapters.brave_search import BraveWebSearch
 from modules.harness.adapters.http_browser_mcp import HttpBrowserMcp
+from modules.harness.adapters.http_query_masker import HttpQueryMasker
 from modules.harness.adapters.pg_run_idempotency import PgRunIdempotency
 from modules.harness.adapters.pg_runs import PgRunStore
 from modules.harness.adapters.pg_task_notices import PgTaskNotices
+from modules.harness.adapters.pg_web_search_usage import PgWebSearchUsage
 from modules.harness.adapters.pg_webhooks import PgWebhooks
 from modules.harness.adapters.redis_gate import RedisGate
 from modules.harness.adapters.s3_file_store import S3FileStore
@@ -27,6 +31,7 @@ from modules.harness.services.agent_runner import ConcurrencyGate
 from modules.harness.services.agent_sources import MarketplaceAgentSource
 from modules.harness.services.caller_service import CallerService
 from modules.harness.services.run_service import Handler, RunService
+from modules.harness.services.web_search_tool import WebSearchPorts
 from modules.harness.services.webhook_service import WebhookNotifier
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import SamplingParam
@@ -43,6 +48,7 @@ from modules.studio.adapters.cached_wait_phrases import CachedWaitPhrases
 from modules.studio.adapters.pg_wait_phrases import PgTenantWaitPhrases
 
 AppState = State | SimpleNamespace     # agent-service `app.state`; runs-worker'da SimpleNamespace
+log = logging.getLogger("hisar.agent")
 
 
 def build_scaling(state: AppState, settings: AgentSettings) -> None:
@@ -82,6 +88,30 @@ def build_guard_tokens(process: str) -> JobTokens | None:
 def build_browser(settings: AgentSettings, sandbox: object) -> HttpBrowserMcp | None:
     """Web tarayıcısı (TA, ADR-078): platform anahtarı açık ve sandbox bağlıysa; yoksa tarayıcı araçları verilmez."""
     return HttpBrowserMcp() if settings.browser_enabled and sandbox is not None else None
+
+
+def build_web_search(settings: AgentSettings, state: AppState) -> None:
+    """Web araması (WA, ADR-107): kurulum bayrağı açık ve anahtar, çıkış vekili, maskeleyici adresi ve belirteci
+    verilmişse `state.web_search`; biri eksikse None (araç hiçbir koşuya verilmez, fail-closed). Brave istemcisi
+    yalnızca vekilden (`trust_env=False`, yönlendirme izlenmez); süreç kapanırken `state.web_http` kapatılır.
+    Maskeleyici iç ağda `state.http` ile (`/internal/mask`). `state.http` ve `state.sessions` önce kurulmuş olmalı."""
+    state.web_search, state.web_http = None, None
+    if not settings.web_search_enabled:
+        return
+    key, proxy = settings.brave_api_key, settings.egress_proxy
+    guard_url, guard_token = settings.guard_service_url, settings.guard_service_token
+    if not (key and proxy and guard_url and guard_token):
+        missing = [name for name, value in (("BRAVE_API_KEY", key), ("EGRESS_PROXY", proxy),
+                                            ("GUARD_SERVICE_URL", guard_url), ("GUARD_SERVICE_TOKEN", guard_token))
+                   if not value]
+        log.warning("agent.web_search_not_configured", extra={"missing": missing})
+        return
+    state.web_http = httpx.AsyncClient(proxy=proxy, trust_env=False, follow_redirects=False,
+                                       timeout=settings.internal_http_timeout_s)
+    state.web_search = WebSearchPorts(
+        BraveWebSearch(state.web_http, key),
+        HttpQueryMasker(state.http, guard_url, guard_token, timeout_s=settings.web_search_mask_timeout_s),
+        PgWebSearchUsage(state.sessions))
 
 
 def build_file_store(settings: AgentSettings, sessions: async_sessionmaker[AsyncSession]) -> S3FileStore | None:

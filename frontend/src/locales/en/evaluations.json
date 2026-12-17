@@ -170,5 +170,7 @@
   "Ajan katmanının yakaladığı sorunlar: {{list}}": "Issues caught by the agent layer: {{list}}",
   "Senaryo olarak kaydet": "Record as a scenario",
   "Soruyu yaz.": "Write the question.",
-  "En fazla {{max}} ifade.": "At most {{max}} phrases."
+  "En fazla {{max}} ifade.": "At most {{max}} phrases.",
+  "Web araması açık: {{count}} soruda cevap internet sonucuna dayanıyor. İnternet sonuçları zamanla değiştiği için bu sorular tekrar koşuda farklı sonuç verebilir.": "Web search is on: in {{count}} questions the answer relies on internet results. Because internet results change over time, these questions may give different results on a rerun.",
+  "Web araması": "Web search"
 }
