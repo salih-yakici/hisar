@@ -352,7 +352,9 @@ const PRODUCT_RULES = ["@typescript-eslint/no-non-null-assertion", "@typescript-
 describe("ESLint yapılandırması: `!` ve tip dönüşümü kuralları (ADR-094 ek 9)", () => {
   const eslint = new ESLint({ cwd: join(SRC, "..") })
   const severity = async (file: string, rule: string) => {
-    const value: unknown = (await eslint.calculateConfigForFile(file)).rules?.[rule]
+    const config = await eslint.calculateConfigForFile(file)
+    if (config === undefined) throw new Error(`${file}: ESLint yapılandırması yok (dosya yok sayılıyor)`)
+    const value: unknown = config.rules?.[rule]
     const level: unknown = Array.isArray(value) ? value[0] : value
     return level === "error" ? 2 : level === "warn" ? 1 : level === "off" || level === undefined ? 0 : level
   }
