@@ -14,11 +14,15 @@ from typing import Any
 from modules.harness.domain.agent import Step
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.subtask import SUB_TASK_STEP
+from modules.harness.domain.web_search import WEB_SEARCH
 
 DOCUMENT_READS = ("search_documents", "get_document")
 # Kaynak üretmeden de dayanaklı cevap verebilen araçlar ve adımlar: başarılıysa koruma devreye girmez
 GROUNDED_WITHOUT_SOURCES = ("list_documents", "calculate")
 GROUNDED_PREFIXES = ("mcp:", "assistant:", SUB_TASK_STEP)
+# Yalnızca sonuç bulduysa dayanak (WA, ADR-107 Karar 6): sıfır sonuç boş adım; sınır, sağlayıcı ve maskeleme hatası
+# başarısız adım — ikisi de dayanak sayılmaz
+GROUNDED_IF_FOUND = (WEB_SEARCH,)
 
 
 def searched(steps: Iterable[Step]) -> bool:
@@ -27,7 +31,8 @@ def searched(steps: Iterable[Step]) -> bool:
 
 
 def _anchored(steps: Iterable[Step]) -> bool:
-    return any(step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith(GROUNDED_PREFIXES))
+    return any(step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith(GROUNDED_PREFIXES)
+                            or (step.tool in GROUNDED_IF_FOUND and not step.empty))
                for step in steps)
 
 
@@ -41,7 +46,7 @@ def ungrounded(assistant: AssistantDefinition, steps: Sequence[Step], sources: S
                decided: bool, needs_documents: bool) -> bool:
     """Sabit "bulunamadı" gerekir mi: cevap dokümana dayanmalı, koruma açık, doküman araması / okuması bu koşuda koştu,
     kaynak yok, ek yok, onay turu değil ve kaynaksız dayanaklı başarılı adım yok (list_documents, calculate, mcp:,
-    assistant:, sub_task:)."""
+    assistant:, sub_task:, sonuç bulan web_search)."""
     return needs_documents and _guarded(assistant, sources, attached=attached, decided=decided) and searched(steps) \
         and not _anchored(steps)
 

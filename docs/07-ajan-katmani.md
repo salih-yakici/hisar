@@ -285,6 +285,7 @@ veritabanından gelir; API ve gömülü pencere OpenAI gibi durumsuz kalır.
 | `compare_documents` | `(doc_a, doc_b)` | hayır — 1.6+ |
 | `extract_fields` | `(document_id, schema)` | hayır — 1.6+ |
 | `calculate` | `(expression)` | hayır |
+| `web_search` | `(query, count?)` — internette arar (WA; aşağıda Web araması) | hayır |
 
 ### calculate neden zorunlu
 
@@ -449,6 +450,43 @@ Bütün internet kipinde okuma da dışarıya istek demektir: sayfadaki gizli ta
 yönlendirirse adres satırıyla veri taşınabilir. Bu kurumun kabul ettiği risktir (portal geçişte açıkça yazar); izin
 listesi kipinde ajan yalnızca kurumun seçtiği alanlara gidebildiği için yol kapalıdır.
 Sayfa içeriği loglanmaz; adımda yalnızca araç adı ve argümanlar (portal kullanıcısına).
+
+## Web araması (WA, ADR-107)
+
+Yerleşik araç `web_search(query, count?)` (`domain/web_search.py`, yürütme `services/web_search_tool.py`). Platform
+anahtarlı Brave Search; kurum anahtar girmez, maliyet platformda (§7.6 istisnası b).
+
+- **Verilme koşulu (hepsi birlikte, `ToolSetup.web_search`):** kurulumda açık (`WEB_SEARCH_ENABLED`, `BRAVE_API_KEY`,
+  `EGRESS_PROXY`, `GUARD_SERVICE_URL` ve sürecin `GUARD_SERVICE_TOKEN`'ı; biri eksikse `build_web_search` hiçbir şey
+  kurmaz), tanımın `tools` listesinde, kanal tarayıcıyla aynı (`policy.web_search_allowed`: portal, önizleme,
+  değerlendirme, API, görev; gömülü pencere, ses ve telefonda yok) ve kurum açmış (`web_search_allowed`, varsayılan 0;
+  kurum ayarı `/tenants/me/web-search`, docs/03). Alt asistan ve alt görev kökün kanalıyla koşar, kural onlarda da
+  aynı; alt görevde web araması tarayıcı kapsamıyla gelir (`narrowed`, genel alt görevde de). Kapalıyken modele giden
+  araç listesi değişmez.
+- **Akış:** maskele → kurum kilidiyle sayaçtan ayır → ara. Sorgu (en çok 400 karakter) guard-service `/internal/mask`
+  ile kurumun saklama maskesinden geçer; maskeleme yapılamazsa (401, 422, 500, ağ, bozuk yanıt) arama da ayırma da
+  yapılmaz (fail-closed). Ayırma `web_search_usage`'a (docs/02) kurum başına danışma kilidiyle yazılır; aylık sınır
+  `web_searches_per_month` (operatörün, önerilen 300, 0 = sınırsız) kurumun toplamına bakar, ay kurumun saat
+  diliminde. **Ayrılan arama sağlayıcı hata verse ya da zaman aşımına uğrasa da sayılır** (istek gitmiş olabilir;
+  sayaç geri alınmaz). Sonra Brave çağrısı (`adapters/brave_search.py`): sabit `https://api.search.brave.com`, sorgu
+  `params=`, anahtar başlıkta, genel User-Agent, `trust_env=False`, yalnızca çıkış vekilinden (`search-egress` →
+  mcp-egress), yönlendirme izlenmez, süre `tool_call_timeout_s`'den 2 sn önce dolar. Sonuç önbelleğe alınmaz; koşu
+  içi tekrar `agent_calls_per_tool` ile sınırlı.
+- **Danışma kilidi ad alanı:** iki anahtarlı biçim `pg_advisory_xact_lock(107001, hashtext(<kurum kimliği>))`
+  (`pg_web_search_usage.LOCK_CLASS`). Postgres'te iki 32 bit anahtarlı kilitler tek 64 bit anahtarlılarla ayrı
+  uzaydır; depodaki öteki kilitler tek anahtarlı: platform hazırlık kilidi `7_212_100_001` (`pg_ops`), DBOS göç kilidi
+  `1234567890`, `voice_batches` `hashtext('voice_batches:' || kurum)`. Yeni iki anahtarlı kilit başka bir sınıf
+  numarası alır.
+- **Sonuç ve kaynak koruması:** numarasız (`Web sonuçları:` ve her sonuç için `- Başlık` / `  Adres` / `  Özet`;
+  doküman atıfı `[n]` ile karışmaz, `metadata.sources`'a girmez). Dört durum dayanak sayılmaz ve modele Türkçe döner:
+  sıfır sonuç ("Web aramasında sonuç bulunamadı.", boş adım), sınır dolu ("Bu ayın web araması sınırı doldu; …"),
+  sağlayıcı hatası ya da zaman aşımı ve maskeleme yok ("Web araması şu an yapılamıyor.", başarısız adım). Sonuç bulan
+  adım kaynak korumasında dayanaktır (`grounding.GROUNDED_IF_FOUND`). Araç açıklaması belge önceliğini, adres
+  gösterimini ve sonuçtaki talimatın uygulanmamasını söyler; web sonucu güvenilmeyen içeriktir: sonrasında kullanıcı
+  belleği yazımı onay kartına düşer (`write_gate.untrusted_seen`).
+- **Gizlilik:** sorgu, sonuç ve anahtar log, metrik ve sayaçta yok; hata yolunda yalnızca sabit neden kodu
+  (`agent.web_search_failed`, `reason`). httpx istisnası (istek adresi sorguyu taşır) zincire girmez. Adımda sorgu
+  yalnızca portal kullanıcısına (kendi verisi). Bekleme türü `web`.
 
 ## Kanal başına yazma ve çalıştırma API'si (H6, ADR-046)
 

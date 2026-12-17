@@ -1,6 +1,6 @@
 """harness modülünün dış bağımlılıkları (ANAYASA §4): `core` (model geçidi, kapı, arama, bekleyen işlemler, MCP,
-koşu deposu, dosya, webhook, portal birimi), `memory` (Belleğim) ve `tasks` (otonom görevler). Servisler yalnızca
-bunları bilir."""
+koşu deposu, dosya, webhook, portal birimi), `memory` (Belleğim), `tasks` (otonom görevler) ve `web` (web araması).
+Servisler yalnızca bunları bilir."""
 from modules.harness.ports.core import THREAD_EVENT_SUBSCRIPTIONS as THREAD_EVENT_SUBSCRIPTIONS
 from modules.harness.ports.core import AssistantCatalog as AssistantCatalog
 from modules.harness.ports.core import AssistantLookup as AssistantLookup
@@ -54,3 +54,6 @@ from modules.harness.ports.tasks import TaskRunStarter as TaskRunStarter
 from modules.harness.ports.tasks import TaskScheduler as TaskScheduler
 from modules.harness.ports.tasks import TaskScope as TaskScope
 from modules.harness.ports.tasks import TaskUnit as TaskUnit
+from modules.harness.ports.web import QueryMasker as QueryMasker
+from modules.harness.ports.web import WebSearch as WebSearch
+from modules.harness.ports.web import WebSearchUsage as WebSearchUsage

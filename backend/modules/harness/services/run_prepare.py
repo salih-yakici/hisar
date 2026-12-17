@@ -66,7 +66,8 @@ class RunPreparation:
     async def select_tools(self, r: RunState, messages: list[dict[str, Any]],
                            attachments: list[Attachment] | None) -> None:
         """Araç seçimi: katalog ve anlamsal seçim (ADR-048; soruya en yakın araçlar, kalanlar `search_tools` ile),
-        kod çalıştırma, tarayıcı (TA: yalnızca kök; yazma kapalıysa yazan araçlar yok), alt asistan ve alt görev."""
+        kod çalıştırma, tarayıcı (TA: yalnızca kök; yazma kapalıysa yazan araçlar yok), web araması (WA), alt asistan
+        ve alt görev."""
         ctx, assistant, tenant, depth, shared = r.ctx, r.assistant, r.ctx.caller.tenant_id, r.sub.depth, r.sub.shared
         chosen, spare, r.blocked = await self._setup.mcp_bindings(
             ctx, assistant, allow_write=r.write != "deny" and assistant.mcp_write,
@@ -83,7 +84,8 @@ class RunPreparation:
         r.browser = scoped_browser(r.own_browser, shared, assistant, r.write)
         r.toolbox = Toolbox(ctx.caller, assistant.tools, r.collections, self._search, self._library, r.mcp,
                             self._mcp_tools, assistant.skills, r.code, calculator=self._calculator, browser=r.browser,
-                            document_chars=await self._limits.get(tenant, Limit.DOCUMENT_RESULT_CHARS))
+                            document_chars=await self._limits.get(tenant, Limit.DOCUMENT_RESULT_CHARS),
+                            web_search=await self._setup.web_search(ctx, assistant, r.timeout_s))
         r.web_write = r.browser is not None and any(n in WEB_WRITE for n in r.browser.tools())
         r.delegates = await self._resolver.delegates(tenant, assistant, depth, r.sub.chain)
         r.subtasks = assistant.subtasks and depth == 0

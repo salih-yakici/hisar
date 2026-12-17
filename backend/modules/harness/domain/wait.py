@@ -22,7 +22,7 @@ def wait_kind(tool: str) -> str | None:
         return "calculation"
     if tool in _CODE:
         return "code"
-    if tool.startswith("browser_"):
+    if tool.startswith("browser_") or tool == "web_search":
         return "web"
     if tool in _DELEGATE or tool.startswith(("assistant:", "sub_task:")):
         return "delegate"

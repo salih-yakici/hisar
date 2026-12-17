@@ -1105,6 +1105,16 @@ GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, 
 - Olaylar, gövdeleri, en az bir kez teslim ve deneme kuralı: Çalıştırmalar › **Webhook** (dış istemcinin bölümü, tek
   kaynak). Görüşme sonucu olayını harness tüketir (voice'un iç olayı `voice.call_outcome_recorded`, B4).
 
+```
+GET /tenants/me/web-search                (asistan gören herkes) → {allowed, editable, set_by: tenant|operator|null, monthly_limit}
+PUT /tenants/me/web-search {allowed, reason?}   (harness.tasks.limits; varsayılan owner) → aynı gövde
+```
+
+- Kurumun web araması ayarı (WA, ADR-107): `allowed` = kısıt bayrağı `web_search_allowed` (varsayılan kapalı; kurumun
+  kararı, operatör değiştiremez). Görev ayarlarıyla aynı mekanizma: değişiklik "kurum:" izli `limit.changed` olarak
+  `audit_log`'da, gerekçe isteğe bağlı. `monthly_limit` = `web_searches_per_month` (operatörün; 0 = sınırsız).
+  Kurulumda açık olup olmadığı `/auth/me` › `features.web_search`. Yeni hata kodu yok (izinsiz değişiklik `forbidden`).
+
 ### Asistan arşivi (AR, ADR-074)
 
 ```

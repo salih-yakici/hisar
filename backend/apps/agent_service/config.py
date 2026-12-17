@@ -27,6 +27,14 @@ class AgentSettings(CoreSettings):
     sandbox_enabled: bool = True
     sandbox_service_url: str | None = None
     browser_enabled: bool = False             # web tarayıcısı (TA, ADR-078): sunucuda gVisor doğrulanınca açılır
+    # Web araması (WA, ADR-107): kurulum bayrağı, platformun Brave anahtarı (yalnızca agent-service ve runs-worker),
+    # çıkış vekili (`search-egress` → mcp-egress) ve sorgu maskeleyici (guard-service `/internal/mask`, çağıran başına
+    # belirteç: agent-service `GUARD_TOKEN_AGENT`, runs-worker `GUARD_TOKEN_RUNS`). Biri eksikse araç verilmez
+    web_search_enabled: bool = False
+    brave_api_key: str | None = None
+    egress_proxy: str | None = None
+    guard_service_url: str | None = None
+    guard_service_token: str | None = None
     sandbox_service_token: str | None = None
     # Sandbox dosyaları: agent-files kullanıcısı (ham eki oku, üretilen dosyayı yaz; başka yetki yok)
     objectstore_endpoint: str = "localhost:9000"

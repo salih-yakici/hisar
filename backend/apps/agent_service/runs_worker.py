@@ -23,6 +23,7 @@ from apps.agent_service.wiring.infra import (
     build_run_service,
     build_sandbox,
     build_scaling,
+    build_web_search,
 )
 from hisar_core import durable
 from hisar_core.config import get_settings, required
@@ -70,6 +71,7 @@ async def main() -> None:
     state.sandbox_http = httpx.AsyncClient(timeout=settings.sandbox_http_timeout_s)
     state.sandbox = build_sandbox(settings, state.sandbox_http, "sandbox-runs")
     state.guard_tokens = build_guard_tokens("runs-worker")                     # KS; kasa yoksa None
+    build_web_search(settings, state)                                          # WA; kurulumda kapalıysa None
     build_scaling(state, settings)
     state.jobs_client = durable.make_client(instances=WORKFLOW_CLASSES)   # webhook işleri kayıtla aynı transaction'da
     # İş akışı örnekleri launch'tan önce (ADR-096): koşu başına çalıştırıcı; harness olay tüketicileri
@@ -83,6 +85,8 @@ async def main() -> None:
         state.jobs_client.destroy()
         await state.http.aclose()
         await state.sandbox_http.aclose()
+        if state.web_http is not None:
+            await state.web_http.aclose()
         if getattr(state, "redis", None) is not None:
             await state.redis.aclose()
         if state.file_store is not None:

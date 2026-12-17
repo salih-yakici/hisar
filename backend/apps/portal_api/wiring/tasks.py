@@ -23,7 +23,7 @@ from hisar_core.ratelimit import RedisRateLimiter
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
 from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers
-from modules.harness.domain.task_limits import USAGE_GROUPS
+from modules.harness.domain.task_limits import USAGE_GROUPS, WEB_GROUPS, WEB_PLATFORM
 from modules.harness.ports import TaskRunStarter, TaskScheduler
 from modules.harness.services.action_approvals import ActionApprovalsService
 from modules.harness.services.task_autonomy import TaskAutonomyService
@@ -32,6 +32,7 @@ from modules.harness.services.task_limits import TaskLimitsService
 from modules.harness.services.task_transcript import live_steps
 from modules.harness.services.task_triggers import TaskTriggers
 from modules.harness.services.tasks import TaskService
+from modules.harness.services.web_search_settings import WebSearchSettingsService
 from modules.platform.adapters.call_keys import CallKeysAdapter
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
@@ -73,6 +74,11 @@ def get_task_limits(scope: PgTenantScope = Depends(get_scope)) -> TaskLimitsServ
 def get_usage_limits(scope: PgTenantScope = Depends(get_scope)) -> TaskLimitsService:
     """Kişi başına aylık bütçe (KK): görev ayarlarıyla aynı mekanizma, kendi kısıtları."""
     return TaskLimitsService(scope, USAGE_GROUPS, (), count_autonomous=False)
+
+
+def get_web_search_settings(scope: PgTenantScope = Depends(get_scope)) -> WebSearchSettingsService:
+    """Kurumun web araması ayarı (WA, ADR-107): aynı mekanizma, kendi kısıtları; aylık sınır yalnızca görünür."""
+    return WebSearchSettingsService(TaskLimitsService(scope, WEB_GROUPS, WEB_PLATFORM, count_autonomous=False))
 
 
 def get_task_triggers(scope: PgTenantScope = Depends(get_scope), limiter: RateLimiter = Depends(get_rate_limiter),

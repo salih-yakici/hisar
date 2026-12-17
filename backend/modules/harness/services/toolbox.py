@@ -14,9 +14,12 @@ from modules.harness.domain.agent import Source
 from modules.harness.domain.calculator import HELP, CalculationError
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.prompt import SKILL_TOOL
+from modules.harness.domain.web_search import SCHEMA as WEB_SEARCH_SCHEMA
+from modules.harness.domain.web_search import WEB_SEARCH
 from modules.harness.ports import Calculator, Library, McpTools, SearchGateway
 from modules.harness.services.browser_tools import BrowserToolError, BrowserTools
 from modules.harness.services.code_tools import CODE_TOOLS, CodeToolError, CodeTools
+from modules.harness.services.web_search_tool import WebSearchFailedError, WebSearchTool
 from modules.studio.contract import Skill
 
 SCRIPT_SUFFIXES = (".py", ".sh", ".js", ".ts")   # H5'e (sandbox) kadar çalıştırılmaz
@@ -98,12 +101,14 @@ class Toolbox:
                  mcp: dict[str, McpBinding] | None = None, mcp_client: McpTools | None = None,
                  skills: tuple[Skill, ...] = (), code: CodeTools | None = None,
                  calculator: Calculator | None = None, browser: BrowserTools | None = None,
-                 *, document_chars: int) -> None:
-        """`document_chars`: get_document sonucunun modele giden metni (kısıt `document_result_chars`)."""
+                 *, document_chars: int, web_search: WebSearchTool | None = None) -> None:
+        """`document_chars`: get_document sonucunun modele giden metni (kısıt `document_result_chars`).
+        `web_search`: web araması (WA) bu koşuda verildiyse (kurulum, kurum, tanım, kanal; `ToolSetup`)."""
         self._caller, self._names, self._collections = caller, tools, collection_ids
         self._calculator, self._document_chars = calculator, document_chars
         self._code = code
         self._browser = browser
+        self._web_search = web_search
         # Tarayıcı araçları (TA): yazanlar WriteGate'e yazma bağlaması olarak görünür (onay kartı, görev kademesi)
         self._web = {n: McpBinding("", web.CONNECTION, n, s["description"], s["parameters"], web.CONNECTION_SLUG,
                                    write=n in web.WRITE, catalog_slug=web.CONNECTION_SLUG)
@@ -122,6 +127,8 @@ class Toolbox:
             builtin.extend(self._code.schemas())
         if self._browser is not None:
             builtin.extend(self._browser.schemas())
+        if self._web_search is not None:
+            builtin.append(WEB_SEARCH_SCHEMA)
         return builtin + [{"type": "function", "function": {
             "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
             for n, b in self._mcp.items()]
@@ -159,6 +166,11 @@ class Toolbox:
                 return await self._browser.run(name, args)
             except BrowserToolError as exc:
                 raise ToolError(str(exc)) from None
+        if name == WEB_SEARCH and self._web_search is not None:
+            try:
+                return await self._web_search.run(args)
+            except WebSearchFailedError as exc:
+                raise ToolError(exc.message) from None
         if name == SKILL_TOOL and self._skills:
             return self._read_skill(args)
         if name in CODE_TOOLS and self._code is not None:

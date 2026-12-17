@@ -983,6 +983,24 @@ tercih, operatörün her eylemi iz bırakır (eylem tekrarı da denetimde görü
 silinince satır kalır (abonelik yok, ADR-106): `hisar_dangling_references` `voice_phone_assistant_refs` ile sayar,
 operatör numarayı kapatır.
 
+## Web araması sayacı (göç 0120, WA, ADR-107; harness)
+
+```sql
+CREATE TABLE web_search_usage (        -- RLS + FORCE (USING ve WITH CHECK); hisar_app SELECT, INSERT, UPDATE (silme yok)
+  tenant_id → tenants ON DELETE CASCADE,
+  period_start date,                   -- kurumun saat dilimindeki ay başı (CHECK: ayın 1'i)
+  assistant_slug text (1–120),         -- aramayı yapan asistanın kısa adı (alt asistan ve alt görev kendi adıyla)
+  searches integer ≥ 0, updated_at,
+  PRIMARY KEY (tenant_id, period_start, assistant_slug)
+);
+```
+
+İçerik yok: sorgu ve sonuç saklanmaz (koşu içeriği olarak yalnızca checkpoint'te, mevcut saklama ve silme kurallarıyla).
+Aylık sınır (`web_searches_per_month`, operatörün, 0 = sınırsız) kurumun o ayki toplamına bakar; asistan sütunu
+yalnızca döküm içindir. Asistanın kısa adı değişirse o ayın sayısı iki satıra bölünür; sınır etkilenmez. Ayırma
+kurum başına danışma kilidiyle sıralanır, sağlayıcı hata verse de sayılır (docs/07 › Web araması). Satırlar kurumla
+silinir (CASCADE); ayrı saklama işi yok (ay başına asistan başına bir satır).
+
 ## Ses kütüphanesi (göç 0086, SES S4a, ADR-088 eki)
 
 ```sql
