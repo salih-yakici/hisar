@@ -422,6 +422,13 @@ Değişmeyenler: `edge` (Traefik), `vault`, `vaultdb`, `egress`, `hookegress`, `
 `idp` (yalnızca Keycloak ↔ Grafana), `monitoring`, `dockerapi`. Dışarı çıkan işçi yok (runs-worker, voice-worker,
 webhook-worker, litellm-admin, api-bridge yalnızca iç ağlarda; dış çağrılar vekillerden). **Bilinçli sınır:** bir
 bileşen ağının istemcileri birbirine ulaşır (ör. `db`'de keycloak ve işçiler); tam ayrım F3'te NetworkPolicy ile.
+**Langfuse web (IM 2b):** bütün ağlarında dinler (`HOSTNAME: "0.0.0.0"`, Langfuse Helm şemasının varsayılanı;
+konteyner adı dört ağdan yalnızca birine çözüldüğü için LiteLLM'in izi düşüyordu). Asıl istemcisi `obs`'ta LiteLLM
+(iz); `db` ve `objects` üyeleri de 3000'e TCP açabilir. Sınır Langfuse'un kendisi: proje anahtarı, giriş ve kapalı
+kayıt (`AUTH_DISABLE_SIGNUP`); yayın yalnızca `127.0.0.1:3000`. Bu, yukarıdaki bilinçli sınırın bir örneğidir, F3'te
+NetworkPolicy ile kapanır. İşçinin dinleme adresi değişmedi (gelen bağlantısı yok). Ağ kümesi ve kimlik yüzeyi
+`tests/test_compose_hardening.py`'de sabit. `redis-langfuse` yeniden kurulunca web ve işçi yeniden başlar
+(`depends_on.restart`, Compose ≥ 2.17).
 Geçişte ağ ayarı değiştiği için yığın bir kez bütünüyle durdurulup kaldırılır (veri korunur; geçiş sırası
 `docs/planlar/SG-F2.md` §5).
 
