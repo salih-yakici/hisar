@@ -2,6 +2,7 @@
 parolası aynı kullanıcının değişkeniyle tutar, biçim önekleri korunur; `make up` yer tutucuyu görürse durur."""
 import importlib.util
 import re
+import secrets
 
 import pytest
 import yaml
@@ -299,3 +300,41 @@ def test_check_stops_when_telephony_is_on_without_allow_list(tmp_path, monkeypat
     assert "TELEPHONY_ALLOW_IPS" in capsys.readouterr().err
     (tmp_path / ".env").write_text(env.replace("TELEPHONY_ALLOW_IPS=", "TELEPHONY_ALLOW_IPS=192.0.2.10"))
     assert env_secrets.main(["env_secrets.py", "check-core"]) == 0, capsys.readouterr().err
+
+
+# ---------- WA (ADR-107): web araması ----------
+
+def test_web_search_check_only_when_enabled():
+    assert env_secrets.web_search_problems({}) == []
+    assert env_secrets.web_search_problems({"WEB_SEARCH_ENABLED": "false"}) == []
+    assert env_secrets.web_search_problems({"WEB_SEARCH_ENABLED": "true", "BRAVE_API_KEY": "anahtar"}) == []
+
+
+@pytest.mark.parametrize(("extra", "problem"), [
+    ({}, "BRAVE_API_KEY"),
+    ({"BRAVE_API_KEY": ""}, "BRAVE_API_KEY"),
+    ({"BRAVE_API_KEY": "degistir"}, "BRAVE_API_KEY"),
+    ({"BRAVE_API_KEY": "anahtar", "GUARD_TOKEN_AGENT": "ayni", "GUARD_TOKEN_RUNS": "ayni"}, "ayrı değer"),
+])
+def test_web_search_on_requires_key_and_distinct_guard_tokens(extra, problem):
+    """Açıkken anahtarsız kurulum durur; guard belirteçleri `.env`'den kasaya ilk geçişte alınırsa ayrı olmalı (çift
+    başına, security teslim notu)."""
+    problems = env_secrets.web_search_problems({"WEB_SEARCH_ENABLED": "true", **extra})
+    assert any(problem in p for p in problems), problems
+
+
+def test_check_stops_when_web_search_is_on_without_key(tmp_path, monkeypatch, capsys):
+    """Yerelde de (HISAR_ENV=local); hata yalnızca anahtar adını yazar, değeri değil."""
+    example = (INFRA_DIR / ".env.example").read_text(encoding="utf-8")
+    env = env_secrets.fill(example).replace("WEB_SEARCH_ENABLED=false", "WEB_SEARCH_ENABLED=true")
+    (tmp_path / ".env.example").write_text(example)
+    (tmp_path / ".env").write_text(env)
+    (tmp_path / "compose.yml").write_text("services: {}\n")
+    monkeypatch.setattr(env_secrets, "HERE", tmp_path)
+    assert env_secrets.main(["env_secrets.py", "check-core"]) == 1
+    assert "BRAVE_API_KEY" in capsys.readouterr().err
+    key = secrets.token_urlsafe(24)
+    (tmp_path / ".env").write_text(env.replace("BRAVE_API_KEY=", f"BRAVE_API_KEY={key}"))
+    assert env_secrets.main(["env_secrets.py", "check-core"]) == 0
+    out = capsys.readouterr()
+    assert key not in out.out + out.err

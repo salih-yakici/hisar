@@ -286,6 +286,27 @@ def test_cluster_sandbox_service_reachable_only_from_harness():
     assert f"--kube-proxy-arg=nodeport-addresses={subnet}" in services["sandbox-k8s"]["command"]
 
 
+def test_web_search_leaves_only_through_its_own_egress_network():
+    """WA (ADR-107): web araması yalnızca agent-service / runs-worker'dan, iç `search-egress` ağıyla mcp-egress'e
+    (squid bu alt ağdan yalnızca Brave'e CONNECT geçirir, tests/test_egress_proxy.py). Sabit adres yok: kaynak alt ağla
+    tanınır. İki süreç başka dış ağa çıkmaz; vekil ve maskeleyici adresi sabit, anahtar ve belirteç compose'da yok
+    (kasa, tests/test_openbao_config.py). Kurulum bayrağı dört süreçte aynı değişkenden."""
+    services, networks = COMPOSE["services"], COMPOSE["networks"]
+    members = {k for k, s in services.items() if "search-egress" in (s.get("networks") or [])}
+    assert members == {"agent-service", "runs-worker", "mcp-egress"}
+    assert networks["search-egress"] == {"internal": True, "ipam": {"config": [{"subnet": "172.30.247.0/24"}]}}
+    assert services["mcp-egress"]["networks"]["search-egress"] == {}
+    outbound = {n for n, v in networks.items() if not (v or {}).get("internal")}
+    for name in ("agent-service", "runs-worker"):
+        env = services[name]["environment"]
+        assert env["EGRESS_PROXY"] == "http://mcp-egress:3128", name
+        assert env["GUARD_SERVICE_URL"] == "http://guard-service:8500", name
+        assert not {"BRAVE_API_KEY", "GUARD_SERVICE_TOKEN"} & set(env), name
+        assert not (set(services[name]["networks"]) - {"edge"}) & outbound, name   # edge: agent-service dış API girişi
+    for name in ("agent-service", "runs-worker", "portal-api", "guard-service"):
+        assert services[name]["environment"]["WEB_SEARCH_ENABLED"] == "${WEB_SEARCH_ENABLED:-false}", name
+
+
 def test_only_the_sandbox_cluster_is_privileged():
     """M1 K4: k3s kendi containerd'sini yönetir; privileged yalnızca o, API yalnızca 127.0.0.1, Docker soketi yok."""
     assert [n for n, s in SERVICES.items() if s.get("privileged")] == ["sandbox-k8s"]

@@ -18,6 +18,8 @@
 names = ["RAG_TOKEN_PORTAL", "RAG_TOKEN_AGENT", "RAG_TOKEN_RUNS", "API_BRIDGE_TOKEN_PORTAL", "API_BRIDGE_SECRET",
          "LITELLM_ADMIN_TOKEN_PORTAL", "GUARD_TOKEN_PORTAL",
          "LITELLM_ADMIN_TOKEN_GUARD", "GUARD_TOKEN_OPS",
+         # WA (ADR-107): agent-service / runs-worker → guard-service `/internal/mask` (web araması sorgusu), çift başına
+         "GUARD_TOKEN_AGENT", "GUARD_TOKEN_RUNS",
          # TEL (ADR-106): deneme softphone'unun SIP parolası, Asterisk → voice-agent telefon yolu parolası (32 bayt)
          "TELEPHONY_SOFTPHONE_PASSWORD", "TELEPHONY_WS_PASSWORD"]
 # TELEPHONY_TLS_*: Asterisk'in SIP TLS sertifikası ve anahtarı (make telephony-tls üretir)
@@ -105,6 +107,9 @@ SANDBOX_SERVICE_TOKEN = "${SANDBOX_TOKEN_AGENT}"
 SANDBOX_FILES_SECRET = "${OBJECTSTORE_AGENT_FILES_SECRET}"
 AGENT_REDIS_URL = "redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0"
 MARKETPLACE_SEAL_KEY = "${MARKETPLACE_SEAL_KEY:-}"
+GUARD_SERVICE_TOKEN = "${GUARD_TOKEN_AGENT}"            # agent-service → guard-service `/internal/mask` (WA)
+# Web araması (WA, ADR-107): platformun Brave anahtarı yalnızca agent-service ve runs-worker'da; .env'de boşsa yazılmaz
+BRAVE_API_KEY = "${BRAVE_API_KEY:-}"
 
 [services.runs-worker.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
@@ -114,6 +119,8 @@ SANDBOX_SERVICE_TOKEN = "${SANDBOX_TOKEN_RUNS}"
 SANDBOX_FILES_SECRET = "${OBJECTSTORE_AGENT_FILES_SECRET}"
 AGENT_REDIS_URL = "redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0"
 MARKETPLACE_SEAL_KEY = "${MARKETPLACE_SEAL_KEY:-}"
+GUARD_SERVICE_TOKEN = "${GUARD_TOKEN_RUNS}"             # runs-worker → guard-service `/internal/mask` (WA)
+BRAVE_API_KEY = "${BRAVE_API_KEY:-}"
 
 [services.rag-service.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
@@ -168,6 +175,8 @@ GUARD_REDIS_URL = "redis://guard:${REDIS_GUARD_PASSWORD}@redis:6379/0"
 GUARD_GATEWAY_SECRET = "${GUARD_GATEWAY_SECRET}"
 GUARD_TOKEN_PORTAL = "${GUARD_TOKEN_PORTAL}"             # çağıran başına servis belirteci (SG F1.4)
 GUARD_TOKEN_OPS = "${GUARD_TOKEN_OPS}"
+GUARD_TOKEN_AGENT = "${GUARD_TOKEN_AGENT}"               # WA: `/internal/mask` çağıranları; ayrı değerler (bao-import)
+GUARD_TOKEN_RUNS = "${GUARD_TOKEN_RUNS}"
 LITELLM_ADMIN_TOKEN = "${LITELLM_ADMIN_TOKEN_GUARD}"     # yargıç anahtarı üretme / silme (litellm-admin geçidi, 9a)
 
 # Kasaya kendisi erişmeyen servisler (DZ3 C8): AppRole kimliği `reader` yan konteynerinde (backend imajı,
