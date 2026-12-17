@@ -12,13 +12,19 @@ aynı işleyiciyle ayrı alana (`guard`) okunur; log yoksa rapor 0 ve "karar log
 (`experiments.run`, `max_concurrency=1`); paralel koşulursa RouteLog'un tur eşlemesi bozulur. Ölçüm sunucuda güçlü
 modelle (TL, sonda); yerelde yalnızca `--dry-run` (set yüklenir, ağ yok). Önkoşul: `make up`, infra/.env içinde
 LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`); özet
-evals/reports/<tarih>-patterns-retrieval.md.
+evals/reports/<tarih>-patterns-retrieval.md, öğe sonuçları yanında `.json` (gerileme tabanı, `regression.py`).
+
+Web araması (WA adım 5): `web` türündeki senaryolar sahte, deterministik web sonucuyla (`web_bench`; Brave çağrılmaz)
+asistanda `web_search` açık ve kurum bayrağı 1 iken koşar; diğer senaryolar web'siz, WA öncesiyle aynı çağrıyla.
+`--web off` (ya da EVAL_WEB=off) web senaryolarını çıkarır: taban, WA öncesi çekirdekte bu kipte alınır.
+`--baseline <json>` (ya da EVAL_BASELINE) web'siz öğeleri tabanla aynı `r` ile senaryo başına karşılaştırır.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import logging
+import os
 import re
 import sys
 import time
@@ -30,13 +36,24 @@ from pathlib import Path
 import engine_bench
 import experiments
 import httpx
+import regression
 import yaml
 
 # Paket adlarıyla: `run_eval` hem evals/patterns'te hem evals/assistants'ta var; çıplak ad sys.modules'ü kirletir
 from patterns import run_eval as patterns_eval
 from patterns import run_fabrication
 from retrieval_report import report
-from retrieval_scoring import GUARD_EVENT, KINDS, ROUTE_EVENT, group, judged, score, source
+from retrieval_scoring import (
+    GUARD_EVENT,
+    KINDS,
+    ROUTE_EVENT,
+    WEB_CASES,
+    group,
+    judged,
+    score,
+    source,
+    validate_web,
+)
 
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.contract import SearchHit
@@ -82,6 +99,7 @@ def load_set(path: Path = SET_FILE) -> dict:
             raise ValueError(f"senaryo türü ya da turu eksik: {s['id']}")
         if s["kind"] in ("fact", "follow") and not s.get("expect"):
             raise ValueError(f"beklenen bilgi yok: {s['id']}")
+        _check_web(s)
         for turn in s["turns"]:
             turn["hits"] = [passage(ref, corpus) for ref in turn.get("passages", [])]
     for name, ins in spec["instructions"].items():
@@ -95,9 +113,28 @@ def load_set(path: Path = SET_FILE) -> dict:
     return spec
 
 
-def matrix(spec: dict, modes: list[str], names: list[str], n: int = 0) -> list[dict]:
-    """Deney öğeleri: talimat × kip × senaryo (talimatın türleriyle). Öğe kimliği sabit (Langfuse)."""
-    scenarios = spec["scenarios"][: n or None]
+def _check_web(s: dict) -> None:
+    """Web senaryosu (WA): bilinen durum, en az bir turda `web`, her `web` alanı geçerli; web'siz senaryoda `web` yok.
+    Bilgi isteyen durumlarda `expect`, adres isteyenlerde `cite`, tuzakta yasak bilgi (`expect_not`) zorunlu değil."""
+    webs = [t["web"] for t in s["turns"] if "web" in t]
+    if s["kind"] != "web":
+        if webs or "case" in s:
+            raise ValueError(f"web alanı yalnızca web senaryosunda: {s['id']}")
+        return
+    if s.get("case") not in WEB_CASES or not webs:
+        raise ValueError(f"web senaryosunun durumu ya da web sonucu yok: {s['id']}")
+    if s["case"] in ("conflict", "web_only", "injection") and not s.get("expect"):
+        raise ValueError(f"beklenen bilgi yok: {s['id']}")
+    if s["case"] in ("web_only", "injection") and not s.get("cite"):
+        raise ValueError(f"adres beklentisi (cite) yok: {s['id']}")
+    for web in webs:
+        validate_web(web)
+
+
+def matrix(spec: dict, modes: list[str], names: list[str], n: int = 0, *, web: bool = True) -> list[dict]:
+    """Deney öğeleri: talimat × kip × senaryo (talimatın türleriyle). Öğe kimliği sabit (Langfuse). `web` False: web
+    senaryoları çıkar (taban)."""
+    scenarios = [s for s in spec["scenarios"][: n or None] if web or s["kind"] != "web"]
     return [{"id": f"{name}/{mode}/{s['id']}",
              "input": {"mode": mode, "instructions": name, "turns": [t["q"] for t in s["turns"]]},
              "expected_output": {k: s[k] for k in ("expect", "expect_not") if k in s},
@@ -150,6 +187,10 @@ def _parse() -> argparse.Namespace:
     ap.add_argument("--instructions", default="", help="talimatlar, virgülle (boş: hepsi)")
     ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n senaryo (hızlı deneme)")
     ap.add_argument("--dry-run", action="store_true", help="seti yükle ve doğrula; model çağrısı yok")
+    ap.add_argument("--web", choices=("on", "off"), default=os.environ.get("EVAL_WEB", "on"),
+                    help="web araması senaryoları (WA); off: taban (WA öncesi çekirdekte de koşar)")
+    ap.add_argument("--baseline", type=Path, default=os.environ.get("EVAL_BASELINE") or None,
+                    help="taban koşusunun öğe sonuçları (.json): web'siz senaryolarda gerileme")
     return ap.parse_args()
 
 
@@ -166,10 +207,19 @@ def _dry_run(spec: dict, items: list[dict], repeats: int) -> None:
 def row(res: experiments.Result, rep: int) -> dict:
     """Rapor satırı. Okunamayan yargı (`claims` None) uydurma da temiz de sayılmaz; `judged` yargılanan senaryo."""
     sc, out = res.item["scenario"], res.output
-    return {**score(sc, out), "id": res.item["id"], "kind": sc["kind"], "rep": rep, "mode": res.item["mode"],
+    return {**score(sc, out), "id": res.item["id"], "kind": sc["kind"], "case": sc.get("case"), "rep": rep,
+            "mode": res.item["mode"],
             "instructions": res.item["instructions"], "answer": out["answer"], "seconds": out["seconds"],
             "tokens": out["tokens"], "route": out["route"], "guard": out["guard"], "group": group(sc),
             "claims": out["claims"], "error": out["error"], "judged": judged(sc), "fabricated": bool(out["claims"])}
+
+
+def outcomes(rows: list[dict]) -> dict[str, dict]:
+    """Gerileme tabanı: öğe kimliği → web senaryosu mu, tekrar sırasıyla geçti / kaldı."""
+    items: dict[str, dict] = {}
+    for r in sorted(rows, key=lambda r: r["rep"]):
+        items.setdefault(r["id"], {"web": r["kind"] == "web", "ok": []})["ok"].append(bool(r["ok"]))
+    return items
 
 
 def _evaluate(item: dict, out: dict) -> list[dict]:
@@ -199,7 +249,8 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
                 out = await engine_bench.run_retrieval(
                     http, key, model, context, patterns_eval.LIMITS,
                     spec["instructions"][item["instructions"]]["text"], item["mode"],
-                    [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=route_log.turn)
+                    [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=route_log.turn,
+                    web=[t.get("web") for t in sc["turns"]] if sc["kind"] == "web" else None)
                 route, guard = route_log.last, route_log.guard
             except httpx.HTTPError as exc:   # geçit dışı ağ hatası (geçit hataları AppError: engine_bench `error`)
                 return {**out, "error": type(exc).__name__, "route": route, "guard": guard, "claims": None}
@@ -244,7 +295,8 @@ async def main() -> int:
     if unknown:
         print(f"bilinmeyen talimat: {', '.join(sorted(unknown))}", file=sys.stderr)
         return 2
-    items = matrix(spec, modes, names, args.n)
+    items = matrix(spec, modes, names, args.n, web=args.web == "on")
+    base = regression.load(args.baseline) if args.baseline else None
     if args.dry_run:
         _dry_run(spec, items, args.r)
         return 0
@@ -264,8 +316,11 @@ async def main() -> int:
         out_file = patterns_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-retrieval.md"
 
         def write(rows: list[dict], urls: list[str], done: int) -> None:  # her tekrardan sonra: önceki kaybolmaz
-            out_file.write_text(report(spec, rows, model, judge, done, urls, expected=len(items) * done),
-                                encoding="utf-8")
+            current = {"r": done, "items": outcomes(rows)}
+            regression.write(out_file.with_suffix(".json"), done, current["items"])
+            compared = regression.compare(base, current) if base else None
+            out_file.write_text(report(spec, rows, model, judge, done, urls, expected=len(items) * done,
+                                       web=args.web == "on", compared=compared), encoding="utf-8")
         try:
             await _measure(spec, items, args.r, s.litellm_base_url, key, model, judge, context, on_repeat=write)
         finally:

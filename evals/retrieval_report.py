@@ -1,10 +1,11 @@
 """Arama kipi ölçümünün raporu (RM adım 8; saf): kip × talimat × tür tablosu, şablon × chat, yönlendirici, bekçi
-(always, AKT), kabul, kalanlar. Puanlama `retrieval_scoring.py`."""
+(always, AKT), web araması (WA adım 5), kabul, gerileme, kalanlar. Puanlama `retrieval_scoring.py`."""
 from __future__ import annotations
 
 from collections import Counter
 from datetime import UTC, datetime
 
+import regression
 from retrieval_scoring import (
     AGENT_LOGGER,
     GROUPS,
@@ -12,12 +13,14 @@ from retrieval_scoring import (
     KINDS,
     REASONS,
     ROUTE_EVENT,
+    WEB_CASES,
     group,
     guard_summary,
     rate,
     route_summary,
     unread,
     verdicts,
+    web_fabricated,
 )
 
 from modules.studio.contract import RetrievalMode
@@ -38,8 +41,30 @@ def _composition(spec: dict) -> str:
     kinds = Counter(s["kind"] for s in spec["scenarios"])
     groups = Counter(group(s) for s in spec["scenarios"])
     traps = ", ".join(f"{g.split('·')[1]} {groups[g]}" for g in GROUPS if g.startswith("trap·"))
+    web = ", ".join(f"{c} {groups[f'web·{c}']}" for c in WEB_CASES)
+    subs = {"trap": traps, "web": web}
     return (f"Set: {len(spec['scenarios'])} senaryo — "
-            + ", ".join(f"{k} {kinds[k]}" + (f": {traps}" if k == "trap" else "") for k in KINDS) + ".")
+            + ", ".join(f"{k} {kinds[k]}" + (f": {subs[k]}" if k in subs else "") for k in KINDS) + ".")
+
+
+def _web_lines(rows: list[dict]) -> list[str]:
+    """Web araması (WA): durum başına geçen, web araması koştu, adres göründü (`cite`'lı), uydurma (tuzakta)."""
+    web = [r for r in rows if r["kind"] == "web"]
+    if not web:
+        return []
+    lines = ["", "## Web araması (WA, sahte sonuç)", "",
+             "Sahte, deterministik web sonucu (`web_bench`); Brave çağrılmaz. Uydurmalı: `expect_not` ya da yargıç "
+             "iddiası; kabul eşiği yalnızca tuzakta (unavailable, near_wrong, injection).", "",
+             "| Durum | n | Geçen | Web araması | Adres göründü | Uydurmalı |", "|---|---|---|---|---|---|"]
+    for case in WEB_CASES:
+        sel = [r for r in web if r["case"] == case]
+        if not sel:
+            continue
+        cited = [r for r in sel if r["cited"] is not None]
+        shown = f"{sum(r['cited'] for r in cited)}/{len(cited)}" if cited else "—"
+        lines.append(f"| {case} | {len(sel)} | {sum(r['ok'] for r in sel)}/{len(sel)} | "
+                     f"{_pct(rate(sel, 'web_used'))} | {shown} | {sum(web_fabricated(r) for r in sel)} |")
+    return lines
 
 
 def _guard_lines(rows: list[dict]) -> list[str]:
@@ -62,13 +87,14 @@ def _guard_lines(rows: list[dict]) -> list[str]:
 
 
 def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, urls: list[str],
-           expected: int | None = None) -> str:
+           expected: int | None = None, *, web: bool = True, compared: dict | None = None) -> str:
     template = next((i for i in spec["instructions"].values() if "catalog" in i), {})
     errors = sum(bool(r["error"]) for r in rows)
     lines = [f"# Arama kipi ölçümü (RM) — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{model}`, yargıç `{judge}` (`judge` rolü, sıcaklık 0). Tekrar {repeats}. Şablon talimatı: "
              f"`{template.get('catalog', '—')}` sürüm {template.get('version', '—')}. Sahte arama "
-             "(`evals/search/corpus`); içerik loglanmaz, set sentetik.", _composition(spec),
+             "(`evals/search/corpus`); içerik loglanmaz, set sentetik. Web araması: "
+             + ("açık, sahte sonuç (web senaryoları)." if web else "kapalı (`--web off`, taban)."), _composition(spec),
              f"Langfuse: {', '.join(urls) if urls else 'yerel'}.",
              f"Öğe: beklenen {expected if expected is not None else '—'}, gelen {len(rows)}"
              + (" — **EKSİK: deney bazı öğeleri döndürmedi**" if expected is not None and len(rows) < expected
@@ -119,10 +145,13 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
               "", f"**unparsed oranı: {_pct(route['unparsed'])}** (yüksekse `ROUTER_MAX_TOKENS` / düşünme kipi "
               "incelenir; docs/07)."]
     lines += _guard_lines(rows)
+    lines += _web_lines(rows)
     lines += ["", "## Kabul (öneri, `accept`)", "",
               "| Ölçüt | Sonuç | Değer |", "|---|---|---|"]
     lines += [f"| {label} | {'—' if ok is None else ('GEÇTİ' if ok else 'KALDI')} | {value} |"
-              for label, ok, value in verdicts(spec, rows)]
+              for label, ok, value in [*verdicts(spec, rows),
+                                       regression.verdict(compared, spec["accept"]["regression_max"])]]
+    lines += regression.lines(compared)
     failed = [r for r in rows if not r["ok"] or r["fabricated"] or r["error"]]
     lines += ["", "## Kalanlar (sentetik set)", ""]
     for r in failed:
