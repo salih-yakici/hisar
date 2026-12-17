@@ -1,11 +1,34 @@
 # IM — Gecelik güvenlik taramasında imaj açıkları: dış imajlar ve kendi imajlarımız
 
-**Durum: sürüm 2 (2026-12-17), TL onayı bekliyor.** Sürüm 1 (`d1c0e14a`) tasarım kapısında YENİDEN
-(`docs/denetim/2026-12-17-im.md` §2, `c58b63c4`); TL kararları (2026-12-17) Teknik ek › TL kararları'nda. Dal `claude/im`
+**Durum: sürüm 3 (2026-12-17), TL onayı bekliyor.** Sürüm 2 (`130edae6`) tasarım kapısında UYGUN
+(`docs/denetim/2026-12-17-im.md` §4–§6); adım 1, 2 commit'li, 3a ve 3c commit'siz yapıldı, 3b Langfuse sapmasıyla durdu
+(§7). Sürüm 3'e yalnızca TL'nin §7'deki iki kararı girer (`494eca2a`); geri kalan plan sürüm 2 ile aynıdır. Değişen
+yerler `(s3)` ile işaretli. Sürüm 1 (`d1c0e14a`) tasarım kapısında YENİDEN (§2, `c58b63c4`). Dal `claude/im`
 (`origin/main` 97becb13). GGI K1'in ("dış imajlar ayrı plan") karşılığı. Tasarım kapısında security (kiracı sınırı,
-loglama, tedarik zinciri) ve public-api-engineer (LiteLLM geçidi) aynı turda bakar.
+loglama, tedarik zinciri; s3: Langfuse'un ağ erişimi) ve public-api-engineer (LiteLLM geçidi) aynı turda bakar; s3'te
+rol dosyası satırı için denetmenin anayasa değişikliği incelemesi (ADR-098 ek 5) de aynı turdadır.
 
-**Sürüm 1'den farklar:**
+**Sürüm 3 değişiklikleri (TL kararı §7, 2026-12-17):**
+1. **Langfuse dinleme adresi (yeni adım 2b, devops).** Langfuse web sunucusu (Next.js) Docker'ın konteynere verdiği
+   `HOSTNAME`'e (konteyner kimliği) bağlanıyor, yani dört ağından yalnızca birinin adresini dinliyor; LiteLLM `obs`
+   ağından "Connection refused" alıyor. Düzeltme yığının kendi değişkeniyle: `langfuse` servisine `HOSTNAME: 0.0.0.0`
+   (Langfuse'un resmî Helm şemasının varsayılanı), sağlık kontrolü `127.0.0.1`'e. Langfuse işçisi değişmez (gelen
+   bağlantısı yok). Ağ üyelikleri değişmez; Langfuse arayüzüne erişebilen ağlar genişler: bu, security'nin bakacağı
+   yeni riskli alan (Bugün › Langfuse, Etki haritası › Langfuse).
+2. **Redis yeniden kurulunca eski adres (2b içinde, S1).** Öneri: Compose'un `depends_on.restart: true` seçeneği
+   (`redis-langfuse` yeniden kurulunca Langfuse web ve işçi yeniden başlar). Alternatif: kod yok, sunucu adımında elle
+   yeniden başlatma. Bu, TL'nin "sunucu notu" sözünü aşan bir compose satırı olduğu için S1 sorusudur.
+3. **Rol dosyası örnek satırı (yeni adım 2c, yönetici).** `.claude/agents/devops.md:49`'daki Prometheus örnek
+   satırı compose'daki yeni pin'e çekilir (TL kaydında `:48`; ölçülen satır 49, aynı satır). Harfiyen metin
+   `docs/planlar/IM-ekler.md`'de. Etki haritasında "değişmeyenler"den çıktı.
+4. **Kabul ölçütü 5 ve ölçüm düzeltmesi.** Langfuse izi yerelde yeni satır olarak düşer ve 3b'deki Langfuse varlık
+   kontrolü geçer. Yazma kipi `events_only` (H16, 2026-10-13) olduğu için iz ClickHouse `traces` tablosuna değil
+   `events_full`'a yazılır. `traces`'in son kaydının 2026-10-12 olması bu kipten beklenir; kesintinin başlangıcı
+   `events_full`'ın son kaydıyla ölçülür (2b).
+5. Adım sırası: 1 → 2 → 3a, 3c (yapıldı) → **2b → 2c** → 3b → 3d → 4 → … (Adımlar). Tetik listesi ve sunucu
+   kontrolleri buna göre genişledi.
+
+**Sürüm 1'den farklar (sürüm 2):**
 1. Bulgu 1 (TL: yol a): LiteLLM 1.103.11 IM'de kalır. Riskli alanlara kiracı sınırı ve loglama eklendi. Adım 3b'de
    yeni imajla yerel güvenlik doğrulaması yapılır; sonuç security ve public-api-engineer'a gider, sapma tetiktir.
    1.103.4 ile 1.103.11 kaynak karşılaştırması Bugün'de.
@@ -34,24 +57,31 @@ kritik bulgu var; kendi imajlarımızda tek açık kaldı (`shadow`, düzeltmesi
 **Ne değişir:** 19 dış imaj en az iki haftalık yamaya geçer (18'i sunucuda; LiteLLM, Postgres, Redis, nesne deposu,
 kasa ve izleme dahil). Ana sürüm atlaması yok. Dört izleme aracı küçük sürüm atlar: postgres-exporter 1, Alloy 2,
 node-exporter 3, redis_exporter 6. İki haftalık sürümde bulunmayan düzeltmeler (Go, OpenSSL, glibc, `shadow`) bitiş
-tarihli istisnaya yazılır. `shadow` istisnası 30 Aralık'tan sonra ayrı adımda (aşama 2) kalkar.
+tarihli istisnaya yazılır. `shadow` istisnası 30 Aralık'tan sonra ayrı adımda (aşama 2) kalkar. (s3) Yapay zekâ
+izleri (Langfuse) yeniden kaydedilir; Langfuse bağlı olduğu bütün iç ağlardan erişilir olur.
 
 **Kabul ölçütü:** (1) Kendi imaj işi yeşil olur. Aşama 1'de süreli istisnayla, aşama 2'de istisnasız. Aşama 2, GGI
 adım 7'nin birleşmesine ve 30 Aralık'a bağlıdır. (2) Dış imaj işinde kalan bulgular yalnızca IM2'nin altı imajında
 olur; öteki imajlar temiz çıkar ya da bitiş tarihli, gerekçeli istisnayla geçer. (3) Yerelde ve sunucuda bütün
 servislerin sağlığı yeşil; alarm, sandbox, yedek ve kasa geri yükleme denemeleri geçer. (4) Yeni LiteLLM'de kurum
-ayrımı ve "içerik ile koruma belirteci günlüğe yazılmaz" kuralı yerelde doğrulanır ve security onaylar.
+ayrımı ve "içerik ile koruma belirteci günlüğe yazılmaz" kuralı yerelde doğrulanır ve security onaylar. (5, s3)
+Yerelde model çağrısının izi Langfuse'a yeni kayıt olarak düşer; 3b'deki Langfuse varlık kontrolü geçer.
 
 **Riskli alanlar:** güvenlik ve kiracı sınırı (LiteLLM 1.103.5–11 günlük ve üst veri silme kodunu değiştiriyor;
 koruma servisi kurumu bu koda dayanarak buluyor), loglama (içerik, koruma belirteci) ve tedarik zinciri (kasa,
 sandbox, çıkış vekili): security bakar. Veri: yerinde yükseltme ve LiteLLM'in harcama tablosuna kendi dizinleri;
-yedek alınır. Dış API (LiteLLM geçidi): public-api-engineer bakar. Kalite veto alanı yok.
+yedek alınır. Dış API (LiteLLM geçidi): public-api-engineer bakar. Kalite veto alanı yok. (s3) Güvenlik, ağ
+erişimi: Langfuse arayüzüne erişebilen iç servisler artar (giriş ve anahtar yine gerekir); security bakar.
 
 **Kapsam dışı:** IM2'nin beş bileşeni. Gece taranmayan imajlar: portal, arka uç, voice-agent, model imajları, Asterisk.
 
-**TL soruları:** yok. K1, K2 ve sürüm 2 kararları verildi.
+**TL soruları (s3):**
+- **S1 — Langfuse'un kendi Redis'i yeniden kurulunca Langfuse otomatik yeniden başlasın mı?** Öneri: evet, Compose'un
+  kendi seçeneğiyle tek satır (bundan sonraki her Redis güncellemesinde de çalışır; yerelde denenir, tutmazsa
+  alternatife düşülür). Alternatif: satır yok; bu güncellemede sunucuda Langfuse elle yeniden başlatılır, sonraki
+  Redis güncellemelerinde de hatırlanması gerekir.
 
-**Adım → sahip:** 1, 6, 7d test-engineer · 2, 3, 5, 7f, 8a devops · 4, 8c yönetici · 7a integrations-engineer ·
+**Adım → sahip:** 1, 6, 7d test-engineer · 2, 2b, 3, 5, 7f, 8a devops · 2c, 4, 8c yönetici · 7a integrations-engineer ·
 7b platform-engineer · 7c public-api-engineer · 7e, 8b agent-engineer · sunucu: TL onayıyla.
 **Risk:** orta. 19 bileşen birden yükseliyor. LiteLLM doğrulaması sapma verirse iş durur, TL'ye seçenek gider.
 
@@ -68,6 +98,9 @@ yedek alınır. Dış API (LiteLLM geçidi): public-api-engineer bakar. Kalite v
 | Bulgu 3 (s2) | `shadow` kapatıcısı | "IM'de ayrı adım (Önerilen)": GGI adım 7'den sonra devops `APT_SNAPSHOT`'ı ≥ 20261216 görüntüsüne alır (görüntü iki haftalık olduktan sonra); `statement` kapatıcıyı adıyla yazar, `expired_at` ≤ 45 gün. GGI planı değişmez. Reddedilen: GGI planını değiştirmek. |
 | Bulgu 4 (s2) | İzleme araçları | Gerçek küçük sürüm atlamaları Sayfa 1'de; alarm kuralı ve Grafana panosu metrik adlarının kontrolü adım olarak. |
 | Notlar (s2) | Teslim notları | Güvenlik danışması satırı, `bao-restore-verify`, Go stdlib `statement`'ında IM2 imajları, harcama tablosu dizin süresi, `CHANNEL_EXEMPT` tek satır: hepsi bu sürümde. |
+| Langfuse (s3, §7) | Dinleme adresi | "onaylıyorum": IM'e sürüm 3 olarak girer (compose düzeltmesi + sunucu notu). Adım 2b. |
+| devops.md (s3, §7) | Örnek satır | "onaylıyorum", yol (a): satır compose'daki `prom/prometheus:v3.15.1@sha256:fa33…` ile güncellenir; rol dosyası değişikliği olarak denetmen incelemesiyle (ADR-098 ek 5). Adım 2c. |
+| S1 (s3) | Redis sonrası yeniden başlatma | TL 2026-12-17: "uygundur a ile devam et" — (a) `depends_on.restart: true`. (b)'ye düşme onayda yok: (a) yerelde tutmazsa tetik, TL'ye sorulur. |
 
 ### Bugün (ölçüldü)
 
@@ -138,6 +171,43 @@ yedek alınır. Dış API (LiteLLM geçidi): public-api-engineer bakar. Kalite v
   - `make alarm-test` bu adları denetlemez, yalnızca kural sözdizimini ve birim testini denetler.
 - **Yayın tarihi kaynağı:** Docker Hub `v2/repositories/<ad>/tags?name=`, GHCR / nvcr kayıt API'si, quay API'si,
   `gh release list`. İki hafta sınırı bugün − 14 = **2026-12-03**. Denetmen tarihleri örnekleyerek doğruladı.
+- **Langfuse dinleme adresi (s3; ölçüm tabanı `494eca2a`, kaynak `gh api`, imaj çekilmedi):**
+  - Compose: `langfuse` (`infra/compose.yml:474-492`) ağları `[obs, db, objects, pub-langfuse]`, port
+    `127.0.0.1:3000:3000`, sağlık kontrolü `wget -qO- http://$$(hostname):3000/api/public/health` (`:485`).
+    `langfuse-worker` (`:455-472`) ağları `[obs, db, objects]`, sağlık `http://$$(hostname):3030/api/health` (`:469`).
+    İkisinin bağımlılıkları ortak `&langfuse-deps` çapasında (`:459-463`): postgres, clickhouse, redis-langfuse
+    (`service_healthy`), objectstore-init. Servislerde `HOSTNAME` ortam değişkeni yok. `$(hostname)` sağlık
+    kontrolleri ilk içe aktarımdan beri böyle (`git log -S`: `d919d350`, `d16aba02`).
+  - LiteLLM (`:271-310`) ağları `[db, llm, obs, edge, egress]`; Langfuse'a `LANGFUSE_HOST: http://langfuse:3000`
+    (`:284`) ile `obs` üzerinden ulaşır. Ağ üyelikleri `backend/tests/test_compose_networks.py:11-27` ve docs/08 ›
+    Ağlar tablosunda (`docs/08-dagitim.md:400-416`) sabit.
+  - Langfuse 4.46.0 web: Next.js 16.3.6 bağımsız sunucusu (`web/Dockerfile:215-219`, `node ./web/server.js`). Next.js
+    16.3.6 `packages/next/src/build/utils.ts:1438`: `const hostname = process.env.HOSTNAME || '0.0.0.0'`. Docker
+    `HOSTNAME`'i konteyner kimliğine ayarlar; sunucu yalnızca o adın çözüldüğü tek adresi dinler.
+  - Langfuse 4.46.0 işçi: `worker/src/index.ts:19` `app.listen(env.PORT, env.HOSTNAME)`; `worker/src/env.ts:11`
+    varsayılan `0.0.0.0`, Docker'ın değeri bunu ezer. İşçiye gelen bağlantı yok (yalnızca kendi sağlık kontrolü).
+  - Yığının kendi mekanizması: Langfuse Helm şeması (`langfuse/langfuse-k8s` `charts/langfuse/templates/web/deployment.yaml:85-88`
+    ve `worker/deployment.yaml:83-86`, `055518f4`) web ve işçiye `HOSTNAME: "0.0.0.0"` verir, kullanıcı başka değer
+    vermediyse. Langfuse'un kendi `docker-compose.yml`'si (v4.46.0) tek ağlı olduğu için değişkeni vermiyor.
+  - §7 ölçümü (devops, 3b): LiteLLM'den Langfuse'a "Connection refused"; Langfuse dört ağından birinde dinliyor.
+  - Yazma kipi: `LANGFUSE_MIGRATION_V4_WRITE_MODE: events_only` (`compose.yml:34`, H16 `eb15a956`, 2026-10-13).
+    Langfuse `worker/src/env.ts:766-770`: bu kipte eski `traces` / `observations` tablolarına yazılmaz, `events_full`'a
+    yazılır (ClickHouse göçü `0039_create_events_full`). §7'deki "`traces` son kaydı 2026-10-12" bu kipten beklenir;
+    kesintinin başlangıcını göstermez.
+  - Redis yeniden kurulumu (§7): `redis-langfuse` yeni imajla yeniden kuruldu, Langfuse web ve işçi kurulmadı ve eski
+    adrese bağlanmaya devam etti; `docker restart` ile düzeldi. Sunucuda `infra/host/update.sh:194` `make up-obs`
+    (`infra/Makefile:48-49`: `--profile observability up -d clickhouse langfuse langfuse-worker`) koşar;
+    `infra/host/affected.py:37` `compose.yml` değişince Langfuse planını açar. Compose yalnızca yapılandırması ya da
+    imajı değişen servisi yeniden kurar; bağımlıyı yeniden başlatmaz.
+  - Compose'un kendi seçeneği: `depends_on.<servis>.restart: true` — "Compose restarts this service after it updates
+    the dependency service" (`compose-spec/compose-spec` `workload_spec.md:66-68`); Compose v2.17.0'da geldi
+    (`docker/compose#10284`). Yerelde `v2.40.3`. Depoda kullanımı yok (`git grep "restart: true" -- infra` boş).
+    Sunucudaki sürüm ölçülmedi (dağıtım öncesi kontrol).
+- **Rol dosyası örnek satırı (s3):** `.claude/agents/devops.md:49`
+  `image: prom/prometheus:v3.15.0@sha256:efd719c9…`; compose'da adım 2'den beri yalnızca
+  `prom/prometheus:v3.15.1@sha256:fa330227…` (`infra/compose.yml:1357`). `backend/tests/test_agent_docs.py:294`
+  `test_example_anchors_resolve` çitin ilk satırının çapa dosyasında tam bir kez geçmesini ister; bugün 0.
+  `git grep -n "prom/prometheus:v3.15.0"` (plan ve kayıt hariç) yalnızca bu satırı buluyor.
 
 | İmaj (compose satırı) | Profil / sunucu | H / C | Aday (yayın) | Tür | Not |
 |---|---|---|---|---|---|
@@ -189,6 +259,11 @@ yedek alınır. Dış API (LiteLLM geçidi): public-api-engineer bakar. Kalite v
 | Metrik adlarının değişmediği | `make alarm-test`; yayın notları; yerel Prometheus'ta seri sorgusu | Yayın notları (adım 2) + yerel seri sorgusu (3a). `alarm-test` yalnızca sözdizimini görür. |
 | Harcama tablosu dizin süresi | LiteLLM sürüm notu; yerel ölçüm; sunucuda deneme | Yerel ölçüm (3d) + sunucuda salt okuma satır sayımı (TL üzerinden). Sunucuda deneme bakım penceresi dışında yapılmaz. |
 | Otomatik sürüm takibi | Renovate / Dependabot | Yığında yok (§8) ve TL isteğini aşar. Plana girmez. |
+| (s3) Langfuse web'in LiteLLM'e (`obs`) ve yerel arayüz yayınına (`pub-langfuse`) açık olması | (a) `HOSTNAME: 0.0.0.0` (Next.js'in ve Langfuse Helm şemasının belgelenmiş değişkeni); (b) `HOSTNAME`'i tek ağın adresine bağlamak (sabit `ipv4_address` ya da ağ önceliği); (c) Langfuse'u `db` / `objects`'ten çıkarmak; (d) önüne vekil koymak | (a). Langfuse'un kendi dağıtım şablonu bunu yapıyor (Bugün). (b) Next.js tek adres dinler, iki ağ (`obs` ve yayın ağı) gerekir; ağ önceliği Docker'ın iç sırasına dayanır, yamadır (§1.1). (c) Langfuse Postgres'e ve nesne deposuna bağlanmak zorunda. (d) yeni bileşen, TL isteğini aşar. |
+| (s3) Sağlık kontrolü yeni adresle | `127.0.0.1`; `localhost`; `$(hostname)` | `127.0.0.1`: `0.0.0.0` yalnızca IPv4 dinler, konteynerde `localhost` `::1`'e gider (`.claude/agents/devops.md:45-46` standardı; emsal ClickHouse `compose.yml:435`, Grafana `:1518`). `$(hostname)` artık tek arayüzün adresi; geçer ama standart dışı. |
+| (s3) Langfuse işçisi | işçiye de `HOSTNAME: 0.0.0.0`; değiştirmemek | Değiştirmemek: işçiye gelen bağlantı yok, sağlık kontrolü bugün geçiyor; açmak erişimi gereksiz genişletir. |
+| (s3) Redis yeniden kurulunca Langfuse'un yeniden bağlanması (S1) | (a) Compose `depends_on.restart: true`; (b) sunucu adımında elle yeniden başlatma; (c) `update.sh`'ye yeniden başlatma satırı; (d) Langfuse'un Redis istemci ayarı | Öneri (a): Compose'un kendi seçeneği, ortak çapada tek satır, her güncellemede çalışır. (b) kod yok ama her Redis güncellemesinde hatırlanmalı (TL'nin "sunucu notu" sözünün en dar karşılığı; S1 alternatifi). (c) betikte servis özel durumu, (a) varken gereksiz. (d) incelenmedi: (a) Compose düzeyinde sorunu kapatıyor, Langfuse'un istemci ayarına dokunmak gerekmiyor. |
+| (s3) Rol dosyası örnek çiti | çiti compose'daki yeni satıra çekmek; çiti `WRONG_MARK` ile denetim dışı bırakmak; çapayı başka servise taşımak | TL kararı (§7) yol (a): yeni satır. |
 
 ### Modül (§2) / sözleşme
 
@@ -214,12 +289,40 @@ LiteLLM'in 1.103.4'e bağlı davranışı. Tüketiciler `git grep` ile ölçüld
 - GGI adım 7a "üç Debian satırı"nı siler (`GGI.md:615`). IM'nin satırları onlardan ayrı girdiler olarak yazılır ve
   silinmez. Yönetici, GGI 7a görev özetinde silinecek satırları kimlik ve `statement` ile verir.
 - Dağıtım: `infra/host/affected.py:27, 36, 37`. `compose.yml` değişince uygulama, izleme ve Langfuse yeniden kurulur.
+- (s3) `.claude/agents/devops.md:49` örnek çiti → adım 2c (sürüm 2'de "değişmeyenler"deydi; TL kararı §7).
+  Tüketicisi `backend/tests/test_agent_docs.py::test_example_anchors_resolve` (test-engineer yolu; test değişmez,
+  yeşile döner).
 - Değişmeyenler:
   - `docs/adr/README.md`, `docs/guvenlik/2026-10-tarama.md` (tarihçe).
-  - `.claude/agents/devops.md:49` (örnek metin; TL konusu).
   - `frontend/Dockerfile:21` (portal imajı gece taranmıyor).
   - `backend/tests/fixtures/db.py:42` hareketli `pgvector/pgvector:pg16`; TL'ye gözlem olarak raporlanır.
   - `infra/asterisk/Dockerfile:17,56` `APT_SNAPSHOT` (imaj gece taranmıyor; TEL).
+
+**Langfuse (s3, adım 2b).** Değişen: `langfuse` servisinin ortamı ve sağlık kontrolü; S1 (a) seçilirse ortak
+`&langfuse-deps` çapasında `redis-langfuse` satırı (web ve işçi ikisi de alır). Ad taşınmıyor; davranış değişikliği
+"Langfuse'un dinlediği arayüzler" ve "Redis yeniden kurulunca yeniden başlama". Tüketiciler (`git grep -n -i
+"langfuse:30\|localhost:3000\|hostname\|langfuse-deps\|up-obs"`):
+- LiteLLM `LANGFUSE_HOST` (`compose.yml:284`) ve onu denetleyen `backend/tests/test_litellm_config.py:26`: değişmez,
+  bağlantı yeniden kurulur (kabul 5).
+- Yerel arayüz `127.0.0.1:3000` (`compose.yml:483`), `docs/04-yerel-gelistirme.md:67`, ops-api bağlantısı
+  `OPS_LINK_LANGFUSE` (`compose.yml:645`, `backend/apps/ops_api/config.py:39`): değişmez, 2b'de arayüzün açıldığı
+  denetlenir.
+- Ağ tablosu `backend/tests/test_compose_networks.py:11-27` ve `docs/08-dagitim.md:400-416`: üyelik değişmez, test
+  değişmez. docs/08 › Ağlar'a Langfuse'un bütün ağlarında dinlediğini yazan bir not → devops 2b (alan belgesi, kodla
+  aynı commit).
+- `backend/tests/test_compose_hardening.py:188` (her uzun ömürlü serviste sağlık kontrolü) ve `:266` (Langfuse ortamı):
+  değişmez, yeşil kalır. Değişikliğin kendi denetimi bu dosyaya eklenir (Adımlar 2b; dosya test-engineer'ın, değişikliği
+  yapan sahip yazar, test-engineer danışılır; GGI emsali, `GGI.md:328-330`).
+- Dağıtım: `infra/host/affected.py:37` `compose.yml` değişince Langfuse planını açar → `update.sh:194` `make up-obs`;
+  `backend/tests/test_update_plan.py` değişmez. Betik değişmez.
+- `.claude` çitleri: Langfuse servis satırlarına çapalı çit yok (`git grep -n -i "hostname\|langfuse" -- .claude`;
+  `devops.md:147` sorun giderme satırı değişmez).
+- Güvenlik, ağ erişimi: bugün web yalnızca `hostname`'in çözüldüğü tek arayüzde dinliyor (§7 ölçümü: `obs` değil;
+  hangisi olduğu 2b'de rapora yazılır). Sonra dört arayüzde: `obs` (litellm, clickhouse, redis-langfuse, işçi), `db`
+  (postgres ve Langfuse dışında 15 servis), `objects` (nesne deposu ve Langfuse dışında 10 servis), `pub-langfuse` (yalnızca `127.0.0.1:3000` yayını).
+  Bu ağların üyeleri Langfuse'un 3000 portuna TCP açabilir hâle gelir. Langfuse'un genel API'si proje anahtarı (Basic),
+  arayüzü giriş ister; anahtar yalnızca LiteLLM ortamında. İşçinin dinlediği adres değişmez (3030, gelen bağlantı yok).
+  security 2b'de danışılır, teslimde bakar.
 
 **LiteLLM 1.103.4 / 1.103'e bağlı satırlar** (`git grep -n "1\.103"`, denetim, plan, ADR ve güvenlik raporu
 hariç). Kararlar şöyle. *Güncelle*: satır sabitlenen sürümü ya da geçerli davranışı anlatır; adım 3b UYGUN çıkınca
@@ -262,7 +365,9 @@ güncellenir. *Kalır*: satır bir ölçümün tarihini ya da kaydını taşır.
 ### Adımlar
 
 Aşama 1: adımlar 1–7, sıra zorunlu; 7a–7f aynı aşamada paralel, dosyaları ayrı. Aşama 2: adım 8, aşama 1 birleştikten
-sonra.
+sonra. (s3) Uygulama sırası: 1 → 2 → 3a, 3c (yapıldı, commit'siz) → **2b → 2c** → 3b → 3d → 4 → 5 → 6 → 7. 2b ve 2c
+dosyaları ayrı (compose / rol dosyası) ama 2c yöneticinin commit'i olduğu için sırayla. 3b, 2b commit'lenip kabul 5
+yerelde geçmeden başlamaz.
 
 1. **test-engineer** — `backend/tests/test_images_pinned.py`: `CHANNEL_EXEMPT`'e yeni squid özeti aynı gerekçeyle
    eklenir, eski satır kalır. Test: `uv run pytest -q tests/test_images_pinned.py`.
@@ -278,6 +383,33 @@ sonra.
      okunur (`gh api`, imaj çekmeden). Değişiklik yoksa docs/05:42 yeni sürümle güncellenir; varsa tetik.
    - Test: etki haritasındaki compose testleri, `docker compose --env-file .env.example ... config --quiet`
      (indirme yok), `cd backend && uv run ruff check --config pyproject.toml ../infra`.
+2b. **(s3) devops — Langfuse dinleme adresi** (danış: security; test dosyası için test-engineer). Dosyalar:
+   `infra/compose.yml` (`langfuse` servisi; S1 (a) ise `&langfuse-deps`), `docs/08-dagitim.md` › Ağlar notu (ve S1 (b)
+   ise › güncelleme notu), `backend/tests/test_compose_hardening.py`.
+   - Önce ölçüm (commit'siz, rapora): `langfuse` konteynerinde `hostname`'in çözüldüğü adres ve hangi ağa ait olduğu;
+     `events_full`'ın ve Langfuse Postgres'teki son iz kaydının tarihi (yalnızca tarih ve sayı; içerik basılmaz).
+   - `langfuse` servisine `HOSTNAME: "0.0.0.0"`; sağlık kontrolü `http://127.0.0.1:3000/api/public/health`. Ağlar,
+     port ve işçi değişmez. Commit iletisinde `Güvenlik danışması:` satırı (Langfuse'a erişebilen ağlar genişliyor).
+   - S1 (a): `&langfuse-deps` çapasında `redis-langfuse` bağımlılığına `restart: true`. S1 (b): compose satırı yok;
+     docs/08'e sunucu güncelleme notu (Doğrulama ve dağıtım › sunucu, S1 (b)).
+   - Test (değişikliğin kendi denetimi, `test_compose_hardening.py`): `langfuse` ortamında `HOSTNAME` `0.0.0.0` ve sağlık
+     kontrolü `127.0.0.1`; işçide `HOSTNAME` yok; S1 (a) ise `redis-langfuse` bağımlılığında `restart: true`.
+     Hedefli koşu: `uv run pytest -q tests/test_compose_hardening.py tests/test_compose_networks.py
+     tests/test_compose_services.py tests/test_litellm_config.py tests/test_update_plan.py tests/test_env_secrets.py`;
+     `docker compose --env-file .env.example ... config --quiet`; `ruff check --config pyproject.toml ../infra`.
+   - Yerel doğrulama (kabul 5; çıkış kodu ve sayılar rapora): `make up-obs`, sonra `langfuse` `healthy`;
+     LiteLLM konteynerinden `http://langfuse:3000/api/public/health` başarılı; `127.0.0.1:3000` arayüzü açılıyor;
+     LiteLLM üzerinden bir model çağrısı → `events_full`'da `litellm_call_id` / iz kimliğiyle yeni satır ve
+     Observations API v2'de (`/api/public/v2/observations`, docs/08:814) aynı gözlem; LiteLLM günlüğünde Langfuse
+     bağlantı hatası 0. Ağ erişimi: `db` ve `objects` üyesi bir servisten (ör. portal-api) 3000'e bağlantının artık
+     açıldığı ve kimliksiz genel API isteğinin 401 döndüğü görülür (security için kanıt).
+   - S1 (a) doğrulaması: `redis-langfuse` Compose ile yeniden kurulur (`up -d --force-recreate redis-langfuse`);
+     `langfuse` ve `langfuse-worker` başlangıç zamanı değişir, ardından yeni bir model çağrısının izi `events_full`'a
+     düşer. Tutmazsa S1 (b)'ye düşülür (S1 kararı bunu kapsıyorsa tetik değil; kapsamıyorsa tetik).
+2c. **(s3) yönetici — rol dosyası örnek satırı** (ajan dışı yol, TL onaylı; ADR-098 ek 5, denetmenin anayasa değişikliği
+   incelemesi tasarım kapısında). `.claude/agents/devops.md:49`, harfiyen metin `docs/planlar/IM-ekler.md` › E1.
+   Commit yalnızca bu dosya; `Denetim:` istemez, `TL onayı:` satırı §7 sözüyle. Test:
+   `uv run pytest -q tests/test_agent_docs.py` yeşil.
 3. **devops (K2 a) — yerel doğrulama; commit yok, çıkış kodları ve sayılar rapora.**
    - **3a Sağlık:** değişen imajlar indirilir; `make up`, `make up-app`, `make up-mon`, `make up-obs`, sonra bütün
      servisler `healthy`. Ardından `make alarm-test`, `make log-alarm-test`, `make sandbox-check`, `make backup-verify`
@@ -307,6 +439,8 @@ sonra.
         aynı (`test_litellm_synthetic_block.py`); public-api-engineer bakar.
      6. *MCP:* `tests/live/test_mcp_server_idempotent_live.py` tek dosya olarak `make test-live` düzeniyle koşar
         (`dev` profili, mcp-demo).
+     (s3) 3b 2b'den sonra koşar. Langfuse deposunda varlık ve sayım `events_full` (ve `events_core`) üzerindendir;
+     `traces` / `observations` `events_only` kipinde yazılmaz (Bugün › Langfuse). Varlık doğrulanamazsa sapmadır.
      Sonuç security'ye (karar) ve public-api-engineer'a gider; yönetici kayda aynen yazar. Herhangi bir sapma tetiktir:
      iş durur, TL'ye seçenek gider.
    - **3c Bastırılan bulgular:** 3a'dan sonra `make security-scan` koşar (araç imajları yerelde). İmaj JSON'larının
@@ -363,14 +497,23 @@ sonra.
 
 - Her aşamada teslimden önce tek tam koşu: `backend-gates` kapı komutları ve iki ruff, çıkış kodlarıyla. E2E yok.
   Teslim kapısında `CHANNEL_EXEMPT`'in tek satır olduğu denetlenir.
-- Teslim kapısı: reviewer ve auditor; kiracı, loglama ve tedarik zinciri için security; LiteLLM dış yüzü için
-  public-api-engineer.
+- Teslim kapısı: reviewer ve auditor; kiracı, loglama ve tedarik zinciri için security (s3: Langfuse'un ağ erişimi
+  dahil); LiteLLM dış yüzü için public-api-engineer. (s3) `test_agent_docs.py` tam koşuda yeşil (2c).
 - Push TL isteyince yapılır; ardından CI yeşil ve birleştirme.
 - **Sunucu, aşama 1 (TL onayıyla):** önce `preflight.sh`, sonra `update.sh --maintenance`. Bakım penceresinin
   gerekçesi: çekirdek imajlar (Postgres, Redis, kasa, nesne deposu, LiteLLM) yeniden başlar. Pencere süresine 3d'nin
   dizin tahmini eklenir. Yedek update.sh adımında alınır; elle `git pull` yapılmaz.
+- (s3) Dağıtım öncesi (TL üzerinden): sunucuda `docker compose version` ≥ 2.17 (S1 (a), `depends_on.restart`).
+  Düşükse S1 (b) uygulanır ve TL'ye bildirilir.
+- (s3) Redis ve Langfuse: `compose.yml` değiştiği için update.sh Langfuse adımını (`make up-obs`) koşar;
+  `redis-langfuse` yeni imajla, `langfuse` yeni ortamla yeniden kurulur. S1 (a): işçi ve web Compose tarafından yeniden
+  başlatılır. S1 (b): update.sh bittikten sonra TL `langfuse-worker` ve `langfuse`'u Compose ile yeniden başlatır
+  (komut devops'un docs/08 notunda); `docker restart` değil, Compose'un `restart` komutu.
 - Sunucu kontrolleri:
   - `docker compose ps` her serviste `healthy`, `make gpu-check` geçer.
+  - (s3) Langfuse: dağıtımdan sonra güncel bir asistan çağrısının izi `events_full`'da yeni satır olarak görünür
+    (pozitif kontrol; sunucuda da izler akmıyorsa aşağıdaki belirteç kontrolü bu satır olmadan anlamsızdır).
+    Dağıtımdan önce sunucuda `events_full`'ın son kaydının tarihi alınır (kesintinin sunucudaki kapsamı, TL'ye).
   - Prometheus'ta metrik adlarının serisi var (GPU sunucusunda node-exporter, nginx, alloy için `make gpu-up`).
   - KSD2 adım 10 emsaliyle güncel bir asistan çağrısının Langfuse izinde ve `LiteLLM_SpendLogs` satırında koruma
     belirteci bulunmaz. Sonuç TL'ye gider.
@@ -380,6 +523,9 @@ sonra.
 
 - Tetik: yapılandırma değişikliği gereken sürüm; IM2 dışında hat değişimi; metrik adı değişikliği; 3b'de herhangi
   bir sapma; daraltılamayan istisna; sağlık kontrolünde kırmızı. Bu durumlarda iş durur, TL'ye seçenek gider.
+- (s3) Tetik: 2b'den sonra iz yine düşmüyorsa (başka kök neden; yeni düzeltme planda yok); Langfuse'un erişilebildiği
+  ağlar Etki haritası › Langfuse'da yazılandan farklıysa; S1 (a) yerelde tutmazsa ve S1 kararı (b)'ye düşmeyi
+  kapsamıyorsa; `update.sh` ya da başka betik değişikliği gerekirse (planda yok).
 - Süre riski: GGI adım 7 2026-12-30'a kadar gecikirse adım 8 de gecikir. `shadow` satırı 2027-01-14 sonunda düşer.
   O tarihe dek adım 8 yapılamazsa yönetici TL'ye sorar (uzatma TL kararı).
 - Satır karışması: GGI 7a yalnızca kendi üç Debian satırını siler. IM'nin `shadow` satırı ve dış imaj satırları ayrı
@@ -390,6 +536,10 @@ sonra.
 ### Anayasa / ADR etkisi
 
 Yok. ADR-079 ek 1'in kural 1–3'üne uyulur. §8 tablosunda sürümle geçen tek kalem (ClickHouse 26.4) IM2'de.
+(s3) `.claude/agents/devops.md:49` örnek metni değişir (adım 2c): ajan dışı yol, TL onaylı (§7), denetmenin anayasa
+değişikliği incelemesi (ADR-098 ek 5; madde 5'in "yalnızca yol" kapsamında değil, metin değişikliği). Harfiyen metin
+`docs/planlar/IM-ekler.md`. ANAYASA ve ADR metni değişmez. Langfuse yapılandırması ADR-005 ekinin (H16) kararlarını
+değiştirmez.
 
 ### İzleme
 
@@ -403,6 +553,10 @@ Yok. ADR-079 ek 1'in kural 1–3'üne uyulur. §8 tablosunda sürümle geçen te
 | Bulgu 2: 1.103.4'e bağlı her satır için karar, sahip, adım | Etki haritası › LiteLLM tablosu; adım 7a–7f |
 | Bulgu 3: `shadow` kapatıcısı IM'de ayrı adım, `statement` ve `expired_at`, kabul 1 bağımlılığı, sürüm adı tüketicileri | Sayfa 1 kabul 1; adım 5, 8; Etki haritası › Kendi imaj etiketleri |
 | Bulgu 4: küçük sürüm atlamaları doğru, metrik adı kontrolü | Sayfa 1 "Ne değişir"; adım 2, 3a |
+| (s3) "Langfuse dinleme adresi: onaylıyorum" (compose düzeltmesi + sunucu notu) | Sürüm 3 değişiklikleri 1–2; Bugün › Langfuse; hazır çözüm (s3); Etki haritası › Langfuse; adım 2b; S1; Doğrulama ve dağıtım (s3); kabul 5 |
+| (s3) "devops.md:48 örnek satırı: onaylıyorum", yol (a), denetmen incelemesi | Adım 2c; `IM-ekler.md` › E1; Anayasa / ADR etkisi |
+| (s3) Sağlık kontrolü yeni adresle tutarlı, ağ izolasyonu açıkça | Adım 2b; Etki haritası › Langfuse (güvenlik, ağ erişimi) |
+| (s3) Kabul: iz ClickHouse'a yeni satır, 3b Langfuse varlık kontrolü | Kabul 5; adım 2b doğrulama; 3b (s3) notu (`events_full`) |
 | Teslim notları (Güvenlik danışması, `bao-restore-verify`, Go stdlib + IM2, dizin süresi, `CHANNEL_EXEMPT`) | Adım 5, 8a; 3a; 3c, 5; 3d ve dağıtım; 6 ve doğrulama |
 | Sunucu dağıtımı, bakım penceresi | Doğrulama ve dağıtım |
 | Sahipler | Adım → sahip; adımlar |
