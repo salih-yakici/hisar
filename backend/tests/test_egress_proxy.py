@@ -68,6 +68,9 @@ def test_each_proxy_serves_only_its_own_internal_network():
         subnet = compose["networks"][net]["ipam"]["config"][0]["subnet"]
         assert re.search(rf"^acl egress_clients src {re.escape(subnet)}$", CONFS[proxy], re.M), proxy
         assert compose["networks"][net]["internal"] is True
+    search = compose["networks"]["search-egress"]   # WA: aynı vekil, ayrı kaynak alt ağı (yalnızca Brave)
+    assert re.search(rf"^acl search_clients src {re.escape(search['ipam']['config'][0]['subnet'])}$", CONF, re.M)
+    assert search["internal"] is True
     members = {n for n, svc in compose["services"].items()
                if "hookegress" in (svc.get("networks") or {})}
     assert members == {"webhook-worker", "webhook-egress"}
