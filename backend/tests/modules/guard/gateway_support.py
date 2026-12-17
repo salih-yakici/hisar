@@ -4,6 +4,7 @@ takım → kurum, bellek içi akış durumu, yönlendirme belleği ve yargıç a
 from __future__ import annotations
 
 import json
+import secrets
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -42,15 +43,17 @@ from modules.guard.services.redirect_stage import RedirectStage
 from modules.guard.services.rules import PolicyLoader
 from modules.guard.services.status import ServiceStatusReporter
 from tests.contracts.conftest import DEFAULTS
-from tests.contracts.guard.fakes import FakeJudge, GuardStore, fake_scope
+from tests.contracts.guard.fakes import FakeJudge, FakeTenantMasking, GuardStore, fake_scope
 from tests.contracts.platform.fakes.api_keys import FakeApiKeys
 from tests.contracts.platform.fakes.tenant_guard import FakeTenantGuard
 from tests.modules.guard.support import PACK
 
 TCKN = "10000000146"
 SECRET = "g" * 32
-TOKENS = {"portal-api": ("p" * 32, None), "ops-api": ("o" * 32, None)}   # guard-service çağıranları (GuardSettings)
-RETIRED_CALLER_TOKEN = "a" * 32       # agent-service / runs-worker iç uç çağırmaz (KS adım 24c): eşlemede yok
+# guard-service çağıranları (GuardSettings); agent-service / runs-worker yalnızca `/internal/mask` (WA), iki ayrı değer
+TOKENS = {"portal-api": ("p" * 32, None), "ops-api": ("o" * 32, None),
+          "agent-service": (secrets.token_urlsafe(32), None), "runs-worker": (secrets.token_urlsafe(32), None)}
+RETIRED_CALLER_TOKEN = "a" * 32       # eşlemede olmayan belirteç (KS adım 24c'de kalkan eski agent-service belirteci)
 _KEYS = {n: rsa.generate_private_key(public_exponent=65537, key_size=2048) for n in ("guard-agent", "guard-runs",
                                                                                     "yabanci")}
 RULES = Rules(input={Category.THREAT: RuleAction.BLOCK}, entities={"tckn": EntityRule(True, "MASK")},
@@ -207,7 +210,7 @@ def world(judge: Any = None, limits: Any = DEFAULTS, model: str | None = "hisar-
     services = GuardServices(GatewayService(TeamTenants(guard), v.verify_claims, loader, PACK, judge, activity,
                                             MemoryStreams(), RedirectStage(redirects, judge_keys)),
                              checks, v, GuardApi(scope, checks, MemoryLimiter()), keys,
-                             ServiceStatusReporter(model_name, health))
+                             ServiceStatusReporter(model_name, health), FakeTenantMasking(store, PACK))
     app = FastAPI()
     errors.install(app, "guard-service", None)
     app.include_router(internal.router)

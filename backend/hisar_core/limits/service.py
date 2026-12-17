@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.limits.catalog import BOUNDS, FLAGS, Limit, Scope, scope_of
+from hisar_core.limits.catalog import BOUNDS, FLAGS, TENANT_DECIDED, Limit, Scope, scope_of
 from hisar_core.limits.ports import LimitStore
 
 MAX_INCREASE_FACTOR = 2  # docs/11: tek seferde iki katından fazla artırılmaz
@@ -40,6 +40,7 @@ class LimitsService:
         kendi değişikliği (OT O4 §10) — yalnızca platform aralığı (`BOUNDS`) geçerli, iki kat kuralı yok."""
         if scope_of(limit) is Scope.GLOBAL:
             raise AppError("limit_not_tenant_scoped", 400, f"{limit} yalnızca platform varsayılanıdır")
+        _tenant_decides(limit, by_tenant=within_bounds)
         if value < 0:
             raise AppError("limit_invalid_value", 400, "Değer negatif olamaz")
         if limit in FLAGS and value not in (0, 1):
@@ -61,9 +62,12 @@ class LimitsService:
         await self._store.save(tenant_id, limit, current, value, actor, reason.strip())
         return current
 
-    async def reset(self, tenant_id: UUID, limit: Limit, actor: str, reason: str) -> tuple[int, int]:
+    async def reset(self, tenant_id: UUID, limit: Limit, actor: str, reason: str,
+                    *, by_tenant: bool = False) -> tuple[int, int]:
         """Kiracı değerini kaldırır → platform varsayılanını izler (toml değişirse o da değişir).
-        2× kuralı uygulanmaz: varsayılan zaten PR ile onaylanmış değerdir. (eski, yeni) döner."""
+        2× kuralı uygulanmaz: varsayılan zaten PR ile onaylanmış değerdir. (eski, yeni) döner. `by_tenant`: kurumun
+        kendi ayarından (yalnızca `TENANT_DECIDED` anahtarlarında gerekir)."""
+        _tenant_decides(limit, by_tenant=by_tenant)
         if not reason.strip():
             raise AppError("limit_reason_required", 400, "Gerekçe zorunlu")
         overrides = await self._store.overrides(tenant_id)
@@ -72,3 +76,9 @@ class LimitsService:
         old, new = overrides[limit], self._defaults[limit]
         await self._store.remove(tenant_id, limit, old, new, actor, reason.strip())
         return old, new
+
+
+def _tenant_decides(limit: Limit, *, by_tenant: bool) -> None:
+    """Kurumun kararı olan anahtarı (`TENANT_DECIDED`) operatör değiştiremez ya da varsayılana döndüremez (WA)."""
+    if limit in TENANT_DECIDED and not by_tenant:
+        raise AppError("forbidden", 403, f"{limit}: kurumun kararıdır; kurum sahibi kendi ayarından değiştirir")

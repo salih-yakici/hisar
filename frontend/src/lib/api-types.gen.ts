@@ -7266,6 +7266,8 @@ export interface components {
              * @default false
              */
             semantic_guard: boolean;
+            /** Web Search */
+            web_search?: boolean | null;
         };
         /** FeedbackIn */
         FeedbackIn: {

@@ -3,6 +3,7 @@
 kurum takımından `CallKeys.judge_key` ile, takımsız kurumda yargıç yapılamaz (K3)."""
 import hashlib
 import json
+import secrets
 from uuid import uuid4
 
 import jwt
@@ -91,8 +92,43 @@ async def test_judge_key_from_the_tenants_team(monkeypatch):
             await key_for(tenant, "hisar-qwen")
 
 
-def test_service_token_callers_are_portal_and_ops_only():
-    """KS adım 24c: agent-service / runs-worker guard-service iç ucunu çağırmaz (kural taşıma ucu kalktı); imzalı koruma
-    belirteci geçitte doğrulanır (`token_verifier`)."""
-    assert set(GuardSettings().service_tokens()) == {"portal-api", "ops-api"}
+def test_service_token_callers():
+    """portal-api ve ops-api (Dene, durum); agent-service / runs-worker yalnızca web araması maskesi için (WA,
+    `/internal/mask`) — koruma denetimleri onların imzalı koruma belirteciyle geçitte (KS adım 24c)."""
+    assert set(GuardSettings().service_tokens()) == {"portal-api", "ops-api", "agent-service", "runs-worker"}
 
+
+def _settings(**kw) -> GuardSettings:
+    base = {"guard_gateway_secret": secrets.token_urlsafe(32), "guard_token_portal": secrets.token_urlsafe(32),
+            "guard_token_ops": secrets.token_urlsafe(32), "guard_token_agent": None, "guard_token_runs": None,
+            "web_search_enabled": False}
+    return GuardSettings(**{**base, **kw})
+
+
+def test_agent_and_runs_tokens_required_only_when_web_search_is_on():
+    """WA teslim notu: `WEB_SEARCH_ENABLED` açıkken iki belirteç açılışta zorunlu, kapalıyken isteğe bağlı; tanımlıysa
+    iki ayrı değer (SG F1.4)."""
+    agent, runs = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    assert _settings().token_problems() == []
+    assert _settings(guard_token_agent=agent, guard_token_runs=runs).token_problems() == []
+    assert _settings(web_search_enabled=True).token_problems() == ["GUARD_TOKEN_AGENT tanımlı değil",
+                                                                   "GUARD_TOKEN_RUNS tanımlı değil"]
+    assert _settings(web_search_enabled=True, guard_token_agent=agent).token_problems() == \
+        ["GUARD_TOKEN_RUNS tanımlı değil"]
+    assert _settings(web_search_enabled=True, guard_token_agent=agent, guard_token_runs=runs).token_problems() == []
+    assert _settings(web_search_enabled=True, guard_token_agent=agent, guard_token_runs=agent).token_problems() == \
+        ["GUARD_TOKEN_AGENT ile GUARD_TOKEN_RUNS aynı"]
+    assert _settings(guard_token_portal=None).token_problems() == ["GUARD_TOKEN_PORTAL tanımlı değil"]
+
+
+async def test_startup_refuses_web_search_without_tokens(monkeypatch):
+    """Açılış denetimi (`main.lifespan`): veritabanına bağlanmadan önce durur; belirteç değeri mesajda yok."""
+    from apps.guard_service import main
+
+    agent = secrets.token_urlsafe(32)
+    monkeypatch.setattr(main, "get_guard_settings", lambda: _settings(web_search_enabled=True, guard_token_agent=agent))
+    app = main.create_app()
+    with pytest.raises(RuntimeError) as e:
+        async with app.router.lifespan_context(app):
+            pass
+    assert "GUARD_TOKEN_RUNS tanımlı değil" in str(e.value) and agent not in str(e.value)

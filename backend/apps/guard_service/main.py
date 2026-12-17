@@ -29,8 +29,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-        if not settings.guard_gateway_secret or not all(t[0] for t in settings.service_tokens().values()):
-            raise RuntimeError("GUARD_GATEWAY_SECRET / GUARD_TOKEN_PORTAL / GUARD_TOKEN_OPS tanımlı değil (kasa)")
+        if problems := settings.token_problems():
+            raise RuntimeError(f"{'; '.join(problems)} (kasa)")
         if not settings.guard_redis_url:
             raise RuntimeError("GUARD_REDIS_URL tanımlı değil (kasa)")
         if not settings.litellm_admin_token:

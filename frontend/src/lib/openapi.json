@@ -7087,6 +7087,17 @@
             "default": false,
             "title": "Semantic Guard",
             "type": "boolean"
+          },
+          "web_search": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Web Search"
           }
         },
         "title": "FeaturesOut",

@@ -38,7 +38,8 @@ from modules.guard.adapters.pg_settings import PgModelChanges
 from modules.guard.adapters.redis_judge_health import RedisJudgeHealth
 from modules.guard.adapters.redis_redirect_memory import RedisJudgeKeyMarks, RedisRedirectMemory
 from modules.guard.adapters.redis_stream_state import RedisStreamStates
-from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS, Pack
+from modules.guard.adapters.storage_masker import StorageMasker
+from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS, Pack, TenantMasking
 from modules.guard.ports import (
     GuardCheckScope,
     GuardCheckUnit,
@@ -154,6 +155,7 @@ class GuardServices:
     api: GuardApi
     api_keys: ApiKeys
     status: ServiceStatusReporter
+    masking: TenantMasking        # web araması sorgusu (WA, `/internal/mask`): saklama maskesiyle aynı kural
 
 
 def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], redis: Redis,
@@ -174,4 +176,4 @@ def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], r
     checks = ChecksService(scope, pack, the_judge, activity)
     return GuardServices(gateway, checks, verifier,
                          GuardApi(scope, checks, RedisRateLimiter(redis, REDIS_PREFIX)), LiteLLMApiKeys(http, tenants),
-                         ServiceStatusReporter(model.current, health))
+                         ServiceStatusReporter(model.current, health), StorageMasker(sessions, pack))

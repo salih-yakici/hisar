@@ -265,6 +265,10 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /tenants/me/wait-phrases": (Perm.VOICE_USE,),
     "DELETE /tenants/me/wait-phrases/{kind}": (Perm.ASSISTANTS_MANAGE,),
     "PUT /tenants/me/wait-phrases/{kind}": (Perm.ASSISTANTS_MANAGE,),
+    # WA (ADR-107): kurumun web araması ayarı (uçlar adım 2, harness). Okuma asistan düzenleyenin (sihirbazdaki "kurum
+    # kapalı" notu); değiştirme kurum ayarının izniyle (kişi bütçesiyle aynı, `harness.tasks.limits`)
+    "GET /tenants/me/web-search": (Perm.ASSISTANTS_VIEW,),
+    "PUT /tenants/me/web-search": (Perm.TASK_LIMITS,),
     "GET /tenants/me/webhooks": (Perm.WEBHOOKS_VIEW,),
     "POST /tenants/me/webhooks": (Perm.WEBHOOKS_MANAGE,),
     "DELETE /tenants/me/webhooks/{webhook_id}": (Perm.WEBHOOKS_MANAGE,),

@@ -214,6 +214,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `task_run_max_spend_cents` | tenant | 0 | görev anahtarının LiteLLM `max_budget`'ı (kuruş); 0 = yok | **OT O4 — uygulanıyor** |
 | `task_memory_items` | tenant | 100 | görev belleğinde en çok kayıt (0–1000) | **OT O4 — uygulanıyor** |
 | `task_result_email` | tenant | 0 | bayrak: 1 → görevde "Sonucu e-postayla gönder" seçilebilir; cevap kurumun koruma kurallarıyla maskeli gider (`task_result_email_disabled`) | **TB3 — uygulanıyor** |
+| `web_search_allowed` | tenant | 0 | bayrak: 1 → kurumda web araması açık (asistanda "İnternette ara" ayrıca; kurulumda `WEB_SEARCH_ENABLED`). Kurumun kararıdır (ADR-107): kurum sahibi (`harness.tasks.limits`) kendi ayarından açar / kapatır, `limit.changed` denetimde; operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden` (403) | **WA — adım 1 (anahtar)** |
+| `web_searches_per_month` | tenant | 300 | kurumun bu takvim ayındaki (kurumun saat dilimi) web araması; dolunca araç modele "Bu ayın web araması sınırı doldu" der, koşu sürer. Önerilen varsayılan; operatör değiştirir (konsol › Hız, iki kat kuralı), kurum görür. Aralık 0–100 000, 0 = sınırsız | **WA — adım 1 (anahtar)** |
 | `eval_runs_per_day` | tenant | 10 | portal-api `POST /assistants/{id}/eval/runs`, son 24 saat (`eval_run_limit_reached`); token kiracının bütçesinden | **ADR-024 — uygulanıyor** |
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |
@@ -321,7 +323,8 @@ Kısıt değiştirmek yapılandırma işidir ama keyfi değil:
 2. Kısıt tek seferde **iki katından fazla** artırılmaz — kiracı değerinde kod
    uygular (`limit_increase_too_large`); varsayılanda PR incelemesi. Açma / kapama
    bayrakları (`marketplace_enabled`, `agent_fallback_enabled`; `catalog.FLAGS`) bu kuralın dışındadır: yalnızca
-   0 ya da 1 alır (`limit_invalid_value`), 0 → 1 doğrudan açılır
+   0 ya da 1 alır (`limit_invalid_value`), 0 → 1 doğrudan açılır. Kurumun kararı olan anahtarı
+   (`catalog.TENANT_DECIDED`: `web_search_allowed`) operatör değiştiremez ve varsayılana döndüremez (`forbidden`)
 3. Değişiklik `audit_log`'a düşer (`limit.changed`: anahtar, eski, yeni, gerekçe);
    varsayılan değişikliği git geçmişinde
 4. Bir hafta izlenir, geri alınabilir olsun
