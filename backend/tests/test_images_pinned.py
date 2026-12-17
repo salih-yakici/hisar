@@ -31,6 +31,8 @@ FLOATING = re.compile(r":(latest|main|main-stable|stable|edge|nightly)@|:pg\d+@|
 CHANNEL_EXEMPT = {
     "ubuntu/squid:6.6-24.04_edge@sha256:8a3baed477e2c282ab8aa5edad442f69873246964f225c5c2ae8364b6610963c":
         "Canonical yalnızca _edge/_beta kanalı yayımlıyor; özet içeriği sabitler, yükseltme yayın notuyla elle (P0 T2)",
+    "ubuntu/squid:6.6-24.04_edge@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506":
+        "Canonical yalnızca _edge/_beta kanalı yayımlıyor; özet içeriği sabitler, yükseltme yayın notuyla elle (P0 T2)",
 }
 
 
