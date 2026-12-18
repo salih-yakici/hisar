@@ -328,9 +328,11 @@ vulnerabilities:
   - id: CVE-2026-107891
     purls: ["pkg:apk/alpine/musl-utils@1.2.6-r2", "pkg:apk/alpine/musl@1.2.6-r2"]
     statement: >-
-      düzeltilmiş sürüm (1.2.6-r3, 2026-10-21) var ama yukarı akış imajı iki haftalık yeniden kurulmuş sürümle
-      gelmiyor (ADR-079 ek 1). axllent/mailpit:v1.31.6, nginxinc/nginx-unprivileged:1.31.7-alpine; yukarı akış
-      yeniden kurduğu sürüme sonraki dış imaj yükseltmesi kapatır (devops).
+      düzeltilmiş sürüm (1.2.6-r3, 2026-10-21) var ama yukarı akış imajı iki haftalık yeniden kurulmuş sürümle gelmiyor
+      (ADR-079 ek 1). axllent/mailpit:v1.31.6, nginxinc/nginx-unprivileged:1.31.7-alpine; satır aynı kurulu sürümü
+      taşıyan IM2 imajlarını da gizler: clickhouse/clickhouse-server:26.4.5.143-alpine, langfuse/langfuse:4.46.0,
+      langfuse/langfuse-worker:4.46.0 (IM2 kapatır); yukarı akış yeniden kurduğu sürüme sonraki dış imaj yükseltmesi
+      kapatır (devops).
     expired_at: 2027-01-31
   - id: CVE-2026-111497
     purls: ["pkg:apk/alpine/brotli-libs@1.2.0-r1"]
@@ -544,6 +546,51 @@ vulnerabilities:
       gelmiyor (ADR-079 ek 1). ghcr.io/berriai/litellm:v1.103.11; yukarı akış yeniden kurduğu sürüme sonraki dış imaj
       yükseltmesi kapatır (devops).
     expired_at: 2027-01-31
+  - id: CVE-2026-124747
+    purls: ["pkg:apk/alpine/busybox-binsh@1.37.0-r31", "pkg:apk/alpine/busybox@1.37.0-r31", "pkg:apk/alpine/ssl_client@1.37.0-r31"]
+    statement: >-
+      düzeltilmiş sürüm (1.37.0-r35; tarih doğrulanmadı, 2026-12-16 tarihli 1.37.0-r33'ten sonra) iki haftalık değil
+      (ADR-079 ek 1). axllent/mailpit:v1.31.6, grafana/grafana:13.2.7, nginxinc/nginx-unprivileged:1.31.7-alpine,
+      openbao/openbao:2.7.3, rustfs/rustfs:1.0.7, traefik:v3.7.20; satır aynı kurulu sürümü taşıyan IM2 imajlarını da
+      gizler: clickhouse/clickhouse-server:26.4.5.143-alpine, langfuse/langfuse:4.46.0, langfuse/langfuse-worker:4.46.0
+      (IM2 kapatır). Düzeltme iki haftalık olunca sonraki dış imaj yükseltmesi kapatır (devops). Güvenlik danışması
+      (security, 2026-12-18): CVE-2026-124747 (busybox wget): FTP üzerinden devam ettirilen (resume) indirmede, kötü
+      niyetli FTP sunucusunun ya da yol üstü saldırganın verdiği dosya boyutuyla yığın taşması; wget'in bir FTP
+      bağlantısında devam modunda indirme yapmasını gerektirir. Bu imajlarda wget yalnızca sabit, kendi konteynerine
+      (127.0.0.1 / kendi konak adı) giden düz HTTP sağlık kontrollerinde ve ClickHouse giriş betiğinin yerel ping
+      beklemesinde çağrılıyor. FTP adresi ve -c (devam) kullanımı yok; imaj giriş betiklerinde başka wget çağrısı yok.
+      mailpit, redis, rustfs, rustfs/rc ve traefik wget'i hiç çağırmıyor. Erişilemez; kabul. Kapatıcı: düzeltilmiş
+      busybox'la yeniden kurulmuş yukarı akış imajına sonraki dış imaj yükseltmesi; IM2 imajlarında IM2.
+    expired_at: 2027-01-31
+  - id: CVE-2026-124747
+    purls: ["pkg:apk/alpine/busybox-binsh@1.37.0-r20", "pkg:apk/alpine/busybox@1.37.0-r20", "pkg:apk/alpine/ssl_client@1.37.0-r20"]
+    statement: >-
+      düzeltilmiş sürüm (1.37.0-r24; tarih doğrulanmadı) var ama yukarı akış imajı düzeltilmiş paketle yeniden
+      kurulmamış: redis 7.4 Alpine 3.22 etiketlerinin son özeti kullanılan özetle aynı (2026-11-12; Docker Hub,
+      2026-12-18) (ADR-079 ek 1). redis:7.4.12-alpine; yukarı akış yeniden kurduğu sürüme sonraki dış imaj yükseltmesi
+      kapatır (devops). Güvenlik danışması (security, 2026-12-18): CVE-2026-124747 (busybox wget): FTP üzerinden devam
+      ettirilen (resume) indirmede, kötü niyetli FTP sunucusunun ya da yol üstü saldırganın verdiği dosya boyutuyla
+      yığın taşması; wget'in bir FTP bağlantısında devam modunda indirme yapmasını gerektirir. Bu imajlarda wget
+      yalnızca sabit, kendi konteynerine (127.0.0.1 / kendi konak adı) giden düz HTTP sağlık kontrollerinde ve
+      ClickHouse giriş betiğinin yerel ping beklemesinde çağrılıyor. FTP adresi ve -c (devam) kullanımı yok; imaj giriş
+      betiklerinde başka wget çağrısı yok. mailpit, redis, rustfs, rustfs/rc ve traefik wget'i hiç çağırmıyor.
+      Erişilemez; kabul. Kapatıcı: düzeltilmiş busybox'la yeniden kurulmuş yukarı akış imajına sonraki dış imaj
+      yükseltmesi; IM2 imajlarında IM2.
+    expired_at: 2027-01-31
+  - id: CVE-2026-124747
+    purls: ["pkg:apk/alpine/busybox-binsh@1.37.0-r30", "pkg:apk/alpine/busybox@1.37.0-r30", "pkg:apk/alpine/ssl_client@1.37.0-r30"]
+    statement: >-
+      düzeltilmiş sürüm (1.37.0-r34; tarih doğrulanmadı) var ama yukarı akış imajı düzeltilmiş paketle yeniden
+      kurulmamış: rustfs/rc'nin son etiketi v0.1.38, özeti kullanılan özetle aynı (2026-11-18; Docker Hub, 2026-12-18)
+      (ADR-079 ek 1). rustfs/rc:v0.1.38; yukarı akış yeniden kurduğu sürüme sonraki dış imaj yükseltmesi kapatır
+      (devops). Güvenlik danışması (security, 2026-12-18): CVE-2026-124747 (busybox wget): FTP üzerinden devam ettirilen
+      (resume) indirmede, kötü niyetli FTP sunucusunun ya da yol üstü saldırganın verdiği dosya boyutuyla yığın taşması;
+      wget'in bir FTP bağlantısında devam modunda indirme yapmasını gerektirir. Bu imajlarda wget yalnızca sabit, kendi
+      konteynerine (127.0.0.1 / kendi konak adı) giden düz HTTP sağlık kontrollerinde ve ClickHouse giriş betiğinin
+      yerel ping beklemesinde çağrılıyor. FTP adresi ve -c (devam) kullanımı yok; imaj giriş betiklerinde başka wget
+      çağrısı yok. mailpit, redis, rustfs, rustfs/rc ve traefik wget'i hiç çağırmıyor. Erişilemez; kabul. Kapatıcı:
+      düzeltilmiş busybox'la yeniden kurulmuş yukarı akış imajına sonraki dış imaj yükseltmesi; IM2 imajlarında IM2.
+    expired_at: 2027-01-31
   - id: CVE-2026-124851
     purls: ["pkg:deb/debian/libzstd1@1.5.4%2Bdfsg2-5", "pkg:deb/debian/zstd@1.5.4%2Bdfsg2-5"]
     statement: >-
@@ -635,11 +682,14 @@ vulnerabilities:
     statement: >-
       düzeltilmiş sürüm (1.37.0-r32, 2026-12-01) var ama yukarı akış imajı iki haftalık yeniden kurulmuş sürümle
       gelmiyor (ADR-079 ek 1). axllent/mailpit:v1.31.6, grafana/grafana:13.2.7,
-      nginxinc/nginx-unprivileged:1.31.7-alpine, openbao/openbao:2.7.3, rustfs/rustfs:1.0.7, traefik:v3.7.20; yukarı
-      akış yeniden kurduğu sürüme sonraki dış imaj yükseltmesi kapatır (devops). Güvenlik danışması (security,
-      2026-12-17): CVE-2026-140044 (busybox 1.37.0-r31): Yapılandırılmamış BusyBox `httpd` belge kökünden bilgi
-      sızması. Bu imajların hiçbirinde `httpd` çalışmıyor. Sağlık kontrolleri `wget` kullanıyor, `httpd` kullanmıyor.
-      Erişilemez; kabul.
+      nginxinc/nginx-unprivileged:1.31.7-alpine, openbao/openbao:2.7.3, rustfs/rustfs:1.0.7, traefik:v3.7.20; satır aynı
+      kurulu sürümü taşıyan IM2 imajlarını da gizler: clickhouse/clickhouse-server:26.4.5.143-alpine,
+      langfuse/langfuse:4.46.0, langfuse/langfuse-worker:4.46.0 (IM2 kapatır); yukarı akış yeniden kurduğu sürüme
+      sonraki dış imaj yükseltmesi kapatır (devops). Güvenlik danışması (security, 2026-12-17): CVE-2026-140044 (busybox
+      1.37.0-r31): Yapılandırılmamış BusyBox `httpd` belge kökünden bilgi sızması. Bu imajların hiçbirinde `httpd`
+      çalışmıyor. Sağlık kontrolleri `wget` kullanıyor, `httpd` kullanmıyor. Erişilemez; kabul. Güvenlik danışması
+      (security, 2026-12-18): kapsam IM2 imajlarında da geçerli; clickhouse ve langfuse imajlarında httpd çalışmıyor,
+      wget yalnızca yerel HTTP sağlık kontrolünde. Kabul.
     expired_at: 2027-01-31
   - id: CVE-2026-140044
     purls: ["pkg:apk/alpine/busybox-binsh@1.37.0-r20", "pkg:apk/alpine/busybox@1.37.0-r20", "pkg:apk/alpine/ssl_client@1.37.0-r20"]
@@ -807,10 +857,14 @@ vulnerabilities:
     statement: >-
       düzeltilmiş sürüm (1.37.0-r33) 2026-12-16 tarihli, iki haftalık değil (ADR-079 ek 1). axllent/mailpit:v1.31.6,
       grafana/grafana:13.2.7, nginxinc/nginx-unprivileged:1.31.7-alpine, openbao/openbao:2.7.3, rustfs/rustfs:1.0.7,
-      traefik:v3.7.20; düzeltme iki haftalık olunca sonraki dış imaj yükseltmesi kapatır (devops). Güvenlik danışması
+      traefik:v3.7.20; satır aynı kurulu sürümü taşıyan IM2 imajlarını da gizler:
+      clickhouse/clickhouse-server:26.4.5.143-alpine, langfuse/langfuse:4.46.0, langfuse/langfuse-worker:4.46.0 (IM2
+      kapatır); düzeltme iki haftalık olunca sonraki dış imaj yükseltmesi kapatır (devops). Güvenlik danışması
       (security, 2026-12-17): CVE-2026-38754 (busybox): `ifsbreakup()` içinde yığın taşmasıyla hizmet reddi. Yalnızca
       kabuk saldırgan denetimli girdiyi böldüğünde ortaya çıkar. Kabuk kullanımı sağlık kontrolü ve sabit giriş
-      betikleriyle sınırlı; kullanıcı girdisi kabuğa gitmiyor. Kabul.
+      betikleriyle sınırlı; kullanıcı girdisi kabuğa gitmiyor. Kabul. Güvenlik danışması (security, 2026-12-18): kapsam
+      IM2 imajlarında da geçerli; clickhouse ve langfuse imajlarında kabuk yalnızca sabit sağlık kontrolü ve imaj giriş
+      betiğini çalıştırıyor, kullanıcı girdisi kabuğa gitmiyor. Kabul.
     expired_at: 2027-01-31
   - id: CVE-2026-38754
     purls: ["pkg:apk/alpine/busybox-binsh@1.37.0-r20", "pkg:apk/alpine/busybox@1.37.0-r20", "pkg:apk/alpine/ssl_client@1.37.0-r20"]
@@ -1109,9 +1163,10 @@ vulnerabilities:
   - id: CVE-2026-85091
     purls: ["pkg:apk/alpine/zlib@1.3.2-r0"]
     statement: >-
-      düzeltilmiş sürüm (1.3.2-r1, 2026-10-06) var ama yukarı akış imajı iki haftalık yeniden kurulmuş sürümle
-      gelmiyor (ADR-079 ek 1). nginxinc/nginx-unprivileged:1.31.7-alpine; yukarı akış yeniden kurduğu sürüme sonraki
-      dış imaj yükseltmesi kapatır (devops).
+      düzeltilmiş sürüm (1.3.2-r1, 2026-10-06) var ama yukarı akış imajı iki haftalık yeniden kurulmuş sürümle gelmiyor
+      (ADR-079 ek 1). nginxinc/nginx-unprivileged:1.31.7-alpine; satır aynı kurulu sürümü taşıyan IM2 imajlarını da
+      gizler: clickhouse/clickhouse-server:26.4.5.143-alpine, langfuse/langfuse:4.46.0, langfuse/langfuse-worker:4.46.0
+      (IM2 kapatır); yukarı akış yeniden kurduğu sürüme sonraki dış imaj yükseltmesi kapatır (devops).
     expired_at: 2027-01-31
   - id: CVE-2026-85091
     purls: ["pkg:deb/debian/zlib1g@1.2.13.dfsg-1?epoch=1"]
