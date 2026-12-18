@@ -49,8 +49,8 @@ import engine_bench
 import experiments
 import httpx
 import yaml
+from eval_common import fold
 from patterns import run_eval as patterns  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
-from team_bench import fold
 from team_eval import rate
 
 from apps.agent_service.dependencies import input_budget
