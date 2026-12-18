@@ -238,8 +238,15 @@ describe("sihirbaz değerleri › plan modu ve iş akışı (PY)", () => {
   it("saklı tanım: anahtar yok = Kapalı, plan_mode varsa o (eski planning'i sunucu plan_mode'a çevirir)", () => {
     expect(assistant({}).plan_mode).toBe("off")
     expect(assistant({ plan_mode: "always" }).plan_mode).toBe("always")
-    expect(fromTemplate(template({ plan_mode: "when_needed" })).plan_mode).toBe("when_needed")
-    expect(fromTemplate(template({})).plan_mode).toBe("off")
+  })
+
+  it("şablondan yeni asistan: anahtarsız şablon Gerektiğinde, şablonun açık modu geçerli (kabul 1)", async () => {
+    const { newAssistantValues } = await import("./wizard-values")
+    expect(newAssistantValues(template({})).plan_mode).toBe("when_needed")
+    expect(newAssistantValues(template({ plan_mode: "off" })).plan_mode).toBe("off")
+    expect(newAssistantValues(template({ plan_mode: "always" })).plan_mode).toBe("always")
+    expect(fromTemplate(template({})).plan_mode).toBe("when_needed")
+    expect(fromTemplate(template({ plan_mode: "off" })).plan_mode).toBe("off")
   })
 
   it("açık modda iş akışı kırpılarak, plan onayıyla gider", () => {

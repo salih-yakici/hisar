@@ -103,7 +103,7 @@ describe("sihirbaz › Plan (PY)", () => {
     await user.click(screen.getByRole("button", { name: "Satır ekle" }))
     await user.type(screen.getByRole("textbox", { name: "İş akışı satırı 2" }), "Rapor yaz")
     const rows = screen.getAllByRole("listitem")
-    await user.click(within(rows[1]).getByRole("checkbox", { name: "Zorunlu" }))
+    await user.click(within(rows[1]).getByRole("checkbox", { name: "Satır 2: zorunlu" }))
     expect(screen.getByTestId("summary")).toHaveTextContent("Her zaman · 2 satırlık iş akışı (1 zorunlu)")
 
     expect(screen.getByRole("button", { name: "Satır 1: yukarı taşı" })).toBeDisabled()

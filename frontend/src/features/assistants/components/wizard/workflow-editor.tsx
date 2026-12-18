@@ -71,6 +71,7 @@ export function WorkflowEditor({ form }: { form: Form }) {
                     <input
                       type="checkbox"
                       className="size-4 accent-[var(--primary)]"
+                      aria-label={t("Satır {{n}}: zorunlu", { n })}
                       {...form.register(`workflow.${i}.required`)}
                     />
                     {t("Zorunlu")}

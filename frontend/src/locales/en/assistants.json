@@ -659,6 +659,7 @@
   "Satır yok: asistan planı kendisi kurar. Her işte izlenecek adımlar varsa sırayla ekle.": "No steps: the assistant builds the plan itself. If every task should follow certain steps, add them in order.",
   "İş akışı satırı {{n}}": "Workflow step {{n}}",
   "Zorunlu": "Required",
+  "Satır {{n}}: zorunlu": "Step {{n}}: required",
   "Satır {{n}}: yukarı taşı": "Step {{n}}: move up",
   "Satır {{n}}: aşağı taşı": "Step {{n}}: move down",
   "Satır {{n}}: sil": "Step {{n}}: delete",

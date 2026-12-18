@@ -201,8 +201,9 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
     retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
-    // Plan modu ve iş akışı şablondan; anahtarsız şablon saklı tanım gibi okunur (yok = kapalı)
-    plan_mode: storedPlanMode(d),
+    // Plan modu şablondan; şablon vermiyorsa yeni asistanın varsayılanı Gerektiğinde (PY kabul 1). Yalnızca yeni
+    // asistanda kullanılır; saklı asistanın anahtarsız tanımı `fromAssistant`'ta `storedPlanMode` ile kapalı okunur.
+    plan_mode: d.plan_mode ?? NEW_ASSISTANT_PLAN_MODE,
     workflow: storedWorkflow(d),
     voice: voiceValues(d.voice), // memnuniyet şablonu gibi sesli şablonlar (GS 6b)
     outcome: outcomeValues(d.outcome),
