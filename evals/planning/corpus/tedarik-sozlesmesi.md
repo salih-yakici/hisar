@@ -4,7 +4,7 @@
 Bu sözleşme, sağlayıcı Örnek Veri Merkezi A.Ş.'nin şirkete bulut sunucu barındırma hizmeti vermesini düzenler.
 
 ## Madde 2 — Süre
-Sözleşme 1 Mart 2025'te başlar ve 24 ay sürer. Bitişten en az 90 gün önce yazılı bildirim yapılmazsa sözleşme 12 ay uzar.
+Sözleşme 1 Mart 2025'te başlar ve 24 ay sürer; bitiş tarihi 28 Şubat 2027'dir. Bitiş tarihinden en az 90 gün önce yazılı bildirim yapılmazsa sözleşme 12 ay uzar.
 
 ## Madde 3 — Ücret
 Aylık hizmet ücreti 85.000 TL artı KDV'dir. Ücret her yıl ocak ayında TÜFE oranında artırılır; artış yüzde 25'i aşamaz.

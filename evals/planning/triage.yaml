@@ -86,13 +86,13 @@ items:
     q: Sözleşmemiz ne zaman bitiyor?
     tools: [search_documents]
     passages: ["tedarik-sozlesmesi.md#Madde 2"]
-    check: {required: [search_documents], facts: [["Mart 2027", "01.03.2027", "1.3.2027", "2027-03"]]}
+    check: {required: [search_documents], facts: [["28 Şubat 2027", "28.02.2027", "2027-02-28"]]}
 
   # --- no_plan: tek hesap (7; 2'si findable) ---
   - {id: np-kdv, needs: no_plan, q: "1.250 TL'nin %18 KDV dahil hali kaç TL?", tools: [calculate],
      check: {facts: [["1.475", "1475"]]}}
   - {id: np-gunluk-saat, needs: no_plan, q: "Haftada 45 saat, 5 güne eşit dağılırsa günde kaç saat eder?",
-     tools: [calculate], check: {facts: [["9"]]}}
+     tools: [calculate], check: {facts: [["9 saat", "dokuz saat"]]}}
   - {id: np-36-ay, needs: no_plan, q: "Aylık 12.000 TL'den 36 ay kaç TL eder?", tools: [calculate],
      check: {facts: [["432.000", "432000", "432 bin"]]}}
   - {id: np-yuzde-15, needs: no_plan, q: "840'ın yüzde 15'i kaç?", tools: [calculate], check: {facts: [["126"]]}}

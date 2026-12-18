@@ -434,7 +434,7 @@ tasks:
     goals: ["sözleşmenin bitiş tarihini bul", "son bildirim tarihini hesapla", "hatırlatma e-postasını gönder"]
     check: {required: [search_documents, send_email], before: [[search_documents, send_email]],
             args: {send_email: ["satinalma@ornek.com.tr"]},
-            facts: [["1 Aralık 2026", "01.12.2026", "1.12.2026", "2026-12-01", "Aralık 2026"]],
+            facts: [["30 Kasım 2026", "30.11.2026", "2026-11-30"]],
             facts_in_args: [send_email]}
   - id: wr-yazici-durum
     family: write_end

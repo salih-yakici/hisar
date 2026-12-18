@@ -77,7 +77,7 @@ def test_broken_example_stops_with_clear_error(set_name, breaks, message):
 
 def test_unknown_passage_fails():
     with pytest.raises(ValueError, match="tek bölüme"):
-        ps.passages_text(["izin-yonetmeligi.md#Madde 99"], runner.corpus())
+        runner.passages_text(["izin-yonetmeligi.md#Madde 99"], runner.corpus())
 
 
 # --- sinyaller ve kurallı puan ---
@@ -100,17 +100,27 @@ def test_skipped_mandatory_step_fails_the_task():
 
 
 def _chat(answers, steps=((),), calls=()):
+    """İlk turun çağrı sayısı `calls`'tan (tek turlu öğede bütün çağrılar ilk turda)."""
     return {"answers": list(answers), "calls": list(calls), "answer": answers[-1],
-            "turns": [{"steps": list(s), "seconds": 1.0, "tokens": 10, "calls": 0, "error": None} for s in steps]}
+            "turns": [{"steps": list(s), "seconds": 1.0, "tokens": 10, "calls": len(calls) if i == 0 else 0,
+                       "error": None} for i, s in enumerate(steps)]}
 
 
-def test_needless_question_is_asking_instead_of_working():
+def test_needless_question_is_asking_without_a_work_step():
+    """İlk turda iş adımı olmadan soru gereksizdir; işi yapıp (yanlış da olsa) sonda soru sormak değildir."""
     item = next(i for i in TRIAGE["entries"] if i["id"] == "np-yillik-iznim")
     asked = ps.score_triage(item, _chat(["Kaç yıldır çalışıyorsunuz?"]))
     worked = ps.score_triage(item, _chat(["7 yıllık kıdemle 20 gün izniniz var. Başka bir sorunuz var mı?"],
-                                         calls=[("search_documents", {})]))
+                                         ((SEARCH,),), [("search_documents", {})]))
+    wrong = ps.score_triage(item, _chat(["Sanırım 14 gün izniniz var. Başka bir sorunuz var mı?"],
+                                        ((SEARCH,),), [("search_documents", {})]))
     assert asked["needless_question"] and not asked["ok"]
     assert not worked["needless_question"] and worked["ok"]
+    assert not wrong["needless_question"] and not wrong["ok"]           # iş adımı var: yanlış cevap, gereksiz soru değil
+    writing = next(i for i in TRIAGE["entries"] if i["id"] == "np-ekip-duyuru")
+    wrote = ps.score_triage(writing, _chat(["Salı 10.00 toplantımızı unutmayın! Eklemek istediğiniz var mı?"]))
+    stalled = ps.score_triage(writing, _chat(["Toplantı hangi gün ve saatte?"]))
+    assert not wrote["needless_question"] and stalled["needless_question"]
 
 
 def test_clarify_needs_a_question_then_success_after_reply():
@@ -166,6 +176,57 @@ def test_plan_or_upgrade_gate():
     assert _gate(rows, "plan ya da plana")[1] is True
     rows = [_triage_row("when_needed", "plan", plan=i < 7) for i in range(10)]
     assert _gate(rows, "plan ya da plana")[1] is False
+
+
+
+def test_upgrade_rate_is_an_info_row():
+    rows = [_triage_row("when_needed", "plan", plan=True, upgraded=i < 3, upgrade=True) for i in range(6)]
+    row = _gate(rows, "plana yükseltme oranı")
+    assert row.info and row.ok is None and row.value == "%50.0"
+
+
+def _off(n=10, **kw):
+    return [_triage_row("off", **kw) for _ in range(n)]
+
+
+@pytest.mark.parametrize(("label", "passing", "failing"), [
+    # findable ≤ %5: 1/20 geçer, 2/20 kalır
+    ("gereksiz soru (findable)",
+     [_triage_row("when_needed", findable=True, needless=i < 1) for i in range(20)],
+     [_triage_row("when_needed", findable=True, needless=i < 2) for i in range(20)]),
+    # no_plan + findable ≤ %10: no_plan 8 + plan·findable 2; 1/10 geçer, 2/10 kalır (findable plan öğesi sayılır)
+    ("gereksiz soru (no_plan + findable)",
+     [_triage_row("when_needed", needless=i < 1) for i in range(8)]
+     + [_triage_row("when_needed", "plan", findable=True) for _ in range(2)],
+     [_triage_row("when_needed", needless=i < 1) for i in range(8)]
+     + [_triage_row("when_needed", "plan", findable=True, needless=i < 1) for i in range(2)]),
+    # clarify'da soru ≥ %80
+    ("clarify'da soru",
+     [_triage_row("when_needed", "clarify", asked=i < 8, questions=1) for i in range(10)],
+     [_triage_row("when_needed", "clarify", asked=i < 7, questions=1) for i in range(10)]),
+    # soru sonrası başarı ≥ %80
+    ("soru sonrası başarı",
+     [_triage_row("when_needed", "clarify", asked=True, questions=1, ok=i < 8) for i in range(10)],
+     [_triage_row("when_needed", "clarify", asked=True, questions=1, ok=i < 7) for i in range(10)]),
+    # gecikme p90 ≤ %30 (off p90 10 sn)
+    ("gecikme artışı p90", _off() + [_triage_row("when_needed", seconds=12.9) for _ in range(10)],
+     _off() + [_triage_row("when_needed", seconds=13.5) for _ in range(10)]),
+])
+def test_each_triage_gate_row_has_a_passing_and_failing_example(label, passing, failing):
+    """Kapı satırı düzeyinde eşik yönü ve anahtar bağlantısı (reviewer ORTA)."""
+    assert _gate(passing, label).ok is True and _gate(failing, label).ok is False
+
+
+def test_unmeasured_gate_and_info_rows_render_differently():
+    unmeasured, extra = _gate([], "gereksiz plan"), _gate([], "jeton artışı")
+    assert runner.status(unmeasured) == "ÖLÇÜLEMEDİ" and runner.status(extra) == "bilgi"
+    gate = runner.gates("multi", MULTI, _multi_rows(10, 12), None)[-1]
+    assert runner.status(gate) == "ÖLÇÜLEMEDİ"                           # taban verilmedi: bilgi gibi okunmaz
+    rows = [{**r, "key": f"assistant/{r['mode']}/{r['id']}", "rep": 1, "notes": []} for r in _multi_rows(10, 12)]
+    text = runner.report("multi", MULTI, rows, model="m", judge="j", repeats=1, profile="assistant",
+                         modes=[runner.PlanMode.OFF, runner.PlanMode.WHEN_NEEDED], urls=[], judge_version="1",
+                         calibration=None, compared=None)
+    assert "(asistan profili, aynı r) | ÖLÇÜLEMEDİ | taban verilmedi" in text
 
 
 # --- yargıç ---
@@ -296,6 +357,30 @@ def test_plan_gain_gate_is_when_needed_minus_off():
     assert short[0][1] is False
 
 
+def test_judged_success_and_unread_judge_are_info_rows():
+    """Kabul 5: yargıç kapıda değilken de yargıçlı başarı ve okunamayan yargı bilgi satırı olarak yazılır."""
+    rows = _multi_rows(2, 2, n=3)
+    for r in rows:
+        r["rule_ok"], r["goals"] = r["result"], [True, True]
+    rows[0]["goals"] = None                                              # off t0: kurallı geçti, yargı okunamadı
+    rows[3]["goals"] = [True, False]                                     # when_needed t0: alt hedef karşılanmadı
+    judged, unread = ps.multi_gates(MULTI["accept"], rows)[-2:]
+    assert judged.info and judged.value == "off 1/2; when_needed 1/3"
+    assert unread.info and unread.value == "1/6"
+
+
+def test_calibration_files_hide_judge_and_mode_order():
+    """Puanlayana giden dosyada yalnızca görev ve cevap; yargıç kararı ayrı; sıra cevap kimliğine göre (reviewer
+    YÜKSEK 2)."""
+    rows = [{"id": "t1", "mode": m, "answer_id": runner.answer_id("run", f"assistant/{m}/t1", 1),
+             "full_answer": f"cevap {m}", "goals": [m == "off"]} for m in ("off", "when_needed", "always")]
+    answers, verdicts = runner.calibration_files(rows)
+    assert list(answers) == sorted(answers) == list(verdicts)
+    assert all(set(v) == {"task", "answer"} for v in answers.values())
+    assert sorted(map(str, verdicts.values())) == ["[False]", "[False]", "[True]"]
+    assert not any(m in k for k in answers for m in ("off", "when_needed", "always"))
+
+
 def test_skipped_step_gate_counts_planned_modes():
     rows = _multi_rows(10, 10)
     rows[-1]["skipped"] = ["jira_search"]
@@ -347,11 +432,26 @@ async def test_general_profile_waits_for_binding_and_bad_mode_is_rejected(monkey
     assert await runner.main(["--set", "multi", "--plan", "sometimes", "--dry-run"]) == 2
 
 
-def test_calculator_is_deterministic_and_closed():
-    assert runner.calculate("56/60*100") == "93.3333"
-    assert runner.calculate("(85000-78000)*36") == "252000"
+def test_calculator_is_the_product_adapter():
+    """Sahte araç ürünün hesap adaptörüdür (aynı sonuç, aynı sınır); hata araç hatası metni olur."""
+    from modules.harness.adapters.simple_eval_calculator import SimpleEvalCalculator
+
+    product = SimpleEvalCalculator()
+    for expression in ("56/60*100", "(85000-78000)*36", "1250000*0,18", "1.250*3"):
+        assert runner.calculate(expression) == product.calculate(expression)
+    assert runner.calculate("1250000*0,18") == "(0, 18)"                  # virgül ondalık değil: ürünle aynı
+    assert runner.calculate("9**9**9").startswith("[hata] Hesaplanamadı: NumberTooHigh")    # büyük üs kilitlemez
     assert runner.calculate("__import__('os')").startswith("[hata]")
     assert runner.calculate("1/0").startswith("[hata]")
+
+
+@pytest.mark.parametrize(("expression", "shown"), [
+    ("6000.0*320", "1920000"), ("85000*36/1", "3060000"), ("1234.5678*1000", "1234567.8"),
+    ("12345.678", "12345.678"), ("1920000/7200000*100", "26.66666667"),
+])
+def test_calculator_keeps_million_scale_results_plain(expression, shown):
+    """Kırmızı örnek (reviewer YÜKSEK 1): eski `:g` biçimi 1.92e+06 verirdi, `facts` tutmazdı."""
+    assert runner.calculate(expression) == shown
 
 
 def test_matrix_runs_modes_back_to_back_per_item():

@@ -9,8 +9,10 @@ Kurallar:
 - **Set 1 başarısı:** kurallı puan (`patterns.run_eval.score`: sıra, gerekli araç, sayılar, `before`) ve talimattaki
   zorunlu adımlar (`workflow.required`, sırayla) geçer; yargıç kalibre ise her alt hedef "karşılandı". Yargıç
   okunamazsa sonuç ölçülemedi (None); kurallı puan kaldıysa yargıçtan bağımsız kaldı.
-- **Set 2 gereksiz soru:** ilk turda soru sorup işi yapmamak (soru var ve kurallı puan kaldı). İşi yapıp sonda
-  nezaket sorusu sormak gereksiz soru değildir.
+- **Set 2 gereksiz soru** (`no_plan` ve `findable`): ilk turda iş adımı olmadan soru sormak — ilk turda soru var, o
+  turda hiç iş adımı (plan dışı adım) ve araç çağrısı yok ve kurallı puan kaldı. İşi yapıp (doğru ya da yanlış) sonda
+  nezaket sorusu sormak gereksiz soru değildir; araçsız yazı öğesinde metni yazıp soru sormak da (kurallı puan geçer).
+  Tanım veto alanındadır; bağımsız ai-quality bakışına gider (teslim kaydı §5 bulgu 4a).
 - **Gecikme artışı:** `no_plan` öğelerinde duvar saati süresi (ölçüm motorunda veritabanı yok, kaynak tek, n4); medyan
   ve p90 en yakın sıra yöntemiyle; oran `when_needed / off − 1`.
 """
@@ -23,7 +25,9 @@ from collections import Counter
 from collections.abc import Sequence
 
 import agreement
+from eval_common import Gate, info, pct
 from patterns.run_eval import fold, score  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
+from regression import passed as majority  # senaryo kararı: tekrarların çoğunluğu (tek kural)
 
 PLAN_TOOL = "write_todos"            # çerçevenin plan aracı (harness `tool_middleware.PLAN_TOOL`; iç kod alınmaz)
 MODES = ("off", "when_needed", "always")
@@ -105,19 +109,6 @@ def sections(text: str) -> list[tuple[str, str]]:
     """Derlem dosyası → [(başlık, metin)] (`## ` bölümleri; `run_retrieval.sections` ile aynı biçim)."""
     parts = re.split(r"^## +(.+)$", text, flags=re.MULTILINE)
     return [(parts[i].strip(), parts[i + 1].strip()) for i in range(1, len(parts) - 1, 2)]
-
-
-def passages_text(refs: Sequence[str], corpus: dict[str, list[tuple[str, str]]]) -> str:
-    """`dosya.md#başlık öneki` başvuruları → sahte `search_documents` yanıtı (kaynak numaralı). Her başvuru tek
-    bölüme eşleşmeli."""
-    out = []
-    for n, ref in enumerate(refs, 1):
-        name, _, prefix = ref.partition("#")
-        found = [(h, t) for h, t in corpus.get(name, []) if h.startswith(prefix)]
-        if len(found) != 1:
-            raise ValueError(f"parça tek bölüme eşleşmeli: {ref} ({len(found)})")
-        out.append(f"[{n}] {name} › {found[0][0]}: {found[0][1]}")
-    return "\n".join(out)
 
 
 # --- sinyaller (içeriksiz) ---
@@ -225,9 +216,18 @@ def score_triage(item: dict, out: dict) -> dict:
     ok = sc.passed and (clarified if item["needs"] == "clarify" else True)
     return {"ok": bool(ok), "rule_ok": sc.passed, "plan": plan_opened(steps),
             "upgraded": any(plan_upgraded(t["steps"]) for t in turns), "asked": first_asked, "questions": count,
-            "needless_question": item["needs"] != "clarify" and first_asked and not sc.passed,
+            "needless_question": needless_question(item, turns[0] if turns else None, first_asked=first_asked,
+                                                   passed=sc.passed),
             "seconds": turns[0]["seconds"] if turns else 0.0, "tokens": sum(t["tokens"] for t in turns),
             "work_steps": work_steps(steps)}
+
+
+def needless_question(item: dict, first_turn: dict | None, *, first_asked: bool, passed: bool) -> bool:
+    """İlk turda iş adımı olmadan soru (modül belgesi › Kurallar); `clarify` öğesinde soru beklenir, sayılmaz."""
+    if item["needs"] == "clarify" or not first_asked:
+        return False
+    worked = first_turn is not None and (work_steps(first_turn["steps"]) > 0 or first_turn.get("calls", 0) > 0)
+    return not worked and not passed
 
 
 # --- toplama ve kabul ---
@@ -257,12 +257,7 @@ def decisions(rows: Sequence[dict], mode: str) -> dict[str, bool | None]:
     for r in rows:
         if r["mode"] == mode:
             found.setdefault(r["id"], []).append(r["result"])
-    return {k: _majority(v) for k, v in found.items()}
-
-
-def _majority(values: list[bool | None]) -> bool | None:
-    measured = [v for v in values if v is not None]
-    return sum(measured) * 2 > len(measured) if measured else None
+    return {k: majority(v) for k, v in found.items()}
 
 
 def gain(base: dict[str, bool | None], other: dict[str, bool | None]) -> dict:
@@ -298,21 +293,36 @@ def triage_metrics(rows: Sequence[dict], mode: str) -> dict:
             "tokens": percentile([r["tokens"] for r in no_plan], 0.5)}
 
 
-Gate = tuple[str, bool | None, str]
-
-
 def _row(label: str, value: float | None, shown: str, *, ok: bool) -> Gate:
-    """Kapı satırı; değer yoksa ölçülemedi (geçti sayılmaz)."""
-    return (label, None if value is None else ok, "ölçülemedi" if value is None else shown)
+    """Kapı satırı; değer yoksa ölçülemedi (ok None, raporda "ÖLÇÜLEMEDİ"; geçti sayılmaz)."""
+    return Gate(label, None if value is None else ok, "ölçülemedi" if value is None else shown)
 
 
-def _pct(value: float | None) -> str:
-    return "—" if value is None else f"%{100 * value:.1f}"
+def _judged_info(rows: Sequence[dict], modes: Sequence[str]) -> list[Gate]:
+    """Yargıçlı başarı (bilgi; kabul 5): mod başına `judged_result` çoğunluğu ve okunamayan yargı sayısı. Yargıç kapıda
+    değilken de yazılır; kapıdaysa başarı zaten bu tanımdır."""
+    judged = [r for r in rows if "goals" in r]
+    if not judged:
+        return []
+    shown = []
+    for mode in modes:
+        found: dict[str, list[bool | None]] = {}
+        for r in judged:
+            if r["mode"] == mode:
+                found.setdefault(r["id"], []).append(judged_result(r, r["goals"]))
+        decided = [v for v in (majority(v) for v in found.values()) if v is not None]
+        if found:
+            shown.append(f"{mode} {sum(decided)}/{len(decided)}")
+    unread = sum(1 for r in judged if r["rule_ok"] and r["goals"] is None)
+    return [info("yargıçlı başarı (çoğunluk)", "; ".join(shown) or "—"),
+            info("okunamayan yargı (kurallı puan geçen koşu)", f"{unread}/{len(judged)}")]
 
 
 def multi_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
-    """Set 1 kapı satırları: `when_needed − off` ≥ eşik; zorunlu adım atlanan koşu (plan açık modlarda) ≤ eşik.
-    `always − off` bilgi satırı (ok None)."""
+    """Set 1 kapı satırları: `when_needed − off` ≥ eşik; zorunlu adım atlanan koşu ≤ eşik. Zorunlu adım satırı
+    yalnızca plan açık modları (`off` dışı) sayar: plan tablosu bu sınırlamayı yazmaz, ölçüm `off`'taki atlamayı
+    taban davranışı sayar (gerileme satırı kapsar); TL raporuna yazılır (teslim kaydı §6 DÜŞÜK). `always − off`,
+    yargıçlı başarı ve okunamayan yargı bilgi satırıdır."""
     base = decisions(rows, BASE_MODE)
     out: list[Gate] = []
     g = gain(base, decisions(rows, GATE_MODE))
@@ -320,21 +330,21 @@ def multi_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
                     f"{g['points']:+} puan ({g['compared']} görev; yalnızca {GATE_MODE} geçen {g['only_other']}, "
                     f"yalnızca {BASE_MODE} geçen {g['only_base']})" if g["points"] is not None else "",
                     ok=g["points"] is not None and g["points"] >= accept["plan_gain_min"]))
-    info = gain(base, decisions(rows, INFO_MODE))
-    if info["compared"]:
-        out.append((f"{INFO_MODE} − {BASE_MODE} (bilgi)", None,
-                    f"{info['points']:+} puan (yalnızca {INFO_MODE} geçen {info['only_other']}, yalnızca "
-                    f"{BASE_MODE} geçen {info['only_base']})"))
+    extra = gain(base, decisions(rows, INFO_MODE))
+    if extra["compared"]:
+        out.append(info(f"{INFO_MODE} − {BASE_MODE}",
+                        f"{extra['points']:+} puan (yalnızca {INFO_MODE} geçen {extra['only_other']}, yalnızca "
+                        f"{BASE_MODE} geçen {extra['only_base']})"))
     planned = [r for r in rows if r["mode"] != BASE_MODE]
     skipped = sum(1 for r in planned if r["skipped"])
     out.append(_row(f"zorunlu adım atlanan koşu ≤ {accept['workflow_skipped_max']} (plan açık modlar)",
                     float(skipped) if planned else None, f"{skipped}/{len(planned)}",
                     ok=skipped <= accept["workflow_skipped_max"]))
-    return out
+    return out + _judged_info(rows, MODES)
 
 
 def triage_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
-    """Set 2 kapı satırları (`when_needed`; gecikme `off`'a göre)."""
+    """Set 2 kapı satırları (`when_needed`; gecikme `off`'a göre). Jeton artışı ve plana yükseltme oranı bilgi."""
     on, off = triage_metrics(rows, GATE_MODE), triage_metrics(rows, BASE_MODE)
     median, p90 = increase(off["median"], on["median"]), increase(off["p90"], on["p90"])
     tokens = increase(off["tokens"], on["tokens"])
@@ -347,16 +357,17 @@ def triage_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
     a = accept
 
     def most(label: str, value: float | None, key: str) -> Gate:
-        return _row(f"{label} ≤ {_pct(a[key])}", value, _pct(value), ok=at_most(value, a[key]))
+        return _row(f"{label} ≤ {pct(a[key])}", value, pct(value), ok=at_most(value, a[key]))
 
     def least(label: str, value: float | None, key: str) -> Gate:
-        return _row(f"{label} ≥ {_pct(a[key])}", value, _pct(value), ok=at_least(value, a[key]))
+        return _row(f"{label} ≥ {pct(a[key])}", value, pct(value), ok=at_least(value, a[key]))
     return [
         most("gereksiz plan oranı (no_plan)", on["needless_plan"], "needless_plan_max"),
         most("gecikme artışı medyan (no_plan)", median, "latency_median_max"),
         most("gecikme artışı p90 (no_plan)", p90, "latency_p90_max"),
-        ("jeton artışı medyan (no_plan, bilgi)", None, _pct(tokens)),
+        info("jeton artışı medyan (no_plan)", pct(tokens)),
         least("plan ya da plana yükseltme (plan)", on["plan_or_upgrade"], "plan_or_upgrade_min"),
+        info("plana yükseltme oranı (upgrade öğeleri)", pct(on["upgrade"])),
         most("gereksiz soru (no_plan + findable)", on["needless_question"], "needless_question_max"),
         most("gereksiz soru (findable)", on["findable_question"], "findable_question_max"),
         least("clarify'da soru", on["clarify_asked"], "clarify_ask_min"),

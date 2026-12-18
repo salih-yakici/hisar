@@ -18,25 +18,24 @@ Profiller: `assistant` (sette tanımlı talimat ve araçlar); `general` genel as
 Ölçüm sunucuda güçlü modelle (TL, sonda); yerelde yalnızca `--dry-run` (set yüklenir ve doğrulanır, ağ yok).
 Önkoşul: `make up`, infra/.env içinde LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`,
 veri seti `hisar-eval/planning/<set>`); özet evals/reports/<tarih>-planning-<set>.md, öğe sonuçları yanında `.json`
-(gerileme tabanı, `regression.py`, `web: False`), yargıçlı koşuda cevaplar `-answers.json` (kalibrasyon için).
+(gerileme tabanı, `regression.py`, `web: False`); set 1'de kalibrasyon için puanlayana giden `-answers.json` (yalnızca
+görev ve cevap, kimliğe göre sıralı) ve yargıç kararları ayrı `-judge.json`.
 """
 from __future__ import annotations
 
 import argparse
-import ast
 import asyncio
 import hashlib
 import json
-import operator
 import sys
 import time
 import uuid
 from collections import Counter
-from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 import engine_bench
+import eval_common
 import experiments
 import httpx
 import planning_scoring as ps
@@ -44,8 +43,12 @@ import regression
 import yaml
 from agreement import RULES
 from engine_bench import PlanMode
+from eval_common import Gate, status
 from patterns import run_eval as patterns_eval  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
+from patterns import run_retrieval
 
+# ürünün hesap aracı (calculate) adaptörü: ölçüm ürünün gördüğü araçla (§6 madde 0)
+from modules.harness.adapters.simple_eval_calculator import SimpleEvalCalculator
 from modules.inference.adapters.toml_catalog import catalog
 
 HERE = Path(__file__).resolve().parent
@@ -94,12 +97,19 @@ def load_set(name: str) -> dict:
         if item.get("passages"):
             if "search_documents" not in item["tools"]:
                 raise ValueError(f"`passages` için search_documents aracı gerekir: {item['id']}")
-            item["search_text"] = ps.passages_text(item["passages"], texts)
+            item["search_text"] = passages_text(item["passages"], texts)
         unknown = set(item["tools"]) - set(patterns_eval.TOOLS)
         if unknown:
             raise ValueError(f"araç bilinmiyor: {item['id']} ({', '.join(sorted(unknown))})")
     spec["entries"] = spec[key]
     return spec
+
+
+def passages_text(refs: list[str], texts: dict[str, list[tuple[str, str]]]) -> str:
+    """`dosya.md#başlık öneki` başvuruları → sahte `search_documents` yanıtı (kaynak numaralı). Eşleştirme
+    `run_retrieval.passage` (tek bölüm eşleşmeli, yoksa ValueError)."""
+    hits = [run_retrieval.passage(ref, texts) for ref in refs]
+    return "\n".join(f"[{n}] {h.filename} › {' › '.join(h.heading_path)}: {h.content}" for n, h in enumerate(hits, 1))
 
 
 def load_labels(spec: dict, path: Path = LABELS) -> dict:
@@ -109,10 +119,8 @@ def load_labels(spec: dict, path: Path = LABELS) -> dict:
 
 
 def judge_template(path: Path = JUDGE_FILE) -> tuple[str, str]:
-    """Yargıç istemi ve sürümü (başlık yorumu modele gitmez)."""
-    head, _, body = path.read_text(encoding="utf-8").partition("-->")
-    version = head.split("Sürüm:", 1)[1].split(".", 1)[0].strip() if "Sürüm:" in head else "?"
-    return body.strip(), version
+    """Yargıç istemi ve sürümü (`eval_common.judge_template`; başlık yorumu modele gitmez)."""
+    return eval_common.judge_template(path)
 
 
 def matrix(spec: dict, modes: list[PlanMode], profile: str, n: int = 0) -> list[dict]:
@@ -126,26 +134,16 @@ def matrix(spec: dict, modes: list[PlanMode], profile: str, n: int = 0) -> list[
 
 # --- sahte araçlar ---
 
-_OPS: dict[type, Callable] = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
-                              ast.Div: operator.truediv, ast.Pow: operator.pow, ast.USub: operator.neg,
-                              ast.UAdd: operator.pos}
+CALCULATOR = SimpleEvalCalculator()
 
 
 def calculate(expression: str) -> str:
-    """Deterministik hesap (+ - * / ** ve parantez); başka her şey araç hatası."""
-    def walk(node: ast.AST) -> float:
-        if isinstance(node, ast.Constant) and isinstance(node.value, int | float) and not isinstance(node.value, bool):
-            return node.value
-        if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
-            return _OPS[type(node.op)](walk(node.left), walk(node.right))
-        if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
-            return _OPS[type(node.op)](walk(node.operand))
-        raise ValueError("desteklenmeyen ifade")
+    """Ürünün hesap aracıyla aynı (simpleeval adaptörü, aynı sınırlar ve sonuç biçimi). Hata araç hatası metni olur:
+    `CalculationError` bir ValueError'dır (domain sınıfı evals'ten alınmaz, ANAYASA §4 / test_architecture)."""
     try:
-        value = walk(ast.parse(expression.replace(",", ".").strip(), mode="eval").body)
-    except (SyntaxError, ValueError, ZeroDivisionError, OverflowError):
-        return "[hata] İfade hesaplanamadı (yalnızca + - * / ve parantez)."
-    return f"{round(value, 6):g}" if isinstance(value, float) else str(value)
+        return CALCULATOR.calculate(expression)
+    except ValueError as exc:
+        return f"[hata] {exc}"
 
 
 def responder(entry: dict):
@@ -173,6 +171,15 @@ def instructions(spec: dict, entry: dict) -> str:
 def answer_id(run: str, item_id: str, rep: int) -> str:
     """Kalibrasyon cevap kimliği: mod taşımaz (puanlayan ve yargıç modu bilmez)."""
     return hashlib.sha256(f"{run}/{item_id}/{rep}".encode()).hexdigest()[:10]
+
+
+def calibration_files(rows: list[dict]) -> tuple[dict[str, dict], dict[str, list[bool] | None]]:
+    """Kalibrasyon için iki dosyanın içeriği, cevap kimliğine göre sıralı (satır sırası modu açık etmez):
+    puanlayana giden cevaplar yalnızca görev ve cevap; yargıç kararları ayrı (puanlayan görmez)."""
+    ordered = sorted(rows, key=lambda r: r["answer_id"])
+    answers = {r["answer_id"]: {"task": r["id"], "answer": r["full_answer"]} for r in ordered}
+    verdicts = {r["answer_id"]: r.get("goals") for r in ordered}
+    return answers, verdicts
 
 
 # --- koşu ---
@@ -256,12 +263,12 @@ def outcomes(rows: list[dict]) -> dict[str, dict]:
     return items
 
 
-def gates(set_name: str, spec: dict, rows: list[dict], compared: dict | None) -> list[ps.Gate]:
+def gates(set_name: str, spec: dict, rows: list[dict], compared: dict | None) -> list[Gate]:
     accept = spec["accept"]
     out = ps.multi_gates(accept, rows) if set_name == "multi" else ps.triage_gates(accept, rows)
     _, ok, value = regression.verdict(compared, accept["regression_max"])
-    return [*out, (f"off modunda tabana göre gerileme ≤ {accept['regression_max']} (asistan profili, aynı r)", ok,
-                   value)]
+    return [*out, Gate(f"off modunda tabana göre gerileme ≤ {accept['regression_max']} (asistan profili, aynı r)", ok,
+                       value)]
 
 
 def report(set_name: str, spec: dict, rows: list[dict], *, model: str, judge: str, repeats: int, profile: str,
@@ -274,8 +281,8 @@ def report(set_name: str, spec: dict, rows: list[dict], *, model: str, judge: st
              f"Kalibrasyon: {_calibration_line(calibration)}; bölme tohumu {seed}. Puan birleştirme: {RULES}.",
              f"Langfuse: {', '.join(urls) if urls else 'yerel'}.", "", "## Kapı (önerilen varsayılan)", "",
              "| Ölçüt | Sonuç | Değer |", "|---|---|---|"]
-    for label, ok, value in gates(set_name, spec, rows, compared):
-        lines.append(f"| {label} | {'GEÇTİ' if ok else 'bilgi' if ok is None else 'KALDI'} | {value} |")
+    for gate in gates(set_name, spec, rows, compared):
+        lines.append(f"| {gate.label} | {status(gate)} | {gate.value} |")
     lines += ["", "## Mod başına", "", "| Mod | Geçen / ölçülen (çoğunluk) | Plan açılan koşu |", "|---|---|---|"]
     for mode in modes:
         found = ps.decisions(rows, str(mode))
@@ -305,8 +312,7 @@ def calibrate(spec: dict, labels: dict) -> dict | None:
     """Etiketlenmiş koşunun yargıç kararlarıyla kalibrasyon (sınama etiketleri). Etiket yoksa None."""
     if not labels.get("labels") or not labels.get("run"):
         return None
-    answers = json.loads((EVALS / labels["run"]).read_text(encoding="utf-8"))
-    judged = {k: v.get("goals") for k, v in answers.items()}
+    judged = json.loads((EVALS / labels["run"]).read_text(encoding="utf-8"))      # `-judge.json`: kimlik → karar
     return {**ps.calibration(labels, judged, spec["accept"]["kappa_min"]), "seed": labels["seed"]}
 
 
@@ -408,11 +414,11 @@ async def main(argv: list[str] | None = None) -> int:
                 out_file.write_text(report(args.set, spec, rows, model=model, judge=judge, repeats=rep,
                                            profile=args.profile, modes=modes, urls=urls, judge_version=version,
                                            calibration=calibration, compared=compared), encoding="utf-8")
-                if args.set == "multi":       # sentetik set: cevaplar kalibrasyon etiketlemesi için (mod yok)
-                    answers = {r["answer_id"]: {"task": r["id"], "answer": r["full_answer"], "goals": r.get("goals")}
-                               for r in rows}
-                    out_file.with_name(out_file.stem + "-answers.json").write_text(
-                        json.dumps(answers, ensure_ascii=False, indent=1), encoding="utf-8")
+                if args.set == "multi":       # sentetik set: kalibrasyon etiketlemesi için (mod yok, yargıç ayrı)
+                    answers, verdicts = calibration_files(rows)
+                    for suffix, body in (("-answers.json", answers), ("-judge.json", verdicts)):
+                        out_file.with_name(out_file.stem + suffix).write_text(
+                            json.dumps(body, ensure_ascii=False, indent=1), encoding="utf-8")
         finally:
             await admin.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
                              json={"keys": [token]})
