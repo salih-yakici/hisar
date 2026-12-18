@@ -22,7 +22,7 @@ class PlanMode(StrEnum):
 
 
 # Anahtarı olmayan tanımın modu: plan yok. Varsayılan sözlüğe yazılmaz (kayıtlı sürümlerin parmak izi değişmez).
-# Eski `planning: true` anahtarı `when_needed` okunur (PY K3; geriye uyum, `planning` adım 6'da şemadan kalkar)
+# Saklı / içe aktarılan eski `planning: true` anahtarı `when_needed` okunur (PY K3; yalnızca okuma yolu, `from_dict`)
 DEFAULT_PLAN_MODE = PlanMode.OFF
 PLAN_MODES = tuple(m.value for m in PlanMode)
 WORKFLOW_TEXT_MAX = 200

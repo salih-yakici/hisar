@@ -116,9 +116,6 @@ class Definition:
     delegates: tuple[Delegate, ...] = ()  # alt asistanlar (ADR-047): derinlik 1, yazma yok
     # Sandbox ağ çıkışı (ADR-053); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
     code_network: bool = False
-    # Eski plan anahtarı (OT O4): yalnızca giriş, sözlüğe yazılmaz; `plan_mode` ile eşlenir (`__post_init__`).
-    # Planı kapatmak için ikisi birlikte verilir. PY adım 3 (harness) ve 6–7'de kalkar
-    planning: bool = False
     # Görev belleği (OT O4, LangGraph store); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
     task_memory: bool = False
     # Web tarayıcısı (TA, ADR-078): kurumun izin listesindeki sitelerde gezinme, okuma, onaylı form doldurma;
@@ -132,7 +129,8 @@ class Definition:
     # Bellek (AM5, ADR-084): kullanıcının tercihleri, asistana özgü bilgi; kapalıyken sözlükte yok
     user_memory: bool = False
     assistant_memory: bool = False
-    # Plan modu ve iş akışı (PY): kapalı / boşken sözlükte yok (parmak izi); eski `planning: true` → `when_needed`
+    # Plan modu ve iş akışı (PY): kapalı / boşken sözlükte yok (parmak izi); saklı eski `planning: true` → `when_needed`
+    # (`from_dict` › `stored_plan_mode`, K3)
     plan_mode: PlanMode = DEFAULT_PLAN_MODE
     workflow: tuple[WorkflowStep, ...] = ()
     # Ses kanalı (SES S6, ADR-089): None → kapalı, sözlükte yok (eski tanımların parmak izi değişmesin)
@@ -149,12 +147,6 @@ class Definition:
     guard_profile: str | None = None
     semantic_guard: bool = True
     guard_enabled: bool = True
-
-    def __post_init__(self) -> None:
-        """Eski `planning: true` girişi plan moduna çevrilir; `planning` her zaman modun açık olup olmadığıdır."""
-        if self.planning and self.plan_mode == PlanMode.OFF:
-            object.__setattr__(self, "plan_mode", PlanMode.WHEN_NEEDED)
-        object.__setattr__(self, "planning", self.plan_mode != PlanMode.OFF)
 
     def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
@@ -337,8 +329,8 @@ class Definition:
 
 
 def _put_plan(d: dict[str, Any], mode: PlanMode, workflow: tuple[WorkflowStep, ...]) -> None:
-    """Plan alanları sözlükte: eski `planning` yazılmaz; kapalı mod ve boş iş akışı yazılmaz (parmak izi)."""
-    del d["planning"], d["plan_mode"], d["workflow"]
+    """Plan alanları sözlükte: kapalı mod ve boş iş akışı yazılmaz (parmak izi)."""
+    del d["plan_mode"], d["workflow"]
     if mode != DEFAULT_PLAN_MODE:
         d["plan_mode"] = str(mode)
     if workflow:

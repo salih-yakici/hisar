@@ -26,7 +26,7 @@ def _error(d: Definition, **kw) -> AppError:
 
 
 def test_off_is_default_and_not_written():
-    assert BASE.plan_mode is PlanMode.OFF and BASE.workflow == () and not BASE.planning
+    assert BASE.plan_mode is PlanMode.OFF and BASE.workflow == ()
     d = BASE.to_dict()
     assert not {"plan_mode", "workflow", "planning"} & set(d)
     assert {m.value for m in PlanMode} == {"off", "when_needed", "always"}
@@ -39,15 +39,17 @@ def test_mode_and_workflow_round_trip(mode):
     stored = d.to_dict()
     assert stored["plan_mode"] == mode.value and "planning" not in stored
     assert stored["workflow"] == [{"text": "Etkiyi bul", "required": True}, {"text": "Rapor yaz", "required": False}]
-    assert Definition.from_dict(stored) == d and d.planning         # harness (adım 3'e kadar) `planning` okur
+    assert Definition.from_dict(stored) == d
 
 
 def test_legacy_planning_reads_as_when_needed():
     """K3: saklı `planning: true` → `when_needed`; yeniden yazılınca `plan_mode` olur (parmak izi: sözleşme testi)."""
     d = Definition.from_dict({**BASE.to_dict(), "planning": True, "plan_approval": True})
-    assert d.plan_mode is PlanMode.WHEN_NEEDED and d.planning and d.plan_approval
+    assert d.plan_mode is PlanMode.WHEN_NEEDED and d.plan_approval
     assert d.to_dict()["plan_mode"] == "when_needed" and "planning" not in d.to_dict()
-    assert _plan(planning=True).plan_mode is PlanMode.WHEN_NEEDED       # eski kurucu girişi de
+    assert Definition.from_dict({**BASE.to_dict(), "planning": False}).plan_mode is PlanMode.OFF
+    with pytest.raises(TypeError):                                      # kurucu girişi kalktı (PY adım 7)
+        _plan(planning=True)
     both = Definition.from_dict({**BASE.to_dict(), "planning": True, "plan_mode": "always"})
     assert both.plan_mode is PlanMode.ALWAYS                            # yeni anahtar eskisinden önce
 
