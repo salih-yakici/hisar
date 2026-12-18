@@ -201,6 +201,7 @@ services:
       OBJECTSTORE_PORTAL_VOICE_SECRET: ${OBJECTSTORE_PORTAL_VOICE_SECRET}
       OBJECTSTORE_VOICE_SERVICE_SECRET: ${OBJECTSTORE_VOICE_SERVICE_SECRET}
       OBJECTSTORE_VOICE_WORKER_SECRET: ${OBJECTSTORE_VOICE_WORKER_SECRET}
+      OBJECTSTORE_DOCGEN_SECRET: ${OBJECTSTORE_DOCGEN_SECRET}   # SM: docgen-service (yalnızca docgen/docgen/*)
       HOME: /tmp
     volumes:
       - ./objectstore:/policies:ro
@@ -208,7 +209,7 @@ services:
       /bin/sh -c "
       set -e;
       rc alias set yerel http://objectstore:9000 $$OBJECTSTORE_ROOT_USER $$OBJECTSTORE_ROOT_PASSWORD >/dev/null;
-      for b in $$DOCUMENTS_BUCKET langfuse sandbox voice; do rc bucket create -p yerel/$$b; done;
+      for b in $$DOCUMENTS_BUCKET langfuse sandbox voice docgen; do rc bucket create -p yerel/$$b; done;
       rc admin user add yerel langfuse $$LANGFUSE_S3_SECRET_KEY;
       rc admin user add yerel portal-docs $$OBJECTSTORE_PORTAL_DOCS_SECRET;
       rc admin user add yerel ingest $$OBJECTSTORE_INGEST_SECRET;
@@ -218,7 +219,8 @@ services:
       rc admin user add yerel portal-voice $$OBJECTSTORE_PORTAL_VOICE_SECRET;
       rc admin user add yerel voice-service $$OBJECTSTORE_VOICE_SERVICE_SECRET;
       rc admin user add yerel voice-worker $$OBJECTSTORE_VOICE_WORKER_SECRET;
-      for p in langfuse documents-portal documents-ingest sandbox-portal sandbox-agent sandbox-sweep voice-portal voice-service voice-worker; do
+      rc admin user add yerel docgen $$OBJECTSTORE_DOCGEN_SECRET;
+      for p in langfuse documents-portal documents-ingest sandbox-portal sandbox-agent sandbox-sweep voice-portal voice-service voice-worker docgen; do
         rc admin policy create yerel $$p /policies/$$p-policy.json; done;
       rc admin policy attach yerel langfuse --user langfuse;
       rc admin policy attach yerel documents-portal --user portal-docs;
@@ -228,7 +230,8 @@ services:
       rc admin policy attach yerel sandbox-agent --user agent-files;
       rc admin policy attach yerel voice-portal --user portal-voice;
       rc admin policy attach yerel voice-service --user voice-service;
-      rc admin policy attach yerel voice-worker --user voice-worker"
+      rc admin policy attach yerel voice-worker --user voice-worker;
+      rc admin policy attach yerel docgen --user docgen"
     restart: "no"
 
   # Sır kasası (SG F1, ADR-091): OpenBao, tek düğüm gömülü depolama. Kilit static seal ile kendiliğinden açılır
@@ -573,6 +576,11 @@ services:
       AGENT_SERVICE_URL: http://agent-service:8300     # Asistana sor: kiracının portal sohbet anahtarıyla
       GUARD_SERVICE_URL: http://guard-service:8500      # Koruma: Dene ve durum (KS; app ağı)
       GUARD_TIMEOUT_S: ${GUARD_TIMEOUT_S:-15}            # Dene yargıç süresini de bekler
+      # Sunum motoru (SM, ADR-108): şablon işleme ve nesne silme; DOCGEN_SERVICE_TOKEN (DOCGEN_TOKEN_PORTAL) kasadan,
+      # iş belirteci kasada `docgen-portal` ile imzalı. Bayrak /auth/me features.presentations
+      DOCGEN_SERVICE_URL: http://docgen-service:8600
+      DOCGEN_TIMEOUT_S: ${DOCGEN_TIMEOUT_S:-150}         # docgen-service'in işleme sınırından ve sıra beklemesinden uzun
+      PRESENTATIONS_ENABLED: ${PRESENTATIONS_ENABLED:-false}
       CATALOG_DIR: /etc/hisar/catalog                   # asistan şablonları (1.6)
       PUBLIC_API_URL: ${API_ORIGIN:-http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}}   # gömme: iframe ve widget adresi (ADR-020)
       MCP_DEV_HOSTS: ${MCP_DEV_HOSTS:-}                  # yalnızca geliştirme: demo MCP sunucusu (ADR-021)
@@ -593,7 +601,7 @@ services:
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     secrets: [{source: approle-portal-api, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, db, cache, objects, llm, iam, app, edge, metrics, egress, watermark]   # watermark: SES S4b
+    networks: [vault, db, cache, objects, llm, iam, app, edge, metrics, egress, watermark, docgen]   # watermark: SES S4b; docgen: SM
     depends_on:
       openbao: {condition: service_healthy}
       postgres: {condition: service_healthy}
@@ -687,6 +695,9 @@ services:
       WEB_SEARCH_ENABLED: ${WEB_SEARCH_ENABLED:-false}
       EGRESS_PROXY: http://mcp-egress:3128
       GUARD_SERVICE_URL: http://guard-service:8500
+      # Sunum çizimi (SM, ADR-108; istemci ayarı adım 10): DOCGEN_SERVICE_TOKEN (DOCGEN_TOKEN_AGENT) kasadan, iş
+      # belirteci kasada `docgen-agent` ile imzalı
+      DOCGEN_SERVICE_URL: http://docgen-service:8600
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: müşteri anahtarı geçer (ADR-009)
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}                 # kurum belirtecinin iss tabanı (SG F2)
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080         # realm JWKS
@@ -709,7 +720,7 @@ services:
     # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08); sandbox: kod çalıştırma (ADR-042);
     # search-egress: yalnızca web araması vekili (WA)
     secrets: [{source: approle-agent-service, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, db, cache, objects, llm, iam, app, edge, metrics, sandboxk8s, search-egress]
+    networks: [vault, db, cache, objects, llm, iam, app, edge, metrics, sandboxk8s, search-egress, docgen]
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -743,6 +754,8 @@ services:
       WEB_SEARCH_ENABLED: ${WEB_SEARCH_ENABLED:-false}
       EGRESS_PROXY: http://mcp-egress:3128
       GUARD_SERVICE_URL: http://guard-service:8500
+      # Sunum çizimi (SM): agent-service ile aynı; DOCGEN_SERVICE_TOKEN kasada DOCGEN_TOKEN_RUNS, iş belirteci `docgen-runs`
+      DOCGEN_SERVICE_URL: http://docgen-service:8600
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: kuyruktaki müşteri anahtarı (ADR-009)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       RAG_SERVICE_URL: http://rag-service:8200
@@ -759,7 +772,7 @@ services:
       - ../catalog:/etc/hisar/catalog:ro
     secrets: [{source: approle-runs-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
     # metrics: Prometheus kazıması (DZ1 B2); search-egress: yalnızca web araması vekili (WA, iç ağ)
-    networks: [vault, db, cache, objects, llm, app, sandboxk8s, metrics, search-egress]
+    networks: [vault, db, cache, objects, llm, app, sandboxk8s, metrics, search-egress, docgen]
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -978,6 +991,46 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8500/health')"]
       interval: 15s
       start_period: 20s
+
+  # Sunum motoru (SM, ADR-108; docgen modülü): kurum şablonunu işler (izin listeli paket denetimi, .potx çevirisi,
+  # logo), saklanan şablondan .pptx çizer. Güvenilmez dosya yalnızca bu süreçte açılır: yalnızca iç ağlar (veritabanı,
+  # nesne deposu, kendi `docgen` ağı, kasa, kazıma), yayınlanmış port, Traefik etiketi ve çıkış ağı YOK (security
+  # koşul 7). Çağıranlar portal-api (işleme, silme), agent-service ve runs-worker (çizim); çağıran başına servis
+  # belirteci + kasada imzalı iş belirteci (`docgen-portal` / `-agent` / `-runs`, aud=docgen-service). Model anahtarı,
+  # LiteLLM, Redis ve Keycloak YOK. Bellek, CPU ve süreç sayısı sınırlı; eş zamanlı iş tavanı DOCGEN_MAX_CONCURRENCY.
+  docgen-service:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: ${DOCGEN_SERVICE_MEM_LIMIT:-1g}       # 2 eş zamanlı iş × açılmış şablon (≤ 100 MB kısıt) + lxml ağacı
+    cpus: ${DOCGEN_SERVICE_CPUS:-2}
+    pids_limit: 128                                  # uvicorn + to_thread havuzu; fork bombası tavanı
+    image: hisar-backend:local
+    command: ["uvicorn", "apps.docgen_service.main:app", "--host", "0.0.0.0", "--port", "8600"]
+    environment:
+      <<: *backend-env
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › docgen-service; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: docgen-service
+      HISAR_ENV: ${HISAR_ENV:-local}
+      BAO_APPROLE_FILE: /run/secrets/approle
+      OBJECTSTORE_ENDPOINT: objectstore:9000             # kullanıcı docgen: yalnızca docgen/docgen/* (kova docgen)
+      DOCGEN_MAX_CONCURRENCY: ${DOCGEN_MAX_CONCURRENCY:-2}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      METRICS_PORT: "9464"
+      EXPOSE_API_DOCS: "false"
+    volumes:
+      - ./limits.toml:/etc/hisar/limits.toml:ro
+    secrets: [{source: approle-docgen-service, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, db, objects, docgen, metrics]   # docgen: yalnızca çağıranları (app ağında DEĞİL)
+    depends_on:
+      openbao: {condition: service_healthy}
+      portal-api: {condition: service_started}           # imajı portal-api derler
+      postgres: {condition: service_healthy}
+      objectstore-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8600/health')"]
+      interval: 15s
+      start_period: 30s
 
   # Genel ses API'si (ADR-088, SES): OpenAI uyumlu /v1/audio/*; müşterinin anahtarı doğrulanır ve LiteLLM'e aynen
   # geçer (bütçe, harcama). stt / tts rolü yoksa (yerel) uçlar 503. Yükleme gövdesi bellekte (25 MB, kurum kısıtı).
@@ -1623,6 +1676,10 @@ networks:
   # SES S4b: voice-service / portal-api ↔ filigran servisi yalnızca; dışarı rota yok
   watermark:
     internal: true
+  # SM (ADR-108): portal-api / agent-service / runs-worker ↔ docgen-service yalnızca; dışarı rota yok. Güvenilmez
+  # şablonu açan süreç `app` ağındaki öteki servislere (litellm-admin, rag-service …) ulaşamaz (watermark emsali)
+  docgen:
+    internal: true
   # TEL (ADR-106): Asterisk ↔ voice-agent telefon yolu yalnızca; dışarı rota yok (T1)
   sip:
     internal: true
@@ -1670,6 +1727,8 @@ secrets:
     file: ./secrets/approle/litellm-admin.json
   approle-guard-service:
     file: ./secrets/approle/guard-service.json
+  approle-docgen-service:                          # SM: sunum motoru
+    file: ./secrets/approle/docgen-service.json
   approle-voice-agent:                             # DZ3 C8: yan konteyner secrets-voice-agent
     file: ./secrets/approle/voice-agent.json
   approle-watermark:                               # DZ3 C8: yan konteyner secrets-watermark

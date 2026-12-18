@@ -1,5 +1,7 @@
 """Konteyner yapılandırması (compose.yml) güvenlik denetimleri."""
 
+import re
+
 import pytest
 import yaml
 
@@ -7,7 +9,7 @@ from hisar_core.config import INFRA_DIR
 
 COMPOSE = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf-8"))
 SERVICES = COMPOSE["services"]
-API_SERVICES = ["portal-api", "agent-service", "rag-service", "guard-service"]
+API_SERVICES = ["portal-api", "agent-service", "rag-service", "guard-service", "docgen-service"]
 
 
 @pytest.mark.parametrize("name", API_SERVICES)
@@ -28,6 +30,7 @@ HARDENED = [
     "agent-service",
     "rag-service",
     "guard-service",
+    "docgen-service",
     "ingest-worker",
     "voice-service",
     "watermark",
@@ -305,6 +308,56 @@ def test_web_search_leaves_only_through_its_own_egress_network():
         assert not (set(services[name]["networks"]) - {"edge"}) & outbound, name   # edge: agent-service dış API girişi
     for name in ("agent-service", "runs-worker", "portal-api", "guard-service"):
         assert services[name]["environment"]["WEB_SEARCH_ENABLED"] == "${WEB_SEARCH_ENABLED:-false}", name
+
+
+def test_docgen_service_is_confined_to_internal_networks_and_bounded():
+    """SM (ADR-108, security koşul 7): güvenilmez şablonu açan docgen-service yalnızca iç ağlarda (veritabanı, nesne
+    deposu, kasa, kazıma ve yalnızca çağıranlarının bulunduğu `docgen` ağı; `app` ağında değil); yayınlanmış port, Traefik etiketi, çıkış vekili ve çıkış ağı yok;
+    model geçidi, Redis ve Keycloak ağı yok. Bellek, CPU ve süreç sayısı sınırlı, eş zamanlı iş tavanı ayarlı.
+    Çağıranlar (portal-api, agent-service, runs-worker) aynı iç adrese gider."""
+    services, networks = COMPOSE["services"], COMPOSE["networks"]
+    svc = services["docgen-service"]
+    assert svc["networks"] == ["vault", "db", "objects", "docgen", "metrics"]       # app ağı yok (watermark emsali)
+    assert networks["docgen"] == {"internal": True}
+    assert {k for k, s in services.items() if "docgen" in (s.get("networks") or [])} == {
+        "docgen-service", "portal-api", "agent-service", "runs-worker"}
+    assert all(networks[n]["internal"] is True for n in svc["networks"])
+    assert "ports" not in svc and "labels" not in svc and "extra_hosts" not in svc
+    assert not {k for k in svc["environment"] if "PROXY" in k or k.startswith(("LITELLM", "KEYCLOAK", "REDIS"))}
+    assert svc["mem_limit"].startswith("${DOCGEN_SERVICE_MEM_LIMIT:-") and svc["cpus"] == "${DOCGEN_SERVICE_CPUS:-2}"
+    assert 0 < svc["pids_limit"] <= 256
+    assert svc["environment"]["DOCGEN_MAX_CONCURRENCY"] == "${DOCGEN_MAX_CONCURRENCY:-2}"
+    assert svc["command"][:2] == ["uvicorn", "apps.docgen_service.main:app"] and svc["profiles"] == ["app"]
+    assert svc["volumes"] == ["./limits.toml:/etc/hisar/limits.toml:ro"]       # katalog, model ve kaynak kodu yok
+    for caller in ("portal-api", "agent-service", "runs-worker"):
+        env = services[caller]["environment"]
+        assert env["DOCGEN_SERVICE_URL"] == "http://docgen-service:8600", caller
+        assert "DOCGEN_SERVICE_TOKEN" not in env, caller                         # belirteç kasadan
+        assert "docgen" in services[caller]["networks"], caller
+
+
+def test_docgen_objects_are_confined_to_their_own_bucket_prefix():
+    """SM (security koşul 4, 6): nesne deposu kullanıcısı `docgen` yalnızca `docgen` kovasının `docgen/` önekinde
+    yaz / oku / sil; listeleme yok. Bu kovaya başka kullanıcı yetkisi yok; portal-api'nin docgen kullanıcısı yok."""
+    import json
+
+    policies = {p.name.removesuffix("-policy.json"): json.loads(p.read_text())
+                for p in (INFRA_DIR / "objectstore").glob("*-policy.json")}
+    statements = policies["docgen"]["Statement"]
+    objects = next(s for s in statements if s["Sid"] == "DocgenTemplateObjects")
+    assert objects["Resource"] == ["arn:aws:s3:::docgen/docgen/*"]
+    assert set(objects["Action"]) == {"s3:PutObject", "s3:GetObject", "s3:DeleteObject"}
+    assert not any("s3:ListBucket" in s["Action"] for s in statements)
+    others = [name for name, policy in policies.items() if name != "docgen"
+              and "arn:aws:s3:::docgen" in json.dumps(policy)]
+    assert others == []
+    init = COMPOSE["services"]["objectstore-init"]
+    script = init["entrypoint"]
+    assert "langfuse sandbox voice docgen; do rc bucket create" in script
+    assert "rc admin user add yerel docgen $$OBJECTSTORE_DOCGEN_SECRET;" in script
+    assert re.findall(r"policy attach yerel (\S*docgen\S*) --user (\S+?)[;\"]", script) == [("docgen", "docgen")]
+    assert init["environment"]["OBJECTSTORE_DOCGEN_SECRET"] == "${OBJECTSTORE_DOCGEN_SECRET}"
+    assert "OBJECTSTORE_ENDPOINT" in COMPOSE["services"]["docgen-service"]["environment"]
 
 
 def test_only_the_sandbox_cluster_is_privileged():

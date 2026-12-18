@@ -143,6 +143,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme + koruma API'si (g
 | `agent-service` | `hisar-backend` | aynı imaj, farklı komut; master key YOK (Z4). Checkpointer (ADR-064): kiracı başına en çok 2 Postgres bağlantısı (`hisar_app`), boşta 60 sn sonra kapanır — runs-worker'da da aynı |
 | `rag-service` | `hisar-backend` | `uvicorn apps.rag_service.main:app` (8200); iç `/search` servis belirteciyle (yalnızca iç ağ). Genel RAG API'si (M2, ADR-061): Traefik `api.*` altında yalnızca `/v1/collections`, `/v1/documents`, `/v1/search`, müşteri anahtarıyla; yükleme kendi nesne deposu kullanıcısıyla (`rag-docs`), hız sınırı kendi Redis kullanıcısıyla (`rag`, `rag:rl:*`), indeksleme işi DBOS kuyruğuna |
 | `guard-service` | `hisar-backend` | `uvicorn apps.guard_service.main:app` (8500). Koruma Servisi (KS, ADR-104): LiteLLM'in geçit koruma ucu (Generic Guardrail API, `GUARD_GATEWAY_SECRET` ile `x-api-key`), iç uçlar (portal Dene'si ve durum, ops-api koruma modeli durumu; çağıran başına `GUARD_TOKEN_PORTAL` / `GUARD_TOKEN_OPS`, çağıranda `GUARD_SERVICE_URL` / `GUARD_SERVICE_TOKEN`, portal-api `GUARD_TIMEOUT_S` 15 sn), dış koruma API'si (Traefik `api.*` altında yalnızca `/v1/moderations` ve `/v1/guard/`, müşteri anahtarıyla). Profil ve anlamsal seçim harness'ın imzalı koruma belirtecinden (kasa `guard-agent` / `guard-runs`, guard-service yalnızca açık anahtarı okur). Yargıç çağrısı kurumun takımındaki kısa ömürlü anahtarla (litellm-admin'den `LITELLM_ADMIN_TOKEN_GUARD` ile; Redis `guard:chatkey:*` önbelleğinde kasa transit `call-keys` ile şifreli); LiteLLM ana anahtarı yok. Akış durumu kendi Redis kullanıcısıyla (`guard`, `guard:*`; metin saklanmaz). **Açık hata:** servis düşerse LiteLLM isteği korumasız geçirir (`fail_open`) — `restart` + sağlık denetimi, `ServiceDown` ve `GuardServiceUnreachable`; yargıç düşerse istek geçer, `unchecked` sayılır (`GuardJudgeUnavailable`). `GUARD_SERVICE_MEM_LIMIT` (512m) |
+| `docgen-service` | `hisar-backend` | `uvicorn apps.docgen_service.main:app` (8600). Sunum motoru (SM, ADR-108; docgen modülü): kurum şablonunu işler (izin listeli paket denetimi, `.potx` çevirisi, logo) ve saklanan şablondan `.pptx` çizer (python-pptx). Güvenilmez dosya yalnızca bu süreçte açılır: yalnızca iç ağlar (`vault`, `db`, `objects`, `docgen`, `metrics`; `app` ağında değil), port yayını, Traefik etiketi ve çıkış ağı yok; model anahtarı, LiteLLM, Redis, Keycloak yok. Çağıranlar ve uçlar: portal-api şablon işleme / silme, agent-service ve runs-worker çizim; çağıran başına servis belirteci (`DOCGEN_TOKEN_PORTAL` / `_AGENT` / `_RUNS`, kasada; çağıranda `DOCGEN_SERVICE_URL` / `DOCGEN_SERVICE_TOKEN`) + kasada imzalı iş belirteci (`docgen-portal` / `-agent` / `-runs`, `aud = docgen-service`). Veritabanı kullanıcısı `hisar_svc_docgen-service` yalnızca `docgen` + `platform` (kısıt okuması); nesne deposu kullanıcısı `docgen` yalnızca `docgen` kovasının `docgen/` önekinde. `DOCGEN_SERVICE_MEM_LIMIT` (1g), `DOCGEN_SERVICE_CPUS` (2), `pids_limit` 128, `DOCGEN_MAX_CONCURRENCY` (2; üstü sırada bekler, `presentation_render_timeout_s` kısıtı), portal-api `DOCGEN_TIMEOUT_S` (150 sn). Kurulum bayrağı `PRESENTATIONS_ENABLED` (varsayılan `false`; `/auth/me` › `features.presentations`). Servis düşerse şablon yükleme ve sunum aracı `docgen_unavailable` verir (`ServiceDown`)
 | `voice-service` | `hisar-backend` | `uvicorn apps.voice_service.main:app` (8400). Genel ses API'si (ADR-088): Traefik `api.*` altında yalnızca `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, müşteri anahtarıyla; çağrı kurum anahtarıyla LiteLLM'in ses uçlarına (stt / tts rolü). Ses kataloğu `catalog/voices` salt okunur; yerelde ses rolü yok (503) |
 | `watermark` | `hisar-watermark` (`infra/watermark`) | Filigran (SES S4b, ADR-088 eki): AudioSeal 0.2.0 CPU'da (torch CPU, ağırlıklar Hugging Face commit + SHA-256 ile imajda; çalışırken ağ yok), `POST /embed` · `POST /detect` (8600). Veri tutmaz, içerik loglanmaz. Yalnızca `watermark` ağı (dışarı rota yok): voice-service ve portal-api erişir. `WATERMARK_CPUS` (2), `WATERMARK_MEM_LIMIT` (1g); servis yoksa seslendirme `watermark_unavailable` (filigransız ses verilmez) |
 | `voice-worker` | `hisar-backend` | `python -m apps.voice_service.worker`. Toplu transkripsiyon ve analiz (SES S5): DBOS kuyruğu `voice.batch` (görüşme analizi `voice.call`; kurum başına bölümlü, global `voice_batch_concurrency`), gece penceresi; işin anahtarı şifreli satırda (transit `voice-batch`; kasasız `VOICE_BATCH_KEY_SECRET`). Nesne deposuna `voice-worker` kullanıcısıyla (yalnızca `voice/*/batches/*`). Toplu iş saklama işi (günlük). Port yayımlamaz |
@@ -397,6 +398,24 @@ kurumundur (kurum ayarı `web_search_allowed`, varsayılan kapalı). Kurulumda a
   gelir. `make migrate` (ve `update.sh`) bunu kendisi koşar; göç elle (`alembic upgrade`) koşulduysa ardından
   `make db-module-roles` şarttır, yoksa agent-service ve runs-worker tabloya yazamaz (arama sayacı hatası).
 
+### Sunum motoru (SM, ADR-108)
+
+Kurum şablonu ve sunum çizimi ayrı süreçte (`docgen-service`, yukarıdaki tablo); güvenilmez `.pptx` / `.potx` yalnızca
+orada açılır. Sınırlar `tests/test_compose_hardening.py` (ağ, kaynak, port), `tests/test_openbao_config.py` (belirteç
+ve imza anahtarı çifti), `tests/test_compose_networks.py`'de sabit.
+
+- **Kurulum / güncelleme (sunucu):** `update.sh` kendisi yürür — `infra/openbao` değiştiği için kasa kurulumu kök
+  belirteci ister (yoksa kod çekilmeden durur, docs/16 › Kasa yapılandırması değişince); `env_secrets.py sync`
+  `.env`'e `OBJECTSTORE_DOCGEN_SECRET`'i ekler; `make up` `objectstore-init`'i yeniden koşar (kova `docgen`,
+  kullanıcı ve politika `docgen`); `make migrate` göç 0121'i ve `make db-module-roles`'u (`hisar_svc_docgen-service`:
+  `hisar_m_docgen` + `hisar_m_platform`; portal-api'ye `hisar_m_docgen`) koşar; `make bao-bootstrap` AppRole kimliğini,
+  transit `docgen-portal` / `-agent` / `-runs` anahtarlarını ve veritabanı sabit rolünü kurar, `make bao-import`
+  `DOCGEN_TOKEN_*`'ı üretir; `make up-app` servisi açar. Ekleme göçü: bakım penceresi gerekmez.
+- **Açma:** `.env`'de `PRESENTATIONS_ENABLED=true` → `make up-app`. Kapalıyken servis yine açılır, portal şablon
+  ekranı ve sunum aracı gizlidir.
+- **Göç elle koşulduysa** (`alembic upgrade`): ardından `make db-module-roles` şarttır, yoksa portal-api ve
+  docgen-service `presentation_templates`'e erişemez.
+
 ### Ağlar: tek sunucuda ayrım (SG F2 P1)
 
 Varsayılan Compose ağı yok: her servis yalnızca bağlandığı bileşenin ağında; iç ağlarda (`internal: true`) dışarı
@@ -404,9 +423,9 @@ rota yok. Tablo `tests/test_compose_networks.py`'de sabit; yeni servis ya da ba�
 
 | Ağ | Bileşen | İstemciler |
 |---|---|---|
-| `db` | postgres | keycloak, litellm, langfuse (+işçi), portal-api, ops-api, agent-service, runs-worker, webhook-worker, api-bridge, rag-service, guard-service, voice-service, voice-worker, ingest-worker, postgres-exporter |
+| `db` | postgres | keycloak, litellm, langfuse (+işçi), portal-api, ops-api, agent-service, runs-worker, webhook-worker, api-bridge, rag-service, guard-service, voice-service, voice-worker, ingest-worker, postgres-exporter, docgen-service |
 | `cache` | redis | portal-api, ops-api, agent-service, runs-worker, rag-service, guard-service, voice-agent, redis-exporter |
-| `objects` | nesne deposu | objectstore-init, backup-objectstore, langfuse (+işçi), portal-api, agent-service, runs-worker, rag-service, voice-service, voice-worker, ingest-worker |
+| `objects` | nesne deposu | objectstore-init, backup-objectstore, langfuse (+işçi), portal-api, agent-service, runs-worker, rag-service, voice-service, voice-worker, ingest-worker, docgen-service |
 | `llm` | litellm | litellm-admin, portal-api, ops-api, agent-service, runs-worker, rag-service, guard-service (LiteLLM geçit ucunu çağırır), voice-service, voice-worker, ingest-worker |
 | `app` | uygulama arası HTTP | portal-api, ops-api, agent-service, runs-worker, rag-service, guard-service, litellm-admin, api-bridge, voice-service, voice-agent, mailpit |
 | `iam` | keycloak | portal-api, ops-api, agent-service, rag-service, voice-service (kurum belirteci JWKS), mailpit |
@@ -415,12 +434,13 @@ rota yok. Tablo `tests/test_compose_networks.py`'de sabit; yeni servis ya da ba�
 | `pub-db`, `pub-cache`, `pub-objects`, `pub-langfuse` | tek üyeli dış ağ | yalnızca 127.0.0.1 port yayını için (iç ağda yayın çalışmaz) |
 | `gpu` | dış ağ | ingest-worker (vLLM `/metrics`) |
 | `search-egress` | mcp-egress (web araması, WA) | agent-service, runs-worker (iç ağ, `172.30.247.0/24`; squid yalnızca Brave'e) |
+| `docgen` | docgen-service (SM, ADR-108) | portal-api, agent-service, runs-worker (iç ağ; güvenilmez şablonu açan süreç `app` ağındaki öteki servislere ulaşamaz, watermark emsali) |
 | `sip` | telefon yolu (TEL) | asterisk ↔ voice-agent (iç ağ; profil `telephony`) |
 | `pub-asterisk` | tek üyeli dış ağ (köprü `hisar-asterisk`) | yalnızca asterisk'in SIP / RTP yayını; köprüden dışarı yeni bağlantı güvenlik duvarında düşer |
 
 Değişmeyenler: `edge` (Traefik), `vault`, `vaultdb`, `egress`, `hookegress`, `outbound`, `sandboxk8s`, `watermark`,
 `idp` (yalnızca Keycloak ↔ Grafana), `monitoring`, `dockerapi`. Dışarı çıkan işçi yok (runs-worker, voice-worker,
-webhook-worker, litellm-admin, api-bridge yalnızca iç ağlarda; dış çağrılar vekillerden). **Bilinçli sınır:** bir
+webhook-worker, litellm-admin, api-bridge, docgen-service yalnızca iç ağlarda; dış çağrılar vekillerden). **Bilinçli sınır:** bir
 bileşen ağının istemcileri birbirine ulaşır (ör. `db`'de keycloak ve işçiler); tam ayrım F3'te NetworkPolicy ile.
 Geçişte ağ ayarı değiştiği için yığın bir kez bütünüyle durdurulup kaldırılır (veri korunur; geçiş sırası
 `docs/planlar/SG-F2.md` §5).
@@ -817,7 +837,7 @@ denetler), içerik `turn_off_message_logging` ile gizli. Okuma API'si v4'te Obse
 
 | Kaynak | Metrik | Log | Nerede |
 |---|---|---|---|
-| portal-api (iş kuyruğu göstergeleri dahil), agent-service, rag-service, guard-service (koruma denetimi ve yargıç göstergeleri), voice-service, ingest-worker, webhook-worker, runs-worker (görev göstergeleri), voice-worker, litellm-admin | İstek sayısı, 5xx, p95 gecikme (`/metrics`, iç `METRICS_PORT`; her biri `targets/app.yml`'de, `tests/test_compose_hardening.py` denetler) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
+| portal-api (iş kuyruğu göstergeleri dahil), agent-service, rag-service, guard-service (koruma denetimi ve yargıç göstergeleri), docgen-service, voice-service, ingest-worker, webhook-worker, runs-worker (görev göstergeleri), voice-worker, litellm-admin | İstek sayısı, 5xx, p95 gecikme (`/metrics`, iç `METRICS_PORT`; her biri `targets/app.yml`'de, `tests/test_compose_hardening.py` denetler) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
 | voice-agent, watermark | — (metrik ucu yok; konteyner healthcheck'i ve cAdvisor) | Konteyner çıktısı | Sanal sunucu |
 | LiteLLM | İstek, hata, harcama (Prometheus çıktısı lisans gerektirirse harcama tablosundan) | Konteyner çıktısı, içerik kapalı | Sanal sunucu |
 | Keycloak | — | Kullanıcı ve yönetim olayları (`jboss-logging` dinleyicisi) | Sanal sunucu |
@@ -914,6 +934,8 @@ indirir: debug | info | warn | error (panic → error; log, information, notice 
 | `LiteLLMAuthFailureSpike` | Model geçidinde 5 dk'da 100+ geçersiz anahtarlı istek (anahtar tahmini); tek tük 401 `ErrorLogBurst`'e girmez (Alloy `warn`) | 5 dk | uyarı |
 | `HarnessGuardDegraded` | agent-service / runs-worker'da 10 dk'da 5'ten fazla `guard.token_unsigned` (kasa koruma belirtecini imzalayamadı, geçit kurumun varsayılan profilini uyguladı); servis başına (KS K3). Kasa durumuna (`OpenBaoDown`) ve transit `guard-agent` / `guard-runs` politikasına bak | 10 dk | uyarı |
 | `GuardServiceUnreachable` | Model geçidi 10 dk'da 5'ten fazla kez Koruma Servisi'ne ulaşamadı (Loki: LiteLLM'in "Generic Guardrail API error (fail-open)" satırı): istekler kural ve anlamsal denetimsiz geçiyor (açık hata, KS K3). `docker compose ps guard-service`, `ServiceDown` ile birlikte gelir | 10 dk | uyarı |
+| `DocgenTemplateIntegrity` | docgen-service'te `docgen.template_digest_mismatch` ya da `docgen.template_object_missing` (Loki): saklanan şablon nesnesi satırdaki özetle uyuşmuyor ya da yok, çizim reddedildi (SM, security koşul 3). Beklenen durum değil: nesne deposuna `docgen` dışında yazan var mı, yarım kalan silme mi | 10 dk | uyarı |
+| `DocgenSaturated` | docgen-service'te 10 dk'da 5'ten fazla `docgen.busy` / `docgen.timeout` (olay başına): eş zamanlı iş tavanı dolu ya da iş süresi aşılıyor. `docker compose stats docgen-service`, `DOCGEN_MAX_CONCURRENCY`, `DOCGEN_SERVICE_CPUS`, kurum kısıtı `presentation_render_timeout_s` | 10 dk | uyarı |
 | `KeycloakMasterAdminActivity` | Önyükleme yöneticisinden (master realm) diğer her yönetim işlemi — operatör hesabı açma dahil; portalın akış istisnaları yalnızca `hisar` realm'indeki servis hesaplarına tanınır | 10 dk | uyarı |
 | `KeycloakUserUpdateBurst` | Bir realm'de (kurum realm'leri `t-*` ve `hisar`, realm başına) 10 dk'da 5'ten fazla kullanıcı güncellemesi (e-posta değiştirip parola sıfırlatma girişimi) | 10 dk | uyarı |
 
