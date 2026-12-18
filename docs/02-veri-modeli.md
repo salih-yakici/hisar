@@ -1533,7 +1533,7 @@ ALTER TABLE mcp_connections                                                    -
 - **LiteLLM kimliği:** `server_id` = bağlantı kimliği; karma kipte `user_server_id` = UUIDv5(bağlantı, "user-server").
   Yeniden denemede aynı kimlik: LiteLLM var olan kimlikte 400 döner (v1.103.4'te ölçüldü), adaptör
   `GET /v1/mcp/server/{id}` ile varlığı doğrular (ileti okunmaz); v1.103.11'de aynı kimlikle tekrar kayıt canlı testte
-  geçti (2026-12-17).
+  geçti (2026-12-18).
 - **Telafi:** kimlik reddi ya da geçidin uzun süre yanıt vermemesi → sunucular silinir (404 kabul),
   `provision_status = failed`, `audit_log` `mcp.provision_failed` (`detail.error_code`). Eşzamanlı yanıtta satır da
   silinir (aynı adla yeniden denenir); süre dolduktan sonra başarısız olan bağlantı listede `failed` görünür, silinir.
