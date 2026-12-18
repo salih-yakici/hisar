@@ -4,10 +4,13 @@
 import copy
 import importlib.util
 import inspect
+import json
 import sys
 from pathlib import Path
 
 import pytest
+
+from modules.studio.contract import PlanMode
 
 EVALS = Path(__file__).resolve().parents[2] / "evals"
 for folder in (EVALS, EVALS / "planning"):
@@ -518,9 +521,17 @@ class Scripted:
                 "usage": {"total_tokens": 7}}
 
 
-def _plan_call():
-    return {"tool_calls": [{"id": "p1", "type": "function", "function": {
-        "name": "write_todos", "arguments": '{"todos": [{"content": "Ara", "status": "in_progress"}]}'}}]}
+def _call(name, args, cid):
+    return {"tool_calls": [{"id": cid, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
+
+
+def _planned():
+    """PY planla-yürüt akışı (adım 3): kök plan aracını çağırır → planlayıcı `PlanDraft` → adım alt ajanı
+    `SubTaskResult`; ardından kök son cevabı yazar. Plan adımı dışarı `write_todos` adıyla görünür."""
+    return [_call("write_todos", {"goal": "Ara"}, "p1"),
+            _call("PlanDraft", {"goal": "Ara", "steps": [{"id": "a", "content": "Kaydı ara", "skill": "general"}],
+                                "assumptions": [], "questions": []}, "pd"),
+            _call("SubTaskResult", {"summary": "Kayıt yok", "findings": [], "files": [], "status": "done"}, "sr")]
 
 
 async def _respond(name, args):
@@ -537,33 +548,37 @@ async def test_plan_off_reaches_the_definition_and_hides_the_plan_tool(monkeypat
                                     orchestrator=False, plan=engine_bench.PlanMode.OFF)
     await engine_bench.run_scenario(None, "k", "m", 32768, LIMITS, tools, "Sen asistansın.", "Ara", _respond,
                                     orchestrator=False)
-    assert [d.planning for d in definitions] == [False, True]            # varsayılan bugünkü davranış
+    off, when_needed = engine_bench.PlanMode.OFF, engine_bench.PlanMode.WHEN_NEEDED
+    assert [d.plan_mode for d in definitions] == [off, when_needed]     # varsayılan: OS öncesi planning=True (PY K3)
     names = [{t["function"]["name"] for t in b["tools"]} for b in gateway.bodies]
     assert "write_todos" not in names[0] and "write_todos" in names[1]
-    assert engine_bench.planning_flag(engine_bench.PlanMode.ALWAYS) is True
+    assert engine_bench.PlanMode is PlanMode                             # sözleşmenin değer kümesi (ikinci kopya yok)
+    always = engine_bench.task_definition("S", orchestrator=False, plan=PlanMode.ALWAYS)
+    assert always.plan_mode is PlanMode.ALWAYS
 
 
 async def test_run_scenario_returns_content_free_steps(monkeypatch):
     import engine_bench
 
-    _gateway(monkeypatch, engine_bench, Scripted([_plan_call()]))
+    _gateway(monkeypatch, engine_bench, Scripted([*_planned(), {"content": "Bitti."}]))
     out = await engine_bench.run_scenario(None, "k", "m", 32768, LIMITS, [runner.patterns_eval.TOOLS["jira_search"]],
                                           "Sen asistansın.", "Ara", _respond, orchestrator=False)
-    assert out["error"] is None and out["steps"] == [PLAN]
-    assert set(out["steps"][0]) == {"tool", "ok"}                        # argüman, çıktı yok
+    assert out["error"] is None and out["answer"] == "Bitti." and PLAN in out["steps"]
+    assert all(set(s) == {"tool", "ok"} for s in out["steps"])          # argüman, çıktı yok
+    assert ps.plan_opened(out["steps"]) and not ps.plan_upgraded(out["steps"])   # OS uyum katmanı PY adımını okur
 
 
 async def test_run_chat_two_turns_with_per_turn_steps_and_time(monkeypatch):
     import engine_bench
 
-    _gateway(monkeypatch, engine_bench, Scripted([{"content": "Hangi rapor?"}, _plan_call(), {"content": "Bitti."}]))
+    _gateway(monkeypatch, engine_bench, Scripted([{"content": "Hangi rapor?"}, *_planned(), {"content": "Bitti."}]))
     definition = engine_bench.task_definition("Sen asistansın.", orchestrator=False)
     out = await engine_bench.run_chat(None, "k", "m", 32768, LIMITS, [runner.patterns_eval.TOOLS["jira_search"]],
                                       "Sen asistansın.", ["Rapor hazırla.", "Satış raporu."], _respond,
                                       definition=definition)
     assert out["answers"] == ["Hangi rapor?", "Bitti."] and out["error"] is None
-    assert [t["steps"] for t in out["turns"]] == [[], [PLAN]]
-    assert [t["tokens"] for t in out["turns"]] == [7, 14]                 # ikinci turda iki model çağrısı
+    assert out["turns"][0]["steps"] == [] and PLAN in out["turns"][1]["steps"]
+    assert out["turns"][0]["tokens"] == 7 and out["turns"][1]["tokens"] > 7  # ikinci turda kök + plan çağrıları
     assert all(t["seconds"] >= 0 and t["error"] is None for t in out["turns"])
     with pytest.raises(ValueError, match="birlikte"):
         await engine_bench.run_chat(None, "k", "m", 32768, LIMITS, [], "S", ["x"], _respond,
@@ -589,16 +604,18 @@ async def test_single_and_two_turn_paths_build_the_same_definition(monkeypatch):
 
 
 def test_default_chat_definition_is_unchanged():
-    """`run_chat`'in varsayılan tanımı OS öncesiyle aynı (compaction ve patterns uzun sohbet ölçümleri)."""
+    """`run_chat`'in varsayılan tanımı OS öncesi `planning=True` tanımın PY K3 karşılığı: `plan_mode=when_needed`
+    (patterns uzun sohbet; compaction `off`'u açıkça verir)."""
     import engine_bench
 
     from modules.studio.contract import Definition
 
     assert engine_bench.chat_definition("S") == Definition("strong", "S", (), 0.2, max_tool_calls=12,
-                                                           mcp=(engine_bench.CONNECTION,), stream=False, planning=True)
+                                                           mcp=(engine_bench.CONNECTION,), stream=False,
+                                                           plan_mode=PlanMode.WHEN_NEEDED)
     assert engine_bench.task_definition("S", orchestrator=True) == Definition(
         "strong", "S", (), 0.2, max_tool_calls=12, mcp=(engine_bench.CONNECTION,), mcp_write=True, stream=False,
-        planning=True, subtasks=True, skills=tuple(engine_bench.SKILLS))
+        plan_mode=PlanMode.WHEN_NEEDED, subtasks=True, skills=tuple(engine_bench.SKILLS))
 
 
 def test_calibration_report_shows_selection_observed_agreement_class_share_and_unread():
@@ -614,3 +631,28 @@ def test_calibration_report_shows_selection_observed_agreement_class_share_and_u
     line = runner._calibration_line(c)
     assert ag.SAMPLE_RULE in line and "gözlenen uyum 1.00" in line and "\"karşılandı\" oranı 0.67" in line
     assert f"okunamayan yargı {c['unread']}" in line
+
+
+async def test_py_clarify_step_is_read_as_a_question_by_the_alignment_layer(monkeypatch):
+    """PY adım 7 (uyum katmanı): planlayıcının netleştirme soruları kodun iletisiyle ve `clarify` adımıyla döner; OS
+    okuması ilk turda soru ve numaralı satırlardan soru sayısı görür, plan açılmadı sayar; ikinci turda plan yürür."""
+    import engine_bench
+
+    questions = [{"question": "Hangi izin türü", "default": "mazeret izni"},
+                 {"question": "Hangi yılın yönetmeliği", "default": "güncel"}]
+    script = [_call("write_todos", {"goal": "İzin"}, "p1"),
+              _call("PlanDraft", {"goal": "İzin", "steps": [], "assumptions": [], "questions": questions}, "pd"),
+              *_planned(), {"content": "Evlenen çalışana üç gün mazeret izni verilir."}]
+    _gateway(monkeypatch, engine_bench, Scripted(script))
+    item = next(i for i in TRIAGE["entries"] if i["id"] == "cl-kac-gun")
+
+    async def respond(name, args):
+        return item["search_text"]
+    definition = engine_bench.task_definition("Sen asistansın.", orchestrator=False)
+    out = await engine_bench.run_chat(None, "k", "m", 32768, LIMITS, [runner.patterns_eval.TOOLS["search_documents"]],
+                                      "Sen asistansın.", [item["q"], item["reply"]], respond, definition=definition)
+    first = out["turns"][0]["steps"]
+    assert ps.clarify_signal(first) and not ps.plan_opened(first) and ps.work_steps(first) == 0
+    row = ps.score_triage(item, out)
+    assert row["asked"] and row["questions"] == len(questions) and not row["needless_question"]
+    assert ps.plan_opened(out["turns"][1]["steps"])

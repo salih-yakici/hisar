@@ -1,11 +1,11 @@
 """Plan ölçümü (OS adım 1, A0.1 kapısı): gerçek model + gerçek motor (`engine_bench`), sahte araçlar, sentetik set.
 
 Setler: `multi` çok adımlı iş (`multi_step.yaml`, 30 görev) ve `triage` basit iş / ön ayıklama / netleştirme
-(`triage.yaml`, 60 öğe). Modlar PY'nin `PlanMode` adlarıyla (`--plan off,when_needed,always`); bugün `off` =
-`planning=False`, `when_needed` ve `always` = `planning=True` (`engine_bench.PlanMode`; PY adım 7 `plan_mode`'a
-bağlar). Öğeler sırayla, modlar öğe başına art arda koşar; tek fark plan modu (aynı model rolü, set, kayıtlı araç
-yanıtları, sıcaklık). Set 1 `run_scenario` ile (`orchestrator` sette sabit), set 2'nin bütün öğeleri (tek ve iki
-turlu) `run_chat` ile ve aynı tanımla (`engine_bench.task_definition`; teslim notu 5).
+(`triage.yaml`, 60 öğe). Modlar sözleşmedeki `PlanMode` (`--plan off,when_needed,always`), tanıma `plan_mode` olarak
+geçer (PY adım 7; `engine_bench.task_definition`). Plan ve netleştirme sinyali `planning_scoring`'in uyum katmanında
+(`write_todos`, `clarify` adımları). Öğeler sırayla, modlar öğe başına art arda koşar; tek fark plan modu (aynı model
+rolü, set, kayıtlı araç yanıtları, sıcaklık). Set 1 `run_scenario` ile (`orchestrator` sette sabit), set 2'nin bütün
+öğeleri (tek ve iki turlu) `run_chat` ile ve aynı tanımla (`engine_bench.task_definition`; teslim notu 5).
 
 Kapı: set 1'de `when_needed − off` başarı farkı (always − off bilgi), set 2'de gereksiz plan, gecikme (duvar saati),
 plana yükseltme ve netleştirme ölçütleri; eşikler setin `accept` bölümünde (önerilen varsayılan). Set 1 yargıcı
@@ -42,7 +42,6 @@ import planning_scoring as ps
 import regression
 import yaml
 from agreement import RULES, SAMPLE_RULE
-from engine_bench import PlanMode
 from eval_common import Gate, status
 from patterns import run_eval as patterns_eval  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
 from patterns import run_retrieval
@@ -50,6 +49,7 @@ from patterns import run_retrieval
 # ürünün hesap aracı (calculate) adaptörü: ölçüm ürünün gördüğü araçla (§6 madde 0)
 from modules.harness.adapters.simple_eval_calculator import SimpleEvalCalculator
 from modules.inference.adapters.toml_catalog import catalog
+from modules.studio.contract import PlanMode
 
 HERE = Path(__file__).resolve().parent
 EVALS = HERE.parent
@@ -336,6 +336,8 @@ def dry_run(set_name: str, spec: dict, modes: list[PlanMode], profiles: list[str
         judge = runs if set_name == "multi" else 0
         print(f"Matris: {set_name} × {{{', '.join(map(str, modes))}}} × {profile} × r={repeats} = {runs} koşu "
               f"({turns * len(modes) * repeats} tur, ~{judge} yargıç çağrısı; motor çağrısı koşu başına çok turlu).")
+    print(f"Plan sinyali (uyum katmanı): plan adımı `{ps.PLAN_TOOL}`, netleştirme adımı `{ps.CLARIFY_STEP}`; tanım "
+          f"`plan_mode` ∈ {{{', '.join(m.value for m in PlanMode)}}}.")
     print("Kabul (önerilen varsayılan): " + ", ".join(f"{k}={v}" for k, v in spec["accept"].items()
                                                       if k not in ("baseline",)))
     if set_name == "multi":

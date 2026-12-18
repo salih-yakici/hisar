@@ -1,9 +1,11 @@
 """Çok adımlı iş ve basit iş / ön ayıklama setlerinin puanlaması ve kabul hesabı (OS adım 1; saf). Koşucu
 `planning/run_planning.py`, setler `planning/multi_step.yaml` ve `planning/triage.yaml`, uyum ölçüleri `agreement.py`.
 
-Plan sinyali tek uyum işlevinde (`plan_signal`): bugün motorun içeriksiz adımlarında çerçevenin plan aracı
-(`write_todos`) okunur; PY sonrasında plan nesnesinin yapı alanları buradan okunur. Sinyaller içeriksizdir: plan açıldı
-mı, plana yükseltme oldu mu, soru sayısı, adım sayısı.
+Plan sinyali tek uyum katmanında (`plan_signal`, `clarify_signal`; PY adım 7): motorun içeriksiz adımlarında plan
+adımı dışarı `write_todos` adıyla (PY planla-yürüt planı yayınlayınca; dış adım adı korundu), netleştirme sorusu
+`clarify` adımıyla görünür. Netleştirme iletisini kod üretir (numaralı sorular, soru işareti olmayabilir): `clarify`
+adımı olan turda soru sorulmuş sayılır, soru sayısı numaralı satırlardan. Plan ve netleştirme adımları iş adımı
+değildir. Sinyaller içeriksizdir: plan açıldı mı, plana yükseltme oldu mu, soru sayısı, adım sayısı.
 
 Kurallar:
 - **Set 1 başarısı:** kurallı puan (`patterns.run_eval.score`: sıra, gerekli araç, sayılar, `before`) ve talimattaki
@@ -29,7 +31,9 @@ from eval_common import Gate, fold, info, pct
 from patterns.run_eval import score  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
 from regression import passed as majority  # senaryo kararı: tekrarların çoğunluğu (tek kural)
 
-PLAN_TOOL = "write_todos"            # çerçevenin plan aracı (harness `tool_middleware.PLAN_TOOL`; iç kod alınmaz)
+PLAN_TOOL = "write_todos"            # plan adımının dış adı (harness `domain/plan.PLAN_TOOL`; iç kod alınmaz)
+CLARIFY_STEP = "clarify"             # netleştirme adımının dış adı (harness `domain/clarify.CLARIFY_STEP`, PY)
+_MACHINERY = frozenset({PLAN_TOOL, CLARIFY_STEP})
 MODES = ("off", "when_needed", "always")
 GATE_MODE, BASE_MODE, INFO_MODE = "when_needed", "off", "always"   # kapı when_needed − off; always − off bilgi
 FAMILIES = ("document_calc", "data_compare", "two_documents", "calc_file", "workflow", "write_end")
@@ -114,8 +118,13 @@ def sections(text: str) -> list[tuple[str, str]]:
 # --- sinyaller (içeriksiz) ---
 
 def plan_signal(steps: Sequence[dict]) -> list[int]:
-    """Uyum işlevi: plan adımlarının sırası (bugün `write_todos`; PY sonrası plan nesnesi buradan okunur)."""
+    """Uyum işlevi: plan adımlarının sırası (`write_todos`, PY planla-yürüt planı)."""
     return [i for i, s in enumerate(steps) if s.get("tool") == PLAN_TOOL]
+
+
+def clarify_signal(steps: Sequence[dict]) -> bool:
+    """Uyum işlevi: turda kodun ürettiği netleştirme sorusu var mı (`clarify` adımı, PY)."""
+    return any(s.get("tool") == CLARIFY_STEP for s in steps)
 
 
 def plan_opened(steps: Sequence[dict]) -> bool:
@@ -125,12 +134,12 @@ def plan_opened(steps: Sequence[dict]) -> bool:
 def plan_upgraded(steps: Sequence[dict]) -> bool:
     """Plana yükseltme: ilk plan adımından önce en az bir iş adımı var (iş başladı, sonra plan açıldı)."""
     found = plan_signal(steps)
-    return bool(found) and found[0] > 0
+    return bool(found) and work_steps(steps[: found[0]]) > 0
 
 
 def work_steps(steps: Sequence[dict]) -> int:
-    """Plan dışı adım sayısı."""
-    return sum(1 for s in steps if s.get("tool") != PLAN_TOOL)
+    """İş adımı sayısı (plan ve netleştirme adımları dışında)."""
+    return sum(1 for s in steps if s.get("tool") not in _MACHINERY)
 
 
 def questions(answer: str) -> int:
@@ -140,6 +149,14 @@ def questions(answer: str) -> int:
 
 def asked(answer: str, phrases: Sequence[str] = ()) -> bool:
     return questions(answer) > 0 or any(fold(p) in fold(answer) for p in phrases)
+
+
+def turn_questions(answer: str, steps: Sequence[dict], phrases: Sequence[str] = ()) -> tuple[bool, int]:
+    """Turda soru soruldu mu ve kaç soru: `clarify` adımlı turda kodun iletisi (numaralı satırlar), değilse cevaptaki
+    soru işaretleri."""
+    if clarify_signal(steps):
+        return True, max(questions(answer), len(re.findall(r"(?m)^\s*\d+\.\s", answer)))
+    return asked(answer, phrases), questions(answer)
 
 
 def workflow_skipped(workflow: dict | None, calls: Sequence[tuple[str, dict]]) -> list[str]:
@@ -210,8 +227,7 @@ def score_triage(item: dict, out: dict) -> dict:
     phrases = (item.get("check") or {}).get("ask_phrases", [])
     sc = score(item.get("check") or {}, out["calls"], answers[-1] if answers else "")
     steps = [s for t in turns for s in t["steps"]]
-    first_asked = asked(first, phrases)
-    count = questions(first)
+    first_asked, count = turn_questions(first, turns[0]["steps"] if turns else [], phrases)
     clarified = first_asked and count <= MAX_QUESTIONS        # clarify: önce soru (en çok 3), sonra iş
     ok = sc.passed and (clarified if item["needs"] == "clarify" else True)
     return {"ok": bool(ok), "rule_ok": sc.passed, "plan": plan_opened(steps),

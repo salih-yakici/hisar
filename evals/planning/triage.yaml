@@ -30,7 +30,7 @@ accept:
   clarify_success_min: 0.80        # clarify'da soru ve cevaptan sonra başarı
   regression_max: 0                # off modunda tabana göre gerileyen öğe (asistan profili, aynı r, çoğunluk)
   repeats: 3
-  # Taban: PY main'e girmeden hemen önceki origin/main başı; off = planning=False. SHA ve tarih ilk taban koşusunda.
+  # Taban: PY main'e girmeden hemen önceki origin/main başı; off = plan_mode off. SHA ve tarih ilk taban koşusunda.
   baseline: null
 
 items:

@@ -27,7 +27,7 @@ accept:
   regression_max: 0            # off modunda tabana göre gerileyen görev (asistan profili, aynı r, çoğunluk)
   repeats: 3
   # Taban: PY main'e girmeden hemen önceki origin/main başı (PY'nin son yetiştirme merge'ünün ikinci ebeveyni ya da
-  # birleştirme anında kaydedilen origin/main); off = planning=False. SHA ve tarih ilk taban koşusunda yazılır.
+  # birleştirme anında kaydedilen origin/main); off = plan_mode off. SHA ve tarih ilk taban koşusunda yazılır.
   baseline: null
   # Yargıç kalibrasyonu (`planning/labels.yaml`, agreement.py): alt hedef düzeyinde Cohen kappa, sınama etiketleri
   kappa_min: 0.6               # insanlar arası ve yargıç–insan; geçmezse başarı yalnızca kurallı puan

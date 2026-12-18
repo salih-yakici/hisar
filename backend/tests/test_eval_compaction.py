@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from modules.studio.contract import PlanMode
+
 EVALS = Path(__file__).resolve().parents[2] / "evals"
 LIMITS = EVALS.parent / "infra" / "limits.toml"
 sys.path.insert(0, str(EVALS))
@@ -58,7 +60,7 @@ async def _scenario(monkeypatch, script: list[dict], size: int, context: int = 3
     async def respond(name, args):
         return f"kayıt {args.get('jql')}: " + "x" * size
     out = await engine_bench.run_scenario(None, "k", "m", context, limits, [TOOL], "Sen asistansın.", "Ara", respond,
-                                          orchestrator=False)
+                                          orchestrator=False, plan=PlanMode.OFF)   # bench'le aynı (PY adım 7)
     assert out["error"] is None
     return gateway.bodies, await respond("jira_search", {"jql": "a"})
 
@@ -217,7 +219,8 @@ async def test_stored_summary_across_turns_is_detected_and_turn_answers_returned
         return {"choices": [{"message": {"role": "assistant", "content": f"{next(big)} " + "c" * 9000}}], "usage": {}}
     gateway.complete = complete
     turns = ["Ankara'da 120 uzak çalışan var.", *[f"soru {i}" for i in range(8)], "Ankara'da kaç kişi?"]
-    out = await engine_bench.run_chat(None, "k", "m", 32768, LIMITS, [TOOL], "Sen asistansın.", turns, respond)
+    out = await engine_bench.run_chat(None, "k", "m", 32768, LIMITS, [TOOL], "Sen asistansın.", turns, respond,
+                                      plan=PlanMode.OFF)
     assert out["error"] is None and out["summaries"] >= 2
     assert len(out["answers"]) == len(turns) and out["answers"][-1] == out["answer"]
     assert [a.split()[0] for a in out["answers"]] == sorted((a.split()[0] for a in out["answers"]), key=int)

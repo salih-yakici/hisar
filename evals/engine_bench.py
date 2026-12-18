@@ -4,8 +4,10 @@ skill kapsamı) açık ya da kapalı. Uzun sohbet de burada: portal konuşmasın
 Bütün sahte araçlar bir bağlı sistemin araçları olarak verilir (`bench__<araç>`); yazanlar onay kartına düşer, kart
 oluştuysa senaryo orada biter ve çağrı sayılır. Dışarı istek yok, veritabanı yok.
 
-Plan modu (OS adım 1): `run_scenario` ve `run_chat` `plan` alır (PY'nin `PlanMode` adları); varsayılan bugünkü davranış
-(`planning=True`). Dönüşte içeriksiz adımlar (`steps`: araç adı, başarılı mı) var.
+Plan modu (OS adım 1, PY adım 7): `run_scenario` ve `run_chat` `plan` alır; değer kümesi sözleşmedeki `PlanMode`
+(off | when_needed | always), tanıma `plan_mode` olarak geçer. Varsayılan `when_needed`: OS öncesi `planning=True`
+tanımının PY K3 eşlemesi. Plan modunun ölçümün nesnesi olmadığı bench'ler (`compaction`) `off`'u açıkça verir.
+Dönüşte içeriksiz adımlar (`steps`: araç adı, başarılı mı) var.
 """
 from __future__ import annotations
 
@@ -13,7 +15,6 @@ import time
 import tomllib
 import uuid
 from datetime import UTC, datetime, timedelta
-from enum import StrEnum
 from pathlib import Path
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -22,7 +23,7 @@ from apps.agent_service.dependencies import CallerKey, PendingAction, StoredAssi
 from hisar_core.errors import AppError
 from modules.connections.contract import CatalogTool, McpServer
 from modules.knowledge.contract import SearchHit
-from modules.studio.contract import Definition, RetrievalMode, Skill
+from modules.studio.contract import Definition, PlanMode, RetrievalMode, Skill
 
 WRITE_TOOLS = frozenset({"jira_create_issue", "jira_add_comment", "jira_update_issue", "send_email"})
 CONNECTION = "bench"
@@ -40,22 +41,8 @@ SKILLS = {
 }
 
 
-class PlanMode(StrEnum):
-    """Plan modu, PY'nin değer adlarıyla (OS adım 1). Bugünkü tanımda yalnızca `planning` bayrağı var: `off` →
-    `planning=False`; `when_needed` ve `always` → `planning=True` (TodoList, ikisi arasında ayrım yok). PY adım 7 bu
-    değerleri `plan_mode` alanına bağlar; bugünkü eşleme yalnızca kuru koşu ve taban içindir."""
-
-    OFF = "off"
-    WHEN_NEEDED = "when_needed"
-    ALWAYS = "always"
-
-
-DEFAULT_PLAN = PlanMode.WHEN_NEEDED       # bugünkü davranış (`planning=True`; PY: eski `planning: true` → when_needed)
-
-
-def planning_flag(plan: PlanMode) -> bool:
-    """Bugünkü `Definition.planning` karşılığı."""
-    return plan is not PlanMode.OFF
+# Varsayılan: OS öncesi tanımlar `planning=True` idi; PY K3 bunu `when_needed` okur (aynı tanımın bugünkü karşılığı)
+DEFAULT_PLAN = PlanMode.WHEN_NEEDED
 
 
 def task_definition(instructions: str, *, orchestrator: bool, plan: PlanMode = DEFAULT_PLAN,
@@ -63,14 +50,14 @@ def task_definition(instructions: str, *, orchestrator: bool, plan: PlanMode = D
     """Senaryo koşusunun tanımı (tek yer): onaylı yazma, skill'ler, alt görev `orchestrator` ile. `run_chat` aynı
     tanımla koşabilir (`definition=`): tek ve iki turlu öğeler aynı tanımla ölçülür (OS teslim notu 5)."""
     return Definition("strong", instructions, ("web_search",) if web else (), 0.2, max_tool_calls=12,
-                      mcp=(CONNECTION,), mcp_write=True, stream=False, planning=planning_flag(plan),
+                      mcp=(CONNECTION,), mcp_write=True, stream=False, plan_mode=plan,
                       subtasks=orchestrator, skills=tuple(SKILLS))
 
 
 def chat_definition(instructions: str, plan: PlanMode = DEFAULT_PLAN) -> Definition:
     """Portal konuşmasının (AM2) bugünkü tanımı: yazma, skill ve alt görev yok."""
     return Definition("strong", instructions, (), 0.2, max_tool_calls=12, mcp=(CONNECTION,), stream=False,
-                      planning=planning_flag(plan))
+                      plan_mode=plan)
 
 
 def step_signals(meta: dict) -> list[dict]:
