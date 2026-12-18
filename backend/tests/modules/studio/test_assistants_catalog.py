@@ -2,10 +2,11 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
 from hisar_core.errors import AppError
 from modules.studio.adapters.catalog_files import load_catalog
-from modules.studio.contract import MAX_SKILLS, Definition
+from modules.studio.contract import MAX_SKILLS, Definition, PlanMode
 
 CATALOG = Path(__file__).resolve().parents[4] / "catalog"
 
@@ -108,6 +109,8 @@ def test_satisfaction_survey_outcome_matches_eval_set():
     outcome = template.definition.outcome
     assert outcome.validated() == outcome
     assert not template.verified                       # eşik (K7) sunucuda ölçülmeden doğrulanmış sayılmaz
+    raw = yaml.safe_load((CATALOG / "satisfaction-survey.yaml").read_text(encoding="utf-8"))
+    assert raw["plan_mode"] == "off" and template.definition.plan_mode is PlanMode.OFF     # PY K6: açıkça kapalı
     cases = json.loads((CATALOG.parent / "evals" / "voice_outcome" / "cases.json").read_text(encoding="utf-8"))
     assert outcome == type(outcome).from_dict(cases["schema"]).validated()
 
