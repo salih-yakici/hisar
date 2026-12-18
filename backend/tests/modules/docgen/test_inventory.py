@@ -1,6 +1,7 @@
 """Şablon envanteri kuralı (SM adım 4): yer tutucu türlerinden yerleşim rolleri; eksik rol Türkçe nedenle red."""
 import pytest
 
+from modules.docgen.contract import Layout
 from modules.docgen.domain.catalog import TemplateRole
 from modules.docgen.domain.grid import Box
 from modules.docgen.domain.inventory import (
@@ -11,6 +12,7 @@ from modules.docgen.domain.inventory import (
     resolve_roles,
     role_of,
 )
+from modules.docgen.domain.layout import CATALOG_LAYOUTS, missing_layouts
 
 K = PlaceholderKind
 BODY = Box(457_200, 1_600_200, 8_229_600, 4_525_963)
@@ -84,3 +86,11 @@ def test_content_box_without_size_rejected():
                                              PlaceholderInfo(kind=K.OBJECT, box=Box(0, 0, 0, 10))))
     with pytest.raises(TemplateInventoryError):
         resolve_roles([*flat, zero])
+
+
+def test_missing_layouts_follow_stored_roles():
+    """Yönetim ekranının yerleşim özeti: rolü envanterde olmayan çekirdek yerleşimler; ızgara sayılmaz."""
+    full = {"roles": {r.value: i for i, r in enumerate(TemplateRole)}}
+    assert missing_layouts(full) == () and len(CATALOG_LAYOUTS) == 12 and Layout.GRID not in CATALOG_LAYOUTS
+    assert missing_layouts({"roles": {"cover": 0, "section": 1, "title_only": 3}}) == (Layout.TITLE_BULLETS,)
+    assert missing_layouts({}) == CATALOG_LAYOUTS

@@ -11,10 +11,12 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from hisar_core.json_values import as_object
-from modules.docgen.domain.catalog import TemplateRole
+from modules.docgen.contract import Layout
+from modules.docgen.domain.catalog import ROLES, TemplateRole
 from modules.docgen.domain.grid import Box
 
 LAYOUT_VERSION = 1
+CATALOG_LAYOUTS = tuple(layout for layout in Layout if layout != Layout.GRID)     # çekirdek 12 yerleşim (K3)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -81,3 +83,11 @@ def layout_from_json(raw: Mapping[str, object]) -> TemplateLayout:
                           roles=MappingProxyType(roles), body=body, boxes=MappingProxyType(boxes),
                           major_font=str(fonts.get("major") or ""), minor_font=str(fonts.get("minor") or ""),
                           colors=MappingProxyType(colors))
+
+
+def missing_layouts(raw: Mapping[str, object]) -> tuple[Layout, ...]:
+    """Saklanan envanterin karşılamadığı çekirdek yerleşimler (rolü envanterde yok), katalog sırasıyla. Envanter
+    kuralı eksik rolü yüklemede reddettiği için doğrulanmış şablonda boştur; yönetim ekranının "Yerleşimler" özeti
+    buradan (ham envanter dışarı verilmez)."""
+    roles = as_object(raw.get("roles"))
+    return tuple(layout for layout in CATALOG_LAYOUTS if ROLES[layout].value not in roles)

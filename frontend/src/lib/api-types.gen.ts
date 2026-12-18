@@ -7916,6 +7916,12 @@ export interface components {
             /** Score */
             score: number;
         };
+        /**
+         * Layout
+         * @description Çekirdek 12 yerleşim (K3) ve serbest ızgara. Katalog genişletmesi yalnızca katalog verisi ve testi.
+         * @enum {string}
+         */
+        Layout: "cover" | "section" | "title_bullets" | "two_column" | "comparison" | "chart" | "chart_text" | "kpis" | "table" | "timeline" | "highlight" | "closing" | "grid";
         /** LexiconIn */
         LexiconIn: {
             /**
@@ -8692,6 +8698,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Created By
+             * @description Yükleyenin e-postası; kişi kurumdan çıkmışsa ya da operatörse boş
+             */
+            created_by: string | null;
             /** Has Logo */
             has_logo: boolean;
             /**
@@ -8701,6 +8712,7 @@ export interface components {
             id: string;
             /** Is Default */
             is_default: boolean;
+            layouts: components["schemas"]["TemplateLayoutsOut"];
             /** Name */
             name: string;
             /** Size */
@@ -10250,6 +10262,22 @@ export interface components {
         TasksStoppedOut: {
             /** Count */
             count: number;
+        };
+        /**
+         * TemplateLayoutsOut
+         * @description Çekirdek yerleşimlerden kaçını şablon karşılıyor. Eksik rolü olan şablon yüklemede reddedildiği için
+         *     doğrulanmış şablonda `covered == total`, `missing` boş.
+         */
+        TemplateLayoutsOut: {
+            /** Covered */
+            covered: number;
+            /**
+             * Missing
+             * @description Şablonun karşılamadığı çekirdek yerleşimler (katalog sırasıyla)
+             */
+            missing: components["schemas"]["Layout"][];
+            /** Total */
+            total: number;
         };
         /** TemplateOut */
         TemplateOut: {
@@ -21092,6 +21120,7 @@ export const issueKindValues: ReadonlyArray<FlattenedDeepRequired<components>["s
 export const issueTargetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IssueTarget"]> = ["draft", "production", "test", "eval"];
 export const itemStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ItemStatus"]> = ["pending", "done", "failed", "canceled"];
 export const keyStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["KeyStatus"]> = ["active", "blocked"];
+export const layoutValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Layout"]> = ["cover", "section", "title_bullets", "two_column", "comparison", "chart", "chart_text", "kpis", "table", "timeline", "highlight", "closing", "grid"];
 export const lexiconKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LexiconKind"]> = ["tts", "stt"];
 export const mcpCatalogOutAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["McpCatalogOut"]["auth"]> = ["none", "bearer", "api_key", "basic", "oauth"];
 export const mcpCatalogOutHostingValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["McpCatalogOut"]["hosting"]> = ["on-prem", "cloud"];

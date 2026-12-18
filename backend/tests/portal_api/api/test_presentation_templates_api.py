@@ -3,6 +3,9 @@
 ya da gerçek HTTP istemcisi → docgen-service uygulaması (ASGI). Mutlu yol, izinsiz üye 403, geçersiz girdi 422
 (makrolu dosya docgen-service'ten), başka kurum 404, Content-Length 413, `Idempotency-Key`, `/auth/me`
 `features.presentations`, docgen bağlı değilken 502."""
+from dataclasses import replace
+from uuid import UUID, uuid4
+
 import pytest
 
 from apps.portal_api import dependencies as deps
@@ -51,6 +54,8 @@ async def test_upload_list_patch_logo_and_delete(client, idp, world, templates):
     made = r.json()
     assert made["name"] == "Kurumsal Şablon" and made["is_default"] and not made["has_logo"]
     assert {"object_key", "sha256", "inventory"}.isdisjoint(made)              # iç alanlar dışarı çıkmaz
+    assert made["layouts"] == {"covered": 12, "total": 12, "missing": []}
+    assert made["created_by"] == "u-acme@test"                                # yükleyenin e-postası
     named = (await _upload(client, filename="x.pptx", name="Satış")).json()
     listed = (await client.get("/presentation-templates")).json()
     assert [t["name"] for t in listed] == ["Kurumsal Şablon", "Satış"]
@@ -81,6 +86,21 @@ async def test_idempotency_key_returns_the_first_template(client, idp, world, te
     assert len((await client.get("/presentation-templates")).json()) == 1
 
 
+async def test_layout_summary_and_uploader_come_from_the_row(client, idp, world, templates):
+    """Yerleşim özeti envanterden (eksik rolün yerleşimleri katalog sırasıyla); kurumdan çıkmış yükleyen boş."""
+    store, _ = templates
+    await _setup(client, idp, world)
+    made = (await _upload(client)).json()
+    tenant, record = store.templates[UUID(made["id"])]
+    store.templates[record.id] = (tenant, replace(record, created_by=uuid4(),
+                                                  inventory={"roles": {"cover": 0, "section": 1, "title_body": 2}}))
+    got = (await client.get(f"/presentation-templates/{made['id']}")).json()
+    assert got["layouts"] == {"covered": 4, "total": 12, "missing": [
+        "two_column", "comparison", "chart", "chart_text", "kpis", "table", "timeline", "highlight"]}
+    assert got["created_by"] is None
+    assert {"object_key", "sha256", "inventory"}.isdisjoint(got)
+
+
 async def test_member_without_permission_gets_403(client, idp, world, templates):
     t = await _setup(client, idp, world)
     made = (await _upload(client)).json()
@@ -95,7 +115,7 @@ async def test_other_tenant_gets_404(client, idp, world, templates):
     await _setup(client, idp, world)
     made = (await _upload(client)).json()
     await _setup(client, idp, world, slug="globex")
-    assert (await client.get("/presentation-templates")).json() == []
+    assert (await client.get("/presentation-templates")).json() == []         # yükleyen ve özet de görünmez
     url = f"/presentation-templates/{made['id']}"
     for r in (await client.get(url), await client.patch(url, json={"name": "x"}, headers=CSRF),
               await client.delete(url, headers=CSRF),

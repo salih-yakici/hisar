@@ -8607,6 +8607,26 @@
         "title": "LastEvalOut",
         "type": "object"
       },
+      "Layout": {
+        "description": "Çekirdek 12 yerleşim (K3) ve serbest ızgara. Katalog genişletmesi yalnızca katalog verisi ve testi.",
+        "enum": [
+          "cover",
+          "section",
+          "title_bullets",
+          "two_column",
+          "comparison",
+          "chart",
+          "chart_text",
+          "kpis",
+          "table",
+          "timeline",
+          "highlight",
+          "closing",
+          "grid"
+        ],
+        "title": "Layout",
+        "type": "string"
+      },
       "LexiconIn": {
         "properties": {
           "case_sensitive": {
@@ -10758,6 +10778,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yükleyenin e-postası; kişi kurumdan çıkmışsa ya da operatörse boş",
+            "title": "Created By"
+          },
           "has_logo": {
             "title": "Has Logo",
             "type": "boolean"
@@ -10770,6 +10802,9 @@
           "is_default": {
             "title": "Is Default",
             "type": "boolean"
+          },
+          "layouts": {
+            "$ref": "#/components/schemas/TemplateLayoutsOut"
           },
           "name": {
             "title": "Name",
@@ -10791,6 +10826,8 @@
           "is_default",
           "has_logo",
           "size",
+          "layouts",
+          "created_by",
           "created_at",
           "updated_at"
         ],
@@ -14716,6 +14753,34 @@
           "count"
         ],
         "title": "TasksStoppedOut",
+        "type": "object"
+      },
+      "TemplateLayoutsOut": {
+        "description": "Çekirdek yerleşimlerden kaçını şablon karşılıyor. Eksik rolü olan şablon yüklemede reddedildiği için\ndoğrulanmış şablonda `covered == total`, `missing` boş.",
+        "properties": {
+          "covered": {
+            "title": "Covered",
+            "type": "integer"
+          },
+          "missing": {
+            "description": "Şablonun karşılamadığı çekirdek yerleşimler (katalog sırasıyla)",
+            "items": {
+              "$ref": "#/components/schemas/Layout"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "covered",
+          "total",
+          "missing"
+        ],
+        "title": "TemplateLayoutsOut",
         "type": "object"
       },
       "TemplateOut": {

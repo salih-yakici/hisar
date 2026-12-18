@@ -901,7 +901,18 @@ PATCH  /presentation-templates/{id}  {name? (1–120), is_default?}  → Present
 DELETE /presentation-templates/{id}                   → 204 (önce nesneler, sonra satır)
 PUT    /presentation-templates/{id}/logo              çok parçalı tek `file` (PNG / JPEG) → PresentationTemplate
 DELETE /presentation-templates/{id}/logo              → PresentationTemplate
-PresentationTemplate = {id, name, is_default, has_logo, size, created_at, updated_at}
+PresentationTemplate = {id, name, is_default, has_logo, size, layouts, created_by, created_at, updated_at}
+  layouts    = {covered, total, missing[]}   çekirdek 12 yerleşimden şablonun karşıladığı (envanterden türetilir);
+               missing: yerleşim kimlikleri (cover, section, title_bullets, two_column, comparison, chart,
+               chart_text, kpis, table, timeline, highlight, closing), Türkçe adı ön yüzde
+  created_by = yükleyenin e-postası | null (kişi kurumdan çıkmış ya da operatör)
+```
+
+Örnek yanıt:
+```json
+{"id": "6f1c…", "name": "Kurum şablonu 2026", "is_default": true, "has_logo": true, "size": 1258291,
+ "layouts": {"covered": 12, "total": 12, "missing": []}, "created_by": "ayse@acme.com.tr",
+ "created_at": "2026-12-16T09:00:00Z", "updated_at": "2026-12-16T09:00:00Z"}
 ```
 
 - Yükleme: gövde okunmadan Content-Length kurumun sınırına karşı (`presentation_template_max_bytes` →
@@ -911,7 +922,8 @@ PresentationTemplate = {id, name, is_default, has_logo, size, created_at, update
 - Dosyayı yalnızca docgen-service açar (izin listesi, .potx çevirisi, envanter; docgen-service bölümü); red kodu ve
   Türkçe nedeni aynen döner (`presentation_template_invalid`, `template_macro`, `template_external_link`,
   `template_has_slides`, `template_too_large`, `logo_invalid`). Sunum motoru bağlı değil ya da ulaşılamıyorsa
-  `docgen_unavailable` (502), süre aşımı `docgen_timeout` (504). Nesne anahtarı, özet ve envanter dışarı çıkmaz.
+  `docgen_unavailable` (502), süre aşımı `docgen_timeout` (504). Nesne anahtarı, özet ve ham envanter dışarı çıkmaz. Eksik rolü olan şablon yüklemede
+  reddedildiği için (`presentation_template_invalid`) kayıtlı şablonda `layouts.covered == total`.
 - `is_default: true` önceki varsayılanı düşürür; `false` yalnızca bu şablon varsayılansa kurumu Hisar şablonuna
   döndürür. Kurumun varsayılanı yoksa sunumlar Hisar şablonuyla çizilir.
 - `/auth/me` › `features.presentations`: kurulumda sunum motoru açık mı (`PRESENTATIONS_ENABLED` ve docgen-service

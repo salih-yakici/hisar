@@ -86,3 +86,11 @@ async def docgen_actor_user(principal: Principal = Depends(current_principal),
     """`created_by` ve denetim kaydının kullanıcısı: oturumdaki kişinin kurumdaki kaydı."""
     async with scope(principal.tenant_id) as uow:
         return await actor_user_id(uow, principal)
+
+
+async def docgen_people(principal: Principal = Depends(current_principal),
+                        scope: PgTenantScope = Depends(get_scope)) -> dict[UUID, str]:
+    """Şablonu yükleyenin gösterimi: kurum kullanıcısının kimliği → e-posta (satırda yalnızca kimlik; kurumdan
+    çıkmış kişi listede yok, yükleyen boş görünür)."""
+    async with scope(principal.tenant_id) as uow:
+        return {u.id: u.email for u in await uow.users.list()}

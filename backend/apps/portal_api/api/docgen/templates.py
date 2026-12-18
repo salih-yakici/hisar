@@ -9,10 +9,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from apps.portal_api.api.docgen.schemas import PresentationTemplateOut, PresentationTemplatePatch
+from apps.portal_api.api.docgen.schemas import PresentationTemplateOut, PresentationTemplatePatch, template_out
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
-from apps.portal_api.wiring.docgen import docgen_actor_user, get_templates_service
+from apps.portal_api.wiring.docgen import docgen_actor_user, docgen_people, get_templates_service
 from hisar_core.errors import AppError
 from hisar_core.http import IdempotencyKey
 from hisar_core.identity import Principal
@@ -25,38 +25,42 @@ TEMPLATE_TOO_LARGE = ("template_too_large", 413, "Şablon dosyası boyut sınır
 
 @router.get("", response_model=list[PresentationTemplateOut])
 async def list_templates(principal: Principal = Depends(current_principal),
-                         svc: TemplatesService = Depends(get_templates_service)):
-    return [PresentationTemplateOut.model_validate(r) for r in await svc.list(principal)]
+                         svc: TemplatesService = Depends(get_templates_service),
+                         people: dict[UUID, str] = Depends(docgen_people)):
+    return [template_out(r, people) for r in await svc.list(principal)]
 
 
 @router.post("", response_model=PresentationTemplateOut, status_code=201, openapi_extra=UPLOAD_BODY)
 async def upload_template(request: Request, principal: Principal = Depends(current_principal), *,
                           name: str | None = Query(None, min_length=1, max_length=NAME_MAX),
                           is_default: bool = False, svc: TemplatesService = Depends(get_templates_service),
-                          user: UUID | None = Depends(docgen_actor_user), idempotency_key: IdempotencyKey = None):
+                          user: UUID | None = Depends(docgen_actor_user),
+                          people: dict[UUID, str] = Depends(docgen_people),
+                          idempotency_key: IdempotencyKey = None):
     """.pptx / .potx (makrosuz, slaytsız). `name` verilmezse dosya adından. `Idempotency-Key`: aynı anahtar ve dosya
     ikinci şablon açmaz, ilkini döner."""
     ceiling, _ = await svc.upload_ceilings(principal)
     async with single_file(request, ceiling, AppError(*TEMPLATE_TOO_LARGE)) as file:
         content = await file.read(ceiling + 1)
         title = name or PurePath(file.filename or "").stem
-    return PresentationTemplateOut.model_validate(await svc.create(principal, title, content, make_default=is_default,
-                                                                user_id=user, idempotency_key=idempotency_key))
+    return template_out(await svc.create(principal, title, content, make_default=is_default, user_id=user,
+                                         idempotency_key=idempotency_key), people)
 
 
 @router.get("/{template_id}", response_model=PresentationTemplateOut)
 async def get_template(template_id: UUID, principal: Principal = Depends(current_principal),
-                       svc: TemplatesService = Depends(get_templates_service)):
-    return PresentationTemplateOut.model_validate(await svc.get(principal, template_id))
+                       svc: TemplatesService = Depends(get_templates_service),
+                       people: dict[UUID, str] = Depends(docgen_people)):
+    return template_out(await svc.get(principal, template_id), people)
 
 
 @router.patch("/{template_id}", response_model=PresentationTemplateOut)
 async def update_template(template_id: UUID, body: PresentationTemplatePatch,
                           principal: Principal = Depends(current_principal),
                           svc: TemplatesService = Depends(get_templates_service),
-                          user: UUID | None = Depends(docgen_actor_user)):
-    return PresentationTemplateOut.model_validate(await svc.update(principal, template_id, **body.model_dump(),
-                                                                   user_id=user))
+                          user: UUID | None = Depends(docgen_actor_user),
+                          people: dict[UUID, str] = Depends(docgen_people)):
+    return template_out(await svc.update(principal, template_id, **body.model_dump(), user_id=user), people)
 
 
 @router.delete("/{template_id}", status_code=204)
@@ -70,17 +74,19 @@ async def delete_template(template_id: UUID, principal: Principal = Depends(curr
 @router.put("/{template_id}/logo", response_model=PresentationTemplateOut, openapi_extra=UPLOAD_BODY)
 async def set_logo(template_id: UUID, request: Request, principal: Principal = Depends(current_principal),
                    svc: TemplatesService = Depends(get_templates_service),
-                   user: UUID | None = Depends(docgen_actor_user)):
+                   user: UUID | None = Depends(docgen_actor_user),
+                   people: dict[UUID, str] = Depends(docgen_people)):
     """PNG / JPEG; sunucu meta verisiz PNG'ye yeniden kodlar."""
     _, ceiling = await svc.upload_ceilings(principal)
     too_large = AppError("logo_invalid", 422, "Logo dosyası boyut sınırını aşıyor")
     async with single_file(request, ceiling, too_large) as file:
         content = await file.read(ceiling + 1)
-    return PresentationTemplateOut.model_validate(await svc.set_logo(principal, template_id, content, user))
+    return template_out(await svc.set_logo(principal, template_id, content, user), people)
 
 
 @router.delete("/{template_id}/logo", response_model=PresentationTemplateOut)
 async def remove_logo(template_id: UUID, principal: Principal = Depends(current_principal),
                       svc: TemplatesService = Depends(get_templates_service),
-                      user: UUID | None = Depends(docgen_actor_user)):
-    return PresentationTemplateOut.model_validate(await svc.remove_logo(principal, template_id, user))
+                      user: UUID | None = Depends(docgen_actor_user),
+                      people: dict[UUID, str] = Depends(docgen_people)):
+    return template_out(await svc.remove_logo(principal, template_id, user), people)
