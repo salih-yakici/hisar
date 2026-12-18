@@ -64,15 +64,22 @@ from modules.docgen.contract.deck import (
     TwoColumnVars,
 )
 from modules.docgen.contract.renderer import PresentationRenderer, RenderedDeck
+from modules.docgen.contract.token import (
+    DOCGEN_TOKEN_AUDIENCE,
+    DOCGEN_TOKEN_SIGNERS,
+    RENDER_CALLERS,
+    TEMPLATE_CALLERS,
+)
 
 __all__ = [
-    "CHART_CATEGORIES_MAX", "CHART_POINTS_MAX", "CHART_SCHEMA_VERSION", "CHART_SERIES_MAX", "CHART_TEXT_MAX",
-    "CHART_TITLE_MAX", "DECK_SCHEMA_VERSION", "DEFAULT_TEMPLATE", "PIE_TYPES", "Block", "BlockKind", "BulletsBlock",
-    "CategoryChart", "CategoryType", "ChartBlock", "ChartSlide", "ChartSpec", "ChartTextSlide", "ChartTextVars",
-    "ChartType", "ChartVars", "ClosingSlide", "ClosingVars", "Column", "ComparisonSlide", "ComparisonVars",
-    "CoverSlide", "CoverVars", "Deck", "DeckError", "GridSlide", "HighlightSlide", "HighlightVars", "Kpi", "KpiBlock",
-    "KpisSlide", "KpisVars", "Layout", "NumberFormat", "PresentationRenderer", "QuoteBlock", "RenderedDeck",
-    "ScatterChart", "ScatterSeries", "SectionSlide", "SectionVars", "Series", "Slide", "Table", "TableBlock",
+    "Block", "BlockKind", "BulletsBlock", "CHART_CATEGORIES_MAX", "CHART_POINTS_MAX", "CHART_SCHEMA_VERSION",
+    "CHART_SERIES_MAX", "CHART_TEXT_MAX", "CHART_TITLE_MAX", "CategoryChart", "CategoryType", "ChartBlock",
+    "ChartSlide", "ChartSpec", "ChartTextSlide", "ChartTextVars", "ChartType", "ChartVars", "ClosingSlide",
+    "ClosingVars", "Column", "ComparisonSlide", "ComparisonVars", "CoverSlide", "CoverVars", "DECK_SCHEMA_VERSION",
+    "DEFAULT_TEMPLATE", "DOCGEN_TOKEN_AUDIENCE", "DOCGEN_TOKEN_SIGNERS", "Deck", "DeckError", "GridSlide",
+    "HighlightSlide", "HighlightVars", "Kpi", "KpiBlock", "KpisSlide", "KpisVars", "Layout", "NumberFormat",
+    "PIE_TYPES", "PresentationRenderer", "QuoteBlock", "RENDER_CALLERS", "RenderedDeck", "ScatterChart",
+    "ScatterSeries", "SectionSlide", "SectionVars", "Series", "Slide", "TEMPLATE_CALLERS", "Table", "TableBlock",
     "TableSlide", "TableVars", "TextBlock", "TimelineSlide", "TimelineStep", "TimelineVars", "TitleBulletsSlide",
     "TitleBulletsVars", "TwoColumnSlide", "TwoColumnVars", "XYPoint",
 ]

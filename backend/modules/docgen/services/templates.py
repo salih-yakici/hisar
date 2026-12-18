@@ -52,7 +52,7 @@ class TemplatesService:
         try:
             await self._files.delete(tenant_id, key)
         except Exception:
-            log.exception("docgen: yarım kalan yazmanın nesnesi silinemedi (kurum %s)", tenant_id)
+            log.exception("docgen.discard_failed", extra={"tenant_id": str(tenant_id)})
 
     async def list(self, actor: Principal) -> list[TemplateRecord]:
         actor.require(Perm.DOCGEN_TEMPLATES_MANAGE)

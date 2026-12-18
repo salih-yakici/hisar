@@ -1513,13 +1513,15 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `guard_profile_in_use` | 409 | Koruma profilini bir asistanın taslak ya da yayındaki tanımı kullanıyor (`details`: `assistants` sayısı) |
 | `guard_text_too_long` | 422 | Denetlenecek metin sınırı (`guard_check_max_chars`) aşıldı |
 | `presentation_template_not_found` | 404 | Sunum şablonu yok ya da başka kurumun (SM; studio katalog şablonunun `template_not_found`'undan ayrı) |
-| `presentation_template_invalid` | 422 | Sunum şablonu açılamıyor ya da kullanılamıyor: bozuk / parolalı dosya, desteklenmeyen içerik, eksik yerleşim (SM; `details`: `[{"field": "reason", "issue": "<Türkçe neden>"}]`, eksik yerleşim adları nedende) |
+| `presentation_template_invalid` | 422 | Sunum şablonu açılamıyor ya da kullanılamıyor: bozuk / parolalı dosya, desteklenmeyen içerik, eksik yerleşim, saklanan dosya kayıtla uyuşmuyor (SM; Türkçe neden ve eksik yerleşim adları iletide; `details`: `[{"field": "reason", "issue": "<neden kodu>"}]`, kod `corrupt`, `encrypted`, `not_presentation`, `unsupported`, `missing_layouts`) |
 | `template_macro` | 422 | Sunum şablonunda makro var (.pptm / .potm türü ya da `vbaProject`; SM) |
 | `template_external_link` | 422 | Sunum şablonunda dış bağlantı, OLE / gömülü nesne ya da ActiveX var (SM) |
 | `template_has_slides` | 422 | Sunum şablonu (.pptx) slayt içeriyor; yalnızca yerleşimleri olan şablon kabul edilir (SM) |
 | `template_too_large` | 413 | Sunum şablonu dosyası (`presentation_template_max_bytes`) ya da açılmış paketi (`presentation_template_unpacked_max_bytes`) sınırı aşıyor (SM) |
 | `template_limit_reached` | 409 | Kurumun sunum şablonu sınırı (`presentation_templates_per_tenant`) dolu (SM) |
 | `logo_invalid` | 422 | Logo PNG ya da JPEG değil, bozuk ya da sınırı (`presentation_logo_max_bytes`) aşıyor (SM) |
+| `docgen_unavailable` | 502 | Sunum motoruna (docgen-service) ulaşılamadı ya da yanıtı kullanılamadı (SM) |
+| `docgen_timeout` | 504 | Sunum motoru süre sınırında (`presentation_render_timeout_s`; sıra beklemesi dahil) yanıt veremedi (SM) |
 | `guard_semantic_required` | 409 | Asistanda anlamsal denetim kapatılmak isteniyor ama kurum tabanı anlamsal kategori zorluyor (`details`: kategoriler) |
 | `guard_service_unavailable` | 503 | Portal Dene: Koruma Servisi'ne ulaşılamadı (`POST /guardrails/check`) |
 | `guard_model_not_available` | 422 | Ops: koruma modeli olarak açık bir müşteri sohbet modeli seçilmedi (`PUT /ops/guard/model`) |
@@ -2250,6 +2252,42 @@ POST /internal/mask {tenant_id, text (1–400)} → {text}
 - Hata (kurallar okunamadı) `internal_error` 500; maskesiz metin dönmez. Çağıran bu durumda aramayı yapmaz (fail-closed).
 - guard-service açılışta `WEB_SEARCH_ENABLED` açıksa iki belirteci ister; kapalıyken isteğe bağlı (tanımsız belirteç
   hiçbir çağrıyı geçirmez).
+
+## docgen-service
+
+İç ağ, Traefik'ten açılmaz, çıkış ağı yok (SM, ADR-108). Güvenilmez şablon dosyası yalnızca burada açılır. Her uç iki
+kanıt ister: çağıran başına servis belirteci (`x-hisar-service-token`; `DOCGEN_TOKEN_PORTAL`, `DOCGEN_TOKEN_AGENT`,
+`DOCGEN_TOKEN_RUNS`, üç ayrı değer) ve kasada imzalı iş belirteci (`x-hisar-job-token`; `aud = docgen-service`,
+imzalayan çağıranın kendi anahtarı `docgen-portal` / `docgen-agent` / `docgen-runs`). Kurum yalnızca iş belirtecinden
+okunur; gövdede ve yolda kurum yok. Uca açık olmayan çağıran, belirteçsiz ya da başka çağıranın imzasıyla gelen istek
+`not_authenticated` (401).
+
+```
+PUT    /internal/templates/{template_id}   (portal-api) ham gövde .pptx / .potx
+       → {object_key: "docgen/<kurum>/<template_id>", inventory, size, sha256}
+PUT    /internal/logos/{logo_id}           (portal-api) ham gövde PNG / JPEG → {object_key}
+DELETE /internal/objects/{object_id}       (portal-api) → 204 (olmayan nesne de 204)
+POST   /internal/render                    (agent-service, runs-worker) Deck JSON
+       → {filename, slide_count, content_b64}
+POST   /internal/preview                   (agent-service, runs-worker) Deck JSON → {html}
+GET    /health
+```
+
+- Şablon: kurumun `presentation_template_max_bytes` sınırı (`template_too_large` 413) → .potx ise ana bölüm türü sunuma
+  çevrilir → izin listeli paket denetimi (yalnızca bilinen PresentationML / DrawingML / tema / ilişki / belge özelliği
+  türleri ve PNG / JPEG; dış hedefli ilişki, makro, OLE / ActiveX / gömülü paket, tanınmayan tür, güvensiz ya da
+  yinelenen ad red; açılmış boyut `presentation_template_unpacked_max_bytes`, üye sayısı ve sıkıştırma oranı tavanlı)
+  → envanter (slaytlı şablon ve eksik yerleşim red). Saklanan baytlar doğrulanan baytlardır (`sha256`); satırı
+  portal-api yazar. Hata kodları: `presentation_template_invalid`, `template_macro`, `template_external_link`,
+  `template_has_slides`, `template_too_large`, `logo_invalid` (sunum şablonu hata tablosu).
+- Çizim: `template` `"default"` ise kurumun varsayılan şablonu, yoksa Hisar şablonu; kimlik yalnızca kurumun kendi
+  kaydı (`presentation_template_not_found` 404, varlık sızmaz). Saklanan nesnenin özeti satırdakiyle uyuşmazsa
+  `presentation_template_invalid`. Geçersiz yapı HTTP hata kodu değildir: 422 `{"deck_error": {path, reason}}`
+  (çağıran modele araç hatası olarak verir). Süre ve eş zamanlı iş tavanı: `docgen_timeout` 504.
+- Önizleme A2'de portala çıkmaz; metin kaçışlı, dış kaynak yok.
+- Çağıranın istemcisi docgen-service hatasını yalnızca bu kodlarla aktarır (`payload_too_large` dahil); ulaşılamayan ya
+  da tanınmayan yanıt `docgen_unavailable` 502.
+- Gövde, yapı, metin ve paket içeriği loglanmaz; yalnızca red nedeni kodu, slayt sayısı, boyut ve süre.
 
 ## agent-service (8300)
 
