@@ -92,7 +92,9 @@ XML_DECLARATION = b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n'
 
 def _xml(data: bytes) -> ET.Element:
     """Paket XML'i için tek ayrıştırıcı (stdlib, expat): dış varlık çözülmez, ağ yok (XXE yok; SM security koşul 2).
-    Belgenin ad alanı önekleri kaydedilir: yazarken `ns0:` yerine özgün önekler kalır."""
+    Belgenin ad alanı önekleri kaydedilir: yazarken `ns0:` yerine özgün önekler kalır. Not: `ET.register_namespace`
+    süreç genelidir (modül düzeyi eşleme); aynı süreçte başka XML yazan kod bu önekleri görür. Kaydedilenler OOXML'in
+    standart önek–URI çiftleridir, ayrıştırmayı etkilemez, yalnızca yazılan önekleri belirler."""
     for _, (prefix, uri) in ET.iterparse(io.BytesIO(data), events=("start-ns",)):
         if prefix:                     # varsayılan ad alanı öneksiz kalır
             ET.register_namespace(prefix, uri)

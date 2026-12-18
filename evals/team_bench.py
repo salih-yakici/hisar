@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from engine_bench import SKILLS, Client, FixedLibrary, Limits, Pending, Store, _caller
-from eval_common import fold  # tek kopya (OS teslim, reviewer DÜŞÜK); `team_bench.fold` adı tüketiciler için aynı
+from eval_common import fold
 from langgraph.checkpoint.memory import InMemorySaver
 
 from apps.agent_service.dependencies import PendingAction, StoredAssistant, build_eval_runner

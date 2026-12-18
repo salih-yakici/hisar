@@ -25,8 +25,8 @@ from collections import Counter
 from collections.abc import Sequence
 
 import agreement
-from eval_common import Gate, info, pct
-from patterns.run_eval import fold, score  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
+from eval_common import Gate, fold, info, pct
+from patterns.run_eval import score  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
 from regression import passed as majority  # senaryo kararı: tekrarların çoğunluğu (tek kural)
 
 PLAN_TOOL = "write_todos"            # çerçevenin plan aracı (harness `tool_middleware.PLAN_TOOL`; iç kod alınmaz)

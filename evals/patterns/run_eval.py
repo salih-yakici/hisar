@@ -29,10 +29,10 @@ import experiments
 import httpx
 import team_eval
 import yaml
+from eval_common import fold
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from patterns_report import report
-from team_bench import fold
 
 # bağlama noktası (H20 adım 9, AM1): ürünün ajanı ve bağlam bütçesi hesabı
 from apps.agent_service.dependencies import build_harness_agent, input_budget
