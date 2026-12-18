@@ -24,6 +24,7 @@ check open GET  "$P" /api/auth/login
 check open GET  "$P" /api/tenants/me
 check open GET  "$P" /api/users
 check open GET  "$P" /api/api-keys
+check open GET  "$P" /api/presentation-templates      # SM: kurum sunum şablonları (portal-api)
 check open GET  "$P" /api-keys
 check spa  GET  "$P" /
 check spa  GET  "$P" /users
