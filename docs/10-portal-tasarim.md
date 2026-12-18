@@ -521,7 +521,7 @@ tavanı aşan blok kartsız düşer, akışta yarım blok görünmez. Tavanlar s
 `/settings` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
 Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları, Genel asistan), **Görevler** (Tam
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
-owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
+owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
 **Gruplar** (YT2; aşağıda), **Entegrasyon**
 (MCP, API anahtarları ve webhook'lar bağlantı kartı). Geniş ekranda solda bölüm listesi (yapışkan), dar ekranda üstte
 seçici; bölüm URL'de (`?section=`). Üstte **arama** (Ctrl/⌘+K ile odak, `aria-keyshortcuts`; `?q=`): ayar dizini `app/settings-index.ts` (ad,
@@ -661,6 +661,17 @@ yayındaki sürümü (yoksa taslağı) katalog YAML'ı olarak indirir; bildirim 
 ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadığı). Platform kapalıyken (`features.browser`)
 devre dışı ve açıklamalı; açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Koruma › İnternet erişimi bağlantısı. Özet
 panelinde "Web tarayıcısı" rozeti. Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
+
+**Sunum hazırla (SM, ADR-108):** ③ Yetenekler'de İnternette ara kartının altında "Sunum hazırla" kartı: seçilince
+`tools`'a `create_presentation` girer (araç sayısına dahil, Araçlar kutucuklarında yok). Kurulumda sunum motoru kapalıysa
+(`/auth/me` › `features.presentations`) kart pasif ve not görünür; seçili kalmışsa kapatılabilir. Açıkken Ayarlar › Sunum
+şablonları bağlantısı. Sohbette adım "Sunum hazırladı: “<başlık>”".
+
+**Sunum şablonları (SM):** Ayarlar › Kurum'da; dört durum (iskelet; boşta Hisar şablonunun kullanıldığını söyleyen
+cümle + "İlk şablonunu yükle"; hata + Tekrar dene; tablo). Sürükle-bırak alanı (.pptx / .potx, boyut ve sayı sınırı
+kurumdan, `useTenantLimits`); tür ve boyut ön denetimi istemcide, red nedeni (makro, dış bağlantı, slayt, yerleşim)
+hata kutusunda Türkçe (`lib/errors-docgen.ts`). Tablo: şablon, logo, boyut, yüklenme, durum (Varsayılan rozeti);
+satır işlemleri Varsayılan yap / kaldır, Yeniden adlandır, Logo yükle / değiştir / kaldır (PNG / JPEG), Sil (onaylı).
 
 **Arama kipi (RM):** ③ Yetenekler › Araçlar'da **Dokümanlarda ara** seçiliyken altında "Arama kipi" kartı (radyo grubu,
 `components/ui/radio-group.tsx`; ok tuşlarıyla seçilir): **Gerektiğinde ara** (`routed`) — "Kısa bir ön kontrol,

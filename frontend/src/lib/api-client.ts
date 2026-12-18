@@ -132,11 +132,13 @@ export function apiUpload<T>(
     headers?: Record<string, string>
     /** Dosyanın yanında gönderilecek metin alanları (çok parçalı gövde) */
     fields?: Record<string, string>
+    /** Varlığı yerinde değiştiren yükleme (ör. şablon logosu) `PUT` */
+    method?: "POST" | "PUT"
   } = {}
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open("POST", `${API_BASE}${path}`)
+    xhr.open(options.method ?? "POST", `${API_BASE}${path}`)
     xhr.withCredentials = true
     xhr.setRequestHeader("X-Hisar-CSRF", "1")
     xhr.setRequestHeader("Accept", "application/json")

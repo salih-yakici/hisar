@@ -132,6 +132,12 @@ const LIMIT_LABELS = {
   task_memory_items: { label: k("Görev belleği: en çok kayıt"), unit: "count" },
   web_search_allowed: { label: k("Asistanlar internette arayabilir"), unit: "flag" },
   web_searches_per_month: { label: k("Aylık web araması (kurum geneli)"), unit: "count" },
+  presentation_template_max_bytes: { label: k("Sunum şablonu dosyası en çok"), unit: "bytes" },
+  presentation_template_unpacked_max_bytes: { label: k("Sunum şablonunun açılmış boyutu en çok"), unit: "bytes" },
+  presentation_templates_per_tenant: { label: k("Sunum şablonu (kurum)"), unit: "count" },
+  presentation_logo_max_bytes: { label: k("Şablon logosu en çok"), unit: "bytes" },
+  presentation_slides_max: { label: k("Sunumda en çok slayt"), unit: "count" },
+  presentation_render_timeout_s: { label: k("Sunum çiziminin üst süresi"), unit: "seconds" },
 } as const
 
 export type LimitKey = keyof typeof LIMIT_LABELS

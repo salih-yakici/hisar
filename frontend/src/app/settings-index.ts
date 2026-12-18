@@ -126,6 +126,14 @@ export const SETTINGS: SettingEntry[] = [
     keywords: ["sso", "saml", "oidc", "entra", "azure", "okta", "google", "giriş", "login"],
   },
   {
+    id: "presentation-templates",
+    perm: "docgen.templates.manage",
+    section: "org",
+    title: k("Sunum şablonları"),
+    description: k("Asistanların ürettiği sunumların kurum şablonu (.pptx / .potx) ve logosu."),
+    keywords: ["presentation", "sunum", "powerpoint", "pptx", "potx", "şablon", "template", "slayt", "slide", "logo"],
+  },
+  {
     id: "tenant-roles",
     perm: "platform.roles.view",
     section: "roles",

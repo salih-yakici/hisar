@@ -646,5 +646,12 @@
   "İnternette arama bu kurulumda henüz kapalı. Ayar saklanır; açılınca asistan internette arar.": "Web search is not yet enabled in this installation. The setting is kept; once enabled, the assistant searches the web.",
   "Kurumunda internette arama kapalı; açılana kadar asistan aramaz.": "Web search is off in your organization; the assistant will not search until it is turned on.",
   "Koruma › İnternette arama": "Guardrails › Web search",
-  "Kurumun internette arama ayarı okunamadı; asistanın arayıp aramayacağı bilinmiyor.": "Couldn't read your organization's web search setting; whether the assistant can search is unknown."
+  "Kurumun internette arama ayarı okunamadı; asistanın arayıp aramayacağı bilinmiyor.": "Couldn't read your organization's web search setting; whether the assistant can search is unknown.",
+  "Sunum hazırla": "Create presentations",
+  "İstenen sunumu kurum şablonuyla .pptx olarak üretir.": "Creates the requested presentation as a .pptx with the organization template.",
+  "Asistan sunumun slaytlarını planlar; sunum kurumun varsayılan şablonuyla, PowerPoint'te düzenlenebilir grafiklerle .pptx olarak üretilir ve sohbette indirilir. Varsayımlarını cevapta yazar.": "The assistant plans the slides; the presentation is created as a .pptx with the organization's default template and charts you can edit in PowerPoint, and is downloaded from the chat. The assistant states its assumptions in the answer.",
+  "Şablon kurumun varsayılanıdır; yoksa Hisar şablonu.": "The template is the organization default; otherwise the Hisar template.",
+  "Ayarlar › Sunum şablonları": "Settings › Presentation templates",
+  "Sunum hazırlama bu kurulumda henüz kapalı. Ayar saklanır; açılınca asistan sunum üretir.": "Creating presentations is not enabled on this installation yet. The setting is kept; once enabled, the assistant will create presentations.",
+  "Kurum şablonuyla, PowerPoint'te düzenlenebilir .pptx sunum üretir.": "Creates a .pptx presentation with the organization template, editable in PowerPoint."
 }

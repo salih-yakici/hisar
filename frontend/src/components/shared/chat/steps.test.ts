@@ -35,6 +35,14 @@ describe("stepLabel", () => {
     expect(label).not.toContain("web_search")
   })
 
+  it("sunum adımı başlıkla okunur etiket; ham ad ve yapı görünmez (SM)", () => {
+    const step = (args: Record<string, unknown>) =>
+      ({ tool: "create_presentation", ok: true, arguments: args }) as ChatStepRef
+    expect(stepLabel(step({ title: "Bölge satışları" }))).toBe("Sunum hazırladı: “Bölge satışları”")
+    expect(stepLabel(step({ deck: { title: "Q3" } }))).toBe("Sunum hazırladı: “Q3”")
+    expect(stepLabel(step({ slides: [] }))).toBe("Sunum hazırladı")
+  })
+
   it("ad bilinmiyorsa eski etikete düşer", () => {
     expect(stepLabel(read({ document_id: "yok" }), names)).toBe("Bir dokümanın tamamını okudu")
     expect(stepLabel(read({ document_id: "d1" }))).toBe("Bir dokümanın tamamını okudu")

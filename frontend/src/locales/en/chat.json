@@ -106,5 +106,7 @@
   "İnternette aradı: “{{query}}”": "Searched the web: “{{query}}”",
   "Grafik": "Chart",
   "Grafiğin verileri": "Chart data",
-  "Seri": "Series"
+  "Seri": "Series",
+  "Sunum hazırladı: “{{title}}”": "Created a presentation: “{{title}}”",
+  "Sunum hazırladı": "Created a presentation"
 }

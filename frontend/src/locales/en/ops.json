@@ -437,5 +437,11 @@
   "Liste kayıtlı ve açık sohbet modellerinden gelir. Değişiklik {{seconds}} sn içinde bütün kurumlarda geçerli olur.": "The list comes from registered, active chat models. The change takes effect in every organization within {{seconds}} s.",
   "Aylık web araması (kurum geneli)": "Monthly web searches (organization-wide)",
   "açık": "on",
-  "kapalı": "off"
+  "kapalı": "off",
+  "Sunum şablonu dosyası en çok": "Presentation template file, at most",
+  "Sunum şablonunun açılmış boyutu en çok": "Presentation template unpacked size, at most",
+  "Sunum şablonu (kurum)": "Presentation templates (organization)",
+  "Şablon logosu en çok": "Template logo, at most",
+  "Sunumda en çok slayt": "Slides per presentation, at most",
+  "Sunum çiziminin üst süresi": "Presentation rendering time limit"
 }

@@ -312,6 +312,13 @@ export function stepLabel(step: ChatStepRef, documents?: DocumentNames): string 
       return translate("Hesapladı: {{expression}}", { expression: String(a.expression ?? "") })
     case "web_search":
       return translate("İnternette aradı: “{{query}}”", { query: String(a.query ?? "") })
+    case "create_presentation": {
+      // Sunum yapısı (`Deck`) argümanın kendisi ya da `deck` alanı; başlık yoksa genel etiket (SM)
+      const title = a.title ?? (isRecord(a.deck) ? a.deck.title : undefined)
+      return typeof title === "string" && title.trim()
+        ? translate("Sunum hazırladı: “{{title}}”", { title: title.trim() })
+        : translate("Sunum hazırladı")
+    }
     case "search_tools":
       return translate("Araç aradı: “{{query}}” — {{count}} araç bulundu", {
         query: String(a.query ?? ""),

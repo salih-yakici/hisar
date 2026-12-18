@@ -103,6 +103,7 @@ export function AssistantPage() {
         codeExecAvailable={me.features?.code_exec ?? true}
         browserAvailable={me.features?.browser ?? false}
         webSearchAvailable={me.features?.web_search ?? false}
+        presentationsAvailable={me.features?.presentations ?? false}
         browserNoDomains={networkClosed}
         evaluation={(draft) => (
           <EvalPanel
