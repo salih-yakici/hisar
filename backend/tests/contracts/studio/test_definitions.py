@@ -298,6 +298,12 @@ async def test_plan_mode_and_workflow_for_harness(scope):
                 await svc.update(owner, a.id, a.name, None, Definition("strong", "Adım adım çalış.", (), **bad), [])
             assert _code(e) == ("validation_error", 422)
         assert (await svc.get(owner, a.id)).definition.workflow == rows
+        # Satır sınırı kurumun `plan_steps_per_run` kısıtı (8; tavan 20'nin altında): 9 satır 422, taslak değişmez
+        many = tuple(WorkflowStep(f"Adım {i}") for i in range(9))
+        with pytest.raises(AppError) as e:
+            await svc.update(owner, a.id, a.name, None, replace(planned, workflow=many), [])
+        assert _code(e) == ("validation_error", 422) and e.value.details == [{"field": "workflow", "issue": "max:8"}]
+        assert (await svc.get(owner, a.id)).definition.workflow == rows
         legacy = Definition.from_dict({**STORED, "planning": True})
         await svc.update(owner, a.id, a.name, None, legacy, [])
         got = (await svc.get(owner, a.id)).definition
