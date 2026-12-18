@@ -30,7 +30,8 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "task_auto_writes", "task_level_changes", "task_settings", "store", "voice_lexicon_entries",
                  "voice_profiles", "voice_consents", "voice_syntheses", "voice_batches", "voice_batch_items",
                  "voice_design_candidates", "voice_calls", "voice_call_turns",
-                 "guard_profiles", "guard_floors", "guard_activity", "web_search_usage"]
+                 "guard_profiles", "guard_floors", "guard_activity", "web_search_usage",
+                 "presentation_templates"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -299,12 +300,26 @@ async def tenants(owner_engine):
 
 
 async def _seed_late(sessions, tenant: uuid.UUID) -> None:
-    """Göç turu testlerinin düşürdüğü en yeni tabloların tohumu (KS guard, WA `web_search_usage`); turdan sonra
-    `test_guard_tables` yeniden koşar (`test_rls`'ten önce son tur). Sayaç satırı varsa dokunulmaz."""
+    """Göç turu testlerinin düşürdüğü en yeni tabloların tohumu (KS guard, WA `web_search_usage`, SM
+    `presentation_templates`); turdan sonra `test_guard_tables` yeniden koşar, `test_presentation_templates` (`test_rls`'ten
+    önce son tur) yalnızca şablon satırını. Sayaç ve şablon satırı varsa dokunulmaz."""
     await _seed_guard(sessions, tenant)
     async with tenant_session(sessions, tenant) as s:
         await s.execute(text("INSERT INTO web_search_usage (tenant_id, period_start, assistant_slug, searches) "
                              "VALUES (:t, '2030-01-01', 'tohum', 1) ON CONFLICT DO NOTHING"), {"t": tenant})
+    await seed_presentation_template(sessions, tenant)
+
+
+async def seed_presentation_template(sessions, tenant: uuid.UUID) -> None:
+    """Kurumun bir sunum şablonu (SM, göç 0121): anahtarlar CHECK'lere uyar (`docgen/<kurum>/<kimlik>`, logo
+    `docgen/<kurum>/<uuid>`); kimlik kurumdan türetilir, satır varsa dokunulmaz (`test_presentation_templates` göç
+    turundan sonra yeniden çağırır)."""
+    tid, logo = uuid.uuid5(tenant, "sunum-tohum"), uuid.uuid5(tenant, "sunum-tohum-logo")
+    async with tenant_session(sessions, tenant) as s:
+        await s.execute(text(
+            "INSERT INTO presentation_templates (tenant_id, id, name, object_key, logo_key, inventory, size, sha256) "
+            "VALUES (:t, :i, 'Tohum', :o, :l, '{\"fonts\": []}'::jsonb, 1, :h) ON CONFLICT DO NOTHING"),
+            {"t": tenant, "i": tid, "o": f"docgen/{tenant}/{tid}", "l": f"docgen/{tenant}/{logo}", "h": "0" * 64})
 
 
 async def _seed_guard(sessions, tenant: uuid.UUID) -> None:

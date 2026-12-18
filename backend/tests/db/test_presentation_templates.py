@@ -13,7 +13,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from hisar_core.db import make_engine, tenant_session
 from modules.docgen.adapters.pg_templates import PgTemplateRepository
 from modules.docgen.ports import NewTemplate, object_key
-from tests.fixtures.db import _alembic, _url
+from tests.fixtures.db import _alembic, _url, seed_presentation_template
 
 INVENTORY = {"roles": {"cover": 0, "title_body": 1}, "fonts": ["Calibri"]}
 SHA = "a" * 64
@@ -139,7 +139,7 @@ async def test_one_default_per_tenant_and_repository(app_sessions, pair):
         assert [t.id for t in await repo.list()] == [second.id]
 
 
-async def test_migration_round_trips(migrated, owner_engine, app_sessions, pair):
+async def test_migration_round_trips(migrated, owner_engine, app_sessions, pair, tenants):
     """Göç 0121 geri alınır (tablo gider, öncekiler kalır) ve yeniden kurulur (RLS + FORCE + politika + dizin)."""
     await owner_engine.dispose()                          # havuzdaki bağlantı DROP TABLE kilidini bekletmesin
     try:
@@ -159,3 +159,5 @@ async def test_migration_round_trips(migrated, owner_engine, app_sessions, pair)
     await owner_engine.dispose()
     assert tuple(row) == (True, 1, True)
     await _seed(app_sessions, pair[0])                                             # yeniden kurulan tablo çalışır
+    for seeded in tenants.values():                       # göç turu paylaşılan tohumun satırını düşürdü (test_rls)
+        await seed_presentation_template(app_sessions, seeded["tenant"])
