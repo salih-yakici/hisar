@@ -98,6 +98,10 @@ memory_retention_days = 365          # AM5: bellek notunun saklama süresi (gün
 subtasks_per_run = 0                 # AM3: koşu başına alt görev; 0 = sınırsız (kurum Ayarlar'dan koyar)
 run_token_budget = 0                 # AM3: koşu başına toplam jeton; aşılınca yeni alt görev yok; 0 = sınırsız
 subtask_output_chars = 6000          # AM3: alt görev sonucunun orkestratöre giden kısmı
+plan_steps_per_run = 8               # PY: koşuda yürütülen en çok plan adımı, yeniden plan dahil (1–20); önerilen varsayılan, ölçümle netleşir
+plan_timeout_s = 600                 # PY: planın en uzun süresi (sn, 1–900; oturum ömrünü aşamaz); önerilen varsayılan
+plan_token_budget = 200000           # PY: planın toplam jetonu (planlayıcı, adımlar, gözden geçirme); önerilen varsayılan, ölçümle netleşir
+plan_escalate_after_calls = 3        # PY: plansız başlayan işte bu kadar araç çağrısından sonra plana geçilir; 0 = kapalı
 api_operations_per_connection = 200  # REST API bağlantısında araç olan işlem (ADR-051)
 api_response_max_bytes = 262144      # köprünün okuduğu yanıt (modele 8000 karakter gider)
 api_call_timeout_s = 20              # tek REST çağrısı

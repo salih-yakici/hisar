@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_array, is_object
 from modules.studio.contract import (
     CONTEXT_KEEP_PCT_RANGE,
     GUARD_CHOICE_FIELDS,
+    PLAN_MODES,
     SLUG_PATTERN,
     Definition,
     Evaluation,
@@ -19,6 +21,17 @@ VERIFIED_MIN_CASES = 40      # docs/07: değerlendirme seti en az 40 senaryo olm
 _RETRIEVAL_MODES = tuple(m.value for m in RetrievalMode)
 
 
+def _check_plan(raw: dict[str, Any]) -> None:
+    """Aynı nedenle: plan modu ve iş akışı satırı (PY) sessizce kapalıya / atlanmaya düşmesin."""
+    if "plan_mode" in raw and raw["plan_mode"] not in PLAN_MODES:
+        raise AppError("template_invalid", 422, f"plan_mode: {', '.join(PLAN_MODES)}")
+    rows: object = raw.get("workflow", [])
+    if not is_array(rows) or not all(
+            is_object(x) and isinstance(x.get("text"), str) and isinstance(x.get("required", False), bool)
+            and set(x) <= {"text", "required"} for x in rows):
+        raise AppError("template_invalid", 422, "workflow: {text, required} satırlarının listesi")
+
+
 def parse_template(raw: dict[str, Any], *, max_tools: int, known_skills: frozenset[str] | set[str]) -> Template:
     """Kural dışı → AppError(template_invalid, 422); yükleyici dosya adıyla, konsol olduğu gibi gösterir."""
     slug = str(raw.get("slug", ""))
@@ -27,6 +40,7 @@ def parse_template(raw: dict[str, Any], *, max_tools: int, known_skills: frozens
     # Şablonda yanlış yazılmış kip sessizce varsayılana dönmesin (`from_dict` bunu yalnızca saklı veri için yapar)
     if "retrieval_mode" in raw and raw["retrieval_mode"] not in _RETRIEVAL_MODES:
         raise AppError("template_invalid", 422, f"retrieval_mode: {', '.join(_RETRIEVAL_MODES)}")
+    _check_plan(raw)
     # Aynı nedenle: tamsayı olmayan kalan kısım (ör. "40%") sessizce kurum ayarına düşmesin; aralık `validated`'da
     if "context_keep_pct" in raw and type(raw["context_keep_pct"]) is not int:
         low, high = CONTEXT_KEEP_PCT_RANGE

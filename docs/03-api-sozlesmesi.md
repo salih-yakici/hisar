@@ -598,6 +598,20 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   sayılır. Şablon YAML'ı alanı taşıyabilir: tamsayı olmayan ya da aralık dışı değer `template_invalid` (422);
   dışa aktarmada yalnızca dolu değer yazılır. Şablon güncellemesi (`POST /assistants/{id}/template-update`) alanı
   şablondan alır: asistanın değeri şablonunkiyle değişir (şablonda yoksa boşalır, kurumun değeri geçerli olur).
+- **Plan modu ve iş akışı** (`definition.plan_mode`, `definition.workflow`, PY; docs/07 › Plan): `plan_mode`
+  `off` (plan yok) | `when_needed` (modelin ilk çağrısı karar verir; plansız iş uzarsa plana geçer) | `always` (ilk
+  çağrı plandır). `workflow`: planın içermesi gereken satırlar `[{text ≤ 200, required}]`; `required: true` satırı
+  plan atlayamaz. Satır sınırı kurumun `plan_steps_per_run` kısıtı (docs/11; kurum bağlamı olmayan doğrulamada 20);
+  aynı metinli satır birleşir. **Anahtar yok = `off`;** kapalı mod ve boş iş akışı tanım sözlüğüne yazılmaz (kayıtlı
+  sürümlerin parmak izi değişmez). Küme dışı mod, boş ya da uzun satır, sınırı aşan iş akışı `validation_error` (422,
+  `field: plan_mode` / `workflow`). Plan modu `off` iken dolu iş akışı ya da `plan_approval: true` `validation_error`
+  (422, `issue: plan_mode_off`). **Eski `planning` anahtarı** (geriye uyum, K3): `plan_mode` gönderilmezse
+  `planning: true` → `when_needed`, `false` → `off`; bu durumda (`plan_mode` boş, `planning: false`) `plan_approval`
+  422 vermez, `false` saklanır (planı olmayan asistanda plan onayı zaten etkisizdi). Saklı `planning: true` tanım
+  yeniden yazılınca `plan_mode: when_needed` olur: parmak izi değişir, asistan "yayınlanmamış değişiklik" gösterir ve
+  yayından önce yeniden değerlendirme ister. Çıkışta `planning` modun açık olup olmadığıdır; alan PY adım 6'da
+  şemadan kalkar. Şablon YAML'ı iki alanı taşır (yanlış mod ya da satır `template_invalid`, 422; eski `planning: true`
+  `when_needed` okunur); dışa aktarmada yalnızca `off` dışı mod ve dolu iş akışı yazılır.
 - **Gelişmiş model ayarları** (`definition.sampling`, MAY; ADR-026 eki): `{ad: değer}`, ör. `{"top_k": 20,
   "top_p": 0.8}`. Adlar, aralık ve öneri rolün modelinin şemasından (`GET /models` › `sampling`; models.toml model
   başına). **Boş alan gönderilmez; model kendi önerisiyle çalışır.** Şemada olmayan ad, aralık dışı ya da tamsayı

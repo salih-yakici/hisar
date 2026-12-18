@@ -28,7 +28,8 @@ def test_tenant_specific_parts_are_dropped_and_only_card_names_kept():
     for key in ("mcp", "mcp_write", "api_write", "api_auto_tools", "delegates", "collection_ids", "allowed_groups"):
         assert key not in d
     assert d["skills"] == ["excel-report"] and d["tools"] == ["search_documents", "calculate"]
-    assert d["code_exec"] and d["code_network"] and d["browser"] and d["planning"] and "task_memory" not in d
+    assert d["code_exec"] and d["code_network"] and d["browser"] and "task_memory" not in d
+    assert d["plan_mode"] == "when_needed" and "planning" not in d           # PY K3: eski anahtar yazılmaz
     assert (d["slug"], d["version"], d["verified"], d["category"]) == ("satin-alma", 1, False, "Genel")
     assert out.dropped == {"koleksiyon": 2, "bağlantı": 2, "alt asistan": 1, "erişim grubu": 1,
                            "kurumun skill'i": 1, "yazma ayarı": 1}

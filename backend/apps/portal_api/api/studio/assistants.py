@@ -61,7 +61,11 @@ def _action(body: AssistantChatIn) -> dict[str, Any] | None:
 
 
 def definition_in(d: DefinitionIO) -> Definition:
-    return Definition.from_dict(d.model_dump())
+    raw = d.model_dump()
+    # Eski istemci (PY adım 5'ten önce plan modunu göndermiyor): plan yokken plan onayı zaten etkisizdi, 422 olmasın
+    if d.plan_mode is None and not d.planning:
+        raw["plan_approval"] = False
+    return Definition.from_dict(raw)
 
 
 def _card(a: Assistant, catalog: dict[str, Template]) -> dict[str, object]:

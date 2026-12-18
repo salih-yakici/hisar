@@ -109,6 +109,11 @@ class Limit(StrEnum):
     MEMORY_RETENTION_DAYS = "memory_retention_days"       # 0 = süresiz
     RUN_TOKEN_BUDGET = "run_token_budget"                 # koşu başına toplam jeton; aşılınca yeni alt görev yok
     SUBTASK_OUTPUT_CHARS = "subtask_output_chars"         # alt görev sonucunun orkestratöre giden kısmı
+    # PY (planla-yürüt): plan bütçesi; plan için 0 kabul edilmez (BOUNDS alt sınırı 1)
+    PLAN_STEPS_PER_RUN = "plan_steps_per_run"             # koşuda yürütülen en çok plan adımı (yeniden plan dahil)
+    PLAN_TIMEOUT_S = "plan_timeout_s"                     # planın en uzun süresi (sn); oturum ömrünü aşamaz
+    PLAN_TOKEN_BUDGET = "plan_token_budget"               # planın toplam jetonu (planlayıcı + adımlar + gözden geçirme)
+    PLAN_ESCALATE_AFTER_CALLS = "plan_escalate_after_calls"   # plansız işte bu kadar araçtan sonra plan; 0 = kapalı
     API_OPERATIONS_PER_CONNECTION = "api_operations_per_connection"   # ADR-051: REST bağlantısında işlem
     API_RESPONSE_MAX_BYTES = "api_response_max_bytes"     # ADR-051: köprünün okuduğu yanıt
     API_CALL_TIMEOUT_S = "api_call_timeout_s"             # ADR-051: tek REST çağrısı
@@ -295,6 +300,9 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.CONTEXT_SUMMARY_KEEP_PCT: (10, 60),
     # WA (ADR-107): web araması kurum sahibinin kararı (varsayılan kapalı); aylık sınır operatörün, 0 = sınırsız
     Limit.WEB_SEARCH_ALLOWED: (0, 1), Limit.WEB_SEARCHES_PER_MONTH: (0, 100_000),
+    # PY: plan bütçesi zorunlu (0 = sınırsız yok); süre üst sınırı sandbox oturum ömrü (900 sn). Yükseltmede 0 = kapalı
+    Limit.PLAN_STEPS_PER_RUN: (1, 20), Limit.PLAN_TIMEOUT_S: (1, 900), Limit.PLAN_TOKEN_BUDGET: (1, 5_000_000),
+    Limit.PLAN_ESCALATE_AFTER_CALLS: (0, 64),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

@@ -17,6 +17,15 @@ from hisar_core.limits.catalog import BOUNDS
 from hisar_core.text import clean_text
 from modules.inference.contract import SAMPLING_BOUNDS, SamplingParam, clean_sampling
 from modules.studio.contract.outcome import OutcomeSchema
+from modules.studio.contract.plan_mode import (
+    DEFAULT_PLAN_MODE,
+    WORKFLOW_MAX,
+    PlanMode,
+    WorkflowStep,
+    clean_plan,
+    stored_plan_mode,
+    stored_workflow,
+)
 from modules.studio.contract.skills import Skill, select
 from modules.studio.contract.voice_channel import VoiceChannel
 
@@ -107,9 +116,10 @@ class Definition:
     delegates: tuple[Delegate, ...] = ()  # alt asistanlar (ADR-047): derinlik 1, yazma yok
     # Sandbox ağ çıkışı (ADR-053); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
     code_network: bool = False
-    # Otonom görev (OT O4, kademe 3–4 görevlerinde): uzun işte plan (LangChain TodoListMiddleware) ve görev belleği
-    # (LangGraph store); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
+    # Eski plan anahtarı (OT O4): yalnızca giriş, sözlüğe yazılmaz; `plan_mode` ile eşlenir (`__post_init__`).
+    # Planı kapatmak için ikisi birlikte verilir. PY adım 3 (harness) ve 6–7'de kalkar
     planning: bool = False
+    # Görev belleği (OT O4, LangGraph store); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
     task_memory: bool = False
     # Web tarayıcısı (TA, ADR-078): kurumun izin listesindeki sitelerde gezinme, okuma, onaylı form doldurma;
     # kapalıyken sözlükte yok
@@ -122,6 +132,9 @@ class Definition:
     # Bellek (AM5, ADR-084): kullanıcının tercihleri, asistana özgü bilgi; kapalıyken sözlükte yok
     user_memory: bool = False
     assistant_memory: bool = False
+    # Plan modu ve iş akışı (PY): kapalı / boşken sözlükte yok (parmak izi); eski `planning: true` → `when_needed`
+    plan_mode: PlanMode = DEFAULT_PLAN_MODE
+    workflow: tuple[WorkflowStep, ...] = ()
     # Ses kanalı (SES S6, ADR-089): None → kapalı, sözlükte yok (eski tanımların parmak izi değişmesin)
     voice: VoiceChannel | None = None
     # Doküman araması kipi (RM): varsayılanken sözlükte yok; yalnızca `search_documents` araçlı tanımda anlamlı
@@ -137,11 +150,18 @@ class Definition:
     semantic_guard: bool = True
     guard_enabled: bool = True
 
+    def __post_init__(self) -> None:
+        """Eski `planning: true` girişi plan moduna çevrilir; `planning` her zaman modun açık olup olmadığıdır."""
+        if self.planning and self.plan_mode == PlanMode.OFF:
+            object.__setattr__(self, "plan_mode", PlanMode.WHEN_NEEDED)
+        object.__setattr__(self, "planning", self.plan_mode != PlanMode.OFF)
+
     def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
              "api_auto_tools": list(self.api_auto_tools),
              "delegates": [{"assistant": d.assistant, "when": d.when} for d in self.delegates]}
-        for flag in ("code_network", "planning", "task_memory", "browser", "browser_read_only", "subtasks",
+        _put_plan(d, self.plan_mode, self.workflow)
+        for flag in ("code_network", "task_memory", "browser", "browser_read_only", "subtasks",
                      "plan_approval", "user_memory", "assistant_memory"):
             if not getattr(self, flag):
                 d.pop(flag)
@@ -180,7 +200,8 @@ class Definition:
                    api_auto_tools=tuple(d.get("api_auto_tools") or ()),
                    delegates=tuple(Delegate(str(x.get("assistant", "")), str(x.get("when", "")))
                                    for x in d.get("delegates") or () if is_object(x)),
-                   code_network=bool(d.get("code_network", False)), planning=bool(d.get("planning", False)),
+                   code_network=bool(d.get("code_network", False)), plan_mode=stored_plan_mode(d),
+                   workflow=stored_workflow(d.get("workflow")),
                    task_memory=bool(d.get("task_memory", False)), browser=bool(d.get("browser", False)),
                    browser_read_only=bool(d.get("browser_read_only", False)),
                    subtasks=bool(d.get("subtasks", False)), plan_approval=bool(d.get("plan_approval", False)),
@@ -198,20 +219,24 @@ class Definition:
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
                   models: frozenset[str] | None = None, max_prompt: int = PROMPT_MAX,
                   max_skills: int = MAX_SKILLS,
-                  sampling_params: Mapping[str, Sequence[SamplingParam]] | None = None) -> Definition:
+                  sampling_params: Mapping[str, Sequence[SamplingParam]] | None = None,
+                  max_workflow: int = WORKFLOW_MAX) -> Definition:
         """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached).
         `models`: kurumun seçebileceği roller (inference kataloğu, H18); verilmezse yerleşik roller.
-        `sampling_params`: rol → modelin örnekleme şeması (MAY); verilmezse yalnızca ad ve geçerli sınır."""
+        `sampling_params`: rol → modelin örnekleme şeması (MAY); verilmezse yalnızca ad ve geçerli sınır.
+        `max_workflow`: iş akışı satır sınırı (kurumun `plan_steps_per_run` kısıtı; PY)."""
         prompt, tools = self._basics(max_tools, models, max_prompt)
         skills, mcp, auto = self._links(known_skills, known_mcp, max_mcp, max_skills)
         delegates = self._delegates()
+        plan_mode, workflow = clean_plan(self.plan_mode, self.workflow, plan_approval=bool(self.plan_approval),
+                                         max_rows=min(max_workflow, WORKFLOW_MAX))
         write = bool(self.mcp_write) and bool(mcp)
         api_write = self.api_write if write else "off"          # onaylı yazma kapalıysa API'de de yok
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
                           self.max_tool_calls, skills, mcp, bool(self.stream), write, bool(self.code_exec),
                           api_write, auto if api_write == "auto" else (), tuple(delegates.values()),
                           code_network=bool(self.code_network) and bool(self.code_exec),
-                          planning=bool(self.planning), task_memory=bool(self.task_memory),
+                          plan_mode=plan_mode, workflow=workflow, task_memory=bool(self.task_memory),
                           browser=bool(self.browser), browser_read_only=bool(self.browser_read_only),
                           subtasks=bool(self.subtasks), assistant_memory=bool(self.assistant_memory),
                           plan_approval=bool(self.plan_approval), user_memory=bool(self.user_memory),
@@ -309,6 +334,15 @@ class Definition:
         if len(delegates) > MAX_DELEGATES:
             raise AppError("validation_error", 422, f"En fazla {MAX_DELEGATES} alt asistan")
         return delegates
+
+
+def _put_plan(d: dict[str, Any], mode: PlanMode, workflow: tuple[WorkflowStep, ...]) -> None:
+    """Plan alanları sözlükte: eski `planning` yazılmaz; kapalı mod ve boş iş akışı yazılmaz (parmak izi)."""
+    del d["planning"], d["plan_mode"], d["workflow"]
+    if mode != DEFAULT_PLAN_MODE:
+        d["plan_mode"] = str(mode)
+    if workflow:
+        d["workflow"] = [w.to_dict() for w in workflow]
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:

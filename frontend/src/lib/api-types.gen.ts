@@ -6609,6 +6609,7 @@ export interface components {
              * @default false
              */
             plan_approval: boolean;
+            plan_mode?: components["schemas"]["PlanMode"] | null;
             /**
              * Planning
              * @default false
@@ -6654,6 +6655,8 @@ export interface components {
              */
             user_memory: boolean;
             voice?: components["schemas"]["VoiceChannelIO"] | null;
+            /** Workflow */
+            workflow?: components["schemas"]["WorkflowStepIO"][] | null;
         };
         /**
          * DelegateIO
@@ -8470,6 +8473,12 @@ export interface components {
             /** Score */
             score: number;
         };
+        /**
+         * PlanMode
+         * @description Plan modu (PY K12): çok adımlı işte asistan önce planı çıkarır, adımları sırayla yürütür.
+         * @enum {string}
+         */
+        PlanMode: "off" | "when_needed" | "always";
         /** PlatformSkillOut */
         PlatformSkillOut: {
             /**
@@ -11149,6 +11158,19 @@ export interface components {
              * Format: date
              */
             week: string;
+        };
+        /**
+         * WorkflowStepIO
+         * @description İş akışı satırı (PY K2): planın içermesi gereken adım; `required` → plan bu adımı atlayamaz.
+         */
+        WorkflowStepIO: {
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /** Text */
+            text: string;
         };
     };
     responses: never;
@@ -20780,6 +20802,7 @@ export const operationKindValues: ReadonlyArray<FlattenedDeepRequired<components
 export const outcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Outcome"]> = ["passed", "flagged", "masked", "blocked", "redirected", "would_mask", "would_block", "would_redirect", "unchecked"];
 export const outcomeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OutcomeStatus"]> = ["ok", "unanswered", "invalid"];
 export const packageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PackageKind"]> = ["open", "sealed"];
+export const planModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlanMode"]> = ["off", "when_needed", "always"];
 export const platformSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformSkillOut"]["source"]> = ["platform", "org"];
 export const provisionStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProvisionStatus"]> = ["provisioning", "ready", "failed"];
 export const publishInTargetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PublishIn"]["target"]> = ["all", "test"];

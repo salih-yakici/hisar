@@ -937,6 +937,7 @@ export interface components {
              * @default false
              */
             plan_approval: boolean;
+            plan_mode?: components["schemas"]["PlanMode"] | null;
             /**
              * Planning
              * @default false
@@ -982,6 +983,8 @@ export interface components {
              */
             user_memory: boolean;
             voice?: components["schemas"]["VoiceChannelIO"] | null;
+            /** Workflow */
+            workflow?: components["schemas"]["WorkflowStepIO"][] | null;
         };
         /**
          * DelegateIO
@@ -1753,6 +1756,12 @@ export interface components {
             name: string;
             record_when?: components["schemas"]["RecordWhenIO"] | null;
         };
+        /**
+         * PlanMode
+         * @description Plan modu (PY K12): çok adımlı işte asistan önce planı çıkarır, adımları sırayla yürütür.
+         * @enum {string}
+         */
+        PlanMode: "off" | "when_needed" | "always";
         /** RecentErrorOut */
         RecentErrorOut: {
             /** Assistant Name */
@@ -1985,6 +1994,19 @@ export interface components {
          * @enum {string}
          */
         WaitKind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
+        /**
+         * WorkflowStepIO
+         * @description İş akışı satırı (PY K2): planın içermesi gereken adım; `required` → plan bu adımı atlayamaz.
+         */
+        WorkflowStepIO: {
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /** Text */
+            text: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3317,6 +3339,7 @@ export const opsTemplateEventOutAudienceAnyOf0Values: ReadonlyArray<FlattenedDee
 export const opsTemplateRowOutAudienceAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["audience"]> = ["all", "selected"];
 export const opsTemplateRowOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["source"]> = ["builtin", "console"];
 export const opsTemplateRowOutStatusAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["status"]> = ["draft", "published", "withdrawn"];
+export const planModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlanMode"]> = ["off", "when_needed", "always"];
 export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
 export const samplingNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SamplingName"]> = ["top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty", "repetition_penalty"];
 export const ssoConfigOutProtocolValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["protocol"]> = ["oidc", "saml"];

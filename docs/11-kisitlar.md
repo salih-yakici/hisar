@@ -133,6 +133,10 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `subtasks_per_run` | tenant | 0 | Koşu başına alt görev; 0 = sınırsız; kurum Ayarlar › Görev ayarları'ndan koyar | **AM3 (ADR-083) — uygulanıyor** |
 | `run_token_budget` | tenant | 0 | Koşu başına toplam jeton; aşılınca yeni alt görev yok; 0 = sınırsız | **AM3 (ADR-083) — uygulanıyor** |
 | `subtask_output_chars` | tenant | 6000 | Alt görev sonucunun orkestratöre giden kısmı | **AM3 (ADR-083) — uygulanıyor** |
+| `plan_steps_per_run` | tenant | 8 | Planlı koşuda yürütülen en çok plan adımı (yeniden planlamayla eklenenler dahil); asistan iş akışının satır sınırı da bu. İzinli aralık 1–20 (plan için 0 = sınırsız yok). Önerilen varsayılan; ölçümle netleşir | **PY — adım 1 (anahtar); yürütme adım 3** |
+| `plan_timeout_s` | tenant | 600 | Planın en uzun süresi (sn); izinli aralık 1–900, koşu anında sandbox oturumunun kalan ömrüyle sınırlanır. Önerilen varsayılan | **PY — adım 1 (anahtar); yürütme adım 3** |
+| `plan_token_budget` | tenant | 200 000 | Planın toplam jetonu (planlayıcı, adımlar, gözden geçirme); aşılınca plan durur, yapılanı ve kalanı yazar. İzinli aralık 1–5 000 000. Önerilen varsayılan; OS ölçümüyle netleşir | **PY — adım 1 (anahtar); yürütme adım 3** |
+| `plan_escalate_after_calls` | tenant | 3 | "Gerektiğinde" modunda plansız başlayan işte bu kadar araç çağrısından sonra plana geçilir; 0 = yükseltme kapalı (izinli aralık 0–64) | **PY — adım 1 (anahtar); yürütme adım 3** |
 | `guardrail_rules_per_tenant` | tenant | 30 | Koruma profili (ve kurum tabanı) başına özel kural (KS'den önce kurum başına); guard profil / taban kaydı (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor; KS: profil başına** |
 | `guard_profiles_per_tenant` | tenant | 20 | Kurumun koruma profilleri (varsayılan profil dahil; `guard_profile_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |
 | `guard_topics_per_profile` | tenant | 10 | Koruma profili (ve kurum tabanı) başına yasak konu (`guard_topic_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |

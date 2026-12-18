@@ -10,7 +10,16 @@ from pydantic import Field, StrictFloat, StrictInt
 
 from apps.shared.api.schemas import OutModel
 from modules.inference.contract import SamplingName
-from modules.studio.contract import CONTEXT_KEEP_PCT_RANGE, DEFAULT_RETRIEVAL_MODE, FieldType, RetrievalMode, Template
+from modules.studio.contract import (
+    CONTEXT_KEEP_PCT_RANGE,
+    DEFAULT_RETRIEVAL_MODE,
+    WORKFLOW_MAX,
+    WORKFLOW_TEXT_MAX,
+    FieldType,
+    PlanMode,
+    RetrievalMode,
+    Template,
+)
 from modules.studio.domain.template_export import TemplateExport
 from modules.voice.contract import DEFAULT_VOICE
 
@@ -31,7 +40,11 @@ class DefinitionIO(OutModel):
     api_auto_tools: list[str] = Field(default_factory=list[str])       # auto: onaysız çalışan yazma araçları
     delegates: list["DelegateIO"] = Field(default_factory=list["DelegateIO"], max_length=5)   # alt asistanlar (ADR-047)
     code_network: bool = False                                    # sandbox'tan izin listesine HTTPS (ADR-053)
-    planning: bool = False                                        # otonom görevde uzun işte plan (OT O4)
+    planning: bool = False                                        # eski plan anahtarı (true → when_needed); PY adım 6
+    # Plan modu (PY): boş → eski `planning` (true → when_needed, yoksa off); kapalıyken iş akışı ve plan onayı 422
+    plan_mode: PlanMode | None = None
+    # İş akışı (PY K2): satır sınırı kurumun `plan_steps_per_run` kısıtı (studio); boş → yok
+    workflow: list["WorkflowStepIO"] | None = Field(default=None, max_length=WORKFLOW_MAX)
     subtasks: bool = False
     plan_approval: bool = False
     user_memory: bool = False                                     # kullanıcı belleği (AM5)
@@ -55,6 +68,12 @@ class DefinitionIO(OutModel):
     # "Koruma kapalı" (KYR; boş → açık): `false` → bu asistanda profil kuralları uygulanmaz, kurum tabanı yine
     # uygulanır; profil seçiliyken 422 `validation_error`. Yetki asistanınki (`studio.assistants.manage`)
     guard_enabled: bool | None = None
+
+
+class WorkflowStepIO(OutModel):
+    """İş akışı satırı (PY K2): planın içermesi gereken adım; `required` → plan bu adımı atlayamaz."""
+    text: str = Field(min_length=1, max_length=WORKFLOW_TEXT_MAX)
+    required: bool = False
 
 
 class VoiceChannelIO(OutModel):

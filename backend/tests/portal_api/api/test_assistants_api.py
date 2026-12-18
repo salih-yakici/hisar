@@ -116,6 +116,41 @@ async def test_retrieval_mode_saved_returned_and_validated(client, idp, world):
     assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found")
 
 
+async def test_plan_mode_and_workflow_saved_returned_and_validated(client, idp, world):
+    """PY adım 1: `plan_mode` ve `workflow` kaydedilir ve döner; plan modu kapalıyken iş akışı ya da plan onayı 422.
+    Plan modunu göndermeyen eski istemci (adım 5'ten önceki sihirbaz): `planning` okunur, plansız plan onayı 422 almaz
+    (TESLİM NOTU 8); başka kurum 404."""
+    await _setup(client, idp, world)
+    a = await _create(client, [], publish=False)
+    d = a["definition"]
+    assert (d["plan_mode"], d["workflow"], d["planning"]) == ("off", [], False)
+    rows = [{"text": "Etkilenen sistemleri bul", "required": True}, {"text": "Raporu yaz", "required": False}]
+    body = {"name": "x", "collection_ids": []}
+
+    async def put(definition):
+        return await client.put(f"/assistants/{a['id']}", json=body | {"definition": definition}, headers=CSRF)
+
+    r = await put(d | {"plan_mode": "always", "workflow": rows, "plan_approval": True})
+    assert r.status_code == 200, r.text
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (got["plan_mode"], got["workflow"], got["plan_approval"], got["planning"]) == ("always", rows, True, True)
+    for bad in ({"plan_mode": "off", "workflow": rows}, {"plan_mode": "off", "plan_approval": True},
+                {"plan_mode": "hep"}, {"plan_mode": "always", "workflow": [{"text": "", "required": True}]}):
+        r = await put(d | bad)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), bad
+    legacy = {k: v for k, v in d.items() if k not in ("plan_mode", "workflow")}
+    r = await put(legacy | {"planning": False, "plan_approval": True})          # eski sihirbaz: plan yok, onay açık
+    assert r.status_code == 200, r.text
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (got["plan_mode"], got["plan_approval"], got["workflow"]) == ("off", False, [])
+    r = await put(legacy | {"planning": True, "plan_approval": True})           # eski sihirbaz: plan açık (K3)
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (r.status_code, got["plan_mode"], got["plan_approval"]) == (200, "when_needed", True)
+    await _setup(client, idp, world, "rakip")
+    r = await put(d | {"plan_mode": "always"})
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found")
+
+
 async def test_sampling_saved_returned_and_validated_against_model_schema(client, idp, world):
     """MAY: `definition.sampling` rolün modelinin şemasıyla (GET /models `sampling`) denetlenir, kaydedilip döner;
     şemada olmayan ya da aralık dışı değer 422 `sampling.<ad>`; bool, dize ve bilinmeyen ad API sınırında 422 (sayıya
