@@ -40,7 +40,6 @@ from modules.studio.contract.definition import (
     Definition,
     Delegate,
     RetrievalMode,
-    VoiceChannel,
     compose_system_prompt,
     fingerprint,
 )
@@ -150,6 +149,7 @@ from modules.studio.contract.tenant_skills import (
     SkillVersion,
     TenantSkill,
 )
+from modules.studio.contract.voice_channel import VoiceChannel  # ses kanalı (SES S6, ADR-089)
 from modules.studio.contract.wait_phrases import (
     PHRASE_MAX,
     PHRASES_MAX,
