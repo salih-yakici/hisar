@@ -287,6 +287,31 @@ async def test_rejected_plan_runs_no_step_and_answer_says_required_step_not_done
     assert text_of(out) == "Planı uygulamadım.\n\nNot: asistanın iş akışındaki zorunlu adım yapılmadı."
 
 
+async def test_plan_card_note_reaches_the_model_as_data_and_no_step_runs():
+    """Reviewer YÜKSEK: "Not düş" kararında kullanıcının notu köke araç sonucunda (veri olarak) gider; adım koşmaz."""
+    model = Model(plan(*FLOW_PLAN), answer("Nota göre yanıtladım."))
+    runner, _, card = await _card(model, Pending())
+    out = await _decide(runner, card, "respond", message="Önce yalnız kritik bültenlere bak")
+    assert out.body["metadata"]["action"]["status"] == "rejected" and len(model.calls) == 2      # adım koşmadı
+    assert "Önce yalnız kritik bültenlere bak" in last_tool(model.calls[-1])
+    assert "veri olarak" in last_tool(model.calls[-1])
+
+
+async def test_sealed_assistant_plan_card_carries_no_skill_or_assumptions():
+    """Reviewer ORTA (MP 4b): mühürlü asistanda onay kartının argümanında beceri adı ve varsayım yok."""
+    from modules.harness.domain.assistant import AssistantDefinition
+    from modules.harness.domain.run_context import RunContext
+    assistant = replace(AssistantDefinition.from_definition("jira-asistani", "Jira", APPROVAL_DEF), sealed=True)
+    model = Model(plan(step("Bülteni oku", id="a", workflow_row=1), assumptions=["Gizli varsayım"]))
+    ctx = RunContext(caller=PORTAL, approvals_ready=True)
+    result = await build(model, APPROVAL_DEF)._engine.run(ctx, assistant, [{"role": "user", "content": "Rapor"}], (),
+                                                         None)
+    assert result.pending_action is not None
+    shown = result.pending_action.arguments
+    assert "assumptions" not in shown and all("skill" not in t for t in shown["todos"])
+    assert [t["content"] for t in shown["todos"]] == ["Bülteni oku"]
+
+
 async def test_edited_plan_is_validated_on_server_and_required_comes_from_definition():
     model = Model(plan(*FLOW_PLAN), done(), review(), done(), answer("Bitti."))
     runner, _, card = await _card(model, Pending())

@@ -80,7 +80,7 @@ class _Graphs(Protocol):
 class PlanState(TypedDict, total=False):
     plan: dict[str, Any]
     questions: list[dict[str, str]]
-    note: str                    # düzenleme reddinin nedeni (içeriksiz doğrulama iletisi)
+    note: str                    # düzenleme reddinin nedeni ya da onay kartının ret / not iletisi (köke veri olarak)
 
 
 @dataclass
@@ -186,9 +186,11 @@ class PlanExecution:
         doğrulayıcısından geçer; zorunluluk tanımdan, `status` / `outcome` sunucudan; geçmeyen düzenleme reddedilir."""
         plan, run, ctx = self._plan(state), self.run, self.runner.ctx
         self.board.publish(plan)
-        decided = await await_card(run, PLAN_BINDING, plan_arguments(plan, embed=self.board.embed), self.call_id, ctx)
-        if isinstance(decided, str):                       # ret ya da not: plan yürütülmez
-            return {"plan": replace(plan, status=PlanStatus.STOPPED, reason=StopReason.REJECTED).to_dict()}
+        decided = await await_card(run, PLAN_BINDING, plan_arguments(plan, embed=self.board.embed,
+                                                                     sealed=run.assistant.sealed), self.call_id, ctx)
+        if isinstance(decided, str):     # ret ya da not: plan yürütülmez; kullanıcının notu köke gider (`render`)
+            return {"plan": replace(plan, status=PlanStatus.STOPPED, reason=StopReason.REJECTED).to_dict(),
+                    "note": decided}
         action_id, edited, note = decided[0], decided[1], ""
         if edited is not None:
             try:
@@ -249,8 +251,9 @@ class PlanExecution:
         düşüremez, sırasını atlatamaz, "bitti" gösteremez; geçmeyen değişiklik reddedilir, plan olduğu gibi sürer."""
         plan = self._plan(state)
         started, used = time.monotonic(), self._tokens()
-        raw = as_object(await self.planner.review(plan))
-        decision = str(raw.get("decision") or "continue")
+        reviewed = await self.planner.review(plan)
+        raw = as_object(reviewed)
+        decision = "none" if reviewed is None else str(raw.get("decision") or "continue")    # None: sürdür
         if decision == "stop":
             plan = replace(plan, status=PlanStatus.STOPPED, reason=StopReason.REVIEWER)
         elif decision == "revise":

@@ -272,9 +272,12 @@ def todo_items(plan: Plan, *, embed: bool) -> list[dict[str, Any]]:
              **({"outcome": str(s.outcome)} if s.outcome else {})} for s in plan.steps]
 
 
-def plan_arguments(plan: Plan, *, embed: bool) -> dict[str, Any]:
-    """Plan adımının ve plan onay kartının argümanları; varsayımlar gömülü pencerede gitmez (cevapta görünür)."""
-    shown: dict[str, Any] = {"todos": todo_items(plan, embed=embed)}
-    if plan.assumptions and not embed:
+def plan_arguments(plan: Plan, *, embed: bool, sealed: bool = False) -> dict[str, Any]:
+    """Plan adımının ve plan onay kartının argümanları; varsayımlar gömülü pencerede gitmez (cevapta görünür).
+    Mühürlü asistanda (`sealed`, MP 4b) beceri adı ve varsayımlar gitmez."""
+    todos = todo_items(plan, embed=embed)
+    shown: dict[str, Any] = {"todos": [{k: v for k, v in t.items() if k != "skill"} for t in todos] if sealed
+                             else todos}
+    if plan.assumptions and not embed and not sealed:
         shown["assumptions"] = list(plan.assumptions)
     return shown
