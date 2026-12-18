@@ -100,11 +100,31 @@ def judge_kappa(judge: Sequence[int], raters: Sequence[Sequence[int]]) -> float 
     return None if any(v is None for v in values) else min(v for v in values if v is not None)
 
 
+SAMPLE_RULE = "sabit tohumla seçim: cevap kimliği sha256(tohum:kimlik) sırasıyla ilk n (mod ve sonuçtan bağımsız)"
+
+
+def _order(ids: Sequence[str], seed: int) -> list[str]:
+    return sorted(ids, key=lambda i: hashlib.sha256(f"{seed}:{i}".encode()).hexdigest())
+
+
+def sample(ids: Sequence[str], n: int, seed: int) -> list[str]:
+    """Etiketlenecek cevapların / destelerin seçimi (`SAMPLE_RULE`): havuzdan sabit tohumla n öğe."""
+    if len(set(ids)) != len(ids):
+        raise ValueError("kimlik tekrar ediyor")
+    return _order(ids, seed)[:n]
+
+
+def observed(a: Sequence[Hashable], b: Sequence[Hashable]) -> float:
+    """Gözlenen uyum (kappa paradoksuna karşı kappayla birlikte raporlanır)."""
+    _pairs(a, b)
+    return sum(x == y for x, y in zip(a, b, strict=True)) / len(a)
+
+
 def split(ids: Sequence[str], seed: int, tune_share: float = TUNE_SHARE) -> dict[str, str]:
     """Sabit tohumla ayar / sınama bölmesi: kimlik özetine göre sıralanır, ilk `round(n × pay)` öğe ayar."""
     if len(set(ids)) != len(ids):
         raise ValueError("kimlik tekrar ediyor")
-    order = sorted(ids, key=lambda i: hashlib.sha256(f"{seed}:{i}".encode()).hexdigest())
+    order = _order(ids, seed)
     tune = set(order[: round(len(order) * tune_share)])
     return {i: TUNE if i in tune else TEST for i in ids}
 

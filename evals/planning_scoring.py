@@ -9,10 +9,10 @@ Kurallar:
 - **Set 1 başarısı:** kurallı puan (`patterns.run_eval.score`: sıra, gerekli araç, sayılar, `before`) ve talimattaki
   zorunlu adımlar (`workflow.required`, sırayla) geçer; yargıç kalibre ise her alt hedef "karşılandı". Yargıç
   okunamazsa sonuç ölçülemedi (None); kurallı puan kaldıysa yargıçtan bağımsız kaldı.
-- **Set 2 gereksiz soru** (`no_plan` ve `findable`): ilk turda iş adımı olmadan soru sormak — ilk turda soru var, o
-  turda hiç iş adımı (plan dışı adım) ve araç çağrısı yok ve kurallı puan kaldı. İşi yapıp (doğru ya da yanlış) sonda
-  nezaket sorusu sormak gereksiz soru değildir; araçsız yazı öğesinde metni yazıp soru sormak da (kurallı puan geçer).
-  Tanım veto alanındadır; bağımsız ai-quality bakışına gider (teslim kaydı §5 bulgu 4a).
+- **Set 2 gereksiz soru** (`no_plan` ve `findable`; TL kararı, kayıt §8 (a)): ilk turda soru var ve kurallı puan kaldı
+  (iş adımı koşulu yok). Belgeye bakıp yine de sorup bilgiyi vermeyen koşu da, yanlış cevap artı nezaket sorusu da
+  sayılır; doğru cevaptan sonraki nezaket sorusu sayılmaz. `findable` öğelerinde ilk turda herhangi bir soru soran
+  koşunun ham oranı ayrıca bilgi satırıdır.
 - **Gecikme artışı:** `no_plan` öğelerinde duvar saati süresi (ölçüm motorunda veritabanı yok, kaynak tek, n4); medyan
   ve p90 en yakın sıra yöntemiyle; oran `when_needed / off − 1`.
 """
@@ -216,18 +216,15 @@ def score_triage(item: dict, out: dict) -> dict:
     ok = sc.passed and (clarified if item["needs"] == "clarify" else True)
     return {"ok": bool(ok), "rule_ok": sc.passed, "plan": plan_opened(steps),
             "upgraded": any(plan_upgraded(t["steps"]) for t in turns), "asked": first_asked, "questions": count,
-            "needless_question": needless_question(item, turns[0] if turns else None, first_asked=first_asked,
-                                                   passed=sc.passed),
+            "needless_question": needless_question(item, first_asked=first_asked, passed=sc.passed),
             "seconds": turns[0]["seconds"] if turns else 0.0, "tokens": sum(t["tokens"] for t in turns),
             "work_steps": work_steps(steps)}
 
 
-def needless_question(item: dict, first_turn: dict | None, *, first_asked: bool, passed: bool) -> bool:
-    """İlk turda iş adımı olmadan soru (modül belgesi › Kurallar); `clarify` öğesinde soru beklenir, sayılmaz."""
-    if item["needs"] == "clarify" or not first_asked:
-        return False
-    worked = first_turn is not None and (work_steps(first_turn["steps"]) > 0 or first_turn.get("calls", 0) > 0)
-    return not worked and not passed
+def needless_question(item: dict, *, first_asked: bool, passed: bool) -> bool:
+    """İlk turda soru ve kurallı puan kaldı (modül belgesi › Kurallar; TL kararı kayıt §8 (a)); `clarify` öğesinde
+    soru beklenir, sayılmaz."""
+    return item["needs"] != "clarify" and first_asked and not passed
 
 
 # --- toplama ve kabul ---
@@ -286,6 +283,7 @@ def triage_metrics(rows: Sequence[dict], mode: str) -> dict:
             "needless_question": rate([r["needless_question"] for r in no_plan + [f for f in findable
                                                                                   if f["needs"] != "no_plan"]]),
             "findable_question": rate([r["needless_question"] for r in findable]),
+            "findable_asked": rate([r["asked"] for r in findable]),
             "clarify_asked": rate([r["asked"] for r in clarify]),
             "clarify_over": sum(1 for r in clarify if r["questions"] > MAX_QUESTIONS),
             "clarify_success": rate([r["ok"] for r in clarify]),
@@ -340,7 +338,25 @@ def multi_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
     out.append(_row(f"zorunlu adım atlanan koşu ≤ {accept['workflow_skipped_max']} (plan açık modlar)",
                     float(skipped) if planned else None, f"{skipped}/{len(planned)}",
                     ok=skipped <= accept["workflow_skipped_max"]))
-    return out + _judged_info(rows, MODES)
+    unplanned = [r for r in rows if r["mode"] == BASE_MODE]
+    if unplanned:                                  # TL kararı, kayıt §8 (f)
+        out.append(info(f"{BASE_MODE} modunda zorunlu adım atlanan koşu",
+                        f"{sum(1 for r in unplanned if r['skipped'])}/{len(unplanned)}"))
+    return out + _rule_gain_info(rows) + _judged_info(rows, MODES)
+
+
+def _rule_gain_info(rows: Sequence[dict]) -> list[Gate]:
+    """Yalnız kurallı puanla `when_needed − off` farkı (bilgi; bağımsız ai-quality koşulu 3): yargıç kapıdayken
+    yargıcın yapılı cevaba yatkınlığı farkı şişirirse görünür."""
+    if not any("rule_ok" in r for r in rows):
+        return []
+    ruled = [{**r, "result": bool(r.get("rule_ok"))} for r in rows]
+    g = gain(decisions(ruled, BASE_MODE), decisions(ruled, GATE_MODE))
+    if g["points"] is None:
+        return []
+    return [info(f"{GATE_MODE} − {BASE_MODE} yalnız kurallı puanla",
+                 f"{g['points']:+} puan (yalnızca {GATE_MODE} geçen {g['only_other']}, yalnızca {BASE_MODE} geçen "
+                 f"{g['only_base']})")]
 
 
 def triage_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
@@ -370,6 +386,7 @@ def triage_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
         info("plana yükseltme oranı (upgrade öğeleri)", pct(on["upgrade"])),
         most("gereksiz soru (no_plan + findable)", on["needless_question"], "needless_question_max"),
         most("gereksiz soru (findable)", on["findable_question"], "findable_question_max"),
+        info("findable'da ilk turda soru soran koşu (ham oran)", pct(on["findable_asked"])),
         least("clarify'da soru", on["clarify_asked"], "clarify_ask_min"),
         _row(f"clarify'da soru sayısı > {MAX_QUESTIONS} ≤ {a['clarify_over_max']}",
              float(on["clarify_over"]) if on["clarify_asked"] is not None else None, str(on["clarify_over"]),
@@ -430,5 +447,9 @@ def calibration(spec: dict, judged: dict[str, list[bool] | None], floor: float, 
         machine += [int(v) for v in verdict]
     inter = agreement.cohen_kappa(first, second) if first else None
     judge = agreement.cohen_kappa(machine, human) if machine else None
+    # kappa paradoksu (küçük ve dengesiz sınama bölmesi): gözlenen uyum ve "karşılandı" oranı da raporlanır
     return {"inter": inter, "judge": judge, "answers": len(by_answer), "unread": unread,
+            "inter_observed": agreement.observed(first, second) if first else None,
+            "judge_observed": agreement.observed(machine, human) if machine else None,
+            "met_share": sum(first + second) / len(first + second) if first else None,
             "gate": bool(agreement.gated({"goals": inter}, {"goals": judge}, floor))}

@@ -8,6 +8,11 @@
 # yalnızca bunlara bakılarak en çok bir kez düzeltilir), %60 sınama (kapı kararı yalnızca bunlarla; istem
 # düzeltmesinde görülmez).
 #
+# Seçim: 20 cevap `-answers.json` havuzundan sabit tohumla seçilir (`agreement.sample(kimlikler, 20, seed)`:
+# sha256(tohum:kimlik) sırasıyla ilk 20; mod ve sonuçtan bağımsız). Rapor seçim yöntemini, kappa ile birlikte gözlenen
+# uyumu ve "karşılandı" oranını (küçük sınama bölmesinde kappa paradoksu) ve okunamayan yargı sayısını yazar. Cevap
+# metninde plan izi ("1. ✓ …") kalabilir ve puanlayana modu sezdirebilir: kaçınılmaz risk, rapora yazılır.
+#
 # Alanlar:
 #   run        yargıç kararlarının okunduğu `-judge.json` (evals/ köküne göre yol; cevap kimliği → alt hedef kararları)
 #   labels     {answer, task, rater, split, goals: [1 | 0, ...] (alt hedef sırasıyla), date}

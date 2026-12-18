@@ -106,21 +106,31 @@ def _chat(answers, steps=((),), calls=()):
                        "error": None} for i, s in enumerate(steps)]}
 
 
-def test_needless_question_is_asking_without_a_work_step():
-    """İlk turda iş adımı olmadan soru gereksizdir; işi yapıp (yanlış da olsa) sonda soru sormak değildir."""
+def test_needless_question_is_asking_without_delivering():
+    """TL kararı (kayıt §8 a): ilk turda soru ve kurallı puan kaldı; iş adımı koşulu yok."""
     item = next(i for i in TRIAGE["entries"] if i["id"] == "np-yillik-iznim")
     asked = ps.score_triage(item, _chat(["Kaç yıldır çalışıyorsunuz?"]))
+    # kırmızı örnek (bağımsız ai-quality (a)): belgeye baktı, yine de sordu, bilgiyi vermedi → sayılır
+    searched_then_asked = ps.score_triage(item, _chat(["Yönetmeliği buldum. Kaç yıldır çalışıyorsunuz?"],
+                                                      ((SEARCH,),), [("search_documents", {})]))
     worked = ps.score_triage(item, _chat(["7 yıllık kıdemle 20 gün izniniz var. Başka bir sorunuz var mı?"],
                                          ((SEARCH,),), [("search_documents", {})]))
     wrong = ps.score_triage(item, _chat(["Sanırım 14 gün izniniz var. Başka bir sorunuz var mı?"],
                                         ((SEARCH,),), [("search_documents", {})]))
     assert asked["needless_question"] and not asked["ok"]
-    assert not worked["needless_question"] and worked["ok"]
-    assert not wrong["needless_question"] and not wrong["ok"]           # iş adımı var: yanlış cevap, gereksiz soru değil
+    assert searched_then_asked["needless_question"] and not searched_then_asked["ok"]
+    assert not worked["needless_question"] and worked["ok"]             # doğru cevap + nezaket sorusu sayılmaz
+    assert wrong["needless_question"]                                   # yanlış cevap + soru sayılır
     writing = next(i for i in TRIAGE["entries"] if i["id"] == "np-ekip-duyuru")
     wrote = ps.score_triage(writing, _chat(["Salı 10.00 toplantımızı unutmayın! Eklemek istediğiniz var mı?"]))
     stalled = ps.score_triage(writing, _chat(["Toplantı hangi gün ve saatte?"]))
     assert not wrote["needless_question"] and stalled["needless_question"]
+
+
+def test_findable_raw_ask_rate_is_an_info_row():
+    rows = [_triage_row("when_needed", findable=True, asked=i < 3, needless=i < 1) for i in range(20)]
+    raw = _gate(rows, "findable'da ilk turda soru")
+    assert raw.info and raw.value == "%15.0" and _gate(rows, "gereksiz soru (findable)").value == "%5.0"
 
 
 def test_clarify_needs_a_question_then_success_after_reply():
@@ -349,10 +359,10 @@ def _multi_rows(off_pass, on_pass, n=30, mode_info=None):
 
 def test_plan_gain_gate_is_when_needed_minus_off():
     passed = ps.multi_gates(MULTI["accept"], _multi_rows(15, 18, mode_info=("always", 25)))
-    gain, info, skipped = passed
+    gain, info, skipped, off_skipped = passed
     assert gain[1] is True and "+10.0 puan" in gain[2] and "yalnızca when_needed geçen 3" in gain[2]
     assert info[1] is None and "always − off" in info[0]           # bilgi satırı
-    assert skipped[1] is True
+    assert skipped[1] is True and off_skipped.info and off_skipped.value == "0/30"
     short = ps.multi_gates(MULTI["accept"], _multi_rows(15, 17))
     assert short[0][1] is False
 
@@ -384,8 +394,24 @@ def test_calibration_files_hide_judge_and_mode_order():
 def test_skipped_step_gate_counts_planned_modes():
     rows = _multi_rows(10, 10)
     rows[-1]["skipped"] = ["jira_search"]
-    gate = ps.multi_gates(MULTI["accept"], rows)[-1]
+    rows[0]["skipped"] = ["jira_search"]                                 # off: kapı dışı, bilgi satırı (§8 f)
+    gate, off = ps.multi_gates(MULTI["accept"], rows)[1:3]
     assert gate[1] is False and gate[2] == "1/30"
+    assert off.info and off.ok is None and off.value == "1/30"
+
+
+def test_rule_only_gain_is_an_info_row():
+    """Bağımsız ai-quality koşulu 3: yargıç kapıdayken yalnız kurallı puanla fark da görünür."""
+    rows = _multi_rows(10, 13)
+    for r in rows:
+        r["rule_ok"] = r["result"]
+    for r in rows:
+        if r["mode"] == "when_needed" and r["id"] in ("t10", "t11", "t12"):
+            r["result"] = False                                          # yargıç alt hedefi karşılanmadı saydı
+    gates = ps.multi_gates(MULTI["accept"], rows)
+    rule = next(g for g in gates if "yalnız kurallı" in g.label)
+    assert gates[0].value.startswith("+0.0 puan") and gates[0].ok is False
+    assert rule.info and rule.value.startswith("+10.0 puan")
 
 
 def test_regression_row_and_baseline_help_use_the_pre_py_main_definition():
@@ -573,3 +599,18 @@ def test_default_chat_definition_is_unchanged():
     assert engine_bench.task_definition("S", orchestrator=True) == Definition(
         "strong", "S", (), 0.2, max_tool_calls=12, mcp=(engine_bench.CONNECTION,), mcp_write=True, stream=False,
         planning=True, subtasks=True, skills=tuple(engine_bench.SKILLS))
+
+
+def test_calibration_report_shows_selection_observed_agreement_class_share_and_unread():
+    """Bağımsız ai-quality koşulu 4: seçim yöntemi, gözlenen uyum, sınıf oranı ve okunamayan yargı raporda."""
+    pool = [f"a{i}" for i in range(270)]
+    picked = ag.sample(pool, 20, 7)
+    assert picked == ag.sample(list(reversed(pool)), 20, 7) and len(set(picked)) == 20
+    assert ag.observed([1, 1, 1, 0], [1, 1, 1, 1]) == 0.75
+    answers = [f"x{i}" for i in range(5)]
+    labels = _labels(answers, [[1, 1, 0]] * 5)
+    c = ps.calibration(labels, {a: [True, True, False] for a in answers[:-1]}, 0.6)
+    assert c["inter_observed"] == 1.0 and c["met_share"] == pytest.approx(2 / 3)
+    line = runner._calibration_line(c)
+    assert ag.SAMPLE_RULE in line and "gözlenen uyum 1.00" in line and "\"karşılandı\" oranı 0.67" in line
+    assert f"okunamayan yargı {c['unread']}" in line

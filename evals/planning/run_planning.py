@@ -41,7 +41,7 @@ import httpx
 import planning_scoring as ps
 import regression
 import yaml
-from agreement import RULES
+from agreement import RULES, SAMPLE_RULE
 from engine_bench import PlanMode
 from eval_common import Gate, status
 from patterns import run_eval as patterns_eval  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
@@ -300,12 +300,17 @@ def report(set_name: str, spec: dict, rows: list[dict], *, model: str, judge: st
 
 
 def _calibration_line(c: dict | None) -> str:
+    """Kalibrasyon satırı (bağımsız ai-quality koşulu 4): seçim yöntemi, kappa, gözlenen uyum, sınıf oranı,
+    okunamayan yargı."""
     if not c or c.get("answers", 0) == 0:
         return "etiket yok; yargıç bilgi satırı, başarı kurallı puan"
-    k = "—" if c["inter"] is None else f"{c['inter']:.2f}"
-    j = "—" if c["judge"] is None else f"{c['judge']:.2f}"
-    return (f"sınama {c['answers']} cevap, insanlar arası κ {k}, yargıç–insan κ {j}, okunamayan {c['unread']} → "
-            f"{'yargıç kapıda' if c['gate'] else 'yargıç bilgi satırı, başarı kurallı puan'}")
+
+    def num(value: float | None) -> str:
+        return "—" if value is None else f"{value:.2f}"
+    return (f"{SAMPLE_RULE}; sınama {c['answers']} cevap, insanlar arası κ {num(c['inter'])} (gözlenen uyum "
+            f"{num(c['inter_observed'])}), yargıç–insan κ {num(c['judge'])} (gözlenen uyum "
+            f"{num(c['judge_observed'])}), \"karşılandı\" oranı {num(c['met_share'])}, okunamayan yargı "
+            f"{c['unread']} → {'yargıç kapıda' if c['gate'] else 'yargıç bilgi satırı, başarı kurallı puan'}")
 
 
 def calibrate(spec: dict, labels: dict) -> dict | None:
