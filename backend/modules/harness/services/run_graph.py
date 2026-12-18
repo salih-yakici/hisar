@@ -52,7 +52,7 @@ from modules.harness.services.run_layers import (
 )
 from modules.harness.services.run_result import add_usage, trace_event
 from modules.harness.services.run_resume import sealed_thread
-from modules.harness.services.subtask_tool import SubTaskTool
+from modules.harness.services.subtask_tool import SubTaskRunner, SubTaskTool
 from modules.harness.services.token_budget import ResultClearing
 from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import PLAN_TOOL, restore_trail
@@ -157,10 +157,10 @@ class RunGraph:
                 r.saver is not None or (sub.depth > 0 and r.thread is not None), sub.depth, sub.chain, sub.deadline,
                 slots, durable))
         if r.subtasks and slots is not None:
-            tools[SUB_TASK_TOOL] = delegate_tool(tool_schema(tools[SUB_TASK_TOOL]), SubTaskTool(
+            tools[SUB_TASK_TOOL] = delegate_tool(tool_schema(tools[SUB_TASK_TOOL]), SubTaskTool(SubTaskRunner(
                 ctx, r.tool_run, r.collections, self._resolver, self._limits, self._run,
                 r.saver is not None, sub.chain, sub.deadline, durable,
-                SharedSessions(r.code, r.own_browser), slots), subtask=True)
+                SharedSessions(r.code, r.own_browser), slots)), subtask=True)
         if r.spare:
             tools[SEARCH_TOOLS] = SearchTool(ctx, r.tool_run, self._setup, r.spare).as_tool(SEARCH_TOOLS_SCHEMA)
         if READ_TOOL_RESULT in tools:
