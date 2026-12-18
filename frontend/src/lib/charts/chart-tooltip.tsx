@@ -1,7 +1,6 @@
 import type { TooltipContentProps, TooltipValueType } from "recharts"
 
-import { formatDate } from "@/lib/format"
-import { formatCompact } from "../metrics"
+import { formatCompact, formatDate } from "@/lib/format"
 
 /** Grafik ipucu: tema yüzeyinde, Türkçe tarih ve sayı. */
 export function ChartTooltip({
