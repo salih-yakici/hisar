@@ -6,8 +6,10 @@ satırları (saf; ağ ve model yok). Koşucu `presentation/run_presentation.py`,
 (`Presentation()` → `save`); slayt boyutu 16:9 yapılır ve ana slayt ile yerleşimlerin kutuları aynı açık API ile yatayda
 ölçeklenir (teslim notu 3: kutular 4:3 konumunda kalmaz, slayt içinde ve yatayda ortalı). İki şablon yalnızca standart
 ECMA-376 tema bölümündeki renk (`a:accent1`, `a:accent2`) ve yazı tipi (`a:majorFont`, `a:minorFont`) öğeleriyle
-ayrışır; tema bölümü stdlib `zipfile` ile değiştirilir, XML `resolve_entities=False` ve `no_network=True` ayarlı
-ayrıştırıcıyla okunur (SM security koşul 2 ile aynı ayar; düzenli ifade yok). Logo şablona gömülmez (SM'de ayrı
+ayrışır; tema bölümü stdlib `zipfile` ile değiştirilir, XML stdlib `xml.etree.ElementTree` (expat) ile okunur ve
+yazılır: dış varlık çözülmez (`ParseError: undefined entity`), DTD indirilmez, expat ≥ 2.4.1 varlık genişletme
+saldırılarına karşı korumalı (SM security koşul 2; düzenli ifade yok, yeni bağımlılık yok). Yazarken belgenin ad alanı
+önekleri korunur (`register_namespace`). Logo şablona gömülmez (SM'de ayrı
 yüklenir): Pillow ile PNG.
 
 Şablon kuralları (`template_findings`) OS'nin kendi kopyasıdır (teslim notu 7): 0 slayt, beş yerleşim rolü (kapak,
@@ -36,13 +38,14 @@ import io
 import itertools
 import json
 import posixpath
+import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 import agreement
-from lxml import etree
+from eval_common import Gate, fold, info, pct
 from PIL import Image, ImageDraw
 from pptx import Presentation
 from pptx.enum.shapes import PP_PLACEHOLDER
@@ -84,13 +87,20 @@ DECORATION = frozenset({PP_PLACEHOLDER.DATE, PP_PLACEHOLDER.FOOTER, PP_PLACEHOLD
 ROLES = ("cover", "section", "title_body", "title_only", "blank")
 
 
-def parser() -> etree.XMLParser:
-    """Paket XML'i için tek ayrıştırıcı: varlık çözümü ve ağ kapalı (XXE yok; SM security koşul 2)."""
-    return etree.XMLParser(resolve_entities=False, no_network=True)
+XML_DECLARATION = b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n'
 
 
-def _xml(data: bytes) -> etree._Element:
-    return etree.fromstring(data, parser())
+def _xml(data: bytes) -> ET.Element:
+    """Paket XML'i için tek ayrıştırıcı (stdlib, expat): dış varlık çözülmez, ağ yok (XXE yok; SM security koşul 2).
+    Belgenin ad alanı önekleri kaydedilir: yazarken `ns0:` yerine özgün önekler kalır."""
+    for _, (prefix, uri) in ET.iterparse(io.BytesIO(data), events=("start-ns",)):
+        if prefix:                     # varsayılan ad alanı öneksiz kalır
+            ET.register_namespace(prefix, uri)
+    return ET.fromstring(data)
+
+
+def _c14n(element: ET.Element) -> bytes:
+    return ET.canonicalize(ET.tostring(element, encoding="unicode")).encode()
 
 
 def _rel_target(z: zipfile.ZipFile, part: str, rel_type: str) -> str:
@@ -117,7 +127,7 @@ def replace_part(data: bytes, part: str, content: bytes) -> bytes:
     return out.getvalue()
 
 
-def _set(root: etree._Element, path: str, attribute: str, value: str) -> None:
+def _set(root: ET.Element, path: str, attribute: str, value: str) -> None:
     found = root.findall(path, {"a": A})
     if len(found) != 1:
         raise ValueError(f"tema öğesi tek değil: {path}")
@@ -134,7 +144,7 @@ def themed(data: bytes, theme: Theme) -> bytes:
     _set(root, f"{scheme}/a:accent2/a:srgbClr", "val", theme.accent2)
     _set(root, "a:themeElements/a:fontScheme/a:majorFont/a:latin", "typeface", theme.major)
     _set(root, "a:themeElements/a:fontScheme/a:minorFont/a:latin", "typeface", theme.minor)
-    return replace_part(data, part, etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True))
+    return replace_part(data, part, XML_DECLARATION + ET.tostring(root, encoding="unicode").encode())
 
 
 def _widen(prs: Presentation) -> None:
@@ -244,7 +254,10 @@ def theme_schemes(data: bytes) -> tuple[bytes, bytes]:
     elements = root.find("a:themeElements", {"a": A})
     if elements is None:
         raise KeyError("temada themeElements yok")
-    return tuple(etree.tostring(elements.find(f"a:{n}", {"a": A}), method="c14n") for n in ("clrScheme", "fontScheme"))
+    found = [elements.find(f"a:{n}", {"a": A}) for n in ("clrScheme", "fontScheme")]
+    if any(e is None for e in found):
+        raise KeyError("temada clrScheme ya da fontScheme yok")      # check_deck: `opens` satırı, çökme yok
+    return tuple(_c14n(e) for e in found if e is not None)
 
 
 def theme_without_schemes(data: bytes) -> bytes:
@@ -254,7 +267,7 @@ def theme_without_schemes(data: bytes) -> bytes:
     elements = root.find("a:themeElements", {"a": A})
     for name in ("clrScheme", "fontScheme"):
         elements.remove(elements.find(f"a:{name}", {"a": A}))
-    return etree.tostring(root, method="c14n")
+    return _c14n(root)
 
 
 # --- deste denetimi ---
@@ -273,13 +286,10 @@ class Check:
 
 
 def valid(checks: Sequence[Check]) -> bool:
-    """Geçerli dosya: bütün ölçütler denetlendi ve geçti."""
+    """Geçerli dosya: bütün ölçütler denetlendi ve geçti. Kapı satırında (`gates`) `valid` None yalnızca altyapı
+    hatasıdır (ölçülemedi, orana girmez, sayısı yazılır); motorun dosya üretememesi False'tur (SM adım 15 bağlaması
+    buna uyar)."""
     return {c.name for c in checks} == set(CRITERIA) and all(c.ok for c in checks)
-
-
-def fold(text: str) -> str:
-    """Türkçe büyük / küçük harf duyarsız karşılaştırma (`team_bench.fold` ile aynı; o modül motoru içe aktarır)."""
-    return text.replace("İ", "i").replace("I", "ı").lower()
 
 
 def _layout_signature(prs: Presentation) -> list[tuple]:
@@ -357,7 +367,7 @@ def formula_sheets(data: bytes) -> list[str]:
                     sheets = [s for s in book.namelist() if s.startswith("xl/worksheets/") and s.endswith(".xml")]
                     out += [f"{name}!{s}" for s in sheets if next(_xml(book.read(s)).iter(f"{{{SML}}}f"), None)
                             is not None]
-            except (zipfile.BadZipFile, etree.XMLSyntaxError):
+            except (zipfile.BadZipFile, ET.ParseError):
                 out.append(f"{name} (açılmadı)")
     return out
 
@@ -419,7 +429,7 @@ def check_deck(data: bytes, *, template: bytes, logo: bytes, expect: Mapping, fo
     try:
         prs = Presentation(io.BytesIO(data))
         theme_schemes(data)
-    except (zipfile.BadZipFile, KeyError, ValueError, etree.XMLSyntaxError) as exc:
+    except (zipfile.BadZipFile, KeyError, ValueError, ET.ParseError) as exc:
         return [Check("opens", ok=False, detail=type(exc).__name__)]
     low, high = expect["slides"]
     count = len(prs.slides)
@@ -638,34 +648,27 @@ def calibration(spec: dict, judged: Mapping[str, Mapping[str, int] | None], floo
 
 # --- kapı satırları (önerilen varsayılan; `requests.yaml` › accept) ---
 
-Gate = tuple[str, bool | None, str]
-
-
-def _pct(value: float | None) -> str:
-    return "—" if value is None else f"%{100 * value:.1f}"
-
-
 def gates(accept: Mapping, rows: Sequence[Mapping], calibrated: Mapping | None) -> list[Gate]:
     """A2 kapısı: geçerli dosya oranı; görsel kalite yalnızca kalibre boyutların ortalamasıyla (yoksa bilgi satırı).
     `rows`: {"valid": bool | None, "scores": {boyut: 1–5} | None}; None = ölçülemedi (orana girmez, sayısı yazılır)."""
     measured = [r["valid"] for r in rows if r.get("valid") is not None]
     rate = sum(measured) / len(measured) if measured else None
     unmeasured = len(rows) - len(measured)
-    out: list[Gate] = [(f"geçerli dosya oranı ≥ {_pct(accept['valid_rate_min'])}",
-                        None if rate is None else rate >= accept["valid_rate_min"],
-                        f"{_pct(rate)} ({sum(measured)}/{len(measured)}; ölçülemedi {unmeasured})")]
+    out: list[Gate] = [Gate(f"geçerli dosya oranı ≥ {pct(accept['valid_rate_min'])}",
+                            None if rate is None else rate >= accept["valid_rate_min"],
+                            f"{pct(rate)} ({sum(measured)}/{len(measured)}; ölçülemedi {unmeasured})")]
     dims = list((calibrated or {}).get("gated") or [])
     scored = [r["scores"] for r in rows if r.get("scores")]
     if not dims or not scored:
         means = [sum(s.values()) / len(s) for s in scored]
         shown = f"ortalama {sum(means) / len(means):.2f} (bütün boyutlar)" if means else "ölçülemedi"
-        out.append(("görsel kalite (bilgi: kalibre boyut yok; kapı geçerli dosya oranıyla)", None, shown))
+        out.append(info("görsel kalite (bilgi: kalibre boyut yok; kapı geçerli dosya oranıyla)", shown))
         return out
     means = [sum(s[d] for d in dims) / len(dims) for s in scored]
     mean = sum(means) / len(means)
     low = sum(m < accept["quality_low_score"] for m in means) / len(means)
-    out.append((f"görsel kalite ortalaması ≥ {accept['quality_mean_min']} ({', '.join(dims)})",
+    out.append(Gate(f"görsel kalite ortalaması ≥ {accept['quality_mean_min']} ({', '.join(dims)})",
                 mean >= accept["quality_mean_min"], f"{mean:.2f}"))
-    out.append((f"{accept['quality_low_score']}'nin altındaki deste ≤ {_pct(accept['quality_low_max'])}",
-                low <= accept["quality_low_max"], _pct(low)))
+    out.append(Gate(f"{accept['quality_low_score']}'nin altındaki deste ≤ {pct(accept['quality_low_max'])}",
+                low <= accept["quality_low_max"], pct(low)))
     return out

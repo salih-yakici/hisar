@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from engine_bench import SKILLS, Client, FixedLibrary, Limits, Pending, Store, _caller
+from eval_common import fold  # tek kopya (OS teslim, reviewer DÜŞÜK); `team_bench.fold` adı tüketiciler için aynı
 from langgraph.checkpoint.memory import InMemorySaver
 
 from apps.agent_service.dependencies import PendingAction, StoredAssistant, build_eval_runner
@@ -25,11 +26,6 @@ from modules.studio.contract import Definition, Delegate, RetrievalMode
 ROOT = "bench"                      # kökün kısa adı: şef ya da tek asistan
 QUESTION_SHOWN_MAX = 200            # adımda görünen soru sınırı: DelegateTool, harness_tools.py `question[:200]`
 DOCUMENT_TOOLS = ("search_documents",)
-
-
-def fold(text: str) -> str:
-    """Türkçe büyük / küçük harf duyarsız karşılaştırma için."""
-    return text.replace("İ", "i").replace("I", "ı").lower()
 
 
 def full_name(connection: str, tool: str) -> str:

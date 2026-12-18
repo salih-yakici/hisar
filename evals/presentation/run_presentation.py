@@ -21,6 +21,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import eval_common
 import presentation_check as pc
 import yaml
 
@@ -48,10 +49,8 @@ def load_labels(path: Path = LABELS) -> dict:
 
 
 def judge_template(path: Path = JUDGE_FILE) -> tuple[str, str]:
-    """Yargıç istemi ve sürümü (başlık yorumu modele gitmez)."""
-    head, _, body = path.read_text(encoding="utf-8").partition("-->")
-    version = head.split("Sürüm:", 1)[1].split(".", 1)[0].strip() if "Sürüm:" in head else "?"
-    return body.strip(), version
+    """Yargıç istemi ve sürümü (`eval_common.judge_template`; başlık yorumu modele gitmez)."""
+    return eval_common.judge_template(path)
 
 
 def dry_run(spec: dict, labels: dict, n: int) -> None:

@@ -8,6 +8,7 @@ import importlib.util
 import io
 import socket
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -148,7 +149,8 @@ def test_two_templates_differ_only_in_theme_colors_and_fonts():
 
 
 def test_theme_parser_does_not_resolve_entities(tmp_path):
-    """SM security koşul 2: tema XML'i varlık çözümü ve ağ kapalı ayrıştırıcıyla (XXE yok)."""
+    """SM security koşul 2: tema XML'i stdlib ElementTree (expat) ile; dış varlık çözülmez, girdi reddedilir (XXE
+    yok)."""
     secret = tmp_path / "gizli.txt"
     secret.write_text("GIZLI-ICERIK", encoding="utf-8")
     data = pc.build_template("kurum-yesil")
@@ -160,9 +162,18 @@ def test_theme_parser_does_not_resolve_entities(tmp_path):
             + body.replace(b"</a:theme>", b"<a:custClrLst><a:custClr name='n'>&x;</a:custClr></a:custClrLst>"
                            b"</a:theme>", 1))
     assert b"&x;" in evil
-    out = pc.themed(pc.replace_part(data, part, evil), pc.TEMPLATES["kurum-lacivert"])
-    with zipfile.ZipFile(io.BytesIO(out)) as z:
-        assert b"GIZLI-ICERIK" not in z.read(part) and b"&x;" in z.read(part)
+    with pytest.raises(ET.ParseError, match="undefined entity"):
+        pc.themed(pc.replace_part(data, part, evil), pc.TEMPLATES["kurum-lacivert"])
+
+
+def test_written_theme_keeps_its_namespace_prefixes():
+    """stdlib yazıcısı özgün önekleri korur (`ns0:` yok); paket python-pptx ile açılır."""
+    data = pc.build_template("kurum-lacivert")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        theme = z.read(pc.theme_part(z))
+    assert theme.startswith(b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
+    assert b"<a:theme " in theme and b"ns0:" not in theme
+    assert len(Presentation(io.BytesIO(data)).slide_layouts) == 11
 
 
 @pytest.mark.parametrize(("breaks", "finding"), [
@@ -300,6 +311,20 @@ def test_each_broken_deck_fails_exactly_its_criterion(criterion, data):
     assert not pc.valid(checks)
 
 
+def test_theme_without_schemes_is_a_row_not_a_crash():
+    """Temada renk / yazı tipi şeması yoksa deste denetimi çökmez, `opens` satırı verir."""
+    def strip(xml: bytes) -> bytes:
+        root = ET.fromstring(xml)
+        elements = root.find("a:themeElements", {"a": pc.A})
+        elements.remove(elements.find("a:clrScheme", {"a": pc.A}))
+        return ET.tostring(root)
+    deck = _deck()
+    with zipfile.ZipFile(io.BytesIO(deck)) as z:
+        part = pc.theme_part(z)
+    checks = _check(_rewrite(deck, part, strip))
+    assert [(c.name, c.ok, c.detail) for c in checks] == [("opens", False, "KeyError")] and not pc.valid(checks)
+
+
 def test_slide_count_outside_the_range_is_red():
     checks = _check(_deck(), {**ENTRY["expect"], "slides": [5, 7]})
     assert _failing(checks) == {"slide_count"} and not pc.valid(checks)
@@ -408,6 +433,35 @@ def test_calibration_per_dimension_on_test_split_with_consensus():
     assert c["inter"]["relevance"] == 1.0 and c["inter"]["density"] is None                 # sabit 3: tanımsız
     assert "relevance" in c["gated"] and "density" not in c["gated"] and "chart_fit" not in c["gated"]
     assert c["within_one"] == 1.0 and c["within_ok"]
+
+
+def test_calibration_consensus_path_uses_original_for_inter_and_rescored_for_judge():
+    """Teslim notu 2: ≥ 2 ayrışan deste uzlaşmayla yeniden puanlanır; insanlar arası kappa özgün puanla, yargıç–insan
+    kappası ve ±1 uyumu uzlaşılmış puanla."""
+    pairs = [(_scores(v, v, 3, w, 5), _scores(v, v, 3, w, 4)) for v, w in
+             [(1, 2), (2, 3), (3, 4), (4, 5), (5, 1), (2, 2), (4, 4), (3, 3), (1, 1), (5, 5)]]
+    decks = [f"d{i}" for i in range(len(pairs))]
+    split = ag.split(decks, 1, 0.4)
+    target = next(d for d in decks if split[d] == ag.TEST and pairs[decks.index(d)][0]["relevance"] <= 3)
+    k = decks.index(target)
+    low = pairs[k][0]["relevance"]
+    pairs[k] = (pairs[k][0], {**pairs[k][1], "relevance": low + 2})              # ≥ 2 ayrışma
+    agreed = {**pairs[k][0], "relevance": low + 1}
+    consensus = [{"deck": target, "rater": r, "scores": agreed, "date": "2026-12-18"} for r in ("p1", "p2")]
+    labels, _ = _deck_labels(pairs, consensus)
+    pc.validate_labels(labels)
+    judged = {d: dict(pairs[i][0]) for i, d in enumerate(decks)}
+    judged[target] = agreed                                                     # yargıç uzlaşılmış puanı verdi
+    c = pc.calibration(labels, judged, 0.6, 0.8)
+    tests = [d for d in decks if split[d] == ag.TEST]
+    original = [[pairs[decks.index(d)][r]["relevance"] for d in tests] for r in (0, 1)]
+    rescored = [[(agreed if d == target else pairs[decks.index(d)][r])["relevance"] for d in tests] for r in (0, 1)]
+    machine = [judged[d]["relevance"] for d in tests]
+    assert c["inter"]["relevance"] == ag.quadratic_kappa(*original) != ag.quadratic_kappa(*rescored)
+    assert c["judge"]["relevance"] == ag.judge_kappa(machine, rescored) != ag.judge_kappa(machine, original)
+    human = [sum(sum((agreed if d == target else pairs[decks.index(d)][r])[x] for x in pc.DIMENSIONS)
+                 for r in (0, 1)) / (2 * len(pc.DIMENSIONS)) for d in tests]
+    assert c["within_one"] == ag.within_one([sum(judged[d].values()) / len(pc.DIMENSIONS) for d in tests], human)
 
 
 def test_quality_is_info_without_calibrated_dimensions_and_gate_with_them():
