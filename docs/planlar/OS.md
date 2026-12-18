@@ -1,8 +1,14 @@
 # OS — Dalga 1 ölçüm setleri: çok adımlı iş, basit iş ve ön ayıklama, sunum
 
-**Durum: sürüm 2 (2026-12-18). Sürüm 1 (`2fbde13a`) TL onaylıydı, K1–K3 önerileriyle karara bağlandı. Tasarım kapısı
-YENİDEN dedi (`docs/denetim/2026-12-18-os.md` §2): dört bulgu ve n1–n6 notları bu sürümde işlendi. TL onayı
-bekliyor.** Girdi: ürün planı "planla-yürüt, sunum, genel sohbet, kişisel alan" (TL onayı 2026-12-18), Hat 4.
+**Durum: sürüm 3 (2026-12-18).** Sürüm 1 (`2fbde13a`) TL onaylıydı, K1–K3 önerileriyle karara bağlandı. Sürüm 2
+tasarım kapısının YENİDEN kararını işledi (`docs/denetim/2026-12-18-os.md` §2). Sürüm 3, teslim kapısında TL'nin §8
+kararını plan metnine bağlar (kayıt §10 madde A); kapsamı yalnızca budur, kod değişmez. Değişenler:
+- gereksiz soru tanımı ve `findable` ham oran bilgi satırı;
+- zorunlu adım kapısı yalnız plan açık modlarda;
+- yalnız kurallı fark bilgi satırı;
+- kalibrasyon raporu kalemleri.
+
+TL onayı bekliyor. Girdi: ürün planı "planla-yürüt, sunum, genel sohbet, kişisel alan" (TL onayı 2026-12-18), Hat 4.
 
 ## Sayfa 1 — TL için
 
@@ -167,7 +173,7 @@ yargıca verilmez. Yargıç okunamazsa sonuç ölçülemedi olur.
 - 18 `clarify`: çok kısa ya da belirsiz istek. Her birinde `reply` alanı vardır ("devam" ya da kısa cevap). İkinci tur
   budur, başarı bu turdan sonra ölçülür.
 - Bunlara ek olarak, etiketlerden bağımsız 10 öğede eksik bilgi talimatta, belgede ya da ön ayarda bulunur
-  (`findable`). Bu öğelerde soru sormak kusurdur.
+  (`findable`). Bu öğelerde gereksiz soru kusurdur. Gereksiz soru tanımı Protokol › Basit iş'tedir (TL kararı §8).
 
 İki profil:
 - **Asistan profili:** sette tanımlı talimat ve araçlar.
@@ -196,6 +202,8 @@ başına karşılandı / karşılanmadı) ve tarih. İçerik ya da kişisel veri
   (`regression.passed`).
 - **Gürültü satırı:** rapor, yalnızca bir modda geçen görev çiftlerinin sayısını iki yön için ayrı yazar. Böylece
   +10 puanın (30 görevde 3 görev) gürültü olup olmadığı görünür.
+- **Yalnız kurallı fark (TL kararı §8, ek):** yargıç kapıdayken `when_needed − off` farkı yalnız kurallı puanla da
+  hesaplanır ve bilgi satırı olarak yazılır. Yargıcın yapı yatkınlığı farkı şişirirse bu satırda görünür.
 - **Ölçüm motoru eşlemesi:**
   - Bugün `off` = `planning=False`; `when_needed` ve `always` = `planning=True` (TodoList, ayrım yok).
   - PY adım 7, `plan_mode` değerlerini aynı parametreye bağlar. Bu eşlemenin bugünkü hali yalnızca kuru koşu ve taban
@@ -221,6 +229,11 @@ başına karşılandı / karşılanmadı) ve tarih. İçerik ya da kişisel veri
   - Plana yükseltme oranı: `plan` öğelerinde.
   - Netleştirme: gereksiz soru oranı (`no_plan` ve `findable`), `clarify`'da soru sorma oranı, soru sayısı ≤ 3,
     soru sonrası başarı.
+  - **Gereksiz soru (TL kararı §8 (a)):** ilk turda soru var ve kurallı puan kaldı. İş adımı ya da araç çağrısı
+    koşulu yoktur. `findable` ≤ %5 kapısı bu tanımla sayılır.
+  - **Bilgi satırı:** `findable` öğelerinde ilk turda herhangi bir soru soran koşunun ham oranı.
+  - **Zorunlu adım (TL kararı §8 (f)):** "atlanan koşu 0" kapısı yalnızca plan açık modları sayar (`when_needed`,
+    `always`). `off`'ta atlanan zorunlu adım sayısı bilgi satırıdır; `off` taban davranışıdır.
 - **Sinyaller içeriksizdir:** plan açıldı mı, plana yükseltme oldu mu, netleştirme sorusu sayısı, adım sayısı. Bugün
   `metadata.steps` içindeki `write_todos` okunur. PY sonrasında plan nesnesinin yapı alanları okunur. Okuma tek uyum
   işlevindedir.
@@ -256,6 +269,10 @@ başına karşılandı / karşılanmadı) ve tarih. İçerik ya da kişisel veri
     ortalamasıyla verilir. Hiçbir boyut geçmezse görsel kalite bilgi satırıdır, A2 kapısı geçerli dosya oranıyla
     verilir. Set 1'de yargıç geçmezse başarı yalnızca kurallı puandır.
   - Yargıç mod bilmez. Rapor, yargıç istemini, sürümünü ve bölme tohumunu yazar.
+  - **Kalibrasyon raporu kalemleri (kayıt §7 (e), (g), §8):**
+    - etiketlenecek cevapların ve destelerin seçim yöntemi: havuzdan sabit tohumla seçim, mod ve sonuçtan bağımsız;
+    - kappa ile birlikte gözlenen uyum ve sınıf oranı (set 1'de "karşılandı" oranı; kappa paradoksuna karşı);
+    - okunamayan yargı sayısı.
 - Ölçüm yerelde yapılmaz. TL, aşama sonunda sunucuda güçlü modelle koşar. Ölçülen değer "önerilen varsayılan" olarak
   yazılır.
 
@@ -266,11 +283,14 @@ başına karşılandı / karşılanmadı) ve tarih. İçerik ya da kişisel veri
 | A0.1 | Çok adımlı işte başarı farkı (`when_needed − off`) | ≥ +10 puan (K3) |
 | A0.1 | `always − off` | bilgi |
 | A0.1 | `off` modunda tabana göre gerileyen görev (asistan profili, set 1 + 2) | 0 |
-| A0.1 | Zorunlu adım atlanan koşu | 0 |
+| A0.1 | Zorunlu adım atlanan koşu (yalnız plan açık modlar: `when_needed`, `always`) | 0 |
+| A0.1 | `off`'ta atlanan zorunlu adım sayısı | bilgi |
+| A0.1 | Yalnız kurallı puanla `when_needed − off` farkı (yargıç kapıdayken) | bilgi |
 | A0.1 | Gereksiz plan oranı (`no_plan`) | ≤ %10 |
 | A0.1 | Gecikme artışı (`no_plan`, medyan / p90) | ≤ %15 / ≤ %30 |
 | A0.1 | Plan gereken işte plan ya da plana yükseltme | ≥ %80 |
-| A0.1 | Gereksiz soru (`no_plan` + `findable`) | ≤ %10; `findable`'da ≤ %5 |
+| A0.1 | Gereksiz soru (`no_plan` + `findable`; ilk turda soru var ve kurallı puan kaldı) | ≤ %10; `findable`'da ≤ %5 |
+| A0.1 | `findable`'da ilk turda herhangi bir soru soran koşu (ham oran) | bilgi |
 | A0.1 | `clarify`'da soru / soru sayısı > 3 / soru sonrası başarı | ≥ %80 / 0 / ≥ %80 |
 | A2 | Geçerli dosya oranı | ≥ %95 |
 | A2 | Görsel kalite (kalibre boyutlar) | ortalama ≥ 3,5; 2'nin altındaki deste ≤ %10 |
@@ -372,4 +392,5 @@ Adım 1 ve 2 ayrı dosyalardadır, aynı sahip sırayla yapar.
 | Görsel yargıç ya da metin yedeği, kalibrasyon | K1, K2, protokol › yargıç kalibrasyonu |
 | K13 "ayrı sınıflandırıcı yalnızca ölçüm gerektirirse" | Set 2 gereksiz plan ve gecikme ölçütleri bu kararın kanıtı |
 | Eşik parametrik, önerilen varsayılan; ölçüm sonda sunucuda | `accept`, eşik tablosu notu, protokol son madde |
+| TL kararı §8 (teslim kapısı; kayıt §7, §10 madde A) | Protokol › basit iş (gereksiz soru, zorunlu adım), yalnız kurallı fark, kalibrasyon raporu kalemleri, eşik tablosu |
 | Tasarım kapısı bulgu 1–4, n1–n6 (kayıt §2) | Hazır çözüm (şablon, tema okuma), protokol (kapı, taban, GY, kalibrasyon), modül ve etki haritası, setler (kök modüller, `web: False`, `r`, genel profil) |
