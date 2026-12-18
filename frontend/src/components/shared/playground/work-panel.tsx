@@ -75,7 +75,7 @@ export function WorkPanel({ activity }: { activity: ChatActivity }) {
         </p>
       ) : (
         <>
-          {plan && plan.length > 0 && <PlanCard items={plan} live={activity.pending} />}
+          {plan && plan.items.length > 0 && <PlanCard plan={plan} live={activity.pending} />}
           {steps.length > 0 && (
             <section aria-label={t("Adımlar")} aria-live="polite" className="flex flex-col gap-1 text-label">
               <div className="flex items-center justify-between gap-2">

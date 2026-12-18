@@ -10,7 +10,7 @@ import type { ChatStepRef } from "@/lib/chat/types"
 import { errorMessage } from "@/lib/errors"
 import { translate } from "@/lib/i18n"
 import { splitTool, toolText } from "@/lib/tool-labels"
-import { PLAN_TOOL, planItems } from "./plan-card"
+import { CLARIFY_TOOL, ClarifyList, PLAN_TOOL, clarifyQuestions, planItems } from "./plan-card"
 
 /** Doküman kimliği → dosya adı (cevabın kaynaklarından): okunan dokümanın adı adımda görünsün. */
 export type DocumentNames = ReadonlyMap<string, string>
@@ -65,6 +65,7 @@ export function StepItems({ steps, documents }: { steps: ChatStepRef[]; document
               )}
             </div>
           )}
+          {s.tool === CLARIFY_TOOL && <ClarifyList questions={clarifyQuestions(s.arguments.questions)} />}
           {s.steps && s.steps.length > 0 && <StepItems steps={s.steps} documents={documents} />}
           {s.tool.startsWith("mcp:") && Object.keys(s.arguments).length > 0 && (
             <dl className="mt-0.5 mb-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 font-mono text-xs" translate="no">
@@ -213,6 +214,12 @@ export function stepLabel(step: ChatStepRef, documents?: DocumentNames): string 
         done: items.filter((i) => i.status === "completed").length,
         count: items.length,
       })
+    }
+    case CLARIFY_TOOL: {
+      const count = clarifyQuestions(a.questions).length
+      return count > 0
+        ? translate("Netleştirme için {{count}} soru sordu", { count })
+        : translate("Netleştirme sorusu sordu")
     }
     case "remember_user":
       return translate("Belleğine not aldı: “{{note}}”", { note: String(a.note ?? "") })

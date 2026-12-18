@@ -103,5 +103,13 @@
   "Yazılı sohbete dön": "Back to text chat",
   "Sesli konuş": "Talk by voice",
   "Sesli konuş: asistanla mikrofondan görüş": "Talk by voice: speak with the assistant through your microphone",
-  "İnternette aradı: “{{query}}”": "Searched the web: “{{query}}”"
+  "İnternette aradı: “{{query}}”": "Searched the web: “{{query}}”",
+  "Zorunlu adımlar plandan çıkarılamaz, metni değiştirilemez; düzenlemeyi sunucu yeniden denetler.": "Required steps cannot be removed from the plan or reworded; the server re-checks any edit.",
+  "Kısmen yapıldı": "Partly done",
+  "Yapılamadı": "Could not be done",
+  "Senden bilgi gerekiyor": "Needs your input",
+  "Varsayımlar": "Assumptions",
+  "önerilen: {{value}}": "suggested: {{value}}",
+  "Netleştirme için {{count}} soru sordu": "Asked {{count}} clarifying question(s)",
+  "Netleştirme sorusu sordu": "Asked clarifying questions"
 }

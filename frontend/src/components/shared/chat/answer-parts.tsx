@@ -70,7 +70,7 @@ export function AssistantAnswer({
   return (
     <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
       <SpeakerLabel speaker={speaker} fallback={speaker ? speaker.name : t("Asistan")} />
-      {!detailsElsewhere && plan && plan.length > 0 && <PlanCard items={plan} />}
+      {!detailsElsewhere && plan && plan.items.length > 0 && <PlanCard plan={plan} />}
       {summary && <SummaryCards cards={summary.cards} counted={summary.counted} />}
       <div className="flex flex-col gap-2 text-sm leading-relaxed break-words">
         {parseAnswer(result.answer).map((block, i) => (

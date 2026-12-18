@@ -106,4 +106,25 @@ describe("ActionApproval (ADR-040)", () => {
       setToolLabels(null)
     }
   })
+
+  it("plan onayı kartı (PY K1): plan kartı yeni alanlarla, zorunlu adım uyarısı, onay kararı", async () => {
+    const onDecide = vi.fn()
+    const todos = [
+      { content: "Bülteni oku", status: "pending", id: "s1", skill: "general", required: true },
+      { content: "Rapor yaz", status: "pending", id: "s2", skill: "rapor" },
+    ]
+    const plan = {
+      ...action,
+      connection: "Hisar",
+      tool: "write_todos",
+      arguments: { todos, assumptions: ["Son 30 gün"] },
+    }
+    render(<ActionApproval action={plan} onDecide={onDecide} />)
+    const card = screen.getByRole("region", { name: "Plan" })
+    expect(card).toHaveTextContent("Bülteni okuZorunlu")
+    expect(card).toHaveTextContent("Son 30 gün")
+    expect(screen.getByText(/Zorunlu adımlar plandan çıkarılamaz/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Onayla" }))
+    expect(onDecide).toHaveBeenCalledWith("approve")
+  })
 })
