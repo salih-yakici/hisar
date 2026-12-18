@@ -2,13 +2,14 @@ import type { TooltipContentProps, TooltipValueType } from "recharts"
 
 import { formatCompact, formatDate } from "@/lib/format"
 
-/** Grafik ipucu: tema yüzeyinde, Türkçe tarih ve sayı. */
+/** Grafik ipucu: tema yüzeyinde, Türkçe tarih ve sayı; sayı biçimi verilmezse kısa sayı. */
 export function ChartTooltip({
   active,
   payload,
   label,
   unit,
-}: TooltipContentProps<TooltipValueType, number | string> & { unit?: string }) {
+  format = formatCompact,
+}: TooltipContentProps<TooltipValueType, number | string> & { unit?: string; format?: (n: number) => string }) {
   if (!active || !payload?.length) return null
   return (
     <div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-lg">
@@ -20,7 +21,7 @@ export function ChartTooltip({
           <span className="size-2 rounded-full" style={{ background: p.color }} aria-hidden />
           <span className="text-muted-foreground">{p.name}</span>
           <span className="ml-auto font-medium">
-            {formatCompact(Number(p.value))}
+            {format(Number(p.value))}
             {unit ? ` ${unit}` : ""}
           </span>
         </div>

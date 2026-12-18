@@ -11,6 +11,7 @@ import { API_BASE } from "@/lib/auth-urls"
 import { formatBytes } from "@/lib/format"
 import { translate } from "@/lib/i18n"
 import type { ChatSpeaker } from "@/components/shared/chat/chat-conversation"
+import { AnswerChart } from "@/components/shared/chat/answer-chart"
 import { CellBadge, SummaryCards, replySummary } from "@/components/shared/chat/answer-summary-parts"
 import { Steps, FailedSystems, EmptySystems, PlanCard, latestPlan } from "@/components/shared/chat/steps"
 
@@ -140,6 +141,8 @@ function AnswerBlock({
   inline: (parts: Inline[]) => ReactNode
 }) {
   switch (block.kind) {
+    case "chart":
+      return <AnswerChart spec={block.spec} />
     case "list":
       return (
         <ul className="flex list-disc flex-col gap-1 pl-5">

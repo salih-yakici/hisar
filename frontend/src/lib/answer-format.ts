@@ -1,7 +1,9 @@
 import type { StatusTone } from "@/components/shared/status-badge"
+import { parseChartSpec } from "@/lib/charts/chart-spec"
+import type { ChartSpec } from "@/lib/charts/chart-spec"
 import { isRecord } from "@/lib/lookup"
 /**
- * Asistan cevabını güvenli parçalara ayırır: paragraf, madde listesi, başlık, tablo, kod, **kalın**, [n] atıf.
+ * Asistan cevabını güvenli parçalara ayırır: paragraf, madde listesi, başlık, tablo, kod, grafik, **kalın**, [n] atıf.
  * HTML üretmez; React düğümlerini bileşen kurar (enjeksiyon yok).
  */
 export type Inline =
@@ -15,6 +17,7 @@ export type Block =
   | { kind: "heading"; parts: Inline[] }
   | { kind: "table"; head: Inline[][]; rows: Inline[][][] }
   | { kind: "code"; text: string }
+  | { kind: "chart"; spec: ChartSpec }
 
 export interface SummaryCard {
   label: string
@@ -23,6 +26,8 @@ export interface SummaryCard {
 }
 const SUMMARY_FENCE = "hisar-summary"
 const NEXT_FENCE = "hisar-next"
+const CHART_FENCE = "hisar-chart"
+const UI_FENCES = [SUMMARY_FENCE, NEXT_FENCE, CHART_FENCE]
 const MAX_NEXT = 3
 const NEXT_CHARS = 120
 const TONES: readonly StatusTone[] = ["danger", "warning", "success", "neutral"]
@@ -94,7 +99,8 @@ function textBlocks(chunk: string): Block[] {
   return blocks
 }
 
-/** Arayüz blokları burada yok sayılır: `parseSummary` ve `parseNextSteps` okur. */
+/** Grafik bloğu çizilir (bozuksa kartsız düşer); öteki arayüz blokları burada yok sayılır: `parseSummary` ve
+ * `parseNextSteps` okur. */
 export function parseAnswer(answer: string): Block[] {
   const blocks: Block[] = []
   const text = (part: string) => {
@@ -103,21 +109,26 @@ export function parseAnswer(answer: string): Block[] {
   let last = 0
   for (const m of answer.matchAll(FENCE)) {
     text(answer.slice(last, m.index))
-    if (m[1] !== SUMMARY_FENCE && m[1] !== NEXT_FENCE) blocks.push({ kind: "code", text: m[2].replace(/\n$/, "") })
+    if (m[1] === CHART_FENCE) {
+      const spec = parseChartSpec(m[2])
+      if (spec) blocks.push({ kind: "chart", spec })
+    } else if (!UI_FENCES.includes(m[1])) {
+      blocks.push({ kind: "code", text: m[2].replace(/\n$/, "") })
+    }
     last = m.index + m[0].length
   }
   text(answer.slice(last))
   return blocks
 }
 
-/** Yazılmakta olan cevapta arayüz blokları ham görünmesin (henüz kapanmamış olabilir). */
+/** Yazılmakta olan cevapta arayüz blokları ham görünmesin (henüz kapanmamış olabilir; birden çok grafik olabilir). */
 export function withoutSummary(answer: string): string {
   let text = answer
-  for (const fence of [SUMMARY_FENCE, NEXT_FENCE]) {
-    const start = text.indexOf("```" + fence)
-    if (start < 0) continue
-    const end = text.indexOf("```", start + 3)
-    text = text.slice(0, start) + (end < 0 ? "" : text.slice(end + 3))
+  for (const fence of UI_FENCES) {
+    for (let start = text.indexOf("```" + fence); start >= 0; start = text.indexOf("```" + fence, start)) {
+      const end = text.indexOf("```", start + 3)
+      text = text.slice(0, start) + (end < 0 ? "" : text.slice(end + 3))
+    }
   }
   return text
 }

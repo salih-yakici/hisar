@@ -504,6 +504,9 @@ bilinen alanlar okunur adla, iç içe ek alanlar ayrı satırda, teknik alanlar 
 Cevapta başlık, tablo ve kod bloğu çizilir (Sohbet'te de). **Özet kartları:** cevapta ya da kod çıktısında `hisar-summary` bloğu
 (skill `result-summary`) varsa renkli kart; aynı adlı tablo hücresi rozet olur. Betik çıktısından gelen kartta "betik saydı" yazar. **Sonraki adımlar:** `hisar-next` bloğu yazı kutusunun
 üstünde düğme olur, tıklanınca mesaj gider; onay beklerken ve koşu sürerken çıkmaz.
+**Grafik:** `hisar-chart` bloğu (`ChartSpec` sürüm 1, skill `chart`) cevapta Recharts grafiği olur: başlık ve birim,
+iki ve daha çok seride lejant, üzerine gelince değer, ekran okuyucu için veri tablosu; renkler tema paletinden. Bozuk ya da
+tavanı aşan blok kartsız düşer, akışta yarım blok görünmez. Tavanlar sözleşmeyle aynı (ortak örnek kümesi, SM).
 - **Asistan:** asistan seç; yönetici model, yaratıcılık ve "Aramayı daralt" (bağlı koleksiyonlardan)
   ayarlarını kaydetmeden dener ("Kaydedilmemiş ayar" rozeti, "Kayıtlı ayarlara dön", "Asistanı düzenle").
   Üye kayıtlı ayarları salt okunur görür. Örnek sorular şablondan. Asistan yoksa boş durum → katalog ve Sohbet.
