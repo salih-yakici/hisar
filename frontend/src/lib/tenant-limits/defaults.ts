@@ -24,4 +24,6 @@ export const TENANT_LIMITS_DEFAULT: TenantLimits = {
   guardrail_rules_per_tenant: 30,
   guard_topics_per_profile: 10,
   guard_check_max_chars: 20000,
+  // Plan (PY): sihirbazda iş akışı satır sınırı
+  plan_steps_per_run: 8,
 }

@@ -5,6 +5,7 @@ import { checklistItems, wizardSchema } from "@/features/assistants/schemas"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
 import { DEFAULT_RETRIEVAL_MODE, NEW_ASSISTANT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
+import { NEW_ASSISTANT_PLAN_MODE, storedPlanMode, storedWorkflow } from "@/features/assistants/plan-mode"
 import { samplingNameValues } from "@/lib/api-types.gen"
 import { DEFAULT_VOICE } from "@/lib/voice"
 import { cleanSampling, filledSampling, type SamplingParam } from "@/lib/models/sampling"
@@ -200,6 +201,9 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
     retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
+    // Plan modu ve iş akışı şablondan; anahtarsız şablon saklı tanım gibi okunur (yok = kapalı, eski planning K3)
+    plan_mode: storedPlanMode(d),
+    workflow: storedWorkflow(d),
     voice: voiceValues(d.voice), // memnuniyet şablonu gibi sesli şablonlar (GS 6b)
     outcome: outcomeValues(d.outcome),
     sampling: {}, // şablon gelişmiş ayar taşımaz (MAY)
@@ -219,7 +223,8 @@ export function newAssistantValues(template?: Template): WizardValues {
     mcp_write: false,
     code_exec: false,
     code_network: false,
-    planning: false,
+    plan_mode: NEW_ASSISTANT_PLAN_MODE, // yeni asistanda Gerektiğinde (PY kabul 1)
+    workflow: [],
     subtasks: false,
     user_memory: false,
     assistant_memory: false,
@@ -260,7 +265,8 @@ export function fromAssistant(a: Assistant): WizardValues {
     mcp_write: d.mcp_write ?? false,
     code_exec: d.code_exec ?? false,
     code_network: d.code_network ?? false,
-    planning: d.planning ?? false,
+    plan_mode: storedPlanMode(d),
+    workflow: storedWorkflow(d),
     subtasks: d.subtasks ?? false,
     user_memory: d.user_memory ?? false,
     assistant_memory: d.assistant_memory ?? false,
@@ -302,11 +308,15 @@ export function definitionOf(v: WizardValues, sampling: readonly SamplingParam[]
     mcp_write: v.mcp.length > 0 && v.mcp_write,
     code_exec: v.code_exec,
     code_network: v.code_exec && v.code_network,
-    planning: v.planning,
+    // Plan (PY): kapalı modda iş akışı ve plan onayı gitmez (sunucu 422 `plan_mode_off`; teslim notu 8). `planning`
+    // eski anahtar, modun açık olup olmadığı (adım 6'da şemadan kalkar)
+    planning: v.plan_mode !== "off",
+    plan_mode: v.plan_mode,
+    workflow: v.plan_mode === "off" ? [] : v.workflow.map((w) => ({ text: w.text.trim(), required: w.required })),
     subtasks: v.subtasks,
     user_memory: v.user_memory,
     assistant_memory: v.assistant_memory,
-    plan_approval: v.plan_approval,
+    plan_approval: v.plan_mode !== "off" && v.plan_approval,
     task_memory: v.task_memory,
     browser: v.browser,
     browser_read_only: v.browser_read_only,

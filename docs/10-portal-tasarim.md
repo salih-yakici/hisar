@@ -396,7 +396,7 @@ markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. ad�
 
 Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
 (`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
-(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, çıktı biçimi ve talimat; altında katlı **Çalışma biçimi** (akış, plan, plan onayı, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
+(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, çıktı biçimi ve talimat; altında katlı **Plan** (PY: plan modu Kapalı / Gerektiğinde / Her zaman, yeni asistanda Gerektiğinde; "Planı önce bana sor" Kapalı modda pasif ve tanıma gitmez; iş akışı satırları "zorunlu" işaretiyle, yukarı / aşağı sıralanır, satır ≤ 200 karakter, satır sayısı kurumun `plan_steps_per_run` kısıtı; Kapalı modda satırlar formda kalır ama kaydedilmez), **Çalışma biçimi** (akış, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
 ⑤ Değerlendir ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. Form adımlarında sağda canlı özet.
 ⑤ **Değerlendir** adımı (SAS): üstte kurumun yayın kurallarının durumu (son skor, "Değerlendirme zorunlu", "Asgari
@@ -1093,7 +1093,7 @@ Bir sayının kısıt kaynaklı olup olmadığı anlamsaldır; testle değil inc
 - **OT O4:** Görevler sayfasında kurum satırı — son 7 günde kendisi yaptığı işlem, **Tam otonomiye izin ver**
   (yalnızca owner), **Tam otonomiyi durdur (n görev)** (yönetici). Görev ayrıntısında hedef kademe (3 ya da 4) şartları,
   kademe 4'te "Kademe 4'te kalma şartları"; **Görev belleği** listesi (sil). Onay kartında **Düzenle** (alanlar
-  türüne göre) ve **Not düş**. Asistan sihirbazı › Davranış › Çalışma biçimi'nde **Uzun işte plan yap** (her kanalda; sohbette plan kartı: maddeler, durum, "n/m tamam"), Görev belleği ayrı anahtar değil (ADR-086): Davranış › Çalışma biçimi › **Asistan belleği** açıksa görevden çalışınca o görevin önceki koşularındaki notlar (her görev koşusu temiz başlar, AM2).
+  türüne göre) ve **Not düş**. Asistan sihirbazı › Davranış › **Plan** (plan modu; her kanalda, ses hariç; sohbette plan kartı: maddeler, durum, "n/m tamam"), Görev belleği ayrı anahtar değil (ADR-086): Davranış › Çalışma biçimi › **Asistan belleği** açıksa görevden çalışınca o görevin önceki koşularındaki notlar (her görev koşusu temiz başlar, AM2).
 - **Koşu dökümü (GK):** geçmiş satırında "Adımları göster" (yalnızca görevin sahibi; süren koşuda açık gelir): plan kartı,
   adımlar (alt görevler iç içe), onay kartı, cevap. Koşu sürerken 3 sn'de bir yenilenir, üstte "Çalışıyor: <son adım>".
   Onay bölümünde "Koşuyu aç" (`/tasks/<id>?run=<koşu>`), kenar çubuğunda bekleyen onay sayısı. Görev formunda alan

@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { useCollectionChoices, useMcpConnections, useSkills } from "../../hooks/use-assistants"
 import type { DefinitionDiff, ListChange } from "../../lifecycle"
 import { TOOLS } from "../../tools"
+import { planModeLabel } from "../../plan-mode"
 import { retrievalLabel } from "../../retrieval"
 import { lookup } from "@/lib/lookup"
 import { formatDecimal } from "@/lib/format"
@@ -33,7 +34,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     mcp_write: t("Onaylı yazma"),
     code_exec: t("Kod çalıştırma"),
     code_network: t("İnternete çıkabilir"),
-    planning: t("Uzun işte plan yap"),
+    plan_mode: t("Plan modu"),
     subtasks: t("İşi alt görevlere böl"),
     user_memory: t("Kullanıcı belleği"),
     assistant_memory: t("Asistan belleği"),
@@ -50,6 +51,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     if (field === "model") return modelLabel(v)
     if (field === "output_format") return v === "text" ? t("Düz metin") : t("Biçimli (markdown)")
     if (field === "retrieval_mode") return t(retrievalLabel(v))
+    if (field === "plan_mode") return t(planModeLabel(v))
     if (field === "context_keep_pct" && v === "") return t("Kurum ayarı")
     if (v === "true") return t("Açık")
     if (v === "false") return t("Kapalı")
@@ -63,6 +65,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
       <ListDiff label={t("Bağlı sistemler")} change={diff.mcp} name={mcpName} />
       <ListDiff label={t("API'de otomatik araçlar")} change={diff.auto} name={(x) => x} />
       <ListDiff label={t("Alt asistanlar")} change={diff.delegates} name={(x) => x} />
+      <ListDiff label={t("İş akışı")} change={diff.workflow} name={(x) => x} />
       <ListDiff label={t("Bilgi tabanı")} change={diff.collections} name={collectionName} />
       {diff.settings.map((s) => (
         <p key={s.field}>

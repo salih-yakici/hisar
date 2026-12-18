@@ -39,12 +39,14 @@ export const WIZARD_STEPS = [
       "stream",
       "sampling",
       // Çalışma biçimi katı (SAS): çizildikleri adım; doğrulama ve gönderim hatası buraya döner
-      "planning",
       "subtasks",
       "user_memory",
       "assistant_memory",
-      "plan_approval",
       "task_memory",
+      // Plan bölümü (PY): mod, plan onayı ve iş akışı
+      "plan_mode",
+      "plan_approval",
+      "workflow",
       // Koruma profili ve anlamsal denetim (KS): Davranış adımının sonunda
       "guard_profile",
       "semantic_guard",

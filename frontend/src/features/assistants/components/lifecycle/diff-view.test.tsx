@@ -23,6 +23,7 @@ describe("fark görünümü › arama kipi (RM)", () => {
       mcp: none,
       auto: none,
       delegates: none,
+      workflow: none,
       collections: none,
       settings: [{ field: "retrieval_mode", from: "routed", to: "always" }],
       sampling: [],
@@ -44,6 +45,7 @@ describe("fark görünümü › özetten sonra kalan kısım (BGD)", () => {
       mcp: none,
       auto: none,
       delegates: none,
+      workflow: none,
       collections: none,
       settings: [{ field: "context_keep_pct", from: "", to: "30" }],
       sampling: [],
@@ -65,6 +67,7 @@ describe("fark görünümü › gelişmiş ayarlar (MAY)", () => {
       mcp: none,
       auto: none,
       delegates: none,
+      workflow: none,
       collections: none,
       settings: [],
       sampling: [

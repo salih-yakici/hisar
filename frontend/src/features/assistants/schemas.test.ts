@@ -45,7 +45,8 @@ describe("adım adım form", () => {
       mcp_write: false,
       code_exec: false,
       code_network: false,
-      planning: false,
+      plan_mode: "when_needed",
+      workflow: [],
       subtasks: false,
       user_memory: false,
       assistant_memory: false,
@@ -169,7 +170,16 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
     const { WIZARD_STEPS } = await import("./wizard-steps")
     const behavior = WIZARD_STEPS.find((s) => s.id === "behavior")?.fields
     const capabilities = WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields
-    for (const name of ["planning", "subtasks", "user_memory", "assistant_memory", "plan_approval", "task_memory"]) {
+    const names = [
+      "plan_mode",
+      "workflow",
+      "subtasks",
+      "user_memory",
+      "assistant_memory",
+      "plan_approval",
+      "task_memory",
+    ]
+    for (const name of names) {
       expect(behavior, name).toContain(name)
       expect(capabilities, name).not.toContain(name)
     }
@@ -285,5 +295,40 @@ describe("görüşme sonucu şeması (GS, ADR-100; sunucu kurallarıyla aynı)",
       "fields.5.key",
       "when_field",
     ])
+  })
+})
+
+describe("iş akışı doğrulaması (PY K2)", () => {
+  const row = (text: string, required = false) => ({ text, required })
+
+  it("plan modu kapalıyken satırlar denetlenmez (tanıma gitmez)", async () => {
+    const { workflowIssues } = await import("./schemas")
+    expect(workflowIssues({ plan_mode: "off", workflow: [row(""), row("x".repeat(300))] }, 1)).toEqual([])
+  })
+
+  it("açıkken boş ve uzun satır alanına, kurum sınırını aşan iş akışı köke düşer", async () => {
+    const { workflowIssues } = await import("./schemas")
+    const issues = workflowIssues(
+      { plan_mode: "when_needed", workflow: [row(" "), row("x".repeat(201)), row("ok")] },
+      2
+    )
+    expect(issues.map((i) => i.path.join("."))).toEqual(["workflow.0.text", "workflow.1.text", "workflow"])
+    expect(issues.map((i) => i.message)).toEqual([
+      "Satırı yaz ya da sil.",
+      "En fazla 200 karakter.",
+      "En fazla 2 satır.",
+    ])
+    expect(workflowIssues({ plan_mode: "always", workflow: [row("Bülteni oku", true)] }, 2)).toEqual([])
+  })
+
+  it("sihirbaz şeması kurumun plan_steps_per_run değerini kullanır", async () => {
+    const { wizardSchemaFor } = await import("./schemas")
+    const { TENANT_LIMITS_DEFAULT } = await import("@/lib/tenant-limits/defaults")
+    const { newAssistantValues } = await import("./wizard-values")
+    const values = { ...newAssistantValues(), name: "Plan", system_prompt: "x", workflow: [row("a"), row("b")] }
+    const strict = wizardSchemaFor({ ...TENANT_LIMITS_DEFAULT, plan_steps_per_run: 1 }).safeParse(values)
+    expect(strict.success).toBe(false)
+    expect(strict.error?.issues.map((i) => i.path.join("."))).toEqual(["workflow"])
+    expect(wizardSchemaFor(TENANT_LIMITS_DEFAULT).safeParse(values).success).toBe(true)
   })
 })

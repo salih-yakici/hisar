@@ -1,19 +1,12 @@
-/** Davranış › Çalışma biçimi (SAS): akış, plan, plan onayı, kullanıcı ve asistan belleği, alt görevler; katlı bölümün
- * seçili sayısı `BEHAVIOR_TOGGLES` ve `useToggleCount`. */
+/** Davranış › Çalışma biçimi (SAS): akış, kullanıcı ve asistan belleği, alt görevler; katlı bölümün seçili sayısı
+ * `BEHAVIOR_TOGGLES` ve `useToggleCount`. Plan modu, plan onayı ve iş akışı ayrı bölümde (`plan-settings.tsx`, PY). */
 import { Controller, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { ToggleCard } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
 /** Çalışma biçimi katındaki alanlar: hata eşlemesi (kat açılır) ve seçili sayısı. */
-export const BEHAVIOR_TOGGLES = [
-  "stream",
-  "planning",
-  "plan_approval",
-  "user_memory",
-  "assistant_memory",
-  "subtasks",
-] as const
+export const BEHAVIOR_TOGGLES = ["stream", "user_memory", "assistant_memory", "subtasks"] as const
 
 /** Açık anahtar sayısı; eski tanımlardaki görev belleği asistan belleğini açık gösterir (anahtarla aynı kural). */
 export function useToggleCount(form: Form): number {
@@ -37,34 +30,6 @@ export function BehaviorToggles({ form }: { form: Form }) {
             title={t("Cevabı yazıldıkça göster (akış)")}
             body={t(
               "Açıkken cevap kelime kelime gelir; kapalıysa tamamlanınca tek seferde. API'de stream: true isteyen uygulamalara da uygulanır."
-            )}
-          />
-        )}
-      />
-      <Controller
-        control={form.control}
-        name="planning"
-        render={({ field }) => (
-          <ToggleCard
-            checked={field.value}
-            onChange={field.onChange}
-            title={t("Uzun işte plan yap")}
-            body={t(
-              "Çok adımlı işte önce yapılacaklar listesini yazar ve ilerledikçe işaretler; liste sohbette ve görevde görünür."
-            )}
-          />
-        )}
-      />
-      <Controller
-        control={form.control}
-        name="plan_approval"
-        render={({ field }) => (
-          <ToggleCard
-            checked={field.value}
-            onChange={field.onChange}
-            title={t("Planı önce bana sor")}
-            body={t(
-              "Asistan ilk planı onaya sunar; onaylamadan işe başlamaz. Otonom görevlerde (kademe 3–4) sorulmaz."
             )}
           />
         )}
