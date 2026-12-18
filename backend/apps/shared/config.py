@@ -69,6 +69,14 @@ class PortalSettings(CoreSettings):
     guard_service_url: str = "http://localhost:8500"
     guard_service_token: str | None = None
     guard_timeout_s: float = 15.0
+    # Sunum motoru (SM, ADR-108; docgen-service, iç ağ): şablon işleme ve nesne silme. Çağıran başına servis belirteci
+    # (DOCGEN_TOKEN_PORTAL) + kasada imzalı iş belirteci (`docgen-portal`). Süre, docgen-service'in kendi işleme
+    # sınırından (`presentation_render_timeout_s`) ve sıra beklemesinden uzun. `presentations_enabled`: kurulum
+    # bayrağı (/auth/me `features.presentations`); belirteç yoksa kapalı sayılır
+    docgen_service_url: str = "http://localhost:8600"
+    docgen_service_token: str | None = None
+    docgen_timeout_s: float = 150.0
+    presentations_enabled: bool = False
     # Asistana sor (1.5): agent-service, kiracının portal sohbet anahtarıyla. Ajan birkaç model turu sürer.
     agent_service_url: str = "http://localhost:8300"
     agent_timeout_s: float = 180.0

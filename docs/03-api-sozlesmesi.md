@@ -888,6 +888,35 @@ rules   = {input: {Category: off|flag|block}, output: {…}, entities: {slug: {e
 - Denetim kaydı: `guard.profile_created` / `_updated` / `_deleted`, `guard.floor_updated`; ayrıntıda yalnızca sayılar.
   Kurum anahtarı `guard.protection_disabled` / `guard.protection_enabled`; ayrıntıda yalnızca `by` (oturumdaki kimlik).
 
+### Sunum şablonları (SM, ADR-108)
+
+Kurumun .pptx / .potx sunum şablonları ve logoları. Hepsi `docgen.templates.manage` (varsayılan yönetici rolleri);
+izinsiz üye `forbidden` (403), başka kurumun şablonu `presentation_template_not_found` (404, varlık sızmaz).
+
+```
+GET    /presentation-templates                        → [PresentationTemplate]   (varsayılan önce, sonra ada göre)
+POST   /presentation-templates?name=&is_default=false  çok parçalı tek `file` (.pptx / .potx) → 201 PresentationTemplate
+GET    /presentation-templates/{id}                   → PresentationTemplate
+PATCH  /presentation-templates/{id}  {name? (1–120), is_default?}  → PresentationTemplate (en az bir alan)
+DELETE /presentation-templates/{id}                   → 204 (önce nesneler, sonra satır)
+PUT    /presentation-templates/{id}/logo              çok parçalı tek `file` (PNG / JPEG) → PresentationTemplate
+DELETE /presentation-templates/{id}/logo              → PresentationTemplate
+PresentationTemplate = {id, name, is_default, has_logo, size, created_at, updated_at}
+```
+
+- Yükleme: gövde okunmadan Content-Length kurumun sınırına karşı (`presentation_template_max_bytes` →
+  `template_too_large` 413; logo `presentation_logo_max_bytes` → `logo_invalid` 422). `name` verilmezse dosya adı
+  (uzantısız). `Idempotency-Key`: aynı anahtar, ad, varsayılan ve dosya ikinci şablon açmaz, ilkini döner. Sınır
+  `presentation_templates_per_tenant` → `template_limit_reached` (409).
+- Dosyayı yalnızca docgen-service açar (izin listesi, .potx çevirisi, envanter; docgen-service bölümü); red kodu ve
+  Türkçe nedeni aynen döner (`presentation_template_invalid`, `template_macro`, `template_external_link`,
+  `template_has_slides`, `template_too_large`, `logo_invalid`). Sunum motoru bağlı değil ya da ulaşılamıyorsa
+  `docgen_unavailable` (502), süre aşımı `docgen_timeout` (504). Nesne anahtarı, özet ve envanter dışarı çıkmaz.
+- `is_default: true` önceki varsayılanı düşürür; `false` yalnızca bu şablon varsayılansa kurumu Hisar şablonuna
+  döndürür. Kurumun varsayılanı yoksa sunumlar Hisar şablonuyla çizilir.
+- `/auth/me` › `features.presentations`: kurulumda sunum motoru açık mı (`PRESENTATIONS_ENABLED` ve docgen-service
+  belirteci).
+
 ### Gömme (1.10.7, ADR-020)
 
 Portal (oturum çerezi, owner/admin):

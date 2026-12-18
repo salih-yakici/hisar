@@ -58,6 +58,10 @@ class TemplateRecord:
     created_at: datetime
     updated_at: datetime
 
+    @property
+    def has_logo(self) -> bool:
+        return self.logo_key is not None
+
 
 class TemplateRepository(Protocol):
     async def list(self) -> list[TemplateRecord]:

@@ -54,6 +54,27 @@ class TemplatesService:
         except Exception:
             log.exception("docgen.discard_failed", extra={"tenant_id": str(tenant_id)})
 
+    async def upload_ceilings(self, actor: Principal) -> tuple[int, int]:
+        """(şablon, logo) dosyası üst sınırı: uç gövdeyi okumadan Content-Length'i buna karşı denetler."""
+        actor.require(Perm.DOCGEN_TEMPLATES_MANAGE)
+        async with self._scope(actor.tenant_id) as uow:
+            limits = await uow.effective_limits()
+        return limits[Limit.PRESENTATION_TEMPLATE_MAX_BYTES], limits[Limit.PRESENTATION_LOGO_MAX_BYTES]
+
+    async def update(self, actor: Principal, template_id: UUID, *, name: str | None = None,
+                     is_default: bool | None = None, user_id: UUID | None = None) -> TemplateRecord:
+        """Ad ve / veya varsayılan. `is_default=False` yalnızca bu şablon varsayılansa kurumu Hisar şablonuna
+        döndürür."""
+        if name is not None:
+            await self.rename(actor, template_id, name, user_id)
+        if is_default is not None:
+            current = await self.get(actor, template_id)
+            if is_default and not current.is_default:
+                await self.set_default(actor, template_id, user_id)
+            elif not is_default and current.is_default:
+                await self.set_default(actor, None, user_id)
+        return await self.get(actor, template_id)
+
     async def list(self, actor: Principal) -> list[TemplateRecord]:
         actor.require(Perm.DOCGEN_TEMPLATES_MANAGE)
         async with self._scope(actor.tenant_id) as uow:

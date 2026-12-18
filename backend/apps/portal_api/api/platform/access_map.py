@@ -179,6 +179,14 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /models": (Perm.CATALOG_VIEW,),
     # /playground
     "GET /playground/models": (Perm.CATALOG_VIEW,),
+    # /presentation-templates (SM: kurum sunum şablonları)
+    "GET /presentation-templates": (Perm.DOCGEN_TEMPLATES_MANAGE,),
+    "POST /presentation-templates": (Perm.DOCGEN_TEMPLATES_MANAGE,),
+    "GET /presentation-templates/{template_id}": (Perm.DOCGEN_TEMPLATES_MANAGE,),
+    "PATCH /presentation-templates/{template_id}": (Perm.DOCGEN_TEMPLATES_MANAGE,),
+    "DELETE /presentation-templates/{template_id}": (Perm.DOCGEN_TEMPLATES_MANAGE,),
+    "PUT /presentation-templates/{template_id}/logo": (Perm.DOCGEN_TEMPLATES_MANAGE,),
+    "DELETE /presentation-templates/{template_id}/logo": (Perm.DOCGEN_TEMPLATES_MANAGE,),
     # /settings (YT2: kurum rolleri ve grupları; K4 ayrıntısı — rolün izinleri, kendi erişimi — serviste)
     "GET /settings/groups": (Perm.USERS_VIEW,),
     "POST /settings/groups": (Perm.GROUPS_MANAGE,),
