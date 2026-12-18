@@ -149,8 +149,8 @@ def build_steps(raw: object, *, skills: Collection[str], workflow: Sequence[Work
                 done: Sequence[PlanStep], keep: Mapping[str, PlanStep], max_new: int, next_id: int,
                 trusted_rows: bool, mark_revised: bool = False) -> tuple[tuple[PlanStep, ...], int]:
     """Kalan adımların tek doğrulayıcısı: (adımlar, sıradaki kimlik). `done`: biten adımlar (değişmez). `keep`: henüz
-    başlamamış adımlar kimliğiyle (kimliği ve iş akışı satırı korunur; zorunlu adım kimliğiyle yer almak zorunda ve metni
-    değiştirilemez; korunan adımın satırını yeni adım alamaz).
+    başlamamış adımlar kimliğiyle (kimliği ve iş akışı satırı korunur; zorunlu adım kimliğiyle yer almak zorunda,
+    metni değiştirilemez; korunan adımın satırını yeni adım alamaz).
     `trusted_rows`: planlayıcı ve gözden geçirici `workflow_row` yazabilir; düzenlemede satır yalnızca kimlikten gelir.
     `mark_revised`: gözden geçirici: yeni ya da metni değişen adım işaretlenir. Araç adı, `required`, `status`,
     `outcome` gibi alanlar okunmaz."""
