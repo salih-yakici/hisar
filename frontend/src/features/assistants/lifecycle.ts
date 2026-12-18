@@ -96,7 +96,7 @@ export function diffDefinitions(
   const settings = SETTINGS.flatMap((field): SettingChange[] => {
     // Sonradan eklenen bayrak eski tanımda yok: yok = kapalı (ADR-053); arama kipi yok = varsayılan, `always` (RM K4);
     // kalan kısım yok ya da null = kurum ayarı, "" (BGD K2)
-    // Plan modu anahtarsız ya da eski `planning` ile saklı olabilir: okunuşu tek yerden (PY K3)
+    // Plan modu anahtarsız saklı olabilir (yok = kapalı): okunuşu tek yerden (PY)
     if (field === "plan_mode") {
       const from = storedPlanMode(a)
       const to = storedPlanMode(b)

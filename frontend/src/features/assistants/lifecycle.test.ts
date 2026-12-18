@@ -11,7 +11,7 @@ const base: Definition = {
   mcp_write: false,
   code_exec: false,
   code_network: false,
-  planning: false,
+  planning: false, // üretilen tipte zorunlu; adım 6'da kalkar
   subtasks: false,
   user_memory: false,
   assistant_memory: false,
@@ -135,8 +135,7 @@ describe("diffDefinitions › plan (PY)", () => {
       { definition: { ...base, ...b }, collection_ids: [] }
     )
 
-  it("eski planning: true ile plan_mode: when_needed aynı mod; anahtarsız ile off aynı", () => {
-    expect(diff({ planning: true }, { planning: true, plan_mode: "when_needed" }).empty).toBe(true)
+  it("anahtarsız mod ile off aynı", () => {
     expect(diff({}, { plan_mode: "off" }).empty).toBe(true)
   })
 

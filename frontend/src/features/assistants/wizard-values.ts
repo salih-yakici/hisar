@@ -201,7 +201,7 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
     retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
-    // Plan modu ve iş akışı şablondan; anahtarsız şablon saklı tanım gibi okunur (yok = kapalı, eski planning K3)
+    // Plan modu ve iş akışı şablondan; anahtarsız şablon saklı tanım gibi okunur (yok = kapalı)
     plan_mode: storedPlanMode(d),
     workflow: storedWorkflow(d),
     voice: voiceValues(d.voice), // memnuniyet şablonu gibi sesli şablonlar (GS 6b)
@@ -309,7 +309,7 @@ export function definitionOf(v: WizardValues, sampling: readonly SamplingParam[]
     code_exec: v.code_exec,
     code_network: v.code_exec && v.code_network,
     // Plan (PY): kapalı modda iş akışı ve plan onayı gitmez (sunucu 422 `plan_mode_off`; teslim notu 8). `planning`
-    // eski anahtar, modun açık olup olmadığı (adım 6'da şemadan kalkar)
+    // üretilen tipte zorunlu (varsayılanlı alan) olduğu için hâlâ gider; sunucu `plan_mode`'u esas alır, adım 6'da kalkar
     planning: v.plan_mode !== "off",
     plan_mode: v.plan_mode,
     workflow: v.plan_mode === "off" ? [] : v.workflow.map((w) => ({ text: w.text.trim(), required: w.required })),

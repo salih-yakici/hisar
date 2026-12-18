@@ -135,6 +135,6 @@ describe("sihirbaz › Plan (PY)", () => {
     expect(values()?.workflow).toEqual(rows)
     const v = values()
     const d = v && definitionOf(v, null)
-    expect(d).toMatchObject({ plan_mode: "off", planning: false, plan_approval: false, workflow: [] })
+    expect(d).toMatchObject({ plan_mode: "off", plan_approval: false, workflow: [] })
   })
 })

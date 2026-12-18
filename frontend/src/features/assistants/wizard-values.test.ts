@@ -235,11 +235,10 @@ describe("sihirbaz değerleri › plan modu ve iş akışı (PY)", () => {
     expect(newAssistantValues()).toMatchObject({ plan_mode: "when_needed", workflow: [], plan_approval: false })
   })
 
-  it("saklı tanım: anahtar yok = Kapalı, eski planning: true = Gerektiğinde (K3), plan_mode varsa o", () => {
+  it("saklı tanım: anahtar yok = Kapalı, plan_mode varsa o (eski planning'i sunucu plan_mode'a çevirir)", () => {
     expect(assistant({}).plan_mode).toBe("off")
-    expect(assistant({ planning: true }).plan_mode).toBe("when_needed")
-    expect(assistant({ planning: true, plan_mode: "always" }).plan_mode).toBe("always")
-    expect(fromTemplate(template({ planning: true })).plan_mode).toBe("when_needed")
+    expect(assistant({ plan_mode: "always" }).plan_mode).toBe("always")
+    expect(fromTemplate(template({ plan_mode: "when_needed" })).plan_mode).toBe("when_needed")
     expect(fromTemplate(template({})).plan_mode).toBe("off")
   })
 
@@ -251,7 +250,7 @@ describe("sihirbaz değerleri › plan modu ve iş akışı (PY)", () => {
     })
     expect(v.workflow).toEqual([{ text: "Bülteni oku", required: true }])
     const d = definitionOf({ ...v, workflow: [...v.workflow, { text: "  Rapor yaz ", required: false }] }, null)
-    expect(d).toMatchObject({ plan_mode: "always", planning: true, plan_approval: true })
+    expect(d).toMatchObject({ plan_mode: "always", plan_approval: true })
     expect(d.workflow).toEqual([
       { text: "Bülteni oku", required: true },
       { text: "Rapor yaz", required: false },
@@ -263,7 +262,6 @@ describe("sihirbaz değerleri › plan modu ve iş akışı (PY)", () => {
     expect(v.plan_mode).toBe("off")
     expect(definitionOf(v, null)).toMatchObject({
       plan_mode: "off",
-      planning: false,
       plan_approval: false,
       workflow: [],
     })

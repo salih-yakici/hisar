@@ -7,7 +7,8 @@ import type { Definition, PlanMode } from "./types"
 /**
  * Plan modu ve iş akışı (PY, docs/07 › Planla-yürüt): sihirbazdaki seçenekler, varsayılanlar ve fark görünümündeki ad.
  * Değerler backend `PlanMode` ile aynı. `DEFAULT_PLAN_MODE` anahtarsız saklı tanımın modudur (anahtar yok = `off`;
- * eski `planning: true` = `when_needed`, K3); yeni asistanın modu sihirbazda `NEW_ASSISTANT_PLAN_MODE` (K12).
+ * sunucu saklı eski `planning: true`'yu `plan_mode: when_needed` olarak döndürür, K3); yeni asistanın modu sihirbazda
+ * `NEW_ASSISTANT_PLAN_MODE` (K12).
  */
 export const DEFAULT_PLAN_MODE: PlanMode = "off"
 /** Boş sihirbazla kurulan yeni asistanın modu (kabul 1); saklı tanımın anlamını değiştirmez. */
@@ -44,9 +45,8 @@ export const PLAN_MODES = Object.freeze(
 /** Modun okunur adı (fark görünümü; çeviri anahtarı); bilinmeyen değer olduğu gibi. */
 export const planModeLabel = (mode: string) => PLAN_MODES.find((m) => m.value === mode)?.label ?? mode
 
-/** Saklı tanımın modu: `plan_mode` varsa o; yoksa eski `planning: true` → `when_needed`, değilse kapalı (K3). */
-export const storedPlanMode = (d: Pick<Definition, "plan_mode" | "planning">): PlanMode =>
-  d.plan_mode ?? (d.planning ? "when_needed" : DEFAULT_PLAN_MODE)
+/** Saklı tanımın modu: `plan_mode` varsa o, yoksa kapalı (eski `planning: true`'yu sunucu `when_needed` döndürür). */
+export const storedPlanMode = (d: Pick<Definition, "plan_mode">): PlanMode => d.plan_mode ?? DEFAULT_PLAN_MODE
 
 export type WorkflowRow = { text: string; required: boolean }
 
