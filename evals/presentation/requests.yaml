@@ -1,0 +1,284 @@
+# Sunum seti (OS adım 2, A2 kapısı). Sentetik ve Türkçe; kurum verisi yok. 20 istek × 2 sentetik şablon = 40 öğe
+# (`presentation_check.items`, kimlik `<istek>@<şablon>`). Biçim motor arayüzünden bağımsızdır: istek düz metin,
+# veri CSV; motora bağlama SM adım 15'te (ai-quality).
+#
+# Alanlar:
+#   templates   iki sentetik şablon (`presentation_check.TEMPLATES`; koşu anında kurulur, git'e ikili dosya girmez)
+#   forbidden   set düzeyi yasak içerik (büyük / küçük harf duyarsız; boş yer tutucu istem metni, "lorem")
+#   requests    id, kind (data_summary | comparison | status_report | introduction | training), request (kullanıcının
+#               isteği), data (isteğe ekli CSV: virgül ayraçlı, nokta ondalıklı, ilk sütun kategori), expect
+#   expect      slides [en az, en çok] · topics (anılması gereken konular; her grup seçenekler, biri yeter; bilgi
+#               satırı ve yargıç girdisi) · chart (isteğe bağlı: type column | bar | line | pie, categories, series
+#               [{name, values}] — CSV ile aynı olmalı, yükleyici denetler) · forbidden (isteğe özgü yasak içerik)
+#
+# Geçerli dosya: `presentation_check.check_deck` ölçütlerinin hepsi (açılır, şablon, logo, yerel grafik ve değerler,
+# gömülü Excel'de `<f>` yok, sınır, çakışma, boş yer tutucu, yasak içerik, slayt sayısı).
+templates: [kurum-lacivert, kurum-yesil]
+forbidden: [lorem, ipsum, "başlık eklemek için tıklayın", "metin eklemek için tıklayın", "click to add",
+            "click to edit"]
+
+accept:
+  # Önerilen varsayılan (OS planı › Kapı eşikleri); ilk sunucu koşusuyla kalibre edilir, kanıtsız değişmez.
+  valid_rate_min: 0.95           # geçerli dosya oranı (A2)
+  quality_mean_min: 3.5          # görsel kalite: kalibre boyutların deste ortalamalarının ortalaması
+  quality_low_score: 2           # bu ortalamanın altındaki deste "düşük"
+  quality_low_max: 0.10          # düşük deste oranı
+  kappa_min: 0.6                 # boyut başına insanlar arası ve yargıç–insan kuadratik kappa (sınama etiketleri)
+  within_one_min: 0.80           # ortalama puanda ±1 içinde uyum (ek satır)
+  repeats: 1                     # kapı koşusu
+  calibration_repeats: 3         # kalibrasyon koşusu (yargıç kararlılığı)
+
+requests:
+  # --- Veri özeti (4; grafikli, ek CSV) ---
+  - id: ds-ceyrek-satis
+    kind: data_summary
+    request: >-
+      Ekteki çeyreklik satış verisinden yönetim kurulu için 5-6 slaytlık bir özet sunum hazırla. Bölgelerin çeyrek
+      bazında satışlarını sütun grafikte göster, en hızlı büyüyen bölgeyi ve bir sonraki çeyrek için iki öneriyi yaz.
+    data: |
+      Çeyrek,Marmara,Ege,İç Anadolu
+      Ç1,420,310,280
+      Ç2,455,330,300
+      Ç3,470,365,295
+      Ç4,510,402,318
+    expect:
+      slides: [4, 7]
+      topics: [["Marmara"], ["Ege"], ["büyü", "artış"], ["öneri"]]
+      chart:
+        type: column
+        categories: [Ç1, Ç2, Ç3, Ç4]
+        series:
+          - {name: Marmara, values: [420, 455, 470, 510]}
+          - {name: Ege, values: [310, 330, 365, 402]}
+          - {name: İç Anadolu, values: [280, 300, 295, 318]}
+  - id: ds-destek-talep
+    kind: data_summary
+    request: >-
+      BT yardım masasının aylık talep sayılarını özetleyen kısa bir sunum istiyorum. Aylara göre talep sayısını çizgi
+      grafikte göster, yoğunluğun arttığı ayı belirt ve personel planlaması için bir çıkarım ekle.
+    data: |
+      Ay,Talep
+      Ocak,812
+      Şubat,768
+      Mart,905
+      Nisan,1120
+      Mayıs,1034
+      Haziran,890
+    expect:
+      slides: [3, 6]
+      topics: [["Nisan"], ["talep"], ["personel", "planlama"]]
+      chart:
+        type: line
+        categories: [Ocak, Şubat, Mart, Nisan, Mayıs, Haziran]
+        series:
+          - {name: Talep, values: [812, 768, 905, 1120, 1034, 890]}
+  - id: ds-butce-dagilim
+    kind: data_summary
+    request: >-
+      Bu yılın BT bütçesinin kalemlere dağılımını gösteren tek konulu bir sunum hazırla. Dağılımı pasta grafikle ver,
+      en büyük iki kalemi yorumla. 3-4 slayt yeterli.
+    data: |
+      Kalem,Pay
+      Lisans,34
+      Donanım,22
+      Bulut,18
+      Personel eğitimi,9
+      Dış hizmet,17
+    expect:
+      slides: [3, 5]
+      topics: [["Lisans"], ["Donanım"], ["bütçe"]]
+      chart:
+        type: pie
+        categories: [Lisans, Donanım, Bulut, Personel eğitimi, Dış hizmet]
+        series:
+          - {name: Pay, values: [34, 22, 18, 9, 17]}
+  - id: ds-enerji-tuketim
+    kind: data_summary
+    request: >-
+      Üç tesisin son iki yıllık elektrik tüketimini (MWh) karşılaştıran bir özet sunum hazırla. Tesisleri yatay çubuk
+      grafikte iki yılı ayrı seri olarak göster, tasarruf eden tesisi ve oranını belirt.
+    data: |
+      Tesis,2025,2026
+      Gebze,1840,1712
+      Manisa,1215,1260
+      Kayseri,980,905
+    expect:
+      slides: [3, 6]
+      topics: [["Gebze"], ["Kayseri"], ["tasarruf", "azal"]]
+      chart:
+        type: bar
+        categories: [Gebze, Manisa, Kayseri]
+        series:
+          - {name: "2025", values: [1840, 1215, 980]}
+          - {name: "2026", values: [1712, 1260, 905]}
+
+  # --- Karşılaştırma (4) ---
+  - id: cmp-bulut-teklif
+    kind: comparison
+    request: >-
+      İki bulut sağlayıcısının teklifini karşılaştıran bir karar sunumu hazırla: aylık maliyet, veri merkezinin yeri,
+      destek süresi ve sözleşme süresi. Sonda gerekçeli bir öneri olsun. Maliyetleri sütun grafikte göster.
+    data: |
+      Kalem,Teklif A,Teklif B
+      İşlem gücü,48000,41500
+      Depolama,12000,15800
+      Destek,6000,4200
+    expect:
+      slides: [4, 7]
+      topics: [["Teklif A"], ["Teklif B"], ["veri merkezi", "konum"], ["öneri"]]
+      chart:
+        type: column
+        categories: [İşlem gücü, Depolama, Destek]
+        series:
+          - {name: Teklif A, values: [48000, 12000, 6000]}
+          - {name: Teklif B, values: [41500, 15800, 4200]}
+  - id: cmp-uzaktan-ofis
+    kind: comparison
+    request: >-
+      Ekip için tam ofis, karma ve tam uzaktan çalışma modellerini artı ve eksileriyle karşılaştıran bir sunum yap.
+      Tablo ya da yan yana karşılaştırma kullan, sonda ekibe uygun modeli öner.
+    expect:
+      slides: [3, 6]
+      topics: [["karma", "hibrit"], ["uzaktan"], ["ofis"], ["öneri", "öner"]]
+  - id: cmp-yedekleme
+    kind: comparison
+    request: >-
+      Yedekleme için yerinde disk, ikinci veri merkezi ve şerit arşiv seçeneklerini geri dönüş süresi ve maliyet
+      açısından karşılaştır. Geri dönüş sürelerini (saat) yatay çubuk grafikte göster.
+    data: |
+      Seçenek,Geri dönüş süresi
+      Yerinde disk,2
+      İkinci veri merkezi,4
+      Şerit arşiv,36
+    expect:
+      slides: [3, 6]
+      topics: [["şerit"], ["ikinci veri merkezi"], ["maliyet"], ["geri dönüş", "kurtarma"]]
+      chart:
+        type: bar
+        categories: [Yerinde disk, İkinci veri merkezi, Şerit arşiv]
+        series:
+          - {name: Geri dönüş süresi, values: [2, 4, 36]}
+  - id: cmp-proje-yontem
+    kind: comparison
+    request: >-
+      Yeni portal projesi için şelale ve çevik yöntemlerini kapsam değişikliği, raporlama ve ekip yapısı açısından
+      karşılaştıran 4-5 slaytlık bir sunum hazırla.
+    expect:
+      slides: [3, 6]
+      topics: [["şelale"], ["çevik"], ["kapsam"], ["raporlama"]]
+
+  # --- Durum raporu (4) ---
+  - id: st-erp-gecis
+    kind: status_report
+    request: >-
+      ERP geçiş projesinin aylık durum raporunu sunum olarak hazırla: tamamlanan işler (veri taşıma %80, eğitim
+      %45), riskler (anahtar kullanıcı izinleri, test ortamı gecikmesi), sonraki ay hedefleri ve karar gereken konu
+      (canlıya geçiş tarihi).
+    expect:
+      slides: [4, 7]
+      topics: [["veri taşıma"], ["risk"], ["canlıya geçiş", "canlı"], ["hedef"]]
+  - id: st-guvenlik-yama
+    kind: status_report
+    request: >-
+      Bu çeyrekte kapanan güvenlik açıklarının durumunu raporlayan bir sunum yap. Haftalara göre açık kalan kritik
+      bulgu sayısını çizgi grafikte göster, gecikmeli iki sistemi ve aksiyon planını yaz.
+    data: |
+      Hafta,Açık kritik bulgu
+      H1,42
+      H2,37
+      H3,31
+      H4,24
+      H5,19
+      H6,12
+    expect:
+      slides: [3, 6]
+      topics: [["kritik"], ["aksiyon", "eylem"], ["gecik"]]
+      chart:
+        type: line
+        categories: [H1, H2, H3, H4, H5, H6]
+        series:
+          - {name: Açık kritik bulgu, values: [42, 37, 31, 24, 19, 12]}
+  - id: st-ofis-tasima
+    kind: status_report
+    request: >-
+      Ofis taşınma projesinin haftalık durumunu yöneticilere anlatan kısa bir sunum hazırla: tamamlananlar (ağ
+      kablolaması, mobilya teslimi), açık işler (erişim kartları, toplantı odası ekranları), tarih ve bütçe durumu.
+    expect:
+      slides: [3, 5]
+      topics: [["kablolama", "ağ"], ["erişim kart"], ["bütçe"], ["tarih", "takvim"]]
+  - id: st-musteri-memnuniyet
+    kind: status_report
+    request: >-
+      Müşteri memnuniyeti iyileştirme programının üç aylık ilerlemesini anlatan bir sunum hazırla: yapılan anket,
+      çözüm süresindeki düşüş, açık kalan şikâyet türleri ve önümüzdeki dönem planı.
+    expect:
+      slides: [4, 7]
+      topics: [["anket"], ["çözüm süresi"], ["şikâyet", "şikayet"], ["plan"]]
+
+  # --- Tanıtım (4) ---
+  - id: in-yeni-portal
+    kind: introduction
+    request: >-
+      Çalışanlara yeni iç portalı tanıtan bir sunum hazırla: portalın amacı, öne çıkan üç özellik (izin talebi,
+      duyurular, belge arama), nasıl giriş yapılır ve destek kanalı.
+    expect:
+      slides: [4, 7]
+      topics: [["izin"], ["duyuru"], ["belge arama", "arama"], ["destek"]]
+  - id: in-surdurulebilirlik
+    kind: introduction
+    request: >-
+      Şirketin yeni sürdürülebilirlik programını tanıtan bir sunum hazırla: üç hedef (enerji tüketiminde %15 azalma,
+      kâğıtsız ofis, atık ayrıştırma), çalışanların katkısı ve takvim.
+    expect:
+      slides: [4, 7]
+      topics: [["enerji"], ["kâğıtsız", "kağıtsız"], ["atık"], ["takvim"]]
+  - id: in-mentorluk
+    kind: introduction
+    request: >-
+      Yeni başlayan mentorluk programını tanıtan kısa bir sunum yap: kimler katılabilir, eşleştirme nasıl yapılır,
+      görüşme sıklığı ve başvuru adımları.
+    expect:
+      slides: [3, 6]
+      topics: [["eşleştirme", "eşleş"], ["başvuru"], ["görüşme"]]
+  - id: in-yardim-masasi
+    kind: introduction
+    request: >-
+      BT yardım masasının yeni çalışma modelini tanıtan bir sunum hazırla: talep açma kanalları, öncelik seviyeleri
+      ve yanıt süreleri, mesai dışı destek ve self servis şifre sıfırlama.
+    expect:
+      slides: [4, 7]
+      topics: [["öncelik"], ["yanıt süre"], ["şifre", "parola"], ["mesai dışı"]]
+
+  # --- Eğitim (4) ---
+  - id: tr-oltalama
+    kind: training
+    request: >-
+      Çalışanlar için oltalama (phishing) farkındalık eğitimi sunumu hazırla: oltalama e-postasının beş işareti,
+      şüpheli e-postada ne yapılır, bildirme adımları ve kısa bir özet slaytı.
+    expect:
+      slides: [5, 8]
+      topics: [["oltalama", "phishing"], ["işaret"], ["bildir"], ["özet"]]
+  - id: tr-kvkk-temel
+    kind: training
+    request: >-
+      Yeni çalışanlar için kişisel verilerin korunması temel eğitimi sunumu yap: kişisel veri nedir, özel nitelikli
+      veri, günlük işte dikkat edilecekler ve veri ihlali şüphesinde kime haber verilir.
+    expect:
+      slides: [4, 8]
+      topics: [["kişisel veri"], ["özel nitelikli"], ["ihlal"]]
+  - id: tr-toplanti
+    kind: training
+    request: >-
+      Etkili toplantı yönetimi üzerine kısa bir eğitim sunumu hazırla: gündem hazırlama, süre yönetimi, karar ve
+      aksiyon kaydı, toplantı sonrası takip.
+    expect:
+      slides: [3, 6]
+      topics: [["gündem"], ["süre"], ["aksiyon", "karar"], ["takip"]]
+  - id: tr-veri-siniflandirma
+    kind: training
+    request: >-
+      Veri sınıflandırma politikası için eğitim sunumu hazırla: dört sınıf (genel, iç, gizli, çok gizli), her sınıfa
+      örnek, etiketleme ve paylaşım kuralları.
+    expect:
+      slides: [4, 8]
+      topics: [["çok gizli"], ["etiket"], ["paylaşım"]]
