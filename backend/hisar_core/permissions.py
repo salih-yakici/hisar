@@ -93,6 +93,8 @@ class Perm(StrEnum):
     MARKETPLACE_MANAGE = "marketplace.manage"
     SANDBOX_DOMAINS_VIEW = "sandbox.domains.view"
     SANDBOX_DOMAINS_MANAGE = "sandbox.domains.manage"
+    # docgen (SM, ADR-108)
+    DOCGEN_TEMPLATES_MANAGE = "docgen.templates.manage"
 
 
 ALL = frozenset(p.value for p in Perm)
@@ -169,6 +171,7 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.MARKETPLACE_MANAGE: PermInfo("Pazaryerinden ajan kur, kaldır, yapılandır", _A),
     Perm.SANDBOX_DOMAINS_VIEW: PermInfo("Sandbox internet izinlerini gör", _A),
     Perm.SANDBOX_DOMAINS_MANAGE: PermInfo("Sandbox internet izinlerini yönet", _A),
+    Perm.DOCGEN_TEMPLATES_MANAGE: PermInfo("Kurum sunum şablonlarını ve logolarını yönet", _A),
 }
 SYSTEM_ROLES = ("owner", "admin", "member")
 # Yönetme / geniş izin → kapsadığı izinler (bir adım; zincir `expand`'de kapanır)

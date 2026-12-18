@@ -412,8 +412,9 @@ CREATE TABLE presentation_templates (  -- RLS + FORCE (USING ve WITH CHECK); his
   satır). Dosyanın kendisi nesne deposunda (`docgen/<kurum>/`), yalnızca `docgen-service` okur ve yazar.
 - **Yazma sırası (SM teslim notu 6):** kimlik önce ayrılır → docgen-service dosyayı doğrulayıp
   `docgen/<kurum>/<kimlik>` adresine koyar → satır yazılır. Satır yazılamazsa (sınır, çakışma, veritabanı hatası)
-  nesne aynı istekte silinir; silme idempotenttir. Logo değişiminde yeni logo yeni kimlikle konur, satır güncellenir,
-  sonra eski logo silinir; satır güncellenemezse yeni logo silinir.
+  nesne aynı istekte silinir; silme idempotenttir. Logo değişiminde şablonun logo kimliği varsa aynı anahtarın
+  üzerine yazılır (eski nesne yetim kalmaz), yoksa yeni kimlikle konur ve satır güncellenemezse silinir. Logo
+  kaldırmada önce nesne, sonra satır (`modules/docgen/services/templates.py`).
 - **Modül rolü:** `hisar_m_docgen` (`scripts/db_roles`, tablo sahipliği ANAYASA §2'den).
 
 ## Gömme ayarları (1.10.7, ADR-020)

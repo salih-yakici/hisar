@@ -51,6 +51,13 @@ class Limit(StrEnum):
     GUARD_TOPICS_PER_PROFILE = "guard_topics_per_profile"         # KS: profil (ve taban) başına yasak konu
     GUARD_CHECK_MAX_CHARS = "guard_check_max_chars"               # KS: denetlenen metnin üst sınırı (Dene, dış API)
     GUARD_CHECKS_PER_MINUTE = "guard_checks_per_minute"           # KS: dış koruma API'sinde kurumun dakikalık denetimi
+    # SM (ADR-108): kurum sunum şablonu ve çizim (docgen)
+    PRESENTATION_TEMPLATE_MAX_BYTES = "presentation_template_max_bytes"                    # yüklenen şablon dosyası
+    PRESENTATION_TEMPLATE_UNPACKED_MAX_BYTES = "presentation_template_unpacked_max_bytes"  # açılmış paket (bomba)
+    PRESENTATION_TEMPLATES_PER_TENANT = "presentation_templates_per_tenant"                # kurumun şablonları
+    PRESENTATION_LOGO_MAX_BYTES = "presentation_logo_max_bytes"                            # şablon logosu
+    PRESENTATION_SLIDES_MAX = "presentation_slides_max"                                    # sunum başına slayt
+    PRESENTATION_RENDER_TIMEOUT_S = "presentation_render_timeout_s"                        # tek çizimin üst süresi
     MCP_CONNECTIONS_PER_TENANT = "mcp_connections_per_tenant"
     SKILLS_PER_TENANT = "skills_per_tenant"               # ADR-045: kurumun kendi skill'leri
     SKILL_BODY_MAX_CHARS = "skill_body_max_chars"         # görev skill'i gövdesi (biçim: 1500 sabit üst)

@@ -71,7 +71,8 @@ class TemplateRoles:
 
 
 class TemplateInventoryError(Exception):
-    """Şablon katalog rollerini karşılamıyor; `missing` Türkçe rol adları (şablon yükleme reddi, `template_invalid`)."""
+    """Şablon katalog rollerini karşılamıyor; `missing` Türkçe rol adları (şablon yükleme reddi,
+    `presentation_template_invalid`)."""
 
     def __init__(self, missing: Sequence[str]) -> None:
         super().__init__("Şablonda şu yerleşimler yok: " + ", ".join(missing)

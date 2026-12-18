@@ -1512,6 +1512,14 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `guard_topic_limit_reached` | 409 | Profilin (ya da tabanın) yasak konu sınırı (`guard_topics_per_profile`) dolu |
 | `guard_profile_in_use` | 409 | Koruma profilini bir asistanın taslak ya da yayındaki tanımı kullanıyor (`details`: `assistants` sayısı) |
 | `guard_text_too_long` | 422 | Denetlenecek metin sınırı (`guard_check_max_chars`) aşıldı |
+| `presentation_template_not_found` | 404 | Sunum şablonu yok ya da başka kurumun (SM; studio katalog şablonunun `template_not_found`'undan ayrı) |
+| `presentation_template_invalid` | 422 | Sunum şablonu açılamıyor ya da kullanılamıyor: bozuk / parolalı dosya, desteklenmeyen içerik, eksik yerleşim (SM; `details`: `[{"field": "reason", "issue": "<Türkçe neden>"}]`, eksik yerleşim adları nedende) |
+| `template_macro` | 422 | Sunum şablonunda makro var (.pptm / .potm türü ya da `vbaProject`; SM) |
+| `template_external_link` | 422 | Sunum şablonunda dış bağlantı, OLE / gömülü nesne ya da ActiveX var (SM) |
+| `template_has_slides` | 422 | Sunum şablonu (.pptx) slayt içeriyor; yalnızca yerleşimleri olan şablon kabul edilir (SM) |
+| `template_too_large` | 413 | Sunum şablonu dosyası (`presentation_template_max_bytes`) ya da açılmış paketi (`presentation_template_unpacked_max_bytes`) sınırı aşıyor (SM) |
+| `template_limit_reached` | 409 | Kurumun sunum şablonu sınırı (`presentation_templates_per_tenant`) dolu (SM) |
+| `logo_invalid` | 422 | Logo PNG ya da JPEG değil, bozuk ya da sınırı (`presentation_logo_max_bytes`) aşıyor (SM) |
 | `guard_semantic_required` | 409 | Asistanda anlamsal denetim kapatılmak isteniyor ama kurum tabanı anlamsal kategori zorluyor (`details`: kategoriler) |
 | `guard_service_unavailable` | 503 | Portal Dene: Koruma Servisi'ne ulaşılamadı (`POST /guardrails/check`) |
 | `guard_model_not_available` | 422 | Ops: koruma modeli olarak açık bir müşteri sohbet modeli seçilmedi (`PUT /ops/guard/model`) |

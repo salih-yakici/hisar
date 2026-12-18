@@ -216,6 +216,12 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `task_result_email` | tenant | 0 | bayrak: 1 → görevde "Sonucu e-postayla gönder" seçilebilir; cevap kurumun koruma kurallarıyla maskeli gider (`task_result_email_disabled`) | **TB3 — uygulanıyor** |
 | `web_search_allowed` | tenant | 0 | bayrak: 1 → kurumda web araması açık (asistanda "İnternette ara" ayrıca; kurulumda `WEB_SEARCH_ENABLED`). Kurumun kararıdır (ADR-107): kurum sahibi (`harness.tasks.limits`) kendi ayarından açar / kapatır, `limit.changed` denetimde; operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden` (403) | **WA — adım 1 (anahtar)** |
 | `web_searches_per_month` | tenant | 300 | kurumun bu takvim ayındaki (kurumun saat dilimi) web araması; dolunca araç modele "Bu ayın web araması sınırı doldu" der, koşu sürer. Önerilen varsayılan; operatör değiştirir (konsol › Hız, iki kat kuralı), kurum görür. Aralık 0–100 000, 0 = sınırsız | **WA — adım 1 (anahtar)** |
+| `presentation_templates_per_tenant` | tenant | 10 | kurumun sunum şablonları; yükleme dosya docgen-service'e gitmeden reddedilir (`template_limit_reached`). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
+| `presentation_template_max_bytes` | tenant | 20 971 520 | yüklenen .pptx / .potx (20 MB); aşan dosya docgen-service'e gitmez (`template_too_large`, 413). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
+| `presentation_logo_max_bytes` | tenant | 2 097 152 | şablon logosu (PNG / JPEG, 2 MB; `logo_invalid`). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
+| `presentation_template_unpacked_max_bytes` | tenant | 104 857 600 | şablon paketinin akışla sayılan açılmış boyutu (100 MB, sıkıştırma bombası; `template_too_large`). Önerilen varsayılan | **SM — adım 6 (docgen-service)** |
+| `presentation_slides_max` | tenant | 40 | bir sunumda en çok slayt; aşan yapı modele araç hatası. Önerilen varsayılan | **SM — adım 6 (docgen-service)** |
+| `presentation_render_timeout_s` | tenant | 60 | tek sunum çiziminin üst süresi (sn). Önerilen varsayılan | **SM — adım 6 (docgen-service)** |
 | `eval_runs_per_day` | tenant | 10 | portal-api `POST /assistants/{id}/eval/runs`, son 24 saat (`eval_run_limit_reached`); token kiracının bütçesinden | **ADR-024 — uygulanıyor** |
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |
