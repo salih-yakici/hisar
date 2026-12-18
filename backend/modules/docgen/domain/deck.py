@@ -25,3 +25,15 @@ def check_deck(deck: Deck, slides_max: int) -> tuple[SlidePlan, ...]:
         check_optional(f"slides[{i}].notes", slide.notes, NOTES_MAX)
         plans.append(expand(f"slides[{i}]", slide))
     return tuple(plans)
+
+
+FILENAME_MAX = 80
+_KEEP = frozenset(" -_")
+
+
+def deck_filename(title: str) -> str:
+    """Sunum başlığından güvenli dosya adı: harf, rakam, boşluk, tire ve alt çizgi; boşluklar sadeleşir, en çok
+    `FILENAME_MAX` karakter; boş kalırsa `sunum`. Uzantı `.pptx`."""
+    kept = "".join(c if c.isalnum() or c in _KEEP else " " for c in title)
+    name = " ".join(kept.split())[:FILENAME_MAX].strip()
+    return f"{name or 'sunum'}.pptx"
