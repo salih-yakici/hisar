@@ -152,9 +152,10 @@ katmanı sayılır. Değerlendirme sırası:
 
 1. **Kurum:** `user_api_key_team_id` → kurum (platform `tenant_of_team`, 60 sn önbellek; bulunamayan takım da
    önbellekte). Takım kimliği LiteLLM'in doğruladığı anahtardan gelir: istemcinin gövdeye yazdığı
-   `metadata` / `litellm_metadata.user_api_key_*` alanlarını LiteLLM siler (1.103.4, `/v1/chat/completions` ve
-   `/v1/completions` için canlı doğrulandı). Takımsız ya da tanınmayan takım (sistem anahtarı): geçer, sayılmaz,
-   metinsiz `guard.no_tenant` (anahtar özetinin ilk 12 karakteri) ve `hisar_guard_checks_total{outcome="no_tenant"}`.
+   `metadata` / `litellm_metadata.user_api_key_*` alanlarını LiteLLM siler (1.103.11, 2026-12-17: sözlük ve JSON
+   dizgesi biçiminde, iki kurum iki yönde canlı doğrulandı). Takımsız ya da tanınmayan takım (sistem anahtarı):
+   geçer, sayılmaz, metinsiz `guard.no_tenant` (anahtar özetinin ilk 12 karakteri) ve
+   `hisar_guard_checks_total{outcome="no_tenant"}`.
 2. **Profil:** yalnızca imzalı koruma belirtecinden (`hisar-guard-token`, geçişte eski ad `x-hisar-guard-token` da;
    LiteLLM `extra_headers` ile iletir, koruma servisi önce yeni adı okur; RS256,
    `aud = guard-service`, imzalayan `guard-agent` / `guard-runs`, `tid` = takımın kurumu). İddiasız belirteç kurum
