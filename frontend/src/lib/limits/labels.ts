@@ -1,12 +1,14 @@
 /**
  * Kurum kısıtlarının okunur adı, birimi ve tek biçimleyicisi (docs/11). Operatör konsolu bütün kısıtları, kurum
  * ayarları yalnızca `CUSTOMER_LIMITS`'i gösterir (platform iç ayarları — GPU, giriş sınırı — müşteriye gösterilmez).
- * 0 değeri "sınırsız" (sayı ve token kısıtları), bayt `formatBytes`, açma / kapama bayrağı (`flag`) "açık" / "kapalı".
+ * 0 değeri "sınırsız" (sayı ve token kısıtları), bayt `formatBytes`, açma / kapama bayrağı (`flag`) "açık" / "kapalı";
+ * 0'ı "kapalı" olan sayı (`count_off`, ör. plana geçiş eşiği) "kapalı".
  */
 import { formatBytes, formatNumber } from "@/lib/format"
 import { k, translate } from "@/lib/i18n"
 
-type LimitUnit = "count" | "tokens" | "bytes" | "per_minute" | "per_hour" | "per_day" | "days" | "seconds" | "flag"
+type LimitUnit =
+  "count" | "count_off" | "tokens" | "bytes" | "per_minute" | "per_hour" | "per_day" | "days" | "seconds" | "flag"
 
 const LIMIT_LABELS = {
   chat_history_tokens: { label: k("Sohbet geçmişi penceresi"), unit: "tokens" },
@@ -115,6 +117,14 @@ const LIMIT_LABELS = {
   subtasks_per_run: { label: k("Koşu başına alt görev (0 = sınırsız)"), unit: "count" },
   run_token_budget: { label: k("Koşu başına jeton bütçesi (0 = sınırsız)"), unit: "tokens" },
   subtask_output_chars: { label: k("Alt görev sonucunun uzunluğu (karakter)"), unit: "count" },
+  // Plan (PY): bütçe ve plana geçiş; plan kısıtlarında 0 kabul edilmez (alt sınır 1), geçişte 0 = kapalı
+  plan_steps_per_run: { label: k("Koşu başına plan adımı (yeniden plan dahil)"), unit: "count" },
+  plan_timeout_s: { label: k("Planın en uzun süresi"), unit: "seconds" },
+  plan_token_budget: { label: k("Planın jeton bütçesi"), unit: "tokens" },
+  plan_escalate_after_calls: {
+    label: k("Plansız işte plana geçmeden önceki araç çağrısı (0 = kapalı)"),
+    unit: "count_off",
+  },
   task_auto_failures_to_lower: { label: k("Kademe 3: kaç hatada iner"), unit: "count" },
   task_autonomy_min_score: { label: k("Kademe 3: ölçüm en az (%)"), unit: "count" },
   task_autonomy_max_unstable_pct: { label: k("Kademe 3: kararsız en çok (%)"), unit: "count" },
@@ -164,6 +174,7 @@ const CUSTOMER_LIMITS: readonly LimitKey[] = [
 export function formatLimit(key: string, value: number): string {
   const unit: LimitUnit = isLimitKey(key) ? LIMIT_LABELS[key].unit : "count"
   if (unit === "flag") return value ? translate("açık") : translate("kapalı")
+  if (unit === "count_off" && value === 0) return translate("kapalı")
   if (value === 0 && (unit === "count" || unit === "tokens")) return translate("sınırsız")
   const n = formatNumber(value)
   switch (unit) {
