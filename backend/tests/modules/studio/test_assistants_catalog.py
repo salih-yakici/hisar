@@ -110,3 +110,15 @@ def test_satisfaction_survey_outcome_matches_eval_set():
     assert not template.verified                       # eşik (K7) sunucuda ölçülmeden doğrulanmış sayılmaz
     cases = json.loads((CATALOG.parent / "evals" / "voice_outcome" / "cases.json").read_text(encoding="utf-8"))
     assert outcome == type(outcome).from_dict(cases["schema"]).validated()
+
+
+def test_vulnerability_workflow_rows_name_one_skill_each():
+    """PY teslim (ai-quality K1): plan doğrulayıcı satırı planda bir kez kabul eder; satır başına tek beceri, sıra
+    talimattaki gibi (jira en son), iki zorunlu satır başta; satır sayısı plan adımı varsayılanının (8) altında."""
+    template = load_catalog(CATALOG, 6)["vulnerability-impact-analysis"]
+    rows, skills = template.definition.workflow, template.definition.skills
+    named = [[s for s in skills if f'"{s}"' in row.text] for row in rows]
+    assert named == [["bulletin-reading"], ["vulnerability-impact-analysis"], ["change-request"], ["pdf-report"],
+                     ["jira-issue-management"]]
+    assert [row.required for row in rows] == [True, True, False, False, False]
+    assert template.version == 3 and len(rows) < 8
