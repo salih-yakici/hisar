@@ -415,6 +415,9 @@ CREATE TABLE presentation_templates (  -- RLS + FORCE (USING ve WITH CHECK); his
   nesne aynı istekte silinir; silme idempotenttir. Logo değişiminde şablonun logo kimliği varsa aynı anahtarın
   üzerine yazılır (eski nesne yetim kalmaz), yoksa yeni kimlikle konur ve satır güncellenemezse silinir. Logo
   kaldırmada önce nesne, sonra satır (`modules/docgen/services/templates.py`).
+- **Envanter biçimi (sürüm 1, `modules/docgen/domain/layout.py`):** `{version, slide {cx, cy}, roles {rol: yerleşim
+  sırası}, body {x, y, cx, cy}, boxes {rol: {title, text}}, fonts {major, minor}, colors {accent1..6: RRGGBB}}`; kutular
+  EMU. docgen-service şablonu işlerken üretir; çizim aynı düzeni doğrulanan baytlardan yeniden çıkarır.
 - **Modül rolü:** `hisar_m_docgen` (`scripts/db_roles`, tablo sahipliği ANAYASA §2'den).
 
 ## Gömme ayarları (1.10.7, ADR-020)

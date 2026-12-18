@@ -1,5 +1,6 @@
 """docgen modülünün portları (ANAYASA §4, §5): kurum sunum şablonlarının saklanan kaydı (göç 0121), deposu, kiracı
-işlemi birimi ve şablon dosyası deposu (docgen-service).
+işlemi birimi ve şablon dosyası deposu (docgen-service); docgen-service'in nesne deposu, paket denetçisi, logo
+temizleyicisi ve çizicisi (python-pptx adaptörleri; senkron, servis `to_thread` ile çağırır).
 
 Depo kiracıyı kurucuda alır ve her SQL'de `tenant_id` süzer (§7.1); bileşim tek `tenant_session` içinde kurar.
 `inventory` jsonb'nin biçimi docgen alanınındır (`domain/inventory.py`): depo JSON nesnesini aynen saklar ve döner.
@@ -8,7 +9,7 @@ değişmez (security koşul 3, 4).
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
@@ -16,6 +17,8 @@ from typing import Protocol
 from uuid import UUID
 
 from hisar_core.limits import Limit
+from modules.docgen.domain.catalog import SlidePlan
+from modules.docgen.domain.layout import TemplateLayout
 from modules.platform.contract import AuditLog, Idempotency
 
 JsonObject = Mapping[str, object]
@@ -125,4 +128,48 @@ class TemplateFiles(Protocol):
 
     async def delete(self, tenant_id: UUID, key: str) -> None:
         """Nesneyi siler; olmayan nesne başarıdır (idempotent). Kurum öneki dışındaki anahtar reddedilir."""
+        ...
+
+
+# --- docgen-service ----------------------------------------------------------------------------------------------
+TenantLimits = Callable[[UUID], Awaitable[Mapping[Limit, int]]]
+TemplateRecords = Callable[[UUID], AbstractAsyncContextManager[TemplateRepository]]
+"""Kurumun şablon kayıtlarını okuyan kiracı işlemi (docgen-service yalnızca okur; satırı portal-api yazar)."""
+
+
+class TemplateObjects(Protocol):
+    """docgen nesne deposu (`docgen/<kurum>/<kimlik>`; nesne deposu kullanıcısı `docgen`). Olmayan nesne None;
+    silme idempotent."""
+    async def put(self, key: str, data: bytes, content_type: str) -> None: ...
+    async def get(self, key: str) -> bytes | None: ...
+    async def delete(self, key: str) -> None: ...
+
+
+@dataclass(frozen=True, kw_only=True)
+class CheckedTemplate:
+    """İzin listesinden ve envanter kuralından geçmiş paket: saklanacak baytlar (.potx ise çevrilmiş) ve düzeni."""
+    data: bytes
+    layout: TemplateLayout
+
+
+class TemplateInspector(Protocol):
+    def inspect(self, data: bytes, unpacked_max: int) -> CheckedTemplate:
+        """.potx çevirisi → izin listesi → envanter (bu sırayla, security koşul 3). Red
+        `domain.package.TemplateRejectedError`."""
+        ...
+
+
+class LogoCleaner(Protocol):
+    def clean(self, data: bytes) -> bytes:
+        """PNG / JPEG'i güvenli açıcıdan geçirip meta verisiz PNG'ye yeniden kodlar; red `AppError(logo_invalid)`."""
+        ...
+
+
+class DeckDrawer(Protocol):
+    def draw(self, template: bytes, plans: Sequence[SlidePlan], title: str, logo: bytes | None) -> bytes:
+        """Denetlenmiş planları şablonla .pptx'e çizer (yerel grafik, `fit_text` + modüldeki yazı tipi)."""
+        ...
+
+    def preview(self, template: bytes, plans: Sequence[SlidePlan], title: str) -> str:
+        """Aynı kutulardan HTML önizleme."""
         ...
