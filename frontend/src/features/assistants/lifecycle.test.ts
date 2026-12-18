@@ -11,7 +11,6 @@ const base: Definition = {
   mcp_write: false,
   code_exec: false,
   code_network: false,
-  planning: false, // üretilen tipte zorunlu; adım 6'da kalkar
   subtasks: false,
   user_memory: false,
   assistant_memory: false,

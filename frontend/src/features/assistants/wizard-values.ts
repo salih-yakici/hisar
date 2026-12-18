@@ -308,9 +308,7 @@ export function definitionOf(v: WizardValues, sampling: readonly SamplingParam[]
     mcp_write: v.mcp.length > 0 && v.mcp_write,
     code_exec: v.code_exec,
     code_network: v.code_exec && v.code_network,
-    // Plan (PY): kapalı modda iş akışı ve plan onayı gitmez (sunucu 422 `plan_mode_off`; teslim notu 8). `planning`
-    // üretilen tipte zorunlu (varsayılanlı alan) olduğu için hâlâ gider; sunucu `plan_mode`'u esas alır, adım 6'da kalkar
-    planning: v.plan_mode !== "off",
+    // Plan (PY): kapalı modda iş akışı ve plan onayı gitmez (sunucu 422 `plan_mode_off`; teslim notu 8)
     plan_mode: v.plan_mode,
     workflow: v.plan_mode === "off" ? [] : v.workflow.map((w) => ({ text: w.text.trim(), required: w.required })),
     subtasks: v.subtasks,
