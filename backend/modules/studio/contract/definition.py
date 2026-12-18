@@ -21,7 +21,7 @@ from modules.studio.contract.skills import Skill, select
 from modules.voice.contract import DEFAULT_VOICE
 
 # --- Asistan tanımı (docs/03 › Asistan tanımı şeması, docs/07) ------------------------------------------------
-BUILTIN_TOOLS = ("search_documents", "list_documents", "get_document", "calculate", "web_search")   # WA: docs/03
+BUILTIN_TOOLS = ("search_documents", "list_documents", "get_document", "calculate", "web_search", "create_presentation")
 MODELS = ("strong", "medium")                    # takma ad (ANAYASA §7.5)
 OUTPUT_FORMATS = ("markdown", "text")
 SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$")

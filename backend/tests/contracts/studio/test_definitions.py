@@ -22,8 +22,8 @@ Kullanıcı tarafı — harness (koşuda arama kipi, RM) şuna dayanır:
   değer aynen döner; aralık dışı `validation_error` (422) ve taslak değişmez;
 - `Definition.sampling` (MAY, gelişmiş model ayarları): boş → `{}`; rolün modelinin şemasındaki değer kaydedilip aynen
   döner; şemada olmayan ad ya da aralık dışı değer `validation_error` (422, `sampling.<ad>`) ve taslak değişmez;
-- yerleşik araç `web_search` (WA, ADR-107; `BUILTIN_TOOLS`): tanımda kaydedilip aynen döner, bilinmeyen araç
-  `validation_error` (422). Verilip verilmemesi koşuda (kurulum, kurum ayarı, kanal) harness'ın kararıdır.
+- yerleşik araçlar `web_search` (WA, ADR-107) ve `create_presentation` (SM; `BUILTIN_TOOLS`): tanımda kaydedilip
+  aynen döner, bilinmeyen araç `validation_error` (422). Verilip verilmemesi koşuda (kurulum, kurum ayarı, kanal) harness'ın kararıdır.
 
 Kullanıcı tarafı — portal ("doğrulanmış şablon" rozeti, `is_verified`): şablondan türetilen asistanın araç listesi
 değişince (ör. `web_search` eklenince) rozet düşer; garanti şablonun tanımına aittir (WA teslim notu, ai-quality).
@@ -237,9 +237,9 @@ async def test_web_search_tool_and_verified_badge(scope):
         a = await svc.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
         m.track(scope.acme, a.id)
         assert is_verified(a, verified)                                     # şablondakiyle aynı tanım
-        web = replace(a.definition, tools=("search_documents", "web_search"))
+        web = replace(a.definition, tools=("search_documents", "web_search", "create_presentation"))
         u = await svc.update(owner, a.id, a.name, None, web, [])
-        assert (await svc.get(owner, a.id)).definition.tools == ("search_documents", "web_search")
+        assert (await svc.get(owner, a.id)).definition.tools == ("search_documents", "web_search", "create_presentation")
         assert not is_verified(u, verified)                                 # araç listesi değişti: rozet düşer
         back = await svc.update(owner, a.id, a.name, None, a.definition, [])
         assert is_verified(back, verified)

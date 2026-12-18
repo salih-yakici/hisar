@@ -2705,11 +2705,14 @@ max_tool_calls: 8
 
 Katalog şablonlarında `knowledge_bases` boştur; müşteri çatallarken doldurur.
 
-Yerleşik araçlar (`tools`): `search_documents`, `list_documents`, `get_document`, `calculate`, `web_search`; başka ad
-`validation_error` (422). `web_search` (WA, ADR-107) internette arar; koşuda yalnızca kurulum (`WEB_SEARCH_ENABLED`,
+Yerleşik araçlar (`tools`): `search_documents`, `list_documents`, `get_document`, `calculate`, `web_search`,
+`create_presentation`; başka ad `validation_error` (422). `web_search` (WA, ADR-107) internette arar; koşuda yalnızca kurulum (`WEB_SEARCH_ENABLED`,
 `/auth/me` › `features.web_search`) ve kurum ayarı (`web_search_allowed`) açıkken verilir, kapalıyken tanımda kalır
 ama etkisizdir. Şablondan türetilen asistanda araç listesi değişirse (ör. `web_search` eklenirse) "doğrulanmış şablon"
-rozeti düşer (`verified: false`). Kök ve demo şablonlarında `web_search` yoktur.
+rozeti düşer (`verified: false`). Kök ve demo şablonlarında `web_search` yoktur. `create_presentation` (SM) kurumun
+sunum şablonuyla düzenlenebilir .pptx üretir; asistan başına seçilir, varsayılan kapalı. Koşuda yalnızca kurulumda
+sunum motoru açıkken (`/auth/me` › `features.presentations`) ve dosya teslim kanalı varken verilir; kapalıyken tanımda
+kalır ama etkisizdir. Grafik ayrı bir araç değildir.
 
 **Görüşme sonucu şeması** (`outcome`, ADR-100, GS): asistanın görüşmeden sonra kaydedeceği alanlar. Varsayılan kapalı;
 yoksa tanımda alan yoktur (parmak izi değişmez). Şablonla taşınır.
