@@ -1,6 +1,6 @@
 # PY — Planla-yürüt çekirdeği, aşama A0.1: canlı plan
 
-**Durum: sürüm 1 (2026-12-18), TL onayı bekliyor.** Girdi: TL onaylı ürün planı (2026-12-18; "Sunum, grafik ve
+**Durum: sürüm 2 (2026-12-18), TL kararları işlendi (K1 alternatif, K2 ve K3 öneri), TL onayı bekliyor.** Girdi: TL onaylı ürün planı (2026-12-18; "Sunum, grafik ve
 kişisel alan — ürün planı") ve kararları K4, K5, K10, K12, K13. Sonraki aşamalar (A0.2–A0.4) ayrı plandır.
 
 ## Sayfa 1 — TL için
@@ -10,10 +10,13 @@ kişisel alan — ürün planı") ve kararları K4, K5, K10, K12, K13. Sonraki a
   sıralı yürütme, bütçe."
 - **Amaç:** Çok adımlı bir iş istendiğinde asistan önce planı çıkarır ve gösterir. Ardından adımları sırayla, her
   birini temiz bağlamda yürütür ve plan kartını canlı günceller. Basit soruda plan yapılmaz. Kullanıcı onay vermez,
-  isterse durdurur. Yazma araçlarının onayı bugünkü gibi kalır.
+  isterse durdurur. Yazma araçlarının onayı bugünkü gibi kalır. Yalnızca asistan sahibi "Planı önce bana sor"u
+  açtıysa ilk plan onaya düşer (K1).
 - **Kabul:**
   1. Asistan ayarında plan modu üç seçenekli: Kapalı / Gerektiğinde / Her zaman. Yeni asistanda varsayılan
-     Gerektiğinde. Ses kanalında plan yok.
+     Gerektiğinde. Ses kanalında plan yok. "Planı önce bana sor" isteğe bağlı kalır, varsayılanı kapalı.
+     Gerektiğinde ve Her zaman modlarında geçerlidir: plan çıkınca, ilk adımdan önce bugünkü plan onay kartı
+     açılır. Kapalı modda seçilemez. Genel sohbette ve yeni asistanda plan onayı yok.
   2. Gerektiğinde modunda plan kararını modelin ilk çağrısı verir, ayrı sınıflandırıcı yok. Plansız başlayan iş,
      paneldeki çağrı sayısında bitmezse plana geçer.
   3. Plan kartında adım, durum, zorunluluk, sonuç ve varsayımlar görünür. Durdur koşuyu keser. Bir adım yazma
@@ -32,26 +35,26 @@ kişisel alan — ürün planı") ve kararları K4, K5, K10, K12, K13. Sonraki a
      uygulama sonunda koşar.
 - **Riskli alanlar:**
   - **Güvenlik ve yetki (veto, security):** plan içinde yazma onayı. Plan adımı asistanın yetkisini genişletmez.
-  - **Dış API (public-api):** `/v1/runs` adımına ekleme yapılıyor. K1 kaldır olursa plan onayı istemi API'den kalkar.
+  - **Dış API (public-api):** yalnızca ekleme. `/v1/runs` plan adımına ve plan onayı isteminin argümanlarına yeni
+    alanlar ekleniyor, yeni adım değeri `clarify`. Daraltma ve duyuru yok (K1).
   - **Kalite veto (ai-quality):** ölçüm eşikleri ve katalog şablonu.
   - **Modüller arası sözleşme:** studio `Definition`.
   - **Kiracı ve veri:** yok. Yeni tablo ve göç yok, tanım JSON'una alan ekleniyor.
 - **Kapsam dışı:** paralel adım ve çıktıların referansla aktarımı (A0.2). Kesintiden devam, arka plan ve planı göreve
   kaydetme (A0.3). Başka asistana devretme (A0.4). Genel sohbette kurum anahtarı (GY / A1). Gömülü pencerenin
   görünümü. Ses kanalı.
-- **Sorular:**
-  - **K1 — Bugünkü "Planı önce bana sor" (AM3, `plan_approval`) ne olsun?** Öneri: K5 gereği kaldırılsın. Ayar
-    ekrandan kalkar, kayıtlı tanımda okunur ama yok sayılır, API'deki plan onayı istemi biter (docs/03 duyurusu).
-    Alternatif: yalnızca Her zaman modunda isteğe bağlı kalsın. Bu durumda iki onay yolu yaşar.
-  - **K2 — İş akışı nereye yazılsın?** Öneri: asistan tanımında ayrı bir alan olsun. Sihirbazın Talimat adımında
-    satır satır düz metin yazılır, her satırda "zorunlu" işareti olur. Zorunluluk kodla denetlenir. Alternatif:
-    talimat metninin içinde işaretli bir bölüm olsun ve kod onu ayrıştırsın. Bu metne bağımlı ve kırılgan olur.
-  - **K3 — Bugün "Uzun işte plan yap" açık olan asistanlar (zafiyet şablonu dahil) ne olsun?** Öneri: Gerektiğinde
-    moduna geçsinler, eski anlamı da budur. Davranış değişir: adımlar alt görevle yürür. Zafiyet senaryosu sunucuda
-    yeniden prova edilir. Alternatif: Kapalı moduna geçsinler. Plan kartı kaybolur, eski not defteri kalmaz.
+- **TL kararları (2026-12-18, "Planlar ve önerilerin uygun devam et"):**
+
+| No | Konu | Karar |
+|---|---|---|
+| K1 | "Planı önce bana sor" (`plan_approval`) | Alternatif. Kaldırılmaz, isteğe bağlı kalır, varsayılanı kapalı. Gerektiğinde ve Her zaman modlarında, plan çıkınca onay ister. Reddedilen: kaldırmak (dış API daraltması ve duyuru gerekirdi). |
+| K2 | İş akışının yeri | Öneri. Tanımda ayrı alan (satır + "zorunlu"), Talimat adımında yazılır, kodla denetlenir. Reddedilen: talimat metnini ayrıştırmak. |
+| K3 | Bugün `planning: true` olan asistanlar | Öneri. Gerektiğinde moduna geçer, zafiyet senaryosunu TL sunucuda prova eder. Reddedilen: Kapalı. |
+
 - **Adım → sahip:** 1 platform-engineer (tanım alanları, kısıtlar) · 2 agent-engineer (alt görev çağrısını paylaşma,
-  davranışsız) · 3 agent-engineer (planla-yürüt çekirdeği) · 4 public-api-engineer (dış sözleşme belgesi, onay)
-  · 5 frontend-engineer (sihirbaz, plan kartı, panel) · 6 platform-engineer (eski alanların kaldırılması, şablon)
+  davranışsız) · 3 agent-engineer (planla-yürüt çekirdeği, plan onayının yeni yere taşınması) · 4 public-api-engineer
+  (docs/03 dış bölümünde ekleme satırı, dış testin onayı) · 5 frontend-engineer (sihirbaz, plan kartı, panel)
+  · 6 platform-engineer (`planning` alanının şemadan kaldırılması, şablon)
   · 7 ai-quality (ölçüm betiği, OS setine bağlama) · 8 TL (sunucuda ölçüm).
 - **Risk:** orta-yüksek. Çekirdek ajan yolu değişiyor (her kanal). Yerel 14B modelin plan kalitesi düşük olabilir,
   ölçüm sunucuda yapılır. İç içe grafikte devam davranışı ön denemede doğrulandı, gerçek yolda adım 3'te test edilir.
@@ -147,6 +150,8 @@ kişisel alan — ürün planı") ve kararları K4, K5, K10, K12, K13. Sonraki a
 - **studio sözleşmesi `Definition` (platform-engineer):**
   - `plan_mode`: yeni değer kümesi `off | when_needed | always`. Yoksa `off` sayılır ve sözlüğe yazılmaz. Eski
     `planning: true` `when_needed` okunur (K3).
+  - `plan_approval` (K1) kalır. Kaydederken plan modu `off` ise 422 döner. Kayıtlı eski tanımda `off` ile birlikte
+    geliyorsa etkisizdir: bugün de plan aracı olmadan çalışmıyor.
   - `workflow` (K2): `[{text ≤ 200, required}]`, en çok `plan_steps_per_run` satır. Plan modu `off` iken 422 döner.
     Kapalıyken sözlüğe yazılmaz.
   - `DefinitionIO`'ya `plan_mode: PlanMode | None = None` ve `workflow: list[...] | None = None` eklenir (varsayılan
@@ -180,10 +185,8 @@ kişisel alan — ürün planı") ve kararları K4, K5, K10, K12, K13. Sonraki a
 | | ön yüz `features/assistants/{schemas,wizard-values,lifecycle}.ts`, `wizard/behavior-toggles.tsx`, `lifecycle/diff-view.tsx` ve testleri, `routes/_app/assistants/-assistant/assistant-page.test.tsx` | 5 |
 | | `catalog/vulnerability-impact-analysis.yaml` | 6 |
 | | `evals/engine_bench.py:182,210` | 7 |
-| `plan_approval` kaldırma (K1) | `write_gate.py` (`needs_plan_approval`, `PLAN_BINDING`), `run_resume.py:60`, `agent_runner.py:219`, `subtask.py:51` | 3 |
-| | `action-approval.tsx:71`, sihirbaz ve fark görünümü | 5 |
-| | `DefinitionIO` alanı (daraltma, tüketici önce) | 6 |
-| | docs/07:533 | 3 |
+| `plan_approval` kalıyor, tetiklendiği yer değişiyor (K1): `write_todos` model çağrısından plan yürütücüsünde planlayıcıdan sonraya | `write_gate.py` (`needs_plan_approval`, `PLAN_BINDING`, kart akışı aynı), `run_resume.py:60` ve `agent_runner.py:219` (koşul aynı kalır, plan modu eklenir), `subtask.py:51` (alt görevde kapalı, değişmez), docs/07:533 | 3 |
+| | `action-approval.tsx:71` (yeni alanlar görünür; `edit` zorunlu adımı düşüremez), sihirbazda Kapalı modda pasif | 5 |
 | `TodoListMiddleware`, `plan_layer`, `PLAN_PROMPT`, `PLAN_TOOL_DESCRIPTION` kalkıyor (`PLAN_TOOL` adı dış adım adı olarak kalıyor) | `run_layers.py`, `run_graph.py`, `tool_middleware.py:178-188,319-327`, `write_gate.py::_OWN_TOOLS`; testler `test_grounding.py`, `test_long_memory.py`, `test_wait_kind.py` | 3 |
 | Plan adımının yeni alanları (ekleme) | `/v1/runs` `output.steps`, SSE `step`, Agent Protocol, konuşmada saklanan adım (`ChatStep.arguments` serbest sözlük, tip değişmiyor), görev dökümü `TaskStepOut`, değerlendirme `max_steps` sayımı | 3, 4 |
 | | ön yüz `steps.tsx::planItems/PlanCard`, `work-panel.tsx`, `run-details-model.ts`, `task-run-view` | 5 |
@@ -209,7 +212,11 @@ kişisel alan — ürün planı") ve kararları K4, K5, K10, K12, K13. Sonraki a
 3. **agent-engineer.** `modules/harness/{domain,services}`, `docs/07`, `docs/mimari-harita.md`.
    - Plan tipi; planlayıcı, gözden geçirici ve iç içe `StateGraph` yürütücü; plan aracı; ön ayıklama, "Her zaman" ve
      yükseltme ara katmanı; netleştirme; bütçe.
-   - TodoList kaldırılır. K1 kaldır ise `plan_approval` davranışı kalkar.
+   - TodoList kaldırılır.
+   - Plan onayı (K1) plan yürütücüsüne taşınır. Planlayıcıdan sonra, ilk adımdan önce bugünkü kart açılır: aynı
+     `PLAN_BINDING`, istem biçimi `write_todos` ve `todos` (yeni alanlar ekleme). Kararlar onayla, reddet, düzenle ve
+     yanıtla. Düzenlenen plan yeniden doğrulanır, zorunlu adım düşürülemez. Güncellemeler sorulmaz. Kullanıcısız
+     kanalda ve otonom kademede bugünkü gibi sorulmaz.
    - `AssistantDefinition` alanları, genel asistan, ses kanalında kapalı plan, durdurulabilir koşu ve karar koşulu,
      `max_run_s`.
    - `agent_runner.py` (394 satır) satır eklemeyi gerektirirse önce davranışsız bölünür.
@@ -223,18 +230,23 @@ kişisel alan — ürün planı") ve kararları K4, K5, K10, K12, K13. Sonraki a
      - Ses kanalında plan yok. Mühürlü ajanda ayıklama.
      - Yetki: plan adımı asistanın sahip olmadığı aracı alamaz (security veto testi).
    - Dış sözleşme testi: `/v1/runs` `output.steps` plan adımı geriye uyumlu (`content`, `status`), yeni alanlar var,
-     plan onayı istemi yok. Onayı public-api-engineer verir.
+     plan onayı istemi bugünkü biçimde (ekleme dışında aynı). Onayı public-api-engineer verir.
+   - Plan onayı testi: açıkken ilk plan karta düşer. Onaydan sonra adımlar koşar. Ret plansız cevaba döner.
+     Düzenlemede zorunlu adım düşürülemez. Kapalıyken kart yok. Genel asistanda kart yok.
    - Hedefli koşu: `tests/modules/harness`, `tests/agent_service`, `tests/contracts/harness`, `test_architecture.py`,
      `test_modules.py`. Teslimden önce tam takım.
-4. **public-api-engineer.** docs/03 › Çalıştırmalar plan adımı ve `clarify`, Dış sözleşme değişiklikleri satırı
-   (ekleme; K1 kaldır ise plan onayı istemi kaldırma duyurusu, ADR-099). Adım 3'ün dış testini onaylar.
+4. **public-api-engineer.** docs/03 › Çalıştırmalar: plan adımının yeni alanları ve `clarify`. Dış sözleşme
+   değişiklikleri tablosuna ekleme türünde satır (2026-12-10 emsali). Duyuru (ADR-099) gerekmez, daraltma yok. Adım 3'ün
+   dış testini onaylar. Danışmanın yetmemesinin nedeni: docs/03 dış bölümleri bu ajanın yolu. Adım küçüktür ve adım
+   3'ten sonra gelir.
 5. **frontend-engineer.**
    - Sihirbaz: plan modu `enumMap(planModeValues)` ile, yeni asistanda Gerektiğinde. İş akışı satırları
-     `useFieldArray` ile, zorunlu işaretiyle. "Planı önce bana sor" kaldırılır (K1). Fark görünümü ve lifecycle.
+     `useFieldArray` ile, zorunlu işaretiyle. "Planı önce bana sor" kalır, Kapalı modda pasif (K1). Fark görünümü
+     ve lifecycle.
    - Plan kartı: beceri, zorunlu, sonuç, varsayımlar. Netleştirme adımı görünümü. Kısıt etiketleri.
    - Testler: vitest özellik dizinleri, `enum-maps`, `i18n-keys`, `tsc -b`. Görsel doğrulama tarayıcıda.
-6. **platform-engineer.** `DefinitionIO`'dan `planning` ve `plan_approval` kaldırılır (daraltma; tüketici adım 5'te
-   geçti; eski anahtar alan katmanında okunmaya devam eder). `catalog/vulnerability-impact-analysis.yaml` →
+6. **platform-engineer.** `DefinitionIO`'dan yalnızca `planning` kaldırılır (portal şemasında daraltma; tüketici
+   adım 5'te geçti; eski anahtar alan katmanında okunmaya devam eder). `plan_approval` kalır (K1). `catalog/vulnerability-impact-analysis.yaml` →
    `plan_mode` ve `workflow` (K2, K3), ai-quality vetosu.
 7. **ai-quality.** `evals/engine_bench.py` güncellenir. OS setleri plansız (`off`) ve planlı (`when_needed`) koşu
    karşılaştırmasına bağlanır. Plan kullanımı adımlardaki `write_todos`'tan, gecikme koşu kaydından okunur.
@@ -269,7 +281,8 @@ Yeni ADR taslağı (planla-yürüt, ADR-083'ü genişletir; numara yönetici ata
 | İstek | Madde |
 |---|---|
 | Plan nesnesi | Şema taslağı › Plan ve Plan adımı; adım 3 |
-| Portalda plan görünümü, onaysız, durdurulabilir (K5) | Kabul 3; adım 5; Bugün › Durdurma; K1 |
+| Portalda plan görünümü, onaysız, durdurulabilir (K5) | Kabul 3; adım 5; Bugün › Durdurma |
+| "Planı önce bana sor" isteğe bağlı kalsın (K1, TL 2026-12-18) | Kabul 1; adım 3 (taşıma ve test), 5; etki haritası |
 | Netleştirme (≤ 3 soru, varsayılan, bir kez) | Kabul 4; hazır çözüm › Netleştirme; yama şüphesi |
 | Asistan plan modu (K12) | Kabul 1; `plan_mode`; adım 1 ve 5; K3 |
 | Talimatta iş akışı ve zorunlu adım | Kabul 5; `workflow`; K2 |

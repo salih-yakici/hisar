@@ -1,8 +1,8 @@
-# PY ekleri — harfiyen metinler (plan `docs/planlar/PY.md` sürüm 1)
+# PY ekleri — harfiyen metinler (plan `docs/planlar/PY.md` sürüm 2)
 
 Taslaktır. Yürürlük TL onaylı commit'le olur. ADR numarasını yönetici atar; main 0f321a45'te sıradaki numara
-ADR-108'dir. Aynı dalgadaki GY ve SM de numara alırsa sıra yöneticidedir. K1, K2 ve K3 kararları metne işlenir.
-Köşeli parantezli kısım karara bağlıdır.
+ADR-108'dir. Aynı dalgadaki GY ve SM de numara alırsa sıra yöneticidedir. TL kararları (K1 alternatif, K2 ve K3
+öneri; 2026-12-18) metne işlendi.
 
 ## E1 — Yeni ADR (`docs/adr/README.md` sonuna, `---` ile)
 
@@ -32,15 +32,16 @@ modelin uymasına kalıyor.
    çalışır. Yürütücü iç içe LangGraph `StateGraph`'tır. Her adım ADR-083'ün alt görev yolundan geçer: temiz bağlam,
    skill kapsamı ∩ asistan araçları. Plan yetkiyi genişletmez. A0.1 adımları sırayla yürütür. Bağımlılık alanı
    doğrulanır ve A0.2'de `Send` ile paralel yürütmeye açılır. Plan aracı alt görevde yoktur (derinlik 1).
-5. **Onay:** Plan onayı yoktur (K5). Plan gösterilir ve hemen yürütülür. Kullanıcı durdurabilir ya da yeni mesajla
+5. **Onay:** Varsayılan olarak plan onayı yoktur (K5). Plan gösterilir ve hemen yürütülür. Kullanıcı durdurabilir ya da yeni mesajla
    yönlendirebilir. Yazma araçlarının onayı (ADR-040, ADR-044, ADR-046) değişmez. Adım onaya düşerse koşu bugünkü
-   gibi durur; onaydan sonra biten adımlar yeniden koşmaz (iç içe grafik checkpoint'i). [K1 kaldır: AM3'ün
-   `plan_approval` ayarı kaldırılır, kayıtlı tanımda yok sayılır.]
+   gibi durur; onaydan sonra biten adımlar yeniden koşmaz (iç içe grafik checkpoint'i). AM3'ün isteğe bağlı "Planı önce
+   bana sor" ayarı (`plan_approval`, varsayılan kapalı) `when_needed` ve `always` modlarında kalır: planlayıcıdan
+   sonra, ilk adımdan önce bugünkü kart açılır. Düzenlenen planda zorunlu adım düşürülemez. Genel sohbette yoktur.
 6. **Netleştirme:** Kısa ya da belirsiz istekte plandan önce tek seferde en çok 3 soru sorulur, her birinin önerilen
    varsayılanı vardır. Bulunabilen bilgi sorulmaz. Soru turu bitiren cevaptır ve adımlarda `clarify` görünür. "devam"
    varsayılanları seçer. Bir konuşmada art arda yalnızca bir kez sorulur. Kullanıcısız kanalda soru sorulmaz.
    Varsayımlar cevapta ve plan kartında yazılır.
-7. **İş akışı:** Asistan tanımı satır satır düz metin bir iş akışı taşır ve bazı satırlar zorunludur [K2]. Planlayıcı
+7. **İş akışı:** Asistan tanımı satır satır düz metin bir iş akışı taşır ve bazı satırlar zorunludur. Planlayıcı
    akışı iskelet alır ve genişletir. Zorunlu adımı kod denetler: düşürülemez, atlanamaz. Başarısız zorunlu adım
    planı durdurur. Görsel akış tasarımcısı yoktur (ADR-006).
 8. **Bütçe:** `plan_steps_per_run`, `plan_timeout_s` ve `plan_token_budget` kurum kısıtıdır (`infra/limits.toml` +
@@ -59,7 +60,8 @@ modelin uymasına kalıyor.
 - Ayrı ön sınıflandırıcı çağrısı (K13): her isteğe gecikme ekler. Yalnızca ölçüm gerektirirse yeniden açılır.
 - Netleştirmeyi `interrupt` kartıyla yapmak: kullanıcısız kanallarda açılamaz ve değerlendirmenin `asks_clarify`
   ölçümüyle uyuşmaz.
-- Plan onayı (K5, TL).
+- Plan onayını varsayılan yapmak (K5, TL). Mevcut isteğe bağlı plan onayını kaldırmak (TL 2026-12-18): dış API
+  daraltması olurdu.
 
 **Sonuçlar.** Plan açık asistanlar durdurulabilir koşu sayılır (checkpointer). En uzun koşu süresine (`max_run_s`)
 plan süresi eklenir. Değerlendirmede `max_steps` plan adımlarını da sayar.
