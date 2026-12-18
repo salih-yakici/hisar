@@ -1,12 +1,31 @@
 # IM — Gecelik güvenlik taramasında imaj açıkları: dış imajlar ve kendi imajlarımız
 
-**Durum: sürüm 3 (2026-12-17), TL onayı bekliyor.** Sürüm 2 (`130edae6`) tasarım kapısında UYGUN
-(`docs/denetim/2026-12-17-im.md` §4–§6); adım 1, 2 commit'li, 3a ve 3c commit'siz yapıldı, 3b Langfuse sapmasıyla durdu
-(§7). Sürüm 3'e yalnızca TL'nin §7'deki iki kararı girer (`494eca2a`); geri kalan plan sürüm 2 ile aynıdır. Değişen
-yerler `(s3)` ile işaretli. Sürüm 1 (`d1c0e14a`) tasarım kapısında YENİDEN (§2, `c58b63c4`). Dal `claude/im`
-(`origin/main` 97becb13). GGI K1'in ("dış imajlar ayrı plan") karşılığı. Tasarım kapısında security (kiracı sınırı,
-loglama, tedarik zinciri; s3: Langfuse'un ağ erişimi) ve public-api-engineer (LiteLLM geçidi) aynı turda bakar; s3'te
-rol dosyası satırı için denetmenin anayasa değişikliği incelemesi (ADR-098 ek 5) de aynı turdadır.
+**Durum: sürüm 4 (2026-12-18), TL onayı bekliyor.** Sürüm 3 (`266c0f02`) tasarım kapısında UYGUN (kayıt §8);
+adım 1, 2, 2b, 2c commit'li; 3a–3d commit'siz yapıldı; 3b'de security şart 4 KALDI (§10), denetmen tetik kararı
+verdi, iş durdu (§12). Sürüm 4'e yalnızca TL'nin §13 kararı (seçenek a) ve denetmenin §12 önerisi (PostgreSQL 16.16)
+girer; geri kalan plan sürüm 3 ile aynıdır. Değişen yerler `(s4)` ile işaretli. Sürüm 3 (`266c0f02`), sürüm 2
+(`130edae6`) ve sürüm 1 (`d1c0e14a`) tarihçedir. Dal `claude/im` (`origin/main` 97becb13, HEAD `b6ae718c`). GGI K1'in
+("dış imajlar ayrı plan") karşılığı. Tasarım kapısında security (kiracı sınırı, loglama, tedarik zinciri, Langfuse'un
+ağ erişimi; s4: dağıtım koşulu ve GIN yeniden kurma) ve public-api-engineer (LiteLLM geçidi) aynı turda bakar.
+
+**Sürüm 4 değişiklikleri (TL kararı §13, 2026-12-18: "Günaydın, öneri a uygundur. Diğer şeylerde uygundur devam et"):**
+1. **Kabul 4 daraltıldı** (Sayfa 1). Yeni metin: LiteLLM 1.103.11'de 1.103.4'e göre gerileme yok (kurum ayrımı,
+   içerik, istek biçimi, dış yüz). Koruma belirtecinin ize yazılması (`requester_metadata.headers`, 1.103.4'te de var)
+   GTI planının kabulüdür (dal `claude/gti`, `docs/planlar/GTI.md` @ `af21d79a`, ayrı iş). Security şart 4'ün yeniden
+   ölçümü (asistan yolu, gerçek JWT) GTI kabul 1'dir; IM'de tekrarlanmaz.
+2. **Sunucu dağıtımı security şart 1–2'ye bağlandı** (Doğrulama ve dağıtım › Sunucu dağıtım koşulu). Önce sunucuda
+   salt okuma sayım: Langfuse izleri akıyor mu, belirteç ve JWT sayısı (`events_full`, `events_core`, eski `traces`,
+   RustFS `langfuse` kovası), `docker compose version` ≥ 2.17. Durum A (izler akıyor): IM tek başına dağıtılabilir.
+   Durum B (akmıyor ya da ölçülemedi): IM, GTI ile aynı güncellemede çıkar. Komutları TL koşar.
+3. **Adım 7 ön koşulu yeniden yazıldı:** "kabul 4'ün belirteç maddesi hariç 3b sapmasız". 7f, docs/05:94'ü
+   güncellemez (belirteç yolu doğrulanmadı; bölümü GTI yeniden yazar), yalnızca doğrulananı yazar. 3b'nin kayıtta
+   sonucu olmayan üç maddesi (3b-3, 3b-4, 3b-6) adım 7'den önce tamamlanır (yeni 3e).
+4. **PostgreSQL 16.15 → 16.16** (pgvector imajı) etki haritasına girdi. GIN dizinleri için yönetici kararı
+   (öneri): sunucuda bakım penceresinden sonra `REINDEX INDEX CONCURRENTLY`; yerelde bir kez denenir (3f).
+5. **Adım 5'in girdisi hazır:** taslak (167 girdi, security şart 4–5 uygulanmış); security şart 1–2 yerelde geçti, şart
+   3 bilgi. Birleşik dosyayla tam Trivy koşusu adım 5'in doğrulamasıdır.
+6. Süreç sapması kayıtta: adım 4, 3b sapmasından sonra yapıldı (§12, §13); tekrarlanmaz, sonuçları veri.
+7. Adım sırası: 5 → 6 → 3e, 3f → 7 → teslim → birleştirme; sunucu dağıtımı ayrı koşula bağlı.
 
 **Sürüm 3 değişiklikleri (TL kararı §7, 2026-12-17):**
 1. **Langfuse dinleme adresi (yeni adım 2b, devops).** Langfuse web sunucusu (Next.js) Docker'ın konteynere verdiği
@@ -58,32 +77,38 @@ kritik bulgu var; kendi imajlarımızda tek açık kaldı (`shadow`, düzeltmesi
 kasa ve izleme dahil). Ana sürüm atlaması yok. Dört izleme aracı küçük sürüm atlar: postgres-exporter 1, Alloy 2,
 node-exporter 3, redis_exporter 6. İki haftalık sürümde bulunmayan düzeltmeler (Go, OpenSSL, glibc, `shadow`) bitiş
 tarihli istisnaya yazılır. `shadow` istisnası 30 Aralık'tan sonra ayrı adımda (aşama 2) kalkar. (s3) Yapay zekâ
-izleri (Langfuse) yeniden kaydedilir; Langfuse bağlı olduğu bütün iç ağlardan erişilir olur.
+izleri (Langfuse) yeniden kaydedilir; Langfuse bağlı olduğu bütün iç ağlardan erişilir olur. (s4) Veritabanı imajı
+PostgreSQL'i 16.15'ten 16.16'ya da taşır; sunucuda sekiz dizin, yazmayı durdurmadan yeniden kurulur.
 
 **Kabul ölçütü:** (1) Kendi imaj işi yeşil olur. Aşama 1'de süreli istisnayla, aşama 2'de istisnasız. Aşama 2, GGI
 adım 7'nin birleşmesine ve 30 Aralık'a bağlıdır. (2) Dış imaj işinde kalan bulgular yalnızca IM2'nin altı imajında
 olur; öteki imajlar temiz çıkar ya da bitiş tarihli, gerekçeli istisnayla geçer. (3) Yerelde ve sunucuda bütün
-servislerin sağlığı yeşil; alarm, sandbox, yedek ve kasa geri yükleme denemeleri geçer. (4) Yeni LiteLLM'de kurum
-ayrımı ve "içerik ile koruma belirteci günlüğe yazılmaz" kuralı yerelde doğrulanır ve security onaylar. (5, s3)
-Yerelde model çağrısının izi Langfuse'a yeni kayıt olarak düşer; 3b'deki Langfuse varlık kontrolü geçer.
+servislerin sağlığı yeşil; alarm, sandbox, yedek ve kasa geri yükleme denemeleri geçer. (4, s4) Yeni LiteLLM'de
+1.103.4'e göre gerileme yok: kurum ayrımı, içeriğin günlüğe yazılmaması, koruma servisine giden istek biçimi ve
+istemciye dönen hata biçimi yerelde doğrulanır; security ve public-api-engineer onaylar. Koruma belirtecinin ize
+yazılması (eski sürümde de var) bu planın değil, GTI planının kabulüdür. (5, s3) Yerelde model çağrısının izi
+Langfuse'a yeni kayıt olarak düşer; 3b'deki Langfuse varlık kontrolü geçer. (6, s4) Sunucuya dağıtım, önce yapılan
+sayım izlerin sunucuda zaten aktığını gösterirse tek başına; göstermezse GTI ile aynı güncellemede.
 
 **Riskli alanlar:** güvenlik ve kiracı sınırı (LiteLLM 1.103.5–11 günlük ve üst veri silme kodunu değiştiriyor;
 koruma servisi kurumu bu koda dayanarak buluyor), loglama (içerik, koruma belirteci) ve tedarik zinciri (kasa,
 sandbox, çıkış vekili): security bakar. Veri: yerinde yükseltme ve LiteLLM'in harcama tablosuna kendi dizinleri;
 yedek alınır. Dış API (LiteLLM geçidi): public-api-engineer bakar. Kalite veto alanı yok. (s3) Güvenlik, ağ
-erişimi: Langfuse arayüzüne erişebilen iç servisler artar (giriş ve anahtar yine gerekir); security bakar.
+erişimi: Langfuse arayüzüne erişebilen iç servisler artar (giriş ve anahtar yine gerekir); security bakar. (s4)
+Loglama: koruma belirteci izde (eski sürümde de var) GTI'de kapanır; IM'in sunucuya çıkışı buna bağlı (kabul 6).
+Veri: sunucuda dizin yeniden kurma (veri değişmez).
 
 **Kapsam dışı:** IM2'nin beş bileşeni. Gece taranmayan imajlar: portal, arka uç, voice-agent, model imajları, Asterisk.
+(s4) Koruma belirtecinin izden çıkarılması ve sunucudaki eski izlerin silinmesi (GTI). docs/03'e "ilk parçadan önce
+engel" satırı ve LiteLLM hata bildirimi (§10 takipleri, ayrı işler).
 
-**TL soruları (s3):**
-- **S1 — Langfuse'un kendi Redis'i yeniden kurulunca Langfuse otomatik yeniden başlasın mı?** Öneri: evet, Compose'un
-  kendi seçeneğiyle tek satır (bundan sonraki her Redis güncellemesinde de çalışır; yerelde denenir, tutmazsa
-  alternatife düşülür). Alternatif: satır yok; bu güncellemede sunucuda Langfuse elle yeniden başlatılır, sonraki
-  Redis güncellemelerinde de hatırlanması gerekir.
+**TL soruları:** yok (s4). S1 (s3) kararlı: (a). GIN yeniden kurma yönetici kararı, önerili (TL kararları › s4).
 
-**Adım → sahip:** 1, 6, 7d test-engineer · 2, 2b, 3, 5, 7f, 8a devops · 2c, 4, 8c yönetici · 7a integrations-engineer ·
-7b platform-engineer · 7c public-api-engineer · 7e, 8b agent-engineer · sunucu: TL onayıyla.
-**Risk:** orta. 19 bileşen birden yükseliyor. LiteLLM doğrulaması sapma verirse iş durur, TL'ye seçenek gider.
+**Adım → sahip:** 1, 6, 7d test-engineer · 2, 2b, 3, 3e, 3f, 5, 7f, 8a devops · 2c, 4, 8c yönetici · 7a
+integrations-engineer · 7b platform-engineer · 7c public-api-engineer · 7e, 8b agent-engineer · sunucu sayımı,
+dağıtım ve dizin yeniden kurma: TL koşar.
+**Risk:** orta. 19 bileşen birden yükseliyor. (s4) Sunucuda izler akmıyorsa (B) IM, GTI'yi bekler; o durumda IM main'e
+girdikten sonra GTI gelene dek sunucu güncellemesi yapılmaz (Doğrulama ve dağıtım).
 
 ## Teknik ek — denetmen için
 
@@ -100,7 +125,11 @@ erişimi: Langfuse arayüzüne erişebilen iç servisler artar (giriş ve anahta
 | Notlar (s2) | Teslim notları | Güvenlik danışması satırı, `bao-restore-verify`, Go stdlib `statement`'ında IM2 imajları, harcama tablosu dizin süresi, `CHANNEL_EXEMPT` tek satır: hepsi bu sürümde. |
 | Langfuse (s3, §7) | Dinleme adresi | "onaylıyorum": IM'e sürüm 3 olarak girer (compose düzeltmesi + sunucu notu). Adım 2b. |
 | devops.md (s3, §7) | Örnek satır | "onaylıyorum", yol (a): satır compose'daki `prom/prometheus:v3.15.1@sha256:fa33…` ile güncellenir; rol dosyası değişikliği olarak denetmen incelemesiyle (ADR-098 ek 5). Adım 2c. |
-| S1 (s3) | Redis sonrası yeniden başlatma | TL 2026-12-17: "uygundur a ile devam et" — (a) `depends_on.restart: true`. (b)'ye düşme onayda yok: (a) yerelde tutmazsa tetik, TL'ye sorulur. |
+| S1 (s3) | Redis sonrası yeniden başlatma | TL 2026-12-17: "uygundur a ile devam et" — (a) `depends_on.restart: true`. (b)'ye düşme onayda yok: (a) yerelde tutmazsa tetik, TL'ye sorulur. Yerelde tuttu (§10). |
+| 3b tetiği (s4, §12–§13) | Şart 4 KALDI: belirteç izde | TL 2026-12-18: "Günaydın, öneri a uygundur. Diğer şeylerde uygundur devam et" — (a) kabul 4 daraltılır (gerileme yok; belirteç GTI'nin kabulü), sunucu dağıtımı security şart 1–2'ye bağlanır (A: tek başına; B: GTI ile aynı güncellemede), plan sürüm 4, tek tur. Reddedilen: (b) GTI'yi IM'e katmak; (c) IM'i GTI main'e girene kadar bekletmek. |
+| Adım 7 (s4) | Ön koşul ve 7f | TL kararıyla aynı: ön koşul "kabul 4'ün belirteç maddesi hariç 3b sapmasız"; 7f docs/05:94'e dokunmaz (GTI), :155 yalnızca doğrulananı yazar. |
+| GIN (s4, yönetici kararı) | PostgreSQL 16.16 GIN düzeltmeleri | Öneri, yönetici kararı (TL "TL'ye az sor"): sunucuda bakım penceresi bittikten sonra 8 GIN dizini tek tek `REINDEX INDEX CONCURRENTLY` (yazmayı kilitlemez); önce boyut ve geçersiz dizin sayımı (salt okuma); yerelde 3f'de bir kez denenir. Gerekçe Bugün › PostgreSQL 16.16 ve hazır çözüm notu. Reddedilen: hiç yeniden kurmamak (bozulma sessiz ve PG 16'da GIN denetim aracı yok; `users_permissions` yetki sorgusunda); pencere içinde kilitli `REINDEX` (pencereyi uzatır, gerek yok). TL aksini yazarsa kural sunucu adımından çıkar; kod değişmez. |
+| Süreç sapması (s4) | Adım 4 sapmadan sonra | Kayıt §12–§13: TL'ye bildirildi; tekrar yok, dal taraması (koşu 50140568983) veri olarak kullanılır. |
 
 ### Bugün (ölçüldü)
 
@@ -208,6 +237,40 @@ erişimi: Langfuse arayüzüne erişebilen iç servisler artar (giriş ve anahta
   `prom/prometheus:v3.15.1@sha256:fa330227…` (`infra/compose.yml:1357`). `backend/tests/test_agent_docs.py:294`
   `test_example_anchors_resolve` çitin ilk satırının çapa dosyasında tam bir kez geçmesini ister; bugün 0.
   `git grep -n "prom/prometheus:v3.15.0"` (plan ve kayıt hariç) yalnızca bu satırı buluyor.
+- **(s4) Dalın durumu (HEAD `b6ae718c`):** commit'li adımlar 1 (`0544bfba`), 2 (`591bd8f0`), 2c (`5b5d0740`),
+  2b (`7248d8a0`); 3a–3d ve adım 4 commit'siz, sonuçları kayıtta (§10, §11).
+- **(s4) 3b sonuçları kayıtta (§10):** security şart 1 (depolar, pozitif kontrol), 2 (dört durum, kapatma denemeleri),
+  3 (iki kurum, iki yön, üç uç, iki biçim) geçti; şart 4 KALDI: işaretli `hisar-guard-token` değeri `events_full`'da
+  1 satır, RustFS `langfuse` kovasında 1 nesne, yol `attributes.metadata.requester_metadata.headers.hisar-guard-token`,
+  kaynak `litellm_pre_call_utils.py` (1.103.4'te de aynı). 3d ve public-api şart 2 geçti; public-api sapma 1 (akışta ilk
+  parçadan önce engel → 400 JSON) ve sapma 2 (dizge `metadata` → 500, `/v1/completions`, `/v1/embeddings`) KABUL,
+  ikisi de 1.103.4'te aynı kod. **Kayıtta sonucu olmayan 3b maddeleri:** 3b-3 (docs/05 uyum denemesi, anahtar uzunluğu
+  ayarı, `disable_custom_api_keys`, `make litellm-settings`), 3b-4 (koruma sonuç sayacı aşamaları, fail-open satırının
+  metni), 3b-6 (MCP canlı testi). Ölçüm: kayıt §10 metni ve oturum scratchpad'i `im3b/` (`results.json`, `sysres.json`,
+  `pubres.json`, `run3b.log`) bu maddeleri içermiyor. Adım 7a ve 7f bunlara dayanıyor.
+- **(s4) GTI ile ilişki:** `docs/planlar/GTI.md` @ `af21d79a` (TL onaylı 2026-12-18). GTI adım 1 IM imajıyla commit'siz
+  başlar, adım 2–4 IM main'e birleştikten sonra (`GTI.md` › Adımlar 0). GTI docs/05 › "Koruma belirteci ve izler"
+  bölümünü ve uyum denemesini (docs/05:88-111) yeniden yazar (GTI etki haritası). GTI S1 = IM security şart 1 (aynı
+  sayım, bir kez); GTI S2: B'de IM ve GTI aynı `update.sh` koşusunda.
+- **(s4) docs/05:88-99 bugün yanlış bir cümle taşıyor:** "öneksiz başlık standart üst veriye girmez" (`:96`). 3b şart 4
+  ölçümü bunu çürüttü; düzeltmesi GTI'de (ADR-104 ek 5 geri dönüş koşulu, `GTI.md` › Bugün).
+- **(s4) PostgreSQL 16.16 (pgvector `0.8.7-pg16`):** yerel konteynerde `postgres --version` → 16.16 (Debian
+  16.16-1.pgdg12+1); sunucu ve main 16.15 (`0.8.6-pg16`). Sürüm notu (`release-16-16`, oturum scratchpad'i
+  `pg1616.sgml`) › Migration: "dump/restore gerekmez; REINDEX'ten söz eden maddelere bakın". Maddeler:
+  - GIN VACUUM ölü satır temizliği ve GIN posting tree sayfa silme: "REINDEX is recommended if you suspect this has
+    happened" (bozulma sessiz: dizin ilgisiz satırı gösterir ya da satırı kaçırır).
+  - `bpchar` btree tekilleştirme ve `pg_trgm` `gist_trgm_ops`: zorunlu REINDEX. Yerel ve §10 sayımı: 0.
+  - TOAST dizinlerinde `REINDEX CONCURRENTLY` sonrası `pg_index` alanları: düzeltme 16.16'da; depoda `REINDEX` kullanımı
+    yok (`git grep -i reindex`, test adı dışında).
+  - Yerel GIN dizinleri (salt okuma, `pg_index` × `pg_am`): `hisar` 4 (`chunks_tsv_gin`, `chunks_tsv_simple_gin`,
+    `dbos.idx_workflow_status_attributes`, `users_permissions`; 176–248 kB), `langfuse` 4 (`skills_tags_idx`,
+    `skills_labels_idx`, `prompts_tags_idx`, `idx_comments_content_gin`; 16 kB), `litellm` 0, `keycloak` 0.
+    Kaynakları: `backend/migrations/versions/0001_core_tables.py:113`, `0010_chunks_simple_tsv.py:21`,
+    `0101_user_permissions.py:145`; DBOS ve Langfuse kendi göçleri.
+  - PG 16 `amcheck` GIN denetlemiyor: yerel imajda `amcheck--*.sql` yalnızca `bt_index_check`,
+    `bt_index_parent_check`, `verify_heapam` tanımlıyor. "Şüphe" dizini okuyarak dışlanamaz.
+  - `restore-test-db` (`compose.yml:177`) aynı imajı kullanır; geçici, dizin taşımaz. Test fikstürü hareketli
+    `pgvector/pgvector:pg16` (`backend/tests/fixtures/db.py:42`), her koşuda yeni şema.
 
 | İmaj (compose satırı) | Profil / sunucu | H / C | Aday (yayın) | Tür | Not |
 |---|---|---|---|---|---|
@@ -264,16 +327,20 @@ erişimi: Langfuse arayüzüne erişebilen iç servisler artar (giriş ve anahta
 | (s3) Langfuse işçisi | işçiye de `HOSTNAME: 0.0.0.0`; değiştirmemek | Değiştirmemek: işçiye gelen bağlantı yok, sağlık kontrolü bugün geçiyor; açmak erişimi gereksiz genişletir. |
 | (s3) Redis yeniden kurulunca Langfuse'un yeniden bağlanması (S1) | (a) Compose `depends_on.restart: true`; (b) sunucu adımında elle yeniden başlatma; (c) `update.sh`'ye yeniden başlatma satırı; (d) Langfuse'un Redis istemci ayarı | Öneri (a): Compose'un kendi seçeneği, ortak çapada tek satır, her güncellemede çalışır. (b) kod yok ama her Redis güncellemesinde hatırlanmalı (TL'nin "sunucu notu" sözünün en dar karşılığı; S1 alternatifi). (c) betikte servis özel durumu, (a) varken gereksiz. (d) incelenmedi: (a) Compose düzeyinde sorunu kapatıyor, Langfuse'un istemci ayarına dokunmak gerekmiyor. |
 | (s3) Rol dosyası örnek çiti | çiti compose'daki yeni satıra çekmek; çiti `WRONG_MARK` ile denetim dışı bırakmak; çapayı başka servise taşımak | TL kararı (§7) yol (a): yeni satır. |
+| (s4) Belirtecin izde olması | IM'de düzeltmek; GTI'ye bırakmak; IM'i GTI'ye kadar bekletmek | TL kararı (§13) (a): GTI'ye bırakılır, kabul 4 daraltılır, dağıtım şart 1–2'ye bağlanır. Düzeltme yolu (LiteLLM günlük kancası) GTI'nin hazır çözüm notunda. |
+| (s4) Sunucuda izlerin akıp akmadığı ve sızıntının kapsamı | security §10 madde 4 sayım sorguları (ClickHouse, RustFS, Langfuse Postgres, LiteLLM veritabanı); IM 3b sayım betikleri (scratchpad `im3b`); yeni araç | Security'nin sorguları, salt okuma, yalnızca sayı ve `min` / `max` tarih (GTI S1 ile aynı sayım). Yeni araç yok. |
+| (s4) PostgreSQL 16.16 GIN düzeltmeleri | (a) `REINDEX INDEX CONCURRENTLY` (PostgreSQL'in kendi, yazmayı kilitlemeyen yolu); (b) bakım penceresinde kilitli `REINDEX`; (c) `amcheck` ile denetleyip yalnızca bozuk olanı kurmak; (d) hiçbir şey yapmamak | (a), yönetici kararı (öneri). (b) yazmayı kilitler, pencereyi uzatır; dizinler küçük ama sunucu boyutu ölçülmedi. (c) PG 16 `amcheck`'te GIN denetimi yok (Bugün; yerel imajın uzantı dosyaları). (d) sürüm notu "şüpheleniliyorsa" diyor ve bozulma sessiz; dışlayacak araç yok; `chunks_tsv*` anahtar sözcük aramasını, `users_permissions` yetki sorgusunu taşır. Sekiz dizin, küçük; maliyet birkaç komut. |
 
 ### Modül (§2) / sözleşme
 
 Yok. Modül, tablo, şema, üretilen tip ve dış API sözleşmesi değişmez. LiteLLM aynı sürüm hattında kalır. Koruma
-servisinin LiteLLM'den beklediği istek biçimi 3b'de doğrulanır; değişmesi tetiktir.
+servisinin LiteLLM'den beklediği istek biçimi 3b'de doğrulanır; değişmesi tetiktir. (s4) Sürüm 4 sözleşme eklemez;
+GIN yeniden kurma veri ve şema değiştirmez (göç yok).
 
 ### Etki haritası (§10, ADR-102 madde 4)
 
-Taşınan ya da adı değişen kod adı yok. Değişenler imaj sürümü ve özeti, kendi imaj etiketleri (adım 8) ve
-LiteLLM'in 1.103.4'e bağlı davranışı. Tüketiciler `git grep` ile ölçüldü.
+Taşınan ya da adı değişen kod adı yok. Değişenler imaj sürümü ve özeti, kendi imaj etiketleri (adım 8),
+LiteLLM'in 1.103.4'e bağlı davranışı ve (s4) imajın taşıdığı PostgreSQL küçük sürümü. Tüketiciler `git grep` ile ölçüldü.
 
 **İmajlar (aşama 1):**
 - `infra/compose.yml` ve `infra/compose.gpu.yml` → bunları okuyan testler adım 2'nin hedefli koşusuna girer:
@@ -292,6 +359,20 @@ LiteLLM'in 1.103.4'e bağlı davranışı. Tüketiciler `git grep` ile ölçüld
 - (s3) `.claude/agents/devops.md:49` örnek çiti → adım 2c (sürüm 2'de "değişmeyenler"deydi; TL kararı §7).
   Tüketicisi `backend/tests/test_agent_docs.py::test_example_anchors_resolve` (test-engineer yolu; test değişmez,
   yeşile döner).
+- (s4) **PostgreSQL 16.15 → 16.16** (pgvector imajı, adım 2'de değişti; sürüm 3'te haritada yoktu, denetmen §12).
+  Ad taşınmıyor; davranış değişikliği PostgreSQL'in küçük sürüm düzeltmeleri. Tüketiciler:
+  - `hisar` veritabanının GIN dizinleri: `chunks_tsv_gin`, `chunks_tsv_simple_gin` (rag-engineer'ın tablosu,
+    anahtar sözcük araması), `users_permissions` (platform-engineer, yetki sorgusu), DBOS
+    `idx_workflow_status_attributes` (kütüphanenin) → sunucu dizin adımı (Doğrulama ve dağıtım), yerel deneme 3f. Kod,
+    göç ve test değişmez.
+  - `langfuse` veritabanının dört GIN dizini (Langfuse'un göçleri) → aynı sunucu adımı.
+  - `litellm`, `keycloak`: GIN 0 (yerel); sunucuda aynı salt okuma listesiyle doğrulanır.
+  - `bpchar` btree ve `gist_trgm_ops`: 0 → işlem yok.
+  - `restore-test-db` (`compose.yml:177`), `make backup-verify` 3a'da yeni imajla geçti → değişmez.
+  - `backend/tests/fixtures/db.py:42` (hareketli `pg16`) → değişmez (Değişmeyenler'deki gözlem).
+  - Belge: `docs/ANAYASA.md:556` ve `docs/mimari-harita.md:58` "PostgreSQL 16" (ana sürüm) → değişmez.
+- (s4) **docs/05 › Koruma belirteci ve izler (`:88-111`)** → IM'de değişmez; GTI yeniden yazar (LiteLLM tablosunda
+  `:94` satırı "kalır (GTI)").
 - Değişmeyenler:
   - `docs/adr/README.md`, `docs/guvenlik/2026-10-tarama.md` (tarihçe).
   - `frontend/Dockerfile:21` (portal imajı gece taranmıyor).
@@ -325,8 +406,8 @@ LiteLLM'in 1.103.4'e bağlı davranışı. Tüketiciler `git grep` ile ölçüld
   security 2b'de danışılır, teslimde bakar.
 
 **LiteLLM 1.103.4 / 1.103'e bağlı satırlar** (`git grep -n "1\.103"`, denetim, plan, ADR ve güvenlik raporu
-hariç). Kararlar şöyle. *Güncelle*: satır sabitlenen sürümü ya da geçerli davranışı anlatır; adım 3b UYGUN çıkınca
-güncellenir. *Kalır*: satır bir ölçümün tarihini ya da kaydını taşır. *Adım 2*: kaynak okumasıyla güncellenir.
+hariç). Kararlar şöyle. *Güncelle*: satır sabitlenen sürümü ya da geçerli davranışı anlatır;
+(s4) dayandığı 3b maddesi kayıtta sapmasız olunca güncellenir (adım 7 ön koşulu). *Kalır*: satır bir ölçümün tarihini ya da kaydını taşır. *Adım 2*: kaynak okumasıyla güncellenir.
 
 | Satır | Ne diyor | Karar | Sahip, adım, hedefli test |
 |---|---|---|---|
@@ -336,18 +417,18 @@ güncellenir. *Kalır*: satır bir ölçümün tarihini ya da kaydını taşır.
 | `backend/modules/inference/adapters/litellm_models.py:2` | "Ölçüldü (v1.103)" | kalır (ölçüm, hat aynı) | — |
 | `backend/modules/guard/contract/rules.py:25` | varsayılan etiketler "ölçüldü, 2026-10-04" | kalır (ölçüm tarihi; sözleşme dosyasına dokunulmaz) | — |
 | `backend/modules/connections/adapters/litellm_mcp.py:3` | "ölçüldü, LiteLLM 1.103" | kalır | — |
-| `backend/modules/connections/adapters/litellm_mcp.py:51`, `backend/tests/modules/connections/test_litellm_mcp.py:45`, `docs/02-veri-modeli.md:1534` | MCP kaydında var olan kimliğe 400 | güncelle, 3b'deki canlı MCP testi geçerse | integrations-engineer 7a; `tests/modules/connections` |
+| `backend/modules/connections/adapters/litellm_mcp.py:51`, `backend/tests/modules/connections/test_litellm_mcp.py:45`, `docs/02-veri-modeli.md:1534` | MCP kaydında var olan kimliğe 400 | güncelle, 3b-6 canlı MCP testi geçerse ((s4) sonucu kayıtta yok → 3e) | integrations-engineer 7a; `tests/modules/connections` |
 | `docs/03-api-sozlesmesi.md:1870` | TTS tek parça | güncelle (adım 2 kaynak) | public-api-engineer 7c |
-| `backend/tests/live/test_mcp_server_idempotent_live.py:1` | "sabitlenen v1.103.4" | güncelle (3b'de koşar) | test-engineer 7d; toplama (`--collect-only -m live`) |
+| `backend/tests/live/test_mcp_server_idempotent_live.py:1` | "sabitlenen v1.103.4" | güncelle (3b-6, (s4) 3e'de koşar) | test-engineer 7d; toplama (`--collect-only -m live`) |
 | `backend/tests/test_litellm_config.py:68` | `api_base`'e uç eklemesi (`GenericGuardrailAPI.__init__`) | güncelle (dosya aynı) | test-engineer 7d; aynı dosya |
 | `backend/tests/agent_service/test_guard_gateway_flow.py:5,10,68` | 1.103.4 istek biçimi; `:68` kaynak satır numaraları | güncelle (kanca dosyası aynı, satırlar geçerli) | agent-engineer 7e; aynı dosya |
 | `backend/modules/harness/adapters/litellm.py:88`, `backend/tests/agent_service/api/test_chat_api.py:68`, `backend/tests/modules/harness/test_litellm_synthetic_block.py:85` | "ölçüldü (LiteLLM 1.103)" | kalır | — |
 | `backend/tests/modules/harness/test_guard_streamed_tool_block.py:1,32` | `MEASURED` ölçüm verisi (1.103.4) | kalır (ölçüm kaydı) | — |
 | `docs/05-litellm-gateway.md:42` | TTS bilinen sınırı | adım 2 | devops 2 |
-| `docs/05-litellm-gateway.md:94` | belirteç / iz denemesi (1.103.4, 2026-12-10) | güncelle: 3b'de uyum denemesi yeni imajda | devops 7f |
-| `docs/05-litellm-gateway.md:155` | `user_api_key_*` silme "canlı doğrulandı" | güncelle: 3b | devops 7f |
+| `docs/05-litellm-gateway.md:94` | belirteç / iz denemesi (1.103.4, 2026-12-10) | (s4) kalır: belirteç yolu 3b'de doğrulanmadı (şart 4 KALDI); paragrafı GTI yeniden yazar | — (GTI) |
+| `docs/05-litellm-gateway.md:155` | `user_api_key_*` silme "canlı doğrulandı" | güncelle: 3b-1 / security şart 3 geçti (1.103.11, 2026-12-17; sözlük ve JSON dizgesi `metadata` / `litellm_metadata`, iki kurum iki yön). Dizge `metadata`'nın `/v1/completions`'ta 500 vermesi bu satırın iddiası değil, eklenmez (public-api sapma 2, 1.103.4'te de) | devops 7f |
 | `docs/05-litellm-gateway.md:261,271` | yollar tablosu ve `/v1/completions` ölçümü | kalır (ölçüm kaydı; IM yolları yeniden ölçmez, kanca dosyası aynı) | — |
-| `infra/observability/loki/rules/fake/logs.yml:139`, `infra/observability/loki/log_alarm_test.py:49` | `GuardServiceUnreachable` LiteLLM fail-open satırına bağlı | güncelle: metin 1.103.11'de aynı, 3b'de görülür | devops 7f; `make log-alarm-test` |
+| `infra/observability/loki/rules/fake/logs.yml:139`, `infra/observability/loki/log_alarm_test.py:49` | `GuardServiceUnreachable` LiteLLM fail-open satırına bağlı | güncelle: metin 1.103.11'de aynı; (s4) 3b-4'ün fail-open gözlemi kayda girdikten sonra (3e) | devops 7f; `make log-alarm-test` |
 | `infra/compose.yml:273` | imaj | adım 2 | devops 2 |
 
 **Kendi imaj etiketleri (aşama 2, adım 8):** GGI 7a'dan sonra beklenen etiketler `hisar-watermark:3` → `:4` ve
@@ -368,6 +449,9 @@ Aşama 1: adımlar 1–7, sıra zorunlu; 7a–7f aynı aşamada paralel, dosyala
 sonra. (s3) Uygulama sırası: 1 → 2 → 3a, 3c (yapıldı, commit'siz) → **2b → 2c** → 3b → 3d → 4 → 5 → 6 → 7. 2b ve 2c
 dosyaları ayrı (compose / rol dosyası) ama 2c yöneticinin commit'i olduğu için sırayla. 3b, 2b commit'lenip kabul 5
 yerelde geçmeden başlamaz.
+(s4) Kalan sıra: **5 → 6 → 3e, 3f → 7a–7f → teslim kapısı → birleştirme.** 3e ve 3f commit'siz, 5 ve 6'dan
+bağımsız (yerel yığın); 7, 3e'nin sonucu kayda girmeden başlamaz. Sunucu dağıtımı birleştirmeden ayrıdır ve
+"Sunucu dağıtım koşulu"na bağlıdır. 1, 2, 2b, 2c, 3a–3d ve 4 yapıldı; tekrarlanmaz.
 
 1. **test-engineer** — `backend/tests/test_images_pinned.py`: `CHANNEL_EXEMPT`'e yeni squid özeti aynı gerekçeyle
    eklenir, eski satır kalır. Test: `uv run pytest -q tests/test_images_pinned.py`.
@@ -449,9 +533,30 @@ yerelde geçmeden başlamaz.
    - **3d Harcama tablosu dizinleri:** yeni LiteLLM açıldıktan sonra iki dizinin kurulma süresi ve yerel
      `LiteLLM_SpendLogs` satır sayısı ölçülür. Sunucudaki satır sayısı TL üzerinden salt okuma sayımıyla alınır. Tahmini
      süre ve "yazmayı kilitlemez" notu bakım penceresi notuna yazılır (Doğrulama ve dağıtım).
+   - **3e (s4) 3b'nin kayıtta sonucu olmayan maddeleri** (Bugün › 3b sonuçları). devops raporunda sonucu varsa yönetici
+     aynen kayda yazar; yoksa devops yerelde koşar (commit'siz, yalnızca sayı, durum ve anahtar adı; belirteç değeri
+     basılmaz, security şart 5): 3b-3 (docs/05 uyum denemesinin iki yolu, anahtar uzunluğu ayarının adı,
+     `disable_custom_api_keys` denetiminin yeri, `make litellm-settings`), 3b-4 (koruma sonuç sayacının istek, akışsız
+     ve akışlı cevap aşamalarında artması; koruma servisi durunca fail-open satırının metni), 3b-6
+     (`tests/live/test_mcp_server_idempotent_live.py`, `make test-live` düzeniyle). 3b-3'ün uyum denemesi yalnızca
+     `requester_custom_headers` kuralını denetler; belirteç yolunun (`requester_metadata.headers`) sonucu değildir
+     (GTI). Sapma (belirteç yolu dışında) tetiktir: iş durur, TL'ye seçenek gider. Sonuç security'ye (3b-3, 3b-4) ve
+     integrations-engineer'a (3b-6) bilgi olarak gider.
+   - **3f (s4) GIN dizinlerini yeniden kurma denemesi:** yerel `hisar` ve `langfuse` veritabanlarında Bugün'deki sekiz
+     GIN dizini tek tek `REINDEX INDEX CONCURRENTLY` ile kurulur; öncesinde ve sonrasında geçersiz dizin sayısı
+     (`pg_index.indisvalid`) 0, süre ve çıkış kodu rapora. Bütün veritabanlarında GIN, `bpchar` btree ve
+     `gist_trgm_ops` dizinlerini listeleyen salt okuma sorgusu da burada denenir; sunucu adımının komut listesi bu
+     denemeden çıkar (yönetici TL'ye tek sayfa verir). Uygulama servisleri açıkken koşulur (yazmayı kilitlemediği
+     görülür). Hata ya da geçersiz dizin kalırsa durulur, TL'ye sorulur.
 4. **yönetici (K2 b)** — dal `origin`'e gönderilir, `gh workflow run security-nightly.yml --ref claude/im` koşar. İki
    imaj işinde kalan bulgular imaj, açık, paket, düzeltilmiş sürüm ve yayın tarihiyle rapora çıkarılır.
 5. **devops** — `infra/security/trivyignore.yaml`, adım 4 ve 3c listelerine göre.
+   - (s4) Girdi hazır: taslak (oturum scratchpad'i `trivyignore-taslak.yaml`, 167 girdi, her girdi `purls@<kurulu
+     sürüm>`, Go / Python ikilisinde `paths`, `expired_at` 2027-01-31, `shadow` 2027-01-15). Security danışması §11
+     ŞARTLI: şart 4 (sıra 25 sürüm dizgesi, sıra 26 "doğrulanmadı") ve şart 5 (42 danışma metni aynen, "security
+     doldurur" yok) taslağa uygulandı; şart 1 (k3s'te UDP / DTLS dinleyici yok) ve şart 2 (pod → düğüm kapalı) yerelde
+     geçti, ölçüm çıktısı commit iletisine ve kayda; şart 3 (Traefik Go sürümü) bilgi, TL'ye takip notu. Taslak GGI
+     satırlarını değiştirmez, onlara eklenir.
    - Satır yalnızca iki durumda girer: düzeltilmiş sürüm iki haftalık değil, ya da yukarı akış imajı henüz yok.
      Her satırda `id`, en dar `purls` / `paths`, `statement` ve `expired_at` (≤ 45 gün) bulunur. `statement` nedeni,
      kapatıcıyı ve kapsadığı imajların hepsini adıyla yazar.
@@ -465,21 +570,28 @@ yerelde geçmeden başlamaz.
      `Güvenlik danışması:` satırı bulunur.
    - Yalnızca IM2 imajlarında görülen bulguya satır yazılmaz (düzeltmeleri kurulabilir). Daraltılamayan satır çıkarsa
      durulur, TL'ye sorulur.
-   - Test: `uv run pytest -q tests/test_pip_audit_ignore.py`. Dalda `workflow_dispatch` yeniden koşar: kendi imaj işi
-     yeşil, dış imaj işinde bulgu yalnızca IM2 imajlarında.
+   - Test: `uv run pytest -q tests/test_pip_audit_ignore.py`. (s4) Commit'ten önce birleşik dosyayla yerel tam Trivy
+     koşusu (`make security-scan`; yerel imajlar arm64 çeşidi): IM2 dışı imajlarda kalan 0 beklenir, sonuç commit
+     iletisine. Resmi doğrulama (security şart 4) dalda `workflow_dispatch` koşusudur (amd64): kendi imaj işi yeşil,
+     dış imaj işinde bulgu yalnızca IM2 imajlarında (kabul 1–2). Dal koşusunda kalan IM2 dışı bulgu keşiftir: devops
+     aynı kurallarla satır ekler (danışmalı imajda security), daraltılamazsa durulur. Teslimde auditor 42 danışmalı satırı sayar (security şart 5).
 6. **test-engineer** — `test_images_pinned.py`: eski squid satırı silinir; `CHANNEL_EXEMPT` tek satıra (yeni özet)
    döner. Test: aynı dosya.
-7. **LiteLLM satırları** (Etki haritası › LiteLLM tablosu). Yalnızca 3b'nin sonucu security'den sapmasız döndükten
-   sonra yapılır; satırların metni değişir, davranış aynı kalır.
+7. **LiteLLM satırları** (Etki haritası › LiteLLM tablosu). (s4) Ön koşul: kabul 4'ün belirteç maddesi hariç 3b
+   sapmasız, yani security şart 1–3 ve public-api kararı kayıtta (§10, geçti / KABUL) ve 3e kayıtta sapmasız. Her
+   satır yalnızca dayandığı 3b maddesi kayıtta doğrulanmışsa güncellenir; belirteç yoluna dayanan satır güncellenmez
+   (GTI). Satırların metni değişir, davranış aynı kalır; metin doğrulanmamış bir şey söylemez.
    - 7a. integrations-engineer: `litellm_mcp.py:51`, `test_litellm_mcp.py:45`, `docs/02-veri-modeli.md:1534`.
      Test: `tests/modules/connections`.
    - 7b. platform-engineer: guard ve inference satırları. Test: `tests/modules/guard`, `tests/modules/inference`.
    - 7c. public-api-engineer: `docs/03-api-sozlesmesi.md:1870`.
    - 7d. test-engineer: `tests/live/test_mcp_server_idempotent_live.py:1`, `tests/test_litellm_config.py:68`.
    - 7e. agent-engineer: `tests/agent_service/test_guard_gateway_flow.py:5,10,68`.
-   - 7f. devops: `docs/05-litellm-gateway.md:94,155` (3b'de doğrulanan sürüm ve tarih),
-     `infra/observability/loki/rules/fake/logs.yml:139`, `infra/observability/loki/log_alarm_test.py:49`.
-     Test: `make log-alarm-test` ve ruff (`../infra`).
+   - 7f. devops: (s4) `docs/05-litellm-gateway.md:155` (1.103.11 ve 2026-12-17; 3b-1 / security şart 3),
+     `infra/observability/loki/rules/fake/logs.yml:139`, `infra/observability/loki/log_alarm_test.py:49` (3e'de
+     görülen fail-open metni). docs/05:94 ve "Koruma belirteci ve izler" bölümü değişmez: belirteç yolu doğrulanmadı,
+     bölümü GTI yeniden yazar; 1.103.11 adı orada "doğrulandı" anlamında geçmez. Test: `make log-alarm-test` ve ruff
+     (`../infra`).
 8. **Aşama 2 — kendi imajlarda `shadow` (en erken 2026-12-30).** Önkoşullar: GGI adım 7 main'de ve IM dalı main'e
    yetiştirilmiş (birleştirme commit'iyle; rebase yok).
    - 8a. devops (veto security): `infra/watermark/Dockerfile` ve `infra/sandbox/Dockerfile`'da `APT_SNAPSHOT` →
@@ -498,13 +610,39 @@ yerelde geçmeden başlamaz.
 - Her aşamada teslimden önce tek tam koşu: `backend-gates` kapı komutları ve iki ruff, çıkış kodlarıyla. E2E yok.
   Teslim kapısında `CHANNEL_EXEMPT`'in tek satır olduğu denetlenir.
 - Teslim kapısı: reviewer ve auditor; kiracı, loglama ve tedarik zinciri için security (s3: Langfuse'un ağ erişimi
-  dahil); LiteLLM dış yüzü için public-api-engineer. (s3) `test_agent_docs.py` tam koşuda yeşil (2c).
-- Push TL isteyince yapılır; ardından CI yeşil ve birleştirme.
+  dahil; s4: daraltılmış kabul 4, adım 5 şartları, 3e, 3f); LiteLLM dış yüzü için public-api-engineer. (s3)
+  `test_agent_docs.py` tam koşuda yeşil (2c). (s4) Teslim kabul 4'ü daraltılmış metniyle ölçer; belirteç bulgusu
+  teslimde açık bulgu değil, GTI'ye bağlı açık risktir (rapor › açık riskler).
+- Push TL isteyince yapılır; ardından CI yeşil ve birleştirme. (s4) Birleştirme dağıtım değildir, ama main'den
+  koşan her `update.sh` IM'i de götürür; bu yüzden aşağıdaki sayım birleştirmeden önce yapılır.
+- **(s4) Sunucu dağıtım koşulu (security §10 şart 1–2, TL kararı §13).** Komutları yönetici tek sayfa hazırlar
+  (security §10 madde 4 sorguları, 3f'nin dizin listesi), TL koşar; yalnızca sayı ve `min` / `max` tarih yazılır,
+  değer, iz kimliği ve içerik basılmaz (security şart 5). Sonuçlar kayda girer (şart 1 doğrulaması).
+  - Sayım: (1) ClickHouse `events_full` son kaydı ve `LiteLLM_SpendLogs` son kaydı (izler akıyor mu); (2)
+    `hisar-guard-token`, `x-hisar-guard-token` ve JWT deseni sayısı ve tarih aralığı: `events_full`, `events_core`,
+    eski `traces` / `observations`; (3) RustFS `langfuse` kovasında aynı dizgeyi içeren nesne sayısı ve tarih aralığı;
+    (4) Langfuse Postgres ve LiteLLM veritabanında aynı sayım (beklenen 0); (5) `docker compose version` ≥ 2.17; (6)
+    bütün veritabanlarında GIN dizinleri ve boyutları, `bpchar` btree ve `gist_trgm_ops` sayısı, geçersiz dizin sayısı.
+  - **Durum A** — izler akıyor: `events_full`'ın son kaydı `LiteLLM_SpendLogs`'un son kaydından en çok bir saat
+    önce (öneri eşik). Sızıntı KSD'den beri zaten var, IM kötüleştirmez: IM tek başına dağıtılabilir; GTI ilk
+    güncellemede gelir (GTI S2). Akış var ama asistan çağrısı olduğu hâlde belirteç sayısı 0 ise (beklenmeyen) sonuç
+    security'ye gider, A / B kararını TL verir.
+  - **Durum B** — izler akmıyor ya da akış ölçülemedi: IM'in 2b adımı sızıntıyı sunucuda ilk kez başlatır. IM, GTI ile aynı `update.sh` koşusunda
+    çıkar. Öneri sıra (yönetici): main'de bekleyen öteki işler (NA2, WA, EVS) IM birleşmeden önce sunucuya çıkar;
+    sonra IM birleşir, GTI adım 2–4 izler; ikisi main'deyken tek güncelleme. Bu arada main'den sunucu güncellemesi
+    yapılmaz (`Acil:` dahil, TL yazılı karar verirse ayrı).
+  - (5) düşükse S1 (b) uygulanır ve TL'ye bildirilir (s3 satırı aşağıda).
+  - Silme kararı ve eski izlerin temizliği IM'de yok (GTI K3).
 - **Sunucu, aşama 1 (TL onayıyla):** önce `preflight.sh`, sonra `update.sh --maintenance`. Bakım penceresinin
   gerekçesi: çekirdek imajlar (Postgres, Redis, kasa, nesne deposu, LiteLLM) yeniden başlar. Pencere süresine 3d'nin
   dizin tahmini eklenir. Yedek update.sh adımında alınır; elle `git pull` yapılmaz.
 - (s3) Dağıtım öncesi (TL üzerinden): sunucuda `docker compose version` ≥ 2.17 (S1 (a), `depends_on.restart`).
-  Düşükse S1 (b) uygulanır ve TL'ye bildirilir.
+  Düşükse S1 (b) uygulanır ve TL'ye bildirilir. (s4) Bu ölçüm yukarıdaki sayımın (5) maddesidir.
+- **(s4) GIN dizinleri (yönetici kararı, öneri):** `update.sh --maintenance` bittikten ve servisler `healthy`
+  olduktan sonra, pencere dışında, TL sayımın (6) listesindeki her GIN dizinini tek tek `REINDEX INDEX CONCURRENTLY`
+  ile kurar (3f'de denenen komutlar). Sonra geçersiz dizin sayısı 0 ve süre kayda. Yazmayı kilitlemez; pencereyi
+  uzatmaz. Sayımda `bpchar` btree ya da `gist_trgm_ops` dizini çıkarsa (yerelde 0) onlar da aynı yolla kurulur ve
+  TL'ye bildirilir. Yarıda kalan işlemin geçersiz kopyası (`_ccnew`) kalırsa devops sorgusuyla bulunur, TL siler.
 - (s3) Redis ve Langfuse: `compose.yml` değiştiği için update.sh Langfuse adımını (`make up-obs`) koşar;
   `redis-langfuse` yeni imajla, `langfuse` yeni ortamla yeniden kurulur. S1 (a): işçi ve web Compose tarafından yeniden
   başlatılır. S1 (b): update.sh bittikten sonra TL `langfuse-worker` ve `langfuse`'u Compose ile yeniden başlatır
@@ -512,17 +650,25 @@ yerelde geçmeden başlamaz.
 - Sunucu kontrolleri:
   - `docker compose ps` her serviste `healthy`, `make gpu-check` geçer.
   - (s3) Langfuse: dağıtımdan sonra güncel bir asistan çağrısının izi `events_full`'da yeni satır olarak görünür
-    (pozitif kontrol; sunucuda da izler akmıyorsa aşağıdaki belirteç kontrolü bu satır olmadan anlamsızdır).
-    Dağıtımdan önce sunucuda `events_full`'ın son kaydının tarihi alınır (kesintinin sunucudaki kapsamı, TL'ye).
+    (pozitif kontrol). (s4) Dağıtım öncesi `events_full` son kaydı yukarıdaki sayımın (1) maddesidir.
+  - (s3) Langfuse ağ erişimi: security s3 şart 5 (kimliksiz / yanlış kimlik 401, negatif kontrol, `ss -ltn` 3000
+    yalnızca 127.0.0.1, dışarıdan erişim yok; §9 satırıyla).
+  - (s4) public-api §10 "Sunucuda koşulacak maddeler" 1–5 (WAF üzerinden dış istek, güçlü model) ve security §11
+    şart 1–2'nin sunucu tekrarı (k3s'te UDP / DTLS dinleyici yok, pod → düğüm kapalı).
   - Prometheus'ta metrik adlarının serisi var (GPU sunucusunda node-exporter, nginx, alloy için `make gpu-up`).
-  - KSD2 adım 10 emsaliyle güncel bir asistan çağrısının Langfuse izinde ve `LiteLLM_SpendLogs` satırında koruma
-    belirteci bulunmaz. Sonuç TL'ye gider.
+  - KSD2 adım 10 emsaliyle güncel bir asistan çağrısının `LiteLLM_SpendLogs` satırında koruma belirteci bulunmaz.
+    (s4) Langfuse izindeki belirteç IM'de "bulunmaz" diye ölçülmez: Durum A'da sayı TL'ye raporlanır (beklenen > 0,
+    GTI'ye kadar); Durum B'de IM GTI ile çıktığı için ölçüt GTI'nin sunucu kabulüdür.
 - Birleştirmeden sonra main'deki ilk gece koşusu kabul ölçütü 1–2'nin kanıtıdır. Aşama 2 için de aynı.
 
 ### Tetik ve risk
 
 - Tetik: yapılandırma değişikliği gereken sürüm; IM2 dışında hat değişimi; metrik adı değişikliği; 3b'de herhangi
   bir sapma; daraltılamayan istisna; sağlık kontrolünde kırmızı. Bu durumlarda iş durur, TL'ye seçenek gider.
+- (s4) Tetik: 3e'de belirteç yolu dışında sapma; 3f'de hata ya da geçersiz dizin; 3b'nin belirteç bulgusunun
+  1.103.4'te olmadığının görülmesi (gerileme olur, kabul 4 tutmaz); sunucu sayımında Langfuse Postgres ya da LiteLLM
+  veritabanında belirteç > 0 (GTI'nin kapsamadığı depo); dağıtım koşulunun dışında bir sırayla sunucu güncellemesi
+  gerekmesi.
 - (s3) Tetik: 2b'den sonra iz yine düşmüyorsa (başka kök neden; yeni düzeltme planda yok); Langfuse'un erişilebildiği
   ağlar Etki haritası › Langfuse'da yazılandan farklıysa; S1 (a) yerelde tutmazsa ve S1 kararı (b)'ye düşmeyi
   kapsamıyorsa; `update.sh` ya da başka betik değişikliği gerekirse (planda yok).
@@ -535,7 +681,8 @@ yerelde geçmeden başlamaz.
 
 ### Anayasa / ADR etkisi
 
-Yok. ADR-079 ek 1'in kural 1–3'üne uyulur. §8 tablosunda sürümle geçen tek kalem (ClickHouse 26.4) IM2'de.
+Yok. ADR-079 ek 1'in kural 1–3'üne uyulur. (s4) ADR-104 ek 5'in geri dönüş koşulu ve eki GTI'dedir; IM ADR
+metni yazmaz. §8 tablosunda sürümle geçen tek kalem (ClickHouse 26.4) IM2'de.
 (s3) `.claude/agents/devops.md:49` örnek metni değişir (adım 2c): ajan dışı yol, TL onaylı (§7), denetmenin anayasa
 değişikliği incelemesi (ADR-098 ek 5; madde 5'in "yalnızca yol" kapsamında değil, metin değişikliği). Harfiyen metin
 `docs/planlar/IM-ekler.md`. ANAYASA ve ADR metni değişmez. Langfuse yapılandırması ADR-005 ekinin (H16) kararlarını
@@ -560,3 +707,10 @@ değiştirmez.
 | Teslim notları (Güvenlik danışması, `bao-restore-verify`, Go stdlib + IM2, dizin süresi, `CHANNEL_EXEMPT`) | Adım 5, 8a; 3a; 3c, 5; 3d ve dağıtım; 6 ve doğrulama |
 | Sunucu dağıtımı, bakım penceresi | Doğrulama ve dağıtım |
 | Sahipler | Adım → sahip; adımlar |
+| (s4) "öneri a uygundur": kabul 4 daraltılır (gerileme yok; belirteç GTI'nin kabulü) | Sürüm 4 değişiklikleri 1; Sayfa 1 kabul 4, kapsam dışı; TL kararları › 3b tetiği; Doğrulama › teslim kapısı |
+| (s4) Sunucu dağıtımı security şart 1–2'ye bağlı (sayım; A tek başına, B GTI ile; komutları TL koşar) | Sürüm 4 değişiklikleri 2; kabul 6; Doğrulama › Sunucu dağıtım koşulu; Tetik (s4) |
+| (s4) Adım 7 ön koşulu "kabul 4 hariç 3b sapmasız"; 7f gerçek dışı yazdırmaz | Adım 7 ve 7f; adım 3e; Etki haritası › LiteLLM tablosu (`:94` kalır, `:155`, Loki, MCP satırları) |
+| (s4) PostgreSQL 16.16 etki haritasında; GIN REINDEX önerili yönetici kararı | Bugün › PostgreSQL 16.16; hazır çözüm (s4); Etki haritası › PostgreSQL; adım 3f; Doğrulama › GIN dizinleri; TL kararları › GIN |
+| (s4) Kalan adımlar 5 (taslak, security §11 şartları), 6, 7a–f, teslim, birleştirme | Adımlar (s4 sırası); adım 5 (s4); adım 6; adım 7 |
+| (s4) Adım 4 süreç sapması kayıtta, tekrar yok | Sürüm 4 değişiklikleri 6; TL kararları › Süreç sapması |
+| (s4) "Diğer şeylerde uygundur devam et" | GTI planı ayrı (TL kararları; Bugün › GTI ile ilişki); EVS bu planın dışında |
