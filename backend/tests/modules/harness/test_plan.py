@@ -461,6 +461,19 @@ async def test_no_plan_in_voice_channel_or_phone_call():
     assert len(model.calls) == 1 and "write_todos" not in names(model.calls[0]) and steps_of(out) == []
 
 
+async def test_voice_channel_answer_carries_required_step_notice():
+    """Koşul 5: ses kanalında plan kapalı; zorunlu satırlı asistan plansız cevap verince not yine eklenir (telefon
+    dahil); zorunlu satırı olmayan asistanda not yok."""
+    from tests.modules.harness.test_phone_caller import phone
+    out = await build(Model(answer("Merhaba.")), FLOW_DEF).handle(PORTAL, ask("Merhaba", hisar_channel="voice"))
+    assert text_of(out) == "Merhaba.\n\nNot: asistanın iş akışındaki zorunlu adım yapılmadı."
+    caller = replace(await phone(), phone_assistant="jira-asistani")
+    out = await build(Model(answer("Merhaba.")), FLOW_DEF).handle(caller, ask("Merhaba"))
+    assert text_of(out).endswith("zorunlu adım yapılmadı.")
+    out = await build(Model(answer("Merhaba."))).handle(PORTAL, ask("Merhaba", hisar_channel="voice"))
+    assert text_of(out) == "Merhaba."
+
+
 # --- kanallar ve görünüm ------------------------------------------------------------------------------------------
 async def test_sealed_assistant_plan_step_is_stripped():
     from modules.harness.domain.assistant import AssistantDefinition

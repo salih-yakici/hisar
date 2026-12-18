@@ -121,8 +121,9 @@ async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[st
 
 
 def plan_notice(r: RunState) -> str:
-    """Planın cevaba eklenen notu: plan aracı koştuysa onun notu; zorunlu iş akışı satırı olan asistanda plan hiç
-    koşmadıysa "zorunlu adım yapılmadı" (security koşul 5, yönetici kararı: garanti yazılandan geniş görünmez)."""
+    """Planın cevaba eklenen notu: plan aracı koştuysa onun notu; zorunlu iş akışı satırı olan asistanda kök çalıştırmada
+    plan hiç koşmadıysa "zorunlu adım yapılmadı" (security koşul 5, yönetici kararı: garanti yazılandan geniş görünmez).
+    Plan kapalı ses kanalında da (telefon dahil) not eklenir: garanti kanaldan bağımsızdır."""
     if r.plan_notice is not None:
         return r.plan_notice
-    return notice(None, r.assistant.workflow, ask=False) if r.plan_on else ""
+    return notice(None, r.assistant.workflow, ask=False) if r.sub.depth == 0 else ""

@@ -546,11 +546,12 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   Sentetik çağrı aynı zincirden geçer (araç sınırı, `WriteGate`, iz); kullanıcı girdisinin koruma denetimi (`judge`)
   planlayıcı çağrısında yapılır.
 - **Zorunlu adım garantisi** (iş akışı `workflow`, satır + zorunlu; yönetici kararı, security koşul 5): tanımda zorunlu
-  satır varsa kök çalıştırma plansız başlamaz (`always` gibi). Zorunlu satır planda yoksa, düzenlemeyle düşürülürse ya da
-  gözden geçirici çıkarırsa doğrulayıcı reddeder. Zorunlu adım başarısız olursa plan durur. Plan reddedilir, durur,
-  bütçeye takılır ya da hiç koşmazsa cevabın sonuna kod sabit not ekler: "Not: asistanın iş akışındaki zorunlu adım
-  yapılmadı." **Garanti bu kadardır:** zorunlu adımın planda yer alması ve sonucuyla birlikte bildirilmesi; adımın
-  içeriğinin doğruluğunu değil, yürütülüp yürütülmediğini güvenceye alır.
+  satır varsa kök çalıştırma plansız başlamaz (`always` gibi). Zorunlu satır planda yoksa, düzenlemeyle düşürülürse ya
+  da gözden geçirici çıkarırsa ya da yeni kimlikle yeniden yazarsa doğrulayıcı reddeder. Zorunlu adım başarısız olursa
+  plan durur. Plan reddedilir, durur, bütçeye takılır ya da hiç koşmazsa cevabın sonuna kod sabit not ekler: "Not:
+  asistanın iş akışındaki zorunlu adım yapılmadı." Ses kanalında (telefon dahil) plan kapalıdır; zorunlu satırlı
+  asistanın sesli cevabına da aynı not eklenir. **Garanti bu kadardır:** zorunlu adımın planda yer alması ve sonucuyla
+  birlikte bildirilmesi; adımın içeriğinin doğruluğunu değil, yürütülüp yürütülmediğini güvenceye alır.
 - **Plan nesnesi** (`domain/plan.py`, saf): hedef, adımlar (kimlik `s<n>`, içerik ≤ 200, beceri ya da `general`,
   beklenen çıktı, bağımlılık, zorunlu, iş akışı satırı, durum, sonuç), varsayımlar, durum (`running | done | stopped |
   budget | failed`) ve harcama. Planlayıcının, gözden geçiricinin ve düzenlemenin çıktısı **tek doğrulayıcıdan**
