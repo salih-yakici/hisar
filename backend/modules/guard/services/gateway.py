@@ -1,4 +1,4 @@
-"""Geçit koruma ucu (KS › Geçit akışı; LiteLLM 1.103.4 Generic Guardrail API): `hisar-koruma` (istek ve cevap: kural
+"""Geçit koruma ucu (KS › Geçit akışı; LiteLLM 1.103.11 Generic Guardrail API): `hisar-koruma` (istek ve cevap: kural
 katmanı + çıktı anlamı), `hisar-koruma-anlam` (istek: girdi anlamı, `stage: semantic`) ve `hisar-koruma-yonlendir`
 (istek: girdi yönlendirmesi olan profilde girdi anlamı ve talimat, `stage: redirect`; `redirect_stage.py`, KYR).
 
@@ -100,7 +100,7 @@ class Stage(StrEnum):
 
 
 class Action(StrEnum):
-    """Generic Guardrail API yanıt eylemi (LiteLLM 1.103.4)."""
+    """Generic Guardrail API yanıt eylemi (LiteLLM 1.103.11)."""
     NONE = "NONE"
     BLOCKED = "BLOCKED"
     INTERVENED = "GUARDRAIL_INTERVENED"

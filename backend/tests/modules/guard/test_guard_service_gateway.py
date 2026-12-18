@@ -1,4 +1,4 @@
-"""guard-service geçit koruma ucu (KS adım 7): LiteLLM 1.103.4 Generic Guardrail API biçimiyle kimlik, takım → kurum,
+"""guard-service geçit koruma ucu (KS adım 7): LiteLLM 1.103.11 Generic Guardrail API biçimiyle kimlik, takım → kurum,
 imzalı koruma belirteciyle profil seçimi, kural katmanı, geçmiş araç argümanı, cevaptaki araç argümanı (yalnızca
 ENGEL), akış turları ve sayım."""
 import asyncio

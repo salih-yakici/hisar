@@ -1,6 +1,6 @@
 """guard-service API testlerinin ortak kurgusu (KS adım 7): sahte kapsam (`tests/contracts/guard/fakes.py`), sahte
-takım → kurum, bellek içi akış durumu, yönlendirme belleği ve yargıç anahtarı kaydı (KYR), test anahtarlarıyla imzalı koruma belirteci ve LiteLLM 1.103.4 istek biçimi
-(`GenericGuardrailAPIRequest`; canlı deneme `scratchpad/ks7b-exp`)."""
+takım → kurum, bellek içi akış durumu, yönlendirme belleği ve yargıç anahtarı kaydı (KYR), test anahtarlarıyla imzalı koruma belirteci ve LiteLLM 1.103.11 istek biçimi
+(`GenericGuardrailAPIRequest`; canlı deneme 1.103.4, `scratchpad/ks7b-exp`)."""
 from __future__ import annotations
 
 import json
@@ -224,7 +224,7 @@ def litellm_body(input_type: str, texts: list[str], *, team: str | None = "team-
                  legacy_token: str | None = None, rows: list[dict[str, Any]] | None = None,
                  tool_calls: list[dict[str, Any]] | None = None, call_id: str = "call-1", stage: str | None = None,
                  key_hash: str = "hash-acme-key") -> dict[str, Any]:
-    """LiteLLM 1.103.4 `GenericGuardrailAPIRequest.model_dump(mode="json")` biçimi. `token` yeni adla, `legacy_token`
+    """LiteLLM 1.103.11 `GenericGuardrailAPIRequest.model_dump(mode="json")` biçimi. `token` yeni adla, `legacy_token`
     geçiş adıyla (ADR-104 Ek 5)."""
     headers = {"content-type": "application/json", "authorization": "[present]"}
     if token is not None:
@@ -235,7 +235,7 @@ def litellm_body(input_type: str, texts: list[str], *, team: str | None = "team-
             "structured_messages": rows, "images": None, "tools": None, "texts": texts,
             "request_data": {"user_api_key_team_id": team, "user_api_key_hash": key_hash,
                              "user_api_key_user_id": "default_user_id"},
-            "request_headers": headers, "litellm_version": "1.103.4",
+            "request_headers": headers, "litellm_version": "1.103.11",
             "additional_provider_specific_params": {"stage": stage} if stage else {},
             "tool_calls": tool_calls, "model": "fake"}
 
