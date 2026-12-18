@@ -104,12 +104,12 @@ async def test_planning_and_memory_tools_only_in_autonomous_task():
     kademede (bellek yalnızca görevde; plan her kanalda, ayrı testte)."""
     from langgraph.store.memory import InMemoryStore
 
-    from modules.studio.contract import Definition
+    from modules.studio.contract import Definition, PlanMode
     store = InMemoryStore()
 
     async def stores(tenant_id):
         return store
-    definition = Definition("medium", "Sen not asistanısın.", (), 0.1, planning=True, task_memory=True)
+    definition = Definition("medium", "Sen not asistanısın.", (), 0.1, plan_mode=PlanMode.WHEN_NEEDED, task_memory=True)
 
     def build(model):
         return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
@@ -136,11 +136,11 @@ async def test_planning_and_memory_tools_only_in_autonomous_task():
 async def test_plan_tool_in_portal_chat_and_off_without_plan_mode():
     """AM2 → PY: plan modu açık asistanda portal sohbetinde de plan aracı (`write_todos`) verilir, açıklaması kısa;
     plan modu kapalıysa araç yok. Planın yürütülmesi `test_plan.py`'de."""
-    from modules.studio.contract import Definition
+    from modules.studio.contract import Definition, PlanMode
     from tests.modules.harness.test_mcp_write import PORTAL
 
-    def build(model, planning=True):
-        definition = Definition("medium", "Sen analistsin.", (), 0.1, planning=planning)
+    def build(model, plan_mode=PlanMode.WHEN_NEEDED):
+        definition = Definition("medium", "Sen analistsin.", (), 0.1, plan_mode=plan_mode)
         return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                            Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, Dir(), Client(),
                            pending=Pending(), checkpoints=checkpoints_of(SAVER), model_context=lambda role: 16384)
@@ -150,5 +150,5 @@ async def test_plan_tool_in_portal_chat_and_off_without_plan_mode():
     assert len(json.dumps(schema, ensure_ascii=False)) < 2000                  # varsayılan metin 4500 karakter (AM)
 
     model = ScriptedModel(answer("Merhaba."))
-    await build(model, planning=False).handle(PORTAL, ask("Merhaba"))
+    await build(model, plan_mode=PlanMode.OFF).handle(PORTAL, ask("Merhaba"))
     assert "write_todos" not in {t["function"]["name"] for t in model.calls[0][1].get("tools") or []}
