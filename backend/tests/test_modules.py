@@ -36,6 +36,7 @@ PROCESS_MODULES = {
     "apps/guard_service": {"guard"},
     "apps/sandbox_service": {"sandbox"},
     "apps/sandbox_egress": {"sandbox"},
+    "apps/docgen_service": {"docgen", "platform"},
 }
 # Tablo erişimi denetlenen süreçler: `apps/*/main.py` (ANAYASA §2)
 TABLE_PROCESSES = processes(BACKEND)
