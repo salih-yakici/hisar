@@ -37,6 +37,7 @@ from modules.harness.domain import run_trail, tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import SharedSessions
@@ -175,7 +176,6 @@ def call_args(request: ToolCallRequest) -> dict[str, Any]:
     return dict(request.tool_call.get("args") or {})
 
 
-PLAN_TOOL = "write_todos"            # çerçevenin plan aracı (TodoListMiddleware; OT O4, AM2 her kanalda)
 PLAN_ITEMS_MAX, PLAN_ITEM_CHARS = 20, 200
 PLAN_STATUSES = ("pending", "in_progress", "completed")
 

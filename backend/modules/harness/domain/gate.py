@@ -10,6 +10,7 @@ LEASE_S = 60            # tazelenmeyen kira bu kadar sonra düşer (yük okuma d
 HEARTBEAT_S = 15        # yaşam sinyali aralığı: kira süresinde dört tazeleme, üç kaçırma tolere edilir
 
 
-def max_run_s(max_turns: int, tool_timeout_s: int, delegate_timeout_s: int) -> int:
-    """En uzun koşu (sn): her araç turu en çok araç zaman aşımı kadar, üstüne bir alt asistan çağrısının tamamı."""
-    return max_turns * tool_timeout_s + delegate_timeout_s
+def max_run_s(max_turns: int, tool_timeout_s: int, delegate_timeout_s: int, plan_timeout_s: int) -> int:
+    """En uzun koşu (sn): her araç turu en çok araç zaman aşımı kadar, üstüne bir alt asistan çağrısının tamamı ve bir
+    planın süresi (PY; plan aracı araç süre sınırına girmez, kendi süresiyle kırpılır)."""
+    return max_turns * tool_timeout_s + delegate_timeout_s + plan_timeout_s
