@@ -40,8 +40,7 @@ class DefinitionIO(OutModel):
     api_auto_tools: list[str] = Field(default_factory=list[str])       # auto: onaysız çalışan yazma araçları
     delegates: list["DelegateIO"] = Field(default_factory=list["DelegateIO"], max_length=5)   # alt asistanlar (ADR-047)
     code_network: bool = False                                    # sandbox'tan izin listesine HTTPS (ADR-053)
-    planning: bool | None = None              # eski plan anahtarı (true → when_needed; yok = false); PY 6c'de kalkar
-    # Plan modu (PY): boş → eski `planning` (true → when_needed, yoksa off); kapalıyken iş akışı ve plan onayı 422
+    # Plan modu (PY): boş → `off`; kapalıyken iş akışı ve plan onayı 422 (eski `planning` yalnız saklı tanımda okunur)
     plan_mode: PlanMode | None = None
     # İş akışı (PY K2): satır sınırı kurumun `plan_steps_per_run` kısıtı (studio); boş → yok
     workflow: list["WorkflowStepIO"] | None = Field(default=None, max_length=WORKFLOW_MAX)

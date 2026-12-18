@@ -938,8 +938,6 @@ export interface components {
              */
             plan_approval: boolean;
             plan_mode?: components["schemas"]["PlanMode"] | null;
-            /** Planning */
-            planning?: boolean | null;
             /** @default always */
             retrieval_mode: components["schemas"]["RetrievalMode"];
             /** Sampling */
