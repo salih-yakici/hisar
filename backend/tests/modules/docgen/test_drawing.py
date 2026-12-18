@@ -169,6 +169,21 @@ def test_font_files_are_verified(tmp_path):
     assert (font_files.FONTS_DIR / "LICENSE_DEJAVU.txt").is_file()
 
 
+@pytest.mark.parametrize(("family", "file"), [("Calibri", "Carlito-Regular.ttf"), ("calibri ", "Carlito-Regular.ttf"),
+                                              ("Arial", "LiberationSans-Regular.ttf"),
+                                              ("Helvetica", "LiberationSans-Regular.ttf"),
+                                              ("Garamond", "DejaVuSans.ttf"), ("", "DejaVuSans.ttf")])
+def test_theme_font_maps_to_a_metric_compatible_file(family, file):
+    assert Path(load_fonts().for_family(family)).name == file
+
+
+def test_every_registered_font_matches_its_digest_and_has_a_license():
+    for name, digest in FONT_SHA256.items():
+        assert hashlib.sha256((font_files.FONTS_DIR / name).read_bytes()).hexdigest() == digest
+        assert (font_files.FONTS_DIR / font_files.LICENSES[name]).is_file()
+    assert set(FONT_SHA256) == {"DejaVuSans.ttf", "Carlito-Regular.ttf", "LiberationSans-Regular.ttf"}
+
+
 def test_logo_and_notes_are_written():
     data = drawn(slide("cover"), {**slide("section"), "notes": "Konuşmacı notu"}, logo=PNG_1PX)
     prs = Presentation(io.BytesIO(data))
