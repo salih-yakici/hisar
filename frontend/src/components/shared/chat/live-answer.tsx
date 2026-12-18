@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ChatStepRef } from "@/lib/chat/types"
 import { StreamingAnswer } from "@/components/shared/chat/answer-parts"
-import { PlanCard, latestPlan, stepLabel } from "./steps"
+import { PlanCard, latestPlan } from "./plan-card"
+import { stepLabel } from "./steps"
 import type { ChatSpeaker } from "./conversation-types"
 
 export function LiveAnswer({

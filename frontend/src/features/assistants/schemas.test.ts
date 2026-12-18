@@ -24,7 +24,8 @@ describe("asistan formları", () => {
 
 describe("adım adım form", () => {
   it("her alan bir adıma ait; ad zorunlu, şablon değil (boş asistan)", async () => {
-    const { WIZARD_STEPS, wizardSchema } = await import("./schemas")
+    const { wizardSchema } = await import("./schemas")
+    const { WIZARD_STEPS } = await import("./wizard-steps")
     const all = WIZARD_STEPS.flatMap((s) => s.fields as readonly string[])
     expect(new Set(all)).toEqual(new Set(Object.keys(wizardSchema.shape)))
     const r = wizardSchema.safeParse({
@@ -148,12 +149,12 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
   })
 
   it("alan Davranış adımında", async () => {
-    const { WIZARD_STEPS } = await import("./schemas")
+    const { WIZARD_STEPS } = await import("./wizard-steps")
     expect(WIZARD_STEPS.find((s) => s.id === "behavior")?.fields).toContain("context_keep_pct")
   })
 
   it("adım sırası: Koruma adımı yok, Değerlendir Davranış ile Dene ve yayınla arasında (SAS)", async () => {
-    const { WIZARD_STEPS } = await import("./schemas")
+    const { WIZARD_STEPS } = await import("./wizard-steps")
     expect(WIZARD_STEPS.map((s) => s.id)).toEqual([
       "basics",
       "knowledge",
@@ -165,7 +166,7 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
   })
 
   it("Çalışma biçimi anahtarları Davranış adımında (SAS: çizildikleri adım)", async () => {
-    const { WIZARD_STEPS } = await import("./schemas")
+    const { WIZARD_STEPS } = await import("./wizard-steps")
     const behavior = WIZARD_STEPS.find((s) => s.id === "behavior")?.fields
     const capabilities = WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields
     for (const name of ["planning", "subtasks", "user_memory", "assistant_memory", "plan_approval", "task_memory"]) {
@@ -177,7 +178,8 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
 
 describe("arama kipi (RM)", () => {
   it("üç kip kabul edilir, değer kümesi dışı reddedilir; alan Yetenekler adımında", async () => {
-    const { WIZARD_STEPS, wizardSchema } = await import("./schemas")
+    const { wizardSchema } = await import("./schemas")
+    const { WIZARD_STEPS } = await import("./wizard-steps")
     for (const mode of ["auto", "routed", "always"]) expect(wizardSchema.shape.retrieval_mode.parse(mode)).toBe(mode)
     expect(wizardSchema.shape.retrieval_mode.safeParse("never").success).toBe(false)
     expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).toContain("retrieval_mode")

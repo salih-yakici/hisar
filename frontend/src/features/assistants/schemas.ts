@@ -335,60 +335,6 @@ export const wizardSchemaFor = (limits: TenantLimits, models?: readonly Availabl
 export const wizardSchema = wizardSchemaFor(TENANT_LIMITS_DEFAULT)
 export type WizardValues = z.infer<typeof wizardSchema>
 
-export const WIZARD_STEPS = [
-  { id: "basics", label: k("Temel"), fields: ["template_slug", "name", "description"] },
-  { id: "knowledge", label: k("Bilgi tabanı"), fields: ["collection_ids"] },
-  {
-    id: "capabilities",
-    label: k("Yetenekler"),
-    fields: [
-      "tools",
-      "skills",
-      "mcp",
-      "mcp_write",
-      "code_exec",
-      "code_network",
-      "browser",
-      "browser_read_only",
-      "retrieval_mode",
-      "voice",
-      "outcome",
-      "api_write",
-      "api_auto_tools",
-      "delegates",
-    ],
-  },
-  {
-    id: "behavior",
-    label: k("Davranış"),
-    fields: [
-      "model",
-      "temperature",
-      "max_tool_calls",
-      "context_keep_pct",
-      "output_format",
-      "system_prompt",
-      "stream",
-      "sampling",
-      // Çalışma biçimi katı (SAS): çizildikleri adım; doğrulama ve gönderim hatası buraya döner
-      "planning",
-      "subtasks",
-      "user_memory",
-      "assistant_memory",
-      "plan_approval",
-      "task_memory",
-      // Koruma profili ve anlamsal denetim (KS): Davranış adımının sonunda
-      "guard_profile",
-      "semantic_guard",
-      "guard_enabled",
-    ],
-  },
-  { id: "evaluate", label: k("Değerlendir"), fields: [] },
-  { id: "try", label: k("Dene ve yayınla"), fields: [] },
-] as const satisfies readonly { id: string; label: string; fields: readonly (keyof WizardValues)[] }[]
-
-export type WizardStepId = (typeof WIZARD_STEPS)[number]["id"]
-
 /** Kontrol listesi metni → maddeler: satır başına bir madde, boş satır atlanır. */
 export function checklistItems(text: string): string[] {
   return text

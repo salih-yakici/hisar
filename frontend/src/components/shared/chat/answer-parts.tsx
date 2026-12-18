@@ -12,7 +12,8 @@ import { formatBytes } from "@/lib/format"
 import { translate } from "@/lib/i18n"
 import type { ChatSpeaker } from "@/components/shared/chat/chat-conversation"
 import { CellBadge, SummaryCards, replySummary } from "@/components/shared/chat/answer-summary-parts"
-import { Steps, FailedSystems, EmptySystems, PlanCard, latestPlan } from "@/components/shared/chat/steps"
+import { PlanCard, latestPlan } from "@/components/shared/chat/plan-card"
+import { Steps, FailedSystems, EmptySystems } from "@/components/shared/chat/steps"
 
 /** Yazılmakta olan cevap: atıflar bitince bağlanır (kaynak listesi `done` ile gelir). */
 function SpeakerLabel({ speaker, fallback }: { speaker?: ChatSpeaker; fallback: string }) {

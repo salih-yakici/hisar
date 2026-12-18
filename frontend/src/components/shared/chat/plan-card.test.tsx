@@ -2,7 +2,8 @@ import { render, screen, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import type { ChatStepRef } from "@/lib/chat/types"
-import { PlanCard, StepItems, latestPlan, stepLabel } from "./steps"
+import { PlanCard, latestPlan } from "./plan-card"
+import { StepItems, stepLabel } from "./steps"
 import { chatStep } from "@/test/fixtures/chat"
 
 const plan = (todos: unknown): ChatStepRef => chatStep({ tool: "write_todos", arguments: { todos } })

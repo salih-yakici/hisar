@@ -10,7 +10,7 @@ import {
   XIcon,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { PLAN_TOOL, PlanCard, planItems } from "./steps"
+import { PLAN_TOOL, PlanCard, planItems } from "./plan-card"
 
 import { Button } from "@/components/ui/button"
 import { actionOutcomeValues } from "@/lib/api-types.gen"

@@ -8,7 +8,7 @@ import { useAssistantDependencies } from "@/features/assistants/hooks/use-assist
 import { issueKindValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
-import type { WizardStepId } from "@/features/assistants/schemas"
+import type { WizardStepId } from "@/features/assistants/wizard-steps"
 
 /** Sorunun bulunduğu yer: taslak, üretim / test sürümü ya da değerlendirme seti. */
 function where(issue: DependencyIssue, t: (key: string, o?: Record<string, unknown>) => string): string {
