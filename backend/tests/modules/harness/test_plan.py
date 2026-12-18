@@ -505,12 +505,13 @@ async def test_runs_api_plan_step_and_plan_card_keep_their_shape():
     """Dış sözleşme (public-api onayı, adım 4): `/v1/runs` `output.steps` plan adımı `content`, `status` aynen, yeni
     alanlar eklenir; plan onayı istemi bugünkü biçimde (`write_todos`, `todos`), yalnızca alan eklenmiş."""
     from tests.modules.harness.test_runs import service
-    model = Model(PLAN_CALL, plan(step("Oku", id="a"), step("Yaz", id="b", depends_on=["a"])), done(), review(),
-                  done(), answer("Bitti."))
+    model = Model(PLAN_CALL, plan(step("Oku", id="a"), step("Yaz", id="b", depends_on=["a"]),
+                                  assumptions=["Bu ayın bülteni"]), done(), review(), done(), answer("Bitti."))
     svc = service(lambda caller, body, **kw: build(model).handle(caller, body, **kw))
     done_run = (await svc.start(API, {"model": "assistant:jira-asistani", "input": "Rapor"})).run
     plan_step = done_run["output"]["steps"][0]
     assert plan_step["tool"] == "write_todos" and plan_step["ok"] is True
+    assert plan_step["arguments"]["assumptions"] == ["Bu ayın bülteni"]
     item = plan_step["arguments"]["todos"][1]
     assert (item["content"], item["status"]) == ("Yaz", "completed")
     assert {k: item[k] for k in ("id", "skill", "depends_on", "required", "outcome")} == {
@@ -522,3 +523,8 @@ async def test_runs_api_plan_step_and_plan_card_keep_their_shape():
     assert waiting["status"] == "requires_action" and action["tool"] == "write_todos"
     assert [(t["content"], t["status"]) for t in action["arguments"]["todos"]] == [
         ("Bülteni oku", "pending"), ("Envanteri tara", "pending")]
+    model = Model(PLAN_CALL, plan(step("Oku"), questions=[QUESTION]))    # son kullanıcılı API soru sorabilir
+    svc = service(lambda caller, body, **kw: build(model).handle(caller, body, **kw))
+    asked = (await svc.start(API, {"model": "assistant:jira-asistani", "input": "Bülteni incele", "user": "u-1"})).run
+    assert asked["status"] == "completed" and [(s["tool"], s["ok"], s["arguments"]) for s in asked["output"]["steps"]] == [
+        ("clarify", True, {"questions": [QUESTION]})]
