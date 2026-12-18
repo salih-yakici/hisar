@@ -383,6 +383,39 @@ CREATE TABLE guard_model_changes (    -- koruma (yargıç) modeli seçimi; kirac
   varsayılan profili ilk okumada paket varsayılanlarıyla, `monitor` kipinde kurulur.
 - **Modül rolü:** `hisar_m_guard` (`scripts/db_roles`, tablo sahipliği ANAYASA §2'den).
 
+## docgen modülü — kurum sunum şablonları (göç 0121, SM, ADR-108)
+
+```sql
+CREATE TABLE presentation_templates (  -- RLS + FORCE (USING ve WITH CHECK); hisar_ro kapalı (kurum içeriği)
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  id          uuid NOT NULL,          -- sunucuda nesneden önce ayrılır (varsayılan yok)
+  name        text NOT NULL,          -- 1–120 karakter (boşluk kırpılmış)
+  is_default  boolean NOT NULL DEFAULT false,   -- kurum başına tek: UNIQUE (tenant_id) WHERE is_default;
+                                      --  varsayılan yoksa Hisar şablonu
+  object_key  text NOT NULL,          -- CHECK: 'docgen/' || tenant_id || '/' || id (doğrulanmış .pptx)
+  logo_key    text,                   -- CHECK: docgen/<tenant_id>/<uuid>, object_key'den farklı (PNG / JPEG)
+  inventory   jsonb NOT NULL,         -- nesne: yerleşim rolleri, yer tutucu kutuları, tema renk ve yazı tipi adları;
+                                      --  metin içeriği ve görsel yok
+  size        bigint NOT NULL CHECK (size > 0),            -- saklanan (doğrulanan) baytlar
+  sha256      text NOT NULL,          -- 64 küçük onaltılık; çizim saklanan nesneyi buna karşı denetler
+  created_by  uuid,                   -- yükleyen kullanıcı (FK yok: kişi silinse de satır kalır)
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, id)
+);
+-- hisar_app: SELECT, INSERT, DELETE; UPDATE yalnızca (name, is_default, logo_key, updated_at)
+```
+
+- **Tek doğrulanmış nesne (security koşul 3, 4):** anahtar dosya adından ya da istek gövdesinden değil, kurum ve
+  sunucuda ayrılan kimlikten kurulur; CHECK başka kurumun önekine ya da başka kimliğe yazmayı reddeder. Anahtar, özet,
+  boyut ve envanter yalnızca eklemede yazılır: uygulama rolünün bu sütunlarda UPDATE yetkisi yok (yeni dosya = yeni
+  satır). Dosyanın kendisi nesne deposunda (`docgen/<kurum>/`), yalnızca `docgen-service` okur ve yazar.
+- **Yazma sırası (SM teslim notu 6):** kimlik önce ayrılır → docgen-service dosyayı doğrulayıp
+  `docgen/<kurum>/<kimlik>` adresine koyar → satır yazılır. Satır yazılamazsa (sınır, çakışma, veritabanı hatası)
+  nesne aynı istekte silinir; silme idempotenttir. Logo değişiminde yeni logo yeni kimlikle konur, satır güncellenir,
+  sonra eski logo silinir; satır güncellenemezse yeni logo silinir.
+- **Modül rolü:** `hisar_m_docgen` (`scripts/db_roles`, tablo sahipliği ANAYASA §2'den).
+
 ## Gömme ayarları (1.10.7, ADR-020)
 
 ```sql
@@ -680,6 +713,16 @@ Müşteri doküman silerse (YT3 K12): önce **Silinenler**'e gider — parçalar
 3. Nesne deposundaki nesneler (tüm sürümler, `t/<t>/c/<c>/d/<d>/` öneki) işlem sonrası silinir;
    başarısız olursa **süpürücü** (ingest-worker'da periyodik iş) DB'de karşılığı olmayan
    önekleri toplar. İşlenmekte olan dokümanın işi, satır yoksa sessizce biter.
+
+**Kurum sunum şablonu (göç 0121, SM; security koşul 11, SM teslim notu 6).** Süpürücü yok; sıra ve idempotentlik
+yetimi önler:
+1. Silmede önce nesneler (şablon ve varsa logo) docgen-service'te silinir; olmayan nesneyi silmek başarıdır.
+2. Sonra satır silinir ve `audit_log`'a kayıt düşer (aynı işlem).
+3. Nesne silinemezse istek hata döner, satır kalır; aynı istek tekrarlanabilir (1. adım idempotent). Satır
+   kalmadıkça nesne yetim kalmaz; yarıda kalan yüklemede nesne aynı istekte silinir (bkz. docgen modülü bölümü).
+
+Kurum silinirken (uygulama kurum silemez; yalnızca sahip rol, elle) satırlar CASCADE ile gider; nesne deposunda
+`docgen/<kurum>/` öneki toptan silinir. Önek kurum kimliğiyle başladığı için başka kurumun nesnesine dokunmaz.
 
 Yedekleme politikası 30 gün saklıyorsa "hemen silindi" diyemezsiniz. Sözleşmede
 saklama ve silme süreleri açıkça yazılmalı.
