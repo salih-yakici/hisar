@@ -149,7 +149,8 @@ def build_steps(raw: object, *, skills: Collection[str], workflow: Sequence[Work
                 done: Sequence[PlanStep], keep: Mapping[str, PlanStep], max_new: int, next_id: int,
                 trusted_rows: bool, mark_revised: bool = False) -> tuple[tuple[PlanStep, ...], int]:
     """Kalan adımların tek doğrulayıcısı: (adımlar, sıradaki kimlik). `done`: biten adımlar (değişmez). `keep`: henüz
-    başlamamış adımlar kimliğiyle (kimliği ve iş akışı satırı korunur; zorunlu adımın metni değiştirilemez).
+    başlamamış adımlar kimliğiyle (kimliği ve iş akışı satırı korunur; zorunlu adım kimliğiyle yer almak zorunda ve metni
+    değiştirilemez; korunan adımın satırını yeni adım alamaz).
     `trusted_rows`: planlayıcı ve gözden geçirici `workflow_row` yazabilir; düzenlemede satır yalnızca kimlikten gelir.
     `mark_revised`: gözden geçirici: yeni ya da metni değişen adım işaretlenir. Araç adı, `required`, `status`,
     `outcome` gibi alanlar okunmaz."""
@@ -159,6 +160,7 @@ def build_steps(raw: object, *, skills: Collection[str], workflow: Sequence[Work
     if len(items) > max_new:
         raise PlanInvalidError(f"plan en çok {max_new} adım olabilir")
     known = {s.id for s in done}
+    held = {s.row for s in keep.values() if s.row is not None}     # korunan adımın satırını yeni adım alamaz
     ids: dict[str, str] = {}                 # girdideki kimlik → sunucunun kimliği
     out: list[PlanStep] = []
     for item in items:
@@ -177,10 +179,15 @@ def build_steps(raw: object, *, skills: Collection[str], workflow: Sequence[Work
         if given:
             ids[given] = step_id
         row = kept.row if kept is not None else _row(item, workflow) if trusted_rows else None
+        if kept is None and row in held:
+            raise PlanInvalidError("iş akışı satırı mevcut bir adımda; o adım kimliğiyle kalmalı")
         marked = kept.revised if kept is not None and kept.content == content else mark_revised
         out.append(PlanStep(step_id, content, skill, str(item.get("expected_output") or "").strip()[:EXPECTED_CHARS],
                             depends, row is not None and workflow[row].required, row, revised=marked))
     _check_rows([s.row for s in (*done, *out) if s.row is not None], workflow)
+    dropped = [s.id for s in keep.values() if s.required and s.id not in {o.id for o in out}]
+    if dropped:
+        raise PlanInvalidError(f"zorunlu adım kimliğiyle yer almalı: {', '.join(dropped)}")
     return tuple(out), next_id
 
 

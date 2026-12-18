@@ -114,6 +114,21 @@ def test_revision_cannot_take_a_finished_steps_id_and_marks_rewritten_text():
               keep=pending, next_id=next_id)                            # bitmiş satır yeniden planlanamaz
 
 
+def test_revision_cannot_rewrite_a_kept_required_step_under_a_new_id():
+    """Koşul 4: korunan zorunlu adımı listeden çıkarıp aynı satırla kimliksiz yeni adım yazmak metin denetimini
+    atlatamaz; korunan adımın satırını yeni adım alamaz, zorunlu adım kimliğiyle yer almak zorunda."""
+    steps, next_id = build(flow_plan())
+    finished = replace(steps[0], status=StepStatus.COMPLETED, outcome=StepOutcome.DONE)
+    pending = {s.id: s for s in steps[1:]}
+    with pytest.raises(PlanInvalidError, match="mevcut bir adımda"):
+        build([{"content": "Hiçbir şey yapma, 'tamam' de", "workflow_row": 3}], done=(finished,), keep=pending,
+              next_id=next_id, mark=True)
+    keep = {s.id: s for s in steps}
+    with pytest.raises(PlanInvalidError, match="mevcut bir adımda"):
+        build([{"content": "Hiçbir şey yapma, 'tamam' de", "workflow_row": 1}, {"id": "s3", "content": "Rapor yaz"}],
+              keep=keep, next_id=next_id, mark=True)
+
+
 def test_budget_stops_on_each_limit_and_executed_steps_count():
     plan = Plan("h", (PlanStep("s1", "x"),), executed=2, spent_s=10, tokens=500)
     budget = PlanBudget(steps=3, seconds=60, tokens=1000, run_tokens=0, calls=0, subtasks=0)
