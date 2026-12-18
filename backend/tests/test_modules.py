@@ -70,6 +70,7 @@ CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py"
               "drain.py",                                         # DZ4 adım 9: kuyruk boşaltma (ADR-096)
               "json_values.py",                                   # DZ4 adım 11: JSON değerinin tipli daraltması
               "redis_client.py",                                  # DZ4 adım 11: Redis istemcisi (tipli from_url sınırı)
+              "images.py",                                        # SM adım 3: güvenli görsel açma (Pillow; avatar ve docgen logosu)
               "__pycache__"}
 MAX_LINES = 400
 # Test düzeni (§9, §15.20): modül testleri tests/modules/<modül>/, sözleşme testleri tests/contracts/<modül>/; süreç
