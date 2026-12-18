@@ -1,0 +1,119 @@
+"""Yargıç kalibrasyonunun uyum ölçüleri (OS adım 1; saf, yeni bağımlılık yok). Kullananlar: çok adımlı iş seti
+(`planning/`, alt hedef başına karşılandı / karşılanmadı) ve sunum seti (`presentation/`, boyut başına 1–5).
+
+Puan birleştirme kuralları (OS tasarım kaydı teslim notu 2; rapor başlığına `RULES` yazılır):
+- **İkili puan (set 1):** iki puanlayıcının ayrıştığı her alt hedef uzlaşmayla tek değere bağlanır
+  (`consensus_binary`); uzlaşma kaydı olmayan ayrışma hatadır. İnsanlar arası uyum (Cohen kappa) uzlaşmadan önceki
+  puanlarla, yargıç–insan uyumu uzlaşılmış değerle hesaplanır. "İki puanın ortalaması" ikili puanda kullanılmaz.
+- **1–5 puan (set 3):** iki puanlayıcının 2 ya da daha çok ayrıştığı öğe uzlaşmayla yeniden puanlanır
+  (`needs_consensus`); uzlaşmadan sonra ortalama ,5 olabilir. Kuadratik ağırlıklı kappa yalnızca tam sayı kategoride
+  hesaplanır: yargıç her puanlayıcının (uzlaşmadan sonraki) puanıyla ayrı kıyaslanır ve düşük olan alınır
+  (`judge_kappa`); yuvarlama yok. ±1 içinde uyum (ortalama puan için ek satır) ortalamayla hesaplanır.
+- **Tanımsız kappa** (beklenen uyum 1: iki taraf da hep aynı tek değeri verdi) `None` döner; `None` eşiği geçmez,
+  o boyut kapı olmaz, bilgi satırı olur.
+- **Ayar / sınama bölmesi:** sabit tohumla, öğe kimliğinin özetine göre sıralanır; ilk %40 ayar (`tune`), kalanı
+  sınama (`test`). Aynı tohum ve kimliklerle her koşuda aynı bölme; kapı kararı yalnızca sınama etiketleriyle.
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+from collections import Counter
+from collections.abc import Hashable, Mapping, Sequence
+
+RULES = ("ikili puan: ayrışan alt hedef uzlaşmayla tek değer; insanlar arası kappa uzlaşmadan önce, yargıç–insan "
+         "uzlaşılmış değerle · 1–5 puan: ≥2 ayrışma uzlaşmayla yeniden puanlanır; yargıç her puanlayıcıyla ayrı "
+         "kuadratik kappa, düşük olan; yuvarlama yok · tanımsız kappa kapı değil")
+TUNE, TEST = "tune", "test"
+TUNE_SHARE = 0.4
+CONSENSUS_GAP = 2           # 1–5 puanda bu kadar ya da daha çok ayrışma uzlaşmayla yeniden puanlanır
+
+
+def _pairs(a: Sequence, b: Sequence) -> None:
+    if len(a) != len(b) or not a:
+        raise ValueError("uyum için eşit uzunlukta, boş olmayan iki puan dizisi gerekir")
+
+
+def cohen_kappa(a: Sequence[Hashable], b: Sequence[Hashable]) -> float | None:
+    """Cohen kappa (adsal kategori). Tanımsızsa (beklenen uyum 1) None."""
+    _pairs(a, b)
+    n = len(a)
+    observed = sum(x == y for x, y in zip(a, b, strict=True)) / n
+    ca, cb = Counter(a), Counter(b)
+    expected = sum(ca[k] * cb[k] for k in ca) / (n * n)
+    if math.isclose(expected, 1.0):
+        return None
+    return (observed - expected) / (1 - expected)
+
+
+def quadratic_kappa(a: Sequence[int], b: Sequence[int], low: int = 1, high: int = 5) -> float | None:
+    """Kuadratik ağırlıklı kappa, `low`..`high` tam sayı kategorileriyle. Kesirli puan hatadır (yuvarlama yok).
+    Tanımsızsa (beklenen uzaklık 0) None."""
+    _pairs(a, b)
+    for x in (*a, *b):
+        if isinstance(x, bool) or not isinstance(x, int) or not low <= x <= high:
+            raise ValueError(f"kuadratik kappa {low}..{high} tam sayı puan ister: {x!r}")
+    n, span = len(a), (high - low) ** 2
+    ca, cb = Counter(a), Counter(b)
+    observed = sum((x - y) ** 2 for x, y in zip(a, b, strict=True)) / (n * span)
+    expected = sum(ca[i] * cb[j] * (i - j) ** 2 for i in ca for j in cb) / (n * n * span)
+    if math.isclose(expected, 0.0):
+        return None
+    return 1 - observed / expected
+
+
+def within_one(a: Sequence[float], b: Sequence[float]) -> float:
+    """İki puan dizisinde farkı ≤ 1 olan öğelerin oranı (ortalama puan için ek satır)."""
+    _pairs(a, b)
+    return sum(abs(x - y) <= 1 for x, y in zip(a, b, strict=True)) / len(a)
+
+
+def needs_consensus(a: Sequence[int], b: Sequence[int], gap: int = CONSENSUS_GAP) -> list[int]:
+    """1–5 puanda uzlaşmayla yeniden puanlanacak öğelerin sırası (fark ≥ `gap`)."""
+    _pairs(a, b)
+    return [i for i, (x, y) in enumerate(zip(a, b, strict=True)) if abs(x - y) >= gap]
+
+
+def consensus_binary(a: Sequence[int], b: Sequence[int], resolved: Mapping[int, int]) -> list[int]:
+    """İkili puanın uzlaşılmış değeri: aynıysa o, ayrışıyorsa `resolved[sıra]` (0 ya da 1). Uzlaşmasız ayrışma
+    hatadır."""
+    _pairs(a, b)
+    out = []
+    for i, (x, y) in enumerate(zip(a, b, strict=True)):
+        if {x, y} - {0, 1}:
+            raise ValueError(f"ikili puan 0 ya da 1 olmalı: {x!r}, {y!r}")
+        if x == y:
+            out.append(x)
+        elif resolved.get(i) in (0, 1):
+            out.append(resolved[i])
+        else:
+            raise ValueError(f"ayrışan öğenin uzlaşma değeri yok: sıra {i}")
+    return out
+
+
+def judge_kappa(judge: Sequence[int], raters: Sequence[Sequence[int]]) -> float | None:
+    """1–5 puanda yargıç–insan uyumu: yargıç her puanlayıcıyla ayrı kuadratik kappa, düşük olan (biri tanımsızsa
+    None). Ortalama alınmaz: ,5 kategorisi kappaya girmez."""
+    if not raters:
+        raise ValueError("en az bir puanlayıcı gerekir")
+    values = [quadratic_kappa(judge, r) for r in raters]
+    return None if any(v is None for v in values) else min(v for v in values if v is not None)
+
+
+def split(ids: Sequence[str], seed: int, tune_share: float = TUNE_SHARE) -> dict[str, str]:
+    """Sabit tohumla ayar / sınama bölmesi: kimlik özetine göre sıralanır, ilk `round(n × pay)` öğe ayar."""
+    if len(set(ids)) != len(ids):
+        raise ValueError("kimlik tekrar ediyor")
+    order = sorted(ids, key=lambda i: hashlib.sha256(f"{seed}:{i}".encode()).hexdigest())
+    tune = set(order[: round(len(order) * tune_share)])
+    return {i: TUNE if i in tune else TEST for i in ids}
+
+
+def _passes(value: float | None, floor: float) -> bool:
+    return value is not None and value >= floor
+
+
+def gated(inter: Mapping[str, float | None], judge: Mapping[str, float | None], floor: float) -> list[str]:
+    """Kapıya giren boyutlar: hem insanlar arası hem yargıç–insan uyumu eşiği geçen (None geçmez). Geri kalanı
+    bilgi satırıdır."""
+    return [d for d in inter if _passes(inter[d], floor) and _passes(judge.get(d), floor)]

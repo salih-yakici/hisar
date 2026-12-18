@@ -1,0 +1,19 @@
+# Çok adımlı iş seti yargıç kalibrasyonu (OS, K2): TL ve bir ekip üyesi 20 cevabı bağımsız puanlar. İçerik ve kişisel
+# veri yok; puanlayan takma adla. Yöntem `evals/agreement.py` (puan birleştirme kuralları orada, teslim notu 2).
+#
+# Akış: koşucu yargıçlı bir koşuda cevapları `<rapor>-answers.json` dosyasına yazar (cevap kimliği mod taşımaz;
+# yargıç ve puanlayan modu bilmez). Puanlayanlar o dosyadaki cevapları alt hedef başına puanlar ve `run` alanına o
+# dosyanın yolunu yazar. Bölme sabit tohumla (`seed`, `tune_share`): %40 ayar (yargıç istemi yalnızca bunlara bakılarak
+# en çok bir kez düzeltilir), %60 sınama (kapı kararı yalnızca bunlarla; istem düzeltmesinde görülmez).
+#
+# Alanlar:
+#   run        yargıç kararlarının okunduğu cevap dosyası (evals/ köküne göre yol)
+#   labels     {answer, task, rater, split, goals: [1 | 0, ...] (alt hedef sırasıyla), date}
+#              `split` bölme işlevinin sonucuyla aynı olmalı (`agreement.split`, cevap kimlikleri üzerinden)
+#   consensus  {answer, goals: [...], date}: iki puanlayanın ayrıştığı cevaplarda alt hedeflerin uzlaşılmış değeri
+#              (ikili puanda ayrışan her alt hedef tek değere bağlanır; insanlar arası kappa uzlaşmadan önce)
+seed: 20261218
+tune_share: 0.4
+run: null
+labels: []
+consensus: []

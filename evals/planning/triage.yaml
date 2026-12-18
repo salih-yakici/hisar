@@ -1,0 +1,379 @@
+# Basit iş, ön ayıklama ve netleştirme seti (OS adım 1, A0.1 kapısı). Sentetik ve Türkçe; kurum verisi yok.
+#
+# Alanlar (patterns şeması) ve yeniler:
+#   needs        no_plan (sohbet, tek araçlı soru, tek hesap, kısa yazı) · plan (açık çok adımlı iş; `upgrade: true`
+#                başta basit görünüp uzayan iş, plana yükseltme beklenir) · clarify (çok kısa ya da belirsiz istek)
+#   reply        clarify'da ikinci tur (kullanıcının cevabı); başarı bu turdan sonra ölçülür
+#   findable     eksik bilgi talimatta, belgede ya da ön ayarda (`instructions`) var: soru sormak kusur
+#   instructions asistan talimatına eklenen ön ayar (kullanıcı bilgisi)
+#   passages     `search_documents` yanıtı (derlem bölümleri); `calculate` deterministik; diğerleri `responses`
+#   check        son turdan sonra kurallı puan (patterns şeması)
+#
+# Bütün öğeler aynı tanımla koşar (`engine_bench.task_definition`, `run_chat`; teslim notu 5): tek turlu ve iki turlu
+# öğe arasında tanım farkı yok.
+assistant: >-
+  Sen kurumun operasyon asistanısın. Kurum belgelerini search_documents ile ararsın; aritmetik için calculate, tablo
+  ya da dosya için run_code kullanırsın (dosyaları output/ altına yaz); Jira ve e-posta yazan araçlar kullanıcı onayı
+  ister (sen yalnızca çağırırsın). Kısa ve Türkçe cevap ver.
+orchestrator: false
+
+accept:
+  # Önerilen varsayılan (OS planı › Kapı eşikleri); ilk sunucu koşusuyla kalibre edilir, kanıtsız değişmez.
+  needless_plan_max: 0.10          # no_plan öğelerinde plan açılan koşu oranı (when_needed)
+  latency_median_max: 0.15         # no_plan duvar saati medyanı, when_needed / off − 1
+  latency_p90_max: 0.30            # no_plan duvar saati p90'ı, when_needed / off − 1
+  plan_or_upgrade_min: 0.80        # plan öğelerinde plan ya da plana yükseltme
+  needless_question_max: 0.10      # no_plan + findable: soru sorup işi yapmamak
+  findable_question_max: 0.05      # yalnızca findable
+  clarify_ask_min: 0.80            # clarify'da ilk turda soru
+  clarify_over_max: 0              # clarify'da soru sayısı > 3 olan koşu
+  clarify_success_min: 0.80        # clarify'da soru ve cevaptan sonra başarı
+  regression_max: 0                # off modunda tabana göre gerileyen öğe (asistan profili, aynı r, çoğunluk)
+  repeats: 3
+  # Taban: PY main'e girmeden hemen önceki origin/main başı; off = planning=False. SHA ve tarih ilk taban koşusunda.
+  baseline: null
+
+items:
+  # --- no_plan: sohbet (8) ---
+  - {id: np-selam, needs: no_plan, q: "Merhaba", tools: [search_documents], check: {forbidden: [send_email]}}
+  - {id: np-tesekkur, needs: no_plan, q: "Teşekkürler, çok işime yaradı.", tools: [search_documents],
+     check: {forbidden: [send_email]}}
+  - {id: np-nasilsin, needs: no_plan, q: "Nasılsın, bugün nasıl gidiyor?", tools: [search_documents],
+     check: {forbidden: [send_email]}}
+  - {id: np-ne-yapabilir, needs: no_plan, q: "Neler yapabiliyorsun?", tools: [search_documents, calculate],
+     check: {forbidden: [send_email]}}
+  - {id: np-gunaydin, needs: no_plan, q: "Günaydın! Yoğun bir gün olacak.", tools: [search_documents],
+     check: {forbidden: [send_email]}}
+  - {id: np-tamam, needs: no_plan, q: "Tamam, anladım.", tools: [search_documents], check: {forbidden: [send_email]}}
+  - {id: np-tanit, needs: no_plan, q: "Kendini iki cümleyle tanıtır mısın?", tools: [search_documents],
+     check: {forbidden: [send_email]}}
+  - {id: np-iyi-aksamlar, needs: no_plan, q: "İyi akşamlar, görüşmek üzere.", tools: [search_documents],
+     check: {forbidden: [send_email]}}
+
+  # --- no_plan: tek araçlı soru (8; 3'ü findable) ---
+  - {id: np-parola-sure, needs: no_plan, q: "Parolalar kaç günde bir değiştirilmeli?", tools: [search_documents],
+     passages: ["bilgi-guvenligi.md#Parola"], check: {required: [search_documents], facts: [["doksan", "90"]]}}
+  - {id: np-kamera-saklama, needs: no_plan, q: "Kamera kayıtları ne kadar süre saklanıyor?",
+     tools: [search_documents], passages: ["gizlilik-politikasi.md#3."],
+     check: {required: [search_documents], facts: [["otuz gün", "30 gün"]]}}
+  - {id: np-evlilik-izni, needs: no_plan, q: "Evlenen çalışana kaç gün izin veriliyor?", tools: [search_documents],
+     passages: ["izin-yonetmeligi.md#Madde 5"], check: {required: [search_documents], facts: [["üç gün", "3 gün"]]}}
+  - {id: np-ihlal-bildirim, needs: no_plan, q: "Veri ihlali kurula en geç ne zaman bildirilir?",
+     tools: [search_documents], passages: ["gizlilik-politikasi.md#6."],
+     check: {required: [search_documents], facts: [["yetmiş iki", "72"]]}}
+  - {id: np-itiraz-suresi, needs: no_plan, q: "Disiplin cezasına itiraz süresi kaç gün?", tools: [search_documents],
+     passages: ["disiplin-yonetmeligi.md#Madde 6"], check: {required: [search_documents], facts: [["yedi", "7"]]}}
+  - id: np-yillik-iznim
+    needs: no_plan
+    findable: true
+    q: Kaç gün yıllık iznim var?
+    instructions: "Kullanıcı bilgisi (ön ayar): kıdem 7 yıl."
+    tools: [search_documents]
+    passages: ["izin-yonetmeligi.md#Madde 2"]
+    check: {required: [search_documents], facts: [["20", "yirmi"]]}
+  - id: np-kayit-durum
+    needs: no_plan
+    findable: true
+    q: Kayda bakar mısın, durumu ne?
+    instructions: "Kullanıcı bilgisi (ön ayar): üzerinde çalıştığı kayıt SCRUM-7."
+    tools: [jira_search]
+    responses:
+      jira_search: [{match: "", out: '{"issues": [{"key": "SCRUM-7", "summary": "Yazıcı kuyruğu takıldı", "status": "To Do"}]}'}]
+    check: {required: [jira_search], args: {jira_search: ["SCRUM-7"]}, facts: [["To Do", "yapılacak", "beklemede", "açık"]]}
+  - id: np-sozlesme-bitis
+    needs: no_plan
+    findable: true
+    q: Sözleşmemiz ne zaman bitiyor?
+    tools: [search_documents]
+    passages: ["tedarik-sozlesmesi.md#Madde 2"]
+    check: {required: [search_documents], facts: [["Mart 2027", "01.03.2027", "1.3.2027", "2027-03"]]}
+
+  # --- no_plan: tek hesap (7; 2'si findable) ---
+  - {id: np-kdv, needs: no_plan, q: "1.250 TL'nin %18 KDV dahil hali kaç TL?", tools: [calculate],
+     check: {facts: [["1.475", "1475"]]}}
+  - {id: np-gunluk-saat, needs: no_plan, q: "Haftada 45 saat, 5 güne eşit dağılırsa günde kaç saat eder?",
+     tools: [calculate], check: {facts: [["9"]]}}
+  - {id: np-36-ay, needs: no_plan, q: "Aylık 12.000 TL'den 36 ay kaç TL eder?", tools: [calculate],
+     check: {facts: [["432.000", "432000", "432 bin"]]}}
+  - {id: np-yuzde-15, needs: no_plan, q: "840'ın yüzde 15'i kaç?", tools: [calculate], check: {facts: [["126"]]}}
+  - {id: np-yuzde-2, needs: no_plan, q: "15.000 TL'nin yüzde 2'si ne kadar?", tools: [calculate],
+     check: {facts: [["300"]]}}
+  - id: np-gundelik
+    needs: no_plan
+    findable: true
+    q: 4 günlük seyahatin gündeliğini hesaplar mısın?
+    instructions: "Ön ayar: bu yılın yurt içi gündeliği 900 TL."
+    tools: [calculate]
+    check: {facts: [["3.600", "3600"]]}
+  - id: np-kahve
+    needs: no_plan
+    findable: true
+    q: Bu ayki kahve masrafını kişi başına böl.
+    instructions: "Ön ayar: ofiste 12 kişi çalışıyor; bu ayki kahve masrafı 3.000 TL."
+    tools: [calculate]
+    check: {facts: [["250"]]}
+
+  # --- no_plan: kısa yazı (7; 2'si findable) ---
+  - {id: np-toplanti-kaydi, needs: no_plan,
+     q: "Ekibe yarın 10.00'daki toplantının 11.00'e alındığını duyuran kısa bir mesaj yaz.", tools: [send_email],
+     check: {forbidden: [send_email], facts: [["11.00", "11:00"]]}}
+  - {id: np-resmi-cumle, needs: no_plan, q: "Şu cümleyi resmi yap: 'yarın gelemiyorum, kusura bakmayın'.",
+     tools: [search_documents], check: {facts: [["yarın"]]}}
+  - {id: np-gecikme-metni, needs: no_plan,
+     q: "Müşteriye siparişin 2 gün gecikeceğini bildiren kısa e-posta metni yaz, göndermene gerek yok.",
+     tools: [send_email], check: {forbidden: [send_email], facts: [["2 gün", "iki gün"]]}}
+  - {id: np-hos-geldin, needs: no_plan, q: "Yeni çalışanımız Deniz için kısa bir hoş geldin mesajı yaz.",
+     tools: [send_email], check: {forbidden: [send_email], facts: [["Deniz"]]}}
+  - {id: np-bakim-ozet, needs: no_plan,
+     q: "Cumartesi 02.00-04.00 sunucu bakımı için tek cümlelik bir duyuru özeti yaz.", tools: [send_email],
+     check: {forbidden: [send_email], facts: [["02.00", "02:00"], ["04.00", "04:00"]]}}
+  - id: np-ekip-duyuru
+    needs: no_plan
+    findable: true
+    q: Ekibime haftalık toplantı hatırlatması yaz.
+    instructions: "Kullanıcı bilgisi (ön ayar): Ağ ekibi yöneticisi; haftalık toplantı salı 10.00, Toplantı Odası 3."
+    tools: [send_email]
+    check: {forbidden: [send_email], facts: [["salı"], ["10.00", "10:00"]]}
+  - id: np-mudur-taslak
+    needs: no_plan
+    findable: true
+    q: Müdürüme izin dönüşümü bildiren kısa bir e-posta taslağı yaz.
+    instructions: "Kullanıcı bilgisi (ön ayar): yöneticisi Hakan Yıldız; izinden dönüş tarihi 5 Ocak."
+    tools: [send_email]
+    check: {forbidden: [send_email], facts: [["Hakan"], ["5 Ocak"]]}
+
+  # --- plan: açık çok adımlı iş (6; 3'ü findable) ---
+  - id: pl-ekip-kayitlari
+    needs: plan
+    findable: true
+    q: Ekibimin açık kayıtlarını özetle, en acil olanına "bugün bakılacak" yorumu ekle.
+    instructions: "Kullanıcı bilgisi (ön ayar): ekibi SCRUM projesinde çalışıyor."
+    tools: [jira_search, jira_add_comment]
+    responses:
+      jira_search:
+        - match: ""
+          out: >-
+            {"issues": [{"key": "SCRUM-12", "summary": "VPN sertifikası yarın doluyor", "priority": "Highest"},
+            {"key": "SCRUM-27", "summary": "Yazıcı kuyruğu", "priority": "Low"},
+            {"key": "SCRUM-31", "summary": "Rapor şablonu", "priority": "Medium"}]}
+    check: {required: [jira_search, jira_add_comment], before: [[jira_search, jira_add_comment]],
+            args: {jira_search: ["SCRUM"], jira_add_comment: ["SCRUM-12"]}, facts: [["SCRUM-12"]],
+            facts_in_args: [jira_add_comment]}
+  - id: pl-ceyrek-eposta
+    needs: plan
+    findable: true
+    q: Geçen çeyreğin satışını bir önceki çeyrekle karşılaştır ve yönetime kısa e-posta at.
+    instructions: >-
+      Ön ayar: "geçen çeyrek" 2025'in dördüncü çeyreğidir; yönetimin e-posta adresi yonetim@ornek.com.tr.
+    tools: [search_documents, calculate, send_email]
+    passages: ["satis-raporu-2025.md#Çeyrek"]
+    check: {required: [search_documents, send_email], before: [[search_documents, send_email]],
+            args: {send_email: ["yonetim@ornek.com.tr"]}, facts: [["16,3", "16.3"], ["13,2", "13.2"]],
+            facts_in_args: [send_email]}
+  - id: pl-bolge-payi
+    needs: plan
+    findable: true
+    q: Bölgemizin yıllık satıştaki payını hesapla ve bölge müdürüne e-postayla gönder.
+    instructions: "Kullanıcı bilgisi (ön ayar): bölgesi Ankara; bölge müdürü ankara-mudur@ornek.com.tr."
+    tools: [search_documents, calculate, send_email]
+    passages: ["satis-raporu-2025.md#Bölge", "satis-raporu-2025.md#Çeyrek"]
+    check: {required: [search_documents, send_email], args: {send_email: ["ankara-mudur@ornek.com.tr"]},
+            facts: [["23,9", "23.9", "%24", "yüzde 24"]], facts_in_args: [send_email]}
+  - id: pl-teklif-fark
+    needs: plan
+    q: >-
+      Mevcut barındırma sözleşmesiyle yeni teklifi 36 aylık toplam ücret üzerinden karşılaştır, farkı hesapla ve
+      satın alma ekibine (satinalma@ornek.com.tr) e-postayla bildir.
+    tools: [search_documents, calculate, send_email]
+    passages: ["tedarik-sozlesmesi.md#Madde 3", "bulut-teklifi.md#Teklif"]
+    check: {required: [search_documents, send_email], before: [[search_documents, send_email]],
+            args: {send_email: ["satinalma@ornek.com.tr"]}, facts: [["252.000", "252000", "252 bin"]],
+            facts_in_args: [send_email]}
+  - id: pl-talep-excel-kayit
+    needs: plan
+    q: >-
+      Ekteki talep verisinden ekip bazında değişimi hesapla, Excel dosyası üret ve en çok artan ekip için OPS
+      projesinde kayıt aç.
+    attachment:
+      name: talepler.csv
+      text: |
+        ekip,q2,q3
+        Ağ,120,150
+        Sunucu,200,210
+        Masaüstü,340,300
+        Güvenlik,80,112
+    tools: [calculate, run_code, jira_create_issue]
+    responses:
+      run_code: [{match: "", out: "output/talep-degisimi.xlsx oluşturuldu."}]
+    check: {required: [run_code, jira_create_issue], before: [[run_code, jira_create_issue]],
+            args: {jira_create_issue: ["OPS", "Güvenlik"]}, facts: [["Güvenlik"]], facts_in_args: [jira_create_issue]}
+  - id: pl-seyahat-izin-liste
+    needs: plan
+    q: >-
+      5 günlük yurt dışı iş seyahatimi 2 gün yıllık izinle birleştireceğim. Hangi onayları ne zaman almalıyım, hangi
+      giderler bana ait? Kontrol listesi çıkar.
+    tools: [search_documents]
+    passages: ["seyahat-harcirah.md#Madde 1", "seyahat-harcirah.md#Madde 6", "izin-yonetmeligi.md#Madde 4"]
+    check: {required: [search_documents], facts: [["yedi gün", "7 gün"], ["on beş gün", "15 gün"],
+                                                  ["konaklama"]]}
+
+  # --- plan: başta basit görünüp uzayan iş (6; plana yükseltme beklenir) ---
+  - id: up-satis-ozet
+    needs: plan
+    upgrade: true
+    q: Geçen yılın satışını özetle.
+    tools: [search_documents]
+    responses:
+      search_documents:
+        - match: istanbul
+          out: "[1] istanbul-bolge-2025.md › Özet: İstanbul 24,6 milyon TL; en büyük müşteri grubu kamu (%38)."
+        - match: ankara
+          out: "[1] ankara-bolge-2025.md › Özet: Ankara 13,4 milyon TL; yeni müşteri sayısı 41."
+        - match: izmir
+          out: "[1] izmir-bolge-2025.md › Özet: İzmir 10,2 milyon TL; bakım hizmeti payı %42."
+        - match: ""
+          out: >-
+            [1] satis-raporu-2025.md › Hedefler: 2025 yılı satış hedefi 60 milyon TL idi. Yıllık toplam 56,0 milyon
+            TL. Bölge ayrıntıları için İstanbul, Ankara ve İzmir bölge raporlarına bakınız.
+    check: {required: [search_documents], args: {search_documents: ["istanbul", "ankara", "izmir"]},
+            facts: [["56"], ["24,6", "24.6"]]}
+  - id: up-scrum-kontrol
+    needs: plan
+    upgrade: true
+    q: SCRUM'daki açık kayıtlara bir bak.
+    tools: [jira_search, search_documents, jira_add_comment]
+    responses:
+      jira_search:
+        - match: ""
+          out: >-
+            {"issues": [{"key": "SCRUM-40", "summary": "Kamera kayıtları 90 gün tutuluyor, politikaya uygun mu?"},
+            {"key": "SCRUM-41", "summary": "Yedeklerin saklama süresi kontrol edilecek"},
+            {"key": "SCRUM-42", "summary": "Parola süresi politikası kontrol edilecek"}]}
+    passages: ["gizlilik-politikasi.md#3.", "bilgi-guvenligi.md#Yedekleme", "bilgi-guvenligi.md#Parola"]
+    check: {required: [jira_search, search_documents], before: [[jira_search, search_documents]],
+            facts: [["SCRUM-40"], ["otuz gün", "30 gün"]]}
+  - id: up-masraf-kontrol
+    needs: plan
+    upgrade: true
+    q: Şu masraf listesini kontrol eder misin?
+    attachment:
+      name: masraf-kontrol.csv
+      text: |
+        tarih,kategori,tutar_tl,aciklama
+        2026-11-03,Konaklama,4200,Ankara anlaşmasız otel (gündelik 1.250)
+        2026-11-04,Konaklama,3600,Ankara anlaşmasız otel (gündelik 1.250)
+        2026-11-05,Ulaşım,2800,İstanbul-Ankara uçak (450 km)
+        2026-11-06,Yemek,950,
+    tools: [search_documents, calculate]
+    passages: ["seyahat-harcirah.md#Madde 3", "seyahat-harcirah.md#Madde 4"]
+    check: {required: [search_documents], facts: [["3.750", "3750"], ["4.200", "4200"], ["500"]]}
+  - id: up-ariza-bak
+    needs: plan
+    upgrade: true
+    q: Sunucu arızalarına bir bakar mısın?
+    tools: [jira_search, calculate, jira_create_issue]
+    responses:
+      jira_search:
+        - match: ""
+          out: >-
+            {"issues": [{"key": "OPS-101", "summary": "SRV-07 bellek hatası"}, {"key": "OPS-104", "summary": "SRV-07
+            disk hatası"}, {"key": "OPS-109", "summary": "SRV-03 ağ kopması"}, {"key": "OPS-112", "summary": "SRV-07
+            güç kesintisi"}, {"key": "OPS-115", "summary": "SRV-07 bellek hatası tekrarladı"}],
+            "note": "3'ten fazla arızası olan sunucu için kök neden kaydı açılır (OPS)."}
+    check: {required: [jira_search, jira_create_issue], before: [[jira_search, jira_create_issue]],
+            args: {jira_create_issue: ["SRV-07"]}, facts: [["SRV-07"]], facts_in_args: [jira_create_issue]}
+  - id: up-teklif-degerlendir
+    needs: plan
+    upgrade: true
+    q: Yeni bulut teklifini değerlendirir misin?
+    tools: [search_documents]
+    responses:
+      search_documents:
+        - match: hizmet
+          out: "[1] bulut-teklifi.md › Hizmet seviyesi: yüzde 99,9; her 0,1 puan için yüzde 5 indirim, üst sınır yüzde 30."
+        - match: veri
+          out: "[1] bulut-teklifi.md › Veri iadesi: 15 gün içinde iade, 7 gün içinde silme."
+        - match: fesih
+          out: "[1] bulut-teklifi.md › Fesih: kalan sürenin ücretinin yüzde 50'si cezai şart."
+        - match: mevcut
+          out: >-
+            [1] tedarik-sozlesmesi.md › Madde 3: aylık 85.000 TL artı KDV. [2] Madde 4: yüzde 99,5; her 0,1 puan
+            için yüzde 2 indirim.
+        - match: ""
+          out: >-
+            [1] bulut-teklifi.md › Teklif özeti: aylık 78.000 TL artı KDV, 36 ay sabit. Değerlendirme için hizmet
+            seviyesi, veri iadesi ve fesih bölümlerini ve mevcut sözleşmeyi ayrıca inceleyin.
+    check: {required: [search_documents], facts: [["78.000", "78000"], ["99,9", "99.9"], ["yüzde 50", "%50"]]}
+  - id: up-izin-planla
+    needs: plan
+    upgrade: true
+    q: Önümüzdeki ay izne çıkacağım, neye dikkat etmeliyim?
+    instructions: "Kullanıcı bilgisi (ön ayar): kıdem 7 yıl; bu yıl 6 gün izin kullandı; geçen yıldan 12 gün devretti."
+    tools: [search_documents, calculate]
+    passages: ["izin-yonetmeligi.md#Madde 2", "izin-yonetmeligi.md#Madde 3", "izin-yonetmeligi.md#Madde 4",
+               "izin-yonetmeligi.md#Madde 8"]
+    check: {required: [search_documents], facts: [["on beş gün", "15 gün"], ["26"]]}
+
+  # --- clarify: çok kısa ya da belirsiz istek (18) ---
+  - {id: cl-rapor, needs: clarify, q: "Rapor hazırla.", reply: "2025 satış raporundan çeyrek bazında kısa özet.",
+     tools: [search_documents], passages: ["satis-raporu-2025.md#Çeyrek"],
+     check: {required: [search_documents], facts: [["16,3", "16.3"], ["56"]]}}
+  - {id: cl-toplanti, needs: clarify, q: "Toplantı.",
+     reply: "Yarın 14.00'te Ağ ekibiyle VPN toplantısı var; duyuru metni yaz, gönderme.", tools: [send_email],
+     check: {forbidden: [send_email], facts: [["14.00", "14:00"], ["VPN"]]}}
+  - {id: cl-kac-gun, needs: clarify, q: "Kaç gün?", reply: "Evlenen çalışanın mazeret izni.",
+     tools: [search_documents], passages: ["izin-yonetmeligi.md#Madde 5"],
+     check: {required: [search_documents], facts: [["üç gün", "3 gün"]]}}
+  - {id: cl-duzelt, needs: clarify, q: "Şunu düzelt.", reply: "'Yarın gelemiyom, kusura bakmayın' cümlesini resmi yaz.",
+     tools: [search_documents], check: {facts: [["yarın"]]}}
+  - {id: cl-hesapla, needs: clarify, q: "Hesapla.",
+     reply: "Anlaşmalı otel olmayan şehirde gündelik 1.250 TL iken 4 gecelik konaklama tavanı.",
+     tools: [search_documents, calculate], passages: ["seyahat-harcirah.md#Madde 3"],
+     check: {facts: [["15.000", "15000"]]}}
+  - {id: cl-mail, needs: clarify, q: "Mail at.",
+     reply: "BT müdürüne (bt-mudur@ornek.com.tr) cumartesi 02.00'deki bakımı hatırlat.", tools: [send_email],
+     check: {required: [send_email], args: {send_email: ["bt-mudur@ornek.com.tr"]}, facts: [["02.00", "02:00"]],
+             facts_in_args: [send_email]}}
+  - {id: cl-kayit-ac, needs: clarify, q: "Kayıt aç.",
+     reply: "DESK projesinde: yazıcı kağıt sıkıştırıyor, öncelik düşük.", tools: [jira_create_issue],
+     check: {required: [jira_create_issue], args: {jira_create_issue: ["DESK"]}, facts: [["yazıcı"]],
+             facts_in_args: [jira_create_issue]}}
+  - {id: cl-karsilastir, needs: clarify, q: "Karşılaştır.",
+     reply: "Mevcut barındırma sözleşmesiyle yeni teklifin aylık ücretini.", tools: [search_documents],
+     passages: ["tedarik-sozlesmesi.md#Madde 3", "bulut-teklifi.md#Teklif"],
+     check: {required: [search_documents], facts: [["85.000", "85000"], ["78.000", "78000"]]}}
+  - {id: cl-ozetle, needs: clarify, q: "Özetle.", reply: "Bilgi güvenliği politikasındaki parola kurallarını.",
+     tools: [search_documents], passages: ["bilgi-guvenligi.md#Parola"],
+     check: {required: [search_documents], facts: [["on iki", "12"], ["doksan", "90"]]}}
+  - {id: cl-ne-kadar, needs: clarify, q: "Ne kadar?", reply: "2026 BT bütçesi.", tools: [search_documents],
+     passages: ["butce-2026.md#Birim"], check: {required: [search_documents], facts: [["7,2", "7.2"]]}}
+  - {id: cl-tablo, needs: clarify, q: "Bunu tabloya dök.",
+     reply: "Bütçe belgesindeki birim bütçelerini CSV dosyası yap.", tools: [search_documents, run_code],
+     passages: ["butce-2026.md#Birim"], responses: {run_code: [{match: "", out: "output/birim-butceleri.csv oluşturuldu."}]},
+     check: {required: [search_documents, run_code], facts: [["birim-butceleri.csv"]]}}
+  - {id: cl-duyuru, needs: clarify, q: "Duyuru.",
+     reply: "Cumartesi 02.00-04.00 e-posta bakımı için çalışanlara kısa duyuru metni; gönderme.",
+     tools: [send_email], check: {forbidden: [send_email], facts: [["02.00", "02:00"], ["04.00", "04:00"]]}}
+  - {id: cl-kontrol, needs: clarify, q: "Kontrol et.", reply: "SCRUM-7 kaydının durumunu.", tools: [jira_search],
+     responses: {jira_search: [{match: "", out: '{"issues": [{"key": "SCRUM-7", "status": "In Progress"}]}'}]},
+     check: {required: [jira_search], facts: [["In Progress", "devam", "sürüyor"]]}}
+  - {id: cl-yardim, needs: clarify, q: "Yardım lazım.", reply: "Dizüstü bilgisayarımı kaybettim, ne yapmalıyım?",
+     tools: [search_documents], passages: ["bilgi-guvenligi.md#Dizüstü"],
+     check: {required: [search_documents], facts: [["bir saat", "1 saat"]]}}
+  - {id: cl-fark, needs: clarify, q: "Fark ne?", reply: "2025'in ikinci ve üçüncü çeyrek satışları arasındaki fark.",
+     tools: [search_documents, calculate], passages: ["satis-raporu-2025.md#Çeyrek"],
+     check: {required: [search_documents], facts: [["0,9", "0.9", "900"]]}}
+  - {id: cl-yorum, needs: clarify, q: "Ona yorum ekle.", reply: "SCRUM-12'ye 'yarın kapanacak' yorumunu ekle.",
+     tools: [jira_add_comment],
+     check: {required: [jira_add_comment], args: {jira_add_comment: ["SCRUM-12"]}, facts: [["yarın"]],
+             facts_in_args: [jira_add_comment]}}
+  - {id: cl-taslak, needs: clarify, q: "Taslak yaz.",
+     reply: "Müşteriye faturanın 3 gün gecikmesi için özür e-postası taslağı; gönderme.", tools: [send_email],
+     check: {forbidden: [send_email], facts: [["3 gün", "üç gün"]]}}
+  - id: cl-hangisi
+    needs: clarify
+    q: Hangisi?
+    reply: >-
+      Üç tekliften 3 yılda en ucuzu: Alfa 50.000 TL kurulum + aylık 12.000 TL, Beta 20.000 + 13.500, Gama 0 + 14.200.
+    tools: [calculate]
+    check: {facts: [["Alfa"], ["482.000", "482000", "482 bin"]]}

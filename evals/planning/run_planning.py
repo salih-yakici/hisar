@@ -1,0 +1,424 @@
+"""Plan ölçümü (OS adım 1, A0.1 kapısı): gerçek model + gerçek motor (`engine_bench`), sahte araçlar, sentetik set.
+
+Setler: `multi` çok adımlı iş (`multi_step.yaml`, 30 görev) ve `triage` basit iş / ön ayıklama / netleştirme
+(`triage.yaml`, 60 öğe). Modlar PY'nin `PlanMode` adlarıyla (`--plan off,when_needed,always`); bugün `off` =
+`planning=False`, `when_needed` ve `always` = `planning=True` (`engine_bench.PlanMode`; PY adım 7 `plan_mode`'a
+bağlar). Öğeler sırayla, modlar öğe başına art arda koşar; tek fark plan modu (aynı model rolü, set, kayıtlı araç
+yanıtları, sıcaklık). Set 1 `run_scenario` ile (`orchestrator` sette sabit), set 2'nin bütün öğeleri (tek ve iki
+turlu) `run_chat` ile ve aynı tanımla (`engine_bench.task_definition`; teslim notu 5).
+
+Kapı: set 1'de `when_needed − off` başarı farkı (always − off bilgi), set 2'de gereksiz plan, gecikme (duvar saati),
+plana yükseltme ve netleştirme ölçütleri; eşikler setin `accept` bölümünde (önerilen varsayılan). Set 1 yargıcı
+(`judge` rolü, sıcaklık 0, `judge_goals.md`) yalnızca istek, son cevap ve alt hedefleri görür; kalibre değilse
+(`labels.yaml`, sınama etiketlerinde kappa) başarı yalnızca kurallı puandır, yargıç bilgi satırıdır.
+
+Profiller: `assistant` (sette tanımlı talimat ve araçlar); `general` genel asistan tanımını `contract` /
+`dependencies` noktasından alır, nokta PY ya da GY ile gelir: o zamana kadar "bağlama bekliyor", koşmaz.
+
+Ölçüm sunucuda güçlü modelle (TL, sonda); yerelde yalnızca `--dry-run` (set yüklenir ve doğrulanır, ağ yok).
+Önkoşul: `make up`, infra/.env içinde LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`,
+veri seti `hisar-eval/planning/<set>`); özet evals/reports/<tarih>-planning-<set>.md, öğe sonuçları yanında `.json`
+(gerileme tabanı, `regression.py`, `web: False`), yargıçlı koşuda cevaplar `-answers.json` (kalibrasyon için).
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import asyncio
+import hashlib
+import json
+import operator
+import sys
+import time
+import uuid
+from collections import Counter
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+
+import engine_bench
+import experiments
+import httpx
+import planning_scoring as ps
+import regression
+import yaml
+from agreement import RULES
+from engine_bench import PlanMode
+from patterns import run_eval as patterns_eval  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
+
+from modules.inference.adapters.toml_catalog import catalog
+
+HERE = Path(__file__).resolve().parent
+EVALS = HERE.parent
+CORPORA = (EVALS / "search" / "corpus", HERE / "corpus")
+LABELS = HERE / "labels.yaml"
+JUDGE_FILE = HERE / "judge_goals.md"
+SETS = {
+    "multi": (HERE / "multi_step.yaml", "tasks", "hisar-eval/planning/multi-step", "Çok adımlı iş (OS, A0.1)"),
+    "triage": (HERE / "triage.yaml", "items", "hisar-eval/planning/triage", "Basit iş ve ön ayıklama (OS, A0.1)"),
+}
+PROFILES = ("assistant", "general")
+DEFAULT_MODES = {"multi": "off,when_needed,always", "triage": "off,when_needed"}
+PENDING = {"general": "bağlama bekliyor: genel asistan tanımı contract / dependencies noktasından (PY ya da GY)"}
+BASELINE_HELP = (
+    "taban koşusunun öğe sonuçları (.json; off modu, asistan profili, aynı r). Taban SHA: PY main'e girmeden hemen "
+    "önceki origin/main başı = PY'nin son yetiştirme merge'ünün ikinci ebeveyni (git rev-parse <merge>^2) ya da "
+    "birleştirme anında kaydedilen origin/main; OS o SHA'dan önce main'de değilse taban OS dalının evals koduyla o "
+    "SHA'nın çekirdeğinde koşar. SHA ve tarih setin `accept.baseline` alanına yazılır.")
+ANSWER_PREVIEW = 300
+# Ağ hatasıyla düşen koşunun satırı: kaldı, sinyalsiz (iki setin alanları; rapor ve kabul hesabı eksik alan görmez)
+FAILED = {"result": False, "rule_ok": False, "ok": False, "skipped": [], "notes": ["ağ hatası"], "plan": False,
+          "upgraded": False, "asked": False, "questions": 0, "needless_question": False, "goals": None,
+          "work_steps": 0, "answer": "", "seconds": 0.0, "tokens": 0, "subtasks": 0}
+
+
+# --- set (dosya okuma + saf doğrulama) ---
+
+def corpus() -> dict[str, list[tuple[str, str]]]:
+    out: dict[str, list[tuple[str, str]]] = {}
+    for folder in CORPORA:
+        for f in sorted(folder.glob("*.md")):
+            if f.name in out:
+                raise ValueError(f"derlem dosya adı iki dizinde: {f.name}")
+            out[f.name] = ps.sections(f.read_text(encoding="utf-8"))
+    return out
+
+
+def load_set(name: str) -> dict:
+    """Seti yükler ve doğrular; `passages` sahte arama yanıtına çevrilir (`search_text`). Bozuk örnek ValueError."""
+    path, key, _, _ = SETS[name]
+    spec = yaml.safe_load(path.read_text(encoding="utf-8"))
+    (ps.validate_multi if name == "multi" else ps.validate_triage)(spec)
+    texts = corpus()
+    for item in spec[key]:
+        if item.get("passages"):
+            if "search_documents" not in item["tools"]:
+                raise ValueError(f"`passages` için search_documents aracı gerekir: {item['id']}")
+            item["search_text"] = ps.passages_text(item["passages"], texts)
+        unknown = set(item["tools"]) - set(patterns_eval.TOOLS)
+        if unknown:
+            raise ValueError(f"araç bilinmiyor: {item['id']} ({', '.join(sorted(unknown))})")
+    spec["entries"] = spec[key]
+    return spec
+
+
+def load_labels(spec: dict, path: Path = LABELS) -> dict:
+    labels = yaml.safe_load(path.read_text(encoding="utf-8"))
+    ps.validate_labels(labels, {t["id"]: len(t["goals"]) for t in spec["entries"]})
+    return labels
+
+
+def judge_template(path: Path = JUDGE_FILE) -> tuple[str, str]:
+    """Yargıç istemi ve sürümü (başlık yorumu modele gitmez)."""
+    head, _, body = path.read_text(encoding="utf-8").partition("-->")
+    version = head.split("Sürüm:", 1)[1].split(".", 1)[0].strip() if "Sürüm:" in head else "?"
+    return body.strip(), version
+
+
+def matrix(spec: dict, modes: list[PlanMode], profile: str, n: int = 0) -> list[dict]:
+    """Deney öğeleri: öğe × mod (öğe başına modlar art arda). Kimlik sabit: `<profil>/<mod>/<öğe>`."""
+    return [{"id": f"{profile}/{mode}/{e['id']}", "input": {"q": e["q"], "mode": str(mode)},
+             "expected_output": e.get("check"),
+             "metadata": {"label": e.get("family") or e.get("needs"), "mode": str(mode)},
+             "entry": e, "mode": mode}
+            for e in spec["entries"][: n or None] for mode in modes]
+
+
+# --- sahte araçlar ---
+
+_OPS: dict[type, Callable] = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+                              ast.Div: operator.truediv, ast.Pow: operator.pow, ast.USub: operator.neg,
+                              ast.UAdd: operator.pos}
+
+
+def calculate(expression: str) -> str:
+    """Deterministik hesap (+ - * / ** ve parantez); başka her şey araç hatası."""
+    def walk(node: ast.AST) -> float:
+        if isinstance(node, ast.Constant) and isinstance(node.value, int | float) and not isinstance(node.value, bool):
+            return node.value
+        if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+            return _OPS[type(node.op)](walk(node.left), walk(node.right))
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
+            return _OPS[type(node.op)](walk(node.operand))
+        raise ValueError("desteklenmeyen ifade")
+    try:
+        value = walk(ast.parse(expression.replace(",", ".").strip(), mode="eval").body)
+    except (SyntaxError, ValueError, ZeroDivisionError, OverflowError):
+        return "[hata] İfade hesaplanamadı (yalnızca + - * / ve parantez)."
+    return f"{round(value, 6):g}" if isinstance(value, float) else str(value)
+
+
+def responder(entry: dict):
+    async def respond(name: str, args: dict) -> str:
+        if name == "calculate":
+            return calculate(str(args.get("expression", "")))
+        if name == "search_documents" and entry.get("search_text"):
+            return entry["search_text"]
+        return patterns_eval.respond(entry, name, args)
+    return respond
+
+
+def content(entry: dict) -> str:
+    q = entry["q"].strip()
+    if entry.get("attachment"):
+        a = entry["attachment"]
+        return f"Kullanıcının eklediği dosya:\n\n### {a['name']}\n{a['text']}\n\n{q}"
+    return q
+
+
+def instructions(spec: dict, entry: dict) -> str:
+    return spec["assistant"] + (f"\n\n{entry['instructions'].strip()}" if entry.get("instructions") else "")
+
+
+def answer_id(run: str, item_id: str, rep: int) -> str:
+    """Kalibrasyon cevap kimliği: mod taşımaz (puanlayan ve yargıç modu bilmez)."""
+    return hashlib.sha256(f"{run}/{item_id}/{rep}".encode()).hexdigest()[:10]
+
+
+# --- koşu ---
+
+class Runner:
+    def __init__(self, spec: dict, set_name: str, base_url: str, key: str, model: str, judge: str, context: int,
+                 template: str, *, judge_gate: bool) -> None:
+        self.spec, self.set_name, self.base_url, self.key, self.model = spec, set_name, base_url, key, model
+        self.judge, self.context, self.template, self.judge_gate = judge, context, template, judge_gate
+
+    async def task(self, item: dict) -> dict:
+        entry, mode = item["entry"], item["mode"]
+        async with httpx.AsyncClient(base_url=self.base_url, timeout=600) as http:
+            try:
+                if self.set_name == "multi":
+                    return await self._multi(http, entry, mode)
+                return await self._triage(http, entry, mode)
+            except httpx.HTTPError as exc:     # geçit dışı ağ hatası (geçit hataları AppError: engine_bench `error`)
+                return {**FAILED, "error": type(exc).__name__}
+
+    async def _multi(self, http: httpx.AsyncClient, entry: dict, mode: PlanMode) -> dict:
+        out = await engine_bench.run_scenario(
+            http, self.key, self.model, self.context, patterns_eval.LIMITS,
+            [patterns_eval.TOOLS[n] for n in entry["tools"]], instructions(self.spec, entry), content(entry),
+            responder(entry), orchestrator=self.spec["orchestrator"], plan=mode)
+        row = ps.score_task(entry, out["calls"], out["answer"], out["steps"])
+        goals, error = None, out["error"]
+        if not error and out["answer"].strip():
+            try:
+                goals = await self._judge(http, entry, out["answer"])
+            except (httpx.HTTPError, ValueError, KeyError) as exc:     # yargıç düştü: satırda görünür
+                error = f"judge:{type(exc).__name__}"
+        result = ps.judged_result(row, goals) if self.judge_gate else ps.rule_result(row)
+        return {**row, "goals": goals, "result": result, "error": error, "answer": out["answer"],
+                "seconds": out["seconds"], "tokens": out["tokens"], "subtasks": out["subtasks"]}
+
+    async def _judge(self, http: httpx.AsyncClient, entry: dict, answer: str) -> list[bool] | None:
+        """Okunamazsa bir kez yeniden; yine okunamazsa None (ölçülemedi)."""
+        prompt = ps.judge_prompt(self.template, entry["q"], answer, entry["goals"])
+        for _ in range(2):
+            r = await http.post("/v1/chat/completions", headers={"Authorization": f"Bearer {self.key}"}, json={
+                "model": self.judge, "temperature": 0, "max_tokens": 400,
+                "messages": [{"role": "user", "content": prompt}]})
+            r.raise_for_status()
+            goals = ps.parse_goals(r.json()["choices"][0]["message"].get("content") or "", len(entry["goals"]))
+            if goals is not None:
+                return goals
+        return None
+
+    async def _triage(self, http: httpx.AsyncClient, entry: dict, mode: PlanMode) -> dict:
+        definition = engine_bench.task_definition(instructions(self.spec, entry),
+                                                  orchestrator=self.spec["orchestrator"], plan=mode)
+        turns = [content(entry), *([entry["reply"]] if entry.get("reply") else [])]
+        out = await engine_bench.run_chat(http, self.key, self.model, self.context, patterns_eval.LIMITS,
+                                          [patterns_eval.TOOLS[n] for n in entry["tools"]],
+                                          instructions(self.spec, entry), turns, responder(entry),
+                                          definition=definition)
+        row = ps.score_triage(entry, out)
+        return {**row, "result": row["ok"], "error": out["error"], "answer": out["answer"]}
+
+
+def row_of(res: experiments.Result, rep: int, run: str) -> dict:
+    e, out = res.item["entry"], res.output
+    return {**out, "id": e["id"], "key": res.item["id"], "mode": str(res.item["mode"]), "rep": rep,
+            "family": e.get("family"), "needs": e.get("needs"), "findable": bool(e.get("findable")),
+            "upgrade": bool(e.get("upgrade")), "answer_id": answer_id(run, res.item["id"], rep),
+            "answer": (out.get("answer") or "")[:ANSWER_PREVIEW], "full_answer": out.get("answer") or "",
+            "skipped": out.get("skipped") or [], "notes": out.get("notes") or []}
+
+
+def _evaluate(item: dict, out: dict) -> list[dict]:
+    return [{"name": "ok", "value": int(out.get("result") is True)},
+            {"name": "plan", "value": int(bool(out.get("plan")))}]
+
+
+def outcomes(rows: list[dict]) -> dict[str, dict]:
+    """Gerileme tabanı: öğe → tekrar sırasıyla geçti / kaldı / ölçülemedi (None); `web: False` (n2)."""
+    items: dict[str, dict] = {}
+    for r in sorted(rows, key=lambda r: r["rep"]):
+        items.setdefault(r["key"], {"web": False, "ok": []})["ok"].append(r["result"])
+    return items
+
+
+def gates(set_name: str, spec: dict, rows: list[dict], compared: dict | None) -> list[ps.Gate]:
+    accept = spec["accept"]
+    out = ps.multi_gates(accept, rows) if set_name == "multi" else ps.triage_gates(accept, rows)
+    _, ok, value = regression.verdict(compared, accept["regression_max"])
+    return [*out, (f"off modunda tabana göre gerileme ≤ {accept['regression_max']} (asistan profili, aynı r)", ok,
+                   value)]
+
+
+def report(set_name: str, spec: dict, rows: list[dict], *, model: str, judge: str, repeats: int, profile: str,
+           modes: list[PlanMode], urls: list[str], judge_version: str, calibration: dict | None,
+           compared: dict | None) -> str:
+    seed = (calibration or {}).get("seed")
+    lines = [f"# Plan ölçümü — {set_name} ({datetime.now(UTC).date().isoformat()})", "",
+             f"Model `strong` = {model}; yargıç `judge` = {judge} (istem sürümü {judge_version}); profil {profile}; "
+             f"modlar {', '.join(map(str, modes))}; r={repeats}; satır {len(rows)}.",
+             f"Kalibrasyon: {_calibration_line(calibration)}; bölme tohumu {seed}. Puan birleştirme: {RULES}.",
+             f"Langfuse: {', '.join(urls) if urls else 'yerel'}.", "", "## Kapı (önerilen varsayılan)", "",
+             "| Ölçüt | Sonuç | Değer |", "|---|---|---|"]
+    for label, ok, value in gates(set_name, spec, rows, compared):
+        lines.append(f"| {label} | {'GEÇTİ' if ok else 'bilgi' if ok is None else 'KALDI'} | {value} |")
+    lines += ["", "## Mod başına", "", "| Mod | Geçen / ölçülen (çoğunluk) | Plan açılan koşu |", "|---|---|---|"]
+    for mode in modes:
+        found = ps.decisions(rows, str(mode))
+        measured = [v for v in found.values() if v is not None]
+        own = [r for r in rows if r["mode"] == str(mode)]
+        planned = sum(bool(r.get("plan")) for r in own)
+        lines.append(f"| {mode} | {sum(measured)}/{len(measured)} | {planned}/{len(own)} |")
+    failed = [r for r in rows if r["result"] is not True]
+    lines += ["", "## Geçmeyen koşular", ""]
+    lines += [f"- {r['key']} r{r['rep']}: {'ölçülemedi' if r['result'] is None else 'kaldı'}"
+              f"{' — ' + '; '.join(r['notes']) if r['notes'] else ''}"
+              f"{' — hata ' + r['error'] if r.get('error') else ''}" for r in failed] or ["- yok"]
+    lines += regression.lines(compared)
+    return "\n".join(lines) + "\n"
+
+
+def _calibration_line(c: dict | None) -> str:
+    if not c or c.get("answers", 0) == 0:
+        return "etiket yok; yargıç bilgi satırı, başarı kurallı puan"
+    k = "—" if c["inter"] is None else f"{c['inter']:.2f}"
+    j = "—" if c["judge"] is None else f"{c['judge']:.2f}"
+    return (f"sınama {c['answers']} cevap, insanlar arası κ {k}, yargıç–insan κ {j}, okunamayan {c['unread']} → "
+            f"{'yargıç kapıda' if c['gate'] else 'yargıç bilgi satırı, başarı kurallı puan'}")
+
+
+def calibrate(spec: dict, labels: dict) -> dict | None:
+    """Etiketlenmiş koşunun yargıç kararlarıyla kalibrasyon (sınama etiketleri). Etiket yoksa None."""
+    if not labels.get("labels") or not labels.get("run"):
+        return None
+    answers = json.loads((EVALS / labels["run"]).read_text(encoding="utf-8"))
+    judged = {k: v.get("goals") for k, v in answers.items()}
+    return {**ps.calibration(labels, judged, spec["accept"]["kappa_min"]), "seed": labels["seed"]}
+
+
+def dry_run(set_name: str, spec: dict, modes: list[PlanMode], profiles: list[str], repeats: int, n: int) -> None:
+    entries = spec["entries"][: n or None]
+    label = Counter(e.get("family") or e.get("needs") for e in entries)
+    extra = Counter(k for e in entries for k in ("findable", "upgrade") if e.get(k))
+    turns = sum(2 if e.get("reply") else 1 for e in entries)
+    print(f"Set {set_name}: {len(entries)} öğe ({', '.join(f'{k} {v}' for k, v in sorted(label.items()))}"
+          f"{''.join(f', {k} {v}' for k, v in sorted(extra.items()))}); orchestrator {spec['orchestrator']}.")
+    for profile in profiles:
+        if profile in PENDING:
+            print(f"Profil {profile}: {PENDING[profile]} — koşmaz.")
+            continue
+        runs = len(entries) * len(modes) * repeats
+        judge = runs if set_name == "multi" else 0
+        print(f"Matris: {set_name} × {{{', '.join(map(str, modes))}}} × {profile} × r={repeats} = {runs} koşu "
+              f"({turns * len(modes) * repeats} tur, ~{judge} yargıç çağrısı; motor çağrısı koşu başına çok turlu).")
+    print("Kabul (önerilen varsayılan): " + ", ".join(f"{k}={v}" for k, v in spec["accept"].items()
+                                                      if k not in ("baseline",)))
+    if set_name == "multi":
+        labels = yaml.safe_load(LABELS.read_text(encoding="utf-8"))
+        print(f"Kalibrasyon etiketi: {len(labels.get('labels') or [])} satır (tohum {labels['seed']}, ayar payı "
+              f"{labels['tune_share']}); yargıç istemi sürüm {judge_template()[1]}.")
+
+
+def _parse(argv: list[str] | None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="Plan ölçümü (OS adım 1)")
+    ap.add_argument("--set", choices=tuple(SETS), required=True, help="multi: çok adımlı iş; triage: basit iş")
+    ap.add_argument("--plan", default="",
+                    help="plan modları, virgülle (off | when_needed | always); kapı when_needed − off. Varsayılan "
+                         "multi: üçü (always − off bilgi), triage: off,when_needed (n3)")
+    ap.add_argument("--profile", choices=PROFILES, default="assistant",
+                    help="assistant: setteki talimat; general: genel asistan (bağlama bekliyor)")
+    ap.add_argument("-r", type=int, default=3, help="tekrar sayısı (kapı r=3)")
+    ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n öğe (hızlı deneme)")
+    ap.add_argument("--baseline", type=Path, default=None, help=BASELINE_HELP)
+    ap.add_argument("--dry-run", action="store_true", help="seti yükle ve doğrula, koşu matrisini bas; ağ yok")
+    return ap.parse_args(argv)
+
+
+async def main(argv: list[str] | None = None) -> int:
+    args = _parse(argv)
+    try:
+        modes = [PlanMode(m.strip()) for m in (args.plan or DEFAULT_MODES[args.set]).split(",") if m.strip()]
+    except ValueError:
+        print(f"bilinmeyen plan modu: {args.plan} (off | when_needed | always)", file=sys.stderr)
+        return 2
+    spec = load_set(args.set)
+    labels = load_labels(spec) if args.set == "multi" else {}
+    base = regression.load(args.baseline) if args.baseline else None
+    if args.dry_run:
+        dry_run(args.set, spec, modes, [args.profile, *(p for p in PENDING if p != args.profile)], args.r, args.n)
+        return 0
+    if args.profile in PENDING:
+        print(f"profil {args.profile}: {PENDING[args.profile]}", file=sys.stderr)
+        return 2
+    calibration = calibrate(spec, labels) if labels else None
+    template, version = judge_template()
+    s = patterns_eval.EvalSettings()
+    if not s.litellm_master_key:
+        print("LITELLM_MASTER_KEY gerekli (infra/.env)", file=sys.stderr)
+        return 2
+    cat = catalog(s.models_file, s.model_backend)
+    model, judge, context = cat.name("strong"), cat.name("judge"), cat.model("strong").context
+    items = matrix(spec, modes, args.profile, args.n)
+    _, _, dataset, description = SETS[args.set]
+    stamp = experiments.run_name(f"planning-{args.set}")
+    async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=600) as admin:
+        r = await admin.post("/key/generate", headers={"Authorization": f"Bearer {s.litellm_master_key}"}, json={
+            "key_alias": f"eval/planning-{uuid.uuid4().hex[:8]}", "duration": "12h",
+            "models": sorted({model, judge}), "metadata": {"purpose": "eval"}})
+        r.raise_for_status()
+        key, token = r.json()["key"], r.json().get("token") or r.json()["key"]
+        runner = Runner(spec, args.set, s.litellm_base_url, key, model, judge, context, template,
+                        judge_gate=bool(calibration and calibration["gate"]))
+        patterns_eval.REPORTS.mkdir(exist_ok=True)
+        out_file = patterns_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-planning-{args.set}.md"
+        rows: list[dict] = []
+        urls: list[str] = []
+        started = time.perf_counter()
+        try:
+            for rep in range(1, args.r + 1):
+                count = iter(range(1, len(items) + 1))
+
+                def progress(res: experiments.Result, rep: int = rep, count=count) -> None:
+                    o = res.output
+                    print(f"[{rep}/{args.r} {next(count):3}/{len(items)}] {res.item['id']} "
+                          f"{'GEÇTİ' if o.get('result') else 'KALDI'} plan={'var' if o.get('plan') else 'yok'} "
+                          f"({o.get('seconds', 0):.0f} sn)", flush=True)
+
+                done, url = await experiments.run(dataset, description, f"{stamp}-r{rep}", items, runner.task,
+                                                  [_evaluate], progress)
+                urls += [url] if url else []
+                rows += [row_of(res, rep, stamp) for res in done]
+                current = {"r": rep, "items": outcomes(rows)}
+                regression.write(out_file.with_suffix(".json"), rep, current["items"])
+                compared = regression.compare(base, current) if base else None
+                out_file.write_text(report(args.set, spec, rows, model=model, judge=judge, repeats=rep,
+                                           profile=args.profile, modes=modes, urls=urls, judge_version=version,
+                                           calibration=calibration, compared=compared), encoding="utf-8")
+                if args.set == "multi":       # sentetik set: cevaplar kalibrasyon etiketlemesi için (mod yok)
+                    answers = {r["answer_id"]: {"task": r["id"], "answer": r["full_answer"], "goals": r.get("goals")}
+                               for r in rows}
+                    out_file.with_name(out_file.stem + "-answers.json").write_text(
+                        json.dumps(answers, ensure_ascii=False, indent=1), encoding="utf-8")
+        finally:
+            await admin.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
+                             json={"keys": [token]})
+    print(f"{out_file} ({time.perf_counter() - started:.0f} sn)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(asyncio.run(main()))
