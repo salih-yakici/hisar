@@ -25,7 +25,7 @@ APPS_DIR = BACKEND / "apps"
 # modülün tablolarına dokunur; dosya en özel önekle eşlenir.
 PROCESS_MODULES = {
     "apps/portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference", "evaluation",
-                        "marketplace", "voice", "guard"},    # M6: bileşime taşındı; platform çıkarıldıkça SQL kalmaz (K2)
+                        "marketplace", "voice", "guard", "docgen"},    # M6: bileşime taşındı; platform çıkarıldıkça SQL kalmaz (K2)
     "apps/ops_api": {"platform", "inference", "connections", "marketplace", "guard"},
     "apps/agent_service": {"harness"},
     "apps/voice_service": {"voice"},
@@ -159,7 +159,8 @@ def test_every_table_has_exactly_one_owner_module():
     missing = migration_tables() - set(owners)
     assert not missing, f"Anayasa §2'de sahibi olmayan tablo(lar): {sorted(missing)} — bir modüle ata"
     assert set(owners.values()) == {"platform", "inference", "knowledge", "studio", "harness", "connections",
-                                    "sandbox", "conversations", "evaluation", "marketplace", "voice", "guard"}
+                                    "sandbox", "conversations", "evaluation", "marketplace", "voice", "guard",
+                                    "docgen"}
 
 
 def test_processes_touch_only_their_modules_tables():
