@@ -19,6 +19,8 @@ const template = (over: object = {}) => ({
   is_default: true,
   has_logo: true,
   size: 1258291,
+  layouts: { covered: 12, total: 12, missing: [] },
+  created_by: "ayse@ornek.com",
   created_at: "2026-12-16T09:00:00Z",
   updated_at: "2026-12-16T09:00:00Z",
   ...over,
@@ -87,14 +89,26 @@ describe("Ayarlar › Sunum şablonları", () => {
     expect(within(alert).getByRole("button", { name: "Tekrar dene" })).toBeInTheDocument()
   })
 
-  it("dolu: tablo, varsayılan rozeti, logo ve satır işlemleri", async () => {
-    stubApi({ [LIST]: [template(), template({ id: "2", name: "Satış (koyu)", is_default: false, has_logo: false })] })
+  it("dolu: tablo, yerleşimler, yükleyen, varsayılan rozeti, logo ve satır işlemleri", async () => {
+    const dark = template({
+      id: "2",
+      name: "Satış (koyu)",
+      is_default: false,
+      has_logo: false,
+      layouts: { covered: 10, total: 12, missing: ["timeline", "kpis"] },
+      created_by: null,
+    })
+    stubApi({ [LIST]: [template(), dark] })
     await renderRoute(PAGE, ADMIN)
     const table = await screen.findByRole("table")
     const rows = within(table).getAllByRole("row")
     expect(within(rows[1]).getByText("Kurum şablonu 2026")).toBeInTheDocument()
     expect(within(rows[1]).getByText("Varsayılan")).toBeInTheDocument()
     expect(within(rows[1]).getByText("1,2 MB")).toBeInTheDocument()
+    expect(within(rows[1]).getByText("12 / 12")).toBeInTheDocument()
+    expect(within(rows[1]).getByText("ayse@ornek.com")).toBeInTheDocument()
+    expect(within(rows[2]).getByText("10 / 12 · Zaman çizelgesi, KPI kartları yok")).toBeInTheDocument()
+    expect(within(rows[2]).getByText("—")).toBeInTheDocument()
     expect(within(rows[2]).queryByText("Varsayılan")).toBeNull()
     expect(within(rows[2]).getByText("Yok")).toBeInTheDocument()
 

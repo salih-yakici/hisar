@@ -670,7 +670,7 @@ panelinde "Web tarayıcısı" rozeti. Sohbette adım "mcp:Web tarayıcısı/brow
 **Sunum şablonları (SM):** Ayarlar › Kurum'da; dört durum (iskelet; boşta Hisar şablonunun kullanıldığını söyleyen
 cümle + "İlk şablonunu yükle"; hata + Tekrar dene; tablo). Sürükle-bırak alanı (.pptx / .potx, boyut ve sayı sınırı
 kurumdan, `useTenantLimits`); tür ve boyut ön denetimi istemcide, red nedeni (makro, dış bağlantı, slayt, yerleşim)
-hata kutusunda Türkçe (`lib/errors-docgen.ts`). Tablo: şablon, logo, boyut, yüklenme, durum (Varsayılan rozeti);
+hata kutusunda Türkçe (`lib/errors-docgen.ts`). Tablo: şablon, yerleşimler ("12 / 12" ya da eksik yerleşimlerin Türkçe adı), yükleyen, tarih, logo, boyut (dar ekranda gizli), durum (Varsayılan rozeti);
 satır işlemleri Varsayılan yap / kaldır, Yeniden adlandır, Logo yükle / değiştir / kaldır (PNG / JPEG), Sil (onaylı).
 
 **Arama kipi (RM):** ③ Yetenekler › Araçlar'da **Dokümanlarda ara** seçiliyken altında "Arama kipi" kartı (radyo grubu,

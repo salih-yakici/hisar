@@ -5,9 +5,11 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { formatBytes, formatDate } from "@/lib/format"
+import { formatBytes, formatDate, formatNumber } from "@/lib/format"
+import { translate } from "@/lib/i18n"
 import type { PresentationTemplate } from "../api"
 import { usePresentationTemplates } from "../hooks"
+import { LAYOUT_LABELS } from "../layouts"
 import { TemplateActions } from "./template-actions"
 import { TemplateUpload } from "./template-upload"
 
@@ -70,9 +72,11 @@ function TemplatesTable({ templates }: { templates: PresentationTemplate[] }) {
         <TableHeader>
           <TableRow>
             <TableHead>{t("Şablon")}</TableHead>
+            <TableHead>{t("Yerleşimler")}</TableHead>
+            <TableHead>{t("Yükleyen")}</TableHead>
+            <TableHead>{t("Tarih")}</TableHead>
             <TableHead>{t("Logo")}</TableHead>
-            <TableHead className="text-right">{t("Boyut")}</TableHead>
-            <TableHead>{t("Yüklenme")}</TableHead>
+            <TableHead className="hidden text-right lg:table-cell">{t("Boyut")}</TableHead>
             <TableHead>{t("Durum")}</TableHead>
             <TableHead>
               <span className="sr-only">{t("İşlemler")}</span>
@@ -83,9 +87,13 @@ function TemplatesTable({ templates }: { templates: PresentationTemplate[] }) {
           {templates.map((tpl) => (
             <TableRow key={tpl.id}>
               <TableCell className="max-w-64 truncate font-medium">{tpl.name}</TableCell>
+              <TableCell className={tpl.layouts.missing.length ? "text-muted-foreground" : "text-success"}>
+                {layoutsText(tpl.layouts)}
+              </TableCell>
+              <TableCell className="max-w-56 truncate text-muted-foreground">{tpl.created_by ?? "—"}</TableCell>
+              <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(tpl.created_at)}</TableCell>
               <TableCell className="text-muted-foreground">{tpl.has_logo ? t("Var") : t("Yok")}</TableCell>
-              <TableCell className="text-right tabular-nums">{formatBytes(tpl.size)}</TableCell>
-              <TableCell className="text-muted-foreground">{formatDate(tpl.created_at)}</TableCell>
+              <TableCell className="hidden text-right tabular-nums lg:table-cell">{formatBytes(tpl.size)}</TableCell>
               <TableCell>{tpl.is_default && <StatusBadge tone="success">{t("Varsayılan")}</StatusBadge>}</TableCell>
               <TableCell className="text-right">
                 <TemplateActions template={tpl} />
@@ -96,4 +104,12 @@ function TemplatesTable({ templates }: { templates: PresentationTemplate[] }) {
       </Table>
     </div>
   )
+}
+
+/** "12 / 12" ya da "11 / 12 · Zaman çizelgesi yok" (maket): eksik yerleşimler Türkçe adıyla, katalog sırasıyla. */
+function layoutsText(layouts: PresentationTemplate["layouts"]): string {
+  const ratio = `${formatNumber(layouts.covered)} / ${formatNumber(layouts.total)}`
+  if (!layouts.missing.length) return ratio
+  const names = layouts.missing.map((id) => translate(LAYOUT_LABELS[id])).join(", ")
+  return translate("{{ratio}} · {{names}} yok", { ratio, names })
 }
