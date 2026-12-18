@@ -12,6 +12,10 @@ class DocgenSettings(CoreSettings):
     docgen_token_portal: str | None = None
     docgen_token_agent: str | None = None
     docgen_token_runs: str | None = None
+    # Döndürmede önceki değer bir süre geçerli (SG F2 P2, guard-service emsali): çağrılar kesilmez
+    docgen_token_portal_previous: str | None = None
+    docgen_token_agent_previous: str | None = None
+    docgen_token_runs_previous: str | None = None
     # İş belirtecinin açık anahtarları (JWKS, sır değil): kasa kuruluysa kasadan (`docgen-portal`, `docgen-agent`,
     # `docgen-runs`); bu alan yalnızca yerel / test yedeği
     docgen_job_jwks: str | None = None
@@ -24,9 +28,11 @@ class DocgenSettings(CoreSettings):
     docgen_max_concurrency: int = 2
     docgen_max_body_bytes: int = 32 * 1024 * 1024
 
-    def service_tokens(self) -> dict[str, str | None]:
-        return {"portal-api": self.docgen_token_portal, "agent-service": self.docgen_token_agent,
-                "runs-worker": self.docgen_token_runs}
+    def service_tokens(self) -> dict[str, tuple[str | None, ...]]:
+        """Çağıran → (yeni, önceki) belirteç; ikisi de geçer (`hisar_core.service_token.match_service_token`)."""
+        return {"portal-api": (self.docgen_token_portal, self.docgen_token_portal_previous),
+                "agent-service": (self.docgen_token_agent, self.docgen_token_agent_previous),
+                "runs-worker": (self.docgen_token_runs, self.docgen_token_runs_previous)}
 
     def token_problems(self) -> list[str]:
         """Açılışı durduran sır sorunları (kasa): üç belirteç tanımlı ve birbirinden farklı olmalı."""

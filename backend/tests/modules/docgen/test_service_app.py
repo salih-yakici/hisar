@@ -283,3 +283,19 @@ def _png() -> bytes:
     out = io.BytesIO()
     Image.new("RGB", (40, 20), (0, 90, 200)).save(out, "PNG")
     return out.getvalue()
+
+
+async def test_previous_token_passes_during_rotation():
+    """Döndürmede önceki belirteç de geçer (guard-service emsali); tanımsız önceki değer hiçbir çağrıyı geçirmez."""
+    settings = DocgenSettings(docgen_token_portal="yeni-portal", docgen_token_portal_previous="eski-portal",
+                              docgen_token_agent="yeni-agent", docgen_token_runs="yeni-runs")
+    assert settings.service_tokens()["portal-api"] == ("yeni-portal", "eski-portal")
+    assert settings.service_tokens()["agent-service"] == ("yeni-agent", None)
+    w, tenant = world(), uuid4()
+    w.app.state.service_tokens = settings.service_tokens()
+    template_id = uuid4()
+    async with client(w) as c:
+        for token, status in (("eski-portal", 200), ("yeni-portal", 200), ("baska", 401), ("", 401)):
+            h = {**await headers("portal-api", tenant), "x-hisar-service-token": token}
+            r = await c.put(f"/internal/templates/{template_id}", content=default_template(), headers=h)
+            assert r.status_code == status, token
