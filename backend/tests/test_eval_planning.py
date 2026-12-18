@@ -149,10 +149,10 @@ def test_clarify_needs_a_question_then_success_after_reply():
 
 
 def _triage_row(mode, needs="no_plan", *, plan=False, seconds=10.0, upgraded=False, asked=False, needless=False,
-                questions=0, ok=True, findable=False, upgrade=False):
+                questions=0, ok=True, findable=False, upgrade=False, clarify_step=False):
     return {"mode": mode, "needs": needs, "plan": plan, "seconds": seconds, "upgraded": upgraded, "asked": asked,
             "needless_question": needless, "questions": questions, "ok": ok, "findable": findable,
-            "upgrade": upgrade, "tokens": 100, "error": None}
+            "upgrade": upgrade, "tokens": 100, "error": None, "clarify_step": clarify_step}
 
 
 def _gate(rows, label_start, accept=None):
@@ -190,6 +190,20 @@ def test_plan_or_upgrade_gate():
     rows = [_triage_row("when_needed", "plan", plan=i < 7) for i in range(10)]
     assert _gate(rows, "plan ya da plana")[1] is False
 
+
+
+def test_planner_question_rows_are_info_only():
+    """PY K3 (ai-quality): planlayıcının sorusu (`clarify` adımı) kurallı puan geçse de görünür; clarify öğelerinde
+    sorunun planlayıcıdan gelme payı soru soran koşular üzerinden. İkisi bilgi satırı: kapı ve eşik yok."""
+    rows = ([_triage_row("when_needed", asked=True, clarify_step=i < 2) for i in range(8)]       # kurallı puan geçti
+            + [_triage_row("when_needed", "plan", findable=True, asked=True, clarify_step=True) for _ in range(2)]
+            + [_triage_row("when_needed", "clarify", asked=True, questions=2, clarify_step=i < 3) for i in range(4)]
+            + [_triage_row("when_needed", "clarify") for _ in range(2)])                         # sormadı: paydada yok
+    planner = _gate(rows, "planlayıcı sorusu")
+    share = _gate(rows, "planlayıcıdan gelen soru payı")
+    assert planner.info and planner.ok is None and planner.value == "%40.0"                       # 4 / 10
+    assert share.info and share.ok is None and share.value == "%75.0"                             # 3 / 4
+    assert _gate(rows, "gereksiz soru (no_plan + findable)").ok is True                           # kapı aynı kalır
 
 
 def test_upgrade_rate_is_an_info_row():
@@ -655,4 +669,5 @@ async def test_py_clarify_step_is_read_as_a_question_by_the_alignment_layer(monk
     assert ps.clarify_signal(first) and not ps.plan_opened(first) and ps.work_steps(first) == 0
     row = ps.score_triage(item, out)
     assert row["asked"] and row["questions"] == len(questions) and not row["needless_question"]
+    assert row["clarify_step"]                                           # soru planlayıcıdan (bilgi satırı, K3)
     assert ps.plan_opened(out["turns"][1]["steps"])

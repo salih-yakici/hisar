@@ -71,8 +71,8 @@ BASELINE_HELP = (
 ANSWER_PREVIEW = 300
 # Ağ hatasıyla düşen koşunun satırı: kaldı, sinyalsiz (iki setin alanları; rapor ve kabul hesabı eksik alan görmez)
 FAILED = {"result": False, "rule_ok": False, "ok": False, "skipped": [], "notes": ["ağ hatası"], "plan": False,
-          "upgraded": False, "asked": False, "questions": 0, "needless_question": False, "goals": None,
-          "work_steps": 0, "answer": "", "seconds": 0.0, "tokens": 0, "subtasks": 0}
+          "upgraded": False, "asked": False, "clarify_step": False, "questions": 0, "needless_question": False,
+          "goals": None, "work_steps": 0, "answer": "", "seconds": 0.0, "tokens": 0, "subtasks": 0}
 
 
 # --- set (dosya okuma + saf doğrulama) ---

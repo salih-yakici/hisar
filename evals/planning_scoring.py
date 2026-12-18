@@ -227,11 +227,13 @@ def score_triage(item: dict, out: dict) -> dict:
     phrases = (item.get("check") or {}).get("ask_phrases", [])
     sc = score(item.get("check") or {}, out["calls"], answers[-1] if answers else "")
     steps = [s for t in turns for s in t["steps"]]
-    first_asked, count = turn_questions(first, turns[0]["steps"] if turns else [], phrases)
+    first_steps = turns[0]["steps"] if turns else []
+    first_asked, count = turn_questions(first, first_steps, phrases)
     clarified = first_asked and count <= MAX_QUESTIONS        # clarify: önce soru (en çok 3), sonra iş
     ok = sc.passed and (clarified if item["needs"] == "clarify" else True)
     return {"ok": bool(ok), "rule_ok": sc.passed, "plan": plan_opened(steps),
             "upgraded": any(plan_upgraded(t["steps"]) for t in turns), "asked": first_asked, "questions": count,
+            "clarify_step": clarify_signal(first_steps),     # ilk turdaki soru planlayıcıdan mı (bilgi, PY K3)
             "needless_question": needless_question(item, first_asked=first_asked, passed=sc.passed),
             "seconds": turns[0]["seconds"] if turns else 0.0, "tokens": sum(t["tokens"] for t in turns),
             "work_steps": work_steps(steps)}
@@ -300,6 +302,9 @@ def triage_metrics(rows: Sequence[dict], mode: str) -> dict:
                                                                                   if f["needs"] != "no_plan"]]),
             "findable_question": rate([r["needless_question"] for r in findable]),
             "findable_asked": rate([r["asked"] for r in findable]),
+            "planner_asked": rate([r["clarify_step"] for r in no_plan + [f for f in findable
+                                                                         if f["needs"] != "no_plan"]]),
+            "clarify_from_planner": rate([r["clarify_step"] for r in clarify if r["asked"]]),
             "clarify_asked": rate([r["asked"] for r in clarify]),
             "clarify_over": sum(1 for r in clarify if r["questions"] > MAX_QUESTIONS),
             "clarify_success": rate([r["ok"] for r in clarify]),
@@ -403,6 +408,9 @@ def triage_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
         most("gereksiz soru (no_plan + findable)", on["needless_question"], "needless_question_max"),
         most("gereksiz soru (findable)", on["findable_question"], "findable_question_max"),
         info("findable'da ilk turda soru soran koşu (ham oran)", pct(on["findable_asked"])),
+        info("planlayıcı sorusu (no_plan + findable; `clarify` adımı, kurallı puandan bağımsız)",
+             pct(on["planner_asked"])),
+        info("planlayıcıdan gelen soru payı (clarify; soru soran koşular)", pct(on["clarify_from_planner"])),
         least("clarify'da soru", on["clarify_asked"], "clarify_ask_min"),
         _row(f"clarify'da soru sayısı > {MAX_QUESTIONS} ≤ {a['clarify_over_max']}",
              float(on["clarify_over"]) if on["clarify_asked"] is not None else None, str(on["clarify_over"]),
