@@ -530,7 +530,7 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
 - **Bilinçli sınırlar:** sıra garantisi yok (model güdümlü; sıralı yürütme planla-yürütte); onaydan sonra `ara/` dosyaları görev ve API'de kalıcı
   değil.
 
-## Planla-yürüt (PY; ADR taslağı `docs/planlar/PY-ekler.md` › E1)
+## Planla-yürüt (PY; ADR-109)
 
 Çok adımlı işte asistan önce planı çıkarır, adımları sırayla ve her birini temiz bağlamda yürütür, plan kartını canlı
 günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kalktı (çerçevenin `Todo` tipi yalnızca

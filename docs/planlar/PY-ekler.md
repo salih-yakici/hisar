@@ -1,7 +1,9 @@
 # PY ekleri — harfiyen metinler (plan `docs/planlar/PY.md` sürüm 2)
 
 Taslaktır. Yürürlük TL onaylı commit'le olur. ADR numarasını yönetici atar; main 0f321a45'te sıradaki numara
-ADR-108'dir. Aynı dalgadaki GY ve SM de numara alırsa sıra yöneticidedir. TL kararları (K1 alternatif, K2 ve K3
+ADR-108'dir. Aynı dalgadaki GY ve SM de numara alırsa sıra yöneticidedir. **Yürürlük notu (2026-12-19):** E1
+`docs/adr/README.md`'ye ADR-109 olarak girdi (ADR-108 SM'nin; yönetici sırası); aşağıdaki taslak metin tarihçedir.
+TL kararları (K1 alternatif, K2 ve K3
 öneri; 2026-12-18) metne işlendi.
 
 ## E1 — Yeni ADR (`docs/adr/README.md` sonuna, `---` ile)
