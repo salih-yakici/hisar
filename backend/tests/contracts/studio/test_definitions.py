@@ -23,8 +23,8 @@ Kullanıcı tarafı — harness (koşuda arama kipi, RM) şuna dayanır:
 - `Definition.sampling` (MAY, gelişmiş model ayarları): boş → `{}`; rolün modelinin şemasındaki değer kaydedilip aynen
   döner; şemada olmayan ad ya da aralık dışı değer `validation_error` (422, `sampling.<ad>`) ve taslak değişmez;
 - `Definition.plan_mode` (PY; `off`, `when_needed`, `always`) ve `Definition.workflow` (satır metni + `required`):
-  boş → `off` ve iş akışı yok; kaydedilen değer aynen döner; eski saklı `planning: true` → `when_needed` (K3) ve
-  `planning` özelliği modun açık olup olmadığıdır; plan modu kapalıyken iş akışı ya da plan onayı `validation_error`
+  boş → `off` ve iş akışı yok; kaydedilen değer aynen döner; eski saklı `planning: true` → `when_needed` (K3;
+  tanımda ayrı `planning` alanı ya da özelliği yok, yalnızca `plan_mode`); plan modu kapalıyken iş akışı ya da plan onayı `validation_error`
   (422) ve taslak değişmez. Parmak izi (ADR-043): plan anahtarı olmayan tanımda aynı; saklı `planning: true` tanım
   yeniden yazılınca `plan_mode: when_needed` olur ve parmak izi değişir (yayınlanmamış değişiklik, yeniden
   değerlendirme; TESLİM NOTU 3, K3'ün sonucu);
@@ -272,7 +272,7 @@ def test_plan_fields_keep_old_fingerprints_and_legacy_planning_changes_it():
     plain = Definition.from_dict(STORED)
     assert plain.to_dict() == STORED and fingerprint(plain, [COLLECTION]) == STORED_FINGERPRINT
     legacy = Definition.from_dict({**STORED, "planning": True})
-    assert legacy.plan_mode is PlanMode.WHEN_NEEDED and legacy.planning
+    assert legacy.plan_mode is PlanMode.WHEN_NEEDED and not hasattr(legacy, "planning")
     assert legacy.to_dict() == {**STORED, "plan_mode": "when_needed"}
     assert fingerprint(legacy, [COLLECTION]) != PLANNING_FINGERPRINT
     assert fingerprint(legacy, [COLLECTION]) == fingerprint(
@@ -286,13 +286,13 @@ async def test_plan_mode_and_workflow_for_harness(scope):
         a = await svc.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
         m.track(scope.acme, a.id)
         got = (await svc.get(owner, a.id)).definition
-        assert (got.plan_mode, got.workflow, got.planning) == (PlanMode.OFF, (), False)
+        assert (got.plan_mode, got.workflow) == (PlanMode.OFF, ())
         rows = (WorkflowStep("Etkilenen sistemleri bul", required=True), WorkflowStep("Raporu yaz"))
         planned = Definition("strong", "Adım adım çalış.", (), plan_mode=PlanMode.ALWAYS, workflow=rows,
                              plan_approval=True)
         await svc.update(owner, a.id, a.name, None, planned, [])
         got = (await svc.get(owner, a.id)).definition
-        assert (got.plan_mode, got.workflow, got.plan_approval, got.planning) == (PlanMode.ALWAYS, rows, True, True)
+        assert (got.plan_mode, got.workflow, got.plan_approval) == (PlanMode.ALWAYS, rows, True)
         for bad in ({"workflow": rows}, {"plan_approval": True}):
             with pytest.raises(AppError) as e:
                 await svc.update(owner, a.id, a.name, None, Definition("strong", "Adım adım çalış.", (), **bad), [])
@@ -307,4 +307,4 @@ async def test_plan_mode_and_workflow_for_harness(scope):
         legacy = Definition.from_dict({**STORED, "planning": True})
         await svc.update(owner, a.id, a.name, None, legacy, [])
         got = (await svc.get(owner, a.id)).definition
-        assert (got.plan_mode, got.workflow, got.planning) == (PlanMode.WHEN_NEEDED, (), True)
+        assert (got.plan_mode, got.workflow) == (PlanMode.WHEN_NEEDED, ())
