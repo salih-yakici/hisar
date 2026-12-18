@@ -78,4 +78,5 @@ def parse_template(raw: dict[str, Any], *, max_tools: int, known_skills: frozens
         verified=bool(raw.get("verified", False)), evaluation=evaluation,
         category=str(raw.get("category") or "Genel").strip()[:40] or "Genel",
         task_prompt=str(raw.get("task_prompt") or "").strip()[:4000],
+        plan_mode_given=bool({"plan_mode", "planning"} & set(raw)),
     )

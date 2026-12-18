@@ -141,7 +141,12 @@ class TemplateOut(OutModel):
 
 
 def template_out(t: Template) -> TemplateOut:
-    return TemplateOut.model_validate(t)
+    """Plan modunu vermeyen şablonda `definition.plan_mode` boş (PY kabul 1): yeni asistanın varsayılanı ön yüzde;
+    saklı asistanın tanımında anahtarsız = `off` kuralı değişmez."""
+    out = TemplateOut.model_validate(t)
+    if t.plan_mode_given:
+        return out
+    return out.model_copy(update={"definition": out.definition.model_copy(update={"plan_mode": None})})
 
 
 

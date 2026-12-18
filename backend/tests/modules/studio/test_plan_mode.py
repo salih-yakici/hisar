@@ -115,3 +115,10 @@ def test_export_writes_plan_mode_and_workflow_not_planning():
     off = export_template("plansiz", "Plansız", "x", BASE, catalog_skills=frozenset(), cards=(), collections=0,
                           groups=0, max_tools=6).document
     assert not {"plan_mode", "workflow", "planning"} & set(off)
+
+
+@pytest.mark.parametrize("extra,given", [({}, False), ({"plan_mode": "off"}, True), ({"planning": True}, True)])
+def test_template_records_whether_plan_mode_is_given(extra, given):
+    """PY kabul 1: şablonun plan modunu açıkça verip vermediği (eski `planning` dahil) kartta ayrı; tanım aynı kural."""
+    t = parse_template({**RAW, **extra}, max_tools=6, known_skills=set())
+    assert t.plan_mode_given is given

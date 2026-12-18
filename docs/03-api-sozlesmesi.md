@@ -610,7 +610,9 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   (geriye uyum, K3): saklı `planning: true` → `when_needed`; böyle bir tanım yeniden yazılınca `plan_mode: when_needed`
   olur: parmak izi değişir, asistan "yayınlanmamış değişiklik" gösterir ve yayından önce yeniden değerlendirme ister.
   Şablon YAML'ı iki alanı taşır (yanlış mod ya da satır `template_invalid`, 422; eski `planning: true` `when_needed`
-  okunur); dışa aktarmada yalnızca `off` dışı mod ve dolu iş akışı yazılır.
+  okunur); dışa aktarmada yalnızca `off` dışı mod ve dolu iş akışı yazılır. Şablon kartında (`GET /catalog/assistants`,
+  ops-api taslak kartı) `definition.plan_mode` yalnızca şablon modu açıkça veriyorsa (`plan_mode` ya da eski
+  `planning`) doludur; vermeyen şablonda `null` döner ve yeni asistanın modunu ön yüz seçer (PY kabul 1).
 - **Gelişmiş model ayarları** (`definition.sampling`, MAY; ADR-026 eki): `{ad: değer}`, ör. `{"top_k": 20,
   "top_p": 0.8}`. Adlar, aralık ve öneri rolün modelinin şemasından (`GET /models` › `sampling`; models.toml model
   başına). **Boş alan gönderilmez; model kendi önerisiyle çalışır.** Şemada olmayan ad, aralık dışı ya da tamsayı
