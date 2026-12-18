@@ -6124,3 +6124,40 @@ kuralındaki varlıkları yakalar. İzin listesi kipindeki kurumda sonuç sitele
 
 **Geri dönüş koşulu.** `WEB_SEARCH_ENABLED=false` ya da kurum bayrağının 0 olması aracı hiçbir koşuya vermez.
 Tanımlardaki `web_search` saklanır. Sağlayıcı değişirse yalnızca adaptör ve vekil kuralı değişir.
+
+## ADR-108 — Sunum motoru: `docgen` modülü ve `docgen-service` (SM, 2026-12-18)
+
+**Bağlam.** Kurum çalışanı sohbette yazarak sunum ister (ürün planı A2, TL onaylı 2026-12-18). Model kodla slayt
+çizdiğinde sonuç tutarsız ve kurum şablonuna bağlanamıyor; sandbox'ta python-pptx yok. TL kararları: model yapıyı
+(JSON) üretir, motor çizer (K2); python-pptx üretim için yığına girer, sandbox imajında değil (K3); motor ayrı küçük
+modül ve ayrı süreç (K11).
+
+**Karar.**
+1. **Modül ve süreç.** `docgen` modülü sunum yapısı şemasının, yerleşim kataloğunun, ızgaranın, grafik veri biçiminin
+   ve kurum şablonunun sahibidir (`presentation_templates`, RLS + FORCE). Güvenilmez şablon dosyası ve çizim yalnızca
+   `docgen-service`'te çalışır: iç uçlar, çıkış ağı yok, kendi DB kullanıcısı (`hisar_svc_docgen-service`) ve nesne
+   deposu öneki. Çağıran başına servis belirteci ve kiracı imzalı iş belirteci birlikte denetlenir. portal-api şablon
+   kaydını ve yetkiyi yönetir, dosyaya dokunmaz.
+2. **Hibrit üretim.** Model `Deck` (sürümlü) verir: katalog yerleşimi + değişkenler ya da 12 sütunlu serbest ızgara.
+   Motor hizalar, yazı boyutunu sığdırır, grafikleri PowerPoint'in yerel grafiği olarak yazar (düzenlenebilir).
+   Sandbox yalnızca hesap ve özel görsel içindir.
+3. **Tek grafik biçimi.** `ChartSpec` sohbetteki `hisar-chart` bloğu (Recharts) ile sunum grafiğinin ortak
+   biçimidir; yalnızca iki tarafın da çizebildiği türler.
+4. **Şablon güvenliği.** Kabul: .pptx ve .potx (yüklemede .pptx'e çevrilir; içinde slayt olan şablon reddedilir — K2).
+   Red: makro (içerik türü ya da `vbaProject`), ActiveX, OLE / gömülü nesne, dış ilişki, parolalı dosya, boyut ve
+   açılmış boyut sınırı aşımı (kısıttan). Logo PNG / JPEG, meta verisiz yeniden kodlanır.
+5. **Teslim.** docgen bayt döner; harness aracı `create_presentation` dosyayı mevcut `generated_files` yoluyla teslim
+   eder (B1). Yapı ve metin loglanmaz.
+6. **Önizleme.** Motor aynı yerleşim sonucundan HTML önizleme üretir; A2'de saklanmaz ve portala çıkmaz, A3 öz
+   denetimi kullanır.
+7. **Ortak görsel açma.** Logo ve avatar aynı güvenli görsel açıcıyı kullanır (`hisar_core/images.py`; piksel tavanı,
+   bomba uyarısı hata, meta verisiz yeniden kodlama). `hisar_core` izin listesine (`CORE_INFRA`) plan adımıyla girer;
+   anayasa değişmez (TL kararı 2026-12-18, SM kaydı §4 madde 3).
+
+**Reddedilenler.** Sandbox'ta model kodu (K2); python-pptx'i sandbox imajına koymak (K3); harness içinde çizim
+(güvenilmez dosya ajan sürecinde açılırdı, K11); LibreOffice ile önizleme (yığında yok, büyük saldırı yüzeyi);
+örnek slaytları kütüphane iç yöntemiyle silmek (§1.1).
+
+**Değişim yolu.** `PresentationRenderer` sözleşmesi korunarak başka üretici adaptörle; Word / Excel üretimi aynı
+modüle yeni sözleşmeyle (ayrı ADR eki). Geri dönüş: araç asistan tanımından kaldırılır, süreç kapatılır; dosyalar
+`generated_files` saklama süresiyle silinir.
