@@ -1223,8 +1223,9 @@ async def test_general_assistant_answers_without_sources_with_tenant_instruction
     system = model.calls[0][1]["messages"][0]["content"]
     assert task(system).startswith(assistants.GENERAL_ASSISTANT.system_prompt)
     assert task(system).endswith("Resmi bir dil kullan.")
+    # Plan modu gerektiğinde (PY): plan aracı da verilir; plan onayı yok
     assert {t["function"]["name"] for t in model.calls[0][1]["tools"]} == {"calculate", "read_tool_result",
-                                                                         "current_time"}
+                                                                         "current_time", "write_todos"}
     assert model.calls[0][1]["metadata"]["tags"] == [f"t:{TENANT}:assistant:general-assistant"]
 
     with pytest.raises(AppError) as e:

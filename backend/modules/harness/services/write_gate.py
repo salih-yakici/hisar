@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, ToolCallRequest
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from langgraph.types import interrupt
 
@@ -24,6 +24,7 @@ from modules.harness.domain.agent import ActionDecision, ProposedAction, Step
 from modules.harness.domain.attachments import HEADER as ATTACHMENT_HEADER
 from modules.harness.domain.decision import DecisionKind, kind_of
 from modules.harness.domain.four_eyes import ActionStatus
+from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.domain.policy import auto_approved, task_auto
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tasks import AUTONOMOUS, write_digest
@@ -31,7 +32,6 @@ from modules.harness.services.answer_checks import EXECUTED_WRITE
 from modules.harness.services.context_summary import SUMMARY_SOURCE
 from modules.harness.services.long_memory import NOT_ALLOWED, PROPOSE_MEMORY, REMEMBER_USER
 from modules.harness.services.tool_middleware import (
-    PLAN_TOOL,
     Handler,
     ToolRules,
     ToolRun,
@@ -48,7 +48,8 @@ log = logging.getLogger("hisar.agent")
 PLAN_BINDING = McpBinding("", "Plan", PLAN_TOOL, "Yapılacaklar listesi", {}, "plan", write=True)
 MEMORY_BINDING = McpBinding("", "Asistan belleği", PROPOSE_MEMORY, "Asistan belleğine not", {}, "memory", write=True)
 USER_MEMORY_BINDING = McpBinding("", "Belleğim", REMEMBER_USER, "Belleğine not", {}, "memory", write=True)
-_OWN_TOOLS = frozenset({PLAN_TOOL, REMEMBER_USER, PROPOSE_MEMORY})
+# Plan aracı burada değil (PY, security koşul 1): sonucu adımların çıktısını (belge, web, bağlı sistem) taşır
+_OWN_TOOLS = frozenset({REMEMBER_USER, PROPOSE_MEMORY})
 
 
 def untrusted_seen(messages: list[BaseMessage]) -> bool:
@@ -59,15 +60,11 @@ def untrusted_seen(messages: list[BaseMessage]) -> bool:
         for m in messages)
 
 
-def needs_plan_approval(request: ToolCallRequest, run: ToolRun) -> bool:
-    """Asistan ayarı açık, bu kanalda onay mümkün ve bu koşunun ilk planı (ilerleme güncellemeleri sorulmaz)."""
-    ctx = call_context(request)
-    if not run.assistant.plan_approval or not ctx.approvals_ready or run.pending is None or run.thread is None \
-            or (ctx.channel == Channel.TASK and ctx.caller.task_level >= AUTONOMOUS):
-        return False
-    this = request.tool_call.get("id")
-    return not any(isinstance(m, AIMessage) and any(c["name"] == PLAN_TOOL and c.get("id") != this
-                                                    for c in m.tool_calls) for m in request.state["messages"])
+def needs_plan_approval(ctx: RunContext, run: ToolRun) -> bool:
+    """"Planı önce bana sor" (AM3, PY K1): asistan ayarı açık ve bu kanalda onay mümkün; otonom görevde sorulmaz.
+    Plan yürütücüsü planlayıcıdan sonra, ilk adımdan önce bir kez sorar (gözden geçirmeler sorulmaz)."""
+    return run.assistant.plan_approval and ctx.approvals_ready and run.pending is not None \
+        and run.thread is not None and not (ctx.channel == Channel.TASK and ctx.caller.task_level >= AUTONOMOUS)
 
 
 _NOT_CARD = object()          # kart akışına girmeyen araç (WriteGate._card_tool)
@@ -124,11 +121,9 @@ class WriteGate(AgentMiddleware):
         return response
 
     async def _card_tool(self, request: ToolCallRequest, handler: Handler) -> Any:
-        """Plan, asistan belleği ve güvenilmeyen içerik sonrası kullanıcı belleği: kartla onay; başka araçta
-        `_NOT_CARD`."""
+        """Asistan belleği ve güvenilmeyen içerik sonrası kullanıcı belleği: kartla onay; başka araçta `_NOT_CARD`.
+        Plan onayı plan yürütücüsünde (`plan_graph.py`, aynı `await_card`)."""
         run, name = self._run, request.tool_call["name"]
-        if name == PLAN_TOOL and needs_plan_approval(request, run):
-            return await self._card_approval(PLAN_BINDING, request, handler)
         if name == PROPOSE_MEMORY:
             if request.tool is None:        # yetkisi yok ya da onaya kadar düştü: kart açılmaz, yazılmaz
                 return tool_message(request, NOT_ALLOWED)
@@ -156,8 +151,8 @@ class WriteGate(AgentMiddleware):
                 await run.pending.failed(ctx.caller.tenant_id, action_id)
 
     async def _card_approval(self, binding: McpBinding, request: ToolCallRequest, handler: Handler) -> Any:
-        """İlk plan (AM3) ve asistan belleği (AM5) kullanıcıya sorulur: kart, düzenle, reddet; onay kodu yazma aracıyla
-        aynı. Reddedilirse yazılmaz, model nota göre sürer."""
+        """Asistan belleği (AM5) kullanıcıya sorulur: kart, düzenle, reddet; onay kodu yazma aracıyla aynı.
+        Reddedilirse yazılmaz, model nota göre sürer."""
         approval = await self._await_approval(binding, call_args(request), str(request.tool_call.get("id") or ""),
                                               call_context(request))
         if isinstance(approval, str):

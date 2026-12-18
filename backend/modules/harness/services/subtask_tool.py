@@ -189,7 +189,9 @@ class SubTaskTool:
         """Kurumun Ayarlar'dan koyduğu sınırlar (0 = sınırsız)."""
         limits, result = self.runner.limits, self.runner.run.result
         most = await limits.get(tenant, Limit.SUBTASKS_PER_RUN)
-        if most and self._started >= most:
+        # Koşu toplamı: biten plan adımları da alt görevdir (PY, security koşul 10)
+        done = sum(1 for s in result.steps if s.tool.startswith(SUB_TASK_STEP))
+        if most and max(self._started, done) >= most:
             return f"Bu koşuda alt görev sınırı doldu ({most}); elindekilerle cevap ver."
         calls = await limits.get(tenant, Limit.AGENT_TOOL_CALLS_PER_RUN)
         if calls and self.runner.calls_used() >= calls:

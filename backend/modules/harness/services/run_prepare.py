@@ -13,6 +13,7 @@ from modules.harness.domain.attachments import Attachment, attachment_message
 from modules.harness.domain.browser import WRITE as WEB_WRITE
 from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE, READ_TOOL_RESULT, current_question
 from modules.harness.domain.decision import Decision as ApprovalDecision
+from modules.harness.domain.plan import PLAN_TOOL, PLAN_TOOL_SCHEMA
 from modules.harness.domain.prompt import Connection, HarnessPrompt, PromptEnvironment, compose
 from modules.harness.domain.run_trail import seal_step
 from modules.harness.domain.subtask import SUB_TASK_TOOL
@@ -108,8 +109,8 @@ class RunPreparation:
                                   sealed=assistant.sealed)
         r.result.harness_version = self._harness.version if self._harness else None
         r.tool_schemas = r.toolbox.schemas() + ([delegate_schema(r.delegates)] if r.delegates else []) + (
-            [subtask_schema(assistant)] if r.subtasks else []) + ([SEARCH_TOOLS_SCHEMA] if r.spare else []) + (
-            r.long_memory.schemas() if r.long_memory else [])
+            [subtask_schema(assistant)] if r.subtasks else []) + ([PLAN_TOOL_SCHEMA] if r.plan_on else []) + (
+            [SEARCH_TOOLS_SCHEMA] if r.spare else []) + (r.long_memory.schemas() if r.long_memory else [])
         # Okuma aracı (BG, K4′): yalnızca araçlı koşuda, koşu başında sabit (araçsız koşuda araç çıktısı oluşmaz)
         r.tool_schemas += [READ_TOOL_RESULT_SCHEMA] if r.tool_schemas else []
         r.tool_schemas += [CURRENT_TIME_SCHEMA]      # saat araçla, her çalıştırmada (KSD2 K4); okuma aracından sonra
@@ -147,8 +148,8 @@ class RunPreparation:
         r.tool_run = ToolRun(assistant, r.write, r.toolbox, r.result, r.timeout_s, self._limits, r.approvals,
                              thread=r.thread, pending=self._pending, directory=self._mcp_directory,
                              hint=self._setup.hint,
-                             harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, SEARCH_TOOLS, REMEMBER, RECALL,
-                                                      REMEMBER_USER, PROPOSE_MEMORY, READ_TOOL_RESULT,
+                             harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, PLAN_TOOL, SEARCH_TOOLS, REMEMBER,
+                                                      RECALL, REMEMBER_USER, PROPOSE_MEMORY, READ_TOOL_RESULT,
                                                       CURRENT_TIME}),
                              autonomy=self._autonomy,
                              wait=await self._wait_phrases.effective(tenant)

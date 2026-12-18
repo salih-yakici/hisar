@@ -19,6 +19,7 @@ from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY
 from modules.harness.ports import Library, PendingActions
 from modules.harness.services.answer_checks import AWAITING_APPROVAL
 from modules.harness.services.context_summary import new_summary
+from modules.harness.services.plan_tool import notice
 from modules.harness.services.run_layers import RunState
 from modules.harness.services.run_result import finish_answer
 from modules.harness.services.tool_middleware import ApprovalScope
@@ -51,13 +52,19 @@ async def sealed_thread(saver: Any, thread: str | None) -> bool:
     return bool(meta.get(SEALED_KEY))
 
 
+def plan_pauses(assistant: AssistantDefinition) -> bool:
+    """Plan durabilir mi (PY): plan onayı ya da adımlarda yazma olabilir. Yazmasız planlı koşu (genel sohbet)
+    checkpoint'e yazılmaz: durma (interrupt) yoktur."""
+    return assistant.plan_approval or assistant.mcp_write or assistant.browser
+
+
 async def checkpoint(r: RunState, action: ApprovalDecision | None, checkpoints: Checkpoints | None,
                      pending: PendingActions | None) -> Command[Any] | None:
     """Kesintili çalıştırma (ADR-044, arka plan koşusu H20 7b): durum checkpointer'da; alt asistan kökünkini iç içe
     kullanır. Kurtarma (DBOS): thread'in son checkpoint'i bu koşununsa grafik oradan sürer."""
     ctx, nested, scope = r.ctx, r.sub.depth > 0, r.sub.scope
     pausable = (r.write == "approve" and (any(b.write for b in r.mcp.values()) or r.web_write)) or (
-        (bool(r.delegates) or r.subtasks or r.assistant.plan_approval) and ctx.approvals_ready
+        (bool(r.delegates) or r.subtasks or (r.plan_on and plan_pauses(r.assistant))) and ctx.approvals_ready
         and ctx.channel in ("portal", "api", "embed")) \
         or ctx.durable \
         or ctx.thread is not None or (r.long_memory is not None and ctx.approvals_ready)
@@ -90,11 +97,14 @@ async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[st
     result, saver, ctx = r.result, r.saver, r.ctx
     if r.summarize_history:
         result.summary, result.summary_covered = new_summary(final.get("messages") or [], r.history_count)
+    notice = plan_notice(r)
     result.fallback_used = bool(final.get("hisar_fallback"))   # son durumdan (Ç3)
     last = (final.get("messages") or [None])[-1]
     answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
     result.structured = final.get("structured_response")
     answer = getattr(result.structured, "summary", None) or answer
+    if notice and result.pending_action is None:            # planın sabit notu (PY): kod ekler, model yazmaz
+        answer = f"{answer.rstrip()}\n\n{notice}" if answer.strip() else notice
     if saver is not None and r.thread is not None:
         if result.pending_action is not None:
             # Onayda durdu: durum karar ya da süre dolana kadar saklanır (süpürücü siler)
@@ -108,3 +118,11 @@ async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[st
         # Thread'in durumu da sızan metni taşımasın: aynı ileti kimliğiyle sabit cevap (LangGraph add_messages)
         await agent.aupdate_state(config, {"messages": [AIMessage(content=result.answer, id=last.id)]})
     return result
+
+
+def plan_notice(r: RunState) -> str:
+    """Planın cevaba eklenen notu: plan aracı koştuysa onun notu; zorunlu iş akışı satırı olan asistanda plan hiç
+    koşmadıysa "zorunlu adım yapılmadı" (security koşul 5, yönetici kararı: garanti yazılandan geniş görünmez)."""
+    if r.plan_notice is not None:
+        return r.plan_notice
+    return notice(None, r.assistant.workflow, ask=False) if r.plan_on else ""

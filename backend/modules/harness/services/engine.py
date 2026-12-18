@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from hisar_core.limits import Limit
+from modules.harness.contract import Channel
 from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.attachments import Attachment
@@ -83,7 +84,8 @@ class AgentEngine:
         await self._prepare.select_tools(r, messages, attachments)
         r.long_memory = await open_memory(ctx, assistant, self._limits, self._stores, lambda text: self._models.embed(
             ctx.caller, self._model_name("embedding"), text), self._members) if sub.depth == 0 else None
-        r.plan_on = assistant.planning and sub.depth == 0     # uzun işte plan (AM2): kök çalıştırmada
+        # Planla-yürüt (PY): kök çalıştırmada, ses kanalında yok (telefon dahil); alt görevde plan aracı yok
+        r.plan_on = assistant.plans and sub.depth == 0 and ctx.channel != Channel.VOICE
         await self._prepare.prompt(r, messages)
         messages = await self._prepare.fit_context(r, messages, attachments, action)
         resume = await checkpoint(r, action, self._checkpoints, self._pending)

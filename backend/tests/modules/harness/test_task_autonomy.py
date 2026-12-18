@@ -133,30 +133,21 @@ async def test_planning_and_memory_tools_only_in_autonomous_task():
     assert "görev belleğinde" in model.calls[0][1]["messages"][0]["content"]       # ortam talimatı (AM2)
 
 
-async def test_plan_in_portal_chat_is_kept_in_state_and_shown_as_step():
-    """AM2: planlama açık asistanda portal sohbetinde de `write_todos` verilir; çerçevenin aracı durumu günceller
-    (adım katmanı yanıtı metne çevirmez), adım plan maddeleriyle portala gider. Planlama kapalıysa araç yok."""
+async def test_plan_tool_in_portal_chat_and_off_without_plan_mode():
+    """AM2 → PY: plan modu açık asistanda portal sohbetinde de plan aracı (`write_todos`) verilir, açıklaması kısa;
+    plan modu kapalıysa araç yok. Planın yürütülmesi `test_plan.py`'de."""
     from modules.studio.contract import Definition
     from tests.modules.harness.test_mcp_write import PORTAL
-    todos = [{"content": "Bülteni oku", "status": "completed"}, {"content": "Envanterle karşılaştır",
-                                                                 "status": "in_progress"}, {"content": "x" * 300}]
 
     def build(model, planning=True):
         definition = Definition("medium", "Sen analistsin.", (), 0.1, planning=planning)
         return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                            Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, Dir(), Client(),
                            pending=Pending(), checkpoints=checkpoints_of(SAVER), model_context=lambda role: 16384)
-    model = ScriptedModel(tool_call("write_todos", {"todos": todos}), answer("Plan hazır."))
-    out = await build(model).handle(PORTAL, ask("Bülteni incele"))
-    assert "write_todos" in [t["function"]["name"] for t in model.calls[0][1]["tools"]]
+    model = ScriptedModel(answer("Merhaba."))
+    await build(model).handle(PORTAL, ask("Merhaba"))
     schema = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "write_todos")
     assert len(json.dumps(schema, ensure_ascii=False)) < 2000                  # varsayılan metin 4500 karakter (AM)
-    step = out.body["metadata"]["steps"][0]
-    assert step["tool"] == "write_todos" and step["ok"]
-    assert [t["status"] for t in step["arguments"]["todos"]] == ["completed", "in_progress", "pending"]
-    assert len(step["arguments"]["todos"][2]["content"]) == 200
-    tool_reply = model.calls[1][1]["messages"][-1]
-    assert tool_reply["role"] == "tool" and "Command" not in str(tool_reply["content"])
 
     model = ScriptedModel(answer("Merhaba."))
     await build(model, planning=False).handle(PORTAL, ask("Merhaba"))

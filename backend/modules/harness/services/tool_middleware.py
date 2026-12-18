@@ -11,7 +11,8 @@ yürütmeyi ToolNode'a (`handler`) bırakır. Sıra (dıştan içe): iz → kuru
   sonucu sözleşmesi (etiket + ipucu).
 - **kayıtlı yanıt** (ADR-047, değerlendirme): bağlı sisteme gidilmez, yanıt kayıttan.
 
-Harness'in kendi araçları (alt asistan, `search_tools`) adımlarını kendileri yazar; buradaki katmanlar onlara dokunmaz.
+Harness'in kendi araçları (alt asistan, alt görev, plan, `search_tools`) adımlarını kendileri yazar; buradaki katmanlar
+onlara dokunmaz.
 """
 from __future__ import annotations
 
@@ -30,14 +31,13 @@ from langgraph.config import get_stream_writer
 from langgraph.types import Command
 
 from hisar_core.errors import AppError
-from hisar_core.json_values import as_array, is_array, is_object
+from hisar_core.json_values import as_array, is_object
 from modules.connections.contract import evaluate as evaluate_rules
 from modules.harness.domain import recorded as recorded_mod
 from modules.harness.domain import run_trail, tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import SharedSessions
@@ -176,18 +176,6 @@ def call_args(request: ToolCallRequest) -> dict[str, Any]:
     return dict(request.tool_call.get("args") or {})
 
 
-PLAN_ITEMS_MAX, PLAN_ITEM_CHARS = 20, 200
-PLAN_STATUSES = ("pending", "in_progress", "completed")
-
-
-def plan_items(args: dict[str, Any]) -> list[dict[str, Any]]:
-    """Plan adımında gösterilen maddeler (AM2): kısaltılmış metin ve durum; bilinmeyen durum `pending`."""
-    todos = todos if is_array(todos := args.get("todos")) else []
-    return [{"content": str(t.get("content") or "")[:PLAN_ITEM_CHARS],
-             "status": t.get("status") if t.get("status") in PLAN_STATUSES else "pending"}
-            for t in todos[:PLAN_ITEMS_MAX] if is_object(t)]
-
-
 def step_args(step: str, args: dict[str, Any], caller: CallerKey) -> dict[str, Any]:
     """Adımda gösterilen girdi. Bağlı sistem çağrısında girdinin tamamı (kısaltılmış) — çağıranın kendi verisi,
     portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (ANAYASA §7.7).
@@ -242,7 +230,7 @@ class ToolTrace(AgentMiddleware):
 
 
 def _tool_message(out: Any) -> ToolMessage | None:
-    """Aracın iletisi: doğrudan ya da durumu da güncelleyen `Command`'ın içinde (`search_tools`, plan aracı)."""
+    """Aracın iletisi: doğrudan ya da durumu da güncelleyen `Command`'ın içinde (`search_tools`)."""
     if isinstance(out, ToolMessage):
         return out
     if isinstance(out, Command) and is_object(out.update):
@@ -316,16 +304,9 @@ class ToolSteps(AgentMiddleware):
 
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
         run, name = self._run, request.tool_call["name"]
-        await run.started(name if name in run.harness_tools or name == PLAN_TOOL
-                          else run.toolbox.step_name(name, call_args(request)))
+        await run.started(name if name in run.harness_tools else run.toolbox.step_name(name, call_args(request)))
         if name in run.harness_tools:
             return await handler(request)
-        if name == PLAN_TOOL:
-            # Çerçevenin aracı durumu `Command`'la günceller (todos): yanıt olduğu gibi döner; adım portala plan
-            # kartı olarak gider (maddeler ve durumları)
-            response = await handler(request)
-            await run.add_step(Step(PLAN_TOOL, {"todos": plan_items(call_args(request))}, True, None))
-            return response
         args = call_args(request)
         step, binding = run.toolbox.step_name(name, args), run.binding(request)
         error: str | None = None

@@ -10,8 +10,10 @@ from modules.studio.contract import (
     DEFAULT_RETRIEVAL_MODE,
     Definition,
     Delegate,
+    PlanMode,
     RetrievalMode,
     Skill,
+    WorkflowStep,
     compose_system_prompt,
     select,
 )
@@ -58,12 +60,13 @@ class AssistantDefinition:
     sealed: bool = False            # mühürlü kaynak (pazaryeri): adımda argüman, çıktı, skill adı yok (MP 4b)
     hide_tools: bool = False        # mühürlüde bağlı sistem araç adları da gizli (paketin işareti, MK4)
     canary: str | None = None       # mühürlü talimattaki kurulum işareti (MP adım 5); cevapta görülürse kesilir
-    planning: bool = False          # uzun işte plan (TodoListMiddleware; OT O4, AM2: her kanalda)
+    plan_mode: PlanMode = PlanMode.OFF   # planla-yürüt (PY): kapalı · gerektiğinde · her zaman; ses kanalında yok
+    workflow: tuple[WorkflowStep, ...] = ()   # iş akışı (PY K2); zorunlu satır planda atlanamaz
     task_memory: bool = False       # otonom görevde görev belleği (OT O4, LangGraph store)
     browser: bool = False           # web tarayıcısı (TA, ADR-078)
     browser_read_only: bool = False # tarayıcıda yazan araçlar verilmez
     subtasks: bool = False          # işi skill kapsamlı alt görevlere böler (AM3, ADR-083)
-    plan_approval: bool = False     # ilk plan kullanıcı onayına düşer (AM3)
+    plan_approval: bool = False     # ilk plan kullanıcı onayına düşer (AM3, PY K1); plan modu kapalıysa etkisiz
     user_memory: bool = False       # kullanıcı belleği (AM5, ADR-084)
     assistant_memory: bool = False  # asistan belleği, onay kartıyla (AM5)
     context_keep_pct: int | None = None  # özetten sonra aynen kalan kısım, eşiğin %'si (BGD K2); None: kurumun ayarı
@@ -74,6 +77,11 @@ class AssistantDefinition:
     guard_profile: str | None = None
     semantic_guard: bool = True
     guard_enabled: bool = True
+
+    @property
+    def plans(self) -> bool:
+        """Plan modu açık (gerektiğinde ya da her zaman)."""
+        return self.plan_mode != PlanMode.OFF
 
     @property
     def guard(self) -> GuardSelection:
@@ -100,7 +108,7 @@ class AssistantDefinition:
                    api_auto_tools=d.api_auto_tools, delegates=d.delegates,
                    skills=select(d.skills, skills or {}, skills_snapshot).tasks, sealed=sealed,
                    hide_tools=sealed and hide_tools, canary=canary if sealed else None,
-                   planning=d.planning, task_memory=d.task_memory, browser=d.browser,
+                   plan_mode=d.plan_mode, workflow=d.workflow, task_memory=d.task_memory, browser=d.browser,
                    browser_read_only=d.browser_read_only,
                    subtasks=d.subtasks, plan_approval=d.plan_approval, user_memory=d.user_memory,
                    assistant_memory=d.assistant_memory, context_keep_pct=d.context_keep_pct,
@@ -148,6 +156,7 @@ DOCUMENT_ASSISTANT = AssistantDefinition(
 
 # Genel asistan (ADR-037): dokümansız; Sohbet ekranının varsayılanı. Kaynak koruması kapalı — doküman iddiası
 # yoktur, model genel bilgisiyle cevaplar; kurum açar / kapatır ve talimat ekler (tenant_general_assistant).
+# Plan modu gerektiğinde (PY): plan onayı yok (K5); genel adımın aracı yok (`READ_SCOPE`'ta `code` yok, hesap kökte)
 GENERAL_ASSISTANT = AssistantDefinition(
     slug="general-assistant",
     name="Genel asistan",
@@ -155,6 +164,7 @@ GENERAL_ASSISTANT = AssistantDefinition(
     tools=("calculate",),
     temperature=0.5,
     require_sources=False,
+    plan_mode=PlanMode.WHEN_NEEDED,
     system_prompt=(
         "Sen kurum çalışanlarına yardım eden genel amaçlı bir asistansın; yazma, özetleme, çeviri, fikir "
         "üretme ve genel sorularda yardım edersin.\n"
