@@ -65,7 +65,7 @@ def test_guard_service_guardrails_are_global_and_fail_open(name):
 
 
 def test_guard_service_serves_the_path_litellm_appends():
-    """LiteLLM 1.103.4 `api_base`'e `/beta/litellm_basic_guardrail_api` ekler (`GenericGuardrailAPI.__init__`);
+    """LiteLLM 1.103.11 `api_base`'e `/beta/litellm_basic_guardrail_api` ekler (`GenericGuardrailAPI.__init__`);
     servis ucu ve iki koruyucunun aşaması (`stage`) servisin beklediğiyle aynı."""
     from apps.guard_service.api.gateway import GATEWAY_PATH
     from modules.guard.services.gateway import Stage
