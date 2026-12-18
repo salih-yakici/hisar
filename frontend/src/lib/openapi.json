@@ -5279,9 +5279,15 @@
             ]
           },
           "planning": {
-            "default": false,
-            "title": "Planning",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planning"
           },
           "retrieval_mode": {
             "$ref": "#/components/schemas/RetrievalMode",

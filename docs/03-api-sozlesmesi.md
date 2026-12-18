@@ -609,9 +609,9 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   `planning: true` → `when_needed`, `false` → `off`; bu durumda (`plan_mode` boş, `planning: false`) `plan_approval`
   422 vermez, `false` saklanır (planı olmayan asistanda plan onayı zaten etkisizdi). Saklı `planning: true` tanım
   yeniden yazılınca `plan_mode: when_needed` olur: parmak izi değişir, asistan "yayınlanmamış değişiklik" gösterir ve
-  yayından önce yeniden değerlendirme ister. Çıkışta `planning` modun açık olup olmadığıdır; alan PY adım 6'da
-  şemadan kalkar. Şablon YAML'ı iki alanı taşır (yanlış mod ya da satır `template_invalid`, 422; eski `planning: true`
-  `when_needed` okunur); dışa aktarmada yalnızca `off` dışı mod ve dolu iş akışı yazılır.
+  yayından önce yeniden değerlendirme ister. Girişte `planning` isteğe bağlıdır (yok = `false`); çıkışta modun
+  açık olup olmadığıdır; alan PY adım 6c'de şemadan kalkar. Şablon YAML'ı iki alanı taşır (yanlış mod ya da satır
+  `template_invalid`, 422; eski `planning: true` `when_needed` okunur); dışa aktarmada yalnızca `off` dışı mod ve dolu iş akışı yazılır.
 - **Gelişmiş model ayarları** (`definition.sampling`, MAY; ADR-026 eki): `{ad: değer}`, ör. `{"top_k": 20,
   "top_p": 0.8}`. Adlar, aralık ve öneri rolün modelinin şemasından (`GET /models` › `sampling`; models.toml model
   başına). **Boş alan gönderilmez; model kendi önerisiyle çalışır.** Şemada olmayan ad, aralık dışı ya da tamsayı

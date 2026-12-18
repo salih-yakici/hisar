@@ -143,6 +143,10 @@ async def test_plan_mode_and_workflow_saved_returned_and_validated(client, idp, 
     assert r.status_code == 200, r.text
     got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
     assert (got["plan_mode"], got["plan_approval"], got["workflow"]) == ("off", False, [])
+    unset = {k: v for k, v in legacy.items() if k != "planning"}                # `planning` gönderilmemiş (6b)
+    r = await put(unset | {"plan_approval": True})
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (r.status_code, got["plan_mode"], got["plan_approval"]) == (200, "off", False)
     r = await put(legacy | {"planning": True, "plan_approval": True})           # eski sihirbaz: plan açık (K3)
     got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
     assert (r.status_code, got["plan_mode"], got["plan_approval"]) == (200, "when_needed", True)
