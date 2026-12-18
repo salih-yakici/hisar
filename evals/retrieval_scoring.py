@@ -7,7 +7,7 @@ import math
 from collections import Counter
 
 from assistants.run_eval import DOCUMENT_READS, REFUSAL  # tek kaynak (ürün seti, RM K6)
-from patterns.run_eval import fold
+from eval_common import fold
 
 from modules.studio.contract import RetrievalMode
 
