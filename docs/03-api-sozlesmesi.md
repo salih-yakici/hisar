@@ -1867,7 +1867,7 @@ print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb
   `stt_file_max_bytes`. İz kanıt değil: ağır işlenmiş seste kaybolabilir; kod 16 bit olduğundan başka kurumla çakışma
   olasılığı düşük ama sıfır değil. `Synthesis`: `{id, voice, voice_name, channel (api | studio | preview), actor,
   chars, duration_ms, created_at}`.
-- TTS yanıtı sentez ve filigran bitince tek parça gelir (iz bütün sese gömülür; LiteLLM v1.103.4 ses yolunu da
+- TTS yanıtı sentez ve filigran bitince tek parça gelir (iz bütün sese gömülür; LiteLLM v1.103.11 ses yolunu da
   akıtmıyor; ADR-088 bilinen sınır, S6'da karar).
 - Ses içeriği loglanmaz. Yerelde (Ollama) ses rolü yok: uçlar `speech_disabled` (503).
 - Hata kodları: `not_authenticated`, `invalid_api_key` (401), `key_not_bound_to_tenant`, `tenant_not_active`,
