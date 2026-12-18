@@ -54,6 +54,25 @@ class SubTaskResult(BaseModel):
 SubRunner = Callable[..., Awaitable[AgentResult]]
 
 
+@dataclass(frozen=True)
+class Attempt:
+    """Alt görev denemesinin sonucu: köke dönen metin, başarı, hata türü, alt adımlar, yazma yürüttü mü, tipli sonucun
+    durumu (`SubTaskResult.status`; hata ya da süre dolduysa None)."""
+    output: str
+    ok: bool
+    error: str | None
+    children: tuple[Step, ...]
+    wrote: bool
+    status: str | None
+
+
+def result_status(sub: AgentResult) -> str:
+    """Tipli sonucun durumu; model şemayı doldurmadıysa metin özet sayılır (`output_text` ile aynı kural)."""
+    if isinstance(sub.structured, SubTaskResult):
+        return sub.structured.status
+    return "partial" if not sub.answer.strip() else "done"
+
+
 def output_text(sub: AgentResult, limit: int) -> str:
     """Orkestratöre giden sonuç: tipli (model şemayı doldurmadıysa metin özet sayılır). Kaynak adları dahil."""
     structured = sub.structured if isinstance(sub.structured, SubTaskResult) else SubTaskResult(
@@ -129,6 +148,35 @@ class SubTaskRunner:
             self.run.result.decision = sub.decision
         return output
 
+    async def attempt(self, skill: Skill | None, step_name: str, shown: dict[str, Any], content: str, call_id: str,
+                      add_step: Callable[[Step], Awaitable[None]]) -> Attempt:
+        """Alt görevin tek denemesi, sırası `sub_task` aracı ve plan adımı için aynı: alt koşu; onay beklerse adım
+        (bekliyor, alt adımlarıyla) `add_step` ile yazılır, öneri köke taşınır, durma yukarı çıkar; süre ve hata metne
+        döner; her çıkışta biriken sonuç köke aktarılır (`absorb`)."""
+        result = self.run.result
+        child = AgentResult(answer="")       # biriken sonuç; her çıkışta köke aktarılır (`absorb`)
+        status: str | None = None
+        try:
+            sub = await self(skill, content, call_id, child)
+        except GraphInterrupt:
+            # Alt görev onay bekliyor: kart kökün; durma yukarı taşınır
+            await add_step(Step(step_name, shown, True, None, pending=child.pending_action is not None,
+                                children=tuple(child.steps)))
+            log.info("agent.tool", extra={"tool": "sub_task", "ok": True,
+                                          "pending": child.pending_action is not None})
+            if child.pending_action is not None:
+                result.pending_action = child.pending_action
+            raise
+        except TimeoutError:
+            output, ok, error = "Araç başarısız: alt görev zamanında bitmedi", False, "timeout"
+        except AppError as exc:
+            output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
+        else:
+            output, ok, error, status = await self.output(sub), True, None, result_status(sub)
+        finally:
+            absorb(result, child)             # harcama, kullanım ve kayıtlı okumalar köke
+        return Attempt(output, ok, error, tuple(child.steps), child.executed_write, status)
+
 
 @dataclass
 class SubTaskTool:
@@ -153,7 +201,7 @@ class SubTaskTool:
 
     async def __call__(self, args: dict[str, Any], call_id: str = "") -> str | ToolMessage:
         ctx, run = self.runner.ctx, self.runner.run
-        result, tenant, assistant, started = run.result, ctx.caller.tenant_id, run.assistant, time.monotonic()
+        tenant, assistant, started = ctx.caller.tenant_id, run.assistant, time.monotonic()
         slug, task = str(args.get("skill", "")).strip() or GENERAL, str(args.get("task", "")).strip()[:TASK_MAX]
         expected = str(args.get("expected_output", "")).strip()[:1000]
         skill = next((k for k in assistant.skills if k.slug == slug), None)
@@ -170,28 +218,9 @@ class SubTaskTool:
             output, ok, error = f"Araç başarısız: geçerli skill'ler {names}; iş tanımı boş olamaz", False, "failed"
         else:
             self._started += 1
-            child = AgentResult(answer="")       # biriken sonuç; her çıkışta köke aktarılır (`absorb`)
-            try:
-                content = task + (f"\n\nBeklenen çıktı: {expected}" if expected else "")
-                sub = await self.runner(skill, content, call_id, child)
-            except GraphInterrupt:
-                # Alt görev onay bekliyor: kart kökün; durma yukarı taşınır
-                await run.add_step(Step(step_name, shown, True, None, pending=child.pending_action is not None,
-                                        children=tuple(child.steps)))
-                log.info("agent.tool", extra={"tool": "sub_task", "ok": True,
-                                              "pending": child.pending_action is not None})
-                if child.pending_action is not None:
-                    result.pending_action = child.pending_action
-                raise
-            except TimeoutError:
-                output, ok, error = "Araç başarısız: alt görev zamanında bitmedi", False, "timeout"
-            except AppError as exc:
-                output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
-            else:
-                output, ok = await self.runner.output(sub), True
-            finally:
-                absorb(result, child)             # harcama, kullanım ve kayıtlı okumalar köke
-            children, wrote = tuple(child.steps), child.executed_write
+            content = task + (f"\n\nBeklenen çıktı: {expected}" if expected else "")
+            done = await self.runner.attempt(skill, step_name, shown, content, call_id, run.add_step)
+            output, ok, error, children, wrote = done.output, done.ok, done.error, done.children, done.wrote
         await run.add_step(Step(step_name, shown, ok, error, children=children,
                                 **step_detail(ctx.caller, output, started)))
         log.info("agent.tool", extra={"tool": "sub_task", "ok": ok})
