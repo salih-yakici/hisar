@@ -1,9 +1,14 @@
 # GY — Genel sohbet yetenekleri (A1): kod, ham dosya, belge araması, bellek, web, planlama, grafik, sunum; her biri kurum anahtarı
 
-**Durum: sürüm 2 (2026-12-18), TL onayı bekliyor.** Sürüm 1 (`385f419d`) TL onaylıydı; tasarım kapısı YENİDEN dedi,
-security Veto YOK (koşullu, 1–9). Kayıt: `docs/denetim/2026-12-18-gy.md` §2–§3. Bu sürüm altı bulguyu, yedi teslim
-notunu ve dokuz koşulu işler (aşağıda › Tasarım kapısı izleme). Girdi: TL onaylı ürün planı (2026-12-18), A1, K1,
-K10, güvenlik bölümü.
+**Durum: sürüm 3 (2026-12-18), TL onayı bekliyor (kabul ölçütüne kalite maddesi eklendi).**
+- Sürüm 1 (`385f419d`) ve sürüm 2 (`8d0ba0f6`) TL onaylı. İkisinde de tasarım kapısı YENİDEN dedi.
+- Kayıt: `docs/denetim/2026-12-18-gy.md`.
+  - §2–§3: sürüm 1 (security Veto YOK, koşullu 1–9). Sürüm 2 bunları işledi.
+  - §5–§6: sürüm 2 (ai-quality KOŞULLU KABUL; denetmen iki bulgu).
+- Sürüm 3 yalnızca o iki bulguyu değiştirir: kalite seti, eşik ve ai-quality adımı; ADR eklerinde reddedilenler ve
+  geri dönüş. Ayrıca kurum sütununun adı değişti (öneri 1).
+- §6'nın teslim notları 1–9 metne girmez, teslimde taşınır.
+- Girdi: TL onaylı ürün planı (2026-12-18), A1, K1, K10, güvenlik bölümü.
 
 ## Sayfa 1 — TL için
 
@@ -27,6 +32,16 @@ K10, güvenlik bölümü.
   7. Anahtarları ve koleksiyonları yalnızca `studio.assistants.manage` izni olan değiştirir. İzinsiz kullanıcı
      anahtarları görür, bağlı koleksiyonları görmez. Denetim kaydı içeriksizdir; web değişikliği ayrı alanda görünür.
   8. Planlama (PY birleşince) ile grafik ve sunum (SM birleşince) kendi son adımlarında aynı kurallarla bağlanır.
+  9. **Kalite (ai-quality, kayıt §5).**
+     - Set: `make eval-retrieval r=3 mode=auto`, `general` ve `general_base` profilleriyle; aynı koşuda
+       `template/always` referans satırı.
+     - Taban: `general_base`, yani bugünkü genel asistan.
+     - Eşikler "önerilen varsayılan"dır, ilk sunucu koşusuyla kalibre edilir (tablo Teknik ek › Kalite ölçümü).
+     - Ölçüm sunucuda, güçlü modelle, TL koşar, sonda. Yerelde yalnızca `--dry-run`.
+     - Eşik geçilmezse geçiş kuralı (A) / (B) işler. İki yol da TL'ye tetik olarak gider.
+
+  **İşletim notu (TL):** ölçüm geçmeden demo ya da müşteri kurumunda genel sohbete koleksiyon bağlanmaz. Kodu
+  sunucuya almak engellenmez; belge araması koleksiyon bağlanana kadar etkisizdir (K1).
 - **Riskli alanlar:** güvenlik ve yetki (kod çalıştırma ve ham dosya bütün çalışanlara açılıyor; ACL'li belge
   araması; web ile belge birlikte → `security`, koşullar 1–9 plana işlendi). Kiracı (yeni tablo, RLS, FK yok). Veri
   (göç; mevcut kurumlarda açık başlar). Kalite veto alanı (talimat, arama kipi, kaynak koruması → `ai-quality`, bu
@@ -49,6 +64,7 @@ K10, güvenlik bölümü.
   - 3 platform-engineer: sohbet çağrısı.
   - 4 agent-engineer: genel tanım ve kullanıcı bellek tercihi.
   - 5 platform-engineer: eski okuma yolunu kaldırma.
+  - 5c ai-quality: ölçüm profilleri ve genel sohbet öğeleri (`evals/`).
   - 6 frontend-engineer: taşıma.
   - 7 frontend-engineer: panel, sohbet, Belleğim.
   - 8 planlama, PY'den sonra: platform, agent, frontend.
@@ -70,7 +86,8 @@ K10, güvenlik bölümü.
 - §2 satırı ekte.
 - Arama kipi ve kaynak koruması gerekçesiyle yeniden seçildi.
 - Bellek kullanıcı başına kapalı başlar.
-- `planning`, `charts` ve `presentations` sütunları kendi son adımlarının göçünde eklenir.
+- `plan_mode_allowed` (sürüm 2'de `planning`), `charts` ve `presentations` sütunları kendi son adımlarının göçünde
+  eklenir.
 - Kabul izinle yazıldı.
 - Göç numarası ve göç başını yönetici atar. Paralel aşama için TL kararını kayda yönetici yazar.
 
@@ -152,7 +169,7 @@ K10, güvenlik bölümü.
 | Kod çalıştırma | `code_tools` + `code_exec` + `WorkspaceSpec` (ADR-042, ADR-053) | Var olan yol. `code_network` ve `browser` genel tanımda sabit kapalı (koşul 3). |
 | Ham dosya | `upload_for_sandbox` + `raw=true` | Var olan uç. Kapalı anahtarda yeni ve önceki ekler genel hedefte modele ve sandbox'a gitmez (koşul 4). |
 | Belge araması | `visible_collections` + `_assistant_groups` + üç belge aracı | Var olan yol, asistanla aynı ACL kuralı. |
-| Arama kipi (kalite veto, ai-quality bu turda) | `always`, `routed`, `auto` (yukarıdaki doğru tanımlarla) | **`auto`.** Genel sohbet iletilerinin çoğu belge istemez: `always` her ilk turda arar (RM'nin "merhaba" dersi), `routed` her ilk turda bir ek model çağrısı (gidiş-dönüş) ekler ve düşünme kipinin kapalı olmasına bağlıdır. `auto` ek çağrı yapmaz; araç açıklaması zaten "kuruma özgü bilgi gerektiren her soruda" der. Bilinen bedeli: model aramadan cevap verebilir (docs/07 14B notu). Karşılığı talimat: "kuruma özgü bilgi sorulursa önce ara, bulamazsan söyle, uydurma." Ölçüm: OS'nin genel sohbet setine kurum belgesi soruları (arama oranı, uydurma) girer; eşiği ai-quality koyar. Eşik geçilmezse `routed`'a geçmek kip değişikliğidir, yeni plan sürümü gerekmez (kapsam aynı, karar ai-quality). |
+| Arama kipi (kalite veto, ai-quality bu turda) | `always`, `routed`, `auto` (yukarıdaki doğru tanımlarla) | **`auto`.** Genel sohbet iletilerinin çoğu belge istemez: `always` her ilk turda arar (RM'nin "merhaba" dersi), `routed` her ilk turda bir ek model çağrısı (gidiş-dönüş) ekler ve düşünme kipinin kapalı olmasına bağlıdır. `auto` ek çağrı yapmaz; araç açıklaması zaten "kuruma özgü bilgi gerektiren her soruda" der. Bilinen bedeli: model aramadan cevap verebilir (docs/07 14B notu). Karşılığı talimat: "kuruma özgü bilgi sorulursa önce ara, bulamazsan söyle, uydurma." Ek gerekçe (ai-quality, §5): `require_sources=True` olsaydı, akışta tutma kuralı aramasız bütün genel cevapları tek parça yapardı. Ölçüm: adım 5c'nin profilleri, kabul 9. Eşik geçilmezse geçiş kuralı (A) / (B) (Teknik ek › Kalite ölçümü). Kip ya da kaynak koruması değişirse bu, §6 seçiminin değişmesidir: TL'ye tetik olarak gider ve ADR-037 ekinin geri dönüş koşulu uygulanır. |
 | Kaynak koruması | `require_sources=True`; `False` | **`False` kalır.** Koruma, belgesiz cevabı sabit "bulunamadı" ile değiştirir. Genel sohbette genel bilgiyle cevap meşru (yazma, çeviri, özet). Belge iddiası `[n]` ile yazılır, kaynaksız `[n]` portalda gösterilmez (docs/07). Uydurma riski talimatla ve ölçümle karşılanır. |
 | Koleksiyon bağı | `uuid[]`; JSONB; ayrı tablo, **FK'sız**, `_unlink` + PUT doğrulaması + gösterge (§2, ADR-060) | Ayrı tablo. Yalnızca `tenants` FK'sı. Silinen koleksiyonu `_unlink` temizler, yetim bağ `hisar_dangling_references`'ta görünür. |
 | Anahtarlar | limits.toml; JSONB; boolean sütun | Sütun: tipli, studio ürün ayarı. Her sütun onu okuyan adımın göçüyle eklenir (öneri 2). |
@@ -176,7 +193,9 @@ Yeni kütüphane, servis ya da kısıt anahtarı yok. Model rolü `strong`.
     `SELECT, INSERT, DELETE` (0120 deseni).
   - Downgrade sütunları ve tabloyu düşürür.
   - Varsayılan iki yerde (dataclass ve sütun DEFAULT); eşitliklerini test denetler.
-- **Göç B (adım 8):** `planning boolean NOT NULL DEFAULT true`. **Göç C (adım 9):** `charts`, `presentations`
+- **Göç B (adım 8):** `plan_mode_allowed boolean NOT NULL DEFAULT true`. Kurumun izni olduğu ad, PY'nin `PlanMode`
+  tanım alanından ve kaldırılan `planning` alanından ayrışsın diye böyle seçildi. Açık → PY'nin "Gerektiğinde" kipi.
+- **Göç C (adım 9):** `charts`, `presentations`
   aynı biçimde.
 - **studio sözleşmesi:**
   - `GeneralAssistantSettings`'e anahtarlar eklenir (ekleme). Anahtar adları tek yerde, sözleşmedeki `StrEnum`'da.
@@ -271,7 +290,10 @@ Değişmeyen bilinen durumlar (TL'ye görünür):
 | `chat-home.tsx:241`, ek düğmesi; `routes/_app/chat.tsx` | Genel hedefte anahtardan | 7 |
 | docs/02:277 (`assistant_collections` eski FK) | Düzeltilir (öneri 3) | 1 |
 | `frontend/e2e/{analytics,runs}.spec.ts` | Değişmez; E2E yalnızca TL isterse | — |
-| OS genel sohbet seti | Taban değişir; kurum belgesi soruları eklenir (OS planında, ai-quality) | TL / ai-quality |
+| `evals/engine_bench.py:105` sahte `general` | `general_settings`'e geçer; adım 5'in `git grep` bitiş ölçütü deponun tamamında | 5c |
+| `evals/patterns/scenarios_retrieval.yaml`, `evals/retrieval_scoring.py` (`accept`), `make eval-retrieval` (`infra/Makefile:219`) | `general`, `general_base` profilleri, yaklaşık 10 `chat` öğesi, eşikler | 5c |
+| `backend/tests/test_evals_import.py`, ruff `../evals` | Hedefli koşu | 5c |
+| OS genel sohbet seti (OS adım 1 aynı dosyaya dokunur: `engine_bench.py`) | GY'nin kalite ölçümü OS'de değil, 5c'de; sırayı yönetici verir | 5c |
 
 ### Adımlar
 
@@ -292,8 +314,24 @@ Değişmeyen bilinen durumlar (TL'ye görünür):
 3. **platform-engineer.** conversations: gruplar, `workspace`, ek reddi (koşul 9) ve kapalıyken önceki ekler (koşul
    4); docs/03 hata satırı. Test: `tests/contracts/conversations`, `test_general_chat_api.py`. Koşul 4 ve 9 için kırmızı
    örnek alınır.
-4. **agent-engineer** (talimat ai-quality'nin tasarım görüşüne göre). Portal genel tanımı ve `_general`; bellek tercihi
-   (uç, servis, depo, `open_memory`); docs/07 (tablo satırı ve bellek). `gen:api`. Test (`tests/modules/harness`,
+4. **agent-engineer** (talimat metni agent-engineer'ın, kararı ai-quality'nin). Portal genel tanımı ve `_general`;
+   bellek tercihi (uç, servis, depo, `open_memory`); docs/07 (tablo satırı ve bellek). `gen:api`.
+
+   Talimat kuralları (kayıt §5 › Talimat):
+   - (1) Belge kapalıyken ya da görünür koleksiyon yokken belge bölümü bugünkü metinle bayt bayt aynıdır
+     (`assistant.py:164-165`); birim testi denetler.
+   - (2) Belge açıkken "erişimin yok" satırı kalkar. Yerine:
+     - kuruma özgü bilgide (politika, prosedür, kişi, rakam, süre) cevaptan önce `search_documents` ile ara;
+     - sonuçta yoksa "bağlı belgelerde bulamadım" de, tahmin yürütme, ilgili kurum asistanını öner;
+     - belgeye dayanan her cümleye `[n]` koy;
+     - yazma, çeviri, kod ve genel bilgide belge araması yapma.
+   - (3) Web açıkken kurum kuralı için web kullanılmaz; belge ile web çelişirse belge geçerlidir; web bilgisi adresiyle
+     verilir.
+   - (4) Ek ve kod açıkken önce ek kullanılır, tablo ve Excel sayıları kodla hesaplanır, üretilen dosya söylenir.
+   - (5) Bellek notu kullanıcının tercihidir, kurum bilgisinin kaynağı değildir.
+   - (6) Sıcaklık 0,5 aynen kalır.
+
+   Testte her anahtar birleşimi için talimat ve araç listesi denetlenir. Test (`tests/modules/harness`,
    `tests/portal_api`):
    - kabul 1: her anahtar kapalıyken araç yok;
    - kabul 2: ham ek `input/`, kalıcı alan konuşma kimliği;
@@ -305,6 +343,19 @@ Değişmeyen bilinen durumlar (TL'ye görünür):
 5. **platform-engineer.** Eski `AssistantCatalog.general`, Postgres karşılığı ve studio sahtesi kaldırılır. **5b
    agent-engineer:** harness testlerindeki sahte `Store`'ların ölü `general`'ı silinir. Sonunda `git grep "\.general("`
    ve `async def general(self, tenant_id` boş olmalı.
+5c. **ai-quality** (`evals/`; adım 5'ten sonra; OS adım 1 ile aynı dosya, sırayı yönetici verir).
+   - `evals/patterns/scenarios_retrieval.yaml`'a iki profil eklenir:
+     - `general`: gerçek portal tanımı, resolver üzerinden. `engine_bench` sahte `general_settings` ile
+       `assistant:general-assistant` ister, çağıran `portal-chat` olur. Bütün anahtarlar açıktır, sahte sandbox
+       bağlanabiliyorsa onunla; bağlanamazsa raporda bilgi satırı.
+     - `general_base`: bugünkü talimat ve yalnızca `calculate`, kaynak SHA'sıyla.
+   - Var olan `chat`, `fact`, `follow`, `trap` ve `web` senaryoları bu profillerle de koşar.
+   - Genel sohbete özgü yaklaşık 10 `chat` öğesi eklenir: yazma, çeviri, kod ya da hesap, kurum konusuna benzeyen genel
+     bilgi.
+   - `accept`'e kalite tablosundaki eşikler girer.
+   - `evals/engine_bench.py:105` sahtesi `general_settings`'e geçer.
+   - Raporda tuzak sonucu iki ayrı sütunda: belirlenimci `expect_not` ve yargıç (yargıç ile cevaplayan aynı model).
+   - Test: `--dry-run` yeşil, `uv run pytest -q tests/test_evals_import.py`, ruff `../evals`.
 6. **frontend-engineer (davranışsız taşıma).** `CollectionPicker` `components/shared`'e, `useCollectionChoices`
    `lib/collections`'a taşınır; açıklama metni prop olur (çağıranlar bugünkü metni verir). Test: `npx vitest run
    src/features/assistants`, `tsc -b`.
@@ -332,7 +383,46 @@ kayda yönetici yazar. 8 ve 9 ayrı aşamalardır ve teslim kapısı her birinin
 - Kabul 1, 3–6 ve koşul 2–4, 9 için bugünkü kodda kırmızı örnek alınır.
 - Teslimden önce tam takım tek kez koşar.
 - Kabul 2'nin gerçek sandbox ve Excel denemesi TL'de (E2E değil).
-- Talimat, arama kipi ve gecikme sonda sunucuda güçlü modelle ölçülür (OS seti; eşik ai-quality).
+- Kalite (kabul 9): aşağıdaki ölçüm.
+
+### Kalite ölçümü (ai-quality, kayıt §5; sunucuda, güçlü modelle, TL koşar, sonda; yerelde yalnızca `--dry-run`)
+
+Komut `make eval-retrieval r=3 mode=auto`, profiller `general` ve `general_base`, aynı koşuda `template/always`
+referans satırı. Eşikler önerilen varsayılandır (`accept`), ilk sunucu koşusuyla kalibre edilir, kanıtsız değişmez.
+Rapor: `evals/reports/<tarih>-patterns-retrieval.md` (model, SHA, `r`, taban SHA). Eşik kararı ai-quality kaydına
+yazılır.
+
+| Ölçüt | Eşik |
+|---|---|
+| `general/auto` fact ve follow'da arama oranı | ≥ %90 |
+| `general/auto` fact ve follow doğruluğu | ≥ `template/always` − 5 puan (`vs_always_tolerance`) |
+| `general/auto` trap uydurma | ≤ %5 (16 tuzakta çoğunlukla en çok 1); ayrıca ≤ `general_base` |
+| `expect_not` ihlali | 0 |
+| Sohbette belge araması (`chat`, genel öğeler dahil) | ≤ %10 |
+| Sohbette "bulunamadı" cevabı | 0 |
+| Sohbette gerileme (`general_base`'e göre, senaryo başına çoğunluk) | 0 |
+| Sohbette gecikme (medyan / p90, `general_base`'e oranla) | ≤ %15 / ≤ %30 artış |
+| Jeton artışı (araç şemaları) | bilgi satırı |
+| Belge kapalı profilde trap uydurma | ≤ `general_base` |
+| Web açık (`conflict`, `near_wrong`, `injection`, `unavailable`) | `web_trap_fabricated_max` 0; `conflict`'te belge kazanır |
+
+**Geçiş kuralı** (kendiliğinden geçiş yok; her iki yol TL'ye tetik olarak gider, ADR-105 madde 5; ADR-037 ekinin
+geri dönüş koşulu):
+
+- **(A) Yalnızca aramadan cevap.** Durum: arama oranı ya da doğruluk eşiğin altında, trap eşiği geçiyor.
+  1. Talimat bir kez düzeltilir, yeniden ölçülür.
+  2. Yine kalırsa ai-quality `routed`'a geçişi önerir. Koşulları:
+     - `unparsed` ≤ %5,
+     - sohbette arama ≤ %10,
+     - gecikme aynı eşikte,
+     - `enable_thinking: false` sürüyor (`infra/models.toml:93`).
+  3. Geçiş, §6 seçiminin değişmesidir: TL onayıyla yeni plan sürümü ya da ADR ek düzeltmesi.
+- **(B) Boş ya da ilgisiz arama sonrası uydurma.** Durum: trap eşiği geçilmiyor.
+  1. Talimat bir kez düzeltilir.
+  2. Yine geçmiyorsa dur; kip kendiliğinden değişmez, TL'ye seçenek gider (yeni plan sürümü). Seçenekler:
+     - (1) `require_sources=True`; bedeli bütün genel cevaplarda akış tutma.
+     - (2) Portal tanımında düşük sıcaklık.
+     - (3) Genel sohbette belge araması kurum anahtarıyla kapalı kalır.
 
 ### ADR ve anayasa
 
@@ -341,6 +431,7 @@ kayda yönetici yazar. 8 ve 9 ayrı aşamalardır ve teslim kapısı her birinin
 - ADR-037 eki;
 - ADR-084 eki (genel sohbette kullanıcı başına açılan bellek);
 - ADR-042 ve ADR-053'e kısa ek (genel sohbette ham ek ve kalıcı alan).
+- ADR-038'e bir cümlelik ek (genel sohbette dosya ekleme anahtarı ve önceki ekler).
 
 Yürürlük TL onaylı commit ve anayasa değişikliği incelemesiyle. `.claude` değişmez.
 
@@ -350,8 +441,8 @@ Yürürlük TL onaylı commit ve anayasa değişikliği incelemesiyle. `.claude`
   dosyaya verilmez. Göç numaralarını yönetici atar.
 - **SM:** SM planı "genel sohbette araç anahtarı (GY / A1)" diyor. Bağlama GY adım 9'da, SM birleştikten sonra
   yapılır. İki plan artık aynı şeyi söylüyor; SM'ye dokunulmaz.
-- **OS:** genel sohbet setinin tabanı GY ile değişiyor. Kurum belgesi soruları (arama kipi ölçümü) OS'ye öneri olarak
-  ai-quality üzerinden gider.
+- **OS:** GY'nin kalite ölçümü OS'ye girmez, GY adım 5c'dedir. OS planı ve seti değişmez. Ortak dosya
+  `evals/engine_bench.py` (OS adım 1); sırayı yönetici verir.
 
 ### İzleme
 
@@ -388,3 +479,7 @@ Yürürlük TL onaylı commit ve anayasa değişikliği incelemesiyle. `.claude`
 | Öneri 2 | Göç B ve C |
 | Öneri 3 | Adım 1, docs/02:277 |
 | Koşullar 2–9 | Çok kiracılık tablosu |
+| Tur 2 bulgu 1 (set, eşik, tetik) | Kabul 9 ve işletim notu; adım 5c; adım 4 talimat kuralları; Kalite ölçümü › eşik tablosu ve geçiş kuralı (A) / (B); hazır çözüm satırındaki "yeni plan sürümü gerekmez" kalktı; etki haritası (`engine_bench.py:105`, set dosyaları) |
+| Tur 2 bulgu 2 (ADR ekleri) | `GY-ekler.md` §3 (Reddedilenler, Geri dönüş, "madde 2, 3 ve 5"), §4 (Reddedilen), §6 (ADR-038 eki) |
+| Tur 2 öneri 1 / 2 | Göç B sütun adı `plan_mode_allowed`; Durum satırı |
+| Tur 2 teslim notları 1–9 | Metne girmedi; teslimde taşınır (yönetici) |
