@@ -7,6 +7,7 @@ import { categoryValues } from "@/lib/api-types.gen"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
+import { DOCGEN_ERRORS } from "@/lib/errors-docgen"
 import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
@@ -22,7 +23,7 @@ const OTHER_CODES = [
   "unexpected_error",
   "mcp_url_not_public",
   "mcp_url_unresolvable",
-  ...Object.keys({ ...VOICE_ERRORS, ...ACCESS_ERRORS, ...SANDBOX_ERRORS }),
+  ...Object.keys({ ...VOICE_ERRORS, ...ACCESS_ERRORS, ...SANDBOX_ERRORS, ...DOCGEN_ERRORS }),
 ]
 /** `errors.ts`'deki tek tabloya katılan alan dosyaları. */
 const DOMAIN_TABLES = {
@@ -32,6 +33,7 @@ const DOMAIN_TABLES = {
   CONNECTION_ERRORS,
   AGENT_API_ERRORS,
   SSO_ERRORS,
+  DOCGEN_ERRORS,
 }
 const UNEXPECTED = messageForCode("unexpected_error")
 
@@ -92,6 +94,19 @@ describe("şablon kataloğu nedeni (SK)", () => {
   it("kuralın nedeni iletiye eklenir", () => {
     const e = new ApiError(422, "template_invalid", null, [{ field: "reason", issue: "Bilinmeyen araç: rm" }])
     expect(errorMessage(e)).toMatch(/katalog kurallarına uymuyor.*Neden: Bilinmeyen araç: rm/)
+  })
+})
+
+describe("sunum şablonu (SM)", () => {
+  it("katalog şablonu kodlarından ayrı ileti; eksik yerleşim nedeni iletiye eklenir", () => {
+    expect(messageForCode("presentation_template_invalid")).not.toBe(messageForCode("template_invalid"))
+    expect(messageForCode("presentation_template_not_found")).not.toBe(messageForCode("template_not_found"))
+    const reason = "Şablonda şu yerleşimler yok: kapak."
+    const e = new ApiError(422, "presentation_template_invalid", "r", [{ field: "reason", issue: reason }])
+    expect(errorMessage(e)).toBe(`${messageForCode("presentation_template_invalid")} Neden: ${reason}`)
+    expect(errorMessage(new ApiError(422, "presentation_template_invalid", "r"))).toBe(
+      messageForCode("presentation_template_invalid")
+    )
   })
 })
 

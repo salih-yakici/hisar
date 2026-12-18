@@ -85,6 +85,7 @@ const MODULE_LABELS = {
   voice: k("Ses"),
   marketplace: k("Pazaryeri"),
   sandbox: k("Kod çalıştırma"),
+  docgen: k("Sunumlar"),
 } as const
 
 const MODULE_ORDER = Object.keys(MODULE_LABELS)

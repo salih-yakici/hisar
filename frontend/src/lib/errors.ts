@@ -9,6 +9,7 @@ import { enumMap } from "@/lib/enum-map"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
+import { DOCGEN_ERRORS } from "@/lib/errors-docgen"
 import { SANDBOX_DETAIL_MESSAGES, SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
@@ -70,6 +71,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   ...CONNECTION_ERRORS,
   ...AGENT_API_ERRORS,
   ...SSO_ERRORS,
+  ...DOCGEN_ERRORS,
   unsupported_document_type: k("Bu dosya türü desteklenmiyor. PDF, DOCX, XLSX, PPTX, HTML, MD veya TXT yükle."),
   document_conflict: k("Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene."),
   storage_unavailable: k("Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
@@ -339,6 +341,8 @@ const DETAIL_MESSAGES: Record<string, DetailMessage> = {
   // Şablon kataloğu (SK, operatör konsolu): kuralın nedeni operatörün kendi girdisine dair, iletiye eklenir
   template_invalid: templateReason("template_invalid"),
   template_audience_invalid: templateReason("template_audience_invalid"),
+  // Sunum şablonu (SM): eksik yerleşimlerin Türkçe adı ayrıntıda gelir, iletiye eklenir
+  presentation_template_invalid: templateReason("presentation_template_invalid"),
   guard_profile_in_use: (detail) => {
     const count = detail("assistants")
     return count
