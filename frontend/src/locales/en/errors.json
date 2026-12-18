@@ -285,5 +285,13 @@
   "Şablonda slayt var. Slaytları silip yalnızca yerleşimleri olan bir şablon olarak kaydet, sonra yeniden yükle.": "The template contains slides. Delete the slides, save it as a template with layouts only, then upload it again.",
   "Şablon dosyası çok büyük. Görselleri sıkıştırıp sınırın altındaki bir dosya yükle.": "The template file is too large. Compress its images and upload a file under the limit.",
   "Sunum şablonu sınırına ulaştın. Kullanmadığın bir şablonu silip tekrar dene.": "You've reached the presentation template limit. Delete a template you don't use and try again.",
-  "Logo kullanılamıyor. PNG ya da JPEG biçiminde, sınırın altındaki bir görsel yükle.": "The logo can't be used. Upload a PNG or JPEG image under the limit."
+  "Logo kullanılamıyor. PNG ya da JPEG biçiminde, sınırın altındaki bir görsel yükle.": "The logo can't be used. Upload a PNG or JPEG image under the limit.",
+  "Sunum motoruna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene.": "The presentation engine can't be reached right now. Try again in a few minutes.",
+  "Sunum motoru yoğun ya da iş süre sınırını aştı. Biraz sonra tekrar dene.": "The presentation engine is busy or the job exceeded its time limit. Try again shortly.",
+  "Dosya açılamıyor; bozuk ya da .pptx / .potx değil.": "The file can't be opened; it's corrupt or not a .pptx / .potx.",
+  "Dosya parolalı; parolasız kaydet.": "The file is password-protected; save it without a password.",
+  "Dosya bir PowerPoint sunusu ya da şablonu değil.": "The file isn't a PowerPoint presentation or template.",
+  "Şablonda desteklenmeyen içerik var.": "The template contains unsupported content.",
+  "Şablonda gerekli yerleşimler yok.": "The template is missing required layouts.",
+  "Şablonda şu yerleşimler yok: {{names}}.": "The template is missing these layouts: {{names}}."
 }

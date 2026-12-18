@@ -9,7 +9,7 @@ import { enumMap } from "@/lib/enum-map"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
-import { DOCGEN_ERRORS } from "@/lib/errors-docgen"
+import { DOCGEN_DETAIL_MESSAGES, DOCGEN_ERRORS } from "@/lib/errors-docgen"
 import { SANDBOX_DETAIL_MESSAGES, SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
@@ -341,8 +341,6 @@ const DETAIL_MESSAGES: Record<string, DetailMessage> = {
   // Şablon kataloğu (SK, operatör konsolu): kuralın nedeni operatörün kendi girdisine dair, iletiye eklenir
   template_invalid: templateReason("template_invalid"),
   template_audience_invalid: templateReason("template_audience_invalid"),
-  // Sunum şablonu (SM): eksik yerleşimlerin Türkçe adı ayrıntıda gelir, iletiye eklenir
-  presentation_template_invalid: templateReason("presentation_template_invalid"),
   guard_profile_in_use: (detail) => {
     const count = detail("assistants")
     return count
@@ -357,6 +355,7 @@ const DETAIL_MESSAGES: Record<string, DetailMessage> = {
       min: AVATAR_MIN_SIDE,
     }),
   ...SANDBOX_DETAIL_MESSAGES,
+  ...DOCGEN_DETAIL_MESSAGES,
 }
 
 function templateReason(code: string): DetailMessage {

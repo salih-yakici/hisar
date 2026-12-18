@@ -98,15 +98,38 @@ describe("şablon kataloğu nedeni (SK)", () => {
 })
 
 describe("sunum şablonu (SM)", () => {
-  it("katalog şablonu kodlarından ayrı ileti; eksik yerleşim nedeni iletiye eklenir", () => {
-    expect(messageForCode("presentation_template_invalid")).not.toBe(messageForCode("template_invalid"))
-    expect(messageForCode("presentation_template_not_found")).not.toBe(messageForCode("template_not_found"))
-    const reason = "Şablonda şu yerleşimler yok: kapak."
-    const e = new ApiError(422, "presentation_template_invalid", "r", [{ field: "reason", issue: reason }])
-    expect(errorMessage(e)).toBe(`${messageForCode("presentation_template_invalid")} Neden: ${reason}`)
-    expect(errorMessage(new ApiError(422, "presentation_template_invalid", "r"))).toBe(
-      messageForCode("presentation_template_invalid")
+  const invalid = (reason?: string, serverMessage: string | null = null) =>
+    new ApiError(
+      422,
+      "presentation_template_invalid",
+      "r",
+      reason ? [{ field: "reason", issue: reason }] : [],
+      serverMessage
     )
+  const BASE = messageForCode("presentation_template_invalid")
+
+  it("katalog şablonu kodlarından ayrı ileti", () => {
+    expect(BASE).not.toBe(messageForCode("template_invalid"))
+    expect(messageForCode("presentation_template_not_found")).not.toBe(messageForCode("template_not_found"))
+  })
+
+  it("neden kodu Türkçe nedene çevrilir, ham kod görünmez", () => {
+    expect(errorMessage(invalid("encrypted"))).toBe(`${BASE} Neden: Dosya parolalı; parolasız kaydet.`)
+    for (const code of ["corrupt", "encrypted", "not_presentation", "unsupported", "missing_layouts"]) {
+      expect(errorMessage(invalid(code)), code).not.toContain(code)
+    }
+  })
+
+  it("eksik yerleşim adları sunucu iletisinden; ileti yoksa genel neden", () => {
+    expect(errorMessage(invalid("missing_layouts", "Şablonda gerekli yerleşimler yok: kapak, bölüm"))).toBe(
+      `${BASE} Neden: Şablonda şu yerleşimler yok: kapak, bölüm.`
+    )
+    expect(errorMessage(invalid("missing_layouts"))).toBe(`${BASE} Neden: Şablonda gerekli yerleşimler yok.`)
+  })
+
+  it("bilinmeyen neden kodu ya da ayrıntısız: düz ileti", () => {
+    expect(errorMessage(invalid("yeni_neden"))).toBe(BASE)
+    expect(errorMessage(invalid())).toBe(BASE)
   })
 })
 
