@@ -970,6 +970,8 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
   `pending_action` pencerede onay kartı olur, karar aynı uca `action` ile gelir (onaylayan `embed:<user.id>`).
   Aksi hâlde yazma aracı modele verilmez. Kod çalıştırma asistanda açıksa pencerede de çalışır; üretilen dosya
   `files` ile döner. Pencerede dosya ekleme yok.
+- Grafik bloğu (`hisar-chart`, SM): pencere çizmez ve gizler (akışta yarım blok da görünmez); `answer` alanı bloğu
+  olduğu gibi taşır.
 
 ### REST API bağlantısı (H11, ADR-051, owner/admin)
 

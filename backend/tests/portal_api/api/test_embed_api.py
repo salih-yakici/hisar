@@ -1,6 +1,8 @@
 """HTTP sözleşmesi: gömme (docs/03 › Gömme, ADR-020) — ayar, oturum, iframe, sohbet."""
+import asyncio
 import hashlib
 import json
+import shutil
 
 from hisar_core.errors import AppError
 from hisar_core.gateway_errors import block_error
@@ -340,6 +342,28 @@ async def test_frame_script_shows_tenant_refusal_only_when_marked(client):
     assert 'e.tenant = tenant && typeof err.message === "string" && err.message.trim() ? err.message : null' in js
     assert '(e.tenant || (e.side && MESSAGES["content_blocked_" + e.side]))' in js
     assert 'e.code === "content_blocked" &&' in js and "innerHTML" not in js
+
+
+async def test_frame_hides_chart_block_also_mid_stream(client):
+    """SM (security koşul 10): pencere `hisar-chart` bloğunu çizmez, gizler; akışın her önekinde ne blok içeriği ne yarım
+    açılış çiti görünür, öteki metin ve başka çitli bloklar aynen kalır. Canlı metin de son cevap da `shown`'dan geçer."""
+    js = (await client.get("/embed/v1/frame.js")).text
+    assert "live.textContent = shown(raw)" in js and "var text = shown(data.answer)" in js
+    shown = js[js.index("  var CHART = "):js.index("  function answer(")]
+    full = ('Satışlar:\n\n```hisar-chart\n{"version": 1, "series": [1, 2]}\n```\n\nToplam [1] arttı.\n'
+            '```hisar-summary\n{"cards": []}\n```')
+    script = shown + "process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).map(shown)))"
+    texts = [full[:n] for n in range(len(full) + 1)]
+    node = shutil.which("node")
+    assert node, "node gerekli (pyright kapısıyla aynı araç)"
+    proc = await asyncio.create_subprocess_exec(node, "-e", script, json.dumps(texts), stdout=asyncio.subprocess.PIPE)
+    stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
+    assert proc.returncode == 0
+    out = json.loads(stdout)
+    for prefix, seen in zip(texts, out, strict=True):
+        assert "hisar-chart" not in seen and "version" not in seen, prefix
+        assert not (seen.endswith("`") and "hisar-summary" not in seen), prefix
+    assert out[-1] == 'Satışlar:\n\nToplam [1] arttı.\n```hisar-summary\n{"cards": []}\n```'
 
 
 async def test_embed_paths_enforce_body_limit_in_app(client):
