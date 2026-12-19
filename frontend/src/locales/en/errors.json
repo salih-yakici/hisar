@@ -135,6 +135,7 @@
   "Bu aday zaten değerlendirildi. Listeyi yenile.": "This candidate was already reviewed. Refresh the list.",
   "Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay.": "This question is already in the set. Change the question or dismiss the candidate.",
   "Genel asistan kurumunda kapalı. Listeden bir asistan seç.": "The general agent is turned off in your organization. Pick an agent from the list.",
+  "Genel sohbette dosya ekleme kurumunda kapalı. Eki kaldırıp gönder ya da kurum yöneticinden açmasını iste.": "Attaching files in general chat is turned off in your organization. Remove the attachment and send, or ask your organization admin to turn it on.",
   "Bu sohbetteki dosyalar sınıra ulaştı. Dosyayı yeni bir sohbette ekle.": "Files in this chat reached the limit. Attach the file in a new chat.",
   "Avatar geçersiz. PNG, JPEG ya da WebP; en az {{min}}×{{min}}, kareye yakın bir görsel seç.": "Invalid avatar. Choose a roughly square PNG, JPEG or WebP image of at least {{min}}×{{min}}.",
   "Avatar geçersiz. PNG, JPEG ya da WebP; büyük ve kareye yakın bir görsel seç.": "Invalid avatar. Choose a large, roughly square PNG, JPEG or WebP image.",

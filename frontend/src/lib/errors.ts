@@ -135,6 +135,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   avatar_invalid: k("Avatar geçersiz. PNG, JPEG ya da WebP; büyük ve kareye yakın bir görsel seç."),
   avatar_too_large: k("Görsel çok büyük. Daha küçük bir görsel yükle."),
   general_assistant_disabled: k("Genel asistan kurumunda kapalı. Listeden bir asistan seç."),
+  general_attachments_disabled: k(
+    "Genel sohbette dosya ekleme kurumunda kapalı. Eki kaldırıp gönder ya da kurum yöneticinden açmasını iste."
+  ),
   eval_case_duplicate: k("Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay."),
   task_schedule_invalid: k("Zamanlama geçersiz ya da saatte birden sık. Hazır kalıplardan birini seç."),
   task_limit_reached: k("Kurumun görev sınırı doldu. Kullanmadığın bir görevi sil."),

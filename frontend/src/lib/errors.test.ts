@@ -43,6 +43,21 @@ describe("hata kodu eşlemesi", () => {
     expect(CODES.filter((c) => c !== "unexpected_error" && messageForCode(c) === UNEXPECTED)).toEqual([])
   })
 
+  it("genel sohbette ek kapalı (GY): ne yapılacağını söyler, İngilizcesi var", async () => {
+    const msg = errorMessage(new ApiError(403, "general_attachments_disabled", "r"))
+    expect(msg).toBe(
+      "Genel sohbette dosya ekleme kurumunda kapalı. Eki kaldırıp gönder ya da kurum yöneticinden açmasını iste."
+    )
+    await setLanguage("en")
+    try {
+      expect(messageForCode("general_attachments_disabled")).toBe(
+        "Attaching files in general chat is turned off in your organization. Remove the attachment and send, or ask your organization admin to turn it on."
+      )
+    } finally {
+      await setLanguage("tr")
+    }
+  })
+
   it("bilinmeyen kod genel mesaja düşer, ham kod gösterilmez", () => {
     const msg = errorMessage(new ApiError(500, "yeni_bir_hata", "rid-1"))
     expect(msg).toBe(UNEXPECTED)
