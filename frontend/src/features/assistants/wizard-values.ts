@@ -5,7 +5,7 @@ import { checklistItems, wizardSchema } from "@/features/assistants/schemas"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
 import { DEFAULT_RETRIEVAL_MODE, NEW_ASSISTANT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
-import { NEW_ASSISTANT_PLAN_MODE, storedPlanMode, storedWorkflow } from "@/features/assistants/plan-mode"
+import { DEFAULT_PLAN_MODE, storedPlanMode, storedWorkflow } from "@/features/assistants/plan-mode"
 import { samplingNameValues } from "@/lib/api-types.gen"
 import { DEFAULT_VOICE } from "@/lib/voice"
 import { cleanSampling, filledSampling, type SamplingParam } from "@/lib/models/sampling"
@@ -201,9 +201,8 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
     retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
-    // Plan modu şablondan; şablon vermiyorsa yeni asistanın varsayılanı Gerektiğinde (PY kabul 1). Yalnızca yeni
-    // asistanda kullanılır; saklı asistanın anahtarsız tanımı `fromAssistant`'ta `storedPlanMode` ile kapalı okunur.
-    plan_mode: d.plan_mode ?? NEW_ASSISTANT_PLAN_MODE,
+    // Plan modu şablondan; şablon vermiyorsa Kapalı (PYV kabul 1), saklı tanımla aynı kural (`storedPlanMode`).
+    plan_mode: storedPlanMode(d),
     workflow: storedWorkflow(d),
     voice: voiceValues(d.voice), // memnuniyet şablonu gibi sesli şablonlar (GS 6b)
     outcome: outcomeValues(d.outcome),
@@ -224,7 +223,7 @@ export function newAssistantValues(template?: Template): WizardValues {
     mcp_write: false,
     code_exec: false,
     code_network: false,
-    plan_mode: NEW_ASSISTANT_PLAN_MODE, // yeni asistanda Gerektiğinde (PY kabul 1)
+    plan_mode: DEFAULT_PLAN_MODE, // yeni asistanda Kapalı (PYV kabul 1)
     workflow: [],
     subtasks: false,
     user_memory: false,

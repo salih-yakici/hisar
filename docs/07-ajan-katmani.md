@@ -618,6 +618,8 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
 günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kalktı (çerçevenin `Todo` tipi yalnızca
 `content` / `status` taşıyor, genişletilemiyor); adım adı `write_todos` dış sözleşme gereği korunur.
 - **Plan modu** (`plan_mode`, asistan ayarı): `off` · `when_needed` · `always`. Eski `planning: true` → `when_needed`.
+  Yeni asistanda ve modu yazmayan şablonda `off` (sihirbaz, API, pazaryeri paketi; PYV, ADR-109 Ek 1); sahip
+  sihirbazda `when_needed` ya da `always` seçer.
   Plan yalnızca kök çalıştırmada; alt görevde ve alt asistanda plan aracı yok (`narrowed`), **ses kanalında yok**
   (telefon dahil; `engine.py`). Genel asistan `when_needed`, plan onayı yok; genel adımın aracı yok (`READ_SCOPE`'ta
   `code` yok, hesap kökte).

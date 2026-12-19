@@ -7,12 +7,10 @@ import type { Definition, PlanMode } from "./types"
 /**
  * Plan modu ve iş akışı (PY, docs/07 › Planla-yürüt): sihirbazdaki seçenekler, varsayılanlar ve fark görünümündeki ad.
  * Değerler backend `PlanMode` ile aynı. `DEFAULT_PLAN_MODE` anahtarsız saklı tanımın modudur (anahtar yok = `off`;
- * sunucu saklı eski `planning: true`'yu `plan_mode: when_needed` olarak döndürür, K3); yeni asistanın modu sihirbazda
- * `NEW_ASSISTANT_PLAN_MODE` (K12).
+ * sunucu saklı eski `planning: true`'yu `plan_mode: when_needed` olarak döndürür, K3). Yeni asistan ve modu yazmayan
+ * şablon da bu değerle başlar (PYV, ADR-109 Ek 1).
  */
 export const DEFAULT_PLAN_MODE: PlanMode = "off"
-/** Boş sihirbazla kurulan yeni asistanın modu (kabul 1); saklı tanımın anlamını değiştirmez. */
-export const NEW_ASSISTANT_PLAN_MODE: PlanMode = "when_needed"
 /** İş akışı satırının en çok uzunluğu (backend `WORKFLOW_TEXT_MAX`); satır sayısı kurumun `plan_steps_per_run`'ı. */
 export const WORKFLOW_TEXT_MAX = 200
 

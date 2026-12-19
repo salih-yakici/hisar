@@ -230,9 +230,9 @@ describe("sihirbaz değerleri › plan modu ve iş akışı (PY)", () => {
   const assistant = (definition: Record<string, unknown>) =>
     fromAssistant({ name: "Z", collection_ids: [], definition: { ...template(definition).definition } } as never)
 
-  it("yeni asistan Gerektiğinde, iş akışısız (kabul 1)", async () => {
+  it("yeni asistan Kapalı, iş akışısız (PYV kabul 1)", async () => {
     const { newAssistantValues } = await import("./wizard-values")
-    expect(newAssistantValues()).toMatchObject({ plan_mode: "when_needed", workflow: [], plan_approval: false })
+    expect(newAssistantValues()).toMatchObject({ plan_mode: "off", workflow: [], plan_approval: false })
   })
 
   it("saklı tanım: anahtar yok = Kapalı, plan_mode varsa o (eski planning'i sunucu plan_mode'a çevirir)", () => {
@@ -240,12 +240,12 @@ describe("sihirbaz değerleri › plan modu ve iş akışı (PY)", () => {
     expect(assistant({ plan_mode: "always" }).plan_mode).toBe("always")
   })
 
-  it("şablondan yeni asistan: anahtarsız şablon Gerektiğinde, şablonun açık modu geçerli (kabul 1)", async () => {
+  it("şablondan yeni asistan: anahtarsız şablon Kapalı, şablonun açık modu geçerli (PYV kabul 1, 2)", async () => {
     const { newAssistantValues } = await import("./wizard-values")
-    expect(newAssistantValues(template({})).plan_mode).toBe("when_needed")
+    expect(newAssistantValues(template({})).plan_mode).toBe("off")
     expect(newAssistantValues(template({ plan_mode: "off" })).plan_mode).toBe("off")
     expect(newAssistantValues(template({ plan_mode: "always" })).plan_mode).toBe("always")
-    expect(fromTemplate(template({})).plan_mode).toBe("when_needed")
+    expect(fromTemplate(template({})).plan_mode).toBe("off")
     expect(fromTemplate(template({ plan_mode: "off" })).plan_mode).toBe("off")
   })
 
