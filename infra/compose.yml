@@ -696,8 +696,10 @@ services:
       EGRESS_PROXY: http://mcp-egress:3128
       GUARD_SERVICE_URL: http://guard-service:8500
       # Sunum çizimi (SM, ADR-108; istemci ayarı adım 10): DOCGEN_SERVICE_TOKEN (DOCGEN_TOKEN_AGENT) kasadan, iş
-      # belirteci kasada `docgen-agent` ile imzalı
+      # belirteci kasada `docgen-agent` ile imzalı. Bayrak portal-api ile aynı değişkenden; kapalıysa araç verilmez
       DOCGEN_SERVICE_URL: http://docgen-service:8600
+      DOCGEN_TIMEOUT_S: ${DOCGEN_TIMEOUT_S:-150}         # docgen-service'in çizim sınırından ve sıra beklemesinden uzun
+      PRESENTATIONS_ENABLED: ${PRESENTATIONS_ENABLED:-false}
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: müşteri anahtarı geçer (ADR-009)
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}                 # kurum belirtecinin iss tabanı (SG F2)
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080         # realm JWKS
@@ -756,6 +758,8 @@ services:
       GUARD_SERVICE_URL: http://guard-service:8500
       # Sunum çizimi (SM): agent-service ile aynı; DOCGEN_SERVICE_TOKEN kasada DOCGEN_TOKEN_RUNS, iş belirteci `docgen-runs`
       DOCGEN_SERVICE_URL: http://docgen-service:8600
+      DOCGEN_TIMEOUT_S: ${DOCGEN_TIMEOUT_S:-150}
+      PRESENTATIONS_ENABLED: ${PRESENTATIONS_ENABLED:-false}
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: kuyruktaki müşteri anahtarı (ADR-009)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       RAG_SERVICE_URL: http://rag-service:8200

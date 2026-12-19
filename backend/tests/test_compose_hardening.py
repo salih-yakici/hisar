@@ -333,6 +333,8 @@ def test_docgen_service_is_confined_to_internal_networks_and_bounded():
         env = services[caller]["environment"]
         assert env["DOCGEN_SERVICE_URL"] == "http://docgen-service:8600", caller
         assert "DOCGEN_SERVICE_TOKEN" not in env, caller                         # belirteç kasadan
+        assert env["PRESENTATIONS_ENABLED"] == "${PRESENTATIONS_ENABLED:-false}", caller   # tek bayrak, kapalı varsayılan
+        assert env["DOCGEN_TIMEOUT_S"] == "${DOCGEN_TIMEOUT_S:-150}", caller
         assert "docgen" in services[caller]["networks"], caller
 
 
