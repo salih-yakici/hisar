@@ -14,9 +14,18 @@ import { TEMPLATE_ACCEPT, isTemplateFile } from "../schemas"
 /**
  * Şablon yükleme (maket: sürükle-bırak alanı ve hata kutusu). Tür ve boyut burada ön denetimdir; asıl denetim
  * docgen-service'te (makro, dış bağlantı, slayt, yerleşim) ve red nedeni hata kutusunda Türkçe görünür.
- * `zone`: dolu listede sürükle-bırak alanı; boş durumda yalnızca düğme.
+ * `zone`: dolu listede sürükle-bırak alanı; boş durumda yalnızca düğme. `disabledBy`: yükleme pasif (sunum motoru
+ * kapalı); değeri nedeni açıklayan öğenin kimliği, düğmenin açıklaması olur.
  */
-export function TemplateUpload({ count, zone = false }: { count: number; zone?: boolean }) {
+export function TemplateUpload({
+  count,
+  zone = false,
+  disabledBy,
+}: {
+  count: number
+  zone?: boolean
+  disabledBy?: string
+}) {
   const { t } = useTranslation()
   const limits = useTenantLimits()
   const maxBytes = limits.presentation_template_max_bytes
@@ -26,9 +35,10 @@ export function TemplateUpload({ count, zone = false }: { count: number; zone?: 
   const [local, setLocal] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const full = maxCount > 0 && count >= maxCount
+  const off = disabledBy !== undefined
 
   const send = (file: File | undefined) => {
-    if (!file || upload.isPending) return
+    if (!file || off || upload.isPending) return
     upload.reset()
     setLocal(null)
     if (!isTemplateFile(file)) return setLocal(t("Yalnızca .pptx ya da .potx şablon dosyası yüklenir."))
@@ -44,11 +54,15 @@ export function TemplateUpload({ count, zone = false }: { count: number; zone?: 
   const onDrop = (e: DragEvent) => {
     e.preventDefault()
     setDragging(false)
-    if (!full) send(e.dataTransfer.files[0])
+    if (!full && !off) send(e.dataTransfer.files[0])
   }
 
   const button = (
-    <Button onClick={() => input.current?.click()} disabled={full || upload.isPending}>
+    <Button
+      onClick={() => input.current?.click()}
+      disabled={full || off || upload.isPending}
+      aria-describedby={disabledBy}
+    >
       {upload.isPending ? t("Yükleniyor…") : count === 0 ? t("İlk şablonunu yükle") : t("Şablon yükle")}
     </Button>
   )
@@ -70,13 +84,14 @@ export function TemplateUpload({ count, zone = false }: { count: number; zone?: 
         <div
           onDragOver={(e) => {
             e.preventDefault()
-            setDragging(true)
+            if (!off) setDragging(true)
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
           className={cn(
             "flex flex-col items-center gap-2 rounded-xl border-2 border-dashed p-5 text-center text-sm text-muted-foreground transition-colors",
-            dragging && "border-primary bg-primary/5"
+            dragging && "border-primary bg-primary/5",
+            off && "opacity-60"
           )}
         >
           <span className="font-medium text-foreground">{t(".pptx ya da .potx dosyasını sürükle ya da seç")}</span>

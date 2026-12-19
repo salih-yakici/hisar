@@ -9,6 +9,9 @@ import { PENDING, apiError, content, me, renderRoute, stubApi } from "@/test/app
 const ADMIN = me(["docgen.templates.manage"], {
   features: { browser: false, chat_streaming: true, code_exec: true, semantic_guard: false, presentations: true },
 })
+const OFF = me(["docgen.templates.manage"], {
+  features: { browser: false, chat_streaming: true, code_exec: true, semantic_guard: false, presentations: false },
+})
 const PAGE = "/settings?section=org"
 const LIST = "/presentation-templates"
 const TENANT = "/tenants/me"
@@ -139,6 +142,35 @@ describe("Ayarlar › Sunum şablonları", () => {
     fireEvent.change(fileInput(), { target: { files: [pptx("büyük.pptx", 21 * 1024 * 1024)] } })
     expect(await screen.findByText(/20 MB sınırını aşıyor/)).toBeInTheDocument()
     expect(sent).toEqual([])
+  })
+
+  it("motor kapalı, boş liste: not ve pasif yükleme; hata kutusu yok", async () => {
+    stubApi({ [LIST]: [], [TENANT]: PENDING })
+    await renderRoute(PAGE, OFF)
+    expect(await screen.findByText(/Henüz kurum şablonu yok/)).toBeInTheDocument()
+    const note = screen.getByText(/Sunum motoru bu kurulumda henüz kapalı/)
+    const button = screen.getByRole("button", { name: "İlk şablonunu yükle" })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(note.textContent ?? "")
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("motor kapalı, dolu liste: tablo görünür, yükleme pasif ve dosya gönderilmez", async () => {
+    stubApi({ [LIST]: [template()] })
+    const sent = stubUpload(201, template())
+    await renderRoute(PAGE, OFF)
+    expect(await screen.findByRole("table")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Şablon yükle" })).toBeDisabled()
+    expect(screen.queryByRole("alert")).toBeNull()
+    fireEvent.change(fileInput(), { target: { files: [pptx()] } })
+    await Promise.resolve()
+    expect(sent).toEqual([])
+  })
+
+  it("motor kapalı, gerçek liste hatası: hata kutusu yine görünür", async () => {
+    stubApi({ [LIST]: apiError(403, "forbidden"), [TENANT]: PENDING })
+    await renderRoute(PAGE, OFF)
+    expect(await screen.findByRole("alert")).toHaveTextContent("Bu işlem için yetkin yok")
   })
 
   it("izinsiz kullanıcı paneli görmez", async () => {

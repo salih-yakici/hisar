@@ -1,3 +1,4 @@
+import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
@@ -16,10 +17,12 @@ import { TemplateUpload } from "./template-upload"
 /**
  * Ayarlar › Kurum › Sunum şablonları (SM; maket kayıt §5). Kurumun .pptx / .potx şablonları; varsayılan yoksa
  * sunumlar Hisar şablonuyla çizilir. Görmek ve değiştirmek `docgen.templates.manage` (sayfa izinle gösterir).
- * `installed`: kurulumda sunum motoru açık mı (`/auth/me` features.presentations).
+ * `installed`: kurulumda sunum motoru açık mı (`/auth/me` features.presentations). Kapalıyken liste yine gösterilir
+ * (sunucu motorsuz döner); yalnızca yükleme pasif ve nota bağlı. Hata kutusu yalnızca gerçek liste hatasında.
  */
 export function PresentationTemplatesPanel({ installed }: { installed: boolean }) {
   const { t } = useTranslation()
+  const offNote = useId()
   return (
     <section aria-labelledby="presentation-templates-title" className="flex flex-col gap-4">
       <div>
@@ -33,16 +36,17 @@ export function PresentationTemplatesPanel({ installed }: { installed: boolean }
         </p>
       </div>
       {!installed && (
-        <p className="text-label text-muted-foreground">
+        <p id={offNote} className="text-label text-muted-foreground">
           {t("Sunum motoru bu kurulumda henüz kapalı; şablon yüklemek ve sunum üretmek açılınca çalışır.")}
         </p>
       )}
-      <Templates />
+      <Templates disabledBy={installed ? undefined : offNote} />
     </section>
   )
 }
 
-function Templates() {
+/** `disabledBy`: sunum motoru kapalıyken yüklemeyi pasifleştiren notun kimliği. */
+function Templates({ disabledBy }: { disabledBy?: string }) {
   const { t } = useTranslation()
   const templates = usePresentationTemplates()
   if (templates.isPending) return <LoadingSkeleton rows={3} />
@@ -53,12 +57,12 @@ function Templates() {
         description={t(
           "Henüz kurum şablonu yok; sunumlar Hisar şablonuyla çiziliyor. Kurumun .pptx ya da .potx şablonunu yükle, sunumlar kurumun görünümüyle çıksın."
         )}
-        action={<TemplateUpload count={0} />}
+        action={<TemplateUpload count={0} disabledBy={disabledBy} />}
       />
     )
   return (
     <div className="flex flex-col gap-4">
-      <TemplateUpload count={templates.data.length} zone />
+      <TemplateUpload count={templates.data.length} zone disabledBy={disabledBy} />
       <TemplatesTable templates={templates.data} />
     </div>
   )
