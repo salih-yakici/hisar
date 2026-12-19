@@ -20,7 +20,9 @@ Kullanıcı tarafı — portalın Sohbet ekranı, konuşma geçmişi ve geri bil
   modele gider ama bağlanmaz;
 - soru konuları açıksa soru maskelenerek asistanın kısa adıyla yakalanır (koleksiyonda doküman asistanı; genel
   sohbette ve maskeleme portu yokken yakalanmaz);
-- onay kararı yalnızca asistan sohbetinde (`validation_error` 422).
+- onay kararı yalnızca asistan sohbetinde (`validation_error` 422);
+- düşünme metni (RE, security koşul 8) konuşmaya yazılmaz: gerçek agent-service istemcisiyle (koşucu yanıtında
+  `reasoning_content` / `reasoning`) sorulan ve akışla alınan cevabın saklanan iletisinde yok.
 """
 from __future__ import annotations
 
@@ -57,6 +59,7 @@ from tests.contracts.conversations.support import (
     make_side,
     set_team,
 )
+from tests.contracts.conversations.test_gateways import ANSWER, THOUGHT, ThinkingScenario, agent_service
 from tests.contracts.conversations.test_storage_masker import PACK
 from tests.contracts.platform.fakes import FakeApiKeyGateway, FakeChatKeyStore, FakeRateLimiter
 from tests.contracts.studio.support import made as made_assistants
@@ -88,6 +91,25 @@ async def chat(side):
 async def _collection_name(side):
     async with side.scope(side.acme) as uow:
         return (await uow.collections.get(side.collection)).name
+
+
+async def test_thinking_text_is_not_stored(chat):
+    """RE: `conversation_messages`'a giden kayıt gerçek yoldan (CallSender → AgentServiceClient → agent-service'in
+    Agent Protocol uçları); düşünme metni ne cevapta ne saklanan iletide."""
+    side, gateway = chat.side, FakeApiKeyGateway()
+    keys = CallKeysAdapter(gateway, FakeChatKeyStore(), FakeRateLimiter())
+    on_collection = Target("collection", side.collection)
+    async with made(side) as m, agent_service(gateway, ThinkingScenario()) as client:
+        svc = ConversationService(side.scope, ChatService(side.scope, keys, client,
+                                                          FakeModelGateway(FakeAssistantGateway(gateway))),
+                                  FakeStorageMasker() if side.fake else StorageUnitMasker(PACK))
+        owner = await m.person()
+        asked = await svc.ask(owner, on_collection, None, "Yıllık izin kaç gün?")
+        events = [e async for e in await svc.stream(owner, on_collection, asked.conversation_id, "Peki yarım gün?")]
+        assert asked.answer == ANSWER and THOUGHT not in repr(events)
+        _conv, messages = await svc.get(owner, asked.conversation_id)
+    assert [x.content for x in messages if x.role == "assistant"] == [ANSWER, ANSWER]
+    assert THOUGHT not in repr(messages)
 
 
 async def test_ask_saves_turns_lists_and_deletes(chat):

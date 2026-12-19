@@ -5,7 +5,7 @@ import uuid
 import pytest
 
 from apps.portal_api.api.platform.access_map import ACCESS
-from apps.shared.wiring.catalog import assistant_sampling, get_model_catalog
+from apps.shared.wiring.catalog import assistant_reasoning, assistant_sampling, get_model_catalog
 from hisar_core.config import INFRA_DIR
 from hisar_core.permissions import Perm
 from modules.inference.contract import ApiModel, ReasoningSpec, SamplingParam
@@ -87,6 +87,7 @@ async def test_available_models_carry_model_reasoning_capability(client, idp, wo
         raw[backend]["models"][raw[backend]["roles"]["medium"]].pop("reasoning", None)
         raw[backend]["models"][raw[backend]["roles"]["strong"]]["reasoning"] = table   # aynı modelse ikisinde de
     cat = parse(raw, get_model_catalog().backend)
+    assert assistant_reasoning(cat)(uuid.uuid4())["strong"] == cat.model("strong").reasoning   # studio kayıt (RE)
     client._transport.app.dependency_overrides[get_model_catalog] = lambda: cat  # type: ignore[attr-defined]
     r = await client.get("/models")
     assert r.status_code == 200, r.text

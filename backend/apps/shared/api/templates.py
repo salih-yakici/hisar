@@ -9,7 +9,7 @@ import yaml
 from pydantic import Field, StrictFloat, StrictInt
 
 from apps.shared.api.schemas import OutModel
-from modules.inference.contract import SamplingName
+from modules.inference.contract import ReasoningEffort, SamplingName
 from modules.studio.contract import (
     CONTEXT_KEEP_PCT_RANGE,
     DEFAULT_RETRIEVAL_MODE,
@@ -67,6 +67,9 @@ class DefinitionIO(OutModel):
     # "Koruma kapalı" (KYR; boş → açık): `false` → bu asistanda profil kuralları uygulanmaz, kurum tabanı yine
     # uygulanır; profil seçiliyken 422 `validation_error`. Yetki asistanınki (`studio.assistants.manage`)
     guard_enabled: bool | None = None
+    # Düşünme seviyesi (RE): rolün modelinin listesinden (GET /models `reasoning`); boş → gönderilmez (sunucu
+    # varsayılanı). Listede olmayan 422 `validation_error` (`field: reasoning_effort`); şablon ve paket taşımaz
+    reasoning_effort: ReasoningEffort | None = None
 
 
 class WorkflowStepIO(OutModel):
@@ -87,6 +90,9 @@ class VoiceChannelIO(OutModel):
     filler: bool = True             # araç başlarken / cevap gecikince ara cümle (bekleme ifadeleri)
     silence_check: bool = True      # sessizlikte önce sor, sürerse vedalaşıp kapat
     filler_after_s: float = Field(default=2.0, ge=0, le=10, multiple_of=0.5)   # ara cümle bu süre cevap yoksa
+    # Seste düşünme (RE): tanımın rolünün modelinin listesinden; boş → gönderilmez (sunucu varsayılanı, Qwen4 kapalı);
+    # listede olmayan 422 (`field: voice.reasoning_effort`)
+    reasoning_effort: ReasoningEffort | None = None
 
 
 class OutcomeFieldIO(OutModel):

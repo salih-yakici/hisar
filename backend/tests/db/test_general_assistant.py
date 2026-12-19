@@ -3,7 +3,9 @@
 GY (göç 0122): anahtarların kod varsayılanı sütun varsayılanıyla aynı; genel sohbete bağlı koleksiyonlar RLS'li
 (USING + WITH CHECK), kurum başına, hisar_ro'ya kapalı, uygulama rolünde UPDATE yok. Göç 0123 (göç B):
 `plan_mode_allowed` aynı varsayılan eşitliğine girer; geri alınınca sütun düşer, yeniden kurulunca satırlı kurum
-varsayılanı (açık) görür. Göç 0124 (göç C): `charts`, `presentations` için aynısı; geri alma 0123'ü korur."""
+varsayılanı (açık) görür. Göç 0124 (göç C): `charts`, `presentations` için aynısı; geri alma 0123'ü korur. Göç 0125
+(RE): `reasoning_effort` boş olabilir, varsayılansız (kodda None ile aynı: mevcut kurum boş görür, gönderilmez), değer
+kümesi dışı yazılamaz; geri alma yalnızca onu düşürür (0124 kalır), yeniden kurulunca satırlı kurum boş görür."""
 import dataclasses
 import uuid
 
@@ -16,6 +18,7 @@ from hisar_core.db import tenant_session
 from modules.conversations.adapters.pg_conversations import PgConversationRepository
 from modules.conversations.adapters.pg_feedback import PgFeedbackRepository
 from modules.conversations.contract import GENERAL, FeedbackInput, StoredMessage, Target
+from modules.inference.contract import ReasoningEffort
 from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
 from modules.studio.contract import GeneralAssistantSettings, GeneralAssistantSetup, GeneralSwitch
 from tests.fixtures.db import _alembic
@@ -309,3 +312,29 @@ async def test_health_report_day_and_totals_from_tenant_timezone(app_engine, ten
     finally:
         async with scope(acme["tenant"]) as uow:
             await uow.tenants.set_timezone(None)
+
+
+async def test_reasoning_column_nullable_checked_downgrades_and_upgrades(migrated, owner_engine, app_engine, tenants):
+    """Göç 0125 (RE): tek sütun, NULL ve varsayılansız (dataclass None ile aynı); küme dışı değer CHECK'e takılır;
+    downgrade yalnızca onu düşürür, upgrade satırlı kurumda boş verir. Test sonunda şema head'de, kurum boş."""
+    acme = tenants["acme"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    assert GeneralAssistantSettings().reasoning_effort is None
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        await PgGeneralAssistantRepository(s, acme["tenant"]).save(
+            enabled=True, instructions="", actor="test", reasoning_effort=ReasoningEffort.HIGH, reasoning_set=True)
+    try:
+        assert await _columns(owner_engine, ("reasoning_effort",)) == {"reasoning_effort": (None, "YES")}
+        with pytest.raises(IntegrityError, match="reasoning_effort"):
+            async with tenant_session(sessions, acme["tenant"]) as s:
+                await s.execute(text("UPDATE tenant_general_assistant SET reasoning_effort = 'cok' "
+                                     "WHERE tenant_id = :t"), {"t": acme["tenant"]})
+        _alembic(migrated, "downgrade", "0124")
+        assert await _columns(owner_engine, ("reasoning_effort",)) == {}
+        assert await _columns(owner_engine, ("charts", "presentations")) == dict.fromkeys(
+            ("charts", "presentations"), ("true", "NO"))                         # göç C'ye dokunmaz
+    finally:
+        _alembic(migrated, "upgrade", "head")
+    assert await _columns(owner_engine, ("reasoning_effort",)) == {"reasoning_effort": (None, "YES")}
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        assert (await PgGeneralAssistantRepository(s, acme["tenant"]).get()).reasoning_effort is None

@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from enum import StrEnum
 from typing import Any
 from uuid import UUID
@@ -15,7 +15,13 @@ from hisar_core.json_values import is_object
 from hisar_core.limits import Limit
 from hisar_core.limits.catalog import BOUNDS
 from hisar_core.text import clean_text
-from modules.inference.contract import SAMPLING_BOUNDS, SamplingParam, clean_sampling
+from modules.inference.contract import (
+    SAMPLING_BOUNDS,
+    ReasoningEffort,
+    ReasoningSpec,
+    SamplingParam,
+    clean_sampling,
+)
 from modules.studio.contract.outcome import OutcomeSchema
 from modules.studio.contract.plan_mode import (
     DEFAULT_PLAN_MODE,
@@ -26,6 +32,7 @@ from modules.studio.contract.plan_mode import (
     stored_plan_mode,
     stored_workflow,
 )
+from modules.studio.contract.reasoning import checked_reasoning, stored_reasoning
 from modules.studio.contract.skills import Skill, select
 from modules.studio.contract.voice_channel import VoiceChannel
 
@@ -147,6 +154,8 @@ class Definition:
     guard_profile: str | None = None
     semantic_guard: bool = True
     guard_enabled: bool = True
+    # Düşünme seviyesi (RE): rolün modelinin listesinden (GET /models `reasoning`); boş → gönderilmez, sözlükte yok
+    reasoning_effort: ReasoningEffort | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
@@ -178,6 +187,10 @@ class Definition:
         for on in ("semantic_guard", "guard_enabled"):          # varsayılanı açık: açıkken sözlükte yok
             if getattr(self, on):
                 d.pop(on)
+        if self.reasoning_effort is None:
+            d.pop("reasoning_effort")
+        else:
+            d["reasoning_effort"] = str(self.reasoning_effort)
         return d
 
     @classmethod
@@ -205,23 +218,27 @@ class Definition:
                    context_keep_pct=_keep_pct(d.get("context_keep_pct")), sampling=_sampling(d.get("sampling")),
                    guard_profile=str(d["guard_profile"]) if d.get("guard_profile") else None,
                    semantic_guard=d.get("semantic_guard") is not False,
-                   guard_enabled=d.get("guard_enabled") is not False)
+                   guard_enabled=d.get("guard_enabled") is not False,
+                   reasoning_effort=stored_reasoning(d.get("reasoning_effort")))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
                   models: frozenset[str] | None = None, max_prompt: int = PROMPT_MAX,
                   max_skills: int = MAX_SKILLS,
                   sampling_params: Mapping[str, Sequence[SamplingParam]] | None = None,
-                  max_workflow: int = WORKFLOW_MAX) -> Definition:
+                  max_workflow: int = WORKFLOW_MAX,
+                  reasoning: Mapping[str, ReasoningSpec | None] | None = None) -> Definition:
         """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached).
         `models`: kurumun seçebileceği roller (inference kataloğu, H18); verilmezse yerleşik roller.
         `sampling_params`: rol → modelin örnekleme şeması (MAY); verilmezse yalnızca ad ve geçerli sınır.
-        `max_workflow`: iş akışı satır sınırı (kurumun `plan_steps_per_run` kısıtı; PY)."""
+        `max_workflow`: iş akışı satır sınırı (kurumun `plan_steps_per_run` kısıtı; PY).
+        `reasoning`: rol → modelin düşünme yeteneği (RE); verilmezse yalnızca seviye adı denetlenir."""
         prompt, tools = self._basics(max_tools, models, max_prompt)
         skills, mcp, auto = self._links(known_skills, known_mcp, max_mcp, max_skills)
         delegates = self._delegates()
         plan_mode, workflow = clean_plan(self.plan_mode, self.workflow, plan_approval=bool(self.plan_approval),
                                          max_rows=min(max_workflow, WORKFLOW_MAX))
+        effort = checked_reasoning(self.reasoning_effort, reasoning, self.model, "reasoning_effort")
         write = bool(self.mcp_write) and bool(mcp)
         api_write = self.api_write if write else "off"          # onaylı yazma kapalıysa API'de de yok
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
@@ -232,11 +249,20 @@ class Definition:
                           browser=bool(self.browser), browser_read_only=bool(self.browser_read_only),
                           subtasks=bool(self.subtasks), assistant_memory=bool(self.assistant_memory),
                           plan_approval=bool(self.plan_approval), user_memory=bool(self.user_memory),
-                          voice=self.voice.validated() if self.voice else None,
+                          voice=self._voice(reasoning),
                           retrieval_mode=self._retrieval(tools), outcome=self._outcome(),
                           context_keep_pct=self._keep_pct(), sampling=self._sampling(sampling_params),
                           guard_profile=self.guard_profile, semantic_guard=bool(self.semantic_guard),
-                          guard_enabled=bool(self.guard_enabled))
+                          guard_enabled=bool(self.guard_enabled),
+                          reasoning_effort=effort)
+
+    def _voice(self, reasoning: Mapping[str, ReasoningSpec | None] | None) -> VoiceChannel | None:
+        """Ses kanalı; seste düşünme seviyesi de tanımın rolünün modeline göre (422 `voice.reasoning_effort`)."""
+        if self.voice is None:
+            return None
+        voice = self.voice.validated()
+        return replace(voice, reasoning_effort=checked_reasoning(voice.reasoning_effort, reasoning, self.model,
+                                                                 "voice.reasoning_effort"))
 
     def _keep_pct(self) -> int | None:
         """Özetten sonra kalan kısım: boş (kurum ayarı) ya da kurum ayarının aralığında tamsayı; dışı → 422."""

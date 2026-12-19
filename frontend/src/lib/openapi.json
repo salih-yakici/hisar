@@ -5288,6 +5288,16 @@
               }
             ]
           },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasoningEffort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "retrieval_mode": {
             "$ref": "#/components/schemas/RetrievalMode",
             "default": "always"
@@ -7404,6 +7414,16 @@
             ],
             "title": "Presentations"
           },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasoningEffort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "user_memory": {
             "anyOf": [
               {
@@ -7532,6 +7552,16 @@
               }
             ],
             "title": "Presentations"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasoningEffort"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "user_memory": {
             "anyOf": [
@@ -16944,6 +16974,16 @@
             "minimum": 1.0,
             "title": "Max Minutes",
             "type": "integer"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasoningEffort"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "silence_check": {
             "default": true,
@@ -27032,7 +27072,7 @@
         "summary": "General Assistant"
       },
       "put": {
-        "description": "`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve\nyetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez).",
+        "description": "`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve\nyetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) yalnızca anahtar\ngönderildiyse değişir; `null` boşaltır.",
         "operationId": "save_general_assistant_tenants_me_general_assistant_put",
         "requestBody": {
           "content": {

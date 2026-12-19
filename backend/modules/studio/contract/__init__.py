@@ -72,10 +72,12 @@ from modules.studio.contract.plan_mode import (  # plan modu ve iş akışı (PY
     PlanMode,
     WorkflowStep,
 )
+from modules.studio.contract.reasoning import carries_reasoning, checked_reasoning  # düşünme seviyesi (RE)
 from modules.studio.contract.records import (
     EVENTS_CLASS,
     GENERAL_MODEL,
     GENERAL_NAME,
+    GENERAL_ROLE,
     GENERAL_SLUG,
     INFO,
     ON_COLLECTION_DELETED,
@@ -208,6 +210,7 @@ __all__ = [
     "FORMAT_BODY_MAX",
     "GENERAL_MODEL",
     "GENERAL_NAME",
+    "GENERAL_ROLE",
     "GENERAL_SLUG",
     "GUARD_CHOICE_FIELDS",
     "INFO",
@@ -315,7 +318,9 @@ __all__ = [
     "body_max_for",
     "can_change_access",
     "can_use",
+    "carries_reasoning",
     "check_fields",
+    "checked_reasoning",
     "check_files",
     "check_tool_scope",
     "clean_collection_ids",

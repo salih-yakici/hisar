@@ -15,6 +15,7 @@ from modules.studio.contract import (
     Evaluation,
     RetrievalMode,
     Template,
+    carries_reasoning,
 )
 
 VERIFIED_MIN_CASES = 40      # docs/07: değerlendirme seti en az 40 senaryo olmadan şablon doğrulanmış sayılmaz
@@ -32,6 +33,19 @@ def _check_plan(raw: dict[str, Any]) -> None:
         raise AppError("template_invalid", 422, "workflow: {text, required} satırlarının listesi")
 
 
+def _check_tenant_choices(raw: dict[str, Any]) -> None:
+    """Kurumun asistanında seçilen alanlar şablonda taşınmaz: gelişmiş model ayarı (MAY) ve düşünme seviyesi (RE)
+    modele bağlı; koruma seçimi (KS, KYR) kurumun."""
+    if "sampling" in raw:
+        raise AppError("template_invalid", 422, "sampling şablonda taşınmaz (asistanın Gelişmiş bölümünde ayarlanır)")
+    if carries_reasoning(raw):
+        raise AppError("template_invalid", 422,
+                       "reasoning_effort şablonda taşınmaz (asistanın Davranış adımında seçilir)")
+    if any(raw.get(k) is not None for k in GUARD_CHOICE_FIELDS):
+        raise AppError("template_invalid", 422,
+                       f"{' / '.join(GUARD_CHOICE_FIELDS)} şablonda taşınmaz (asistanda seçilir)")
+
+
 def parse_template(raw: dict[str, Any], *, max_tools: int, known_skills: frozenset[str] | set[str]) -> Template:
     """Kural dışı → AppError(template_invalid, 422); yükleyici dosya adıyla, konsol olduğu gibi gösterir."""
     slug = str(raw.get("slug", ""))
@@ -45,11 +59,7 @@ def parse_template(raw: dict[str, Any], *, max_tools: int, known_skills: frozens
     if "context_keep_pct" in raw and type(raw["context_keep_pct"]) is not int:
         low, high = CONTEXT_KEEP_PCT_RANGE
         raise AppError("template_invalid", 422, f"context_keep_pct: {low}–{high} arası tamsayı")
-    if "sampling" in raw:           # gelişmiş model ayarı modele bağlı, kurumun asistanında (MAY)
-        raise AppError("template_invalid", 422, "sampling şablonda taşınmaz (asistanın Gelişmiş bölümünde ayarlanır)")
-    if any(raw.get(k) is not None for k in GUARD_CHOICE_FIELDS):        # KS, KYR: kurumun seçimi
-        raise AppError("template_invalid", 422,
-                       f"{' / '.join(GUARD_CHOICE_FIELDS)} şablonda taşınmaz (asistanda seçilir)")
+    _check_tenant_choices(raw)
     try:
         definition = Definition.from_dict(raw).validated(max_tools, known_skills)
     except AppError as exc:

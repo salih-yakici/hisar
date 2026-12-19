@@ -3324,7 +3324,8 @@ export interface paths {
         /**
          * Save General Assistant
          * @description `studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve
-         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez).
+         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) yalnızca anahtar
+         *     gönderildiyse değişir; `null` boşaltır.
          */
         put: operations["save_general_assistant_tenants_me_general_assistant_put"];
         post?: never;
@@ -6720,6 +6721,7 @@ export interface components {
              */
             plan_approval: boolean;
             plan_mode?: components["schemas"]["PlanMode"] | null;
+            reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** @default always */
             retrieval_mode: components["schemas"]["RetrievalMode"];
             /** Sampling */
@@ -7482,6 +7484,7 @@ export interface components {
             plan_mode_allowed?: boolean | null;
             /** Presentations */
             presentations?: boolean | null;
+            reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
             /** Web Search */
@@ -7512,6 +7515,7 @@ export interface components {
             plan_mode_allowed?: boolean | null;
             /** Presentations */
             presentations?: boolean | null;
+            reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
             /** Web Search */
@@ -11153,6 +11157,7 @@ export interface components {
              * @default 10
              */
             max_minutes: number;
+            reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /**
              * Silence Check
              * @default true

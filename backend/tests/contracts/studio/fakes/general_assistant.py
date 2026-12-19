@@ -7,8 +7,8 @@ from tests.contracts.core.fakes import now
 
 
 class FakeGeneralAssistant:
-    """Genel asistan ayarı (ADR-037): satır yoksa varsayılan; anahtarlardan yalnızca verilenler yazılır; genel sohbete
-    bağlı koleksiyonlar kurum başına (GY)."""
+    """Genel asistan ayarı (ADR-037): satır yoksa varsayılan; anahtarlardan ve düşünme seviyesinden (RE) yalnızca
+    verilenler yazılır; genel sohbete bağlı koleksiyonlar kurum başına (GY)."""
 
     def __init__(self, world, tenant_id) -> None:
         self._w, self._t = world, tenant_id
@@ -21,10 +21,12 @@ class FakeGeneralAssistant:
         from modules.studio.contract import GeneralAssistantSettings
         return self._w.general_assistant.get(self._t, GeneralAssistantSettings())
 
-    async def save(self, enabled, instructions, actor, switches=None):
+    async def save(self, enabled, instructions, actor, switches=None, reasoning_effort=None, reasoning_set=False):
         from modules.studio.contract import GeneralSwitch
         current = await self.get()
         chosen = {GeneralSwitch(k).value: bool(v) for k, v in (switches or {}).items()}
+        if reasoning_set:                                   # yalnızca verildiyse (RE)
+            chosen["reasoning_effort"] = reasoning_effort
         self._w.general_assistant[self._t] = replace(current, enabled=enabled, instructions=instructions,
                                                      changed_by=actor, changed_at=now(), **chosen)
 

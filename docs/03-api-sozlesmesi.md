@@ -444,12 +444,16 @@ DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana d
 GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
                                               documents, user_memory, web_search, plan_mode_allowed, charts,
-                                              presentations}   (chat.use; ADR-037)
+                                              presentations, reasoning_effort}   (chat.use; ADR-037)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
                                               user_memory?, web_search?, plan_mode_allowed?, charts?,
-                                              presentations?}  → aynı
+                                              presentations?, reasoning_effort?}  → aynı
                                               (studio.assistants.manage)
-                                              (instructions verilmezse boşalır; anahtarlar verilmezse değişmez)
+                                              (instructions verilmezse boşalır; anahtarlar verilmezse değişmez;
+                                              reasoning_effort (RE): anahtar yoksa değişmez, null boşaltır, genel
+                                              sohbetin rolünün (strong) modelinin `GET /models` › `reasoning.levels`
+                                              listesinde olmayan 422 validation_error, field: reasoning_effort;
+                                              varsayılan null = gönderilmez, sunucu varsayılanı)
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
 PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```
@@ -647,6 +651,15 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   sınır denetlenir. Boş değer tanım sözlüğüne yazılmaz (kayıtlı sürümlerin parmak izi değişmez). Şablon YAML'ı ve
   pazaryeri paketi alanı taşımaz (`template_invalid` / `validation_error`), dışa aktarma yazmaz; şablon güncellemesi
   asistanın değerini korur. Rolün modeli değişince yeni şemada olmayan değer modele gönderilmez (docs/07).
+- **Düşünme seviyesi** (`definition.reasoning_effort`, `definition.voice.reasoning_effort`; RE, ADR-026 eki): `none`
+  | `minimal` | `low` | `medium` | `high` | `xhigh` | `max`; seçilebilenler rolün modelinin listesi (`GET /models` ›
+  `reasoning.levels`; yeteneği olmayan modelde alan yok). **Boş (`null`) gönderilmez; sunucu varsayılanı uygulanır**
+  (`reasoning.default`; Qwen4: kapalı). Ses kanalındaki değer sesli görüşmede tanımınkinin yerine geçer. Listede
+  olmayan değer `validation_error` (422, `field: reasoning_effort` / `voice.reasoning_effort`, `issue: unsupported`);
+  küme dışı ad şema 422; taslak denemesinde yalnızca ad denetlenir. Boş değer tanım sözlüğüne yazılmaz (kayıtlı
+  sürümlerin parmak izi değişmez). Şablon YAML'ı ve pazaryeri paketi alanı taşımaz (`template_invalid` /
+  `validation_error`), dışa aktarma yazmaz; şablon güncellemesi asistanın değerlerini korur. Yeni asistanın ön değeri
+  ön yüzde (`reasoning.suggested`); kayıtlı asistanlar boş kalır.
 - **Adım adım form** (1.10.4) `POST /assistants`'a `definition` gönderebilir: şablondan başlayıp
   özelleştirilmiş tanımla tek istekte oluşturur. Oluşturmadan önce deneme `POST /assistants/preview/chat`
   (kayıt yok; ayrılmış `taslak` asistanıyla portal sohbet anahtarı üzerinden çalışır).
@@ -1357,7 +1370,8 @@ PUT    /tenants/me/sandbox-internet {mode}       → {mode}
   `browser_read_only` (kapalıyken sözlükte yok): yazan araçlar verilmez.
   Tarayıcının yazan araçları (tıklama, yazma, form) onay kartında `connection: "browser"`, `tool: browser_…`.
 - Asistan tanımında `voice` (SES S6, ADR-089; kapalıyken sözlükte yok): `{voice (hazır ses ya da kurum sesinin
-  UUID'si), greeting (≤ 300), interruptions, silence_s (5–120), max_minutes (1–30), handoff (≤ 300)}`. Sesli görüşmede
+  UUID'si), greeting (≤ 300), interruptions, silence_s (5–120), max_minutes (1–30), handoff (≤ 300),
+  reasoning_effort (RE; boş → gönderilmez, yukarıda Düşünme seviyesi)}`. Sesli görüşmede
   koşu `voice` kanalındadır (voice-agent portal anahtarıyla `metadata.hisar_channel = "voice"`; başka anahtar işaretle
   kanal değiştiremez): yazma araçları verilmez, tarayıcı yok, istemde konuşma dili ipucu. Araç kuralı ve koşu
   kanallarına `voice` (göç 0090).

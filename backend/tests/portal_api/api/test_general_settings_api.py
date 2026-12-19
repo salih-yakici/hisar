@@ -3,10 +3,15 @@
 Anahtarlar `GET /tenants/me/general-assistant`'ta herkese (Sohbet ekranı bilir), bağlı koleksiyonlar yalnızca
 `studio.assistants.manage` ile ayrı uçta (üyeye 403; ayar yanıtında kimlik yok, TN1). Başka kurumun koleksiyonu 404,
 arşivdeki 409, sınır üstü 422. Denetim kaydı içeriksiz: anahtarlar ayrı alanlarda (web araması dahil), koleksiyon
-sayısı; talimat metni ve koleksiyon adı yok."""
+sayısı; talimat metni ve koleksiyon adı yok. Genel sohbetin düşünme seviyesi (RE): varsayılan boş (K1), anahtar yoksa
+değişmez, `null` boşaltır; genel sohbetin rolünün modelinin listesinde olmayan 422 (`field: reasoning_effort`)."""
+import tomllib
 import uuid
 
+from apps.shared.wiring.catalog import get_model_catalog
+from hisar_core.config import INFRA_DIR
 from hisar_core.identity import Role
+from modules.inference.domain.catalog import parse
 from modules.knowledge.contract import MAX_COLLECTIONS
 from tests.contracts.platform.fakes import claims
 
@@ -51,7 +56,8 @@ async def test_switches_default_partial_update_and_audit(client, idp, world):
     changes = [d for _t, a, _r, d in world.audit if a == "general_assistant.changed"]
     assert changes[-1] == {"enabled": True, "instructions": True, "code_exec": False, "file_upload": True,
                            "documents": False, "user_memory": True, "web_search": True, "plan_mode_allowed": False,
-                           "charts": False, "presentations": False, "collections": 0}
+                           "charts": False, "presentations": False, "reasoning_effort": None,
+                           "collections": 0}
     assert (changes[-2]["charts"], changes[-2]["presentations"]) == (False, True)       # ayrı alan, ayrı kayıt
     assert changes[-3]["plan_mode_allowed"] is False and changes[-3]["charts"] is True
     assert changes[-4]["plan_mode_allowed"] is True
@@ -97,3 +103,38 @@ async def test_collections_need_permission_and_stay_in_tenant(client, idp, world
     assert (await client.get(COLLECTIONS)).json() == {"collection_ids": []}
     r = await client.put(COLLECTIONS, json={"collection_ids": [col["id"]]}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "collection_not_found")
+
+
+def _reasoning_catalog(client) -> None:
+    """Katalogda strong rolünün modeline düşünme tablosu (adım 3'ün Qwen4 satırının biçimi); iki arka uçta da."""
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    for backend in ("ollama", "vllm"):
+        raw[backend]["models"][raw[backend]["roles"]["strong"]]["reasoning"] = {
+            "levels": ["none", "low", "high"], "default": "none", "suggested": "high"}
+    cat = parse(raw, get_model_catalog().backend)
+    client._transport.app.dependency_overrides[get_model_catalog] = lambda: cat  # type: ignore[attr-defined]
+
+
+async def test_reasoning_effort_default_kept_cleared_and_checked(client, idp, world):
+    t = await _setup(client, idp, world)
+    _reasoning_catalog(client)
+    assert (await client.get(URL)).json()["reasoning_effort"] is None                 # K1: boş, gönderilmez
+    r = await client.put(URL, json={"enabled": True, "reasoning_effort": "low"}, headers=CSRF)
+    assert (r.status_code, r.json()["reasoning_effort"]) == (200, "low"), r.text
+    r = await client.put(URL, json={"enabled": True, "charts": False}, headers=CSRF)  # anahtar yok: değişmez
+    assert (r.json()["reasoning_effort"], r.json()["charts"]) == ("low", False)
+    assert [d for _t, a, _r, d in world.audit if a == "general_assistant.changed"][-1]["reasoning_effort"] == "low"
+    for bad in ("xhigh", "cok"):                         # listede yok (422 alanlı) / küme dışı (şema 422)
+        r = await client.put(URL, json={"enabled": True, "reasoning_effort": bad}, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), r.text
+    assert r.json()["error"]["details"][0]["field"].endswith("reasoning_effort")
+    r = await client.put(URL, json={"enabled": True, "reasoning_effort": "xhigh"}, headers=CSRF)
+    assert r.json()["error"]["details"] == [{"field": "reasoning_effort", "issue": "unsupported"}]
+    assert (await client.get(URL)).json()["reasoning_effort"] == "low"                 # reddedilen yazım iz bırakmaz
+    r = await client.put(URL, json={"enabled": True, "reasoning_effort": None}, headers=CSRF)   # null: boşaltır
+    assert (r.status_code, r.json()["reasoning_effort"]) == (200, None)
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye"))
+    assert (await client.get(URL)).json()["reasoning_effort"] is None                 # üye görür
+    r = await client.put(URL, json={"enabled": True, "reasoning_effort": "high"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")

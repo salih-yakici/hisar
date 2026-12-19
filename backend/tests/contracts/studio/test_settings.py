@@ -11,6 +11,10 @@ Kullanıcı tarafı — portal (Ayarlar, Sohbet ekranı) şuna dayanır:
 - denetim kaydına içerik yazılmaz (yalnızca talimat var mı);
 - GY: yetenek anahtarları herkese okunur, yalnızca gönderilen anahtar değişir, varsayılan web araması kapalı öbürleri
   açık; denetim ayrıntısında her anahtar ayrı alanda (web araması dahil) ve bağlı koleksiyon sayısı, içerik yok;
+- RE: genel sohbetin düşünme seviyesi herkese okunur, varsayılan boş (gönderilmez; sunucu varsayılanı kapalı, K1);
+  yalnızca gönderildiyse değişir (boş gönderilen boşaltır), anahtarlar ve talimat korunur; genel sohbetin rolünün
+  modelinin listesinde olmayan `validation_error` (422, `reasoning_effort`) ve kayıt değişmez; kurum başına; denetim
+  ayrıntısında seviye;
 - GY: genel sohbete bağlı koleksiyonları yalnızca `studio.assistants.manage` okur ve yazar (üyeye 403); kurumda
   olmayan (başka kurumun) koleksiyon 404 `collection_not_found`, sınır üstü 422; bağ kurum başına.
 """
@@ -23,6 +27,7 @@ from sqlalchemy import text
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
+from modules.inference.contract import ReasoningEffort, ReasoningSpec
 from modules.knowledge.contract import MAX_COLLECTIONS
 from modules.studio.contract import AgentInstructions, GeneralAssistant, GeneralSwitch
 from modules.studio.services.settings import AgentSettingsService, GeneralAssistantService
@@ -113,12 +118,45 @@ async def test_general_switches_partial_update_and_content_free_audit(scope):
         detail = (await _audits(scope, scope.acme))[-1]
         assert detail == {"enabled": True, "instructions": True, "code_exec": False, "file_upload": True,
                           "documents": False, "user_memory": True, "web_search": True, "plan_mode_allowed": False,
-                          "charts": False, "presentations": False, "collections": 0}
+                          "charts": False, "presentations": False, "reasoning_effort": None, "collections": 0}
         assert (await _audits(scope, scope.acme))[-2]["charts"] is False                # ayrı alan, ayrı kayıt
         assert "Gizli" not in str(detail)                                      # koşul 6: içerik yok
     finally:
         await svc.save(owner, enabled=True, instructions=None, switches=before.switches())
     assert (await svc.get(owner)).switches() == before.switches()
+
+
+async def test_general_reasoning_effort_set_kept_cleared_and_checked(scope):
+    e = ReasoningEffort
+    specs = {"strong": ReasoningSpec((e.NONE, e.LOW, e.HIGH), e.NONE, e.HIGH)}         # genel sohbetin rolü strong
+    svc: GeneralAssistant = GeneralAssistantService(scope.scope, lambda tenant_id: specs)
+    owner, member = scope.actor(subject=scope.subject()), scope.actor(role=Role.MEMBER, subject="kc-uye")
+    before = await svc.get(owner)
+    assert before.reasoning_effort is None                                     # K1: boş, gönderilmez
+    try:
+        saved = await svc.save(owner, enabled=True, instructions="Talimat", reasoning_effort=e.LOW, reasoning_set=True)
+        assert saved.reasoning_effort is e.LOW and await svc.get(member) == saved       # üye okur
+        assert (await svc.get(scope.actor(scope.globex))).reasoning_effort is None      # kurum başına
+        kept = await svc.save(owner, enabled=True, instructions="Talimat", switches={GeneralSwitch.CHARTS: False})
+        assert (kept.reasoning_effort, kept.charts) == (e.LOW, False)           # gönderilmeyen seviye değişmez
+        assert (await _audits(scope, scope.acme))[-1]["reasoning_effort"] == "low"
+        for bad, s in ((e.XHIGH, specs), (e.NONE, {"strong": None})):          # listede yok / model yeteneksiz
+            with pytest.raises(AppError) as err:
+                await GeneralAssistantService(scope.scope, lambda tenant_id, s=s: s).save(
+                    owner, enabled=False, instructions="x", reasoning_effort=bad, reasoning_set=True)
+            assert (err.value.code, err.value.status) == ("validation_error", 422)
+            assert err.value.details == [{"field": "reasoning_effort", "issue": "unsupported"}]
+        assert await svc.get(owner) == kept                                    # reddedilen yazım iz bırakmaz
+        with pytest.raises(AppError) as err:
+            await svc.save(member, enabled=True, instructions=None, reasoning_effort=e.NONE, reasoning_set=True)
+        assert (err.value.code, err.value.status) == ("forbidden", 403)
+        cleared = await svc.save(owner, enabled=True, instructions="Talimat", reasoning_effort=None, reasoning_set=True)
+        assert cleared.reasoning_effort is None and cleared.charts is False
+    finally:
+        await svc.save(owner, enabled=True, instructions=None, switches=before.switches(), reasoning_effort=None,
+                       reasoning_set=True)
+    assert await svc.get(owner) == replace(before, changed_by=(await svc.get(owner)).changed_by,
+                                           changed_at=(await svc.get(owner)).changed_at)
 
 
 async def test_general_collections_permission_tenant_and_limits(scope):

@@ -22,6 +22,9 @@ Kullanıcı tarafı — harness (koşuda arama kipi, RM) şuna dayanır:
   değer aynen döner; aralık dışı `validation_error` (422) ve taslak değişmez;
 - `Definition.sampling` (MAY, gelişmiş model ayarları): boş → `{}`; rolün modelinin şemasındaki değer kaydedilip aynen
   döner; şemada olmayan ad ya da aralık dışı değer `validation_error` (422, `sampling.<ad>`) ve taslak değişmez;
+- `Definition.reasoning_effort` ve `VoiceChannel.reasoning_effort` (RE, düşünme seviyesi): boş → `None` (gönderilmez;
+  sözlükte yok, parmak izi değişmez, K1); rolün modelinin listesindeki değer kaydedilip aynen döner; listede olmayan
+  `validation_error` (422, `reasoning_effort` / `voice.reasoning_effort`) ve taslak değişmez;
 - `Definition.plan_mode` (PY; `off`, `when_needed`, `always`) ve `Definition.workflow` (satır metni + `required`):
   boş → `off` ve iş akışı yok; kaydedilen değer aynen döner; eski saklı `planning: true` → `when_needed` (K3;
   tanımda ayrı `planning` alanı ya da özelliği yok, yalnızca `plan_mode`); plan modu kapalıyken iş akışı ya da plan onayı `validation_error`
@@ -41,7 +44,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
-from modules.inference.contract import SamplingName, SamplingParam
+from modules.inference.contract import ReasoningEffort, ReasoningSpec, SamplingName, SamplingParam
 from modules.studio.contract import (
     CONTEXT_KEEP_PCT_RANGE,
     AssistantDefinitions,
@@ -49,6 +52,7 @@ from modules.studio.contract import (
     Definition,
     PlanMode,
     RetrievalMode,
+    VoiceChannel,
     WorkflowStep,
     fingerprint,
     is_verified,
@@ -236,6 +240,36 @@ async def test_sampling_for_harness(scope):
             assert _code(e) == ("validation_error", 422)
             assert e.value.details == [{"field": f"sampling.{next(iter(bad))}", "issue": "invalid"}]
         assert (await svc.get(owner, a.id)).definition.sampling == {"top_k": 40}
+
+
+async def test_reasoning_for_harness(scope):
+    """RE: kayıtta rolün modelinin listesi; boş seviye parmak izini değiştirmez (K1)."""
+    e = ReasoningEffort
+    specs = {"strong": ReasoningSpec((e.NONE, e.LOW, e.HIGH), e.NONE, e.HIGH), "medium": None}
+    svc: AssistantDefinitions = AssistantDefinitionsService(scope.scope, V1, assistant_reasoning=lambda t: specs)
+    owner = scope.actor()
+    async with made(scope) as m:
+        a = await svc.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
+        m.track(scope.acme, a.id)
+        stored = (await svc.get(owner, a.id)).definition
+        assert stored.reasoning_effort is None                                   # boş: gönderilmez
+        same = Definition("strong", stored.system_prompt, stored.tools, retrieval_mode=stored.retrieval_mode)
+        await svc.update(owner, a.id, a.name, None, same, [])
+        assert fingerprint((await svc.get(owner, a.id)).definition, []) == fingerprint(stored, [])
+        kept = Definition("strong", "Ara ve cevapla.", ("search_documents",), reasoning_effort=e.HIGH,
+                          voice=VoiceChannel("ebru", reasoning_effort=e.NONE))
+        await svc.update(owner, a.id, a.name, None, kept, [])
+        got = (await svc.get(owner, a.id)).definition
+        assert (got.reasoning_effort, got.voice and got.voice.reasoning_effort) == (e.HIGH, e.NONE)
+        for bad, field in ((replace(kept, reasoning_effort=e.XHIGH), "reasoning_effort"),
+                           (replace(kept, model="medium"), "reasoning_effort"),
+                           (replace(kept, voice=VoiceChannel("ebru", reasoning_effort=e.MAX)),
+                            "voice.reasoning_effort")):
+            with pytest.raises(AppError) as err:
+                await svc.update(owner, a.id, a.name, None, bad, [])
+            assert _code(err) == ("validation_error", 422)
+            assert err.value.details == [{"field": field, "issue": "unsupported"}]
+        assert (await svc.get(owner, a.id)).definition == got                     # reddedilen yazım iz bırakmaz
 
 
 async def test_web_search_tool_and_verified_badge(scope):

@@ -49,10 +49,12 @@ async def general_assistant(principal: Principal = Depends(current_principal),
 async def save_general_assistant(body: GeneralAssistantIn, principal: Principal = Depends(current_principal),
                                  svc: GeneralAssistant = Depends(get_general_assistant_service)):
     """`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve
-    yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez)."""
+    yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) yalnızca anahtar
+    gönderildiyse değişir; `null` boşaltır."""
     switches = {s: on for s in GeneralSwitch if (on := getattr(body, s.value)) is not None}
-    return GeneralAssistantOut.of(await svc.save(principal, **body.model_dump(include={"enabled", "instructions"}),
-                                                 switches=switches))
+    return GeneralAssistantOut.of(await svc.save(
+        principal, **body.model_dump(include={"enabled", "instructions", "reasoning_effort"}), switches=switches,
+        reasoning_set="reasoning_effort" in body.model_fields_set))
 
 
 @router.get("/me/general-assistant/collections", response_model=GeneralAssistantCollectionsOut)
