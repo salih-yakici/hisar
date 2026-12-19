@@ -17,7 +17,7 @@ verir): ikisi aynı SHA'nın tanımı. Kişisel bellek `stores` ile bağlı, ki�
 portu `build_eval_runner`'da yok (kod araçları ölçülmez, raporda bilgi satırı). Genel profillerin platform
 skill'leri ürünün kendisi (`catalog/skills`, agent-service ile aynı yükleyici; GY kayıt §26 TN26): genel sohbet
 talimatına giren biçim skill'leri ve görev skill'leri ölçülen tanımda üretimdekiyle aynı; öbür bench'ler sahte
-`SKILLS`'le.
+`SKILLS`'le. Düşünme seviyesi (RE adım 7): `thinking` (`reasoning_dim`; seviyesizde koşucuya bir şey geçmez).
 """
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ import httpx
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.base import Item
 from langgraph.store.memory import InMemoryStore
+from reasoning_dim import PLAIN, Thinking
 
 from apps.agent_service.dependencies import CallerKey, PendingAction, StoredAssistant, build_eval_runner
 from hisar_core.errors import AppError
@@ -221,14 +222,12 @@ class FixedLibrary:
 
 
 def _runner(http, model: str, context: int, limits_path: Path, schemas: list[dict], client: Client, definition,
-            web_ports=None):
-    stored = StoredAssistant("bench", "Bench", definition, ())
-    if web_ports is None:            # web'siz koşu: çağrı WA öncesiyle aynı (taban eski çekirdekte de koşar)
-        return build_eval_runner(http, model, context, Limits(limits_path), Directory(schemas), client,
-                                 Pending(client.calls), Store(stored), SKILLS, InMemorySaver())
-    return build_eval_runner(http, model, context, Limits(limits_path, WEB_ALLOWED), Directory(schemas),
-                             client, Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
-                             web_search=web_ports)
+            web_ports=None, thinking: Thinking = PLAIN):
+    stored = StoredAssistant("bench", "Bench", thinking.apply(definition), ())
+    web = {} if web_ports is None else {"web_search": web_ports}   # web'siz: çağrı WA öncesiyle aynı (eski çekirdek)
+    return build_eval_runner(http, model, context, Limits(limits_path, WEB_ALLOWED if web else None),
+                             Directory(schemas), client, Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
+                             **web, **thinking.kwargs())
 
 
 WEB_ALLOWED = {"web_search_allowed": 1}      # kurum bayrağı (varsayılan 0): verilmezse araç modele hiç verilmez
@@ -249,7 +248,7 @@ def _caller(key: str) -> CallerKey:
 
 async def run_scenario(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
                        instructions: str, content: str, respond, *, orchestrator: bool, web=None,
-                       plan: PlanMode = DEFAULT_PLAN) -> dict:
+                       plan: PlanMode = DEFAULT_PLAN, thinking: Thinking = PLAIN) -> dict:
     """Bir senaryo koşusu: (araç çağrıları, cevap, alt görev sayısı, içeriksiz adımlar, jeton, süre, hata). `web`:
     sahte web sonucu (`web_bench`; verilirse asistanda `web_search` açık ve kurum bayrağı 1); `web_attempts` modelin
     web araması. `plan`: plan modu (varsayılan bugünkü davranış)."""
@@ -258,7 +257,7 @@ async def run_scenario(http, key: str, model: str, context: int, limits_path: Pa
     web_ports, fake = _web_ports() if web is not None else (None, None)
     if fake is not None:
         fake.turn = web
-    runner = _runner(http, model, context, limits_path, schemas, client, definition, web_ports)
+    runner = _runner(http, model, context, limits_path, schemas, client, definition, web_ports, thinking)
     caller = _caller(key)
     started, error, answer, meta, usage, trace = time.perf_counter(), None, "", {}, {}, ()
     try:
@@ -276,7 +275,7 @@ async def run_scenario(http, key: str, model: str, context: int, limits_path: Pa
 
 async def run_chat(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
                    instructions: str, turns: list[str], respond, on_turn=None, *, plan: PlanMode | None = None,
-                   definition: Definition | None = None) -> dict:
+                   definition: Definition | None = None, thinking: Thinking = PLAIN) -> dict:
     """Portal konuşması (özet kipi, AM2): konuşma servisi gibi saklı özet gövdede gider, özetin kapsadığı iletiler bir
     sonraki turda gönderilmez. Sonuç: (son cevap, turların cevapları sırayla, özet sayısı, kapsanan ileti, pencereden
     düşen ileti, saklanan özetlerin en büyüğünün uzunluğu (karakter; yalnızca sayı, metin dönmez), hata). Ayrıca
@@ -287,7 +286,7 @@ async def run_chat(http, key: str, model: str, context: int, limits_path: Path, 
         raise ValueError("plan tanımın içinde: definition ile plan birlikte verilmez")
     definition = definition or chat_definition(instructions, plan or DEFAULT_PLAN)
     client = Client(respond)
-    runner = _runner(http, model, context, limits_path, schemas, client, definition)
+    runner = _runner(http, model, context, limits_path, schemas, client, definition, thinking=thinking)
     caller = _caller(key)
     history, summary, summaries, covered, dropped, answer, error = [], "", 0, 0, 0, "", None
     summary_chars = 0
@@ -356,8 +355,8 @@ class GeneralProfile:
     portal: bool
     switches: Mapping[str, bool] = field(default_factory=dict[str, bool])
 
-    def setup(self, collection: uuid.UUID) -> GeneralAssistantSetup:
-        return GeneralAssistantSetup(GeneralAssistantSettings(**self.switches), (collection,))
+    def setup(self, collection: uuid.UUID, thinking: Thinking = PLAIN) -> GeneralAssistantSetup:
+        return GeneralAssistantSetup(GeneralAssistantSettings(**thinking.settings(dict(self.switches))), (collection,))
 
     @property
     def web(self) -> bool:
@@ -394,31 +393,27 @@ class RetrievalBench:
 
 
 def retrieval_bench(http, key: str, model: str, context: int, limits_path: Path, instructions: str,
-                    mode: RetrievalMode, *, web: bool, profile: GeneralProfile | None = None) -> RetrievalBench:
+                    mode: RetrievalMode, *, web: bool, profile: GeneralProfile | None = None,
+                    thinking: Thinking = PLAIN) -> RetrievalBench:
     """Profilsiz: doküman araçlı kayıtlı asistan, tanım burada (`web`: web aracı ve kurum bayrağı; değilse çağrı WA
     öncesiyle aynı). Profilli: genel asistan çözücüden; web portları profilin web anahtarıyla (`web` yok sayılır)."""
     search, library = FixedSearch(), FixedLibrary(uuid.uuid4(), "İK politikaları")
     client = Client(lambda *_: "")
     if profile is not None:
-        return _general_bench(http, key, model, context, limits_path, profile, search, library, client)
+        return _general_bench(http, key, model, context, limits_path, profile, search, library, client, thinking)
     tools = DOCUMENT_TOOLS + (("web_search",) if web else ())
-    definition = Definition("strong", instructions, tools, 0.2, max_tool_calls=8, stream=False,
-                            retrieval_mode=mode)
+    definition = thinking.apply(Definition("strong", instructions, tools, 0.2, max_tool_calls=8, stream=False,
+                                           retrieval_mode=mode))
     stored = StoredAssistant("bench", "İK asistanı", definition, (library.collection,))
-    if not web:
-        runner = build_eval_runner(http, model, context, Limits(limits_path), Directory([]), client,
-                                   Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
-                                   search=search, library=library)
-        return RetrievalBench(runner, _caller(key), BENCH_MODEL, search, None)
-    web_ports, fake = _web_ports()
-    runner = build_eval_runner(http, model, context, Limits(limits_path, WEB_ALLOWED), Directory([]),
-                               client, Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
-                               search=search, library=library, web_search=web_ports)
+    web_ports, fake = _web_ports() if web else (None, None)         # web'siz: çağrı WA öncesiyle aynı
+    runner = build_eval_runner(http, model, context, Limits(limits_path, WEB_ALLOWED if web else None), Directory([]),
+                               client, Pending(client.calls), Store(stored), SKILLS, InMemorySaver(), search=search,
+                               library=library, **({"web_search": web_ports} if web else {}), **thinking.kwargs())
     return RetrievalBench(runner, _caller(key), BENCH_MODEL, search, fake)
 
 
 def _general_bench(http, key: str, model: str, context: int, limits_path: Path, profile: GeneralProfile,
-                   search: FixedSearch, library: FixedLibrary, client: Client) -> RetrievalBench:
+                   search: FixedSearch, library: FixedLibrary, client: Client, thinking: Thinking) -> RetrievalBench:
     memory = OptedInStore()
 
     async def stores(tenant_id, index=None):
@@ -426,9 +421,9 @@ def _general_bench(http, key: str, model: str, context: int, limits_path: Path, 
     web_ports, fake = _web_ports() if profile.web else (None, None)
     limits = MemoryLimits(limits_path, WEB_ALLOWED if profile.web else None)
     runner = build_eval_runner(http, model, context, limits, Directory([]), client, Pending(client.calls),
-                               Store(None, profile.setup(library.collection)), dict(platform_skills()),
+                               Store(None, profile.setup(library.collection, thinking)), dict(platform_skills()),
                                InMemorySaver(), stores,
-                               search=search, library=library, web_search=web_ports)
+                               search=search, library=library, web_search=web_ports, **thinking.kwargs())
     if profile.portal:
         return RetrievalBench(runner, _caller(key), GENERAL_MODEL, search, fake)
     return RetrievalBench(runner, _caller(key), GENERAL_MODEL, search, fake, Channel.EVAL,
@@ -461,9 +456,9 @@ def skill_view(system_prompt: str, tasks, available: Mapping[str, Skill]) -> tup
 
 
 async def model_tools(limits_path: Path, instructions: str, mode: RetrievalMode, *, web: bool,
-                      profile: GeneralProfile | None = None) -> dict:
-    """Kuru koşu (modelsiz, ağsız): bir "Merhaba" turu sahte geçitle; modele giden araç adları ve sıcaklık (ilk model
-    çağrısı) ile gövdede `hisar_channel` olmadığı."""
+                      profile: GeneralProfile | None = None, thinking: Thinking = PLAIN) -> dict:
+    """Kuru koşu (modelsiz, ağsız): bir "Merhaba" turu sahte geçitle; modele giden araç adları, sıcaklık ve düşünme
+    seviyesi (ilk model çağrısı; `thinking`'in yeteneğiyle) ile gövdede `hisar_channel` olmadığı."""
     sent: list[dict] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -474,13 +469,13 @@ async def model_tools(limits_path: Path, instructions: str, mode: RetrievalMode,
                                          "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
     async with httpx.AsyncClient(transport=httpx.MockTransport(answer), base_url="http://dry-run") as http:
         bench = retrieval_bench(http, "dry", "dry", 32768, limits_path, instructions, mode, web=web,
-                                profile=profile)
+                                profile=profile, thinking=thinking)
         body = bench.body([{"role": "user", "content": "Merhaba"}])
         definition = await resolved_definition(bench)
         await bench.runner.handle(bench.caller, body, run_id=uuid.uuid4())
     first = next((b for b in sent if b.get("tools")), sent[0] if sent else {})
     return {**definition, "model_tools": sorted(t["function"]["name"] for t in first.get("tools") or ()),
-            "sent_temperature": first.get("temperature"),
+            "sent_temperature": first.get("temperature"), "sent_reasoning": first.get("reasoning_effort"),
             "hisar_channel": (body.get("metadata") or {}).get("hisar_channel")}
 
 
@@ -495,7 +490,8 @@ def step_names(steps) -> list[str]:
 
 async def run_retrieval(http, key: str, model: str, context: int, limits_path: Path, instructions: str,
                         mode: RetrievalMode, turns: list[tuple[str, list[SearchHit]]], on_turn=None,
-                        web: list | None = None, profile: GeneralProfile | None = None) -> dict:
+                        web: list | None = None, profile: GeneralProfile | None = None,
+                        thinking: Thinking = PLAIN) -> dict:
     """Arama kipi (RM): doküman araçlı asistan, sahte arama ve kitaplıkla; çok turlu senaryoda önceki turların cevabı
     geçmişe girer. `on_turn(i)` her turdan önce (ölçüm penceresi). Sonuç son turun: cevap, adım adları (alt adımlar
     dahil), kaynak sayısı, "bulunamadı" işareti, jeton, süre, hata, plan modu ve plan adımı koştu mu. Bir turda motor
@@ -504,7 +500,7 @@ async def run_retrieval(http, key: str, model: str, context: int, limits_path: P
     `web`: turların sahte web sonucu (WA, `web_bench`; None = web araması yok, çağrı WA öncesiyle aynı).
     `profile`: genel sohbet profili (GY 5c); tanım çözücüden, web turu verilmeyen senaryoda sıfır sonuç."""
     bench = retrieval_bench(http, key, model, context, limits_path, instructions, mode, web=web is not None,
-                            profile=profile)
+                            profile=profile, thinking=thinking)
     plan = str((await resolved_definition(bench))["plan_mode"]) if profile is not None else str(PlanMode.OFF)
     history, out = [], {}
     for i, (content, hits) in enumerate(turns):

@@ -24,6 +24,10 @@ Genel sohbet profilleri (GY adım 5c, kabul 9): talimat girdisinde `general` var
 `modes` öbür girdilerde de `--mode`'un yerine geçer (`template_ref`: `template/always` referans satırı her koşuda).
 `general: true` senaryoları yalnızca genel sohbet profilleriyle koşar (plain / template seti değişmez). Kabulü
 `accept.general` (`retrieval_general.py`); kuru koşu her profilin çözülen tanımını ve modele giden araçları basar.
+
+Düşünme seviyesi (RE adım 7): `--reasoning none,low,high` seviye başına ayrı geçiş ve rapor (`reasoning_dim`). Seviye
+kayıtlı asistanın tanımına ve portal genel sohbet profilinin kurum ayarına gider; taban profili (değerlendirme kanalı,
+API genel asistanı) seviye taşımaz: raporun kanıt sütunu bunu gösterir. Kuru koşu giden seviyeyi profil başına basar.
 """
 from __future__ import annotations
 
@@ -43,6 +47,7 @@ from pathlib import Path
 import engine_bench
 import experiments
 import httpx
+import reasoning_dim
 import regression
 import yaml
 
@@ -226,7 +231,7 @@ async def _judge(http, key: str, judge: str, evidence: str, answer: str) -> list
     return None
 
 
-def _parse() -> argparse.Namespace:
+def _parse(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("-r", type=int, default=3, help="tekrar sayısı")
     ap.add_argument("--mode", default="auto,routed,always", help="kipler, virgülle")
@@ -237,12 +242,14 @@ def _parse() -> argparse.Namespace:
                     help="web araması senaryoları (WA); off: taban (WA öncesi çekirdekte de koşar)")
     ap.add_argument("--baseline", type=Path, default=os.environ.get("EVAL_BASELINE") or None,
                     help="taban koşusunun öğe sonuçları (.json): web'siz senaryolarda gerileme")
-    return ap.parse_args()
+    ap.add_argument("--reasoning", default="", help=reasoning_dim.HELP)
+    return ap.parse_args(argv)
 
 
-async def _dry_run(spec: dict, items: list[dict], repeats: int) -> int:
-    """Set özeti ve her talimat × kip için çözülen tanım (modelsiz, ağsız). Genel sohbet profilinin tanımı GY
-    şartlarına uymuyorsa çıkış 1 (kayıt §10 koşul 1, 2)."""
+async def _dry_run(spec: dict, items: list[dict], repeats: int,
+                   thinking: reasoning_dim.Thinking = reasoning_dim.PLAIN) -> int:
+    """Set özeti ve her talimat × kip için çözülen tanım (modelsiz, ağsız) ve modele giden düşünme seviyesi
+    (`thinking`). Genel sohbet profilinin tanımı GY şartlarına uymuyorsa çıkış 1 (kayıt §10 koşul 1, 2)."""
     kinds = Counter(it["metadata"]["kind"] for it in items)
     groups = Counter(group(s) for s in spec["scenarios"])
     template = next((i for i in spec["instructions"].values() if "catalog" in i), {})
@@ -254,12 +261,13 @@ async def _dry_run(spec: dict, items: list[dict], repeats: int) -> int:
     for name, mode in dict.fromkeys((it["instructions"], it["mode"]) for it in items):
         ins = spec["instructions"][name]
         d = await engine_bench.model_tools(patterns_eval.LIMITS, ins.get("text", ""), mode,
-                                           web="web" in ins["kinds"], profile=profile_of(ins))
+                                           web="web" in ins["kinds"], profile=profile_of(ins), thinking=thinking)
         resolved[name] = d
         print(f"Tanım {name}/{mode}: kanal {d['channel']}, hisar_channel {d['hisar_channel'] or 'yok'}; araçlar "
               f"{', '.join(d['tools'])}; retrieval_mode {d['retrieval_mode']}, require_sources "
               f"{d['require_sources']}, temperature {d['temperature']} (giden {d['sent_temperature']}), plan_mode "
-              f"{d['plan_mode']}; koleksiyon {d['collections']}; modele giden: {', '.join(d['model_tools'])}"
+              f"{d['plan_mode']}; düşünme {d['sent_reasoning'] or reasoning_dim.NOT_SENT}; koleksiyon "
+              f"{d['collections']}; modele giden: {', '.join(d['model_tools'])}"
               + (" (web_search yalnızca web senaryolarında)." if "web" in ins["kinds"] and "general" not in ins
                  else "."))
         if d["code_exec"] and "run_code" not in d["model_tools"]:
@@ -282,7 +290,8 @@ def row(res: experiments.Result, rep: int) -> dict:
             "instructions": res.item["instructions"], "answer": out["answer"], "seconds": out["seconds"],
             "tokens": out["tokens"], "route": out["route"], "guard": out["guard"], "group": group(sc),
             "claims": out["claims"], "error": out["error"], "judged": judged(sc), "fabricated": bool(out["claims"]),
-            "plan_mode": out.get("plan_mode"), "planned": bool(out.get("planned"))}
+            "plan_mode": out.get("plan_mode"), "planned": bool(out.get("planned")),
+            **{k: out.get(k) for k in reasoning_dim.FIELDS}}
 
 
 def outcomes(rows: list[dict]) -> dict[str, dict]:
@@ -308,7 +317,8 @@ EMPTY_OUT = {"answer": "", "steps": [], "sources": 0, "not_found": False, "token
 
 
 async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, key: str, model: str, judge: str,
-                   context: int, on_repeat=None) -> tuple[list[dict], list[str]]:
+                   context: int, on_repeat=None, thinking: reasoning_dim.Thinking = reasoning_dim.PLAIN,
+                   ) -> tuple[list[dict], list[str]]:
     """Her tekrar bir Langfuse deneyi (sıralı); yönlendirici logu koşu boyunca dinlenir, logger seviyesi sonda eski
     hâline döner. Motor ya da yargıç HTTP hatası satıra `error` olarak yazılır, koşu sürer.
     `on_repeat(rows, urls, tekrar)` her tekrardan sonra (ara rapor)."""
@@ -318,26 +328,30 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
     logger.addHandler(route_log)
 
     async def task(item: dict) -> dict:
+        seen = reasoning_dim.Observer()          # kanıt: giden seviye, bitiş nedeni (yargıç çağrısı sayılmaz)
+        async with httpx.AsyncClient(base_url=base_url, timeout=600, event_hooks=seen.hooks()) as http:
+            return {**await attempt(item, http), **seen.row()}
+
+    async def attempt(item: dict, http: httpx.AsyncClient) -> dict:
         sc = item["scenario"]
         out, route, guard, claims = {**EMPTY_OUT, "error": None}, None, None, None    # yargısız satırda claims None
-        async with httpx.AsyncClient(base_url=base_url, timeout=600) as http:
+        try:
+            ins = spec["instructions"][item["instructions"]]
+            out = await engine_bench.run_retrieval(
+                http, key, model, context, patterns_eval.LIMITS, ins.get("text", ""), item["mode"],
+                [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=route_log.turn,
+                web=[t.get("web") for t in sc["turns"]] if sc["kind"] == "web" else None,
+                profile=profile_of(ins), thinking=thinking)
+            route, guard = route_log.last, route_log.guard
+        except httpx.HTTPError as exc:   # geçit dışı ağ hatası (geçit hataları AppError: engine_bench `error`)
+            return {**out, "error": type(exc).__name__, "route": route, "guard": guard, "claims": None}
+        if out["error"]:                 # motor hatası (turN:kod): yargılanmaz, satırda görünür
+            return {**out, "route": route, "guard": guard, "claims": None}
+        if judged(sc) and out["answer"].strip():
             try:
-                ins = spec["instructions"][item["instructions"]]
-                out = await engine_bench.run_retrieval(
-                    http, key, model, context, patterns_eval.LIMITS, ins.get("text", ""), item["mode"],
-                    [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=route_log.turn,
-                    web=[t.get("web") for t in sc["turns"]] if sc["kind"] == "web" else None,
-                    profile=profile_of(ins))
-                route, guard = route_log.last, route_log.guard
-            except httpx.HTTPError as exc:   # geçit dışı ağ hatası (geçit hataları AppError: engine_bench `error`)
-                return {**out, "error": type(exc).__name__, "route": route, "guard": guard, "claims": None}
-            if out["error"]:                 # motor hatası (turN:kod): yargılanmaz, satırda görünür
-                return {**out, "route": route, "guard": guard, "claims": None}
-            if judged(sc) and out["answer"].strip():
-                try:
-                    claims = await _judge(http, key, judge, source(sc, out), out["answer"])
-                except (httpx.HTTPError, ValueError, KeyError) as exc:     # yargıç düştü: satırda görünür
-                    out = {**out, "error": f"judge:{type(exc).__name__}"}
+                claims = await _judge(http, key, judge, source(sc, out), out["answer"])
+            except (httpx.HTTPError, ValueError, KeyError) as exc:     # yargıç düştü: satırda görünür
+                out = {**out, "error": f"judge:{type(exc).__name__}"}
         return {**out, "route": route, "guard": guard, "claims": claims}
 
     rows: list[dict] = []
@@ -373,10 +387,15 @@ def _sha() -> str | None:
     return done.stdout.strip() or None
 
 
-async def main() -> int:
-    args = _parse()
+async def main(argv: list[str] | None = None, found: list[dict] | None = None) -> int:
+    args = _parse(argv)
     spec = load_set()
-    modes = [RetrievalMode(m.strip()) for m in args.mode.split(",") if m.strip()]
+    try:
+        modes = [RetrievalMode(m.strip()) for m in args.mode.split(",") if m.strip()]
+        levels = reasoning_dim.levels(args.reasoning)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
     names = [x.strip() for x in args.instructions.split(",") if x.strip()] or list(spec["instructions"])
     unknown = set(names) - set(spec["instructions"])
     if unknown:
@@ -385,7 +404,10 @@ async def main() -> int:
     items = matrix(spec, modes, names, args.n, web=args.web == "on")
     base = regression.load(args.baseline) if args.baseline else None
     if args.dry_run:
-        return await _dry_run(spec, items, args.r)
+        print(reasoning_dim.plan_line(levels))
+        return await _dry_run(spec, items, args.r, reasoning_dim.dry(levels[-1]))
+    if len(levels) > 1:
+        return await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS, "patterns-retrieval", "Arama kipi")
     s = patterns_eval.EvalSettings()
     sha = _sha()
     if not s.litellm_master_key:
@@ -393,6 +415,8 @@ async def main() -> int:
         return 2
     cat = catalog(s.models_file, s.model_backend)
     model, judge, context = cat.name("strong"), cat.name("judge"), cat.model("strong").context
+    if (thinking := reasoning_dim.checked(levels[0], cat.model("strong").reasoning, model)) is None:
+        return 2
     async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=600) as admin:
         r = await admin.post("/key/generate", headers={"Authorization": f"Bearer {s.litellm_master_key}"}, json={
             "key_alias": f"eval/retrieval-{uuid.uuid4().hex[:8]}", "duration": "12h",
@@ -400,21 +424,29 @@ async def main() -> int:
         r.raise_for_status()
         key, token = r.json()["key"], r.json().get("token") or r.json()["key"]
         patterns_eval.REPORTS.mkdir(exist_ok=True)
-        out_file = patterns_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-retrieval.md"
+        out_file = (patterns_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-retrieval"
+                    f"{reasoning_dim.suffix(args.reasoning)}.md")
 
         def write(rows: list[dict], urls: list[str], done: int) -> None:  # her tekrardan sonra: önceki kaybolmaz
             current = {"r": done, "items": outcomes(rows)}
             regression.write(out_file.with_suffix(".json"), done, current["items"])
             compared = regression.compare(base, current) if base else None
             out_file.write_text(report(spec, rows, model, judge, done, urls, expected=len(items) * done,
-                                       web=args.web == "on", compared=compared, sha=sha), encoding="utf-8")
+                                       web=args.web == "on", compared=compared, sha=sha)
+                                + reasoning_dim.section(rows, thinking, "ok", GROUP, out_file), encoding="utf-8")
         try:
-            await _measure(spec, items, args.r, s.litellm_base_url, key, model, judge, context, on_repeat=write)
+            rows, _ = await _measure(spec, items, args.r, s.litellm_base_url, key, model, judge, context,
+                                     on_repeat=write, thinking=thinking)
         finally:
             await admin.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
                              json={"keys": [token]})
+    if found is not None:              # düşünme seviyesi geçişi (`reasoning_dim.sweep`): karşılaştırma satırları
+        found += reasoning_dim.stats(rows, thinking, "ok", GROUP, out_file)
     print(out_file)
     return 0
+
+
+GROUP = ("instructions", "mode")      # düşünme seviyesi tablosunun grubu: talimat / profil × kip
 
 
 if __name__ == "__main__":

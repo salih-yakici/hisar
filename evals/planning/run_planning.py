@@ -15,6 +15,7 @@ plana yükseltme ve netleştirme ölçütleri; eşikler setin `accept` bölümü
 Profiller: `assistant` (sette tanımlı talimat ve araçlar); `general` genel asistan tanımını `contract` /
 `dependencies` noktasından alır, nokta PY ya da GY ile gelir: o zamana kadar "bağlama bekliyor", koşmaz.
 
+Düşünme seviyesi (RE adım 7): `--reasoning none,low,high` seviye başına ayrı geçiş ve rapor (`reasoning_dim`).
 Ölçüm sunucuda güçlü modelle (TL, sonda); yerelde yalnızca `--dry-run` (set yüklenir ve doğrulanır, ağ yok).
 Önkoşul: `make up`, infra/.env içinde LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`,
 veri seti `hisar-eval/planning/<set>`); özet evals/reports/<tarih>-planning-<set>.md, öğe sonuçları yanında `.json`
@@ -38,6 +39,7 @@ import eval_common
 import experiments
 import httpx
 import planning_scoring as ps
+import reasoning_dim
 import regression
 import yaml
 from agreement import RULES, SAMPLE_RULE, answer_id, calibration_files
@@ -171,25 +173,25 @@ def instructions(spec: dict, entry: dict) -> str:
 
 class Runner:
     def __init__(self, spec: dict, set_name: str, base_url: str, key: str, model: str, judge: str, context: int,
-                 template: str, *, judge_gate: bool) -> None:
+                 template: str, *, judge_gate: bool, thinking: reasoning_dim.Thinking = reasoning_dim.PLAIN) -> None:
         self.spec, self.set_name, self.base_url, self.key, self.model = spec, set_name, base_url, key, model
-        self.judge, self.context, self.template, self.judge_gate = judge, context, template, judge_gate
+        self.judge, self.context, self.template, self.judge_gate, self.thinking = (judge, context, template,
+                                                                                    judge_gate, thinking)
 
     async def task(self, item: dict) -> dict:
-        entry, mode = item["entry"], item["mode"]
-        async with httpx.AsyncClient(base_url=self.base_url, timeout=600) as http:
+        entry, mode, seen = item["entry"], item["mode"], reasoning_dim.Observer()     # kanıt: giden seviye, bitiş
+        async with httpx.AsyncClient(base_url=self.base_url, timeout=600, event_hooks=seen.hooks()) as http:
             try:
-                if self.set_name == "multi":
-                    return await self._multi(http, entry, mode)
-                return await self._triage(http, entry, mode)
+                out = await (self._multi if self.set_name == "multi" else self._triage)(http, entry, mode)
             except httpx.HTTPError as exc:     # geçit dışı ağ hatası (geçit hataları AppError: engine_bench `error`)
-                return {**FAILED, "error": type(exc).__name__}
+                out = {**FAILED, "error": type(exc).__name__}
+        return {**out, **seen.row()}
 
     async def _multi(self, http: httpx.AsyncClient, entry: dict, mode: PlanMode) -> dict:
         out = await engine_bench.run_scenario(
             http, self.key, self.model, self.context, patterns_eval.LIMITS,
             [patterns_eval.TOOLS[n] for n in entry["tools"]], instructions(self.spec, entry), content(entry),
-            responder(entry), orchestrator=self.spec["orchestrator"], plan=mode)
+            responder(entry), orchestrator=self.spec["orchestrator"], plan=mode, thinking=self.thinking)
         row = ps.score_task(entry, out["calls"], out["answer"], out["steps"])
         goals, error = None, out["error"]
         if not error and out["answer"].strip():
@@ -221,7 +223,7 @@ class Runner:
         out = await engine_bench.run_chat(http, self.key, self.model, self.context, patterns_eval.LIMITS,
                                           [patterns_eval.TOOLS[n] for n in entry["tools"]],
                                           instructions(self.spec, entry), turns, responder(entry),
-                                          definition=definition)
+                                          definition=definition, thinking=self.thinking)
         row = ps.score_triage(entry, out)
         return {**row, "result": row["ok"], "error": out["error"], "answer": out["answer"]}
 
@@ -342,23 +344,28 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("-r", type=int, default=3, help="tekrar sayısı (kapı r=3)")
     ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n öğe (hızlı deneme)")
     ap.add_argument("--baseline", type=Path, default=None, help=BASELINE_HELP)
+    ap.add_argument("--reasoning", default="", help=reasoning_dim.HELP)
     ap.add_argument("--dry-run", action="store_true", help="seti yükle ve doğrula, koşu matrisini bas; ağ yok")
     return ap.parse_args(argv)
 
 
-async def main(argv: list[str] | None = None) -> int:
+async def main(argv: list[str] | None = None, found: list[dict] | None = None) -> int:
     args = _parse(argv)
     try:
         modes = [PlanMode(m.strip()) for m in (args.plan or DEFAULT_MODES[args.set]).split(",") if m.strip()]
+        levels = reasoning_dim.levels(args.reasoning)
     except ValueError:
-        print(f"bilinmeyen plan modu: {args.plan} (off | when_needed | always)", file=sys.stderr)
+        print(f"bilinmeyen plan modu ya da düşünme seviyesi: {args.plan} / {args.reasoning}", file=sys.stderr)
         return 2
     spec = load_set(args.set)
     labels = load_labels(spec) if args.set == "multi" else {}
     base = regression.load(args.baseline) if args.baseline else None
     if args.dry_run:
         dry_run(args.set, spec, modes, [args.profile, *(p for p in PENDING if p != args.profile)], args.r, args.n)
+        print(reasoning_dim.plan_line(levels))
         return 0
+    if len(levels) > 1:
+        return await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS, f"planning-{args.set}", "Plan")
     if args.profile in PENDING:
         print(f"profil {args.profile}: {PENDING[args.profile]}", file=sys.stderr)
         return 2
@@ -370,9 +377,11 @@ async def main(argv: list[str] | None = None) -> int:
         return 2
     cat = catalog(s.models_file, s.model_backend)
     model, judge, context = cat.name("strong"), cat.name("judge"), cat.model("strong").context
-    items = matrix(spec, modes, args.profile, args.n)
+    if (thinking := reasoning_dim.checked(levels[0], cat.model("strong").reasoning, model)) is None:
+        return 2
+    items, tail = matrix(spec, modes, args.profile, args.n), reasoning_dim.suffix(args.reasoning)
     _, _, dataset, description = SETS[args.set]
-    stamp = experiments.run_name(f"planning-{args.set}")
+    stamp = experiments.run_name(f"planning-{args.set}{tail}")
     async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=600) as admin:
         r = await admin.post("/key/generate", headers={"Authorization": f"Bearer {s.litellm_master_key}"}, json={
             "key_alias": f"eval/planning-{uuid.uuid4().hex[:8]}", "duration": "12h",
@@ -380,9 +389,9 @@ async def main(argv: list[str] | None = None) -> int:
         r.raise_for_status()
         key, token = r.json()["key"], r.json().get("token") or r.json()["key"]
         runner = Runner(spec, args.set, s.litellm_base_url, key, model, judge, context, template,
-                        judge_gate=bool(calibration and calibration["gate"]))
+                        judge_gate=bool(calibration and calibration["gate"]), thinking=thinking)
         patterns_eval.REPORTS.mkdir(exist_ok=True)
-        out_file = patterns_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-planning-{args.set}.md"
+        out_file = patterns_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-planning-{args.set}{tail}.md"
         rows: list[dict] = []
         urls: list[str] = []
         started = time.perf_counter()
@@ -405,7 +414,8 @@ async def main(argv: list[str] | None = None) -> int:
                 compared = regression.compare(base, current) if base else None
                 out_file.write_text(report(args.set, spec, rows, model=model, judge=judge, repeats=rep,
                                            profile=args.profile, modes=modes, urls=urls, judge_version=version,
-                                           calibration=calibration, compared=compared), encoding="utf-8")
+                                           calibration=calibration, compared=compared)
+                                    + reasoning_dim.section(rows, thinking, "result", ("mode",), out_file), "utf-8")
                 if args.set == "multi":       # sentetik set: kalibrasyon etiketlemesi için (mod yok, yargıç ayrı)
                     answers, verdicts = calibration_files(rows)
                     for suffix, body in (("-answers.json", answers), ("-judge.json", verdicts)):
@@ -414,6 +424,8 @@ async def main(argv: list[str] | None = None) -> int:
         finally:
             await admin.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
                              json={"keys": [token]})
+            if found is not None:       # düşünme seviyesi geçişi (`reasoning_dim.sweep`): karşılaştırma satırları
+                found += reasoning_dim.stats(rows, thinking, "result", ("mode",), out_file)
     print(f"{out_file} ({time.perf_counter() - started:.0f} sn)")
     return 0
 

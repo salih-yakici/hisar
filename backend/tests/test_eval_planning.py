@@ -514,10 +514,10 @@ def _gateway(monkeypatch, engine_bench, gateway, definitions=None):
         built._engine._graph._models = gateway
         return built
 
-    def capture(http, model, context, limits_path, schemas, client, definition, web_ports=None):
-        if definitions is not None:
+    def capture(http, model, context, limits_path, schemas, client, definition, *rest, **kwargs):
+        if definitions is not None:                         # `rest` / `kwargs`: web portları, düşünme seviyesi (RE)
             definitions.append(definition)
-        return original_runner(http, model, context, limits_path, schemas, client, definition, web_ports)
+        return original_runner(http, model, context, limits_path, schemas, client, definition, *rest, **kwargs)
     monkeypatch.setattr(engine_bench, "build_eval_runner", with_gateway)
     monkeypatch.setattr(engine_bench, "_runner", capture)
 
