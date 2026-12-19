@@ -8,7 +8,7 @@ import { AssistantWizard } from "@/features/assistants/components/assistant-wiza
 import { StartChooser, TemplatePicker } from "@/features/assistants/components/template-picker"
 import { TemplateReadinessPanel } from "@/features/assistants/components/template-readiness-parts"
 import { GuardProfileField } from "@/features/guardrails/components/guard-profile-field"
-import { WIZARD_STEPS } from "@/features/assistants/schemas"
+import { WIZARD_STEPS } from "@/features/assistants/wizard-steps"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useNetworkClosed } from "@/features/sandbox/hooks"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -68,6 +68,7 @@ function NewAssistantPage() {
       codeExecAvailable={me.features?.code_exec ?? true}
       browserAvailable={me.features?.browser ?? false}
       webSearchAvailable={me.features?.web_search ?? false}
+      presentationsAvailable={me.features?.presentations ?? false}
       browserNoDomains={networkClosed}
       initialTemplate={template}
       onChangeStart={() => start({ from: template ? "template" : undefined })}

@@ -13,11 +13,13 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from hisar_core.limits import Limit
+from modules.harness.contract import Channel
 from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.attachments import Attachment
 from modules.harness.domain.context import input_budget
 from modules.harness.domain.decision import Decision as ApprovalDecision
+from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.prompt import HarnessPrompt, TenantClock
 from modules.harness.domain.run_context import RunContext
@@ -83,7 +85,8 @@ class AgentEngine:
         await self._prepare.select_tools(r, messages, attachments)
         r.long_memory = await open_memory(ctx, assistant, self._limits, self._stores, lambda text: self._models.embed(
             ctx.caller, self._model_name("embedding"), text), self._members) if sub.depth == 0 else None
-        r.plan_on = assistant.planning and sub.depth == 0     # uzun işte plan (AM2): kök çalıştırmada
+        # Planla-yürüt (PY): kök çalıştırmada, ses kanalında yok (telefon dahil); alt görevde plan aracı yok
+        r.plan_on = assistant.plans and sub.depth == 0 and ctx.channel != Channel.VOICE
         await self._prepare.prompt(r, messages)
         messages = await self._prepare.fit_context(r, messages, attachments, action)
         resume = await checkpoint(r, action, self._checkpoints, self._pending)
@@ -105,4 +108,5 @@ class AgentEngine:
         budget = input_budget(self._model_context(assistant.model), output_cap,
                               await self._limits.get(tenant, Limit.REQUEST_INPUT_TOKENS))
         return RunState(ctx, assistant, collections, max_tokens, write, sub, timezone, now, max_turns, timeout_s,
-                        budget, sub.result if sub.result is not None else AgentResult(answer=""))
+                        budget, sub.result if sub.result is not None else AgentResult(answer=""),
+                        files=sub.files if sub.files is not None else FileQuota())

@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { GeneratedFiles, sourceLabel } from "@/components/shared/chat/answer-parts"
 import type { ChatActivity } from "@/components/shared/chat/conversation-types"
-import { PLAN_TOOL, PlanCard, StepItems, latestPlan } from "@/components/shared/chat/steps"
+import { PLAN_TOOL, PlanCard, latestPlan } from "@/components/shared/chat/plan-card"
+import { StepItems } from "@/components/shared/chat/steps"
 import { RunDetails } from "@/components/shared/playground/run-details"
 import { clock } from "@/components/shared/playground/run-details-model"
 import { StatusBadge } from "@/components/shared/status-badge"
@@ -74,7 +75,7 @@ export function WorkPanel({ activity }: { activity: ChatActivity }) {
         </p>
       ) : (
         <>
-          {plan && plan.length > 0 && <PlanCard items={plan} live={activity.pending} />}
+          {plan && plan.items.length > 0 && <PlanCard plan={plan} live={activity.pending} />}
           {steps.length > 0 && (
             <section aria-label={t("Adımlar")} aria-live="polite" className="flex flex-col gap-1 text-label">
               <div className="flex items-center justify-between gap-2">

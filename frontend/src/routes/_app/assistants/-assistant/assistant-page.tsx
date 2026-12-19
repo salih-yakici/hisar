@@ -14,7 +14,7 @@ import { EvalPanel } from "@/features/evaluations/components/eval-panel"
 import { GuardProfileField } from "@/features/guardrails/components/guard-profile-field"
 import { useAssistant, useRefreshPublishCheck } from "@/features/assistants/hooks/use-assistants"
 import { hasDefinition } from "@/features/assistants/types"
-import { WIZARD_STEPS } from "@/features/assistants/schemas"
+import { WIZARD_STEPS } from "@/features/assistants/wizard-steps"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { AssistantMemory } from "@/features/memory/components/assistant-memory"
 import { useNetworkClosed } from "@/features/sandbox/hooks"
@@ -103,6 +103,7 @@ export function AssistantPage() {
         codeExecAvailable={me.features?.code_exec ?? true}
         browserAvailable={me.features?.browser ?? false}
         webSearchAvailable={me.features?.web_search ?? false}
+        presentationsAvailable={me.features?.presentations ?? false}
         browserNoDomains={networkClosed}
         evaluation={(draft) => (
           <EvalPanel

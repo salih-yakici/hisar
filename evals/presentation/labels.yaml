@@ -1,0 +1,21 @@
+# Sunum seti yargıç kalibrasyonu (OS, K2): TL ve bir ekip üyesi 30 desteyi bağımsız puanlar. İçerik ve kişisel veri
+# yok; puanlayan takma adla. Yöntem `evals/agreement.py` (puan birleştirme kuralları orada, teslim notu 2) ve
+# `presentation_check.calibration`.
+#
+# Akış (SM adım 15): koşucu kalibrasyon koşusunda desteleri ve önizlemelerini yazar (deste kimliği mod ve yargıç
+# kararı taşımaz). Puanlayanlar her desteyi beş boyutta 1–5 puanlar ve `run` alanına yargıç kararlarının dosyasını
+# yazar. Bölme sabit tohumla (`seed`, `tune_share`): %40 ayar (12 deste; yargıç istemi yalnızca bunlara bakılarak en
+# çok bir kez düzeltilir), %60 sınama (18 deste; kapı kararı yalnızca bunlarla, istem düzeltmesinde görülmez).
+#
+# Alanlar:
+#   run        yargıç kararlarının okunduğu dosya (evals/ köküne göre yol; deste → {boyut: 1–5} | null)
+#   labels     {deck, rater, split, scores: {relevance, flow, density, hierarchy, chart_fit: 1–5}, date}
+#              `split` bölme işlevinin sonucuyla aynı olmalı (`agreement.split`, deste kimlikleri üzerinden)
+#   consensus  {deck, rater, scores, date}: herhangi bir boyutta 2 ya da daha çok ayrışan destenin uzlaşmadan sonraki
+#              yeniden puanı, iki puanlayan için de (insanlar arası kappa uzlaşmadan önceki puanlarla; yargıç her
+#              puanlayanın uzlaşmadan sonraki puanıyla ayrı kıyaslanır, düşük olan alınır)
+seed: 20261218
+tune_share: 0.4
+run: null
+labels: []
+consensus: []

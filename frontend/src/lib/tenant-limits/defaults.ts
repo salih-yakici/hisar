@@ -24,4 +24,10 @@ export const TENANT_LIMITS_DEFAULT: TenantLimits = {
   guardrail_rules_per_tenant: 30,
   guard_topics_per_profile: 10,
   guard_check_max_chars: 20000,
+  // Sunum şablonları (SM): Ayarlar › Kurum › Sunum şablonları; yanıtta ek alan
+  presentation_templates_per_tenant: 10,
+  presentation_template_max_bytes: 20971520,
+  presentation_logo_max_bytes: 2097152,
+  // Plan (PY): sihirbazda iş akışı satır sınırı
+  plan_steps_per_run: 8,
 }

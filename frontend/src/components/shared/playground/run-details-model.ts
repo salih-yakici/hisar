@@ -1,5 +1,5 @@
 /** Koşu ayrıntısı (Playground): adımın türü, sonucu, süresi ve koşunun özeti; saf işlevler. */
-import { PLAN_TOOL } from "@/components/shared/chat/steps"
+import { PLAN_TOOL } from "@/components/shared/chat/plan-card"
 import type { ChatReply, ChatStepRef } from "@/lib/chat/types"
 
 /** Saniye → 01:12 */

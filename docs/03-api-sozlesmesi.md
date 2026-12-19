@@ -598,6 +598,21 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   sayılır. Şablon YAML'ı alanı taşıyabilir: tamsayı olmayan ya da aralık dışı değer `template_invalid` (422);
   dışa aktarmada yalnızca dolu değer yazılır. Şablon güncellemesi (`POST /assistants/{id}/template-update`) alanı
   şablondan alır: asistanın değeri şablonunkiyle değişir (şablonda yoksa boşalır, kurumun değeri geçerli olur).
+- **Plan modu ve iş akışı** (`definition.plan_mode`, `definition.workflow`, PY; docs/07 › Plan): `plan_mode`
+  `off` (plan yok) | `when_needed` (modelin ilk çağrısı karar verir; plansız iş uzarsa plana geçer) | `always` (ilk
+  çağrı plandır). `workflow`: planın içermesi gereken satırlar `[{text ≤ 200, required}]`; `required: true` satırı
+  plan atlayamaz. Satır sınırı kurumun `plan_steps_per_run` kısıtı (docs/11; kurum bağlamı olmayan doğrulamada 20);
+  aynı metinli satır birleşir. **Anahtar yok = `off`;** kapalı mod ve boş iş akışı tanım sözlüğüne yazılmaz (kayıtlı
+  sürümlerin parmak izi değişmez). Küme dışı mod, boş ya da uzun satır, sınırı aşan iş akışı `validation_error` (422,
+  `field: plan_mode` / `workflow`). Plan modu `off` iken dolu iş akışı ya da `plan_approval: true` `validation_error`
+  (422, `issue: plan_mode_off`). `plan_mode` gönderilmezse `off`. **Eski `planning` anahtarı**
+  şemada yok (PY adım 6c): girişte gönderilirse yok sayılır, çıkışta yer almaz. Saklı tanımda okunmaya devam eder
+  (geriye uyum, K3): saklı `planning: true` → `when_needed`; böyle bir tanım yeniden yazılınca `plan_mode: when_needed`
+  olur: parmak izi değişir, asistan "yayınlanmamış değişiklik" gösterir ve yayından önce yeniden değerlendirme ister.
+  Şablon YAML'ı iki alanı taşır (yanlış mod ya da satır `template_invalid`, 422; eski `planning: true` `when_needed`
+  okunur); dışa aktarmada yalnızca `off` dışı mod ve dolu iş akışı yazılır. Şablon kartında (`GET /catalog/assistants`,
+  ops-api taslak kartı) `definition.plan_mode` yalnızca şablon modu açıkça veriyorsa (`plan_mode` ya da eski
+  `planning`) doludur; vermeyen şablonda `null` döner ve yeni asistanın modunu ön yüz seçer (PY kabul 1).
 - **Gelişmiş model ayarları** (`definition.sampling`, MAY; ADR-026 eki): `{ad: değer}`, ör. `{"top_k": 20,
   "top_p": 0.8}`. Adlar, aralık ve öneri rolün modelinin şemasından (`GET /models` › `sampling`; models.toml model
   başına). **Boş alan gönderilmez; model kendi önerisiyle çalışır.** Şemada olmayan ad, aralık dışı ya da tamsayı
@@ -888,6 +903,51 @@ rules   = {input: {Category: off|flag|block}, output: {…}, entities: {slug: {e
 - Denetim kaydı: `guard.profile_created` / `_updated` / `_deleted`, `guard.floor_updated`; ayrıntıda yalnızca sayılar.
   Kurum anahtarı `guard.protection_disabled` / `guard.protection_enabled`; ayrıntıda yalnızca `by` (oturumdaki kimlik).
 
+### Sunum şablonları (SM, ADR-108)
+
+Kurumun .pptx / .potx sunum şablonları ve logoları. Hepsi `docgen.templates.manage` (varsayılan yönetici rolleri);
+izinsiz üye `forbidden` (403), başka kurumun şablonu `presentation_template_not_found` (404, varlık sızmaz).
+
+```
+GET    /presentation-templates                        → [PresentationTemplate]   (varsayılan önce, sonra ada göre)
+POST   /presentation-templates?name=&is_default=false  çok parçalı tek `file` (.pptx / .potx) → 201 PresentationTemplate
+GET    /presentation-templates/{id}                   → PresentationTemplate
+PATCH  /presentation-templates/{id}  {name? (1–120), is_default?}  → PresentationTemplate (en az bir alan)
+DELETE /presentation-templates/{id}                   → 204 (önce nesneler, sonra satır)
+PUT    /presentation-templates/{id}/logo              çok parçalı tek `file` (PNG / JPEG) → PresentationTemplate
+DELETE /presentation-templates/{id}/logo              → PresentationTemplate
+PresentationTemplate = {id, name, is_default, has_logo, size, layouts, created_by, created_at, updated_at}
+  layouts    = {covered, total, missing[]}   çekirdek 12 yerleşimden şablonun karşıladığı (envanterden türetilir);
+               missing: yerleşim kimlikleri (cover, section, title_bullets, two_column, comparison, chart,
+               chart_text, kpis, table, timeline, highlight, closing), Türkçe adı ön yüzde
+  created_by = yükleyenin e-postası | null (kişi kurumdan çıkmış ya da operatör)
+```
+
+Örnek yanıt:
+```json
+{"id": "6f1c…", "name": "Kurum şablonu 2026", "is_default": true, "has_logo": true, "size": 1258291,
+ "layouts": {"covered": 12, "total": 12, "missing": []}, "created_by": "ayse@acme.com.tr",
+ "created_at": "2026-12-16T09:00:00Z", "updated_at": "2026-12-16T09:00:00Z"}
+```
+
+- Yükleme: gövde okunmadan Content-Length kurumun sınırına karşı (`presentation_template_max_bytes` →
+  `template_too_large` 413; logo `presentation_logo_max_bytes` → `logo_invalid` 422). `name` verilmezse dosya adı
+  (uzantısız). `Idempotency-Key`: aynı anahtar, ad, varsayılan ve dosya ikinci şablon açmaz, ilkini döner. Sınır
+  `presentation_templates_per_tenant` → `template_limit_reached` (409).
+- Dosyayı yalnızca docgen-service açar (izin listesi, .potx çevirisi, envanter; docgen-service bölümü); red kodu ve
+  Türkçe nedeni aynen döner (`presentation_template_invalid`, `template_macro`, `template_external_link`,
+  `template_has_slides`, `template_too_large`, `logo_invalid`). Sunum motoru bağlı değil ya da ulaşılamıyorsa
+  dosyaya dokunan uçlar (yükleme, logo, silme) `docgen_unavailable` (502), süre aşımı `docgen_timeout` (504); liste,
+  tekil ve PATCH sunum motorsuz çalışır. İzin denetimi her zaman önce (izinsiz üye 403). Nesne anahtarı, özet ve ham envanter dışarı çıkmaz. Şablonda beş yerleşim
+  rolü zorunludur: kapak, bölüm başlığı, başlık ve içerik, yalnızca başlık ve boş yerleşim (isteğe bağlı alanı boş
+  slayt, boş yer tutucu kalmasın diye yalnız başlık ya da boş yerleşime çizilir: alt başlıksız kapak, metinsiz bölüm ve
+  kapanış, başlıksız vurgu ve ızgara). Eksik rolü olan şablon yüklemede reddedildiği için
+  (`presentation_template_invalid`, `missing_layouts`) kayıtlı şablonda `layouts.covered == total`.
+- `is_default: true` önceki varsayılanı düşürür; `false` yalnızca bu şablon varsayılansa kurumu Hisar şablonuna
+  döndürür. Kurumun varsayılanı yoksa sunumlar Hisar şablonuyla çizilir.
+- `/auth/me` › `features.presentations`: kurulumda sunum motoru açık mı (`PRESENTATIONS_ENABLED` ve docgen-service
+  belirteci).
+
 ### Gömme (1.10.7, ADR-020)
 
 Portal (oturum çerezi, owner/admin):
@@ -941,6 +1001,8 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
   `pending_action` pencerede onay kartı olur, karar aynı uca `action` ile gelir (onaylayan `embed:<user.id>`).
   Aksi hâlde yazma aracı modele verilmez. Kod çalıştırma asistanda açıksa pencerede de çalışır; üretilen dosya
   `files` ile döner. Pencerede dosya ekleme yok.
+- Grafik bloğu (`hisar-chart`, SM): pencere çizmez ve gizler (akışta yarım blok da görünmez); `answer` alanı bloğu
+  olduğu gibi taşır.
 
 ### REST API bağlantısı (H11, ADR-051, owner/admin)
 
@@ -1512,6 +1574,16 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `guard_topic_limit_reached` | 409 | Profilin (ya da tabanın) yasak konu sınırı (`guard_topics_per_profile`) dolu |
 | `guard_profile_in_use` | 409 | Koruma profilini bir asistanın taslak ya da yayındaki tanımı kullanıyor (`details`: `assistants` sayısı) |
 | `guard_text_too_long` | 422 | Denetlenecek metin sınırı (`guard_check_max_chars`) aşıldı |
+| `presentation_template_not_found` | 404 | Sunum şablonu yok ya da başka kurumun (SM; studio katalog şablonunun `template_not_found`'undan ayrı) |
+| `presentation_template_invalid` | 422 | Sunum şablonu açılamıyor ya da kullanılamıyor: bozuk / parolalı dosya, desteklenmeyen içerik, eksik yerleşim (kapak, bölüm başlığı, başlık ve içerik, yalnızca başlık, boş), saklanan dosya kayıtla uyuşmuyor (SM; Türkçe neden ve eksik yerleşim adları iletide; `details`: `[{"field": "reason", "issue": "<neden kodu>"}]`, kod `corrupt`, `encrypted`, `not_presentation`, `unsupported`, `missing_layouts`) |
+| `template_macro` | 422 | Sunum şablonunda makro var (.pptm / .potm türü ya da `vbaProject`; SM) |
+| `template_external_link` | 422 | Sunum şablonunda dış bağlantı, OLE / gömülü nesne ya da ActiveX var (SM) |
+| `template_has_slides` | 422 | Sunum şablonu (.pptx) slayt içeriyor; yalnızca yerleşimleri olan şablon kabul edilir (SM) |
+| `template_too_large` | 413 | Sunum şablonu dosyası (`presentation_template_max_bytes`) ya da açılmış paketi (`presentation_template_unpacked_max_bytes`) sınırı aşıyor (SM) |
+| `template_limit_reached` | 409 | Kurumun sunum şablonu sınırı (`presentation_templates_per_tenant`) dolu (SM) |
+| `logo_invalid` | 422 | Logo PNG ya da JPEG değil, bozuk ya da sınırı (`presentation_logo_max_bytes`) aşıyor (SM) |
+| `docgen_unavailable` | 502 | Sunum motoruna (docgen-service) ulaşılamadı ya da yanıtı kullanılamadı (SM) |
+| `docgen_timeout` | 504 | Sunum motoru süre sınırında (`presentation_render_timeout_s`; sıra beklemesi dahil) yanıt veremedi (SM) |
 | `guard_semantic_required` | 409 | Asistanda anlamsal denetim kapatılmak isteniyor ama kurum tabanı anlamsal kategori zorluyor (`details`: kategoriler) |
 | `guard_service_unavailable` | 503 | Portal Dene: Koruma Servisi'ne ulaşılamadı (`POST /guardrails/check`) |
 | `guard_model_not_available` | 422 | Ops: koruma modeli olarak açık bir müşteri sohbet modeli seçilmedi (`PUT /ops/guard/model`) |
@@ -2243,6 +2315,42 @@ POST /internal/mask {tenant_id, text (1–400)} → {text}
 - guard-service açılışta `WEB_SEARCH_ENABLED` açıksa iki belirteci ister; kapalıyken isteğe bağlı (tanımsız belirteç
   hiçbir çağrıyı geçirmez).
 
+## docgen-service
+
+İç ağ, Traefik'ten açılmaz, çıkış ağı yok (SM, ADR-108). Güvenilmez şablon dosyası yalnızca burada açılır. Her uç iki
+kanıt ister: çağıran başına servis belirteci (`x-hisar-service-token`; `DOCGEN_TOKEN_PORTAL`, `DOCGEN_TOKEN_AGENT`,
+`DOCGEN_TOKEN_RUNS`, üç ayrı değer) ve kasada imzalı iş belirteci (`x-hisar-job-token`; `aud = docgen-service`,
+imzalayan çağıranın kendi anahtarı `docgen-portal` / `docgen-agent` / `docgen-runs`). Kurum yalnızca iş belirtecinden
+okunur; gövdede ve yolda kurum yok. Uca açık olmayan çağıran, belirteçsiz ya da başka çağıranın imzasıyla gelen istek
+`not_authenticated` (401).
+
+```
+PUT    /internal/templates/{template_id}   (portal-api) ham gövde .pptx / .potx
+       → {object_key: "docgen/<kurum>/<template_id>", inventory, size, sha256}
+PUT    /internal/logos/{logo_id}           (portal-api) ham gövde PNG / JPEG → {object_key}
+DELETE /internal/objects/{object_id}       (portal-api) → 204 (olmayan nesne de 204)
+POST   /internal/render                    (agent-service, runs-worker) Deck JSON
+       → {filename, slide_count, content_b64}
+POST   /internal/preview                   (agent-service, runs-worker) Deck JSON → {html}
+GET    /health
+```
+
+- Şablon: kurumun `presentation_template_max_bytes` sınırı (`template_too_large` 413) → .potx ise ana bölüm türü sunuma
+  çevrilir → izin listeli paket denetimi (yalnızca bilinen PresentationML / DrawingML / tema / ilişki / belge özelliği
+  türleri ve PNG / JPEG; dış hedefli ilişki, makro, OLE / ActiveX / gömülü paket, tanınmayan tür, güvensiz ya da
+  yinelenen ad red; açılmış boyut `presentation_template_unpacked_max_bytes`, üye sayısı ve sıkıştırma oranı tavanlı)
+  → envanter (slaytlı şablon ve eksik yerleşim red). Saklanan baytlar doğrulanan baytlardır (`sha256`); satırı
+  portal-api yazar. Hata kodları: `presentation_template_invalid`, `template_macro`, `template_external_link`,
+  `template_has_slides`, `template_too_large`, `logo_invalid` (sunum şablonu hata tablosu).
+- Çizim: `template` `"default"` ise kurumun varsayılan şablonu, yoksa Hisar şablonu; kimlik yalnızca kurumun kendi
+  kaydı (`presentation_template_not_found` 404, varlık sızmaz). Saklanan nesnenin özeti satırdakiyle uyuşmazsa
+  `presentation_template_invalid`. Geçersiz yapı HTTP hata kodu değildir: 422 `{"deck_error": {path, reason}}`
+  (çağıran modele araç hatası olarak verir). Süre ve eş zamanlı iş tavanı: `docgen_timeout` 504.
+- Önizleme A2'de portala çıkmaz; metin kaçışlı, dış kaynak yok.
+- Çağıranın istemcisi docgen-service hatasını yalnızca bu kodlarla aktarır (`payload_too_large` dahil); ulaşılamayan ya
+  da tanınmayan yanıt `docgen_unavailable` 502.
+- Gövde, yapı, metin ve paket içeriği loglanmaz; yalnızca red nedeni kodu, slayt sayısı, boyut ve süre.
+
 ## agent-service (8300)
 
 OpenAI uyumlu uç nokta sunar; böylece müşteri kodu ve hazır OpenAI istemcileri aynı şekilde bağlanır.
@@ -2361,7 +2469,9 @@ Yanıt OpenAI `chat.completion` biçimindedir, ek olarak:
 ```
 
 `usage` ajanın tüm model çağrılarının toplamıdır. Araç girdileri yanıtta döner ama araç
-çıktıları ve içerik loglanmaz (ANAYASA §7.7).
+çıktıları ve içerik loglanmaz (ANAYASA §7.7). Asistanda grafik (chart) skill'i seçiliyse
+`choices[].message.content` / `output.text` içinde ```` ```hisar-chart ```` JSON bloğu olduğu gibi döner (gömülü
+pencere gizler).
 
 ```
 GET  /health                → {"status": "ok"}
@@ -2509,6 +2619,32 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   kaydı bırakır; diğerleri onaylı). Onaylayan özne `api:<anahtar izi>`.
 - `attachments` (en çok `api_run_files_max`, dosya başına `api_run_file_max_bytes`) kod çalıştırma açık asistanda
   sandbox'ın `input/` klasörüne konur.
+- **Plan adımı** (PY; docs/07 › Planla-yürüt): plan modlu asistanda plan `output.steps` içinde **tek** `write_todos`
+  adımıdır ve yerinde güncellenir (akışta her durum değişikliği aynı adlı `run.step`). Yürütülen her plan adımı ayrıca
+  bir `sub_task:<beceri>` adımıdır. Biçim yalnızca ekleme; `todos[].content` ve `todos[].status` aynen:
+
+  ```
+  step = {tool: "write_todos", ok, arguments: {
+            todos: [{content (≤ 200), status: pending|in_progress|completed,
+                     id: "s<n>", skill: "<beceri kısa adı>" | "general", depends_on: ["s<n>", ...],
+                     required: bool, outcome?: done|partial|failed|needs_user}],   (outcome yalnızca biten adımda)
+            assumptions?: [metin]}}                                              (varsayım yoksa alan yok)
+  step = {tool: "clarify", ok: true, arguments: {questions: [{question (≤ 200), default (≤ 200)}]}}   (en çok 3)
+  ```
+
+  `id` sunucunun verdiği kimliktir; başlamış adımın kimliği yeni adıma verilmez. `clarify` netleştirme turudur: tur
+  soruları ve önerilen varsayılanları taşıyan cevapla `completed` biter, istemci cevabı ya da "devam" ile yeni koşu
+  açar. Son kullanıcı (`user`) verilmemiş koşuda soru sorulmaz; varsayılanlar `assumptions`'a yazılır. Mühürlü kurulu
+  ajanda adımın argümanları ayıklanır (aşağıda). `tool` açık metin alanıdır: bilinmeyen adı genel etiketle gösterin.
+- **Plan onayı** (asistanda "Planı önce bana sor" açıksa): planlayıcıdan sonra, ilk adımdan önce `requires_action`;
+  `action.tool = "write_todos"`, `action.arguments` yukarıdaki `write_todos` argümanlarıdır (biçim bugünkü, alanlar
+  eklendi). `edit` kararında `args: {todos}` sunucuda yeniden doğrulanır: `content`, `skill`, `depends_on` ve mevcut
+  maddenin `id`'si okunur; `status`, `outcome` ve `required` yok sayılır (sunucudan ve asistan tanımından). Zorunlu adım
+  düşürülemez, metni değiştirilemez; geçmeyen düzenlemede plan yürütülmez ve karar `rejected` olur. Plan onayı yazma
+  onayının yerine geçmez: adımdaki her yazma kendi `requires_action`'ını açar.
+- **Süre:** senkron ve akış koşusunun en uzun süresi kurumun kısıtlarından `agent_max_turns × tool_call_timeout_s +
+  delegate_timeout_s + plan_timeout_s`'dir (önerilen varsayılanlarla 2100 sn'den 2700 sn'ye çıktı, PY); istemci
+  zaman aşımını buna göre ayarlar ya da `background: true` kullanır.
 - Arka plan çalıştırması (ADR-048; H20 adım 7b) DBOS kuyruğunda (`harness.runs`), `runs-worker` yürütür (kopya sayısı
   ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. İşçi anahtarı
   yeniden doğrular: anahtar bu arada iptal edildiyse ya da kurum durdurulduysa `failed` (`error.code` doğrulama
@@ -2630,11 +2766,14 @@ max_tool_calls: 8
 
 Katalog şablonlarında `knowledge_bases` boştur; müşteri çatallarken doldurur.
 
-Yerleşik araçlar (`tools`): `search_documents`, `list_documents`, `get_document`, `calculate`, `web_search`; başka ad
-`validation_error` (422). `web_search` (WA, ADR-107) internette arar; koşuda yalnızca kurulum (`WEB_SEARCH_ENABLED`,
+Yerleşik araçlar (`tools`): `search_documents`, `list_documents`, `get_document`, `calculate`, `web_search`,
+`create_presentation`; başka ad `validation_error` (422). `web_search` (WA, ADR-107) internette arar; koşuda yalnızca kurulum (`WEB_SEARCH_ENABLED`,
 `/auth/me` › `features.web_search`) ve kurum ayarı (`web_search_allowed`) açıkken verilir, kapalıyken tanımda kalır
 ama etkisizdir. Şablondan türetilen asistanda araç listesi değişirse (ör. `web_search` eklenirse) "doğrulanmış şablon"
-rozeti düşer (`verified: false`). Kök ve demo şablonlarında `web_search` yoktur.
+rozeti düşer (`verified: false`). Kök ve demo şablonlarında `web_search` yoktur. `create_presentation` (SM) kurumun
+sunum şablonuyla düzenlenebilir .pptx üretir; asistan başına seçilir, varsayılan kapalı. Koşuda yalnızca kurulumda
+sunum motoru açıkken (`/auth/me` › `features.presentations`) ve dosya teslim kanalı varken verilir; kapalıyken tanımda
+kalır ama etkisizdir. Grafik ayrı bir araç değildir.
 
 **Görüşme sonucu şeması** (`outcome`, ADR-100, GS): asistanın görüşmeden sonra kaydedeceği alanlar. Varsayılan kapalı;
 yoksa tanımda alan yoktur (parmak izi değişmez). Şablonla taşınır.
@@ -2751,6 +2890,8 @@ kuralındadır (eşanlamlı dönüş yok).
 | 2026-12-10 | `/v1/guard/check` `action`: `allow \| flag \| mask \| block`; `topics[].action`: `off \| flag \| block` | `action`'a ve `topics[].action`'a `redirect` (KYR, ADR-104 Ek 6: profil konusunda "Yönlendir"; yalnızca `side: input`; `categories[].action`'da dönmez). Kurumun talimat metni dönmez | `POST /v1/guard/check` | yanıtta hemen; değer kümesini sabit listeyle karşılaştıran ya da katı enum üreten istemci `redirect`'i ekler (engel değil, metin geçer) |
 | 2026-12-10 | `/v1/guard/check` `refusal`: engelde profilin tek ret cümlesi (iki tarafta aynı) | `refusal` tarafa göre: `side: input`'ta mesaj metni, `side: output`'ta cevap metni (boşsa mesaj metni) | `POST /v1/guard/check` | yanıtta hemen; alan adı ve tipi aynı; cevap metni yazılmamış profilde değer değişmez |
 | 2026-12-10 | `safe: false` / `flagged: true` yalnızca işaretlenen ya da engellenen konu, kategori ve engel kuralında | yönlendirme konusu yakalandığında da `safe: false`, `/v1/moderations` `flagged: true` (izle kipinde de) | `POST /v1/guard/check`, `POST /v1/moderations` | yanıtta hemen; `flagged`'i engel sayan istemci `/v1/guard/check` `action`'a bakmalı (yönlendirmede metin geçer) |
+| 2026-12-18 | plan adımı `write_todos` `arguments: {todos: [{content, status}]}`; `steps[].tool` içinde `clarify` yok | `todos[]` maddelerine isteğe bağlı `id`, `skill`, `depends_on`, `required`, `outcome`; adıma isteğe bağlı `assumptions`; yeni `steps[].tool = "clarify"` (`arguments: {questions: [{question, default}]}`); plan onayı istemi (`required_action.action.arguments`) aynı eklerle. `edit` kararı yeniden doğrulanır (geçmeyen düzenleme `rejected`, `status` / `outcome` / `required` yok sayılır) | agent-service (`POST /v1/chat/completions` `metadata.steps[]`, Agent Protocol, `POST /v1/runs` `output.steps` ve `run.step`, `POST /v1/runs/{id}/actions/{action_id}`), gömülü sohbet akışı (`step {tool, ok}`: yalnızca `clarify` adı; pencerede `assumptions`, `questions` ve gözden geçiricinin yeniden yazdığı madde metni gitmez) | yanıtta hemen; ekleme türünde: `content` / `status` aynı, bilinmeyen alanı ve aracı yok sayan istemci etkilenmez. Senkron koşu tavanı varsayılanla 2700 sn (yukarıda › Çalıştırmalar › Süre) |
+| 2026-12-19 | `steps[].tool` içinde `create_presentation` yok; `files` yalnızca kod çalıştırma çıktısı | yeni `steps[].tool = "create_presentation"` (`arguments: {}`; slayt yapısı ve metni adımda yok; hata `ok: false`, `error: failed \| timeout`); üretilen .pptx `files[]` içinde (`content_type` `application/vnd.openxmlformats-officedocument.presentationml.presentation`, indirme `GET /v1/runs/{id}/files/{file_id}`, pencerede `GET /embed/v1/files/{id}`); asistanda grafik skill'i seçiliyse cevap metninde ```` ```hisar-chart ```` bloğu olduğu gibi döner (pencere gizler) | agent-service (`POST /v1/chat/completions` `metadata.steps[]` / `metadata.files`, Agent Protocol, `POST /v1/runs` `output.steps` / `output.files` ve `run.step`), gömülü sohbet akışı (`step {tool, ok}`, `files`) | yanıtta hemen; ekleme türünde: alanlar ve biçim aynı, bilinmeyen aracı ve dosya türünü yok sayan istemci etkilenmez |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı

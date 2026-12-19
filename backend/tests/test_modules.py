@@ -25,7 +25,7 @@ APPS_DIR = BACKEND / "apps"
 # modülün tablolarına dokunur; dosya en özel önekle eşlenir.
 PROCESS_MODULES = {
     "apps/portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference", "evaluation",
-                        "marketplace", "voice", "guard"},    # M6: bileşime taşındı; platform çıkarıldıkça SQL kalmaz (K2)
+                        "marketplace", "voice", "guard", "docgen"},    # M6: bileşime taşındı; platform çıkarıldıkça SQL kalmaz (K2)
     "apps/ops_api": {"platform", "inference", "connections", "marketplace", "guard"},
     "apps/agent_service": {"harness"},
     "apps/voice_service": {"voice"},
@@ -36,6 +36,7 @@ PROCESS_MODULES = {
     "apps/guard_service": {"guard"},
     "apps/sandbox_service": {"sandbox"},
     "apps/sandbox_egress": {"sandbox"},
+    "apps/docgen_service": {"docgen", "platform"},
 }
 # Tablo erişimi denetlenen süreçler: `apps/*/main.py` (ANAYASA §2)
 TABLE_PROCESSES = processes(BACKEND)
@@ -70,6 +71,7 @@ CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py"
               "drain.py",                                         # DZ4 adım 9: kuyruk boşaltma (ADR-096)
               "json_values.py",                                   # DZ4 adım 11: JSON değerinin tipli daraltması
               "redis_client.py",                                  # DZ4 adım 11: Redis istemcisi (tipli from_url sınırı)
+              "images.py",                                        # SM adım 3: güvenli görsel açma (Pillow; avatar ve docgen logosu)
               "__pycache__"}
 MAX_LINES = 400
 # Test düzeni (§9, §15.20): modül testleri tests/modules/<modül>/, sözleşme testleri tests/contracts/<modül>/; süreç
@@ -158,7 +160,8 @@ def test_every_table_has_exactly_one_owner_module():
     missing = migration_tables() - set(owners)
     assert not missing, f"Anayasa §2'de sahibi olmayan tablo(lar): {sorted(missing)} — bir modüle ata"
     assert set(owners.values()) == {"platform", "inference", "knowledge", "studio", "harness", "connections",
-                                    "sandbox", "conversations", "evaluation", "marketplace", "voice", "guard"}
+                                    "sandbox", "conversations", "evaluation", "marketplace", "voice", "guard",
+                                    "docgen"}
 
 
 def test_processes_touch_only_their_modules_tables():

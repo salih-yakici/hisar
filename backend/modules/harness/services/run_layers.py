@@ -1,8 +1,9 @@
-"""Koşunun çerçeve ara katmanları (AM): plan aracı, koşu başına araç çağrısı ve tarayıcı adımı sınırı. Mekanizma
+"""Koşunun çerçeve ara katmanları (AM): koşu başına araç çağrısı ve tarayıcı adımı sınırı. Mekanizma
 LangChain'in (ara katman kancaları, durum şeması). Motorun adımları arasında paylaşılan koşu durumu (`RunState`),
 akış döngüsü ve ortam ipuçları da burada (engine.py)."""
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -13,7 +14,6 @@ from langchain.agents.middleware import (
     AgentMiddleware,
     AgentState,
     ClearToolUsesEdit,
-    TodoListMiddleware,
     ToolCallLimitMiddleware,
 )
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
@@ -24,20 +24,17 @@ from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.browser import HINT as BROWSER_HINT
 from modules.harness.domain.browser import PAGE_CLEARED, READ_ONLY_HINT, SCHEMAS
+from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.grounding import undecided, ungrounded
+from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.domain.policy import Decision
-from modules.harness.domain.prompt import PLAN_PROMPT, PLAN_TOOL_DESCRIPTION, VOICE_HINT
+from modules.harness.domain.prompt import VOICE_HINT
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.wait import GENERAL_WAIT
 from modules.harness.services.harness import Layer
-from modules.harness.services.tool_middleware import PLAN_TOOL, SubRun
+from modules.harness.services.tool_middleware import SubRun
 from modules.harness.services.tool_setup import CODE_ENVIRONMENT
 from modules.harness.services.toolbox import McpBinding, Toolbox
-
-
-def plan_layer(*, enabled: bool) -> list[Layer]:
-    """`write_todos`; çerçevenin varsayılan metni çağrı başına yaklaşık 2 bin jeton (ölçüm 2026-10-31)."""
-    return [TodoListMiddleware(system_prompt=PLAN_PROMPT, tool_description=PLAN_TOOL_DESCRIPTION)] if enabled else []
 
 
 def recursion_limit(agent: Any, max_turns: int) -> int:
@@ -57,7 +54,7 @@ async def limit_layer(limits: Any, tenant: Any, shared: Any, tools: Sequence[str
                       browser: Any = None) -> list[Layer]:
     """Tur sınırı aynı turdaki paralel çağrıları saymaz; koşu sınırını aşan çağrı reddedilir, model cevap verir.
     `shared`: alt görevse kökün oturumları; hakkı koşunun kalanıdır. Araç başına sınır aynı aracın döngüsünü tur
-    sınırından önce keser; plan aracı sayılmaz (her adımda güncellenir). `browser`: bu çalıştırmanın tarayıcı
+    sınırından önce keser; plan aracı sayılmaz (adımları koşunun toplamına girer). `browser`: bu çalıştırmanın tarayıcı
     görünümü; verilmişse koşu başına tarayıcı adımı (`BrowserStepLimit`)."""
     left = shared.calls_left if shared is not None else None
     most = left if left is not None else await limits.get(tenant, Limit.AGENT_TOOL_CALLS_PER_RUN)
@@ -159,6 +156,10 @@ class RunState:
     prefetched: bool = False            # ön aramayı ajan yaptı (adım modelin kendi aramasından ayırt edilmez)
     needs_documents: bool = True        # kaynak koruması uygulanır; yalnızca always ön kontrolü yanlışa çevirir (AKK)
     turn_tokens: int = 0                # ön aramalı turun boyu (soru + çağrı + sonuç): özetin kalan kısmı (KSD2 K1)
+    started: float = field(default_factory=time.monotonic)   # koşunun başı (planın süresi oturum ömrüyle kırpılır)
+    plan_notice: str | None = None      # planın cevaba eklenen sabit notu (zorunlu adım, bütçe; PY)
+    # Koşunun teslim edilen dosya sayacı (SM): kökte yeni, alt koşuda kökünkü (`SubRun.files`; `RunGraph` verir)
+    files: FileQuota = field(default_factory=FileQuota)
 
     def measured(self, used: int) -> None:
         """Bağlam bütçesi (ADR-032): modele giden girdinin en büyüğü (konuşma + sabit kısım)."""

@@ -5,7 +5,7 @@ import yaml
 from hisar_core.config import INFRA_DIR
 from hisar_core.errors import AppError
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
-from modules.studio.contract import Definition, Delegate
+from modules.studio.contract import Definition, Delegate, PlanMode
 from modules.studio.domain.template_export import DESCRIPTION_TODO, export_template
 
 CATALOG = INFRA_DIR.parent / "catalog"
@@ -13,7 +13,7 @@ SKILLS = frozenset(load_skills(CATALOG / "skills"))
 FULL = Definition("strong", "Sen satın alma asistanısın.", ("search_documents", "calculate"), 0.1, "markdown", 12,
                   ("excel-report", "kurum-ozel-skill"), ("jira", "stripe-baglantim"), mcp_write=True, code_exec=True,
                   api_write="approve", delegates=(Delegate("hukuk", "sözleşme sorularında"),), code_network=True,
-                  browser=True, planning=True)
+                  browser=True, plan_mode=PlanMode.WHEN_NEEDED)
 
 
 def _export(definition=FULL, **kw):
@@ -28,7 +28,8 @@ def test_tenant_specific_parts_are_dropped_and_only_card_names_kept():
     for key in ("mcp", "mcp_write", "api_write", "api_auto_tools", "delegates", "collection_ids", "allowed_groups"):
         assert key not in d
     assert d["skills"] == ["excel-report"] and d["tools"] == ["search_documents", "calculate"]
-    assert d["code_exec"] and d["code_network"] and d["browser"] and d["planning"] and "task_memory" not in d
+    assert d["code_exec"] and d["code_network"] and d["browser"] and "task_memory" not in d
+    assert d["plan_mode"] == "when_needed" and "planning" not in d           # PY K3: eski anahtar yazılmaz
     assert (d["slug"], d["version"], d["verified"], d["category"]) == ("satin-alma", 1, False, "Genel")
     assert out.dropped == {"koleksiyon": 2, "bağlantı": 2, "alt asistan": 1, "erişim grubu": 1,
                            "kurumun skill'i": 1, "yazma ayarı": 1}

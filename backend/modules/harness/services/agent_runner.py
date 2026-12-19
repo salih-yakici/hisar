@@ -60,6 +60,7 @@ from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.engine import AgentEngine
 from modules.harness.services.gate_lease import GateLease, run_limit_s
 from modules.harness.services.gate_queue import enter, new_ticket, turns
+from modules.harness.services.presentation_tool import PresentationPorts
 from modules.harness.services.run_result import as_sse, completion, error_body, final_events, finish
 from modules.harness.services.tenant_clock import TenantClockSource
 from modules.harness.services.tool_setup import ToolSetup
@@ -144,7 +145,7 @@ class AgentRunner:
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
                  browser: BrowserMcp | None = None, user_tokens: UserTokens | None = None,
                  wait_phrases: WaitPhraseSource | None = None, zones: TenantTimezones | None = None,
-                 web_search: WebSearchPorts | None = None) -> None:
+                 web_search: WebSearchPorts | None = None, presentation: PresentationPorts | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi) — zorunlu:
         sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
         rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5). `model_sampling`: rol → modelin örnekleme
@@ -174,7 +175,8 @@ class AgentRunner:
         self._resolver = AssistantResolver(store, library, limits, self._skills, self._sources, assistant_models)
         setup = ToolSetup(models, limits, model_name, mcp_directory, mcp_tools, self._mcp_hints, sandbox, files,
                           sandbox_domains, browser,     # tarayıcı (TA): sandbox + MCP istemcisi varsa
-                          web_search, self._clock.local)   # web araması (WA): kurulumda açıksa; ay kurumun saatiyle
+                          web_search, self._clock.local,   # web araması (WA): kurulumda açıksa; ay kurumun saatiyle
+                          presentation)                    # sunum (SM): docgen bağlıysa
         self._engine = AgentEngine(
             models=models, limits=limits, search=search, library=library, store=store,
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,
@@ -216,7 +218,7 @@ class AgentRunner:
         decision = action(body)
         # Alt asistanın yazma önerisi (ADR-054) üst çalıştırmanın kartıdır: kendi yazması olmayan asistan da karar alır
         if decision is not None and write != "approve" and not (
-                (assistant.delegates or assistant.subtasks or assistant.plan_approval or assistant.user_memory
+                (assistant.delegates or assistant.subtasks or assistant.plans or assistant.user_memory
                  or assistant.assistant_memory) and ctx.approvals_ready):
             raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
         try:

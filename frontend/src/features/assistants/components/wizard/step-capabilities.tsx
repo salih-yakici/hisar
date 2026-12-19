@@ -11,6 +11,7 @@ import { RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
 import { RetrievalCard } from "@/features/assistants/components/wizard/retrieval-card"
 import { BrowserCard } from "@/features/assistants/components/wizard/browser-card"
 import { WebSearchCard } from "@/features/assistants/components/wizard/web-search-card"
+import { PresentationCard } from "@/features/assistants/components/wizard/presentation-card"
 import { OutcomeCard } from "@/features/assistants/components/wizard/outcome-card"
 import { VoiceChannelCard } from "@/features/assistants/components/wizard/voice-channel-card"
 import { CodeExecCard } from "@/features/assistants/components/wizard/code-exec-card"
@@ -27,6 +28,7 @@ export function StepCapabilities({
   browserAvailable = false,
   browserNoDomains = false,
   webSearchAvailable = false,
+  presentationsAvailable = false,
 }: {
   form: Form
   self?: string
@@ -34,6 +36,7 @@ export function StepCapabilities({
   browserAvailable?: boolean
   browserNoDomains?: boolean
   webSearchAvailable?: boolean
+  presentationsAvailable?: boolean
 }) {
   const skills = useSkills()
   const { errors } = form.formState
@@ -182,6 +185,7 @@ export function StepCapabilities({
       <CodeExecCard form={form} available={codeExecAvailable} />
       <BrowserCard form={form} available={browserAvailable} noDomains={browserNoDomains} />
       <WebSearchCard form={form} installed={webSearchAvailable} />
+      <PresentationCard form={form} installed={presentationsAvailable} />
       <VoiceChannelCard form={form} />
       {voiceOn ? (
         <OutcomeCard form={form} />

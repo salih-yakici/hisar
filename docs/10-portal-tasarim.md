@@ -396,7 +396,7 @@ markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. ad�
 
 Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
 (`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
-(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, çıktı biçimi ve talimat; altında katlı **Çalışma biçimi** (akış, plan, plan onayı, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
+(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, çıktı biçimi ve talimat; altında katlı **Plan** (PY: plan modu Kapalı / Gerektiğinde / Her zaman, yeni asistanda Gerektiğinde; "Planı önce bana sor" Kapalı modda pasif ve tanıma gitmez; iş akışı satırları "zorunlu" işaretiyle, yukarı / aşağı sıralanır, satır ≤ 200 karakter, satır sayısı kurumun `plan_steps_per_run` kısıtı; Kapalı modda satırlar formda kalır ama kaydedilmez), **Çalışma biçimi** (akış, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
 ⑤ Değerlendir ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. Form adımlarında sağda canlı özet.
 ⑤ **Değerlendir** adımı (SAS): üstte kurumun yayın kurallarının durumu (son skor, "Değerlendirme zorunlu", "Asgari
@@ -504,6 +504,9 @@ bilinen alanlar okunur adla, iç içe ek alanlar ayrı satırda, teknik alanlar 
 Cevapta başlık, tablo ve kod bloğu çizilir (Sohbet'te de). **Özet kartları:** cevapta ya da kod çıktısında `hisar-summary` bloğu
 (skill `result-summary`) varsa renkli kart; aynı adlı tablo hücresi rozet olur. Betik çıktısından gelen kartta "betik saydı" yazar. **Sonraki adımlar:** `hisar-next` bloğu yazı kutusunun
 üstünde düğme olur, tıklanınca mesaj gider; onay beklerken ve koşu sürerken çıkmaz.
+**Grafik:** `hisar-chart` bloğu (`ChartSpec` sürüm 1, skill `chart`) cevapta Recharts grafiği olur: başlık ve birim,
+iki ve daha çok seride lejant, üzerine gelince değer, ekran okuyucu için veri tablosu; renkler tema paletinden. Bozuk ya da
+tavanı aşan blok kartsız düşer, akışta yarım blok görünmez. Tavanlar sözleşmeyle aynı (ortak örnek kümesi, SM).
 - **Asistan:** asistan seç; yönetici model, yaratıcılık ve "Aramayı daralt" (bağlı koleksiyonlardan)
   ayarlarını kaydetmeden dener ("Kaydedilmemiş ayar" rozeti, "Kayıtlı ayarlara dön", "Asistanı düzenle").
   Üye kayıtlı ayarları salt okunur görür. Örnek sorular şablondan. Asistan yoksa boş durum → katalog ve Sohbet.
@@ -518,7 +521,7 @@ Cevapta başlık, tablo ve kod bloğu çizilir (Sohbet'te de). **Özet kartları
 `/settings` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
 Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları, Genel asistan), **Görevler** (Tam
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
-owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
+owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
 **Gruplar** (YT2; aşağıda), **Entegrasyon**
 (MCP, API anahtarları ve webhook'lar bağlantı kartı). Geniş ekranda solda bölüm listesi (yapışkan), dar ekranda üstte
 seçici; bölüm URL'de (`?section=`). Üstte **arama** (Ctrl/⌘+K ile odak, `aria-keyshortcuts`; `?q=`): ayar dizini `app/settings-index.ts` (ad,
@@ -658,6 +661,17 @@ yayındaki sürümü (yoksa taslağı) katalog YAML'ı olarak indirir; bildirim 
 ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadığı). Platform kapalıyken (`features.browser`)
 devre dışı ve açıklamalı; açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Koruma › İnternet erişimi bağlantısı. Özet
 panelinde "Web tarayıcısı" rozeti. Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
+
+**Sunum hazırla (SM, ADR-108):** ③ Yetenekler'de İnternette ara kartının altında "Sunum hazırla" kartı: seçilince
+`tools`'a `create_presentation` girer (araç sayısına dahil, Araçlar kutucuklarında yok). Kurulumda sunum motoru kapalıysa
+(`/auth/me` › `features.presentations`) kart pasif ve not görünür; seçili kalmışsa kapatılabilir. Açıkken Ayarlar › Sunum
+şablonları bağlantısı. Sohbette adım "Sunum hazırladı: “<başlık>”".
+
+**Sunum şablonları (SM):** Ayarlar › Kurum'da; dört durum (iskelet; boşta Hisar şablonunun kullanıldığını söyleyen
+cümle + "İlk şablonunu yükle"; hata + Tekrar dene; tablo). Sürükle-bırak alanı (.pptx / .potx, boyut ve sayı sınırı
+kurumdan, `useTenantLimits`); tür ve boyut ön denetimi istemcide, red nedeni (makro, dış bağlantı, slayt, yerleşim)
+hata kutusunda Türkçe (`lib/errors-docgen.ts`). Tablo: şablon, yerleşimler ("12 / 12" ya da eksik yerleşimlerin Türkçe adı), yükleyen, tarih, logo, boyut (dar ekranda gizli), durum (Varsayılan rozeti);
+satır işlemleri Varsayılan yap / kaldır, Yeniden adlandır, Logo yükle / değiştir / kaldır (PNG / JPEG), Sil (onaylı).
 
 **Arama kipi (RM):** ③ Yetenekler › Araçlar'da **Dokümanlarda ara** seçiliyken altında "Arama kipi" kartı (radyo grubu,
 `components/ui/radio-group.tsx`; ok tuşlarıyla seçilir): **Gerektiğinde ara** (`routed`) — "Kısa bir ön kontrol,
@@ -1093,7 +1107,7 @@ Bir sayının kısıt kaynaklı olup olmadığı anlamsaldır; testle değil inc
 - **OT O4:** Görevler sayfasında kurum satırı — son 7 günde kendisi yaptığı işlem, **Tam otonomiye izin ver**
   (yalnızca owner), **Tam otonomiyi durdur (n görev)** (yönetici). Görev ayrıntısında hedef kademe (3 ya da 4) şartları,
   kademe 4'te "Kademe 4'te kalma şartları"; **Görev belleği** listesi (sil). Onay kartında **Düzenle** (alanlar
-  türüne göre) ve **Not düş**. Asistan sihirbazı › Davranış › Çalışma biçimi'nde **Uzun işte plan yap** (her kanalda; sohbette plan kartı: maddeler, durum, "n/m tamam"), Görev belleği ayrı anahtar değil (ADR-086): Davranış › Çalışma biçimi › **Asistan belleği** açıksa görevden çalışınca o görevin önceki koşularındaki notlar (her görev koşusu temiz başlar, AM2).
+  türüne göre) ve **Not düş**. Asistan sihirbazı › Davranış › **Plan** (plan modu; her kanalda, ses hariç; sohbette plan kartı: maddeler, durum, "n/m tamam", "Zorunlu" rozeti, biten adımın sonucu (kısmen / yapılamadı / senden bilgi gerekiyor; yapılamayan adım üstü çizilmez), özel becerinin kısa adı ve varsayımlar; plan onayı kartında aynı kart ve "zorunlu adım çıkarılamaz" notu; netleştirme turu adımlarda "Netleştirme için n soru sordu" ve soruların önerilen varsayılanlarıyla; Durdur koşuyu keser), Görev belleği ayrı anahtar değil (ADR-086): Davranış › Çalışma biçimi › **Asistan belleği** açıksa görevden çalışınca o görevin önceki koşularındaki notlar (her görev koşusu temiz başlar, AM2).
 - **Koşu dökümü (GK):** geçmiş satırında "Adımları göster" (yalnızca görevin sahibi; süren koşuda açık gelir): plan kartı,
   adımlar (alt görevler iç içe), onay kartı, cevap. Koşu sürerken 3 sn'de bir yenilenir, üstte "Çalışıyor: <son adım>".
   Onay bölümünde "Koşuyu aç" (`/tasks/<id>?run=<koşu>`), kenar çubuğunda bekleyen onay sayısı. Görev formunda alan

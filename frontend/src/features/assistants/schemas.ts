@@ -4,6 +4,7 @@ import {
   definitionIOApi_writeValues,
   definitionIOOutput_formatValues,
   fieldTypeValues,
+  planModeValues,
   retrievalModeValues,
 } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
@@ -11,6 +12,8 @@ import { limitError, rangeError } from "@/lib/form-errors"
 import type { AvailableModel } from "@/lib/models/api"
 import { samplingField, samplingIssues, samplingParamsFor } from "@/lib/models/sampling"
 import { TENANT_LIMITS_DEFAULT, type TenantLimits } from "@/lib/tenant-limits/defaults"
+import { WORKFLOW_TEXT_MAX } from "./plan-mode"
+import type { PlanMode } from "./types"
 
 /**
  * Asistan formları (backend AssistantCreateIn / AssistantUpdateIn ile hizalı). Kurum kısıtları (talimat, araç, skill,
@@ -259,7 +262,8 @@ const wizardFieldsFor = (limits: TenantLimits) =>
     mcp_write: z.boolean(), // onaylı yazma (ADR-040)
     code_exec: z.boolean(), // kod çalıştırma, sandbox (ADR-042)
     code_network: z.boolean(), // sandbox'tan kurumun izin listesine HTTPS (ADR-053)
-    planning: z.boolean(), // otonom görevde uzun işte plan (OT O4)
+    plan_mode: z.enum(planModeValues), // plan modu (PY K12): Kapalı / Gerektiğinde / Her zaman
+    workflow: z.array(z.object({ text: z.string(), required: z.boolean() })), // iş akışı (PY K2); `workflowIssues`
     user_memory: z.boolean(), // kullanıcı belleği (AM5)
     assistant_memory: z.boolean(), // asistan belleği, onay kartıyla (AM5)
     subtasks: z.boolean(), // işi skill kapsamlı alt görevlere böl (AM3)
@@ -319,6 +323,23 @@ const wizardFieldsFor = (limits: TenantLimits) =>
     guard_enabled: z.boolean(), // false = "Koruma kapalı" (KYR): profil kuralları yok, taban kalır; profil boş
   })
 const OFF = k("Koruma kapalı asistanda profil seçilemez.")
+type PlanIssue = { path: (string | number)[]; message: string }
+/** İş akışı (PY K2; sunucunun `clean_plan` kuralları): yalnızca plan modu açıkken denetlenir (kapalıyken tanıma gitmez,
+ * satırlar formda saklanır); satır boş olamaz, en çok `WORKFLOW_TEXT_MAX` karakter, satır sayısı kurumun
+ * `plan_steps_per_run` kısıtı. */
+type PlanFields = { plan_mode: PlanMode; workflow: readonly { text: string; required: boolean }[] }
+export function workflowIssues(v: PlanFields, max: number): PlanIssue[] {
+  if (v.plan_mode === "off") return []
+  const rows = v.workflow.flatMap((row, i): PlanIssue[] => {
+    const text = row.text.trim()
+    if (!text) return [{ path: ["workflow", i, "text"], message: k("Satırı yaz ya da sil.") }]
+    if (text.length <= WORKFLOW_TEXT_MAX) return []
+    const message = limitError(k("En fazla {{max}} karakter."), WORKFLOW_TEXT_MAX).error()
+    return [{ path: ["workflow", i, "text"], message }]
+  })
+  if (v.workflow.length <= max) return rows
+  return [...rows, { path: ["workflow"], message: limitError(k("En fazla {{max}} satır."), max).error() }]
+}
 /** Gelişmiş alanların aralığı seçili modelden (`models`; liste yüklenmediyse yalnızca sayı denetimi, MAY); "Koruma
  * kapalı"da profil boş (KYR, sunucuyla aynı kural). */
 export const wizardSchemaFor = (limits: TenantLimits, models?: readonly AvailableModel[]) =>
@@ -327,6 +348,8 @@ export const wizardSchemaFor = (limits: TenantLimits, models?: readonly Availabl
       for (const { name, message } of samplingIssues(v.sampling, samplingParamsFor(models, v.model) ?? []))
         ctx.addIssue({ code: "custom", path: ["sampling", name], message })
       if (!v.guard_enabled && v.guard_profile) ctx.addIssue({ code: "custom", path: ["guard_profile"], message: OFF })
+      for (const { path, message } of workflowIssues(v, limits.plan_steps_per_run))
+        ctx.addIssue({ code: "custom", path, message })
     },
     // Başka adımdaki hata (ör. boş ad) Gelişmiş denetimini atlatmasın: yalnızca model ve sampling geçerliyse koşar
     { when: (p) => !p.issues.some((i) => i.path?.[0] === "model" || i.path?.[0] === "sampling") }
@@ -334,60 +357,6 @@ export const wizardSchemaFor = (limits: TenantLimits, models?: readonly Availabl
 /** Varsayılan kısıtlarla şema: alan adları, adımlar ve tip (sınır her çizimde kurumdan, `wizardSchemaFor`). */
 export const wizardSchema = wizardSchemaFor(TENANT_LIMITS_DEFAULT)
 export type WizardValues = z.infer<typeof wizardSchema>
-
-export const WIZARD_STEPS = [
-  { id: "basics", label: k("Temel"), fields: ["template_slug", "name", "description"] },
-  { id: "knowledge", label: k("Bilgi tabanı"), fields: ["collection_ids"] },
-  {
-    id: "capabilities",
-    label: k("Yetenekler"),
-    fields: [
-      "tools",
-      "skills",
-      "mcp",
-      "mcp_write",
-      "code_exec",
-      "code_network",
-      "browser",
-      "browser_read_only",
-      "retrieval_mode",
-      "voice",
-      "outcome",
-      "api_write",
-      "api_auto_tools",
-      "delegates",
-    ],
-  },
-  {
-    id: "behavior",
-    label: k("Davranış"),
-    fields: [
-      "model",
-      "temperature",
-      "max_tool_calls",
-      "context_keep_pct",
-      "output_format",
-      "system_prompt",
-      "stream",
-      "sampling",
-      // Çalışma biçimi katı (SAS): çizildikleri adım; doğrulama ve gönderim hatası buraya döner
-      "planning",
-      "subtasks",
-      "user_memory",
-      "assistant_memory",
-      "plan_approval",
-      "task_memory",
-      // Koruma profili ve anlamsal denetim (KS): Davranış adımının sonunda
-      "guard_profile",
-      "semantic_guard",
-      "guard_enabled",
-    ],
-  },
-  { id: "evaluate", label: k("Değerlendir"), fields: [] },
-  { id: "try", label: k("Dene ve yayınla"), fields: [] },
-] as const satisfies readonly { id: string; label: string; fields: readonly (keyof WizardValues)[] }[]
-
-export type WizardStepId = (typeof WIZARD_STEPS)[number]["id"]
 
 /** Kontrol listesi metni → maddeler: satır başına bir madde, boş satır atlanır. */
 export function checklistItems(text: string): string[] {

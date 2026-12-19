@@ -50,6 +50,12 @@ guard_profiles_per_tenant = 20       # KS: kurumun koruma profilleri; önerilen 
 guard_topics_per_profile = 10        # KS: koruma profili (ve kurum tabanı) başına yasak konu; önerilen varsayılan
 guard_check_max_chars = 20000        # KS: Dene ve dış koruma API'sinde denetlenen metnin en çok karakteri; önerilen varsayılan
 guard_checks_per_minute = 600        # KS: dış koruma API'sinde kurumun dakikalık denetimi; önerilen varsayılan
+presentation_template_max_bytes = 20971520           # SM: yüklenen sunum şablonu (.pptx / .potx, 20 MB); önerilen varsayılan
+presentation_template_unpacked_max_bytes = 104857600 # SM: şablon paketinin açılmış boyutu (100 MB, sıkıştırma bombası); önerilen varsayılan
+presentation_templates_per_tenant = 10               # SM: kurumun sunum şablonları; önerilen varsayılan
+presentation_logo_max_bytes = 2097152                # SM: şablon logosu (PNG / JPEG, 2 MB); önerilen varsayılan
+presentation_slides_max = 40                         # SM: bir sunumda en çok slayt; önerilen varsayılan
+presentation_render_timeout_s = 60                   # SM: tek sunum çiziminin üst süresi (sn); önerilen varsayılan
 mcp_connections_per_tenant = 100     # MCP bağlantıları (ADR-021; ADR-048 ile 10 → 100)
 skills_per_tenant = 30               # kurumun kendi skill'leri (ADR-045)
 skill_body_max_chars = 20000         # görev skill'i gövdesi; biçim skill'i en çok 1500
@@ -98,6 +104,10 @@ memory_retention_days = 365          # AM5: bellek notunun saklama süresi (gün
 subtasks_per_run = 0                 # AM3: koşu başına alt görev; 0 = sınırsız (kurum Ayarlar'dan koyar)
 run_token_budget = 0                 # AM3: koşu başına toplam jeton; aşılınca yeni alt görev yok; 0 = sınırsız
 subtask_output_chars = 6000          # AM3: alt görev sonucunun orkestratöre giden kısmı
+plan_steps_per_run = 8               # PY: koşuda yürütülen en çok plan adımı, yeniden plan dahil (1–20); önerilen varsayılan, ölçümle netleşir
+plan_timeout_s = 600                 # PY: planın en uzun süresi (sn, 1–900; oturum ömrünü aşamaz); önerilen varsayılan
+plan_token_budget = 200000           # PY: planın toplam jetonu (planlayıcı, adımlar, gözden geçirme); önerilen varsayılan, ölçümle netleşir
+plan_escalate_after_calls = 3        # PY: plansız başlayan işte bu kadar araç çağrısından sonra plana geçilir; 0 = kapalı
 api_operations_per_connection = 200  # REST API bağlantısında araç olan işlem (ADR-051)
 api_response_max_bytes = 262144      # köprünün okuduğu yanıt (modele 8000 karakter gider)
 api_call_timeout_s = 20              # tek REST çağrısı

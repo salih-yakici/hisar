@@ -24,24 +24,28 @@ export function ToggleCard({
   title,
   body,
   badges,
+  disabled,
 }: {
   checked: boolean
   onChange: (on: boolean) => void
   title: string
   body: string
   badges?: ReactNode
+  /** Pasif anahtar (ör. plan kapalıyken plan onayı): seçilemez, soluk görünür */
+  disabled?: boolean
 }) {
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-[border-color,background-color] duration-150 has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
-        checked ? "border-primary/50 bg-primary/5" : "hover:border-border-strong"
+        "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-[border-color,background-color] duration-150 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+        checked ? "border-primary/50 bg-primary/5" : !disabled && "hover:border-border-strong"
       )}
     >
       <input
         type="checkbox"
         className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
       />
       <span className="flex flex-col gap-0.5">

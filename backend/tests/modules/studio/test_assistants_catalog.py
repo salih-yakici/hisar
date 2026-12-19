@@ -2,10 +2,11 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
 from hisar_core.errors import AppError
 from modules.studio.adapters.catalog_files import load_catalog
-from modules.studio.contract import MAX_SKILLS, Definition
+from modules.studio.contract import MAX_SKILLS, Definition, PlanMode
 
 CATALOG = Path(__file__).resolve().parents[4] / "catalog"
 
@@ -108,5 +109,19 @@ def test_satisfaction_survey_outcome_matches_eval_set():
     outcome = template.definition.outcome
     assert outcome.validated() == outcome
     assert not template.verified                       # eşik (K7) sunucuda ölçülmeden doğrulanmış sayılmaz
+    raw = yaml.safe_load((CATALOG / "satisfaction-survey.yaml").read_text(encoding="utf-8"))
+    assert raw["plan_mode"] == "off" and template.definition.plan_mode is PlanMode.OFF     # PY K6: açıkça kapalı
     cases = json.loads((CATALOG.parent / "evals" / "voice_outcome" / "cases.json").read_text(encoding="utf-8"))
     assert outcome == type(outcome).from_dict(cases["schema"]).validated()
+
+
+def test_vulnerability_workflow_rows_name_one_skill_each():
+    """PY teslim (ai-quality K1): plan doğrulayıcı satırı planda bir kez kabul eder; satır başına tek beceri, sıra
+    talimattaki gibi (jira en son), iki zorunlu satır başta; satır sayısı plan adımı varsayılanının (8) altında."""
+    template = load_catalog(CATALOG, 6)["vulnerability-impact-analysis"]
+    rows, skills = template.definition.workflow, template.definition.skills
+    named = [[s for s in skills if f'"{s}"' in row.text] for row in rows]
+    assert named == [["bulletin-reading"], ["vulnerability-impact-analysis"], ["change-request"], ["pdf-report"],
+                     ["jira-issue-management"]]
+    assert [row.required for row in rows] == [True, True, False, False, False]
+    assert template.version == 3 and len(rows) < 8

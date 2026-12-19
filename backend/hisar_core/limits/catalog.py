@@ -51,6 +51,13 @@ class Limit(StrEnum):
     GUARD_TOPICS_PER_PROFILE = "guard_topics_per_profile"         # KS: profil (ve taban) başına yasak konu
     GUARD_CHECK_MAX_CHARS = "guard_check_max_chars"               # KS: denetlenen metnin üst sınırı (Dene, dış API)
     GUARD_CHECKS_PER_MINUTE = "guard_checks_per_minute"           # KS: dış koruma API'sinde kurumun dakikalık denetimi
+    # SM (ADR-108): kurum sunum şablonu ve çizim (docgen)
+    PRESENTATION_TEMPLATE_MAX_BYTES = "presentation_template_max_bytes"                    # yüklenen şablon dosyası
+    PRESENTATION_TEMPLATE_UNPACKED_MAX_BYTES = "presentation_template_unpacked_max_bytes"  # açılmış paket (bomba)
+    PRESENTATION_TEMPLATES_PER_TENANT = "presentation_templates_per_tenant"                # kurumun şablonları
+    PRESENTATION_LOGO_MAX_BYTES = "presentation_logo_max_bytes"                            # şablon logosu
+    PRESENTATION_SLIDES_MAX = "presentation_slides_max"                                    # sunum başına slayt
+    PRESENTATION_RENDER_TIMEOUT_S = "presentation_render_timeout_s"                        # tek çizimin üst süresi
     MCP_CONNECTIONS_PER_TENANT = "mcp_connections_per_tenant"
     SKILLS_PER_TENANT = "skills_per_tenant"               # ADR-045: kurumun kendi skill'leri
     SKILL_BODY_MAX_CHARS = "skill_body_max_chars"         # görev skill'i gövdesi (biçim: 1500 sabit üst)
@@ -109,6 +116,11 @@ class Limit(StrEnum):
     MEMORY_RETENTION_DAYS = "memory_retention_days"       # 0 = süresiz
     RUN_TOKEN_BUDGET = "run_token_budget"                 # koşu başına toplam jeton; aşılınca yeni alt görev yok
     SUBTASK_OUTPUT_CHARS = "subtask_output_chars"         # alt görev sonucunun orkestratöre giden kısmı
+    # PY (planla-yürüt): plan bütçesi; plan için 0 kabul edilmez (BOUNDS alt sınırı 1)
+    PLAN_STEPS_PER_RUN = "plan_steps_per_run"             # koşuda yürütülen en çok plan adımı (yeniden plan dahil)
+    PLAN_TIMEOUT_S = "plan_timeout_s"                     # planın en uzun süresi (sn); oturum ömrünü aşamaz
+    PLAN_TOKEN_BUDGET = "plan_token_budget"               # planın toplam jetonu (planlayıcı + adımlar + gözden geçirme)
+    PLAN_ESCALATE_AFTER_CALLS = "plan_escalate_after_calls"   # plansız işte bu kadar araçtan sonra plan; 0 = kapalı
     API_OPERATIONS_PER_CONNECTION = "api_operations_per_connection"   # ADR-051: REST bağlantısında işlem
     API_RESPONSE_MAX_BYTES = "api_response_max_bytes"     # ADR-051: köprünün okuduğu yanıt
     API_CALL_TIMEOUT_S = "api_call_timeout_s"             # ADR-051: tek REST çağrısı
@@ -295,6 +307,9 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.CONTEXT_SUMMARY_KEEP_PCT: (10, 60),
     # WA (ADR-107): web araması kurum sahibinin kararı (varsayılan kapalı); aylık sınır operatörün, 0 = sınırsız
     Limit.WEB_SEARCH_ALLOWED: (0, 1), Limit.WEB_SEARCHES_PER_MONTH: (0, 100_000),
+    # PY: plan bütçesi zorunlu (0 = sınırsız yok); süre üst sınırı sandbox oturum ömrü (900 sn). Yükseltmede 0 = kapalı
+    Limit.PLAN_STEPS_PER_RUN: (1, 20), Limit.PLAN_TIMEOUT_S: (1, 900), Limit.PLAN_TOKEN_BUDGET: (1, 5_000_000),
+    Limit.PLAN_ESCALATE_AFTER_CALLS: (0, 64),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

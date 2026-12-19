@@ -160,7 +160,8 @@ def get_features() -> dict[str, bool]:
     # Anlamsal koruyucu (AK) geçitte `guard` rolü olan kurulumda (sunucu) çalışır; Koruma ekranı bilgi kutusu
     semantic_guard = catalog(s.models_file, s.model_backend).has("guard")
     return {"chat_streaming": s.chat_streaming, "code_exec": s.sandbox_enabled, "semantic_guard": semantic_guard,
-            "browser": s.sandbox_enabled and s.browser_enabled, "web_search": s.web_search_enabled}
+            "browser": s.sandbox_enabled and s.browser_enabled, "web_search": s.web_search_enabled,
+            "presentations": s.presentations_enabled and bool(s.docgen_service_token)}
 
 
 def get_embed_session_store(request: Request) -> EmbedSessionStore:

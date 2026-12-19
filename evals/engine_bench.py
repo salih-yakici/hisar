@@ -3,6 +3,11 @@ skill kapsamı) açık ya da kapalı. Uzun sohbet de burada: portal konuşmasın
 
 Bütün sahte araçlar bir bağlı sistemin araçları olarak verilir (`bench__<araç>`); yazanlar onay kartına düşer, kart
 oluştuysa senaryo orada biter ve çağrı sayılır. Dışarı istek yok, veritabanı yok.
+
+Plan modu (OS adım 1, PY adım 7): `run_scenario` ve `run_chat` `plan` alır; değer kümesi sözleşmedeki `PlanMode`
+(off | when_needed | always), tanıma `plan_mode` olarak geçer. Varsayılan `when_needed`: OS öncesi `planning=True`
+tanımının PY K3 eşlemesi. Plan modunun ölçümün nesnesi olmadığı bench'ler (`compaction`) `off`'u açıkça verir.
+Dönüşte içeriksiz adımlar (`steps`: araç adı, başarılı mı) var.
 """
 from __future__ import annotations
 
@@ -18,7 +23,7 @@ from apps.agent_service.dependencies import CallerKey, PendingAction, StoredAssi
 from hisar_core.errors import AppError
 from modules.connections.contract import CatalogTool, McpServer
 from modules.knowledge.contract import SearchHit
-from modules.studio.contract import Definition, RetrievalMode, Skill
+from modules.studio.contract import Definition, PlanMode, RetrievalMode, Skill
 
 WRITE_TOOLS = frozenset({"jira_create_issue", "jira_add_comment", "jira_update_issue", "send_email"})
 CONNECTION = "bench"
@@ -34,6 +39,30 @@ SKILLS = {
                     "Yazmadan önce var olan kaydı ara; yoksa öner.", kind="task",
                     tool_scope=("connections_write",)),
 }
+
+
+# Varsayılan: OS öncesi tanımlar `planning=True` idi; PY K3 bunu `when_needed` okur (aynı tanımın bugünkü karşılığı)
+DEFAULT_PLAN = PlanMode.WHEN_NEEDED
+
+
+def task_definition(instructions: str, *, orchestrator: bool, plan: PlanMode = DEFAULT_PLAN,
+                    web: bool = False) -> Definition:
+    """Senaryo koşusunun tanımı (tek yer): onaylı yazma, skill'ler, alt görev `orchestrator` ile. `run_chat` aynı
+    tanımla koşabilir (`definition=`): tek ve iki turlu öğeler aynı tanımla ölçülür (OS teslim notu 5)."""
+    return Definition("strong", instructions, ("web_search",) if web else (), 0.2, max_tool_calls=12,
+                      mcp=(CONNECTION,), mcp_write=True, stream=False, plan_mode=plan,
+                      subtasks=orchestrator, skills=tuple(SKILLS))
+
+
+def chat_definition(instructions: str, plan: PlanMode = DEFAULT_PLAN) -> Definition:
+    """Portal konuşmasının (AM2) bugünkü tanımı: yazma, skill ve alt görev yok."""
+    return Definition("strong", instructions, (), 0.2, max_tool_calls=12, mcp=(CONNECTION,), stream=False,
+                      plan_mode=plan)
+
+
+def step_signals(meta: dict) -> list[dict]:
+    """İçeriksiz adımlar: araç adı ve başarılı mı; argüman ve çıktı dönmez."""
+    return [{"tool": str(s.get("tool", "")), "ok": bool(s.get("ok"))} for s in meta.get("steps") or ()]
 
 
 class Limits:
@@ -175,12 +204,12 @@ def _caller(key: str) -> CallerKey:
 
 
 async def run_scenario(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
-                       instructions: str, content: str, respond, *, orchestrator: bool, web=None) -> dict:
-    """Bir senaryo koşusu: (araç çağrıları, cevap, alt görev sayısı, jeton, süre, hata). `web`: sahte web sonucu
-    (`web_bench`; verilirse asistanda `web_search` açık ve kurum bayrağı 1); `web_attempts` modelin web araması."""
-    definition = Definition("strong", instructions, ("web_search",) if web is not None else (), 0.2,
-                            max_tool_calls=12, mcp=(CONNECTION,), mcp_write=True, stream=False, planning=True,
-                            subtasks=orchestrator, skills=tuple(SKILLS))
+                       instructions: str, content: str, respond, *, orchestrator: bool, web=None,
+                       plan: PlanMode = DEFAULT_PLAN) -> dict:
+    """Bir senaryo koşusu: (araç çağrıları, cevap, alt görev sayısı, içeriksiz adımlar, jeton, süre, hata). `web`:
+    sahte web sonucu (`web_bench`; verilirse asistanda `web_search` açık ve kurum bayrağı 1); `web_attempts` modelin
+    web araması. `plan`: plan modu (varsayılan bugünkü davranış)."""
+    definition = task_definition(instructions, orchestrator=orchestrator, plan=plan, web=web is not None)
     client = Client(respond)
     web_ports, fake = _web_ports() if web is not None else (None, None)
     if fake is not None:
@@ -198,31 +227,43 @@ async def run_scenario(http, key: str, model: str, context: int, limits_path: Pa
     return {"calls": client.calls, "answer": answer, "error": error, "tokens": usage.get("total_tokens", 0),
             "trace": trace, "web_attempts": fake.attempts if fake is not None else 0,
             "subtasks": sum(1 for s in meta.get("steps") or () if str(s.get("tool", "")).startswith("sub_task:")),
-            "seconds": round(time.perf_counter() - started, 2)}
+            "steps": step_signals(meta), "seconds": round(time.perf_counter() - started, 2)}
 
 
 async def run_chat(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
-                   instructions: str, turns: list[str], respond, on_turn=None) -> dict:
+                   instructions: str, turns: list[str], respond, on_turn=None, *, plan: PlanMode | None = None,
+                   definition: Definition | None = None) -> dict:
     """Portal konuşması (özet kipi, AM2): konuşma servisi gibi saklı özet gövdede gider, özetin kapsadığı iletiler bir
     sonraki turda gönderilmez. Sonuç: (son cevap, turların cevapları sırayla, özet sayısı, kapsanan ileti, pencereden
-    düşen ileti, saklanan özetlerin en büyüğünün uzunluğu (karakter; yalnızca sayı, metin dönmez), hata)."""
-    definition = Definition("strong", instructions, (), 0.2, max_tool_calls=12, mcp=(CONNECTION,), stream=False,
-                            planning=True)
-    runner = _runner(http, model, context, limits_path, schemas, Client(respond), definition)
+    düşen ileti, saklanan özetlerin en büyüğünün uzunluğu (karakter; yalnızca sayı, metin dönmez), hata). Ayrıca
+    araç çağrıları (`calls`, sırayla) ve tur başına içeriksiz ölçüm (`turns`: adımlar, süre, jeton, çağrı sayısı,
+    hata). Tanım: `definition` verilirse o (ör. `task_definition`: iki turlu öğe tek turluyla aynı tanımla), yoksa
+    sohbet tanımı `plan` ile (varsayılan bugünkü davranış); ikisi birlikte verilmez."""
+    if definition is not None and plan is not None:
+        raise ValueError("plan tanımın içinde: definition ile plan birlikte verilmez")
+    definition = definition or chat_definition(instructions, plan or DEFAULT_PLAN)
+    client = Client(respond)
+    runner = _runner(http, model, context, limits_path, schemas, client, definition)
     caller = _caller(key)
     history, summary, summaries, covered, dropped, answer, error = [], "", 0, 0, 0, "", None
     summary_chars = 0
     answers: list[str] = []
+    measured: list[dict] = []
     for i, turn in enumerate(turns, 1):
         sent = [*history, {"role": "user", "content": turn}]
+        started, before, meta, usage, turn_error = time.perf_counter(), len(client.calls), {}, {}, None
         try:
             out = await runner.handle(caller, {"model": "assistant:bench", "stream": False, "messages": sent,
                                                "metadata": {"hisar_summary": {"text": summary}}})
             answer = out.body["choices"][0]["message"].get("content") or ""
-            state = (out.body.get("metadata") or {}).get("context") or {}
+            meta, usage = out.body.get("metadata") or {}, out.body.get("usage") or {}
+            state = meta.get("context") or {}
         except AppError as exc:
-            answer, error, state = "", exc.code, {}
+            answer, error, state, turn_error = "", exc.code, {}, exc.code
         answers.append(answer)
+        measured.append({"steps": step_signals(meta), "seconds": round(time.perf_counter() - started, 2),
+                         "tokens": usage.get("total_tokens", 0), "calls": len(client.calls) - before,
+                         "error": turn_error})
         dropped += state.get("history_dropped", 0)
         history = [*sent, {"role": "assistant", "content": answer}]
         fresh = state.get("summary") or {}
@@ -233,7 +274,7 @@ async def run_chat(http, key: str, model: str, context: int, limits_path: Path, 
         if on_turn:
             on_turn(i, len(turns), summaries)
     return {"answer": answer, "answers": answers, "summaries": summaries, "covered": covered, "dropped": dropped,
-            "summary_chars": summary_chars, "error": error}
+            "summary_chars": summary_chars, "error": error, "calls": client.calls, "turns": measured}
 
 
 async def run_skill_turn(http, key: str, model: str, context: int, limits_path: Path, instructions: str, content: str,

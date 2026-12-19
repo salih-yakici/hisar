@@ -7,6 +7,7 @@ import { categoryValues } from "@/lib/api-types.gen"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
+import { DOCGEN_ERRORS } from "@/lib/errors-docgen"
 import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
@@ -22,7 +23,7 @@ const OTHER_CODES = [
   "unexpected_error",
   "mcp_url_not_public",
   "mcp_url_unresolvable",
-  ...Object.keys({ ...VOICE_ERRORS, ...ACCESS_ERRORS, ...SANDBOX_ERRORS }),
+  ...Object.keys({ ...VOICE_ERRORS, ...ACCESS_ERRORS, ...SANDBOX_ERRORS, ...DOCGEN_ERRORS }),
 ]
 /** `errors.ts`'deki tek tabloya katılan alan dosyaları. */
 const DOMAIN_TABLES = {
@@ -32,6 +33,7 @@ const DOMAIN_TABLES = {
   CONNECTION_ERRORS,
   AGENT_API_ERRORS,
   SSO_ERRORS,
+  DOCGEN_ERRORS,
 }
 const UNEXPECTED = messageForCode("unexpected_error")
 
@@ -92,6 +94,42 @@ describe("şablon kataloğu nedeni (SK)", () => {
   it("kuralın nedeni iletiye eklenir", () => {
     const e = new ApiError(422, "template_invalid", null, [{ field: "reason", issue: "Bilinmeyen araç: rm" }])
     expect(errorMessage(e)).toMatch(/katalog kurallarına uymuyor.*Neden: Bilinmeyen araç: rm/)
+  })
+})
+
+describe("sunum şablonu (SM)", () => {
+  const invalid = (reason?: string, serverMessage: string | null = null) =>
+    new ApiError(
+      422,
+      "presentation_template_invalid",
+      "r",
+      reason ? [{ field: "reason", issue: reason }] : [],
+      serverMessage
+    )
+  const BASE = messageForCode("presentation_template_invalid")
+
+  it("katalog şablonu kodlarından ayrı ileti", () => {
+    expect(BASE).not.toBe(messageForCode("template_invalid"))
+    expect(messageForCode("presentation_template_not_found")).not.toBe(messageForCode("template_not_found"))
+  })
+
+  it("neden kodu Türkçe nedene çevrilir, ham kod görünmez", () => {
+    expect(errorMessage(invalid("encrypted"))).toBe(`${BASE} Neden: Dosya parolalı; parolasız kaydet.`)
+    for (const code of ["corrupt", "encrypted", "not_presentation", "unsupported", "missing_layouts"]) {
+      expect(errorMessage(invalid(code)), code).not.toContain(code)
+    }
+  })
+
+  it("eksik yerleşim adları sunucu iletisinden; ileti yoksa genel neden", () => {
+    expect(errorMessage(invalid("missing_layouts", "Şablonda gerekli yerleşimler yok: kapak, bölüm"))).toBe(
+      `${BASE} Neden: Şablonda şu yerleşimler yok: kapak, bölüm.`
+    )
+    expect(errorMessage(invalid("missing_layouts"))).toBe(`${BASE} Neden: Şablonda gerekli yerleşimler yok.`)
+  })
+
+  it("bilinmeyen neden kodu ya da ayrıntısız: düz ileti", () => {
+    expect(errorMessage(invalid("yeni_neden"))).toBe(BASE)
+    expect(errorMessage(invalid())).toBe(BASE)
   })
 })
 

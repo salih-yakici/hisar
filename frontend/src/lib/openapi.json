@@ -5268,10 +5268,15 @@
             "title": "Plan Approval",
             "type": "boolean"
           },
-          "planning": {
-            "default": false,
-            "title": "Planning",
-            "type": "boolean"
+          "plan_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "retrieval_mode": {
             "$ref": "#/components/schemas/RetrievalMode",
@@ -5369,6 +5374,21 @@
                 "type": "null"
               }
             ]
+          },
+          "workflow": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WorkflowStepIO"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workflow"
           }
         },
         "required": [
@@ -7083,6 +7103,17 @@
             "title": "Code Exec",
             "type": "boolean"
           },
+          "presentations": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presentations"
+          },
           "semantic_guard": {
             "default": false,
             "title": "Semantic Guard",
@@ -8595,6 +8626,26 @@
         ],
         "title": "LastEvalOut",
         "type": "object"
+      },
+      "Layout": {
+        "description": "Çekirdek 12 yerleşim (K3) ve serbest ızgara. Katalog genişletmesi yalnızca katalog verisi ve testi.",
+        "enum": [
+          "cover",
+          "section",
+          "title_bullets",
+          "two_column",
+          "comparison",
+          "chart",
+          "chart_text",
+          "kpis",
+          "table",
+          "timeline",
+          "highlight",
+          "closing",
+          "grid"
+        ],
+        "title": "Layout",
+        "type": "string"
       },
       "LexiconIn": {
         "properties": {
@@ -10306,6 +10357,16 @@
         "title": "PhraseCheckOut",
         "type": "object"
       },
+      "PlanMode": {
+        "description": "Plan modu (PY K12): çok adımlı işte asistan önce planı çıkarır, adımları sırayla yürütür.",
+        "enum": [
+          "off",
+          "when_needed",
+          "always"
+        ],
+        "title": "PlanMode",
+        "type": "string"
+      },
       "PlatformSkillOut": {
         "properties": {
           "allowed_tools": {
@@ -10738,6 +10799,101 @@
           }
         },
         "title": "PortalChatIn",
+        "type": "object"
+      },
+      "PresentationTemplateOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yükleyenin e-postası; kişi kurumdan çıkmışsa ya da operatörse boş",
+            "title": "Created By"
+          },
+          "has_logo": {
+            "title": "Has Logo",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "layouts": {
+            "$ref": "#/components/schemas/TemplateLayoutsOut"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_default",
+          "has_logo",
+          "size",
+          "layouts",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PresentationTemplateOut",
+        "type": "object"
+      },
+      "PresentationTemplatePatch": {
+        "additionalProperties": false,
+        "description": "En az bir alan. `is_default: false` yalnızca bu şablon varsayılansa kurumu Hisar şablonuna döndürür.",
+        "properties": {
+          "is_default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Default"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "PresentationTemplatePatch",
         "type": "object"
       },
       "PreviewIn": {
@@ -14629,6 +14785,34 @@
         "title": "TasksStoppedOut",
         "type": "object"
       },
+      "TemplateLayoutsOut": {
+        "description": "Çekirdek yerleşimlerden kaçını şablon karşılıyor. Eksik rolü olan şablon yüklemede reddedildiği için\ndoğrulanmış şablonda `covered == total`, `missing` boş.",
+        "properties": {
+          "covered": {
+            "title": "Covered",
+            "type": "integer"
+          },
+          "missing": {
+            "description": "Şablonun karşılamadığı çekirdek yerleşimler (katalog sırasıyla)",
+            "items": {
+              "$ref": "#/components/schemas/Layout"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "covered",
+          "total",
+          "missing"
+        ],
+        "title": "TemplateLayoutsOut",
+        "type": "object"
+      },
       "TemplateOut": {
         "properties": {
           "category": {
@@ -17227,6 +17411,27 @@
           "negative"
         ],
         "title": "WeekOut",
+        "type": "object"
+      },
+      "WorkflowStepIO": {
+        "description": "İş akışı satırı (PY K2): planın içermesi gereken adım; `required` → plan bu adımı atlayamaz.",
+        "properties": {
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "WorkflowStepIO",
         "type": "object"
       }
     }
@@ -23722,6 +23927,339 @@
           }
         },
         "summary": "Models"
+      }
+    },
+    "/presentation-templates": {
+      "get": {
+        "operationId": "list_templates_presentation_templates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PresentationTemplateOut"
+                  },
+                  "title": "Response List Templates Presentation Templates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Templates"
+      },
+      "post": {
+        "description": ".pptx / .potx (makrosuz, slaytsız). `name` verilmezse dosya adından. `Idempotency-Key`: aynı anahtar ve dosya\nikinci şablon açmaz, ilkini döner.",
+        "operationId": "upload_template_presentation_templates_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_default",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Is Default",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresentationTemplateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Template"
+      }
+    },
+    "/presentation-templates/{template_id}": {
+      "delete": {
+        "operationId": "delete_template_presentation_templates__template_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Template"
+      },
+      "get": {
+        "operationId": "get_template_presentation_templates__template_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresentationTemplateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Template"
+      },
+      "patch": {
+        "operationId": "update_template_presentation_templates__template_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresentationTemplatePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresentationTemplateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Template"
+      }
+    },
+    "/presentation-templates/{template_id}/logo": {
+      "delete": {
+        "operationId": "remove_logo_presentation_templates__template_id__logo_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresentationTemplateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Logo"
+      },
+      "put": {
+        "description": "PNG / JPEG; sunucu meta verisiz PNG'ye yeniden kodlar.",
+        "operationId": "set_logo_presentation_templates__template_id__logo_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresentationTemplateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Logo"
       }
     },
     "/settings/access-history": {

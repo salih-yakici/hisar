@@ -35,7 +35,7 @@ from modules.harness.services.tool_results import (
     ToolResultStore,
     read_result,
 )
-from modules.studio.contract import Definition
+from modules.studio.contract import Definition, PlanMode
 from tests.modules.harness.test_agent_runner import CALLER as RUNNER_CALLER
 from tests.modules.harness.test_agent_runner import Limits, ScriptedModel, Store, answer, body, runner, tool_call
 
@@ -356,7 +356,8 @@ async def test_read_writes_its_own_step_and_the_trace_follows_it():
                           tool_call(READ_TOOL_RESULT, {"ref": "c1"}, cid="r1"),
                           tool_call(READ_TOOL_RESULT, {"ref": "yok"}, cid="r2"), tool_call(READ_TOOL_RESULT, {}, cid="r3"),
                           answer("2"))
-    result = await _engine_run(model, assistants.GENERAL_ASSISTANT)
+    # Plan kapalı: genel asistanın plana yükseltmesi (PY, üç araç çağrısında) okuma mekaniğinin dışında
+    result = await _engine_run(model, replace(assistants.GENERAL_ASSISTANT, plan_mode=PlanMode.OFF))
     reads = [s for s in result.steps if s.tool == READ_TOOL_RESULT]
     assert reads == [Step(READ_TOOL_RESULT, {"ref": "c1"}, True, None), Step(READ_TOOL_RESULT, {"ref": "yok"}, False,
                                                                            "failed"),

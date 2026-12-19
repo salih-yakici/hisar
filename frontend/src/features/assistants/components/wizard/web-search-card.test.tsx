@@ -99,7 +99,7 @@ describe("sihirbaz › İnternette ara kartı (WA)", () => {
     await user.click(screen.getByRole("button", { name: /Araçlar/ }))
     const tools = screen.getByRole("group", { name: "Araçlar" })
     expect(within(tools).queryByText("İnternette ara")).toBeNull()
-    expect(screen.getByText("1 / 5 seçili")).toBeInTheDocument()
+    expect(screen.getByText("1 / 6 seçili")).toBeInTheDocument()
   })
 
   it("kurulumda kapalı: anahtar etkisiz, not görünür, kurum ayarı okunmaz", () => {

@@ -24,7 +24,8 @@ async def run_limit_s(limits: TenantLimits, tenant_id: UUID) -> int:
     """Kurumun kısıtlarından en uzun koşu (sn): kira tazelemesinin ve thread'e bağlanan bekleyişin tavanı."""
     return max_run_s(await limits.get(tenant_id, Limit.AGENT_MAX_TURNS),
                      await limits.get(tenant_id, Limit.TOOL_CALL_TIMEOUT_S),
-                     await limits.get(tenant_id, Limit.DELEGATE_TIMEOUT_S))
+                     await limits.get(tenant_id, Limit.DELEGATE_TIMEOUT_S),
+                     await limits.get(tenant_id, Limit.PLAN_TIMEOUT_S))
 
 
 class GateLease:

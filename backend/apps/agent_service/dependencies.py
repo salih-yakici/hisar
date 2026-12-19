@@ -157,7 +157,8 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        members=PgMemberCheck(state.sessions),                # AM5: silinen üye belleğe yazamaz
                        browser=build_browser(s, getattr(state, "sandbox", None)),
                        wait_phrases=wait_phrases(state), zones=PgTenantTimezones(state.sessions),
-                       web_search=getattr(state, "web_search", None))               # WA: kurulumda açıksa
+                       web_search=getattr(state, "web_search", None),               # WA: kurulumda açıksa
+                       presentation=getattr(state, "presentation", None))           # SM: docgen bağlıysa
 
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict[str, Any]],

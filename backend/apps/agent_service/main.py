@@ -12,6 +12,7 @@ from apps.agent_service.wiring.infra import (
     build_file_store,
     build_guard_tokens,
     build_marketplace_source,
+    build_presentation,
     build_sandbox,
     build_scaling,
     build_web_search,
@@ -64,6 +65,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             ) as client:
                 app.state.http = client
                 build_web_search(settings, app.state)          # WA; kurulumda kapalıysa None
+                app.state.presentation = build_presentation(settings, client, "agent-service")   # SM; yoksa None
                 # sandbox-service: komutlar uzun sürebilir; ayrı istemci (zaman aşımı istek başına)
                 async with httpx.AsyncClient(timeout=settings.sandbox_http_timeout_s) as sandbox_client:
                     app.state.sandbox = build_sandbox(settings, sandbox_client)

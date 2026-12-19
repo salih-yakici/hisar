@@ -60,7 +60,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `agent_queue_wait_s` | tenant | 60 | ADR-087: kapı doluysa sohbet / API sırada bekler (sn); 0 = beklemez, hemen `agent_busy` | **uygulanıyor** |
 | `agent_queue_wait_background_s` | tenant | 600 | ADR-087: arka plan ve görev koşusu sırada bekler (sn) | **uygulanıyor** |
 | `agent_concurrency` | tenant | 10 | Kurumun ortak kapısı (Redis; kopyalar arası): aynı anda kök koşu; alt görev / alt asistan koşunun payından (`delegate_parallel_max`) | **1.5 — uygulanıyor** |
-| `tool_call_timeout_s` | tenant | 30 | agent-service | **1.5 — uygulanıyor** |
+| `tool_call_timeout_s` | tenant | 30 | agent-service; `create_presentation` hariç: o araçta süre docgen istemcisinin süresi (`DOCGEN_TIMEOUT_S` + 5 sn, `Toolbox.timeout_for`; SM) | **1.5 — uygulanıyor** |
 | `retrieval_router_timeout_s` | tenant | 5 (önerilen varsayılan; sunucuda yönlendirici p95'iyle güncellenir) | agent-service `harness/services/retrieval_router.py`: `routed` kipte arama ön kararının üst süresi (sn), 1–30; aşılırsa arama yapılır | **RM — uygulanıyor** |
 | `retrieval_router_history_messages` | tenant | 4 (önerilen varsayılan) | agent-service `harness/services/retrieval_router.py`: ön kararın gördüğü son kullanıcı / asistan iletisi, 1–20 | **RM — uygulanıyor** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |
@@ -82,7 +82,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `sandbox_exec_timeout_s` | tenant | 60 | sandbox-service: tek komut (tavan 300) | **H5 — uygulanıyor** |
 | `sandbox_session_ttl_s` | tenant | 900 | sandbox-service: oturum ömrü (tavan 1 800) | **H5 — uygulanıyor** |
 | `sandbox_concurrency` | tenant | 4 | sandbox-service: kiracı başına açık oturum (`sandbox_busy`) | **H5 — uygulanıyor** |
-| `sandbox_output_files_max` | tenant | 5 | agent-service: çalıştırma başına teslim edilen dosya | **H5 — uygulanıyor** |
+| `sandbox_output_files_max` | tenant | 5 | agent-service: çalıştırma başına teslim edilen dosya — koşu toplamı; alt asistan ve alt görev dahil, kod çıktısı ve sunum aracı ortak (`FileQuota`, SM) | **H5 — uygulanıyor** |
 | `sandbox_output_max_bytes` | tenant | 26 214 400 | agent-service: çıktı dosyası başına | **H5 — uygulanıyor** |
 | `sandbox_output_retention_days` | tenant | 7 | üretilen dosyanın indirme süresi; süpürücü siler | **H5 — uygulanıyor** |
 | `chat_attachment_raw_ttl_h` | tenant | 24 | kod çalıştırması için ham ek saklama; süpürücü siler | **H5 — uygulanıyor** |
@@ -133,6 +133,10 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `subtasks_per_run` | tenant | 0 | Koşu başına alt görev; 0 = sınırsız; kurum Ayarlar › Görev ayarları'ndan koyar | **AM3 (ADR-083) — uygulanıyor** |
 | `run_token_budget` | tenant | 0 | Koşu başına toplam jeton; aşılınca yeni alt görev yok; 0 = sınırsız | **AM3 (ADR-083) — uygulanıyor** |
 | `subtask_output_chars` | tenant | 6000 | Alt görev sonucunun orkestratöre giden kısmı | **AM3 (ADR-083) — uygulanıyor** |
+| `plan_steps_per_run` | tenant | 8 | Planlı koşuda yürütülen en çok plan adımı (yeniden planlamayla eklenenler dahil); asistan iş akışının satır sınırı da bu. İzinli aralık 1–20 (plan için 0 = sınırsız yok). Önerilen varsayılan; ölçümle netleşir | **PY — adım 1 (anahtar); yürütme adım 3** |
+| `plan_timeout_s` | tenant | 600 | Planın en uzun süresi (sn); izinli aralık 1–900, koşu anında sandbox oturumunun kalan ömrüyle sınırlanır. Önerilen varsayılan | **PY — adım 1 (anahtar); yürütme adım 3** |
+| `plan_token_budget` | tenant | 200 000 | Planın toplam jetonu (planlayıcı, adımlar, gözden geçirme); aşılınca plan durur, yapılanı ve kalanı yazar. İzinli aralık 1–5 000 000. Önerilen varsayılan; OS ölçümüyle netleşir | **PY — adım 1 (anahtar); yürütme adım 3** |
+| `plan_escalate_after_calls` | tenant | 3 | "Gerektiğinde" modunda plansız başlayan işte bu kadar araç çağrısından sonra plana geçilir; 0 = yükseltme kapalı (izinli aralık 0–64) | **PY — adım 1 (anahtar); yürütme adım 3** |
 | `guardrail_rules_per_tenant` | tenant | 30 | Koruma profili (ve kurum tabanı) başına özel kural (KS'den önce kurum başına); guard profil / taban kaydı (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor; KS: profil başına** |
 | `guard_profiles_per_tenant` | tenant | 20 | Kurumun koruma profilleri (varsayılan profil dahil; `guard_profile_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |
 | `guard_topics_per_profile` | tenant | 10 | Koruma profili (ve kurum tabanı) başına yasak konu (`guard_topic_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |
@@ -216,6 +220,12 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `task_result_email` | tenant | 0 | bayrak: 1 → görevde "Sonucu e-postayla gönder" seçilebilir; cevap kurumun koruma kurallarıyla maskeli gider (`task_result_email_disabled`) | **TB3 — uygulanıyor** |
 | `web_search_allowed` | tenant | 0 | bayrak: 1 → kurumda web araması açık (asistanda "İnternette ara" ayrıca; kurulumda `WEB_SEARCH_ENABLED`). Kurumun kararıdır (ADR-107): kurum sahibi (`harness.tasks.limits`) kendi ayarından açar / kapatır, `limit.changed` denetimde; operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden` (403) | **WA — adım 1 (anahtar)** |
 | `web_searches_per_month` | tenant | 300 | kurumun bu takvim ayındaki (kurumun saat dilimi) web araması; dolunca araç modele "Bu ayın web araması sınırı doldu" der, koşu sürer. Önerilen varsayılan; operatör değiştirir (konsol › Hız, iki kat kuralı), kurum görür. Aralık 0–100 000, 0 = sınırsız | **WA — adım 1 (anahtar)** |
+| `presentation_templates_per_tenant` | tenant | 10 | kurumun sunum şablonları; yükleme dosya docgen-service'e gitmeden reddedilir (`template_limit_reached`). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
+| `presentation_template_max_bytes` | tenant | 20 971 520 | yüklenen .pptx / .potx (20 MB); aşan dosya docgen-service'e gitmez (`template_too_large`, 413). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
+| `presentation_logo_max_bytes` | tenant | 2 097 152 | şablon logosu (PNG / JPEG, 2 MB; `logo_invalid`). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
+| `presentation_template_unpacked_max_bytes` | tenant | 104 857 600 | şablon paketinin akışla sayılan açılmış boyutu (100 MB, sıkıştırma bombası; `template_too_large`). Önerilen varsayılan | **SM — adım 6 (docgen-service)** |
+| `presentation_slides_max` | tenant | 40 | bir sunumda en çok slayt; aşan yapı modele araç hatası. Önerilen varsayılan | **SM — adım 6 (docgen-service)** |
+| `presentation_render_timeout_s` | tenant | 60 | tek sunum çiziminin üst süresi (sn). Önerilen varsayılan | **SM — adım 6 (docgen-service)** |
 | `eval_runs_per_day` | tenant | 10 | portal-api `POST /assistants/{id}/eval/runs`, son 24 saat (`eval_run_limit_reached`); token kiracının bütçesinden | **ADR-024 — uygulanıyor** |
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |

@@ -3,7 +3,7 @@
 import { useCallback, type ReactNode } from "react"
 import { useWatch } from "react-hook-form"
 import type { FieldErrors } from "react-hook-form"
-import { ListChecksIcon, SlidersHorizontalIcon } from "lucide-react"
+import { ListChecksIcon, RouteIcon, SlidersHorizontalIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
@@ -20,9 +20,11 @@ import {
   BehaviorToggles,
   useToggleCount,
 } from "@/features/assistants/components/wizard/behavior-toggles"
+import { PLAN_FIELDS, PlanSettings, usePlanSummary } from "@/features/assistants/components/wizard/plan-settings"
 import { useSamplingCount } from "@/features/assistants/components/wizard/sampling-card"
 import { CapabilitySection, StepHead } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
+import { k } from "@/lib/i18n"
 
 /** Katın alanlarından ilk hata mesajı (iç içe alan, ör. örnekleme, ilk alt hatasıyla): varsa kat açılır. */
 function firstError(errors: FieldErrors<WizardValues>, names: (keyof WizardValues)[]): string | undefined {
@@ -73,6 +75,10 @@ export function StepBehavior({
   const availableModels = useAvailableModels()
   const modelLabel = useModelLabel()
   const toggles = useToggleCount(form)
+  const plan = usePlanSummary(form)
+  // İş akışı satırının hatası alan düzeyinde (`workflow.<i>.text`): bölüm açılsın, başlıkta genel ileti
+  const planError =
+    firstError(errors, [...PLAN_FIELDS]) ?? (errors.workflow ? k("İş akışında düzeltilecek satır var.") : undefined)
   const advanced = useAdvancedStatus(form)
   const sampling = useSamplingCount(form)
   const guardProfile = useWatch({ control: form.control, name: "guard_profile" })
@@ -158,6 +164,9 @@ export function StepBehavior({
           {t("Şablondaki talimata dön")}
         </Button>
       )}
+      <CapabilitySection id="behavior-plan" icon={RouteIcon} title={t("Plan")} summary={plan} error={planError}>
+        <PlanSettings form={form} />
+      </CapabilitySection>
       <CapabilitySection
         id="behavior-work"
         icon={ListChecksIcon}

@@ -69,6 +69,7 @@ const PERMISSION_LABELS: Record<Perm, string> = {
   "marketplace.manage": k("Pazaryerinden ajan kur, kaldır, yapılandır"),
   "sandbox.domains.view": k("Sandbox internet izinlerini gör"),
   "sandbox.domains.manage": k("Sandbox internet izinlerini yönet"),
+  "docgen.templates.manage": k("Kurum sunum şablonlarını ve logolarını yönet"),
 }
 
 /** Modül (iznin ilk parçası) → ekrandaki grup başlığı. Sıra ekrandaki sıradır. */
@@ -85,6 +86,7 @@ const MODULE_LABELS = {
   voice: k("Ses"),
   marketplace: k("Pazaryeri"),
   sandbox: k("Kod çalıştırma"),
+  docgen: k("Sunumlar"),
 } as const
 
 const MODULE_ORDER = Object.keys(MODULE_LABELS)

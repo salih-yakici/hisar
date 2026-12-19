@@ -31,6 +31,9 @@ class Template:
     task_prompt: str = ""           # görev oluşturulurken önerilen istek (GK)
     category: str = "Genel"         # şablon seçiminde süzgeç (İK, Hukuk, Finans, …)
     published_at: datetime | None = None    # operatörün yayımladığı şablon (SK); yerleşik (dosya) şablonda yok
+    # Şablon plan modunu açıkça veriyor mu (`plan_mode` ya da eski `planning`, PY kabul 1): vermiyorsa şablon yanıtında
+    # mod boş döner ve yeni asistanın varsayılanını ön yüz seçer; tanımdaki değer (`off`) saklı asistan kuralıdır
+    plan_mode_given: bool = False
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,7 @@
 """agent-service altyapı kurucuları (BK D2): kiracı kapısı ve şifre kutusu, kod çalıştırma ve tarayıcı, web araması,
-sandbox dosyaları, taslak rolleri, pazaryeri kaynağı, arka plan koşusu ve bekleme ifadeleri önbelleği. Süreçler (`main`,
-`runs_worker`) açılışta çağırır; istek sağlayıcıları `dependencies.py`'de, webhook-worker'ın teslimcisi
-`webhooks.py`'de."""
+sunum motoru, sandbox dosyaları, taslak rolleri, pazaryeri kaynağı, arka plan koşusu ve bekleme ifadeleri önbelleği.
+Süreçler (`main`, `runs_worker`) açılışta çağırır; istek sağlayıcıları `dependencies.py`'de, webhook-worker'ın
+teslimcisi `webhooks.py`'de."""
 import logging
 from collections.abc import Callable
 from types import SimpleNamespace
@@ -16,6 +16,10 @@ from hisar_core.job_token import JobTokens
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.redis_client import redis_from_url
 from hisar_core.sealedbox import SealedBoxOpener
+from modules.docgen.adapters.http_renderer import HttpPresentationRenderer
+from modules.docgen.adapters.http_transport import HttpDocgenTransport
+from modules.docgen.api.deck_wire import DECKS, deck_from_json
+from modules.docgen.contract import DOCGEN_TOKEN_AUDIENCE, DOCGEN_TOKEN_SIGNERS
 from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS
 from modules.harness.adapters.brave_search import BraveWebSearch
 from modules.harness.adapters.http_browser_mcp import HttpBrowserMcp
@@ -30,6 +34,7 @@ from modules.harness.adapters.s3_file_store import S3FileStore
 from modules.harness.services.agent_runner import ConcurrencyGate
 from modules.harness.services.agent_sources import MarketplaceAgentSource
 from modules.harness.services.caller_service import CallerService
+from modules.harness.services.presentation_tool import PresentationPorts
 from modules.harness.services.run_service import Handler, RunService
 from modules.harness.services.web_search_tool import WebSearchPorts
 from modules.harness.services.webhook_service import WebhookNotifier
@@ -112,6 +117,31 @@ def build_web_search(settings: AgentSettings, state: AppState) -> None:
         BraveWebSearch(state.web_http, key),
         HttpQueryMasker(state.http, guard_url, guard_token, timeout_s=settings.web_search_mask_timeout_s),
         PgWebSearchUsage(state.sessions))
+
+
+CLIENT_MARGIN_S = 5      # sunum aracının katman süresi istemcininkinden uzun: süre dolunca Türkçe araç hatası
+
+
+def build_presentation(settings: AgentSettings, client: httpx.AsyncClient,
+                       process: str) -> PresentationPorts | None:
+    """Sunum (SM, ADR-108): kurulum bayrağı açık, docgen-service adresi ve sürecin servis belirteci verilmiş ve kasa
+    iş belirtecini imzalayabiliyorsa (`DOCGEN_TOKEN_SIGNERS`: agent-service `docgen-agent`, runs-worker `docgen-runs`;
+    `aud = docgen-service`). Biri yoksa None: araç hiçbir koşuya verilmez (fail-closed). Yapı doğrulayıcı ve modele
+    giden parametre şeması docgen'in taşıma katmanından (sözleşme tiplerinden tek kaynak, ikinci kopya yok)."""
+    if not settings.presentations_enabled:
+        return None
+    url, token = settings.docgen_service_url, settings.docgen_service_token
+    key = DOCGEN_TOKEN_SIGNERS[process]
+    signer = make_signer(key)
+    if not (url and token and signer):
+        missing = [name for name, value in (("DOCGEN_SERVICE_URL", url), ("DOCGEN_SERVICE_TOKEN", token),
+                                            ("kasa imzası", signer)) if not value]
+        log.warning("agent.presentation_not_configured", extra={"missing": missing})
+        return None
+    transport = HttpDocgenTransport(client, url, token, JobTokens(signer.sign_jwt, key, DOCGEN_TOKEN_AUDIENCE),
+                                    timeout_s=settings.docgen_timeout_s)
+    return PresentationPorts(HttpPresentationRenderer(transport), deck_from_json, DECKS.json_schema(),
+                             settings.docgen_timeout_s + CLIENT_MARGIN_S)
 
 
 def build_file_store(settings: AgentSettings, sessions: async_sessionmaker[AsyncSession]) -> S3FileStore | None:

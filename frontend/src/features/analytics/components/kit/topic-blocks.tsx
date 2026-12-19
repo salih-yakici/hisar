@@ -3,7 +3,7 @@
  * gerisi "Diğer". */
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
-import { CHART_PALETTE } from "@/features/analytics/chart-theme"
+import { CHART_PALETTE } from "@/lib/charts/chart-theme"
 
 export type TopicBlock = {
   key: string

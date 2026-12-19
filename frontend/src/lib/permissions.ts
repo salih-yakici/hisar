@@ -62,6 +62,7 @@ type PermissionCatalog = readonly [
   "marketplace.manage",
   "sandbox.domains.view",
   "sandbox.domains.manage",
+  "docgen.templates.manage",
 ]
 
 export type Perm = PermissionCatalog[number]

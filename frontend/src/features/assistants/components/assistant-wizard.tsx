@@ -23,8 +23,9 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { WIZARD_STEPS, wizardSchemaFor } from "../schemas"
-import type { WizardStepId, WizardValues } from "../schemas"
+import { wizardSchemaFor } from "../schemas"
+import type { WizardValues } from "../schemas"
+import { WIZARD_STEPS, type WizardStepId } from "../wizard-steps"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
 import { LifecycleStrip } from "@/features/assistants/components/lifecycle-strip"
@@ -77,6 +78,8 @@ type WizardProps = {
   browserNoDomains?: boolean
   /** İnternette arama bu kurulumda açık mı (/auth/me features.web_search; WA) */
   webSearchAvailable?: boolean
+  /** Sunum motoru bu kurulumda açık mı (/auth/me features.presentations; SM) */
+  presentationsAvailable?: boolean
 }
 /** Dış formsuz adımlar (Değerlendir, Dene ve yayınla): İleri form göndermez, adım değiştirir. */
 const UNFRAMED: WizardStepId[] = ["evaluate", "try"]
@@ -101,6 +104,7 @@ function WizardBody({
   browserAvailable = false,
   browserNoDomains = false,
   webSearchAvailable = false,
+  presentationsAvailable = false,
   templates,
   onChangeStart,
 }: WizardProps & { templates: Template[] }) {
@@ -316,6 +320,7 @@ function WizardBody({
               browserAvailable={browserAvailable}
               browserNoDomains={browserNoDomains}
               webSearchAvailable={webSearchAvailable}
+              presentationsAvailable={presentationsAvailable}
             />
           )}
           {id === "behavior" && <StepBehavior form={form} templates={templates} guard={guard} />}

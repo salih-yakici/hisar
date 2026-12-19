@@ -120,6 +120,9 @@ geçerlidir; karar metinleri değişmez.
 | 104 | Koruma Servisi: guard modülü, Generic Guardrail API, profil + taban, LLM yargıç (KS, 2026-12-09) | geçerli |  |
 | 105 | Tek akış: tek plan, tek tasarım turu, tek kontrol; ajan hook'ları (HG, 2026-12-14) | geçerli |  |
 | 106 | Telefon: Asterisk santrali, chan_websocket ile voice-agent (TEL, 2026-12-15) | geçerli |  |
+| 107 | Asistanın web araması: platform anahtarlı Brave Search (WA, 2026-12-16) | geçerli |  |
+| 108 | Sunum motoru: `docgen` modülü ve `docgen-service` (SM, 2026-12-18) | geçerli |  |
+| 109 | Planla-yürüt: canlı plan, sıralı alt görev yürütmesi (PY A0.1, 2026-12-18) | geçerli |  |
 
 - **Eski adlar (EN planı, `505bebb2`):** `genel-asistan` → `general-assistant`, `skill_oku` → `read_skill`,
   `arac_ara` → `search_tools`, `asistana_sor` → `ask_assistant`, `hatirla` → `remember`, `tl_onayi.py` →
@@ -6124,3 +6127,109 @@ kuralındaki varlıkları yakalar. İzin listesi kipindeki kurumda sonuç sitele
 
 **Geri dönüş koşulu.** `WEB_SEARCH_ENABLED=false` ya da kurum bayrağının 0 olması aracı hiçbir koşuya vermez.
 Tanımlardaki `web_search` saklanır. Sağlayıcı değişirse yalnızca adaptör ve vekil kuralı değişir.
+
+## ADR-108 — Sunum motoru: `docgen` modülü ve `docgen-service` (SM, 2026-12-18)
+
+**Bağlam.** Kurum çalışanı sohbette yazarak sunum ister (ürün planı A2, TL onaylı 2026-12-18). Model kodla slayt
+çizdiğinde sonuç tutarsız ve kurum şablonuna bağlanamıyor; sandbox'ta python-pptx yok. TL kararları: model yapıyı
+(JSON) üretir, motor çizer (K2); python-pptx üretim için yığına girer, sandbox imajında değil (K3); motor ayrı küçük
+modül ve ayrı süreç (K11).
+
+**Karar.**
+1. **Modül ve süreç.** `docgen` modülü sunum yapısı şemasının, yerleşim kataloğunun, ızgaranın, grafik veri biçiminin
+   ve kurum şablonunun sahibidir (`presentation_templates`, RLS + FORCE). Güvenilmez şablon dosyası ve çizim yalnızca
+   `docgen-service`'te çalışır: iç uçlar, çıkış ağı yok, kendi DB kullanıcısı (`hisar_svc_docgen-service`) ve nesne
+   deposu öneki. Çağıran başına servis belirteci ve kiracı imzalı iş belirteci birlikte denetlenir. portal-api şablon
+   kaydını ve yetkiyi yönetir, dosyaya dokunmaz.
+2. **Hibrit üretim.** Model `Deck` (sürümlü) verir: katalog yerleşimi + değişkenler ya da 12 sütunlu serbest ızgara.
+   Motor hizalar, yazı boyutunu sığdırır, grafikleri PowerPoint'in yerel grafiği olarak yazar (düzenlenebilir).
+   Sandbox yalnızca hesap ve özel görsel içindir.
+3. **Tek grafik biçimi.** `ChartSpec` sohbetteki `hisar-chart` bloğu (Recharts) ile sunum grafiğinin ortak
+   biçimidir; yalnızca iki tarafın da çizebildiği türler.
+4. **Şablon güvenliği.** Kabul: .pptx ve .potx (yüklemede .pptx'e çevrilir; içinde slayt olan şablon reddedilir — K2).
+   Red: makro (içerik türü ya da `vbaProject`), ActiveX, OLE / gömülü nesne, dış ilişki, parolalı dosya, boyut ve
+   açılmış boyut sınırı aşımı (kısıttan). Logo PNG / JPEG, meta verisiz yeniden kodlanır.
+5. **Teslim.** docgen bayt döner; harness aracı `create_presentation` dosyayı mevcut `generated_files` yoluyla teslim
+   eder (B1). Yapı ve metin loglanmaz. Alt görevde (plan adımı dahil) araç skill'in `code` kapsamıyla gelir; asistanda
+   araç açık değilse alt görev de almaz (TL kararı B, 2026-12-19; ADR-083 semantiği değişmez: skill yalnızca daraltır).
+6. **Önizleme.** Motor aynı yerleşim sonucundan HTML önizleme üretir; A2'de saklanmaz ve portala çıkmaz, A3 öz
+   denetimi kullanır.
+7. **Ortak görsel açma.** Logo ve avatar aynı güvenli görsel açıcıyı kullanır (`hisar_core/images.py`; piksel tavanı,
+   bomba uyarısı hata, meta verisiz yeniden kodlama). `hisar_core` izin listesine (`CORE_INFRA`) plan adımıyla girer;
+   anayasa değişmez (TL kararı 2026-12-18, SM kaydı §4 madde 3).
+
+**Reddedilenler.** Sandbox'ta model kodu (K2); python-pptx'i sandbox imajına koymak (K3); harness içinde çizim
+(güvenilmez dosya ajan sürecinde açılırdı, K11); LibreOffice ile önizleme (yığında yok, büyük saldırı yüzeyi);
+örnek slaytları kütüphane iç yöntemiyle silmek (§1.1).
+
+**Değişim yolu.** `PresentationRenderer` sözleşmesi korunarak başka üretici adaptörle; Word / Excel üretimi aynı
+modüle yeni sözleşmeyle (ayrı ADR eki). Geri dönüş: araç asistan tanımından kaldırılır, süreç kapatılır; dosyalar
+`generated_files` saklama süresiyle silinir.
+
+---
+
+## ADR-109 — Planla-yürüt: canlı plan, sıralı alt görev yürütmesi (PY A0.1, 2026-12-18)
+
+**Durum:** kabul (TL 2026-12-18, ürün planı "Sunum, grafik ve kişisel alan" kararları K4, K5, K10, K12, K13). Plan
+`docs/planlar/PY.md`. ADR-083'ü (alt görev) genişletir. AM2'deki `write_todos` not defterinin yerine geçer.
+
+**Bağlam.** Kurum çalışanı tek mesajla çok adımlı iş istiyor. Bugünkü plan aracı (`TodoListMiddleware`) yalnızca
+yapılacaklar listesi tutuyor: yürütmüyor, adımın becerisini, bağımlılığını ve zorunluluğunu taşıyamıyor. Bu
+sınırlama `langchain/agents/middleware/todo.py` içindeki `Todo` tipinden geliyor. Asistanlar işi kendi
+talimatlarında `sub_task` sırası yazarak bölüyor (ör. zafiyet şablonu). Bu yolda sıra, zorunlu adım ve bütçe
+modelin uymasına kalıyor.
+
+**Karar.**
+1. **Plan modu (asistan ayarı):** `off | when_needed | always`. Yeni asistanda varsayılan `when_needed`. Eski
+   `planning: true` tanımı `when_needed` okunur. Ses kanalında plan yoktur.
+2. **Ön ayıklama:** Ayrı sınıflandırıcı çağrısı yoktur. `when_needed` modunda plan kararını modelin ilk çağrısı
+   verir (plan aracı ya da doğrudan cevap). Plansız iş, kurumun `plan_escalate_after_calls` değerine varınca plana
+   yükseltilir. `always` modunda ilk çağrı plan aracıdır. Yükseltme ve `always` ara katmanın model çağrısını sarma
+   kancasıyla yapılır, `tool_choice` zorlaması kullanılmaz.
+3. **Plan nesnesi:** Harness alanında tiplidir. Plan amaç, adımlar, varsayımlar, durum ve harcamadan oluşur. Her
+   adım kimlik, içerik, beceri, beklenen çıktı, bağımlılık, zorunluluk, durum ve sonuç taşır. Plan koşu boyunca
+   LangGraph durumundadır. Kalıcı tablo yoktur: tur ötesi kalıcılık ve kaldığı yerden devam A0.3'te bu ADR'ye ek olarak gelir.
+4. **Yürütme:** Planlayıcı ve gözden geçirici `strong` rolüyle, asistanın koruma seçimi ve müşteri anahtarıyla
+   çalışır. Yürütücü iç içe LangGraph `StateGraph`'tır. Her adım ADR-083'ün alt görev yolundan geçer: temiz bağlam,
+   skill kapsamı ∩ asistan araçları. Plan yetkiyi genişletmez. A0.1 adımları sırayla yürütür. Bağımlılık alanı
+   doğrulanır ve A0.2'de `Send` ile paralel yürütmeye açılır. Plan aracı alt görevde yoktur (derinlik 1).
+5. **Onay:** Varsayılan olarak plan onayı yoktur (K5). Plan gösterilir ve hemen yürütülür. Kullanıcı durdurabilir ya da yeni mesajla
+   yönlendirebilir. Yazma araçlarının onayı (ADR-040, ADR-044, ADR-046) değişmez. Adım onaya düşerse koşu bugünkü
+   gibi durur; onaydan sonra biten adımlar yeniden koşmaz (iç içe grafik checkpoint'i). AM3'ün isteğe bağlı "Planı önce
+   bana sor" ayarı (`plan_approval`, varsayılan kapalı) `when_needed` ve `always` modlarında kalır: planlayıcıdan
+   sonra, ilk adımdan önce bugünkü kart açılır. Düzenlenen planda zorunlu adım düşürülemez. Genel sohbette yoktur.
+6. **Netleştirme:** Kısa ya da belirsiz istekte plandan önce tek seferde en çok 3 soru sorulur, her birinin önerilen
+   varsayılanı vardır. Bulunabilen bilgi sorulmaz. Soru turu bitiren cevaptır ve adımlarda `clarify` görünür. "devam"
+   varsayılanları seçer. Bir konuşmada art arda yalnızca bir kez sorulur. Kullanıcısız kanalda soru sorulmaz.
+   Varsayımlar cevapta ve plan kartında yazılır.
+7. **İş akışı:** Asistan tanımı satır satır düz metin bir iş akışı taşır ve bazı satırlar zorunludur. Planlayıcı
+   akışı iskelet alır ve genişletir. Zorunlu adımı kod denetler: düşürülemez, atlanamaz. Zorunlu satır varsa koşu
+   plansız bitmez: plan "Her zaman" (`always`) gibi zorlanır. Gözden geçirici ya da kullanıcı düzenlemesi zorunlu
+   adımı yeni kimlikle yeniden yazamaz. Başarısız zorunlu adım planı durdurur. Plan reddedilir, durur ya da hiç
+   koşmazsa cevaba kod sabit not ekler. Ses ve telefon kanalında plan yoktur, zorunlu satırlı asistanın sesli
+   cevabına not yine eklenir. Garanti bu kadardır: zorunlu adımın yürütülüp yürütülmediğini güvenceye alır, içeriğinin
+   doğruluğunu değil. Görsel akış tasarımcısı yoktur (ADR-006).
+8. **Bütçe:** `plan_steps_per_run`, `plan_timeout_s` ve `plan_token_budget` kurum kısıtıdır (`infra/limits.toml` +
+   panel). Plan için 0 kabul edilmez. Dördüncü anahtar `plan_escalate_after_calls` (önerilen varsayılan 3, izinli
+   aralık 0–64): `when_needed` modunda plansız başlayan iş bu kadar araç çağrısından sonra plana yükseltilir; 0
+   yükseltmeyi kapatır. Bütçe aşılınca plan durur, yapılanı ve kalanı yazar, devam edip etmeyeceğini
+   sorar. Adım başına sınırlar (`delegate_timeout_s`, `agent_tool_calls_per_run`, `run_token_budget`) sürer.
+9. **Görünürlük:** Dış adım adı `write_todos` ve `todos[].content/status` korunur. Yeni alanlar ekleme olarak gelir
+   (docs/03 › Dış sözleşme değişiklikleri). Plan yapısı koşu kaydına araç olayı olarak içeriksiz girer. İçerik
+   loglanmaz. Mühürlü ajanda adım ayıklanır.
+10. **Kanallar:** genel sohbet (kurum anahtarı ADR-037 değişikliğiyle, GY), asistan sohbeti, önizleme, değerlendirme,
+    `/v1/runs`, otonom görev.
+
+**Reddedilenler.**
+- deepagents (K4): ikinci ajan çerçevesi olur, mevcut alt görev ve onay yolunu yeniden yazar.
+- `TodoListMiddleware`'i genişletmek: tipi sabittir. Çevresinden dolaşmak yama olur.
+- Araç içinde düz döngü: onaydan devamda biten adımlar yeniden koşar.
+- Ayrı ön sınıflandırıcı çağrısı (K13): her isteğe gecikme ekler. Yalnızca ölçüm gerektirirse yeniden açılır.
+- Netleştirmeyi `interrupt` kartıyla yapmak: kullanıcısız kanallarda açılamaz ve değerlendirmenin `asks_clarify`
+  ölçümüyle uyuşmaz.
+- Plan onayını varsayılan yapmak (K5, TL). Mevcut isteğe bağlı plan onayını kaldırmak (TL 2026-12-18): dış API
+  daraltması olurdu.
+
+**Sonuçlar.** Plan modlu asistan yalnızca plan onayı açıksa ya da adımlarda yazma olabiliyorsa (onaylı yazma ya
+da tarayıcı) durdurulabilir koşu sayılır (checkpointer); yazmasız planlı koşu checkpoint'e yazılmaz. En uzun koşu
+süresine (`max_run_s`) plan süresi eklenir. Değerlendirmede `max_steps` plan adımlarını da sayar.

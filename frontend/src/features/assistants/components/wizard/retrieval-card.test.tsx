@@ -37,7 +37,6 @@ function oldDraft(tools: string[]): Assistant {
     model: "strong",
     output_format: "markdown",
     plan_approval: false,
-    planning: false,
     stream: true,
     subtasks: false,
     system_prompt: "Kısa cevap ver.",

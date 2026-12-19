@@ -81,6 +81,20 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(limitLabel("context_summary_keep")).toBe("context_summary_keep")
   })
 
+  it("sunum kısıtlarının panel adı ve birimi var (SM)", () => {
+    for (const key of [
+      "presentation_template_max_bytes",
+      "presentation_template_unpacked_max_bytes",
+      "presentation_templates_per_tenant",
+      "presentation_logo_max_bytes",
+      "presentation_slides_max",
+      "presentation_render_timeout_s",
+    ])
+      expect(limitLabel(key), key).not.toBe(key)
+    expect(formatLimit("presentation_template_max_bytes", 20971520)).toBe("20\u00a0MB")
+    expect(formatLimit("presentation_templates_per_tenant", 10)).toBe("10")
+  })
+
   it("web araması kısıtları: bayrak açık / kapalı, aylık sınırda 0 sınırsız; ikisi de kurum ayarlarında (WA)", () => {
     expect(limitLabel("web_search_allowed")).toBe("Asistanlar internette arayabilir")
     expect(formatLimit("web_search_allowed", 1)).toBe("açık")
@@ -91,5 +105,15 @@ describe("kısıt etiketi ve biçimi", () => {
       { key: "web_search_allowed", label: "Asistanlar internette arayabilir", value: "kapalı" },
       { key: "web_searches_per_month", label: "Aylık web araması (kurum geneli)", value: "300" },
     ])
+  })
+
+  it("plan kısıtlarının panel adı ve birimi var; plana geçişte 0 kapalı (PY)", () => {
+    for (const key of ["plan_steps_per_run", "plan_timeout_s", "plan_token_budget", "plan_escalate_after_calls"])
+      expect(limitLabel(key), key).not.toBe(key)
+    expect(formatLimit("plan_timeout_s", 600)).toBe("600 sn")
+    expect(formatLimit("plan_token_budget", 200000)).toBe("200.000\u00a0token")
+    expect(formatLimit("plan_steps_per_run", 8)).toBe("8")
+    expect(formatLimit("plan_escalate_after_calls", 3)).toBe("3")
+    expect(formatLimit("plan_escalate_after_calls", 0)).toBe("kapalı")
   })
 })

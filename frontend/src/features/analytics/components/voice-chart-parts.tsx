@@ -8,8 +8,8 @@ import { dateFormat, formatNumber, numberFormat, formatPercent } from "@/lib/for
 import { LATENCY_TARGET_MS, weekMoods } from "@/features/analytics/calls"
 import type { VoiceCallStats } from "@/features/analytics/types"
 import { PercentileTip } from "@/features/analytics/components/call-metrics"
-import { ChartTooltip } from "@/features/analytics/components/chart-tooltip"
-import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
+import { ChartTooltip } from "@/lib/charts/chart-tooltip"
+import { AXIS_TICK, GRID } from "@/lib/charts/chart-theme"
 
 const pct = (v: number) => formatPercent(v)
 const sec = (ms: number) => numberFormat({ maximumFractionDigits: 2 }).format(ms / 1000)

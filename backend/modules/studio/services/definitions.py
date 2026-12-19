@@ -228,7 +228,8 @@ class AssistantDefinitionsService:
                                     limits[Limit.MCP_PER_ASSISTANT], self._roles(actor.tenant_id),
                                     max_prompt=limits[Limit.ASSISTANT_PROMPT_MAX_CHARS],
                                     max_skills=limits[Limit.SKILLS_PER_ASSISTANT],
-                                    sampling_params=self._sampling(actor.tenant_id))
+                                    sampling_params=self._sampling(actor.tenant_id),
+                                    max_workflow=limits[Limit.PLAN_STEPS_PER_RUN])
 
 
 def _listed(actor: Principal, a: Assistant) -> bool:

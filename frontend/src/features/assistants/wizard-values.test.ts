@@ -225,3 +225,59 @@ describe("sihirbaz değerleri › Koruma kapalı (KYR)", () => {
     })
   })
 })
+
+describe("sihirbaz değerleri › plan modu ve iş akışı (PY)", () => {
+  const assistant = (definition: Record<string, unknown>) =>
+    fromAssistant({ name: "Z", collection_ids: [], definition: { ...template(definition).definition } } as never)
+
+  it("yeni asistan Gerektiğinde, iş akışısız (kabul 1)", async () => {
+    const { newAssistantValues } = await import("./wizard-values")
+    expect(newAssistantValues()).toMatchObject({ plan_mode: "when_needed", workflow: [], plan_approval: false })
+  })
+
+  it("saklı tanım: anahtar yok = Kapalı, plan_mode varsa o (eski planning'i sunucu plan_mode'a çevirir)", () => {
+    expect(assistant({}).plan_mode).toBe("off")
+    expect(assistant({ plan_mode: "always" }).plan_mode).toBe("always")
+  })
+
+  it("şablondan yeni asistan: anahtarsız şablon Gerektiğinde, şablonun açık modu geçerli (kabul 1)", async () => {
+    const { newAssistantValues } = await import("./wizard-values")
+    expect(newAssistantValues(template({})).plan_mode).toBe("when_needed")
+    expect(newAssistantValues(template({ plan_mode: "off" })).plan_mode).toBe("off")
+    expect(newAssistantValues(template({ plan_mode: "always" })).plan_mode).toBe("always")
+    expect(fromTemplate(template({})).plan_mode).toBe("when_needed")
+    expect(fromTemplate(template({ plan_mode: "off" })).plan_mode).toBe("off")
+  })
+
+  it("açık modda iş akışı kırpılarak, plan onayıyla gider", () => {
+    const v = assistant({
+      plan_mode: "always",
+      plan_approval: true,
+      workflow: [{ text: "Bülteni oku", required: true }],
+    })
+    expect(v.workflow).toEqual([{ text: "Bülteni oku", required: true }])
+    const d = definitionOf({ ...v, workflow: [...v.workflow, { text: "  Rapor yaz ", required: false }] }, null)
+    expect(d).toMatchObject({ plan_mode: "always", plan_approval: true })
+    expect(d.workflow).toEqual([
+      { text: "Bülteni oku", required: true },
+      { text: "Rapor yaz", required: false },
+    ])
+  })
+
+  it("Kapalı modda plan onayı ve iş akışı gitmez: eski plan_approval: true tanımı 422 almaz (teslim notu 8)", () => {
+    const v = assistant({ plan_approval: true, workflow: [{ text: "a", required: false }] })
+    expect(v.plan_mode).toBe("off")
+    expect(definitionOf(v, null)).toMatchObject({
+      plan_mode: "off",
+      plan_approval: false,
+      workflow: [],
+    })
+  })
+
+  it("sunucunun plan_mode_off / workflow 422'si alana yazılır", () => {
+    const { result } = renderHook(() => useForm<WizardValues>())
+    const error = new ApiError(422, "validation_error", "x", [{ field: "workflow", issue: "plan_mode_off" }])
+    act(() => applyServerError(result.current, error, SERVER_ERROR_FIELDS, SERVER_FIELDS))
+    expect(result.current.getFieldState("workflow").error?.message).toBe("Geçersiz değer.")
+  })
+})

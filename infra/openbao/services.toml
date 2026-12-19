@@ -20,6 +20,9 @@ names = ["RAG_TOKEN_PORTAL", "RAG_TOKEN_AGENT", "RAG_TOKEN_RUNS", "API_BRIDGE_TO
          "LITELLM_ADMIN_TOKEN_GUARD", "GUARD_TOKEN_OPS",
          # WA (ADR-107): agent-service / runs-worker → guard-service `/internal/mask` (web araması sorgusu), çift başına
          "GUARD_TOKEN_AGENT", "GUARD_TOKEN_RUNS",
+         # SM (ADR-108): docgen-service çağıranları portal-api (işleme, silme), agent-service ve runs-worker (çizim),
+         # çift başına ayrı (docgen-service aynı değerle açılmaz)
+         "DOCGEN_TOKEN_PORTAL", "DOCGEN_TOKEN_AGENT", "DOCGEN_TOKEN_RUNS",
          # TEL (ADR-106): deneme softphone'unun SIP parolası, Asterisk → voice-agent telefon yolu parolası (32 bayt)
          "TELEPHONY_SOFTPHONE_PASSWORD", "TELEPHONY_WS_PASSWORD"]
 # TELEPHONY_TLS_*: Asterisk'in SIP TLS sertifikası ve anahtarı (make telephony-tls üretir)
@@ -49,19 +52,22 @@ voice-worker = ["voice-batch"]
 # `portal-client`: portal-api kurum realm'lerine istemci kimliğini bununla kanıtlar (Keycloak private_key_jwt);
 # açık anahtarı realm şablonuna yazılır.
 [transit_sign]
-portal-api = ["portal-client"]
+portal-api = ["portal-client", "docgen-portal"]
 ops-api = ["ops-provisioner"]       # kurum realm'lerini açan master istemcisinin kimliği (hisar-provisioner)
 # İş belirteci (SG F2 K3): sandbox-service'e kurum bildirimi; çağıran başına ayrı anahtar, açık anahtarı sandbox'ta
-agent-service = ["sandbox-agent", "guard-agent"]
-runs-worker = ["sandbox-runs", "guard-runs"]
+agent-service = ["sandbox-agent", "guard-agent", "docgen-agent"]
+runs-worker = ["sandbox-runs", "guard-runs", "docgen-runs"]
 # Koruma belirteci (KS, ADR-104): harness'ın model çağrısına eklediği profil / anlamsal iddiası (`hisar-guard-token`,
 # geçişte eski ad `x-hisar-guard-token` da, ADR-104 Ek 5; aud = guard-service); müşteri imza üretemez.
 # Doğrulayan guard-service yalnızca açık anahtarları okur.
+# Sunum motoru iş belirteci (SM, ADR-108; security koşul 5): çağıran başına ayrı anahtar (`docgen-portal`,
+# `docgen-agent`, `docgen-runs`), aud = docgen-service; belirteçteki kurum çizilen / işlenen şablonun kurumudur.
 
 # Açık anahtarını okuyabilenler (kurum realm'ini kuran ops-api şablona yazar; guard-service koruma belirtecini doğrular)
 [transit_public]
 ops-api = ["portal-client"]
 guard-service = ["guard-agent", "guard-runs"]
+docgen-service = ["docgen-portal", "docgen-agent", "docgen-runs"]   # SM: iş belirtecini doğrular, imzalayamaz
 
 [transit_key_types]
 portal-client = "rsa-2048"
@@ -70,6 +76,9 @@ sandbox-agent = "rsa-2048"
 sandbox-runs = "rsa-2048"
 guard-agent = "rsa-2048"
 guard-runs = "rsa-2048"
+docgen-portal = "rsa-2048"
+docgen-agent = "rsa-2048"
+docgen-runs = "rsa-2048"
 
 [services.portal-api.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
@@ -88,6 +97,7 @@ SANDBOX_FILES_SECRET = "${OBJECTSTORE_PORTAL_FILES_SECRET}"
 VOICE_FILES_SECRET = "${OBJECTSTORE_PORTAL_VOICE_SECRET}"
 RAG_SERVICE_TOKEN = "${RAG_TOKEN_PORTAL}"
 GUARD_SERVICE_TOKEN = "${GUARD_TOKEN_PORTAL}"           # portal-api → guard-service (Dene, durum; KS)
+DOCGEN_SERVICE_TOKEN = "${DOCGEN_TOKEN_PORTAL}"         # portal-api → docgen-service (şablon işleme, silme; SM)
 
 [services.ops-api.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
@@ -108,6 +118,7 @@ SANDBOX_FILES_SECRET = "${OBJECTSTORE_AGENT_FILES_SECRET}"
 AGENT_REDIS_URL = "redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0"
 MARKETPLACE_SEAL_KEY = "${MARKETPLACE_SEAL_KEY:-}"
 GUARD_SERVICE_TOKEN = "${GUARD_TOKEN_AGENT}"            # agent-service → guard-service `/internal/mask` (WA)
+DOCGEN_SERVICE_TOKEN = "${DOCGEN_TOKEN_AGENT}"          # agent-service → docgen-service çizim (SM; ayar adım 10)
 # Web araması (WA, ADR-107): platformun Brave anahtarı yalnızca agent-service ve runs-worker'da; .env'de boşsa yazılmaz
 BRAVE_API_KEY = "${BRAVE_API_KEY:-}"
 
@@ -120,6 +131,7 @@ SANDBOX_FILES_SECRET = "${OBJECTSTORE_AGENT_FILES_SECRET}"
 AGENT_REDIS_URL = "redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0"
 MARKETPLACE_SEAL_KEY = "${MARKETPLACE_SEAL_KEY:-}"
 GUARD_SERVICE_TOKEN = "${GUARD_TOKEN_RUNS}"             # runs-worker → guard-service `/internal/mask` (WA)
+DOCGEN_SERVICE_TOKEN = "${DOCGEN_TOKEN_RUNS}"           # runs-worker → docgen-service çizim (SM; ayar adım 10)
 BRAVE_API_KEY = "${BRAVE_API_KEY:-}"
 
 [services.rag-service.env]
@@ -178,6 +190,16 @@ GUARD_TOKEN_OPS = "${GUARD_TOKEN_OPS}"
 GUARD_TOKEN_AGENT = "${GUARD_TOKEN_AGENT}"               # WA: `/internal/mask` çağıranları; ayrı değerler (bao-import)
 GUARD_TOKEN_RUNS = "${GUARD_TOKEN_RUNS}"
 LITELLM_ADMIN_TOKEN = "${LITELLM_ADMIN_TOKEN_GUARD}"     # yargıç anahtarı üretme / silme (litellm-admin geçidi, 9a)
+
+# Sunum motoru (SM, ADR-108). Model anahtarı, LiteLLM, Redis ve Keycloak sırrı YOK; veritabanı kullanıcısı yalnızca
+# docgen + platform (db-roles.toml, security koşul 6); nesne deposu kullanıcısı docgen (yalnızca docgen/docgen/*).
+[services.docgen-service.env]
+DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
+DATABASE_ROLE = "docgen-service"
+DOCGEN_STORE_SECRET = "${OBJECTSTORE_DOCGEN_SECRET}"
+DOCGEN_TOKEN_PORTAL = "${DOCGEN_TOKEN_PORTAL}"           # çağıran başına servis belirteci (SG F1.4, security koşul 5)
+DOCGEN_TOKEN_AGENT = "${DOCGEN_TOKEN_AGENT}"
+DOCGEN_TOKEN_RUNS = "${DOCGEN_TOKEN_RUNS}"
 
 # Kasaya kendisi erişmeyen servisler (DZ3 C8): AppRole kimliği `reader` yan konteynerinde (backend imajı,
 # hisar_core/vault_files.py). Yan konteyner servisin sırrını okur, her alanı paylaşımlı tmpfs birimine `<ALAN>` dosyası

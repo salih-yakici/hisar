@@ -22,8 +22,14 @@ Kullanıcı tarafı — harness (koşuda arama kipi, RM) şuna dayanır:
   değer aynen döner; aralık dışı `validation_error` (422) ve taslak değişmez;
 - `Definition.sampling` (MAY, gelişmiş model ayarları): boş → `{}`; rolün modelinin şemasındaki değer kaydedilip aynen
   döner; şemada olmayan ad ya da aralık dışı değer `validation_error` (422, `sampling.<ad>`) ve taslak değişmez;
-- yerleşik araç `web_search` (WA, ADR-107; `BUILTIN_TOOLS`): tanımda kaydedilip aynen döner, bilinmeyen araç
-  `validation_error` (422). Verilip verilmemesi koşuda (kurulum, kurum ayarı, kanal) harness'ın kararıdır.
+- `Definition.plan_mode` (PY; `off`, `when_needed`, `always`) ve `Definition.workflow` (satır metni + `required`):
+  boş → `off` ve iş akışı yok; kaydedilen değer aynen döner; eski saklı `planning: true` → `when_needed` (K3;
+  tanımda ayrı `planning` alanı ya da özelliği yok, yalnızca `plan_mode`); plan modu kapalıyken iş akışı ya da plan onayı `validation_error`
+  (422) ve taslak değişmez. Parmak izi (ADR-043): plan anahtarı olmayan tanımda aynı; saklı `planning: true` tanım
+  yeniden yazılınca `plan_mode: when_needed` olur ve parmak izi değişir (yayınlanmamış değişiklik, yeniden
+  değerlendirme; TESLİM NOTU 3, K3'ün sonucu);
+- yerleşik araçlar `web_search` (WA, ADR-107) ve `create_presentation` (SM; `BUILTIN_TOOLS`): tanımda kaydedilip
+  aynen döner, bilinmeyen araç `validation_error` (422). Verilip verilmemesi koşuda (kurulum, kurum ayarı, kanal) harness'ın kararıdır.
 
 Kullanıcı tarafı — portal ("doğrulanmış şablon" rozeti, `is_verified`): şablondan türetilen asistanın araç listesi
 değişince (ör. `web_search` eklenince) rozet düşer; garanti şablonun tanımına aittir (WA teslim notu, ai-quality).
@@ -41,7 +47,10 @@ from modules.studio.contract import (
     AssistantDefinitions,
     AssistantLevels,
     Definition,
+    PlanMode,
     RetrievalMode,
+    WorkflowStep,
+    fingerprint,
     is_verified,
 )
 from modules.studio.domain.template_rules import parse_template
@@ -237,12 +246,65 @@ async def test_web_search_tool_and_verified_badge(scope):
         a = await svc.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
         m.track(scope.acme, a.id)
         assert is_verified(a, verified)                                     # şablondakiyle aynı tanım
-        web = replace(a.definition, tools=("search_documents", "web_search"))
+        web = replace(a.definition, tools=("search_documents", "web_search", "create_presentation"))
         u = await svc.update(owner, a.id, a.name, None, web, [])
-        assert (await svc.get(owner, a.id)).definition.tools == ("search_documents", "web_search")
+        assert (await svc.get(owner, a.id)).definition.tools == ("search_documents", "web_search", "create_presentation")
         assert not is_verified(u, verified)                                 # araç listesi değişti: rozet düşer
         back = await svc.update(owner, a.id, a.name, None, a.definition, [])
         assert is_verified(back, verified)
         with pytest.raises(AppError) as e:
             await svc.update(owner, a.id, a.name, None, replace(a.definition, tools=("web_fetch",)), [])
         assert _code(e) == ("validation_error", 422)
+
+
+# PY öncesi kaydedilmiş tanım sözlüğü (JSONB biçimi) ve PY öncesi kodun bu girdilerde verdiği parmak izleri
+STORED = {"model": "strong", "system_prompt": "Adım adım çalış.", "tools": ["search_documents"], "temperature": 0.2,
+          "output_format": "markdown", "max_tool_calls": 8, "skills": [], "mcp": [], "stream": True,
+          "mcp_write": False, "code_exec": False, "api_write": "off", "api_auto_tools": [], "delegates": []}
+COLLECTION = "00000000-0000-0000-0000-000000000001"
+STORED_FINGERPRINT = "25983f10d79770c382a0c63e3f266b423fb78ad5c93d69814ea90d243e62e030"
+PLANNING_FINGERPRINT = "854d5f94d877e9510a67b9f616ae8981d7408a98bb51e598ac1e5b2c4c03f0e2"     # `planning: true`
+
+
+def test_plan_fields_keep_old_fingerprints_and_legacy_planning_changes_it():
+    """TESLİM NOTU 3: plan anahtarı olmayan tanımın parmak izi aynı; `planning: true` tanım `plan_mode: when_needed`
+    yazılır, parmak izi değişir (K3'ün sonucu: yayınlanmamış değişiklik görünür, yayından önce yeniden değerlendirme)."""
+    plain = Definition.from_dict(STORED)
+    assert plain.to_dict() == STORED and fingerprint(plain, [COLLECTION]) == STORED_FINGERPRINT
+    legacy = Definition.from_dict({**STORED, "planning": True})
+    assert legacy.plan_mode is PlanMode.WHEN_NEEDED and not hasattr(legacy, "planning")
+    assert legacy.to_dict() == {**STORED, "plan_mode": "when_needed"}
+    assert fingerprint(legacy, [COLLECTION]) != PLANNING_FINGERPRINT
+    assert fingerprint(legacy, [COLLECTION]) == fingerprint(
+        Definition.from_dict({**STORED, "plan_mode": "when_needed"}), [COLLECTION])
+
+
+async def test_plan_mode_and_workflow_for_harness(scope):
+    svc: AssistantDefinitions = AssistantDefinitionsService(scope.scope, V1)
+    owner = scope.actor()
+    async with made(scope) as m:
+        a = await svc.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
+        m.track(scope.acme, a.id)
+        got = (await svc.get(owner, a.id)).definition
+        assert (got.plan_mode, got.workflow) == (PlanMode.OFF, ())
+        rows = (WorkflowStep("Etkilenen sistemleri bul", required=True), WorkflowStep("Raporu yaz"))
+        planned = Definition("strong", "Adım adım çalış.", (), plan_mode=PlanMode.ALWAYS, workflow=rows,
+                             plan_approval=True)
+        await svc.update(owner, a.id, a.name, None, planned, [])
+        got = (await svc.get(owner, a.id)).definition
+        assert (got.plan_mode, got.workflow, got.plan_approval) == (PlanMode.ALWAYS, rows, True)
+        for bad in ({"workflow": rows}, {"plan_approval": True}):
+            with pytest.raises(AppError) as e:
+                await svc.update(owner, a.id, a.name, None, Definition("strong", "Adım adım çalış.", (), **bad), [])
+            assert _code(e) == ("validation_error", 422)
+        assert (await svc.get(owner, a.id)).definition.workflow == rows
+        # Satır sınırı kurumun `plan_steps_per_run` kısıtı (8; tavan 20'nin altında): 9 satır 422, taslak değişmez
+        many = tuple(WorkflowStep(f"Adım {i}") for i in range(9))
+        with pytest.raises(AppError) as e:
+            await svc.update(owner, a.id, a.name, None, replace(planned, workflow=many), [])
+        assert _code(e) == ("validation_error", 422) and e.value.details == [{"field": "workflow", "issue": "max:8"}]
+        assert (await svc.get(owner, a.id)).definition.workflow == rows
+        legacy = Definition.from_dict({**STORED, "planning": True})
+        await svc.update(owner, a.id, a.name, None, legacy, [])
+        got = (await svc.get(owner, a.id)).definition
+        assert (got.plan_mode, got.workflow) == (PlanMode.WHEN_NEEDED, ())

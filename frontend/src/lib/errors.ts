@@ -9,6 +9,7 @@ import { enumMap } from "@/lib/enum-map"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
+import { DOCGEN_DETAIL_MESSAGES, DOCGEN_ERRORS } from "@/lib/errors-docgen"
 import { SANDBOX_DETAIL_MESSAGES, SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
@@ -70,6 +71,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   ...CONNECTION_ERRORS,
   ...AGENT_API_ERRORS,
   ...SSO_ERRORS,
+  ...DOCGEN_ERRORS,
   unsupported_document_type: k("Bu dosya türü desteklenmiyor. PDF, DOCX, XLSX, PPTX, HTML, MD veya TXT yükle."),
   document_conflict: k("Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene."),
   storage_unavailable: k("Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
@@ -353,6 +355,7 @@ const DETAIL_MESSAGES: Record<string, DetailMessage> = {
       min: AVATAR_MIN_SIDE,
     }),
   ...SANDBOX_DETAIL_MESSAGES,
+  ...DOCGEN_DETAIL_MESSAGES,
 }
 
 function templateReason(code: string): DetailMessage {

@@ -1,8 +1,12 @@
 import { k } from "@/lib/i18n"
 import { WEB_SEARCH_TOOL } from "@/lib/web-search/api"
 
+/** Sunum aracının adı (backend `BUILTIN_TOOLS`, SM): kendi kartında (`PresentationCard`). */
+export const PRESENTATION_TOOL = "create_presentation"
+
 /** Yerleşik araçlar (docs/07): ad backend ile aynı, label/help çeviri anahtarı. Fark, şablon ve özet görünümleri
- * etiketi buradan okur; `web_search` Araçlar kutucuklarında değil, kendi kartında (WA, `WebSearchCard`). */
+ * etiketi buradan okur; `web_search` ve `create_presentation` Araçlar kutucuklarında değil, kendi kartlarında (WA
+ * `WebSearchCard`, SM `PresentationCard`). */
 export const TOOLS = [
   {
     name: "search_documents",
@@ -25,7 +29,12 @@ export const TOOLS = [
     label: k("İnternette ara"),
     help: k("İnternette arar; cevapta kaynak adresini gösterir."),
   },
+  {
+    name: PRESENTATION_TOOL,
+    label: k("Sunum hazırla"),
+    help: k("Kurum şablonuyla, PowerPoint'te düzenlenebilir .pptx sunum üretir."),
+  },
 ] as const
 
 /** Araçlar bölümündeki kutucuklar: kendi kartı olan araç hariç. */
-export const CHECKBOX_TOOLS = TOOLS.filter((x) => x.name !== WEB_SEARCH_TOOL)
+export const CHECKBOX_TOOLS = TOOLS.filter((x) => x.name !== WEB_SEARCH_TOOL && x.name !== PRESENTATION_TOOL)

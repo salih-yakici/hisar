@@ -24,6 +24,12 @@ Kural yer tutucu metnine de ürünün araç sonucunu biçimlemesine de bağlı d
 da özet sayısı 0'dan büyük (özet tutmada soru turlarından önce). Önek oranı: aynı koşunun ardışık iki isteğinde ortak
 önek (araç listesi + iletiler, karakter) / sonraki isteğin boyu; kesme ya da özet olan isteklerde ayrıca.
 
+Plan modu kapalı (`PlanMode.OFF`, PY adım 7): ölçümün nesnesi kökün bağlam yönetimi. PY'de `when_needed`
+(OS öncesi `planning=True`'nun karşılığı) plansız işte `plan_escalate_after_calls` çağrıdan sonra planlayıcıya geçer;
+uzun araç zincirli recall senaryosunda kesme ve özet kökte değil iç içe plan grafiğinde olur, istek sayısı ve önek
+ölçümü değişir. OS öncesi tabanda plan aracı modele verilip kullanılmıyordu (kökte koşu); bugün buna en yakın tanım
+plan kapalıdır.
+
 Bağlam: senaryonun `context`'i (modelinkinden büyükse modelinki) motora model bağlamı olarak verilir; kesme ve özet
 kısa sette de olsun diye. İçerik ne dosyaya ne loga yazılır; rapora ve deney çıktısına yalnızca sayılar ve senaryo /
 olgu kimlikleri girer. Önkoşul: `make up`, infra/.env içinde LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi
@@ -49,13 +55,14 @@ import engine_bench
 import experiments
 import httpx
 import yaml
+from eval_common import fold
 from patterns import run_eval as patterns  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
-from team_bench import fold
 from team_eval import rate
 
 from apps.agent_service.dependencies import input_budget
 from modules.connections.contract import TOOL_OUTPUT_LIMIT
 from modules.inference.adapters.toml_catalog import catalog
+from modules.studio.contract import PlanMode
 
 HERE = Path(__file__).resolve().parent
 
@@ -265,7 +272,7 @@ class Bench:
             return respond(s, name, args)
         out = await engine_bench.run_chat(http, self.key, self.model, _context(s, self.model_context),
                                           patterns.LIMITS, [schema(n, SET["tools"][n]) for n in s["tools"]],
-                                          SET["assistant"], turns, tool, progress)
+                                          SET["assistant"], turns, tool, progress, plan=PlanMode.OFF)
         flow, before = analyze(capture.bodies), analyze(capture.bodies[:mark["bodies"]])
         facts = score_retention(s, out["answers"])
         return {"facts": facts, "retained": sum(f["kept"] for f in facts), "total": len(facts),
@@ -280,7 +287,8 @@ class Bench:
             return respond(s, name, args)
         out = await engine_bench.run_scenario(http, self.key, self.model, _context(s, self.model_context),
                                               patterns.LIMITS, [schema(n, SET["tools"][n]) for n in s["tools"]],
-                                              SET["assistant"], s["q"].strip(), tool, orchestrator=False)
+                                              SET["assistant"], s["q"].strip(), tool, orchestrator=False,
+                                              plan=PlanMode.OFF)
         flow = analyze(capture.bodies)
         return {**score_recall(s, out["answer"]), "read": flow.reads > 0, "reads": flow.reads, "cuts": flow.cuts,
                 "summaries": flow.summaries, "requests": flow.requests, "prefix": list(flow.prefix),

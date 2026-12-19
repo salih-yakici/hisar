@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from apps.portal_api.api.connections import mcp
 from apps.portal_api.api.conversations import conversations, general_chat, playground, question_insights
+from apps.portal_api.api.docgen import templates as presentation_templates
 from apps.portal_api.api.evaluation import evaluations
 from apps.portal_api.api.guard import activity as guard_activity
 from apps.portal_api.api.guard import check as guard_check
@@ -95,7 +96,7 @@ ROUTERS = (
     assistants.router, lifecycle.router, template_export.router, template_updates.router, conversations.router,
     general_chat.router, evaluations.router, usage.router, overview.router, playground.router, models.router,
     guard_profiles.router, guard_floor.router, guard_check.router, guard_activity.router,
-    guard_status.router, embed.router, mcp.router, webhooks.router, web_search.router,
+    guard_status.router, presentation_templates.router, embed.router, mcp.router, webhooks.router, web_search.router,
     tasks.router,                                 # otonom görevler (OT O1)
     actions.router,                               # asistan işlemine dört göz (KK-B)
     tasks.public,                                 # görev olay tetiği (OT O2; API ana makinesi)

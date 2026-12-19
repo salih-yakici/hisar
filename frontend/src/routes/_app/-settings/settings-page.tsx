@@ -24,6 +24,7 @@ import { AccessHistoryPanel } from "@/features/access/components/access-history-
 import { GroupsPanel } from "@/features/access/components/groups-panel"
 import { RolesPanel } from "@/features/access/components/roles-panel"
 import { MyMemory } from "@/features/memory/components/my-memory"
+import { PresentationTemplatesPanel } from "@/features/presentations/components/presentation-templates-panel"
 import { TaskLimits } from "@/features/tasks/components/task-limits"
 import { TaskOrg } from "@/features/tasks/components/task-org"
 import { AgentInstructionsSettings } from "@/features/tenant/components/agent-instructions-settings"
@@ -148,14 +149,29 @@ export function SettingsPage() {
             </ul>
           </nav>
           <div className="flex min-w-0 flex-col gap-6">
-            <Section section={section} perms={perms} email={me.email} />
+            <Section
+              section={section}
+              perms={perms}
+              email={me.email}
+              presentations={me.features?.presentations ?? false}
+            />
           </div>
         </div>
       )}
     </div>
   )
 }
-function Section({ section, perms, email }: { section: SettingsSection; perms: readonly string[]; email: string }) {
+function Section({
+  section,
+  perms,
+  email,
+  presentations,
+}: {
+  section: SettingsSection
+  perms: readonly string[]
+  email: string
+  presentations: boolean
+}) {
   const { t } = useTranslation()
   const history = route.useSearch()
   const navigate = route.useNavigate()
@@ -257,6 +273,11 @@ function Section({ section, perms, email }: { section: SettingsSection; perms: r
               </p>
             </div>
             <SsoWizard isOwner={allowed("platform.sso.manage")} />
+          </Anchor>
+        )}
+        {allowed("docgen.templates.manage") && (
+          <Anchor id="presentation-templates">
+            <PresentationTemplatesPanel installed={presentations} />
           </Anchor>
         )}
       </>
