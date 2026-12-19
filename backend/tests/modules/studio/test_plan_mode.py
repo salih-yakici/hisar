@@ -117,8 +117,10 @@ def test_export_writes_plan_mode_and_workflow_not_planning():
     assert not {"plan_mode", "workflow", "planning"} & set(off)
 
 
-@pytest.mark.parametrize("extra,given", [({}, False), ({"plan_mode": "off"}, True), ({"planning": True}, True)])
-def test_template_records_whether_plan_mode_is_given(extra, given):
-    """PY kabul 1: şablonun plan modunu açıkça verip vermediği (eski `planning` dahil) kartta ayrı; tanım aynı kural."""
+@pytest.mark.parametrize("extra,mode", [({}, PlanMode.OFF), ({"plan_mode": "off"}, PlanMode.OFF),
+                                        ({"plan_mode": "always"}, PlanMode.ALWAYS),
+                                        ({"planning": True}, PlanMode.WHEN_NEEDED)])
+def test_template_keeps_given_plan_mode_and_reads_missing_as_off(extra, mode):
+    """PYV (ADR-109 Ek 1): şablonun açık modu (eski `planning` dahil) korunur; modu yazmayan şablon `off` okunur."""
     t = parse_template({**RAW, **extra}, max_tools=6, known_skills=set())
-    assert t.plan_mode_given is given
+    assert t.definition.plan_mode is mode

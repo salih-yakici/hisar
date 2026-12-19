@@ -38,13 +38,13 @@ async def test_catalog_lists_yaml_templates(client, idp, world):
     assert ik["verified"] is False and ik["definition"]["model"] == "strong" and ik["example_questions"]
 
 
-async def test_catalog_plan_mode_only_when_template_gives_it(client, idp, world):
-    """PY kabul 1 (K6 kapanışı): plan modunu vermeyen şablonda boş (yeni asistanın varsayılanı ön yüzde); veren
-    şablonda değeri. Saklı asistanın anahtarsız = `off` kuralı ayrı (tanım okuma yolu)."""
+async def test_catalog_plan_mode_off_unless_template_gives_it(client, idp, world):
+    """PYV (ADR-109 Ek 1): plan modunu yazmayan şablonun kartı `off` döner (saklı tanımla aynı kural); modu yazan
+    şablon kendi değeriyle gelir."""
     await _setup(client, idp, world)
     modes = {t["slug"]: t["definition"]["plan_mode"] for t in (await client.get("/catalog/assistants")).json()}
     assert (modes["general-document"], modes["vulnerability-impact-analysis"], modes["satisfaction-survey"]) == (
-        None, "when_needed", "off")
+        "off", "when_needed", "off")
 
 
 async def test_fork_template_with_collections_three_clicks(client, idp, world):
