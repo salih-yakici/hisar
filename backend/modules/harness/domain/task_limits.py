@@ -28,7 +28,6 @@ USAGE_GROUPS: dict[str, tuple[Limit, ...]] = {"user_budget": (Limit.USER_MONTHLY
 # Web araması (WA, ADR-107): açma kurumun kararı (kurum sahibi, varsayılan kapalı); aylık sınır operatörün, kurum görür
 WEB_GROUPS: dict[str, tuple[Limit, ...]] = {"web_search": (Limit.WEB_SEARCH_ALLOWED,)}
 WEB_PLATFORM: tuple[Limit, ...] = (Limit.WEB_SEARCHES_PER_MONTH,)
-TENANT_ACTOR = "kurum:"          # kurumun değişikliği geçmişte bu önekle (operatörünkinden ayrılır)
 
 
 def group_of(limit: Limit, groups: dict[str, tuple[Limit, ...]] = TENANT_GROUPS) -> str:
