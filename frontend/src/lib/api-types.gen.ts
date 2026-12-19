@@ -7441,6 +7441,8 @@ export interface components {
         };
         /** GeneralAssistantIn */
         GeneralAssistantIn: {
+            /** Charts */
+            charts?: boolean | null;
             /** Code Exec */
             code_exec?: boolean | null;
             /** Documents */
@@ -7456,6 +7458,8 @@ export interface components {
             instructions: string;
             /** Plan Mode Allowed */
             plan_mode_allowed?: boolean | null;
+            /** Presentations */
+            presentations?: boolean | null;
             /** User Memory */
             user_memory?: boolean | null;
             /** Web Search */
@@ -7470,6 +7474,8 @@ export interface components {
             changed_at: string | null;
             /** Changed By */
             changed_by: string | null;
+            /** Charts */
+            charts?: boolean | null;
             /** Code Exec */
             code_exec?: boolean | null;
             /** Documents */
@@ -7482,6 +7488,8 @@ export interface components {
             instructions: string;
             /** Plan Mode Allowed */
             plan_mode_allowed?: boolean | null;
+            /** Presentations */
+            presentations?: boolean | null;
             /** User Memory */
             user_memory?: boolean | null;
             /** Web Search */

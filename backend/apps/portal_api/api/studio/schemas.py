@@ -27,6 +27,8 @@ class GeneralAssistantIn(BaseModel):
     user_memory: bool | None = None
     web_search: bool | None = None
     plan_mode_allowed: bool | None = None
+    charts: bool | None = None
+    presentations: bool | None = None
 
 
 class AgentSettingsIn(BaseModel):
@@ -52,6 +54,8 @@ class GeneralAssistantOut(OutModel):
     user_memory: bool | None = None
     web_search: bool | None = None
     plan_mode_allowed: bool | None = None
+    charts: bool | None = None
+    presentations: bool | None = None
 
 
 class GeneralAssistantCollectionsIn(BaseModel):

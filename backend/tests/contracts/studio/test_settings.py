@@ -85,7 +85,8 @@ async def test_general_switches_partial_update_and_content_free_audit(scope):
     assert before.switches() == {GeneralSwitch.CODE_EXEC: True, GeneralSwitch.FILE_UPLOAD: True,
                                  GeneralSwitch.DOCUMENTS: True, GeneralSwitch.USER_MEMORY: True,
                                  GeneralSwitch.WEB_SEARCH: False,                  # K1: web kapalı, öbürleri açık
-                                 GeneralSwitch.PLAN_MODE_ALLOWED: True}            # göç B: plan modu açık
+                                 GeneralSwitch.PLAN_MODE_ALLOWED: True,            # göç B: plan modu açık
+                                 GeneralSwitch.CHARTS: True, GeneralSwitch.PRESENTATIONS: True}   # göç C: açık
     try:
         saved = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
                                switches={GeneralSwitch.WEB_SEARCH: True, GeneralSwitch.CODE_EXEC: False})
@@ -97,6 +98,13 @@ async def test_general_switches_partial_update_and_content_free_audit(scope):
                                   switches={GeneralSwitch.PLAN_MODE_ALLOWED: False})
         assert planless == replace(again, plan_mode_allowed=False, changed_at=planless.changed_at)  # yalnız o
         again = planless
+        chartless = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
+                                   switches={GeneralSwitch.CHARTS: False})
+        assert chartless == replace(again, charts=False, changed_at=chartless.changed_at)        # göç C: yalnız o
+        deckless = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
+                                  switches={GeneralSwitch.PRESENTATIONS: False})
+        assert deckless == replace(chartless, presentations=False, changed_at=deckless.changed_at)
+        again = deckless
         assert await svc.get(member) == again                                   # üye anahtarları görür
         assert (await svc.get(scope.actor(scope.globex))).switches() == before.switches()    # kurum başına
         with pytest.raises(AppError) as e:
@@ -105,7 +113,8 @@ async def test_general_switches_partial_update_and_content_free_audit(scope):
         detail = (await _audits(scope, scope.acme))[-1]
         assert detail == {"enabled": True, "instructions": True, "code_exec": False, "file_upload": True,
                           "documents": False, "user_memory": True, "web_search": True, "plan_mode_allowed": False,
-                          "collections": 0}
+                          "charts": False, "presentations": False, "collections": 0}
+        assert (await _audits(scope, scope.acme))[-2]["charts"] is False                # ayrı alan, ayrı kayıt
         assert "Gizli" not in str(detail)                                      # koşul 6: içerik yok
     finally:
         await svc.save(owner, enabled=True, instructions=None, switches=before.switches())

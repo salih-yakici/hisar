@@ -443,10 +443,11 @@ POST   /assistants/{id}/avatar/upload multipart → Assistant   (PNG/JPEG/WebP �
 DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana dön)
 GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
-                                              documents, user_memory, web_search, plan_mode_allowed}
-                                              (chat.use; ADR-037)
+                                              documents, user_memory, web_search, plan_mode_allowed, charts,
+                                              presentations}   (chat.use; ADR-037)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
-                                              user_memory?, web_search?, plan_mode_allowed?}  → aynı
+                                              user_memory?, web_search?, plan_mode_allowed?, charts?,
+                                              presentations?}  → aynı
                                               (studio.assistants.manage)
                                               (instructions verilmezse boşalır; anahtarlar verilmezse değişmez)
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)

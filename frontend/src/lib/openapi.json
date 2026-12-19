@@ -7318,6 +7318,17 @@
       },
       "GeneralAssistantIn": {
         "properties": {
+          "charts": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charts"
+          },
           "code_exec": {
             "anyOf": [
               {
@@ -7371,6 +7382,17 @@
               }
             ],
             "title": "Plan Mode Allowed"
+          },
+          "presentations": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presentations"
           },
           "user_memory": {
             "anyOf": [
@@ -7427,6 +7449,17 @@
             ],
             "title": "Changed By"
           },
+          "charts": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charts"
+          },
           "code_exec": {
             "anyOf": [
               {
@@ -7478,6 +7511,17 @@
               }
             ],
             "title": "Plan Mode Allowed"
+          },
+          "presentations": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presentations"
           },
           "user_memory": {
             "anyOf": [

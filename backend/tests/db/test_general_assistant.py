@@ -3,7 +3,7 @@
 GY (göç 0122): anahtarların kod varsayılanı sütun varsayılanıyla aynı; genel sohbete bağlı koleksiyonlar RLS'li
 (USING + WITH CHECK), kurum başına, hisar_ro'ya kapalı, uygulama rolünde UPDATE yok. Göç 0123 (göç B):
 `plan_mode_allowed` aynı varsayılan eşitliğine girer; geri alınınca sütun düşer, yeniden kurulunca satırlı kurum
-varsayılanı (açık) görür."""
+varsayılanı (açık) görür. Göç 0124 (göç C): `charts`, `presentations` için aynısı; geri alma 0123'ü korur."""
 import dataclasses
 import uuid
 
@@ -89,6 +89,37 @@ async def test_plan_mode_column_downgrades_and_upgrades(migrated, owner_engine, 
     assert await _plan_column(owner_engine) == ("true", "NO")
     async with tenant_session(sessions, acme["tenant"]) as s:
         assert (await PgGeneralAssistantRepository(s, acme["tenant"]).get()).plan_mode_allowed is True
+
+
+async def _columns(owner_engine, names: tuple[str, ...]) -> dict[str, tuple[str, str]]:
+    async with owner_engine.connect() as conn:
+        rows = (await conn.execute(text("""
+            SELECT column_name, column_default, is_nullable FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'tenant_general_assistant'
+               AND column_name = ANY(:names)"""), {"names": list(names)})).all()
+    return {r.column_name: (r.column_default, r.is_nullable) for r in rows}
+
+
+async def test_chart_presentation_columns_downgrade_and_upgrade(migrated, owner_engine, app_engine, tenants):
+    """Göç 0124: downgrade iki sütunu düşürür (0123'ün `plan_mode_allowed`'ı kalır), upgrade satırlı kuruma
+    varsayılanı (açık) verir. Test sonunda şema head'de, kurum varsayılanda."""
+    acme, names = tenants["acme"], ("charts", "presentations")
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        await PgGeneralAssistantRepository(s, acme["tenant"]).save(
+            enabled=True, instructions="", actor="test",
+            switches={GeneralSwitch.CHARTS: False, GeneralSwitch.PRESENTATIONS: False})
+    try:
+        assert await _columns(owner_engine, names) == dict.fromkeys(names, ("true", "NO"))
+        _alembic(migrated, "downgrade", "0123")
+        assert await _columns(owner_engine, names) == {}
+        assert await _plan_column(owner_engine) == ("true", "NO")              # göç B'ye dokunmaz
+    finally:
+        _alembic(migrated, "upgrade", "head")
+    assert await _columns(owner_engine, names) == dict.fromkeys(names, ("true", "NO"))
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        got = await PgGeneralAssistantRepository(s, acme["tenant"]).get()
+    assert (got.charts, got.presentations) == (True, True)
 
 
 async def test_general_collections_rls_per_tenant(app_engine, ro_engine, tenants):
