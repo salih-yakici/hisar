@@ -29,6 +29,7 @@ export function StepCapabilities({
   browserNoDomains = false,
   webSearchAvailable = false,
   presentationsAvailable = false,
+  canManagePresentations = false,
 }: {
   form: Form
   self?: string
@@ -37,6 +38,7 @@ export function StepCapabilities({
   browserNoDomains?: boolean
   webSearchAvailable?: boolean
   presentationsAvailable?: boolean
+  canManagePresentations?: boolean
 }) {
   const skills = useSkills()
   const { errors } = form.formState
@@ -185,7 +187,7 @@ export function StepCapabilities({
       <CodeExecCard form={form} available={codeExecAvailable} />
       <BrowserCard form={form} available={browserAvailable} noDomains={browserNoDomains} />
       <WebSearchCard form={form} installed={webSearchAvailable} />
-      <PresentationCard form={form} installed={presentationsAvailable} />
+      <PresentationCard form={form} installed={presentationsAvailable} canManage={canManagePresentations} />
       <VoiceChannelCard form={form} />
       {voiceOn ? (
         <OutcomeCard form={form} />

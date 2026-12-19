@@ -69,7 +69,7 @@ const PERMISSION_LABELS: Record<Perm, string> = {
   "marketplace.manage": k("Pazaryerinden ajan kur, kaldır, yapılandır"),
   "sandbox.domains.view": k("Sandbox internet izinlerini gör"),
   "sandbox.domains.manage": k("Sandbox internet izinlerini yönet"),
-  "docgen.templates.manage": k("Kurum sunum şablonlarını ve logolarını yönet"),
+  "docgen.templates.manage": k("Kurum sunum şablonlarını ve logolarını yönet, sunum hazırlamayı aç / kapat"),
 }
 
 /** Modül (iznin ilk parçası) → ekrandaki grup başlığı. Sıra ekrandaki sıradır. */

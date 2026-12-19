@@ -80,6 +80,8 @@ type WizardProps = {
   webSearchAvailable?: boolean
   /** Sunum motoru bu kurulumda açık mı (/auth/me features.presentations; SM) */
   presentationsAvailable?: boolean
+  /** Kurumun sunum anahtarını değiştirebilir mi (`docgen.templates.manage`; GY 9c): kart notunda Ayarlar bağlantısı */
+  canManagePresentations?: boolean
 }
 /** Dış formsuz adımlar (Değerlendir, Dene ve yayınla): İleri form göndermez, adım değiştirir. */
 const UNFRAMED: WizardStepId[] = ["evaluate", "try"]
@@ -105,6 +107,7 @@ function WizardBody({
   browserNoDomains = false,
   webSearchAvailable = false,
   presentationsAvailable = false,
+  canManagePresentations = false,
   templates,
   onChangeStart,
 }: WizardProps & { templates: Template[] }) {
@@ -321,6 +324,7 @@ function WizardBody({
               browserNoDomains={browserNoDomains}
               webSearchAvailable={webSearchAvailable}
               presentationsAvailable={presentationsAvailable}
+              canManagePresentations={canManagePresentations}
             />
           )}
           {id === "behavior" && <StepBehavior form={form} templates={templates} guard={guard} />}

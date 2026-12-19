@@ -107,6 +107,15 @@ describe("kısıt etiketi ve biçimi", () => {
     ])
   })
 
+  it("kurumda sunum hazırlama: bayrak açık / kapalı, kurum ayarlarında (GY 9c)", () => {
+    expect(limitLabel("presentations_allowed")).toBe("Asistanlar sunum hazırlayabilir")
+    expect(formatLimit("presentations_allowed", 1)).toBe("açık")
+    expect(formatLimit("presentations_allowed", 0)).toBe("kapalı")
+    expect(customerLimits({ presentations_allowed: 0, presentation_slides_max: 30 })).toEqual([
+      { key: "presentations_allowed", label: "Asistanlar sunum hazırlayabilir", value: "kapalı" },
+    ])
+  })
+
   it("plan kısıtlarının panel adı ve birimi var; plana geçişte 0 kapalı (PY)", () => {
     for (const key of ["plan_steps_per_run", "plan_timeout_s", "plan_token_budget", "plan_escalate_after_calls"])
       expect(limitLabel(key), key).not.toBe(key)

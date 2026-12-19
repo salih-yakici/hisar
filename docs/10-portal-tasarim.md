@@ -471,11 +471,15 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 - Durum URL'de: konuşma paylaşılabilir, geri tuşu çalışır. 👍/👎 her cevapta; paylaşım yalnızca asistanlarda.
 - Genel asistan ayarı Ayarlar › Asistanlar'da (GY, ADR-037 eki; react-hook-form + zod): aç/kapat, kurum talimatı ve
   genel sohbet yetenekleri — **Kod çalıştırma**, **Dosya ekleme**, **Belge araması**, **Kişisel bellek**, **Planlama** (varsayılan
-  açık; çok adımlı işte gerektiğinde plan çıkarıp adım adım yürütür, kapalıyken genel asistan plan yapmaz) ve
-  **İnternette arama** (varsayılan kapalı); her biri kurum anahtarı, yanıtta alan yoksa varsayılan. İnternette
-  arama açıkken yurt dışı aktarım notu (`lib/web-search/transfer-note`); belge araması ya da dosya ekleme de açıksa
-  "belge ve dosya içeriğinden parçalar arama sorgusuna girebilir" uyarısı; kurulumda ya da kurumda (Koruma ›
-  İnternette arama) kapalıysa not. **Genel sohbetin arayacağı koleksiyonlar** (`CollectionPicker`) yalnızca
+  açık; çok adımlı işte gerektiğinde plan çıkarıp adım adım yürütür, kapalıyken genel asistan plan yapmaz),
+  **İnternette arama** (varsayılan kapalı), **Grafik** ve **Sunum** (GY 9c, varsayılan açık); her biri kurum
+  anahtarı, yanıtta alan yoksa varsayılan. İnternette arama açıkken yurt dışı aktarım notu
+  (`lib/web-search/transfer-note`); belge araması ya da dosya ekleme de açıksa "belge ve dosya içeriğinden parçalar
+  arama sorgusuna girebilir" uyarısı; kurulumda ya da kurumda (Koruma › İnternette arama) kapalıysa not. Sunum açıkken
+  kurulumda (`features.presentations`) kapalıysa kurulum notu, kurumda (`limits.presentations_allowed`) kapalıysa
+  not: `docgen.templates.manage` izinliye Ayarlar › Sunum şablonları bağlantısı, öbürüne "kurum yöneticisi açınca
+  genel asistan sunum hazırlar". Sunum kapalı ve Kod çalıştırma açıksa "genel asistan kodla dosya (.pptx dahil)
+  üretebilir; onu Kod çalıştırma anahtarı kapatır" notu. **Genel sohbetin arayacağı koleksiyonlar** (`CollectionPicker`) yalnızca
   `studio.assistants.manage` izniyle görünür ve değişir; açıklama genel sohbete göre: her çalışan yalnızca kendi
   gruplarının gördüğünde arar, API anahtarı ve görevlerde genel asistan belge aramaz. Koleksiyon seçilmemişse
   yönlendiren not. İzinsiz kullanıcı anahtarları salt okunur görür, koleksiyonları görmez (istek de atılmaz). Kayıtta
@@ -680,7 +684,20 @@ panelinde "Web tarayıcısı" rozeti. Sohbette adım "mcp:Web tarayıcısı/brow
 **Sunum hazırla (SM, ADR-108):** ③ Yetenekler'de İnternette ara kartının altında "Sunum hazırla" kartı: seçilince
 `tools`'a `create_presentation` girer (araç sayısına dahil, Araçlar kutucuklarında yok). Kurulumda sunum motoru kapalıysa
 (`/auth/me` › `features.presentations`) kart pasif ve not görünür; seçili kalmışsa kapatılabilir. Açıkken Ayarlar › Sunum
-şablonları bağlantısı. Sohbette adım "Sunum hazırladı: “<başlık>”".
+şablonları bağlantısı. Kurumda sunum hazırlama kapalıysa (GY 9c; `/tenants/me` › `limits.presentations_allowed`,
+`useTenantLimits`) kart yine pasif ve notlu; seçim silinmez, kurum açınca geri gelir. Notta `docgen.templates.manage`
+izinliye Ayarlar › Sunum şablonları bağlantısı, öbürüne "kurum yöneticisi açınca asistan sunum hazırlar" (izin
+sihirbaza `canManagePresentations` propuyla rotadan gelir). Sohbette adım "Sunum hazırladı: “<başlık>”".
+
+**Kurumda sunum hazırlama (GY 9c, ADR-108 GY eki):** Sunum şablonları bölümünün başında tek anahtar; kurumun bütün
+asistanlarında ve genel sohbette sunumu açar ya da kapatır (varsayılan açık, K4). Değer `/tenants/me` ›
+`limits.presentations_allowed`, yazma `PUT /tenants/me/presentations` (`{allowed, reason?}`); yalnızca
+`docgen.templates.manage` değiştirir (K5). react-hook-form + zod: anahtar değişince isteğe bağlı gerekçe (en çok 300,
+denetim kaydına) ve Kaydet / Vazgeç; açma ve kapama onaysız (veri binadan çıkmaz); kaydedince `/tenants/me` yenilenir.
+Dört durum: iskelet, hata + Tekrar dene, dolu (açık / kapalı açıklaması). Kurulumda sunum motoru kapalıyken pasif,
+kurulum notuna bağlı. Her zaman görünen not: "Bu anahtar kodla üretilen dosyaları kapsamaz: kod çalıştırma açık
+asistanlar kodla dosya (.pptx dahil) üretebilir; onu kod çalıştırma anahtarı kapatır." (kayıt §23). Şablon listesi
+anahtardan bağımsız. Kurum kısıtları özetinde "Asistanlar sunum hazırlayabilir: açık / kapalı".
 
 **Sunum şablonları (SM):** Ayarlar › Kurum'da; dört durum (iskelet; boşta Hisar şablonunun kullanıldığını söyleyen
 cümle + "İlk şablonunu yükle"; hata + Tekrar dene; tablo). Sürükle-bırak alanı (.pptx / .potx, boyut ve sayı sınırı

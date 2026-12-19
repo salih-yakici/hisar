@@ -1,5 +1,6 @@
 /** Genel asistan ayarı (ADR-037, GY adım 7): yetenek anahtarları, koleksiyon bağı (yalnızca izinle), web notu ve
- * içerik uyarısı (security koşul 5). Ayarlar › Asistanlar bölümü gerçek rota ağacıyla çizilir. */
+ * içerik uyarısı (security koşul 5); grafik ve sunum satırları, kurum sunumu kapalıyken not (GY 9c). Ayarlar ›
+ * Asistanlar bölümü gerçek rota ağacıyla çizilir. */
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -9,9 +10,17 @@ import { PENDING, apiError, me, renderRoute, stubApi, type Routes } from "@/test
 const PAGE = "/settings?section=assistants"
 const SETTINGS = "/tenants/me/general-assistant"
 const LINKS = "/tenants/me/general-assistant/collections"
-const MANAGER = me(["studio.assistants.manage"], {
-  features: { browser: false, chat_streaming: true, code_exec: true, semantic_guard: false, web_search: true },
-})
+const FEATURES = {
+  browser: false,
+  chat_streaming: true,
+  code_exec: true,
+  semantic_guard: false,
+  web_search: true,
+  presentations: true,
+}
+const MANAGER = me(["studio.assistants.manage"], { features: FEATURES })
+// Sunum anahtarını da değiştirebilen (Ayarlar bağlantısını görür)
+const ADMIN = me(["studio.assistants.manage", "docgen.templates.manage"], { features: FEATURES })
 // Yayın izni olan ama asistan yönetemeyen: bölümü görür, ayarı değiştiremez
 const VIEWER = me(["studio.assistants.publish", "studio.assistants.view"])
 
@@ -26,6 +35,8 @@ const BASE = {
   user_memory: true,
   web_search: false,
   plan_mode_allowed: true,
+  charts: true,
+  presentations: true,
 }
 // Ayar PUT gövdesi (değişiklik yokken): yanıttaki iz alanları gövdeye girmez
 const BASE_BODY = {
@@ -36,6 +47,8 @@ const BASE_BODY = {
   documents: true,
   user_memory: true,
   web_search: false,
+  charts: true,
+  presentations: true,
 }
 const collection = (id: string, name: string, groups: string[] = []) => ({
   id,
@@ -122,6 +135,8 @@ describe("Genel asistan ayarı", () => {
       user_memory: true,
       web_search: false,
       plan_mode_allowed: true,
+      charts: true,
+      presentations: true,
     })
   })
 
@@ -192,6 +207,67 @@ describe("Genel asistan ayarı", () => {
     expect(form.getByRole("switch", { name: "Belge araması" })).toBeChecked()
     expect(form.getByRole("switch", { name: "İnternette arama" })).not.toBeChecked()
     expect(form.getByRole("switch", { name: "Planlama" })).toBeChecked()
+    expect(form.getByRole("switch", { name: "Grafik" })).toBeChecked()
+    expect(form.getByRole("switch", { name: "Sunum" })).toBeChecked()
+  })
+
+  it("grafik ve sunum kapatılınca gövdede false; koleksiyon PUT'u yok", async () => {
+    const fetch = stubApi(full())
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    await form.findByRole("checkbox", { name: /İK politikaları/ })
+    await userEvent.click(form.getByRole("switch", { name: "Grafik" }))
+    await userEvent.click(form.getByRole("switch", { name: "Sunum" }))
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    await waitFor(() => expect(bodyOf(fetch, SETTINGS)).toBeDefined())
+    expect(bodyOf(fetch, SETTINGS)).toEqual({
+      ...BASE_BODY,
+      plan_mode_allowed: true,
+      charts: false,
+      presentations: false,
+    })
+    expect(bodyOf(fetch, LINKS)).toBeUndefined()
+  })
+
+  it("sunum: kurumda kapalıysa izinliye not ve Ayarlar bağlantısı", async () => {
+    stubApi(full({ "/tenants/me": { limits: { presentations_allowed: 0 } } }))
+    await renderRoute(PAGE, ADMIN)
+    const form = await panel()
+    expect(
+      await form.findByText(/Kurumunda sunum hazırlama kapalı; açılana kadar genel asistan sunum hazırlamaz/)
+    ).toBeInTheDocument()
+    expect(form.getByRole("link", { name: "Ayarlar › Sunum şablonları" })).toHaveAttribute(
+      "href",
+      "/settings?section=org#presentation-templates"
+    )
+  })
+
+  it("sunum: kurumda kapalıysa izinsize 'kurum yöneticisi açınca', bağlantı yok", async () => {
+    stubApi(full({ "/tenants/me": { limits: { presentations_allowed: 0 } } }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    expect(
+      await form.findByText("Kurumunda sunum hazırlama kapalı; kurum yöneticisi açınca genel asistan sunum hazırlar.")
+    ).toBeInTheDocument()
+    expect(form.queryByRole("link", { name: "Ayarlar › Sunum şablonları" })).toBeNull()
+  })
+
+  it("sunum: kurulumda kapalıysa kurulum notu; kurumda açıksa not yok", async () => {
+    stubApi(full({ "/tenants/me": { limits: { presentations_allowed: 1 } } }))
+    await renderRoute(PAGE, me(["studio.assistants.manage"], { features: { ...FEATURES, presentations: false } }))
+    const form = await panel()
+    expect(form.getByText(/Sunum hazırlama bu kurulumda henüz kapalı/)).toBeInTheDocument()
+    expect(form.queryByText(/Kurumunda sunum hazırlama kapalı/)).toBeNull()
+  })
+
+  it("sunum kapalı, kod çalıştırma açık: kodla .pptx notu; kod da kapanınca not kalkar", async () => {
+    stubApi(full({ [SETTINGS]: { ...BASE, presentations: false } }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    const note = /genel asistan kodla dosya \(.pptx dahil\) üretebilir; onu Kod çalıştırma anahtarı kapatır/
+    expect(form.getByText(note)).toBeInTheDocument()
+    await userEvent.click(form.getByRole("switch", { name: "Kod çalıştırma" }))
+    expect(form.queryByText(note)).toBeNull()
   })
 
   it("planlama: kurum kapattıysa kapalı görünür; açıp kaydedince gövdede alan, koleksiyon PUT'u yok", async () => {

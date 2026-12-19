@@ -679,5 +679,7 @@
   "Her zaman": "Always",
   "Her işte önce planı çıkarır, sonra adımları sırayla yürütür.": "Always drafts a plan first, then runs the steps in order.",
   "Satırı yaz ya da sil.": "Fill in the step or delete it.",
-  "En fazla {{max}} satır.": "At most {{max}} steps."
+  "En fazla {{max}} satır.": "At most {{max}} steps.",
+  "Kurumunda sunum hazırlama kapalı; açılana kadar asistan sunum hazırlamaz. Seçim saklanır.": "Creating presentations is off in your organization; the agent won't create presentations until it is turned on. The selection is kept.",
+  "Kurumunda sunum hazırlama kapalı; kurum yöneticisi açınca asistan sunum hazırlar. Seçim saklanır.": "Creating presentations is off in your organization; the agent will create presentations once an organization administrator turns it on. The selection is kept."
 }

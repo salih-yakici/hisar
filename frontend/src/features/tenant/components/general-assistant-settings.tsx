@@ -37,16 +37,20 @@ const SAME_SET = (a: readonly string[], b: readonly (string | undefined)[]) =>
 
 /**
  * Yerleşik genel asistan (ADR-037, GY): Sohbet ekranındaki asistan. Kurum açar / kapatır, talimat ekler ve yetenekleri
- * tek tek açar (kod, dosya, belge, bellek, planlama, internet); belge araması için koleksiyon bağlar. Talimat platformun temel
- * talimatının ardına eklenir. `canEdit` (`studio.assistants.manage`) yoksa ayar salt okunur, koleksiyonlar gizli;
- * yetki backend'de.
+ * tek tek açar (kod, dosya, belge, bellek, planlama, internet, grafik, sunum); belge araması için koleksiyon bağlar.
+ * Talimat platformun temel talimatının ardına eklenir. `canEdit` (`studio.assistants.manage`) yoksa ayar salt okunur,
+ * koleksiyonlar gizli; yetki backend'de.
  */
 export function GeneralAssistantSettings({
   canEdit,
   webSearchInstalled = false,
+  presentationsInstalled = false,
+  canManagePresentations = false,
 }: {
   canEdit: boolean
   webSearchInstalled?: boolean
+  presentationsInstalled?: boolean
+  canManagePresentations?: boolean
 }) {
   const settings = useGeneralAssistant()
   const links = useGeneralAssistantCollections(canEdit)
@@ -59,6 +63,8 @@ export function GeneralAssistantSettings({
       collectionIds={links.data?.collection_ids ?? []}
       canEdit={canEdit}
       webSearchInstalled={webSearchInstalled}
+      presentationsInstalled={presentationsInstalled}
+      canManagePresentations={canManagePresentations}
     />
   )
 }
@@ -68,11 +74,15 @@ function GeneralAssistantForm({
   collectionIds,
   canEdit,
   webSearchInstalled,
+  presentationsInstalled,
+  canManagePresentations,
 }: {
   data: GeneralAssistant
   collectionIds: string[]
   canEdit: boolean
   webSearchInstalled: boolean
+  presentationsInstalled: boolean
+  canManagePresentations: boolean
 }) {
   const { t } = useTranslation()
   const save = useUpdateGeneralAssistant()
@@ -192,7 +202,13 @@ function GeneralAssistantForm({
         )}
       </FormField>
 
-      <GeneralCapabilitySwitches form={form} disabled={locked || !enabled} webSearchInstalled={webSearchInstalled} />
+      <GeneralCapabilitySwitches
+        form={form}
+        disabled={locked || !enabled}
+        webSearchInstalled={webSearchInstalled}
+        presentationsInstalled={presentationsInstalled}
+        canManagePresentations={canManagePresentations}
+      />
 
       {canEdit && <GeneralCollections form={form} disabled={locked || !enabled} />}
 

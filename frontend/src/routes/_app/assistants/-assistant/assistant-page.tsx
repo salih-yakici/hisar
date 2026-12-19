@@ -104,6 +104,7 @@ export function AssistantPage() {
         browserAvailable={me.features?.browser ?? false}
         webSearchAvailable={me.features?.web_search ?? false}
         presentationsAvailable={me.features?.presentations ?? false}
+        canManagePresentations={can(me, "docgen.templates.manage")}
         browserNoDomains={networkClosed}
         evaluation={(draft) => (
           <EvalPanel

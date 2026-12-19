@@ -186,5 +186,12 @@
   "Genel sohbetin arayacağı koleksiyonlar": "Collections searched in general chat",
   "Genel sohbette her çalışan bu koleksiyonlardan yalnızca kendi gruplarının görebildiğinde arar; rozet koleksiyonu kimlerin görebildiğini gösterir. API anahtarıyla ya da görevlerde genel asistan belge aramaz.": "In general chat, each employee only searches the collections their own groups can see; the badge shows who can see a collection. With an API key or in tasks, the general agent does not search documents.",
   "Belge araması kapalı. Seçim saklanır; açınca genel asistan bu koleksiyonlarda arar.": "Document search is off. The selection is kept; once you turn it on, the general agent searches these collections.",
-  "Henüz koleksiyon seçilmedi. Seçene kadar genel asistan belge aramaz.": "No collection selected yet. The general agent won't search documents until you select one."
+  "Henüz koleksiyon seçilmedi. Seçene kadar genel asistan belge aramaz.": "No collection selected yet. The general agent won't search documents until you select one.",
+  "Sayısal karşılaştırmayı, dağılımı ya da zaman içindeki değişimi cevapta grafikle gösterir.": "Shows numeric comparisons, distributions or changes over time as a chart in the answer.",
+  "Sunum": "Presentations",
+  "İstenen sunumu kurum şablonuyla .pptx olarak hazırlar; çalışan sohbette indirir.": "Creates the requested presentation as a .pptx with the organization template; the employee downloads it in chat.",
+  "Kod çalıştırma açık: genel asistan kodla dosya (.pptx dahil) üretebilir; onu Kod çalıştırma anahtarı kapatır.": "Code execution is on: the general agent can produce files with code (.pptx included); the Code execution switch turns that off.",
+  "Sunum hazırlama bu kurulumda henüz kapalı. Ayar saklanır; açılınca genel asistan sunum hazırlar.": "Creating presentations is not yet available in this installation. The setting is kept; the general agent will create presentations once it is enabled.",
+  "Kurumunda sunum hazırlama kapalı; açılana kadar genel asistan sunum hazırlamaz.": "Creating presentations is off in your organization; the general agent won't create presentations until it is turned on.",
+  "Kurumunda sunum hazırlama kapalı; kurum yöneticisi açınca genel asistan sunum hazırlar.": "Creating presentations is off in your organization; the general agent will create presentations once an organization administrator turns it on."
 }

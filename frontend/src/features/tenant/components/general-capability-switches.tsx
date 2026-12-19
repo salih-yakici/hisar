@@ -1,5 +1,7 @@
 /** Genel sohbet yetenek anahtarları (GY, ADR-037 eki): her biri kurum anahtarı. Web araması açıkken yurt dışı
- * aktarım notu; belge ya da dosya da açıksa içerik uyarısı (security koşul 5); kurumda web araması kapalıysa not. */
+ * aktarım notu; belge ya da dosya da açıksa içerik uyarısı (security koşul 5); kurumda web araması kapalıysa not.
+ * Sunum (GY 9c): kurulumda ya da kurumda (`presentations_allowed`) kapalıysa not; kapalıyken kod çalıştırma açıksa
+ * kodla dosya üretiminin bu anahtarla kapanmadığı yazılır (kayıt §23). */
 import { useId } from "react"
 import { Link } from "@tanstack/react-router"
 import { Controller, useWatch, type UseFormReturn } from "react-hook-form"
@@ -8,6 +10,7 @@ import { useTranslation } from "react-i18next"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { k } from "@/lib/i18n"
+import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { useWebSearchSettings } from "@/lib/web-search/hooks"
 import { TRANSFER_NOTE } from "@/lib/web-search/transfer-note"
 import type { GeneralAssistantFormValues, GeneralCapability } from "../schemas"
@@ -51,24 +54,46 @@ const CAPABILITIES: readonly { key: GeneralCapability; title: string; detail: st
     title: k("İnternette arama"),
     detail: k("Kurum belgelerinde olmayan güncel bilgiyi internette arar; cevapta kullandığı adresi yazar."),
   },
+  {
+    key: "charts",
+    title: k("Grafik"),
+    detail: k("Sayısal karşılaştırmayı, dağılımı ya da zaman içindeki değişimi cevapta grafikle gösterir."),
+  },
+  {
+    key: "presentations",
+    title: k("Sunum"),
+    detail: k("İstenen sunumu kurum şablonuyla .pptx olarak hazırlar; çalışan sohbette indirir."),
+  },
 ]
 
 export function GeneralCapabilitySwitches({
   form,
   disabled,
   webSearchInstalled,
+  presentationsInstalled,
+  canManagePresentations,
 }: {
   form: UseFormReturn<GeneralAssistantFormValues>
   disabled: boolean
   /** İnternette arama bu kurulumda açık mı (`/auth/me` features.web_search; rota verir) */
   webSearchInstalled: boolean
+  /** Sunum motoru bu kurulumda açık mı (`/auth/me` features.presentations; rota verir) */
+  presentationsInstalled: boolean
+  /** Kurumun sunum anahtarını değiştirebilir mi (`docgen.templates.manage`): Ayarlar bağlantısı yalnızca ona */
+  canManagePresentations: boolean
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const [web, documents, files] = useWatch({ control: form.control, name: ["web_search", "documents", "file_upload"] })
+  const [web, documents, files, slides, code] = useWatch({
+    control: form.control,
+    name: ["web_search", "documents", "file_upload", "presentations", "code_exec"],
+  })
   // Kurumun web araması ayarı yalnızca kurulumda açıkken okunur; okunamazsa not yok (yetki backend'de)
   const tenantWeb = useWebSearchSettings(webSearchInstalled && web)
   const tenantWebOff = webSearchInstalled && tenantWeb.isSuccess && !tenantWeb.data.allowed
+  // Kurumun sunum anahtarı `/tenants/me` kısıtlarından; yüklenene kadar önerilen varsayılan (açık), not yok
+  const limits = useTenantLimits()
+  const tenantSlidesOff = presentationsInstalled && !limits.presentations_allowed
   return (
     <fieldset className="flex flex-col">
       <legend className="mb-1 text-sm font-medium">{t("Genel sohbette neler yapabilir")}</legend>
@@ -123,9 +148,70 @@ export function GeneralCapabilitySwitches({
                 )}
               </div>
             )}
+            {c.key === "presentations" && (
+              <PresentationsNotes
+                on={slides}
+                codeOn={code}
+                installed={presentationsInstalled}
+                tenantOff={tenantSlidesOff}
+                canManage={canManagePresentations}
+              />
+            )}
           </li>
         ))}
       </ul>
     </fieldset>
+  )
+}
+
+/** Sunum satırının notları: açıkken kurulum ya da kurum kapalıysa neden çalışmayacağı; kapalıyken kod çalıştırma
+ * açıksa kodla üretilen dosyanın bu anahtarla kapanmadığı. */
+function PresentationsNotes({
+  on,
+  codeOn,
+  installed,
+  tenantOff,
+  canManage,
+}: {
+  on: boolean
+  codeOn: boolean
+  installed: boolean
+  tenantOff: boolean
+  canManage: boolean
+}) {
+  const { t } = useTranslation()
+  if (!on)
+    return codeOn ? (
+      <p className="border-t pt-2 text-label break-words text-muted-foreground">
+        {t(
+          "Kod çalıştırma açık: genel asistan kodla dosya (.pptx dahil) üretebilir; onu Kod çalıştırma anahtarı kapatır."
+        )}
+      </p>
+    ) : null
+  if (!installed)
+    return (
+      <p className="border-t pt-2 text-label break-words text-muted-foreground">
+        {t("Sunum hazırlama bu kurulumda henüz kapalı. Ayar saklanır; açılınca genel asistan sunum hazırlar.")}
+      </p>
+    )
+  if (!tenantOff) return null
+  return (
+    <p className="border-t pt-2 text-label break-words text-warning">
+      {canManage ? (
+        <>
+          {t("Kurumunda sunum hazırlama kapalı; açılana kadar genel asistan sunum hazırlamaz.")}{" "}
+          <Link
+            to="/settings"
+            search={{ section: "org" }}
+            hash="presentation-templates"
+            className="underline underline-offset-2"
+          >
+            {t("Ayarlar › Sunum şablonları")}
+          </Link>
+        </>
+      ) : (
+        t("Kurumunda sunum hazırlama kapalı; kurum yöneticisi açınca genel asistan sunum hazırlar.")
+      )}
+    </p>
   )
 }

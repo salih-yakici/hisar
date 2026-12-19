@@ -16,6 +16,23 @@ export const renameSchema = z.object({
 
 export type RenameValues = z.infer<typeof renameSchema>
 
+/** Kurum sunum anahtarının gerekçesi: backend `PresentationsSettingIn.reason` (en çok 300, isteğe bağlı). */
+const REASON_MAX = 300
+
+export const presentationsSettingSchema = z.object({
+  allowed: z.boolean(),
+  reason: z
+    .string()
+    .trim()
+    .max(REASON_MAX, limitError(k("En fazla {{max}} karakter."), REASON_MAX)),
+})
+
+export type PresentationsSettingValues = z.output<typeof presentationsSettingSchema>
+
+/** Boş gerekçe gönderilmez (sunucu "kurum ayarı" yazar). */
+export const toPresentationsSettingBody = ({ allowed, reason }: PresentationsSettingValues) =>
+  reason ? { allowed, reason } : { allowed }
+
 /** Yüklenebilir türler (docs/03): şablon .pptx / .potx, logo PNG / JPEG. Asıl denetim docgen-service'te. */
 export const TEMPLATE_ACCEPT = ".pptx,.potx"
 export const LOGO_ACCEPT = "image/png,image/jpeg"

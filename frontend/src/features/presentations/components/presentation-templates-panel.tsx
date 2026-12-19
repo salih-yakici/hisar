@@ -11,6 +11,7 @@ import { translate } from "@/lib/i18n"
 import type { PresentationTemplate } from "../api"
 import { usePresentationTemplates } from "../hooks"
 import { LAYOUT_LABELS } from "../layouts"
+import { PresentationsSwitch } from "./presentations-switch"
 import { TemplateActions } from "./template-actions"
 import { TemplateUpload } from "./template-upload"
 
@@ -19,8 +20,9 @@ import { TemplateUpload } from "./template-upload"
  * sunumlar Hisar şablonuyla çizilir. Görmek ve değiştirmek `docgen.templates.manage` (sayfa izinle gösterir).
  * `installed`: kurulumda sunum motoru açık mı (`/auth/me` features.presentations). Kapalıyken liste yine gösterilir
  * (sunucu motorsuz döner); yalnızca yükleme pasif ve nota bağlı. Hata kutusu yalnızca gerçek liste hatasında.
+ * Başta kurumun sunum anahtarı (GY 9c; `canEdit` = `docgen.templates.manage`); şablon listesi anahtardan bağımsız.
  */
-export function PresentationTemplatesPanel({ installed }: { installed: boolean }) {
+export function PresentationTemplatesPanel({ installed, canEdit }: { installed: boolean; canEdit: boolean }) {
   const { t } = useTranslation()
   const offNote = useId()
   return (
@@ -40,6 +42,7 @@ export function PresentationTemplatesPanel({ installed }: { installed: boolean }
           {t("Sunum motoru bu kurulumda henüz kapalı; şablon yüklemek ve sunum üretmek açılınca çalışır.")}
         </p>
       )}
+      <PresentationsSwitch canEdit={canEdit} disabledBy={installed ? undefined : offNote} />
       <Templates disabledBy={installed ? undefined : offNote} />
     </section>
   )

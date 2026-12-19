@@ -283,5 +283,5 @@
   "Açıklama en çok {{max}} karakter olabilir.": "The description can be at most {{max}} characters.",
   "Küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en çok {{max}} karakter.": "Use lowercase letters, digits, - and _ (no Turkish characters), up to {{max}} characters.",
   "Sunumlar": "Presentations",
-  "Kurum sunum şablonlarını ve logolarını yönet": "Manage the organization's presentation templates and logos"
+  "Kurum sunum şablonlarını ve logolarını yönet, sunum hazırlamayı aç / kapat": "Manage the organization's presentation templates and logos, turn presentation creation on or off"
 }

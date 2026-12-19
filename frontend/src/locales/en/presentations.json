@@ -1,6 +1,5 @@
 {
   "Sunum şablonları": "Presentation templates",
-  "Asistanların ürettiği sunumların kurum şablonu (.pptx / .potx) ve logosu.": "The organization template (.pptx / .potx) and logo for presentations assistants create.",
   "Asistanların ürettiği sunumlar kurumun varsayılan şablonuyla çizilir; varsayılan yoksa Hisar şablonuyla. Logo kapak ve kapanış slaytında görünür.": "Presentations assistants create use the organization's default template; without a default, the Hisar template. The logo appears on the cover and closing slides.",
   "Sunum motoru bu kurulumda henüz kapalı; şablon yüklemek ve sunum üretmek açılınca çalışır.": "The presentation engine is not enabled on this installation yet; uploading templates and creating presentations will work once it is.",
   "Henüz kurum şablonu yok; sunumlar Hisar şablonuyla çiziliyor. Kurumun .pptx ya da .potx şablonunu yükle, sunumlar kurumun görünümüyle çıksın.": "No organization template yet; presentations use the Hisar template. Upload your organization's .pptx or .potx template so presentations match your look.",
@@ -49,5 +48,16 @@
   "Zaman çizelgesi": "Timeline",
   "Öne çıkan sayı": "Highlight",
   "Kapanış": "Closing",
-  "Serbest ızgara": "Free grid"
+  "Serbest ızgara": "Free grid",
+  "Kurumda sunum hazırlamayı aç / kapat; sunumların kurum şablonu (.pptx / .potx) ve logosu.": "Turn presentation creation on or off for the organization; the organization template (.pptx / .potx) and logo for presentations.",
+  "Kurumda sunum hazırlama": "Presentation creation in the organization",
+  "Açık. Sunum hazırla seçili asistanlar ve sunumu açık genel sohbet sunum hazırlar.": "On. Agents with Create presentations selected, and general chat with presentations on, create presentations.",
+  "Kapalı. Hiçbir asistan sunum hazırlamaz; asistanlardaki seçim saklanır, açılınca geri gelir.": "Off. No agent creates presentations; the selection on agents is kept and returns once it is turned on.",
+  "Bu anahtar kodla üretilen dosyaları kapsamaz: kod çalıştırma açık asistanlar kodla dosya (.pptx dahil) üretebilir; onu kod çalıştırma anahtarı kapatır.": "This switch does not cover files produced with code: agents with code execution on can produce files with code (.pptx included); the code execution switch turns that off.",
+  "Bu ayarı sunum şablonlarını yönetme izni olan kişi değiştirir.": "Only someone with permission to manage presentation templates can change this setting.",
+  "Gerekçe (isteğe bağlı)": "Reason (optional)",
+  "Denetim kaydına yazılır.": "Written to the audit log.",
+  "Sunum hazırlama açıldı.": "Presentation creation turned on.",
+  "Sunum hazırlama kapatıldı.": "Presentation creation turned off.",
+  "Asistanlar sunum hazırlayabilir": "Assistants can create presentations"
 }

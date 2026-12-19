@@ -1,6 +1,7 @@
 /** Ayarlar › Kurum › Sunum şablonları (SM adım 14): dört durum gerçek rota ağacıyla; yükleme hatası kutusu, istemci
- * ön denetimi, izinsiz kullanıcıda panel yok. */
-import { fireEvent, screen, within } from "@testing-library/react"
+ * ön denetimi, izinsiz kullanıcıda panel yok. Kurumda sunum hazırlama anahtarı (GY 9c): dört durum, PUT gövdesi,
+ * `/tenants/me` yenilenmesi, kurulum kapalıyken pasif, kodla .pptx notu. */
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -74,7 +75,10 @@ describe("Ayarlar › Sunum şablonları", () => {
     await renderRoute(PAGE, ADMIN)
     const page = await content()
     expect(await page.findByRole("heading", { level: 2, name: "Sunum şablonları" })).toBeInTheDocument()
-    expect(page.getByRole("status")).toHaveTextContent("Yükleniyor…")
+    // Kurum anahtarı ve şablon listesi ayrı iskeletle
+    const loading = page.getAllByRole("status")
+    expect(loading).toHaveLength(2)
+    for (const el of loading) expect(el).toHaveTextContent("Yükleniyor…")
   })
 
   it("boş: Hisar şablonunu söyler ve ilk şablonu yüklemeye yönlendirir", async () => {
@@ -178,5 +182,98 @@ describe("Ayarlar › Sunum şablonları", () => {
     await renderRoute(PAGE, me(["platform.settings.manage"]))
     expect(await screen.findByRole("heading", { level: 1, name: "Ayarlar" })).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Sunum şablonları" })).toBeNull()
+  })
+})
+
+describe("Ayarlar › Sunum şablonları › Kurumda sunum hazırlama (GY 9c)", () => {
+  const SETTING = "/tenants/me/presentations"
+  const SWITCH = { name: "Kurumda sunum hazırlama" }
+  const tenant = (allowed: 0 | 1) => ({ limits: { presentations_allowed: allowed } })
+  const putBody = (fetch: ReturnType<typeof stubApi>) => {
+    const call = fetch.mock.calls.find(
+      ([url, init]: unknown[]) => String(url).endsWith(SETTING) && (init as RequestInit | undefined)?.method === "PUT"
+    ) as [string, RequestInit] | undefined
+    return call ? (JSON.parse(String(call[1].body)) as unknown) : undefined
+  }
+  const tenantGets = (fetch: ReturnType<typeof stubApi>) =>
+    fetch.mock.calls.filter(
+      ([url, init]: unknown[]) => String(url).endsWith(TENANT) && (init as RequestInit | undefined)?.method !== "PUT"
+    ).length
+
+  it("hata: kurum okunamazsa Türkçe mesaj ve tekrar dene; şablon listesi yine görünür", async () => {
+    stubApi({ [LIST]: [template()], [TENANT]: apiError(500, "internal") })
+    await renderRoute(PAGE, ADMIN)
+    const alert = await screen.findByRole("alert")
+    expect(within(alert).getByRole("button", { name: "Tekrar dene" })).toBeInTheDocument()
+    expect(screen.queryByRole("switch", SWITCH)).toBeNull()
+    expect(await screen.findByRole("table")).toBeInTheDocument()
+  })
+
+  it("dolu: açık, kodla .pptx notu; kapatıp gerekçesiz kaydedince gövde yalnız allowed ve /tenants/me yenilenir", async () => {
+    let allowed: 0 | 1 = 1
+    const fetch = stubApi({
+      [LIST]: [template()],
+      [TENANT]: () => tenant(allowed),
+      [SETTING]: () => {
+        allowed = 0
+        return { allowed: false }
+      },
+    })
+    await renderRoute(PAGE, ADMIN)
+    const toggle = await screen.findByRole("switch", SWITCH)
+    expect(toggle).toBeChecked()
+    expect(toggle).toBeEnabled()
+    expect(
+      screen.getByText(
+        "Bu anahtar kodla üretilen dosyaları kapsamaz: kod çalıştırma açık asistanlar kodla dosya (.pptx dahil) üretebilir; onu kod çalıştırma anahtarı kapatır."
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull()
+    const before = tenantGets(fetch)
+
+    const user = userEvent.setup()
+    await user.click(toggle)
+    expect(toggle).toHaveAccessibleDescription(/Kapalı. Hiçbir asistan sunum hazırlamaz/)
+    await user.click(screen.getByRole("button", { name: "Kaydet" }))
+
+    await waitFor(() => expect(putBody(fetch)).toEqual({ allowed: false }))
+    await waitFor(() => expect(tenantGets(fetch)).toBeGreaterThan(before))
+    expect(await screen.findByRole("switch", SWITCH)).not.toBeChecked()
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull())
+  })
+
+  it("kapalıyken açıp gerekçeyle kaydedince gövdede gerekçe; gerekçe 300 karakteri aşarsa gönderilmez", async () => {
+    const fetch = stubApi({ [LIST]: [], [TENANT]: tenant(0), [SETTING]: { allowed: true } })
+    await renderRoute(PAGE, ADMIN)
+    const toggle = await screen.findByRole("switch", SWITCH)
+    expect(toggle).not.toBeChecked()
+    const user = userEvent.setup()
+    await user.click(toggle)
+    const reason = screen.getByRole("textbox", { name: "Gerekçe (isteğe bağlı)" })
+    fireEvent.change(reason, { target: { value: "x".repeat(301) } })
+    await user.click(screen.getByRole("button", { name: "Kaydet" }))
+    expect(await screen.findByText("En fazla 300 karakter.")).toBeInTheDocument()
+    expect(putBody(fetch)).toBeUndefined()
+
+    fireEvent.change(reason, { target: { value: "  Pilot sunumlar  " } })
+    await user.click(screen.getByRole("button", { name: "Kaydet" }))
+    await waitFor(() => expect(putBody(fetch)).toEqual({ allowed: true, reason: "Pilot sunumlar" }))
+  })
+
+  it("sunucu reddi formun altında Türkçe", async () => {
+    stubApi({ [LIST]: [], [TENANT]: tenant(1), [SETTING]: apiError(403, "forbidden") })
+    await renderRoute(PAGE, ADMIN)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole("switch", SWITCH))
+    await user.click(screen.getByRole("button", { name: "Kaydet" }))
+    expect(await screen.findByText(/Bu işlem için yetkin yok/)).toBeInTheDocument()
+  })
+
+  it("motor kapalı: anahtar pasif, kurulum notuna bağlı", async () => {
+    stubApi({ [LIST]: [], [TENANT]: tenant(1) })
+    await renderRoute(PAGE, OFF)
+    const toggle = await screen.findByRole("switch", SWITCH)
+    expect(toggle).toBeDisabled()
+    expect(toggle).toHaveAccessibleDescription(/Sunum motoru bu kurulumda henüz kapalı/)
   })
 })

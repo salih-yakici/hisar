@@ -142,6 +142,7 @@ const LIMIT_LABELS = {
   task_memory_items: { label: k("Görev belleği: en çok kayıt"), unit: "count" },
   web_search_allowed: { label: k("Asistanlar internette arayabilir"), unit: "flag" },
   web_searches_per_month: { label: k("Aylık web araması (kurum geneli)"), unit: "count" },
+  presentations_allowed: { label: k("Asistanlar sunum hazırlayabilir"), unit: "flag" },
   presentation_template_max_bytes: { label: k("Sunum şablonu dosyası en çok"), unit: "bytes" },
   presentation_template_unpacked_max_bytes: { label: k("Sunum şablonunun açılmış boyutu en çok"), unit: "bytes" },
   presentation_templates_per_tenant: { label: k("Sunum şablonu (kurum)"), unit: "count" },
@@ -174,6 +175,7 @@ const CUSTOMER_LIMITS: readonly LimitKey[] = [
   "upload_per_hour",
   "web_search_allowed",
   "web_searches_per_month",
+  "presentations_allowed",
 ]
 
 /** Tek biçimleyici: birimiyle, seçili dilde; 0 sayı / token kısıtında "sınırsız". */

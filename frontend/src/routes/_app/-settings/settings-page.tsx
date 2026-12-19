@@ -198,7 +198,12 @@ function Section({
           </Anchor>
         </div>
         <Anchor id="general-assistant">
-          <GeneralAssistantSettings canEdit={allowed("studio.assistants.manage")} webSearchInstalled={webSearch} />
+          <GeneralAssistantSettings
+            canEdit={allowed("studio.assistants.manage")}
+            webSearchInstalled={webSearch}
+            presentationsInstalled={presentations}
+            canManagePresentations={allowed("docgen.templates.manage")}
+          />
         </Anchor>
         <Anchor id="wait-phrases">
           <WaitPhrasesSettings canEdit={allowed("studio.assistants.manage")} />
@@ -280,7 +285,7 @@ function Section({
         )}
         {allowed("docgen.templates.manage") && (
           <Anchor id="presentation-templates">
-            <PresentationTemplatesPanel installed={presentations} />
+            <PresentationTemplatesPanel installed={presentations} canEdit={allowed("docgen.templates.manage")} />
           </Anchor>
         )}
       </>

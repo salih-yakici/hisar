@@ -1,5 +1,6 @@
 /** "Sunum hazırla" kartı (SM): seçim `tools` listesine `create_presentation` yazar; kurulumda kapalıysa pasif ve not
- * görünür; Araçlar kutucuklarında ikinci kez çıkmaz. */
+ * görünür; Araçlar kutucuklarında ikinci kez çıkmaz. Kurumda kapalıysa (GY 9c) pasif, seçim silinmez; izinliye Ayarlar
+ * bağlantısı, izinsize "kurum yöneticisi açınca". */
 import { useEffect } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
@@ -12,6 +13,7 @@ import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant } from "@/features/assistants/types"
 import { fromAssistant } from "@/features/assistants/wizard-values"
+import { tenantMeKeys } from "@/lib/tenant-limits/api"
 
 const done = { isPending: false, isError: false, isSuccess: true, data: [] }
 vi.mock("@/features/assistants/hooks/use-assistants", () => ({
@@ -27,7 +29,7 @@ vi.mock("@tanstack/react-router", () => ({
 const SWITCH = { name: "Sunum hazırla" }
 
 let latest: string[] = []
-function Harness({ tools, installed }: { tools: string[]; installed: boolean }) {
+function Harness({ tools, installed, canManage }: { tools: string[]; installed: boolean; canManage: boolean }) {
   const base = fromAssistant({
     name: "Satış",
     collection_ids: [],
@@ -38,18 +40,31 @@ function Harness({ tools, installed }: { tools: string[]; installed: boolean }) 
   useEffect(() => {
     latest = values
   }, [values])
-  return <StepCapabilities form={form} presentationsAvailable={installed} />
+  return <StepCapabilities form={form} presentationsAvailable={installed} canManagePresentations={canManage} />
 }
 
-function renderCard({ tools = [], installed = true }: { tools?: string[]; installed?: boolean }) {
+function renderCard({
+  tools = [],
+  installed = true,
+  tenantAllowed,
+  canManage = false,
+}: {
+  tools?: string[]
+  installed?: boolean
+  /** Kurumun sunum anahtarı (`/tenants/me` limits); verilmezse yükleniyor (önerilen varsayılan: açık) */
+  tenantAllowed?: 0 | 1
+  canManage?: boolean
+}) {
   vi.stubGlobal(
     "fetch",
     vi.fn(() => new Promise<Response>(() => {}))
   )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (tenantAllowed !== undefined)
+    client.setQueryData(tenantMeKeys.me, { limits: { presentations_allowed: tenantAllowed } })
   render(
     <QueryClientProvider client={client}>
-      <Harness tools={tools} installed={installed} />
+      <Harness tools={tools} installed={installed} canManage={canManage} />
     </QueryClientProvider>
   )
   return userEvent.setup()
@@ -91,5 +106,48 @@ describe("sihirbaz › Sunum hazırla kartı (SM)", () => {
     expect(toggle).toBeEnabled()
     await user.click(toggle)
     expect(latest).toEqual([])
+  })
+
+  it("kurumda kapalı, izinli: anahtar pasif, not ve Ayarlar bağlantısı", () => {
+    renderCard({ tenantAllowed: 0, canManage: true })
+    expect(screen.getByRole("switch", SWITCH)).toBeDisabled()
+    expect(
+      screen.getByText(/Kurumunda sunum hazırlama kapalı; açılana kadar asistan sunum hazırlamaz. Seçim saklanır./)
+    ).toBeInTheDocument()
+    expect(screen.getByText("Ayarlar › Sunum şablonları")).toBeInTheDocument()
+    expect(screen.queryByText(/kurum yöneticisi/)).toBeNull()
+  })
+
+  it("kurumda kapalı, izinsiz: 'kurum yöneticisi açınca', bağlantı yok", () => {
+    renderCard({ tenantAllowed: 0 })
+    expect(screen.getByRole("switch", SWITCH)).toBeDisabled()
+    expect(
+      screen.getByText(
+        "Kurumunda sunum hazırlama kapalı; kurum yöneticisi açınca asistan sunum hazırlar. Seçim saklanır."
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText("Ayarlar › Sunum şablonları")).toBeNull()
+  })
+
+  it("kurumda kapalıyken seçim silinmez; istenirse kapatılabilir", async () => {
+    const user = renderCard({ tools: ["search_documents", "create_presentation"], tenantAllowed: 0 })
+    const toggle = screen.getByRole("switch", SWITCH)
+    expect(toggle).toBeChecked()
+    expect(toggle).toBeEnabled()
+    expect(latest).toEqual(["search_documents", "create_presentation"])
+    await user.click(toggle)
+    expect(latest).toEqual(["search_documents"])
+  })
+
+  it("kurumda açık: kurum notu yok, anahtar etkin", () => {
+    renderCard({ tenantAllowed: 1 })
+    expect(screen.getByRole("switch", SWITCH)).toBeEnabled()
+    expect(screen.queryByText(/Kurumunda sunum hazırlama kapalı/)).toBeNull()
+  })
+
+  it("kurulum kapalıysa kurum notu değil kurulum notu", () => {
+    renderCard({ installed: false, tenantAllowed: 0 })
+    expect(screen.getByText(/Sunum hazırlama bu kurulumda henüz kapalı/)).toBeInTheDocument()
+    expect(screen.queryByText(/Kurumunda sunum hazırlama kapalı/)).toBeNull()
   })
 })
