@@ -12,7 +12,7 @@ from types import MappingProxyType
 
 from hisar_core.json_values import as_object
 from modules.docgen.contract import Layout
-from modules.docgen.domain.catalog import ROLES, TemplateRole
+from modules.docgen.domain.catalog import ROLES, SPARE_ROLES, TemplateRole
 from modules.docgen.domain.grid import Box
 
 LAYOUT_VERSION = 1
@@ -86,8 +86,10 @@ def layout_from_json(raw: Mapping[str, object]) -> TemplateLayout:
 
 
 def missing_layouts(raw: Mapping[str, object]) -> tuple[Layout, ...]:
-    """Saklanan envanterin karşılamadığı çekirdek yerleşimler (rolü envanterde yok), katalog sırasıyla. Envanter
-    kuralı eksik rolü yüklemede reddettiği için doğrulanmış şablonda boştur; yönetim ekranının "Yerleşimler" özeti
-    buradan (ham envanter dışarı verilmez)."""
+    """Saklanan envanterin karşılamadığı çekirdek yerleşimler, katalog sırasıyla: rolü envanterde yok ya da başlıksız
+    hâlinin boş rolü yok (6e; vurgu). Alt başlıksız kapak gibi yalnız başlık rolüne düşen hâl ayrıca sayılmaz.
+    Envanter kuralı eksik rolü yüklemede reddettiği için doğrulanmış şablonda boştur; yönetim ekranının "Yerleşimler"
+    özeti buradan (ham envanter dışarı verilmez)."""
     roles = as_object(raw.get("roles"))
-    return tuple(layout for layout in CATALOG_LAYOUTS if ROLES[layout].value not in roles)
+    return tuple(layout for layout in CATALOG_LAYOUTS if ROLES[layout].value not in roles
+                 or (SPARE_ROLES.get(layout) == TemplateRole.BLANK and TemplateRole.BLANK.value not in roles))

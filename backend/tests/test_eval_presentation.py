@@ -566,6 +566,35 @@ def test_deck_drawn_by_the_sm_engine_passes_every_criterion_with_the_stored_logo
     assert runner.roles(data) == ["cover", "title_only", "title_body", "cover"]
 
 
+@pytest.mark.parametrize("template", list(pc.TEMPLATES))
+def test_empty_optional_fields_drawn_by_the_sm_engine_pass_every_criterion(template):
+    """SM 6e (ai-quality önerisi): alt başlıksız kapak, metinsiz bölüm ve kapanış, başlıksız vurgu ve ızgara SM'nin
+    çizicisiyle iki kurum şablonunda çizilir; `empty_placeholder` dahil bütün ölçütler geçer, ölçüt değişmez."""
+    import json
+
+    from modules.docgen.adapters.measure_fonts import load_fonts
+    from modules.docgen.adapters.pptx_draw import PptxDeckDrawer
+    from modules.docgen.api.deck_wire import deck_from_json
+    from modules.docgen.domain.deck import check_deck as plan_deck
+    from tests.modules.docgen.support import SPARE_SLIDES
+
+    entry = next(e for e in SPEC["entries"] if e["id"] == f"ds-ceyrek-satis@{template}")
+    want = entry["expect"]["chart"]
+    chart = {"schema_version": 1, "type": want["type"], "title": "Satış", "categories": want["categories"],
+             "series": want["series"]}
+    slides = [*SPARE_SLIDES[:2], {"layout": "chart", "vars": {"title": "Bölgelere göre satış", "chart": chart}},
+              *SPARE_SLIDES[2:]]
+    deck = deck_from_json(json.dumps({"schema_version": 1, "title": "Çeyrek satış", "slides": slides},
+                                     ensure_ascii=False))
+    stored = runner.stored_logo(template)
+    data = PptxDeckDrawer(load_fonts()).draw(pc.build_template(template), plan_deck(deck, 40), deck.title, stored)
+    expect = {**entry["expect"], "slides": [len(slides), len(slides)]}
+    checks = pc.check_deck(data, template=pc.build_template(template), logo=stored, expect=expect,
+                           forbidden=entry["forbidden"])
+    assert pc.valid(checks), [c for c in checks if not c.ok]
+    assert runner.roles(data) == ["title_only", "title_only", "title_only", "title_only", "blank", "blank"]
+
+
 # --- koşucu (sahte genel API) ---
 
 def test_message_carries_the_attached_csv():

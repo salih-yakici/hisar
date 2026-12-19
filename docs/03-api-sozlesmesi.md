@@ -937,8 +937,11 @@ PresentationTemplate = {id, name, is_default, has_logo, size, layouts, created_b
 - Dosyayı yalnızca docgen-service açar (izin listesi, .potx çevirisi, envanter; docgen-service bölümü); red kodu ve
   Türkçe nedeni aynen döner (`presentation_template_invalid`, `template_macro`, `template_external_link`,
   `template_has_slides`, `template_too_large`, `logo_invalid`). Sunum motoru bağlı değil ya da ulaşılamıyorsa
-  `docgen_unavailable` (502), süre aşımı `docgen_timeout` (504). Nesne anahtarı, özet ve ham envanter dışarı çıkmaz. Eksik rolü olan şablon yüklemede
-  reddedildiği için (`presentation_template_invalid`) kayıtlı şablonda `layouts.covered == total`.
+  `docgen_unavailable` (502), süre aşımı `docgen_timeout` (504). Nesne anahtarı, özet ve ham envanter dışarı çıkmaz. Şablonda beş yerleşim
+  rolü zorunludur: kapak, bölüm başlığı, başlık ve içerik, yalnızca başlık ve boş yerleşim (isteğe bağlı alanı boş
+  slayt, boş yer tutucu kalmasın diye yalnız başlık ya da boş yerleşime çizilir: alt başlıksız kapak, metinsiz bölüm ve
+  kapanış, başlıksız vurgu ve ızgara). Eksik rolü olan şablon yüklemede reddedildiği için
+  (`presentation_template_invalid`, `missing_layouts`) kayıtlı şablonda `layouts.covered == total`.
 - `is_default: true` önceki varsayılanı düşürür; `false` yalnızca bu şablon varsayılansa kurumu Hisar şablonuna
   döndürür. Kurumun varsayılanı yoksa sunumlar Hisar şablonuyla çizilir.
 - `/auth/me` › `features.presentations`: kurulumda sunum motoru açık mı (`PRESENTATIONS_ENABLED` ve docgen-service
@@ -1571,7 +1574,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `guard_profile_in_use` | 409 | Koruma profilini bir asistanın taslak ya da yayındaki tanımı kullanıyor (`details`: `assistants` sayısı) |
 | `guard_text_too_long` | 422 | Denetlenecek metin sınırı (`guard_check_max_chars`) aşıldı |
 | `presentation_template_not_found` | 404 | Sunum şablonu yok ya da başka kurumun (SM; studio katalog şablonunun `template_not_found`'undan ayrı) |
-| `presentation_template_invalid` | 422 | Sunum şablonu açılamıyor ya da kullanılamıyor: bozuk / parolalı dosya, desteklenmeyen içerik, eksik yerleşim, saklanan dosya kayıtla uyuşmuyor (SM; Türkçe neden ve eksik yerleşim adları iletide; `details`: `[{"field": "reason", "issue": "<neden kodu>"}]`, kod `corrupt`, `encrypted`, `not_presentation`, `unsupported`, `missing_layouts`) |
+| `presentation_template_invalid` | 422 | Sunum şablonu açılamıyor ya da kullanılamıyor: bozuk / parolalı dosya, desteklenmeyen içerik, eksik yerleşim (kapak, bölüm başlığı, başlık ve içerik, yalnızca başlık, boş), saklanan dosya kayıtla uyuşmuyor (SM; Türkçe neden ve eksik yerleşim adları iletide; `details`: `[{"field": "reason", "issue": "<neden kodu>"}]`, kod `corrupt`, `encrypted`, `not_presentation`, `unsupported`, `missing_layouts`) |
 | `template_macro` | 422 | Sunum şablonunda makro var (.pptm / .potm türü ya da `vbaProject`; SM) |
 | `template_external_link` | 422 | Sunum şablonunda dış bağlantı, OLE / gömülü nesne ya da ActiveX var (SM) |
 | `template_has_slides` | 422 | Sunum şablonu (.pptx) slayt içeriyor; yalnızca yerleşimleri olan şablon kabul edilir (SM) |

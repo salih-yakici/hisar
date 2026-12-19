@@ -21,8 +21,9 @@ from modules.docgen.adapters.pptx_inspector import PptxTemplateInspector
 from modules.docgen.adapters.pptx_layout import template_layout
 from modules.docgen.contract import BlockKind, ChartBlock, DeckError
 from modules.docgen.domain.deck import check_deck, deck_filename
-from tests.modules.docgen.packages import PNG_1PX, default_template, potx
-from tests.modules.docgen.support import COLUMN, LAYOUT_SAMPLES, chart, deck, payload, slide
+from modules.docgen.domain.package import Rejection, TemplateRejectedError
+from tests.modules.docgen.packages import PNG_1PX, default_template, potx, without_blank_layout
+from tests.modules.docgen.support import COLUMN, LAYOUT_SAMPLES, SPARE_SLIDES, chart, deck, payload, slide
 
 DRAWER = PptxDeckDrawer(load_fonts())
 SCATTER = {"schema_version": 1, "type": "scatter", "title": "Dağılım",
@@ -111,9 +112,35 @@ def test_preview_geometry_equals_the_drawn_file():
     """Önizleme ile .pptx aynı kutuları kullanır: her slaytta dolu yer tutucuların ve çizilen şekillerin EMU kutuları
     önizlemenin `data-emu` kutularına eşit."""
     template = default_template()
-    ready = plans(*ALL)
+    ready = plans(*ALL, *SPARE_SLIDES)
     html = DRAWER.preview(template, ready, "Sunum")
     assert _html_boxes(html) == _pptx_boxes(DRAWER.draw(template, ready, "Sunum", None))
+
+
+def _empty_placeholders(data: bytes) -> list[str]:
+    prs = Presentation(io.BytesIO(data))
+    return [f"{n}: {p.name}" for n, sl in enumerate(prs.slides, start=1) for p in sl.placeholders
+            if not p.has_text_frame or not p.text_frame.text.strip()]
+
+
+def test_no_placeholder_is_left_empty_with_or_without_optional_fields():
+    """6e: dolu örneklerde ve isteğe bağlı alanı boş slaytlarda çizilen dosyada metinsiz yer tutucu yok (PowerPoint'in
+    "… eklemek için tıklayın" kutusu); sade rol yerleşimleri şablonda (Hisar şablonu; kurum şablonları
+    `test_eval_presentation`)."""
+    assert _empty_placeholders(drawn(*ALL, *SPARE_SLIDES)) == []
+    prs = Presentation(io.BytesIO(drawn(*SPARE_SLIDES)))
+    names = [sl.slide_layout.name for sl in prs.slides]
+    assert names == ["Title Only", "Title Only", "Title Only", "Blank", "Blank"]
+
+
+def test_template_without_blank_layout_is_refused_when_drawing():
+    """Security K2: boş yerleşimsiz şablon (yüklemeden önce kaydedilmiş) çizimde `TemplateRejectedError` verir
+    (servis `MISMATCH`'e çevirir); `KeyError` ya da başka role düşüş yok."""
+    with pytest.raises(TemplateRejectedError) as caught:
+        drawn(slide("highlight"), template=without_blank_layout())
+    assert caught.value.reason == Rejection.MISSING_LAYOUTS
+    with pytest.raises(TemplateRejectedError):
+        DRAWER.preview(without_blank_layout(), plans(SPARE_SLIDES[-1]), "Sunum")
 
 
 def test_preview_escapes_text_and_has_no_external_resources():

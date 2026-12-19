@@ -101,3 +101,11 @@ def mark_encrypted(data: bytes, name: str) -> bytes:
                 raw[at + flag_at] |= 0x1
             start = at + 4
     return bytes(raw)
+
+
+def without_blank_layout() -> bytes:
+    """Hisar şablonu, boş yerleşimi (slideLayout7, "Blank") resim yer tutuculu: hiçbir yerleşim boş role uymaz."""
+    parts = members(default_template())
+    name = "ppt/slideLayouts/slideLayout7.xml"
+    parts[name] = parts[name].replace(b'type="dt"', b'type="pic"')
+    return build(parts)

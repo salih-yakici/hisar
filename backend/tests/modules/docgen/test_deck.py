@@ -8,9 +8,19 @@ import pytest
 from pydantic import ValidationError
 
 from modules.docgen.contract import DECK_SCHEMA_VERSION, BlockKind, DeckError, Layout
-from modules.docgen.domain.catalog import ROLES, TemplateRole
+from modules.docgen.domain.catalog import ROLES, SPARE_ROLES, TemplateRole
 from modules.docgen.domain.deck import check_deck
-from tests.modules.docgen.support import DECKS, LAYOUT_SAMPLES, TABLE, deck, payload, slide
+from tests.modules.docgen.support import (
+    DECKS,
+    LAYOUT_SAMPLES,
+    SPARE_FIELDS,
+    TABLE,
+    UNTITLED_GRID,
+    bare,
+    deck,
+    payload,
+    slide,
+)
 
 SLIDES_MAX = 40
 
@@ -39,6 +49,25 @@ def test_every_layout_expands_to_its_role_on_the_grid(layout):
         assert plan.blocks == ()
     else:
         assert plan.blocks                                       # açılım check_blocks'tan geçti
+
+
+@pytest.mark.parametrize("layout", sorted(SPARE_FIELDS))
+def test_empty_optional_placeholder_field_selects_the_plain_role(layout):
+    """6e: isteğe bağlı yer tutucu alanı boş slayt o yer tutucusu olmayan role çizilir (boş yer tutucu kalmaz);
+    alan doluyken bugünkü rol."""
+    field, role = SPARE_FIELDS[layout]
+    (plan,) = plans(bare(layout))
+    assert plan.role == TemplateRole(role) == SPARE_ROLES[Layout(layout)]
+    assert (plan.title if field == "title" else plan.subtitle) is None
+    (full,) = plans(slide(layout))
+    assert full.role == ROLES[Layout(layout)] != plan.role
+
+
+def test_untitled_grid_is_drawn_on_the_blank_role():
+    (untitled,) = plans(UNTITLED_GRID)
+    (titled,) = plans({**UNTITLED_GRID, "title": "Izgara"})
+    assert (untitled.role, titled.role) == (TemplateRole.BLANK, TemplateRole.TITLE_ONLY)
+    assert set(SPARE_ROLES) == {Layout(layout) for layout in SPARE_FIELDS} | {Layout.GRID}
 
 
 def test_schema_version_is_checked():

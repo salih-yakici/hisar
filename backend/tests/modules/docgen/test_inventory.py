@@ -1,10 +1,13 @@
-"""Şablon envanteri kuralı (SM adım 4): yer tutucu türlerinden yerleşim rolleri; eksik rol Türkçe nedenle red."""
+"""Şablon envanteri kuralı (SM adım 4, 6e): yer tutucu türlerinden yerleşim rolleri; beş rol (boş yerleşim dahil)
+zorunlu, eksik rol Türkçe nedenle red."""
 import pytest
 
+from modules.docgen.adapters.pptx_layout import template_layout
 from modules.docgen.contract import Layout
 from modules.docgen.domain.catalog import TemplateRole
 from modules.docgen.domain.grid import Box
 from modules.docgen.domain.inventory import (
+    REQUIRED_ROLES,
     LayoutInfo,
     PlaceholderInfo,
     PlaceholderKind,
@@ -13,6 +16,7 @@ from modules.docgen.domain.inventory import (
     role_of,
 )
 from modules.docgen.domain.layout import CATALOG_LAYOUTS, missing_layouts
+from tests.modules.docgen.packages import default_template
 
 K = PlaceholderKind
 BODY = Box(457_200, 1_600_200, 8_229_600, 4_525_963)
@@ -40,8 +44,25 @@ OFFICE = [                                   # Office varsayılan temasının il
 def test_office_layouts_resolve_to_roles():
     roles = resolve_roles(OFFICE)
     assert dict(roles.layouts) == {TemplateRole.COVER: 0, TemplateRole.TITLE_BODY: 1, TemplateRole.SECTION: 2,
-                                   TemplateRole.TITLE_ONLY: 5}
+                                   TemplateRole.TITLE_ONLY: 5, TemplateRole.BLANK: 6}
     assert roles.body == BODY
+
+
+def test_every_required_role_has_a_layout_in_office_and_hisar_templates():
+    """6e: rol kümesi `TemplateRole`'ün kendisi (boş yerleşim dahil); Hisar şablonunda Blank (indeks 6) role eşlenir."""
+    assert frozenset(TemplateRole) == REQUIRED_ROLES and TemplateRole.BLANK in REQUIRED_ROLES
+    assert set(resolve_roles(OFFICE).layouts) == REQUIRED_ROLES
+    hisar = template_layout(default_template())
+    assert set(hisar.roles) == set(hisar.boxes) == REQUIRED_ROLES
+    assert hisar.roles[TemplateRole.BLANK] == 6
+    assert hisar.boxes[TemplateRole.BLANK].title is None and hisar.boxes[TemplateRole.BLANK].text is None
+
+
+def test_template_without_blank_layout_rejected_with_turkish_name():
+    with pytest.raises(TemplateInventoryError) as caught:
+        resolve_roles([layout_info for layout_info in OFFICE if layout_info.index != 6])
+    assert caught.value.missing == ("boş",)
+    assert "Şablonda şu yerleşimler yok: boş." in str(caught.value)
 
 
 @pytest.mark.parametrize(("kinds", "role"), [
@@ -70,7 +91,7 @@ def test_first_matching_layout_wins():
 def test_missing_roles_rejected_with_turkish_names():
     with pytest.raises(TemplateInventoryError) as caught:
         resolve_roles([layout(0, K.CENTER_TITLE, K.SUBTITLE), layout(1, K.TITLE, K.OBJECT)])
-    assert caught.value.missing == ("bölüm başlığı (başlık + metin)", "yalnızca başlık")
+    assert caught.value.missing == ("bölüm başlığı (başlık + metin)", "yalnızca başlık", "boş")
     assert "Şablonda şu yerleşimler yok" in str(caught.value)
 
 
@@ -81,7 +102,7 @@ def test_content_box_without_size_rejected():
                                                PlaceholderInfo(kind=K.OBJECT, box=None)))
     with pytest.raises(TemplateInventoryError) as caught:
         resolve_roles([*flat, no_box])
-    assert caught.value.missing == ("başlık ve içerik (içerik kutusunun konumu ve boyutu)",)
+    assert caught.value.missing == ("boş", "başlık ve içerik (içerik kutusunun konumu ve boyutu)")
     zero = LayoutInfo(index=3, placeholders=(PlaceholderInfo(kind=K.TITLE, box=BOX),
                                              PlaceholderInfo(kind=K.OBJECT, box=Box(0, 0, 0, 10))))
     with pytest.raises(TemplateInventoryError):
@@ -89,8 +110,12 @@ def test_content_box_without_size_rejected():
 
 
 def test_missing_layouts_follow_stored_roles():
-    """Yönetim ekranının yerleşim özeti: rolü envanterde olmayan çekirdek yerleşimler; ızgara sayılmaz."""
+    """Yönetim ekranının yerleşim özeti: rolü ya da boş alanlı hâlinin sade rolü envanterde olmayan çekirdek
+    yerleşimler; ızgara sayılmaz."""
     full = {"roles": {r.value: i for i, r in enumerate(TemplateRole)}}
     assert missing_layouts(full) == () and len(CATALOG_LAYOUTS) == 12 and Layout.GRID not in CATALOG_LAYOUTS
-    assert missing_layouts({"roles": {"cover": 0, "section": 1, "title_only": 3}}) == (Layout.TITLE_BULLETS,)
+    assert missing_layouts({"roles": {"cover": 0, "section": 1, "title_only": 3}}) == (Layout.TITLE_BULLETS,
+                                                                                        Layout.HIGHLIGHT)
+    no_blank = {"roles": {r.value: i for i, r in enumerate(TemplateRole) if r != TemplateRole.BLANK}}
+    assert missing_layouts(no_blank) == (Layout.HIGHLIGHT,)
     assert missing_layouts({}) == CATALOG_LAYOUTS

@@ -8,8 +8,9 @@ ve metin içeriği okunmaz (security koşul 8). Rol yer tutucu türlerinden çı
 - yalnız başlık: başlık, gövde / içerik / alt başlık yok;
 - boş: başlık ve gövde yok (tarih, alt bilgi, slayt numarası sayılmaz).
 
-Her rol için ilk uyan yerleşim seçilir. Katalogun kullandığı rollerden biri yoksa şablon Türkçe nedenle reddedilir
-(Hisar şablonunun karşılığı kullanılmaz).
+Her rol için ilk uyan yerleşim seçilir. Beş rolün hepsi zorunludur (boş yerleşim dahil: başlıksız vurgu ve ızgara
+ona çizilir, `catalog.SPARE_ROLES`); biri yoksa şablon Türkçe nedenle reddedilir (Hisar şablonunun karşılığı
+kullanılmaz).
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from types import MappingProxyType
 
-from modules.docgen.domain.catalog import ROLES, TemplateRole
+from modules.docgen.domain.catalog import TemplateRole
 from modules.docgen.domain.grid import Box
 
 
@@ -41,7 +42,7 @@ class PlaceholderKind(StrEnum):
 DECORATION = frozenset({PlaceholderKind.DATE, PlaceholderKind.FOOTER, PlaceholderKind.SLIDE_NUMBER})
 CONTENT = frozenset({PlaceholderKind.OBJECT, PlaceholderKind.CHART, PlaceholderKind.TABLE, PlaceholderKind.PICTURE})
 TITLES = frozenset({PlaceholderKind.TITLE, PlaceholderKind.CENTER_TITLE})
-REQUIRED_ROLES = frozenset(ROLES.values())
+REQUIRED_ROLES = frozenset(TemplateRole)      # her rol zorunlu: boş alanlı slaytın sade rolü de (`SPARE_ROLES`)
 ROLE_NAMES: Mapping[TemplateRole, str] = MappingProxyType({
     TemplateRole.COVER: "kapak (ortalı başlık + alt başlık)",
     TemplateRole.SECTION: "bölüm başlığı (başlık + metin)",

@@ -3,7 +3,13 @@
 
 Her yerleşim serbest ızgaranın bloklarına açılır; çizim ve önizleme yalnızca planı bilir ve açılım da ızgaranın
 hizalama kurallarından geçer. Kapak, bölüm ve kapanış gövde bloğu taşımaz (başlık / alt başlık şablonun yer
-tutucularına). Yeni yerleşim: `Layout` değeri + `ROLES` girdisi + `expand` dalı + test.
+tutucularına). Yeni yerleşim: `Layout` değeri + `ROLES` girdisi (isteğe bağlı yer tutucu alanı varsa `SPARE_ROLES`
+girdisi) + `expand` dalı + test.
+
+Boş isteğe bağlı alan (adım 6e): python-pptx yerleşimin bütün yer tutucularını klonlar ve açık API'si yer tutucu
+silmez; doldurulmayan yer tutucu "… eklemek için tıklayın" olarak kalırdı. Alanı boş slayt o yer tutucusu olmayan
+sade role çizilir (`SPARE_ROLES`): alt başlıksız kapak, ikinci metinsiz bölüm ve kapanış yalnız başlık; başlıksız vurgu
+ve ızgara boş yerleşim. Envanter beş rolün hepsini zorunlu tutar; sade rol her kabul edilmiş şablonda vardır.
 """
 from __future__ import annotations
 
@@ -77,6 +83,11 @@ ROLES: Mapping[Layout, TemplateRole] = MappingProxyType({
     **{layout: TemplateRole.TITLE_ONLY for layout in (
         Layout.TWO_COLUMN, Layout.COMPARISON, Layout.CHART, Layout.CHART_TEXT, Layout.KPIS, Layout.TABLE,
         Layout.TIMELINE, Layout.HIGHLIGHT, Layout.GRID)},
+})
+# İsteğe bağlı alanı boş slaytın rolü: yalnız başlık rolüne düşen alt başlık / ikinci metin, boş role düşen başlık
+SPARE_ROLES: Mapping[Layout, TemplateRole] = MappingProxyType({
+    Layout.COVER: TemplateRole.TITLE_ONLY, Layout.SECTION: TemplateRole.TITLE_ONLY,
+    Layout.CLOSING: TemplateRole.TITLE_ONLY, Layout.HIGHLIGHT: TemplateRole.BLANK, Layout.GRID: TemplateRole.BLANK,
 })
 
 
@@ -217,11 +228,17 @@ def _data_layouts(path: str, slide: Slide) -> Expansion:
             raise DeckError(f"{path}.layout", "Bilinmeyen yerleşim.")
 
 
+def _role(layout: Layout, title: str | None, subtitle: str | None) -> TemplateRole:
+    spare = SPARE_ROLES.get(layout)
+    empty = title is None if spare == TemplateRole.BLANK else subtitle is None
+    return spare if spare is not None and empty else ROLES[layout]
+
+
 def expand(path: str, slide: Slide) -> SlidePlan:
     """Slaytın değişkenlerini ve ızgarasını denetler, çizim planına açar; ihlal `DeckError`."""
     found = _text_layouts(f"{path}.vars", slide)
     title, subtitle, blocks = found if found is not None else _data_layouts(path, slide)
     if blocks:
         check_blocks(f"{path}.blocks" if isinstance(slide, GridSlide) else f"{path}.vars", blocks)
-    return SlidePlan(layout=slide.layout, role=ROLES[slide.layout], title=title, subtitle=subtitle, blocks=blocks,
-                     notes=slide.notes)
+    return SlidePlan(layout=slide.layout, role=_role(slide.layout, title, subtitle), title=title, subtitle=subtitle,
+                     blocks=blocks, notes=slide.notes)

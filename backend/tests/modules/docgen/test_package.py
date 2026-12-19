@@ -27,6 +27,7 @@ from tests.modules.docgen.packages import (
     with_master_rel,
     with_slide,
     with_types,
+    without_blank_layout,
 )
 
 CAP = 100 * 1024 * 1024
@@ -231,6 +232,22 @@ def test_missing_layout_role_is_named_in_the_error():
     error = rejection_error(caught.value)
     assert error.code == "presentation_template_invalid" and "yalnızca başlık" in error.message
     assert error.details == [{"field": "reason", "issue": "missing_layouts"}]
+
+
+def test_template_without_blank_layout_is_rejected_at_upload():
+    """6e: boş yerleşim zorunlu rol (başlıksız vurgu ve ızgara ona çizilir); yoksa çizimde değil yüklemede red, ad
+    yalnızca sabit rol adından (security K1)."""
+    error = rejection_error(_rejected_error(without_blank_layout()))
+    assert error.code == "presentation_template_invalid"
+    assert error.message == "Şablonda gerekli yerleşimler yok: boş"
+    assert error.details == [{"field": "reason", "issue": "missing_layouts"}]
+
+
+def _rejected_error(data: bytes) -> TemplateRejectedError:
+    with pytest.raises(TemplateRejectedError) as caught:
+        INSPECT.inspect(data, CAP)
+    assert caught.value.reason == Rejection.MISSING_LAYOUTS
+    return caught.value
 
 
 def test_not_a_presentation_is_rejected():
