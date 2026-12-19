@@ -55,7 +55,6 @@ _PUBLISHED_FILTER = """
 """
 _SORT_COLUMNS = {"name": "a.name", "created_at": "a.created_at", "updated_at": "a.updated_at"}
 
-_GENERAL = text("SELECT enabled, instructions FROM tenant_general_assistant WHERE tenant_id = :t")
 _TENANT_INSTRUCTIONS = text("SELECT instructions FROM tenant_agent_settings WHERE tenant_id = :t")
 _TENANT_SKILLS = text("""
     SELECT s.slug, v.version, v.title, v.description, v.kind, v.category, v.body, v.files, v.tool_scope
@@ -113,11 +112,6 @@ class PgAssistantCatalog:
         async with tenant_session(self._sessions, tenant_id) as s:
             return int((await s.execute(text(f"SELECT count(*) FROM assistants a {_PUBLISHED_FILTER}"),
                                         {"t": tenant_id, "slug": None, "name": name})).scalar_one())
-
-    async def general(self, tenant_id: UUID) -> tuple[bool, str]:
-        async with tenant_session(self._sessions, tenant_id) as s:
-            row = (await s.execute(_GENERAL, {"t": tenant_id})).first()
-        return (bool(row.enabled), row.instructions or "") if row else (True, "")
 
     async def general_settings(self, tenant_id: UUID) -> GeneralAssistantSetup:
         async with tenant_session(self._sessions, tenant_id) as s:

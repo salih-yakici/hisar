@@ -15,7 +15,11 @@ from modules.conversations.adapters.pg_conversations import PgConversationReposi
 from modules.conversations.adapters.pg_feedback import PgFeedbackRepository
 from modules.conversations.contract import GENERAL, FeedbackInput, StoredMessage, Target
 from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
-from modules.studio.contract import GeneralAssistantSettings, GeneralSwitch
+from modules.studio.contract import GeneralAssistantSettings, GeneralAssistantSetup, GeneralSwitch
+
+
+def _enabled_and_instructions(setup: GeneralAssistantSetup) -> tuple[bool, str]:
+    return setup.settings.enabled, setup.settings.instructions
 
 
 async def test_settings_default_save_isolation_and_agent_store(app_engine, tenants):
@@ -24,7 +28,7 @@ async def test_settings_default_save_isolation_and_agent_store(app_engine, tenan
     acme, globex = tenants["acme"], tenants["globex"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     store = PgAssistantCatalog(sessions)
-    assert await store.general(acme["tenant"]) == (True, "")                     # satır yok: açık, talimatsız
+    assert _enabled_and_instructions(await store.general_settings(acme["tenant"])) == (True, "")   # satırsız
     async with tenant_session(sessions, acme["tenant"]) as s:
         repo = PgGeneralAssistantRepository(s, acme["tenant"])
         assert (await repo.get()).enabled is True
@@ -32,8 +36,8 @@ async def test_settings_default_save_isolation_and_agent_store(app_engine, tenan
         await repo.save(enabled=False, instructions="Resmi ve kısa yaz.", actor="sahip@acme.test")        # upsert
         got = await repo.get()
         assert (got.enabled, got.instructions, got.changed_by) == (False, "Resmi ve kısa yaz.", "sahip@acme.test")
-    assert await store.general(acme["tenant"]) == (False, "Resmi ve kısa yaz.")
-    assert await store.general(globex["tenant"]) == (True, "")                 # RLS: başka kurumun ayarı değil
+    assert _enabled_and_instructions(await store.general_settings(acme["tenant"])) == (False, "Resmi ve kısa yaz.")
+    assert _enabled_and_instructions(await store.general_settings(globex["tenant"])) == (True, "")   # RLS
     async with tenant_session(sessions, globex["tenant"]) as s:
         assert (await s.execute(text("SELECT count(*) FROM tenant_general_assistant"))).scalar() == 0
     async with tenant_session(sessions, acme["tenant"]) as s:                   # öteki testler varsayılanı görsün

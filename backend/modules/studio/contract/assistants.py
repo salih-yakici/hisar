@@ -123,10 +123,6 @@ class AssistantCatalog(Protocol):
         """`None`: etkin yayın (yayınlanmamışsa None) · `"draft"`: taslak · `int`: o yayın sürümü (ADR-043)."""
         ...
 
-    async def general(self, tenant_id: UUID) -> tuple[bool, str]:
-        """Genel asistan ayarı (göç 0028, ADR-037): (açık mı, kurum talimatı). Satır yoksa (True, "")."""
-        ...
-
     async def general_settings(self, tenant_id: UUID) -> GeneralAssistantSetup:
         """Genel asistan ayarı (göç 0028, 0122; ADR-037 GY eki): açık mı, kurum talimatı, yetenek anahtarları ve genel
         sohbete bağlı koleksiyonlar. Satır yoksa varsayılan ayar, bağ yoksa `()`."""

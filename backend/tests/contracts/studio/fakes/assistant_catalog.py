@@ -78,10 +78,6 @@ class FakeAssistantCatalog:
     async def count_published(self, tenant_id: UUID, name: str | None = None) -> int:
         return len(self._published(tenant_id, name, None))
 
-    async def general(self, tenant_id: UUID) -> tuple[bool, str]:
-        settings = (await self.general_settings(tenant_id)).settings
-        return settings.enabled, settings.instructions
-
     async def general_settings(self, tenant_id: UUID) -> GeneralAssistantSetup:
         return self.general_setups.get(tenant_id, GeneralAssistantSetup(GeneralAssistantSettings()))
 

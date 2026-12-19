@@ -4,8 +4,9 @@ Kullanıcı tarafı — harness şuna dayanır:
 - `assistant:<ad>` (sürüm yok) yayımlı sürümü, sayı o sürümü, `"test"` test etiketini, `"draft"` taslağı ve güncel
   koleksiyon bağlarını verir; yayın yoksa ya da ad bilinmiyorsa None;
 - sürüm, yayın anındaki koleksiyonları ve skill anlık görüntüsünü taşır;
-- genel asistan ayarı ve kurum talimatı ayarlanmamışsa (açık, "") ve ""; `general_settings` anahtarları ve genel
-  sohbete bağlı koleksiyonları da verir, başka kurumda varsayılan ve yalnızca kendi bağı (Postgres tohumu);
+- `general_settings` genel asistan ayarını (açık mı, kurum talimatı, anahtarlar) ve genel sohbete bağlı
+  koleksiyonları verir, başka kurumda varsayılan ve yalnızca kendi bağı (Postgres tohumu); kurum talimatı
+  ayarlanmamışsa "";
 - kurum skill'lerinden yalnızca istenen ve yayımlanmış olanlar döner;
 - başka kiracının asistanı görünmez;
 - asistan listesinde (Agent Protocol) yalnızca yayımlılar, ad süzgeci büyük-küçük harf duyarsız, sıralama kararlı.
@@ -106,7 +107,6 @@ async def test_unknown_or_other_tenant_is_none(seeded):
 
 async def test_tenant_settings_and_published_skills(seeded):
     catalog, t, other, _slug, col, skill, other_links = seeded
-    assert await catalog.general(t) == (False, "Kısa yaz")
     setup = await catalog.general_settings(t)
     assert (setup.settings.enabled, setup.settings.instructions, setup.collection_ids) == (False, "Kısa yaz", (col,))
     assert setup.settings.switches() == {GeneralSwitch.CODE_EXEC: False, GeneralSwitch.FILE_UPLOAD: True,
