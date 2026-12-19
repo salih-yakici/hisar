@@ -165,9 +165,6 @@ class _NoAssistants:
         self.asked = getattr(self, "asked", []) + [(slug, version)]
         return None
 
-    async def general(self, tenant_id):
-        return True, ""
-
     async def general_settings(self, tenant_id):
         return GeneralAssistantSetup(GeneralAssistantSettings())
 

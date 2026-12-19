@@ -164,16 +164,12 @@ class Store:
         """`setup`: genel sohbetin kurum ayarı ve bağlı koleksiyonları (GY); yoksa `general`'dan, anahtarlar
         varsayılan."""
         self.items = {a.slug: a for a in assistants}
-        self.general_setting = general
         self.setup = setup or GeneralAssistantSetup(GeneralAssistantSettings(enabled=general[0],
                                                                              instructions=general[1]))
 
     async def get(self, tenant_id, slug, version=None):
         self.asked = getattr(self, "asked", []) + [(slug, version)]
         return self.items.get(slug)
-
-    async def general(self, tenant_id):
-        return self.general_setting
 
     async def general_settings(self, tenant_id):
         return self.setup
