@@ -104,6 +104,16 @@ top_k = { min = 1, max = 100, default = 20 }
 min_p = { min = 0.0, max = 0.5, default = 0.0, step = 0.01 }
 presence_penalty = { min = 0.0, max = 2.0, default = 0.0, step = 0.1 }
 
+# Düşünme seviyesi (RE, ADR-026 eki): asistanın "Düşünme" seçimi; seviye istek alanıdır (`reasoning_effort`, LiteLLM
+# aynen geçirir, vLLM şablona çevirir) → vLLM argümanları değişmez, tablo GPU compose'una girmez. default: alan boşken
+# sunucunun uyguladığı (args › enable_thinking false = none). Sunucu adım 0 (2026-12-19, kayıt 2026-12-19-re.md §7):
+# dört seviye HTTP 200, low < high ayrışıyor; xhigh high'dan kararsız ayrışıyor, listede kalır (adım 9 ölçümünde
+# kesinleşir). suggested: yeni yazılı asistanın ön değeri (K1); adım 9'da ölçülen değerle güncellenir.
+[vllm.models."qwen4-35b-a3b".reasoning]
+levels = ["none", "low", "high", "xhigh"]
+default = "none"
+suggested = "high"
+
 [vllm.models."qwen3.8-27b"]
 state = "standby"               # Q4 denemesi: beklemede (geri açma: active + roller)
 kind = "chat"
