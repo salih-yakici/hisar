@@ -31,8 +31,8 @@ Araç yoksa bu asistanın sunum dosyası üretemediğini söyle; içeriği slayt
 ## Yerleşim kataloğu
 | Yerleşim | Ne zaman | Sınır |
 |---|---|---|
-| `cover` | İlk slayt | başlık, isteğe bağlı alt başlık |
-| `section` | Bölüm geçişi | başlık |
+| `cover` | İlk slayt | başlık ve alt başlık (`subtitle`, ikisi de yazılır) |
+| `section` | Bölüm geçişi | başlık; alt başlık önerilir |
 | `title_bullets` | Tek konu, maddeler | 1–8 madde |
 | `two_column` | İki konu yan yana | sütun başına 1–8 madde |
 | `comparison` | Önce / sonra, A / B | iki sütun başlığı zorunlu |
@@ -42,13 +42,16 @@ Araç yoksa bu asistanın sunum dosyası üretemediğini söyle; içeriği slayt
 | `table` | Kalem kalem değerler | en çok 8 sütun, 12 satır |
 | `timeline` | Takvim, yol haritası | 3–6 adım |
 | `highlight` | Tek çarpıcı sayı ya da alıntı | kısa ifade |
-| `closing` | Son slayt | başlık, isteğe bağlı metin |
+| `closing` | Son slayt | başlık; kısa metin önerilir |
 
 **Serbest ızgara (`layout: grid`)**, ör. grafik + tablo + KPI aynı slaytta: 12 sütun; blok `col` (başlangıç), `span`
 (genişlik), `row` (1'den, boşluksuz, en çok 4) alır; `col + span - 1` 12'yi aşmaz; aynı satırda bloklar sütun
 paylaşmaz; en çok 8 blok; grafik ve tablo en az 4, alıntı 3, diğerleri 2 sütun.
 
 ## Yazım kuralları
+- Kapakta alt başlık mutlaka yazılır (kitle, dönem ya da amaç: "Yönetim kurulu · 2026 1. çeyrek"). Bölümde alt
+  başlık, kapanışta kısa metin önerilir; boş bırakılırsa motor sade düzene çizer. Başlıksız `highlight` ve ızgara
+  serbesttir.
 - Başlık kısa ve mesaj taşısın ("Gelir %18 arttı"; "Gelir" değil); tercihen 60 karakterin altında.
 - Madde tek satırlık ifade; slayt başına en çok 6 madde. Ayrıntı ve kaynak konuşmacı notuna (`notes`).
 - Grafik ve KPI sayısı yalnızca kaynaktan ya da hesaptan gelir; kaynakta olmayan sayıyı slayta koyma. Tahmini
