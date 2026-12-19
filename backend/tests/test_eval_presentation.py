@@ -661,3 +661,14 @@ def test_half_set_makes_rates_info_and_report_lists_failures():
                          calibration=None, mode="gate")
     assert "| empty_placeholder | 1 |" in text and "x@kurum-lacivert: kaldı — empty_placeholder" in text
     assert "logo başvurusu: yüklemede saklanan logo" in text and "konu kapsamı" in text
+
+
+def test_report_is_rewritten_from_saved_rows(tmp_path):
+    import json
+    row = _task(_runner(_api(_engine_deck())))
+    saved = tmp_path / "2026-12-19-presentation-eval-presentation.json"
+    saved.write_text(json.dumps({"assistant": "eval-presentation", "model": "m", "judge": "j", "version": "1",
+                                 "mode": "gate", "rows": [row], "urls": []}), encoding="utf-8")
+    assert runner.main(["--report", str(saved)]) == 0
+    text = saved.with_suffix(".md").read_text(encoding="utf-8")
+    assert "# Sunum ölçümü — eval-presentation" in text and "etiket yok" in text

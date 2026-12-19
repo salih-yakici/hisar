@@ -23,7 +23,8 @@ geçerli dosya oranıyla verilir. `--calibration`: havuzdan (40 öğe) sabit toh
 yargıç kararları `<rapor>-judge.json`'a (deste kimliği yargıç kararı taşımaz).
 
 Rapor `evals/reports/<tarih>-presentation-<asistan>[-calibration].md`; öğe satırları yanında `.json` (iki şablonun
-koşusu aynı dosyada birleşir; set tamamlanmadan A2 satırı kapı değildir). Langfuse veri seti `hisar-eval/presentation`.
+koşusu aynı dosyada birleşir; set tamamlanmadan A2 satırı kapı değildir). Etiketler sonradan gelirse `--report <json>`
+raporu bugünkü etiketlerle yeniden yazar (motor koşmaz). Langfuse veri seti `hisar-eval/presentation`.
 Ölçüm sunucuda güçlü modelle (TL, sonda); yerelde yalnızca `--dry-run` ve `--export` (ağ yok).
 """
 from __future__ import annotations
@@ -479,6 +480,8 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--dry-run", action="store_true",
                     help="seti yükle ve doğrula, şablonları OS ve SM denetiminden geçir, matrisi bas; ağ yok")
     ap.add_argument("--export", type=Path, default=None, help="portalda yüklenecek şablon ve logo dosyalarını yaz")
+    ap.add_argument("--report", type=Path, default=None,
+                    help="kapı koşusunun .json'undan raporu bugünkü etiketlerle yeniden yaz (motor ve yargıç koşmaz)")
     return ap.parse_args(argv)
 
 
@@ -526,7 +529,9 @@ async def _measure(args: argparse.Namespace, spec: dict, labels: dict, key: str)
     saved = json.loads(rows_file.read_text(encoding="utf-8")) if rows_file.exists() else {"rows": [], "urls": []}
     rows = [r for r in saved["rows"] if r["template"] != args.template] + [res.output for res in done]
     urls = saved["urls"] + ([url] if url else [])
-    rows_file.write_text(json.dumps({"rows": rows, "urls": urls}, ensure_ascii=False, indent=1), encoding="utf-8")
+    meta = {"assistant": args.assistant, "model": model, "judge": judge, "version": version, "mode": mode}
+    rows_file.write_text(json.dumps({**meta, "rows": rows, "urls": urls}, ensure_ascii=False, indent=1),
+                         encoding="utf-8")
     if args.calibration:
         judged_file = out_file.with_name(f"{stem}-judge.json")
         judged = json.loads(judged_file.read_text(encoding="utf-8")) if judged_file.exists() else {}
@@ -539,6 +544,18 @@ async def _measure(args: argparse.Namespace, spec: dict, labels: dict, key: str)
     return 0
 
 
+def rewrite(path: Path, spec: dict, labels: dict) -> Path:
+    """Etiketlerden sonra: kapı koşusunun satırlarından rapor (görsel kalite kapısı kalibre boyutlarla)."""
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    gate = saved["mode"] == "gate"
+    out = path.with_suffix(".md")
+    out.write_text(report(spec, saved["rows"], assistant=saved["assistant"], model=saved["model"],
+                          judge=saved["judge"], version=saved["version"], urls=saved["urls"],
+                          calibration=calibrate(spec, labels) if gate else None, mode=saved["mode"]),
+                   encoding="utf-8")
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parse(argv)
     spec = load_set()
@@ -549,6 +566,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.export is not None:
         for path in export(args.export, spec):
             print(path)
+        return 0
+    if args.report is not None:
+        print(rewrite(args.report, spec, labels))
         return 0
     if args.template is None:
         print("--template gerekli: kurumun şu anki varsayılan sunum şablonu (önce --export, portalda yükle)",
