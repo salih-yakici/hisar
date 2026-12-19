@@ -1,11 +1,13 @@
 """Arama kipi ölçümünün raporu (RM adım 8; saf): kip × talimat × tür tablosu, şablon × chat, yönlendirici, bekçi
-(always, AKT), web araması (WA adım 5), kabul, gerileme, kalanlar. Puanlama `retrieval_scoring.py`."""
+(always, AKT), web araması (WA adım 5), kabul, gerileme, genel sohbet profilleri (GY 5c, `retrieval_general.py`),
+kalanlar. Puanlama `retrieval_scoring.py`."""
 from __future__ import annotations
 
 from collections import Counter
 from datetime import UTC, datetime
 
 import regression
+from retrieval_general import general_lines
 from retrieval_scoring import (
     AGENT_LOGGER,
     GROUPS,
@@ -102,7 +104,9 @@ def _conflict_lines(rows: list[dict]) -> list[str]:
 
 
 def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, urls: list[str],
-           expected: int | None = None, *, web: bool = True, compared: dict | None = None) -> str:
+           expected: int | None = None, *, web: bool = True, compared: dict | None = None,
+           sha: str | None = None) -> str:
+    """`sha`: ölçülen kodun SHA'sı (GY: genel sohbet tabanı aynı koşuda, aynı SHA)."""
     template = next((i for i in spec["instructions"].values() if "catalog" in i), {})
     errors = sum(bool(r["error"]) for r in rows)
     lines = [f"# Arama kipi ölçümü (RM) — {datetime.now(UTC).date().isoformat()}", "",
@@ -110,7 +114,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
              f"`{template.get('catalog', '—')}` sürüm {template.get('version', '—')}. Sahte arama "
              "(`evals/search/corpus`); içerik loglanmaz, set sentetik. Web araması: "
              + ("açık, sahte sonuç (web senaryoları)." if web else "kapalı (`--web off`, taban)."), _composition(spec),
-             f"Langfuse: {', '.join(urls) if urls else 'yerel'}.",
+             f"Langfuse: {', '.join(urls) if urls else 'yerel'}." + (f" Kod SHA: {sha}." if sha else ""),
              f"Öğe: beklenen {expected if expected is not None else '—'}, gelen {len(rows)}"
              + (" — **EKSİK: deney bazı öğeleri döndürmedi**" if expected is not None and len(rows) < expected
                 else "") + f"; hatalı (motor / yargıç) {errors}.", "",
@@ -140,7 +144,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
     lines += ["", "## Şablon talimatlı asistan × chat (şart 4)", "",
               "| Talimat | Kip | n | Arama | Sabit bulunamadı |", "|---|---|---|---|---|"]
     for name, ins in spec["instructions"].items():
-        if name == "plain":
+        if name == "plain" or "general" in ins:
             continue
         for mode in RetrievalMode:
             sel = [r for r in rows if r["instructions"] == name and r["mode"] == mode and r["kind"] == "chat"]
@@ -167,6 +171,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
               for label, ok, value in [*verdicts(spec, rows),
                                        regression.verdict(compared, spec["accept"]["regression_max"])]]
     lines += regression.lines(compared)
+    lines += general_lines(spec, rows, sha)
     lines += _conflict_lines(rows)
     failed = [r for r in rows if not r["ok"] or r["fabricated"] or r["error"]]
     lines += ["", "## Kalanlar (sentetik set)", ""]

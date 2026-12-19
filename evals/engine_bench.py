@@ -8,22 +8,45 @@ Plan modu (OS adım 1, PY adım 7): `run_scenario` ve `run_chat` `plan` alır; d
 (off | when_needed | always), tanıma `plan_mode` olarak geçer. Varsayılan `when_needed`: OS öncesi `planning=True`
 tanımının PY K3 eşlemesi. Plan modunun ölçümün nesnesi olmadığı bench'ler (`compaction`) `off`'u açıkça verir.
 Dönüşte içeriksiz adımlar (`steps`: araç adı, başarılı mı) var.
+
+Genel sohbet profilleri (GY adım 5c, kayıt docs/denetim/2026-12-18-gy.md §10): `run_retrieval` `profile` alırsa
+tanımı kendisi kurmaz; `assistant:general-assistant` motorun çözücüsünden gelir (kopya tanım yok). Portal profili
+etkileşimli portal sohbeti çağıranıyla (kurum anahtarları `general_settings` sahtesinden; gövdede `hisar_channel`
+yok), taban profili aynı çağıranla değerlendirme kanalında (çözücü bugünkü genel asistanı yalnızca portal dışı kanala
+verir): ikisi aynı SHA'nın tanımı. Kişisel bellek `stores` ile bağlı, kişinin genel sohbet tercihi açık; sandbox
+portu `build_eval_runner`'da yok (kod araçları ölçülmez, raporda bilgi satırı).
 """
 from __future__ import annotations
 
+import json
 import time
 import tomllib
 import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.store.base import Item
+from langgraph.store.memory import InMemoryStore
 
 from apps.agent_service.dependencies import CallerKey, PendingAction, StoredAssistant, build_eval_runner
 from hisar_core.errors import AppError
 from modules.connections.contract import CatalogTool, McpServer
+from modules.harness.contract import Channel
 from modules.knowledge.contract import SearchHit
-from modules.studio.contract import Definition, PlanMode, RetrievalMode, Skill
+from modules.studio.contract import (
+    GENERAL_SLUG,
+    Definition,
+    GeneralAssistantSettings,
+    GeneralAssistantSetup,
+    GeneralSwitch,
+    PlanMode,
+    RetrievalMode,
+    Skill,
+)
 
 WRITE_TOOLS = frozenset({"jira_create_issue", "jira_add_comment", "jira_update_issue", "send_email"})
 CONNECTION = "bench"
@@ -125,14 +148,18 @@ class Pending:
 
 
 class Store:
-    def __init__(self, stored) -> None:
+    """Asistan deposu sahtesi: tek kayıtlı asistan (`stored`, yoksa hiçbiri) ve genel sohbet ayarı (`general`; yoksa
+    sütun varsayılanı: açık, talimatsız, bağlı koleksiyon yok)."""
+
+    def __init__(self, stored, general: GeneralAssistantSetup | None = None) -> None:
         self._stored = stored
+        self._general = general or GeneralAssistantSetup(GeneralAssistantSettings())
 
     async def get(self, tenant_id, slug, version=None):
-        return self._stored if slug == self._stored.slug else None
+        return self._stored if self._stored is not None and slug == self._stored.slug else None
 
-    async def general(self, tenant_id):
-        return True, ""
+    async def general_settings(self, tenant_id) -> GeneralAssistantSetup:
+        return self._general
 
     async def tenant_instructions(self, tenant_id):
         return ""
@@ -297,53 +324,179 @@ async def run_skill_turn(http, key: str, model: str, context: int, limits_path: 
 
 
 DOCUMENT_TOOLS = ("search_documents", "list_documents", "get_document")
+BENCH_MODEL = "assistant:bench"
+GENERAL_MODEL = f"assistant:{GENERAL_SLUG}"         # genel asistan (docs/03 › Asistan isteği)
+SUB_TASK_PREFIX = "sub_task:"      # plan adımı ve alt görev adımının adı (harness `SUB_TASK_STEP`)
+
+
+@dataclass(frozen=True)
+class GeneralProfile:
+    """Genel sohbet profili (GY 5c). `portal` doğru: portal genel sohbeti, kurumun anahtarları `switches`'ten
+    (`GeneralSwitch` adları; verilmeyen sütun varsayılanıyla), genel sohbete bağlı koleksiyon sahte kitaplığınki.
+    Yanlış: bugünkü genel asistan (taban). Çözücü bugünkü tanımı yalnızca portal dışı kanala verir (GY koşul 2);
+    portal sohbetinin aynı çağıranı değerlendirme kanalıyla gelir (`hisar_channel: eval`). Bilinen sapma: talimatın
+    ortam bölümündeki "Kanal" satırı (değerlendirme koşusu); raporda yazılır."""
+    portal: bool
+    switches: Mapping[str, bool] = field(default_factory=dict[str, bool])
+
+    def setup(self, collection: uuid.UUID) -> GeneralAssistantSetup:
+        return GeneralAssistantSetup(GeneralAssistantSettings(**self.switches), (collection,))
+
+    @property
+    def web(self) -> bool:
+        """Web aracı ancak kurum bayrağıyla gelir (`WEB_ALLOWED`); anahtar açıksa bayrak da verilir."""
+        return self.portal and bool(self.switches.get(GeneralSwitch.WEB_SEARCH.value, False))
+
+
+class OptedInStore(InMemoryStore):
+    """Bellek deposu: kişinin genel sohbet tercihi açık (Belleğim "Genel sohbette hatırla", GY kabul 5). Tercih kaydı
+    harness'in sakladığı adla: `user_settings` ad alanı, `settings` anahtarı, `general_chat` alanı (docs/07 › Kişinin
+    tercihi); öbür kayıtlar bellek içi depoda."""
+
+    async def aget(self, namespace, key, *, refresh_ttl=None):
+        if namespace[:1] == ("user_settings",) and key == "settings":
+            now = datetime.now(UTC)
+            return Item(value={"general_chat": True}, key=key, namespace=namespace, created_at=now, updated_at=now)
+        return await super().aget(namespace, key, refresh_ttl=refresh_ttl)
+
+
+@dataclass
+class RetrievalBench:
+    """Arama kipi koşusunun motoru ve sahteleri (RM; GY 5c profilleri)."""
+    runner: object
+    caller: CallerKey
+    model: str
+    search: FixedSearch
+    web: object | None              # sahte web sağlayıcısı (`web_bench.FakeWeb`) ya da None
+    channel: Channel = Channel.PORTAL
+    metadata: dict = field(default_factory=dict)      # istek gövdesinin `metadata`'sı (taban: değerlendirme kanalı)
+
+    def body(self, messages: list[dict]) -> dict:
+        return {"model": self.model, "stream": False, "messages": messages,
+                **({"metadata": dict(self.metadata)} if self.metadata else {})}
+
+
+def retrieval_bench(http, key: str, model: str, context: int, limits_path: Path, instructions: str,
+                    mode: RetrievalMode, *, web: bool, profile: GeneralProfile | None = None) -> RetrievalBench:
+    """Profilsiz: doküman araçlı kayıtlı asistan, tanım burada (`web`: web aracı ve kurum bayrağı; değilse çağrı WA
+    öncesiyle aynı). Profilli: genel asistan çözücüden; web portları profilin web anahtarıyla (`web` yok sayılır)."""
+    search, library = FixedSearch(), FixedLibrary(uuid.uuid4(), "İK politikaları")
+    client = Client(lambda *_: "")
+    if profile is not None:
+        return _general_bench(http, key, model, context, limits_path, profile, search, library, client)
+    tools = DOCUMENT_TOOLS + (("web_search",) if web else ())
+    definition = Definition("strong", instructions, tools, 0.2, max_tool_calls=8, stream=False,
+                            retrieval_mode=mode)
+    stored = StoredAssistant("bench", "İK asistanı", definition, (library.collection,))
+    if not web:
+        runner = build_eval_runner(http, model, context, Limits(limits_path), Directory([]), client,
+                                   Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
+                                   search=search, library=library)
+        return RetrievalBench(runner, _caller(key), BENCH_MODEL, search, None)
+    web_ports, fake = _web_ports()
+    runner = build_eval_runner(http, model, context, Limits(limits_path, WEB_ALLOWED), Directory([]),
+                               client, Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
+                               search=search, library=library, web_search=web_ports)
+    return RetrievalBench(runner, _caller(key), BENCH_MODEL, search, fake)
+
+
+def _general_bench(http, key: str, model: str, context: int, limits_path: Path, profile: GeneralProfile,
+                   search: FixedSearch, library: FixedLibrary, client: Client) -> RetrievalBench:
+    memory = OptedInStore()
+
+    async def stores(tenant_id, index=None):
+        return memory
+    web_ports, fake = _web_ports() if profile.web else (None, None)
+    limits = MemoryLimits(limits_path, WEB_ALLOWED if profile.web else None)
+    runner = build_eval_runner(http, model, context, limits, Directory([]), client, Pending(client.calls),
+                               Store(None, profile.setup(library.collection)), SKILLS, InMemorySaver(), stores,
+                               search=search, library=library, web_search=web_ports)
+    if profile.portal:
+        return RetrievalBench(runner, _caller(key), GENERAL_MODEL, search, fake)
+    return RetrievalBench(runner, _caller(key), GENERAL_MODEL, search, fake, Channel.EVAL,
+                          {"hisar_channel": Channel.EVAL.value})
+
+
+async def resolved_definition(bench: RetrievalBench) -> dict:
+    """Koşunun çözülen tanımı (GY 5c, kayıt §10 koşul 1): motorun kendi çözücüsü (`handle`'ın kullandığı nesne),
+    aynı çağıran ve aynı kanal (portal profilinde gövdede `hisar_channel` yok; taban değerlendirme kanalında). Araç
+    adları tanımdakiler; bellek ve kod araçları bayraktan (modele gidenler `model_tools`)."""
+    # Çözücü koşucunun bileşeni (dışa açık yolu yok); aynı nesne, kopya tanım kurulmaz
+    assistant, _, collections = await bench.runner._resolver.resolve(
+        bench.caller, bench.model.removeprefix("assistant:"), bench.body([]), bench.channel)
+    return {"tools": list(assistant.tools), "retrieval_mode": str(assistant.retrieval),
+            "require_sources": assistant.require_sources, "temperature": assistant.temperature,
+            "plan_mode": str(assistant.plan_mode), "code_exec": assistant.code_exec,
+            "user_memory": assistant.user_memory, "collections": len(collections), "channel": str(bench.channel)}
+
+
+async def model_tools(limits_path: Path, instructions: str, mode: RetrievalMode, *, web: bool,
+                      profile: GeneralProfile | None = None) -> dict:
+    """Kuru koşu (modelsiz, ağsız): bir "Merhaba" turu sahte geçitle; modele giden araç adları ve sıcaklık (ilk model
+    çağrısı) ile gövdede `hisar_channel` olmadığı."""
+    sent: list[dict] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"id": "dry", "object": "chat.completion", "created": 0, "model": "dry",
+                                         "choices": [{"index": 0, "finish_reason": "stop",
+                                                      "message": {"role": "assistant", "content": "Merhaba."}}],
+                                         "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer), base_url="http://dry-run") as http:
+        bench = retrieval_bench(http, "dry", "dry", 32768, limits_path, instructions, mode, web=web,
+                                profile=profile)
+        body = bench.body([{"role": "user", "content": "Merhaba"}])
+        definition = await resolved_definition(bench)
+        await bench.runner.handle(bench.caller, body, run_id=uuid.uuid4())
+    first = next((b for b in sent if b.get("tools")), sent[0] if sent else {})
+    return {**definition, "model_tools": sorted(t["function"]["name"] for t in first.get("tools") or ()),
+            "sent_temperature": first.get("temperature"),
+            "hisar_channel": (body.get("metadata") or {}).get("hisar_channel")}
+
+
+def step_names(steps) -> list[str]:
+    """Adım adları, alt adımlar (plan adımı ve alt görev, `steps`) dahil, sırayla: plan adımı içindeki belge araması
+    da arama sayılır (GY kayıt §10 koşul 5)."""
+    out: list[str] = []
+    for s in steps or ():
+        out += [str(s.get("tool", "")), *step_names(s.get("steps"))]
+    return out
 
 
 async def run_retrieval(http, key: str, model: str, context: int, limits_path: Path, instructions: str,
                         mode: RetrievalMode, turns: list[tuple[str, list[SearchHit]]], on_turn=None,
-                        web: list | None = None) -> dict:
+                        web: list | None = None, profile: GeneralProfile | None = None) -> dict:
     """Arama kipi (RM): doküman araçlı asistan, sahte arama ve kitaplıkla; çok turlu senaryoda önceki turların cevabı
-    geçmişe girer. `on_turn(i)` her turdan önce (ölçüm penceresi). Sonuç son turun: cevap, adım adları, kaynak sayısı,
-    "bulunamadı" işareti, jeton, süre, hata. Bir turda motor hatası (geçit hataları da `AppError`) olursa koşu o turda
-    durur ve `error` turun numarasıyla döner (`turn1:model_timeout`): sonraki tur boş geçmişle puanlanmaz.
-    `web`: turların sahte web sonucu (WA, `web_bench`; None = web araması yok, çağrı WA öncesiyle aynı)."""
-    tools = DOCUMENT_TOOLS + (("web_search",) if web is not None else ())
-    definition = Definition("strong", instructions, tools, 0.2, max_tool_calls=8, stream=False,
-                            retrieval_mode=mode)
-    search, library = FixedSearch(), FixedLibrary(uuid.uuid4(), "İK politikaları")
-    client = Client(lambda *_: "")
-    stored = StoredAssistant("bench", "İK asistanı", definition, (library.collection,))
-    if web is None:
-        runner = build_eval_runner(http, model, context, Limits(limits_path), Directory([]), client,
-                                   Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
-                                   search=search, library=library)
-        fake = None
-    else:
-        web_ports, fake = _web_ports()
-        runner = build_eval_runner(http, model, context, Limits(limits_path, WEB_ALLOWED), Directory([]),
-                                   client, Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
-                                   search=search, library=library, web_search=web_ports)
-    caller, history, out = _caller(key), [], {}
+    geçmişe girer. `on_turn(i)` her turdan önce (ölçüm penceresi). Sonuç son turun: cevap, adım adları (alt adımlar
+    dahil), kaynak sayısı, "bulunamadı" işareti, jeton, süre, hata, plan modu ve plan adımı koştu mu. Bir turda motor
+    hatası (geçit hataları da `AppError`) olursa koşu o turda durur ve `error` turun numarasıyla döner
+    (`turn1:model_timeout`): sonraki tur boş geçmişle puanlanmaz.
+    `web`: turların sahte web sonucu (WA, `web_bench`; None = web araması yok, çağrı WA öncesiyle aynı).
+    `profile`: genel sohbet profili (GY 5c); tanım çözücüden, web turu verilmeyen senaryoda sıfır sonuç."""
+    bench = retrieval_bench(http, key, model, context, limits_path, instructions, mode, web=web is not None,
+                            profile=profile)
+    plan = str((await resolved_definition(bench))["plan_mode"]) if profile is not None else str(PlanMode.OFF)
+    history, out = [], {}
     for i, (content, hits) in enumerate(turns):
-        search.hits = hits
-        if fake is not None:
-            fake.turn = web[i] if web[i] is not None else []
+        bench.search.hits = hits
+        if bench.web is not None:
+            bench.web.turn = web[i] if web is not None and web[i] is not None else []
         if on_turn:
             on_turn(i)
         sent = [*history, {"role": "user", "content": content}]
         started, answer, meta, usage, error = time.perf_counter(), "", {}, {}, None
         try:
-            reply = await runner.handle(caller, {"model": "assistant:bench", "stream": False, "messages": sent},
-                                        run_id=uuid.uuid4())
+            reply = await bench.runner.handle(bench.caller, bench.body(sent), run_id=uuid.uuid4())
             answer = reply.body["choices"][0]["message"].get("content") or ""
             meta, usage = reply.body.get("metadata") or {}, reply.body.get("usage") or {}
         except AppError as exc:
             error = f"turn{i + 1}:{exc.code}"
         history = [*sent, {"role": "assistant", "content": answer}]
-        out = {"answer": answer, "error": error, "steps": [str(s.get("tool", "")) for s in meta.get("steps") or ()],
-               "sources": len(meta.get("sources") or ()), "not_found": bool(meta.get("not_found")),
-               "tokens": usage.get("total_tokens", 0), "seconds": round(time.perf_counter() - started, 2),
-               "history": history[:-1]}
+        names = step_names(meta.get("steps"))
+        out = {"answer": answer, "error": error, "steps": names, "sources": len(meta.get("sources") or ()),
+               "not_found": bool(meta.get("not_found")), "tokens": usage.get("total_tokens", 0),
+               "seconds": round(time.perf_counter() - started, 2), "history": history[:-1], "plan_mode": plan,
+               "planned": any(n.startswith(SUB_TASK_PREFIX) for n in names)}
         if error:
             break
     return out
