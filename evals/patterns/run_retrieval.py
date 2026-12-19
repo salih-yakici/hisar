@@ -407,7 +407,9 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
         print(reasoning_dim.plan_line(levels))
         return await _dry_run(spec, items, args.r, reasoning_dim.dry(levels[-1]))
     if len(levels) > 1:
-        return await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS, "patterns-retrieval", "Arama kipi")
+        rc, table = await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS, "patterns-retrieval", "Arama")
+        print(table)
+        return rc
     s = patterns_eval.EvalSettings()
     sha = _sha()
     if not s.litellm_master_key:
@@ -415,7 +417,8 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
         return 2
     cat = catalog(s.models_file, s.model_backend)
     model, judge, context = cat.name("strong"), cat.name("judge"), cat.model("strong").context
-    if (thinking := reasoning_dim.checked(levels[0], cat.model("strong").reasoning, model)) is None:
+    if isinstance(thinking := reasoning_dim.checked(levels[0], cat.model("strong").reasoning, model), str):
+        print(thinking, file=sys.stderr)
         return 2
     async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=600) as admin:
         r = await admin.post("/key/generate", headers={"Authorization": f"Bearer {s.litellm_master_key}"}, json={

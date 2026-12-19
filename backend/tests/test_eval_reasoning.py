@@ -77,7 +77,7 @@ def test_unsupported_level_stops_the_run_instead_of_measuring_off():
         rd.resolve(ReasoningEffort.MAX, SPEC, "m")
     with pytest.raises(ValueError, match="düşünme yeteneği yok"):
         rd.resolve(HIGH, None, "m")
-    assert rd.checked(ReasoningEffort.MAX, SPEC, "m") is None
+    assert "desteklemiyor" in rd.checked(ReasoningEffort.MAX, SPEC, "m")
 
 
 def test_report_name_and_runner_kwargs_are_unchanged_without_the_flag():
@@ -218,9 +218,10 @@ async def test_sweep_runs_each_level_and_rewrites_the_comparison(tmp_path):
                       "aux_sent": {}, "calls": 1, "length": 0, "unread": 0, "length_runs": 0,
                       "report": f"p-{level}.md"})
         return 1 if level == "low" else 0
-    code = await rd.sweep(main, ["--set", "multi", "--reasoning", "none,low"], [NONE, LOW], tmp_path, "planning-multi",
-                          "Plan")
+    code, table = await rd.sweep(main, ["--set", "multi", "--reasoning", "none,low"], [NONE, LOW], tmp_path,
+                                 "planning-multi", "Plan")
     assert code == 1 and [a[-2:] for a in seen] == [["--reasoning", "none"], ["--reasoning", "low"]]
     (out,) = tmp_path.glob("*-planning-multi-reasoning.md")
+    assert table == out                                       # yolu koşucu basar (print yalnız CLI'da)
     text = out.read_text(encoding="utf-8")
     assert "p-none.md, p-low.md" in text and "| low | off | low ×1 | aynı |" in text

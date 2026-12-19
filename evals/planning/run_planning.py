@@ -365,7 +365,9 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
         print(reasoning_dim.plan_line(levels))
         return 0
     if len(levels) > 1:
-        return await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS, f"planning-{args.set}", "Plan")
+        rc, table = await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS, f"planning-{args.set}", "Plan")
+        print(table)
+        return rc
     if args.profile in PENDING:
         print(f"profil {args.profile}: {PENDING[args.profile]}", file=sys.stderr)
         return 2
@@ -377,7 +379,8 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
         return 2
     cat = catalog(s.models_file, s.model_backend)
     model, judge, context = cat.name("strong"), cat.name("judge"), cat.model("strong").context
-    if (thinking := reasoning_dim.checked(levels[0], cat.model("strong").reasoning, model)) is None:
+    if isinstance(thinking := reasoning_dim.checked(levels[0], cat.model("strong").reasoning, model), str):
+        print(thinking, file=sys.stderr)
         return 2
     items, tail = matrix(spec, modes, args.profile, args.n), reasoning_dim.suffix(args.reasoning)
     _, _, dataset, description = SETS[args.set]

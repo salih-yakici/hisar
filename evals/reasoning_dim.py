@@ -83,13 +83,12 @@ def resolve(level: ReasoningEffort | None, spec: ReasoningSpec | None, model: st
     return Thinking(level, spec)
 
 
-def checked(level: ReasoningEffort | None, spec: ReasoningSpec | None, model: str) -> Thinking | None:
-    """`resolve`; desteklenmeyen seviyede hatayı basar ve None döner (koşu başlamaz)."""
+def checked(level: ReasoningEffort | None, spec: ReasoningSpec | None, model: str) -> Thinking | str:
+    """`resolve`; desteklenmeyen seviyede hata metni (koşucu basar, koşu başlamaz; print yalnız CLI'da, §4.3 m9)."""
     try:
         return resolve(level, spec, model)
     except ValueError as exc:
-        print(exc, file=sys.stderr)
-        return None
+        return str(exc)
 
 
 def dry(level: ReasoningEffort | None) -> Thinking:
@@ -108,11 +107,11 @@ def suffix(flag: str) -> str:
 
 
 async def sweep(main: Callable[..., Awaitable[int]], argv: Sequence[str] | None, found: list[ReasoningEffort | None],
-                reports: Path, name: str, title: str) -> int:
+                reports: Path, name: str, title: str) -> tuple[int, Path]:
     """Birden çok seviye: her seviye ayrı `main(argv, stats)` geçişi (son `--reasoning` geçerli; geçiş satırlarını
     `stats`'a ekler); sıfır olmayan çıkışta sonrakiler yine koşar, istisna koşuyu durdurur (kalan seviyeler
     `--reasoning` ile yeniden). Karşılaştırma tablosu her geçişten sonra `<reports>/<tarih>-<name>-reasoning.md`'ye.
-    Çıkış kodu geçişlerin en büyüğü."""
+    Dönüş: geçişlerin en büyük çıkış kodu ve tablonun yolu (koşucu basar)."""
     out = reports / f"{datetime.now(UTC).date().isoformat()}-{name}-reasoning.md"
     stats: list[dict] = []
     codes = []
@@ -120,8 +119,7 @@ async def sweep(main: Callable[..., Awaitable[int]], argv: Sequence[str] | None,
         codes.append(await main([*(sys.argv[1:] if argv is None else argv), "--reasoning", Thinking(level).label],
                                 stats))
         write(out, title, stats)
-    print(out)
-    return max(codes)
+    return max(codes), out
 
 
 def write(out: Path, title: str, found: list[dict]) -> None:
