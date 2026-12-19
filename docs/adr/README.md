@@ -1289,6 +1289,21 @@ doğrulanamadı, asıl sabitleme özet; resmî sürümlü etikete geçiş kabul 
 denenen top_p 0,8 + presence_penalty 1,5 sıkıştırmada doğruyu 19/24'ten 5/24'e düşürdüğü için reddedildi (S5b).
 Qwen3.8-27B ve Qwen3Guard-8B `standby` (MY); ağırlıklar diskte. Bilinen zayıflık: uydurma tabandan yüksek (takip).
 
+**Ek (RE, 2026-12-19): model başına düşünme seviyesi.** Sohbet modeli `models.toml`'da
+`[…models."<anahtar>".reasoning]` alt tablosuyla desteklediği düşünme seviyelerini (`levels`), alan boşken sunucunun
+uyguladığı seviyeyi (`default`) ve yeni asistanın ön değerini (`suggested`, ölçülen önerilen varsayılan) bildirir.
+Adlar sözleşmedeki kapalı listeden (`ReasoningEffort`, OpenAI / vLLM sözlüğü). Asistan değeri sürümünde
+`definition.reasoning_effort`, ses kanalı `voice.reasoning_effort`, genel sohbet kurumun genel asistan ayarında
+saklar. Değer modele standart `reasoning_effort` alanıyla gider; LiteLLM aynen geçirir, vLLM şablona ve
+`enable_thinking`'e kendisi çevirir. Boş alan gönderilmez, sunucu varsayılanı (Qwen4: kapalı) uygulanır. Mevcut
+asistanlar değişmez; yeni yazılı asistan modelin önerisiyle açılır (Qwen4: `high`); genel sohbet ve ses kapalı başlar
+(TL 2026-12-19, K1). Arama ön kararı, bağlam özeti, yedek model ve yargıçlar seviye göndermez. Düşünme metni
+gösterilmez, saklanmaz, loglanmaz (K3). Kurum üst sınırı yoktur; platform sınırı katalogdaki listedir (K2). Asistan
+API'si istekteki `reasoning_effort`'u yok sayar. Reddedilenler: vLLM sunucu varsayılanını açmak (ön karar ve
+yargıçlar bozulur, asistan başına değer verilemez); modele özgü `chat_template_kwargs` (kod model bilgisi taşır);
+kurum üst sınırı. Geri dönüş: tablo silinirse alan ekrandan kalkar, kayıtlı değerler gönderilmez. Plan
+`docs/planlar/RE.md`, kayıt `docs/denetim/2026-12-19-re.md`.
+
 ---
 
 ## ADR-027 — Keycloak giriş ve e-posta teması: keycloak.v2 üstüne marka, kayıt Keycloak'ta kalır
