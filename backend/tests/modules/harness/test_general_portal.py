@@ -1,6 +1,7 @@
 """Portal genel sohbeti (GY adım 4, ADR-037 eki): kurum anahtarlarıyla tanım, talimat bölümleri, belge kapsamı,
 portal kararı (koşul 2), ağsız kod (koşul 3), genel alt adımın kapsamı (TN16) ve kişinin genel sohbet bellek tercihi
-(kabul 5). Sahte portlarla."""
+(kabul 5), plan modu anahtarı (adım 8b: açık → "Gerektiğinde", kapalı → plan aracı ve plan adımı yok). Sahte
+portlarla."""
 import itertools
 import uuid
 from dataclasses import replace
@@ -23,7 +24,8 @@ from modules.harness.domain.assistant import (
     general_assistant,
     portal_general_assistant,
 )
-from modules.harness.domain.subtask import narrowed
+from modules.harness.domain.plan import PLAN_TOOL
+from modules.harness.domain.subtask import SUB_TASK_STEP, SUB_TASK_TOOL, narrowed
 from modules.harness.domain.web_search import WEB_SEARCH
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.assistant_resolver import AssistantResolver
@@ -49,11 +51,11 @@ from tests.modules.harness.test_agent_runner import (
 
 PORTAL = replace(CALLER, purpose="portal-chat", user="u-ayse")
 OTHER = uuid.uuid4()                                    # bağlı ama çağıranın göremediği koleksiyon
-SWITCHES = ("code_exec", "file_upload", "documents", "user_memory", "web_search")
+SWITCHES = ("code_exec", "file_upload", "documents", "user_memory", "web_search", "plan_mode_allowed")
 ALL_ON = GeneralAssistantSettings(**dict.fromkeys(SWITCHES, True))
 ALL_OFF = GeneralAssistantSettings(**dict.fromkeys(SWITCHES, False))
 GENERAL = "assistant:general-assistant"
-FRAMEWORK = {"read_tool_result", "current_time", "write_todos"}       # her koşunun çerçeve araçları
+FRAMEWORK = {"read_tool_result", "current_time"}       # her koşunun çerçeve araçları
 CODE = {"run_code", "write_file", "read_file", "list_files"}
 
 # Ana daldaki (main a10f0524) `GENERAL_ASSISTANT` metni (TN19): taban bu metindir, kopya değil sabit
@@ -107,7 +109,8 @@ def test_every_switch_combination_sets_tools_and_instruction_sections(flags):
     assert (a.code_exec, a.user_memory, a.memory_opt_in) == (settings.code_exec, settings.user_memory, True)
     assert (a.code_network, a.browser, a.mcp, a.delegates, a.subtasks) == (False, False, (), (), False)   # koşul 3
     assert (a.retrieval, a.require_sources, a.temperature) == (RetrievalMode.AUTO, False, 0.5)       # kural 6
-    assert (a.plan_mode, a.slug, a.model) == (PlanMode.WHEN_NEEDED, "general-assistant", "strong")      # TN15
+    plan = PlanMode.WHEN_NEEDED if settings.plan_mode_allowed else PlanMode.OFF                       # adım 8b
+    assert (a.plan_mode, a.slug, a.model) == (plan, "general-assistant", "strong")                      # TN15
     prompt = a.system_prompt
     assert (GENERAL_NO_DOCUMENTS in prompt) is not documents                                          # kural 1, 2
     assert all((line in prompt) is documents for line in GENERAL_DOCUMENTS)
@@ -124,6 +127,7 @@ def test_files_rule_keeps_attachments_apart_from_document_search():
 
 
 # --- çözümleme: portal kararı (koşul 2), belge kapsamı (kabul 3), web (kabul 4) ------------------------------------
+@pytest.mark.parametrize("plan_allowed", [True, False])
 @pytest.mark.parametrize(("caller", "channel"), [
     (CALLER, Channel.API),                                                  # API anahtarı
     (replace(CALLER, purpose="task", user="u-ayse", task_id="g1"), Channel.TASK),   # görev
@@ -132,13 +136,14 @@ def test_files_rule_keeps_attachments_apart_from_document_search():
     (PORTAL, Channel.EVAL),                                                 # portal anahtarı, değerlendirme işareti
     (PORTAL, Channel.VOICE),                                                # portal anahtarı, ses işareti (TN6)
 ])
-async def test_outside_interactive_portal_chat_general_is_todays_definition(caller, channel):
-    """Koşul 2 ve TN6: bütün anahtarlar açık ve bağ dolu olsa da portal dışında bugünkü tanım, koleksiyon yok."""
+async def test_outside_interactive_portal_chat_general_is_todays_definition(caller, channel, plan_allowed):
+    """Koşul 2 ve TN6: bütün anahtarlar açık ve bağ dolu olsa da portal dışında bugünkü tanım, koleksiyon yok; plan
+    modu anahtarı portal dışını değiştirmez (adım 8b: bugünkü "Gerektiğinde")."""
     library = Library()
-    store = Store(setup=setup(replace(ALL_ON, instructions="Resmi yaz.")))
+    store = Store(setup=setup(replace(ALL_ON, instructions="Resmi yaz.", plan_mode_allowed=plan_allowed)))
     assistant, _, collections = await resolver(store, library).resolve(caller, "general-assistant", {}, channel)
     assert assistant == general_assistant("Resmi yaz.") and collections == ()
-    assert library.visible_args is None
+    assert library.visible_args is None and assistant.plan_mode == PlanMode.WHEN_NEEDED
 
 
 async def test_documents_are_bound_and_visible_and_off_or_empty_gives_none():
@@ -196,7 +201,8 @@ def portal_runner(model, settings, collections=(COL,), sandbox=None, files=None,
 
 
 async def test_with_every_switch_off_the_model_gets_no_capability_tool():
-    """Kabul 1: sandbox, koleksiyon ve web bağlı olsa da anahtarlar kapalıyken yalnızca hesap (ve çerçeve araçları)."""
+    """Kabul 1: sandbox, koleksiyon ve web bağlı olsa da anahtarlar kapalıyken yalnızca hesap (ve çerçeve araçları);
+    plan modu da kapalı: plan aracı yok."""
     model = ScriptedModel(answer("Merhaba."))
     await portal_runner(model, ALL_OFF, domains=FakeDomains("pypi.org")).handle(PORTAL, body(model=GENERAL))
     assert tools_of(model.calls[0]) == {"calculate"} | FRAMEWORK
@@ -220,6 +226,17 @@ async def test_code_and_files_run_raw_attachment_in_the_conversation_workspace_w
     assert out.body["metadata"]["files"][0]["name"] == "rapor.xlsx"
 
 
+def _plan_script():
+    """Planlayan model: plan, tek genel adım (belge araması), adım sonucu, cevap."""
+    return ScriptedModel(tool_call("write_todos", {"goal": "Rapor"}, cid="p1"),
+                         tool_call("PlanDraft", {"goal": "Rapor", "steps": [{"content": "Oku", "skill": "general"}],
+                                                 "assumptions": [], "questions": []}, cid="pd"),
+                         tool_call("search_documents", {"query": "izin"}),
+                         tool_call("SubTaskResult", {"summary": "On dört gün", "findings": [], "files": [],
+                                                     "status": "done"}, cid="sr"),
+                         answer("Bitti."))
+
+
 # --- genel alt adım (TN16; PY güvenlik koşulu 12) -----------------------------------------------------------------
 @pytest.mark.parametrize("settings", [ALL_ON, replace(ALL_ON, web_search=False), replace(ALL_ON, documents=False),
                                       ALL_OFF])
@@ -236,18 +253,45 @@ def test_general_step_gets_only_the_roots_document_and_web_tools(settings):
 
 async def test_general_step_searches_only_the_roots_collections():
     """Plan modundaki genel adım kökün koleksiyonlarıyla arar; kod ve hesap aracı almaz."""
-    search = Search()
-    model = ScriptedModel(tool_call("write_todos", {"goal": "Rapor"}, cid="p1"),
-                          tool_call("PlanDraft", {"goal": "Rapor", "steps": [{"content": "Oku", "skill": "general"}],
-                                                  "assumptions": [], "questions": []}, cid="pd"),
-                          tool_call("search_documents", {"query": "izin"}),
-                          tool_call("SubTaskResult", {"summary": "On dört gün", "findings": [], "files": [],
-                                                      "status": "done"}, cid="sr"),
-                          answer("Bitti."))
+    search, model = Search(), _plan_script()
     await portal_runner(model, ALL_ON, collections=(COL, OTHER), search=search).handle(PORTAL, body(model=GENERAL))
     step_tools = tools_of(model.calls[2])
     assert set(GENERAL_DOCUMENT_TOOLS) <= step_tools and not (CODE | {"calculate"}) & step_tools
     assert [c[1] for c in search.calls] == [(COL,)]
+
+
+# --- plan modu anahtarı (adım 8b) ---------------------------------------------------------------------------------
+@pytest.mark.parametrize("settings", [ALL_ON, replace(ALL_OFF, plan_mode_allowed=True)])
+async def test_plan_switch_changes_only_the_plan_tool_and_not_the_instruction(settings):
+    """Açık → "Gerektiğinde", plan aracı modele gider; kapalı → plan aracı yok. Talimat metni (kural 1 dahil) ve öbür
+    araçlar anahtardan bağımsız."""
+    seen = {}
+    for allowed in (True, False):
+        model = ScriptedModel(answer("Merhaba."))
+        await portal_runner(model, replace(settings, plan_mode_allowed=allowed)).handle(PORTAL, body(model=GENERAL))
+        seen[allowed] = (tools_of(model.calls[0]), model.calls[0][1]["messages"][0]["content"])
+    assert PLAN_TOOL in seen[True][0] and PLAN_TOOL not in seen[False][0]
+    assert seen[True][0] - {PLAN_TOOL} == seen[False][0] and seen[True][1] == seen[False][1]
+    assert portal_general_assistant(replace(ALL_OFF, plan_mode_allowed=False), ()).system_prompt == MAIN_GENERAL_PROMPT
+
+
+def _steps(out):
+    return [str(s.get("tool", "")) for s in (out.body.get("metadata") or {}).get("steps") or ()]
+
+
+async def test_plan_switch_on_runs_a_plan_and_off_runs_no_plan_or_sub_task():
+    """Uçtan uca: açıkken model planlar ve plan adımı (`sub_task:`) yürür; kapalıyken plan aracı ve alt
+    görev aracı modele gitmez, plan / alt görev adımı yok, kök doğrudan cevaplar."""
+    model = _plan_script()
+    out = await portal_runner(model, ALL_ON).handle(PORTAL, body(model=GENERAL))
+    assert PLAN_TOOL in _steps(out) and any(s.startswith(SUB_TASK_STEP) for s in _steps(out))
+
+    model = ScriptedModel(answer("Doğrudan cevap."))
+    out = await portal_runner(model, replace(ALL_ON, plan_mode_allowed=False)).handle(PORTAL, body(model=GENERAL))
+    names = tools_of(model.calls[0])
+    assert PLAN_TOOL not in names and SUB_TASK_TOOL not in names and len(model.calls) == 1
+    assert not [s for s in _steps(out) if s in (PLAN_TOOL, "clarify") or s.startswith(SUB_TASK_STEP)]
+    assert out.body["choices"][0]["message"]["content"] == "Doğrudan cevap."
 
 
 # --- kişisel bellek (kabul 5) -------------------------------------------------------------------------------------

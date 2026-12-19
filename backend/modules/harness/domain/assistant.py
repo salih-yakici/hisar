@@ -232,7 +232,9 @@ def portal_general_assistant(settings: GeneralAssistantSettings,
     """Portal genel sohbeti (GY, ADR-037 eki): bugünkü tanımdan türer; yetenekler kurumun anahtarlarından.
     `collections`: genel sohbete bağlı ve çağıranın görebildiği koleksiyonlar (yoksa belge aracı yok). Kod ağsız,
     tarayıcı yok (koşul 3); arama kipi `auto`, kaynak koruması kapalı; kullanıcı notu kişi açarsa (`memory_opt_in`).
-    Web anahtarı kurumun web araması izniyle birlikte gelir (çağıran birleştirir); talimat bölümleri yeteneğe göre."""
+    Web anahtarı kurumun web araması izniyle birlikte gelir (çağıran birleştirir); talimat bölümleri yeteneğe göre.
+    Plan modu kurumun izniyle (`plan_mode_allowed`): açık → bugünkü "Gerektiğinde", kapalı → plan aracı yok; talimatta
+    plan bölümü yok, metin anahtardan bağımsız."""
     documents = settings.documents and bool(collections)
     web = settings.web_search
     lines = [*_GENERAL_HEAD, *(GENERAL_DOCUMENTS if documents else (GENERAL_NO_DOCUMENTS,)), *_GENERAL_TAIL]
@@ -245,5 +247,6 @@ def portal_general_assistant(settings: GeneralAssistantSettings,
     tools = ("calculate", *(GENERAL_DOCUMENT_TOOLS if documents else ()), *((WEB_SEARCH,) if web else ()))
     portal = replace(GENERAL_ASSISTANT, system_prompt="\n".join(lines), tools=tools,
                      retrieval=RetrievalMode.AUTO, require_sources=False, code_exec=settings.code_exec,
-                     code_network=False, browser=False, user_memory=settings.user_memory, memory_opt_in=True)
+                     code_network=False, browser=False, user_memory=settings.user_memory, memory_opt_in=True,
+                     plan_mode=GENERAL_ASSISTANT.plan_mode if settings.plan_mode_allowed else PlanMode.OFF)
     return _with_instructions(portal, settings.instructions)
