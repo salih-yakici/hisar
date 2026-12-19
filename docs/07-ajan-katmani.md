@@ -518,7 +518,13 @@ kurumun varsayılan şablonuyla (yoksa Hisar şablonu) çizer, harness dosyayı 
   yerle teslim edilir. Dosya başına `sandbox_output_max_bytes`, saklama `sandbox_output_retention_days`. Alt asistanın
   ürettiği dosya köke taşınır (`sub_run.absorb`; alt asistanın kod çıktısı da). Mühürlü ajanda (MP) dosya adı ve
   indirme kartı görünür: mühür paketin içeriğini (argüman, araç çıktısı, skill adı; `run_trail.seal_step`) kapsar,
-  kullanıcıya teslim edilen dosyayı değil — kökte mühürlü ajanın kod çıktısı da bugün böyle. Alt görevde araç yok: skill `tool-scope`'unda sunum grubu yok (`narrowed`; açık konu, SM kaydı).
+  kullanıcıya teslim edilen dosyayı değil — kökte mühürlü ajanın kod çıktısı da bugün böyle.
+- **Alt görev ve plan adımı (SM 10b, TL kararı B):** `code` kapsamlı skill'in alt görevi aracı alır (aşağıda Alt görev ›
+  Kapsam); `presentation` skill'i `tool-scope: documents code`. Dosya alt görevde de kullanıcıyla kaydedilir, kökün
+  dosyalarına çıkar, sayı koşu toplamına. Teslim kanalı olmayan görev ve değerlendirmede plan adımında da yok.
+  Planlı asistanda `presentation` skill'i bağlı değilse plan adımı GENERAL (`READ_SCOPE`) koşar, araç yok; kökte araç
+  vardır ve plan sonucundan sonra kök çağırırsa dosya kökte üretilir (modelin çağırması garanti değil; adım 15 ölçümü).
+  Sihirbaz kartı bugün yalnız aracı ekler.
 - **Gizlilik:** yapı, metin ve dosya adı log ve metrikte yok; logda `agent.presentation` (sonuç, neden kodu, slayt sayısı,
   boyut). Adımda argüman gösterilmez (`public_args`).
 
@@ -539,7 +545,11 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
   geçer; temiz bağlam, skill yöntemi talimatta; plan, görev belleği ve iç içe alt görev yok.
 - **Kapsam:** skill'in `tool-scope`'u (`documents`, `code`, `browser`, `browser_write`, `connections`,
   `connections_write`) ile asistanın araçlarının kesişimi; skill araç vermez. Boşsa okuma araçları. Bağlı sistem araçları
-  iş tanımına göre seçilir.
+  iş tanımına göre seçilir. `code` hesap ve dosya üretimi grubudur: `calculate`, kod çalıştırma ve dosya üreten
+  yerleşik araç `create_presentation` (SM 10b) — kurum skill'lerinin `code` kapsamı da dahil, asistanda araç açıksa.
+  Eşleme harness'te olduğundan `code` kapsamlı skill'lerin içeriği ve yayınlı sürümleri değişmez, hemen geçerlidir;
+  yalnız `tool-scope`'u yeni eklenen `presentation` skill'inin içerik özeti değişti: onu yayınlamış asistanda
+  "yeni yayın gerekir" uyarısı çıkar, yeniden yayına kadar sürüm eski anlık görüntüyle (`READ_SCOPE`) koşar.
 - **Yazma:** kök, asistanın onaylı yazma araçlarını kanal izniyle alır ve tek yazma işini kendisi yapar; tarayıcı
   yazması ve büyük yazma işleri kapsamı yazma içeren alt görevde; onay her durumda `WriteGate`'te, kökte tek kart
   (ADR-054, ADR-083 eki).

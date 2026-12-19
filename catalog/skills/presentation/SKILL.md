@@ -5,6 +5,7 @@ description: >-
   kataloğundan seçer, `create_presentation` aracıyla dosyayı üretir. Kullanıcı sunum, slayt, PowerPoint ya da
   yönetime / müşteriye sunulacak dosya istediğinde yükle. Sunum aracı açık asistanda çalışır.
 allowed-tools: create_presentation
+tool-scope: documents code
 metadata:
   title: Sunum
   kind: task

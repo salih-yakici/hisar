@@ -60,7 +60,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `agent_queue_wait_s` | tenant | 60 | ADR-087: kapı doluysa sohbet / API sırada bekler (sn); 0 = beklemez, hemen `agent_busy` | **uygulanıyor** |
 | `agent_queue_wait_background_s` | tenant | 600 | ADR-087: arka plan ve görev koşusu sırada bekler (sn) | **uygulanıyor** |
 | `agent_concurrency` | tenant | 10 | Kurumun ortak kapısı (Redis; kopyalar arası): aynı anda kök koşu; alt görev / alt asistan koşunun payından (`delegate_parallel_max`) | **1.5 — uygulanıyor** |
-| `tool_call_timeout_s` | tenant | 30 | agent-service | **1.5 — uygulanıyor** |
+| `tool_call_timeout_s` | tenant | 30 | agent-service; `create_presentation` hariç: o araçta süre docgen istemcisinin süresi (`DOCGEN_TIMEOUT_S` + 5 sn, `Toolbox.timeout_for`; SM) | **1.5 — uygulanıyor** |
 | `retrieval_router_timeout_s` | tenant | 5 (önerilen varsayılan; sunucuda yönlendirici p95'iyle güncellenir) | agent-service `harness/services/retrieval_router.py`: `routed` kipte arama ön kararının üst süresi (sn), 1–30; aşılırsa arama yapılır | **RM — uygulanıyor** |
 | `retrieval_router_history_messages` | tenant | 4 (önerilen varsayılan) | agent-service `harness/services/retrieval_router.py`: ön kararın gördüğü son kullanıcı / asistan iletisi, 1–20 | **RM — uygulanıyor** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |
@@ -82,7 +82,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `sandbox_exec_timeout_s` | tenant | 60 | sandbox-service: tek komut (tavan 300) | **H5 — uygulanıyor** |
 | `sandbox_session_ttl_s` | tenant | 900 | sandbox-service: oturum ömrü (tavan 1 800) | **H5 — uygulanıyor** |
 | `sandbox_concurrency` | tenant | 4 | sandbox-service: kiracı başına açık oturum (`sandbox_busy`) | **H5 — uygulanıyor** |
-| `sandbox_output_files_max` | tenant | 5 | agent-service: çalıştırma başına teslim edilen dosya | **H5 — uygulanıyor** |
+| `sandbox_output_files_max` | tenant | 5 | agent-service: çalıştırma başına teslim edilen dosya — koşu toplamı; alt asistan ve alt görev dahil, kod çıktısı ve sunum aracı ortak (`FileQuota`, SM) | **H5 — uygulanıyor** |
 | `sandbox_output_max_bytes` | tenant | 26 214 400 | agent-service: çıktı dosyası başına | **H5 — uygulanıyor** |
 | `sandbox_output_retention_days` | tenant | 7 | üretilen dosyanın indirme süresi; süpürücü siler | **H5 — uygulanıyor** |
 | `chat_attachment_raw_ttl_h` | tenant | 24 | kod çalıştırması için ham ek saklama; süpürücü siler | **H5 — uygulanıyor** |
