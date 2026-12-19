@@ -373,7 +373,7 @@ def test_dry_run_rejects_a_wrong_general_definition():
     retrieval = _retrieval()
     spec = retrieval.load_set()
     good = {"retrieval_mode": "auto", "require_sources": False, "temperature": 0.5, "plan_mode": "when_needed",
-            "hisar_channel": None, "tools": ["calculate"],
+            "hisar_channel": None, "tools": ["calculate"], "format_skills": [], "task_skills": [],
             "model_tools": ["calculate", "search_documents", "web_search", "remember_user"]}
     base = {**good, "hisar_channel": "eval"}
     assert retrieval.profile_problems(spec, {"general": good, "general_base": base}) == []
@@ -383,6 +383,73 @@ def test_dry_run_rejects_a_wrong_general_definition():
     assert any("kaynak koruması" in p for p in problems) and any("hisar_channel" in p for p in problems)
     assert any("sıcaklık" in p for p in problems) and any("belge aracı yok" in p for p in problems)
     assert any("taban bugünkü genel asistan değil" in p for p in problems)
+
+
+
+# --- Genel profilin skill kaynağı (GY kayıt §26 TN26) ---
+
+async def test_general_bench_takes_the_product_skills_and_the_base_has_none():
+    """Genel profillerin koşucusu platform skill'lerini `catalog/skills`'ten alır (sahte `SKILLS` değil); taban
+    profili (bugünkü genel asistan) skill almaz. Öbür bench'ler sahte kümeyle kalır."""
+    import engine_bench
+    import httpx
+
+    from modules.studio.contract import RetrievalMode, SkillKind
+
+    skills = engine_bench.platform_skills()
+    assert skills["chart"].kind == SkillKind.FORMAT and skills["presentation"].kind == SkillKind.TASK
+    assert set(engine_bench.SKILLS) == {"research", "calculation", "record"}
+    limits = EVALS.parent / "infra" / "limits.toml"
+    async with httpx.AsyncClient(base_url="http://dry-run") as http:
+        bench = engine_bench.retrieval_bench(http, "k", "m", 32768, limits, "", RetrievalMode.AUTO, web=False,
+                                             profile=engine_bench.GeneralProfile(True, ALL_ON))
+        plain = engine_bench.retrieval_bench(http, "k", "m", 32768, limits, "x", RetrievalMode.AUTO, web=False)
+    assert set(bench.runner._resolver._skills) == set(skills)
+    assert set(plain.runner._resolver._skills) == set(engine_bench.SKILLS)
+    base = await engine_bench.model_tools(limits, "", RetrievalMode.AUTO, web=False,
+                                          profile=engine_bench.GeneralProfile(False))
+    assert (base["format_skills"], base["task_skills"]) == ([], [])
+
+
+async def test_dry_run_shows_chart_presentation_and_read_skill_when_the_definition_selects_them(monkeypatch):
+    """9b sonrası biçim: genel sohbet tanımı `chart` ve `presentation`'ı seçerse (sahte tanım, ürünün skill'leri)
+    kuru koşu biçim skill'ini, görev skill'ini, modele giden `read_skill`'i ve `create_presentation` bilgi satırını
+    basar; profil denetimi geçer. Tabanda skill ya da `read_skill`'siz görev skill'i hata."""
+    from dataclasses import replace
+
+    import engine_bench
+
+    import modules.harness.services.assistant_resolver as resolver_module
+    from modules.studio.contract import Definition, RetrievalMode, compose_system_prompt, select
+
+    real = resolver_module.portal_general_assistant
+    skills = engine_bench.platform_skills()
+
+    def with_skills(settings, collections):
+        portal = real(settings, collections)
+        chosen = ("chart", "presentation")
+        prompt = compose_system_prompt(Definition("strong", portal.system_prompt, (), skills=chosen),
+                                       skills)
+        return replace(portal, system_prompt=prompt, skills=select(chosen, skills).tasks,
+                       tools=(*portal.tools, "create_presentation"))
+    monkeypatch.setattr(resolver_module, "portal_general_assistant", with_skills)
+    limits = EVALS.parent / "infra" / "limits.toml"
+    d = await engine_bench.model_tools(limits, "", RetrievalMode.AUTO, web=False,
+                                       profile=engine_bench.GeneralProfile(True, ALL_ON))
+    assert (d["format_skills"], d["task_skills"]) == (["chart"], ["presentation"])
+    assert "read_skill" in d["model_tools"] and "create_presentation" not in d["model_tools"]
+    retrieval = _retrieval()
+    lines = retrieval.skill_lines("general", d)
+    assert lines[0] == "  Skill general: biçim chart; görev presentation; read_skill modele gidiyor."
+    assert "create_presentation tanımda, modele gitmiyor" in lines[1]
+    spec = retrieval.load_set()
+    base = {**d, "hisar_channel": "eval", "tools": ["calculate"], "require_sources": False}
+    assert retrieval.profile_problems(spec, {"general": d, "general_base": {**base, "format_skills": [],
+                                                                            "task_skills": []}}) == []
+    problems = retrieval.profile_problems(spec, {"general": {**d, "model_tools": ["calculate"]},
+                                                 "general_base": base})
+    assert any("read_skill modele gitmiyor" in p for p in problems)
+    assert any("tabanda skill var" in p for p in problems)
 
 
 def _grow(name, kind, n=1, **kw):

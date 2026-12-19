@@ -14,7 +14,10 @@ tanımı kendisi kurmaz; `assistant:general-assistant` motorun çözücüsünden
 etkileşimli portal sohbeti çağıranıyla (kurum anahtarları `general_settings` sahtesinden; gövdede `hisar_channel`
 yok), taban profili aynı çağıranla değerlendirme kanalında (çözücü bugünkü genel asistanı yalnızca portal dışı kanala
 verir): ikisi aynı SHA'nın tanımı. Kişisel bellek `stores` ile bağlı, kişinin genel sohbet tercihi açık; sandbox
-portu `build_eval_runner`'da yok (kod araçları ölçülmez, raporda bilgi satırı).
+portu `build_eval_runner`'da yok (kod araçları ölçülmez, raporda bilgi satırı). Genel profillerin platform
+skill'leri ürünün kendisi (`catalog/skills`, agent-service ile aynı yükleyici; GY kayıt §26 TN26): genel sohbet
+talimatına giren biçim skill'leri ve görev skill'leri ölçülen tanımda üretimdekiyle aynı; öbür bench'ler sahte
+`SKILLS`'le.
 """
 from __future__ import annotations
 
@@ -25,6 +28,7 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from pathlib import Path
 
 import httpx
@@ -37,6 +41,7 @@ from hisar_core.errors import AppError
 from modules.connections.contract import CatalogTool, McpServer
 from modules.harness.contract import Channel
 from modules.knowledge.contract import SearchHit
+from modules.studio.adapters.catalog_files import load_skills
 from modules.studio.contract import (
     GENERAL_SLUG,
     Definition,
@@ -46,6 +51,7 @@ from modules.studio.contract import (
     PlanMode,
     RetrievalMode,
     Skill,
+    SkillKind,
 )
 
 WRITE_TOOLS = frozenset({"jira_create_issue", "jira_add_comment", "jira_update_issue", "send_email"})
@@ -62,6 +68,17 @@ SKILLS = {
                     "Yazmadan önce var olan kaydı ara; yoksa öner.", kind="task",
                     tool_scope=("connections_write",)),
 }
+
+CATALOG_SKILLS = Path(__file__).resolve().parent.parent / "catalog" / "skills"
+
+
+@cache
+def platform_skills() -> Mapping[str, Skill]:
+    """Ürünün platform skill'leri (`catalog/skills`, agent-service'in yükleyicisi): genel sohbet profillerinin skill
+    kaynağı (GY TN26). Dizin yoksa hata: boş küme ölçülen talimattan skill'leri sessizce düşürürdü."""
+    if not CATALOG_SKILLS.is_dir():
+        raise RuntimeError(f"platform skill dizini yok: {CATALOG_SKILLS}")
+    return load_skills(CATALOG_SKILLS)
 
 
 # Varsayılan: OS öncesi tanımlar `planning=True` idi; PY K3 bunu `when_needed` okur (aynı tanımın bugünkü karşılığı)
@@ -409,7 +426,8 @@ def _general_bench(http, key: str, model: str, context: int, limits_path: Path, 
     web_ports, fake = _web_ports() if profile.web else (None, None)
     limits = MemoryLimits(limits_path, WEB_ALLOWED if profile.web else None)
     runner = build_eval_runner(http, model, context, limits, Directory([]), client, Pending(client.calls),
-                               Store(None, profile.setup(library.collection)), SKILLS, InMemorySaver(), stores,
+                               Store(None, profile.setup(library.collection)), dict(platform_skills()),
+                               InMemorySaver(), stores,
                                search=search, library=library, web_search=web_ports)
     if profile.portal:
         return RetrievalBench(runner, _caller(key), GENERAL_MODEL, search, fake)
@@ -420,14 +438,26 @@ def _general_bench(http, key: str, model: str, context: int, limits_path: Path, 
 async def resolved_definition(bench: RetrievalBench) -> dict:
     """Koşunun çözülen tanımı (GY 5c, kayıt §10 koşul 1): motorun kendi çözücüsü (`handle`'ın kullandığı nesne),
     aynı çağıran ve aynı kanal (portal profilinde gövdede `hisar_channel` yok; taban değerlendirme kanalında). Araç
-    adları tanımdakiler; bellek ve kod araçları bayraktan (modele gidenler `model_tools`)."""
+    adları tanımdakiler; bellek ve kod araçları bayraktan (modele gidenler `model_tools`). Skill'ler (GY TN26):
+    talimata giren biçim skill'leri ve tanımın görev skill'leri, koşucunun skill kümesinden."""
     # Çözücü koşucunun bileşeni (dışa açık yolu yok); aynı nesne, kopya tanım kurulmaz
-    assistant, _, collections = await bench.runner._resolver.resolve(
+    resolver = bench.runner._resolver
+    assistant, _, collections = await resolver.resolve(
         bench.caller, bench.model.removeprefix("assistant:"), bench.body([]), bench.channel)
+    formats, tasks = skill_view(assistant.system_prompt, assistant.skills, resolver._skills)
     return {"tools": list(assistant.tools), "retrieval_mode": str(assistant.retrieval),
+            "format_skills": formats, "task_skills": tasks,
             "require_sources": assistant.require_sources, "temperature": assistant.temperature,
             "plan_mode": str(assistant.plan_mode), "code_exec": assistant.code_exec,
             "user_memory": assistant.user_memory, "collections": len(collections), "channel": str(bench.channel)}
+
+
+def skill_view(system_prompt: str, tasks, available: Mapping[str, Skill]) -> tuple[list[str], list[str]]:
+    """Tanımın skill'leri: talimatta yönergesi bulunan biçim skill'leri (`compose_system_prompt` biçim skill'ini
+    yalnızca talimata yazar) ve tanımın görev skill'leri (dizin ve `read_skill`)."""
+    formats = sorted(slug for slug, s in available.items()
+                     if s.kind == SkillKind.FORMAT and s.instruction.strip() in system_prompt)
+    return formats, sorted(s.slug for s in tasks)
 
 
 async def model_tools(limits_path: Path, instructions: str, mode: RetrievalMode, *, web: bool,
