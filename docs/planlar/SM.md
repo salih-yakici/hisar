@@ -1,18 +1,18 @@
 # SM — Sunum motoru ve grafik (A2): model yapıyı verir, `docgen` kurum şablonuyla düzenlenebilir .pptx çizer
 
-**Durum: sürüm 1 (2026-12-18), TL onayı bekliyor. Girdi: ürün planı A2, K2, K3, K11 (TL onaylı 2026-12-18).**
+**Durum: sürüm 2 (2026-12-19), tasarım kapısı bekliyor. Sürüm 1 TL onaylı ve tasarım UYGUN (kayıt §1–§4); sürüm 2 yalnızca adım 10b'yi ekler (alt görevde sunum aracı, TL kararı 2026-12-19 "B uygundur devam et"); kabul ölçütleri değişmez. Girdi: ürün planı A2, K2, K3, K11 (TL onaylı 2026-12-18).**
 
 ## Sayfa 1 — TL için
 
 - **TL isteği (A2):** "Model yapı (JSON) üretir, motor çizer … 25–30 yerleşim kataloğu + değişkenler; 12 sütunlu serbest ızgara; kurum şablonu (.pptx/.potx, makrolu red, boyut sınırı, ayrı iş sürecinde); sohbette grafik bloğu (Recharts) ve PowerPoint'in kendi grafikleri aynı veri biçimiyle; motor HTML önizleme de üretir."
 - **Amaç:** kullanıcı sohbette yazarak sunum ister; asistan slaytların yapısını verir, ayrı bir süreçte çalışan sunum motoru bunu kurumun şablonuyla, düzenlenebilir grafiklerle .pptx'e çizer ve dosya bugünkü indirme kartıyla gelir. Sohbette de aynı biçimde grafik çizilir.
 - **Kabul:** (1) "Sunum aracı" açık asistanla yazarak istenen sunum kurumun varsayılan şablonuyla açılır; şablon yoksa Hisar şablonuyla. (2) Grafikler PowerPoint'te "Verileri düzenle" ile düzenlenir (resim değil). (3) Yönetici panelden .pptx / .potx şablon ve PNG / JPEG logo yükler, varsayılanı seçer. Makrolu, dış bağlantılı, sınırı aşan dosya Türkçe nedenle reddedilir. (4) Sohbette grafik bloğu grafik olarak görünür. (5) OS sunum setinde geçerli dosya oranı ve görsel kalite puanı OS planındaki eşiği geçer (sunucuda, güçlü modelle, uygulama sonunda).
-- **Riskli alanlar:** güvenlik (güvenilmez dosya yükleme yolu, yeni süreç ve servis belirteci → `security`); kiracı (şablon tablosu, çapraz kurum erişimi); veri (yeni tablo, göç); kalite (OS seti, eşik → `ai-quality`). Dış API: yok (yalnızca portal ucu).
+- **Riskli alanlar:** güvenlik (güvenilmez dosya yükleme yolu, yeni süreç ve servis belirteci → `security`); kiracı (şablon tablosu, çapraz kurum erişimi); veri (yeni tablo, göç); kalite (OS seti, eşik → `ai-quality`); yetki (sürüm 2: alt görevde araç kapsamı, adım 10b → `security`, koşullu onay 2026-12-19). Dış API: yok (yalnızca portal ucu).
 - **Kapsam dışı:** hesaptan gelen sayı bağı ve Excel hesabı (A3), görsel öz denetim (A3), sandbox görselini slayda koyma (A3), kişisel ön ayar ve kişisel şablon (A4), genel sohbette araç anahtarı (GY / A1), portalda slayt önizlemesi.
 - **K1 — Motorun sahibi.** Öneri: platform-engineer (guard / guard-service emsali; yeni rol, ajan dosyası ve ADR-098 eki gerekmez). Alternatif: yeni rol `docgen-engineer`; hat 2'yi A1'den (platform) tam ayırır, ama rol dosyası, skill önyüklemesi ve anayasa §11 değişikliği ister.
 - **K2 — Kurum şablonunun biçimi.** Python-pptx .potx'u açmıyor, şablondaki örnek slaytı silecek açık yöntemi de yok (ölçüldü, teknik ek). Öneri: .potx yüklemede paketin ana bölüm türü standart biçimde .pptx'e çevrilir (kütüphane iç yöntemi değil); içinde slayt olan .pptx "yalnızca yerleşimleri olan şablon olarak kaydedin" diye reddedilir. Alternatif: örnek slaytlar kütüphanenin iç yöntemiyle silinir; bu yama sayılır ve yazılı yama izni ister.
 - **K3 — İlk teslimde yerleşim sayısı.** Öneri: 12 çekirdek yerleşim + serbest ızgara; kalan 13–18 yerleşim OS ölçümünün gösterdiği eksiğe göre ayrı küçük planla (SM2). Alternatif: 25 yerleşimin tamamı A2'de; ölçülmeden tasarlanır, süre yaklaşık iki katına çıkar.
-- **Adım → sahip:** 0 maket (yönetici) · 1 anayasa / ADR (yönetici) · 2 kural kapsamı (test-engineer) · 3 görsel yardımcısı taşıma (platform-engineer) · 4–7 docgen modülü, göç, docgen-service, portal uçları (K1 sahibi) · 8 altyapı (devops, security danışması) · 9 araç adı (platform-engineer) · 10 harness aracı (agent-engineer) · 11 skill'ler (agent-engineer) · 4b, 12–14 ön yüz (frontend-engineer) · 15 ölçüm (ai-quality, TL sunucuda).
+- **Adım → sahip:** 0 maket (yönetici) · 1 anayasa / ADR (yönetici) · 2 kural kapsamı (test-engineer) · 3 görsel yardımcısı taşıma (platform-engineer) · 4–7 docgen modülü, göç, docgen-service, portal uçları (K1 sahibi) · 8 altyapı (devops, security danışması) · 9 araç adı (platform-engineer) · 10 harness aracı (agent-engineer) · 10b alt görevde sunum aracı (agent-engineer) · 11 skill'ler (agent-engineer) · 4b, 12–14 ön yüz (frontend-engineer) · 15 ölçüm (ai-quality, TL sunucuda).
 - **Risk:** orta. Yeni modül, süreç ve dosya yükleme yolu. Kurum yazı tipi sunucuda yoksa yazı boyutu yaklaşık ölçülür. PY ve GY ile aynı harness / genel asistan dosyaları (sıra teknik ekte).
 
 ## Teknik ek
@@ -81,6 +81,9 @@
 | `tests/test_modules.py` `PROCESS_MODULES`, `scripts/db_roles`, `db-roles.toml` | Yeni modül / süreç | 2, 5, 8 |
 | `infra/compose.yml`, `infra/openbao/services.toml`, nesne deposu politikası, `infra/host/update.sh`, `make check-env`, alarmlar | Yeni süreç ve belirteç çiftleri | 8 |
 | docs/01, 02, 03, 07, 08, 10, 11; `docs/mimari-harita.md` | Belge; kodla aynı commit (harita yönetici) | ilgili adım |
+| `harness/domain/subtask.py::narrowed` (`code` kapsamı `create_presentation`'ı da kapsar) → çağıranlar `services/subtask_tool.py` (`SubTaskRunner`), `services/plan_graph.py` (plan adımı); testler `tests/modules/harness/test_subtask.py`, `test_plan.py`, `test_retrieval_router.py`; docs/07 › Alt görev kapsamı ve sunum aracı satırı (bugün "alt görevde araç yok") | Yalnızca asistanda `create_presentation` açıkken; `READ_SCOPE`, `browser_write` / `connections_write` değişmez | 10b |
+| `tool-scope: code` taşıyan skill'ler `catalog/skills/pdf-report`, `catalog/skills/vulnerability-impact-analysis` | Asistanda sunum aracı açıksa alt görevde onu da alır (TL kabul etti) | 10b |
+| `catalog/skills/presentation` (bugün `tool-scope` yok → `READ_SCOPE`) | `tool-scope: documents code`; tarayıcı ve bağlantı okuması alt görevde düşer, asistanda kod açıksa `run_code` gelir (TL kabul etti) | 10b |
 | PY (A0.1), GY (A1) | Aynı harness araç kurulumu ve genel asistan; aşağıda Sıra | — |
 
 ### Adımlar
@@ -99,13 +102,14 @@ Sıra: ekleme olduğu için sözleşme ve göç önce, tüketici sonra. Kaynak a
 8. **Altyapı — devops (security danışması).** Compose servisi (aynı backend imajı, ayrı giriş), iç ağlar (çıkışsız), kasa yolları ve belirteç çiftleri, nesne deposu kullanıcısı ve öneki, `db-roles.toml` (bağlı dosya + `Güvenlik danışması:`), `limits.toml` satırları (modül sahibi, bağlı dosya), `update.sh`, `check-env`, alarm. docs/08. Test: `tests/test_update_plan.py`, kasa politikası testleri.
 9. **Araç adı — platform-engineer.** `BUILTIN_TOOLS += create_presentation`; docs/03. Test: `tests/contracts/studio/test_definitions.py`, `tests/modules/studio`.
 10. **Harness aracı — agent-engineer.** Araç kurulumu, docgen istemcisinin bağlanması (`apps/agent_service`, runs-worker), dosya teslimi ve alt görevden köke aktarım; docs/07. Test (birim + sözleşme): geçersiz JSON / şema → araç hatası ve koşu sürer; değerlendirme kanalında araç yok; docgen bağlı değilken araç yok; dosya `generated_files`'a kullanıcıyla yazılır; sahte `PresentationRenderer`.
+10b. **Alt görevde sunum aracı — agent-engineer** (sürüm 2; TL kararı B, security koşullu onayı). PY plan adımları alt görevle koşar; `narrowed` aracı skill `tool-scope` ∩ asistan araçlarıyla süzdüğünden planlı asistanda sunum adımı aracı görmüyordu. `subtask.py` eşlemesinde `code` kapsamı `create_presentation`'ı da kapsar (gerekçe yorumu: `code` hesap ve dosya üretimi grubu); `catalog/skills/presentation/SKILL.md` frontmatter'ına `tool-scope: documents code`. Studio `TOOL_SCOPES`, `READ_SCOPE`, OpenAPI ve ön yüz değişmez. docs/07 alt görev kapsamı: "`code` kapsamı dosya üreten yerleşik aracı (`create_presentation`) da kapsar"; sunum aracı paragrafındaki "alt görevde araç yok" cümlesi buna göre. Test (birim + servis, security koşulları): skill `code` + tanımda araç yok → alt görevde araç yok; skill yalnız `documents` → yok; görev / değerlendirme kanalında planlı asistanın sunum adımı → yok; portalda plan adımının dosyası kullanıcıyla kaydedilir ve kökün dosyalarına çıkar; `READ_SCOPE` ile `browser_write` / `connections_write` davranışı değişmez. Hedefli koşu: `tests/modules/harness` (alt görev, plan, sunum), skill katalog yükleme testi.
 11. **Skill'ler — agent-engineer.** `catalog/skills/presentation` (ne zaman, katalog seçimi, yazım kuralları, varsayımları yazma) ve `catalog/skills/chart` (`hisar-chart` bloğu, `result-summary` emsali). Test: katalog yükleme ve skill bağımlılık testleri.
 12. **Grafik teması taşıma — frontend-engineer.** `chart-theme`, `chart-tooltip` → `lib`; davranışsız. Test: analitik vitest dizini, `tsc -b`.
 13. **Sohbet grafik bloğu — frontend-engineer.** `answer-format.ts` + `answer-parts` Recharts bileşeni; bozuk blok kartsız düşer (özet bloğu gibi); ortak örnek kümesi. Test: `answer-format.test.ts`, bileşen testi.
 14. **Şablon ekranı, sihirbaz kartı, adım etiketi — frontend-engineer.** Kurum ayarları › Sunum şablonları (`can()`; dört durum; kısıt `useTenantLimits`). Test: rota sayfası dört durum, kart, `i18n-keys`.
 15. **Ölçüm — ai-quality** (set ve yöntem OS planında). TL uygulama sonunda sunucuda güçlü modelle koşar. Kabul 1–3'ü TL PowerPoint'te açarak doğrular. E2E yok (TL isterse).
 
-**Sıra ve paralellik:** 1 → 2 → 3 → 4 → 4b → 5 → 6 → 7 ∥ 8 → 9 → 10 ∥ 11; 12 → 13 → 14 adım 7'den sonra. Göç başı bu aşamada K1 sahibi; PY / GY göçüyle aynı dalgada tek baş (yönetici sıralar). Adım 10, PY'nin harness araç kurulumu adımlarıyla aynı anda verilmez.
+**Sıra ve paralellik:** 1 → 2 → 3 → 4 → 4b → 5 → 6 → 7 ∥ 8 → 9 → 10 ∥ 11 → 10b; 12 → 13 → 14 adım 7'den sonra. Göç başı bu aşamada K1 sahibi; PY / GY göçüyle aynı dalgada tek baş (yönetici sıralar). Adım 10, PY'nin harness araç kurulumu adımlarıyla aynı anda verilmez.
 
 ### Doğrulama
 
@@ -130,3 +134,9 @@ Adım başı hedefli test + ruff + `tsc -b`; adım 6'da her güvenlik testi önc
 | Test: geçersiz JSON, makrolu, büyük dosya, çapraz kiracı | Adım 5, 6, 7, 10 |
 | Kapı: geçerli dosya oranı + görsel kalite (OS) | Kabul 5, adım 15 |
 | ADR taslağı | `SM-ekler.md` ek 4 |
+| "B uygundur devam et" (2026-12-19: alt görevde `code` kapsamı sunum aracını da kapsar) | Adım 10b, etki haritası 10b satırları |
+
+### Sürüm notu (sürüm 2, 2026-12-19)
+
+- **Tetik:** adım 11 keşfi (kayıt §7) — alt görev araç yetkisi (kapsam genişlemesi, ADR-105). TL B'yi seçti; security danışması veto yok, koşullu onay (dosya sınırı koşu toplamına: e4326448'de yapıldı; testler ve docs/07 satırı: adım 10b).
+- **Adım 10'da plan dışı çıkıp yönetici kararıyla yapılanlar (keşif, kayıtta):** `create_presentation` araç süresi `max(tool_call_timeout_s, docgen istemci süresi + 5)` (`Toolbox.timeout_for`, yeni kısıt anahtarı yok; e4326448); alt asistan dosyalarının köke aktarımı (`sub_run.absorb`, 56f48ab8; security: yeni sızıntı yolu değil); agent-service ve runs-worker ortamında bayrak (b2dbea12).
