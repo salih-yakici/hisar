@@ -1733,7 +1733,8 @@ yayındaki asistanın denemesidir; `GET /playground/models` (model adları, baş
    içeriği sorguya girebilir" uyarısını gösterir.
 6. **Yalnızca etkileşimli portal sohbeti.** Yetenekler yalnızca amacı portal sohbeti olan ve arka planda olmayan
    anahtara verilir. API anahtarı, görev, arka plan koşusu ve önizleme `assistant:general-assistant`'ı bugünkü
-   bugünkü tanımla çalıştırır (hesap aracı; plan modu ADR-109 madde 10). Gömülü pencere ve telefonda genel asistan yoktur (değişmedi).
+   tanımla (hesap aracı; plan modu ADR-109 madde 10) çalıştırır. Gömülü pencere ve telefonda genel asistan yoktur
+   (değişmedi).
 
 *Reddedilenler.*
 - Arama kipi `always`: selamda bile her ilk turda arar.
