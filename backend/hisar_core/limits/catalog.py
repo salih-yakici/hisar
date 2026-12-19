@@ -58,6 +58,7 @@ class Limit(StrEnum):
     PRESENTATION_LOGO_MAX_BYTES = "presentation_logo_max_bytes"                            # şablon logosu
     PRESENTATION_SLIDES_MAX = "presentation_slides_max"                                    # sunum başına slayt
     PRESENTATION_RENDER_TIMEOUT_S = "presentation_render_timeout_s"                        # tek çizimin üst süresi
+    PRESENTATIONS_ALLOWED = "presentations_allowed"   # GY 9e: 1 → kurumun asistanları sunum hazırlar (kurumun kararı)
     MCP_CONNECTIONS_PER_TENANT = "mcp_connections_per_tenant"
     SKILLS_PER_TENANT = "skills_per_tenant"               # ADR-045: kurumun kendi skill'leri
     SKILL_BODY_MAX_CHARS = "skill_body_max_chars"         # görev skill'i gövdesi (biçim: 1500 sabit üst)
@@ -258,10 +259,12 @@ _GLOBAL = {
 # Açma / kapama bayrakları: yalnızca 0 ya da 1; iki kat kuralı uygulanmaz (0'ın iki katı 0, docs/11)
 FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limit.TASK_FULL_AUTONOMY_ALLOWED,
                    Limit.TASK_RESULT_EMAIL, Limit.VOICE_CALL_ANALYSIS, Limit.VOICE_SPEAKER_CHECK,
-                   Limit.WEB_SEARCH_ALLOWED})
+                   Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED})
 # Kurumun kararı: yalnızca kurum kendi ayarından değiştirir (`within_bounds` / `by_tenant`); operatör değiştiremez
-# (konsolda yok, `make limit-set` / `limit-reset` 403). WA, ADR-107 Karar 1: sorgunun yurt dışına gitmesi kurumun kararı
-TENANT_DECIDED = frozenset({Limit.WEB_SEARCH_ALLOWED})
+# (konsolda yok, `make limit-set` / `limit-reset` 403). WA, ADR-107 Karar 1: sorgunun yurt dışına gitmesi kurumun
+# kararı; GY (ADR-108 GY eki): sunum hazırlamak kurumun kararı, operatörün kapısı kurulum bayrağı
+# (`PRESENTATIONS_ENABLED`)
+TENANT_DECIDED = frozenset({Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED})
 # Platformun izin verdiği aralık (alt, üst): kurum değeri ve varsayılan bunun dışına çıkamaz. Ör. görev hata sınırı:
 # 0 "hiç durma" olurdu, 5'ten büyüğü hatalı görevin sürekli denemesi (TL, 2026-10-19).
 # Kademe 3'ün koruyucu eşikleri: kurum yalnızca sıkılaştırır (TL, O3 K3) — alt sınır varsayılan (puan, tekrar, soru,
@@ -307,6 +310,8 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.CONTEXT_SUMMARY_KEEP_PCT: (10, 60),
     # WA (ADR-107): web araması kurum sahibinin kararı (varsayılan kapalı); aylık sınır operatörün, 0 = sınırsız
     Limit.WEB_SEARCH_ALLOWED: (0, 1), Limit.WEB_SEARCHES_PER_MONTH: (0, 100_000),
+    # GY 9e (ADR-108 GY eki): kurum sunum anahtarı; docgen.templates.manage izinli kişi açar / kapatır
+    Limit.PRESENTATIONS_ALLOWED: (0, 1),
     # PY: plan bütçesi zorunlu (0 = sınırsız yok); süre üst sınırı sandbox oturum ömrü (900 sn). Yükseltmede 0 = kapalı
     Limit.PLAN_STEPS_PER_RUN: (1, 20), Limit.PLAN_TIMEOUT_S: (1, 900), Limit.PLAN_TOKEN_BUDGET: (1, 5_000_000),
     Limit.PLAN_ESCALATE_AFTER_CALLS: (0, 64),

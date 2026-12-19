@@ -33,6 +33,7 @@ from modules.docgen.adapters.http_transport import UNAVAILABLE, HttpDocgenTransp
 from modules.docgen.adapters.pg_templates import PgTemplateRepository
 from modules.docgen.contract import DOCGEN_TOKEN_AUDIENCE, DOCGEN_TOKEN_SIGNERS
 from modules.docgen.ports import DocgenScope, StoredTemplate, TemplateFiles, TemplateRecord
+from modules.docgen.services.presentation_settings import PresentationSettingsService
 from modules.docgen.services.templates import TemplatesService
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
@@ -48,6 +49,10 @@ class PgDocgenUnit:
 
     async def effective_limits(self) -> Mapping[Limit, int]:
         return await self._limits.effective(self._tenant_id)
+
+    async def allow_presentations(self, *, allowed: bool, by: str, reason: str) -> None:
+        await self._limits.change(self._tenant_id, Limit.PRESENTATIONS_ALLOWED, int(allowed), by, reason,
+                                  within_bounds=True)
 
 
 def docgen_scope(sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int]) -> DocgenScope:
@@ -99,6 +104,10 @@ class OnDemandFiles:
 def get_templates_service(request: Request) -> TemplatesService:
     return TemplatesService(docgen_scope(request.app.state.sessions, request.app.state.limit_defaults),
                             OnDemandFiles(request))
+
+
+def get_presentation_settings(request: Request) -> PresentationSettingsService:
+    return PresentationSettingsService(docgen_scope(request.app.state.sessions, request.app.state.limit_defaults))
 
 
 async def docgen_actor_user(principal: Principal = Depends(current_principal),

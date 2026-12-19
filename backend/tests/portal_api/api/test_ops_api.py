@@ -571,6 +571,13 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
     assert (await put("web_searches_per_month", 601)).json()["error"]["code"] == "limit_increase_too_large"
     assert (await put("web_searches_per_month", 600)).status_code == 204
+    # GY 9e (ADR-108 GY eki, security koşul 5): sunum anahtarı da kurumun kararı — konsolda yok, değiştirilemez
+    assert "presentations_allowed" not in rows
+    for value in (0, 1):
+        assert (await put("presentations_allowed", value)).json()["error"]["code"] == "limit_not_tenant_scoped"
+    r = await client.post("/ops/tenants/acme/limits/presentations_allowed/reset", json={"reason": "deneme"},
+                          headers=CSRF)
+    assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
 
 
 async def test_sso_queue_approve_and_remove(client, parts):

@@ -272,6 +272,8 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "PUT /tenants/me/sso/enabled": (Perm.SSO_MANAGE,),
     "POST /tenants/me/sso/submit": (Perm.SSO_MANAGE, Perm.SSO_VIEW),
     "POST /tenants/me/sso/verify-domain": (Perm.SSO_MANAGE, Perm.SSO_VIEW),
+    # GY 9e: kurumun sunum anahtarı (okuma `/tenants/me` kısıtlarından); sunum şablonlarını yönetenin izni
+    "PUT /tenants/me/presentations": (Perm.DOCGEN_TEMPLATES_MANAGE,),
     "GET /tenants/me/wait-phrases": (Perm.VOICE_USE,),
     "DELETE /tenants/me/wait-phrases/{kind}": (Perm.ASSISTANTS_MANAGE,),
     "PUT /tenants/me/wait-phrases/{kind}": (Perm.ASSISTANTS_MANAGE,),

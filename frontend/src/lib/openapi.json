@@ -11129,6 +11129,48 @@
         "title": "PresentationTemplatePatch",
         "type": "object"
       },
+      "PresentationsSettingIn": {
+        "additionalProperties": false,
+        "description": "Kurumun sunum anahtarı (GY 9e). Kurum ve kişi yalnızca oturumdan (§7.17); başka alan kabul edilmez.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Denetim kaydındaki gerekçe; boşsa \"kurum ayarı\"",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "PresentationsSettingIn",
+        "type": "object"
+      },
+      "PresentationsSettingOut": {
+        "description": "Kurumun yeni değeri; okuma `GET /tenants/me` `limits.presentations_allowed`.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "PresentationsSettingOut",
+        "type": "object"
+      },
       "PreviewIn": {
         "properties": {
           "input": {
@@ -27032,6 +27074,45 @@
           }
         },
         "summary": "Save General Assistant Collections"
+      }
+    },
+    "/tenants/me/presentations": {
+      "put": {
+        "description": "Kurumun bütün asistanlarında sunum hazırlamayı açar ya da kapatır (kurulumda sunum motoru açıksa etkili).",
+        "operationId": "set_presentations_tenants_me_presentations_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresentationsSettingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresentationsSettingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Presentations"
       }
     },
     "/tenants/me/publish-rules": {

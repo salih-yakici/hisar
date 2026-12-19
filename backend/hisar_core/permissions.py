@@ -171,7 +171,8 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.MARKETPLACE_MANAGE: PermInfo("Pazaryerinden ajan kur, kaldır, yapılandır", _A),
     Perm.SANDBOX_DOMAINS_VIEW: PermInfo("Sandbox internet izinlerini gör", _A),
     Perm.SANDBOX_DOMAINS_MANAGE: PermInfo("Sandbox internet izinlerini yönet", _A),
-    Perm.DOCGEN_TEMPLATES_MANAGE: PermInfo("Kurum sunum şablonlarını ve logolarını yönet", _A),
+    Perm.DOCGEN_TEMPLATES_MANAGE: PermInfo("Kurum sunum şablonlarını ve logolarını yönet, sunum hazırlamayı aç / kapat",
+                                           _A),
 }
 SYSTEM_ROLES = ("owner", "admin", "member")
 # Yönetme / geniş izin → kapsadığı izinler (bir adım; zincir `expand`'de kapanır)

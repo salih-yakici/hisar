@@ -972,6 +972,21 @@ PresentationTemplate = {id, name, is_default, has_logo, size, layouts, created_b
 - `/auth/me` › `features.presentations`: kurulumda sunum motoru açık mı (`PRESENTATIONS_ENABLED` ve docgen-service
   belirteci).
 
+Kurumun sunum anahtarı (GY, ADR-108 GY eki):
+
+```
+PUT /tenants/me/presentations {allowed, reason? (≤ 300)}   (docgen.templates.manage) → {allowed}
+```
+
+- `allowed` = kısıt bayrağı `presentations_allowed` (önerilen varsayılan açık; kurumun kararı, operatör konsolunda
+  yok, `make limit-set` / `limit-reset` `forbidden`). Kapalıyken `create_presentation` kurumun hiçbir asistanında ve
+  kanalında modele verilmez; kurulumda sunum motoru kapalıysa (`features.presentations`) anahtar etkisizdir.
+  Şablonlar anahtardan bağımsızdır.
+- Okuma ayrı uç değil: `GET /tenants/me` › `limits.presentations_allowed` (0 / 1).
+- Değişiklik `limit.changed` denetim kaydıdır: `by` = `kurum:<oturumdaki kimlik>`, gerekçe verilmezse "kurum ayarı".
+  Gövdede kurum, kullanıcı ya da rol alanı yoktur; bilinmeyen alan ve 300 karakteri aşan gerekçe
+  `validation_error` (422). İzinsiz üye `forbidden` (403), değer değişmez.
+
 ### Gömme (1.10.7, ADR-020)
 
 Portal (oturum çerezi, owner/admin):

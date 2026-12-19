@@ -11,7 +11,9 @@ from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
+from hisar_core.limits import Limit, LimitsService
 from modules.docgen.ports import NewTemplate, StoredTemplate, TemplateRecord, object_key
+from tests.contracts.core.fakes import FakeLimitStore
 from tests.contracts.platform.fakes.idempotency import FakeIdempotency
 
 INVENTORY = {"roles": {"cover": 0, "section": 1, "title_body": 2, "title_only": 3, "blank": 4}}
@@ -103,18 +105,26 @@ class FakeAudit:
 
 
 class FakeDocgenUnit:
-    def __init__(self, store: DocgenStore, tenant: UUID, limits) -> None:
+    """Kısıtlar gerçek `LimitsService` + core sahtesi `FakeLimitStore` (kurum değeri ve `limit.changed` kaydı);
+    `limit_world` verilirse (API testi) değer ve kayıt platform dünyasına yazılır, `/tenants/me` görür."""
+
+    def __init__(self, store: DocgenStore, tenant: UUID, limits, limit_world=None) -> None:
         self.presentation_templates, self.audit = FakeTemplates(store, tenant), FakeAudit(store, tenant)
-        self.idempotency, self._limits = FakeIdempotency(store.world, tenant), limits
+        self.idempotency, self._tenant = FakeIdempotency(store.world, tenant), tenant
+        self._limits = LimitsService(limits, FakeLimitStore(limit_world or store, tenant))
 
     async def effective_limits(self):
-        return self._limits
+        return await self._limits.effective(self._tenant)
+
+    async def allow_presentations(self, *, allowed, by, reason):
+        await self._limits.change(self._tenant, Limit.PRESENTATIONS_ALLOWED, int(allowed), by, reason,
+                                  within_bounds=True)
 
 
-def fake_scope(store: DocgenStore, limits):
+def fake_scope(store: DocgenStore, limits, limit_world=None):
     @asynccontextmanager
     async def scope(tenant: UUID):
-        yield FakeDocgenUnit(store, tenant, limits)
+        yield FakeDocgenUnit(store, tenant, limits, limit_world)
     return scope
 
 

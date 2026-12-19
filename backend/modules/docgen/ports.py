@@ -101,6 +101,10 @@ class DocgenUnit(Protocol):
     @property
     def idempotency(self) -> Idempotency: ...
     async def effective_limits(self) -> Mapping[Limit, int]: ...
+    async def allow_presentations(self, *, allowed: bool, by: str, reason: str) -> None:
+        """Kurumun sunum anahtarı (`Limit.PRESENTATIONS_ALLOWED`, GY 9e): kurumun kendi değişikliği, platform aralığı
+        içinde; `limit.changed` denetim kaydı aynı işlemde. Bu birimden başka kısıt yazılmaz."""
+        ...
 
 
 DocgenScope = Callable[[UUID], AbstractAsyncContextManager[DocgenUnit]]

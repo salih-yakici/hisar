@@ -62,3 +62,16 @@ class PresentationTemplatePatch(BaseModel):
         if self.name is None and self.is_default is None:
             raise ValueError("en az bir alan gerekli (name, is_default)")
         return self
+
+
+class PresentationsSettingIn(BaseModel):
+    """Kurumun sunum anahtarı (GY 9e). Kurum ve kişi yalnızca oturumdan (§7.17); başka alan kabul edilmez."""
+    model_config = ConfigDict(extra="forbid")
+    allowed: bool
+    reason: str | None = Field(default=None, max_length=300,
+                               description="Denetim kaydındaki gerekçe; boşsa \"kurum ayarı\"")
+
+
+class PresentationsSettingOut(BaseModel):
+    """Kurumun yeni değeri; okuma `GET /tenants/me` `limits.presentations_allowed`."""
+    allowed: bool

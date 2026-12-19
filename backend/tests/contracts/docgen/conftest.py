@@ -1,6 +1,7 @@
 """docgen sözleşme testlerinin kapsamı (ANAYASA §9): aynı test sahte kapsama (`tests/contracts/docgen/fakes.py`) ve
 gerçek kapsama (portal-api'nin docgen bağlaması `docgen_scope`; gerçek Postgres, RLS) karşı koşar. Postgres tarafında
-sözleşme kurumları (`acme-c`, `globex-c`); testin kurduğu şablonlar önce ve sonra silinir (paylaşılan veritabanı).
+sözleşme kurumları (`acme-c`, `globex-c`); testin kurduğu şablonlar ve kurum sunum anahtarı önce ve sonra silinir
+(paylaşılan veritabanı).
 Kısıtlar testte açık: kurum başına 2 şablon, 4 KB şablon, 64 B logo (`.env` ve `limits.toml` değerine yaslanmaz)."""
 from __future__ import annotations
 
@@ -55,6 +56,8 @@ class DocgenSide:
         for tenant in (self.acme, self.globex):
             async with tenant_session(self.sessions, tenant) as s:
                 await s.execute(text("DELETE FROM presentation_templates WHERE tenant_id = :t"), {"t": tenant})
+                await s.execute(text("DELETE FROM limits WHERE tenant_id = :t AND key = :k"),
+                                {"t": tenant, "k": Limit.PRESENTATIONS_ALLOWED.value})
 
 
 @pytest.fixture(params=["sahte", "postgres"])

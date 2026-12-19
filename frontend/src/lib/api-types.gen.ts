@@ -3359,6 +3359,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/presentations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Presentations
+         * @description Kurumun bütün asistanlarında sunum hazırlamayı açar ya da kapatır (kurulumda sunum motoru açıksa etkili).
+         */
+        put: operations["set_presentations_tenants_me_presentations_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/publish-rules": {
         parameters: {
             query?: never;
@@ -8818,6 +8838,27 @@ export interface components {
             is_default?: boolean | null;
             /** Name */
             name?: string | null;
+        };
+        /**
+         * PresentationsSettingIn
+         * @description Kurumun sunum anahtarı (GY 9e). Kurum ve kişi yalnızca oturumdan (§7.17); başka alan kabul edilmez.
+         */
+        PresentationsSettingIn: {
+            /** Allowed */
+            allowed: boolean;
+            /**
+             * Reason
+             * @description Denetim kaydındaki gerekçe; boşsa "kurum ayarı"
+             */
+            reason?: string | null;
+        };
+        /**
+         * PresentationsSettingOut
+         * @description Kurumun yeni değeri; okuma `GET /tenants/me` `limits.presentations_allowed`.
+         */
+        PresentationsSettingOut: {
+            /** Allowed */
+            allowed: boolean;
         };
         /** PreviewIn */
         PreviewIn: {
@@ -18271,6 +18312,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GeneralAssistantCollectionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_presentations_tenants_me_presentations_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresentationsSettingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresentationsSettingOut"];
                 };
             };
             /** @description Validation Error */
