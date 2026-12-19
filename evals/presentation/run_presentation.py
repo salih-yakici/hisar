@@ -53,6 +53,7 @@ import yaml
 from eval_common import Gate, pct, status
 from patterns import run_eval as patterns_eval  # paket adıyla: `run_eval` evals/assistants'ta da var
 from pptx import Presentation
+from pptx.enum.shapes import PP_PLACEHOLDER
 from pydantic import TypeAdapter
 
 from modules.docgen.adapters.pillow_logo import clean_logo
@@ -192,6 +193,65 @@ def roles(data: bytes) -> list[str]:
     return [pc.role_of(s.slide_layout) or "?" for s in Presentation(io.BytesIO(data)).slides]
 
 
+TITLES = frozenset({PP_PLACEHOLDER.TITLE, PP_PLACEHOLDER.CENTER_TITLE})
+DROPPED = "dropped"          # yalnız başlıklı sade düzen: kapak / bölüm / kapanış boş ikinci metinle (SM 6e)
+GRID = "grid"
+KPI_OR_TIMELINE = 4          # yalnız başlık rolünde ≥ bu kadar metin kutusu: KPI kartları / zaman çizelgesi
+TWO_COLUMNS = 2              # iki sütun / karşılaştırma: iki metin kutusu
+
+
+def _contents(slide) -> tuple[int, int, int]:
+    """Başlık ve logo dışındaki içerik: (grafik, tablo, metinli kutu) sayısı."""
+    charts = tables = texts = 0
+    for shape in slide.shapes:
+        if hasattr(shape, "image") or (shape.is_placeholder and shape.placeholder_format.type in TITLES):
+            continue
+        if getattr(shape, "has_chart", False):
+            charts += 1
+        elif getattr(shape, "has_table", False):
+            tables += 1
+        elif not shape.is_placeholder and shape.has_text_frame and shape.text_frame.text.strip():
+            texts += 1
+    return charts, tables, texts
+
+
+def _title_only_guess(charts: int, tables: int, texts: int) -> str:
+    if charts + tables > 1 or (charts + tables == 1 and texts > (1 if charts else 0)):
+        return GRID
+    if charts:
+        return "chart_text" if texts else "chart"
+    if tables:
+        return "table"
+    if texts == 0:
+        return DROPPED
+    if texts >= KPI_OR_TIMELINE:
+        return "kpis/timeline"
+    return "two_column/comparison" if texts == TWO_COLUMNS else "highlight"
+
+
+def layout_guess(data: bytes) -> list[str]:
+    """Yaklaşık katalog yerleşimi (bilgi satırı, SM2 girdisi; kesin liste genel API'de yok): şablon rolü + slayttaki
+    içerik türü. Belirsiz olanlar birleşik adla (`kpis/timeline`, `two_column/comparison`); ızgara: birden çok
+    grafik / tablo ya da grafik / tablo yanında metin kutusu. `dropped`: yalnız başlıkla çizilen kapak / bölüm /
+    kapanış; başlıksız `blank` slayt grafik ya da tablo taşıyorsa `grid`, yoksa `highlight/grid`."""
+    slides = list(Presentation(io.BytesIO(data)).slides)
+    out = []
+    for number, slide in enumerate(slides):
+        role = pc.role_of(slide.slide_layout)
+        if role == "cover":
+            out.append("cover" if number == 0 else "closing" if number == len(slides) - 1 else "cover/closing")
+        elif role == "section":
+            out.append("section")
+        elif role == "title_body":
+            out.append("title_bullets")
+        elif role == "blank":
+            charts, tables, _ = _contents(slide)
+            out.append(GRID if charts or tables else "highlight/grid")
+        else:
+            out.append(_title_only_guess(*_contents(slide)))
+    return out
+
+
 def pick_file(files: list[dict]) -> dict | None:
     """Koşunun son .pptx dosyası (model hatadan sonra yeniden çağırdıysa sonuncusu geçerli)."""
     found = [f for f in files or () if str(f.get("name", "")).lower().endswith(PPTX)]
@@ -272,6 +332,7 @@ class Runner:
                     seconds=seconds,
                     status="completed", seen=seen, failed=[c.name for c in checks if not c.ok],
                     topics=pc.topics_found(data, entry["expect"]["topics"]), roles=roles(data),
+                    guess=layout_guess(data),
                     scores=median_scores(verdicts), unread=sum(v is None for v in verdicts))
 
     async def _run(self, http: httpx.AsyncClient, entry: dict) -> tuple[dict, bytes | None]:
@@ -325,10 +386,12 @@ def _code(r: httpx.Response) -> str:
 
 def _row(entry: dict, *, valid: bool | None, notes: list[str], seconds: float, status: str | None = None,
          seen: dict | None = None, failed: list[str] | None = None, topics: list[bool] | None = None,
-         roles: list[str] | None = None, scores: dict | None = None, unread: int = 0) -> dict:
+         roles: list[str] | None = None, guess: list[str] | None = None, scores: dict | None = None,
+         unread: int = 0) -> dict:
     return {"key": entry["id"], "template": entry["template"], "kind": entry["kind"], "valid": valid,
             "failed": failed or [], "notes": notes, "status": status, "seconds": round(seconds, 1),
-            "seen": seen or observe([]), "topics": topics, "roles": roles or [], "scores": scores, "unread": unread}
+            "seen": seen or observe([]), "topics": topics, "roles": roles or [], "guess": guess or [], "scores": scores,
+            "unread": unread}
 
 
 def items(spec: dict, template: str, n: int, only: list[str] | None = None) -> list[dict]:
@@ -407,6 +470,13 @@ def info_lines(rows: list[dict]) -> list[str]:
     sub_ms = [t["ms"] for s in seen for t in s["subtasks"] if isinstance(t.get("ms"), int)]
     errors = Counter(e for s in seen for e in s["tool_failed"])
     sub_errors = Counter(str(t.get("error")) for s in seen for t in s["subtasks"] if not t["ok"])
+    drawn = [r for r in rows if r.get("roles")]
+    guess = Counter(x for r in drawn for x in r.get("guess") or ())
+    grid_like = sorted(r["key"] for r in drawn if GRID in (r.get("guess") or ()))
+    dropped = sum(x == DROPPED for r in drawn for x in r.get("guess") or ())
+    blank = sum(x == "blank" for r in drawn for x in r["roles"])
+    runs = Counter(r["notes"][0] for r in rows
+                   if r["valid"] is False and r["notes"] and r["notes"][0].startswith("koşu "))
     return [
         f"konu kapsamı (bilgi, geçerlilik ölçütü değil): {pct(sum(topics) / len(topics) if topics else None)} "
         f"({sum(topics)}/{len(topics)} konu grubu)",
@@ -418,7 +488,17 @@ def info_lines(rows: list[dict]) -> list[str]:
         f"sunum aracı süresi: {_ms(tool_ms)} (araç katmanı sınırı {TOOL_LIMIT_S} sn)",
         f"plan açılan koşu {sum(s['plan'] for s in seen)}/{len(seen)}; plan adımı (alt görev) süresi {_ms(sub_ms)} "
         f"(sınır `delegate_timeout_s` {DELEGATE_LIMIT_S} sn); başarısız adım {dict(sub_errors) or 'yok'}",
-        f"koşu süresi (duvar saati, yoklama dahil): {_ms([r['seconds'] * 1000 for r in rows])}",
+        f"koşu süresi (duvar saati, yoklama dahil): {_ms([r['seconds'] * 1000 for r in rows])}; bitmeyen / hatalı "
+        f"koşu {dict(runs) or 'yok'} (context_too_long, timeout burada)",
+        f"ilk slaytı kapak rolünde çizilmeyen deste: "
+        f"{pct(sum(r['roles'][0] != 'cover' for r in drawn) / len(drawn) if drawn else None)} "
+        f"({sum(r['roles'][0] != 'cover' for r in drawn)}/{len(drawn)})",
+        f"rolü düşen slayt (SM 6e): yalnız başlıkla çizilen kapak / bölüm / kapanış {dropped}, başlıksız boş yerleşim "
+        f"{blank}",
+        "yaklaşık katalog yerleşim dağılımı (yaklaşık; şablon rolü + içerik türünden, SM2 girdisi): "
+        + (", ".join(f"{k} {v}" for k, v in guess.most_common()) or "—"),
+        f"ızgaraya benzeyen slaytlı istek (yaklaşık; uygun katalog yerleşimi bulunamamış olabilir): "
+        f"{len(grid_like)} — {', '.join(grid_like) or 'yok'}",
         f"logo başvurusu: yüklemede saklanan logo (`clean_logo`, SHA-1 "
         f"{', '.join(sorted({hashlib.sha1(stored_logo(t)).hexdigest()[:12] for t in {r['template'] for r in rows}}))}"
         f"); okunamayan yargı {sum(r.get('unread', 0) for r in rows)}",

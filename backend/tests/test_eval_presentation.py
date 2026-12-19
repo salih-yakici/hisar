@@ -701,3 +701,37 @@ def test_report_is_rewritten_from_saved_rows(tmp_path):
     assert runner.main(["--report", str(saved)]) == 0
     text = saved.with_suffix(".md").read_text(encoding="utf-8")
     assert "# Sunum ölçümü — eval-presentation" in text and "etiket yok" in text
+
+
+def test_layout_guess_reads_each_catalog_layout_drawn_by_the_sm_engine():
+    """Yaklaşık katalog yerleşimi (SM2 girdisi, bilgi satırı): SM çizicisiyle her yerleşim, ızgara ve boş alanlı hâller."""
+    import json
+
+    from modules.docgen.adapters.measure_fonts import load_fonts
+    from modules.docgen.adapters.pptx_draw import PptxDeckDrawer
+    from modules.docgen.api.deck_wire import deck_from_json
+    from modules.docgen.domain.deck import check_deck as plan_deck
+    from tests.modules.docgen.support import LAYOUT_SAMPLES, SPARE_SLIDES
+    from tests.modules.docgen.test_drawing import GRID
+
+    slides = [{"layout": k, "vars": v} for k, v in LAYOUT_SAMPLES.items()] + [GRID] + SPARE_SLIDES
+    deck = deck_from_json(json.dumps({"schema_version": 1, "title": "x", "slides": slides}, ensure_ascii=False))
+    data = PptxDeckDrawer(load_fonts()).draw(TEMPLATE, plan_deck(deck, 40), deck.title,
+                                             runner.stored_logo("kurum-lacivert"))
+    assert runner.layout_guess(data) == [
+        "cover", "section", "title_bullets", "two_column/comparison", "two_column/comparison", "chart",
+        "chart_text", "kpis/timeline", "table", "kpis/timeline", "highlight", "cover/closing", "grid",
+        "dropped", "dropped", "dropped", "highlight/grid", "highlight/grid"]
+
+
+def test_report_info_lines_for_dropped_roles_grid_like_requests_and_failed_runs():
+    row = _task(_runner(_api(_engine_deck())))
+    plain = {**row, "key": "y@kurum-lacivert", "roles": ["title_only", "blank"], "guess": ["dropped", "grid"]}
+    failed = {**row, "key": "z@kurum-lacivert", "valid": False, "failed": [], "roles": [], "guess": [],
+              "notes": ["koşu failed context_too_long"]}
+    text = "\n".join(runner.info_lines([row, plain, failed]))
+    assert "ilk slaytı kapak rolünde çizilmeyen deste: %50.0 (1/2)" in text
+    assert "yalnız başlıkla çizilen kapak / bölüm / kapanış 1, başlıksız boş yerleşim 1" in text
+    assert "ızgaraya benzeyen slaytlı istek (yaklaşık; uygun katalog yerleşimi bulunamamış olabilir): 1 — y@" in text
+    assert "yaklaşık katalog yerleşim dağılımı (yaklaşık" in text and "chart_text 1" in text
+    assert "{'koşu failed context_too_long': 1}" in text
