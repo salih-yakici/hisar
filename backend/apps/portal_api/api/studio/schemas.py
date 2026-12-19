@@ -13,12 +13,19 @@ from apps.portal_api.api.conversations.schemas import (
 )
 from apps.portal_api.api.schemas import OutModel
 from apps.shared.api.templates import DefinitionIO
+from modules.knowledge.contract import MAX_COLLECTIONS
 from modules.studio.contract import Environment, IssueKind, IssueTarget
 
 
 class GeneralAssistantIn(BaseModel):
     enabled: bool
     instructions: str = Field(default="", max_length=4000)
+    # GY yetenek anahtarları (adlar `GeneralSwitch`): None = değişmez
+    code_exec: bool | None = None
+    file_upload: bool | None = None
+    documents: bool | None = None
+    user_memory: bool | None = None
+    web_search: bool | None = None
 
 
 class AgentSettingsIn(BaseModel):
@@ -32,10 +39,25 @@ class AgentSettingsOut(OutModel):
 
 
 class GeneralAssistantOut(OutModel):
+    """Herkese açık (Sohbet ekranı): bağlı koleksiyonlar burada yok, ayrı uçta ve izinle (GY TN1)."""
     enabled: bool
     instructions: str                 # kurumun talimatı (temel talimatın ardına eklenir)
     changed_by: str | None
     changed_at: datetime | None
+    # GY yetenek anahtarları (adlar `GeneralSwitch`); sunucu hep doldurur
+    code_exec: bool | None = None
+    file_upload: bool | None = None
+    documents: bool | None = None
+    user_memory: bool | None = None
+    web_search: bool | None = None
+
+
+class GeneralAssistantCollectionsIn(BaseModel):
+    collection_ids: list[UUID] = Field(default_factory=list[UUID], max_length=MAX_COLLECTIONS)
+
+
+class GeneralAssistantCollectionsOut(OutModel):
+    collection_ids: list[UUID]        # genel sohbete bağlı (kullanıcı çalışmada yalnızca erişebildiğinde arar)
 
 
 class _AssistantCard(OutModel):

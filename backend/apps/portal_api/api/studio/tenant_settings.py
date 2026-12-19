@@ -10,6 +10,8 @@ from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.api.studio.schemas import (
     AgentSettingsIn,
     AgentSettingsOut,
+    GeneralAssistantCollectionsIn,
+    GeneralAssistantCollectionsOut,
     GeneralAssistantIn,
     GeneralAssistantOut,
     PublishRulesIn,
@@ -27,6 +29,7 @@ from modules.studio.contract import (
     AgentInstructions,
     AssistantPublishing,
     GeneralAssistant,
+    GeneralSwitch,
     PublishRules,
     TenantWaitPhrase,
     TenantWaitPhrases,
@@ -38,16 +41,35 @@ router = APIRouter(prefix="/tenants")
 @router.get("/me/general-assistant", response_model=GeneralAssistantOut)
 async def general_assistant(principal: Principal = Depends(current_principal),
                             svc: GeneralAssistant = Depends(get_general_assistant_service)):
-    """Genel asistan ayarı (ADR-037): açık mı, kurum talimatı."""
-    return GeneralAssistantOut(**(await svc.get(principal)).__dict__)
+    """Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY)."""
+    return GeneralAssistantOut.of(await svc.get(principal))
 
 
 @router.put("/me/general-assistant", response_model=GeneralAssistantOut)
 async def save_general_assistant(body: GeneralAssistantIn, principal: Principal = Depends(current_principal),
                                  svc: GeneralAssistant = Depends(get_general_assistant_service)):
-    """owner/admin: genel asistanı aç / kapat, kurum talimatını değiştir (temel talimatın ardına eklenir)."""
-    return GeneralAssistantOut(**(await svc.save(
-        principal, **body.model_dump(include={"enabled", "instructions"}))).__dict__)
+    """`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve
+    yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez)."""
+    switches = {s: on for s in GeneralSwitch if (on := getattr(body, s.value)) is not None}
+    return GeneralAssistantOut.of(await svc.save(principal, **body.model_dump(include={"enabled", "instructions"}),
+                                                 switches=switches))
+
+
+@router.get("/me/general-assistant/collections", response_model=GeneralAssistantCollectionsOut)
+async def general_assistant_collections(principal: Principal = Depends(current_principal),
+                                        svc: GeneralAssistant = Depends(get_general_assistant_service)):
+    """`studio.assistants.manage`: genel sohbete bağlı koleksiyonlar (GY)."""
+    return GeneralAssistantCollectionsOut(collection_ids=list(await svc.collections(principal)))
+
+
+@router.put("/me/general-assistant/collections", response_model=GeneralAssistantCollectionsOut)
+async def save_general_assistant_collections(body: GeneralAssistantCollectionsIn,
+                                             principal: Principal = Depends(current_principal),
+                                             svc: GeneralAssistant = Depends(get_general_assistant_service)):
+    """`studio.assistants.manage`: bağı bütünüyle değiştir. Koleksiyon bu kurumda olmalı (yoksa 404
+    `collection_not_found`) ve arşivde olmamalı (409 `collection_archived`)."""
+    return GeneralAssistantCollectionsOut(collection_ids=list(await svc.set_collections(principal,
+                                                                                         body.collection_ids)))
 
 
 @router.get("/me/agent-settings", response_model=AgentSettingsOut)

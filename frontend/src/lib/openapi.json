@@ -7284,17 +7284,104 @@
         "title": "FunnelOut",
         "type": "object"
       },
+      "GeneralAssistantCollectionsIn": {
+        "properties": {
+          "collection_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Collection Ids",
+            "type": "array"
+          }
+        },
+        "title": "GeneralAssistantCollectionsIn",
+        "type": "object"
+      },
+      "GeneralAssistantCollectionsOut": {
+        "properties": {
+          "collection_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Collection Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "collection_ids"
+        ],
+        "title": "GeneralAssistantCollectionsOut",
+        "type": "object"
+      },
       "GeneralAssistantIn": {
         "properties": {
+          "code_exec": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Exec"
+          },
+          "documents": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documents"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
+          },
+          "file_upload": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Upload"
           },
           "instructions": {
             "default": "",
             "maxLength": 4000,
             "title": "Instructions",
             "type": "string"
+          },
+          "user_memory": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Memory"
+          },
+          "web_search": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Web Search"
           }
         },
         "required": [
@@ -7304,6 +7391,7 @@
         "type": "object"
       },
       "GeneralAssistantOut": {
+        "description": "Herkese açık (Sohbet ekranı): bağlı koleksiyonlar burada yok, ayrı uçta ve izinle (GY TN1).",
         "properties": {
           "changed_at": {
             "anyOf": [
@@ -7328,13 +7416,68 @@
             ],
             "title": "Changed By"
           },
+          "code_exec": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Exec"
+          },
+          "documents": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documents"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
           },
+          "file_upload": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Upload"
+          },
           "instructions": {
             "title": "Instructions",
             "type": "string"
+          },
+          "user_memory": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Memory"
+          },
+          "web_search": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Web Search"
           }
         },
         "required": [
@@ -26691,7 +26834,7 @@
     },
     "/tenants/me/general-assistant": {
       "get": {
-        "description": "Genel asistan ayarı (ADR-037): açık mı, kurum talimatı.",
+        "description": "Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY).",
         "operationId": "general_assistant_tenants_me_general_assistant_get",
         "responses": {
           "200": {
@@ -26708,7 +26851,7 @@
         "summary": "General Assistant"
       },
       "put": {
-        "description": "owner/admin: genel asistanı aç / kapat, kurum talimatını değiştir (temel talimatın ardına eklenir).",
+        "description": "`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve\nyetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez).",
         "operationId": "save_general_assistant_tenants_me_general_assistant_put",
         "requestBody": {
           "content": {
@@ -26743,6 +26886,62 @@
           }
         },
         "summary": "Save General Assistant"
+      }
+    },
+    "/tenants/me/general-assistant/collections": {
+      "get": {
+        "description": "`studio.assistants.manage`: genel sohbete bağlı koleksiyonlar (GY).",
+        "operationId": "general_assistant_collections_tenants_me_general_assistant_collections_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneralAssistantCollectionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "General Assistant Collections"
+      },
+      "put": {
+        "description": "`studio.assistants.manage`: bağı bütünüyle değiştir. Koleksiyon bu kurumda olmalı (yoksa 404\n`collection_not_found`) ve arşivde olmamalı (409 `collection_archived`).",
+        "operationId": "save_general_assistant_collections_tenants_me_general_assistant_collections_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneralAssistantCollectionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneralAssistantCollectionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save General Assistant Collections"
       }
     },
     "/tenants/me/publish-rules": {

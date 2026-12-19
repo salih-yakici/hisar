@@ -3318,14 +3318,40 @@ export interface paths {
         };
         /**
          * General Assistant
-         * @description Genel asistan ayarı (ADR-037): açık mı, kurum talimatı.
+         * @description Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY).
          */
         get: operations["general_assistant_tenants_me_general_assistant_get"];
         /**
          * Save General Assistant
-         * @description owner/admin: genel asistanı aç / kapat, kurum talimatını değiştir (temel talimatın ardına eklenir).
+         * @description `studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve
+         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez).
          */
         put: operations["save_general_assistant_tenants_me_general_assistant_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/general-assistant/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * General Assistant Collections
+         * @description `studio.assistants.manage`: genel sohbete bağlı koleksiyonlar (GY).
+         */
+        get: operations["general_assistant_collections_tenants_me_general_assistant_collections_get"];
+        /**
+         * Save General Assistant Collections
+         * @description `studio.assistants.manage`: bağı bütünüyle değiştir. Koleksiyon bu kurumda olmalı (yoksa 404
+         *     `collection_not_found`) ve arşivde olmamalı (409 `collection_archived`).
+         */
+        put: operations["save_general_assistant_collections_tenants_me_general_assistant_collections_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7403,26 +7429,59 @@ export interface components {
             /** User Spoke */
             user_spoke: number;
         };
+        /** GeneralAssistantCollectionsIn */
+        GeneralAssistantCollectionsIn: {
+            /** Collection Ids */
+            collection_ids?: string[];
+        };
+        /** GeneralAssistantCollectionsOut */
+        GeneralAssistantCollectionsOut: {
+            /** Collection Ids */
+            collection_ids: string[];
+        };
         /** GeneralAssistantIn */
         GeneralAssistantIn: {
+            /** Code Exec */
+            code_exec?: boolean | null;
+            /** Documents */
+            documents?: boolean | null;
             /** Enabled */
             enabled: boolean;
+            /** File Upload */
+            file_upload?: boolean | null;
             /**
              * Instructions
              * @default
              */
             instructions: string;
+            /** User Memory */
+            user_memory?: boolean | null;
+            /** Web Search */
+            web_search?: boolean | null;
         };
-        /** GeneralAssistantOut */
+        /**
+         * GeneralAssistantOut
+         * @description Herkese açık (Sohbet ekranı): bağlı koleksiyonlar burada yok, ayrı uçta ve izinle (GY TN1).
+         */
         GeneralAssistantOut: {
             /** Changed At */
             changed_at: string | null;
             /** Changed By */
             changed_by: string | null;
+            /** Code Exec */
+            code_exec?: boolean | null;
+            /** Documents */
+            documents?: boolean | null;
             /** Enabled */
             enabled: boolean;
+            /** File Upload */
+            file_upload?: boolean | null;
             /** Instructions */
             instructions: string;
+            /** User Memory */
+            user_memory?: boolean | null;
+            /** Web Search */
+            web_search?: boolean | null;
         };
         /**
          * GeneralChatIn
@@ -18136,6 +18195,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GeneralAssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    general_assistant_collections_tenants_me_general_assistant_collections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralAssistantCollectionsOut"];
+                };
+            };
+        };
+    };
+    save_general_assistant_collections_tenants_me_general_assistant_collections_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneralAssistantCollectionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralAssistantCollectionsOut"];
                 };
             };
             /** @description Validation Error */

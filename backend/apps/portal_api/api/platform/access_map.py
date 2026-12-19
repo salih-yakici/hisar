@@ -254,6 +254,8 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "PUT /tenants/me/agent-settings": (Perm.ASSISTANTS_MANAGE,),
     "GET /tenants/me/general-assistant": (Perm.CHAT_USE,),
     "PUT /tenants/me/general-assistant": (Perm.ASSISTANTS_MANAGE,),
+    "GET /tenants/me/general-assistant/collections": (Perm.ASSISTANTS_MANAGE,),
+    "PUT /tenants/me/general-assistant/collections": (Perm.ASSISTANTS_MANAGE,),
     "GET /tenants/me/publish-rules": (Perm.ASSISTANTS_PUBLISH,),
     "PUT /tenants/me/publish-rules": (Perm.ASSISTANTS_PUBLISH,),
     "GET /tenants/me/question-insights": (Perm.INSIGHTS_VIEW,),

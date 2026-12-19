@@ -436,9 +436,23 @@ PUT    /assistants/{id}/avatar {preset}          → Assistant   (düzenler; 40 
 POST   /assistants/{id}/avatar/upload multipart → Assistant   (PNG/JPEG/WebP ≤ 1 MB, ≥ 256², kareye yakın)
 DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana dön)
 GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
-GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at}   (herkes)
-PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000}  (owner/admin; ADR-037)
+GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
+                                              documents, user_memory, web_search}   (chat.use; ADR-037)
+PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
+                                              user_memory?, web_search?}  → aynı   (studio.assistants.manage)
+GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
+PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```
+
+- **Genel sohbet yetenekleri (GY, ADR-037 eki):** anahtarlar kurumun genel sohbetinde kod çalıştırma, dosya ekleme,
+  belge araması, kişisel bellek ve web aramasını açar / kapatır. Varsayılan web araması kapalı, öbürleri açık.
+  PUT'ta gönderilmeyen (ya da `null`) anahtar değişmez. Web araması ayrıca kurumun web araması iznini ister
+  (ADR-107). Ayar yanıtı herkese açıktır ve bağlı koleksiyon taşımaz.
+- **Genel sohbete bağlı koleksiyonlar:** bağı bütünüyle değiştirir; tekrarlanan kimlik bir kez sayılır. Kurumda
+  olmayan (başka kurumun) koleksiyon `collection_not_found` (404), arşivdeki `collection_archived` (409), 20'den
+  fazlası `validation_error` (422). Sohbette kullanıcı yalnızca erişebildiği bağlı koleksiyonda arar. Üye
+  `forbidden`. Denetim kaydı `general_assistant.changed` içeriksizdir: anahtar durumları ayrı alanlarda, bağlı
+  koleksiyon sayısı; talimat metni ve koleksiyon adı yok.
 
 - **Asistana grup erişimi (AY, ADR-071):** `allowed_groups` koleksiyon kuralıyla aynı: boş = kurumdaki herkes; dolu =
   yalnızca grubu kesişen üye (owner/admin hepsini görür). Erişemediği asistan üyeye liste ve ayrıntıda yok (404),
@@ -1694,7 +1708,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `template_not_published` | 409 | Hedef / geri çekme yalnızca yayındaki şablonda (SK) |
 | `template_audience_invalid` | 422 | Hedef geçersiz: seçili hedefte kurum yok ya da bilinmeyen kurum, herkese yayımda kurum listesi (SK) |
 | `template_invalid` | 422 | Şablon katalog kurallarından geçmiyor (kısa ad, tanım, skill, araç tavanı, doğrulanmış için değerlendirme; SK) |
-| `collection_not_found` | 404 | Asistana bağlanacak koleksiyon kiracıda yok |
+| `collection_not_found` | 404 | Asistana ya da genel sohbete bağlanacak koleksiyon kiracıda yok |
 | `document_limit_reached` | 409 | Koleksiyonda `documents_per_collection` dolu |
 | `document_too_large` | 413 | Dosya `document_max_bytes`'ı aşıyor |
 | `audio_too_large` | 413 | Ses API'si: dosya `stt_file_max_bytes`'ı aşıyor (ADR-088) |

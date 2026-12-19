@@ -16,7 +16,7 @@ from modules.harness.contract import ActionWriteCounts, GeneratedFiles, RunStats
 from modules.knowledge.contract import CollectionRepository
 from modules.platform.ports import AuditLog, BillingRepository, TenantRepository, UserRepository
 from modules.studio.contract import GuardProfileReferences
-from modules.studio.ports import AssistantRepository, EmbedRepository
+from modules.studio.ports import AssistantRepository, EmbedRepository, GeneralAssistantRepository
 
 
 class ViewUnit(Protocol):
@@ -25,6 +25,8 @@ class ViewUnit(Protocol):
     def assistants(self) -> AssistantRepository: ...
     @property
     def embeds(self) -> EmbedRepository: ...
+    @property
+    def general_assistant(self) -> GeneralAssistantRepository: ...
     @property
     def collections(self) -> CollectionRepository: ...
     @property

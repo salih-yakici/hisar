@@ -16,9 +16,10 @@ from modules.platform.ports import TenantDirectory
 from modules.voice.contract import PhoneDirectory
 
 log = logging.getLogger("hisar.integrity")
-REFERENCES = ("assistant_collections.collection", "conversations.assistant", "conversations.collection",
-              "message_feedback.assistant", "message_feedback.collection", "evaluation.assistant",
-              "assistants.guard_profile", "voice_phone_numbers.assistant")
+REFERENCES = ("assistant_collections.collection", "general_assistant_collections.collection",
+              "conversations.assistant", "conversations.collection", "message_feedback.assistant",
+              "message_feedback.collection", "evaluation.assistant", "assistants.guard_profile",
+              "voice_phone_numbers.assistant")
 
 
 class DanglingReferences:
@@ -38,6 +39,7 @@ class DanglingReferences:
     async def count(self, tenant_id: UUID) -> dict[str, int]:
         async with self._scope(tenant_id) as uow:
             assistants, linked = await uow.assistants.reference_ids()
+            general_linked = set(await uow.general_assistant.collection_ids())      # GY: genel sohbetin bağı
             collections = await uow.collections.ids()
             conv_assistants, conv_collections = await uow.conversations.target_ids()
             fb_assistants, fb_collections = await uow.feedback.target_ids()
@@ -48,6 +50,7 @@ class DanglingReferences:
         # TEL (ADR-106): açık numaranın asistanı silinmiş (abonelik yok; çağrı anında red, operatör numarayı kapatır)
         phone_assistants = await self._phones.assistant_refs(tenant_id)
         return {"assistant_collections.collection": len(linked - collections),
+                "general_assistant_collections.collection": len(general_linked - collections),
                 "conversations.assistant": len(conv_assistants - assistants),
                 "conversations.collection": len(conv_collections - collections),
                 "message_feedback.assistant": len(fb_assistants - assistants),
