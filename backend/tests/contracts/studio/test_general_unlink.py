@@ -15,6 +15,7 @@ from modules.knowledge.contract import CollectionDeleted
 from tests.contracts.deletion_support import consumers, count, publish, tidy, wait, world
 
 _LINK = "INSERT INTO general_assistant_collections (tenant_id, collection_id) VALUES (:t, :c)"
+_UNLINK = "DELETE FROM general_assistant_collections WHERE tenant_id = :t AND collection_id = ANY(:ids)"
 _LINKED = "SELECT count(*) FROM general_assistant_collections WHERE tenant_id = :t AND collection_id = :c"
 
 
@@ -41,7 +42,7 @@ async def test_collection_deleted_unlinks_general_chat(app_engine, urls, tenants
         assert await count(sessions, globex["tenant"], _LINKED, c=ids["collection"]) == 1
     finally:
         client.destroy()
-        for tenant in (acme["tenant"], globex["tenant"]):
-            async with tenant_session(sessions, tenant) as s:
-                await s.execute(text("DELETE FROM general_assistant_collections WHERE tenant_id = :t"), {"t": tenant})
+        for tenant, mine in ((acme["tenant"], [ids["collection"], kept]), (globex["tenant"], [ids["collection"]])):
+            async with tenant_session(sessions, tenant) as s:            # yalnızca bu testin bağları; tohum kalır
+                await s.execute(text(_UNLINK), {"t": tenant, "ids": mine})
         await tidy(sessions, acme["tenant"], ids)
