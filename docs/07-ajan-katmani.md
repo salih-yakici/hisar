@@ -184,7 +184,7 @@ koşullar: araç çağrısını akışta `tool_call_chunks` olarak vermesi (yaln
 |---|---|---|---|---|
 | `document-assistant` | koleksiyon sohbeti | arama, liste, oku, hesap | varsayılan (`always`) | açık |
 | `general-assistant` (ADR-037) | API, görev, arka plan, önizleme, değerlendirme, ses | yalnızca `calculate` | — (arama aracı yok) | **kapalı** — doküman iddiası yok; kurum bilgisini bilmediğini söyler |
-| `general-assistant`, portal genel sohbeti (ADR-037 GY eki) | Sohbet ekranı | `calculate`; kurum anahtarına göre belge araçları (bağlı ∩ görünür koleksiyon varsa), web, kod, kullanıcı belleği, plan aracı | `auto` | **kapalı** — belge iddiası `[n]` ile; bulamazsa "bağlı belgelerde bulamadım" |
+| `general-assistant`, portal genel sohbeti (ADR-037 GY eki) | Sohbet ekranı | `calculate`; kurum anahtarına göre belge araçları (bağlı ∩ görünür koleksiyon varsa), web, kod, kullanıcı belleği, plan aracı, sunum aracı ve `presentation` skill'i; grafik (`chart` biçim skill'i) | `auto` | **kapalı** — belge iddiası `[n]` ile; bulamazsa "bağlı belgelerde bulamadım" |
 
 Genel asistanı kurum kapatabilir ve talimat ekleyebilir (`tenant_general_assistant`); talimat temel
 talimatın ardına eklenir, güvenlik yönergelerinin yerine geçmez. Gömülü pencerede ve telefonda yok.
@@ -195,7 +195,11 @@ talimatın ardına eklenir, güvenlik yönergelerinin yerine geçmez. Gömülü 
 `documents` (genel sohbete bağlı koleksiyonlar ∩ kullanıcının görebildikleri; kapalıysa bağ ne olursa olsun yok, bağ
 boşsa yok), `web_search` (kurumun web araması izniyle birlikte), `code_exec` (ağsız; tarayıcı yok, sabit),
 `user_memory` (kişi ayrıca açar, aşağıda), `plan_mode_allowed` (açık → plan modu `when_needed`; kapalı → plan modu
-`off`: plan aracı, plan adımı ve genel alt adım yok; talimat metni anahtardan bağımsız). Portal dışı kanallar bu
+`off`: plan aracı, plan adımı ve genel alt adım yok; talimat metni anahtardan bağımsız), `charts` (`chart` biçim
+skill'inin yönergesi talimata, kurum talimatından önce), `presentations` (kurumun sunum izniyle birlikte,
+`presentations_allowed`: `create_presentation` ve `presentation` görev skill'i; aracı modele verme kararı yine
+`ToolSetup.presentation`'da, aşağıda Sunum aracı). Skill'ler platform skill'lerinden (`catalog/skills`); grafik ve sunum
+kapalıyken talimat ve araçlar bugünküyle bayt bayt aynı, kurum talimatı her zaman en sonda. Portal dışı kanallar bu
 anahtardan etkilenmez. Talimatın belge bölümü belge yokken bugünkü metinle aynıdır; öbür bölümler
 yeteneğe göre eklenir. Plan modundaki genel adım kökün belge araçlarını ve koleksiyonlarını, kök açıksa web aracını alır;
 kod ve hesap almaz (`READ_SCOPE`). Dosya ekleme anahtarı conversations'ta uygulanır.

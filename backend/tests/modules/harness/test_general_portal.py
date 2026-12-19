@@ -5,6 +5,7 @@ portlarla."""
 import itertools
 import uuid
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from langgraph.store.memory import InMemoryStore
@@ -14,22 +15,26 @@ from hisar_core.limits import Limit
 from modules.harness.contract import Channel
 from modules.harness.domain.assistant import (
     GENERAL_ASSISTANT,
+    GENERAL_CHART_SKILL,
     GENERAL_DOCUMENT_TOOLS,
     GENERAL_DOCUMENTS,
     GENERAL_FILES_CODE,
     GENERAL_MEMORY,
     GENERAL_NO_DOCUMENTS,
+    GENERAL_PRESENTATION_SKILL,
     GENERAL_WEB,
     GENERAL_WEB_DOCUMENTS,
     general_assistant,
     portal_general_assistant,
 )
 from modules.harness.domain.plan import PLAN_TOOL
+from modules.harness.domain.presentation import CREATE_PRESENTATION
 from modules.harness.domain.subtask import SUB_TASK_STEP, SUB_TASK_TOOL, narrowed
 from modules.harness.domain.web_search import WEB_SEARCH
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.long_memory import open_memory, settings_namespace
+from modules.studio.adapters.catalog_files import load_skills
 from modules.studio.contract import GeneralAssistantSettings, GeneralAssistantSetup, PlanMode, RetrievalMode
 from tests.modules.harness.test_agent_runner import (
     CALLER,
@@ -48,15 +53,20 @@ from tests.modules.harness.test_agent_runner import (
     code_sandbox,
     tool_call,
 )
+from tests.modules.harness.test_presentation_tool import ports as deck_ports
 
 PORTAL = replace(CALLER, purpose="portal-chat", user="u-ayse")
 OTHER = uuid.uuid4()                                    # bağlı ama çağıranın göremediği koleksiyon
-SWITCHES = ("code_exec", "file_upload", "documents", "user_memory", "web_search", "plan_mode_allowed")
+SWITCHES = ("code_exec", "file_upload", "documents", "user_memory", "web_search", "plan_mode_allowed", "charts",
+            "presentations")
 ALL_ON = GeneralAssistantSettings(**dict.fromkeys(SWITCHES, True))
 ALL_OFF = GeneralAssistantSettings(**dict.fromkeys(SWITCHES, False))
 GENERAL = "assistant:general-assistant"
 FRAMEWORK = {"read_tool_result", "current_time"}       # her koşunun çerçeve araçları
 CODE = {"run_code", "write_file", "read_file", "list_files"}
+CATALOG = load_skills(Path(__file__).resolve().parents[4] / "catalog" / "skills")     # platform skill'leri (ürünün)
+CHART_BODY = CATALOG[GENERAL_CHART_SKILL].instruction.strip()
+TENANT_NOTE = "Kurumun talimatı (yukarıdaki kurallarla çelişirse yukarıdakiler geçerli):\n"
 
 # Ana daldaki (main a10f0524) `GENERAL_ASSISTANT` metni (TN19): taban bu metindir, kopya değil sabit
 MAIN_GENERAL_PROMPT = (
@@ -77,8 +87,10 @@ def setup(settings=ALL_ON, collections=(COL,)):
     return GeneralAssistantSetup(settings, tuple(collections))
 
 
-def resolver(store, library=None, web_allowed=1):
-    return AssistantResolver(store, library or Library(), Limits(web_search_allowed=web_allowed), {}, None, None)
+def resolver(store, library=None, web_allowed=1, decks_allowed=1, skills=None):
+    return AssistantResolver(store, library or Library(),
+                             Limits(web_search_allowed=web_allowed, presentations_allowed=decks_allowed),
+                             CATALOG if skills is None else skills, None, None)
 
 
 def tools_of(call):
@@ -92,6 +104,8 @@ def test_todays_text_is_byte_for_byte_the_main_text_and_documents_off_keeps_the_
     assert GENERAL_ASSISTANT.system_prompt == MAIN_GENERAL_PROMPT
     assert general_assistant("").system_prompt == MAIN_GENERAL_PROMPT
     assert portal_general_assistant(ALL_OFF, ()).system_prompt == MAIN_GENERAL_PROMPT
+    off = portal_general_assistant(ALL_OFF, (), CATALOG)          # ai-quality §24 ORTA (a): skill'ler verilse de
+    assert off.system_prompt == MAIN_GENERAL_PROMPT and off.skills == () and CREATE_PRESENTATION not in off.tools
     # Belge açık ama görünür koleksiyon yok ya da belge kapalı (bağ olsa da): belge bölümü aynen
     for settings, collections in ((ALL_ON, ()), (replace(ALL_ON, documents=False), (COL,))):
         prompt = portal_general_assistant(settings, collections).system_prompt
@@ -103,9 +117,12 @@ def test_every_switch_combination_sets_tools_and_instruction_sections(flags):
     """Her anahtar birleşimi (ve görünür koleksiyon var / yok): araç listesi, bayraklar ve talimat bölümleri."""
     *values, visible = flags
     settings = replace(GeneralAssistantSettings(**dict(zip(SWITCHES, values, strict=True))), instructions="Resmi yaz.")
-    a = portal_general_assistant(settings, (COL,) if visible else ())
+    a = portal_general_assistant(settings, (COL,) if visible else (), CATALOG)
     documents, web = settings.documents and visible, settings.web_search
-    assert a.tools == ("calculate", *(GENERAL_DOCUMENT_TOOLS if documents else ()), *((WEB_SEARCH,) if web else ()))
+    decks = settings.presentations
+    assert a.tools == ("calculate", *(GENERAL_DOCUMENT_TOOLS if documents else ()), *((WEB_SEARCH,) if web else ()),
+                       *((CREATE_PRESENTATION,) if decks else ()))
+    assert [k.slug for k in a.skills] == ([GENERAL_PRESENTATION_SKILL] if decks else [])            # görev skill'i
     assert (a.code_exec, a.user_memory, a.memory_opt_in) == (settings.code_exec, settings.user_memory, True)
     assert (a.code_network, a.browser, a.mcp, a.delegates, a.subtasks) == (False, False, (), (), False)   # koşul 3
     assert (a.retrieval, a.require_sources, a.temperature) == (RetrievalMode.AUTO, False, 0.5)       # kural 6
@@ -118,7 +135,11 @@ def test_every_switch_combination_sets_tools_and_instruction_sections(flags):
     files_code = settings.file_upload and settings.code_exec
     assert all((line in prompt) is files_code for line in GENERAL_FILES_CODE)                         # kural 4
     assert (GENERAL_MEMORY in prompt) is settings.user_memory                                         # kural 5
-    assert prompt.endswith("Kurumun talimatı (yukarıdaki kurallarla çelişirse yukarıdakiler geçerli):\nResmi yaz.")
+    assert (CHART_BODY in prompt) is settings.charts                                                  # TN17
+    assert CATALOG[GENERAL_PRESENTATION_SKILL].instruction.strip() not in prompt      # görev skill'i talimata girmez
+    assert prompt.endswith(TENANT_NOTE + "Resmi yaz.")                                                # kural 6
+    if settings.charts:                                     # ai-quality §24 ORTA (b): grafik kurum talimatından önce
+        assert prompt.index(CHART_BODY) < prompt.index(TENANT_NOTE)
 
 
 def test_files_rule_keeps_attachments_apart_from_document_search():
@@ -184,6 +205,59 @@ async def test_web_needs_both_the_general_switch_and_the_tenants_web_search(swit
     assert (WEB_SEARCH in assistant.tools) is expected and (GENERAL_WEB in assistant.system_prompt) is expected
 
 
+@pytest.mark.parametrize(("switch", "allowed"), list(itertools.product((False, True), (0, 1))))
+async def test_presentation_needs_both_the_general_switch_and_the_tenants_presentations(switch, allowed):
+    """Sunum aracı ve `presentation` skill'i yalnızca genel sohbet anahtarı ve kurumun sunum izni birlikteyken; biri
+    kapalıysa tanım (talimat bayt bayt dahil) sunum anahtarı kapalı tanımla aynı (ai-quality §24 ORTA (a))."""
+    store = Store(setup=setup(replace(ALL_ON, presentations=switch, instructions="Resmi yaz.")))
+    assistant, _, _ = await resolver(store, decks_allowed=allowed).resolve(PORTAL, "general-assistant", {},
+                                                                           Channel.PORTAL)
+    on = switch and bool(allowed)
+    assert (CREATE_PRESENTATION in assistant.tools) is on
+    assert [k.slug for k in assistant.skills] == ([GENERAL_PRESENTATION_SKILL] if on else [])
+    closed, _, _ = await resolver(Store(setup=setup(replace(ALL_ON, presentations=False, instructions="Resmi yaz."))),
+                                  decks_allowed=1).resolve(PORTAL, "general-assistant", {}, Channel.PORTAL)
+    if not on:
+        assert assistant == closed
+    assert assistant.system_prompt == closed.system_prompt                  # görev skill'i talimata girmez
+    # Skill'li plan adımı aracı yalnızca kökte varken alır (S7; kapı yine araç kurulumunda)
+    step = narrowed(assistant, CATALOG[GENERAL_PRESENTATION_SKILL])
+    assert (CREATE_PRESENTATION in step.tools) is on
+
+
+@pytest.mark.parametrize("charts", [False, True])
+async def test_chart_format_follows_the_switch_and_sits_before_the_tenants_instruction(charts):
+    """`charts`: `chart` biçim yönergesi talimata (platform skill'lerinden, çözücünün kümesi); kurum talimatı en sonda.
+    Kapalıyken (sunum da kapalı, kurum kapalı) talimat ana daldaki metin + kurum talimatı, bayt bayt."""
+    off = replace(ALL_OFF, charts=charts, instructions="Resmi yaz.")
+    assistant, _, _ = await resolver(Store(setup=setup(off)), decks_allowed=0).resolve(
+        PORTAL, "general-assistant", {}, Channel.PORTAL)
+    prompt = assistant.system_prompt
+    assert (CHART_BODY in prompt) is charts and prompt.endswith(TENANT_NOTE + "Resmi yaz.")
+    if charts:
+        assert prompt.index(CHART_BODY) < prompt.index(TENANT_NOTE)
+    else:
+        assert prompt == MAIN_GENERAL_PROMPT + "\n\n" + TENANT_NOTE + "Resmi yaz."
+    assert assistant.skills == () and CREATE_PRESENTATION not in assistant.tools
+
+
+@pytest.mark.parametrize(("switch", "allowed", "installed"), list(itertools.product((False, True), (0, 1),
+                                                                                    (False, True))))
+async def test_general_chat_presentation_tool_needs_switch_tenant_and_installation(switch, allowed, installed):
+    """Koşu: genel sohbet anahtarı × kurum × kurulum (docgen bağı); araç modele yalnızca üçü birlikteyken gider."""
+    limits = code_limits()
+    limits.values[Limit.WEB_SEARCH_ALLOWED] = 0
+    limits.values[Limit.PRESENTATIONS_ALLOWED] = allowed
+    model = ScriptedModel(answer("Merhaba."))
+    await AgentRunner(model, limits, Search(), Library(), ConcurrencyGate(),
+                      Store(setup=setup(replace(ALL_OFF, presentations=switch))), dict(CATALOG),
+                      sandbox=code_sandbox(), files=FakeFiles(), model_context=lambda role: 32768,
+                      presentation=deck_ports() if installed else None).handle(PORTAL, body(model=GENERAL))
+    names = tools_of(model.calls[0])
+    assert (CREATE_PRESENTATION in names) is (switch and bool(allowed) and installed)
+    assert ("read_skill" in names) is (switch and bool(allowed))          # skill tanımda: anahtar ∧ kurum
+
+
 async def test_disabled_general_assistant_is_refused_on_portal_too():
     store = Store(setup=setup(replace(ALL_ON, enabled=False)))
     with pytest.raises(AppError) as e:
@@ -195,6 +269,7 @@ async def test_disabled_general_assistant_is_refused_on_portal_too():
 def portal_runner(model, settings, collections=(COL,), sandbox=None, files=None, domains=None, search=None):
     limits = code_limits()
     limits.values[Limit.WEB_SEARCH_ALLOWED] = 1             # kurum açmış; web aracı yine kurulumda yok
+    limits.values[Limit.PRESENTATIONS_ALLOWED] = 1          # kurum açmış; sunum aracı kurulumda (docgen) yok
     return AgentRunner(model, limits, search or Search(), Library(), ConcurrencyGate(),
                        Store(setup=setup(settings, collections)), {}, sandbox=sandbox or code_sandbox(),
                        files=files or FakeFiles(), sandbox_domains=domains, model_context=lambda role: 16384)
@@ -241,10 +316,12 @@ def _plan_script():
 @pytest.mark.parametrize("settings", [ALL_ON, replace(ALL_ON, web_search=False), replace(ALL_ON, documents=False),
                                       ALL_OFF])
 def test_general_step_gets_only_the_roots_document_and_web_tools(settings):
-    """Genel alt adım yalnızca kökün belge araçlarını ve (kök açıksa) web aracını alır; kod, hesap, bellek yok."""
-    root = portal_general_assistant(settings, (COL,))
+    """Genel alt adım yalnızca kökün belge araçlarını ve (kök açıksa) web aracını alır; kod, hesap, sunum, bellek yok
+    (S7 / TN16: sunumlu kökte de `code` kapsamı yok)."""
+    root = portal_general_assistant(settings, (COL,), CATALOG)
     step = narrowed(root, None)
-    assert step.tools == tuple(t for t in root.tools if t != "calculate")
+    assert (CREATE_PRESENTATION in root.tools) is settings.presentations
+    assert step.tools == tuple(t for t in root.tools if t not in ("calculate", CREATE_PRESENTATION))
     assert set(step.tools) == ({*GENERAL_DOCUMENT_TOOLS} if settings.documents else set()) | (
         {WEB_SEARCH} if settings.web_search else set())
     assert (step.code_exec, step.code_network, step.browser, step.user_memory, step.plans) == (

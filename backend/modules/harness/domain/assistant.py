@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 from modules.harness.domain.caller import GuardSelection
+from modules.harness.domain.presentation import CREATE_PRESENTATION
 from modules.harness.domain.web_search import WEB_SEARCH
 from modules.studio.contract import (
     DEFAULT_RETRIEVAL_MODE,
@@ -211,6 +212,10 @@ GENERAL_FILES_CODE = (
     "- Tablo ve Excel sayılarını kafadan yazma, kodla hesapla. Ürettiğin dosyayı cevapta söyle.",
 )
 GENERAL_MEMORY = "- Bellekteki notlar kullanıcının tercihleridir, kurum bilgisinin kaynağı değildir."
+# Grafik ve sunum (GY adım 9, TN17): platform skill'leri — grafik biçim skill'i (yönergesi talimata), sunum görev
+# skill'i (dizinde, `read_skill`) ve aracı
+GENERAL_CHART_SKILL = "chart"
+GENERAL_PRESENTATION_SKILL = "presentation"
 
 
 def _with_instructions(assistant: AssistantDefinition, instructions: str) -> AssistantDefinition:
@@ -227,14 +232,18 @@ def general_assistant(instructions: str) -> AssistantDefinition:
     return _with_instructions(GENERAL_ASSISTANT, instructions)
 
 
-def portal_general_assistant(settings: GeneralAssistantSettings,
-                             collections: tuple[UUID, ...]) -> AssistantDefinition:
+def portal_general_assistant(settings: GeneralAssistantSettings, collections: tuple[UUID, ...],
+                             skills: Mapping[str, Skill] | None = None) -> AssistantDefinition:
     """Portal genel sohbeti (GY, ADR-037 eki): bugünkü tanımdan türer; yetenekler kurumun anahtarlarından.
     `collections`: genel sohbete bağlı ve çağıranın görebildiği koleksiyonlar (yoksa belge aracı yok). Kod ağsız,
     tarayıcı yok (koşul 3); arama kipi `auto`, kaynak koruması kapalı; kullanıcı notu kişi açarsa (`memory_opt_in`).
     Web anahtarı kurumun web araması izniyle birlikte gelir (çağıran birleştirir); talimat bölümleri yeteneğe göre.
     Plan modu kurumun izniyle (`plan_mode_allowed`): açık → bugünkü "Gerektiğinde", kapalı → plan aracı yok; talimatta
-    plan bölümü yok, metin anahtardan bağımsız."""
+    plan bölümü yok, metin anahtardan bağımsız.
+    Grafik (`charts`): `chart` biçim skill'inin yönergesi talimata (kurum talimatından önce). Sunum (`presentations`;
+    kurumun sunum izniyle birlikte, çağıran birleştirir): `create_presentation` ve `presentation` görev skill'i; aracı
+    modele verme kararı yine `ToolSetup.presentation`'da (kurulum, kanal, kurum). `skills`: platform skill'leri
+    (bulunamayan seçilmez); ikisi kapalıyken talimat ve araçlar bugünküyle aynı."""
     documents = settings.documents and bool(collections)
     web = settings.web_search
     lines = [*_GENERAL_HEAD, *(GENERAL_DOCUMENTS if documents else (GENERAL_NO_DOCUMENTS,)), *_GENERAL_TAIL]
@@ -244,8 +253,14 @@ def portal_general_assistant(settings: GeneralAssistantSettings,
         lines += GENERAL_FILES_CODE
     if settings.user_memory:
         lines.append(GENERAL_MEMORY)
-    tools = ("calculate", *(GENERAL_DOCUMENT_TOOLS if documents else ()), *((WEB_SEARCH,) if web else ()))
-    portal = replace(GENERAL_ASSISTANT, system_prompt="\n".join(lines), tools=tools,
+    tools = ("calculate", *(GENERAL_DOCUMENT_TOOLS if documents else ()), *((WEB_SEARCH,) if web else ()),
+             *((CREATE_PRESENTATION,) if settings.presentations else ()))
+    chosen = (*((GENERAL_CHART_SKILL,) if settings.charts else ()),
+              *((GENERAL_PRESENTATION_SKILL,) if settings.presentations else ()))
+    # Biçim skill'inin yönergesi asistanlardaki kuralla (`compose_system_prompt`); seçim yoksa metin aynen
+    prompt = compose_system_prompt(Definition(GENERAL_ASSISTANT.model, "\n".join(lines), tools, skills=chosen),
+                                   skills or {})
+    portal = replace(GENERAL_ASSISTANT, system_prompt=prompt, tools=tools, skills=select(chosen, skills or {}).tasks,
                      retrieval=RetrievalMode.AUTO, require_sources=False, code_exec=settings.code_exec,
                      code_network=False, browser=False, user_memory=settings.user_memory, memory_opt_in=True,
                      plan_mode=GENERAL_ASSISTANT.plan_mode if settings.plan_mode_allowed else PlanMode.OFF)

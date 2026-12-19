@@ -87,7 +87,7 @@ class AssistantResolver:
         sohbeti (kurum belirteçli etkileşimli portal anahtarı ve portal kanalı; gövdedeki işaret yalnızca daraltır)
         kurumun yetenek anahtarlarıyla; API, görev, arka plan, önizleme, değerlendirme ve ses bugünkü tanımla
         (yalnızca hesap, koleksiyon yok). Belge araması: genel sohbete bağlı ∩ çağıranın görebildiği koleksiyonlar;
-        anahtar kapalıysa bağ ne olursa olsun yok."""
+        anahtar kapalıysa bağ ne olursa olsun yok. Grafik ve sunum skill'leri platform skill'lerinden (GY 9b)."""
         if caller.is_embed or caller.is_phone:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         setup = await self._store.general_settings(caller.tenant_id)
@@ -100,7 +100,10 @@ class AssistantResolver:
                                                               setup.collection_ids) if settings.documents else ()
         # Web: genel sohbet anahtarı ve kurumun web araması izni birlikte (araç kurulumu ikisini yine denetler)
         web = settings.web_search and bool(await self._limits.get(caller.tenant_id, Limit.WEB_SEARCH_ALLOWED))
-        return portal_general_assistant(replace(settings, web_search=web), collections), caller, collections
+        # Sunum: genel sohbet anahtarı ve kurumun sunum izni birlikte (yalnız ek daraltma; kapı araç kurulumunda)
+        deck = settings.presentations and bool(await self._limits.get(caller.tenant_id, Limit.PRESENTATIONS_ALLOWED))
+        return portal_general_assistant(replace(settings, web_search=web, presentations=deck), collections,
+                                        self._skills), caller, collections
 
     async def _draft(self, caller: CallerKey, body: dict[str, Any]
                      ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:

@@ -411,28 +411,15 @@ async def test_general_bench_takes_the_product_skills_and_the_base_has_none():
     assert (base["format_skills"], base["task_skills"]) == ([], [])
 
 
-async def test_dry_run_shows_chart_presentation_and_read_skill_when_the_definition_selects_them(monkeypatch):
-    """9b sonrası biçim: genel sohbet tanımı `chart` ve `presentation`'ı seçerse (sahte tanım, ürünün skill'leri)
-    kuru koşu biçim skill'ini, görev skill'ini, modele giden `read_skill`'i ve `create_presentation` bilgi satırını
-    basar; profil denetimi geçer. Tabanda skill ya da `read_skill`'siz görev skill'i hata."""
-    from dataclasses import replace
-
+async def test_dry_run_shows_chart_presentation_and_read_skill_when_the_definition_selects_them():
+    """GY 9b: genel sohbet tanımı `chart` ve `presentation`'ı seçer (ürünün tanımı ve skill'leri; `charts` /
+    `presentations` açık, kurum sunum izni `limits.toml`'dan); kuru koşu biçim skill'ini, görev skill'ini, modele giden
+    `read_skill`'i ve `create_presentation` bilgi satırını basar; profil denetimi geçer. Tabanda skill ya da
+    `read_skill`'siz görev skill'i hata."""
     import engine_bench
 
-    import modules.harness.services.assistant_resolver as resolver_module
-    from modules.studio.contract import Definition, RetrievalMode, compose_system_prompt, select
+    from modules.studio.contract import RetrievalMode
 
-    real = resolver_module.portal_general_assistant
-    skills = engine_bench.platform_skills()
-
-    def with_skills(settings, collections):
-        portal = real(settings, collections)
-        chosen = ("chart", "presentation")
-        prompt = compose_system_prompt(Definition("strong", portal.system_prompt, (), skills=chosen),
-                                       skills)
-        return replace(portal, system_prompt=prompt, skills=select(chosen, skills).tasks,
-                       tools=(*portal.tools, "create_presentation"))
-    monkeypatch.setattr(resolver_module, "portal_general_assistant", with_skills)
     limits = EVALS.parent / "infra" / "limits.toml"
     d = await engine_bench.model_tools(limits, "", RetrievalMode.AUTO, web=False,
                                        profile=engine_bench.GeneralProfile(True, ALL_ON))

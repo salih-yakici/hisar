@@ -116,7 +116,8 @@ class Limits:
                        Limit.TASK_AUTO_FAILURES_TO_LOWER: 3, Limit.TASK_MEMORY_ITEMS: 100,
                        Limit.RETRIEVAL_ROUTER_TIMEOUT_S: 5, Limit.RETRIEVAL_ROUTER_HISTORY_MESSAGES: 4,
                        Limit.PLAN_STEPS_PER_RUN: 8, Limit.PLAN_TIMEOUT_S: 600, Limit.PLAN_TOKEN_BUDGET: 200000,
-                       Limit.PLAN_ESCALATE_AFTER_CALLS: 3, Limit.SANDBOX_SESSION_TTL_S: 900} | {
+                       Limit.PLAN_ESCALATE_AFTER_CALLS: 3, Limit.SANDBOX_SESSION_TTL_S: 900,
+                       Limit.PRESENTATIONS_ALLOWED: 1} | {
             Limit(k): v for k, v in over.items()}
 
     async def get(self, tenant_id, limit):
