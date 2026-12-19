@@ -525,6 +525,11 @@ kurumun varsayılan şablonuyla (yoksa Hisar şablonu) çizer, harness dosyayı 
   Planlı asistanda `presentation` skill'i bağlı değilse plan adımı GENERAL (`READ_SCOPE`) koşar, araç yok; kökte araç
   vardır ve plan sonucundan sonra kök çağırırsa dosya kökte üretilir (modelin çağırması garanti değil; adım 15 ölçümü).
   Sihirbaz kartı bugün yalnız aracı ekler.
+- **Bağlam alt sınırı:** parametre şeması ~15,5 KB (~4–5 bin jeton) ve araç açıkken her turda gider; sistem, skill
+  özeti ve öbür araç şemalarıyla sabit pay büyür. 16.384 bağlamlı `strong` modelde (yerel `hisar-qwen2.5-14b`) araç
+  açık asistan ilk mesajda `context_too_long` alır (`run_prepare.fit_context`; yerel deneme 2026-12-19). Sunucuda
+  `strong` qwen4-35b-a3b (1M bağlam, kurum girdi tavanı `request_input_tokens` 100.000) etkilenmez. Ürün davranışı
+  değişmez; bağlam yetmezse aracı vermemek ya da uyarı ayrı iş (TL).
 - **Gizlilik:** yapı, metin ve dosya adı log ve metrikte yok; logda `agent.presentation` (sonuç, neden kodu, slayt sayısı,
   boyut). Adımda argüman gösterilmez (`public_args`).
 
