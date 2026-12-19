@@ -1,9 +1,11 @@
 """apps.portal_api repository'leri gerçek Postgres'te: kiracı izolasyonu ve dizin."""
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.config import get_settings
+from hisar_core.db import tenant_session
 from hisar_core.identity import Role
 from hisar_core.limits import load_defaults
 from hisar_core.permissions import permissions_for_role
@@ -22,14 +24,16 @@ DEFAULTS = load_defaults(get_settings().limits_file)
 
 @pytest.fixture(autouse=True)
 async def _restore_seed_user(app_engine, tenants):
-    """`touch_login` tohum kullanıcısının (`kc-acme`) izinlerini ve gruplarını yeniden yazar; test sonunda tohumdaki
-    değer geri konur (`tests/fixtures/db.py`; onay sözleşmesi iki onaycı yönetici sayar)."""
+    """`touch_login` tohum kullanıcısının (`kc-acme`) e-postasını, izinlerini, gruplarını ve son giriş zamanını yeniden
+    yazar; test sonunda tohumdaki değer birebir geri konur (`tests/fixtures/db.py::_seed_tenant`: owner izinleri, boş
+    grup, `last_login_at` boş; onay sözleşmesi iki onaycı yönetici sayar)."""
     yield
-    async with PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals,
-                             idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables,
-                             connections=PgConnectionsTables, studio=PgStudioTables,
-                             conversations=PgConversationsTables)(tenants["acme"]["tenant"]) as uow:
-        await uow.users.touch_login("kc-acme", "admin@acme.test", frozenset(permissions_for_role("owner")), ())
+    async with tenant_session(async_sessionmaker(app_engine), tenants["acme"]["tenant"]) as s:
+        await s.execute(
+            text("UPDATE users SET email = 'admin@acme.test', permissions = :p, groups = '{}', last_login_at = NULL "
+                 "WHERE tenant_id = :t AND idp_subject = 'kc-acme'"),
+            {"t": tenants["acme"]["tenant"], "p": sorted(permissions_for_role("owner"))},
+        )
 
 
 async def test_user_lookup_is_tenant_isolated(app_engine, tenants):
