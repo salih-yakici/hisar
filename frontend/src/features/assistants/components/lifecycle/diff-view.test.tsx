@@ -8,8 +8,8 @@ const done = { isPending: false, isError: false, isSuccess: true, data: [] }
 vi.mock("@/features/assistants/hooks/use-assistants", () => ({
   useSkills: () => done,
   useMcpConnections: () => done,
-  useCollectionChoices: () => done,
 }))
+vi.mock("@/lib/collections/hooks", () => ({ useCollectionChoices: () => done }))
 vi.mock("@/lib/models/hooks", () => ({ useModelLabel: () => (v: string) => v }))
 
 const none = { added: [], removed: [] }

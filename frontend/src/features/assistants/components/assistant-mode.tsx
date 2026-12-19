@@ -21,9 +21,9 @@ import {
   useAssistantChat,
   useAssistants,
   useCatalog,
-  useCollectionChoices,
   useVoiceSession,
 } from "@/features/assistants/hooks/use-assistants"
+import { useCollectionChoices } from "@/lib/collections/hooks"
 import { useModelLabel } from "@/lib/models/hooks"
 import { type Assistant, type AssistantDraft, hasDefinition } from "@/features/assistants/types"
 import { AssistantBadge } from "@/features/assistants/components/assistant-badge"

@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { CollectionPicker } from "@/components/shared/collection-picker"
 import { FormField } from "@/components/shared/form-field"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
@@ -18,10 +19,10 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { applyServerError } from "@/lib/form-errors"
-import { useCollectionChoices, useCreateAssistant } from "../hooks/use-assistants"
+import { useCollectionChoices } from "@/lib/collections/hooks"
+import { useCreateAssistant } from "../hooks/use-assistants"
 import { forkSchema, type ForkValues } from "../schemas"
 import type { Template } from "../types"
-import { CollectionPicker } from "./collection-picker"
 import {
   ReadinessList,
   useTemplateReadiness,
@@ -51,6 +52,8 @@ export function ForkDialog({
 function ForkForm({ template, env, onDone }: { template: Template; env: ReadinessEnv; onDone: () => void }) {
   const { t } = useTranslation()
   const create = useCreateAssistant()
+  // Koleksiyon seçicideki erişim grubu rozeti: API'den gelen istek bağlı koleksiyonun hepsinde arar; portal
+  // kullanıcısı yalnızca kendi gruplarının gördüğünde.
   const collections = useCollectionChoices()
   const navigate = useNavigate()
   // Önce ihtiyaçlar: bağlı sistemler asistana eklenir (varsayılan hepsi), eksikler bağlantıyla tamamlanır

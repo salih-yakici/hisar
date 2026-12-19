@@ -6,8 +6,8 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import type { Collection } from "@/lib/collections/types"
 
 /**
- * Bilgi tabanı seçimi (docs/10: çoklu, her zaman değiştirilebilir). Erişim grubu rozeti: API'den gelen
- * istek bağlı koleksiyonun hepsinde arar; portal kullanıcısı yalnızca kendi gruplarının gördüğünde.
+ * Bilgi tabanı seçimi (docs/10: çoklu, her zaman değiştirilebilir). Her satırda koleksiyonun erişim grupları
+ * rozetle (grup yoksa "Herkes"); rozetin o bağlamda ne anlama geldiğini çağıran açıklar.
  */
 export function CollectionPicker({
   collections,

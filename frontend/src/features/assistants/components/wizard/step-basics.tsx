@@ -3,14 +3,14 @@ import type { ReactNode } from "react"
 import { Controller, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { AssistantArt } from "@/components/shared/assistant-art"
+import { CollectionPicker } from "@/components/shared/collection-picker"
 import { FormField } from "@/components/shared/form-field"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { useCollectionChoices } from "../../hooks/use-assistants"
+import { useCollectionChoices } from "@/lib/collections/hooks"
 import type { Template } from "../../types"
-import { CollectionPicker } from "../collection-picker"
 import { StepHead } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
@@ -68,6 +68,8 @@ export function StepBasics({
   )
 }
 export function StepKnowledge({ form }: { form: Form }) {
+  // Koleksiyon seçicideki erişim grubu rozeti: API'den gelen istek bağlı koleksiyonun hepsinde arar; portal
+  // kullanıcısı yalnızca kendi gruplarının gördüğünde.
   const collections = useCollectionChoices()
   const { t } = useTranslation()
   return (
