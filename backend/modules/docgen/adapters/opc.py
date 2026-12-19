@@ -200,6 +200,13 @@ def _check_relationships(name: str, content: bytes, lowered: set[str]) -> None:
             raise _reject(Rejection.CORRUPT)
 
 
+def _is_rels_name(name: str) -> bool:
+    """python-pptx ilişkileri içerik türüne değil ad kuralına göre okur (`PackURI.rels_uri`: `<klasör>/_rels/<parça>
+    .rels`, kökte `_rels/.rels`); ada uyan her üye ilişki parçasıdır (büyük / küçük harf duyarsız)."""
+    lowered = name.lower()
+    return posixpath.basename(posixpath.dirname(lowered)) == "_rels" and lowered.endswith(".rels")
+
+
 def check_package(data: bytes, unpacked_max: int) -> None:
     """İzin listesi: her parçanın içerik türü, her ilişkinin türü ve hedefi, ana bölüm sunum türü, görsel başı."""
     parts = read_package(data, unpacked_max)
@@ -224,7 +231,8 @@ def check_package(data: bytes, unpacked_max: int) -> None:
             raise verdict
         if kind in (PNG, JPEG) and not image_matches(kind, content[:8]):
             raise _reject(Rejection.UNSUPPORTED, "görselin içeriği türüyle uyuşmuyor")
-        if kind == RELATIONSHIPS:
-            if posixpath.basename(posixpath.dirname(name)) != "_rels" or not name.endswith(".rels"):
-                raise _reject(Rejection.UNSUPPORTED, "güvensiz parça adı")
+        named_rels = _is_rels_name(name)
+        if named_rels != (kind == RELATIONSHIPS):
+            raise _reject(Rejection.UNSUPPORTED, "ilişki parçasının adı ya da türü uyuşmuyor")
+        if named_rels:
             _check_relationships(name, content, lowered)

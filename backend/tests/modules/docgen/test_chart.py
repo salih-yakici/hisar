@@ -60,6 +60,32 @@ def test_formula_lead_rejected_in_workbook_text(lead, field):
     assert "1+1" not in str(caught.value)
 
 
+ARRAY_AND_LINKS = ["{=1+1}", "{=SUM(A1:A2)}", "http://kotu.test/x", "https://kotu.test/x", "ftp://kotu.test/x",
+                   "ftps://kotu.test/x", "mailto:a@kotu.test", "internal:Sheet1!A1", "external:c:\\x.xlsx",
+                   "file://kotu.test/pay/a", "HTTP://kotu.test/x", "File://kotu.test/a"]
+
+
+@pytest.mark.parametrize("text", ARRAY_AND_LINKS)
+@pytest.mark.parametrize("field", ["category", "series", "title", "unit"])
+def test_array_formula_and_link_leads_rejected_in_workbook_text(text, field):
+    """Security teslim YÜKSEK 2 / ORTA 3: XlsxWriter `{=…}` metnini dizi formülü, `(ftp|http)s?://`, `mailto:`,
+    `(in|ex)ternal:`, `file://` başlangıcını dış bağlantı yazar (`worksheet._write_token_as_string`); reddedilir."""
+    spec = {**COLUMN, "categories": ["Ç1", "Ç2"]}
+    if field == "category":
+        spec["categories"] = ["Ç1", text]
+    elif field == "series":
+        spec["series"] = [{"name": text, "values": [1, 2]}]
+    else:
+        spec[field] = text
+    with pytest.raises(DeckError) as caught:
+        check_chart("chart", chart(spec))
+    assert "kotu" not in str(caught.value) and "1+1" not in str(caught.value)
+
+
+def test_link_like_text_inside_is_allowed():
+    check_chart("chart", chart({**COLUMN, "categories": ["Bkz. http://ornek.test", "Ç2"], "title": "Gelir {=}"}))
+
+
 @pytest.mark.parametrize("cell", ["=HYPERLINK(\"http://x\")", "+1", "-2+3", "@A1", "\t=1", "\r=1"])
 def test_formula_lead_rejected_in_table_cells(cell):
     with pytest.raises(DeckError) as caught:

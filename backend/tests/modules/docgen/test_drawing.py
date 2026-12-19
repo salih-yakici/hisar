@@ -77,21 +77,43 @@ def test_titles_and_texts_land_in_the_template_placeholders():
     assert prs.core_properties.title == "Sunum"
 
 
-def test_chart_workbook_carries_no_formula():
-    """Red örneği: kategori `=1+1` doğrudan grafiğe yazılırsa gömülü `.xlsx`'te `<f>` oluşur (XlsxWriter
-    `strings_to_formulas`); denetimden geçen yol bu metni reddeder, çizilen dosyada formül yoktur."""
+def _workbook_with(categories: list[str]) -> bytes:
     prs = Presentation(io.BytesIO(default_template()))
-    bad = chart({**COLUMN, "categories": ["=1+1", "Ç2"]})
+    bad = chart({**COLUMN, "categories": categories})
     add_chart(prs.slides.add_slide(prs.slide_layouts[5]),
               ChartBlock(kind=BlockKind.CHART, col=1, span=12, row=1, chart=bad), template_layout(default_template()).body)
     out = io.BytesIO()
     prs.save(out)
-    assert "<f>" in sheets(next(iter(embedded(out.getvalue()).values())))           # kırmızı örnek
+    return next(iter(embedded(out.getvalue()).values()))
+
+
+def sheet_rels(workbook: bytes) -> str:
+    with zipfile.ZipFile(io.BytesIO(workbook)) as zf:
+        return "".join(zf.read(n).decode() for n in zf.namelist() if n.startswith("xl/worksheets/_rels/"))
+
+
+@pytest.mark.parametrize("category", ["=1+1", "{=1+1}"])
+def test_chart_workbook_carries_no_formula(category):
+    """Red örneği: kategori `=1+1` ya da `{=1+1}` doğrudan grafiğe yazılırsa gömülü `.xlsx`'te formül öğesi (`<f`,
+    dizi formülünde `<f t="array"`) oluşur (XlsxWriter); denetimden geçen yol bu metni reddeder, çizilen dosyada formül
+    yoktur."""
+    assert "<f" in sheets(_workbook_with([category, "Ç2"]))                         # kırmızı örnek
     with pytest.raises(DeckError) as caught:
-        plans(slide("chart", chart={**COLUMN, "categories": ["=1+1", "Ç2"]}))
+        plans(slide("chart", chart={**COLUMN, "categories": [category, "Ç2"]}))
     assert caught.value.path == "slides[0].vars.chart.categories[0]"
     data = drawn(*ALL)
-    assert all("<f>" not in sheets(wb) for wb in embedded(data).values())
+    assert all("<f" not in sheets(wb) for wb in embedded(data).values())
+
+
+@pytest.mark.parametrize("category", ["http://kotu.test/x", "file://kotu.test/pay/a", "external:c:\\x.xlsx",
+                                      "mailto:a@kotu.test"])
+def test_chart_workbook_carries_no_external_link(category):
+    """Red örneği: bağlantı başlangıçlı kategori gömülü `.xlsx`'te dış köprü ilişkisi olur (XlsxWriter
+    `strings_to_urls`); denetimden geçen yol reddeder, çizilen dosyanın çalışma kitaplarında dış ilişki yoktur."""
+    assert 'TargetMode="External"' in sheet_rels(_workbook_with([category, "Ç2"]))  # kırmızı örnek
+    with pytest.raises(DeckError):
+        plans(slide("chart", chart={**COLUMN, "categories": [category, "Ç2"]}))
+    assert all("External" not in sheet_rels(wb) for wb in embedded(drawn(*ALL)).values())
 
 
 def _pptx_boxes(data: bytes) -> list[list[tuple[int, int, int, int]]]:

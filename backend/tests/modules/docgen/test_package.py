@@ -88,6 +88,39 @@ def test_external_links_ole_and_activex_are_rejected(rel_type, target, external)
     assert rejection_error(TemplateRejectedError(Rejection.EXTERNAL)).code == "template_external_link"
 
 
+TAGS = PML + "tags+xml"
+LAYOUT_RELS = "ppt/slideLayouts/_rels/slideLayout1.xml.rels"
+
+
+def _external_layout_rel(parts: dict[str, bytes], name: str = LAYOUT_RELS) -> dict[str, bytes]:
+    rel = (f'<Relationship Id="rId99" Type="{REL}image" Target="file://kotu.test/pay/x.png" TargetMode="External"/>'
+           "</Relationships>")
+    parts[name] = parts[name].decode().replace("</Relationships>", rel).encode()
+    return parts
+
+
+@pytest.mark.parametrize("override", [LAYOUT_RELS, LAYOUT_RELS.upper().replace("PPT/", "ppt/")])
+def test_relationship_part_declared_with_another_type_is_still_checked(override):
+    """Security teslim YÜKSEK 1: python-pptx ilişkileri ad kuralıyla okur (`_rels/<parça>.rels`), içerik türüne
+    bakmaz. Override ile .rels'e izinli başka tür verilse de ad kuralına uyan üye ilişki parçası sayılır: bildirilen
+    türü ilişki değilse red; dış hedefli ilişki çıktıya taşınamaz."""
+    parts = _external_layout_rel(with_types(default_template(), add={"/" + override: TAGS}))
+    data = build(parts)
+    with pytest.raises(TemplateRejectedError) as caught:
+        INSPECT.inspect(data, CAP)
+    assert caught.value.reason in (Rejection.EXTERNAL, Rejection.UNSUPPORTED)
+    plain = build(with_types(default_template(), add={"/" + LAYOUT_RELS: TAGS}))   # dış ilişki yok, tür yine yanlış
+    assert rejected(plain) == Rejection.UNSUPPORTED
+
+
+def test_relationship_part_by_name_rule_is_checked_case_insensitively():
+    parts = members(default_template())
+    upper = "ppt/slideLayouts/_RELS/slideLayout1.xml.RELS"
+    parts[upper] = parts.pop(LAYOUT_RELS)
+    parts = _external_layout_rel(parts, upper)
+    assert rejected(build(parts)) in (Rejection.EXTERNAL, Rejection.UNSUPPORTED, Rejection.CORRUPT)
+
+
 @pytest.mark.parametrize(("name", "kind"), [
     ("ppt/embeddings/oleObject1.bin", "application/vnd.openxmlformats-officedocument.oleObject"),
     ("ppt/activeX/activeX1.xml", "application/vnd.ms-office.activeX+xml"),
