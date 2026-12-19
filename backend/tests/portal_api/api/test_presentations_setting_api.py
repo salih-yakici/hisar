@@ -66,7 +66,8 @@ async def test_invalid_input_422(client, idp, world, presentations):
     t = await _setup(client, idp, world)
     for body in ({"allowed": "belki"}, {}, {"allowed": False, "reason": "g" * 301},
                  {"allowed": False, "tenant_id": str(t.id)}, {"allowed": False, "role": "owner"}):
-        assert (await client.put(URL, json=body, headers=CSRF)).status_code == 422, body
+        r = await client.put(URL, json=body, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), body
     r = await client.put(URL, json={"allowed": False, "reason": "g" * 300}, headers=CSRF)
     assert r.status_code == 200
     assert _changes(world, t.id)[-1]["reason"] == "g" * 300
