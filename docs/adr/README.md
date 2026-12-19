@@ -6163,10 +6163,16 @@ modelin uymasına kalıyor.
    varsayılanları seçer. Bir konuşmada art arda yalnızca bir kez sorulur. Kullanıcısız kanalda soru sorulmaz.
    Varsayımlar cevapta ve plan kartında yazılır.
 7. **İş akışı:** Asistan tanımı satır satır düz metin bir iş akışı taşır ve bazı satırlar zorunludur. Planlayıcı
-   akışı iskelet alır ve genişletir. Zorunlu adımı kod denetler: düşürülemez, atlanamaz. Başarısız zorunlu adım
-   planı durdurur. Görsel akış tasarımcısı yoktur (ADR-006).
+   akışı iskelet alır ve genişletir. Zorunlu adımı kod denetler: düşürülemez, atlanamaz. Zorunlu satır varsa koşu
+   plansız bitmez: plan "Her zaman" (`always`) gibi zorlanır. Gözden geçirici ya da kullanıcı düzenlemesi zorunlu
+   adımı yeni kimlikle yeniden yazamaz. Başarısız zorunlu adım planı durdurur. Plan reddedilir, durur ya da hiç
+   koşmazsa cevaba kod sabit not ekler. Ses ve telefon kanalında plan yoktur, zorunlu satırlı asistanın sesli
+   cevabına not yine eklenir. Garanti bu kadardır: zorunlu adımın yürütülüp yürütülmediğini güvenceye alır, içeriğinin
+   doğruluğunu değil. Görsel akış tasarımcısı yoktur (ADR-006).
 8. **Bütçe:** `plan_steps_per_run`, `plan_timeout_s` ve `plan_token_budget` kurum kısıtıdır (`infra/limits.toml` +
-   panel). Plan için 0 kabul edilmez. Bütçe aşılınca plan durur, yapılanı ve kalanı yazar, devam edip etmeyeceğini
+   panel). Plan için 0 kabul edilmez. Dördüncü anahtar `plan_escalate_after_calls` (önerilen varsayılan 3, izinli
+   aralık 0–64): `when_needed` modunda plansız başlayan iş bu kadar araç çağrısından sonra plana yükseltilir; 0
+   yükseltmeyi kapatır. Bütçe aşılınca plan durur, yapılanı ve kalanı yazar, devam edip etmeyeceğini
    sorar. Adım başına sınırlar (`delegate_timeout_s`, `agent_tool_calls_per_run`, `run_token_budget`) sürer.
 9. **Görünürlük:** Dış adım adı `write_todos` ve `todos[].content/status` korunur. Yeni alanlar ekleme olarak gelir
    (docs/03 › Dış sözleşme değişiklikleri). Plan yapısı koşu kaydına araç olayı olarak içeriksiz girer. İçerik
@@ -6184,5 +6190,6 @@ modelin uymasına kalıyor.
 - Plan onayını varsayılan yapmak (K5, TL). Mevcut isteğe bağlı plan onayını kaldırmak (TL 2026-12-18): dış API
   daraltması olurdu.
 
-**Sonuçlar.** Plan açık asistanlar durdurulabilir koşu sayılır (checkpointer). En uzun koşu süresine (`max_run_s`)
-plan süresi eklenir. Değerlendirmede `max_steps` plan adımlarını da sayar.
+**Sonuçlar.** Plan modlu asistan yalnızca plan onayı açıksa ya da adımlarda yazma olabiliyorsa (onaylı yazma ya
+da tarayıcı) durdurulabilir koşu sayılır (checkpointer); yazmasız planlı koşu checkpoint'e yazılmaz. En uzun koşu
+süresine (`max_run_s`) plan süresi eklenir. Değerlendirmede `max_steps` plan adımlarını da sayar.
