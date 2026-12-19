@@ -21,7 +21,7 @@ import { k } from "@/lib/i18n"
 type Form = UseFormReturn<SkillValues>
 const SCOPE_LABELS = enumMap(skillInTool_scopeValues)<string>({
   documents: k("Belgeler"),
-  code: k("Kod çalıştırma"),
+  code: k("Kod çalıştırma ve dosya üretimi"),
   browser: k("Web tarayıcısı (okuma)"),
   browser_write: k("Web tarayıcısı (onaylı yazma)"),
   connections: k("Bağlı sistemler (okuma)"),
