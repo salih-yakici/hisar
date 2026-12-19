@@ -19,7 +19,7 @@ from modules.docgen.contract import (
     ScatterChart,
     Series,
 )
-from modules.docgen.domain.text import check_cell, check_count, check_optional_cell
+from modules.docgen.domain.text import check_chart_cell, check_count, check_optional_chart_cell
 
 
 def check_number(path: str, value: object) -> None:
@@ -33,8 +33,8 @@ def check_number(path: str, value: object) -> None:
 def check_chart(path: str, chart: ChartSpec) -> None:
     if chart.schema_version != CHART_SCHEMA_VERSION:
         raise DeckError(f"{path}.schema_version", f"Grafik şema sürümü {CHART_SCHEMA_VERSION} olmalı.")
-    check_optional_cell(f"{path}.title", chart.title, CHART_TITLE_MAX)
-    check_optional_cell(f"{path}.unit", chart.unit, CHART_TEXT_MAX)
+    check_optional_chart_cell(f"{path}.title", chart.title, CHART_TITLE_MAX)
+    check_optional_chart_cell(f"{path}.unit", chart.unit, CHART_TEXT_MAX)
     if isinstance(chart, ScatterChart):
         _check_scatter(path, chart)
     else:
@@ -44,7 +44,7 @@ def check_chart(path: str, chart: ChartSpec) -> None:
 def _check_categories(path: str, chart: CategoryChart) -> None:
     check_count(f"{path}.categories", len(chart.categories), 1, CHART_CATEGORIES_MAX, "kategori")
     for i, name in enumerate(chart.categories):
-        check_cell(f"{path}.categories[{i}]", name, CHART_TEXT_MAX)
+        check_chart_cell(f"{path}.categories[{i}]", name, CHART_TEXT_MAX)
     if len(set(chart.categories)) != len(chart.categories):
         raise DeckError(f"{path}.categories", "Kategori adları birbirinden farklı olmalı.")
     most = 1 if chart.type in PIE_TYPES else CHART_SERIES_MAX
@@ -54,7 +54,7 @@ def _check_categories(path: str, chart: CategoryChart) -> None:
 
 
 def _check_series(path: str, series: Series, categories: int) -> None:
-    check_cell(f"{path}.name", series.name, CHART_TEXT_MAX)
+    check_chart_cell(f"{path}.name", series.name, CHART_TEXT_MAX)
     if len(series.values) != categories:
         raise DeckError(f"{path}.values", f"Her kategori için bir değer olmalı ({categories} kategori, "
                                           f"{len(series.values)} değer).")
@@ -65,7 +65,7 @@ def _check_series(path: str, series: Series, categories: int) -> None:
 def _check_scatter(path: str, chart: ScatterChart) -> None:
     check_count(f"{path}.series", len(chart.series), 1, CHART_SERIES_MAX, "seri")
     for i, series in enumerate(chart.series):
-        check_cell(f"{path}.series[{i}].name", series.name, CHART_TEXT_MAX)
+        check_chart_cell(f"{path}.series[{i}].name", series.name, CHART_TEXT_MAX)
         check_count(f"{path}.series[{i}].points", len(series.points), 1, CHART_POINTS_MAX, "nokta")
         for j, point in enumerate(series.points):
             check_number(f"{path}.series[{i}].points[{j}].x", point.x)

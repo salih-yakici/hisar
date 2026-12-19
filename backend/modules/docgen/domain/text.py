@@ -40,15 +40,21 @@ def check_cell(path: str, value: str, limit: int) -> None:
     if value.startswith(FORMULA_LEADS):
         raise DeckError(path, "Metin '=', '+', '-', '@', '{=', sekme ya da satır başıyla başlayamaz (hesap tablosunda "
                               "formül sayılır). Baştaki işareti kaldırın ya da metni bir sözcükle başlatın.")
+
+
+def check_chart_cell(path: str, value: str, limit: int) -> None:
+    """Grafiğin gömülü çalışma kitabına giden metin: `check_cell` + bağlantı başlangıcı reddi (XlsxWriter
+    `strings_to_urls`). PowerPoint tablo hücresi çalışma kitabına yazılmaz, bağlantı reddinden muaftır."""
+    check_cell(path, value, limit)
     if value.lower().startswith(LINK_LEADS):
         raise DeckError(path, "Metin bağlantı adresiyle (http://, https://, ftp://, ftps://, mailto:, file://, "
                               "internal:, external:) başlayamaz (hesap tablosunda bağlantı olur). Adresi metnin "
                               "sonuna alın ya da metni bir sözcükle başlatın.")
 
 
-def check_optional_cell(path: str, value: str | None, limit: int) -> None:
+def check_optional_chart_cell(path: str, value: str | None, limit: int) -> None:
     if value is not None:
-        check_cell(path, value, limit)
+        check_chart_cell(path, value, limit)
 
 
 def check_count(path: str, count: int, low: int, high: int, what: str) -> None:

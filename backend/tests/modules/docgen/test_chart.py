@@ -82,6 +82,16 @@ def test_array_formula_and_link_leads_rejected_in_workbook_text(text, field):
     assert "kotu" not in str(caught.value) and "1+1" not in str(caught.value)
 
 
+@pytest.mark.parametrize("cell", ["https://ornek.test/rapor", "mailto:destek@ornek.test", "file://pay/a"])
+def test_table_cells_are_exempt_from_the_link_lead_rule(cell):
+    """PowerPoint tablo hücresi çalışma kitabına yazılmaz: bağlantı başlangıcı kabul (yönetici kararı); formül
+    başlangıcı tabloda da reddedilir."""
+    check_table("table", Table(header=("Ad", "Bağlantı"), rows=(("Ege", cell),)))
+    check_table("table", Table(header=("Ad", cell), rows=(("Ege", "1"),)))
+    with pytest.raises(DeckError):
+        check_table("table", Table(header=("Ad", "Değer"), rows=(("Ege", "{=1+1}"),)))
+
+
 def test_link_like_text_inside_is_allowed():
     check_chart("chart", chart({**COLUMN, "categories": ["Bkz. http://ornek.test", "Ç2"], "title": "Gelir {=}"}))
 
