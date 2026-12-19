@@ -301,9 +301,9 @@ async def tenants(owner_engine):
 
 async def _seed_late(sessions, tenant: uuid.UUID) -> None:
     """Göç turu testlerinin düşürdüğü en yeni tabloların tohumu (KS guard, WA `web_search_usage`, SM
-    `presentation_templates`, GY `general_assistant_collections`); turdan sonra `test_guard_tables` yeniden koşar,
-    `test_presentation_templates` (`test_rls`'ten önce son tur) yalnızca şablon ve genel sohbet bağını. Sayaç, şablon
-    ve bağ satırı varsa dokunulmaz."""
+    `presentation_templates`, GY `general_assistant_collections`); turdan sonra `test_guard_tables` ve
+    `test_voice_call_outcomes` (0113'e iner) yeniden koşar, `test_presentation_templates` yalnızca şablon ve genel sohbet
+    bağını. Sayaç, şablon ve bağ satırı varsa dokunulmaz."""
     await _seed_guard(sessions, tenant)
     async with tenant_session(sessions, tenant) as s:
         await s.execute(text("INSERT INTO web_search_usage (tenant_id, period_start, assistant_slug, searches) "
