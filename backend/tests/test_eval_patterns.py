@@ -385,7 +385,6 @@ def test_dry_run_rejects_a_wrong_general_definition():
     assert any("taban bugünkü genel asistan değil" in p for p in problems)
 
 
-
 # --- Genel profilin skill kaynağı (GY kayıt §26 TN26) ---
 
 async def test_general_bench_takes_the_product_skills_and_the_base_has_none():

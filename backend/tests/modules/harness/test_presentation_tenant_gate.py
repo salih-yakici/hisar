@@ -81,6 +81,33 @@ async def test_installation_is_the_upper_gate_even_when_the_tenant_allows():
     assert CREATE_PRESENTATION not in names(model.calls[0])
 
 
+class TenantLimits(type(limits())):
+    """`presentations_allowed` kiracıya göre: A kapalı, B açık, başka kiracı açık (kapı yanlış kiracıyı okursa A'da
+    araç görünür); diğer kısıtlar ortak."""
+
+    def __init__(self, by_tenant: dict[uuid.UUID, int]):
+        super().__init__()
+        self.values = limits(mcp_action_ttl_s=900).values
+        self.by_tenant = by_tenant
+
+    async def get(self, tenant_id, limit):
+        if limit == Limit.PRESENTATIONS_ALLOWED:
+            return self.by_tenant.get(tenant_id, 1)
+        return await super().get(tenant_id, limit)
+
+
+async def test_the_gate_reads_the_callers_own_tenant():
+    """Security koşul 7: aynı tanım, iki kurum; kapı çağıranın kiracısını okur (A kapalı → araç yok, B açık → var)."""
+    tenant_a, tenant_b = uuid.uuid4(), uuid.uuid4()
+    lim = TenantLimits({tenant_a: 0, tenant_b: 1})
+    seen = {}
+    for tenant in (tenant_a, tenant_b):
+        model = ScriptedModel(answer("Tamam."))
+        await build(model, 0, lim=lim).handle(replace(PORTAL_USER, tenant_id=tenant), ask(), run_id=uuid.uuid4())
+        seen[tenant] = CREATE_PRESENTATION in names(model.calls[0])
+    assert seen == {tenant_a: False, tenant_b: True}
+
+
 # --- (b) alt asistan ----------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("allowed", [0, 1])
 async def test_sub_assistant_follows_the_tenant_switch(allowed):
