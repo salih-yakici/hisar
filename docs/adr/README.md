@@ -120,6 +120,8 @@ geçerlidir; karar metinleri değişmez.
 | 104 | Koruma Servisi: guard modülü, Generic Guardrail API, profil + taban, LLM yargıç (KS, 2026-12-09) | geçerli |  |
 | 105 | Tek akış: tek plan, tek tasarım turu, tek kontrol; ajan hook'ları (HG, 2026-12-14) | geçerli |  |
 | 106 | Telefon: Asterisk santrali, chan_websocket ile voice-agent (TEL, 2026-12-15) | geçerli |  |
+| 107 | Asistanın web araması: platform anahtarlı Brave Search (WA, 2026-12-16) | geçerli |  |
+| 108 | Sunum motoru: `docgen` modülü ve `docgen-service` (SM, 2026-12-18) | geçerli |  |
 | 109 | Planla-yürüt: canlı plan, sıralı alt görev yürütmesi (PY A0.1, 2026-12-18) | geçerli |  |
 
 - **Eski adlar (EN planı, `505bebb2`):** `genel-asistan` → `general-assistant`, `skill_oku` → `read_skill`,
@@ -6148,7 +6150,8 @@ modül ve ayrı süreç (K11).
    Red: makro (içerik türü ya da `vbaProject`), ActiveX, OLE / gömülü nesne, dış ilişki, parolalı dosya, boyut ve
    açılmış boyut sınırı aşımı (kısıttan). Logo PNG / JPEG, meta verisiz yeniden kodlanır.
 5. **Teslim.** docgen bayt döner; harness aracı `create_presentation` dosyayı mevcut `generated_files` yoluyla teslim
-   eder (B1). Yapı ve metin loglanmaz.
+   eder (B1). Yapı ve metin loglanmaz. Alt görevde (plan adımı dahil) araç skill'in `code` kapsamıyla gelir; asistanda
+   araç açık değilse alt görev de almaz (TL kararı B, 2026-12-19; ADR-083 semantiği değişmez: skill yalnızca daraltır).
 6. **Önizleme.** Motor aynı yerleşim sonucundan HTML önizleme üretir; A2'de saklanmaz ve portala çıkmaz, A3 öz
    denetimi kullanır.
 7. **Ortak görsel açma.** Logo ve avatar aynı güvenli görsel açıcıyı kullanır (`hisar_core/images.py`; piksel tavanı,
