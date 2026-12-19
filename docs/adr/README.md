@@ -50,7 +50,7 @@ geçerlidir; karar metinleri değişmez.
 | 034 | Kurum SSO'su: sihirbaz + DNS kanıtı + operatör onayı | değişti | ADR-092 |
 | 035 | Üretimde dış erişim: TLS Traefik'te, Let's Encrypt, öndeki WAF, operatör konsolu VPN'siz | geçerli |  |
 | 036 | Kendini iyileştiren döngü: geri bildirim, değerlendirme adayı, eksik bilgi | geçerli |  |
-| 037 | Sohbet ekranı ve yerleşik genel asistan | geçerli | EN planı adları (aşağıda) |
+| 037 | Sohbet ekranı ve yerleşik genel asistan | geçerli | EN planı adları (aşağıda); GY eki: yetenekler kurum anahtarıyla |
 | 038 | Sohbete dosya ekleme; memnuniyet her asistanda | değişti | ADR-042 |
 | 039 | Asistan avatarı ve asistanlara özgü kart görseli | geçerli |  |
 | 040 | Onaylı yazma: MCP yazma araçları kullanıcı onayıyla (insan döngüde) | değişti | ADR-044 |
@@ -97,7 +97,7 @@ geçerlidir; karar metinleri değişmez.
 | 081 | Sandbox internet erişiminde kurumun seçtiği kip (IE, 2026-10-28) | geçerli |  |
 | 082 | Görev koşusu kendi thread'inde, plan her kanalda, bağlam özeti (AM2, 2026-10-29) | geçerli |  |
 | 083 | Alt görev: orkestratör ve skill kapsamlı alt ajan (AM3, 2026-10-30) | geçerli |  |
-| 084 | Kullanıcı ve asistan belleği: Store anlamsal dizini (AM5, 2026-11-01) | geçerli |  |
+| 084 | Kullanıcı ve asistan belleği: Store anlamsal dizini (AM5, 2026-11-01) | geçerli | GY eki: genel sohbette kullanıcı başına |
 | 085 | Asistan işlemine dört göz: kurum kuralı "İkinci kişi onaylar" (KK-B, 2026-11-03) | geçerli |  |
 | 086 | Görev yalnızca tetikler; ajan çalıştırıcısı tek kurulum (2026-11-04) | geçerli |  |
 | 087 | Kurum kapısında sıra; kapasite planı (2026-11-04) | geçerli |  |
@@ -1703,6 +1703,65 @@ cevabı kurum dokümanına dayanmaz; yanlış bilgi riski ekranda ve talimatta a
 için genel asistan, düz model için API'de `/v1/chat/completions` yeterli; iki yol gereksizdi. Playground yalnızca
 yayındaki asistanın denemesidir; `GET /playground/models` (model adları, başlangıç kılavuzu) kalır.
 
+**Ek (GY, 2026-12-18, TL: "Uygundur").** Madde 2 ("dokümansız; araç yalnızca `calculate`"), madde 3
+("owner/admin kapatır") ve madde 5 değişir. Genel asistan, kurumun açtığı yeteneklerle çalışır:
+1. **Yetenekler kurum anahtarıdır.** `tenant_general_assistant` sütunlarıdır: kod çalıştırma, dosya ekleme, belge
+   araması, kişisel bellek, planlama, grafik ve sunum varsayılan açık; web araması varsayılan kapalı. Satırsız kurum
+   aynı varsayılanları alır. Her sütun, onu bağlayan işin göçüyle gelir (planlama PY'den, grafik ve sunum SM'den
+   sonra). Değiştirmek `studio.assistants.manage` izni ister. Denetim kaydı içeriksizdir (anahtar durumları ve
+   koleksiyon sayısı; web ayrı alanda). Kapalı anahtarın aracı modele verilmez.
+   **Dosya ekleme kapalıyken** genel sohbete yeni ek bağlanmaz (`general_attachments_disabled`). Konuşmanın önceki
+   ekleri de modele ve sandbox'a gitmez; ekler silinmez, anahtar açılınca geri gelir. Bu, ADR-038'in metin eklerini
+   de genel sohbette kapatır.
+2. **Belge araması** yalnızca kurumun genel sohbete bağladığı koleksiyonlarda (`general_assistant_collections`) ve
+   kullanıcının erişebildiği kadarıyla yapılır (asistanla aynı ACL kuralı).
+   - Bağ, ADR-060 gereği knowledge'a FK taşımaz. Bağlarken koleksiyon aynı işlemde denetlenir (bu kurumda var ve
+     etkin). Silinen koleksiyon `studio.on_collection_deleted` ile bağdan düşer, yetim bağ
+     `hisar_dangling_references`'ta görünür.
+   - Arama kipi başlangıçta `auto`: ön arama yok, model araçla karar verir (genel sohbet iletilerinin çoğu belge
+     istemez). Sunucu ölçümü eşiği geçmezse aşağıdaki geri dönüş koşulu işler.
+   - Kaynak koruması kapalı kalır, genel bilgiyle cevap serbesttir. Belge iddiası `[n]` ile yazılır, talimat kuruma
+     özgü soruda önce aramayı ister.
+   - Belge kapalıysa ya da görünür koleksiyon yoksa araç verilmez ve "erişimin yok" kuralı geçerlidir.
+3. **Kod çalıştırma** ağsızdır ve tarayıcısızdır; hiçbir anahtar bunları açmaz. Konuşmanın kalıcı çalışma alanıyla
+   (ADR-053) koşar. Ham ek (ADR-042) genel sohbette de sandbox'a girer. Kurumun sandbox kısıtları aynen geçerlidir,
+   kişi başına pay yoktur.
+4. **Kişisel bellek** (ADR-084 eki) kurum anahtarıyla izinli olur, ama her kullanıcı için kapalı başlar; kullanıcı
+   kendisi açar.
+5. **Web araması** (ADR-107) yalnızca kurumun web araması (`web_search_allowed`) ve genel sohbet anahtarı birlikte
+   açıkken kullanılır. Panel, sorgunun yurt dışındaki hizmete gittiğini yazar. Belge ya da dosya da açıksa "belge
+   içeriği sorguya girebilir" uyarısını gösterir.
+6. **Yalnızca etkileşimli portal sohbeti.** Yetenekler yalnızca amacı portal sohbeti olan ve arka planda olmayan
+   anahtara verilir. API anahtarı, görev, arka plan koşusu ve önizleme `assistant:general-assistant`'ı bugünkü
+   bugünkü tanımla çalıştırır (hesap aracı; plan modu ADR-109 madde 10). Gömülü pencere ve telefonda genel asistan yoktur (değişmedi).
+
+*Reddedilenler.*
+- Arama kipi `always`: selamda bile her ilk turda arar.
+- Arama kipi `routed`: başlangıçta reddedildi; her ilk turda ek bir model çağrısı yapar ve düşünme kipinin kapalı
+  olmasına bağlıdır. Geri dönüş seçeneği olarak duruyor.
+- `require_sources=True`: genel bilgi cevabını "bulunamadı" ile değiştirir, akışta tutma kuralı aramasız bütün
+  cevapları tek parça yapar.
+- Bağ için `uuid[]` sütun ya da JSONB: olayla temizlik ve yetim bağ göstergesi için ayrı tablo deseni zaten var.
+- Knowledge'a FK: ADR-060.
+- Anahtarlar için `limits.toml` ya da JSONB: bunlar sayısal kısıt değil, tipli ürün ayarıdır.
+- Mevcut kurumlara kapalı satır yazmak (K1 alternatifi): TL açık başlamayı seçti.
+- Bütün yetenekleri tek anahtarla açmak: kurum her yeteneği ayrı karar verir.
+- TodoListMiddleware'in `write_todos`'unu (PY öncesi) genel sohbete bağlamak: çağrı başına yaklaşık 2 bin jeton (K2).
+  Genel sohbette planlama ADR-109'un plan moduyla gelir (madde 10).
+
+*Geri dönüş.*
+- **(A) Model aramadan cevap veriyor.** Sunucu ölçümünde (`make eval-retrieval`, `general` profili, eşikler
+  ai-quality kaydında) arama oranı ya da doğruluk eşiğin altında kalır ve talimatın bir düzeltmesi yetmezse,
+  ai-quality `routed`'a geçişi önerir. Geçiş TL onayıyla ve bu ekin düzeltmesiyle yapılır.
+- **(B) Boş ya da ilgisiz arama sonrası uydurma.** Uydurma eşiği geçilmezse kip kendiliğinden değişmez. TL'ye
+  seçenek sunulur: (1) kaynak koruması açık, (2) düşük sıcaklık, (3) genel sohbette belge araması kapalı.
+- **Genel sohbetin yetenekleri bütünüyle geri alınabilir.** Kurum anahtarları kapatılınca genel asistan bu ekten
+  önceki tanıma döner; belge kapalıyken talimat bugünkü metinle aynıdır.
+
+*Sonuç.* Genel asistan artık kurum belgesine dayanabilir. Yanlış bilgi riski ekranda ve talimatta söylenmeye devam
+eder; arama kipi ve uydurma oranı sunucuda ölçülür. Sandbox kapasitesi bütün çalışanlarla paylaşılır. Ham ek, dosya
+ekleme kapalıyken de bugünkü gibi 24 saat saklanır ama kullanılmaz.
+
 ## ADR-038 — Sohbete dosya ekleme; memnuniyet her asistanda
 
 > **Değişti → ADR-042** (ham ek kod çalıştırma için 24 saat saklanır).
@@ -1730,6 +1789,10 @@ asistanın ve koleksiyon sohbetinin 👍/👎'ı hiçbir sayımda görünmüyord
 
 **Sonuç ve sınırlar.** Taranmış PDF okunmaz (OCR sonraki iş). Büyük dosyada model dosyanın yalnızca başını
 görebilir; kırpma kullanıcıya söylenir. API ve gömülü pencerede ek yok.
+
+**Ek (GY, 2026-12-18).** Madde 2 ("konuşmanın bütün ekleri her soruda modele gider") genel sohbette kurumun dosya
+ekleme anahtarına bağlıdır: anahtar kapalıyken yeni ek bağlanmaz, önceki ekler de modele ve sandbox'a gitmez
+(silinmez; ADR-037 GY eki).
 
 ## ADR-039 — Asistan avatarı ve asistanlara özgü kart görseli
 
@@ -1886,6 +1949,9 @@ izinli alanlar). Portal sohbetinde çalışma alanı konuşma boyunca korunur.
 vekili, Compose'daki sandbox-service ve `SANDBOX_DEV_RUNC` kalktı. Kurallar aynı (kök değil, salt okunur kök, yetki
 yok, ağ yok, sınırlar, anahtar yok) — artık şablonda + Pod Security `restricted` + ValidatingAdmissionPolicy;
 gVisor `RuntimeClass` ile, sunucuda `SANDBOX_RUNTIME_CLASS=gvisor` zorunlu (`make check-env`).
+
+**Ek (GY, 2026-12-18).** "Ham ek yalnızca kod çalıştırması açık asistan için" kuralı genel sohbeti de kapsar: kurumun
+genel sohbette kod çalıştırma ve dosya ekleme anahtarları açıkken genel asistan da asistan sayılır (ADR-037 GY eki).
 
 ## ADR-043 — Asistan yaşam döngüsü: taslak, sürüm, yayın, yönetişim kuralları
 
@@ -2385,6 +2451,9 @@ kalıcı diskinde (askıya alma / sürdürme); `sandbox/workspaces/` öneki, kay
 `sandbox_domain_exists`, `sandbox_domain_limit_reached`; tanımda `code_network`; kısıtlar `sandbox_domains_per_tenant`,
 `sandbox_workspace_mb`, `sandbox_workspace_ttl_min`; yeni servis `sandbox-egress`, yeni ağ `sandboxnet`, yeni sır
 `SANDBOX_EGRESS_SECRET`; portalda Koruma › Kod çalıştırmada internet erişimi (IE sonrası: Koruma › İnternet erişimi) ve Yetenekler › İnternete çıkabilir.
+
+**Ek (GY, 2026-12-18).** Kalıcı çalışma alanı genel sohbet konuşmasında da açılır (kod çalıştırma anahtarı açıkken,
+yalnızca etkileşimli portal sohbetinde, kök çalıştırmada). Ağ genel sohbette her zaman kapalıdır.
 
 ## ADR-054 — Alt asistan: onaylı yazma, derinlik 2, paralel
 
@@ -3799,6 +3868,18 @@ asistanı düzenleyebilen onaylar. Okuma koşu başında, sınırlı, "veri" eti
 çağrısı. Yalnızca araçla okuma: model çağırmayı unutabilir. Doğrudan yazılan ortak bellek: kalıcı talimat enjeksiyonu.
 
 **Kanıt.** RLS testi; `make eval-patterns` bellek senaryoları sunucuda güçlü modelle (TL).
+
+**Ek (GY, 2026-12-18, TL: "Uygundur").** Genel sohbette kullanıcı belleği. "Varsayılan kapalı" kuralı kişi
+düzeyinde korunur:
+- Kurumun genel sohbet bellek anahtarı (ADR-037 GY eki) yalnızca izin verir.
+- Kullanıcı kendi bellek ayarında "genel sohbette hatırla"yı açmadıkça genel asistan not okumaz ve yazmaz. Bu tercih,
+  var olan kişisel ayar kaydında ayrı bir alandır (`general_chat`, yoksa kapalı). Genel "kapalı" tercihi her şeyi
+  kapatır.
+- Notlar genel asistanın ad alanındadır. Yazma kuralı aynen: araçla ve görünür; koşuda güvenilmeyen içerik görüldüyse
+  onay kartıyla.
+- Öteki asistanlarda davranış değişmez.
+- Reddedilen: kurumun genel sohbet bellek anahtarının varsayılan kapalı olması. Bu durumda karar kişiden alınır,
+  oysa ürün kararı "kişisel bellek kullanıcının tercihi"dir. Kişi düzeyinde varsayılan kapalı aynı korumayı verir.
 
 ## ADR-085 — Asistan işlemine dört göz: kurum kuralı "İkinci kişi onaylar" (KK-B, 2026-11-03)
 
