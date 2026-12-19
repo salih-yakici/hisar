@@ -22,6 +22,9 @@ DESCRIPTION = ("Kurumun sunum şablonuyla düzenlenebilir PowerPoint (.pptx) dos
 INVALID = "Sunum yapısı geçersiz"
 FIX_HINT = "Yalnızca bu alanı düzeltip aracı yeniden çağır."
 TEMPLATE_NOT_FOUND = "Seçilen sunum şablonu bulunamadı; `template` alanını yazmadan yeniden çağır."
+TEMPLATE_INVALID = ("Kurumun sunum şablonu şu an kullanılamıyor; dosya üretilemedi. Bunu kullanıcıya söyle, kurum "
+                    "yöneticisinin şablonu yeniden yüklemesi gerektiğini belirt; içeriği slayt slayt metin olarak "
+                    "öner.")
 UNAVAILABLE = ("Sunum motoru şu an kullanılamıyor; dosya üretilemedi. Bunu kullanıcıya söyle, içeriği slayt slayt "
                "metin olarak öner.")
 TOO_LARGE = "Sunum dosyası boyut sınırını aşıyor; slayt ya da grafik sayısını azaltıp yeniden çağır."

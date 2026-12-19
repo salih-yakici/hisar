@@ -2468,7 +2468,9 @@ Yanıt OpenAI `chat.completion` biçimindedir, ek olarak:
 ```
 
 `usage` ajanın tüm model çağrılarının toplamıdır. Araç girdileri yanıtta döner ama araç
-çıktıları ve içerik loglanmaz (ANAYASA §7.7).
+çıktıları ve içerik loglanmaz (ANAYASA §7.7). Asistanda grafik (chart) skill'i seçiliyse
+`choices[].message.content` / `output.text` içinde ```` ```hisar-chart ```` JSON bloğu olduğu gibi döner (gömülü
+pencere gizler).
 
 ```
 GET  /health                → {"status": "ok"}
@@ -2888,6 +2890,7 @@ kuralındadır (eşanlamlı dönüş yok).
 | 2026-12-10 | `/v1/guard/check` `refusal`: engelde profilin tek ret cümlesi (iki tarafta aynı) | `refusal` tarafa göre: `side: input`'ta mesaj metni, `side: output`'ta cevap metni (boşsa mesaj metni) | `POST /v1/guard/check` | yanıtta hemen; alan adı ve tipi aynı; cevap metni yazılmamış profilde değer değişmez |
 | 2026-12-10 | `safe: false` / `flagged: true` yalnızca işaretlenen ya da engellenen konu, kategori ve engel kuralında | yönlendirme konusu yakalandığında da `safe: false`, `/v1/moderations` `flagged: true` (izle kipinde de) | `POST /v1/guard/check`, `POST /v1/moderations` | yanıtta hemen; `flagged`'i engel sayan istemci `/v1/guard/check` `action`'a bakmalı (yönlendirmede metin geçer) |
 | 2026-12-18 | plan adımı `write_todos` `arguments: {todos: [{content, status}]}`; `steps[].tool` içinde `clarify` yok | `todos[]` maddelerine isteğe bağlı `id`, `skill`, `depends_on`, `required`, `outcome`; adıma isteğe bağlı `assumptions`; yeni `steps[].tool = "clarify"` (`arguments: {questions: [{question, default}]}`); plan onayı istemi (`required_action.action.arguments`) aynı eklerle. `edit` kararı yeniden doğrulanır (geçmeyen düzenleme `rejected`, `status` / `outcome` / `required` yok sayılır) | agent-service (`POST /v1/chat/completions` `metadata.steps[]`, Agent Protocol, `POST /v1/runs` `output.steps` ve `run.step`, `POST /v1/runs/{id}/actions/{action_id}`), gömülü sohbet akışı (`step {tool, ok}`: yalnızca `clarify` adı; pencerede `assumptions`, `questions` ve gözden geçiricinin yeniden yazdığı madde metni gitmez) | yanıtta hemen; ekleme türünde: `content` / `status` aynı, bilinmeyen alanı ve aracı yok sayan istemci etkilenmez. Senkron koşu tavanı varsayılanla 2700 sn (yukarıda › Çalıştırmalar › Süre) |
+| 2026-12-19 | `steps[].tool` içinde `create_presentation` yok; `files` yalnızca kod çalıştırma çıktısı | yeni `steps[].tool = "create_presentation"` (`arguments: {}`; slayt yapısı ve metni adımda yok; hata `ok: false`, `error: failed \| timeout`); üretilen .pptx `files[]` içinde (`content_type` `application/vnd.openxmlformats-officedocument.presentationml.presentation`, indirme `GET /v1/runs/{id}/files/{file_id}`, pencerede `GET /embed/v1/files/{id}`); asistanda grafik skill'i seçiliyse cevap metninde ```` ```hisar-chart ```` bloğu olduğu gibi döner (pencere gizler) | agent-service (`POST /v1/chat/completions` `metadata.steps[]` / `metadata.files`, Agent Protocol, `POST /v1/runs` `output.steps` / `output.files` ve `run.step`), gömülü sohbet akışı (`step {tool, ok}`, `files`) | yanıtta hemen; ekleme türünde: alanlar ve biçim aynı, bilinmeyen aracı ve dosya türünü yok sayan istemci etkilenmez |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı

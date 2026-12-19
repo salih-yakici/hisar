@@ -27,6 +27,7 @@ from modules.harness.domain.presentation import (
     CREATE_PRESENTATION,
     DESCRIPTION,
     FILES_FULL,
+    TEMPLATE_INVALID,
     TEMPLATE_NOT_FOUND,
     UNAVAILABLE,
     file_name,
@@ -160,6 +161,7 @@ async def test_docgen_semantic_error_returns_path_and_reason():
 
 @pytest.mark.parametrize(("error", "text"), [
     (AppError("presentation_template_not_found", 404, "yok"), TEMPLATE_NOT_FOUND),
+    (AppError("presentation_template_invalid", 422, "uyuşmuyor"), TEMPLATE_INVALID),
     (AppError("docgen_unavailable", 502, "ulaşılamadı"), UNAVAILABLE),
     (AppError("docgen_timeout", 504, "süre"), UNAVAILABLE),
 ])
@@ -196,11 +198,17 @@ async def test_no_tool_when_docgen_definition_or_store_missing(case):
 
 
 async def test_api_caller_gets_the_file_under_its_identity():
-    """API kanalında dosya çağıranın kimliğine teslim edilir (ADR-046; indirme ona)."""
+    """API kanalında dosya çağıranın kimliğine teslim edilir (ADR-046; indirme ona). Dış sözleşme (docs/03 › Dış
+    sözleşme değişiklikleri 2026-12-19): adım yalnızca `{tool, arguments: {}, ok}` (çıktı ve süre portal dışında yok),
+    dosya `{id, name, size, content_type}` ve .pptx MIME."""
     files = FakeFiles()
     model = ScriptedModel(tool_call(CREATE_PRESENTATION, VALID), answer("Hazır."))
-    await runner(model, ports(), files).handle(replace(CALLER, user="key:k-1"), ask())
+    out = await runner(model, ports(), files).handle(replace(CALLER, user="key:k-1"), ask())
     assert files.saved[0][0] == "key:k-1"
+    (step,) = out.body["metadata"]["steps"]
+    assert step == {"tool": CREATE_PRESENTATION, "arguments": {}, "ok": True}
+    (file,) = out.body["metadata"]["files"]
+    assert set(file) == {"id", "name", "size", "content_type"} and file["content_type"] == PPTX
 
 
 async def test_file_limit_counts_every_file_of_the_run():

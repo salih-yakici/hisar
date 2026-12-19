@@ -25,6 +25,7 @@ from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.presentation import (
     FILES_FULL,
+    TEMPLATE_INVALID,
     TEMPLATE_NOT_FOUND,
     TOO_LARGE,
     UNAVAILABLE,
@@ -38,6 +39,7 @@ from modules.harness.services.code_tools import content_type
 
 log = logging.getLogger("hisar.agent")
 TEMPLATE_NOT_FOUND_CODE = "presentation_template_not_found"
+TEMPLATE_INVALID_CODE = "presentation_template_invalid"
 Save = Callable[[str, bytes, str], Awaitable[GeneratedFile]]
 
 
@@ -113,6 +115,8 @@ class PresentationTool:
         except AppError as exc:
             if exc.code == TEMPLATE_NOT_FOUND_CODE:
                 raise PresentationFailedError(TEMPLATE_NOT_FOUND, "template_not_found") from None
+            if exc.code == TEMPLATE_INVALID_CODE:     # saklı şablon kayıtla uyuşmuyor (docgen MISMATCH)
+                raise PresentationFailedError(TEMPLATE_INVALID, "template_invalid") from None
             raise PresentationFailedError(UNAVAILABLE, exc.code) from None
         if len(rendered.content) > await get(self._tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES):
             raise PresentationFailedError(TOO_LARGE, "too_large")
