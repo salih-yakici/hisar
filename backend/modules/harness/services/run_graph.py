@@ -214,7 +214,8 @@ class RunGraph:
             await r.own_browser.finish(keep=r.result.pending_action is not None)
         if r.code is not None and r.sub.shared is None:   # oturum her durumda kapanır; çıktılar teslim edilir
             tenant = r.ctx.caller.tenant_id
-            r.result.files = await r.code.finish(self._setup.saver(r.ctx, r.assistant),
-                                                 await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX),
-                                                 await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
+            # Koşu içinde teslim edilen dosyalar (sunum aracı, alt koşular) aynı sınırın içinde: kalan yer kadar
+            room = max(0, await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX) - len(r.result.files))
+            r.result.files.extend(await r.code.finish(self._setup.saver(r.ctx, r.assistant), room,
+                                                      await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES)))
             r.result.sandbox = r.code.isolation

@@ -23,6 +23,7 @@ from modules.harness.domain.attachments import Attachment
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.context import current_question
 from modules.harness.domain.policy import browser_tools_allowed, code_tools_allowed, web_search_allowed
+from modules.harness.domain.presentation import CREATE_PRESENTATION
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tool_result import ToolStatus
 from modules.harness.domain.web_search import WEB_SEARCH
@@ -39,6 +40,7 @@ from modules.harness.ports import (
 )
 from modules.harness.services.browser_tools import BrowserTools
 from modules.harness.services.code_tools import CodeTools
+from modules.harness.services.presentation_tool import PresentationPorts, PresentationTool
 from modules.harness.services.token_budget import TOKEN_COUNTER
 from modules.harness.services.tool_middleware import public_args
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
@@ -73,13 +75,16 @@ class ToolSetup:
                  mcp_hints: dict[str, dict[str, str]], sandbox: Sandbox | None,
                  files: FileStore | None, sandbox_domains: SandboxPolicy | None,
                  browser: BrowserMcp | None = None, web_search: WebSearchPorts | None = None,
-                 local_now: Callable[[uuid.UUID], Awaitable[datetime]] | None = None) -> None:
-        """`web_search`: kurulumun web araması (WA); `local_now`: kurumun saati (sayaç dönemi)."""
+                 local_now: Callable[[uuid.UUID], Awaitable[datetime]] | None = None,
+                 presentation: PresentationPorts | None = None) -> None:
+        """`web_search`: kurulumun web araması (WA); `local_now`: kurumun saati (sayaç dönemi); `presentation`:
+        kurulumun sunum motoru bağı (SM; docgen bağlı değilse None)."""
         self._models, self._limits, self._model_name = models, limits, model_name
         self._mcp_directory, self._mcp_tools, self._mcp_hints = mcp_directory, mcp_tools, mcp_hints
         self._sandbox, self._files, self._sandbox_domains = sandbox, files, sandbox_domains
         self._browser = browser
         self._web_search, self._local_now = web_search, local_now
+        self._presentation = presentation
 
     async def code_tools(self, ctx: RunContext, assistant: AssistantDefinition,
                          attachments: list[Attachment], depth: int = 0) -> CodeTools | None:
@@ -158,6 +163,18 @@ class ToolSetup:
             log.info("agent.web_search_off")
             return None
         return WebSearchTool(self._web_search, self._limits, self._local_now, tenant, assistant.slug, timeout_s)
+
+    def presentation(self, ctx: RunContext, assistant: AssistantDefinition,
+                     result: AgentResult) -> PresentationTool | None:
+        """Sunum (SM, ADR-108): kurulumda docgen bağlı (`PresentationPorts`), tanımda `create_presentation` ve teslim
+        kanalı var (`saver`: portal, önizleme, API, gömme; değerlendirme, görev ve seste yok). Biri yoksa araç modele
+        hiç verilmez. Dosya `result`'a eklenir (alt asistanda biriken sonuç; köke `absorb` taşır)."""
+        if self._presentation is None or CREATE_PRESENTATION not in assistant.tools:
+            return None
+        save = self.saver(ctx, assistant)
+        if save is None:
+            return None
+        return PresentationTool(self._presentation, self._limits, ctx.caller.tenant_id, save, result)
 
     def saver(self, ctx: RunContext, assistant: AssistantDefinition):
         """Çıktı teslimi: sahibi bilinen çağrıya (portal kullanıcısı, API anahtarı, gömme ziyaretçisi / oturumu);

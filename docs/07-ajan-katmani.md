@@ -286,6 +286,7 @@ veritabanından gelir; API ve gömülü pencere OpenAI gibi durumsuz kalır.
 | `extract_fields` | `(document_id, schema)` | hayır — 1.6+ |
 | `calculate` | `(expression)` | hayır |
 | `web_search` | `(query, count?)` — internette arar (WA; aşağıda Web araması) | hayır |
+| `create_presentation` | `(Deck)` — kurum şablonuyla .pptx üretir (SM; aşağıda Sunum aracı) | hayır |
 
 ### calculate neden zorunlu
 
@@ -491,6 +492,30 @@ anahtarlı Brave Search; kurum anahtar girmez, maliyet platformda (§7.6 istisna
 - **Gizlilik:** sorgu, sonuç ve anahtar log, metrik ve sayaçta yok; hata yolunda yalnızca sabit neden kodu
   (`agent.web_search_failed`, `reason`). httpx istisnası (istek adresi sorguyu taşır) zincire girmez. Adımda sorgu
   yalnızca portal kullanıcısına (kendi verisi). Bekleme türü `web`.
+
+## Sunum aracı (SM, ADR-108)
+
+Yerleşik araç `create_presentation` (`domain/presentation.py`, yürütme `services/presentation_tool.py`). Model sunumun
+yapısını (`Deck`, docgen sözleşmesi: katalog yerleşimi + değişkenler ya da 12 sütunlu ızgara) verir; docgen-service
+kurumun varsayılan şablonuyla (yoksa Hisar şablonu) çizer, harness dosyayı mevcut teslim yolundan verir (B1).
+- **Verilme koşulu (hepsi birlikte, `ToolSetup.presentation`):** kurulumda docgen bağlı (`PRESENTATIONS_ENABLED`,
+  `DOCGEN_SERVICE_URL`, sürecin `DOCGEN_SERVICE_TOKEN`'ı ve kasada iş belirteci imzası — agent-service `docgen-agent`,
+  runs-worker `docgen-runs`; biri eksikse `build_presentation` hiçbir şey kurmaz), tanımın `tools` listesinde ve teslim
+  kanalı var (`ToolSetup.saver`: portal, önizleme, API, gömme). Değerlendirme, görev ve seste araç modele hiç verilmez.
+- **Şema ve doğrulama:** parametre şeması ve yapı doğrulayıcı docgen'in taşıma katmanından (`modules/docgen/api/
+  deck_wire.py`: sözleşme tiplerinden `TypeAdapter`, JSON'da katı kip), bağlamada `PresentationPorts` ile verilir; ikinci
+  kopya yok. Geçersiz yapı (yerel doğrulama ya da docgen'in anlam denetimi — sayı, ızgara, formül enjeksiyonu; `DeckError`)
+  modele yol + nedenle araç hatasıdır ("Sunum yapısı geçersiz: `slides[2].vars.title`: … Yalnızca bu alanı düzeltip
+  aracı yeniden çağır."), koşu sürer. Bulunamayan şablon, ulaşılamayan ya da süresi dolan motor da Türkçe araç hatası.
+- **Çağrı:** kurum kimliği sözleşmede (`PresentationRenderer.render(tenant_id, deck)`); servis belirteci ve kiracı imzalı
+  iş belirteci (`aud = docgen-service`) HTTP adaptöründe. Müşteri anahtarı docgen'e gitmez (model çağrısı yok).
+- **Teslim:** dosya `generated_files`'a çağıranın kimliğiyle (`saver`; indirme üreten kullanıcıya ya da
+  `harness.files.view_all` iznine), koşunun dosya listesine eklenir ve cevapta indirme kartı olur. Sınır sandbox çıktısıyla ortak: `sandbox_output_files_max`
+  koşunun bütün dosyalarına (kod çıktısı koşu sonunda kalan yerle teslim edilir), dosya başına `sandbox_output_max_bytes`,
+  saklama `sandbox_output_retention_days`. Alt asistanın ürettiği dosya köke taşınır (`sub_run.absorb`; alt asistanın kod
+  çıktısı da). Alt görevde araç yok: skill `tool-scope`'unda sunum grubu yok (`narrowed`; açık konu, SM kaydı).
+- **Gizlilik:** yapı, metin ve dosya adı log ve metrikte yok; logda `agent.presentation` (sonuç, neden kodu, slayt sayısı,
+  boyut). Adımda argüman gösterilmez (`public_args`).
 
 ## Kanal başına yazma ve çalıştırma API'si (H6, ADR-046)
 
