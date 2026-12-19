@@ -183,10 +183,20 @@ koşullar: araç çağrısını akışta `tool_call_chunks` olarak vermesi (yaln
 | Slug | Nerede | Araç | Arama kipi | Kaynak koruması |
 |---|---|---|---|---|
 | `document-assistant` | koleksiyon sohbeti | arama, liste, oku, hesap | varsayılan (`always`) | açık |
-| `general-assistant` (ADR-037) | Sohbet ekranı | yalnızca `calculate` | — (arama aracı yok) | **kapalı** — doküman iddiası yok; kurum bilgisini bilmediğini söyler |
+| `general-assistant` (ADR-037) | API, görev, arka plan, önizleme, değerlendirme, ses | yalnızca `calculate` | — (arama aracı yok) | **kapalı** — doküman iddiası yok; kurum bilgisini bilmediğini söyler |
+| `general-assistant`, portal genel sohbeti (ADR-037 GY eki) | Sohbet ekranı | `calculate`; kurum anahtarına göre belge araçları (bağlı ∩ görünür koleksiyon varsa), web, kod, kullanıcı belleği | `auto` | **kapalı** — belge iddiası `[n]` ile; bulamazsa "bağlı belgelerde bulamadım" |
 
 Genel asistanı kurum kapatabilir ve talimat ekleyebilir (`tenant_general_assistant`); talimat temel
-talimatın ardına eklenir, güvenlik yönergelerinin yerine geçmez. Gömülü pencerede yok.
+talimatın ardına eklenir, güvenlik yönergelerinin yerine geçmez. Gömülü pencerede ve telefonda yok.
+
+**Portal genel sohbeti (GY).** Karar yalnızca anahtarın amacından: kurum belirteçli etkileşimli portal anahtarı
+(`needs_org_token`) ve portal kanalı (gövdedeki değerlendirme / ses işareti yalnızca daraltır). Tanım
+`portal_general_assistant` bugünkü tanımdan türer (sıcaklık 0,5, plan modu `when_needed`); kurumun anahtarları:
+`documents` (genel sohbete bağlı koleksiyonlar ∩ kullanıcının görebildikleri; kapalıysa bağ ne olursa olsun yok, bağ
+boşsa yok), `web_search` (kurumun web araması izniyle birlikte), `code_exec` (ağsız; tarayıcı yok, sabit),
+`user_memory` (kişi ayrıca açar, aşağıda). Talimatın belge bölümü belge yokken bugünkü metinle aynıdır; öbür bölümler
+yeteneğe göre eklenir. Plan modundaki genel adım kökün belge araçlarını ve koleksiyonlarını, kök açıksa web aracını alır;
+kod ve hesap almaz (`READ_SCOPE`). Dosya ekleme anahtarı conversations'ta uygulanır.
 Asistan tablosu, katalog ve çatallama 1.6.
 
 **Bağlam bütçesi (ADR-032).** KV cache'i dolduran şey saklanan geçmiş değil, o an işlenen isteklerin
@@ -819,6 +829,11 @@ Koşu başında soruyla en ilgili notlar sınırlı olarak "veri, talimat değil
 koşuyu düşürmez. KVKK: üye silinince (`platform.user_removed`) kişisel bellek ve ayar silinir, saklama süresi Store TTL'i ve
 saklama işiyle uygulanır, denetim kaydı içeriksiz, not log'a yazılmaz. Silinen veri dönen yedeklerde yedek süresi dolana
 kadar kalır (hukuki değerlendirme TL).
+
+**Kişinin tercihi** tek kayıtta (`{off, general_chat}`, Belleğim): `off` kullanıcı notlarını her asistanda kapatır.
+Portal genel sohbetinde (tanımda `memory_opt_in`) kullanıcı notu yalnızca kurumun genel sohbet bellek anahtarı açık,
+`general_chat` doğru ve `off` yanlışken açılır; kayıt ya da alan yoksa kapalıdır (GY, ADR-084 eki). Öbür asistanlarda
+davranış aynı. Tercih yazımı yalnızca verilen alanı değiştirir.
 
 **Bilinen sınırlar:** hassas veri yazmama kuralı prompt ile, garanti değildir; kullanıcı Belleğim'den görür ve siler. Önceki turda okunan içerik yalnızca asistanın cevabında kaldıysa sonraki turda koşu temiz sayılır; o not onaysız yazılabilir, etkisi aynı asistanla ve görünür adımla sınırlıdır.
 

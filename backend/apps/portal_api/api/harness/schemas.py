@@ -235,11 +235,16 @@ class MemoryIn(BaseModel):
 
 
 class MemorySettingsIn(BaseModel):
+    """`general_chat` verilmezse kayıttaki değer korunur (GY)."""
     off: bool
+    general_chat: bool | None = None
 
 
 class MemorySettingsOut(OutModel):
+    """Kişinin saklı bellek tercihi: `off` bütün kullanıcı notları kapalı; `general_chat` genel sohbette kullanıcı
+    notu açık (varsayılan kapalı; kurumun genel sohbet bellek anahtarı da açık olmalı, GY)."""
     off: bool
+    general_chat: bool | None = None
 
 
 class TaskMemoryOut(OutModel):

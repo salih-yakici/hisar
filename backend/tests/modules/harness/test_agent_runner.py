@@ -27,7 +27,7 @@ from modules.harness.ports import (
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
 from modules.harness.services.tool_middleware import STEP_RESULT_PREVIEW
-from modules.studio.contract import Definition, RetrievalMode
+from modules.studio.contract import Definition, GeneralAssistantSettings, GeneralAssistantSetup, RetrievalMode
 from tests.contracts.platform.fakes import FakeTenantTimezones
 from tests.contracts.sandbox.fakes import FakeSandboxes
 
@@ -160,9 +160,13 @@ class Library:
 
 
 class Store:
-    def __init__(self, *assistants, general=(True, "")):
+    def __init__(self, *assistants, general=(True, ""), setup=None):
+        """`setup`: genel sohbetin kurum ayarı ve bağlı koleksiyonları (GY); yoksa `general`'dan, anahtarlar
+        varsayılan."""
         self.items = {a.slug: a for a in assistants}
         self.general_setting = general
+        self.setup = setup or GeneralAssistantSetup(GeneralAssistantSettings(enabled=general[0],
+                                                                             instructions=general[1]))
 
     async def get(self, tenant_id, slug, version=None):
         self.asked = getattr(self, "asked", []) + [(slug, version)]
@@ -170,6 +174,9 @@ class Store:
 
     async def general(self, tenant_id):
         return self.general_setting
+
+    async def general_settings(self, tenant_id):
+        return self.setup
 
     async def tenant_instructions(self, tenant_id):
         return getattr(self, "instructions", "")

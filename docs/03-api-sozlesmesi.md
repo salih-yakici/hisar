@@ -2948,7 +2948,7 @@ yargıçlı ölçümler) Q4 öncesi koşularla bire bir karşılaştırılamaz. 
 | `GET /memory` | oturum | Kendi notların, bütün asistanlardan (`key`, `note`, `updated_at`, `assistant`); `key` opak |
 | `PUT /memory/{key}` | oturum | Notu düzelt; sonraki koşuda yeniden dizine girer |
 | `DELETE /memory/{key}`, `DELETE /memory` | oturum | Bir notu ya da hepsini sil |
-| `GET`, `PUT /memory/settings` | oturum | `{off}`: kapalıyken not yazılmaz, var olan kullanılmaz |
+| `GET`, `PUT /memory/settings` | oturum | `{off, general_chat}`: `off` açıkken not yazılmaz, var olan kullanılmaz; `general_chat` genel sohbette kullanıcı notunu açar (varsayılan kapalı, kurumun genel sohbet bellek anahtarı da açık olmalı; GY). PUT'ta `general_chat` verilmezse saklı değer korunur; yanıt saklı durumdur |
 | `GET /assistants/{id}/memory` | owner, admin (üyeye 404) | Asistan belleği |
 | `PUT`, `DELETE /assistants/{id}/memory/{key}` | owner, admin | Düzelt, sil |
 

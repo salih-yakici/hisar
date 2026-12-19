@@ -109,6 +109,7 @@ async def test_portal_memory_lists_edits_forgets_and_keeps_people_apart(pools, t
 
     from hisar_core.db import tenant_session
     from modules.harness.adapters.pg_memory import PgMemoryRepository
+    from modules.harness.ports import MemoryPreferences
     from modules.harness.services.long_memory import (
         LongMemory,
         memory_index,
@@ -140,10 +141,13 @@ async def test_portal_memory_lists_edits_forgets_and_keeps_people_apart(pools, t
     async with tenant_session(sessions, acme) as s:
         repo = PgMemoryRepository(s, acme)
         settings = ".".join(settings_namespace(acme, ayse))
-        await repo.set_off(settings, "settings", off=True)
-        assert await repo.is_off(settings, "settings")
-        await repo.set_off(settings, "settings", off=False)
-        assert not await repo.is_off(settings, "settings")
+        assert await repo.preferences(settings, "settings") == MemoryPreferences()        # kayıt yok: kapalı
+        await repo.save_preferences(settings, "settings", {"off": True})
+        assert await repo.preferences(settings, "settings") == MemoryPreferences(off=True)
+        await repo.save_preferences(settings, "settings", {"general_chat": True})          # öbür alan korunur (GY)
+        assert await repo.preferences(settings, "settings") == MemoryPreferences(off=True, general_chat=True)
+        await repo.save_preferences(settings, "settings", {"off": False})
+        assert await repo.preferences(settings, "settings") == MemoryPreferences(general_chat=True)
         assert await repo.forget(mine, key) == 1
     await engine.dispose()
 

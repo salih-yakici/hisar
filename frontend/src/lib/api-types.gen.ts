@@ -8307,13 +8307,24 @@ export interface components {
              */
             updated_at: string;
         };
-        /** MemorySettingsIn */
+        /**
+         * MemorySettingsIn
+         * @description `general_chat` verilmezse kayıttaki değer korunur (GY).
+         */
         MemorySettingsIn: {
+            /** General Chat */
+            general_chat?: boolean | null;
             /** Off */
             off: boolean;
         };
-        /** MemorySettingsOut */
+        /**
+         * MemorySettingsOut
+         * @description Kişinin saklı bellek tercihi: `off` bütün kullanıcı notları kapalı; `general_chat` genel sohbette kullanıcı
+         *     notu açık (varsayılan kapalı; kurumun genel sohbet bellek anahtarı da açık olmalı, GY).
+         */
         MemorySettingsOut: {
+            /** General Chat */
+            general_chat?: boolean | null;
             /** Off */
             off: boolean;
         };

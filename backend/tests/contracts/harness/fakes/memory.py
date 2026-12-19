@@ -5,6 +5,8 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from modules.harness.ports import MemoryPreferences
+
 if TYPE_CHECKING:
     from tests.contracts.world import FakeWorld
 
@@ -45,8 +47,8 @@ class FakeMemory:
             return count
         return 1 if notes.pop(key, None) is not None else 0
 
-    async def is_off(self, prefix, key):
-        return self._off.get(prefix, False)
+    async def preferences(self, prefix, key):
+        return MemoryPreferences(**self._off.get(prefix, {}))
 
-    async def set_off(self, prefix, key, off):
-        self._off[prefix] = off
+    async def save_preferences(self, prefix, key, changes):
+        self._off[prefix] = {**self._off.get(prefix, {}), **changes}

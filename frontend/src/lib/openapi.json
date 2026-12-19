@@ -9769,7 +9769,19 @@
         "type": "object"
       },
       "MemorySettingsIn": {
+        "description": "`general_chat` verilmezse kayıttaki değer korunur (GY).",
         "properties": {
+          "general_chat": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "General Chat"
+          },
           "off": {
             "title": "Off",
             "type": "boolean"
@@ -9782,7 +9794,19 @@
         "type": "object"
       },
       "MemorySettingsOut": {
+        "description": "Kişinin saklı bellek tercihi: `off` bütün kullanıcı notları kapalı; `general_chat` genel sohbette kullanıcı\nnotu açık (varsayılan kapalı; kurumun genel sohbet bellek anahtarı da açık olmalı, GY).",
         "properties": {
+          "general_chat": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "General Chat"
+          },
           "off": {
             "title": "Off",
             "type": "boolean"

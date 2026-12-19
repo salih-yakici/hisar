@@ -18,6 +18,7 @@ from modules.harness.domain.assistant import (
     GENERAL_ASSISTANT,
     AssistantDefinition,
     general_assistant,
+    portal_general_assistant,
 )
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.policy import Decision, write_mode
@@ -39,7 +40,8 @@ class AssistantResolver:
                       *, delegate: bool = False, environment: Environment = Environment.PRODUCTION
                       ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         """Asistan + çağıranın bu çalıştırmadaki erişimi (docs/03 › Asistan isteği):
-        - genel asistan: koleksiyon yok; kurum kapattıysa 403 (ADR-037)
+        - genel asistan: kurum kapattıysa 403 (ADR-037); portal genel sohbetinde kurumun anahtarları ve genel sohbete
+          bağlı koleksiyonlar (GY), öbür kanallarda koleksiyon yok
         - yerleşik doküman asistanı: çağıranın grupları, istekteki koleksiyonlar
         - taslak: yalnızca portal sohbet anahtarı; portal kullanıcısının gruplarıyla
         - kiracının asistanı: bağlı koleksiyonlar. Portal sohbetinde kullanıcının gruplarıyla kesişir;
@@ -48,7 +50,7 @@ class AssistantResolver:
         if delegate and (slug in BUILTIN_ASSISTANTS or slug in (GENERAL_ASSISTANT.slug, DRAFT_SLUG) or "@" in slug):
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         if slug == GENERAL_ASSISTANT.slug:
-            return await self._general(caller)
+            return await self._general(caller, channel)
         builtin = BUILTIN_ASSISTANTS.get(slug)
         if builtin is not None:
             return builtin, caller, await self._library.visible_collections(tenant, caller.user_groups, requested)
@@ -79,15 +81,26 @@ class AssistantResolver:
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
 
-    async def _general(self, caller: CallerKey) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
-        """Genel asistan (ADR-037): dokümansız, koleksiyon yok. Gömülü pencere ve telefon asistana bağlıdır, burada
-        yok."""
+    async def _general(self, caller: CallerKey, channel: str
+                       ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
+        """Genel asistan (ADR-037; GY eki). Gömülü pencere ve telefon asistana bağlıdır, burada yok. Portal genel
+        sohbeti (kurum belirteçli etkileşimli portal anahtarı ve portal kanalı; gövdedeki işaret yalnızca daraltır)
+        kurumun yetenek anahtarlarıyla; API, görev, arka plan, önizleme, değerlendirme ve ses bugünkü tanımla
+        (yalnızca hesap, koleksiyon yok). Belge araması: genel sohbete bağlı ∩ çağıranın görebildiği koleksiyonlar;
+        anahtar kapalıysa bağ ne olursa olsun yok."""
         if caller.is_embed or caller.is_phone:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-        enabled, instructions = await self._store.general(caller.tenant_id)
-        if not enabled:
+        setup = await self._store.general_settings(caller.tenant_id)
+        settings = setup.settings
+        if not settings.enabled:
             raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
-        return general_assistant(instructions), caller, ()
+        if not (caller.needs_org_token and channel == Channel.PORTAL):
+            return general_assistant(settings.instructions), caller, ()
+        collections = await self._library.visible_collections(caller.tenant_id, caller.user_groups,
+                                                              setup.collection_ids) if settings.documents else ()
+        # Web: genel sohbet anahtarı ve kurumun web araması izni birlikte (araç kurulumu ikisini yine denetler)
+        web = settings.web_search and bool(await self._limits.get(caller.tenant_id, Limit.WEB_SEARCH_ALLOWED))
+        return portal_general_assistant(replace(settings, web_search=web), collections), caller, collections
 
     async def _draft(self, caller: CallerKey, body: dict[str, Any]
                      ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
