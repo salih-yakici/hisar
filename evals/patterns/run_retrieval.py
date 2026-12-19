@@ -49,7 +49,7 @@ import yaml
 # Paket adlarıyla: `run_eval` hem evals/patterns'te hem evals/assistants'ta var; çıplak ad sys.modules'ü kirletir
 from patterns import run_eval as patterns_eval
 from patterns import run_fabrication
-from retrieval_general import PROFILE_KEYS
+from retrieval_general import PROFILE_KEYS, profile_problems, skill_lines
 from retrieval_report import report
 from retrieval_scoring import (
     GUARD_EVENT,
@@ -272,56 +272,6 @@ async def _dry_run(spec: dict, items: list[dict], repeats: int) -> int:
     for p in problems:
         print(f"HATA: {p}", file=sys.stderr)
     return 1 if problems else 0
-
-
-def skill_lines(name: str, d: dict) -> list[str]:
-    """Genel profilin skill'leri (GY kayıt §26 TN26): talimata giren biçim skill'leri, görev skill'leri, `read_skill`
-    modele gidiyor mu; `create_presentation` tanımda ama modele gitmiyorsa bilgi satırı (koşucuda docgen yok)."""
-    lines = [f"  Skill {name}: biçim {', '.join(d['format_skills']) or 'yok'}; görev "
-             f"{', '.join(d['task_skills']) or 'yok'}; read_skill modele "
-             f"{'gidiyor' if 'read_skill' in d['model_tools'] else 'gitmiyor'}."]
-    if "create_presentation" in d["tools"] and "create_presentation" not in d["model_tools"]:
-        lines.append(f"  Bilgi {name}: create_presentation tanımda, modele gitmiyor; ölçülmez (koşucuda docgen yok).")
-    return lines
-
-
-def profile_problems(spec: dict, resolved: dict[str, dict]) -> list[str]:
-    """Genel sohbet profilinin çözülen tanımı (kayıt §10 koşul 1, 2): portal profilinde `auto` ve girdinin kipi,
-    kaynak koruması kapalı, sıcaklık 0,5, gövdede `hisar_channel` yok; belge anahtarı açıksa belge araçları, web
-    anahtarı açıksa web aracı, bellek açıksa bellek aracı modele gider; taban ile aynı plan modu ve sıcaklık.
-    Skill (GY TN26): görev skill'i varsa `read_skill` modele gider; tabanda (bugünkü genel asistan) skill yok."""
-    acc, out = spec["accept"].get("general") or {}, []
-    base = resolved.get(acc.get("base", ""))
-    for name, d in resolved.items():
-        ins = spec["instructions"][name]
-        if "general" not in ins:
-            continue
-        switches = ins["general"].get("switches") or {}
-        if ins["general"]["portal"]:
-            out += [f"{name}: {why}" for why, bad in (
-                ("kip girdinin kipi değil", [d["retrieval_mode"]] != list(ins["modes"])),
-                ("kaynak koruması açık", d["require_sources"]),
-                ("gövdede hisar_channel var (değerlendirme kanalı eski tanımı döndürür)", d["hisar_channel"]),
-                ("belge aracı yok", switches.get("documents") and "search_documents" not in d["model_tools"]),
-                ("belge kapalıyken belge aracı var", not switches.get("documents")
-                 and "search_documents" in d["model_tools"]),
-                ("web aracı yok", switches.get("web_search") and "web_search" not in d["model_tools"]),
-                ("bellek aracı yok", switches.get("user_memory") and "remember_user" not in d["model_tools"]),
-                ("görev skill'i var, read_skill modele gitmiyor", d["task_skills"]
-                 and "read_skill" not in d["model_tools"]),
-            ) if bad]
-        elif d["tools"] != ["calculate"] or d["require_sources"]:
-            out.append(f"{name}: taban bugünkü genel asistan değil (yalnızca calculate, kaynak koruması kapalı)")
-        if not ins["general"]["portal"] and (d["format_skills"] or d["task_skills"]):
-            out.append(f"{name}: tabanda skill var (bugünkü genel asistan skill almaz)")
-        if d["temperature"] != GENERAL_TEMPERATURE:
-            out.append(f"{name}: sıcaklık {d['temperature']} (genel asistanın {GENERAL_TEMPERATURE}'i değil)")
-        if base is not None and (d["plan_mode"], d["temperature"]) != (base["plan_mode"], base["temperature"]):
-            out.append(f"{name}: plan modu / sıcaklık tabanla aynı değil")
-    return out
-
-
-GENERAL_TEMPERATURE = 0.5          # genel asistanın sıcaklığı (ADR-037; GY kayıt §5 talimat 6: 0,2 ile ölçülmez)
 
 
 def row(res: experiments.Result, rep: int) -> dict:

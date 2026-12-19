@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import hashlib
 import json
 import sys
 import time
@@ -41,7 +40,7 @@ import httpx
 import planning_scoring as ps
 import regression
 import yaml
-from agreement import RULES, SAMPLE_RULE
+from agreement import RULES, SAMPLE_RULE, answer_id, calibration_files
 from eval_common import Gate, status
 from patterns import run_eval as patterns_eval  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
 from patterns import run_retrieval
@@ -166,20 +165,6 @@ def content(entry: dict) -> str:
 
 def instructions(spec: dict, entry: dict) -> str:
     return spec["assistant"] + (f"\n\n{entry['instructions'].strip()}" if entry.get("instructions") else "")
-
-
-def answer_id(run: str, item_id: str, rep: int) -> str:
-    """Kalibrasyon cevap kimliği: mod taşımaz (puanlayan ve yargıç modu bilmez)."""
-    return hashlib.sha256(f"{run}/{item_id}/{rep}".encode()).hexdigest()[:10]
-
-
-def calibration_files(rows: list[dict]) -> tuple[dict[str, dict], dict[str, list[bool] | None]]:
-    """Kalibrasyon için iki dosyanın içeriği, cevap kimliğine göre sıralı (satır sırası modu açık etmez):
-    puanlayana giden cevaplar yalnızca görev ve cevap; yargıç kararları ayrı (puanlayan görmez)."""
-    ordered = sorted(rows, key=lambda r: r["answer_id"])
-    answers = {r["answer_id"]: {"task": r["id"], "answer": r["full_answer"]} for r in ordered}
-    verdicts = {r["answer_id"]: r.get("goals") for r in ordered}
-    return answers, verdicts
 
 
 # --- koşu ---
