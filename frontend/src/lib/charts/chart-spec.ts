@@ -21,13 +21,21 @@ export type ChartNumberFormat = (typeof CHART_NUMBER_FORMATS)[number]
 const CATEGORY_TYPES = ["column", "bar", "stacked_column", "line", "area", "pie", "doughnut"] as const
 const PIE_TYPES: ReadonlySet<string> = new Set(["pie", "doughnut"])
 
-/** Hesap tablosunda formül sayılan baş karakterler (`domain/text.py` FORMULA_LEADS): iki taraf aynı metni reddeder. */
-const FORMULA_LEADS = ["=", "+", "-", "@", "\t", "\r", "\n"]
+/**
+ * Hesap tablosunda formül ya da dış bağlantı sayılan başlangıçlar (`domain/text.py` `FORMULA_LEADS`, `LINK_LEADS`;
+ * XlsxWriter `strings_to_formulas` / `strings_to_urls`): iki taraf aynı metni reddeder. Bağlantı başlangıcı büyük /
+ * küçük harf duyarsız (Python `str.lower` ile aynı).
+ */
+const FORMULA_LEADS = ["=", "+", "-", "@", "\t", "\r", "\n", "{="]
+const LINK_LEADS = ["http://", "https://", "ftp://", "ftps://", "mailto:", "internal:", "external:", "file://"]
+const startsAsSheetToken = (s: string) => {
+  const lower = s.toLowerCase()
+  return FORMULA_LEADS.some((lead) => s.startsWith(lead)) || LINK_LEADS.some((lead) => lower.startsWith(lead))
+}
 
 /** Uzunluk kod noktasıyla (Python `len` ile aynı sayım). */
 const length = (s: string) => [...s].length
-const cell = (max: number) =>
-  z.string().refine((s) => s.trim() !== "" && length(s) <= max && !FORMULA_LEADS.some((lead) => s.startsWith(lead)))
+const cell = (max: number) => z.string().refine((s) => s.trim() !== "" && length(s) <= max && !startsAsSheetToken(s))
 const optionalCell = (max: number) => cell(max).nullish()
 
 const common = {

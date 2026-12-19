@@ -93,6 +93,53 @@ describe("hisar-chart şeması: tavanlar sözleşmeyle aynı", () => {
   })
 })
 
+/** Hücre başlangıç kümeleri `domain/text.py`'den okunur (`FORMULA_LEADS`, `LINK_LEADS`): ön yüz her birini reddeder. */
+const TEXT_RULES = readFileSync(join(DOCGEN, "modules/docgen/domain/text.py"), "utf8")
+const leads = (name: string): string[] => {
+  const m = new RegExp(`^${name} = \\((.*)\\)$`, "m").exec(TEXT_RULES)
+  if (!m) throw new Error(`text.py'de ${name} yok`)
+  return (m[1].match(/"(?:[^"\\]|\\.)*"/g) ?? []).map((q): string => JSON.parse(q))
+}
+
+describe("hisar-chart şeması: hesap tablosu başlangıçları docgen ile aynı (security YÜKSEK 2 / ORTA 3)", () => {
+  const placements = (text: string) => [
+    column(["Ç1", text], [{ name: "X", values: [1, 2] }]),
+    column(["Ç1"], [{ name: text, values: [1] }]),
+    column(["Ç1"], [{ name: "X", values: [1] }], { title: text }),
+    column(["Ç1"], [{ name: "X", values: [1] }], { unit: text }),
+  ]
+
+  it.each([...leads("FORMULA_LEADS"), ...leads("LINK_LEADS")].map((l) => [JSON.stringify(l), l]))(
+    "docgen kümesi reddedilir: %s",
+    (_, lead) => {
+      for (const spec of placements(`${lead}kotu`)) expect(parse(spec)).toBeNull()
+    }
+  )
+
+  it.each([
+    "{=1+1}",
+    "{=SUM(A1:A2)}",
+    "http://kotu.test/x",
+    "https://kotu.test/x",
+    "ftp://kotu.test/x",
+    "ftps://kotu.test/x",
+    "mailto:a@kotu.test",
+    "internal:Sheet1!A1",
+    "external:c:\\x.xlsx",
+    "file://kotu.test/pay/a",
+    "HTTP://kotu.test/x",
+    "File://kotu.test/a",
+  ])("dizi formülü ve bağlantı başlangıcı reddedilir: %s", (text) => {
+    for (const spec of placements(text)) expect(parse(spec)).toBeNull()
+  })
+
+  it("metnin içindeki bağlantı ve süslü ayraç geçer", () => {
+    expect(
+      parse(column(["Bkz. http://ornek.test", "Ç2"], [{ name: "X", values: [1, 2] }], { title: "Gelir {=}" }))
+    ).not.toBeNull()
+  })
+})
+
 describe("grafik sayı biçimi", () => {
   it("değer kümesi sabit tablodan Intl'e eşlenir", () => {
     setLanguage("tr")
