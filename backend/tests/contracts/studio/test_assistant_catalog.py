@@ -5,7 +5,7 @@ Kullanıcı tarafı — harness şuna dayanır:
   koleksiyon bağlarını verir; yayın yoksa ya da ad bilinmiyorsa None;
 - sürüm, yayın anındaki koleksiyonları ve skill anlık görüntüsünü taşır;
 - genel asistan ayarı ve kurum talimatı ayarlanmamışsa (açık, "") ve ""; `general_settings` anahtarları ve genel
-  sohbete bağlı koleksiyonları da verir, başka kurumda varsayılan ve bağsız;
+  sohbete bağlı koleksiyonları da verir, başka kurumda varsayılan ve bu kurumun bağı görünmez;
 - kurum skill'lerinden yalnızca istenen ve yayımlanmış olanlar döner;
 - başka kiracının asistanı görünmez;
 - asistan listesinde (Agent Protocol) yalnızca yayımlılar, ad süzgeci büyük-küçük harf duyarsız, sıralama kararlı.
@@ -108,9 +108,9 @@ async def test_tenant_settings_and_published_skills(seeded):
     assert setup.settings.switches() == {GeneralSwitch.CODE_EXEC: False, GeneralSwitch.FILE_UPLOAD: True,
                                          GeneralSwitch.DOCUMENTS: True, GeneralSwitch.USER_MEMORY: True,
                                          GeneralSwitch.WEB_SEARCH: True}
-    other_setup = await catalog.general_settings(other)                  # başka kurum: varsayılan, bağ yok
+    other_setup = await catalog.general_settings(other)                  # başka kurum: varsayılan, bu kurumun bağı yok
     assert other_setup.settings.switches() == GeneralAssistantSettings().switches()
-    assert other_setup.collection_ids == ()
+    assert col not in other_setup.collection_ids                         # (Postgres tohumunda kendi bağı var, adım 2)
     assert await catalog.tenant_instructions(t) == "Kurum talimatı"
     got = await catalog.tenant_skills(t, (skill, "olmayan-skill"))
     assert set(got) == {skill} and (got[skill].instruction, got[skill].version) == ("Başlık + üç madde", 1)
