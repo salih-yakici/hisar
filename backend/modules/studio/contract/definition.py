@@ -17,8 +17,17 @@ from hisar_core.limits.catalog import BOUNDS
 from hisar_core.text import clean_text
 from modules.inference.contract import SAMPLING_BOUNDS, SamplingParam, clean_sampling
 from modules.studio.contract.outcome import OutcomeSchema
+from modules.studio.contract.plan_mode import (
+    DEFAULT_PLAN_MODE,
+    WORKFLOW_MAX,
+    PlanMode,
+    WorkflowStep,
+    clean_plan,
+    stored_plan_mode,
+    stored_workflow,
+)
 from modules.studio.contract.skills import Skill, select
-from modules.voice.contract import DEFAULT_VOICE
+from modules.studio.contract.voice_channel import VoiceChannel
 
 # --- Asistan tanımı (docs/03 › Asistan tanımı şeması, docs/07) ------------------------------------------------
 BUILTIN_TOOLS = ("search_documents", "list_documents", "get_document", "calculate", "web_search", "create_presentation")
@@ -29,8 +38,6 @@ SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$")
 PROMPT_MAX = 20000
 NAME_MAX = 80
 DESCRIPTION_MAX = 500
-VOICE_ID_MAX, VOICE_LINE_MAX = 40, 300                        # ses kanalı: ses kimliği, açılış / devir cümlesi
-SILENCE_MIN_S, SILENCE_MAX_S, CALL_MAX_MINUTES = 5, 120, 30
 MAX_TOOL_CALLS = 64                # tavan; koşuda kurumun agent_max_turns kısıtı da ayrıca keser (TB1.3)
 DEFAULT_TOOL_CALLS = 8             # kayıtlı tanımların varsayılanı (parmak izi değişmesin)
 MAX_SKILLS = 100                   # tavan (şablon, paket, koşu); kurumun sınırı `skills_per_assistant` (KA)
@@ -88,73 +95,6 @@ class Delegate:
     when: str                 # ne zaman çağrılacağı (modele araç açıklaması olarak gider)
 
 
-CHECKLIST_MAX, CHECKLIST_ITEM_MAX = 10, 200
-FILLER_AFTER_S, FILLER_AFTER_MAX = 2.0, 10.0      # ses kanalı: ara cümle gecikmesi (asistan ayarı)
-
-
-@dataclass(frozen=True)
-class VoiceChannel:
-    """Ses kanalı (SES S6, ADR-089): asistanla sesli görüşme. `voice`: ses kimliği (hazır ses ya da kurum sesinin
-    UUID'si); `interruptions`: kullanıcı söze girince asistan susar; `silence_s`: sessizlikte görüşme kapanır;
-    `max_minutes`: en uzun görüşme; `handoff`: insana aktarma istenince söylenecek cümle (aktarma S7'de santralle);
-    `checklist`: kalite kontrol listesi (S6b; görüşme analizinde madde madde değerlendirilir)."""
-    voice: str = DEFAULT_VOICE
-    greeting: str = ""
-    interruptions: bool = True
-    silence_s: int = 20
-    max_minutes: int = 10
-    handoff: str = ""
-    checklist: tuple[str, ...] = ()
-    filler: bool = True                     # araç başlarken / cevap gecikince ara cümle (bekleme ifadeleri, göç 0096)
-    silence_check: bool = True              # sessizlikte önce sor, sürerse vedalaşıp kapat (kapalıysa doğrudan kapanır)
-    filler_after_s: float = FILLER_AFTER_S  # araç başlayınca ara cümle bu süre içinde cevap gelmezse söylenir
-
-    def to_dict(self) -> dict[str, Any]:
-        d = asdict(self)
-        if not self.checklist:              # boşken sözlüğe girmez: eski tanımların parmak izi değişmez
-            d.pop("checklist")
-        else:
-            d["checklist"] = list(self.checklist)
-        for flag in ("filler", "silence_check"):    # açıkken (varsayılan) sözlüğe girmez: parmak izi değişmez
-            if d[flag]:
-                d.pop(flag)
-        if self.filler_after_s == FILLER_AFTER_S:   # varsayılanken sözlüğe girmez: parmak izi değişmez
-            d.pop("filler_after_s")
-        return d
-
-    def validated(self) -> VoiceChannel:
-        """Sınırlar (portal şemasıyla aynı): ses kimliği 1–40, cümleler ≤ 300 (boşluk düzeltilir), sessizlik 5–120 sn,
-        süre 1–30 dk, kontrol listesi en çok 10 madde, madde ≤ 200 (boş madde atlanır, tekrar birleşir), ara cümle
-        gecikmesi 0–10 sn (0,5'lik adım)."""
-        voice = self.voice.strip()
-        greeting, handoff = (" ".join(unicodedata.normalize("NFC", x).split()) for x in (self.greeting, self.handoff))
-        if not 1 <= len(voice) <= VOICE_ID_MAX or len(greeting) > VOICE_LINE_MAX or len(handoff) > VOICE_LINE_MAX:
-            raise AppError("validation_error", 422,
-                           f"Ses kanalı: ses 1–{VOICE_ID_MAX}, cümleler en çok {VOICE_LINE_MAX} karakter")
-        if not SILENCE_MIN_S <= self.silence_s <= SILENCE_MAX_S or not 1 <= self.max_minutes <= CALL_MAX_MINUTES:
-            raise AppError("validation_error", 422, f"Ses kanalı: sessizlik {SILENCE_MIN_S}–{SILENCE_MAX_S} sn, "
-                                                    f"süre 1–{CALL_MAX_MINUTES} dk")
-        if not 0 <= self.filler_after_s <= FILLER_AFTER_MAX or (self.filler_after_s * 2) % 1:
-            raise AppError("validation_error", 422, "Ses kanalı: ara cümle gecikmesi 0–10 sn, 0,5 sn adımla")
-        items = tuple(dict.fromkeys(x for x in (" ".join(unicodedata.normalize("NFC", c).split())
-                                                for c in self.checklist) if x))
-        if len(items) > CHECKLIST_MAX or any(len(x) > CHECKLIST_ITEM_MAX for x in items):
-            raise AppError("validation_error", 422,
-                           f"Kalite kontrol listesi: en çok {CHECKLIST_MAX} madde, madde en çok {CHECKLIST_ITEM_MAX} "
-                           "karakter")
-        return VoiceChannel(voice, greeting, bool(self.interruptions), self.silence_s, self.max_minutes, handoff,
-                            items, bool(self.filler), bool(self.silence_check), float(self.filler_after_s))
-
-    @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> VoiceChannel:
-        return cls(voice=str(d.get("voice") or DEFAULT_VOICE), greeting=str(d.get("greeting") or ""),
-                   interruptions=bool(d.get("interruptions", True)), silence_s=int(d.get("silence_s", 20)),
-                   max_minutes=int(d.get("max_minutes", 10)), handoff=str(d.get("handoff") or ""),
-                   checklist=tuple(str(x) for x in d.get("checklist") or () if isinstance(x, str)),
-                   filler=bool(d.get("filler", True)), silence_check=bool(d.get("silence_check", True)),
-                   filler_after_s=float(d.get("filler_after_s", FILLER_AFTER_S)))
-
-
 @dataclass(frozen=True)
 class Definition:
     model: str
@@ -176,9 +116,7 @@ class Definition:
     delegates: tuple[Delegate, ...] = ()  # alt asistanlar (ADR-047): derinlik 1, yazma yok
     # Sandbox ağ çıkışı (ADR-053); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
     code_network: bool = False
-    # Otonom görev (OT O4, kademe 3–4 görevlerinde): uzun işte plan (LangChain TodoListMiddleware) ve görev belleği
-    # (LangGraph store); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
-    planning: bool = False
+    # Görev belleği (OT O4, LangGraph store); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
     task_memory: bool = False
     # Web tarayıcısı (TA, ADR-078): kurumun izin listesindeki sitelerde gezinme, okuma, onaylı form doldurma;
     # kapalıyken sözlükte yok
@@ -191,6 +129,10 @@ class Definition:
     # Bellek (AM5, ADR-084): kullanıcının tercihleri, asistana özgü bilgi; kapalıyken sözlükte yok
     user_memory: bool = False
     assistant_memory: bool = False
+    # Plan modu ve iş akışı (PY): kapalı / boşken sözlükte yok (parmak izi); saklı eski `planning: true` → `when_needed`
+    # (`from_dict` › `stored_plan_mode`, K3)
+    plan_mode: PlanMode = DEFAULT_PLAN_MODE
+    workflow: tuple[WorkflowStep, ...] = ()
     # Ses kanalı (SES S6, ADR-089): None → kapalı, sözlükte yok (eski tanımların parmak izi değişmesin)
     voice: VoiceChannel | None = None
     # Doküman araması kipi (RM): varsayılanken sözlükte yok; yalnızca `search_documents` araçlı tanımda anlamlı
@@ -210,7 +152,8 @@ class Definition:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
              "api_auto_tools": list(self.api_auto_tools),
              "delegates": [{"assistant": d.assistant, "when": d.when} for d in self.delegates]}
-        for flag in ("code_network", "planning", "task_memory", "browser", "browser_read_only", "subtasks",
+        _put_plan(d, self.plan_mode, self.workflow)
+        for flag in ("code_network", "task_memory", "browser", "browser_read_only", "subtasks",
                      "plan_approval", "user_memory", "assistant_memory"):
             if not getattr(self, flag):
                 d.pop(flag)
@@ -249,7 +192,8 @@ class Definition:
                    api_auto_tools=tuple(d.get("api_auto_tools") or ()),
                    delegates=tuple(Delegate(str(x.get("assistant", "")), str(x.get("when", "")))
                                    for x in d.get("delegates") or () if is_object(x)),
-                   code_network=bool(d.get("code_network", False)), planning=bool(d.get("planning", False)),
+                   code_network=bool(d.get("code_network", False)), plan_mode=stored_plan_mode(d),
+                   workflow=stored_workflow(d.get("workflow")),
                    task_memory=bool(d.get("task_memory", False)), browser=bool(d.get("browser", False)),
                    browser_read_only=bool(d.get("browser_read_only", False)),
                    subtasks=bool(d.get("subtasks", False)), plan_approval=bool(d.get("plan_approval", False)),
@@ -267,20 +211,24 @@ class Definition:
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
                   models: frozenset[str] | None = None, max_prompt: int = PROMPT_MAX,
                   max_skills: int = MAX_SKILLS,
-                  sampling_params: Mapping[str, Sequence[SamplingParam]] | None = None) -> Definition:
+                  sampling_params: Mapping[str, Sequence[SamplingParam]] | None = None,
+                  max_workflow: int = WORKFLOW_MAX) -> Definition:
         """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached).
         `models`: kurumun seçebileceği roller (inference kataloğu, H18); verilmezse yerleşik roller.
-        `sampling_params`: rol → modelin örnekleme şeması (MAY); verilmezse yalnızca ad ve geçerli sınır."""
+        `sampling_params`: rol → modelin örnekleme şeması (MAY); verilmezse yalnızca ad ve geçerli sınır.
+        `max_workflow`: iş akışı satır sınırı (kurumun `plan_steps_per_run` kısıtı; PY)."""
         prompt, tools = self._basics(max_tools, models, max_prompt)
         skills, mcp, auto = self._links(known_skills, known_mcp, max_mcp, max_skills)
         delegates = self._delegates()
+        plan_mode, workflow = clean_plan(self.plan_mode, self.workflow, plan_approval=bool(self.plan_approval),
+                                         max_rows=min(max_workflow, WORKFLOW_MAX))
         write = bool(self.mcp_write) and bool(mcp)
         api_write = self.api_write if write else "off"          # onaylı yazma kapalıysa API'de de yok
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
                           self.max_tool_calls, skills, mcp, bool(self.stream), write, bool(self.code_exec),
                           api_write, auto if api_write == "auto" else (), tuple(delegates.values()),
                           code_network=bool(self.code_network) and bool(self.code_exec),
-                          planning=bool(self.planning), task_memory=bool(self.task_memory),
+                          plan_mode=plan_mode, workflow=workflow, task_memory=bool(self.task_memory),
                           browser=bool(self.browser), browser_read_only=bool(self.browser_read_only),
                           subtasks=bool(self.subtasks), assistant_memory=bool(self.assistant_memory),
                           plan_approval=bool(self.plan_approval), user_memory=bool(self.user_memory),
@@ -378,6 +326,15 @@ class Definition:
         if len(delegates) > MAX_DELEGATES:
             raise AppError("validation_error", 422, f"En fazla {MAX_DELEGATES} alt asistan")
         return delegates
+
+
+def _put_plan(d: dict[str, Any], mode: PlanMode, workflow: tuple[WorkflowStep, ...]) -> None:
+    """Plan alanları sözlükte: kapalı mod ve boş iş akışı yazılmaz (parmak izi)."""
+    del d["plan_mode"], d["workflow"]
+    if mode != DEFAULT_PLAN_MODE:
+        d["plan_mode"] = str(mode)
+    if workflow:
+        d["workflow"] = [w.to_dict() for w in workflow]
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:

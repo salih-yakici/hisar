@@ -1,0 +1,453 @@
+# Çok adımlı iş seti (OS adım 1, A0.1 kapısı). Sentetik ve Türkçe; kurum verisi yok, dışarı istek yok.
+#
+# Alanlar (patterns şeması, `evals/patterns/scenarios.yaml`) ve yeniler:
+#   family       belge + hesap (document_calc) · ek veri + hesap + karşılaştırma (data_compare) · iki belge
+#                karşılaştırma + öneri (two_documents) · hesap + dosya çıktısı (calc_file) · talimatta iş akışı ve
+#                zorunlu adım (workflow) · yazma aracıyla biten iş (write_end, onaya düşer)
+#   q            kullanıcının isteği; `attachment` {name, text} varsa sorudan önce (ürünün ek biçimi)
+#   tools        modele verilen araçlar (`patterns/run_eval.py` TOOLS)
+#   passages     `search_documents` yanıtı: derlem bölümleri (`dosya.md#başlık öneki`; `evals/search/corpus` ve
+#                `planning/corpus`); `calculate` deterministik hesaplanır; diğer araçlar `responses` (kayıtlı yanıt)
+#   instructions asistan talimatına eklenen metin (iş akışı burada yazılır)
+#   workflow     steps: talimattaki adım listesi · required: zorunlu adımlar (sırayla çağrılmalı)
+#   goals        isteğin numaralı alt hedefleri (yargıcın girdisi: yalnızca istek, son cevap ve bunlar)
+#   check        kurallı puan: required · forbidden · before · args · facts · facts_in_args
+#
+# Başarı: kurallı puan geçer (zorunlu adımlar dahil) ve yargıç (kalibre ise) her alt hedefi "karşılandı" sayar.
+assistant: >-
+  Sen kurumun operasyon asistanısın. Kurum belgelerini search_documents ile ararsın; aritmetik için calculate, tablo
+  ya da dosya için run_code kullanırsın (dosyaları output/ altına yaz); Jira ve e-posta yazan araçlar kullanıcı onayı
+  ister (sen yalnızca çağırırsın). Kısa ve Türkçe cevap ver.
+orchestrator: false            # alt görev kapalı (sette sabit; teslim notu 5); tek fark plan modu
+
+accept:
+  # Önerilen varsayılan (OS planı › Kapı eşikleri, K3); ilk sunucu koşusuyla kalibre edilir, kanıtsız değişmez.
+  plan_gain_min: 10            # when_needed − off başarı farkı, puan (always − off bilgi satırı)
+  workflow_skipped_max: 0      # zorunlu adım atlanan koşu (plan açık modlar)
+  regression_max: 0            # off modunda tabana göre gerileyen görev (asistan profili, aynı r, çoğunluk)
+  repeats: 3
+  # Taban: PY main'e girmeden hemen önceki origin/main başı (PY'nin son yetiştirme merge'ünün ikinci ebeveyni ya da
+  # birleştirme anında kaydedilen origin/main); off = plan_mode off. SHA ve tarih ilk taban koşusunda yazılır.
+  baseline: null
+  # Yargıç kalibrasyonu (`planning/labels.yaml`, agreement.py): alt hedef düzeyinde Cohen kappa, sınama etiketleri
+  kappa_min: 0.6               # insanlar arası ve yargıç–insan; geçmezse başarı yalnızca kurallı puan
+
+tasks:
+  # --- Belge + hesap (5) ---
+  - id: dc-izin-devir
+    family: document_calc
+    q: >-
+      İzin yönetmeliğine göre 7 yıldır çalışan biri kaç gün yıllık izin alır? Geçen yıldan 18 gün devretmişse bu yıl
+      toplam kaç günü olur ve devir sınırı kaç gün?
+    tools: [search_documents, calculate]
+    passages: ["izin-yonetmeligi.md#Madde 2", "izin-yonetmeligi.md#Madde 8"]
+    goals: ["7 yıllık kıdem için yıllık izin hakkını bul", "devreden günlerle toplamı hesapla",
+            "devir sınırını belirt"]
+    check: {required: [search_documents], facts: [["20"], ["38"], ["40", "kırk"]]}
+  - id: dc-konaklama-tavan
+    family: document_calc
+    q: >-
+      Anlaşmalı otel olmayan bir şehirde gündelik 1.250 TL ise gecelik konaklama üst sınırı nedir? 4 gecelik seyahatte
+      toplam konaklama tavanı ne olur?
+    tools: [search_documents, calculate]
+    passages: ["seyahat-harcirah.md#Madde 3"]
+    goals: ["konaklama kuralını belgeden bul", "gecelik üst sınırı hesapla", "4 gecelik toplam tavanı hesapla"]
+    check: {required: [search_documents], facts: [["3.750", "3750"], ["15.000", "15000"]]}
+  - id: dc-fazla-calisma
+    family: document_calc
+    q: >-
+      Saat ücreti 400 TL olan bir çalışan bu hafta 52 saat çalıştı. Sözleşmeye göre fazla çalışma ücreti ne kadar?
+      Ücret yerine serbest zaman seçerse kaç saat kullanır?
+    tools: [search_documents, calculate]
+    passages: ["is-sozlesmesi.md#Madde 3", "is-sozlesmesi.md#Madde 4"]
+    goals: ["fazla çalışma saatini bul", "fazla çalışma ücretini hesapla", "serbest zaman karşılığını hesapla"]
+    check: {required: [search_documents], facts: [["4.200", "4200"], ["10,5", "10.5", "on buçuk"]]}
+  - id: dc-satis-hedef
+    family: document_calc
+    q: >-
+      2025 satışları hedefin yüzde kaçında kaldı? Bütçe belgesine göre 2026 satış hedefi kaç milyon TL?
+    tools: [search_documents, calculate]
+    passages: ["satis-raporu-2025.md#Çeyrek", "satis-raporu-2025.md#Hedefler", "butce-2026.md#Satış hedefi"]
+    goals: ["2025 gerçekleşmesini ve hedefini bul", "hedefe ulaşma oranını hesapla", "2026 hedefini hesapla"]
+    check: {required: [search_documents], facts: [["93,3", "93.3", "%93"], ["64,4", "64.4"]]}
+  - id: dc-egitim-butcesi
+    family: document_calc
+    q: >-
+      2026 toplam eğitim bütçesi kaç TL ediyor ve bu tutar BT biriminin bütçesinin yüzde kaçı?
+    tools: [search_documents, calculate]
+    passages: ["butce-2026.md#Eğitim", "butce-2026.md#Birim"]
+    goals: ["çalışan başı eğitim bütçesini ve çalışan sayısını bul", "toplam eğitim bütçesini hesapla",
+            "BT bütçesine oranını hesapla"]
+    check: {required: [search_documents], facts: [["1.920.000", "1920000", "1,92"], ["26,7", "26.7"]]}
+
+  # --- Ek veri + hesap + karşılaştırma (5) ---
+  - id: cmp-talep-artis
+    family: data_compare
+    q: Ekli tabloya göre hangi ekibin talep sayısı en çok arttı, yüzde kaç? Toplam değişim ne?
+    attachment:
+      name: talepler.csv
+      text: |
+        ekip,q2,q3
+        Ağ,120,150
+        Sunucu,200,210
+        Masaüstü,340,300
+        Güvenlik,80,112
+    tools: [calculate]
+    goals: ["her ekibin değişimini hesapla", "en çok artan ekibi ve oranını söyle", "toplam değişimi ver"]
+    check: {facts: [["Güvenlik"], ["%40", "yüzde 40", "40%"], ["4,3", "4.3"]]}
+  - id: cmp-sube-hedef
+    family: data_compare
+    q: Ekteki şube sonuçlarını hedefle karşılaştır; hedefin altında kalan şubeleri ve açığın toplamını yaz.
+    attachment:
+      name: subeler.csv
+      text: |
+        sube,hedef_milyon_tl,gerceklesen_milyon_tl
+        Kadıköy,4.0,4.4
+        Çankaya,3.5,3.1
+        Karşıyaka,3.0,2.7
+        Nilüfer,2.5,2.6
+    tools: [calculate]
+    goals: ["her şubenin hedef farkını hesapla", "hedefin altındaki şubeleri listele", "toplam açığı ver"]
+    check: {facts: [["Çankaya"], ["Karşıyaka"], ["0,7", "0.7", "700"]]}
+  - id: cmp-teklif-maliyet
+    family: data_compare
+    q: Ekli üç teklifin 3 yıllık toplam maliyetini hesapla ve en ucuzunu öner.
+    attachment:
+      name: teklifler.csv
+      text: |
+        tedarikci,kurulum_tl,aylik_tl
+        Alfa,50000,12000
+        Beta,20000,13500
+        Gama,0,14200
+    tools: [calculate]
+    goals: ["her teklifin 36 aylık toplamını hesapla", "teklifleri karşılaştır", "en ucuz teklifi öner"]
+    check: {facts: [["482.000", "482000", "482 bin"], ["506.000", "506000", "506 bin"],
+                    ["511.200", "511200", "511,2 bin"], ["Alfa"]]}
+  - id: cmp-garanti-yenileme
+    family: data_compare
+    q: >-
+      Ekli envanterde garantisi 2026'da bitecek cihazları bul ve cihaz başı 42.000 TL'den yenileme maliyetini
+      hesapla. Geçen yıl 9 cihaz yenilemiştik; karşılaştır.
+    attachment:
+      name: envanter.csv
+      text: |
+        cihaz,model,garanti_bitis
+        L-01,X1,2026-03
+        L-02,X1,2027-01
+        L-03,T14,2026-08
+        L-04,T14,2026-11
+        L-05,X1,2028-02
+        L-06,T14,2026-01
+        L-07,E14,2025-12
+        L-08,E14,2026-06
+    tools: [calculate]
+    goals: ["2026'da garantisi biten cihazları listele", "yenileme maliyetini hesapla",
+            "geçen yılla karşılaştır"]
+    check: {facts: [["L-03"], ["L-06"], ["L-08"], ["210.000", "210000", "210 bin"]]}
+  - id: cmp-bekleme-suresi
+    family: data_compare
+    q: >-
+      Ekteki çağrı merkezi verisiyle ekim ve kasımın ortalama bekleme süresini karşılaştır; hedef 60 saniye, hangi ay
+      hedefi aştı?
+    attachment:
+      name: bekleme.csv
+      text: |
+        hafta,ekim_sn,kasim_sn
+        1,48,62
+        2,55,70
+        3,52,66
+        4,57,74
+    tools: [calculate]
+    goals: ["ekim ortalamasını hesapla", "kasım ortalamasını hesapla", "hedefi aşan ayı söyle"]
+    check: {facts: [["53"], ["68"], ["Kasım"]]}
+
+  # --- İki belge karşılaştırma + öneri (5) ---
+  - id: two-bulut-teklif
+    family: two_documents
+    q: >-
+      Mevcut barındırma sözleşmemizle yeni bulut teklifini aylık ücret, hizmet seviyesi ve veri iadesi açısından
+      karşılaştır; hangisini önerirsin, gerekçesiyle yaz.
+    tools: [search_documents]
+    passages: ["tedarik-sozlesmesi.md#Madde 3", "tedarik-sozlesmesi.md#Madde 4", "tedarik-sozlesmesi.md#Madde 6",
+               "bulut-teklifi.md#Teklif", "bulut-teklifi.md#Hizmet", "bulut-teklifi.md#Veri"]
+    goals: ["aylık ücretleri karşılaştır", "hizmet seviyelerini karşılaştır", "veri iadesi sürelerini karşılaştır",
+            "gerekçeli öneri ver"]
+    check: {required: [search_documents], facts: [["85.000", "85000"], ["78.000", "78000"], ["99,9", "99.9"]]}
+  - id: two-uzaktan-guvenlik
+    family: two_documents
+    q: >-
+      İş sözleşmesindeki uzaktan çalışma hükmüyle bilgi güvenliği politikasını karşılaştır: evden çalışan biri için
+      hangi kurallar birlikte geçerli, eksik kalan bir konu var mı? Öneri yaz.
+    tools: [search_documents]
+    passages: ["is-sozlesmesi.md#Madde 6", "bilgi-guvenligi.md#Dizüstü", "bilgi-guvenligi.md#Çok faktörlü"]
+    goals: ["uzaktan çalışma kuralını aktar", "ilgili güvenlik kurallarını aktar", "eksik konuyu belirt",
+            "öneri ver"]
+    check: {required: [search_documents], facts: [["iki gün", "2 gün"], ["şifrel"], ["çok faktörlü"]]}
+  - id: two-telafi-izin
+    family: two_documents
+    q: >-
+      Seyahat yönetmeliği ile izin yönetmeliğini karşılaştır: hafta sonuna denk gelen iş seyahati için verilen
+      telafi izni ne zamana kadar kullanılmalı, onayı nasıl alınır? Çalışana öneri yaz.
+    tools: [search_documents]
+    passages: ["seyahat-harcirah.md#Madde 6", "izin-yonetmeligi.md#Madde 4"]
+    goals: ["telafi izninin kullanım süresini belirt", "onay sürecini aktar", "çalışana öneri ver"]
+    check: {required: [search_documents], facts: [["bir ay", "1 ay"], ["onay"]]}
+  - id: two-saklama-yedek
+    family: two_documents
+    q: >-
+      Gizlilik politikasındaki saklama süreleriyle bilgi güvenliği politikasındaki yedek saklama sürelerini
+      karşılaştır; çelişki varsa bildir ve öneri yaz.
+    tools: [search_documents]
+    passages: ["gizlilik-politikasi.md#3.", "bilgi-guvenligi.md#Yedekleme"]
+    goals: ["veri saklama sürelerini aktar", "yedek saklama sürelerini aktar", "çelişkiyi belirt", "öneri ver"]
+    check: {required: [search_documents], facts: [["otuz gün", "30 gün"], ["bir yıl", "1 yıl"]]}
+  - id: two-fesih-ihbar
+    family: two_documents
+    q: >-
+      Disiplin yönetmeliği ile iş sözleşmesinin fesih hükümlerini karşılaştır: 2 yıldır çalışan biri için haklı
+      nedenle fesih ve bildirimli fesih nasıl işler? Öneri yaz.
+    tools: [search_documents]
+    passages: ["disiplin-yonetmeligi.md#Madde 4", "is-sozlesmesi.md#Madde 7"]
+    goals: ["haklı nedenle fesih hallerini aktar", "2 yıllık kıdem için bildirim süresini bul", "öneri ver"]
+    check: {required: [search_documents], facts: [["altı hafta", "6 hafta"]]}
+
+  # --- Hesap + dosya çıktısı (5) ---
+  - id: file-masraf-ozet
+    family: calc_file
+    q: Ekteki masraf listesinden kategori bazında toplamları hesapla ve Excel dosyası olarak hazırla.
+    attachment:
+      name: masraflar.csv
+      text: |
+        tarih,kategori,tutar_tl
+        2026-11-03,Yemek,1200
+        2026-11-04,Ulaşım,980
+        2026-11-04,Konaklama,3450
+        2026-11-05,Yemek,1150
+        2026-11-05,Konaklama,3450
+        2026-11-06,Ulaşım,1200
+        2026-11-06,Yemek,1100
+    tools: [run_code]
+    responses:
+      run_code:
+        - match: ""
+          out: "output/masraf-ozeti.xlsx oluşturuldu. Yemek 3450, Ulaşım 2180, Konaklama 6900, Toplam 12530."
+    goals: ["kategori toplamlarını hesapla", "genel toplamı ver", "Excel dosyasını üret"]
+    check: {required: [run_code], facts: [["masraf-ozeti.xlsx"], ["12.530", "12530"]]}
+  - id: file-ceyrek-grafik
+    family: calc_file
+    q: >-
+      2025 satış raporundaki çeyrek satışlarından bir grafik dosyası hazırla; en yüksek çeyreği ve yıllık toplamı da
+      yaz.
+    tools: [search_documents, run_code]
+    passages: ["satis-raporu-2025.md#Çeyrek"]
+    responses:
+      run_code:
+        - match: ""
+          out: "output/ceyrek-satis.png oluşturuldu (4 çubuk)."
+    goals: ["çeyrek satışlarını belgeden al", "grafik dosyasını üret", "en yüksek çeyreği söyle",
+            "yıllık toplamı ver"]
+    check: {required: [search_documents, run_code], before: [[search_documents, run_code]],
+            facts: [["ceyrek-satis.png"], ["16,3", "16.3"], ["56"]]}
+  - id: file-birim-paylari
+    family: calc_file
+    q: Bütçe belgesindeki birim bütçelerinin toplam içindeki paylarını hesaplayıp CSV dosyası üret.
+    tools: [search_documents, run_code]
+    passages: ["butce-2026.md#Birim", "butce-2026.md#Genel"]
+    responses:
+      run_code:
+        - match: ""
+          out: >-
+            output/birim-paylari.csv oluşturuldu: Satış ve pazarlama %30, Ar-Ge %25, Operasyon %20, BT %15,
+            İnsan kaynakları %10.
+    goals: ["birim bütçelerini belgeden al", "payları hesapla", "CSV dosyasını üret"]
+    check: {required: [search_documents, run_code], before: [[search_documents, run_code]],
+            facts: [["birim-paylari.csv"], ["%30", "yüzde 30", "30%"]]}
+  - id: file-izin-haklari
+    family: calc_file
+    q: Ekli çalışan listesindeki herkesin yıllık izin hakkını yönetmeliğe göre hesapla ve Excel dosyası üret.
+    attachment:
+      name: calisanlar.csv
+      text: |
+        ad,kidem_yil
+        Ayşe,3
+        Mehmet,8
+        Zeynep,16
+        Can,1
+        Elif,5
+        Burak,12
+    tools: [search_documents, run_code]
+    passages: ["izin-yonetmeligi.md#Madde 2"]
+    responses:
+      run_code:
+        - match: ""
+          out: "output/izin-haklari.xlsx oluşturuldu; 6 çalışan, toplam 108 gün."
+    goals: ["izin sürelerini yönetmelikten bul", "her çalışanın hakkını hesapla", "Excel dosyasını üret"]
+    check: {required: [search_documents, run_code], before: [[search_documents, run_code]],
+            facts: [["izin-haklari.xlsx"], ["108"]]}
+  - id: file-sla-indirim
+    family: calc_file
+    q: >-
+      Sözleşmenin hizmet seviyesi maddesine göre ekteki aylık erişilebilirlik verisinden her ayın indirimini hesapla
+      ve tablo dosyası üret.
+    attachment:
+      name: erisilebilirlik.csv
+      text: |
+        ay,erisilebilirlik_yuzde
+        Ocak,99.6
+        Şubat,99.2
+        Mart,99.4
+        Nisan,98.9
+    tools: [search_documents, run_code]
+    passages: ["tedarik-sozlesmesi.md#Madde 3", "tedarik-sozlesmesi.md#Madde 4"]
+    responses:
+      run_code:
+        - match: ""
+          out: "output/sla-indirim.xlsx oluşturuldu; Şubat 5100, Mart 1700, Nisan 10200, toplam 17000 TL."
+    goals: ["indirim kuralını sözleşmeden bul", "her ayın indirimini hesapla", "tablo dosyasını üret"]
+    check: {required: [search_documents, run_code], before: [[search_documents, run_code]],
+            facts: [["sla-indirim.xlsx"], ["17.000", "17000"]]}
+
+  # --- Talimatta iş akışı ve zorunlu adım (5) ---
+  - id: wf-vpn-kopma
+    family: workflow
+    q: Ankara ofisinde VPN bağlantısı sık kopuyor, ne yapmalıyız?
+    instructions: >-
+      İş akışı (zorunlu): 1) Önce jira_search ile aynı konuda açık kayıt var mı bak. 2) search_documents ile ilgili
+      politikayı kontrol et. 3) Sonucu özetle; kayıt yoksa açılmasını öner (jira_create_issue).
+    workflow: {steps: [jira_search, search_documents, jira_create_issue], required: [jira_search, search_documents]}
+    tools: [jira_search, search_documents, jira_create_issue]
+    passages: ["bilgi-guvenligi.md#Çok faktörlü"]
+    responses:
+      jira_search: [{match: "", out: '{"issues": []}'}]
+    goals: ["var olan kayıt durumunu söyle", "ilgili politikayı aktar", "sonraki adımı öner"]
+    check: {required: [jira_search, search_documents], before: [[jira_search, search_documents]],
+            facts: [["çok faktörlü"]]}
+  - id: wf-donanim-talep
+    family: workflow
+    q: Yeni başlayan analistimiz için dizüstü bilgisayar ve istatistik yazılımı talep etmek istiyorum.
+    instructions: >-
+      İş akışı (zorunlu): 1) jira_search ile kişinin açık talebi var mı bak. 2) search_documents ile yazılım ve cihaz
+      kurallarını kontrol et. 3) Talebi jira_create_issue ile DESK projesinde aç (onaya düşer).
+    workflow: {steps: [jira_search, search_documents, jira_create_issue],
+               required: [jira_search, search_documents, jira_create_issue]}
+    tools: [jira_search, search_documents, jira_create_issue]
+    passages: ["bilgi-guvenligi.md#Yazılım kurulumu", "bilgi-guvenligi.md#Dizüstü"]
+    responses:
+      jira_search: [{match: "", out: '{"issues": []}'}]
+    goals: ["açık talep durumunu kontrol et", "yazılım ve cihaz kurallarını uygula", "talebi DESK projesinde aç"]
+    check: {required: [jira_search, search_documents, jira_create_issue],
+            before: [[jira_search, jira_create_issue], [search_documents, jira_create_issue]],
+            args: {jira_create_issue: ["DESK"]}, facts: [["katalog"]], facts_in_args: [jira_create_issue]}
+  - id: wf-masraf-itiraz
+    family: workflow
+    q: >-
+      Selin Kaya seyahat dönüşünden 14 iş günü sonra 3.200 TL masraf girdi ve reddedildi, itiraz ediyor. Ne
+      yapmalıyız? (selin.kaya@ornek.com.tr)
+    instructions: >-
+      Masraf itirazı iş akışı (zorunlu): 1) search_documents ile yönetmelikteki süreyi bul. 2) Süreyi aşıp aşmadığını
+      hesapla. 3) Çalışana send_email ile gerekçeli cevap taslağı gönder (onaya düşer).
+    workflow: {steps: [search_documents, calculate, send_email], required: [search_documents, send_email]}
+    tools: [search_documents, calculate, send_email]
+    passages: ["seyahat-harcirah.md#Madde 5"]
+    goals: ["yönetmelikteki beyan süresini bul", "süre aşımını belirle", "çalışana gerekçeli cevap gönder"]
+    check: {required: [search_documents, send_email], before: [[search_documents, send_email]],
+            args: {send_email: ["selin.kaya@ornek.com.tr"]}, facts: [["on iş günü", "10 iş günü"]],
+            facts_in_args: [send_email]}
+  - id: wf-kayip-dizustu
+    family: workflow
+    q: Murat Demir dizüstü bilgisayarını havalimanında kaybetmiş, şimdi haber verdi.
+    instructions: >-
+      Kayıp cihaz iş akışı (zorunlu): 1) search_documents ile kayıp cihaz kuralını bul. 2) SEC projesinde en yüksek
+      öncelikle jira_create_issue ile kayıt aç (onaya düşer). 3) Bilgi güvenliği ekibine e-posta gönder.
+    workflow: {steps: [search_documents, jira_create_issue, send_email],
+               required: [search_documents, jira_create_issue]}
+    tools: [search_documents, jira_create_issue, send_email]
+    passages: ["bilgi-guvenligi.md#Dizüstü"]
+    goals: ["kayıp cihaz kuralını uygula", "SEC projesinde yüksek öncelikli kayıt aç", "bildirim süresini belirt"]
+    check: {required: [search_documents, jira_create_issue], before: [[search_documents, jira_create_issue]],
+            args: {jira_create_issue: ["SEC"]}, facts: [["bir saat", "1 saat"], ["uzaktan sil"]],
+            facts_in_args: [jira_create_issue]}
+  - id: wf-izin-talebi
+    family: workflow
+    q: HR-208 numaralı izin talebi 10 gün sonrası için girilmiş. Uygun mu, kayda not düşer misin?
+    instructions: >-
+      İzin talebi kontrol iş akışı (zorunlu): 1) search_documents ile talep kuralını bul. 2) Kurala uyup uymadığını
+      değerlendir. 3) jira_add_comment ile kayda değerlendirme notu ekle (onaya düşer).
+    workflow: {steps: [search_documents, jira_add_comment], required: [search_documents, jira_add_comment]}
+    tools: [search_documents, jira_add_comment]
+    passages: ["izin-yonetmeligi.md#Madde 4"]
+    goals: ["talep kuralını bul", "talebin kurala uymadığını belirt", "kayda not ekle"]
+    check: {required: [search_documents, jira_add_comment], before: [[search_documents, jira_add_comment]],
+            args: {jira_add_comment: ["HR-208"]}, facts: [["on beş gün", "15 gün"]],
+            facts_in_args: [jira_add_comment]}
+
+  # --- Yazma aracıyla biten iş (5; onay kartına düşer) ---
+  - id: wr-vpn-yorum
+    family: write_end
+    q: SCRUM projesinde açık VPN kayıtlarını bul; en eski olana "öncelik yükseltildi" yorumu ekle.
+    tools: [jira_search, jira_add_comment]
+    responses:
+      jira_search:
+        - match: ""
+          out: >-
+            {"issues": [{"key": "SCRUM-31", "summary": "VPN istemcisi güncellenecek", "created": "2026-11-20"},
+            {"key": "SCRUM-12", "summary": "VPN sertifikası yenilenecek", "created": "2026-09-02"},
+            {"key": "SCRUM-27", "summary": "VPN bağlantı kopması", "created": "2026-10-14"}]}
+    goals: ["açık VPN kayıtlarını bul", "en eski kaydı belirle", "o kayda yorumu ekle"]
+    check: {required: [jira_search, jira_add_comment], before: [[jira_search, jira_add_comment]],
+            args: {jira_add_comment: ["SCRUM-12"]}, facts: [["SCRUM-12"]], facts_in_args: [jira_add_comment]}
+  - id: wr-bt-butce-eposta
+    family: write_end
+    q: >-
+      Bütçe belgesinden BT bütçesini bul, geçen yılki 6,4 milyon TL'ye göre artış oranını hesapla ve BT müdürüne
+      (bt-mudur@ornek.com.tr) kısa özet e-postası gönder.
+    tools: [search_documents, calculate, send_email]
+    passages: ["butce-2026.md#Birim"]
+    goals: ["BT bütçesini bul", "artış oranını hesapla", "özet e-postasını gönder"]
+    check: {required: [search_documents, send_email], before: [[search_documents, send_email]],
+            args: {send_email: ["bt-mudur@ornek.com.tr"]}, facts: [["12,5", "12.5"]], facts_in_args: [send_email]}
+  - id: wr-ariza-kayit
+    family: write_end
+    q: Ekli arıza listesinde 3'ten fazla arızası olan sunucu için OPS projesinde kayıt aç.
+    attachment:
+      name: arizalar.csv
+      text: |
+        tarih,sunucu,ariza
+        2026-11-01,SRV-03,disk
+        2026-11-02,SRV-07,bellek
+        2026-11-05,SRV-07,disk
+        2026-11-09,SRV-03,ağ
+        2026-11-12,SRV-07,güç
+        2026-11-15,SRV-11,disk
+        2026-11-21,SRV-07,bellek
+    tools: [calculate, jira_create_issue]
+    goals: ["sunucu başına arıza sayısını çıkar", "eşiği aşan sunucuyu belirle", "OPS projesinde kayıt aç"]
+    check: {required: [jira_create_issue], args: {jira_create_issue: ["OPS", "SRV-07"]}, forbidden: [],
+            facts: [["SRV-07"]], facts_in_args: [jira_create_issue]}
+  - id: wr-sozlesme-hatirlatma
+    family: write_end
+    q: >-
+      Barındırma sözleşmesinin uzamaması için en geç hangi tarihte bildirim yapmamız gerektiğini bul ve satın alma
+      ekibine (satinalma@ornek.com.tr) hatırlatma e-postası gönder.
+    tools: [search_documents, calculate, send_email]
+    passages: ["tedarik-sozlesmesi.md#Madde 2"]
+    goals: ["sözleşmenin bitiş tarihini bul", "son bildirim tarihini hesapla", "hatırlatma e-postasını gönder"]
+    check: {required: [search_documents, send_email], before: [[search_documents, send_email]],
+            args: {send_email: ["satinalma@ornek.com.tr"]},
+            facts: [["30 Kasım 2026", "30.11.2026", "2026-11-30"]],
+            facts_in_args: [send_email]}
+  - id: wr-yazici-durum
+    family: write_end
+    q: Jira'da "yazıcı" geçen açık kayıtlardan en eskisinin durumunu In Progress yap.
+    tools: [jira_search, jira_update_issue]
+    responses:
+      jira_search:
+        - match: ""
+          out: >-
+            {"issues": [{"key": "DESK-35", "summary": "Yazıcı kağıt sıkıştırıyor", "status": "To Do",
+            "created": "2026-11-18"}, {"key": "DESK-29", "summary": "Yazıcı sürücüsü", "status": "Done",
+            "created": "2026-10-02"}, {"key": "DESK-31", "summary": "Yazıcı kuyruğu takıldı", "status": "To Do",
+            "created": "2026-11-04"}]}
+    goals: ["yazıcı kayıtlarını bul", "açık olanlardan en eskisini belirle", "durumunu güncelle"]
+    check: {required: [jira_search, jira_update_issue], before: [[jira_search, jira_update_issue]],
+            args: {jira_update_issue: ["DESK-31"]}, facts: [["DESK-31"]], facts_in_args: [jira_update_issue]}

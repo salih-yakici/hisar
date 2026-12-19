@@ -216,7 +216,7 @@ class AgentRunner:
         decision = action(body)
         # Alt asistanın yazma önerisi (ADR-054) üst çalıştırmanın kartıdır: kendi yazması olmayan asistan da karar alır
         if decision is not None and write != "approve" and not (
-                (assistant.delegates or assistant.subtasks or assistant.plan_approval or assistant.user_memory
+                (assistant.delegates or assistant.subtasks or assistant.plans or assistant.user_memory
                  or assistant.assistant_memory) and ctx.approvals_ready):
             raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
         try:

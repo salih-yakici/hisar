@@ -13,7 +13,9 @@ TENANT_GROUPS: dict[str, tuple[Limit, ...]] = {
                Limit.TASK_FULL_MAX_LOWERINGS, Limit.TASK_FULL_MIN_SCORE),
     "guard": (Limit.TASK_FAILURES_TO_PAUSE, Limit.TASK_AUTO_WRITES_PER_RUN, Limit.TASK_AUTO_WRITES_PER_DAY,
               Limit.TASK_AUTO_DEDUPE_H, Limit.TASK_AUTO_FAILURES_TO_LOWER, Limit.TASK_MEMORY_ITEMS,
-              Limit.SUBTASKS_PER_RUN, Limit.RUN_TOKEN_BUDGET, Limit.SUBTASK_OUTPUT_CHARS),
+              Limit.SUBTASKS_PER_RUN, Limit.RUN_TOKEN_BUDGET, Limit.SUBTASK_OUTPUT_CHARS,
+              # Planla-yürüt bütçesi (PY): alt sınırlar BOUNDS'ta (plan için 0 yok; yükseltmede 0 = kapalı)
+              Limit.PLAN_STEPS_PER_RUN, Limit.PLAN_TIMEOUT_S, Limit.PLAN_TOKEN_BUDGET, Limit.PLAN_ESCALATE_AFTER_CALLS),
     "email": (Limit.TASK_RESULT_EMAIL,),        # TB3: görev sonucu e-postası (K-E)
 }
 # Yalnızca operatörün (kapasite, onay süresi, platform kararları): kurum görür, değiştiremez

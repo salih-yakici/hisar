@@ -28,4 +28,6 @@ export const TENANT_LIMITS_DEFAULT: TenantLimits = {
   presentation_templates_per_tenant: 10,
   presentation_template_max_bytes: 20971520,
   presentation_logo_max_bytes: 2097152,
+  // Plan (PY): sihirbazda iş akışı satır sınırı
+  plan_steps_per_run: 8,
 }

@@ -17,6 +17,7 @@ from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import agent_id
 from modules.harness.domain.context import READ_TOOL_RESULT
 from modules.harness.domain.decision import Decision as ApprovalDecision
+from modules.harness.domain.plan import PLAN_TOOL, required_rows
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY, THREAD_KEY
 from modules.harness.domain.subtask import SUB_TASK_TOOL, SharedSessions
@@ -40,25 +41,27 @@ from modules.harness.services.harness_tools import (
     read_tool,
     reopened,
 )
+from modules.harness.services.plan_tool import PlanGate, PlanTool
+from modules.harness.services.planner import Planner
 from modules.harness.services.run_layers import (
     RunState,
     Sink,
     execute_tool,
     limit_layer,
     page_cleanup,
-    plan_layer,
     recursion_limit,
     stream_graph,
 )
 from modules.harness.services.run_result import add_usage, trace_event
 from modules.harness.services.run_resume import sealed_thread
-from modules.harness.services.subtask_tool import SubTaskTool
+from modules.harness.services.subtask_tool import SubTaskRunner, SubTaskTool
 from modules.harness.services.token_budget import ResultClearing
 from modules.harness.services.tool_layers import tool_layers
-from modules.harness.services.tool_middleware import PLAN_TOOL, restore_trail
+from modules.harness.services.tool_middleware import restore_trail
 from modules.harness.services.tool_results import ToolResultStore
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, SEARCH_TOOLS_SCHEMA, ToolSetup
 from modules.inference.contract import SamplingParam, clean_sampling
+from modules.studio.contract import PlanMode
 
 log = logging.getLogger("hisar.agent")
 
@@ -87,7 +90,7 @@ class RunGraph:
                                    end_user=f"t:{tenant}:{ctx.end_user}" if ctx.end_user else None)
         fallback_name = self._model_fallback(assistant.model) if await self._limits.get(
             tenant, Limit.AGENT_FALLBACK_ENABLED) else None
-        allowed = [x["function"]["name"] for x in r.tool_schemas] + ([PLAN_TOOL] if r.plan_on else [])
+        allowed = [x["function"]["name"] for x in r.tool_schemas]
         middleware = HisarMiddleware(allowed=allowed, max_turns=r.max_turns,
                                      on_response=partial(add_usage, r.result),
                                      retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
@@ -100,7 +103,7 @@ class RunGraph:
         # Koşunun alt koşu yuvası: alt asistan ve alt görev aynı semaforu paylaşır (toplam delegate_parallel_max);
         # kurumun kapısından yer almaz (ADR-087). Alt asistanın kendi alt koşuları kendi seviyesinde.
         slots = asyncio.Semaphore(max(1, await self._limits.get(tenant, Limit.DELEGATE_PARALLEL_MAX))) if (
-            r.delegates or r.subtasks) else None
+            r.delegates or r.subtasks or r.plan_on) else None
         tools = self.tools(r, slots)
         layers = tool_layers(r.tool_run, lambda name: hisar_tool(tool_schema(tools[name]),
                                                                  execute_tool(r.toolbox, name, confirmed=True)))
@@ -119,7 +122,7 @@ class RunGraph:
         agent = build_agent(r.model, list(tools.values()), r.system_prompt, [
             middleware, *store, *clearing, *([summary] if summary else []),
             context_budget(r.room, r.measured, pages, step),
-            *plan_layer(enabled=r.plan_on),
+            *await self.plan_gate(r),
             *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser), *layers],
             checkpointer=r.saver, context_schema=RunContext, response_format=r.sub.response_format)
         config: dict[str, Any] = {"recursion_limit": recursion_limit(agent, r.max_turns)}
@@ -134,6 +137,15 @@ class RunGraph:
             if assistant.sealed or (ctx.thread is not None and await sealed_thread(r.saver, r.thread)):
                 config.setdefault("metadata", {})[SEALED_KEY] = True
         return agent, config
+
+    async def plan_gate(self, r: RunState) -> list[Any]:
+        """Plan kancası (PY): "Her zaman" ya da zorunlu iş akışı satırı → turun ilk çağrısı plan; "Gerektiğinde" →
+        kurumun `plan_escalate_after_calls` değerinde plana yükseltme (0 = kapalı)."""
+        if not r.plan_on:
+            return []
+        always = r.assistant.plan_mode == PlanMode.ALWAYS or bool(required_rows(r.assistant.workflow))
+        return [PlanGate(always=always, escalate_after=await self._limits.get(
+            r.ctx.caller.tenant_id, Limit.PLAN_ESCALATE_AFTER_CALLS))]
 
     def sampling(self, role: str, values: Mapping[str, float]) -> dict[str, float | int]:
         """Asistanın gelişmiş değerleri rolün bugünkü şemasıyla (MAY): model değiştiyse şemada olmayan ya da aralık
@@ -156,11 +168,15 @@ class RunGraph:
                 ctx, r.tool_run, r.delegates, self._resolver, self._limits, self._run,
                 r.saver is not None or (sub.depth > 0 and r.thread is not None), sub.depth, sub.chain, sub.deadline,
                 slots, durable))
-        if r.subtasks and slots is not None:
-            tools[SUB_TASK_TOOL] = delegate_tool(tool_schema(tools[SUB_TASK_TOOL]), SubTaskTool(
-                ctx, r.tool_run, r.collections, self._resolver, self._limits, self._run,
-                r.saver is not None, sub.chain, sub.deadline, durable,
-                SharedSessions(r.code, r.own_browser), slots), subtask=True)
+        runner = SubTaskRunner(ctx, r.tool_run, r.collections, self._resolver, self._limits, self._run,
+                               r.saver is not None, sub.chain, sub.deadline, durable,
+                               SharedSessions(r.code, r.own_browser), slots) if slots is not None else None
+        if r.subtasks and runner is not None:
+            tools[SUB_TASK_TOOL] = delegate_tool(tool_schema(tools[SUB_TASK_TOOL]), SubTaskTool(runner), subtask=True)
+        if r.plan_on and runner is not None:         # planlayıcı ve gözden geçirici `strong` rolüyle (PY)
+            planner = Planner(r.model.model_copy(update={"model_name": self._model_name("strong"), "model_kwargs": {}}),
+                              r.result)
+            tools[PLAN_TOOL] = PlanTool(r, runner, planner, self._limits).as_tool()
         if r.spare:
             tools[SEARCH_TOOLS] = SearchTool(ctx, r.tool_run, self._setup, r.spare).as_tool(SEARCH_TOOLS_SCHEMA)
         if READ_TOOL_RESULT in tools:

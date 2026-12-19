@@ -40,7 +40,6 @@ from modules.studio.contract.definition import (
     Definition,
     Delegate,
     RetrievalMode,
-    VoiceChannel,
     compose_system_prompt,
     fingerprint,
 )
@@ -64,6 +63,14 @@ from modules.studio.contract.outcome import (  # görüşme sonucu şeması (ADR
     ValueContext,
     validate_value,
     value_schema,
+)
+from modules.studio.contract.plan_mode import (  # plan modu ve iş akışı (PY)
+    DEFAULT_PLAN_MODE,
+    PLAN_MODES,
+    WORKFLOW_MAX,
+    WORKFLOW_TEXT_MAX,
+    PlanMode,
+    WorkflowStep,
 )
 from modules.studio.contract.records import (
     EVENTS_CLASS,
@@ -150,6 +157,7 @@ from modules.studio.contract.tenant_skills import (
     SkillVersion,
     TenantSkill,
 )
+from modules.studio.contract.voice_channel import VoiceChannel  # ses kanalı (SES S6, ADR-089)
 from modules.studio.contract.wait_phrases import (
     PHRASE_MAX,
     PHRASES_MAX,
@@ -167,6 +175,12 @@ from modules.studio.contract.wait_phrases import (
 )
 
 __all__ = [
+    "DEFAULT_PLAN_MODE",
+    "PLAN_MODES",
+    "WORKFLOW_MAX",
+    "WORKFLOW_TEXT_MAX",
+    "PlanMode",
+    "WorkflowStep",
     "FieldType",
     "OutcomeField",
     "OutcomeSchema",

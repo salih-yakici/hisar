@@ -23,8 +23,9 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { WIZARD_STEPS, wizardSchemaFor } from "../schemas"
-import type { WizardStepId, WizardValues } from "../schemas"
+import { wizardSchemaFor } from "../schemas"
+import type { WizardValues } from "../schemas"
+import { WIZARD_STEPS, type WizardStepId } from "../wizard-steps"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
 import { LifecycleStrip } from "@/features/assistants/components/lifecycle-strip"

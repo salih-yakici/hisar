@@ -10,7 +10,7 @@ import {
   XIcon,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { PLAN_TOOL, PlanCard, planItems } from "./steps"
+import { PLAN_TOOL, PlanCard, planOf } from "./plan-card"
 
 import { Button } from "@/components/ui/button"
 import { actionOutcomeValues } from "@/lib/api-types.gen"
@@ -68,7 +68,7 @@ export function ActionApproval({
       isRecord(value) && typeof value.name === "string" ? value.name : value,
     ])
   const what = toolText(action.tool, action.arguments, "act", action.catalog, action.title)
-  const plan = action.tool === PLAN_TOOL ? planItems(action.arguments.todos) : null
+  const plan = action.tool === PLAN_TOOL ? planOf(action.arguments) : null
   const open = !decided && !expired && onDecide
   const [mode, setMode] = useState<"card" | "edit" | "note">("card")
   return (
@@ -97,7 +97,12 @@ export function ActionApproval({
           </span>
         </div>
       </div>
-      {plan && <PlanCard items={plan} />}
+      {plan && <PlanCard plan={plan} />}
+      {plan?.items.some((i) => i.required) && (
+        <p className="text-xs text-muted-foreground">
+          {t("Zorunlu adımlar plandan çıkarılamaz, metni değiştirilemez; düzenlemeyi sunucu yeniden denetler.")}
+        </p>
+      )}
       {!plan && headline && (
         <p
           className="text-card-title font-medium break-words"

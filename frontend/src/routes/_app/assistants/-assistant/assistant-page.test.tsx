@@ -27,7 +27,6 @@ const ASSISTANT: Assistant = {
     model: "strong",
     output_format: "markdown",
     plan_approval: false,
-    planning: false,
     retrieval_mode: "routed",
     stream: true,
     subtasks: false,

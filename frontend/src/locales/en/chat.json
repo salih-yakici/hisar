@@ -108,5 +108,13 @@
   "Grafiğin verileri": "Chart data",
   "Seri": "Series",
   "Sunum hazırladı: “{{title}}”": "Created a presentation: “{{title}}”",
-  "Sunum hazırladı": "Created a presentation"
+  "Sunum hazırladı": "Created a presentation",
+  "Zorunlu adımlar plandan çıkarılamaz, metni değiştirilemez; düzenlemeyi sunucu yeniden denetler.": "Required steps cannot be removed from the plan or reworded; the server re-checks any edit.",
+  "Kısmen yapıldı": "Partly done",
+  "Yapılamadı": "Could not be done",
+  "Senden bilgi gerekiyor": "Needs your input",
+  "Varsayımlar": "Assumptions",
+  "önerilen: {{value}}": "suggested: {{value}}",
+  "Netleştirme için {{count}} soru sordu": "Asked {{count}} clarifying question(s)",
+  "Netleştirme sorusu sordu": "Asked clarifying questions"
 }

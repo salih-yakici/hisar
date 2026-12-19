@@ -598,6 +598,21 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   sayılır. Şablon YAML'ı alanı taşıyabilir: tamsayı olmayan ya da aralık dışı değer `template_invalid` (422);
   dışa aktarmada yalnızca dolu değer yazılır. Şablon güncellemesi (`POST /assistants/{id}/template-update`) alanı
   şablondan alır: asistanın değeri şablonunkiyle değişir (şablonda yoksa boşalır, kurumun değeri geçerli olur).
+- **Plan modu ve iş akışı** (`definition.plan_mode`, `definition.workflow`, PY; docs/07 › Plan): `plan_mode`
+  `off` (plan yok) | `when_needed` (modelin ilk çağrısı karar verir; plansız iş uzarsa plana geçer) | `always` (ilk
+  çağrı plandır). `workflow`: planın içermesi gereken satırlar `[{text ≤ 200, required}]`; `required: true` satırı
+  plan atlayamaz. Satır sınırı kurumun `plan_steps_per_run` kısıtı (docs/11; kurum bağlamı olmayan doğrulamada 20);
+  aynı metinli satır birleşir. **Anahtar yok = `off`;** kapalı mod ve boş iş akışı tanım sözlüğüne yazılmaz (kayıtlı
+  sürümlerin parmak izi değişmez). Küme dışı mod, boş ya da uzun satır, sınırı aşan iş akışı `validation_error` (422,
+  `field: plan_mode` / `workflow`). Plan modu `off` iken dolu iş akışı ya da `plan_approval: true` `validation_error`
+  (422, `issue: plan_mode_off`). `plan_mode` gönderilmezse `off`. **Eski `planning` anahtarı**
+  şemada yok (PY adım 6c): girişte gönderilirse yok sayılır, çıkışta yer almaz. Saklı tanımda okunmaya devam eder
+  (geriye uyum, K3): saklı `planning: true` → `when_needed`; böyle bir tanım yeniden yazılınca `plan_mode: when_needed`
+  olur: parmak izi değişir, asistan "yayınlanmamış değişiklik" gösterir ve yayından önce yeniden değerlendirme ister.
+  Şablon YAML'ı iki alanı taşır (yanlış mod ya da satır `template_invalid`, 422; eski `planning: true` `when_needed`
+  okunur); dışa aktarmada yalnızca `off` dışı mod ve dolu iş akışı yazılır. Şablon kartında (`GET /catalog/assistants`,
+  ops-api taslak kartı) `definition.plan_mode` yalnızca şablon modu açıkça veriyorsa (`plan_mode` ya da eski
+  `planning`) doludur; vermeyen şablonda `null` döner ve yeni asistanın modunu ön yüz seçer (PY kabul 1).
 - **Gelişmiş model ayarları** (`definition.sampling`, MAY; ADR-026 eki): `{ad: değer}`, ör. `{"top_k": 20,
   "top_p": 0.8}`. Adlar, aralık ve öneri rolün modelinin şemasından (`GET /models` › `sampling`; models.toml model
   başına). **Boş alan gönderilmez; model kendi önerisiyle çalışır.** Şemada olmayan ad, aralık dışı ya da tamsayı
@@ -2598,6 +2613,32 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   kaydı bırakır; diğerleri onaylı). Onaylayan özne `api:<anahtar izi>`.
 - `attachments` (en çok `api_run_files_max`, dosya başına `api_run_file_max_bytes`) kod çalıştırma açık asistanda
   sandbox'ın `input/` klasörüne konur.
+- **Plan adımı** (PY; docs/07 › Planla-yürüt): plan modlu asistanda plan `output.steps` içinde **tek** `write_todos`
+  adımıdır ve yerinde güncellenir (akışta her durum değişikliği aynı adlı `run.step`). Yürütülen her plan adımı ayrıca
+  bir `sub_task:<beceri>` adımıdır. Biçim yalnızca ekleme; `todos[].content` ve `todos[].status` aynen:
+
+  ```
+  step = {tool: "write_todos", ok, arguments: {
+            todos: [{content (≤ 200), status: pending|in_progress|completed,
+                     id: "s<n>", skill: "<beceri kısa adı>" | "general", depends_on: ["s<n>", ...],
+                     required: bool, outcome?: done|partial|failed|needs_user}],   (outcome yalnızca biten adımda)
+            assumptions?: [metin]}}                                              (varsayım yoksa alan yok)
+  step = {tool: "clarify", ok: true, arguments: {questions: [{question (≤ 200), default (≤ 200)}]}}   (en çok 3)
+  ```
+
+  `id` sunucunun verdiği kimliktir; başlamış adımın kimliği yeni adıma verilmez. `clarify` netleştirme turudur: tur
+  soruları ve önerilen varsayılanları taşıyan cevapla `completed` biter, istemci cevabı ya da "devam" ile yeni koşu
+  açar. Son kullanıcı (`user`) verilmemiş koşuda soru sorulmaz; varsayılanlar `assumptions`'a yazılır. Mühürlü kurulu
+  ajanda adımın argümanları ayıklanır (aşağıda). `tool` açık metin alanıdır: bilinmeyen adı genel etiketle gösterin.
+- **Plan onayı** (asistanda "Planı önce bana sor" açıksa): planlayıcıdan sonra, ilk adımdan önce `requires_action`;
+  `action.tool = "write_todos"`, `action.arguments` yukarıdaki `write_todos` argümanlarıdır (biçim bugünkü, alanlar
+  eklendi). `edit` kararında `args: {todos}` sunucuda yeniden doğrulanır: `content`, `skill`, `depends_on` ve mevcut
+  maddenin `id`'si okunur; `status`, `outcome` ve `required` yok sayılır (sunucudan ve asistan tanımından). Zorunlu adım
+  düşürülemez, metni değiştirilemez; geçmeyen düzenlemede plan yürütülmez ve karar `rejected` olur. Plan onayı yazma
+  onayının yerine geçmez: adımdaki her yazma kendi `requires_action`'ını açar.
+- **Süre:** senkron ve akış koşusunun en uzun süresi kurumun kısıtlarından `agent_max_turns × tool_call_timeout_s +
+  delegate_timeout_s + plan_timeout_s`'dir (önerilen varsayılanlarla 2100 sn'den 2700 sn'ye çıktı, PY); istemci
+  zaman aşımını buna göre ayarlar ya da `background: true` kullanır.
 - Arka plan çalıştırması (ADR-048; H20 adım 7b) DBOS kuyruğunda (`harness.runs`), `runs-worker` yürütür (kopya sayısı
   ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. İşçi anahtarı
   yeniden doğrular: anahtar bu arada iptal edildiyse ya da kurum durdurulduysa `failed` (`error.code` doğrulama
@@ -2843,6 +2884,7 @@ kuralındadır (eşanlamlı dönüş yok).
 | 2026-12-10 | `/v1/guard/check` `action`: `allow \| flag \| mask \| block`; `topics[].action`: `off \| flag \| block` | `action`'a ve `topics[].action`'a `redirect` (KYR, ADR-104 Ek 6: profil konusunda "Yönlendir"; yalnızca `side: input`; `categories[].action`'da dönmez). Kurumun talimat metni dönmez | `POST /v1/guard/check` | yanıtta hemen; değer kümesini sabit listeyle karşılaştıran ya da katı enum üreten istemci `redirect`'i ekler (engel değil, metin geçer) |
 | 2026-12-10 | `/v1/guard/check` `refusal`: engelde profilin tek ret cümlesi (iki tarafta aynı) | `refusal` tarafa göre: `side: input`'ta mesaj metni, `side: output`'ta cevap metni (boşsa mesaj metni) | `POST /v1/guard/check` | yanıtta hemen; alan adı ve tipi aynı; cevap metni yazılmamış profilde değer değişmez |
 | 2026-12-10 | `safe: false` / `flagged: true` yalnızca işaretlenen ya da engellenen konu, kategori ve engel kuralında | yönlendirme konusu yakalandığında da `safe: false`, `/v1/moderations` `flagged: true` (izle kipinde de) | `POST /v1/guard/check`, `POST /v1/moderations` | yanıtta hemen; `flagged`'i engel sayan istemci `/v1/guard/check` `action`'a bakmalı (yönlendirmede metin geçer) |
+| 2026-12-18 | plan adımı `write_todos` `arguments: {todos: [{content, status}]}`; `steps[].tool` içinde `clarify` yok | `todos[]` maddelerine isteğe bağlı `id`, `skill`, `depends_on`, `required`, `outcome`; adıma isteğe bağlı `assumptions`; yeni `steps[].tool = "clarify"` (`arguments: {questions: [{question, default}]}`); plan onayı istemi (`required_action.action.arguments`) aynı eklerle. `edit` kararı yeniden doğrulanır (geçmeyen düzenleme `rejected`, `status` / `outcome` / `required` yok sayılır) | agent-service (`POST /v1/chat/completions` `metadata.steps[]`, Agent Protocol, `POST /v1/runs` `output.steps` ve `run.step`, `POST /v1/runs/{id}/actions/{action_id}`), gömülü sohbet akışı (`step {tool, ok}`: yalnızca `clarify` adı; pencerede `assumptions`, `questions` ve gözden geçiricinin yeniden yazdığı madde metni gitmez) | yanıtta hemen; ekleme türünde: `content` / `status` aynı, bilinmeyen alanı ve aracı yok sayan istemci etkilenmez. Senkron koşu tavanı varsayılanla 2700 sn (yukarıda › Çalıştırmalar › Süre) |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı

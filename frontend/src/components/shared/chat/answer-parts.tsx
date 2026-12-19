@@ -13,7 +13,8 @@ import { translate } from "@/lib/i18n"
 import type { ChatSpeaker } from "@/components/shared/chat/chat-conversation"
 import { AnswerChart } from "@/components/shared/chat/answer-chart"
 import { CellBadge, SummaryCards, replySummary } from "@/components/shared/chat/answer-summary-parts"
-import { Steps, FailedSystems, EmptySystems, PlanCard, latestPlan } from "@/components/shared/chat/steps"
+import { PlanCard, latestPlan } from "@/components/shared/chat/plan-card"
+import { Steps, FailedSystems, EmptySystems } from "@/components/shared/chat/steps"
 
 /** Yazılmakta olan cevap: atıflar bitince bağlanır (kaynak listesi `done` ile gelir). */
 function SpeakerLabel({ speaker, fallback }: { speaker?: ChatSpeaker; fallback: string }) {
@@ -70,7 +71,7 @@ export function AssistantAnswer({
   return (
     <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
       <SpeakerLabel speaker={speaker} fallback={speaker ? speaker.name : t("Asistan")} />
-      {!detailsElsewhere && plan && plan.length > 0 && <PlanCard items={plan} />}
+      {!detailsElsewhere && plan && plan.items.length > 0 && <PlanCard plan={plan} />}
       {summary && <SummaryCards cards={summary.cards} counted={summary.counted} />}
       <div className="flex flex-col gap-2 text-sm leading-relaxed break-words">
         {parseAnswer(result.answer).map((block, i) => (

@@ -11,7 +11,6 @@ const base: Definition = {
   mcp_write: false,
   code_exec: false,
   code_network: false,
-  planning: false,
   subtasks: false,
   user_memory: false,
   assistant_memory: false,
@@ -125,5 +124,29 @@ describe("diffDefinitions › arama kipi (RM)", () => {
       { definition: { ...base, retrieval_mode: "routed" }, collection_ids: [] }
     )
     expect(changed.settings).toEqual([{ field: "retrieval_mode", from: "always", to: "routed" }])
+  })
+})
+
+describe("diffDefinitions › plan (PY)", () => {
+  const diff = (a: Partial<Definition>, b: Partial<Definition>) =>
+    diffDefinitions(
+      { definition: { ...base, ...a }, collection_ids: [] },
+      { definition: { ...base, ...b }, collection_ids: [] }
+    )
+
+  it("anahtarsız mod ile off aynı", () => {
+    expect(diff({}, { plan_mode: "off" }).empty).toBe(true)
+  })
+
+  it("mod, plan onayı ve iş akışı farkı; zorunlu satır işaretli", () => {
+    const d = diff(
+      { workflow: [{ text: "Bülteni oku", required: false }] },
+      { plan_mode: "always", plan_approval: true, workflow: [{ text: "Bülteni oku", required: true }] }
+    )
+    expect(d.settings).toEqual([
+      { field: "plan_mode", from: "off", to: "always" },
+      { field: "plan_approval", from: "false", to: "true" },
+    ])
+    expect(d.workflow).toEqual({ added: ["Bülteni oku (zorunlu)"], removed: ["Bülteni oku"] })
   })
 })

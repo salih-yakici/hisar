@@ -242,5 +242,10 @@
   "Kurumun saat diliminde ({{zone}})": "In the organization's time zone ({{zone}})",
   "Cron ifadesini yaz.": "Enter the cron expression.",
   "Bir asistan seç.": "Select an assistant.",
-  "Görevin işini yaz.": "Write what the task should do."
+  "Görevin işini yaz.": "Write what the task should do.",
+  "Koşu başına plan adımı (yeniden plan dahil)": "Plan steps per run (re-planning included)",
+  "Planın en uzun süresi (sn)": "Plan time limit (s)",
+  "Planın jeton bütçesi": "Plan token budget",
+  "Plansız işte plana geçmeden önceki araç çağrısı (0 = kapalı)": "Tool calls before switching to a plan (0 = off)",
+  "Planın en uzun süresi": "Plan time limit"
 }

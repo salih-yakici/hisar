@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { z } from "zod"
-import { WIZARD_STEPS } from "@/features/assistants/schemas"
+import { WIZARD_STEPS } from "@/features/assistants/wizard-steps"
 import { AssistantPage } from "./-assistant/assistant-page"
 
 const STEP_IDS = WIZARD_STEPS.map((s) => s.id)

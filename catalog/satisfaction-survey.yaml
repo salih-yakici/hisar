@@ -1,5 +1,5 @@
 slug: satisfaction-survey
-version: 1
+version: 2
 name: Memnuniyet anketi
 description: 'Müşteriyle kısa sesli memnuniyet anketi yapar: katılım onayı, 1–10 puan ve nedeni, tekrar aranma isteği ve
   uygun gün. Sonuçlar görüşme sonucu olarak kaydedilir; kurumun sistemi webhook ve API ile alır.'
@@ -12,6 +12,7 @@ model: strong
 temperature: 0.2
 output_format: markdown
 max_tool_calls: 2
+plan_mode: "off"              # PY K6: sesli anket akışı talimatta (tırnaklı: YAML off → false)
 tools: []
 voice:
   greeting: Merhaba, ben kurumumuzun sanal asistanıyım. Hizmetimizle ilgili bir dakikalık kısa bir ankete katılır mısınız?

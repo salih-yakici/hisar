@@ -38,6 +38,15 @@ async def test_catalog_lists_yaml_templates(client, idp, world):
     assert ik["verified"] is False and ik["definition"]["model"] == "strong" and ik["example_questions"]
 
 
+async def test_catalog_plan_mode_only_when_template_gives_it(client, idp, world):
+    """PY kabul 1 (K6 kapanışı): plan modunu vermeyen şablonda boş (yeni asistanın varsayılanı ön yüzde); veren
+    şablonda değeri. Saklı asistanın anahtarsız = `off` kuralı ayrı (tanım okuma yolu)."""
+    await _setup(client, idp, world)
+    modes = {t["slug"]: t["definition"]["plan_mode"] for t in (await client.get("/catalog/assistants")).json()}
+    assert (modes["general-document"], modes["vulnerability-impact-analysis"], modes["satisfaction-survey"]) == (
+        None, "when_needed", "off")
+
+
 async def test_fork_template_with_collections_three_clicks(client, idp, world):
     await _setup(client, idp, world)
     col = await _collection(client, "İK", ["ik"])
@@ -113,6 +122,40 @@ async def test_retrieval_mode_saved_returned_and_validated(client, idp, world):
     assert r.json()["error"]["code"] == "forbidden"
     await _setup(client, idp, world, "rakip")
     r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found")
+
+
+async def test_plan_mode_and_workflow_saved_returned_and_validated(client, idp, world):
+    """PY adım 1: `plan_mode` ve `workflow` kaydedilir ve döner; plan modu kapalıyken iş akışı ya da plan onayı 422.
+    Plan modu gönderilmezse `off`; eski `planning` girişte artık okunmaz (PY adım 6c; saklı tanımda okunur), kapalı
+    modda plan onayı göndermeyen gövde 422 almaz (TESLİM NOTU 8); başka kurum 404."""
+    await _setup(client, idp, world)
+    a = await _create(client, [], publish=False)
+    d = a["definition"]
+    assert (d["plan_mode"], d["workflow"], "planning" in d) == ("off", [], False)
+    rows = [{"text": "Etkilenen sistemleri bul", "required": True}, {"text": "Raporu yaz", "required": False}]
+    body = {"name": "x", "collection_ids": []}
+
+    async def put(definition):
+        return await client.put(f"/assistants/{a['id']}", json=body | {"definition": definition}, headers=CSRF)
+
+    r = await put(d | {"plan_mode": "always", "workflow": rows, "plan_approval": True})
+    assert r.status_code == 200, r.text
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (got["plan_mode"], got["workflow"], got["plan_approval"]) == ("always", rows, True)
+    for bad in ({"plan_mode": "off", "workflow": rows}, {"plan_mode": "off", "plan_approval": True},
+                {"plan_mode": "hep"}, {"plan_mode": "always", "workflow": [{"text": "", "required": True}]}):
+        r = await put(d | bad)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), bad
+    unset = {k: v for k, v in d.items() if k not in ("plan_mode", "workflow")}
+    r = await put(unset | {"plan_approval": False})                             # kapalı mod (teslim notu 8)
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (r.status_code, got["plan_mode"], got["plan_approval"], got["workflow"]) == (200, "off", False, [])
+    r = await put(unset | {"planning": True})                                   # eski anahtar girişte yok sayılır
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (r.status_code, got["plan_mode"], "planning" in got) == (200, "off", False)
+    await _setup(client, idp, world, "rakip")
+    r = await put(d | {"plan_mode": "always"})
     assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found")
 
 

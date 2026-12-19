@@ -324,10 +324,15 @@
             "title": "Plan Approval",
             "type": "boolean"
           },
-          "planning": {
-            "default": false,
-            "title": "Planning",
-            "type": "boolean"
+          "plan_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "retrieval_mode": {
             "$ref": "#/components/schemas/RetrievalMode",
@@ -425,6 +430,21 @@
                 "type": "null"
               }
             ]
+          },
+          "workflow": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WorkflowStepIO"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workflow"
           }
         },
         "required": [
@@ -2544,6 +2564,16 @@
         "title": "OutcomeIO",
         "type": "object"
       },
+      "PlanMode": {
+        "description": "Plan modu (PY K12): çok adımlı işte asistan önce planı çıkarır, adımları sırayla yürütür.",
+        "enum": [
+          "off",
+          "when_needed",
+          "always"
+        ],
+        "title": "PlanMode",
+        "type": "string"
+      },
       "RecentErrorOut": {
         "properties": {
           "assistant_name": {
@@ -3103,6 +3133,27 @@
         ],
         "title": "WaitKind",
         "type": "string"
+      },
+      "WorkflowStepIO": {
+        "description": "İş akışı satırı (PY K2): planın içermesi gereken adım; `required` → plan bu adımı atlayamaz.",
+        "properties": {
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "WorkflowStepIO",
+        "type": "object"
       }
     }
   },

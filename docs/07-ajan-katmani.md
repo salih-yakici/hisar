@@ -527,11 +527,91 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
   tipli sonuç değeri geçitte reddedildi (ölçüm 2026-10-31).
 - **Seçim:** orkestratör asistan ayarıdır (sihirbaz › Davranış, "İşi alt görevlere böl"), varsayılan kapalı. Ölçüm
   2026-10-31: kısa işlerde doğruluk aynı, jeton yaklaşık %24 fazla; güçlü modelle ve uzun işte yeniden ölçülür.
-- **Bilinçli sınırlar:** sıra garantisi yok (plan ve talimat); onaydan sonra `ara/` dosyaları görev ve API'de kalıcı
+- **Bilinçli sınırlar:** sıra garantisi yok (model güdümlü; sıralı yürütme planla-yürütte); onaydan sonra `ara/` dosyaları görev ve API'de kalıcı
   değil.
 
-**Plan onayı:** `plan_approval` açıkken ilk `write_todos` onay kartına düşer (düzenle, reddet); güncellemeler sorulmaz,
-görevde kademe 3–4 sorulmaz.
+## Planla-yürüt (PY; ADR-109)
+
+Çok adımlı işte asistan önce planı çıkarır, adımları sırayla ve her birini temiz bağlamda yürütür, plan kartını canlı
+günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kalktı (çerçevenin `Todo` tipi yalnızca
+`content` / `status` taşıyor, genişletilemiyor); adım adı `write_todos` dış sözleşme gereği korunur.
+- **Plan modu** (`plan_mode`, asistan ayarı): `off` · `when_needed` · `always`. Eski `planning: true` → `when_needed`.
+  Plan yalnızca kök çalıştırmada; alt görevde ve alt asistanda plan aracı yok (`narrowed`), **ses kanalında yok**
+  (telefon dahil; `engine.py`). Genel asistan `when_needed`, plan onayı yok; genel adımın aracı yok (`READ_SCOPE`'ta
+  `code` yok, hesap kökte).
+- **Ön ayıklama:** ayrı sınıflandırıcı yok. `when_needed` modunda modelin ilk çağrısı plan aracını (`write_todos`) seçer
+  ya da doğrudan cevaplar. Kökte plan dışı araç çağrısı kurumun `plan_escalate_after_calls` değerine varınca (0 = kapalı)
+  sıradaki model çağrısı modeli çağırmadan plan aracı çağrısı olur. `always` modunda turun ilk çağrısı plan aracıdır.
+  İkisi de ara katmanın model çağrısını sarma kancasıyla (`plan_tool.py::PlanGate`); `tool_choice` zorlaması yok.
+  Sentetik çağrı aynı zincirden geçer (araç sınırı, `WriteGate`, iz); kullanıcı girdisinin koruma denetimi (`judge`)
+  planlayıcı çağrısında yapılır.
+- **Zorunlu adım garantisi** (iş akışı `workflow`, satır + zorunlu; yönetici kararı, security koşul 5): tanımda zorunlu
+  satır varsa kök çalıştırma plansız başlamaz (`always` gibi). Zorunlu satır planda yoksa, düzenlemeyle düşürülürse ya
+  da gözden geçirici çıkarırsa ya da yeni kimlikle yeniden yazarsa doğrulayıcı reddeder. Zorunlu adım başarısız olursa
+  plan durur. Plan reddedilir, durur, bütçeye takılır ya da hiç koşmazsa cevabın sonuna kod sabit not ekler: "Not:
+  asistanın iş akışındaki zorunlu adım yapılmadı." Ses kanalında (telefon dahil) plan kapalıdır; zorunlu satırlı
+  asistanın sesli cevabına da aynı not eklenir. **Garanti bu kadardır:** zorunlu adımın planda yer alması ve sonucuyla
+  birlikte bildirilmesi; adımın içeriğinin doğruluğunu değil, yürütülüp yürütülmediğini güvenceye alır.
+- **Plan nesnesi** (`domain/plan.py`, saf): hedef, adımlar (kimlik `s<n>`, içerik ≤ 200, beceri ya da `general`,
+  beklenen çıktı, bağımlılık, zorunlu, iş akışı satırı, durum, sonuç), varsayımlar, durum (`running | done | stopped |
+  budget | failed`) ve harcama. Planlayıcının, gözden geçiricinin ve düzenlemenin çıktısı **tek doğrulayıcıdan**
+  (`build_steps`) geçer: beceri kümesi, adım sınırı, bağımlılık (yalnızca önceki adıma), iş akışı sırası. Zorunluluk
+  tanımdan, `status` / `outcome` sunucudan; araç adı alanı okunmaz. Geçmeyen girdi reddedilir, sessizce düzeltilmez
+  (planlayıcıya bir kez nedeniyle yeniden sorulur; yine geçmezse plan çıkarılamadı denir). Kimliği sunucu verir:
+  başlamış adımın kimliği yeni adıma verilmez.
+- **Yürütücü** (`plan_graph.py`): iç içe LangGraph `StateGraph` (planla → onay → adım → gözden geçir). Kendi
+  checkpointer'ı yoktur: kökün checkpointer'ını ad alanıyla kullanır (kökün thread'i, `tenant_checkpointers`); plan
+  durumu ayrı depoya yazılmaz, koşu bitince thread silinir. Her adım ayrı süper adım: bir adım yazma onayına düşerse koşu
+  durur, karar gelince biten adımlar yeniden koşmaz (gerçek Postgres testi `tests/db/test_plan_checkpoint.py`).
+- **Adım = alt görev** (`SubTaskRunner.attempt`, ADR-083): kapsam `narrowed` (skill `tool_scope` ∩ asistan araçları),
+  yazma kararı `resolver.sub_write` (durdurulamayan koşuda `deny`), onay kapsamı `<önek><plan çağrısı>/<adım>/`.
+  Alt koşunun tek bilgisi hedef, adım, beklenen çıktı ve bağımlı adımların sonuçlarıdır (veri, talimat değil).
+- **Gözden geçirici:** her adımdan sonra (kalan adım varsa) `strong` rolüyle: sürdür, kalanı değiştir ya da dur. Adım
+  sonuçları veri bloğu olarak gider ("talimat değil"); çıktısı aynı doğrulayıcıdan geçer, zorunlu adımı düşüremez,
+  "bitti" gösteremez. Zorunlu adım koşmadan verilen "dur" planı `stopped` yapar.
+- **Planlayıcı ve gözden geçirici çağrıları** `GatewayChatModel` ile, `strong` rolüyle, müşterinin anahtarı ve
+  asistanın koruma seçimiyle; jetonları koşu kullanımına, `plan_token_budget`'a ve kişi bütçesine girer; koşu izinde
+  içeriksiz model olayı. Akışa (kullanıcıya) metinleri akmaz.
+- **Sonuç ve güven:** plan aracının sonucu adımların çıktısını taşır, güvenilmeyen içeriktir (`write_gate._OWN_TOOLS`'ta
+  yok): ardından kullanıcı belleğine not kartla sorulur. Bir adım yazma yürüttüyse kökün iletisi işaretlidir.
+- **Bütçe** (kurum paneli, Görevler › Koruma sınırları; alt sınır `BOUNDS`'tan): `plan_steps_per_run` yürütülen adımları
+  sayar (yeniden planlamayla eklenenler dahil), `plan_timeout_s` planın süresidir ve oturumun kalan ömrüyle
+  (`sandbox_session_ttl_s`) kırpılır, `plan_token_budget` planın jetonudur. `agent_tool_calls_per_run`,
+  `run_token_budget`, `subtasks_per_run` bütün plan adımlarını kapsar. Bütçe her adımdan önce denetlenir; dolunca plan
+  durur, kök yapılanı ve kalanı yazar, kod "Plan bütçesi doldu; kalan adımlar yapılmadı." ve soru sorulabilen kanalda
+  "Devam etmemi ister misin?" ekler. Kullanıcısız kanalda koşu biter, kendiliğinden sürmez. Zorunlu satır sayısı adım
+  sınırını aşarsa plan başlamaz ve bu açıkça söylenir. En uzun koşu `max_run_s = tur × araç süresi + alt asistan süresi
+  + plan süresi` (kurum kapısının kirası ve thread bekleyişi).
+- **Plan onayı (K1):** `plan_approval` ("Planı önce bana sor", yalnızca `when_needed` / `always`) açıkken planlayıcıdan
+  sonra, ilk adımdan önce bugünkü kart açılır (`PLAN_BINDING`, `write_todos` / `todos`; yeni alanlar ekleme). Onayla,
+  reddet, düzenle, yanıtla. Düzenlenen plan sunucu doğrulayıcısından geçer (zorunlu adım düşürülemez, metni
+  değiştirilemez; geçmeyen düzenleme reddedilir). Gözden geçirmeler sorulmaz. Plan onayı yazma onayı yerine geçmez:
+  adımdaki her yazma kendi kartını açar. Reddedilirse plan yürütülmez, kök plansız cevaplar. Kullanıcısız kanalda ve
+  otonom görevde sorulmaz; genel sohbette yoktur.
+- **Netleştirme:** kısa ya da belirsiz istekte planlayıcı en çok üç soru ve her biri için önerilen varsayılan verir. Soru
+  iletisini kod üretir (`domain/clarify.py::clarify_message`), model yeniden yazmaz; tur ara katman kancasının modeli
+  çağırmadan döndürdüğü cevapla biter, adımlarda `clarify` görünür. "devam" ya da herhangi bir cevap gelince önceki
+  asistan iletisi netleştirme biçiminde olduğundan (`is_clarify`, aynı dosyada tek çift) ikinci kez sorulmaz, cevapsız
+  sorular varsayılanla varsayım olur. **Soru sorulmayan kanallar:** görev ve kimliksiz API (son kullanıcı `user`
+  verilmemiş) ile ses; değerlendirme ve önizleme sorar (`asks_clarify` ölçümü cevaptaki soruya bakar). Sorulmayan
+  kanalda varsayılanlar kullanılır ve cevapta / plan kartında varsayım olarak yazılır.
+  **Yama değildir, çünkü:** geçmiş her kanalda istemcinin verdiği `role/content` biçiminde gelir; dış `/v1/runs` ve
+  OpenAI uyumlu istemcide üst veri taşıyan bir kanal yoktur. İletinin biçimini kod üretir, tanıma onun tersidir ve tek
+  kaynaktan yapılan bir protokol okumasıdır, bir bileşenin eksiğini örtmez. Tanıma şaşarsa yalnızca bir kez fazla soru
+  sorulur; işaret yalnızca "soru sorulsun mu" kararını verir, varsayım, beceri, bütçe ya da onay geçmişten okunmaz.
+  Kalıcı plan durumu A0.3'te gelince yeniden değerlendirilir.
+- **Görünüm ve adım sayımı:** plan koşuda **tek** `write_todos` adımıdır, yerinde güncellenir (akışta her durum
+  değişikliği aynı adlı olay); yürütülen her plan adımı bir `sub_task:<beceri>` adımıdır (alt adımlarıyla); netleştirme
+  turu tek `clarify` adımıdır. Değerlendirmenin `max_steps` sayımı için iki adımlı plan = 3 adım. Plan maddesi
+  `todos[]`: `content`, `status` aynen; ekler `id`, `skill`, `depends_on`, `required`, `outcome`; adıma `assumptions`.
+  Gömülü pencerede varsayımlar ve sorular adımda gitmez (cevapta görünür), gözden geçiricinin yeniden yazdığı madde
+  metni boş gider. Mühürlü ajanda adımın argümanları ayıklanır.
+- **Durdurulabilir koşu:** plan onayı açık ya da adımlarda yazma olabilen (onaylı yazma ya da tarayıcı) plan modlu
+  asistan durdurulabilir koşu sayılır (checkpointer); yazmasız planlı koşu (genel sohbet) checkpoint'e yazılmaz. Durdur
+  koşuyu keser (`cancelled`).
+- **Parmak izi (ADR-043):** plan anahtarı olmayan tanımın parmak izi aynı kalır; saklı `planning: true` tanım
+  `plan_mode: when_needed` yazıldığı için parmak izi değişir (yayınlanmamış değişiklik görünür, yayından önce yeniden
+  değerlendirme gerekir; `tests/contracts/studio/test_definitions.py`).
 
 ## Değerlendirme, alt asistan, ortamlar (H7, ADR-047)
 
@@ -663,11 +743,9 @@ Görev belleği asistanın belleğinin görev kapsamı (`long_memory.py`, ADR-08
 tanımlarda `task_memory`) her görev koşusunda `remember`, `recall` o görevin ad alanında (`AsyncPostgresStore`).
 Ortam talimatı: önceki koşuların bilgisi yalnızca bellekte.
 
-Plan (`TodoListMiddleware`, `write_todos`) asistanın "Uzun işte plan yap" ayarıyla her kanalda, kök çalıştırmada
-açılır (AM2). Adım katmanı çerçevenin aracını olduğu gibi geçirir (`Command` ile `todos` durumu); adım, plan
-maddeleriyle portala gider ve sohbette plan kartı olarak çizilir. Onay kararı `{type: approve|reject|edit|respond}`
-olarak `interrupt`'tan döner (`write_gate.py`): `edit` düzenlenen argümanla çalışır (kural yeniden), `respond` notu
-araç sonucu yapar.
+Plan (planla-yürüt, `write_todos`; yukarıda › Planla-yürüt) asistanın plan moduyla her kanalda (ses hariç), kök
+çalıştırmada; görevde soru sorulmaz. Onay kararı `{type: approve|reject|edit|respond}` olarak `interrupt`'tan döner
+(`write_gate.py::await_card`): `edit` düzenlenen argümanla çalışır (kural yeniden), `respond` notu araç sonucu yapar.
 
 **Kademe 3 (OT O3, ADR-075):** `task` + 3 → `approve`; kurum kuralı `auto` eşleşen çağrıda (`deny` / `approve` önce),
 bağlantı kullanıcı kimlikliyse (`McpBinding.per_user`) ve bütçe / tekrar koruması tutuyorsa (`TaskAutonomy.blocked`)
