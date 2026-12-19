@@ -7,6 +7,7 @@ from datetime import date
 from enum import StrEnum
 from typing import Any
 
+from modules.inference.contract.reasoning import ReasoningSpec
 from modules.inference.contract.sampling import SamplingParam
 
 ROLES = ("strong", "medium", "judge", "embedding", "reranker", "guard", "stt", "tts")
@@ -42,6 +43,7 @@ class AvailableModel:
     name: str                   # dışarıya görünen ad, ör. "hisar-qwen3.8-27b"
     context: int
     sampling: tuple[SamplingParam, ...] = ()    # asistanın Gelişmiş bölümü (MAY); şemasız modelde boş
+    reasoning: ReasoningSpec | None = None      # düşünme seviyesi seçimi (RE); yeteneği olmayan modelde None
 
 
 @dataclass(frozen=True)
@@ -79,6 +81,7 @@ class Model:
     replacement: str | None = None      # emekli modelin yerine geçen açık modelin dışarıya görünen adı
     retired_on: date | None = None      # emeklilik tarihi (emekli modelde zorunlu)
     sampling: tuple[SamplingParam, ...] = ()    # asistanda ayarlanabilen parametreler (MAY; yalnızca sohbet modeli)
+    reasoning: ReasoningSpec | None = None      # düşünme yeteneği (RE; yalnızca sohbet modeli)
 
 
 def gpu_share_total(models: Iterable[Model]) -> float:
@@ -157,7 +160,8 @@ class ModelCatalog:
     def available_models(self, tenant_id: object) -> list[AvailableModel]:
         """Kurumun asistanda seçebileceği modeller (yerel, `customer = true`). Kiracı parametresi kurum bazlı açma
         için (§16, b); bugün her kurum aynı listeyi görür."""
-        return [AvailableModel(role, self.name(role), self.roles[role].context, self.roles[role].sampling)
+        return [AvailableModel(role, self.name(role), self.roles[role].context, self.roles[role].sampling,
+                               self.roles[role].reasoning)
                 for role in ASSISTANT_ROLES if role in self.roles and self.roles[role].customer]
 
     def api_models(self, tenant_id: object) -> list[ApiModel]:

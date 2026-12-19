@@ -2392,7 +2392,7 @@
         "type": "object"
       },
       "AvailableModelOut": {
-        "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).\n`sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste.",
+        "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).\n`sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste. `reasoning`: Davranış\nadımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez).",
         "properties": {
           "context": {
             "title": "Context",
@@ -2401,6 +2401,16 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasoningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "role": {
             "title": "Role",
@@ -11496,6 +11506,45 @@
           "down"
         ],
         "title": "RatingDayOut",
+        "type": "object"
+      },
+      "ReasoningEffort": {
+        "description": "Modelin cevaptan önce ne kadar düşüneceği (OpenAI / vLLM `reasoning_effort` sözlüğü; sıra azdan çoğa).\nModel hangilerini desteklediğini models.toml'da seçer; yeni değer önce ön yüz satırı, sonra burada (enum ekleme\nkuralı).",
+        "enum": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "title": "ReasoningEffort",
+        "type": "string"
+      },
+      "ReasoningOut": {
+        "description": "Modelin düşünme yeteneği (RE): seçilebilen seviyeler (azdan çoğa), alan boşken sunucunun uyguladığı seviye\n(`default`) ve yeni asistanın ön değeri (`suggested`).",
+        "properties": {
+          "default": {
+            "$ref": "#/components/schemas/ReasoningEffort"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/ReasoningEffort"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "suggested": {
+            "$ref": "#/components/schemas/ReasoningEffort"
+          }
+        },
+        "required": [
+          "levels",
+          "default",
+          "suggested"
+        ],
+        "title": "ReasoningOut",
         "type": "object"
       },
       "RecentErrorOut": {

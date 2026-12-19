@@ -8,7 +8,7 @@ from apps.portal_api.api.platform.access_map import ACCESS
 from apps.shared.wiring.catalog import assistant_sampling, get_model_catalog
 from hisar_core.config import INFRA_DIR
 from hisar_core.permissions import Perm
-from modules.inference.contract import ApiModel, SamplingParam
+from modules.inference.contract import ApiModel, ReasoningSpec, SamplingParam
 from modules.inference.domain.catalog import parse
 
 from .test_chat_api import _setup
@@ -60,7 +60,8 @@ async def test_available_models_are_catalog_roles_with_real_names(client, idp, w
     assert r.status_code == 200, r.text
     cat = get_model_catalog()
     assert r.json() == [{"role": role, "name": cat.name(role), "context": cat.model(role).context,
-                         "sampling": [_param_json(p) for p in cat.model(role).sampling]}
+                         "sampling": [_param_json(p) for p in cat.model(role).sampling],
+                         "reasoning": _reasoning_json(cat.model(role).reasoning)}
                         for role in ("strong", "medium")]
     assert all(m["name"].startswith("hisar-") for m in r.json())
 
@@ -68,6 +69,31 @@ async def test_available_models_are_catalog_roles_with_real_names(client, idp, w
 def _param_json(p: SamplingParam) -> dict[str, object]:
     return {"name": p.name.value, "integer": p.integer, "low": p.low, "high": p.high, "default": p.default,
             "step": p.step}
+
+
+def _reasoning_json(spec: ReasoningSpec | None) -> dict[str, object] | None:
+    if spec is None:
+        return None
+    return {"levels": [e.value for e in spec.levels], "default": spec.default.value, "suggested": spec.suggested.value}
+
+
+async def test_available_models_carry_model_reasoning_capability(client, idp, world):
+    """RE: sihirbazın Davranış adımı seviyeleri rolün modelinden (models.toml `reasoning`) GET /models'tan alır;
+    tablosu olmayan modelde alan null (ekranda görünmez)."""
+    await _setup(client, idp, world)
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    table = {"levels": ["none", "low", "high", "xhigh"], "default": "none", "suggested": "high"}
+    for backend in ("ollama", "vllm"):
+        raw[backend]["models"][raw[backend]["roles"]["medium"]].pop("reasoning", None)
+        raw[backend]["models"][raw[backend]["roles"]["strong"]]["reasoning"] = table   # aynı modelse ikisinde de
+    cat = parse(raw, get_model_catalog().backend)
+    client._transport.app.dependency_overrides[get_model_catalog] = lambda: cat  # type: ignore[attr-defined]
+    r = await client.get("/models")
+    assert r.status_code == 200, r.text
+    by_role = {m["role"]: m for m in r.json()}
+    assert by_role["strong"]["reasoning"] == table
+    if cat.model("medium").key != cat.model("strong").key:
+        assert by_role["medium"]["reasoning"] is None
 
 
 async def test_available_models_carry_model_sampling_schema(client, idp, world):

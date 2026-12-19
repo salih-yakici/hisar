@@ -13,12 +13,17 @@ diskte durur, açılışa hazırdır; emekli model kaldırılmıştır. `ModelCa
 aralığını ve önerisini bildirir (`Model.sampling`); adlar kapalı listeden (`SamplingName`). Değer temizleme kuralı tek
 yerde: `clean_sampling` (studio kayıtta katı, harness çağrıda yumuşak kullanır).
 
+Düşünme seviyesi (RE, ADR-026 eki): sohbet modeli desteklediği seviyeleri, sunucu varsayılanını ve yeni asistanın ön
+değerini bildirir (`Model.reasoning`, `ReasoningSpec`); adlar kapalı listeden (`ReasoningEffort`). Temizleme kuralı
+tek yerde: `clean_reasoning`.
+
 Sözleşme paketi (studio, knowledge gibi; 400 satır sınırı, RE adım 1): alt dosyalar aynı kurala tabidir (yalnızca
 stdlib, hisar_core, öteki sözleşmeler). Öteki modüller ve süreçler yalnızca `modules.inference.contract` import eder;
 kök, bölmeden önceki `contract.py`'nin bütün üst düzey adlarını dışa aktarır.
 
 - `catalog.py`: roller, model türü ve durumu, `Model`, `ModelCatalog`.
 - `sampling.py`: örnekleme parametreleri ve temizleme kuralı (MAY).
+- `reasoning.py`: düşünme seviyesi, modelin yeteneği ve temizleme kuralı (RE).
 - `gateways.py`: gömme, yeniden sıralama, ses ve tek seferlik sohbet geçitleri.
 - `pricing.py`: fiyat yüzeyi (ops-api).
 """
@@ -57,6 +62,11 @@ from modules.inference.contract.pricing import (
     PriceChange,
     Pricing,
 )
+from modules.inference.contract.reasoning import (
+    ReasoningEffort,
+    ReasoningSpec,
+    clean_reasoning,
+)
 from modules.inference.contract.sampling import (
     SAMPLING_BOUNDS,
     SamplingName,
@@ -87,6 +97,8 @@ __all__ = [
     "PriceChange",
     "Pricing",
     "REQUIRED_ROLES",
+    "ReasoningEffort",
+    "ReasoningSpec",
     "ROLES",
     "RerankGateway",
     "RerankUnavailableError",
@@ -96,6 +108,7 @@ __all__ = [
     "SpeakerRegistry",
     "SpeechStreamer",
     "TENANT_ROLES",
+    "clean_reasoning",
     "clean_sampling",
     "gpu_share_total",
 ]
