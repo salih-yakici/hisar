@@ -408,8 +408,9 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   modele gider. Yüklemede: 415 `unsupported_document_type`, 413 `document_too_large` / `archive_too_large`,
   422 `scanned_pdf` / `encrypted_document` / `empty_document` / `parse_failed` (OCR yok), 429 `rate_limited`.
   Ayrıntıda kullanıcı iletisi `attachments[{id, filename, chars, truncated}]` (metin dönmez).
-- Genel asistan (ADR-037): dokümansız yerleşik asistan, her zaman konuşma geçmişiyle; `target_kind=general`,
-  `target_id` yok. Kurum kapattıysa 403 `general_assistant_disabled`. Geri bildirim verilir, paylaşılmaz.
+- Genel asistan (ADR-037): yerleşik asistan, her zaman konuşma geçmişiyle; portal genel sohbetinde yetenekleri kurum
+  anahtarlarıyla açılır (GY), API ve görevde dokümansızdır; `target_kind=general`, `target_id` yok. Kurum kapattıysa
+  403 `general_assistant_disabled`. Geri bildirim verilir, paylaşılmaz.
   Kurum dosya eklemeyi kapattıysa (`file_upload`, GY) `attachment_ids` 403 `general_attachments_disabled`; karar ek
   aranmadan verilir (olmayan ya da başkasının ek kimliği de aynı yanıtı alır). Konuşmanın önceki ekleri o sürece
   modele ve sandbox'a gitmez, silinmez; anahtar açılınca geri gelir. Belge araması açıksa (`documents`) gruplar genel
@@ -445,6 +446,7 @@ GET /tenants/me/general-assistant          → {enabled, instructions, changed_b
                                               documents, user_memory, web_search}   (chat.use; ADR-037)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
                                               user_memory?, web_search?}  → aynı   (studio.assistants.manage)
+                                              (instructions verilmezse boşalır; anahtarlar verilmezse değişmez)
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
 PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```

@@ -7,6 +7,7 @@ sayısı; talimat metni ve koleksiyon adı yok."""
 import uuid
 
 from hisar_core.identity import Role
+from modules.knowledge.contract import MAX_COLLECTIONS
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
@@ -51,7 +52,7 @@ async def test_collections_need_permission_and_stay_in_tenant(client, idp, world
     assert "collection_ids" not in (await client.get(URL)).json()                      # TN1: ayar yanıtında yok
     detail = [d for _t, a, _r, d in world.audit if a == "general_assistant.changed"][-1]
     assert detail["collections"] == 1 and "Gizli" not in str(detail) and col["id"] not in str(detail)
-    too_many = {"collection_ids": [str(uuid.uuid4()) for _ in range(21)]}
+    too_many = {"collection_ids": [str(uuid.uuid4()) for _ in range(MAX_COLLECTIONS + 1)]}
     assert (await client.put(COLLECTIONS, json=too_many, headers=CSRF)).status_code == 422
 
     archived = await _collection(client, "Arşiv")

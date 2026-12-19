@@ -1,6 +1,6 @@
-"""HTTP sözleşmesi: genel asistan ve Sohbet ekranı (ADR-037) — dokümansız yerleşik asistan, konuşma geçmişiyle;
-kurum kapatabilir / talimat ekler (owner/admin); geçmiş bütün hedefleri adlarıyla listeler; geri bildirim
-paylaşılmaz."""
+"""HTTP sözleşmesi: genel asistan ve Sohbet ekranı (ADR-037) — yerleşik asistan, konuşma geçmişiyle; yetenekleri
+kurum anahtarlarıyla (GY); kurum kapatabilir / talimat ekler (owner/admin); geçmiş bütün hedefleri adlarıyla
+listeler; geri bildirim paylaşılmaz."""
 from hisar_core.identity import Role
 from tests.contracts.platform.fakes import claims
 
