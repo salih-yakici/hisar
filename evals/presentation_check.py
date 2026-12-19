@@ -14,13 +14,15 @@ yüklenir): Pillow ile PNG.
 
 Şablon kuralları (`template_findings`) OS'nin kendi kopyasıdır (teslim notu 7): 0 slayt, beş yerleşim rolü (kapak,
 bölüm, başlık + içerik, yalnız başlık, boş), makro / ActiveX / OLE / gömülü nesne / dış ilişki yok, yerleşim kutuları
-slayt içinde ve yatayda ortalı. SM'nin izin listeli doğrulayıcısıyla sınanmadı, SM adım 15'te sınanır
+slayt içinde ve yatayda ortalı. SM adım 15'ten beri iki şablon SM'nin kendi yükleme denetçisinden de geçer
+(`run_presentation.sm_findings`; kuru koşu ve test): SM kabul eder, saklanan bayt yüklenenle aynıdır
 (`TEMPLATE_RULES_NOTE`).
 
 Deste denetimi (`check_deck`, geçerli dosya = bütün ölçütler geçer; `CRITERIA`):
 - `opens` paket python-pptx ile açılır
 - `template` tema renk ve yazı tipi şemaları, slayt boyutu ve yerleşimler (ad + yer tutucu kutuları) şablonla aynı
-- `logo` logo resmi (aynı SHA-1) en az bir slaytta
+- `logo` logo resmi (aynı SHA-1) en az bir slaytta; başvuru motorun sakladığı logodur (SM yüklemede yeniden kodlar,
+  koşucu `run_presentation.stored_logo` verir)
 - `chart` beklenen grafik PowerPoint'in kendi grafiği (resim değil): tür ailesi, kategoriler, seri adları ve değerleri
 - `no_formula` gömülü Excel sayfalarında `<f>` (formül) öğesi yok (security koşulu)
 - `bounds` şekiller slayt sınırı içinde
@@ -79,9 +81,9 @@ TEMPLATES: Mapping[str, Theme] = {
     "kurum-yesil": Theme(accent1="2E7D32", accent2="F9A825", major="Cambria", minor="Calibri"),
 }
 LOGO_SIZE = (240, 80)
-TEMPLATE_RULES_NOTE = ("şablon kuralları OS'nin kendi kopyası; SM doğrulayıcısıyla sınanmadı, SM adım 15'te sınanır "
-                       "(varsayılan şablonda printerSettings1.bin ve docProps/thumbnail.jpeg var)")
-DEFAULT_PARTS = ("ppt/printerSettings/printerSettings1.bin", "docProps/thumbnail.jpeg")   # SM izin listesinde mi?
+TEMPLATE_RULES_NOTE = ("şablon kuralları OS'nin kendi kopyası; SM yükleme denetçisi de kabul eder "
+                       "(varsayılan şablondaki printerSettings1.bin ve docProps/thumbnail.jpeg dahil)")
+DEFAULT_PARTS = ("ppt/printerSettings/printerSettings1.bin", "docProps/thumbnail.jpeg")   # SM izin listesinde (SM 15)
 FORBIDDEN_PART_MARKS = ("vbaproject", "activex", "oleobject", "embeddings/")
 DECORATION = frozenset({PP_PLACEHOLDER.DATE, PP_PLACEHOLDER.FOOTER, PP_PLACEHOLDER.SLIDE_NUMBER})
 ROLES = ("cover", "section", "title_body", "title_only", "blank")

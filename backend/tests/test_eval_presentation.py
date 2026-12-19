@@ -2,6 +2,9 @@
 ölçütü (iyi deste ve her biri tek ölçütü kırmızı yapan bozuk desteler), metin yargıcı girdisi, kalibrasyon, kapı
 satırları ve kuru koşu (saf; model ve ağ yok). Yanlış denetim, yanlış A2 kararı demektir. Ölçüm sunucuda (SM adım 15).
 
+SM adım 15 (motor bağlaması): şablonlar SM'nin yükleme denetçisinden geçer, logo başvurusu saklanan logodur, SM'nin
+çizicisiyle çizilen deste bütün ölçütleri geçer; koşucu sahte genel API'yle (httpx `MockTransport`) satır kurar.
+
 Desteler test sırasında python-pptx'in açık yazma API'siyle kurulur (emsal `test_parsers.py`); paket bozmaları
 (açılmayan paket, şablonsuz tema, `<f>` içeren gömülü Excel) yalnızca stdlib `zipfile` ile bölüm değiştirerek."""
 import importlib.util
@@ -110,7 +113,7 @@ def test_templates_follow_the_template_rules_and_reopen(name):
     assert {pc.role_of(layout) for layout in prs.slide_layouts} >= set(pc.ROLES)
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         names = z.namelist()
-    # Teslim notu 7: varsayılan şablonun bu iki bölümü var; SM izin listesinde değilse SM adım 15'te reddedilir
+    # Teslim notu 7: varsayılan şablonun bu iki bölümü var; SM denetçisi kabul eder (SM adım 15, aşağıda)
     assert all(part in names for part in pc.DEFAULT_PARTS)
     assert not [n for n in names if any(m in n.lower() for m in ("vba", "activex", "oleobject", "embeddings"))]
 
@@ -493,10 +496,168 @@ def test_dry_run_returns_zero_without_network(monkeypatch, capsys):
     assert runner.main(["--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "40 öğe (20 istek × 2 şablon" in out and "Matris:" in out
-    assert out.count("kurallara uyar") == 2 and "SM doğrulayıcısıyla sınanmadı, SM adım 15'te sınanır" in out
-    assert "motor bağlaması bekliyor" in out
+    assert out.count("OS kuralları uyar; SM denetçisi kabul eder") == 2
+    assert "SM grafik sözleşmesinde (ChartSpec): ifade edilebilir" in out and "parametre şeması:" in out
 
 
-def test_real_run_waits_for_the_engine_binding(monkeypatch):
+def test_real_run_needs_the_measured_template_and_the_key(monkeypatch, capsys):
     _no_network(monkeypatch)
-    assert runner.main([]) == 2
+    assert runner.main([]) == 2 and "--template gerekli" in capsys.readouterr().err
+    monkeypatch.setattr(runner.experiments, "env", lambda name, default=None: None)
+    assert runner.main(["--template", "kurum-lacivert"]) == 2 and "EVAL_API_KEY" in capsys.readouterr().err
+
+
+def test_export_writes_templates_and_raw_logos(tmp_path):
+    written = runner.export(tmp_path, SPEC)
+    assert sorted(p.name for p in written) == ["kurum-lacivert-logo.png", "kurum-lacivert.pptx",
+                                               "kurum-yesil-logo.png", "kurum-yesil.pptx"]
+    assert (tmp_path / "kurum-yesil.pptx").read_bytes() == pc.build_template("kurum-yesil")
+
+
+# --- SM ile uyum (adım 15) ---
+
+@pytest.mark.parametrize("name", list(pc.TEMPLATES))
+def test_templates_pass_the_sm_upload_inspector_unchanged(name):
+    assert runner.sm_findings(name) == []
+
+
+def test_logo_reference_is_the_logo_sm_stores_and_draws_unchanged():
+    stored = runner.stored_logo("kurum-lacivert")
+    assert stored != LOGO                                    # SM yüklemede yeniden kodlar (security koşul 8)
+    assert runner.clean_logo(stored) == stored               # çizimde ikinci geçiş aynı bayt: SHA-1 tutar
+
+
+def test_every_expected_chart_is_a_valid_sm_chart_spec():
+    assert runner.chart_findings(SPEC) == []
+    assert runner.deck_schema_chars() > 0
+
+
+def _engine_deck(entry=ENTRY, template="kurum-lacivert", logo=None) -> bytes:
+    """SM'nin kendi çizicisiyle (docgen domain + python-pptx adaptörü) çizilmiş, isteğe uygun deste."""
+    import json
+
+    from modules.docgen.adapters.measure_fonts import load_fonts
+    from modules.docgen.adapters.pptx_draw import PptxDeckDrawer
+    from modules.docgen.api.deck_wire import deck_from_json
+    from modules.docgen.domain.deck import check_deck as plan_deck
+
+    want = entry["expect"]["chart"]
+    chart = {"schema_version": 1, "type": want["type"], "title": "Satış", "categories": want["categories"],
+             "series": want["series"]}
+    deck = deck_from_json(json.dumps({"schema_version": 1, "title": "Çeyrek satış", "slides": [
+        {"layout": "cover", "vars": {"title": "Çeyreklik satış özeti", "subtitle": "Yönetim kurulu"}},
+        {"layout": "chart_text", "vars": {"title": "Ege en hızlı büyüdü", "chart": chart,
+                                          "bullets": ["Marmara en büyük bölge", "Ege'de artış %30"]}},
+        {"layout": "title_bullets", "vars": {"title": "Öneriler", "bullets": ["Ege'de bayi ağını büyüt",
+                                                                            "Marmara'da kapasiteyi artır"]}},
+        {"layout": "closing", "vars": {"title": "Teşekkürler", "text": "Sorular"}}]}, ensure_ascii=False))
+    stored = runner.stored_logo(template) if logo is None else logo
+    return PptxDeckDrawer(load_fonts()).draw(pc.build_template(template), plan_deck(deck, 40), deck.title, stored)
+
+
+def test_deck_drawn_by_the_sm_engine_passes_every_criterion_with_the_stored_logo():
+    data = _engine_deck()
+    checks = pc.check_deck(data, template=TEMPLATE, logo=runner.stored_logo("kurum-lacivert"),
+                           expect=ENTRY["expect"], forbidden=ENTRY["forbidden"])
+    assert pc.valid(checks), [c for c in checks if not c.ok]
+    raw = pc.check_deck(data, template=TEMPLATE, logo=LOGO, expect=ENTRY["expect"], forbidden=ENTRY["forbidden"])
+    assert _failing(raw) == {"logo"}                         # ham logo başvuru olsaydı her deste kalırdı
+    assert all(pc.topics_found(data, ENTRY["expect"]["topics"]))
+    assert runner.roles(data) == ["cover", "title_only", "title_body", "cover"]
+
+
+# --- koşucu (sahte genel API) ---
+
+def test_message_carries_the_attached_csv():
+    text = runner.message(ENTRY)
+    assert text.startswith(ENTRY["request"]) and "```csv\nÇeyrek,Marmara,Ege,İç Anadolu" in text
+    plain = next(e for e in SPEC["entries"] if not e.get("data"))
+    assert runner.message(plain) == plain["request"]
+
+
+def test_observe_reads_where_the_tool_ran_without_arguments():
+    steps = [{"tool": "write_todos", "ok": True, "arguments": {}},
+             {"tool": "sub_task:presentation", "ok": True, "duration_ms": 61000, "steps": [
+                 {"tool": "create_presentation", "ok": False, "error": "failed", "duration_ms": 900},
+                 {"tool": "create_presentation", "ok": True, "duration_ms": 4100}]},
+             {"tool": "create_presentation", "ok": True, "duration_ms": 3000}]
+    seen = runner.observe(steps)
+    assert (seen["tool_calls"], seen["tool_root"], seen["tool_sub"], seen["plan"]) == (3, 1, 2, True)
+    assert seen["tool_failed"] == ["failed"] and seen["tool_ms"] == [900, 4100, 3000]
+    assert seen["subtasks"] == [{"tool": "sub_task:presentation", "ok": True, "error": None, "ms": 61000}]
+
+
+def test_median_scores_and_calibration_sample():
+    a = dict.fromkeys(pc.DIMENSIONS, 2)
+    b = dict.fromkeys(pc.DIMENSIONS, 4)
+    assert runner.median_scores([a, None, b]) == a and runner.median_scores([None]) is None
+    ids = runner.calibration_ids(SPEC, 20261218)
+    assert len(ids) == 30 and len(set(ids)) == 30 and ids == runner.calibration_ids(SPEC, 20261218)
+    assert set(ids) <= {e["id"] for e in SPEC["entries"]}
+
+
+def _api(deck: bytes | None, *, post_status=200, judge='{"scores": {"relevance": 4, "flow": 4, "density": 3, '
+                                                          '"hierarchy": 4, "chart_fit": 5}}'):
+    import httpx
+    files = [{"id": "f1", "name": "satis.pptx", "size": 1, "content_type": "x"}] if deck is not None else []
+    run = {"id": "r1", "object": "run", "status": "completed", "output": {
+        "text": "hazır", "files": files, "steps": [{"tool": "create_presentation", "ok": True, "duration_ms": 2000}]}}
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/v1/runs" and request.method == "POST":
+            return httpx.Response(post_status, json=run if post_status == 200 else {"error": {"code": "x"}})
+        if path == "/v1/runs/r1/files/f1":
+            return httpx.Response(200, content=deck)
+        if path == "/v1/runs/r1":
+            return httpx.Response(200, json=run)
+        if path == "/v1/chat/completions":
+            return httpx.Response(200, json={"choices": [{"message": {"content": judge}}]})
+        return httpx.Response(404)
+    return httpx.MockTransport(handle)
+
+
+def _runner(transport, template="kurum-lacivert", decks=None):
+    return runner.Runner(SPEC, "http://api", "k", "eval-presentation", template, judge_url="http://llm",
+                         judge_key="j", judge_model="judge", prompt=runner.judge_template()[0], judge_repeats=1,
+                         decks=decks, transport=transport)
+
+
+def _task(r, entry=ENTRY):
+    import asyncio
+    return asyncio.run(r.task({"entry": entry}))
+
+
+def test_task_valid_deck_is_measured_judged_and_written_for_raters(tmp_path):
+    row = _task(_runner(_api(_engine_deck()), decks=tmp_path))
+    assert row["valid"] is True and row["failed"] == [] and row["scores"]["chart_fit"] == 5
+    assert row["seen"]["tool_root"] == 1 and all(row["topics"])
+    assert (tmp_path / f"{ENTRY['id']}.pptx").exists() and "## Slayt 1" in (tmp_path / f"{ENTRY['id']}.md").read_text()
+
+
+def test_task_without_file_is_invalid_and_infrastructure_error_is_unmeasured():
+    assert _task(_runner(_api(None)))["valid"] is False
+    row = _task(_runner(_api(None, post_status=503)))
+    assert row["valid"] is None and row["notes"][0].startswith("altyapı: POST /v1/runs HTTP 503")
+
+
+def test_unreadable_judge_is_unmeasured_quality_not_invalid_file():
+    row = _task(_runner(_api(_engine_deck(), judge="iyi bir sunum")))
+    assert row["valid"] is True and row["scores"] is None and row["unread"] == 1
+
+
+def test_first_deck_in_another_template_stops_the_run():
+    with pytest.raises(SystemExit, match="kurum-yesil değil \\(kurum-lacivert\\)"):
+        _task(_runner(_api(_engine_deck()), template="kurum-yesil"))
+
+
+def test_half_set_makes_rates_info_and_report_lists_failures():
+    row = _task(_runner(_api(_engine_deck())))
+    bad = {**row, "key": "x@kurum-lacivert", "valid": False, "failed": ["empty_placeholder"],
+           "notes": ["empty_placeholder: slayt 4 › Subtitle 2"]}
+    found = runner.gates(SPEC, [row, bad], None)
+    assert found[0].ok is False and all(g.info for g in found[1:])
+    text = runner.report(SPEC, [row, bad], assistant="eval-presentation", model="m", judge="j", version="1", urls=[],
+                         calibration=None, mode="gate")
+    assert "| empty_placeholder | 1 |" in text and "x@kurum-lacivert: kaldı — empty_placeholder" in text
+    assert "logo başvurusu: yüklemede saklanan logo" in text and "konu kapsamı" in text
