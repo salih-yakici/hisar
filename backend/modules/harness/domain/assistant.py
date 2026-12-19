@@ -159,9 +159,8 @@ DOCUMENT_ASSISTANT = AssistantDefinition(
     ),
 )
 
-# Genel asistan (ADR-037): dokümansız; Sohbet ekranının varsayılanı. Kaynak koruması kapalı — doküman iddiası
-# yoktur, model genel bilgisiyle cevaplar; kurum açar / kapatır ve talimat ekler (tenant_general_assistant).
-# Plan modu gerektiğinde (PY): plan onayı yok (K5); genel adımın aracı yok (`READ_SCOPE`'ta `code` yok, hesap kökte)
+# Genel asistan talimatının ortak baş ve son bölümleri: dokümansız tanım (`GENERAL_ASSISTANT`) ve portal genel
+# sohbeti (GY) aynı metni kullanır; aradaki belge / yetenek bölümleri tanıma göre değişir
 _GENERAL_HEAD = (
     "Sen kurum çalışanlarına yardım eden genel amaçlı bir asistansın; yazma, özetleme, çeviri, fikir "
     "üretme ve genel sorularda yardım edersin.",
@@ -179,6 +178,9 @@ _GENERAL_TAIL = (
     "- Tarih, süre ve para hesaplarını kafadan yapma; calculate aracını kullan.",
     "- Kısa ve net yaz; gerekiyorsa madde işareti kullan.",
 )
+# Genel asistan (ADR-037): dokümansız; portal dışı kanalların tanımı. Kaynak koruması kapalı — doküman iddiası
+# yoktur, model genel bilgisiyle cevaplar; kurum açar / kapatır ve talimat ekler (tenant_general_assistant).
+# Plan modu gerektiğinde (PY): plan onayı yok (K5); genel adımın aracı yok (`READ_SCOPE`'ta `code` yok, hesap kökte)
 GENERAL_ASSISTANT = AssistantDefinition(
     slug="general-assistant",
     name="Genel asistan",

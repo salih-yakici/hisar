@@ -197,6 +197,10 @@ boşsa yok), `web_search` (kurumun web araması izniyle birlikte), `code_exec` (
 `user_memory` (kişi ayrıca açar, aşağıda). Talimatın belge bölümü belge yokken bugünkü metinle aynıdır; öbür bölümler
 yeteneğe göre eklenir. Plan modundaki genel adım kökün belge araçlarını ve koleksiyonlarını, kök açıksa web aracını alır;
 kod ve hesap almaz (`READ_SCOPE`). Dosya ekleme anahtarı conversations'ta uygulanır.
+Bilinen davranış: dosya ekleme anahtarı kapatılınca yeni ek alınmaz, ama anahtar açıkken konuşmanın kalıcı çalışma
+alanına (ADR-053) yazılmış ham ekler ve türev dosyalar `sandbox_workspace_ttl_min` dolana kadar kalır; kod çalıştırma
+açıksa model bunlara `list_files` / `read_file` ile erişebilir. Erişim aynı kişi ve konuşmayla sınırlıdır, kiracı
+sınırı aşılmaz.
 Asistan tablosu, katalog ve çatallama 1.6.
 
 **Bağlam bütçesi (ADR-032).** KV cache'i dolduran şey saklanan geçmiş değil, o an işlenen isteklerin
