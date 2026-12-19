@@ -13,7 +13,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from hisar_core.db import make_engine, tenant_session
 from modules.docgen.adapters.pg_templates import PgTemplateRepository
 from modules.docgen.ports import NewTemplate, object_key
-from tests.fixtures.db import _alembic, _url, seed_presentation_template
+from tests.fixtures.db import _alembic, _url, seed_general_link, seed_presentation_template
 
 INVENTORY = {"roles": {"cover": 0, "title_body": 1}, "fonts": ["Calibri"]}
 SHA = "a" * 64
@@ -159,5 +159,6 @@ async def test_migration_round_trips(migrated, owner_engine, app_sessions, pair,
     await owner_engine.dispose()
     assert tuple(row) == (True, 1, True)
     await _seed(app_sessions, pair[0])                                             # yeniden kurulan tablo çalışır
-    for seeded in tenants.values():                       # göç turu paylaşılan tohumun satırını düşürdü (test_rls)
+    for seeded in tenants.values():                       # göç turu paylaşılan tohumun satırlarını düşürdü (test_rls)
         await seed_presentation_template(app_sessions, seeded["tenant"])
+        await seed_general_link(app_sessions, seeded["tenant"])

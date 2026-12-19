@@ -58,14 +58,18 @@ async def test_general_collections_rls_per_tenant(app_engine, ro_engine, tenants
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     linked = uuid.uuid4()                                                # FK yok (ADR-060): kimlik serbest
     async with tenant_session(sessions, acme["tenant"]) as s:
-        await PgGeneralAssistantRepository(s, acme["tenant"]).set_collections((acme["collection"], linked))
+        repo = PgGeneralAssistantRepository(s, acme["tenant"])
+        seeded = await repo.collection_ids()                             # paylaşılan tohumun bağı (test_rls)
+        await repo.set_collections((acme["collection"], linked))
     try:
         async with tenant_session(sessions, acme["tenant"]) as s:
             assert set(await PgGeneralAssistantRepository(s, acme["tenant"]).collection_ids()) == {
                 acme["collection"], linked}
-        async with tenant_session(sessions, globex["tenant"]) as s:      # başka kurum görmez
-            assert await PgGeneralAssistantRepository(s, globex["tenant"]).collection_ids() == ()
-            assert (await s.execute(text("SELECT count(*) FROM general_assistant_collections"))).scalar() == 0
+        async with tenant_session(sessions, globex["tenant"]) as s:      # başka kurum görmez (yalnızca kendi tohumu)
+            assert not {acme["collection"], linked} & set(
+                await PgGeneralAssistantRepository(s, globex["tenant"]).collection_ids())
+            assert (await s.execute(text("SELECT count(*) FROM general_assistant_collections WHERE tenant_id <> :t"),
+                                    {"t": globex["tenant"]})).scalar() == 0
         async with app_engine.connect() as conn:                         # bağlamsız: sıfır satır
             assert (await conn.execute(text("SELECT count(*) FROM general_assistant_collections"))).scalar() == 0
         with pytest.raises(DBAPIError, match="row-level security"):     # WITH CHECK: başka kurum adına yazılamaz
@@ -81,7 +85,7 @@ async def test_general_collections_rls_per_tenant(app_engine, ro_engine, tenants
                 await conn.execute(text("SELECT count(*) FROM general_assistant_collections"))
     finally:
         async with tenant_session(sessions, acme["tenant"]) as s:
-            await PgGeneralAssistantRepository(s, acme["tenant"]).set_collections(())
+            await PgGeneralAssistantRepository(s, acme["tenant"]).set_collections(seeded)
 
 
 async def test_general_conversation_feedback_and_named_history(app_engine, tenants):

@@ -31,7 +31,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "voice_profiles", "voice_consents", "voice_syntheses", "voice_batches", "voice_batch_items",
                  "voice_design_candidates", "voice_calls", "voice_call_turns",
                  "guard_profiles", "guard_floors", "guard_activity", "web_search_usage",
-                 "presentation_templates"]
+                 "presentation_templates", "general_assistant_collections"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -301,13 +301,26 @@ async def tenants(owner_engine):
 
 async def _seed_late(sessions, tenant: uuid.UUID) -> None:
     """Göç turu testlerinin düşürdüğü en yeni tabloların tohumu (KS guard, WA `web_search_usage`, SM
-    `presentation_templates`); turdan sonra `test_guard_tables` yeniden koşar, `test_presentation_templates` (`test_rls`'ten
-    önce son tur) yalnızca şablon satırını. Sayaç ve şablon satırı varsa dokunulmaz."""
+    `presentation_templates`, GY `general_assistant_collections`); turdan sonra `test_guard_tables` yeniden koşar,
+    `test_presentation_templates` (`test_rls`'ten önce son tur) yalnızca şablon ve genel sohbet bağını. Sayaç, şablon
+    ve bağ satırı varsa dokunulmaz."""
     await _seed_guard(sessions, tenant)
     async with tenant_session(sessions, tenant) as s:
         await s.execute(text("INSERT INTO web_search_usage (tenant_id, period_start, assistant_slug, searches) "
                              "VALUES (:t, '2030-01-01', 'tohum', 1) ON CONFLICT DO NOTHING"), {"t": tenant})
     await seed_presentation_template(sessions, tenant)
+    await seed_general_link(sessions, tenant)
+
+
+async def seed_general_link(sessions, tenant: uuid.UUID) -> None:
+    """Genel sohbete bağlı bir koleksiyon (GY, göç 0122): kurumun tohum koleksiyonu (yetim değil); satır varsa
+    dokunulmaz. Bağı yeniden yazan testler (`test_general_assistant`) ve 0122'nin altına inen göç turları sonda bunu
+    yeniden çağırır."""
+    async with tenant_session(sessions, tenant) as s:
+        await s.execute(text(
+            "INSERT INTO general_assistant_collections (tenant_id, collection_id) SELECT :t, id FROM collections "
+            "WHERE tenant_id = :t AND name = 'Sözleşmeler' ORDER BY created_at LIMIT 1 ON CONFLICT DO NOTHING"),
+            {"t": tenant})
 
 
 async def seed_presentation_template(sessions, tenant: uuid.UUID) -> None:
