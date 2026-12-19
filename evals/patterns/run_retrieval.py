@@ -318,10 +318,10 @@ EMPTY_OUT = {"answer": "", "steps": [], "sources": 0, "not_found": False, "token
 
 async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, key: str, model: str, judge: str,
                    context: int, on_repeat=None, thinking: reasoning_dim.Thinking = reasoning_dim.PLAIN,
-                   ) -> tuple[list[dict], list[str]]:
+                   tail: str = "") -> tuple[list[dict], list[str]]:
     """Her tekrar bir Langfuse deneyi (sıralı); yönlendirici logu koşu boyunca dinlenir, logger seviyesi sonda eski
     hâline döner. Motor ya da yargıç HTTP hatası satıra `error` olarak yazılır, koşu sürer.
-    `on_repeat(rows, urls, tekrar)` her tekrardan sonra (ara rapor)."""
+    `on_repeat(rows, urls, tekrar)` her tekrardan sonra (ara rapor); `tail`: Langfuse koşu adının seviye eki."""
     route_log, logger = RouteLog(), logging.getLogger("hisar.agent")    # = AGENT_LOGGER (sabit ad, test_logging)
     level = logger.level
     logger.setLevel(logging.INFO)
@@ -365,7 +365,7 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
                       f"{'GEÇTİ' if res.scores['ok'] else 'KALDI'} ({res.output['seconds']:.0f} sn)", flush=True)
 
             done, url = await experiments.run("hisar-eval/patterns/retrieval", "Arama kipi (RM, sahte arama)",
-                                              experiments.run_name(f"retrieval-{rep}"), items, task, [_evaluate],
+                                              experiments.run_name(f"retrieval{tail}-{rep}"), items, task, [_evaluate],
                                               progress)
             urls += [url] if url else []
             rows += [row(res, rep) for res in done]
@@ -439,7 +439,7 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
                                 + reasoning_dim.section(rows, thinking, "ok", GROUP, out_file), encoding="utf-8")
         try:
             rows, _ = await _measure(spec, items, args.r, s.litellm_base_url, key, model, judge, context,
-                                     on_repeat=write, thinking=thinking)
+                                     on_repeat=write, thinking=thinking, tail=reasoning_dim.suffix(args.reasoning))
         finally:
             await admin.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
                              json={"keys": [token]})

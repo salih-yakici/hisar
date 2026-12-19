@@ -11,13 +11,21 @@ geçer (`build_eval_runner`'ın eski imzası: taban eski çekirdekte de koşar).
 
 Kanıt (`Observer`, httpx olay kancaları, bellekte): motorun model çağrıları (gövdesinde `metadata` olan; yargıç çağrısı
 hariç) okunur. Cevap çağrısı gövdesinde `max_tokens` olmayandır (ana koşu, planlayıcı; ön karar ve özet kendi sınırını
-yazar, yan çağrı sayılır). Gönderilen `reasoning_effort`, `finish_reason` (`length`: 8.000 jetonluk cevap sınırı) ve
-düşünme jetonu (`completion_tokens_details.reasoning_tokens`) sayılır; içerik okunmaz, saklanmaz.
+yazar, yan çağrı sayılır). Bu ayrım gövdedeki `max_tokens`'a bağlıdır: ölçüm istekleri `max_tokens` vermez, motor ana
+çağrıya yazmaz; ikisinden biri değişirse cevap çağrıları yan çağrı sayılır (kanıt sütunu boş kalır, test sabitler).
+Gönderilen `reasoning_effort`, `finish_reason`, `completion_tokens` ve düşünme jetonu
+(`completion_tokens_details.reasoning_tokens`) sayılır; içerik okunmaz, saklanmaz.
+
+Ürün sınırı: ölçüm `runner.handle`'ı doğrudan çağırır, ürünün cevap sınırı (`request_output_tokens`, `max_tokens` olarak
+yazılan) devreye girmez; `length` yalnız bağlamın sonunda kesilmeyi gösterir. "Üründe kesilirdi" ayrı sütundur: cevap
+çağrısının `completion_tokens` değeri sınıra (`infra/limits.toml`, `LIMITS`; sayı gömülmez) ulaştıysa. Ölçüme
+`max_tokens` eklenmez (ölçülen davranış değişmesin).
 """
 from __future__ import annotations
 
 import json
 import sys
+import tomllib
 from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
@@ -32,6 +40,8 @@ from modules.inference.contract import ReasoningEffort, ReasoningSpec
 
 UNSET = "unset"          # CLI: alan gönderilmez
 NOT_SENT = "yok"         # gövdede alan yok
+LIMITS = Path(__file__).resolve().parents[1] / "infra" / "limits.toml"     # = `patterns.run_eval.LIMITS` (testli)
+CAP_KEY = "request_output_tokens"
 HELP = ("düşünme seviyeleri, virgülle (none | low | high | xhigh …, modelin katalog listesinden; unset: alan "
         "gönderilmez). Her seviye ayrı geçiş ve rapor; boş: boyut yok (bugünkü davranış)")
 
@@ -131,7 +141,7 @@ class Observer:
 
     def __init__(self) -> None:
         self.sent, self.aux, self.finish = Counter[str](), Counter[str](), Counter[str]()
-        self.reasoning_tokens = 0
+        self.reasoning_tokens, self.completion = 0, list[int]()
 
     def hooks(self) -> dict[str, list]:
         return {"request": [self.request], "response": [self.response]}
@@ -151,16 +161,23 @@ class Observer:
         await response.aread()
         data = response.json()
         self.finish[str(((data.get("choices") or [{}])[0]).get("finish_reason"))] += 1
-        details = (data.get("usage") or {}).get("completion_tokens_details") or {}
-        self.reasoning_tokens += int(details.get("reasoning_tokens") or 0)
+        usage = data.get("usage") or {}
+        self.completion.append(int(usage.get("completion_tokens") or 0))
+        self.reasoning_tokens += int((usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0)
 
     def row(self) -> dict:
         """Satıra eklenen alanlar (`FIELDS`)."""
         return {"sent": dict(self.sent), "aux_sent": dict(self.aux), "finish": dict(self.finish),
-                "reasoning_tokens": self.reasoning_tokens}
+                "reasoning_tokens": self.reasoning_tokens, "completion": list(self.completion)}
 
 
-FIELDS = ("sent", "aux_sent", "finish", "reasoning_tokens")
+FIELDS = ("sent", "aux_sent", "finish", "reasoning_tokens", "completion")
+
+
+def output_cap(limits: Path = LIMITS) -> int:
+    """Ürünün tek cevap sınırı (`request_output_tokens`; kurum panelindeki önerilen varsayılan)."""
+    sections = tomllib.loads(limits.read_text(encoding="utf-8")).values()
+    return next(int(v[CAP_KEY]) for v in sections if isinstance(v, dict) and CAP_KEY in v)
 
 
 def _engine_body(request: httpx.Request) -> dict | None:
@@ -170,19 +187,21 @@ def _engine_body(request: httpx.Request) -> dict | None:
     return body if "metadata" in body else None
 
 
-def stats(rows: Sequence[dict], thinking: Thinking, ok_key: str, group: Sequence[str], report: Path) -> list[dict]:
+def stats(rows: Sequence[dict], thinking: Thinking, ok_key: str, group: Sequence[str], report: Path,
+          limits: Path = LIMITS) -> list[dict]:
     """Seviye × grup (`group` alanları: plan modu; talimat / profil × kip) satırları. Başarı ölçülen koşularda
-    (`ok_key` None değil); süre hatasız koşularda; `length` oranı cevap çağrılarında; kanıt: cevap çağrılarına giden
-    seviye ve yan çağrıdaki seviye."""
+    (`ok_key` None değil); süre hatasız koşularda; `length` oranı ve "üründe kesilirdi" (`completion_tokens` ≥ ürün
+    sınırı) cevap çağrılarında; kanıt: cevap çağrılarına giden seviye ve yan çağrıdaki seviye."""
     def key(r: dict) -> str:
         return "/".join(str(r.get(k)) for k in group)
-    out = []
+    cap, out = output_cap(limits), []
     for name in dict.fromkeys(map(key, rows)):
         own = [r for r in rows if key(r) == name]
         sent, aux, finish = (sum((Counter(r.get(k) or {}) for r in own), Counter[str]())
                              for k in ("sent", "aux_sent", "finish"))
         measured = [r[ok_key] for r in own if r.get(ok_key) is not None]
         seconds = [float(r["seconds"]) for r in own if not r.get("error")]
+        produced = [t for r in own for t in r.get("completion") or ()]
         out.append({"level": thinking.label, "expected": thinking.sent, "group": name, "runs": len(own),
                     "passed": sum(bool(v) for v in measured), "measured": len(measured),
                     "p50": percentile(seconds, 0.5), "p90": percentile(seconds, 0.9),
@@ -191,6 +210,8 @@ def stats(rows: Sequence[dict], thinking: Thinking, ok_key: str, group: Sequence
                     "sent": dict(sent), "aux_sent": dict(aux), "calls": sum(finish.values()),
                     "length": finish.get("length", 0), "unread": finish.get("okunmadı", 0),
                     "length_runs": sum(1 for r in own if (r.get("finish") or {}).get("length")),
+                    "cap": cap, "cut": sum(t >= cap for t in produced), "max_completion": max(produced, default=None),
+                    "cut_runs": sum(1 for r in own if any(t >= cap for t in r.get("completion") or ())),
                     "report": report.name})
     return out
 
@@ -211,21 +232,27 @@ def _num(value: float | None, unit: str = "") -> str:
 def lines(rows: list[dict]) -> list[str]:
     """Tablo satırları (tek geçişin raporuna da, karşılaştırmaya da)."""
     out = ["| İstenen | Grup | Gönderilen (cevap çağrısı) | Kanıt | Başarı | p50 | p90 | p95 | Jeton (medyan) "
-           "| Düşünme jetonu (medyan) | `length` ile biten çağrı | `length`'li koşu |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           "| Düşünme jetonu (medyan) | En büyük cevap jetonu | Üründe kesilirdi (çağrı / koşu) "
+           "| `length` ile biten çağrı | `length`'li koşu |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for s in rows:
         sent = ", ".join(f"{k} ×{v}" for k, v in sorted(s["sent"].items())) or "—"
         rate = f"{s['length']}/{s['calls']} ({s['length'] / s['calls']:.0%})" if s["calls"] else "—"
         rate += f"; okunmadı {s['unread']}" if s["unread"] else ""
         out.append(f"| {s['level']} | {s['group']} | {sent} | {evidence(s)} | {s['passed']}/{s['measured']} | "
                    f"{_num(s['p50'], ' sn')} | {_num(s['p90'], ' sn')} | {_num(s['p95'], ' sn')} | "
-                   f"{_num(s['tokens'])} | {_num(s['reasoning'])} | {rate} | {s['length_runs']}/{s['runs']} |")
+                   f"{_num(s['tokens'])} | {_num(s['reasoning'])} | {_num(s['max_completion'])} | "
+                   f"{s['cut']}/{s['calls']} / {s['cut_runs']}/{s['runs']} (sınır {s['cap']}) | {rate} | "
+                   f"{s['length_runs']}/{s['runs']} |")
     return out
 
 
 NOTE = ("Gönderilen: motorun cevap çağrılarının gövdesindeki `reasoning_effort` (`yok`: alan gönderilmedi, sunucu "
-        "varsayılanı Kapalı). Kanıt `FARKLI` ise o satır istenen seviyeyi ölçmemiştir. Süre hatasız koşularda, "
-        "en yakın sıra; `length`: 8.000 jetonluk cevap sınırında kesilen çağrı.")
+        "varsayılanı Kapalı). Kanıt `FARKLI` ise o satır istenen seviyeyi ölçmemiştir; değerlendirme kanalının "
+        "tabanı (`general_base`, API genel asistanı) seviye taşımaz (tasarım), `FARKLI` beklenir. Süre hatasız "
+        "koşularda, en yakın sıra; PY set 2'de (triage) süre ilk turun süresidir. Üründe kesilirdi: cevap "
+        "çağrısının `completion_tokens` değeri ürünün cevap sınırına (`request_output_tokens`) ulaştı (ölçümde "
+        "sınır yok, üründe bu cevap kesilirdi). `length`: yalnız bağlamın sonunda kesilen çağrı (ürün sınırı değil).")
 
 
 def section(rows: Sequence[dict], thinking: Thinking, ok_key: str, group: Sequence[str], report: Path) -> str:

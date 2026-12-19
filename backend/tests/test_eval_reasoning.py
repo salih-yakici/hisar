@@ -35,7 +35,7 @@ planning = _load("evals_planning_run_planning_re", EVALS / "planning" / "run_pla
 retrieval = _load("evals_patterns_run_retrieval_re", EVALS / "patterns" / "run_retrieval.py")
 
 
-def _fake_gateway(monkeypatch, bodies: list[dict], finish: str = "stop") -> None:
+def _fake_gateway(monkeypatch, bodies: list[dict], finish: str = "stop", completion: int = 5) -> None:
     """Koşucuların açtığı her istemci sahte LiteLLM'e gider (`httpx.AsyncClient` alt sınıfı, olay kancaları korunur)."""
     def reply(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/embeddings"):
@@ -43,7 +43,7 @@ def _fake_gateway(monkeypatch, bodies: list[dict], finish: str = "stop") -> None
         bodies.append(json.loads(request.content))
         return httpx.Response(200, json={
             "choices": [{"finish_reason": finish, "message": {"role": "assistant", "content": "Merhaba, buyrun."}}],
-            "usage": {"prompt_tokens": 3, "completion_tokens": 5, "total_tokens": 8,
+            "usage": {"prompt_tokens": 3, "completion_tokens": completion, "total_tokens": 3 + completion,
                       "completion_tokens_details": {"reasoning_tokens": 4}}})
 
     class Fake(CLIENT):
@@ -106,7 +106,7 @@ async def test_planning_runner_sends_the_level_and_records_it(monkeypatch):
         answers = _answers(bodies)
         assert answers and all(b["reasoning_effort"] == "high" for b in answers), set_name
         assert row["sent"] == {"high": len(answers)} and row["reasoning_tokens"] == 4 * len(answers)
-        assert row["finish"] == {"stop": len(answers)}
+        assert row["finish"] == {"stop": len(answers)} and row["completion"] == [5] * len(answers)
         assert all("reasoning_effort" not in b for b in bodies if "metadata" not in b)       # yargıç düşünmesiz
 
 
@@ -124,16 +124,19 @@ async def test_general_profiles_carry_the_level_and_the_base_shows_it_did_not(mo
     asistanı) seviye taşımaz ve kanıt sütunu bunu `FARKLI` diye yazar (sessizce Kapalı ölçülmez)."""
     spec = retrieval.load_set()
     found = {}
+    names: list[str] = []
+    monkeypatch.setattr(retrieval.experiments, "run_name", lambda label: names.append(label) or label)
     for name in ("general", "general_base"):
         bodies: list[dict] = []
         _fake_gateway(monkeypatch, bodies)
         items = [it for it in retrieval.matrix(spec, [RetrievalMode.AUTO], [name]) if it["metadata"]["kind"] == "chat"]
         rows, _ = await retrieval._measure(spec, items[:1], 1, "http://litellm", "k", "m", "j", 32768,
-                                           thinking=rd.Thinking(HIGH, SPEC))
+                                           thinking=rd.Thinking(HIGH, SPEC), tail=rd.suffix("high"))
         found[name] = rd.stats(rows, rd.Thinking(HIGH, SPEC), "ok", retrieval.GROUP, Path("r.md"))[0]
         assert rows[0]["sent"] and rows[0]["seconds"] >= 0
     assert set(found["general"]["sent"]) == {"high"} and rd.evidence(found["general"]) == "aynı"
     assert set(found["general_base"]["sent"]) == {rd.NOT_SENT} and rd.evidence(found["general_base"]) == "FARKLI"
+    assert names == ["retrieval-reasoning-high-1"] * 2           # Langfuse koşu adında seviye eki (bayraksız: aynı)
 
 
 async def test_dry_run_shows_the_level_each_profile_sends():
@@ -188,7 +191,8 @@ async def test_observer_counts_answer_and_side_calls_and_length_without_content(
     await seen.response(httpx.Response(200, request=_request({**answer, "stream": True}), content=b"data: x"))
     row = seen.row()
     assert row == {"sent": {"low": 2}, "aux_sent": {"yok": 1}, "finish": {"stop": 1, "length": 1, "okunmadı": 1},
-                   "reasoning_tokens": 20}
+                   "reasoning_tokens": 20, "completion": [0, 0]}
+    assert set(row) == set(rd.FIELDS)
     assert "gizli" not in json.dumps(row)
 
 
@@ -215,8 +219,8 @@ async def test_sweep_runs_each_level_and_rewrites_the_comparison(tmp_path):
         level = argv[-1]
         found.append({"level": level, "expected": level, "group": "off", "runs": 1, "passed": 1, "measured": 1,
                       "p50": 1.0, "p90": 1.0, "p95": 1.0, "tokens": 1, "reasoning": 0, "sent": {level: 1},
-                      "aux_sent": {}, "calls": 1, "length": 0, "unread": 0, "length_runs": 0,
-                      "report": f"p-{level}.md"})
+                      "aux_sent": {}, "calls": 1, "length": 0, "unread": 0, "length_runs": 0, "cap": 8000,
+                      "cut": 0, "max_completion": 9, "cut_runs": 0, "report": f"p-{level}.md"})
         return 1 if level == "low" else 0
     code, table = await rd.sweep(main, ["--set", "multi", "--reasoning", "none,low"], [NONE, LOW], tmp_path,
                                  "planning-multi", "Plan")
@@ -225,3 +229,36 @@ async def test_sweep_runs_each_level_and_rewrites_the_comparison(tmp_path):
     assert table == out                                       # yolu koşucu basar (print yalnız CLI'da)
     text = out.read_text(encoding="utf-8")
     assert "p-none.md, p-low.md" in text and "| low | off | low ×1 | aynı |" in text
+
+
+# --- ürün cevap sınırı (ai-quality teslim kapısı §11 YÜKSEK) ---
+
+def test_product_cap_is_read_from_limits_not_embedded():
+    """Sınır `infra/limits.toml`'dan (koşucuların `LIMITS`'i); geçici dosyada değiştirilen sınır okunur."""
+    assert rd.LIMITS == planning.patterns_eval.LIMITS == retrieval.patterns_eval.LIMITS
+
+
+def test_product_cap_follows_the_limits_file(tmp_path):
+    limits = tmp_path / "limits.toml"
+    limits.write_text("[x]\nrequest_output_tokens = 120\n", encoding="utf-8")
+    assert rd.output_cap(limits) == 120
+    rows = [{"mode": "off", "result": True, "seconds": 1.0, "tokens": 1, "completion": [119, 120]}]
+    s = rd.stats(rows, rd.PLAIN, "result", ("mode",), Path("x.md"), limits)[0]
+    assert (s["cap"], s["cut"], s["cut_runs"], s["max_completion"]) == (120, 1, 1, 120)
+
+
+async def test_answer_at_the_product_cap_is_counted_as_cut(monkeypatch):
+    """Kırmızı örnek: ölçümde `max_tokens` yok, sunucu `stop` der; `completion_tokens` ürün sınırına ulaşan cevap
+    "üründe kesilirdi" sayılmazsa ürün kesmesi raporda görünmezdi."""
+    cap = rd.output_cap()
+    bodies: list[dict] = []
+    _fake_gateway(monkeypatch, bodies, completion=cap)
+    spec = planning.load_set("triage")
+    row = await planning.Runner(spec, "triage", "http://litellm", "k", "m", "j", 32768, "", judge_gate=False,
+                                thinking=rd.Thinking(HIGH, SPEC)).task(
+        planning.matrix(spec, [PlanMode.OFF], "assistant", n=1)[0])
+    assert not any(b.get("max_tokens") == cap for b in bodies)            # ölçüme ürün sınırı eklenmedi
+    s = rd.stats([row], rd.Thinking(HIGH, SPEC), "result", ("mode",), Path("x.md"))[0]
+    assert s["length"] == 0 and s["cut"] == s["calls"] > 0 and s["cut_runs"] == 1 and s["max_completion"] == cap
+    line = rd.section([row], rd.Thinking(HIGH, SPEC), "result", ("mode",), Path("x.md"))
+    assert f"{s['cut']}/{s['calls']} / 1/1 (sınır {cap})" in line and "Üründe kesilirdi" in line
