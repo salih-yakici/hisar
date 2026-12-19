@@ -1,7 +1,9 @@
 """Genel asistan (göç 0028, ADR-037): kurum ayarı RLS'li ve satır yoksa varsayılan; agent-service aynı ayarı okur;
 `general` konuşması asistan / koleksiyon kimliği taşımaz; hedefsiz geri bildirim olur; geçmiş hedef adlarıyla.
 GY (göç 0122): anahtarların kod varsayılanı sütun varsayılanıyla aynı; genel sohbete bağlı koleksiyonlar RLS'li
-(USING + WITH CHECK), kurum başına, hisar_ro'ya kapalı, uygulama rolünde UPDATE yok."""
+(USING + WITH CHECK), kurum başına, hisar_ro'ya kapalı, uygulama rolünde UPDATE yok. Göç 0123 (göç B):
+`plan_mode_allowed` aynı varsayılan eşitliğine girer; geri alınınca sütun düşer, yeniden kurulunca satırlı kurum
+varsayılanı (açık) görür."""
 import dataclasses
 import uuid
 
@@ -16,6 +18,7 @@ from modules.conversations.adapters.pg_feedback import PgFeedbackRepository
 from modules.conversations.contract import GENERAL, FeedbackInput, StoredMessage, Target
 from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
 from modules.studio.contract import GeneralAssistantSettings, GeneralAssistantSetup, GeneralSwitch
+from tests.fixtures.db import _alembic
 
 
 def _enabled_and_instructions(setup: GeneralAssistantSetup) -> tuple[bool, str]:
@@ -55,6 +58,37 @@ async def test_switch_defaults_equal_column_defaults(owner_engine):
     assert columns == {s.value: (str(on).lower(), "NO") for s, on in GeneralAssistantSettings().switches().items()}
     fields = {f.name for f in dataclasses.fields(GeneralAssistantSettings)}
     assert {s.value for s in GeneralSwitch} <= fields                    # ad tek yerde: alan = sütun = anahtar
+
+
+async def _plan_column(owner_engine) -> tuple[str, str] | None:
+    async with owner_engine.connect() as conn:
+        row = (await conn.execute(text("""
+            SELECT column_default, is_nullable FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'tenant_general_assistant'
+               AND column_name = 'plan_mode_allowed'"""))).first()
+    return (row.column_default, row.is_nullable) if row else None
+
+
+async def test_plan_mode_column_downgrades_and_upgrades(migrated, owner_engine, app_engine, tenants):
+    """Göç 0123: downgrade sütunu düşürür (0122'deki anahtarlar kalır), upgrade satırlı kuruma varsayılanı (açık)
+    verir. Test sonunda şema head'de, kurum varsayılanda."""
+    acme = tenants["acme"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        await PgGeneralAssistantRepository(s, acme["tenant"]).save(
+            enabled=True, instructions="", actor="test", switches={GeneralSwitch.PLAN_MODE_ALLOWED: False})
+    try:
+        assert await _plan_column(owner_engine) == ("true", "NO")
+        _alembic(migrated, "downgrade", "0122")
+        assert await _plan_column(owner_engine) is None
+        async with tenant_session(sessions, acme["tenant"]) as s:       # 0122'nin anahtarları duruyor
+            assert (await s.execute(text("SELECT count(*) FROM tenant_general_assistant WHERE tenant_id = :t "
+                                         "AND web_search IS NOT NULL"), {"t": acme["tenant"]})).scalar() == 1
+    finally:
+        _alembic(migrated, "upgrade", "head")
+    assert await _plan_column(owner_engine) == ("true", "NO")
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        assert (await PgGeneralAssistantRepository(s, acme["tenant"]).get()).plan_mode_allowed is True
 
 
 async def test_general_collections_rls_per_tenant(app_engine, ro_engine, tenants):

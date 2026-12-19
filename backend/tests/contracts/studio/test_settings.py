@@ -15,6 +15,7 @@ Kullanıcı tarafı — portal (Ayarlar, Sohbet ekranı) şuna dayanır:
   olmayan (başka kurumun) koleksiyon 404 `collection_not_found`, sınır üstü 422; bağ kurum başına.
 """
 import uuid
+from dataclasses import replace
 
 import pytest
 from sqlalchemy import text
@@ -83,7 +84,8 @@ async def test_general_switches_partial_update_and_content_free_audit(scope):
     before = await svc.get(owner)
     assert before.switches() == {GeneralSwitch.CODE_EXEC: True, GeneralSwitch.FILE_UPLOAD: True,
                                  GeneralSwitch.DOCUMENTS: True, GeneralSwitch.USER_MEMORY: True,
-                                 GeneralSwitch.WEB_SEARCH: False}                  # K1: web kapalı, öbürleri açık
+                                 GeneralSwitch.WEB_SEARCH: False,                  # K1: web kapalı, öbürleri açık
+                                 GeneralSwitch.PLAN_MODE_ALLOWED: True}            # göç B: plan modu açık
     try:
         saved = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
                                switches={GeneralSwitch.WEB_SEARCH: True, GeneralSwitch.CODE_EXEC: False})
@@ -91,6 +93,10 @@ async def test_general_switches_partial_update_and_content_free_audit(scope):
         again = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
                                switches={GeneralSwitch.DOCUMENTS: False})
         assert (again.web_search, again.code_exec, again.documents) == (True, False, False)   # öbürleri korunur
+        planless = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
+                                  switches={GeneralSwitch.PLAN_MODE_ALLOWED: False})
+        assert planless == replace(again, plan_mode_allowed=False, changed_at=planless.changed_at)  # yalnız o
+        again = planless
         assert await svc.get(member) == again                                   # üye anahtarları görür
         assert (await svc.get(scope.actor(scope.globex))).switches() == before.switches()    # kurum başına
         with pytest.raises(AppError) as e:
@@ -98,7 +104,8 @@ async def test_general_switches_partial_update_and_content_free_audit(scope):
         assert (e.value.code, e.value.status) == ("forbidden", 403)
         detail = (await _audits(scope, scope.acme))[-1]
         assert detail == {"enabled": True, "instructions": True, "code_exec": False, "file_upload": True,
-                          "documents": False, "user_memory": True, "web_search": True, "collections": 0}
+                          "documents": False, "user_memory": True, "web_search": True, "plan_mode_allowed": False,
+                          "collections": 0}
         assert "Gizli" not in str(detail)                                      # koşul 6: içerik yok
     finally:
         await svc.save(owner, enabled=True, instructions=None, switches=before.switches())

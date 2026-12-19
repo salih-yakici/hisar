@@ -14,7 +14,7 @@ from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
 from .test_documents_api import _collection
 
-SWITCHES = ("code_exec", "file_upload", "documents", "user_memory", "web_search")
+SWITCHES = ("code_exec", "file_upload", "documents", "user_memory", "web_search", "plan_mode_allowed")
 URL, COLLECTIONS = "/tenants/me/general-assistant", "/tenants/me/general-assistant/collections"
 
 
@@ -22,25 +22,37 @@ async def test_switches_default_partial_update_and_audit(client, idp, world):
     t = await _setup(client, idp, world)
     got = (await client.get(URL)).json()
     assert {k: got[k] for k in SWITCHES} == {"code_exec": True, "file_upload": True, "documents": True,
-                                             "user_memory": True, "web_search": False}     # K1
+                                             "user_memory": True, "web_search": False,     # K1
+                                             "plan_mode_allowed": True}                   # göç B: açık
     r = await client.put(URL, json={"enabled": True, "instructions": "Gizli talimat", "web_search": True,
                                     "code_exec": False}, headers=CSRF)
     assert r.status_code == 200, r.text
     r = await client.put(URL, json={"enabled": True, "instructions": "Gizli talimat", "documents": False},
                          headers=CSRF)
     assert {k: r.json()[k] for k in SWITCHES} == {"code_exec": False, "file_upload": True, "documents": False,
-                                                  "user_memory": True, "web_search": True}   # gönderilmeyen korunur
+                                                  "user_memory": True, "web_search": True,
+                                                  "plan_mode_allowed": True}                 # gönderilmeyen korunur
+    r = await client.put(URL, json={"enabled": True, "instructions": "Gizli talimat", "plan_mode_allowed": False,
+                                    "web_search": None}, headers=CSRF)                  # None = değişmez
+    assert {k: r.json()[k] for k in SWITCHES} == {"code_exec": False, "file_upload": True, "documents": False,
+                                                  "user_memory": True, "web_search": True,
+                                                  "plan_mode_allowed": False}
+    assert (await client.get(URL)).json()["plan_mode_allowed"] is False
     changes = [d for _t, a, _r, d in world.audit if a == "general_assistant.changed"]
     assert changes[-1] == {"enabled": True, "instructions": True, "code_exec": False, "file_upload": True,
-                           "documents": False, "user_memory": True, "web_search": True, "collections": 0}
-    assert changes[-2]["web_search"] is True and "Gizli" not in str(changes)              # koşul 5 / 6
+                           "documents": False, "user_memory": True, "web_search": True, "plan_mode_allowed": False,
+                           "collections": 0}
+    assert changes[-2]["plan_mode_allowed"] is True                                     # ayrı alan, ayrı kayıt
+    assert changes[-3]["web_search"] is True and "Gizli" not in str(changes)              # koşul 5 / 6
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye"))
     got = (await client.get(URL)).json()
     assert got["documents"] is False and "collection_ids" not in got                      # üye anahtarları görür
-    r = await client.put(URL, json={"enabled": True, "web_search": False}, headers=CSRF)
-    assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")
+    assert got["plan_mode_allowed"] is False
+    for body in ({"enabled": True, "web_search": False}, {"enabled": True, "plan_mode_allowed": True}):
+        r = await client.put(URL, json=body, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")
 
 
 async def test_collections_need_permission_and_stay_in_tenant(client, idp, world):

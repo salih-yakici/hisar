@@ -7361,6 +7361,17 @@
             "title": "Instructions",
             "type": "string"
           },
+          "plan_mode_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Mode Allowed"
+          },
           "user_memory": {
             "anyOf": [
               {
@@ -7456,6 +7467,17 @@
           "instructions": {
             "title": "Instructions",
             "type": "string"
+          },
+          "plan_mode_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Mode Allowed"
           },
           "user_memory": {
             "anyOf": [

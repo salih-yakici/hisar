@@ -535,7 +535,8 @@ CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa v
   changed_by, changed_at,
   -- GY (göç 0122): genel sohbet yetenek anahtarları, NOT NULL; adlar `GeneralSwitch` (studio sözleşmesi)
   code_exec bool DEFAULT true, file_upload bool DEFAULT true, documents bool DEFAULT true,
-  user_memory bool DEFAULT true, web_search bool DEFAULT false
+  user_memory bool DEFAULT true, web_search bool DEFAULT false,
+  plan_mode_allowed bool DEFAULT true              -- GY göç B (0123): genel sohbette plan modu ("Gerektiğinde")
 );  -- portal-api yazar (`studio.assistants.manage`), agent-service okur (temel talimatın ardına ekler)
 
 CREATE TABLE general_assistant_collections (      -- GY (göç 0122): genel sohbete bağlı koleksiyonlar

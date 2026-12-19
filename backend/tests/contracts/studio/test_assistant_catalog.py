@@ -55,7 +55,8 @@ async def seeded(request, app_engine, tenants):
         catalog.add(t, slug, "Sözleşme", DRAFT, links=(col,), versions={1: (V1, (col,), SNAPSHOT), 2: (V2, (), {})},
                     published=1, test=2)
         catalog.general_setups[t] = GeneralAssistantSetup(
-            GeneralAssistantSettings(False, "Kısa yaz", web_search=True, code_exec=False), (col,))
+            GeneralAssistantSettings(False, "Kısa yaz", web_search=True, code_exec=False, plan_mode_allowed=False),
+            (col,))
         catalog.instructions[t] = "Kurum talimatı"
         catalog.skills[(t, skill)] = SKILL.as_skill(skill, 1)
         yield catalog, t, globex["tenant"], slug, col, skill, ()
@@ -69,7 +70,8 @@ async def seeded(request, app_engine, tenants):
         await repo.add_version(aid, V2, (), {}, FP, "v2", "test", target="test")
         general = PgGeneralAssistantRepository(s, t)
         await general.save(enabled=False, instructions="Kısa yaz", actor="test",
-                           switches={GeneralSwitch.WEB_SEARCH: True, GeneralSwitch.CODE_EXEC: False})
+                           switches={GeneralSwitch.WEB_SEARCH: True, GeneralSwitch.CODE_EXEC: False,
+                                     GeneralSwitch.PLAN_MODE_ALLOWED: False})
         await general.set_collections((col,))
         await PgAgentSettingsRepository(s, t).save("Kurum talimatı", "test")
         skills = PgSkillRepository(s, t)
@@ -79,7 +81,8 @@ async def seeded(request, app_engine, tenants):
     async with tenant_session(sessions, t) as s:                # öteki testler varsayılanı görsün
         general = PgGeneralAssistantRepository(s, t)
         await general.save(enabled=True, instructions="", actor="test",
-                           switches={GeneralSwitch.WEB_SEARCH: False, GeneralSwitch.CODE_EXEC: True})
+                           switches={GeneralSwitch.WEB_SEARCH: False, GeneralSwitch.CODE_EXEC: True,
+                                     GeneralSwitch.PLAN_MODE_ALLOWED: True})
         await general.set_collections(())
         await PgAgentSettingsRepository(s, t).save("", "test")
         await PgAssistantRepository(s, t).delete(aid)
@@ -111,7 +114,7 @@ async def test_tenant_settings_and_published_skills(seeded):
     assert (setup.settings.enabled, setup.settings.instructions, setup.collection_ids) == (False, "Kısa yaz", (col,))
     assert setup.settings.switches() == {GeneralSwitch.CODE_EXEC: False, GeneralSwitch.FILE_UPLOAD: True,
                                          GeneralSwitch.DOCUMENTS: True, GeneralSwitch.USER_MEMORY: True,
-                                         GeneralSwitch.WEB_SEARCH: True}
+                                         GeneralSwitch.WEB_SEARCH: True, GeneralSwitch.PLAN_MODE_ALLOWED: False}
     other_setup = await catalog.general_settings(other)                  # başka kurum: varsayılan, yalnız kendi bağı
     assert other_setup.settings.switches() == GeneralAssistantSettings().switches()
     assert other_setup.collection_ids == other_links

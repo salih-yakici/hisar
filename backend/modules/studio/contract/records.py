@@ -274,12 +274,13 @@ class GeneralSwitch(StrEnum):
     DOCUMENTS = "documents"           # genel sohbete bağlı koleksiyonlarda belge araması
     USER_MEMORY = "user_memory"       # kişisel bellek (kullanıcı ayrıca açar)
     WEB_SEARCH = "web_search"         # web araması (kurumun web araması izniyle birlikte)
+    PLAN_MODE_ALLOWED = "plan_mode_allowed"   # plan modu (açık: "Gerektiğinde" kipi; göç 0123)
 
 
 @dataclass(frozen=True)
 class GeneralAssistantSettings:
     """Sohbet ekranının yerleşik asistanı; talimat agent-service'te temel talimatın ardına eklenir. Satır yoksa
-    varsayılan: açık, talimatsız; anahtarlar sütun varsayılanıyla aynı (göç 0122; eşitliği test denetler). Genel
+    varsayılan: açık, talimatsız; anahtarlar sütun varsayılanıyla aynı (göç 0122, 0123; eşitliği test denetler). Genel
     sohbete bağlı koleksiyonlar bu kayıtta değil (`GeneralAssistantSetup`): ayar üyeye de okunur."""
     enabled: bool = True
     instructions: str = ""
@@ -290,6 +291,7 @@ class GeneralAssistantSettings:
     documents: bool = True
     user_memory: bool = True
     web_search: bool = False
+    plan_mode_allowed: bool = True
 
     def switches(self) -> dict[GeneralSwitch, bool]:
         """Anahtar → durum (`GeneralSwitch` sırasıyla)."""

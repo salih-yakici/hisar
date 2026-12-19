@@ -7454,6 +7454,8 @@ export interface components {
              * @default
              */
             instructions: string;
+            /** Plan Mode Allowed */
+            plan_mode_allowed?: boolean | null;
             /** User Memory */
             user_memory?: boolean | null;
             /** Web Search */
@@ -7478,6 +7480,8 @@ export interface components {
             file_upload?: boolean | null;
             /** Instructions */
             instructions: string;
+            /** Plan Mode Allowed */
+            plan_mode_allowed?: boolean | null;
             /** User Memory */
             user_memory?: boolean | null;
             /** Web Search */
