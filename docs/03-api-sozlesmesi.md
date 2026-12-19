@@ -937,7 +937,8 @@ PresentationTemplate = {id, name, is_default, has_logo, size, layouts, created_b
 - Dosyayı yalnızca docgen-service açar (izin listesi, .potx çevirisi, envanter; docgen-service bölümü); red kodu ve
   Türkçe nedeni aynen döner (`presentation_template_invalid`, `template_macro`, `template_external_link`,
   `template_has_slides`, `template_too_large`, `logo_invalid`). Sunum motoru bağlı değil ya da ulaşılamıyorsa
-  `docgen_unavailable` (502), süre aşımı `docgen_timeout` (504). Nesne anahtarı, özet ve ham envanter dışarı çıkmaz. Şablonda beş yerleşim
+  dosyaya dokunan uçlar (yükleme, logo, silme) `docgen_unavailable` (502), süre aşımı `docgen_timeout` (504); liste,
+  tekil ve PATCH sunum motorsuz çalışır. İzin denetimi her zaman önce (izinsiz üye 403). Nesne anahtarı, özet ve ham envanter dışarı çıkmaz. Şablonda beş yerleşim
   rolü zorunludur: kapak, bölüm başlığı, başlık ve içerik, yalnızca başlık ve boş yerleşim (isteğe bağlı alanı boş
   slayt, boş yer tutucu kalmasın diye yalnız başlık ya da boş yerleşime çizilir: alt başlıksız kapak, metinsiz bölüm ve
   kapanış, başlıksız vurgu ve ızgara). Eksik rolü olan şablon yüklemede reddedildiği için

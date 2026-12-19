@@ -7,6 +7,7 @@ from dataclasses import replace
 from uuid import UUID, uuid4
 
 import pytest
+from fastapi import Request
 
 from apps.portal_api import dependencies as deps
 from apps.portal_api.wiring import docgen as wiring
@@ -161,10 +162,29 @@ async def test_content_length_over_the_tenant_limit_is_413_before_reading(client
     assert (r.status_code, r.json()["error"]["code"]) == (422, "logo_invalid")
 
 
-async def test_unconfigured_docgen_service_answers_502(client, idp, world):
-    await _setup(client, idp, world)
+async def test_unconfigured_docgen_service_answers_502_only_for_file_work(client, idp, world):
+    """Dosya istemcisi yalnızca yükleme, logo ve silmede kurulur: docgen bağlı değilken liste, tekil ve PATCH
+    çalışır, dosya işi 502; izin denetimi önce (izinsiz üye 403, 502 değil)."""
+    store = DocgenStore()
+
+    def unconfigured(request: Request) -> TemplatesService:      # bağlamadaki dosya istemcisi, sahte tablo
+        return TemplatesService(fake_scope(store, LIMITS), wiring.OnDemandFiles(request))
+    client._transport.app.dependency_overrides[wiring.get_templates_service] = unconfigured  # type: ignore[attr-defined]
+    t = await _setup(client, idp, world)
     r = await client.get("/presentation-templates")
+    assert (r.status_code, r.json()) == (200, [])
+    missing = uuid4()
+    r = await client.get(f"/presentation-templates/{missing}")
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "presentation_template_not_found")
+    r = await client.patch(f"/presentation-templates/{missing}", json={"name": "x"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "presentation_template_not_found")
+    r = await _upload(client)
     assert (r.status_code, r.json()["error"]["code"]) == (502, "docgen_unavailable")
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye"))
+    for r in (await client.get("/presentation-templates"), await _upload(client),
+              await client.delete(f"/presentation-templates/{missing}", headers=CSRF)):
+        assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")
 
 
 def test_features_presentations_needs_flag_and_token(monkeypatch):

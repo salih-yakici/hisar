@@ -22,7 +22,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
-from modules.docgen.domain.templates import clean_name
+from modules.docgen.domain.templates import TEMPLATE_TOO_LARGE, clean_name
 from modules.docgen.ports import DocgenScope, DocgenUnit, NewTemplate, TemplateFiles, TemplateRecord
 
 log = logging.getLogger("hisar.docgen")
@@ -63,17 +63,17 @@ class TemplatesService:
 
     async def update(self, actor: Principal, template_id: UUID, *, name: str | None = None,
                      is_default: bool | None = None, user_id: UUID | None = None) -> TemplateRecord:
-        """Ad ve / veya varsayılan. `is_default=False` yalnızca bu şablon varsayılansa kurumu Hisar şablonuna
-        döndürür."""
-        if name is not None:
-            await self.rename(actor, template_id, name, user_id)
-        if is_default is not None:
-            current = await self.get(actor, template_id)
-            if is_default and not current.is_default:
-                await self.set_default(actor, template_id, user_id)
-            elif not is_default and current.is_default:
-                await self.set_default(actor, None, user_id)
-        return await self.get(actor, template_id)
+        """Ad ve / veya varsayılan, tek işlemde. `is_default=False` yalnızca bu şablon varsayılansa kurumu Hisar
+        şablonuna döndürür."""
+        actor.require(Perm.DOCGEN_TEMPLATES_MANAGE)
+        cleaned = clean_name(name) if name is not None else None
+        async with self._scope(actor.tenant_id) as uow:
+            current = await _record(uow, template_id)
+            if cleaned is not None:
+                await self._rename(uow, actor, template_id, cleaned, user_id)
+            if is_default is not None and is_default != current.is_default:
+                await self._set_default(uow, actor, template_id if is_default else None, user_id)
+            return await _record(uow, template_id)
 
     async def list(self, actor: Principal) -> list[TemplateRecord]:
         actor.require(Perm.DOCGEN_TEMPLATES_MANAGE)
@@ -102,7 +102,7 @@ class TemplatesService:
                         return await _record(uow, UUID(str(stored["id"])))
                 limits = await uow.effective_limits()
                 if len(content) > limits[Limit.PRESENTATION_TEMPLATE_MAX_BYTES]:
-                    raise AppError("template_too_large", 413, "Şablon dosyası boyut sınırını aşıyor")
+                    raise AppError(*TEMPLATE_TOO_LARGE)
                 limit = limits[Limit.PRESENTATION_TEMPLATES_PER_TENANT]
                 if await uow.presentation_templates.count() >= limit:
                     raise AppError("template_limit_reached", 409, f"Sunum şablonu sınırı ({limit}) dolu")
@@ -127,21 +127,31 @@ class TemplatesService:
         actor.require(Perm.DOCGEN_TEMPLATES_MANAGE)
         name = clean_name(name)
         async with self._scope(actor.tenant_id) as uow:
-            record = await uow.presentation_templates.rename(template_id, name)
-            if record is None:
-                raise AppError(*NOT_FOUND)
-            await uow.audit.append("docgen.template_renamed", resource=str(template_id), actor_type="user",
-                                   user_id=user_id, detail={"by": actor.subject})
+            return await self._rename(uow, actor, template_id, name, user_id)
+
+    @staticmethod
+    async def _rename(uow: DocgenUnit, actor: Principal, template_id: UUID, name: str,
+                      user_id: UUID | None) -> TemplateRecord:
+        record = await uow.presentation_templates.rename(template_id, name)
+        if record is None:
+            raise AppError(*NOT_FOUND)
+        await uow.audit.append("docgen.template_renamed", resource=str(template_id), actor_type="user",
+                               user_id=user_id, detail={"by": actor.subject})
         return record
 
     async def set_default(self, actor: Principal, template_id: UUID | None, user_id: UUID | None = None) -> None:
         """None: kurumda varsayılan kalmaz, sunumlar Hisar şablonuyla çizilir."""
         actor.require(Perm.DOCGEN_TEMPLATES_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
-            if not await uow.presentation_templates.set_default(template_id):
-                raise AppError(*NOT_FOUND)
-            await uow.audit.append("docgen.template_default", resource=str(template_id) if template_id else None,
-                                   actor_type="user", user_id=user_id, detail={"by": actor.subject})
+            await self._set_default(uow, actor, template_id, user_id)
+
+    @staticmethod
+    async def _set_default(uow: DocgenUnit, actor: Principal, template_id: UUID | None,
+                           user_id: UUID | None) -> None:
+        if not await uow.presentation_templates.set_default(template_id):
+            raise AppError(*NOT_FOUND)
+        await uow.audit.append("docgen.template_default", resource=str(template_id) if template_id else None,
+                               actor_type="user", user_id=user_id, detail={"by": actor.subject})
 
     async def set_logo(self, actor: Principal, template_id: UUID, content: bytes,
                        user_id: UUID | None = None) -> TemplateRecord:

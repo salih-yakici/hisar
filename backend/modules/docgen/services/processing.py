@@ -20,6 +20,7 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.docgen.domain.layout import layout_to_json
 from modules.docgen.domain.package import TemplateRejectedError, rejection_error
+from modules.docgen.domain.templates import TEMPLATE_TOO_LARGE
 from modules.docgen.ports import (
     LogoCleaner,
     StoredTemplate,
@@ -45,7 +46,7 @@ class TemplateProcessing:
     async def store_template(self, tenant_id: UUID, template_id: UUID, content: bytes) -> StoredTemplate:
         limits = await self._limits(tenant_id)
         if len(content) > limits[Limit.PRESENTATION_TEMPLATE_MAX_BYTES]:
-            raise AppError("template_too_large", 413, "Şablon dosyası boyut sınırını aşıyor")
+            raise AppError(*TEMPLATE_TOO_LARGE)
         unpacked = limits[Limit.PRESENTATION_TEMPLATE_UNPACKED_MAX_BYTES]
         started = time.monotonic()
         try:

@@ -5,10 +5,12 @@ almaz).
 
 Dosyanın kendisini yalnızca docgen-service açar ve nesne deposuna yazar (portal-api nesne deposu kullanıcısı almaz):
 `TemplateFiles` HTTP istemcisi, servis belirteci + kasada imzalı iş belirteci (`docgen-portal`, `aud=docgen-service`).
-İş belirteci imzalayıcısı süreç başına tek (önbellek); kasa yoksa sunum motoru kullanılamaz (`docgen_unavailable`)."""
+İş belirteci imzalayıcısı süreç başına tek (önbellek); kasa yoksa sunum motoru kullanılamaz (`docgen_unavailable`).
+İstemci ilk dosya işleminde kurulur (`OnDemandFiles`): liste, tekil ve PATCH docgen-service'siz çalışır, izin denetimi
+her zaman önce."""
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -30,7 +32,7 @@ from modules.docgen.adapters.http_files import HttpTemplateFiles
 from modules.docgen.adapters.http_transport import UNAVAILABLE, HttpDocgenTransport
 from modules.docgen.adapters.pg_templates import PgTemplateRepository
 from modules.docgen.contract import DOCGEN_TOKEN_AUDIENCE, DOCGEN_TOKEN_SIGNERS
-from modules.docgen.ports import DocgenScope, TemplateFiles
+from modules.docgen.ports import DocgenScope, StoredTemplate, TemplateFiles, TemplateRecord
 from modules.docgen.services.templates import TemplatesService
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
@@ -77,8 +79,26 @@ def get_template_files(request: Request) -> TemplateFiles:
                                                  _job_tokens(request), timeout_s=s.docgen_timeout_s))
 
 
-def get_templates_service(request: Request, files: TemplateFiles = Depends(get_template_files)) -> TemplatesService:
-    return TemplatesService(docgen_scope(request.app.state.sessions, request.app.state.limit_defaults), files)
+class OnDemandFiles:
+    """`TemplateFiles`: HTTP istemcisi ilk dosya işleminde kurulur (yükleme, logo, silme). Servis izni dosyaya
+    dokunmadan önce denetler; docgen bağlı değilse yalnızca dosya işi `docgen_unavailable` (502) alır."""
+
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    async def store_template(self, tenant_id: UUID, template_id: UUID, content: bytes) -> StoredTemplate:
+        return await get_template_files(self._request).store_template(tenant_id, template_id, content)
+
+    async def store_logo(self, tenant_id: UUID, logo_id: UUID, content: bytes) -> str:
+        return await get_template_files(self._request).store_logo(tenant_id, logo_id, content)
+
+    async def delete(self, tenant_id: UUID, key: str) -> None:
+        await get_template_files(self._request).delete(tenant_id, key)
+
+
+def get_templates_service(request: Request) -> TemplatesService:
+    return TemplatesService(docgen_scope(request.app.state.sessions, request.app.state.limit_defaults),
+                            OnDemandFiles(request))
 
 
 async def docgen_actor_user(principal: Principal = Depends(current_principal),
@@ -88,9 +108,18 @@ async def docgen_actor_user(principal: Principal = Depends(current_principal),
         return await actor_user_id(uow, principal)
 
 
-async def docgen_people(principal: Principal = Depends(current_principal),
-                        scope: PgTenantScope = Depends(get_scope)) -> dict[UUID, str]:
-    """Şablonu yükleyenin gösterimi: kurum kullanıcısının kimliği → e-posta (satırda yalnızca kimlik; kurumdan
-    çıkmış kişi listede yok, yükleyen boş görünür)."""
-    async with scope(principal.tenant_id) as uow:
-        return {u.id: u.email for u in await uow.users.list()}
+TemplatePeople = Callable[[Iterable[TemplateRecord]], Awaitable[dict[UUID, str]]]
+
+
+def docgen_people(principal: Principal = Depends(current_principal),
+                  scope: PgTenantScope = Depends(get_scope)) -> TemplatePeople:
+    """Şablonu yükleyenin gösterimi: satırlardaki `created_by` kimlikleri → e-posta. Router servisten (izin
+    denetiminden) sonra çağırır; yalnızca bu kimlikler okunur. Kurumdan çıkmış kişi bulunmaz, yükleyen boş görünür."""
+    async def lookup(records: Iterable[TemplateRecord]) -> dict[UUID, str]:
+        wanted = {r.created_by for r in records if r.created_by is not None}
+        if not wanted:
+            return {}
+        async with scope(principal.tenant_id) as uow:
+            found = [await uow.users.get(user_id) for user_id in sorted(wanted)]
+        return {u.id: u.email for u in found if u is not None}
+    return lookup

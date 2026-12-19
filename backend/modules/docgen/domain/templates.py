@@ -4,6 +4,7 @@ from __future__ import annotations
 from hisar_core.errors import AppError
 
 NAME_MAX = 120          # göç 0121 CHECK'iyle aynı
+TEMPLATE_TOO_LARGE = ("template_too_large", 413, "Şablon dosyası boyut sınırını aşıyor")   # uç, servis, docgen-service
 
 
 def clean_name(name: str) -> str:
