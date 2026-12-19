@@ -49,7 +49,7 @@ class Chat(Protocol):
                           messages: list[ChatMessage]) -> ChatAnswer: ...
 
     async def ask_general(self, actor: Principal, messages: list[ChatMessage],
-                          attachments: list[dict[str, Any]] | None = None,
+                          attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
                           summary: str | None = None) -> ChatAnswer: ...
 
     async def stream(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
@@ -66,7 +66,7 @@ class Chat(Protocol):
                              messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]: ...
 
     async def stream_general(self, actor: Principal, messages: list[ChatMessage],
-                             attachments: list[dict[str, Any]] | None = None,
+                             attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
                              summary: str | None = None) -> AsyncIterator[ChatEvent]: ...
 
 

@@ -88,7 +88,7 @@ class ConversationService:
         # Kalıcı sandbox çalışma alanı (ADR-053) konuşma kimliğine bağlı: yeni konuşmanın kimliği şimdi seçilir
         planned = conversation_id or uuid4()
         if target.kind == TargetKind.GENERAL:
-            answer = await self._chat.ask_general(actor, messages, attachments, summary=summary)
+            answer = await self._chat.ask_general(actor, messages, attachments, workspace=planned, summary=summary)
         elif target.kind == TargetKind.ASSISTANT:
             answer = await self._chat.ask_assistant(actor, target.ref, messages, attachments=attachments, action=action,
                                                     workspace=planned, summary=summary)
@@ -107,7 +107,8 @@ class ConversationService:
         messages = history_for_model(history, question)
         planned = conversation_id or uuid4()
         if target.kind == TargetKind.GENERAL:
-            events = await self._chat.stream_general(actor, messages, attachments, summary=summary)
+            events = await self._chat.stream_general(actor, messages, attachments, workspace=planned,
+                                                     summary=summary)
         elif target.kind == TargetKind.ASSISTANT:
             events = await self._chat.stream_assistant(actor, target.ref, messages, attachments=attachments,
                                                        action=action, workspace=planned, summary=summary)
@@ -148,9 +149,16 @@ class ConversationService:
                        attachment_ids: list[UUID]
                        ) -> tuple[str, list[StoredMessage], list[dict[str, Any]], list[Attachment], str]:
         """(soru, geçmiş, modele gidecek bütün ekler, bu iletinin yeni ekleri, saklı özet). Özet varsa geçmiş
-        özete giren son iletiden sonrasıdır (AM2); "" → henüz özet yok (kip açık)."""
+        özete giren son iletiden sonrasıdır (AM2); "" → henüz özet yok (kip açık).
+
+        Genel sohbette kurum dosya eklemeyi kapattıysa (GY): yeni ek 403 `general_attachments_disabled` — karar ek
+        aranmadan, yalnızca kurumun anahtarıyla (başkasının ek kimliği de aynı yanıtı alır); konuşmanın önceki ekleri
+        modele ve sandbox'a gitmez, silinmez (anahtar açılınca geri gelir)."""
         question = clean_message(message)
         async with self._scope(actor.tenant_id) as uow:
+            files_off = target.kind == TargetKind.GENERAL and not (await uow.general_assistant.get()).file_upload
+            if files_off and attachment_ids:
+                raise AppError("general_attachments_disabled", 403, "Genel sohbette dosya ekleme kurumunda kapalı")
             user_id = await current_user_id(uow, actor)
             limits = await uow.effective_limits()
             ids = check_count(attachment_ids, limits[Limit.CHAT_ATTACHMENTS_PER_MESSAGE])
@@ -171,7 +179,8 @@ class ConversationService:
                 if (stored := await uow.conversations.summary(conversation.id)) is not None:
                     summary, upto = stored
                     history = [m for m in history if m.seq > upto]
-                existing = await uow.attachments.for_conversation(conversation.id)
+                if not files_off:
+                    existing = await uow.attachments.for_conversation(conversation.id)
             if new:
                 check_budget(existing, new, limits[Limit.CHAT_ATTACHMENT_CHARS])
         return question, history, _model_attachments([*existing, *new]), new, summary

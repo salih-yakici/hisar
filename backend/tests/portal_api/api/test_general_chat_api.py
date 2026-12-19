@@ -134,3 +134,32 @@ async def test_tenant_agent_instructions_apply_to_all_assistants(client, idp, wo
     await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/tenants/me/agent-settings")).status_code == 200
     assert (await client.put("/tenants/me/agent-settings", json={"instructions": "y"}, headers=CSRF)).status_code == 403
+
+
+async def test_general_chat_switches_reach_the_call(client, idp, world, assistants):
+    """GY: konuşma kimliği çalışma alanı; belge araması açıkken bağlı koleksiyonun grupları anahtara girer, kapalıyken
+    boş; dosya ekleme kapalıyken ek 403 `general_attachments_disabled` (başkasının ek kimliği de aynı), modele gitmez."""
+    t = await _setup(client, idp, world)
+    col = await _collection(client, "İK", ["ik"])
+    r = await client.put("/tenants/me/general-assistant/collections", json={"collection_ids": [col["id"]]},
+                         headers=CSRF)
+    assert r.status_code == 200, r.text
+    cid = (await client.post("/chat", json={"message": "İzin?"}, headers=CSRF)).json()["conversation_id"]
+    call = assistants.calls[-1]
+    assert call["metadata"]["hisar_workspace"] == cid and "ik" in call["groups"]
+    await client.put("/tenants/me/general-assistant", json={"enabled": True, "documents": False}, headers=CSRF)
+    await client.post("/chat", json={"message": "İzin?", "conversation_id": cid}, headers=CSRF)
+    assert assistants.calls[-1]["groups"] == ()
+
+    mine = (await client.post("/chat/attachments", files={"file": ("a.md", b"# not\n")}, headers=CSRF)).json()
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye"))
+    theirs = (await client.post("/chat/attachments", files={"file": ("b.md", b"# b\n")}, headers=CSRF)).json()
+    await sign_in(client, idp, claims("u-acme"))
+    await client.put("/tenants/me/general-assistant", json={"enabled": True, "file_upload": False}, headers=CSRF)
+    n = len(assistants.calls)
+    for att in (mine, theirs):
+        for path in ("/chat", "/chat/stream"):
+            r = await client.post(path, json={"message": "Eke bak", "attachment_ids": [att["id"]]}, headers=CSRF)
+            assert (r.status_code, r.json()["error"]["code"]) == (403, "general_attachments_disabled")
+    assert len(assistants.calls) == n                                                      # agent'a gitmedi

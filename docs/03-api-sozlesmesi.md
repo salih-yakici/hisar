@@ -410,6 +410,11 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   Ayrıntıda kullanıcı iletisi `attachments[{id, filename, chars, truncated}]` (metin dönmez).
 - Genel asistan (ADR-037): dokümansız yerleşik asistan, her zaman konuşma geçmişiyle; `target_kind=general`,
   `target_id` yok. Kurum kapattıysa 403 `general_assistant_disabled`. Geri bildirim verilir, paylaşılmaz.
+  Kurum dosya eklemeyi kapattıysa (`file_upload`, GY) `attachment_ids` 403 `general_attachments_disabled`; karar ek
+  aranmadan verilir (olmayan ya da başkasının ek kimliği de aynı yanıtı alır). Konuşmanın önceki ekleri o sürece
+  modele ve sandbox'a gitmez, silinmez; anahtar açılınca geri gelir. Belge araması açıksa (`documents`) gruplar genel
+  sohbete bağlı koleksiyonlarla asistandaki kuralla hesaplanır, kapalıysa boştur. Konuşma kimliği kalıcı çalışma
+  alanının anahtarıdır (ADR-053; asistan sohbetiyle aynı).
 - Süzgeçsiz liste Sohbet ekranının geçmişidir; `target_name` asistan / koleksiyon adı ya da "Genel asistan".
 - `message` biçiminde geçmiş sunucudan gelir (son 19 ileti + yeni soru; agent-service token bütçesiyle
   pencereler); `conversation_id` yoksa yeni konuşma açılır (başlık ilk sorudan). Soru + cevap (+ kaynaklar)
@@ -1694,6 +1699,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_candidate_closed` | 409 | Değerlendirme adayı zaten sete eklendi ya da yoksayıldı (ADR-036) |
 | `eval_case_duplicate` | 409 | Adayın sorusu değerlendirme setinde zaten var (ADR-036) |
 | `general_assistant_disabled` | 403 | Genel asistan kurumda kapalı (ADR-037) |
+| `general_attachments_disabled` | 403 | Genel sohbette dosya ekleme kurumda kapalıyken `attachment_ids` gönderildi (GY; karar ek aranmadan) |
 | `avatar_invalid` | 422 | Avatar: bilinmeyen hazır avatar ya da görsel kurala uymuyor (PNG / JPEG / WebP, ≥ 256×256, kareye yakın; ADR-039) |
 | `avatar_too_large` | 413 | Avatar görseli 1 MB'tan büyük (ADR-039) |
 | `attachment_budget_full` | 409 | Konuşmanın eklerinin toplam metni `chat_attachment_chars`'ı aşıyor; yeni sohbette ekle (ADR-038) |

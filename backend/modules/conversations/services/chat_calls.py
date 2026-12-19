@@ -149,12 +149,19 @@ class ChatCalls:
                     f"assistant:{DRAFT_SLUG}", messages, metadata, stream=definition.stream)
 
     async def general(self, actor: Principal, messages: list[ChatMessage]) -> Call:
+        """Genel sohbet (ADR-037, GY): belge araması açıksa gruplar genel sohbete bağlı koleksiyonlarla asistandaki
+        kuralla (`_assistant_groups`); kapalıysa boş — anahtar hiçbir koleksiyonu göremez."""
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
-            if not (await uow.general_assistant.get()).enabled:
+            settings = await uow.general_assistant.get()
+            if not settings.enabled:
                 raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
+            groups: tuple[str, ...] = ()
+            if settings.documents:
+                linked = [await uow.collections.get(cid) for cid in await uow.general_assistant.collection_ids()]
+                groups = _assistant_groups(actor, [c for c in linked if c])
             team, slug, per_minute = await _tenant_context(uow)
-        return Call(actor, team, slug, per_minute, (), GENERAL_MODEL, messages)
+        return Call(actor, team, slug, per_minute, groups, GENERAL_MODEL, messages)
 
     async def plain(self, actor: Principal, role: str, system: str, prompt: str, temperature: float) -> Call:
         """Platformun kendi işi (yargıç, soru önerisi): takma ad, doküman ve araç yok, gruplar boş."""

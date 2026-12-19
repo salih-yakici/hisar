@@ -65,6 +65,11 @@ class GeneralAssistantLookup(Protocol):
 
     async def get(self) -> GeneralAssistantSettings: ...
 
+    async def collection_ids(self) -> tuple[UUID, ...]:
+        """Genel sohbete bağlı koleksiyonlar (GY; kimlik sırasıyla). Görünürlüğü çağıran kullanıcının erişimiyle
+        süzer."""
+        ...
+
 
 class AssistantSlugs(Protocol):
     """Kiracı işlemi içinde asistan kısa adları (M4 adım 3): connections kurum kuralının asistan süzgecini doğrular.

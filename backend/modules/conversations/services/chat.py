@@ -58,11 +58,12 @@ class ChatService:
         return await self._sender.send(await self._calls.preview(actor, definition, collection_ids, messages))
 
     async def ask_general(self, actor: Principal, messages: list[ChatMessage],
-                          attachments: list[dict[str, Any]] | None = None, summary: str | None = None) -> ChatAnswer:
-        """Genel asistan (ADR-037): dokümansız yerleşik asistan; kurum kapattıysa 403. Gruplar boş — anahtar
-        hiçbir koleksiyonu göremez."""
+                          attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
+                          summary: str | None = None) -> ChatAnswer:
+        """Genel asistan (ADR-037, GY): yerleşik asistan; kurum kapattıysa 403. Gruplar `ChatCalls.general`'da
+        (belge araması kapalıysa boş). `workspace`: konuşmanın kalıcı çalışma alanı (ADR-053)."""
         return await self._sender.send(with_extras(await self._calls.general(actor, messages), attachments,
-                                                   summary=summary))
+                                                   workspace=workspace, summary=summary))
 
     # --- akışlı (doğrulama ve dakikalık sınır burada, akış başlamadan) -----------------------------------
     async def stream(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
@@ -85,7 +86,7 @@ class ChatService:
         return await self._sender.open(await self._calls.preview(actor, definition, collection_ids, messages))
 
     async def stream_general(self, actor: Principal, messages: list[ChatMessage],
-                             attachments: list[dict[str, Any]] | None = None,
+                             attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
                              summary: str | None = None) -> AsyncIterator[ChatEvent]:
         return await self._sender.open(with_extras(await self._calls.general(actor, messages), attachments,
-                                                   summary=summary))
+                                                   workspace=workspace, summary=summary))
