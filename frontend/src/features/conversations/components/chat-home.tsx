@@ -40,6 +40,13 @@ const GENERAL_EXAMPLES = [
   k("Bir müşteriye gecikme için özür e-postası taslağı yaz"),
 ]
 
+/** Genel sohbetin kurum anahtarları (GY; rota `/tenants/me/general-assistant`'dan verir) */
+export interface GeneralChatCapabilities {
+  code_exec: boolean
+  file_upload: boolean
+  documents: boolean
+}
+
 export interface ChatAssistant {
   id: string
   slug: string
@@ -75,6 +82,7 @@ export function ChatHome({
   conversationId,
   onNavigate,
   generalEnabled,
+  general,
   assistants,
   notice,
   attachmentMax = 3,
@@ -85,6 +93,8 @@ export function ChatHome({
   conversationId: string | null
   onNavigate: (next: { assistant: string; conversation?: string }) => void
   generalEnabled: boolean
+  /** Genel sohbetin yetenekleri; yoksa (okunamadı) dosya eklenmez */
+  general?: GeneralChatCapabilities
   assistants: ChatAssistant[]
   /** Soru konuları açıksa çalışana not (ADR-033); genel asistanın soruları saklanmaz, orada gösterilmez */
   notice?: string
@@ -171,6 +181,7 @@ export function ChatHome({
     <ChatSidebar
       value={value}
       generalEnabled={generalEnabled}
+      generalDocuments={general?.documents ?? false}
       assistants={assistants}
       extra={extra}
       onPick={pick}
@@ -234,11 +245,13 @@ export function ChatHome({
           conversationId={conversationId}
           onActive={(id) => onNavigate({ assistant: value, conversation: id })}
           onNew={startNew}
-          intro={introOf(t, target, assistants)}
+          intro={introOf(t, target, assistants, general?.documents ?? false)}
           examples={target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])}
           notice={target.kind === "general" ? undefined : notice}
           attachmentMax={attachmentMax}
-          rawUpload={!!current?.code_exec}
+          // Genel hedefte ek ve ham dosya kurum anahtarından: dosya ekleme kapalıysa ek düğmesi yok (GY kabul 1)
+          attach={target.kind !== "general" || !!general?.file_upload}
+          rawUpload={target.kind === "general" ? !!(general?.code_exec && general.file_upload) : !!current?.code_exec}
           speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
           voice={
             current?.voice && startVoice
@@ -261,12 +274,17 @@ export function ChatHome({
 function introOf(
   t: (key: string, options?: Record<string, unknown>) => string,
   target: ConversationTarget,
-  assistants: ChatAssistant[]
+  assistants: ChatAssistant[],
+  generalDocuments: boolean
 ): string {
   if (target.kind === "general") {
-    return t(
-      "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder. Kurumunun dokümanlarına erişmez; kuruma özgü sorular için bir asistan seç."
-    )
+    return generalDocuments
+      ? t(
+          "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurumunun genel sohbete bağladığı belgelerde de arar. Bir konuya özel sorular için ilgili asistanı seç."
+        )
+      : t(
+          "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder. Kurumunun dokümanlarına erişmez; kuruma özgü sorular için bir asistan seç."
+        )
   }
   if (target.kind === "collection") {
     return t("Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir.")
@@ -289,6 +307,7 @@ function TargetChat({
   examples,
   notice,
   attachmentMax,
+  attach,
   rawUpload,
   speaker,
   voice,
@@ -301,6 +320,8 @@ function TargetChat({
   examples: string[]
   notice?: string
   attachmentMax: number
+  /** Dosya eklenebilir mi (genel hedefte kurum anahtarı) */
+  attach: boolean
   rawUpload: boolean
   speaker: ChatSpeaker
   voice?: ChatVoice
@@ -342,19 +363,21 @@ function TargetChat({
       onNewChat={onNew}
       notice={[
         notice,
-        rawUpload
-          ? t(
-              "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi bu asistanın kod çalıştırması için 24 saat saklanır, sonra silinir."
-            )
-          : t("Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz."),
+        !attach
+          ? undefined
+          : rawUpload
+            ? t(
+                "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi bu asistanın kod çalıştırması için 24 saat saklanır, sonra silinir."
+              )
+            : t("Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz."),
       ]
         .filter(Boolean)
         .join(" ")}
-      attachments={{
-        upload: (file) => uploadAttachment(file, rawUpload),
-        remove: deleteAttachment,
-        max: attachmentMax,
-      }}
+      attachments={
+        attach
+          ? { upload: (file) => uploadAttachment(file, rawUpload), remove: deleteAttachment, max: attachmentMax }
+          : undefined
+      }
       speaker={speaker}
       label={t("Mesajın")}
       pendingLabel={target.kind === "general" ? t("Genel asistan yazıyor…") : undefined}

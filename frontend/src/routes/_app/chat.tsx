@@ -9,7 +9,8 @@ import { PageHeader } from "@/components/shared/page-header"
 import { useAssistants, useVoiceSession } from "@/features/assistants/hooks/use-assistants"
 import { ChatHome } from "@/features/conversations/components/chat-home"
 import { GENERAL_VALUE } from "@/features/conversations/target"
-import { useTenant } from "@/features/tenant/hooks/use-tenant"
+import { useGeneralAssistant, useTenant } from "@/features/tenant/hooks/use-tenant"
+import { generalCapabilities } from "@/features/tenant/schemas"
 import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
@@ -34,7 +35,9 @@ function ChatPage() {
   const tenant = useTenant()
   const assistants = useAssistants()
   const voiceSession = useVoiceSession()
-  if (tenant.isPending || assistants.isPending) return <LoadingSkeleton rows={4} />
+  // Genel sohbet yetenekleri (GY): okunamazsa ek düğmesi yok (güvenli varsayılan; sunucu da reddeder)
+  const general = useGeneralAssistant()
+  if (tenant.isPending || assistants.isPending || general.isPending) return <LoadingSkeleton rows={4} />
   if (tenant.isError) return <ErrorState error={tenant.error} onRetry={() => void tenant.refetch()} />
   if (assistants.isError) return <ErrorState error={assistants.error} onRetry={() => void assistants.refetch()} />
   const generalEnabled = tenant.data.general_assistant
@@ -81,6 +84,7 @@ function ChatPage() {
           void navigate({ search: next, replace: !next.conversation || next.conversation === conversation })
         }
         generalEnabled={generalEnabled}
+        general={general.data ? generalCapabilities(general.data) : undefined}
         assistants={list}
         notice={tenant.data.question_insights ? t(QUESTION_NOTICE) : undefined}
         attachmentMax={tenant.data.limits.chat_attachments_per_message ?? 3}

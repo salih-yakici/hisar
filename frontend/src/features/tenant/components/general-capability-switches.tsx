@@ -1,0 +1,124 @@
+/** Genel sohbet yetenek anahtarları (GY, ADR-037 eki): her biri kurum anahtarı. Web araması açıkken yurt dışı
+ * aktarım notu; belge ya da dosya da açıksa içerik uyarısı (security koşul 5); kurumda web araması kapalıysa not. */
+import { useId } from "react"
+import { Link } from "@tanstack/react-router"
+import { Controller, useWatch, type UseFormReturn } from "react-hook-form"
+import { useTranslation } from "react-i18next"
+
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
+import { k } from "@/lib/i18n"
+import { useWebSearchSettings } from "@/lib/web-search/hooks"
+import { TRANSFER_NOTE } from "@/lib/web-search/transfer-note"
+import type { GeneralAssistantFormValues, GeneralCapability } from "../schemas"
+
+const CAPABILITIES: readonly { key: GeneralCapability; title: string; detail: string }[] = [
+  {
+    key: "code_exec",
+    title: k("Kod çalıştırma"),
+    detail: k(
+      "Tabloları ve eklenen dosyaları kodla işler, ürettiği dosyayı indirmeye sunar. Çalışma alanı konuşma boyunca korunur; internete çıkmaz."
+    ),
+  },
+  {
+    key: "file_upload",
+    title: k("Dosya ekleme"),
+    detail: k(
+      "Çalışan sohbete dosya ekleyebilir. Kapalıyken ek düğmesi görünmez; konuşmanın önceki ekleri de asistana gitmez."
+    ),
+  },
+  {
+    key: "documents",
+    title: k("Belge araması"),
+    detail: k("Aşağıda seçilen koleksiyonlarda arar; her çalışan yalnızca kendi gruplarının görebildiğini bulur."),
+  },
+  {
+    key: "user_memory",
+    title: k("Kişisel bellek"),
+    detail: k(
+      "Çalışan Belleğim'den açarsa genel asistan onun tercihlerini hatırlar. Herkes için kapalı başlar; notları yalnızca çalışan görür."
+    ),
+  },
+  {
+    key: "web_search",
+    title: k("İnternette arama"),
+    detail: k("Kurum belgelerinde olmayan güncel bilgiyi internette arar; cevapta kullandığı adresi yazar."),
+  },
+]
+
+export function GeneralCapabilitySwitches({
+  form,
+  disabled,
+  webSearchInstalled,
+}: {
+  form: UseFormReturn<GeneralAssistantFormValues>
+  disabled: boolean
+  /** İnternette arama bu kurulumda açık mı (`/auth/me` features.web_search; rota verir) */
+  webSearchInstalled: boolean
+}) {
+  const { t } = useTranslation()
+  const id = useId()
+  const [web, documents, files] = useWatch({ control: form.control, name: ["web_search", "documents", "file_upload"] })
+  // Kurumun web araması ayarı yalnızca kurulumda açıkken okunur; okunamazsa not yok (yetki backend'de)
+  const tenantWeb = useWebSearchSettings(webSearchInstalled && web)
+  const tenantWebOff = webSearchInstalled && tenantWeb.isSuccess && !tenantWeb.data.allowed
+  return (
+    <fieldset className="flex flex-col">
+      <legend className="mb-1 text-sm font-medium">{t("Genel sohbette neler yapabilir")}</legend>
+      <ul className="flex flex-col divide-y rounded-md border">
+        {CAPABILITIES.map((c) => (
+          <li key={c.key} className="flex flex-col gap-2 px-3 py-3">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <Label htmlFor={`${id}-${c.key}`}>{t(c.title)}</Label>
+                <p id={`${id}-${c.key}-help`} className="text-label text-muted-foreground">
+                  {t(c.detail)}
+                </p>
+              </div>
+              <Controller
+                control={form.control}
+                name={c.key}
+                render={({ field }) => (
+                  <Switch
+                    id={`${id}-${c.key}`}
+                    aria-describedby={`${id}-${c.key}-help`}
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    onBlur={field.onBlur}
+                    disabled={disabled}
+                    className="mt-0.5 shrink-0"
+                  />
+                )}
+              />
+            </div>
+            {c.key === "web_search" && web && (
+              <div className="flex flex-col gap-2 border-t pt-2 text-label break-words">
+                <p className="text-muted-foreground">{t(TRANSFER_NOTE)}</p>
+                {(documents || files) && (
+                  <p className="font-medium text-warning">
+                    {t(
+                      "Belge araması ya da dosya ekleme de açık: belge ve dosya içeriğinden parçalar internet arama sorgusuna girebilir ve yurt dışına gidebilir."
+                    )}
+                  </p>
+                )}
+                {!webSearchInstalled && (
+                  <p className="text-muted-foreground">
+                    {t("İnternette arama bu kurulumda henüz kapalı. Ayar saklanır; açılınca genel asistan arar.")}
+                  </p>
+                )}
+                {tenantWebOff && (
+                  <p className="text-warning">
+                    {t("Kurumunda internette arama kapalı; açılana kadar genel asistan aramaz.")}{" "}
+                    <Link to="/guardrails" hash="web-search" className="underline underline-offset-2">
+                      {t("Koruma › İnternette arama")}
+                    </Link>
+                  </p>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  )
+}

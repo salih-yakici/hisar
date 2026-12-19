@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
   agentSettingsQueryOptions,
+  generalAssistantCollectionsQueryOptions,
   generalAssistantQueryOptions,
   publishRulesQueryOptions,
   questionInsightsQueryOptions,
@@ -10,6 +11,7 @@ import {
   saveWaitPhrase,
   saveAgentSettings,
   saveGeneralAssistant,
+  saveGeneralAssistantCollections,
   savePublishRules,
   saveSso,
   saveTimezone,
@@ -68,6 +70,19 @@ export function useUpdateGeneralAssistant() {
     mutationFn: saveGeneralAssistant,
     onSuccess: (data) => queryClient.setQueryData(generalAssistantQueryOptions.queryKey, data),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: tenantMeKeys.me }),
+  })
+}
+
+/** Genel sohbete bağlı koleksiyonlar; `enabled` yalnızca `studio.assistants.manage` izni olana (izinsize 403). */
+export function useGeneralAssistantCollections(enabled = true) {
+  return useQuery({ ...generalAssistantCollectionsQueryOptions, enabled })
+}
+
+export function useUpdateGeneralAssistantCollections() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: saveGeneralAssistantCollections,
+    onSuccess: (data) => queryClient.setQueryData(generalAssistantCollectionsQueryOptions.queryKey, data),
   })
 }
 

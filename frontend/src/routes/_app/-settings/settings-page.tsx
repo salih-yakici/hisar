@@ -23,7 +23,6 @@ import type { Perm } from "@/lib/permissions"
 import { AccessHistoryPanel } from "@/features/access/components/access-history-panel"
 import { GroupsPanel } from "@/features/access/components/groups-panel"
 import { RolesPanel } from "@/features/access/components/roles-panel"
-import { MyMemory } from "@/features/memory/components/my-memory"
 import { PresentationTemplatesPanel } from "@/features/presentations/components/presentation-templates-panel"
 import { TaskLimits } from "@/features/tasks/components/task-limits"
 import { TaskOrg } from "@/features/tasks/components/task-org"
@@ -34,6 +33,7 @@ import { PublishRulesSettings } from "@/features/tenant/components/publish-rules
 import { SsoWizard } from "@/features/tenant/components/sso-wizard"
 import { TimezoneSettings } from "@/features/tenant/components/timezone-settings"
 import { getRouteApi } from "@tanstack/react-router"
+import { MyMemorySection } from "./my-memory-section"
 import { useFocusShortcut } from "./use-focus-shortcut"
 
 const route = getRouteApi("/_app/settings")
@@ -154,6 +154,7 @@ export function SettingsPage() {
               perms={perms}
               email={me.email}
               presentations={me.features?.presentations ?? false}
+              webSearch={me.features?.web_search ?? false}
             />
           </div>
         </div>
@@ -166,11 +167,13 @@ function Section({
   perms,
   email,
   presentations,
+  webSearch,
 }: {
   section: SettingsSection
   perms: readonly string[]
   email: string
   presentations: boolean
+  webSearch: boolean
 }) {
   const { t } = useTranslation()
   const history = route.useSearch()
@@ -193,10 +196,10 @@ function Section({
           <Anchor id="publish-rules">
             <PublishRulesSettings />
           </Anchor>
-          <Anchor id="general-assistant">
-            <GeneralAssistantSettings />
-          </Anchor>
         </div>
+        <Anchor id="general-assistant">
+          <GeneralAssistantSettings canEdit={allowed("studio.assistants.manage")} webSearchInstalled={webSearch} />
+        </Anchor>
         <Anchor id="wait-phrases">
           <WaitPhrasesSettings canEdit={allowed("studio.assistants.manage")} />
         </Anchor>
@@ -216,7 +219,7 @@ function Section({
   else if (section === "memory")
     body = (
       <Anchor id="my-memory">
-        <MyMemory />
+        <MyMemorySection />
       </Anchor>
     )
   else if (section === "roles" && allowed("platform.roles.view"))

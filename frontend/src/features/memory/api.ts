@@ -10,6 +10,7 @@ export const memoryKeys = {
 
 export type MemoryNote = components["schemas"]["MemoryOut"]
 export type MemorySettings = components["schemas"]["MemorySettingsOut"]
+export type MemorySettingsInput = components["schemas"]["MemorySettingsIn"]
 
 /** Kapsam: kullanıcının kendi belleği (`null`) ya da bir asistanın belleği. */
 const base = (assistantId: string | null) =>
@@ -36,4 +37,5 @@ export const forgetNote = (v: { assistantId: string | null; key: string }) =>
 
 export const forgetAll = () => api.delete<void>("/memory")
 
-export const saveMemorySettings = (off: boolean) => api.put<MemorySettings>("/memory/settings", { off })
+/** `general_chat` verilmezse saklı değer korunur (GY); yanıt saklı durumu döner. */
+export const saveMemorySettings = (body: MemorySettingsInput) => api.put<MemorySettings>("/memory/settings", body)

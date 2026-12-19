@@ -3,9 +3,68 @@ import { z } from "zod"
 import { ssoInProtocolValues, ssoInProviderValues } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
 import { limitError } from "@/lib/form-errors"
+import type { GeneralAssistant, GeneralAssistantInput } from "./types"
 
 /** Kurum geneli asistan talimatı ve genel asistan talimatının üst sınırı (karakter). */
 export const INSTRUCTIONS_MAX = 4000
+
+/** Genel sohbete bağlanabilecek en çok koleksiyon (backend `MAX_COLLECTIONS`, OpenAPI max_length). */
+const COLLECTIONS_MAX = 20
+
+/** Genel sohbet yetenek anahtarları (GY): adlar backend `GeneralSwitch`, varsayılanlar `GeneralAssistantSettings`
+ * ile aynı. Yanıtta alan yoksa (`null`) varsayılan geçerlidir. */
+export const GENERAL_CAPABILITY_DEFAULTS = {
+  code_exec: true,
+  file_upload: true,
+  documents: true,
+  user_memory: true,
+  web_search: false,
+} as const satisfies Record<string, boolean>
+
+export type GeneralCapability = keyof typeof GENERAL_CAPABILITY_DEFAULTS
+export type GeneralCapabilities = Record<GeneralCapability, boolean>
+
+/** Ayarın anahtarları, varsayılanla doldurulmuş (Sohbet ekranı, Belleğim ve ayar paneli aynı kuralı okur). */
+export function generalCapabilities(data: GeneralAssistant): GeneralCapabilities {
+  return {
+    code_exec: data.code_exec ?? GENERAL_CAPABILITY_DEFAULTS.code_exec,
+    file_upload: data.file_upload ?? GENERAL_CAPABILITY_DEFAULTS.file_upload,
+    documents: data.documents ?? GENERAL_CAPABILITY_DEFAULTS.documents,
+    user_memory: data.user_memory ?? GENERAL_CAPABILITY_DEFAULTS.user_memory,
+    web_search: data.web_search ?? GENERAL_CAPABILITY_DEFAULTS.web_search,
+  }
+}
+
+/** Genel asistan ayarı formu (ADR-037, GY) — backend GeneralAssistantIn ve GeneralAssistantCollectionsIn ile hizalı. */
+export const generalAssistantSchema = z.object({
+  enabled: z.boolean(),
+  instructions: z
+    .string()
+    .trim()
+    .max(INSTRUCTIONS_MAX, limitError(k("En fazla {{max}} karakter."), INSTRUCTIONS_MAX)),
+  code_exec: z.boolean(),
+  file_upload: z.boolean(),
+  documents: z.boolean(),
+  user_memory: z.boolean(),
+  web_search: z.boolean(),
+  collection_ids: z
+    .array(z.string())
+    .max(COLLECTIONS_MAX, limitError(k("En fazla {{max}} koleksiyon."), COLLECTIONS_MAX)),
+})
+
+export type GeneralAssistantFormValues = z.output<typeof generalAssistantSchema>
+
+export function toGeneralAssistantBody(v: GeneralAssistantFormValues): GeneralAssistantInput {
+  return {
+    enabled: v.enabled,
+    instructions: v.instructions,
+    code_exec: v.code_exec,
+    file_upload: v.file_upload,
+    documents: v.documents,
+    user_memory: v.user_memory,
+    web_search: v.web_search,
+  }
+}
 
 /** Bağlantı alanı sınırları (backend SSO şemasıyla aynı). */
 const URL_MAX = 300

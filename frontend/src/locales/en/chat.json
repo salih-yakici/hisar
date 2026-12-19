@@ -116,5 +116,10 @@
   "Varsayımlar": "Assumptions",
   "önerilen: {{value}}": "suggested: {{value}}",
   "Netleştirme için {{count}} soru sordu": "Asked {{count}} clarifying question(s)",
-  "Netleştirme sorusu sordu": "Asked clarifying questions"
+  "Netleştirme sorusu sordu": "Asked clarifying questions",
+  "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurumunun genel sohbete bağladığı belgelerde de arar. Bir konuya özel sorular için ilgili asistanı seç.": "The general agent helps with writing, summarizing, translating and general questions, and also searches the documents your organization has linked to general chat. For topic-specific questions, pick the relevant agent.",
+  "Genel sohbette hatırla": "Remember in general chat",
+  "Önce asistanların not tutmasını aç; kapalıyken genel asistan da hatırlamaz.": "First allow agents to keep notes; while that is off, the general agent doesn't remember either.",
+  "Açarsan Sohbet ekranındaki genel asistan da tercihlerini not alır ve sonraki sohbetlerde kullanır. Kapalı başlar.": "If you turn this on, the general agent in Chat also notes your preferences and uses them in later chats. It starts off.",
+  "Yazı, özet, çeviri; kurumun bağladığı belgelerde de arar": "Writing, summaries, translation; also searches your organization's linked documents"
 }

@@ -460,14 +460,26 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 `/chat?assistant=genel|<asistanId>|collection:<id>&conversation=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
 (Panel ve Playground yalnızca yönetici).
 - Sol panel: **Yeni sohbet**, altında aranabilir **kiminle seçicisi** (açık hedef avatar ve adla; listede önce **Genel
-  asistan** — kurum açıksa; dokümansız, kurum bilgisini bilmediğini söyler —, sonra kişinin asistanları; geçmişten
+  asistan** — kurum açıksa; belge araması kurumda açıksa "kurumun bağladığı belgelerde de arar", değilse dokümansız —, sonra kişinin asistanları; geçmişten
   açılan koleksiyon sohbeti de seçenek; ↑ ↓ Enter Esc), kalan yükseklikte kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil. Mobilde
   "Asistanlar ve geçmiş" çekmecesi. Sohbetleri yalnızca kişi görür (ADR-032).
 - Masaüstünde ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır, yazı kutusu sütunun altında.
 - Geçmişte arama (başlık ve hedef adı; Türkçe harf ve aksan duyarsız). Sekme arkadayken koşu biterse ya da onay beklemeye
   geçerse başlık "● Tamamlandı · …" / "● Onayını bekliyor · …"; sekmeye dönünce kalkar (Playground'da da).
 - Durum URL'de: konuşma paylaşılabilir, geri tuşu çalışır. 👍/👎 her cevapta; paylaşım yalnızca asistanlarda.
-- Genel asistan ayarı **Asistanlar** sayfasının üstünde (yönetici): aç/kapat + kurum talimatı.
+- Genel asistan ayarı Ayarlar › Asistanlar'da (GY, ADR-037 eki; react-hook-form + zod): aç/kapat, kurum talimatı ve
+  genel sohbet yetenekleri — **Kod çalıştırma**, **Dosya ekleme**, **Belge araması**, **Kişisel bellek** (varsayılan
+  açık) ve **İnternette arama** (varsayılan kapalı); her biri kurum anahtarı, yanıtta alan yoksa varsayılan. İnternette
+  arama açıkken yurt dışı aktarım notu (`lib/web-search/transfer-note`); belge araması ya da dosya ekleme de açıksa
+  "belge ve dosya içeriğinden parçalar arama sorgusuna girebilir" uyarısı; kurulumda ya da kurumda (Koruma ›
+  İnternette arama) kapalıysa not. **Genel sohbetin arayacağı koleksiyonlar** (`CollectionPicker`) yalnızca
+  `studio.assistants.manage` izniyle görünür ve değişir; açıklama genel sohbete göre: her çalışan yalnızca kendi
+  gruplarının gördüğünde arar, API anahtarı ve görevlerde genel asistan belge aramaz. Koleksiyon seçilmemişse
+  yönlendiren not. İzinsiz kullanıcı anahtarları salt okunur görür, koleksiyonları görmez (istek de atılmaz). Kayıtta
+  önce koleksiyon bağı (404 / 409 alanın altına), sonra ayar.
+- Sohbette genel hedefte dosya ekleme kapalıysa 📎 ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
+  ile reddeder); kod çalıştırma ve dosya ekleme ikisi de açıksa ek ham hâliyle de yüklenir (`raw=true`, 24 saat).
+  Kurum ayarı okunamazsa genel hedefte ek düğmesi gösterilmez.
 - **Dosya ekleme (ADR-038):** 📎 ya da sürükle-bırak; ileti başına en çok 3 (kurum kısıtı). Çip: okunuyor /
   karakter sayısı ("sınırda kırpıldı") / hata (taranmış PDF, parolalı vb. ne yapılacağıyla). Gönderilen iletide
   ek çipleri; geçmişten açılınca da görünür. Not: "dosyanın metni bu sohbetle saklanır; dosyanın kendisi
@@ -519,7 +531,7 @@ tavanı aşan blok kartsız düşer, akışta yarım blok görünmez. Tavanlar s
 
 ### Ayarlar (MA)
 `/settings` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
-Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları, Genel asistan), **Görevler** (Tam
+Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları; Genel asistan tam genişlikte, altta), **Görevler** (Tam
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
 owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
 **Gruplar** (YT2; aşağıda), **Entegrasyon**
@@ -1147,7 +1159,7 @@ Bir sayının kısıt kaynaklı olup olmadığı anlamsaldır; testle değil inc
 
 ## Bellek (AM5)
 
-Ayarlar › **Belleğim**: bütün asistanlardaki notlar (asistan adıyla), düzelt, sil, tümünü sil, "Asistanlar benim için not tutabilir" anahtarı. Asistan sayfasında,
+Ayarlar › **Belleğim**: bütün asistanlardaki notlar (asistan adıyla), düzelt, sil, tümünü sil, "Asistanlar benim için not tutabilir" anahtarı. Kurum genel asistanı ve genel sohbette kişisel belleği açmışsa "Genel sohbette hatırla" anahtarı (kişi başına, varsayılan kapalı; ana anahtar kapalıyken devre dışı, nedeniyle); her yazım yalnızca değişen alanı gönderir (`{off}` ya da `{off, general_chat}`), öbürü korunur (GY). Asistan sayfasında,
 asistan belleği açıksa ve kullanıcı yöneticiyse **Asistan belleği**. Sihirbaz › Davranış › Çalışma biçimi: "Kullanıcı belleği", "Asistan
 belleği" (varsayılan kapalı). Sohbette kaydedilen not adım olarak görünür, geri alma Belleğim'den.
 

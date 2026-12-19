@@ -21,6 +21,7 @@ export interface SidebarAssistant {
 export function ChatSidebar({
   value,
   generalEnabled,
+  generalDocuments = false,
   assistants,
   extra,
   onPick,
@@ -30,6 +31,8 @@ export function ChatSidebar({
 }: {
   value: string
   generalEnabled: boolean
+  /** Genel sohbette belge araması kurumda açık (GY) */
+  generalDocuments?: boolean
   assistants: SidebarAssistant[]
   /** Listede olmayan açık hedef (koleksiyon sohbeti) */
   extra?: { value: string; label: string }
@@ -46,7 +49,9 @@ export function ChatSidebar({
           {
             value: GENERAL_VALUE,
             label: t("Genel asistan"),
-            hint: t("Yazı, özet, çeviri; kurum belgelerine bağlı değil"),
+            hint: generalDocuments
+              ? t("Yazı, özet, çeviri; kurumun bağladığı belgelerde de arar")
+              : t("Yazı, özet, çeviri; kurum belgelerine bağlı değil"),
             avatar: <AssistantAvatar seed={GENERAL_ASSISTANT} name={t("Genel asistan")} size="sm" />,
           },
         ]

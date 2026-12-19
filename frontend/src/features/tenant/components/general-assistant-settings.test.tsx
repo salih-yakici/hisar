@@ -1,40 +1,181 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen } from "@testing-library/react"
+/** Genel asistan ayarı (ADR-037, GY adım 7): yetenek anahtarları, koleksiyon bağı (yalnızca izinle), web notu ve
+ * içerik uyarısı (security koşul 5). Ayarlar › Asistanlar bölümü gerçek rota ağacıyla çizilir. */
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { GeneralAssistantSettings } from "./general-assistant-settings"
+import { PENDING, apiError, me, renderRoute, stubApi, type Routes } from "@/test/app-router"
 
-function json(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+const PAGE = "/settings?section=assistants"
+const SETTINGS = "/tenants/me/general-assistant"
+const LINKS = "/tenants/me/general-assistant/collections"
+const MANAGER = me(["studio.assistants.manage"], {
+  features: { browser: false, chat_streaming: true, code_exec: true, semantic_guard: false, web_search: true },
+})
+// Yayın izni olan ama asistan yönetemeyen: bölümü görür, ayarı değiştiremez
+const VIEWER = me(["studio.assistants.publish", "studio.assistants.view"])
+
+const BASE = {
+  enabled: true,
+  instructions: "",
+  changed_by: null,
+  changed_at: null,
+  code_exec: true,
+  file_upload: true,
+  documents: true,
+  user_memory: true,
+  web_search: false,
+}
+const collection = (id: string, name: string, groups: string[] = []) => ({
+  id,
+  name,
+  description: null,
+  access: "edit",
+  allowed_groups: groups,
+  api_access: false,
+  created_at: "2026-12-01T10:00:00Z",
+  document_count: 4,
+  ready_count: 4,
+  failed_count: 0,
+  total_bytes: 1000,
+})
+const COLLECTIONS = [collection("c1", "İK politikaları", ["ik"]), collection("c2", "Satış el kitabı")]
+
+const full = (over: Routes = {}): Routes => ({
+  [SETTINGS]: BASE,
+  [LINKS]: { collection_ids: ["c1"] },
+  "/collections": COLLECTIONS,
+  ...over,
+})
+
+const panel = async () => within(await screen.findByRole("form", { name: /Genel asistan/ }))
+const bodyOf = (fetch: ReturnType<typeof stubApi>, path: string) => {
+  const call = fetch.mock.calls.find(
+    ([url, init]: unknown[]) => String(url).endsWith(path) && (init as RequestInit | undefined)?.method === "PUT"
+  ) as [string, RequestInit] | undefined
+  return call ? (JSON.parse(String(call[1].body)) as unknown) : undefined
 }
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe("Genel asistan ayarı", () => {
-  it("kapatıp talimatla kaydeder", async () => {
-    const saved = { enabled: true, instructions: "", changed_by: null, changed_at: null }
-    const fetch = vi.fn((_url: string, init?: RequestInit) =>
-      Promise.resolve(
-        init?.method === "PUT"
-          ? json(200, { ...JSON.parse(String(init.body)), changed_by: "a@b.test", changed_at: "2026-10-10T10:00:00Z" })
-          : json(200, saved)
-      )
+  it("yükleniyor: ayar ve bağ gelene kadar iskelet", async () => {
+    stubApi({ [SETTINGS]: PENDING, [LINKS]: PENDING })
+    await renderRoute(PAGE, MANAGER)
+    await screen.findByRole("heading", { level: 1, name: "Ayarlar" })
+    const anchor = await waitFor(() => {
+      const el = document.getElementById("general-assistant")
+      if (!el) throw new Error("bölüm yok")
+      return el
+    })
+    expect(within(anchor).getByRole("status")).toBeInTheDocument()
+    expect(screen.queryByRole("form", { name: /Genel asistan/ })).toBeNull()
+  })
+
+  it("hata: Türkçe mesaj ve tekrar dene", async () => {
+    stubApi({ [SETTINGS]: apiError(500, "internal"), [LINKS]: { collection_ids: [] } })
+    await renderRoute(PAGE, MANAGER)
+    const alert = await screen.findByRole("alert")
+    expect(within(alert).getByRole("button", { name: "Tekrar dene" })).toBeInTheDocument()
+  })
+
+  it("boş: bağlı koleksiyon yoksa seçmeye yönlendirir", async () => {
+    stubApi(full({ [LINKS]: { collection_ids: [] } }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    expect(
+      await form.findByText("Henüz koleksiyon seçilmedi. Seçene kadar genel asistan belge aramaz.")
+    ).toBeInTheDocument()
+  })
+
+  it("dolu: anahtarlar ve bağlı koleksiyon; kaydedince iki PUT", async () => {
+    const fetch = stubApi(full())
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    expect(form.getByRole("switch", { name: "Kod çalıştırma" })).toBeChecked()
+    expect(form.getByRole("switch", { name: "İnternette arama" })).not.toBeChecked()
+    expect(await form.findByRole("checkbox", { name: /İK politikaları/ })).toBeChecked()
+
+    await userEvent.click(form.getByRole("switch", { name: "Dosya ekleme" }))
+    await userEvent.click(form.getByRole("checkbox", { name: /Satış el kitabı/ }))
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+
+    await waitFor(() => expect(bodyOf(fetch, SETTINGS)).toBeDefined())
+    expect(bodyOf(fetch, LINKS)).toEqual({ collection_ids: ["c1", "c2"] })
+    expect(bodyOf(fetch, SETTINGS)).toEqual({
+      enabled: true,
+      instructions: "",
+      code_exec: true,
+      file_upload: false,
+      documents: true,
+      user_memory: true,
+      web_search: false,
+    })
+  })
+
+  it("koleksiyon arşivdeyse hata alanın altında, ayar gönderilmez", async () => {
+    // İlk istek okuma (GET), sonraki yazma (PUT) → 409
+    let calls = 0
+    const fetch = stubApi(
+      full({ [LINKS]: () => (calls++ === 0 ? { collection_ids: ["c1"] } : apiError(409, "collection_archived")) })
     )
-    vi.stubGlobal("fetch", fetch)
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <GeneralAssistantSettings />
-      </QueryClientProvider>
-    )
-    await userEvent.type(await screen.findByLabelText("Genel asistana talimat (isteğe bağlı)"), "Resmi yaz.")
-    await userEvent.click(screen.getByRole("switch", { name: "Genel asistan" }))
-    expect(screen.getByLabelText("Genel asistana talimat (isteğe bağlı)")).toBeDisabled()
-    await userEvent.click(screen.getByRole("button", { name: "Kaydet" }))
-    const put = fetch.mock.calls.find(([, init]) => init?.method === "PUT")!
-    expect(put[0]).toContain("/tenants/me/general-assistant")
-    expect(JSON.parse(String(put[1]!.body))).toEqual({ enabled: false, instructions: "Resmi yaz." })
-    expect(await screen.findByText("Kapalı")).toBeInTheDocument()
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    await userEvent.click(await form.findByRole("checkbox", { name: /Satış el kitabı/ }))
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    expect(await form.findByText(/Koleksiyon arşivde/)).toBeInTheDocument()
+    expect(bodyOf(fetch, SETTINGS)).toBeUndefined()
+  })
+
+  it("yalnızca anahtar değişince koleksiyon PUT'u yok", async () => {
+    const fetch = stubApi(full())
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    await form.findByRole("checkbox", { name: /İK politikaları/ })
+    await userEvent.click(form.getByRole("switch", { name: "Kişisel bellek" }))
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    await waitFor(() => expect(bodyOf(fetch, SETTINGS)).toMatchObject({ user_memory: false }))
+    expect(bodyOf(fetch, LINKS)).toBeUndefined()
+  })
+
+  it("izinsiz: anahtarları görür, değiştiremez; koleksiyonları görmez, istemez", async () => {
+    const fetch = stubApi(full())
+    await renderRoute(PAGE, VIEWER)
+    const form = await panel()
+    expect(form.getByRole("switch", { name: "Kod çalıştırma" })).toBeDisabled()
+    expect(form.getByRole("switch", { name: "Genel asistan" })).toBeDisabled()
+    expect(form.getByText("Bu ayarları yalnızca asistan yönetme izni olanlar değiştirebilir.")).toBeInTheDocument()
+    expect(form.queryByRole("heading", { name: "Genel sohbetin arayacağı koleksiyonlar" })).toBeNull()
+    expect(form.queryByRole("button", { name: "Kaydet" })).toBeNull()
+    expect(fetch.mock.calls.some(([url]: unknown[]) => String(url).endsWith(LINKS))).toBe(false)
+  })
+
+  it("web açılınca yurt dışı notu; belge ya da dosya da açıksa içerik uyarısı; kurumda kapalıysa not", async () => {
+    stubApi(full({ "/tenants/me/web-search": { allowed: false, editable: false, monthly_limit: 0, set_by: null } }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    const warning = /belge ve dosya içeriğinden parçalar internet arama sorgusuna girebilir/
+    expect(form.queryByText(warning)).toBeNull()
+
+    await userEvent.click(form.getByRole("switch", { name: "İnternette arama" }))
+    expect(form.getByText(/yurt dışındaki arama hizmetine/)).toBeInTheDocument()
+    expect(form.getByText(warning)).toBeInTheDocument()
+    expect(
+      await form.findByText(/Kurumunda internette arama kapalı; açılana kadar genel asistan aramaz/)
+    ).toBeInTheDocument()
+
+    // Belge ve dosya kapanınca uyarı kalkar, yurt dışı notu kalır
+    await userEvent.click(form.getByRole("switch", { name: "Belge araması" }))
+    await userEvent.click(form.getByRole("switch", { name: "Dosya ekleme" }))
+    expect(form.queryByText(warning)).toBeNull()
+    expect(form.getByText(/yurt dışındaki arama hizmetine/)).toBeInTheDocument()
+  })
+
+  it("yanıtta anahtar yoksa varsayılan: web kapalı, öbürleri açık", async () => {
+    stubApi(full({ [SETTINGS]: { enabled: true, instructions: "", changed_by: null, changed_at: null } }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    expect(form.getByRole("switch", { name: "Belge araması" })).toBeChecked()
+    expect(form.getByRole("switch", { name: "İnternette arama" })).not.toBeChecked()
   })
 })
