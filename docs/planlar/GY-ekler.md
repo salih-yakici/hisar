@@ -1,8 +1,11 @@
-# GY ekleri — harfiyen metin (sürüm 3; yürürlük TL onaylı commit ve anayasa değişikliği incelemesiyle)
+# GY ekleri — harfiyen metin (sürüm 4; yürürlük TL onaylı commit ve anayasa değişikliği incelemesiyle)
 
-Taslaktır. §1 (anayasa) GY adım 1'in göçüyle aynı commit'te ya da ondan önce yürürlüğe girer: tablo sahipliğini
-`tests/test_modules.py` ve `scripts/db_roles.py` §2'den okur (WA Ek 0 emsali). §2–§5 GY'nin yürürlük commit'inde
-girer. K1 farklı karara bağlanırsa §3 madde 1 o karara göre yeniden yazılır.
+§1–§6 yürürlükte (anayasa 3ef63aad, ADR 39c6a817, düzeltme 6e0f9668); metinleri tarihçedir. Yürürlükteki ADR-037 GY
+ekinde TN11 düzeltmeleri ve ADR-109 atfı vardır; §3'teki taslaktan farkı kayıt §16–§17'de.
+
+Sürüm 4 taslağı: §7 (ADR-108 GY eki ve dizin satırı) ve §8 (ADR-037 GY ekine düzeltme). İkisi adım 9'un yürürlük
+commit'inde girer (aşama 3 sonunda, teslim kapısından önce; aşama 1'deki 39c6a817 emsali). K4 ya da K5 öneriden farklı
+karara bağlanırsa §7'nin ilgili cümlesi o karara göre yazılır.
 
 Sürüm farkları:
 - Sürüm 1'den 2'ye: §1 eklendi; §3 düzeltildi (FK yok, arama kipi `auto`, eski ekler, bellek); §4 ve §5 eklendi.
@@ -11,6 +14,7 @@ Sürüm farkları:
   - §4: "Reddedilen" eklendi.
   - §6: ADR-038 eki.
   - Planlama sütununun adı `plan_mode_allowed`.
+- Sürüm 3'ten 4'e (kayıt §18 madde 3): §7 ve §8 eklendi; §1–§6 değişmedi.
 
 ## 1. `docs/ANAYASA.md` §2 › studio satırı (satır 88, tam yeni metin)
 
@@ -131,3 +135,51 @@ yalnızca etkileşimli portal sohbetinde, kök çalıştırmada). Ağ genel sohb
 ekleme anahtarına bağlıdır: anahtar kapalıyken yeni ek bağlanmaz, önceki ekler de modele ve sandbox'a gitmez
 (silinmez; ADR-037 GY eki).
 ```
+
+## 7. `docs/adr/README.md` › ADR-108 (sürüm 4)
+
+Dizin satırı (satır 124, tam yeni metin):
+
+```markdown
+| 108 | Sunum motoru: `docgen` modülü ve `docgen-service` (SM, 2026-12-18) | geçerli | GY eki: kurum sunum anahtarı |
+```
+
+ADR-108'in sonuna ("Değişim yolu" paragrafından sonra):
+
+```markdown
+**Ek (GY, <tarih>, TL: "<TL'nin onay sözü>").** Kurumun sunum anahtarı. Kurulum bayrağı (`PRESENTATIONS_ENABLED`)
+sunum motorunu kurulumda açar; açıkken sunum hazırlamak her kurumun kendi kararıdır:
+1. **Kurum kısıtı.** `presentations_allowed` (bayrak, önerilen varsayılan açık). Kurumun kararıdır (`TENANT_DECIDED`,
+   ADR-107 Karar 1 emsali): kurum sunum şablonlarını yönetme izni olan (`docgen.templates.manage`) Ayarlar › Sunum
+   şablonları'ndan açar ya da kapatır. Değişiklik kurum izli `limit.changed` olarak denetimdedir. Operatör konsolu
+   değiştirmez; operatörün kapısı kurulum bayrağıdır.
+2. **Kapsam.** Kapalıyken `create_presentation` kurumun hiçbir asistanında ve kanalında (portal, önizleme, API, gömülü
+   pencere; alt asistan, alt görev ve plan adımı dahil) modele verilmez. Karar araç kurulumunda tek yerde verilir.
+   Asistanın sunum seçimi ve `presentation` skill'i silinmez; skill aracın yokluğunu söyler, anahtar açılınca araç geri
+   gelir. Genel sohbette sunum, genel sohbet anahtarı (ADR-037 GY eki) ile bu kısıt birlikte açıkken verilir.
+3. **Şablonlar** anahtardan bağımsızdır: kurum kapalıyken de şablon yükleyip hazırlayabilir. docgen-service değişmez;
+   çizim ucunu yalnızca araç çağırır.
+4. **Bilinen davranış.** Anahtar yalnızca sunum motorunu kapsar. Kod çalıştırması açık asistan ya da genel sohbet,
+   sunum kapalıyken de sandbox'ta kodla .pptx üretebilir (imajda python-pptx yok, dosya standart kütüphaneyle yazılır;
+   kurum şablonu kullanılmaz). Bunu kapatan kod çalıştırma anahtarıdır (ADR-042; genel sohbette ADR-037 GY eki).
+
+*Reddedilenler.*
+- Studio tablosunda sütun ya da docgen'de yeni kurum ayarı tablosu: kurum genelindeki tek bayrak için kısıt mekanizması
+  (değer, aralık, denetim, operatör yolu, okuma) hazırdır; göç gerekmez.
+- Yeni izin: rol kataloğu ve hazır roller değişirdi. Yalnızca kurum sahibi (`harness.tasks.limits`, web araması
+  emsali): istek kurum yöneticisinin açmasıdır.
+- docgen-service'te ikinci kapı: çizim ucu araç dışında çağrılmaz; kapı araç kurulumunda tektir.
+- Kodla .pptx üretimini dosya türüyle engellemek: kod çalıştırma dosya üretmek içindir, tür engeli yamadır (§1.1).
+```
+
+## 8. `docs/adr/README.md` › ADR-037 GY ekine düzeltme (sürüm 4)
+
+ADR-037 GY ekinin *Sonuç* paragrafından sonra (ek metni değişmez, düzeltme ayrı paragraf):
+
+```markdown
+**Ek düzeltmesi (GY adım 9, <tarih>, TL: "<TL'nin onay sözü>").** Madde 1'deki grafik ve sunum anahtarlarının
+karşılığı: grafik, `chart` biçim skill'idir (araç değil); sunum, `create_presentation` aracı ve `presentation`
+skill'idir. Sunum, kurumun sunum anahtarı (ADR-108 GY eki, `presentations_allowed`) da açıkken verilir; web
+araması (madde 5) ile aynı kural.
+```
+
