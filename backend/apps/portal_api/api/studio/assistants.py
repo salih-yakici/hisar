@@ -32,7 +32,7 @@ from apps.portal_api.wiring.studio import (
     get_assistants_service,
 )
 from apps.portal_api.wiring.views import get_assistant_insights_service
-from apps.shared.api.templates import DefinitionIO, TemplateOut, template_out
+from apps.shared.api.templates import DefinitionIO, TemplateOut
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.resource_access import Level
@@ -104,7 +104,7 @@ async def tenant_templates(principal: Principal = Depends(current_principal),
 @router.get("/catalog/assistants", response_model=list[TemplateOut])
 async def catalog(principal: Principal = Depends(current_principal),
                   svc: AssistantDefinitions = Depends(get_assistants_service)):
-    return [template_out(t) for t in await svc.catalog(principal)]
+    return [TemplateOut.model_validate(t) for t in await svc.catalog(principal)]
 
 
 @router.post("/assistants/preview/chat", response_model=ChatOut)
