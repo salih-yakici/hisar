@@ -50,7 +50,7 @@ export function ChatSidebar({
             value: GENERAL_VALUE,
             label: t("Genel asistan"),
             hint: generalDocuments
-              ? t("Yazı, özet, çeviri; kurumun bağladığı belgelerde de arar")
+              ? t("Yazı, özet, çeviri; kurum belge bağladıysa erişebildiklerinde de arar")
               : t("Yazı, özet, çeviri; kurum belgelerine bağlı değil"),
             avatar: <AssistantAvatar seed={GENERAL_ASSISTANT} name={t("Genel asistan")} size="sm" />,
           },

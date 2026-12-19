@@ -1,4 +1,4 @@
-/** Sohbet ekranı › genel asistan (GY kabul 1–2): ek düğmesi ve ham dosya kurumun genel sohbet anahtarlarından. */
+/** Sohbet ekranı › genel asistan (GY kabul 1–3): ek düğmesi, ham dosya ve belge metni genel sohbet anahtarlarından. */
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -84,5 +84,31 @@ describe("Sohbet › genel asistan yetenekleri", () => {
     await screen.findByRole("textbox", { name: "Mesajın" })
     expect(screen.queryByRole("button", { name: ATTACH })).toBeNull()
     expect(document.querySelector('input[type="file"]')).toBeNull()
+  })
+})
+
+/** Göçte `documents` açık başlar ama bağ boştur; metin, bağ yokken ve kişi bağlı koleksiyonu göremezken de doğru
+ * olmalı (araç yalnızca bağlı ve görünür koleksiyonda verilir). */
+describe("Sohbet › genel asistan belge metni", () => {
+  it("belge araması açıksa koşullu metin: giriş ve seçici ipucu", async () => {
+    stubApi(routes({ ...GENERAL, documents: true }))
+    await renderRoute(PAGE, MEMBER)
+    expect(
+      await screen.findByText(
+        "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurum genel sohbete belge bağladıysa erişebildiklerinde de arar. Bir konuya özel sorular için ilgili asistanı seç."
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByText("Yazı, özet, çeviri; kurum belge bağladıysa erişebildiklerinde de arar")
+    ).not.toHaveLength(0)
+    expect(screen.queryByText(/kurumunun genel sohbete bağladığı belgelerde de arar/)).toBeNull()
+  })
+
+  it("belge araması kapalıysa dokümansız metin", async () => {
+    stubApi(routes(GENERAL))
+    await renderRoute(PAGE, MEMBER)
+    expect(await screen.findByText(/Kurumunun dokümanlarına erişmez/)).toBeInTheDocument()
+    expect(screen.getAllByText("Yazı, özet, çeviri; kurum belgelerine bağlı değil")).not.toHaveLength(0)
+    expect(screen.queryByText(/erişebildiklerinde de arar/)).toBeNull()
   })
 })

@@ -280,7 +280,7 @@ function introOf(
   if (target.kind === "general") {
     return generalDocuments
       ? t(
-          "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurumunun genel sohbete bağladığı belgelerde de arar. Bir konuya özel sorular için ilgili asistanı seç."
+          "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurum genel sohbete belge bağladıysa erişebildiklerinde de arar. Bir konuya özel sorular için ilgili asistanı seç."
         )
       : t(
           "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder. Kurumunun dokümanlarına erişmez; kuruma özgü sorular için bir asistan seç."
