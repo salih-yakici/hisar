@@ -12,12 +12,13 @@ import pytest
 
 from modules.harness.adapters.litellm import LiteLLMGateway
 from modules.harness.domain import assistant as assistants
-from modules.harness.domain.assistant import AssistantDefinition, portal_general_assistant
+from modules.harness.domain.assistant import GENERAL_ASSISTANT, AssistantDefinition, portal_general_assistant
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
 from modules.inference.contract import ReasoningEffort, ReasoningSpec
 from modules.studio.contract import (
+    GENERAL_ROLE,
     Definition,
     Delegate,
     GeneralAssistantSettings,
@@ -246,3 +247,10 @@ async def test_draft_run_sends_its_level():
     model = ScriptedModel(answer("ok"))
     await runner(model).handle(PORTAL, body(model="assistant:draft", metadata={"draft": {"definition": spec}}))
     assert level(model.calls[0][1]) == "high"
+
+
+def test_general_chat_runs_on_the_role_studio_checks_its_level_against():
+    """Genel sohbetin seviyesi studio'da `GENERAL_ROLE`'ün listesiyle kaydedilir, harness aynı rolle çağırır ve
+    temizler: iki tanım ayrışırsa kaydedilen seviye çağrıda sessizce düşer."""
+    assert GENERAL_ASSISTANT.model == GENERAL_ROLE
+    assert portal_general_assistant(GeneralAssistantSettings(), ()).model == GENERAL_ROLE

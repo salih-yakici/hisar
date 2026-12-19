@@ -12,6 +12,7 @@ from modules.harness.domain.web_search import WEB_SEARCH
 from modules.inference.contract import ReasoningEffort
 from modules.studio.contract import (
     DEFAULT_RETRIEVAL_MODE,
+    GENERAL_ROLE,
     Definition,
     Delegate,
     GeneralAssistantSettings,
@@ -192,7 +193,7 @@ _GENERAL_TAIL = (
 GENERAL_ASSISTANT = AssistantDefinition(
     slug="general-assistant",
     name="Genel asistan",
-    model="strong",
+    model=GENERAL_ROLE,           # studio kayıtta düşünme seviyesini bu rolün listesiyle denetler (RE)
     tools=("calculate",),
     temperature=0.5,
     require_sources=False,
