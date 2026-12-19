@@ -25,6 +25,17 @@ const BASE = {
   documents: true,
   user_memory: true,
   web_search: false,
+  plan_mode_allowed: true,
+}
+// Ayar PUT gövdesi (değişiklik yokken): yanıttaki iz alanları gövdeye girmez
+const BASE_BODY = {
+  enabled: true,
+  instructions: "",
+  code_exec: true,
+  file_upload: true,
+  documents: true,
+  user_memory: true,
+  web_search: false,
 }
 const collection = (id: string, name: string, groups: string[] = []) => ({
   id,
@@ -110,6 +121,7 @@ describe("Genel asistan ayarı", () => {
       documents: true,
       user_memory: true,
       web_search: false,
+      plan_mode_allowed: true,
     })
   })
 
@@ -143,6 +155,8 @@ describe("Genel asistan ayarı", () => {
     await renderRoute(PAGE, VIEWER)
     const form = await panel()
     expect(form.getByRole("switch", { name: "Kod çalıştırma" })).toBeDisabled()
+    expect(form.getByRole("switch", { name: "Planlama" })).toBeDisabled()
+    expect(form.getByRole("switch", { name: "Planlama" })).toBeChecked()
     expect(form.getByRole("switch", { name: "Genel asistan" })).toBeDisabled()
     expect(form.getByText("Bu ayarları yalnızca asistan yönetme izni olanlar değiştirebilir.")).toBeInTheDocument()
     expect(form.queryByRole("heading", { name: "Genel sohbetin arayacağı koleksiyonlar" })).toBeNull()
@@ -177,5 +191,34 @@ describe("Genel asistan ayarı", () => {
     const form = await panel()
     expect(form.getByRole("switch", { name: "Belge araması" })).toBeChecked()
     expect(form.getByRole("switch", { name: "İnternette arama" })).not.toBeChecked()
+    expect(form.getByRole("switch", { name: "Planlama" })).toBeChecked()
+  })
+
+  it("planlama: kurum kapattıysa kapalı görünür; açıp kaydedince gövdede alan, koleksiyon PUT'u yok", async () => {
+    const fetch = stubApi(full({ [SETTINGS]: { ...BASE, plan_mode_allowed: false } }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    await form.findByRole("checkbox", { name: /İK politikaları/ })
+    const planning = form.getByRole("switch", { name: "Planlama" })
+    expect(planning).not.toBeChecked()
+    expect(planning).toHaveAccessibleDescription(
+      "Çok adımlı işlerde gerektiğinde plan çıkarır ve adım adım yürütür. Kapalıyken genel asistan plan yapmaz."
+    )
+
+    await userEvent.click(planning)
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    await waitFor(() => expect(bodyOf(fetch, SETTINGS)).toBeDefined())
+    expect(bodyOf(fetch, SETTINGS)).toEqual({ ...BASE_BODY, plan_mode_allowed: true })
+    expect(bodyOf(fetch, LINKS)).toBeUndefined()
+  })
+
+  it("planlama kapatılınca gövdede false", async () => {
+    const fetch = stubApi(full())
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    await form.findByRole("checkbox", { name: /İK politikaları/ })
+    await userEvent.click(form.getByRole("switch", { name: "Planlama" }))
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    await waitFor(() => expect(bodyOf(fetch, SETTINGS)).toMatchObject({ plan_mode_allowed: false }))
   })
 })

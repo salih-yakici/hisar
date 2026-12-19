@@ -40,6 +40,13 @@ const CAPABILITIES: readonly { key: GeneralCapability; title: string; detail: st
     ),
   },
   {
+    key: "plan_mode_allowed",
+    title: k("Planlama"),
+    detail: k(
+      "Çok adımlı işlerde gerektiğinde plan çıkarır ve adım adım yürütür. Kapalıyken genel asistan plan yapmaz."
+    ),
+  },
+  {
     key: "web_search",
     title: k("İnternette arama"),
     detail: k("Kurum belgelerinde olmayan güncel bilgiyi internette arar; cevapta kullandığı adresi yazar."),

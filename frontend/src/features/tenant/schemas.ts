@@ -19,6 +19,7 @@ export const GENERAL_CAPABILITY_DEFAULTS = {
   documents: true,
   user_memory: true,
   web_search: false,
+  plan_mode_allowed: true,
 } as const satisfies Record<string, boolean>
 
 export type GeneralCapability = keyof typeof GENERAL_CAPABILITY_DEFAULTS
@@ -32,6 +33,7 @@ export function generalCapabilities(data: GeneralAssistant): GeneralCapabilities
     documents: data.documents ?? GENERAL_CAPABILITY_DEFAULTS.documents,
     user_memory: data.user_memory ?? GENERAL_CAPABILITY_DEFAULTS.user_memory,
     web_search: data.web_search ?? GENERAL_CAPABILITY_DEFAULTS.web_search,
+    plan_mode_allowed: data.plan_mode_allowed ?? GENERAL_CAPABILITY_DEFAULTS.plan_mode_allowed,
   }
 }
 
@@ -47,6 +49,7 @@ export const generalAssistantSchema = z.object({
   documents: z.boolean(),
   user_memory: z.boolean(),
   web_search: z.boolean(),
+  plan_mode_allowed: z.boolean(),
   collection_ids: z
     .array(z.string())
     .max(COLLECTIONS_MAX, limitError(k("En fazla {{max}} koleksiyon."), COLLECTIONS_MAX)),
@@ -63,6 +66,7 @@ export function toGeneralAssistantBody(v: GeneralAssistantFormValues): GeneralAs
     documents: v.documents,
     user_memory: v.user_memory,
     web_search: v.web_search,
+    plan_mode_allowed: v.plan_mode_allowed,
   }
 }
 

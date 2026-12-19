@@ -470,8 +470,9 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   geçerse başlık "● Tamamlandı · …" / "● Onayını bekliyor · …"; sekmeye dönünce kalkar (Playground'da da).
 - Durum URL'de: konuşma paylaşılabilir, geri tuşu çalışır. 👍/👎 her cevapta; paylaşım yalnızca asistanlarda.
 - Genel asistan ayarı Ayarlar › Asistanlar'da (GY, ADR-037 eki; react-hook-form + zod): aç/kapat, kurum talimatı ve
-  genel sohbet yetenekleri — **Kod çalıştırma**, **Dosya ekleme**, **Belge araması**, **Kişisel bellek** (varsayılan
-  açık) ve **İnternette arama** (varsayılan kapalı); her biri kurum anahtarı, yanıtta alan yoksa varsayılan. İnternette
+  genel sohbet yetenekleri — **Kod çalıştırma**, **Dosya ekleme**, **Belge araması**, **Kişisel bellek**, **Planlama** (varsayılan
+  açık; çok adımlı işte gerektiğinde plan çıkarıp adım adım yürütür, kapalıyken genel asistan plan yapmaz) ve
+  **İnternette arama** (varsayılan kapalı); her biri kurum anahtarı, yanıtta alan yoksa varsayılan. İnternette
   arama açıkken yurt dışı aktarım notu (`lib/web-search/transfer-note`); belge araması ya da dosya ekleme de açıksa
   "belge ve dosya içeriğinden parçalar arama sorgusuna girebilir" uyarısı; kurulumda ya da kurumda (Koruma ›
   İnternette arama) kapalıysa not. **Genel sohbetin arayacağı koleksiyonlar** (`CollectionPicker`) yalnızca

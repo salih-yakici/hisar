@@ -177,6 +177,8 @@
   "Aşağıda seçilen koleksiyonlarda arar; her çalışan yalnızca kendi gruplarının görebildiğini bulur.": "Searches the collections selected below; each employee only finds what their own groups can see.",
   "Kişisel bellek": "Personal memory",
   "Çalışan Belleğim'den açarsa genel asistan onun tercihlerini hatırlar. Herkes için kapalı başlar; notları yalnızca çalışan görür.": "If an employee turns it on in My memory, the general agent remembers their preferences. It starts off for everyone; only the employee sees the notes.",
+  "Planlama": "Planning",
+  "Çok adımlı işlerde gerektiğinde plan çıkarır ve adım adım yürütür. Kapalıyken genel asistan plan yapmaz.": "For multi-step tasks, drafts a plan when needed and carries it out step by step. When off, the general agent doesn't plan.",
   "Kurum belgelerinde olmayan güncel bilgiyi internette arar; cevapta kullandığı adresi yazar.": "Searches the internet for current information not in your organization's documents and cites the address it used.",
   "Belge araması ya da dosya ekleme de açık: belge ve dosya içeriğinden parçalar internet arama sorgusuna girebilir ve yurt dışına gidebilir.": "Document search or file attachments are also on: parts of document and file content may end up in internet search queries and leave the country.",
   "İnternette arama bu kurulumda henüz kapalı. Ayar saklanır; açılınca genel asistan arar.": "Internet search is not yet available in this installation. The setting is kept; the general agent will search once it is enabled.",

@@ -37,7 +37,7 @@ const SAME_SET = (a: readonly string[], b: readonly (string | undefined)[]) =>
 
 /**
  * Yerleşik genel asistan (ADR-037, GY): Sohbet ekranındaki asistan. Kurum açar / kapatır, talimat ekler ve yetenekleri
- * tek tek açar (kod, dosya, belge, bellek, internet); belge araması için koleksiyon bağlar. Talimat platformun temel
+ * tek tek açar (kod, dosya, belge, bellek, planlama, internet); belge araması için koleksiyon bağlar. Talimat platformun temel
  * talimatının ardına eklenir. `canEdit` (`studio.assistants.manage`) yoksa ayar salt okunur, koleksiyonlar gizli;
  * yetki backend'de.
  */
