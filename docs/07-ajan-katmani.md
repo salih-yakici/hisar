@@ -203,6 +203,9 @@ Bilinen davranış: dosya ekleme anahtarı kapatılınca yeni ek alınmaz, ama a
 alanına (ADR-053) yazılmış ham ekler ve türev dosyalar `sandbox_workspace_ttl_min` dolana kadar kalır; kod çalıştırma
 açıksa model bunlara `list_files` / `read_file` ile erişebilir. Erişim aynı kişi ve konuşmayla sınırlıdır, kiracı
 sınırı aşılmaz.
+Bilinen davranış: plan modunda karar beklerken (plan onayı ya da netleştirme sorusu) kurum `plan_mode_allowed`
+anahtarını kapatırsa, kullanıcı notu anahtarı da kapalıysa devam isteği 404 `mcp_action_not_found` alır (genel
+asistanın onay alabilen yeteneği kalmaz); öbür anahtarların ara durumdaki davranışıyla tutarlıdır.
 Asistan tablosu, katalog ve çatallama 1.6.
 
 **Bağlam bütçesi (ADR-032).** KV cache'i dolduran şey saklanan geçmiş değil, o an işlenen isteklerin

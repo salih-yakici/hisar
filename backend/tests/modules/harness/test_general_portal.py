@@ -272,7 +272,7 @@ async def test_plan_switch_changes_only_the_plan_tool_and_not_the_instruction(se
         seen[allowed] = (tools_of(model.calls[0]), model.calls[0][1]["messages"][0]["content"])
     assert PLAN_TOOL in seen[True][0] and PLAN_TOOL not in seen[False][0]
     assert seen[True][0] - {PLAN_TOOL} == seen[False][0] and seen[True][1] == seen[False][1]
-    assert portal_general_assistant(replace(ALL_OFF, plan_mode_allowed=False), ()).system_prompt == MAIN_GENERAL_PROMPT
+    assert portal_general_assistant(ALL_OFF, ()).system_prompt == MAIN_GENERAL_PROMPT
 
 
 def _steps(out):
