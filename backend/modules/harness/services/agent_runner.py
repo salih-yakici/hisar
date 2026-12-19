@@ -65,7 +65,7 @@ from modules.harness.services.run_result import as_sse, completion, error_body, 
 from modules.harness.services.tenant_clock import TenantClockSource
 from modules.harness.services.tool_setup import ToolSetup
 from modules.harness.services.web_search_tool import WebSearchPorts
-from modules.inference.contract import SamplingParam
+from modules.inference.contract import ReasoningSpec, SamplingParam
 from modules.platform.contract import TenantTimezones
 from modules.studio.contract import DRAFT_SLUG, WaitPhraseSource
 
@@ -140,6 +140,7 @@ class AgentRunner:
                  sandbox_domains: SandboxPolicy | None = None,
                  model_fallback: Callable[[str], str | None] = lambda role: None,
                  model_sampling: Callable[[str], Sequence[SamplingParam]] = lambda role: (),
+                 model_reasoning: Callable[[str], ReasoningSpec | None] = lambda role: None,
                  calculator: Calculator | None = None, sources: AgentSources | None = None,
                  assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
@@ -149,7 +150,7 @@ class AgentRunner:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi) — zorunlu:
         sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
         rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5). `model_sampling`: rol → modelin örnekleme
-        şeması (MAY); verilmezse asistanın gelişmiş değerleri gönderilmez."""
+        şeması (MAY); verilmezse asistanın gelişmiş değerleri gönderilmez. `model_reasoning`: rol → düşünme (RE)."""
         if model_context is None:
             raise TypeError("AgentRunner: model_context gerekli (models.toml)")
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -180,9 +181,9 @@ class AgentRunner:
         self._engine = AgentEngine(
             models=models, limits=limits, search=search, library=library, store=store,
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,
-            checkpoints=checkpoints, harness=harness, clock=self._clock, model_name=model_name,
-            model_fallback=model_fallback, model_sampling=model_sampling, calculator=calculator, autonomy=autonomy,
-            stores=stores, members=members, model_context=model_context, wait_phrases=wait_phrases)
+            checkpoints=checkpoints, harness=harness, clock=self._clock, model_name=model_name, calculator=calculator,
+            model_fallback=model_fallback, model_sampling=model_sampling, model_reasoning=model_reasoning,
+            autonomy=autonomy, stores=stores, members=members, model_context=model_context, wait_phrases=wait_phrases)
 
     async def handle(self, caller: CallerKey, body: dict[str, Any], *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None, protocol: str = "openai", durable: bool = False,

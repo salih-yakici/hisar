@@ -55,7 +55,7 @@ class AssistantResolver:
         if builtin is not None:
             return builtin, caller, await self._library.visible_collections(tenant, caller.user_groups, requested)
         if slug == DRAFT_SLUG:
-            return await self._draft(caller, body)
+            return await self._draft(caller, body, voice=channel == Channel.VOICE)
         if slug.startswith(AGENT_PREFIX):
             # Kurulu ajan (MP adım 4): tam kimlikle çözülür (D2); kurulu sürüm çalışır, sürüm eki yok. Önizleme,
             # değerlendirme, gömme ve telefon (TEL) bu adımda kapalı (D4)
@@ -74,7 +74,8 @@ class AssistantResolver:
             stored.assistant_id.partition(":")[2]
         assistant = AssistantDefinition.from_definition(own, stored.name, stored.definition, available,
                                                         stored.skills_snapshot, sealed=stored.sealed,
-                                                        hide_tools=stored.hide_tools, canary=stored.canary)
+                                                        hide_tools=stored.hide_tools, canary=stored.canary,
+                                                        voice=channel == Channel.VOICE)
         bound = tuple(c for c in stored.collection_ids if requested is None or c in requested)
         if caller.narrows_by_groups:
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
@@ -105,7 +106,7 @@ class AssistantResolver:
         return portal_general_assistant(replace(settings, web_search=web, presentations=deck), collections,
                                         self._skills), caller, collections
 
-    async def _draft(self, caller: CallerKey, body: dict[str, Any]
+    async def _draft(self, caller: CallerKey, body: dict[str, Any], *, voice: bool
                      ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         tenant = caller.tenant_id
         if not caller.is_portal_chat:
@@ -123,7 +124,7 @@ class AssistantResolver:
         except (TypeError, ValueError):
             raise AppError("validation_error", 422, "Taslak tanımı geçersiz") from None
         bound = requested_collections({"metadata": {"collection_ids": draft.get("collection_ids") or []}}) or ()
-        assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition, available)
+        assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition, available, voice=voice)
         return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
 
     async def _studio(self, tenant: uuid.UUID, slug: str, channel: str, *, delegate: bool,

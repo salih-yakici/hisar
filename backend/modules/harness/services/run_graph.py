@@ -60,7 +60,7 @@ from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import restore_trail
 from modules.harness.services.tool_results import ToolResultStore
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, SEARCH_TOOLS_SCHEMA, ToolSetup
-from modules.inference.contract import SamplingParam, clean_sampling
+from modules.inference.contract import ReasoningEffort, ReasoningSpec, SamplingParam, clean_reasoning, clean_sampling
 from modules.studio.contract import PlanMode
 
 log = logging.getLogger("hisar.agent")
@@ -71,11 +71,13 @@ Run = Callable[..., Awaitable[AgentResult]]     # motorun `run`'ı: alt asistan 
 class RunGraph:
     def __init__(self, *, models: ModelGateway, limits: TenantLimits, setup: ToolSetup, resolver: AssistantResolver,
                  model_name: Callable[[str], str], model_fallback: Callable[[str], str | None], run: Run,
-                 model_sampling: Callable[[str], Sequence[SamplingParam]]) -> None:
-        """`model_sampling`: rol → modelin bugünkü örnekleme şeması (models.toml `sampling`, MAY)."""
+                 model_sampling: Callable[[str], Sequence[SamplingParam]],
+                 model_reasoning: Callable[[str], ReasoningSpec | None]) -> None:
+        """`model_sampling`: rol → modelin bugünkü örnekleme şeması (models.toml `sampling`, MAY).
+        `model_reasoning`: rol → modelin bugünkü düşünme yeteneği (models.toml `reasoning`, RE; yoksa None)."""
         self._models, self._limits, self._setup, self._resolver = models, limits, setup, resolver
         self._model_name, self._model_fallback, self._run = model_name, model_fallback, run
-        self._model_sampling = model_sampling
+        self._model_sampling, self._model_reasoning = model_sampling, model_reasoning
 
     async def graph(self, r: RunState) -> tuple[Any, dict[str, Any]]:
         """Harness (ADR-041): create_agent döngüsü + Hisar ara katmanları, araçlar, çerçeve yapılandırması."""
@@ -84,6 +86,8 @@ class RunGraph:
                                    model_name=self._model_name(assistant.model), temperature=assistant.temperature,
                                    max_tokens=r.max_tokens, model_kwargs=self.sampling(assistant.model,
                                                                                        assistant.sampling),
+                                   # Düşünme seviyesi yalnızca ana koşuda ve planlayıcıda (RE)
+                                   reasoning_effort=self.reasoning(assistant.model, assistant.reasoning_effort),
                                    tags_metadata=[f"t:{tenant}:{agent_id(assistant.slug)}"],   # ADR-018 etiketi
                                    session_id=str(ctx.run_id or uuid.uuid4()),     # Langfuse: izler koşuya göre
                                    # LiteLLM'in son kullanıcı kimliği tüm sistemde ortak: kiracı önekiyle (8d)
@@ -91,12 +95,14 @@ class RunGraph:
         fallback_name = self._model_fallback(assistant.model) if await self._limits.get(
             tenant, Limit.AGENT_FALLBACK_ENABLED) else None
         allowed = [x["function"]["name"] for x in r.tool_schemas]
+        # Ana koşu dışındaki çağrılar düşünmesiz (RE): özet ve yedek seviye göndermez, sunucu varsayılanı (kapalı)
+        plain = r.model.model_copy(update={"reasoning_effort": None})
         middleware = HisarMiddleware(allowed=allowed, max_turns=r.max_turns,
                                      on_response=partial(add_usage, r.result),
                                      retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
                                      # Yedek başka model olabilir: gelişmiş değerler gitmez, kendi önerisiyle (MAY)
-                                     fallback=r.model.model_copy(update={"model_name": fallback_name,
-                                                                         "model_kwargs": {}})
+                                     fallback=plain.model_copy(update={"model_name": fallback_name,
+                                                                       "model_kwargs": {}})
                                      if fallback_name else None, on_event=partial(trace_event, r.result),
                                      proposed=lambda: r.result.pending_action is not None,
                                      write_tools=[name for name, b in r.mcp.items() if b.write])
@@ -109,7 +115,7 @@ class RunGraph:
                                                                  execute_tool(r.toolbox, name, confirmed=True)))
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
         # Ön aramalı turda kalan kısım en az soru + ön arama: soru özete girmez (KSD2 K1)
-        summary, threshold, keep = await summary_layer(r.model, self._limits, tenant, r.room,
+        summary, threshold, keep = await summary_layer(plain, self._limits, tenant, r.room,
                                                        r.history_cap if r.summarize_history else None,
                                                        keep_pct=assistant.context_keep_pct, turn_tokens=r.turn_tokens)
         # Toplu kesme (BG): kademe özetin etkin eşiğinden; özet yoksa kademe yok (sığacak kadar)
@@ -155,6 +161,14 @@ class RunGraph:
             log.info("agent.sampling_dropped", extra={"role": role, "names": list(dropped)})
         return kept
 
+    def reasoning(self, role: str, effort: ReasoningEffort | None) -> ReasoningEffort | None:
+        """Asistanın düşünme seviyesi rolün bugünkü listesiyle (RE): model değiştiyse listede olmayan seviye
+        gönderilmez, koşu sürer (kayıtta katı denetim studio'da). Düşen yalnızca adıyla loglanır."""
+        kept = clean_reasoning(effort, self._model_reasoning(role))
+        if effort is not None and kept is None:
+            log.info("agent.reasoning_dropped", extra={"role": role, "level": str(effort)})
+        return kept
+
     def tools(self, r: RunState, slots: asyncio.Semaphore | None) -> dict[str, Any]:
         """Kutunun ve yedekteki (izin listesinde değil, model görmez) araçlar, alt asistan, alt görev, arama, bellek."""
         ctx, sub, durable = r.ctx, r.sub, r.sub.resuming or r.resumed or r.recovered
@@ -174,8 +188,10 @@ class RunGraph:
         if r.subtasks and runner is not None:
             tools[SUB_TASK_TOOL] = delegate_tool(tool_schema(tools[SUB_TASK_TOOL]), SubTaskTool(runner), subtask=True)
         if r.plan_on and runner is not None:         # planlayıcı ve gözden geçirici `strong` rolüyle (PY)
-            planner = Planner(r.model.model_copy(update={"model_name": self._model_name("strong"), "model_kwargs": {}}),
-                              r.result)
+            # Planlayıcı düşünür: asistanın seviyesi `strong` rolünün listesiyle (RE)
+            planner = Planner(r.model.model_copy(update={
+                "model_name": self._model_name("strong"), "model_kwargs": {},
+                "reasoning_effort": self.reasoning("strong", r.assistant.reasoning_effort)}), r.result)
             tools[PLAN_TOOL] = PlanTool(r, runner, planner, self._limits).as_tool()
         if r.spare:
             tools[SEARCH_TOOLS] = SearchTool(ctx, r.tool_run, self._setup, r.spare).as_tool(SEARCH_TOOLS_SCHEMA)

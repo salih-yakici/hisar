@@ -2514,6 +2514,10 @@ sohbet anahtarı). Müşteri uygulamasının anahtarında grup yok: yerleşik as
 koleksiyonlarda arar; kiracının asistanı ise bağlı koleksiyonlarının hepsinde (bağlama yetkidir).
 `tools`/`tool_choice` alanları yok sayılır (araçları asistan tanımı belirler). `stream: true`
 desteklenir: ajan tamamlanınca cevap SSE olarak gönderilir (1.5'te parça parça değil).
+Düşünme seviyesi (RE) asistanın tanımından gelir (`definition.reasoning_effort`, sesli görüşmede
+`voice.reasoning_effort`); istekteki `reasoning_effort` yok sayılır. Düşünme metni yanıtta, `metadata`'da ve akışta yer
+almaz. Düşünme açık asistanda cevap gecikir ve düşünme jetonları istekteki `max_tokens` payından harcanır (kullanımda
+`completion_tokens`'a sayılır).
 
 Yanıt OpenAI `chat.completion` biçimindedir, ek olarak:
 

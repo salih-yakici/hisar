@@ -9,6 +9,7 @@ from uuid import UUID
 from modules.harness.domain.caller import GuardSelection
 from modules.harness.domain.presentation import CREATE_PRESENTATION
 from modules.harness.domain.web_search import WEB_SEARCH
+from modules.inference.contract import ReasoningEffort
 from modules.studio.contract import (
     DEFAULT_RETRIEVAL_MODE,
     Definition,
@@ -83,6 +84,10 @@ class AssistantDefinition:
     guard_profile: str | None = None
     semantic_guard: bool = True
     guard_enabled: bool = True
+    # Düşünme seviyesi (RE): ses kanalında ses kartının, öteki kanallarda tanımın değeri; portal genel sohbetinde
+    # kurumun ayarı. None → gönderilmez (sunucu varsayılanı). Çağrıda rolün bugünkü listesiyle temizlenir; alt görev
+    # kökünkini taşır (`narrowed`), alt asistan kendi tanımından
+    reasoning_effort: ReasoningEffort | None = None
 
     @property
     def plans(self) -> bool:
@@ -98,9 +103,11 @@ class AssistantDefinition:
                         skills: Mapping[str, Skill] | None = None,
                         skills_snapshot: Mapping[str, object] | None = None,
                         *, sealed: bool = False, hide_tools: bool = False,
-                        canary: str | None = None) -> AssistantDefinition:
+                        canary: str | None = None, voice: bool = False) -> AssistantDefinition:
         """Kiracının asistanı (tablo) veya taslak → çalıştırılabilir tanım. Talimat + seçili skill
-        yönergeleri; arama kipi tanımdan (arama aracı yoksa etkisiz); kaynak koruması doküman aracında (docs/07)."""
+        yönergeleri; arama kipi tanımdan (arama aracı yoksa etkisiz); kaynak koruması doküman aracında (docs/07).
+        `voice`: ses kanalı — düşünme seviyesi ses kartından (kart yoksa boş: gönderilmez), tanımınki değil (RE)."""
+        effort = (d.voice.reasoning_effort if d.voice is not None else None) if voice else d.reasoning_effort
         return cls(slug=slug, name=name, model=d.model,
                    system_prompt=compose_system_prompt(d, skills or {}, skills_snapshot),
                    tools=d.tools,
@@ -119,7 +126,7 @@ class AssistantDefinition:
                    subtasks=d.subtasks, plan_approval=d.plan_approval, user_memory=d.user_memory,
                    assistant_memory=d.assistant_memory, context_keep_pct=d.context_keep_pct,
                    sampling=dict(d.sampling), guard_profile=d.guard_profile, semantic_guard=d.semantic_guard,
-                   guard_enabled=d.guard_enabled)
+                   guard_enabled=d.guard_enabled, reasoning_effort=effort)
 
 
 NO_COLLECTIONS_ANSWER = (
@@ -243,7 +250,8 @@ def portal_general_assistant(settings: GeneralAssistantSettings, collections: tu
     Grafik (`charts`): `chart` biçim skill'inin yönergesi talimata (kurum talimatından önce). Sunum (`presentations`;
     kurumun sunum izniyle birlikte, çağıran birleştirir): `create_presentation` ve `presentation` görev skill'i; aracı
     modele verme kararı yine `ToolSetup.presentation`'da (kurulum, kanal, kurum). `skills`: platform skill'leri
-    (bulunamayan seçilmez); ikisi kapalıyken talimat ve araçlar bugünküyle aynı."""
+    (bulunamayan seçilmez); ikisi kapalıyken talimat ve araçlar bugünküyle aynı. Düşünme seviyesi kurumun ayarından
+    (RE; boş → gönderilmez); öteki kanalların genel asistanı (`general_assistant`) seviye taşımaz."""
     documents = settings.documents and bool(collections)
     web = settings.web_search
     lines = [*_GENERAL_HEAD, *(GENERAL_DOCUMENTS if documents else (GENERAL_NO_DOCUMENTS,)), *_GENERAL_TAIL]
@@ -263,5 +271,6 @@ def portal_general_assistant(settings: GeneralAssistantSettings, collections: tu
     portal = replace(GENERAL_ASSISTANT, system_prompt=prompt, tools=tools, skills=select(chosen, skills or {}).tasks,
                      retrieval=RetrievalMode.AUTO, require_sources=False, code_exec=settings.code_exec,
                      code_network=False, browser=False, user_memory=settings.user_memory, memory_opt_in=True,
-                     plan_mode=GENERAL_ASSISTANT.plan_mode if settings.plan_mode_allowed else PlanMode.OFF)
+                     plan_mode=GENERAL_ASSISTANT.plan_mode if settings.plan_mode_allowed else PlanMode.OFF,
+                     reasoning_effort=settings.reasoning_effort)
     return _with_instructions(portal, settings.instructions)
