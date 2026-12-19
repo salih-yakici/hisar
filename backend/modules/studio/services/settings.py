@@ -1,12 +1,19 @@
-"""Kurum ayarları: genel asistan (ADR-037; herkes görür — Sohbet ekranı açık mı bilir) ve kurum talimatı (docs/19
-§3.1; herkes okur). Owner/admin değiştirir. Denetim kaydı içeriksiz (talimat metni yazılmaz)."""
+"""Kurum ayarları: genel asistan (ADR-037; herkes görür — Sohbet ekranı açık mı, hangi yetenekler açık bilir) ve kurum
+talimatı (docs/19 §3.1; herkes okur). `studio.assistants.manage` değiştirir; genel sohbete bağlı koleksiyonları da
+yalnızca o görür (GY). Denetim kaydı içeriksiz: talimat metni ve koleksiyon adı yazılmaz, yalnızca durumlar ve sayı."""
 from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+from uuid import UUID
 
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
-from modules.studio.contract import AgentSettings, GeneralAssistantSettings
+from modules.knowledge.contract import require_active
+from modules.studio.contract import AgentSettings, GeneralAssistantSettings, GeneralSwitch, clean_collection_ids
 from modules.studio.domain.settings import clean_instructions
-from modules.studio.ports import StudioScope
+from modules.studio.ports import StudioScope, StudioUnit
+from modules.studio.services.checks import require_collections
 
 
 class GeneralAssistantService:
@@ -17,16 +24,42 @@ class GeneralAssistantService:
         async with self._scope(actor.tenant_id) as uow:
             return await uow.general_assistant.get()
 
-    async def save(self, actor: Principal, *, enabled: bool, instructions: str | None) -> GeneralAssistantSettings:
+    async def save(self, actor: Principal, *, enabled: bool, instructions: str | None,
+                   switches: Mapping[GeneralSwitch, bool] | None = None) -> GeneralAssistantSettings:
         actor.require(Perm.ASSISTANTS_MANAGE)
         text = clean_instructions(instructions)
         async with self._scope(actor.tenant_id) as uow:
             user = await uow.users.get_by_subject(actor.subject)
             await uow.general_assistant.save(enabled=enabled, instructions=text,
-                                             actor=user.email if user else actor.subject)
-            await uow.audit.append("general_assistant.changed", actor_type="user", user_id=user.id if user else None,
-                                   detail={"enabled": enabled, "instructions": bool(text)})
-            return await uow.general_assistant.get()
+                                             actor=user.email if user else actor.subject, switches=switches)
+            saved = await uow.general_assistant.get()
+            await _audit(uow, user.id if user else None, saved)
+            return saved
+
+    async def collections(self, actor: Principal) -> tuple[UUID, ...]:
+        actor.require(Perm.ASSISTANTS_MANAGE)
+        async with self._scope(actor.tenant_id) as uow:
+            return await uow.general_assistant.collection_ids()
+
+    async def set_collections(self, actor: Principal, collection_ids: list[UUID]) -> tuple[UUID, ...]:
+        actor.require(Perm.ASSISTANTS_MANAGE)
+        ids = clean_collection_ids(collection_ids)
+        async with self._scope(actor.tenant_id) as uow:
+            for collection in await require_collections(uow, ids):         # başka kurumun kimliği de 404
+                require_active(collection)                                  # arşivdeki: 409
+            await uow.general_assistant.set_collections(ids)
+            user = await uow.users.get_by_subject(actor.subject)
+            await _audit(uow, user.id if user else None, await uow.general_assistant.get())
+            return await uow.general_assistant.collection_ids()
+
+
+async def _audit(uow: StudioUnit, user_id: UUID | None, settings: GeneralAssistantSettings) -> None:
+    """`general_assistant.changed`: açık mı, talimat var mı, her anahtar ayrı alanda (web araması dahil), bağlı
+    koleksiyon sayısı. İçerik yok (talimat metni, koleksiyon kimliği ya da adı yazılmaz)."""
+    detail: dict[str, Any] = {"enabled": settings.enabled, "instructions": bool(settings.instructions),
+                              **{s.value: on for s, on in settings.switches().items()},
+                              "collections": len(await uow.general_assistant.collection_ids())}
+    await uow.audit.append("general_assistant.changed", actor_type="user", user_id=user_id, detail=detail)
 
 
 class AgentSettingsService:

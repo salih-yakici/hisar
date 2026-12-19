@@ -271,10 +271,9 @@ CREATE TABLE assistants (                    -- göç 0011
 CREATE TABLE assistant_collections (         -- göç 0011: bilgi tabanı bağı
   tenant_id      uuid NOT NULL,
   assistant_id   uuid NOT NULL,
-  collection_id  uuid NOT NULL,
+  collection_id  uuid NOT NULL,              -- FK yok (göç 0048, ADR-060): koleksiyon silinince olayla kalkar
   PRIMARY KEY (tenant_id, assistant_id, collection_id),
-  FOREIGN KEY (tenant_id, assistant_id)  REFERENCES assistants (tenant_id, id)  ON DELETE CASCADE,
-  FOREIGN KEY (tenant_id, collection_id) REFERENCES collections (tenant_id, id) ON DELETE CASCADE
+  FOREIGN KEY (tenant_id, assistant_id)  REFERENCES assistants (tenant_id, id)  ON DELETE CASCADE
 );
 
 -- 1.6 kararı: katalog şablonları catalog/*.yaml'da (sürümlü, kod incelemesiyle değişir); tabloda
@@ -528,14 +527,28 @@ CREATE TABLE assistant_avatars (                 -- yüklenen görsel: 256×256 
 );
 ```
 
-## Genel asistan ayarı (ADR-037, göç 0028)
+## Genel asistan ayarı (ADR-037, göç 0028, 0122)
 
 ```sql
 CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa varsayılan: açık, talimatsız
   tenant_id PK → tenants (CASCADE), enabled bool DEFAULT true, instructions text (≤ 4000, kurum talimatı),
-  changed_by, changed_at
-);  -- portal-api yazar (owner/admin), agent-service okur (temel talimatın ardına ekler)
+  changed_by, changed_at,
+  -- GY (göç 0122): genel sohbet yetenek anahtarları, NOT NULL; adlar `GeneralSwitch` (studio sözleşmesi)
+  code_exec bool DEFAULT true, file_upload bool DEFAULT true, documents bool DEFAULT true,
+  user_memory bool DEFAULT true, web_search bool DEFAULT false
+);  -- portal-api yazar (`studio.assistants.manage`), agent-service okur (temel talimatın ardına ekler)
+
+CREATE TABLE general_assistant_collections (      -- GY (göç 0122): genel sohbete bağlı koleksiyonlar
+  tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  collection_id uuid NOT NULL,                    -- FK yok (ADR-060): silinince `studio.on_collection_deleted` kaldırır
+  PRIMARY KEY (tenant_id, collection_id)
+);  -- RLS + FORCE (USING + WITH CHECK); hisar_ro kapalı; hisar_app SELECT, INSERT, DELETE (bağ bütünüyle yazılır)
 ```
+
+Satırı olmayan kurumun anahtarları koddaki varsayılandır (`GeneralAssistantSettings`); sütun varsayılanıyla
+eşitliğini `tests/db/test_general_assistant.py` denetler. Bağlı koleksiyonları yalnızca `studio.assistants.manage`
+görür ve yazar (PUT'ta koleksiyon bu kurumda ve etkin olmalı); çalışmada kullanıcının erişebildiği kadarıyla aranır.
+Yetim bağ `hisar_dangling_references{reference="general_assistant_collections.collection"}`.
 
 ## Sohbet ekleri (ADR-038, göç 0030)
 
@@ -1198,7 +1211,7 @@ göçünde silinir (ANAYASA §15.21).
 
 `assistant_collections → collections`, `conversations → assistants / collections`, `message_feedback → assistants /
 collections` FK'ları (hepsi `ON DELETE CASCADE`) kaldırıldı. Silme olayla yayılır, aynı transaction'da her abone için
-bir DBOS işi: `knowledge.collection_deleted` → studio (asistan bağı) + conversations (konuşma ve geri bildirim),
+bir DBOS işi: `knowledge.collection_deleted` → studio (asistan bağı ve genel sohbet bağı, GY) + conversations (konuşma ve geri bildirim),
 `studio.assistant_deleted` → conversations. Tüketiciler `portal_api/workflows/<modül>/events.py`, abone listesi
 `portal_api/ports.py` `EVENT_SUBSCRIPTIONS`. Yetim bağ göstergesi `hisar_dangling_references{reference}`
 (`platform.dangling_references`, 15 dk), alarm `DanglingReferences`. Modül içi FK'lar ve `tenants` / `users` FK'ları

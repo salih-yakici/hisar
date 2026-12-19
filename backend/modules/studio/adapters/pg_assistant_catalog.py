@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.json_values import is_object
 from hisar_core.resource_access import Grants, use_groups
-from modules.studio.contract import AssistantSummary, Definition, Skill, StoredAssistant
+from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
+from modules.studio.contract import AssistantSummary, Definition, GeneralAssistantSetup, Skill, StoredAssistant
 
 _GET = text("""
     SELECT a.slug, a.name, a.definition, a.allowed_groups, a.view_groups, a.edit_groups, a.delete_groups,
@@ -117,6 +118,11 @@ class PgAssistantCatalog:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(_GENERAL, {"t": tenant_id})).first()
         return (bool(row.enabled), row.instructions or "") if row else (True, "")
+
+    async def general_settings(self, tenant_id: UUID) -> GeneralAssistantSetup:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            repo = PgGeneralAssistantRepository(s, tenant_id)
+            return GeneralAssistantSetup(await repo.get(), await repo.collection_ids())
 
     async def tenant_instructions(self, tenant_id: UUID) -> str:
         async with tenant_session(self._sessions, tenant_id) as s:

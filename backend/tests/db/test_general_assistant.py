@@ -1,8 +1,13 @@
 """Genel asistan (göç 0028, ADR-037): kurum ayarı RLS'li ve satır yoksa varsayılan; agent-service aynı ayarı okur;
-`general` konuşması asistan / koleksiyon kimliği taşımaz; hedefsiz geri bildirim olur; geçmiş hedef adlarıyla."""
+`general` konuşması asistan / koleksiyon kimliği taşımaz; hedefsiz geri bildirim olur; geçmiş hedef adlarıyla.
+GY (göç 0122): anahtarların kod varsayılanı sütun varsayılanıyla aynı; genel sohbete bağlı koleksiyonlar RLS'li
+(USING + WITH CHECK), kurum başına, hisar_ro'ya kapalı, uygulama rolünde UPDATE yok."""
+import dataclasses
+import uuid
+
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
@@ -10,6 +15,7 @@ from modules.conversations.adapters.pg_conversations import PgConversationReposi
 from modules.conversations.adapters.pg_feedback import PgFeedbackRepository
 from modules.conversations.contract import GENERAL, FeedbackInput, StoredMessage, Target
 from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
+from modules.studio.contract import GeneralAssistantSettings, GeneralSwitch
 
 
 async def test_settings_default_save_isolation_and_agent_store(app_engine, tenants):
@@ -32,6 +38,50 @@ async def test_settings_default_save_isolation_and_agent_store(app_engine, tenan
         assert (await s.execute(text("SELECT count(*) FROM tenant_general_assistant"))).scalar() == 0
     async with tenant_session(sessions, acme["tenant"]) as s:                   # öteki testler varsayılanı görsün
         await PgGeneralAssistantRepository(s, acme["tenant"]).save(enabled=True, instructions="", actor="test")
+
+
+async def test_switch_defaults_equal_column_defaults(owner_engine):
+    """Varsayılan iki yerde (satırsız kurum: dataclass; satırlı kurum: sütun DEFAULT); ikisi aynı olmalı (TN4)."""
+    async with owner_engine.connect() as conn:
+        rows = (await conn.execute(text("""
+            SELECT column_name, column_default, is_nullable FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'tenant_general_assistant'
+               AND column_name = ANY(:names)"""), {"names": [s.value for s in GeneralSwitch]})).all()
+    columns = {r.column_name: (r.column_default, r.is_nullable) for r in rows}
+    assert columns == {s.value: (str(on).lower(), "NO") for s, on in GeneralAssistantSettings().switches().items()}
+    fields = {f.name for f in dataclasses.fields(GeneralAssistantSettings)}
+    assert {s.value for s in GeneralSwitch} <= fields                    # ad tek yerde: alan = sütun = anahtar
+
+
+async def test_general_collections_rls_per_tenant(app_engine, ro_engine, tenants):
+    acme, globex = tenants["acme"], tenants["globex"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    linked = uuid.uuid4()                                                # FK yok (ADR-060): kimlik serbest
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        await PgGeneralAssistantRepository(s, acme["tenant"]).set_collections((acme["collection"], linked))
+    try:
+        async with tenant_session(sessions, acme["tenant"]) as s:
+            assert set(await PgGeneralAssistantRepository(s, acme["tenant"]).collection_ids()) == {
+                acme["collection"], linked}
+        async with tenant_session(sessions, globex["tenant"]) as s:      # başka kurum görmez
+            assert await PgGeneralAssistantRepository(s, globex["tenant"]).collection_ids() == ()
+            assert (await s.execute(text("SELECT count(*) FROM general_assistant_collections"))).scalar() == 0
+        async with app_engine.connect() as conn:                         # bağlamsız: sıfır satır
+            assert (await conn.execute(text("SELECT count(*) FROM general_assistant_collections"))).scalar() == 0
+        with pytest.raises(DBAPIError, match="row-level security"):     # WITH CHECK: başka kurum adına yazılamaz
+            async with tenant_session(sessions, acme["tenant"]) as s:
+                await s.execute(text("INSERT INTO general_assistant_collections (tenant_id, collection_id) "
+                                     "VALUES (:t, :c)"), {"t": globex["tenant"], "c": uuid.uuid4()})
+        with pytest.raises(DBAPIError, match="permission denied"):      # bağ yeniden yazılır, güncellenmez
+            async with tenant_session(sessions, acme["tenant"]) as s:
+                await s.execute(text("UPDATE general_assistant_collections SET collection_id = :c "
+                                     "WHERE tenant_id = :t"), {"t": acme["tenant"], "c": uuid.uuid4()})
+        with pytest.raises(DBAPIError, match="permission denied"):      # hisar_ro kapalı
+            async with ro_engine.connect() as conn:
+                await conn.execute(text("SELECT count(*) FROM general_assistant_collections"))
+    finally:
+        async with tenant_session(sessions, acme["tenant"]) as s:
+            await PgGeneralAssistantRepository(s, acme["tenant"]).set_collections(())
 
 
 async def test_general_conversation_feedback_and_named_history(app_engine, tenants):

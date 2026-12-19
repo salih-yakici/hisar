@@ -8,7 +8,12 @@ from typing import Any, ClassVar, Protocol
 from uuid import UUID
 
 from modules.studio.contract.definition import Definition
-from modules.studio.contract.records import Assistant, AssistantVersion, GeneralAssistantSettings
+from modules.studio.contract.records import (
+    Assistant,
+    AssistantVersion,
+    GeneralAssistantSettings,
+    GeneralAssistantSetup,
+)
 from modules.studio.contract.skills import Skill
 
 
@@ -115,6 +120,11 @@ class AssistantCatalog(Protocol):
 
     async def general(self, tenant_id: UUID) -> tuple[bool, str]:
         """Genel asistan ayarı (göç 0028, ADR-037): (açık mı, kurum talimatı). Satır yoksa (True, "")."""
+        ...
+
+    async def general_settings(self, tenant_id: UUID) -> GeneralAssistantSetup:
+        """Genel asistan ayarı (göç 0028, 0122; ADR-037 GY eki): açık mı, kurum talimatı, yetenek anahtarları ve genel
+        sohbete bağlı koleksiyonlar. Satır yoksa varsayılan ayar, bağ yoksa `()`."""
         ...
 
     async def tenant_instructions(self, tenant_id: UUID) -> str:

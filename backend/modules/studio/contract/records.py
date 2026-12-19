@@ -266,13 +266,42 @@ GENERAL_NAME = "Genel asistan"
 GENERAL_MODEL = f"assistant:{GENERAL_SLUG}"
 
 
+class GeneralSwitch(StrEnum):
+    """Genel sohbet yeteneklerinin kurum anahtarları (GY, ADR-037 eki). Ad tek yerde: tablo sütunu
+    (`tenant_general_assistant`), `GeneralAssistantSettings` alanı, portal alanı ve denetim ayrıntısı bu adı taşır."""
+    CODE_EXEC = "code_exec"           # kod çalıştırma (kalıcı çalışma alanı, ağsız)
+    FILE_UPLOAD = "file_upload"       # dosya ekleme (metin ve ham ek)
+    DOCUMENTS = "documents"           # genel sohbete bağlı koleksiyonlarda belge araması
+    USER_MEMORY = "user_memory"       # kişisel bellek (kullanıcı ayrıca açar)
+    WEB_SEARCH = "web_search"         # web araması (kurumun web araması izniyle birlikte)
+
+
 @dataclass(frozen=True)
 class GeneralAssistantSettings:
-    """Sohbet ekranının dokümansız yerleşik asistanı; talimat agent-service'te temel talimatın ardına eklenir."""
-    enabled: bool = True              # satır yoksa varsayılan: açık, talimatsız
+    """Sohbet ekranının yerleşik asistanı; talimat agent-service'te temel talimatın ardına eklenir. Satır yoksa
+    varsayılan: açık, talimatsız; anahtarlar sütun varsayılanıyla aynı (göç 0122; eşitliği test denetler). Genel
+    sohbete bağlı koleksiyonlar bu kayıtta değil (`GeneralAssistantSetup`): ayar üyeye de okunur."""
+    enabled: bool = True
     instructions: str = ""
     changed_by: str | None = None
     changed_at: datetime | None = None
+    code_exec: bool = True
+    file_upload: bool = True
+    documents: bool = True
+    user_memory: bool = True
+    web_search: bool = False
+
+    def switches(self) -> dict[GeneralSwitch, bool]:
+        """Anahtar → durum (`GeneralSwitch` sırasıyla)."""
+        return {s: bool(getattr(self, s.value)) for s in GeneralSwitch}
+
+
+@dataclass(frozen=True)
+class GeneralAssistantSetup:
+    """Genel sohbetin çalışmada okunan hâli (`AssistantCatalog.general_settings`): kurum ayarı ve genel sohbete
+    bağlı koleksiyon kimlikleri (görünürlük çalışmada kullanıcının erişimiyle süzülür)."""
+    settings: GeneralAssistantSettings
+    collection_ids: tuple[UUID, ...] = ()
 
 
 @dataclass(frozen=True)

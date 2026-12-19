@@ -8,13 +8,22 @@ Kullanıcı tarafı — portal (Ayarlar, Sohbet ekranı) şuna dayanır:
   üyeye `forbidden` (403);
 - kayıt kurum başına; talimat temizlenir (baş / son boşluk), boş talimat "" olur; değiştiren kişinin e-postası
   (`changed_by`) ve zamanı döner;
-- denetim kaydına içerik yazılmaz (yalnızca talimat var mı).
+- denetim kaydına içerik yazılmaz (yalnızca talimat var mı);
+- GY: yetenek anahtarları herkese okunur, yalnızca gönderilen anahtar değişir, varsayılan web araması kapalı öbürleri
+  açık; denetim ayrıntısında her anahtar ayrı alanda (web araması dahil) ve bağlı koleksiyon sayısı, içerik yok;
+- GY: genel sohbete bağlı koleksiyonları yalnızca `studio.assistants.manage` okur ve yazar (üyeye 403); kurumda
+  olmayan (başka kurumun) koleksiyon 404 `collection_not_found`, sınır üstü 422; bağ kurum başına.
 """
-import pytest
+import uuid
 
+import pytest
+from sqlalchemy import text
+
+from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
-from modules.studio.contract import AgentInstructions, GeneralAssistant
+from modules.knowledge.contract import MAX_COLLECTIONS
+from modules.studio.contract import AgentInstructions, GeneralAssistant, GeneralSwitch
 from modules.studio.services.settings import AgentSettingsService, GeneralAssistantService
 
 
@@ -56,3 +65,68 @@ async def test_agent_instructions_read_write_and_permission(scope):
     finally:
         restored = await svc.save(owner, "")
     assert restored.instructions == ""
+
+
+async def _audits(scope, tenant) -> list[dict]:
+    """`general_assistant.changed` ayrıntıları, eskiden yeniye."""
+    if scope.fake:
+        return [d for t, a, _r, d in scope.world.audit if t == tenant and a == "general_assistant.changed"]
+    async with tenant_session(scope.sessions, tenant) as s:
+        return list((await s.execute(text("""SELECT detail FROM audit_log WHERE tenant_id = :t
+                                              AND action = 'general_assistant.changed' ORDER BY id"""),
+                                     {"t": tenant})).scalars())
+
+
+async def test_general_switches_partial_update_and_content_free_audit(scope):
+    svc: GeneralAssistant = GeneralAssistantService(scope.scope)
+    owner, member = scope.actor(subject=scope.subject()), scope.actor(role=Role.MEMBER, subject="kc-uye")
+    before = await svc.get(owner)
+    assert before.switches() == {GeneralSwitch.CODE_EXEC: True, GeneralSwitch.FILE_UPLOAD: True,
+                                 GeneralSwitch.DOCUMENTS: True, GeneralSwitch.USER_MEMORY: True,
+                                 GeneralSwitch.WEB_SEARCH: False}                  # K1: web kapalı, öbürleri açık
+    try:
+        saved = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
+                               switches={GeneralSwitch.WEB_SEARCH: True, GeneralSwitch.CODE_EXEC: False})
+        assert (saved.web_search, saved.code_exec, saved.file_upload, saved.documents) == (True, False, True, True)
+        again = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
+                               switches={GeneralSwitch.DOCUMENTS: False})
+        assert (again.web_search, again.code_exec, again.documents) == (True, False, False)   # öbürleri korunur
+        assert await svc.get(member) == again                                   # üye anahtarları görür
+        assert (await svc.get(scope.actor(scope.globex))).switches() == before.switches()    # kurum başına
+        with pytest.raises(AppError) as e:
+            await svc.save(member, enabled=True, instructions=None, switches={GeneralSwitch.WEB_SEARCH: False})
+        assert (e.value.code, e.value.status) == ("forbidden", 403)
+        detail = (await _audits(scope, scope.acme))[-1]
+        assert detail == {"enabled": True, "instructions": True, "code_exec": False, "file_upload": True,
+                          "documents": False, "user_memory": True, "web_search": True, "collections": 0}
+        assert "Gizli" not in str(detail)                                      # koşul 6: içerik yok
+    finally:
+        await svc.save(owner, enabled=True, instructions=None, switches=before.switches())
+    assert (await svc.get(owner)).switches() == before.switches()
+
+
+async def test_general_collections_permission_tenant_and_limits(scope):
+    svc: GeneralAssistant = GeneralAssistantService(scope.scope)
+    owner, member = scope.actor(subject=scope.subject()), scope.actor(role=Role.MEMBER, subject="kc-uye")
+    other_owner = scope.actor(scope.globex, subject=scope.subject(scope.globex))
+    try:
+        assert await svc.set_collections(owner, [scope.collection, scope.collection]) == (scope.collection,)
+        assert await svc.collections(owner) == (scope.collection,)
+        detail = (await _audits(scope, scope.acme))[-1]
+        assert detail["collections"] == 1 and str(scope.collection) not in str(detail) and "Belgeler" not in str(detail)
+        for call in (svc.collections(member), svc.set_collections(member, [])):    # koşul 8: izinsize 403
+            with pytest.raises(AppError) as e:
+                await call
+            assert (e.value.code, e.value.status) == ("forbidden", 403)
+        # koşul 1: başka kurumun koleksiyonu (ve olmayan) 404; başka kurum acme'nin bağını görmez
+        for ids in ([scope.collection], [uuid.uuid4()]):
+            with pytest.raises(AppError) as e:
+                await svc.set_collections(other_owner, ids)
+            assert (e.value.code, e.value.status) == ("collection_not_found", 404)
+        assert await svc.collections(other_owner) == ()
+        with pytest.raises(AppError) as e:
+            await svc.set_collections(owner, [uuid.uuid4() for _ in range(MAX_COLLECTIONS + 1)])
+        assert (e.value.code, e.value.status) == ("validation_error", 422)
+        assert await svc.collections(owner) == (scope.collection,)             # reddedilen yazım iz bırakmaz
+    finally:
+        assert await svc.set_collections(owner, []) == ()

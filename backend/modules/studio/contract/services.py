@@ -3,7 +3,7 @@
 studio tablolarını aynı transaction'da kurar (M2 / M3 deseni)."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -18,6 +18,7 @@ from modules.studio.contract.records import (
     AssistantLevels,
     AssistantVersion,
     GeneralAssistantSettings,
+    GeneralSwitch,
     Issue,
     PublishCheck,
     PublishRules,
@@ -164,11 +165,24 @@ class AssistantDependencies(Protocol):
 
 
 class GeneralAssistant(Protocol):
-    """Genel asistan ayarı (ADR-037)."""
+    """Genel asistan ayarı (ADR-037, GY eki): ayar ve anahtarlar herkese okunur; yazma ve bağlı koleksiyonlar
+    `studio.assistants.manage` ister."""
 
     async def get(self, actor: Principal) -> GeneralAssistantSettings: ...
 
-    async def save(self, actor: Principal, *, enabled: bool, instructions: str | None) -> GeneralAssistantSettings: ...
+    async def save(self, actor: Principal, *, enabled: bool, instructions: str | None,
+                   switches: Mapping[GeneralSwitch, bool] | None = None) -> GeneralAssistantSettings:
+        """`switches`: yalnızca verilen anahtarlar değişir (verilmeyen saklı değerini korur)."""
+        ...
+
+    async def collections(self, actor: Principal) -> tuple[UUID, ...]:
+        """Genel sohbete bağlı koleksiyonlar (izinsize 403)."""
+        ...
+
+    async def set_collections(self, actor: Principal, collection_ids: list[UUID]) -> tuple[UUID, ...]:
+        """Bağı bütünüyle değiştirir: her koleksiyon bu kurumda (yoksa 404 `collection_not_found`) ve etkin (arşivde
+        ise 409 `collection_archived`) olmalı; en çok `MAX_COLLECTIONS` (422)."""
+        ...
 
 
 class AgentInstructions(Protocol):

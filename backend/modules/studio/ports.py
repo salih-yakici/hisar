@@ -26,6 +26,7 @@ from modules.studio.contract import (
     Definition,
     EmbedSettings,
     GeneralAssistantSettings,
+    GeneralSwitch,
     PublishRules,
     SkillContent,
     SkillUsage,
@@ -142,11 +143,21 @@ class AgentSettingsRepository(Protocol):
 
 
 class GeneralAssistantRepository(Protocol):
-    """Genel asistan ayarı (göç 0028, ADR-037): satır yoksa varsayılan (açık, talimatsız)."""
+    """Genel asistan ayarı (göç 0028, 0122; ADR-037): satır yoksa varsayılan (açık, talimatsız; anahtarlar sütun
+    varsayılanı). Genel sohbete bağlı koleksiyonlar `general_assistant_collections`'ta (FK'sız, ADR-060)."""
 
     async def get(self) -> GeneralAssistantSettings: ...
 
-    async def save(self, *, enabled: bool, instructions: str, actor: str) -> None: ...
+    async def save(self, *, enabled: bool, instructions: str, actor: str,
+                   switches: Mapping[GeneralSwitch, bool] | None = None) -> None:
+        """`switches`: yalnızca verilen anahtarlar yazılır; satır yoksa öbürleri sütun varsayılanını alır."""
+        ...
+
+    async def collection_ids(self) -> tuple[UUID, ...]:
+        """Bağlı koleksiyonlar (kimlik sırasıyla); bütünlük göstergesi de bunu okur."""
+        ...
+
+    async def set_collections(self, collection_ids: tuple[UUID, ...]) -> None: ...
 
 
 class CatalogTemplateReader(Protocol):
