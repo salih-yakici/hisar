@@ -121,7 +121,7 @@ geçerlidir; karar metinleri değişmez.
 | 105 | Tek akış: tek plan, tek tasarım turu, tek kontrol; ajan hook'ları (HG, 2026-12-14) | geçerli |  |
 | 106 | Telefon: Asterisk santrali, chan_websocket ile voice-agent (TEL, 2026-12-15) | geçerli |  |
 | 107 | Asistanın web araması: platform anahtarlı Brave Search (WA, 2026-12-16) | geçerli |  |
-| 108 | Sunum motoru: `docgen` modülü ve `docgen-service` (SM, 2026-12-18) | geçerli |  |
+| 108 | Sunum motoru: `docgen` modülü ve `docgen-service` (SM, 2026-12-18) | geçerli | GY eki: kurum sunum anahtarı |
 | 109 | Planla-yürüt: canlı plan, sıralı alt görev yürütmesi (PY A0.1, 2026-12-18) | geçerli |  |
 
 - **Eski adlar (EN planı, `505bebb2`):** `genel-asistan` → `general-assistant`, `skill_oku` → `read_skill`,
@@ -1762,6 +1762,13 @@ yayındaki asistanın denemesidir; `GET /playground/models` (model adları, baş
 *Sonuç.* Genel asistan artık kurum belgesine dayanabilir. Yanlış bilgi riski ekranda ve talimatta söylenmeye devam
 eder; arama kipi ve uydurma oranı sunucuda ölçülür. Sandbox kapasitesi bütün çalışanlarla paylaşılır. Ham ek, dosya
 ekleme kapalıyken de bugünkü gibi 24 saat saklanır ama kullanılmaz.
+
+**Ek düzeltmesi (GY adım 9, 2026-12-19, TL: "K4 & K5 için iki önerinde uygundur").** Madde 1'deki grafik ve sunum anahtarlarının
+karşılığı: grafik, `chart` biçim skill'idir (araç değil); sunum, `create_presentation` aracı ve `presentation`
+skill'idir. Sunum, kurumun sunum anahtarı (ADR-108 GY eki, `presentations_allowed`) da açıkken verilir; web
+araması (madde 5) ile aynı kural.
+Reddedilenlerdeki "Anahtarlar için `limits.toml` ya da JSONB" maddesi genel sohbetin yetenek anahtarları
+içindir; kurumun bütün asistanlarını kapsayan tek bayrak kısıt mekanizmasıdır (ADR-107 emsali, ADR-108 GY eki).
 
 ## ADR-038 — Sohbete dosya ekleme; memnuniyet her asistanda
 
@@ -6247,6 +6254,35 @@ modül ve ayrı süreç (K11).
 **Değişim yolu.** `PresentationRenderer` sözleşmesi korunarak başka üretici adaptörle; Word / Excel üretimi aynı
 modüle yeni sözleşmeyle (ayrı ADR eki). Geri dönüş: araç asistan tanımından kaldırılır, süreç kapatılır; dosyalar
 `generated_files` saklama süresiyle silinir.
+
+**Ek (GY, 2026-12-19, TL: "K4 & K5 için iki önerinde uygundur").** Kurumun sunum anahtarı. Kurulum bayrağı (`PRESENTATIONS_ENABLED`)
+sunum motorunu kurulumda açar; açıkken sunum hazırlamak her kurumun kendi kararıdır:
+1. **Kurum kısıtı.** `presentations_allowed` (bayrak, önerilen varsayılan açık). Kurumun kararıdır (`TENANT_DECIDED`,
+   ADR-107 Karar 1 emsali): kurum sunum şablonlarını yönetme izni olan (`docgen.templates.manage`) Ayarlar › Sunum
+   şablonları'ndan açar ya da kapatır. Değişiklik kurum izli `limit.changed` olarak denetimdedir. Operatör konsolu
+   değiştirmez; operatörün kapısı kurulum bayrağıdır.
+2. **Kapsam.** Kapalıyken `create_presentation` kurumun hiçbir asistanında ve kanalında (portal, önizleme, API, gömülü
+   pencere; alt asistan, alt görev ve plan adımı dahil) modele verilmez. Karar araç kurulumunda tek yerde verilir.
+   Asistanın sunum seçimi ve `presentation` skill'i silinmez; skill aracın yokluğunu söyler, anahtar açılınca araç geri
+   gelir. Genel sohbette sunum, genel sohbet anahtarı (ADR-037 GY eki) ile bu kısıt birlikte açıkken verilir.
+3. **Şablonlar** anahtardan bağımsızdır: kurum kapalıyken de şablon yükleyip hazırlayabilir. docgen-service değişmez;
+   çizim ucunu yalnızca araç çağırır.
+4. **Bilinen davranış.** Anahtar yalnızca sunum motorunu kapsar. Kod çalıştırması açık asistan ya da genel sohbet,
+   sunum kapalıyken de sandbox'ta kodla .pptx üretebilir (imajda python-pptx yok, dosya standart kütüphaneyle yazılır;
+   kurum şablonu kullanılmaz). Bunu kapatan kod çalıştırma anahtarıdır (ADR-042; genel sohbette ADR-037 GY eki).
+
+*Reddedilenler.*
+- Studio tablosunda sütun ya da docgen'de yeni kurum ayarı tablosu: kurum genelindeki tek bayrak için kısıt mekanizması
+  (değer, aralık, denetim, operatör yolu, okuma) hazırdır; göç gerekmez.
+- Yeni izin: rol kataloğu ve hazır roller değişirdi. Yalnızca kurum sahibi (`harness.tasks.limits`, web araması
+  emsali): istek kurum yöneticisinin açmasıdır.
+- docgen-service'te ikinci kapı: çizim ucu araç dışında çağrılmaz; kapı araç kurulumunda tektir.
+- Kodla .pptx üretimini dosya türüyle engellemek: kod çalıştırma dosya üretmek içindir, tür engeli yamadır (§1.1).
+
+*Geri dönüş.* Kurum anahtarı kaldırılırsa sunum yalnızca kurulum bayrağına bağlı kalır (bu ekten önceki
+davranış): `presentations_allowed` kısıt kataloğundan ve araç kurulumundaki kurum kapısından çıkar; kurumların
+kısıt satırları göçsüz yok sayılır (`KNOWN_KEYS`, `hisar_core/limits/pg_store.py`) ya da silinir. Asistan
+tanımları, `presentation` skill'i ve şablonlar değişmez.
 
 ---
 
