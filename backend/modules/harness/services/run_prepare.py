@@ -87,7 +87,7 @@ class RunPreparation:
                             self._mcp_tools, assistant.skills, r.code, calculator=self._calculator, browser=r.browser,
                             document_chars=await self._limits.get(tenant, Limit.DOCUMENT_RESULT_CHARS),
                             web_search=await self._setup.web_search(ctx, assistant, r.timeout_s),
-                            presentation=self._setup.presentation(ctx, assistant, r.result))
+                            presentation=self._setup.presentation(ctx, assistant, r.result, r.files))
         r.web_write = r.browser is not None and any(n in WEB_WRITE for n in r.browser.tools())
         r.delegates = await self._resolver.delegates(tenant, assistant, depth, r.sub.chain)
         r.subtasks = assistant.subtasks and depth == 0

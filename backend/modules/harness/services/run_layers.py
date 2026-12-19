@@ -24,6 +24,7 @@ from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.browser import HINT as BROWSER_HINT
 from modules.harness.domain.browser import PAGE_CLEARED, READ_ONLY_HINT, SCHEMAS
+from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.grounding import undecided, ungrounded
 from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.domain.policy import Decision
@@ -157,6 +158,8 @@ class RunState:
     turn_tokens: int = 0                # ön aramalı turun boyu (soru + çağrı + sonuç): özetin kalan kısmı (KSD2 K1)
     started: float = field(default_factory=time.monotonic)   # koşunun başı (planın süresi oturum ömrüyle kırpılır)
     plan_notice: str | None = None      # planın cevaba eklenen sabit notu (zorunlu adım, bütçe; PY)
+    # Koşunun teslim edilen dosya sayacı (SM): kökte yeni, alt koşuda kökünkü (`SubRun.files`; `RunGraph` verir)
+    files: FileQuota = field(default_factory=FileQuota)
 
     def measured(self, used: int) -> None:
         """Bağlam bütçesi (ADR-032): modele giden girdinin en büyüğü (konuşma + sabit kısım)."""

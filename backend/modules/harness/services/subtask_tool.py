@@ -24,6 +24,7 @@ from hisar_core.limits import Limit
 from modules.harness.domain import tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
+from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import (
     GENERAL,
@@ -111,6 +112,7 @@ class SubTaskRunner:
     resuming: bool
     shared: SharedSessions
     slots: asyncio.Semaphore                    # koşunun alt koşu yuvası, alt asistanla ortak (ADR-087)
+    files: FileQuota | None = None              # koşunun dosya sayacı (SM): alt görev kökünkünü kullanır
 
     def calls_used(self) -> int:
         """Koşunun bugüne kadarki araç çağrıları (kök ve biten alt görevler); süren paralel alt görev sayılmaz."""
@@ -138,7 +140,7 @@ class SubTaskRunner:
                     depth=1, chain=(*self.chain, self.run.assistant.slug), deadline=time.monotonic() + limit,
                     scope=scope, result=child, resuming=self.resuming,
                     shared=replace(self.shared, browser_write=allow_write, calls_left=calls_left),
-                    response_format=SubTaskResult)), timeout=limit)
+                    response_format=SubTaskResult, files=self.files)), timeout=limit)
 
     async def output(self, sub: AgentResult) -> str:
         """Biten alt görevin köke dönen sonucu (kurumun karakter sınırıyla); alt koşunun kararı köke taşınır."""

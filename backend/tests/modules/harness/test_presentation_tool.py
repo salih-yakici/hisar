@@ -3,6 +3,7 @@ değerlendirme, görev ve seste yok), geçersiz yapının modele yol + nedenle a
 dosyanın `generated_files`'a kullanıcıyla yazılması, dosya sınırı, alt asistandan köke aktarım, yapının ve metnin
 loglanmaması. Çizici sahte `PresentationRenderer`; yapı doğrulayıcı ve şema bağlamadaki gibi docgen'in taşıma
 katmanından; son test gerçek docgen-service uygulamasına karşı (HTTP istemcisi, iş belirteci)."""
+import asyncio
 import io
 import logging
 from dataclasses import replace
@@ -15,9 +16,13 @@ from pptx import Presentation
 from apps.agent_service.config import AgentSettings
 from apps.agent_service.wiring import infra
 from hisar_core.errors import AppError
+from hisar_core.limits import Limit
+from modules.docgen.adapters.http_renderer import HttpPresentationRenderer
+from modules.docgen.adapters.http_transport import HttpDocgenTransport
 from modules.docgen.api.deck_wire import DECKS, deck_from_json
 from modules.docgen.contract import DeckError, RenderedDeck
 from modules.harness.domain.agent import AgentResult
+from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.presentation import (
     CREATE_PRESENTATION,
     DESCRIPTION,
@@ -31,8 +36,8 @@ from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.presentation_tool import PresentationPorts
 from modules.harness.services.sub_run import absorb
 from modules.studio.contract import Definition, Delegate
+from tests.modules.docgen.service_support import BASE, TOKENS, job_tokens, world
 from tests.modules.docgen.service_support import renderer as docgen_renderer
-from tests.modules.docgen.service_support import world
 from tests.modules.docgen.support import payload, slide
 from tests.modules.harness.test_agent_eval import VersionedStore
 from tests.modules.harness.test_agent_runner import (
@@ -45,6 +50,8 @@ from tests.modules.harness.test_agent_runner import (
     Search,
     Store,
     answer,
+    code_limits,
+    code_sandbox,
     tool_call,
 )
 
@@ -60,11 +67,12 @@ DESCRIPTION_MIN = 40               # araç açıklaması en az 40 karakter ve ne
 class Renderer:
     """Sahte `PresentationRenderer`: çağrıları kaydeder; verilen hatayı ya da sabit dosyayı döner."""
 
-    def __init__(self, fail: Exception | None = None) -> None:
-        self.calls, self.fail = [], fail
+    def __init__(self, fail: Exception | None = None, delay_s: float = 0) -> None:
+        self.calls, self.fail, self.delay_s = [], fail, delay_s
 
     async def render(self, tenant_id, deck):
         self.calls.append((tenant_id, deck))
+        await asyncio.sleep(self.delay_s)
         if self.fail is not None:
             raise self.fail
         return RenderedDeck(filename="Sunum.pptx", content=b"PK-sunum", slide_count=len(deck.slides))
@@ -73,8 +81,11 @@ class Renderer:
         raise AssertionError("A2'de önizleme kullanılmaz")
 
 
-def ports(fail: Exception | None = None, rend=None) -> PresentationPorts:
-    return PresentationPorts(rend or Renderer(fail), deck_from_json, DECKS.json_schema())
+CLIENT_S = 5.0                     # docgen istemcisinin süresi (bağlamada `docgen_timeout_s` + pay)
+
+
+def ports(fail: Exception | None = None, rend=None, timeout_s: float = CLIENT_S) -> PresentationPorts:
+    return PresentationPorts(rend or Renderer(fail), deck_from_json, DECKS.json_schema(), timeout_s)
 
 
 def limits(**over):
@@ -223,6 +234,70 @@ async def test_sub_assistant_file_reaches_the_root():
     assert [f["name"] for f in out.body["metadata"]["files"]] == ["Sunum.pptx"]
 
 
+async def test_file_limit_is_the_run_total_across_sub_assistants():
+    """Sınır koşu toplamı: iki alt asistan, her biri bir sunum; `sandbox_output_files_max = 1` → kökte bir dosya
+    (sayaç kök ve alt koşular arasında ortak, `absorb` ikinci kez saymaz)."""
+    root = Definition("medium", "Santral.", (), 0.1, delegates=(Delegate(SLUG, "Sunum hazırlar"),))
+    store = VersionedStore({("santral", None): StoredAssistant("santral", "Santral", root, ()),
+                            (SLUG, None): StoredAssistant(SLUG, "Sunumcu", DECK_DEF, ())})
+    files = FakeFiles()
+    model = ScriptedModel(tool_call("ask_assistant", {"assistant": SLUG, "question": "Birinci sunum"}, cid="d1"),
+                          tool_call(CREATE_PRESENTATION, VALID, cid="p1"), answer("Bir."),
+                          tool_call("ask_assistant", {"assistant": SLUG, "question": "İkinci sunum"}, cid="d2"),
+                          tool_call(CREATE_PRESENTATION, VALID, cid="p2"), answer("Olmadı."), answer("Tek dosya."))
+    out = await runner(model, ports(), files, store=store, lim=limits(sandbox_output_files_max=1)).handle(
+        PORTAL_USER, ask(model="assistant:santral"))
+    assert len(files.saved) == 1 and len(out.body["metadata"]["files"]) == 1
+    second_child = next(c for c in model.calls if "İkinci sunum" in str(c[1]["messages"][-2:]))
+    assert second_child is not None
+    assert any(FILES_FULL in str(m.get("content")) for c in model.calls for m in c[1]["messages"]
+               if m["role"] == "tool")
+
+
+async def test_code_output_uses_what_is_left_of_the_run_total():
+    """Kod çıktısı koşu sonunda kalan yerle teslim edilir: sunum yeri aldıysa `output/` dosyası teslim edilmez."""
+    files = FakeFiles()
+    definition = Definition("medium", "Sunum ve kod.", (CREATE_PRESENTATION,), 0.1, code_exec=True)
+    model = ScriptedModel(tool_call(CREATE_PRESENTATION, VALID, cid="p1"),
+                          tool_call("run_code", {"code": "print(1)"}, cid="r1"), answer("Bitti."))
+    lim = code_limits()
+    lim.values[Limit.SANDBOX_OUTPUT_FILES_MAX] = 1
+    run = AgentRunner(model, lim, Search(), Library(), ConcurrencyGate(),
+                      Store(StoredAssistant(SLUG, "Sunumcu", definition, ())), {}, None, None, sandbox=code_sandbox(),
+                      files=files, model_context=lambda role: 32768, presentation=ports())
+    out = await run.handle(PORTAL_USER, ask())
+    assert [f["name"] for f in out.body["metadata"]["files"]] == ["Sunum.pptx"]       # sınır 1: rapor.xlsx yok
+    assert [s[2] for s in files.saved] == ["Sunum.pptx"]
+
+
+async def test_render_is_not_cut_by_the_general_tool_timeout():
+    """Araç katmanının süresi sunumda docgen istemcisinin süresi: `tool_call_timeout_s` (1 sn) çizimi (1,5 sn) kesmez."""
+    files = FakeFiles()
+    model = ScriptedModel(tool_call(CREATE_PRESENTATION, VALID), answer("Hazır."))
+    out = await runner(model, ports(rend=Renderer(delay_s=1.5)), files,
+                       lim=limits(tool_call_timeout_s=1)).handle(PORTAL_USER, ask())
+    assert out.body["metadata"]["steps"][0]["ok"] is True and len(files.saved) == 1
+
+
+async def test_docgen_client_timeout_is_still_a_turkish_tool_error():
+    """İstemcinin süresi dolarsa (httpx zaman aşımı → `docgen_unavailable`) model Türkçe araç hatası alır."""
+    def slow(_request):
+        raise httpx.ReadTimeout("süre doldu")
+    transport = HttpDocgenTransport(httpx.AsyncClient(transport=httpx.MockTransport(slow)), BASE,
+                                    TOKENS["agent-service"], job_tokens("docgen-agent"), timeout_s=1)
+    deck_ports = PresentationPorts(HttpPresentationRenderer(transport), deck_from_json, DECKS.json_schema(), 2)
+    model = ScriptedModel(tool_call(CREATE_PRESENTATION, VALID), answer("Üretemedim."))
+    out = await runner(model, deck_ports).handle(PORTAL_USER, ask())
+    assert UNAVAILABLE in tool_messages(model)[0] and out.body["metadata"]["steps"][0]["ok"] is False
+
+
+def test_file_quota_reserves_and_gives_back():
+    quota = FileQuota()
+    assert quota.take(1) and not quota.take(1) and quota.room(1) == 0
+    quota.give_back()
+    assert quota.room(1) == 1
+
+
 def test_absorb_moves_files_to_the_parent():
     parent, child = AgentResult(answer=""), AgentResult(answer="")
     parent.files.append(GeneratedFile("a", "a.xlsx", 1, "x"))
@@ -263,13 +338,14 @@ def test_wiring_gives_nothing_without_flag_address_token_or_vault(missing, monke
         "presentations_enabled": True, "docgen_service_url": "http://docgen-service:8600",
         "docgen_service_token": "belirtec"}}), httpx.AsyncClient(), "runs-worker")
     assert isinstance(full, PresentationPorts) and full.parameters == DECKS.json_schema()
+    assert full.timeout_s > AgentSettings(**base).docgen_timeout_s           # istemci süresi dolunca Türkçe hata
 
 
 async def test_tool_against_the_real_docgen_service():
     """Gerçek docgen-service (ASGI) ve HTTP istemcisi: iş belirteci çağıranın anahtarıyla, dosya PowerPoint'te
     açılır; docgen'in anlam denetimi (formül enjeksiyonu) modele araç hatası olarak döner."""
     w, files = world(), FakeFiles()
-    real = PresentationPorts(docgen_renderer(w, "agent-service"), deck_from_json, DECKS.json_schema())
+    real = PresentationPorts(docgen_renderer(w, "agent-service"), deck_from_json, DECKS.json_schema(), CLIENT_S)
     bad = payload(slide("chart", chart={"schema_version": 1, "type": "column", "categories": ["=1+1"],
                                         "series": [{"name": "Gelir", "values": [1]}]}))
     model = ScriptedModel(tool_call(CREATE_PRESENTATION, bad, cid="c1"), tool_call(CREATE_PRESENTATION, VALID,

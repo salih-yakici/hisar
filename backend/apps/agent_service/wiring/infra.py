@@ -119,6 +119,9 @@ def build_web_search(settings: AgentSettings, state: AppState) -> None:
         PgWebSearchUsage(state.sessions))
 
 
+CLIENT_MARGIN_S = 5      # sunum aracının katman süresi istemcininkinden uzun: süre dolunca Türkçe araç hatası
+
+
 def build_presentation(settings: AgentSettings, client: httpx.AsyncClient,
                        process: str) -> PresentationPorts | None:
     """Sunum (SM, ADR-108): kurulum bayrağı açık, docgen-service adresi ve sürecin servis belirteci verilmiş ve kasa
@@ -137,7 +140,8 @@ def build_presentation(settings: AgentSettings, client: httpx.AsyncClient,
         return None
     transport = HttpDocgenTransport(client, url, token, JobTokens(signer.sign_jwt, key, DOCGEN_TOKEN_AUDIENCE),
                                     timeout_s=settings.docgen_timeout_s)
-    return PresentationPorts(HttpPresentationRenderer(transport), deck_from_json, DECKS.json_schema())
+    return PresentationPorts(HttpPresentationRenderer(transport), deck_from_json, DECKS.json_schema(),
+                             settings.docgen_timeout_s + CLIENT_MARGIN_S)
 
 
 def build_file_store(settings: AgentSettings, sessions: async_sessionmaker[AsyncSession]) -> S3FileStore | None:

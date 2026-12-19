@@ -92,7 +92,7 @@ varsayımı gözden geçirip bir kez yeniden denemeyi söyler.
 **1.5 kararları (harness altında aynen geçerli).** Tur sınırı
 `agent_max_turns` (asistanın `max_tool_calls`'ı daha küçükse o); sınıra gelindiğinde model
 araçsız bir kez daha çağrılır ve eldekiyle cevap verir. Her araç `tool_call_timeout_s` ile
-sınırlı; hata modele "araç başarısız" olarak döner, döngü sürer. Kiracı başına eşzamanlı ajan
+sınırlı (sunum aracı docgen istemcisinin kendi süresiyle, aşağıda); hata modele "araç başarısız" olarak döner, döngü sürer. Kiracı başına eşzamanlı ajan
 `agent_concurrency` (kopyalar arası Redis kapısı, ADR-048). **Sıra (ADR-087):** kapı doluysa istek reddedilmez,
 sıraya girer (ilk gelen ilk girer; Redis'te bekleyen kümesi + yaşam sinyali, sessiz bekleyen düşer); akışta
 `queued` olayı, sohbet `agent_queue_wait_s`, arka plan / görev `agent_queue_wait_background_s` bekler, sonra
@@ -509,11 +509,16 @@ kurumun varsayılan şablonuyla (yoksa Hisar şablonu) çizer, harness dosyayı 
   aracı yeniden çağır."), koşu sürer. Bulunamayan şablon, ulaşılamayan ya da süresi dolan motor da Türkçe araç hatası.
 - **Çağrı:** kurum kimliği sözleşmede (`PresentationRenderer.render(tenant_id, deck)`); servis belirteci ve kiracı imzalı
   iş belirteci (`aud = docgen-service`) HTTP adaptöründe. Müşteri anahtarı docgen'e gitmez (model çağrısı yok).
+  Araç katmanının süresi bu araçta docgen istemcisinin süresi (`DOCGEN_TIMEOUT_S` + 5 sn, `Toolbox.timeout_for`):
+  genel `tool_call_timeout_s` çizimi kesmez; istemcinin süresi dolarsa model Türkçe araç hatası alır.
 - **Teslim:** dosya `generated_files`'a çağıranın kimliğiyle (`saver`; indirme üreten kullanıcıya ya da
-  `harness.files.view_all` iznine), koşunun dosya listesine eklenir ve cevapta indirme kartı olur. Sınır sandbox çıktısıyla ortak: `sandbox_output_files_max`
-  koşunun bütün dosyalarına (kod çıktısı koşu sonunda kalan yerle teslim edilir), dosya başına `sandbox_output_max_bytes`,
-  saklama `sandbox_output_retention_days`. Alt asistanın ürettiği dosya köke taşınır (`sub_run.absorb`; alt asistanın kod
-  çıktısı da). Alt görevde araç yok: skill `tool-scope`'unda sunum grubu yok (`narrowed`; açık konu, SM kaydı).
+  `harness.files.view_all` iznine), koşunun dosya listesine eklenir ve cevapta indirme kartı olur. Sınır sandbox çıktısıyla ortak:
+  `sandbox_output_files_max` koşu toplamıdır — kök ve alt koşular (alt asistan, alt görev) tek sayacı paylaşır
+  (`FileQuota`, `SubRun.files`); yer çizimden önce ayrılır, teslim olmazsa iade edilir; kod çıktısı koşu sonunda kalan
+  yerle teslim edilir. Dosya başına `sandbox_output_max_bytes`, saklama `sandbox_output_retention_days`. Alt asistanın
+  ürettiği dosya köke taşınır (`sub_run.absorb`; alt asistanın kod çıktısı da). Mühürlü ajanda (MP) dosya adı ve
+  indirme kartı görünür: mühür paketin içeriğini (argüman, araç çıktısı, skill adı; `run_trail.seal_step`) kapsar,
+  kullanıcıya teslim edilen dosyayı değil — kökte mühürlü ajanın kod çıktısı da bugün böyle. Alt görevde araç yok: skill `tool-scope`'unda sunum grubu yok (`narrowed`; açık konu, SM kaydı).
 - **Gizlilik:** yapı, metin ve dosya adı log ve metrikte yok; logda `agent.presentation` (sonuç, neden kodu, slayt sayısı,
   boyut). Adımda argüman gösterilmez (`public_args`).
 

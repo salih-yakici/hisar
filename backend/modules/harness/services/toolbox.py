@@ -140,6 +140,13 @@ class Toolbox:
             "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
             for n, b in self._mcp.items()]
 
+    def timeout_for(self, name: str, default: float) -> float:
+        """Araç katmanının süre sınırı: genel `tool_call_timeout_s`; sunum aracında docgen istemcisinin kendi süresi
+        daha uzunsa o (çizim genel sınırla kesilmez; istemcinin süresi dolunca Türkçe araç hatası, SM)."""
+        if name == CREATE_PRESENTATION and self._presentation is not None:
+            return max(default, self._presentation.timeout_s)
+        return default
+
     def step_name(self, name: str, args: dict[str, Any] | None = None) -> str:
         if name == SKILL_TOOL:
             skill = self._skills.get(str((args or {}).get("name", "")))

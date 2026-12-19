@@ -19,6 +19,7 @@ from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.attachments import Attachment
 from modules.harness.domain.context import input_budget
 from modules.harness.domain.decision import Decision as ApprovalDecision
+from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.prompt import HarnessPrompt, TenantClock
 from modules.harness.domain.run_context import RunContext
@@ -107,4 +108,5 @@ class AgentEngine:
         budget = input_budget(self._model_context(assistant.model), output_cap,
                               await self._limits.get(tenant, Limit.REQUEST_INPUT_TOKENS))
         return RunState(ctx, assistant, collections, max_tokens, write, sub, timezone, now, max_turns, timeout_s,
-                        budget, sub.result if sub.result is not None else AgentResult(answer=""))
+                        budget, sub.result if sub.result is not None else AgentResult(answer=""),
+                        files=sub.files if sub.files is not None else FileQuota())

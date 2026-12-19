@@ -167,10 +167,10 @@ class RunGraph:
             tools[DELEGATE_TOOL] = delegate_tool(tool_schema(tools[DELEGATE_TOOL]), DelegateTool(
                 ctx, r.tool_run, r.delegates, self._resolver, self._limits, self._run,
                 r.saver is not None or (sub.depth > 0 and r.thread is not None), sub.depth, sub.chain, sub.deadline,
-                slots, durable))
+                slots, durable, r.files))
         runner = SubTaskRunner(ctx, r.tool_run, r.collections, self._resolver, self._limits, self._run,
                                r.saver is not None, sub.chain, sub.deadline, durable,
-                               SharedSessions(r.code, r.own_browser), slots) if slots is not None else None
+                               SharedSessions(r.code, r.own_browser), slots, r.files) if slots is not None else None
         if r.subtasks and runner is not None:
             tools[SUB_TASK_TOOL] = delegate_tool(tool_schema(tools[SUB_TASK_TOOL]), SubTaskTool(runner), subtask=True)
         if r.plan_on and runner is not None:         # planlayıcı ve gözden geçirici `strong` rolüyle (PY)
@@ -214,8 +214,10 @@ class RunGraph:
             await r.own_browser.finish(keep=r.result.pending_action is not None)
         if r.code is not None and r.sub.shared is None:   # oturum her durumda kapanır; çıktılar teslim edilir
             tenant = r.ctx.caller.tenant_id
-            # Koşu içinde teslim edilen dosyalar (sunum aracı, alt koşular) aynı sınırın içinde: kalan yer kadar
-            room = max(0, await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX) - len(r.result.files))
-            r.result.files.extend(await r.code.finish(self._setup.saver(r.ctx, r.assistant), room,
-                                                      await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES)))
+            # Sınır koşu toplamı (`FileQuota`, kök ve alt koşular ortak): kod çıktısı kalan yer kadar teslim edilir
+            room = r.files.room(await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX))
+            delivered = await r.code.finish(self._setup.saver(r.ctx, r.assistant), room,
+                                            await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
+            r.files.add(len(delivered))
+            r.result.files.extend(delivered)
             r.result.sandbox = r.code.isolation

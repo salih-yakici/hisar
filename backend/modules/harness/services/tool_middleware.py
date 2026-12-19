@@ -38,6 +38,7 @@ from modules.harness.domain import run_trail, tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import SharedSessions
@@ -83,6 +84,7 @@ class SubRun:
     resuming: bool = False
     shared: SharedSessions | None = None
     response_format: Any = None
+    files: FileQuota | None = None              # koşunun dosya sayacı (SM): kökünkü; alt koşu aynısını kullanır
 
 
 ROOT = SubRun()
@@ -315,11 +317,12 @@ class ToolSteps(AgentMiddleware):
         ctx = call_context(request)
         caller = ctx.caller
         started = time.monotonic()
+        limit_s = run.toolbox.timeout_for(name, run.timeout_s)     # sunum aracı kendi istemci süresiyle (SM)
         if request.tool is None:                     # model listede olmayan bir araç uydurdu
             output, ok, error = f"Araç başarısız: Bilinmeyen araç: {name}", False, "failed"
         else:
             try:
-                response = await asyncio.wait_for(handler(request), timeout=run.timeout_s)
+                response = await asyncio.wait_for(handler(request), timeout=limit_s)
                 output, ok = str(response.content) if isinstance(response, ToolMessage) else str(response), True
             except ToolError as exc:
                 output, ok = f"Araç başarısız: {exc}", False
@@ -328,7 +331,7 @@ class ToolSteps(AgentMiddleware):
                 if step == WEB_SEARCH:      # sabit Türkçe neden (sınır / yapılamıyor); kaynak koruması okur (kabul 5)
                     message = web_step_message(str(exc))
             except TimeoutError:
-                output, ok, error = f"Araç başarısız: {run.timeout_s} sn içinde yanıt vermedi", False, "timeout"
+                output, ok, error = f"Araç başarısız: {int(limit_s)} sn içinde yanıt vermedi", False, "timeout"
             except AppError as exc:                  # alt servis (rag, MCP geçidi) hatası: döngü sürer
                 output, ok = f"Araç başarısız: {exc.message}", False
                 error = "unreachable" if exc.code == "mcp_unreachable" else "failed"

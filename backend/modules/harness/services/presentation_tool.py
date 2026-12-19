@@ -4,7 +4,8 @@
 
 - Geçersiz yapı (yerel ya da docgen'in anlam denetimi, `DeckError`) modele yol + nedenle araç hatasıdır; koşu sürer.
 - Dosya sayısı ve boyutu sandbox çıktısıyla aynı kısıtlarla (`sandbox_output_files_max`, `sandbox_output_max_bytes`):
-  sınır koşunun bütün dosyalarına (kod çıktısı koşu sonunda kalan yerle teslim edilir, `run_graph.close_sessions`).
+  sayı koşu toplamıdır (`FileQuota`, kök ve alt koşular ortak; yer çizimden önce ayrılır, teslim olmazsa iade).
+- Araç katmanının süresi docgen istemcisinin süresi (`Toolbox.timeout_for`): genel `tool_call_timeout_s` çizimi kesmez.
 - Yapı, metin ve dosya adı loglanmaz (ADR-108 madde 5); logda sabit neden kodu, slayt sayısı ve süre.
 """
 from __future__ import annotations
@@ -21,6 +22,7 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.docgen.contract import Deck, DeckError, PresentationRenderer
 from modules.harness.domain.agent import AgentResult
+from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.presentation import (
     FILES_FULL,
     TEMPLATE_NOT_FOUND,
@@ -46,6 +48,13 @@ class PresentationPorts:
     renderer: PresentationRenderer
     parse: Callable[[bytes], Deck]
     parameters: dict[str, Any]
+    timeout_s: float              # docgen istemcisinin süresi (`docgen_timeout_s`): araç katmanı bundan önce kesmez
+
+
+@dataclass(frozen=True)
+class _Delivered:
+    file: GeneratedFile
+    slides: int
 
 
 class PresentationFailedError(Exception):
@@ -58,10 +67,15 @@ class PresentationFailedError(Exception):
 
 class PresentationTool:
     def __init__(self, ports: PresentationPorts, limits: TenantLimits, tenant_id: UUID, save: Save,
-                 result: AgentResult) -> None:
+                 result: AgentResult, quota: FileQuota) -> None:
         """`save`: teslim kanalının kaydedicisi (`ToolSetup.saver`); `result`: üretilen dosyanın eklendiği sonuç (alt
-        asistanda biriken sonuç, `absorb` köke taşır)."""
+        asistanda biriken sonuç, `absorb` köke taşır); `quota`: koşunun dosya sayacı (kök ve alt koşular ortak)."""
         self._ports, self._limits, self._tenant, self._save, self._result = ports, limits, tenant_id, save, result
+        self._quota = quota
+
+    @property
+    def timeout_s(self) -> float:
+        return self._ports.timeout_s
 
     def schema(self) -> dict[str, Any]:
         return tool_schema(self._ports.parameters)
@@ -78,8 +92,19 @@ class PresentationTool:
 
     async def _run(self, args: dict[str, Any]) -> str:
         get = self._limits.get
-        if len(self._result.files) >= await get(self._tenant, Limit.SANDBOX_OUTPUT_FILES_MAX):
+        if not self._quota.take(await get(self._tenant, Limit.SANDBOX_OUTPUT_FILES_MAX)):
             raise PresentationFailedError(FILES_FULL, "files_full")
+        try:
+            saved = await self._render_and_save(args)
+        except BaseException:
+            self._quota.give_back()           # teslim olmadı: ayrılan yer koşuya geri
+            raise
+        self._result.files.append(saved.file)
+        log.info("agent.presentation", extra={"ok": True, "slides": saved.slides, "size": saved.file.size})
+        return ready_message(saved.file.name, saved.slides)
+
+    async def _render_and_save(self, args: dict[str, Any]) -> _Delivered:
+        get = self._limits.get
         try:
             deck = self._ports.parse(json.dumps(args, ensure_ascii=False).encode())
             rendered = await self._ports.renderer.render(self._tenant, deck)
@@ -97,6 +122,4 @@ class PresentationTool:
         except Exception:               # nesne deposu / kayıt: koşu sürer, model "üretilemedi" der (sandbox gibi)
             log.warning("agent.presentation_save_failed", exc_info=True)
             raise PresentationFailedError(UNAVAILABLE, "save_failed") from None
-        self._result.files.append(saved)
-        log.info("agent.presentation", extra={"ok": True, "slides": rendered.slide_count, "size": saved.size})
-        return ready_message(name, rendered.slide_count)
+        return _Delivered(saved, rendered.slide_count)
