@@ -411,8 +411,18 @@ ve imza anahtarı çifti), `tests/test_compose_networks.py`'de sabit.
   `hisar_m_docgen` + `hisar_m_platform`; portal-api'ye `hisar_m_docgen`) koşar; `make bao-bootstrap` AppRole kimliğini,
   transit `docgen-portal` / `-agent` / `-runs` anahtarlarını ve veritabanı sabit rolünü kurar, `make bao-import`
   `DOCGEN_TOKEN_*`'ı üretir; `make up-app` servisi açar. Ekleme göçü: bakım penceresi gerekmez.
-- **Açma:** `.env`'de `PRESENTATIONS_ENABLED=true` → `make up-app`. Kapalıyken servis yine açılır, portal şablon
-  ekranı ve sunum aracı gizlidir.
+- **Sıra: göç kasadan önce.** `make bao-bootstrap`'ın kurduğu veritabanı sabit rolü (`docgen-service`) DB rolü
+  `hisar_svc_docgen_service`'in var olmasını ister; rolü `make migrate` (`db-module-roles`) açar. Elle kurulumda
+  (yerel geçiş dahil) sıra: `make env-sync` → `make migrate` → `make bao-bootstrap` → `make bao-import` →
+  `make up-app`; bootstrap önce koşulursa `database/static-roles/docgen-service` yazılamaz (`role ... does not exist`),
+  göçten sonra yeniden koşmak yeter. `update.sh` bu sırayı zaten izler (göç → `vault_setup`).
+- **Açma:** `.env`'de `PRESENTATIONS_ENABLED=true` → `make up-app` (portal-api, agent-service ve runs-worker aynı
+  değişkeni okur: bütün uygulama servisleri yeniden kurulur). Kapalıyken servis yine açılır, portal şablon ekranı ve
+  sunum aracı gizlidir.
+- **Bağlam ön koşulu:** sunum aracı açılacak kurulumda `strong` rolünün bağlam penceresi yeterli olmalı: aracın şeması
+  her turda ~4–5 bin jeton tutar. 16.384 bağlamlı `strong` modelde (yerel Ollama `hisar-qwen2.5-14b`) aracı açık
+  asistan ilk mesajda `context_too_long` alır; sunucu modeli (qwen4-35b-a3b, 1M bağlam) etkilenmez. Ayrıntı docs/07 ›
+  Sunum aracı.
 - **Göç elle koşulduysa** (`alembic upgrade`): ardından `make db-module-roles` şarttır, yoksa portal-api ve
   docgen-service `presentation_templates`'e erişemez.
 
