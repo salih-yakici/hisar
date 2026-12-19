@@ -6,6 +6,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { useAvailableModelsQuery } from "@/lib/models/hooks"
 import { samplingParamsFor } from "@/lib/models/sampling"
+import { reasoningSpecFor } from "@/lib/models/reasoning"
 import { PublishChecks } from "@/features/assistants/components/lifecycle/publish-dialog"
 import { StepHead } from "@/features/assistants/components/wizard/wizard-parts"
 import { usePublishCheck } from "@/features/assistants/hooks/use-assistants"
@@ -84,7 +85,7 @@ function Evaluation({
 }) {
   const models = useAvailableModelsQuery().data
   const draft: AssistantDraft = {
-    definition: definitionOf(values, samplingParamsFor(models, values.model)),
+    definition: definitionOf(values, samplingParamsFor(models, values.model), reasoningSpecFor(models, values.model)),
     collection_ids: values.collection_ids,
   }
   return evaluation(dirty ? draft : null)

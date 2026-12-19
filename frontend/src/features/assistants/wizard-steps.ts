@@ -31,6 +31,7 @@ export const WIZARD_STEPS = [
     label: k("Davranış"),
     fields: [
       "model",
+      "reasoning_effort", // Model'in yanında (RE)
       "temperature",
       "max_tool_calls",
       "context_keep_pct",

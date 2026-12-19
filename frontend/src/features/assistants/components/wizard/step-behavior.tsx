@@ -1,4 +1,4 @@
-/** Sihirbaz adımı: davranış (açıkta model, çıktı biçimi, talimat; katlı Çalışma biçimi ve Gelişmiş; sonda koruma
+/** Sihirbaz adımı: davranış (açıkta model, düşünme (RE), çıktı biçimi, talimat; katlı Çalışma biçimi ve Gelişmiş; sonda koruma
  * profili ve anlamsal denetim). */
 import { useCallback, type ReactNode } from "react"
 import { useWatch } from "react-hook-form"
@@ -22,6 +22,7 @@ import {
 } from "@/features/assistants/components/wizard/behavior-toggles"
 import { PLAN_FIELDS, PlanSettings, usePlanSummary } from "@/features/assistants/components/wizard/plan-settings"
 import { useSamplingCount } from "@/features/assistants/components/wizard/sampling-card"
+import { ReasoningField } from "@/features/assistants/components/wizard/reasoning-field"
 import { CapabilitySection, StepHead } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { k } from "@/lib/i18n"
@@ -123,6 +124,7 @@ export function StepBehavior({
             </NativeSelect>
           )}
         </FormField>
+        <ReasoningField form={form} />
         <FormField
           id="wz-format"
           label={t("Çıktı biçimi")}

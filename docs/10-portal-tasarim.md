@@ -396,7 +396,7 @@ markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. ad�
 
 Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
 (`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
-(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, çıktı biçimi ve talimat; altında katlı **Plan** (PY: plan modu Kapalı / Gerektiğinde / Her zaman, yeni asistanda Gerektiğinde; "Planı önce bana sor" Kapalı modda pasif ve tanıma gitmez; iş akışı satırları "zorunlu" işaretiyle, yukarı / aşağı sıralanır, satır ≤ 200 karakter, satır sayısı kurumun `plan_steps_per_run` kısıtı; Kapalı modda satırlar formda kalır ama kaydedilmez), **Çalışma biçimi** (akış, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
+(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, yanında düşünme (RE, modelin yeteneği varsa), çıktı biçimi ve talimat; altında katlı **Plan** (PY: plan modu Kapalı / Gerektiğinde / Her zaman, yeni asistanda Gerektiğinde; "Planı önce bana sor" Kapalı modda pasif ve tanıma gitmez; iş akışı satırları "zorunlu" işaretiyle, yukarı / aşağı sıralanır, satır ≤ 200 karakter, satır sayısı kurumun `plan_steps_per_run` kısıtı; Kapalı modda satırlar formda kalır ama kaydedilmez), **Çalışma biçimi** (akış, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
 ⑤ Değerlendir ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. Form adımlarında sağda canlı özet.
 ⑤ **Değerlendir** adımı (SAS): üstte kurumun yayın kurallarının durumu (son skor, "Değerlendirme zorunlu", "Asgari
@@ -419,6 +419,18 @@ değerler gider (model listesi yüklenmediyse dolu değerler olduğu gibi gider,
 modelde "Bu model için ayarlanabilir parametre yok."; liste yüklenirken iskelet, alınamazsa hata ve "Tekrar dene".
 Şablondan başlayan ya da yeni asistanda bölüm boş gelir (şablon gelişmiş ayar taşımaz). Sürüm farkında
 "Gelişmiş · top_k: 20 → 40" (boş değer "Önerilen").
+
+**Davranış › Düşünme (RE, ADR-026 eki):** Model alanının yanında, aynı ızgarada "Düşünme" seçimi (Gelişmiş'te ve
+Yetenekler adımında değil). Seçenekler seçili modelin yeteneğinden (`GET /models` `reasoning.levels`, kaynağı
+`infra/models.toml`; `lib/models/reasoning`): ilk seçenek "Model varsayılanı (<`reasoning.default`>)", ardından
+seviyeler (Kapalı · En az · Düşük · Orta · Yüksek · Çok yüksek · En yüksek; yalnızca modelin listesindekiler);
+yardım "Yüksek seviye daha uzun sürer ve daha çok jeton harcar.". Yeteneği olmayan modelde ve liste yüklenirken alan
+yok. Boş seçim tanıma gitmez (sunucu varsayılanı); kayıtlı asistan boş açılır, yeni asistan model listesi gelince
+modelin önerisini (`reasoning.suggested`) alır (K1; taslaktan dönen dolu seçim korunur; şablon seviye taşımaz).
+Model değişince listede olmayan seçim yeni modelin önerisine döner, yeteneği olmayan modelde boşalır (yeni asistanda
+boş seçim de öneriyi alır); kayıtta listede olmayan seviye gitmez. Sunucunun alanlı 422'si (`reasoning_effort` /
+`voice.reasoning_effort`) alanın altında "Bu model bu düşünme seviyesini desteklemiyor". Sürüm farkında tek satır
+"Düşünme: <önce> → <sonra>" (boş değer "Model varsayılanı").
 
 **Yaşam döngüsü (H3, ADR-043):** form **taslağı** kaydeder ("Taslağı kaydet", "Taslak olarak oluştur"). Başlığın
 altında şerit: "Yayında: v3 · tarih" ya da "Yayınlanmadı" (+ "Sohbet, API ve gömülü pencerede kapalı"),
@@ -479,7 +491,10 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   kurulumda (`features.presentations`) kapalıysa kurulum notu, kurumda (`limits.presentations_allowed`) kapalıysa
   not: `docgen.templates.manage` izinliye Ayarlar › Sunum şablonları bağlantısı, öbürüne "kurum yöneticisi açınca
   genel asistan sunum hazırlar". Sunum kapalı ve Kod çalıştırma açıksa "genel asistan kodla dosya (.pptx dahil)
-  üretebilir; onu Kod çalıştırma anahtarı kapatır" notu. **Genel sohbetin arayacağı koleksiyonlar** (`CollectionPicker`) yalnızca
+  üretebilir; onu Kod çalıştırma anahtarı kapatır" notu. **Genel sohbette düşünme** (RE): tek seçim, seçenekler genel
+  sohbetin rolünün (`strong`) modelinden, varsayılan "Model varsayılanı (Kapalı)" (K1); yeteneği olmayan modelde ya
+  da liste yüklenmemişken alan yok ve PUT'a anahtar gitmez (kayıtlı değer değişmez); görünürken boş seçim `null`
+  (boşaltır); 422 alanın altında. **Genel sohbetin arayacağı koleksiyonlar** (`CollectionPicker`) yalnızca
   `studio.assistants.manage` izniyle görünür ve değişir; açıklama genel sohbete göre: her çalışan yalnızca kendi
   gruplarının gördüğünde arar, API anahtarı ve görevlerde genel asistan belge aramaz. Koleksiyon seçilmemişse
   yönlendiren not. İzinsiz kullanıcı anahtarları salt okunur görür, koleksiyonları görmez (istek de atılmaz). Kayıtta
@@ -868,8 +883,10 @@ seviye uyarısı: sessiz / bozuk / iyi; en kısa süre dolmadan gönderilmez) �
 
 Sihirbazın "Yetenekler" adımında **Ses kanalı** kartı (tarayıcı kartının altında): açma anahtarı; açıkken ses seçici
 (hazır sesler + "(kurum sesi)"; ses rolü yoksa "Varsayılan" ve "ayar saklanır" notu), "Kullanıcı söze girince asistan
-sussun", karşılama cümlesi, sessizlikte kapanma (sn), en uzun görüşme (dk), insana aktarma cümlesi (santrale aktarma
-telefon kanalıyla). Açıklama: görüşmede asistan işlem yapmaz. Analitik ve araç kurallarında kanal adı "Sesli görüşme".
+sussun", **Seste düşünme** (RE; asistanın modelinin seviyeleri, varsayılan "Model varsayılanı (Kapalı)", yeni
+asistanda da öneri almaz; yardım "Açmak cevabı geciktirir; seste Kapalı önerilir."; model değişince listede olmayan
+seçim boşalır; yeteneği olmayan modelde yok), karşılama cümlesi, sessizlikte kapanma (sn), en uzun görüşme (dk), insana
+aktarma cümlesi (santrale aktarma telefon kanalıyla). Açıklama: görüşmede asistan işlem yapmaz. Analitik ve araç kurallarında kanal adı "Sesli görüşme".
 
 **Sesli dene:** ses kanalı açık asistanın "Dene ve yayınla" adımında sekme (erişimi olan herkes; yayındaki sürümle).
 Yayınlanmamışsa düğme kapalı ve "önce yayınla" cümlesi. "Görüşmeyi başlat" → mikrofon izni (yankı engelleme, gürültü

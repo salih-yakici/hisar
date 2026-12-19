@@ -3,6 +3,7 @@ import { z } from "zod"
 import { ssoInProtocolValues, ssoInProviderValues } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
 import { limitError } from "@/lib/form-errors"
+import { reasoningField } from "@/lib/models/reasoning"
 import type { GeneralAssistant, GeneralAssistantInput } from "./types"
 
 /** Kurum geneli asistan talimatı ve genel asistan talimatının üst sınırı (karakter). */
@@ -56,6 +57,7 @@ export const generalAssistantSchema = z.object({
   plan_mode_allowed: z.boolean(),
   charts: z.boolean(),
   presentations: z.boolean(),
+  reasoning_effort: reasoningField, // genel sohbette düşünme (RE); "" = model varsayılanı, Kapalı başlar (K1)
   collection_ids: z
     .array(z.string())
     .max(COLLECTIONS_MAX, limitError(k("En fazla {{max}} koleksiyon."), COLLECTIONS_MAX)),
@@ -63,7 +65,9 @@ export const generalAssistantSchema = z.object({
 
 export type GeneralAssistantFormValues = z.output<typeof generalAssistantSchema>
 
-export function toGeneralAssistantBody(v: GeneralAssistantFormValues): GeneralAssistantInput {
+/** PUT gövdesi. `sendReasoning`: düşünme seçimi ekranda mı (modelin yeteneği var); değilse anahtar gitmez, kayıtlı
+ * değer değişmez. Gidince boş seçim `null` (boşaltır, sunucu varsayılanı; RE). */
+export function toGeneralAssistantBody(v: GeneralAssistantFormValues, sendReasoning: boolean): GeneralAssistantInput {
   return {
     enabled: v.enabled,
     instructions: v.instructions,
@@ -75,6 +79,7 @@ export function toGeneralAssistantBody(v: GeneralAssistantFormValues): GeneralAs
     plan_mode_allowed: v.plan_mode_allowed,
     charts: v.charts,
     presentations: v.presentations,
+    ...(sendReasoning && { reasoning_effort: v.reasoning_effort || null }),
   }
 }
 

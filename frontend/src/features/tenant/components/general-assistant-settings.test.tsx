@@ -298,3 +298,71 @@ describe("Genel asistan ayarı", () => {
     await waitFor(() => expect(bodyOf(fetch, SETTINGS)).toMatchObject({ plan_mode_allowed: false }))
   })
 })
+
+describe("Genel asistan ayarı › Genel sohbette düşünme (RE)", () => {
+  const STRONG = {
+    role: "strong",
+    name: "hisar-qwen4-35b-a3b",
+    context: 65536,
+    reasoning: { levels: ["none", "low", "high", "xhigh"], default: "none", suggested: "high" },
+  }
+  const PLAIN = { role: "strong", name: "hisar-qwen2.5-14b", context: 32768 }
+  const field = (form: Awaited<ReturnType<typeof panel>>) =>
+    form.findByRole("combobox", { name: "Genel sohbette düşünme" })
+
+  it("varsayılan model varsayılanı (Kapalı); seçilen seviye PUT'ta gider", async () => {
+    const fetch = stubApi(full({ "/models": [STRONG] }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    const select = await field(form)
+    expect(select).toHaveValue("")
+    expect(within(select).getAllByRole("option")[0]).toHaveTextContent("Model varsayılanı (Kapalı)")
+    await userEvent.selectOptions(select, "low")
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    await waitFor(() => expect(bodyOf(fetch, SETTINGS)).toMatchObject({ reasoning_effort: "low" }))
+  })
+
+  it("boş seçim null gönderir (boşaltır)", async () => {
+    const fetch = stubApi(full({ [SETTINGS]: { ...BASE, reasoning_effort: "high" }, "/models": [STRONG] }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    const select = await field(form)
+    expect(select).toHaveValue("high")
+    await userEvent.selectOptions(select, "")
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    await waitFor(() => expect(bodyOf(fetch, SETTINGS)).toMatchObject({ reasoning_effort: null }))
+  })
+
+  it("yeteneği olmayan modelde alan yok; PUT'a anahtar gitmez (kayıtlı değer değişmez)", async () => {
+    const fetch = stubApi(full({ "/models": [PLAIN] }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    await form.findByRole("checkbox", { name: /İK politikaları/ })
+    expect(form.queryByRole("combobox", { name: "Genel sohbette düşünme" })).toBeNull()
+    await userEvent.click(form.getByRole("switch", { name: "Kişisel bellek" }))
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    await waitFor(() => expect(bodyOf(fetch, SETTINGS)).toBeDefined())
+    expect(bodyOf(fetch, SETTINGS)).not.toHaveProperty("reasoning_effort")
+  })
+
+  it("422: desteklenmeyen seviye alanın altında Türkçe", async () => {
+    let calls = 0
+    const rejected = {
+      status: 422,
+      body: {
+        error: {
+          code: "validation_error",
+          message: "x",
+          request_id: "r",
+          details: [{ field: "reasoning_effort", issue: "unsupported" }],
+        },
+      },
+    }
+    stubApi(full({ [SETTINGS]: () => (calls++ === 0 ? BASE : rejected), "/models": [STRONG] }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    await userEvent.selectOptions(await field(form), "xhigh")
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    expect(await form.findByText("Bu model bu düşünme seviyesini desteklemiyor")).toBeInTheDocument()
+  })
+})

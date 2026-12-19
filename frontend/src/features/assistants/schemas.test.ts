@@ -67,6 +67,7 @@ describe("adım adım form", () => {
         filler_after_s: 2,
         silence_check: true,
         checklist: "",
+        reasoning_effort: "",
       },
       outcome: OUTCOME_OFF,
       api_write: "off",
@@ -74,6 +75,7 @@ describe("adım adım form", () => {
       delegates: [],
       stream: true,
       sampling: {},
+      reasoning_effort: "",
       guard_profile: "",
       semantic_guard: true,
       guard_enabled: true,
@@ -228,6 +230,7 @@ describe("ses kanalı kontrol listesi", () => {
       filler: true,
       filler_after_s: 2,
       silence_check: true,
+      reasoning_effort: "",
     }
     expect(voice.safeParse({ ...base, checklist: "a\nb" }).success).toBe(true)
     expect(voice.safeParse({ ...base, checklist: Array(11).fill("m").join("\n") }).success).toBe(false)

@@ -1,6 +1,7 @@
 import { lineDiff, type PromptLine } from "@/lib/line-diff"
 
 import { translate } from "@/lib/i18n"
+import type { ReasoningEffort } from "@/lib/models/reasoning"
 
 import { storedPlanMode, storedWorkflow } from "./plan-mode"
 import { DEFAULT_RETRIEVAL_MODE } from "./retrieval"
@@ -35,6 +36,9 @@ export type SettingChange = {
 /** Gelişmiş ayar farkı (MAY): `null` = boş, model kendi önerisiyle. */
 export type SamplingChange = { name: string; from: number | null; to: number | null }
 
+/** Düşünme seviyesi farkı (RE): `null` = boş, model varsayılanı (gönderilmez). */
+export type ReasoningChange = { from: ReasoningEffort | null; to: ReasoningEffort | null }
+
 export type DefinitionDiff = {
   prompt: PromptLine[] | null // null: talimat aynı
   tools: ListChange
@@ -46,6 +50,7 @@ export type DefinitionDiff = {
   collections: ListChange
   settings: SettingChange[]
   sampling: SamplingChange[]
+  reasoning: ReasoningChange | null // null: seviye aynı
   empty: boolean
 }
 
@@ -81,6 +86,9 @@ function samplingChanges(a: Definition["sampling"], b: Definition["sampling"]): 
     return from === to ? [] : [{ name, from, to }]
   })
 }
+
+const reasoningChange = (from: ReasoningEffort | null, to: ReasoningEffort | null): ReasoningChange | null =>
+  from === to ? null : { from, to }
 
 /** İş akışı satırları fark için (PY K2): zorunlu satır işaretli; sıra değişimi satırın kendisini değiştirmez. */
 const workflowLines = (d: Definition) =>
@@ -126,8 +134,9 @@ export function diffDefinitions(
     collections: listChange(before.collection_ids, after.collection_ids),
     settings,
     sampling: samplingChanges(a.sampling, b.sampling),
+    reasoning: reasoningChange(a.reasoning_effort ?? null, b.reasoning_effort ?? null),
   }
   const lists = [diff.tools, diff.skills, diff.mcp, diff.auto, diff.delegates, diff.workflow, diff.collections]
-  const same = !prompt && !settings.length && !diff.sampling.length
+  const same = !prompt && !settings.length && !diff.sampling.length && !diff.reasoning
   return { ...diff, empty: same && lists.every((l) => !l.added.length && !l.removed.length) }
 }

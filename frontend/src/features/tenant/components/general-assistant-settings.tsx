@@ -30,8 +30,10 @@ import {
 import type { GeneralAssistant } from "../types"
 import { GeneralCapabilitySwitches } from "./general-capability-switches"
 import { GeneralCollections } from "./general-collections"
+import { GeneralReasoningField, useGeneralReasoningSpec } from "./general-reasoning-field"
+import { REASONING_UNSUPPORTED } from "@/lib/models/reasoning"
 
-const FIELDS = ["instructions", "collection_ids"] as const
+const FIELDS = ["instructions", "collection_ids", "reasoning_effort"] as const
 const SAME_SET = (a: readonly string[], b: readonly (string | undefined)[]) =>
   a.length === b.length && a.every((id) => b.includes(id))
 
@@ -93,11 +95,13 @@ function GeneralAssistantForm({
       enabled: data.enabled,
       instructions: data.instructions,
       ...generalCapabilities(data),
+      reasoning_effort: data.reasoning_effort ?? "",
       collection_ids: collectionIds,
     },
   })
   const { errors, isDirty } = form.formState
   const enabled = useWatch({ control: form.control, name: "enabled" })
+  const reasoning = useGeneralReasoningSpec()
   const pending = save.isPending || saveLinks.isPending
   const locked = !canEdit || pending
 
@@ -108,12 +112,19 @@ function GeneralAssistantForm({
         form,
         error,
         { collection_not_found: "collection_ids", collection_archived: "collection_ids" },
-        FIELDS
+        FIELDS,
+        { reasoning_effort: REASONING_UNSUPPORTED }
       )
     const saveSettings = () =>
-      save.mutate(toGeneralAssistantBody(values), {
+      save.mutate(toGeneralAssistantBody(values, !!reasoning), {
         onSuccess: (saved) => {
-          form.reset({ ...values, enabled: saved.enabled, instructions: saved.instructions })
+          const reasoningEffort = saved.reasoning_effort ?? ""
+          form.reset({
+            ...values,
+            enabled: saved.enabled,
+            instructions: saved.instructions,
+            reasoning_effort: reasoningEffort,
+          })
           toast.success(saved.enabled ? t("Genel asistan ayarı kaydedildi.") : t("Genel asistan kapatıldı."))
         },
         onError,
@@ -201,6 +212,8 @@ function GeneralAssistantForm({
           />
         )}
       </FormField>
+
+      {reasoning && <GeneralReasoningField form={form} spec={reasoning} disabled={locked || !enabled} />}
 
       <GeneralCapabilitySwitches
         form={form}

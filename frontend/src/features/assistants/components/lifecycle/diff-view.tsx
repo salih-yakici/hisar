@@ -11,6 +11,7 @@ import { planModeLabel } from "../../plan-mode"
 import { retrievalLabel } from "../../retrieval"
 import { lookup } from "@/lib/lookup"
 import { formatDecimal } from "@/lib/format"
+import { REASONING, type ReasoningEffort } from "@/lib/models/reasoning"
 
 /** Talimat satır farkı + araç / skill / bağlantı / koleksiyon / ayar değişiklikleri. */
 export function DiffView({ diff }: { diff: DefinitionDiff }) {
@@ -59,6 +60,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     return v
   }
   const samplingValue = (v: number | null) => (v === null ? t("Önerilen") : formatDecimal(v))
+  const reasoningValue = (v: ReasoningEffort | null) => (v === null ? t("Model varsayılanı") : t(REASONING[v]))
   return (
     <div className="flex flex-col gap-3 text-sm">
       <ListDiff label={t("Araçlar")} change={diff.tools} name={toolName} />
@@ -88,6 +90,14 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
           <span className="font-medium">{samplingValue(s.to)}</span>
         </p>
       ))}
+      {diff.reasoning && (
+        <p>
+          {t("Düşünme: {{from}} → {{to}}", {
+            from: reasoningValue(diff.reasoning.from),
+            to: reasoningValue(diff.reasoning.to),
+          })}
+        </p>
+      )}
       {diff.prompt && <LineDiffView label={t("Talimat")} lines={diff.prompt} />}
     </div>
   )

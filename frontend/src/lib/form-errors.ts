@@ -7,13 +7,15 @@ import { k, translate } from "@/lib/i18n"
 
 /**
  * Sunucu hatasını forma düşürür: alanla ilgili kodlar o alanın altına, validation_error
- * ayrıntıları ilgili alanlara, geri kalanı formun altına (Türkçe, docs/10 kural 3).
+ * ayrıntıları ilgili alanlara, geri kalanı formun altına (Türkçe, docs/10 kural 3). `fieldMessages`: alanın
+ * validation_error metni (çeviri anahtarı); verilmeyen alanda "Geçersiz değer.".
  */
 export function applyServerError<T extends FieldValues>(
   form: UseFormReturn<T, unknown, unknown>,
   error: unknown,
   fieldCodes: Partial<Record<string, Path<T>>>,
-  fields: readonly Path<T>[]
+  fields: readonly Path<T>[],
+  fieldMessages: Partial<Record<string, string>> = {}
 ) {
   if (error instanceof ApiError) {
     const field = fieldCodes[error.code]
@@ -24,7 +26,9 @@ export function applyServerError<T extends FieldValues>(
     if (error.code === "validation_error") {
       const hit = error.details.map((d) => d.field).filter((f): f is Path<T> => fields.some((p) => p === f))
       if (hit.length) {
-        hit.forEach((f, i) => form.setError(f, { message: k("Geçersiz değer.") }, { shouldFocus: i === 0 }))
+        hit.forEach((f, i) =>
+          form.setError(f, { message: fieldMessages[f] ?? k("Geçersiz değer.") }, { shouldFocus: i === 0 })
+        )
         return
       }
     }
