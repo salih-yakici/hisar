@@ -91,7 +91,8 @@ def ports(fail: Exception | None = None, rend=None, timeout_s: float = CLIENT_S)
 
 def limits(**over):
     return Limits(**{"sandbox_output_files_max": 5, "sandbox_output_max_bytes": 1_000_000,
-                     "sandbox_output_retention_days": 7, "delegates_per_assistant": 3, **over})
+                     "sandbox_output_retention_days": 7, "delegates_per_assistant": 3,
+                     "presentations_allowed": 1, **over})          # kurum açmış (GY 9b; kapalısı ayrı testte)
 
 
 def runner(model, deck_ports, files=None, definition=DECK_DEF, store=None, lim=None):
@@ -270,6 +271,7 @@ async def test_code_output_uses_what_is_left_of_the_run_total():
                           tool_call("run_code", {"code": "print(1)"}, cid="r1"), answer("Bitti."))
     lim = code_limits()
     lim.values[Limit.SANDBOX_OUTPUT_FILES_MAX] = 1
+    lim.values[Limit.PRESENTATIONS_ALLOWED] = 1
     run = AgentRunner(model, lim, Search(), Library(), ConcurrencyGate(),
                       Store(StoredAssistant(SLUG, "Sunumcu", definition, ())), {}, None, None, sandbox=code_sandbox(),
                       files=files, model_context=lambda role: 32768, presentation=ports())

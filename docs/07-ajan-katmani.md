@@ -519,8 +519,22 @@ yapısını (`Deck`, docgen sözleşmesi: katalog yerleşimi + değişkenler ya 
 kurumun varsayılan şablonuyla (yoksa Hisar şablonu) çizer, harness dosyayı mevcut teslim yolundan verir (B1).
 - **Verilme koşulu (hepsi birlikte, `ToolSetup.presentation`):** kurulumda docgen bağlı (`PRESENTATIONS_ENABLED`,
   `DOCGEN_SERVICE_URL`, sürecin `DOCGEN_SERVICE_TOKEN`'ı ve kasada iş belirteci imzası — agent-service `docgen-agent`,
-  runs-worker `docgen-runs`; biri eksikse `build_presentation` hiçbir şey kurmaz), tanımın `tools` listesinde ve teslim
-  kanalı var (`ToolSetup.saver`: portal, önizleme, API, gömme). Değerlendirme, görev ve seste araç modele hiç verilmez.
+  runs-worker `docgen-runs`; biri eksikse `build_presentation` hiçbir şey kurmaz; üst kapı), tanımın `tools` listesinde,
+  teslim kanalı var (`ToolSetup.saver`: portal, önizleme, API, gömme) ve kurum açmış (`presentations_allowed`, kurumun
+  kararı, GY kabul 10; Ayarlar › Sunum şablonları, `PUT /tenants/me/presentations`). Değerlendirme, görev ve seste araç
+  modele hiç verilmez. Kurum kapısının tek yeri `ToolSetup.presentation`'dır: kök, alt asistan, alt görev ve plan adımı
+  bu çağrıdan geçer, kanal fark etmez. Kurum kısıtı okunamazsa koşu hata verir, "açık"a düşmez; kapalıyken log
+  `agent.presentation_off` (içeriksiz). Kurum kapalıyken asistanın "Sunum hazırla" seçimi ve `presentation` skill'i
+  tanımda kalır; skill metni aracın yokluğunu söyler (kurulum kapalıykenki davranış).
+- **Bilinen davranış (GY sürüm 4, security koşul 10):**
+  - Kodla .pptx: kod çalıştırması açık asistan ya da genel sohbet, sunum anahtarı (kurulum, kurum ya da genel sohbet)
+    kapalıyken de sandbox'ta kodla .pptx üretebilir (standart kütüphaneyle; kurum şablonu kullanılmaz). Sunum anahtarı
+    yalnızca sunum motorunu (`create_presentation`) kapsar; bunu kapatan kod çalıştırma anahtarıdır (genel sohbette
+    `code_exec`, asistanda kod çalıştırma). Dosya türüne göre engel yoktur (ADR-042).
+  - Kurum kapalıyken `presentation` skill'li alt görev ve plan adımı `code` kapsamıyla `calculate` ve (asistanda açıksa)
+    kod çalıştırma araçlarını alır; `create_presentation` almaz. Kodla dosyayı yine kod çalıştırma anahtarı kapatır.
+  - Kapatma bir sonraki koşuda etkilidir: araç koşu başında kurulur, süren koşu başında aldığı aracı bitene kadar
+    kullanabilir; kesilmez. Koşu sürerken başlayan alt asistan ya da alt görev kurumun o anki değerini okur.
 - **Şema ve doğrulama:** parametre şeması ve yapı doğrulayıcı docgen'in taşıma katmanından (`modules/docgen/api/
   deck_wire.py`: sözleşme tiplerinden `TypeAdapter`, JSON'da katı kip), bağlamada `PresentationPorts` ile verilir; ikinci
   kopya yok. Geçersiz yapı (yerel doğrulama ya da docgen'in anlam denetimi — sayı, ızgara, formül enjeksiyonu; `DeckError`)

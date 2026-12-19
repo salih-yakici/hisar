@@ -165,16 +165,21 @@ class ToolSetup:
             return None
         return WebSearchTool(self._web_search, self._limits, self._local_now, tenant, assistant.slug, timeout_s)
 
-    def presentation(self, ctx: RunContext, assistant: AssistantDefinition, result: AgentResult,
-                     quota: FileQuota) -> PresentationTool | None:
-        """Sunum (SM, ADR-108): kurulumda docgen bağlı (`PresentationPorts`), tanımda `create_presentation` ve teslim
-        kanalı var (`saver`: portal, önizleme, API, gömme; değerlendirme, görev ve seste yok). Biri yoksa araç modele
-        hiç verilmez. Dosya `result`'a eklenir (alt asistanda biriken sonuç; köke `absorb` taşır); sayı koşu toplamına
-        (`quota`, kök ve alt koşular ortak)."""
+    async def presentation(self, ctx: RunContext, assistant: AssistantDefinition, result: AgentResult,
+                           quota: FileQuota) -> PresentationTool | None:
+        """Sunum (SM, ADR-108; GY kabul 10): kurulumda docgen bağlı (`PresentationPorts`, üst kapı), tanımda
+        `create_presentation`, teslim kanalı var (`saver`: portal, önizleme, API, gömme; değerlendirme, görev ve seste
+        yok) ve kurum açmış (`presentations_allowed`, kurumun kararı). Biri yoksa araç modele hiç verilmez. Kurum
+        kapısının tek yeri burası: kök, alt asistan, alt görev ve plan adımı bu çağrıdan geçer; okuma hatası yutulmaz
+        (koşu düşer, "açık"a düşmez). Dosya `result`'a eklenir (alt asistanda biriken sonuç; köke `absorb` taşır);
+        sayı koşu toplamına (`quota`, kök ve alt koşular ortak)."""
         if self._presentation is None or CREATE_PRESENTATION not in assistant.tools:
             return None
         save = self.saver(ctx, assistant)
         if save is None:
+            return None
+        if not await self._limits.get(ctx.caller.tenant_id, Limit.PRESENTATIONS_ALLOWED):
+            log.info("agent.presentation_off")
             return None
         return PresentationTool(self._presentation, self._limits, ctx.caller.tenant_id, save, result, quota)
 
