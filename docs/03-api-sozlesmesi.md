@@ -551,7 +551,7 @@ yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında 
 ### Playground (1.10.5)
 
 ```
-GET  /models            → [{role, name, context, sampling, reasoning}]   kurumun asistanda ve playground'da
+GET  /models            → [{role, name, context, sampling, reasoning, vision}]   kurumun asistanda ve playground'da
                            seçebileceği modeller (H18): rol saklanır, ekranda modelin gerçek adı (`hisar-…`); inference
                            `available_models`. `sampling` (MAY): asistanın Gelişmiş bölümünde ayarlanabilen
                            parametreler [{name: top_p|top_k|min_p|presence_penalty|frequency_penalty|
@@ -559,7 +559,9 @@ GET  /models            → [{role, name, context, sampling, reasoning}]   kurum
                            models.toml'da model başına; şemasız modelde []. `reasoning` (RE): Davranış
                            adımındaki düşünme seçimi {levels: [none|minimal|low|medium|high|xhigh|max] (azdan
                            çoğa), default (alan boşken sunucunun uyguladığı), suggested (yeni asistanın ön değeri)}
-                           — models.toml'da model başına; yeteneği olmayan modelde null (alan görünmez)
+                           — models.toml'da model başına; yeteneği olmayan modelde null (alan görünmez). `vision`
+                           (GR): modelin resim girdisi {max_images} (istek başına en çok resim) — models.toml'da
+                           model başına; görmesiz modelde null (ek düğmesi resim kabul etmez)
 GET  /playground/models → [{role: strong|medium|embedding|stt|tts|reranker, name,
                             kind: chat|embedding|transcription|speech|rerank, context?, dimensions?}]
                            API'de kullanılan ad (models.toml, ADR-026); inference `api_models` (MH). Ses ve yeniden

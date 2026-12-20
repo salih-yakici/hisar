@@ -28,6 +28,14 @@ kataloğu açılışta denetler (`backend/modules/inference/domain/reasoning.py`
 Tablo GPU dosyasına ve geçit kaydına girmez (seviye istek alanıdır, model sunucusu yeniden başlamaz); tablosu olmayan
 modelde alan görünmez.
 
+Görsel girdi (GR): sohbet modeli model bloğundaki `vision` tablosuyla resim kabul ettiğini, istek başına en çok
+resmi (`max_images`), yüklemede küçültme kenarını (`max_side`) ve resim başına bağlam tahminini (`image_tokens`,
+sunucuda ölçülen) bildirir. vLLM'de inference kataloğu argümanlarla tutarlılığı açılışta denetler
+(`backend/modules/inference/domain/vision.py`): tablo varsa `--language-model-only` yok, `--limit-mm-per-prompt`
+görüntüyü `max_images` / `max_side` ile, video ve sesi açıkça 0 yazar, `--allowed-media-domains` yalnızca `.invalid`
+adları içerir, `--allowed-local-media-path` ve `--enable-mm-embeds` yok; tablo yoksa sohbet modelinde
+`--language-model-only` zorunludur. Tablo geçit kaydına girmez; portal `GET /models` yalnızca `max_images`'ı verir.
+
 Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-app` (sunucuda `make gpu-up`) →
 `make models-sync` (LiteLLM modelleri + takım izinleri + indeksleme anahtarı; üretimde `update.sh` izleme hedeflerini
 de yeniler). Model yaşam döngüsü tek `state` satırıdır (ADR-026 eki): geçide, takım iznine, fiyata ve GPU'ya yalnızca

@@ -24,6 +24,7 @@ from modules.inference.contract import (
     ReasoningSpec,
     SamplingName,
     SamplingParam,
+    VisionSpec,
 )
 from modules.inference.domain.catalog import parse
 
@@ -44,6 +45,8 @@ def test_available_models_are_assistant_roles_with_real_names(cat):
     assert all(m.sampling == cat.model(m.role).sampling for m in models)
     # RE: her model rolün modelinin düşünme yeteneğini taşır (sihirbazın Davranış adımı, studio kayıt denetimi)
     assert all(m.reasoning == cat.model(m.role).reasoning for m in models)
+    # GR: her model rolün modelinin görme yeteneğini taşır (ek düğmesi, gönderim denetimi)
+    assert all(m.vision == cat.model(m.role).vision for m in models)
 
 
 def test_available_models_carry_the_model_sampling_schema():
@@ -63,6 +66,19 @@ def test_available_models_carry_the_model_reasoning_capability():
     by_role = {m.role: m.reasoning for m in cat.available_models(uuid.uuid4())}
     assert by_role["strong"] == ReasoningSpec((ReasoningEffort.NONE, ReasoningEffort.HIGH), ReasoningEffort.NONE,
                                               ReasoningEffort.HIGH)
+
+
+def test_available_models_carry_the_model_vision_capability_and_upload_side():
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    strong = raw["vllm"]["models"][raw["vllm"]["roles"]["strong"]]
+    strong["vision"] = {"max_images": 4, "max_side": 2048, "image_tokens": 4098}
+    strong["args"] = [*[a for a in strong["args"] if a != "--language-model-only"], "--limit-mm-per-prompt",
+                      '{"image": {"count": 4, "width": 2048, "height": 2048}, "video": 0, "audio": 0}',
+                      "--allowed-media-domains", "hisar.invalid"]
+    cat = parse(raw, "vllm")
+    by_role = {m.role: m.vision for m in cat.available_models(uuid.uuid4())}
+    assert by_role["strong"] == VisionSpec(4, 2048, 4098)
+    assert cat.image_side() == 2048                     # yükleme kenarı katalogdan (teslim notu 9)
 
 
 def test_roles_names_and_fallbacks(cat):

@@ -5742,7 +5742,8 @@ export interface components {
          * AvailableModelOut
          * @description Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).
          *     `sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste. `reasoning`: Davranış
-         *     adımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez).
+         *     adımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez). `vision`: modelin resim girdisi
+         *     (GR); görmesiz modelde null (ek düğmesi resim kabul etmez).
          */
         AvailableModelOut: {
             /** Context */
@@ -5754,6 +5755,7 @@ export interface components {
             role: string;
             /** Sampling */
             sampling?: components["schemas"]["SamplingParamOut"][] | null;
+            vision?: components["schemas"]["VisionOut"] | null;
         };
         /** AvatarPresetIn */
         AvatarPresetIn: {
@@ -11119,6 +11121,14 @@ export interface components {
             source: "platform" | "org";
             /** Version */
             version: number;
+        };
+        /**
+         * VisionOut
+         * @description Modelin resim girdisi (GR): istek başına en çok resim. Küçültme kenarı ve jeton tahmini sunucuda kalır.
+         */
+        VisionOut: {
+            /** Max Images */
+            max_images: number;
         };
         /**
          * VoiceChannelIO

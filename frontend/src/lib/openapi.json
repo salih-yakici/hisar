@@ -2392,7 +2392,7 @@
         "type": "object"
       },
       "AvailableModelOut": {
-        "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).\n`sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste. `reasoning`: Davranış\nadımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez).",
+        "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).\n`sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste. `reasoning`: Davranış\nadımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez). `vision`: modelin resim girdisi\n(GR); görmesiz modelde null (ek düğmesi resim kabul etmez).",
         "properties": {
           "context": {
             "title": "Context",
@@ -2429,6 +2429,16 @@
               }
             ],
             "title": "Sampling"
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -16924,6 +16934,20 @@
           "source"
         ],
         "title": "VersionSkillOut",
+        "type": "object"
+      },
+      "VisionOut": {
+        "description": "Modelin resim girdisi (GR): istek başına en çok resim. Küçültme kenarı ve jeton tahmini sunucuda kalır.",
+        "properties": {
+          "max_images": {
+            "title": "Max Images",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_images"
+        ],
+        "title": "VisionOut",
         "type": "object"
       },
       "VoiceChannelIO": {

@@ -419,7 +419,8 @@ def _models_catalog_with_standby_and_retired():
     raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
     vllm, strong = raw["vllm"]["models"], raw["vllm"]["roles"]["strong"]
     port = max(m.get("port", 0) for m in vllm.values()) + 1
-    vllm[PLATFORM_TRIAL] = {"kind": "chat", "customer": False, "context": 8192, "args": [], "gpu_share": 0.0,
+    vllm[PLATFORM_TRIAL] = {"kind": "chat", "customer": False, "context": 8192, "gpu_share": 0.0,
+                            "args": ["--language-model-only"],
                             "port": port}
     raw["vllm"]["roles"]["guard"] = PLATFORM_TRIAL
     vllm["yedek-27b"] = deepcopy(vllm[strong]) | {"port": port + 1, "state": "standby"}
