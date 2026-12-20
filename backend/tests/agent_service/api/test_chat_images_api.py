@@ -28,6 +28,7 @@ from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.contract import PHONE_PURPOSE
 from modules.studio.contract import Definition
 from tests.modules.harness.test_agent_runner import Library, Limits, Search, Store
+from tests.modules.harness.test_image_input import BusyCleaner
 
 from .test_chat_api import ACME, KEYS, TEAM, FakeLiteLLM, _app, _Bytes
 
@@ -223,6 +224,15 @@ async def test_count_bytes_and_unreadable_image_are_422(api, path):
     assert api[1].bodies == []
 
 
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("path", PATHS)
+async def test_busy_cleaner_is_429_before_the_stream_and_never_reaches_model(api, path, stream):
+    api[0]._transport.app.state.image_cleaner = BusyCleaner(concurrency=1, timeout_s=1)  # type: ignore[attr-defined]
+    r = await post(api, path, {"type": "text", "text": "Bu ne renk?"}, image(), stream=stream)
+    assert error(r) == (429, "rate_limited")
+    assert api[1].bodies == []
+
+
 async def test_body_over_10_mib_is_413_before_anything_else(api):
     big = "A" * (10 * 1024 * 1024)
     r = await post(api, "model", image(f"data:image/png;base64,{big}"))
@@ -243,6 +253,17 @@ async def test_model_without_vision_is_422_unsupported(api, path, stream):
     r = await post(api, path, {"type": "text", "text": "Bu ne?"}, image(), stream=stream)
     assert error(r) == (422, "image_input_unsupported")
     assert r.json()["error"]["message"] == "Seçilen model resim girdisi kabul etmiyor"
+    assert api[1].bodies == []
+
+
+@pytest.mark.parametrize("api", ["ollama"], indirect=True)
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("path", PATHS)
+async def test_tenant_switch_is_checked_before_model_vision(api, path, stream):
+    """Görmesiz model + kurum kapalı: 403 `image_input_not_allowed`, 422 `image_input_unsupported` değil."""
+    api[2].values[Limit.IMAGE_INPUT_ALLOWED] = 0
+    r = await post(api, path, {"type": "text", "text": "Bu ne?"}, image(), stream=stream)
+    assert error(r) == (403, "image_input_not_allowed")
     assert api[1].bodies == []
 
 
