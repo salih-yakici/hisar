@@ -443,5 +443,7 @@
   "Sunum şablonu (kurum)": "Presentation templates (organization)",
   "Şablon logosu en çok": "Template logo, at most",
   "Sunumda en çok slayt": "Slides per presentation, at most",
-  "Sunum çiziminin üst süresi": "Presentation rendering time limit"
+  "Sunum çiziminin üst süresi": "Presentation rendering time limit",
+  "Kullanıcı başına proje (0 = kurumda kapalı)": "Projects per user (0 = off for the organization)",
+  "Proje talimatı (karakter)": "Project instructions (characters)"
 }

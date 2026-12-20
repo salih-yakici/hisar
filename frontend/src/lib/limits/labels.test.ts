@@ -125,6 +125,14 @@ describe("kısıt etiketi ve biçimi", () => {
     ])
   })
 
+  it("proje kısıtlarının panel adı ve birimi var; kullanıcı başına projede 0 kapalı (KPA)", () => {
+    expect(limitLabel("projects_per_user")).toBe("Kullanıcı başına proje (0 = kurumda kapalı)")
+    expect(limitLabel("project_instructions_chars")).toBe("Proje talimatı (karakter)")
+    expect(formatLimit("projects_per_user", 20)).toBe("20")
+    expect(formatLimit("projects_per_user", 0)).toBe("kapalı")
+    expect(formatLimit("project_instructions_chars", 4000)).toBe("4.000")
+  })
+
   it("plan kısıtlarının panel adı ve birimi var; plana geçişte 0 kapalı (PY)", () => {
     for (const key of ["plan_steps_per_run", "plan_timeout_s", "plan_token_budget", "plan_escalate_after_calls"])
       expect(limitLabel(key), key).not.toBe(key)

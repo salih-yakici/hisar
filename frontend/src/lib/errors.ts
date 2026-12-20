@@ -10,6 +10,7 @@ import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
 import { DOCGEN_DETAIL_MESSAGES, DOCGEN_ERRORS } from "@/lib/errors-docgen"
+import { INSTRUCTIONS_BLOCKED, PROJECT_ERRORS } from "@/lib/errors-projects"
 import { SANDBOX_DETAIL_MESSAGES, SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
@@ -72,6 +73,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   ...AGENT_API_ERRORS,
   ...SSO_ERRORS,
   ...DOCGEN_ERRORS,
+  ...PROJECT_ERRORS,
   unsupported_document_type: k("Bu dosya türü desteklenmiyor. PDF, DOCX, XLSX, PPTX, HTML, MD veya TXT yükle."),
   document_conflict: k("Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene."),
   storage_unavailable: k("Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
@@ -335,6 +337,15 @@ export function isInputBlock(error: unknown): boolean {
   return error instanceof ApiError && error.code === "content_blocked" && readDetail(error)("side") === "input"
 }
 
+/** Proje talimatının koruma engeli (KPA): talimata özgü ileti; kurumun ret metni önce. */
+function instructionsBlocked(detail: (field: string) => string | undefined, error: ApiError): string {
+  const rule = detail("rule")
+  const own = rule
+    ? translate(INSTRUCTIONS_BLOCKED.reason, { reason: guardReason(rule) })
+    : translate(INSTRUCTIONS_BLOCKED.plain)
+  return tenantRefusal(detail, error) ?? own
+}
+
 /** Ayrıntıdan ileti kuran kodlar: çekirdek kayıtlar + alan dosyalarının kayıtları (tek kayıt defteri). */
 const DETAIL_MESSAGES: Record<string, DetailMessage> = {
   key_create_limit: (detail) => {
@@ -374,8 +385,11 @@ function templateReason(code: string): DetailMessage {
   }
 }
 
-export function errorMessage(error: unknown): string {
+/** `subject`: hatanın düştüğü alan; "instructions" (proje talimatı formu) koruma engelinde talimat metnini verir. */
+export function errorMessage(error: unknown, subject?: "instructions"): string {
   if (!(error instanceof ApiError)) return messageForCode("unexpected_error")
+  if (subject === "instructions" && error.code === "content_blocked")
+    return instructionsBlocked(readDetail(error), error)
   return DETAIL_MESSAGES[error.code]?.(readDetail(error), error) ?? messageForCode(error.code)
 }
 

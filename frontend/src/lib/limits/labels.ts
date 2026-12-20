@@ -150,6 +150,9 @@ const LIMIT_LABELS = {
   presentation_logo_max_bytes: { label: k("Şablon logosu en çok"), unit: "bytes" },
   presentation_slides_max: { label: k("Sunumda en çok slayt"), unit: "count" },
   presentation_render_timeout_s: { label: k("Sunum çiziminin üst süresi"), unit: "seconds" },
+  // Kişisel proje alanı (KPA): kullanıcı başına proje, 0 = kurumda kapalı (count_off); talimatın uzunluğu
+  projects_per_user: { label: k("Kullanıcı başına proje (0 = kurumda kapalı)"), unit: "count_off" },
+  project_instructions_chars: { label: k("Proje talimatı (karakter)"), unit: "count" },
 } as const
 
 export type LimitKey = keyof typeof LIMIT_LABELS
