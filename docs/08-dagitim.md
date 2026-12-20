@@ -1086,6 +1086,22 @@ Depo RustFS'tir; MinIO hiçbir biçimde kullanılmaz (ANAYASA §8). Python istem
 MinIO → RustFS veri taşıması (her nesnenin SHA-256 özeti karşılaştırıldı, fark 0) ve H15'te eski MinIO servisi,
 volume'u ve araçları kaldırıldı (ADR-028 eki).
 
+**Sohbet resimleri (GR, K8).** `conversations` kovası (conversations modülünün), anahtar
+`images/<kurum>/<kişi>/<ek>`; sandbox'tan bağımsız, kod çalıştırma kapalı kurulumda da açılır. Servis başına kısıtlı
+kullanıcı (security koşul 7; politikalar `infra/objectstore/conversations-*.json`, eylem eylem
+`tests/test_compose_hardening.py`): `portal-images` (portal-api) yalnızca `images/*` yaz / sil ve yalnızca `images/`
+önekinde listele, okuma yok; `agent-images` (agent-service, runs-worker) yalnızca oku; `ingest` (ingest-worker,
+süpürücü) kovada listele / sil (ek politika `conversations-sweep`, yeni sır yok). Kasada alan `IMAGES_STORE_SECRET`
+(portal-api: `OBJECTSTORE_PORTAL_IMAGES_SECRET`, agent-service ve runs-worker: `OBJECTSTORE_AGENT_IMAGES_SECRET`);
+compose sır vermez (`tests/test_openbao_config.py`). Sürümleme kapalı (`rc bucket create` varsayılanı): silinen resim
+eski sürüm olarak kalmaz; yedek bütün kovaları dolaştığından resim yedekte `BACKUP_KEEP` süresince kalır.
+
+- **Kurulum / güncelleme (sunucu):** `update.sh` kendisi yürür — `infra/openbao` değiştiği için kasa kurulumu kök
+  belirteci ister; `env_secrets.py sync` `.env`'e iki sırrı ekler; `make up` `objectstore-init`'i yeniden koşar (kova
+  `conversations`, kullanıcılar `portal-images` / `agent-images`, üç politika, `ingest`'e `conversations-sweep`);
+  `make bao-import` alanları kasaya yazar; `make up-app` servisleri yeniden açar. Göç yok, bakım penceresi gerekmez
+  (GR'nin bütün dağıtımı için bkz. plan › Dağıtım notu).
+
 **Kullanıcı başına OAuth (ADR-072).** portal-api `egress` ağına da bağlıdır ve yetki sunucusu çağrılarını (keşif,
 DCR, kod değişimi) yalnızca `EGRESS_PROXY` (mcp-egress) üzerinden yapar; ortamdaki vekile güvenilmez. Redis'te
 `portal` kullanıcısına `oauth:*` öneki eklendi (akış durumu, 10 dk, GETDEL). Yeni sır yok: OAuth istemci sırrı
