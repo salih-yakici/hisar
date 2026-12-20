@@ -30,6 +30,8 @@ export const TENANT_LIMITS_DEFAULT: TenantLimits = {
   presentation_logo_max_bytes: 2097152,
   // Kurumda sunum hazırlama (GY 9e, K4): 1 açık; sihirbaz kartı ve genel sohbet notu okur
   presentations_allowed: 1,
+  // Sohbette resim (GR, K4): 1 açık; Ayarlar › Kurum anahtarı ve sohbet ek notu okur
+  image_input_allowed: 1,
   // Plan (PY): sihirbazda iş akışı satır sınırı
   plan_steps_per_run: 8,
 }

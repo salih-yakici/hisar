@@ -15,6 +15,7 @@ from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE, READ_TOOL_R
 from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.plan import PLAN_TOOL, PLAN_TOOL_SCHEMA
 from modules.harness.domain.prompt import Connection, HarnessPrompt, PromptEnvironment, compose
+from modules.harness.domain.run_images import images_message
 from modules.harness.domain.run_trail import seal_step
 from modules.harness.domain.subtask import SUB_TASK_TOOL
 from modules.harness.domain.subtask import tool_schema as subtask_schema
@@ -115,7 +116,9 @@ class RunPreparation:
         # Okuma aracı (BG, K4′): yalnızca araçlı koşuda, koşu başında sabit (araçsız koşuda araç çıktısı oluşmaz)
         r.tool_schemas += [READ_TOOL_RESULT_SCHEMA] if r.tool_schemas else []
         r.tool_schemas += [CURRENT_TIME_SCHEMA]      # saat araçla, her çalıştırmada (KSD2 K4); okuma aracından sonra
-        r.fixed = TOKEN_COUNTER([SystemMessage(r.system_prompt)], tools=[*r.tool_schemas])
+        # Ara katmanın ana model çağrısına ekleyeceği resimler sabit kısımda: `image_tokens × sayı` (GR, kök koşu)
+        images = r.ctx.images.reserve() if r.ctx.images is not None and r.sub.depth == 0 else 0
+        r.fixed = TOKEN_COUNTER([SystemMessage(r.system_prompt)], tools=[*r.tool_schemas]) + images
         r.room = r.budget - r.fixed
 
     async def fit_context(self, r: RunState, messages: list[dict[str, Any]], attachments: list[Attachment] | None,
@@ -132,7 +135,11 @@ class RunPreparation:
             raise AppError.shared(Shared.CONTEXT_TOO_LONG, CONTEXT_TOO_LONG_MESSAGE)
         if result.history_dropped:
             log.info("agent.history_windowed", extra={"dropped": result.history_dropped})
-        r.attached = bool(attachments)
+        # Resim (GR): kullanıcının verdiği içerik, eklerle aynı kaynak kuralı; portal ekleri son sorudan önce adıyla
+        images = r.ctx.images if r.sub.depth == 0 else None
+        r.attached = bool(attachments) or bool(images and images.sent())
+        if images is not None and (listed := images_message(images)):
+            messages = [*messages[:-1], {"role": "user", "content": listed}, messages[-1]]
         if attachments:
             reserve = await self._limits.get(tenant, Limit.ATTACHMENT_TOOL_RESERVE_TOKENS) \
                 if set(r.assistant.tools) & {"search_documents", "get_document"} else ATTACHMENT_MIN_RESERVE

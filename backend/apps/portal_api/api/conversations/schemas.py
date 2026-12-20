@@ -4,25 +4,31 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from apps.portal_api.api.schemas import OutModel
 from modules.conversations.contract import ActionOutcome, TargetKind
 
+# Portal ileti şema tavanı (GSA): saklama CHECK'i ve agent-service ileti tavanıyla aynı; asıl sınır kurumun
+# `chat_message_max_chars` kısıtı (422 `validation_error`). Gömülü pencere `ChatIn` / `ChatMessageIn` ile 4.000'de kalır
+PORTAL_CONTENT_MAX = 100_000
+
 
 class GeneralChatIn(BaseModel):
     """Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır)."""
-    message: str = Field(min_length=1, max_length=4000)
+    message: str = Field(min_length=1, max_length=PORTAL_CONTENT_MAX)     # asıl sınır kurumdan
     conversation_id: UUID | None = None
     attachment_ids: list[UUID] = Field(default_factory=list[UUID], max_length=10)   # ADR-038; sınır kısıtlardan
 
 
 class AttachmentOut(OutModel):
-    """Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez."""
+    """Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez. Resimde (GR) `image` true, `chars` 0;
+    resmin kendisi ve nesne anahtarı hiçbir yanıtta dönmez."""
     id: UUID
     filename: str
     chars: int
     truncated: bool                   # metin konuşma sınırında kırpıldı
+    image: bool | None = None         # resim eki (ad çipinde simge); metin ekinde boş
 
 
 class ChatMessageIn(BaseModel):
@@ -35,11 +41,17 @@ class ChatIn(BaseModel):
     action: "ChatActionIn | None" = None      # gömülü pencere: onay kartındaki karar (ADR-046)
 
 
+class PortalChatMessageIn(BaseModel):
+    """Portalın durumsuz sohbet iletisi (GSA): gömmenin `ChatMessageIn`'inden ayrı; asıl sınır kurumdan."""
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=PORTAL_CONTENT_MAX)
+
+
 class PortalChatIn(BaseModel):
     """Portal sohbeti (ADR-032): ya konuşma geçmişiyle `{message, conversation_id?}` (sunucuda saklanır; yoksa
     yeni konuşma açılır) ya da durumsuz `{messages}` (taslak deneme; saklanmaz). İkisi birden olmaz."""
-    messages: list[ChatMessageIn] | None = Field(default=None, min_length=1, max_length=20)
-    message: str | None = Field(default=None, min_length=1, max_length=4000)
+    messages: list[PortalChatMessageIn] | None = Field(default=None, min_length=1, max_length=20)
+    message: str | None = Field(default=None, min_length=1, max_length=PORTAL_CONTENT_MAX)   # asıl sınır kurumdan
     conversation_id: UUID | None = None
     attachment_ids: list[UUID] = Field(default_factory=list[UUID], max_length=10)   # ADR-038; sınır kısıtlardan
     action: "ChatActionIn | None" = None    # onay kartındaki karar (ADR-040); yalnızca kayıtlı konuşmada
@@ -56,7 +68,7 @@ class PortalChatIn(BaseModel):
             raise ValueError("action yalnızca conversation_id ile")
         return self
 
-    def stateless(self) -> list[ChatMessageIn]:
+    def stateless(self) -> list[PortalChatMessageIn]:
         """Durumsuz kipin mesajları: `message` yoksa doğrulayıcı `messages`'ı zorunlu kılar."""
         if self.messages is None:
             raise ValueError("durumsuz sohbette messages gerekli")
@@ -227,3 +239,16 @@ class ModelOut(OutModel):
     kind: Literal["chat", "embedding", "transcription", "speech", "rerank"]
     context: int | None = None          # ses modelinde yok
     dimensions: int | None = None       # yalnızca gömme modelinde
+
+
+class ImageInputSettingIn(BaseModel):
+    """Kurumun sohbette resim anahtarı (GR, K4). Kurum ve kişi yalnızca oturumdan (§7.17); başka alan kabul edilmez."""
+    model_config = ConfigDict(extra="forbid")
+    allowed: bool
+    reason: str | None = Field(default=None, max_length=300,
+                               description="Denetim kaydındaki gerekçe; boşsa \"kurum ayarı\"")
+
+
+class ImageInputSettingOut(BaseModel):
+    """Kurumun yeni değeri; okuma `GET /tenants/me` `limits.image_input_allowed`."""
+    allowed: bool

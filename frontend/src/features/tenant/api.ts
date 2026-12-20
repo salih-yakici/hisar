@@ -10,6 +10,8 @@ import type {
   GeneralAssistant,
   GeneralAssistantCollections,
   GeneralAssistantInput,
+  ImageInputSetting,
+  ImageInputSettingInput,
   QuestionInsights,
   Sso,
   SsoInput,
@@ -31,6 +33,10 @@ export { tenantQueryOptions } from "@/lib/tenant-limits/api"
 
 /** Kurumun saat dilimi (DZ3 A5): görev zamanı, günlük kota, aylık bütçe, analitik gün / saat; null → varsayılan. */
 export const saveTimezone = (timezone: string | null) => api.put<TenantTimezone>("/tenants/me/timezone", { timezone })
+
+/** Sohbette resim (GR, K4): `platform.settings.manage`; okuma `/tenants/me` `limits.image_input_allowed`. */
+export const setImageInputAllowed = (body: ImageInputSettingInput) =>
+  api.put<ImageInputSetting>("/tenants/me/image-input", body)
 
 /** Soru konuları ayarı (ADR-033): owner/admin görür, yalnızca owner değiştirir. */
 export const questionInsightsQueryOptions = queryOptions({

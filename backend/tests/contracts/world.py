@@ -277,6 +277,7 @@ class _FakeUoW:
                 Limit.CHAT_ATTACHMENT_MAX_BYTES: 1 << 20, Limit.CHAT_ATTACHMENTS_PER_MESSAGE: 3,
                 Limit.CHAT_ATTACHMENT_CHARS: getattr(self._w, "chat_attachment_chars", 60000),
                 Limit.CHAT_ATTACHMENTS_PER_HOUR: 30,
+                Limit.CHAT_MESSAGE_MAX_CHARS: getattr(self._w, "chat_message_max_chars", 60000),   # GSA (limits.toml)
                 Limit.EVAL_MOCKS_PER_CASE: 10, Limit.EVAL_MOCK_BYTES_PER_CASE: 65536, Limit.EVAL_PATTERN_MAX_CHARS: 200,
                 Limit.DELEGATES_PER_ASSISTANT: 3,
                 Limit.MCP_PER_ASSISTANT: getattr(self._w, "mcp_per_assistant", 25), Limit.WEBHOOKS_PER_TENANT: 3, Limit.SANDBOX_DOMAINS_PER_TENANT: getattr(self._w, "sandbox_domains_max", 50),

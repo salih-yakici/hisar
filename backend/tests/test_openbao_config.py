@@ -410,3 +410,21 @@ def test_docgen_secrets_and_signing_keys_are_per_caller():
     assert not {k for k in docgen if k.startswith(("LITELLM", "REDIS", "KC_", "VLLM", "BRAVE"))}
     seeded, _ = bao_admin.seed_shared({}, list(tokens.values()), {})
     assert len(set(seeded.values())) == 3
+
+
+def test_conversation_image_secrets_reach_only_their_processes():
+    """GR (K8, security koşul 7): sohbet resmi deposunun iki sırrı yalnızca adla, süreç başına: portal-api
+    `portal-images` (yaz / sil), agent-service ve runs-worker `agent-images` (oku); ikisi de `IMAGES_STORE_SECRET`
+    alanında. Sandbox sırlarından bağımsız (sandbox kapalı kurulumda da), kasanın ürettiği uygulama sırrı değil
+    (`.env`, nesne deposu kullanıcısıyla aynı değer); ingest süpürücüsü kendi `ingest` kullanıcısıyla, yeni sır yok."""
+    _, services = bao_admin.load_services()
+    names, optional = bao_admin.load_shared()
+    holders = {(n, field): v for n, s in services.items() for field, v in s.get("env", {}).items()
+               if "IMAGES_SECRET" in v or field == "IMAGES_STORE_SECRET"}
+    assert holders == {("portal-api", "IMAGES_STORE_SECRET"): "${OBJECTSTORE_PORTAL_IMAGES_SECRET}",
+                       ("agent-service", "IMAGES_STORE_SECRET"): "${OBJECTSTORE_AGENT_IMAGES_SECRET}",
+                       ("runs-worker", "IMAGES_STORE_SECRET"): "${OBJECTSTORE_AGENT_IMAGES_SECRET}"}
+    example = bao_admin.read_env(INFRA_DIR / ".env.example")
+    for secret in ("OBJECTSTORE_PORTAL_IMAGES_SECRET", "OBJECTSTORE_AGENT_IMAGES_SECRET"):
+        assert example[secret] == "degistir" and secret not in {*names, *optional}
+    assert "IMAGES_STORE_SECRET" not in services["ingest-worker"]["env"]

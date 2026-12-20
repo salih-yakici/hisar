@@ -419,7 +419,8 @@ def _models_catalog_with_standby_and_retired():
     raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
     vllm, strong = raw["vllm"]["models"], raw["vllm"]["roles"]["strong"]
     port = max(m.get("port", 0) for m in vllm.values()) + 1
-    vllm[PLATFORM_TRIAL] = {"kind": "chat", "customer": False, "context": 8192, "args": [], "gpu_share": 0.0,
+    vllm[PLATFORM_TRIAL] = {"kind": "chat", "customer": False, "context": 8192, "gpu_share": 0.0,
+                            "args": ["--language-model-only"],
                             "port": port}
     raw["vllm"]["roles"]["guard"] = PLATFORM_TRIAL
     vllm["yedek-27b"] = deepcopy(vllm[strong]) | {"port": port + 1, "state": "standby"}
@@ -517,6 +518,25 @@ async def test_assistant_health_across_tenants_flags_and_tenant_report(client, p
     assert (await client.get("/ops/tenants/yok/assistant-health")).status_code == 404
 
 
+async def test_chat_message_limit_in_console_chat_group_within_bounds(client, parts):
+    """GSA (K4): portal ileti sınırı konsolda "chat" grubunda, önerilen varsayılan 60.000; platform aralığı
+    1.000–100.000 dışı reddedilir (999, 100.001), 100.000 kabul (2× kuralı içinde)."""
+    world, _teams, idp, _ = parts
+    t = world.add_tenant("acme", status=TenantStatus.ACTIVE)
+    world.team_ids[t.id] = "team-acme"
+    await _login(client, idp, _operator())
+    rows = {r["key"]: r for r in (await client.get("/ops/tenants/acme/limits")).json()["rows"]}
+    row = rows["chat_message_max_chars"]
+    assert (row["group"], row["default"], row["override"]) == ("chat", 60000, None) and row["hint"]
+
+    def put(value: int):
+        return client.put("/ops/tenants/acme/limits/chat_message_max_chars",
+                          json={"value": value, "reason": "uzun sözleşme metinleri"}, headers=CSRF)
+    for value in (999, 100_001):
+        assert (await put(value)).json()["error"]["code"] == "limit_invalid_value"
+    assert (await put(100_000)).status_code == 204
+
+
 async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     """ADR-032 › 3b: kuruma özel kısıt — 2× tavanı, gerekçe, model bağlamı tavanı, denetim kaydı, team_* senkronu;
     platform-geneli (global) kısıt konsoldan değişmez."""
@@ -576,6 +596,13 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     for value in (0, 1):
         assert (await put("presentations_allowed", value)).json()["error"]["code"] == "limit_not_tenant_scoped"
     r = await client.post("/ops/tenants/acme/limits/presentations_allowed/reset", json={"reason": "deneme"},
+                          headers=CSRF)
+    assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
+    # GR (K4, security koşul 13): sohbette resim anahtarı da kurumun kararı — konsolda yok, değiştirilemez
+    assert "image_input_allowed" not in rows
+    for value in (0, 1):
+        assert (await put("image_input_allowed", value)).json()["error"]["code"] == "limit_not_tenant_scoped"
+    r = await client.post("/ops/tenants/acme/limits/image_input_allowed/reset", json={"reason": "deneme"},
                           headers=CSRF)
     assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
 

@@ -197,7 +197,9 @@ class Limit(StrEnum):
     CHAT_ATTACHMENT_MAX_BYTES = "chat_attachment_max_bytes"       # ADR-038: sohbete eklenen dosya boyutu
     CHAT_ATTACHMENTS_PER_MESSAGE = "chat_attachments_per_message"
     CHAT_ATTACHMENT_CHARS = "chat_attachment_chars"               # konuşmanın eklerinin toplam metni (karakter)
+    CHAT_MESSAGE_MAX_CHARS = "chat_message_max_chars"             # GSA: portal sohbetinde bir iletinin metni (karakter)
     CHAT_ATTACHMENTS_PER_HOUR = "chat_attachments_per_hour"
+    IMAGE_INPUT_ALLOWED = "image_input_allowed"                   # GR K4: 1 → kurumda sohbette resim (kurumun kararı)
     USER_MONTHLY_TOKENS = "user_monthly_tokens"                   # KK: kişi başına aylık token (0 = sınırsız)
     USER_BUDGET_WARN_PCT = "user_budget_warn_pct"                 # KK: kişiye uyarı eşiği (aylık sınırın yüzdesi)
     VALUE_MINUTES_PER_RUN = "value_minutes_per_run"               # KK-C: değer raporu, bir işin önerilen kazancı (dk)
@@ -259,12 +261,12 @@ _GLOBAL = {
 # Açma / kapama bayrakları: yalnızca 0 ya da 1; iki kat kuralı uygulanmaz (0'ın iki katı 0, docs/11)
 FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limit.TASK_FULL_AUTONOMY_ALLOWED,
                    Limit.TASK_RESULT_EMAIL, Limit.VOICE_CALL_ANALYSIS, Limit.VOICE_SPEAKER_CHECK,
-                   Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED})
+                   Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED, Limit.IMAGE_INPUT_ALLOWED})
 # Kurumun kararı: yalnızca kurum kendi ayarından değiştirir (`within_bounds` / `by_tenant`); operatör değiştiremez
 # (konsolda yok, `make limit-set` / `limit-reset` 403). WA, ADR-107 Karar 1: sorgunun yurt dışına gitmesi kurumun
 # kararı; GY (ADR-108 GY eki): sunum hazırlamak kurumun kararı, operatörün kapısı kurulum bayrağı
-# (`PRESENTATIONS_ENABLED`)
-TENANT_DECIDED = frozenset({Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED})
+# (`PRESENTATIONS_ENABLED`); GR (K4): sohbette resim kurumun kararı
+TENANT_DECIDED = frozenset({Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED, Limit.IMAGE_INPUT_ALLOWED})
 # Platformun izin verdiği aralık (alt, üst): kurum değeri ve varsayılan bunun dışına çıkamaz. Ör. görev hata sınırı:
 # 0 "hiç durma" olurdu, 5'ten büyüğü hatalı görevin sürekli denemesi (TL, 2026-10-19).
 # Kademe 3'ün koruyucu eşikleri: kurum yalnızca sıkılaştırır (TL, O3 K3) — alt sınır varsayılan (puan, tekrar, soru,
@@ -312,9 +314,13 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.WEB_SEARCH_ALLOWED: (0, 1), Limit.WEB_SEARCHES_PER_MONTH: (0, 100_000),
     # GY 9e (ADR-108 GY eki): kurum sunum anahtarı; docgen.templates.manage izinli kişi açar / kapatır
     Limit.PRESENTATIONS_ALLOWED: (0, 1),
+    # GR (K4): kurumun sohbette resim anahtarı; platform.settings.manage izinli kişi açar / kapatır
+    Limit.IMAGE_INPUT_ALLOWED: (0, 1),
     # PY: plan bütçesi zorunlu (0 = sınırsız yok); süre üst sınırı sandbox oturum ömrü (900 sn). Yükseltmede 0 = kapalı
     Limit.PLAN_STEPS_PER_RUN: (1, 20), Limit.PLAN_TIMEOUT_S: (1, 900), Limit.PLAN_TOKEN_BUDGET: (1, 5_000_000),
     Limit.PLAN_ESCALATE_AFTER_CALLS: (0, 64),
+    # GSA (K4): portal ileti sınırı; üst sınır saklama CHECK'i ve agent-service ileti tavanı (100.000, göçsüz)
+    Limit.CHAT_MESSAGE_MAX_CHARS: (1000, 100_000),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

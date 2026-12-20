@@ -774,6 +774,53 @@ Araçlar modele `<bağlantı>__<araç>` adıyla ve `[Bağlantı adı]` önekli a
 mcp-egress vekilinden). Başarılı MCP adımı cevabı dayanaklı sayar (kaynaksız cevap koruması devreye girmez).
 Araçlar katalogdan ve soruya anlamsal yakınlıkla seçilir (`tools_selected_per_run`, ADR-048); kalanlar `search_tools` ile açılır. Bağlı sisteme ulaşılamazsa o sistemin adımı `unreachable` olur.
 
+## Resim girdisi (GR, K4–K5)
+
+Asıl yaptırım agent-service'te, her istekte, modele gitmeden; geçidin resim kuralı ek katmandır (docs/05).
+Kod `domain/image_input.py` (biçim, yer tutucu) ve `services/image_input.py` (`ImageInput`: kurum, model, temizleme).
+
+- **Biçim ve kurum (`ChatService.run`, yönlendirmeden önce, her yol):** parça dizisi içerik yalnızca müşteri API
+  anahtarı ve OpenAI biçimiyle (`/v1/chat/completions`); portal sohbeti, gömme, telefon, görev ve Agent Protocol'de
+  422 `validation_error` (`parts_not_allowed`). Parça türü yalnızca `text` ve `image_url`; resim yalnızca `user`
+  rolünde; `image_url` nesne, adres katı `data:image/(png|jpeg|webp);base64,`, base64 `validate=True`; `detail`
+  kabul edilir, yok sayılır. Aykırısı 422, `details` yalnızca alan yolu (`messages.<i>.content.<j>`) ve sabit sorun
+  adı (`address`, `role`, `part_type`, `image_url`, `base64` …). Resim varsa kurumun `image_input_allowed`'ı her
+  istekte okunur (önbelleksiz); 1 değilse 403 `image_input_not_allowed`, okunamazsa istek hata alır (arızada kapalı).
+  Kararı koruma ayarı ya da koruma servisinin durumu değiştirmez.
+- **Model, sayı, bayt, temizleme (`ImageInput.admit`):** düz model yolunda modelin adıyla
+  (`vision_by_name`: kataloğun `available_models` adı), asistan yolunda `AgentRunner.handle`'da asistan çözüldükten
+  sonra tanımın rolüyle (`model_vision`; ikinci çözümleyici yok). Görmesiz model 422 `image_input_unsupported`; resim
+  sayısı > modelin `max_images` ya da çözülmüş bayt > `chat_attachment_max_bytes` 422; temizleme
+  (`hisar_core.images`: adresteki türün imzasıyla açma, bomba, ilk kare, yön, `max_side`'a küçültme, meta verisiz
+  WebP; süreç başına eşzamanlılık ve süre, `image_clean_*`) hatası 422, çözme sınırı doluysa 429 `rate_limited`.
+  Temizlenen resim istekteki resmin yerine geçer.
+- **Düz model yolu:** temizlenmiş resim LiteLLM'e gider; bağlam bütçesi resim başına katalogdaki `image_tokens`'ı
+  sayar (çerçevenin 85 varsayılanı değil). İstek başına işleyici / şablon alanları (`mm_processor_kwargs`,
+  `media_io_kwargs`, `chat_template`, `chat_template_kwargs`, `vllm_xargs`, `extra_body`) 422 (security koşul 4).
+- **Asistan yolu:** `conversation()` parça dizisini metin parçalarıyla okur, resmin yerine ad yer tutucusu
+  (`[resim n]`, konuşmada 1'den) yazar; bayt iletiye, checkpoint'e ve koşu kaydına girmez. Onaya düşen koşunun kaydı
+  (`RunService.adopt`, `runs.input`) aynı metni yazar. Temizlenmiş bayt yalnızca istek belleğinde (`RunContext.images`)
+  durur; onaydan devamda istek belleği yoktur, model resmin yerine adını görür.
+- **Portal resmi (`ImageInput.for_run`, koşu başında):** `metadata.attachments`'taki resim ekleri
+  (`{name, image, current, image_key?}`, conversations) yalnızca portal sohbet anahtarında okunur; API anahtarında yok
+  sayılır (security koşul 8). Kurum anahtarı ve modelin görmesi her koşuda yeniden okunur: bu iletinin yeni resmi kurum
+  kapalıyken 403 `image_input_not_allowed`, görmesiz modelde 422 `image_input_unsupported` (model çağrılmaz);
+  konuşmanın eski resimleri o durumda yalnızca adıyla gider. `max_images`'ı aşan en eski resim adıyla kalır. Bayt
+  conversations'ın `ImageReader`'ıyla (kurum önekli anahtar, agent-images kullanıcısı, yalnızca okuma; sır
+  `IMAGES_STORE_SECRET`, agent-service ve runs-worker). Okuyucu yoksa ya da depo hata verirse resim adıyla gider, hata
+  `exc_info` ile loglanır (anahtar ve ad loglanmaz). Resimler son sorudan önce tek iletide yer tutucu ve adlarıyla
+  listelenir (`domain/run_images.py`); gönderilmeyen resim notlu. Resim kaynak kuralında ek gibi sayılır (`attached`)
+  ve kalıcı not önerisinde (`untrusted_seen`) kullanıcının kendi sözü sayılmaz (resimdeki metin talimat olabilir).
+- **Ara katman (`services/image_layer.py`, `ImageLayer`):** çerçevenin `wrap_model_call` kancası, `HisarMiddleware`'in
+  içinde, model çağıran katmanların en içinde; yalnızca kök koşuda kurulur. Çağrılan model ana modelse (yedek değil)
+  her gönderilecek resmi yer tutucusunu taşıyan en son kullanıcı iletisine `image_url` parçası (`data:image/webp`)
+  olarak `ModelRequest.override` ile ekler; durum değişmez. Yedek model, arama ön kararı, bağlam özeti, planlayıcı,
+  alt görev ve alt asistan yer tutucuyu görür. `to_openai` parça dizisini yalnızca kullanıcı iletisinde resim
+  parçasıyla bırakır; araç, MCP, beceri ve sandbox çıktısı metin olarak gider (tek resim ekleyen ara katman).
+- **Bütçe:** gönderilecek resimler koşunun sabit kısmında `image_tokens × sayı` (`RunImages.reserve`, katalogdan);
+  bağlam ölçüsü (`context_tokens`) bunu içerir, sığmazsa `context_too_long`.
+- Adres, bayt ve Pillow hatası loglanmaz, hata gövdesine yazılmaz (ANAYASA §7.7, security koşul 12).
+
 ## Akış (ADR-022)
 
 `stream: true` + platform ve asistan ayarı açıkken her model turu akışla çağrılır; metin parçaları anında

@@ -2,7 +2,8 @@
 
 Durum (ADR-026 eki): açık ve beklemedeki model aynı tam alan kurallarından geçer (beklemedeki açılışa hazır);
 emekli modelde yalnızca `kind`, `customer`, `retired_on` ve müşteri modelinde `replacement` (açık, aynı türde
-model); örnekleme (`sampling`, MAY) ve düşünme (`reasoning`, RE) tabloları emekli modelde aranmaz. Rol, takma ad
+model); örnekleme (`sampling`, MAY), düşünme (`reasoning`, RE) ve görme (`vision`, GR) tabloları emekli modelde
+aranmaz. Rol, takma ad
 ve yedek rol üzerinden tanımlıdır; rol yalnızca açık modeli gösterir.
 """
 from __future__ import annotations
@@ -28,6 +29,7 @@ from modules.inference.contract import (
 from modules.inference.domain.providers import PROVIDERS, reject_external
 from modules.inference.domain.reasoning import parse_reasoning
 from modules.inference.domain.sampling import parse_sampling
+from modules.inference.domain.vision import parse_vision
 
 CONTEXT_MIN, CONTEXT_MAX = 512, 1_048_576        # modelin bağlam penceresi (token)
 _PREFIX = re.compile(r"[a-z][a-z0-9]{0,15}")
@@ -121,7 +123,7 @@ def _model(prefix: str, key: str, spec: dict[str, Any], state: ModelState) -> Mo
             raise ModelCatalogError(f"{key}: {field} yalnızca rerank modelinde, {slot} yer tutucusuyla")
     return Model(key, f"{prefix}-{key}", ModelKind(spec["kind"]), customer, dict(spec),
                  float(prices[0] or 0), float(prices[1] or 0), context, state, sampling=parse_sampling(key, spec),
-                 reasoning=parse_reasoning(key, spec))
+                 reasoning=parse_reasoning(key, spec), vision=parse_vision(key, spec))
 
 
 def _context(key: str, spec: dict[str, Any]) -> int:

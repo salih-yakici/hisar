@@ -17,6 +17,9 @@ Düşünme seviyesi (RE, ADR-026 eki): sohbet modeli desteklediği seviyeleri, s
 değerini bildirir (`Model.reasoning`, `ReasoningSpec`); adlar kapalı listeden (`ReasoningEffort`). Temizleme kuralı
 tek yerde: `clean_reasoning`.
 
+Görsel girdi (GR, ADR-026 eki): sohbet modeli resim kabul ettiğini ve sınırlarını bildirir (`Model.vision`,
+`VisionSpec`); yükleme kenarı tek kuralla `ModelCatalog.image_side`.
+
 Sözleşme paketi (studio, knowledge gibi; 400 satır sınırı, RE adım 1): alt dosyalar aynı kurala tabidir (yalnızca
 stdlib, hisar_core, öteki sözleşmeler). Öteki modüller ve süreçler yalnızca `modules.inference.contract` import eder;
 kök, bölmeden önceki `contract.py`'nin bütün üst düzey adlarını dışa aktarır.
@@ -24,6 +27,7 @@ kök, bölmeden önceki `contract.py`'nin bütün üst düzey adlarını dışa 
 - `catalog.py`: roller, model türü ve durumu, `Model`, `ModelCatalog`.
 - `sampling.py`: örnekleme parametreleri ve temizleme kuralı (MAY).
 - `reasoning.py`: düşünme seviyesi, modelin yeteneği ve temizleme kuralı (RE).
+- `vision.py`: görsel girdi yeteneği (GR).
 - `gateways.py`: gömme, yeniden sıralama, ses ve tek seferlik sohbet geçitleri.
 - `pricing.py`: fiyat yüzeyi (ops-api).
 """
@@ -73,6 +77,7 @@ from modules.inference.contract.sampling import (
     SamplingParam,
     clean_sampling,
 )
+from modules.inference.contract.vision import VisionSpec
 
 __all__ = [
     "API_ROLES",
@@ -108,6 +113,7 @@ __all__ = [
     "SpeakerRegistry",
     "SpeechStreamer",
     "TENANT_ROLES",
+    "VisionSpec",
     "clean_reasoning",
     "clean_sampling",
     "gpu_share_total",

@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, Protocol
 
 from modules.inference.contract import AUDIO_KINDS, Model, ModelCatalogError, ModelKind, gpu_share_total
+from modules.inference.domain.vision import check_vllm_args
 
 VLLM_HOST = "gpu-server"            # uygulama sunucusunda LiteLLM'in extra_hosts adı (GPU_HOST_IP)
 GPU_SHARE_MAX = 0.92                # tek kart: payların toplamı (ADR-026)
@@ -59,6 +60,8 @@ class Vllm:
         share = gpu_share_total(active.values())      # beklemedeki model belleğe yüklenmez
         if share > GPU_SHARE_MAX:
             raise ModelCatalogError(f"vllm: gpu_share toplamı {share:.2f} > {GPU_SHARE_MAX} (tek kart, ADR-026)")
+        for model in models.values():           # görme tablosu ↔ argümanlar (GR; beklemedeki açılışa hazır)
+            check_vllm_args(model)
 
     def litellm_params(self, model: Model) -> dict[str, Any]:
         # LiteLLM sağlayıcısı: sohbet ve TTS OpenAI uyumlu yol (speech yalnızca openai uyumlu sağlayıcılarda), diğerleri

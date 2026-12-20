@@ -8,6 +8,7 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
     get_assistant_gateway,
     get_call_keys,
+    get_image_store,
     get_model_gateway,
     get_rate_limiter,
     get_sandbox_files,
@@ -16,12 +17,14 @@ from apps.portal_api.dependencies import (
 from apps.portal_api.wiring.platform import storage_masker
 from apps.shared.wiring.catalog import assistant_roles, get_model_catalog
 from apps.shared.wiring.transaction import PgTenantScope
-from modules.conversations.contract import AssistantGateway, ModelGateway
+from modules.conversations.contract import AssistantGateway, ImageStore, ModelGateway
 from modules.conversations.services.attachments import AttachmentService
 from modules.conversations.services.chat import ChatService
 from modules.conversations.services.chat_calls import ChatCalls
 from modules.conversations.services.conversations import ConversationService
 from modules.conversations.services.feedback import FeedbackService
+from modules.conversations.services.image_input_settings import ImageInputSettingsService
+from modules.conversations.services.image_upload import ImageIntake
 from modules.conversations.services.question_insights import QuestionInsightsService
 from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader
 from modules.platform.contract import CallKeys
@@ -49,20 +52,32 @@ def get_chat_service(
 
 
 def get_conversation_service(request: Request, scope: PgTenantScope = Depends(get_scope),
-                             chat: ChatService = Depends(get_chat_service)) -> ConversationService:
-    return ConversationService(scope, chat, storage_masker(request.app.state.guardrail_pack))
+                             chat: ChatService = Depends(get_chat_service),
+                             images: ImageStore | None = Depends(get_image_store)) -> ConversationService:
+    return ConversationService(scope, chat, storage_masker(request.app.state.guardrail_pack), images)
 
 
 def get_feedback_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> FeedbackService:
     return FeedbackService(scope, storage_masker(request.app.state.guardrail_pack))
 
 
+def get_image_intake(request: Request, images: ImageStore | None = Depends(get_image_store)) -> ImageIntake:
+    """Sohbet resmi kabulü (GR): yükleme kenarı katalogdaki görme modellerinin en büyüğü (teslim notu 9; sayı kodda
+    değil), temizleyici süreç başına tek."""
+    return ImageIntake(images, request.app.state.image_cleaner, get_model_catalog().image_side())
+
+
 def get_attachment_service(scope: PgTenantScope = Depends(get_scope),
                            limiter: RateLimiter = Depends(get_rate_limiter),
-                           files: SandboxFiles | None = Depends(get_sandbox_files)) -> AttachmentService:
-    return AttachmentService(scope, limiter, ParsingDocumentReader(), files)
+                           files: SandboxFiles | None = Depends(get_sandbox_files),
+                           images: ImageIntake = Depends(get_image_intake)) -> AttachmentService:
+    return AttachmentService(scope, limiter, ParsingDocumentReader(), files, images)
 
 
 def get_question_insights_service(scope: PgTenantScope = Depends(get_scope)) -> QuestionInsightsService:
     s = get_portal_settings()
     return QuestionInsightsService(scope, s.question_retention_days, s.question_topic_min_people)
+
+
+def get_image_input_settings(scope: PgTenantScope = Depends(get_scope)) -> ImageInputSettingsService:
+    return ImageInputSettingsService(scope)

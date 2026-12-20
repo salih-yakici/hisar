@@ -7,7 +7,9 @@ import shutil
 from hisar_core.errors import AppError
 from hisar_core.gateway_errors import block_error
 from hisar_core.identity import Role
+from hisar_core.limits import Limit
 from modules.conversations.contract import ChatProgress, ChatStep
+from scripts.openapi import schema
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
@@ -440,3 +442,35 @@ async def test_preview_session_marks_channel_for_dry_run(client, idp, world, gat
     assert r.status_code == 200
     meta = assistants.calls[-1]["metadata"]
     assert meta["hisar_channel"] == "preview" and set(meta) == {"hisar_channel", "hisar_embed_session"}   # kimlik yok: yazma yok
+
+
+async def test_embed_message_limit_stays_4000_whatever_the_tenant_limit(client, idp, world, gateway, assistants):
+    """GSA (public-api şart 3): kurumun portal ileti sınırı (`chat_message_max_chars`) gömülü pencereye uygulanmaz.
+    Kurum sınırı 100.000 iken gömmede 4.000 kabul, 4.001 akışsız ve akışlı uçta akış başlamadan 422 tek zarf."""
+    t, a, key = await _ready(client, idp, world, gateway)
+    world.__dict__.setdefault("limit_overrides", {}).setdefault(t.id, {})[Limit.CHAT_MESSAGE_MAX_CHARS] = 100_000
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    ok = await client.post("/embed/v1/chat", json={"messages": [{"role": "user", "content": "x" * 4000}]},
+                           headers=auth)
+    assert ok.status_code == 200, ok.text
+    calls = len(assistants.calls)
+    too_long = {"messages": [{"role": "user", "content": "x" * 4001}]}
+    for path in ("/embed/v1/chat", "/embed/v1/chat/stream"):
+        r = await client.post(path, json=too_long, headers=auth)
+        assert r.status_code == 422 and r.headers["content-type"].startswith("application/json")
+        assert set(r.json()) == {"error"} and r.json()["error"]["code"] == "validation_error"
+    assert len(assistants.calls) == calls
+
+
+def test_embed_openapi_schema_unchanged():
+    """GSA (public-api şart 3a–b): gömme uçları `ChatIn`'i kullanır; ileti 1–4.000, ileti sayısı 1–20."""
+    doc = schema("portal")
+    for path in ("/embed/v1/chat", "/embed/v1/chat/stream"):
+        ref = doc["paths"][path]["post"]["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+        assert ref.endswith("/ChatIn")
+    schemas = doc["components"]["schemas"]
+    content = schemas["ChatMessageIn"]["properties"]["content"]
+    messages = schemas["ChatIn"]["properties"]["messages"]
+    assert (content["minLength"], content["maxLength"]) == (1, 4000)
+    assert (messages["minItems"], messages["maxItems"]) == (1, 20)
+    assert schemas["PortalChatMessageIn"]["properties"]["content"]["maxLength"] == 100_000

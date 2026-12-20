@@ -20,7 +20,7 @@ from .test_chat_api import _setup
 from .test_documents_api import _collection
 
 SWITCHES = ("code_exec", "file_upload", "documents", "user_memory", "web_search", "plan_mode_allowed", "charts",
-            "presentations")
+            "presentations", "voice_call")
 URL, COLLECTIONS = "/tenants/me/general-assistant", "/tenants/me/general-assistant/collections"
 
 
@@ -30,7 +30,8 @@ async def test_switches_default_partial_update_and_audit(client, idp, world):
     assert {k: got[k] for k in SWITCHES} == {"code_exec": True, "file_upload": True, "documents": True,
                                              "user_memory": True, "web_search": False,     # K1
                                              "plan_mode_allowed": True,                   # göç B: açık
-                                             "charts": True, "presentations": True}       # göç C: açık
+                                             "charts": True, "presentations": True,       # göç C: açık
+                                             "voice_call": False}                         # GSA K2: kapalı
     r = await client.put(URL, json={"enabled": True, "instructions": "Gizli talimat", "web_search": True,
                                     "code_exec": False}, headers=CSRF)
     assert r.status_code == 200, r.text
@@ -39,12 +40,14 @@ async def test_switches_default_partial_update_and_audit(client, idp, world):
     assert {k: r.json()[k] for k in SWITCHES} == {"code_exec": False, "file_upload": True, "documents": False,
                                                   "user_memory": True, "web_search": True,
                                                   "plan_mode_allowed": True, "charts": True,
-                                                  "presentations": True}                     # gönderilmeyen korunur
+                                                  "presentations": True,
+                                                  "voice_call": False}                       # gönderilmeyen korunur
     r = await client.put(URL, json={"enabled": True, "instructions": "Gizli talimat", "plan_mode_allowed": False,
                                     "web_search": None}, headers=CSRF)                  # None = değişmez
     assert {k: r.json()[k] for k in SWITCHES} == {"code_exec": False, "file_upload": True, "documents": False,
                                                   "user_memory": True, "web_search": True,
-                                                  "plan_mode_allowed": False, "charts": True, "presentations": True}
+                                                  "plan_mode_allowed": False, "charts": True, "presentations": True,
+                                                  "voice_call": False}
     assert (await client.get(URL)).json()["plan_mode_allowed"] is False
     r = await client.put(URL, json={"enabled": True, "instructions": "Gizli talimat", "charts": False},
                          headers=CSRF)                                                   # göç C: yalnız grafik
@@ -53,15 +56,25 @@ async def test_switches_default_partial_update_and_audit(client, idp, world):
     r = await client.put(URL, json={"enabled": True, "instructions": "Gizli talimat", "presentations": False,
                                     "charts": None}, headers=CSRF)                      # None = değişmez
     assert {k: r.json()[k] for k in ("charts", "presentations")} == {"charts": False, "presentations": False}
+    r = await client.put(URL, json={"enabled": True, "instructions": "Gizli talimat", "voice_call": True},
+                         headers=CSRF)                                                   # GSA: yalnız ses
+    assert {k: r.json()[k] for k in SWITCHES} == {"code_exec": False, "file_upload": True, "documents": False,
+                                                  "user_memory": True, "web_search": True,
+                                                  "plan_mode_allowed": False, "charts": False,
+                                                  "presentations": False, "voice_call": True}
+    r = await client.put(URL, json={"enabled": True, "instructions": "Gizli talimat", "voice_call": None},
+                         headers=CSRF)                                                   # None = değişmez
+    assert r.json()["voice_call"] is True and (await client.get(URL)).json()["voice_call"] is True
     changes = [d for _t, a, _r, d in world.audit if a == "general_assistant.changed"]
     assert changes[-1] == {"enabled": True, "instructions": True, "code_exec": False, "file_upload": True,
                            "documents": False, "user_memory": True, "web_search": True, "plan_mode_allowed": False,
-                           "charts": False, "presentations": False, "reasoning_effort": None,
+                           "charts": False, "presentations": False, "voice_call": True, "reasoning_effort": None,
                            "collections": 0}
-    assert (changes[-2]["charts"], changes[-2]["presentations"]) == (False, True)       # ayrı alan, ayrı kayıt
-    assert changes[-3]["plan_mode_allowed"] is False and changes[-3]["charts"] is True
-    assert changes[-4]["plan_mode_allowed"] is True
-    assert changes[-5]["web_search"] is True and "Gizli" not in str(changes)              # koşul 5 / 6
+    assert changes[-2]["voice_call"] is True and changes[-3]["voice_call"] is False     # GSA: ayrı alan
+    assert (changes[-4]["charts"], changes[-4]["presentations"]) == (False, True)       # ayrı alan, ayrı kayıt
+    assert changes[-5]["plan_mode_allowed"] is False and changes[-5]["charts"] is True
+    assert changes[-6]["plan_mode_allowed"] is True
+    assert changes[-7]["web_search"] is True and "Gizli" not in str(changes)              # koşul 5 / 6
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye"))
@@ -69,10 +82,12 @@ async def test_switches_default_partial_update_and_audit(client, idp, world):
     assert got["documents"] is False and "collection_ids" not in got                      # üye anahtarları görür
     assert (got["plan_mode_allowed"], got["charts"], got["presentations"]) == (False, False, False)
     for body in ({"enabled": True, "web_search": False}, {"enabled": True, "plan_mode_allowed": True},
-                 {"enabled": True, "charts": True}, {"enabled": True, "presentations": True}):
+                 {"enabled": True, "charts": True}, {"enabled": True, "presentations": True},
+                 {"enabled": True, "voice_call": False}):
         r = await client.put(URL, json=body, headers=CSRF)
         assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")
-    assert (await client.get(URL)).json()["presentations"] is False                      # 403: değer değişmedi
+    got = (await client.get(URL)).json()
+    assert (got["presentations"], got["voice_call"]) == (False, True)                     # 403: değer değişmedi
 
 
 async def test_collections_need_permission_and_stay_in_tenant(client, idp, world):

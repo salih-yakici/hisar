@@ -13,6 +13,7 @@ class IngestSettings(CoreSettings):
     documents_store_secret: str | None = None
     documents_bucket: str = "documents"
     sandbox_bucket: str = "sandbox"                       # ADR-042: süresi dolan ham ek ve üretilen dosyalar silinir
+    conversations_bucket: str = "conversations"           # GR K8: sohbet resmi; süpürme politikasıyla listele / sil
     # ADR-009 istisnası: indeksleme gömmesi platform maliyeti, sistem anahtarıyla (docs/05)
     system_ingest_key: str | None = None
     # Sunucuda vLLM /metrics: kuyruk derinliği eşiği aşılınca gömme bekler (docs/11). Yerelde boş.

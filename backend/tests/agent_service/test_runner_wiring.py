@@ -7,7 +7,8 @@ import pytest
 
 from apps.agent_service.config import get_agent_settings
 from apps.agent_service.dependencies import build_runner, get_agent_runner
-from apps.agent_service.wiring.infra import model_reasoning
+from apps.agent_service.wiring.infra import build_image_reader, model_reasoning, vision_by_name
+from modules.conversations.adapters.s3_images import S3ImageReader
 from modules.harness.services.agent_runner import AgentRunner
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import ReasoningEffort
@@ -70,5 +71,43 @@ def test_runner_cleans_assistant_reasoning_with_catalog_capability(monkeypatch):
         strong = build_runner(state)._engine._graph._model_reasoning("strong")
         assert strong is not None and strong == catalog(server.models_file, "vllm").model("strong").reasoning
         assert ReasoningEffort.HIGH in strong.levels and model_reasoning(server)("embedding") is None
+    finally:
+        get_agent_settings.cache_clear()
+
+
+def test_runner_and_chat_service_read_vision_from_catalog(monkeypatch):
+    """GR: asistan yolunda rol → resim girdisi, düz model yolunda dışarıya görünen ad → resim girdisi; ikisi de
+    kataloğun `available_models` listesinden. Sunucu kataloğunda (`vllm`) Qwen4 tablosu; görmesiz ya da bilinmeyen
+    rolde / adda None. Temizleyici süreç durumundan (agent-service açılışı)."""
+    monkeypatch.setenv("MODEL_BACKEND", "vllm")
+    get_agent_settings.cache_clear()
+    try:
+        server = get_agent_settings()
+        models = catalog(server.models_file, "vllm")
+        state, _ = _state()
+        state.image_cleaner = object()
+        runner = build_runner(state)
+        assert runner._model_vision("strong") == models.model("strong").vision is not None
+        assert runner._model_vision("embedding") is None and runner._images._cleaner is state.image_cleaner
+        by_name = vision_by_name(models)
+        assert by_name(models.name("strong")) == models.model("strong").vision
+        assert by_name(models.name("embedding")) is None and by_name("strong") is None
+    finally:
+        get_agent_settings.cache_clear()
+
+
+def test_image_reader_is_built_only_with_its_secret_and_reaches_the_runner(monkeypatch):
+    """GR adım 11: sohbet resmi okuyucusu agent-images kullanıcısıyla `conversations` kovasında (yalnızca okuma);
+    sır yoksa yok (portal resmi adıyla gider). agent-service ve runs-worker aynı `build_runner`'dan."""
+    state, _ = _state()
+    assert build_image_reader(get_agent_settings(), state) is None and not hasattr(state, "images_bucket")
+    monkeypatch.setenv("IMAGES_STORE_SECRET", "deneme-sirri")
+    get_agent_settings.cache_clear()
+    try:
+        s = get_agent_settings()
+        state.image_reader = build_image_reader(s, state)
+        assert isinstance(state.image_reader, S3ImageReader) and s.images_store_user == "agent-images"
+        assert state.images_bucket.bucket == s.conversations_bucket == "conversations"
+        assert build_runner(state)._images._reader is state.image_reader
     finally:
         get_agent_settings.cache_clear()
