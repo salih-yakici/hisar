@@ -34,14 +34,19 @@ class ImageTimeoutError(Exception):
 
 @contextmanager
 def open_image(data: bytes, formats: Collection[str] | None = None) -> Generator[Image.Image]:
-    """Görseli piksel tavanıyla açar; bomba uyarısı hata sayılır. `formats` (Pillow biçim adları, ör. "PNG") verilirse
-    Pillow yalnızca bu eklentileri dener: listede olmayan biçim (GIF, TIFF …) tanınmayan veriyle aynı hatadır. Gövdede
-    Pillow'un okuma hatası da (`OSError`) `UnreadableImageError` olur; gövdenin kendi hataları olduğu gibi geçer."""
+    """Görseli piksel tavanıyla açar: başlıktaki boyut `MAX_PIXELS`'i aşarsa açılmaz (bomba). Kural açılıştan sonraki
+    açık boyut denetimidir; uyarı süzgeci süreç genelidir ve iş parçacıkları arasında güvenli değildir, yalnızca
+    Pillow'un uyarısını susturur (`BoundedImageCleaner` çözmeyi iş parçacığında koşar). `formats` (Pillow biçim
+    adları, ör. "PNG") verilirse Pillow yalnızca bu eklentileri dener: listede olmayan biçim (GIF, TIFF …) tanınmayan
+    veriyle aynı hatadır. Gövdede Pillow'un okuma hatası da (`OSError`) `UnreadableImageError` olur; gövdenin kendi
+    hataları olduğu gibi geçer."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             Image.MAX_IMAGE_PIXELS = MAX_PIXELS
             with Image.open(io.BytesIO(data), formats=None if formats is None else tuple(formats)) as img:
+                if img.width * img.height > MAX_PIXELS:
+                    raise UnreadableImageError
                 yield img
     except (UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning, OSError):
         raise UnreadableImageError from None

@@ -3,6 +3,7 @@ temizleme (GR adım 5): biçim izin listesi, ilk kare, yön, küçültme, EXIF /
 import asyncio
 import io
 import os
+import warnings
 
 import pytest
 from PIL import Image
@@ -42,6 +43,17 @@ def test_decompression_bomb_warning_is_an_error():
     bomb = _png((MAX_PIXELS // 4000 + 1, 4000), mode="1")       # tavanın hemen üstü: Pillow yalnızca uyarır
     with pytest.raises(UnreadableImageError), open_image(bomb):
         pass
+
+
+def test_bomb_is_rejected_even_when_warning_filter_is_lost(monkeypatch):
+    """Uyarı süzgeci süreç genelidir: başka iş parçacığı onu geri yüklerse Pillow tavanın 1–2 katında yalnızca uyarır.
+    Açık boyut denetimi yine reddeder (süzgecin kaybı, `simplefilter`'ın etkisiz kalmasıyla canlandırılır)."""
+    monkeypatch.setattr(warnings, "simplefilter", lambda *args, **kwargs: None)
+    bomb = _png((MAX_PIXELS // 4000 + 1, 4000), mode="1")
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", category=Image.DecompressionBombWarning)
+        with pytest.raises(UnreadableImageError), open_image(bomb):
+            pass
 
 
 def test_body_errors_pass_through():
