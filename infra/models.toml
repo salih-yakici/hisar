@@ -181,7 +181,7 @@ dir = "Qwen3Guard-Gen-8B"
 port = 8005
 gpu_share = 0.15                # ~21 GB: 15,3 GB ağırlık + ~2 çalışma + ~3,6 GB önbellek (~24k token; 0,17'de 44k, 0,13'te ~1 GB kalıyordu)
 context = 8192
-args = []
+args = ["--language-model-only"]
 
 # Ses modelleri (ADR-088, SES): bağlam yok; tek fiyat price_in — transcription 1 DAKİKA ses, speech 1M KARAKTER
 # (başlangıç değeri; operatör konsolundan değişir). `family` voice modülünde modele özgü bağdaştırıcıyı seçer: model
