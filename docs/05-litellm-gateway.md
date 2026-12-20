@@ -106,9 +106,10 @@ ve politika yazması ya da listelemesi vermez.
 yönlendirme) engeller: adres `data:image/(png|jpeg|webp);base64,` ile başlamıyorsa; resim `user` dışı ya da rolsüz
 satırdaysa; kurum çözülemiyorsa; kurumun `image_input_allowed`'ı 1 değilse (her istekte okunur, önbelleksiz; okunamazsa
 engel). Kural profilden, asistanın "Koruma kapalı"sından ve kurumun "Korumayı tamamen kapat"ından önce ve onlardan
-bağımsızdır. Engel bugünkü yanıtla döner: `Content blocked: image_input (input)` (agent-service `guardrail_blocked`,
-`details` `rule: image_input`). Her koruyucu yalnızca kendisine gelen satırları görür: sistem satırındaki resmi
-`hisar-koruma-yonlendir` engeller; "tüm roller" üç aşamanın birleşimidir. Resmin içeriği denetlenmez (K4); adres ve
+bağımsızdır. Engel bugünkü yanıtla döner: `Content blocked: image_input (input)` (agent-service 400 `content_blocked`,
+`details` `[{field: "rule", issue: "image_input"}, {field: "side", issue: "input"}]`;
+`hisar_core.gateway_errors.block_error`). Her koruyucu yalnızca kendisine gelen satırları görür: sistem satırındaki
+resmi `hisar-koruma-yonlendir` engeller; "tüm roller" üç aşamanın birleşimidir. Resmin içeriği denetlenmez (K4); adres ve
 bayt loglanmaz (logda kurum ve neden). Bu katman tek başına yeterli değildir: LiteLLM 1.103.4 yalnız resimli
 (metinsiz) istekte korumayı hiç çağırmaz (`guardrail_translation/handler.py:138`) ve servis erişilemezse istek
 `fail_open` geçer; asıl yaptırım agent-service (`ChatService.run`) ve harness'tadır (docs/07).
