@@ -145,7 +145,9 @@ async def test_model_path_accepts_text_and_image_and_sends_clean_webp(api, strea
 async def test_assistant_path_accepts_text_and_image(api):
     r = await post(api, "assistant", {"type": "text", "text": "Bu ne renk?"}, image())
     assert r.status_code == HTTPStatus.OK and r.json()["choices"][0]["message"]["content"] == "Kırmızı."
-    assert api[1].bodies[0]["messages"][-1] == {"role": "user", "content": "Bu ne renk?\n[resim 1]"}
+    text, sent = api[1].bodies[0]["messages"][-1]["content"]       # ana çağrıda yer tutucu + temizlenmiş resim
+    assert text == {"type": "text", "text": "Bu ne renk?\n[resim 1]"}
+    assert sent["image_url"]["url"].startswith("data:image/webp;base64,") and "detail" not in sent["image_url"]
 
 
 @pytest.mark.parametrize("path", PATHS)

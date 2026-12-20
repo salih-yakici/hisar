@@ -1105,8 +1105,9 @@ eski sürüm olarak kalmaz; yedek bütün kovaları dolaştığından resim yede
   (varsayılan 4; süreçte aynı anda çözülen resim, doluysa beklemeden 429 `rate_limited`) ve `IMAGE_CLEAN_TIMEOUT_S`
   (varsayılan 10 sn; aşınca 422 — portal yüklemesinde `parse_failed`, `/v1/chat/completions`'ta `validation_error`;
   süresi aşan iş bitene dek yerini tutar). Her süreç kendi ayarını okur. Kurum kısıtı değil (`limits.toml`'da yok);
-  değiştirmek için ortam değişkeni ve `make up-app`. Kova ayarları `IMAGES_STORE_USER` (`portal-images`),
-  `CONVERSATIONS_BUCKET` (`conversations`).
+  değiştirmek için ortam değişkeni ve `make up-app`. Kova ayarları `IMAGES_STORE_USER` (portal-api `portal-images`,
+  agent-service ve runs-worker `agent-images`), `CONVERSATIONS_BUCKET` (`conversations`). agent-service ve
+  runs-worker'da sır yoksa portal resmi modele yalnızca adıyla gider (docs/07 › Resim girdisi).
 
 **Kullanıcı başına OAuth (ADR-072).** portal-api `egress` ağına da bağlıdır ve yetki sunucusu çağrılarını (keşif,
 DCR, kod değişimi) yalnızca `EGRESS_PROXY` (mcp-egress) üzerinden yapar; ortamdaki vekile güvenilmez. Redis'te

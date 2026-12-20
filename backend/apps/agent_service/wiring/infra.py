@@ -16,6 +16,7 @@ from hisar_core.job_token import JobTokens
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.redis_client import redis_from_url
 from hisar_core.sealedbox import SealedBoxOpener
+from modules.conversations.adapters.s3_images import S3ImageReader
 from modules.docgen.adapters.http_renderer import HttpPresentationRenderer
 from modules.docgen.adapters.http_transport import HttpDocgenTransport
 from modules.docgen.api.deck_wire import DECKS, deck_from_json
@@ -151,6 +152,17 @@ def build_file_store(settings: AgentSettings, sessions: async_sessionmaker[Async
     config = S3Config(settings.objectstore_endpoint, settings.sandbox_files_user, settings.sandbox_files_secret,
                       settings.objectstore_secure)
     return S3FileStore(S3Bucket(config, settings.sandbox_bucket), sessions, PgAuditLog)
+
+
+def build_image_reader(settings: AgentSettings, state: AppState) -> S3ImageReader | None:
+    """Sohbet resmi okuyucusu (GR, K8; agent-images, yalnızca okuma). Kova `state.images_bucket`'ta (kapanışta
+    kapatılır); sır tanımsızsa None (portal resmi modele adıyla gider)."""
+    if not settings.images_store_secret:
+        return None
+    state.images_bucket = S3Bucket(S3Config(settings.objectstore_endpoint, settings.images_store_user,
+                                            settings.images_store_secret, settings.objectstore_secure),
+                                   settings.conversations_bucket)
+    return S3ImageReader(state.images_bucket)
 
 
 def assistant_roles(s: AgentSettings) -> frozenset[str]:

@@ -20,6 +20,7 @@ from apps.agent_service.wiring.infra import (
 )
 from hisar_core.config import INFRA_DIR
 from hisar_core.durable import DbosJobs
+from hisar_core.images import BoundedImageCleaner
 from hisar_core.jobs import JobEvents
 from hisar_core.org_token import OrgTokenVerifier
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
@@ -71,7 +72,7 @@ from modules.harness.services.thread_service import ThreadService
 from modules.harness.services.tool_results import ToolResultStore
 from modules.harness.services.web_search_tool import WebSearchPorts
 from modules.inference.adapters.toml_catalog import catalog
-from modules.inference.contract import ModelCatalog, ReasoningSpec
+from modules.inference.contract import ModelCatalog, ReasoningSpec, VisionSpec
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.knowledge.adapters.rag_client import RagServiceClient
 from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
@@ -147,7 +148,8 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(s.litellm_base_url),
                        streaming=s.chat_streaming, model_name=models_toml.name, model_fallback=models_toml.fallback,
                        model_sampling=model_sampling(s), model_reasoning=model_reasoning(s),
-                       model_vision=model_vision(s), images=ImageInput(limits, getattr(state, "image_cleaner", None)),
+                       model_vision=model_vision(s), images=ImageInput(limits, getattr(state, "image_cleaner", None),
+                                                                       getattr(state, "image_reader", None)),
                        model_context=lambda role: models_toml.model(role).context,
                        calculator=SimpleEvalCalculator(),
                        run_log=(log := PgRunLog(state.sessions)), user_tokens=log,
@@ -200,12 +202,14 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
                       directory: ToolCatalog, client: McpTools, pending: PendingActions, store: AssistantCatalog,
                       skills: dict[str, Any], saver: Any, stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
                       *, search: SearchGateway | None = None, library: Library | None = None,
-                      web_search: WebSearchPorts | None = None, reasoning: ReasoningSpec | None = None) -> AgentRunner:
+                      web_search: WebSearchPorts | None = None, reasoning: ReasoningSpec | None = None,
+                      vision: VisionSpec | None = None) -> AgentRunner:
     """Motor ölçümü (evals/patterns, AM3): gerçek model + gerçek motor (`AgentRunner`) + ürünün platform
     kuralları (`catalog/harness/system.md`), sahte bağlı sistem ve depo; doküman parçaları `search` / `library` (RM);
     `web_search`: sahte, deterministik web sonucu (WA; Brave çağrılmaz, kurum bayrağı `limits`'ten). `reasoning`:
     ölçülen modelin düşünme yeteneği (RE; katalogdaki tablo) — her rol aynı modele gider; verilmezse asistanın
-    seviyesi gönderilmez (bugünkü davranış)."""
+    seviyesi gönderilmez (bugünkü davranış). `vision`: ölçülen modelin resim girdisi (GR; katalogdaki tablo) — API
+    resmi (`data:`) ürünün temizleyicisiyle ana model çağrısına gider; verilmezse resimli istek 422 (bugünkü)."""
     async def checkpoints(tenant_id: uuid.UUID) -> Any:
         return saver
 
@@ -237,11 +241,14 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
                                   ) -> list[Passage]:
             return []
 
+    s = get_agent_settings()
+    cleaner = BoundedImageCleaner(concurrency=s.image_clean_concurrency, timeout_s=s.image_clean_timeout_s)
     return AgentRunner(LiteLLMGateway(http), limits, search or _NoSearch(), library or _NoLibrary(), ConcurrencyGate(),
                        store, skills, directory, client, pending=pending, checkpoints=checkpoints, stores=stores,
                        harness=load_harness(INFRA_DIR.parent / "catalog" / "harness" / "system.md"),
                        model_name=lambda role: model_name, model_context=lambda role: context, web_search=web_search,
-                       model_reasoning=lambda role: reasoning)
+                       model_reasoning=lambda role: reasoning, model_vision=lambda role: vision,
+                       images=ImageInput(limits, cleaner))
 
 
 def get_agent_runner(

@@ -207,8 +207,8 @@ class AgentRunner:
                           thread=thread)
         assistant, resolved, collections = await self._resolver.resolve(caller, slug, body, ctx.channel,
                                                                         environment=ctx.environment)
-        body = await self._images.admit(resolved, body, self._model_vision(assistant.model))    # resim (GR), rolle
-        ctx = replace(ctx, caller=replace(resolved, user=ctx.caller.user))
+        body, images = await self._images.for_run(resolved, body, self._model_vision(assistant.model))  # GR, rolle
+        ctx = replace(ctx, caller=replace(resolved, user=ctx.caller.user), images=images)
         caller, channel, tenant = ctx.caller, ctx.channel, ctx.caller.tenant_id
         # Ekli dosyalar (ADR-038) yalnızca portal sohbetinden; API / gömme anahtarında yok sayılır
         attachments = read_attachments(body) if caller.is_portal_chat else []

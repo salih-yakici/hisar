@@ -11,6 +11,7 @@ from apps.agent_service.dependencies import WORKFLOW_CLASSES
 from apps.agent_service.wiring.infra import (
     build_file_store,
     build_guard_tokens,
+    build_image_reader,
     build_marketplace_source,
     build_presentation,
     build_sandbox,
@@ -56,6 +57,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                                                       embedding_dims=catalog(settings.models_file,
                                                                              settings.model_backend).dimensions())
         app.state.file_store = build_file_store(settings, app.state.sessions)     # ADR-042; yoksa None
+        app.state.image_reader = build_image_reader(settings, app.state)          # GR; sır yoksa None
         app.state.marketplace_source = build_marketplace_source(settings, app.state)   # MP adım 4; yoksa None
         app.state.guard_tokens = build_guard_tokens("agent-service")                  # KS; kasa yoksa None
         # webhook teslim işi kayıtla aynı transaction'da (H17); iş akışı → sınıf eşlemesi (ADR-096)
@@ -80,6 +82,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 await app.state.web_http.aclose()
             if app.state.file_store is not None:
                 await app.state.file_store.aclose()
+            if getattr(app.state, "images_bucket", None) is not None:
+                await app.state.images_bucket.aclose()
             app.state.jobs_client.destroy()
             await engine.dispose()
             if getattr(app.state, "redis", None) is not None:

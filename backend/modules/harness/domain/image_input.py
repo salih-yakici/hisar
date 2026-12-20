@@ -24,6 +24,7 @@ _IMAGE_ADDRESS = re.compile(r"data:image/(png|jpeg|webp);base64,")
 _PILLOW = {"png": "PNG", "jpeg": "JPEG", "webp": "WEBP"}      # adresteki tür → Pillow biçimi (imza bununla açılır)
 _PART_TYPES = frozenset({"text", "image_url"})
 _PLACEHOLDER = "[resim {n}]"                                   # modele giden metinde resmin adı (1'den)
+PLACEHOLDER = re.compile(r"\[resim ([1-9][0-9]{0,3})\]")          # ara katman resmi bu adın iletisine ekler
 
 
 class ImageIssue(StrEnum):
@@ -117,10 +118,19 @@ def with_images(body: dict[str, Any], images: Sequence[RequestImage], cleaned: S
     for image, data in zip(images, cleaned, strict=True):
         message = messages[image.message]
         parts = list(message["content"]) if is_object(message) and is_array(message["content"]) else []
-        parts[image.part] = {"type": "image_url", "image_url": {
-            "url": "data:image/webp;base64," + base64.b64encode(data).decode("ascii")}}
+        parts[image.part] = {"type": "image_url", "image_url": {"url": webp_address(data)}}
         message["content"] = parts
     return body | {"messages": messages}
+
+
+def webp_address(data: bytes) -> str:
+    """Temizlenmiş resmin (meta verisiz WebP) modele giden `data:` adresi."""
+    return "data:image/webp;base64," + base64.b64encode(data).decode("ascii")
+
+
+def placeholder(number: int) -> str:
+    """Modele giden metinde resmin adı (konuşmada 1'den); bayt yalnızca ana model çağrısında bu adın yanına girer."""
+    return _PLACEHOLDER.format(n=number)
 
 
 def content_text(parts: Sequence[object], seen: int) -> tuple[str, int]:
@@ -134,5 +144,5 @@ def content_text(parts: Sequence[object], seen: int) -> tuple[str, int]:
             lines.append(text)
         elif kind == "image_url":
             seen += 1
-            lines.append(_PLACEHOLDER.format(n=seen))
+            lines.append(placeholder(seen))
     return "\n".join(lines), seen

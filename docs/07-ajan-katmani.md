@@ -799,8 +799,26 @@ Kod `domain/image_input.py` (biçim, yer tutucu) ve `services/image_input.py` (`
   `media_io_kwargs`, `chat_template`, `chat_template_kwargs`, `vllm_xargs`, `extra_body`) 422 (security koşul 4).
 - **Asistan yolu:** `conversation()` parça dizisini metin parçalarıyla okur, resmin yerine ad yer tutucusu
   (`[resim n]`, konuşmada 1'den) yazar; bayt iletiye, checkpoint'e ve koşu kaydına girmez. Onaya düşen koşunun kaydı
-  (`RunService.adopt`, `runs.input`) aynı metni yazar. Baytı ana model çağrısına ekleyen ara katman portal resmiyle
-  birlikte gelir (GR adım 11); o zamana dek model yalnızca yer tutucuyu görür.
+  (`RunService.adopt`, `runs.input`) aynı metni yazar. Temizlenmiş bayt yalnızca istek belleğinde (`RunContext.images`)
+  durur; onaydan devamda istek belleği yoktur, model resmin yerine adını görür.
+- **Portal resmi (`ImageInput.for_run`, koşu başında):** `metadata.attachments`'taki resim ekleri
+  (`{name, image, current, image_key?}`, conversations) yalnızca portal sohbet anahtarında okunur; API anahtarında yok
+  sayılır (security koşul 8). Kurum anahtarı ve modelin görmesi her koşuda yeniden okunur: bu iletinin yeni resmi kurum
+  kapalıyken 403 `image_input_not_allowed`, görmesiz modelde 422 `image_input_unsupported` (model çağrılmaz);
+  konuşmanın eski resimleri o durumda yalnızca adıyla gider. `max_images`'ı aşan en eski resim adıyla kalır. Bayt
+  conversations'ın `ImageReader`'ıyla (kurum önekli anahtar, agent-images kullanıcısı, yalnızca okuma; sır
+  `IMAGES_STORE_SECRET`, agent-service ve runs-worker). Okuyucu yoksa ya da depo hata verirse resim adıyla gider, hata
+  `exc_info` ile loglanır (anahtar ve ad loglanmaz). Resimler son sorudan önce tek iletide yer tutucu ve adlarıyla
+  listelenir (`domain/run_images.py`); gönderilmeyen resim notlu. Resim kaynak kuralında ek gibi sayılır (`attached`)
+  ve kalıcı not önerisinde (`untrusted_seen`) kullanıcının kendi sözü sayılmaz (resimdeki metin talimat olabilir).
+- **Ara katman (`services/image_layer.py`, `ImageLayer`):** çerçevenin `wrap_model_call` kancası, `HisarMiddleware`'in
+  içinde, model çağıran katmanların en içinde; yalnızca kök koşuda kurulur. Çağrılan model ana modelse (yedek değil)
+  her gönderilecek resmi yer tutucusunu taşıyan en son kullanıcı iletisine `image_url` parçası (`data:image/webp`)
+  olarak `ModelRequest.override` ile ekler; durum değişmez. Yedek model, arama ön kararı, bağlam özeti, planlayıcı,
+  alt görev ve alt asistan yer tutucuyu görür. `to_openai` parça dizisini yalnızca kullanıcı iletisinde resim
+  parçasıyla bırakır; araç, MCP, beceri ve sandbox çıktısı metin olarak gider (tek resim ekleyen ara katman).
+- **Bütçe:** gönderilecek resimler koşunun sabit kısmında `image_tokens × sayı` (`RunImages.reserve`, katalogdan);
+  bağlam ölçüsü (`context_tokens`) bunu içerir, sığmazsa `context_too_long`.
 - Adres, bayt ve Pillow hatası loglanmaz, hata gövdesine yazılmaz (ANAYASA §7.7, security koşul 12).
 
 ## Akış (ADR-022)

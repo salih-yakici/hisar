@@ -289,7 +289,7 @@ def runner(model, vision_of, limits=None):
                        model_vision=vision_of, images=ImageInput(limits, cleaner()))
 
 
-async def test_assistant_path_checks_the_resolved_role_and_model_sees_only_the_name():
+async def test_assistant_path_checks_the_resolved_role_and_main_call_gets_the_clean_image():
     model = ScriptedModel(answer("Kırmızı."))
     with pytest.raises(AppError) as exc:                           # tanımın rolü medium; yalnızca strong görüyor
         await runner(model, lambda role: VISION if role == "strong" else None).handle(API, one_image() | {
@@ -298,9 +298,9 @@ async def test_assistant_path_checks_the_resolved_role_and_model_sees_only_the_n
     out = await runner(model, lambda role: VISION if role == "medium" else None).handle(API, one_image() | {
         "model": "assistant:ik"})
     assert out.body["choices"][0]["message"]["content"] == "Kırmızı."
-    sent = model.calls[0][1]["messages"]
-    assert sent[-1] == {"role": "user", "content": "Bu ne renk?\n[resim 1]"}
-    assert "data:image" not in str(sent)                                       # bayt ara katmanla (adım 11)
+    text, image = model.calls[0][1]["messages"][-1]["content"]             # bayt ana çağrıda ara katmanla (adım 11)
+    assert text == {"type": "text", "text": "Bu ne renk?\n[resim 1]"}
+    assert image["image_url"]["url"].startswith("data:image/webp;base64,")      # temizlenmiş resim, `detail` yok
 
 
 async def test_assistant_path_unknown_assistant_is_404_before_image_check():
