@@ -1,27 +1,25 @@
-import { useEffect, useId, useRef, useEffectEvent } from "react"
+import { useEffect, useRef, useEffectEvent } from "react"
 import { cn } from "cn"
 import type { ComponentProps, FormEvent, KeyboardEvent, ReactNode } from "react"
-import { SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
 import { AnswerFeedback } from "@/components/shared/chat/answer-feedback"
-import { AttachPicker, PendingAttachments, SentAttachments } from "@/components/shared/chat/attachment-chips-parts"
+import { SentAttachments } from "@/components/shared/chat/attachment-chips-parts"
 import { ErrorState } from "@/components/shared/error-state"
 import { useChatVoice } from "@/components/shared/voice-call/use-chat-voice"
 import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
 import type { ChatActionResult, ChatDecision, ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
 import { asString, useSessionState } from "@/lib/session-state"
 import type { ChatTurn } from "@/lib/chat/api"
 import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
 import { NextSteps } from "@/components/shared/chat/answer-summary-parts"
-import { JumpToEnd, LiveAnswer, StopButton, useAtBottom, useTabNotice } from "./live-answer"
+import { ChatComposer } from "./chat-composer"
+import { JumpToEnd, LiveAnswer, useAtBottom, useTabNotice } from "./live-answer"
 import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
 import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker, ChatVoice } from "./conversation-types"
 import { STORAGE_KEYS } from "@/lib/storage"
 
-const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
 type Turn = ChatTurn
 export type { ChatActivity, ChatSpeaker, ChatVoice }
@@ -108,7 +106,6 @@ export function ChatConversation({
   const giveBack = (turn: Extract<Turn, { role: "user" }>) => (setDraft(turn.content), restore(turn.attachments ?? []))
   const chat = useChatRun({ runKey, initialTurns, keepTurns, onConversation, onDropped: giveBack })
   const { turns, pending, live, error, stopped, deciding } = chat
-  const inputId = useId()
   const endRef = useRef<HTMLDivElement>(null)
   const voiceMode = useChatVoice(voice, pending, onActivity) // sesli koşu da çalışma panelini doldurur
 
@@ -301,49 +298,22 @@ export function ChatConversation({
       >
         {!atBottom && turns.length > 0 && <JumpToEnd onJump={toEnd} />}
         {composerNotice?.(pending)}
-        <label htmlFor={inputId} className="sr-only">
-          {label}
-        </label>
-        <Textarea
-          id={inputId}
-          value={draft}
-          maxLength={CONTENT_MAX}
-          onChange={(e) => setDraft(e.target.value)}
+        <ChatComposer
+          label={label}
+          draft={draft}
+          onDraft={setDraft}
           onKeyDown={onKeyDown}
-          placeholder={t("Sorunu yaz… (Enter gönderir, Shift+Enter yeni satır)")}
-          rows={2}
-          disabled={pending}
-          className="max-h-40"
+          pending={pending}
+          uploading={uploading}
+          attachments={attachments}
+          files={files}
+          onPick={onPick}
+          onRemove={remove}
+          voiceButton={voiceMode.button}
+          onStop={stop}
+          onNewChat={turns.length > 0 ? () => (onNewChat ? onNewChat() : chat.reset()) : undefined}
+          notice={notice}
         />
-        {attachments && <PendingAttachments files={files} onRemove={remove} />}
-        <div className="flex flex-wrap items-center gap-2">
-          {attachments && (
-            <AttachPicker attachments={attachments} count={files.length} disabled={pending} onPick={onPick} />
-          )}
-          {voiceMode.button}
-          {pending ? (
-            <StopButton onStop={stop} />
-          ) : (
-            <Button type="submit" className="min-h-11 sm:min-h-9" disabled={uploading || !draft.trim()}>
-              <SendIcon aria-hidden />
-              {t("Gönder")}
-            </Button>
-          )}
-          {turns.length > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => {
-                if (onNewChat) return onNewChat()
-                chat.reset()
-              }}
-            >
-              {t("Yeni sohbet")}
-            </Button>
-          )}
-        </div>
-        {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
       </form>
       <div ref={endRef} />
     </section>

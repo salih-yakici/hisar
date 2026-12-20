@@ -1,34 +1,20 @@
-import { useEffect, useState, useEffectEvent } from "react"
+import { useState } from "react"
 import { HistoryIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
-import { ChatConversation, type ChatSpeaker, type ChatVoice } from "@/components/shared/chat/chat-conversation"
-import { BudgetNotice } from "@/components/shared/chat/budget-notice"
-import { ErrorState } from "@/components/shared/error-state"
-import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from "@/components/shared/side-panel"
-import {
-  deleteAttachment,
-  targetOf,
-  uploadAttachment,
-  type Conversation,
-  type ConversationTarget,
-} from "@/lib/chat/api"
-import {
-  useConversationChat,
-  useDeleteAllConversations,
-  useDeleteConversation,
-  useMyConversations,
-} from "@/lib/chat/hooks"
+import { targetOf, type Conversation, type ConversationTarget } from "@/lib/chat/api"
+import { useDeleteAllConversations, useDeleteConversation, useMyConversations } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
 import { asString, useSessionState } from "@/lib/session-state"
 import type { VoiceTicket } from "@/lib/voice-call/transport"
 import { ConversationList } from "./conversation-list"
 import { ChatSidebar } from "./chat-sidebar"
+import { TargetChat } from "./target-chat"
 import { fold } from "@/features/conversations/fold"
-import { chatImages, type ChatImages } from "@/lib/chat/images"
+import { chatImages } from "@/lib/chat/images"
 import { introOf } from "@/features/conversations/intro"
 import { GENERAL_VALUE } from "@/features/conversations/target"
 import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
@@ -278,112 +264,5 @@ export function ChatHome({
         />
       </section>
     </div>
-  )
-}
-
-/** Bir hedefin sohbeti. Geçmişten açılan konuşma (`conversationId`) URL'den gelir; yeni açılan konuşma URL'ye
- * yazılır (`onActive`). Hedef değişince çağıran `key` ile yeniden kurar. */
-function TargetChat({
-  target,
-  conversationId,
-  onActive,
-  onNew,
-  intro,
-  examples,
-  notice,
-  attachmentMax,
-  attach,
-  rawUpload,
-  images,
-  speaker,
-  voice,
-}: {
-  target: ConversationTarget
-  conversationId: string | null
-  onActive: (id: string) => void
-  onNew: () => void
-  intro: string
-  examples: string[]
-  notice?: string
-  attachmentMax: number
-  /** Dosya eklenebilir mi (genel hedefte kurum anahtarı) */
-  attach: boolean
-  rawUpload: boolean
-  images: ChatImages
-  speaker: ChatSpeaker
-  voice?: ChatVoice
-}) {
-  const { t } = useTranslation()
-  const chat = useConversationChat(target, conversationId)
-  const { activeId, open, startNew } = chat
-
-  // URL → sohbet: geçmişten başka konuşma seçildi ya da "Yeni sohbet"
-  // Tepkisel girdi yalnızca URL'deki konuşma: activeId, open ve startNew olayın içinde son hâliyle okunur
-  // (open / startNew her çizimde yeni fonksiyon; bağımlılık olsalar konuşma her çizimde yeniden açılırdı)
-  const followUrl = useEffectEvent((id: string | null) => {
-    if (id === activeId) return
-    if (id === null) startNew()
-    else open(id)
-  })
-  useEffect(() => followUrl(conversationId), [conversationId])
-  // Sohbet → URL: ilk gönderimde açılan konuşma; tepkisel girdi yalnızca açık konuşma
-  const writeUrl = useEffectEvent((id: string | null) => {
-    if (id !== null && id !== conversationId) onActive(id)
-  })
-  useEffect(() => writeUrl(activeId), [activeId])
-
-  if (chat.initialTurns === undefined) {
-    return chat.detail.isError ? (
-      <ErrorState error={chat.detail.error} onRetry={() => void chat.detail.refetch()} />
-    ) : (
-      <LoadingSkeleton rows={3} />
-    )
-  }
-  return (
-    <ChatConversation
-      key={chat.chatKey}
-      composerNotice={(pending) => <BudgetNotice pending={pending} />}
-      initialTurns={chat.initialTurns}
-      // Süren koşu ve yazılmış mesaj sekmede kalır: başka sayfaya gidip dönünce kaldığı yerden
-      runKey={`chat.${target.kind === "general" ? "general" : target.id}.${activeId ?? "new"}`}
-      onConversation={onActive}
-      onNewChat={onNew}
-      notice={[
-        notice,
-        !attach
-          ? undefined
-          : rawUpload
-            ? t(
-                "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi bu asistanın kod çalıştırması için 24 saat saklanır, sonra silinir."
-              )
-            : t("Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz."),
-        attach && images === "allowed"
-          ? t("Eklediğin resim bu sohbetle saklanır, sohbet silinince silinir.")
-          : undefined,
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      attachments={
-        attach
-          ? {
-              upload: (file) => uploadAttachment(file, rawUpload),
-              remove: deleteAttachment,
-              max: attachmentMax,
-              images,
-            }
-          : undefined
-      }
-      speaker={speaker}
-      label={t("Mesajın")}
-      pendingLabel={target.kind === "general" ? t("Genel asistan yazıyor…") : undefined}
-      feedback={{ canShare: target.kind === "assistant", give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}
-      send={(messages, onProgress, attachmentIds, action, signal) =>
-        chat.send(messages[messages.length - 1].content, onProgress, attachmentIds, action, signal)
-      }
-      approvals={target.kind === "assistant"}
-      voice={voice}
-      intro={intro}
-      examples={examples}
-    />
   )
 }

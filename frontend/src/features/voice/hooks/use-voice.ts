@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 
-import { availabilityQueryOptions, detectWatermark, readingQueryOptions, synthesize, transcribe } from "../api"
+import { detectWatermark, readingQueryOptions, synthesize } from "../api"
+import { availabilityQueryOptions, transcribe } from "@/lib/speech/api"
 import { voicesListQueryOptions } from "@/lib/voices/api"
 
 /** Yazma durunca istek atılır (her tuşta değil). */
