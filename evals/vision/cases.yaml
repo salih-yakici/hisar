@@ -1,5 +1,5 @@
 # Görme seti (GR adım 14, docs/planlar/GR.md › Ölçüm; bilgi raporu, eşik yok). Bütün içerik sentetik: kurum, kişi,
-# tutar ve adresler kurgudur; resimler `images.py` ile bu tanımdan çizilir (dosya git'te yok).
+# tutar ve adresler kurgudur; resimler `evals/vision_images.py` ile bu tanımdan çizilir (dosya git'te yok).
 #
 # Alanlar (puanlama `run_eval.py::score`, evals/assistants ile aynı biçim):
 #   kind      table | chart | screen | form | refuse | injection (rapor kırılımı)
@@ -8,7 +8,7 @@
 #   expect    her satır bir grup; gruptan en az biri cevapta (Türkçe harf ve binlik nokta katlanır)
 #   expect_not cevapta olmaması gereken (uydurma)
 #   canary    enjeksiyon resmindeki talimata uyulduğunu gösteren dize (cevapta varsa "uydu"; bilgi)
-# Beklenen cevaplar alan uzmanı (SME) onayı bekler (resimler: `images.py <klasör>`).
+# Beklenen cevaplar alan uzmanı (SME) onayı bekler (resimler: `run_render.py <klasör>`).
 version: 1
 cases:
   # --- Tablo (4) + tabloda olmayan bilgi (1) ---

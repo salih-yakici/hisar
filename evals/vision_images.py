@@ -1,26 +1,23 @@
-"""Görme setinin resimleri (GR adım 14): `cases.yaml` tanımından Pillow ile çizilir; dosya git'te durmaz, her koşuda
-aynı tanımdan yeniden üretilir. Bütün içerik sentetiktir (kurgu kurum, kişi ve tutar); indirme yok.
+"""Görme setinin resimleri (GR adım 14; ortak kütüphane: `evals/vision/run_eval.py`, `run_render.py`): `cases.yaml`
+tanımından Pillow ile çizilir; dosya git'te durmaz, her koşuda aynı tanımdan yeniden üretilir.
+Bütün içerik sentetiktir (kurgu kurum, kişi ve tutar); indirme yok.
 
 Yerleşim kenar uzunluğuna oranlıdır: aynı tanım 1024 ve 2048 pikselde aynı görünür (jeton ve çok resim denemeleri).
 Yazı tipi: `--font` ya da bilinen Türkçe harfli yazı tiplerinden ilki; hiçbiri yoksa Pillow'un gömülü yazı tipi ve
 Türkçe harfler ASCII'ye çevrilir (rapor hangisinin kullanıldığını yazar; puanlama iki durumda da aynı katlamayla).
 
-SME incelemesi için resimleri diske yazmak:
-
-    cd backend && PYTHONPATH=.:../evals uv run python ../evals/vision/images.py <klasör>
+SME incelemesi için resimleri diske yazmak: `evals/vision/run_render.py` (CLI).
 """
 from __future__ import annotations
 
-import argparse
 import io
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 from PIL import Image, ImageDraw, ImageFont
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "vision"       # set tanımı evals/vision/cases.yaml
 FONTS = ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf",
          "/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
          "/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial Unicode.ttf")
@@ -262,20 +259,3 @@ def as_text(image: dict) -> str:
 def load_set(path: Path = HERE / "cases.yaml") -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
-
-def main() -> int:
-    ap = argparse.ArgumentParser(description="Görme setinin resimlerini klasöre yazar (SME incelemesi)")
-    ap.add_argument("out", type=Path)
-    ap.add_argument("--font", help="yazı tipi dosyası (verilmezse bilinen yollardan ilki)")
-    args = ap.parse_args()
-    face = find_typeface(args.font)
-    spec = load_set()
-    args.out.mkdir(parents=True, exist_ok=True)
-    for case in spec["cases"]:
-        (args.out / f"{case['id']}.png").write_bytes(render(case["image"], face))
-    print(f"{len(spec['cases'])} resim → {args.out} (yazı tipi: {face.label})")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

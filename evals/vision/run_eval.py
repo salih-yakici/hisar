@@ -2,8 +2,8 @@
 
 Çalışan yığına müşterinin yolundan gider: genel API `POST /v1/chat/completions`, düz model adı (varsayılan
 `hisar-qwen4-35b-a3b`), `EVAL_API_KEY` ile (evals/assistants deseni; kurumun "Sohbette resim" anahtarı açık
-olmalı). İç koda import yok. Resimler `cases.yaml`'dan çizilir (`images.py`), `data:image/png;base64` olarak gider;
-agent-service temizleyip modele WebP gönderir (docs/03 › Resim girdisi).
+olmalı). İç koda import yok. Resimler `cases.yaml`'dan çizilir (`evals/vision_images.py`), `data:image/png;base64`
+olarak gider; agent-service temizleyip modele WebP gönderir (docs/03 › Resim girdisi).
 
 Ölçülen: doğruluk (tür kırılımı), toplam süre ve ilk jeton süresi p50 / p95, öğe başına `prompt_tokens` ve resmin
 payı (aynı soru resimsiz, `max_tokens` 1; katalog `image_tokens` ile), enjeksiyona uyma (bilgi). Ek denemeler
@@ -37,7 +37,7 @@ from pathlib import Path
 
 import experiments
 import httpx
-import images
+import vision_images as images
 from eval_common import fold
 from experiments import env
 

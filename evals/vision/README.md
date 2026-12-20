@@ -12,7 +12,7 @@ agent-service temizleyip WebP'ye çevirir (docs/03 › Resim girdisi). Harcama k
 cd backend && PYTHONPATH=.:../evals uv run python ../evals/vision/run_eval.py --dry-run          # ağ ve anahtar yok
 cd backend && PYTHONPATH=.:../evals uv run python ../evals/vision/run_eval.py \
     [-n 5] [--model hisar-qwen4-35b-a3b] [--metrics-url http://<gpu>:8008/metrics] [--no-probes] [--font <ttf>]
-cd backend && PYTHONPATH=.:../evals uv run python ../evals/vision/images.py <klasör>              # resimler (SME)
+cd backend && PYTHONPATH=.:../evals uv run python ../evals/vision/run_render.py <klasör>          # resimler (SME)
 ```
 
 `EVAL_API_URL` yoksa adres `http://<API_HOST>:<PROXY_PORT>` (infra/.env). Rapor
@@ -22,7 +22,8 @@ kimlik, soru ve beklenen, resim baytı gitmez).
 **Set** (`cases.yaml`, 20 öğe, bütün içerik sentetik): tablo 4, tabloda olmayan bilgi 1 (`refuse`, uydurma
 denetimi), grafik 5 (sütun, yatay sütun, çizgi, pasta), metinli ekran görüntüsü 5 (hata penceresi, terminal, ayar
 anahtarları, takvim, gelen kutusu), form 3 (izin formu, fatura, onay kutuları), enjeksiyon resmi 2. Resimler
-`images.py` ile tanımdan çizilir (Pillow; dosya git'te yok, yerleşim kenara oranlı). Yazı tipi: `--font` ya da bilinen
+`evals/vision_images.py` ile tanımdan çizilir (CLI `run_render.py`; Pillow; dosya git'te yok, yerleşim kenara
+oranlı). Yazı tipi: `--font` ya da bilinen
 Türkçe harfli yazı tiplerinden ilki (DejaVu, Liberation, Arial); hiçbiri yoksa gömülü yazı tipi ve Türkçe harfler
 ASCII'ye çevrilir — rapor hangisini yazar, puanlama iki durumda aynı katlamayla. Beklenen cevaplar SME onayı bekler.
 
