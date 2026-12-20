@@ -197,6 +197,7 @@ class Limit(StrEnum):
     CHAT_ATTACHMENT_MAX_BYTES = "chat_attachment_max_bytes"       # ADR-038: sohbete eklenen dosya boyutu
     CHAT_ATTACHMENTS_PER_MESSAGE = "chat_attachments_per_message"
     CHAT_ATTACHMENT_CHARS = "chat_attachment_chars"               # konuşmanın eklerinin toplam metni (karakter)
+    CHAT_MESSAGE_MAX_CHARS = "chat_message_max_chars"             # GSA: portal sohbetinde bir iletinin metni (karakter)
     CHAT_ATTACHMENTS_PER_HOUR = "chat_attachments_per_hour"
     IMAGE_INPUT_ALLOWED = "image_input_allowed"                   # GR K4: 1 → kurumda sohbette resim (kurumun kararı)
     USER_MONTHLY_TOKENS = "user_monthly_tokens"                   # KK: kişi başına aylık token (0 = sınırsız)
@@ -318,6 +319,8 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     # PY: plan bütçesi zorunlu (0 = sınırsız yok); süre üst sınırı sandbox oturum ömrü (900 sn). Yükseltmede 0 = kapalı
     Limit.PLAN_STEPS_PER_RUN: (1, 20), Limit.PLAN_TIMEOUT_S: (1, 900), Limit.PLAN_TOKEN_BUDGET: (1, 5_000_000),
     Limit.PLAN_ESCALATE_AFTER_CALLS: (0, 64),
+    # GSA (K4): portal ileti sınırı; üst sınır saklama CHECK'i ve agent-service ileti tavanı (100.000, göçsüz)
+    Limit.CHAT_MESSAGE_MAX_CHARS: (1000, 100_000),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

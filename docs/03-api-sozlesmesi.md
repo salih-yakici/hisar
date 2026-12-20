@@ -365,7 +365,9 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
   bir güven değeri değildir — portal göstermez.
 
 - **Asistana sor (1.5):** koleksiyonu görebilen herkes. `messages`: 1–20 ileti, `role`
-  `user`/`assistant`, içerik ≤ 4000 karakter, son ileti `user`. portal-api agent-service'i
+  `user`/`assistant`, her iletinin içeriği (rolü ne olursa olsun) kurumun `chat_message_max_chars` sınırında
+  (önerilen 60.000; şema tavanı 100.000; aşımda 422 `validation_error`, iletide yalnızca sınır değeri), son ileti
+  `user`. portal-api agent-service'i
   `assistant:document-assistant` ve `metadata.collection_ids = [id]` ile çağırır. Anahtar: kiracı
   takımında, portal-api'nin ürettiği **kısa ömürlü portal sohbet anahtarı** (1 saat,
   `metadata.purpose = portal-chat`, `user_groups` = aramadaki gruplar). Harcama kiracıya yazılır
@@ -410,6 +412,12 @@ GET  /conversations/{id}                  → {conversation, messages[{role, con
 DELETE /conversations/{id}                → 204          DELETE /conversations → {deleted}
 ```
 
+- İleti sınırı (GSA): portalın bütün sohbet gövdelerinde (`message`, durumsuz `messages[].content`, taslak denemesi
+  `/assistants/preview/chat*` dahil) sınır kurumun `chat_message_max_chars` kısıtıdır (önerilen varsayılan 60.000;
+  operatör kurum başına 1.000–100.000); şema tavanı 100.000 (`PortalChatMessageIn`). Aşan ileti 422 `validation_error`
+  ("İleti boş olamaz, en fazla N karakter"; girdi yanıta yansımaz). Kayıtlı konuşmada modele giden geçmişteki
+  kullanıcı ve asistan iletileri de bu sınırda kırpılır (sınır düşürülürse eski uzun ileti hata vermez). Gömülü pencere
+  (`/embed/v1/chat*`) bu kısıta bağlı değildir.
 - Ek (ADR-038): sohbet gövdelerinde (`/chat`, `/assistants/{id}/chat`, `/collections/{id}/chat`, akışlıları)
   `attachment_ids` yalnızca `message` ile. Ek kişinin ve gönderilmemiş olmalı (yoksa 404); ileti başına
   `chat_attachments_per_message`; konuşmanın eklerinin toplam metni `chat_attachment_chars`'ı aşarsa 409

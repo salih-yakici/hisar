@@ -92,9 +92,9 @@ class ConversationService:
         """`attachment_ids`: bu iletiye eklenen (henüz gönderilmemiş) dosyalar (ADR-038). `action`: onay kartındaki
         karar (ADR-040) — yalnızca asistan konuşmasında; doğrulama ve yürütme agent-service'te."""
         _check_action(target, action)
-        question, history, attachments, new, summary = await self._prepare(actor, target, conversation_id, message,
-                                                                           attachment_ids or [])
-        messages = history_for_model(history, question)
+        question, history, attachments, new, summary, max_chars = await self._prepare(actor, target, conversation_id,
+                                                                                      message, attachment_ids or [])
+        messages = history_for_model(history, question, max_chars)
         # Kalıcı sandbox çalışma alanı (ADR-053) konuşma kimliğine bağlı: yeni konuşmanın kimliği şimdi seçilir
         planned = conversation_id or uuid4()
         if target.kind == TargetKind.GENERAL:
@@ -112,9 +112,9 @@ class ConversationService:
                      message: str, attachment_ids: list[UUID] | None = None,
                      action: dict[str, Any] | None = None) -> AsyncIterator[ChatEvent]:
         _check_action(target, action)
-        question, history, attachments, new, summary = await self._prepare(actor, target, conversation_id, message,
-                                                                           attachment_ids or [])
-        messages = history_for_model(history, question)
+        question, history, attachments, new, summary, max_chars = await self._prepare(actor, target, conversation_id,
+                                                                                      message, attachment_ids or [])
+        messages = history_for_model(history, question, max_chars)
         planned = conversation_id or uuid4()
         if target.kind == TargetKind.GENERAL:
             events = await self._chat.stream_general(actor, messages, attachments, workspace=planned,
@@ -158,9 +158,10 @@ class ConversationService:
 
     async def _prepare(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
                        attachment_ids: list[UUID]
-                       ) -> tuple[str, list[StoredMessage], list[dict[str, Any]], list[Attachment], str]:
-        """(soru, geçmiş, modele gidecek bütün ekler, bu iletinin yeni ekleri, saklı özet). Özet varsa geçmiş
-        özete giren son iletiden sonrasıdır (AM2); "" → henüz özet yok (kip açık).
+                       ) -> tuple[str, list[StoredMessage], list[dict[str, Any]], list[Attachment], str, int]:
+        """(soru, geçmiş, modele gidecek bütün ekler, bu iletinin yeni ekleri, saklı özet, kurumun ileti sınırı). Özet
+        varsa geçmiş özete giren son iletiden sonrasıdır (AM2); "" → henüz özet yok (kip açık). Soru kurumun
+        `chat_message_max_chars` sınırıyla doğrulanır (GSA); geçmiş aynı sınırla kırpılır (`history_for_model`).
 
         Genel sohbette kurum dosya eklemeyi kapattıysa (GY): yeni ek 403 `general_attachments_disabled` — karar ek
         aranmadan, yalnızca kurumun anahtarıyla (başkasının ek kimliği de aynı yanıtı alır); konuşmanın önceki ekleri
@@ -168,13 +169,13 @@ class ConversationService:
 
         Resim (GR): kurum anahtarı kapalıyken bu iletinin yeni resmi 403 `image_input_not_allowed`; konuşmanın eski
         resimleri yalnızca adıyla gider (başvurusuz). Modelin görmesi koşuda denetlenir (harness)."""
-        question = clean_message(message)
         async with self._scope(actor.tenant_id) as uow:
+            limits = await uow.effective_limits()
+            question = clean_message(message, limits[Limit.CHAT_MESSAGE_MAX_CHARS])
             files_off = target.kind == TargetKind.GENERAL and not (await uow.general_assistant.get()).file_upload
             if files_off and attachment_ids:
                 raise AppError("general_attachments_disabled", 403, "Genel sohbette dosya ekleme kurumunda kapalı")
             user_id = await current_user_id(uow, actor)
-            limits = await uow.effective_limits()
             ids = check_count(attachment_ids, limits[Limit.CHAT_ATTACHMENTS_PER_MESSAGE])
             new = await uow.attachments.pending(user_id, ids)
             if len(new) != len(ids):
@@ -198,7 +199,8 @@ class ConversationService:
             if new:
                 check_budget(existing, new, limits[Limit.CHAT_ATTACHMENT_CHARS])
             images = await _images_allowed(uow, actor, [*existing, *new], new)
-        return question, history, _model_attachments([*existing, *new], new, images=images), new, summary
+        return (question, history, _model_attachments([*existing, *new], new, images=images), new, summary,
+                limits[Limit.CHAT_MESSAGE_MAX_CHARS])
 
     async def _save(self, actor: Principal, target: Target, conversation_id: UUID | None, question: str,
                     answer: ChatAnswer, new: Sequence[Attachment] = (), planned: UUID | None = None,

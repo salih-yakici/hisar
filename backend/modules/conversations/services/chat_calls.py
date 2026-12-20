@@ -74,8 +74,8 @@ class ChatCalls:
         self._roles = assistant_models or _no_roles                 # kiracı → seçebileceği roller (H18)
 
     async def collection(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage]) -> Call:
-        messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
+            messages = await _cleaned(uow, messages)
             collection = await uow.collections.get(collection_id)
             if collection is None or not can_view(actor, collection):
                 raise AppError("not_found", 404, "Koleksiyon bulunamadı")
@@ -86,8 +86,8 @@ class ChatCalls:
 
     async def assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
                         draft: tuple[Definition, list[UUID]] | None, *, published_only: bool = True) -> Call:
-        messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
+            messages = await _cleaned(uow, messages)
             assistant = await uow.assistants.get(assistant_id)
             if assistant is None:
                 raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
@@ -138,8 +138,8 @@ class ChatCalls:
                       messages: list[ChatMessage]) -> Call:
         actor.require(Perm.CHAT_DRAFT)
         require_guard_off_allowed(actor, definition)            # "Koruma kapalı" taslak: asistan izni (KYR)
-        messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
+            messages = await _cleaned(uow, messages)
             definition = await self._validated(uow, actor, definition)
             collections = [c for c in [await uow.collections.get(cid)
                                        for cid in clean_collection_ids(collection_ids)] if c]
@@ -151,8 +151,8 @@ class ChatCalls:
     async def general(self, actor: Principal, messages: list[ChatMessage]) -> Call:
         """Genel sohbet (ADR-037, GY): belge araması açıksa gruplar genel sohbete bağlı koleksiyonlarla asistandaki
         kuralla (`_assistant_groups`); kapalıysa boş — anahtar hiçbir koleksiyonu göremez."""
-        messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
+            messages = await _cleaned(uow, messages)
             settings = await uow.general_assistant.get()
             if not settings.enabled:
                 raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
@@ -266,6 +266,11 @@ def _timed(event: ChatEvent, started: float) -> ChatEvent:
     if isinstance(event, ChatAnswer):
         return replace(event, duration_ms=round((time.monotonic() - started) * 1000))
     return event
+
+
+async def _cleaned(uow: ConversationsUnit, messages: list[ChatMessage]) -> list[ChatMessage]:
+    """Durumsuz portal kanalı (koleksiyon, asistan, önizleme / Dene, genel): her ileti kurumun ileti sınırıyla (GSA)."""
+    return clean_messages(messages, (await uow.effective_limits())[Limit.CHAT_MESSAGE_MAX_CHARS])
 
 
 async def _tenant_context(uow: ConversationsUnit) -> tuple[str, str, int]:

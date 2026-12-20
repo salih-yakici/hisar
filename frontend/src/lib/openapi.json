@@ -1208,7 +1208,7 @@
           "message": {
             "anyOf": [
               {
-                "maxLength": 4000,
+                "maxLength": 100000,
                 "minLength": 1,
                 "type": "string"
               },
@@ -1222,7 +1222,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ChatMessageIn"
+                  "$ref": "#/components/schemas/PortalChatMessageIn"
                 },
                 "maxItems": 20,
                 "minItems": 1,
@@ -1955,7 +1955,7 @@
           },
           "messages": {
             "items": {
-              "$ref": "#/components/schemas/ChatMessageIn"
+              "$ref": "#/components/schemas/PortalChatMessageIn"
             },
             "maxItems": 20,
             "minItems": 1,
@@ -7696,7 +7696,7 @@
             "title": "Conversation Id"
           },
           "message": {
-            "maxLength": 4000,
+            "maxLength": 100000,
             "minLength": 1,
             "title": "Message",
             "type": "string"
@@ -11162,7 +11162,7 @@
           "message": {
             "anyOf": [
               {
-                "maxLength": 4000,
+                "maxLength": 100000,
                 "minLength": 1,
                 "type": "string"
               },
@@ -11176,7 +11176,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ChatMessageIn"
+                  "$ref": "#/components/schemas/PortalChatMessageIn"
                 },
                 "maxItems": 20,
                 "minItems": 1,
@@ -11190,6 +11190,31 @@
           }
         },
         "title": "PortalChatIn",
+        "type": "object"
+      },
+      "PortalChatMessageIn": {
+        "description": "Portalın durumsuz sohbet iletisi (GSA): gömmenin `ChatMessageIn`'inden ayrı; asıl sınır kurumdan.",
+        "properties": {
+          "content": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "PortalChatMessageIn",
         "type": "object"
       },
       "PresentationTemplateOut": {

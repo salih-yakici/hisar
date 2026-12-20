@@ -9,10 +9,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from apps.portal_api.api.schemas import OutModel
 from modules.conversations.contract import ActionOutcome, TargetKind
 
+# Portal ileti şema tavanı (GSA): saklama CHECK'i ve agent-service ileti tavanıyla aynı; asıl sınır kurumun
+# `chat_message_max_chars` kısıtı (422 `validation_error`). Gömülü pencere `ChatIn` / `ChatMessageIn` ile 4.000'de kalır
+PORTAL_CONTENT_MAX = 100_000
+
 
 class GeneralChatIn(BaseModel):
     """Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır)."""
-    message: str = Field(min_length=1, max_length=4000)
+    message: str = Field(min_length=1, max_length=PORTAL_CONTENT_MAX)     # asıl sınır kurumdan
     conversation_id: UUID | None = None
     attachment_ids: list[UUID] = Field(default_factory=list[UUID], max_length=10)   # ADR-038; sınır kısıtlardan
 
@@ -37,11 +41,17 @@ class ChatIn(BaseModel):
     action: "ChatActionIn | None" = None      # gömülü pencere: onay kartındaki karar (ADR-046)
 
 
+class PortalChatMessageIn(BaseModel):
+    """Portalın durumsuz sohbet iletisi (GSA): gömmenin `ChatMessageIn`'inden ayrı; asıl sınır kurumdan."""
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=PORTAL_CONTENT_MAX)
+
+
 class PortalChatIn(BaseModel):
     """Portal sohbeti (ADR-032): ya konuşma geçmişiyle `{message, conversation_id?}` (sunucuda saklanır; yoksa
     yeni konuşma açılır) ya da durumsuz `{messages}` (taslak deneme; saklanmaz). İkisi birden olmaz."""
-    messages: list[ChatMessageIn] | None = Field(default=None, min_length=1, max_length=20)
-    message: str | None = Field(default=None, min_length=1, max_length=4000)
+    messages: list[PortalChatMessageIn] | None = Field(default=None, min_length=1, max_length=20)
+    message: str | None = Field(default=None, min_length=1, max_length=PORTAL_CONTENT_MAX)   # asıl sınır kurumdan
     conversation_id: UUID | None = None
     attachment_ids: list[UUID] = Field(default_factory=list[UUID], max_length=10)   # ADR-038; sınır kısıtlardan
     action: "ChatActionIn | None" = None    # onay kartındaki karar (ADR-040); yalnızca kayıtlı konuşmada
@@ -58,7 +68,7 @@ class PortalChatIn(BaseModel):
             raise ValueError("action yalnızca conversation_id ile")
         return self
 
-    def stateless(self) -> list[ChatMessageIn]:
+    def stateless(self) -> list[PortalChatMessageIn]:
         """Durumsuz kipin mesajları: `message` yoksa doğrulayıcı `messages`'ı zorunlu kılar."""
         if self.messages is None:
             raise ValueError("durumsuz sohbette messages gerekli")

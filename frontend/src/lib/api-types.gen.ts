@@ -5323,7 +5323,7 @@ export interface components {
             /** Message */
             message?: string | null;
             /** Messages */
-            messages?: components["schemas"]["ChatMessageIn"][] | null;
+            messages?: components["schemas"]["PortalChatMessageIn"][] | null;
         };
         /** AssistantCreateIn */
         AssistantCreateIn: {
@@ -5589,7 +5589,7 @@ export interface components {
             action?: components["schemas"]["ChatActionIn"] | null;
             draft: components["schemas"]["AssistantDraftIn"];
             /** Messages */
-            messages: components["schemas"]["ChatMessageIn"][];
+            messages: components["schemas"]["PortalChatMessageIn"][];
         };
         /**
          * AssistantShowcaseOut
@@ -8858,7 +8858,20 @@ export interface components {
             /** Message */
             message?: string | null;
             /** Messages */
-            messages?: components["schemas"]["ChatMessageIn"][] | null;
+            messages?: components["schemas"]["PortalChatMessageIn"][] | null;
+        };
+        /**
+         * PortalChatMessageIn
+         * @description Portalın durumsuz sohbet iletisi (GSA): gömmenin `ChatMessageIn`'inden ayrı; asıl sınır kurumdan.
+         */
+        PortalChatMessageIn: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
         };
         /** PresentationTemplateOut */
         PresentationTemplateOut: {
@@ -21489,6 +21502,7 @@ export const outcomeStatusValues: ReadonlyArray<FlattenedDeepRequired<components
 export const packageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PackageKind"]> = ["open", "sealed"];
 export const planModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlanMode"]> = ["off", "when_needed", "always"];
 export const platformSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformSkillOut"]["source"]> = ["platform", "org"];
+export const portalChatMessageInRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PortalChatMessageIn"]["role"]> = ["user", "assistant"];
 export const provisionStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProvisionStatus"]> = ["provisioning", "ready", "failed"];
 export const publishInTargetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PublishIn"]["target"]> = ["all", "test"];
 export const reasoningEffortValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReasoningEffort"]> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];

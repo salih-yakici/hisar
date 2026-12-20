@@ -67,7 +67,8 @@ async def test_validation_rate_limit_and_unavailable(client, idp, world, assista
     col = await _collection(client)
     url = f"/collections/{col['id']}/chat"
     for body in ({"messages": []}, {"messages": [{"role": "system", "content": "x"}]},
-                 {"messages": [{"role": "user", "content": "x" * 4001}]},
+                 {"messages": [{"role": "user", "content": "x" * 60001}]},      # kurum sınırı + 1 (GSA)
+                 {"messages": [{"role": "user", "content": "x" * 100001}]},     # şema tavanı + 1
                  {"messages": [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}]},
                  {"messages": [{"role": "user", "content": "   "}]}):
         r = await client.post(url, json=body, headers=CSRF)

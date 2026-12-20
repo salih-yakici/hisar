@@ -8,8 +8,9 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 from apps.portal_api.api.conversations.schemas import (
-    ChatIn,
+    ChatActionIn,
     PortalChatIn,
+    PortalChatMessageIn,
 )
 from apps.portal_api.api.schemas import OutModel
 from apps.shared.api.templates import DefinitionIO
@@ -285,7 +286,11 @@ class AssistantChatIn(PortalChatIn):
         return self
 
 
-class AssistantPreviewChatIn(ChatIn):
+# Taslak denemesi (Dene, durumsuz): alan kümesi bugünkü gibi; ileti portal şemasıyla (GSA, asıl sınır kurumdan),
+# gömmenin `ChatIn`'i 4.000'de ayrı kalır
+class AssistantPreviewChatIn(BaseModel):
+    messages: list[PortalChatMessageIn] = Field(min_length=1, max_length=20)
+    action: ChatActionIn | None = None
     draft: AssistantDraftIn
 
 
