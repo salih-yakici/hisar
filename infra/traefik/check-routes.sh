@@ -24,6 +24,7 @@ check open GET  "$P" /api/auth/login
 check open GET  "$P" /api/tenants/me
 check open GET  "$P" /api/tenants/me/general-assistant/collections   # GY aşama 1: genel asistan koleksiyonları
 check open GET  "$P" /api/tenants/me/presentations   # GY 9d: kurum sunum anahtarı (yalnız PUT, 9e; GET 405)
+check open PUT  "$P" /api/tenants/me/image-input     # GR 5: kurum resim girdisi anahtarı (yalnız PUT)
 check open GET  "$P" /api/users
 check open GET  "$P" /api/api-keys
 check open GET  "$P" /api/presentation-templates      # SM: kurum sunum şablonları (portal-api)
