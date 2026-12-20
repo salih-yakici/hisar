@@ -1,14 +1,17 @@
 """HTTP sözleşmesi: sohbette resim (GR adım 6, K4–K8) — `POST /chat/attachments` resmi temizleyip kurumun deposunda
 saklar (`image: true`, `chars` 0, anahtar ve resim yanıtta yok); gönderimde modele ad + başvuru gider; konuşma
 silinince nesne gider. Hatalar: 415 biçim, 413 boyut, 403 kurum kapalı (yüklemede ve gönderimde), 422 görme modeli
-yok, 503 depo tanımsız; başka kurumun ve başka kişinin eki 404."""
+yok, 503 depo tanımsız; başka kurumun ve başka kişinin eki 404. Bu yolların logunda dosya adı, nesne anahtarı ve resim
+baytı yok (ANAYASA §7.7, security koşul 12)."""
+import base64
 import io
+import logging
 
 from PIL import Image
 
 from apps.portal_api.wiring import conversations as conversations_wiring
 from hisar_core.identity import Role
-from modules.conversations.contract import owned_by
+from modules.conversations.contract import IMAGES_PREFIX, owned_by
 from modules.conversations.services.image_upload import ImageIntake
 from tests.contracts.platform.fakes import claims
 
@@ -96,3 +99,26 @@ async def test_other_person_and_other_tenant_cannot_use_or_delete(client, idp, w
     await _setup(client, idp, world, slug="globex")
     assert (await client.delete(f"/chat/attachments/{att['id']}", headers=CSRF)).status_code == 404
     assert len(image_store.objects_by_key) == 1
+
+
+async def test_logs_carry_no_image_name_key_or_bytes(client, idp, world, assistants, image_store, caplog):
+    """Yükleme (geçerli, bozuk, depo tanımsız), gönderim ve deposu çalışmayan konuşma silme: log satırlarında dosya
+    adı, `images/` anahtarı, PNG base64 başı ve `data:` yok (security koşul 12)."""
+    caplog.set_level(logging.DEBUG)
+    await _setup(client, idp, world)
+    name = "gizli-musteri-ekrani.png"
+    att = (await _attach(client, name)).json()
+    (key,) = image_store.objects_by_key
+    assert (await _attach(client, "kirik-" + name, _png()[:40])).status_code == 422
+    r = await client.post("/chat", json={"message": "Resimde ne var?", "attachment_ids": [att["id"]]}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    image_store.fail = True                                                            # nesne silinemez
+    assert (await client.delete(f"/conversations/{r.json()['conversation_id']}", headers=CSRF)).status_code == 204
+    app = client._transport.app                                                       # type: ignore[attr-defined]
+    _override(client, conversations_wiring.get_image_intake, lambda: ImageIntake(None, app.state.image_cleaner, 64))
+    assert (await _attach(client, "bekleyen-" + name)).status_code == 503
+    assert any(rec.getMessage() == "conversations.image_delete_failed" for rec in caplog.records)
+    png_head = base64.b64encode(_png()).decode()[:11]                                  # "iVBORw0KGgo"
+    logged = caplog.text + "".join(repr(vars(rec)) for rec in caplog.records)       # ileti, iz ve `extra` alanları
+    for leak in (name, key, IMAGES_PREFIX, png_head, "data:"):
+        assert leak not in logged, leak

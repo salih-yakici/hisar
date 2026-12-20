@@ -9,7 +9,7 @@ import pytest
 
 from hisar_core.config import INFRA_DIR
 from hisar_core.errors import AppError
-from hisar_core.objectstore import S3Bucket, S3Config
+from hisar_core.objectstore import S3Bucket, S3Config, StorageError
 from modules.conversations.adapters.s3_images import S3ImageReader, S3ImageStore
 from modules.conversations.contract import IMAGES_PREFIX, image_key, person_images_prefix
 from tests.core.test_objectstore import _run_rc
@@ -36,7 +36,8 @@ def conversations_users(rustfs):
 
 
 async def test_chat_image_adapters_under_real_policies(rustfs, conversations_users):
-    """Sohbet resmi adaptörleri kısıtlı kullanıcılarla: portal yazar / kişi önekini siler, okuyamaz; ajan yalnızca
+    """Sohbet resmi adaptörleri kısıtlı kullanıcılarla: portal yazar / kişi önekini siler, okuyamaz, `images/` dışını
+    ham istemciyle de listeleyemez; ajan yalnızca
     okur; süpürücü listeler / siler, okuyamaz ve yazamaz (security koşul 7; GR adım 4 politikaları, adım 6
     adaptörleri)."""
     _, endpoint = rustfs
@@ -52,6 +53,9 @@ async def test_chat_image_adapters_under_real_policies(rustfs, conversations_use
         await portal.put(theirs, b"2")
         with pytest.raises(AppError):
             await S3ImageReader(buckets["portal-images"]).read(tenant, mine)           # portal okuyamaz
+        for prefix in ("", "disari/"):                     # adaptörün önek denetimi atlanır: politika engeller
+            with pytest.raises(StorageError, match="AccessDenied"):
+                [o async for o in buckets["portal-images"].list(prefix)]
         assert await reader.read(tenant, mine) == b"1"
         assert await reader.read(uuid4(), mine) is None                               # başka kurum: sorulmaz
         with pytest.raises(AppError):
