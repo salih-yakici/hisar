@@ -11,6 +11,9 @@ general_settings:
 litellm_settings:
   drop_params: true
   turn_off_message_logging: true     # müşteri verisi geliştirici aracında birikmesin
+  # LHR: hata iletisindeki ``Messages: `<ilk 100 karakter>` `` önizlemesi istisna metninden kalkar (log, Langfuse
+  # hata izi, harcama kaydı birlikte). disable_error_logs bilerek yok (K5): portaldaki "Hatalı" oranını siler
+  redact_messages_in_exceptions: true
   success_callback: ["langfuse_otel"]   # OTel + v4 alım başlığı (H16); adres LANGFUSE_HOST (iç ağ), Cloud yok
   failure_callback: ["langfuse_otel"]
 

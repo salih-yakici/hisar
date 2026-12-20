@@ -15,10 +15,14 @@ LITELLM_ENV = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf
 
 @pytest.mark.parametrize("name", CONFIGS)
 def test_traces_go_through_otel_without_content(name):
-    settings = yaml.safe_load((INFRA_DIR / "litellm" / name).read_text(encoding="utf-8"))["litellm_settings"]
+    config = yaml.safe_load((INFRA_DIR / "litellm" / name).read_text(encoding="utf-8"))
+    settings = config["litellm_settings"]
     assert settings["success_callback"] == ["langfuse_otel"]
     assert settings["failure_callback"] == ["langfuse_otel"]
     assert settings["turn_off_message_logging"] is True          # içerik loglanmaz (§7.7)
+    assert settings["redact_messages_in_exceptions"] is True     # LHR: hata iletisinde istem önizlemesi yok
+    # LHR: harcama kaydının hata süzgeci yalnızca bu ayar kapalıyken çalışır
+    assert config["general_settings"].get("store_prompts_in_spend_logs") not in (True, "true")
 
 
 def test_langfuse_address_is_internal():

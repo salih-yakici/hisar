@@ -51,6 +51,12 @@ bulmaz, isteği geçirir.
 
 `turn_off_message_logging: true` kritik: istek ve cevap içeriği Langfuse'a gitmez,
 yalnızca meta veri gider (içerik `redacted-by-litellm` olarak görünür — doğrulandı).
+Bu ayar hata metnini kesmez: istisna iletisi konteyner loguna, Langfuse hata izine (`span.record_exception`) ve
+harcama kaydının hata alanına aynen gider. Bu yüzden `redact_messages_in_exceptions: true` de açıktır (LHR): LiteLLM'in
+hata iletisine eklediği ``Messages: `<ilk 100 karakter>` `` önizlemesi istisna metninin kendisinden kalkar, üç hedefte
+birlikte temizlenir. `general_settings.disable_error_logs` bilerek eklenmez (LHR K5: portal analitiğindeki "Hatalı"
+oranını ve kopan akışın kısmi harcamasını siler); harcama kaydında kalan hata metni LiteLLM'in kendi süzgecinden
+geçer, süzgeç yalnızca `store_prompts_in_spend_logs` kapalıyken çalışır (yapılandırma testi ikisini de sabitler).
 Kiracı izde `metadata.user_api_key_auth_metadata.tenant_id` alanındadır; anahtar
 kiracının takımına bağlıysa `team_alias` da görünür.
 
