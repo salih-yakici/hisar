@@ -202,11 +202,12 @@ http:
       # buffering yok: pencere sohbeti akışlı (ADR-022); gövde sınırı portal-api'de (hisar_core.body_limit)
       service: portal-api
       priority: 70
+    # /v1/completions dışarıya kapalı (LHR, ADR-104 madde 11 eki): dizi istemde koruma atlatması ve hata iletisinde
+    # istem; litellm-closed'un düz metin 403'ünü alır. Yerine /v1/chat/completions (agent-public).
     litellm-public:
       rule: >-
         Host(`{{ env "API_HOST" }}`) && (
-        Path(`/v1/completions`) || Path(`/v1/embeddings`)
-        || Path(`/v1/models`) || Path(`/health/liveliness`)
+        Path(`/v1/embeddings`) || Path(`/v1/models`) || Path(`/health/liveliness`)
         )
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       service: litellm

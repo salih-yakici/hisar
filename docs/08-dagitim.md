@@ -190,7 +190,7 @@ Yönlendirme (yerelde `portal.localhost`, `api.localhost`; sunucuda gerçek alt 
 | `api.*` | agent-service | Yalnızca `/v1/chat/completions`: `assistant:<slug>` ajanı çalıştırır, düz model adı müşterinin anahtarıyla LiteLLM'e aktarılır (tek adres, tek anahtar) |
 | — | mcp-egress | LiteLLM'in MCP istemcisinin tek çıkışı (squid, ADR-021): iç/özel adresler reddedilir; `egress` (internal; LiteLLM, portal-api OAuth), `search-egress` (internal; web araması, aşağıda) ve `outbound` ağlarında |
 | `api.*` | portal-api | Yalnızca `/v1/embed/sessions` ve `/embed/v1/*` (gömme, ADR-020): çerezsiz yüz, kimlik `Authorization` başlığında |
-| `api.*` | litellm | Yalnızca `/v1/completions`, `/v1/embeddings`, `/v1/models`, `/health/liveliness` (Ö12, 3. tur Ö7) |
+| `api.*` | litellm | Yalnızca `/v1/embeddings`, `/v1/models`, `/health/liveliness` (Ö12, 3. tur Ö7); `/v1/completions` dahil geri kalan her yol düz metin 403 (`litellm-closed`, LHR) |
 
 Kodlanmış yol karakterleri (`%2F`, `%00`, `%3B`…) giriş noktasında 400. İkinci hat uygulamada:
 konteynerde `/metrics` ayrı iç portta (9464), `/docs` ve `/openapi.json` kapalı (`EXPOSE_API_DOCS=false`).
