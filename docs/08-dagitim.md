@@ -1099,8 +1099,14 @@ eski sürüm olarak kalmaz; yedek bütün kovaları dolaştığından resim yede
 - **Kurulum / güncelleme (sunucu):** `update.sh` kendisi yürür — `infra/openbao` değiştiği için kasa kurulumu kök
   belirteci ister; `env_secrets.py sync` `.env`'e iki sırrı ekler; `make up` `objectstore-init`'i yeniden koşar (kova
   `conversations`, kullanıcılar `portal-images` / `agent-images`, üç politika, `ingest`'e `conversations-sweep`);
-  `make bao-import` alanları kasaya yazar; `make up-app` servisleri yeniden açar. Göç yok, bakım penceresi gerekmez
-  (GR'nin bütün dağıtımı için bkz. plan › Dağıtım notu).
+  `make bao-import` alanları kasaya yazar; `make up-app` servisleri yeniden açar. Bu adımda göç yok (GR'nin bütün
+  dağıtımı için bkz. plan › Dağıtım notu).
+- **Boşaltarak dağıtım (ADR-096):** GR, `conversations` olay iş akışlarının (`on_assistant_deleted`,
+  `on_collection_deleted`) DBOS adım çıktısını sayıdan `[sayı, resim anahtarları]` biçimine çevirir; adlar değişmediği
+  hâlde eski kodla başlamış bir iş akışı yeni kodda kurtarılırsa kayıtlı eski çıktıyla `TypeError`'a düşer. Bu yüzden
+  GR `portal.events` (ve bütün kuyruklar) boşken dağıtılır: `infra/host/drain-required` GR gerekçesiyle değişti,
+  `update.sh` kuyruğu kendisi boşaltır (`make jobs-drain`) ve bakım penceresini açar. Göç 0126 eklemelidir (boş
+  `image_key` sütunu ve onu koşullayan `CHECK`; eski kod etkilenmez); pencere göç için değil boşaltma için açılır.
 - **Resim temizleme süreç ayarı (portal-api ve agent-service, security koşul 11):** `IMAGE_CLEAN_CONCURRENCY`
   (varsayılan 4; süreçte aynı anda çözülen resim, doluysa beklemeden 429 `rate_limited`) ve `IMAGE_CLEAN_TIMEOUT_S`
   (varsayılan 10 sn; aşınca 422 — portal yüklemesinde `parse_failed`, `/v1/chat/completions`'ta `validation_error`;
