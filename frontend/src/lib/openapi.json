@@ -1801,6 +1801,17 @@
             "title": "Id",
             "type": "string"
           },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Input"
+          },
           "model_name": {
             "title": "Model Name",
             "type": "string"
@@ -2018,6 +2029,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Input"
           },
           "model_name": {
             "title": "Model Name",
@@ -2344,7 +2366,7 @@
         "type": "object"
       },
       "AttachmentOut": {
-        "description": "Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez.",
+        "description": "Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez. Resimde (GR) `image` true, `chars` 0;\nresmin kendisi ve nesne anahtarı hiçbir yanıtta dönmez.",
         "properties": {
           "chars": {
             "title": "Chars",
@@ -2358,6 +2380,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
           },
           "truncated": {
             "title": "Truncated",
@@ -2392,7 +2425,7 @@
         "type": "object"
       },
       "AvailableModelOut": {
-        "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).\n`sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste. `reasoning`: Davranış\nadımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez).",
+        "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).\n`sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste. `reasoning`: Davranış\nadımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez). `vision`: modelin resim girdisi\n(GR); görmesiz modelde null (ek düğmesi resim kabul etmez).",
         "properties": {
           "context": {
             "title": "Context",
@@ -2429,6 +2462,16 @@
               }
             ],
             "title": "Sampling"
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7527,6 +7570,17 @@
             ],
             "title": "File Upload"
           },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Input"
+          },
           "instructions": {
             "title": "Instructions",
             "type": "string"
@@ -8645,6 +8699,48 @@
         ],
         "title": "IdentityMode",
         "type": "string"
+      },
+      "ImageInputSettingIn": {
+        "additionalProperties": false,
+        "description": "Kurumun sohbette resim anahtarı (GR, K4). Kurum ve kişi yalnızca oturumdan (§7.17); başka alan kabul edilmez.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Denetim kaydındaki gerekçe; boşsa \"kurum ayarı\"",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "ImageInputSettingIn",
+        "type": "object"
+      },
+      "ImageInputSettingOut": {
+        "description": "Kurumun yeni değeri; okuma `GET /tenants/me` `limits.image_input_allowed`.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "ImageInputSettingOut",
+        "type": "object"
       },
       "InstallIn": {
         "properties": {
@@ -16924,6 +17020,20 @@
           "source"
         ],
         "title": "VersionSkillOut",
+        "type": "object"
+      },
+      "VisionOut": {
+        "description": "Modelin resim girdisi (GR): istek başına en çok resim. Küçültme kenarı ve jeton tahmini sunucuda kalır.",
+        "properties": {
+          "max_images": {
+            "title": "Max Images",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_images"
+        ],
+        "title": "VisionOut",
         "type": "object"
       },
       "VoiceChannelIO": {
@@ -27055,7 +27165,7 @@
     },
     "/tenants/me/general-assistant": {
       "get": {
-        "description": "Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY).",
+        "description": "Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY); genel sohbetin modeli resim\ngörüyor mu (GR `image_input`).",
         "operationId": "general_assistant_tenants_me_general_assistant_get",
         "responses": {
           "200": {
@@ -27163,6 +27273,45 @@
           }
         },
         "summary": "Save General Assistant Collections"
+      }
+    },
+    "/tenants/me/image-input": {
+      "put": {
+        "description": "Kurumun bütün yollarında sohbette resmi açar ya da kapatır (kapalıyken resim hiçbir yoldan modele gitmez).",
+        "operationId": "set_image_input_tenants_me_image_input_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageInputSettingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageInputSettingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Image Input"
       }
     },
     "/tenants/me/presentations": {

@@ -29,6 +29,7 @@ from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
 from hisar_core.limits import Limit
 from modules.harness.contract import AgentRunStatus
+from modules.harness.domain.agent import conversation
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.decision import parse as parse_decision
@@ -306,8 +307,7 @@ class RunService:
         meta: dict[str, Any] = completion.get("metadata") or {}
         if not is_object(meta.get("pending_action")) or caller.is_portal_chat or caller.is_embed:
             return completion
-        messages = [m for m in request_body.get("messages") or () if is_object(m)
-                    and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)]
+        messages = conversation(request_body.get("messages"))        # resim yerine adı (GR; bayt kayda girmez)
         message = completion["choices"][0]["message"].get("content") or ""
         status, output, required = outcome_of(meta, message)
         run = await self._store.create(caller.tenant_id, key_ref(caller.key), caller.alias,

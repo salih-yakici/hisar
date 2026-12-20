@@ -221,6 +221,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `web_search_allowed` | tenant | 0 | bayrak: 1 → kurumda web araması açık (asistanda "İnternette ara" ayrıca; kurulumda `WEB_SEARCH_ENABLED`). Kurumun kararıdır (ADR-107): kurum sahibi (`harness.tasks.limits`) kendi ayarından açar / kapatır, `limit.changed` denetimde; operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden` (403) | **WA — adım 1 (anahtar)** |
 | `web_searches_per_month` | tenant | 300 | kurumun bu takvim ayındaki (kurumun saat dilimi) web araması; dolunca araç modele "Bu ayın web araması sınırı doldu" der, koşu sürer. Önerilen varsayılan; operatör değiştirir (konsol › Hız, iki kat kuralı), kurum görür. Aralık 0–100 000, 0 = sınırsız | **WA — adım 1 (anahtar)** |
 | `presentations_allowed` | tenant | 1 | bayrak: 0 → kurumun hiçbir asistanında ve kanalında `create_presentation` yok (kurulumda `PRESENTATIONS_ENABLED` ayrıca; şablonlar etkilenmez). Kurumun kararıdır (ADR-108 GY eki): sunum şablonlarını yöneten (`docgen.templates.manage`) `PUT /tenants/me/presentations` ile açar / kapatır, `limit.changed` "kurum:" izli denetimde; operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden` (403). Önerilen varsayılan açık | **GY — adım 9e (anahtar)** |
+| `image_input_allowed` | tenant | 1 | bayrak: 0 → kurumda resim hiçbir yoldan (portal sohbeti, asistan API'si, doğrudan model API'si) modele gitmez (`image_input_not_allowed`, 403); her istekte ve koşuda yeniden okunur, okunamazsa istek reddedilir. Kurumun kararıdır (TL K4): kurum ayarlarını değiştiren (`platform.settings.manage`) `PUT /tenants/me/image-input` ile açar / kapatır, `limit.changed` "kurum:" izli denetimde; operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden` (403). Önerilen varsayılan açık | **GR — adım 5 (anahtar)** |
 | `presentation_templates_per_tenant` | tenant | 10 | kurumun sunum şablonları; yükleme dosya docgen-service'e gitmeden reddedilir (`template_limit_reached`). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
 | `presentation_template_max_bytes` | tenant | 20 971 520 | yüklenen .pptx / .potx (20 MB); aşan dosya docgen-service'e gitmez (`template_too_large`, 413). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
 | `presentation_logo_max_bytes` | tenant | 2 097 152 | şablon logosu (PNG / JPEG, 2 MB; `logo_invalid`). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
@@ -335,7 +336,7 @@ Kısıt değiştirmek yapılandırma işidir ama keyfi değil:
    uygular (`limit_increase_too_large`); varsayılanda PR incelemesi. Açma / kapama
    bayrakları (`marketplace_enabled`, `agent_fallback_enabled`; `catalog.FLAGS`) bu kuralın dışındadır: yalnızca
    0 ya da 1 alır (`limit_invalid_value`), 0 → 1 doğrudan açılır. Kurumun kararı olan anahtarı
-   (`catalog.TENANT_DECIDED`: `web_search_allowed`, `presentations_allowed`) operatör değiştiremez ve varsayılana döndüremez (`forbidden`)
+   (`catalog.TENANT_DECIDED`: `web_search_allowed`, `presentations_allowed`, `image_input_allowed`) operatör değiştiremez ve varsayılana döndüremez (`forbidden`)
 3. Değişiklik `audit_log`'a düşer (`limit.changed`: anahtar, eski, yeni, gerekçe);
    varsayılan değişikliği git geçmişinde
 4. Bir hafta izlenir, geri alınabilir olsun

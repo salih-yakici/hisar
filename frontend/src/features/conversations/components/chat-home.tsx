@@ -28,6 +28,8 @@ import type { VoiceTicket } from "@/lib/voice-call/transport"
 import { ConversationList } from "./conversation-list"
 import { ChatSidebar } from "./chat-sidebar"
 import { fold } from "@/features/conversations/fold"
+import { chatImages, type ChatImages } from "@/lib/chat/images"
+import { introOf } from "@/features/conversations/intro"
 import { GENERAL_VALUE } from "@/features/conversations/target"
 import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
 import { STORAGE_KEYS } from "@/lib/storage"
@@ -45,6 +47,8 @@ export interface GeneralChatCapabilities {
   code_exec: boolean
   file_upload: boolean
   documents: boolean
+  /** Genel sohbetin modeli resim görüyor (GR) */
+  image_input?: boolean
 }
 
 export interface ChatAssistant {
@@ -59,6 +63,8 @@ export interface ChatAssistant {
   voice?: boolean
   /** Açılış soruları (YT3 K7): şablonun örnek soruları, boş sohbette öneri */
   example_questions?: string[]
+  /** Yayın sürümünün modeli resim görüyor (GR) */
+  image_input?: boolean | null
 }
 
 /** URL değeri (`assistant`) ↔ konuşma hedefi: genel | <asistan kimliği> | collection:<kimlik>. */
@@ -88,6 +94,7 @@ export function ChatHome({
   attachmentMax = 3,
   startVoice,
   voiceRetentionDays = 30,
+  imageInput = false,
 }: {
   value: string
   conversationId: string | null
@@ -104,6 +111,8 @@ export function ChatHome({
   startVoice?: (assistantId: string) => Promise<VoiceTicket>
   /** Sesli görüşmenin yazısının saklama süresi (kurum kısıtı, S6b) */
   voiceRetentionDays?: number
+  /** Kurumda sohbette resim açık (GR, `limits.image_input_allowed`) */
+  imageInput?: boolean
 }) {
   const { t } = useTranslation()
   const history = useMyConversations()
@@ -252,6 +261,7 @@ export function ChatHome({
           // Genel hedefte ek ve ham dosya kurum anahtarından: dosya ekleme kapalıysa ek düğmesi yok (GY kabul 1)
           attach={target.kind !== "general" || !!general?.file_upload}
           rawUpload={target.kind === "general" ? !!(general?.code_exec && general.file_upload) : !!current?.code_exec}
+          images={chatImages(target.kind === "general" ? general?.image_input : current?.image_input, imageInput)}
           speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
           voice={
             current?.voice && startVoice
@@ -271,31 +281,6 @@ export function ChatHome({
   )
 }
 
-function introOf(
-  t: (key: string, options?: Record<string, unknown>) => string,
-  target: ConversationTarget,
-  assistants: ChatAssistant[],
-  generalDocuments: boolean
-): string {
-  if (target.kind === "general") {
-    return generalDocuments
-      ? t(
-          "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurum genel sohbete belge bağladıysa erişebildiklerinde de arar. Bir konuya özel sorular için ilgili asistanı seç."
-        )
-      : t(
-          "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder. Kurumunun dokümanlarına erişmez; kuruma özgü sorular için bir asistan seç."
-        )
-  }
-  if (target.kind === "collection") {
-    return t("Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir.")
-  }
-  const assistant = assistants.find((a) => a.id === target.id)
-  return (
-    assistant?.description ||
-    t("{{name}}, kurumunun dokümanlarına dayanarak cevap verir.", { name: assistant?.name ?? t("Asistan") })
-  )
-}
-
 /** Bir hedefin sohbeti. Geçmişten açılan konuşma (`conversationId`) URL'den gelir; yeni açılan konuşma URL'ye
  * yazılır (`onActive`). Hedef değişince çağıran `key` ile yeniden kurar. */
 function TargetChat({
@@ -309,6 +294,7 @@ function TargetChat({
   attachmentMax,
   attach,
   rawUpload,
+  images,
   speaker,
   voice,
 }: {
@@ -323,6 +309,7 @@ function TargetChat({
   /** Dosya eklenebilir mi (genel hedefte kurum anahtarı) */
   attach: boolean
   rawUpload: boolean
+  images: ChatImages
   speaker: ChatSpeaker
   voice?: ChatVoice
 }) {
@@ -370,12 +357,20 @@ function TargetChat({
                 "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi bu asistanın kod çalıştırması için 24 saat saklanır, sonra silinir."
               )
             : t("Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz."),
+        attach && images === "allowed"
+          ? t("Eklediğin resim bu sohbetle saklanır, sohbet silinince silinir.")
+          : undefined,
       ]
         .filter(Boolean)
         .join(" ")}
       attachments={
         attach
-          ? { upload: (file) => uploadAttachment(file, rawUpload), remove: deleteAttachment, max: attachmentMax }
+          ? {
+              upload: (file) => uploadAttachment(file, rawUpload),
+              remove: deleteAttachment,
+              max: attachmentMax,
+              images,
+            }
           : undefined
       }
       speaker={speaker}

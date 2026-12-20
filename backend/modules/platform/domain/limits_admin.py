@@ -56,8 +56,8 @@ GROUPS: dict[str, tuple[Limit, ...]] = {
               Limit.VOICE_SPEAKER_THRESHOLD_PCT, Limit.VOICE_SPEAKER_ENROLL_MS, Limit.VOICE_SPEAKER_WINDOW_MS,
               Limit.VOICE_SPEAKER_MIN_MS, Limit.VOICE_SPEAKER_REJECT_STREAK),
 }
-# `web_search_allowed` (WA) ve `presentations_allowed` (GY) hiçbir grupta değil: kurumun kararı (`TENANT_DECIDED`),
-# konsolda değiştirilemez
+# `web_search_allowed` (WA), `presentations_allowed` (GY) ve `image_input_allowed` (GR) hiçbir grupta değil: kurumun
+# kararı (`TENANT_DECIDED`), konsolda değiştirilemez
 HISTORY = 20
 
 

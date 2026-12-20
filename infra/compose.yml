@@ -202,6 +202,9 @@ services:
       OBJECTSTORE_VOICE_SERVICE_SECRET: ${OBJECTSTORE_VOICE_SERVICE_SECRET}
       OBJECTSTORE_VOICE_WORKER_SECRET: ${OBJECTSTORE_VOICE_WORKER_SECRET}
       OBJECTSTORE_DOCGEN_SECRET: ${OBJECTSTORE_DOCGEN_SECRET}   # SM: docgen-service (yalnızca docgen/docgen/*)
+      # GR (K8): sohbet resimleri conversations kovasında; portal-api yazar / siler, agent-service ve runs-worker okur
+      OBJECTSTORE_PORTAL_IMAGES_SECRET: ${OBJECTSTORE_PORTAL_IMAGES_SECRET}
+      OBJECTSTORE_AGENT_IMAGES_SECRET: ${OBJECTSTORE_AGENT_IMAGES_SECRET}
       HOME: /tmp
     volumes:
       - ./objectstore:/policies:ro
@@ -209,7 +212,7 @@ services:
       /bin/sh -c "
       set -e;
       rc alias set yerel http://objectstore:9000 $$OBJECTSTORE_ROOT_USER $$OBJECTSTORE_ROOT_PASSWORD >/dev/null;
-      for b in $$DOCUMENTS_BUCKET langfuse sandbox voice docgen; do rc bucket create -p yerel/$$b; done;
+      for b in $$DOCUMENTS_BUCKET langfuse sandbox voice docgen conversations; do rc bucket create -p yerel/$$b; done;
       rc admin user add yerel langfuse $$LANGFUSE_S3_SECRET_KEY;
       rc admin user add yerel portal-docs $$OBJECTSTORE_PORTAL_DOCS_SECRET;
       rc admin user add yerel ingest $$OBJECTSTORE_INGEST_SECRET;
@@ -220,18 +223,22 @@ services:
       rc admin user add yerel voice-service $$OBJECTSTORE_VOICE_SERVICE_SECRET;
       rc admin user add yerel voice-worker $$OBJECTSTORE_VOICE_WORKER_SECRET;
       rc admin user add yerel docgen $$OBJECTSTORE_DOCGEN_SECRET;
-      for p in langfuse documents-portal documents-ingest sandbox-portal sandbox-agent sandbox-sweep voice-portal voice-service voice-worker docgen; do
+      rc admin user add yerel portal-images $$OBJECTSTORE_PORTAL_IMAGES_SECRET;
+      rc admin user add yerel agent-images $$OBJECTSTORE_AGENT_IMAGES_SECRET;
+      for p in langfuse documents-portal documents-ingest sandbox-portal sandbox-agent sandbox-sweep voice-portal voice-service voice-worker docgen conversations-portal conversations-agent conversations-sweep; do
         rc admin policy create yerel $$p /policies/$$p-policy.json; done;
       rc admin policy attach yerel langfuse --user langfuse;
       rc admin policy attach yerel documents-portal --user portal-docs;
       rc admin policy attach yerel documents-portal --user rag-docs;
-      rc admin policy attach yerel documents-ingest,sandbox-sweep --user ingest;
+      rc admin policy attach yerel documents-ingest,sandbox-sweep,conversations-sweep --user ingest;
       rc admin policy attach yerel sandbox-portal --user portal-files;
       rc admin policy attach yerel sandbox-agent --user agent-files;
       rc admin policy attach yerel voice-portal --user portal-voice;
       rc admin policy attach yerel voice-service --user voice-service;
       rc admin policy attach yerel voice-worker --user voice-worker;
-      rc admin policy attach yerel docgen --user docgen"
+      rc admin policy attach yerel docgen --user docgen;
+      rc admin policy attach yerel conversations-portal --user portal-images;
+      rc admin policy attach yerel conversations-agent --user agent-images"
     restart: "no"
 
   # Sır kasası (SG F1, ADR-091): OpenBao, tek düğüm gömülü depolama. Kilit static seal ile kendiliğinden açılır

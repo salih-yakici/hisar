@@ -419,7 +419,8 @@ def _models_catalog_with_standby_and_retired():
     raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
     vllm, strong = raw["vllm"]["models"], raw["vllm"]["roles"]["strong"]
     port = max(m.get("port", 0) for m in vllm.values()) + 1
-    vllm[PLATFORM_TRIAL] = {"kind": "chat", "customer": False, "context": 8192, "args": [], "gpu_share": 0.0,
+    vllm[PLATFORM_TRIAL] = {"kind": "chat", "customer": False, "context": 8192, "gpu_share": 0.0,
+                            "args": ["--language-model-only"],
                             "port": port}
     raw["vllm"]["roles"]["guard"] = PLATFORM_TRIAL
     vllm["yedek-27b"] = deepcopy(vllm[strong]) | {"port": port + 1, "state": "standby"}
@@ -576,6 +577,13 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     for value in (0, 1):
         assert (await put("presentations_allowed", value)).json()["error"]["code"] == "limit_not_tenant_scoped"
     r = await client.post("/ops/tenants/acme/limits/presentations_allowed/reset", json={"reason": "deneme"},
+                          headers=CSRF)
+    assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
+    # GR (K4, security koşul 13): sohbette resim anahtarı da kurumun kararı — konsolda yok, değiştirilemez
+    assert "image_input_allowed" not in rows
+    for value in (0, 1):
+        assert (await put("image_input_allowed", value)).json()["error"]["code"] == "limit_not_tenant_scoped"
+    r = await client.post("/ops/tenants/acme/limits/image_input_allowed/reset", json={"reason": "deneme"},
                           headers=CSRF)
     assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
 

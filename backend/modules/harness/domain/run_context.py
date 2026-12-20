@@ -20,6 +20,7 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.decision import Decision
 from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.run import end_user_if_valid
+from modules.harness.domain.run_images import RunImages
 from modules.studio.contract import Environment
 
 
@@ -46,6 +47,9 @@ class RunContext:
     # henüz özet yok. Kipte eski geçmiş düşmez, özetlenir; yeni özet cevapla döner, konuşma saklar
     summary: str | None = None
     memory_admin: bool = False                  # asistan belleği önerebilir (AM5; portal düzenleyebilene verir)
+    # Koşunun resimleri (GR): bayt yalnızca istek belleğinde, kök koşunun ana model çağrısına ara katmanla girer;
+    # durumda (checkpoint) yalnızca yer tutucu. `AgentRunner.handle` çözümden sonra kurar; yoksa None
+    images: RunImages | None = None
 
 
 def run_context(caller: CallerKey, body: dict[str, Any], *, approvals_possible: bool, run_id: uuid.UUID | None = None,

@@ -74,6 +74,12 @@ class Attachment:
     created_at: datetime | None = None
     raw_key: str | None = None            # kod çalıştırması için saklanan ham dosya (ADR-042), kısa süreli
     raw_expires_at: datetime | None = None
+    image_key: str | None = None          # sohbet resmi (GR): nesne anahtarı; metin yok, yanıtta dönmez
+
+    @property
+    def image(self) -> bool | None:
+        """Resim eki mi (ad çipinde simge); metin ekinde None."""
+        return True if self.image_key else None
 
 
 # --- geri bildirim (ADR-036) ---------------------------------------------------------------------------
@@ -147,8 +153,10 @@ class QuestionInsightsView:
 # --- olay tüketicileri (HS): DBOS iş akışı adları; abone listesi süreçte (portal-api) ------------------------
 ON_COLLECTION_DELETED = "conversations.on_collection_deleted"
 ON_ASSISTANT_DELETED = "conversations.on_assistant_deleted"
+ON_USER_REMOVED = "conversations.on_user_removed"           # platform.user_removed: kişinin sohbet resimleri (GR)
 EVENTS_CLASS = "conversations.events"       # DBOS sınıf adı (ADR-096)
-WORKFLOW_CLASSES: Mapping[str, str] = {ON_COLLECTION_DELETED: EVENTS_CLASS, ON_ASSISTANT_DELETED: EVENTS_CLASS}
+WORKFLOW_CLASSES: Mapping[str, str] = {ON_COLLECTION_DELETED: EVENTS_CLASS, ON_ASSISTANT_DELETED: EVENTS_CLASS,
+                                       ON_USER_REMOVED: EVENTS_CLASS}
 
 
 class QuestionSettings(Protocol):

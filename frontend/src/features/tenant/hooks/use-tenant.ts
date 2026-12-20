@@ -15,6 +15,7 @@ import {
   savePublishRules,
   saveSso,
   saveTimezone,
+  setImageInputAllowed,
   setQuestionInsights,
   setSsoEnabled,
   ssoQueryOptions,
@@ -40,6 +41,15 @@ export function useUpdateTimezone() {
   return useMutation({
     mutationFn: saveTimezone,
     onSettled: () => queryClient.invalidateQueries({ queryKey: tenantQueryOptions.queryKey }),
+  })
+}
+
+/** Sohbette resim anahtarı (GR); kaydedince kurum bilgisi tazelenir (sohbetin ek düğmesi aynı değeri okur). */
+export function useSetImageInputAllowed() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: setImageInputAllowed,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tenantQueryOptions.queryKey }),
   })
 }
 

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from apps.portal_api.api.schemas import OutModel
 from modules.conversations.contract import ActionOutcome, TargetKind
@@ -18,11 +18,13 @@ class GeneralChatIn(BaseModel):
 
 
 class AttachmentOut(OutModel):
-    """Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez."""
+    """Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez. Resimde (GR) `image` true, `chars` 0;
+    resmin kendisi ve nesne anahtarı hiçbir yanıtta dönmez."""
     id: UUID
     filename: str
     chars: int
     truncated: bool                   # metin konuşma sınırında kırpıldı
+    image: bool | None = None         # resim eki (ad çipinde simge); metin ekinde boş
 
 
 class ChatMessageIn(BaseModel):
@@ -227,3 +229,16 @@ class ModelOut(OutModel):
     kind: Literal["chat", "embedding", "transcription", "speech", "rerank"]
     context: int | None = None          # ses modelinde yok
     dimensions: int | None = None       # yalnızca gömme modelinde
+
+
+class ImageInputSettingIn(BaseModel):
+    """Kurumun sohbette resim anahtarı (GR, K4). Kurum ve kişi yalnızca oturumdan (§7.17); başka alan kabul edilmez."""
+    model_config = ConfigDict(extra="forbid")
+    allowed: bool
+    reason: str | None = Field(default=None, max_length=300,
+                               description="Denetim kaydındaki gerekçe; boşsa \"kurum ayarı\"")
+
+
+class ImageInputSettingOut(BaseModel):
+    """Kurumun yeni değeri; okuma `GET /tenants/me` `limits.image_input_allowed`."""
+    allowed: bool
