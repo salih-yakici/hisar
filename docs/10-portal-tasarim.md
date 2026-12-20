@@ -494,6 +494,14 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 - Geçmişte arama (başlık ve hedef adı; Türkçe harf ve aksan duyarsız). Sekme arkadayken koşu biterse ya da onay beklemeye
   geçerse başlık "● Tamamlandı · …" / "● Onayını bekliyor · …"; sekmeye dönünce kalkar (Playground'da da).
 - Durum URL'de: konuşma paylaşılabilir, geri tuşu çalışır. 👍/👎 her cevapta; paylaşım yalnızca asistanlarda.
+- **Uzun ileti (GSA Kabul 6):** bir iletinin sınırı kurumdan (`chat_message_max_chars`, `useTenantLimits`; yüklenene
+  kadar önerilen varsayılan 60.000; panelde "Sohbette bir iletinin uzunluğu"). Portaldaki bütün sohbet alanlarında
+  aynı (Sohbet, Dene, koleksiyon sohbeti; gömülü pencere 4.000 sabit). Yazma alanı yazdıkça büyür, ekranın yaklaşık
+  yarısından sonra içinde kayar; `maxLength` yok, yapıştırılan metin kesilmez. Sınır baş / sondaki boşluk olmadan
+  sayılır. Sınırın %90'ından sonra alt çubukta "Kalan N karakter", aşınca "N karakter fazla", yazma alanının üstünde
+  uyarı ("İleti en çok N karakter olabilir. Metni kısalt ya da dosya olarak ekle."; ek yoksa yalnız "Metni kısalt."),
+  kutu kırmızı çerçeveli, alan `aria-invalid`; Gönder pasif, Enter göndermez. Sayaç canlı bölgede (`aria-live`).
+  Sohbet ekranında dar ekranda sayaç alt çubuğun üstünde kendi satırında, Gönder yalnız simge (ad ekran okuyucuda).
 - Genel asistan ayarı Ayarlar › Asistanlar'da (GY, ADR-037 eki; react-hook-form + zod): aç/kapat, kurum talimatı ve
   genel sohbet yetenekleri — **Kod çalıştırma**, **Dosya ekleme**, **Belge araması**, **Kişisel bellek**, **Planlama** (varsayılan
   açık; çok adımlı işte gerektiğinde plan çıkarıp adım adım yürütür, kapalıyken genel asistan plan yapmaz),

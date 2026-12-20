@@ -19,6 +19,7 @@ import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
 import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker, ChatVoice } from "./conversation-types"
 import { STORAGE_KEYS } from "@/lib/storage"
+import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
 type Turn = ChatTurn
@@ -52,6 +53,7 @@ export function ChatConversation({
   welcome,
   composerTools,
   dictation = false,
+  maxChars = TENANT_LIMITS_DEFAULT.chat_message_max_chars,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
@@ -105,6 +107,8 @@ export function ChatConversation({
   composerTools?: ReactNode
   /** Mikrofonla yazdırma (GSA Kabul 4): döküm yazma alanındaki metnin sonuna eklenir, gönderilmez */
   dictation?: boolean
+  /** İletinin en çok uzunluğu: çağıran kurumdan verir (`useTenantLimits`); verilmezse önerilen varsayılan */
+  maxChars?: number
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -193,7 +197,7 @@ export function ChatConversation({
 
   function submit(text: string) {
     const content = text.trim()
-    if (!content || pending || uploading) return
+    if (!content || content.length > maxChars || pending || uploading) return
     const history: Turn[] = [...settled(), { role: "user", content, ...(ready.length ? { attachments: ready } : {}) }]
     setDraft("")
     clear()
@@ -316,7 +320,10 @@ export function ChatConversation({
           "z-10 flex flex-col gap-2",
           !centered && "sticky bottom-0 mt-auto",
           framed
-            ? "rounded-2xl border bg-card p-3 shadow-sm focus-within:ring-2 focus-within:ring-ring/50"
+            ? cn(
+                "rounded-2xl border bg-card p-3 shadow-sm focus-within:ring-2 focus-within:ring-ring/50",
+                draft.trim().length > maxChars && "border-destructive focus-within:ring-destructive/20"
+              )
             : cn("-mx-1 border-t px-1 pt-3 pb-3", surface === "card" ? "bg-card" : "bg-background"),
           dragging && "rounded-lg outline-2 outline-offset-4 outline-primary"
         )}
@@ -342,6 +349,7 @@ export function ChatConversation({
           tools={composerTools}
           onDictated={dictation ? (text) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text)) : undefined}
           framed={framed}
+          maxChars={maxChars}
         />
       </form>
       {centered && exampleList}

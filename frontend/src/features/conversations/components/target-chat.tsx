@@ -9,6 +9,7 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { deleteAttachment, uploadAttachment, type ConversationTarget } from "@/lib/chat/api"
 import { useConversationChat } from "@/lib/chat/hooks"
 import type { ChatImages } from "@/lib/chat/images"
+import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 
 /** Bir hedefin sohbeti. Geçmişten açılan konuşma (`conversationId`) URL'den gelir; yeni açılan konuşma URL'ye
  * yazılır (`onActive`). Hedef değişince çağıran `key` ile yeniden kurar. */
@@ -52,6 +53,7 @@ export function TargetChat({
   dictation: boolean
 }) {
   const { t } = useTranslation()
+  const messageMax = useTenantLimits().chat_message_max_chars // ileti sınırı kurumdan (GSA Kabul 6)
   const chat = useConversationChat(target, conversationId)
   const { activeId, open, startNew } = chat
 
@@ -80,6 +82,7 @@ export function TargetChat({
   return (
     <ChatConversation
       key={chat.chatKey}
+      maxChars={messageMax}
       composerNotice={(pending) => <BudgetNotice pending={pending} />}
       initialTurns={chat.initialTurns}
       // Süren koşu ve yazılmış mesaj sekmede kalır: başka sayfaya gidip dönünce kaldığı yerden

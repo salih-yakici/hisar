@@ -1,5 +1,5 @@
 /** Sohbet ekranı düzeni (GSA Kabul 1–2, K1): dört durum, ortada yazma alanı → altta, katlanır geçmiş paneli. */
-import { cleanup, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -182,5 +182,17 @@ describe("Sohbet › geçmiş paneli", () => {
     const drawer = await screen.findByRole("dialog", { name: "Sohbetler" })
     expect(within(drawer).getByRole("button", { name: "Yeni sohbet" })).toBeInTheDocument()
     expect(within(drawer).getByRole("button", { name: OPEN_CONV })).toBeInTheDocument()
+  })
+})
+
+describe("Sohbet › uzun ileti sınırı kurumdan (GSA Kabul 6)", () => {
+  it("kurumun sınırı (10.000) uygulanır: aşınca uyarı ve Gönder kapalı", async () => {
+    stubApi(routes({ "/tenants/me": { ...TENANT, limits: { ...TENANT.limits, chat_message_max_chars: 10000 } } }))
+    await renderRoute(PAGE, MEMBER)
+    await screen.findByRole("heading", { name: WELCOME })
+    fireEvent.change(composer(), { target: { value: "a".repeat(10001) } })
+    expect(await screen.findByText("1 karakter fazla")).toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent("İleti en çok 10.000 karakter olabilir.")
+    expect(screen.getByRole("button", { name: "Gönder" })).toBeDisabled()
   })
 })

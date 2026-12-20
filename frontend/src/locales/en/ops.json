@@ -443,5 +443,6 @@
   "Sunum şablonu (kurum)": "Presentation templates (organization)",
   "Şablon logosu en çok": "Template logo, at most",
   "Sunumda en çok slayt": "Slides per presentation, at most",
-  "Sunum çiziminin üst süresi": "Presentation rendering time limit"
+  "Sunum çiziminin üst süresi": "Presentation rendering time limit",
+  "Sohbette bir iletinin uzunluğu (karakter)": "Chat message length (characters)"
 }
