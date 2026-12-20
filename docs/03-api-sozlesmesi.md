@@ -2535,11 +2535,13 @@ modelinde (`customer = true`) `/v1/chat/completions` düz model çağrısı (ak�
 - Müşteri modeli olmayan (`customer = false`: koruma, yeniden sıralama) model kapalı ya da emekli olsa da bugünkü yoldan
   geçidin yanıtını alır (`chat_model_not_allowed` 403); iç modelin varlığı ve durumu açığa çıkmaz, yerine geçen ad
   verilmez. Katalogda olmayan ad da bugünkü yoldan gider.
-- Geçidin doğrudan uçları (`/v1/completions`, `/v1/embeddings`; Traefik'ten doğrudan LiteLLM'e) geçidin kendi
-  yanıtını verir: beklemedeki ya da emekli model geçitten ve takım izninden düştüğü için LiteLLM'in 401'i döner.
-  `/v1/models` yalnızca açık modelleri listeler.
-  `/v1/completions`'ta akışlı yanıtta çıktı koruma denetiminden geçmez; girdi ve akışsız çıktı denetlenir (KS S1;
-  akışlı çıktı denetimi için `/v1/chat/completions`).
+- Geçidin doğrudan ucu (`/v1/embeddings`; Traefik'ten doğrudan LiteLLM'e) geçidin kendi yanıtını verir: beklemedeki
+  ya da emekli model geçitten ve takım izninden düştüğü için LiteLLM'in 401'i döner. `/v1/models` yalnızca açık
+  modelleri listeler.
+- `/v1/completions` dışarıya kapalıdır (LHR, ADR-104 madde 11 eki): `api.*` üzerinde Traefik'in düz metin 403'ünü
+  alır (JSON hata zarfı ve `request_id` yok; sonda `/` ve `/completions` yazımları da kapalı). OpenAI istemcisi bunu
+  `PermissionDeniedError` olarak görür. Yerine `POST /v1/chat/completions` (düz model adı); duyuru ve geçiş: Hata
+  biçimi › Dış sözleşme değişiklikleri. Doğrulama: `make proxy-test`.
 - Model adı için eşanlamlı yoktur: eski ad başka modeli göstermez (ADR-099 ek 1). Müşteri modeli önceden duyurularak
   emekli edilir (aşağıda Hata biçimi › Dış sözleşme değişiklikleri › Model emekliliği); istemci yerine geçen adı
   `details[0].issue`'dan okur.
@@ -3097,6 +3099,7 @@ kuralındadır (eşanlamlı dönüş yok).
 | 2026-12-10 | `safe: false` / `flagged: true` yalnızca işaretlenen ya da engellenen konu, kategori ve engel kuralında | yönlendirme konusu yakalandığında da `safe: false`, `/v1/moderations` `flagged: true` (izle kipinde de) | `POST /v1/guard/check`, `POST /v1/moderations` | yanıtta hemen; `flagged`'i engel sayan istemci `/v1/guard/check` `action`'a bakmalı (yönlendirmede metin geçer) |
 | 2026-12-18 | plan adımı `write_todos` `arguments: {todos: [{content, status}]}`; `steps[].tool` içinde `clarify` yok | `todos[]` maddelerine isteğe bağlı `id`, `skill`, `depends_on`, `required`, `outcome`; adıma isteğe bağlı `assumptions`; yeni `steps[].tool = "clarify"` (`arguments: {questions: [{question, default}]}`); plan onayı istemi (`required_action.action.arguments`) aynı eklerle. `edit` kararı yeniden doğrulanır (geçmeyen düzenleme `rejected`, `status` / `outcome` / `required` yok sayılır) | agent-service (`POST /v1/chat/completions` `metadata.steps[]`, Agent Protocol, `POST /v1/runs` `output.steps` ve `run.step`, `POST /v1/runs/{id}/actions/{action_id}`), gömülü sohbet akışı (`step {tool, ok}`: yalnızca `clarify` adı; pencerede `assumptions`, `questions` ve gözden geçiricinin yeniden yazdığı madde metni gitmez) | yanıtta hemen; ekleme türünde: `content` / `status` aynı, bilinmeyen alanı ve aracı yok sayan istemci etkilenmez. Senkron koşu tavanı varsayılanla 2700 sn (yukarıda › Çalıştırmalar › Süre) |
 | 2026-12-19 | `steps[].tool` içinde `create_presentation` yok; `files` yalnızca kod çalıştırma çıktısı | yeni `steps[].tool = "create_presentation"` (`arguments: {}`; slayt yapısı ve metni adımda yok; hata `ok: false`, `error: failed \| timeout`); üretilen .pptx `files[]` içinde (`content_type` `application/vnd.openxmlformats-officedocument.presentationml.presentation`, indirme `GET /v1/runs/{id}/files/{file_id}`, pencerede `GET /embed/v1/files/{id}`); asistanda grafik skill'i seçiliyse cevap metninde ```` ```hisar-chart ```` bloğu olduğu gibi döner (pencere gizler) | agent-service (`POST /v1/chat/completions` `metadata.steps[]` / `metadata.files`, Agent Protocol, `POST /v1/runs` `output.steps` / `output.files` ve `run.step`), gömülü sohbet akışı (`step {tool, ok}`, `files`) | yanıtta hemen; ekleme türünde: alanlar ve biçim aynı, bilinmeyen aracı ve dosya türünü yok sayan istemci etkilenmez |
+| LHR sürümü | `POST /v1/completions` açık (LiteLLM doğrudan; dizi istemde 400 / 500 (sağlayıcıya göre)) | uç dışarıya kapalı: Traefik 403 (düz metin, JSON gövdesi yok; OpenAI istemcisi `PermissionDeniedError` görür) | `POST /v1/completions` (`api.*`) | yok — harcama kaydı 65,1 gün = sistemin tüm ömrü, kurum kullanımı 0; erişim logu 6,3 gün, 401 dışı istek 0 (TL istisnası 2026-12-20, kayıt `docs/denetim/2026-12-20-lhr.md` §13; ADR-104 madde 11 eki); yerine `POST /v1/chat/completions` (düz model adı, `messages: [{"role": "user", "content": "<istem>"}]`) |
 | GR sürümü | düz model yolunda resim parçası geçide gidiyordu, görmesi kapalı model sunucusu reddediyordu: `gateway_rejected` 400 (adım 0 geri doğrulaması: `data:` resim 400 "At most 0 image(s)"; ses / video parçası aynı kip sınırından 400); öteki parça türleri ve adresler model sunucusuna geçiyordu, kararı sunucu veriyordu | resim kabul: `data:image/(png\|jpeg\|webp);base64,` adresi temizlenip modele gider (200). Kurum anahtarı kapalı 403 `image_input_not_allowed`; görmesiz model 422 `image_input_unsupported`; biçim (adres `data:` değil ya da tür dışı, `image_url` dize, resim `user` dışı iletide, `text` / `image_url` dışı parça: `input_audio`, `file`, `video_url`, `refusal` …), sayı, bayt ve okunamayan resim 422 `validation_error` (`details[].issue`); çözme kapasitesi dolu 429 `rate_limited`; hepsi modele gitmeden. Yalnızca metin parçalı dizi aynı | `POST /v1/chat/completions` düz model adı (akışlı ve akışsız; akışta hata akış başlamadan) | yanıtta hemen; eşanlamlı yok. Adresteki resmi istemci indirip `data:` adresine çevirir; ses / video / dosya parçası gönderen istemci 400 yerine 422'ye göre davranır |
 | GR sürümü | asistan yolunda parça dizisi içerikli `user` / `assistant` iletisi sessizce atılıyordu (son ileti diziyse 422 `validation_error` "Son ileti kullanıcıdan gelmeli"; önceki iletiler geçmişten düşüyordu) | iletinin metin parçaları okunur (satır sonuyla birleşir), resim `[resim n]` yer tutucusu ve ana modele temizlenmiş resim olarak gider; resim kuralı ve hata kodları düz model yolundakiyle aynı (403, 422, 429) | `POST /v1/chat/completions` `assistant:<slug>`, `agent:<kurulum>` (akışlı ve akışsız) | yanıtta hemen; anlam değişikliği: dizi içerikli geçmiş artık modele girer, cevap ve `usage` değişebilir. Dizi içeriği bilerek gönderip yok sayılmasına dayanan istemci içeriği dizeye çevirir |
 | GR sürümü | düz model yolunda `mm_processor_kwargs`, `media_io_kwargs`, `chat_template`, `chat_template_kwargs`, `vllm_xargs`, `extra_body` geçide gidiyordu (adım 0 ölçümü: ilk üçü ve `extra_body.mm_processor_kwargs` `gateway_rejected` 400, `vllm_xargs` 200 etkisiz; `chat_template_kwargs` ölçülmedi, model sunucusuna geçen uzantı) | 422 `validation_error`, `details: [{"field": "<alan>", "issue": "not_supported"}]`, resimsiz istekte de; modele gitmeden | `POST /v1/chat/completions` düz model adı (asistan yolu gövde alanlarını modele geçirmez, değişmez) | yanıtta hemen; eşanlamlı yok — güvenlik (resim piksel tavanı ve sohbet şablonu atlatılırdı; security koşul 4). Düşünme seviyesi için standart `reasoning_effort` |
@@ -3127,11 +3130,21 @@ model yeniden açılırsa aynı adla çalışır. Rol adları (`strong`, `medium
 yargıçlı ölçümler) Q4 öncesi koşularla bire bir karşılaştırılamaz. Koruma modeli de bu sürümde beklemededir
 (müşteriye açık olmayan model; düz model çağrısı bugünkü yoldan geçidin yanıtını alır).
 
+LHR notları (ADR-104 madde 11 eki): tarih "LHR sürümü", sunucunun LHR'li sürümle güncellendiği (`update.sh`) gündür;
+kapatma o gün yürürlüğe girer. 30 günlük ön duyuru yoktur: uçta dışarıya açık bir koruma atlatması vardı ve iki ölçüm
+penceresinde de kurum kullanımı 0'dı (harcama kaydı 90 günden kısa, sistemin tüm ömrü; TL istisnası). Kapanan yalnızca
+`api.*` üzerindeki `/v1/completions`'tır; `/v1/chat/completions`, `/v1/embeddings` ve `/v1/models` aynı kalır. Geçiş:
+
+```bash
+curl https://api.<alan>/v1/chat/completions -H "Authorization: Bearer $FABREON_API_KEY" \
+  -H "Content-Type: application/json" -d '{"model": "<model>", "messages": [{"role": "user", "content": "Merhaba"}]}'
+```
+
 **Model emekliliği (duyuru akışı).** Müşteri modeli şu sırayla emekli edilir:
 1. Bu tabloya duyuru satırı, emeklilik tarihinden önce: Tarih = emeklilik tarihi (`models.toml` `retired_on`);
    Eski = emekli adın kendisi (ör. `hisar-qwen3.8-27b` çalışır); Yeni = `model_retired` 410, yerine geçen ad (ör.
    `hisar-qwen4-35b-a3b`); Etkilenen uç = `POST /v1/chat/completions` (düz model), geçidin doğrudan uçları
-   (`/v1/completions`, `/v1/embeddings`, `/v1/models`); Geçiş = "eşanlamlı yok; tarihe kadar eski ad çalışır, tarihte
+   (`/v1/embeddings`, `/v1/models`); Geçiş = "eşanlamlı yok; tarihe kadar eski ad çalışır, tarihte
    410 (ADR-099 ek 1)".
 2. Tarihte `models.toml`'da `state = "retired"`, `replacement`, `retired_on` (docs/15 › Yaşam döngüsü).
 3. Ad geri gelmez ve başka modele verilmez; kullanım geçmişinde kendi adıyla kalır.
