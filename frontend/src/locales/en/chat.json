@@ -142,7 +142,7 @@
   "Mikrofon izni verilmedi. Tarayıcının adres çubuğundaki simgeden mikrofona izin verip yeniden dene.": "Microphone access wasn't granted. Allow the microphone from the icon in your browser's address bar and try again.",
   "Sesli görüşme başlat": "Start voice call",
   "Sesli görüşme başlat: asistanla mikrofondan konuş": "Start voice call: talk to the agent through your microphone",
-  "Genel sohbetin sesli görüşmesi belge araması ve öteki yetenekler olmadan çalışır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır, ses saklanmaz.": "The general chat's voice call works without document search and the other capabilities, and isn't written to this chat; its transcript is kept for {{days}} days for audit, the audio isn't kept.",
+  "Genel sohbetin sesli görüşmesi belge araması ve öteki yetenekler olmadan çalışır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır ve kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir, ses saklanmaz.": "The general chat's voice call works without document search and the other capabilities, and isn't written to this chat; its transcript is kept for {{days}} days for audit and can be read by people in your organization who are allowed to view call records; the audio isn't kept.",
   "İleti en çok {{max}} karakter olabilir. Metni kısalt ya da dosya olarak ekle.": "A message can be at most {{max}} characters. Shorten the text or attach it as a file.",
   "İleti en çok {{max}} karakter olabilir. Metni kısalt.": "A message can be at most {{max}} characters. Shorten the text.",
   "{{n}} karakter fazla": "{{n}} characters over",

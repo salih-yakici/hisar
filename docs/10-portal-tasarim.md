@@ -502,6 +502,8 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   uyarı ("İleti en çok N karakter olabilir. Metni kısalt ya da dosya olarak ekle."; ek yoksa yalnız "Metni kısalt."),
   kutu kırmızı çerçeveli, alan `aria-invalid`; Gönder pasif, Enter göndermez. Sayaç canlı bölgede (`aria-live`).
   Sohbet ekranında dar ekranda sayaç alt çubuğun üstünde kendi satırında, Gönder yalnız simge (ad ekran okuyucuda).
+  İçerik denetimi (kurum yöneticisi için): 6.000 karakteri aşan iletide anlam denetimi iletinin başından ve sonundan
+  toplam 6.000 karaktere bakar; kural denetimi (kişisel veri maskesi, yasak ifade) iletinin tamamına uygulanır.
 - Genel asistan ayarı Ayarlar › Asistanlar'da (GY, ADR-037 eki; react-hook-form + zod): aç/kapat, kurum talimatı ve
   genel sohbet yetenekleri — **Kod çalıştırma**, **Dosya ekleme**, **Belge araması**, **Kişisel bellek**, **Planlama** (varsayılan
   açık; çok adımlı işte gerektiğinde plan çıkarıp adım adım yürütür, kapalıyken genel asistan plan yapmaz),
@@ -534,7 +536,8 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 - **Genel sohbette sesli görüşme (GSA Kabul 5):** Ayarlar'daki **Sesli görüşme** anahtarı açık ve kişinin `voice.use`
   izni varsa alt çubukta "Sesli görüşme başlat" (dalga simgesi; Sohbet ekranında asistanlarda da bu simge ve ad).
   Bilet `POST /voice/agent/sessions` `{general: true}`; not: genel sohbetin sesli görüşmesi belge araması ve öteki
-  yetenekler olmadan çalışır, bu sohbete yazılmaz, yazısı `voice_call_retention_days` saklanır, ses saklanmaz.
+  yetenekler olmadan çalışır, bu sohbete yazılmaz, yazısı `voice_call_retention_days` saklanır ve kurumda görüşme
+  kayıtlarını görme yetkisi olanlar (`voice.calls.view`) okuyabilir, ses saklanmaz.
 - Sohbette genel hedefte dosya ekleme kapalıysa "+" ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
   ile reddeder); kod çalıştırma ve dosya ekleme ikisi de açıksa ek ham hâliyle de yüklenir (`raw=true`, 24 saat).
   Kurum ayarı okunamazsa genel hedefte ek düğmesi gösterilmez.

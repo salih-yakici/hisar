@@ -141,6 +141,17 @@ describe("Sohbet › ses düğmeleri", () => {
     expect(screen.getByRole("button", { name: "Sesli görüşme başlat" })).toBeInTheDocument()
   })
 
+  it("genel sohbetin görüşme notu yazının kimlerce okunabileceğini söyler (security şart 10)", async () => {
+    browserCanRecord()
+    stubApi(speech({ ...GENERAL, voice_call: true }))
+    await renderRoute(PAGE, VOICE)
+    await userEvent.click(await screen.findByRole("button", { name: "Sesli görüşme başlat" }))
+    expect(
+      await screen.findByText(/kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir, ses saklanmaz/)
+    ).toBeInTheDocument()
+    expect(screen.getByText(/belge araması ve öteki yetenekler olmadan çalışır/)).toBeInTheDocument()
+  })
+
   it("genel asistanda sesli görüşme kapalıysa yalnız yazdırma", async () => {
     browserCanRecord()
     stubApi(speech(GENERAL))
