@@ -28,6 +28,14 @@ kataloğu açılışta denetler (`backend/modules/inference/domain/reasoning.py`
 Tablo GPU dosyasına ve geçit kaydına girmez (seviye istek alanıdır, model sunucusu yeniden başlamaz); tablosu olmayan
 modelde alan görünmez.
 
+Görsel girdi (GR): sohbet modeli model bloğundaki `vision` tablosuyla resim kabul ettiğini, istek başına en çok
+resmi (`max_images`), yüklemede küçültme kenarını (`max_side`) ve resim başına bağlam tahminini (`image_tokens`,
+sunucuda ölçülen) bildirir. vLLM'de inference kataloğu argümanlarla tutarlılığı açılışta denetler
+(`backend/modules/inference/domain/vision.py`): tablo varsa `--language-model-only` yok, `--limit-mm-per-prompt`
+görüntüyü `max_images` / `max_side` ile, video ve sesi açıkça 0 yazar, `--allowed-media-domains` yalnızca `.invalid`
+adları içerir, `--allowed-local-media-path` ve `--enable-mm-embeds` yok; tablo yoksa sohbet modelinde
+`--language-model-only` zorunludur. Tablo geçit kaydına girmez; portal `GET /models` yalnızca `max_images`'ı verir.
+
 Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-app` (sunucuda `make gpu-up`) →
 `make models-sync` (LiteLLM modelleri + takım izinleri + indeksleme anahtarı; üretimde `update.sh` izleme hedeflerini
 de yeniler). Model yaşam döngüsü tek `state` satırıdır (ADR-026 eki): geçide, takım iznine, fiyata ve GPU'ya yalnızca
@@ -51,6 +59,15 @@ bulmaz, isteği geçirir.
 
 `turn_off_message_logging: true` kritik: istek ve cevap içeriği Langfuse'a gitmez,
 yalnızca meta veri gider (içerik `redacted-by-litellm` olarak görünür — doğrulandı).
+Bu ayar hata metnini kesmez: istisna iletisi konteyner loguna, Langfuse hata izine (`span.record_exception`) ve
+harcama kaydının hata alanına aynen gider. `redact_messages_in_exceptions: true` (LHR) LiteLLM'in hata
+iletisine eklediği ``Messages: `<ilk 100 karakter>` `` önizlemesi içindir: önizleme `litellm_debug_info`'dadır, yalnız
+DEBUG loguna ve uyarı kanalına (Slack / Teams `alerting`) çıkar; bu ayar oradan kaldırır. Konteyner logu, Langfuse ve
+harcama kaydı istisna metnini (`str(e)`) taşır; bu yol K1 A (dış uç kapalı) ve harcama süzgeciyle ele alınır.
+`general_settings.disable_error_logs` bilerek eklenmez (LHR K5: portal analitiğindeki "Hatalı" oranını ve kopan
+akışın kısmi harcamasını siler); harcama kaydında kalan hata metni LiteLLM'in kendi süzgecinden
+geçer, süzgeç yalnızca `store_prompts_in_spend_logs` kapalıyken çalışır (yapılandırma dosyasında ikisi de sabit;
+veritabanı ayarının ezmediği sunucu doğrulamasında, adım 3 c pozitif kontrolde ölçülür).
 Kiracı izde `metadata.user_api_key_auth_metadata.tenant_id` alanındadır; anahtar
 kiracının takımına bağlıysa `team_alias` da görünür.
 
@@ -91,6 +108,20 @@ koruyucular (`hisar-<kurum>`, `-sagla`; ADR-019, KR) ve uzlaştırıcıları da 
 ve sağlama kuralları Koruma Servisi profillerinde. Geçitte kalan eski koruyucu, politika ve bağları `make
 guardrails-sync` (ops CLI, ana anahtarla; tek seferlik, yeniden uygulanabilir) siler; `litellm-admin` portala koruyucu
 ve politika yazması ya da listelemesi vermez.
+
+**Resim kuralı (GR, ek katman):** LiteLLM resmi koruma isteğinde iki kez gönderir: `images` (liste içerikteki
+`image_url` adresleri) ve `structured_messages` satırının `image_url` parçası. guard-service ikisini de okur
+(`modules/guard/domain/images.py`, `services/image_gate.py`) ve istek tarafının üç aşamasında da (kural, anlam,
+yönlendirme) engeller: adres `data:image/(png|jpeg|webp);base64,` ile başlamıyorsa; resim `user` dışı ya da rolsüz
+satırdaysa; kurum çözülemiyorsa; kurumun `image_input_allowed`'ı 1 değilse (her istekte okunur, önbelleksiz; okunamazsa
+engel). Kural profilden, asistanın "Koruma kapalı"sından ve kurumun "Korumayı tamamen kapat"ından önce ve onlardan
+bağımsızdır. Engel bugünkü yanıtla döner: `Content blocked: image_input (input)` (agent-service 400 `content_blocked`,
+`details` `[{field: "rule", issue: "image_input"}, {field: "side", issue: "input"}]`;
+`hisar_core.gateway_errors.block_error`). Her koruyucu yalnızca kendisine gelen satırları görür: sistem satırındaki
+resmi `hisar-koruma-yonlendir` engeller; "tüm roller" üç aşamanın birleşimidir. Resmin içeriği denetlenmez (K4); adres ve
+bayt loglanmaz (logda kurum ve neden). Bu katman tek başına yeterli değildir: LiteLLM 1.103.4 yalnız resimli
+(metinsiz) istekte korumayı hiç çağırmaz (`guardrail_translation/handler.py:138`) ve servis erişilemezse istek
+`fail_open` geçer; asıl yaptırım agent-service (`ChatService.run`) ve harness'tadır (docs/07).
 
 **Koruma belirteci ve izler (ADR-104 Ek 5):** LiteLLM gelen başlıkları istek üst verisinde tutar (`metadata.headers`,
 `proxy_server_request.headers`; yalnızca kimlik başlıklarını gizler). Langfuse'a giden OTEL izi standart günlük üst
@@ -159,8 +190,9 @@ katmanı sayılır. Değerlendirme sırası:
 1. **Kurum:** `user_api_key_team_id` → kurum (platform `tenant_of_team`, 60 sn önbellek; bulunamayan takım da
    önbellekte). Takım kimliği LiteLLM'in doğruladığı anahtardan gelir: istemcinin gövdeye yazdığı
    `metadata` / `litellm_metadata.user_api_key_*` alanlarını LiteLLM siler (1.103.4, `/v1/chat/completions` ve
-   `/v1/completions` için canlı doğrulandı). Takımsız ya da tanınmayan takım (sistem anahtarı): geçer, sayılmaz,
-   metinsiz `guard.no_tenant` (anahtar özetinin ilk 12 karakteri) ve `hisar_guard_checks_total{outcome="no_tenant"}`.
+   `/v1/completions` için canlı doğrulandı; `/v1/completions` dışarıya kapalı, LHR). Takımsız ya da tanınmayan takım
+   (sistem anahtarı): geçer, sayılmaz, metinsiz `guard.no_tenant` (anahtar özetinin ilk 12 karakteri) ve
+   `hisar_guard_checks_total{outcome="no_tenant"}`.
 2. **Profil:** yalnızca imzalı koruma belirtecinden (`hisar-guard-token`, geçişte eski ad `x-hisar-guard-token` da;
    LiteLLM `extra_headers` ile iletir, koruma servisi önce yeni adı okur; RS256,
    `aud = guard-service`, imzalayan `guard-agent` / `guard-runs`, `tid` = takımın kurumu). İddiasız belirteç kurum
@@ -222,8 +254,9 @@ katmanı sayılır. Değerlendirme sırası:
      şimdiki profilin konularından yeniden kurulur, yargı ve sayım yok. Sistem iletisi farklı olan çağrı (ön arama
      yönlendiricisi ve kaynak denetimi `ROUTER_PROMPT`, alt asistan) ya da sistem iletisiz özet çağrısı ıskalar,
      talimat almaz.
-   - **Satırsız istek** (`/v1/completions`, `structured_messages` yok): girdi anlamı yine bu aşamada koşar ve engel
-     uygulanır; talimat eklenemediği için yönlendirme bulgusu `redirected` sayılmaz, yanıt `NONE`, belleğe yazılmaz.
+   - **Satırsız istek** (`/v1/completions`, yalnızca iç ağdan — dışarıya kapalı, LHR; `structured_messages` yok):
+     girdi anlamı yine bu aşamada koşar ve engel uygulanır; talimat eklenemediği için yönlendirme bulgusu
+     `redirected` sayılmaz, yanıt `NONE`, belleğe yazılmaz.
 5. **Karar:** maske → `GUARDRAIL_INTERVENED` + `texts`; işaret yalnızca sayılır; izle kipinde yalnızca taban uygulanır,
    gerisi "uygulansaydı" sayılır.
 6. **Akış (`incremental_diff`):** her turda birikmiş metin gelir; son tamamlanmış cümleye kadarı denetlenir, kalan kuyruk
@@ -269,13 +302,19 @@ uygulanır ve o cevabı koruma iletisiyle değiştirir (`content_blocked`, K5).
 | Yol | Girdi (maske / engel) | Çıktı akışsız | Çıktı akışlı | Bugünkü içerik filtresiyle |
 |---|---|---|---|---|
 | `/v1/chat/completions` (agent-service → LiteLLM sohbet; portal, ses, gömme, `/v1`) | var | var (engel 400, maske; araç argümanında yalnızca engel) | var: cümle cümle, maske, akış ortası engel; araç argümanında akış sonu engel | eşdeğer ya da güçlü (bugün akışta çıktı maskesi ve araç argümanı denetimi yok) |
-| `/v1/completions` (LiteLLM doğrudan) | var | var (engel 400) | **yok**: koruyucu çıktı için çağrılmaz | **eşdeğer** (ölçüldü: bugünkü içerik filtresi de akışlı çıktıyı denetlemiyor) |
+| `/v1/completions` (LiteLLM doğrudan; **dışarıya kapalı**, Traefik 403, LHR; yalnızca iç ağ) | var (dize istem) | var (engel 400) | **yok**: koruyucu çıktı için çağrılmaz | **eşdeğer** (ölçüldü: bugünkü içerik filtresi de akışlı çıktıyı denetlemiyor) |
 | `/v1/embeddings` (LiteLLM doğrudan) | var | — | — | eşdeğer (bugün de `pre_call`) |
 | Sistem anahtarı (takımsız) | geçer | geçer | geçer | aynı (bugün kurum koruyucusu yok) |
 
-**`/v1/completions` akışı (S1, belgelenmiş sınırlama):** akışlı yanıtta çıktı koruma denetiminden geçmez; girdi ve
-akışsız çıktı denetlenir. Ölçüm (2026-12-09, LiteLLM 1.103.4, sahte model): bugünkü içerik filtresi de bu yolda akışlı
-çıktıyı maskelemiyor ve engellemiyor (desen ve yasaklı kelime aynen aktı; akışsızda 400 ile engelledi); yeni yapı
+**`/v1/completions` dışarıya kapalı (LHR, ADR-104 madde 11 eki):** `api.*` üzerinde uç Traefik'in düz metin 403'ünü
+alır (`litellm-closed`, JSON gövdesi yok; OpenAI istemcisi `PermissionDeniedError` görür); müşteri
+`/v1/chat/completions` kullanır. Gerekçe: karışık dizi istemde (`["…", {…}]`) sözlükteki metin koruma denetimine
+girmeden modele gidebiliyordu ve biçimsiz istem LiteLLM'in hata iletisine (`prompt=…`) aynen yazılıyordu. İç ağda uç
+açık kalır; iç ağdan gelen biçimsiz istem logda kalır (açık risk). Doğrulama: `make proxy-test`.
+
+**`/v1/completions` akışı (S1, belgelenmiş sınırlama; yalnızca iç ağ):** akışlı yanıtta çıktı koruma denetiminden
+geçmez; girdi ve akışsız çıktı denetlenir. Ölçüm (2026-12-09, LiteLLM 1.103.4, sahte model): bugünkü içerik
+filtresi de bu yolda akışlı çıktıyı maskelemiyor ve engellemiyor (desen ve yasaklı kelime aynen aktı; akışsızda 400 ile engelledi); yeni yapı
 bugünle eşdeğerdir, gerileme yok. Akışlı çıktı denetimi gereken müşteri `/v1/chat/completions` kullanır.
 
 **İç denetim ucu:** `POST /internal/check` yalnızca portal-api'ye açık (Dene, kaydedilmemiş taslak da); kurum

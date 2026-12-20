@@ -16,6 +16,7 @@ from hisar_core.job_token import JobTokens
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.redis_client import redis_from_url
 from hisar_core.sealedbox import SealedBoxOpener
+from modules.conversations.adapters.s3_images import S3ImageReader
 from modules.docgen.adapters.http_renderer import HttpPresentationRenderer
 from modules.docgen.adapters.http_transport import HttpDocgenTransport
 from modules.docgen.api.deck_wire import DECKS, deck_from_json
@@ -39,7 +40,7 @@ from modules.harness.services.run_service import Handler, RunService
 from modules.harness.services.web_search_tool import WebSearchPorts
 from modules.harness.services.webhook_service import WebhookNotifier
 from modules.inference.adapters.toml_catalog import catalog
-from modules.inference.contract import ReasoningSpec, SamplingParam
+from modules.inference.contract import ModelCatalog, ReasoningSpec, SamplingParam, VisionSpec
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.services.catalog import InstalledAgentDirectory
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
@@ -153,6 +154,17 @@ def build_file_store(settings: AgentSettings, sessions: async_sessionmaker[Async
     return S3FileStore(S3Bucket(config, settings.sandbox_bucket), sessions, PgAuditLog)
 
 
+def build_image_reader(settings: AgentSettings, state: AppState) -> S3ImageReader | None:
+    """Sohbet resmi okuyucusu (GR, K8; agent-images, yalnızca okuma). Kova `state.images_bucket`'ta (kapanışta
+    kapatılır); sır tanımsızsa None (portal resmi modele adıyla gider)."""
+    if not settings.images_store_secret:
+        return None
+    state.images_bucket = S3Bucket(S3Config(settings.objectstore_endpoint, settings.images_store_user,
+                                            settings.images_store_secret, settings.objectstore_secure),
+                                   settings.conversations_bucket)
+    return S3ImageReader(state.images_bucket)
+
+
 def assistant_roles(s: AgentSettings) -> frozenset[str]:
     """Taslakta izinli roller (inference `available_models`, H18; bugün kiracıdan bağımsız)."""
     return frozenset(m.role for m in catalog(s.models_file, s.model_backend).available_models(None))
@@ -170,6 +182,20 @@ def model_reasoning(s: AgentSettings) -> Callable[[str], ReasoningSpec | None]:
     asistanın seviyesi çağrıda bununla temizlenir; yeteneği olmayan ya da asistana kapalı rolde None."""
     specs = {m.role: m.reasoning for m in catalog(s.models_file, s.model_backend).available_models(None)}
     return lambda role: specs.get(role)
+
+
+def model_vision(s: AgentSettings) -> Callable[[str], VisionSpec | None]:
+    """Rol → modelin resim girdisi (GR; inference `available_models`): asistan yolunda resimli istek bununla
+    denetlenir (görmesiz ya da asistana kapalı rolde None → 422 `image_input_unsupported`)."""
+    specs = {m.role: m.vision for m in catalog(s.models_file, s.model_backend).available_models(None)}
+    return lambda role: specs.get(role)
+
+
+def vision_by_name(models: ModelCatalog) -> Callable[[str], VisionSpec | None]:
+    """Dışarıya görünen model adı → resim girdisi (GR; düz model yolu): müşteri sohbet rollerinin adı
+    (`available_models`, rol takma adı dahil); öteki ad None (resimli istek 422, arızada kapalı)."""
+    specs = {m.name: m.vision for m in models.available_models(None)}
+    return lambda name: specs.get(name)
 
 
 def build_marketplace_source(settings: AgentSettings, state: AppState) -> MarketplaceAgentSource | None:

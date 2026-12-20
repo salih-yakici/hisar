@@ -123,6 +123,16 @@ def observe_full_autonomy_enabled() -> None:
     TASK_FULL_AUTONOMY_ENABLED.inc()
 
 
+# GR (K9, security koşul 6): sohbet resmi süpürücüsü kurum dizini okunamadığı ya da boş döndüğü için toptan silmeyi
+# atladı (reason: unreadable | empty); sürekli artıyorsa dizin ya da süpürücü rolü bozuk
+IMAGE_SWEEP_SKIPPED = Counter("hisar_image_sweep_skipped_total",
+                              "Kurum dizini okunamadığı / boş olduğu için atlanan resim süpürmesi", ["reason"])
+
+
+def observe_image_sweep_skipped(reason: str) -> None:
+    IMAGE_SWEEP_SKIPPED.labels(reason).inc()
+
+
 # FK'sız bütünlük (HS, ANAYASA K2): başka modüldeki silinmiş kayda işaret eden bağ sayısı; beklenen 0. Etiket bağın
 # türü (ör. conversations.assistant); kiracı yok.
 MODEL_RECONCILED = Counter("hisar_models_reconciled_total",

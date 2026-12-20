@@ -14,11 +14,15 @@ export interface ChatSpeaker {
   name: string
   avatar: ReactNode
 }
-/** Sohbete dosya ekleme (ADR-038): yükleme ve kaldırma çağırandan; en çok `max` dosya. */
+/** Resim neden eklenemez (GR): hata kodu, mesajı `errors.ts`'ten. Önce hedefin görmesi, sonra kurum anahtarı. */
+export type ChatImageBlock = "image_input_unsupported" | "image_input_not_allowed"
+/** Sohbete dosya ekleme (ADR-038): yükleme ve kaldırma çağırandan; en çok `max` dosya. `images` (GR): verilmezse
+ * resim türü seçicide yok, karar sunucuda; `allowed` → seçicide resim; kod → resim yüklenmez, çipte nedeni. */
 export interface ChatAttachments {
   upload: (file: File) => Promise<AttachmentRef>
   remove: (id: string) => Promise<void>
   max: number
+  images?: "allowed" | ChatImageBlock
 }
 /** Çalışma paneli için son koşunun durumu (Playground): canlı adımlar ya da son cevabın adımları. */
 export interface ChatActivity {

@@ -121,5 +121,10 @@
   "Genel sohbette hatırla": "Remember in general chat",
   "Önce asistanların not tutmasını aç; kapalıyken genel asistan da hatırlamaz.": "First allow agents to keep notes; while that is off, the general agent doesn't remember either.",
   "Açarsan Sohbet ekranındaki genel asistan da tercihlerini not alır ve sonraki sohbetlerde kullanır. Kapalı başlar.": "If you turn this on, the general agent in Chat also notes your preferences and uses them in later chats. It starts off.",
-  "Yazı, özet, çeviri; kurum belge bağladıysa erişebildiklerinde de arar": "Writing, summaries, translation; also searches linked documents you can access, if any"
+  "Yazı, özet, çeviri; kurum belge bağladıysa erişebildiklerinde de arar": "Writing, summaries, translation; also searches linked documents you can access, if any",
+  "Dosya veya resim ekle": "Attach file or image",
+  "Dosya veya resim ekle (PDF, Word, Excel, PowerPoint, metin; resim: PNG, JPEG, WebP; en çok {{max}})": "Attach file or image (PDF, Word, Excel, PowerPoint, text; images: PNG, JPEG, WebP; up to {{max}})",
+  "gönderirken küçültülür, konum ve EXIF bilgisi silinir": "downscaled when sent, location and EXIF data removed",
+  "Resim:": "Image:",
+  "Eklediğin resim bu sohbetle saklanır, sohbet silinince silinir.": "Images you attach are kept with this chat and deleted when the chat is deleted."
 }

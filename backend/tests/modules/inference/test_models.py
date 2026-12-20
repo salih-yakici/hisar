@@ -44,7 +44,7 @@ def _add_platform_model(raw, **spec) -> str:
     models = raw["vllm"]["models"]
     port = max(m.get("port", 0) for m in models.values()) + 1
     _block(raw, PLATFORM_TRIAL, {"kind": "chat", "customer": False, "port": port, "gpu_share": 0.0, "context": 8192,
-                                 "args": []} | spec)
+                                 "args": ["--language-model-only"]} | spec)
     return PLATFORM_TRIAL
 
 

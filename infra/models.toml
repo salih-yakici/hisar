@@ -85,12 +85,20 @@ image = "vllm/vllm-openai:qwen4@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a9
 # --trust-remote-code: tokenizer modelin deposunda (security incelemesi, Q4). Önbellek NVFP4 (tarif, H200);
 # --max-num-seqs: karma mimari (Gated DeltaNet) dizi başına durum bloğu ister, Qwen 3.8'deki gibi 256.
 # --engram-config cpu_offload false: n-gram tablosu GPU'da (TL kararı; tarif varsayılanı ana bellek)
-args = ["--trust-remote-code", "--language-model-only", "--enable-prefix-caching", "--max-num-seqs", "256",
+# Görsel girdi (GR): `--language-model-only` yok; aşağıdaki `vision` tablosuyla tutarlı olmalı (açılış denetimi,
+# backend/modules/inference/domain/vision.py). --limit-mm-per-prompt: istek başına en çok 4 resim, kenar 2048; model
+# resim ve video destekler (ses yok), video ve ses açıkça 0. --allowed-media-domains hisar.invalid: http(s) adresli
+# resim indirilmez (boş liste bütün alanlara izin verir; .invalid hiç çözülmez, RFC 2606); resim yalnızca data:
+# adresiyle. --mm-processor-kwargs max_pixels 2048²: işleyicinin piksel tavanı (sunucu adım 0, kayıt 2026-12-19-gr.md §6)
+args = ["--trust-remote-code", "--enable-prefix-caching", "--max-num-seqs", "256",
         "--kv-cache-dtype", "nvfp4", "--attention-config.indexer_kv_dtype", "fp8", "--disable-flashinfer-autotune",
         "--reasoning-parser", "qwen4", "--enable-auto-tool-choice", "--tool-call-parser", "qwen4",
         "--speculative-config", '{"method": "mtp", "num_speculative_tokens": 3, "index_share_for_mtp_iteration": true}',
         "--engram-config", '{"cpu_offload": false}',
-        "--default-chat-template-kwargs", '{"enable_thinking": false}']
+        "--default-chat-template-kwargs", '{"enable_thinking": false}',
+        "--limit-mm-per-prompt", '{"image": {"count": 4, "width": 2048, "height": 2048}, "video": 0, "audio": 0}',
+        "--allowed-media-domains", "hisar.invalid",
+        "--mm-processor-kwargs", '{"max_pixels": 4194304}']
 
 # Kaynak: huggingface.co/Qwen/Qwen4-35B-A3B-FP8 revizyon aeea6b31 generation_config.json (top_p 0.95, top_k 20;
 # vLLM generation_config "auto" bunu uygular); min_p ve presence_penalty orada yok → model kartı › Best Practices 0.0
@@ -113,6 +121,16 @@ presence_penalty = { min = 0.0, max = 2.0, default = 0.0, step = 0.1 }
 levels = ["none", "low", "high", "xhigh"]
 default = "none"
 suggested = "high"
+
+# Görsel girdi (GR, ADR-026 eki): tablo varsa model resim kabul eder (portal ek düğmesi, asistan API'si); argümanlar
+# yukarıda, açılışta denetlenir. Değerler sunucu adım 0'dan (2026-12-20, kayıt 2026-12-19-gr.md §6): 2048² resim 4098
+# jeton (512² 258, 1024² 1026; piksel tavanı çalışıyor), 4 resim 200 / 5 resim 400. Kodlayıcı önbelleği 8192 jeton:
+# aynı anda en çok 2 tam boy resim kodlanır (4 tam boy resimli istek ölçülmedi; adım 14). Tablo GPU compose'una girmez.
+# Geri dönüş: tablo silinir, `--language-model-only` geri gelir, görme argümanları çıkar.
+[vllm.models."qwen4-35b-a3b".vision]
+max_images = 4                  # istek başına en çok resim (--limit-mm-per-prompt image.count)
+max_side = 2048                 # piksel; yüklemede uzun kenar buna küçültülür (image.width / height)
+image_tokens = 4098             # resim başına bağlam tahmini (en büyük boyutta ölçülen)
 
 [vllm.models."qwen3.8-27b"]
 state = "standby"               # Q4 denemesi: beklemede (geri açma: active + roller)
@@ -181,7 +199,7 @@ dir = "Qwen3Guard-Gen-8B"
 port = 8005
 gpu_share = 0.15                # ~21 GB: 15,3 GB ağırlık + ~2 çalışma + ~3,6 GB önbellek (~24k token; 0,17'de 44k, 0,13'te ~1 GB kalıyordu)
 context = 8192
-args = []
+args = ["--language-model-only"]
 
 # Ses modelleri (ADR-088, SES): bağlam yok; tek fiyat price_in — transcription 1 DAKİKA ses, speech 1M KARAKTER
 # (başlangıç değeri; operatör konsolundan değişir). `family` voice modülünde modele özgü bağdaştırıcıyı seçer: model

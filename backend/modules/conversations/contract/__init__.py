@@ -1,6 +1,6 @@
 """conversations sözleşmesi (ANAYASA §2, B2; M5): konuşmalar, Agent Protocol thread'leri, sohbet çağrısının biçimi,
-ek, geri bildirim, soru konuları ve servis sözleşmeleri. Sözleşme paketi (M4 emsali): alt dosyalar aynı kurala
-tabidir; diğer modüller yalnızca `modules.conversations.contract` import eder.
+ek ve sohbet resmi, geri bildirim, soru konuları ve servis sözleşmeleri. Sözleşme paketi (M4 emsali): alt dosyalar
+aynı kurala tabidir; diğer modüller yalnızca `modules.conversations.contract` import eder.
 """
 from modules.conversations.contract.chat import (
     MAX_CONTENT,
@@ -25,11 +25,24 @@ from modules.conversations.contract.chat import (
     PendingActionInfo,
     clean_messages,
 )
+from modules.conversations.contract.images import (
+    IMAGES_PREFIX,
+    ImageReader,
+    ImageStore,
+    StoredImage,
+    image_key,
+    owned_by,
+    person_images_prefix,
+    person_segment,
+    tenant_images_prefix,
+    tenant_of,
+)
 from modules.conversations.contract.records import (
     EVENTS_CLASS,
     GENERAL,
     ON_ASSISTANT_DELETED,
     ON_COLLECTION_DELETED,
+    ON_USER_REMOVED,
     REASONS,
     TARGETS,
     WORKFLOW_CLASSES,
@@ -67,11 +80,13 @@ from modules.conversations.contract.threads import (
 __all__ = [
     "EVENTS_CLASS",
     "GENERAL",
+    "IMAGES_PREFIX",
     "MAX_CONTENT",
     "MAX_MESSAGES",
     "METADATA_MAX_CHARS",
     "ON_ASSISTANT_DELETED",
     "ON_COLLECTION_DELETED",
+    "ON_USER_REMOVED",
     "PORTAL_ASSISTANT",
     "REASONS",
     "TARGETS",
@@ -102,6 +117,8 @@ __all__ = [
     "Feedback",
     "FeedbackInput",
     "FeedbackLoop",
+    "ImageReader",
+    "ImageStore",
     "ModelGateway",
     "NotFound",
     "PendingActionInfo",
@@ -110,6 +127,7 @@ __all__ = [
     "QuestionSettings",
     "Satisfaction",
     "StorageMasker",
+    "StoredImage",
     "StoredMessage",
     "Target",
     "TargetKind",
@@ -118,4 +136,10 @@ __all__ = [
     "Threads",
     "clean_messages",
     "clean_metadata",
+    "image_key",
+    "owned_by",
+    "person_images_prefix",
+    "person_segment",
+    "tenant_images_prefix",
+    "tenant_of",
 ]

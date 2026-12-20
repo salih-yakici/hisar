@@ -1,1 +1,1 @@
-DZ4 adım 9 (ADR-096): iş akışları DBOSConfiguredInstance sınıflarına, kuyruk adları <modül>.<iş> biçimine ve EVAL_WORKFLOW evaluation.eval adına geçti; eski kuyruk satırları yeni kodda çözümlenmez.
+GR: conversations olay iş akışlarının (on_assistant_deleted / on_collection_deleted) DBOS adım çıktısı sayıdan [sayı, resim anahtarları]'na geçti; eski kodla başlamış iş yeni kodda kurtarılamaz, kuyruklar boşken dağıtılır.

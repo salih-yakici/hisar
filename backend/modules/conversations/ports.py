@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Protocol
 from uuid import UUID
 
-from hisar_core.limits import Limit
+from hisar_core.limits import Limit, LimitsService
 from modules.connections.contract import McpLookup
 from modules.conversations.contract import (
     Attachment,
@@ -112,7 +112,8 @@ class ConversationRepository(Protocol):
 
 
 class AttachmentRepository(Protocol):
-    """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin; yalnızca sahibi, bağlanmamışken silinebilir."""
+    """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin ya da resim anahtarı (göç 0126, GR); yalnızca sahibi,
+    bağlanmamışken silinebilir."""
 
     async def create(self, user_id: UUID, filename: str, doc_type: str, content: str, *, truncated: bool
                      ) -> Attachment: ...
@@ -123,9 +124,19 @@ class AttachmentRepository(Protocol):
 
     async def link(self, ids: list[UUID], conversation_id: UUID, seq: int) -> None: ...
 
-    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> str | bool: ...
+    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> Attachment | None:
+        """Silinen gönderilmemiş ek (ham dosyası ya da resmi çağıranca silinir); yoksa None."""
+        ...
 
     async def set_raw(self, attachment_id: UUID, key: str, ttl_h: int) -> None: ...
+
+    async def create_image(self, user_id: UUID, attachment_id: UUID, filename: str, key: str) -> Attachment:
+        """Resim eki (GR): metinsiz satır, nesne anahtarıyla."""
+        ...
+
+    async def image_keys(self, user_id: UUID, conversation_id: UUID | None = None) -> list[str]:
+        """Kişinin (verilirse o konuşmanın) konuşmalarına bağlı resim anahtarları."""
+        ...
 
 
 class RateLimiter(Protocol):
@@ -175,6 +186,12 @@ class ConversationsUnit(Protocol):
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 
+    @property
+    def limits(self) -> LimitsService:
+        """Kurumun kısıt değerleri (platform mekanizması, `limit.changed` aynı işlemde). conversations yalnızca kurumun
+        sohbette resim anahtarını (`Limit.IMAGE_INPUT_ALLOWED`, GR K4) aralık içinde yazar; başka kısıt yazmaz."""
+        ...
+
 
 ConversationsScope = Callable[[UUID], AbstractAsyncContextManager[ConversationsUnit]]
 
@@ -215,5 +232,21 @@ class RetentionStore(Protocol):
 
     async def clear_expired_raw(self) -> int: ...
 
+    def released_images(self) -> list[str]:
+        """Bu kapsamda silinen satırların resim anahtarları (konuşmayla ya da gönderilmeden giden; GR): nesneleri
+        çağıran işlem sonrası siler."""
+        ...
+
+    async def image_keys(self) -> set[str]:
+        """Kurumun bütün resim satırlarının anahtarları (süpürücü yetim nesneyi bununla ayırır)."""
+        ...
+
 
 RetentionScope = Callable[[UUID], AbstractAsyncContextManager[RetentionStore]]
+
+
+class TenantPresence(Protocol):
+    """Kurum kaydı, durumundan bağımsız (bekleyen, reddedilen, askıdaki dahil) hâlâ var mı (GR K9 süpürücüsü,
+    security koşul 6): toptan silmeden önce dizinden ayrı ikinci denetim. Uygulaması bileşimde (platform kaydı)."""
+
+    async def exists(self, tenant_id: UUID) -> bool: ...

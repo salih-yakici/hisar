@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.studio.assistants import assistant_out, tenant_templates
+from apps.portal_api.api.studio.assistants import assistant_out, tenant_templates, vision_roles
 from apps.portal_api.api.studio.schemas import (
     AssistantOut,
     AssistantVersionDetailOut,
@@ -34,10 +34,11 @@ async def publish_check(assistant_id: UUID, principal: Principal = Depends(curre
 @router.post("/assistants/{assistant_id}/publish", response_model=AssistantOut)
 async def publish(assistant_id: UUID, body: PublishIn, principal: Principal = Depends(current_principal),
                   svc: AssistantPublishing = Depends(get_publishing_service),
-                  catalog: dict[str, Template] = Depends(tenant_templates)):
+                  catalog: dict[str, Template] = Depends(tenant_templates),
+                  vision: frozenset[str] = Depends(vision_roles)):
     """Taslağı yeni sürüm olarak yayınla: `all` → Sohbet, API ve gömülü pencere bu sürümü çalıştırır; `test` →
     yalnızca test ortamı (`assistant:<ad>@test`, testteki gömme)."""
-    return assistant_out(await svc.publish(principal, assistant_id, body.note, body.target), catalog, principal)
+    return assistant_out(await svc.publish(principal, assistant_id, body.note, body.target), catalog, principal, vision)
 
 
 @router.get("/assistants/{assistant_id}/promote-check", response_model=PublishCheckOut)
@@ -51,9 +52,10 @@ async def promote_check(assistant_id: UUID, principal: Principal = Depends(curre
 @router.post("/assistants/{assistant_id}/promote", response_model=AssistantOut)
 async def promote(assistant_id: UUID, principal: Principal = Depends(current_principal),
                   svc: AssistantPublishing = Depends(get_publishing_service),
-                  catalog: dict[str, Template] = Depends(tenant_templates)):
+                  catalog: dict[str, Template] = Depends(tenant_templates),
+                  vision: frozenset[str] = Depends(vision_roles)):
     """Test sürümünü üretime al (yeni sürüm açılmaz)."""
-    return assistant_out(await svc.promote(principal, assistant_id), catalog, principal)
+    return assistant_out(await svc.promote(principal, assistant_id), catalog, principal, vision)
 
 
 @router.get("/assistants/{assistant_id}/versions", response_model=list[AssistantVersionOut])
@@ -76,9 +78,10 @@ async def version(assistant_id: UUID, version: int, principal: Principal = Depen
 @router.post("/assistants/{assistant_id}/versions/{version}/restore", response_model=AssistantOut)
 async def restore(assistant_id: UUID, version: int, body: RestoreIn, principal: Principal = Depends(current_principal),
                   svc: AssistantPublishing = Depends(get_publishing_service),
-                  catalog: dict[str, Template] = Depends(tenant_templates)):
+                  catalog: dict[str, Template] = Depends(tenant_templates),
+                  vision: frozenset[str] = Depends(vision_roles)):
     """Eski sürüme dön: içeriği yeni sürüm olarak yayınlanır, taslak da ona eşitlenir."""
-    return assistant_out(await svc.restore(principal, assistant_id, version, body.note), catalog, principal)
+    return assistant_out(await svc.restore(principal, assistant_id, version, body.note), catalog, principal, vision)
 
 
 def _version_out(v: AssistantVersion, active: int | None, test: int | None = None) -> AssistantVersionOut:

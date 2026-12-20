@@ -20,6 +20,7 @@ _SELECT = """
            pv.fingerprint AS published_fingerprint, pv.published_at,
            jsonb_typeof(pv.definition -> 'voice') = 'object' AS published_voice,
            coalesce(pv.definition ->> 'code_exec' = 'true', false) AS published_code_exec,
+           pv.definition ->> 'model' AS published_model,
            CASE WHEN a.avatar = 'upload' THEN 'upload:' || left(av.sha256, 12) ELSE a.avatar END AS avatar,
            coalesce(array_agg(ac.collection_id ORDER BY ac.collection_id)
                     FILTER (WHERE ac.collection_id IS NOT NULL), '{{}}') AS collection_ids
@@ -40,7 +41,7 @@ def _assistant(r: Row[Any]) -> Assistant:
                      r.avatar, r.published_version, r.published_fingerprint, r.published_at, r.draft_changed_at,
                      r.test_version, tuple(r.allowed_groups or ()), r.archived_at, r.template_dismissed_version,
                      tuple(r.view_groups or ()), tuple(r.edit_groups or ()), tuple(r.delete_groups or ()),
-                     bool(r.published_voice), bool(r.published_code_exec))
+                     bool(r.published_voice), bool(r.published_code_exec), r.published_model)
 
 
 class PgAssistantRepository:

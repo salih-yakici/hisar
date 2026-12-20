@@ -165,7 +165,8 @@ async def test_team_gets_only_customer_models_and_sync_updates_teams_and_ingest_
     from modules.platform.adapters.litellm_admin import SYSTEM_INGEST_ALIAS
     raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
     models = raw["vllm"]["models"]
-    models["deneme-platform"] = {"kind": "chat", "customer": False, "context": 8192, "args": [], "gpu_share": 0.0,
+    models["deneme-platform"] = {"kind": "chat", "customer": False, "context": 8192, "gpu_share": 0.0,
+                                 "args": ["--language-model-only"],
                                  "port": max(m.get("port", 0) for m in models.values()) + 1}
     cat = parse(raw, "vllm")
     platform = cat.models["deneme-platform"].name

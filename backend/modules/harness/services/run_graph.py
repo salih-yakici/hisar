@@ -41,6 +41,7 @@ from modules.harness.services.harness_tools import (
     read_tool,
     reopened,
 )
+from modules.harness.services.image_layer import ImageLayer
 from modules.harness.services.plan_tool import PlanGate, PlanTool
 from modules.harness.services.planner import Planner
 from modules.harness.services.run_layers import (
@@ -129,7 +130,9 @@ class RunGraph:
             middleware, *store, *clearing, *([summary] if summary else []),
             context_budget(r.room, r.measured, pages, step),
             *await self.plan_gate(r),
-            *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser), *layers],
+            *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser),
+            # Resim (GR): yalnızca kök koşunun ana model çağrısında, model çağıran katmanların en içinde
+            *([ImageLayer(r.model)] if r.sub.depth == 0 and ctx.images is not None else []), *layers],
             checkpointer=r.saver, context_schema=RunContext, response_format=r.sub.response_format)
         config: dict[str, Any] = {"recursion_limit": recursion_limit(agent, r.max_turns)}
         if r.saver is not None:                # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır

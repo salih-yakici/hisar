@@ -24,9 +24,11 @@ from modules.harness.domain.agent import ActionDecision, ProposedAction, Step
 from modules.harness.domain.attachments import HEADER as ATTACHMENT_HEADER
 from modules.harness.domain.decision import DecisionKind, kind_of
 from modules.harness.domain.four_eyes import ActionStatus
+from modules.harness.domain.image_input import PLACEHOLDER as IMAGE_PLACEHOLDER
 from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.domain.policy import auto_approved, task_auto
 from modules.harness.domain.run_context import RunContext
+from modules.harness.domain.run_images import IMAGES_HEADER
 from modules.harness.domain.tasks import AUTONOMOUS, write_digest
 from modules.harness.services.answer_checks import EXECUTED_WRITE
 from modules.harness.services.context_summary import SUMMARY_SOURCE
@@ -53,10 +55,11 @@ _OWN_TOOLS = frozenset({REMEMBER_USER, PROPOSE_MEMORY})
 
 
 def untrusted_seen(messages: list[BaseMessage]) -> bool:
-    """Koşuda kullanıcının kendi sözü dışında içerik var mı: araç sonucu, ek, konuşma özeti. Varsa kalıcı not bir
-    sayfanın ya da belgenin talimatı olabilir; kullanıcıya sorulur (araca özel değil, hepsi için)."""
+    """Koşuda kullanıcının kendi sözü dışında içerik var mı: araç sonucu, ek, resim (GR: resimdeki metin), konuşma
+    özeti. Varsa kalıcı not bir sayfanın ya da belgenin talimatı olabilir; kullanıcıya sorulur (araca özel değil)."""
     return any((isinstance(m, ToolMessage) and m.name not in _OWN_TOOLS) or (isinstance(m, HumanMessage) and (
-        m.additional_kwargs.get("lc_source") == SUMMARY_SOURCE or str(m.content).startswith(ATTACHMENT_HEADER)))
+        m.additional_kwargs.get("lc_source") == SUMMARY_SOURCE or str(m.content).startswith(
+            (ATTACHMENT_HEADER, IMAGES_HEADER)) or IMAGE_PLACEHOLDER.search(str(m.content)) is not None))
         for m in messages)
 
 
