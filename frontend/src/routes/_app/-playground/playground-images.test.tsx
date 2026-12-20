@@ -1,9 +1,11 @@
 /** Playground › Dene › resim eki (GR): ek düğmesi resmi yalnızca denenen model görüyorsa (`GET /models` `vision`) ve
  * kurum anahtarı açıksa kabul eder; değilse resim yüklenmez, çipte ne yapılacağı yazar (kural sohbetle aynı). */
-import { screen } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { availableModelsQueryOptions } from "@/lib/models/api"
+import { tenantMeKeys } from "@/lib/tenant-limits/api"
 import { me, renderRoute, stubApi, type Routes } from "@/test/app-router"
 
 const ADMIN = me(["studio.assistants.manage", "conversations.chat.use"])
@@ -99,8 +101,19 @@ describe("Playground › Dene › resim eki", () => {
   it("kurum yanıtında kısıt yoksa kapalı sayılır (önerilen varsayılana düşmez)", async () => {
     const limits = { chat_attachments_per_message: 3, voice_call_retention_days: 30 }
     stubApi({ ...routes(), "/tenants/me": { ...tenant(1), limits } })
-    await renderRoute(PAGE, ADMIN)
-    expect(await screen.findByRole("button", { name: "Dosya ekle" })).toBeInTheDocument()
+    const opened = spyUploads()
+    const { queryClient } = await renderRoute(PAGE, ADMIN)
+    // Kurum ve model yanıtları gelmeden de "Dosya ekle" görünür: önce ikisi yüklenmiş olmalı
+    await waitFor(() => {
+      expect(queryClient.getQueryData(tenantMeKeys.me)).toBeDefined()
+      expect(queryClient.getQueryData(availableModelsQueryOptions.queryKey)).toBeDefined()
+    })
+    await screen.findByRole("button", { name: "Dosya ekle" })
+    await pickImage()
+    expect(opened).toEqual([])
+    expect(screen.getByRole("list", { name: "Eklenen dosyalar" })).toHaveTextContent(
+      "Kurumunuzda sohbette resim kapalı."
+    )
   })
 
   it("görme modeli ve kurum açık: seçicide resim, resim yüklenir", async () => {
