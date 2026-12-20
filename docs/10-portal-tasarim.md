@@ -514,8 +514,9 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 - **Resim eki (GR, K4–K6):** seçicide PNG, JPEG, WebP yalnızca hedef resim görüyorsa (asistanın yayın sürümünün modeli
   ya da genel sohbetin modeli: vitrin / genel asistan `image_input`), kurumda "Sohbette resim" açıksa (`/tenants/me` ›
   `limits.image_input_allowed`; kısıt gelmezse kapalı) ve genel hedefte dosya ekleme açıksa; düğme "Dosya veya resim
-  ekle". Kural `features/conversations/images.ts`, önce hedefin görmesi sonra kurum anahtarı; koleksiyon sohbeti resim
-  almaz. Resim almayan hedefe resim (sürükle-bırak ya da "bütün dosyalar") yüklenmez; çipte `errors.ts` metni, ne
+  ekle". Kural `lib/chat/images.ts`, önce hedefin görmesi sonra kurum anahtarı; koleksiyon sohbeti resim almaz.
+  Playground'da (Dene) hedef denenen modeldir (`GET /models` `vision`; kaydedilmemiş model seçimi de), kurum anahtarı
+  aynı. Resim almayan hedefe resim (sürükle-bırak ya da "bütün dosyalar") yüklenmez; çipte `errors.ts` metni, ne
   yapılacağıyla: "Bu asistan resim okuyamıyor. Resmi kaldır ya da resim okuyabilen bir asistan seç." / "Kurumunuzda
   sohbette resim kapalı. Kurum yöneticisi Ayarlar › Kurum bölümünden açabilir." Hazır resim çipi tarayıcıda okunan
   `data:` önizleme (`FileReader`, CSP `img-src 'self' data:`; sunucu resmi hiçbir yanıtta döndürmez), ad, boyut ve

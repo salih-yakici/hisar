@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { chatImages } from "@/features/conversations/images"
+import { chatImages } from "@/lib/chat/images"
 
 describe("chatImages (GR)", () => {
   it("hedef görüyor ve kurum açık → resim kabul edilir", () => {

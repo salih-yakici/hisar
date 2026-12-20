@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { ChatDecision, ChatMessageIn, ChatProgress } from "@/lib/chat/types"
 import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/chat/hooks"
+import { useModelChatImages } from "@/lib/chat/images"
 import { deleteAttachment, uploadAttachment } from "@/lib/chat/api"
 import type { PlaygroundModel } from "@/lib/models/api"
 import { asString, useSessionState } from "@/lib/session-state"
@@ -155,6 +156,7 @@ function AssistantPlayground({
     model !== saved.model ||
     temperature !== saved.temperature ||
     collectionIds.length !== assistant.collection_ids.length
+  const images = useModelChatImages(model) // resim eki (GR): denenen modelin görmesi ve kurum anahtarı
   const draft: AssistantDraft = { definition: { ...saved, model, temperature }, collection_ids: collectionIds }
   const target = { kind: "assistant", id: assistant.id } as const
   const conversation = useConversationChat(target, conversationId ?? null)
@@ -356,6 +358,7 @@ function AssistantPlayground({
             upload: (file) => uploadAttachment(file, !!saved.code_exec),
             remove: deleteAttachment,
             max: attachmentMax,
+            images,
           }}
           send={send}
           voice={
