@@ -76,3 +76,29 @@ async def test_invalid_input_disabled_blocked_and_unauthenticated(client, idp, w
     assert (await client.get(f"/projects/{pid}")).status_code == 200          # veri silinmedi
     client.cookies.clear()
     assert (await client.get("/projects")).status_code == 401
+
+
+async def test_project_chat_and_conversation_filter(client, idp, world, guard, assistants):
+    """KPA adım 4: `POST /chat` `project_id` ile yeni sohbeti projeye yazar, talimatı koşu bağlamına koyar;
+    `GET /conversations?project_id=` yalnızca sahibinin o projedeki sohbetleri; başkasının projesi 404."""
+    t = await _setup(client, idp, world)
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye"))
+    pid = (await _create(client, {"name": "Bütçe", "instructions": "Madde madde yaz."}))["id"]
+    r = await client.post("/chat", json={"message": "Selam", "project_id": pid}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    cid = r.json()["conversation_id"]
+    assert assistants.calls[-1]["metadata"]["hisar_project"] == {"instructions": "Madde madde yaz."}
+    r = await client.post("/chat", json={"message": "x", "conversation_id": cid, "project_id": pid}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+    await client.post("/chat", json={"message": "Proje dışı"}, headers=CSRF)
+    listed = (await client.get("/conversations", params={"project_id": pid})).json()
+    assert [(c["id"], c["project_id"]) for c in listed] == [(cid, pid)]
+    assert (await client.get(f"/projects/{pid}")).json()["conversation_count"] == 1
+    r = await client.get("/conversations", params={"project_id": pid, "kind": "general"})
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+    await sign_in(client, idp, claims("u-acme"))                       # kurum yöneticisi
+    r = await client.post("/chat", json={"message": "x", "project_id": pid}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "project_not_found")
+    r = await client.get("/conversations", params={"project_id": pid})
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "project_not_found")

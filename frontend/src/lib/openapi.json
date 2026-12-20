@@ -5093,6 +5093,18 @@
             "title": "Message Count",
             "type": "integer"
           },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
           "target_id": {
             "anyOf": [
               {
@@ -7700,6 +7712,18 @@
             "minLength": 1,
             "title": "Message",
             "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
           }
         },
         "required": [
@@ -21200,6 +21224,7 @@
     },
     "/chat": {
       "post": {
+        "description": "`project_id` (KPA): yeni sohbeti kişisel projende aç; proje talimatıyla cevaplanır.",
         "operationId": "chat_chat_post",
         "requestBody": {
           "content": {
@@ -21940,7 +21965,7 @@
         "summary": "Delete All Conversations"
       },
       "get": {
-        "description": "Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id` ya da\n`kind=general`; süzgeçsiz bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037).",
+        "description": "Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id`,\n`kind=general` ya da `project_id` (kendi kişisel projenin sohbetleri, KPA); süzgeçsiz bütün konuşmalar (Sohbet\nekranı geçmişi, ADR-037).",
         "operationId": "list_conversations_conversations_get",
         "parameters": [
           {
@@ -21992,6 +22017,23 @@
                 }
               ],
               "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
             }
           }
         ],

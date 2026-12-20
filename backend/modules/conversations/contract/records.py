@@ -46,6 +46,7 @@ class Conversation:
     created_at: datetime
     updated_at: datetime
     target_name: str | None = None    # asistan / koleksiyon adı (liste için); general'de yok
+    project_id: UUID | None = None    # kişisel projenin sohbeti (KPA; yalnızca genel hedef)
 
 
 @dataclass(frozen=True)

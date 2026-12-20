@@ -400,13 +400,15 @@ ADR-068; şemalar `portal_api/api/conversations_schemas.py`). Uçlar ve biçimle
 ```
 POST /collections/{id}/chat[/stream]      {message, conversation_id?}  → ChatOut + conversation_id
 POST /assistants/{id}/chat[/stream]       {message, conversation_id?}  → ChatOut + conversation_id
-POST /chat[/stream]                       {message, conversation_id?, attachment_ids?}  → ChatOut + conversation_id
-                                                                         (genel asistan)
+POST /chat[/stream]                       {message, conversation_id?, attachment_ids?, project_id?}
+                                                                         → ChatOut + conversation_id (genel asistan;
+                                                                         project_id yalnızca yeni sohbette, KPA)
 POST /chat/attachments[?raw=true]         multipart file  → 201 {id, filename, chars, truncated, image?}   (ADR-038, GR)
 GET  /files/{id}                          → 200 dosya (her zaman ek olarak)                       (ADR-042)
 DELETE /chat/attachments/{id}             → 204 (yalnızca gönderilmemiş ek)
-GET  /conversations[?assistant_id=|collection_id=|kind=general]  → [{id, target_kind, target_id, target_name,
-                                                       title, message_count, created_at, updated_at}]
+GET  /conversations[?assistant_id=|collection_id=|kind=general|project_id=]  → [{id, target_kind, target_id,
+                                                       target_name, title, message_count, created_at, updated_at,
+                                                       project_id}]
                                                        (kendi, en yeni önce, 50; süzgeçsiz: hepsi)
 GET  /conversations/{id}                  → {conversation, messages[{role, content, sources[], created_at}]}
 DELETE /conversations/{id}                → 204          DELETE /conversations → {deleted}
@@ -447,6 +449,9 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   modele ve sandbox'a gitmez, silinmez; anahtar açılınca geri gelir. Belge araması açıksa (`documents`) gruplar genel
   sohbete bağlı koleksiyonlarla asistandaki kuralla hesaplanır, kapalıysa boştur. Konuşma kimliği kalıcı çalışma
   alanının anahtarıdır (ADR-053; asistan sohbetiyle aynı).
+- En çok bir süzgeç (`assistant_id`, `collection_id`, `kind`, `project_id`); birden çoğu 422 `validation_error`.
+  `project_id`: kendi kişisel projenin sohbetleri (KPA; başkasının projesi 404 `project_not_found`, kurumda projeler
+  kapalıysa 403 `projects_disabled`). `project_id` alanı proje dışı sohbette `null`.
 - Süzgeçsiz liste Sohbet ekranının geçmişidir; `target_name` asistan / koleksiyon adı ya da "Genel asistan".
 - `message` biçiminde geçmiş sunucudan gelir (son 19 ileti + yeni soru; agent-service token bütçesiyle
   pencereler); `conversation_id` yoksa yeni konuşma açılır (başlık ilk sorudan). Soru + cevap (+ kaynaklar)
@@ -490,6 +495,14 @@ ProjectOut = {id, name, instructions, conversation_count, created_at, updated_at
   silinen sohbet sayısı).
 - **Idempotency:** `POST`'ta aynı `Idempotency-Key` ve gövdeyle tekrar yeni proje açmaz, ilkinin güncel hâlini döner;
   başka gövdeyle 422 `idempotency_key_reused`.
+- **Projede sohbet (KPA adım 4):** `POST /chat[/stream]` gövdesinde `project_id` yeni genel sohbeti o projeye
+  yazar (`conversation_id` ile birlikte 422 `validation_error`; asistan ve koleksiyon sohbetinde alan yok). Kendi
+  projen değilse 404 `project_not_found`, kurumda projeler kapalıysa 403 `projects_disabled`. Devam isteğinde proje
+  konuşmanın kendi kaydından okunur (istemciden alınmaz); talimat her turda güncel proje kaydından koşu bağlamına
+  girer (`metadata.hisar_project = {instructions}`, yalnızca portal sohbet anahtarıyla; proje adı ve kimliği
+  gönderilmez). Talimat boşsa ya da kurum projeleri kapattıysa anahtar konmaz: var olan proje sohbeti talimatsız
+  sürer, geçmişte `project_id` ile görünmeye devam eder. Proje sohbeti bugünkü saklama süresine tabidir; saklama
+  süpürücüsü projeyi silmez.
 - **Silme:** proje silinince sohbetleri, iletileri, ekleri, geri bildirimi (CASCADE) ve sohbet resimleri (işlem
   sonrası; silinemezse süpürücü) gider — tekil sohbet silmesiyle aynı temizlik. `conversation_count` silme onayındaki
   sayıdır. Kullanıcı kurumdan çıkarılınca projeleri de gider.
@@ -1458,7 +1471,8 @@ PUT    /tenants/me/sandbox-internet {mode}       → {mode}
   kanal değiştiremez): yazma araçları verilmez, tarayıcı yok, istemde konuşma dili ipucu. Araç kuralı ve koşu
   kanallarına `voice` (göç 0090).
 - Asistan sohbetinde portal-api `metadata.hisar_workspace = <konuşma kimliği>` gönderir (kalıcı çalışma alanı; yalnızca
-  portal sohbet anahtarından kabul edilir).
+  portal sohbet anahtarından kabul edilir). Kişisel projenin genel sohbetinde ayrıca `metadata.hisar_project =
+  {instructions}` (KPA; yalnızca portal sohbet anahtarı ve genel hedef, aksi yok sayılır).
 
 ### Ajan pazaryeri (MP adım 3, owner/admin; kapalı altyapı)
 

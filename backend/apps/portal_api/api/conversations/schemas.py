@@ -19,6 +19,13 @@ class GeneralChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=PORTAL_CONTENT_MAX)     # asıl sınır kurumdan
     conversation_id: UUID | None = None
     attachment_ids: list[UUID] = Field(default_factory=list[UUID], max_length=10)   # ADR-038; sınır kısıtlardan
+    project_id: UUID | None = None    # KPA: yeni sohbet bu kişisel projede (devamda konuşmanın kendi projesi)
+
+    @model_validator(mode="after")
+    def _project_only_new(self):
+        if self.project_id is not None and self.conversation_id is not None:
+            raise ValueError("project_id yalnızca yeni sohbette (conversation_id olmadan)")
+        return self
 
 
 class AttachmentOut(OutModel):
@@ -172,6 +179,7 @@ class ConversationOut(OutModel):
     message_count: int
     created_at: datetime
     updated_at: datetime
+    project_id: UUID | None = None    # kişisel projenin sohbeti (KPA); proje dışında boş
 
 
 class ConversationMessageOut(OutModel):

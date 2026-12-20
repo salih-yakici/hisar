@@ -27,9 +27,10 @@ from modules.conversations.domain.project import (
     clean_name,
     require_open,
 )
-from modules.conversations.ports import ConversationsScope, ConversationsUnit
+from modules.conversations.ports import ConversationsScope
 from modules.conversations.services.actors import current_user_id
 from modules.conversations.services.image_upload import release_images
+from modules.conversations.services.project_turn import owned_project
 from modules.guard.contract import (
     KEYWORD_BLOCK_LABEL,
     CheckResult,
@@ -55,13 +56,6 @@ def screened_text(result: CheckResult) -> str:
         label = result.blocked_by if result.blocked_by and result.blocked_by != KEYWORD_BLOCK_LABEL else ""
         raise block_error(label, "input", result.refusal)
     return result.text
-
-
-async def _project(uow: ConversationsUnit, user_id: UUID, project_id: UUID) -> Project:
-    found = await uow.projects.get(user_id, project_id)
-    if found is None:                  # başkasının (yönetici dahil) ve başka kurumun projesi de buraya düşer: 404
-        raise AppError(*PROJECT_NOT_FOUND)
-    return found
 
 
 class ProjectService:
@@ -91,7 +85,7 @@ class ProjectService:
         async with self._scope(actor.tenant_id) as uow:
             user_id = await current_user_id(uow, actor)
             require_open(await uow.effective_limits())
-            return await _project(uow, user_id, project_id)
+            return await owned_project(uow, user_id, project_id)
 
     async def create(self, actor: Principal, name: str, instructions: str = "",
                      idempotency_key: str | None = None) -> Project:
@@ -106,7 +100,7 @@ class ProjectService:
                 fingerprint = canonical_digest({"user": str(user_id), "name": name, "instructions": instructions})
                 stored = await uow.idempotency.reserve(IDEMPOTENCY_SCOPE, idempotency_key, fingerprint)
                 if stored is not None:
-                    return await _project(uow, user_id, UUID(str(stored["id"])))
+                    return await owned_project(uow, user_id, UUID(str(stored["id"])))
             if await uow.projects.count(user_id) >= limit:
                 raise AppError("project_limit_reached", 409, f"Proje sınırı ({limit}) dolu")
             project = await uow.projects.create(user_id, name, await self._screened(actor.tenant_id, instructions))
@@ -123,7 +117,7 @@ class ProjectService:
             user_id = await current_user_id(uow, actor)
             limits = await uow.effective_limits()
             require_open(limits)
-            current = await _project(uow, user_id, project_id)
+            current = await owned_project(uow, user_id, project_id)
             new_name = clean_name(name) if name is not None else current.name
             new_instructions = current.instructions
             # Değişmeyen talimat yeniden denetlenmez ve düşürülen sınıra takılmaz (kırpma harness'ta, istemde)
@@ -141,7 +135,7 @@ class ProjectService:
         async with self._scope(actor.tenant_id) as uow:
             user_id = await current_user_id(uow, actor)
             require_open(await uow.effective_limits())
-            await _project(uow, user_id, project_id)
+            await owned_project(uow, user_id, project_id)
             conversations = await uow.projects.conversation_ids(user_id, project_id)
             keys = [k for c in conversations for k in await uow.attachments.image_keys(user_id, c)]
             if not await uow.projects.delete(user_id, project_id):

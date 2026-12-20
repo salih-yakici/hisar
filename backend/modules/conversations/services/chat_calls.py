@@ -242,9 +242,13 @@ class CallSender:
 
 
 def with_extras(call: Call, attachments: list[dict[str, Any]] | None = None, action: dict[str, Any] | None = None,
-                workspace: UUID | None = None, summary: str | None = None) -> Call:
+                workspace: UUID | None = None, summary: str | None = None,
+                project_instructions: str | None = None) -> Call:
     """Yalnızca portal sohbet anahtarından okunan ekler: dosya metni (ADR-038), onay kararı (ADR-040), kalıcı
-    çalışma alanı = konuşma kimliği (ADR-053), konuşmanın saklı özeti (AM2; "" → kip açık, henüz özet yok)."""
+    çalışma alanı = konuşma kimliği (ADR-053), konuşmanın saklı özeti (AM2; "" → kip açık, henüz özet yok),
+    kişisel projenin talimatı (KPA; boşsa anahtar yok, proje adı ve kimliği gönderilmez)."""
+    if project_instructions:
+        call.metadata["hisar_project"] = {"instructions": project_instructions}
     if summary is not None:
         call.metadata["hisar_summary"] = {"text": summary}
     if attachments:
