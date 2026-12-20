@@ -32,7 +32,8 @@ class FakeRecorder {
     this.onstop?.()
   }
 }
-const STREAM = { getTracks: () => [{ stop: () => {} }] }
+const trackStop = vi.fn()
+const STREAM = { getTracks: () => [{ stop: trackStop }] }
 
 function stubMicrophone(allow = true) {
   vi.stubGlobal("MediaRecorder", FakeRecorder)
@@ -45,7 +46,7 @@ function stubMicrophone(allow = true) {
 function renderChat(over: { attachments?: ChatAttachments; dictation?: boolean } = {}) {
   const send = vi.fn()
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-  render(
+  const view = render(
     <QueryClientProvider client={client}>
       <ChatConversation
         send={send}
@@ -57,14 +58,17 @@ function renderChat(over: { attachments?: ChatAttachments; dictation?: boolean }
       />
     </QueryClientProvider>
   )
-  return { send, box: () => screen.getByRole("textbox", { name: "Mesajın" }) }
+  return { send, unmount: view.unmount, box: () => screen.getByRole("textbox", { name: "Mesajın" }) }
 }
 
 const dictate = () => screen.getByRole("button", { name: "Konuşarak yaz" })
 
 beforeEach(() => {
   transcribeMock.mockReset()
+  trackStop.mockClear()
   FakeRecorder.last = null
+  sessionStorage.clear()
+  localStorage.clear()
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -100,6 +104,23 @@ describe("Yazdırma (GSA Kabul 4)", () => {
     expect(transcribeMock).toHaveBeenCalledOnce()
     expect(transcribeMock.mock.calls[0][0].file).toBeInstanceOf(File)
     expect(send).not.toHaveBeenCalled()
+    // Mikrofon bırakılır; ses ve döküm tarayıcı deposuna yazılmaz
+    expect(trackStop).toHaveBeenCalled()
+    expect(sessionStorage.length).toBe(0)
+    expect(localStorage.length).toBe(0)
+  })
+
+  it("kayıt sürerken ekran kapanırsa mikrofon bırakılır, ses yazıya dökülmeye gitmez", async () => {
+    stubMicrophone()
+    const { unmount } = renderChat()
+    await userEvent.click(dictate())
+    await screen.findByRole("status")
+    const recorder = FakeRecorder.last
+    unmount()
+    expect(trackStop).toHaveBeenCalled()
+    // Tarayıcı izler durunca kaydedicinin bitiş olayını yine verir
+    await act(async () => recorder?.stop())
+    expect(transcribeMock).not.toHaveBeenCalled()
   })
 
   it("İptal: kayıt atılır, yazıya dökülmez", async () => {
@@ -109,6 +130,7 @@ describe("Yazdırma (GSA Kabul 4)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "İptal" }))
     expect(screen.queryByRole("status")).toBeNull()
     expect(transcribeMock).not.toHaveBeenCalled()
+    expect(trackStop).toHaveBeenCalled()
   })
 
   it("mikrofon izni reddedilirse ne yapılacağını söyler", async () => {
