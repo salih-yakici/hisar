@@ -5987,7 +5987,9 @@ Geri dönüş koşulu:
    sözlük öğesi girdi denetimine girmeden modele gidebilir; kayıt §3 — bugünkü sağlayıcıda istek 400 ile reddedildi,
    kayıt §15, ama bu sağlayıcının davranışına bağlı) ve biçimsiz istemin hata iletisine düşmesini
    (`main.py:7457`, `prompt=`) o süre açık tutardı. Bu yüzden 30 gün ön duyuru yoktur; duyuru satırı docs/03 › Dış
-   sözleşme değişiklikleri'nde, sunucuda kapatmanın yürürlüğe girdiği gün tarihiyle yazılır. Ucun dışarıya açık
+   sözleşme değişiklikleri'nde "LHR sürümü" tarihiyle (sunucuda `update.sh` günü; gün kayıtta tarihle) yazılır.
+   ADR-099 madde 6 istisnası (TL, 2026-12-20, "ADR-099 istisnası uygun."): uç `/v2` olmadan kaldırılır; gerekçe koruma
+   atlatması ve kurum kullanımı 0. Ucun dışarıya açık
    kaldığı pencere kayıtta iki tarihle durur (adım 0 koşusu → sunucuda yürürlük günü).
 4. İç ağ açık risk: iç ağdan gelen biçimsiz istem `main.py:7457`'de istemi hata iletisine yazar; `prompt=[…]` biçimi
    LiteLLM'in harcama kaydı süzgecinden geçer, harcama kaydında süresiz (saklama ayarı yok), Langfuse'ta kendi saklama
