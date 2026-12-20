@@ -98,9 +98,10 @@ describe("Sohbet › genel asistan belge metni", () => {
         "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurum genel sohbete belge bağladıysa erişebildiklerinde de arar. Bir konuya özel sorular için ilgili asistanı seç."
       )
     ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Kiminle konuşacağını seç" }))
     expect(
-      screen.getAllByText("Yazı, özet, çeviri; kurum belge bağladıysa erişebildiklerinde de arar")
-    ).not.toHaveLength(0)
+      screen.getByRole("option", { name: /Yazı, özet, çeviri; kurum belge bağladıysa erişebildiklerinde de arar/ })
+    ).toBeInTheDocument()
     expect(screen.queryByText(/kurumunun genel sohbete bağladığı belgelerde de arar/)).toBeNull()
   })
 
@@ -108,7 +109,10 @@ describe("Sohbet › genel asistan belge metni", () => {
     stubApi(routes(GENERAL))
     await renderRoute(PAGE, MEMBER)
     expect(await screen.findByText(/Kurumunun dokümanlarına erişmez/)).toBeInTheDocument()
-    expect(screen.getAllByText("Yazı, özet, çeviri; kurum belgelerine bağlı değil")).not.toHaveLength(0)
+    await userEvent.click(screen.getByRole("button", { name: "Kiminle konuşacağını seç" }))
+    expect(
+      screen.getByRole("option", { name: /Yazı, özet, çeviri; kurum belgelerine bağlı değil/ })
+    ).toBeInTheDocument()
     expect(screen.queryByText(/erişebildiklerinde de arar/)).toBeNull()
   })
 })

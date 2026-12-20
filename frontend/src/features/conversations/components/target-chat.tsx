@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from "react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ChatConversation, type ChatSpeaker, type ChatVoice } from "@/components/shared/chat/chat-conversation"
@@ -25,6 +26,8 @@ export function TargetChat({
   images,
   speaker,
   voice,
+  welcome,
+  tools,
 }: {
   target: ConversationTarget
   conversationId: string | null
@@ -40,6 +43,10 @@ export function TargetChat({
   images: ChatImages
   speaker: ChatSpeaker
   voice?: ChatVoice
+  /** Boş sohbetin karşılama başlığı (ortada yazma alanı düzeni) */
+  welcome: ReactNode
+  /** Yazma alanının alt çubuğu ("kiminle" seçimi) */
+  tools: ReactNode
 }) {
   const { t } = useTranslation()
   const chat = useConversationChat(target, conversationId)
@@ -112,6 +119,8 @@ export function TargetChat({
       voice={voice}
       intro={intro}
       examples={examples}
+      welcome={welcome}
+      composerTools={tools}
     />
   )
 }

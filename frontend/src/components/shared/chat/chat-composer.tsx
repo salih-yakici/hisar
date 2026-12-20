@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { AttachPicker, PendingAttachments, type PendingFile } from "@/components/shared/chat/attachment-chips-parts"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "cn"
 import { StopButton } from "./live-answer"
 import type { ChatAttachments } from "./conversation-types"
 
@@ -30,6 +31,8 @@ export function ChatComposer({
   onStop,
   onNewChat,
   notice,
+  tools,
+  framed = false,
 }: {
   label: string
   draft: string
@@ -47,6 +50,10 @@ export function ChatComposer({
   /** Verilirse "Yeni sohbet" düğmesi (sohbette tur varken) */
   onNewChat?: () => void
   notice?: string
+  /** Alt çubukta ek düğmesinden sonra (Sohbet ekranında "kiminle" seçimi); verilirse ötekiler sağa yaslanır */
+  tools?: ReactNode
+  /** Yazma alanı çerçeveli kutunun içinde (Sohbet ekranı): yazı kutusunun kendi çerçevesi yok, odak kutuda */
+  framed?: boolean
 }) {
   const { t } = useTranslation()
   const inputId = useId()
@@ -64,13 +71,19 @@ export function ChatComposer({
         placeholder={t("Sorunu yaz… (Enter gönderir, Shift+Enter yeni satır)")}
         rows={2}
         disabled={pending}
-        className="max-h-40"
+        className={cn(
+          "max-h-40",
+          framed && "resize-none border-0 bg-transparent px-1 shadow-none focus-visible:ring-0 dark:bg-transparent"
+        )}
       />
       {attachments && <PendingAttachments files={files} onRemove={onRemove} />}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Çerçeveli kutuda tek satır: seçici daralır, Gönder alta kaymaz */}
+      <div className={cn("flex items-center gap-2", framed ? "min-w-0" : "flex-wrap")}>
         {attachments && (
           <AttachPicker attachments={attachments} count={files.length} disabled={pending} onPick={onPick} />
         )}
+        {tools}
+        {tools && <span aria-hidden className="flex-1" />}
         {voiceButton}
         {pending ? (
           <StopButton onStop={onStop} />
@@ -81,7 +94,14 @@ export function ChatComposer({
           </Button>
         )}
         {onNewChat && (
-          <Button type="button" variant="ghost" disabled={pending} onClick={onNewChat}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={onNewChat}
+            // Sohbet ekranında dar ekranda başlıktaki "Yeni sohbet" düğmesi var
+            className={cn(framed && "hidden sm:inline-flex")}
+          >
             {t("Yeni sohbet")}
           </Button>
         )}

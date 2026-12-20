@@ -49,6 +49,8 @@ export function ChatConversation({
   onConversation,
   composerNotice,
   voice,
+  welcome,
+  composerTools,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
@@ -95,6 +97,11 @@ export function ChatConversation({
   composerNotice?: (pending: boolean) => ReactNode
   /** Sesli konuşma (SES S6): yazı kutusunda mikrofon düğmesi; basınca sohbet sesli görünüme geçer */
   voice?: ChatVoice
+  /** Sohbet ekranı düzeni (GSA Kabul 1): boşta karşılama, giriş ve yazma alanı ortada, örnekler altında; ilk iletiden
+   * sonra yazışma ortalı sütunda, yazma alanı altta. Verilmezse bugünkü düzen (Dene, koleksiyon sohbeti) */
+  welcome?: ReactNode
+  /** Yazma alanının alt çubuğunda ek düğmesinden sonra (Sohbet ekranında "kiminle" seçimi) */
+  composerTools?: ReactNode
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -204,27 +211,39 @@ export function ChatConversation({
 
   if (voiceMode.stage) return voiceMode.stage
 
+  const framed = welcome !== undefined
+  const centered = framed && turns.length === 0
+  const exampleList = examples.length > 0 && (
+    <div className={cn("flex flex-wrap gap-2", centered && "justify-center")}>
+      {examples.map((q) => (
+        <Button
+          key={q}
+          variant="outline"
+          size="sm"
+          className={cn("h-auto max-w-full py-1.5 text-left whitespace-normal", centered && "rounded-full")}
+          onClick={() => submit(q)}
+        >
+          {q}
+        </Button>
+      ))}
+    </div>
+  )
+
   return (
     // flex-1 + yazı kutusunda mt-auto: sabit yükseklikli sütunda (Sohbet) kutu en altta; akışta etkisiz
-    <section aria-label={label} className="flex flex-1 flex-col gap-4">
-      {turns.length === 0 ? (
+    <section
+      aria-label={label}
+      className={cn("flex flex-1 flex-col gap-4", framed && "mx-auto w-full max-w-3xl", centered && "justify-center")}
+    >
+      {centered ? (
+        <div className="flex flex-col items-center gap-2 text-center">
+          {welcome}
+          <p className="text-muted-foreground">{intro}</p>
+        </div>
+      ) : turns.length === 0 ? (
         <div className="flex flex-col gap-3 rounded-lg border border-dashed bg-card p-5">
           <p className="text-muted-foreground">{intro}</p>
-          {examples.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {examples.map((q) => (
-                <Button
-                  key={q}
-                  variant="outline"
-                  size="sm"
-                  className="h-auto max-w-full py-1.5 text-left whitespace-normal"
-                  onClick={() => submit(q)}
-                >
-                  {q}
-                </Button>
-              ))}
-            </div>
-          )}
+          {exampleList}
         </div>
       ) : (
         <ol className="flex flex-col gap-4" aria-label={t("Sohbet")}>
@@ -288,10 +307,14 @@ export function ChatConversation({
       <NextSteps reply={pending || stopped ? null : lastReply} disabled={uploading} onPick={submit} />
       <form
         onSubmit={onSubmit}
+        data-position={centered ? "center" : "bottom"}
         className={cn(
-          // Yapışkan: cevap uzasa da yazı kutusu ve Durdur ekranda kalır
-          "sticky bottom-0 z-10 -mx-1 mt-auto flex flex-col gap-2 border-t px-1 pt-3 pb-3",
-          surface === "card" ? "bg-card" : "bg-background",
+          // Yapışkan: cevap uzasa da yazı kutusu ve Durdur ekranda kalır; ortadayken (boş Sohbet) akışta
+          "z-10 flex flex-col gap-2",
+          !centered && "sticky bottom-0 mt-auto",
+          framed
+            ? "rounded-2xl border bg-card p-3 shadow-sm focus-within:ring-2 focus-within:ring-ring/50"
+            : cn("-mx-1 border-t px-1 pt-3 pb-3", surface === "card" ? "bg-card" : "bg-background"),
           dragging && "rounded-lg outline-2 outline-offset-4 outline-primary"
         )}
         {...dropProps}
@@ -313,8 +336,11 @@ export function ChatConversation({
           onStop={stop}
           onNewChat={turns.length > 0 ? () => (onNewChat ? onNewChat() : chat.reset()) : undefined}
           notice={notice}
+          tools={composerTools}
+          framed={framed}
         />
       </form>
+      {centered && exampleList}
       <div ref={endRef} />
     </section>
   )
