@@ -291,7 +291,6 @@
   "API'de otomatik araçlar": "Automatic API tools",
   "user: ziyaretçinin kurum içi kimliği; pencerede onaylı yazma yalnızca bu verilirse çalışır.": "user: the visitor's internal identity; approved writes in the window work only if this is given.",
   "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde, önizlemede, API'de ve gömülü pencerede çalışır.": "The agent does calculations and data processing with code; it processes attached Excel / CSV files and produces Excel, PDF and charts as downloads. Code runs in an isolated environment with no network; data never leaves the building. Works in portal chat, preview, the API and the embedded window.",
-  "Diğer asistanlar": "Other agents",
   "Asistan, gerektiğinde kurumunun başka bir asistanına soru sorar ya da iş verir ve cevabını kullanır (ör. İK asistanı politika sorularını Politika asistanına sorar). Birden çok asistana aynı anda sorabilir. Alt asistanın yazma işlemleri bu sohbette senin onayına gelir; alt asistan da kendi alt asistanlarına sorabilir (en çok iki seviye). En fazla {{max}}.": "When needed, the assistant asks another assistant in your organization or hands it a task and uses the answer (e.g. the HR assistant asks the Policy assistant policy questions). It can ask several assistants at once. Write actions of a sub-assistant come to you for approval in this chat; a sub-assistant can ask its own sub-assistants too (at most two levels). At most {{max}}.",
   "Seçilebilecek yayınlanmış başka asistan yok.": "No other published agent to choose.",
   "Ne zaman sorulsun?": "When should it be asked?",
@@ -695,5 +694,12 @@
   "Ad, açıklama ya da kategori (ör. Jira, Güvenlik)": "Name, description or category (e.g. Jira, Security)",
   "“{{query}}” ile eşleşen skill yok. Ad, açıklama ya da kategoriyle ara.": "No skill matches “{{query}}”. Search by name, description or category.",
   "Hesap ve kod": "Calculation and code",
-  "Belge üretimi": "Document generation"
+  "Belge üretimi": "Document generation",
+  "alt görevlere böler": "splits into subtasks",
+  "Başka asistana sor": "Ask another assistant",
+  "Asistanlarda ara": "Search assistants",
+  "Asistan adı ya da konusu": "Assistant name or topic",
+  "Sınır doldu": "Limit reached",
+  "“{{query}}” ile eşleşen yayınlanmış asistan yok. Alt asistan olacak asistanı önce yayınla.": "No published assistant matches “{{query}}”. Publish the assistant first to use it as a sub-assistant.",
+  "Alt görevler": "Subtasks"
 }

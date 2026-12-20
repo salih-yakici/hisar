@@ -172,19 +172,17 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
     const { WIZARD_STEPS } = await import("./wizard-steps")
     const behavior = WIZARD_STEPS.find((s) => s.id === "behavior")?.fields
     const capabilities = WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields
-    const names = [
-      "plan_mode",
-      "workflow",
-      "subtasks",
-      "user_memory",
-      "assistant_memory",
-      "plan_approval",
-      "task_memory",
-    ]
+    const names = ["plan_mode", "workflow", "user_memory", "assistant_memory", "plan_approval", "task_memory"]
     for (const name of names) {
       expect(behavior, name).toContain(name)
       expect(capabilities, name).not.toContain(name)
     }
+  })
+
+  it("“İşi alt görevlere böl” Yetenekler › Alt asistanlar'da çizilir; hatası oraya döner (ATA K2)", async () => {
+    const { WIZARD_STEPS } = await import("./wizard-steps")
+    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).toContain("subtasks")
+    expect(WIZARD_STEPS.find((s) => s.id === "behavior")?.fields).not.toContain("subtasks")
   })
 })
 

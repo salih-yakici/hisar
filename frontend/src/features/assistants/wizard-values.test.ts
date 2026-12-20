@@ -209,6 +209,24 @@ describe("sihirbaz değerleri › koruma profili (KS)", () => {
   })
 })
 
+describe("sihirbaz değerleri › alt asistan hataları (ATA K3)", () => {
+  it("delegate_cycle ve delegate_invalid alana yazılır; alan Yetenekler adımında (kayıt hatası oraya döner)", async () => {
+    const { WIZARD_STEPS } = await import("./wizard-steps")
+    const base = fromAssistant({ name: "İK", collection_ids: [], definition: template({}).definition } as never)
+    const { result } = renderHook(() => useForm<WizardValues>({ defaultValues: base }))
+    for (const code of ["delegate_cycle", "delegate_invalid"]) {
+      act(() => result.current.clearErrors())
+      act(() => applyServerError(result.current, new ApiError(422, code, "r"), SERVER_ERROR_FIELDS, SERVER_FIELDS))
+      expect(result.current.getFieldState("delegates").invalid, code).toBe(true)
+      expect(result.current.formState.errors.root, code).toBeUndefined()
+      const first = WIZARD_STEPS.findIndex((s) =>
+        (s.fields as readonly string[]).some((f) => result.current.getFieldState(f as keyof WizardValues).invalid)
+      )
+      expect(WIZARD_STEPS[first]?.id, code).toBe("capabilities")
+    }
+  })
+})
+
 describe("sihirbaz değerleri › Koruma kapalı (KYR)", () => {
   const base = () => fromAssistant({ name: "İK", collection_ids: [], definition: template({}).definition } as never)
 

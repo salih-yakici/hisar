@@ -214,6 +214,17 @@ export function CheckRow({
     </div>
   )
 }
+/** Bölüm içinde alt başlıklı satır grubu (ör. Araçlar › Hesap ve kod; ATA). */
+export function RowGroup({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-2">
+      <span id={id} className="font-mono text-2xs font-medium tracking-widest text-muted-foreground uppercase">
+        {title}
+      </span>
+      {children}
+    </div>
+  )
+}
 /** Seçim listelerinde arama kutusu (bağlı sistem, skill, alt asistan; ATA): etiketli `type="search"`. */
 export function SearchField({
   label,

@@ -23,7 +23,9 @@ export const WIZARD_STEPS = [
       "outcome",
       "api_write",
       "api_auto_tools",
+      // Alt asistanlar bölümü (ATA K2): başka asistana sor ve işi alt görevlere böl tek yerde
       "delegates",
+      "subtasks",
     ],
   },
   {
@@ -40,7 +42,6 @@ export const WIZARD_STEPS = [
       "stream",
       "sampling",
       // Çalışma biçimi katı (SAS): çizildikleri adım; doğrulama ve gönderim hatası buraya döner
-      "subtasks",
       "user_memory",
       "assistant_memory",
       "task_memory",

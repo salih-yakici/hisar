@@ -164,7 +164,7 @@ describe("sihirbaz › Yetenekler: katlı beş bölüm (ATA Kabul 1–2)", () =>
       "Araçlar",
       "Bağlı sistemler (MCP)",
       "Skill'ler",
-      "Diğer asistanlar",
+      "Alt asistanlar",
       "Sesli görüşme",
     ])
     expect(screen.queryByRole("checkbox")).toBeNull()

@@ -1,6 +1,5 @@
 /** Yetenekler › Araçlar bölümü (ATA): yerleşik araçların hepsi tek desende, alt başlıkla gruplu ve tek satır. Sayaç
  * görünen satırları sayar; `tools` alanının hatası (araç sınırı) bu bölümde. */
-import type { ReactNode } from "react"
 import { Controller, useWatch } from "react-hook-form"
 import { WrenchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -11,7 +10,7 @@ import { CodeExecCard } from "@/features/assistants/components/wizard/code-exec-
 import { PresentationCard } from "@/features/assistants/components/wizard/presentation-card"
 import { RetrievalCard } from "@/features/assistants/components/wizard/retrieval-card"
 import { WebSearchCard } from "@/features/assistants/components/wizard/web-search-card"
-import { CapabilitySection, CheckRow } from "@/features/assistants/components/wizard/wizard-parts"
+import { CapabilitySection, CheckRow, RowGroup } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { WEB_SEARCH_TOOL } from "@/lib/web-search/api"
 import { k } from "@/lib/i18n"
@@ -77,36 +76,25 @@ export function ToolsSection({
           )
           return (
             <div className="flex flex-col gap-5">
-              <ToolGroup id="wz-tools-calc" title={t("Hesap ve kod")}>
+              <RowGroup id="wz-tools-calc" title={t("Hesap ve kod")}>
                 {CALCULATE_TOOLS.map(row)}
                 <CodeExecCard form={form} available={codeExecAvailable} />
-              </ToolGroup>
-              <ToolGroup id="wz-tools-internet" title={t("İnternet")}>
+              </RowGroup>
+              <RowGroup id="wz-tools-internet" title={t("İnternet")}>
                 <WebSearchCard form={form} installed={webSearchAvailable} />
                 <BrowserCard form={form} available={browserAvailable} noDomains={browserNoDomains} />
-              </ToolGroup>
-              <ToolGroup id="wz-tools-docgen" title={t("Belge üretimi")}>
+              </RowGroup>
+              <RowGroup id="wz-tools-docgen" title={t("Belge üretimi")}>
                 <PresentationCard form={form} installed={presentationsAvailable} canManage={canManagePresentations} />
-              </ToolGroup>
-              <ToolGroup id="wz-tools-documents" title={t("Belgeler")}>
+              </RowGroup>
+              <RowGroup id="wz-tools-documents" title={t("Belgeler")}>
                 {DOCUMENT_TOOLS.map(row)}
                 {field.value.includes(RETRIEVAL_TOOL) && <RetrievalCard form={form} />}
-              </ToolGroup>
+              </RowGroup>
             </div>
           )
         }}
       />
     </CapabilitySection>
-  )
-}
-/** Araçlar içindeki alt başlıklı grup (ör. Hesap ve kod). */
-export function ToolGroup({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <div role="group" aria-labelledby={id} className="flex flex-col gap-2">
-      <span id={id} className="font-mono text-2xs font-medium tracking-widest text-muted-foreground uppercase">
-        {title}
-      </span>
-      {children}
-    </div>
   )
 }
