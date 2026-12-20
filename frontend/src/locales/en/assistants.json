@@ -687,5 +687,7 @@
   "Seste düşünme": "Thinking in voice",
   "Açmak cevabı geciktirir; seste Kapalı önerilir.": "Turning it on delays the answer; Off is recommended for voice.",
   "Model varsayılanı": "Model default",
-  "Düşünme: {{from}} → {{to}}": "Thinking: {{from}} → {{to}}"
+  "Düşünme: {{from}} → {{to}}": "Thinking: {{from}} → {{to}}",
+  "Resim okuyabilir": "Can read images",
+  "Resim okuyabilen bir model seçersen kişiler bu asistana resim ekleyebilir (kurumda sohbette resim açıksa). Metin modelinde ek düğmesi yalnız dosya kabul eder.": "If you pick a model that can read images, people can attach images to this assistant (when images in chat are on for the organization). With a text model the attach button accepts files only."
 }

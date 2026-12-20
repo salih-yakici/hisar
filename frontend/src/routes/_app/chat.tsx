@@ -53,6 +53,7 @@ function ChatPage() {
       code_exec: a.code_exec,
       voice: a.voice,
       example_questions: a.example_questions,
+      image_input: a.image_input,
     }))
   const fallback = generalEnabled ? GENERAL_VALUE : list[0]?.id
   if (!fallback && !assistant) {
@@ -84,12 +85,16 @@ function ChatPage() {
           void navigate({ search: next, replace: !next.conversation || next.conversation === conversation })
         }
         generalEnabled={generalEnabled}
-        general={general.data ? generalCapabilities(general.data) : undefined}
+        general={
+          general.data ? { ...generalCapabilities(general.data), image_input: !!general.data.image_input } : undefined
+        }
         assistants={list}
         notice={tenant.data.question_insights ? t(QUESTION_NOTICE) : undefined}
         attachmentMax={tenant.data.limits.chat_attachments_per_message ?? 3}
         startVoice={(id) => voiceSession.mutateAsync(id)}
         voiceRetentionDays={tenant.data.limits.voice_call_retention_days ?? 30}
+        // Kurum anahtarı (GR); kısıt gelmezse kapalı sayılır (sunucu da reddeder)
+        imageInput={tenant.data.limits.image_input_allowed === 1}
       />
     </div>
   )

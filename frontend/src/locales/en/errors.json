@@ -295,7 +295,7 @@
   "Şablonda desteklenmeyen içerik var.": "The template contains unsupported content.",
   "Şablonda gerekli yerleşimler yok.": "The template is missing required layouts.",
   "Şablonda şu yerleşimler yok: {{names}}.": "The template is missing these layouts: {{names}}.",
-  "Bu asistan resim okuyamıyor.": "This assistant can't read images.",
-  "Kurumunuzda sohbette resim kapalı.": "Images in chat are turned off in your organization.",
+  "Bu asistan resim okuyamıyor. Resmi kaldır ya da resim okuyabilen bir asistan seç.": "This assistant can't read images. Remove the image or pick an assistant that can read images.",
+  "Kurumunuzda sohbette resim kapalı. Kurum yöneticisi Ayarlar › Kurum bölümünden açabilir.": "Images in chat are turned off in your organization. An organization admin can turn them on under Settings › Organization.",
   "Resim şu an kaydedilemiyor; biraz sonra tekrar dene.": "The image can't be saved right now; try again in a moment."
 }

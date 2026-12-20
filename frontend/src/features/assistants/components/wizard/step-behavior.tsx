@@ -11,7 +11,6 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { distinctModels } from "@/lib/models/distinct"
 import { useAvailableModels, useModelLabel } from "@/lib/models/hooks"
-import { formatNumber } from "@/lib/format"
 import type { Template } from "../../types"
 import type { WizardValues } from "@/features/assistants/schemas"
 import { BehaviorAdvanced, useAdvancedStatus } from "@/features/assistants/components/wizard/behavior-advanced"
@@ -22,6 +21,7 @@ import {
 } from "@/features/assistants/components/wizard/behavior-toggles"
 import { PLAN_FIELDS, PlanSettings, usePlanSummary } from "@/features/assistants/components/wizard/plan-settings"
 import { useSamplingCount } from "@/features/assistants/components/wizard/sampling-card"
+import { ModelHelp } from "@/features/assistants/components/wizard/model-help"
 import { ReasoningField } from "@/features/assistants/components/wizard/reasoning-field"
 import { CapabilitySection, StepHead } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
@@ -106,10 +106,7 @@ export function StepBehavior({
           id="wz-model"
           label={t("Model")}
           error={errors.model?.message}
-          help={(() => {
-            const m = availableModels.find((x) => x.role === model)
-            return m && t("Bağlam: {{value}} token", { value: formatNumber(m.context) })
-          })()}
+          help={availableModels.some((x) => x.role === model) && <ModelHelp model={model} models={availableModels} />}
         >
           {(aria) => (
             <NativeSelect id="wz-model" {...aria} {...form.register("model")}>

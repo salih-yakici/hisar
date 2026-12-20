@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useEffectEvent } from "react"
 import { cn } from "cn"
 import type { ComponentProps, FormEvent, KeyboardEvent, ReactNode } from "react"
-import { PaperclipIcon, SendIcon } from "lucide-react"
+import { SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
 import { AnswerFeedback } from "@/components/shared/chat/answer-feedback"
-import { ATTACHMENT_ACCEPT, PendingAttachments, SentAttachments } from "@/components/shared/chat/attachment-chips-parts"
+import { AttachPicker, PendingAttachments, SentAttachments } from "@/components/shared/chat/attachment-chips-parts"
 import { ErrorState } from "@/components/shared/error-state"
 import { useChatVoice } from "@/components/shared/voice-call/use-chat-voice"
 import { Button } from "@/components/ui/button"
@@ -103,7 +103,6 @@ export function ChatConversation({
   // Adım gelince adımın adı görünür (ör. kod çalıştırma); öncesinde genel ifade (SB: doküman araması varsayılmaz)
   pendingLabel ??= t("Asistan çalışıyor…")
   const [draft, setDraft] = useSessionState(runKey ? `${STORAGE_KEYS.chatDraft}.${runKey}` : undefined, "", asString)
-  const fileInput = useRef<HTMLInputElement>(null)
   const { files, uploading, ready, dragging, dropProps, onPick, remove, clear, restore } = usePendingFiles(attachments)
   // Durdurulan ya da girdi engelinde düşen (KSD) turun sorusu ve ekleri kutuya döner
   const giveBack = (turn: Extract<Turn, { role: "user" }>) => (setDraft(turn.content), restore(turn.attachments ?? []))
@@ -319,29 +318,7 @@ export function ChatConversation({
         {attachments && <PendingAttachments files={files} onRemove={remove} />}
         <div className="flex flex-wrap items-center gap-2">
           {attachments && (
-            <>
-              <input
-                ref={fileInput}
-                type="file"
-                multiple
-                accept={ATTACHMENT_ACCEPT}
-                className="sr-only"
-                tabIndex={-1}
-                aria-hidden
-                onChange={onPick}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label={t("Dosya ekle")}
-                title={t("Dosya ekle (PDF, Word, Excel, PowerPoint, metin; en çok {{max}})", { max: attachments.max })}
-                disabled={pending || files.length >= attachments.max}
-                onClick={() => fileInput.current?.click()}
-              >
-                <PaperclipIcon aria-hidden />
-              </Button>
-            </>
+            <AttachPicker attachments={attachments} count={files.length} disabled={pending} onPick={onPick} />
           )}
           {voiceMode.button}
           {pending ? (

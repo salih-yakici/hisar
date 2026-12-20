@@ -59,8 +59,12 @@ describe("hata kodu eşlemesi", () => {
   })
 
   it("sohbette resim kodları (GR): kaynak docs/03'e eklemeden önce Türkçe karşılığı var", () => {
-    expect(messageForCode("image_input_unsupported")).toBe("Bu asistan resim okuyamıyor.")
-    expect(messageForCode("image_input_not_allowed")).toBe("Kurumunuzda sohbette resim kapalı.")
+    expect(messageForCode("image_input_unsupported")).toBe(
+      "Bu asistan resim okuyamıyor. Resmi kaldır ya da resim okuyabilen bir asistan seç."
+    )
+    expect(messageForCode("image_input_not_allowed")).toBe(
+      "Kurumunuzda sohbette resim kapalı. Kurum yöneticisi Ayarlar › Kurum bölümünden açabilir."
+    )
     expect(messageForCode("image_store_disabled")).toBe("Resim şu an kaydedilemiyor; biraz sonra tekrar dene.")
   })
 

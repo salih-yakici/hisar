@@ -420,6 +420,11 @@ modelde "Bu model için ayarlanabilir parametre yok."; liste yüklenirken iskele
 Şablondan başlayan ya da yeni asistanda bölüm boş gelir (şablon gelişmiş ayar taşımaz). Sürüm farkında
 "Gelişmiş · top_k: 20 → 40" (boş değer "Önerilen").
 
+**Davranış › Model › resim (GR):** Model alanının yardım satırında bağlam ("Bağlam: … token") ve seçili model resim
+görüyorsa (`GET /models` `vision`) "Resim okuyabilir" rozeti; kurumun kataloğunda görme modeli varsa yardım metni
+"Resim okuyabilen bir model seçersen kişiler bu asistana resim ekleyebilir (kurumda sohbette resim açıksa). Metin
+modelinde ek düğmesi yalnız dosya kabul eder." (`wizard/model-help.tsx`). Sohbetteki karar yayın sürümünün modelinden.
+
 **Davranış › Düşünme (RE, ADR-026 eki):** Model alanının yanında, aynı ızgarada "Düşünme" seçimi (Gelişmiş'te ve
 Yetenekler adımında değil). Seçenekler seçili modelin yeteneğinden (`GET /models` `reasoning.levels`, kaynağı
 `infra/models.toml`; `lib/models/reasoning`): ilk seçenek "Model varsayılanı (<`reasoning.default`>)", ardından
@@ -506,6 +511,18 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   karakter sayısı ("sınırda kırpıldı") / hata (taranmış PDF, parolalı vb. ne yapılacağıyla). Gönderilen iletide
   ek çipleri; geçmişten açılınca da görünür. Not: "dosyanın metni bu sohbetle saklanır; dosyanın kendisi
   saklanmaz". Yalnızca Sohbet ekranında (asistan, genel asistan ve geçmişten açılan koleksiyon sohbeti).
+- **Resim eki (GR, K4–K6):** seçicide PNG, JPEG, WebP yalnızca hedef resim görüyorsa (asistanın yayın sürümünün modeli
+  ya da genel sohbetin modeli: vitrin / genel asistan `image_input`), kurumda "Sohbette resim" açıksa (`/tenants/me` ›
+  `limits.image_input_allowed`; kısıt gelmezse kapalı) ve genel hedefte dosya ekleme açıksa; düğme "Dosya veya resim
+  ekle". Kural `features/conversations/images.ts`, önce hedefin görmesi sonra kurum anahtarı; koleksiyon sohbeti resim
+  almaz. Resim almayan hedefe resim (sürükle-bırak ya da "bütün dosyalar") yüklenmez; çipte `errors.ts` metni, ne
+  yapılacağıyla: "Bu asistan resim okuyamıyor. Resmi kaldır ya da resim okuyabilen bir asistan seç." / "Kurumunuzda
+  sohbette resim kapalı. Kurum yöneticisi Ayarlar › Kurum bölümünden açabilir." Hazır resim çipi tarayıcıda okunan
+  `data:` önizleme (`FileReader`, CSP `img-src 'self' data:`; sunucu resmi hiçbir yanıtta döndürmez), ad, boyut ve
+  "gönderirken küçültülür, konum ve EXIF bilgisi silinir", kaldır. Gönderilen iletide ve geçmişte resmin kendisi
+  değil, resim simgeli ad çipi (`AttachmentOut.image`). Resim açıkken not: "Eklediğin resim bu sohbetle saklanır,
+  sohbet silinince silinir." Asıl yaptırım sunucuda (403 `image_input_not_allowed`, 422 `image_input_unsupported`,
+  `ErrorState`). Asistan Dene ekranı (Playground) resim kararı vermez: seçici yalnız dosya, karar sunucuda.
 
 ### Ekran durumu (sayfa değişince kaybolmaz)
 Sunucuda kaydı olan durum adreste: Playground ve Sohbet'te açık konuşma (`?conversation=`). Kaydedilmemiş taslak sekme
@@ -555,7 +572,7 @@ tavanı aşan blok kartsız düşer, akışta yarım blok görünmez. Tavanlar s
 `/settings` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
 Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları; Genel asistan tam genişlikte, altta), **Görevler** (Tam
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
-owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
+owner/admin), **Kurum** (Saat dilimi ve Sohbette resim — `platform.settings.manage`, aşağıda; Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
 **Gruplar** (YT2; aşağıda), **Entegrasyon**
 (MCP, API anahtarları ve webhook'lar bağlantı kartı). Geniş ekranda solda bölüm listesi (yapışkan), dar ekranda üstte
 seçici; bölüm URL'de (`?section=`). Üstte **arama** (Ctrl/⌘+K ile odak, `aria-keyshortcuts`; `?q=`): ayar dizini `app/settings-index.ts` (ad,
@@ -563,6 +580,17 @@ açıklama, anahtar sözcükler; iki dilde, Türkçe harf ve aksan duyarsız); a
 Kod çalıştırma, Soru içgörüleri) da çıkar, bağlantıyla. Sonuca tıklayınca bölüm açılır, ayara kayar ve kısa süre
 vurgulanır (`#<id>`, `data-highlight`); sonuç yoksa önerilen sözcükler. Eski adresler yönlenir: `/guardrails` → Güvenlik, `/sso`
 → Kurum, `/assistants?tab=settings` → Asistanlar. Görevler sayfasının başlığında "Görev ayarları" bağlantısı.
+
+**Sohbette resim (GR, K4):** Kurum bölümünde, Saat diliminin altında tek anahtar; kurumun bütün yollarında (portal,
+asistan API'si, doğrudan model API'si) resmi açar ya da kapatır (varsayılan açık). Değer `/tenants/me` ›
+`limits.image_input_allowed`, yazma `PUT /tenants/me/image-input` (`{allowed, reason?}`); yalnızca
+`platform.settings.manage` görür ve değiştirir (izinsiz kişide bölümde yok; bileşen izinsiz kullanılırsa salt okunur ve
+"kurum ayarlarını yönetme izni olan kişi değiştirir"). Sunum hazırlama anahtarıyla aynı form
+(`components/shared/setting-switch-form`, şema `lib/flag-setting`): anahtar değişince isteğe bağlı gerekçe (en çok 300,
+denetim kaydına), Kaydet / Vazgeç, onaysız; kaydedince `/tenants/me` yenilenir (sohbetin ek düğmesi aynı değeri
+okur). Dört durum: iskelet, hata + Tekrar dene, dolu (açık / kapalı açıklaması; kısıt gelmezse kapalı). Her zaman
+görünen not: "Kapatınca resim hiçbir yoldan modele gitmez: portal, asistan API'si ve doğrudan model API'si. Eski
+konuşmalardaki resimler yalnız adıyla görünür. Değişiklik denetim kaydına yazılır." Ayar dizininde "Sohbette resim".
 
 ### Ayarlar › Roller ve Gruplar (YT2, ADR-092)
 Kaynak Keycloak (kurum realm'i); ekranlar `features/access/`. Her değişiklikte "en geç 5 dakikada etkinleşir" notu
