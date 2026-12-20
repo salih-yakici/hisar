@@ -3,6 +3,7 @@ import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { startVoiceSession } from "@/features/assistants/api"
 import { me, renderRoute, stubApi, type Routes } from "@/test/app-router"
 
 const PAGE = "/chat?assistant=general"
@@ -36,7 +37,8 @@ const routes = (general: object): Routes => ({
   "/tenants/me/general-assistant": general,
   "/chat/attachments": ATTACHMENT,
 })
-const ATTACH = /Dosya ekle/
+/** "+" menüsü (GSA Kabul 3): ek satırı menüde */
+const PLUS = "Ekle"
 
 /** Yükleme XHR ile (`apiUpload`): açılan adresler kaydedilir, istek gönderilmez. */
 function spyUploads() {
@@ -64,7 +66,7 @@ describe("Sohbet › genel asistan yetenekleri", () => {
     stubApi(routes(GENERAL))
     const opened = spyUploads()
     await renderRoute(PAGE, MEMBER)
-    await screen.findByRole("button", { name: ATTACH })
+    await screen.findByRole("button", { name: PLUS })
     await upload()
     await waitFor(() => expect(opened).toEqual([expect.stringMatching(/\/chat\/attachments\?raw=true$/)]))
   })
@@ -73,7 +75,7 @@ describe("Sohbet › genel asistan yetenekleri", () => {
     stubApi(routes({ ...GENERAL, code_exec: false }))
     const opened = spyUploads()
     await renderRoute(PAGE, MEMBER)
-    await screen.findByRole("button", { name: ATTACH })
+    await screen.findByRole("button", { name: PLUS })
     await upload()
     await waitFor(() => expect(opened).toEqual([expect.stringMatching(/\/chat\/attachments$/)]))
   })
@@ -82,7 +84,7 @@ describe("Sohbet › genel asistan yetenekleri", () => {
     stubApi(routes({ ...GENERAL, file_upload: false }))
     await renderRoute(PAGE, MEMBER)
     await screen.findByRole("textbox", { name: "Mesajın" })
-    expect(screen.queryByRole("button", { name: ATTACH })).toBeNull()
+    expect(screen.queryByRole("button", { name: PLUS })).toBeNull()
     expect(document.querySelector('input[type="file"]')).toBeNull()
   })
 })
@@ -114,5 +116,63 @@ describe("Sohbet › genel asistan belge metni", () => {
       screen.getByRole("option", { name: /Yazı, özet, çeviri; kurum belgelerine bağlı değil/ })
     ).toBeInTheDocument()
     expect(screen.queryByText(/erişebildiklerinde de arar/)).toBeNull()
+  })
+})
+
+/** Yazdırma ve sesli görüşme (GSA Kabul 4–5): ses izni, kurulum ve kurum anahtarıyla görünür. */
+describe("Sohbet › ses düğmeleri", () => {
+  const VOICE = me(["conversations.chat.use", "voice.use"])
+  const speech = (general: object, stt = true): Routes => ({
+    ...routes(general),
+    "/voice/availability": { stt, tts: true },
+    "/voice/agent/sessions": { path: "/voice-agent/ws", token: "x", sample_rate_in: 16000, sample_rate_out: 24000 },
+  })
+  const browserCanRecord = () => {
+    vi.stubGlobal("MediaRecorder", class {})
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn() } })
+  }
+  afterEach(() => Reflect.deleteProperty(navigator, "mediaDevices"))
+
+  it("ses izni, konuşma tanıma ve genel sesli görüşme açıkken iki düğme", async () => {
+    browserCanRecord()
+    stubApi(speech({ ...GENERAL, voice_call: true }))
+    await renderRoute(PAGE, VOICE)
+    expect(await screen.findByRole("button", { name: "Konuşarak yaz" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Sesli görüşme başlat" })).toBeInTheDocument()
+  })
+
+  it("genel asistanda sesli görüşme kapalıysa yalnız yazdırma", async () => {
+    browserCanRecord()
+    stubApi(speech(GENERAL))
+    await renderRoute(PAGE, VOICE)
+    expect(await screen.findByRole("button", { name: "Konuşarak yaz" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Sesli görüşme başlat" })).toBeNull()
+  })
+
+  it("konuşma tanıma kurulumda kapalıysa yazdırma yok", async () => {
+    browserCanRecord()
+    stubApi(speech({ ...GENERAL, voice_call: true }, false))
+    await renderRoute(PAGE, VOICE)
+    expect(await screen.findByRole("button", { name: "Sesli görüşme başlat" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Konuşarak yaz" })).toBeNull()
+  })
+
+  it("ses izni yoksa ikisi de yok; kurulum durumu sorulmaz", async () => {
+    browserCanRecord()
+    const fetch = stubApi(speech({ ...GENERAL, voice_call: true }))
+    await renderRoute(PAGE, MEMBER)
+    await screen.findByRole("textbox", { name: "Mesajın" })
+    expect(screen.queryByRole("button", { name: "Konuşarak yaz" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Sesli görüşme başlat" })).toBeNull()
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("/voice/availability"))).toBe(false)
+  })
+
+  it("genel sohbetin bileti genel hedefle istenir", async () => {
+    const fetch = stubApi(speech({ ...GENERAL, voice_call: true }))
+    await startVoiceSession("general")
+    // Sahte fetch'in tipi tek parametreli; isteğin gövdesi ikinci argümanda
+    const call: unknown[] | undefined = fetch.mock.calls.find(([url]) => url.includes("/voice/agent/sessions"))
+    const init = call?.[1]
+    expect(init).toMatchObject({ body: JSON.stringify({ general: true }) })
   })
 })

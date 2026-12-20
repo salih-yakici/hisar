@@ -128,5 +128,19 @@
   "Eklediğin resim bu sohbetle saklanır, sohbet silinince silinir.": "Images you attach are kept with this chat and deleted when the chat is deleted.",
   "Geçmişi aç": "Open history",
   "Geçmişi kapat": "Close history",
-  "Merhaba, bugün ne yapalım?": "Hi, what shall we work on today?"
+  "Merhaba, bugün ne yapalım?": "Hi, what shall we work on today?",
+  "En çok {{max}} dosya eklenebilir.": "You can attach up to {{max}} files.",
+  "PDF, Word, Excel, PowerPoint, metin · resim: PNG, JPEG, WebP": "PDF, Word, Excel, PowerPoint, text · images: PNG, JPEG, WebP",
+  "PDF, Word, Excel, PowerPoint, metin": "PDF, Word, Excel, PowerPoint, text",
+  "Dosyayı sohbete sürükleyip bırakabilirsin de.": "You can also drag and drop the file into the chat.",
+  "Konuşma anlaşılamadı. Mikrofona yakın konuşup yeniden dene.": "Your speech couldn't be understood. Speak closer to the microphone and try again.",
+  "Konuşarak yaz": "Dictate",
+  "Konuşarak yaz: söylediğin yazıya dökülür, gönderilmeden önce düzeltebilirsin": "Dictate: what you say is transcribed, and you can edit it before sending",
+  "Dinliyorum… Bitince yazıya dökülüp buraya eklenir, kendiliğinden gönderilmez.": "Listening… When you finish, it's transcribed into the box here and isn't sent automatically.",
+  "İptal": "Cancel",
+  "Bitir": "Finish",
+  "Mikrofon izni verilmedi. Tarayıcının adres çubuğundaki simgeden mikrofona izin verip yeniden dene.": "Microphone access wasn't granted. Allow the microphone from the icon in your browser's address bar and try again.",
+  "Sesli görüşme başlat": "Start voice call",
+  "Sesli görüşme başlat: asistanla mikrofondan konuş": "Start voice call: talk to the agent through your microphone",
+  "Genel sohbetin sesli görüşmesi belge araması ve öteki yetenekler olmadan çalışır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır, ses saklanmaz.": "The general chat's voice call works without document search and the other capabilities, and isn't written to this chat; its transcript is kept for {{days}} days for audit, the audio isn't kept."
 }

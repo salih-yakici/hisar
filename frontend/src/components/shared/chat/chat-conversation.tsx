@@ -51,6 +51,7 @@ export function ChatConversation({
   voice,
   welcome,
   composerTools,
+  dictation = false,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
@@ -102,6 +103,8 @@ export function ChatConversation({
   welcome?: ReactNode
   /** Yazma alanının alt çubuğunda ek düğmesinden sonra (Sohbet ekranında "kiminle" seçimi) */
   composerTools?: ReactNode
+  /** Mikrofonla yazdırma (GSA Kabul 4): döküm yazma alanındaki metnin sonuna eklenir, gönderilmez */
+  dictation?: boolean
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -337,6 +340,7 @@ export function ChatConversation({
           onNewChat={turns.length > 0 ? () => (onNewChat ? onNewChat() : chat.reset()) : undefined}
           notice={notice}
           tools={composerTools}
+          onDictated={dictation ? (text) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text)) : undefined}
           framed={framed}
         />
       </form>

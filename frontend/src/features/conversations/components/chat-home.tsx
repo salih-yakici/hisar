@@ -84,6 +84,8 @@ export function ChatHome({
   notice,
   attachmentMax = 3,
   startVoice,
+  startGeneralVoice,
+  dictation = false,
   voiceRetentionDays = 30,
   imageInput = false,
 }: {
@@ -100,6 +102,10 @@ export function ChatHome({
   attachmentMax?: number
   /** Sesli görüşme bileti (SES S6); yalnızca ses kanalı açık asistanda kullanılır */
   startVoice?: (assistantId: string) => Promise<VoiceTicket>
+  /** Genel sohbette sesli görüşme bileti (GSA Kabul 5); yalnızca kurum anahtarı açık ve kişinin ses izni varken verilir */
+  startGeneralVoice?: () => Promise<VoiceTicket>
+  /** Mikrofonla yazdırma (GSA Kabul 4): ses izni var ve konuşma tanıma kurulumda açık */
+  dictation?: boolean
   /** Sesli görüşmenin yazısının saklama süresi (kurum kısıtı, S6b) */
   voiceRetentionDays?: number
   /** Kurumda sohbette resim açık (GR, `limits.image_input_allowed`) */
@@ -198,6 +204,28 @@ export function ChatHome({
       search={(history.data?.length ?? 0) > 0 ? { value: query, onChange: setQuery } : undefined}
     />
   )
+  const startCall =
+    target.kind === "general"
+      ? startGeneralVoice
+      : current?.voice && startVoice
+        ? () => startVoice(current.id)
+        : undefined
+  const voice = startCall && {
+    start: startCall,
+    orb: speakerAvatar("xl"),
+    note:
+      target.kind === "general"
+        ? t(
+            "Genel sohbetin sesli görüşmesi belge araması ve öteki yetenekler olmadan çalışır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır, ses saklanmaz.",
+            { days: voiceRetentionDays }
+          )
+        : t(
+            "Sesli görüşme yayındaki sürümle yapılır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır, ses saklanmaz.",
+            { days: voiceRetentionDays }
+          ),
+    // Yazdırma mikrofonunun yanında ayırt edilsin: dalga simgesi, "Sesli görüşme başlat"
+    call: true,
+  }
   const title = (conversationId && history.data?.find((c) => c.id === conversationId)?.title) || t("Yeni sohbet")
 
   return (
@@ -304,18 +332,8 @@ export function ChatHome({
                 onPick={(next) => onNavigate({ assistant: next })}
               />
             }
-            voice={
-              current?.voice && startVoice
-                ? {
-                    start: () => startVoice(current.id),
-                    orb: speakerAvatar("xl"),
-                    note: t(
-                      "Sesli görüşme yayındaki sürümle yapılır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır, ses saklanmaz.",
-                      { days: voiceRetentionDays }
-                    ),
-                  }
-                : undefined
-            }
+            voice={voice}
+            dictation={dictation}
           />
         </div>
       </section>

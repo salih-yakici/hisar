@@ -8,9 +8,11 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "cn"
 import { StopButton } from "./live-answer"
+import { Dictation, type DictationParts } from "./dictation"
 import type { ChatAttachments } from "./conversation-types"
 
 const CONTENT_MAX = 4000
+const NO_DICTATION: DictationParts = { button: null, strip: null }
 
 /**
  * Sohbet yazma alanının içi: yazı kutusu, bekleyen ekler, araç çubuğu (ek, ses, Gönder / Durdur, Yeni sohbet) ve not.
@@ -33,6 +35,7 @@ export function ChatComposer({
   notice,
   tools,
   framed = false,
+  onDictated,
 }: {
   label: string
   draft: string
@@ -54,11 +57,14 @@ export function ChatComposer({
   tools?: ReactNode
   /** Yazma alanı çerçeveli kutunun içinde (Sohbet ekranı): yazı kutusunun kendi çerçevesi yok, odak kutuda */
   framed?: boolean
+  /** Verilirse mikrofonla yazdırma düğmesi (GSA Kabul 4); dökülen metin buraya, gönderilmez */
+  onDictated?: (text: string) => void
 }) {
   const { t } = useTranslation()
   const inputId = useId()
-  return (
+  const body = (dictation: DictationParts) => (
     <>
+      {dictation.strip}
       <label htmlFor={inputId} className="sr-only">
         {label}
       </label>
@@ -80,10 +86,17 @@ export function ChatComposer({
       {/* Çerçeveli kutuda tek satır: seçici daralır, Gönder alta kaymaz */}
       <div className={cn("flex items-center gap-2", framed ? "min-w-0" : "flex-wrap")}>
         {attachments && (
-          <AttachPicker attachments={attachments} count={files.length} disabled={pending} onPick={onPick} />
+          <AttachPicker
+            attachments={attachments}
+            count={files.length}
+            disabled={pending}
+            onPick={onPick}
+            menu={framed}
+          />
         )}
         {tools}
         {tools && <span aria-hidden className="flex-1" />}
+        {dictation.button}
         {voiceButton}
         {pending ? (
           <StopButton onStop={onStop} />
@@ -108,5 +121,12 @@ export function ChatComposer({
       </div>
       {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
     </>
+  )
+  return onDictated ? (
+    <Dictation disabled={pending} onText={onDictated}>
+      {body}
+    </Dictation>
+  ) : (
+    body(NO_DICTATION)
   )
 }

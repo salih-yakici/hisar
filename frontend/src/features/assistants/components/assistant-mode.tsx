@@ -364,7 +364,7 @@ function AssistantPlayground({
           voice={
             saved.voice
               ? {
-                  start: () => voiceSession.mutateAsync(assistant.id),
+                  start: () => voiceSession.mutateAsync({ assistantId: assistant.id }),
                   orb: (
                     <AssistantAvatar
                       avatar={assistant.avatar}

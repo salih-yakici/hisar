@@ -28,6 +28,7 @@ export function TargetChat({
   voice,
   welcome,
   tools,
+  dictation,
 }: {
   target: ConversationTarget
   conversationId: string | null
@@ -47,6 +48,8 @@ export function TargetChat({
   welcome: ReactNode
   /** Yazma alanının alt çubuğu ("kiminle" seçimi) */
   tools: ReactNode
+  /** Mikrofonla yazdırma düğmesi (GSA Kabul 4) */
+  dictation: boolean
 }) {
   const { t } = useTranslation()
   const chat = useConversationChat(target, conversationId)
@@ -121,6 +124,7 @@ export function TargetChat({
       examples={examples}
       welcome={welcome}
       composerTools={tools}
+      dictation={dictation}
     />
   )
 }
