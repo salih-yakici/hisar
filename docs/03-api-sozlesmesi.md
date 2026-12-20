@@ -1079,6 +1079,9 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 - Oturumu yalnızca müşterinin kendi API anahtarı açar; portalın sohbet/gömme/indeksleme anahtarları açamaz
   (`invalid_api_key`). Asistan anahtarın kiracısında aranır; gömmesi kapalıysa `embed_disabled` (403).
 - `user_groups` yoksa bağlı koleksiyonların hepsi (API anahtarı gibi); varsa bağlı ∩ grupların gördüğü.
+- `messages`: 1–20 ileti, `role` `user` / `assistant`, her iletinin içeriği 1–4.000 karakter (sabit; kurumun portal
+  ileti sınırı `chat_message_max_chars` gömülü pencereye uygulanmaz), son ileti `user`; aşımda 422
+  `validation_error` (akışlı uçta akış başlamadan, JSON hata zarfıyla).
 - Belirteç geçersiz/süresi dolmuşsa `embed_session_invalid` (401); gömme sonradan kapatılırsa açık oturum da
   `embed_disabled` alır; kurum askıya alınırsa (ya da etkin değilse) oturum açma ve açık oturumun sohbeti
   `tenant_not_active` (403). Oturum başına dakikada `embed_messages_per_minute`, kiracı başına dakikada
