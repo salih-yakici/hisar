@@ -226,6 +226,13 @@ export function ChatHome({
     // Yazdırma mikrofonunun yanında ayırt edilsin: dalga simgesi, "Sesli görüşme başlat"
     call: true,
   }
+  // Görüşme düğmesine basmadan önce görünür: yazının saklandığı ve kimin okuyabildiği (security şart 10)
+  const generalVoiceNotice = startGeneralVoice
+    ? t(
+        "Sesli görüşmenin yazısı denetim için {{days}} gün saklanır; kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir.",
+        { days: voiceRetentionDays }
+      )
+    : undefined
   const title = (conversationId && history.data?.find((c) => c.id === conversationId)?.title) || t("Yeni sohbet")
 
   return (
@@ -263,8 +270,8 @@ export function ChatHome({
               variant="outline"
               size="sm"
               className="hidden md:inline-flex"
+              // Panel kapalıyken sayfada yok: aria-controls yalnızca açıkken (paneldeki kapat düğmesinde)
               aria-expanded={false}
-              aria-controls={panelId}
               onClick={() => setHistoryOpen(true)}
             >
               <PanelLeftOpenIcon aria-hidden /> {t("Geçmiş")}
@@ -314,7 +321,7 @@ export function ChatHome({
             examples={
               target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])
             }
-            notice={target.kind === "general" ? undefined : notice}
+            notice={target.kind === "general" ? generalVoiceNotice : notice}
             attachmentMax={attachmentMax}
             // Genel hedefte ek ve ham dosya kurum anahtarından: dosya ekleme kapalıysa ek düğmesi yok (GY kabul 1)
             attach={target.kind !== "general" || !!general?.file_upload}

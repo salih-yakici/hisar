@@ -70,6 +70,18 @@ describe.each([
   })
 })
 
+describe("Uzun ileti › sayım", () => {
+  it("sunucu gibi kod noktası sayar: emoji tek karakter", () => {
+    const { write, sendButton } = renderChat(10, true)
+    write("😀".repeat(10))
+    expect(screen.queryByText(/fazla/)).toBeNull()
+    expect(sendButton()).toBeEnabled()
+    write("😀".repeat(11))
+    expect(screen.getByText("1 karakter fazla")).toBeInTheDocument()
+    expect(sendButton()).toBeDisabled()
+  })
+})
+
 describe("Uzun ileti › varsayılan", () => {
   it("sınır verilmezse önerilen varsayılan (60.000)", () => {
     const { write } = renderChat(undefined, true)

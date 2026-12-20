@@ -133,6 +133,7 @@ describe("Sohbet › geçmiş paneli", () => {
     await renderRoute(PAGE, MEMBER)
     const open = await screen.findByRole("button", { name: "Geçmiş" })
     expect(open).toHaveAttribute("aria-expanded", "false")
+    expect(open).not.toHaveAttribute("aria-controls") // panel kapalıyken sayfada yok
     expect(screen.queryByRole("complementary", { name: "Sohbet geçmişi" })).toBeNull()
 
     await userEvent.click(open)

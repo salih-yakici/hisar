@@ -146,5 +146,6 @@
   "İleti en çok {{max}} karakter olabilir. Metni kısalt ya da dosya olarak ekle.": "A message can be at most {{max}} characters. Shorten the text or attach it as a file.",
   "İleti en çok {{max}} karakter olabilir. Metni kısalt.": "A message can be at most {{max}} characters. Shorten the text.",
   "{{n}} karakter fazla": "{{n}} characters over",
-  "Kalan {{n}} karakter": "{{n}} characters left"
+  "Kalan {{n}} karakter": "{{n}} characters left",
+  "Sesli görüşmenin yazısı denetim için {{days}} gün saklanır; kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir.": "Voice call transcripts are kept for {{days}} days for audit; people in your organization who are allowed to view call records can read them."
 }

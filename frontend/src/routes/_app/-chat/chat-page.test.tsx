@@ -1,9 +1,9 @@
 /** Sohbet ekranı › genel asistan (GY kabul 1–3): ek düğmesi, ham dosya ve belge metni genel sohbet anahtarlarından. */
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { PipecatClient } from "@pipecat-ai/client-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { startVoiceSession } from "@/features/assistants/api"
 import { me, renderRoute, stubApi, type Routes } from "@/test/app-router"
 
 const PAGE = "/chat?assistant=general"
@@ -141,15 +141,36 @@ describe("Sohbet › ses düğmeleri", () => {
     expect(screen.getByRole("button", { name: "Sesli görüşme başlat" })).toBeInTheDocument()
   })
 
-  it("genel sohbetin görüşme notu yazının kimlerce okunabileceğini söyler (security şart 10)", async () => {
+  it("görüşme notu tıklamadan önce görünür; düğme genel hedefle bilet ister ve görüşmede not (security şart 10)", async () => {
     browserCanRecord()
-    stubApi(speech({ ...GENERAL, voice_call: true }))
+    // jsdom'da ses aygıtı ve WebSocket yok: aygıt açılışı geçer, bağlantı kurulmaz (bilet isteği ölçülür)
+    vi.spyOn(PipecatClient.prototype, "initDevices").mockResolvedValue(undefined)
+    vi.spyOn(PipecatClient.prototype, "connect").mockReturnValue(new Promise(() => {}))
+    const fetch = stubApi(speech({ ...GENERAL, voice_call: true }))
     await renderRoute(PAGE, VOICE)
-    await userEvent.click(await screen.findByRole("button", { name: "Sesli görüşme başlat" }))
+    const call = await screen.findByRole("button", { name: "Sesli görüşme başlat" })
+    expect(
+      screen.getByText(/Sesli görüşmenin yazısı denetim için 30 gün saklanır; kurumunda görüşme kayıtlarını görme/)
+    ).toBeInTheDocument()
+
+    await userEvent.click(call)
     expect(
       await screen.findByText(/kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir, ses saklanmaz/)
     ).toBeInTheDocument()
     expect(screen.getByText(/belge araması ve öteki yetenekler olmadan çalışır/)).toBeInTheDocument()
+    // Sahte fetch'in tipi tek parametreli; isteğin gövdesi ikinci argümanda
+    await waitFor(() => {
+      const ticket: unknown[] | undefined = fetch.mock.calls.find(([url]) => url.includes("/voice/agent/sessions"))
+      expect(ticket?.[1]).toMatchObject({ method: "POST", body: JSON.stringify({ general: true }) })
+    })
+  })
+
+  it("genel sohbette görüşme kapalıysa saklama notu da yok", async () => {
+    browserCanRecord()
+    stubApi(speech(GENERAL))
+    await renderRoute(PAGE, VOICE)
+    await screen.findByRole("button", { name: "Konuşarak yaz" })
+    expect(screen.queryByText(/Sesli görüşmenin yazısı/)).toBeNull()
   })
 
   it("genel asistanda sesli görüşme kapalıysa yalnız yazdırma", async () => {
@@ -176,14 +197,5 @@ describe("Sohbet › ses düğmeleri", () => {
     expect(screen.queryByRole("button", { name: "Konuşarak yaz" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Sesli görüşme başlat" })).toBeNull()
     expect(fetch.mock.calls.some(([url]) => String(url).includes("/voice/availability"))).toBe(false)
-  })
-
-  it("genel sohbetin bileti genel hedefle istenir", async () => {
-    const fetch = stubApi(speech({ ...GENERAL, voice_call: true }))
-    await startVoiceSession("general")
-    // Sahte fetch'in tipi tek parametreli; isteğin gövdesi ikinci argümanda
-    const call: unknown[] | undefined = fetch.mock.calls.find(([url]) => url.includes("/voice/agent/sessions"))
-    const init = call?.[1]
-    expect(init).toMatchObject({ body: JSON.stringify({ general: true }) })
   })
 })

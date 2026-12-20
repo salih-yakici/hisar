@@ -14,6 +14,9 @@ import type { ChatAttachments } from "./conversation-types"
 
 /** Sayaç, sınırın bu oranından sonra görünür (GSA maket eki: yalnız sınıra yakınken). */
 const COUNTER_FROM = 0.9
+
+/** İletinin uzunluğu sunucunun saydığı gibi: kırpılmış metnin kod noktası sayısı (emoji tek karakter). */
+export const messageLength = (text: string) => [...text.trim()].length
 const NO_DICTATION: DictationParts = { button: null, strip: null }
 
 /**
@@ -69,7 +72,7 @@ export function ChatComposer({
   const inputId = useId()
   const overId = useId()
   // Gönderilen metin kırpılmış hâli: sınır ona bakar (baş / sondaki boşluk sayılmaz)
-  const length = draft.trim().length
+  const length = messageLength(draft)
   const over = length > maxChars
   const near = !over && length >= maxChars * COUNTER_FROM
   const body = (dictation: DictationParts) => (

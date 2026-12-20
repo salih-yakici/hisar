@@ -531,13 +531,17 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   konuşma tanıma kurulumda açıkken (`GET /voice/availability` `stt`), tarayıcı kaydı destekliyorsa. Kayıtta yazı
   kutusunun üstünde şerit: süre, "Dinliyorum… bitince yazıya dökülüp buraya eklenir, kendiliğinden gönderilmez"
   (canlı bölge; süre duyurulmaz), İptal / Bitir; en çok 3 dakika. Döküm (`POST /voice/transcriptions`, arayüz dili)
-  yazma alanındaki metnin sonuna eklenir, gönderilmez; ses ve döküm saklanmaz. Mikrofon izni reddedilirse ne
+  yazma alanındaki metnin sonuna eklenir, gönderilmez; ses sunucuda saklanmaz. Döküm yazılan metinle aynı davranır:
+  gönderilene kadar sekme taslağında (sessionStorage) durur, sekme kapanınca gider; kayıt sürerken ekrandan çıkılırsa
+  kayıt atılır, yazıya dökülmez. Mikrofon izni reddedilirse ne
   yapılacağını söyleyen mesaj; 503 `speech_disabled` / 413 `audio_too_large` `errors.ts` metniyle.
 - **Genel sohbette sesli görüşme (GSA Kabul 5):** Ayarlar'daki **Sesli görüşme** anahtarı açık ve kişinin `voice.use`
   izni varsa alt çubukta "Sesli görüşme başlat" (dalga simgesi; Sohbet ekranında asistanlarda da bu simge ve ad).
   Bilet `POST /voice/agent/sessions` `{general: true}`; not: genel sohbetin sesli görüşmesi belge araması ve öteki
   yetenekler olmadan çalışır, bu sohbete yazılmaz, yazısı `voice_call_retention_days` saklanır ve kurumda görüşme
-  kayıtlarını görme yetkisi olanlar (`voice.calls.view`) okuyabilir, ses saklanmaz.
+  kayıtlarını görme yetkisi olanlar (`voice.calls.view`) okuyabilir, ses saklanmaz. Saklama ve okuma bilgisi
+  düğmeye basmadan önce de görünür (yazma alanının altındaki not satırı). Ayarlar'daki anahtarı kapatmak yeni
+  görüşmeleri engeller; o anda açık görüşme kurumun görüşme süresi dolana kadar sürer.
 - Sohbette genel hedefte dosya ekleme kapalıysa "+" ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
   ile reddeder); kod çalıştırma ve dosya ekleme ikisi de açıksa ek ham hâliyle de yüklenir (`raw=true`, 24 saat).
   Kurum ayarı okunamazsa genel hedefte ek düğmesi gösterilmez.

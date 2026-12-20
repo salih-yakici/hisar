@@ -13,7 +13,7 @@ import { asString, useSessionState } from "@/lib/session-state"
 import type { ChatTurn } from "@/lib/chat/api"
 import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
 import { NextSteps } from "@/components/shared/chat/answer-summary-parts"
-import { ChatComposer } from "./chat-composer"
+import { ChatComposer, messageLength } from "./chat-composer"
 import { JumpToEnd, LiveAnswer, useAtBottom, useTabNotice } from "./live-answer"
 import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
@@ -197,7 +197,7 @@ export function ChatConversation({
 
   function submit(text: string) {
     const content = text.trim()
-    if (!content || content.length > maxChars || pending || uploading) return
+    if (!content || messageLength(content) > maxChars || pending || uploading) return
     const history: Turn[] = [...settled(), { role: "user", content, ...(ready.length ? { attachments: ready } : {}) }]
     setDraft("")
     clear()
@@ -322,7 +322,7 @@ export function ChatConversation({
           framed
             ? cn(
                 "rounded-2xl border bg-card p-3 shadow-sm focus-within:ring-2 focus-within:ring-ring/50",
-                draft.trim().length > maxChars && "border-destructive focus-within:ring-destructive/20"
+                messageLength(draft) > maxChars && "border-destructive focus-within:ring-destructive/20"
               )
             : cn("-mx-1 border-t px-1 pt-3 pb-3", surface === "card" ? "bg-card" : "bg-background"),
           dragging && "rounded-lg outline-2 outline-offset-4 outline-primary"
