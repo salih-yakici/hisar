@@ -1,10 +1,14 @@
 """HTTP sözleşmesi: uzun ileti (GSA Kabul 6) — portal ileti sınırı kurumun `chat_message_max_chars` kısıtından
 (önerilen varsayılan 60.000), şema tavanı 100.000; kayıtlı ve durumsuz bütün portal kanalları aynı sınırla; geçmiş
 modele giderken kurum sınırında kırpılır. Gömülü pencerenin sınırı (4.000) `test_embed_api.py`'de."""
+from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from hisar_core.limits.catalog import BOUNDS
+from tests.contracts.platform.fakes import claims
 
-from .conftest import CSRF
+from .conftest import CSRF, sign_in
+from .test_assistants_api import _create
+from .test_assistants_api import _setup as _assistant_setup
 from .test_chat_api import _setup
 from .test_documents_api import _collection
 
@@ -111,8 +115,28 @@ async def test_history_trimmed_at_tenant_limit_not_4000(client, idp, world, assi
 
 
 async def test_tenant_paths_cannot_write_the_limit(client, idp, world):
-    """Sınır yalnızca operatörün kısıt yolundan değişir (security şart 11): kurum ayar uçları bu anahtarı yazmaz."""
-    await _setup(client, idp, world)
+    """Sınır yalnızca operatörün kısıt yolundan değişir (security şart 11): kurum ayar uçları bu anahtarı yazmaz —
+    ayar yetkisi olan kurum sahibi de (izin değil anahtar reddi)."""
+    t = await _setup(client, idp, world)
+    world.add_user(t, "u-sahip", role=Role.OWNER)
+    await sign_in(client, idp, claims("u-sahip"))
     for path in ("/tasks/limits/chat_message_max_chars", "/usage/limits/chat_message_max_chars"):
         r = await client.put(path, json={"value": 100000}, headers=CSRF)
-        assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden"), path
+        error = r.json()["error"]
+        assert (r.status_code, error["code"], error["message"]) == (403, "forbidden", "Bu ayarı operatör değiştirir"), \
+            path
+
+
+async def test_eval_question_not_bound_below_its_schema_ceiling(client, idp, world, assistants):
+    """Değerlendirme sorusu kurum sınırına düşmez (GSA teslim): sınır 1.000 iken 2.000 karakterlik kayıtlı vaka koşar;
+    2.001 eval şemasıyla reddedilir."""
+    t = await _assistant_setup(client, idp, world)
+    a = await _create(client, [])
+    _limit(world, t, 1000)
+    url = f"/assistants/{a['id']}/eval/record"
+    r = await client.post(url, json={"question": "s" * 2000}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    assert assistants.calls[-1]["messages"][-1].content == "s" * 2000
+    _rejected(await client.post(url, json={"question": "s" * 2001}, headers=CSRF))
+    _rejected(await client.post(f"/collections/{(await _collection(client))['id']}/chat", json=_one("s" * 1001),
+                                headers=CSRF))     # sohbet kanalı kurum sınırında kalır
