@@ -527,7 +527,7 @@ CREATE TABLE assistant_avatars (                 -- yüklenen görsel: 256×256 
 );
 ```
 
-## Genel asistan ayarı (ADR-037, göç 0028, 0122–0125)
+## Genel asistan ayarı (ADR-037, göç 0028, 0122–0125, 0127)
 
 ```sql
 CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa varsayılan: açık, talimatsız
@@ -539,9 +539,10 @@ CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa v
   plan_mode_allowed bool DEFAULT true,             -- GY göç B (0123): genel sohbette plan modu ("Gerektiğinde")
   charts bool DEFAULT true,                        -- GY göç C (0124): genel sohbette grafik (`chart` biçim skill'i)
   presentations bool DEFAULT true,                 -- GY göç C (0124): genel sohbette sunum (kurum sunum kısıtıyla)
-  reasoning_effort text NULL CHECK (IN none, minimal, low, medium, high, xhigh, max)
+  reasoning_effort text NULL CHECK (IN none, minimal, low, medium, high, xhigh, max),
                                                    -- RE (0125): genel sohbetin düşünme seviyesi (`ReasoningEffort`);
                                                    -- varsayılansız, NULL → modele gönderilmez (sunucu varsayılanı)
+  voice_call bool DEFAULT false                    -- GSA (0127): genel sohbette sesli görüşme; varsayılan kapalı
 );  -- portal-api yazar (`studio.assistants.manage`), agent-service okur (temel talimatın ardına ekler)
 
 CREATE TABLE general_assistant_collections (      -- GY (göç 0122): genel sohbete bağlı koleksiyonlar

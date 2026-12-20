@@ -467,19 +467,21 @@ DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana d
 GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
                                               documents, user_memory, web_search, plan_mode_allowed, charts,
-                                              presentations, reasoning_effort, image_input}   (chat.use; ADR-037)
+                                              presentations, voice_call, reasoning_effort, image_input}
+                                              (chat.use; ADR-037)
                                               (image_input (GR): genel sohbetin rolünün (strong) modeli resim
                                               görüyor mu — `GET /models` › `vision`; kurum anahtarı ayrı:
                                               `GET /tenants/me` kısıtları › image_input_allowed)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
                                               user_memory?, web_search?, plan_mode_allowed?, charts?,
-                                              presentations?, reasoning_effort?}  → aynı
+                                              presentations?, voice_call?, reasoning_effort?}  → aynı
                                               (studio.assistants.manage)
                                               (instructions verilmezse boşalır; anahtarlar verilmezse değişmez;
                                               reasoning_effort (RE): anahtar yoksa değişmez, null boşaltır, genel
                                               sohbetin rolünün (strong) modelinin `GET /models` › `reasoning.levels`
                                               listesinde olmayan 422 validation_error, field: reasoning_effort;
-                                              varsayılan null = gönderilmez, sunucu varsayılanı)
+                                              varsayılan null = gönderilmez, sunucu varsayılanı;
+                                              voice_call (GSA): genel sohbette sesli görüşme, varsayılan kapalı)
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
 PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```

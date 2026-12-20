@@ -7517,6 +7517,8 @@ export interface components {
             reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
+            /** Voice Call */
+            voice_call?: boolean | null;
             /** Web Search */
             web_search?: boolean | null;
         };
@@ -7550,6 +7552,8 @@ export interface components {
             reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
+            /** Voice Call */
+            voice_call?: boolean | null;
             /** Web Search */
             web_search?: boolean | null;
         };

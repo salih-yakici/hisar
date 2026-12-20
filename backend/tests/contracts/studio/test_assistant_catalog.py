@@ -56,7 +56,7 @@ async def seeded(request, app_engine, tenants):
                     published=1, test=2)
         catalog.general_setups[t] = GeneralAssistantSetup(
             GeneralAssistantSettings(False, "Kısa yaz", web_search=True, code_exec=False, plan_mode_allowed=False,
-                                     charts=False),
+                                     charts=False, voice_call=True),
             (col,))
         catalog.instructions[t] = "Kurum talimatı"
         catalog.skills[(t, skill)] = SKILL.as_skill(skill, 1)
@@ -72,7 +72,8 @@ async def seeded(request, app_engine, tenants):
         general = PgGeneralAssistantRepository(s, t)
         await general.save(enabled=False, instructions="Kısa yaz", actor="test",
                            switches={GeneralSwitch.WEB_SEARCH: True, GeneralSwitch.CODE_EXEC: False,
-                                     GeneralSwitch.PLAN_MODE_ALLOWED: False, GeneralSwitch.CHARTS: False})
+                                     GeneralSwitch.PLAN_MODE_ALLOWED: False, GeneralSwitch.CHARTS: False,
+                                     GeneralSwitch.VOICE_CALL: True})
         await general.set_collections((col,))
         await PgAgentSettingsRepository(s, t).save("Kurum talimatı", "test")
         skills = PgSkillRepository(s, t)
@@ -83,7 +84,8 @@ async def seeded(request, app_engine, tenants):
         general = PgGeneralAssistantRepository(s, t)
         await general.save(enabled=True, instructions="", actor="test",
                            switches={GeneralSwitch.WEB_SEARCH: False, GeneralSwitch.CODE_EXEC: True,
-                                     GeneralSwitch.PLAN_MODE_ALLOWED: True, GeneralSwitch.CHARTS: True})
+                                     GeneralSwitch.PLAN_MODE_ALLOWED: True, GeneralSwitch.CHARTS: True,
+                                     GeneralSwitch.VOICE_CALL: False})
         await general.set_collections(())
         await PgAgentSettingsRepository(s, t).save("", "test")
         await PgAssistantRepository(s, t).delete(aid)
@@ -116,7 +118,8 @@ async def test_tenant_settings_and_published_skills(seeded):
     assert setup.settings.switches() == {GeneralSwitch.CODE_EXEC: False, GeneralSwitch.FILE_UPLOAD: True,
                                          GeneralSwitch.DOCUMENTS: True, GeneralSwitch.USER_MEMORY: True,
                                          GeneralSwitch.WEB_SEARCH: True, GeneralSwitch.PLAN_MODE_ALLOWED: False,
-                                         GeneralSwitch.CHARTS: False, GeneralSwitch.PRESENTATIONS: True}
+                                         GeneralSwitch.CHARTS: False, GeneralSwitch.PRESENTATIONS: True,
+                                         GeneralSwitch.VOICE_CALL: True}     # GSA: ses bileti bu yoldan okur
     other_setup = await catalog.general_settings(other)                  # başka kurum: varsayılan, yalnız kendi bağı
     assert other_setup.settings.switches() == GeneralAssistantSettings().switches()
     assert other_setup.collection_ids == other_links

@@ -7478,6 +7478,17 @@
             ],
             "title": "User Memory"
           },
+          "voice_call": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Call"
+          },
           "web_search": {
             "anyOf": [
               {
@@ -7627,6 +7638,17 @@
               }
             ],
             "title": "User Memory"
+          },
+          "voice_call": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Call"
           },
           "web_search": {
             "anyOf": [

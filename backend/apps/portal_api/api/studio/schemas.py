@@ -30,6 +30,7 @@ class GeneralAssistantIn(BaseModel):
     plan_mode_allowed: bool | None = None
     charts: bool | None = None
     presentations: bool | None = None
+    voice_call: bool | None = None    # genel sohbette sesli görüşme (GSA; varsayılan kapalı)
     # Genel sohbetin düşünme seviyesi (RE): anahtar yok → değişmez; null → boş (gönderilmez, sunucu varsayılanı);
     # genel sohbetin rolünün modelinin listesinde olmayan 422 (`field: reasoning_effort`)
     reasoning_effort: ReasoningEffort | None = None
@@ -60,6 +61,7 @@ class GeneralAssistantOut(OutModel):
     plan_mode_allowed: bool | None = None
     charts: bool | None = None
     presentations: bool | None = None
+    voice_call: bool | None = None
     reasoning_effort: ReasoningEffort | None = None   # genel sohbetin düşünme seviyesi (RE); boş → gönderilmez
     # Genel sohbetin rolünün (`strong`) modeli resim görüyor mu (GR); kurum anahtarı ayrı (`GET /tenants/me` kısıtları)
     image_input: bool | None = None
