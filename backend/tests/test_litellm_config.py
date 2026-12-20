@@ -26,6 +26,11 @@ def test_traces_go_through_otel_without_content(name):
     assert stored is None or str(stored).lower() != "true"
 
 
+def test_spend_logs_prompt_storage_not_enabled_by_env():
+    # LHR: LiteLLM ayarın yanında aynı adlı ortam değişkenine de bakar; açılırsa hata süzgeci devre dışı kalır
+    assert "STORE_PROMPTS_IN_SPEND_LOGS" not in LITELLM_ENV
+
+
 def test_langfuse_address_is_internal():
     host = LITELLM_ENV.get("LANGFUSE_OTEL_HOST") or LITELLM_ENV.get("LANGFUSE_HOST")
     assert host == "http://langfuse:3000", "adres yoksa langfuse_otel Langfuse Cloud'a gönderir (§7.11)"
