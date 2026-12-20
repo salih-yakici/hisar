@@ -22,6 +22,7 @@ from modules.conversations.services.chat import ChatService
 from modules.conversations.services.chat_calls import ChatCalls
 from modules.conversations.services.conversations import ConversationService
 from modules.conversations.services.feedback import FeedbackService
+from modules.conversations.services.image_input_settings import ImageInputSettingsService
 from modules.conversations.services.question_insights import QuestionInsightsService
 from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader
 from modules.platform.contract import CallKeys
@@ -66,3 +67,7 @@ def get_attachment_service(scope: PgTenantScope = Depends(get_scope),
 def get_question_insights_service(scope: PgTenantScope = Depends(get_scope)) -> QuestionInsightsService:
     s = get_portal_settings()
     return QuestionInsightsService(scope, s.question_retention_days, s.question_topic_min_people)
+
+
+def get_image_input_settings(scope: PgTenantScope = Depends(get_scope)) -> ImageInputSettingsService:
+    return ImageInputSettingsService(scope)

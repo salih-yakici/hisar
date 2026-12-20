@@ -9,7 +9,7 @@ from hisar_core.limits import Limit, LimitsService, is_tenant_trace, tenant_trac
 DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.ACTIVE_TENANTS: 3, Limit.AGENT_MAX_TURNS: 8,
             Limit.MARKETPLACE_ENABLED: 0, Limit.TASK_FAILURES_TO_PAUSE: 3,
             Limit.TASK_FULL_MIN_DAYS: 30, Limit.TASK_TPM: 20000, Limit.WEB_SEARCH_ALLOWED: 0,
-            Limit.PRESENTATIONS_ALLOWED: 1}
+            Limit.PRESENTATIONS_ALLOWED: 1, Limit.IMAGE_INPUT_ALLOWED: 1}
 T = uuid.uuid4()
 
 
@@ -184,6 +184,26 @@ async def test_presentations_flag_is_the_tenants_decision():
     assert (exc.value.code, exc.value.status) == ("forbidden", 403)
     assert await svc.get(T, Limit.PRESENTATIONS_ALLOWED) == 0
     assert await svc.reset(T, Limit.PRESENTATIONS_ALLOWED, "kurum:u", "kurum ayarı", by_tenant=True) == (0, 1)
+
+
+async def test_image_input_flag_is_the_tenants_decision():
+    """GR adım 5 (K4, security koşul 13): `image_input_allowed` kurumun kararı — operatör açamaz, kapatamaz,
+    varsayılana döndüremez; kurum yalnızca 0 / 1 yazar."""
+    svc, store = _svc()
+    for value in (0, 1):
+        with pytest.raises(AppError) as exc:
+            await svc.change(T, Limit.IMAGE_INPUT_ALLOWED, value, "ops:nobetci", "müşteri istedi")
+        assert (exc.value.code, exc.value.status) == ("forbidden", 403)
+    assert store.saved == []
+    with pytest.raises(AppError) as exc:
+        await svc.change(T, Limit.IMAGE_INPUT_ALLOWED, 2, "kurum:u", "kurum ayarı", within_bounds=True)
+    assert exc.value.code == "limit_invalid_value"
+    assert await svc.change(T, Limit.IMAGE_INPUT_ALLOWED, 0, "kurum:u", "kurum ayarı", within_bounds=True) == 1
+    with pytest.raises(AppError) as exc:
+        await svc.reset(T, Limit.IMAGE_INPUT_ALLOWED, "ops:nobetci", "aç")
+    assert (exc.value.code, exc.value.status) == ("forbidden", 403)
+    assert await svc.get(T, Limit.IMAGE_INPUT_ALLOWED) == 0
+    assert await svc.reset(T, Limit.IMAGE_INPUT_ALLOWED, "kurum:u", "kurum ayarı", by_tenant=True) == (0, 1)
 
 
 def test_tenant_trace_is_the_single_definition_of_the_tenants_mark():

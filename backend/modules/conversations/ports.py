@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Protocol
 from uuid import UUID
 
-from hisar_core.limits import Limit
+from hisar_core.limits import Limit, LimitsService
 from modules.connections.contract import McpLookup
 from modules.conversations.contract import (
     Attachment,
@@ -174,6 +174,12 @@ class ConversationsUnit(Protocol):
     def evals(self) -> EvalRecords: ...
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
+
+    @property
+    def limits(self) -> LimitsService:
+        """Kurumun kısıt değerleri (platform mekanizması, `limit.changed` aynı işlemde). conversations yalnızca kurumun
+        sohbette resim anahtarını (`Limit.IMAGE_INPUT_ALLOWED`, GR K4) aralık içinde yazar; başka kısıt yazmaz."""
+        ...
 
 
 ConversationsScope = Callable[[UUID], AbstractAsyncContextManager[ConversationsUnit]]

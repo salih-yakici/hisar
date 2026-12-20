@@ -3360,6 +3360,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/image-input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Image Input
+         * @description Kurumun bütün yollarında sohbette resmi açar ya da kapatır (kapalıyken resim hiçbir yoldan modele gitmez).
+         */
+        put: operations["set_image_input_tenants_me_image_input_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/presentations": {
         parameters: {
             query?: never;
@@ -7916,6 +7936,27 @@ export interface components {
          * @enum {string}
          */
         IdentityMode: "tenant" | "user" | "mixed";
+        /**
+         * ImageInputSettingIn
+         * @description Kurumun sohbette resim anahtarı (GR, K4). Kurum ve kişi yalnızca oturumdan (§7.17); başka alan kabul edilmez.
+         */
+        ImageInputSettingIn: {
+            /** Allowed */
+            allowed: boolean;
+            /**
+             * Reason
+             * @description Denetim kaydındaki gerekçe; boşsa "kurum ayarı"
+             */
+            reason?: string | null;
+        };
+        /**
+         * ImageInputSettingOut
+         * @description Kurumun yeni değeri; okuma `GET /tenants/me` `limits.image_input_allowed`.
+         */
+        ImageInputSettingOut: {
+            /** Allowed */
+            allowed: boolean;
+        };
         /** InstallIn */
         InstallIn: {
             /** Config */
@@ -18348,6 +18389,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GeneralAssistantCollectionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_image_input_tenants_me_image_input_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageInputSettingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageInputSettingOut"];
                 };
             };
             /** @description Validation Error */

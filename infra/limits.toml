@@ -214,3 +214,4 @@ chat_attachment_max_bytes = 10485760 # ADR-038: sohbete eklenen dosya (10 MB); h
 chat_attachments_per_message = 3     # ADR-038: ileti başına ek
 chat_attachment_chars = 60000        # ADR-038: bir konuşmanın eklerinin toplam metni (~40 sayfa); fazlası kırpılır
 chat_attachments_per_hour = 30       # ADR-038: kişi başına saatlik ek yükleme
+image_input_allowed = 1              # GR (K4): 1 → kurumda sohbette resim (her yol); kurum ayarlarını değiştiren açar / kapatır, operatör değiştiremez (önerilen varsayılan)

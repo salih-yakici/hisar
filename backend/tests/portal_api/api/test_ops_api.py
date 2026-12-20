@@ -579,6 +579,13 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     r = await client.post("/ops/tenants/acme/limits/presentations_allowed/reset", json={"reason": "deneme"},
                           headers=CSRF)
     assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
+    # GR (K4, security koşul 13): sohbette resim anahtarı da kurumun kararı — konsolda yok, değiştirilemez
+    assert "image_input_allowed" not in rows
+    for value in (0, 1):
+        assert (await put("image_input_allowed", value)).json()["error"]["code"] == "limit_not_tenant_scoped"
+    r = await client.post("/ops/tenants/acme/limits/image_input_allowed/reset", json={"reason": "deneme"},
+                          headers=CSRF)
+    assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
 
 
 async def test_sso_queue_approve_and_remove(client, parts):

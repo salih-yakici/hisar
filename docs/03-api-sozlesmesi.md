@@ -102,6 +102,7 @@ GET    /tenants/me                      → {id, name, slug, status, limits, tim
                                           alan skill_format_body_max_chars = min(skill_body_max_chars,
                                           FORMAT_BODY_MAX); timezone: kurumun saat dilimi)
 PUT    /tenants/me/timezone {timezone: IANA adı | null}   (platform.settings.manage) → {timezone}
+PUT    /tenants/me/image-input {allowed, reason? (≤ 300)}   (platform.settings.manage) → {allowed}
 
 - **Saat dilimi (DZ3 A5):** `timezone` IANA adıdır (`zoneinfo.available_timezones()`; değilse `validation_error`
   422); boş / `null` kurulum varsayılanına döner (`DEFAULT_TIMEZONE`, varsayılan `Europe/Istanbul`). İzin
@@ -110,6 +111,14 @@ PUT    /tenants/me/timezone {timezone: IANA adı | null}   (platform.settings.ma
   görüşme günleri / haftaları ve toplu işin gece penceresi kurumun diliminde. Değişince `tenant.timezone_changed`
   denetim kaydı ve olay (`platform.tenant_timezone_changed`): görevlerin cron kayıtları yeni dilimle yeniden kurulur;
   sınırlar değerlendirme anındaki dilimle hesaplandığından değişiklik bir sonraki gün / ay sınırından etkili.
+- **Sohbette resim (GR, K4):** `allowed` = kısıt bayrağı `image_input_allowed` (önerilen varsayılan açık; kurumun
+  kararı, operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden`). Kapalıyken resim hiçbir yoldan
+  (portal sohbeti, asistan API'si, doğrudan model API'si) modele gitmez: istek 403 `image_input_not_allowed` alır;
+  değer her istekte ve her koşuda yeniden okunur, okunamazsa istek reddedilir. Okuma ayrı uç değil: `GET /tenants/me`
+  › `limits.image_input_allowed` (0 / 1). İzin `platform.settings.manage` (varsayılan owner, admin; yetersizse 403,
+  değer değişmez). Değişiklik `limit.changed` denetim kaydıdır (aynı işlemde): `by` = `kurum:<oturumdaki kimlik>`,
+  gerekçe verilmezse "kurum ayarı". Gövdede kurum, kullanıcı ya da rol alanı yoktur; bilinmeyen alan ve 300
+  karakteri aşan gerekçe `validation_error` (422).
 
 GET    /users                           → kiracının kullanıcıları
 POST   /users      {email, role, groups}     (admin) → 201; yeni hesapsa Keycloak e-postası

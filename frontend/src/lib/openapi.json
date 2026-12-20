@@ -8656,6 +8656,48 @@
         "title": "IdentityMode",
         "type": "string"
       },
+      "ImageInputSettingIn": {
+        "additionalProperties": false,
+        "description": "Kurumun sohbette resim anahtarı (GR, K4). Kurum ve kişi yalnızca oturumdan (§7.17); başka alan kabul edilmez.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Denetim kaydındaki gerekçe; boşsa \"kurum ayarı\"",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "ImageInputSettingIn",
+        "type": "object"
+      },
+      "ImageInputSettingOut": {
+        "description": "Kurumun yeni değeri; okuma `GET /tenants/me` `limits.image_input_allowed`.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "ImageInputSettingOut",
+        "type": "object"
+      },
       "InstallIn": {
         "properties": {
           "config": {
@@ -27187,6 +27229,45 @@
           }
         },
         "summary": "Save General Assistant Collections"
+      }
+    },
+    "/tenants/me/image-input": {
+      "put": {
+        "description": "Kurumun bütün yollarında sohbette resmi açar ya da kapatır (kapalıyken resim hiçbir yoldan modele gitmez).",
+        "operationId": "set_image_input_tenants_me_image_input_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageInputSettingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageInputSettingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Image Input"
       }
     },
     "/tenants/me/presentations": {
