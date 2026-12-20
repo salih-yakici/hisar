@@ -2636,19 +2636,19 @@ yazılmaz:
            "details": [{"field": "messages.0.content.1", "issue": "address"}], "request_id": "..."}}
 ```
 
-| `issue` | Ne zaman |
+| Ne zaman | `issue` |
 |---|---|
-| `parts_not_allowed` | bu anahtarda / uçta içerik yalnızca dize (`field`: `messages.<i>.content`) |
-| `content` | içerik dize ya da parça dizisi değil |
-| `part_type` | `text` / `image_url` dışı parça |
-| `text` | metin parçasının `text`'i dize değil |
-| `role` | resim `user` dışı iletide |
-| `image_url` | `image_url` nesne değil ya da `url` dize değil |
-| `address` | adres `data:image/(png\|jpeg\|webp);base64,` değil |
-| `base64` | base64 çözülmüyor (boşluk dahil) |
-| `count` | resim sayısı sınırı aşıyor (`field`: `messages`) |
-| `size` | çözülmüş resim baytı sınırı aşıyor |
-| `unreadable` | resim açılamadı (imza / tür uyuşmazlığı, bozuk, bomba, süre) |
+| bu anahtarda / uçta içerik yalnızca dize (`field`: `messages.<i>.content`) | `parts_not_allowed` |
+| içerik dize ya da parça dizisi değil | `content` |
+| `text` / `image_url` dışı parça | `part_type` |
+| metin parçasının `text`'i dize değil | `text` |
+| resim `user` dışı iletide | `role` |
+| `image_url` nesne değil ya da `url` dize değil | `image_url` |
+| adres `data:image/(png\|jpeg\|webp);base64,` değil | `address` |
+| base64 çözülmüyor (boşluk dahil) | `base64` |
+| resim sayısı sınırı aşıyor (`field`: `messages`) | `count` |
+| çözülmüş resim baytı sınırı aşıyor | `size` |
+| resim açılamadı (imza / tür uyuşmazlığı, bozuk, bomba, süre) | `unreadable` |
 
 **Kalıcılık.** Resmin baytı saklanmaz. Düz model yolunda agent-service istek ve yanıt içeriğini yazmaz (geçidin
 harcama kaydında da içerik yok). Asistan yolunda koşu kaydında, konuşma durumunda, `metadata.steps`'te, akış
