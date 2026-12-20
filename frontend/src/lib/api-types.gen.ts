@@ -9599,13 +9599,16 @@ export interface components {
             /** Queue */
             queue?: number | null;
         };
-        /** SessionIn */
+        /**
+         * SessionIn
+         * @description Hedef: tam biri — `assistant_id` (kurumun asistanı) ya da `general: true` (genel sohbet, GSA). İkisi birden,
+         *     hiçbiri ya da `general: false` 422 `validation_error`.
+         */
         SessionIn: {
-            /**
-             * Assistant Id
-             * Format: uuid
-             */
-            assistant_id: string;
+            /** Assistant Id */
+            assistant_id?: string | null;
+            /** General */
+            general?: true | null;
         };
         /** SessionOut */
         SessionOut: {

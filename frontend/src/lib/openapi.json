@@ -13156,16 +13156,33 @@
         "type": "object"
       },
       "SessionIn": {
+        "description": "Hedef: tam biri — `assistant_id` (kurumun asistanı) ya da `general: true` (genel sohbet, GSA). İkisi birden,\nhiçbiri ya da `general: false` 422 `validation_error`.",
         "properties": {
           "assistant_id": {
-            "format": "uuid",
-            "title": "Assistant Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assistant Id"
+          },
+          "general": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "General"
           }
         },
-        "required": [
-          "assistant_id"
-        ],
         "title": "SessionIn",
         "type": "object"
       },

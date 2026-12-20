@@ -1807,7 +1807,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `watermark_disabled` | 503 | Ses filigran servisi bu kurulumda tanımlı değil (`WATERMARK_URL`); ses filigransız verilmez (SES S4b) |
 | `watermark_unavailable` | 502 | Ses filigran servisine ulaşılamadı; ses filigransız verilmez (SES S4b) |
 | `design_limit` | 429 | Ses tasarlama: kurumun saatlik aday sınırı (`voice_design_candidates_per_hour`) dolu |
-| `voice_channel_off` | 409 | Sesli dene (SES S6): asistanda ses kanalı kapalı; sihirbazın Yetenekler adımından açılır |
+| `voice_channel_off` | 409 | Sesli dene (SES S6): asistanda ses kanalı kapalı; sihirbazın Yetenekler adımından açılır. Genel sohbet hedefinde (GSA) sesli görüşme kapalı; Ayarlar › Asistanlar › Genel asistan'dan açılır |
 | `batch_limit` | 409 | Toplu iş (SES S5): kurumda bitmemiş iş sınırı (`voice_batches_per_tenant`) dolu |
 | `batch_file_limit` | 409 | Toplu iş: kayıt sınırı (`voice_batch_files_max`) dolu |
 | `invalid_batch_state` | 409 | Toplu iş bu işlem için uygun durumda değil (ör. başlamış işe kayıt eklemek, işlenen işi silmek) |
@@ -2184,12 +2184,21 @@ bir yönetici onaylar (`/api/voice/library/{id}/approve`). Sınır `voice_design
 ### Portal: sesli dene (SES S6, ADR-089)
 
 ```
-POST /api/voice/agent/sessions {assistant_id}
+POST /api/voice/agent/sessions {assistant_id} | {general: true}
      → {token, path: "/voice-agent/ws", sample_rate_in: 16000, sample_rate_out: 48000}
 WS   /voice-agent/ws?t=<token>     (portal ana makinesinde; Traefik → voice-agent; Pipecat protobuf çerçeveleri)
 ```
 
-Erişebildiği, ses kanalı açık (`voice_channel_off` 409) ve yayınlanmış (`assistant_not_published` 409) asistanda.
+Hedef tam biri: `assistant_id` ya da `general: true`; ikisi birden, hiçbiri ya da `general: false` 422
+`validation_error`. İzin `voice.use` (403 `forbidden`).
+Asistan hedefi: erişebildiği (yoksa 404 `assistant_not_found`), ses kanalı açık (`voice_channel_off` 409) ve
+yayınlanmış (`assistant_not_published` 409) asistanda.
+Genel hedef (GSA): kurumun genel asistanı; ret sırası sohbet izni (403 `forbidden`) → genel asistan kurumda kapalı
+(403 `general_assistant_disabled`) → genel sohbette sesli görüşme kapalı (409 `voice_channel_off`; Ayarlar ›
+Asistanlar › Genel asistan, varsayılan kapalı) → ses kişiye açık değil (403 `voice_not_allowed`) → kurum hazır değil
+(403 `tenant_not_active`); ret dallarında anahtar basılmaz, bilet yazılmaz. Bilette `assistant` genel asistanın kısa
+adı, sürüm ve sonuç şeması yok, ses hazır ses (`default`). Genel hedefte görüşmenin en uzun süresi varsayılan ses
+kanalının 10 dakikası ile `voice_call_max_minutes`'ın küçüğüdür (kurum değeri 10 dakikayı aşsa da 10 dakika).
 Bilet tek kullanımlık, 60 sn; içinde taze kısa ömürlü portal anahtarı (tarayıcıya gitmez). Görüşmenin en uzun süresi
 asistan ayarı ile `voice_call_max_minutes`'ın küçüğü. WebSocket kapanış kodları: 4401 bilet geçersiz / kullanılmış ·
 4429 kurumun eşzamanlı görüşme sınırı (`voice_calls_concurrent_per_tenant`) dolu · 4503 servis dolu. Görüşme
