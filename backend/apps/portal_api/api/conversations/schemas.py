@@ -18,11 +18,13 @@ class GeneralChatIn(BaseModel):
 
 
 class AttachmentOut(OutModel):
-    """Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez."""
+    """Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez. Resimde (GR) `image` true, `chars` 0;
+    resmin kendisi ve nesne anahtarı hiçbir yanıtta dönmez."""
     id: UUID
     filename: str
     chars: int
     truncated: bool                   # metin konuşma sınırında kırpıldı
+    image: bool | None = None         # resim eki (ad çipinde simge); metin ekinde boş
 
 
 class ChatMessageIn(BaseModel):

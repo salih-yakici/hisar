@@ -2,7 +2,8 @@
 
 Yalnızca portal: API ve gömülü pencere durumsuz kalır. Konuşmayı yalnızca sahibi görür (kurum yöneticisi
 dahil başkası 404). Cevap başarılı olmadan hiçbir şey yazılmaz; akışta yazma son olayda (`ChatAnswer`).
-İçerik loglanmaz (ANAYASA §7.7); denetim kaydında yalnızca silme sayısı.
+İçerik loglanmaz (ANAYASA §7.7); denetim kaydında yalnızca silme sayısı. Silinen konuşmaların resimleri (GR) aynı
+işlemde toplanır, nesneleri işlem sonrası silinir (silinemezse süpürücü toplar).
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from modules.conversations.contract import (
     ChatAnswer,
     ChatEvent,
     Conversation,
+    ImageStore,
     StorageMasker,
     StoredMessage,
     Target,
@@ -35,17 +37,21 @@ from modules.conversations.domain.conversation import (
     sent_seqs,
     title_of,
 )
+from modules.conversations.domain.image import not_allowed
 from modules.conversations.domain.question_insights import QUESTION_MAX, person_key
 from modules.conversations.ports import ConversationsScope, ConversationsUnit
 from modules.conversations.services.actors import current_user_id
+from modules.conversations.services.image_upload import release_images
 
 _NOT_FOUND = "Konuşma bulunamadı"
 
 
 class ConversationService:
-    def __init__(self, scope: ConversationsScope, chat: Chat, masker: StorageMasker | None = None) -> None:
-        """`masker`: soru konuları açıksa soru saklanmadan önce maskelenir (ADR-033); yoksa soru saklanmaz."""
-        self._scope, self._chat, self._masker = scope, chat, masker
+    def __init__(self, scope: ConversationsScope, chat: Chat, masker: StorageMasker | None = None,
+                 images: ImageStore | None = None) -> None:
+        """`masker`: soru konuları açıksa soru saklanmadan önce maskelenir (ADR-033); yoksa soru saklanmaz.
+        `images`: sohbet resmi deposu (GR); silinen konuşmaların resim nesneleri."""
+        self._scope, self._chat, self._masker, self._images = scope, chat, masker, images
 
     # --- okuma / silme ----------------------------------------------------------------------------------
     async def list(self, actor: Principal, target: Target | None) -> list[Conversation]:
@@ -64,17 +70,21 @@ class ConversationService:
     async def delete(self, actor: Principal, conversation_id: UUID) -> None:
         async with self._scope(actor.tenant_id) as uow:
             user_id = await current_user_id(uow, actor)
+            keys = await uow.attachments.image_keys(user_id, conversation_id)
             if not await uow.conversations.delete(user_id, conversation_id):
                 raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             await uow.audit.append("conversation.deleted", detail={"count": 1}, actor_type="user", user_id=user_id)
+        await release_images(self._images, keys)
 
     async def delete_all(self, actor: Principal) -> int:
         async with self._scope(actor.tenant_id) as uow:
             user_id = await current_user_id(uow, actor)
+            keys = await uow.attachments.image_keys(user_id)
             n = await uow.conversations.delete_all(user_id)
             await uow.audit.append("conversation.deleted", detail={"count": n, "all": True}, actor_type="user",
                                    user_id=user_id)
-            return n
+        await release_images(self._images, keys)
+        return n
 
     # --- sohbet -------------------------------------------------------------------------------------------
     async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
@@ -143,7 +153,8 @@ class ConversationService:
             if len(pending) != len(ids):
                 raise AppError("not_found", 404, "Ek bulunamadı ya da zaten gönderildi")
             check_budget([], pending, limits[Limit.CHAT_ATTACHMENT_CHARS])
-        return _model_attachments(pending)
+            images = await _images_allowed(uow, actor, pending, pending)
+        return _model_attachments(pending, pending, images=images)
 
     async def _prepare(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
                        attachment_ids: list[UUID]
@@ -153,7 +164,10 @@ class ConversationService:
 
         Genel sohbette kurum dosya eklemeyi kapattıysa (GY): yeni ek 403 `general_attachments_disabled` — karar ek
         aranmadan, yalnızca kurumun anahtarıyla (başkasının ek kimliği de aynı yanıtı alır); konuşmanın önceki ekleri
-        modele ve sandbox'a gitmez, silinmez (anahtar açılınca geri gelir)."""
+        modele ve sandbox'a gitmez, silinmez (anahtar açılınca geri gelir).
+
+        Resim (GR): kurum anahtarı kapalıyken bu iletinin yeni resmi 403 `image_input_not_allowed`; konuşmanın eski
+        resimleri yalnızca adıyla gider (başvurusuz). Modelin görmesi koşuda denetlenir (harness)."""
         question = clean_message(message)
         async with self._scope(actor.tenant_id) as uow:
             files_off = target.kind == TargetKind.GENERAL and not (await uow.general_assistant.get()).file_upload
@@ -183,7 +197,8 @@ class ConversationService:
                     existing = await uow.attachments.for_conversation(conversation.id)
             if new:
                 check_budget(existing, new, limits[Limit.CHAT_ATTACHMENT_CHARS])
-        return question, history, _model_attachments([*existing, *new]), new, summary
+            images = await _images_allowed(uow, actor, [*existing, *new], new)
+        return question, history, _model_attachments([*existing, *new], new, images=images), new, summary
 
     async def _save(self, actor: Principal, target: Target, conversation_id: UUID | None, question: str,
                     answer: ChatAnswer, new: Sequence[Attachment] = (), planned: UUID | None = None,
@@ -270,10 +285,30 @@ async def _require_target(uow: ConversationsUnit, target: Target) -> None:
         raise AppError("not_found", 404, f"{what} bulunamadı")
 
 
-def _model_attachments(attachments: list[Attachment]) -> list[dict[str, Any]]:
+async def _images_allowed(uow: ConversationsUnit, actor: Principal, attachments: Sequence[Attachment],
+                          new: Sequence[Attachment]) -> bool:
+    """Kurumun sohbette resim anahtarı (GR, K4; her gönderimde yeniden okunur). Kapalıyken yeni resim 403."""
+    if not any(a.image_key for a in attachments):
+        return False
+    allowed = await uow.limits.get(actor.tenant_id, Limit.IMAGE_INPUT_ALLOWED) == 1
+    if not allowed and any(a.image_key for a in new):
+        raise not_allowed()
+    return allowed
+
+
+def _model_attachments(attachments: list[Attachment], new: Sequence[Attachment] = (), *,
+                       images: bool = False) -> list[dict[str, Any]]:
     """Modele gidecek ekler. Ham dosya (ADR-042) yalnızca süresi dolmamışsa; agent-service kiracı önekini ayrıca
-    denetler."""
+    denetler. Resim (GR): metin yok; ad, bu iletiyle mi geldiği ve kurum açıksa başvurusu (`image_key`; bayt
+    yalnızca koşunun ana model çağrısında, kurum önekli okuyucuyla eklenir)."""
     now = datetime.now(UTC)
-    return [{"name": a.filename, "text": a.content,
-             **({"raw_key": a.raw_key} if a.raw_key and a.raw_expires_at and a.raw_expires_at > now else {})}
-            for a in attachments]
+    current = {a.id for a in new}
+    out: list[dict[str, Any]] = []
+    for a in attachments:
+        if a.image_key:
+            out.append({"name": a.filename, "image": True, "current": a.id in current,
+                        **({"image_key": a.image_key} if images else {})})
+            continue
+        out.append({"name": a.filename, "text": a.content,
+                    **({"raw_key": a.raw_key} if a.raw_key and a.raw_expires_at and a.raw_expires_at > now else {})})
+    return out

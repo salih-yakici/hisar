@@ -5736,7 +5736,8 @@ export interface components {
         };
         /**
          * AttachmentOut
-         * @description Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez.
+         * @description Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez. Resimde (GR) `image` true, `chars` 0;
+         *     resmin kendisi ve nesne anahtarı hiçbir yanıtta dönmez.
          */
         AttachmentOut: {
             /** Chars */
@@ -5748,6 +5749,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Image */
+            image?: boolean | null;
             /** Truncated */
             truncated: boolean;
         };

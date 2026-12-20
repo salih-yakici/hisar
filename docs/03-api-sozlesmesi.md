@@ -400,7 +400,7 @@ POST /collections/{id}/chat[/stream]      {message, conversation_id?}  → ChatO
 POST /assistants/{id}/chat[/stream]       {message, conversation_id?}  → ChatOut + conversation_id
 POST /chat[/stream]                       {message, conversation_id?, attachment_ids?}  → ChatOut + conversation_id
                                                                          (genel asistan)
-POST /chat/attachments[?raw=true]         multipart file  → 201 {id, filename, chars, truncated}   (ADR-038)
+POST /chat/attachments[?raw=true]         multipart file  → 201 {id, filename, chars, truncated, image?}   (ADR-038, GR)
 GET  /files/{id}                          → 200 dosya (her zaman ek olarak)                       (ADR-042)
 DELETE /chat/attachments/{id}             → 204 (yalnızca gönderilmemiş ek)
 GET  /conversations[?assistant_id=|collection_id=|kind=general]  → [{id, target_kind, target_id, target_name,
@@ -416,7 +416,21 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   `attachment_budget_full`. Gönderilince soru iletisine bağlanır; konuşmanın bütün ekleri sonraki sorularda da
   modele gider. Yüklemede: 415 `unsupported_document_type`, 413 `document_too_large` / `archive_too_large`,
   422 `scanned_pdf` / `encrypted_document` / `empty_document` / `parse_failed` (OCR yok), 429 `rate_limited`.
-  Ayrıntıda kullanıcı iletisi `attachments[{id, filename, chars, truncated}]` (metin dönmez).
+  Ayrıntıda kullanıcı iletisi `attachments[{id, filename, chars, truncated, image?}]` (metin dönmez).
+- **Sohbette resim (GR, K4–K8):** aynı uç PNG / JPEG / WebP'yi kabul eder (uzantı ve içerik imzası birlikte;
+  uyuşmazsa ya da başka resim biçiminde 415 `unsupported_document_type`). Yanıtta `image: true`, `chars` 0 (metin
+  bütçesini yemez); resmin kendisi ve nesne anahtarı hiçbir yanıtta dönmez. Sıra: 413 `document_too_large`
+  (`chat_attachment_max_bytes`) → 403 `image_input_not_allowed` (kurum anahtarı kapalı) → 422
+  `image_input_unsupported` (kurulumda görme modeli yok) → 503 `image_store_disabled` (depo sırrı yok) → 429
+  `rate_limited` (saatlik ek sınırı ya da süreçte eşzamanlı çözme sınırı dolu) → 422 `parse_failed` (bozuk, bomba,
+  süre aşımı); depoya ulaşılamazsa 502 `storage_unavailable`. Resim yüklemede temizlenir: biçim izin listesi, ilk
+  kare, EXIF yönü piksele işlenir, uzun kenar katalogdaki görme modellerinin en büyük `max_side`'ına küçültülür, meta
+  verisiz (EXIF, konum, ICC, XMP yok) WebP'ye yeniden kodlanır. `raw=true` resimde etkisizdir (sandbox'a girmez).
+  Hedef asistan yüklemede bilinmez; modelin görmesi gönderimde ve koşuda denetlenir. Gönderimde kurum anahtarı
+  yeniden okunur: kapalıysa bu iletinin yeni resmi 403 `image_input_not_allowed`, konuşmanın eski resimleri modele
+  yalnızca adıyla gider. Resim konuşmayla saklanır ve konuşmayla (tekil / toplu silme, asistan ya da koleksiyon
+  silinmesi, saklama süresi, kişinin kurumdan çıkarılması) silinir; gönderilmemiş resim 24 saatte; hiçbir resim
+  `conversation_retention_days` + 1 günden uzun kalmaz (docs/02 › Sohbet resimleri).
 - Genel asistan (ADR-037): yerleşik asistan, her zaman konuşma geçmişiyle; portal genel sohbetinde yetenekleri kurum
   anahtarlarıyla açılır (GY), API ve görevde dokümansızdır; `target_kind=general`, `target_id` yok. Kurum kapattıysa
   403 `general_assistant_disabled`. Geri bildirim verilir, paylaşılmaz.
@@ -1803,6 +1817,9 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `unsupported_document_type` | 415 | Desteklenmeyen tür veya uzantı/içerik uyuşmuyor |
 | `document_conflict` | 409 | Aynı ada eşzamanlı yükleme / doküman bu sırada değişti; tekrar dene |
 | `storage_unavailable` | 502 | Nesne deposuna (RustFS) ulaşılamıyor |
+| `image_input_not_allowed` | 403 | Kurumun sohbette resim anahtarı (`image_input_allowed`) kapalı: resim yüklenmez, gönderilmez, modele hiçbir yoldan gitmez (GR, K4) |
+| `image_input_unsupported` | 422 | Resim girdisi kabul etmeyen model: hedef modelin görmesi yok ya da kurulumda görme modeli yok (portal yüklemesi; GR) |
+| `image_store_disabled` | 503 | Sohbet resmi deposu bu kurulumda tanımlı değil (`IMAGES_STORE_SECRET`); depoya ulaşılamazsa `storage_unavailable` (GR) |
 | `search_unavailable` | 502 | rag-service veya gömme modeli yanıt vermiyor |
 | `assistant_unavailable` | 502 | agent-service veya model yanıt vermiyor |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu ve sırada bekleme süresi doldu (ADR-087); biraz sonra tekrar |

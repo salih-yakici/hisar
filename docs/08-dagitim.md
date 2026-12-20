@@ -1101,6 +1101,11 @@ eski sürüm olarak kalmaz; yedek bütün kovaları dolaştığından resim yede
   `conversations`, kullanıcılar `portal-images` / `agent-images`, üç politika, `ingest`'e `conversations-sweep`);
   `make bao-import` alanları kasaya yazar; `make up-app` servisleri yeniden açar. Göç yok, bakım penceresi gerekmez
   (GR'nin bütün dağıtımı için bkz. plan › Dağıtım notu).
+- **Resim temizleme süreç ayarı (portal-api, security koşul 11):** `IMAGE_CLEAN_CONCURRENCY` (varsayılan 4; süreçte
+  aynı anda çözülen resim, doluysa yükleme beklemeden 429 `rate_limited`) ve `IMAGE_CLEAN_TIMEOUT_S` (varsayılan
+  10 sn; aşınca 422 `parse_failed`, süresi aşan iş bitene dek yerini tutar). Kurum kısıtı değil (`limits.toml`'da yok);
+  değiştirmek için ortam değişkeni ve `make up-app`. Kova ayarları `IMAGES_STORE_USER` (`portal-images`),
+  `CONVERSATIONS_BUCKET` (`conversations`).
 
 **Kullanıcı başına OAuth (ADR-072).** portal-api `egress` ağına da bağlıdır ve yetki sunucusu çağrılarını (keşif,
 DCR, kod değişimi) yalnızca `EGRESS_PROXY` (mcp-egress) üzerinden yapar; ortamdaki vekile güvenilmez. Redis'te

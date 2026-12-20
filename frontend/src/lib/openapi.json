@@ -2344,7 +2344,7 @@
         "type": "object"
       },
       "AttachmentOut": {
-        "description": "Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez.",
+        "description": "Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez. Resimde (GR) `image` true, `chars` 0;\nresmin kendisi ve nesne anahtarı hiçbir yanıtta dönmez.",
         "properties": {
           "chars": {
             "title": "Chars",
@@ -2358,6 +2358,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
           },
           "truncated": {
             "title": "Truncated",

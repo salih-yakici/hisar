@@ -568,6 +568,34 @@ CREATE TABLE conversation_attachments (           -- RLS + FORCE; hisar_ro okuya
 );  -- bağlanmamış (gönderilmemiş) ek 24 saatte süpürücüyle silinir
 ```
 
+### Sohbet resimleri (GR, göç 0126; K6, K8, K9)
+
+```sql
+ALTER TABLE conversation_attachments ADD image_key text;   -- resim eki: nesne anahtarı; metin eki NULL
+-- CHECK conversation_attachments_image: image_key IS NULL OR (content = '' AND chars = 0 AND raw_key IS NULL)
+-- doc_type 'image'; resim satırı metin bütçesini yemez, sandbox'a girmez; anahtar hiçbir yanıtta dönmez
+```
+
+- **Nesne:** `conversations` kovası, `images/<kurum>/<kişi>/<ek>` (yalnızca temizlenmiş, meta verisiz WebP). `<kişi>`
+  Keycloak konusunun SHA-256 özetinin ilk 32 onaltılığı (deterministik, yol güvenli): kişi çıkarılınca olaydaki
+  konudan aynı önek bulunur. Anahtar sunucuda üretilir; okuyucu kurumun biçimli anahtarı dışında depoya sormaz.
+  Yükleme önce nesneyi, sonra satırı yazar; satır yazılamazsa nesne silinir.
+- **Silme (satır aynı işlemde, nesne işlem sonrası; nesne silinemezse süpürücü yetim olarak toplar; olmayan nesneyi
+  silmek başarıdır):** tekil ve toplu konuşma silme (anahtarlar silmeden önce aynı işlemde); asistan / koleksiyon
+  silinince olay tüketicisi ve saklama işi (anahtarlar silen ifadenin anlık görüntüsünden: silinmeyen konuşmanın
+  resmi seçilmez); gönderilmemiş resim 24 saatte; kişi kurumdan çıkarılınca satırlar `users` CASCADE, nesneler
+  `platform.user_removed` tüketicisiyle (`conversations.on_user_removed`, kişi öneki). Kişi çıkarılıp hemen geri
+  eklenirse gecikmeli tüketici bu arada yüklenen resimlerini de silebilir (konu aynı; zararsız, model adını görür).
+- **Süpürücü (ingest-worker, `conversations-sweep` kullanıcısı):** kurum önekinde `conversation_retention_days` +
+  1 günden eski nesne; satırı olmayan ve 1 günden eski (yetim) nesne; kurum dizininde olmayan kurumun öneki toptan
+  (K9). Arızada güvenli: dizin okunamaz ya da boşsa toptan silme yok (log + `hisar_image_sweep_skipped_total`);
+  önek UUID değilse dokunulmaz; dizinde olan (askıdaki dahil) kurumun öneki kalır; kurum kaydı durumundan bağımsız
+  hâlâ varsa kalır; önekte 1 günden genç nesne varsa kalır.
+- **Bilinen davranış (K6 + K8):** konuşma saklama süresi son iletiden, süpürücü nesne yaşından sayar: 90 günden uzun
+  süren konuşmada eski resim silinir, model resmin yerine adını görür.
+- **Yedek:** nesne deposu yedeği (`infra/backup/backup.sh`, bütün kovalar) resmi `BACKUP_KEEP` süresince tutar;
+  kabul 3'teki süre canlı depo içindir.
+
 ## Soru konuları (ADR-033, göç 0024)
 
 ```sql
@@ -747,6 +775,11 @@ yetimi önler:
 Kurum silinirken (uygulama kurum silemez; yalnızca sahip rol, elle) satırlar CASCADE ile gider; nesne deposunda
 `docgen/<kurum>/` öneki toptan silinir. Önek kurum kimliğiyle başladığı için başka kurumun nesnesine dokunmaz.
 
+**Kurum silinirken sohbet resimleri (GR, K9).** Satırlar CASCADE ile gider. `conversations` kovasında
+`images/<kurum>/` önekini resim süpürücüsü kurum dizininden çıktıktan sonraki ilk koşuda (önekte 1 günden genç nesne
+yoksa) toptan siler; beklemeden silmek için operatör aynı öneki nesne deposunun kök kullanıcısıyla elle siler
+(docs/08 › Nesne deposu). Önek kurum kimliğiyle başladığı için başka kurumun nesnesine dokunmaz.
+
 Yedekleme politikası 30 gün saklıyorsa "hemen silindi" diyemezsiniz. Sözleşmede
 saklama ve silme süreleri açıkça yazılmalı.
 
@@ -769,7 +802,8 @@ kayıtlar var:
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
 | `conversations` / `conversation_messages` / `conversation_summaries` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032), uzun konuşmanın özeti (AM2) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
 | `message_feedback` | kişinin cevaplara geri bildirimi; paylaştıysa maskeli soru + cevap (ADR-036) | konuşma / kullanıcı silinince CASCADE; kişi geri çekebilir (`DELETE …/feedback`); saklama konuşmanınki kadar; ayrı süre sınırı şimdilik yok (ADR-036 madde 5, bilinçli karar). Sete eklenen soru `eval_cases`'e yöneticinin düzelttiği metinle geçer |
-| `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
+| `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz; resimde metin yok, nesne anahtarı (GR) | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
+| Sohbet resmi (nesne deposu `conversations/images/<kurum>/<kişi>/`) | kişinin sohbete eklediği resim, temizlenmiş (meta verisiz WebP; GR) | konuşmayla (tekil / toplu silme, asistan / koleksiyon silinmesi, saklama işi); kişi çıkarılınca olayla (`conversations.on_user_removed`); süpürücü `conversation_retention_days` + 1 günden eskiyi ve yetimi siler; yedekte `BACKUP_KEEP` süresince kalır |
 | `assistant_questions` / `question_topics` | kurum açtıysa maskeli soru + tuzlu kişi anahtarı; k-anonim konular (ADR-033) | 30 gün sonra kendiliğinden; kurum ayarı kapatınca hepsi; kişi kendi silme talebinde: tuzlu anahtarla `DELETE FROM assistant_questions WHERE person = …` |
 | `store` / `store_vectors` (AM5) | kişinin bellek notları ve bellek ayarı | üye silinince olayla (`harness.on_user_removed`); kişi Belleğim'den silebilir; `memory_retention_days` sonunda saklama işi |
 | `mcp_pending_actions` / `checkpoints*` | karar bekleyen kartın argümanı, durmuş koşunun iletileri | üye silinince karar bekleyenler ve onların checkpoint'i olayla; karar verilmiş kart denetim için kalır |

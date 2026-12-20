@@ -1,4 +1,5 @@
-"""Sohbet ekleri (göç 0030, ADR-038): RLS + açık tenant_id (ANAYASA §7.1) + her sorguda `user_id` (yalnızca sahibi)."""
+"""Sohbet ekleri (göç 0030, ADR-038; resim göç 0126, GR): RLS + açık tenant_id (ANAYASA §7.1) + her sorguda `user_id`
+(yalnızca sahibi)."""
 from __future__ import annotations
 
 from typing import Any
@@ -10,12 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from modules.conversations.contract import Attachment
 
 _COLUMNS = ("id, filename, doc_type, chars, truncated, content, conversation_id, message_seq, created_at, raw_key, "
-            "raw_expires_at")
+            "raw_expires_at, image_key")
 
 
 def _row(r: Row[Any]) -> Attachment:
     return Attachment(r.id, r.filename, r.doc_type, r.chars, r.truncated, r.content, r.conversation_id,
-                      r.message_seq, r.created_at, r.raw_key, r.raw_expires_at)
+                      r.message_seq, r.created_at, r.raw_key, r.raw_expires_at, r.image_key)
 
 
 class PgAttachmentRepository:
@@ -29,6 +30,25 @@ class PgAttachmentRepository:
             {"t": self._t, "u": user_id, "f": filename, "d": doc_type, "c": len(content), "tr": truncated,
              "content": content})).one()
         return _row(row)
+
+    async def create_image(self, user_id: UUID, attachment_id: UUID, filename: str, key: str) -> Attachment:
+        """Resim eki (GR): metin yok (`content = ''`, `chars = 0`), nesne anahtarı `key` (sunucuda üretildi)."""
+        row = (await self._s.execute(text(f"""
+            INSERT INTO conversation_attachments (tenant_id, id, user_id, filename, doc_type, chars, truncated, content,
+                                                  image_key)
+            VALUES (:t, :id, :u, :f, 'image', 0, false, '', :k) RETURNING {_COLUMNS}"""),
+            {"t": self._t, "id": attachment_id, "u": user_id, "f": filename, "k": key})).one()
+        return _row(row)
+
+    async def image_keys(self, user_id: UUID, conversation_id: UUID | None = None) -> list[str]:
+        """Kişinin konuşmalarına bağlı resimlerin anahtarları (`conversation_id` verilirse yalnızca o konuşmanın):
+        konuşma silinmeden önce aynı işlemde toplanır, nesneler işlem sonrası silinir."""
+        rows = await self._s.execute(text("""
+            SELECT image_key FROM conversation_attachments
+             WHERE tenant_id = :t AND user_id = :u AND image_key IS NOT NULL AND conversation_id IS NOT NULL
+               AND (CAST(:c AS uuid) IS NULL OR conversation_id = :c)"""),
+            {"t": self._t, "u": user_id, "c": conversation_id})
+        return list(rows.scalars())
 
     async def set_raw(self, attachment_id: UUID, key: str, ttl_h: int) -> None:
         """Ham dosya saklandı (ADR-042): anahtar ve son kullanma zamanı."""
@@ -61,12 +81,10 @@ class PgAttachmentRepository:
              WHERE tenant_id = :t AND id = ANY(:ids) AND conversation_id IS NULL"""),
             {"t": self._t, "c": conversation_id, "seq": seq, "ids": ids})
 
-    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> str | bool:
-        """Silindiyse True ya da ham dosyanın anahtarı (çağıran nesneyi de siler); yoksa False."""
-        row = (await self._s.execute(text("""
+    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> Attachment | None:
+        """Silinen ek (çağıran ham dosyasını ya da resim nesnesini de siler); yoksa None."""
+        row = (await self._s.execute(text(f"""
             DELETE FROM conversation_attachments
-             WHERE tenant_id = :t AND user_id = :u AND id = :id AND conversation_id IS NULL RETURNING raw_key"""),
+             WHERE tenant_id = :t AND user_id = :u AND id = :id AND conversation_id IS NULL RETURNING {_COLUMNS}"""),
             {"t": self._t, "u": user_id, "id": attachment_id})).first()
-        if row is None:
-            return False
-        return row.raw_key or True
+        return _row(row) if row else None
