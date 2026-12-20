@@ -1,16 +1,16 @@
 /** "Sunum hazırla" kartı (SM; maket kayıt §5, `WebSearchCard` emsali): seçilince asistanın `tools` listesine
  * `create_presentation` girer. Koşuda araç yalnızca kurulumda sunum motoru (`/auth/me` features.presentations) ve
- * kurumda sunum hazırlama (`/tenants/me` limits.presentations_allowed, GY 9c) açıkken verilir; biri kapalıyken kart
- * pasif ve notlu, seçim silinmez (açılınca geri gelir), seçili kalmışsa kapatılabilir. Kurum notunda Ayarlar bağlantısı
+ * kurumda sunum hazırlama (`/tenants/me` limits.presentations_allowed, GY 9c) açıkken verilir. Yetenekler › Araçlar ›
+ * Belge üretimi'nde tek satır (ATA); biri kapalıyken de seçilebilir (seçim saklanır, açılınca çalışır), nedeni altında. Kurum notunda Ayarlar bağlantısı
  * yalnızca anahtarı değiştirebilene (`canManage`); öbürüne "kurum yöneticisi açar". */
 import { Link } from "@tanstack/react-router"
 import { useWatch } from "react-hook-form"
-import { PresentationIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { CapabilityToggle } from "@/features/assistants/components/wizard/wizard-parts"
+import { CheckRow } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { PRESENTATION_TOOL } from "@/features/assistants/tools"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
+import { StatusBadge } from "@/components/shared/status-badge"
 
 export function PresentationCard({
   form,
@@ -34,17 +34,22 @@ export function PresentationCard({
       shouldValidate: form.formState.isSubmitted,
     })
   return (
-    <CapabilityToggle
+    <CheckRow
       id="wz-presentation"
-      icon={PresentationIcon}
       title={t("Sunum hazırla")}
-      summary={t("İstenen sunumu kurum şablonuyla .pptx olarak üretir.")}
+      help={t("İstenen sunumu kurum şablonuyla .pptx olarak üretir.")}
       detail={t(
         "Asistan sunumun slaytlarını planlar; sunum kurumun varsayılan şablonuyla, PowerPoint'te düzenlenebilir grafiklerle .pptx olarak üretilir ve sohbette indirilir. Varsayımlarını cevapta yazar."
       )}
       checked={checked}
       onChange={toggle}
-      disabled={(!installed || tenantOff) && !checked}
+      badges={
+        !installed ? (
+          <StatusBadge tone="neutral">{t("Kurulumda kapalı")}</StatusBadge>
+        ) : (
+          tenantOff && <StatusBadge tone="warning">{t("Kurumda kapalı")}</StatusBadge>
+        )
+      }
     >
       {tenantOff ? (
         <p className="text-label break-words text-warning">
@@ -65,7 +70,7 @@ export function PresentationCard({
           )}
         </p>
       ) : installed ? (
-        <p className="border-t pt-3 text-label text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t("Şablon kurumun varsayılanıdır; yoksa Hisar şablonu.")}{" "}
           <Link
             to="/settings"
@@ -81,6 +86,6 @@ export function PresentationCard({
           {t("Sunum hazırlama bu kurulumda henüz kapalı. Ayar saklanır; açılınca asistan sunum üretir.")}
         </p>
       )}
-    </CapabilityToggle>
+    </CheckRow>
   )
 }

@@ -1,14 +1,15 @@
 /** Kod çalıştırma kartı ve sandbox ağı anahtarı (ADR-042, ADR-053). */
 import { Controller, useWatch } from "react-hook-form"
-import { TerminalIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { StatusBadge } from "@/components/shared/status-badge"
 import { Switch } from "@/components/ui/switch"
 import { useSkills } from "@/features/assistants/hooks/use-assistants"
-import { CapabilityToggle } from "@/features/assistants/components/wizard/wizard-parts"
+import { CheckRow } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { InlineError } from "@/components/shared/inline-error"
 
-/** Kod çalıştırma (ADR-042): sandbox'ta Python / bash, dosya üretimi; ağsız ve yalıtılmış. */
+/** Kod çalıştırma (ADR-042): sandbox'ta Python / bash, dosya üretimi; ağsız ve yalıtılmış. Yetenekler › Araçlar'da tek
+ * satır (ATA); kurulumda kapalıyken de seçilebilir (ayar saklanır), nedeni satırın altında. */
 export function CodeExecCard({ form, available = true }: { form: Form; available?: boolean }) {
   const { t } = useTranslation()
   const skills = useSkills()
@@ -22,17 +23,16 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
       control={form.control}
       name="code_exec"
       render={({ field }) => (
-        <CapabilityToggle
+        <CheckRow
           id="wz-code"
-          icon={TerminalIcon}
           title={t("Kod çalıştırma (sandbox)")}
-          summary={t("Hesap, tablo ve dosya işini yalıtılmış ortamda kodla yapar.")}
+          help={t("Hesap, tablo ve dosya işini yalıtılmış ortamda kodla yapar.")}
           detail={t(
             "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde, önizlemede, API'de ve gömülü pencerede çalışır."
           )}
           checked={field.value}
           onChange={field.onChange}
-          disabled={!available}
+          badges={!available && <StatusBadge tone="neutral">{t("Kurulumda kapalı")}</StatusBadge>}
         >
           {!available && (
             <p className="text-label text-muted-foreground">
@@ -49,7 +49,7 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
               })}
             </InlineError>
           )}
-        </CapabilityToggle>
+        </CheckRow>
       )}
     />
   )
@@ -62,7 +62,7 @@ function NetworkSwitch({ form }: { form: Form }) {
       control={form.control}
       name="code_network"
       render={({ field }) => (
-        <div className="mt-1 flex items-start justify-between gap-4 border-t pt-3">
+        <div className="flex items-start justify-between gap-4 border-t pt-2">
           <div className="flex min-w-0 flex-col gap-1">
             <label htmlFor="wz-code-network" className="text-sm font-medium">
               {t("İnternete çıkabilir")}

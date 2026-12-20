@@ -129,7 +129,7 @@ describe("sihirbaz › arama kipi kartı (RM)", () => {
   it("Tab sırası: doküman aracından sonra seçili kip gelir", async () => {
     const user = await renderStep(["search_documents"])
     await user.click(screen.getByRole("radio", { name: /Her soruda ara/ }))
-    screen.getByRole("checkbox", { name: /Hesapla/ }).focus()
+    screen.getByRole("checkbox", { name: /Dokümanı baştan sona oku/ }).focus()
     await user.tab()
     expect(screen.getByRole("radio", { name: /Her soruda ara/ })).toHaveFocus()
   })
