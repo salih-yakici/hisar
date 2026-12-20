@@ -938,6 +938,7 @@ export interface components {
              */
             plan_approval: boolean;
             plan_mode?: components["schemas"]["PlanMode"] | null;
+            reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** @default always */
             retrieval_mode: components["schemas"]["RetrievalMode"];
             /** Sampling */
@@ -1757,6 +1758,14 @@ export interface components {
          * @enum {string}
          */
         PlanMode: "off" | "when_needed" | "always";
+        /**
+         * ReasoningEffort
+         * @description Modelin cevaptan önce ne kadar düşüneceği (OpenAI / vLLM `reasoning_effort` sözlüğü; sıra azdan çoğa).
+         *     Model hangilerini desteklediğini models.toml'da seçer; yeni değer önce ön yüz satırı, sonra burada (enum ekleme
+         *     kuralı).
+         * @enum {string}
+         */
+        ReasoningEffort: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
         /** RecentErrorOut */
         RecentErrorOut: {
             /** Assistant Name */
@@ -1968,6 +1977,7 @@ export interface components {
              * @default 10
              */
             max_minutes: number;
+            reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /**
              * Silence Check
              * @default true
@@ -3335,6 +3345,7 @@ export const opsTemplateRowOutAudienceAnyOf0Values: ReadonlyArray<FlattenedDeepR
 export const opsTemplateRowOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["source"]> = ["builtin", "console"];
 export const opsTemplateRowOutStatusAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["status"]> = ["draft", "published", "withdrawn"];
 export const planModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlanMode"]> = ["off", "when_needed", "always"];
+export const reasoningEffortValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReasoningEffort"]> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
 export const samplingNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SamplingName"]> = ["top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty", "repetition_penalty"];
 export const ssoConfigOutProtocolValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["protocol"]> = ["oidc", "saml"];

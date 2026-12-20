@@ -6,7 +6,15 @@ import { ApiError } from "@/lib/api-error"
 import { applyServerError } from "@/lib/form-errors"
 import type { WizardValues } from "./schemas"
 import type { Template } from "./types"
-import { SERVER_ERROR_FIELDS, SERVER_FIELDS, definitionOf, fromAssistant, fromTemplate } from "./wizard-values"
+import {
+  SERVER_ERROR_FIELDS,
+  SERVER_FIELDS,
+  SERVER_FIELD_MESSAGES,
+  definitionOf,
+  fromAssistant,
+  fromTemplate,
+  newAssistantValues,
+} from "./wizard-values"
 
 const template = (definition: Record<string, unknown>) =>
   ({ slug: "ik", definition: { model: "strong", system_prompt: "x", tools: [], ...definition } }) as unknown as Template
@@ -230,9 +238,9 @@ describe("sihirbaz değerleri › plan modu ve iş akışı (PY)", () => {
   const assistant = (definition: Record<string, unknown>) =>
     fromAssistant({ name: "Z", collection_ids: [], definition: { ...template(definition).definition } } as never)
 
-  it("yeni asistan Gerektiğinde, iş akışısız (kabul 1)", async () => {
+  it("yeni asistan Kapalı, iş akışısız (PYV kabul 1)", async () => {
     const { newAssistantValues } = await import("./wizard-values")
-    expect(newAssistantValues()).toMatchObject({ plan_mode: "when_needed", workflow: [], plan_approval: false })
+    expect(newAssistantValues()).toMatchObject({ plan_mode: "off", workflow: [], plan_approval: false })
   })
 
   it("saklı tanım: anahtar yok = Kapalı, plan_mode varsa o (eski planning'i sunucu plan_mode'a çevirir)", () => {
@@ -240,12 +248,12 @@ describe("sihirbaz değerleri › plan modu ve iş akışı (PY)", () => {
     expect(assistant({ plan_mode: "always" }).plan_mode).toBe("always")
   })
 
-  it("şablondan yeni asistan: anahtarsız şablon Gerektiğinde, şablonun açık modu geçerli (kabul 1)", async () => {
+  it("şablondan yeni asistan: anahtarsız şablon Kapalı, şablonun açık modu geçerli (PYV kabul 1, 2)", async () => {
     const { newAssistantValues } = await import("./wizard-values")
-    expect(newAssistantValues(template({})).plan_mode).toBe("when_needed")
+    expect(newAssistantValues(template({})).plan_mode).toBe("off")
     expect(newAssistantValues(template({ plan_mode: "off" })).plan_mode).toBe("off")
     expect(newAssistantValues(template({ plan_mode: "always" })).plan_mode).toBe("always")
-    expect(fromTemplate(template({})).plan_mode).toBe("when_needed")
+    expect(fromTemplate(template({})).plan_mode).toBe("off")
     expect(fromTemplate(template({ plan_mode: "off" })).plan_mode).toBe("off")
   })
 
@@ -279,5 +287,55 @@ describe("sihirbaz değerleri › plan modu ve iş akışı (PY)", () => {
     const error = new ApiError(422, "validation_error", "x", [{ field: "workflow", issue: "plan_mode_off" }])
     act(() => applyServerError(result.current, error, SERVER_ERROR_FIELDS, SERVER_FIELDS))
     expect(result.current.getFieldState("workflow").error?.message).toBe("Geçersiz değer.")
+  })
+})
+
+describe("sihirbaz değerleri › düşünme seviyesi (RE)", () => {
+  const QWEN4 = { levels: ["none", "low", "high", "xhigh"], default: "none", suggested: "high" } as const
+  const spec = { ...QWEN4, levels: [...QWEN4.levels] }
+  const saved = (definition: Record<string, unknown>) =>
+    fromAssistant({ name: "İK", collection_ids: [], definition: template(definition).definition } as never)
+  const voice = { voice: "default", greeting: "", interruptions: true, silence_s: 20, max_minutes: 10, handoff: "" }
+
+  it("kayıtlı asistan: alan yoksa boş ve tanıma gitmez (sürüm ve parmak izi değişmez, K1)", () => {
+    const v = saved({})
+    expect(v.reasoning_effort).toBe("")
+    expect(v.voice.reasoning_effort).toBe("")
+    expect(definitionOf(v, null, spec)).not.toHaveProperty("reasoning_effort")
+    expect(definitionOf(v, null)).not.toHaveProperty("reasoning_effort")
+  })
+
+  it("seçilen seviye gider; listede olmayan gitmez; yetenek bilinmiyorsa dolu değer gider (arka uç denetler)", () => {
+    const v = saved({ reasoning_effort: "low" })
+    expect(v.reasoning_effort).toBe("low")
+    expect(definitionOf(v, null, spec).reasoning_effort).toBe("low")
+    expect(definitionOf({ ...v, reasoning_effort: "max" }, null, spec)).not.toHaveProperty("reasoning_effort")
+    expect(definitionOf(v, null, null)).not.toHaveProperty("reasoning_effort")
+    expect(definitionOf(v, null).reasoning_effort).toBe("low")
+  })
+
+  it("ses kanalının seviyesi kanalda gider; boşken ses sözlüğünde yok", () => {
+    const v = saved({ voice: { ...voice, reasoning_effort: "none" } })
+    expect(v.voice.reasoning_effort).toBe("none")
+    expect(definitionOf(v, null, spec).voice).toMatchObject({ reasoning_effort: "none" })
+    expect(definitionOf(saved({ voice }), null, spec).voice).not.toHaveProperty("reasoning_effort")
+  })
+
+  it("yeni asistan boş başlar (ön değer model listesi gelince); şablon seviye taşımaz", () => {
+    expect(newAssistantValues().reasoning_effort).toBe("")
+    expect(newAssistantValues(template({ reasoning_effort: "high" })).reasoning_effort).toBe("")
+    expect(newAssistantValues().voice.reasoning_effort).toBe("")
+  })
+
+  it("422 (`issue: unsupported`) alanın altına Türkçe metinle düşer; tanımda da seste de", () => {
+    const { result } = renderHook(() => useForm<WizardValues>({ defaultValues: saved({}) }))
+    const error = new ApiError(422, "validation_error", "r", [
+      { field: "reasoning_effort", issue: "unsupported" },
+      { field: "voice.reasoning_effort", issue: "unsupported" },
+    ])
+    act(() => applyServerError(result.current, error, SERVER_ERROR_FIELDS, SERVER_FIELDS, SERVER_FIELD_MESSAGES))
+    const message = "Bu model bu düşünme seviyesini desteklemiyor"
+    expect(result.current.getFieldState("reasoning_effort").error?.message).toBe(message)
+    expect(result.current.getFieldState("voice.reasoning_effort").error?.message).toBe(message)
   })
 })

@@ -13,6 +13,20 @@
   kendisi `extra_body`'ye taşır. Şemada olmayan ya da aralık dışı değer gönderilmez (koşu sürer, yalnızca ad
   loglanır); boş alan hiç gitmez (modelin önerisi). **Yedek modelde gönderilmez:** yedek başka model olabilir,
   kendi önerisiyle çalışır. Özet katmanı aynı modeli kullanır; arama kipi ön kararı (`temperature 0`) kullanmaz.
+  **Düşünme seviyesi (RE, ADR-026 eki):** `GatewayChatModel.reasoning_effort` gövdeye standart üst düzey
+  `reasoning_effort` alanıyla gider (LiteLLM aynen geçirir, vLLM şablona çevirir); boşken alan hiç yazılmaz (sunucu
+  varsayılanı, Qwen4: kapalı). Değer `AssistantDefinition.reasoning_effort`'tan: ses kanalında ses kartının
+  (`voice.reasoning_effort`, kart yoksa boş), öteki kanallarda tanımın, portal genel sohbetinde kurumun genel asistan
+  ayarının; API / görev genel asistanı seviye taşımaz. `run_graph.py` değeri rolün bugünkü listesiyle
+  (`models.toml` `reasoning`, `inference.contract.clean_reasoning`; kablolama `model_reasoning`) temizler; listede
+  olmayan gönderilmez, koşu sürer, `agent.reasoning_dropped` yalnızca rol ve seviye adıyla loglanır. **Düşünen
+  çağrılar:** ana koşu, PY planlayıcısı ve gözden geçiricisi (`strong` rolünün listesiyle), alt görev (kökün
+  asistanını, dolayısıyla seviyesini taşır), alt asistan (kendi tanımından). **Düşünmeyen çağrılar:** bağlam özeti ve
+  yedek model (kopyada seviye boşaltılır), arama kipi ön kararı ve kaynak ön kontrolü (kendi modelini kurar); koruma
+  ve değerlendirme yargıçları ajan dışında, seviye göndermez. **Düşünme metni** (`reasoning_content` / `reasoning`)
+  okunmaz: `from_openai` ve `ChunkAccumulator` yalnızca metni ve araç çağrısını alır; cevaba, akışa, geçmişe,
+  checkpoint'e ve loga girmez (K3, security koşul 8; `tests/modules/harness/test_reasoning_text.py`). Ölçüm koşucusu
+  (`build_eval_runner`) ölçülen modelin yeteneğini `reasoning=` ile alır.
   **Koruma belirteci (KS, ADR-104):** asistan çalıştırmasının her model çağrısı (özet, yedek, arama kipi ön kararı
   dahil) imzalı `hisar-guard-token` başlığını taşır (ADR-104 Ek 5: `x-` öneksiz, çünkü LiteLLM `x-` başlıklarını
   izleme üst verisine kopyalıyordu; geçişte guard-service eski `x-hisar-guard-token` adını da okur): iddialar kurum, asistanın kendi tanımındaki `guard_profile` ve
@@ -618,6 +632,8 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
 günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kalktı (çerçevenin `Todo` tipi yalnızca
 `content` / `status` taşıyor, genişletilemiyor); adım adı `write_todos` dış sözleşme gereği korunur.
 - **Plan modu** (`plan_mode`, asistan ayarı): `off` · `when_needed` · `always`. Eski `planning: true` → `when_needed`.
+  Yeni asistanda ve modu yazmayan şablonda `off` (sihirbaz, API, pazaryeri paketi; PYV, ADR-109 Ek 1); sahip
+  sihirbazda `when_needed` ya da `always` seçer.
   Plan yalnızca kök çalıştırmada; alt görevde ve alt asistanda plan aracı yok (`narrowed`), **ses kanalında yok**
   (telefon dahil; `engine.py`). Genel asistan `when_needed`, plan onayı yok; genel adımın aracı yok (`READ_SCOPE`'ta
   `code` yok, hesap kökte).

@@ -15,6 +15,8 @@ Kullanıcı tarafı — portal sohbeti (`CallSender`), playground, değerlendirm
   parçaları (`ChatDelta`; birleşimi cevap) ve sonda `ask` ile aynı `ChatAnswer`;
 - bağlam (`metadata`: koleksiyonlar, onay kararı) koşucuya ulaşır; düz modelde sistem iletisi ve sıcaklık modele
   ulaşır;
+- düşünme metni (RE, security koşul 8): koşucunun yanıtında `reasoning_content` / `reasoning` olsa da cevaba, akış
+  parçalarına ve `ChatAnswer`'a girmez (konuşmaya yazılan bu; saklama tarafı test_conversations.py);
 - geçersiz / silinmiş anahtar `invalid_api_key` 401 (`CallSender` bunu görünce anahtarı bir kez yeniler); servise
   ulaşılamazsa `assistant_unavailable` 502; akış ortasında kesilirse metin parçalarından sonra `AppError`
   (cevap yok; portal yarım cevabı kaydetmez).
@@ -22,6 +24,8 @@ Kullanıcı tarafı — portal sohbeti (`CallSender`), playground, değerlendirm
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
@@ -114,6 +118,56 @@ class Scenario:
             yield parts.done(completion, ANSWER)
             yield parts.end()
         return Stream(chunks())
+
+
+# Düşünme metni (RE): modelin iki alan adı (adım 0: vLLM `reasoning`, LiteLLM `reasoning_content`); hiçbir çıktıda yok
+THOUGHT = "GIZLI-DUSUNCE-7f3a"
+
+
+class ThinkingScenario(Scenario):
+    """Koşucunun yanıtı düşünme metni taşır: son iletide iki alan adında, akışta `additional_kwargs`'ta ayrı parça."""
+
+    async def __call__(self, caller, body, *, protocol):
+        meta = {"sources": [SOURCE | {"document_id": str(uuid4())}], "steps": [STEP]}
+        message = {"content": ANSWER, "reasoning_content": THOUGHT, "reasoning": THOUGHT}
+        completion = {"choices": [{"message": message}], "metadata": meta, "usage": USAGE}
+        if not body["stream"]:
+            return Completion(completion)
+        parts = AgentProtocolParts()
+        thinking = [{"type": "AIMessageChunk", "content": "", "id": "run-dusunce",
+                     "additional_kwargs": {"reasoning_content": THOUGHT, "reasoning": THOUGHT}}, {}]
+
+        async def chunks():
+            yield parts.start()
+            yield f"event: messages\ndata: {json.dumps(thinking)}\n\n".encode()
+            for word in ANSWER.split(" "):
+                yield parts.delta(word + " ")
+            yield parts.done(completion, ANSWER)
+            yield parts.end()
+        return Stream(chunks())
+
+
+@asynccontextmanager
+async def agent_service(gateway: FakeApiKeyGateway, scenario: Scenario) -> AsyncIterator[AgentServiceClient]:
+    """agent-service'in kendi uygulaması süreç içinde; koşucunun yerine `scenario` (`assistant:` öneki)."""
+    app, chat = create_app(), ChatService(None, FakeTenantLimits())
+    chat.register_prefix("assistant:", scenario)
+    app.dependency_overrides[get_caller] = _caller_from(gateway)
+    app.dependency_overrides[get_chat_service] = lambda: chat
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as http:
+        yield AgentServiceClient(HttpRuns(http))
+
+
+async def test_thinking_text_never_reaches_answer_or_stream():
+    gateway = FakeApiKeyGateway()
+    _, key = await _key(gateway)
+    async with agent_service(gateway, ThinkingScenario()) as gw:
+        answer = await gw.ask(key, "assistant:ik", ASK, {})
+        events = [e async for e in gw.stream(key, "assistant:ik", ASK, {})]
+    assert answer.answer == ANSWER and THOUGHT not in repr(answer)
+    assert isinstance(events[-1], ChatAnswer) and events[-1].answer == ANSWER
+    assert "".join(e.text for e in events if isinstance(e, ChatDelta)).strip() == ANSWER
+    assert THOUGHT not in repr(events)
 
 
 @pytest.fixture(params=["sahte", "agent"])

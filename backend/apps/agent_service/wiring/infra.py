@@ -39,7 +39,7 @@ from modules.harness.services.run_service import Handler, RunService
 from modules.harness.services.web_search_tool import WebSearchPorts
 from modules.harness.services.webhook_service import WebhookNotifier
 from modules.inference.adapters.toml_catalog import catalog
-from modules.inference.contract import SamplingParam
+from modules.inference.contract import ReasoningSpec, SamplingParam
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.services.catalog import InstalledAgentDirectory
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
@@ -163,6 +163,13 @@ def model_sampling(s: AgentSettings) -> Callable[[str], tuple[SamplingParam, ...
     asistanın gelişmiş değerleri çağrıda bununla temizlenir; şemasız ya da asistana kapalı rolde boş."""
     schema = {m.role: m.sampling for m in catalog(s.models_file, s.model_backend).available_models(None)}
     return lambda role: schema.get(role, ())
+
+
+def model_reasoning(s: AgentSettings) -> Callable[[str], ReasoningSpec | None]:
+    """Rol → modelin düşünme yeteneği (RE; inference `available_models`, studio'nun kayıtta denetlediği liste):
+    asistanın seviyesi çağrıda bununla temizlenir; yeteneği olmayan ya da asistana kapalı rolde None."""
+    specs = {m.role: m.reasoning for m in catalog(s.models_file, s.model_backend).available_models(None)}
+    return lambda role: specs.get(role)
 
 
 def build_marketplace_source(settings: AgentSettings, state: AppState) -> MarketplaceAgentSource | None:

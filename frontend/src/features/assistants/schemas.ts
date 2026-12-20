@@ -10,6 +10,7 @@ import {
 import { k } from "@/lib/i18n"
 import { limitError, rangeError } from "@/lib/form-errors"
 import type { AvailableModel } from "@/lib/models/api"
+import { reasoningField } from "@/lib/models/reasoning"
 import { samplingField, samplingIssues, samplingParamsFor } from "@/lib/models/sampling"
 import { TENANT_LIMITS_DEFAULT, type TenantLimits } from "@/lib/tenant-limits/defaults"
 import { WORKFLOW_TEXT_MAX } from "./plan-mode"
@@ -300,6 +301,7 @@ const wizardFieldsFor = (limits: TenantLimits) =>
           (v) => checklistItems(v).every((x) => x.length <= CHECKLIST_ITEM_MAX),
           limitError(k("Her madde en fazla {{max}} karakter."), CHECKLIST_ITEM_MAX)
         ),
+      reasoning_effort: reasoningField, // seste düşünme (RE); "" = model varsayılanı, Kapalı başlar (K1)
     }),
     api_write: z.enum(definitionIOApi_writeValues), // API'de yazma (ADR-046)
     api_auto_tools: z.array(z.string()).max(API_AUTO_TOOLS_MAX),
@@ -317,6 +319,8 @@ const wizardFieldsFor = (limits: TenantLimits) =>
     context_keep_pct: intRange(KEEP_PCT).nullable(), // boş = kurum ayarı; değer kurumunkinin yerine geçer (BGD K2)
     output_format: z.enum(definitionIOOutput_formatValues),
     system_prompt: promptField(limits.assistant_prompt_max_chars),
+    // Düşünme seviyesi (RE): seçenekler rolün modelinden; "" = model varsayılanı, gönderilmez
+    reasoning_effort: reasoningField,
     sampling: samplingField, // gelişmiş model ayarları (MAY); boş alan modele gitmez (K2)
     guard_profile: z.string(), // koruma profili (KS); "" = kurum varsayılanı
     semantic_guard: z.boolean(), // anlamsal denetim (KS K1); taban zorluyorsa kapatılamaz

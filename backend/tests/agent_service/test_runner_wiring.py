@@ -7,8 +7,10 @@ import pytest
 
 from apps.agent_service.config import get_agent_settings
 from apps.agent_service.dependencies import build_runner, get_agent_runner
+from apps.agent_service.wiring.infra import model_reasoning
 from modules.harness.services.agent_runner import AgentRunner
 from modules.inference.adapters.toml_catalog import catalog
+from modules.inference.contract import ReasoningEffort
 
 
 def _state():
@@ -49,3 +51,24 @@ def test_runner_cleans_assistant_sampling_with_catalog_schema():
     expected = {m.role: m.sampling for m in catalog(s.models_file, s.model_backend).available_models(None)}
     assert {role: schema(role) for role in expected} == expected
     assert schema("embedding") == () and schema("yok") == ()
+
+
+def test_runner_cleans_assistant_reasoning_with_catalog_capability(monkeypatch):
+    """RE: rol → modelin düşünme yeteneği kataloğun `available_models` listesinden (studio'nun kayıtta denetlediği);
+    yeteneği olmayan, asistana kapalı ya da bilinmeyen rolde None. Sunucu kataloğunda (`vllm`) Qwen4 tablosu
+    `strong`'a bağlı; ürünün koşucusu onu kullanır."""
+    state, _ = _state()
+    s = get_agent_settings()
+    lookup = build_runner(state)._engine._graph._model_reasoning
+    expected = {m.role: m.reasoning for m in catalog(s.models_file, s.model_backend).available_models(None)}
+    assert {role: lookup(role) for role in expected} == expected
+    assert lookup("embedding") is None and lookup("yok") is None
+    monkeypatch.setenv("MODEL_BACKEND", "vllm")
+    get_agent_settings.cache_clear()
+    try:
+        server = get_agent_settings()
+        strong = build_runner(state)._engine._graph._model_reasoning("strong")
+        assert strong is not None and strong == catalog(server.models_file, "vllm").model("strong").reasoning
+        assert ReasoningEffort.HIGH in strong.levels and model_reasoning(server)("embedding") is None
+    finally:
+        get_agent_settings.cache_clear()

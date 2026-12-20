@@ -444,12 +444,16 @@ DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana d
 GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
                                               documents, user_memory, web_search, plan_mode_allowed, charts,
-                                              presentations}   (chat.use; ADR-037)
+                                              presentations, reasoning_effort}   (chat.use; ADR-037)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
                                               user_memory?, web_search?, plan_mode_allowed?, charts?,
-                                              presentations?}  → aynı
+                                              presentations?, reasoning_effort?}  → aynı
                                               (studio.assistants.manage)
-                                              (instructions verilmezse boşalır; anahtarlar verilmezse değişmez)
+                                              (instructions verilmezse boşalır; anahtarlar verilmezse değişmez;
+                                              reasoning_effort (RE): anahtar yoksa değişmez, null boşaltır, genel
+                                              sohbetin rolünün (strong) modelinin `GET /models` › `reasoning.levels`
+                                              listesinde olmayan 422 validation_error, field: reasoning_effort;
+                                              varsayılan null = gönderilmez, sunucu varsayılanı)
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
 PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```
@@ -547,12 +551,15 @@ yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında 
 ### Playground (1.10.5)
 
 ```
-GET  /models            → [{role, name, context, sampling}]   kurumun asistanda ve playground'da seçebileceği
-                           modeller (H18): rol saklanır, ekranda modelin gerçek adı (`hisar-…`); inference
+GET  /models            → [{role, name, context, sampling, reasoning}]   kurumun asistanda ve playground'da
+                           seçebileceği modeller (H18): rol saklanır, ekranda modelin gerçek adı (`hisar-…`); inference
                            `available_models`. `sampling` (MAY): asistanın Gelişmiş bölümünde ayarlanabilen
                            parametreler [{name: top_p|top_k|min_p|presence_penalty|frequency_penalty|
                            repetition_penalty, integer, low, high, default, step}] — aralık ve öneri (`default`)
-                           models.toml'da model başına; şemasız modelde []
+                           models.toml'da model başına; şemasız modelde []. `reasoning` (RE): Davranış
+                           adımındaki düşünme seçimi {levels: [none|minimal|low|medium|high|xhigh|max] (azdan
+                           çoğa), default (alan boşken sunucunun uyguladığı), suggested (yeni asistanın ön değeri)}
+                           — models.toml'da model başına; yeteneği olmayan modelde null (alan görünmez)
 GET  /playground/models → [{role: strong|medium|embedding|stt|tts|reranker, name,
                             kind: chat|embedding|transcription|speech|rerank, context?, dimensions?}]
                            API'de kullanılan ad (models.toml, ADR-026); inference `api_models` (MH). Ses ve yeniden
@@ -635,8 +642,8 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   olur: parmak izi değişir, asistan "yayınlanmamış değişiklik" gösterir ve yayından önce yeniden değerlendirme ister.
   Şablon YAML'ı iki alanı taşır (yanlış mod ya da satır `template_invalid`, 422; eski `planning: true` `when_needed`
   okunur); dışa aktarmada yalnızca `off` dışı mod ve dolu iş akışı yazılır. Şablon kartında (`GET /catalog/assistants`,
-  ops-api taslak kartı) `definition.plan_mode` yalnızca şablon modu açıkça veriyorsa (`plan_mode` ya da eski
-  `planning`) doludur; vermeyen şablonda `null` döner ve yeni asistanın modunu ön yüz seçer (PY kabul 1).
+  ops-api taslak kartı) `definition.plan_mode` şablonun yazdığı moddur; modu yazmayan şablonda `off` döner (PYV,
+  ADR-109 Ek 1).
 - **Gelişmiş model ayarları** (`definition.sampling`, MAY; ADR-026 eki): `{ad: değer}`, ör. `{"top_k": 20,
   "top_p": 0.8}`. Adlar, aralık ve öneri rolün modelinin şemasından (`GET /models` › `sampling`; models.toml model
   başına). **Boş alan gönderilmez; model kendi önerisiyle çalışır.** Şemada olmayan ad, aralık dışı ya da tamsayı
@@ -644,6 +651,15 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   sınır denetlenir. Boş değer tanım sözlüğüne yazılmaz (kayıtlı sürümlerin parmak izi değişmez). Şablon YAML'ı ve
   pazaryeri paketi alanı taşımaz (`template_invalid` / `validation_error`), dışa aktarma yazmaz; şablon güncellemesi
   asistanın değerini korur. Rolün modeli değişince yeni şemada olmayan değer modele gönderilmez (docs/07).
+- **Düşünme seviyesi** (`definition.reasoning_effort`, `definition.voice.reasoning_effort`; RE, ADR-026 eki): `none`
+  | `minimal` | `low` | `medium` | `high` | `xhigh` | `max`; seçilebilenler rolün modelinin listesi (`GET /models` ›
+  `reasoning.levels`; yeteneği olmayan modelde alan yok). **Boş (`null`) gönderilmez; sunucu varsayılanı uygulanır**
+  (`reasoning.default`; Qwen4: kapalı). Ses kanalındaki değer sesli görüşmede tanımınkinin yerine geçer. Listede
+  olmayan değer `validation_error` (422, `field: reasoning_effort` / `voice.reasoning_effort`, `issue: unsupported`);
+  küme dışı ad şema 422; taslak denemesinde yalnızca ad denetlenir. Boş değer tanım sözlüğüne yazılmaz (kayıtlı
+  sürümlerin parmak izi değişmez). Şablon YAML'ı ve pazaryeri paketi alanı taşımaz (`template_invalid` /
+  `validation_error`), dışa aktarma yazmaz; şablon güncellemesi asistanın değerlerini korur. Yeni asistanın ön değeri
+  ön yüzde (`reasoning.suggested`); kayıtlı asistanlar boş kalır.
 - **Adım adım form** (1.10.4) `POST /assistants`'a `definition` gönderebilir: şablondan başlayıp
   özelleştirilmiş tanımla tek istekte oluşturur. Oluşturmadan önce deneme `POST /assistants/preview/chat`
   (kayıt yok; ayrılmış `taslak` asistanıyla portal sohbet anahtarı üzerinden çalışır).
@@ -1354,7 +1370,8 @@ PUT    /tenants/me/sandbox-internet {mode}       → {mode}
   `browser_read_only` (kapalıyken sözlükte yok): yazan araçlar verilmez.
   Tarayıcının yazan araçları (tıklama, yazma, form) onay kartında `connection: "browser"`, `tool: browser_…`.
 - Asistan tanımında `voice` (SES S6, ADR-089; kapalıyken sözlükte yok): `{voice (hazır ses ya da kurum sesinin
-  UUID'si), greeting (≤ 300), interruptions, silence_s (5–120), max_minutes (1–30), handoff (≤ 300)}`. Sesli görüşmede
+  UUID'si), greeting (≤ 300), interruptions, silence_s (5–120), max_minutes (1–30), handoff (≤ 300),
+  reasoning_effort (RE; boş → gönderilmez, yukarıda Düşünme seviyesi)}`. Sesli görüşmede
   koşu `voice` kanalındadır (voice-agent portal anahtarıyla `metadata.hisar_channel = "voice"`; başka anahtar işaretle
   kanal değiştiremez): yazma araçları verilmez, tarayıcı yok, istemde konuşma dili ipucu. Araç kuralı ve koşu
   kanallarına `voice` (göç 0090).
@@ -2497,6 +2514,10 @@ sohbet anahtarı). Müşteri uygulamasının anahtarında grup yok: yerleşik as
 koleksiyonlarda arar; kiracının asistanı ise bağlı koleksiyonlarının hepsinde (bağlama yetkidir).
 `tools`/`tool_choice` alanları yok sayılır (araçları asistan tanımı belirler). `stream: true`
 desteklenir: ajan tamamlanınca cevap SSE olarak gönderilir (1.5'te parça parça değil).
+Düşünme seviyesi (RE) asistanın tanımından gelir (`definition.reasoning_effort`, sesli görüşmede
+`voice.reasoning_effort`); istekteki `reasoning_effort` yok sayılır. Düşünme metni yanıtta, `metadata`'da ve akışta yer
+almaz. Düşünme açık asistanda cevap gecikir ve düşünme jetonları istekteki `max_tokens` payından harcanır (kullanımda
+`completion_tokens`'a sayılır).
 
 Yanıt OpenAI `chat.completion` biçimindedir, ek olarak:
 

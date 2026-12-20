@@ -8,6 +8,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.identity import Principal
+from modules.inference.contract import ReasoningEffort
 from modules.platform.contract import ApprovalRules, ChangeRequest
 from modules.studio.contract.definition import Definition
 from modules.studio.contract.embeds import EmbedSettings
@@ -171,8 +172,12 @@ class GeneralAssistant(Protocol):
     async def get(self, actor: Principal) -> GeneralAssistantSettings: ...
 
     async def save(self, actor: Principal, *, enabled: bool, instructions: str | None,
-                   switches: Mapping[GeneralSwitch, bool] | None = None) -> GeneralAssistantSettings:
-        """`switches`: yalnızca verilen anahtarlar değişir (verilmeyen saklı değerini korur)."""
+                   switches: Mapping[GeneralSwitch, bool] | None = None,
+                   reasoning_effort: ReasoningEffort | None = None, reasoning_set: bool = False
+                   ) -> GeneralAssistantSettings:
+        """`switches`: yalnızca verilen anahtarlar değişir (verilmeyen saklı değerini korur). Düşünme seviyesi (RE)
+        yalnızca `reasoning_set` ise değişir (None → boş, gönderilmez); genel sohbetin rolünün (`GENERAL_ROLE`)
+        modelinin listesinde değilse 422 `validation_error` (`field: reasoning_effort`)."""
         ...
 
     async def collections(self, actor: Principal) -> tuple[UUID, ...]:

@@ -37,6 +37,7 @@ import { StepTry, Summary } from "./wizard/step-try"
 import {
   SERVER_ERROR_FIELDS,
   SERVER_FIELDS,
+  SERVER_FIELD_MESSAGES,
   fromAssistant,
   definitionOf,
   newAssistantValues,
@@ -46,6 +47,8 @@ import { STORAGE_KEYS } from "@/lib/storage"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { useAvailableModelsQuery } from "@/lib/models/hooks"
 import { samplingParamsFor } from "@/lib/models/sampling"
+import { reasoningSpecFor } from "@/lib/models/reasoning"
+import { useReasoningSync } from "./wizard/reasoning-field"
 
 /**
  * Adım adım asistan formu (docs/10 › Asistanlar, 1.10.4). Oluşturma ve düzenleme aynı akış; adım URL'de.
@@ -145,6 +148,7 @@ function WizardBody({
     mode: "onSubmit",
     reValidateMode: "onChange",
   })
+  useReasoningSync(form, !editing) // düşünme seçimi: yeni asistanda modelin önerisi, model değişince temizlik (RE)
   const values = useWatch({ control: form.control, compute: (v) => v })
   const { isDirty } = form.formState
   const pending = create.isPending || update.isPending
@@ -171,7 +175,7 @@ function WizardBody({
             body: {
               name: v.name,
               description: v.description || null,
-              definition: definitionOf(v, samplingParamsFor(models, v.model)),
+              definition: definitionOf(v, samplingParamsFor(models, v.model), reasoningSpecFor(models, v.model)),
               collection_ids: v.collection_ids,
             },
           })
@@ -183,7 +187,7 @@ function WizardBody({
             name: v.name,
             description: v.description || null,
             collection_ids: v.collection_ids,
-            definition: definitionOf(v, samplingParamsFor(models, v.model)),
+            definition: definitionOf(v, samplingParamsFor(models, v.model), reasoningSpecFor(models, v.model)),
           })
           if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
           else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
@@ -196,7 +200,7 @@ function WizardBody({
           })
         }
       } catch (error) {
-        applyServerError(form, error, SERVER_ERROR_FIELDS, SERVER_FIELDS)
+        applyServerError(form, error, SERVER_ERROR_FIELDS, SERVER_FIELDS, SERVER_FIELD_MESSAGES)
         const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => form.getFieldState(f).invalid))
         if (first >= 0) onStep(first)
       }

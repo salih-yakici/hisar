@@ -681,5 +681,11 @@
   "Satırı yaz ya da sil.": "Fill in the step or delete it.",
   "En fazla {{max}} satır.": "At most {{max}} steps.",
   "Kurumunda sunum hazırlama kapalı; açılana kadar asistan sunum hazırlamaz. Seçim saklanır.": "Creating presentations is off in your organization; the agent won't create presentations until it is turned on. The selection is kept.",
-  "Kurumunda sunum hazırlama kapalı; kurum yöneticisi açınca asistan sunum hazırlar. Seçim saklanır.": "Creating presentations is off in your organization; the agent will create presentations once an organization administrator turns it on. The selection is kept."
+  "Kurumunda sunum hazırlama kapalı; kurum yöneticisi açınca asistan sunum hazırlar. Seçim saklanır.": "Creating presentations is off in your organization; the agent will create presentations once an organization administrator turns it on. The selection is kept.",
+  "Düşünme": "Thinking",
+  "Yüksek seviye daha uzun sürer ve daha çok jeton harcar.": "A higher level takes longer and uses more tokens.",
+  "Seste düşünme": "Thinking in voice",
+  "Açmak cevabı geciktirir; seste Kapalı önerilir.": "Turning it on delays the answer; Off is recommended for voice.",
+  "Model varsayılanı": "Model default",
+  "Düşünme: {{from}} → {{to}}": "Thinking: {{from}} → {{to}}"
 }

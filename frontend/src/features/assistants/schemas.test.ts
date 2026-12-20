@@ -67,6 +67,7 @@ describe("adım adım form", () => {
         filler_after_s: 2,
         silence_check: true,
         checklist: "",
+        reasoning_effort: "",
       },
       outcome: OUTCOME_OFF,
       api_write: "off",
@@ -74,6 +75,7 @@ describe("adım adım form", () => {
       delegates: [],
       stream: true,
       sampling: {},
+      reasoning_effort: "",
       guard_profile: "",
       semantic_guard: true,
       guard_enabled: true,
@@ -228,6 +230,7 @@ describe("ses kanalı kontrol listesi", () => {
       filler: true,
       filler_after_s: 2,
       silence_check: true,
+      reasoning_effort: "",
     }
     expect(voice.safeParse({ ...base, checklist: "a\nb" }).success).toBe(true)
     expect(voice.safeParse({ ...base, checklist: Array(11).fill("m").join("\n") }).success).toBe(false)
@@ -325,7 +328,13 @@ describe("iş akışı doğrulaması (PY K2)", () => {
     const { wizardSchemaFor } = await import("./schemas")
     const { TENANT_LIMITS_DEFAULT } = await import("@/lib/tenant-limits/defaults")
     const { newAssistantValues } = await import("./wizard-values")
-    const values = { ...newAssistantValues(), name: "Plan", system_prompt: "x", workflow: [row("a"), row("b")] }
+    const values = {
+      ...newAssistantValues(),
+      name: "Plan",
+      system_prompt: "x",
+      plan_mode: "when_needed" as const,
+      workflow: [row("a"), row("b")],
+    }
     const strict = wizardSchemaFor({ ...TENANT_LIMITS_DEFAULT, plan_steps_per_run: 1 }).safeParse(values)
     expect(strict.success).toBe(false)
     expect(strict.error?.issues.map((i) => i.path.join("."))).toEqual(["workflow"])

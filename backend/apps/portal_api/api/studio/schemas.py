@@ -13,6 +13,7 @@ from apps.portal_api.api.conversations.schemas import (
 )
 from apps.portal_api.api.schemas import OutModel
 from apps.shared.api.templates import DefinitionIO
+from modules.inference.contract import ReasoningEffort
 from modules.knowledge.contract import MAX_COLLECTIONS
 from modules.studio.contract import Environment, IssueKind, IssueTarget
 
@@ -29,6 +30,9 @@ class GeneralAssistantIn(BaseModel):
     plan_mode_allowed: bool | None = None
     charts: bool | None = None
     presentations: bool | None = None
+    # Genel sohbetin düşünme seviyesi (RE): anahtar yok → değişmez; null → boş (gönderilmez, sunucu varsayılanı);
+    # genel sohbetin rolünün modelinin listesinde olmayan 422 (`field: reasoning_effort`)
+    reasoning_effort: ReasoningEffort | None = None
 
 
 class AgentSettingsIn(BaseModel):
@@ -56,6 +60,7 @@ class GeneralAssistantOut(OutModel):
     plan_mode_allowed: bool | None = None
     charts: bool | None = None
     presentations: bool | None = None
+    reasoning_effort: ReasoningEffort | None = None   # genel sohbetin düşünme seviyesi (RE); boş → gönderilmez
 
 
 class GeneralAssistantCollectionsIn(BaseModel):

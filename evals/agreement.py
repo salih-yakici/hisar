@@ -1,5 +1,6 @@
 """Yargıç kalibrasyonunun uyum ölçüleri (OS adım 1; saf, yeni bağımlılık yok). Kullananlar: çok adımlı iş seti
 (`planning/`, alt hedef başına karşılandı / karşılanmadı) ve sunum seti (`presentation/`, boyut başına 1–5).
+Çok adımlı iş setinin cevap kimliği ve kalibrasyon dosyaları da burada (`answer_id`, `calibration_files`).
 
 Puan birleştirme kuralları (OS tasarım kaydı teslim notu 2; rapor başlığına `RULES` yazılır):
 - **İkili puan (set 1):** iki puanlayıcının ayrıştığı her alt hedef uzlaşmayla tek değere bağlanır
@@ -137,3 +138,17 @@ def gated(inter: Mapping[str, float | None], judge: Mapping[str, float | None], 
     """Kapıya giren boyutlar: hem insanlar arası hem yargıç–insan uyumu eşiği geçen (None geçmez). Geri kalanı
     bilgi satırıdır."""
     return [d for d in inter if _passes(inter[d], floor) and _passes(judge.get(d), floor)]
+
+
+def answer_id(run: str, item_id: str, rep: int) -> str:
+    """Kalibrasyon cevap kimliği: mod taşımaz (puanlayan ve yargıç modu bilmez)."""
+    return hashlib.sha256(f"{run}/{item_id}/{rep}".encode()).hexdigest()[:10]
+
+
+def calibration_files(rows: list[dict]) -> tuple[dict[str, dict], dict[str, list[bool] | None]]:
+    """Kalibrasyon için iki dosyanın içeriği, cevap kimliğine göre sıralı (satır sırası modu açık etmez):
+    puanlayana giden cevaplar yalnızca görev ve cevap; yargıç kararları ayrı (puanlayan görmez)."""
+    ordered = sorted(rows, key=lambda r: r["answer_id"])
+    answers = {r["answer_id"]: {"task": r["id"], "answer": r["full_answer"]} for r in ordered}
+    verdicts = {r["answer_id"]: r.get("goals") for r in ordered}
+    return answers, verdicts

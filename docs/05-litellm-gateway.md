@@ -22,6 +22,12 @@ tablosundan gelir (aralık ve önerilen değer; MAY). Asistanın değeri istek g
 uygular. Ollama (`ollama_chat`) penaltıları düşürdüğü ya da başka parametreye çevirdiği için yerel tabloda yalnızca
 top_p, top_k, min_p var.
 
+Düşünme seviyesi (RE): sohbet modeli model bloğundaki `reasoning` tablosuyla desteklediği seviyeleri (`levels`),
+alan boşken sunucunun uyguladığı seviyeyi (`default`) ve yeni asistanın ön değerini (`suggested`) bildirir; inference
+kataloğu açılışta denetler (`backend/modules/inference/domain/reasoning.py`), portal `GET /models` ile ekrana verir.
+Tablo GPU dosyasına ve geçit kaydına girmez (seviye istek alanıdır, model sunucusu yeniden başlamaz); tablosu olmayan
+modelde alan görünmez.
+
 Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-app` (sunucuda `make gpu-up`) →
 `make models-sync` (LiteLLM modelleri + takım izinleri + indeksleme anahtarı; üretimde `update.sh` izleme hedeflerini
 de yeniler). Model yaşam döngüsü tek `state` satırıdır (ADR-026 eki): geçide, takım iznine, fiyata ve GPU'ya yalnızca

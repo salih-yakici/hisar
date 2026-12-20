@@ -1,37 +1,57 @@
 """Kurum ayarları: genel asistan (ADR-037; herkes görür — Sohbet ekranı açık mı, hangi yetenekler açık bilir) ve kurum
 talimatı (docs/19 §3.1; herkes okur). `studio.assistants.manage` değiştirir; genel sohbete bağlı koleksiyonları da
-yalnızca o görür (GY). Denetim kaydı içeriksiz: talimat metni ve koleksiyon adı yazılmaz, yalnızca durumlar ve sayı."""
+yalnızca o görür (GY). Genel sohbetin düşünme seviyesi (RE) genel sohbetin rolünün modelinin listesinden. Denetim
+kaydı içeriksiz: talimat metni ve koleksiyon adı yazılmaz, yalnızca durumlar ve sayı."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 from uuid import UUID
 
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
+from modules.inference.contract import ReasoningEffort, ReasoningSpec
 from modules.knowledge.contract import require_active
-from modules.studio.contract import AgentSettings, GeneralAssistantSettings, GeneralSwitch, clean_collection_ids
+from modules.studio.contract import (
+    GENERAL_ROLE,
+    AgentSettings,
+    GeneralAssistantSettings,
+    GeneralSwitch,
+    checked_reasoning,
+    clean_collection_ids,
+)
 from modules.studio.domain.settings import clean_instructions
 from modules.studio.ports import StudioScope, StudioUnit
 from modules.studio.services.checks import require_collections
 
 
 class GeneralAssistantService:
-    def __init__(self, scope: StudioScope) -> None:
+    def __init__(self, scope: StudioScope,
+                 assistant_reasoning: Callable[[UUID], Mapping[str, ReasoningSpec | None] | None] | None = None
+                 ) -> None:
+        """`assistant_reasoning`: kiracı → rol → modelin düşünme yeteneği (RE; inference `available_models`);
+        verilmezse yalnızca seviye adı denetlenir."""
         self._scope = scope
+        self._reasoning: Callable[[UUID], Mapping[str, ReasoningSpec | None] | None] = (
+            assistant_reasoning or (lambda tenant_id: None))
 
     async def get(self, actor: Principal) -> GeneralAssistantSettings:
         async with self._scope(actor.tenant_id) as uow:
             return await uow.general_assistant.get()
 
     async def save(self, actor: Principal, *, enabled: bool, instructions: str | None,
-                   switches: Mapping[GeneralSwitch, bool] | None = None) -> GeneralAssistantSettings:
+                   switches: Mapping[GeneralSwitch, bool] | None = None,
+                   reasoning_effort: ReasoningEffort | None = None, reasoning_set: bool = False
+                   ) -> GeneralAssistantSettings:
         actor.require(Perm.ASSISTANTS_MANAGE)
         text = clean_instructions(instructions)
+        effort = checked_reasoning(reasoning_effort, self._reasoning(actor.tenant_id), GENERAL_ROLE,
+                                   "reasoning_effort") if reasoning_set else None
         async with self._scope(actor.tenant_id) as uow:
             user = await uow.users.get_by_subject(actor.subject)
             await uow.general_assistant.save(enabled=enabled, instructions=text,
-                                             actor=user.email if user else actor.subject, switches=switches)
+                                             actor=user.email if user else actor.subject, switches=switches,
+                                             reasoning_effort=effort, reasoning_set=reasoning_set)
             saved = await uow.general_assistant.get()
             await _audit(uow, user.id if user else None, saved)
             return saved
@@ -54,10 +74,13 @@ class GeneralAssistantService:
 
 
 async def _audit(uow: StudioUnit, user_id: UUID | None, settings: GeneralAssistantSettings) -> None:
-    """`general_assistant.changed`: açık mı, talimat var mı, her anahtar ayrı alanda (web araması dahil), bağlı
-    koleksiyon sayısı. İçerik yok (talimat metni, koleksiyon kimliği ya da adı yazılmaz)."""
+    """`general_assistant.changed`: açık mı, talimat var mı, her anahtar ayrı alanda (web araması dahil), düşünme
+    seviyesi (boşsa null), bağlı koleksiyon sayısı. İçerik yok (talimat metni, koleksiyon kimliği ya da adı
+    yazılmaz)."""
+    effort = settings.reasoning_effort
     detail: dict[str, Any] = {"enabled": settings.enabled, "instructions": bool(settings.instructions),
                               **{s.value: on for s, on in settings.switches().items()},
+                              "reasoning_effort": str(effort) if effort is not None else None,
                               "collections": len(await uow.general_assistant.collection_ids())}
     await uow.audit.append("general_assistant.changed", actor_type="user", user_id=user_id, detail=detail)
 

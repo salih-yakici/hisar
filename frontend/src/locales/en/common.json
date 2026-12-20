@@ -218,5 +218,12 @@
   "Kelimeyi yeniden kullanmayı geçme sayısıyla orantılı azaltır.": "Discourages reusing a word in proportion to how often it appeared.",
   "Tekrar cezası": "Repetition penalty",
   "1'den büyük değer tekrarı azaltır; 1 etkisizdir.": "Values above 1 reduce repetition; 1 has no effect.",
-  "{{min}} ile {{max}} arasında bir tam sayı yaz.": "Enter a whole number between {{min}} and {{max}}."
+  "{{min}} ile {{max}} arasında bir tam sayı yaz.": "Enter a whole number between {{min}} and {{max}}.",
+  "Düşük": "Low",
+  "Orta": "Medium",
+  "Yüksek": "High",
+  "Çok yüksek": "Very high",
+  "En yüksek": "Maximum",
+  "Bu model bu düşünme seviyesini desteklemiyor": "This model does not support this thinking level",
+  "Model varsayılanı ({{level}})": "Model default ({{level}})"
 }

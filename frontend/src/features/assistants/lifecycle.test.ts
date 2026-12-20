@@ -44,6 +44,21 @@ describe("diffDefinitions", () => {
     expect(none.empty).toBe(true)
   })
 
+  it("düşünme seviyesi farkı; yok ile null aynı (RE)", () => {
+    const d = diffDefinitions(
+      { definition: base, collection_ids: [] },
+      { definition: { ...base, reasoning_effort: "high" }, collection_ids: [] }
+    )
+    expect(d.reasoning).toEqual({ from: null, to: "high" })
+    expect(d.empty).toBe(false)
+    const same = diffDefinitions(
+      { definition: base, collection_ids: [] },
+      { definition: { ...base, reasoning_effort: null }, collection_ids: [] }
+    )
+    expect(same.reasoning).toBeNull()
+    expect(same.empty).toBe(true)
+  })
+
   it("aynı tanım boş fark verir", () => {
     expect(
       diffDefinitions({ definition: base, collection_ids: ["a"] }, { definition: base, collection_ids: ["a"] }).empty

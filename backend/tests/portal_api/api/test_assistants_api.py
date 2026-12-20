@@ -38,13 +38,13 @@ async def test_catalog_lists_yaml_templates(client, idp, world):
     assert ik["verified"] is False and ik["definition"]["model"] == "strong" and ik["example_questions"]
 
 
-async def test_catalog_plan_mode_only_when_template_gives_it(client, idp, world):
-    """PY kabul 1 (K6 kapanışı): plan modunu vermeyen şablonda boş (yeni asistanın varsayılanı ön yüzde); veren
-    şablonda değeri. Saklı asistanın anahtarsız = `off` kuralı ayrı (tanım okuma yolu)."""
+async def test_catalog_plan_mode_off_unless_template_gives_it(client, idp, world):
+    """PYV (ADR-109 Ek 1): plan modunu yazmayan şablonun kartı `off` döner (saklı tanımla aynı kural); modu yazan
+    şablon kendi değeriyle gelir."""
     await _setup(client, idp, world)
     modes = {t["slug"]: t["definition"]["plan_mode"] for t in (await client.get("/catalog/assistants")).json()}
     assert (modes["general-document"], modes["vulnerability-impact-analysis"], modes["satisfaction-survey"]) == (
-        None, "when_needed", "off")
+        "off", "when_needed", "off")
 
 
 async def test_fork_template_with_collections_three_clicks(client, idp, world):
@@ -187,6 +187,42 @@ async def test_sampling_saved_returned_and_validated_against_model_schema(client
                              headers=CSRF)
         assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), r.text
     assert (await client.get(f"/assistants/{a['id']}")).json()["definition"]["sampling"] == {"top_k": 40}
+
+
+async def test_reasoning_effort_saved_returned_and_validated_against_model_levels(client, idp, world):
+    """RE: `definition.reasoning_effort` ve `definition.voice.reasoning_effort` rolün modelinin listesiyle
+    (GET /models `reasoning`) denetlenir, kaydedilip döner; listede olmayan 422 (alanlı); küme dışı ad API sınırında
+    422; boş gönderilmez (anahtar `null` döner, K1). Yeteneği olmayan model: sözleşme testi (yerelde strong ve medium
+    aynı model)."""
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    for backend in ("ollama", "vllm"):
+        raw[backend]["models"][raw[backend]["roles"]["strong"]]["reasoning"] = {
+            "levels": ["none", "low", "high", "xhigh"], "default": "none", "suggested": "high"}
+    cat = parse(raw, get_model_catalog().backend)
+    client._transport.app.dependency_overrides[get_model_catalog] = lambda: cat  # type: ignore[attr-defined]
+    await _setup(client, idp, world)
+    a = await _create(client, [], publish=False)
+    assert a["definition"]["reasoning_effort"] is None
+    voice = {"voice": "ebru", "reasoning_effort": "none"}
+    d = a["definition"] | {"model": "strong", "reasoning_effort": "high", "voice": voice}
+    body = {"name": "x", "definition": d, "collection_ids": []}
+    r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
+    assert r.status_code == 200, r.text
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (got["reasoning_effort"], got["voice"]["reasoning_effort"]) == ("high", "none")
+    for bad, field in (({"reasoning_effort": "medium"}, "reasoning_effort"),
+                       ({"voice": voice | {"reasoning_effort": "max"}}, "voice.reasoning_effort")):
+        r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | bad}, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+        assert r.json()["error"]["details"] == [{"field": field, "issue": "unsupported"}]
+    r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | {"reasoning_effort": "çok"}},
+                         headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), r.text
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (got["reasoning_effort"], got["voice"]["reasoning_effort"]) == ("high", "none")   # iz bırakmaz
+    r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | {"reasoning_effort": None}},
+                         headers=CSRF)
+    assert (r.status_code, r.json()["definition"]["reasoning_effort"]) == (200, None)
 
 
 async def test_prompt_limit_comes_from_tenant_limit_not_a_fixed_cap(client, idp, world):

@@ -14,6 +14,7 @@ from hisar_core.resource_access import Grants
 from modules.connections.contract import McpLookup
 from modules.evaluation.contract import EvalRecords
 from modules.guard.contract import GuardProfiles
+from modules.inference.contract import ReasoningEffort
 from modules.knowledge.contract import CollectionLookup
 from modules.platform.contract import Approvals, AuditLog, Members
 from modules.studio.contract import (
@@ -149,8 +150,10 @@ class GeneralAssistantRepository(Protocol):
     async def get(self) -> GeneralAssistantSettings: ...
 
     async def save(self, *, enabled: bool, instructions: str, actor: str,
-                   switches: Mapping[GeneralSwitch, bool] | None = None) -> None:
-        """`switches`: yalnızca verilen anahtarlar yazılır; satır yoksa öbürleri sütun varsayılanını alır."""
+                   switches: Mapping[GeneralSwitch, bool] | None = None,
+                   reasoning_effort: ReasoningEffort | None = None, reasoning_set: bool = False) -> None:
+        """`switches`: yalnızca verilen anahtarlar yazılır; satır yoksa öbürleri sütun varsayılanını alır.
+        `reasoning_effort` yalnızca `reasoning_set` ise yazılır (None → boş: gönderilmez; RE)."""
         ...
 
     async def collection_ids(self) -> tuple[UUID, ...]:

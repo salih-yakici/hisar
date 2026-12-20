@@ -334,6 +334,16 @@
               }
             ]
           },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasoningEffort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "retrieval_mode": {
             "$ref": "#/components/schemas/RetrievalMode",
             "default": "always"
@@ -2574,6 +2584,20 @@
         "title": "PlanMode",
         "type": "string"
       },
+      "ReasoningEffort": {
+        "description": "Modelin cevaptan önce ne kadar düşüneceği (OpenAI / vLLM `reasoning_effort` sözlüğü; sıra azdan çoğa).\nModel hangilerini desteklediğini models.toml'da seçer; yeni değer önce ön yüz satırı, sonra burada (enum ekleme\nkuralı).",
+        "enum": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "title": "ReasoningEffort",
+        "type": "string"
+      },
       "RecentErrorOut": {
         "properties": {
           "assistant_name": {
@@ -3093,6 +3117,16 @@
             "minimum": 1.0,
             "title": "Max Minutes",
             "type": "integer"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasoningEffort"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "silence_check": {
             "default": true,

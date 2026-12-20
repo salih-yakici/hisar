@@ -3324,7 +3324,8 @@ export interface paths {
         /**
          * Save General Assistant
          * @description `studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve
-         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez).
+         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) yalnızca anahtar
+         *     gönderildiyse değişir; `null` boşaltır.
          */
         put: operations["save_general_assistant_tenants_me_general_assistant_put"];
         post?: never;
@@ -5740,13 +5741,15 @@ export interface components {
         /**
          * AvailableModelOut
          * @description Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).
-         *     `sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste.
+         *     `sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste. `reasoning`: Davranış
+         *     adımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez).
          */
         AvailableModelOut: {
             /** Context */
             context: number;
             /** Name */
             name: string;
+            reasoning?: components["schemas"]["ReasoningOut"] | null;
             /** Role */
             role: string;
             /** Sampling */
@@ -6718,6 +6721,7 @@ export interface components {
              */
             plan_approval: boolean;
             plan_mode?: components["schemas"]["PlanMode"] | null;
+            reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** @default always */
             retrieval_mode: components["schemas"]["RetrievalMode"];
             /** Sampling */
@@ -7480,6 +7484,7 @@ export interface components {
             plan_mode_allowed?: boolean | null;
             /** Presentations */
             presentations?: boolean | null;
+            reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
             /** Web Search */
@@ -7510,6 +7515,7 @@ export interface components {
             plan_mode_allowed?: boolean | null;
             /** Presentations */
             presentations?: boolean | null;
+            reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
             /** Web Search */
@@ -9006,6 +9012,25 @@ export interface components {
             down: number;
             /** Up */
             up: number;
+        };
+        /**
+         * ReasoningEffort
+         * @description Modelin cevaptan önce ne kadar düşüneceği (OpenAI / vLLM `reasoning_effort` sözlüğü; sıra azdan çoğa).
+         *     Model hangilerini desteklediğini models.toml'da seçer; yeni değer önce ön yüz satırı, sonra burada (enum ekleme
+         *     kuralı).
+         * @enum {string}
+         */
+        ReasoningEffort: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+        /**
+         * ReasoningOut
+         * @description Modelin düşünme yeteneği (RE): seçilebilen seviyeler (azdan çoğa), alan boşken sunucunun uyguladığı seviye
+         *     (`default`) ve yeni asistanın ön değeri (`suggested`).
+         */
+        ReasoningOut: {
+            default: components["schemas"]["ReasoningEffort"];
+            /** Levels */
+            levels: components["schemas"]["ReasoningEffort"][];
+            suggested: components["schemas"]["ReasoningEffort"];
         };
         /** RecentErrorOut */
         RecentErrorOut: {
@@ -11132,6 +11157,7 @@ export interface components {
              * @default 10
              */
             max_minutes: number;
+            reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /**
              * Silence Check
              * @default true
@@ -21364,6 +21390,7 @@ export const planModeValues: ReadonlyArray<FlattenedDeepRequired<components>["sc
 export const platformSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformSkillOut"]["source"]> = ["platform", "org"];
 export const provisionStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProvisionStatus"]> = ["provisioning", "ready", "failed"];
 export const publishInTargetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PublishIn"]["target"]> = ["all", "test"];
+export const reasoningEffortValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReasoningEffort"]> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 export const resourceAccessOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ResourceAccessOut"]["kind"]> = ["assistant", "collection", "installation", "connection", "voice"];
 export const resourceAccessOutLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ResourceAccessOut"]["level"]> = ["use", "view", "edit", "delete"];
 export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
