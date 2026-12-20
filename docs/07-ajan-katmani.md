@@ -226,6 +226,19 @@ anahtarını kapatırsa, kullanıcı notu anahtarı da kapalıysa devam isteği 
 asistanın onay alabilen yeteneği kalmaz); öbür anahtarların ara durumdaki davranışıyla tutarlıdır.
 Asistan tablosu, katalog ve çatallama 1.6.
 
+**Proje talimatı (KPA, ADR-110 madde 3).** Kişisel projede açılan genel sohbette portal-api, sunucudaki proje
+kaydından okuduğu talimatı `metadata.hisar_project = {instructions}` ile gönderir (proje adı gönderilmez). harness
+bunu yalnızca portal sohbet anahtarı ve portal kanalında okur (`RunContext.project_instructions`; API, gömme, görev
+anahtarında ve değerlendirme / ses işaretinde yok sayılır), istemde yalnızca portal genel sohbetinde kullanır (asistan
+hedefinde yok sayılır). Talimatta yeri: genel sohbet talimatının (yetenek bölümleri ve grafik yönergesi dahil)
+ardına, kurum talimatından önce, "Kullanıcının proje talimatı (kurumun kuralları ve talimatı önceliklidir):"
+başlığıyla; genel sohbetin kurum talimatı tanımın son bölümü kalır, istemin `# Kurum talimatı` bölümü yerinde
+(`compose`, tanımdan önce). Uzunluk kurumun `project_instructions_chars` kısıtıyla (tavan 4.000) kırpılır — kayıt
+aynı sınırı uygular, kırpma kısıt sonradan düşürülünce eski uzun kayıt içindir. `projects_per_user = 0` ise talimat
+istemde yer almaz (portal da göndermez; ikinci hat). Proje yokken talimat bayt bayt bugünkü. Talimatın parçası
+olduğundan plan taslağına ve alt görevlere de geçer, kurum talimatı gibi. Metin loglanmaz; koruma denetimi kayıtta
+(conversations, docs/03 › Kişisel projeler).
+
 **Bağlam bütçesi (ADR-032).** KV cache'i dolduran şey saklanan geçmiş değil, o an işlenen isteklerin
 bağlam uzunluğu × eşzamanlı istek sayısı. Bu yüzden her çalıştırmada: girdi tavanı = min(modelin `context`'i
 (models.toml) − çıktı tavanı − 1024, `request_input_tokens`); sohbet geçmişi `chat_history_tokens` (12K)

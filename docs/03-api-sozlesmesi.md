@@ -2765,8 +2765,9 @@ sözleşmesi, `modules/harness/adapters/http_runs.py`).
 ```
 POST /runs/wait     {assistant_id: "assistant:<slug>", input: {messages}, context, command?}  → values
 POST /runs/stream   aynı gövde + stream_mode                                                  → SSE
-  context  = koşu bağlamı (RunContext: hisar_channel, hisar_eval, hisar_record, hisar_workspace, hisar_embed_*,
-             attachments, collection_ids, draft)
+  context  = koşu bağlamı (RunContext: hisar_channel, hisar_eval, hisar_record, hisar_workspace, hisar_summary,
+             hisar_project {instructions; KPA, yalnızca portal genel sohbeti}, hisar_embed_*, attachments,
+             collection_ids, draft)
   command  = onay kararı {resume: {action_id, decision: approve | reject}}
   values   = {messages: [{type: "ai", content}], hisar: {sources, steps, pending_action, action, files,
              not_found, recorded, ...}, usage}
