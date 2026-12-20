@@ -52,10 +52,12 @@ bulmaz, isteği geçirir.
 `turn_off_message_logging: true` kritik: istek ve cevap içeriği Langfuse'a gitmez,
 yalnızca meta veri gider (içerik `redacted-by-litellm` olarak görünür — doğrulandı).
 Bu ayar hata metnini kesmez: istisna iletisi konteyner loguna, Langfuse hata izine (`span.record_exception`) ve
-harcama kaydının hata alanına aynen gider. Bu yüzden `redact_messages_in_exceptions: true` de açıktır (LHR): LiteLLM'in
-hata iletisine eklediği ``Messages: `<ilk 100 karakter>` `` önizlemesi istisna metninin kendisinden kalkar, üç hedefte
-birlikte temizlenir. `general_settings.disable_error_logs` bilerek eklenmez (LHR K5: portal analitiğindeki "Hatalı"
-oranını ve kopan akışın kısmi harcamasını siler); harcama kaydında kalan hata metni LiteLLM'in kendi süzgecinden
+harcama kaydının hata alanına aynen gider. `redact_messages_in_exceptions: true` (LHR) LiteLLM'in hata
+iletisine eklediği ``Messages: `<ilk 100 karakter>` `` önizlemesi içindir: önizleme `litellm_debug_info`'dadır, yalnız
+DEBUG loguna ve uyarı kanalına (Slack / Teams `alerting`) çıkar; bu ayar oradan kaldırır. Konteyner logu, Langfuse ve
+harcama kaydı istisna metnini (`str(e)`) taşır; bu yol K1 A (dış uç kapalı) ve harcama süzgeciyle ele alınır.
+`general_settings.disable_error_logs` bilerek eklenmez (LHR K5: portal analitiğindeki "Hatalı" oranını ve kopan
+akışın kısmi harcamasını siler); harcama kaydında kalan hata metni LiteLLM'in kendi süzgecinden
 geçer, süzgeç yalnızca `store_prompts_in_spend_logs` kapalıyken çalışır (yapılandırma dosyasında ikisi de sabit;
 veritabanı ayarının ezmediği sunucu doğrulamasında, adım 3 c pozitif kontrolde ölçülür).
 Kiracı izde `metadata.user_api_key_auth_metadata.tenant_id` alanındadır; anahtar
