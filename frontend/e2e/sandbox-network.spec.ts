@@ -46,8 +46,9 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
   expect(created.status()).toBe(201)
   const assistant = (await created.json()) as { id: string }
   try {
-    // 2. Form: anahtar kod çalıştırmanın altında, açık
+    // 2. Form: anahtar Araçlar'da kod çalıştırmanın altında, açık (bölüm kapalı başlar)
     await page.goto(`/assistants/${assistant.id}?step=capabilities`)
+    await page.getByRole("button", { name: /^Araçlar/ }).click()
     await expect(page.getByRole("switch", { name: "İnternete çıkabilir" })).toBeChecked()
     await snap(page, info, "96-internete-cikabilir")
     expect(
