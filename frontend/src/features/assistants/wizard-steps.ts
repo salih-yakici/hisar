@@ -5,7 +5,9 @@ import type { WizardValues } from "./schemas"
 
 export const WIZARD_STEPS = [
   { id: "basics", label: k("Temel"), fields: ["template_slug", "name", "description"] },
-  { id: "knowledge", label: k("Bilgi tabanı"), fields: ["collection_ids"] },
+  // Arama kipi Bilgi tabanı'nda (ATA K1); belge araçlarının yazdığı `tools` Yetenekler'de kalır: araç sınırı bütün
+  // araçları sayar, hata Araçlar bölümünde açılır (teslim notu 3)
+  { id: "knowledge", label: k("Bilgi tabanı"), fields: ["collection_ids", "retrieval_mode"] },
   {
     id: "capabilities",
     label: k("Yetenekler"),
@@ -18,7 +20,6 @@ export const WIZARD_STEPS = [
       "code_network",
       "browser",
       "browser_read_only",
-      "retrieval_mode",
       "voice",
       "outcome",
       "api_write",

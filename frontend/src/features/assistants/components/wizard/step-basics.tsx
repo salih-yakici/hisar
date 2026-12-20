@@ -1,4 +1,4 @@
-/** Sihirbaz adımları: temel bilgiler ve bilgi tabanı (koleksiyonlar). */
+/** Sihirbaz adımları: temel bilgiler ve bilgi tabanı (koleksiyonlar; belge araçları ve arama kipi, ATA K1). */
 import type { ReactNode } from "react"
 import { Controller, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { useCollectionChoices } from "@/lib/collections/hooks"
 import type { Template } from "../../types"
+import { DocumentTools } from "@/features/assistants/components/wizard/document-tools"
 import { StepHead } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
@@ -91,6 +92,7 @@ export function StepKnowledge({ form }: { form: Form }) {
           )}
         />
       )}
+      <DocumentTools form={form} />
     </>
   )
 }

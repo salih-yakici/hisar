@@ -1,14 +1,13 @@
-/** Yetenekler › Araçlar bölümü (ATA): yerleşik araçların hepsi tek desende, alt başlıkla gruplu ve tek satır. Sayaç
- * görünen satırları sayar; `tools` alanının hatası (araç sınırı) bu bölümde. */
+/** Yetenekler › Araçlar bölümü (ATA): yerleşik araçlar tek desende, alt başlıkla gruplu ve tek satır; belge araçları ve
+ * arama kipi Bilgi tabanı adımında (K1, `document-tools.tsx`). Sayaç görünen satırları sayar. `tools` alanının hatası
+ * (araç sınırı, belge araçları dahil) bu bölümde açılır; alan bu adımda kalır (teslim notu 3). */
 import { Controller, useWatch } from "react-hook-form"
 import { WrenchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { CALCULATE_TOOLS, DOCUMENT_TOOLS, PRESENTATION_TOOL } from "@/features/assistants/tools"
-import { RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
+import { CALCULATE_TOOLS, PRESENTATION_TOOL } from "@/features/assistants/tools"
 import { BrowserCard } from "@/features/assistants/components/wizard/browser-card"
 import { CodeExecCard } from "@/features/assistants/components/wizard/code-exec-card"
 import { PresentationCard } from "@/features/assistants/components/wizard/presentation-card"
-import { RetrievalCard } from "@/features/assistants/components/wizard/retrieval-card"
 import { WebSearchCard } from "@/features/assistants/components/wizard/web-search-card"
 import { CapabilitySection, CheckRow, RowGroup } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
@@ -17,7 +16,6 @@ import { k } from "@/lib/i18n"
 
 /** Satırların sırası ve adı (başlık özeti ve sayaç); `tools` dışındaki iki araç kendi boolean alanında. */
 const ROWS = [
-  ...DOCUMENT_TOOLS.map((x) => ({ key: x.name, label: x.label })),
   ...CALCULATE_TOOLS.map((x) => ({ key: x.name, label: x.label })),
   { key: "code_exec", label: k("Kod çalıştırma (sandbox)") },
   { key: WEB_SEARCH_TOOL, label: k("İnternette ara") },
@@ -62,7 +60,7 @@ export function ToolsSection({
         control={form.control}
         name="tools"
         render={({ field }) => {
-          const row = (tool: (typeof DOCUMENT_TOOLS)[number] | (typeof CALCULATE_TOOLS)[number]) => (
+          const row = (tool: (typeof CALCULATE_TOOLS)[number]) => (
             <CheckRow
               key={tool.name}
               id={`wz-tool-${tool.name}`}
@@ -87,10 +85,9 @@ export function ToolsSection({
               <RowGroup id="wz-tools-docgen" title={t("Belge üretimi")}>
                 <PresentationCard form={form} installed={presentationsAvailable} canManage={canManagePresentations} />
               </RowGroup>
-              <RowGroup id="wz-tools-documents" title={t("Belgeler")}>
-                {DOCUMENT_TOOLS.map(row)}
-                {field.value.includes(RETRIEVAL_TOOL) && <RetrievalCard form={form} />}
-              </RowGroup>
+              <p className="text-xs text-muted-foreground">
+                {t("Belge araçları (Dokümanlarda ara, listele, oku) ve arama kipi Bilgi tabanı adımında.")}
+              </p>
             </div>
           )
         }}

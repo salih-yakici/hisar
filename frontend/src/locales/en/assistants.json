@@ -701,5 +701,8 @@
   "Asistan adı ya da konusu": "Assistant name or topic",
   "Sınır doldu": "Limit reached",
   "“{{query}}” ile eşleşen yayınlanmış asistan yok. Alt asistan olacak asistanı önce yayınla.": "No published assistant matches “{{query}}”. Publish the assistant first to use it as a sub-assistant.",
-  "Alt görevler": "Subtasks"
+  "Alt görevler": "Subtasks",
+  "Belgeleri nasıl kullansın?": "How should it use documents?",
+  "Belge araçları seçili koleksiyonlarda çalışır.": "Document tools work on the selected collections.",
+  "Belge araçları (Dokümanlarda ara, listele, oku) ve arama kipi Bilgi tabanı adımında.": "Document tools (search, list, read documents) and the search mode are in the Knowledge base step."
 }

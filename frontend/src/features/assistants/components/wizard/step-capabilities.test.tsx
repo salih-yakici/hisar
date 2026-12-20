@@ -11,7 +11,10 @@ import { StepCapabilities } from "@/features/assistants/components/wizard/step-c
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant } from "@/features/assistants/types"
-import { fromAssistant } from "@/features/assistants/wizard-values"
+import { SERVER_ERROR_FIELDS, SERVER_FIELDS, fromAssistant } from "@/features/assistants/wizard-values"
+import { StepKnowledge } from "@/features/assistants/components/wizard/step-basics"
+import { ApiError } from "@/lib/api-error"
+import { applyServerError } from "@/lib/form-errors"
 
 const SCRIPTED = {
   slug: "rapor",
@@ -47,6 +50,7 @@ vi.mock("@/features/assistants/hooks/use-assistants", () => ({
   useAssistants: () => done(),
   useAssistantVoices: () => done(),
 }))
+vi.mock("@/lib/collections/hooks", () => ({ useCollectionChoices: () => done() }))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="/">{children}</a>,
 }))
@@ -55,6 +59,8 @@ const LONG_CODE = /Asistan hesap ve veri işlemeyi kodla yapar/
 const SHORT_CODE = "Hesap, tablo ve dosya işini yalıtılmış ortamda kodla yapar."
 
 let available = true
+let knowledge = false
+const SERVER = "server"
 let toolsError: string | undefined
 function Harness({ skills, tools, codeExec }: { skills: string[]; tools: string[]; codeExec: boolean }) {
   const base = fromAssistant({
@@ -64,14 +70,16 @@ function Harness({ skills, tools, codeExec }: { skills: string[]; tools: string[
   } as unknown as Assistant)
   const form = useForm<WizardValues>({ defaultValues: base }) as Form
   useEffect(() => {
-    if (toolsError) form.setError("tools", { message: toolsError })
+    if (toolsError === SERVER)
+      applyServerError(form, new ApiError(422, "tool_limit_reached", "r"), SERVER_ERROR_FIELDS, SERVER_FIELDS)
+    else if (toolsError) form.setError("tools", { message: toolsError })
   }, [form])
   return (
     <>
       <button type="button" onClick={() => form.clearErrors("tools")}>
         hatayı temizle
       </button>
-      <StepCapabilities form={form} codeExecAvailable={available} />
+      {knowledge ? <StepKnowledge form={form} /> : <StepCapabilities form={form} codeExecAvailable={available} />}
     </>
   )
 }
@@ -93,6 +101,7 @@ function renderStep(skills: string[] = [], tools: string[] = [], codeExec = fals
 afterEach(() => {
   vi.unstubAllGlobals()
   available = true
+  knowledge = false
   toolsError = undefined
 })
 
@@ -158,7 +167,7 @@ describe("sihirbaz › Yetenekler: hatalı grup (SAS inceleme)", () => {
 
 describe("sihirbaz › Yetenekler: katlı beş bölüm (ATA Kabul 1–2)", () => {
   it("adım açılınca yalnızca beş bölüm başlığı, sırayla ve kapalı; başlıkta seçilenlerin adı ve sayaç", () => {
-    renderStep(["rapor"], ["calculate", "web_search"], true)
+    renderStep(["rapor"], ["search_documents", "calculate", "web_search"], true)
     const heads = screen.getAllByRole("button", { expanded: false })
     expect(heads.map((b) => b.querySelector(".font-medium")?.textContent)).toEqual([
       "Araçlar",
@@ -169,9 +178,10 @@ describe("sihirbaz › Yetenekler: katlı beş bölüm (ATA Kabul 1–2)", () =>
     ])
     expect(screen.queryByRole("checkbox")).toBeNull()
     const tools = screen.getByRole("button", { name: /Araçlar/ })
-    // Sayaç görünen satırları sayar: 3 belge + Hesapla + Kod + İnternette ara + Tarayıcı + Sunum = 8
+    // Sayaç görünen satırları sayar: Hesapla + Kod + İnternette ara + Tarayıcı + Sunum = 5 (belge araçları Bilgi
+    // tabanı'nda, K1; tanımdaki belge aracı bu sayaca girmez)
     expect(tools).toHaveTextContent("Hesapla, Kod çalıştırma (sandbox), İnternette ara")
-    expect(tools).toHaveTextContent("3/8")
+    expect(tools).toHaveTextContent("3/5")
     expect(screen.getByRole("button", { name: /Skill'ler/ })).toHaveTextContent("Rapor yazımı")
     expect(screen.getByRole("button", { name: /Bağlı sistemler/ })).toHaveTextContent("Seçilmedi")
     expect(screen.getByRole("button", { name: /Sesli görüşme/ })).toHaveTextContent("Kapalı")
@@ -188,7 +198,9 @@ describe("sihirbaz › Yetenekler: katlı beş bölüm (ATA Kabul 1–2)", () =>
     expect(names("Hesap ve kod")).toEqual(["wz-tool-calculate", "wz-code"])
     expect(names("İnternet")).toEqual(["wz-web-search", "wz-browser"])
     expect(names("Belge üretimi")).toEqual(["wz-presentation"])
-    expect(within(screen.getByRole("group", { name: "Araçlar" })).getAllByRole("checkbox")).toHaveLength(8)
+    expect(within(screen.getByRole("group", { name: "Araçlar" })).getAllByRole("checkbox")).toHaveLength(5)
+    expect(screen.queryByRole("checkbox", { name: /Dokümanlarda ara/ })).toBeNull()
+    expect(screen.getByText(/Belge araçları .* Bilgi tabanı adımında/)).toBeInTheDocument()
   })
 
   it("skill araması ad, açıklama ve kategoride; eşleşme yoksa yönlendiren metin", async () => {
@@ -228,5 +240,24 @@ describe("sihirbaz › Yetenekler: katlı beş bölüm (ATA Kabul 1–2)", () =>
     renderStep(["silinmis"])
     expect(screen.getByRole("button", { name: /Skill'ler/ })).toHaveAttribute("aria-expanded", "true")
     expect(screen.getByText(/Artık bulunmayan skill seçili: silinmis/)).toBeInTheDocument()
+  })
+})
+
+describe("sihirbaz › araç sınırı hatası (ATA teslim notu 3)", () => {
+  const MESSAGE = "Asistanın araç sınırına ulaştın. Birkaç aracı kaldır."
+  it("sunucunun tool_limit_reached hatası Araçlar bölümünü açar ve orada görünür", () => {
+    toolsError = SERVER
+    renderStep([], ["search_documents", "calculate"])
+    expect(screen.getByRole("button", { name: /Araçlar/ })).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByText(MESSAGE)).toBeInTheDocument()
+  })
+
+  it("aynı hata Bilgi tabanı › Belgeleri nasıl kullansın?'da da görünür (belge araçları sınıra sayılır)", () => {
+    toolsError = SERVER
+    knowledge = true
+    renderStep([], ["search_documents", "calculate"])
+    const section = screen.getByRole("region", { name: "Belgeleri nasıl kullansın?" })
+    expect(within(section).getByText(MESSAGE)).toBeInTheDocument()
+    expect(within(section).getByRole("checkbox", { name: "Dokümanlarda ara" })).toBeChecked()
   })
 })

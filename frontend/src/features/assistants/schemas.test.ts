@@ -187,12 +187,15 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
 })
 
 describe("arama kipi (RM)", () => {
-  it("üç kip kabul edilir, değer kümesi dışı reddedilir; alan Yetenekler adımında", async () => {
+  it("üç kip kabul edilir, değer kümesi dışı reddedilir; alan Bilgi tabanı adımında (ATA K1)", async () => {
     const { wizardSchema } = await import("./schemas")
     const { WIZARD_STEPS } = await import("./wizard-steps")
     for (const mode of ["auto", "routed", "always"]) expect(wizardSchema.shape.retrieval_mode.parse(mode)).toBe(mode)
     expect(wizardSchema.shape.retrieval_mode.safeParse("never").success).toBe(false)
-    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).toContain("retrieval_mode")
+    expect(WIZARD_STEPS.find((s) => s.id === "knowledge")?.fields).toContain("retrieval_mode")
+    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).not.toContain("retrieval_mode")
+    // Belge araçlarının yazdığı `tools` Yetenekler'de kalır: sınır hatası Araçlar'da açılır (teslim notu 3)
+    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).toContain("tools")
   })
 })
 
