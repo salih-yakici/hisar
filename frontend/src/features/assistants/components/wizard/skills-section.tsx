@@ -92,7 +92,7 @@ export function SkillsSection({ form }: { form: Form }) {
               <div className="flex flex-col gap-1.5">
                 <SearchField
                   label={t("Skill'lerde ara")}
-                  placeholder={t("Ad, açıklama ya da kategori (ör. Jira, Güvenlik)")}
+                  placeholder={t("Ad, açıklama ya da kategoriyle ara")}
                   value={query}
                   onChange={setQuery}
                 />
@@ -128,6 +128,7 @@ export function SkillsSection({ form }: { form: Form }) {
                         }
                         title={s.name}
                         help={s.description}
+                        clampHelp
                         badges={
                           <>
                             {suggested(s) && <StatusBadge tone="success">{t("Önerilen")}</StatusBadge>}

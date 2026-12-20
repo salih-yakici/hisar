@@ -395,10 +395,22 @@ talimata dön". Sağda "Dene" paneli: form kirliyse taslakla (owner/admin), değ
 markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. adımı: en az bir asistan.
 
 Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
-(`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
-(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, yanında düşünme (RE, modelin yeteneği varsa), çıktı biçimi ve talimat; altında katlı **Plan** (PY: plan modu Kapalı / Gerektiğinde / Her zaman, yeni asistanda Kapalı; "Planı önce bana sor" Kapalı modda pasif ve tanıma gitmez; iş akışı satırları "zorunlu" işaretiyle, yukarı / aşağı sıralanır, satır ≤ 200 karakter, satır sayısı kurumun `plan_steps_per_run` kısıtı; Kapalı modda satırlar formda kalır ama kaydedilmez), **Çalışma biçimi** (akış, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
+(`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı (koleksiyonlar; altında "Belgeleri nasıl kullansın?": belge araçları ve arama kipi, ATA) ③ Yetenekler
+(katlı beş bölüm: Araçlar, Bağlı sistemler, Skill'ler, Alt asistanlar, Sesli görüşme; ATA) ④ Davranış (açıkta model — ekranda modelin adı —, yanında düşünme (RE, modelin yeteneği varsa), çıktı biçimi ve talimat; altında katlı **Plan** (PY: plan modu Kapalı / Gerektiğinde / Her zaman, yeni asistanda Kapalı; "Planı önce bana sor" Kapalı modda pasif ve tanıma gitmez; iş akışı satırları "zorunlu" işaretiyle, yukarı / aşağı sıralanır, satır ≤ 200 karakter, satır sayısı kurumun `plan_steps_per_run` kısıtı; Kapalı modda satırlar formda kalır ama kaydedilmez), **Çalışma biçimi** (akış, iki bellek; "İşi alt görevlere böl" Yetenekler › Alt asistanlar'da, ATA) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
 ⑤ Değerlendir ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. Form adımlarında sağda canlı özet.
+③ **Yetenekler** (ATA): adım açılınca yalnızca katlı bölüm başlıkları — **Araçlar** · **Bağlı sistemler (MCP)** ·
+**Skill'ler** · **Alt asistanlar** · **Sesli görüşme**; başlıkta seçilenlerin adı (yoksa "Seçilmedi") ve sayaç; hatalı
+bölüm açılır. Araçlar'da yerleşik araçların hepsi tek desende, alt başlıkla gruplu ve her biri tek satır (kutucuk, ad,
+kısa açıklama; seçilince uzun açıklama ve satırın kendi ayarları): **Hesap ve kod** (Hesapla, Kod çalıştırma),
+**İnternet** (İnternette ara, Web tarayıcısı), **Belge üretimi** (Sunum hazırla); sayaç görünen satırları sayar.
+Kurulumda ya da kurumda kapalı araç seçilebilir (ayar saklanır, açılınca çalışır): satırda "Kurulumda kapalı" /
+"Kurumda kapalı" rozeti, nedeni altında. Belge araçları (Dokümanlarda ara / listele / baştan sona oku) ve arama kipi
+② Bilgi tabanı › **Belgeleri nasıl kullansın?**'da; araç sınırı belge araçlarını da sayar, sınır hatası
+(`tool_limit_reached`) Yetenekler › Araçlar'ı açar ve Bilgi tabanı bölümünde de görünür. Sağ özette (ATA) yalnızca
+dolu satırlar: Bilgi tabanı (koleksiyonlar; belge araçları "Belgeleri kullanma"), Model, Araçlar, Skill'ler, Bağlı
+sistemler (bağlantı adıyla, "Onaylı yazma"), Alt asistanlar (adıyla, "İşi alt görevlere böler"); yetenek satırlarının
+hepsi boşsa tek "Yetenekler: Seçilmedi". Sesli görüşme özette satır değil.
 ⑤ **Değerlendir** adımı (SAS): üstte kurumun yayın kurallarının durumu (son skor, "Değerlendirme zorunlu", "Asgari
 değerlendirme skoru"; yayın penceresindeki kutunun aynısı, salt okunur, yalnızca yayınlayabilene; değerlendirme koşusu
 bitince kendiliğinden tazelenir), altında değerlendirme paneli (soru seti, koşu, rapor, adaylar; düzenleyebilene).
@@ -688,7 +700,7 @@ izinli ya da engellenen alan adları listesi (alan adı, not, tarih; satırda Ka
 "Liste boş: hiçbir yere bağlanamaz", açık kipte "Engel yok"; öteki listede saklananların sayısı. Ekleme formu (Alan adı
 + joker örneği, Not) ve **Toplu ekle** penceresi (yapıştırma ya da .txt / .csv, sayaç, sonuçta eklenen ve atlananlar
 nedeniyle; IE).
-Asistan formunun Yetenekler adımında Kod çalıştırma kartı açıkken altında **İnternete çıkabilir** anahtarı; gözden
+Asistan formunun Yetenekler › Araçlar'ında Kod çalıştırma satırı seçiliyken altında **İnternete çıkabilir** anahtarı; gözden
 geçirmede rozet; sürüm farkında ayar olarak görünür.
 
 ### MCP (1.10.8)
@@ -711,25 +723,25 @@ Asistan formunun ③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı aç
 varsa **Onaylı yazma** anahtarı (varsayılan kapalı, hangi araçların geleceği yazılı). Cevap adımlarında "Bağlı
 sistemi sorguladı" / "Onayını istedi".
 
-**Kod çalıştırma (H5, ADR-042):** asistan formu ③ Yetenekler'in sonunda "Kod çalıştırma (sandbox)" kartı
-(anahtar + ne yaptığı, ağsız / yalıtılmış olduğu, hangi kanallarda çalıştığı); betikli skill seçili ama anahtar
-kapalıysa uyarı. Özet panelinde "Kod çalıştırma" rozeti. Sohbette adım "Kod çalıştırdı (python)" — açılınca kod ve
+**Kod çalıştırma (H5, ADR-042):** asistan formu ③ Yetenekler › Araçlar › Hesap ve kod'da "Kod çalıştırma (sandbox)"
+satırı (kutucuk + kısa açıklama; seçilince ne yaptığı, ağsız / yalıtılmış olduğu, hangi kanallarda çalıştığı); betikli
+skill seçili ama satır seçili değilse uyarı. Özetin Araçlar satırında "Kod çalıştırma". Sohbette adım "Kod çalıştırdı (python)" — açılınca kod ve
 çıktı; cevabın altında **dosya kartları** (ad, boyut, indir). Kod çalıştırması açık asistana eklenen dosyada not
 "dosyanın kendisi 24 saat saklanır".
 
 **Şablon olarak dışa aktar (SD):** asistan sayfasının başlığında "Arşivle"nin yanında (owner / admin, arşivde değilken);
 yayındaki sürümü (yoksa taslağı) katalog YAML'ı olarak indirir; bildirim neyin dosyaya girmediğini söyler.
 
-**Web tarayıcısı (TA, ADR-078):** ③ Yetenekler'de Kod çalıştırma kartının altında "Web tarayıcısı" kartı (anahtar +
-ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadığı). Platform kapalıyken (`features.browser`)
-devre dışı ve açıklamalı; açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Koruma › İnternet erişimi bağlantısı. Özet
-panelinde "Web tarayıcısı" rozeti. Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
+**Web tarayıcısı (TA, ADR-078):** ③ Yetenekler › Araçlar › İnternet'te "Web tarayıcısı" satırı (kutucuk + kısa
+açıklama; seçilince ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadığı). Platform kapalıyken
+(`features.browser`) "Kurulumda kapalı" rozeti ve not, yine seçilebilir (ATA; ayar saklanır); açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Koruma › İnternet erişimi bağlantısı. Özetin
+Araçlar satırında "Web tarayıcısı". Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
 
-**Sunum hazırla (SM, ADR-108):** ③ Yetenekler'de İnternette ara kartının altında "Sunum hazırla" kartı: seçilince
-`tools`'a `create_presentation` girer (araç sayısına dahil, Araçlar kutucuklarında yok). Kurulumda sunum motoru kapalıysa
-(`/auth/me` › `features.presentations`) kart pasif ve not görünür; seçili kalmışsa kapatılabilir. Açıkken Ayarlar › Sunum
+**Sunum hazırla (SM, ADR-108):** ③ Yetenekler › Araçlar › Belge üretimi'nde "Sunum hazırla" satırı: seçilince
+`tools`'a `create_presentation` girer (araç sayısına dahil). Kurulumda sunum motoru kapalıysa
+(`/auth/me` › `features.presentations`) "Kurulumda kapalı" rozeti ve not; yine seçilebilir (ATA; ayar saklanır). Açıkken Ayarlar › Sunum
 şablonları bağlantısı. Kurumda sunum hazırlama kapalıysa (GY 9c; `/tenants/me` › `limits.presentations_allowed`,
-`useTenantLimits`) kart yine pasif ve notlu; seçim silinmez, kurum açınca geri gelir. Notta `docgen.templates.manage`
+`useTenantLimits`) "Kurumda kapalı" rozeti ve not; seçilebilir, seçim silinmez, kurum açınca çalışır (ATA). Notta `docgen.templates.manage`
 izinliye Ayarlar › Sunum şablonları bağlantısı, öbürüne "kurum yöneticisi açınca asistan sunum hazırlar" (izin
 sihirbaza `canManagePresentations` propuyla rotadan gelir). Sohbette adım "Sunum hazırladı: “<başlık>”".
 
@@ -749,7 +761,7 @@ kurumdan, `useTenantLimits`); tür ve boyut ön denetimi istemcide, red nedeni (
 hata kutusunda Türkçe (`lib/errors-docgen.ts`). Tablo: şablon, yerleşimler ("12 / 12" ya da eksik yerleşimlerin Türkçe adı), yükleyen, tarih, logo, boyut (dar ekranda gizli), durum (Varsayılan rozeti);
 satır işlemleri Varsayılan yap / kaldır, Yeniden adlandır, Logo yükle / değiştir / kaldır (PNG / JPEG), Sil (onaylı).
 
-**Arama kipi (RM):** ③ Yetenekler › Araçlar'da **Dokümanlarda ara** seçiliyken altında "Arama kipi" kartı (radyo grubu,
+**Arama kipi (RM):** ② Bilgi tabanı › Belgeleri nasıl kullansın?'da (ATA K1) **Dokümanlarda ara** seçiliyken altında "Arama kipi" kartı (radyo grubu,
 `components/ui/radio-group.tsx`; ok tuşlarıyla seçilir): **Gerektiğinde ara** (`routed`) — "Kısa bir ön kontrol,
 sorunun dokümanlarda arama gerektirip gerektirmediğine karar verir. Selamlaşma ve sohbette arama yapılmaz."; **Model
 karar versin** (`auto`, "Önerilen" rozeti, AKK K4) — "Model aramaya kendisi karar verir. Güçlü modelde hızlıdır; küçük
@@ -776,10 +788,14 @@ ve **Tekrar** (1 / 2 / 3 / 5 kez, DG): sonuçta soru başına "2/3" ve "kararsı
 katmanının yakaladığı sorunlar; özet satırında "Kararsız soru". Adaylar'da **Senaryo olarak kaydet** (soru "Bağlı
 sistemden kaydet" alanına gelir). Asistan sağlığında **Güvenilirlik** kartı (yeniden denenen model hataları,
 nedene göre). Argüman örüntüsünde tip önekleri: `sayı:` `metin:` `dizi:` `nesne:` `mantıksal:` (ör. `sayı:=2`).
-③ Yetenekler'de "Diğer asistanlar" (yayınlanmış asistanlar, seçilince "Ne zaman sorulsun?"). Yaşam döngüsü
+③ Yetenekler › **Alt asistanlar** (ATA): "Başka asistana sor" — yayınlanmış, kendisi olmayan asistanlar; ad ve
+açıklamada arama (seçili olan aramada da görünür; açılıştaki seçim üstte); seçilince "Ne zaman sorulsun?"; seçim sınırı
+kurumdan (`delegates_per_assistant`), dolunca seçilmeyen satırda "Sınır doldu"; sunucunun `delegate_cycle` (iki yönlü
+bağ) ve `delegate_invalid` hatası bu bölümde, kayıtta adım buraya döner (döngü önceden tahmin edilmez, K3). Aynı
+bölümde "Alt görevler" › **İşi alt görevlere böl** (K2). Yaşam döngüsü
 şeridinde "Teste yayınla", test sürümü üretimden farklıysa "Testte: vN" rozeti ve "Üretime al" (kurallar ve
 üretime göre fark); Sürümler'de "Testte" rozeti; gömme panelinde ortam seçimi; API sekmesinde `@test` notu. Sohbet
-adımında "Asistana sordu: <ad> — “soru”" ve altında alt asistanın adımları (H14: iki seviye). H14 (ADR-054): "Diğer
+adımında "Asistana sordu: <ad> — “soru”" ve altında alt asistanın adımları (H14: iki seviye). H14 (ADR-054): "Alt
 asistanlar" açıklaması (iş verebilir, birden çok asistana aynı anda, yazma onaya gelir, en çok iki seviye); her
 seçenekte alt asistanın bilgisi ("Onaylı yazma açık: yazma işlemleri onayına gelir", "Kendi alt asistanları: …").
 Onay kartında öneriyi alt asistan yaptıysa "Alt asistan <ad> bunu yapmak istiyor" (gömülü pencerede de).
@@ -819,7 +835,9 @@ kurum skill'inde yayın durumu. Önizleme çekmecesi: biçimli yönerge, dosyala
 önerisi, tür seçimi (Görev / Biçim, açıklamalı), açıklama ("model bu metne bakıp ne zaman kullanacağına karar
 verir"), yönerge (karakter sayacı), ek dosyalar (görevde), yaşam döngüsü şeridi + Yayınla penceresi (istem
 enjeksiyonu uyarıları, yayındakine göre fark, sürüm notu), Sürümler (fark + "Bu sürüme dön"), Kullanan asistanlar,
-Sil. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplarında; kurum skill'inde "Kurum · vN",
+Sil. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplarında, tek satır; ad, açıklama ve kategoride
+arama ("N sonuç", eşleşme yoksa yönlendiren metin); açılıştaki seçili ve bağlantının önerdiği üstte, sonra ada göre
+(sıra tıklamayla kaymaz); kategori rozeti; kurum skill'inde "Kurum · vN",
 seçili bağlantının önerdiğinde "Önerilen" rozeti; silinmiş skill seçiliyse uyarı + "Seçimden çıkar". Yayın
 penceresi skill güncellemelerini listeler ("Skill güncellendi: X v1 → v2"); sohbet adımında "Skill yüklendi: X".
 
@@ -910,7 +928,7 @@ seviye uyarısı: sessiz / bozuk / iyi; en kısa süre dolmadan gönderilmez) �
 
 ### Ses kanalı (SES S6)
 
-Sihirbazın "Yetenekler" adımında **Ses kanalı** kartı (tarayıcı kartının altında): açma anahtarı; açıkken ses seçici
+Sihirbazın "Yetenekler" adımında **Sesli görüşme** bölümünde **Ses kanalı** kartı (ATA): açma anahtarı; açıkken ses seçici
 (hazır sesler + "(kurum sesi)"; ses rolü yoksa "Varsayılan" ve "ayar saklanır" notu), "Kullanıcı söze girince asistan
 sussun", **Seste düşünme** (RE; asistanın modelinin seviyeleri, varsayılan "Model varsayılanı (Kapalı)", yeni
 asistanda da öneri almaz; yardım "Açmak cevabı geciktirir; seste Kapalı önerilir."; model değişince listede olmayan
@@ -941,7 +959,7 @@ ve yazıyla. Sihirbazın "Sesli dene"sinde de aynı küre (ortada mikrofon simge
 
 ### Görüşme sonucu (GS, ADR-100)
 
-- **Sihirbaz › Yetenekler:** ses kanalı açıkken kartın altında **Görüşme sonucu** kartı (K13). "Görüşme sonucunu
+- **Sihirbaz › Yetenekler › Sesli görüşme:** ses kanalı açıkken kartın altında **Görüşme sonucu** kartı (K13). "Görüşme sonucunu
   kaydet" anahtarı (varsayılan kapalı), şema adı (kısa ad), alan satırları (ad, tür: tam sayı · seçim · evet / hayır ·
   metin · tarih · tarih ve saat · tutar; açıklama; türe göre kural: en az / en çok, seçenekler, en çok karakter, gün
   aralığı, mesai, para birimi; en çok 20 alan) ve **kayıt koşulu** (seçim, evet / hayır ya da tam sayı alanı + değer;

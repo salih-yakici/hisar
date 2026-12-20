@@ -163,6 +163,7 @@ export function CheckRow({
   detail,
   badges,
   disabled,
+  clampHelp = false,
   children,
 }: {
   id: string
@@ -173,6 +174,8 @@ export function CheckRow({
   detail?: string
   badges?: ReactNode
   disabled?: boolean
+  /** Uzun açıklama (ör. skill) iki satırda kesilir; tamamı üzerine gelince ve ekran okuyucuda */
+  clampHelp?: boolean
   children?: ReactNode
 }) {
   const open = checked && !!detail
@@ -184,7 +187,10 @@ export function CheckRow({
         disabled && "opacity-60"
       )}
     >
-      <label htmlFor={id} className={cn("flex items-start gap-3", disabled ? "cursor-not-allowed" : "cursor-pointer")}>
+      <label
+        htmlFor={id}
+        className={cn("flex items-start gap-3 max-sm:flex-wrap", disabled ? "cursor-not-allowed" : "cursor-pointer")}
+      >
         <input
           id={id}
           type="checkbox"
@@ -199,11 +205,20 @@ export function CheckRow({
           <span id={`${id}-title`} className="text-sm font-medium">
             {title}
           </span>
-          <span id={`${id}-help`} className="text-xs break-words text-muted-foreground">
+          <span
+            id={`${id}-help`}
+            title={clampHelp ? help : undefined}
+            className={cn("text-xs break-words text-muted-foreground", clampHelp && "line-clamp-2")}
+          >
             {help}
           </span>
         </span>
-        {badges && <span className="flex shrink-0 flex-wrap justify-end gap-1">{badges}</span>}
+        {/* Dar ekranda rozetler metnin altına iner (açıklama sıkışmasın) */}
+        {badges && (
+          <span className="flex shrink-0 flex-wrap justify-end gap-1 max-sm:basis-full max-sm:justify-start max-sm:pl-7">
+            {badges}
+          </span>
+        )}
       </label>
       {open && (
         <p id={`${id}-detail`} className="pl-7 text-label break-words text-muted-foreground">
