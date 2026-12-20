@@ -61,6 +61,8 @@ class GeneralAssistantOut(OutModel):
     charts: bool | None = None
     presentations: bool | None = None
     reasoning_effort: ReasoningEffort | None = None   # genel sohbetin düşünme seviyesi (RE); boş → gönderilmez
+    # Genel sohbetin rolünün (`strong`) modeli resim görüyor mu (GR); kurum anahtarı ayrı (`GET /tenants/me` kısıtları)
+    image_input: bool | None = None
 
 
 class GeneralAssistantCollectionsIn(BaseModel):
@@ -88,6 +90,8 @@ class _AssistantCard(OutModel):
     # Sohbet ekranının düğmeleri, yayın sürümünden (sohbetin çalıştırdığı; taslak değil): sesli görüşme, kod çalıştırma
     voice: bool = False
     code_exec: bool = False
+    # Yayın sürümünün modeli resim görüyor mu (GR); yayınsızda null. Kurum anahtarı ayrı (`GET /tenants/me` kısıtları)
+    image_input: bool | None = None
     example_questions: list[str] = []        # açılış soruları (K7): şablonun örnek soruları; sohbet ekranında öneri
 
 

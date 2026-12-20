@@ -467,7 +467,10 @@ DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana d
 GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
                                               documents, user_memory, web_search, plan_mode_allowed, charts,
-                                              presentations, reasoning_effort}   (chat.use; ADR-037)
+                                              presentations, reasoning_effort, image_input}   (chat.use; ADR-037)
+                                              (image_input (GR): genel sohbetin rolünün (strong) modeli resim
+                                              görüyor mu — `GET /models` › `vision`; kurum anahtarı ayrı:
+                                              `GET /tenants/me` kısıtları › image_input_allowed)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
                                               user_memory?, web_search?, plan_mode_allowed?, charts?,
                                               presentations?, reasoning_effort?}  → aynı
@@ -612,8 +615,11 @@ GET    /catalog/skills                  → [{slug, name, category, description}
 GET    /assistants                      → [AssistantOut | AssistantShowcaseOut]  (`access` ayırır; YT3 K7)
                                             vitrin: {id, slug, model_name, name, description, template_slug,
                                             template_name, verified, avatar, published_version, published_at,
-                                            archived_at, voice, code_exec, access: "use"}
-                                            (`voice` / `code_exec` yayın sürümünden: sohbetin çalıştırdığı)
+                                            archived_at, voice, code_exec, image_input, access: "use"}
+                                            (`voice` / `code_exec` / `image_input` yayın sürümünden: sohbetin
+                                            çalıştırdığı; `image_input` (GR) yayın sürümünün model rolü resim
+                                            görüyor mu — `GET /models` › `vision`; yayınsızda null; kurum anahtarı
+                                            ayrı: `GET /tenants/me` kısıtları › image_input_allowed)
                                             tanım: vitrin + {definition, collection_ids, allowed_groups,
                                             view_groups?, edit_groups?, delete_groups?, ..., access: view|edit|delete}
 POST   /assistants  {template_slug?, name, collection_ids?, description?, definition?}  (admin) → 201

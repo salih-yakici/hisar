@@ -1801,6 +1801,17 @@
             "title": "Id",
             "type": "string"
           },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Input"
+          },
           "model_name": {
             "title": "Model Name",
             "type": "string"
@@ -2018,6 +2029,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Input"
           },
           "model_name": {
             "title": "Model Name",
@@ -7547,6 +7569,17 @@
               }
             ],
             "title": "File Upload"
+          },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Input"
           },
           "instructions": {
             "title": "Instructions",
@@ -27132,7 +27165,7 @@
     },
     "/tenants/me/general-assistant": {
       "get": {
-        "description": "Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY).",
+        "description": "Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY); genel sohbetin modeli resim\ngörüyor mu (GR `image_input`).",
         "operationId": "general_assistant_tenants_me_general_assistant_get",
         "responses": {
           "200": {

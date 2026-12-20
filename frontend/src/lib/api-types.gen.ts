@@ -3318,7 +3318,8 @@ export interface paths {
         };
         /**
          * General Assistant
-         * @description Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY).
+         * @description Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY); genel sohbetin modeli resim
+         *     görüyor mu (GR `image_input`).
          */
         get: operations["general_assistant_tenants_me_general_assistant_get"];
         /**
@@ -5548,6 +5549,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Image Input */
+            image_input?: boolean | null;
             /** Model Name */
             model_name: string;
             /** Name */
@@ -5619,6 +5622,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Image Input */
+            image_input?: boolean | null;
             /** Model Name */
             model_name: string;
             /** Name */
@@ -7534,6 +7539,8 @@ export interface components {
             enabled: boolean;
             /** File Upload */
             file_upload?: boolean | null;
+            /** Image Input */
+            image_input?: boolean | null;
             /** Instructions */
             instructions: string;
             /** Plan Mode Allowed */

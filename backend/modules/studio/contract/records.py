@@ -55,6 +55,7 @@ class Assistant:
     # Vitrin (YT3 adım 8a): kanalların çalıştırdığı yayın sürümünde sesli kanal / kod çalıştırma var mı (taslak değil)
     published_voice: bool = False
     published_code_exec: bool = False
+    published_model: str | None = None     # yayın sürümünün model rolü (GR vitrin `image_input`); yayınsızda None
 
     @property
     def grants(self) -> Grants:
