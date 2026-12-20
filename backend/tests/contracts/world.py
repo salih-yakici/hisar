@@ -16,7 +16,13 @@ from modules.knowledge.contract import Collection, Document
 from modules.platform.contract import DirectoryEntry, Tenant, TenantStatus, User
 from modules.studio.contract import Assistant
 from tests.contracts.connections.fakes import FakeApiConnections, FakeConnectionGroupRefs, FakeMcp, FakeToolRules
-from tests.contracts.conversations.fakes import FakeAttachments, FakeConversations, FakeFeedback, FakeQuestions
+from tests.contracts.conversations.fakes import (
+    FakeAttachments,
+    FakeConversations,
+    FakeFeedback,
+    FakeProjects,
+    FakeQuestions,
+)
 from tests.contracts.core.fakes import (
     FakeJobs,
     FakeLimitStore,
@@ -218,6 +224,7 @@ class _FakeUoW:
         self.skills = FakeSkills(world, tenant_id)
         self.generated_files = FakeGeneratedFiles(world, tenant_id)
         self.attachments = FakeAttachments(world, tenant_id)
+        self.projects = FakeProjects(world, tenant_id)     # kişisel projeler (KPA)
         self.webhooks = FakeWebhooks(world, tenant_id)
         self.memory = FakeMemory(world, tenant_id)
         self.tasks = FakeTasks(world, tenant_id)          # otonom görevler (OT O1)
@@ -278,6 +285,8 @@ class _FakeUoW:
                 Limit.CHAT_ATTACHMENT_CHARS: getattr(self._w, "chat_attachment_chars", 60000),
                 Limit.CHAT_ATTACHMENTS_PER_HOUR: 30,
                 Limit.CHAT_MESSAGE_MAX_CHARS: getattr(self._w, "chat_message_max_chars", 60000),   # GSA (limits.toml)
+                Limit.PROJECTS_PER_USER: getattr(self._w, "projects_per_user", 20),         # KPA (limits.toml)
+                Limit.PROJECT_INSTRUCTIONS_CHARS: getattr(self._w, "project_instructions_chars", 4000),
                 Limit.EVAL_MOCKS_PER_CASE: 10, Limit.EVAL_MOCK_BYTES_PER_CASE: 65536, Limit.EVAL_PATTERN_MAX_CHARS: 200,
                 Limit.DELEGATES_PER_ASSISTANT: 3,
                 Limit.MCP_PER_ASSISTANT: getattr(self._w, "mcp_per_assistant", 25), Limit.WEBHOOKS_PER_TENANT: 3, Limit.SANDBOX_DOMAINS_PER_TENANT: getattr(self._w, "sandbox_domains_max", 50),
