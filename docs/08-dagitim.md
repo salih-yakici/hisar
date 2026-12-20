@@ -109,7 +109,11 @@ Kritik noktalar:
 - `start_period: 600s` — erken sağlık kontrolü sonsuz yeniden başlatma döngüsü yaratır
 - Tek kartta TP yok; payları birlikte hesapla (vLLM payı TOPLAM bellekten alır)
 - vLLM bayraklarının tek kaynağı `infra/models.toml` (model başına `args`). Ana modelde düşünme kipi varsayılan kapalı
-  (`--default-chat-template-kwargs`), görsel girdi kapalı (`--language-model-only`); Q4 denemesinde araç çağrısı ve
+  (`--default-chat-template-kwargs`); görsel girdi (GR) yalnızca ana modelde açık: `models.toml` `vision` tablosu
+  (istek başına 4 resim, kenar 2048, resim başına ~4098 jeton; sunucu adım 0) ve onunla tutarlı argümanlar
+  (`--limit-mm-per-prompt` resim sayısı ve kenarı, video ve ses 0; `--allowed-media-domains hisar.invalid` ile http(s)
+  adresli resim indirilmez, resim yalnızca `data:`; `--mm-processor-kwargs` piksel tavanı), tutarsızsa katalog
+  açılmaz; tablosu olmayan sohbet modeli `--language-model-only` ile metin-tek. Q4 denemesinde araç çağrısı ve
   akıl yürütme ayrıştırıcıları `qwen4`, tokenizer modelin deposunda (`--trust-remote-code`, revizyon aeea6b31;
   MANIFEST.tsv ile denetlenir), n-gram tablosu GPU'da (`--engram-config`, TL kararı)
 - Ağırlıklar imajda değil diskte: vLLM sürümü değişince yeniden indirme yok

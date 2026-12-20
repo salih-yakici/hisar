@@ -71,10 +71,7 @@ def test_available_models_carry_the_model_reasoning_capability():
 def test_available_models_carry_the_model_vision_capability_and_upload_side():
     raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
     strong = raw["vllm"]["models"][raw["vllm"]["roles"]["strong"]]
-    strong["vision"] = {"max_images": 4, "max_side": 2048, "image_tokens": 4098}
-    strong["args"] = [*[a for a in strong["args"] if a != "--language-model-only"], "--limit-mm-per-prompt",
-                      '{"image": {"count": 4, "width": 2048, "height": 2048}, "video": 0, "audio": 0}',
-                      "--allowed-media-domains", "hisar.invalid"]
+    assert strong["vision"] == {"max_images": 4, "max_side": 2048, "image_tokens": 4098}   # GR adım 3: gerçek katalog
     cat = parse(raw, "vllm")
     by_role = {m.role: m.vision for m in cat.available_models(uuid.uuid4())}
     assert by_role["strong"] == VisionSpec(4, 2048, 4098)

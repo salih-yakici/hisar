@@ -14,11 +14,32 @@ from modules.inference.adapters.litellm_deployments import deployments
 from modules.inference.contract import ModelCatalogError, VisionSpec
 from modules.inference.domain.catalog import parse
 
-RAW = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
-STRONG = RAW["vllm"]["roles"]["strong"]          # gerçek katalogdaki anahtar (model değişince test değişmez)
+REAL = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+STRONG = REAL["vllm"]["roles"]["strong"]         # gerçek katalogdaki anahtar (model değişince test değişmez)
 TABLE = {"max_images": 4, "max_side": 2048, "image_tokens": 4098}
 SPEC = VisionSpec(4, 2048, 4098)
 TEXT_ONLY = "--language-model-only"
+_VISION_ARGS = ("--limit-mm-per-prompt", "--allowed-media-domains", "--mm-processor-kwargs")   # değerli argümanlar
+
+
+def _text_only(raw: dict) -> dict:
+    """Gerçek katalog, ana modeli metin-tek: görme tablosu ve argümanları çıkar, `--language-model-only` girer
+    (testler tabloyu ve argümanları kendisi ekler; gerçek katalogdaki görme değerinden bağımsız)."""
+    raw = deepcopy(raw)
+    spec = raw["vllm"]["models"][STRONG]
+    spec.pop("vision", None)
+    args, rest = [], list(spec["args"])
+    while rest:
+        arg = rest.pop(0)
+        if arg in _VISION_ARGS:
+            rest.pop(0)
+        elif arg != TEXT_ONLY:
+            args.append(arg)
+    spec["args"] = [args[0], TEXT_ONLY, *args[1:]]
+    return raw
+
+
+RAW = _text_only(REAL)
 
 
 def _limits(count=4, side=2048, **others) -> str:
@@ -47,7 +68,15 @@ def test_root_exports_vision_spec():
 
 def test_real_catalog_parses_in_both_backends():
     for backend in ("ollama", "vllm"):
+        parse(deepcopy(REAL), backend)
         parse(deepcopy(RAW), backend)
+
+
+def test_real_catalog_vision_is_the_step0_measurement():
+    """Gerçek katalog (GR adım 3): ana model resim görür, değerler sunucu adım 0'dan (kayıt 2026-12-19-gr.md §6);
+    yerel model metin-tek kalır."""
+    assert parse(deepcopy(REAL), "vllm").models[STRONG].vision == SPEC
+    assert all(m.vision is None for m in parse(deepcopy(REAL), "ollama").available_models(None))
 
 
 def test_vision_table_with_consistent_args_reaches_available_models():

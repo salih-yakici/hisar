@@ -34,7 +34,6 @@ services:
     - --max-model-len
     - '1048576'
     - --trust-remote-code
-    - --language-model-only
     - --enable-prefix-caching
     - --max-num-seqs
     - '256'
@@ -54,6 +53,12 @@ services:
     - '{"cpu_offload": false}'
     - --default-chat-template-kwargs
     - '{"enable_thinking": false}'
+    - --limit-mm-per-prompt
+    - '{"image": {"count": 4, "width": 2048, "height": 2048}, "video": 0, "audio": 0}'
+    - --allowed-media-domains
+    - hisar.invalid
+    - --mm-processor-kwargs
+    - '{"max_pixels": 4194304}'
     - --gpu-memory-utilization
     - '0.71'
     deploy:
