@@ -58,6 +58,12 @@ describe("hata kodu eşlemesi", () => {
     }
   })
 
+  it("sohbette resim kodları (GR): kaynak docs/03'e eklemeden önce Türkçe karşılığı var", () => {
+    expect(messageForCode("image_input_unsupported")).toBe("Bu asistan resim okuyamıyor.")
+    expect(messageForCode("image_input_not_allowed")).toBe("Kurumunuzda sohbette resim kapalı.")
+    expect(messageForCode("image_store_disabled")).toBe("Resim şu an kaydedilemiyor; biraz sonra tekrar dene.")
+  })
+
   it("bilinmeyen kod genel mesaja düşer, ham kod gösterilmez", () => {
     const msg = errorMessage(new ApiError(500, "yeni_bir_hata", "rid-1"))
     expect(msg).toBe(UNEXPECTED)

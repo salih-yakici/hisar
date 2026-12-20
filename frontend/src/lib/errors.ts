@@ -138,6 +138,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   general_attachments_disabled: k(
     "Genel sohbette dosya ekleme kurumunda kapalı. Eki kaldırıp gönder ya da kurum yöneticinden açmasını iste."
   ),
+  // Sohbette resim (GR, GR-ekler §3; image_store_disabled public-api koşulu 1)
+  image_input_unsupported: k("Bu asistan resim okuyamıyor."),
+  image_input_not_allowed: k("Kurumunuzda sohbette resim kapalı."),
+  image_store_disabled: k("Resim şu an kaydedilemiyor; biraz sonra tekrar dene."),
   eval_case_duplicate: k("Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay."),
   task_schedule_invalid: k("Zamanlama geçersiz ya da saatte birden sık. Hazır kalıplardan birini seç."),
   task_limit_reached: k("Kurumun görev sınırı doldu. Kullanmadığın bir görevi sil."),

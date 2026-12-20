@@ -294,5 +294,8 @@
   "Dosya bir PowerPoint sunusu ya da şablonu değil.": "The file isn't a PowerPoint presentation or template.",
   "Şablonda desteklenmeyen içerik var.": "The template contains unsupported content.",
   "Şablonda gerekli yerleşimler yok.": "The template is missing required layouts.",
-  "Şablonda şu yerleşimler yok: {{names}}.": "The template is missing these layouts: {{names}}."
+  "Şablonda şu yerleşimler yok: {{names}}.": "The template is missing these layouts: {{names}}.",
+  "Bu asistan resim okuyamıyor.": "This assistant can't read images.",
+  "Kurumunuzda sohbette resim kapalı.": "Images in chat are turned off in your organization.",
+  "Resim şu an kaydedilemiyor; biraz sonra tekrar dene.": "The image can't be saved right now; try again in a moment."
 }

@@ -116,6 +116,15 @@ describe("kısıt etiketi ve biçimi", () => {
     ])
   })
 
+  it("sohbette resim: bayrak açık / kapalı, kurum ayarlarında (GR, K4)", () => {
+    expect(limitLabel("image_input_allowed")).toBe("Sohbette resim açık")
+    expect(formatLimit("image_input_allowed", 1)).toBe("açık")
+    expect(formatLimit("image_input_allowed", 0)).toBe("kapalı")
+    expect(customerLimits({ image_input_allowed: 0 })).toEqual([
+      { key: "image_input_allowed", label: "Sohbette resim açık", value: "kapalı" },
+    ])
+  })
+
   it("plan kısıtlarının panel adı ve birimi var; plana geçişte 0 kapalı (PY)", () => {
     for (const key of ["plan_steps_per_run", "plan_timeout_s", "plan_token_budget", "plan_escalate_after_calls"])
       expect(limitLabel(key), key).not.toBe(key)

@@ -194,5 +194,6 @@
   "Sunum hazırlama bu kurulumda henüz kapalı. Ayar saklanır; açılınca genel asistan sunum hazırlar.": "Creating presentations is not yet available in this installation. The setting is kept; the general agent will create presentations once it is enabled.",
   "Kurumunda sunum hazırlama kapalı; açılana kadar genel asistan sunum hazırlamaz.": "Creating presentations is off in your organization; the general agent won't create presentations until it is turned on.",
   "Kurumunda sunum hazırlama kapalı; kurum yöneticisi açınca genel asistan sunum hazırlar.": "Creating presentations is off in your organization; the general agent will create presentations once an organization administrator turns it on.",
-  "Genel sohbette düşünme": "Thinking in general chat"
+  "Genel sohbette düşünme": "Thinking in general chat",
+  "Sohbette resim açık": "Images in chat allowed"
 }
