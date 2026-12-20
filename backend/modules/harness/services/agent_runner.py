@@ -60,12 +60,13 @@ from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.engine import AgentEngine
 from modules.harness.services.gate_lease import GateLease, run_limit_s
 from modules.harness.services.gate_queue import enter, new_ticket, turns
+from modules.harness.services.image_input import ImageInput
 from modules.harness.services.presentation_tool import PresentationPorts
 from modules.harness.services.run_result import as_sse, completion, error_body, final_events, finish
 from modules.harness.services.tenant_clock import TenantClockSource
 from modules.harness.services.tool_setup import ToolSetup
 from modules.harness.services.web_search_tool import WebSearchPorts
-from modules.inference.contract import ReasoningSpec, SamplingParam
+from modules.inference.contract import ReasoningSpec, SamplingParam, VisionSpec
 from modules.platform.contract import TenantTimezones
 from modules.studio.contract import DRAFT_SLUG, WaitPhraseSource
 
@@ -127,9 +128,8 @@ class ConcurrencyGate:
 
 class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: SearchGateway,
-                 library: Library, gate: Gate, store: AssistantCatalog,
-                 skills: dict[str, Any] | None = None, mcp_directory: ToolCatalog | None = None,
-                 mcp_tools: McpTools | None = None, *, streaming: bool = True,
+                 library: Library, gate: Gate, store: AssistantCatalog, skills: dict[str, Any] | None = None,
+                 mcp_directory: ToolCatalog | None = None, mcp_tools: McpTools | None = None, *, streaming: bool = True,
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
                  model_context: Callable[[str], int] | None = None,
                  pending: PendingActions | None = None, harness: HarnessPrompt | None = None,
@@ -141,6 +141,7 @@ class AgentRunner:
                  model_fallback: Callable[[str], str | None] = lambda role: None,
                  model_sampling: Callable[[str], Sequence[SamplingParam]] = lambda role: (),
                  model_reasoning: Callable[[str], ReasoningSpec | None] = lambda role: None,
+                 model_vision: Callable[[str], VisionSpec | None] = lambda role: None, images: ImageInput | None = None,
                  calculator: Calculator | None = None, sources: AgentSources | None = None,
                  assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
@@ -150,11 +151,12 @@ class AgentRunner:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi) — zorunlu:
         sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
         rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5). `model_sampling`: rol → modelin örnekleme
-        şeması (MAY); verilmezse asistanın gelişmiş değerleri gönderilmez. `model_reasoning`: rol → düşünme (RE)."""
+        şeması (MAY); verilmezse asistanın gelişmiş değerleri gönderilmez. `model_reasoning`: rol → düşünme (RE).
+        `model_vision` / `images`: rol → resim girdisi ve resim kuralı (GR); verilmezse resimli istek 422."""
         if model_context is None:
             raise TypeError("AgentRunner: model_context gerekli (models.toml)")
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
-        self._model_name = model_name
+        self._model_name, self._model_vision, self._images = model_name, model_vision, images or ImageInput(limits)
         self._store, self._skills = store, skills or {}
         self._mcp_directory, self._mcp_tools = mcp_directory, mcp_tools
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
@@ -205,6 +207,7 @@ class AgentRunner:
                           thread=thread)
         assistant, resolved, collections = await self._resolver.resolve(caller, slug, body, ctx.channel,
                                                                         environment=ctx.environment)
+        body = await self._images.admit(resolved, body, self._model_vision(assistant.model))    # resim (GR), rolle
         ctx = replace(ctx, caller=replace(resolved, user=ctx.caller.user))
         caller, channel, tenant = ctx.caller, ctx.channel, ctx.caller.tenant_id
         # Ekli dosyalar (ADR-038) yalnızca portal sohbetinden; API / gömme anahtarında yok sayılır

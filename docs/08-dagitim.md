@@ -1101,9 +1101,10 @@ eski sürüm olarak kalmaz; yedek bütün kovaları dolaştığından resim yede
   `conversations`, kullanıcılar `portal-images` / `agent-images`, üç politika, `ingest`'e `conversations-sweep`);
   `make bao-import` alanları kasaya yazar; `make up-app` servisleri yeniden açar. Göç yok, bakım penceresi gerekmez
   (GR'nin bütün dağıtımı için bkz. plan › Dağıtım notu).
-- **Resim temizleme süreç ayarı (portal-api, security koşul 11):** `IMAGE_CLEAN_CONCURRENCY` (varsayılan 4; süreçte
-  aynı anda çözülen resim, doluysa yükleme beklemeden 429 `rate_limited`) ve `IMAGE_CLEAN_TIMEOUT_S` (varsayılan
-  10 sn; aşınca 422 `parse_failed`, süresi aşan iş bitene dek yerini tutar). Kurum kısıtı değil (`limits.toml`'da yok);
+- **Resim temizleme süreç ayarı (portal-api ve agent-service, security koşul 11):** `IMAGE_CLEAN_CONCURRENCY`
+  (varsayılan 4; süreçte aynı anda çözülen resim, doluysa beklemeden 429 `rate_limited`) ve `IMAGE_CLEAN_TIMEOUT_S`
+  (varsayılan 10 sn; aşınca 422 — portal yüklemesinde `parse_failed`, `/v1/chat/completions`'ta `validation_error`;
+  süresi aşan iş bitene dek yerini tutar). Her süreç kendi ayarını okur. Kurum kısıtı değil (`limits.toml`'da yok);
   değiştirmek için ortam değişkeni ve `make up-app`. Kova ayarları `IMAGES_STORE_USER` (`portal-images`),
   `CONVERSATIONS_BUCKET` (`conversations`).
 

@@ -39,7 +39,7 @@ from modules.harness.services.run_service import Handler, RunService
 from modules.harness.services.web_search_tool import WebSearchPorts
 from modules.harness.services.webhook_service import WebhookNotifier
 from modules.inference.adapters.toml_catalog import catalog
-from modules.inference.contract import ReasoningSpec, SamplingParam
+from modules.inference.contract import ModelCatalog, ReasoningSpec, SamplingParam, VisionSpec
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.services.catalog import InstalledAgentDirectory
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
@@ -170,6 +170,20 @@ def model_reasoning(s: AgentSettings) -> Callable[[str], ReasoningSpec | None]:
     asistanın seviyesi çağrıda bununla temizlenir; yeteneği olmayan ya da asistana kapalı rolde None."""
     specs = {m.role: m.reasoning for m in catalog(s.models_file, s.model_backend).available_models(None)}
     return lambda role: specs.get(role)
+
+
+def model_vision(s: AgentSettings) -> Callable[[str], VisionSpec | None]:
+    """Rol → modelin resim girdisi (GR; inference `available_models`): asistan yolunda resimli istek bununla
+    denetlenir (görmesiz ya da asistana kapalı rolde None → 422 `image_input_unsupported`)."""
+    specs = {m.role: m.vision for m in catalog(s.models_file, s.model_backend).available_models(None)}
+    return lambda role: specs.get(role)
+
+
+def vision_by_name(models: ModelCatalog) -> Callable[[str], VisionSpec | None]:
+    """Dışarıya görünen model adı → resim girdisi (GR; düz model yolu): müşteri sohbet rollerinin adı
+    (`available_models`, rol takma adı dahil); öteki ad None (resimli istek 422, arızada kapalı)."""
+    specs = {m.name: m.vision for m in models.available_models(None)}
+    return lambda name: specs.get(name)
 
 
 def build_marketplace_source(settings: AgentSettings, state: AppState) -> MarketplaceAgentSource | None:

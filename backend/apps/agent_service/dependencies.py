@@ -14,6 +14,8 @@ from apps.agent_service.wiring.infra import (
     build_run_service,
     model_reasoning,
     model_sampling,
+    model_vision,
+    vision_by_name,
     wait_phrases,
 )
 from hisar_core.config import INFRA_DIR
@@ -60,6 +62,7 @@ from modules.harness.services.chat_service import ChatService
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, hisar_tool
 from modules.harness.services.harness_tools import READ_TOOL_RESULT_SCHEMA, read_tool
+from modules.harness.services.image_input import ImageInput
 from modules.harness.services.long_memory import assistant_namespace as assistant_namespace  # evals (AM5)
 from modules.harness.services.long_memory import user_namespace as user_namespace  # evals (AM5)
 from modules.harness.services.run_service import RunService
@@ -144,6 +147,7 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(s.litellm_base_url),
                        streaming=s.chat_streaming, model_name=models_toml.name, model_fallback=models_toml.fallback,
                        model_sampling=model_sampling(s), model_reasoning=model_reasoning(s),
+                       model_vision=model_vision(s), images=ImageInput(limits, getattr(state, "image_cleaner", None)),
                        model_context=lambda role: models_toml.model(role).context,
                        calculator=SimpleEvalCalculator(),
                        run_log=(log := PgRunLog(state.sessions)), user_tokens=log,
@@ -287,12 +291,15 @@ def get_model_catalog() -> ModelCatalog:
 
 
 def get_chat_service(
+    request: Request,
     models: ModelGateway = Depends(get_model_gateway),
     limits: TenantLimits = Depends(get_tenant_limits),
     runner: AgentRunner = Depends(get_agent_runner),
     models_toml: ModelCatalog = Depends(get_model_catalog),
 ) -> ChatService:
-    service = ChatService(models, limits, models_toml.context_of, models_toml.inactive_model)
+    """Resim kuralı (GR) süreç başına temizleyiciyle; düz model yolunda görme adla (`vision_by_name`)."""
+    service = ChatService(models, limits, models_toml.context_of, models_toml.inactive_model,
+                          vision_by_name(models_toml), ImageInput(limits, request.app.state.image_cleaner))
     service.register_prefix(ASSISTANT_PREFIX, runner.handle)
     service.register_prefix(AGENT_PREFIX, runner.handle)              # kurulu ajan (MP adım 4)
     return service

@@ -7,7 +7,7 @@ import pytest
 
 from apps.agent_service.config import get_agent_settings
 from apps.agent_service.dependencies import build_runner, get_agent_runner
-from apps.agent_service.wiring.infra import model_reasoning
+from apps.agent_service.wiring.infra import model_reasoning, vision_by_name
 from modules.harness.services.agent_runner import AgentRunner
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import ReasoningEffort
@@ -70,5 +70,26 @@ def test_runner_cleans_assistant_reasoning_with_catalog_capability(monkeypatch):
         strong = build_runner(state)._engine._graph._model_reasoning("strong")
         assert strong is not None and strong == catalog(server.models_file, "vllm").model("strong").reasoning
         assert ReasoningEffort.HIGH in strong.levels and model_reasoning(server)("embedding") is None
+    finally:
+        get_agent_settings.cache_clear()
+
+
+def test_runner_and_chat_service_read_vision_from_catalog(monkeypatch):
+    """GR: asistan yolunda rol → resim girdisi, düz model yolunda dışarıya görünen ad → resim girdisi; ikisi de
+    kataloğun `available_models` listesinden. Sunucu kataloğunda (`vllm`) Qwen4 tablosu; görmesiz ya da bilinmeyen
+    rolde / adda None. Temizleyici süreç durumundan (agent-service açılışı)."""
+    monkeypatch.setenv("MODEL_BACKEND", "vllm")
+    get_agent_settings.cache_clear()
+    try:
+        server = get_agent_settings()
+        models = catalog(server.models_file, "vllm")
+        state, _ = _state()
+        state.image_cleaner = object()
+        runner = build_runner(state)
+        assert runner._model_vision("strong") == models.model("strong").vision is not None
+        assert runner._model_vision("embedding") is None and runner._images._cleaner is state.image_cleaner
+        by_name = vision_by_name(models)
+        assert by_name(models.name("strong")) == models.model("strong").vision
+        assert by_name(models.name("embedding")) is None and by_name("strong") is None
     finally:
         get_agent_settings.cache_clear()

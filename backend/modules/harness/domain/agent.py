@@ -8,6 +8,7 @@ from uuid import UUID
 from hisar_core.json_values import is_array, is_object
 from modules.conversations.contract import ChatStep
 from modules.harness.domain.four_eyes import ActionStatus
+from modules.harness.domain.image_input import content_text
 from modules.knowledge.contract import MAX_COLLECTIONS
 
 
@@ -92,11 +93,19 @@ class AgentResult:
 
 def conversation(messages: object) -> list[dict[str, Any]]:
     """İstemcinin iletilerinden yalnızca user/assistant metinleri: sistem promptu asistandan gelir,
-    istemci onu ezemez; araç iletileri istemciden kabul edilmez."""
+    istemci onu ezemez; araç iletileri istemciden kabul edilmez. Parça dizisi içerik (GR, K5; biçimi `ChatService`
+    denetler) metin parçalarıyla okunur, resim yerine ad yer tutucusu (`[resim n]`): resmin baytı iletiye ve onun
+    kalıcı kopyalarına (checkpoint, koşu kaydı) girmez."""
     out: list[dict[str, Any]] = []
+    seen = 0
     for m in messages if is_array(messages) else []:
-        if is_object(m) and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
-            out.append({"role": m["role"], "content": m["content"]})
+        if not is_object(m) or m.get("role") not in ("user", "assistant"):
+            continue
+        if isinstance(content := m.get("content"), str):
+            out.append({"role": m["role"], "content": content})
+        elif is_array(content):
+            text, seen = content_text(content, seen)
+            out.append({"role": m["role"], "content": text})
     return out
 
 
