@@ -100,6 +100,19 @@ ve sağlama kuralları Koruma Servisi profillerinde. Geçitte kalan eski koruyuc
 guardrails-sync` (ops CLI, ana anahtarla; tek seferlik, yeniden uygulanabilir) siler; `litellm-admin` portala koruyucu
 ve politika yazması ya da listelemesi vermez.
 
+**Resim kuralı (GR, ek katman):** LiteLLM resmi koruma isteğinde iki kez gönderir: `images` (liste içerikteki
+`image_url` adresleri) ve `structured_messages` satırının `image_url` parçası. guard-service ikisini de okur
+(`modules/guard/domain/images.py`, `services/image_gate.py`) ve istek tarafının üç aşamasında da (kural, anlam,
+yönlendirme) engeller: adres `data:image/(png|jpeg|webp);base64,` ile başlamıyorsa; resim `user` dışı ya da rolsüz
+satırdaysa; kurum çözülemiyorsa; kurumun `image_input_allowed`'ı 1 değilse (her istekte okunur, önbelleksiz; okunamazsa
+engel). Kural profilden, asistanın "Koruma kapalı"sından ve kurumun "Korumayı tamamen kapat"ından önce ve onlardan
+bağımsızdır. Engel bugünkü yanıtla döner: `Content blocked: image_input (input)` (agent-service `guardrail_blocked`,
+`details` `rule: image_input`). Her koruyucu yalnızca kendisine gelen satırları görür: sistem satırındaki resmi
+`hisar-koruma-yonlendir` engeller; "tüm roller" üç aşamanın birleşimidir. Resmin içeriği denetlenmez (K4); adres ve
+bayt loglanmaz (logda kurum ve neden). Bu katman tek başına yeterli değildir: LiteLLM 1.103.4 yalnız resimli
+(metinsiz) istekte korumayı hiç çağırmaz (`guardrail_translation/handler.py:138`) ve servis erişilemezse istek
+`fail_open` geçer; asıl yaptırım agent-service (`ChatService.run`) ve harness'tadır (docs/07).
+
 **Koruma belirteci ve izler (ADR-104 Ek 5):** LiteLLM gelen başlıkları istek üst verisinde tutar (`metadata.headers`,
 `proxy_server_request.headers`; yalnızca kimlik başlıklarını gizler). Langfuse'a giden OTEL izi standart günlük üst
 verisinin tamamını span'in `metadata` özniteliğine yazar (`integrations/arize/_utils.py`); bu üst verideki
