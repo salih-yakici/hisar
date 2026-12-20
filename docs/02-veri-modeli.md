@@ -586,11 +586,11 @@ ALTER TABLE conversation_attachments ADD image_key text;   -- resim eki: nesne a
   resmi seçilmez); gönderilmemiş resim 24 saatte; kişi kurumdan çıkarılınca satırlar `users` CASCADE, nesneler
   `platform.user_removed` tüketicisiyle (`conversations.on_user_removed`, kişi öneki). Kişi çıkarılıp hemen geri
   eklenirse gecikmeli tüketici bu arada yüklenen resimlerini de silebilir (konu aynı; zararsız, model adını görür).
-- **Süpürücü (ingest-worker, `conversations-sweep` kullanıcısı):** kurum önekinde `conversation_retention_days` +
-  1 günden eski nesne; satırı olmayan ve 1 günden eski (yetim) nesne; kurum dizininde olmayan kurumun öneki toptan
-  (K9). Arızada güvenli: dizin okunamaz ya da boşsa toptan silme yok (log + `hisar_image_sweep_skipped_total`);
-  önek UUID değilse dokunulmaz; dizinde olan (askıdaki dahil) kurumun öneki kalır; kurum kaydı durumundan bağımsız
-  hâlâ varsa kalır; önekte 1 günden genç nesne varsa kalır.
+- **Süpürücü (ingest-worker `conversations.sweep_images`, saatlik; `conversations-sweep` kullanıcısı):** kurum önekinde
+  `conversation_retention_days` + 1 günden eski nesne; satırı olmayan ve 1 günden eski (yetim) nesne; kurum dizininde
+  olmayan kurumun öneki toptan (K9). Arızada güvenli: dizin okunamaz ya da boşsa toptan silme yok (log +
+  `hisar_image_sweep_skipped_total`); önek UUID değilse dokunulmaz; dizinde olan (askıdaki dahil) kurumun öneki kalır;
+  kurum kaydı durumundan bağımsız hâlâ varsa kalır; önekte 1 günden genç nesne varsa kalır.
 - **Bilinen davranış (K6 + K8):** konuşma saklama süresi son iletiden, süpürücü nesne yaşından sayar: 90 günden uzun
   süren konuşmada eski resim silinir, model resmin yerine adını görür.
 - **Yedek:** nesne deposu yedeği (`infra/backup/backup.sh`, bütün kovalar) resmi `BACKUP_KEEP` süresince tutar;
