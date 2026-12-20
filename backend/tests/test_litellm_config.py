@@ -22,7 +22,8 @@ def test_traces_go_through_otel_without_content(name):
     assert settings["turn_off_message_logging"] is True          # içerik loglanmaz (§7.7)
     assert settings["redact_messages_in_exceptions"] is True     # LHR: hata iletisinde istem önizlemesi yok
     # LHR: harcama kaydının hata süzgeci yalnızca bu ayar kapalıyken çalışır
-    assert config["general_settings"].get("store_prompts_in_spend_logs") not in (True, "true")
+    stored = config["general_settings"].get("store_prompts_in_spend_logs")
+    assert stored is None or str(stored).lower() != "true"
 
 
 def test_langfuse_address_is_internal():

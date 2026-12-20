@@ -56,7 +56,8 @@ harcama kaydının hata alanına aynen gider. Bu yüzden `redact_messages_in_exc
 hata iletisine eklediği ``Messages: `<ilk 100 karakter>` `` önizlemesi istisna metninin kendisinden kalkar, üç hedefte
 birlikte temizlenir. `general_settings.disable_error_logs` bilerek eklenmez (LHR K5: portal analitiğindeki "Hatalı"
 oranını ve kopan akışın kısmi harcamasını siler); harcama kaydında kalan hata metni LiteLLM'in kendi süzgecinden
-geçer, süzgeç yalnızca `store_prompts_in_spend_logs` kapalıyken çalışır (yapılandırma testi ikisini de sabitler).
+geçer, süzgeç yalnızca `store_prompts_in_spend_logs` kapalıyken çalışır (yapılandırma dosyasında ikisi de sabit;
+veritabanı ayarının ezmediği sunucu doğrulamasında, adım 3 c pozitif kontrolde ölçülür).
 Kiracı izde `metadata.user_api_key_auth_metadata.tenant_id` alanındadır; anahtar
 kiracının takımına bağlıysa `team_alias` da görünür.
 
@@ -165,8 +166,9 @@ katmanı sayılır. Değerlendirme sırası:
 1. **Kurum:** `user_api_key_team_id` → kurum (platform `tenant_of_team`, 60 sn önbellek; bulunamayan takım da
    önbellekte). Takım kimliği LiteLLM'in doğruladığı anahtardan gelir: istemcinin gövdeye yazdığı
    `metadata` / `litellm_metadata.user_api_key_*` alanlarını LiteLLM siler (1.103.4, `/v1/chat/completions` ve
-   `/v1/completions` için canlı doğrulandı; `/v1/completions` dışarıya kapalı, LHR). Takımsız ya da tanınmayan takım (sistem anahtarı): geçer, sayılmaz,
-   metinsiz `guard.no_tenant` (anahtar özetinin ilk 12 karakteri) ve `hisar_guard_checks_total{outcome="no_tenant"}`.
+   `/v1/completions` için canlı doğrulandı; `/v1/completions` dışarıya kapalı, LHR). Takımsız ya da tanınmayan takım
+   (sistem anahtarı): geçer, sayılmaz, metinsiz `guard.no_tenant` (anahtar özetinin ilk 12 karakteri) ve
+   `hisar_guard_checks_total{outcome="no_tenant"}`.
 2. **Profil:** yalnızca imzalı koruma belirtecinden (`hisar-guard-token`, geçişte eski ad `x-hisar-guard-token` da;
    LiteLLM `extra_headers` ile iletir, koruma servisi önce yeni adı okur; RS256,
    `aud = guard-service`, imzalayan `guard-agent` / `guard-runs`, `tid` = takımın kurumu). İddiasız belirteç kurum
@@ -229,7 +231,8 @@ katmanı sayılır. Değerlendirme sırası:
      yönlendiricisi ve kaynak denetimi `ROUTER_PROMPT`, alt asistan) ya da sistem iletisiz özet çağrısı ıskalar,
      talimat almaz.
    - **Satırsız istek** (`/v1/completions`, yalnızca iç ağdan — dışarıya kapalı, LHR; `structured_messages` yok):
-     girdi anlamı yine bu aşamada koşar ve engel uygulanır; talimat eklenemediği için yönlendirme bulgusu `redirected` sayılmaz, yanıt `NONE`, belleğe yazılmaz.
+     girdi anlamı yine bu aşamada koşar ve engel uygulanır; talimat eklenemediği için yönlendirme bulgusu
+     `redirected` sayılmaz, yanıt `NONE`, belleğe yazılmaz.
 5. **Karar:** maske → `GUARDRAIL_INTERVENED` + `texts`; işaret yalnızca sayılır; izle kipinde yalnızca taban uygulanır,
    gerisi "uygulansaydı" sayılır.
 6. **Akış (`incremental_diff`):** her turda birikmiş metin gelir; son tamamlanmış cümleye kadarı denetlenir, kalan kuyruk
