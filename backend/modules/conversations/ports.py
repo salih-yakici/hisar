@@ -16,13 +16,14 @@ from modules.conversations.contract import (
     Conversation,
     Feedback,
     FeedbackInput,
+    Project,
     Satisfaction,
     StoredMessage,
     Target,
 )
 from modules.evaluation.contract import EvalRecords
 from modules.knowledge.contract import CollectionLookup
-from modules.platform.contract import AuditLog, Members, TenantAccount
+from modules.platform.contract import AuditLog, Idempotency, Members, TenantAccount
 from modules.studio.contract import AssistantLookup, GeneralAssistantLookup
 
 
@@ -111,6 +112,30 @@ class ConversationRepository(Protocol):
     async def delete_all(self, user_id: UUID) -> int: ...
 
 
+class ProjectRepository(Protocol):
+    """Kişisel projeler (göç 0128, KPA): her işlem sahibi kullanıcıya süzülü (kurum yöneticisi dahil başkası yok)."""
+
+    async def list(self, user_id: UUID) -> list[Project]:
+        """En son güncellenen önce."""
+        ...
+
+    async def count(self, user_id: UUID) -> int: ...
+
+    async def get(self, user_id: UUID, project_id: UUID) -> Project | None: ...
+
+    async def create(self, user_id: UUID, name: str, instructions: str) -> Project: ...
+
+    async def update(self, user_id: UUID, project_id: UUID, name: str, instructions: str) -> Project | None: ...
+
+    async def conversation_ids(self, user_id: UUID, project_id: UUID) -> list[UUID]:
+        """Projenin sohbetleri (silmede resim anahtarları için)."""
+        ...
+
+    async def delete(self, user_id: UUID, project_id: UUID) -> bool:
+        """Proje ve sohbetleri (CASCADE); yoksa False."""
+        ...
+
+
 class AttachmentRepository(Protocol):
     """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin ya da resim anahtarı (göç 0126, GR); yalnızca sahibi,
     bağlanmamışken silinebilir."""
@@ -153,20 +178,25 @@ class PublishedSkills(Protocol):
 
 
 class ConversationsUnit(Protocol):
-    """Kiracı bağlamlı tek transaction: conversations tabloları + denetim (platform) + kısıtlar. Bileşimin kiracı
-    işlemi sağlar (M6 K3). Diğer modüllerin verisi sahiplerinin dar okuma sözleşmeleriyle: `users`, `tenants`
-    (platform), `assistants`, `general_assistant`, `skills` (studio), `collections` (knowledge), `mcp` (connections),
-    `evals` (evaluation; aday sete eklenir). Maskeleme portunun uygulaması kendi verisini aynı işlemden okur."""
+    """Kiracı bağlamlı tek transaction: conversations tabloları + denetim ve idempotency (platform) + kısıtlar.
+    Bileşimin kiracı işlemi sağlar (M6 K3). Diğer modüllerin verisi sahiplerinin dar okuma sözleşmeleriyle: `users`,
+    `tenants` (platform), `assistants`, `general_assistant`, `skills` (studio), `collections` (knowledge), `mcp`
+    (connections), `evals` (evaluation; aday sete eklenir). Maskeleme portunun uygulaması kendi verisini aynı
+    işlemden okur."""
     @property
     def conversations(self) -> ConversationRepository: ...
     @property
     def attachments(self) -> AttachmentRepository: ...
+    @property
+    def projects(self) -> ProjectRepository: ...
     @property
     def feedback(self) -> FeedbackRepository: ...
     @property
     def questions(self) -> QuestionInsightRepository: ...
     @property
     def audit(self) -> AuditLog: ...
+    @property
+    def idempotency(self) -> Idempotency: ...
     @property
     def users(self) -> Members: ...
     @property

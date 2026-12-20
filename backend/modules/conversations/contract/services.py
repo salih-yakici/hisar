@@ -15,6 +15,7 @@ from modules.conversations.contract.records import (
     Candidate,
     Conversation,
     Feedback,
+    Project,
     QuestionInsightsView,
     StoredMessage,
     Target,
@@ -93,6 +94,34 @@ class Conversations(Protocol):
     async def draft_attachments(self, actor: Principal, attachment_ids: list[UUID]) -> list[dict[str, Any]]:
         """Taslak deneme (playground, saklanmaz; SB): kullanıcının gönderilmemiş ekleri modele gidecek biçimde.
         Konuşmaya bağlanmaz; bağlanmayan ek süresi dolunca silinir (ADR-038)."""
+        ...
+
+
+class Projects(Protocol):
+    """Kişisel projeler (KPA, ADR-110): yalnızca sahibi görür (kurum yöneticisi dahil başkası, başka kurum, olmayan
+    404 `project_not_found`). Kurumun `projects_per_user` kısıtı 0 ise her işlem 403 `projects_disabled` (veri
+    silinmez). Talimat kayıtta kurumun koruma profiliyle (girdi tarafı) denetlenir: engel `content_blocked`, koruma
+    servisi yok ya da yargıç denetleyemedi 503 `guard_service_unavailable`; saklanan metin denetimin uyguladığı
+    (maskeli) metindir. Ad ve talimat loglanmaz, denetim kaydına yazılmaz."""
+
+    async def list(self, actor: Principal) -> list[Project]:
+        """Kendi projelerin, en son güncellenen önce."""
+        ...
+
+    async def get(self, actor: Principal, project_id: UUID) -> Project: ...
+
+    async def create(self, actor: Principal, name: str, instructions: str = "",
+                     idempotency_key: str | None = None) -> Project:
+        """`idempotency_key`: aynı anahtar ve gövdeyle tekrar yeni proje açmaz, ilkini döner."""
+        ...
+
+    async def update(self, actor: Principal, project_id: UUID, *, name: str | None = None,
+                     instructions: str | None = None) -> Project:
+        """Verilen alanlar değişir; talimat yalnızca değiştiyse ve boş değilse yeniden denetlenir."""
+        ...
+
+    async def delete(self, actor: Principal, project_id: UUID) -> int:
+        """Proje ve sohbetleri (iletiler, ekler, resimler) silinir; silinen sohbet sayısı."""
         ...
 
 

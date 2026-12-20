@@ -456,6 +456,44 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   `not_found`. Konuşma `conversation_messages_max` iletiye ulaşınca `conversation_full` (409).
 - API anahtarı ve gömülü pencere durumsuz kalır (OpenAI uyumlu; geçmişi istemci yollar).
 
+### Kişisel projeler (KPA, ADR-110; yalnızca portal)
+
+Kullanıcının genel sohbette açtığı kendi projeleri: ad ve kalıcı talimat; projenin sohbetleri genel sohbette o
+talimatla çalışır. Uygulama conversations modülünde (`modules/conversations/services/projects.py`; şemalar
+`portal_api/api/conversations/schemas.py`). İzin `conversations.chat.use` (serviste `actor.require`).
+
+```
+GET    /projects                 → [ProjectOut]          (kendi, en son güncellenen önce)
+POST   /projects                 {name, instructions?}  → 201 ProjectOut        (Idempotency-Key)
+GET    /projects/{id}            → ProjectOut
+PATCH  /projects/{id}            {name?, instructions?} (en az biri)  → ProjectOut
+DELETE /projects/{id}            → 204                   (proje ve sohbetleri; geri alınamaz)
+
+ProjectOut = {id, name, instructions, conversation_count, created_at, updated_at}
+```
+
+- **Gizlilik:** proje yalnızca sahibine görünür; kurum yöneticisi dahil başka kullanıcının, başka kurumun ya da olmayan
+  proje 404 `project_not_found`; 403 varlığı sızdırırdı. Kurum kullanıcısı olmayan kimlik 403 `forbidden`.
+- **Kurum kısıtı:** kişi başına sayı `projects_per_user` (önerilen varsayılan 20); dolunca `POST` 409
+  `project_limit_reached`. **0 = projeler kurumda kapalı:** beş uç da 403 `projects_disabled`; veri silinmez, kısıt
+  açılınca projeler geri gelir. Talimat uzunluğu `project_instructions_chars` (önerilen 4.000; tavan 4.000, şema
+  tavanı da 4.000); aşan talimat 422 `validation_error`. Ad 1–80 karakter (boşluklar sadeleşir), aşarsa 422.
+- **Talimatın koruması (security KPA §3):** talimat sistem istemine girer ve geçit sistem iletisini yargılamaz; bu
+  yüzden kayıtta (`POST` ve talimatı değişen `PATCH`) kurumun varsayılan koruma profiliyle, girdi tarafında denetlenir
+  (Koruma › Etkinlik'te görünür). Boş talimat ve yalnızca ad değişikliği denetlenmez. Uygulanan engelde 400
+  `content_blocked` (`details`: `rule`, `side` = `input`; kurumun ret metni varsa ileti odur ve `{field: "message",
+  issue: "tenant"}`); izle kipindeki "engellenirdi", işaret ve yönlendirme kaydı engellemez. Maskelenen talimat maskeli
+  saklanır ve yanıtta maskeli döner. Koruma servisine ulaşılamazsa ya da yargıç denetleyemediyse 503
+  `guard_service_unavailable`; metin uzunluğu 422 `guard_text_too_long`, profil yoksa 404 `guard_profile_not_found`
+  (aktarılan kodlar). Ret ve kesintide hiçbir şey yazılmaz. Talimat ve ad loglanmaz; denetim kaydında
+  (`project.created`, `project.updated`, `project.deleted`) yalnızca kimlik, kişi ve sayılar (talimat uzunluğu,
+  silinen sohbet sayısı).
+- **Idempotency:** `POST`'ta aynı `Idempotency-Key` ve gövdeyle tekrar yeni proje açmaz, ilkinin güncel hâlini döner;
+  başka gövdeyle 422 `idempotency_key_reused`.
+- **Silme:** proje silinince sohbetleri, iletileri, ekleri, geri bildirimi (CASCADE) ve sohbet resimleri (işlem
+  sonrası; silinemezse süpürücü) gider — tekil sohbet silmesiyle aynı temizlik. `conversation_count` silme onayındaki
+  sayıdır. Kullanıcı kurumdan çıkarılınca projeleri de gider.
+
 ### Asistan istatistiği ve soru konuları (ADR-033, owner/admin)
 
 ```
@@ -1685,7 +1723,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `docgen_unavailable` | 502 | Sunum motoruna (docgen-service) ulaşılamadı ya da yanıtı kullanılamadı (SM) |
 | `docgen_timeout` | 504 | Sunum motoru süre sınırında (`presentation_render_timeout_s`; sıra beklemesi dahil) yanıt veremedi (SM) |
 | `guard_semantic_required` | 409 | Asistanda anlamsal denetim kapatılmak isteniyor ama kurum tabanı anlamsal kategori zorluyor (`details`: kategoriler) |
-| `guard_service_unavailable` | 503 | Portal Dene: Koruma Servisi'ne ulaşılamadı (`POST /guardrails/check`) |
+| `guard_service_unavailable` | 503 | Koruma Servisi'ne ulaşılamadı: portal Dene (`POST /guardrails/check`); proje talimatı kaydında ayrıca yargıç denetleyemediyse (`POST /projects`, `PATCH /projects/{id}`; KPA) |
 | `guard_model_not_available` | 422 | Ops: koruma modeli olarak açık bir müşteri sohbet modeli seçilmedi (`PUT /ops/guard/model`) |
 | `url_not_public` | 422 | Dış adres (MCP / REST / OAuth bağlantısı, webhook) genel değil: iç / özel IP, kurum içi ad ya da iç adrese çözülüyor |
 | `url_unresolvable` | 422 | Dış adresin (bağlantı) alan adı çözülemedi |
@@ -1706,6 +1744,9 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `task_schedule_invalid` | 422 | Görev zamanlaması geçersiz ya da saatte birden sık (OT O1; 5 alanlı cron, dakika tek sayı) |
 | `task_limit_reached` | 409 | Kurumun görev sınırı (`tasks_per_tenant`) dolu |
 | `tasks_disabled` | 409 | Otonom görevler bu kurumda kapalı (`tasks_per_tenant` = 0) |
+| `project_not_found` | 404 | Kişisel proje yok, başka kullanıcının (kurum yöneticisi dahil) ya da başka kurumun (KPA) |
+| `project_limit_reached` | 409 | Kişinin proje sınırı (`projects_per_user`) dolu (KPA) |
+| `projects_disabled` | 403 | Projeler bu kurumda kapalı (`projects_per_user` = 0; veri silinmez, KPA) |
 | `task_paused` | 409 | Görev durdurulmuş; "Şimdi çalıştır" için önce başlatılmalı |
 | `task_assistant_unpublished` | 409 | Görev yalnızca yayındaki asistanla çalışır |
 | `task_autonomy_gate` | 409 | Kademe 3 isteği: kapının bir şartı tutmuyor (kural, ölçüm, araç sorusu ya da kullanıcı kimliği; ayrıntı mesajda) |

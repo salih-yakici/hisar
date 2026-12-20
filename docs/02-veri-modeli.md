@@ -494,7 +494,10 @@ CREATE TABLE conversations (                    -- portal kullanıcısının asi
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- yalnızca sahibi görür (uygulamada süzgeç)
   target_kind text CHECK (target_kind IN ('assistant', 'collection', 'general')),   -- general: göç 0028
   assistant_id / collection_id  -- (tenant_id, …) FK ON DELETE CASCADE; hedefe göre biri dolu, general'de ikisi boş
-  title text (1–120, ilk sorudan), message_count int, created_at, updated_at
+  title text (1–120, ilk sorudan), message_count int, created_at, updated_at,
+  project_id uuid,  -- kişisel projenin sohbeti (göç 0128, KPA); boşsa proje dışı. Bileşik FK (tenant_id, user_id,
+                    -- project_id) → projects (tenant_id, user_id, id) ON DELETE CASCADE: yalnızca sahibinin projesi;
+                    -- CHECK (project_id IS NULL OR target_kind = 'general')
 );
 CREATE TABLE conversation_messages (
   tenant_id, conversation_id, seq int, PRIMARY KEY (tenant_id, conversation_id, seq),
@@ -504,6 +507,27 @@ CREATE TABLE conversation_messages (
 );  -- ikisi de RLS + FORCE. İçerik müşteri verisi: hisar_ro okuyamaz, loglanmaz; UPDATE yok.
     -- Saklama: ingest-worker süpürücüsü kurumun conversation_retention_days kısıtından eskisini siler.
 ```
+
+### Kişisel projeler (KPA, ADR-110, göç 0128)
+
+```sql
+CREATE TABLE projects (                         -- kullanıcının genel sohbetteki kendi projesi
+  tenant_id uuid REFERENCES tenants ON DELETE CASCADE, id uuid, PRIMARY KEY (tenant_id, id),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- yalnızca sahibi görür (uygulamada süzgeç,
+                                                                   -- kurum yöneticisi dahil başkası 404)
+  name text (1–80), instructions text NOT NULL DEFAULT '' (≤ 4000; etkin sınır project_instructions_chars),
+  created_at, updated_at,
+  UNIQUE (tenant_id, user_id, id)               -- proje sohbetinin bileşik FK hedefi
+);  -- RLS + FORCE (USING + WITH CHECK); dizin (tenant_id, user_id, updated_at DESC). Ad ve talimat müşteri verisi:
+    -- hisar_ro okuyamaz, loglanmaz, denetim kaydına yazılmaz. Talimat kayıtta kurumun koruma profiliyle denetlenir;
+    -- maskelendiyse maskeli saklanır.
+```
+
+- Proje silinince sohbetleri, iletileri, ekleri ve geri bildirimi CASCADE ile gider; sohbet resimleri işlem sonrası.
+  Kullanıcı silinince projeleri (ve sohbetleri) CASCADE.
+- Saklama: proje kullanıcı silene kadar durur; proje sohbetleri bugünkü `conversation_retention_days` süpürücüsüyle
+  gider (proje kalır).
+- Kurum `projects_per_user = 0` yaparsa veri silinmez (uçlar 403).
 
 ## Sohbet geri bildirimi (ADR-036, göç 0026)
 
@@ -802,6 +826,7 @@ kayıtlar var:
 | Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
 | `conversations` / `conversation_messages` / `conversation_summaries` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032), uzun konuşmanın özeti (AM2) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
+| `projects` | kişinin proje adları ve kalıcı talimatları (KPA, ADR-110) | kullanıcı kaldırılınca CASCADE (sohbetleriyle); kişi kendisi `DELETE /projects/{id}`; saklama süresi yok (kişi silene kadar), proje sohbetleri `conversation_retention_days` ile gider |
 | `message_feedback` | kişinin cevaplara geri bildirimi; paylaştıysa maskeli soru + cevap (ADR-036) | konuşma / kullanıcı silinince CASCADE; kişi geri çekebilir (`DELETE …/feedback`); saklama konuşmanınki kadar; ayrı süre sınırı şimdilik yok (ADR-036 madde 5, bilinçli karar). Sete eklenen soru `eval_cases`'e yöneticinin düzelttiği metinle geçer |
 | `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz; resimde metin yok, nesne anahtarı (GR) | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
 | Sohbet resmi (nesne deposu `conversations/images/<kurum>/<kişi>/`) | kişinin sohbete eklediği resim, temizlenmiş (meta verisiz WebP; GR) | konuşmayla (tekil / toplu silme, asistan / koleksiyon silinmesi, saklama işi); kişi çıkarılınca olayla (`conversations.on_user_removed`); süpürücü `conversation_retention_days` + 1 günden eskiyi ve yetimi siler; yedekte `BACKUP_KEEP` süresince kalır |

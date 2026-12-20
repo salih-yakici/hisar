@@ -14,6 +14,7 @@ from apps.portal_api.dependencies import (
     get_sandbox_files,
     get_scope,
 )
+from apps.portal_api.wiring.guard import get_guard_checks
 from apps.portal_api.wiring.platform import storage_masker
 from apps.shared.wiring.catalog import assistant_roles, get_model_catalog
 from apps.shared.wiring.transaction import PgTenantScope
@@ -25,7 +26,9 @@ from modules.conversations.services.conversations import ConversationService
 from modules.conversations.services.feedback import FeedbackService
 from modules.conversations.services.image_input_settings import ImageInputSettingsService
 from modules.conversations.services.image_upload import ImageIntake
+from modules.conversations.services.projects import ProjectService
 from modules.conversations.services.question_insights import QuestionInsightsService
+from modules.guard.contract import GuardChecks
 from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader
 from modules.platform.contract import CallKeys
 from modules.platform.ports import (
@@ -81,3 +84,9 @@ def get_question_insights_service(scope: PgTenantScope = Depends(get_scope)) -> 
 
 def get_image_input_settings(scope: PgTenantScope = Depends(get_scope)) -> ImageInputSettingsService:
     return ImageInputSettingsService(scope)
+
+
+def get_project_service(scope: PgTenantScope = Depends(get_scope), guard: GuardChecks = Depends(get_guard_checks),
+                        images: ImageStore | None = Depends(get_image_store)) -> ProjectService:
+    """Kişisel projeler (KPA): talimat kayıtta guard-service'e B3 HTTP ile denetlenir (Dene'yle aynı taşıma)."""
+    return ProjectService(scope, guard, images)

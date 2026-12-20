@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from apps.portal_api.api.schemas import OutModel
-from modules.conversations.contract import ActionOutcome, TargetKind
+from modules.conversations.contract import PROJECT_INSTRUCTIONS_MAX, PROJECT_NAME_MAX, ActionOutcome, TargetKind
 
 # Portal ileti şema tavanı (GSA): saklama CHECK'i ve agent-service ileti tavanıyla aynı; asıl sınır kurumun
 # `chat_message_max_chars` kısıtı (422 `validation_error`). Gömülü pencere `ChatIn` / `ChatMessageIn` ile 4.000'de kalır
@@ -252,3 +252,36 @@ class ImageInputSettingIn(BaseModel):
 class ImageInputSettingOut(BaseModel):
     """Kurumun yeni değeri; okuma `GET /tenants/me` `limits.image_input_allowed`."""
     allowed: bool
+
+
+# --- kişisel projeler (KPA, ADR-110) ----------------------------------------------------------------------
+# Şema tavanları saklama CHECK'inden (sözleşme sabiti); asıl talimat sınırı kurumun `project_instructions_chars`'ı
+# (422 `validation_error`)
+
+
+class ProjectIn(BaseModel):
+    name: str = Field(min_length=1, max_length=PROJECT_NAME_MAX)
+    instructions: str = Field(default="", max_length=PROJECT_INSTRUCTIONS_MAX)
+
+
+class ProjectPatchIn(BaseModel):
+    """Verilen alanlar değişir (en az biri)."""
+    name: str | None = Field(default=None, min_length=1, max_length=PROJECT_NAME_MAX)
+    instructions: str | None = Field(default=None, max_length=PROJECT_INSTRUCTIONS_MAX)
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.name is None and self.instructions is None:
+            raise ValueError("name ya da instructions gerekli")
+        return self
+
+
+class ProjectOut(OutModel):
+    """Kullanıcının kendi projesi. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).
+    `conversation_count`: projenin sohbet sayısı (silme onayı)."""
+    id: UUID
+    name: str
+    instructions: str
+    conversation_count: int
+    created_at: datetime
+    updated_at: datetime

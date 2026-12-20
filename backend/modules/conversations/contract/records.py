@@ -60,6 +60,23 @@ class StoredMessage:
     files: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
 
 
+# --- kişisel proje (KPA, ADR-110) -------------------------------------------------------------------------
+# Saklama CHECK'i (göç 0128); talimatın etkin sınırı kurumun `project_instructions_chars` kısıtı
+PROJECT_NAME_MAX, PROJECT_INSTRUCTIONS_MAX = 80, 4000
+
+
+@dataclass(frozen=True)
+class Project:
+    """Kullanıcının kendi projesi: ad ve kalıcı talimat (kayıtta koruma denetiminden geçmiş, maskeliyse maskeli
+    metin). Yalnızca sahibi görür; `conversation_count` projenin sohbet sayısı (silme onayı)."""
+    id: UUID
+    name: str
+    instructions: str
+    conversation_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
 # --- sohbet eki (ADR-038, ADR-042) ---------------------------------------------------------------------
 @dataclass(frozen=True)
 class Attachment:
