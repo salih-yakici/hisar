@@ -6375,3 +6375,30 @@ gelir. Genel asistan `when_needed` kalır, kurumun `plan_mode_allowed` anahtarı
 asistanlar ve sürümleri değişmez, göç yoktur. Gerekçe: PY sunucu ölçümünde (A0.1, kabul 8) çok adımlı sette
 `when_needed` plansız koşunun altında kaldı; plan modu, sahibinin bilerek açtığı ayar olur. Şablon kartında
 "mod belirtilmedi" ayrımı (`plan_mode_given`) kalkar: modu yazmayan şablon `off` döner.
+
+## ADR-110 — Kişisel proje alanı: proje = kalıcı talimat + sohbetler (KPA A4, 2026-12-20)
+
+**Durum:** taslak (KPA-1). Plan `docs/planlar/KPA.md`. ADR-032 (konuşma geçmişi) ve ADR-037 (genel asistan)
+üzerine kurulur.
+
+**Bağlam.** Kurum çalışanı aynı konuda tekrar tekrar aynı bağlamı yazıyor. Genel sohbette kişiye ait, kalıcı
+talimatlı bir çalışma alanı yok. Koruma geçidi sistem iletisini yargılamaz (KYR); kullanıcının yazdığı metin sistem
+istemine ilk kez giriyor.
+
+**Karar.**
+1. **Proje conversations modülündedir** (`projects`): sahibi tek kullanıcıdır; kurum yöneticisi dahil başkası
+   göremez (404). Proje sohbetinin sahibi projenin sahibiyle aynıdır; veritabanında bileşik yabancı anahtarla
+   zorlanır. Kullanıcı kaldırılınca `users` CASCADE ile gider.
+2. **Proje yalnızca genel sohbette** (`target_kind = 'general'`) kullanılır. Asistan sohbetinde proje yoktur.
+3. **Kalıcı talimat** koşu bağlamıyla (`hisar_project`) harness'a geçer; yalnızca portal sohbet anahtarı, portal
+   kanalı ve genel hedefte okunur. İstemde genel asistan talimatının ardına, kurum talimatlarından önce girer; kurum
+   talimatı en sonda kalır. Proje yoksa istem değişmez.
+4. **Talimat kayıtta Koruma Servisi'yle denetlenir** (girdi tarafı, kurumun koruma ayarıyla). Metin saklanmaz,
+   loglanmaz; engel `content_blocked`.
+5. **Kısıt:** `projects_per_user` (0 = kurumda kapalı) ve `project_instructions_chars`, `infra/limits.toml` + panel.
+6. **Saklama:** proje sohbetleri `conversation_retention_days`'e tabidir; proje kullanıcı silene kadar durur; proje
+   silinince sohbetleri de silinir.
+7. Dosyalar (KPA-2), Çıktılarım (KPA-3), ön ayar ve kişisel şablon (KPA-4) bu ADR'ye ek olarak gelir.
+
+**Sonuç.** Yeni izin yok (`conversations.chat.use`). Paylaşım yok (ürün planı K9). RLS'e kullanıcı bağlamı
+eklenmez; kullanıcı ayrımı uygulamada ve bileşik anahtarda.
