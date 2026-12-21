@@ -344,4 +344,4 @@ async def test_release_failure_does_not_hide_the_original_error(side, guard, cap
         with caplog.at_level("WARNING", logger="hisar.conversations"):
             await fails(svc.create(owner, NAME, INSTRUCTIONS, idempotency_key=f"kpa-rel-{uuid4().hex[:8]}"),
                         ("guard_service_unavailable", 503))
-        assert "ayırması bırakılamadı" in caplog.text and INSTRUCTIONS not in caplog.text and NAME not in caplog.text
+        assert "conversations.project_release_failed" in caplog.text and INSTRUCTIONS not in caplog.text and NAME not in caplog.text

@@ -136,7 +136,7 @@ class ProjectService:
             async with self._scope(tenant_id) as uow:
                 await uow.idempotency.release(IDEMPOTENCY_SCOPE, key)
         except Exception:
-            log.warning("Proje açma ayırması bırakılamadı", extra={"tenant_id": str(tenant_id)}, exc_info=True)
+            log.warning("conversations.project_release_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
 
     async def update(self, actor: Principal, project_id: UUID, *, name: str | None = None,
                      instructions: str | None = None) -> Project:
