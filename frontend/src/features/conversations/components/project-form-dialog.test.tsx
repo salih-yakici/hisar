@@ -71,6 +71,32 @@ describe("Proje formu › doğrulama", () => {
   })
 })
 
+describe("Proje formu › emoji kod noktasıyla sayılır (sunucu ve sohbet yazma alanı gibi)", () => {
+  const EMOJI = "😀" // UTF-16'da iki birim, bir kod noktası
+
+  it("sınır kadar emoji geçer: sayaç 10 / 10, istek gider", async () => {
+    const fetch = stubFetch(() => json(201, PROJECT), { project_instructions_chars: 10 })
+    const { onSaved } = renderForm(undefined, { project_instructions_chars: 10 })
+    await userEvent.type(name(), "Rapor")
+    fireEvent.change(instructions(), { target: { value: EMOJI.repeat(10) } })
+    expect(screen.getByText("10 / 10 karakter")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Projeyi aç" }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(fetch.calls()).toHaveLength(1)
+  })
+
+  it("sınırı bir emoji aşınca alanın altında ileti, istek yok", async () => {
+    const fetch = stubFetch(() => json(201, PROJECT), { project_instructions_chars: 10 })
+    renderForm(undefined, { project_instructions_chars: 10 })
+    await userEvent.type(name(), "Rapor")
+    fireEvent.change(instructions(), { target: { value: EMOJI.repeat(11) } })
+    expect(screen.getByText("11 / 10 karakter")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Projeyi aç" }))
+    expect(await screen.findByText("Talimat en çok 10 karakter olabilir. Kısaltıp yeniden kaydet.")).toBeInTheDocument()
+    expect(fetch.calls()).toHaveLength(0)
+  })
+})
+
 describe("Proje formu › gönderim", () => {
   it("yeni proje: gövde ve Idempotency-Key; başarıda çağırana döner", async () => {
     const fetch = stubFetch(() => json(201, PROJECT))

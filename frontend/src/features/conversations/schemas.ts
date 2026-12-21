@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { messageLength } from "@/components/shared/chat/chat-composer"
 import { limitError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 import { TENANT_LIMITS_DEFAULT, type TenantLimits } from "@/lib/tenant-limits/defaults"
@@ -16,11 +17,12 @@ export const projectSchemaFor = (limits: TenantLimits) =>
       .trim()
       .min(1, k("Projeye bir ad ver."))
       .max(PROJECT_NAME_MAX, limitError(k("Ad en çok {{max}} karakter olabilir."), PROJECT_NAME_MAX)),
+    // Kod noktasıyla sayılır (sunucu ve sohbet yazma alanı gibi, `messageLength`): emoji bir karakter
     instructions: z
       .string()
       .trim()
-      .max(
-        limits.project_instructions_chars,
+      .refine(
+        (v) => messageLength(v) <= limits.project_instructions_chars,
         limitError(
           k("Talimat en çok {{max}} karakter olabilir. Kısaltıp yeniden kaydet."),
           limits.project_instructions_chars

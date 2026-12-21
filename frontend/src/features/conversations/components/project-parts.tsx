@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { FolderIcon, LockIcon, MessageSquareIcon, PencilIcon, Trash2Icon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { messageLength } from "@/components/shared/chat/chat-composer"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
@@ -64,7 +65,7 @@ export function InstructionsCard({ project, max, onEdit }: { project: Project; m
         <>
           <p className="line-clamp-[10] text-label break-words whitespace-pre-line">{text}</p>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {t("{{n}} / {{max}} karakter", { n: formatNumber(text.length), max: formatNumber(max) })}
+            {t("{{n}} / {{max}} karakter", { n: formatNumber(messageLength(text)), max: formatNumber(max) })}
           </span>
         </>
       ) : (

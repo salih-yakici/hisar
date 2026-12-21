@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 import { toast } from "sonner"
 
+import { messageLength } from "@/components/shared/chat/chat-composer"
 import { FormField } from "@/components/shared/form-field"
 import { InlineError } from "@/components/shared/inline-error"
 import { Button } from "@/components/ui/button"
@@ -84,7 +85,7 @@ function ProjectForm({
     reValidateMode: "onChange",
   })
   const { errors } = form.formState
-  const length = useWatch({ control: form.control, name: "instructions", compute: (v) => v.trim().length })
+  const length = useWatch({ control: form.control, name: "instructions", compute: messageLength })
 
   const onError = (error: unknown) => {
     if (error instanceof ApiError && INSTRUCTION_CODES.has(error.code)) {
