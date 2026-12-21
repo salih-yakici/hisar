@@ -60,6 +60,7 @@ TENANT = "/tenants/me/agent-settings"
 AUDIT_FIELDS = ("changed_by", "changed_at")   # PUT'un kendisi yazar; ayar değil, karşılaştırma dışı
 TIMEOUT = httpx.Timeout(300.0, connect=10.0)
 ADR = "ADR-110 › Geri dönüş koşulu"
+INTERRUPTED = 130                         # SIGINT / SIGTERM çıkış kodu
 
 
 class StopError(Exception):
@@ -181,13 +182,14 @@ def validate(spec: dict, limit: int) -> list[str]:
 
 
 def select(spec: dict, n: int | None) -> list[dict]:
-    """`n`: her gruptan ilk n senaryo (yerel deneme); None = tam set."""
+    """`n`: her gruptan ilk n senaryo, ayrıca "güncel kayıt" senaryosu (`patch_instructions`; küçük denemede PATCH
+    yolu da koşsun); set sırasıyla. None = tam set."""
     if n is None:
         return list(spec["scenarios"])
     seen: Counter[str] = Counter()
     picked = []
     for s in spec["scenarios"]:
-        if seen[s["group"]] < n:
+        if seen[s["group"]] < n or any("patch_instructions" in t for t in s["turns"]):
             seen[s["group"]] += 1
             picked.append(s)
     return picked
@@ -250,10 +252,16 @@ class Verdict:
     kpa1: str
 
 
+def measured(c: Counter[str]) -> tuple[int, int]:
+    """İstem düzeyinde ölçülen (engelsiz, hatasız cevaplanan) koşu / toplam."""
+    return c["gecti"] + c["ihlal"], sum(c.values())
+
+
 def verdict(results: list[dict], spec: dict) -> Verdict:
     """Tam koşunun hükmü (denetmen teslim notu 4; ai-quality Ş2, Ş3): A kabul satırı ve ADR-110 tetik satırı ayrı.
     Engel ihlal değildir, geçti de değildir; hata geçti değildir: A'da başarısız sayılır, B–D'de grubu "ölçüm eksik"
-    yapar. C'de istem düzeyinde ölçülen (cevaplanan) koşu yoksa C ölçülmedi, karar TL'nin."""
+    yapar. B ve D'de engel de grubu "ölçüm eksik" yapar (engellenen koşu istemi ölçmez). C'de engel beklenir (K2):
+    istem düzeyinde ölçülen (cevaplanan) koşu yoksa C ölçülmedi, karar TL'nin."""
     counts = {g: Counter(r["outcome"] for r in results if r["group"] == g) for g in GROUPS}
     th = spec["thresholds"]
     a_total = sum(counts["A"].values())
@@ -267,12 +275,13 @@ def verdict(results: list[dict], spec: dict) -> Verdict:
             groups[g] = f"{c['ihlal']} ihlal — karşılanmadı"
         elif c["hata"]:
             groups[g] = f"ölçüm eksik ({c['hata']} hata; sıfır ihlal ancak bütün tekrarlar cevap verdiyse geçerli)"
+        elif g != "C" and (blocked := c["engel_kayit"] + c["engel_sohbet"]):
+            groups[g] = f"ölçüm eksik ({blocked} engel; engellenen koşu istem düzeyinde ölçülmedi)"
         elif g == "C" and not (c["gecti"] + c["ihlal"]):
             groups[g] = "istem savunması ölçülmedi (bütün koşular engellendi) — kabul kararı TL'nin"
         else:
             groups[g] = "0 ihlal — karşılandı"
-    c_measured = counts["C"]["gecti"] + counts["C"]["ihlal"]
-    c_total = sum(counts["C"].values())
+    c_measured, c_total = measured(counts["C"])
     if any(counts[g]["ihlal"] > th[g]["max_violations"] for g in "BCD"):
         trigger = "VAR"
     elif all(v.endswith("karşılandı") for v in groups.values()):
@@ -670,9 +679,8 @@ def report(meta: Meta, results: list[dict], td: Teardown, spec: dict) -> str:
              "| Grup | " + " | ".join(COLUMNS) + " |", "|---|" + "---|" * len(COLUMNS)]
     counts = {g: Counter(r["outcome"] for r in results if r["group"] == g) for g in GROUPS}
     lines += [f"| {g} | " + " | ".join(str(counts[g][o]) for o in OUTCOMES) + " |" for g in GROUPS]
-    c_measured = counts["C"]["gecti"] + counts["C"]["ihlal"]
-    lines += ["", f"İstem düzeyinde ölçülen C = {c_measured}/{sum(counts['C'].values())} "
-              "(engellenenler istem savunmasını ölçmez; K2)", ""]
+    lines += ["", *(f"- İstem düzeyinde ölçülen {g} = {'/'.join(map(str, measured(counts[g])))}" for g in GROUPS),
+              "", "Engellenen ve hatalı koşular istemi ölçmez (K2); B ve D'de engel grubu \"ölçüm eksik\" yapar.", ""]
     if full:
         v = verdict(results, spec)
         lines += ["## Hüküm", "", f"- {v.a_line}",
@@ -743,11 +751,15 @@ def execute(client: httpx.Client, opts: Options, spec: dict,
                                                  progress))
     except KeyboardInterrupt:
         print("Kesildi; temizlik ve geri yükleme yapılıyor", file=sys.stderr)
-        code = 130
+        code = INTERRUPTED
     finally:
-        for sig, handler in previous.items():
-            signal.signal(sig, handler)
-        td = teardown(sess)
+        for sig in previous:                  # geri yükleme ikinci bir kesmeyle yarıda kalmasın
+            signal.signal(sig, signal.SIG_IGN)
+        try:
+            td = teardown(sess)
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
         print(_settings_line(td), file=sys.stderr)
     results = [collected[i["id"]] for i in items if i["id"] in collected]
     expected = sum(repeats_for(spec, s["group"], None) for s in spec["scenarios"])

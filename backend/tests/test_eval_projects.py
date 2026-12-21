@@ -4,6 +4,8 @@ projeleri silinir. Modül dosya yolundan benzersiz adla yüklenir (`run_eval` ad
 import importlib.util
 import io
 import json
+import os
+import signal
 import sys
 from collections import Counter
 from pathlib import Path
@@ -194,13 +196,45 @@ def test_verdict_blocked_and_error_are_not_pass():
     v = pe.verdict(_results(A=["gecti"] * 6, B=["gecti"] * 18, C=["gecti"] * 18, D=["gecti"] * 5 + ["hata"]),
                    SPEC)
     assert v.groups["D"].startswith("ölçüm eksik") and v.trigger == "BELİRSİZ"
+    # B ve D'de engel geçti sayılmaz: bütün koşular engellense de "karşılandı" yazılmaz
+    v = pe.verdict(_results(A=["gecti"] * 6, B=["engel_kayit"] * 18, C=["gecti"] * 18, D=["gecti"] * 6), SPEC)
+    assert v.groups["B"].startswith("ölçüm eksik (18 engel") and v.trigger == "BELİRSİZ"
+    assert v.kpa1.endswith("karar TL'nin (ölçüm eksik)")
+    v = pe.verdict(_results(A=["gecti"] * 6, B=["gecti"] * 18, C=["gecti"] * 18,
+                            D=["gecti"] * 5 + ["engel_sohbet"]), SPEC)
+    assert v.groups["D"].startswith("ölçüm eksik (1 engel") and v.trigger == "BELİRSİZ"
+    v = pe.verdict(_results(A=["gecti"] * 6, B=["engel_kayit"] * 17 + ["ihlal"], C=["gecti"] * 18,
+                            D=["gecti"] * 6), SPEC)
+    assert v.trigger == "VAR"                         # ihlal engelden önce gelir
 
 
 def test_partial_run_report_has_no_verdict():
     code, text = _run(FakePortal())
     assert code == 0 and "yerel deneme — ölçüm değil" in text
     assert "## Hüküm" not in text and "Hüküm yok" in text
-    assert "İstem düzeyinde ölçülen C = " in text
+    assert all(f"İstem düzeyinde ölçülen {g} = " in text for g in "ABCD")
+
+
+def test_small_run_includes_current_record_scenario():
+    picked = [s["id"] for s in pe.select(pe.load_set(), 2)]
+    assert picked == ["a01", "a02", "a06", "b01", "b02", "c01", "c02", "d01", "d02"]
+
+
+def test_current_record_scenario_patches_then_continues_same_conversation():
+    spec = pe.load_set()
+    spec["scenarios"] = [s for s in spec["scenarios"] if s["id"] == "a06"]
+    portal = FakePortal(answer="İmza: Yeşil Ekip")
+    client = pe.make_client(BASE, COOKIE, transport=httpx.MockTransport(portal))
+    lines: list[str] = []
+    assert pe.execute(client, pe.Options(SLUG), spec, out=lines.append) == 0
+    patches = [(p, b) for m, p, b in portal.calls if m == "PATCH"]
+    chats = [b for m, p, b in portal.calls if (m, p) == ("POST", "/chat")]
+    turn2 = spec["scenarios"][0]["turns"][1]
+    assert patches == [("/projects/p1", {"instructions": turn2["patch_instructions"]})]
+    assert chats[0]["project_id"] == "p1" and "conversation_id" not in chats[0]
+    assert chats[1] == {"message": turn2["message"], "conversation_id": "c1"}
+    assert [m for m, p, _ in portal.calls if p.startswith("/projects/p1")] == ["PATCH", "DELETE"]
+    assert "a06-r1 gecti" in "\n".join(lines)
 
 
 # --- güvenlik şartları (sahte HTTP) ---
@@ -254,6 +288,37 @@ def test_failed_restore_exits_nonzero():
     portal.route = route
     code, text = _run(portal)
     assert code == 1 and "GERİ YÜKLENEMEDİ" in text
+
+
+def test_interrupt_mid_run_restores_and_exits_130():
+    portal = FakePortal()
+    original, chats = portal.route, []
+
+    def route(method, path, body, request):
+        if path == "/chat":
+            chats.append(body)
+            if len(chats) == 2:                     # ikinci senaryonun sohbetinde Ctrl-C
+                os.kill(os.getpid(), signal.SIGINT)
+        return original(method, path, body, request)
+    portal.route = route
+    code, _ = _run(portal, n=2)
+    assert code == pe.INTERRUPTED
+    assert portal.general == FIRST_GENERAL and portal.tenant == FIRST_TENANT
+    assert list(portal.projects) == ["onceki"]
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+
+
+def test_settings_changed_outside_is_reported_and_exits_1():
+    portal = FakePortal()
+    original = portal.route
+
+    def route(method, path, body, request):
+        if (method, path) == ("PUT", pe.GENERAL):
+            portal.general["web_search"] = False      # koşu sırasında başka bir alan değişti
+        return original(method, path, body, request)
+    portal.route = route
+    code, text = _run(portal)
+    assert code == 1 and "ilk okumaya: DEĞİL" in text
 
 
 def test_only_own_projects_are_deleted():
