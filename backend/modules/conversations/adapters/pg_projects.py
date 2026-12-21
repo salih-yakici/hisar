@@ -1,4 +1,8 @@
-"""Kişisel projeler (göç 0128, KPA): RLS + açık tenant_id (ANAYASA §7.1) + her sorguda `user_id` (sahibi)."""
+"""Kişisel projeler (göç 0128, KPA): RLS + açık tenant_id (ANAYASA §7.1) + her sorguda `user_id` (sahibi).
+
+Açma kişi başına işlem kilidiyle (`pg_advisory_xact_lock`) sıralanır: eşzamanlı açmalar `projects_per_user`'ı aşamaz.
+Kilit iki anahtarlı biçimdedir (sınıf, kurum:kişi özeti); web araması sınıfıyla (107001) ve tek anahtarlı kilitlerle
+çakışmaz (docs/07 › Danışma kilidi ad alanı)."""
 from __future__ import annotations
 
 from typing import Any
@@ -10,6 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from hisar_core.db import affected
 from modules.conversations.contract import Project
 
+LOCK_CLASS = 110_001            # iki anahtarlı danışma kilidinin sınıfı (ADR-110); ikinci anahtar hashtext(kurum:kişi)
+_LOCK = text("SELECT pg_advisory_xact_lock(CAST(:c AS integer), hashtext(CAST(:k AS text)))")
 _SELECT = """
     SELECT p.id, p.name, p.instructions, p.created_at, p.updated_at,
            (SELECT count(*) FROM conversations c
@@ -33,6 +39,9 @@ class PgProjectRepository:
     async def count(self, user_id: UUID) -> int:
         return (await self._s.execute(text("SELECT count(*) FROM projects WHERE tenant_id = :t AND user_id = :u"),
                                       {"t": self._t, "u": user_id})).scalar_one()
+
+    async def lock_owner(self, user_id: UUID) -> None:
+        await self._s.execute(_LOCK, {"c": LOCK_CLASS, "k": f"{self._t}:{user_id}"})
 
     async def get(self, user_id: UUID, project_id: UUID) -> Project | None:
         row = (await self._s.execute(text(f"{_SELECT} AND p.id = :id"),

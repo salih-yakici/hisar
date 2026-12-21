@@ -30,7 +30,7 @@ from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.conversations.contract import GENERAL, Projects
 from modules.conversations.services.projects import ProjectService
-from modules.guard.contract import GuardServiceUnavailableError, Mode, ProfileRef, Side, Source
+from modules.guard.contract import CheckResult, GuardServiceUnavailableError, Mode, ProfileRef, Side, Source, Verdict
 from tests.contracts.conversations.fakes import FakeGuardChecks
 from tests.contracts.conversations.fakes.guard_checks import blocked, unchecked
 from tests.contracts.conversations.support import fails, made, make_side, sql
@@ -210,3 +210,114 @@ async def test_idempotent_create_and_audit_without_content(side, guard):
             assert set(detail) <= {"by", "instructions_chars", "conversations"}
             assert not {NAME, INSTRUCTIONS, "Kısa yaz."} & {str(v) for v in detail.values()}
         assert audit[-3][1]["instructions_chars"] == len(INSTRUCTIONS) and audit[-1][1]["conversations"] == 0
+
+
+def _counting(scope, opened: list[int]):
+    """Kapsamı sarar: açık kiracı işlemi sayısı `opened[0]`."""
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def wrapped(tenant):
+        async with scope(tenant) as uow:
+            opened[0] += 1
+            try:
+                yield uow
+            finally:
+                opened[0] -= 1
+    return wrapped
+
+
+async def test_guard_waits_outside_the_transaction(side, guard):
+    """Teslim bulgusu (ORTA): koruma servisi beklenirken kiracı işlemi (havuz bağlantısı) açık değil; açmada da
+    değiştirmede de. Yazma işlemi kısıtı yeniden okur: denetim sırasında kurum kapatırsa yazılmaz."""
+    opened, seen = [0], []
+
+    async def during():
+        seen.append(opened[0])
+    guard.during = during
+    svc = ProjectService(_counting(side.scope, opened), guard)
+    async with made(side) as m:
+        owner = await m.person()
+        project = await svc.create(owner, NAME, INSTRUCTIONS)
+        await svc.update(owner, project.id, instructions="Kısa yaz.")
+        assert seen == [0, 0]
+
+        async def close_projects():
+            await _set(side, Limit.PROJECTS_PER_USER, 0)
+        guard.during = close_projects
+        try:
+            await fails(svc.create(owner, "İkinci", INSTRUCTIONS), ("projects_disabled", 403))
+            await fails(svc.update(owner, project.id, instructions="Uzun yaz."), ("projects_disabled", 403))
+        finally:
+            await _reset(side, Limit.PROJECTS_PER_USER)
+        assert [p.instructions for p in await svc.list(owner)] == ["Kısa yaz."]
+        await svc.delete(owner, project.id)
+
+
+async def test_concurrent_creates_respect_the_limit_and_release_the_key(side, guard):
+    """Teslim bulgusu (DÜŞÜK, TOCTOU): iki eşzamanlı açma da ilk sayımı geçer, denetimde buluşur; yazma işleminde kişi
+    başı kilit + yeniden sayım yalnızca birini yazar. Yazılamayan isteğin idempotency ayırması bırakılır."""
+    import asyncio
+    arrived, both = [0], asyncio.Event()
+
+    async def meet():
+        arrived[0] += 1
+        if arrived[0] == 2:
+            both.set()
+        await asyncio.wait_for(both.wait(), 10)
+    guard.during = meet
+    svc = _svc(side, guard)
+    async with made(side) as m:
+        owner = await m.person()
+        await _set(side, Limit.PROJECTS_PER_USER, 1)
+        try:
+            results = await asyncio.gather(svc.create(owner, "Bir", INSTRUCTIONS, idempotency_key="kpa-esz-0001"),
+                                           svc.create(owner, "İki", INSTRUCTIONS, idempotency_key="kpa-esz-0002"),
+                                           return_exceptions=True)
+            errors = [r for r in results if isinstance(r, AppError)]
+            assert [(e.code, e.status) for e in errors] == [("project_limit_reached", 409)]
+            assert len(await svc.list(owner)) == 1
+            guard.during = None
+            await svc.delete(owner, next(r for r in results if not isinstance(r, AppError)).id)
+            again = await svc.create(owner, "İki", INSTRUCTIONS,                      # anahtar bırakıldı: yeniden dene
+                                     idempotency_key=next(f"kpa-esz-000{i}" for i, r in enumerate(results, 1)
+                                                          if isinstance(r, AppError)))
+            await svc.delete(owner, again.id)
+        finally:
+            await _reset(side, Limit.PROJECTS_PER_USER)
+
+
+async def test_masked_text_over_the_limit_is_rejected(side, guard):
+    """Teslim bulgusu (DÜŞÜK): maske metni uzatıp kurumun sınırını aşarsa 422 (saklama CHECK'i 500 vermez); satır yok."""
+    svc = _svc(side, guard)
+    guard.masks = {"ab": "[KİŞİSEL VERİ]"}
+    async with made(side) as m:
+        owner = await m.person()
+        await _set(side, Limit.PROJECT_INSTRUCTIONS_CHARS, 10)
+        try:
+            before = await _rows(side, side.acme)
+            await fails(svc.create(owner, NAME, "ab ab"), ("validation_error", 422))
+            project = await svc.create(owner, NAME, "kısa")
+            await fails(svc.update(owner, project.id, instructions="ab"), ("validation_error", 422))
+            assert (await svc.get(owner, project.id)).instructions == "kısa"
+            assert await _rows(side, side.acme) == before + 1
+            await svc.delete(owner, project.id)
+        finally:
+            await _reset(side, Limit.PROJECT_INSTRUCTIONS_CHARS)
+
+
+async def test_floor_block_in_monitor_mode_rejects(side, guard):
+    """security şart 4 (reviewer): profil izle kipindeyken kurum tabanının uyguladığı engel (`verdict = block`, kip
+    `monitor`; gerçek motorun bu sonucu verdiği `tests/contracts/guard/test_checks.py`) kaydı reddeder: 400
+    `content_blocked`, satır yok."""
+    svc = _svc(side, guard)
+    iban = "TR330006100519786457841326"
+    guard.reply = CheckResult(Verdict.BLOCK, Mode.MONITOR, iban, "IBAN", ())
+    async with made(side) as m:
+        owner = await m.person()
+        before = await _rows(side, side.acme)
+        with pytest.raises(AppError) as e:
+            await svc.create(owner, NAME, f"Hesap {iban}")
+        assert (e.value.code, e.value.status) == ("content_blocked", 400)
+        assert {"field": "rule", "issue": "IBAN"} in e.value.details
+        assert await _rows(side, side.acme) == before

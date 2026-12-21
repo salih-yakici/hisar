@@ -207,3 +207,9 @@ async def test_project_instructions_consumer_fields(guard):
     await profiles.update(guard.actor(), default.id, default.name, Policy(RULES, Mode.MONITOR, "Hayır."), None)
     watched = await checks.check(guard.acme, ProfileRef(None), Side.INPUT, "kartal", Source.GATEWAY)
     assert watched.verdict != Verdict.BLOCK and watched.text == "kartal"
+    # security şart 4: izle kipinde de kurum tabanı uygulanır — uygulanan engel `block` + etiket (KPA bunu reddeder)
+    await FloorService(guard.scope, PACK).save(guard.actor(), Rules(entities={"iban": EntityRule(True, "BLOCK")},
+                                                                    scan_documents=False), None)
+    floor = await checks.check(guard.acme, ProfileRef(None), Side.INPUT, "TR330006100519786457841326",
+                               Source.GATEWAY)
+    assert (floor.verdict, floor.mode, floor.blocked_by) == (Verdict.BLOCK, Mode.MONITOR, "IBAN")

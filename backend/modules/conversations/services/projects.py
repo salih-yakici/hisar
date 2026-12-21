@@ -4,8 +4,10 @@
 - Kurumun `projects_per_user` kısıtı sayıyı sınırlar; 0 → her işlem 403 `projects_disabled` (veri silinmez).
 - Talimat sistem istemine girer ve geçit sistem iletisini yargılamaz: kayıtta kurumun varsayılan koruma profiliyle
   (girdi tarafı, `Source.GATEWAY` — Etkinlik'te görünür) denetlenir; boş talimat ve değişmeyen talimat denetlenmez.
-  Ret ve kesintide hiçbir şey yazılmaz (security §3 şart 1–4). Denetim, sınır, ayırma ve satır tek işlemde (docgen
-  şablon emsali): koruma servisi beklenirken işlem açık kalır.
+  Ret ve kesintide hiçbir şey yazılmaz (security §3 şart 1–4). Genel sohbetin `_prepare` / `_save` düzeni: kısa
+  işlemde sahiplik, kısıt ve idempotency ayırması; koruma denetimi işlem DIŞINDA (havuz bağlantısı beklemez); yazma
+  işleminde kurum kısıtı, sahiplik ve sayı yeniden doğrulanır (sayı kişi başı işlem kilidiyle). Denetimden sonra
+  saklanacak (maskeli) metin de sınırı aşmaz (422). Yazma olmazsa idempotency ayırması bırakılır.
 - Ad ve talimat loglanmaz; denetim kaydında yalnızca kimlik, kişi ve sayılar (şart 10).
 - Silme bugünkü sohbet silmesiyle aynı temizliği yapar: sohbetler, iletiler, ekler CASCADE; resim nesneleri işlem
   sonrası silinir (silinemezse süpürücü toplar).
@@ -58,6 +60,11 @@ def screened_text(result: CheckResult) -> str:
     return result.text
 
 
+def _check_room(count: int, limit: int) -> None:
+    if count >= limit:
+        raise AppError("project_limit_reached", 409, f"Proje sınırı ({limit}) dolu")
+
+
 class ProjectService:
     def __init__(self, scope: ConversationsScope, guard: GuardChecks, images: ImageStore | None = None) -> None:
         """`guard`: kurumun koruma denetimi (guard sözleşmesi; portalda guard-service'e HTTP). `images`: proje
@@ -91,7 +98,7 @@ class ProjectService:
                      idempotency_key: str | None = None) -> Project:
         actor.require(Perm.CHAT_USE)
         name = clean_name(name)
-        async with self._scope(actor.tenant_id) as uow:
+        async with self._scope(actor.tenant_id) as uow:             # 1. kısa işlem: kısıt, ayırma, erken sayı
             user_id = await current_user_id(uow, actor)
             limits = await uow.effective_limits()
             limit = require_open(limits)
@@ -101,30 +108,44 @@ class ProjectService:
                 stored = await uow.idempotency.reserve(IDEMPOTENCY_SCOPE, idempotency_key, fingerprint)
                 if stored is not None:
                     return await owned_project(uow, user_id, UUID(str(stored["id"])))
-            if await uow.projects.count(user_id) >= limit:
-                raise AppError("project_limit_reached", 409, f"Proje sınırı ({limit}) dolu")
-            project = await uow.projects.create(user_id, name, await self._screened(actor.tenant_id, instructions))
-            await uow.audit.append("project.created", resource=str(project.id), actor_type="user", user_id=user_id,
-                                   detail={"by": actor.subject, "instructions_chars": len(project.instructions)})
+            _check_room(await uow.projects.count(user_id), limit)
+        try:
+            screened = clean_instructions(await self._screened(actor.tenant_id, instructions), limits)   # 2. dışarıda
+            async with self._scope(actor.tenant_id) as uow:         # 3. yazma: kilit, yeniden doğrulama
+                limit = require_open(await uow.effective_limits())
+                await uow.projects.lock_owner(user_id)
+                _check_room(await uow.projects.count(user_id), limit)
+                project = await uow.projects.create(user_id, name, screened)
+                await uow.audit.append("project.created", resource=str(project.id), actor_type="user",
+                                       user_id=user_id,
+                                       detail={"by": actor.subject, "instructions_chars": len(project.instructions)})
+                if idempotency_key:
+                    await uow.idempotency.complete(IDEMPOTENCY_SCOPE, idempotency_key, {"id": str(project.id)})
+        except BaseException:
             if idempotency_key:
-                await uow.idempotency.complete(IDEMPOTENCY_SCOPE, idempotency_key, {"id": str(project.id)})
+                async with self._scope(actor.tenant_id) as uow:
+                    await uow.idempotency.release(IDEMPOTENCY_SCOPE, idempotency_key)
+            raise
         return project
 
     async def update(self, actor: Principal, project_id: UUID, *, name: str | None = None,
                      instructions: str | None = None) -> Project:
         actor.require(Perm.CHAT_USE)
-        async with self._scope(actor.tenant_id) as uow:
+        async with self._scope(actor.tenant_id) as uow:             # 1. kısa işlem: kısıt, sahiplik
             user_id = await current_user_id(uow, actor)
             limits = await uow.effective_limits()
             require_open(limits)
             current = await owned_project(uow, user_id, project_id)
-            new_name = clean_name(name) if name is not None else current.name
-            new_instructions = current.instructions
-            # Değişmeyen talimat yeniden denetlenmez ve düşürülen sınıra takılmaz (kırpma harness'ta, istemde)
-            if instructions is not None and instructions.strip() != current.instructions:
-                new_instructions = await self._screened(actor.tenant_id, clean_instructions(instructions, limits))
+        new_name = clean_name(name) if name is not None else current.name
+        new_instructions = current.instructions
+        # Değişmeyen talimat yeniden denetlenmez ve düşürülen sınıra takılmaz (kırpma harness'ta, istemde)
+        if instructions is not None and instructions.strip() != current.instructions:
+            cleaned = clean_instructions(instructions, limits)
+            new_instructions = clean_instructions(await self._screened(actor.tenant_id, cleaned), limits)  # 2.
+        async with self._scope(actor.tenant_id) as uow:             # 3. yazma: yeniden doğrulama
+            require_open(await uow.effective_limits())
             updated = await uow.projects.update(user_id, project_id, new_name, new_instructions)
-            if updated is None:
+            if updated is None:                                     # bu arada silindi
                 raise AppError(*PROJECT_NOT_FOUND)
             await uow.audit.append("project.updated", resource=str(project_id), actor_type="user", user_id=user_id,
                                    detail={"by": actor.subject, "instructions_chars": len(updated.instructions)})
@@ -137,7 +158,7 @@ class ProjectService:
             require_open(await uow.effective_limits())
             await owned_project(uow, user_id, project_id)
             conversations = await uow.projects.conversation_ids(user_id, project_id)
-            keys = [k for c in conversations for k in await uow.attachments.image_keys(user_id, c)]
+            keys = await uow.attachments.image_keys(user_id, conversation_ids=conversations) if conversations else []
             if not await uow.projects.delete(user_id, project_id):
                 raise AppError(*PROJECT_NOT_FOUND)
             await uow.audit.append("project.deleted", resource=str(project_id), actor_type="user", user_id=user_id,

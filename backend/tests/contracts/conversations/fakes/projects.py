@@ -29,6 +29,9 @@ class FakeProjects:
         return [self._view(e) for e in sorted(self._mine(user_id), key=lambda e: e["project"].updated_at,
                                                reverse=True)]
 
+    async def lock_owner(self, user_id):
+        """Bellek içi dünya tek iş parçacıklı: sıralama gerekmez."""
+
     async def count(self, user_id):
         return len(self._mine(user_id))
 

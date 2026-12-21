@@ -532,7 +532,8 @@ anahtarlı Brave Search; kurum anahtar girmez, maliyet platformda (§7.6 istisna
   (`pg_web_search_usage.LOCK_CLASS`). Postgres'te iki 32 bit anahtarlı kilitler tek 64 bit anahtarlılarla ayrı
   uzaydır; depodaki öteki kilitler tek anahtarlı: platform hazırlık kilidi `7_212_100_001` (`pg_ops`), DBOS göç kilidi
   `1234567890`, `voice_batches` `hashtext('voice_batches:' || kurum)`. Yeni iki anahtarlı kilit başka bir sınıf
-  numarası alır.
+  numarası alır; kayıtlı sınıflar: `107001` web araması (kurum), `110001` kişisel proje açma
+  (`hashtext('<kurum>:<kişi>')`, `pg_projects.LOCK_CLASS`; KPA, ADR-110).
 - **Sonuç ve kaynak koruması:** numarasız (`Web sonuçları:` ve her sonuç için `- Başlık` / `  Adres` / `  Özet`;
   doküman atıfı `[n]` ile karışmaz, `metadata.sources`'a girmez). Dört durum dayanak sayılmaz ve modele Türkçe döner:
   sıfır sonuç ("Web aramasında sonuç bulunamadı.", boş adım), sınır dolu ("Bu ayın web araması sınırı doldu; …"),

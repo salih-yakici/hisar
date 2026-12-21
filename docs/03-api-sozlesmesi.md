@@ -490,7 +490,9 @@ ProjectOut = {id, name, instructions, conversation_count, created_at, updated_at
   issue: "tenant"}`); izle kipindeki "engellenirdi", işaret ve yönlendirme kaydı engellemez. Maskelenen talimat maskeli
   saklanır ve yanıtta maskeli döner. Koruma servisine ulaşılamazsa ya da yargıç denetleyemediyse 503
   `guard_service_unavailable`; metin uzunluğu 422 `guard_text_too_long`, profil yoksa 404 `guard_profile_not_found`
-  (aktarılan kodlar). Ret ve kesintide hiçbir şey yazılmaz. Talimat ve ad loglanmaz; denetim kaydında
+  (aktarılan kodlar). Denetimden sonra saklanacak (maskeli) metin de `project_instructions_chars`'ı aşarsa 422
+  `validation_error`. Ret ve kesintide hiçbir şey yazılmaz; denetim veritabanı işlemi dışında beklenir, yazma
+  işleminde kurum kısıtı, sahiplik ve sayı yeniden doğrulanır (eşzamanlı açmalar kişi başı kilitle sıralanır). Talimat ve ad loglanmaz; denetim kaydında
   (`project.created`, `project.updated`, `project.deleted`) yalnızca kimlik, kişi ve sayılar (talimat uzunluğu,
   silinen sohbet sayısı).
 - **Idempotency:** `POST`'ta aynı `Idempotency-Key` ve gövdeyle tekrar yeni proje açmaz, ilkinin güncel hâlini döner;

@@ -3,6 +3,7 @@ kayıt eden sahte (paket: `tests/contracts/conversations/fakes/__init__.py`). Va
 `CheckResult` ya da yükseltilecek istisna; `masks` geçen metinde değiştirilecek parçalar (maske)."""
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from modules.guard.contract import CheckResult, Mode, Verdict
@@ -13,9 +14,13 @@ class FakeGuardChecks:
     reply: CheckResult | Exception | None = None
     masks: dict[str, str] = field(default_factory=dict[str, str])
     calls: list[tuple] = field(default_factory=list[tuple])
+    # denetim sırasında çağrılır (ör. açık işlem sayısını ölçmek, eşzamanlı istekleri burada buluşturmak)
+    during: Callable[[], Awaitable[None]] | None = None
 
     async def check(self, tenant_id, target, side, text, source) -> CheckResult:
         self.calls.append((tenant_id, target, side, text, source))
+        if self.during is not None:
+            await self.during()
         if isinstance(self.reply, Exception):
             raise self.reply
         if self.reply is not None:

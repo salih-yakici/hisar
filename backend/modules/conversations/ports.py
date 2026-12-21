@@ -125,6 +125,10 @@ class ProjectRepository(Protocol):
 
     async def count(self, user_id: UUID) -> int: ...
 
+    async def lock_owner(self, user_id: UUID) -> None:
+        """Kişinin proje yazmalarını işlem sonuna kadar sıralar (eşzamanlı açmada sayı sınırı aşılmaz)."""
+        ...
+
     async def get(self, user_id: UUID, project_id: UUID) -> Project | None: ...
 
     async def create(self, user_id: UUID, name: str, instructions: str) -> Project: ...
@@ -163,8 +167,10 @@ class AttachmentRepository(Protocol):
         """Resim eki (GR): metinsiz satır, nesne anahtarıyla."""
         ...
 
-    async def image_keys(self, user_id: UUID, conversation_id: UUID | None = None) -> list[str]:
-        """Kişinin (verilirse o konuşmanın) konuşmalarına bağlı resim anahtarları."""
+    async def image_keys(self, user_id: UUID, conversation_id: UUID | None = None,
+                         conversation_ids: list[UUID] | None = None) -> list[str]:
+        """Kişinin (verilirse o konuşmanın ya da konuşmaların, ör. bir projenin; KPA) konuşmalarına bağlı resim
+        anahtarları — tek sorgu."""
         ...
 
 
