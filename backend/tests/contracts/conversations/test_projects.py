@@ -321,3 +321,27 @@ async def test_floor_block_in_monitor_mode_rejects(side, guard):
         assert (e.value.code, e.value.status) == ("content_blocked", 400)
         assert {"field": "rule", "issue": "IBAN"} in e.value.details
         assert await _rows(side, side.acme) == before
+
+
+async def test_release_failure_does_not_hide_the_original_error(side, guard, caplog):
+    """Reviewer (DÜŞÜK): yazılamayan açmanın ayırması bırakılamazsa asıl hata (burada 503) döner; bırakma hatası
+    içeriksiz loglanır."""
+    from contextlib import asynccontextmanager
+
+    calls = [0]
+
+    @asynccontextmanager
+    async def third_scope_fails(tenant):
+        calls[0] += 1
+        if calls[0] == 2:                                   # 1. kısa işlem geçer; 2. bırakma işlemi patlar
+            raise RuntimeError("bağlantı koptu")
+        async with side.scope(tenant) as uow:
+            yield uow
+    guard.reply = GuardServiceUnavailableError("yok")
+    async with made(side) as m:
+        owner = await m.person()
+        svc = ProjectService(third_scope_fails, guard)
+        with caplog.at_level("WARNING", logger="hisar.conversations"):
+            await fails(svc.create(owner, NAME, INSTRUCTIONS, idempotency_key=f"kpa-rel-{uuid4().hex[:8]}"),
+                        ("guard_service_unavailable", 503))
+        assert "ayırması bırakılamadı" in caplog.text and INSTRUCTIONS not in caplog.text and NAME not in caplog.text

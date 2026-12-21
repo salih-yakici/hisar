@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import logging
 from uuid import UUID
 
 from hisar_core.digest import canonical_digest
@@ -45,6 +46,7 @@ from modules.guard.contract import (
 )
 
 IDEMPOTENCY_SCOPE = "conversations.project_create"
+log = logging.getLogger("hisar.conversations")
 
 
 def screened_text(result: CheckResult) -> str:
@@ -123,10 +125,18 @@ class ProjectService:
                     await uow.idempotency.complete(IDEMPOTENCY_SCOPE, idempotency_key, {"id": str(project.id)})
         except BaseException:
             if idempotency_key:
-                async with self._scope(actor.tenant_id) as uow:
-                    await uow.idempotency.release(IDEMPOTENCY_SCOPE, idempotency_key)
+                await self._release(actor.tenant_id, idempotency_key)
             raise
         return project
+
+    async def _release(self, tenant_id: UUID, key: str) -> None:
+        """Yazılamayan açmanın ayırmasını bırakır. Bırakılamazsa asıl hata gölgelenmez: loglanır (içeriksiz) ve
+        çağıran asıl hatayı yükseltir; ayırma 24 saatte kendiliğinden düşer."""
+        try:
+            async with self._scope(tenant_id) as uow:
+                await uow.idempotency.release(IDEMPOTENCY_SCOPE, key)
+        except Exception:
+            log.warning("Proje açma ayırması bırakılamadı", extra={"tenant_id": str(tenant_id)}, exc_info=True)
 
     async def update(self, actor: Principal, project_id: UUID, *, name: str | None = None,
                      instructions: str | None = None) -> Project:
