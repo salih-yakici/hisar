@@ -237,14 +237,13 @@ TENANT_NOTE_OVER_PROJECT = ("Kurumun talimatı (yukarıdaki kurallarla çelişir
                             "proje talimatıyla çelişirse bu talimat geçerli):\n")
 
 
-def _with_instructions(assistant: AssistantDefinition, instructions: str, *, project: bool = False
+def _with_instructions(assistant: AssistantDefinition, instructions: str, note: str = TENANT_NOTE
                        ) -> AssistantDefinition:
-    """Kurum talimatı temel talimatın ardına eklenir, yerine geçmez (güvenlik yönergeleri korunur). `project`:
-    üstte proje talimatı var — not, kurum talimatını proje talimatından üstün tutar; yokken bugünkü not."""
+    """Kurum talimatı temel talimatın ardına eklenir, yerine geçmez (güvenlik yönergeleri korunur). `note`: kurum
+    talimatının başlığı; üstte proje talimatı varsa çağıran `TENANT_NOTE_OVER_PROJECT` verir."""
     extra = (instructions or "").strip()[:GENERAL_INSTRUCTIONS_MAX]
     if not extra:
         return assistant
-    note = TENANT_NOTE_OVER_PROJECT if project else TENANT_NOTE
     return replace(assistant, system_prompt=f"{assistant.system_prompt}\n\n{note}{extra}")
 
 
@@ -292,4 +291,4 @@ def portal_general_assistant(settings: GeneralAssistantSettings, collections: tu
                      reasoning_effort=settings.reasoning_effort)
     if project := project.strip():
         portal = replace(portal, system_prompt=f"{portal.system_prompt}\n\n{PROJECT_NOTE}{project}")
-    return _with_instructions(portal, settings.instructions, project=bool(project))
+    return _with_instructions(portal, settings.instructions, TENANT_NOTE_OVER_PROJECT if project else TENANT_NOTE)
