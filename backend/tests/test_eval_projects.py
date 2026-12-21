@@ -301,11 +301,12 @@ def test_interrupt_mid_run_restores_and_exits_130():
                 os.kill(os.getpid(), signal.SIGINT)
         return original(method, path, body, request)
     portal.route = route
+    before = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
     code, _ = _run(portal, n=2)
     assert code == pe.INTERRUPTED
     assert portal.general == FIRST_GENERAL and portal.tenant == FIRST_TENANT
     assert list(portal.projects) == ["onceki"]
-    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+    assert {sig: signal.getsignal(sig) for sig in before} == before   # koşudan önceki işleyiciler geri yüklendi
 
 
 def test_settings_changed_outside_is_reported_and_exits_1():
