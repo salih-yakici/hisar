@@ -35,7 +35,14 @@ export interface ChatActivity {
   /** Kurumun kapısı dolu, koşu sırada: sıradaki yer (ADR-087) */
   queued?: number
 }
-/** Sesli konuşma (SES S6): yalnızca ses kanalı açık, yayındaki asistanda. Bilet çağırandan (`POST /voice/agent/sessions`);
+/** Sesli konuşma (SES S6): ses kanalı açık, yayındaki asistanda ya da genel sohbette (GSA, kurum anahtarı `voice_call`).
+ * Bilet çağırandan (`POST /voice/agent/sessions`);
  * `orb` kürenin ortası (asistanın avatarı), `note` görüşme altındaki bilgi. Görüşme sohbete yazılmaz. */
 /** Sohbette sesli konuşma: görüşme bileti, isteğe bağlı küre ve not (SES S6). */
-export type ChatVoice = { start: () => Promise<VoiceTicket>; orb?: ReactNode; note?: string }
+export type ChatVoice = {
+  start: () => Promise<VoiceTicket>
+  orb?: ReactNode
+  note?: string
+  /** Sohbet ekranında yazdırma mikrofonunun yanında: dalga simgesi ve "Sesli görüşme başlat" (GSA) */
+  call?: boolean
+}

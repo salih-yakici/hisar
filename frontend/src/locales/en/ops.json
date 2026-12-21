@@ -445,5 +445,6 @@
   "Sunumda en çok slayt": "Slides per presentation, at most",
   "Sunum çiziminin üst süresi": "Presentation rendering time limit",
   "Kullanıcı başına proje (0 = kurumda kapalı)": "Projects per user (0 = off for the organization)",
-  "Proje talimatı (karakter)": "Project instructions (characters)"
+  "Proje talimatı (karakter)": "Project instructions (characters)",
+  "Sohbette bir iletinin uzunluğu (karakter)": "Chat message length (characters)"
 }

@@ -34,4 +34,6 @@ export const TENANT_LIMITS_DEFAULT: TenantLimits = {
   image_input_allowed: 1,
   // Plan (PY): sihirbazda iş akışı satır sınırı
   plan_steps_per_run: 8,
+  // Portal sohbetinde bir iletinin metni (GSA K4): yazma alanının sayacı ve aşımı; yanıtta ek alan
+  chat_message_max_chars: 60000,
 }

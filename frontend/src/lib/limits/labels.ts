@@ -12,6 +12,7 @@ type LimitUnit =
 
 const LIMIT_LABELS = {
   chat_history_tokens: { label: k("Sohbet geçmişi penceresi"), unit: "tokens" },
+  chat_message_max_chars: { label: k("Sohbette bir iletinin uzunluğu (karakter)"), unit: "count" },
   request_input_tokens: { label: k("İstek başına girdi"), unit: "tokens" },
   request_output_tokens: { label: k("İstek başına çıktı"), unit: "tokens" },
   agent_max_turns: { label: k("Ajan tur sınırı"), unit: "count" },

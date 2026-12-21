@@ -21,6 +21,11 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(rows.map((r) => r.key)).toEqual(["request_output_tokens"])
   })
 
+  it("sohbet iletisi sınırının etiketi ve biçimi (GSA K4)", () => {
+    expect(limitLabel("chat_message_max_chars")).toBe("Sohbette bir iletinin uzunluğu (karakter)")
+    expect(formatLimit("chat_message_max_chars", 60000)).toBe("60.000")
+  })
+
   it("arama sınırının etiketi kapsamını söyler (MH S5)", () => {
     expect(limitLabel("search_per_minute")).toBe("Dakikada arama (kurum geneli; portal ve API birlikte)")
   })

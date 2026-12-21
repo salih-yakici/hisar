@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from "react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ChatConversation, type ChatSpeaker, type ChatVoice } from "@/components/shared/chat/chat-conversation"
@@ -8,6 +9,7 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { deleteAttachment, uploadAttachment, type ConversationTarget } from "@/lib/chat/api"
 import { useConversationChat } from "@/lib/chat/hooks"
 import type { ChatImages } from "@/lib/chat/images"
+import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 
 /** Bir hedefin sohbeti. Geçmişten açılan konuşma (`conversationId`) URL'den gelir; yeni açılan konuşma URL'ye
  * yazılır (`onActive`). Hedef değişince çağıran `key` ile yeniden kurar. */
@@ -25,6 +27,9 @@ export function TargetChat({
   images,
   speaker,
   voice,
+  welcome,
+  tools,
+  dictation,
 }: {
   target: ConversationTarget
   conversationId: string | null
@@ -40,8 +45,15 @@ export function TargetChat({
   images: ChatImages
   speaker: ChatSpeaker
   voice?: ChatVoice
+  /** Boş sohbetin karşılama başlığı (ortada yazma alanı düzeni) */
+  welcome: ReactNode
+  /** Yazma alanının alt çubuğu ("kiminle" seçimi) */
+  tools: ReactNode
+  /** Mikrofonla yazdırma düğmesi (GSA Kabul 4) */
+  dictation: boolean
 }) {
   const { t } = useTranslation()
+  const messageMax = useTenantLimits().chat_message_max_chars // ileti sınırı kurumdan (GSA Kabul 6)
   const chat = useConversationChat(target, conversationId)
   const { activeId, open, startNew } = chat
 
@@ -70,6 +82,7 @@ export function TargetChat({
   return (
     <ChatConversation
       key={chat.chatKey}
+      maxChars={messageMax}
       composerNotice={(pending) => <BudgetNotice pending={pending} />}
       initialTurns={chat.initialTurns}
       // Süren koşu ve yazılmış mesaj sekmede kalır: başka sayfaya gidip dönünce kaldığı yerden
@@ -112,6 +125,9 @@ export function TargetChat({
       voice={voice}
       intro={intro}
       examples={examples}
+      welcome={welcome}
+      composerTools={tools}
+      dictation={dictation}
     />
   )
 }

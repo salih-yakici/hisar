@@ -476,21 +476,40 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 ### Sohbet (ADR-037)
 `/chat?assistant=genel|<asistanId>|collection:<id>&conversation=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
 (Panel ve Playground yalnızca yönetici).
-- Sol panel: **Yeni sohbet**, altında aranabilir **kiminle seçicisi** (açık hedef avatar ve adla; listede önce **Genel
-  asistan** — kurum açıksa; belge araması kurumda açıksa "kurum belge bağladıysa erişebildiklerinde de arar" (bağ
-  boşsa ya da kişi bağlı koleksiyonu göremiyorsa araç verilmez; metin iki durumda da doğru), değilse dokümansız —,
-  sonra kişinin asistanları; geçmişten
-  açılan koleksiyon sohbeti de seçenek; ↑ ↓ Enter Esc), kalan yükseklikte kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil. Mobilde
-  "Asistanlar ve geçmiş" çekmecesi. Sohbetleri yalnızca kişi görür (ADR-032).
-- Masaüstünde ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır, yazı kutusu sütunun altında.
+- **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi, yazma
+  alanı ve altında örnek sorular; ilk iletiden sonra (ya da geçmişten açılan konuşmada) yazışma ortalı sütunda akar,
+  yazma alanı alta yapışır. Yazma alanı çerçeveli kutu; alt çubukta ek düğmesinden sonra aranabilir **kiminle
+  seçicisi** (açık hedef avatar ve adla, liste yukarı açılır; önce **Genel asistan** — kurum açıksa; belge araması
+  kurumda açıksa ipucu "kurum belge bağladıysa erişebildiklerinde de arar" (bağ boşsa ya da kişi bağlı koleksiyonu
+  göremiyorsa araç verilmez; metin iki durumda da doğru), değilse dokümansız —, sonra kişinin asistanları; geçmişten
+  açılan koleksiyon sohbeti de seçenek; ↑ ↓ Enter Esc). Bu düzen yalnızca Sohbet ekranında (`ChatConversation`
+  `welcome` seçeneği); Dene ve koleksiyon sohbeti bugünkü düzende.
+- **Geçmiş paneli (GSA Kabul 2, K1):** varsayılan kapalı; başlık satırındaki **Geçmiş** düğmesiyle açılır, paneldeki
+  "Geçmişi kapat" ile kapanır (`aria-expanded`, `aria-controls`; kapanınca odak Geçmiş düğmesine döner). Açık / kapalı
+  durumu sekmede hatırlanır (`STORAGE_KEYS.chatHistoryOpen`), yeni oturumda kapalı. Panelde **Yeni sohbet**, geçmişte
+  arama ve kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
+  Başlık satırında açık konuşmanın başlığı (yoksa "Yeni sohbet"). Mobilde geçmiş düğmesi ("Geçmişi aç") çekmeceyi
+  açar, başlık satırında ayrıca Yeni sohbet (+). Sohbetleri yalnızca kişi görür (ADR-032).
+- Ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır, başlık satırı yerinde kalır.
 - Geçmişte arama (başlık ve hedef adı; Türkçe harf ve aksan duyarsız). Sekme arkadayken koşu biterse ya da onay beklemeye
   geçerse başlık "● Tamamlandı · …" / "● Onayını bekliyor · …"; sekmeye dönünce kalkar (Playground'da da).
 - Durum URL'de: konuşma paylaşılabilir, geri tuşu çalışır. 👍/👎 her cevapta; paylaşım yalnızca asistanlarda.
+- **Uzun ileti (GSA Kabul 6):** bir iletinin sınırı kurumdan (`chat_message_max_chars`, `useTenantLimits`; yüklenene
+  kadar önerilen varsayılan 60.000; panelde "Sohbette bir iletinin uzunluğu"). Portaldaki bütün sohbet alanlarında
+  aynı (Sohbet, Dene, koleksiyon sohbeti; gömülü pencere 4.000 sabit). Yazma alanı yazdıkça büyür, ekranın yaklaşık
+  yarısından sonra içinde kayar; `maxLength` yok, yapıştırılan metin kesilmez. Sınır baş / sondaki boşluk olmadan
+  sayılır. Sınırın %90'ından sonra alt çubukta "Kalan N karakter", aşınca "N karakter fazla", yazma alanının üstünde
+  uyarı ("İleti en çok N karakter olabilir. Metni kısalt ya da dosya olarak ekle."; ek yoksa yalnız "Metni kısalt."),
+  kutu kırmızı çerçeveli, alan `aria-invalid`; Gönder pasif, Enter göndermez. Sayaç canlı bölgede (`aria-live`).
+  Sohbet ekranında dar ekranda sayaç alt çubuğun üstünde kendi satırında, Gönder yalnız simge (ad ekran okuyucuda).
+  İçerik denetimi (kurum yöneticisi için): 6.000 karakteri aşan iletide anlam denetimi iletinin başından ve sonundan
+  toplam 6.000 karaktere bakar; kural denetimi (kişisel veri maskesi, yasak ifade) iletinin tamamına uygulanır.
 - Genel asistan ayarı Ayarlar › Asistanlar'da (GY, ADR-037 eki; react-hook-form + zod): aç/kapat, kurum talimatı ve
   genel sohbet yetenekleri — **Kod çalıştırma**, **Dosya ekleme**, **Belge araması**, **Kişisel bellek**, **Planlama** (varsayılan
   açık; çok adımlı işte gerektiğinde plan çıkarıp adım adım yürütür, kapalıyken genel asistan plan yapmaz),
-  **İnternette arama** (varsayılan kapalı), **Grafik** ve **Sunum** (GY 9c, varsayılan açık); her biri kurum
-  anahtarı, yanıtta alan yoksa varsayılan. İnternette arama açıkken yurt dışı aktarım notu
+  **İnternette arama** (varsayılan kapalı), **Grafik** ve **Sunum** (GY 9c, varsayılan açık), **Sesli görüşme**
+  (GSA K2, varsayılan kapalı; yardım metni: sesli görüşme belge araması ve öteki yetenek anahtarları olmadan çalışır,
+  yazısı denetim için saklanır, ses saklanmaz); her biri kurum anahtarı, yanıtta alan yoksa varsayılan. İnternette arama açıkken yurt dışı aktarım notu
   (`lib/web-search/transfer-note`); belge araması ya da dosya ekleme de açıksa "belge ve dosya içeriğinden parçalar
   arama sorgusuna girebilir" uyarısı; kurulumda ya da kurumda (Koruma › İnternette arama) kapalıysa not. Sunum açıkken
   kurulumda (`features.presentations`) kapalıysa kurulum notu, kurumda (`limits.presentations_allowed`) kapalıysa
@@ -504,7 +523,26 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   gruplarının gördüğünde arar, API anahtarı ve görevlerde genel asistan belge aramaz. Koleksiyon seçilmemişse
   yönlendiren not. İzinsiz kullanıcı anahtarları salt okunur görür, koleksiyonları görmez (istek de atılmaz). Kayıtta
   önce koleksiyon bağı (404 / 409 alanın altına), sonra ayar.
-- Sohbette genel hedefte dosya ekleme kapalıysa 📎 ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
+- **"+" menüsü (GSA Kabul 3):** Sohbet ekranında ataç yerine "+" (Radix menü; klavye, Esc, odak); satırı "Dosya veya
+  resim ekle" (resim kapalıysa "Dosya ekle"), türler satırın altında, sınır doluysa satır pasif ve "En çok N dosya";
+  altında "sürükleyip bırakabilirsin de" notu. Kabul listesi, sınır ve kurum anahtarları ek düğmesiyle aynı (GR kuralı
+  aynen); dosya ekleme kapalıysa "+" yok. Dene ve koleksiyon sohbetinde ataç düğmesi aynen.
+- **Mikrofonla yazdırma (GSA Kabul 4):** alt çubukta "Konuşarak yaz" (mikrofon); yalnızca `voice.use` izni olan ve
+  konuşma tanıma kurulumda açıkken (`GET /voice/availability` `stt`), tarayıcı kaydı destekliyorsa. Kayıtta yazı
+  kutusunun üstünde şerit: süre, "Dinliyorum… bitince yazıya dökülüp buraya eklenir, kendiliğinden gönderilmez"
+  (canlı bölge; süre duyurulmaz), İptal / Bitir; en çok 3 dakika. Döküm (`POST /voice/transcriptions`, arayüz dili)
+  yazma alanındaki metnin sonuna eklenir, gönderilmez; ses sunucuda saklanmaz. Döküm yazılan metinle aynı davranır:
+  gönderilene kadar sekme taslağında (sessionStorage) durur, sekme kapanınca gider; kayıt sürerken ekrandan çıkılırsa
+  kayıt atılır, yazıya dökülmez. Mikrofon izni reddedilirse ne
+  yapılacağını söyleyen mesaj; 503 `speech_disabled` / 413 `audio_too_large` `errors.ts` metniyle.
+- **Genel sohbette sesli görüşme (GSA Kabul 5):** Ayarlar'daki **Sesli görüşme** anahtarı açık ve kişinin `voice.use`
+  izni varsa alt çubukta "Sesli görüşme başlat" (dalga simgesi; Sohbet ekranında asistanlarda da bu simge ve ad).
+  Bilet `POST /voice/agent/sessions` `{general: true}`; not: genel sohbetin sesli görüşmesi belge araması ve öteki
+  yetenekler olmadan çalışır, bu sohbete yazılmaz, yazısı `voice_call_retention_days` saklanır ve kurumda görüşme
+  kayıtlarını görme yetkisi olanlar (`voice.calls.view`) okuyabilir, ses saklanmaz. Saklama ve okuma bilgisi
+  düğmeye basmadan önce de görünür (yazma alanının altındaki not satırı). Ayarlar'daki anahtarı kapatmak yeni
+  görüşmeleri engeller; o anda açık görüşme kurumun görüşme süresi dolana kadar sürer.
+- Sohbette genel hedefte dosya ekleme kapalıysa "+" ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
   ile reddeder); kod çalıştırma ve dosya ekleme ikisi de açıksa ek ham hâliyle de yüklenir (`raw=true`, 24 saat).
   Kurum ayarı okunamazsa genel hedefte ek düğmesi gösterilmez.
 - **Dosya ekleme (ADR-038):** 📎 ya da sürükle-bırak; ileti başına en çok 3 (kurum kısıtı). Çip: okunuyor /
@@ -926,7 +964,7 @@ süresi doldu (4401) / kurum sınırı dolu (4429) / servis dolu (4503) / bağla
 saklanır (S6b), ses saklanmaz.
 
 **Sesli sohbet (Playground, Sohbet):** ses kanalı açık, yayındaki asistanda yazı kutusunda mikrofon düğmesi ("Sesli
-konuş"; genel asistan ve doküman asistanında yok). Basınca sohbetin yerine sesli görünüm: ortada küre (asistanın
+konuş"; Sohbet ekranında "Sesli görüşme başlat"; genel asistanda kurum anahtarıyla (GSA), doküman asistanında yok). Basınca sohbetin yerine sesli görünüm: ortada küre (asistanın
 avatarıyla), durum satırı, canlı yazı; "Görüşmeyi bitir", bitince "Yeniden başlat" / "Yazılı sohbete dön". Yazılı turlar
 arkada korunur; sesli görüşme sohbete yazılmaz, ses saklanmaz, yayındaki sürümle yapılır (Playground'da kaydedilmemiş
 ayarlar sese yansımaz; not satırı söyler). Görüşmenin yazısı denetim için `voice_call_retention_days` saklanır

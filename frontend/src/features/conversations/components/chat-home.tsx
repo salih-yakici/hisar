@@ -1,5 +1,6 @@
-import { useState } from "react"
-import { HistoryIcon, PlusIcon } from "lucide-react"
+import { useEffect, useId, useRef, useState } from "react"
+import { HistoryIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon } from "lucide-react"
+import { cn } from "cn"
 import { useTranslation } from "react-i18next"
 
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
@@ -13,6 +14,7 @@ import type { VoiceTicket } from "@/lib/voice-call/transport"
 import { ConversationList } from "./conversation-list"
 import { ChatSidebar } from "./chat-sidebar"
 import { TargetChat } from "./target-chat"
+import { TargetPicker } from "./target-picker"
 import { fold } from "@/features/conversations/fold"
 import { chatImages } from "@/lib/chat/images"
 import { introOf } from "@/features/conversations/intro"
@@ -21,6 +23,7 @@ import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
 import { STORAGE_KEYS } from "@/lib/storage"
 
 const COLLECTION_PREFIX = "collection:"
+const asOpen = (raw: unknown) => (typeof raw === "boolean" ? raw : undefined)
 
 const GENERAL_EXAMPLES = [
   k("Bu metni daha resmi bir dille yeniden yaz"),
@@ -66,8 +69,10 @@ export function valueOf(target: ConversationTarget): string {
 }
 
 /**
- * Sohbet ekranı (ADR-037): solda kişinin bütün konuşmaları, üstte "kiminle" seçimi, ortada sohbet. Durum URL'de
- * (`ile`, `k`): paylaşılabilir, geri tuşu çalışır. Asistan listesi ve kurum ayarı çağırandan (rota).
+ * Sohbet ekranı (ADR-037, GSA): boşta ortada karşılama ve yazma alanı, ilk iletiden sonra yazma alanı altta; "kiminle"
+ * seçimi yazma alanının alt çubuğunda. Geçmiş paneli varsayılan kapalı, düğmeyle açılır; açık / kapalı durumu sekmede
+ * hatırlanır (K1); mobilde çekmece. Durum URL'de (`assistant`, `conversation`): paylaşılabilir, geri tuşu çalışır.
+ * Asistan listesi ve kurum ayarı çağırandan (rota).
  */
 export function ChatHome({
   value,
@@ -79,6 +84,8 @@ export function ChatHome({
   notice,
   attachmentMax = 3,
   startVoice,
+  startGeneralVoice,
+  dictation = false,
   voiceRetentionDays = 30,
   imageInput = false,
 }: {
@@ -95,6 +102,10 @@ export function ChatHome({
   attachmentMax?: number
   /** Sesli görüşme bileti (SES S6); yalnızca ses kanalı açık asistanda kullanılır */
   startVoice?: (assistantId: string) => Promise<VoiceTicket>
+  /** Genel sohbette sesli görüşme bileti (GSA Kabul 5); yalnızca kurum anahtarı açık ve kişinin ses izni varken verilir */
+  startGeneralVoice?: () => Promise<VoiceTicket>
+  /** Mikrofonla yazdırma (GSA Kabul 4): ses izni var ve konuşma tanıma kurulumda açık */
+  dictation?: boolean
   /** Sesli görüşmenin yazısının saklama süresi (kurum kısıtı, S6b) */
   voiceRetentionDays?: number
   /** Kurumda sohbette resim açık (GR, `limits.image_input_allowed`) */
@@ -104,11 +115,26 @@ export function ChatHome({
   const history = useMyConversations()
   const remove = useDeleteConversation()
   const removeAll = useDeleteAllConversations()
-  const [historyOpen, setHistoryOpen] = useState(false)
+  // Masaüstü paneli sekmede hatırlanır (K1); mobil çekmece her açılışta yeniden
+  const [historyOpen, setHistoryOpen] = useSessionState(STORAGE_KEYS.chatHistoryOpen, false, asOpen)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const panelId = useId()
+  const openButton = useRef<HTMLButtonElement>(null)
+  const refocus = useRef(false)
+  // Panel kapanınca odak açma düğmesine döner (düğme panel kapanınca çizilir)
+  useEffect(() => {
+    if (historyOpen || !refocus.current) return
+    refocus.current = false
+    openButton.current?.focus()
+  }, [historyOpen])
+  const closeHistory = () => {
+    refocus.current = true
+    setHistoryOpen(false)
+  }
   const target = parseTarget(value)
   const openConversation = (c: Conversation) => {
     onNavigate({ assistant: valueOf(targetOf(c)), conversation: c.id })
-    setHistoryOpen(false)
+    setDrawerOpen(false)
   }
   const startNew = () => onNavigate({ assistant: value })
   const current = target.kind === "assistant" ? assistants.find((a) => a.id === target.id) : undefined
@@ -164,104 +190,159 @@ export function ChatHome({
       />
     )
 
-  const pick = (next: string) => {
-    onNavigate({ assistant: next })
-    setHistoryOpen(false)
-  }
   const extra =
     target.kind === "collection"
       ? { value, label: t("Koleksiyon: {{name}}", { name: collectionName ?? t("Doküman asistanı") }) }
       : undefined
   const sidebar = (
     <ChatSidebar
-      value={value}
-      generalEnabled={generalEnabled}
-      generalDocuments={general?.documents ?? false}
-      assistants={assistants}
-      extra={extra}
-      onPick={pick}
       onNew={() => {
         startNew()
-        setHistoryOpen(false)
+        setDrawerOpen(false)
       }}
       history={list}
       search={(history.data?.length ?? 0) > 0 ? { value: query, onChange: setQuery } : undefined}
     />
   )
+  const startCall =
+    target.kind === "general"
+      ? startGeneralVoice
+      : current?.voice && startVoice
+        ? () => startVoice(current.id)
+        : undefined
+  const voice = startCall && {
+    start: startCall,
+    orb: speakerAvatar("xl"),
+    note:
+      target.kind === "general"
+        ? t(
+            "Genel sohbetin sesli görüşmesi belge araması ve öteki yetenekler olmadan çalışır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır ve kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir, ses saklanmaz.",
+            { days: voiceRetentionDays }
+          )
+        : t(
+            "Sesli görüşme yayındaki sürümle yapılır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır, ses saklanmaz.",
+            { days: voiceRetentionDays }
+          ),
+    // Yazdırma mikrofonunun yanında ayırt edilsin: dalga simgesi, "Sesli görüşme başlat"
+    call: true,
+  }
+  // Görüşme düğmesine basmadan önce görünür: yazının saklandığı ve kimin okuyabildiği (security şart 10)
+  const generalVoiceNotice = startGeneralVoice
+    ? t(
+        "Sesli görüşmenin yazısı denetim için {{days}} gün saklanır; kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir.",
+        { days: voiceRetentionDays }
+      )
+    : undefined
+  const title = (conversationId && history.data?.find((c) => c.id === conversationId)?.title) || t("Yeni sohbet")
 
   return (
-    // Masaüstünde ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır (kabuk başlığı + kenar boşluğu düşülür)
-    <div className="grid gap-6 md:h-[calc(100dvh-6.5rem)] md:grid-cols-[17rem_minmax(0,1fr)] lg:h-[calc(100dvh-7.5rem)]">
-      <aside aria-label={t("Sohbetler")} className="hidden min-h-0 flex-col md:flex">
-        {sidebar}
-      </aside>
-
-      <section className="flex min-h-0 min-w-0 flex-col gap-4 md:overflow-y-auto md:pr-1">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            {speakerAvatar("md")}
-            <div className="flex min-w-0 flex-col">
-              <h2 className="truncate text-card-title font-semibold">{speakerName}</h2>
-              {current?.description && (
-                <p className="truncate text-label text-muted-foreground">{current.description}</p>
-              )}
-            </div>
-          </div>
-          <div className="flex gap-2 md:hidden">
-            <Button variant="outline" size="sm" onClick={startNew}>
-              <PlusIcon aria-hidden /> {t("Yeni sohbet")}
-            </Button>
-            <SidePanel
-              plain
-              open={historyOpen}
-              onOpenChange={setHistoryOpen}
-              side="left"
-              className="flex w-full flex-col gap-0 sm:max-w-sm"
-              trigger={
-                <Button variant="outline" size="sm">
-                  <HistoryIcon aria-hidden /> {t("Asistanlar ve geçmiş")}
-                </Button>
-              }
+    // Ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır (kabuk başlığı + kenar boşluğu düşülür)
+    <div
+      className={cn(
+        "grid h-[calc(100dvh-6.5rem)] lg:h-[calc(100dvh-7.5rem)]",
+        historyOpen && "md:grid-cols-[17rem_minmax(0,1fr)] md:gap-6"
+      )}
+    >
+      {historyOpen && (
+        <aside id={panelId} aria-label={t("Sohbet geçmişi")} className="hidden min-h-0 flex-col gap-3 md:flex">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-card-title font-semibold">{t("Sohbetler")}</h2>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("Geçmişi kapat")}
+              aria-expanded
+              aria-controls={panelId}
+              onClick={closeHistory}
             >
-              <SidePanelHeader>
-                <SidePanelTitle>{t("Sohbetler")}</SidePanelTitle>
-                <SidePanelDescription>
-                  {t("Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.")}
-                </SidePanelDescription>
-              </SidePanelHeader>
-              <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">{sidebar}</div>
-            </SidePanel>
+              <PanelLeftCloseIcon aria-hidden />
+            </Button>
           </div>
+          {sidebar}
+        </aside>
+      )}
+
+      <section className="flex min-h-0 min-w-0 flex-col gap-4">
+        <div className="flex items-center gap-2">
+          {!historyOpen && (
+            <Button
+              ref={openButton}
+              variant="outline"
+              size="sm"
+              className="hidden md:inline-flex"
+              // Panel kapalıyken sayfada yok: aria-controls yalnızca açıkken (paneldeki kapat düğmesinde)
+              aria-expanded={false}
+              onClick={() => setHistoryOpen(true)}
+            >
+              <PanelLeftOpenIcon aria-hidden /> {t("Geçmiş")}
+            </Button>
+          )}
+          <SidePanel
+            plain
+            open={drawerOpen}
+            onOpenChange={setDrawerOpen}
+            side="left"
+            className="flex w-full flex-col gap-0 sm:max-w-sm"
+            trigger={
+              <Button variant="outline" size="icon" className="size-11 md:hidden" aria-label={t("Geçmişi aç")}>
+                <HistoryIcon aria-hidden />
+              </Button>
+            }
+          >
+            <SidePanelHeader>
+              <SidePanelTitle>{t("Sohbetler")}</SidePanelTitle>
+              <SidePanelDescription>
+                {t("Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.")}
+              </SidePanelDescription>
+            </SidePanelHeader>
+            <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">{sidebar}</div>
+          </SidePanel>
+          <p className="min-w-0 flex-1 truncate text-card-title font-semibold">{title}</p>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11 md:hidden"
+            aria-label={t("Yeni sohbet")}
+            onClick={startNew}
+          >
+            <PlusIcon aria-hidden />
+          </Button>
         </div>
 
-        <TargetChat
-          key={value}
-          target={target}
-          conversationId={conversationId}
-          onActive={(id) => onNavigate({ assistant: value, conversation: id })}
-          onNew={startNew}
-          intro={introOf(t, target, assistants, general?.documents ?? false)}
-          examples={target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])}
-          notice={target.kind === "general" ? undefined : notice}
-          attachmentMax={attachmentMax}
-          // Genel hedefte ek ve ham dosya kurum anahtarından: dosya ekleme kapalıysa ek düğmesi yok (GY kabul 1)
-          attach={target.kind !== "general" || !!general?.file_upload}
-          rawUpload={target.kind === "general" ? !!(general?.code_exec && general.file_upload) : !!current?.code_exec}
-          images={chatImages(target.kind === "general" ? general?.image_input : current?.image_input, imageInput)}
-          speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
-          voice={
-            current?.voice && startVoice
-              ? {
-                  start: () => startVoice(current.id),
-                  orb: speakerAvatar("xl"),
-                  note: t(
-                    "Sesli görüşme yayındaki sürümle yapılır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır, ses saklanmaz.",
-                    { days: voiceRetentionDays }
-                  ),
-                }
-              : undefined
-          }
-        />
+        {/* Yalnızca yazışma kayar; başlık satırı (geçmiş, yeni sohbet) ekranda kalır */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:pr-1">
+          <TargetChat
+            key={value}
+            target={target}
+            conversationId={conversationId}
+            onActive={(id) => onNavigate({ assistant: value, conversation: id })}
+            onNew={startNew}
+            intro={introOf(t, target, assistants, general?.documents ?? false)}
+            examples={
+              target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])
+            }
+            notice={target.kind === "general" ? generalVoiceNotice : notice}
+            attachmentMax={attachmentMax}
+            // Genel hedefte ek ve ham dosya kurum anahtarından: dosya ekleme kapalıysa ek düğmesi yok (GY kabul 1)
+            attach={target.kind !== "general" || !!general?.file_upload}
+            rawUpload={target.kind === "general" ? !!(general?.code_exec && general.file_upload) : !!current?.code_exec}
+            images={chatImages(target.kind === "general" ? general?.image_input : current?.image_input, imageInput)}
+            speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
+            welcome={<h2 className="text-2xl font-semibold md:text-display">{t("Merhaba, bugün ne yapalım?")}</h2>}
+            tools={
+              <TargetPicker
+                value={value}
+                generalEnabled={generalEnabled}
+                generalDocuments={general?.documents ?? false}
+                assistants={assistants}
+                extra={extra}
+                onPick={(next) => onNavigate({ assistant: next })}
+              />
+            }
+            voice={voice}
+            dictation={dictation}
+          />
+        </div>
       </section>
     </div>
   )

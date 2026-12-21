@@ -28,6 +28,7 @@ from modules.conversations.contract import (
     ModelGateway,
     clean_messages,
 )
+from modules.conversations.domain.feedback import SHARED_QUESTION_MAX
 from modules.conversations.ports import ConversationsScope, ConversationsUnit
 from modules.knowledge.contract import Collection, can_view, is_manager, require_active, search_groups
 from modules.platform.contract import CallKeys, current_tenant
@@ -85,9 +86,10 @@ class ChatCalls:
                     {"collection_ids": [str(collection.id)]})
 
     async def assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
-                        draft: tuple[Definition, list[UUID]] | None, *, published_only: bool = True) -> Call:
+                        draft: tuple[Definition, list[UUID]] | None, *, published_only: bool = True,
+                        min_chars: int = 0) -> Call:
         async with self._scope(actor.tenant_id) as uow:
-            messages = await _cleaned(uow, messages)
+            messages = await _cleaned(uow, messages, min_chars)
             assistant = await uow.assistants.get(assistant_id)
             if assistant is None:
                 raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
@@ -123,8 +125,10 @@ class ChatCalls:
                          draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
                          eval_data: dict[str, Any] | None = None, *, record: bool = False) -> Call:
         """Değerlendirme koşusu (ADR-047): asistan sağlığına girmez; `version` o yayın sürümü, `eval_data` kayıtlı
-        bağlı sistem yanıtları (dış sisteme gidilmez), `record` kayıt kipi (okumalar canlı, yanıtlar döner)."""
-        call = await self.assistant(actor, assistant_id, [ChatMessage("user", question)], draft, published_only=False)
+        bağlı sistem yanıtları (dış sisteme gidilmez), `record` kayıt kipi (okumalar canlı, yanıtlar döner).
+        Soru sınırı kurum sınırıyla eval sorusunun şema tavanının büyüğü: kayıtlı vaka kurum ayarıyla düşmez (GSA)."""
+        call = await self.assistant(actor, assistant_id, [ChatMessage("user", question)], draft, published_only=False,
+                                    min_chars=SHARED_QUESTION_MAX)
         call.metadata["hisar_channel"] = "eval"
         if record:
             call.metadata["hisar_record"] = True
@@ -272,9 +276,10 @@ def _timed(event: ChatEvent, started: float) -> ChatEvent:
     return event
 
 
-async def _cleaned(uow: ConversationsUnit, messages: list[ChatMessage]) -> list[ChatMessage]:
-    """Durumsuz portal kanalı (koleksiyon, asistan, önizleme / Dene, genel): her ileti kurumun ileti sınırıyla (GSA)."""
-    return clean_messages(messages, (await uow.effective_limits())[Limit.CHAT_MESSAGE_MAX_CHARS])
+async def _cleaned(uow: ConversationsUnit, messages: list[ChatMessage], min_chars: int = 0) -> list[ChatMessage]:
+    """Durumsuz portal kanalı (koleksiyon, asistan, önizleme / Dene, genel): her ileti kurumun ileti sınırıyla (GSA);
+    `min_chars` sınırın tabanı (değerlendirme: eval sorusunun şema tavanı)."""
+    return clean_messages(messages, max(min_chars, (await uow.effective_limits())[Limit.CHAT_MESSAGE_MAX_CHARS]))
 
 
 async def _tenant_context(uow: ConversationsUnit) -> tuple[str, str, int]:

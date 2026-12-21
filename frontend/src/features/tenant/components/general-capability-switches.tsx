@@ -64,6 +64,13 @@ const CAPABILITIES: readonly { key: GeneralCapability; title: string; detail: st
     title: k("Sunum"),
     detail: k("İstenen sunumu kurum şablonuyla .pptx olarak hazırlar; çalışan sohbette indirir."),
   },
+  {
+    key: "voice_call",
+    title: k("Sesli görüşme"),
+    detail: k(
+      "Çalışan genel sohbette asistanla sesli görüşür (ses izni olanlar). Sesli görüşme belge araması ve öteki yetenek anahtarları olmadan çalışır; konuşmanın yazısı denetim için saklanır, ses saklanmaz."
+    ),
+  },
 ]
 
 export function GeneralCapabilitySwitches({

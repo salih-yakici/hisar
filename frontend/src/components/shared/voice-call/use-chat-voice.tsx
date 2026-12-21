@@ -1,7 +1,7 @@
 /** Sohbette sesli konuşma (SES S6): yazı kutusundaki mikrofon düğmesi ve basınca sohbetin yerine geçen sesli görünüm.
  * `voice` verilmezse ikisi de yok. Görüşme tıklamayla başlar: tarayıcı sesi kullanıcı hareketi olmadan çalmaz. */
 import { useState } from "react"
-import { MicIcon } from "lucide-react"
+import { AudioLinesIcon, MicIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import type { VoiceRun } from "@/lib/voice-call/state"
@@ -34,15 +34,19 @@ export function useChatVoice(voice: ChatVoice | undefined, disabled: boolean, on
       variant="outline"
       size="icon"
       className="size-11 sm:size-9"
-      aria-label={t("Sesli konuş")}
-      title={t("Sesli konuş: asistanla mikrofondan görüş")}
+      aria-label={voice.call ? t("Sesli görüşme başlat") : t("Sesli konuş")}
+      title={
+        voice.call
+          ? t("Sesli görüşme başlat: asistanla mikrofondan konuş")
+          : t("Sesli konuş: asistanla mikrofondan görüş")
+      }
       disabled={disabled}
       onClick={() => {
         setOpen(true)
         void call.start()
       }}
     >
-      <MicIcon aria-hidden />
+      {voice.call ? <AudioLinesIcon aria-hidden /> : <MicIcon aria-hidden />}
     </Button>
   ) : null
 
