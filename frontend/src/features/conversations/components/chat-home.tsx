@@ -6,23 +6,29 @@ import { useTranslation } from "react-i18next"
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { Button } from "@/components/ui/button"
 import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from "@/components/shared/side-panel"
-import { targetOf, type Conversation, type ConversationTarget } from "@/lib/chat/api"
-import { useDeleteAllConversations, useDeleteConversation, useMyConversations } from "@/lib/chat/hooks"
+import { targetOf, type Conversation } from "@/lib/chat/api"
+import { useMyConversations } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
-import { asString, useSessionState } from "@/lib/session-state"
+import { useSessionState } from "@/lib/session-state"
 import type { VoiceTicket } from "@/lib/voice-call/transport"
-import { ConversationList } from "./conversation-list"
+import { useTenantLimits } from "@/lib/tenant-limits/hooks"
+import { ChatHistory } from "./chat-history"
 import { ChatSidebar } from "./chat-sidebar"
+import { ChatTitle, type Crumb } from "./chat-title"
 import { TargetChat } from "./target-chat"
 import { TargetPicker } from "./target-picker"
-import { fold } from "@/features/conversations/fold"
+import { ProjectsOff } from "./project-parts"
+import { ProjectsPage } from "./projects-page"
+import { ProjectsPanel } from "./projects-panel"
+import { ProjectView, type ProjectChatSlots } from "./project-view"
+import { useProjects } from "@/features/conversations/hooks/use-projects"
 import { chatImages } from "@/lib/chat/images"
 import { introOf } from "@/features/conversations/intro"
-import { GENERAL_VALUE } from "@/features/conversations/target"
+import { GENERAL_VALUE, parseTarget, valueOf } from "@/features/conversations/target"
 import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
 import { STORAGE_KEYS } from "@/lib/storage"
+import type { ChatAssistant, ChatLocation, GeneralChatCapabilities } from "@/features/conversations/types"
 
-const COLLECTION_PREFIX = "collection:"
 const asOpen = (raw: unknown) => (typeof raw === "boolean" ? raw : undefined)
 
 const GENERAL_EXAMPLES = [
@@ -31,52 +37,18 @@ const GENERAL_EXAMPLES = [
   k("Bir müşteriye gecikme için özür e-postası taslağı yaz"),
 ]
 
-/** Genel sohbetin kurum anahtarları (GY; rota `/tenants/me/general-assistant`'dan verir) */
-export interface GeneralChatCapabilities {
-  code_exec: boolean
-  file_upload: boolean
-  documents: boolean
-  /** Genel sohbetin modeli resim görüyor (GR) */
-  image_input?: boolean
-}
-
-export interface ChatAssistant {
-  id: string
-  slug: string
-  name: string
-  description?: string | null
-  avatar?: string | null
-  /** Kod çalıştırma açık (ADR-042): eklenen dosyanın ham hâli de kısa süre saklanır */
-  code_exec?: boolean
-  /** Ses kanalı açık (SES S6): sohbette mikrofon düğmesi */
-  voice?: boolean
-  /** Açılış soruları (YT3 K7): şablonun örnek soruları, boş sohbette öneri */
-  example_questions?: string[]
-  /** Yayın sürümünün modeli resim görüyor (GR) */
-  image_input?: boolean | null
-}
-
-/** URL değeri (`assistant`) ↔ konuşma hedefi: genel | <asistan kimliği> | collection:<kimlik>. */
-export function parseTarget(value: string): ConversationTarget {
-  if (value === GENERAL_VALUE) return { kind: "general" }
-  if (value.startsWith(COLLECTION_PREFIX)) return { kind: "collection", id: value.slice(COLLECTION_PREFIX.length) }
-  return { kind: "assistant", id: value }
-}
-
-export function valueOf(target: ConversationTarget): string {
-  if (target.kind === "general") return GENERAL_VALUE
-  return target.kind === "collection" ? `${COLLECTION_PREFIX}${target.id}` : target.id
-}
-
 /**
  * Sohbet ekranı (ADR-037, GSA): boşta ortada karşılama ve yazma alanı, ilk iletiden sonra yazma alanı altta; "kiminle"
  * seçimi yazma alanının alt çubuğunda. Geçmiş paneli varsayılan kapalı, düğmeyle açılır; açık / kapalı durumu sekmede
- * hatırlanır (K1); mobilde çekmece. Durum URL'de (`assistant`, `conversation`): paylaşılabilir, geri tuşu çalışır.
- * Asistan listesi ve kurum ayarı çağırandan (rota).
+ * hatırlanır (K1); mobilde çekmece. Durum URL'de (`assistant`, `conversation`, `project`, `view`): paylaşılabilir, geri
+ * tuşu çalışır. Kişisel projeler (KPA) genel sohbetin içinde; kurum kısıtı 0 ise gizli. Asistan listesi ve kurum ayarı
+ * çağırandan (rota).
  */
 export function ChatHome({
   value,
   conversationId,
+  projectId = null,
+  view = null,
   onNavigate,
   generalEnabled,
   general,
@@ -91,7 +63,10 @@ export function ChatHome({
 }: {
   value: string
   conversationId: string | null
-  onNavigate: (next: { assistant: string; conversation?: string }) => void
+  /** Açık kişisel proje (KPA) */
+  projectId?: string | null
+  view?: "projects" | null
+  onNavigate: (next: ChatLocation) => void
   generalEnabled: boolean
   /** Genel sohbetin yetenekleri; yoksa (okunamadı) dosya eklenmez */
   general?: GeneralChatCapabilities
@@ -113,8 +88,6 @@ export function ChatHome({
 }) {
   const { t } = useTranslation()
   const history = useMyConversations()
-  const remove = useDeleteConversation()
-  const removeAll = useDeleteAllConversations()
   // Masaüstü paneli sekmede hatırlanır (K1); mobil çekmece her açılışta yeniden
   const [historyOpen, setHistoryOpen] = useSessionState(STORAGE_KEYS.chatHistoryOpen, false, asOpen)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -131,12 +104,25 @@ export function ChatHome({
     refocus.current = true
     setHistoryOpen(false)
   }
+  // Projeler genel sohbetin içinde: kurum kısıtı 0 ya da genel asistan kapalıysa yok (menü yok, adres 403 ekranı)
+  const projectsMax = useTenantLimits().projects_per_user
+  const projectsOn = generalEnabled && projectsMax > 0
+  const projects = useProjects(projectsOn)
+  const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name
+  const go = (next: ChatLocation) => (onNavigate(next), setDrawerOpen(false))
+  const openProject = (id: string) => go({ assistant: GENERAL_VALUE, project: id })
+  const openProjects = () => go({ assistant: GENERAL_VALUE, view: "projects" })
+  const goHome = () => go({ assistant: GENERAL_VALUE })
   const target = parseTarget(value)
-  const openConversation = (c: Conversation) => {
-    onNavigate({ assistant: valueOf(targetOf(c)), conversation: c.id })
-    setDrawerOpen(false)
-  }
+  const openConversation = (c: Conversation) =>
+    go(
+      c.project_id && projectsOn
+        ? { assistant: GENERAL_VALUE, project: c.project_id, conversation: c.id }
+        : { assistant: valueOf(targetOf(c)), conversation: c.id }
+    )
   const startNew = () => onNavigate({ assistant: value })
+  const labelOf = (c: Conversation) =>
+    (c.project_id && projectsOn ? projectName(c.project_id) : undefined) ?? c.target_name ?? null
   const current = target.kind === "assistant" ? assistants.find((a) => a.id === target.id) : undefined
   const speakerName =
     target.kind === "general"
@@ -164,32 +150,6 @@ export function ChatHome({
       ? (history.data?.find((c) => c.target_kind === "collection" && c.target_id === target.id)?.target_name ?? null)
       : null
 
-  const [query, setQuery] = useSessionState(STORAGE_KEYS.chatHistorySearch, "", asString)
-  const words = fold(query).split(/\s+/).filter(Boolean)
-  const shown = words.length
-    ? history.data?.filter((c) => {
-        const hay = fold(`${c.title} ${c.target_name ?? ""}`)
-        return words.every((w) => hay.includes(w))
-      })
-    : history.data
-  const list =
-    words.length && shown?.length === 0 ? (
-      <p className="px-2 py-4 text-label text-muted-foreground">
-        {t("“{{query}}” ile eşleşen sohbet yok.", { query: query.trim() })}
-      </p>
-    ) : (
-      <ConversationList
-        conversations={shown}
-        loading={history.isPending}
-        error={history.error}
-        onRetry={() => void history.refetch()}
-        activeId={conversationId}
-        onOpen={openConversation}
-        onDelete={(id) => remove.mutateAsync(id).then(() => id === conversationId && startNew())}
-        onDeleteAll={() => removeAll.mutateAsync().then(startNew)}
-      />
-    )
-
   const extra =
     target.kind === "collection"
       ? { value, label: t("Koleksiyon: {{name}}", { name: collectionName ?? t("Doküman asistanı") }) }
@@ -200,8 +160,23 @@ export function ChatHome({
         startNew()
         setDrawerOpen(false)
       }}
-      history={list}
-      search={(history.data?.length ?? 0) > 0 ? { value: query, onChange: setQuery } : undefined}
+      history={
+        <ChatHistory activeId={conversationId} labelOf={labelOf} onOpen={openConversation} onCleared={startNew} />
+      }
+      projects={
+        projectsOn && (
+          <ProjectsPanel
+            projects={projects.data}
+            loading={projects.isPending}
+            error={projects.error}
+            onRetry={() => void projects.refetch()}
+            max={projectsMax}
+            activeId={view === null ? projectId : null}
+            onOpen={openProject}
+            onAll={openProjects}
+          />
+        )
+      }
     />
   )
   const startCall =
@@ -233,7 +208,78 @@ export function ChatHome({
         { days: voiceRetentionDays }
       )
     : undefined
-  const title = (conversationId && history.data?.find((c) => c.id === conversationId)?.title) || t("Yeni sohbet")
+  const open = conversationId ? history.data?.find((c) => c.id === conversationId) : undefined
+  const title = open?.title || t("Yeni sohbet")
+  const inProject = projectsOn && projectId !== null && view === null
+  const currentProject = inProject ? projectName(projectId) : undefined
+  const crumbs: Crumb[] =
+    view === "projects" || (projectId !== null && !currentProject)
+      ? [{ label: t("Projeler") }] // proje adı listeden; yüklenene (ya da 404'te) yalnızca "Projeler"
+      : inProject && currentProject
+        ? conversationId
+          ? [{ label: currentProject, onClick: () => openProject(projectId) }, { label: title }]
+          : [{ label: t("Projeler"), onClick: openProjects }, { label: currentProject }]
+        : [{ label: title }]
+  // Kurum projeleri kapattıysa eski proje sohbeti talimatsız sürer (devamda yalnızca conversation_id gider)
+  const orphan = !projectsOn && !!open?.project_id
+  const chat = (slots?: ProjectChatSlots) => (
+    <TargetChat
+      key={slots?.key ?? value}
+      target={slots ? { kind: "general", projectId: slots.projectId } : target}
+      conversationId={conversationId}
+      onActive={(id) =>
+        onNavigate(
+          slots
+            ? { assistant: GENERAL_VALUE, project: slots.projectId, conversation: id }
+            : { assistant: value, conversation: id }
+        )
+      }
+      onNew={slots ? () => onNavigate({ assistant: GENERAL_VALUE, project: slots.projectId }) : startNew}
+      intro={slots ? "" : introOf(t, target, assistants, general?.documents ?? false)}
+      examples={
+        slots ? [] : target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])
+      }
+      notice={target.kind === "general" ? generalVoiceNotice : notice}
+      attachmentMax={attachmentMax}
+      // Genel hedefte ek ve ham dosya kurum anahtarından: dosya ekleme kapalıysa ek düğmesi yok (GY kabul 1)
+      attach={target.kind !== "general" || !!general?.file_upload}
+      rawUpload={target.kind === "general" ? !!(general?.code_exec && general.file_upload) : !!current?.code_exec}
+      images={chatImages(target.kind === "general" ? general?.image_input : current?.image_input, imageInput)}
+      speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
+      welcome={
+        slots ? (
+          slots.welcome
+        ) : (
+          <h2 className="text-2xl font-semibold md:text-display">{t("Merhaba, bugün ne yapalım?")}</h2>
+        )
+      }
+      tools={
+        slots?.tools ?? (
+          <TargetPicker
+            value={value}
+            generalEnabled={generalEnabled}
+            generalDocuments={general?.documents ?? false}
+            assistants={assistants}
+            extra={extra}
+            onPick={(next) => onNavigate({ assistant: next })}
+          />
+        )
+      }
+      afterComposer={slots?.afterComposer}
+      onSend={slots?.onSend}
+      banner={
+        orphan && (
+          <p role="status" className="rounded-md bg-warning/10 px-2.5 py-1.5 text-label text-warning">
+            {t(
+              "Bu sohbet bir projede açılmıştı; kurumun projeleri kapattığı için proje talimatı artık cevaplara eklenmiyor. Sohbete devam edebilirsin."
+            )}
+          </p>
+        )
+      }
+      voice={voice}
+      dictation={dictation}
+    />
+  )
 
   return (
     // Ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır (kabuk başlığı + kenar boşluğu düşülür)
@@ -297,7 +343,7 @@ export function ChatHome({
             </SidePanelHeader>
             <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">{sidebar}</div>
           </SidePanel>
-          <p className="min-w-0 flex-1 truncate text-card-title font-semibold">{title}</p>
+          <ChatTitle crumbs={crumbs} />
           <Button
             variant="ghost"
             size="icon"
@@ -311,37 +357,34 @@ export function ChatHome({
 
         {/* Yalnızca yazışma kayar; başlık satırı (geçmiş, yeni sohbet) ekranda kalır */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:pr-1">
-          <TargetChat
-            key={value}
-            target={target}
-            conversationId={conversationId}
-            onActive={(id) => onNavigate({ assistant: value, conversation: id })}
-            onNew={startNew}
-            intro={introOf(t, target, assistants, general?.documents ?? false)}
-            examples={
-              target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])
-            }
-            notice={target.kind === "general" ? generalVoiceNotice : notice}
-            attachmentMax={attachmentMax}
-            // Genel hedefte ek ve ham dosya kurum anahtarından: dosya ekleme kapalıysa ek düğmesi yok (GY kabul 1)
-            attach={target.kind !== "general" || !!general?.file_upload}
-            rawUpload={target.kind === "general" ? !!(general?.code_exec && general.file_upload) : !!current?.code_exec}
-            images={chatImages(target.kind === "general" ? general?.image_input : current?.image_input, imageInput)}
-            speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
-            welcome={<h2 className="text-2xl font-semibold md:text-display">{t("Merhaba, bugün ne yapalım?")}</h2>}
-            tools={
-              <TargetPicker
-                value={value}
-                generalEnabled={generalEnabled}
-                generalDocuments={general?.documents ?? false}
-                assistants={assistants}
-                extra={extra}
-                onPick={(next) => onNavigate({ assistant: next })}
+          {view === "projects" || projectId ? (
+            !projectsOn ? (
+              <ProjectsOff onBack={goHome} />
+            ) : view === "projects" ? (
+              <ProjectsPage
+                projects={projects.data}
+                loading={projects.isPending}
+                error={projects.error}
+                onRetry={() => void projects.refetch()}
+                max={projectsMax}
+                onOpen={openProject}
               />
-            }
-            voice={voice}
-            dictation={dictation}
-          />
+            ) : (
+              projectId && (
+                <ProjectView
+                  key={projectId}
+                  projectId={projectId}
+                  conversationId={conversationId}
+                  chat={chat}
+                  onOpenConversation={openConversation}
+                  onAll={openProjects}
+                  onHome={goHome}
+                />
+              )
+            )
+          ) : (
+            chat()
+          )}
         </div>
       </section>
     </div>

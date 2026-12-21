@@ -29,6 +29,9 @@ export function TargetChat({
   voice,
   welcome,
   tools,
+  afterComposer,
+  banner,
+  onSend,
   dictation,
 }: {
   target: ConversationTarget
@@ -47,8 +50,14 @@ export function TargetChat({
   voice?: ChatVoice
   /** Boş sohbetin karşılama başlığı (ortada yazma alanı düzeni) */
   welcome: ReactNode
-  /** Yazma alanının alt çubuğu ("kiminle" seçimi) */
+  /** Yazma alanının alt çubuğu ("kiminle" seçimi; projede proje çipi) */
   tools: ReactNode
+  /** Boş sohbette yazma alanının altı (projenin sohbetleri, KPA) */
+  afterComposer?: ReactNode
+  /** Yazma alanının üstünde şerit (kurum projeleri kapattıysa eski proje sohbetinde not, KPA) */
+  banner?: ReactNode
+  /** İleti gönderilince (proje sayfası yazışma düzenine geçer) */
+  onSend?: () => void
   /** Mikrofonla yazdırma düğmesi (GSA Kabul 4) */
   dictation: boolean
 }) {
@@ -83,10 +92,15 @@ export function TargetChat({
     <ChatConversation
       key={chat.chatKey}
       maxChars={messageMax}
-      composerNotice={(pending) => <BudgetNotice pending={pending} />}
+      composerNotice={(pending) => (
+        <>
+          {banner}
+          <BudgetNotice pending={pending} />
+        </>
+      )}
       initialTurns={chat.initialTurns}
       // Süren koşu ve yazılmış mesaj sekmede kalır: başka sayfaya gidip dönünce kaldığı yerden
-      runKey={`chat.${target.kind === "general" ? "general" : target.id}.${activeId ?? "new"}`}
+      runKey={`chat.${target.kind !== "general" ? target.id : target.projectId ? `project-${target.projectId}` : "general"}.${activeId ?? "new"}`}
       onConversation={onActive}
       onNewChat={onNew}
       notice={[
@@ -118,15 +132,17 @@ export function TargetChat({
       label={t("Mesajın")}
       pendingLabel={target.kind === "general" ? t("Genel asistan yazıyor…") : undefined}
       feedback={{ canShare: target.kind === "assistant", give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}
-      send={(messages, onProgress, attachmentIds, action, signal) =>
-        chat.send(messages[messages.length - 1].content, onProgress, attachmentIds, action, signal)
-      }
+      send={(messages, onProgress, attachmentIds, action, signal) => {
+        onSend?.()
+        return chat.send(messages[messages.length - 1].content, onProgress, attachmentIds, action, signal)
+      }}
       approvals={target.kind === "assistant"}
       voice={voice}
       intro={intro}
       examples={examples}
       welcome={welcome}
       composerTools={tools}
+      afterComposer={afterComposer}
       dictation={dictation}
     />
   )

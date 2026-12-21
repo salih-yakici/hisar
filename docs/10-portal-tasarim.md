@@ -475,7 +475,8 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 
 ### Sohbet (ADR-037)
 `/chat?assistant=genel|<asistanId>|collection:<id>&conversation=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
-(Panel ve Playground yalnızca yönetici).
+(Panel ve Playground yalnızca yönetici). Kişisel projeler: `&project=<projeId>` (proje sayfası; konuşmayla proje sohbeti),
+`&view=projects` (Tüm projeler).
 - **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi, yazma
   alanı ve altında örnek sorular; ilk iletiden sonra (ya da geçmişten açılan konuşmada) yazışma ortalı sütunda akar,
   yazma alanı alta yapışır. Yazma alanı çerçeveli kutu; alt çubukta ek düğmesinden sonra aranabilir **kiminle
@@ -490,6 +491,24 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   arama ve kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
   Başlık satırında açık konuşmanın başlığı (yoksa "Yeni sohbet"). Mobilde geçmiş düğmesi ("Geçmişi aç") çekmeceyi
   açar, başlık satırında ayrıca Yeni sohbet (+). Sohbetleri yalnızca kişi görür (ADR-032).
+- **Kişisel projeler (KPA, ADR-110):** geçmiş panelinde Sohbetler'in üstünde **Projeler** bölümü: en son güncellenen 4
+  proje, "Tüm projeler (N)" ve + (Yeni proje); proje yoksa yönlendiren cümle ("… proje aç"), sınır doluysa + pasif ve
+  "Proje sınırın doldu (N / M)…". **Tüm projeler** sayfası: kartlar (ad, talimatın ilk satırı ya da "Talimat yok", sohbet
+  sayısı ve güncelleme tarihi), "N / M proje", Yeni proje; dört durum. **Proje sayfası:** ad, "Yalnızca sen görürsün ·
+  N sohbet", Düzenle / Sil; yazma alanı (asistan seçicinin yerinde "Proje: <ad>" çipi; proje sohbeti yalnızca genel
+  asistanla), altında "Bu projedeki sohbetler" (`GET /conversations?project_id=`), yanda (dar ekranda altta) talimat
+  kartı: saklanan metin (kayıtta maskelendiyse maskeli hâli; ekranda ayrıca not yok), "N / M karakter", talimat yoksa ne
+  yazılacağı. İlk iletiyle başlık ve kart kalkar, yazışma düzenine geçilir (akan cevap kesilmez); proje sohbetinin
+  üstünde "<ad> projesinde · proje talimatıyla", başlık satırında konum "Projeler › <ad>" / "<ad> › <sohbet>". Yeni
+  sohbet `project_id` ile açılır; devamda yalnızca `conversation_id` gider (proje sunucuda konuşmadan). Geçmişte proje
+  sohbeti proje adıyla. **Form** (yeni ve düzenle tek diyalog; react-hook-form + zod): ad 1–80, talimat isteğe bağlı,
+  sınırı ve sayacı kurumdan (`project_instructions_chars`); `POST` `Idempotency-Key`, düzenlemede yalnızca değişen alan.
+  Kayıtta koruma engeli talimatın altında talimata özgü metinle (`errorMessage(error, "instructions")`), sınır dolu /
+  koruma servisi yok formun altında. **Silme onayı** sohbet sayısıyla (`conversation_count`): "Projeyi ve N sohbeti sil".
+  **404** `project_not_found`: "Proje bulunamadı" (varlığı ele vermez, kurum yöneticilerinin de açamadığını söyler).
+  **Kurumda kapalı** (`projects_per_user = 0` ya da genel asistan kapalı): Projeler bölümü yok, proje adresleri "Projeler
+  kurumunda kapalı" ekranı (403 `projects_disabled` de aynı ekran; projelerin silinmediğini söyler), eski proje sohbeti
+  talimatsız sürer ve yazma alanının üstünde bunu söyleyen şerit; geçmişte proje adı yerine hedef adı.
 - Ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır, başlık satırı yerinde kalır.
 - Geçmişte arama (başlık ve hedef adı; Türkçe harf ve aksan duyarsız). Sekme arkadayken koşu biterse ya da onay beklemeye
   geçerse başlık "● Tamamlandı · …" / "● Onayını bekliyor · …"; sekmeye dönünce kalkar (Playground'da da).

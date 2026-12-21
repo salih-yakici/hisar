@@ -20,6 +20,10 @@ const searchSchema = z.object({
   assistant: z.string().max(60).optional().catch(undefined),
   /** açık konuşma */
   conversation: z.string().uuid().optional().catch(undefined),
+  /** kişisel proje (KPA): sayfası ya da (konuşmayla) sohbeti */
+  project: z.string().uuid().optional().catch(undefined),
+  /** "Tüm projeler" */
+  view: z.enum(["projects"]).optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_app/chat")({
@@ -31,7 +35,7 @@ export const Route = createFileRoute("/_app/chat")({
 function ChatPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Sohbet"))
-  const { assistant, conversation } = Route.useSearch()
+  const { assistant, conversation, project, view } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const tenant = useTenant()
   const assistants = useAssistants()
@@ -82,8 +86,14 @@ function ChatPage() {
       <ChatHome
         value={value}
         conversationId={conversation ?? null}
+        projectId={project ?? null}
+        view={view ?? null}
         onNavigate={(next) =>
-          void navigate({ search: next, replace: !next.conversation || next.conversation === conversation })
+          void navigate({
+            search: next,
+            // Hedef seçimi adresi değiştirir; konuşma, proje ve "Tüm projeler" geri tuşuyla dönülebilir
+            replace: (!next.conversation && !next.project && !next.view) || next.conversation === conversation,
+          })
         }
         generalEnabled={generalEnabled}
         general={

@@ -52,6 +52,7 @@ export function ChatConversation({
   voice,
   welcome,
   composerTools,
+  afterComposer,
   dictation = false,
   maxChars = TENANT_LIMITS_DEFAULT.chat_message_max_chars,
 }: {
@@ -105,6 +106,8 @@ export function ChatConversation({
   welcome?: ReactNode
   /** Yazma alanının alt çubuğunda ek düğmesinden sonra (Sohbet ekranında "kiminle" seçimi) */
   composerTools?: ReactNode
+  /** Boş sohbette (karşılama düzeninde) yazma alanının altı: projenin sohbetleri (KPA) */
+  afterComposer?: ReactNode
   /** Mikrofonla yazdırma (GSA Kabul 4): döküm yazma alanındaki metnin sonuna eklenir, gönderilmez */
   dictation?: boolean
   /** İletinin en çok uzunluğu: çağıran kurumdan verir (`useTenantLimits`); verilmezse önerilen varsayılan */
@@ -243,10 +246,12 @@ export function ChatConversation({
       className={cn("flex flex-1 flex-col gap-4", framed && "mx-auto w-full max-w-3xl", centered && "justify-center")}
     >
       {centered ? (
-        <div className="flex flex-col items-center gap-2 text-center">
-          {welcome}
-          <p className="text-muted-foreground">{intro}</p>
-        </div>
+        (welcome || intro) && (
+          <div className="flex flex-col items-center gap-2 text-center">
+            {welcome}
+            {intro && <p className="text-muted-foreground">{intro}</p>}
+          </div>
+        )
       ) : turns.length === 0 ? (
         <div className="flex flex-col gap-3 rounded-lg border border-dashed bg-card p-5">
           <p className="text-muted-foreground">{intro}</p>
@@ -353,6 +358,7 @@ export function ChatConversation({
         />
       </form>
       {centered && exampleList}
+      {centered && afterComposer}
       <div ref={endRef} />
     </section>
   )
