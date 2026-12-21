@@ -136,19 +136,24 @@ describe("sihirbaz › Yetenekler: kapalı yetenek tek satır (SAS)", () => {
     expect(screen.queryByText(/söylediği yazıya dökülür/)).toBeNull()
   })
 
-  it("kurulumda kapalı notu ve betikli skill uyarısı kapalı anahtarda da görünür; kapalı araç seçilebilir (ATA)", async () => {
+  it("kurulumda kapalı notu ve betikli skill uyarısı kapalı anahtarda da görünür; satır pasif ve rozetli", async () => {
     available = false
     const user = renderStep(["rapor"])
     await openSection(user, /Araçlar/)
     const code = screen.getByRole("checkbox", { name: "Kod çalıştırma (sandbox)" })
-    expect(code).toBeEnabled()
+    expect(code).toBeDisabled()
     expect(code.closest("label")).toHaveTextContent("Kurulumda kapalı")
     expect(screen.getByText(/Kod çalıştırma bu kurulumda henüz kapalı/)).toBeInTheDocument()
     expect(screen.getByText(/Seçili skill betik içeriyor \(Rapor yazımı\)/)).toBeInTheDocument()
-    // Ayar saklanır: seçilince alan açılır, kurulum kapalıyken ağ anahtarı çıkmaz
-    await user.click(code)
-    expect(code).toBeChecked()
-    expect(screen.queryByRole("switch", { name: "İnternete çıkabilir" })).toBeNull()
+  })
+
+  it("Web tarayıcısı kurulumda kapalıyken pasif; rozet ve neden görünür", async () => {
+    const user = renderStep() // tarayıcı kurulumda kapalı (varsayılan)
+    await openSection(user, /Araçlar/)
+    const browser = screen.getByRole("checkbox", { name: "Web tarayıcısı" })
+    expect(browser).toBeDisabled()
+    expect(browser.closest("label")).toHaveTextContent("Kurulumda kapalı")
+    expect(screen.getByText(/Web tarayıcısı bu kurulumda henüz kapalı/)).toBeInTheDocument()
   })
 })
 

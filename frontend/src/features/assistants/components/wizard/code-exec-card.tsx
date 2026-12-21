@@ -9,7 +9,7 @@ import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { InlineError } from "@/components/shared/inline-error"
 
 /** Kod çalıştırma (ADR-042): sandbox'ta Python / bash, dosya üretimi; ağsız ve yalıtılmış. Yetenekler › Araçlar'da tek
- * satır (ATA); kurulumda kapalıyken de seçilebilir (ayar saklanır), nedeni satırın altında. */
+ * satır (ATA); kurulumda kapalıyken pasif (seçilemez), rozet ve nedeni satırın altında. */
 export function CodeExecCard({ form, available = true }: { form: Form; available?: boolean }) {
   const { t } = useTranslation()
   const skills = useSkills()
@@ -32,6 +32,7 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
           )}
           checked={field.value}
           onChange={field.onChange}
+          disabled={!available}
           badges={!available && <StatusBadge tone="neutral">{t("Kurulumda kapalı")}</StatusBadge>}
         >
           {!available && (

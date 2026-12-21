@@ -1,6 +1,6 @@
 /** "Sunum hazırla" satırı (SM, ATA): seçim `tools` listesine `create_presentation` yazar; kurulumda kapalıysa rozet ve
- * not görünür, yine seçilebilir (ayar saklanır); Araçlar'da bir kez çıkar. Kurumda kapalıysa (GY 9c) rozet ve not,
- * seçim silinmez; izinliye Ayarlar bağlantısı, izinsize "kurum yöneticisi açınca". */
+ * not görünür, satır pasif (seçili kalmışsa kapatılabilir); Araçlar'da bir kez çıkar. Kurumda kapalıysa (GY 9c) pasif,
+ * rozet ve not, seçim silinmez; izinliye Ayarlar bağlantısı, izinsize "kurum yöneticisi açınca". */
 import { useEffect } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
@@ -96,14 +96,12 @@ describe("sihirbaz › Sunum hazırla kartı (SM)", () => {
     expect(within(screen.getByRole("group", { name: "Belge üretimi" })).getByRole("checkbox", SWITCH)).toBeChecked()
   })
 
-  it("kurulumda kapalı: rozet ve not görünür, yine seçilebilir (ATA)", async () => {
-    const user = await renderCard({ installed: false })
+  it("kurulumda kapalı: satır pasif, rozet ve not görünür", async () => {
+    await renderCard({ installed: false })
     const toggle = screen.getByRole("checkbox", SWITCH)
-    expect(toggle).toBeEnabled()
+    expect(toggle).toBeDisabled()
     expect(toggle.closest("label")).toHaveTextContent("Kurulumda kapalı")
     expect(screen.getByText(/Sunum hazırlama bu kurulumda henüz kapalı/)).toBeInTheDocument()
-    await user.click(toggle)
-    expect(latest).toEqual(["create_presentation"])
   })
 
   it("kurulumda kapalıyken seçili kalmış araç kapatılabilir", async () => {
@@ -114,9 +112,9 @@ describe("sihirbaz › Sunum hazırla kartı (SM)", () => {
     expect(latest).toEqual([])
   })
 
-  it("kurumda kapalı, izinli: rozet, not ve Ayarlar bağlantısı; seçilebilir (ATA)", async () => {
+  it("kurumda kapalı, izinli: satır pasif, rozet, not ve Ayarlar bağlantısı", async () => {
     await renderCard({ tenantAllowed: 0, canManage: true })
-    expect(screen.getByRole("checkbox", SWITCH)).toBeEnabled()
+    expect(screen.getByRole("checkbox", SWITCH)).toBeDisabled()
     expect(screen.getByRole("checkbox", SWITCH).closest("label")).toHaveTextContent("Kurumda kapalı")
     expect(
       screen.getByText(/Kurumunda sunum hazırlama kapalı; açılana kadar asistan sunum hazırlamaz. Seçim saklanır./)
@@ -127,7 +125,7 @@ describe("sihirbaz › Sunum hazırla kartı (SM)", () => {
 
   it("kurumda kapalı, izinsiz: 'kurum yöneticisi açınca', bağlantı yok", async () => {
     await renderCard({ tenantAllowed: 0 })
-    expect(screen.getByRole("checkbox", SWITCH)).toBeEnabled()
+    expect(screen.getByRole("checkbox", SWITCH)).toBeDisabled()
     expect(
       screen.getByText(
         "Kurumunda sunum hazırlama kapalı; kurum yöneticisi açınca asistan sunum hazırlar. Seçim saklanır."

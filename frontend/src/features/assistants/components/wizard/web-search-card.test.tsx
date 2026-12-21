@@ -1,5 +1,5 @@
 /** "İnternette ara" satırı (WA, ATA): seçim `tools` listesine `web_search` yazar; kurulum ya da kurum kapalıysa not
- * gösterir (kapalıyken de seçilebilir), seçiliyken yurt dışı aktarım notu görünür. Araçlar'da bir kez çıkar. */
+ * ve rozet gösterir (kurulumda kapalıyken pasif, kurumda kapalıyken seçilebilir), seçiliyken yurt dışı aktarım notu görünür. Araçlar'da bir kez çıkar. */
 import { useEffect } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
@@ -106,15 +106,13 @@ describe("sihirbaz › İnternette ara kartı (WA)", () => {
     )
   })
 
-  it("kurulumda kapalı: seçilebilir (ayar saklanır), rozet ve not görünür, kurum ayarı okunmaz (ATA)", async () => {
-    const { user, fetch } = await renderCard({ installed: false })
+  it("kurulumda kapalı: satır pasif, rozet ve not görünür, kurum ayarı okunmaz", async () => {
+    const { fetch } = await renderCard({ installed: false })
     const toggle = screen.getByRole("checkbox", SWITCH)
-    expect(toggle).toBeEnabled()
+    expect(toggle).toBeDisabled()
     expect(toggle.closest("label")).toHaveTextContent("Kurulumda kapalı")
     expect(screen.getByText(/İnternette arama bu kurulumda henüz kapalı/)).toBeInTheDocument()
     expect(fetch.mock.calls.some(([url]) => String(url).includes("web-search"))).toBe(false)
-    await user.click(toggle)
-    expect(latest).toEqual(["web_search"])
   })
 
   it("kurulumda kapalıyken seçili kalmışsa kapatılabilir", async () => {

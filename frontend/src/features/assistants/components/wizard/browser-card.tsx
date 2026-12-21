@@ -9,7 +9,7 @@ import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { InlineError } from "@/components/shared/inline-error"
 
 /** `noDomains`: kurumun izin listesi boş (rota okur; liste yalnızca yöneticiye açık, bilinmiyorsa uyarı yok).
- * Yetenekler › Araçlar › İnternet'te tek satır (ATA); kurulumda kapalıyken de seçilebilir, nedeni altında. */
+ * Yetenekler › Araçlar › İnternet'te tek satır (ATA); kurulumda kapalıyken pasif, rozet ve nedeni altında. */
 export function BrowserCard({
   form,
   available = false,
@@ -35,6 +35,7 @@ export function BrowserCard({
           )}
           checked={field.value}
           onChange={field.onChange}
+          disabled={!available}
           badges={!available && <StatusBadge tone="neutral">{t("Kurulumda kapalı")}</StatusBadge>}
         >
           {enabled && (

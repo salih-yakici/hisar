@@ -1,7 +1,7 @@
 /** "İnternette ara" kartı (WA, ADR-107): seçilince asistanın `tools` listesine `web_search` girer. Aramanın yapılması
  * için ayrıca kurulumda (`/auth/me` features.web_search) ve kurumda (Koruma › İnternette arama) açık olmalı.
- * Yetenekler › Araçlar › İnternet'te tek satır (ATA); kurulumda ya da kurumda kapalıyken de seçilebilir (ayar saklanır),
- * nedeni satırın altında. */
+ * Yetenekler › Araçlar › İnternet'te tek satır (ATA); kurulumda kapalıyken pasif (seçili kalmışsa kapatılabilir), kurumda
+ * kapalıyken seçilebilir; rozet ve nedeni satırın altında. */
 import { Link } from "@tanstack/react-router"
 import { useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
@@ -36,6 +36,8 @@ export function WebSearchCard({ form, installed = false }: { form: Form; install
       )}
       checked={checked}
       onChange={toggle}
+      // Kurulumda kapalıyken açılamaz; seçili kalmışsa kapatılabilir (araç sınırına sayılır). Kurumda kapalıyken seçilebilir.
+      disabled={!installed && !checked}
       badges={
         !installed ? (
           <StatusBadge tone="neutral">{t("Kurulumda kapalı")}</StatusBadge>

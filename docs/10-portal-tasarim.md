@@ -404,8 +404,10 @@ ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. Form
 bölüm açılır. Araçlar'da yerleşik araçların hepsi tek desende, alt başlıkla gruplu ve her biri tek satır (kutucuk, ad,
 kısa açıklama; seçilince uzun açıklama ve satırın kendi ayarları): **Hesap ve kod** (Hesapla, Kod çalıştırma),
 **İnternet** (İnternette ara, Web tarayıcısı), **Belge üretimi** (Sunum hazırla); sayaç görünen satırları sayar.
-Kurulumda ya da kurumda kapalı araç seçilebilir (ayar saklanır, açılınca çalışır): satırda "Kurulumda kapalı" /
-"Kurumda kapalı" rozeti, nedeni altında. Belge araçları (Dokümanlarda ara / listele / baştan sona oku) ve arama kipi
+Kurulumda ya da kurumda kapalı araç satırında "Kurulumda kapalı" / "Kurumda kapalı" rozeti ve nedeni altında;
+seçilebilirlik aracın kendi kuralıyla (Kod çalıştırma ve Web tarayıcısı kurulumda kapalıyken pasif; İnternette ara
+kurulumda kapalıyken pasif, kurumda kapalıyken seçilebilir; Sunum hazırla kapalıyken pasif; seçili kalmış olan
+kapatılabilir; aşağıdaki paragraflar). Belge araçları (Dokümanlarda ara / listele / baştan sona oku) ve arama kipi
 ② Bilgi tabanı › **Belgeleri nasıl kullansın?**'da; araç sınırı belge araçlarını da sayar, sınır hatası
 (`tool_limit_reached`) Yetenekler › Araçlar'ı açar ve Bilgi tabanı bölümünde de görünür. Sağ özette (ATA) yalnızca
 dolu satırlar: Bilgi tabanı (koleksiyonlar; belge araçları "Belgeleri kullanma"), Model, Araçlar, Skill'ler, Bağlı
@@ -734,14 +736,14 @@ yayındaki sürümü (yoksa taslağı) katalog YAML'ı olarak indirir; bildirim 
 
 **Web tarayıcısı (TA, ADR-078):** ③ Yetenekler › Araçlar › İnternet'te "Web tarayıcısı" satırı (kutucuk + kısa
 açıklama; seçilince ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadığı). Platform kapalıyken
-(`features.browser`) "Kurulumda kapalı" rozeti ve not, yine seçilebilir (ATA; ayar saklanır); açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Koruma › İnternet erişimi bağlantısı. Özetin
+(`features.browser`) devre dışı, "Kurulumda kapalı" rozeti ve açıklama; açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Koruma › İnternet erişimi bağlantısı. Özetin
 Araçlar satırında "Web tarayıcısı". Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
 
 **Sunum hazırla (SM, ADR-108):** ③ Yetenekler › Araçlar › Belge üretimi'nde "Sunum hazırla" satırı: seçilince
 `tools`'a `create_presentation` girer (araç sayısına dahil). Kurulumda sunum motoru kapalıysa
-(`/auth/me` › `features.presentations`) "Kurulumda kapalı" rozeti ve not; yine seçilebilir (ATA; ayar saklanır). Açıkken Ayarlar › Sunum
+(`/auth/me` › `features.presentations`) satır pasif, "Kurulumda kapalı" rozeti ve not; seçili kalmışsa kapatılabilir. Açıkken Ayarlar › Sunum
 şablonları bağlantısı. Kurumda sunum hazırlama kapalıysa (GY 9c; `/tenants/me` › `limits.presentations_allowed`,
-`useTenantLimits`) "Kurumda kapalı" rozeti ve not; seçilebilir, seçim silinmez, kurum açınca çalışır (ATA). Notta `docgen.templates.manage`
+`useTenantLimits`) satır yine pasif, "Kurumda kapalı" rozeti ve not; seçim silinmez, kurum açınca geri gelir. Notta `docgen.templates.manage`
 izinliye Ayarlar › Sunum şablonları bağlantısı, öbürüne "kurum yöneticisi açınca asistan sunum hazırlar" (izin
 sihirbaza `canManagePresentations` propuyla rotadan gelir). Sohbette adım "Sunum hazırladı: “<başlık>”".
 

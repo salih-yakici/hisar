@@ -1,7 +1,8 @@
 /** "Sunum hazırla" kartı (SM; maket kayıt §5, `WebSearchCard` emsali): seçilince asistanın `tools` listesine
  * `create_presentation` girer. Koşuda araç yalnızca kurulumda sunum motoru (`/auth/me` features.presentations) ve
  * kurumda sunum hazırlama (`/tenants/me` limits.presentations_allowed, GY 9c) açıkken verilir. Yetenekler › Araçlar ›
- * Belge üretimi'nde tek satır (ATA); biri kapalıyken de seçilebilir (seçim saklanır, açılınca çalışır), nedeni altında. Kurum notunda Ayarlar bağlantısı
+ * Belge üretimi'nde tek satır (ATA); biri kapalıyken pasif ve rozetli, seçim silinmez (açılınca geri gelir), seçili kalmışsa
+ * kapatılabilir; nedeni altında. Kurum notunda Ayarlar bağlantısı
  * yalnızca anahtarı değiştirebilene (`canManage`); öbürüne "kurum yöneticisi açar". */
 import { Link } from "@tanstack/react-router"
 import { useWatch } from "react-hook-form"
@@ -43,6 +44,7 @@ export function PresentationCard({
       )}
       checked={checked}
       onChange={toggle}
+      disabled={(!installed || tenantOff) && !checked}
       badges={
         !installed ? (
           <StatusBadge tone="neutral">{t("Kurulumda kapalı")}</StatusBadge>
