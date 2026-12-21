@@ -237,6 +237,13 @@ describe("Proje › kurumda genel sohbet kapalı", () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ assistant: "a1" }))
   })
 
+  it("kurumda asistan da yoksa dönüş düğmesi yok (kapalı genel sohbete gönderilmez)", async () => {
+    stubApi(generalOff({ "/assistants": [] }))
+    await renderRoute(PAGE, MEMBER)
+    expect(await screen.findByRole("heading", { name: "Genel sohbet kurumunda kapalı" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Sohbete dön" })).toBeNull()
+  })
+
   it("eski proje sohbetinde 'kurum projeleri kapattı' şeridi yok", async () => {
     stubApi(generalOff())
     await renderRoute(`/chat?assistant=general&conversation=${CID}`, MEMBER)

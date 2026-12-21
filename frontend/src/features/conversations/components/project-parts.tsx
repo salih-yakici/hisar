@@ -158,7 +158,7 @@ export function ProjectTag({ name }: { name: string }) {
 }
 
 /** 404 / 403 ekranı: kart, açıklama ve tek dönüş düğmesi. */
-function NoticeScreen({ title, text, action }: { title: string; text: string; action: ReactNode }) {
+function NoticeScreen({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
   return (
     <div className="flex flex-1 items-center justify-center py-8">
       <div className="flex max-w-md flex-col items-start gap-2.5 rounded-xl border bg-card p-6">
@@ -194,8 +194,9 @@ export function ProjectsOff({ onBack }: { onBack: () => void }) {
   )
 }
 
-/** Kurumda genel sohbet kapalı: projeler genel sohbetin içinde, bu yüzden açılamaz (kısıt değil, genel asistan anahtarı). */
-export function GeneralOff({ onBack }: { onBack: () => void }) {
+/** Kurumda genel sohbet kapalı: projeler genel sohbetin içinde, bu yüzden açılamaz (kısıt değil, genel asistan anahtarı).
+ * `onBack` yoksa (kurumda kullanılabilir asistan da yok) dönüş düğmesi yok: gidilecek açık sohbet yok. */
+export function GeneralOff({ onBack }: { onBack?: () => void }) {
   const { t } = useTranslation()
   return (
     <NoticeScreen
@@ -203,7 +204,7 @@ export function GeneralOff({ onBack }: { onBack: () => void }) {
       text={t(
         "Projeler genel sohbetin içinde çalışır; kurum yöneticin genel sohbeti kapattığı için şu an açılamaz. Projelerin silinmedi; genel sohbet yeniden açıldığında burada görünür."
       )}
-      action={<Button onClick={onBack}>{t("Sohbete dön")}</Button>}
+      action={onBack && <Button onClick={onBack}>{t("Sohbete dön")}</Button>}
     />
   )
 }

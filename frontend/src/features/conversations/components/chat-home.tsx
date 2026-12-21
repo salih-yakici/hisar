@@ -360,8 +360,8 @@ export function ChatHome({
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:pr-1">
           {view === "projects" || projectId ? (
             !generalEnabled ? (
-              // Genel sohbet kapalı: kurumun ilk asistanına (rota varsayılanı)
-              <GeneralOff onBack={() => go({ assistant: assistants[0]?.id ?? GENERAL_VALUE })} />
+              // Genel sohbet kapalı: kurumun ilk asistanına (rota varsayılanı); asistan yoksa düğme yok
+              <GeneralOff onBack={assistants[0] && (() => go({ assistant: assistants[0].id }))} />
             ) : !projectsOn ? (
               <ProjectsOff onBack={goHome} />
             ) : view === "projects" ? (
