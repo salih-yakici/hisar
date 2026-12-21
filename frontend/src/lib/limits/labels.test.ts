@@ -132,10 +132,12 @@ describe("kısıt etiketi ve biçimi", () => {
 
   it("proje kısıtlarının panel adı ve birimi var; kullanıcı başına projede 0 kapalı (KPA)", () => {
     expect(limitLabel("projects_per_user")).toBe("Kullanıcı başına proje (0 = kurumda kapalı)")
-    expect(limitLabel("project_instructions_chars")).toBe("Proje talimatı (karakter)")
+    expect(limitLabel("project_instructions_chars")).toBe("Proje talimatı (karakter; 0 = talimat yazılamaz)")
     expect(formatLimit("projects_per_user", 20)).toBe("20")
     expect(formatLimit("projects_per_user", 0)).toBe("kapalı")
     expect(formatLimit("project_instructions_chars", 4000)).toBe("4.000")
+    // Sunucuda 0 talimat yazılamaz demek; panel "sınırsız" göstermez
+    expect(formatLimit("project_instructions_chars", 0)).toBe("kapalı")
   })
 
   it("plan kısıtlarının panel adı ve birimi var; plana geçişte 0 kapalı (PY)", () => {

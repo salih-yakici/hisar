@@ -212,6 +212,39 @@ describe("Proje › 404, 403 ve kısıt 0", () => {
   })
 })
 
+describe("Proje › kurumda genel sohbet kapalı", () => {
+  const ASSISTANT = {
+    id: "a1",
+    slug: "hukuk",
+    name: "Hukuk asistanı",
+    description: null,
+    avatar: null,
+    published_version: 1,
+    code_exec: false,
+    voice: false,
+    example_questions: [],
+  }
+  const generalOff = (over: Routes = {}) =>
+    routes({ "/tenants/me": { ...TENANT, general_assistant: false }, "/assistants": [ASSISTANT], ...over })
+
+  it("proje adresi nedeni genel sohbet olan ekranı gösterir; düğme kurumun asistanına, proje isteği yok", async () => {
+    const fetch = stubApi(generalOff())
+    const { router } = await renderRoute(PAGE, MEMBER)
+    expect(await screen.findByRole("heading", { name: "Genel sohbet kurumunda kapalı" })).toBeInTheDocument()
+    expect(screen.queryByText("Projeler kurumunda kapalı")).toBeNull()
+    expect(fetch.mock.calls.some(([url]) => /\/projects(\/|$|\?)/.test(String(url)))).toBe(false)
+    await userEvent.click(screen.getByRole("button", { name: "Sohbete dön" }))
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ assistant: "a1" }))
+  })
+
+  it("eski proje sohbetinde 'kurum projeleri kapattı' şeridi yok", async () => {
+    stubApi(generalOff())
+    await renderRoute(`/chat?assistant=general&conversation=${CID}`, MEMBER)
+    await screen.findByRole("textbox", { name: "Mesajın" })
+    expect(screen.queryByText(/kurumun projeleri kapattığı için/)).toBeNull()
+  })
+})
+
 describe("Proje › panel", () => {
   it("geçmiş panelinde Projeler Sohbetler'in üstünde; proje sohbeti proje adıyla", async () => {
     stubApi(routes())

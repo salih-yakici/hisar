@@ -17,7 +17,7 @@ import { ChatSidebar } from "./chat-sidebar"
 import { ChatTitle, type Crumb } from "./chat-title"
 import { TargetChat } from "./target-chat"
 import { TargetPicker } from "./target-picker"
-import { ProjectsOff } from "./project-parts"
+import { GeneralOff, ProjectsOff } from "./project-parts"
 import { ProjectsPage } from "./projects-page"
 import { ProjectsPanel } from "./projects-panel"
 import { ProjectView, type ProjectChatSlots } from "./project-view"
@@ -221,7 +221,8 @@ export function ChatHome({
           : [{ label: t("Projeler"), onClick: openProjects }, { label: currentProject }]
         : [{ label: title }]
   // Kurum projeleri kapattıysa eski proje sohbeti talimatsız sürer (devamda yalnızca conversation_id gider)
-  const orphan = !projectsOn && !!open?.project_id
+  // Yalnızca kısıt 0 nedeniyle (genel sohbet kapalıysa neden o; projeyle ilgili şerit yok)
+  const orphan = generalEnabled && !projectsOn && !!open?.project_id
   const chat = (slots?: ProjectChatSlots) => (
     <TargetChat
       key={slots?.key ?? value}
@@ -358,7 +359,10 @@ export function ChatHome({
         {/* Yalnızca yazışma kayar; başlık satırı (geçmiş, yeni sohbet) ekranda kalır */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:pr-1">
           {view === "projects" || projectId ? (
-            !projectsOn ? (
+            !generalEnabled ? (
+              // Genel sohbet kapalı: kurumun ilk asistanına (rota varsayılanı)
+              <GeneralOff onBack={() => go({ assistant: assistants[0]?.id ?? GENERAL_VALUE })} />
+            ) : !projectsOn ? (
               <ProjectsOff onBack={goHome} />
             ) : view === "projects" ? (
               <ProjectsPage

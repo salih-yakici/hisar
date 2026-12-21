@@ -506,9 +506,11 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   Kayıtta koruma engeli talimatın altında talimata özgü metinle (`errorMessage(error, "instructions")`), sınır dolu /
   koruma servisi yok formun altında. **Silme onayı** sohbet sayısıyla (`conversation_count`): "Projeyi ve N sohbeti sil".
   **404** `project_not_found`: "Proje bulunamadı" (varlığı ele vermez, kurum yöneticilerinin de açamadığını söyler).
-  **Kurumda kapalı** (`projects_per_user = 0` ya da genel asistan kapalı): Projeler bölümü yok, proje adresleri "Projeler
-  kurumunda kapalı" ekranı (403 `projects_disabled` de aynı ekran; projelerin silinmediğini söyler), eski proje sohbeti
-  talimatsız sürer ve yazma alanının üstünde bunu söyleyen şerit; geçmişte proje adı yerine hedef adı.
+  **Kurumda kapalı** (`projects_per_user = 0`): Projeler bölümü yok, proje adresleri "Projeler kurumunda kapalı" ekranı
+  (403 `projects_disabled` de aynı ekran; projelerin silinmediğini söyler), eski proje sohbeti talimatsız sürer ve yazma
+  alanının üstünde bunu söyleyen şerit; geçmişte proje adı yerine hedef adı. **Genel asistan kapalıysa** da Projeler
+  yok; proje adresleri nedeni o olan "Genel sohbet kurumunda kapalı" ekranı ("Sohbete dön" kurumun ilk asistanına),
+  proje şeridi yok. Panelde "Proje talimatı (karakter; 0 = talimat yazılamaz)", 0 "kapalı" görünür.
 - Ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır, başlık satırı yerinde kalır.
 - Geçmişte arama (başlık ve hedef adı; Türkçe harf ve aksan duyarsız). Sekme arkadayken koşu biterse ya da onay beklemeye
   geçerse başlık "● Tamamlandı · …" / "● Onayını bekliyor · …"; sekmeye dönünce kalkar (Playground'da da).

@@ -193,3 +193,17 @@ export function ProjectsOff({ onBack }: { onBack: () => void }) {
     />
   )
 }
+
+/** Kurumda genel sohbet kapalı: projeler genel sohbetin içinde, bu yüzden açılamaz (kısıt değil, genel asistan anahtarı). */
+export function GeneralOff({ onBack }: { onBack: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <NoticeScreen
+      title={t("Genel sohbet kurumunda kapalı")}
+      text={t(
+        "Projeler genel sohbetin içinde çalışır; kurum yöneticin genel sohbeti kapattığı için şu an açılamaz. Projelerin silinmedi; genel sohbet yeniden açıldığında burada görünür."
+      )}
+      action={<Button onClick={onBack}>{t("Sohbete dön")}</Button>}
+    />
+  )
+}
