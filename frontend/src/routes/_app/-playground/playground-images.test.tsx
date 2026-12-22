@@ -1,6 +1,6 @@
 /** Playground › Dene › resim eki (GR): ek düğmesi resmi yalnızca denenen model görüyorsa (`GET /models` `vision`) ve
  * kurum anahtarı açıksa kabul eder; değilse resim yüklenmez, çipte ne yapılacağı yazar (kural sohbetle aynı). */
-import { screen, waitFor } from "@testing-library/react"
+import { fireEvent, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -135,5 +135,21 @@ describe("Playground › Dene › resim eki", () => {
     await user.selectOptions(await screen.findByRole("combobox", { name: "Model" }), "strong")
     await user.keyboard("{Escape}")
     expect(await screen.findByRole("button", { name: "Dosya veya resim ekle" })).toBeInTheDocument()
+  })
+})
+
+/** Uzun ileti (GSA Kabul 6): Dene'de de sınır kurumdan, aşımda Gönder kapalı; düzen aynı (ataç düğmesi). */
+describe("Playground › Dene › ileti sınırı", () => {
+  it("kurumun sınırı uygulanır", async () => {
+    const limits = { ...tenant(1).limits, chat_message_max_chars: 2000 }
+    stubApi({ ...routes(), "/tenants/me": { ...tenant(1), limits } })
+    const { queryClient } = await renderRoute(PAGE, ADMIN)
+    await waitFor(() => expect(queryClient.getQueryData(tenantMeKeys.me)).toBeDefined())
+    const box = await screen.findByRole("textbox", { name: "Asistanı dene" })
+    fireEvent.change(box, { target: { value: "a".repeat(2001) } })
+    expect(await screen.findByText("1 karakter fazla")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Gönder" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: /^Dosya/ })).toBeInTheDocument() // ataç aynen, "+" yok
+    expect(screen.queryByRole("button", { name: "Ekle" })).toBeNull()
   })
 })

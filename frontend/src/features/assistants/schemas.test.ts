@@ -172,29 +172,30 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
     const { WIZARD_STEPS } = await import("./wizard-steps")
     const behavior = WIZARD_STEPS.find((s) => s.id === "behavior")?.fields
     const capabilities = WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields
-    const names = [
-      "plan_mode",
-      "workflow",
-      "subtasks",
-      "user_memory",
-      "assistant_memory",
-      "plan_approval",
-      "task_memory",
-    ]
+    const names = ["plan_mode", "workflow", "user_memory", "assistant_memory", "plan_approval", "task_memory"]
     for (const name of names) {
       expect(behavior, name).toContain(name)
       expect(capabilities, name).not.toContain(name)
     }
   })
+
+  it("“İşi alt görevlere böl” Yetenekler › Alt asistanlar'da çizilir; hatası oraya döner (ATA K2)", async () => {
+    const { WIZARD_STEPS } = await import("./wizard-steps")
+    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).toContain("subtasks")
+    expect(WIZARD_STEPS.find((s) => s.id === "behavior")?.fields).not.toContain("subtasks")
+  })
 })
 
 describe("arama kipi (RM)", () => {
-  it("üç kip kabul edilir, değer kümesi dışı reddedilir; alan Yetenekler adımında", async () => {
+  it("üç kip kabul edilir, değer kümesi dışı reddedilir; alan Bilgi tabanı adımında (ATA K1)", async () => {
     const { wizardSchema } = await import("./schemas")
     const { WIZARD_STEPS } = await import("./wizard-steps")
     for (const mode of ["auto", "routed", "always"]) expect(wizardSchema.shape.retrieval_mode.parse(mode)).toBe(mode)
     expect(wizardSchema.shape.retrieval_mode.safeParse("never").success).toBe(false)
-    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).toContain("retrieval_mode")
+    expect(WIZARD_STEPS.find((s) => s.id === "knowledge")?.fields).toContain("retrieval_mode")
+    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).not.toContain("retrieval_mode")
+    // Belge araçlarının yazdığı `tools` Yetenekler'de kalır: sınır hatası Araçlar'da açılır (teslim notu 3)
+    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).toContain("tools")
   })
 })
 

@@ -1208,7 +1208,7 @@
           "message": {
             "anyOf": [
               {
-                "maxLength": 4000,
+                "maxLength": 100000,
                 "minLength": 1,
                 "type": "string"
               },
@@ -1222,7 +1222,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ChatMessageIn"
+                  "$ref": "#/components/schemas/PortalChatMessageIn"
                 },
                 "maxItems": 20,
                 "minItems": 1,
@@ -1955,7 +1955,7 @@
           },
           "messages": {
             "items": {
-              "$ref": "#/components/schemas/ChatMessageIn"
+              "$ref": "#/components/schemas/PortalChatMessageIn"
             },
             "maxItems": 20,
             "minItems": 1,
@@ -5093,6 +5093,18 @@
             "title": "Message Count",
             "type": "integer"
           },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
           "target_id": {
             "anyOf": [
               {
@@ -7478,6 +7490,17 @@
             ],
             "title": "User Memory"
           },
+          "voice_call": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Call"
+          },
           "web_search": {
             "anyOf": [
               {
@@ -7628,6 +7651,17 @@
             ],
             "title": "User Memory"
           },
+          "voice_call": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Call"
+          },
           "web_search": {
             "anyOf": [
               {
@@ -7674,10 +7708,22 @@
             "title": "Conversation Id"
           },
           "message": {
-            "maxLength": 4000,
+            "maxLength": 100000,
             "minLength": 1,
             "title": "Message",
             "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
           }
         },
         "required": [
@@ -11140,7 +11186,7 @@
           "message": {
             "anyOf": [
               {
-                "maxLength": 4000,
+                "maxLength": 100000,
                 "minLength": 1,
                 "type": "string"
               },
@@ -11154,7 +11200,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ChatMessageIn"
+                  "$ref": "#/components/schemas/PortalChatMessageIn"
                 },
                 "maxItems": 20,
                 "minItems": 1,
@@ -11168,6 +11214,31 @@
           }
         },
         "title": "PortalChatIn",
+        "type": "object"
+      },
+      "PortalChatMessageIn": {
+        "description": "Portalın durumsuz sohbet iletisi (GSA): gömmenin `ChatMessageIn`'inden ayrı; asıl sınır kurumdan.",
+        "properties": {
+          "content": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "PortalChatMessageIn",
         "type": "object"
       },
       "PresentationTemplateOut": {
@@ -11320,6 +11391,101 @@
           "input"
         ],
         "title": "PreviewIn",
+        "type": "object"
+      },
+      "ProjectIn": {
+        "properties": {
+          "instructions": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProjectIn",
+        "type": "object"
+      },
+      "ProjectOut": {
+        "description": "Kullanıcının kendi projesi. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).\n`conversation_count`: projenin sohbet sayısı (silme onayı).",
+        "properties": {
+          "conversation_count": {
+            "title": "Conversation Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "instructions",
+          "conversation_count",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ProjectOut",
+        "type": "object"
+      },
+      "ProjectPatchIn": {
+        "description": "Verilen alanlar değişir (en az biri).",
+        "properties": {
+          "instructions": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "ProjectPatchIn",
         "type": "object"
       },
       "ProvisionStatus": {
@@ -13134,16 +13300,33 @@
         "type": "object"
       },
       "SessionIn": {
+        "description": "Hedef: tam biri — `assistant_id` (kurumun asistanı) ya da `general: true` (genel sohbet, GSA). İkisi birden,\nhiçbiri ya da `general: false` 422 `validation_error`.",
         "properties": {
           "assistant_id": {
-            "format": "uuid",
-            "title": "Assistant Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assistant Id"
+          },
+          "general": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "General"
           }
         },
-        "required": [
-          "assistant_id"
-        ],
         "title": "SessionIn",
         "type": "object"
       },
@@ -21041,6 +21224,7 @@
     },
     "/chat": {
       "post": {
+        "description": "`project_id` (KPA): yeni sohbeti kişisel projende aç; proje talimatıyla cevaplanır.",
         "operationId": "chat_chat_post",
         "requestBody": {
           "content": {
@@ -21781,7 +21965,7 @@
         "summary": "Delete All Conversations"
       },
       "get": {
-        "description": "Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id` ya da\n`kind=general`; süzgeçsiz bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037).",
+        "description": "Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id`,\n`kind=general` ya da `project_id` (kendi kişisel projenin sohbetleri, KPA); süzgeçsiz bütün konuşmalar (Sohbet\nekranı geçmişi, ADR-037).",
         "operationId": "list_conversations_conversations_get",
         "parameters": [
           {
@@ -21833,6 +22017,23 @@
                 }
               ],
               "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
             }
           }
         ],
@@ -24734,6 +24935,207 @@
           }
         },
         "summary": "Set Logo"
+      }
+    },
+    "/projects": {
+      "get": {
+        "description": "Kendi projelerin, en son güncellenen önce.",
+        "operationId": "list_projects_projects_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectOut"
+                  },
+                  "title": "Response List Projects Projects Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Projects"
+      },
+      "post": {
+        "description": "Talimat kayıtta kurumun koruma kurallarıyla denetlenir (engel `content_blocked`). `Idempotency-Key`: aynı\nanahtar ve gövdeyle tekrar yeni proje açmaz, ilkini döner.",
+        "operationId": "create_project_projects_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Project"
+      }
+    },
+    "/projects/{project_id}": {
+      "delete": {
+        "description": "Proje ve sohbetleri silinir (geri alınamaz).",
+        "operationId": "delete_project_projects__project_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Project"
+      },
+      "get": {
+        "operationId": "get_project_projects__project_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project"
+      },
+      "patch": {
+        "description": "Değişen talimat yeniden denetlenir; yalnızca ad değişikliği denetlenmez.",
+        "operationId": "update_project_projects__project_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectPatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Project"
       }
     },
     "/settings/access-history": {

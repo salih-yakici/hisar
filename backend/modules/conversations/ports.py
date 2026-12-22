@@ -16,13 +16,14 @@ from modules.conversations.contract import (
     Conversation,
     Feedback,
     FeedbackInput,
+    Project,
     Satisfaction,
     StoredMessage,
     Target,
 )
 from modules.evaluation.contract import EvalRecords
 from modules.knowledge.contract import CollectionLookup
-from modules.platform.contract import AuditLog, Members, TenantAccount
+from modules.platform.contract import AuditLog, Idempotency, Members, TenantAccount
 from modules.studio.contract import AssistantLookup, GeneralAssistantLookup
 
 
@@ -87,15 +88,19 @@ class ConversationRepository(Protocol):
         """Konuşmaların işaret ettiği (asistan, koleksiyon) kimlikleri — tutarlılık göstergesi (HS)."""
         ...
 
-    async def list(self, user_id: UUID, target: Target | None, limit: int) -> list[Conversation]: ...
+    async def list(self, user_id: UUID, target: Target | None, limit: int,
+                   project_id: UUID | None = None) -> list[Conversation]:
+        """`project_id`: yalnızca o projenin sohbetleri (KPA)."""
+        ...
 
     async def get(self, user_id: UUID, conversation_id: UUID, *, lock: bool = False) -> Conversation | None: ...
 
     async def messages(self, conversation_id: UUID, last: int | None = None) -> list[StoredMessage]: ...
 
     async def create(self, user_id: UUID, target: Target, title: str,
-                     conversation_id: UUID | None = None) -> Conversation:
-        """`conversation_id`: önceden seçilmiş kimlik (sandbox çalışma alanı anahtarı, ADR-053); yoksa üretilir."""
+                     conversation_id: UUID | None = None, project_id: UUID | None = None) -> Conversation:
+        """`conversation_id`: önceden seçilmiş kimlik (sandbox çalışma alanı anahtarı, ADR-053); yoksa üretilir.
+        `project_id`: kişisel projenin sohbeti (KPA; yalnızca genel hedef, sahibinin projesi — bileşik FK)."""
         ...
 
     async def append(self, conversation: Conversation, messages: list[StoredMessage]) -> None: ...
@@ -109,6 +114,34 @@ class ConversationRepository(Protocol):
     async def delete(self, user_id: UUID, conversation_id: UUID) -> bool: ...
 
     async def delete_all(self, user_id: UUID) -> int: ...
+
+
+class ProjectRepository(Protocol):
+    """Kişisel projeler (göç 0128, KPA): her işlem sahibi kullanıcıya süzülü (kurum yöneticisi dahil başkası yok)."""
+
+    async def list(self, user_id: UUID) -> list[Project]:
+        """En son güncellenen önce."""
+        ...
+
+    async def count(self, user_id: UUID) -> int: ...
+
+    async def lock_owner(self, user_id: UUID) -> None:
+        """Kişinin proje yazmalarını işlem sonuna kadar sıralar (eşzamanlı açmada sayı sınırı aşılmaz)."""
+        ...
+
+    async def get(self, user_id: UUID, project_id: UUID) -> Project | None: ...
+
+    async def create(self, user_id: UUID, name: str, instructions: str) -> Project: ...
+
+    async def update(self, user_id: UUID, project_id: UUID, name: str, instructions: str) -> Project | None: ...
+
+    async def conversation_ids(self, user_id: UUID, project_id: UUID) -> list[UUID]:
+        """Projenin sohbetleri (silmede resim anahtarları için)."""
+        ...
+
+    async def delete(self, user_id: UUID, project_id: UUID) -> bool:
+        """Proje ve sohbetleri (CASCADE); yoksa False."""
+        ...
 
 
 class AttachmentRepository(Protocol):
@@ -134,8 +167,10 @@ class AttachmentRepository(Protocol):
         """Resim eki (GR): metinsiz satır, nesne anahtarıyla."""
         ...
 
-    async def image_keys(self, user_id: UUID, conversation_id: UUID | None = None) -> list[str]:
-        """Kişinin (verilirse o konuşmanın) konuşmalarına bağlı resim anahtarları."""
+    async def image_keys(self, user_id: UUID, conversation_id: UUID | None = None,
+                         conversation_ids: list[UUID] | None = None) -> list[str]:
+        """Kişinin (verilirse o konuşmanın ya da konuşmaların, ör. bir projenin; KPA) konuşmalarına bağlı resim
+        anahtarları — tek sorgu."""
         ...
 
 
@@ -153,20 +188,25 @@ class PublishedSkills(Protocol):
 
 
 class ConversationsUnit(Protocol):
-    """Kiracı bağlamlı tek transaction: conversations tabloları + denetim (platform) + kısıtlar. Bileşimin kiracı
-    işlemi sağlar (M6 K3). Diğer modüllerin verisi sahiplerinin dar okuma sözleşmeleriyle: `users`, `tenants`
-    (platform), `assistants`, `general_assistant`, `skills` (studio), `collections` (knowledge), `mcp` (connections),
-    `evals` (evaluation; aday sete eklenir). Maskeleme portunun uygulaması kendi verisini aynı işlemden okur."""
+    """Kiracı bağlamlı tek transaction: conversations tabloları + denetim ve idempotency (platform) + kısıtlar.
+    Bileşimin kiracı işlemi sağlar (M6 K3). Diğer modüllerin verisi sahiplerinin dar okuma sözleşmeleriyle: `users`,
+    `tenants` (platform), `assistants`, `general_assistant`, `skills` (studio), `collections` (knowledge), `mcp`
+    (connections), `evals` (evaluation; aday sete eklenir). Maskeleme portunun uygulaması kendi verisini aynı
+    işlemden okur."""
     @property
     def conversations(self) -> ConversationRepository: ...
     @property
     def attachments(self) -> AttachmentRepository: ...
+    @property
+    def projects(self) -> ProjectRepository: ...
     @property
     def feedback(self) -> FeedbackRepository: ...
     @property
     def questions(self) -> QuestionInsightRepository: ...
     @property
     def audit(self) -> AuditLog: ...
+    @property
+    def idempotency(self) -> Idempotency: ...
     @property
     def users(self) -> Members: ...
     @property

@@ -39,7 +39,8 @@ test("web tarayıcısı: izin listesi → anahtar → sayfa açılır, forma yaz
   const assistant = (await created.json()) as { id: string }
   try {
     await page.goto(`/assistants/${assistant.id}?step=capabilities`)
-    await expect(page.getByRole("switch", { name: "Web tarayıcısı" })).toBeChecked()
+    await page.getByRole("button", { name: /^Araçlar/ }).click() // bölüm kapalı başlar
+    await expect(page.getByRole("checkbox", { name: "Web tarayıcısı" })).toBeChecked()
     await expectNoHorizontalScroll(page)
     await snap(page, info, "98-web-tarayicisi")
     expect(

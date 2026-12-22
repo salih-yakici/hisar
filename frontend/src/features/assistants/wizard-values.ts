@@ -29,6 +29,8 @@ export const SERVER_ERROR_FIELDS = {
   assistant_limit_reached: "name",
   guard_profile_not_found: "guard_profile", // KS: başka kurumun ya da silinmiş profil
   guard_semantic_required: "semantic_guard", // KS K1: taban anlamsal denetim istiyor
+  delegate_cycle: "delegates", // ATA: iki yönlü bağ Alt asistanlar bölümünde (sunucu kuralı tek kaynak, K3)
+  delegate_invalid: "delegates", // ATA: yayında olmayan / kendisi / başka kurumun asistanı
 } as const
 
 /** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */

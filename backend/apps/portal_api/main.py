@@ -7,7 +7,14 @@ from prometheus_client import REGISTRY
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from apps.portal_api.api.connections import mcp
-from apps.portal_api.api.conversations import conversations, general_chat, image_input, playground, question_insights
+from apps.portal_api.api.conversations import (
+    conversations,
+    general_chat,
+    image_input,
+    playground,
+    projects,
+    question_insights,
+)
 from apps.portal_api.api.docgen import presentations
 from apps.portal_api.api.docgen import templates as presentation_templates
 from apps.portal_api.api.evaluation import evaluations
@@ -97,7 +104,8 @@ ROUTERS = (
     documents.router, skills.router, files.router,
     assistant_dependencies.router,                # /assistants/{id} kalıbından önce
     assistants.router, lifecycle.router, template_export.router, template_updates.router, conversations.router,
-    general_chat.router, evaluations.router, usage.router, overview.router, playground.router, models.router,
+    general_chat.router, projects.router, evaluations.router, usage.router, overview.router, playground.router,
+    models.router,
     guard_profiles.router, guard_floor.router, guard_check.router, guard_activity.router,
     guard_status.router, presentation_templates.router, presentations.router, embed.router, mcp.router,
     webhooks.router, web_search.router, image_input.router,

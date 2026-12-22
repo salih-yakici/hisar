@@ -22,7 +22,9 @@ type ConversationDetail = components["schemas"]["ConversationDetailOut"]
 export type MessageFeedback = components["schemas"]["FeedbackOut"]
 export type FeedbackInput = components["schemas"]["FeedbackIn"]
 export type AttachmentRef = components["schemas"]["AttachmentOut"]
-export type ConversationTarget = { kind: "assistant" | "collection"; id: string } | { kind: "general" }
+/** Genel hedefte `projectId`: kişisel projenin sohbeti (KPA); yeni sohbet o projede açılır. */
+export type ConversationTarget =
+  { kind: "assistant" | "collection"; id: string } | { kind: "general"; projectId?: string }
 
 /** Sohbet ekranındaki bir tur (ChatConversation ile aynı biçim). Kayıtlı cevapta sıra ve kullanıcının kendi
  * geri bildirimi de gelir (ADR-036). */
@@ -32,7 +34,9 @@ export type ChatTurn =
 
 const targetQuery = (t: ConversationTarget) =>
   t.kind === "general"
-    ? "kind=general"
+    ? t.projectId
+      ? `project_id=${encodeURIComponent(t.projectId)}`
+      : "kind=general"
     : t.kind === "assistant"
       ? `assistant_id=${encodeURIComponent(t.id)}`
       : `collection_id=${encodeURIComponent(t.id)}`
@@ -44,7 +48,8 @@ const chatPath = (t: ConversationTarget) =>
       : `/collections/${encodeURIComponent(t.id)}/chat`
 
 export const conversationKeys = {
-  list: (t: ConversationTarget) => ["conversations", t.kind, t.kind === "general" ? "" : t.id] as const,
+  list: (t: ConversationTarget) =>
+    ["conversations", t.kind, t.kind === "general" ? (t.projectId ?? "") : t.id] as const,
   all: ["conversations", "all"] as const,
   detail: (id: string) => ["conversation", id] as const,
   root: ["conversations"] as const,
@@ -56,10 +61,12 @@ export const myConversationsQueryOptions = queryOptions({
   queryFn: ({ signal }) => api.get<Conversation[]>("/conversations", { signal }),
 })
 
-/** Kayıtlı konuşmanın hedefi (geçmişten açarken). */
+/** Kayıtlı konuşmanın hedefi (geçmişten açarken); proje sohbetinde projesiyle. */
 export function targetOf(c: Conversation): ConversationTarget {
   return c.target_kind === "general" || !c.target_id
-    ? { kind: "general" }
+    ? c.project_id
+      ? { kind: "general", projectId: c.project_id }
+      : { kind: "general" }
     : { kind: c.target_kind as "assistant" | "collection", id: c.target_id }
 }
 
@@ -82,7 +89,8 @@ export const uploadAttachment = (file: File, raw = false) =>
 /** Gönderilmemiş eki kaldır. */
 export const deleteAttachment = (id: string) => api.delete<void>(`/chat/attachments/${encodeURIComponent(id)}`)
 
-/** Yeni soru: geçmiş sunucudan; `conversationId` yoksa yeni konuşma açılır (yanıtta kimliği gelir). */
+/** Yeni soru: geçmiş sunucudan; `conversationId` yoksa yeni konuşma açılır (yanıtta kimliği gelir). Proje yalnızca
+ * yeni sohbette gider (`project_id`); devamda proje sunucuda konuşmanın kendisinden okunur (KPA). */
 export function sendConversationMessage({
   target,
   message,
@@ -104,6 +112,7 @@ export function sendConversationMessage({
   const body = {
     message,
     ...(conversationId ? { conversation_id: conversationId } : {}),
+    ...(!conversationId && target.kind === "general" && target.projectId ? { project_id: target.projectId } : {}),
     ...(attachmentIds.length ? { attachment_ids: attachmentIds } : {}),
     ...(action ? { action } : {}),
   }

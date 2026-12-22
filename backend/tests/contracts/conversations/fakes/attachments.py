@@ -33,10 +33,11 @@ class FakeAttachments:
         self._w.attachments[att.id] = {"tenant": self._t, "user": user_id, "att": att}
         return att
 
-    async def image_keys(self, user_id, conversation_id=None):
+    async def image_keys(self, user_id, conversation_id=None, conversation_ids=None):
         return [v["att"].image_key for v in self._alive().values()
                 if v["user"] == user_id and v["att"].image_key and v["att"].conversation_id is not None
-                and conversation_id in (None, v["att"].conversation_id)]
+                and conversation_id in (None, v["att"].conversation_id)
+                and (conversation_ids is None or v["att"].conversation_id in conversation_ids)]
 
     async def pending(self, user_id, ids):
         alive = self._alive()

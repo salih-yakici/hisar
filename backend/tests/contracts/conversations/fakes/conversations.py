@@ -20,8 +20,9 @@ class FakeConversations:
         targets = [e["conv"].target for e in self._w.conversations.values() if e["tenant"] == self._t]
         return ({t.id for t in targets if t.kind == "assistant"}, {t.id for t in targets if t.kind == "collection"})
 
-    async def list(self, user_id, target, limit):
-        rows = [e["conv"] for e in self._mine(user_id) if target is None or e["conv"].target == target]
+    async def list(self, user_id, target, limit, project_id=None):
+        rows = [e["conv"] for e in self._mine(user_id) if (target is None or e["conv"].target == target)
+                and (project_id is None or e.get("project") == project_id)]
         return sorted(rows, key=lambda c: c.updated_at, reverse=True)[:limit]
 
     async def get(self, user_id, conversation_id, lock=False):
@@ -35,12 +36,13 @@ class FakeConversations:
             return list(msgs)
         return list(msgs[-last:]) if last > 0 else []                       # Postgres: LIMIT :last
 
-    async def create(self, user_id, target, title, conversation_id=None):
+    async def create(self, user_id, target, title, conversation_id=None, project_id=None):
 
         from modules.conversations.contract import Conversation
         now = datetime.now(UTC)
-        conv = Conversation(conversation_id or uuid4(), target, title, 0, now, now)
-        self._w.conversations[conv.id] = {"tenant": self._t, "user": user_id, "conv": conv, "messages": []}
+        conv = Conversation(conversation_id or uuid4(), target, title, 0, now, now, project_id=project_id)
+        self._w.conversations[conv.id] = {"tenant": self._t, "user": user_id, "conv": conv, "messages": [],
+                                          "project": project_id}
         return conv
 
     async def summary(self, conversation_id):
