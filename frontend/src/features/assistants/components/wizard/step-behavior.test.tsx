@@ -67,9 +67,10 @@ describe("sihirbaz › Davranış: katlı bölümler (SAS)", () => {
 
     const work = screen.getByRole("button", { name: /Çalışma biçimi/ })
     expect(work).toHaveAttribute("aria-expanded", "false")
-    expect(work).toHaveTextContent("1 / 4 seçili") // akış varsayılan açık; plan ayrı bölümde (PY)
+    expect(work).toHaveTextContent("1 / 3 seçili") // akış varsayılan açık; plan ayrı bölümde (PY), alt görevler Yetenekler'de (ATA K2)
     await user.click(work)
     expect(screen.getByRole("checkbox", { name: /Kullanıcı belleği/ })).toBeInTheDocument()
+    expect(screen.queryByRole("checkbox", { name: /İşi alt görevlere böl/ })).toBeNull()
   })
 
   it("Gelişmiş başlığında güncel değerler; kapalıyken yaratıcılık ve tur alanı yok", () => {

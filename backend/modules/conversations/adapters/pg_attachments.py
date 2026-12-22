@@ -40,14 +40,16 @@ class PgAttachmentRepository:
             {"t": self._t, "id": attachment_id, "u": user_id, "f": filename, "k": key})).one()
         return _row(row)
 
-    async def image_keys(self, user_id: UUID, conversation_id: UUID | None = None) -> list[str]:
-        """Kişinin konuşmalarına bağlı resimlerin anahtarları (`conversation_id` verilirse yalnızca o konuşmanın):
-        konuşma silinmeden önce aynı işlemde toplanır, nesneler işlem sonrası silinir."""
+    async def image_keys(self, user_id: UUID, conversation_id: UUID | None = None,
+                         conversation_ids: list[UUID] | None = None) -> list[str]:
+        """Kişinin konuşmalarına bağlı resimlerin anahtarları (`conversation_id` / `conversation_ids` verilirse
+        yalnızca onların): konuşma silinmeden önce aynı işlemde toplanır, nesneler işlem sonrası silinir."""
         rows = await self._s.execute(text("""
             SELECT image_key FROM conversation_attachments
              WHERE tenant_id = :t AND user_id = :u AND image_key IS NOT NULL AND conversation_id IS NOT NULL
-               AND (CAST(:c AS uuid) IS NULL OR conversation_id = :c)"""),
-            {"t": self._t, "u": user_id, "c": conversation_id})
+               AND (CAST(:c AS uuid) IS NULL OR conversation_id = :c)
+               AND (CAST(:cs AS uuid[]) IS NULL OR conversation_id = ANY(CAST(:cs AS uuid[])))"""),
+            {"t": self._t, "u": user_id, "c": conversation_id, "cs": conversation_ids})
         return list(rows.scalars())
 
     async def set_raw(self, attachment_id: UUID, key: str, ttl_h: int) -> None:

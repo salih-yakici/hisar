@@ -28,6 +28,7 @@ from modules.conversations.contract import (
     ModelGateway,
     clean_messages,
 )
+from modules.conversations.domain.feedback import SHARED_QUESTION_MAX
 from modules.conversations.ports import ConversationsScope, ConversationsUnit
 from modules.knowledge.contract import Collection, can_view, is_manager, require_active, search_groups
 from modules.platform.contract import CallKeys, current_tenant
@@ -74,8 +75,8 @@ class ChatCalls:
         self._roles = assistant_models or _no_roles                 # kiracı → seçebileceği roller (H18)
 
     async def collection(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage]) -> Call:
-        messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
+            messages = await _cleaned(uow, messages)
             collection = await uow.collections.get(collection_id)
             if collection is None or not can_view(actor, collection):
                 raise AppError("not_found", 404, "Koleksiyon bulunamadı")
@@ -85,9 +86,10 @@ class ChatCalls:
                     {"collection_ids": [str(collection.id)]})
 
     async def assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
-                        draft: tuple[Definition, list[UUID]] | None, *, published_only: bool = True) -> Call:
-        messages = clean_messages(messages)
+                        draft: tuple[Definition, list[UUID]] | None, *, published_only: bool = True,
+                        min_chars: int = 0) -> Call:
         async with self._scope(actor.tenant_id) as uow:
+            messages = await _cleaned(uow, messages, min_chars)
             assistant = await uow.assistants.get(assistant_id)
             if assistant is None:
                 raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
@@ -123,8 +125,10 @@ class ChatCalls:
                          draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
                          eval_data: dict[str, Any] | None = None, *, record: bool = False) -> Call:
         """Değerlendirme koşusu (ADR-047): asistan sağlığına girmez; `version` o yayın sürümü, `eval_data` kayıtlı
-        bağlı sistem yanıtları (dış sisteme gidilmez), `record` kayıt kipi (okumalar canlı, yanıtlar döner)."""
-        call = await self.assistant(actor, assistant_id, [ChatMessage("user", question)], draft, published_only=False)
+        bağlı sistem yanıtları (dış sisteme gidilmez), `record` kayıt kipi (okumalar canlı, yanıtlar döner).
+        Soru sınırı kurum sınırıyla eval sorusunun şema tavanının büyüğü: kayıtlı vaka kurum ayarıyla düşmez (GSA)."""
+        call = await self.assistant(actor, assistant_id, [ChatMessage("user", question)], draft, published_only=False,
+                                    min_chars=SHARED_QUESTION_MAX)
         call.metadata["hisar_channel"] = "eval"
         if record:
             call.metadata["hisar_record"] = True
@@ -138,8 +142,8 @@ class ChatCalls:
                       messages: list[ChatMessage]) -> Call:
         actor.require(Perm.CHAT_DRAFT)
         require_guard_off_allowed(actor, definition)            # "Koruma kapalı" taslak: asistan izni (KYR)
-        messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
+            messages = await _cleaned(uow, messages)
             definition = await self._validated(uow, actor, definition)
             collections = [c for c in [await uow.collections.get(cid)
                                        for cid in clean_collection_ids(collection_ids)] if c]
@@ -151,8 +155,8 @@ class ChatCalls:
     async def general(self, actor: Principal, messages: list[ChatMessage]) -> Call:
         """Genel sohbet (ADR-037, GY): belge araması açıksa gruplar genel sohbete bağlı koleksiyonlarla asistandaki
         kuralla (`_assistant_groups`); kapalıysa boş — anahtar hiçbir koleksiyonu göremez."""
-        messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
+            messages = await _cleaned(uow, messages)
             settings = await uow.general_assistant.get()
             if not settings.enabled:
                 raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
@@ -242,9 +246,13 @@ class CallSender:
 
 
 def with_extras(call: Call, attachments: list[dict[str, Any]] | None = None, action: dict[str, Any] | None = None,
-                workspace: UUID | None = None, summary: str | None = None) -> Call:
+                workspace: UUID | None = None, summary: str | None = None,
+                project_instructions: str | None = None) -> Call:
     """Yalnızca portal sohbet anahtarından okunan ekler: dosya metni (ADR-038), onay kararı (ADR-040), kalıcı
-    çalışma alanı = konuşma kimliği (ADR-053), konuşmanın saklı özeti (AM2; "" → kip açık, henüz özet yok)."""
+    çalışma alanı = konuşma kimliği (ADR-053), konuşmanın saklı özeti (AM2; "" → kip açık, henüz özet yok),
+    kişisel projenin talimatı (KPA; boşsa anahtar yok, proje adı ve kimliği gönderilmez)."""
+    if project_instructions:
+        call.metadata["hisar_project"] = {"instructions": project_instructions}
     if summary is not None:
         call.metadata["hisar_summary"] = {"text": summary}
     if attachments:
@@ -266,6 +274,12 @@ def _timed(event: ChatEvent, started: float) -> ChatEvent:
     if isinstance(event, ChatAnswer):
         return replace(event, duration_ms=round((time.monotonic() - started) * 1000))
     return event
+
+
+async def _cleaned(uow: ConversationsUnit, messages: list[ChatMessage], min_chars: int = 0) -> list[ChatMessage]:
+    """Durumsuz portal kanalı (koleksiyon, asistan, önizleme / Dene, genel): her ileti kurumun ileti sınırıyla (GSA);
+    `min_chars` sınırın tabanı (değerlendirme: eval sorusunun şema tavanı)."""
+    return clean_messages(messages, max(min_chars, (await uow.effective_limits())[Limit.CHAT_MESSAGE_MAX_CHARS]))
 
 
 async def _tenant_context(uow: ConversationsUnit) -> tuple[str, str, int]:

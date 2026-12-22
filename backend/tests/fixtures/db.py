@@ -31,7 +31,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "voice_profiles", "voice_consents", "voice_syntheses", "voice_batches", "voice_batch_items",
                  "voice_design_candidates", "voice_calls", "voice_call_turns",
                  "guard_profiles", "guard_floors", "guard_activity", "web_search_usage",
-                 "presentation_templates", "general_assistant_collections"]
+                 "presentation_templates", "general_assistant_collections", "projects"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -301,15 +301,27 @@ async def tenants(owner_engine):
 
 async def _seed_late(sessions, tenant: uuid.UUID) -> None:
     """Göç turu testlerinin düşürdüğü en yeni tabloların tohumu (KS guard, WA `web_search_usage`, SM
-    `presentation_templates`, GY `general_assistant_collections`); turdan sonra `test_guard_tables` ve
-    `test_voice_call_outcomes` (0113'e iner) yeniden koşar, `test_presentation_templates` yalnızca şablon ve genel sohbet
-    bağını. Sayaç, şablon ve bağ satırı varsa dokunulmaz."""
+    `presentation_templates`, GY `general_assistant_collections`, KPA `projects`); turdan sonra `test_guard_tables`,
+    `test_voice_call_outcomes` (0113'e iner) yeniden koşar, `test_presentation_templates` yalnızca şablon ve genel
+    sohbet bağını, `test_projects` yalnızca projeyi. Sayaç, şablon, bağ ve proje satırı varsa
+    dokunulmaz."""
     await _seed_guard(sessions, tenant)
     async with tenant_session(sessions, tenant) as s:
         await s.execute(text("INSERT INTO web_search_usage (tenant_id, period_start, assistant_slug, searches) "
                              "VALUES (:t, '2030-01-01', 'tohum', 1) ON CONFLICT DO NOTHING"), {"t": tenant})
     await seed_presentation_template(sessions, tenant)
     await seed_general_link(sessions, tenant)
+    await seed_project(sessions, tenant)
+
+
+async def seed_project(sessions, tenant: uuid.UUID) -> None:
+    """Kurum sahibinin bir kişisel projesi (KPA, göç 0128): kimlik kurumdan türetilir, satır varsa dokunulmaz
+    (`test_projects` 0127'ye inen göç turundan sonra yeniden çağırır)."""
+    async with tenant_session(sessions, tenant) as s:
+        await s.execute(text(
+            "INSERT INTO projects (tenant_id, id, user_id, name, instructions) SELECT :t, :i, id, 'Tohum projesi', "
+            "'Tohum talimatı' FROM users WHERE tenant_id = :t AND role = 'owner' ORDER BY created_at LIMIT 1 "
+            "ON CONFLICT DO NOTHING"), {"t": tenant, "i": uuid.uuid5(tenant, "proje-tohum")})
 
 
 async def seed_general_link(sessions, tenant: uuid.UUID) -> None:

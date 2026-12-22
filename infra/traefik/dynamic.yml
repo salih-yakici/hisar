@@ -80,6 +80,7 @@ http:
         || PathPrefix(`/api/documents/`)
         || Path(`/api/assistants`) || PathPrefix(`/api/assistants/`)
         || Path(`/api/conversations`) || PathPrefix(`/api/conversations/`)
+        || Path(`/api/projects`) || PathPrefix(`/api/projects/`)
         || Path(`/api/catalog/assistants`) || Path(`/api/catalog/skills`) || Path(`/api/catalog/skills/platform`)
         || Path(`/api/skills`) || PathPrefix(`/api/skills/`)
         || PathPrefix(`/api/files/`)

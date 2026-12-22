@@ -11,7 +11,7 @@ import type { Assistant } from "../types"
 export function VoiceTryPanel({ assistant }: { assistant: Assistant }) {
   const { t } = useTranslation()
   const session = useVoiceSession()
-  const call = useVoiceCall(() => session.mutateAsync(assistant.id))
+  const call = useVoiceCall(() => session.mutateAsync({ assistantId: assistant.id }))
   const { phase, start, end } = call
   const published = assistant.published_version != null
 

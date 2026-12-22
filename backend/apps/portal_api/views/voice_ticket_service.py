@@ -5,6 +5,9 @@ açıklığı, kurum durumu, taze çağrı anahtarı, kurum kısıtlarından sü
 sürümünün sonuç şeması ve bekleme ifadeleri. HTTP'ye özgü olan (oturum, kurum belirteci yenilemesi, bilet belirteci ve
 Redis) router'da; görünüm bilet gövdesini ve görüşmenin süresini döner.
 
+Genel sohbet bileti (GSA; `general_ticket`): genel asistanın kurum ayarı her istekte sunucudan
+(`AssistantCatalog.general_settings`); ses kanalı tanımda değil, `VoiceChannel()` varsayılanı (hazır ses).
+
 Telefon bileti (TEL, ADR-106; `PhoneTicketService`): arayan kişisizdir. Numara kurumdan önce çözülür; asistan kurumun
 işleminde kimlikle ve yayın sürümüyle okunur (var olan studio okuma yolları), kısıtı görünüm kendisi denetler.
 """
@@ -21,6 +24,7 @@ from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from modules.platform.contract import PHONE_PURPOSE, ApiKeyIdentity, CallKeys, TenantLimits, TenantStatus
 from modules.studio.contract import (
+    GENERAL_SLUG,
     VOICE_KINDS,
     AssistantCatalog,
     AssistantDefinitions,
@@ -69,6 +73,33 @@ class VoiceTicketService:
         published = await self._catalog.get(tenant_id, assistant.slug, version=assistant.published_version)
         return await _ticket(self._phrases, tenant_id, assistant.slug, assistant.published_version, published, voice,
                              key, await self._limits.effective(tenant_id))
+
+    async def general_ticket(self, principal: Principal, identity: ApiKeyIdentity) -> VoiceTicket:
+        """Genel sohbette sesli görüşme (GSA). Sıra: sohbet izni (403) → genel asistan kurumda kapalı (403) →
+        `voice_call` kapalı (409) → ses kişiye açık mı (403) → kurum hazır mı (403) → anahtar; ret dallarında anahtar
+        basılmaz. Biletin hiçbir alanı istekten gelmez: kurum ve kişi `principal`'dan, `assistant` `GENERAL_SLUG`,
+        sürüm boş, sonuç şeması yok. Süre: varsayılan ses kanalının 10 dakikası ile kurumun
+        `voice_call_max_minutes` değerinin küçüğü."""
+        principal.require(Perm.CHAT_USE)
+        tenant_id = principal.tenant_id
+        settings = (await self._catalog.general_settings(tenant_id)).settings
+        if not settings.enabled:
+            raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
+        if not settings.voice_call:
+            raise AppError("voice_channel_off", 409, "Genel sohbette sesli görüşme kapalı; Ayarlar › Asistanlar › "
+                                                     "Genel asistan'dan aç")
+        voice = VoiceChannel()
+        if not await self._speech.usable(identity, voice.voice):
+            raise AppError("voice_not_allowed", 403, "Genel sohbetin sesi senin grubuna açık değil; yöneticinden "
+                                                     "sesin erişimini iste")
+        async with self._scope(tenant_id) as uow:
+            tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+        if tenant is None or team is None:
+            raise AppError("tenant_not_active", 403, "Kurum hesabı hazır değil")
+        key = await self._keys.fresh_key(tenant_id, team, tenant.slug, principal.subject, principal.groups,
+                                         manager=principal.can(Perm.CONTENT_VIEW_ALL))
+        return await _ticket(self._phrases, tenant_id, GENERAL_SLUG, None, None, voice, key,
+                             await self._limits.effective(tenant_id))
 
 
 class PhoneTicketService:

@@ -14,6 +14,7 @@ from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
+from modules.conversations.contract import PROJECT_INSTRUCTIONS_MAX
 from modules.harness.contract import Channel
 from modules.harness.domain import recorded as recorded_mod
 from modules.harness.domain.caller import CallerKey
@@ -50,6 +51,9 @@ class RunContext:
     # Koşunun resimleri (GR): bayt yalnızca istek belleğinde, kök koşunun ana model çağrısına ara katmanla girer;
     # durumda (checkpoint) yalnızca yer tutucu. `AgentRunner.handle` çözümden sonra kurar; yoksa None
     images: RunImages | None = None
+    # Kişisel projenin kalıcı talimatı (KPA, ADR-110): portal-api kayıttan okur; yalnızca portal sohbet anahtarı ve
+    # portal kanalında okunur, istemde yalnızca genel hedefte kullanılır (`AssistantResolver`). None → proje yok
+    project_instructions: str | None = None
 
 
 def run_context(caller: CallerKey, body: dict[str, Any], *, approvals_possible: bool, run_id: uuid.UUID | None = None,
@@ -77,7 +81,8 @@ def run_context(caller: CallerKey, body: dict[str, Any], *, approvals_possible: 
         recovering and durable and run_id is not None, thread,
         end_user_if_valid(body.get("user")) if channel == Channel.API else None,
         conversation_summary(caller, body) if channel == Channel.PORTAL else None,
-        channel == Channel.PORTAL and caller.is_portal_chat and caller.manager)     # yönetici: belirteçten (SG F2)
+        channel == Channel.PORTAL and caller.is_portal_chat and caller.manager,     # yönetici: belirteçten (SG F2)
+        project_instructions=project_instructions(caller, body) if channel == Channel.PORTAL else None)
 
 
 SUMMARY_MAX_CHARS = 12000          # saklı özetin modele giden tavanı (özet tavanı token × karakter, pay ile)
@@ -92,6 +97,17 @@ def conversation_summary(caller: CallerKey, body: dict[str, Any]) -> str | None:
         return None
     text = raw.get("text")
     return text[:SUMMARY_MAX_CHARS] if isinstance(text, str) else ""
+
+
+def project_instructions(caller: CallerKey, body: dict[str, Any]) -> str | None:
+    """metadata.hisar_project = {instructions}: kişisel projenin talimatı (KPA, ADR-110). Yalnızca portal sohbet
+    anahtarından (gövdeyi portal-api sunucudaki kayıttan kurar); API / gömme / görev anahtarında yok sayılır. Kayıt
+    tavanıyla kırpılır; kurumun kısıtı çözücüde. Boş → None (istem değişmez)."""
+    meta = meta if is_object(meta := body.get("metadata")) else {}
+    raw = meta.get("hisar_project")
+    if not caller.is_portal_chat or not is_object(raw) or not isinstance(text := raw.get("instructions"), str):
+        return None
+    return text.strip()[:PROJECT_INSTRUCTIONS_MAX] or None
 
 
 def split_version(slug: str) -> tuple[str, int | str | None]:

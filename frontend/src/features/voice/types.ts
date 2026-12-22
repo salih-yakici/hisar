@@ -2,7 +2,6 @@ import type { components, paths } from "@/lib/api-types.gen"
 
 type S = components["schemas"]
 
-export type VoiceAvailability = S["AvailabilityOut"]
 export type { Voice } from "@/lib/voices/api"
 export type ReadingChange = S["ChangeOut"]
 export type Reading = S["NormalizeOut"]
@@ -29,19 +28,3 @@ export type Sentiment = NonNullable<NonNullable<paths["/voice/calls"]["get"]["pa
 export type BatchTranscript = S["BatchTranscriptOut"]
 export type VoiceStatus = S["VoiceStatus"]
 export type VoiceAction = "approve" | "suspend" | "resume" | "revoke"
-
-/** Yazıya dökme sonucu (verbose_json; Whisper / vLLM segment zamanlı, kelime zamanı yok). */
-export interface TranscriptSegment {
-  id: number
-  start: number
-  end: number
-  text: string
-  avg_logprob?: number | null
-}
-
-export interface Transcript {
-  text: string
-  language?: string | null
-  duration?: number | null
-  segments?: TranscriptSegment[] | null
-}

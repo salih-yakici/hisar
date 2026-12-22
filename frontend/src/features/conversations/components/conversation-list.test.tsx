@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest"
 import type { Conversation } from "@/lib/chat/api"
 import { groupByDay } from "../grouping"
 import { ConversationList } from "./conversation-list"
-import { ChatSidebar } from "./chat-sidebar"
+import { TargetPicker } from "./target-picker"
 
 const NOW = new Date(2026, 9, 10, 15, 0)
 
@@ -83,25 +83,18 @@ describe("Sohbet geçmişi", () => {
   })
 })
 
-describe("Sohbet paneli", () => {
+describe("Kiminle seçimi", () => {
   const assistants = [
     { id: "a1", slug: "ik", name: "İK", description: "İzin ve bordro" },
     { id: "a2", slug: "zafiyet", name: "Zafiyet etki analizi" },
   ]
-  const sidebar = (value: string, generalEnabled: boolean, onPick = vi.fn()) => (
-    <ChatSidebar
-      value={value}
-      generalEnabled={generalEnabled}
-      assistants={assistants}
-      onPick={onPick}
-      onNew={() => {}}
-      history={null}
-    />
+  const picker = (value: string, generalEnabled: boolean, onPick = vi.fn()) => (
+    <TargetPicker value={value} generalEnabled={generalEnabled} assistants={assistants} onPick={onPick} />
   )
 
   it("seçici açık hedefi gösterir; aranır, klavyeyle seçilir; genel asistan önde", async () => {
     const onPick = vi.fn()
-    render(sidebar("general", true, onPick))
+    render(picker("general", true, onPick))
     const trigger = screen.getByRole("button", { name: "Kiminle konuşacağını seç" })
     expect(trigger).toHaveTextContent("Genel asistan")
     await userEvent.click(trigger)
@@ -118,7 +111,7 @@ describe("Sohbet paneli", () => {
   })
 
   it("genel asistan kapalıysa seçenek yok", async () => {
-    render(sidebar("a1", false))
+    render(picker("a1", false))
     await userEvent.click(screen.getByRole("button", { name: "Kiminle konuşacağını seç" }))
     expect(screen.queryByRole("option", { name: /Genel asistan/ })).toBeNull()
   })

@@ -114,7 +114,7 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   // Sil (kayıt kalıcı mı önce bak)
   await card.getByRole("link", { name }).click()
   await page.getByRole("button", { name: "Yetenekler" }).click()
-  await page.getByRole("button", { name: /^Skill'ler 1/ }).click()
+  await page.getByRole("button", { name: /^Skill'ler/ }).click()
   await expect(page.getByRole("checkbox", { name: /Kısa ve doğrudan/ })).toBeChecked()
   // Arşivle (AR): hiçbir kanalda çalışmaz, listeden gizlenir, "Arşivdekileri göster" ile görünür; kalıcı silme arşivden
   await page.getByRole("button", { name: "Arşivle" }).click()

@@ -12,7 +12,7 @@ from hisar_core.db import affected
 from hisar_core.json_values import is_array, is_object
 from modules.conversations.contract import Conversation, StoredMessage, Target, TargetKind
 
-_COLUMNS = "id, target_kind, assistant_id, collection_id, title, message_count, created_at, updated_at"
+_COLUMNS = "id, target_kind, assistant_id, collection_id, title, message_count, created_at, updated_at, project_id"
 _TARGET_IDS = {"assistant": "assistant_id", "collection": "collection_id"}
 SUMMARY_MAX_CHARS = 20000          # göç 0075 CHECK ile aynı
 
@@ -20,7 +20,7 @@ SUMMARY_MAX_CHARS = 20000          # göç 0075 CHECK ile aynı
 def _conversation(r: Row[Any]) -> Conversation:
     target_id: UUID | None = {"assistant": r.assistant_id, "collection": r.collection_id}.get(r.target_kind)
     return Conversation(r.id, Target(TargetKind(r.target_kind), target_id), r.title, r.message_count, r.created_at,
-                        r.updated_at)
+                        r.updated_at, project_id=r.project_id)
 
 
 def _cards(value: Any) -> list[Any]:
@@ -39,7 +39,8 @@ class PgConversationRepository:
             {"t": self._t})).all()
         return {r.assistant_id for r in rows if r.assistant_id}, {r.collection_id for r in rows if r.collection_id}
 
-    async def list(self, user_id: UUID, target: Target | None, limit: int) -> list[Conversation]:
+    async def list(self, user_id: UUID, target: Target | None, limit: int,
+                   project_id: UUID | None = None) -> list[Conversation]:
         """`target` yoksa bütün konuşmalar (Sohbet ekranının geçmişi, ADR-037). Hedef adı servis doldurur (studio /
         knowledge verisi; tabloya JOIN yok, B1)."""
         where = ""
@@ -50,6 +51,9 @@ class PgConversationRepository:
             if target.kind in _TARGET_IDS:
                 where += f" AND c.{_TARGET_IDS[target.kind]} = :id"
                 params["id"] = target.id
+        if project_id is not None:
+            where += " AND c.project_id = :p"
+            params["p"] = project_id
         rows = await self._s.execute(text(f"""
             SELECT {_COLUMNS} FROM conversations c
              WHERE c.tenant_id = :t AND c.user_id = :u{where}
@@ -75,12 +79,13 @@ class PgConversationRepository:
                 for r in rows]
 
     async def create(self, user_id: UUID, target: Target, title: str,
-                     conversation_id: UUID | None = None) -> Conversation:
+                     conversation_id: UUID | None = None, project_id: UUID | None = None) -> Conversation:
         row = (await self._s.execute(text(f"""
-            INSERT INTO conversations (tenant_id, id, user_id, target_kind, assistant_id, collection_id, title)
-            VALUES (:t, COALESCE(CAST(:id AS uuid), gen_random_uuid()), :u, :k, :a, :c, :title)
+            INSERT INTO conversations (tenant_id, id, user_id, target_kind, assistant_id, collection_id, title,
+                                       project_id)
+            VALUES (:t, COALESCE(CAST(:id AS uuid), gen_random_uuid()), :u, :k, :a, :c, :title, :p)
             RETURNING {_COLUMNS}"""), {
-            "t": self._t, "id": conversation_id, "u": user_id, "k": target.kind, "title": title,
+            "t": self._t, "id": conversation_id, "u": user_id, "k": target.kind, "title": title, "p": project_id,
             "a": target.id if target.kind == TargetKind.ASSISTANT else None,
             "c": target.id if target.kind == TargetKind.COLLECTION else None})).one()
         return _conversation(row)

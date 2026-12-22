@@ -3,7 +3,8 @@ import { SECOND_MS } from "@/lib/query-timing"
 
 export type RecorderState = "idle" | "recording" | "denied" | "unsupported"
 
-/** Mikrofon kaydı (tarayıcının MediaRecorder'ı, yeni bağımlılık yok). Kayıt bitince Blob; süre saniye olarak akar. */
+/** Mikrofon kaydı (tarayıcının MediaRecorder'ı, yeni bağımlılık yok). Kayıt bitince Blob; süre saniye olarak akar.
+ * Kayıt sürerken bileşen kaldırılırsa kayıt atılır: `onDone` çağrılmaz (ses yazıya dökülmeye gitmez). */
 export function useRecorder(maxSeconds = 300) {
   const [state, setState] = useState<RecorderState>(() =>
     typeof window !== "undefined" && "MediaRecorder" in window && navigator.mediaDevices ? "idle" : "unsupported"
@@ -11,6 +12,7 @@ export function useRecorder(maxSeconds = 300) {
   const [seconds, setSeconds] = useState(0)
   const recorder = useRef<MediaRecorder | null>(null)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const alive = useRef(true)
 
   const release = useCallback(() => {
     if (timer.current) clearInterval(timer.current)
@@ -19,7 +21,13 @@ export function useRecorder(maxSeconds = 300) {
     recorder.current = null
   }, [])
 
-  useEffect(() => release, [release])
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      release()
+    }
+  }, [release])
 
   const start = useCallback(
     async (onDone: (blob: Blob) => void) => {
@@ -35,6 +43,7 @@ export function useRecorder(maxSeconds = 300) {
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
       rec.onstop = () => {
         release()
+        if (!alive.current) return // bileşen kaldırıldı: kayıt atılır
         setState("idle")
         onDone(new Blob(chunks, { type: rec.mimeType }))
       }

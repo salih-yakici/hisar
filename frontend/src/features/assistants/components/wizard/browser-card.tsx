@@ -1,14 +1,15 @@
 /** Web tarayıcısı kartı (TA, ADR-078): kurumun izin listesindeki sitelerde gezinme, okuma, onaylı form doldurma. */
 import { Link } from "@tanstack/react-router"
 import { Controller, useWatch } from "react-hook-form"
-import { GlobeIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { StatusBadge } from "@/components/shared/status-badge"
 import { Switch } from "@/components/ui/switch"
-import { CapabilityToggle } from "@/features/assistants/components/wizard/wizard-parts"
+import { CheckRow } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { InlineError } from "@/components/shared/inline-error"
 
-/** `noDomains`: kurumun izin listesi boş (rota okur; liste yalnızca yöneticiye açık, bilinmiyorsa uyarı yok). */
+/** `noDomains`: kurumun izin listesi boş (rota okur; liste yalnızca yöneticiye açık, bilinmiyorsa uyarı yok).
+ * Yetenekler › Araçlar › İnternet'te tek satır (ATA); kurulumda kapalıyken pasif, rozet ve nedeni altında. */
 export function BrowserCard({
   form,
   available = false,
@@ -25,24 +26,24 @@ export function BrowserCard({
       control={form.control}
       name="browser"
       render={({ field }) => (
-        <CapabilityToggle
+        <CheckRow
           id="wz-browser"
-          icon={GlobeIcon}
           title={t("Web tarayıcısı")}
-          summary={t("İzin verilen sitelerde sayfa açar ve okur; işlem yapmadan önce onay ister.")}
+          help={t("İzin verilen sitelerde sayfa açar ve okur; işlem yapmadan önce onay ister.")}
           detail={t(
             "Asistan kurumunun izin verdiği sitelerde sayfa açar, okur ve form doldurur. Tıklama, yazma ve form gönderme her seferinde onayına düşer. Tarayıcı yalıtılmış ortamda çalışır; giriş gerektiren siteler bu sürümde yok."
           )}
           checked={field.value}
           onChange={field.onChange}
           disabled={!available}
+          badges={!available && <StatusBadge tone="neutral">{t("Kurulumda kapalı")}</StatusBadge>}
         >
           {enabled && (
             <Controller
               control={form.control}
               name="browser_read_only"
               render={({ field: readOnly }) => (
-                <div className="flex items-start justify-between gap-4 border-t pt-3">
+                <div className="flex items-start justify-between gap-4 border-t pt-2">
                   <div className="flex min-w-0 flex-col gap-1">
                     <label htmlFor="wz-browser-read-only" className="text-sm font-medium">
                       {t("Tarayıcıda yalnızca okuma")}
@@ -76,7 +77,7 @@ export function BrowserCard({
               </Link>
             </InlineError>
           )}
-        </CapabilityToggle>
+        </CheckRow>
       )}
     />
   )

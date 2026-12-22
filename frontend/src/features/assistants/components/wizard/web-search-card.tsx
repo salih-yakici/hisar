@@ -1,15 +1,17 @@
 /** "İnternette ara" kartı (WA, ADR-107): seçilince asistanın `tools` listesine `web_search` girer. Aramanın yapılması
- * için ayrıca kurulumda (`/auth/me` features.web_search) ve kurumda (Koruma › İnternette arama) açık olmalı. */
+ * için ayrıca kurulumda (`/auth/me` features.web_search) ve kurumda (Koruma › İnternette arama) açık olmalı.
+ * Yetenekler › Araçlar › İnternet'te tek satır (ATA); kurulumda kapalıyken pasif (seçili kalmışsa kapatılabilir), kurumda
+ * kapalıyken seçilebilir; rozet ve nedeni satırın altında. */
 import { Link } from "@tanstack/react-router"
 import { useWatch } from "react-hook-form"
-import { SearchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { CapabilityToggle } from "@/features/assistants/components/wizard/wizard-parts"
+import { CheckRow } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { WEB_SEARCH_TOOL } from "@/lib/web-search/api"
 import { useWebSearchSettings } from "@/lib/web-search/hooks"
 import { TRANSFER_NOTE } from "@/lib/web-search/transfer-note"
 import { InlineError } from "@/components/shared/inline-error"
+import { StatusBadge } from "@/components/shared/status-badge"
 
 /** `installed`: kurulumda açık mı (rota verir). Kurum ayarı yalnızca kurulumda açıkken okunur; bilinmiyorsa not yok. */
 export function WebSearchCard({ form, installed = false }: { form: Form; installed?: boolean }) {
@@ -25,20 +27,26 @@ export function WebSearchCard({ form, installed = false }: { form: Form; install
       shouldValidate: form.formState.isSubmitted,
     })
   return (
-    <CapabilityToggle
+    <CheckRow
       id="wz-web-search"
-      icon={SearchIcon}
       title={t("İnternette ara")}
-      summary={t("İnternette arar; cevapta kaynak adresini gösterir.")}
+      help={t("İnternette arar; cevapta kaynak adresini gösterir.")}
       detail={t(
         "Asistan kurum belgelerinde olmayan güncel bilgiyi internette arar ve cevapta kullandığı her sonucun adresini yazar. Belgeyle çelişkide belgedeki bilgiyi verir. Sayfa açmaz; sayfa açmak için Web tarayıcısı gerekir."
       )}
       checked={checked}
       onChange={toggle}
-      // Kurulumda kapalıyken açılamaz; seçili kalmışsa kapatılabilir (araç sınırına sayılır)
+      // Kurulumda kapalıyken açılamaz; seçili kalmışsa kapatılabilir (araç sınırına sayılır). Kurumda kapalıyken seçilebilir.
       disabled={!installed && !checked}
+      badges={
+        !installed ? (
+          <StatusBadge tone="neutral">{t("Kurulumda kapalı")}</StatusBadge>
+        ) : (
+          tenantOff && <StatusBadge tone="warning">{t("Kurumda kapalı")}</StatusBadge>
+        )
+      }
     >
-      {checked && <p className="border-t pt-3 text-label break-words text-muted-foreground">{t(TRANSFER_NOTE)}</p>}
+      {checked && <p className="text-label break-words text-muted-foreground">{t(TRANSFER_NOTE)}</p>}
       {!installed && (
         <p className="text-label text-muted-foreground">
           {t("İnternette arama bu kurulumda henüz kapalı. Ayar saklanır; açılınca asistan internette arar.")}
@@ -57,6 +65,6 @@ export function WebSearchCard({ form, installed = false }: { form: Form; install
           </Link>
         </InlineError>
       )}
-    </CapabilityToggle>
+    </CheckRow>
   )
 }

@@ -7,6 +7,11 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { me, renderRoute, stubApi, type Routes } from "@/test/app-router"
 
 const MEMBER = me(["conversations.chat.use"])
+/** "+" menüsünün ek satırı (GSA Kabul 3): menü açılır, satır adıyla bulunur. */
+async function menuRow(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name: "Ekle" }))
+  return screen.findByRole("menuitem", { name: new RegExp(`^${name}`) })
+}
 const tenant = (imageInput: number) => ({
   id: "t1",
   name: "Örnek A.Ş.",
@@ -75,7 +80,8 @@ describe("Sohbet › resim eki", () => {
     stubApi(routes())
     const opened = spyUploads()
     await renderRoute("/chat?assistant=general", MEMBER)
-    await screen.findByRole("button", { name: "Dosya veya resim ekle" })
+    await menuRow("Dosya veya resim ekle")
+    await userEvent.keyboard("{Escape}")
     expect(screen.getByText(/Eklediğin resim bu sohbetle saklanır, sohbet silinince silinir\./)).toBeInTheDocument()
     const input = await pickImage()
     expect(input.accept).toContain(".png")
@@ -86,7 +92,8 @@ describe("Sohbet › resim eki", () => {
     stubApi(routes({ imageInput: 0 }))
     const opened = spyUploads()
     await renderRoute("/chat?assistant=general", MEMBER)
-    await screen.findByRole("button", { name: "Dosya ekle" })
+    await menuRow("Dosya ekle")
+    await userEvent.keyboard("{Escape}")
     expect(screen.queryByText(/Eklediğin resim/)).toBeNull()
     const input = await pickImage()
     expect(input.accept).not.toContain(".png")
@@ -100,7 +107,8 @@ describe("Sohbet › resim eki", () => {
     stubApi(routes({ sees: false }))
     const opened = spyUploads()
     await renderRoute("/chat?assistant=a-1", MEMBER)
-    await screen.findByRole("button", { name: "Dosya ekle" })
+    await menuRow("Dosya ekle")
+    await userEvent.keyboard("{Escape}")
     await pickImage()
     expect(opened).toEqual([])
     expect(screen.getByRole("list", { name: "Eklenen dosyalar" })).toHaveTextContent(
@@ -111,14 +119,14 @@ describe("Sohbet › resim eki", () => {
   it("resim okuyan asistan ve kurum açık: seçicide resim", async () => {
     stubApi(routes())
     await renderRoute("/chat?assistant=a-1", MEMBER)
-    expect(await screen.findByRole("button", { name: "Dosya veya resim ekle" })).toBeInTheDocument()
+    expect(await menuRow("Dosya veya resim ekle")).toBeInTheDocument()
   })
 
   it("genel sohbette dosya ekleme kapalıysa resim de eklenmez (ek düğmesi yok)", async () => {
     stubApi(routes({ general: { ...GENERAL, file_upload: false } }))
     await renderRoute("/chat?assistant=general", MEMBER)
     await screen.findByRole("textbox", { name: "Mesajın" })
-    expect(screen.queryByRole("button", { name: /Dosya/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Ekle" })).toBeNull()
     expect(document.querySelector('input[type="file"]')).toBeNull()
   })
 })

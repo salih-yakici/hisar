@@ -1,7 +1,7 @@
-"""Genel asistan ayarı (göç 0028, 0122–0125; ADR-037 GY eki, RE): RLS + açık tenant_id (ANAYASA §7.1). Satır yoksa
-varsayılan. Genel sohbete bağlı koleksiyonlar `general_assistant_collections`'ta: FK'sız (ADR-060), temizlik olayla
-(`studio.on_collection_deleted`). Anahtar sütunlarının adları `GeneralSwitch`'ten (sabit küme, kullanıcı girdisi
-değil)."""
+"""Genel asistan ayarı (göç 0028, 0122–0125, 0127; ADR-037 GY eki, RE, GSA): RLS + açık tenant_id (ANAYASA §7.1).
+Satır yoksa varsayılan. Genel sohbete bağlı koleksiyonlar `general_assistant_collections`'ta: FK'sız (ADR-060),
+temizlik olayla (`studio.on_collection_deleted`). Anahtar sütunlarının adları `GeneralSwitch`'ten (sabit küme,
+kullanıcı girdisi değil)."""
 from __future__ import annotations
 
 from collections.abc import Mapping

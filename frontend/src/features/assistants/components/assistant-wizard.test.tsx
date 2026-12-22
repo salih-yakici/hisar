@@ -15,10 +15,10 @@ describe("sihirbaz › yeni asistanın arama kipi (AKK)", () => {
   it("boş sihirbaz “Model karar versin” (auto) ile başlar; Önerilen rozeti auto'da", async () => {
     // Katalog boş döner; öteki uçlar beklemede kalır (kartın görünmesi için gerekmez)
     stubApi({ "/catalog/assistants": [] })
-    await renderRoute("/assistants/new?from=blank&step=capabilities", ADMIN)
+    await renderRoute("/assistants/new?from=blank&step=knowledge", ADMIN)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: /Araçlar/ }))
-    await user.click(screen.getByRole("checkbox", { name: /Dokümanlarda ara/ }))
+    // Belge araçları ve arama kipi Bilgi tabanı adımında (ATA K1)
+    await user.click(await screen.findByRole("checkbox", { name: /Dokümanlarda ara/ }))
 
     const auto = screen.getByRole("radio", { name: /Model karar versin/ })
     expect(auto).toBeChecked()

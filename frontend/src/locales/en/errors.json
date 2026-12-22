@@ -297,5 +297,10 @@
   "Şablonda şu yerleşimler yok: {{names}}.": "The template is missing these layouts: {{names}}.",
   "Bu asistan resim okuyamıyor. Resmi kaldır ya da resim okuyabilen bir asistan seç.": "This assistant can't read images. Remove the image or pick an assistant that can read images.",
   "Kurumunuzda sohbette resim kapalı. Kurum yöneticisi Ayarlar › Kurum bölümünden açabilir.": "Images in chat are turned off in your organization. An organization admin can turn them on under Settings › Organization.",
-  "Resim şu an kaydedilemiyor; biraz sonra tekrar dene.": "The image can't be saved right now; try again in a moment."
+  "Resim şu an kaydedilemiyor; biraz sonra tekrar dene.": "The image can't be saved right now; try again in a moment.",
+  "Bu proje silinmiş ya da sana ait değil. Projeler yalnızca sahibine görünür; kurum yöneticileri de açamaz.": "This project was deleted or isn't yours. Projects are visible only to their owner; organization admins can't open them either.",
+  "Proje sınırına ulaştın. Yeni proje açmak için kullanmadığın bir projeyi sil; sınırı kurum yöneticin belirler.": "You've reached the project limit. To create a new project, delete one you no longer use; your organization admin sets the limit.",
+  "Kurum yöneticin projeleri kapattı. Projelerin silinmedi; yeniden açıldığında burada görünür. Sohbet etmeye genel sohbetten devam edebilirsin.": "Your organization admin turned projects off. Your projects weren't deleted; they'll appear here when projects are turned back on. You can keep chatting in general chat.",
+  "Talimat kurumunun güvenlik kurallarına takıldı ve kaydedilmedi. Neden: {{reason}}. Talimatı düzenleyip yeniden kaydet. Bu kuralları kurumunun yöneticileri belirler.": "Your instructions were blocked by your organization's security rules and weren't saved. Reason: {{reason}}. Edit the instructions and save again. Your organization's administrators set these rules.",
+  "Talimat kurumunun güvenlik kurallarına takıldı ve kaydedilmedi. Talimatı düzenleyip yeniden kaydet. Bu kuralları kurumunun yöneticileri belirler.": "Your instructions were blocked by your organization's security rules and weren't saved. Edit the instructions and save again. Your organization's administrators set these rules."
 }

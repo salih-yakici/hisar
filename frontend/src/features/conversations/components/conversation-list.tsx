@@ -22,6 +22,7 @@ export function ConversationList({
   onOpen,
   onDelete,
   onDeleteAll,
+  labelOf = (c) => c.target_name ?? null,
   now,
 }: {
   conversations: Conversation[] | undefined
@@ -32,6 +33,8 @@ export function ConversationList({
   onOpen: (conversation: Conversation) => void
   onDelete: (id: string) => Promise<unknown>
   onDeleteAll: () => Promise<unknown>
+  /** Başlığın altındaki ad: hedef adı; proje sohbetinde proje adı (KPA) */
+  labelOf?: (conversation: Conversation) => string | null
   /** Gruplama için "şimdi" (test) */
   now?: Date
 }) {
@@ -61,10 +64,8 @@ export function ConversationList({
                     className="flex min-w-0 flex-1 flex-col items-start rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-accent"
                   >
                     <span className="w-full truncate text-label">{c.title}</span>
-                    {c.target_name && <span className="sr-only">, </span>}
-                    {c.target_name && (
-                      <span className="w-full truncate text-xs text-muted-foreground">{c.target_name}</span>
-                    )}
+                    {labelOf(c) && <span className="sr-only">, </span>}
+                    {labelOf(c) && <span className="w-full truncate text-xs text-muted-foreground">{labelOf(c)}</span>}
                   </button>
                   <Button
                     variant="ghost"

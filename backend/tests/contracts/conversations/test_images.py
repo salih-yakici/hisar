@@ -250,3 +250,26 @@ async def test_delete_survives_store_failure(images):
         await broken.delete(owner, sent.conversation_id)
         await fails(images.chat.get(owner, sent.conversation_id), ("not_found", 404))
         assert await images.stored(att.image_key) is not None
+
+
+async def test_deleting_a_project_removes_its_conversations_images(images):
+    """KPA (reviewer, security şart 9): proje silme sohbet silmesiyle aynı temizliği yapar — projenin sohbetlerindeki
+    resim nesneleri işlem sonrası bırakılır; proje dışı sohbetin resmi kalır."""
+    from modules.conversations.services.projects import ProjectService
+    from tests.contracts.conversations.fakes import FakeGuardChecks
+    side, svc, chat = images.side, images.svc, images.chat
+    projects = ProjectService(side.scope, FakeGuardChecks(), images.store)
+    async with made(side) as m:
+        owner = await m.person()
+        project = await projects.create(owner, "Resimli proje")
+        inside = [await _up(svc, owner, f"{n}.png", _png()) for n in ("bir", "iki")]
+        outside = await _up(svc, owner, "dis.png", _png())
+        first = await chat.ask(owner, GENERAL, None, "Bak", [inside[0].id], project_id=project.id)
+        await chat.ask(owner, GENERAL, None, "Bak", [inside[1].id], project_id=project.id)
+        kept = await chat.ask(owner, GENERAL, None, "Bak", [outside.id])
+        assert all([await images.stored(a.image_key) for a in inside])
+        assert await projects.delete(owner, project.id) == 2
+        assert [await images.stored(a.image_key) for a in inside] == [None, None]
+        assert await images.stored(outside.image_key) is not None
+        await fails(chat.get(owner, first.conversation_id), ("not_found", 404))
+        await chat.delete(owner, kept.conversation_id)

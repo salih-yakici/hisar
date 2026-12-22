@@ -203,5 +203,6 @@
   "Bu ayarı kurum ayarlarını yönetme izni olan kişi değiştirir.": "Someone with permission to manage organization settings changes this.",
   "Sohbette resim açıldı.": "Images in chat turned on.",
   "Sohbette resim kapatıldı.": "Images in chat turned off.",
-  "Kişilerin sohbete resim eklemesini aç / kapat; kapalıyken resim hiçbir yoldan modele gitmez.": "Turn image attachments in chat on or off; when off, images reach the model by no path."
+  "Kişilerin sohbete resim eklemesini aç / kapat; kapalıyken resim hiçbir yoldan modele gitmez.": "Turn image attachments in chat on or off; when off, images reach the model by no path.",
+  "Çalışan genel sohbette asistanla sesli görüşür (ses izni olanlar). Sesli görüşme belge araması ve öteki yetenek anahtarları olmadan çalışır; konuşmanın yazısı denetim için saklanır, ses saklanmaz.": "Employees with voice permission can talk to the agent in the general chat. Voice calls work without document search and the other capability switches; the transcript is kept for audit, the audio isn't kept."
 }

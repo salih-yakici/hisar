@@ -53,12 +53,14 @@ test("ajan değerlendirmesi: alt asistan, test ortamı, kayıttan senaryo", asyn
       mcp_write: true,
     })
 
-    // ③ Yetenekler › Diğer asistanlar
+    // ③ Yetenekler › Alt asistanlar
     await page.goto(`/assistants/${hr.id}?step=capabilities`)
-    await page.getByRole("button", { name: /^Diğer asistanlar/ }).click()
+    await page.getByRole("button", { name: /^Alt asistanlar/ }).click()
     await page.getByRole("checkbox", { name: `Politika ${tag}` }).check()
     await page.getByLabel("Ne zaman sorulsun?").fill("Politika ve yan haklar soruları")
-    await expect(page.getByRole("complementary", { name: "Özet" })).toContainText("1 alt asistan")
+    const summary = page.getByRole("complementary", { name: "Özet" })
+    await expect(summary).toContainText("Alt asistanlar")
+    await expect(summary).toContainText(`Politika ${tag}`)
     await expectNoHorizontalScroll(page)
     await snap(page, info, "84-alt-asistan")
     await page.getByRole("button", { name: "Taslağı şimdi kaydet" }).click()

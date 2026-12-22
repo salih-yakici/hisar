@@ -664,3 +664,26 @@ async def test_blocked_turn_reads_the_tenant_message_as_is():
         pushed = await _answer(HisarAgent(Blocked(err), "destek", CallStats()))
         assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == [
             "Şu an cevap veremiyorum, lütfen biraz sonra tekrar deneyin."]
+
+
+async def test_general_chat_ticket_parses_with_the_general_slug_and_no_version():
+    """GSA: genel sohbet bileti — `assistant` genel asistanın kısa adı, sürüm boş, ses kanalı varsayılanı (hazır ses,
+    10 dk); cevap `assistant:general-assistant` model adıyla istenir, kayıt gövdesinde sürüm yok."""
+    sent = []
+
+    def handler(request: httpx.Request):
+        sent.append((request.url.path, json.loads(request.content)))
+        if request.url.path == "/v1/chat/completions":
+            return httpx.Response(200, text="data: [DONE]")
+        return httpx.Response(204)
+    raw = {"tenant_id": "t1", "assistant": "general-assistant", "key": "sk-portal", "max_concurrent": 3,
+           "voice": {"voice": "default", "greeting": "", "interruptions": True, "silence_s": 20, "max_minutes": 10,
+                     "handoff": ""}, "wait": {}, "assistant_version": None}
+    t = parse_ticket(json.dumps(raw))
+    assert (t.assistant, t.assistant_version, t.outcome) == ("general-assistant", None, None)
+    assert (t.voice, t.max_minutes, t.channel) == ("default", 10, "browser")
+    c = _client(handler)
+    assert [d async for d in c.chat(t.assistant, [{"role": "user", "content": "selam"}])] == []
+    assert sent[-1][1]["model"] == "assistant:general-assistant"
+    await finish_call(c, t, CallStats(), None, 0.0, "hangup")
+    assert sent[-1][1]["assistant"] == "general-assistant" and "assistant_version" not in sent[-1][1]

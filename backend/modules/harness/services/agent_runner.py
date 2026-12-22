@@ -205,8 +205,8 @@ class AgentRunner:
         ctx = run_context(caller, body, approvals_possible=self._pending is not None and self._checkpoints is not None,
                           run_id=run_id, inline_files=inline_files, durable=durable, recovering=recovering,
                           thread=thread)
-        assistant, resolved, collections = await self._resolver.resolve(caller, slug, body, ctx.channel,
-                                                                        environment=ctx.environment)
+        assistant, resolved, collections = await self._resolver.resolve(
+            caller, slug, body, ctx.channel, environment=ctx.environment, project=ctx.project_instructions)
         body, images = await self._images.for_run(resolved, body, self._model_vision(assistant.model))  # GR, rolle
         ctx = replace(ctx, caller=replace(resolved, user=ctx.caller.user), images=images)
         caller, channel, tenant = ctx.caller, ctx.channel, ctx.caller.tenant_id

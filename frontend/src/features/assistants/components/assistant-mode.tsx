@@ -26,6 +26,7 @@ import {
 } from "@/features/assistants/hooks/use-assistants"
 import { useCollectionChoices } from "@/lib/collections/hooks"
 import { useModelLabel } from "@/lib/models/hooks"
+import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { type Assistant, type AssistantDraft, hasDefinition } from "@/features/assistants/types"
 import { AssistantBadge } from "@/features/assistants/components/assistant-badge"
 import { ModelSelect, TemperatureRange, CodeDialog } from "@/components/shared/playground/controls-parts"
@@ -148,6 +149,7 @@ function AssistantPlayground({
   const collections = useCollectionChoices()
   const chat = useAssistantChat()
   const voiceSession = useVoiceSession()
+  const messageMax = useTenantLimits().chat_message_max_chars // ileti sınırı kurumdan (GSA Kabul 6)
   const selectId = useId()
   const [activity, setActivity] = useState<ChatActivity>({ pending: false, failed: false, steps: [], reply: null })
   const { t } = useTranslation()
@@ -329,6 +331,7 @@ function AssistantPlayground({
           key={chatKey}
           composerNotice={(pending) => <BudgetNotice pending={pending} />}
           surface="card"
+          maxChars={messageMax}
           runKey={trying ? `playground.${assistant.id}.trial` : `playground.${assistant.id}.${activeId ?? "new"}`}
           keepTurns={trying}
           onConversation={conversation.open}
@@ -364,7 +367,7 @@ function AssistantPlayground({
           voice={
             saved.voice
               ? {
-                  start: () => voiceSession.mutateAsync(assistant.id),
+                  start: () => voiceSession.mutateAsync({ assistantId: assistant.id }),
                   orb: (
                     <AssistantAvatar
                       avatar={assistant.avatar}

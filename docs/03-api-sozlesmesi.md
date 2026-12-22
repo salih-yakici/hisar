@@ -365,7 +365,9 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
   bir güven değeri değildir — portal göstermez.
 
 - **Asistana sor (1.5):** koleksiyonu görebilen herkes. `messages`: 1–20 ileti, `role`
-  `user`/`assistant`, içerik ≤ 4000 karakter, son ileti `user`. portal-api agent-service'i
+  `user`/`assistant`, her iletinin içeriği (rolü ne olursa olsun) kurumun `chat_message_max_chars` sınırında
+  (önerilen 60.000; şema tavanı 100.000; aşımda 422 `validation_error`, iletide yalnızca sınır değeri), son ileti
+  `user`. portal-api agent-service'i
   `assistant:document-assistant` ve `metadata.collection_ids = [id]` ile çağırır. Anahtar: kiracı
   takımında, portal-api'nin ürettiği **kısa ömürlü portal sohbet anahtarı** (1 saat,
   `metadata.purpose = portal-chat`, `user_groups` = aramadaki gruplar). Harcama kiracıya yazılır
@@ -398,18 +400,26 @@ ADR-068; şemalar `portal_api/api/conversations_schemas.py`). Uçlar ve biçimle
 ```
 POST /collections/{id}/chat[/stream]      {message, conversation_id?}  → ChatOut + conversation_id
 POST /assistants/{id}/chat[/stream]       {message, conversation_id?}  → ChatOut + conversation_id
-POST /chat[/stream]                       {message, conversation_id?, attachment_ids?}  → ChatOut + conversation_id
-                                                                         (genel asistan)
+POST /chat[/stream]                       {message, conversation_id?, attachment_ids?, project_id?}
+                                                                         → ChatOut + conversation_id (genel asistan;
+                                                                         project_id yalnızca yeni sohbette, KPA)
 POST /chat/attachments[?raw=true]         multipart file  → 201 {id, filename, chars, truncated, image?}   (ADR-038, GR)
 GET  /files/{id}                          → 200 dosya (her zaman ek olarak)                       (ADR-042)
 DELETE /chat/attachments/{id}             → 204 (yalnızca gönderilmemiş ek)
-GET  /conversations[?assistant_id=|collection_id=|kind=general]  → [{id, target_kind, target_id, target_name,
-                                                       title, message_count, created_at, updated_at}]
+GET  /conversations[?assistant_id=|collection_id=|kind=general|project_id=]  → [{id, target_kind, target_id,
+                                                       target_name, title, message_count, created_at, updated_at,
+                                                       project_id}]
                                                        (kendi, en yeni önce, 50; süzgeçsiz: hepsi)
 GET  /conversations/{id}                  → {conversation, messages[{role, content, sources[], created_at}]}
 DELETE /conversations/{id}                → 204          DELETE /conversations → {deleted}
 ```
 
+- İleti sınırı (GSA): portalın bütün sohbet gövdelerinde (`message`, durumsuz `messages[].content`, taslak denemesi
+  `/assistants/preview/chat*` dahil) sınır kurumun `chat_message_max_chars` kısıtıdır (önerilen varsayılan 60.000;
+  operatör kurum başına 1.000–100.000); şema tavanı 100.000 (`PortalChatMessageIn`). Aşan ileti 422 `validation_error`
+  ("İleti boş olamaz, en fazla N karakter"; girdi yanıta yansımaz). Kayıtlı konuşmada modele giden geçmişteki
+  kullanıcı ve asistan iletileri de bu sınırda kırpılır (sınır düşürülürse eski uzun ileti hata vermez). Gömülü pencere
+  (`/embed/v1/chat*`) bu kısıta bağlı değildir.
 - Ek (ADR-038): sohbet gövdelerinde (`/chat`, `/assistants/{id}/chat`, `/collections/{id}/chat`, akışlıları)
   `attachment_ids` yalnızca `message` ile. Ek kişinin ve gönderilmemiş olmalı (yoksa 404); ileti başına
   `chat_attachments_per_message`; konuşmanın eklerinin toplam metni `chat_attachment_chars`'ı aşarsa 409
@@ -439,6 +449,9 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   modele ve sandbox'a gitmez, silinmez; anahtar açılınca geri gelir. Belge araması açıksa (`documents`) gruplar genel
   sohbete bağlı koleksiyonlarla asistandaki kuralla hesaplanır, kapalıysa boştur. Konuşma kimliği kalıcı çalışma
   alanının anahtarıdır (ADR-053; asistan sohbetiyle aynı).
+- En çok bir süzgeç (`assistant_id`, `collection_id`, `kind`, `project_id`); birden çoğu 422 `validation_error`.
+  `project_id`: kendi kişisel projenin sohbetleri (KPA; başkasının projesi 404 `project_not_found`, kurumda projeler
+  kapalıysa 403 `projects_disabled`). `project_id` alanı proje dışı sohbette `null`.
 - Süzgeçsiz liste Sohbet ekranının geçmişidir; `target_name` asistan / koleksiyon adı ya da "Genel asistan".
 - `message` biçiminde geçmiş sunucudan gelir (son 19 ileti + yeni soru; agent-service token bütçesiyle
   pencereler); `conversation_id` yoksa yeni konuşma açılır (başlık ilk sorudan). Soru + cevap (+ kaynaklar)
@@ -447,6 +460,54 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
 - Konuşmayı yalnızca sahibi görür: kurum yöneticisi dahil başkası `not_found`. Başka hedefin konuşma kimliği
   `not_found`. Konuşma `conversation_messages_max` iletiye ulaşınca `conversation_full` (409).
 - API anahtarı ve gömülü pencere durumsuz kalır (OpenAI uyumlu; geçmişi istemci yollar).
+
+### Kişisel projeler (KPA, ADR-110; yalnızca portal)
+
+Kullanıcının genel sohbette açtığı kendi projeleri: ad ve kalıcı talimat; projenin sohbetleri genel sohbette o
+talimatla çalışır. Uygulama conversations modülünde (`modules/conversations/services/projects.py`; şemalar
+`portal_api/api/conversations/schemas.py`). İzin `conversations.chat.use` (serviste `actor.require`).
+
+```
+GET    /projects                 → [ProjectOut]          (kendi, en son güncellenen önce)
+POST   /projects                 {name, instructions?}  → 201 ProjectOut        (Idempotency-Key)
+GET    /projects/{id}            → ProjectOut
+PATCH  /projects/{id}            {name?, instructions?} (en az biri)  → ProjectOut
+DELETE /projects/{id}            → 204                   (proje ve sohbetleri; geri alınamaz)
+
+ProjectOut = {id, name, instructions, conversation_count, created_at, updated_at}
+```
+
+- **Gizlilik:** proje yalnızca sahibine görünür; kurum yöneticisi dahil başka kullanıcının, başka kurumun ya da olmayan
+  proje 404 `project_not_found`; 403 varlığı sızdırırdı. Kurum kullanıcısı olmayan kimlik 403 `forbidden`.
+- **Kurum kısıtı:** kişi başına sayı `projects_per_user` (önerilen varsayılan 20); dolunca `POST` 409
+  `project_limit_reached`. **0 = projeler kurumda kapalı:** beş uç da 403 `projects_disabled`; veri silinmez, kısıt
+  açılınca projeler geri gelir. Talimat uzunluğu `project_instructions_chars` (önerilen 4.000; tavan 4.000, şema
+  tavanı da 4.000); aşan talimat 422 `validation_error`. Ad 1–80 karakter (boşluklar sadeleşir), aşarsa 422.
+- **Talimatın koruması (security KPA §3):** talimat sistem istemine girer ve geçit sistem iletisini yargılamaz; bu
+  yüzden kayıtta (`POST` ve talimatı değişen `PATCH`) kurumun varsayılan koruma profiliyle, girdi tarafında denetlenir
+  (Koruma › Etkinlik'te görünür). Boş talimat ve yalnızca ad değişikliği denetlenmez. Uygulanan engelde 400
+  `content_blocked` (`details`: `rule`, `side` = `input`; kurumun ret metni varsa ileti odur ve `{field: "message",
+  issue: "tenant"}`); izle kipindeki "engellenirdi", işaret ve yönlendirme kaydı engellemez. Maskelenen talimat maskeli
+  saklanır ve yanıtta maskeli döner. Koruma servisine ulaşılamazsa ya da yargıç denetleyemediyse 503
+  `guard_service_unavailable`; metin uzunluğu 422 `guard_text_too_long`, profil yoksa 404 `guard_profile_not_found`
+  (aktarılan kodlar). Denetimden sonra saklanacak (maskeli) metin de `project_instructions_chars`'ı aşarsa 422
+  `validation_error`. Ret ve kesintide hiçbir şey yazılmaz; denetim veritabanı işlemi dışında beklenir, yazma
+  işleminde kurum kısıtı, sahiplik ve sayı yeniden doğrulanır (eşzamanlı açmalar kişi başı kilitle sıralanır). Talimat ve ad loglanmaz; denetim kaydında
+  (`project.created`, `project.updated`, `project.deleted`) yalnızca kimlik, kişi ve sayılar (talimat uzunluğu,
+  silinen sohbet sayısı).
+- **Idempotency:** `POST`'ta aynı `Idempotency-Key` ve gövdeyle tekrar yeni proje açmaz, ilkinin güncel hâlini döner;
+  başka gövdeyle 422 `idempotency_key_reused`.
+- **Projede sohbet (KPA adım 4):** `POST /chat[/stream]` gövdesinde `project_id` yeni genel sohbeti o projeye
+  yazar (`conversation_id` ile birlikte 422 `validation_error`; asistan ve koleksiyon sohbetinde alan yok). Kendi
+  projen değilse 404 `project_not_found`, kurumda projeler kapalıysa 403 `projects_disabled`. Devam isteğinde proje
+  konuşmanın kendi kaydından okunur (istemciden alınmaz); talimat her turda güncel proje kaydından koşu bağlamına
+  girer (`metadata.hisar_project = {instructions}`, yalnızca portal sohbet anahtarıyla; proje adı ve kimliği
+  gönderilmez). Talimat boşsa ya da kurum projeleri kapattıysa anahtar konmaz: var olan proje sohbeti talimatsız
+  sürer, geçmişte `project_id` ile görünmeye devam eder. Proje sohbeti bugünkü saklama süresine tabidir; saklama
+  süpürücüsü projeyi silmez.
+- **Silme:** proje silinince sohbetleri, iletileri, ekleri, geri bildirimi (CASCADE) ve sohbet resimleri (işlem
+  sonrası; silinemezse süpürücü) gider — tekil sohbet silmesiyle aynı temizlik. `conversation_count` silme onayındaki
+  sayıdır. Kullanıcı kurumdan çıkarılınca projeleri de gider.
 
 ### Asistan istatistiği ve soru konuları (ADR-033, owner/admin)
 
@@ -467,19 +528,21 @@ DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana d
 GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
                                               documents, user_memory, web_search, plan_mode_allowed, charts,
-                                              presentations, reasoning_effort, image_input}   (chat.use; ADR-037)
+                                              presentations, voice_call, reasoning_effort, image_input}
+                                              (chat.use; ADR-037)
                                               (image_input (GR): genel sohbetin rolünün (strong) modeli resim
                                               görüyor mu — `GET /models` › `vision`; kurum anahtarı ayrı:
                                               `GET /tenants/me` kısıtları › image_input_allowed)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
                                               user_memory?, web_search?, plan_mode_allowed?, charts?,
-                                              presentations?, reasoning_effort?}  → aynı
+                                              presentations?, voice_call?, reasoning_effort?}  → aynı
                                               (studio.assistants.manage)
                                               (instructions verilmezse boşalır; anahtarlar verilmezse değişmez;
                                               reasoning_effort (RE): anahtar yoksa değişmez, null boşaltır, genel
                                               sohbetin rolünün (strong) modelinin `GET /models` › `reasoning.levels`
                                               listesinde olmayan 422 validation_error, field: reasoning_effort;
-                                              varsayılan null = gönderilmez, sunucu varsayılanı)
+                                              varsayılan null = gönderilmez, sunucu varsayılanı;
+                                              voice_call (GSA): genel sohbette sesli görüşme, varsayılan kapalı)
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
 PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```
@@ -1069,6 +1132,9 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 - Oturumu yalnızca müşterinin kendi API anahtarı açar; portalın sohbet/gömme/indeksleme anahtarları açamaz
   (`invalid_api_key`). Asistan anahtarın kiracısında aranır; gömmesi kapalıysa `embed_disabled` (403).
 - `user_groups` yoksa bağlı koleksiyonların hepsi (API anahtarı gibi); varsa bağlı ∩ grupların gördüğü.
+- `messages`: 1–20 ileti, `role` `user` / `assistant`, her iletinin içeriği 1–4.000 karakter (sabit; kurumun portal
+  ileti sınırı `chat_message_max_chars` gömülü pencereye uygulanmaz), son ileti `user`; aşımda 422
+  `validation_error` (akışlı uçta akış başlamadan, JSON hata zarfıyla).
 - Belirteç geçersiz/süresi dolmuşsa `embed_session_invalid` (401); gömme sonradan kapatılırsa açık oturum da
   `embed_disabled` alır; kurum askıya alınırsa (ya da etkin değilse) oturum açma ve açık oturumun sohbeti
   `tenant_not_active` (403). Oturum başına dakikada `embed_messages_per_minute`, kiracı başına dakikada
@@ -1407,7 +1473,8 @@ PUT    /tenants/me/sandbox-internet {mode}       → {mode}
   kanal değiştiremez): yazma araçları verilmez, tarayıcı yok, istemde konuşma dili ipucu. Araç kuralı ve koşu
   kanallarına `voice` (göç 0090).
 - Asistan sohbetinde portal-api `metadata.hisar_workspace = <konuşma kimliği>` gönderir (kalıcı çalışma alanı; yalnızca
-  portal sohbet anahtarından kabul edilir).
+  portal sohbet anahtarından kabul edilir). Kişisel projenin genel sohbetinde ayrıca `metadata.hisar_project =
+  {instructions}` (KPA; yalnızca portal sohbet anahtarı ve genel hedef, aksi yok sayılır).
 
 ### Ajan pazaryeri (MP adım 3, owner/admin; kapalı altyapı)
 
@@ -1672,7 +1739,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `docgen_unavailable` | 502 | Sunum motoruna (docgen-service) ulaşılamadı ya da yanıtı kullanılamadı (SM) |
 | `docgen_timeout` | 504 | Sunum motoru süre sınırında (`presentation_render_timeout_s`; sıra beklemesi dahil) yanıt veremedi (SM) |
 | `guard_semantic_required` | 409 | Asistanda anlamsal denetim kapatılmak isteniyor ama kurum tabanı anlamsal kategori zorluyor (`details`: kategoriler) |
-| `guard_service_unavailable` | 503 | Portal Dene: Koruma Servisi'ne ulaşılamadı (`POST /guardrails/check`) |
+| `guard_service_unavailable` | 503 | Koruma Servisi'ne ulaşılamadı: portal Dene (`POST /guardrails/check`); proje talimatı kaydında ayrıca yargıç denetleyemediyse (`POST /projects`, `PATCH /projects/{id}`; KPA) |
 | `guard_model_not_available` | 422 | Ops: koruma modeli olarak açık bir müşteri sohbet modeli seçilmedi (`PUT /ops/guard/model`) |
 | `url_not_public` | 422 | Dış adres (MCP / REST / OAuth bağlantısı, webhook) genel değil: iç / özel IP, kurum içi ad ya da iç adrese çözülüyor |
 | `url_unresolvable` | 422 | Dış adresin (bağlantı) alan adı çözülemedi |
@@ -1693,6 +1760,9 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `task_schedule_invalid` | 422 | Görev zamanlaması geçersiz ya da saatte birden sık (OT O1; 5 alanlı cron, dakika tek sayı) |
 | `task_limit_reached` | 409 | Kurumun görev sınırı (`tasks_per_tenant`) dolu |
 | `tasks_disabled` | 409 | Otonom görevler bu kurumda kapalı (`tasks_per_tenant` = 0) |
+| `project_not_found` | 404 | Kişisel proje yok, başka kullanıcının (kurum yöneticisi dahil) ya da başka kurumun (KPA) |
+| `project_limit_reached` | 409 | Kişinin proje sınırı (`projects_per_user`) dolu (KPA) |
+| `projects_disabled` | 403 | Projeler bu kurumda kapalı (`projects_per_user` = 0; veri silinmez, KPA) |
 | `task_paused` | 409 | Görev durdurulmuş; "Şimdi çalıştır" için önce başlatılmalı |
 | `task_assistant_unpublished` | 409 | Görev yalnızca yayındaki asistanla çalışır |
 | `task_autonomy_gate` | 409 | Kademe 3 isteği: kapının bir şartı tutmuyor (kural, ölçüm, araç sorusu ya da kullanıcı kimliği; ayrıntı mesajda) |
@@ -1805,7 +1875,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `watermark_disabled` | 503 | Ses filigran servisi bu kurulumda tanımlı değil (`WATERMARK_URL`); ses filigransız verilmez (SES S4b) |
 | `watermark_unavailable` | 502 | Ses filigran servisine ulaşılamadı; ses filigransız verilmez (SES S4b) |
 | `design_limit` | 429 | Ses tasarlama: kurumun saatlik aday sınırı (`voice_design_candidates_per_hour`) dolu |
-| `voice_channel_off` | 409 | Sesli dene (SES S6): asistanda ses kanalı kapalı; sihirbazın Yetenekler adımından açılır |
+| `voice_channel_off` | 409 | Sesli dene (SES S6): asistanda ses kanalı kapalı; sihirbazın Yetenekler adımından açılır. Genel sohbet hedefinde (GSA) sesli görüşme kapalı; Ayarlar › Asistanlar › Genel asistan'dan açılır |
 | `batch_limit` | 409 | Toplu iş (SES S5): kurumda bitmemiş iş sınırı (`voice_batches_per_tenant`) dolu |
 | `batch_file_limit` | 409 | Toplu iş: kayıt sınırı (`voice_batch_files_max`) dolu |
 | `invalid_batch_state` | 409 | Toplu iş bu işlem için uygun durumda değil (ör. başlamış işe kayıt eklemek, işlenen işi silmek) |
@@ -2182,12 +2252,21 @@ bir yönetici onaylar (`/api/voice/library/{id}/approve`). Sınır `voice_design
 ### Portal: sesli dene (SES S6, ADR-089)
 
 ```
-POST /api/voice/agent/sessions {assistant_id}
+POST /api/voice/agent/sessions {assistant_id} | {general: true}
      → {token, path: "/voice-agent/ws", sample_rate_in: 16000, sample_rate_out: 48000}
 WS   /voice-agent/ws?t=<token>     (portal ana makinesinde; Traefik → voice-agent; Pipecat protobuf çerçeveleri)
 ```
 
-Erişebildiği, ses kanalı açık (`voice_channel_off` 409) ve yayınlanmış (`assistant_not_published` 409) asistanda.
+Hedef tam biri: `assistant_id` ya da `general: true`; ikisi birden, hiçbiri ya da `general: false` 422
+`validation_error`. İzin `voice.use` (403 `forbidden`).
+Asistan hedefi: erişebildiği (yoksa 404 `assistant_not_found`), ses kanalı açık (`voice_channel_off` 409) ve
+yayınlanmış (`assistant_not_published` 409) asistanda.
+Genel hedef (GSA): kurumun genel asistanı; ret sırası sohbet izni (403 `forbidden`) → genel asistan kurumda kapalı
+(403 `general_assistant_disabled`) → genel sohbette sesli görüşme kapalı (409 `voice_channel_off`; Ayarlar ›
+Asistanlar › Genel asistan, varsayılan kapalı) → ses kişiye açık değil (403 `voice_not_allowed`) → kurum hazır değil
+(403 `tenant_not_active`); ret dallarında anahtar basılmaz, bilet yazılmaz. Bilette `assistant` genel asistanın kısa
+adı, sürüm ve sonuç şeması yok, ses hazır ses (`default`). Genel hedefte görüşmenin en uzun süresi varsayılan ses
+kanalının 10 dakikası ile `voice_call_max_minutes`'ın küçüğüdür (kurum değeri 10 dakikayı aşsa da 10 dakika).
 Bilet tek kullanımlık, 60 sn; içinde taze kısa ömürlü portal anahtarı (tarayıcıya gitmez). Görüşmenin en uzun süresi
 asistan ayarı ile `voice_call_max_minutes`'ın küçüğü. WebSocket kapanış kodları: 4401 bilet geçersiz / kullanılmış ·
 4429 kurumun eşzamanlı görüşme sınırı (`voice_calls_concurrent_per_tenant`) dolu · 4503 servis dolu. Görüşme
@@ -2702,8 +2781,9 @@ sözleşmesi, `modules/harness/adapters/http_runs.py`).
 ```
 POST /runs/wait     {assistant_id: "assistant:<slug>", input: {messages}, context, command?}  → values
 POST /runs/stream   aynı gövde + stream_mode                                                  → SSE
-  context  = koşu bağlamı (RunContext: hisar_channel, hisar_eval, hisar_record, hisar_workspace, hisar_embed_*,
-             attachments, collection_ids, draft)
+  context  = koşu bağlamı (RunContext: hisar_channel, hisar_eval, hisar_record, hisar_workspace, hisar_summary,
+             hisar_project {instructions; KPA, yalnızca portal genel sohbeti}, hisar_embed_*, attachments,
+             collection_ids, draft)
   command  = onay kararı {resume: {action_id, decision: approve | reject}}
   values   = {messages: [{type: "ai", content}], hisar: {sources, steps, pending_action, action, files,
              not_found, recorded, ...}, usage}

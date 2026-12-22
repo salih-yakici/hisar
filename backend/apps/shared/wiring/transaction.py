@@ -125,6 +125,7 @@ class PgTenantUnitOfWork:
         self.publish_rules, self.skills = studio_tables.publish_rules, studio_tables.skills
         self.generated_files = tables.generated_files
         self.attachments = conversation_tables.attachments
+        self.projects = conversation_tables.projects     # kişisel projeler (KPA)
         self.webhooks = tables.webhooks
         self.memory = tables.memory                     # kullanıcı ve asistan belleği (AM5)
         self.tasks = tables.tasks                       # otonom görevler (OT O1)

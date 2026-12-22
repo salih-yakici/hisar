@@ -91,7 +91,8 @@ async def test_general_switches_partial_update_and_content_free_audit(scope):
                                  GeneralSwitch.DOCUMENTS: True, GeneralSwitch.USER_MEMORY: True,
                                  GeneralSwitch.WEB_SEARCH: False,                  # K1: web kapalı, öbürleri açık
                                  GeneralSwitch.PLAN_MODE_ALLOWED: True,            # göç B: plan modu açık
-                                 GeneralSwitch.CHARTS: True, GeneralSwitch.PRESENTATIONS: True}   # göç C: açık
+                                 GeneralSwitch.CHARTS: True, GeneralSwitch.PRESENTATIONS: True,   # göç C: açık
+                                 GeneralSwitch.VOICE_CALL: False}                  # GSA K2: sesli görüşme kapalı
     try:
         saved = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
                                switches={GeneralSwitch.WEB_SEARCH: True, GeneralSwitch.CODE_EXEC: False})
@@ -109,17 +110,29 @@ async def test_general_switches_partial_update_and_content_free_audit(scope):
         deckless = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
                                   switches={GeneralSwitch.PRESENTATIONS: False})
         assert deckless == replace(chartless, presentations=False, changed_at=deckless.changed_at)
-        again = deckless
+        voiced = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
+                                   switches={GeneralSwitch.VOICE_CALL: True})
+        assert voiced == replace(deckless, voice_call=True, changed_at=voiced.changed_at)   # GSA: yalnız o
+        again = await svc.save(owner, enabled=True, instructions="Gizli kurum talimatı",
+                               switches={GeneralSwitch.CHARTS: False})       # yazılmayan anahtar değişmez
+        assert again == replace(voiced, changed_at=again.changed_at) and again.voice_call is True
         assert await svc.get(member) == again                                   # üye anahtarları görür
         assert (await svc.get(scope.actor(scope.globex))).switches() == before.switches()    # kurum başına
         with pytest.raises(AppError) as e:
             await svc.save(member, enabled=True, instructions=None, switches={GeneralSwitch.WEB_SEARCH: False})
         assert (e.value.code, e.value.status) == ("forbidden", 403)
+        with pytest.raises(AppError) as e:                                     # GSA şart 5: yalnızca yönetici
+            await svc.save(member, enabled=True, instructions=None, switches={GeneralSwitch.VOICE_CALL: False})
+        assert (e.value.code, e.value.status) == ("forbidden", 403)
+        assert (await svc.get(owner)).voice_call is True                       # 403: değer değişmedi
         detail = (await _audits(scope, scope.acme))[-1]
         assert detail == {"enabled": True, "instructions": True, "code_exec": False, "file_upload": True,
                           "documents": False, "user_memory": True, "web_search": True, "plan_mode_allowed": False,
-                          "charts": False, "presentations": False, "reasoning_effort": None, "collections": 0}
-        assert (await _audits(scope, scope.acme))[-2]["charts"] is False                # ayrı alan, ayrı kayıt
+                          "charts": False, "presentations": False, "voice_call": True, "reasoning_effort": None,
+                          "collections": 0}
+        assert (await _audits(scope, scope.acme))[-2]["voice_call"] is True             # GSA: ayrı alan, ayrı kayıt
+        assert (await _audits(scope, scope.acme))[-3]["voice_call"] is False
+        assert (await _audits(scope, scope.acme))[-4]["charts"] is False                # ayrı alan, ayrı kayıt
         assert "Gizli" not in str(detail)                                      # koşul 6: içerik yok
     finally:
         await svc.save(owner, enabled=True, instructions=None, switches=before.switches())

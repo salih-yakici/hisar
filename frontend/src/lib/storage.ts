@@ -23,6 +23,7 @@ export const STORAGE_KEYS = {
   mcpHosting: "hisar.mcp.hosting",
   mcpState: "hisar.mcp.state",
   chatHistorySearch: "hisar.chat.history-search",
+  chatHistoryOpen: "hisar.chat.history-open", // geçmiş paneli açık mı (GSA K1: sekmede, yeni oturumda kapalı)
   chatDraft: "hisar.chat.draft", // + `.${runKey}`
   collectionsSearch: "hisar.collections.search",
   collectionConversation: "hisar.collection.conversation", // + `.${collectionId}`
