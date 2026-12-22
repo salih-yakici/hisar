@@ -1,10 +1,10 @@
-# Fabreon (kod adı Hisar) — sistem mimarisi haritası (2026-12-21)
+# Fabreon (kod adı Hisar) — sistem mimarisi haritası (2026-12-22)
 
 Etkileşimli sürümü (tıklanabilir harita, akışlar adım adım): https://claude.ai/artifact/UyS11irbJnetu3fgHGoRBN
 · Hedef mimari ve ölçeklenme: https://claude.ai/artifact/94JuNP2LL7mASPdzgy538v
 
 Kaynak: `docs/ANAYASA.md` (§2 modüller, §3 sınırlar, §8 yığın), `infra/compose.yml`, `infra/traefik/dynamic.yml`,
-ADR-001…109 ve kod. Kamuya açık ad Fabreon (ADR-090 ek 2–3); kod, realm ve servis kimlikleri `hisar` olarak kalır. Görselleştirmek için iki biçim var: Mermaid çizimleri (doğrudan çizilir) ve en sondaki
+ADR-001…110 ve kod. Kamuya açık ad Fabreon (ADR-090 ek 2–3); kod, realm ve servis kimlikleri `hisar` olarak kalır. Görselleştirmek için iki biçim var: Mermaid çizimleri (doğrudan çizilir) ve en sondaki
 **ilişki listesi** (kaynak → hedef · taşıma · amaç), başka bir araca aktarmak için.
 
 ---
@@ -202,7 +202,7 @@ alt katman tablosu) `tests/test_architecture.py` / `test_modules.py` (`tests/arc
 
 ## 5. Modüller arası ilişkiler
 
-Çizimde **ana bağlar** var (TL kararı K2, MHG); koddan ölçülen bütün sözleşme bağları (51 bağ) ve bütün olay
+Çizimde **ana bağlar** var (TL kararı K2, MHG); koddan ölçülen bütün sözleşme bağları (52 bağ) ve bütün olay
 abonelikleri §10 ilişki listesindedir.
 
 ```mermaid
@@ -227,6 +227,7 @@ flowchart LR
   conversations["conversations"] --> harness
   conversations --> studio
   conversations --> platform
+  conversations --> guard
   evaluation["evaluation"] --> studio
   evaluation --> conversations
   connections["connections"] --> platform
@@ -507,6 +508,7 @@ MHG); süreç, CI, test, ölçüm ve küçük ön yüz işleri girmez.
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| GSA (2026-12-21) | **Genel sohbet ekranı** (ADR-037 GY eki): yeni düzen ve geçmiş paneli, "+" menüsü, yazdırma; genel sohbette sesli görüşme kurum anahtarı `tenant_general_assistant.voice_call` (göç 0127, varsayılan kapalı; ses bileti genel hedefle); uzun ileti kısıtı `chat_message_max_chars` (portal sohbeti, önerilen 60.000; gömülü pencere 4.000 sabit) | studio (genel asistan ayarı), voice (bilet), conversations, portal-api, portal, infra (limits.toml) |
 | KPA-1 (2026-12-21) | **Kişisel proje alanı** (ADR-110; ANAYASA §2 conversations satırı): `projects` tablosu (göç 0128; RLS + FORCE, `hisar_ro` REVOKE, sahip bileşik FK `(tenant_id, user_id, id)` CASCADE, `conversations.project_id` yalnız genel hedefte), portal `/api/projects` uçları (Traefik izin listesi), kısıtlar `projects_per_user` (0 = kapalı) ve `project_instructions_chars`; talimat kayıtta conversations → guard sözleşmesiyle denetlenir (işlem dışında, kişi başı danışma kilidi 110001); genel sohbette `hisar_project` koşu bağlamı (yalnız portal sohbet anahtarı + portal kanalı + genel hedef), istemde genel sohbet talimatından sonra, kurum talimatından önce; ön yüzde Projeler paneli ve proje sayfası | conversations, guard (sözleşme), harness, platform (kısıtlar), portal-api, portal, infra (limits.toml, Traefik) |
 | GR (2026-12-20) | **Sohbette resim girdisi** (ADR-026 ve ADR-038 ekleri): portal sohbeti, Dene ve `/v1/chat/completions` (düz model ve asistan yolu) PNG / JPEG / WebP alır; kurum anahtarı `image_input_allowed` (arızada kapalı), model `vision` bayrağı katalogdan; temizleme (`hisar_core.images`, WebP, meta veri yok, eşzamanlı sınır); bayt yalnız ana model çağrısında (`ImageLayer`, kök koşu), checkpoint ve `runs.input`'ta `[resim n]`; geçitte resim kuralı (`image_gate`); `conversations` kovası, `portal-images` / `agent-images` kullanıcıları, `conversations-sweep`; göç 0126 (`image_key`); saatlik süpürücü; vLLM `--limit-mm-per-prompt`, `--allowed-media-domains`; düz model yolunda vLLM uzantı alanları 422 | conversations, harness, guard, inference, platform (kurum anahtarı), portal-api, agent-service, ingest-worker, portal, infra (objectstore, kasa, compose.gpu, Traefik) |
 | LHR (2026-12-20) | **`/v1/completions` dışarıya kapalı** (ADR-104 ek 7; ADR-099 madde 6 istisnası, TL): `litellm-public` yalnızca `/v1/embeddings`, `/v1/models`, `/health/liveliness`, geri kalanı `litellm-closed`'un düz metin 403'ü; LiteLLM hata iletisinde istem önizlemesi kapalı (`redact_messages_in_exceptions`); docs/03 dış sözleşme duyurusu | Traefik (`dynamic.yml`), LiteLLM yapılandırması, docs/03 |
@@ -674,6 +676,7 @@ connections -> studio | sözleşme | asistan kısa adları (AssistantSlugs)
 conversations -> connections | sözleşme | MCP sunucusu arama (McpLookup)
 conversations -> evaluation | sözleşme | sohbetten altın set örneği (EvalCase, EvalRecords)
 conversations -> harness | sözleşme | sohbet koşusu, thread (Runs, RunContext, Command)
+conversations -> guard | sözleşme | proje talimatını kayıtta denetleme (KPA, ADR-110; işlem dışında)
 conversations -> knowledge | sözleşme | koleksiyon erişimi, doküman okuma (ekler, kaynaklar)
 conversations -> platform | sözleşme | denetim, çağrı anahtarı, üyeler, kurum dizini, kısıtlar
 conversations -> sandbox | sözleşme | sandbox dosyaları (SandboxFiles)
