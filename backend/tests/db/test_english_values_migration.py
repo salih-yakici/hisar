@@ -10,7 +10,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
-from tests.fixtures.db import _alembic
+from tests.fixtures.db import _alembic, restore_head
 
 OLD_RULES = [{"kind": "kelime", "label": "Gizli", "value": "Proje Kartal", "action": "MASK"},
              {"kind": "kalip", "label": "Kod", "value": "PRJ-####", "action": "BLOCK"}]
@@ -84,6 +84,6 @@ async def test_values_translated_narrowed_and_downgraded_in_two_steps(migrated, 
             await _add(owner_engine, probe, "word")
         await owner_engine.dispose()
     finally:
-        _alembic(migrated, "upgrade", "head")
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
         await _remove(owner_engine, term, probe)
         await _set_settings(owner_engine, tenant, original)

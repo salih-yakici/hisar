@@ -413,3 +413,62 @@ def test_pending_from_subdirectory_finds_record_and_plan(repo, capsys, monkeypat
     (path / PLAN).write_text("plan, değişti\n")
     assert pending(path, good, ["a.py", f"../{PLAN}"], base) == 1                # plan değişikliği alt dizinden de
     assert "karar düştü" in capsys.readouterr().out
+
+
+# --- git ortamından bağımsızlık (TDK2): pathspec ortamı ve `diff.relative` ayarı kararı değiştirmez -----------------
+def test_pending_requires_root():
+    """`Pending` kökü zorunlu: cwd varsayılanı yok (alt dizinden koşuda kök göreli yollar yanlış yerde okunmasın)."""
+    with pytest.raises(TypeError):
+        tl_approval.Pending(frozenset({"backend/a.py"}))
+    with pytest.raises(TypeError):
+        tl_approval.Pending(files=frozenset({"backend/a.py"}), worktree=frozenset())
+
+
+def _subdir_cases(path, plan) -> str:
+    """Kabul edilen kayıt (main), sonra plan değişikliği bekleyen çalışma ağacı (--pending); kayıt yolu döner."""
+    code_commit(path, plan, record(plan))
+    rec = "docs/denetim/2026-12-22-g.md"
+    add_record(path, rec, "# G\n\n" + section(1, "Tasarım kapısı", plan))
+    (path / "backend" / "a.py").write_text("g = 1\n")
+    return rec
+
+
+@pytest.mark.parametrize("hostile", ["literal", "relative"])
+def test_git_environment_does_not_change_decision(repo, capsys, monkeypatch, hostile):
+    """`GIT_LITERAL_PATHSPECS=1` ortamı ya da yerel `diff.relative=true` ayarıyla alt dizinden: `main` kökten temiz
+    koşuyla aynı, `--pending` kök dışı plan değişikliğini görür, sonradan değişen planda karar düşer."""
+    path, base, plan = repo
+    rec = _subdir_cases(path, plan)
+    assert tl_approval.main(base, "HEAD", start=base) == 0
+    from_root = capsys.readouterr().out
+    good = code_message(f"{rec} @ {plan}")
+    (path / PLAN).write_text("plan, değişti\n")
+    monkeypatch.chdir(path / "backend")
+    if hostile == "literal":
+        monkeypatch.setenv("GIT_LITERAL_PATHSPECS", "1")
+    else:
+        git("config", "diff.relative", "true")                                      # yerel ayar (--global değil)
+    assert tl_approval.main(base, "HEAD", start=base) == 0
+    assert capsys.readouterr().out == from_root
+    assert tl_approval.pending_files(["a.py", f"../{PLAN}"], include=False)[0] == {"backend/a.py", PLAN}
+    assert pending(path, good, ["a.py"], base) == 0
+    assert "sorun yok" in capsys.readouterr().out
+    assert pending(path, good, ["a.py", f"../{PLAN}"], base) == 1                 # kök dışı plan değişikliği
+    assert "karar düştü" in capsys.readouterr().out
+    (path / rec).write_text("# G\n\n" + section(1, "Tasarım kapısı", plan, "UYGUN DEĞİL"))
+    assert pending(path, good, ["a.py", f"../{rec}"], base) == 1                  # kök dışı kayıt değişikliği
+    assert "değişmiş; karar düştü" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("hostile", ["literal", "relative"])
+def test_record_falls_when_plan_changed_in_git_environment(repo, monkeypatch, hostile):
+    """Kırmızı: plan sonradan değişti; pathspec ortamı ya da `diff.relative` farkı boş gösterip yanlış yeşil vermez."""
+    path, _, plan = repo
+    commit(path, {PLAN: "plan, değişti\n"}, f"plan sürüm 2\n\n{APPROVAL_LINE}")
+    message, sha = code_commit(path, plan, record(plan))
+    monkeypatch.chdir(path / "backend")
+    if hostile == "literal":
+        monkeypatch.setenv("GIT_LITERAL_PATHSPECS", "1")
+    else:
+        git("config", "diff.relative", "true")
+    assert "karar düştü" in (tl_approval.problem(message, ["backend/a.py"], sha) or "")
