@@ -516,7 +516,7 @@ def test_export_writes_templates_and_raw_logos(tmp_path):
 
 # --- belirlenimci şablon (ZDT): zip girdilerinin saati sabit, üretim anına bağlı değil ---
 
-_KEPT = ("filename", "compress_type", "external_attr", "create_system", "flag_bits", "comment", "extra")
+_KEPT = ("filename", "compress_type", "external_attr", "create_system", "comment", "extra")
 
 
 @pytest.mark.parametrize("name", list(pc.TEMPLATES))

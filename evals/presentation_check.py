@@ -127,7 +127,8 @@ def theme_part(z: zipfile.ZipFile) -> str:
 
 def replace_part(data: bytes, part: str, content: bytes) -> bytes:
     """Paketi bölüm sırası ve sıkıştırması aynı kalarak yeniden yazar; yalnızca `part` değişir. Girdinin saati
-    `ZIP_DATE_TIME`'a çekilir, öbür alanları (ad, sıkıştırma, öznitelikler, bayraklar) kaynaktan aynen kalır."""
+    `ZIP_DATE_TIME`'a çekilir; ad, sıkıştırma ve öznitelikler kaynaktan aynen kalır,
+    bayrakları `zipfile` yazarken kurar."""
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(out, "w") as dst:
         for info in src.infolist():
