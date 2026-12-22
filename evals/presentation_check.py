@@ -10,7 +10,8 @@ ayrışır; tema bölümü stdlib `zipfile` ile değiştirilir, XML stdlib `xml.
 yazılır: dış varlık çözülmez (`ParseError: undefined entity`), DTD indirilmez, expat ≥ 2.4.1 varlık genişletme
 saldırılarına karşı korumalı (SM security koşul 2; düzenli ifade yok, yeni bağımlılık yok). Yazarken belgenin ad alanı
 önekleri korunur (`register_namespace`). Logo şablona gömülmez (SM'de ayrı
-yüklenir): Pillow ile PNG.
+yüklenir): Pillow ile PNG. Şablon belirlenimcidir: zip girdilerinin saati üretim anı değil sabit `ZIP_DATE_TIME`'dır
+(`replace_part`), aynı ad her zaman aynı baytı verir.
 
 Şablon kuralları (`template_findings`) OS'nin kendi kopyasıdır (teslim notu 7): 0 slayt, beş yerleşim rolü (kapak,
 bölüm, başlık + içerik, yalnız başlık, boş), makro / ActiveX / OLE / gömülü nesne / dış ilişki yok, yerleşim kutuları
@@ -34,6 +35,7 @@ Anılması gereken konular (`topics_found`) geçerlilik ölçütü değil, bilgi
 """
 from __future__ import annotations
 
+import copy
 import csv
 import hashlib
 import io
@@ -87,6 +89,7 @@ DEFAULT_PARTS = ("ppt/printerSettings/printerSettings1.bin", "docProps/thumbnail
 FORBIDDEN_PART_MARKS = ("vbaproject", "activex", "oleobject", "embeddings/")
 DECORATION = frozenset({PP_PLACEHOLDER.DATE, PP_PLACEHOLDER.FOOTER, PP_PLACEHOLDER.SLIDE_NUMBER})
 ROLES = ("cover", "section", "title_body", "title_only", "blank")
+ZIP_DATE_TIME = (1980, 1, 1, 0, 0, 0)  # zip girdisi saati: DOS'un en küçük tarihi, üretim anından bağımsız (ZDT)
 
 
 XML_DECLARATION = b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n'
@@ -123,11 +126,15 @@ def theme_part(z: zipfile.ZipFile) -> str:
 
 
 def replace_part(data: bytes, part: str, content: bytes) -> bytes:
-    """Paketi bölüm sırası ve sıkıştırması aynı kalarak yeniden yazar; yalnızca `part` değişir."""
+    """Paketi bölüm sırası ve sıkıştırması aynı kalarak yeniden yazar; yalnızca `part` değişir. Girdinin saati
+    `ZIP_DATE_TIME`'a çekilir; ad, sıkıştırma ve öznitelikler kaynaktan aynen kalır,
+    bayrakları `zipfile` yazarken kurar."""
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(out, "w") as dst:
         for info in src.infolist():
-            dst.writestr(info, content if info.filename == part else src.read(info.filename))
+            entry = copy.copy(info)
+            entry.date_time = ZIP_DATE_TIME
+            dst.writestr(entry, content if info.filename == part else src.read(info.filename))
     return out.getvalue()
 
 

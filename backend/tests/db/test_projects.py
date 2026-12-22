@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from hisar_core.db import make_engine, tenant_session
 from modules.conversations.adapters.pg_projects import PgProjectRepository
 from modules.conversations.adapters.pg_retention import PgConversationRetention
-from tests.fixtures.db import _alembic, _url, seed_project
+from tests.fixtures.db import _alembic, _url, restore_head
 
 
 @pytest.fixture
@@ -140,7 +140,7 @@ async def test_deletes_cascade_and_retention_keeps_project(app_sessions, superus
 
 async def test_migration_round_trips_with_data(migrated, superuser_engine, app_sessions, pair, tenants):
     """Geri almada proje sohbetleri proje dışı genel sohbet olarak kalır; yeniden kurulumda tablo ve bağ boş gelir.
-    Tur paylaşılan `projects` tohumunu düşürür: sonda `seed_project` geri koyar (`test_rls`)."""
+    Tur paylaşılan `projects` tohumunu düşürür: sonda `restore_head` geri koyar (`test_rls`)."""
     (t, (owner, _)), _ = pair
     async with tenant_session(app_sessions, t) as s:
         project = await PgProjectRepository(s, t).create(owner, "Proje", "Talimat")
@@ -152,9 +152,7 @@ async def test_migration_round_trips_with_data(migrated, superuser_engine, app_s
             assert (await conn.execute(text("SELECT target_kind FROM conversations WHERE id = :c"),
                                        {"c": cid})).scalar() == "general"
     finally:
-        _alembic(migrated, "upgrade", "head")
-        for seeded in tenants.values():
-            await seed_project(async_sessionmaker(superuser_engine), seeded["tenant"])
+        await restore_head(migrated, async_sessionmaker(superuser_engine), tenants)
     async with tenant_session(app_sessions, t) as s:
         assert await PgProjectRepository(s, t).list(owner) == []
         assert (await s.execute(text("SELECT project_id FROM conversations WHERE id = :c"), {"c": cid})).scalar() \
