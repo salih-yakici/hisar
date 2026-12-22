@@ -260,7 +260,7 @@ async def test_general_disabled_wins_over_voice_call_off():
 
 # --- Görüşme sesi (GSS adım 3): genel bilette kurumun seçtiği ses ya da herkes için görüşme sesi ----------------
 
-CLONE = str(uuid.uuid4())
+CLONE = "3b0c1f6e-8a2d-4e57-9c41-7f2a6d9e0b15"        # sabit: parametre kimlikleri koşudan koşuya aynı (ci_parts)
 OPEN = {CLONE: ("approved", ())}                    # onaylı, gruba kısıtsız kurum sesi
 FALLBACK_FIELDS = {"tenant_id", "voice_id", "reason"}
 _RECORD = set(vars(logging.makeLogRecord({}))) | {"message", "asctime", "taskName"}
