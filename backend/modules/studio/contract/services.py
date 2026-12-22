@@ -171,13 +171,21 @@ class GeneralAssistant(Protocol):
 
     async def get(self, actor: Principal) -> GeneralAssistantSettings: ...
 
+    async def voice_available(self, actor: Principal) -> bool | None:
+        """Genel sohbet görüşmesinin sesi (ayardaki, boşsa görüşme sesi) kurumda kullanılabilir mi (GSS): kurum
+        düzeyinde, çağırandan bağımsız (grup üyeliği sızmaz); kurulum seslendiremiyorsa None. Neden yanıta girmez."""
+        ...
+
     async def save(self, actor: Principal, *, enabled: bool, instructions: str | None,
                    switches: Mapping[GeneralSwitch, bool] | None = None,
-                   reasoning_effort: ReasoningEffort | None = None, reasoning_set: bool = False
-                   ) -> GeneralAssistantSettings:
+                   reasoning_effort: ReasoningEffort | None = None, reasoning_set: bool = False,
+                   voice: str | None = None, voice_set: bool = False) -> GeneralAssistantSettings:
         """`switches`: yalnızca verilen anahtarlar değişir (verilmeyen saklı değerini korur). Düşünme seviyesi (RE)
         yalnızca `reasoning_set` ise değişir (None → boş, gönderilmez); genel sohbetin rolünün (`GENERAL_ROLE`)
-        modelinin listesinde değilse 422 `validation_error` (`field: reasoning_effort`)."""
+        modelinin listesinde değilse 422 `validation_error` (`field: reasoning_effort`). Görüşme sesi (GSS) yalnızca
+        `voice_set` ise değişir (None → boş: görüşme sesi); genel sohbete uygun değilse (örneksiz hazır ses, bilinmeyen
+        ya da başka kurumun sesi, onaysız, gruba kısıtlı, kurulum seslendiremiyor) tek 422 `validation_error`
+        (`field: voice`), neden ayırt edilmez ve kayıt değişmez."""
         ...
 
     async def collections(self, actor: Principal) -> tuple[UUID, ...]:

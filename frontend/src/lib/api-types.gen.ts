@@ -3373,14 +3373,14 @@ export interface paths {
         /**
          * General Assistant
          * @description Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY); genel sohbetin modeli resim
-         *     görüyor mu (GR `image_input`).
+         *     görüyor mu (GR `image_input`); görüşmenin sesi ve kurumda kullanılabilirliği (GSS `voice`, `voice_available`).
          */
         get: operations["general_assistant_tenants_me_general_assistant_get"];
         /**
          * Save General Assistant
          * @description `studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve
-         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) yalnızca anahtar
-         *     gönderildiyse değişir; `null` boşaltır.
+         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) ve görüşmenin sesi (GSS)
+         *     yalnızca anahtar gönderildiyse değişir; `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`).
          */
         put: operations["save_general_assistant_tenants_me_general_assistant_put"];
         post?: never;
@@ -7573,6 +7573,8 @@ export interface components {
             reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
+            /** Voice */
+            voice?: string | null;
             /** Voice Call */
             voice_call?: boolean | null;
             /** Web Search */
@@ -7608,6 +7610,10 @@ export interface components {
             reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
+            /** Voice */
+            voice?: string | null;
+            /** Voice Available */
+            voice_available?: boolean | null;
             /** Voice Call */
             voice_call?: boolean | null;
             /** Web Search */

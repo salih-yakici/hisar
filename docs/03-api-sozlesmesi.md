@@ -528,21 +528,35 @@ DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana d
 GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
                                               documents, user_memory, web_search, plan_mode_allowed, charts,
-                                              presentations, voice_call, reasoning_effort, image_input}
+                                              presentations, voice_call, reasoning_effort, image_input, voice,
+                                              voice_available}
                                               (chat.use; ADR-037)
                                               (image_input (GR): genel sohbetin rolünün (strong) modeli resim
                                               görüyor mu — `GET /models` › `vision`; kurum anahtarı ayrı:
                                               `GET /tenants/me` kısıtları › image_input_allowed)
+                                              (voice (GSS): genel sohbet görüşmesinin sesi — hazır ses adı ya da
+                                              kurum sesinin UUID'si; null = seçilmedi, görüşme sesi Duru.
+                                              voice_available: sesin (seçilmediyse Duru'nun) kurumda
+                                              kullanılabilirliği, kurum düzeyinde ve çağırandan bağımsız; false →
+                                              görüşme Duru ile konuşur; null → kurulum seslendiremiyor (ses rolü ya
+                                              da kayıt defteri yok); neden ya da ses adı yanıtta yok)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
                                               user_memory?, web_search?, plan_mode_allowed?, charts?,
-                                              presentations?, voice_call?, reasoning_effort?}  → aynı
+                                              presentations?, voice_call?, reasoning_effort?, voice? (1–40)}
+                                              → aynı
                                               (studio.assistants.manage)
                                               (instructions verilmezse boşalır; anahtarlar verilmezse değişmez;
                                               reasoning_effort (RE): anahtar yoksa değişmez, null boşaltır, genel
                                               sohbetin rolünün (strong) modelinin `GET /models` › `reasoning.levels`
                                               listesinde olmayan 422 validation_error, field: reasoning_effort;
                                               varsayılan null = gönderilmez, sunucu varsayılanı;
-                                              voice_call (GSA): genel sohbette sesli görüşme, varsayılan kapalı)
+                                              voice_call (GSA): genel sohbette sesli görüşme, varsayılan kapalı;
+                                              voice (GSS): anahtar yoksa değişmez, null boşaltır (görüşme sesi);
+                                              kabul: örnekli ve kurulumda seslendirilebilen hazır ses ya da kurumun
+                                              onaylı, gruba kısıtsız sesi; öteki her ses ("default", bilinmeyen,
+                                              başka kurumun, onaysız, askıda, geri çekilmiş, gruba kısıtlı) tek
+                                              422 validation_error, field: voice — neden ayırt edilmez; anahtar
+                                              kapalıyken de saklanır)
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
 PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```
@@ -554,8 +568,8 @@ PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {col
 - **Genel sohbete bağlı koleksiyonlar:** bağı bütünüyle değiştirir; tekrarlanan kimlik bir kez sayılır. Kurumda
   olmayan (başka kurumun) koleksiyon `collection_not_found` (404), arşivdeki `collection_archived` (409), 20'den
   fazlası `validation_error` (422). Sohbette kullanıcı yalnızca erişebildiği bağlı koleksiyonda arar. Üye
-  `forbidden`. Denetim kaydı `general_assistant.changed` içeriksizdir: anahtar durumları ayrı alanlarda, bağlı
-  koleksiyon sayısı; talimat metni ve koleksiyon adı yok.
+  `forbidden`. Denetim kaydı `general_assistant.changed` içeriksizdir: anahtar durumları ayrı alanlarda, görüşme
+  sesinin kimliği (`voice`, GSS; ses adı değil), bağlı koleksiyon sayısı; talimat metni ve koleksiyon adı yok.
 
 - **Asistana grup erişimi (AY, ADR-071):** `allowed_groups` koleksiyon kuralıyla aynı: boş = kurumdaki herkes; dolu =
   yalnızca grubu kesişen üye (owner/admin hepsini görür). Erişemediği asistan üyeye liste ve ayrıntıda yok (404),

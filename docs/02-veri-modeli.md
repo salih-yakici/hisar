@@ -566,7 +566,10 @@ CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa v
   reasoning_effort text NULL CHECK (IN none, minimal, low, medium, high, xhigh, max),
                                                    -- RE (0125): genel sohbetin düşünme seviyesi (`ReasoningEffort`);
                                                    -- varsayılansız, NULL → modele gönderilmez (sunucu varsayılanı)
-  voice_call bool DEFAULT false                    -- GSA (0127): genel sohbette sesli görüşme; varsayılan kapalı
+  voice_call bool DEFAULT false,                   -- GSA (0127): genel sohbette sesli görüşme; varsayılan kapalı
+  voice text NULL CHECK (length 1–40)              -- GSS (0129): görüşmenin sesi (hazır ses adı ya da kurum sesi
+                                                   -- UUID'si; FK yok, ANAYASA §2); NULL → görüşme sesi (Duru).
+                                                   -- Uygunluk kaydetmede ve bilette voice sözleşmesiyle
 );  -- portal-api yazar (`studio.assistants.manage`), agent-service okur (temel talimatın ardına ekler)
 
 CREATE TABLE general_assistant_collections (      -- GY (göç 0122): genel sohbete bağlı koleksiyonlar

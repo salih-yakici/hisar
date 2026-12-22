@@ -7490,6 +7490,19 @@
             ],
             "title": "User Memory"
           },
+          "voice": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          },
           "voice_call": {
             "anyOf": [
               {
@@ -7650,6 +7663,28 @@
               }
             ],
             "title": "User Memory"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          },
+          "voice_available": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Available"
           },
           "voice_call": {
             "anyOf": [
@@ -27567,7 +27602,7 @@
     },
     "/tenants/me/general-assistant": {
       "get": {
-        "description": "Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY); genel sohbetin modeli resim\ngörüyor mu (GR `image_input`).",
+        "description": "Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY); genel sohbetin modeli resim\ngörüyor mu (GR `image_input`); görüşmenin sesi ve kurumda kullanılabilirliği (GSS `voice`, `voice_available`).",
         "operationId": "general_assistant_tenants_me_general_assistant_get",
         "responses": {
           "200": {
@@ -27584,7 +27619,7 @@
         "summary": "General Assistant"
       },
       "put": {
-        "description": "`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve\nyetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) yalnızca anahtar\ngönderildiyse değişir; `null` boşaltır.",
+        "description": "`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve\nyetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) ve görüşmenin sesi (GSS)\nyalnızca anahtar gönderildiyse değişir; `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`).",
         "operationId": "save_general_assistant_tenants_me_general_assistant_put",
         "requestBody": {
           "content": {

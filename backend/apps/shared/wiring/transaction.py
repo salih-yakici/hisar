@@ -1,6 +1,7 @@
 """Bileşimin kiracı işlemi (M6 K3; portal-api ve ops-api): tek `tenant_session` içinde modüllerin tabloları."""
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
+from functools import partial
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -206,9 +207,13 @@ class PgTenantScope:
 
 
 def tenant_scope(state: AppState) -> PgTenantScope:
-    """Bileşimin kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir."""
+    """Bileşimin kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir. Hazır
+    ses bilgisi (`state.voice_presets`, GSS Y9) süreç açılışında bir kez okunur (portal); durumda yoksa (ops, betik)
+    ses tabloları onsuz bağlanır ve görüşme sesi soruları hata verir (sessiz boş sonuç yok)."""
+    presets = getattr(state, "voice_presets", None)
     return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
                          approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
                          knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables,
                          conversations=PgConversationsTables, evals=PgEvalStore, marketplace=PgMarketplaceTables,
-                         voice=PgVoiceTables, guard=PgGuardTables)
+                         voice=PgVoiceTables if presets is None else partial(PgVoiceTables, presets=presets),
+                         guard=PgGuardTables)

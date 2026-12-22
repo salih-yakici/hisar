@@ -8,10 +8,12 @@ from apps.portal_api import dependencies as deps
 from apps.portal_api.main import create_app
 from apps.portal_api.wiring import conversations as conversations_wiring
 from apps.portal_api.wiring import platform as platform_wiring
+from hisar_core.config import INFRA_DIR
 from hisar_core.crypto import LocalCrypto
 from hisar_core.secretbox import SecretBox
 from modules.conversations.services.image_upload import ImageIntake
 from modules.platform.services.login import SingleRealm
+from modules.voice.adapters.yaml_voices import load_presets
 from tests.contracts.connections.fakes import FakeJobResults, FakeMcpGateway, FakeResolver
 from tests.contracts.conversations.fakes import FakeAssistantGateway, FakeImageStore, FakeModelGateway
 from tests.contracts.evaluation.fakes import FakeEvalQueue
@@ -40,9 +42,15 @@ def txt():
     return FakeTxt()
 
 
+# Hazır ses bilgisi (GSS Y9): portal açılışında bileşimin bağladığı gibi deponun ses kataloğundan, kayıt defteri hazır
+VOICE_PRESETS = load_presets(INFRA_DIR.parent / "catalog" / "voices", "voxcpm", registry=True)
+
+
 @pytest.fixture
 def world():
-    return FakeWorld()
+    w = FakeWorld()
+    w.voice_presets = VOICE_PRESETS
+    return w
 
 
 @pytest.fixture
