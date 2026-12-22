@@ -21,7 +21,7 @@ from modules.conversations.contract import GENERAL, FeedbackInput, StoredMessage
 from modules.inference.contract import ReasoningEffort
 from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
 from modules.studio.contract import GeneralAssistantSettings, GeneralAssistantSetup, GeneralSwitch
-from tests.fixtures.db import _alembic
+from tests.fixtures.db import _alembic, restore_head
 
 
 def _enabled_and_instructions(setup: GeneralAssistantSetup) -> tuple[bool, str]:
@@ -88,7 +88,7 @@ async def test_plan_mode_column_downgrades_and_upgrades(migrated, owner_engine, 
             assert (await s.execute(text("SELECT count(*) FROM tenant_general_assistant WHERE tenant_id = :t "
                                          "AND web_search IS NOT NULL"), {"t": acme["tenant"]})).scalar() == 1
     finally:
-        _alembic(migrated, "upgrade", "head")
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
     assert await _plan_column(owner_engine) == ("true", "NO")
     async with tenant_session(sessions, acme["tenant"]) as s:
         assert (await PgGeneralAssistantRepository(s, acme["tenant"]).get()).plan_mode_allowed is True
@@ -118,7 +118,7 @@ async def test_chart_presentation_columns_downgrade_and_upgrade(migrated, owner_
         assert await _columns(owner_engine, names) == {}
         assert await _plan_column(owner_engine) == ("true", "NO")              # göç B'ye dokunmaz
     finally:
-        _alembic(migrated, "upgrade", "head")
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
     assert await _columns(owner_engine, names) == dict.fromkeys(names, ("true", "NO"))
     async with tenant_session(sessions, acme["tenant"]) as s:
         got = await PgGeneralAssistantRepository(s, acme["tenant"]).get()
@@ -334,7 +334,7 @@ async def test_reasoning_column_nullable_checked_downgrades_and_upgrades(migrate
         assert await _columns(owner_engine, ("charts", "presentations")) == dict.fromkeys(
             ("charts", "presentations"), ("true", "NO"))                         # göç C'ye dokunmaz
     finally:
-        _alembic(migrated, "upgrade", "head")
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
     assert await _columns(owner_engine, ("reasoning_effort",)) == {"reasoning_effort": (None, "YES")}
     async with tenant_session(sessions, acme["tenant"]) as s:
         assert (await PgGeneralAssistantRepository(s, acme["tenant"]).get()).reasoning_effort is None
