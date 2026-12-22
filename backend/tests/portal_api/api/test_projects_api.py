@@ -2,8 +2,11 @@
 `Idempotency-Key` ilk projeyi döner, kurumda kapalıysa 403, girdi şemadan ve kısıttan 422, talimat engeli
 `content_blocked` (kayıt yok), oturumsuz 401.
 
-Sahtesiz zincir (KPT Kabul 4): portal ucu → `get_guard_checks` → `HttpGuardChecks` → guard-service `/internal/check`
-→ gerçek `ChecksService` (yalnız yargıç sahte); talimat denetimi Koruma › Etkinlik'e `gateway` kaynağıyla sayılır."""
+Sahtesiz zincir (KPT Kabul 4): portal ucu → `get_guard_checks` → `HttpGuardChecks` → `ASGITransport` → guard-service
+`/internal/check` → gerçek `ChecksService`; taşıma sahtesiz, yargıç sahte, guard deposu bellek içi
+(`fake_scope(GuardStore())`; portalın Etkinlik okuması aynı depoya bağlı). Postgres tarafı HTTP taşımasıyla
+`tests/contracts/guard/test_checks.py::test_project_instructions_consumer_fields[postgres]`'te. Talimat denetimi
+Koruma › Etkinlik'e `gateway` kaynağıyla sayılır."""
 import logging
 from types import SimpleNamespace
 
@@ -128,9 +131,10 @@ GUARD_URL, GUARD_TOKEN = "http://guard", "p" * 32
 
 
 @pytest.fixture
-def real_guard(client, monkeypatch):
-    """guard-service'in iç router'ı gerçek `ChecksService`'le; portal `get_guard_checks`'i değişmeden ona HTTP ile
-    bağlanır (`app.state.http` → `ASGITransport`). Etkinlik ucu aynı guard deposunu okur."""
+async def real_guard(client, monkeypatch):
+    """guard-service'in iç router'ı gerçek `ChecksService`'le (yargıç sahte, guard deposu bellek içi); portal
+    `get_guard_checks`'i değişmeden ona HTTP ile bağlanır (`app.state.http` → `ASGITransport`). Etkinlik ucu aynı guard
+    deposunu okur."""
     store = GuardStore()
     scope = fake_scope(store, DEFAULTS)
     activity = ActivityService(scope, Timezones())
@@ -144,10 +148,11 @@ def real_guard(client, monkeypatch):
     settings = get_portal_settings()
     monkeypatch.setattr(settings, "guard_service_url", GUARD_URL)
     monkeypatch.setattr(settings, "guard_service_token", GUARD_TOKEN)
-    monkeypatch.setattr(portal.state, "http", httpx.AsyncClient(mounts={GUARD_URL: httpx.ASGITransport(app=guard_app)}))
     portal.dependency_overrides[wiring.get_activity_service] = lambda: activity
     assert wiring.get_guard_checks not in portal.dependency_overrides
-    return SimpleNamespace(store=store, scope=scope)
+    async with httpx.AsyncClient(mounts={GUARD_URL: httpx.ASGITransport(app=guard_app)}) as http:
+        monkeypatch.setattr(portal.state, "http", http)
+        yield SimpleNamespace(store=store, scope=scope)
 
 
 async def test_instructions_screened_over_http_and_counted(client, idp, world, real_guard, caplog):
