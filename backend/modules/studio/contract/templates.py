@@ -18,6 +18,15 @@ class Evaluation:
 
 
 @dataclass(frozen=True)
+class HowItWorksStep:
+    """Kartın "Nasıl çalışır" satırı (SGT): kullanıcıya yazılmış metin; tanıma ve talimata girmez."""
+
+    text: str
+    note: str = ""
+    optional: bool = False
+
+
+@dataclass(frozen=True)
 class Template:
     slug: str
     version: int
@@ -31,6 +40,9 @@ class Template:
     task_prompt: str = ""           # görev oluşturulurken önerilen istek (GK)
     category: str = "Genel"         # şablon seçiminde süzgeç (İK, Hukuk, Finans, …)
     published_at: datetime | None = None    # operatörün yayımladığı şablon (SK); yerleşik (dosya) şablonda yok
+    listed: bool = True             # seçim ızgarasında görünür mü (SGT, yalnızca dosya kataloğu); gizlilik değil
+    how_it_works: tuple[HowItWorksStep, ...] = ()       # kart ayrıntısı (SGT); tanıma girmez
+    data_note: str = ""             # "Hangi verilerle çalışır" notu (SGT); tanıma girmez
 
 
 @dataclass(frozen=True)

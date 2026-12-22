@@ -1,13 +1,36 @@
 """HTTP sözleşmesi: kişisel projeler (KPA, ADR-110) — yalnızca sahibi görür (kurum yöneticisi ve başka kurum 404),
 `Idempotency-Key` ilk projeyi döner, kurumda kapalıysa 403, girdi şemadan ve kısıttan 422, talimat engeli
-`content_blocked` (kayıt yok), oturumsuz 401."""
-import pytest
+`content_blocked` (kayıt yok), oturumsuz 401.
 
+Sahtesiz zincir (KPT Kabul 4): portal ucu → `get_guard_checks` → `HttpGuardChecks` → `ASGITransport` → guard-service
+`/internal/check` → gerçek `ChecksService`; taşıma sahtesiz, yargıç sahte, guard deposu bellek içi
+(`fake_scope(GuardStore())`; portalın Etkinlik okuması aynı depoya bağlı). Postgres tarafı HTTP taşımasıyla
+`tests/contracts/guard/test_checks.py::test_project_instructions_consumer_fields[postgres]`'te. Talimat denetimi
+Koruma › Etkinlik'e `gateway` kaynağıyla sayılır."""
+import logging
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from apps.guard_service.api import internal
+from apps.portal_api.config import get_portal_settings
 from apps.portal_api.wiring import guard as wiring
-from hisar_core.identity import Role
+from hisar_core import errors
+from hisar_core.identity import Actor, Principal, Role
+from modules.guard.contract import Category, Mode, Policy, RuleAction, Rules
+from modules.guard.domain.engine import Judgement
+from modules.guard.services.activity import ActivityService
+from modules.guard.services.checks import ChecksService
+from modules.guard.services.profiles import ProfilesService
+from tests.contracts.conftest import DEFAULTS
 from tests.contracts.conversations.fakes import FakeGuardChecks
 from tests.contracts.conversations.fakes.guard_checks import blocked
+from tests.contracts.guard.fakes import FakeJudge, GuardStore, fake_scope
 from tests.contracts.platform.fakes import claims
+from tests.modules.guard.gateway_support import RULES, TCKN, Timezones
+from tests.modules.guard.support import PACK
 
 from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
@@ -102,3 +125,59 @@ async def test_project_chat_and_conversation_filter(client, idp, world, guard, a
     assert (r.status_code, r.json()["error"]["code"]) == (404, "project_not_found")
     r = await client.get("/conversations", params={"project_id": pid})
     assert (r.status_code, r.json()["error"]["code"]) == (404, "project_not_found")
+
+
+GUARD_URL, GUARD_TOKEN = "http://guard", "p" * 32
+
+
+@pytest.fixture
+async def real_guard(client, monkeypatch):
+    """guard-service'in iç router'ı gerçek `ChecksService`'le (yargıç sahte, guard deposu bellek içi); portal
+    `get_guard_checks`'i değişmeden ona HTTP ile bağlanır (`app.state.http` → `ASGITransport`). Etkinlik ucu aynı guard
+    deposunu okur."""
+    store = GuardStore()
+    scope = fake_scope(store, DEFAULTS)
+    activity = ActivityService(scope, Timezones())
+    judge = FakeJudge(Judgement(frozenset({Category.THREAT}), frozenset()))
+    guard_app = FastAPI()
+    errors.install(guard_app, "guard-service", None)
+    guard_app.include_router(internal.router)
+    guard_app.state.service_tokens = {"portal-api": GUARD_TOKEN}
+    guard_app.state.services = SimpleNamespace(checks=ChecksService(scope, PACK, judge, activity))
+    portal = client._transport.app  # type: ignore[attr-defined]
+    settings = get_portal_settings()
+    monkeypatch.setattr(settings, "guard_service_url", GUARD_URL)
+    monkeypatch.setattr(settings, "guard_service_token", GUARD_TOKEN)
+    portal.dependency_overrides[wiring.get_activity_service] = lambda: activity
+    assert wiring.get_guard_checks not in portal.dependency_overrides
+    async with httpx.AsyncClient(mounts={GUARD_URL: httpx.ASGITransport(app=guard_app)}) as http:
+        monkeypatch.setattr(portal.state, "http", http)
+        yield SimpleNamespace(store=store, scope=scope)
+
+
+async def test_instructions_screened_over_http_and_counted(client, idp, world, real_guard, caplog):
+    """KPT: talimatlı proje açılır (201), talimat değişir (200), engelli talimat 400 `content_blocked`; denetimler
+    Etkinlik'te `gateway` satırı olarak yalnız kendi kurumuna yazılır (security şart 2); satırda ve logda metin yok
+    (şart 3)."""
+    t = await _setup(client, idp, world)
+    owner = Principal(t.id, Actor.USER, "kc-owner", Role.OWNER)
+    profiles = ProfilesService(real_guard.scope, PACK)
+    [default] = await profiles.list(owner)
+    rules = Rules(input={Category.THREAT: RuleAction.FLAG}, entities=RULES.entities, custom=RULES.custom)
+    await profiles.update(owner, default.id, default.name, Policy(rules, Mode.ENFORCE, "Hayır."), None)
+    caplog.set_level(logging.DEBUG)
+    made = await _create(client, {"name": "Bütçe", "instructions": "Madde madde yaz."})
+    assert made["instructions"] == "Madde madde yaz."
+    r = await client.patch(f"/projects/{made['id']}", json={"instructions": f"Müşteri {TCKN} kısa yaz."},
+                           headers=CSRF)
+    assert (r.status_code, r.json()["instructions"]) == (200, "Müşteri [TCKN_REDACTED] kısa yaz.")
+    r = await client.patch(f"/projects/{made['id']}", json={"instructions": f"kartal {TCKN}"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "content_blocked")
+    rows = (await client.get("/guardrails/activity", params={"days": 7})).json()["rows"]
+    assert sorted((x["source"], x["rule"], x["outcome"], x["count"]) for x in rows) == [
+        ("gateway", "GIZLI", "blocked", 1), ("gateway", "threat", "flagged", 2)]
+    assert {tenant for tenant, _ in real_guard.store.activity} == {t.id}
+    assert "kartal" not in repr(real_guard.store.activity) and TCKN not in repr(real_guard.store.activity)
+    assert "kartal" not in caplog.text and TCKN not in caplog.text and "Madde madde" not in caplog.text
+    await _setup(client, idp, world, slug="globex")                    # başka kurumun yöneticisi
+    assert (await client.get("/guardrails/activity", params={"days": 7})).json()["rows"] == []

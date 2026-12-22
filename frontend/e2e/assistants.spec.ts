@@ -16,20 +16,30 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
     await expect(dialog).toBeHidden()
   }
 
-  // Katalog: şablon kartları — sekiz şablon (DS: e-posta, iş takip, IT, finans eklendi); karta tıklayınca önizleme
+  // Katalog (SGT): vitrinde tek hazır asistan + "Yakında" kartı; karta tıklayınca sağdan ayrıntı paneli
   await page.goto("/assistants/catalog")
   await expect(page.getByRole("heading", { name: "Katalog" })).toBeVisible()
-  await expect(page.getByRole("list", { name: "Şablonlar" }).getByRole("button")).toHaveCount(8)
-  await page
-    .getByRole("list", { name: "Şablonlar" })
-    .getByRole("button", { name: /Doküman asistanı/ })
-    .click()
-  await expect(page.getByRole("article", { name: "Doküman asistanı önizlemesi" })).toContainText("Önizleme")
+  const ready = page.getByRole("list", { name: "Hazır asistanlar" })
+  await expect(ready.getByRole("button")).toHaveCount(1)
+  await expect(ready.getByText("Yakında", { exact: true })).toBeVisible()
+  await expect(ready.getByText("Doküman asistanı")).toHaveCount(0) // vitrinde değil (listed: false)
+  await ready.getByRole("button", { name: /Zafiyet etki analizi/ }).click()
+  const panel = page.getByRole("dialog", { name: "Zafiyet etki analizi" })
+  await expect(panel.getByRole("heading", { name: "Nasıl çalışır" })).toBeVisible()
+  await expect(
+    panel.getByRole("link", { name: "Zafiyet etki analizi şablonunu adım adım özelleştir" })
+  ).toHaveAttribute("href", "/assistants/new?template=vulnerability-impact-analysis")
   await expectNoHorizontalScroll(page)
   await snap(page, info, "50-katalog")
+  // "Bu şablonla başla": ad + koleksiyonla hızlı oluşturma penceresi (oluşturmadan kapatılır)
+  await panel.getByRole("button", { name: "Zafiyet etki analizi şablonuyla başla" }).click()
+  await expect(page.getByLabel("Asistanın adı")).toHaveValue("Zafiyet etki analizi")
+  await expect(page.getByRole("button", { name: "Asistanı oluştur" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("button", { name: "Asistanı oluştur" })).toBeHidden()
 
-  // ① Temel: şablon önceden seçili, Enter bir sonraki adıma geçer
-  await page.getByRole("link", { name: "Doküman asistanı şablonunu özelleştirerek oluştur" }).click()
+  // ① Temel: vitrinde olmayan şablon derin bağlantıyla (?template=) önceden seçili, Enter bir sonraki adıma geçer
+  await page.goto("/assistants/new?template=general-document")
   await expect(page.getByRole("heading", { name: "Yeni asistan", level: 1 })).toBeVisible()
   await expect(page.getByText("Doküman asistanı şablonu", { exact: true })).toBeVisible() // başlangıç özeti
   await page.getByLabel("Asistanın adı").fill(name)
@@ -136,42 +146,40 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   await expect(page.locator("main ul > li").filter({ hasText: name })).toHaveCount(0)
 })
 
-test("yeni asistan: başlangıç seçimi → şablon listesi (arama, kategori, önizleme) → sihirbaz; sıfırdan", async ({
+test("yeni asistan: tek ekran (Sıfırdan başla + hazır asistanlar) → panelde tek eylem → sihirbaz; gizli şablon ?template=; sıfırdan", async ({
   page,
 }, info) => {
   await page.goto("/assistants/new")
-  await expect(page.getByRole("heading", { name: "Nasıl başlamak istersin?" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Hazır asistanla başla" })).toBeVisible()
+  await expect(page.getByRole("button", { name: /Sıfırdan başla/ })).toBeVisible()
+  const list = page.getByRole("list", { name: "Hazır asistanlar" })
+  await expect(list.getByRole("button")).toHaveCount(1)
+  await expect(list.getByText("Yakında", { exact: true })).toBeVisible()
+  await expect(page.getByRole("searchbox", { name: "Şablonlarda ara" })).toHaveCount(0) // ≤ 6 şablonda araç çubuğu yok
   await expectNoHorizontalScroll(page)
   await snap(page, info, "48-yeni-baslangic")
 
-  await page.getByRole("button", { name: /Şablondan başla/ }).click()
-  await expect(page).toHaveURL(/from=template/)
-  const list = page.getByRole("list", { name: "Şablonlar" })
-  await expect(list.getByRole("button")).toHaveCount(8)
-  await page.getByRole("radio", { name: "Hukuk" }).click()
-  await expect(list.getByRole("button")).toHaveCount(1)
-  await page.getByRole("radio", { name: "Tümü" }).click()
-  await page.getByRole("searchbox", { name: "Şablonlarda ara" }).fill("izin")
-  await expect(list.getByRole("button")).toHaveCount(1)
-  await list.getByRole("button", { name: /İK politika asistanı/ }).click() // önizleme sağdan açılır
-  const preview = page.getByRole("article", { name: "İK politika asistanı önizlemesi" })
-  await expect(preview).toContainText("Örnek sorular")
-  await expect(preview).toContainText("İnsan kaynakları")
+  await list.getByRole("button", { name: /Zafiyet etki analizi/ }).click() // ayrıntı paneli sağdan açılır
+  const panel = page.getByRole("dialog", { name: "Zafiyet etki analizi" })
+  await expect(panel.getByRole("heading", { name: "Nasıl çalışır" })).toBeVisible()
+  const actions = panel.getByRole("button").filter({ hasNotText: "Kapat" })
+  await expect(actions).toHaveCount(1) // tek eylem
+  await expect(actions).toHaveText("Bu şablonla devam et")
   await expectNoHorizontalScroll(page)
   await snap(page, info, "49-sablon-sec")
-  await page.keyboard.press("Escape")
-  await page.getByRole("searchbox", { name: "Şablonlarda ara" }).fill("yokboylebirsablon")
-  await expect(page.getByText("Bu aramayla eşleşen şablon yok.", { exact: false })).toBeVisible()
-  await page.getByRole("button", { name: "Süzgeci temizle" }).click()
-  await page.getByRole("button", { name: "İK politika asistanı", exact: false }).first().click()
-  await page.getByRole("button", { name: "Bu şablonla devam et" }).click()
-  await expect(page).toHaveURL(/template=hr-policy/)
+  await actions.click()
+  await expect(page).toHaveURL(/template=vulnerability-impact-analysis/)
+  await expect(page.getByText("Zafiyet etki analizi şablonu", { exact: true })).toBeVisible()
+  await expect(page.getByLabel("Asistanın adı")).toHaveValue("Zafiyet etki analizi")
+
+  // Gizli şablon (listed: false) vitrinde yok ama derin bağlantı çalışır
+  await page.goto("/assistants/new?template=hr-policy")
   await expect(page.getByText("İK politika asistanı şablonu", { exact: true })).toBeVisible()
   await expect(page.getByLabel("Asistanın adı")).toHaveValue("İK politika asistanı")
 
-  // Başlangıcı değiştir → sıfırdan
+  // Başlangıcı değiştir → aynı tek ekran → sıfırdan
   await page.getByRole("button", { name: "Değiştir" }).click()
-  await page.getByRole("button", { name: "Başlangıç seçimi" }).click()
+  await expect(page.getByRole("heading", { name: "Hazır asistanla başla" })).toBeVisible()
   await page.getByRole("button", { name: /Sıfırdan başla/ }).click()
   await expect(page).toHaveURL(/from=blank/)
   await expect(page.getByText("Sıfırdan (boş asistan)", { exact: true })).toBeVisible()

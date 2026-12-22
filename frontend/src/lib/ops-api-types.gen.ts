@@ -1036,6 +1036,18 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /**
+         * HowItWorksStepOut
+         * @description Kartın "Nasıl çalışır" satırı (SGT); `optional`: kullanıcı isterse yapılan adım.
+         */
+        HowItWorksStepOut: {
+            /** Note */
+            note: string;
+            /** Optional */
+            optional: boolean;
+            /** Text */
+            text: string;
+        };
         /** LogoutOut */
         LogoutOut: {
             /** Logout Url */
@@ -1871,6 +1883,8 @@ export interface components {
              * @default Genel
              */
             category: string;
+            /** Data Note */
+            data_note?: string | null;
             definition: components["schemas"]["DefinitionIO"];
             /** Description */
             description: string;
@@ -1879,6 +1893,10 @@ export interface components {
             evaluation: components["schemas"]["EvaluationOut"] | null;
             /** Example Questions */
             example_questions: string[];
+            /** How It Works */
+            how_it_works?: components["schemas"]["HowItWorksStepOut"][] | null;
+            /** Listed */
+            listed?: boolean | null;
             /** Name */
             name: string;
             /** Published At */

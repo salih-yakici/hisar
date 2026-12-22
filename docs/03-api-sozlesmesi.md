@@ -689,7 +689,12 @@ Uçlar ve biçimler değişmedi.
 
 ```
 GET    /catalog/assistants              → [{slug, version, name, description, document_types,
-                                            example_questions, verified, evaluation, definition}]
+                                            example_questions, verified, evaluation, definition, category,
+                                            task_prompt, published_at, listed?, how_it_works?, data_note?}]
+                                            (SGT: `listed: false` şablon seçim ızgarasında gösterilmez, yanıtta
+                                            kalır ve kurulabilir — vitrin düzeni, gizlilik değil; `how_it_works`:
+                                            [{text, note, optional}] kartın "Nasıl çalışır" satırları,
+                                            `data_note`: "Hangi verilerle çalışır" notu; ikisi tanıma girmez)
 GET    /catalog/skills                  → [{slug, name, category, description}]
 GET    /assistants                      → [AssistantOut | AssistantShowcaseOut]  (`access` ayırır; YT3 K7)
                                             vitrin: {id, slug, model_name, name, description, template_slug,

@@ -56,4 +56,37 @@ describe("göz atma düzeni", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Görev" }))
     expect(onChange).toHaveBeenCalledWith("task")
   })
+
+  it("arama, süzgeç ve sıralama yoksa araç çubuğu yok; son hücre kartlardan sonra, sonuç boşken yok", () => {
+    const { rerender } = render(
+      <Browse
+        label="Liste"
+        items={items.slice(0, 1)}
+        keyOf={(x) => x.id}
+        renderCard={(x) => <span>{x.name}</span>}
+        trail={<span>Yakında</span>}
+        trailWide
+        empty="Yok"
+        onClear={() => {}}
+      />
+    )
+    expect(screen.queryByRole("searchbox")).toBeNull()
+    expect(screen.queryByText("1 sonuç")).toBeNull()
+    const cells = screen.getAllByRole("listitem")
+    expect(cells.map((c) => c.textContent)).toEqual(["Skill 0", "Yakında"])
+    expect(cells[1]).toHaveClass("xl:col-span-2")
+    rerender(
+      <Browse
+        label="Liste"
+        items={[]}
+        keyOf={(x: { id: string }) => x.id}
+        renderCard={() => null}
+        trail={<span>Yakında</span>}
+        empty="Yok"
+        onClear={() => {}}
+      />
+    )
+    expect(screen.queryByText("Yakında")).toBeNull()
+    expect(screen.getByText("Yok")).toBeInTheDocument()
+  })
 })
