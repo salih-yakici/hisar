@@ -32001,6 +32001,43 @@
         },
         "summary": "Voices"
       }
+    },
+    "/voice/voices/{voice_id}/preview": {
+      "post": {
+        "description": "Sesi dinle (GSS): gövdesiz, metin sunucuda sabit. Hazır seste katalog örneği, kurum sesinde sabit cümlenin\nfiligranlı seslendirmesi (ham örnek asla); kişi başına saatlik sınır. Kural serviste (`Speech.listen`).",
+        "operationId": "listen_voice_voices__voice_id__preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voice_id",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "Voice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/wav": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listen"
+      }
     }
   }
 }

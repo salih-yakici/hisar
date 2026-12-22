@@ -2265,6 +2265,29 @@ tarifi şu an uygulamıyor (sunucu denemesi), sonuç dinlenerek seçilir. Aday k
 bir yönetici onaylar (`/api/voice/library/{id}/approve`). Sınır `voice_design_candidates_per_hour` (`design_limit` 429).
 `VoiceProfile`'a `kind` (clone · designed) ve `gender` eklendi.
 
+### Portal: sesi dinle (GSS)
+
+```
+POST /api/voice/voices/{voice_id}/preview   (gövdesiz; voice_id ≤ 40: hazır ses adı ya da kurum sesi UUID'si)
+                                            → audio/wav   (voice.use; Cache-Control: private, no-store)
+```
+
+Genel sohbet ses seçicisindeki "Dinle". Metin istekten gelmez: hazır seste katalogdaki örnek kayıt döner (model
+çağrısı, filigran ve seslendirme kaydı yok; değer yalnız açılışta yüklenen katalogda aranır, dosya yoluna girmez);
+kurum sesinde sunucudaki sabit cümle mevcut seslendirme yolundan (filigranlı, seslendirme kaydı kanal `preview`,
+kişiyle; kurumun ses kullanımına sayılır) seslendirilir, sesin kaynak örneği hiçbir durumda dönmez. Kurum sesinde
+yalnız onaylı ve kişinin kullanabildiği ses (`may_use_voice`); onay bekleyen sesin önizlemesi yalnız
+`/api/voice/library/{id}/preview`'da. Kişi başına saatlik sınır `voice_previews_per_hour` (kova kurum + kişi; sayaç
+seslendirmeden önce, başarısız istek ve hazır ses örneği de sayılır).
+Hatalar: `forbidden` (403 — `voice.use` yok), `unknown_voice` (422 — örneksiz hazır ses `default`, katalogda olmayan
+ad, var olmayan, başka kurumun, kişiye kapalı (gruplu), taslak ya da rıza bekleyen kurum sesi; ayrım verilmez, aynı
+gövde), `validation_error` (422 — `voice_id` 40 karakteri aşıyor), `voice_unavailable` (409 — sese erişebilen kişiye:
+onay bekleyen, askıda, geri çekilmiş), `rate_limited` (429 — saatlik dinleme sınırı), `budget_exceeded` (429 —
+harcama bütçesi doldu), `speech_disabled` (503 — seslendirme rolü yok ya da kurulumda modelin kayıt defteri yok; ikinci
+durumda hazır ses örneği yine döner), `watermark_disabled` (503 — filigran servisi tanımlı değil),
+`watermark_unavailable` (502 — filigran servisine ulaşılamadı). Bütçe ve filigran kodları yalnız kurum sesinde;
+model geçidinin öteki kodları seslendirmeyle (`/v1/audio/speech`) aynı. Ses, metin ve bayt boyutu loga ya da metriğe girmez.
+
 ### Portal: sesli dene (SES S6, ADR-089)
 
 ```
