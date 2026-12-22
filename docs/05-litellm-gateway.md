@@ -317,8 +317,10 @@ geçmez; girdi ve akışsız çıktı denetlenir. Ölçüm (2026-12-09, LiteLLM 
 filtresi de bu yolda akışlı çıktıyı maskelemiyor ve engellemiyor (desen ve yasaklı kelime aynen aktı; akışsızda 400 ile engelledi); yeni yapı
 bugünle eşdeğerdir, gerileme yok. Akışlı çıktı denetimi gereken müşteri `/v1/chat/completions` kullanır.
 
-**İç denetim ucu:** `POST /internal/check` yalnızca portal-api'ye açık (Dene, kaydedilmemiş taslak da); kurum
-portal-api'nin oturumdan okuyup gövdede ilettiği kimliktir, kaynak yalnızca `try` (sayılmaz). HTTP istemcisi
+**İç denetim ucu:** `POST /internal/check` yalnızca portal-api'ye açık; kurum portal-api'nin oturumdan okuyup
+gövdede ilettiği kimliktir. Kaynak: Dene `try` (kaydedilmemiş taslak da; sayılmaz) ya da proje talimatı kaydı
+`gateway` (yalnız kayıtlı ya da varsayılan profille, taslak 422; Koruma › Etkinlik'e sayılır, KPT); `api` portaldan
+422, başka çağıran her kaynakta 401. HTTP istemcisi
 `modules/guard/adapters/http_checks.py`; servise ulaşılamazsa `GuardServiceUnavailableError` (portal
 `guard_service_unavailable` 503'e çevirir).
 
