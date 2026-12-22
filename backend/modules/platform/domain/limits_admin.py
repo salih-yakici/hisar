@@ -55,7 +55,7 @@ GROUPS: dict[str, tuple[Limit, ...]] = {
               Limit.TASK_RUN_MAX_SPEND_CENTS, Limit.TASK_MEMORY_ITEMS),
     "voice": (Limit.VOICE_CALL_RETENTION_DAYS, Limit.VOICE_CALL_ANALYSIS, Limit.VOICE_SPEAKER_CHECK,
               Limit.VOICE_SPEAKER_THRESHOLD_PCT, Limit.VOICE_SPEAKER_ENROLL_MS, Limit.VOICE_SPEAKER_WINDOW_MS,
-              Limit.VOICE_SPEAKER_MIN_MS, Limit.VOICE_SPEAKER_REJECT_STREAK),
+              Limit.VOICE_SPEAKER_MIN_MS, Limit.VOICE_SPEAKER_REJECT_STREAK, Limit.VOICE_PREVIEWS_PER_HOUR),
 }
 # `web_search_allowed` (WA), `presentations_allowed` (GY) ve `image_input_allowed` (GR) hiçbir grupta değil: kurumun
 # kararı (`TENANT_DECIDED`), konsolda değiştirilemez

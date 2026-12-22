@@ -69,6 +69,12 @@ class _NoVoices:
     async def groups(self):
         raise RuntimeError("ses tabloları bağlanmadı (PgTenantScope voice)")
 
+    async def call_voice(self, voice_id: str):
+        raise RuntimeError("ses tabloları bağlanmadı (PgTenantScope voice)")
+
+    async def unfit_for_general(self, voice_id: str):
+        raise RuntimeError("ses tabloları bağlanmadı (PgTenantScope voice)")
+
 
 class PgTenantUnitOfWork:
     def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int],
