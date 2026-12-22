@@ -373,3 +373,43 @@ def test_pending_sees_plan_and_record_changes_of_the_commit(repo, capsys):
     (path / new).write_text("# Q2\n\n" + section(1, "Tasarım kapısı", plan))
     git("add", new)
     assert pending(path, code_message(f"{new} @ {plan}"), ["backend/a.py", new], base) == 0
+
+
+# --- alt dizinden koşu (TDK): denetim yolları depo köküne göre, `--pending` yolları cwd'ye göre ------------------------
+def test_main_from_subdirectory_matches_root(repo, capsys, monkeypatch):
+    """Kabul edilen kayıt alt dizinden koşuda da kabul edilir; çıktı kökten koşulanla aynı."""
+    path, base, plan = repo
+    code_commit(path, plan, record(plan))
+    assert tl_approval.main(base, "HEAD", start=base) == 0
+    from_root = capsys.readouterr().out
+    monkeypatch.chdir(path / "backend")
+    assert tl_approval.main(base, "HEAD", start=base) == 0
+    assert capsys.readouterr().out == from_root
+
+
+def test_record_falls_when_plan_changed_from_subdirectory(repo, monkeypatch):
+    """Kırmızı: plan sonradan değişti; alt dizinden koşuda da karar düşer (yol cwd'ye göre çözülüp boş fark vermez)."""
+    path, _, plan = repo
+    commit(path, {PLAN: "plan, değişti\n"}, f"plan sürüm 2\n\n{APPROVAL_LINE}")
+    message, sha = code_commit(path, plan, record(plan))
+    monkeypatch.chdir(path / "backend")
+    assert "karar düştü" in tl_approval.problem(message, ["backend/a.py"], sha)
+
+
+def test_pending_from_subdirectory_finds_record_and_plan(repo, capsys, monkeypatch):
+    """`--pending` alt dizinden: kayıt ve plan bulunur, cwd'ye göre verilen yol (`a.py` = `backend/a.py`) commit'e girer."""
+    path, base, plan = repo
+    rec = "docs/denetim/2026-12-22-s.md"
+    add_record(path, rec, "# S\n\n" + section(1, "Tasarım kapısı", plan))
+    (path / "backend").mkdir(exist_ok=True)
+    (path / "backend" / "a.py").write_text("s = 1\n")
+    monkeypatch.chdir(path / "backend")
+    assert tl_approval.pending_files(["a.py"], include=False)[0] == {"backend/a.py"}
+    good = code_message(f"{rec} @ {plan}")
+    assert pending(path, good, ["a.py"], base) == 0
+    assert "sorun yok" in capsys.readouterr().out
+    assert pending(path, f"X: kod\n\n{APPROVAL_LINE}\n", ["a.py"], base) == 1      # yol commit'e girdi: kayıt ister
+    assert "Denetim:" in capsys.readouterr().out
+    (path / PLAN).write_text("plan, değişti\n")
+    assert pending(path, good, ["a.py", f"../{PLAN}"], base) == 1                # plan değişikliği alt dizinden de
+    assert "karar düştü" in capsys.readouterr().out
