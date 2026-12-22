@@ -1,5 +1,5 @@
 /** Sohbet ekranı › genel asistan (GY kabul 1–3): ek düğmesi, ham dosya ve belge metni genel sohbet anahtarlarından. */
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { PipecatClient } from "@pipecat-ai/client-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -39,6 +39,12 @@ const routes = (general: object): Routes => ({
 })
 /** "+" menüsü (GSA Kabul 3): ek satırı menüde */
 const PLUS = "Ekle"
+/** Saklama notlarının penceresi (SBN): düğme açar, pencere aynı adla bulunur */
+const NOTES = "Verilerin nasıl saklanır"
+const openNotes = async () => {
+  await userEvent.click(await screen.findByRole("button", { name: NOTES }))
+  return screen.findByRole("dialog", { name: NOTES })
+}
 
 /** Yükleme XHR ile (`apiUpload`): açılan adresler kaydedilir, istek gönderilmez. */
 function spyUploads() {
@@ -141,7 +147,7 @@ describe("Sohbet › ses düğmeleri", () => {
     expect(screen.getByRole("button", { name: "Sesli görüşme başlat" })).toBeInTheDocument()
   })
 
-  it("görüşme notu tıklamadan önce görünür; düğme genel hedefle bilet ister ve görüşmede not (security şart 10)", async () => {
+  it('görüşme notu görüşmeden önce "Verilerin nasıl saklanır" penceresinde; düğme genel hedefle bilet ister ve görüşmede not (security şart 10, SBN şart 6)', async () => {
     browserCanRecord()
     // jsdom'da ses aygıtı ve WebSocket yok: aygıt açılışı geçer, bağlantı kurulmaz (bilet isteği ölçülür)
     vi.spyOn(PipecatClient.prototype, "initDevices").mockResolvedValue(undefined)
@@ -149,28 +155,46 @@ describe("Sohbet › ses düğmeleri", () => {
     const fetch = stubApi(speech({ ...GENERAL, voice_call: true }))
     await renderRoute(PAGE, VOICE)
     const call = await screen.findByRole("button", { name: "Sesli görüşme başlat" })
+    // (a) görüşme düğmesine basmadan önce düğme görünür; (b) pencerede not tam metin
+    const notes = await openNotes()
     expect(
-      screen.getByText(/Sesli görüşmenin yazısı denetim için 30 gün saklanır; kurumunda görüşme kayıtlarını görme/)
+      within(notes).getByText(
+        "Sesli görüşmenin yazısı denetim için 30 gün saklanır; kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir."
+      )
     ).toBeInTheDocument()
 
+    // (c) pencere kapanır, görüşme ekranında da not
+    await userEvent.keyboard("{Escape}")
+    expect(screen.queryByRole("dialog", { name: NOTES })).toBeNull()
     await userEvent.click(call)
     expect(
       await screen.findByText(/kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir, ses saklanmaz/)
     ).toBeInTheDocument()
     expect(screen.getByText(/belge araması ve öteki yetenekler olmadan çalışır/)).toBeInTheDocument()
-    // Sahte fetch'in tipi tek parametreli; isteğin gövdesi ikinci argümanda
+    // (d) Sahte fetch'in tipi tek parametreli; isteğin gövdesi ikinci argümanda
     await waitFor(() => {
       const ticket: unknown[] | undefined = fetch.mock.calls.find(([url]) => url.includes("/voice/agent/sessions"))
       expect(ticket?.[1]).toMatchObject({ method: "POST", body: JSON.stringify({ general: true }) })
     })
   })
 
-  it("genel sohbette görüşme kapalıysa saklama notu da yok", async () => {
+  it("genel sohbette görüşme kapalıysa saklama notu da yok; başka not da yoksa düğme yok", async () => {
     browserCanRecord()
     stubApi(speech(GENERAL))
     await renderRoute(PAGE, VOICE)
     await screen.findByRole("button", { name: "Konuşarak yaz" })
+    // Dosya notu var: pencere açılır, görüşme notu içinde yok
+    const notes = await openNotes()
+    expect(notes).toHaveTextContent(/Eklediğin dosyanın metni/)
     expect(screen.queryByText(/Sesli görüşmenin yazısı/)).toBeNull()
+  })
+
+  it('görüşme ve dosya ekleme kapalıysa "Verilerin nasıl saklanır" düğmesi yok', async () => {
+    browserCanRecord()
+    stubApi(speech({ ...GENERAL, file_upload: false }))
+    await renderRoute(PAGE, VOICE)
+    await screen.findByRole("button", { name: "Konuşarak yaz" })
+    expect(screen.queryByRole("button", { name: NOTES })).toBeNull()
   })
 
   it("genel asistanda sesli görüşme kapalıysa yalnız yazdırma", async () => {
@@ -197,5 +221,34 @@ describe("Sohbet › ses düğmeleri", () => {
     expect(screen.queryByRole("button", { name: "Konuşarak yaz" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Sesli görüşme başlat" })).toBeNull()
     expect(fetch.mock.calls.some(([url]) => String(url).includes("/voice/availability"))).toBe(false)
+  })
+})
+
+/** Saklama notları (SBN, security şart 3 ve 6): asistan hedefinde soru konuları notu (ADR-033) pencerede tam metin. */
+describe("Sohbet › Verilerin nasıl saklanır", () => {
+  const ASSISTANT = {
+    id: "a-1",
+    slug: "satis",
+    name: "Satış raporu asistanı",
+    description: "Satış raporlarını okur.",
+    published_version: 1,
+    code_exec: false,
+    voice: false,
+    example_questions: [],
+    image_input: false,
+  }
+
+  it("asistan hedefinde soru konuları notu ve dosya notu ayrı maddeler, metinler aynen", async () => {
+    stubApi({ ...routes(GENERAL), "/tenants/me": { ...TENANT, question_insights: true }, "/assistants": [ASSISTANT] })
+    await renderRoute("/chat?assistant=a-1", MEMBER)
+    const notes = await openNotes()
+    expect(
+      within(notes)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent)
+    ).toEqual([
+      "Kurumun, sorularını kişisel veriler maskelenerek konu istatistiği için kısa süre saklıyor; kimin sorduğu gösterilmez.",
+      "Eklediğin dosyanın metni bu sohbetle saklanır; dosyanın kendisi saklanmaz.",
+    ])
   })
 })

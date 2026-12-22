@@ -596,8 +596,14 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   Bilet `POST /voice/agent/sessions` `{general: true}`; not: genel sohbetin sesli görüşmesi belge araması ve öteki
   yetenekler olmadan çalışır, bu sohbete yazılmaz, yazısı `voice_call_retention_days` saklanır ve kurumda görüşme
   kayıtlarını görme yetkisi olanlar (`voice.calls.view`) okuyabilir, ses saklanmaz. Saklama ve okuma bilgisi
-  düğmeye basmadan önce de görünür (yazma alanının altındaki not satırı). Ayarlar'daki anahtarı kapatmak yeni
-  görüşmeleri engeller; o anda açık görüşme kurumun görüşme süresi dolana kadar sürer.
+  düğmeye basmadan önce de görünür: yazma alanının altındaki "Verilerin nasıl saklanır" düğmesinin penceresinde;
+  görüşme ekranında da gösterilir (SBN). Ayarlar'daki anahtarı kapatmak yeni görüşmeleri engeller; o anda açık
+  görüşme kurumun görüşme süresi dolana kadar sürer.
+- **Verilerin nasıl saklanır (SBN):** yazma alanının altında "i" simgesi ve görünür "Verilerin nasıl saklanır"
+  etiketli düğme (her genişlikte, koşu sürerken de açılır); tıklamayla açılan pencerede (Popover) o sohbette geçerli
+  notlar madde madde: soru konuları (ADR-033), genel sohbette sesli görüşme, dosya, resim. Not yoksa düğme yok. Esc
+  ya da dışarı tıklama kapatır, Esc'te odak düğmeye döner; pencere açıkken Esc süren cevabı durdurmaz. Sohbet
+  ekranı, Dene ve koleksiyon sohbeti aynı bileşeni kullanır.
 - Sohbette genel hedefte dosya ekleme kapalıysa "+" ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
   ile reddeder); kod çalıştırma ve dosya ekleme ikisi de açıksa ek ham hâliyle de yüklenir (`raw=true`, 24 saat).
   Kurum ayarı okunamazsa genel hedefte ek düğmesi gösterilmez.

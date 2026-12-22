@@ -1,6 +1,6 @@
 /** Sohbet ekranı › resim eki (GR adım 13): ek düğmesi resmi yalnızca hedef görüyorsa, kurum anahtarı açıksa ve genel
  * sohbette dosya ekleme açıksa kabul eder; değilse resim yüklenmez, çipte ne yapılacağı yazar. */
-import { screen } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -82,7 +82,13 @@ describe("Sohbet › resim eki", () => {
     await renderRoute("/chat?assistant=general", MEMBER)
     await menuRow("Dosya veya resim ekle")
     await userEvent.keyboard("{Escape}")
-    expect(screen.getByText(/Eklediğin resim bu sohbetle saklanır, sohbet silinince silinir\./)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Verilerin nasıl saklanır" }))
+    expect(
+      within(await screen.findByRole("dialog", { name: "Verilerin nasıl saklanır" })).getByText(
+        "Eklediğin resim bu sohbetle saklanır, sohbet silinince silinir."
+      )
+    ).toBeInTheDocument()
+    await userEvent.keyboard("{Escape}")
     const input = await pickImage()
     expect(input.accept).toContain(".png")
     expect(opened).toEqual([expect.stringMatching(/\/chat\/attachments$/)])
@@ -94,7 +100,13 @@ describe("Sohbet › resim eki", () => {
     await renderRoute("/chat?assistant=general", MEMBER)
     await menuRow("Dosya ekle")
     await userEvent.keyboard("{Escape}")
+    // Dosya notu var, resim notu yok: pencere açılır, içinde resim maddesi yok
+    await userEvent.click(screen.getByRole("button", { name: "Verilerin nasıl saklanır" }))
+    expect(await screen.findByRole("dialog", { name: "Verilerin nasıl saklanır" })).toHaveTextContent(
+      /Eklediğin dosyanın metni/
+    )
     expect(screen.queryByText(/Eklediğin resim/)).toBeNull()
+    await userEvent.keyboard("{Escape}")
     const input = await pickImage()
     expect(input.accept).not.toContain(".png")
     expect(opened).toEqual([])

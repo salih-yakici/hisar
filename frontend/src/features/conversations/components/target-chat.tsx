@@ -115,9 +115,7 @@ export function TargetChat({
         attach && images === "allowed"
           ? t("Eklediğin resim bu sohbetle saklanır, sohbet silinince silinir.")
           : undefined,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      ].filter((n): n is string => !!n)}
       attachments={
         attach
           ? {

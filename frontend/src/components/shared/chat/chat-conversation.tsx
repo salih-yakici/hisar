@@ -77,8 +77,9 @@ export function ChatConversation({
   initialTurns?: Turn[]
   /** Konuşma geçmişi varsa "Yeni sohbet" yeni konuşma açar (çağıran sohbeti yeniden kurar); yoksa ekran temizlenir */
   onNewChat?: () => void
-  /** Sohbet altındaki bilgi notu (ör. kurum soru konularını açtıysa çalışana aydınlatma, ADR-033) */
-  notice?: string
+  /** Sohbet altındaki bilgi notları, "Verilerin nasıl saklanır" penceresinde madde madde (ör. kurum soru konularını
+   * açtıysa çalışana aydınlatma, ADR-033) */
+  notice?: readonly string[]
   /** Kayıtlı konuşmada cevap altında 👍/👎 (ADR-036) */
   feedback?: ChatFeedback
   /** Dosya ekleme (ADR-038; Sohbet ekranı) */

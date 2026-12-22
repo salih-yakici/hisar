@@ -86,7 +86,7 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
           }}
           onNewChat={chat.startNew}
           pendingLabel={t("Asistan dokümanlarda arıyor…")}
-          notice={notice}
+          notice={notice ? [notice] : undefined}
           feedback={{ canShare: false, give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}
           send={(messages, onProgress, _ids, _action, signal) =>
             chat.send(messages[messages.length - 1].content, onProgress, [], undefined, signal)
