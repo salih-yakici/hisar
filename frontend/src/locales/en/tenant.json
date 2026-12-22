@@ -212,5 +212,6 @@
   "Ses modelleri bu kurulumda kapalı; ayar saklanır, açılınca seçili sesle görüşülür.": "Voice models are off in this installation; the setting is kept and calls use the selected voice once they are enabled.",
   "Ses listesi alınamadı: {{reason}} Kayıtlı ses korunur.": "Couldn't load the voice list: {{reason}} The saved voice is kept.",
   "Yeni kurum sesi Ses › Ses kütüphanesi'nden eklenir; onaylı ve gruba kısıtlanmamış ses burada seçilebilir.": "Add new organization voices in Voice › Voice library; approved voices not restricted to a group can be picked here.",
-  "Bu ses genel sohbette kullanılamaz. Listeden başka bir ses seç.": "This voice can't be used in the general chat. Pick another voice from the list."
+  "Bu ses genel sohbette kullanılamaz. Listeden başka bir ses seç.": "This voice can't be used in the general chat. Pick another voice from the list.",
+  "Seçilen görüşme sesi genel sohbette kullanılamaz. Sesli görüşmeyi açıp başka bir ses seç.": "The selected call voice can't be used in the general chat. Turn on voice calls and pick another voice."
 }

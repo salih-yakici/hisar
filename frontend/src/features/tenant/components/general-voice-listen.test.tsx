@@ -3,7 +3,7 @@
  * örneksiz "default" için düğme yok. Gerçek rota ağacıyla (paylaşılan seçici ayrıca doğrudan). */
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { VoicePicker } from "@/components/shared/voice-picker"
 import { apiError, me, renderRoute, stubApi, type Routes } from "@/test/app-router"
@@ -45,6 +45,11 @@ class FakeAudio {
 let urls = 0
 const revoke = vi.fn()
 const original = { createObjectURL: URL.createObjectURL, revokeObjectURL: URL.revokeObjectURL }
+
+// Ayarlar sayfasının parçası önceden yüklenir: soğuk dönüşüm ilk vakanın süresini yemesin (tam koşuda)
+beforeAll(async () => {
+  await import("@/routes/_app/-settings/settings-page")
+})
 
 beforeEach(() => {
   FakeAudio.all = []

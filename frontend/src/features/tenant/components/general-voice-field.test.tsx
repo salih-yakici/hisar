@@ -53,6 +53,18 @@ const putBody = (fetch: ReturnType<typeof stubApi>) => {
   ) as [string, RequestInit] | undefined
   return call ? (JSON.parse(String(call[1].body)) as Record<string, unknown>) : undefined
 }
+// Sunucunun ayırt etmeyen ses reddi (GSS Kabul 3)
+const REJECTED = {
+  status: 422,
+  body: {
+    error: {
+      code: "validation_error",
+      message: "x",
+      request_id: "r",
+      details: [{ field: "voice", issue: "unsupported" }],
+    },
+  },
+}
 const WARNING = "Seçili ses kullanılamıyor; görüşmede Duru kullanılıyor."
 const ENGINES_OFF = /Ses modelleri bu kurulumda kapalı/
 
@@ -134,7 +146,7 @@ describe("Genel sohbet › görüşme sesi", () => {
     for (const radio of group.getAllByRole("radio")) expect(radio).toBeDisabled()
   })
 
-  it("liste okunamazsa (403): bilgi satırı ve tekrar dene; öteki alanlar kayıtlı sesle kaydedilir", async () => {
+  it("liste okunamazsa (403): bilgi satırı ve tekrar dene; öteki alanlar kaydedilir, ses gitmez", async () => {
     const fetch = stubApi(full({ [SETTINGS]: { ...BASE, voice: "ebru" }, [VOICES]: apiError(403, "forbidden") }))
     await renderRoute(PAGE, MANAGER)
     const form = await panel()
@@ -143,29 +155,40 @@ describe("Genel sohbet › görüşme sesi", () => {
     expect(form.queryByRole("radiogroup")).toBeNull()
     await userEvent.click(form.getByRole("switch", { name: "Kişisel bellek" }))
     await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
-    await waitFor(() => expect(putBody(fetch)).toMatchObject({ user_memory: false, voice: "ebru" }))
+    await waitFor(() => expect(putBody(fetch)).toMatchObject({ user_memory: false }))
+    expect(putBody(fetch)).not.toHaveProperty("voice")
+  })
+
+  it("sesli görüşme kapalı, kayıtlı ses artık uygunsuz: talimat kaydında ses gitmez, kayıt başarılı", async () => {
+    const gone = "b7c1e0aa-0000-4000-8000-000000000009"
+    const saved = { ...BASE, voice_call: false, voice: gone, voice_available: false }
+    const fetch = stubApi(full({ [SETTINGS]: saved }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    await userEvent.type(form.getByRole("textbox", { name: /Genel asistana talimat/ }), "Resmi yaz.")
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    expect(await screen.findAllByText("Genel asistan ayarı kaydedildi.")).not.toHaveLength(0)
+    expect(putBody(fetch)).toMatchObject({ instructions: "Resmi yaz.", voice_call: false })
+    expect(putBody(fetch)).not.toHaveProperty("voice")
+  })
+
+  it("görünmeyen seçicide ses reddi (422): hata formun altında görünür", async () => {
+    let calls = 0
+    stubApi(full({ [SETTINGS]: () => (calls++ === 0 ? BASE : REJECTED) }))
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    await userEvent.click((await picker()).getByRole("radio", { name: /Kurumsal Anons/ }))
+    await userEvent.click(form.getByRole("switch", { name: "Sesli görüşme" }))
+    expect(form.queryByRole("radiogroup")).toBeNull()
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    expect(
+      await form.findByText("Seçilen görüşme sesi genel sohbette kullanılamaz. Sesli görüşmeyi açıp başka bir ses seç.")
+    ).toBeInTheDocument()
   })
 
   it("sunucu sesi reddederse (422) hata seçicinin altında, nedeni söylenmez", async () => {
     let calls = 0
-    stubApi(
-      full({
-        [SETTINGS]: () =>
-          calls++ === 0
-            ? BASE
-            : {
-                status: 422,
-                body: {
-                  error: {
-                    code: "validation_error",
-                    message: "x",
-                    request_id: "r",
-                    details: [{ field: "voice", issue: "unsupported" }],
-                  },
-                },
-              },
-      })
-    )
+    stubApi(full({ [SETTINGS]: () => (calls++ === 0 ? BASE : REJECTED) }))
     await renderRoute(PAGE, MANAGER)
     const form = await panel()
     await userEvent.click((await picker()).getByRole("radio", { name: /Kurumsal Anons/ }))

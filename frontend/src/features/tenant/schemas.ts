@@ -74,8 +74,13 @@ export const generalAssistantSchema = z.object({
 export type GeneralAssistantFormValues = z.output<typeof generalAssistantSchema>
 
 /** PUT gövdesi. `sendReasoning`: düşünme seçimi ekranda mı (modelin yeteneği var); değilse anahtar gitmez, kayıtlı
- * değer değişmez. Gidince boş seçim `null` (boşaltır, sunucu varsayılanı; RE). */
-export function toGeneralAssistantBody(v: GeneralAssistantFormValues, sendReasoning: boolean): GeneralAssistantInput {
+ * değer değişmez. Gidince boş seçim `null` (boşaltır, sunucu varsayılanı; RE). `savedVoice`: kayıtlı görüşme sesi;
+ * ses yalnızca kullanıcı değiştirdiyse gider (GSS: kayıtlı ses sonradan uygunsuz olsa da öteki alanlar kaydedilir). */
+export function toGeneralAssistantBody(
+  v: GeneralAssistantFormValues,
+  sendReasoning: boolean,
+  savedVoice: string | null = null
+): GeneralAssistantInput {
   return {
     enabled: v.enabled,
     instructions: v.instructions,
@@ -89,8 +94,8 @@ export function toGeneralAssistantBody(v: GeneralAssistantFormValues, sendReason
     presentations: v.presentations,
     voice_call: v.voice_call,
     ...(sendReasoning && { reasoning_effort: v.reasoning_effort || null }),
-    // Seçilmemişse anahtar gitmez, kayıtlı değer değişmez; ekrandan boşaltma yok (Duru seçimi "duru" yazar)
-    ...(v.voice !== null && { voice: v.voice }),
+    // Değişmediyse anahtar gitmez, kayıtlı değer aynen kalır; ekrandan boşaltma yok (Duru seçimi "duru" yazar)
+    ...(v.voice !== null && v.voice !== savedVoice && { voice: v.voice }),
   }
 }
 

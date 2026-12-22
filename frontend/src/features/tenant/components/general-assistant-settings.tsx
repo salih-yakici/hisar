@@ -11,6 +11,7 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { ApiError } from "@/lib/api-error"
 import { applyServerError } from "@/lib/form-errors"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
@@ -38,6 +39,7 @@ import { REASONING_UNSUPPORTED } from "@/lib/models/reasoning"
 const FIELDS = ["instructions", "collection_ids", "reasoning_effort", "voice"] as const
 /** Sunucunun ayırt etmeyen ses reddi (GSS Kabul 3): hangi sebeple olduğu söylenmez. */
 const VOICE_UNSUPPORTED = k("Bu ses genel sohbette kullanılamaz. Listeden başka bir ses seç.")
+const VOICE_HIDDEN = k("Seçilen görüşme sesi genel sohbette kullanılamaz. Sesli görüşmeyi açıp başka bir ses seç.")
 const SAME_SET = (a: readonly string[], b: readonly (string | undefined)[]) =>
   a.length === b.length && a.every((id) => b.includes(id))
 
@@ -117,7 +119,10 @@ function GeneralAssistantForm({
 
   // Önce koleksiyon bağı (404 / 409 alana düşer), sonra ayar; ikisi de olunca form kaydedilen değerle sıfırlanır
   const onSubmit = form.handleSubmit((values) => {
-    const onError = (error: unknown) =>
+    const onError = (error: unknown) => {
+      // Sesli görüşme kapalıyken seçici çizilmez: ses reddi görünür olsun diye formun altına (sessiz hata yok)
+      if (!values.voice_call && error instanceof ApiError && error.details.some((d) => d.field === "voice"))
+        return form.setError("root", { message: t(VOICE_HIDDEN) })
       applyServerError(
         form,
         error,
@@ -125,8 +130,9 @@ function GeneralAssistantForm({
         FIELDS,
         { reasoning_effort: REASONING_UNSUPPORTED, voice: VOICE_UNSUPPORTED }
       )
+    }
     const saveSettings = () =>
-      save.mutate(toGeneralAssistantBody(values, !!reasoning), {
+      save.mutate(toGeneralAssistantBody(values, !!reasoning, data.voice ?? null), {
         onSuccess: (saved) => {
           const reasoningEffort = saved.reasoning_effort ?? ""
           form.reset({

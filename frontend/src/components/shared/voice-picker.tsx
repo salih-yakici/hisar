@@ -2,8 +2,6 @@
  * Liste çağırandan gelir (`lib/voices/choices` süzer); seçili değer listede olmayabilir, o zaman hiçbiri işaretli
  * değildir (kullanılamayan ses uyarısı çağıranda). "Dinle" (Kabul 5) kartın sağında, seçimi değiştirmez; örneksiz
  * "default" için yok. */
-
-type VoiceListen = { state: VoicePreviewState; toggle: (id: string) => Promise<void> }
 import { useId } from "react"
 import { Loader2Icon, PlayIcon, SquareIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -15,6 +13,8 @@ import { CALL_VOICE, DEFAULT_VOICE } from "@/lib/voice"
 import type { Voice } from "@/lib/voices/api"
 import type { VoicePreviewState } from "@/lib/voices/use-voice-preview"
 import { cn } from "cn"
+
+type VoiceListen = { state: VoicePreviewState; toggle: (id: string) => Promise<void> }
 
 export function VoicePicker({
   voices,
