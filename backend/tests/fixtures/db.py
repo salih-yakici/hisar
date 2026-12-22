@@ -359,7 +359,9 @@ async def _seed_guard(sessions, tenant: uuid.UUID) -> None:
     """guard tabloları (KS) yalnızca bu kurumlarda: sözleşme kurumları (`acme-c`, `globex-c`) boş başlar, guard
     sözleşme testleri ilk okumada varsayılan profilin kurulmasını sınar. Tekrar çağrılabilir: kurumun `guard_floors`
     satırı duruyorsa dokunulmaz; yoksa (0115'in altına inen tur üç tabloyu birlikte düşürdü) 0115'in `tenant_guardrails`
-    kopyası olan profiller silinip tohum yeniden yazılır."""
+    kopyası olan profiller silinip tohum yeniden yazılır. Ölçüt yalnızca `guard_floors` satırıdır: tohum kurumunun
+    (acme / globex) `guard_floors` satırını silen bir test, sonraki `restore_head`'de o kurumun profillerini de
+    kaybeder."""
     async with tenant_session(sessions, tenant) as s:
         if (await s.execute(text("SELECT 1 FROM guard_floors WHERE tenant_id = :t"), {"t": tenant})).first():
             return
