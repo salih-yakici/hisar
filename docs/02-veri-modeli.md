@@ -919,6 +919,11 @@ süresince kapalı) ve parmak izine bağlı saklı özetleri yeniledi: `assistan
 saklı değer eski tanımdan hesaplanana tam eşitse. Yayındaki asistan "yayınlanmamış değişiklik" göstermez; `audit_log`
 dokunulmadı. Downgrade ters eşler.
 
+**Görüşme sesi (GSS).** Saklı `default` değişmez (tanım, sürüm satırı ve şablon dosyası); örneksiz hazır ses sesli
+görüşmede istek başına başka konuşmacı ürettiği için bilette görüşme sesine (`modules.voice.contract.CALL_VOICE`,
+`duru`) çözülür (voice `VoiceAccess.call_voice`; ses API'si ve ses tasarlama `default`'u aynen kullanır). Genel sohbetin
+sesi `tenant_general_assistant.voice`'tan (boşsa görüşme sesi).
+
 ## Kurum skill'leri (göç 0037, ADR-045)
 
 ```sql

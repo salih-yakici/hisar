@@ -1884,7 +1884,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `voice_unavailable` | 409 | Seslendirme: kurum sesi onay bekliyor, askıda ya da geri çekildi; örnek kaydı yoksa da |
 | `call_outcome_not_found` | 404 | Görüşme sonucu (GS, ADR-100): görüşme ya da sonucu yok, başka kurumun, şemasız, kayıt koşulu tutmadı, analiz kapalı ya da başarısız, saklama süresi doldu (ayrım verilmez) |
 | `analysis_pending` | 409 | Görüşme sonucu (GS): şemalı görüşmenin analizi henüz bitmedi; sonra yeniden dene |
-| `voice_not_allowed` | 403 | Sesli görüşme: asistanın sesi (kurum sesi) kişinin gruplarına açık değil (YT3 K9); varsayılan sese düşülmez |
+| `voice_not_allowed` | 403 | Sesli görüşme (asistan bileti): asistanın sesi (kurum sesi) kişinin gruplarına açık değil (YT3 K9); görüşme sesine düşülmez. Genel sohbet biletinde dönmez: kullanılamayan ses görüşme sesine (Duru) düşer (GSS) |
 | `voice_engine_unavailable` | 502 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
 | `watermark_disabled` | 503 | Ses filigran servisi bu kurulumda tanımlı değil (`WATERMARK_URL`); ses filigransız verilmez (SES S4b) |
 | `watermark_unavailable` | 502 | Ses filigran servisine ulaşılamadı; ses filigransız verilmez (SES S4b) |
@@ -2233,7 +2233,9 @@ VoiceProfile = {id, name, description, owner_name, status, allowed_keys, allowed
 # Kullanır kuralı (YT3 K9, `may_use_voice`): allowed_groups boşsa voice.use taşıyan herkes; doluysa grubu (alt gruplar
 # dahil) kesişen kişi ya da yönetici (content.view_all / voice.library.manage). API anahtarı: grupsuz seste
 # allowed_keys (boş = hepsi); gruplu seste yalnızca adı allowed_keys'te açıkça yazılıysa. Sesler listesi, seslendirme
-# ve sesli görüşme bileti (asistanın sesi açık değilse voice_not_allowed 403; varsayılan sese düşülmez) aynı kuraldan.
+# ve sesli görüşme bileti (asistanın sesi açık değilse voice_not_allowed 403; görüşme sesine düşülmez) aynı kuraldan.
+# Genel sohbet bileti (GSS): kurumun seçtiği ses kurum düzeyinde uygun (onaylı, grupsuz) ve kişinin listesindeyse o,
+# değilse herkes için görüşme sesi (Duru); 403 yok.
 
 # Girişsiz (ses sahibi); sır başlıkta: X-Voice-Consent: <token>  (portal sayfası /voice-consent#<token>)
 GET    /api/voice/consent                 → {tenant_name, voice_name, owner_name, consent_text, consent_version,
@@ -2277,9 +2279,13 @@ Asistan hedefi: erişebildiği (yoksa 404 `assistant_not_found`), ses kanalı a�
 yayınlanmış (`assistant_not_published` 409) asistanda.
 Genel hedef (GSA): kurumun genel asistanı; ret sırası sohbet izni (403 `forbidden`) → genel asistan kurumda kapalı
 (403 `general_assistant_disabled`) → genel sohbette sesli görüşme kapalı (409 `voice_channel_off`; Ayarlar ›
-Asistanlar › Genel asistan, varsayılan kapalı) → ses kişiye açık değil (403 `voice_not_allowed`) → kurum hazır değil
-(403 `tenant_not_active`); ret dallarında anahtar basılmaz, bilet yazılmaz. Bilette `assistant` genel asistanın kısa
-adı, sürüm ve sonuç şeması yok, ses hazır ses (`default`). Genel hedefte görüşmenin en uzun süresi varsayılan ses
+Asistanlar › Genel asistan, varsayılan kapalı) → kurum hazır değil (403 `tenant_not_active`); ret dallarında anahtar
+basılmaz, bilet yazılmaz. Bilette `assistant` genel asistanın kısa adı, sürüm ve sonuç şeması yok. Ses (GSS) kurumun
+genel asistan ayarından (`voice`, boşsa görüşme sesi Duru), istekten gelmez: bilet anında genel sohbete uygun değilse
+(silinmiş, onaysız, askıda, geri çekilmiş, sonradan gruba kısıtlanmış, kurulumda seslendirilemez) ya da kişinin ses
+listesinde yoksa herkes için Duru (403 yok); sunucu kaydına içeriksiz `voice.general_voice_fallback` satırı (kurum,
+ses kimliği, sabit neden). Asistan ve telefon biletinde örneksiz hazır ses (`default`, istek başına başka konuşmacı)
+görüşmede Duru ile konuşur; tanımdaki değer değişmez, öteki sesler aynen (403 / 409 dalları aynı). Genel hedefte görüşmenin en uzun süresi varsayılan ses
 kanalının 10 dakikası ile `voice_call_max_minutes`'ın küçüğüdür (kurum değeri 10 dakikayı aşsa da 10 dakika).
 Bilet tek kullanımlık, 60 sn; içinde taze kısa ömürlü portal anahtarı (tarayıcıya gitmez). Görüşmenin en uzun süresi
 asistan ayarı ile `voice_call_max_minutes`'ın küçüğü. WebSocket kapanış kodları: 4401 bilet geçersiz / kullanılmış ·
