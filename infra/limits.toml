@@ -214,4 +214,7 @@ chat_attachment_max_bytes = 10485760 # ADR-038: sohbete eklenen dosya (10 MB); h
 chat_attachments_per_message = 3     # ADR-038: ileti başına ek
 chat_attachment_chars = 60000        # ADR-038: bir konuşmanın eklerinin toplam metni (~40 sayfa); fazlası kırpılır
 chat_attachments_per_hour = 30       # ADR-038: kişi başına saatlik ek yükleme
+chat_message_max_chars = 60000       # GSA (K4): portal sohbetinde bir iletinin metni (~40 sayfa; panel 1.000–100.000); gömülü pencereye uygulanmaz (4.000 sabit); önerilen varsayılan
+projects_per_user = 20               # KPA (ADR-110): kişinin genel sohbette açabileceği proje; 0 = kurumda projeler kapalı (veri silinmez) — önerilen varsayılan
+project_instructions_chars = 4000    # KPA (ADR-110): proje talimatının uzunluğu (karakter; tavan 4.000, kayıtta koruma denetiminden geçer) — önerilen varsayılan
 image_input_allowed = 1              # GR (K4): 1 → kurumda sohbette resim (her yol); kurum ayarlarını değiştiren açar / kapatır, operatör değiştiremez (önerilen varsayılan)

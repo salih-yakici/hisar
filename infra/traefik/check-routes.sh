@@ -28,6 +28,8 @@ check open PUT  "$P" /api/tenants/me/image-input     # GR 5: kurum resim girdisi
 check open GET  "$P" /api/users
 check open GET  "$P" /api/api-keys
 check open GET  "$P" /api/presentation-templates      # SM: kurum sunum şablonları (portal-api)
+check open GET  "$P" /api/projects                    # KPA 2: kişisel projeler (portal-api)
+check open GET  "$P" /api/projects/00000000-0000-0000-0000-000000000000
 check open GET  "$P" /api-keys
 check spa  GET  "$P" /
 check spa  GET  "$P" /users

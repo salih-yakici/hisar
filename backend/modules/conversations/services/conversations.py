@@ -38,10 +38,12 @@ from modules.conversations.domain.conversation import (
     title_of,
 )
 from modules.conversations.domain.image import not_allowed
+from modules.conversations.domain.project import require_open
 from modules.conversations.domain.question_insights import QUESTION_MAX, person_key
 from modules.conversations.ports import ConversationsScope, ConversationsUnit
 from modules.conversations.services.actors import current_user_id
 from modules.conversations.services.image_upload import release_images
+from modules.conversations.services.project_turn import ProjectTurn, owned_project, project_turn
 
 _NOT_FOUND = "Konuşma bulunamadı"
 
@@ -54,10 +56,16 @@ class ConversationService:
         self._scope, self._chat, self._masker, self._images = scope, chat, masker, images
 
     # --- okuma / silme ----------------------------------------------------------------------------------
-    async def list(self, actor: Principal, target: Target | None) -> list[Conversation]:
-        """`target` yoksa bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037)."""
+    async def list(self, actor: Principal, target: Target | None,
+                   project_id: UUID | None = None) -> list[Conversation]:
+        """`target` yoksa bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037). `project_id`: kendi projenin sohbetleri
+        (KPA; başkasının projesi 404, kurumda kapalıysa 403)."""
         async with self._scope(actor.tenant_id) as uow:
-            found = await uow.conversations.list(await current_user_id(uow, actor), target, LIST_LIMIT)
+            user_id = await current_user_id(uow, actor)
+            if project_id is not None:
+                require_open(await uow.effective_limits())
+                await owned_project(uow, user_id, project_id)
+            found = await uow.conversations.list(user_id, target, LIST_LIMIT, project_id)
             return [replace(c, target_name=await _target_name(uow, c.target)) for c in found]
 
     async def get(self, actor: Principal, conversation_id: UUID) -> tuple[Conversation, list[StoredMessage]]:
@@ -88,37 +96,42 @@ class ConversationService:
 
     # --- sohbet -------------------------------------------------------------------------------------------
     async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
-                  attachment_ids: list[UUID] | None = None, action: dict[str, Any] | None = None) -> ChatAnswer:
+                  attachment_ids: list[UUID] | None = None, action: dict[str, Any] | None = None,
+                  project_id: UUID | None = None) -> ChatAnswer:
         """`attachment_ids`: bu iletiye eklenen (henüz gönderilmemiş) dosyalar (ADR-038). `action`: onay kartındaki
-        karar (ADR-040) — yalnızca asistan konuşmasında; doğrulama ve yürütme agent-service'te."""
+        karar (ADR-040) — yalnızca asistan konuşmasında; doğrulama ve yürütme agent-service'te. `project_id`: yeni
+        genel sohbet kişisel projede (KPA)."""
         _check_action(target, action)
-        question, history, attachments, new, summary = await self._prepare(actor, target, conversation_id, message,
-                                                                           attachment_ids or [])
-        messages = history_for_model(history, question)
+        _check_project(target, conversation_id, project_id)
+        prepared = await self._prepare(actor, target, conversation_id, message, attachment_ids or [], project_id)
+        question, history, attachments, new, summary, max_chars, project = prepared
+        messages = history_for_model(history, question, max_chars)
         # Kalıcı sandbox çalışma alanı (ADR-053) konuşma kimliğine bağlı: yeni konuşmanın kimliği şimdi seçilir
         planned = conversation_id or uuid4()
         if target.kind == TargetKind.GENERAL:
-            answer = await self._chat.ask_general(actor, messages, attachments, workspace=planned, summary=summary)
+            answer = await self._chat.ask_general(actor, messages, attachments, workspace=planned, summary=summary,
+                                                  project_instructions=project.instructions)
         elif target.kind == TargetKind.ASSISTANT:
             answer = await self._chat.ask_assistant(actor, target.ref, messages, attachments=attachments, action=action,
                                                     workspace=planned, summary=summary)
         else:
             answer = await self._chat.ask(actor, target.ref, messages, attachments, summary=summary)
         saved, seq = await self._save(actor, target, conversation_id, question, answer, new, planned,
-                                      sent_seqs(history))
+                                      sent_seqs(history), project.id)
         return replace(answer, conversation_id=saved, message_seq=seq)
 
     async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None,
                      message: str, attachment_ids: list[UUID] | None = None,
-                     action: dict[str, Any] | None = None) -> AsyncIterator[ChatEvent]:
+                     action: dict[str, Any] | None = None, project_id: UUID | None = None) -> AsyncIterator[ChatEvent]:
         _check_action(target, action)
-        question, history, attachments, new, summary = await self._prepare(actor, target, conversation_id, message,
-                                                                           attachment_ids or [])
-        messages = history_for_model(history, question)
+        _check_project(target, conversation_id, project_id)
+        prepared = await self._prepare(actor, target, conversation_id, message, attachment_ids or [], project_id)
+        question, history, attachments, new, summary, max_chars, project = prepared
+        messages = history_for_model(history, question, max_chars)
         planned = conversation_id or uuid4()
         if target.kind == TargetKind.GENERAL:
             events = await self._chat.stream_general(actor, messages, attachments, workspace=planned,
-                                                     summary=summary)
+                                                     summary=summary, project_instructions=project.instructions)
         elif target.kind == TargetKind.ASSISTANT:
             events = await self._chat.stream_assistant(actor, target.ref, messages, attachments=attachments,
                                                        action=action, workspace=planned, summary=summary)
@@ -129,7 +142,7 @@ class ConversationService:
             async for event in events:
                 if isinstance(event, ChatAnswer):
                     saved, seq = await self._save(actor, target, conversation_id, question, event, new, planned,
-                                                  sent_seqs(history))
+                                                  sent_seqs(history), project.id)
                     event = replace(event, conversation_id=saved, message_seq=seq)
                 yield event
         return relay()
@@ -157,10 +170,14 @@ class ConversationService:
         return _model_attachments(pending, pending, images=images)
 
     async def _prepare(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
-                       attachment_ids: list[UUID]
-                       ) -> tuple[str, list[StoredMessage], list[dict[str, Any]], list[Attachment], str]:
-        """(soru, geçmiş, modele gidecek bütün ekler, bu iletinin yeni ekleri, saklı özet). Özet varsa geçmiş
-        özete giren son iletiden sonrasıdır (AM2); "" → henüz özet yok (kip açık).
+                       attachment_ids: list[UUID], project_id: UUID | None = None
+                       ) -> tuple[str, list[StoredMessage], list[dict[str, Any]], list[Attachment], str, int,
+                                  ProjectTurn]:
+        """(soru, geçmiş, modele gidecek bütün ekler, bu iletinin yeni ekleri, saklı özet, kurumun ileti sınırı,
+        projesi). Proje (KPA) yeni sohbette istekteki `project_id`'den, devamda konuşmanın kendi kaydından; talimat
+        her turda güncel proje kaydından (`project_turn`). Özet
+        varsa geçmiş özete giren son iletiden sonrasıdır (AM2); "" → henüz özet yok (kip açık). Soru kurumun
+        `chat_message_max_chars` sınırıyla doğrulanır (GSA); geçmiş aynı sınırla kırpılır (`history_for_model`).
 
         Genel sohbette kurum dosya eklemeyi kapattıysa (GY): yeni ek 403 `general_attachments_disabled` — karar ek
         aranmadan, yalnızca kurumun anahtarıyla (başkasının ek kimliği de aynı yanıtı alır); konuşmanın önceki ekleri
@@ -168,13 +185,13 @@ class ConversationService:
 
         Resim (GR): kurum anahtarı kapalıyken bu iletinin yeni resmi 403 `image_input_not_allowed`; konuşmanın eski
         resimleri yalnızca adıyla gider (başvurusuz). Modelin görmesi koşuda denetlenir (harness)."""
-        question = clean_message(message)
         async with self._scope(actor.tenant_id) as uow:
+            limits = await uow.effective_limits()
+            question = clean_message(message, limits[Limit.CHAT_MESSAGE_MAX_CHARS])
             files_off = target.kind == TargetKind.GENERAL and not (await uow.general_assistant.get()).file_upload
             if files_off and attachment_ids:
                 raise AppError("general_attachments_disabled", 403, "Genel sohbette dosya ekleme kurumunda kapalı")
             user_id = await current_user_id(uow, actor)
-            limits = await uow.effective_limits()
             ids = check_count(attachment_ids, limits[Limit.CHAT_ATTACHMENTS_PER_MESSAGE])
             new = await uow.attachments.pending(user_id, ids)
             if len(new) != len(ids):
@@ -186,6 +203,7 @@ class ConversationService:
                 conversation = await uow.conversations.get(user_id, conversation_id)
                 if conversation is None or conversation.target != target:
                     raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
+                project_id = conversation.project_id
                 limit = limits[Limit.CONVERSATION_MESSAGES_MAX]
                 if conversation.message_count + 2 > limit:
                     raise AppError("conversation_full", 409, "Konuşma ileti sınırına ulaştı; yeni sohbet başlat")
@@ -198,13 +216,16 @@ class ConversationService:
             if new:
                 check_budget(existing, new, limits[Limit.CHAT_ATTACHMENT_CHARS])
             images = await _images_allowed(uow, actor, [*existing, *new], new)
-        return question, history, _model_attachments([*existing, *new], new, images=images), new, summary
+            project = await project_turn(uow, user_id, limits, project_id, new_chat=conversation_id is None)
+        return (question, history, _model_attachments([*existing, *new], new, images=images), new, summary,
+                limits[Limit.CHAT_MESSAGE_MAX_CHARS], project)
 
     async def _save(self, actor: Principal, target: Target, conversation_id: UUID | None, question: str,
                     answer: ChatAnswer, new: Sequence[Attachment] = (), planned: UUID | None = None,
-                    sent: Sequence[int] = ()) -> tuple[UUID, int]:
+                    sent: Sequence[int] = (), project_id: UUID | None = None) -> tuple[UUID, int]:
         """(konuşma, kaydedilen cevabın sırası). `sent`: modele giden geçmişin ileti sıraları; harness özeti
-        yenilediyse kapsadığı son iletinin sırasıyla saklanır (AM2)."""
+        yenilediyse kapsadığı son iletinin sırasıyla saklanır (AM2). `project_id`: yeni konuşma o projede (KPA;
+        proje bu arada silindiyse 404, cevap yazılmaz)."""
         sources = [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,
                     "heading_path": list(s.heading_path), "page_from": s.page_from} for s in answer.sources]
         stored_action = None
@@ -226,12 +247,16 @@ class ConversationService:
             user_id = await current_user_id(uow, actor)
             if conversation_id is None:
                 await _require_target(uow, target)
-                conversation = await uow.conversations.create(user_id, target, title_of(question), planned)
+                await _require_project(uow, user_id, project_id)
+                conversation = await uow.conversations.create(user_id, target, title_of(question), planned,
+                                                              project_id)
             else:
                 conversation = await uow.conversations.get(user_id, conversation_id, lock=True)
                 if conversation is None:              # bu arada silindi: cevap yine döner, yeni konuşmaya yazılır
                     await _require_target(uow, target)
-                    conversation = await uow.conversations.create(user_id, target, title_of(question))
+                    await _require_project(uow, user_id, project_id)
+                    conversation = await uow.conversations.create(user_id, target, title_of(question),
+                                                                  project_id=project_id)
             if new:                                   # ekler soru iletisine bağlanır (sırası ileti sayısı)
                 await uow.attachments.link([a.id for a in new], conversation.id, conversation.message_count)
             await uow.conversations.append(conversation, turn)
@@ -257,6 +282,17 @@ class ConversationService:
         if slug:
             await uow.questions.capture(slug, person_key(salt, actor.subject),
                                         mask(question, QUESTION_MAX), not_found=answer.not_found is not None)
+
+
+def _check_project(target: Target, conversation_id: UUID | None, project_id: UUID | None) -> None:
+    """Proje (KPA) yalnızca genel hedefte ve yeni sohbette istekten gelir; devamda konuşmanın kaydından."""
+    if project_id is not None and (target.kind != TargetKind.GENERAL or conversation_id is not None):
+        raise AppError("validation_error", 422, "project_id yalnızca yeni genel sohbette")
+
+
+async def _require_project(uow: ConversationsUnit, user_id: UUID, project_id: UUID | None) -> None:
+    if project_id is not None:
+        await owned_project(uow, user_id, project_id)
 
 
 def _check_action(target: Target, action: dict[str, Any] | None) -> None:

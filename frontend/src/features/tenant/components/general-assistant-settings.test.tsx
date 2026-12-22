@@ -49,6 +49,7 @@ const BASE_BODY = {
   web_search: false,
   charts: true,
   presentations: true,
+  voice_call: false,
 }
 const collection = (id: string, name: string, groups: string[] = []) => ({
   id,
@@ -137,6 +138,7 @@ describe("Genel asistan ayarı", () => {
       plan_mode_allowed: true,
       charts: true,
       presentations: true,
+      voice_call: false,
     })
   })
 
@@ -227,6 +229,20 @@ describe("Genel asistan ayarı", () => {
       presentations: false,
     })
     expect(bodyOf(fetch, LINKS)).toBeUndefined()
+  })
+
+  it("sesli görüşme (GSA K2): kapalı başlar, yardım metni yeteneklerin olmadığını söyler; açınca gövdede true", async () => {
+    const fetch = stubApi(full())
+    await renderRoute(PAGE, MANAGER)
+    const form = await panel()
+    await form.findByRole("checkbox", { name: /İK politikaları/ })
+    const voice = form.getByRole("switch", { name: "Sesli görüşme" })
+    expect(voice).not.toBeChecked()
+    expect(voice).toHaveAccessibleDescription(/belge araması ve öteki yetenek anahtarları olmadan çalışır/)
+    await userEvent.click(voice)
+    await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
+    await waitFor(() => expect(bodyOf(fetch, SETTINGS)).toBeDefined())
+    expect(bodyOf(fetch, SETTINGS)).toEqual({ ...BASE_BODY, plan_mode_allowed: true, voice_call: true })
   })
 
   it("sunum: kurumda kapalıysa izinliye not ve Ayarlar bağlantısı", async () => {

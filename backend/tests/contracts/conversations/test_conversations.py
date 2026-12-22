@@ -280,3 +280,29 @@ async def test_access_errors(chat):
                 (svc.ask(owner, Target("assistant", uuid4()), None, "x"), ("assistant_not_found", 404))):
             await fails(call, expected)
         assert await svc.list(owner, None) == []
+
+
+async def test_long_message_up_to_tenant_limit_is_stored(chat):
+    """GSA: kurum sınırı 100.000 iken 100.000 karakterlik ileti saklanır (gerçek kapsamda saklama CHECK'i, göçsüz) ve
+    sonraki turda modele kesilmeden gider; sınırın bir fazlası `validation_error` 422, hiçbir şey yazılmaz."""
+    side, svc, gw = chat.side, chat.svc, chat.gw
+    on_collection = Target("collection", side.collection)
+    async with side.scope(side.acme) as uow:
+        await uow.limits.change(side.acme, Limit.CHAT_MESSAGE_MAX_CHARS, 100_000, "kc-ops", "sözleşme testi")
+    try:
+        async with made(side) as m:
+            owner = await m.person()
+            first = await svc.ask(owner, on_collection, None, "x" * 100_000)
+            _conv, messages = await svc.get(owner, first.conversation_id)
+            assert [(x.role, len(x.content)) for x in messages] == [("user", 100_000), ("assistant", 16)]
+            await svc.ask(owner, on_collection, first.conversation_id, "Devam")
+            assert [len(x.content) for x in gw.calls[-1]["messages"]] == [100_000, 16, 5]
+            calls = len(gw.calls)
+            await fails(svc.ask(owner, on_collection, first.conversation_id, "x" * 100_001),
+                        ("validation_error", 422))
+            assert len(gw.calls) == calls
+            _conv, messages = await svc.get(owner, first.conversation_id)
+            assert len(messages) == 4
+    finally:
+        async with side.scope(side.acme) as uow:
+            await uow.limits.reset(side.acme, Limit.CHAT_MESSAGE_MAX_CHARS, "kc-ops", "sözleşme testi")

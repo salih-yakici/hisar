@@ -8,7 +8,10 @@ Kullanıcı tarafı — portal Dene'si ve dış koruma API'si şuna dayanır:
 - izle kipinde maske ve engel uygulanmaz, "uygulansaydı" bulgusu döner; taban yine uygulanır;
 - yargıç erişilemezse istek geçer, `unchecked`;
 - kaydedilmemiş taslakla da çalışır; Dene sayılmaz, dış API sayılır (gün kurumun saat diliminde);
-- profil kimlik ya da adla; başka kurumun profili 404; metin sınırı 422.
+- profil kimlik ya da adla; başka kurumun profili 404; metin sınırı 422;
+- conversations (KPA, proje talimatı kaydı) kurum varsayılan profiliyle (`ProfileRef(None)`), girdi tarafında,
+  `Source.GATEWAY` ile çağırır ve yalnızca `verdict`, `blocked_by`, `refusal`, `text`, `unchecked` alanlarına dayanır:
+  uygulanan engel `block` + etiket, uygulanan maske `mask` + maskeli metin, izle kipinde engellenirdi `block` değil.
 """
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
@@ -188,3 +191,25 @@ async def test_redirect_topic_and_refusal_per_side(guard):
         for side in Side:
             assert await http.check(guard.acme, target, side, "x", Source.TRY) == \
                 await checks.check(guard.acme, target, side, "x", Source.TRY)
+
+
+async def test_project_instructions_consumer_fields(guard):
+    """Kullanıcı tarafı (conversations, KPA; security §3 şart 1–2): kurum varsayılan profili, girdi tarafı, Etkinlik'e
+    sayılan kaynak."""
+    checks, _ = _service(guard, FakeJudge())
+    profiles = ProfilesService(guard.scope, PACK)
+    [default] = await profiles.list(guard.actor())
+    await profiles.update(guard.actor(), default.id, default.name, Policy(RULES, Mode.ENFORCE, "Hayır."), None)
+    masked = await checks.check(guard.acme, ProfileRef(None), Side.INPUT, f"Müşteri {TCKN}", Source.GATEWAY)
+    assert masked.verdict == Verdict.MASK and TCKN not in masked.text and not masked.unchecked
+    hit = await checks.check(guard.acme, ProfileRef(None), Side.INPUT, "kartal", Source.GATEWAY)
+    assert (hit.verdict, hit.blocked_by, hit.refusal) == (Verdict.BLOCK, "word", "Hayır.")
+    await profiles.update(guard.actor(), default.id, default.name, Policy(RULES, Mode.MONITOR, "Hayır."), None)
+    watched = await checks.check(guard.acme, ProfileRef(None), Side.INPUT, "kartal", Source.GATEWAY)
+    assert watched.verdict != Verdict.BLOCK and watched.text == "kartal"
+    # security şart 4: izle kipinde de kurum tabanı uygulanır — uygulanan engel `block` + etiket (KPA bunu reddeder)
+    await FloorService(guard.scope, PACK).save(guard.actor(), Rules(entities={"iban": EntityRule(True, "BLOCK")},
+                                                                    scan_documents=False), None)
+    floor = await checks.check(guard.acme, ProfileRef(None), Side.INPUT, "TR330006100519786457841326",
+                               Source.GATEWAY)
+    assert (floor.verdict, floor.mode, floor.blocked_by) == (Verdict.BLOCK, Mode.MONITOR, "IBAN")
