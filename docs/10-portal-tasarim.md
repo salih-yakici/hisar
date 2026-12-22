@@ -498,7 +498,7 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 `/chat?assistant=genel|<asistanId>|collection:<id>&conversation=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
 (Panel ve Playground yalnızca yönetici). Kişisel projeler: `&project=<projeId>` (proje sayfası; konuşmayla proje sohbeti),
 `&view=projects` (Tüm projeler).
-- **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi, yazma
+- **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi (genel asistanda yok, SBN), yazma
   alanı ve altında örnek sorular; ilk iletiden sonra (ya da geçmişten açılan konuşmada) yazışma ortalı sütunda akar,
   yazma alanı alta yapışır. Yazma alanı çerçeveli kutu; alt çubukta ek düğmesinden sonra aranabilir **kiminle
   seçicisi** (açık hedef avatar ve adla, liste yukarı açılır; önce **Genel asistan** — kurum açıksa; belge araması

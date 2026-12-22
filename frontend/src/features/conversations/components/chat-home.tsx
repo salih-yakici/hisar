@@ -237,7 +237,7 @@ export function ChatHome({
             : { assistant: value, conversation: id }
         )
       }
-      intro={slots ? "" : introOf(t, target, assistants, general?.documents ?? false)}
+      intro={slots ? "" : introOf(t, target, assistants)}
       examples={
         slots ? [] : target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])
       }

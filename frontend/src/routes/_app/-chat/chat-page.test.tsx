@@ -37,6 +37,18 @@ const routes = (general: object): Routes => ({
   "/tenants/me/general-assistant": general,
   "/chat/attachments": ATTACHMENT,
 })
+/** Yayımlı asistan; tanıtımı `description` */
+const ASSISTANT = {
+  id: "a-1",
+  slug: "satis",
+  name: "Satış raporu asistanı",
+  description: "Satış raporlarını okur.",
+  published_version: 1,
+  code_exec: false,
+  voice: false,
+  example_questions: [],
+  image_input: false,
+}
 /** "+" menüsü (GSA Kabul 3): ek satırı menüde */
 const PLUS = "Ekle"
 /** Saklama notlarının penceresi (SBN): düğme açar, pencere aynı adla bulunur */
@@ -95,17 +107,23 @@ describe("Sohbet › genel asistan yetenekleri", () => {
   })
 })
 
-/** Göçte `documents` açık başlar ama bağ boştur; metin, bağ yokken ve kişi bağlı koleksiyonu göremezken de doğru
- * olmalı (araç yalnızca bağlı ve görünür koleksiyonda verilir). */
-describe("Sohbet › genel asistan belge metni", () => {
-  it("belge araması açıksa koşullu metin: giriş ve seçici ipucu", async () => {
+/** Genel asistanın boş sohbetinde tanıtım cümlesi yok (SBN Kabul 4); seçicideki belge ipucu kalır. Göçte `documents`
+ * açık başlar ama bağ boştur; ipucu, bağ yokken ve kişi bağlı koleksiyonu göremezken de doğru olmalı. */
+describe("Sohbet › genel asistan tanıtımı ve seçici ipucu", () => {
+  const INTRO_DOCS =
+    "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurum genel sohbete belge bağladıysa erişebildiklerinde de arar. Bir konuya özel sorular için ilgili asistanı seç."
+  const INTRO_NO_DOCS =
+    "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder. Kurumunun dokümanlarına erişmez; kuruma özgü sorular için bir asistan seç."
+  const noIntro = async () => {
+    await screen.findByRole("heading", { name: "Merhaba, bugün ne yapalım?" })
+    expect(screen.queryByText(INTRO_DOCS)).toBeNull()
+    expect(screen.queryByText(INTRO_NO_DOCS)).toBeNull()
+  }
+
+  it("belge araması açıkken tanıtım yok; seçici ipucu belgeli", async () => {
     stubApi(routes({ ...GENERAL, documents: true }))
     await renderRoute(PAGE, MEMBER)
-    expect(
-      await screen.findByText(
-        "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurum genel sohbete belge bağladıysa erişebildiklerinde de arar. Bir konuya özel sorular için ilgili asistanı seç."
-      )
-    ).toBeInTheDocument()
+    await noIntro()
     await userEvent.click(screen.getByRole("button", { name: "Kiminle konuşacağını seç" }))
     expect(
       screen.getByRole("option", { name: /Yazı, özet, çeviri; kurum belge bağladıysa erişebildiklerinde de arar/ })
@@ -113,15 +131,22 @@ describe("Sohbet › genel asistan belge metni", () => {
     expect(screen.queryByText(/kurumunun genel sohbete bağladığı belgelerde de arar/)).toBeNull()
   })
 
-  it("belge araması kapalıysa dokümansız metin", async () => {
+  it("belge araması kapalıyken tanıtım yok; seçici ipucu belgesiz", async () => {
     stubApi(routes(GENERAL))
     await renderRoute(PAGE, MEMBER)
-    expect(await screen.findByText(/Kurumunun dokümanlarına erişmez/)).toBeInTheDocument()
+    await noIntro()
     await userEvent.click(screen.getByRole("button", { name: "Kiminle konuşacağını seç" }))
     expect(
       screen.getByRole("option", { name: /Yazı, özet, çeviri; kurum belgelerine bağlı değil/ })
     ).toBeInTheDocument()
     expect(screen.queryByText(/erişebildiklerinde de arar/)).toBeNull()
+  })
+
+  it("asistan hedefinde tanıtım asistanın açıklaması", async () => {
+    stubApi({ ...routes(GENERAL), "/assistants": [ASSISTANT] })
+    await renderRoute("/chat?assistant=a-1", MEMBER)
+    await screen.findByRole("heading", { name: "Merhaba, bugün ne yapalım?" })
+    expect(screen.getByText("Satış raporlarını okur.")).toBeInTheDocument()
   })
 })
 
@@ -226,18 +251,6 @@ describe("Sohbet › ses düğmeleri", () => {
 
 /** Saklama notları (SBN, security şart 3 ve 6): asistan hedefinde soru konuları notu (ADR-033) pencerede tam metin. */
 describe("Sohbet › Verilerin nasıl saklanır", () => {
-  const ASSISTANT = {
-    id: "a-1",
-    slug: "satis",
-    name: "Satış raporu asistanı",
-    description: "Satış raporlarını okur.",
-    published_version: 1,
-    code_exec: false,
-    voice: false,
-    example_questions: [],
-    image_input: false,
-  }
-
   it("asistan hedefinde soru konuları notu ve dosya notu ayrı maddeler, metinler aynen", async () => {
     stubApi({ ...routes(GENERAL), "/tenants/me": { ...TENANT, question_insights: true }, "/assistants": [ASSISTANT] })
     await renderRoute("/chat?assistant=a-1", MEMBER)
