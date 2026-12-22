@@ -31,7 +31,8 @@ kaydı.
    birleşimi: `git diff --name-only HEAD -- <yollar>`, `git ls-files --others --exclude-standard -- <yollar>` ve
    `--include` (`git commit -i`) ile `git diff --cached --name-only` (yolların dışındakiler index'ten okunur).
 
-Taban sıfırsa (ilk itme) yalnızca uç denetlenir. Yalnızca standart kütüphane.
+Denetim yolları (kayıt, plan) depo köküne göredir, `--pending` yolları cwd'ye göre. Taban sıfırsa (ilk itme) yalnızca
+uç denetlenir. Yalnızca standart kütüphane.
 """
 import re
 import subprocess
@@ -119,7 +120,7 @@ def record_problem(message: str, commit: str, pending: Pending | None = None) ->
 
 def _versions(path: str, commit: str, pending: Pending | None) -> list[tuple[str | None, str | None]]:
     """Kaydın eklendiği commit'ten `commit`'e (ve varsa atılacak commit'e) kadar sürümleri: (commit, içerik)."""
-    shas = _git("log", "--reverse", "--format=%H", commit, "--", path).split()
+    shas = _git("log", "--reverse", "--format=%H", commit, "--", f":(top){path}").split()
     versions: list[tuple[str | None, str | None]] = [(sha, _git_ok("show", f"{sha}:{path}")) for sha in shas]
     if pending is not None and path in pending.files:
         versions.append((None, pending.read(path)))
@@ -195,7 +196,7 @@ def _plan_problem(version_line: str, sha: str, commit: str, pending: Pending | N
         return "kaydın PLAN SÜRÜMÜ satırında plan yolu (docs/planlar/<ad>.md) yok"
     if not _succeeds("merge-base", "--is-ancestor", full, commit):
         return f"plan SHA'sı {sha} bu commit'in atası değil"
-    changed = not _succeeds("diff", "--quiet", full, commit, "--", plan.group())
+    changed = not _succeeds("diff", "--quiet", full, commit, "--", f":(top){plan.group()}")
     if pending is not None and plan.group() in pending.files:
         changed = changed or pending.read(plan.group()) != _git_ok("show", f"{full}:{plan.group()}")
     if changed:
