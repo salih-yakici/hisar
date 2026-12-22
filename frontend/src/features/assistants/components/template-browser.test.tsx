@@ -202,3 +202,44 @@ describe("Katalog › ayrıntı paneli", () => {
     expect(within(panel).queryByRole("region", { name: "Hazırlık" })).toBeNull()
   })
 })
+
+describe("Yeni asistan › tek başlangıç ekranı", () => {
+  it("Sıfırdan başla ve hazır asistanlar aynı ekranda; panelde tek eylem şablonla sihirbazı açar", async () => {
+    stubApi(ok([VULN, HIDDEN]))
+    const { router } = await renderRoute("/assistants/new", ADMIN)
+    const user = userEvent.setup()
+    expect(await screen.findByRole("button", { name: /Sıfırdan başla/ })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Hazır asistanla başla" })).toBeInTheDocument()
+    const list = await screen.findByRole("list", { name: "Hazır asistanlar" })
+    expect(within(list).queryByText("İK politika asistanı")).toBeNull()
+    await user.click(within(list).getByRole("button", { name: /Zafiyet etki analizi/ }))
+    const panel = await screen.findByRole("dialog", { name: "Zafiyet etki analizi" })
+    const actions = within(panel)
+      .getAllByRole("button")
+      .filter((b) => b.textContent !== "Kapat")
+    expect(actions.map((b) => b.textContent?.trim())).toEqual(["Bu şablonla devam et"])
+    await user.click(actions[0])
+    await waitFor(() => expect(router.state.location.search).toEqual({ template: "vulnerability-impact-analysis" }))
+  })
+
+  it("Sıfırdan başla boş sihirbazı açar", async () => {
+    stubApi(ok([VULN]))
+    const { router } = await renderRoute("/assistants/new", ADMIN)
+    await userEvent.setup().click(await screen.findByRole("button", { name: /Sıfırdan başla/ }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ from: "blank" }))
+  })
+
+  it("eski ?from=template bağlantısı aynı tek ekrana düşer", async () => {
+    stubApi(ok([VULN]))
+    await renderRoute("/assistants/new?from=template", ADMIN)
+    expect(await screen.findByRole("heading", { name: "Hazır asistanla başla" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Sıfırdan başla/ })).toBeInTheDocument()
+  })
+
+  it("gizli şablonun derin bağlantısı (?template=) sihirbazı açar", async () => {
+    stubApi(ok([VULN, HIDDEN]))
+    await renderRoute("/assistants/new?template=hr-policy", ADMIN)
+    expect(await screen.findByRole("heading", { name: "Temel bilgiler" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Hazır asistanla başla" })).toBeNull()
+  })
+})

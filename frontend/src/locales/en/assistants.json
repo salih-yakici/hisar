@@ -208,7 +208,6 @@
   "Seçili yok": "None selected",
   "{{count}} onaylı yazma aracı: {{tools}}": "{{count}} approved write tools: {{tools}}",
   "Onaylı yazma": "Approved writes",
-  "Başlangıç seçimi": "Starting point choice",
   "Kuru çalıştırma: önizlemede yazma işlemleri (kayıt açma, güncelleme) gerçek sisteme gitmez; asistan ne yapacağını gösterir. Gerçek işlem Sohbet ekranında, kullanıcı onayıyla yapılır.": "Dry run: in the preview, write actions (creating, updating records) are not sent to the real system; the agent shows what it would do. Real actions happen in Chat, with user approval.",
   "+ {{name}}": "+ {{name}}",
   "Akış": "Streaming",
@@ -322,12 +321,6 @@
   "Sıfırdan (boş asistan)": "From scratch (blank assistant)",
   "Sıfırdan başla": "Start from scratch",
   "Boş bir asistan: bilgi tabanını, araçları, bağlı sistemleri ve talimatı adım adım sen seçersin.": "A blank assistant: you choose the knowledge base, tools, connected systems and instructions step by step.",
-  "Şablondan başla": "Start from a template",
-  "Hazır bir asistanla başla; talimatı, araçları ve örnek soruları gelir, sonra değiştirebilirsin.": "Start from a ready-made assistant; its instructions, tools and example questions come along and you can change them later.",
-  "{{count}} hazır şablondan birini seç; talimatı, araçları ve örnek soruları gelir, sonra değiştirebilirsin.": "Pick one of {{count}} ready-made templates; its instructions, tools and example questions come along and you can change them later.",
-  "Nasıl başlamak istersin?": "How would you like to start?",
-  "Şablon seç": "Choose a template",
-  "Şablon başlangıçtır: sonraki adımlarda koleksiyonunu bağlar, talimatı ve araçları değiştirirsin.": "A template is a starting point: in the next steps you attach your collection and change the instructions and tools.",
   "Şablonlarda ara": "Search templates",
   "Kategori": "Category",
   "Süzgeci temizle": "Clear filter",
@@ -336,7 +329,6 @@
   "Örnek sorular": "Example questions",
   "Bu şablonla devam et": "Continue with this template",
   "Asistan ayarları": "Assistant settings",
-  "Asistanını sıfırdan kur ya da hazır bir şablonla başla.": "Build your assistant from scratch or start from a ready-made template.",
   "Bu aramayla eşleşen şablon yok. Süzgeci temizle ya da aramayı değiştir.": "No template matches this search. Clear the filter or change your search.",
   "Hisar ekibinin hazırladığı, gerçek bir işi uçtan uca yapan asistanlar. Ayrıntı için karta tıkla; kendi dokümanlarını bağlayıp kullanmaya başla.": "Assistants prepared by the Hisar team that do a real job end to end. Click a card for details; connect your own documents and start using it.",
   "Bağlam: {{value}} token": "Context: {{value}} tokens",
@@ -714,5 +706,7 @@
   "(isteğe bağlı)": "(optional)",
   "Hangi verilerle çalışır": "What data it works with",
   "Kullandığı yetenekler": "Skills it uses",
-  "Araçlar: {{tools}}": "Tools: {{tools}}"
+  "Araçlar: {{tools}}": "Tools: {{tools}}",
+  "Hazır asistanla başla": "Start with a ready-made assistant",
+  "Hazır bir asistanla başla ya da sıfırdan kur. Hazır asistan başlangıçtır: sonraki adımlarda koleksiyonunu bağlar, talimatı ve araçları değiştirirsin.": "Start with a ready-made assistant or build one from scratch. A ready-made assistant is a starting point: in the next steps you attach your collection and change the instructions and tools."
 }

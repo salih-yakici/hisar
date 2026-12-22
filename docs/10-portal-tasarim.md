@@ -280,17 +280,24 @@ istemcide reddedilir, sunucu yine denetler). İşlenen doküman varken liste 2 s
 Dar ekranda tablo yerine kart listesi. Onboarding 2. adımı: hazır dokümanı olan koleksiyon.
 
 ### Katalog
-Ortak göz atma düzeni (`components/shared/browse`, aşağıda **Göz atma**): şablon kartları (üretilmiş görsel, ad,
-**doğrulanmış** ve Yeni rozeti, iki satır açıklama, kategori, ihtiyaç çipleri: bağlı sistem satıcısı, internet, kod);
-süzgeç kategori ve göster (doğrulanmış, yeni, bağlantı gerekmeyen), sıralama ada / yeniye göre. Karta tıklayınca sağdan
-önizleme: açıklama, araçlar, belgeler, örnek sorular, hazırlık listesi, "Kullan" ve "Özelleştir".
+Ortak göz atma düzeni (`components/shared/browse`, aşağıda **Göz atma**), SGT: yalnızca vitrindeki şablonlar
+(`listed: false` olan yerleşik şablon ızgarada görünmez ama silinmez: ondan kurulmuş asistan, görev önerisi, sohbet
+örnek soruları, "şablonda vN" ve `?template=` derin bağlantısı çalışır), ad sırasıyla. Resimsiz kart: kategori simgesi,
+ad, kategori, **Önizleme** / **Doğrulanmış** ve operatör şablonunda **Yeni** rozeti, üç satır açıklama, en çok 4 yetenek
+çipi ("+N"), altta hazırlık ipucu ("Önerilen bağlantı: Jira" / "Bağlantı gerekmez"). Son hücre kesik kenarlı
+**Yakında** kartı (tek şablonun yanında iki sütun; yöneticiye "Sıfırdan asistan oluştur"). Arama ve kategori çipleri
+yalnızca 6'dan çok şablonda; azken araç çubuğu yok. Karta tıklayınca sağdan panel: tam açıklama, **Nasıl çalışır**
+(şablonun `how_it_works` satırları; isteğe bağlı adım ayrı tonlu), **Hangi verilerle çalışır** (belge türleri +
+`data_note`), yetenekler ve araçlar, bütün örnek sorular, değerlendirme, yöneticiye **Kurumunda hazırlık**; eylemler
+altta sabit, doğrulanmamış şablonda "Önizleme" notu. X, Esc ve dışına tıklama kapatır; odak panelde kalır, kapanınca
+karta döner. Operatör konsolu önizlemesi aynı ayrıntıyı eylemsiz gösterir.
 
 **Göz atma (genişleyebilir düzen):** üstte arama (Türkçe harf ve aksan duyarsız, `lib/text-search`), veriden üretilen
 süzgeç çipleri (sayılarıyla; yeni kategori ya da tür gelince kod değişmez), sıralama; kart ızgarası (3 / 2 / 1 sütun),
 24'erli "Daha fazla göster", boş sonuçta "Süzgeci temizle"; ayrıntı sağdan çekmecede. Skill'ler, Katalog ve MCP › Hazır
 sistemler bunu kullanır; yeni içerik türleri de buna taşınır.
 
-"Kullan" → çatallama modalı:
+"Bu şablonla başla" → çatallama modalı:
 1. Asistana ad ver
 2. Bağlanacak koleksiyonları seç (çoklu)
 3. Oluştur
@@ -360,17 +367,17 @@ yayınla, üretime al, Sürümler sekmesi ve "Bu sürüme dön" düzenler ya da 
 yalnızca son adımda dener ve okur. Bağımlılık şeridi görür ve üstüne; asistandan dar gruba açık bağlantı ya da ses
 için uyarı (engel değil, grup adı yazmaz).
 
-**Yeni asistan** (`/assistants/new`): önce **başlangıç seçimi** — "Sıfırdan başla" (`?baslangic=bos`) ve "Şablondan
-başla" (`?baslangic=sablon`) iki büyük kart. Şablon seçimi çok şablon için tasarlandı: arama, kategori çipleri
-(şablonun `category` alanı), solda kaydırılabilir kompakt liste, sağda seçilenin önizlemesi (doğrulanmış / önizleme,
-kategori, açıklama, araçlar, uygun dokümanlar, değerlendirme, örnek sorular) ve "Bu şablonla devam et" (`?sablon=`).
-Mobilde önizleme listenin altında; seçince oraya kaydırılır. Eşleşme yoksa "Süzgeci temizle" / "Sıfırdan başla".
-Sihirbazın ilk adımında başlangıç özeti ("<ad> şablonu" / "Sıfırdan") ve "Değiştir".
-**Katalog** (`/assistants/catalog`) aynı şablon tarayıcısını kullanır; önizlemede "Kullan" (ad + koleksiyonla hızlı
-oluştur) ve "Özelleştir" (sihirbaz şablonla açılır); üye yalnızca inceler. **Hazırlık:** ikisi de önce şablonun
+**Yeni asistan** (`/assistants/new`, SGT): **tek başlangıç ekranı** — üstte "Sıfırdan başla" kartı (`?from=blank`),
+altında katalogla aynı hazır asistan ızgarası (aşağıda **Katalog**); karta tıklayınca aynı sağ panel, panelde tek eylem
+"Bu şablonla devam et" (`?template=<slug>`, sihirbaz şablonla açılır; derin bağlantı gizli şablonda da çalışır). Eski
+`?from=template` bağlantısı bu ekrana düşer. Sihirbazın ilk adımında başlangıç özeti ("<ad> şablonu" / "Sıfırdan") ve
+"Değiştir" (başlangıç ekranına döner).
+**Katalog** (`/assistants/catalog`) aynı şablon tarayıcısını kullanır; panelde "Bu şablonla başla" (ad + koleksiyonla
+hızlı oluştur) ve "Adım adım özelleştir" (sihirbaz şablonla açılır); üye yalnızca inceler ("Asistanı kurum yöneticisi
+oluşturur."). **Hazırlık:** ikisi de panelde şablonun
 ihtiyaçlarını gösterir: belge türleri, önerilen bağlantılar (şablonun skill'leri × MCP kartının `skills`'i; aynı işi gören
 kartlardan biri yeter; bağlı değilse "Bağla", onay bekliyorsa durumu), internet erişimi listesi (tarayıcı açıksa) ve kod
-çalıştırma. "Kullan"da bağlı bağlantılar "Asistana ekle" ile seçilir (varsayılan hepsi; onaylı yazma aracı varsa yazma
+çalıştırma ("Kurumunda hazırlık", yöneticiye). "Bu şablonla başla"da bağlı bağlantılar "Asistana ekle" ile seçilir (varsayılan hepsi; onaylı yazma aracı varsa yazma
 açık, her yazma yine onay ister). Şablondan kurulup yayınlanmamış asistanın sayfasında "Hazırlık" şeridi kalan işleri
 gösterir.
 
@@ -394,7 +401,7 @@ talimata dön". Sağda "Dene" paneli: form kirliyse taslakla (owner/admin), değ
 "Uygulamandan kullan" (`assistant:<slug>` + curl). Çıktı formatı seçimi 1.7'ye kaldı (şimdilik
 markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. adımı: en az bir asistan.
 
-Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
+Adım adım form (1.10.4): oluşturma (`/assistants/new?template=`, katalogda "Adım adım özelleştir") ve düzenleme
 (`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı (koleksiyonlar; altında "Belgeleri nasıl kullansın?": belge araçları ve arama kipi, ATA) ③ Yetenekler
 (katlı beş bölüm: Araçlar, Bağlı sistemler, Skill'ler, Alt asistanlar, Sesli görüşme; ATA) ④ Davranış (açıkta model — ekranda modelin adı —, yanında düşünme (RE, modelin yeteneği varsa), çıktı biçimi ve talimat; altında katlı **Plan** (PY: plan modu Kapalı / Gerektiğinde / Her zaman, yeni asistanda Kapalı; "Planı önce bana sor" Kapalı modda pasif ve tanıma gitmez; iş akışı satırları "zorunlu" işaretiyle, yukarı / aşağı sıralanır, satır ≤ 200 karakter, satır sayısı kurumun `plan_steps_per_run` kısıtı; Kapalı modda satırlar formda kalır ama kaydedilmez), **Çalışma biçimi** (akış, iki bellek; "İşi alt görevlere böl" Yetenekler › Alt asistanlar'da, ATA) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
 ⑤ Değerlendir ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
@@ -421,7 +428,7 @@ bitince kendiliğinden tazelenir), altında değerlendirme paneli (soru seti, ko
 deneme sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑤ ve ⑥ yalnızca "oluşturduktan sonra
 açılır" der. ⑤ ve ⑥'da dış form ve sağ özet yok; İleri form göndermez, adım değiştirir. Önizleme kayıtlı
 taslakla, API yayındaki sürümle, değerlendirme kirli formda form değerleriyle çalışır. Düzenlemede her adımda
-"Taslağı şimdi kaydet". Üye doğrudan ⑥'ya düşer, alanlar kilitli, yalnızca API sekmesi. Hızlı yol "Kullan" diyaloğu korunur.
+"Taslağı şimdi kaydet". Üye doğrudan ⑥'ya düşer, alanlar kilitli, yalnızca API sekmesi. Hızlı yol "Bu şablonla başla" diyaloğu korunur.
 
 **Davranış › Gelişmiş (MAY, SAS):** katlı bölüm (başlıkta "Yaratıcılık 0,2 · 8 araç turu" ve örnekleme ayarı sayısı ya da "model önerisiyle"; örnekleme değeri girilmişse ya da bir alanı hatalıysa açık gelir); örnekleme alanları seçili modelin
 parametreleri (`GET /models` `sampling`, kaynağı `infra/models.toml`; ör. top_p, top_k, min_p, presence_penalty). Her

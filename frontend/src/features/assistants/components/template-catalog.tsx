@@ -6,11 +6,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import type { Template } from "../types"
 import { ForkDialog } from "./fork-dialog"
-import {
-  ReadinessList,
-  useTemplateReadiness,
-  type ReadinessEnv,
-} from "@/features/assistants/components/template-readiness-parts"
+import { PanelReadiness, type ReadinessEnv } from "@/features/assistants/components/template-readiness-parts"
 import { TemplateBrowser } from "./template-browser"
 
 /** Katalog (docs/10): şablon tarayıcısı; panelde "Bu şablonla başla" (adı + koleksiyonla hızlı oluştur) ve "Adım adım
@@ -41,7 +37,7 @@ export function TemplateCatalog({ canManage, env }: { canManage: boolean; env: R
             <p className="basis-full text-xs text-muted-foreground">{t("Asistanı kurum yöneticisi oluşturur.")}</p>
           )
         }
-        readiness={canManage ? (tpl) => <PreviewReadiness template={tpl} env={env} /> : undefined}
+        readiness={canManage ? (tpl) => <PanelReadiness template={tpl} env={env} /> : undefined}
         blankAction={
           canManage ? (
             <Button asChild size="sm" variant="outline" className="w-fit">
@@ -55,11 +51,4 @@ export function TemplateCatalog({ canManage, env }: { canManage: boolean; env: R
       <ForkDialog template={chosen} env={env} onOpenChange={(o) => !o && setChosen(null)} />
     </>
   )
-}
-
-/** Paneldeki hazırlık: şablonun ihtiyaçları kurumda hazır mı, eksik mi ("Bu şablonla başla" penceresindekiyle aynı). */
-function PreviewReadiness({ template, env }: { template: Template; env: ReadinessEnv }) {
-  const { t } = useTranslation()
-  const readiness = useTemplateReadiness(template, env)
-  return <ReadinessList items={readiness.items} title={t("Kurumunda hazırlık")} />
 }

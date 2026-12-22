@@ -5,8 +5,7 @@ import { z } from "zod"
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
-import { StartChooser } from "@/features/assistants/components/start-chooser"
-import { TemplatePicker } from "@/features/assistants/components/template-picker"
+import { AssistantStart } from "@/features/assistants/components/assistant-start"
 import { TemplateReadinessPanel } from "@/features/assistants/components/template-readiness-parts"
 import { GuardProfileField } from "@/features/guardrails/components/guard-profile-field"
 import { WIZARD_STEPS } from "@/features/assistants/wizard-steps"
@@ -17,8 +16,9 @@ import { can } from "@/lib/permissions"
 
 const STEP_IDS = WIZARD_STEPS.map((s) => s.id)
 const searchSchema = z.object({
-  // Başlangıç: önce sıfırdan / şablondan seçimi; şablon seçilince sihirbaz o şablonla açılır
-  from: z.enum(["blank", "template"]).optional().catch(undefined),
+  // Başlangıç tek ekranda: "Sıfırdan başla" (`from=blank`) ya da hazır asistan (`template`); eski `from=template`
+  // bağlantısı tek ekrana düşer
+  from: z.enum(["blank"]).optional().catch(undefined),
   template: z.string().max(60).optional().catch(undefined),
   step: z.enum(STEP_IDS).optional().catch(undefined),
 })
@@ -38,23 +38,22 @@ function NewAssistantPage() {
   const { from, template, step: stepId } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   if (!canManage) return <EmptyState description={t("Asistanı kurum yöneticisi oluşturur.")} />
-  const start = (to: { from?: "blank" | "template"; template?: string }) => navigate({ search: to })
+  const start = (to: { from?: "blank"; template?: string }) => navigate({ search: to })
+  const env = { browser: me.features?.browser ?? false, networkClosed, code: me.features?.code_exec ?? true }
   if (!template && from !== "blank") {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader
           title={t("Yeni asistan")}
-          description={t("Asistanını sıfırdan kur ya da hazır bir şablonla başla.")}
+          description={t(
+            "Hazır bir asistanla başla ya da sıfırdan kur. Hazır asistan başlangıçtır: sonraki adımlarda koleksiyonunu bağlar, talimatı ve araçları değiştirirsin."
+          )}
         />
-        {from === "template" ? (
-          <TemplatePicker
-            onPick={(slug) => start({ template: slug })}
-            onBack={() => start({})}
-            onBlank={() => start({ from: "blank" })}
-          />
-        ) : (
-          <StartChooser onBlank={() => start({ from: "blank" })} onTemplates={() => start({ from: "template" })} />
-        )}
+        <AssistantStart
+          onBlank={() => start({ from: "blank" })}
+          onPick={(slug) => start({ template: slug })}
+          env={env}
+        />
       </div>
     )
   }
@@ -73,14 +72,13 @@ function NewAssistantPage() {
       canManagePresentations={can(me, "docgen.templates.manage")}
       browserNoDomains={networkClosed}
       initialTemplate={template}
-      onChangeStart={() => start({ from: template ? "template" : undefined })}
+      onChangeStart={() => start({})}
       step={stepIndex}
       onStep={(i) => navigate({ search: (s) => ({ ...s, step: WIZARD_STEPS[i].id }), replace: false })}
       canManage
     />
   )
   if (!template || stepIndex > 0) return wizard
-  const env = { browser: me.features?.browser ?? false, networkClosed, code: me.features?.code_exec ?? true }
   return (
     <div className="flex flex-col gap-4">
       <TemplateReadinessPanel slug={template} env={env} />
