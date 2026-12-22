@@ -22,6 +22,10 @@ _ENGINE = re.compile(r"[a-z0-9][a-z0-9_-]{1,62}")
 # güncellendikten sonraki ilk plan (docs/planlar/SON.md › İleride) bu sözlüğü, `voice_id`'yi ve testini siler.
 LEGACY_VOICE_IDS = {"varsayilan": DEFAULT_VOICE}
 
+# Sesin örnek cümlesi: ses tasarlamada adayların seslendirdiği sabit metin
+SAMPLE_TEXT = ("Merhaba, size nasıl yardımcı olabilirim? Talebinizi dinliyorum; gerekirse sizi hemen ilgili ekibe "
+               "aktarabilirim. Bugün hava çok güzel, toplantımız saat üçte başlayacak.")
+
 
 def voice_id(requested: str) -> str:
     """İstekteki ses kimliği → bugünkü kimlik (eski kimlik eşanlamlı; öteki kimlikler aynen)."""
