@@ -1,12 +1,10 @@
 """HTTP sözleşmesi: katalog ve asistanlar (docs/03 › Asistanlar, 1.6)."""
 import tomllib
-from dataclasses import replace
 
 from apps.shared.wiring.catalog import get_model_catalog
 from hisar_core.config import INFRA_DIR
 from hisar_core.identity import Role
 from modules.inference.domain.catalog import parse
-from modules.studio.contract import HowItWorksStep
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
@@ -42,18 +40,14 @@ async def test_catalog_lists_yaml_templates(client, idp, world):
 
 async def test_unlisted_template_stays_in_catalog_and_can_be_created(client, idp, world):
     """SGT Y1: `listed: false` yanıttan süzülmez (hazırlık şeridi, görev önerisi, önden doldurma şablonu bulur); kart
-    alanları yanıtta; gizli şablondan asistan kurulur (gizlilik değil, vitrin düzeni)."""
+    alanları yanıtta; gizli şablondan asistan kurulur (gizlilik değil, vitrin düzeni). Gerçek katalog (adım 2)."""
     await _setup(client, idp, world)
-    catalog = client._transport.app.state.catalog  # type: ignore[attr-defined]
-    catalog["hr-policy"] = replace(catalog["hr-policy"], listed=False, data_note="Politika belgeleri",
-                                   how_it_works=(HowItWorksStep("Politikada arar"),
-                                                 HowItWorksStep("Özet", "İstenirse", optional=True)))
     slugs = {t["slug"]: t for t in (await client.get("/catalog/assistants")).json()}
-    ik = slugs["hr-policy"]
-    assert (ik["listed"], ik["data_note"]) == (False, "Politika belgeleri")
-    assert ik["how_it_works"] == [{"text": "Politikada arar", "note": "", "optional": False},
-                                  {"text": "Özet", "note": "İstenirse", "optional": True}]
-    assert slugs["general-document"]["listed"] is True
+    assert len(slugs) == 9 and [s for s, t in slugs.items() if t["listed"]] == ["vulnerability-impact-analysis"]
+    vuln, ik = slugs["vulnerability-impact-analysis"], slugs["hr-policy"]
+    assert vuln["data_note"] and [s["optional"] for s in vuln["how_it_works"]] == [False, False, True, True]
+    assert vuln["how_it_works"][0] == {"text": "Bülteni üreticinin sayfasından okur", "note": "", "optional": False}
+    assert (ik["listed"], ik["how_it_works"], ik["data_note"]) == (False, [], "")
     a = await _create(client, [], "Gizli İK")
     assert a["template_slug"] == "hr-policy" and a["template_name"] == "İK politika asistanı"
 
