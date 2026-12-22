@@ -41,6 +41,16 @@ class SynthesisChannel(StrEnum):
     PREVIEW = "preview"
 
 
+class VoiceUnfitReason(StrEnum):
+    """Ses genel sohbete neden uygun değil (GSS; `VoiceAccess.unfit_for_general`). İç kod: yalnız sunucu kaydına
+    girer, yanıta değil (ayırt etmeyen tek alan hatası)."""
+    UNAVAILABLE = "unavailable"        # kurulumda seslendirilemez (seslendirme rolü ya da kayıt defteri yok)
+    SAMPLELESS = "sampleless"          # örneksiz hazır ses (istek başına başka konuşmacı)
+    NOT_FOUND = "not_found"            # katalogda ya da kurumda yok
+    NOT_APPROVED = "not_approved"      # taslak, rıza / onay bekliyor, askıda, geri çekildi
+    RESTRICTED = "restricted"          # gruba kısıtlı kurum sesi
+
+
 class CallChannel(StrEnum):
     """Sesli görüşmenin geldiği yol (TEL, ADR-106): tarayıcıdaki "Sesli dene" ya da telefon (Asterisk)."""
     BROWSER = "browser"

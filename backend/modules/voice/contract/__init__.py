@@ -43,6 +43,7 @@ from modules.voice.contract.calls import (
     StoredOutcome,
 )
 from modules.voice.contract.core import (
+    CALL_VOICE,
     CENTRAL_DOMAINS,
     CONSENT_STATUSES,
     DEFAULT_VOICE,
@@ -99,6 +100,7 @@ from modules.voice.contract.values import (
     VoiceProfileKind,
     VoiceStatus,
     VoiceTag,
+    VoiceUnfitReason,
 )
 
 # İş akışı sınıfları (ADR-096): üretici istemci iş akışı adını bununla DBOS sınıfına ve örneğine çözer
@@ -122,6 +124,7 @@ __all__ = [
     "Batches",
     "CALL_CLASS",
     "CALL_QUEUE",
+    "CALL_VOICE",
     "CALL_WORKFLOW",
     "CENTRAL_DOMAINS",
     "CHECK_RESULTS",
@@ -196,6 +199,7 @@ __all__ = [
     "VoiceStatus",
     "VoiceTablesFor",
     "VoiceTag",
+    "VoiceUnfitReason",
     "WORKFLOW_CLASSES",
     "may_use_voice",
 ]

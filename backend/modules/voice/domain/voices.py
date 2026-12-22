@@ -9,8 +9,19 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
-from modules.voice.contract import DEFAULT_VOICE, VOICE_GENDERS, VOICE_TAGS, Voice, VoiceGender, VoiceTag
+from modules.voice.contract import (
+    CALL_VOICE,
+    DEFAULT_VOICE,
+    VOICE_GENDERS,
+    VOICE_TAGS,
+    Voice,
+    VoiceGender,
+    VoiceStatus,
+    VoiceTag,
+    VoiceUnfitReason,
+)
 
 _ID = re.compile(r"[a-z0-9][a-z0-9_-]{1,39}")
 _SAMPLE = re.compile(r"samples/[a-z0-9][a-z0-9_-]{0,59}\.wav")
@@ -76,10 +87,66 @@ def parse_voices(items: list[tuple[str, dict[str, Any]]]) -> list[CatalogVoice]:
 
 
 def for_family(voices: list[CatalogVoice], family: str) -> dict[str, CatalogVoice]:
-    """TTS modelinin ailesindeki sesler; varsayılan ses yoksa katalog eksiktir."""
+    """TTS modelinin ailesindeki sesler. Katalog eksikse süreç açılmaz: varsayılan ses yok; görüşme sesi yok ya da
+    örneksiz; varsayılan sesten başka örneksiz hazır ses var (GSS Y8: görüşme sesi kuralı örneksizlikle kurulur,
+    yeni örneksiz ses görüşmeye sessizce girmesin)."""
     found = {v.voice.id: v for v in voices if v.family == family}
     if DEFAULT_VOICE not in found:
         raise VoiceCatalogError(f"'{family}' ailesi için '{DEFAULT_VOICE}' sesi katalogda yok (catalog/voices)")
+    call = found.get(CALL_VOICE)
+    if call is None or call.sample is None:
+        raise VoiceCatalogError(f"'{family}' ailesi için görüşme sesi '{CALL_VOICE}' katalogda örnekli olmalı")
+    sampleless = sorted(i for i, v in found.items() if v.sample is None and i != DEFAULT_VOICE)
+    if sampleless:
+        raise VoiceCatalogError(f"'{family}' ailesinde örneksiz hazır ses yalnız '{DEFAULT_VOICE}' olabilir: "
+                                f"{sampleless}")
     # Listede önce varsayılan ses, sonra ada göre
     order = sorted(found, key=lambda i: (i != DEFAULT_VOICE, found[i].voice.name.casefold()))
     return {i: found[i] for i in order}
+
+
+@dataclass(frozen=True)
+class PresetVoices:
+    """Hazır ses bilgisi (GSS Y9): `VoiceAccess`'in görüşme sesi soruları için, süreç açılışında katalogdan bir kez."""
+    sampled: frozenset[str]          # örnekli hazır sesler (modelin kayıt defterine yüklenerek seslendirilir)
+    sampleless: frozenset[str]       # örneksiz hazır sesler (katalog denetimiyle yalnız DEFAULT_VOICE)
+    ready: bool                      # seslendirme rolü ve kayıt defteri var: örnekli ve kurum sesleri konuşabilir
+
+
+def preset_voices(voices: list[CatalogVoice], family: str | None, *, registry: bool) -> PresetVoices:
+    """`family`: seslendirme rolünün ailesi (rol yoksa None — kurulum seslendiremez; katalog yine okunur ki örneksiz
+    ses görüşme sesine çözülsün). Aile varsa katalog `for_family` ile denetlenir (bozuksa süreç açılmaz)."""
+    found = for_family(voices, family) if family else {v.voice.id: v for v in voices}
+    return PresetVoices(frozenset(i for i, v in found.items() if v.sample is not None),
+                        frozenset(i for i, v in found.items() if v.sample is None), family is not None and registry)
+
+
+def call_voice(presets: PresetVoices, voice: str) -> str:
+    """Görüşmede konuşacak ses: örneksiz hazır ses → görüşme sesi (kural adla değil örneksizlikle)."""
+    return CALL_VOICE if voice in presets.sampleless else voice
+
+
+def clone_id(voice: str) -> UUID | None:
+    """Kurum sesinin kimliği (UUID) ya da None (hazır ses adı ya da geçersiz değer)."""
+    try:
+        return UUID(voice)
+    except ValueError:
+        return None
+
+
+def general_unfit(presets: PresetVoices, voice: str,
+                  clone: tuple[str, tuple[str, ...]] | None) -> VoiceUnfitReason | None:
+    """Genel sohbete uygunluk (GSS, security şart 1). `clone`: kurumdaki sesin (durum, gruplar), yoksa None. Sıra:
+    kurulum (sesten bağımsız) → örneksiz hazır ses → örnekli hazır ses → kurum sesi (var, onaylı, grupsuz)."""
+    if not presets.ready:
+        return VoiceUnfitReason.UNAVAILABLE
+    if voice in presets.sampleless:
+        return VoiceUnfitReason.SAMPLELESS
+    if voice in presets.sampled:
+        return None
+    if clone is None:
+        return VoiceUnfitReason.NOT_FOUND
+    status, groups = clone
+    if status != VoiceStatus.APPROVED:
+        return VoiceUnfitReason.NOT_APPROVED
+    return VoiceUnfitReason.RESTRICTED if groups else None

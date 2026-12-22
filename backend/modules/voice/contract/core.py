@@ -27,6 +27,9 @@ from modules.voice.contract.values import (
 TRANSCRIPT_FORMATS = ("json", "text", "srt", "verbose_json", "vtt")      # OpenAI biçimleri (model ailesi daraltır)
 TIMESTAMP_GRANULARITIES = ("word", "segment")                          # yalnızca verbose_json ile
 DEFAULT_VOICE = "default"                                              # katalogda her zaman bulunan ses
+# Sesli görüşmenin sesi (GSS): örneksiz hazır ses görüşmede bunun yerine konuşur (örneksiz ses istek başına başka
+# konuşmacı üretir). Katalogda örnekli olması açılışta denetlenir (`domain.voices.for_family`).
+CALL_VOICE = "duru"
 
 
 @dataclass(frozen=True)
