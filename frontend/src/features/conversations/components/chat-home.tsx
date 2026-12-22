@@ -1,20 +1,20 @@
 import { useEffect, useId, useRef, useState } from "react"
-import { HistoryIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon } from "lucide-react"
+import { PanelLeftCloseIcon } from "lucide-react"
 import { cn } from "cn"
 import { useTranslation } from "react-i18next"
 
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { Button } from "@/components/ui/button"
-import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from "@/components/shared/side-panel"
 import { targetOf, type Conversation } from "@/lib/chat/api"
 import { useMyConversations } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
 import { useSessionState } from "@/lib/session-state"
 import type { VoiceTicket } from "@/lib/voice-call/transport"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
+import { ChatHeader } from "./chat-header"
 import { ChatHistory } from "./chat-history"
 import { ChatSidebar } from "./chat-sidebar"
-import { ChatTitle, type Crumb } from "./chat-title"
+import type { Crumb } from "./chat-title"
 import { TargetChat } from "./target-chat"
 import { TargetPicker } from "./target-picker"
 import { GeneralOff, ProjectsOff } from "./project-parts"
@@ -310,51 +310,16 @@ export function ChatHome({
       )}
 
       <section className="flex min-h-0 min-w-0 flex-col gap-4">
-        <div className="flex items-center gap-2">
-          {!historyOpen && (
-            <Button
-              ref={openButton}
-              variant="outline"
-              size="sm"
-              className="hidden md:inline-flex"
-              // Panel kapalıyken sayfada yok: aria-controls yalnızca açıkken (paneldeki kapat düğmesinde)
-              aria-expanded={false}
-              onClick={() => setHistoryOpen(true)}
-            >
-              <PanelLeftOpenIcon aria-hidden /> {t("Geçmiş")}
-            </Button>
-          )}
-          <SidePanel
-            plain
-            open={drawerOpen}
-            onOpenChange={setDrawerOpen}
-            side="left"
-            className="flex w-full flex-col gap-0 sm:max-w-sm"
-            trigger={
-              <Button variant="outline" size="icon" className="size-11 md:hidden" aria-label={t("Geçmişi aç")}>
-                <HistoryIcon aria-hidden />
-              </Button>
-            }
-          >
-            <SidePanelHeader>
-              <SidePanelTitle>{t("Sohbetler")}</SidePanelTitle>
-              <SidePanelDescription>
-                {t("Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.")}
-              </SidePanelDescription>
-            </SidePanelHeader>
-            <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">{sidebar}</div>
-          </SidePanel>
-          <ChatTitle crumbs={crumbs} />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-11 md:hidden"
-            aria-label={t("Yeni sohbet")}
-            onClick={startNew}
-          >
-            <PlusIcon aria-hidden />
-          </Button>
-        </div>
+        <ChatHeader
+          historyOpen={historyOpen}
+          onOpenHistory={() => setHistoryOpen(true)}
+          openButtonRef={openButton}
+          drawerOpen={drawerOpen}
+          onDrawerOpenChange={setDrawerOpen}
+          sidebar={sidebar}
+          crumbs={crumbs}
+          onNew={startNew}
+        />
 
         {/* Yalnızca yazışma kayar; başlık satırı (geçmiş, yeni sohbet) ekranda kalır */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:pr-1">
