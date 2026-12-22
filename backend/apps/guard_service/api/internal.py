@@ -1,7 +1,9 @@
 """guard-service iç uçları (KS, B3; iç ağ, çağıran başına servis belirteci SG F1.4):
 
-- `POST /internal/check`: portal-api Dene'si (kaydedilmemiş taslak da). Yalnızca portal-api; kurum gövdede — portal-api
-  kanıttan (oturum) okuyup iletir, başka çağıran bu ucu kullanamaz. Metin saklanmaz, loglanmaz, sayılmaz (`try`).
+- `POST /internal/check`: yalnızca portal-api; kurum gövdede — portal-api kanıttan (oturum) okuyup iletir, başka
+  çağıran bu ucu kullanamaz. Kaynak `PORTAL_SOURCES`: Dene `try` (kaydedilmemiş taslak da; sayılmaz) ve proje talimatı
+  kaydı `gateway` (KPT; yalnız kayıtlı ya da varsayılan profille, taslak 422; Etkinlik'e sayılır). `api` portaldan 422
+  (dış API süreç içinde koşar). Metin saklanmaz, loglanmaz; sayımda yalnızca etiket ve sayı.
 - `GET /internal/status`: portal-api ve ops-api; seçili yargıç modeli ve sağlığı (K3 uyarısı). Metin yok.
 - `POST /internal/mask`: yalnızca agent-service ve runs-worker (WA, ADR-107); web araması sorgusu dışarı gitmeden
   kurumun saklama maskesiyle (varsayılan profil ∪ taban, MASKE kipi) maskelenir. Kurum gövdede — çağıran koşunun
@@ -28,6 +30,7 @@ router = APIRouter()
 PORTAL = "portal-api"
 STATUS_CALLERS = frozenset({PORTAL, "ops-api"})
 MASK_CALLERS = frozenset({"agent-service", "runs-worker"})
+PORTAL_SOURCES = frozenset({Source.TRY, Source.GATEWAY})     # Dene (sayılmaz), proje talimatı (sayılır, KPT)
 MASK_MAX_CHARS = 400            # WA: maskelenen sorgu (Brave arama sorgusu en çok 400 karakter); aşan istek 422
 
 
@@ -69,8 +72,10 @@ async def internal_check(body: CheckIn, request: Request,
                          svc: ChecksService = Depends(get_checks)) -> dict[str, object]:
     if _caller(request) != PORTAL:
         raise AppError("not_authenticated", 401, "Bu uç yalnızca portal-api'ye açık")
-    if body.source != Source.TRY:                  # dış API süreç içinde koşar; portal yalnızca Dene (sayılmaz)
-        raise AppError("validation_error", 422, "Kaynak yalnızca try olabilir")
+    if body.source not in PORTAL_SOURCES:          # dış API süreç içinde koşar; portaldan değil
+        raise AppError("validation_error", 422, "Kaynak yalnızca try ya da gateway olabilir")
+    if body.source == Source.GATEWAY and body.policy is not None:       # taslak yalnız Dene'nin (security KPT şart 1)
+        raise AppError("validation_error", 422, "Taslak politika yalnızca try ile denetlenir")
     target: ProfileRef | Policy = policy_from_json(body.policy) if body.policy is not None else ProfileRef(body.profile)
     return result_to_json(await svc.check(body.tenant_id, target, body.side, body.text, body.source))
 

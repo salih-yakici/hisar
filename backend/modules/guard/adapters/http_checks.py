@@ -1,5 +1,6 @@
-"""`GuardChecks`'in HTTP uygulaması (B3): portal-api Dene'si → guard-service `POST /internal/check`. Yargıç anahtarını
-yalnızca guard-service üretebildiği için Dene süreç içinde koşmaz (yönetim geçidi kuralı, adım 9a)."""
+"""`GuardChecks`'in HTTP uygulaması (B3): portal-api Dene'si (`try`) ve proje talimatı kaydı (`gateway`, KPT) →
+guard-service `POST /internal/check`. Yargıç anahtarını yalnızca guard-service üretebildiği için portalın denetimi
+süreç içinde koşmaz (yönetim geçidi kuralı, adım 9a)."""
 from __future__ import annotations
 
 from uuid import UUID

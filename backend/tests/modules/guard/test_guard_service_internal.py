@@ -1,6 +1,9 @@
 """guard-service iç uçları (KS adım 7): `/internal/check` (yalnızca portal-api; agent-service / runs-worker iç uç
 çağırmaz, KS adım 24c) ve HTTP istemcisi (`http_checks`). Kural değerleri ve metin loglanmaz (ADR-019 madde 5). Ayrıca çıktı anlamı (yeni biten
-cümle, bağlamla) ve yargıç anahtarının kurumdan istenmesi."""
+cümle, bağlamla) ve yargıç anahtarının kurumdan istenmesi.
+
+KPT: portaldan kaynak `try` (sayılmaz) ya da `gateway` (proje talimatı; yalnız profille, Etkinlik'e sayılır); `api`
+ve `gateway` + taslak 422; portal dışı çağıran her kaynakta 401; sayılan satırda ve logda metin yok."""
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
@@ -126,3 +129,64 @@ async def test_judge_key_is_asked_for_the_tenant_and_model():
                          json=litellm_body("request", ["metin"], stage="semantic"))
     assert r.json() == {"action": "NONE"}
     assert asked == [("key", w.acme, "hisar-qwen4"), ("chat", "sk-yargic", "hisar-qwen4")]
+
+
+CALLERS_401 = ({}, {SERVICE_TOKEN_HEADER: RETIRED_CALLER_TOKEN}, _svc("ops-api"), _svc("agent-service"),
+               _svc("runs-worker"))
+
+
+def _sources(w) -> set[tuple]:
+    return {(tenant, k.source) for tenant, k in w.store.activity}
+
+
+async def test_internal_check_callers_by_source():
+    """KPT çağıran × kaynak matrisi (security şart 1): portal dışı her çağıran her kaynakta 401; portaldan `try` ve
+    kaynaksız (varsayılan `try`) sayılmaz, `gateway` sayılır, `api` 422, `gateway` + taslak 422."""
+    w = world()
+    await w.profile(Mode.ENFORCE, default=True)
+    body = {"tenant_id": str(w.acme), "side": "input", "text": "kartal"}
+    draft = {"mode": "enforce", "rules": {"custom": [{"kind": "keyword", "label": "Gizli", "value": "kartal",
+                                                      "action": "block"}]}}
+    async with w.client() as c:
+        for source in ("try", "gateway", "api"):
+            for headers in CALLERS_401:
+                r = await c.post("/internal/check", json={**body, "source": source}, headers=headers)
+                assert r.status_code == 401, (source, headers)
+        portal = _svc("portal-api")
+        for extra in ({"source": "api"}, {"source": "api", "profile": "Denetim"},
+                      {"source": "gateway", "policy": draft}):
+            r = await c.post("/internal/check", json={**body, **extra}, headers=portal)
+            assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), extra
+        assert w.counted() == []
+        for extra in ({}, {"source": "try"}, {"source": "try", "policy": draft}):
+            r = await c.post("/internal/check", json={**body, **extra}, headers=portal)
+            assert r.status_code == 200 and r.json()["verdict"] == "block", extra
+        assert w.counted() == []                                                     # Dene sayılmaz
+        for extra in ({"source": "gateway"}, {"source": "gateway", "profile": "Denetim"}):
+            r = await c.post("/internal/check", json={**body, **extra}, headers=portal)
+            assert r.status_code == 200 and (r.json()["verdict"], r.json()["blocked_by"]) == ("block", "word")
+    assert w.counted() == [("input", "custom", "GIZLI", "blocked")] * 2
+    assert _sources(w) == {(w.acme, "gateway")}                                      # yalnız kendi kurumu
+
+
+async def test_gateway_count_keeps_no_text(caplog):
+    """security KPT şart 3: kurala takılan metin (anahtar sözcük, TCKN) `gateway` ile denetlenince sayılan satırda
+    yalnızca etiket ve sayı; metin hiçbir log kaydında yok (iç uç ve `HttpGuardChecks` yolu). Başka kurum boş."""
+    w = world()
+    await w.profile(Mode.MONITOR, default=True)
+    text = f"kartal {TCKN}"
+    caplog.set_level(logging.DEBUG)
+    async with w.client() as c:
+        r = await c.post("/internal/check", headers=_svc("portal-api"), json={
+            "tenant_id": str(w.acme), "side": "input", "text": text, "source": "gateway"})
+    assert r.status_code == 200
+    http = HttpGuardChecks(_transport(w, "portal-api"))
+    result = await http.check(w.acme, ProfileRef(None), Side.INPUT, text, Source.GATEWAY)
+    assert result.text == text                                                       # izle kipi: uygulanmaz
+    assert w.counted() == sorted([("input", "custom", "GIZLI", "would_block"),
+                                  ("input", "entity", "TCKN", "would_mask")] * 2)
+    assert _sources(w) == {(w.acme, "gateway")}
+    stored = repr(w.store.activity)
+    assert "kartal" not in stored and TCKN not in stored
+    assert "kartal" not in caplog.text and TCKN not in caplog.text
+    assert all("kartal" not in str(rec.__dict__) and TCKN not in str(rec.__dict__) for rec in caplog.records)
