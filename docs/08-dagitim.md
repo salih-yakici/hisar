@@ -109,7 +109,11 @@ Kritik noktalar:
 - `start_period: 600s` — erken sağlık kontrolü sonsuz yeniden başlatma döngüsü yaratır
 - Tek kartta TP yok; payları birlikte hesapla (vLLM payı TOPLAM bellekten alır)
 - vLLM bayraklarının tek kaynağı `infra/models.toml` (model başına `args`). Ana modelde düşünme kipi varsayılan kapalı
-  (`--default-chat-template-kwargs`), görsel girdi kapalı (`--language-model-only`); Q4 denemesinde araç çağrısı ve
+  (`--default-chat-template-kwargs`); görsel girdi (GR) yalnızca ana modelde açık: `models.toml` `vision` tablosu
+  (istek başına 4 resim, kenar 2048, resim başına ~4098 jeton; sunucu adım 0) ve onunla tutarlı argümanlar
+  (`--limit-mm-per-prompt` resim sayısı ve kenarı, video ve ses 0; `--allowed-media-domains hisar.invalid` ile http(s)
+  adresli resim indirilmez, resim yalnızca `data:`; `--mm-processor-kwargs` piksel tavanı), tutarsızsa katalog
+  açılmaz; tablosu olmayan sohbet modeli `--language-model-only` ile metin-tek. Q4 denemesinde araç çağrısı ve
   akıl yürütme ayrıştırıcıları `qwen4`, tokenizer modelin deposunda (`--trust-remote-code`, revizyon aeea6b31;
   MANIFEST.tsv ile denetlenir), n-gram tablosu GPU'da (`--engram-config`, TL kararı)
 - Ağırlıklar imajda değil diskte: vLLM sürümü değişince yeniden indirme yok
@@ -341,7 +345,7 @@ değişikliğin ona geçmesi için asistan yeniden yayınlanır.
 
   | Uygulama | Süreç | Kuyruk / zamanlanmış iş |
   |---|---|---|
-  | `hisar-ingest` | ingest-worker | `knowledge.ingest` (kiracı başına bölümlü); `knowledge.sweep_objects`, `connections.embed_tools`, `conversations.question_topics`, `conversations.retention`, `sandbox.sweep_objects` |
+  | `hisar-ingest` | ingest-worker | `knowledge.ingest` (kiracı başına bölümlü); `knowledge.sweep_objects`, `connections.embed_tools`, `conversations.question_topics`, `conversations.retention`, `conversations.sweep_images` (saatlik, GR), `sandbox.sweep_objects` |
   | `hisar-portal` | portal-api (süreç içi) | `evaluation.eval` (kiracı başına bölümlü; ayırma koşulu ANAYASA §16), `platform.notify` (e-posta, alıcı başına iş), `portal.events` (olay tüketicileri), `connections.team` (takım izni ve bağlantı açma, kurum başına sıralı), `harness.tasks` (otonom görev tetikleri); `platform.idempotency_retention`, `platform.dbos_retention`, `platform.dangling_references`, `connections.refresh_tools`, `inference.reconcile_models` (5 dk; LiteLLM = `models.toml`, katalog dışı model silinir, ADR-057) |
   | `hisar-webhook` | webhook-worker | `harness.webhook` (yeniden deneme dayanıklı uykuyla) |
   | `hisar-runs` | runs-worker | `harness.runs` (arka plan koşuları); `harness.retention` (koşu, çalıştırma, checkpoint, üretilen dosya ve webhook kayıtları); `harness.events`: `harness.on_thread_deleted`, `harness.on_installation_removed` (MP) |
@@ -1081,6 +1085,35 @@ Depo RustFS'tir; MinIO hiçbir biçimde kullanılmaz (ANAYASA §8). Python istem
 (`hisar_core/objectstore.py`), kurulum ve yedek `rc` (RustFS CLI, `rustfs/rc`, özetle sabit). 2026-10-05'teki
 MinIO → RustFS veri taşıması (her nesnenin SHA-256 özeti karşılaştırıldı, fark 0) ve H15'te eski MinIO servisi,
 volume'u ve araçları kaldırıldı (ADR-028 eki).
+
+**Sohbet resimleri (GR, K8).** `conversations` kovası (conversations modülünün), anahtar
+`images/<kurum>/<kişi>/<ek>`; sandbox'tan bağımsız, kod çalıştırma kapalı kurulumda da açılır. Servis başına kısıtlı
+kullanıcı (security koşul 7; politikalar `infra/objectstore/conversations-*.json`, eylem eylem
+`tests/test_compose_hardening.py`): `portal-images` (portal-api) yalnızca `images/*` yaz / sil ve yalnızca `images/`
+önekinde listele, okuma yok; `agent-images` (agent-service, runs-worker) yalnızca oku; `ingest` (ingest-worker,
+süpürücü) kovada listele / sil (ek politika `conversations-sweep`, yeni sır yok). Kasada alan `IMAGES_STORE_SECRET`
+(portal-api: `OBJECTSTORE_PORTAL_IMAGES_SECRET`, agent-service ve runs-worker: `OBJECTSTORE_AGENT_IMAGES_SECRET`);
+compose sır vermez (`tests/test_openbao_config.py`). Sürümleme kapalı (`rc bucket create` varsayılanı): silinen resim
+eski sürüm olarak kalmaz; yedek bütün kovaları dolaştığından resim yedekte `BACKUP_KEEP` süresince kalır.
+
+- **Kurulum / güncelleme (sunucu):** `update.sh` kendisi yürür — `infra/openbao` değiştiği için kasa kurulumu kök
+  belirteci ister; `env_secrets.py sync` `.env`'e iki sırrı ekler; `make up` `objectstore-init`'i yeniden koşar (kova
+  `conversations`, kullanıcılar `portal-images` / `agent-images`, üç politika, `ingest`'e `conversations-sweep`);
+  `make bao-import` alanları kasaya yazar; `make up-app` servisleri yeniden açar. Bu adımda göç yok (GR'nin bütün
+  dağıtımı için bkz. plan › Dağıtım notu).
+- **Boşaltarak dağıtım (ADR-096):** GR, `conversations` olay iş akışlarının (`on_assistant_deleted`,
+  `on_collection_deleted`) DBOS adım çıktısını sayıdan `[sayı, resim anahtarları]` biçimine çevirir; adlar değişmediği
+  hâlde eski kodla başlamış bir iş akışı yeni kodda kurtarılırsa kayıtlı eski çıktıyla `TypeError`'a düşer. Bu yüzden
+  GR `portal.events` (ve bütün kuyruklar) boşken dağıtılır: `infra/host/drain-required` GR gerekçesiyle değişti,
+  `update.sh` kuyruğu kendisi boşaltır (`make jobs-drain`) ve bakım penceresini açar. Göç 0126 eklemelidir (boş
+  `image_key` sütunu ve onu koşullayan `CHECK`; eski kod etkilenmez); pencere göç için değil boşaltma için açılır.
+- **Resim temizleme süreç ayarı (portal-api ve agent-service, security koşul 11):** `IMAGE_CLEAN_CONCURRENCY`
+  (varsayılan 4; süreçte aynı anda çözülen resim, doluysa beklemeden 429 `rate_limited`) ve `IMAGE_CLEAN_TIMEOUT_S`
+  (varsayılan 10 sn; aşınca 422 — portal yüklemesinde `parse_failed`, `/v1/chat/completions`'ta `validation_error`;
+  süresi aşan iş bitene dek yerini tutar). Her süreç kendi ayarını okur. Kurum kısıtı değil (`limits.toml`'da yok);
+  değiştirmek için ortam değişkeni ve `make up-app`. Kova ayarları `IMAGES_STORE_USER` (portal-api `portal-images`,
+  agent-service ve runs-worker `agent-images`), `CONVERSATIONS_BUCKET` (`conversations`). agent-service ve
+  runs-worker'da sır yoksa portal resmi modele yalnızca adıyla gider (docs/07 › Resim girdisi).
 
 **Kullanıcı başına OAuth (ADR-072).** portal-api `egress` ağına da bağlıdır ve yetki sunucusu çağrılarını (keşif,
 DCR, kod değişimi) yalnızca `EGRESS_PROXY` (mcp-egress) üzerinden yapar; ortamdaki vekile güvenilmez. Redis'te

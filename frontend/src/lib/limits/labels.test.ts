@@ -21,6 +21,11 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(rows.map((r) => r.key)).toEqual(["request_output_tokens"])
   })
 
+  it("sohbet iletisi sınırının etiketi ve biçimi (GSA K4)", () => {
+    expect(limitLabel("chat_message_max_chars")).toBe("Sohbette bir iletinin uzunluğu (karakter)")
+    expect(formatLimit("chat_message_max_chars", 60000)).toBe("60.000")
+  })
+
   it("arama sınırının etiketi kapsamını söyler (MH S5)", () => {
     expect(limitLabel("search_per_minute")).toBe("Dakikada arama (kurum geneli; portal ve API birlikte)")
   })
@@ -114,6 +119,25 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(customerLimits({ presentations_allowed: 0, presentation_slides_max: 30 })).toEqual([
       { key: "presentations_allowed", label: "Asistanlar sunum hazırlayabilir", value: "kapalı" },
     ])
+  })
+
+  it("sohbette resim: bayrak açık / kapalı, kurum ayarlarında (GR, K4)", () => {
+    expect(limitLabel("image_input_allowed")).toBe("Sohbette resim açık")
+    expect(formatLimit("image_input_allowed", 1)).toBe("açık")
+    expect(formatLimit("image_input_allowed", 0)).toBe("kapalı")
+    expect(customerLimits({ image_input_allowed: 0 })).toEqual([
+      { key: "image_input_allowed", label: "Sohbette resim açık", value: "kapalı" },
+    ])
+  })
+
+  it("proje kısıtlarının panel adı ve birimi var; kullanıcı başına projede 0 kapalı (KPA)", () => {
+    expect(limitLabel("projects_per_user")).toBe("Kullanıcı başına proje (0 = kurumda kapalı)")
+    expect(limitLabel("project_instructions_chars")).toBe("Proje talimatı (karakter; 0 = talimat yazılamaz)")
+    expect(formatLimit("projects_per_user", 20)).toBe("20")
+    expect(formatLimit("projects_per_user", 0)).toBe("kapalı")
+    expect(formatLimit("project_instructions_chars", 4000)).toBe("4.000")
+    // Sunucuda 0 talimat yazılamaz demek; panel "sınırsız" göstermez
+    expect(formatLimit("project_instructions_chars", 0)).toBe("kapalı")
   })
 
   it("plan kısıtlarının panel adı ve birimi var; plana geçişte 0 kapalı (PY)", () => {

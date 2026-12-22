@@ -194,5 +194,15 @@
   "Sunum hazırlama bu kurulumda henüz kapalı. Ayar saklanır; açılınca genel asistan sunum hazırlar.": "Creating presentations is not yet available in this installation. The setting is kept; the general agent will create presentations once it is enabled.",
   "Kurumunda sunum hazırlama kapalı; açılana kadar genel asistan sunum hazırlamaz.": "Creating presentations is off in your organization; the general agent won't create presentations until it is turned on.",
   "Kurumunda sunum hazırlama kapalı; kurum yöneticisi açınca genel asistan sunum hazırlar.": "Creating presentations is off in your organization; the general agent will create presentations once an organization administrator turns it on.",
-  "Genel sohbette düşünme": "Thinking in general chat"
+  "Genel sohbette düşünme": "Thinking in general chat",
+  "Sohbette resim açık": "Images in chat allowed",
+  "Sohbette resim": "Images in chat",
+  "Açık. Kişiler sohbete PNG, JPEG ve WebP resim ekleyebilir; resim okuyabilen asistanlar ve genel asistan resmi görür. Resim gönderilmeden önce küçültülür, konum ve EXIF bilgisi silinir; konuşmayla birlikte saklanır ve konuşma silinince silinir.": "On. People can attach PNG, JPEG and WebP images in chat; assistants that can read images and the general assistant see them. Images are downscaled before sending and location and EXIF data are removed; they are kept with the conversation and deleted when it is deleted.",
+  "Kapalı. Kişiler sohbete resim ekleyemez.": "Off. People can't attach images in chat.",
+  "Kapatınca resim hiçbir yoldan modele gitmez: portal, asistan API'si ve doğrudan model API'si. Eski konuşmalardaki resimler yalnız adıyla görünür. Değişiklik denetim kaydına yazılır.": "When off, images reach the model by no path: the portal, the assistant API or the direct model API. Images in earlier conversations show by name only. The change is written to the audit log.",
+  "Bu ayarı kurum ayarlarını yönetme izni olan kişi değiştirir.": "Someone with permission to manage organization settings changes this.",
+  "Sohbette resim açıldı.": "Images in chat turned on.",
+  "Sohbette resim kapatıldı.": "Images in chat turned off.",
+  "Kişilerin sohbete resim eklemesini aç / kapat; kapalıyken resim hiçbir yoldan modele gitmez.": "Turn image attachments in chat on or off; when off, images reach the model by no path.",
+  "Çalışan genel sohbette asistanla sesli görüşür (ses izni olanlar). Sesli görüşme belge araması ve öteki yetenek anahtarları olmadan çalışır; konuşmanın yazısı denetim için saklanır, ses saklanmaz.": "Employees with voice permission can talk to the agent in the general chat. Voice calls work without document search and the other capability switches; the transcript is kept for audit, the audio isn't kept."
 }

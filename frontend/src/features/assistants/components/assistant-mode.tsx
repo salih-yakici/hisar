@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { ChatDecision, ChatMessageIn, ChatProgress } from "@/lib/chat/types"
 import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/chat/hooks"
+import { useModelChatImages } from "@/lib/chat/images"
 import { deleteAttachment, uploadAttachment } from "@/lib/chat/api"
 import type { PlaygroundModel } from "@/lib/models/api"
 import { asString, useSessionState } from "@/lib/session-state"
@@ -25,6 +26,7 @@ import {
 } from "@/features/assistants/hooks/use-assistants"
 import { useCollectionChoices } from "@/lib/collections/hooks"
 import { useModelLabel } from "@/lib/models/hooks"
+import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { type Assistant, type AssistantDraft, hasDefinition } from "@/features/assistants/types"
 import { AssistantBadge } from "@/features/assistants/components/assistant-badge"
 import { ModelSelect, TemperatureRange, CodeDialog } from "@/components/shared/playground/controls-parts"
@@ -147,6 +149,7 @@ function AssistantPlayground({
   const collections = useCollectionChoices()
   const chat = useAssistantChat()
   const voiceSession = useVoiceSession()
+  const messageMax = useTenantLimits().chat_message_max_chars // ileti sınırı kurumdan (GSA Kabul 6)
   const selectId = useId()
   const [activity, setActivity] = useState<ChatActivity>({ pending: false, failed: false, steps: [], reply: null })
   const { t } = useTranslation()
@@ -155,6 +158,7 @@ function AssistantPlayground({
     model !== saved.model ||
     temperature !== saved.temperature ||
     collectionIds.length !== assistant.collection_ids.length
+  const images = useModelChatImages(model) // resim eki (GR): denenen modelin görmesi ve kurum anahtarı
   const draft: AssistantDraft = { definition: { ...saved, model, temperature }, collection_ids: collectionIds }
   const target = { kind: "assistant", id: assistant.id } as const
   const conversation = useConversationChat(target, conversationId ?? null)
@@ -327,6 +331,7 @@ function AssistantPlayground({
           key={chatKey}
           composerNotice={(pending) => <BudgetNotice pending={pending} />}
           surface="card"
+          maxChars={messageMax}
           runKey={trying ? `playground.${assistant.id}.trial` : `playground.${assistant.id}.${activeId ?? "new"}`}
           keepTurns={trying}
           onConversation={conversation.open}
@@ -356,12 +361,13 @@ function AssistantPlayground({
             upload: (file) => uploadAttachment(file, !!saved.code_exec),
             remove: deleteAttachment,
             max: attachmentMax,
+            images,
           }}
           send={send}
           voice={
             saved.voice
               ? {
-                  start: () => voiceSession.mutateAsync(assistant.id),
+                  start: () => voiceSession.mutateAsync({ assistantId: assistant.id }),
                   orb: (
                     <AssistantAvatar
                       avatar={assistant.avatar}

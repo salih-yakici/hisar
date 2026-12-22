@@ -23,6 +23,7 @@ export const GENERAL_CAPABILITY_DEFAULTS = {
   plan_mode_allowed: true,
   charts: true,
   presentations: true,
+  voice_call: false,
 } as const satisfies Record<string, boolean>
 
 export type GeneralCapability = keyof typeof GENERAL_CAPABILITY_DEFAULTS
@@ -39,6 +40,7 @@ export function generalCapabilities(data: GeneralAssistant): GeneralCapabilities
     plan_mode_allowed: data.plan_mode_allowed ?? GENERAL_CAPABILITY_DEFAULTS.plan_mode_allowed,
     charts: data.charts ?? GENERAL_CAPABILITY_DEFAULTS.charts,
     presentations: data.presentations ?? GENERAL_CAPABILITY_DEFAULTS.presentations,
+    voice_call: data.voice_call ?? GENERAL_CAPABILITY_DEFAULTS.voice_call,
   }
 }
 
@@ -57,6 +59,7 @@ export const generalAssistantSchema = z.object({
   plan_mode_allowed: z.boolean(),
   charts: z.boolean(),
   presentations: z.boolean(),
+  voice_call: z.boolean(),
   reasoning_effort: reasoningField, // genel sohbette düşünme (RE); "" = model varsayılanı, Kapalı başlar (K1)
   collection_ids: z
     .array(z.string())
@@ -79,6 +82,7 @@ export function toGeneralAssistantBody(v: GeneralAssistantFormValues, sendReason
     plan_mode_allowed: v.plan_mode_allowed,
     charts: v.charts,
     presentations: v.presentations,
+    voice_call: v.voice_call,
     ...(sendReasoning && { reasoning_effort: v.reasoning_effort || null }),
   }
 }

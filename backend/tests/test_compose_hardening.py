@@ -355,11 +355,56 @@ def test_docgen_objects_are_confined_to_their_own_bucket_prefix():
     assert others == []
     init = COMPOSE["services"]["objectstore-init"]
     script = init["entrypoint"]
-    assert "langfuse sandbox voice docgen; do rc bucket create" in script
+    assert "langfuse sandbox voice docgen conversations; do rc bucket create" in script
     assert "rc admin user add yerel docgen $$OBJECTSTORE_DOCGEN_SECRET;" in script
     assert re.findall(r"policy attach yerel (\S*docgen\S*) --user (\S+?)[;\"]", script) == [("docgen", "docgen")]
     assert init["environment"]["OBJECTSTORE_DOCGEN_SECRET"] == "${OBJECTSTORE_DOCGEN_SECRET}"
     assert "OBJECTSTORE_ENDPOINT" in COMPOSE["services"]["docgen-service"]["environment"]
+
+
+def _actions(policy: dict) -> set[tuple[str, str, str]]:
+    """(eylem, kaynak, koşul): politika eylem eylem karşılaştırılır (fazladan yetki de yakalanır)."""
+    import json
+
+    return {(a, r, json.dumps(st.get("Condition"))) for st in policy["Statement"] for a in st["Action"]
+            for r in st["Resource"]}
+
+
+def test_conversation_images_are_least_privilege_per_user():
+    """GR (K8, security koşul 7): sohbet resimleri `conversations` kovasının `images/` önekinde. `portal-images`
+    (portal-api) yalnızca yaz / sil ve yalnızca `images/` önekinde listele, okuma yok; `agent-images` (agent-service,
+    runs-worker) yalnızca oku; `ingest` süpürücüsü kovada yalnızca listele / sil. Kovaya başka politika dokunmaz;
+    sürümleme açılmaz (silinen resim eski sürüm olarak kalmaz)."""
+    import json
+
+    policies = {p.name.removesuffix("-policy.json"): json.loads(p.read_text())
+                for p in (INFRA_DIR / "objectstore").glob("*-policy.json")}
+    bucket, images = "arn:aws:s3:::conversations", "arn:aws:s3:::conversations/images/*"
+    free, prefixed = "null", json.dumps({"StringLike": {"s3:prefix": ["images/*"]}})
+    assert _actions(policies["conversations-portal"]) == {
+        ("s3:PutObject", images, free), ("s3:DeleteObject", images, free),
+        ("s3:ListBucket", bucket, prefixed), ("s3:GetBucketLocation", bucket, prefixed),  # aynı ifadede (yukarıdaki kural)
+        ("s3:GetBucketLocation", bucket, free)}
+    assert _actions(policies["conversations-agent"]) == {
+        ("s3:GetObject", images, free), ("s3:GetBucketLocation", bucket, free)}
+    assert _actions(policies["conversations-sweep"]) == {
+        ("s3:DeleteObject", f"{bucket}/*", free), ("s3:ListBucket", bucket, free),
+        ("s3:GetBucketLocation", bucket, free)}
+    touching = {name for name, policy in policies.items() if bucket in json.dumps(policy)}
+    assert touching == {"conversations-portal", "conversations-agent", "conversations-sweep"}
+
+    init = COMPOSE["services"]["objectstore-init"]
+    script, env = init["entrypoint"], init["environment"]
+    assert re.findall(r"policy attach yerel (\S*conversations\S*) --user (\S+?)[;\"]", script) == [
+        ("documents-ingest,sandbox-sweep,conversations-sweep", "ingest"),
+        ("conversations-portal", "portal-images"), ("conversations-agent", "agent-images")]
+    for user, secret in (("portal-images", "OBJECTSTORE_PORTAL_IMAGES_SECRET"),
+                         ("agent-images", "OBJECTSTORE_AGENT_IMAGES_SECRET")):
+        assert f"rc admin user add yerel {user} $${secret};" in script
+        assert env[secret] == f"${{{secret}}}"
+        users = [n for n, svc in SERVICES.items() if secret in json.dumps(svc.get("environment") or {})]
+        assert users == ["objectstore-init"], secret                         # servislere kasadan
+    assert not re.search(r"\bversion", script, re.I)
 
 
 def test_only_the_sandbox_cluster_is_privileged():

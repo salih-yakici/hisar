@@ -494,7 +494,10 @@ CREATE TABLE conversations (                    -- portal kullanıcısının asi
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- yalnızca sahibi görür (uygulamada süzgeç)
   target_kind text CHECK (target_kind IN ('assistant', 'collection', 'general')),   -- general: göç 0028
   assistant_id / collection_id  -- (tenant_id, …) FK ON DELETE CASCADE; hedefe göre biri dolu, general'de ikisi boş
-  title text (1–120, ilk sorudan), message_count int, created_at, updated_at
+  title text (1–120, ilk sorudan), message_count int, created_at, updated_at,
+  project_id uuid,  -- kişisel projenin sohbeti (göç 0128, KPA); boşsa proje dışı. Bileşik FK (tenant_id, user_id,
+                    -- project_id) → projects (tenant_id, user_id, id) ON DELETE CASCADE: yalnızca sahibinin projesi;
+                    -- CHECK (project_id IS NULL OR target_kind = 'general')
 );
 CREATE TABLE conversation_messages (
   tenant_id, conversation_id, seq int, PRIMARY KEY (tenant_id, conversation_id, seq),
@@ -504,6 +507,27 @@ CREATE TABLE conversation_messages (
 );  -- ikisi de RLS + FORCE. İçerik müşteri verisi: hisar_ro okuyamaz, loglanmaz; UPDATE yok.
     -- Saklama: ingest-worker süpürücüsü kurumun conversation_retention_days kısıtından eskisini siler.
 ```
+
+### Kişisel projeler (KPA, ADR-110, göç 0128)
+
+```sql
+CREATE TABLE projects (                         -- kullanıcının genel sohbetteki kendi projesi
+  tenant_id uuid REFERENCES tenants ON DELETE CASCADE, id uuid, PRIMARY KEY (tenant_id, id),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- yalnızca sahibi görür (uygulamada süzgeç,
+                                                                   -- kurum yöneticisi dahil başkası 404)
+  name text (1–80), instructions text NOT NULL DEFAULT '' (≤ 4000; etkin sınır project_instructions_chars),
+  created_at, updated_at,
+  UNIQUE (tenant_id, user_id, id)               -- proje sohbetinin bileşik FK hedefi
+);  -- RLS + FORCE (USING + WITH CHECK); dizin (tenant_id, user_id, updated_at DESC). Ad ve talimat müşteri verisi:
+    -- hisar_ro okuyamaz, loglanmaz, denetim kaydına yazılmaz. Talimat kayıtta kurumun koruma profiliyle denetlenir;
+    -- maskelendiyse maskeli saklanır.
+```
+
+- Proje silinince sohbetleri, iletileri, ekleri ve geri bildirimi CASCADE ile gider; sohbet resimleri işlem sonrası.
+  Kullanıcı silinince projeleri (ve sohbetleri) CASCADE.
+- Saklama: proje kullanıcı silene kadar durur; proje sohbetleri bugünkü `conversation_retention_days` süpürücüsüyle
+  gider (proje kalır).
+- Kurum `projects_per_user = 0` yaparsa veri silinmez (uçlar 403).
 
 ## Sohbet geri bildirimi (ADR-036, göç 0026)
 
@@ -527,7 +551,7 @@ CREATE TABLE assistant_avatars (                 -- yüklenen görsel: 256×256 
 );
 ```
 
-## Genel asistan ayarı (ADR-037, göç 0028, 0122–0125)
+## Genel asistan ayarı (ADR-037, göç 0028, 0122–0125, 0127)
 
 ```sql
 CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa varsayılan: açık, talimatsız
@@ -539,9 +563,10 @@ CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa v
   plan_mode_allowed bool DEFAULT true,             -- GY göç B (0123): genel sohbette plan modu ("Gerektiğinde")
   charts bool DEFAULT true,                        -- GY göç C (0124): genel sohbette grafik (`chart` biçim skill'i)
   presentations bool DEFAULT true,                 -- GY göç C (0124): genel sohbette sunum (kurum sunum kısıtıyla)
-  reasoning_effort text NULL CHECK (IN none, minimal, low, medium, high, xhigh, max)
+  reasoning_effort text NULL CHECK (IN none, minimal, low, medium, high, xhigh, max),
                                                    -- RE (0125): genel sohbetin düşünme seviyesi (`ReasoningEffort`);
                                                    -- varsayılansız, NULL → modele gönderilmez (sunucu varsayılanı)
+  voice_call bool DEFAULT false                    -- GSA (0127): genel sohbette sesli görüşme; varsayılan kapalı
 );  -- portal-api yazar (`studio.assistants.manage`), agent-service okur (temel talimatın ardına ekler)
 
 CREATE TABLE general_assistant_collections (      -- GY (göç 0122): genel sohbete bağlı koleksiyonlar
@@ -567,6 +592,34 @@ CREATE TABLE conversation_attachments (           -- RLS + FORCE; hisar_ro okuya
   created_at
 );  -- bağlanmamış (gönderilmemiş) ek 24 saatte süpürücüyle silinir
 ```
+
+### Sohbet resimleri (GR, göç 0126; K6, K8, K9)
+
+```sql
+ALTER TABLE conversation_attachments ADD image_key text;   -- resim eki: nesne anahtarı; metin eki NULL
+-- CHECK conversation_attachments_image: image_key IS NULL OR (content = '' AND chars = 0 AND raw_key IS NULL)
+-- doc_type 'image'; resim satırı metin bütçesini yemez, sandbox'a girmez; anahtar hiçbir yanıtta dönmez
+```
+
+- **Nesne:** `conversations` kovası, `images/<kurum>/<kişi>/<ek>` (yalnızca temizlenmiş, meta verisiz WebP). `<kişi>`
+  Keycloak konusunun SHA-256 özetinin ilk 32 onaltılığı (deterministik, yol güvenli): kişi çıkarılınca olaydaki
+  konudan aynı önek bulunur. Anahtar sunucuda üretilir; okuyucu kurumun biçimli anahtarı dışında depoya sormaz.
+  Yükleme önce nesneyi, sonra satırı yazar; satır yazılamazsa nesne silinir.
+- **Silme (satır aynı işlemde, nesne işlem sonrası; nesne silinemezse süpürücü yetim olarak toplar; olmayan nesneyi
+  silmek başarıdır):** tekil ve toplu konuşma silme (anahtarlar silmeden önce aynı işlemde); asistan / koleksiyon
+  silinince olay tüketicisi ve saklama işi (anahtarlar silen ifadenin anlık görüntüsünden: silinmeyen konuşmanın
+  resmi seçilmez); gönderilmemiş resim 24 saatte; kişi kurumdan çıkarılınca satırlar `users` CASCADE, nesneler
+  `platform.user_removed` tüketicisiyle (`conversations.on_user_removed`, kişi öneki). Kişi çıkarılıp hemen geri
+  eklenirse gecikmeli tüketici bu arada yüklenen resimlerini de silebilir (konu aynı; zararsız, model adını görür).
+- **Süpürücü (ingest-worker `conversations.sweep_images`, saatlik; `conversations-sweep` kullanıcısı):** kurum önekinde
+  `conversation_retention_days` + 1 günden eski nesne; satırı olmayan ve 1 günden eski (yetim) nesne; kurum dizininde
+  olmayan kurumun öneki toptan (K9). Arızada güvenli: dizin okunamaz ya da boşsa toptan silme yok (log +
+  `hisar_image_sweep_skipped_total`); önek UUID değilse dokunulmaz; dizinde olan (askıdaki dahil) kurumun öneki kalır;
+  kurum kaydı durumundan bağımsız hâlâ varsa kalır; önekte 1 günden genç nesne varsa kalır.
+- **Bilinen davranış (K6 + K8):** konuşma saklama süresi son iletiden, süpürücü nesne yaşından sayar: 90 günden uzun
+  süren konuşmada eski resim silinir, model resmin yerine adını görür.
+- **Yedek:** nesne deposu yedeği (`infra/backup/backup.sh`, bütün kovalar) resmi `BACKUP_KEEP` süresince tutar;
+  kabul 3'teki süre canlı depo içindir.
 
 ## Soru konuları (ADR-033, göç 0024)
 
@@ -747,6 +800,11 @@ yetimi önler:
 Kurum silinirken (uygulama kurum silemez; yalnızca sahip rol, elle) satırlar CASCADE ile gider; nesne deposunda
 `docgen/<kurum>/` öneki toptan silinir. Önek kurum kimliğiyle başladığı için başka kurumun nesnesine dokunmaz.
 
+**Kurum silinirken sohbet resimleri (GR, K9).** Satırlar CASCADE ile gider. `conversations` kovasında
+`images/<kurum>/` önekini resim süpürücüsü kurum dizininden çıktıktan sonraki ilk koşuda (önekte 1 günden genç nesne
+yoksa) toptan siler; beklemeden silmek için operatör aynı öneki nesne deposunun kök kullanıcısıyla elle siler
+(docs/08 › Nesne deposu). Önek kurum kimliğiyle başladığı için başka kurumun nesnesine dokunmaz.
+
 Yedekleme politikası 30 gün saklıyorsa "hemen silindi" diyemezsiniz. Sözleşmede
 saklama ve silme süreleri açıkça yazılmalı.
 
@@ -768,8 +826,10 @@ kayıtlar var:
 | Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
 | `conversations` / `conversation_messages` / `conversation_summaries` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032), uzun konuşmanın özeti (AM2) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
+| `projects` | kişinin proje adları ve kalıcı talimatları (KPA, ADR-110) | kullanıcı kaldırılınca CASCADE (sohbetleriyle); kişi kendisi `DELETE /projects/{id}`; saklama süresi yok (kişi silene kadar), proje sohbetleri `conversation_retention_days` ile gider |
 | `message_feedback` | kişinin cevaplara geri bildirimi; paylaştıysa maskeli soru + cevap (ADR-036) | konuşma / kullanıcı silinince CASCADE; kişi geri çekebilir (`DELETE …/feedback`); saklama konuşmanınki kadar; ayrı süre sınırı şimdilik yok (ADR-036 madde 5, bilinçli karar). Sete eklenen soru `eval_cases`'e yöneticinin düzelttiği metinle geçer |
-| `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
+| `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz; resimde metin yok, nesne anahtarı (GR) | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
+| Sohbet resmi (nesne deposu `conversations/images/<kurum>/<kişi>/`) | kişinin sohbete eklediği resim, temizlenmiş (meta verisiz WebP; GR) | konuşmayla (tekil / toplu silme, asistan / koleksiyon silinmesi, saklama işi); kişi çıkarılınca olayla (`conversations.on_user_removed`); süpürücü `conversation_retention_days` + 1 günden eskiyi ve yetimi siler; yedekte `BACKUP_KEEP` süresince kalır |
 | `assistant_questions` / `question_topics` | kurum açtıysa maskeli soru + tuzlu kişi anahtarı; k-anonim konular (ADR-033) | 30 gün sonra kendiliğinden; kurum ayarı kapatınca hepsi; kişi kendi silme talebinde: tuzlu anahtarla `DELETE FROM assistant_questions WHERE person = …` |
 | `store` / `store_vectors` (AM5) | kişinin bellek notları ve bellek ayarı | üye silinince olayla (`harness.on_user_removed`); kişi Belleğim'den silebilir; `memory_retention_days` sonunda saklama işi |
 | `mcp_pending_actions` / `checkpoints*` | karar bekleyen kartın argümanı, durmuş koşunun iletileri | üye silinince karar bekleyenler ve onların checkpoint'i olayla; karar verilmiş kart denetim için kalır |

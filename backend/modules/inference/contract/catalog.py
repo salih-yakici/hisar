@@ -9,6 +9,7 @@ from typing import Any
 
 from modules.inference.contract.reasoning import ReasoningSpec
 from modules.inference.contract.sampling import SamplingParam
+from modules.inference.contract.vision import VisionSpec
 
 ROLES = ("strong", "medium", "judge", "embedding", "reranker", "guard", "stt", "tts")
 # reranker / guard / stt / tts isteğe bağlı (yerelde yok; ses rolü yoksa ses uçları kapalı, ADR-088)
@@ -44,6 +45,7 @@ class AvailableModel:
     context: int
     sampling: tuple[SamplingParam, ...] = ()    # asistanın Gelişmiş bölümü (MAY); şemasız modelde boş
     reasoning: ReasoningSpec | None = None      # düşünme seviyesi seçimi (RE); yeteneği olmayan modelde None
+    vision: VisionSpec | None = None            # resim girdisi (GR); görmesiz modelde None
 
 
 @dataclass(frozen=True)
@@ -82,6 +84,7 @@ class Model:
     retired_on: date | None = None      # emeklilik tarihi (emekli modelde zorunlu)
     sampling: tuple[SamplingParam, ...] = ()    # asistanda ayarlanabilen parametreler (MAY; yalnızca sohbet modeli)
     reasoning: ReasoningSpec | None = None      # düşünme yeteneği (RE; yalnızca sohbet modeli)
+    vision: VisionSpec | None = None            # resim girdisi (GR; yalnızca sohbet modeli)
 
 
 def gpu_share_total(models: Iterable[Model]) -> float:
@@ -161,8 +164,13 @@ class ModelCatalog:
         """Kurumun asistanda seçebileceği modeller (yerel, `customer = true`). Kiracı parametresi kurum bazlı açma
         için (§16, b); bugün her kurum aynı listeyi görür."""
         return [AvailableModel(role, self.name(role), self.roles[role].context, self.roles[role].sampling,
-                               self.roles[role].reasoning)
+                               self.roles[role].reasoning, self.roles[role].vision)
                 for role in ASSISTANT_ROLES if role in self.roles and self.roles[role].customer]
+
+    def image_side(self) -> int | None:
+        """Yüklenen resmin küçültüleceği uzun kenar (piksel; GR teslim notu 9): açık görme modellerinin en büyük
+        `max_side`'ı (yükleme hedef modeli bilmez, ADR-038 eki). Görme modeli yoksa None."""
+        return max((m.vision.max_side for m in self.models.values() if m.vision is not None), default=None)
 
     def api_models(self, tenant_id: object) -> list[ApiModel]:
         """Müşterinin API'de gördüğü modeller: `API_ROLES` içinden katalogda olan ve `customer = true` roller (ses ve

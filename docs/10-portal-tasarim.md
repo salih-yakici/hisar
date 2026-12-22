@@ -395,10 +395,24 @@ talimata dön". Sağda "Dene" paneli: form kirliyse taslakla (owner/admin), değ
 markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. adımı: en az bir asistan.
 
 Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
-(`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
-(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, yanında düşünme (RE, modelin yeteneği varsa), çıktı biçimi ve talimat; altında katlı **Plan** (PY: plan modu Kapalı / Gerektiğinde / Her zaman, yeni asistanda Kapalı; "Planı önce bana sor" Kapalı modda pasif ve tanıma gitmez; iş akışı satırları "zorunlu" işaretiyle, yukarı / aşağı sıralanır, satır ≤ 200 karakter, satır sayısı kurumun `plan_steps_per_run` kısıtı; Kapalı modda satırlar formda kalır ama kaydedilmez), **Çalışma biçimi** (akış, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
+(`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı (koleksiyonlar; altında "Belgeleri nasıl kullansın?": belge araçları ve arama kipi, ATA) ③ Yetenekler
+(katlı beş bölüm: Araçlar, Bağlı sistemler, Skill'ler, Alt asistanlar, Sesli görüşme; ATA) ④ Davranış (açıkta model — ekranda modelin adı —, yanında düşünme (RE, modelin yeteneği varsa), çıktı biçimi ve talimat; altında katlı **Plan** (PY: plan modu Kapalı / Gerektiğinde / Her zaman, yeni asistanda Kapalı; "Planı önce bana sor" Kapalı modda pasif ve tanıma gitmez; iş akışı satırları "zorunlu" işaretiyle, yukarı / aşağı sıralanır, satır ≤ 200 karakter, satır sayısı kurumun `plan_steps_per_run` kısıtı; Kapalı modda satırlar formda kalır ama kaydedilmez), **Çalışma biçimi** (akış, iki bellek; "İşi alt görevlere böl" Yetenekler › Alt asistanlar'da, ATA) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
 ⑤ Değerlendir ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. Form adımlarında sağda canlı özet.
+③ **Yetenekler** (ATA): adım açılınca yalnızca katlı bölüm başlıkları — **Araçlar** · **Bağlı sistemler (MCP)** ·
+**Skill'ler** · **Alt asistanlar** · **Sesli görüşme**; başlıkta seçilenlerin adı (yoksa "Seçilmedi") ve sayaç; hatalı
+bölüm açılır. Araçlar'da yerleşik araçların hepsi tek desende, alt başlıkla gruplu ve her biri tek satır (kutucuk, ad,
+kısa açıklama; seçilince uzun açıklama ve satırın kendi ayarları): **Hesap ve kod** (Hesapla, Kod çalıştırma),
+**İnternet** (İnternette ara, Web tarayıcısı), **Belge üretimi** (Sunum hazırla); sayaç görünen satırları sayar.
+Kurulumda ya da kurumda kapalı araç satırında "Kurulumda kapalı" / "Kurumda kapalı" rozeti ve nedeni altında;
+seçilebilirlik aracın kendi kuralıyla (Kod çalıştırma ve Web tarayıcısı kurulumda kapalıyken pasif; İnternette ara
+kurulumda kapalıyken pasif, kurumda kapalıyken seçilebilir; Sunum hazırla kapalıyken pasif; seçili kalmış olan
+kapatılabilir; aşağıdaki paragraflar). Belge araçları (Dokümanlarda ara / listele / baştan sona oku) ve arama kipi
+② Bilgi tabanı › **Belgeleri nasıl kullansın?**'da; araç sınırı belge araçlarını da sayar, sınır hatası
+(`tool_limit_reached`) Yetenekler › Araçlar'ı açar ve Bilgi tabanı bölümünde de görünür. Sağ özette (ATA) yalnızca
+dolu satırlar: Bilgi tabanı (koleksiyonlar; belge araçları "Belgeleri kullanma"), Model, Araçlar, Skill'ler, Bağlı
+sistemler (bağlantı adıyla, "Onaylı yazma"), Alt asistanlar (adıyla, "İşi alt görevlere böler"); yetenek satırlarının
+hepsi boşsa tek "Yetenekler: Seçilmedi". Sesli görüşme özette satır değil.
 ⑤ **Değerlendir** adımı (SAS): üstte kurumun yayın kurallarının durumu (son skor, "Değerlendirme zorunlu", "Asgari
 değerlendirme skoru"; yayın penceresindeki kutunun aynısı, salt okunur, yalnızca yayınlayabilene; değerlendirme koşusu
 bitince kendiliğinden tazelenir), altında değerlendirme paneli (soru seti, koşu, rapor, adaylar; düzenleyebilene).
@@ -419,6 +433,11 @@ değerler gider (model listesi yüklenmediyse dolu değerler olduğu gibi gider,
 modelde "Bu model için ayarlanabilir parametre yok."; liste yüklenirken iskelet, alınamazsa hata ve "Tekrar dene".
 Şablondan başlayan ya da yeni asistanda bölüm boş gelir (şablon gelişmiş ayar taşımaz). Sürüm farkında
 "Gelişmiş · top_k: 20 → 40" (boş değer "Önerilen").
+
+**Davranış › Model › resim (GR):** Model alanının yardım satırında bağlam ("Bağlam: … token") ve seçili model resim
+görüyorsa (`GET /models` `vision`) "Resim okuyabilir" rozeti; kurumun kataloğunda görme modeli varsa yardım metni
+"Resim okuyabilen bir model seçersen kişiler bu asistana resim ekleyebilir (kurumda sohbette resim açıksa). Metin
+modelinde ek düğmesi yalnız dosya kabul eder." (`wizard/model-help.tsx`). Sohbetteki karar yayın sürümünün modelinden.
 
 **Davranış › Düşünme (RE, ADR-026 eki):** Model alanının yanında, aynı ızgarada "Düşünme" seçimi (Gelişmiş'te ve
 Yetenekler adımında değil). Seçenekler seçili modelin yeteneğinden (`GET /models` `reasoning.levels`, kaynağı
@@ -470,22 +489,62 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 
 ### Sohbet (ADR-037)
 `/chat?assistant=genel|<asistanId>|collection:<id>&conversation=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
-(Panel ve Playground yalnızca yönetici).
-- Sol panel: **Yeni sohbet**, altında aranabilir **kiminle seçicisi** (açık hedef avatar ve adla; listede önce **Genel
-  asistan** — kurum açıksa; belge araması kurumda açıksa "kurum belge bağladıysa erişebildiklerinde de arar" (bağ
-  boşsa ya da kişi bağlı koleksiyonu göremiyorsa araç verilmez; metin iki durumda da doğru), değilse dokümansız —,
-  sonra kişinin asistanları; geçmişten
-  açılan koleksiyon sohbeti de seçenek; ↑ ↓ Enter Esc), kalan yükseklikte kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil. Mobilde
-  "Asistanlar ve geçmiş" çekmecesi. Sohbetleri yalnızca kişi görür (ADR-032).
-- Masaüstünde ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır, yazı kutusu sütunun altında.
+(Panel ve Playground yalnızca yönetici). Kişisel projeler: `&project=<projeId>` (proje sayfası; konuşmayla proje sohbeti),
+`&view=projects` (Tüm projeler).
+- **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi, yazma
+  alanı ve altında örnek sorular; ilk iletiden sonra (ya da geçmişten açılan konuşmada) yazışma ortalı sütunda akar,
+  yazma alanı alta yapışır. Yazma alanı çerçeveli kutu; alt çubukta ek düğmesinden sonra aranabilir **kiminle
+  seçicisi** (açık hedef avatar ve adla, liste yukarı açılır; önce **Genel asistan** — kurum açıksa; belge araması
+  kurumda açıksa ipucu "kurum belge bağladıysa erişebildiklerinde de arar" (bağ boşsa ya da kişi bağlı koleksiyonu
+  göremiyorsa araç verilmez; metin iki durumda da doğru), değilse dokümansız —, sonra kişinin asistanları; geçmişten
+  açılan koleksiyon sohbeti de seçenek; ↑ ↓ Enter Esc). Bu düzen yalnızca Sohbet ekranında (`ChatConversation`
+  `welcome` seçeneği); Dene ve koleksiyon sohbeti bugünkü düzende.
+- **Geçmiş paneli (GSA Kabul 2, K1):** varsayılan kapalı; başlık satırındaki **Geçmiş** düğmesiyle açılır, paneldeki
+  "Geçmişi kapat" ile kapanır (`aria-expanded`, `aria-controls`; kapanınca odak Geçmiş düğmesine döner). Açık / kapalı
+  durumu sekmede hatırlanır (`STORAGE_KEYS.chatHistoryOpen`), yeni oturumda kapalı. Panelde **Yeni sohbet**, geçmişte
+  arama ve kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
+  Başlık satırında açık konuşmanın başlığı (yoksa "Yeni sohbet"). Mobilde geçmiş düğmesi ("Geçmişi aç") çekmeceyi
+  açar, başlık satırında ayrıca Yeni sohbet (+). Sohbetleri yalnızca kişi görür (ADR-032).
+- **Kişisel projeler (KPA, ADR-110):** geçmiş panelinde Sohbetler'in üstünde **Projeler** bölümü: en son güncellenen 4
+  proje, "Tüm projeler (N)" ve + (Yeni proje); proje yoksa yönlendiren cümle ("… proje aç"), sınır doluysa + pasif ve
+  "Proje sınırın doldu (N / M)…". **Tüm projeler** sayfası: kartlar (ad, talimatın ilk satırı ya da "Talimat yok", sohbet
+  sayısı ve güncelleme tarihi), "N / M proje", Yeni proje; dört durum. **Proje sayfası:** ad, "Yalnızca sen görürsün ·
+  N sohbet", Düzenle / Sil; yazma alanı (asistan seçicinin yerinde "Proje: <ad>" çipi; proje sohbeti yalnızca genel
+  asistanla), altında "Bu projedeki sohbetler" (`GET /conversations?project_id=`), yanda (dar ekranda altta) talimat
+  kartı: saklanan metin (kayıtta maskelendiyse maskeli hâli; ekranda ayrıca not yok), "N / M karakter", talimat yoksa ne
+  yazılacağı. İlk iletiyle başlık ve kart kalkar, yazışma düzenine geçilir (akan cevap kesilmez); proje sohbetinin
+  üstünde "<ad> projesinde · proje talimatıyla", başlık satırında konum "Projeler › <ad>" / "<ad> › <sohbet>". Yeni
+  sohbet `project_id` ile açılır; devamda yalnızca `conversation_id` gider (proje sunucuda konuşmadan). Geçmişte proje
+  sohbeti proje adıyla. **Form** (yeni ve düzenle tek diyalog; react-hook-form + zod): ad 1–80, talimat isteğe bağlı,
+  sınırı ve sayacı kurumdan (`project_instructions_chars`); `POST` `Idempotency-Key`, düzenlemede yalnızca değişen alan.
+  Kayıtta koruma engeli talimatın altında talimata özgü metinle (`errorMessage(error, "instructions")`), sınır dolu /
+  koruma servisi yok formun altında. **Silme onayı** sohbet sayısıyla (`conversation_count`): "Projeyi ve N sohbeti sil".
+  **404** `project_not_found`: "Proje bulunamadı" (varlığı ele vermez, kurum yöneticilerinin de açamadığını söyler).
+  **Kurumda kapalı** (`projects_per_user = 0`): Projeler bölümü yok, proje adresleri "Projeler kurumunda kapalı" ekranı
+  (403 `projects_disabled` de aynı ekran; projelerin silinmediğini söyler), eski proje sohbeti talimatsız sürer ve yazma
+  alanının üstünde bunu söyleyen şerit; geçmişte proje adı yerine hedef adı. **Genel asistan kapalıysa** da Projeler
+  yok; proje adresleri nedeni o olan "Genel sohbet kurumunda kapalı" ekranı ("Sohbete dön" kurumun ilk asistanına),
+  proje şeridi yok. Panelde "Proje talimatı (karakter; 0 = talimat yazılamaz)", 0 "kapalı" görünür.
+- Ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır, başlık satırı yerinde kalır.
 - Geçmişte arama (başlık ve hedef adı; Türkçe harf ve aksan duyarsız). Sekme arkadayken koşu biterse ya da onay beklemeye
   geçerse başlık "● Tamamlandı · …" / "● Onayını bekliyor · …"; sekmeye dönünce kalkar (Playground'da da).
 - Durum URL'de: konuşma paylaşılabilir, geri tuşu çalışır. 👍/👎 her cevapta; paylaşım yalnızca asistanlarda.
+- **Uzun ileti (GSA Kabul 6):** bir iletinin sınırı kurumdan (`chat_message_max_chars`, `useTenantLimits`; yüklenene
+  kadar önerilen varsayılan 60.000; panelde "Sohbette bir iletinin uzunluğu"). Portaldaki bütün sohbet alanlarında
+  aynı (Sohbet, Dene, koleksiyon sohbeti; gömülü pencere 4.000 sabit). Yazma alanı yazdıkça büyür, ekranın yaklaşık
+  yarısından sonra içinde kayar; `maxLength` yok, yapıştırılan metin kesilmez. Sınır baş / sondaki boşluk olmadan
+  sayılır. Sınırın %90'ından sonra alt çubukta "Kalan N karakter", aşınca "N karakter fazla", yazma alanının üstünde
+  uyarı ("İleti en çok N karakter olabilir. Metni kısalt ya da dosya olarak ekle."; ek yoksa yalnız "Metni kısalt."),
+  kutu kırmızı çerçeveli, alan `aria-invalid`; Gönder pasif, Enter göndermez. Sayaç canlı bölgede (`aria-live`).
+  Sohbet ekranında dar ekranda sayaç alt çubuğun üstünde kendi satırında, Gönder yalnız simge (ad ekran okuyucuda).
+  İçerik denetimi (kurum yöneticisi için): 6.000 karakteri aşan iletide anlam denetimi iletinin başından ve sonundan
+  toplam 6.000 karaktere bakar; kural denetimi (kişisel veri maskesi, yasak ifade) iletinin tamamına uygulanır.
 - Genel asistan ayarı Ayarlar › Asistanlar'da (GY, ADR-037 eki; react-hook-form + zod): aç/kapat, kurum talimatı ve
   genel sohbet yetenekleri — **Kod çalıştırma**, **Dosya ekleme**, **Belge araması**, **Kişisel bellek**, **Planlama** (varsayılan
   açık; çok adımlı işte gerektiğinde plan çıkarıp adım adım yürütür, kapalıyken genel asistan plan yapmaz),
-  **İnternette arama** (varsayılan kapalı), **Grafik** ve **Sunum** (GY 9c, varsayılan açık); her biri kurum
-  anahtarı, yanıtta alan yoksa varsayılan. İnternette arama açıkken yurt dışı aktarım notu
+  **İnternette arama** (varsayılan kapalı), **Grafik** ve **Sunum** (GY 9c, varsayılan açık), **Sesli görüşme**
+  (GSA K2, varsayılan kapalı; yardım metni: sesli görüşme belge araması ve öteki yetenek anahtarları olmadan çalışır,
+  yazısı denetim için saklanır, ses saklanmaz); her biri kurum anahtarı, yanıtta alan yoksa varsayılan. İnternette arama açıkken yurt dışı aktarım notu
   (`lib/web-search/transfer-note`); belge araması ya da dosya ekleme de açıksa "belge ve dosya içeriğinden parçalar
   arama sorgusuna girebilir" uyarısı; kurulumda ya da kurumda (Koruma › İnternette arama) kapalıysa not. Sunum açıkken
   kurulumda (`features.presentations`) kapalıysa kurulum notu, kurumda (`limits.presentations_allowed`) kapalıysa
@@ -499,13 +558,45 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   gruplarının gördüğünde arar, API anahtarı ve görevlerde genel asistan belge aramaz. Koleksiyon seçilmemişse
   yönlendiren not. İzinsiz kullanıcı anahtarları salt okunur görür, koleksiyonları görmez (istek de atılmaz). Kayıtta
   önce koleksiyon bağı (404 / 409 alanın altına), sonra ayar.
-- Sohbette genel hedefte dosya ekleme kapalıysa 📎 ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
+- **"+" menüsü (GSA Kabul 3):** Sohbet ekranında ataç yerine "+" (Radix menü; klavye, Esc, odak); satırı "Dosya veya
+  resim ekle" (resim kapalıysa "Dosya ekle"), türler satırın altında, sınır doluysa satır pasif ve "En çok N dosya";
+  altında "sürükleyip bırakabilirsin de" notu. Kabul listesi, sınır ve kurum anahtarları ek düğmesiyle aynı (GR kuralı
+  aynen); dosya ekleme kapalıysa "+" yok. Dene ve koleksiyon sohbetinde ataç düğmesi aynen.
+- **Mikrofonla yazdırma (GSA Kabul 4):** alt çubukta "Konuşarak yaz" (mikrofon); yalnızca `voice.use` izni olan ve
+  konuşma tanıma kurulumda açıkken (`GET /voice/availability` `stt`), tarayıcı kaydı destekliyorsa. Kayıtta yazı
+  kutusunun üstünde şerit: süre, "Dinliyorum… bitince yazıya dökülüp buraya eklenir, kendiliğinden gönderilmez"
+  (canlı bölge; süre duyurulmaz), İptal / Bitir; en çok 3 dakika. Döküm (`POST /voice/transcriptions`, arayüz dili)
+  yazma alanındaki metnin sonuna eklenir, gönderilmez; ses sunucuda saklanmaz. Döküm yazılan metinle aynı davranır:
+  gönderilene kadar sekme taslağında (sessionStorage) durur, sekme kapanınca gider; kayıt sürerken ekrandan çıkılırsa
+  kayıt atılır, yazıya dökülmez. Mikrofon izni reddedilirse ne
+  yapılacağını söyleyen mesaj; 503 `speech_disabled` / 413 `audio_too_large` `errors.ts` metniyle.
+- **Genel sohbette sesli görüşme (GSA Kabul 5):** Ayarlar'daki **Sesli görüşme** anahtarı açık ve kişinin `voice.use`
+  izni varsa alt çubukta "Sesli görüşme başlat" (dalga simgesi; Sohbet ekranında asistanlarda da bu simge ve ad).
+  Bilet `POST /voice/agent/sessions` `{general: true}`; not: genel sohbetin sesli görüşmesi belge araması ve öteki
+  yetenekler olmadan çalışır, bu sohbete yazılmaz, yazısı `voice_call_retention_days` saklanır ve kurumda görüşme
+  kayıtlarını görme yetkisi olanlar (`voice.calls.view`) okuyabilir, ses saklanmaz. Saklama ve okuma bilgisi
+  düğmeye basmadan önce de görünür (yazma alanının altındaki not satırı). Ayarlar'daki anahtarı kapatmak yeni
+  görüşmeleri engeller; o anda açık görüşme kurumun görüşme süresi dolana kadar sürer.
+- Sohbette genel hedefte dosya ekleme kapalıysa "+" ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
   ile reddeder); kod çalıştırma ve dosya ekleme ikisi de açıksa ek ham hâliyle de yüklenir (`raw=true`, 24 saat).
   Kurum ayarı okunamazsa genel hedefte ek düğmesi gösterilmez.
 - **Dosya ekleme (ADR-038):** 📎 ya da sürükle-bırak; ileti başına en çok 3 (kurum kısıtı). Çip: okunuyor /
   karakter sayısı ("sınırda kırpıldı") / hata (taranmış PDF, parolalı vb. ne yapılacağıyla). Gönderilen iletide
   ek çipleri; geçmişten açılınca da görünür. Not: "dosyanın metni bu sohbetle saklanır; dosyanın kendisi
   saklanmaz". Yalnızca Sohbet ekranında (asistan, genel asistan ve geçmişten açılan koleksiyon sohbeti).
+- **Resim eki (GR, K4–K6):** seçicide PNG, JPEG, WebP yalnızca hedef resim görüyorsa (asistanın yayın sürümünün modeli
+  ya da genel sohbetin modeli: vitrin / genel asistan `image_input`), kurumda "Sohbette resim" açıksa (`/tenants/me` ›
+  `limits.image_input_allowed`; kısıt gelmezse kapalı) ve genel hedefte dosya ekleme açıksa; düğme "Dosya veya resim
+  ekle". Kural `lib/chat/images.ts`, önce hedefin görmesi sonra kurum anahtarı; koleksiyon sohbeti resim almaz.
+  Playground'da (Dene) hedef denenen modeldir (`GET /models` `vision`; kaydedilmemiş model seçimi de), kurum anahtarı
+  aynı. Resim almayan hedefe resim (sürükle-bırak ya da "bütün dosyalar") yüklenmez; çipte `errors.ts` metni, ne
+  yapılacağıyla: "Bu asistan resim okuyamıyor. Resmi kaldır ya da resim okuyabilen bir asistan seç." / "Kurumunuzda
+  sohbette resim kapalı. Kurum yöneticisi Ayarlar › Kurum bölümünden açabilir." Hazır resim çipi tarayıcıda okunan
+  `data:` önizleme (`FileReader`, CSP `img-src 'self' data:`; sunucu resmi hiçbir yanıtta döndürmez), ad, boyut ve
+  "gönderirken küçültülür, konum ve EXIF bilgisi silinir", kaldır. Gönderilen iletide ve geçmişte resmin kendisi
+  değil, resim simgeli ad çipi (`AttachmentOut.image`). Resim açıkken not: "Eklediğin resim bu sohbetle saklanır,
+  sohbet silinince silinir." Asıl yaptırım sunucuda (403 `image_input_not_allowed`, 422 `image_input_unsupported`,
+  `ErrorState`). Asistan Dene ekranı (Playground) resim kararı vermez: seçici yalnız dosya, karar sunucuda.
 
 ### Ekran durumu (sayfa değişince kaybolmaz)
 Sunucuda kaydı olan durum adreste: Playground ve Sohbet'te açık konuşma (`?conversation=`). Kaydedilmemiş taslak sekme
@@ -555,7 +646,7 @@ tavanı aşan blok kartsız düşer, akışta yarım blok görünmez. Tavanlar s
 `/settings` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
 Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları; Genel asistan tam genişlikte, altta), **Görevler** (Tam
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
-owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
+owner/admin), **Kurum** (Saat dilimi ve Sohbette resim — `platform.settings.manage`, aşağıda; Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
 **Gruplar** (YT2; aşağıda), **Entegrasyon**
 (MCP, API anahtarları ve webhook'lar bağlantı kartı). Geniş ekranda solda bölüm listesi (yapışkan), dar ekranda üstte
 seçici; bölüm URL'de (`?section=`). Üstte **arama** (Ctrl/⌘+K ile odak, `aria-keyshortcuts`; `?q=`): ayar dizini `app/settings-index.ts` (ad,
@@ -563,6 +654,17 @@ açıklama, anahtar sözcükler; iki dilde, Türkçe harf ve aksan duyarsız); a
 Kod çalıştırma, Soru içgörüleri) da çıkar, bağlantıyla. Sonuca tıklayınca bölüm açılır, ayara kayar ve kısa süre
 vurgulanır (`#<id>`, `data-highlight`); sonuç yoksa önerilen sözcükler. Eski adresler yönlenir: `/guardrails` → Güvenlik, `/sso`
 → Kurum, `/assistants?tab=settings` → Asistanlar. Görevler sayfasının başlığında "Görev ayarları" bağlantısı.
+
+**Sohbette resim (GR, K4):** Kurum bölümünde, Saat diliminin altında tek anahtar; kurumun bütün yollarında (portal,
+asistan API'si, doğrudan model API'si) resmi açar ya da kapatır (varsayılan açık). Değer `/tenants/me` ›
+`limits.image_input_allowed`, yazma `PUT /tenants/me/image-input` (`{allowed, reason?}`); yalnızca
+`platform.settings.manage` görür ve değiştirir (izinsiz kişide bölümde yok; bileşen izinsiz kullanılırsa salt okunur ve
+"kurum ayarlarını yönetme izni olan kişi değiştirir"). Sunum hazırlama anahtarıyla aynı form
+(`components/shared/setting-switch-form`, şema `lib/flag-setting`): anahtar değişince isteğe bağlı gerekçe (en çok 300,
+denetim kaydına), Kaydet / Vazgeç, onaysız; kaydedince `/tenants/me` yenilenir (sohbetin ek düğmesi aynı değeri
+okur). Dört durum: iskelet, hata + Tekrar dene, dolu (açık / kapalı açıklaması; kısıt gelmezse kapalı). Her zaman
+görünen not: "Kapatınca resim hiçbir yoldan modele gitmez: portal, asistan API'si ve doğrudan model API'si. Eski
+konuşmalardaki resimler yalnız adıyla görünür. Değişiklik denetim kaydına yazılır." Ayar dizininde "Sohbette resim".
 
 ### Ayarlar › Roller ve Gruplar (YT2, ADR-092)
 Kaynak Keycloak (kurum realm'i); ekranlar `features/access/`. Her değişiklikte "en geç 5 dakikada etkinleşir" notu
@@ -659,7 +761,7 @@ izinli ya da engellenen alan adları listesi (alan adı, not, tarih; satırda Ka
 "Liste boş: hiçbir yere bağlanamaz", açık kipte "Engel yok"; öteki listede saklananların sayısı. Ekleme formu (Alan adı
 + joker örneği, Not) ve **Toplu ekle** penceresi (yapıştırma ya da .txt / .csv, sayaç, sonuçta eklenen ve atlananlar
 nedeniyle; IE).
-Asistan formunun Yetenekler adımında Kod çalıştırma kartı açıkken altında **İnternete çıkabilir** anahtarı; gözden
+Asistan formunun Yetenekler › Araçlar'ında Kod çalıştırma satırı seçiliyken altında **İnternete çıkabilir** anahtarı; gözden
 geçirmede rozet; sürüm farkında ayar olarak görünür.
 
 ### MCP (1.10.8)
@@ -682,25 +784,25 @@ Asistan formunun ③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı aç
 varsa **Onaylı yazma** anahtarı (varsayılan kapalı, hangi araçların geleceği yazılı). Cevap adımlarında "Bağlı
 sistemi sorguladı" / "Onayını istedi".
 
-**Kod çalıştırma (H5, ADR-042):** asistan formu ③ Yetenekler'in sonunda "Kod çalıştırma (sandbox)" kartı
-(anahtar + ne yaptığı, ağsız / yalıtılmış olduğu, hangi kanallarda çalıştığı); betikli skill seçili ama anahtar
-kapalıysa uyarı. Özet panelinde "Kod çalıştırma" rozeti. Sohbette adım "Kod çalıştırdı (python)" — açılınca kod ve
+**Kod çalıştırma (H5, ADR-042):** asistan formu ③ Yetenekler › Araçlar › Hesap ve kod'da "Kod çalıştırma (sandbox)"
+satırı (kutucuk + kısa açıklama; seçilince ne yaptığı, ağsız / yalıtılmış olduğu, hangi kanallarda çalıştığı); betikli
+skill seçili ama satır seçili değilse uyarı. Özetin Araçlar satırında "Kod çalıştırma". Sohbette adım "Kod çalıştırdı (python)" — açılınca kod ve
 çıktı; cevabın altında **dosya kartları** (ad, boyut, indir). Kod çalıştırması açık asistana eklenen dosyada not
 "dosyanın kendisi 24 saat saklanır".
 
 **Şablon olarak dışa aktar (SD):** asistan sayfasının başlığında "Arşivle"nin yanında (owner / admin, arşivde değilken);
 yayındaki sürümü (yoksa taslağı) katalog YAML'ı olarak indirir; bildirim neyin dosyaya girmediğini söyler.
 
-**Web tarayıcısı (TA, ADR-078):** ③ Yetenekler'de Kod çalıştırma kartının altında "Web tarayıcısı" kartı (anahtar +
-ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadığı). Platform kapalıyken (`features.browser`)
-devre dışı ve açıklamalı; açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Koruma › İnternet erişimi bağlantısı. Özet
-panelinde "Web tarayıcısı" rozeti. Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
+**Web tarayıcısı (TA, ADR-078):** ③ Yetenekler › Araçlar › İnternet'te "Web tarayıcısı" satırı (kutucuk + kısa
+açıklama; seçilince ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadığı). Platform kapalıyken
+(`features.browser`) devre dışı, "Kurulumda kapalı" rozeti ve açıklama; açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Koruma › İnternet erişimi bağlantısı. Özetin
+Araçlar satırında "Web tarayıcısı". Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
 
-**Sunum hazırla (SM, ADR-108):** ③ Yetenekler'de İnternette ara kartının altında "Sunum hazırla" kartı: seçilince
-`tools`'a `create_presentation` girer (araç sayısına dahil, Araçlar kutucuklarında yok). Kurulumda sunum motoru kapalıysa
-(`/auth/me` › `features.presentations`) kart pasif ve not görünür; seçili kalmışsa kapatılabilir. Açıkken Ayarlar › Sunum
+**Sunum hazırla (SM, ADR-108):** ③ Yetenekler › Araçlar › Belge üretimi'nde "Sunum hazırla" satırı: seçilince
+`tools`'a `create_presentation` girer (araç sayısına dahil). Kurulumda sunum motoru kapalıysa
+(`/auth/me` › `features.presentations`) satır pasif, "Kurulumda kapalı" rozeti ve not; seçili kalmışsa kapatılabilir. Açıkken Ayarlar › Sunum
 şablonları bağlantısı. Kurumda sunum hazırlama kapalıysa (GY 9c; `/tenants/me` › `limits.presentations_allowed`,
-`useTenantLimits`) kart yine pasif ve notlu; seçim silinmez, kurum açınca geri gelir. Notta `docgen.templates.manage`
+`useTenantLimits`) satır yine pasif, "Kurumda kapalı" rozeti ve not; seçim silinmez, kurum açınca geri gelir. Notta `docgen.templates.manage`
 izinliye Ayarlar › Sunum şablonları bağlantısı, öbürüne "kurum yöneticisi açınca asistan sunum hazırlar" (izin
 sihirbaza `canManagePresentations` propuyla rotadan gelir). Sohbette adım "Sunum hazırladı: “<başlık>”".
 
@@ -720,7 +822,7 @@ kurumdan, `useTenantLimits`); tür ve boyut ön denetimi istemcide, red nedeni (
 hata kutusunda Türkçe (`lib/errors-docgen.ts`). Tablo: şablon, yerleşimler ("12 / 12" ya da eksik yerleşimlerin Türkçe adı), yükleyen, tarih, logo, boyut (dar ekranda gizli), durum (Varsayılan rozeti);
 satır işlemleri Varsayılan yap / kaldır, Yeniden adlandır, Logo yükle / değiştir / kaldır (PNG / JPEG), Sil (onaylı).
 
-**Arama kipi (RM):** ③ Yetenekler › Araçlar'da **Dokümanlarda ara** seçiliyken altında "Arama kipi" kartı (radyo grubu,
+**Arama kipi (RM):** ② Bilgi tabanı › Belgeleri nasıl kullansın?'da (ATA K1) **Dokümanlarda ara** seçiliyken altında "Arama kipi" kartı (radyo grubu,
 `components/ui/radio-group.tsx`; ok tuşlarıyla seçilir): **Gerektiğinde ara** (`routed`) — "Kısa bir ön kontrol,
 sorunun dokümanlarda arama gerektirip gerektirmediğine karar verir. Selamlaşma ve sohbette arama yapılmaz."; **Model
 karar versin** (`auto`, "Önerilen" rozeti, AKK K4) — "Model aramaya kendisi karar verir. Güçlü modelde hızlıdır; küçük
@@ -747,10 +849,14 @@ ve **Tekrar** (1 / 2 / 3 / 5 kez, DG): sonuçta soru başına "2/3" ve "kararsı
 katmanının yakaladığı sorunlar; özet satırında "Kararsız soru". Adaylar'da **Senaryo olarak kaydet** (soru "Bağlı
 sistemden kaydet" alanına gelir). Asistan sağlığında **Güvenilirlik** kartı (yeniden denenen model hataları,
 nedene göre). Argüman örüntüsünde tip önekleri: `sayı:` `metin:` `dizi:` `nesne:` `mantıksal:` (ör. `sayı:=2`).
-③ Yetenekler'de "Diğer asistanlar" (yayınlanmış asistanlar, seçilince "Ne zaman sorulsun?"). Yaşam döngüsü
+③ Yetenekler › **Alt asistanlar** (ATA): "Başka asistana sor" — yayınlanmış, kendisi olmayan asistanlar; ad ve
+açıklamada arama (seçili olan aramada da görünür; açılıştaki seçim üstte); seçilince "Ne zaman sorulsun?"; seçim sınırı
+kurumdan (`delegates_per_assistant`), dolunca seçilmeyen satırda "Sınır doldu"; sunucunun `delegate_cycle` (iki yönlü
+bağ) ve `delegate_invalid` hatası bu bölümde, kayıtta adım buraya döner (döngü önceden tahmin edilmez, K3). Aynı
+bölümde "Alt görevler" › **İşi alt görevlere böl** (K2). Yaşam döngüsü
 şeridinde "Teste yayınla", test sürümü üretimden farklıysa "Testte: vN" rozeti ve "Üretime al" (kurallar ve
 üretime göre fark); Sürümler'de "Testte" rozeti; gömme panelinde ortam seçimi; API sekmesinde `@test` notu. Sohbet
-adımında "Asistana sordu: <ad> — “soru”" ve altında alt asistanın adımları (H14: iki seviye). H14 (ADR-054): "Diğer
+adımında "Asistana sordu: <ad> — “soru”" ve altında alt asistanın adımları (H14: iki seviye). H14 (ADR-054): "Alt
 asistanlar" açıklaması (iş verebilir, birden çok asistana aynı anda, yazma onaya gelir, en çok iki seviye); her
 seçenekte alt asistanın bilgisi ("Onaylı yazma açık: yazma işlemleri onayına gelir", "Kendi alt asistanları: …").
 Onay kartında öneriyi alt asistan yaptıysa "Alt asistan <ad> bunu yapmak istiyor" (gömülü pencerede de).
@@ -790,7 +896,9 @@ kurum skill'inde yayın durumu. Önizleme çekmecesi: biçimli yönerge, dosyala
 önerisi, tür seçimi (Görev / Biçim, açıklamalı), açıklama ("model bu metne bakıp ne zaman kullanacağına karar
 verir"), yönerge (karakter sayacı), ek dosyalar (görevde), yaşam döngüsü şeridi + Yayınla penceresi (istem
 enjeksiyonu uyarıları, yayındakine göre fark, sürüm notu), Sürümler (fark + "Bu sürüme dön"), Kullanan asistanlar,
-Sil. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplarında; kurum skill'inde "Kurum · vN",
+Sil. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplarında, tek satır; ad, açıklama ve kategoride
+arama ("N sonuç", eşleşme yoksa yönlendiren metin); açılıştaki seçili ve bağlantının önerdiği üstte, sonra ada göre
+(sıra tıklamayla kaymaz); kategori rozeti; kurum skill'inde "Kurum · vN",
 seçili bağlantının önerdiğinde "Önerilen" rozeti; silinmiş skill seçiliyse uyarı + "Seçimden çıkar". Yayın
 penceresi skill güncellemelerini listeler ("Skill güncellendi: X v1 → v2"); sohbet adımında "Skill yüklendi: X".
 
@@ -881,7 +989,7 @@ seviye uyarısı: sessiz / bozuk / iyi; en kısa süre dolmadan gönderilmez) �
 
 ### Ses kanalı (SES S6)
 
-Sihirbazın "Yetenekler" adımında **Ses kanalı** kartı (tarayıcı kartının altında): açma anahtarı; açıkken ses seçici
+Sihirbazın "Yetenekler" adımında **Sesli görüşme** bölümünde **Ses kanalı** kartı (ATA): açma anahtarı; açıkken ses seçici
 (hazır sesler + "(kurum sesi)"; ses rolü yoksa "Varsayılan" ve "ayar saklanır" notu), "Kullanıcı söze girince asistan
 sussun", **Seste düşünme** (RE; asistanın modelinin seviyeleri, varsayılan "Model varsayılanı (Kapalı)", yeni
 asistanda da öneri almaz; yardım "Açmak cevabı geciktirir; seste Kapalı önerilir."; model değişince listede olmayan
@@ -897,7 +1005,7 @@ süresi doldu (4401) / kurum sınırı dolu (4429) / servis dolu (4503) / bağla
 saklanır (S6b), ses saklanmaz.
 
 **Sesli sohbet (Playground, Sohbet):** ses kanalı açık, yayındaki asistanda yazı kutusunda mikrofon düğmesi ("Sesli
-konuş"; genel asistan ve doküman asistanında yok). Basınca sohbetin yerine sesli görünüm: ortada küre (asistanın
+konuş"; Sohbet ekranında "Sesli görüşme başlat"; genel asistanda kurum anahtarıyla (GSA), doküman asistanında yok). Basınca sohbetin yerine sesli görünüm: ortada küre (asistanın
 avatarıyla), durum satırı, canlı yazı; "Görüşmeyi bitir", bitince "Yeniden başlat" / "Yazılı sohbete dön". Yazılı turlar
 arkada korunur; sesli görüşme sohbete yazılmaz, ses saklanmaz, yayındaki sürümle yapılır (Playground'da kaydedilmemiş
 ayarlar sese yansımaz; not satırı söyler). Görüşmenin yazısı denetim için `voice_call_retention_days` saklanır
@@ -912,7 +1020,7 @@ ve yazıyla. Sihirbazın "Sesli dene"sinde de aynı küre (ortada mikrofon simge
 
 ### Görüşme sonucu (GS, ADR-100)
 
-- **Sihirbaz › Yetenekler:** ses kanalı açıkken kartın altında **Görüşme sonucu** kartı (K13). "Görüşme sonucunu
+- **Sihirbaz › Yetenekler › Sesli görüşme:** ses kanalı açıkken kartın altında **Görüşme sonucu** kartı (K13). "Görüşme sonucunu
   kaydet" anahtarı (varsayılan kapalı), şema adı (kısa ad), alan satırları (ad, tür: tam sayı · seçim · evet / hayır ·
   metin · tarih · tarih ve saat · tutar; açıklama; türe göre kural: en az / en çok, seçenekler, en çok karakter, gün
   aralığı, mesai, para birimi; en çok 20 alan) ve **kayıt koşulu** (seçim, evet / hayır ya da tam sayı alanı + değer;

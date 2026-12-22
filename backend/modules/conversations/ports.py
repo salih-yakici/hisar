@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Protocol
 from uuid import UUID
 
-from hisar_core.limits import Limit
+from hisar_core.limits import Limit, LimitsService
 from modules.connections.contract import McpLookup
 from modules.conversations.contract import (
     Attachment,
@@ -16,13 +16,14 @@ from modules.conversations.contract import (
     Conversation,
     Feedback,
     FeedbackInput,
+    Project,
     Satisfaction,
     StoredMessage,
     Target,
 )
 from modules.evaluation.contract import EvalRecords
 from modules.knowledge.contract import CollectionLookup
-from modules.platform.contract import AuditLog, Members, TenantAccount
+from modules.platform.contract import AuditLog, Idempotency, Members, TenantAccount
 from modules.studio.contract import AssistantLookup, GeneralAssistantLookup
 
 
@@ -87,15 +88,19 @@ class ConversationRepository(Protocol):
         """Konuşmaların işaret ettiği (asistan, koleksiyon) kimlikleri — tutarlılık göstergesi (HS)."""
         ...
 
-    async def list(self, user_id: UUID, target: Target | None, limit: int) -> list[Conversation]: ...
+    async def list(self, user_id: UUID, target: Target | None, limit: int,
+                   project_id: UUID | None = None) -> list[Conversation]:
+        """`project_id`: yalnızca o projenin sohbetleri (KPA)."""
+        ...
 
     async def get(self, user_id: UUID, conversation_id: UUID, *, lock: bool = False) -> Conversation | None: ...
 
     async def messages(self, conversation_id: UUID, last: int | None = None) -> list[StoredMessage]: ...
 
     async def create(self, user_id: UUID, target: Target, title: str,
-                     conversation_id: UUID | None = None) -> Conversation:
-        """`conversation_id`: önceden seçilmiş kimlik (sandbox çalışma alanı anahtarı, ADR-053); yoksa üretilir."""
+                     conversation_id: UUID | None = None, project_id: UUID | None = None) -> Conversation:
+        """`conversation_id`: önceden seçilmiş kimlik (sandbox çalışma alanı anahtarı, ADR-053); yoksa üretilir.
+        `project_id`: kişisel projenin sohbeti (KPA; yalnızca genel hedef, sahibinin projesi — bileşik FK)."""
         ...
 
     async def append(self, conversation: Conversation, messages: list[StoredMessage]) -> None: ...
@@ -111,8 +116,37 @@ class ConversationRepository(Protocol):
     async def delete_all(self, user_id: UUID) -> int: ...
 
 
+class ProjectRepository(Protocol):
+    """Kişisel projeler (göç 0128, KPA): her işlem sahibi kullanıcıya süzülü (kurum yöneticisi dahil başkası yok)."""
+
+    async def list(self, user_id: UUID) -> list[Project]:
+        """En son güncellenen önce."""
+        ...
+
+    async def count(self, user_id: UUID) -> int: ...
+
+    async def lock_owner(self, user_id: UUID) -> None:
+        """Kişinin proje yazmalarını işlem sonuna kadar sıralar (eşzamanlı açmada sayı sınırı aşılmaz)."""
+        ...
+
+    async def get(self, user_id: UUID, project_id: UUID) -> Project | None: ...
+
+    async def create(self, user_id: UUID, name: str, instructions: str) -> Project: ...
+
+    async def update(self, user_id: UUID, project_id: UUID, name: str, instructions: str) -> Project | None: ...
+
+    async def conversation_ids(self, user_id: UUID, project_id: UUID) -> list[UUID]:
+        """Projenin sohbetleri (silmede resim anahtarları için)."""
+        ...
+
+    async def delete(self, user_id: UUID, project_id: UUID) -> bool:
+        """Proje ve sohbetleri (CASCADE); yoksa False."""
+        ...
+
+
 class AttachmentRepository(Protocol):
-    """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin; yalnızca sahibi, bağlanmamışken silinebilir."""
+    """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin ya da resim anahtarı (göç 0126, GR); yalnızca sahibi,
+    bağlanmamışken silinebilir."""
 
     async def create(self, user_id: UUID, filename: str, doc_type: str, content: str, *, truncated: bool
                      ) -> Attachment: ...
@@ -123,9 +157,21 @@ class AttachmentRepository(Protocol):
 
     async def link(self, ids: list[UUID], conversation_id: UUID, seq: int) -> None: ...
 
-    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> str | bool: ...
+    async def delete_pending(self, user_id: UUID, attachment_id: UUID) -> Attachment | None:
+        """Silinen gönderilmemiş ek (ham dosyası ya da resmi çağıranca silinir); yoksa None."""
+        ...
 
     async def set_raw(self, attachment_id: UUID, key: str, ttl_h: int) -> None: ...
+
+    async def create_image(self, user_id: UUID, attachment_id: UUID, filename: str, key: str) -> Attachment:
+        """Resim eki (GR): metinsiz satır, nesne anahtarıyla."""
+        ...
+
+    async def image_keys(self, user_id: UUID, conversation_id: UUID | None = None,
+                         conversation_ids: list[UUID] | None = None) -> list[str]:
+        """Kişinin (verilirse o konuşmanın ya da konuşmaların, ör. bir projenin; KPA) konuşmalarına bağlı resim
+        anahtarları — tek sorgu."""
+        ...
 
 
 class RateLimiter(Protocol):
@@ -142,20 +188,25 @@ class PublishedSkills(Protocol):
 
 
 class ConversationsUnit(Protocol):
-    """Kiracı bağlamlı tek transaction: conversations tabloları + denetim (platform) + kısıtlar. Bileşimin kiracı
-    işlemi sağlar (M6 K3). Diğer modüllerin verisi sahiplerinin dar okuma sözleşmeleriyle: `users`, `tenants`
-    (platform), `assistants`, `general_assistant`, `skills` (studio), `collections` (knowledge), `mcp` (connections),
-    `evals` (evaluation; aday sete eklenir). Maskeleme portunun uygulaması kendi verisini aynı işlemden okur."""
+    """Kiracı bağlamlı tek transaction: conversations tabloları + denetim ve idempotency (platform) + kısıtlar.
+    Bileşimin kiracı işlemi sağlar (M6 K3). Diğer modüllerin verisi sahiplerinin dar okuma sözleşmeleriyle: `users`,
+    `tenants` (platform), `assistants`, `general_assistant`, `skills` (studio), `collections` (knowledge), `mcp`
+    (connections), `evals` (evaluation; aday sete eklenir). Maskeleme portunun uygulaması kendi verisini aynı
+    işlemden okur."""
     @property
     def conversations(self) -> ConversationRepository: ...
     @property
     def attachments(self) -> AttachmentRepository: ...
+    @property
+    def projects(self) -> ProjectRepository: ...
     @property
     def feedback(self) -> FeedbackRepository: ...
     @property
     def questions(self) -> QuestionInsightRepository: ...
     @property
     def audit(self) -> AuditLog: ...
+    @property
+    def idempotency(self) -> Idempotency: ...
     @property
     def users(self) -> Members: ...
     @property
@@ -174,6 +225,12 @@ class ConversationsUnit(Protocol):
     def evals(self) -> EvalRecords: ...
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
+
+    @property
+    def limits(self) -> LimitsService:
+        """Kurumun kısıt değerleri (platform mekanizması, `limit.changed` aynı işlemde). conversations yalnızca kurumun
+        sohbette resim anahtarını (`Limit.IMAGE_INPUT_ALLOWED`, GR K4) aralık içinde yazar; başka kısıt yazmaz."""
+        ...
 
 
 ConversationsScope = Callable[[UUID], AbstractAsyncContextManager[ConversationsUnit]]
@@ -215,5 +272,21 @@ class RetentionStore(Protocol):
 
     async def clear_expired_raw(self) -> int: ...
 
+    def released_images(self) -> list[str]:
+        """Bu kapsamda silinen satırların resim anahtarları (konuşmayla ya da gönderilmeden giden; GR): nesneleri
+        çağıran işlem sonrası siler."""
+        ...
+
+    async def image_keys(self) -> set[str]:
+        """Kurumun bütün resim satırlarının anahtarları (süpürücü yetim nesneyi bununla ayırır)."""
+        ...
+
 
 RetentionScope = Callable[[UUID], AbstractAsyncContextManager[RetentionStore]]
+
+
+class TenantPresence(Protocol):
+    """Kurum kaydı, durumundan bağımsız (bekleyen, reddedilen, askıdaki dahil) hâlâ var mı (GR K9 süpürücüsü,
+    security koşul 6): toptan silmeden önce dizinden ayrı ikinci denetim. Uygulaması bileşimde (platform kaydı)."""
+
+    async def exists(self, tenant_id: UUID) -> bool: ...

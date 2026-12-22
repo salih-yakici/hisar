@@ -1142,7 +1142,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Chat */
+        /**
+         * Chat
+         * @description `project_id` (KPA): yeni sohbeti kişisel projende aç; proje talimatıyla cevaplanır.
+         */
         post: operations["chat_chat_post"];
         delete?: never;
         options?: never;
@@ -1413,8 +1416,9 @@ export interface paths {
         };
         /**
          * List Conversations
-         * @description Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id` ya da
-         *     `kind=general`; süzgeçsiz bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037).
+         * @description Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id`,
+         *     `kind=general` ya da `project_id` (kendi kişisel projenin sohbetleri, KPA); süzgeçsiz bütün konuşmalar (Sohbet
+         *     ekranı geçmişi, ADR-037).
          */
         get: operations["list_conversations_conversations_get"];
         put?: never;
@@ -2444,6 +2448,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Projects
+         * @description Kendi projelerin, en son güncellenen önce.
+         */
+        get: operations["list_projects_projects_get"];
+        put?: never;
+        /**
+         * Create Project
+         * @description Talimat kayıtta kurumun koruma kurallarıyla denetlenir (engel `content_blocked`). `Idempotency-Key`: aynı
+         *     anahtar ve gövdeyle tekrar yeni proje açmaz, ilkini döner.
+         */
+        post: operations["create_project_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project */
+        get: operations["get_project_projects__project_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Project
+         * @description Proje ve sohbetleri silinir (geri alınamaz).
+         */
+        delete: operations["delete_project_projects__project_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Project
+         * @description Değişen talimat yeniden denetlenir; yalnızca ad değişikliği denetlenmez.
+         */
+        patch: operations["update_project_projects__project_id__patch"];
+        trace?: never;
+    };
     "/settings/access-history": {
         parameters: {
             query?: never;
@@ -3318,7 +3372,8 @@ export interface paths {
         };
         /**
          * General Assistant
-         * @description Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY).
+         * @description Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY); genel sohbetin modeli resim
+         *     görüyor mu (GR `image_input`).
          */
         get: operations["general_assistant_tenants_me_general_assistant_get"];
         /**
@@ -3353,6 +3408,26 @@ export interface paths {
          *     `collection_not_found`) ve arşivde olmamalı (409 `collection_archived`).
          */
         put: operations["save_general_assistant_collections_tenants_me_general_assistant_collections_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/image-input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Image Input
+         * @description Kurumun bütün yollarında sohbette resmi açar ya da kapatır (kapalıyken resim hiçbir yoldan modele gitmez).
+         */
+        put: operations["set_image_input_tenants_me_image_input_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5302,7 +5377,7 @@ export interface components {
             /** Message */
             message?: string | null;
             /** Messages */
-            messages?: components["schemas"]["ChatMessageIn"][] | null;
+            messages?: components["schemas"]["PortalChatMessageIn"][] | null;
         };
         /** AssistantCreateIn */
         AssistantCreateIn: {
@@ -5528,6 +5603,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Image Input */
+            image_input?: boolean | null;
             /** Model Name */
             model_name: string;
             /** Name */
@@ -5566,7 +5643,7 @@ export interface components {
             action?: components["schemas"]["ChatActionIn"] | null;
             draft: components["schemas"]["AssistantDraftIn"];
             /** Messages */
-            messages: components["schemas"]["ChatMessageIn"][];
+            messages: components["schemas"]["PortalChatMessageIn"][];
         };
         /**
          * AssistantShowcaseOut
@@ -5599,6 +5676,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Image Input */
+            image_input?: boolean | null;
             /** Model Name */
             model_name: string;
             /** Name */
@@ -5716,7 +5795,8 @@ export interface components {
         };
         /**
          * AttachmentOut
-         * @description Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez.
+         * @description Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez. Resimde (GR) `image` true, `chars` 0;
+         *     resmin kendisi ve nesne anahtarı hiçbir yanıtta dönmez.
          */
         AttachmentOut: {
             /** Chars */
@@ -5728,6 +5808,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Image */
+            image?: boolean | null;
             /** Truncated */
             truncated: boolean;
         };
@@ -5742,7 +5824,8 @@ export interface components {
          * AvailableModelOut
          * @description Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).
          *     `sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste. `reasoning`: Davranış
-         *     adımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez).
+         *     adımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez). `vision`: modelin resim girdisi
+         *     (GR); görmesiz modelde null (ek düğmesi resim kabul etmez).
          */
         AvailableModelOut: {
             /** Context */
@@ -5754,6 +5837,7 @@ export interface components {
             role: string;
             /** Sampling */
             sampling?: components["schemas"]["SamplingParamOut"][] | null;
+            vision?: components["schemas"]["VisionOut"] | null;
         };
         /** AvatarPresetIn */
         AvatarPresetIn: {
@@ -6616,6 +6700,8 @@ export interface components {
             id: string;
             /** Message Count */
             message_count: number;
+            /** Project Id */
+            project_id?: string | null;
             /** Target Id */
             target_id: string | null;
             target_kind: components["schemas"]["TargetKind"];
@@ -7487,6 +7573,8 @@ export interface components {
             reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
+            /** Voice Call */
+            voice_call?: boolean | null;
             /** Web Search */
             web_search?: boolean | null;
         };
@@ -7509,6 +7597,8 @@ export interface components {
             enabled: boolean;
             /** File Upload */
             file_upload?: boolean | null;
+            /** Image Input */
+            image_input?: boolean | null;
             /** Instructions */
             instructions: string;
             /** Plan Mode Allowed */
@@ -7518,6 +7608,8 @@ export interface components {
             reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
+            /** Voice Call */
+            voice_call?: boolean | null;
             /** Web Search */
             web_search?: boolean | null;
         };
@@ -7532,6 +7624,8 @@ export interface components {
             conversation_id?: string | null;
             /** Message */
             message: string;
+            /** Project Id */
+            project_id?: string | null;
         };
         /** GrantOut */
         GrantOut: {
@@ -7914,6 +8008,27 @@ export interface components {
          * @enum {string}
          */
         IdentityMode: "tenant" | "user" | "mixed";
+        /**
+         * ImageInputSettingIn
+         * @description Kurumun sohbette resim anahtarı (GR, K4). Kurum ve kişi yalnızca oturumdan (§7.17); başka alan kabul edilmez.
+         */
+        ImageInputSettingIn: {
+            /** Allowed */
+            allowed: boolean;
+            /**
+             * Reason
+             * @description Denetim kaydındaki gerekçe; boşsa "kurum ayarı"
+             */
+            reason?: string | null;
+        };
+        /**
+         * ImageInputSettingOut
+         * @description Kurumun yeni değeri; okuma `GET /tenants/me` `limits.image_input_allowed`.
+         */
+        ImageInputSettingOut: {
+            /** Allowed */
+            allowed: boolean;
+        };
         /** InstallIn */
         InstallIn: {
             /** Config */
@@ -8801,7 +8916,20 @@ export interface components {
             /** Message */
             message?: string | null;
             /** Messages */
-            messages?: components["schemas"]["ChatMessageIn"][] | null;
+            messages?: components["schemas"]["PortalChatMessageIn"][] | null;
+        };
+        /**
+         * PortalChatMessageIn
+         * @description Portalın durumsuz sohbet iletisi (GSA): gömmenin `ChatMessageIn`'inden ayrı; asıl sınır kurumdan.
+         */
+        PortalChatMessageIn: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
         };
         /** PresentationTemplateOut */
         PresentationTemplateOut: {
@@ -8870,6 +8998,54 @@ export interface components {
         PreviewIn: {
             /** Input */
             input: string;
+        };
+        /** ProjectIn */
+        ProjectIn: {
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ProjectOut
+         * @description Kullanıcının kendi projesi. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).
+         *     `conversation_count`: projenin sohbet sayısı (silme onayı).
+         */
+        ProjectOut: {
+            /** Conversation Count */
+            conversation_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Instructions */
+            instructions: string;
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * ProjectPatchIn
+         * @description Verilen alanlar değişir (en az biri).
+         */
+        ProjectPatchIn: {
+            /** Instructions */
+            instructions?: string | null;
+            /** Name */
+            name?: string | null;
         };
         /**
          * ProvisionStatus
@@ -9542,13 +9718,16 @@ export interface components {
             /** Queue */
             queue?: number | null;
         };
-        /** SessionIn */
+        /**
+         * SessionIn
+         * @description Hedef: tam biri — `assistant_id` (kurumun asistanı) ya da `general: true` (genel sohbet, GSA). İkisi birden,
+         *     hiçbiri ya da `general: false` 422 `validation_error`.
+         */
         SessionIn: {
-            /**
-             * Assistant Id
-             * Format: uuid
-             */
-            assistant_id: string;
+            /** Assistant Id */
+            assistant_id?: string | null;
+            /** General */
+            general?: true | null;
         };
         /** SessionOut */
         SessionOut: {
@@ -11119,6 +11298,14 @@ export interface components {
             source: "platform" | "org";
             /** Version */
             version: number;
+        };
+        /**
+         * VisionOut
+         * @description Modelin resim girdisi (GR): istek başına en çok resim. Küçültme kenarı ve jeton tahmini sunucuda kalır.
+         */
+        VisionOut: {
+            /** Max Images */
+            max_images: number;
         };
         /**
          * VoiceChannelIO
@@ -14178,6 +14365,7 @@ export interface operations {
                 assistant_id?: string | null;
                 collection_id?: string | null;
                 kind?: "general" | null;
+                project_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -16448,6 +16636,156 @@ export interface operations {
             };
         };
     };
+    list_projects_projects_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"][];
+                };
+            };
+        };
+    };
+    create_project_projects_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_projects__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_project_projects__project_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_project_projects__project_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     access_history_settings_access_history_get: {
         parameters: {
             query?: {
@@ -18338,6 +18676,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GeneralAssistantCollectionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_image_input_tenants_me_image_input_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageInputSettingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageInputSettingOut"];
                 };
             };
             /** @description Validation Error */
@@ -21388,6 +21759,7 @@ export const outcomeStatusValues: ReadonlyArray<FlattenedDeepRequired<components
 export const packageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PackageKind"]> = ["open", "sealed"];
 export const planModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlanMode"]> = ["off", "when_needed", "always"];
 export const platformSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformSkillOut"]["source"]> = ["platform", "org"];
+export const portalChatMessageInRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PortalChatMessageIn"]["role"]> = ["user", "assistant"];
 export const provisionStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProvisionStatus"]> = ["provisioning", "ready", "failed"];
 export const publishInTargetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PublishIn"]["target"]> = ["all", "test"];
 export const reasoningEffortValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReasoningEffort"]> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];

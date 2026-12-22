@@ -15,6 +15,7 @@ from modules.conversations.contract.records import (
     Candidate,
     Conversation,
     Feedback,
+    Project,
     QuestionInsightsView,
     StoredMessage,
     Target,
@@ -50,7 +51,9 @@ class Chat(Protocol):
 
     async def ask_general(self, actor: Principal, messages: list[ChatMessage],
                           attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
-                          summary: str | None = None) -> ChatAnswer: ...
+                          summary: str | None = None, project_instructions: str | None = None) -> ChatAnswer:
+        """`project_instructions`: kişisel projenin sunucudaki kayıttan okunan talimatı (KPA); yoksa gönderilmez."""
+        ...
 
     async def stream(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
                      attachments: list[dict[str, Any]] | None = None,
@@ -67,13 +70,18 @@ class Chat(Protocol):
 
     async def stream_general(self, actor: Principal, messages: list[ChatMessage],
                              attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
-                             summary: str | None = None) -> AsyncIterator[ChatEvent]: ...
+                             summary: str | None = None,
+                             project_instructions: str | None = None) -> AsyncIterator[ChatEvent]: ...
 
 
 class Conversations(Protocol):
     """Portal konuşma geçmişi (ADR-032): yalnızca sahibi görür; sohbet cevabı konuşmaya yazılır."""
 
-    async def list(self, actor: Principal, target: Target | None) -> list[Conversation]: ...
+    async def list(self, actor: Principal, target: Target | None, project_id: UUID | None = None
+                   ) -> list[Conversation]:
+        """`project_id`: yalnızca kendi projenin sohbetleri (başkasının projesi 404 `project_not_found`; kurumda
+        projeler kapalıysa 403 `projects_disabled`)."""
+        ...
 
     async def get(self, actor: Principal, conversation_id: UUID) -> tuple[Conversation, list[StoredMessage]]: ...
 
@@ -82,17 +90,50 @@ class Conversations(Protocol):
     async def delete_all(self, actor: Principal) -> int: ...
 
     async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
-                  attachment_ids: list[UUID] | None = None, action: dict[str, Any] | None = None) -> ChatAnswer: ...
+                  attachment_ids: list[UUID] | None = None, action: dict[str, Any] | None = None,
+                  project_id: UUID | None = None) -> ChatAnswer:
+        """`project_id` (KPA): yalnızca genel hedefte yeni sohbet açarken (aksi 422); kendi projen değilse 404
+        `project_not_found`. Proje sohbetine devamda proje konuşmanın kendi kaydından okunur; talimat her turda
+        güncel proje kaydından eklenir, kurumda projeler kapalıysa eklenmez."""
+        ...
 
     async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
-                     attachment_ids: list[UUID] | None = None,
-                     action: dict[str, Any] | None = None) -> AsyncIterator[ChatEvent]: ...
+                     attachment_ids: list[UUID] | None = None, action: dict[str, Any] | None = None,
+                     project_id: UUID | None = None) -> AsyncIterator[ChatEvent]: ...
 
     async def attachments(self, actor: Principal, conversation_id: UUID) -> list[Attachment]: ...
 
     async def draft_attachments(self, actor: Principal, attachment_ids: list[UUID]) -> list[dict[str, Any]]:
         """Taslak deneme (playground, saklanmaz; SB): kullanıcının gönderilmemiş ekleri modele gidecek biçimde.
         Konuşmaya bağlanmaz; bağlanmayan ek süresi dolunca silinir (ADR-038)."""
+        ...
+
+
+class Projects(Protocol):
+    """Kişisel projeler (KPA, ADR-110): yalnızca sahibi görür (kurum yöneticisi dahil başkası, başka kurum, olmayan
+    404 `project_not_found`). Kurumun `projects_per_user` kısıtı 0 ise her işlem 403 `projects_disabled` (veri
+    silinmez). Talimat kayıtta kurumun koruma profiliyle (girdi tarafı) denetlenir: engel `content_blocked`, koruma
+    servisi yok ya da yargıç denetleyemedi 503 `guard_service_unavailable`; saklanan metin denetimin uyguladığı
+    (maskeli) metindir. Ad ve talimat loglanmaz, denetim kaydına yazılmaz."""
+
+    async def list(self, actor: Principal) -> list[Project]:
+        """Kendi projelerin, en son güncellenen önce."""
+        ...
+
+    async def get(self, actor: Principal, project_id: UUID) -> Project: ...
+
+    async def create(self, actor: Principal, name: str, instructions: str = "",
+                     idempotency_key: str | None = None) -> Project:
+        """`idempotency_key`: aynı anahtar ve gövdeyle tekrar yeni proje açmaz, ilkini döner."""
+        ...
+
+    async def update(self, actor: Principal, project_id: UUID, *, name: str | None = None,
+                     instructions: str | None = None) -> Project:
+        """Verilen alanlar değişir; talimat yalnızca değiştiyse ve boş değilse yeniden denetlenir."""
+        ...
+
+    async def delete(self, actor: Principal, project_id: UUID) -> int:
+        """Proje ve sohbetleri (iletiler, ekler, resimler) silinir; silinen sohbet sayısı."""
         ...
 
 

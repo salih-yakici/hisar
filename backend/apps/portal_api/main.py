@@ -7,7 +7,14 @@ from prometheus_client import REGISTRY
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from apps.portal_api.api.connections import mcp
-from apps.portal_api.api.conversations import conversations, general_chat, playground, question_insights
+from apps.portal_api.api.conversations import (
+    conversations,
+    general_chat,
+    image_input,
+    playground,
+    projects,
+    question_insights,
+)
 from apps.portal_api.api.docgen import presentations
 from apps.portal_api.api.docgen import templates as presentation_templates
 from apps.portal_api.api.evaluation import evaluations
@@ -45,6 +52,7 @@ from apps.portal_api.api.voice import lexicon as voice_lexicon
 from apps.portal_api.api.voice import library as voice_library
 from apps.portal_api.api.voice import studio as voice_studio
 from apps.portal_api.config import get_portal_settings
+from apps.portal_api.dependencies import image_store
 from apps.portal_api.wiring.connections import build_provisioning, build_team_sync
 from apps.portal_api.wiring.evaluation import build_eval_runner
 from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES, build_schedules
@@ -57,6 +65,7 @@ from hisar_core import durable, errors, metrics
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls, required
 from hisar_core.db import make_engine, vault_credentials
+from hisar_core.images import BoundedImageCleaner
 from hisar_core.jobs import Queue
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
@@ -95,10 +104,11 @@ ROUTERS = (
     documents.router, skills.router, files.router,
     assistant_dependencies.router,                # /assistants/{id} kalıbından önce
     assistants.router, lifecycle.router, template_export.router, template_updates.router, conversations.router,
-    general_chat.router, evaluations.router, usage.router, overview.router, playground.router, models.router,
+    general_chat.router, projects.router, evaluations.router, usage.router, overview.router, playground.router,
+    models.router,
     guard_profiles.router, guard_floor.router, guard_check.router, guard_activity.router,
     guard_status.router, presentation_templates.router, presentations.router, embed.router, mcp.router,
-    webhooks.router, web_search.router,
+    webhooks.router, web_search.router, image_input.router,
     tasks.router,                                 # otonom görevler (OT O1)
     actions.router,                               # asistan işlemine dört göz (KK-B)
     tasks.public,                                 # görev olay tetiği (OT O2; API ana makinesi)
@@ -169,6 +179,10 @@ def _open_state(app: FastAPI, settings: PortalSettings) -> AsyncEngine:
     app.state.jobs_client = durable.make_client(instances=WORKFLOW_CLASSES)
     app.state.documents_bucket = None     # nesne deposu: ilk kullanımda kurulur (dependencies.get_object_store)
     app.state.sandbox_bucket = None
+    app.state.images_bucket = None        # sohbet resmi (GR): ilk kullanımda (dependencies.image_store)
+    # Resim temizleme (GR): süreç başına tek sınır (eşzamanlı çözme, süre)
+    app.state.image_cleaner = BoundedImageCleaner(concurrency=settings.image_clean_concurrency,
+                                                  timeout_s=settings.image_clean_timeout_s)
     return engine
 
 
@@ -193,7 +207,7 @@ async def _workers(app: FastAPI, engine: AsyncEngine, settings: PortalSettings) 
                  TeamSyncWorkflows(team_sync), ConnectionEvents(team_sync),
                  ProvisionWorkflows(build_provisioning(app.state)),
                  TaskWorkflows(build_task_fire(app.state)),      # otonom görevler (OT O1)
-                 ConversationEvents(), EvaluationEvents(), StudioEvents()]
+                 ConversationEvents(image_store(app.state)), EvaluationEvents(), StudioEvents()]
     # Bütün kuyrukların göstergeleri tek yerden (portal-api kazınıyor)
     collector = durable.JobsCollector(app.state.jobs_client, JOB_QUEUES)
     REGISTRY.register(collector)
@@ -219,7 +233,7 @@ async def _workers(app: FastAPI, engine: AsyncEngine, settings: PortalSettings) 
 async def _close_state(app: FastAPI, engine: AsyncEngine) -> None:
     if getattr(app.state, "egress_http", None) is not None:
         await app.state.egress_http.aclose()
-    for bucket in (app.state.documents_bucket, app.state.sandbox_bucket):
+    for bucket in (app.state.documents_bucket, app.state.sandbox_bucket, app.state.images_bucket):
         if bucket is not None:
             await bucket.aclose()
     await app.state.redis.aclose()

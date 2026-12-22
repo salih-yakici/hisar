@@ -33,10 +33,12 @@ from apps.portal_api.wiring.studio import (
 )
 from apps.portal_api.wiring.views import get_assistant_insights_service
 from apps.shared.api.templates import DefinitionIO, TemplateOut
+from apps.shared.wiring.catalog import get_model_catalog
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.resource_access import Level
 from modules.conversations.contract import Chat, ChatMessage, Conversations, Target, TargetKind
+from modules.inference.contract import ModelCatalog
 from modules.studio.contract import (
     MAX_UPLOAD_BYTES,
     Assistant,
@@ -64,31 +66,40 @@ def definition_in(d: DefinitionIO) -> Definition:
     return Definition.from_dict(d.model_dump())
 
 
-def _card(a: Assistant, catalog: dict[str, Template]) -> dict[str, object]:
+def vision_roles(principal: Principal = Depends(current_principal),
+                 models: ModelCatalog = Depends(get_model_catalog)) -> frozenset[str]:
+    """Kurumun resim gören model rolleri (GR; inference `available_models` `vision`): vitrin, tam görünüm ve genel
+    asistanın `image_input` alanı. Kurum anahtarı (`image_input_allowed`) ayrı, kısıtlardan."""
+    return frozenset(m.role for m in models.available_models(principal.tenant_id) if m.vision is not None)
+
+
+def _card(a: Assistant, catalog: dict[str, Template], vision: frozenset[str]) -> dict[str, object]:
     """Vitrinin görünümden adı ya da biçimi değişen alanları (aynı adlılar `from_attributes` ile)."""
     template = catalog.get(a.template_slug or "")
     return {"model_name": f"assistant:{a.slug}", "template_name": template.name if template else None,
             "verified": is_verified(a, catalog), "voice": a.published_voice,
             "code_exec": a.published_code_exec,     # vitrin: sohbetin çalıştırdığı yayın sürümü (taslak değil)
+            "image_input": None if a.published_model is None else a.published_model in vision,     # GR, yayından
             "example_questions": list(template.example_questions) if template else []}
 
 
-def assistant_view(a: Assistant, catalog: dict[str, Template],
-                   principal: Principal) -> AssistantOut | AssistantShowcaseOut:
+def assistant_view(a: Assistant, catalog: dict[str, Template], principal: Principal,
+                   vision: frozenset[str]) -> AssistantOut | AssistantShowcaseOut:
     """Kademeye göre (YT3 K7): kullanana vitrin, `görür` ve üstüne tanımın tamamı."""
     level = access_level(principal, a)
     assert level is not None                     # servis yalnızca kullanabildiğini döner
     if level < Level.VIEW:
-        return AssistantShowcaseOut.of(a, **_card(a, catalog), access="use")
-    return assistant_out(a, catalog, principal)
+        return AssistantShowcaseOut.of(a, **_card(a, catalog, vision), access="use")
+    return assistant_out(a, catalog, principal, vision)
 
 
-def assistant_out(a: Assistant, catalog: dict[str, Template], principal: Principal) -> AssistantOut:
+def assistant_out(a: Assistant, catalog: dict[str, Template], principal: Principal,
+                  vision: frozenset[str]) -> AssistantOut:
     """Tanımın tamamı: servis kademeyi (görür ve üstü) denetlemiş olmalı."""
     level = access_level(principal, a)
     assert level is not None and level >= Level.VIEW
     groups = can_change_access(principal)        # kademe grupları yalnızca erişimi değiştirebilene
-    return AssistantOut.of(a, **_card(a, catalog), access=level.name.lower(),
+    return AssistantOut.of(a, **_card(a, catalog, vision), access=level.name.lower(),
                            view_groups=a.view_groups if groups else None,
                            edit_groups=a.edit_groups if groups else None,
                            delete_groups=a.delete_groups if groups else None,
@@ -128,42 +139,47 @@ async def preview_chat_stream(body: AssistantPreviewChatIn, principal: Principal
 
 @router.get("/assistants", response_model=list[AssistantView])
 async def list_assistants(principal: Principal = Depends(current_principal),
-                          svc: AssistantDefinitions = Depends(get_assistants_service)):
+                          svc: AssistantDefinitions = Depends(get_assistants_service),
+                          vision: frozenset[str] = Depends(vision_roles)):
     """Kullanabildikleri: kademe başına vitrin (`access: use`) ya da tanım (YT3 K7)."""
     templates = await svc.templates(principal)
-    return [assistant_view(a, templates, principal) for a in await svc.list(principal)]
+    return [assistant_view(a, templates, principal, vision) for a in await svc.list(principal)]
 
 
 @router.post("/assistants", response_model=AssistantOut, status_code=201)
 async def create(body: AssistantCreateIn, principal: Principal = Depends(current_principal),
-                 svc: AssistantDefinitions = Depends(get_assistants_service)):
+                 svc: AssistantDefinitions = Depends(get_assistants_service),
+                 vision: frozenset[str] = Depends(vision_roles)):
     created = await svc.create(principal, body.template_slug, body.name, body.collection_ids, body.description, None,
                                definition_in(body.definition) if body.definition else None)
-    return assistant_out(created, await svc.templates(principal), principal)
+    return assistant_out(created, await svc.templates(principal), principal, vision)
 
 
 @router.get("/assistants/{assistant_id}", response_model=AssistantView)
 async def get(assistant_id: UUID, principal: Principal = Depends(current_principal),
-              svc: AssistantDefinitions = Depends(get_assistants_service)):
+              svc: AssistantDefinitions = Depends(get_assistants_service),
+              vision: frozenset[str] = Depends(vision_roles)):
     """Kullanana vitrin, `görür` ve üstüne tanım (YT3 K7); kullanamayana 404."""
-    return assistant_view(await svc.get(principal, assistant_id), await svc.templates(principal), principal)
+    return assistant_view(await svc.get(principal, assistant_id), await svc.templates(principal), principal, vision)
 
 
 @router.put("/assistants/{assistant_id}", response_model=AssistantOut)
 async def update(assistant_id: UUID, body: AssistantUpdateIn, principal: Principal = Depends(current_principal),
-                 svc: AssistantDefinitions = Depends(get_assistants_service)):
+                 svc: AssistantDefinitions = Depends(get_assistants_service),
+                 vision: frozenset[str] = Depends(vision_roles)):
     updated = await svc.update(principal, assistant_id, body.name, body.description,
                                definition_in(body.definition), body.collection_ids)
-    return assistant_out(updated, await svc.templates(principal), principal)
+    return assistant_out(updated, await svc.templates(principal), principal, vision)
 
 
 @router.put("/assistants/{assistant_id}/access", response_model=AssistantOut)
 async def set_access(assistant_id: UUID, body: AssistantAccessIn, principal: Principal = Depends(current_principal),
-                     svc: AssistantDefinitions = Depends(get_assistants_service)):
+                     svc: AssistantDefinitions = Depends(get_assistants_service),
+                     vision: frozenset[str] = Depends(vision_roles)):
     """Kademe grupları (AY; YT3, yalnızca studio.assistants.manage): yayın gerektirmez, hemen bütün kanallarda."""
     updated = await svc.set_access(principal, assistant_id, AssistantLevels(
         body.allowed_groups, body.view_groups, body.edit_groups, body.delete_groups))
-    return assistant_out(updated, await svc.templates(principal), principal)
+    return assistant_out(updated, await svc.templates(principal), principal, vision)
 
 
 # --- arşiv (AR, ADR-074) ---------------------------------------------------------------------------------
@@ -204,9 +220,10 @@ async def delete(assistant_id: UUID, principal: Principal = Depends(current_prin
 @router.put("/assistants/{assistant_id}/avatar", response_model=AssistantOut)
 async def set_avatar(assistant_id: UUID, body: AvatarPresetIn, principal: Principal = Depends(current_principal),
                      svc: AssistantAppearance = Depends(get_appearance_service),
-                  catalog: dict[str, Template] = Depends(tenant_templates)):
+                  catalog: dict[str, Template] = Depends(tenant_templates),
+                  vision: frozenset[str] = Depends(vision_roles)):
     """Hazır YZ avatarı seç (owner/admin)."""
-    return assistant_out(await svc.set_avatar_preset(principal, assistant_id, body.preset), catalog, principal)
+    return assistant_out(await svc.set_avatar_preset(principal, assistant_id, body.preset), catalog, principal, vision)
 
 
 @router.post(
@@ -216,21 +233,23 @@ async def set_avatar(assistant_id: UUID, body: AvatarPresetIn, principal: Princi
 )
 async def upload_avatar(assistant_id: UUID, request: Request, principal: Principal = Depends(current_principal),
                         svc: AssistantAppearance = Depends(get_appearance_service),
-                  catalog: dict[str, Template] = Depends(tenant_templates)):
+                  catalog: dict[str, Template] = Depends(tenant_templates),
+                  vision: frozenset[str] = Depends(vision_roles)):
     """Kendi avatarını yükle (owner/admin): PNG / JPEG / WebP, ≤ 1 MB, en az 256×256, kareye yakın. Sunucu kare
     kırpar ve 256×256 WebP'ye çevirir (meta veri silinir). Gövde boyutu okunmadan denetlenir."""
     too_large = AppError("avatar_too_large", 413, "Görsel en fazla 1 MB olabilir")
     async with single_file(request, MAX_UPLOAD_BYTES, too_large) as file:
         data = await file.read(MAX_UPLOAD_BYTES + 1)
-    return assistant_out(await svc.upload_avatar(principal, assistant_id, data), catalog, principal)
+    return assistant_out(await svc.upload_avatar(principal, assistant_id, data), catalog, principal, vision)
 
 
 @router.delete("/assistants/{assistant_id}/avatar", response_model=AssistantOut)
 async def reset_avatar(assistant_id: UUID, principal: Principal = Depends(current_principal),
                        svc: AssistantAppearance = Depends(get_appearance_service),
-                  catalog: dict[str, Template] = Depends(tenant_templates)):
+                  catalog: dict[str, Template] = Depends(tenant_templates),
+                  vision: frozenset[str] = Depends(vision_roles)):
     """Varsayılan (addan türetilen hazır) avatara dön; yüklenmiş görsel silinir."""
-    return assistant_out(await svc.reset_avatar(principal, assistant_id), catalog, principal)
+    return assistant_out(await svc.reset_avatar(principal, assistant_id), catalog, principal, vision)
 
 
 @router.get("/assistants/{assistant_id}/avatar.webp", response_class=Response,

@@ -55,6 +55,7 @@ class Assistant:
     # Vitrin (YT3 adım 8a): kanalların çalıştırdığı yayın sürümünde sesli kanal / kod çalıştırma var mı (taslak değil)
     published_voice: bool = False
     published_code_exec: bool = False
+    published_model: str | None = None     # yayın sürümünün model rolü (GR vitrin `image_input`); yayınsızda None
 
     @property
     def grants(self) -> Grants:
@@ -279,14 +280,16 @@ class GeneralSwitch(StrEnum):
     PLAN_MODE_ALLOWED = "plan_mode_allowed"   # plan modu (açık: "Gerektiğinde" kipi; göç 0123)
     CHARTS = "charts"                 # grafik (`chart` biçim skill'i; göç 0124)
     PRESENTATIONS = "presentations"   # sunum (araç ve `presentation` skill'i, kurum sunum kısıtıyla birlikte; göç 0124)
+    VOICE_CALL = "voice_call"         # sesli görüşme (ses bileti genel hedefle; göç 0127, varsayılan kapalı)
 
 
 @dataclass(frozen=True)
 class GeneralAssistantSettings:
     """Sohbet ekranının yerleşik asistanı; talimat agent-service'te temel talimatın ardına eklenir. Satır yoksa
-    varsayılan: açık, talimatsız; anahtarlar sütun varsayılanıyla aynı (göç 0122–0124; eşitliği test denetler). Genel
-    sohbete bağlı koleksiyonlar bu kayıtta değil (`GeneralAssistantSetup`): ayar üyeye de okunur. `reasoning_effort`:
-    genel sohbetin düşünme seviyesi (RE, göç 0125); boş → gönderilmez, sunucu varsayılanı (Qwen4: kapalı)."""
+    varsayılan: açık, talimatsız; anahtarlar sütun varsayılanıyla aynı (göç 0122–0124, 0127; eşitliği test
+    denetler). Genel sohbete bağlı koleksiyonlar bu kayıtta değil (`GeneralAssistantSetup`): ayar üyeye de okunur.
+    `reasoning_effort`: genel sohbetin düşünme seviyesi (RE, göç 0125); boş → gönderilmez, sunucu varsayılanı (Qwen4:
+    kapalı). `voice_call` (GSA, göç 0127): genel sohbette sesli görüşme, varsayılan kapalı."""
     enabled: bool = True
     instructions: str = ""
     changed_by: str | None = None
@@ -299,6 +302,7 @@ class GeneralAssistantSettings:
     plan_mode_allowed: bool = True
     charts: bool = True
     presentations: bool = True
+    voice_call: bool = False
     reasoning_effort: ReasoningEffort | None = None
 
     def switches(self) -> dict[GeneralSwitch, bool]:

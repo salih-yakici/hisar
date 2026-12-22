@@ -187,6 +187,12 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "DELETE /presentation-templates/{template_id}": (Perm.DOCGEN_TEMPLATES_MANAGE,),
     "PUT /presentation-templates/{template_id}/logo": (Perm.DOCGEN_TEMPLATES_MANAGE,),
     "DELETE /presentation-templates/{template_id}/logo": (Perm.DOCGEN_TEMPLATES_MANAGE,),
+    # /projects (KPA: kişisel projeler; sahiplik ve kurum kısıtı serviste)
+    "GET /projects": (Perm.CHAT_USE,),
+    "POST /projects": (Perm.CHAT_USE,),
+    "DELETE /projects/{project_id}": (Perm.CHAT_USE,),
+    "GET /projects/{project_id}": (Perm.CHAT_USE,),
+    "PATCH /projects/{project_id}": (Perm.CHAT_USE,),
     # /settings (YT2: kurum rolleri ve grupları; K4 ayrıntısı — rolün izinleri, kendi erişimi — serviste)
     "GET /settings/groups": (Perm.USERS_VIEW,),
     "POST /settings/groups": (Perm.GROUPS_MANAGE,),
@@ -274,6 +280,8 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /tenants/me/sso/verify-domain": (Perm.SSO_MANAGE, Perm.SSO_VIEW),
     # GY 9e: kurumun sunum anahtarı (okuma `/tenants/me` kısıtlarından); sunum şablonlarını yönetenin izni
     "PUT /tenants/me/presentations": (Perm.DOCGEN_TEMPLATES_MANAGE,),
+    # GR (K4): kurumun sohbette resim anahtarı (okuma `/tenants/me` kısıtlarından); kurum ayarlarının izni
+    "PUT /tenants/me/image-input": (Perm.SETTINGS_MANAGE,),
     "GET /tenants/me/wait-phrases": (Perm.VOICE_USE,),
     "DELETE /tenants/me/wait-phrases/{kind}": (Perm.ASSISTANTS_MANAGE,),
     "PUT /tenants/me/wait-phrases/{kind}": (Perm.ASSISTANTS_MANAGE,),

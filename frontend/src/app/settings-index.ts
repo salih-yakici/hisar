@@ -118,6 +118,14 @@ export const SETTINGS: SettingEntry[] = [
     keywords: ["saat dilimi", "timezone", "time zone", "zaman", "saat", "cron", "iana"],
   },
   {
+    id: "image-input",
+    perm: "platform.settings.manage",
+    section: "org",
+    title: k("Sohbette resim"),
+    description: k("Kişilerin sohbete resim eklemesini aç / kapat; kapalıyken resim hiçbir yoldan modele gitmez."),
+    keywords: ["resim", "görsel", "image", "vision", "fotoğraf", "ekran görüntüsü", "screenshot", "exif"],
+  },
+  {
     id: "enterprise-login",
     perm: "platform.sso.view",
     section: "org",

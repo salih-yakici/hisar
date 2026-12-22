@@ -8,6 +8,7 @@ import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
 import { DOCGEN_ERRORS } from "@/lib/errors-docgen"
+import { PROJECT_ERRORS } from "@/lib/errors-projects"
 import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
@@ -34,6 +35,7 @@ const DOMAIN_TABLES = {
   AGENT_API_ERRORS,
   SSO_ERRORS,
   DOCGEN_ERRORS,
+  PROJECT_ERRORS,
 }
 const UNEXPECTED = messageForCode("unexpected_error")
 
@@ -56,6 +58,16 @@ describe("hata kodu eşlemesi", () => {
     } finally {
       await setLanguage("tr")
     }
+  })
+
+  it("sohbette resim kodları (GR): kaynak docs/03'e eklemeden önce Türkçe karşılığı var", () => {
+    expect(messageForCode("image_input_unsupported")).toBe(
+      "Bu asistan resim okuyamıyor. Resmi kaldır ya da resim okuyabilen bir asistan seç."
+    )
+    expect(messageForCode("image_input_not_allowed")).toBe(
+      "Kurumunuzda sohbette resim kapalı. Kurum yöneticisi Ayarlar › Kurum bölümünden açabilir."
+    )
+    expect(messageForCode("image_store_disabled")).toBe("Resim şu an kaydedilemiyor; biraz sonra tekrar dene.")
   })
 
   it("bilinmeyen kod genel mesaja düşer, ham kod gösterilmez", () => {

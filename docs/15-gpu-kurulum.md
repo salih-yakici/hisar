@@ -78,6 +78,12 @@ toplam 0,92 aynı.
   olduğu için Qwen 3.8'deki kaba hesap (token başına ~0,25 MB) bu modele uymaz.
   Bağlam 1.048.576 token (modelin yerel penceresi, B1M); tam boy istekle eşzamanlılık logdaki "Maximum
   concurrency" satırından okunur (beklenen ~1,9×), kısa isteklerin eşzamanlılığı bundan düşmez.
+- **Görsel girdi (GR):** ana model resim kabul eder (`models.toml` `vision` tablosu ve argümanları, docs/08). Görme
+  kulesi payın içindedir; sunucu adım 0'da (2026-12-20) görmeli açılış ve geri alınmış açılış aynı GPU belleğini
+  (126,1 GiB) ve 1.048.576'nın üstünde KV kapasitesi (5,69 M / 5,82 M jeton) gösterdi (durdurma koşulu yok).
+  Kodlayıcı önbelleği 8192 jeton (KV'den): 2048² resim 4098 jeton → aynı anda en çok iki tam boy resim kodlanır. MTP taslağı resimli istekte metin-tek çalışır (hız düşebilir). Görme argümanı değişince
+  açılışta kodlayıcı satırları ve KV kapasitesi yeniden not edilir; geri dönüş `vision` tablosunu silip
+  `--language-model-only`'yi geri koymaktır.
 - Kapasite yetmezse: ikinci GPU ya da pay ölçümüyle yeniden dağıtım. NVFP4 açılmazsa `--kv-cache-dtype fp8`'e
   dönülür (kapasite düşer). n-gram tablosunu ana belleğe almak TL kararını değiştirir. Koruma modeli Q4'te
   beklemede; geri açılırsa Qwen4 ile birlikte pay ölçüm ister (ADR-025).

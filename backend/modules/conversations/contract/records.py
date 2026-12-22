@@ -46,6 +46,7 @@ class Conversation:
     created_at: datetime
     updated_at: datetime
     target_name: str | None = None    # asistan / koleksiyon adı (liste için); general'de yok
+    project_id: UUID | None = None    # kişisel projenin sohbeti (KPA; yalnızca genel hedef)
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,23 @@ class StoredMessage:
     action: dict[str, Any] | None = None        # {"pending": {...}} | {"decision": {"id", "status"}} (ADR-040)
     # teslim edilen dosya kartları (ADR-042); içerik değil
     files: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+
+
+# --- kişisel proje (KPA, ADR-110) -------------------------------------------------------------------------
+# Saklama CHECK'i (göç 0128); talimatın etkin sınırı kurumun `project_instructions_chars` kısıtı
+PROJECT_NAME_MAX, PROJECT_INSTRUCTIONS_MAX = 80, 4000
+
+
+@dataclass(frozen=True)
+class Project:
+    """Kullanıcının kendi projesi: ad ve kalıcı talimat (kayıtta koruma denetiminden geçmiş, maskeliyse maskeli
+    metin). Yalnızca sahibi görür; `conversation_count` projenin sohbet sayısı (silme onayı)."""
+    id: UUID
+    name: str
+    instructions: str
+    conversation_count: int
+    created_at: datetime
+    updated_at: datetime
 
 
 # --- sohbet eki (ADR-038, ADR-042) ---------------------------------------------------------------------
@@ -74,6 +92,12 @@ class Attachment:
     created_at: datetime | None = None
     raw_key: str | None = None            # kod çalıştırması için saklanan ham dosya (ADR-042), kısa süreli
     raw_expires_at: datetime | None = None
+    image_key: str | None = None          # sohbet resmi (GR): nesne anahtarı; metin yok, yanıtta dönmez
+
+    @property
+    def image(self) -> bool | None:
+        """Resim eki mi (ad çipinde simge); metin ekinde None."""
+        return True if self.image_key else None
 
 
 # --- geri bildirim (ADR-036) ---------------------------------------------------------------------------
@@ -147,8 +171,10 @@ class QuestionInsightsView:
 # --- olay tüketicileri (HS): DBOS iş akışı adları; abone listesi süreçte (portal-api) ------------------------
 ON_COLLECTION_DELETED = "conversations.on_collection_deleted"
 ON_ASSISTANT_DELETED = "conversations.on_assistant_deleted"
+ON_USER_REMOVED = "conversations.on_user_removed"           # platform.user_removed: kişinin sohbet resimleri (GR)
 EVENTS_CLASS = "conversations.events"       # DBOS sınıf adı (ADR-096)
-WORKFLOW_CLASSES: Mapping[str, str] = {ON_COLLECTION_DELETED: EVENTS_CLASS, ON_ASSISTANT_DELETED: EVENTS_CLASS}
+WORKFLOW_CLASSES: Mapping[str, str] = {ON_COLLECTION_DELETED: EVENTS_CLASS, ON_ASSISTANT_DELETED: EVENTS_CLASS,
+                                       ON_USER_REMOVED: EVENTS_CLASS}
 
 
 class QuestionSettings(Protocol):

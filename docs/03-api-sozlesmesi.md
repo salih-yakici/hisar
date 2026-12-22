@@ -102,6 +102,7 @@ GET    /tenants/me                      → {id, name, slug, status, limits, tim
                                           alan skill_format_body_max_chars = min(skill_body_max_chars,
                                           FORMAT_BODY_MAX); timezone: kurumun saat dilimi)
 PUT    /tenants/me/timezone {timezone: IANA adı | null}   (platform.settings.manage) → {timezone}
+PUT    /tenants/me/image-input {allowed, reason? (≤ 300)}   (platform.settings.manage) → {allowed}
 
 - **Saat dilimi (DZ3 A5):** `timezone` IANA adıdır (`zoneinfo.available_timezones()`; değilse `validation_error`
   422); boş / `null` kurulum varsayılanına döner (`DEFAULT_TIMEZONE`, varsayılan `Europe/Istanbul`). İzin
@@ -110,6 +111,14 @@ PUT    /tenants/me/timezone {timezone: IANA adı | null}   (platform.settings.ma
   görüşme günleri / haftaları ve toplu işin gece penceresi kurumun diliminde. Değişince `tenant.timezone_changed`
   denetim kaydı ve olay (`platform.tenant_timezone_changed`): görevlerin cron kayıtları yeni dilimle yeniden kurulur;
   sınırlar değerlendirme anındaki dilimle hesaplandığından değişiklik bir sonraki gün / ay sınırından etkili.
+- **Sohbette resim (GR, K4):** `allowed` = kısıt bayrağı `image_input_allowed` (önerilen varsayılan açık; kurumun
+  kararı, operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden`). Kapalıyken resim hiçbir yoldan
+  (portal sohbeti, asistan API'si, doğrudan model API'si) modele gitmez: istek 403 `image_input_not_allowed` alır;
+  değer her istekte ve her koşuda yeniden okunur, okunamazsa istek reddedilir. Okuma ayrı uç değil: `GET /tenants/me`
+  › `limits.image_input_allowed` (0 / 1). İzin `platform.settings.manage` (varsayılan owner, admin; yetersizse 403,
+  değer değişmez). Değişiklik `limit.changed` denetim kaydıdır (aynı işlemde): `by` = `kurum:<oturumdaki kimlik>`,
+  gerekçe verilmezse "kurum ayarı". Gövdede kurum, kullanıcı ya da rol alanı yoktur; bilinmeyen alan ve 300
+  karakteri aşan gerekçe `validation_error` (422).
 
 GET    /users                           → kiracının kullanıcıları
 POST   /users      {email, role, groups}     (admin) → 201; yeni hesapsa Keycloak e-postası
@@ -356,7 +365,9 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
   bir güven değeri değildir — portal göstermez.
 
 - **Asistana sor (1.5):** koleksiyonu görebilen herkes. `messages`: 1–20 ileti, `role`
-  `user`/`assistant`, içerik ≤ 4000 karakter, son ileti `user`. portal-api agent-service'i
+  `user`/`assistant`, her iletinin içeriği (rolü ne olursa olsun) kurumun `chat_message_max_chars` sınırında
+  (önerilen 60.000; şema tavanı 100.000; aşımda 422 `validation_error`, iletide yalnızca sınır değeri), son ileti
+  `user`. portal-api agent-service'i
   `assistant:document-assistant` ve `metadata.collection_ids = [id]` ile çağırır. Anahtar: kiracı
   takımında, portal-api'nin ürettiği **kısa ömürlü portal sohbet anahtarı** (1 saat,
   `metadata.purpose = portal-chat`, `user_groups` = aramadaki gruplar). Harcama kiracıya yazılır
@@ -389,25 +400,47 @@ ADR-068; şemalar `portal_api/api/conversations_schemas.py`). Uçlar ve biçimle
 ```
 POST /collections/{id}/chat[/stream]      {message, conversation_id?}  → ChatOut + conversation_id
 POST /assistants/{id}/chat[/stream]       {message, conversation_id?}  → ChatOut + conversation_id
-POST /chat[/stream]                       {message, conversation_id?, attachment_ids?}  → ChatOut + conversation_id
-                                                                         (genel asistan)
-POST /chat/attachments[?raw=true]         multipart file  → 201 {id, filename, chars, truncated}   (ADR-038)
+POST /chat[/stream]                       {message, conversation_id?, attachment_ids?, project_id?}
+                                                                         → ChatOut + conversation_id (genel asistan;
+                                                                         project_id yalnızca yeni sohbette, KPA)
+POST /chat/attachments[?raw=true]         multipart file  → 201 {id, filename, chars, truncated, image?}   (ADR-038, GR)
 GET  /files/{id}                          → 200 dosya (her zaman ek olarak)                       (ADR-042)
 DELETE /chat/attachments/{id}             → 204 (yalnızca gönderilmemiş ek)
-GET  /conversations[?assistant_id=|collection_id=|kind=general]  → [{id, target_kind, target_id, target_name,
-                                                       title, message_count, created_at, updated_at}]
+GET  /conversations[?assistant_id=|collection_id=|kind=general|project_id=]  → [{id, target_kind, target_id,
+                                                       target_name, title, message_count, created_at, updated_at,
+                                                       project_id}]
                                                        (kendi, en yeni önce, 50; süzgeçsiz: hepsi)
 GET  /conversations/{id}                  → {conversation, messages[{role, content, sources[], created_at}]}
 DELETE /conversations/{id}                → 204          DELETE /conversations → {deleted}
 ```
 
+- İleti sınırı (GSA): portalın bütün sohbet gövdelerinde (`message`, durumsuz `messages[].content`, taslak denemesi
+  `/assistants/preview/chat*` dahil) sınır kurumun `chat_message_max_chars` kısıtıdır (önerilen varsayılan 60.000;
+  operatör kurum başına 1.000–100.000); şema tavanı 100.000 (`PortalChatMessageIn`). Aşan ileti 422 `validation_error`
+  ("İleti boş olamaz, en fazla N karakter"; girdi yanıta yansımaz). Kayıtlı konuşmada modele giden geçmişteki
+  kullanıcı ve asistan iletileri de bu sınırda kırpılır (sınır düşürülürse eski uzun ileti hata vermez). Gömülü pencere
+  (`/embed/v1/chat*`) bu kısıta bağlı değildir.
 - Ek (ADR-038): sohbet gövdelerinde (`/chat`, `/assistants/{id}/chat`, `/collections/{id}/chat`, akışlıları)
   `attachment_ids` yalnızca `message` ile. Ek kişinin ve gönderilmemiş olmalı (yoksa 404); ileti başına
   `chat_attachments_per_message`; konuşmanın eklerinin toplam metni `chat_attachment_chars`'ı aşarsa 409
   `attachment_budget_full`. Gönderilince soru iletisine bağlanır; konuşmanın bütün ekleri sonraki sorularda da
   modele gider. Yüklemede: 415 `unsupported_document_type`, 413 `document_too_large` / `archive_too_large`,
   422 `scanned_pdf` / `encrypted_document` / `empty_document` / `parse_failed` (OCR yok), 429 `rate_limited`.
-  Ayrıntıda kullanıcı iletisi `attachments[{id, filename, chars, truncated}]` (metin dönmez).
+  Ayrıntıda kullanıcı iletisi `attachments[{id, filename, chars, truncated, image?}]` (metin dönmez).
+- **Sohbette resim (GR, K4–K8):** aynı uç PNG / JPEG / WebP'yi kabul eder (uzantı ve içerik imzası birlikte;
+  uyuşmazsa ya da başka resim biçiminde 415 `unsupported_document_type`). Yanıtta `image: true`, `chars` 0 (metin
+  bütçesini yemez); resmin kendisi ve nesne anahtarı hiçbir yanıtta dönmez. Sıra: 413 `document_too_large`
+  (`chat_attachment_max_bytes`) → 403 `image_input_not_allowed` (kurum anahtarı kapalı) → 422
+  `image_input_unsupported` (kurulumda görme modeli yok) → 503 `image_store_disabled` (depo sırrı yok) → 429
+  `rate_limited` (saatlik ek sınırı ya da süreçte eşzamanlı çözme sınırı dolu) → 422 `parse_failed` (bozuk, bomba,
+  süre aşımı); depoya ulaşılamazsa 502 `storage_unavailable`. Resim yüklemede temizlenir: biçim izin listesi, ilk
+  kare, EXIF yönü piksele işlenir, uzun kenar katalogdaki görme modellerinin en büyük `max_side`'ına küçültülür, meta
+  verisiz (EXIF, konum, ICC, XMP yok) WebP'ye yeniden kodlanır. `raw=true` resimde etkisizdir (sandbox'a girmez).
+  Hedef asistan yüklemede bilinmez; modelin görmesi gönderimde ve koşuda denetlenir. Gönderimde kurum anahtarı
+  yeniden okunur: kapalıysa bu iletinin yeni resmi 403 `image_input_not_allowed`, konuşmanın eski resimleri modele
+  yalnızca adıyla gider. Resim konuşmayla saklanır ve konuşmayla (tekil / toplu silme, asistan ya da koleksiyon
+  silinmesi, saklama süresi, kişinin kurumdan çıkarılması) silinir; gönderilmemiş resim 24 saatte; hiçbir resim
+  `conversation_retention_days` + 1 günden uzun kalmaz (docs/02 › Sohbet resimleri).
 - Genel asistan (ADR-037): yerleşik asistan, her zaman konuşma geçmişiyle; portal genel sohbetinde yetenekleri kurum
   anahtarlarıyla açılır (GY), API ve görevde dokümansızdır; `target_kind=general`, `target_id` yok. Kurum kapattıysa
   403 `general_assistant_disabled`. Geri bildirim verilir, paylaşılmaz.
@@ -416,6 +449,9 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   modele ve sandbox'a gitmez, silinmez; anahtar açılınca geri gelir. Belge araması açıksa (`documents`) gruplar genel
   sohbete bağlı koleksiyonlarla asistandaki kuralla hesaplanır, kapalıysa boştur. Konuşma kimliği kalıcı çalışma
   alanının anahtarıdır (ADR-053; asistan sohbetiyle aynı).
+- En çok bir süzgeç (`assistant_id`, `collection_id`, `kind`, `project_id`); birden çoğu 422 `validation_error`.
+  `project_id`: kendi kişisel projenin sohbetleri (KPA; başkasının projesi 404 `project_not_found`, kurumda projeler
+  kapalıysa 403 `projects_disabled`). `project_id` alanı proje dışı sohbette `null`.
 - Süzgeçsiz liste Sohbet ekranının geçmişidir; `target_name` asistan / koleksiyon adı ya da "Genel asistan".
 - `message` biçiminde geçmiş sunucudan gelir (son 19 ileti + yeni soru; agent-service token bütçesiyle
   pencereler); `conversation_id` yoksa yeni konuşma açılır (başlık ilk sorudan). Soru + cevap (+ kaynaklar)
@@ -424,6 +460,54 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
 - Konuşmayı yalnızca sahibi görür: kurum yöneticisi dahil başkası `not_found`. Başka hedefin konuşma kimliği
   `not_found`. Konuşma `conversation_messages_max` iletiye ulaşınca `conversation_full` (409).
 - API anahtarı ve gömülü pencere durumsuz kalır (OpenAI uyumlu; geçmişi istemci yollar).
+
+### Kişisel projeler (KPA, ADR-110; yalnızca portal)
+
+Kullanıcının genel sohbette açtığı kendi projeleri: ad ve kalıcı talimat; projenin sohbetleri genel sohbette o
+talimatla çalışır. Uygulama conversations modülünde (`modules/conversations/services/projects.py`; şemalar
+`portal_api/api/conversations/schemas.py`). İzin `conversations.chat.use` (serviste `actor.require`).
+
+```
+GET    /projects                 → [ProjectOut]          (kendi, en son güncellenen önce)
+POST   /projects                 {name, instructions?}  → 201 ProjectOut        (Idempotency-Key)
+GET    /projects/{id}            → ProjectOut
+PATCH  /projects/{id}            {name?, instructions?} (en az biri)  → ProjectOut
+DELETE /projects/{id}            → 204                   (proje ve sohbetleri; geri alınamaz)
+
+ProjectOut = {id, name, instructions, conversation_count, created_at, updated_at}
+```
+
+- **Gizlilik:** proje yalnızca sahibine görünür; kurum yöneticisi dahil başka kullanıcının, başka kurumun ya da olmayan
+  proje 404 `project_not_found`; 403 varlığı sızdırırdı. Kurum kullanıcısı olmayan kimlik 403 `forbidden`.
+- **Kurum kısıtı:** kişi başına sayı `projects_per_user` (önerilen varsayılan 20); dolunca `POST` 409
+  `project_limit_reached`. **0 = projeler kurumda kapalı:** beş uç da 403 `projects_disabled`; veri silinmez, kısıt
+  açılınca projeler geri gelir. Talimat uzunluğu `project_instructions_chars` (önerilen 4.000; tavan 4.000, şema
+  tavanı da 4.000); aşan talimat 422 `validation_error`. Ad 1–80 karakter (boşluklar sadeleşir), aşarsa 422.
+- **Talimatın koruması (security KPA §3):** talimat sistem istemine girer ve geçit sistem iletisini yargılamaz; bu
+  yüzden kayıtta (`POST` ve talimatı değişen `PATCH`) kurumun varsayılan koruma profiliyle, girdi tarafında denetlenir
+  (Koruma › Etkinlik'te görünür). Boş talimat ve yalnızca ad değişikliği denetlenmez. Uygulanan engelde 400
+  `content_blocked` (`details`: `rule`, `side` = `input`; kurumun ret metni varsa ileti odur ve `{field: "message",
+  issue: "tenant"}`); izle kipindeki "engellenirdi", işaret ve yönlendirme kaydı engellemez. Maskelenen talimat maskeli
+  saklanır ve yanıtta maskeli döner. Koruma servisine ulaşılamazsa ya da yargıç denetleyemediyse 503
+  `guard_service_unavailable`; metin uzunluğu 422 `guard_text_too_long`, profil yoksa 404 `guard_profile_not_found`
+  (aktarılan kodlar). Denetimden sonra saklanacak (maskeli) metin de `project_instructions_chars`'ı aşarsa 422
+  `validation_error`. Ret ve kesintide hiçbir şey yazılmaz; denetim veritabanı işlemi dışında beklenir, yazma
+  işleminde kurum kısıtı, sahiplik ve sayı yeniden doğrulanır (eşzamanlı açmalar kişi başı kilitle sıralanır). Talimat ve ad loglanmaz; denetim kaydında
+  (`project.created`, `project.updated`, `project.deleted`) yalnızca kimlik, kişi ve sayılar (talimat uzunluğu,
+  silinen sohbet sayısı).
+- **Idempotency:** `POST`'ta aynı `Idempotency-Key` ve gövdeyle tekrar yeni proje açmaz, ilkinin güncel hâlini döner;
+  başka gövdeyle 422 `idempotency_key_reused`.
+- **Projede sohbet (KPA adım 4):** `POST /chat[/stream]` gövdesinde `project_id` yeni genel sohbeti o projeye
+  yazar (`conversation_id` ile birlikte 422 `validation_error`; asistan ve koleksiyon sohbetinde alan yok). Kendi
+  projen değilse 404 `project_not_found`, kurumda projeler kapalıysa 403 `projects_disabled`. Devam isteğinde proje
+  konuşmanın kendi kaydından okunur (istemciden alınmaz); talimat her turda güncel proje kaydından koşu bağlamına
+  girer (`metadata.hisar_project = {instructions}`, yalnızca portal sohbet anahtarıyla; proje adı ve kimliği
+  gönderilmez). Talimat boşsa ya da kurum projeleri kapattıysa anahtar konmaz: var olan proje sohbeti talimatsız
+  sürer, geçmişte `project_id` ile görünmeye devam eder. Proje sohbeti bugünkü saklama süresine tabidir; saklama
+  süpürücüsü projeyi silmez.
+- **Silme:** proje silinince sohbetleri, iletileri, ekleri, geri bildirimi (CASCADE) ve sohbet resimleri (işlem
+  sonrası; silinemezse süpürücü) gider — tekil sohbet silmesiyle aynı temizlik. `conversation_count` silme onayındaki
+  sayıdır. Kullanıcı kurumdan çıkarılınca projeleri de gider.
 
 ### Asistan istatistiği ve soru konuları (ADR-033, owner/admin)
 
@@ -444,16 +528,21 @@ DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana d
 GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
                                               documents, user_memory, web_search, plan_mode_allowed, charts,
-                                              presentations, reasoning_effort}   (chat.use; ADR-037)
+                                              presentations, voice_call, reasoning_effort, image_input}
+                                              (chat.use; ADR-037)
+                                              (image_input (GR): genel sohbetin rolünün (strong) modeli resim
+                                              görüyor mu — `GET /models` › `vision`; kurum anahtarı ayrı:
+                                              `GET /tenants/me` kısıtları › image_input_allowed)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
                                               user_memory?, web_search?, plan_mode_allowed?, charts?,
-                                              presentations?, reasoning_effort?}  → aynı
+                                              presentations?, voice_call?, reasoning_effort?}  → aynı
                                               (studio.assistants.manage)
                                               (instructions verilmezse boşalır; anahtarlar verilmezse değişmez;
                                               reasoning_effort (RE): anahtar yoksa değişmez, null boşaltır, genel
                                               sohbetin rolünün (strong) modelinin `GET /models` › `reasoning.levels`
                                               listesinde olmayan 422 validation_error, field: reasoning_effort;
-                                              varsayılan null = gönderilmez, sunucu varsayılanı)
+                                              varsayılan null = gönderilmez, sunucu varsayılanı;
+                                              voice_call (GSA): genel sohbette sesli görüşme, varsayılan kapalı)
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
 PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```
@@ -551,7 +640,7 @@ yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında 
 ### Playground (1.10.5)
 
 ```
-GET  /models            → [{role, name, context, sampling, reasoning}]   kurumun asistanda ve playground'da
+GET  /models            → [{role, name, context, sampling, reasoning, vision}]   kurumun asistanda ve playground'da
                            seçebileceği modeller (H18): rol saklanır, ekranda modelin gerçek adı (`hisar-…`); inference
                            `available_models`. `sampling` (MAY): asistanın Gelişmiş bölümünde ayarlanabilen
                            parametreler [{name: top_p|top_k|min_p|presence_penalty|frequency_penalty|
@@ -559,7 +648,9 @@ GET  /models            → [{role, name, context, sampling, reasoning}]   kurum
                            models.toml'da model başına; şemasız modelde []. `reasoning` (RE): Davranış
                            adımındaki düşünme seçimi {levels: [none|minimal|low|medium|high|xhigh|max] (azdan
                            çoğa), default (alan boşken sunucunun uyguladığı), suggested (yeni asistanın ön değeri)}
-                           — models.toml'da model başına; yeteneği olmayan modelde null (alan görünmez)
+                           — models.toml'da model başına; yeteneği olmayan modelde null (alan görünmez). `vision`
+                           (GR): modelin resim girdisi {max_images} (istek başına en çok resim) — models.toml'da
+                           model başına; görmesiz modelde null (ek düğmesi resim kabul etmez)
 GET  /playground/models → [{role: strong|medium|embedding|stt|tts|reranker, name,
                             kind: chat|embedding|transcription|speech|rerank, context?, dimensions?}]
                            API'de kullanılan ad (models.toml, ADR-026); inference `api_models` (MH). Ses ve yeniden
@@ -587,8 +678,11 @@ GET    /catalog/skills                  → [{slug, name, category, description}
 GET    /assistants                      → [AssistantOut | AssistantShowcaseOut]  (`access` ayırır; YT3 K7)
                                             vitrin: {id, slug, model_name, name, description, template_slug,
                                             template_name, verified, avatar, published_version, published_at,
-                                            archived_at, voice, code_exec, access: "use"}
-                                            (`voice` / `code_exec` yayın sürümünden: sohbetin çalıştırdığı)
+                                            archived_at, voice, code_exec, image_input, access: "use"}
+                                            (`voice` / `code_exec` / `image_input` yayın sürümünden: sohbetin
+                                            çalıştırdığı; `image_input` (GR) yayın sürümünün model rolü resim
+                                            görüyor mu — `GET /models` › `vision`; yayınsızda null; kurum anahtarı
+                                            ayrı: `GET /tenants/me` kısıtları › image_input_allowed)
                                             tanım: vitrin + {definition, collection_ids, allowed_groups,
                                             view_groups?, edit_groups?, delete_groups?, ..., access: view|edit|delete}
 POST   /assistants  {template_slug?, name, collection_ids?, description?, definition?}  (admin) → 201
@@ -1038,6 +1132,9 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 - Oturumu yalnızca müşterinin kendi API anahtarı açar; portalın sohbet/gömme/indeksleme anahtarları açamaz
   (`invalid_api_key`). Asistan anahtarın kiracısında aranır; gömmesi kapalıysa `embed_disabled` (403).
 - `user_groups` yoksa bağlı koleksiyonların hepsi (API anahtarı gibi); varsa bağlı ∩ grupların gördüğü.
+- `messages`: 1–20 ileti, `role` `user` / `assistant`, her iletinin içeriği 1–4.000 karakter (sabit; kurumun portal
+  ileti sınırı `chat_message_max_chars` gömülü pencereye uygulanmaz), son ileti `user`; aşımda 422
+  `validation_error` (akışlı uçta akış başlamadan, JSON hata zarfıyla).
 - Belirteç geçersiz/süresi dolmuşsa `embed_session_invalid` (401); gömme sonradan kapatılırsa açık oturum da
   `embed_disabled` alır; kurum askıya alınırsa (ya da etkin değilse) oturum açma ve açık oturumun sohbeti
   `tenant_not_active` (403). Oturum başına dakikada `embed_messages_per_minute`, kiracı başına dakikada
@@ -1376,7 +1473,8 @@ PUT    /tenants/me/sandbox-internet {mode}       → {mode}
   kanal değiştiremez): yazma araçları verilmez, tarayıcı yok, istemde konuşma dili ipucu. Araç kuralı ve koşu
   kanallarına `voice` (göç 0090).
 - Asistan sohbetinde portal-api `metadata.hisar_workspace = <konuşma kimliği>` gönderir (kalıcı çalışma alanı; yalnızca
-  portal sohbet anahtarından kabul edilir).
+  portal sohbet anahtarından kabul edilir). Kişisel projenin genel sohbetinde ayrıca `metadata.hisar_project =
+  {instructions}` (KPA; yalnızca portal sohbet anahtarı ve genel hedef, aksi yok sayılır).
 
 ### Ajan pazaryeri (MP adım 3, owner/admin; kapalı altyapı)
 
@@ -1641,7 +1739,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `docgen_unavailable` | 502 | Sunum motoruna (docgen-service) ulaşılamadı ya da yanıtı kullanılamadı (SM) |
 | `docgen_timeout` | 504 | Sunum motoru süre sınırında (`presentation_render_timeout_s`; sıra beklemesi dahil) yanıt veremedi (SM) |
 | `guard_semantic_required` | 409 | Asistanda anlamsal denetim kapatılmak isteniyor ama kurum tabanı anlamsal kategori zorluyor (`details`: kategoriler) |
-| `guard_service_unavailable` | 503 | Portal Dene: Koruma Servisi'ne ulaşılamadı (`POST /guardrails/check`) |
+| `guard_service_unavailable` | 503 | Koruma Servisi'ne ulaşılamadı: portal Dene (`POST /guardrails/check`); proje talimatı kaydında ayrıca yargıç denetleyemediyse (`POST /projects`, `PATCH /projects/{id}`; KPA) |
 | `guard_model_not_available` | 422 | Ops: koruma modeli olarak açık bir müşteri sohbet modeli seçilmedi (`PUT /ops/guard/model`) |
 | `url_not_public` | 422 | Dış adres (MCP / REST / OAuth bağlantısı, webhook) genel değil: iç / özel IP, kurum içi ad ya da iç adrese çözülüyor |
 | `url_unresolvable` | 422 | Dış adresin (bağlantı) alan adı çözülemedi |
@@ -1662,6 +1760,9 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `task_schedule_invalid` | 422 | Görev zamanlaması geçersiz ya da saatte birden sık (OT O1; 5 alanlı cron, dakika tek sayı) |
 | `task_limit_reached` | 409 | Kurumun görev sınırı (`tasks_per_tenant`) dolu |
 | `tasks_disabled` | 409 | Otonom görevler bu kurumda kapalı (`tasks_per_tenant` = 0) |
+| `project_not_found` | 404 | Kişisel proje yok, başka kullanıcının (kurum yöneticisi dahil) ya da başka kurumun (KPA) |
+| `project_limit_reached` | 409 | Kişinin proje sınırı (`projects_per_user`) dolu (KPA) |
+| `projects_disabled` | 403 | Projeler bu kurumda kapalı (`projects_per_user` = 0; veri silinmez, KPA) |
 | `task_paused` | 409 | Görev durdurulmuş; "Şimdi çalıştır" için önce başlatılmalı |
 | `task_assistant_unpublished` | 409 | Görev yalnızca yayındaki asistanla çalışır |
 | `task_autonomy_gate` | 409 | Kademe 3 isteği: kapının bir şartı tutmuyor (kural, ölçüm, araç sorusu ya da kullanıcı kimliği; ayrıntı mesajda) |
@@ -1688,7 +1789,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `sso_not_configured` | 404 | SSO taslağı yok |
 | `sso_not_live` | 409 | Etkin olmayan bağlantı açılıp kapatılmak istendi |
 | `sso_live` | 409 | Etkin bağlantı kurumdan silinemez (kapat ya da operatörden kaldırma iste) |
-| `payload_too_large` | 413 | İstek gövdesi sınırı aşıldı: akışlı uçta `stream_max_body_bytes`, tarayıcı MCP ucunda gövde sınırı, `/v1/runs` ek dosyasında `api_run_file_max_bytes` |
+| `payload_too_large` | 413 | İstek gövdesi sınırı aşıldı: akışlı uçta `stream_max_body_bytes`, tarayıcı MCP ucunda gövde sınırı, `/v1/runs` ek dosyasında `api_run_file_max_bytes`, agent-service'te gövde 10 MiB (`max_body_bytes`; resimli istek dahil, GR) |
 | `webhook_limit_reached` | 409 | Kurumun webhook adresi sınırı doldu (ADR-048) |
 | `webhook_suspended` | 409 | Askıdaki adrese deneme gönderilemez; önce etkinleştir |
 | `embed_disabled` | 403 | Asistanın gömmesi kapalı (oturum açarken ya da açık oturumda) |
@@ -1774,7 +1875,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `watermark_disabled` | 503 | Ses filigran servisi bu kurulumda tanımlı değil (`WATERMARK_URL`); ses filigransız verilmez (SES S4b) |
 | `watermark_unavailable` | 502 | Ses filigran servisine ulaşılamadı; ses filigransız verilmez (SES S4b) |
 | `design_limit` | 429 | Ses tasarlama: kurumun saatlik aday sınırı (`voice_design_candidates_per_hour`) dolu |
-| `voice_channel_off` | 409 | Sesli dene (SES S6): asistanda ses kanalı kapalı; sihirbazın Yetenekler adımından açılır |
+| `voice_channel_off` | 409 | Sesli dene (SES S6): asistanda ses kanalı kapalı; sihirbazın Yetenekler adımından açılır. Genel sohbet hedefinde (GSA) sesli görüşme kapalı; Ayarlar › Asistanlar › Genel asistan'dan açılır |
 | `batch_limit` | 409 | Toplu iş (SES S5): kurumda bitmemiş iş sınırı (`voice_batches_per_tenant`) dolu |
 | `batch_file_limit` | 409 | Toplu iş: kayıt sınırı (`voice_batch_files_max`) dolu |
 | `invalid_batch_state` | 409 | Toplu iş bu işlem için uygun durumda değil (ör. başlamış işe kayıt eklemek, işlenen işi silmek) |
@@ -1792,6 +1893,9 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `unsupported_document_type` | 415 | Desteklenmeyen tür veya uzantı/içerik uyuşmuyor |
 | `document_conflict` | 409 | Aynı ada eşzamanlı yükleme / doküman bu sırada değişti; tekrar dene |
 | `storage_unavailable` | 502 | Nesne deposuna (RustFS) ulaşılamıyor |
+| `image_input_not_allowed` | 403 | Kurumun sohbette resim anahtarı (`image_input_allowed`) kapalı: resim yüklenmez, gönderilmez, modele hiçbir yoldan gitmez (GR, K4) |
+| `image_input_unsupported` | 422 | Resim girdisi kabul etmeyen model: hedef modelin görmesi yok ya da kurulumda görme modeli yok (portal yüklemesi, `POST /v1/chat/completions` düz model ve asistan yolu; GR) |
+| `image_store_disabled` | 503 | Sohbet resmi deposu bu kurulumda tanımlı değil (`IMAGES_STORE_SECRET`); depoya ulaşılamazsa `storage_unavailable` (GR) |
 | `search_unavailable` | 502 | rag-service veya gömme modeli yanıt vermiyor |
 | `assistant_unavailable` | 502 | agent-service veya model yanıt vermiyor |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu ve sırada bekleme süresi doldu (ADR-087); biraz sonra tekrar |
@@ -1809,7 +1913,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `queue_disabled` | 503 | Arka plan kuyruğu bu kurulumda kapalı: toplu ses işi (`voice` kovası ya da şifreleme yok) ya da `/v1/runs` arka plan çalıştırması (kasa ya da `RUNS_KEY_SECRET` yok) |
 | `call_records_disabled` | 503 | Sesli görüşme kaydı bu kurulumda kapalı (voice-agent iç ucu) |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
-| `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, davet, yükleme, arama) |
+| `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, davet, yükleme, arama); resim çözme kapasitesi dolu (portal resim yüklemesi, `POST /v1/chat/completions` resimli istek; GR) |
 | `key_create_limit` | 429 | Günlük API anahtarı oluşturma sınırı (`key_create_per_day`); `details` sınır değerini taşır |
 | `assistant_access_removed` | 403 | Asistan gruba kısıtlı ve kullanıcı o gruplarda değil (AY): eski sohbet okunur, yeni ileti gönderilemez |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
@@ -2148,12 +2252,21 @@ bir yönetici onaylar (`/api/voice/library/{id}/approve`). Sınır `voice_design
 ### Portal: sesli dene (SES S6, ADR-089)
 
 ```
-POST /api/voice/agent/sessions {assistant_id}
+POST /api/voice/agent/sessions {assistant_id} | {general: true}
      → {token, path: "/voice-agent/ws", sample_rate_in: 16000, sample_rate_out: 48000}
 WS   /voice-agent/ws?t=<token>     (portal ana makinesinde; Traefik → voice-agent; Pipecat protobuf çerçeveleri)
 ```
 
-Erişebildiği, ses kanalı açık (`voice_channel_off` 409) ve yayınlanmış (`assistant_not_published` 409) asistanda.
+Hedef tam biri: `assistant_id` ya da `general: true`; ikisi birden, hiçbiri ya da `general: false` 422
+`validation_error`. İzin `voice.use` (403 `forbidden`).
+Asistan hedefi: erişebildiği (yoksa 404 `assistant_not_found`), ses kanalı açık (`voice_channel_off` 409) ve
+yayınlanmış (`assistant_not_published` 409) asistanda.
+Genel hedef (GSA): kurumun genel asistanı; ret sırası sohbet izni (403 `forbidden`) → genel asistan kurumda kapalı
+(403 `general_assistant_disabled`) → genel sohbette sesli görüşme kapalı (409 `voice_channel_off`; Ayarlar ›
+Asistanlar › Genel asistan, varsayılan kapalı) → ses kişiye açık değil (403 `voice_not_allowed`) → kurum hazır değil
+(403 `tenant_not_active`); ret dallarında anahtar basılmaz, bilet yazılmaz. Bilette `assistant` genel asistanın kısa
+adı, sürüm ve sonuç şeması yok, ses hazır ses (`default`). Genel hedefte görüşmenin en uzun süresi varsayılan ses
+kanalının 10 dakikası ile `voice_call_max_minutes`'ın küçüğüdür (kurum değeri 10 dakikayı aşsa da 10 dakika).
 Bilet tek kullanımlık, 60 sn; içinde taze kısa ömürlü portal anahtarı (tarayıcıya gitmez). Görüşmenin en uzun süresi
 asistan ayarı ile `voice_call_max_minutes`'ın küçüğü. WebSocket kapanış kodları: 4401 bilet geçersiz / kullanılmış ·
 4429 kurumun eşzamanlı görüşme sınırı (`voice_calls_concurrent_per_tenant`) dolu · 4503 servis dolu. Görüşme
@@ -2467,6 +2580,11 @@ Uygulama kuralları:
   `Content blocked` önekinden tanıyıp çağrıyı çalıştırmamalıdır (önek değişmez; ekin tamamına eşitlik aranmamalıdır).
 - Düz model geçişinde eski `functions` / `function_call` alanları `validation_error` 422 ile reddedilir: geçidin araç
   argümanı engelini atlatırdı (KS); yerine `tools` / `tool_choice` kullanın. Araç türü yalnızca `function`.
+- Düz model geçişinde istek başına model işleyici / şablon alanları (`mm_processor_kwargs`, `media_io_kwargs`,
+  `chat_template`, `chat_template_kwargs`, `vllm_xargs`, `extra_body`) resimsiz istekte de `validation_error` 422,
+  `details: [{"field": "<alan>", "issue": "not_supported"}]` (GR): resim piksel tavanını ve sohbet şablonunu
+  atlatırdı. Düşünme seviyesi için standart `reasoning_effort` kullanın (geçide aynen gider). OpenAI istemcisinin
+  `extra_body=` parametresi bu alanları gövdenin üst düzeyine yazar; sonuç aynı 422'dir.
 - Düz model adının durumu (MY; ADR-026 eki, ADR-099 ek 1): aşağıdaki "Model adı kuralı".
 - `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `document-assistant` (kodda), sonra
   kiracının asistanları (tablo, 1.6); `assistant:taslak` yalnızca portal sohbet anahtarıyla.
@@ -2545,6 +2663,111 @@ POST /v1/chat/completions   → OpenAI uyumlu
 `metadata.pending_action` ve `metadata.hisar = {run_id, required_action}` taşır; bir çalıştırma kaydı açılır ve
 devam aşağıdaki `actions` ucuyla verilir.
 
+**Resim girdisi (GR, K4–K5; docs/07 › Resim girdisi).** `POST /v1/chat/completions` OpenAI'nin çok kipli ileti
+biçimini kabul eder: düz model adında ve `assistant:<slug>` / `agent:<kurulum>`'da kural aynı, akışlı ve akışsız aynı.
+`stream: true`'da bu bölümdeki her hata akış başlamadan HTTP durumu ve JSON hata zarfıyla döner. Uç ve gövde şeması
+(OpenAPI) değişmez.
+
+- **İçerik:** dize ya da parça dizisi. Parça yalnızca `{"type": "text", "text": "…"}` ve
+  `{"type": "image_url", "image_url": {"url": "data:image/<png|jpeg|webp>;base64,…", "detail"?: …}}`. `image_url`
+  nesnedir (dize biçimi 422); `detail` kabul edilir, yok sayılır. Adres yalnızca `data:` ve bu üç tür: `http` /
+  `https` / `file` adresi, `data:image/jpg`, svg, gif 422 (adresteki resmi istemci indirip base64'e çevirir). Resim
+  yalnızca `user` iletisinde (`system`, `assistant`, `tool` 422). Öteki parça türleri (`input_audio`, `file`,
+  `video_url`, `refusal` …) 422. Yalnızca metin parçalı dizi her rolde kabul edilir (düz model yolunda bugünkü gibi).
+- **Yalnızca müşteri API anahtarıyla:** gömme ve telefon anahtarında, Agent Protocol'de (`/threads/{id}/runs`,
+  `/runs/wait`, `/runs/stream`) ve `POST /v1/runs`'ta içerik yalnızca dizedir; parça dizisi `validation_error` 422
+  (`/v1/chat/completions`'ta `issue: parts_not_allowed`). Gömülü sohbet (`/embed/v1/chat`) metindir.
+- **Kurum anahtarı:** resimli istekte kurumun `image_input_allowed`'ı her istekte okunur (`GET /tenants/me` kısıtları;
+  Ayarlar › Kurum, yukarıda Kiracı › Sohbette resim). Kapalıysa 403 `image_input_not_allowed`, model çağrılmaz.
+  Koruma ayarı bu kararı değiştirmez. Okunamazsa istek hata alır (arızada kapalı).
+- **Model:** resim kabul etmeyen model 422 `image_input_unsupported` ("Seçilen model resim girdisi kabul etmiyor"),
+  model çağrılmaz. Düz model yolunda karar model adına, asistan yolunda asistanın tanımındaki model rolüne göre verilir.
+  Dış API'de modelin görmesini gösteren alan yoktur; keşif bu 422 iledir.
+- **Temizleme:** resim modele gitmeden açılır. İçerik imzası adresteki türle aynı olmalı (PNG diye gönderilen JPEG
+  422). Bozuk resim ve açılınca aşırı büyüyen resim (bomba) 422 döner. Hareketli resmin ilk karesi alınır, yön düzeltilir,
+  uzun kenar modelin sınırına küçültülür (hata değil) ve meta verisiz (EXIF, konum, ICC yok) WebP olarak yeniden
+  kodlanır. Modele bu kopya gider.
+- **Asistan yolunda model ne görür:** iletinin metin parçaları satır sonuyla birleşir, resmin yeri `[resim n]`
+  (konuşmada 1'den) olur. Temizlenmiş resim yalnızca asistanın ana model çağrısına eklenir. Yedek model, alt asistan,
+  alt görev ve bağlam özeti yer tutucuyu görür. `metadata.attachments` API anahtarıyla yok sayılır (yalnızca portal
+  sohbeti).
+
+Sınırlar ve denetim sırası (ilk tutan hata döner; model hiçbirinde çağrılmaz):
+
+| Sıra | Denetim | Sınır | Hata |
+|---|---|---|---|
+| 1 | İstek gövdesi (kimlikten önce, gövde okunmadan) | 10 MiB (agent-service `max_body_bytes`) | 413 `payload_too_large` |
+| 2 | Kimlik ve anahtar türü | — | 401, gömme / telefon anahtarında 403 `model_not_allowed` |
+| 3 | Biçim (yukarıda İçerik) | — | 422 `validation_error` |
+| 4 | Kurum anahtarı | `image_input_allowed` | 403 `image_input_not_allowed` |
+| 5 | Model (düz model yolunda önce model durumu ve araç / işleyici alanları; asistan yolunda önce asistan çözümü, `assistant_not_found`) | modelin görmesi | 422 `image_input_unsupported` |
+| 6 | Resim sayısı | istek başına modelin `max_images`'ı (Qwen4: 4) | 422 `validation_error`, `issue: count` |
+| 7 | Resim baytı (base64 çözülmüş) | resim başına kurumun `chat_attachment_max_bytes`'ı (önerilen varsayılan 10 MB) | 422 `validation_error`, `issue: size` |
+| 8 | Temizleme | uzun kenar modelin `max_side`'ı (Qwen4: 2048 px, küçültülür) | 422 `validation_error`, `issue: unreadable`; çözme kapasitesi doluysa 429 `rate_limited` (biraz sonra yeniden deneyin) |
+
+Base64 baytı yaklaşık 4/3 büyütür: 10 MiB gövdede bütün resimlerin çözülmüş toplamı ≈ 7,5 MiB'tır ve gövde sınırı
+(413) resim baytı sınırından önce gelir. Modelin bağlam bütçesi resim başına katalogdaki tahminle sayılır (Qwen4: 4098
+jeton), aşımda `context_too_long`.
+
+Biçim hatasında `details` yalnızca alan yolu ve sabit sorun adıdır; adres, base64 ve çözücü mesajı gövdeye ve loga
+yazılmaz:
+
+```json
+{"error": {"code": "validation_error", "message": "İleti içeriği geçersiz",
+           "details": [{"field": "messages.0.content.1", "issue": "address"}], "request_id": "..."}}
+```
+
+| Ne zaman | `issue` |
+|---|---|
+| bu anahtarda / uçta içerik yalnızca dize (`field`: `messages.<i>.content`) | `parts_not_allowed` |
+| içerik dize ya da parça dizisi değil | `content` |
+| `text` / `image_url` dışı parça | `part_type` |
+| metin parçasının `text`'i dize değil | `text` |
+| resim `user` dışı iletide | `role` |
+| `image_url` nesne değil ya da `url` dize değil | `image_url` |
+| adres `data:image/(png\|jpeg\|webp);base64,` değil | `address` |
+| base64 çözülmüyor (boşluk dahil) | `base64` |
+| resim sayısı sınırı aşıyor (`field`: `messages`) | `count` |
+| çözülmüş resim baytı sınırı aşıyor | `size` |
+| resim açılamadı (imza / tür uyuşmazlığı, bozuk, bomba, süre) | `unreadable` |
+
+**Kalıcılık.** Resmin baytı saklanmaz. Düz model yolunda agent-service istek ve yanıt içeriğini yazmaz (geçidin
+harcama kaydında da içerik yok). Asistan yolunda koşu kaydında, konuşma durumunda, `metadata.steps`'te, akış
+olaylarında ve onaya düşen koşunun kaydında (`POST /v1/runs` kaydı, `runs.input`) resmin yerinde yalnızca `[resim n]`
+yazar. Bayt yalnızca isteğin belleğindedir. Onaya düşen koşu (`metadata.pending_action`) `actions` ucuyla
+sürdüğünde model resmi görmez, yalnızca `[resim n]`'i görür. Resme yeniden bakması gereken soru için resmi yeni istekte
+gönderin.
+
+Örnekler (`api.<alan>` kurulumun API adı, anahtar ortam değişkeninde; base64 komut satırına değil, gövdeye
+`-d @-` ile girer):
+
+```bash
+RESIM=$(base64 < fatura.png | tr -d '\n')
+curl https://api.<alan>/v1/chat/completions -H "Authorization: Bearer $FABREON_API_KEY" \
+  -H "Content-Type: application/json" -d @- <<EOF
+{"model": "hisar-qwen4-35b-a3b", "messages": [{"role": "user", "content": [
+  {"type": "text", "text": "Bu faturadaki toplam tutar nedir?"},
+  {"type": "image_url", "image_url": {"url": "data:image/png;base64,$RESIM"}}]}]}
+EOF
+```
+
+Asistan yolunda yalnızca `model` değişir (`"model": "assistant:fatura-asistani"`); cevap `metadata` ekleriyle döner.
+
+```python
+import base64, os
+from openai import OpenAI
+
+client = OpenAI(base_url="https://api.<alan>/v1", api_key=os.environ["FABREON_API_KEY"])
+with open("fatura.png", "rb") as f:
+    url = "data:image/png;base64," + base64.b64encode(f.read()).decode()
+messages = [{"role": "user", "content": [
+    {"type": "text", "text": "Bu faturadaki toplam tutar nedir?"},
+    {"type": "image_url", "image_url": {"url": url}}]}]
+for model in ("hisar-qwen4-35b-a3b", "assistant:fatura-asistani"):      # düz model, asistan
+    r = client.chat.completions.create(model=model, messages=messages)
+    print(r.choices[0].message.content)
+```
+
 ### Agent Protocol (HS 4c; H20 adım 8)
 
 **Dışarıda** (H20 adım 8e, K9): `https://<API_HOST>/agent` altında yalnızca **thread'ler ve thread koşuları**
@@ -2558,8 +2781,9 @@ sözleşmesi, `modules/harness/adapters/http_runs.py`).
 ```
 POST /runs/wait     {assistant_id: "assistant:<slug>", input: {messages}, context, command?}  → values
 POST /runs/stream   aynı gövde + stream_mode                                                  → SSE
-  context  = koşu bağlamı (RunContext: hisar_channel, hisar_eval, hisar_record, hisar_workspace, hisar_embed_*,
-             attachments, collection_ids, draft)
+  context  = koşu bağlamı (RunContext: hisar_channel, hisar_eval, hisar_record, hisar_workspace, hisar_summary,
+             hisar_project {instructions; KPA, yalnızca portal genel sohbeti}, hisar_embed_*, attachments,
+             collection_ids, draft)
   command  = onay kararı {resume: {action_id, decision: approve | reject}}
   values   = {messages: [{type: "ai", content}], hisar: {sources, steps, pending_action, action, files,
              not_found, recorded, ...}, usage}
@@ -2956,12 +3180,22 @@ kuralındadır (eşanlamlı dönüş yok).
 | 2026-12-18 | plan adımı `write_todos` `arguments: {todos: [{content, status}]}`; `steps[].tool` içinde `clarify` yok | `todos[]` maddelerine isteğe bağlı `id`, `skill`, `depends_on`, `required`, `outcome`; adıma isteğe bağlı `assumptions`; yeni `steps[].tool = "clarify"` (`arguments: {questions: [{question, default}]}`); plan onayı istemi (`required_action.action.arguments`) aynı eklerle. `edit` kararı yeniden doğrulanır (geçmeyen düzenleme `rejected`, `status` / `outcome` / `required` yok sayılır) | agent-service (`POST /v1/chat/completions` `metadata.steps[]`, Agent Protocol, `POST /v1/runs` `output.steps` ve `run.step`, `POST /v1/runs/{id}/actions/{action_id}`), gömülü sohbet akışı (`step {tool, ok}`: yalnızca `clarify` adı; pencerede `assumptions`, `questions` ve gözden geçiricinin yeniden yazdığı madde metni gitmez) | yanıtta hemen; ekleme türünde: `content` / `status` aynı, bilinmeyen alanı ve aracı yok sayan istemci etkilenmez. Senkron koşu tavanı varsayılanla 2700 sn (yukarıda › Çalıştırmalar › Süre) |
 | 2026-12-19 | `steps[].tool` içinde `create_presentation` yok; `files` yalnızca kod çalıştırma çıktısı | yeni `steps[].tool = "create_presentation"` (`arguments: {}`; slayt yapısı ve metni adımda yok; hata `ok: false`, `error: failed \| timeout`); üretilen .pptx `files[]` içinde (`content_type` `application/vnd.openxmlformats-officedocument.presentationml.presentation`, indirme `GET /v1/runs/{id}/files/{file_id}`, pencerede `GET /embed/v1/files/{id}`); asistanda grafik skill'i seçiliyse cevap metninde ```` ```hisar-chart ```` bloğu olduğu gibi döner (pencere gizler) | agent-service (`POST /v1/chat/completions` `metadata.steps[]` / `metadata.files`, Agent Protocol, `POST /v1/runs` `output.steps` / `output.files` ve `run.step`), gömülü sohbet akışı (`step {tool, ok}`, `files`) | yanıtta hemen; ekleme türünde: alanlar ve biçim aynı, bilinmeyen aracı ve dosya türünü yok sayan istemci etkilenmez |
 | LHR sürümü | `POST /v1/completions` açık (LiteLLM doğrudan; dizi istemde 400 / 500 (sağlayıcıya göre)) | uç dışarıya kapalı: Traefik 403 (düz metin, JSON gövdesi yok; OpenAI istemcisi `PermissionDeniedError` görür) | `POST /v1/completions` (`api.*`) | yok — harcama kaydı 65,1 gün = sistemin tüm ömrü, kurum kullanımı 0; erişim logu 6,3 gün, 401 dışı istek 0 (TL istisnası 2026-12-20, kayıt `docs/denetim/2026-12-20-lhr.md` §13; ADR-104 madde 11 eki); yerine `POST /v1/chat/completions` (düz model adı, `messages: [{"role": "user", "content": "<istem>"}]`) |
+| GR sürümü | düz model yolunda resim parçası geçide gidiyordu, görmesi kapalı model sunucusu reddediyordu: `gateway_rejected` 400 (adım 0 geri doğrulaması: `data:` resim 400 "At most 0 image(s)"; ses / video parçası aynı kip sınırından 400); öteki parça türleri ve adresler model sunucusuna geçiyordu, kararı sunucu veriyordu | resim kabul: `data:image/(png\|jpeg\|webp);base64,` adresi temizlenip modele gider (200). Kurum anahtarı kapalı 403 `image_input_not_allowed`; görmesiz model 422 `image_input_unsupported`; biçim (adres `data:` değil ya da tür dışı, `image_url` dize, resim `user` dışı iletide, `text` / `image_url` dışı parça: `input_audio`, `file`, `video_url`, `refusal` …), sayı, bayt ve okunamayan resim 422 `validation_error` (`details[].issue`); çözme kapasitesi dolu 429 `rate_limited`; hepsi modele gitmeden. Yalnızca metin parçalı dizi aynı | `POST /v1/chat/completions` düz model adı (akışlı ve akışsız; akışta hata akış başlamadan) | yanıtta hemen; eşanlamlı yok. Adresteki resmi istemci indirip `data:` adresine çevirir; ses / video / dosya parçası gönderen istemci 400 yerine 422'ye göre davranır |
+| GR sürümü | asistan yolunda parça dizisi içerikli `user` / `assistant` iletisi sessizce atılıyordu (son ileti diziyse 422 `validation_error` "Son ileti kullanıcıdan gelmeli"; önceki iletiler geçmişten düşüyordu) | iletinin metin parçaları okunur (satır sonuyla birleşir), resim `[resim n]` yer tutucusu ve ana modele temizlenmiş resim olarak gider; resim kuralı ve hata kodları düz model yolundakiyle aynı (403, 422, 429) | `POST /v1/chat/completions` `assistant:<slug>`, `agent:<kurulum>` (akışlı ve akışsız) | yanıtta hemen; anlam değişikliği: dizi içerikli geçmiş artık modele girer, cevap ve `usage` değişebilir. Dizi içeriği bilerek gönderip yok sayılmasına dayanan istemci içeriği dizeye çevirir |
+| GR sürümü | düz model yolunda `mm_processor_kwargs`, `media_io_kwargs`, `chat_template`, `chat_template_kwargs`, `vllm_xargs`, `extra_body` geçide gidiyordu (adım 0 ölçümü: ilk üçü ve `extra_body.mm_processor_kwargs` `gateway_rejected` 400, `vllm_xargs` 200 etkisiz; `chat_template_kwargs` ölçülmedi, model sunucusuna geçen uzantı) | 422 `validation_error`, `details: [{"field": "<alan>", "issue": "not_supported"}]`, resimsiz istekte de; modele gitmeden | `POST /v1/chat/completions` düz model adı (asistan yolu gövde alanlarını modele geçirmez, değişmez) | yanıtta hemen; eşanlamlı yok — güvenlik (resim piksel tavanı ve sohbet şablonu atlatılırdı; security koşul 4). Düşünme seviyesi için standart `reasoning_effort` |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı
 sabit listeyle karşılaştıran ya da bu alanlar için katı enum üreten istemcidir (değer listesini güncellemesi yeter).
 Ses kimliğinde eski değeri gönderen istemci bir sürüm çalışmaya devam eder; `default`'a geçmesi gerekir. Görüşme
 kontrol sonucu (`met` / `not_met` / `not_applicable`) yalnızca portal yüzeyindedir, bu tabloya girmez.
+
+GR notları (K4–K5): tarih "GR sürümü", sunucunun GR'li sürümle güncellendiği (görme modelinin açıldığı) bakım
+penceresidir. Eski davranış o pencereye kadar sürer. Kurum anahtarı (`image_input_allowed`) önerilen varsayılanla
+açıktır; kapatan kurumda resimli istek her yolda 403 alır, resimsiz istek etkilenmez. Agent Protocol (`/threads/{id}/runs`),
+`POST /v1/runs` ve gömülü sohbet bugün de yalnızca metin aldığı için tabloya girmez. Durumsuz iç Agent Protocol
+uçlarında (`/runs/wait`, `/runs/stream`) parça dizisi artık sessizce düşmez, 422 alır (dış sözleşme değil). Kurallar
+yukarıda agent-service › Resim girdisi.
 
 MY notları (ADR-026 eki, ADR-099 ek 1): tarih "MY sürümü", sunucunun MY'li sürümle güncellendiği bakım penceresidir.
 Açık modellerin davranışı değişmez; müşteri modeli olmayan (`customer = false`: koruma, yeniden sıralama) model ve

@@ -69,7 +69,7 @@ test("alt asistan: yazma önerisi üstte onay kartı → onay → zincir sürer"
 
     // Formda alt asistanın bilgisi: onaylı yazma açık
     await page.goto(`/assistants/${boss.id}?step=capabilities`)
-    await page.getByRole("button", { name: /Diğer asistanlar/ }).click()
+    await page.getByRole("button", { name: /^Alt asistanlar/ }).click()
     await expect(page.getByText("Onaylı yazma açık: yazma işlemleri onayına gelir").first()).toBeVisible()
 
     await page.goto(`/chat?assistant=${boss.id}`)

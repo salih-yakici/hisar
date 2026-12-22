@@ -33,7 +33,7 @@ from langchain_core.tools import BaseTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import ConfigDict
 
-from hisar_core.json_values import is_object
+from hisar_core.json_values import as_object, is_object
 from modules.guard.contract import GuardInputMode
 from modules.harness.domain.caller import GUARD_INPUT, CallerKey
 from modules.harness.domain.streaming import ChunkAccumulator
@@ -140,6 +140,13 @@ class GatewayChatModel(BaseChatModel):
 
 # --- dönüşümler (OpenAI sohbet biçimi ⇄ LangChain) ----------------------------------------------------------
 def to_openai(m: BaseMessage) -> dict[str, Any]:
+    """Parça dizisi düz metne katlanır; yalnızca kullanıcı iletisindeki resim parçası (resim ara katmanının eklediği,
+    GR) parça dizisi olarak kalır. Araç, asistan ve sistem iletisinde resim parçası modele gitmez."""
+    if isinstance(m, HumanMessage) and isinstance(m.content, list) and any(_image(p) for p in m.content):
+        return {"role": "user", "content": [
+            {"type": "image_url", "image_url": {"url": str(as_object(as_object(p).get("image_url")).get("url"))}}
+            if _image(p) else {"type": "text", "text": str(as_object(p).get("text", "")) if is_object(p) else str(p)}
+            for p in m.content]}
     content = m.content if isinstance(m.content, str) else "".join(
         str(p.get("text", "")) if is_object(p) else str(p) for p in m.content)
     if isinstance(m, SystemMessage):
@@ -198,6 +205,10 @@ def to_langchain(messages: list[dict[str, Any]]) -> list[BaseMessage]:
         elif role == "system":
             out.append(SystemMessage(content=m.get("content") or ""))
     return out
+
+
+def _image(part: object) -> bool:
+    return is_object(part) and part.get("type") == "image_url" and is_object(part.get("image_url"))
 
 
 def _openai_tool(tool: Any) -> dict[str, Any]:

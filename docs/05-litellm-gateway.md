@@ -28,6 +28,14 @@ kataloğu açılışta denetler (`backend/modules/inference/domain/reasoning.py`
 Tablo GPU dosyasına ve geçit kaydına girmez (seviye istek alanıdır, model sunucusu yeniden başlamaz); tablosu olmayan
 modelde alan görünmez.
 
+Görsel girdi (GR): sohbet modeli model bloğundaki `vision` tablosuyla resim kabul ettiğini, istek başına en çok
+resmi (`max_images`), yüklemede küçültme kenarını (`max_side`) ve resim başına bağlam tahminini (`image_tokens`,
+sunucuda ölçülen) bildirir. vLLM'de inference kataloğu argümanlarla tutarlılığı açılışta denetler
+(`backend/modules/inference/domain/vision.py`): tablo varsa `--language-model-only` yok, `--limit-mm-per-prompt`
+görüntüyü `max_images` / `max_side` ile, video ve sesi açıkça 0 yazar, `--allowed-media-domains` yalnızca `.invalid`
+adları içerir, `--allowed-local-media-path` ve `--enable-mm-embeds` yok; tablo yoksa sohbet modelinde
+`--language-model-only` zorunludur. Tablo geçit kaydına girmez; portal `GET /models` yalnızca `max_images`'ı verir.
+
 Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-app` (sunucuda `make gpu-up`) →
 `make models-sync` (LiteLLM modelleri + takım izinleri + indeksleme anahtarı; üretimde `update.sh` izleme hedeflerini
 de yeniler). Model yaşam döngüsü tek `state` satırıdır (ADR-026 eki): geçide, takım iznine, fiyata ve GPU'ya yalnızca
@@ -100,6 +108,20 @@ koruyucular (`hisar-<kurum>`, `-sagla`; ADR-019, KR) ve uzlaştırıcıları da 
 ve sağlama kuralları Koruma Servisi profillerinde. Geçitte kalan eski koruyucu, politika ve bağları `make
 guardrails-sync` (ops CLI, ana anahtarla; tek seferlik, yeniden uygulanabilir) siler; `litellm-admin` portala koruyucu
 ve politika yazması ya da listelemesi vermez.
+
+**Resim kuralı (GR, ek katman):** LiteLLM resmi koruma isteğinde iki kez gönderir: `images` (liste içerikteki
+`image_url` adresleri) ve `structured_messages` satırının `image_url` parçası. guard-service ikisini de okur
+(`modules/guard/domain/images.py`, `services/image_gate.py`) ve istek tarafının üç aşamasında da (kural, anlam,
+yönlendirme) engeller: adres `data:image/(png|jpeg|webp);base64,` ile başlamıyorsa; resim `user` dışı ya da rolsüz
+satırdaysa; kurum çözülemiyorsa; kurumun `image_input_allowed`'ı 1 değilse (her istekte okunur, önbelleksiz; okunamazsa
+engel). Kural profilden, asistanın "Koruma kapalı"sından ve kurumun "Korumayı tamamen kapat"ından önce ve onlardan
+bağımsızdır. Engel bugünkü yanıtla döner: `Content blocked: image_input (input)` (agent-service 400 `content_blocked`,
+`details` `[{field: "rule", issue: "image_input"}, {field: "side", issue: "input"}]`;
+`hisar_core.gateway_errors.block_error`). Her koruyucu yalnızca kendisine gelen satırları görür: sistem satırındaki
+resmi `hisar-koruma-yonlendir` engeller; "tüm roller" üç aşamanın birleşimidir. Resmin içeriği denetlenmez (K4); adres ve
+bayt loglanmaz (logda kurum ve neden). Bu katman tek başına yeterli değildir: LiteLLM 1.103.4 yalnız resimli
+(metinsiz) istekte korumayı hiç çağırmaz (`guardrail_translation/handler.py:138`) ve servis erişilemezse istek
+`fail_open` geçer; asıl yaptırım agent-service (`ChatService.run`) ve harness'tadır (docs/07).
 
 **Koruma belirteci ve izler (ADR-104 Ek 5):** LiteLLM gelen başlıkları istek üst verisinde tutar (`metadata.headers`,
 `proxy_server_request.headers`; yalnızca kimlik başlıklarını gizler). Langfuse'a giden OTEL izi standart günlük üst

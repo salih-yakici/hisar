@@ -1,7 +1,8 @@
 """Sesli görüşme bileti görünümü (GS K11, `apps/portal_api/views/voice_ticket_service.py`): kararlar sahte sözleşmelerle —
 sonuç şeması yayın sürümünden ve yalnızca açıksa, 409'lar, ses ve kurum 403'leri sırası, kısıt tavanı. Davranışın HTTP
 yüzü `tests/portal_api/api/test_voice_agent_api.py`'de. Telefon bileti (TEL adım 7): kişisiz yol, her ret dalı ve
-sırası; numara deposu `FakePhoneBook` (göç 0119'un davranışı)."""
+sırası; numara deposu `FakePhoneBook` (göç 0119'un davranışı). Genel sohbet bileti (GSA adım 3): ayar sunucudan, her
+ret dalında anahtar yok, gövdede istekten gelen değer yok."""
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -16,9 +17,12 @@ from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit
 from modules.platform.contract import ApiKeyIdentity, Tenant, TenantStatus
 from modules.studio.contract import (
+    GENERAL_SLUG,
     Assistant,
     Definition,
     FieldType,
+    GeneralAssistantSettings,
+    GeneralAssistantSetup,
     OutcomeField,
     OutcomeSchema,
     StoredAssistant,
@@ -43,8 +47,13 @@ class Assistants:
 
 
 class Catalog:
-    def __init__(self, published: Definition):
+    def __init__(self, published: Definition, general: GeneralAssistantSettings | None = None):
         self.published, self.asked = published, []
+        self.general, self.general_asked = general or GeneralAssistantSettings(), []
+
+    async def general_settings(self, tenant_id):
+        self.general_asked.append(tenant_id)
+        return GeneralAssistantSetup(self.general)
 
     async def get(self, tenant_id, slug, version=None):
         self.asked.append(version)
@@ -67,10 +76,11 @@ class Speech:
 
 class Keys:
     def __init__(self):
-        self.calls = 0
+        self.calls, self.minted = 0, []
 
     async def fresh_key(self, tenant_id, team, slug, subject, groups, manager=False):
         self.calls += 1
+        self.minted.append((tenant_id, team, slug, subject, groups, manager))
         return "sk-chat-x"
 
 
@@ -99,8 +109,8 @@ def _value(v):
     return f
 
 
-def _service(*, assistants=None, published=BASE, speech=None, keys=None, limits=None, ready=True):
-    catalog = Catalog(published)
+def _service(*, assistants=None, published=BASE, speech=None, keys=None, limits=None, ready=True, general=None):
+    catalog = Catalog(published, general)
     service = VoiceTicketService(assistants or Assistants(), catalog, Phrases(), speech or Speech(), keys or Keys(),
                                  limits or Limits(), _scope(ready))
     return service, catalog
@@ -139,6 +149,77 @@ async def test_refusals_happen_before_a_key_is_minted(kwargs, code):
     with pytest.raises(AppError) as err:
         await service.ticket(PRINCIPAL, uuid.uuid4(), IDENTITY)
     assert err.value.code == code and keys.calls == 0
+
+
+# --- Genel sohbet bileti (GSA adım 3): genel asistanın kurum ayarı, varsayılan ses kanalı -------------------------
+
+VOICE_ON = GeneralAssistantSettings(voice_call=True)
+
+
+async def test_general_ticket_is_the_general_assistant_without_version_or_outcome():
+    keys = Keys()
+    service, catalog = _service(keys=keys, general=VOICE_ON, limits=Limits(**{Limit.VOICE_CALL_MAX_MINUTES: 30}))
+    built = await service.general_ticket(PRINCIPAL, IDENTITY)
+    assert catalog.general_asked == [T] and catalog.asked == []         # ayar her istekte sunucudan; yayın okunmaz
+    assert built.payload["assistant"] == GENERAL_SLUG == "general-assistant"
+    assert built.payload["assistant_version"] is None and "outcome" not in built.payload
+    assert built.payload["tenant_id"] == str(T) and built.payload["key"] == "sk-chat-x"
+    assert built.payload["voice"] == {**VoiceChannel().to_dict(), "max_minutes": 10}     # hazır ses, varsayılan kanal
+    assert built.max_minutes == 10                                      # varsayılan kanalın 10 dakikası tavanı keser
+    assert built.payload["max_concurrent"] == 3 and built.payload["wait"] == {"silence": ["Orada mısınız?"]}
+    assert keys.minted == [(T, "team-1", "acme", "u-1", ("ik",), False)]     # kurum ve kişi principal'dan
+    assert set(built.payload) == {"tenant_id", "assistant", "key", "max_concurrent", "voice", "wait",
+                                  "assistant_version"}
+
+
+async def test_general_ticket_duration_is_capped_by_the_tenant_limit():
+    service, _ = _service(general=VOICE_ON, limits=Limits(**{Limit.VOICE_CALL_MAX_MINUTES: 4}))
+    built = await service.general_ticket(PRINCIPAL, IDENTITY)
+    assert built.max_minutes == 4 and built.payload["voice"]["max_minutes"] == 4
+
+
+async def test_general_ticket_voice_is_checked_for_the_caller():
+    speech = SeenSpeech()
+    service, _ = _service(general=VOICE_ON, speech=speech)
+    await service.general_ticket(PRINCIPAL, IDENTITY)
+    assert speech.seen == [(IDENTITY, VoiceChannel().voice)]
+
+
+NO_CHAT = replace(PRINCIPAL, permissions=frozenset({"voice.use"}))          # ses izni var, sohbet izni yok
+
+GENERAL_REFUSALS = {      # dal → (principal, _service argümanları, kod, durum); sıra security şartı 2
+    "no_chat_permission": (NO_CHAT, {"general": VOICE_ON}, "forbidden", 403),
+    "general_disabled": (PRINCIPAL, {"general": GeneralAssistantSettings(enabled=False, voice_call=True)},
+                         "general_assistant_disabled", 403),
+    "voice_call_off": (PRINCIPAL, {"general": GeneralAssistantSettings()}, "voice_channel_off", 409),
+    "voice_not_allowed": (PRINCIPAL, {"general": VOICE_ON, "speech": Speech(ok=False)}, "voice_not_allowed", 403),
+    "tenant_not_ready": (PRINCIPAL, {"general": VOICE_ON, "ready": False}, "tenant_not_active", 403),
+}
+
+
+@pytest.mark.parametrize("case", GENERAL_REFUSALS)
+async def test_every_general_refusal_mints_no_key(case, caplog):
+    principal, kwargs, code, status = GENERAL_REFUSALS[case]
+    keys = Keys()
+    service, _ = _service(keys=keys, **kwargs)
+    with pytest.raises(AppError) as err:
+        await service.general_ticket(principal, IDENTITY)
+    assert (err.value.code, err.value.status) == (code, status)
+    assert keys.calls == 0 and "sk-" not in f"{err.value.message} {err.value.details}" and "sk-" not in caplog.text
+
+
+async def test_no_chat_permission_is_refused_before_settings_are_read():
+    service, catalog = _service(general=VOICE_ON)
+    with pytest.raises(AppError):
+        await service.general_ticket(NO_CHAT, IDENTITY)
+    assert catalog.general_asked == []
+
+
+async def test_general_disabled_wins_over_voice_call_off():
+    service, _ = _service(general=GeneralAssistantSettings(enabled=False))
+    with pytest.raises(AppError) as err:
+        await service.general_ticket(PRINCIPAL, IDENTITY)
+    assert err.value.code == "general_assistant_disabled"
 
 
 # --- Telefon bileti (TEL adım 7, ADR-106): kişisiz arayan; numara kurumdan önce, her ret dalında anahtar yok --------

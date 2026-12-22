@@ -114,7 +114,7 @@ Süreç modül değildir: bir süreç birden çok modülü barındırır, bir mo
 | **voice-agent** | Asistanla gerçek zamanlı sesli görüşme (tarayıcıdan ve telefondan) | `infra/voice-agent` (ayrı imaj, kendi `uv.lock`) | voice'un medya geçidi; iş kuralı yok | Pipecat 1.14 hattı: WebSocket + protobuf, Silero VAD (`VADProcessor`), konuşmacı doğrulama (CAM++, kurum başına, varsayılan kapalı; KV), söz sırası / araya girme, DPDFNet gürültü bastırma (varsayılan kapalı); STT / TTS voice-service'ten, cevap agent-service'ten (`voice` kanalı, yazma kapalı) görüşmenin anahtarıyla; bilet Redis'ten (SES S6, ADR-089 eki). **Telefon yolu** (TEL, ADR-106): `WS /voice-agent/sip?number=` yalnızca `sip` iç ağında, Basic kimlik ve numara biçimi kabulden önce; Asterisk serileştiricisi (JSON denetim + slin16, araya girmede `FLUSH_MEDIA`, bitişte `HANGUP`); bilet portal-api'nin iç ucundan, kayıt `channel = phone` | portal (WebSocket `/voice-agent/ws`), portal-api (bilet), asterisk (`/voice-agent/sip`) |
 | **asterisk** | Operatörün deneme softphone'undan gelen çağrıyı asistana verir (TEL) | `infra/asterisk` (Asterisk 22.12 LTS, kaynaktan; ayrı imaj) | — (iş kuralı yok; numara → kurum çözümü portal-api'de) | `telephony` profili (kapalıyken kurulum değişmez). Yalnızca PJSIP TLS 5061/tcp + SRTP ve RTP 20000–20099/udp, ikisi de izin listesinden (`TELEPHONY_ALLOW_IPS`, Asterisk ACL + DOCKER-USER); dialplan yalnızca rakam dahiliyi `Dial(WebSocket/voice-agent/…)`'a verir, dışarı arama yok; ARI / AMI / HTTP / CDR / CEL kapalı, arayan numarası loglanmaz; sırlar kasadan (`secrets-asterisk`); ağlar `sip` (internal, voice-agent'la) ve `pub-asterisk` (yayın, köprüden dışarı çıkış DROP) | operatörün softphone'u |
 | **watermark** | Her seslendirmeye duyulmayan iz gömer, yüklenen seste izi okur | `infra/watermark` | voice (`Watermarker` portunun karşısı) | AudioSeal (MIT) CPU servisi: `/embed`, `/detect`; veri tutmaz, yalnızca `watermark` ağında (SES S4b) | voice-service, portal-api |
-| **ingest-worker** | Yüklenen dokümanı aranabilir parçalara çevirir | `apps/ingest_worker` | knowledge (+ conversations soru gömmesi, connections araç kataloğu gömmesi) | Doküman hattı: ayrıştır → normalize → parçala → göm → indeksle | DBOS |
+| **ingest-worker** | Yüklenen dokümanı aranabilir parçalara çevirir | `apps/ingest_worker` | knowledge (+ conversations soru gömmesi, connections araç kataloğu gömmesi) | Doküman hattı: ayrıştır → normalize → parçala → göm → indeksle; saatlik `conversations.sweep_images` (sohbet resmi süpürücüsü, K9: süresi geçmiş ve yetim resim nesneleri; dizin okunamaz ya da boşsa silmez, GR) | DBOS |
 | **api-bridge** | Kurumun REST API'lerini asistan araçlarına çevirir | `apps/api_bridge` | connections | REST API bağlantılarını MCP sunucusu olarak sunar | LiteLLM MCP geçidi |
 | **litellm-admin** | portal-api'nin LiteLLM yönetim API'sine tek yolu (ana anahtar burada, portal-api'de yok) | `apps/litellm_admin` | — (kurallar `modules/platform/domain/litellm_gate.py`) | Kural denetimli ara geçit: portalın belirtecini doğrular, izin listesi ve gövde kuralları (takımsız / yönetici anahtarı yok, katalog dışı model yok, MCP'de yalnızca listeleme), ana anahtarı ekleyip iletir (SG F1.8) | portal-api |
 | **sandbox-service / sandbox-egress** | Kod ve tarayıcıyı yalıtılmış çalıştırır, interneti izin listesiyle sınırlar | `apps/sandbox_service`, `apps/sandbox_egress` | sandbox | Yalıtılmış kod ve tarayıcı oturumu; kurumun izin listesiyle internet | agent-service |
@@ -140,7 +140,7 @@ outbox olayıyla yayılır (B4); altyapı port arkasında (B5).
 | **harness** | Asistanın çalıştığı motor: koşu, araç, onay, bellek, görev | Ajan koşusu, checkpoint, onaylı yazma, araç yürütme, alt asistan / alt görev, **otonom görevler**, **bellek**, webhook, üretilen dosya | `runs` `checkpoints*` `mcp_pending_actions` `agent_tasks` `task_*` `store` `store_vectors` `generated_files` `tenant_webhooks` `webhook_deliveries` | **evet** |
 | **connections** | Dış sistem bağlantıları ve oradaki kurallar | MCP ve REST bağlantıları, araç kataloğu, **kurum araç kuralları** (izin / onay / reddet / kendisi yapsın / ikinci kişi), kullanıcı başına kimlik (OAuth) | `mcp_connections` `mcp_tools` `api_connections` `tool_rules` `mcp_user_links` | evet |
 | **sandbox** | Kod ve tarayıcıyı yalıtılmış çalıştırır | Yalıtılmış kod, tarayıcı, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` `tenant_sandbox_internet` | evet |
-| **conversations** | Portal sohbetlerinin kaydı ve içgörüsü | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri, konuşma özeti | `conversations` `conversation_messages` `message_feedback` `question_*` | portal içinde |
+| **conversations** | Portal sohbetlerinin kaydı ve içgörüsü | Portal konuşmaları, ekler, **sohbet resmi eki** (GR: temizlenmiş WebP `conversations` kovasında `images/<kurum>/<kişi özeti>/<ek>`; yazan portal-api `portal-images`, okuyan agent-service `agent-images`, silen süpürücü; kişi çıkınca öneki silinir), **kullanıcının kişisel projeleri** (KPA, ADR-110: kalıcı talimat + proje sohbetleri; yalnız sahibi görür, kurum yöneticisi dahil başkası 404; talimat kayıtta Koruma Servisi'yle denetlenir), geri bildirim, soru içgörüleri, konuşma özeti | `conversations` `conversation_messages` `message_feedback` `question_*` `projects` | portal içinde |
 | **voice** | Ses platformu: STT / TTS hizmeti, ses kataloğu, kurum sözlüğü + merkezi sözlük (operatör konsolu, `voice_central_lexicon`), kurum sesleri (klon: rıza + dört göz + geri çekme), her seslendirmede filigran + kayıt, "Bu ses bizde mi üretildi?", toplu transkripsiyon ve analiz (ileride ses ajanı, santral) | Ses rolleri (`stt` / `tts`) ve ses kayıt defteri (`SpeakerRegistry`, vLLM-Omni) inference'tan; modele özgü fark `SpeechEngine` bağdaştırıcısında (`models.toml` `family`); örnekler `voice` kovasında; filigran `Watermarker` portu (AudioSeal servisi) | `voice_lexicon_entries` (S3), `voice_central_lexicon` + `_events` (kiracısız, yazan ops-api), `voice_profiles`, `voice_consents` (S4a), `voice_syntheses` (S4b), `voice_batches`, `voice_batch_items` (S5), `voice_calls`, `voice_call_turns` (S6, S6b), `voice_call_outcomes` (GS, ADR-100), `voice_phone_numbers` + `_events` (TEL: tenant_directory deseni, RLS'siz; yazma yalnızca `hisar_ops`'un `voice_phone_assign` / `voice_phone_disable` fonksiyonlarıyla, aynı işlemde studio `studio_assistant_exists` ve platform `audit_append_ops`) | **evet** |
 | **marketplace** | Hazır ajan paketlerinin dağıtımı (kapalı) | Mühürlü ajan paketleri, kurulum (kapalı altyapı) | `publishers` `agent_packages` `installations` | evet |
 
@@ -192,7 +192,7 @@ flowchart LR
   marketplace["marketplace"] --> platform
   voice["voice"] --> platform
   voice --> inference
-  platform -. "platform.user_removed" .-> harness & connections
+  platform -. "platform.user_removed" .-> harness & connections & conversations
   studio -. "assistant_deleted" .-> conversations
   studio -. "assistant_slug_retired" .-> harness
   knowledge -. "collection_deleted" .-> studio & conversations
@@ -202,7 +202,7 @@ flowchart LR
 ```
 
 Okuma: ok "sözleşmesini kullanır" demek; kesikli ok outbox olayı (DBOS iş akışı, idempotent tüketici; adlar
-koddaki iş akışı adları: `harness.on_user_removed`, `conversations.on_assistant_deleted`, `studio.on_collection_deleted`
+koddaki iş akışı adları: `harness.on_user_removed`, `conversations.on_user_removed` (kişinin sohbet resimleri, GR), `conversations.on_assistant_deleted`, `studio.on_collection_deleted`
 …). Silme olayla yayılır; modüller arası yabancı anahtar yok (yalnızca `tenants` / `users`'a). harness en çok bağımlı modül: koşu için asistan
 tanımını (studio), dokümanı (knowledge), araçları ve kuralları (connections), sandbox'ı, model rolünü (inference)
 sözleşmeyle alır.
@@ -295,7 +295,7 @@ onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` �
 
 | Ekran | Başlıca uçlar | Modül |
 |---|---|---|
-| Sohbet, Playground | `/api/conversations`, `/api/chat` → agent-service | conversations, harness |
+| Sohbet, Playground | `/api/conversations`, `/api/chat` → agent-service, `/api/projects` (kişisel projeler, KPA) | conversations, harness |
 | Asistanlar (sihirbaz, yaşam döngüsü, arşiv), Katalog, Skill'ler | `/api/assistants`, `/api/catalog`, `/api/skills` | studio |
 | Koleksiyonlar | `/api/collections`, `/api/documents` | knowledge |
 | MCP (bağlantılar, Hazır sistemler, Kurallar), API bağlantıları | `/api/mcp/*`, `/api/api-connections` | connections |
@@ -356,6 +356,8 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| KPA-1 (2026-12-21) | **Kişisel proje alanı** (ADR-110; ANAYASA §2 conversations satırı): `projects` tablosu (göç 0128; RLS + FORCE, `hisar_ro` REVOKE, sahip bileşik FK `(tenant_id, user_id, id)` CASCADE, `conversations.project_id` yalnız genel hedefte), portal `/api/projects` uçları (Traefik izin listesi), kısıtlar `projects_per_user` (0 = kapalı) ve `project_instructions_chars`; talimat kayıtta conversations → guard sözleşmesiyle denetlenir (işlem dışında, kişi başı danışma kilidi 110001); genel sohbette `hisar_project` koşu bağlamı (yalnız portal sohbet anahtarı + portal kanalı + genel hedef), istemde genel sohbet talimatından sonra, kurum talimatından önce; ön yüzde Projeler paneli ve proje sayfası | conversations, guard (sözleşme), harness, platform (kısıtlar), portal-api, portal, infra (limits.toml, Traefik) |
+| GR (2026-12-20) | **Sohbette resim girdisi** (ADR-026 ve ADR-038 ekleri): portal sohbeti, Dene ve `/v1/chat/completions` (düz model ve asistan yolu) PNG / JPEG / WebP alır; kurum anahtarı `image_input_allowed` (arızada kapalı), model `vision` bayrağı katalogdan; temizleme (`hisar_core.images`, WebP, meta veri yok, eşzamanlı sınır); bayt yalnız ana model çağrısında (`ImageLayer`, kök koşu), checkpoint ve `runs.input`'ta `[resim n]`; geçitte resim kuralı (`image_gate`); `conversations` kovası, `portal-images` / `agent-images` kullanıcıları, `conversations-sweep`; göç 0126 (`image_key`); saatlik süpürücü; vLLM `--limit-mm-per-prompt`, `--allowed-media-domains`; düz model yolunda vLLM uzantı alanları 422 | conversations, harness, guard, inference, platform (kurum anahtarı), portal-api, agent-service, ingest-worker, portal, infra (objectstore, kasa, compose.gpu, Traefik) |
 | PY adım 3 (2026-12-18) | **Planla-yürüt çekirdeği** (PY; docs/07 › Planla-yürüt): plan modu (`off` / `when_needed` / `always`, ses kanalında yok), plan aracı `write_todos` → planlayıcı (`strong`) → iç içe LangGraph `StateGraph` (planla → onay → adım → gözden geçir; kökün checkpointer'ı ad alanıyla, yeni tablo yok), her adım alt görev (`SubTaskRunner`, `narrowed`), tek sunucu doğrulayıcısı (iş akışı ve zorunlu adım), netleştirme (kodun ürettiği soru iletisi), ara katman kancası (`always`, zorunlu satır, yükseltme), plan bütçesi (dört kurum kısıtı, `max_run_s` + plan süresi), plan onayı (K1) plan yürütücüsünde; `TodoListMiddleware` kalktı; genel asistan `when_needed` | harness (domain `plan.py`, `clarify.py`; services `plan_tool.py`, `plan_graph.py`, `planner.py`, `write_gate.await_card`) |
 | TEL (2026-12-15) | **Telefon denemesi** (ADR-106 ve eki): Asterisk santrali (`telephony` profili, TLS + SRTP, izin listesi), dahili numara → kurum ve yayındaki asistan (`voice_phone_numbers`, göç 0117–0119, sahip fonksiyonları), ops-api `voice-phone assign / list / disable`, kişisiz `voice-phone` anahtarı (`CallKeys.phone_key`; harness'ta bağlı asistan, kanal her zaman VOICE, grupsuz), telefon bileti iç ucu `POST /voice/agent/phone-sessions` (yalnızca servis belirteci), voice-agent `/voice-agent/sip` + Asterisk serileştiricisi, `voice_calls.channel` | voice, platform, studio, harness, portal-api, ops-api, voice-agent, infra (asterisk, compose, güvenlik duvarı, kasa) |
 | GS Faz 2 (2026-11-28) | **Görüşme sonucu portal yüzeyi** (ADR-100): sihirbazda sonuç şeması düzenleyicisi (ses kartının altında; zod kuralları sunucuyla aynı, kurumda analiz kapalıysa uyarı), görüşme detayında sonuç bölümü, listede CSV düğmesi ve `/api/voice/calls/outcomes.csv`; voice `ports.py` → `ports/` paketi (core, calls; davranışsız); ölçüm `evals/voice_outcome` (gerçek yol, `make eval-voice-outcome`, sunucuda); `catalog/satisfaction-survey.yaml` memnuniyet anketi şablonu (doğrulanmamış) | voice (sözleşme `StoredOutcome` / `ExportedOutcome`, adaptör, domain CSV), portal-api, ön yüz (assistants, analytics), evals, katalog, kısıtlar (`voice_call_analysis` portala) |
@@ -423,7 +425,7 @@ litellm-admin -> litellm | HTTP (ana anahtar) | kural denetiminden geçen yönet
 uygulama-süreçleri -> openbao | HTTP (AppRole, vault ağı) | servis sırrı, veritabanı parolası (sabit rol), transit şifreleme
 openbao -> postgres | SQL (hisar_vault, vaultdb ağı) | süreç kullanıcısının parolasını döndür
 portal-api -> redis | Redis (ACL) | oturum, hız sınırı
-portal-api -> objectstore | S3 | yükleme, ekler, dosyalar
+portal-api -> objectstore | S3 | yükleme, ekler, dosyalar; sohbet resmi yazma / silme (`portal-images`, yalnız `conversations/images/*`, okuma yok; GR)
 portal-api -> dbos | Postgres | iş kuyruklama (outbox), görev zamanlayıcı
 ops-api -> postgres | SQL | kurum dizini, kısıtlar, fiyat, şablon
 ops-api -> litellm | HTTP (yönetim) | takım sınırları, model
@@ -432,12 +434,12 @@ agent-service -> litellm | HTTP | model çağrısı (müşteri anahtarı), gömm
 agent-service -> rag-service | HTTP | belge araması
 agent-service -> sandbox-service | HTTP | kod / tarayıcı oturumu
 agent-service -> redis | Redis | eşzamanlılık kapısı
-agent-service -> objectstore | S3 | üretilen dosyalar
+agent-service -> objectstore | S3 | üretilen dosyalar; sohbet resmi okuma (`agent-images`, yalnız `GetObject images/*`; GR)
 runs-worker -> agent-service kodu | süreç içi | build_runner (aynı kurulum)
 runs-worker -> litellm | HTTP | arka plan koşusunun modeli
 runs-worker -> postgres | SQL | DBOS kuyruğu, koşu kaydı
 webhook-worker -> webhook-egress | HTTP | kurumun webhook'u
-ingest-worker -> objectstore | S3 | ham doküman
+ingest-worker -> objectstore | S3 | ham doküman; sohbet resmi listeleme / silme (`conversations-sweep`, okuma ve yazma yok; GR)
 ingest-worker -> litellm | HTTP | gömme
 ingest-worker -> postgres | SQL | chunks + pgvector
 rag-service -> postgres | SQL | hibrit arama

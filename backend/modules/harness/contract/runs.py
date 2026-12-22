@@ -20,6 +20,7 @@ class RunContext(TypedDict, total=False):
     hisar_record: bool                    # değerlendirme kayıt kipi: okumalar canlı, yanıtlar döner
     hisar_workspace: str                  # kalıcı çalışma alanı = konuşma kimliği (ADR-053)
     hisar_summary: dict[str, Any]         # portal konuşmasının saklı özeti {text} (AM2); varsa geçmiş özetlenir
+    hisar_project: dict[str, Any]         # portal genel sohbetinin proje talimatı {instructions} (KPA, ADR-110)
     hisar_embed_session: str              # gömme ziyaretçi oturumu
     hisar_embed_user: str
     hisar_embed_write: bool

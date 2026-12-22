@@ -27,6 +27,18 @@ class FakeAttachments:
         self._w.attachments[att.id] = {"tenant": self._t, "user": user_id, "att": att}
         return att
 
+    async def create_image(self, user_id, attachment_id, filename, key):
+        from modules.conversations.contract import Attachment
+        att = Attachment(attachment_id, filename, "image", 0, False, "", created_at=now(), image_key=key)
+        self._w.attachments[att.id] = {"tenant": self._t, "user": user_id, "att": att}
+        return att
+
+    async def image_keys(self, user_id, conversation_id=None, conversation_ids=None):
+        return [v["att"].image_key for v in self._alive().values()
+                if v["user"] == user_id and v["att"].image_key and v["att"].conversation_id is not None
+                and conversation_id in (None, v["att"].conversation_id)
+                and (conversation_ids is None or v["att"].conversation_id in conversation_ids)]
+
     async def pending(self, user_id, ids):
         alive = self._alive()
         return [alive[i]["att"] for i in ids
@@ -45,9 +57,9 @@ class FakeAttachments:
     async def delete_pending(self, user_id, attachment_id):
         entry = self._alive().get(attachment_id)
         if entry is None or entry["user"] != user_id or entry["att"].conversation_id is not None:
-            return False
+            return None
         del self._w.attachments[attachment_id]
-        return entry["att"].raw_key or True
+        return entry["att"]
 
     async def set_raw(self, attachment_id, key, ttl_h):
         from datetime import timedelta

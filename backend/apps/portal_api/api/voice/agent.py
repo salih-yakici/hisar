@@ -8,15 +8,19 @@ alır — portal onu kişinin oturumundan Keycloak'tan alır. Oturum kapanınca 
 
 Telefon bileti (TEL, ADR-106; T7): voice-agent Asterisk'ten gelen çağrının numarasıyla `/voice/agent/phone-sessions`'ı
 yalnızca servis belirteciyle çağırır; çerez ve oturum okunmaz (CSRF muafiyeti bu koşulla güvenli). Bilet gövdesi
-yanıttadır (Redis'e yazılmaz); anahtar ve numara loglanmaz."""
+yanıttadır (Redis'e yazılmaz); anahtar ve numara loglanmaz.
+
+Genel sohbet bileti (GSA): `general: true` ile hedef kurumun genel asistanıdır; kararlar görünümde
+(`VoiceTicketService.general_ticket`), router yalnızca hedefi seçer."""
 from __future__ import annotations
 
 import json
 import secrets
+from typing import Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import OutModel
@@ -43,7 +47,16 @@ SAMPLE_RATE_IN, SAMPLE_RATE_OUT = 16_000, 48_000
 
 
 class SessionIn(BaseModel):
-    assistant_id: UUID
+    """Hedef: tam biri — `assistant_id` (kurumun asistanı) ya da `general: true` (genel sohbet, GSA). İkisi birden,
+    hiçbiri ya da `general: false` 422 `validation_error`."""
+    assistant_id: UUID | None = None
+    general: Literal[True] | None = None
+
+    @model_validator(mode="after")
+    def _one_target(self) -> Self:
+        if (self.assistant_id is None) == (self.general is None):
+            raise ValueError("assistant_id ya da general: true — tam biri")
+        return self
 
 
 class PhoneSessionIn(BaseModel):
@@ -73,7 +86,9 @@ async def start(body: SessionIn, request: Request, principal: Principal = Depend
                 service: VoiceTicketService = Depends(get_voice_ticket_service)):
     # Bilet kurgusu görünümde (GS K11, views/voice_ticket_service.py); burada yalnızca oturum, kurum belirteci
     # yenilemesi ve bileti Redis'e yazmak
-    built = await service.ticket(principal, body.assistant_id, voice_identity(principal, ""))
+    identity, assistant_id = voice_identity(principal, ""), body.assistant_id     # hedef tam biri (SessionIn)
+    built = (await service.ticket(principal, assistant_id, identity) if assistant_id is not None
+             else await service.general_ticket(principal, identity))
     ticket = dict(built.payload)
     renew = await tokens.renewal(session_id(request) or "", session, built.max_minutes * 60 + RENEWAL_SLACK_S)
     if renew:
