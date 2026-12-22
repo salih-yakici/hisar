@@ -10,6 +10,7 @@ import { PENDING, apiError, me, renderRoute, stubApi, type Routes } from "@/test
 const PAGE = "/settings?section=assistants"
 const SETTINGS = "/tenants/me/general-assistant"
 const VOICES = "/voice/voices"
+const LIBRARY = "/voice/library"
 const MANAGER = me(["studio.assistants.manage", "voice.use"])
 const VIEWER = me(["studio.assistants.publish", "studio.assistants.view", "voice.use"])
 
@@ -23,6 +24,7 @@ const BASE = {
   voice: null,
   voice_available: true,
 }
+const ANONS = "b7c1e0aa-0000-4000-8000-000000000001"
 const voice = (id: string, name: string, kind: "preset" | "clone" = "preset") => ({
   id,
   name,
@@ -35,7 +37,23 @@ const LIST = [
   voice("default", "Varsayılan"),
   voice("duru", "Duru"),
   voice("ebru", "Ebru"),
-  voice("b7c1e0aa-0000-4000-8000-000000000001", "Kurumsal Anons", "clone"),
+  voice(ANONS, "Kurumsal Anons", "clone"),
+  // Grup üyesine /voice/voices gruplu sesi de verir: seçicide görünmemeli (kütüphanede kısıtlı)
+  voice("b7c1e0aa-0000-4000-8000-000000000002", "Satış Ekibi", "clone"),
+]
+// Kütüphane kaydı (kurum sesleri buradan; durum ve grup kısıtı yalnızca burada)
+const profile = (id: string, name: string, status = "approved", allowed_groups: string[] = []) => ({
+  id,
+  name,
+  description: `${name} açıklaması`,
+  kind: "designed",
+  status,
+  allowed_groups,
+})
+const PROFILES = [
+  profile(ANONS, "Kurumsal Anons"),
+  profile("b7c1e0aa-0000-4000-8000-000000000002", "Satış Ekibi", "approved", ["satis"]),
+  profile("b7c1e0aa-0000-4000-8000-000000000003", "Taslak Ses", "approval_pending"),
 ]
 
 const full = (over: Routes = {}): Routes => ({
@@ -43,6 +61,7 @@ const full = (over: Routes = {}): Routes => ({
   "/tenants/me/general-assistant/collections": { collection_ids: [] },
   "/collections": [],
   [VOICES]: LIST,
+  [LIBRARY]: PROFILES,
   ...over,
 })
 const panel = async () => within(await screen.findByRole("form", { name: /Genel asistan/ }))
@@ -91,6 +110,30 @@ describe("Genel sohbet › görüşme sesi", () => {
     expect(within(clones).getByRole("radio", { name: /Kurumsal Anons/ })).toBeInTheDocument()
     expect(screen.queryByText(WARNING)).toBeNull()
     expect(screen.queryByText(ENGINES_OFF)).toBeNull()
+  })
+
+  it("kurum sesleri kütüphaneden: gruba kısıtlı ve onaysız ses listede yok", async () => {
+    stubApi(full())
+    await renderRoute(PAGE, MANAGER)
+    const clones = (await picker()).getByRole("group", { name: "Kurum sesleri" })
+    expect(
+      within(clones)
+        .getAllByRole("radio")
+        .map((r) => r.getAttribute("value"))
+    ).toEqual([ANONS])
+    expect(screen.queryByRole("radio", { name: /Satış Ekibi/ })).toBeNull()
+    expect(screen.queryByRole("radio", { name: /Taslak Ses/ })).toBeNull()
+  })
+
+  it("kütüphane okunamazsa: hazır sesler çalışır, kurum sesi yok, not görünür", async () => {
+    stubApi(full({ [LIBRARY]: apiError(500, "internal") }))
+    await renderRoute(PAGE, MANAGER)
+    const group = await picker()
+    expect(group.getByRole("radio", { name: /Duru/ })).toBeChecked()
+    expect(group.queryByRole("group", { name: "Kurum sesleri" })).toBeNull()
+    expect(
+      screen.getByText("Kurum sesleri alınamadı; şimdilik yalnızca hazır sesler listeleniyor.")
+    ).toBeInTheDocument()
   })
 
   it("anahtar kapalıyken gizli; seçim saklanır ve kaydedilir", async () => {

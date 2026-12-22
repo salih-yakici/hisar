@@ -211,7 +211,8 @@
   "Ses silinmiş, askıya alınmış, geri çekilmiş ya da bir gruba kısıtlanmış olabilir. Başka bir ses seçip kaydet.": "The voice may have been deleted, suspended, withdrawn or restricted to a group. Pick another voice and save.",
   "Ses modelleri bu kurulumda kapalı; ayar saklanır, açılınca seçili sesle görüşülür.": "Voice models are off in this installation; the setting is kept and calls use the selected voice once they are enabled.",
   "Ses listesi alınamadı: {{reason}} Kayıtlı ses korunur.": "Couldn't load the voice list: {{reason}} The saved voice is kept.",
-  "Yeni kurum sesi Ses › Ses kütüphanesi'nden eklenir; onaylı ve gruba kısıtlanmamış ses burada seçilebilir.": "Add new organization voices in Voice › Voice library; approved voices not restricted to a group can be picked here.",
   "Bu ses genel sohbette kullanılamaz. Listeden başka bir ses seç.": "This voice can't be used in the general chat. Pick another voice from the list.",
-  "Seçilen görüşme sesi genel sohbette kullanılamaz. Sesli görüşmeyi açıp başka bir ses seç.": "The selected call voice can't be used in the general chat. Turn on voice calls and pick another voice."
+  "Seçilen görüşme sesi genel sohbette kullanılamaz. Sesli görüşmeyi açıp başka bir ses seç.": "The selected call voice can't be used in the general chat. Turn on voice calls and pick another voice.",
+  "Burada yalnızca onaylı ve bir gruba kısıtlanmamış kurum sesleri listelenir; yeni kurum sesi Ses › Ses kütüphanesi'nden eklenir.": "Only approved organization voices not restricted to a group are listed here; add new organization voices in Voice › Voice library.",
+  "Kurum sesleri alınamadı; şimdilik yalnızca hazır sesler listeleniyor.": "Couldn't load organization voices; only built-in voices are listed for now."
 }

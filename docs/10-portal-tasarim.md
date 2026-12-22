@@ -546,9 +546,10 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   (GSA K2, varsayılan kapalı; yardım metni: sesli görüşme belge araması ve öteki yetenek anahtarları olmadan çalışır,
   yazısı denetim için saklanır, ses saklanmaz); her biri kurum anahtarı, yanıtta alan yoksa varsayılan. **Görüşme
   sesi** (GSS Kabul 2–3): Sesli görüşme açıkken anahtarın altında paylaşılan ses seçici (`VoicePicker`, radio-group;
-  hazır sesler ve kurum sesleri ayrı grup, Duru "Önerilen"); liste `GET /voice/voices`'tan, örneksiz "default" listede
-  yok, Duru her zaman (ses kayıt defteri kapalı kurulumda tek seçenek). Seçilmemişse Duru seçili görünür ve PUT'a
-  anahtar gitmez; anahtar kapalıyken seçici gizli, seçim saklanır. Yanıtta `voice_available === false` ve seçim
+  hazır sesler ve kurum sesleri ayrı grup, Duru "Önerilen"); hazır sesler `GET /voice/voices`'tan (örneksiz "default"
+  listede yok, Duru her zaman; ses kayıt defteri kapalı kurulumda tek seçenek), kurum sesleri `GET /voice/library`'den
+  yalnızca onaylı ve bir gruba kısıtlanmamış olanlar (`/voice/voices` grup üyesine gruplu sesi de verir; kütüphane
+  okunamazsa "yalnızca hazır sesler" notu). Seçilmemişse Duru seçili görünür; ses PUT'a yalnızca değiştiyse gider; anahtar kapalıyken seçici gizli, seçim saklanır. Yanıtta `voice_available === false` ve seçim
   değişmemişse uyarı "Seçili ses kullanılamıyor; görüşmede Duru kullanılıyor."; `null` ya da listede örnekli ses
   yoksa "ses modelleri kapalı" notu. Sunucu reddi (422 `validation_error`, `field: voice`) seçicinin altında, nedeni
   söylenmeden. İzinsiz kullanıcı seçili sesi salt okunur görür (`can`, listeye bağlı değil); liste okunamazsa

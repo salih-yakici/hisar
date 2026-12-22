@@ -1,5 +1,6 @@
-/** Genel sohbetin görüşme sesi (GSS Kabul 2–3): Sesli görüşme açıkken anahtarın altında. Seçilmemişse Duru; liste
- * `/voice/voices`'tan ("default" yok, Duru her zaman). Uyarı sunucudan (`voice_available === false`), kayıtlı ses
+/** Genel sohbetin görüşme sesi (GSS Kabul 2–3): Sesli görüşme açıkken anahtarın altında. Seçilmemişse Duru; hazır
+ * sesler `/voice/voices`'tan ("default" yok, Duru her zaman), kurum sesleri `/voice/library`'den yalnızca onaylı ve
+ * gruba kısıtsız olanlar (kütüphane okunamazsa not, hazır sesler çalışır; ses modelleri kapalıyken kurum sesi yok). Uyarı sunucudan (`voice_available === false`), kayıtlı ses
  * değişmeden durdukça; `null` = kurulum seslendiremiyor → "ses modelleri kapalı" notu. Liste okunamazsa (ör. `voice.use`
  * izni yok) seçici yerine bilgi satırı ve tekrar dene; ayarın öteki alanları yine kaydedilir. */
 import { useId } from "react"
@@ -11,8 +12,8 @@ import { VoicePicker } from "@/components/shared/voice-picker"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
 import { CALL_VOICE } from "@/lib/voice"
-import { callVoiceChoices, hasCallVoices } from "@/lib/voices/choices"
-import { useVoiceList } from "@/lib/voices/hooks"
+import { generalVoiceChoices, hasCallVoices } from "@/lib/voices/choices"
+import { useVoiceLibrary, useVoiceList } from "@/lib/voices/hooks"
 import { useVoicePreview } from "@/lib/voices/use-voice-preview"
 import type { GeneralAssistantFormValues } from "../schemas"
 
@@ -35,6 +36,8 @@ export function GeneralVoiceField({
   const { t } = useTranslation()
   const id = useId()
   const voices = useVoiceList()
+  // Kurum sesleri kütüphaneden: yalnızca onaylı ve gruba kısıtsız (liste grup bilgisi taşımaz, Kabul 2)
+  const library = useVoiceLibrary()
   const preview = useVoicePreview()
   const voice = useWatch({ control: form.control, name: "voice" })
   const error = form.formState.errors.voice?.message
@@ -68,7 +71,12 @@ export function GeneralVoiceField({
           {t("Ses modelleri bu kurulumda kapalı; ayar saklanır, açılınca seçili sesle görüşülür.")}
         </p>
       )}
-      {voices.isPending ? (
+      {library.isError && !voices.isError && (
+        <p className="text-label text-muted-foreground">
+          {t("Kurum sesleri alınamadı; şimdilik yalnızca hazır sesler listeleniyor.")}
+        </p>
+      )}
+      {voices.isPending || library.isPending ? (
         <LoadingSkeleton rows={2} />
       ) : voices.isError ? (
         <div className="flex flex-wrap items-center gap-3 text-label text-muted-foreground">
@@ -85,7 +93,7 @@ export function GeneralVoiceField({
           name="voice"
           render={({ field }) => (
             <VoicePicker
-              voices={callVoiceChoices(voices.data)}
+              voices={generalVoiceChoices(voices.data, enginesOff ? undefined : library.data)}
               value={field.value ?? CALL_VOICE}
               onValueChange={field.onChange}
               disabled={disabled}
@@ -100,7 +108,7 @@ export function GeneralVoiceField({
       {!voices.isError && !enginesOff && (
         <p className="text-label text-muted-foreground">
           {t(
-            "Yeni kurum sesi Ses › Ses kütüphanesi'nden eklenir; onaylı ve gruba kısıtlanmamış ses burada seçilebilir."
+            "Burada yalnızca onaylı ve bir gruba kısıtlanmamış kurum sesleri listelenir; yeni kurum sesi Ses › Ses kütüphanesi'nden eklenir."
           )}
         </p>
       )}

@@ -68,6 +68,7 @@ const full = (over: Routes = {}): Routes => ({
   "/tenants/me/general-assistant/collections": { collection_ids: [] },
   "/collections": [],
   "/voice/voices": LIST,
+  "/voice/library": [],
   "/voice/voices/duru/preview": WAV,
   "/voice/voices/ebru/preview": WAV,
   ...over,
