@@ -191,6 +191,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `voice_call_turns_max` | global | 400 | görüşmede saklanan en çok tur; fazlası kırpılır | **SES S6b — uygulanıyor** |
 | `voice_call_transcript_chars` | global | 100000 | görüşmenin saklanan metni (karakter); fazlası kırpılır | **SES S6b — uygulanıyor** |
 | `voice_design_candidates_per_hour` | tenant | 30 | ses tasarlamada son bir saatte üretilen aday; aşınca `design_limit` 429 | **SES — uygulanıyor** |
+| `voice_previews_per_hour` | tenant | 30 | kişinin son bir saatte dinlediği ses örneği (genel sohbet ses seçicisinde "Dinle": hazır seste katalog örneği, kurum sesinde sabit cümlenin filigranlı seslendirmesi); kova kurum + kişi, başarısız istek de sayılır; aşınca `rate_limited` 429. Önerilen varsayılan; operatör ops konsolunun "Ses" grubundan kuruma özel verir | **GSS** (`POST /api/voice/voices/{voice_id}/preview`) |
 | `voice_batch_files_max` | tenant | 50 | toplu işte en çok kayıt; her kayıt `stt_file_max_bytes` sınırında; aşınca `batch_file_limit` 409 | **SES S5 — uygulanıyor** |
 | `voice_batches_per_tenant` | tenant | 5 | kurumda aynı anda bitmemiş (taslak, bekleyen, işlenen) toplu iş; doluysa `batch_limit` 409 | **SES S5 — uygulanıyor** |
 | `voice_batch_retention_days` | tenant | 90 | toplu işin sesi, transkripti ve analizi (iş bittikten) bu süre sonra silinir; 24 saati geçen taslak da silinir | **SES S5 — uygulanıyor** |

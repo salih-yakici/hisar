@@ -12,6 +12,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from hisar_core.ratelimit import PER_HOUR, RateBucket
 from modules.inference.contract import AudioStream, SpeechStreamer
 from modules.platform.contract import ApiKeyIdentity, TenantLimits
 from modules.voice.contract import (
@@ -19,6 +20,7 @@ from modules.voice.contract import (
     Detection,
     Normalized,
     SpeechRequest,
+    SynthesisChannel,
     Transcript,
     TranscriptionRequest,
     Voice,
@@ -29,11 +31,12 @@ from modules.voice.contract import (
 from modules.voice.domain.lexicon import whisper_prompt
 from modules.voice.domain.normalize import normalize as to_spoken
 from modules.voice.domain.requests import PROMPT_MAX_CHARS, check_speech, check_text, check_transcription
-from modules.voice.domain.voices import CatalogVoice, for_family, voice_id
+from modules.voice.domain.voices import SAMPLE_TEXT, CatalogVoice, clone_id, for_family, voice_id
 from modules.voice.domain.watermark import MATCH_LIMIT, actor, channel, origin, tenant_code, tolerance_ms
 from modules.voice.ports import (
     CentralLexiconSource,
     LexiconSource,
+    RateLimiter,
     SynthesisEntry,
     SynthesisLog,
     Synthesizer,
@@ -48,6 +51,7 @@ _STT_OFF = ("speech_disabled", 503, "Konuşmadan yazıya hizmeti bu kurulumda ka
 _TTS_OFF = ("speech_disabled", 503, "Yazıdan sese hizmeti bu kurulumda kapalı (tts rolü tanımlı değil)")
 _WM_OFF = ("watermark_disabled", 503, "Ses filigran servisi bu kurulumda tanımlı değil (WATERMARK_URL); ses "
                                       "filigransız verilmez")
+LISTEN_BUCKET = RateBucket("voice-preview", PER_HOUR, "voice_previews_per_hour")    # kişi başına (kurum + kişi)
 
 
 @dataclass(frozen=True)
@@ -76,11 +80,12 @@ class SpeechService:
                  limits: TenantLimits, lexicon: LexiconSource | None = None, library: VoiceStore | None = None,
                  speakers: SpeakerSync | None = None, watermarker: Watermarker | None = None,
                  syntheses: SynthesisLog | None = None, streamer: SpeechStreamer | None = None,
-                 central: CentralLexiconSource | None = None) -> None:
+                 central: CentralLexiconSource | None = None, limiter: RateLimiter | None = None) -> None:
         self._central = central             # merkezi sözlük (ADR-088 ek): önbellekli, yalnızca seslendirme
         self._transcriber, self._synthesizer, self._limits, self._lexicon = transcriber, synthesizer, limits, lexicon
         self._library, self._speakers = library, speakers
         self._watermarker, self._syntheses, self._streamer = watermarker, syntheses, streamer
+        self._limiter = limiter             # dinleme sınırı (GSS); yalnız portal bağlar
         # Açılışta bir kez: TTS ailesinin sesleri (varsayılan ses yoksa süreç açılmaz)
         self._voices = for_family(voices, synthesizer.family) if synthesizer else {}
 
@@ -117,12 +122,36 @@ class SpeechService:
 
     async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, *, preview: bool = False) -> AudioStream:
         p = await self._prepare(caller, request, preview=preview)
+        return await self._render(caller, p, channel(caller, preview=preview))
+
+    async def listen(self, caller: ApiKeyIdentity, voice: str) -> AudioStream:
+        """Dinleme (GSS, security şart 8, 10–12): sayaç önce. Hazır seste katalog örneği (istek değeri yalnız açılışta
+        yüklenen sözlükte aranır, dosya yoluna girmez); örneksiz hazır ses ve kimlik olmayan değer unknown_voice
+        (rastgele konuşmacı üreten yol dinlemeden açılmaz). Kurum sesinde onay bekleyen kabul edilmez
+        (`_clone_record(preview=False)`); kayıt kanalı yine `preview`."""
+        if self._limiter is None:
+            raise RuntimeError("ses dinleme sınırlayıcısı bağlanmadı (SpeechService limiter)")
+        per_hour = await self._limits.get(caller.tenant_id, Limit.VOICE_PREVIEWS_PER_HOUR)
+        if not await self._limiter.hit(LISTEN_BUCKET.key(caller.tenant_id, actor(caller)), per_hour,
+                                       LISTEN_BUCKET.window_s):
+            raise AppError("rate_limited", 429, "Saatlik ses dinleme sınırı doldu; biraz sonra dene")
+        if self._synthesizer is None:
+            raise AppError(*_TTS_OFF)
+        preset = self._voices.get(voice)
+        if preset is not None and preset.sample_audio is not None:
+            return AudioStream("audio/wav", _once(preset.sample_audio), _nothing)
+        if clone_id(voice) is None:
+            raise _unknown(voice)
+        p = await self._prepare(caller, SpeechRequest(SAMPLE_TEXT, voice), preview=False)
+        return await self._render(caller, p, SynthesisChannel.PREVIEW)
+
+    async def _render(self, caller: ApiKeyIdentity, p: _Prepared, channel_name: str) -> AudioStream:
+        """Hazır isteğin seslendirmesi: model WAV, kurumun filigranı, seslendirme kaydı; ses tamamı hazır olunca."""
         audio = await _collect(await p.synthesizer.synthesize(
             caller.key, replace(p.request, response_format="wav"), p.engine_voice))
         marked = await p.watermarker.embed(audio, tenant_code(caller.tenant_id), p.request.response_format)
         await p.syntheses.record(caller.tenant_id, SynthesisEntry(
-            p.request.voice, p.voice_id, p.name, channel(caller, preview=preview), actor(caller), p.chars,
-            marked.duration_ms))
+            p.request.voice, p.voice_id, p.name, channel_name, actor(caller), p.chars, marked.duration_ms))
         return AudioStream(marked.media_type, _once(marked.audio), _nothing)
 
     async def synthesize_stream(self, caller: ApiKeyIdentity, request: SpeechRequest) -> AudioStream:
@@ -199,16 +228,14 @@ class SpeechService:
     async def _clone_record(self, caller: ApiKeyIdentity, voice: str, *, preview: bool) -> _Clone:
         """Kurum sesi (S4): kimliği UUID. Çağıranın izni yoksa ya da ses yoksa unknown_voice (varlığı sızmaz);
         askıda / geri çekilmişse voice_unavailable. Önizleme onay bekleyeni de kabul eder (yalnızca portal)."""
-        unknown = AppError("unknown_voice", 422, f"Ses bulunamadı: {voice!r} — GET /v1/audio/voices",
-                           details=[{"field": "voice", "issue": "unknown"}])
         try:
             voice_id = UUID(voice)
         except ValueError:
-            raise unknown from None
+            raise _unknown(voice) from None
         record = await self._library.record(caller.tenant_id, voice_id) if self._library else None
         if (record is None or not _allowed(record, caller)
                 or record.profile.status in (VoiceStatus.DRAFT, VoiceStatus.CONSENT_PENDING)):
-            raise unknown
+            raise _unknown(voice)
         usable = ("approved", "approval_pending") if preview else ("approved",)
         if record.profile.status not in usable or not record.engine_voice or self._speakers is None:
             raise AppError("voice_unavailable", 409, "Bu ses kullanıma kapalı (onay bekliyor, askıda ya da geri "
@@ -220,6 +247,12 @@ class SpeechService:
 
     async def _entries(self, caller: ApiKeyIdentity):
         return await self._lexicon.entries(caller.tenant_id) if self._lexicon else []
+
+
+def _unknown(voice: str) -> AppError:
+    """Bilinmeyen ya da çağırana kapalı ses: tek biçim (varlığı sızmaz; iletide yalnız istekteki kimlik)."""
+    return AppError("unknown_voice", 422, f"Ses bulunamadı: {voice!r} — GET /v1/audio/voices",
+                    details=[{"field": "voice", "issue": "unknown"}])
 
 
 def _allowed(record: VoiceRecord, caller: ApiKeyIdentity) -> bool:

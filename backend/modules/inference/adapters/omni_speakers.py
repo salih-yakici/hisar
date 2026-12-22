@@ -54,9 +54,11 @@ class OmniSpeakers:
 
 def speaker_registry(cat: ModelCatalog, http: httpx.AsyncClient, api_key: str = "") -> OmniSpeakers | None:
     """TTS modeli vLLM-Omni değilse (yerel Ollama, rol yok) None: kurum sesi seslendirilemez, akış çalışır."""
-    if cat.backend != "vllm" or not cat.has("tts"):
+    if not has_speaker_registry(cat):
         return None
-    spec = cat.model("tts").spec
-    if not spec.get("omni"):
-        return None
-    return OmniSpeakers(http, f"http://{VLLM_HOST}:{spec['port']}", api_key)
+    return OmniSpeakers(http, f"http://{VLLM_HOST}:{cat.model('tts').spec['port']}", api_key)
+
+
+def has_speaker_registry(cat: ModelCatalog) -> bool:
+    """Kurulumda modelin ses kayıt defteri var mı (`speaker_registry` None değil); istemci kurmadan, açılışta (GSS)."""
+    return cat.backend == "vllm" and cat.has("tts") and bool(cat.model("tts").spec.get("omni"))

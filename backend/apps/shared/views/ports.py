@@ -17,6 +17,7 @@ from modules.knowledge.contract import CollectionRepository
 from modules.platform.ports import AuditLog, BillingRepository, TenantRepository, UserRepository
 from modules.studio.contract import GuardProfileReferences
 from modules.studio.ports import AssistantRepository, EmbedRepository, GeneralAssistantRepository
+from modules.voice.contract import VoiceAccess
 
 
 class ViewUnit(Protocol):
@@ -57,6 +58,8 @@ class ViewUnit(Protocol):
     def guard_profiles(self) -> GuardProfileRepository: ...
     @property
     def guard_references(self) -> GuardProfileReferences: ...
+    @property
+    def voices(self) -> VoiceAccess: ...           # görüşme sesi soruları (GSS; ses bileti)
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

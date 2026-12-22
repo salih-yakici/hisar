@@ -566,7 +566,10 @@ CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa v
   reasoning_effort text NULL CHECK (IN none, minimal, low, medium, high, xhigh, max),
                                                    -- RE (0125): genel sohbetin düşünme seviyesi (`ReasoningEffort`);
                                                    -- varsayılansız, NULL → modele gönderilmez (sunucu varsayılanı)
-  voice_call bool DEFAULT false                    -- GSA (0127): genel sohbette sesli görüşme; varsayılan kapalı
+  voice_call bool DEFAULT false,                   -- GSA (0127): genel sohbette sesli görüşme; varsayılan kapalı
+  voice text NULL CHECK (length 1–40)              -- GSS (0129): görüşmenin sesi (hazır ses adı ya da kurum sesi
+                                                   -- UUID'si; FK yok, ANAYASA §2); NULL → görüşme sesi (Duru).
+                                                   -- Uygunluk kaydetmede ve bilette voice sözleşmesiyle
 );  -- portal-api yazar (`studio.assistants.manage`), agent-service okur (temel talimatın ardına ekler)
 
 CREATE TABLE general_assistant_collections (      -- GY (göç 0122): genel sohbete bağlı koleksiyonlar
@@ -915,6 +918,11 @@ süresince kapalı) ve parmak izine bağlı saklı özetleri yeniledi: `assistan
 (+ `eval_runs.draft` kopyası) ve bekleyen `assistant_publish` / `task_autonomy` dört göz isteklerinin özeti — yalnızca
 saklı değer eski tanımdan hesaplanana tam eşitse. Yayındaki asistan "yayınlanmamış değişiklik" göstermez; `audit_log`
 dokunulmadı. Downgrade ters eşler.
+
+**Görüşme sesi (GSS).** Saklı `default` değişmez (tanım, sürüm satırı ve şablon dosyası); örneksiz hazır ses sesli
+görüşmede istek başına başka konuşmacı ürettiği için bilette görüşme sesine (`modules.voice.contract.CALL_VOICE`,
+`duru`) çözülür (voice `VoiceAccess.call_voice`; ses API'si ve ses tasarlama `default`'u aynen kullanır). Genel sohbetin
+sesi `tenant_general_assistant.voice`'tan (boşsa görüşme sesi).
 
 ## Kurum skill'leri (göç 0037, ADR-045)
 
