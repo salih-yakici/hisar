@@ -544,7 +544,16 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   açık; çok adımlı işte gerektiğinde plan çıkarıp adım adım yürütür, kapalıyken genel asistan plan yapmaz),
   **İnternette arama** (varsayılan kapalı), **Grafik** ve **Sunum** (GY 9c, varsayılan açık), **Sesli görüşme**
   (GSA K2, varsayılan kapalı; yardım metni: sesli görüşme belge araması ve öteki yetenek anahtarları olmadan çalışır,
-  yazısı denetim için saklanır, ses saklanmaz); her biri kurum anahtarı, yanıtta alan yoksa varsayılan. İnternette arama açıkken yurt dışı aktarım notu
+  yazısı denetim için saklanır, ses saklanmaz); her biri kurum anahtarı, yanıtta alan yoksa varsayılan. **Görüşme
+  sesi** (GSS Kabul 2–3): Sesli görüşme açıkken anahtarın altında paylaşılan ses seçici (`VoicePicker`, radio-group;
+  hazır sesler ve kurum sesleri ayrı grup, Duru "Önerilen"); liste `GET /voice/voices`'tan, örneksiz "default" listede
+  yok, Duru her zaman (ses kayıt defteri kapalı kurulumda tek seçenek). Seçilmemişse Duru seçili görünür ve PUT'a
+  anahtar gitmez; anahtar kapalıyken seçici gizli, seçim saklanır. Yanıtta `voice_available === false` ve seçim
+  değişmemişse uyarı "Seçili ses kullanılamıyor; görüşmede Duru kullanılıyor."; `null` ya da listede örnekli ses
+  yoksa "ses modelleri kapalı" notu. Sunucu reddi (422 `validation_error`, `field: voice`) seçicinin altında, nedeni
+  söylenmeden. İzinsiz kullanıcı seçili sesi salt okunur görür (`can`, listeye bağlı değil); liste okunamazsa
+  (ör. `voice.use` yok) seçici yerine bilgi satırı ve "Tekrar dene", öteki alanlar kayıtlı sesle kaydedilir.
+  İnternette arama açıkken yurt dışı aktarım notu
   (`lib/web-search/transfer-note`); belge araması ya da dosya ekleme de açıksa "belge ve dosya içeriğinden parçalar
   arama sorgusuna girebilir" uyarısı; kurulumda ya da kurumda (Koruma › İnternette arama) kapalıysa not. Sunum açıkken
   kurulumda (`features.presentations`) kapalıysa kurulum notu, kurumda (`limits.presentations_allowed`) kapalıysa
@@ -990,7 +999,11 @@ seviye uyarısı: sessiz / bozuk / iyi; en kısa süre dolmadan gönderilmez) �
 ### Ses kanalı (SES S6)
 
 Sihirbazın "Yetenekler" adımında **Sesli görüşme** bölümünde **Ses kanalı** kartı (ATA): açma anahtarı; açıkken ses seçici
-(hazır sesler + "(kurum sesi)"; ses rolü yoksa "Varsayılan" ve "ayar saklanır" notu), "Kullanıcı söze girince asistan
+(hazır sesler + "(kurum sesi)"; örneksiz "Varsayılan" listede yok, yeni kanalda Duru seçili; ses rolü ya da kayıt
+defteri yoksa tek seçenek Duru ve "ayar saklanır" notu — GSS Kabul 4; tanımı `default` olan eski asistan sihirbazda
+Duru seçili açılır ve kaydedilince tanıma `duru` yazılır: görüşmede zaten Duru konuşuyordu, ama tanım değiştiği için
+kurumda yayın kuralı (`require_eval` / `min_eval_score`) varsa yayın yeniden değerlendirme ister, ADR-043),
+"Kullanıcı söze girince asistan
 sussun", **Seste düşünme** (RE; asistanın modelinin seviyeleri, varsayılan "Model varsayılanı (Kapalı)", yeni
 asistanda da öneri almaz; yardım "Açmak cevabı geciktirir; seste Kapalı önerilir."; model değişince listede olmayan
 seçim boşalır; yeteneği olmayan modelde yok), karşılama cümlesi, sessizlikte kapanma (sn), en uzun görüşme (dk), insana

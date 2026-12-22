@@ -1,7 +1,8 @@
 /** Genel sohbet yetenek anahtarları (GY, ADR-037 eki): her biri kurum anahtarı. Web araması açıkken yurt dışı
  * aktarım notu; belge ya da dosya da açıksa içerik uyarısı (security koşul 5); kurumda web araması kapalıysa not.
  * Sunum (GY 9c): kurulumda ya da kurumda (`presentations_allowed`) kapalıysa not; kapalıyken kod çalıştırma açıksa
- * kodla dosya üretiminin bu anahtarla kapanmadığı yazılır (kayıt §23). */
+ * kodla dosya üretiminin bu anahtarla kapanmadığı yazılır (kayıt §23). Sesli görüşme açıkken görüşme sesi seçicisi (GSS);
+ * kapalıyken gizli, seçim formda saklanır. */
 import { useId } from "react"
 import { Link } from "@tanstack/react-router"
 import { Controller, useWatch, type UseFormReturn } from "react-hook-form"
@@ -14,6 +15,7 @@ import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { useWebSearchSettings } from "@/lib/web-search/hooks"
 import { TRANSFER_NOTE } from "@/lib/web-search/transfer-note"
 import type { GeneralAssistantFormValues, GeneralCapability } from "../schemas"
+import { GeneralVoiceField } from "./general-voice-field"
 
 const CAPABILITIES: readonly { key: GeneralCapability; title: string; detail: string }[] = [
   {
@@ -79,9 +81,14 @@ export function GeneralCapabilitySwitches({
   webSearchInstalled,
   presentationsInstalled,
   canManagePresentations,
+  savedVoice,
+  voiceAvailable,
 }: {
   form: UseFormReturn<GeneralAssistantFormValues>
   disabled: boolean
+  /** Kayıtlı görüşme sesi ve kullanılabilirliği (`GeneralAssistantOut.voice` / `voice_available`, GSS) */
+  savedVoice: string | null
+  voiceAvailable: boolean | null | undefined
   /** İnternette arama bu kurulumda açık mı (`/auth/me` features.web_search; rota verir) */
   webSearchInstalled: boolean
   /** Sunum motoru bu kurulumda açık mı (`/auth/me` features.presentations; rota verir) */
@@ -91,9 +98,9 @@ export function GeneralCapabilitySwitches({
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const [web, documents, files, slides, code] = useWatch({
+  const [web, documents, files, slides, code, voiceCall] = useWatch({
     control: form.control,
-    name: ["web_search", "documents", "file_upload", "presentations", "code_exec"],
+    name: ["web_search", "documents", "file_upload", "presentations", "code_exec", "voice_call"],
   })
   // Kurumun web araması ayarı yalnızca kurulumda açıkken okunur; okunamazsa not yok (yetki backend'de)
   const tenantWeb = useWebSearchSettings(webSearchInstalled && web)
@@ -163,6 +170,9 @@ export function GeneralCapabilitySwitches({
                 tenantOff={tenantSlidesOff}
                 canManage={canManagePresentations}
               />
+            )}
+            {c.key === "voice_call" && voiceCall && (
+              <GeneralVoiceField form={form} disabled={disabled} savedVoice={savedVoice} available={voiceAvailable} />
             )}
           </li>
         ))}

@@ -225,5 +225,8 @@
   "Çok yüksek": "Very high",
   "En yüksek": "Maximum",
   "Bu model bu düşünme seviyesini desteklemiyor": "This model does not support this thinking level",
-  "Model varsayılanı ({{level}})": "Model default ({{level}})"
+  "Model varsayılanı ({{level}})": "Model default ({{level}})",
+  "Hazır sesler": "Built-in voices",
+  "Kurum sesleri": "Organization voices",
+  "Kurum sesi": "Organization voice"
 }

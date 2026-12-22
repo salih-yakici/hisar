@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { applyServerError } from "@/lib/form-errors"
 import { formatDateTime } from "@/lib/format"
+import { k } from "@/lib/i18n"
 import { cn } from "cn"
 import {
   useGeneralAssistant,
@@ -33,13 +34,16 @@ import { GeneralCollections } from "./general-collections"
 import { GeneralReasoningField, useGeneralReasoningSpec } from "./general-reasoning-field"
 import { REASONING_UNSUPPORTED } from "@/lib/models/reasoning"
 
-const FIELDS = ["instructions", "collection_ids", "reasoning_effort"] as const
+const FIELDS = ["instructions", "collection_ids", "reasoning_effort", "voice"] as const
+/** Sunucunun ayırt etmeyen ses reddi (GSS Kabul 3): hangi sebeple olduğu söylenmez. */
+const VOICE_UNSUPPORTED = k("Bu ses genel sohbette kullanılamaz. Listeden başka bir ses seç.")
 const SAME_SET = (a: readonly string[], b: readonly (string | undefined)[]) =>
   a.length === b.length && a.every((id) => b.includes(id))
 
 /**
  * Yerleşik genel asistan (ADR-037, GY): Sohbet ekranındaki asistan. Kurum açar / kapatır, talimat ekler ve yetenekleri
- * tek tek açar (kod, dosya, belge, bellek, planlama, internet, grafik, sunum); belge araması için koleksiyon bağlar.
+ * tek tek açar (kod, dosya, belge, bellek, planlama, internet, grafik, sunum, sesli görüşme ve sesi); belge araması için
+ * koleksiyon bağlar.
  * Talimat platformun temel talimatının ardına eklenir. `canEdit` (`studio.assistants.manage`) yoksa ayar salt okunur,
  * koleksiyonlar gizli; yetki backend'de.
  */
@@ -96,6 +100,7 @@ function GeneralAssistantForm({
       instructions: data.instructions,
       ...generalCapabilities(data),
       reasoning_effort: data.reasoning_effort ?? "",
+      voice: data.voice ?? null,
       collection_ids: collectionIds,
     },
   })
@@ -113,7 +118,7 @@ function GeneralAssistantForm({
         error,
         { collection_not_found: "collection_ids", collection_archived: "collection_ids" },
         FIELDS,
-        { reasoning_effort: REASONING_UNSUPPORTED }
+        { reasoning_effort: REASONING_UNSUPPORTED, voice: VOICE_UNSUPPORTED }
       )
     const saveSettings = () =>
       save.mutate(toGeneralAssistantBody(values, !!reasoning), {
@@ -124,6 +129,7 @@ function GeneralAssistantForm({
             enabled: saved.enabled,
             instructions: saved.instructions,
             reasoning_effort: reasoningEffort,
+            voice: saved.voice ?? null,
           })
           toast.success(saved.enabled ? t("Genel asistan ayarı kaydedildi.") : t("Genel asistan kapatıldı."))
         },
@@ -221,6 +227,8 @@ function GeneralAssistantForm({
         webSearchInstalled={webSearchInstalled}
         presentationsInstalled={presentationsInstalled}
         canManagePresentations={canManagePresentations}
+        savedVoice={data.voice ?? null}
+        voiceAvailable={data.voice_available}
       />
 
       {canEdit && <GeneralCollections form={form} disabled={locked || !enabled} />}
