@@ -553,6 +553,10 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   yoksa "ses modelleri kapalı" notu. Sunucu reddi (422 `validation_error`, `field: voice`) seçicinin altında, nedeni
   söylenmeden. İzinsiz kullanıcı seçili sesi salt okunur görür (`can`, listeye bağlı değil); liste okunamazsa
   (ör. `voice.use` yok) seçici yerine bilgi satırı ve "Tekrar dene", öteki alanlar kayıtlı sesle kaydedilir.
+  Her kartta **Dinle** (Kabul 5; yalnızca `voice.use` izniyle, "default"ta yok; seçimi değiştirmez):
+  `POST /voice/voices/{id}/preview` Blob olarak çalınır, aynı anda tek ses (yeni dinleme öncekini durdurur, ikinci
+  basış "Durdur"), yüklenirken dönen simge (`prefers-reduced-motion`'da durağan); nesne adresi bitince, durunca ve
+  ekrandan çıkınca bırakılır. Hata bildirimle; 429 `rate_limited` "Saatlik dinleme sınırına ulaştın…".
   İnternette arama açıkken yurt dışı aktarım notu
   (`lib/web-search/transfer-note`); belge araması ya da dosya ekleme de açıksa "belge ve dosya içeriğinden parçalar
   arama sorgusuna girebilir" uyarısı; kurulumda ya da kurumda (Koruma › İnternette arama) kapalıysa not. Sunum açıkken

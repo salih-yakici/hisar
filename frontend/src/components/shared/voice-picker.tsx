@@ -1,13 +1,19 @@
 /** Ses seçici (GSS, Y2): tek seçim (radio-group), hazır sesler ve kurum sesleri ayrı grupta; görüşme sesi "Önerilen".
  * Liste çağırandan gelir (`lib/voices/choices` süzer); seçili değer listede olmayabilir, o zaman hiçbiri işaretli
- * değildir (kullanılamayan ses uyarısı çağıranda). */
+ * değildir (kullanılamayan ses uyarısı çağıranda). "Dinle" (Kabul 5) kartın sağında, seçimi değiştirmez; örneksiz
+ * "default" için yok. */
+
+type VoiceListen = { state: VoicePreviewState; toggle: (id: string) => Promise<void> }
 import { useId } from "react"
+import { Loader2Icon, PlayIcon, SquareIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
+import { Button } from "@/components/ui/button"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { CALL_VOICE } from "@/lib/voice"
+import { CALL_VOICE, DEFAULT_VOICE } from "@/lib/voice"
 import type { Voice } from "@/lib/voices/api"
+import type { VoicePreviewState } from "@/lib/voices/use-voice-preview"
 import { cn } from "cn"
 
 export function VoicePicker({
@@ -18,6 +24,7 @@ export function VoicePicker({
   invalid,
   labelledBy,
   describedBy,
+  listen,
 }: {
   voices: readonly Voice[]
   value: string
@@ -26,6 +33,8 @@ export function VoicePicker({
   invalid?: boolean
   labelledBy: string
   describedBy?: string
+  /** "Dinle" düğmeleri (`useVoicePreview`); verilmezse düğme yok (ör. `voice.use` izni yok) */
+  listen?: VoiceListen
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -55,39 +64,81 @@ export function VoicePicker({
               const itemId = `${id}-${v.id}`
               const checked = v.id === value
               return (
-                <label
+                <div
                   key={v.id}
-                  htmlFor={itemId}
                   className={cn(
-                    "flex min-h-11 items-start gap-3 rounded-md border px-3 py-2.5 transition-[border-color,background-color] duration-150",
-                    disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer hover:border-border-strong",
+                    "flex min-h-11 items-center gap-2 rounded-md border pr-2 transition-[border-color,background-color] duration-150",
+                    !disabled && "hover:border-border-strong",
                     checked && "border-voice/60 bg-voice-soft hover:border-voice/60"
                   )}
                 >
-                  <RadioGroupItem
-                    id={itemId}
-                    value={v.id}
-                    aria-describedby={v.description ? `${itemId}-help` : undefined}
-                    className="mt-0.5"
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium break-words">
-                      {v.name}
-                      {v.id === CALL_VOICE && <StatusBadge tone="neutral">{t("Önerilen")}</StatusBadge>}
-                      {v.kind === "clone" && <StatusBadge tone="neutral">{t("Kurum sesi")}</StatusBadge>}
-                    </span>
-                    {v.description && (
-                      <span id={`${itemId}-help`} className="text-label break-words text-muted-foreground">
-                        {v.description}
-                      </span>
+                  <label
+                    htmlFor={itemId}
+                    className={cn(
+                      "flex min-w-0 flex-1 items-start gap-3 self-stretch py-2.5 pl-3",
+                      disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer"
                     )}
-                  </span>
-                </label>
+                  >
+                    <RadioGroupItem
+                      id={itemId}
+                      value={v.id}
+                      aria-describedby={v.description ? `${itemId}-help` : undefined}
+                      className="mt-0.5"
+                    />
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium break-words">
+                        {v.name}
+                        {v.id === CALL_VOICE && <StatusBadge tone="neutral">{t("Önerilen")}</StatusBadge>}
+                        {v.kind === "clone" && <StatusBadge tone="neutral">{t("Kurum sesi")}</StatusBadge>}
+                      </span>
+                      {v.description && (
+                        <span id={`${itemId}-help`} className="text-label break-words text-muted-foreground">
+                          {v.description}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                  {listen && v.id !== DEFAULT_VOICE && (
+                    <ListenButton
+                      name={v.name}
+                      phase={listen.state?.id === v.id ? listen.state.phase : null}
+                      onToggle={() => void listen.toggle(v.id)}
+                    />
+                  )}
+                </div>
               )
             })}
           </div>
         </div>
       ))}
     </RadioGroup>
+  )
+}
+
+/** Dinle / Durdur: yüklenirken dönen simge (hareket azaltılmışsa durağan); ikinci basış durdurur. */
+function ListenButton({
+  name,
+  phase,
+  onToggle,
+}: {
+  name: string
+  phase: "loading" | "playing" | null
+  onToggle: () => void
+}) {
+  const { t } = useTranslation()
+  const Icon = phase === "loading" ? Loader2Icon : phase === "playing" ? SquareIcon : PlayIcon
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="shrink-0 rounded-full"
+      aria-label={phase ? t("{{name}} sesini durdur", { name }) : t("{{name}} sesini dinle", { name })}
+      aria-busy={phase === "loading" || undefined}
+      onClick={onToggle}
+    >
+      <Icon aria-hidden className={cn(phase === "loading" && "motion-safe:animate-spin")} />
+      {phase ? t("Durdur") : t("Dinle")}
+    </Button>
   )
 }

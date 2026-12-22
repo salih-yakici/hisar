@@ -228,5 +228,7 @@
   "Model varsayılanı ({{level}})": "Model default ({{level}})",
   "Hazır sesler": "Built-in voices",
   "Kurum sesleri": "Organization voices",
-  "Kurum sesi": "Organization voice"
+  "Kurum sesi": "Organization voice",
+  "{{name}} sesini dinle": "Listen to {{name}}",
+  "{{name}} sesini durdur": "Stop {{name}}"
 }

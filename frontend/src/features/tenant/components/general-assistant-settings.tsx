@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { applyServerError } from "@/lib/form-errors"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
+import { hasPerm } from "@/lib/permissions"
 import { cn } from "cn"
 import {
   useGeneralAssistant,
@@ -45,18 +46,19 @@ const SAME_SET = (a: readonly string[], b: readonly (string | undefined)[]) =>
  * tek tek açar (kod, dosya, belge, bellek, planlama, internet, grafik, sunum, sesli görüşme ve sesi); belge araması için
  * koleksiyon bağlar.
  * Talimat platformun temel talimatının ardına eklenir. `canEdit` (`studio.assistants.manage`) yoksa ayar salt okunur,
- * koleksiyonlar gizli; yetki backend'de.
+ * koleksiyonlar gizli; `perms`: sunum anahtarı bağlantısı (`docgen.templates.manage`) ve ses dinleme (`voice.use`, GSS)
+ * yalnızca göstermek için; yetki backend'de.
  */
 export function GeneralAssistantSettings({
   canEdit,
   webSearchInstalled = false,
   presentationsInstalled = false,
-  canManagePresentations = false,
+  perms = [],
 }: {
   canEdit: boolean
   webSearchInstalled?: boolean
   presentationsInstalled?: boolean
-  canManagePresentations?: boolean
+  perms?: readonly string[]
 }) {
   const settings = useGeneralAssistant()
   const links = useGeneralAssistantCollections(canEdit)
@@ -70,7 +72,8 @@ export function GeneralAssistantSettings({
       canEdit={canEdit}
       webSearchInstalled={webSearchInstalled}
       presentationsInstalled={presentationsInstalled}
-      canManagePresentations={canManagePresentations}
+      canManagePresentations={hasPerm(perms, "docgen.templates.manage")}
+      canListen={hasPerm(perms, "voice.use")}
     />
   )
 }
@@ -82,6 +85,7 @@ function GeneralAssistantForm({
   webSearchInstalled,
   presentationsInstalled,
   canManagePresentations,
+  canListen,
 }: {
   data: GeneralAssistant
   collectionIds: string[]
@@ -89,6 +93,7 @@ function GeneralAssistantForm({
   webSearchInstalled: boolean
   presentationsInstalled: boolean
   canManagePresentations: boolean
+  canListen: boolean
 }) {
   const { t } = useTranslation()
   const save = useUpdateGeneralAssistant()
@@ -229,6 +234,7 @@ function GeneralAssistantForm({
         canManagePresentations={canManagePresentations}
         savedVoice={data.voice ?? null}
         voiceAvailable={data.voice_available}
+        canListen={canListen}
       />
 
       {canEdit && <GeneralCollections form={form} disabled={locked || !enabled} />}

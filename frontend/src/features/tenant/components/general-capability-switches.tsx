@@ -83,12 +83,15 @@ export function GeneralCapabilitySwitches({
   canManagePresentations,
   savedVoice,
   voiceAvailable,
+  canListen,
 }: {
   form: UseFormReturn<GeneralAssistantFormValues>
   disabled: boolean
   /** Kayıtlı görüşme sesi ve kullanılabilirliği (`GeneralAssistantOut.voice` / `voice_available`, GSS) */
   savedVoice: string | null
   voiceAvailable: boolean | null | undefined
+  /** Ses seçicide "Dinle" (`voice.use`) */
+  canListen: boolean
   /** İnternette arama bu kurulumda açık mı (`/auth/me` features.web_search; rota verir) */
   webSearchInstalled: boolean
   /** Sunum motoru bu kurulumda açık mı (`/auth/me` features.presentations; rota verir) */
@@ -172,7 +175,13 @@ export function GeneralCapabilitySwitches({
               />
             )}
             {c.key === "voice_call" && voiceCall && (
-              <GeneralVoiceField form={form} disabled={disabled} savedVoice={savedVoice} available={voiceAvailable} />
+              <GeneralVoiceField
+                form={form}
+                disabled={disabled}
+                savedVoice={savedVoice}
+                available={voiceAvailable}
+                canListen={canListen}
+              />
             )}
           </li>
         ))}

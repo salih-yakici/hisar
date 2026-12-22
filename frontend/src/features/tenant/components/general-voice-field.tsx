@@ -13,6 +13,7 @@ import { errorMessage } from "@/lib/errors"
 import { CALL_VOICE } from "@/lib/voice"
 import { callVoiceChoices, hasCallVoices } from "@/lib/voices/choices"
 import { useVoiceList } from "@/lib/voices/hooks"
+import { useVoicePreview } from "@/lib/voices/use-voice-preview"
 import type { GeneralAssistantFormValues } from "../schemas"
 
 export function GeneralVoiceField({
@@ -20,6 +21,7 @@ export function GeneralVoiceField({
   disabled,
   savedVoice,
   available,
+  canListen,
 }: {
   form: UseFormReturn<GeneralAssistantFormValues>
   disabled: boolean
@@ -27,10 +29,13 @@ export function GeneralVoiceField({
   savedVoice: string | null
   /** `GeneralAssistantOut.voice_available` */
   available: boolean | null | undefined
+  /** "Dinle" düğmeleri yalnızca `voice.use` iznine (arayüzde göstermek için; yetki sunucuda) */
+  canListen: boolean
 }) {
   const { t } = useTranslation()
   const id = useId()
   const voices = useVoiceList()
+  const preview = useVoicePreview()
   const voice = useWatch({ control: form.control, name: "voice" })
   const error = form.formState.errors.voice?.message
   const unchanged = voice === savedVoice
@@ -87,6 +92,7 @@ export function GeneralVoiceField({
               invalid={!!error}
               labelledBy={`${id}-label`}
               describedBy={`${id}-help`}
+              listen={canListen ? preview : undefined}
             />
           )}
         />

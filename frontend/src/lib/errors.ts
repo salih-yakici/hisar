@@ -13,7 +13,7 @@ import { DOCGEN_DETAIL_MESSAGES, DOCGEN_ERRORS } from "@/lib/errors-docgen"
 import { INSTRUCTIONS_BLOCKED, PROJECT_ERRORS } from "@/lib/errors-projects"
 import { SANDBOX_DETAIL_MESSAGES, SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
-import { VOICE_ERRORS } from "@/lib/errors-voice"
+import { VOICE_ERRORS, VOICE_PREVIEW_LIMIT } from "@/lib/errors-voice"
 import { k, translate } from "@/lib/i18n"
 import { type DetailMessage, readDetail } from "@/lib/error-details"
 import { AVATAR_MAX_MB, AVATAR_MIN_SIDE } from "@/lib/avatar-limits"
@@ -385,11 +385,12 @@ function templateReason(code: string): DetailMessage {
   }
 }
 
-/** `subject`: hatanın düştüğü alan; "instructions" (proje talimatı formu) koruma engelinde talimat metnini verir. */
-export function errorMessage(error: unknown, subject?: "instructions"): string {
+/** `subject`: hatanın düştüğü alan; "instructions" koruma engelinde talimat metni, "voice_preview" ("Dinle") sınır. */
+export function errorMessage(error: unknown, subject?: "instructions" | "voice_preview"): string {
   if (!(error instanceof ApiError)) return messageForCode("unexpected_error")
   if (subject === "instructions" && error.code === "content_blocked")
     return instructionsBlocked(readDetail(error), error)
+  if (subject === "voice_preview" && error.code === "rate_limited") return translate(VOICE_PREVIEW_LIMIT)
   return DETAIL_MESSAGES[error.code]?.(readDetail(error), error) ?? messageForCode(error.code)
 }
 
