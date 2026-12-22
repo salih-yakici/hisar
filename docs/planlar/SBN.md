@@ -1,6 +1,6 @@
 # SBN — Sohbet yazma kutusu sadeleşir: saklama notları "i" düğmesinde, "Yeni sohbet" başlıkta
 
-**Durum: sürüm 2 (2026-12-22), adım 6 eklendi; TL isteği (2026-12-22, aynen): ""Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurum genel sohbete belge bağladıysa erişebildiklerinde de arar. Bir konuya özel sorular için ilgili asistanı seç."" ya bunu kaldırmış mıydık genel asistanda ? bunu da kaldır. sadece texxt"; plan TL onayı bekliyor. Sürüm 1: maket TL onaylı ("uygundur öneriler yapalım": Konu 1 Seçenek A, Konu 2 öneri); plan TL onayı 2026-12-22 "security reddetmesin. hepsi i'nin içinde olsun" — K1 yedeği yok; bütün notlar (sesli görüşme notu dahil) "i"de.**
+**Durum: sürüm 2 (2026-12-22), adım 6 eklendi; TL isteği (2026-12-22, aynen): ""Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurum genel sohbete belge bağladıysa erişebildiklerinde de arar. Bir konuya özel sorular için ilgili asistanı seç."" ya bunu kaldırmış mıydık genel asistanda ? bunu da kaldır. sadece texxt"; plan sürüm 2 TL onaylı 2026-12-22 ("Uygundur"). Sürüm 1: maket TL onaylı ("uygundur öneriler yapalım": Konu 1 Seçenek A, Konu 2 öneri); plan TL onayı 2026-12-22 "security reddetmesin. hepsi i'nin içinde olsun" — K1 yedeği yok; bütün notlar (sesli görüşme notu dahil) "i"de.**
 
 ## Sayfa 1 — TL için
 
