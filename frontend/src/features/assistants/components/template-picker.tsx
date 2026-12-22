@@ -34,12 +34,12 @@ export function TemplatePicker({
       </div>
       <TemplateBrowser
         actions={(tpl) => (
-          <Button className="self-start" onClick={() => onPick(tpl.slug)}>
+          <Button onClick={() => onPick(tpl.slug)}>
             {t("Bu şablonla devam et")} <ArrowRightIcon aria-hidden />
           </Button>
         )}
-        emptyAction={
-          <Button size="sm" onClick={onBlank}>
+        blankAction={
+          <Button size="sm" variant="outline" className="w-fit" onClick={onBlank}>
             <PlusIcon aria-hidden /> {t("Sıfırdan başla")}
           </Button>
         }

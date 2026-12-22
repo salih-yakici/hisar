@@ -1,172 +1,134 @@
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { AssistantArt } from "@/components/shared/assistant-art"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
-import { StatusBadge } from "@/components/shared/status-badge"
-import { Browse, BrowseCard, optionsOf, type BrowseOption } from "@/components/shared/browse/browse"
-import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from "@/components/shared/side-panel"
+import { Browse, optionsOf } from "@/components/shared/browse/browse"
 import { compareText } from "@/lib/format"
 import { matches } from "@/lib/text-search"
-import type { McpCard } from "@/lib/mcp-connections/types"
-import { useCatalog, useMcpCards } from "../hooks/use-assistants"
-import { isNewTemplate } from "../templates"
+import { useCatalog, useMcpCards, useSkills } from "../hooks/use-assistants"
+import { TEMPLATE_TOOLBAR_ABOVE, listedTemplates, recommendedSystems } from "../templates"
 import type { Template } from "../types"
 import { asString, useSessionState } from "@/lib/session-state"
 import { STORAGE_KEYS } from "@/lib/storage"
-import { TemplatePreview } from "./template-preview"
+import { TemplateCard } from "./template-card"
+import { TemplatePanel } from "./template-panel"
 
 const ALL = ""
 
 /**
- * Şablon tarayıcısı (katalog ve sihirbaz): ortak göz atma düzeni (components/shared/browse) — arama, kategori ve
- * "göster" süzgeci, sıralama, kart ızgarası (görsel, rozetler, ihtiyaç çipleri), tıklayınca sağdan önizleme ve
- * çağıranın eylemleri. Süzgeç sekmede kalır (katalog ve sihirbaz aynı tarayıcı).
+ * Şablon tarayıcısı (katalog ve Yeni asistan): ortak göz atma düzeni (components/shared/browse) — vitrindeki
+ * (`listed`) şablonların resimsiz kartları, ad sırasıyla; şablon 6'dan çoksa arama ve kategori çipleri; sonda "Yakında"
+ * kartı. Karta tıklayınca sağdan ayrıntı paneli ve çağıranın eylemleri. Süzgeç sekmede kalır.
  */
 export function TemplateBrowser({
   actions,
-  emptyAction,
+  readiness,
+  blankAction,
 }: {
   actions: (template: Template) => ReactNode
-  emptyAction?: ReactNode
+  readiness?: (template: Template) => ReactNode
+  /** "Sıfırdan başla" eylemi: "Yakında" kartında ve boş katalogda (yetkisi olana) */
+  blankAction?: ReactNode
 }) {
   const { t } = useTranslation()
   const catalog = useCatalog()
   const cards = useMcpCards()
+  const skills = useSkills()
   const [query, setQuery] = useSessionState(STORAGE_KEYS.catalogSearch, "", asString)
   const [category, setCategory] = useSessionState(STORAGE_KEYS.catalogCategory, ALL, asString)
-  const [show, setShow] = useSessionState(STORAGE_KEYS.catalogShow, ALL, asString)
-  const [sort, setSort] = useSessionState(STORAGE_KEYS.catalogSort, "name", asString)
   const [open, setOpen] = useState<Template | null>(null)
+  // Panel ızgaranın dışında açılır (Radix tetikleyicisi yok): kapanınca odak açan karta döner
+  const opener = useRef<HTMLElement | null>(null)
 
   if (catalog.isPending) return <LoadingSkeleton rows={5} />
   if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />
-  if (catalog.data.length === 0) return <EmptyState description={t("Katalogda henüz şablon yok.")} />
+  const listed = listedTemplates(catalog.data)
+  if (listed.length === 0)
+    return <EmptyState description={t("Katalogda henüz hazır asistan yok.")} action={blankAction} />
 
-  const needs = (tpl: Template) => templateNeeds(tpl, cards.data ?? [], t)
-  const shown = catalog.data
-    .filter((x) => !category || x.category === category)
-    .filter(
-      (x) =>
-        !show ||
-        (show === "verified" && x.verified) ||
-        (show === "new" && isNewTemplate(x)) ||
-        (show === "standalone" && needs(x).systems.length === 0)
-    )
-    .filter((x) => matches(query, x.name, x.description, x.category, ...x.document_types))
-    .sort((a, b) =>
-      sort === "new"
-        ? Date.parse(b.published_at ?? "0") - Date.parse(a.published_at ?? "0") || compareText(a.name, b.name)
-        : compareText(a.name, b.name)
-    )
-  const showOptions: BrowseOption[] = [
-    { value: ALL, label: t("Tümü") },
-    { value: "verified", label: t("Doğrulanmış") },
-    { value: "new", label: t("Yeni") },
-    { value: "standalone", label: t("Bağlantı gerekmeyen") },
-  ]
-
-  return (
-    <>
-      <Browse
-        label={t("Şablonlar")}
-        items={shown}
-        keyOf={(x) => x.slug}
-        search={{
+  const show = (tpl: Template) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setOpen(tpl)
+  }
+  const close = () => {
+    setOpen(null)
+    requestAnimationFrame(() => opener.current?.focus())
+  }
+  const skillName = (slug: string) => skills.data?.find((s) => s.slug === slug)?.name ?? slug
+  // Araç çubuğu gizliyken sekmede kalmış süzgeç uygulanmaz
+  const many = listed.length > TEMPLATE_TOOLBAR_ABOVE
+  const shown = listed
+    .filter((x) => !many || !category || x.category === category)
+    .filter((x) => !many || matches(query, x.name, x.description, x.category, ...x.document_types))
+    .sort((a, b) => compareText(a.name, b.name))
+  const toolbar = many
+    ? {
+        search: {
           value: query,
           onChange: setQuery,
           label: t("Şablonlarda ara"),
-          placeholder: t("Şablonlarda ara (ör. izin, sözleşme)"),
-        }}
-        filters={[
+          placeholder: t("Şablonlarda ara (ör. bülten, sözleşme)"),
+        },
+        filters: [
           {
             id: "category",
             label: t("Kategori"),
             options: optionsOf(
-              catalog.data.map((x) => x.category),
+              listed.map((x) => x.category),
               t("Tümü")
             ),
             value: category,
             onChange: setCategory,
           },
-          { id: "show", label: t("Göster"), options: showOptions, value: show, onChange: setShow },
-        ]}
-        sort={{
-          value: sort,
-          onChange: setSort,
-          options: [
-            { value: "name", label: t("Ada göre") },
-            { value: "new", label: t("Yeniye göre") },
-          ],
-        }}
+        ],
+      }
+    : {}
+
+  return (
+    <>
+      <Browse
+        label={t("Hazır asistanlar")}
+        items={shown}
+        keyOf={(x) => x.slug}
+        {...toolbar}
+        trail={<SoonCard action={blankAction} />}
+        trailWide={shown.length === 1}
         empty={t("Bu aramayla eşleşen şablon yok. Süzgeci temizle ya da aramayı değiştir.")}
         onClear={() => {
           setQuery("")
           setCategory(ALL)
-          setShow(ALL)
         }}
-        renderCard={(tpl) => <TemplateCard template={tpl} needs={needs(tpl).chips} onOpen={() => setOpen(tpl)} />}
-      />
-      {shown.length === 0 && emptyAction}
-      <SidePanel
-        plain
-        open={open !== null}
-        onOpenChange={(o) => !o && setOpen(null)}
-        className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
-      >
-        <SidePanelHeader className="sr-only">
-          <SidePanelTitle>{open?.name}</SidePanelTitle>
-          <SidePanelDescription>{open?.description}</SidePanelDescription>
-        </SidePanelHeader>
-        {open && (
-          <div className="p-4 pt-10">
-            <TemplatePreview template={open} actions={actions(open)} />
-          </div>
+        renderCard={(tpl) => (
+          <TemplateCard
+            template={tpl}
+            systems={recommendedSystems(tpl, cards.data ?? [])}
+            skillName={skillName}
+            onOpen={() => show(tpl)}
+          />
         )}
-      </SidePanel>
+      />
+      <TemplatePanel template={open} onClose={close} actions={actions} readiness={readiness} skillName={skillName} />
     </>
   )
 }
 
-/** Şablonun istediği bağlı sistemler (skill × MCP kartı, satıcıya göre tekil), internet ve kod: kart çipleri. */
-function templateNeeds(
-  tpl: Template,
-  cards: McpCard[],
-  t: (key: string) => string
-): { systems: string[]; chips: string[] } {
-  const skills = new Set(tpl.definition.skills ?? [])
-  const systems = [...new Set(cards.filter((c) => c.skills?.some((s) => skills.has(s))).map((c) => c.vendor || c.name))]
-  const chips = [...systems]
-  if (tpl.definition.browser) chips.push(t("İnternet"))
-  if (tpl.definition.code_exec) chips.push(t("Kod"))
-  return { systems, chips }
-}
-
-function TemplateCard({ template: tpl, needs, onOpen }: { template: Template; needs: string[]; onOpen: () => void }) {
+/** Izgaranın son hücresi: yeni hazır asistanlar sınandıkça eklenir (kesik kenar, "Yakında"). */
+function SoonCard({ action }: { action?: ReactNode }) {
   const { t } = useTranslation()
   return (
-    <BrowseCard onOpen={onOpen} className="p-0">
-      <span className="h-20 w-full shrink-0 overflow-hidden">
-        <AssistantArt seed={`template-${tpl.slug}`} />
+    <div className="flex min-h-56 w-full flex-col justify-center gap-2.5 rounded-xl border border-dashed border-border-strong p-5">
+      <span className="inline-flex h-5 w-fit items-center rounded-full border border-primary/30 bg-accent px-2 text-xs text-accent-foreground">
+        {t("Yakında")}
       </span>
-      <span className="flex flex-1 flex-col gap-2 px-4 pb-4">
-        <span className="flex flex-wrap items-center gap-1.5">
-          <span className="min-w-0 flex-1 truncate font-medium">{tpl.name}</span>
-          {tpl.verified && <StatusBadge tone="success">{t("Doğrulanmış")}</StatusBadge>}
-          {isNewTemplate(tpl) && <StatusBadge tone="success">{t("Yeni")}</StatusBadge>}
-        </span>
-        <span className="line-clamp-2 text-label text-muted-foreground">{tpl.description}</span>
-        <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
-          <StatusBadge tone="neutral">{tpl.category}</StatusBadge>
-          {needs.map((n) => (
-            <span key={n} className="rounded-full border px-2 py-px">
-              {n}
-            </span>
-          ))}
-        </span>
-      </span>
-    </BrowseCard>
+      <h3 className="text-card-title font-semibold">{t("Daha fazla hazır asistan")}</h3>
+      <p className="max-w-prose text-label text-muted-foreground">
+        {t(
+          "Her biri gerçek bir iş için hazırlanıp sınandıkça buraya eklenecek. O zamana kadar kendi asistanını sıfırdan kurabilirsin."
+        )}
+      </p>
+      {action}
+    </div>
   )
 }
