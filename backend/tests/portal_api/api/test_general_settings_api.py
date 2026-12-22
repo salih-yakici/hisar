@@ -222,3 +222,22 @@ async def test_general_voice_saved_checked_and_read_by_everyone(client, idp, wor
 async def _admin_back(client, idp, tenant) -> None:
     """Kurumun yöneticisiyle yeniden giriş (`_setup`'ın kişisi)."""
     await sign_in(client, idp, claims(f"u-{tenant.slug}"))
+
+
+async def test_stored_voice_that_became_unfit_does_not_block_saving(client, idp, world):
+    """Teslim düzeltmesi: kayıtlı ses sonradan kısıtlanınca ayarın öteki alanları kaydedilir (ses aynen); farklı
+    uygunsuz ses yine 422; kurum sesi kimliği kanonik saklanır."""
+    t = await _setup(client, idp, world)
+    voices = _Voices(FakeVoiceStore())
+    world.voice_store = voices.store
+    chosen, other = await voices.designed(t.id, "approved"), await voices.designed(t.id, "approved")
+    r = await client.put(URL, json={"enabled": True, "voice": chosen.hex.upper()}, headers=CSRF)   # tiresiz, büyük
+    assert (r.status_code, r.json()["voice"], r.json()["voice_available"]) == (200, str(chosen), True), r.text
+    await voices.store.set_access(t.id, chosen, ("ik",), "kc-acme")
+    await voices.store.set_access(t.id, other, ("ik",), "kc-acme")
+    for body in ({"enabled": True, "charts": False, "voice": str(chosen)}, {"enabled": True, "charts": False}):
+        r = await client.put(URL, json=body, headers=CSRF)
+        assert (r.status_code, r.json()["voice"], r.json()["charts"]) == (200, str(chosen), False), r.text
+        assert r.json()["voice_available"] is False
+    r = await client.put(URL, json={"enabled": True, "voice": str(other)}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["details"]) == (422, [{"field": "voice", "issue": "unsupported"}])

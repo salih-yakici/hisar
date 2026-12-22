@@ -23,7 +23,7 @@ from modules.studio.contract import (
     checked_reasoning,
     clean_collection_ids,
 )
-from modules.studio.domain.settings import clean_instructions
+from modules.studio.domain.settings import canonical_voice, clean_instructions
 from modules.studio.ports import StudioScope, StudioUnit
 from modules.studio.services.checks import require_collections
 from modules.voice.contract import CALL_VOICE, VoiceUnfitReason
@@ -59,7 +59,10 @@ class GeneralAssistantService:
         text = clean_instructions(instructions)
         effort = checked_reasoning(reasoning_effort, self._reasoning(actor.tenant_id), GENERAL_ROLE,
                                    "reasoning_effort") if reasoning_set else None
+        voice = canonical_voice(voice) if voice is not None else None
         async with self._scope(actor.tenant_id) as uow:
+            if voice_set and voice == (await uow.general_assistant.get()).voice:
+                voice_set = False           # kayıtlı ses yeniden gönderildi: değişmez, uygunluğu yeniden sorulmaz
             if voice_set and voice is not None and await uow.voices.unfit_for_general(voice) is not None:
                 # Tek ret: yok, başka kurumun, onaysız, kısıtlı, örneksiz ya da seslendirilemez ayırt edilmez (§7.3)
                 raise AppError("validation_error", 422, VOICE_UNFIT, [{"field": "voice", "issue": "unsupported"}])

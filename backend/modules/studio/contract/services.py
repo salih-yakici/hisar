@@ -185,7 +185,9 @@ class GeneralAssistant(Protocol):
         modelinin listesinde değilse 422 `validation_error` (`field: reasoning_effort`). Görüşme sesi (GSS) yalnızca
         `voice_set` ise değişir (None → boş: görüşme sesi); genel sohbete uygun değilse (örneksiz hazır ses, bilinmeyen
         ya da başka kurumun sesi, onaysız, gruba kısıtlı, kurulum seslendiremiyor) tek 422 `validation_error`
-        (`field: voice`), neden ayırt edilmez ve kayıt değişmez."""
+        (`field: voice`), neden ayırt edilmez ve kayıt değişmez. Kayıtlı sese eşit değer (sonradan uygunsuz olsa da)
+        denetlenmez ve değişmez: öteki alanlar kaydedilir (bilette görüşme sesine düşüş aynen). Kurum sesi kimliği
+        kanonik UUID biçiminde saklanır."""
         ...
 
     async def collections(self, actor: Principal) -> tuple[UUID, ...]:

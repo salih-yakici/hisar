@@ -556,7 +556,9 @@ PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code
                                               onaylı, gruba kısıtsız sesi; öteki her ses ("default", bilinmeyen,
                                               başka kurumun, onaysız, askıda, geri çekilmiş, gruba kısıtlı) tek
                                               422 validation_error, field: voice — neden ayırt edilmez; anahtar
-                                              kapalıyken de saklanır)
+                                              kapalıyken de saklanır; kayıtlı sese eşit değer sonradan uygunsuz
+                                              olsa da denetlenmez ve değişmez, öteki alanlar kaydedilir; kurum
+                                              sesi kimliği kanonik UUID (küçük harf, tireli) saklanır)
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
 PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```
