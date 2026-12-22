@@ -37,7 +37,6 @@ export function ChatConversation({
   pendingLabel,
   showMeta = false,
   initialTurns = [],
-  onNewChat,
   notice,
   feedback,
   attachments,
@@ -75,8 +74,6 @@ export function ChatConversation({
   showMeta?: boolean
   /** Kayıtlı konuşmanın turları (yalnızca ilk kurulumda okunur) */
   initialTurns?: Turn[]
-  /** Konuşma geçmişi varsa "Yeni sohbet" yeni konuşma açar (çağıran sohbeti yeniden kurar); yoksa ekran temizlenir */
-  onNewChat?: () => void
   /** Sohbet altındaki bilgi notları, "Verilerin nasıl saklanır" penceresinde madde madde (ör. kurum soru konularını
    * açtıysa çalışana aydınlatma, ADR-033) */
   notice?: readonly string[]
@@ -350,7 +347,6 @@ export function ChatConversation({
           onRemove={remove}
           voiceButton={voiceMode.button}
           onStop={stop}
-          onNewChat={turns.length > 0 ? () => (onNewChat ? onNewChat() : chat.reset()) : undefined}
           notice={notice}
           tools={composerTools}
           onDictated={dictation ? (text) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text)) : undefined}

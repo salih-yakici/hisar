@@ -1,5 +1,5 @@
-/** Sohbet ekranının başlık satırı (`ChatHome`): geniş ekranda panel kapalıyken "Geçmiş", dar ekranda geçmiş çekmecesi,
- * konum (`ChatTitle`) ve dar ekranda "+" (yeni sohbet). */
+/** Sohbet ekranının başlık satırı (`ChatHome`): geniş ekranda panel kapalıyken "Geçmiş" ve "Yeni sohbet" (SBN), dar
+ * ekranda geçmiş çekmecesi, konum (`ChatTitle`) ve dar ekranda "+" (yeni sohbet). */
 import type { ReactNode, Ref } from "react"
 import { HistoryIcon, PanelLeftOpenIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -17,6 +17,8 @@ export function ChatHeader({
   sidebar,
   crumbs,
   onNew,
+  onNewChat,
+  canStartNew,
 }: {
   /** Geniş ekran geçmiş paneli açık mı; açıkken "Geçmiş" düğmesi yok */
   historyOpen: boolean
@@ -30,6 +32,10 @@ export function ChatHeader({
   crumbs: Crumb[]
   /** Dar ekrandaki "+" */
   onNew: () => void
+  /** Geniş ekranda "Geçmiş" yanındaki "Yeni sohbet" (projede aynı projede) */
+  onNewChat: () => void
+  /** Açık sohbet varsa; yoksa düğme pasif */
+  canStartNew: boolean
 }) {
   const { t } = useTranslation()
   return (
@@ -45,6 +51,18 @@ export function ChatHeader({
           onClick={onOpenHistory}
         >
           <PanelLeftOpenIcon aria-hidden /> {t("Geçmiş")}
+        </Button>
+      )}
+      {!historyOpen && (
+        // Panel açıkken paneldeki "Yeni sohbet" var; dar ekranda başlıktaki "+"
+        <Button
+          variant="outline"
+          size="sm"
+          className="hidden md:inline-flex"
+          disabled={!canStartNew}
+          onClick={onNewChat}
+        >
+          <PlusIcon aria-hidden /> {t("Yeni sohbet")}
         </Button>
       )}
       <SidePanel

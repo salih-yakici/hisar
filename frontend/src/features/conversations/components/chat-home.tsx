@@ -211,6 +211,8 @@ export function ChatHome({
   const open = conversationId ? history.data?.find((c) => c.id === conversationId) : undefined
   const title = open?.title || t("Yeni sohbet")
   const inProject = projectsOn && projectId !== null && view === null
+  // Başlıktaki "Yeni sohbet": projedeki sohbette aynı projede yeni sohbet (proje sayfası)
+  const newChat = inProject ? () => onNavigate({ assistant: GENERAL_VALUE, project: projectId }) : startNew
   const currentProject = inProject ? projectName(projectId) : undefined
   const crumbs: Crumb[] =
     view === "projects" || (projectId !== null && !currentProject)
@@ -235,7 +237,6 @@ export function ChatHome({
             : { assistant: value, conversation: id }
         )
       }
-      onNew={slots ? () => onNavigate({ assistant: GENERAL_VALUE, project: slots.projectId }) : startNew}
       intro={slots ? "" : introOf(t, target, assistants, general?.documents ?? false)}
       examples={
         slots ? [] : target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])
@@ -319,6 +320,8 @@ export function ChatHome({
           sidebar={sidebar}
           crumbs={crumbs}
           onNew={startNew}
+          onNewChat={newChat}
+          canStartNew={conversationId !== null}
         />
 
         {/* Yalnızca yazışma kayar; başlık satırı (geçmiş, yeni sohbet) ekranda kalır */}

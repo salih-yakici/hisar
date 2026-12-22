@@ -21,7 +21,7 @@ export const messageLength = (text: string) => [...text.trim()].length
 const NO_DICTATION: DictationParts = { button: null, strip: null }
 
 /**
- * Sohbet yazma alanının içi: yazı kutusu, bekleyen ekler, araç çubuğu (ek, ses, Gönder / Durdur, Yeni sohbet) ve
+ * Sohbet yazma alanının içi: yazı kutusu, bekleyen ekler, araç çubuğu (ek, ses, Gönder / Durdur) ve
  * "Verilerin nasıl saklanır" düğmesi.
  * `<form>` ve gönderim kararı çağıranda (`ChatConversation`); burası yalnızca gösterir.
  */
@@ -38,7 +38,6 @@ export function ChatComposer({
   onRemove,
   voiceButton,
   onStop,
-  onNewChat,
   notice,
   tools,
   framed = false,
@@ -58,8 +57,6 @@ export function ChatComposer({
   /** Sesli konuşma düğmesi (`useChatVoice`); yoksa boş */
   voiceButton: ReactNode
   onStop: () => void
-  /** Verilirse "Yeni sohbet" düğmesi (sohbette tur varken) */
-  onNewChat?: () => void
   /** Saklama ve aydınlatma notları; boşsa ya da yoksa "Verilerin nasıl saklanır" düğmesi yok */
   notice?: readonly string[]
   /** Alt çubukta ek düğmesinden sonra (Sohbet ekranında "kiminle" seçimi); verilirse ötekiler sağa yaslanır */
@@ -147,18 +144,6 @@ export function ChatComposer({
             <SendIcon aria-hidden />
             {/* Sohbet ekranında dar ekranda yalnız simge (alt çubuk tek satır); ad ekran okuyucuda kalır */}
             <span className={cn(framed && "max-sm:sr-only")}>{t("Gönder")}</span>
-          </Button>
-        )}
-        {onNewChat && (
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={pending}
-            onClick={onNewChat}
-            // Sohbet ekranında dar ekranda başlıktaki "Yeni sohbet" düğmesi var
-            className={cn(framed && "hidden sm:inline-flex")}
-          >
-            {t("Yeni sohbet")}
           </Button>
         )}
       </div>

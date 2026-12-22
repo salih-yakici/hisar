@@ -510,8 +510,11 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   "Geçmişi kapat" ile kapanır (`aria-expanded`, `aria-controls`; kapanınca odak Geçmiş düğmesine döner). Açık / kapalı
   durumu sekmede hatırlanır (`STORAGE_KEYS.chatHistoryOpen`), yeni oturumda kapalı. Panelde **Yeni sohbet**, geçmişte
   arama ve kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
-  Başlık satırında açık konuşmanın başlığı (yoksa "Yeni sohbet"). Mobilde geçmiş düğmesi ("Geçmişi aç") çekmeceyi
-  açar, başlık satırında ayrıca Yeni sohbet (+). Sohbetleri yalnızca kişi görür (ADR-032).
+  Başlık satırında açık konuşmanın başlığı (yoksa "Yeni sohbet"). Geniş ekranda panel kapalıyken başlıkta Geçmiş'in
+  yanında **+ Yeni sohbet** (SBN): açık sohbet yoksa pasif; projedeki sohbette aynı projede yeni sohbet açar; panel
+  açıkken başlıkta yok (panelde var). Yazma alanında Yeni sohbet düğmesi yok; Dene ve koleksiyon sohbetinde çubuktaki
+  Yeni sohbet. Mobilde geçmiş düğmesi ("Geçmişi aç") çekmeceyi açar, başlık satırında ayrıca Yeni sohbet (+).
+  Sohbetleri yalnızca kişi görür (ADR-032).
 - **Kişisel projeler (KPA, ADR-110):** geçmiş panelinde Sohbetler'in üstünde **Projeler** bölümü: en son güncellenen 4
   proje, "Tüm projeler (N)" ve + (Yeni proje); proje yoksa yönlendiren cümle ("… proje aç"), sınır doluysa + pasif ve
   "Proje sınırın doldu (N / M)…". **Tüm projeler** sayfası: kartlar (ad, talimatın ilk satırı ya da "Talimat yok", sohbet
