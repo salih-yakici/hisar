@@ -231,6 +231,22 @@ async def test_catalog_editor_uploads_yaml_publishes_and_withdraws(client, parts
     assert {e["actor"] for e in events} == {"ops:nobetci@hisar.test"}
 
 
+async def test_template_card_fields_in_draft_and_listed_rejected(client, parts):
+    """SGT: taslak kartı `how_it_works` / `data_note` alanlarını gösterir; `listed` yalnızca dosya kataloğunda
+    (`listed: false` de 422)."""
+    _, _, idp, _ = parts
+    await _login(client, idp, _operator(roles=("catalog-editor",)))
+    base = "slug: satin-alma\nname: Satın alma\ndescription: Teklifler\nmodel: strong\ntools: []\nsystem_prompt: Kısa.\n"
+    card = "how_it_works: [{text: Teklifleri okur}, {text: Rapor, optional: true}]\ndata_note: PDF teklifler\n"
+    r = await client.post("/ops/templates/draft", json={"yaml": base + card}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    c = r.json()["card"]
+    assert (c["listed"], c["data_note"], [s["optional"] for s in c["how_it_works"]]) == (True, "PDF teklifler",
+                                                                                         [False, True])
+    r = await client.post("/ops/templates/draft", json={"yaml": base + "listed: false\n"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "template_invalid")
+
+
 async def test_catalog_editor_manages_the_central_lexicon(client, parts):
     """Merkezi sözlük (ADR-088 ek): katalog editörü listeler, ekler, düzenler, siler; çakışma 409, işlem kaydında
     kişisel kimlik; oturumsuz ve CSRF'siz istek giremez."""

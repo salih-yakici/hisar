@@ -129,6 +129,13 @@ class EvaluationOut(OutModel):
     date: str
 
 
+class HowItWorksStepOut(OutModel):
+    """Kartın "Nasıl çalışır" satırı (SGT); `optional`: kullanıcı isterse yapılan adım."""
+    text: str
+    note: str
+    optional: bool
+
+
 class TemplateOut(OutModel):
     slug: str
     version: int
@@ -142,6 +149,11 @@ class TemplateOut(OutModel):
     category: str = "Genel"         # şablon seçiminde süzgeç
     task_prompt: str = ""           # görev oluşturulurken önerilen istek (GK)
     published_at: datetime | None = None    # operatörün yayımladığı şablon (SK): "yeni" rozeti
+    # SGT kart alanları; varsayılan değersiz isteğe bağlı (ADR-098 ek 2). Daraltılmayacak, çünkü ön yüz
+    # `listed !== false` ve boş alanı "yok" diye okur; daraltma yalnızca test fikstürü değişikliği getirir.
+    listed: bool | None = None      # false: seçim ızgarasında gösterilmez (vitrin düzeni; gizlilik değil)
+    how_it_works: list[HowItWorksStepOut] | None = None
+    data_note: str | None = None
 
 
 def render(out: TemplateExport) -> str:

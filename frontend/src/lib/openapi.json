@@ -8736,6 +8736,30 @@
         "title": "HealthDayOut",
         "type": "object"
       },
+      "HowItWorksStepOut": {
+        "description": "Kartın \"Nasıl çalışır\" satırı (SGT); `optional`: kullanıcı isterse yapılan adım.",
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "optional": {
+            "title": "Optional",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "note",
+          "optional"
+        ],
+        "title": "HowItWorksStepOut",
+        "type": "object"
+      },
       "IdentityMode": {
         "description": "Bağlantının kimlik kipi (ADR-072): kurumun tek kimliği | her kullanıcı kendi hesabı (OAuth) | okuma kurum,\nyazma kullanıcı kimliğiyle. Kipe bağlı kararlar aşağıdaki özelliklerde; çağıranlar kipi karşılaştırmaz.",
         "enum": [
@@ -15453,6 +15477,17 @@
             "title": "Category",
             "type": "string"
           },
+          "data_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Note"
+          },
           "definition": {
             "$ref": "#/components/schemas/DefinitionIO"
           },
@@ -15483,6 +15518,31 @@
             },
             "title": "Example Questions",
             "type": "array"
+          },
+          "how_it_works": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HowItWorksStepOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "How It Works"
+          },
+          "listed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listed"
           },
           "name": {
             "title": "Name",
