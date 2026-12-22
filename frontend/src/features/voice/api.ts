@@ -29,7 +29,7 @@ export const voiceKeys = {
   voices: voicesKeys.all,
   reading: (text: string) => ["voice", "reading", text] as const,
   lexicon: ["voice", "lexicon"] as const,
-  library: ["voice", "library"] as const,
+  library: voicesKeys.library,
   consent: (token: string) => ["voice", "consent", token] as const,
   usage: (id: string) => ["voice", "library", id, "usage"] as const,
   batches: ["voice", "batches"] as const,
@@ -61,12 +61,6 @@ export const updateLexiconEntry = ({ id, body }: { id: string; body: LexiconInpu
   api.put<LexiconEntry>(`/voice/lexicon/${encodeURIComponent(id)}`, body)
 
 export const deleteLexiconEntry = (id: string) => api.delete<void>(`/voice/lexicon/${encodeURIComponent(id)}`)
-
-/** Ses kütüphanesi (S4a): okuma üye, yazma owner/admin; rıza bekleyen ses ses sahibi bağlantıyı kullanınca değişir. */
-export const libraryQueryOptions = queryOptions({
-  queryKey: voiceKeys.library,
-  queryFn: ({ signal }) => api.get<VoiceProfile[]>("/voice/library", { signal }),
-})
 
 /** Sesi kullanabilecek API anahtarlarının adları (kurumun anahtar listesi; portalda görünen ad). */
 export const apiKeyNamesQueryOptions = queryOptions({

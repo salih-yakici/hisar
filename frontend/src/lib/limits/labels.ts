@@ -99,6 +99,7 @@ const LIMIT_LABELS = {
   voice_speaker_min_ms: { label: k("Denetlenen en kısa konuşma (ms)"), unit: "count" },
   voice_speaker_reject_streak: { label: k("Konuşmacı doğrulamayı kapatan art arda ret"), unit: "count" },
   voice_design_candidates_per_hour: { label: k("Ses tasarlama: saatte aday"), unit: "count" },
+  voice_previews_per_hour: { label: k("Ses dinleme: kişi başına saatte örnek"), unit: "count" },
   voice_batch_files_max: { label: k("Toplu işte en çok kayıt"), unit: "count" },
   voice_batches_per_tenant: { label: k("Bitmemiş toplu iş"), unit: "count" },
   voice_batch_retention_days: { label: k("Toplu iş saklama"), unit: "days" },

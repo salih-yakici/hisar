@@ -204,6 +204,7 @@ voice_speaker_window_ms = 800       # KV: konuşmanın kime ait olduğuna karar 
 voice_speaker_min_ms = 400          # KV: puanlanabilir en kısa konuşma (ms); daha kısası ("evet") denetlenmeden geçer
 voice_speaker_reject_streak = 4     # KV: üst üste bu kadar ret olursa doğrulama görüşme boyunca kapanır; 0 = emniyet kapalı
 voice_design_candidates_per_hour = 30  # ses tasarlama: kurumun saatte üretebileceği aday (GPU'yu korur)
+voice_previews_per_hour = 30        # GSS: kişinin saatte dinleyebileceği ses örneği (ses seçicide "Dinle"; kurum sesinde seslendirme, GPU'yu korur) — önerilen varsayılan
 voice_batch_files_max = 50          # SES S5: toplu işte en çok kayıt (her biri stt_file_max_bytes sınırında)
 voice_batches_per_tenant = 5        # SES S5: kurumda aynı anda bitmemiş (taslak, bekleyen, işlenen) toplu iş
 voice_batch_retention_days = 90     # SES S5: toplu işin sesi, transkripti ve analizi bundan sonra silinir

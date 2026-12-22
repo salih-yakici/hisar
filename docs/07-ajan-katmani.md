@@ -401,6 +401,10 @@ Her müşteri için ayrı ayrı, kanıt biriktikten sonra ilerlenir.
 Katalog şablonu iki kaynaktan (SK, ADR-080): yerleşik `catalog/<slug>.yaml` (sürümlü dosya, her kurumda) ve operatör
 konsolundan yayımlanan şablon (veritabanı; bütün ya da seçili kurumlar, yayımlanan sürüm değişmez). İkisi de aynı
 kurallardan geçer (`studio/domain/template_rules.parse_template`); `verified` yalnızca dosya kataloğunda.
+Kart alanları (SGT) tanıma ve talimata girmez: `how_it_works` ("Nasıl çalışır" satırları) ve `data_note` iki kaynakta
+da serbest; `listed: false` yalnızca dosya kataloğunda ve şablonu Katalog / Yeni asistan ızgarasından gizler — liste
+yanıtında kalır, adresle ve API'yle kurulur, ondan kurulmuş asistanlar ve değerlendirme kurulumu etkilenmez
+(operatör şablonunu gizleme aracı **Geri çek**).
 
 Müşteri çatallar → kiracıya kopya oluşur (`assistants`), `template_slug`/`template_version`
 dolar, müşteri kendi koleksiyonunu bağlar (`assistant_collections`) ve promptu düzenler. Şablonun yeni sürümü var

@@ -3373,14 +3373,14 @@ export interface paths {
         /**
          * General Assistant
          * @description Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY); genel sohbetin modeli resim
-         *     görüyor mu (GR `image_input`).
+         *     görüyor mu (GR `image_input`); görüşmenin sesi ve kurumda kullanılabilirliği (GSS `voice`, `voice_available`).
          */
         get: operations["general_assistant_tenants_me_general_assistant_get"];
         /**
          * Save General Assistant
          * @description `studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve
-         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) yalnızca anahtar
-         *     gönderildiyse değişir; `null` boşaltır.
+         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) ve görüşmenin sesi (GSS)
+         *     yalnızca anahtar gönderildiyse değişir; `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`).
          */
         put: operations["save_general_assistant_tenants_me_general_assistant_put"];
         post?: never;
@@ -4960,6 +4960,27 @@ export interface paths {
         get: operations["voices_voice_voices_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/voices/{voice_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Listen
+         * @description Sesi dinle (GSS): gövdesiz, metin sunucuda sabit. Hazır seste katalog örneği, kurum sesinde sabit cümlenin
+         *     filigranlı seslendirmesi (ham örnek asla); kişi başına saatlik sınır. Kural serviste (`Speech.listen`).
+         */
+        post: operations["listen_voice_voices__voice_id__preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7573,6 +7594,8 @@ export interface components {
             reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
+            /** Voice */
+            voice?: string | null;
             /** Voice Call */
             voice_call?: boolean | null;
             /** Web Search */
@@ -7608,6 +7631,10 @@ export interface components {
             reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
+            /** Voice */
+            voice?: string | null;
+            /** Voice Available */
+            voice_available?: boolean | null;
             /** Voice Call */
             voice_call?: boolean | null;
             /** Web Search */
@@ -8000,6 +8027,18 @@ export interface components {
             runs: number;
             /** Slug */
             slug: string;
+        };
+        /**
+         * HowItWorksStepOut
+         * @description Kartın "Nasıl çalışır" satırı (SGT); `optional`: kullanıcı isterse yapılan adım.
+         */
+        HowItWorksStepOut: {
+            /** Note */
+            note: string;
+            /** Optional */
+            optional: boolean;
+            /** Text */
+            text: string;
         };
         /**
          * IdentityMode
@@ -10617,6 +10656,8 @@ export interface components {
              * @default Genel
              */
             category: string;
+            /** Data Note */
+            data_note?: string | null;
             definition: components["schemas"]["DefinitionIO"];
             /** Description */
             description: string;
@@ -10625,6 +10666,10 @@ export interface components {
             evaluation: components["schemas"]["EvaluationOut"] | null;
             /** Example Questions */
             example_questions: string[];
+            /** How It Works */
+            how_it_works?: components["schemas"]["HowItWorksStepOut"][] | null;
+            /** Listed */
+            listed?: boolean | null;
             /** Name */
             name: string;
             /** Published At */
@@ -21675,6 +21720,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceOut"][];
+                };
+            };
+        };
+    };
+    listen_voice_voices__voice_id__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

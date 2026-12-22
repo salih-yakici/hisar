@@ -528,21 +528,37 @@ DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana d
 GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
                                               documents, user_memory, web_search, plan_mode_allowed, charts,
-                                              presentations, voice_call, reasoning_effort, image_input}
+                                              presentations, voice_call, reasoning_effort, image_input, voice,
+                                              voice_available}
                                               (chat.use; ADR-037)
                                               (image_input (GR): genel sohbetin rolünün (strong) modeli resim
                                               görüyor mu — `GET /models` › `vision`; kurum anahtarı ayrı:
                                               `GET /tenants/me` kısıtları › image_input_allowed)
+                                              (voice (GSS): genel sohbet görüşmesinin sesi — hazır ses adı ya da
+                                              kurum sesinin UUID'si; null = seçilmedi, görüşme sesi Duru.
+                                              voice_available: sesin (seçilmediyse Duru'nun) kurumda
+                                              kullanılabilirliği, kurum düzeyinde ve çağırandan bağımsız; false →
+                                              görüşme Duru ile konuşur; null → kurulum seslendiremiyor (ses rolü ya
+                                              da kayıt defteri yok); neden ya da ses adı yanıtta yok)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
                                               user_memory?, web_search?, plan_mode_allowed?, charts?,
-                                              presentations?, voice_call?, reasoning_effort?}  → aynı
+                                              presentations?, voice_call?, reasoning_effort?, voice? (1–40)}
+                                              → aynı
                                               (studio.assistants.manage)
                                               (instructions verilmezse boşalır; anahtarlar verilmezse değişmez;
                                               reasoning_effort (RE): anahtar yoksa değişmez, null boşaltır, genel
                                               sohbetin rolünün (strong) modelinin `GET /models` › `reasoning.levels`
                                               listesinde olmayan 422 validation_error, field: reasoning_effort;
                                               varsayılan null = gönderilmez, sunucu varsayılanı;
-                                              voice_call (GSA): genel sohbette sesli görüşme, varsayılan kapalı)
+                                              voice_call (GSA): genel sohbette sesli görüşme, varsayılan kapalı;
+                                              voice (GSS): anahtar yoksa değişmez, null boşaltır (görüşme sesi);
+                                              kabul: örnekli ve kurulumda seslendirilebilen hazır ses ya da kurumun
+                                              onaylı, gruba kısıtsız sesi; öteki her ses ("default", bilinmeyen,
+                                              başka kurumun, onaysız, askıda, geri çekilmiş, gruba kısıtlı) tek
+                                              422 validation_error, field: voice — neden ayırt edilmez; anahtar
+                                              kapalıyken de saklanır; kayıtlı sese eşit değer sonradan uygunsuz
+                                              olsa da denetlenmez ve değişmez, öteki alanlar kaydedilir; kurum
+                                              sesi kimliği kanonik UUID (küçük harf, tireli) saklanır)
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
 PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```
@@ -554,8 +570,8 @@ PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {col
 - **Genel sohbete bağlı koleksiyonlar:** bağı bütünüyle değiştirir; tekrarlanan kimlik bir kez sayılır. Kurumda
   olmayan (başka kurumun) koleksiyon `collection_not_found` (404), arşivdeki `collection_archived` (409), 20'den
   fazlası `validation_error` (422). Sohbette kullanıcı yalnızca erişebildiği bağlı koleksiyonda arar. Üye
-  `forbidden`. Denetim kaydı `general_assistant.changed` içeriksizdir: anahtar durumları ayrı alanlarda, bağlı
-  koleksiyon sayısı; talimat metni ve koleksiyon adı yok.
+  `forbidden`. Denetim kaydı `general_assistant.changed` içeriksizdir: anahtar durumları ayrı alanlarda, görüşme
+  sesinin kimliği (`voice`, GSS; ses adı değil), bağlı koleksiyon sayısı; talimat metni ve koleksiyon adı yok.
 
 - **Asistana grup erişimi (AY, ADR-071):** `allowed_groups` koleksiyon kuralıyla aynı: boş = kurumdaki herkes; dolu =
   yalnızca grubu kesişen üye (owner/admin hepsini görür). Erişemediği asistan üyeye liste ve ayrıntıda yok (404),
@@ -673,7 +689,12 @@ Uçlar ve biçimler değişmedi.
 
 ```
 GET    /catalog/assistants              → [{slug, version, name, description, document_types,
-                                            example_questions, verified, evaluation, definition}]
+                                            example_questions, verified, evaluation, definition, category,
+                                            task_prompt, published_at, listed?, how_it_works?, data_note?}]
+                                            (SGT: `listed: false` şablon seçim ızgarasında gösterilmez, yanıtta
+                                            kalır ve kurulabilir — vitrin düzeni, gizlilik değil; `how_it_works`:
+                                            [{text, note, optional}] kartın "Nasıl çalışır" satırları,
+                                            `data_note`: "Hangi verilerle çalışır" notu; ikisi tanıma girmez)
 GET    /catalog/skills                  → [{slug, name, category, description}]
 GET    /assistants                      → [AssistantOut | AssistantShowcaseOut]  (`access` ayırır; YT3 K7)
                                             vitrin: {id, slug, model_name, name, description, template_slug,
@@ -1870,7 +1891,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `voice_unavailable` | 409 | Seslendirme: kurum sesi onay bekliyor, askıda ya da geri çekildi; örnek kaydı yoksa da |
 | `call_outcome_not_found` | 404 | Görüşme sonucu (GS, ADR-100): görüşme ya da sonucu yok, başka kurumun, şemasız, kayıt koşulu tutmadı, analiz kapalı ya da başarısız, saklama süresi doldu (ayrım verilmez) |
 | `analysis_pending` | 409 | Görüşme sonucu (GS): şemalı görüşmenin analizi henüz bitmedi; sonra yeniden dene |
-| `voice_not_allowed` | 403 | Sesli görüşme: asistanın sesi (kurum sesi) kişinin gruplarına açık değil (YT3 K9); varsayılan sese düşülmez |
+| `voice_not_allowed` | 403 | Sesli görüşme (asistan bileti): asistanın sesi (kurum sesi) kişinin gruplarına açık değil (YT3 K9); görüşme sesine düşülmez. Genel sohbet biletinde dönmez: kullanılamayan ses görüşme sesine (Duru) düşer (GSS) |
 | `voice_engine_unavailable` | 502 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
 | `watermark_disabled` | 503 | Ses filigran servisi bu kurulumda tanımlı değil (`WATERMARK_URL`); ses filigransız verilmez (SES S4b) |
 | `watermark_unavailable` | 502 | Ses filigran servisine ulaşılamadı; ses filigransız verilmez (SES S4b) |
@@ -2219,7 +2240,9 @@ VoiceProfile = {id, name, description, owner_name, status, allowed_keys, allowed
 # Kullanır kuralı (YT3 K9, `may_use_voice`): allowed_groups boşsa voice.use taşıyan herkes; doluysa grubu (alt gruplar
 # dahil) kesişen kişi ya da yönetici (content.view_all / voice.library.manage). API anahtarı: grupsuz seste
 # allowed_keys (boş = hepsi); gruplu seste yalnızca adı allowed_keys'te açıkça yazılıysa. Sesler listesi, seslendirme
-# ve sesli görüşme bileti (asistanın sesi açık değilse voice_not_allowed 403; varsayılan sese düşülmez) aynı kuraldan.
+# ve sesli görüşme bileti (asistanın sesi açık değilse voice_not_allowed 403; görüşme sesine düşülmez) aynı kuraldan.
+# Genel sohbet bileti (GSS): kurumun seçtiği ses kurum düzeyinde uygun (onaylı, grupsuz) ve kişinin listesindeyse o,
+# değilse herkes için görüşme sesi (Duru); 403 yok.
 
 # Girişsiz (ses sahibi); sır başlıkta: X-Voice-Consent: <token>  (portal sayfası /voice-consent#<token>)
 GET    /api/voice/consent                 → {tenant_name, voice_name, owner_name, consent_text, consent_version,
@@ -2249,6 +2272,29 @@ tarifi şu an uygulamıyor (sunucu denemesi), sonuç dinlenerek seçilir. Aday k
 bir yönetici onaylar (`/api/voice/library/{id}/approve`). Sınır `voice_design_candidates_per_hour` (`design_limit` 429).
 `VoiceProfile`'a `kind` (clone · designed) ve `gender` eklendi.
 
+### Portal: sesi dinle (GSS)
+
+```
+POST /api/voice/voices/{voice_id}/preview   (gövdesiz; voice_id ≤ 40: hazır ses adı ya da kurum sesi UUID'si)
+                                            → audio/wav   (voice.use; Cache-Control: private, no-store)
+```
+
+Genel sohbet ses seçicisindeki "Dinle". Metin istekten gelmez: hazır seste katalogdaki örnek kayıt döner (model
+çağrısı, filigran ve seslendirme kaydı yok; değer yalnız açılışta yüklenen katalogda aranır, dosya yoluna girmez);
+kurum sesinde sunucudaki sabit cümle mevcut seslendirme yolundan (filigranlı, seslendirme kaydı kanal `preview`,
+kişiyle; kurumun ses kullanımına sayılır) seslendirilir, sesin kaynak örneği hiçbir durumda dönmez. Kurum sesinde
+yalnız onaylı ve kişinin kullanabildiği ses (`may_use_voice`); onay bekleyen sesin önizlemesi yalnız
+`/api/voice/library/{id}/preview`'da. Kişi başına saatlik sınır `voice_previews_per_hour` (kova kurum + kişi; sayaç
+seslendirmeden önce, başarısız istek ve hazır ses örneği de sayılır).
+Hatalar: `forbidden` (403 — `voice.use` yok), `unknown_voice` (422 — örneksiz hazır ses `default`, katalogda olmayan
+ad, var olmayan, başka kurumun, kişiye kapalı (gruplu), taslak ya da rıza bekleyen kurum sesi; ayrım verilmez, aynı
+gövde), `validation_error` (422 — `voice_id` 40 karakteri aşıyor), `voice_unavailable` (409 — sese erişebilen kişiye:
+onay bekleyen, askıda, geri çekilmiş), `rate_limited` (429 — saatlik dinleme sınırı), `budget_exceeded` (429 —
+harcama bütçesi doldu), `speech_disabled` (503 — seslendirme rolü yok ya da kurulumda modelin kayıt defteri yok; ikinci
+durumda hazır ses örneği yine döner), `watermark_disabled` (503 — filigran servisi tanımlı değil),
+`watermark_unavailable` (502 — filigran servisine ulaşılamadı). Bütçe ve filigran kodları yalnız kurum sesinde;
+model geçidinin öteki kodları seslendirmeyle (`/v1/audio/speech`) aynı. Ses, metin ve bayt boyutu loga ya da metriğe girmez.
+
 ### Portal: sesli dene (SES S6, ADR-089)
 
 ```
@@ -2263,9 +2309,13 @@ Asistan hedefi: erişebildiği (yoksa 404 `assistant_not_found`), ses kanalı a�
 yayınlanmış (`assistant_not_published` 409) asistanda.
 Genel hedef (GSA): kurumun genel asistanı; ret sırası sohbet izni (403 `forbidden`) → genel asistan kurumda kapalı
 (403 `general_assistant_disabled`) → genel sohbette sesli görüşme kapalı (409 `voice_channel_off`; Ayarlar ›
-Asistanlar › Genel asistan, varsayılan kapalı) → ses kişiye açık değil (403 `voice_not_allowed`) → kurum hazır değil
-(403 `tenant_not_active`); ret dallarında anahtar basılmaz, bilet yazılmaz. Bilette `assistant` genel asistanın kısa
-adı, sürüm ve sonuç şeması yok, ses hazır ses (`default`). Genel hedefte görüşmenin en uzun süresi varsayılan ses
+Asistanlar › Genel asistan, varsayılan kapalı) → kurum hazır değil (403 `tenant_not_active`); ret dallarında anahtar
+basılmaz, bilet yazılmaz. Bilette `assistant` genel asistanın kısa adı, sürüm ve sonuç şeması yok. Ses (GSS) kurumun
+genel asistan ayarından (`voice`, boşsa görüşme sesi Duru), istekten gelmez: bilet anında genel sohbete uygun değilse
+(silinmiş, onaysız, askıda, geri çekilmiş, sonradan gruba kısıtlanmış, kurulumda seslendirilemez) ya da kişinin ses
+listesinde yoksa herkes için Duru (403 yok); sunucu kaydına içeriksiz `voice.general_voice_fallback` satırı (kurum,
+ses kimliği, sabit neden). Asistan ve telefon biletinde örneksiz hazır ses (`default`, istek başına başka konuşmacı)
+görüşmede Duru ile konuşur; tanımdaki değer değişmez, öteki sesler aynen (403 / 409 dalları aynı). Genel hedefte görüşmenin en uzun süresi varsayılan ses
 kanalının 10 dakikası ile `voice_call_max_minutes`'ın küçüğüdür (kurum değeri 10 dakikayı aşsa da 10 dakika).
 Bilet tek kullanımlık, 60 sn; içinde taze kısa ömürlü portal anahtarı (tarayıcıya gitmez). Görüşmenin en uzun süresi
 asistan ayarı ile `voice_call_max_minutes`'ın küçüğü. WebSocket kapanış kodları: 4401 bilet geçersiz / kullanılmış ·

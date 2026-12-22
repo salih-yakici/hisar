@@ -38,6 +38,20 @@ async def test_catalog_lists_yaml_templates(client, idp, world):
     assert ik["verified"] is False and ik["definition"]["model"] == "strong" and ik["example_questions"]
 
 
+async def test_unlisted_template_stays_in_catalog_and_can_be_created(client, idp, world):
+    """SGT Y1: `listed: false` yanıttan süzülmez (hazırlık şeridi, görev önerisi, önden doldurma şablonu bulur); kart
+    alanları yanıtta; gizli şablondan asistan kurulur (gizlilik değil, vitrin düzeni). Gerçek katalog (adım 2)."""
+    await _setup(client, idp, world)
+    slugs = {t["slug"]: t for t in (await client.get("/catalog/assistants")).json()}
+    assert len(slugs) == 9 and [s for s, t in slugs.items() if t["listed"]] == ["vulnerability-impact-analysis"]
+    vuln, ik = slugs["vulnerability-impact-analysis"], slugs["hr-policy"]
+    assert vuln["data_note"] and [s["optional"] for s in vuln["how_it_works"]] == [False, False, True, True]
+    assert vuln["how_it_works"][0] == {"text": "Bülteni üreticinin sayfasından okur", "note": "", "optional": False}
+    assert (ik["listed"], ik["how_it_works"], ik["data_note"]) == (False, [], "")
+    a = await _create(client, [], "Gizli İK")
+    assert a["template_slug"] == "hr-policy" and a["template_name"] == "İK politika asistanı"
+
+
 async def test_catalog_plan_mode_off_unless_template_gives_it(client, idp, world):
     """PYV (ADR-109 Ek 1): plan modunu yazmayan şablonun kartı `off` döner (saklı tanımla aynı kural); modu yazan
     şablon kendi değeriyle gelir."""
