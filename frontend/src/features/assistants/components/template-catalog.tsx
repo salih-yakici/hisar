@@ -10,7 +10,7 @@ import {
   useTemplateReadiness,
   type ReadinessEnv,
 } from "@/features/assistants/components/template-readiness-parts"
-import { TemplateBrowser } from "./template-picker"
+import { TemplateBrowser } from "./template-browser"
 
 /** Katalog (docs/10): şablon tarayıcısı; önizlemede "Kullan" (adı + koleksiyonla hızlı oluştur) ve "Özelleştir"
  * (adım adım form şablonla açılır). Üye yalnızca inceler. */
