@@ -113,7 +113,7 @@ export function TemplateDetails({
         <Section title={t("Nasıl çalışır")}>
           <ol className="flex flex-col gap-2.5">
             {steps.map((s, i) => (
-              <li key={s.text} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2.5 text-label">
+              <li key={`${i}-${s.text}`} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2.5 text-label">
                 <span
                   aria-hidden
                   className={cn(
@@ -126,7 +126,7 @@ export function TemplateDetails({
                 <span className="flex flex-col">
                   <span>
                     {s.text}
-                    {s.optional && <span className="sr-only"> {t("(isteğe bağlı)")}</span>}
+                    {s.optional && <span className="ml-1.5 text-xs text-muted-foreground">{t("(isteğe bağlı)")}</span>}
                   </span>
                   {s.note && <span className="text-xs text-muted-foreground">{s.note}</span>}
                 </span>

@@ -138,7 +138,7 @@ describe("Katalog › kart", () => {
     await waitFor(() => expect(card).toHaveTextContent("Bülten okuma")) // skill adı /catalog/skills'ten
     expect(card).toHaveTextContent("+1")
     expect(card).not.toHaveTextContent("jira-issue-management")
-    await waitFor(() => expect(card).toHaveTextContent("Önerilen bağlantı: Atlassian"))
+    await waitFor(() => expect(card).toHaveTextContent("Önerilen bağlantı: Jira"))
     expect(card.querySelector("svg[viewBox='0 0 100 100'], img")).toBeNull()
     const operator = screen.getByRole("button", { name: /Sözleşme inceleme/ })
     expect(operator).toHaveTextContent("Yeni")
@@ -189,6 +189,35 @@ describe("Katalog › ayrıntı paneli", () => {
     await user.keyboard("{Escape}")
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     await waitFor(() => expect(card).toHaveFocus())
+  })
+
+  it("Bu şablonla başla: pencerede ad ver, oluştur → şablondan POST /assistants ve asistan sayfasına geçiş", async () => {
+    const fetch = stubApi({
+      ...ok([VULN]),
+      "/collections": [],
+      "/assistants": { id: "a1", name: "Zafiyet ekibi" },
+      "/assistants/a1": PENDING,
+    })
+    const { router } = await renderRoute(CATALOG, ADMIN)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole("button", { name: /Zafiyet etki analizi/ }))
+    const panel = await screen.findByRole("dialog", { name: "Zafiyet etki analizi" })
+    await user.click(within(panel).getByRole("button", { name: /şablonuyla başla/ }))
+    const name = await screen.findByLabelText("Asistanın adı")
+    await user.clear(name)
+    await user.type(name, "Zafiyet ekibi")
+    await user.click(screen.getByRole("button", { name: "Asistanı oluştur" }))
+    await waitFor(() => expect(router.state.location.pathname).toBe("/assistants/a1"))
+    // Sahte fetch yalnızca adresi tipler; ikinci argüman api-client'ın RequestInit'i
+    const calls: unknown[][] = fetch.mock.calls
+    const init = (c: unknown[]): RequestInit => (typeof c[1] === "object" && c[1] !== null ? c[1] : {})
+    const post = calls.find((c) => init(c).method === "POST")
+    expect(post && String(post[0])).toMatch(/\/assistants$/)
+    expect(JSON.parse(String(post && init(post).body))).toMatchObject({
+      template_slug: "vulnerability-impact-analysis",
+      name: "Zafiyet ekibi",
+      collection_ids: [],
+    })
   })
 
   it("üye eylem görmez: yönetici oluşturur metni", async () => {

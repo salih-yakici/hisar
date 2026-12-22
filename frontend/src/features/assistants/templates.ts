@@ -16,8 +16,14 @@ export const TEMPLATE_CARD_SKILLS = 4
 /** Vitrinde görünen şablonlar: `listed: false` yalnızca seçim ızgarasından gizler (SGT Y1; yanıt süzülmez). */
 export const listedTemplates = (templates: Template[]) => templates.filter((x) => x.listed !== false)
 
-/** Şablonun önerdiği bağlı sistemler (skill × MCP kartı, satıcıya göre tekil): kartın hazırlık ipucu. */
+/**
+ * Şablonun önerdiği bağlı sistemler (skill × MCP kartı): kartın hazırlık ipucu, ürün adıyla ("Jira"). Aynı satıcının
+ * kartları birbirinin seçeneği: satıcı başına ilk kartın adı (panelin hazırlık listesi ayrı kuralla, template-readiness).
+ */
 export const recommendedSystems = (tpl: Template, cards: McpCard[]) => {
   const skills = new Set(tpl.definition.skills ?? [])
-  return [...new Set(cards.filter((c) => c.skills?.some((s) => skills.has(s))).map((c) => c.vendor || c.name))]
+  const byVendor = new Map<string, string>()
+  for (const c of cards.filter((x) => x.skills?.some((s) => skills.has(s))))
+    if (!byVendor.has(c.vendor || c.name)) byVendor.set(c.vendor || c.name, c.name)
+  return [...byVendor.values()]
 }
