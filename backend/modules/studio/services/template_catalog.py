@@ -1,7 +1,7 @@
 """Şablon kataloğu yönetimi (SK adım 3, ADR-080): operatör taslağı kaydeder, yeni sürüm olarak yayımlar, hedefini
 değiştirir, geri çeker. Taslak da yayım da yerleşik şablonlarla aynı kurallardan geçer (`parse_template`); kısa ad
-yerleşik katalogla çakışamaz. `verified` ve değerlendirme yalnızca dosya kataloğunda (planın kapsam dışı maddesi).
-Her yazma işlem kaydına (kim, şablon, sürüm, hedef türü, kurum sayısı; içerik yok)."""
+yerleşik katalogla çakışamaz. `verified`, değerlendirme ve `listed` (SGT) yalnızca dosya kataloğunda (planın kapsam
+dışı maddesi). Her yazma işlem kaydına (kim, şablon, sürüm, hedef türü, kurum sayısı; içerik yok)."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -23,7 +23,8 @@ from modules.studio.contract import (
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.ports import TemplateCatalogStore
 
-FILE_ONLY = ("verified", "evaluation")
+FILE_ONLY = ("verified", "evaluation", "listed")
+_FILE_ONLY_ANY_VALUE = frozenset({"listed"})    # `listed: false` de reddedilir (SGT Y3): anahtarın varlığı yeter
 
 
 class TemplateCatalogService:
@@ -100,7 +101,7 @@ class TemplateCatalogService:
                        audience_slugs=tuple(sorted(names.get(i, str(i)) for i in entry.audience_tenants)))
 
     def _parse(self, raw: dict[str, Any]) -> Template:
-        found = [k for k in FILE_ONLY if raw.get(k)]
+        found = [k for k in FILE_ONLY if raw.get(k) or (k in _FILE_ONLY_ANY_VALUE and k in raw)]
         if found:
             raise _template_invalid(f"{', '.join(found)} yalnızca dosya kataloğunda (değerlendirme seti git'te)")
         try:

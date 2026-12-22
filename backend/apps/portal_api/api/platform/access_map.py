@@ -358,6 +358,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /voice/speech": (Perm.VOICE_USE,),
     "POST /voice/transcriptions": (Perm.VOICE_USE,),
     "GET /voice/voices": (Perm.VOICE_USE,),
+    "POST /voice/voices/{voice_id}/preview": (Perm.VOICE_USE,),
 }
 
 # Kaynak kademeli uçlar (YT3 §4): kapıda modülün `*.view` izni durur, kaynak başına karar serviste — kullanamıyorsa

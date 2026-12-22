@@ -219,6 +219,14 @@ class Watermarker(Protocol):
     async def read(self, audio: bytes) -> Reading: ...
 
 
+class RateLimiter(Protocol):
+    """Hız sınırı sayacı (`hisar_core.ratelimit.RedisRateLimiter`): ses dinleme (GSS)."""
+
+    async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
+        """Sayacı artırır; sınır içindeyse True."""
+        ...
+
+
 @dataclass(frozen=True)
 class SynthesisEntry:
     voice: str

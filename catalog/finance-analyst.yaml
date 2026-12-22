@@ -5,6 +5,7 @@ description: >-
   Stripe ya da HubSpot verisi ve yüklediğin Excel dosyalarıyla gelir, tahsilat, vadesi geçen alacak, bütçe sapması
   ve teklif kıyaslaması yapar; grafikli Türkçe PDF ya da Excel rapor üretir.
 category: Finans
+listed: false                 # SGT: vitrinde gösterilmez; kurulmuş asistanlar ve eval-setup çalışır
 document_types: [Fatura ve ödeme kayıtları, Bütçe tablosu, Satın alma teklifleri]
 example_questions:
   - Bu ayın tahsilatlarını ve vadesi geçen faturaları özetle, grafikli PDF rapor hazırla.

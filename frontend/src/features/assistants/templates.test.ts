@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { isNewTemplate } from "./template-picker"
+import { isNewTemplate } from "./templates"
 
 describe("katalogda Yeni rozeti (SK)", () => {
   const now = Date.parse("2026-10-28T12:00:00Z")

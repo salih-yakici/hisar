@@ -11,8 +11,11 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { ApiError } from "@/lib/api-error"
 import { applyServerError } from "@/lib/form-errors"
 import { formatDateTime } from "@/lib/format"
+import { k } from "@/lib/i18n"
+import { hasPerm } from "@/lib/permissions"
 import { cn } from "cn"
 import {
   useGeneralAssistant,
@@ -33,26 +36,31 @@ import { GeneralCollections } from "./general-collections"
 import { GeneralReasoningField, useGeneralReasoningSpec } from "./general-reasoning-field"
 import { REASONING_UNSUPPORTED } from "@/lib/models/reasoning"
 
-const FIELDS = ["instructions", "collection_ids", "reasoning_effort"] as const
+const FIELDS = ["instructions", "collection_ids", "reasoning_effort", "voice"] as const
+/** Sunucunun ayırt etmeyen ses reddi (GSS Kabul 3): hangi sebeple olduğu söylenmez. */
+const VOICE_UNSUPPORTED = k("Bu ses genel sohbette kullanılamaz. Listeden başka bir ses seç.")
+const VOICE_HIDDEN = k("Seçilen görüşme sesi genel sohbette kullanılamaz. Sesli görüşmeyi açıp başka bir ses seç.")
 const SAME_SET = (a: readonly string[], b: readonly (string | undefined)[]) =>
   a.length === b.length && a.every((id) => b.includes(id))
 
 /**
  * Yerleşik genel asistan (ADR-037, GY): Sohbet ekranındaki asistan. Kurum açar / kapatır, talimat ekler ve yetenekleri
- * tek tek açar (kod, dosya, belge, bellek, planlama, internet, grafik, sunum); belge araması için koleksiyon bağlar.
+ * tek tek açar (kod, dosya, belge, bellek, planlama, internet, grafik, sunum, sesli görüşme ve sesi); belge araması için
+ * koleksiyon bağlar.
  * Talimat platformun temel talimatının ardına eklenir. `canEdit` (`studio.assistants.manage`) yoksa ayar salt okunur,
- * koleksiyonlar gizli; yetki backend'de.
+ * koleksiyonlar gizli; `perms`: sunum anahtarı bağlantısı (`docgen.templates.manage`) ve ses dinleme (`voice.use`, GSS)
+ * yalnızca göstermek için; yetki backend'de.
  */
 export function GeneralAssistantSettings({
   canEdit,
   webSearchInstalled = false,
   presentationsInstalled = false,
-  canManagePresentations = false,
+  perms = [],
 }: {
   canEdit: boolean
   webSearchInstalled?: boolean
   presentationsInstalled?: boolean
-  canManagePresentations?: boolean
+  perms?: readonly string[]
 }) {
   const settings = useGeneralAssistant()
   const links = useGeneralAssistantCollections(canEdit)
@@ -66,7 +74,8 @@ export function GeneralAssistantSettings({
       canEdit={canEdit}
       webSearchInstalled={webSearchInstalled}
       presentationsInstalled={presentationsInstalled}
-      canManagePresentations={canManagePresentations}
+      canManagePresentations={hasPerm(perms, "docgen.templates.manage")}
+      canListen={hasPerm(perms, "voice.use")}
     />
   )
 }
@@ -78,6 +87,7 @@ function GeneralAssistantForm({
   webSearchInstalled,
   presentationsInstalled,
   canManagePresentations,
+  canListen,
 }: {
   data: GeneralAssistant
   collectionIds: string[]
@@ -85,6 +95,7 @@ function GeneralAssistantForm({
   webSearchInstalled: boolean
   presentationsInstalled: boolean
   canManagePresentations: boolean
+  canListen: boolean
 }) {
   const { t } = useTranslation()
   const save = useUpdateGeneralAssistant()
@@ -96,6 +107,7 @@ function GeneralAssistantForm({
       instructions: data.instructions,
       ...generalCapabilities(data),
       reasoning_effort: data.reasoning_effort ?? "",
+      voice: data.voice ?? null,
       collection_ids: collectionIds,
     },
   })
@@ -107,16 +119,20 @@ function GeneralAssistantForm({
 
   // Önce koleksiyon bağı (404 / 409 alana düşer), sonra ayar; ikisi de olunca form kaydedilen değerle sıfırlanır
   const onSubmit = form.handleSubmit((values) => {
-    const onError = (error: unknown) =>
+    const onError = (error: unknown) => {
+      // Sesli görüşme kapalıyken seçici çizilmez: ses reddi görünür olsun diye formun altına (sessiz hata yok)
+      if (!values.voice_call && error instanceof ApiError && error.details.some((d) => d.field === "voice"))
+        return form.setError("root", { message: t(VOICE_HIDDEN) })
       applyServerError(
         form,
         error,
         { collection_not_found: "collection_ids", collection_archived: "collection_ids" },
         FIELDS,
-        { reasoning_effort: REASONING_UNSUPPORTED }
+        { reasoning_effort: REASONING_UNSUPPORTED, voice: VOICE_UNSUPPORTED }
       )
+    }
     const saveSettings = () =>
-      save.mutate(toGeneralAssistantBody(values, !!reasoning), {
+      save.mutate(toGeneralAssistantBody(values, !!reasoning, data.voice ?? null), {
         onSuccess: (saved) => {
           const reasoningEffort = saved.reasoning_effort ?? ""
           form.reset({
@@ -124,6 +140,7 @@ function GeneralAssistantForm({
             enabled: saved.enabled,
             instructions: saved.instructions,
             reasoning_effort: reasoningEffort,
+            voice: saved.voice ?? null,
           })
           toast.success(saved.enabled ? t("Genel asistan ayarı kaydedildi.") : t("Genel asistan kapatıldı."))
         },
@@ -221,6 +238,9 @@ function GeneralAssistantForm({
         webSearchInstalled={webSearchInstalled}
         presentationsInstalled={presentationsInstalled}
         canManagePresentations={canManagePresentations}
+        savedVoice={data.voice ?? null}
+        voiceAvailable={data.voice_available}
+        canListen={canListen}
       />
 
       {canEdit && <GeneralCollections form={form} disabled={locked || !enabled} />}

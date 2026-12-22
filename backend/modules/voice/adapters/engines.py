@@ -16,10 +16,19 @@ def build_engines(catalog: ModelCatalog, gateway: AudioGateway) -> tuple[Transcr
     return (_engine(catalog, gateway, "stt", TRANSCRIBERS), _engine(catalog, gateway, "tts", SYNTHESIZERS))
 
 
+def tts_family(catalog: ModelCatalog) -> str | None:
+    """Seslendirme rolünün ailesi; rol yoksa None (hazır ses bilgisi, GSS Y9)."""
+    return _family(catalog, "tts")
+
+
+def _family(catalog: ModelCatalog, role: str) -> str | None:
+    return catalog.model(role).spec["family"] if catalog.has(role) else None
+
+
 def _engine(catalog: ModelCatalog, gateway: AudioGateway, role: str, registry: dict[str, type]):
-    if not catalog.has(role):
+    family = _family(catalog, role)
+    if family is None:
         return None
-    family = catalog.model(role).spec["family"]
     if family not in registry:
         raise RuntimeError(f"{role} rolünün ailesi '{family}' için bağdaştırıcı yok (voice/adapters/engines.py)")
     return registry[family](gateway, catalog.name(role))

@@ -214,6 +214,7 @@ class Limit(StrEnum):
     VOICE_CONSENT_LINK_HOURS = "voice_consent_link_hours"         # SES S4: rıza bağlantısının ömrü (saat)
     VOICE_SYNTHESIS_RETENTION_DAYS = "voice_synthesis_retention_days"   # SES S4b: seslendirme kaydı saklama (gün)
     VOICE_DESIGN_CANDIDATES_PER_HOUR = "voice_design_candidates_per_hour"   # ses tasarlama: saatte aday
+    VOICE_PREVIEWS_PER_HOUR = "voice_previews_per_hour"           # GSS: kişinin saatte ses dinlemesi (seçicide "Dinle")
     VOICE_CALLS_CONCURRENT_PER_TENANT = "voice_calls_concurrent_per_tenant"   # SES S6: aynı anda sesli görüşme
     VOICE_CALL_MAX_MINUTES = "voice_call_max_minutes"             # SES S6: görüşme üst süresi (dk)
     VOICE_CALL_RETENTION_DAYS = "voice_call_retention_days"       # SES S6b: görüşme metni ve analizi saklama (gün)

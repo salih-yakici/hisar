@@ -446,5 +446,6 @@
   "Sunum çiziminin üst süresi": "Presentation rendering time limit",
   "Kullanıcı başına proje (0 = kurumda kapalı)": "Projects per user (0 = off for the organization)",
   "Sohbette bir iletinin uzunluğu (karakter)": "Chat message length (characters)",
-  "Proje talimatı (karakter; 0 = talimat yazılamaz)": "Project instructions (characters; 0 = instructions can't be written)"
+  "Proje talimatı (karakter; 0 = talimat yazılamaz)": "Project instructions (characters; 0 = instructions can't be written)",
+  "Ses dinleme: kişi başına saatte örnek": "Voice preview: samples per person per hour"
 }

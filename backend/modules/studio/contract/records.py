@@ -289,7 +289,8 @@ class GeneralAssistantSettings:
     varsayılan: açık, talimatsız; anahtarlar sütun varsayılanıyla aynı (göç 0122–0124, 0127; eşitliği test
     denetler). Genel sohbete bağlı koleksiyonlar bu kayıtta değil (`GeneralAssistantSetup`): ayar üyeye de okunur.
     `reasoning_effort`: genel sohbetin düşünme seviyesi (RE, göç 0125); boş → gönderilmez, sunucu varsayılanı (Qwen4:
-    kapalı). `voice_call` (GSA, göç 0127): genel sohbette sesli görüşme, varsayılan kapalı."""
+    kapalı). `voice_call` (GSA, göç 0127): genel sohbette sesli görüşme, varsayılan kapalı. `voice` (GSS, göç 0129):
+    görüşmenin sesi (hazır ses adı ya da kurum sesi UUID'si); boş → görüşme sesi (voice `CALL_VOICE`)."""
     enabled: bool = True
     instructions: str = ""
     changed_by: str | None = None
@@ -304,6 +305,7 @@ class GeneralAssistantSettings:
     presentations: bool = True
     voice_call: bool = False
     reasoning_effort: ReasoningEffort | None = None
+    voice: str | None = None
 
     def switches(self) -> dict[GeneralSwitch, bool]:
         """Anahtar → durum (`GeneralSwitch` sırasıyla)."""
