@@ -7,12 +7,18 @@ import {
   projectKeys,
   projectQueryOptions,
   projectsQueryOptions,
+  sharedProjectsQueryOptions,
   updateProject,
 } from "../api"
 
 /** Kurumda projeler kapalıysa (`projects_per_user = 0`) istek atılmaz. */
 export function useProjects(enabled: boolean) {
   return useQuery({ ...projectsQueryOptions, enabled })
+}
+
+/** Benimle paylaşılanlar ve kuruma açık projeler; sekme sayıları için ikisi birlikte. */
+export function useSharedProjects() {
+  return { shared: useQuery(sharedProjectsQueryOptions("shared")), org: useQuery(sharedProjectsQueryOptions("org")) }
 }
 
 export function useProject(id: string, enabled: boolean) {

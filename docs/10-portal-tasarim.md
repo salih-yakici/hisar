@@ -519,8 +519,12 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 - **Kişisel projeler (KPA, ADR-110; yeri PJY):** ana menüde Sohbet'in altında **Projeler** girişi (klasör simgesi). Giriş
   kişinin sohbet izni varken, kurumda genel asistan açık ve proje sınırı 0'dan büyükken görünür; kurum yüklenene kadar
   yok (`useProjectsEnabled`, süzgeç `routes/-app/app-layout.tsx`; yaptırım sunucuda). Proje sayfalarında ve proje
-  sohbetinde Projeler seçili. **Tüm projeler** sayfası: kartlar (ad, talimatın ilk satırı ya da "Talimat yok", sohbet
-  sayısı ve güncelleme tarihi), "N / M proje", Yeni proje; dört durum. **Proje sayfası:** ad, "Yalnızca sen görürsün ·
+  sohbetinde Projeler seçili. **Tüm projeler** sayfası üç sekmeli (PPY; adreste `tab=shared|org`, sayıları
+  sekmede): **Projelerim** (kart: ad, talimatın ilk satırı ya da "Talimat yok", kimler görüyor, sohbet sayın, tarih;
+  "N / M proje"), **Benimle paylaşılanlar** ve **Kuruma açık** (`GET /projects/shared?scope=`; kart: yetkin, sahibinin
+  adı, tarih; sohbet sayısı yok). Kuruma açtığın kendi projen "Kuruma açık"ta da görünür ("Senin projen"). Liste
+  kesildiyse (`truncated`) kaçının göründüğü yazılır. Paylaşım kurumda kapalıysa sekmeler yok. Yeni proje her sekmede;
+  her sekmede dört durum. **Proje sayfası:** ad, "Yalnızca sen görürsün ·
   N sohbet", Düzenle / Sil; yazma alanı (asistan seçicinin yerinde "Proje: <ad>" çipi; proje sohbeti yalnızca genel
   asistanla), altında "Bu projedeki sohbetler" (`GET /conversations?project_id=`), yanda hazır prompt'lar
   (aşağıda; dar ekranda yazma alanının hemen altında) ve talimat kartı (dar ekranda en altta): saklanan metin (kayıtta

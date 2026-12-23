@@ -40,6 +40,27 @@ export const project = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 const SECOND = project({ id: PID2, name: "Tedarikçi sözleşmeleri", instructions: "", conversation_count: 0 })
+/** Başkasının projesi, listedeki hâliyle (`ProjectCardOut`) */
+export const card = (over: Record<string, unknown> = {}) => ({
+  id: "3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f603",
+  name: "Bayi görüşmeleri",
+  summary: "Bayilere resmi yaz.",
+  owner_email: "can.yildiz@ornek.com",
+  access: "edit",
+  can_leave: true,
+  updated_at: "2026-12-19T09:00:00Z",
+  ...over,
+})
+export const ORG_CARD = card({
+  id: "3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f604",
+  name: "Marka dili",
+  access: "view",
+  can_leave: false,
+})
+/** `GET /projects/shared?scope=`: iki sekmenin yanıtı */
+export const sharedLists = (shared: unknown, org: unknown) => (url: URL) =>
+  url.searchParams.get("scope") === "org" ? org : shared
+export const page = (...items: unknown[]) => ({ items, truncated: false })
 const CONVERSATION = {
   id: CID,
   title: "Bölge bazında düşüşün nedenleri",
@@ -77,6 +98,7 @@ export const routes = (over: Routes = {}): Routes => ({
   "/conversations": [CONVERSATION],
   "/tenants/me/general-assistant": GENERAL,
   "/projects": [project(), SECOND],
+  "/projects/shared": sharedLists(page(card()), page(ORG_CARD)),
   [`/projects/${PID}`]: project(),
   [`/projects/${PID}/prompts`]: PROMPTS,
   [`/conversations/${CID}`]: DETAIL,

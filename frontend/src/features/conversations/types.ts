@@ -1,5 +1,9 @@
 import type { VoiceTicket } from "@/lib/voice-call/transport"
 
+/** Tüm projeler sekmeleri (adreste `tab`): kendi projelerin, seninle paylaşılanlar, kuruma açık olanlar */
+export const PROJECT_TABS = ["mine", "shared", "org"] as const
+export type ProjectTab = (typeof PROJECT_TABS)[number]
+
 /** Adresteki sohbet durumu (rota arama parametresi) */
 export interface ChatLocation {
   assistant: string

@@ -4,7 +4,20 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { apiError, content, PENDING, renderRoute, stubApi } from "@/test/app-router"
-import { asksProjects, generalOff, limits, MEMBER, PID, routes, TENANT } from "./projects.fixture"
+import {
+  asksProjects,
+  card,
+  generalOff,
+  limits,
+  MEMBER,
+  ORG_CARD,
+  page as list,
+  PID,
+  project,
+  routes,
+  sharedLists,
+  TENANT,
+} from "./projects.fixture"
 
 const PAGE = "/projects"
 
@@ -41,7 +54,8 @@ describe("Tüm projeler › dört durum", () => {
     const { router } = await renderRoute(PAGE, MEMBER)
     const card = await screen.findByRole("button", { name: /Çeyrek satış raporu/ })
     expect(card).toHaveTextContent("Cevaplarını yönetim kurulu diliyle yaz.")
-    expect(card).toHaveTextContent("1 sohbet")
+    expect(card).toHaveTextContent("1 sohbetin")
+    expect(card).toHaveTextContent("Yalnızca sen")
     expect(screen.getByRole("button", { name: /Tedarikçi sözleşmeleri/ })).toHaveTextContent("Talimat yok")
     expect(screen.getByText("2 / 20 proje")).toBeInTheDocument()
     await userEvent.click(card)
@@ -53,6 +67,106 @@ describe("Tüm projeler › dört durum", () => {
     await renderRoute(PAGE, MEMBER)
     expect(await screen.findByText(/Proje sınırın doldu \(2 \/ 2\)/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Yeni proje" })).toBeDisabled()
+  })
+})
+
+const SHARED = "/projects/shared"
+const tab = (name: RegExp) => screen.findByRole("tab", { name })
+
+describe.each([
+  { search: "shared", empty: /Seninle paylaşılan proje yok/, go: "Kuruma açık projelere bak", to: { tab: "org" } },
+  { search: "org", empty: /Kuruma açık proje yok/, go: "Projelerime dön", to: {} },
+])("Tüm projeler › $search sekmesi, dört durum", ({ search, empty, go, to }) => {
+  const url = `${PAGE}?tab=${search}`
+  const only = (reply: unknown) =>
+    search === "org" ? sharedLists(list(card()), reply) : sharedLists(reply, list(ORG_CARD))
+
+  it("yükleniyor: iskelet", async () => {
+    stubApi(routes({ [SHARED]: PENDING }))
+    await renderRoute(url, MEMBER)
+    expect(within(await screen.findByRole("tabpanel")).getByRole("status")).toHaveTextContent("Yükleniyor…")
+  })
+
+  it("hata: Türkçe mesaj, tekrar deneyince liste", async () => {
+    let failed = false
+    const reply = (u: URL) => {
+      if (failed || u.searchParams.get("scope") !== search) return list(card())
+      failed = true
+      return apiError(500, "internal_error")
+    }
+    stubApi(routes({ [SHARED]: reply }))
+    await renderRoute(url, MEMBER)
+    await userEvent.click(within(await screen.findByRole("alert")).getByRole("button", { name: "Tekrar dene" }))
+    expect(await screen.findByRole("button", { name: /Bayi görüşmeleri/ })).toBeInTheDocument()
+  })
+
+  it("boş: ne zaman dolacağını söyler, düğme öteki sekmeye", async () => {
+    stubApi(routes({ [SHARED]: only(list()) }))
+    const { router } = await renderRoute(url, MEMBER)
+    expect(await screen.findByText(empty)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: go }))
+    await waitFor(() => expect(router.state.location.search).toEqual(to))
+  })
+
+  it("dolu: yetki rozeti ve sahibin adı; sohbet sayısı yok; karta basınca proje", async () => {
+    stubApi(routes({ [SHARED]: only(list(card({ id: PID }))) }))
+    const { router } = await renderRoute(url, MEMBER)
+    const item = await screen.findByRole("button", { name: /Bayi görüşmeleri/ })
+    expect(item).toHaveTextContent("Düzenleyebilir")
+    expect(item).toHaveTextContent("Sahibi: can.yildiz")
+    expect(item).not.toHaveTextContent(/sohbet/)
+    await userEvent.click(item)
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${PID}`))
+  })
+})
+
+describe("Tüm projeler › sekmeler", () => {
+  it("sayılar sekmede; seçim adrese yazılır, ok tuşuyla da geçilir", async () => {
+    stubApi(routes())
+    const { router } = await renderRoute(PAGE, MEMBER)
+    expect(await tab(/^Projelerim\s*2$/)).toHaveAttribute("aria-selected", "true")
+    await userEvent.click(await tab(/^Benimle paylaşılanlar\s*1$/))
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "shared" }))
+    expect(screen.queryByText("2 / 20 proje")).toBeNull()
+    await userEvent.keyboard("{ArrowRight}")
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "org" }))
+    expect(await tab(/^Kuruma açık/)).toHaveFocus()
+  })
+
+  it("bilinmeyen sekme adresi Projelerim'e düşer", async () => {
+    stubApi(routes())
+    await renderRoute(`${PAGE}?tab=yok`, MEMBER)
+    expect(await tab(/^Projelerim/)).toHaveAttribute("aria-selected", "true")
+  })
+
+  it("kuruma açtığın proje iki yerde: kartında Kuruma açık, org sekmesinde Senin projen", async () => {
+    const mine = project({ sharing: { users: 2, groups: 1, everyone: true } })
+    stubApi(routes({ "/projects": [mine] }))
+    await renderRoute(PAGE, MEMBER)
+    expect(await screen.findByRole("button", { name: /Çeyrek satış raporu/ })).toHaveTextContent("Kuruma açık")
+    await userEvent.click(await tab(/^Kuruma açık\s*2$/))
+    expect(await screen.findByRole("button", { name: /Çeyrek satış raporu/ })).toHaveTextContent("Senin projen")
+  })
+
+  it("kişi ve departmanla paylaşılan kartta sayılar", async () => {
+    stubApi(routes({ "/projects": [project({ sharing: { users: 2, groups: 1, everyone: false } })] }))
+    await renderRoute(PAGE, MEMBER)
+    expect(await screen.findByRole("button", { name: /Çeyrek satış raporu/ })).toHaveTextContent("2 kişi, 1 departman")
+  })
+
+  it("kesilen liste kaçının göründüğünü söyler", async () => {
+    stubApi(routes({ [SHARED]: sharedLists({ items: [card()], truncated: true }, list()) }))
+    await renderRoute(`${PAGE}?tab=shared`, MEMBER)
+    expect(await screen.findByText(/En son güncellenen 1 proje görünüyor/)).toBeInTheDocument()
+    expect(await tab(/1\+$/)).toBeInTheDocument()
+  })
+
+  it("paylaşım kurumda kapalı: sekme yok, kendi projelerin durur; sekme adresinde nedeni", async () => {
+    stubApi(routes({ [SHARED]: apiError(403, "project_sharing_disabled") }))
+    await renderRoute(`${PAGE}?tab=shared`, MEMBER)
+    expect(await screen.findByText(/Kurumunda proje paylaşımı kapalı/)).toBeInTheDocument()
+    expect(screen.queryByRole("tab")).toBeNull()
+    expect(screen.getByRole("button", { name: /Çeyrek satış raporu/ })).toBeInTheDocument()
   })
 })
 

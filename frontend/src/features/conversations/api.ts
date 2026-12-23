@@ -11,11 +11,15 @@ export type Project = components["schemas"]["ProjectOut"]
 export type ProjectIn = components["schemas"]["ProjectIn"]
 export type ProjectPatch = components["schemas"]["ProjectPatchIn"]
 export type ProjectPrompt = components["schemas"]["ProjectPromptOut"]
+export type ProjectCard = components["schemas"]["ProjectCardOut"]
+type SharedProjects = components["schemas"]["SharedProjectsOut"]
+type SharedScope = components["schemas"]["SharedScope"]
 type ProjectPromptIn = components["schemas"]["ProjectPromptIn"]
 type ProjectPromptPatch = components["schemas"]["ProjectPromptPatchIn"]
 
 export const projectKeys = {
   all: ["projects"] as const,
+  shared: (scope: SharedScope) => ["projects", "shared", scope] as const,
   detail: (id: string) => ["projects", id] as const,
   prompts: (id: string) => ["projects", id, "prompts"] as const,
 }
@@ -25,6 +29,14 @@ export const projectsQueryOptions = queryOptions({
   queryKey: projectKeys.all,
   queryFn: ({ signal }) => api.get<Project[]>("/projects", { signal }),
 })
+
+/** Başkalarının projeleri: `shared` sana ya da departmanına açılan, `org` bütün kuruma açılan. İkisinde birden olabilir;
+ * kendi projen hiçbirinde yok. */
+export const sharedProjectsQueryOptions = (scope: SharedScope) =>
+  queryOptions({
+    queryKey: projectKeys.shared(scope),
+    queryFn: ({ signal }) => api.get<SharedProjects>(`/projects/shared?scope=${scope}`, { signal }),
+  })
 
 export const projectQueryOptions = (id: string) =>
   queryOptions({
