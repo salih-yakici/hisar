@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react"
 import { Outlet, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { AppShell } from "@/app/app-shell"
+import { NAV_GROUPS } from "@/app/navigation"
 import { NotificationBell, type BellItem } from "@/components/shared/notification-bell"
 import { useApprovals } from "@/features/approvals/hooks"
 import { UserMenu } from "@/features/auth/components/user-menu"
@@ -17,6 +18,7 @@ import { CurrencyProvider } from "@/lib/currency-provider"
 import { can } from "@/lib/permissions"
 import { useToolLabels } from "@/lib/chat/hooks"
 import { SessionOwnerProvider } from "@/lib/session-state"
+import { useProjectsEnabled } from "@/lib/tenant-limits/hooks"
 
 /** Panel: oturum + etkin kiracı şart; değilse /onboarding (docs/10 › Kayıt ve başvuru). */
 
@@ -31,8 +33,11 @@ export function AppLayout() {
   const paused = useMemo(() => tasks.data?.filter((x) => x.mine && x.auto_paused), [tasks.data])
   useAccountLinkResult() // ADR-072: bağlı sistemden dönüşte sonuç bildirimi
   useToolLabels() // araçların okunur adları, katalogdan (adım, onay kartı)
+  // Projeler girişi kurumda açıkken; kurum yüklenmeden yok (açılıp kaybolmaz). Yaptırım sunucuda
+  const groups = useProjectsEnabled() ? NAV_GROUPS : NAV_WITHOUT_PROJECTS
   return (
     <AppShell
+      groups={groups}
       headerEnd={
         <>
           <Notifications tasks={taskApprovals.data} requests={canReview ? requests : NONE} paused={paused} />
@@ -52,6 +57,7 @@ export function AppLayout() {
   )
 }
 const NONE: ChangeRequest[] = []
+const NAV_WITHOUT_PROJECTS = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.to !== "/projects") }))
 const TASK = "task:"
 const REQUEST = "cr:"
 const PAUSED = "paused:"

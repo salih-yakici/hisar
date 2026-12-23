@@ -1,0 +1,77 @@
+import { useTranslation } from "react-i18next"
+
+import { GENERAL_VALUE } from "@/features/conversations/target"
+import type { ChatSettings } from "@/features/conversations/types"
+import { useMyConversations } from "@/lib/chat/hooks"
+import { useProject } from "../hooks/use-projects"
+import { ChatHeader } from "./chat-header"
+import { ChatSurface } from "./chat-surface"
+import type { Crumb } from "./chat-title"
+import { ProjectView } from "./project-view"
+
+/**
+ * Proje ekranının çerçevesi (KPA): konum ("Projeler › proje", sohbet açıkken "proje › sohbet"), aynı projede yeni sohbet
+ * ve proje sayfası ya da sohbeti. Geçmiş paneli yok: projenin sohbetleri sayfada listelenir. Açık sohbet adreste
+ * (`conversation`). Yalnızca projeler açıkken çizilir (`ProjectsGate`).
+ */
+export function ProjectHome({
+  projectId,
+  conversationId,
+  settings,
+  onConversation,
+  onAll,
+  onGone,
+  onHome,
+}: {
+  projectId: string
+  conversationId: string | null
+  settings: ChatSettings
+  /** Projedeki sohbete; `null`: proje sayfasına (yeni sohbet) */
+  onConversation: (id: string | null) => void
+  /** Tüm projeler */
+  onAll: () => void
+  /** Proje artık yok (silindi ya da 404): Tüm projeler, geri tuşu bu adrese dönmez */
+  onGone: () => void
+  /** Genel sohbet (403'te) */
+  onHome: () => void
+}) {
+  const { t } = useTranslation()
+  const history = useMyConversations()
+  const name = useProject(projectId, true).data?.name
+  const openPage = () => onConversation(null)
+  const title = history.data?.find((c) => c.id === conversationId)?.title || t("Yeni sohbet")
+  const crumbs: Crumb[] = !name
+    ? [{ label: t("Projeler") }] // yüklenene (ya da 404'te) yalnızca "Projeler"
+    : conversationId
+      ? [{ label: name, onClick: openPage }, { label: title }]
+      : [{ label: t("Projeler"), onClick: onAll }, { label: name }]
+  return (
+    // Ekran yüksekliğine sabit (Sohbet ekranı gibi): yalnızca yazışma kayar, başlık satırı ekranda kalır
+    <section className="flex h-[calc(100dvh-6.5rem)] min-w-0 flex-col gap-4 lg:h-[calc(100dvh-7.5rem)]">
+      <h1 className="sr-only">{t("Projeler")}</h1>
+      <ChatHeader crumbs={crumbs} onNew={openPage} onNewChat={openPage} canStartNew={conversationId !== null} />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:pr-1">
+        <ProjectView
+          key={projectId}
+          projectId={projectId}
+          conversationId={conversationId}
+          chat={({ key, ...slots }) => (
+            <ChatSurface
+              key={key}
+              {...settings}
+              {...slots}
+              value={GENERAL_VALUE}
+              conversationId={conversationId}
+              onActive={onConversation}
+              intro=""
+              examples={[]}
+            />
+          )}
+          onOpenConversation={(c) => onConversation(c.id)}
+          onAll={onGone}
+          onHome={onHome}
+        />
+      </div>
+    </section>
+  )
+}

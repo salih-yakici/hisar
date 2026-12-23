@@ -234,14 +234,7 @@ export function ChatHome({
             ) : !projectsOn ? (
               <ProjectsOff onBack={goHome} />
             ) : view === "projects" ? (
-              <ProjectsPage
-                projects={projects.data}
-                loading={projects.isPending}
-                error={projects.error}
-                onRetry={() => void projects.refetch()}
-                max={projectsMax}
-                onOpen={openProject}
-              />
+              <ProjectsPage onOpen={openProject} />
             ) : (
               projectId && (
                 <ProjectView

@@ -1,5 +1,5 @@
 /** "Tüm projeler" (KPA maketi): kişinin bütün projeleri kart olarak, sayı / sınır ve yeni proje. Dört durum; sınır
- * dolunca Yeni proje pasif ve nedeni yazılı. Veri çağırandan (`ChatHome` listeyi bir kez okur). */
+ * dolunca Yeni proje pasif ve nedeni yazılı. Yalnızca projeler açıkken çizilir (`ProjectsGate`). */
 import { useState } from "react"
 import { FolderIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -9,25 +9,14 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { formatDate, formatNumber } from "@/lib/format"
-import type { Project } from "../api"
+import { useTenantLimits } from "@/lib/tenant-limits/hooks"
+import { useProjects } from "../hooks/use-projects"
 import { ProjectFormDialog } from "./project-form-dialog"
 
-export function ProjectsPage({
-  projects,
-  loading,
-  error,
-  onRetry,
-  max,
-  onOpen,
-}: {
-  projects: Project[] | undefined
-  loading: boolean
-  error: unknown
-  onRetry: () => void
-  max: number
-  onOpen: (id: string) => void
-}) {
+export function ProjectsPage({ onOpen }: { onOpen: (id: string) => void }) {
   const { t } = useTranslation()
+  const max = useTenantLimits().projects_per_user
+  const { data: projects, isPending, error, refetch } = useProjects(true)
   const [creating, setCreating] = useState(false)
   const count = projects?.length ?? 0
   const full = count >= max
@@ -40,7 +29,7 @@ export function ProjectsPage({
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 py-2">
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1">
-          <h2 className="text-2xl font-semibold tracking-tight">{t("Projeler")}</h2>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Projeler")}</h1>
           <p className="text-muted-foreground">
             {t(
               "Proje, aynı konudaki sohbetleri tek bir kalıcı talimatla bir arada tutar. Projelerini yalnızca sen görürsün."
@@ -64,10 +53,10 @@ export function ProjectsPage({
           )}
         </p>
       )}
-      {loading ? (
+      {isPending ? (
         <LoadingSkeleton rows={3} />
       ) : error ? (
-        <ErrorState error={error} onRetry={onRetry} />
+        <ErrorState error={error} onRetry={() => void refetch()} />
       ) : count === 0 ? (
         <EmptyState
           description={t(
