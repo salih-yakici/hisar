@@ -4,6 +4,7 @@ import type { TFunction } from "i18next"
 
 import { projectAccessValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
+import type { Conversation } from "@/lib/chat/api"
 import { k } from "@/lib/i18n"
 import type { Project } from "./api"
 
@@ -52,3 +53,8 @@ export function whoSees(t: TFunction, sharing: Sharing | null | undefined, own: 
   }
   return second ? t("{{first}} ve {{second}} görüyor", { first, second }) : t("{{first}} görüyor", { first })
 }
+
+/** Sohbetin projesine artık erişim yok (docs/03 › Erişimin kalkması). `projectId`: sohbet proje sayfasında açık; ilk cevap
+ * beklenirken erişim kalktıysa sohbet projesiz kaydedilir, geçmişte projesi yoktur. */
+export const lostProject = (c: Conversation | undefined, projectId?: string) =>
+  c !== undefined && (c.project_lost || (projectId !== undefined && !c.project_id))

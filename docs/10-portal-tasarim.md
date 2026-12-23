@@ -557,6 +557,12 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   alanının üstünde bunu söyleyen şerit; geçmişte proje adı yerine hedef adı. **Genel asistan kapalıysa** da giriş
   yok; proje adresleri nedeni o olan "Genel sohbet kurumunda kapalı" ekranı ("Sohbete dön" kurumun ilk asistanına),
   proje şeridi yok. Panelde "Proje talimatı (karakter; 0 = talimat yazılamaz)", 0 "kapalı" görünür.
+- **Paylaşılan projede sohbet (PPY):** görüntüleyen de projede kendi sohbetini açar; geçmişte ad `ConversationOut`'taki
+  `project_name`. **Erişim kalkınca** (`project_lost`) sohbet sürer: geçmişte hedef adıyla, Sohbet ekranında açılır ve
+  yazma alanının üstündeki şerit projeye artık erişimin olmadığını, yeni cevaplara talimat eklenmediğini söyler (proje
+  adı yazılmaz; yeniden paylaşılınca kalkar). Proje sayfasında yazışırken kalkarsa ileti bitip geçmiş tazelenince aynı
+  şerit; proje adı ve prompt'ları kalkar, "Yeni sohbet" genel sohbeti açar. Cevap sürerken silinen kendi projende akış
+  hatayla biter, soru ekranda kalır.
 - **Paylaş penceresi (PPY; yalnızca sahip):** başlıktaki Paylaş ya da "kimler görüyor" bağlantısı açar; liste her açılışta
   sunucudan okunur (`GET /projects/{id}/shares`). **Arama** (kişi ve departman, `POST /projects/share-candidates`): en az
   2 harf, yazma 300 ms durunca; ↑ ↓ Enter ile eklenir, Esc önce aramayı temizler; listede olanlar çıkmaz; metin adrese

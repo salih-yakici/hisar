@@ -12,9 +12,8 @@ import {
   updateProject,
 } from "../api"
 
-/** Kurumda projeler kapalıysa (`projects_per_user = 0`) istek atılmaz. */
-export function useProjects(enabled: boolean) {
-  return useQuery({ ...projectsQueryOptions, enabled })
+export function useProjects() {
+  return useQuery(projectsQueryOptions)
 }
 
 /** Benimle paylaşılanlar ve kuruma açık projeler; sekme sayıları için ikisi birlikte. */

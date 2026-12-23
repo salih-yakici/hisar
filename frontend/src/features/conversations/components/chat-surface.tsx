@@ -6,6 +6,7 @@ import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
 import { useMyConversations } from "@/lib/chat/hooks"
 import { chatImages } from "@/lib/chat/images"
 import { useProjectsEnabled } from "@/lib/tenant-limits/hooks"
+import { lostProject } from "@/features/conversations/project-access"
 import { parseTarget } from "@/features/conversations/target"
 import type { ChatSettings } from "@/features/conversations/types"
 import { TargetChat } from "./target-chat"
@@ -27,7 +28,7 @@ type ChatSlots = Pick<
 
 /**
  * Hedefin sohbeti, kurumun ve kişinin ayarlarıyla: ek, ham yükleme, resim, konuşan, ses, saklama notları ve kapalı
- * projenin şeridi tek yerde; Sohbet ekranı ve proje sayfası aynı bileşeni kurar. Hedef değişince çağıran `key` ile
+ * ya da erişilemeyen projenin şeridi tek yerde; Sohbet ekranı ve proje sayfası aynı bileşeni kurar. Hedef değişince çağıran `key` ile
  * yeniden kurar.
  */
 export function ChatSurface({
@@ -110,6 +111,8 @@ export function ChatSurface({
   // Kurum projeleri kapattıysa eski proje sohbeti talimatsız sürer (devamda yalnızca conversation_id gider)
   // Yalnızca kısıt 0 nedeniyle (genel sohbet kapalıysa neden o; projeyle ilgili şerit yok)
   const orphan = generalEnabled && !projectsOn && !!open?.project_id
+  // Projesine artık erişemediği sohbet de sürer (PPY); proje adı yazılmaz, yeniden paylaşılınca not kalkar
+  const lost = generalEnabled && lostProject(open, projectId)
   return (
     <TargetChat
       {...slots}
@@ -122,11 +125,15 @@ export function ChatSurface({
       images={chatImages(target.kind === "general" ? general?.image_input : current?.image_input, imageInput)}
       speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
       banner={
-        orphan && (
+        (orphan || lost) && (
           <p role="status" className="rounded-md bg-warning/10 px-2.5 py-1.5 text-label text-warning">
-            {t(
-              "Bu sohbet bir projede açılmıştı; kurumun projeleri kapattığı için proje talimatı artık cevaplara eklenmiyor. Sohbete devam edebilirsin."
-            )}
+            {lost
+              ? t(
+                  "Bu sohbetin açıldığı projeye artık erişimin yok. Sohbetin sende kalır ve devam edebilirsin; yeni cevaplara proje talimatı eklenmez."
+                )
+              : t(
+                  "Bu sohbet bir projede açılmıştı; kurumun projeleri kapattığı için proje talimatı artık cevaplara eklenmiyor. Sohbete devam edebilirsin."
+                )}
           </p>
         )
       }

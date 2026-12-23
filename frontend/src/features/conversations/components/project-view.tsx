@@ -39,7 +39,7 @@ export interface ProjectChatSlots {
   tools: ReactNode
   onSend: () => void
   /** Hazır prompt'lar "+" menüsünde (PPY); proje sohbetinde de */
-  prompts: ChatPrompts
+  prompts?: ChatPrompts
   /** Sayfadaki listeden seçilen prompt yazma alanına buradan gelir */
   composerRef: Ref<ComposerHandle>
 }
@@ -64,6 +64,7 @@ export function ProjectView({
   projectId,
   conversationId,
   canShareOrg,
+  lost,
   chat,
   onOpenConversation,
   onAll,
@@ -74,6 +75,8 @@ export function ProjectView({
   conversationId: string | null
   /** Projeyi bütün kuruma açma izni (rotadan) */
   canShareOrg: boolean
+  /** Açık sohbetin projesine erişim kalktı: proje adı ve prompt'ları gösterilmez */
+  lost: boolean
   chat: (slots: ProjectChatSlots) => ReactNode
   onOpenConversation: (c: Conversation) => void
   /** Tüm projeler (silindikten sonra ve 404'te) */
@@ -102,16 +105,18 @@ export function ProjectView({
     if (conversationId === null) setSent(false)
   }
 
-  // Veri bir kez geldiyse arka plandaki yenileme hatası ekranı (ve süren sohbeti) sökmez
   const p = project.data
-  if (!p) {
+  const started = sent || conversationId !== null
+  const code = project.error instanceof ApiError ? project.error.code : null
+  // Veri bir kez geldiyse arka plandaki yenileme hatası ekranı sökmez: süren sohbet ve yazılan form durur. Proje artık
+  // yoksa, ikisi de açık değilken "Proje bulunamadı"ya geçilir
+  const busy = started || dialog !== null || promptForm.open
+  if (!p || (!busy && code === "project_not_found")) {
     if (!project.isError) return <LoadingSkeleton rows={4} />
-    const code = project.error instanceof ApiError ? project.error.code : null
     if (code === "project_not_found") return <ProjectNotFound onBack={onAll} />
     if (code === "projects_disabled") return <ProjectsOff onBack={onHome} />
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />
   }
-  const started = sent || conversationId !== null
   const rights = rightsOf(p)
   const retryPrompts = () => void prompts.refetch()
   const promptsCard = (
@@ -131,7 +136,7 @@ export function ProjectView({
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-5", !started && "mx-auto w-full max-w-5xl py-2")}>
       {started ? (
-        <ProjectTag name={p.name} />
+        !lost && <ProjectTag name={p.name} />
       ) : (
         <ProjectHeader
           project={p}
@@ -161,9 +166,9 @@ export function ProjectView({
                 />
               </div>
             ),
-            tools: <ProjectChip name={p.name} />,
+            tools: lost ? null : <ProjectChip name={p.name} />,
             onSend: () => setSent(true),
-            prompts: { items: prompts.data, error: prompts.error, onRetry: retryPrompts },
+            prompts: lost ? undefined : { items: prompts.data, error: prompts.error, onRetry: retryPrompts },
             composerRef: composer,
           })}
         </div>

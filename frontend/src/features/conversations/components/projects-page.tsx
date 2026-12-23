@@ -36,7 +36,7 @@ export function ProjectsPage({
   const { t } = useTranslation()
   const narrow = useIsMobile()
   const max = useTenantLimits().projects_per_user
-  const { data: projects, isPending, error, refetch } = useProjects(true)
+  const { data: projects, isPending, error, refetch } = useProjects()
   const { shared, org } = useSharedProjects()
   const [creating, setCreating] = useState(false)
   const count = projects?.length ?? 0

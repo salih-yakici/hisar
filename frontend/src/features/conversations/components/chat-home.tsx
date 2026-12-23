@@ -14,7 +14,6 @@ import { ChatHistory } from "./chat-history"
 import { ChatSidebar } from "./chat-sidebar"
 import { ChatSurface } from "./chat-surface"
 import { TargetPicker } from "./target-picker"
-import { useProjects } from "@/features/conversations/hooks/use-projects"
 import { introOf } from "@/features/conversations/intro"
 import { parseTarget, valueOf } from "@/features/conversations/target"
 import { STORAGE_KEYS } from "@/lib/storage"
@@ -67,10 +66,8 @@ export function ChatHome({
     refocus.current = true
     setHistoryOpen(false)
   }
-  // Kurumda projeler kapalıysa proje adı okunmaz; eski proje sohbeti bu ekranda, hedef adıyla
+  // Kurumda projeler kapalıysa proje adı gösterilmez; eski proje sohbeti bu ekranda, hedef adıyla
   const projectsOn = useProjectsEnabled()
-  const projects = useProjects(projectsOn)
-  const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name
   const target = parseTarget(value)
   const openConversation = (c: Conversation) => {
     if (c.project_id && projectsOn) onOpenProjectChat(c.project_id, c.id)
@@ -78,8 +75,7 @@ export function ChatHome({
     setDrawerOpen(false)
   }
   const startNew = () => onNavigate({ assistant: value })
-  const labelOf = (c: Conversation) =>
-    (c.project_id && projectsOn ? projectName(c.project_id) : undefined) ?? c.target_name ?? null
+  const labelOf = (c: Conversation) => (projectsOn ? c.project_name : undefined) ?? c.target_name ?? null
   const current = target.kind === "assistant" ? assistants.find((a) => a.id === target.id) : undefined
   const collectionName =
     target.kind === "collection"

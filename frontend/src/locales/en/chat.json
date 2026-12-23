@@ -289,5 +289,6 @@
   "Alt grupları da kapsar": "Includes subgroups",
   "Aramak için en az {{min}} harf yaz.": "Type at least {{min}} letters to search.",
   "Eşleşenlerin hepsi listede.": "Everyone who matches is already on the list.",
-  "“{{query}}” ile eşleşen kişi ya da departman yok.": "No people or departments match “{{query}}”."
+  "“{{query}}” ile eşleşen kişi ya da departman yok.": "No people or departments match “{{query}}”.",
+  "Bu sohbetin açıldığı projeye artık erişimin yok. Sohbetin sende kalır ve devam edebilirsin; yeni cevaplara proje talimatı eklenmez.": "You no longer have access to the project this chat was started in. The chat stays yours and you can continue it; project instructions are not added to new answers."
 }

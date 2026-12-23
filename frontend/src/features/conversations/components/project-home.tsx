@@ -4,6 +4,7 @@ import { GENERAL_VALUE } from "@/features/conversations/target"
 import type { ChatSettings } from "@/features/conversations/types"
 import { useMyConversations } from "@/lib/chat/hooks"
 import { useProject } from "../hooks/use-projects"
+import { lostProject } from "../project-access"
 import { ChatHeader } from "./chat-header"
 import { ChatSurface } from "./chat-surface"
 import type { Crumb } from "./chat-title"
@@ -38,30 +39,36 @@ export function ProjectHome({
   onGone: () => void
   /** Projeden ayrıldı: Benimle paylaşılanlar, geri tuşu bu adrese dönmez */
   onLeft: () => void
-  /** Genel sohbet (403'te) */
+  /** Genel sohbet (403'te; erişimi kalkan projenin sohbetinde yeni sohbet) */
   onHome: () => void
 }) {
   const { t } = useTranslation()
   const history = useMyConversations()
   const name = useProject(projectId, true).data?.name
   const openPage = () => onConversation(null)
-  const title = history.data?.find((c) => c.id === conversationId)?.title || t("Yeni sohbet")
-  const crumbs: Crumb[] = !name
-    ? [{ label: t("Projeler") }] // yüklenene (ya da 404'te) yalnızca "Projeler"
-    : conversationId
-      ? [{ label: name, onClick: openPage }, { label: title }]
-      : [{ label: t("Projeler"), onClick: onAll }, { label: name }]
+  const open = conversationId ? history.data?.find((c) => c.id === conversationId) : undefined
+  const title = open?.title || t("Yeni sohbet")
+  // Yazışırken erişim kalktı: sohbet ekranda kalır, proje adı ve projede yeni sohbet kalkar (PPY)
+  const lost = lostProject(open, projectId)
+  const crumbs: Crumb[] = lost
+    ? [{ label: t("Projeler"), onClick: onAll }, { label: title }]
+    : !name
+      ? [{ label: t("Projeler") }] // yüklenene (ya da 404'te) yalnızca "Projeler"
+      : conversationId
+        ? [{ label: name, onClick: openPage }, { label: title }]
+        : [{ label: t("Projeler"), onClick: onAll }, { label: name }]
   return (
     // Ekran yüksekliğine sabit (Sohbet ekranı gibi): yalnızca yazışma kayar, başlık satırı ekranda kalır
     <section className="flex h-[calc(100dvh-6.5rem)] min-w-0 flex-col gap-4 lg:h-[calc(100dvh-7.5rem)]">
       <h1 className="sr-only">{t("Projeler")}</h1>
-      <ChatHeader crumbs={crumbs} onNew={openPage} canStartNew={conversationId !== null} />
+      <ChatHeader crumbs={crumbs} onNew={lost ? onHome : openPage} canStartNew={conversationId !== null} />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:pr-1">
         <ProjectView
           key={projectId}
           projectId={projectId}
           conversationId={conversationId}
           canShareOrg={canShareOrg}
+          lost={lost}
           chat={({ key, ...slots }) => (
             <ChatSurface
               key={key}

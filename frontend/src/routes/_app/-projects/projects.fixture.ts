@@ -61,7 +61,7 @@ export const ORG_CARD = card({
 export const sharedLists = (shared: unknown, org: unknown) => (url: URL) =>
   url.searchParams.get("scope") === "org" ? org : shared
 export const page = (...items: unknown[]) => ({ items, truncated: false })
-const CONVERSATION = {
+export const CONVERSATION = {
   id: CID,
   title: "Bölge bazında düşüşün nedenleri",
   target_kind: "general",
@@ -71,7 +71,11 @@ const CONVERSATION = {
   created_at: "2026-12-20T09:00:00Z",
   updated_at: "2026-12-20T09:00:00Z",
   project_id: PID,
+  project_name: "Çeyrek satış raporu",
+  project_lost: false,
 }
+/** Projesine erişimi kalkan sohbet: kimlik ve ad boş (docs/03 › Erişimin kalkması) */
+export const LOST = { ...CONVERSATION, project_id: null, project_name: null, project_lost: true }
 const prompt = (id: string, name: string, body: string) => ({
   id,
   name,
