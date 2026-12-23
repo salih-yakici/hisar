@@ -881,7 +881,7 @@ cevaplarıyla). Uygulama (1.7; H19'dan beri ürün katmanı): `evals/assistants/
 `evaluation` olmadan kabul etmez; rozet elle, kod incelemesiyle verilir. Atıf onarımı
 (`domain/citations.py`) bu değerlendirmede bulunan hatadan geldi. Set olmadan şablon yayınlama — model sürümü değiştiğinde onlarca
 müşteride sessizce bozulur ve haberin olmaz.
-Kişisel projelerin (KPA, ADR-110) ölçümü ayrı settir: `evals/projects/` (22 senaryo: uyum, kurumla çelişki,
+Kişisel projelerin (KPA, ADR-110) ölçümü ayrı settir: `evals/projects/` (24 senaryo: uyum, kurumla çelişki,
 enjeksiyon, uzun talimat), portal oturumuyla proje kanalından `make eval-projects` ile ölçülür; KPA-1 kabulü ve ADR-110
 geri dönüş koşulu bu raporun hükmüne bağlıdır (evals/projects/README.md).
 
