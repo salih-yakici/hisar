@@ -1,8 +1,8 @@
 """Kişisel projeler gerçek Postgres'te (göç 0128, KPA; security KPA §3 şart 8): `projects`'te başka kurumun satırı
 görünmez ve yazılamaz (RLS + FORCE; `test_rls`'in kuralları burada: paylaşılan `TENANT_TABLES` tohumuna
-yaslanılmaz), `hisar_ro` okuyamaz; sohbet yalnızca sahibinin projesine ve yalnızca genel hedefle bağlanır (bileşik FK,
-CHECK); kullanıcı silinince projeleri ve sohbetleri, proje silinince sohbetleri ve iletileri gider; saklama
-süpürücüsü projeyi silmez; göç verisiyle geri alınıp yeniden kurulur. Depo (`PgProjectRepository`) aynı testlerde."""
+yaslanılmaz), `hisar_ro` okuyamaz; sohbet yalnızca kendi kurumunun projesine ve yalnızca genel hedefle bağlanır (FK,
+CHECK; projedeki yetki serviste, göç 0131); kullanıcı silinince projeleri ve sohbetleri, proje silinince sahibin
+sohbetleri ve iletileri gider, başkasınınki projesiz kalır; saklama süpürücüsü projeyi silmez; göç verisiyle geri alınıp yeniden kurulur. Depo (`PgProjectRepository`) aynı testlerde."""
 import uuid
 from datetime import timedelta
 
@@ -80,22 +80,30 @@ async def test_table_is_forced_and_hidden_from_read_only_role(owner_engine, ro_e
             await conn.execute(text("SELECT 1 FROM projects"))
 
 
-async def test_owner_only_repository_and_conversation_binding(app_sessions, superuser_engine, pair):
-    (t, (owner, other)), _ = pair
+async def test_repository_scope_and_conversation_binding(app_sessions, superuser_engine, pair):
+    (t, (owner, other)), (b, (stranger, _)) = pair
     async with tenant_session(app_sessions, t) as s:
         repo = PgProjectRepository(s, t)
         project = await repo.create(owner, "Bütçe", "Madde madde yaz")
-        assert await repo.get(other, project.id) is None and await repo.list(other) == []   # sahip süzgeci
-        assert await repo.update(other, project.id, "x", "") is None
-        assert not await repo.delete(other, project.id)
+        assert (await repo.find(project.id, other)).owner_id == owner       # yetki kararı serviste
+        assert await repo.list(other) == [] and not await repo.delete(other, project.id)
+        assert await repo.update(project.id, owner, "x", "", version=project.version + 1, by_other=False) is None
         cid = await _conversation(s, t, owner, project.id)
-        assert (await repo.get(owner, project.id)).conversation_count == 1
+        await _conversation(s, t, other, project.id)          # başka kullanıcının projesindeki sohbet bağlanır
+        for user in (owner, other):                           # sayaç isteyenin kendi sohbetleri
+            assert (await repo.find(project.id, user)).conversation_count == 1
         assert await repo.conversation_ids(owner, project.id) == [cid]
-        assert (await repo.update(owner, project.id, "Bütçe 2", "Kısa yaz")).name == "Bütçe 2"
+        assert await repo.others_conversation_count(owner, project.id) == 1
+        updated = await repo.update(project.id, owner, "Bütçe 2", "Kısa yaz", version=project.version, by_other=False)
+        assert (updated.name, updated.version) == ("Bütçe 2", project.version + 1)
         assert await repo.count(owner) == 1
-    with pytest.raises(IntegrityError):                       # başka kullanıcının projesine bağlanan sohbet
-        async with tenant_session(app_sessions, t) as s:
-            await _conversation(s, t, other, project.id)
+    async with tenant_session(app_sessions, b) as s:          # başka kurumdan görünmez, yazılmaz
+        repo = PgProjectRepository(s, b)
+        assert await repo.find(project.id, stranger) is None and not await repo.lock(project.id)
+        assert await repo.update(project.id, stranger, "x", "", version=updated.version, by_other=False) is None
+    with pytest.raises(IntegrityError):                       # başka kurumun projesine bağlanan sohbet
+        async with tenant_session(app_sessions, b) as s:
+            await _conversation(s, b, stranger, project.id)
     async with superuser_engine.begin() as conn:              # asistan hedefli sohbete proje verilemez (CHECK)
         assistant = (await conn.execute(text(
             "INSERT INTO assistants (tenant_id, slug, name, definition) VALUES (:t, 'kpa-asistan', 'A', '{}') "
@@ -117,24 +125,35 @@ async def test_deletes_cascade_and_retention_keeps_project(app_sessions, superus
         cid = await _conversation(s, t, owner, gone.id)
         await s.execute(text("INSERT INTO conversation_messages (tenant_id, conversation_id, seq, role, content) "
                              "VALUES (:t, :c, 0, 'user', 'Soru')"), {"t": t, "c": cid})
+        theirs = await _conversation(s, t, other, gone.id)
+        await s.execute(text("INSERT INTO conversation_messages (tenant_id, conversation_id, seq, role, content) "
+                             "VALUES (:t, :c, 0, 'user', 'Soru')"), {"t": t, "c": theirs})
         old = await _conversation(s, t, other, kept.id)
         await s.execute(text("UPDATE conversations SET updated_at = now() - interval '100 days' WHERE id = :c"),
                         {"c": old})
-    async with tenant_session(app_sessions, t) as s:          # proje silinince sohbet ve iletileri
+    async with tenant_session(app_sessions, t) as s:          # proje silinince sahibin sohbeti ve iletileri
         assert await PgProjectRepository(s, t).delete(owner, gone.id)
         assert (await s.execute(text("SELECT count(*) FROM conversations WHERE id = :c"), {"c": cid})).scalar() == 0
         assert (await s.execute(text("SELECT count(*) FROM conversation_messages WHERE conversation_id = :c"),
                                 {"c": cid})).scalar() == 0
+        left = (await s.execute(text("""
+            SELECT c.project_id, count(m.*) FROM conversations c
+              JOIN conversation_messages m ON (m.tenant_id, m.conversation_id) = (c.tenant_id, c.id)
+             WHERE c.id = :c GROUP BY c.id, c.project_id"""), {"c": theirs})).one()
+        assert tuple(left) == (None, 1)                       # başkasının sohbeti iletileriyle, projesiz
     async with tenant_session(app_sessions, t) as s:          # saklama süpürücüsü sohbeti siler, projeyi değil
         assert await PgConversationRetention(s, t, None).purge_conversations(timedelta(days=90)) == 1  # type: ignore[arg-type]
-        assert (await PgProjectRepository(s, t).get(other, kept.id)).conversation_count == 0
+        assert (await PgProjectRepository(s, t).find(kept.id, other)).conversation_count == 0
     async with tenant_session(app_sessions, t) as s:
         await _conversation(s, t, other, kept.id)
+        mine = await _conversation(s, t, owner, kept.id)
     async with superuser_engine.begin() as conn:              # kullanıcı silinince projeleri ve sohbetleri
         await conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": other})
         left = (await conn.execute(text("SELECT (SELECT count(*) FROM projects WHERE user_id = :u), "
                                         "(SELECT count(*) FROM conversations WHERE user_id = :u)"),
                                    {"u": other})).one()
+        assert (await conn.execute(text("SELECT project_id FROM conversations WHERE id = :c"),
+                                   {"c": mine})).scalar_one() is None      # sahibi silinen projedeki başka sohbet kalır
     assert tuple(left) == (0, 0)
 
 

@@ -80,7 +80,7 @@ class Conversations(Protocol):
 
     async def list(self, actor: Principal, target: Target | None, project_id: UUID | None = None
                    ) -> list[Conversation]:
-        """`project_id`: yalnızca kendi projenin sohbetleri (başkasının projesi 404 `project_not_found`; kurumda
+        """`project_id`: o projedeki kendi sohbetlerin (projeye erişimin yoksa 404 `project_not_found`; kurumda
         projeler kapalıysa 403 `projects_disabled`)."""
         ...
 
@@ -111,11 +111,12 @@ class Conversations(Protocol):
 
 
 class Projects(Protocol):
-    """Kişisel projeler (KPA, ADR-110): yalnızca sahibi görür (kurum yöneticisi dahil başkası, başka kurum, olmayan
-    404 `project_not_found`). Kurumun `projects_per_user` kısıtı 0 ise her işlem 403 `projects_disabled` (veri
-    silinmez). Talimat kayıtta kurumun koruma profiliyle (girdi tarafı) denetlenir: engel `content_blocked`, koruma
-    servisi yok ya da yargıç denetleyemedi 503 `guard_service_unavailable`; saklanan metin denetimin uyguladığı
-    (maskeli) metindir. Ad ve talimat loglanmaz, denetim kaydına yazılmaz."""
+    """Kişisel projeler (KPA, ADR-110; paylaşım PPY Ek 1). Erişim tek kuraldan (`domain/project_access.py`): sahip,
+    düzenleyen, görüntüleyen; erişimi olmayan (kurum yöneticisi dahil), başka kurum ve olmayan 404
+    `project_not_found`, yetkisi yetmeyen 403 `forbidden`. Kurumun `projects_per_user` kısıtı 0 ise her işlem 403
+    `projects_disabled` (veri silinmez). Talimat kayıtta kurumun koruma profiliyle (girdi tarafı) denetlenir: engel
+    `content_blocked`, koruma servisi yok ya da yargıç denetleyemedi 503 `guard_service_unavailable`; saklanan metin
+    denetimin uyguladığı (maskeli) metindir. Ad ve talimat loglanmaz, denetim kaydına yazılmaz."""
 
     async def list(self, actor: Principal) -> list[Project]:
         """Kendi projelerin, en son güncellenen önce."""
@@ -129,18 +130,22 @@ class Projects(Protocol):
         ...
 
     async def update(self, actor: Principal, project_id: UUID, *, name: str | None = None,
-                     instructions: str | None = None) -> Project:
-        """Verilen alanlar değişir; talimat yalnızca değiştiyse ve boş değilse yeniden denetlenir."""
+                     instructions: str | None = None, version: int | None = None) -> Project:
+        """Verilen alanlar değişir (sahip ve düzenleyen); talimat yalnızca değiştiyse ve boş değilse yeniden denetlenir.
+        `version` güncel değilse 409 `project_conflict`; verilmezse isteğin başında okunan sürüm kullanılır: araya giren
+        değişiklik ezilmez."""
         ...
 
     async def delete(self, actor: Principal, project_id: UUID) -> int:
-        """Proje ve sohbetleri (iletiler, ekler, resimler) silinir; silinen sohbet sayısı."""
+        """Yalnızca sahip. Proje ve sahibin sohbetleri (iletiler, ekler, resimler) silinir; silinen sohbet sayısı.
+        Başkalarının projedeki sohbetleri projesiz kalır."""
         ...
 
 
 class ProjectPrompts(Protocol):
-    """Projenin hazır prompt'ları (PPY): projeyi görmeyen (kurum yöneticisi dahil) 404 `project_not_found`, kurumda
-    projeler kapalıysa 403 `projects_disabled`. Kayıtta koruma denetimi yok (kullanıcı iletisi olarak gönderilince
+    """Projenin hazır prompt'ları (PPY): okumak görüntüleme, yazmak düzenleme yetkisi ister (yetmezse 403 `forbidden`);
+    projeyi görmeyen (kurum yöneticisi dahil) 404 `project_not_found`, kurumda projeler kapalıysa 403
+    `projects_disabled`. Kayıtta koruma denetimi yok (kullanıcı iletisi olarak gönderilince
     geçitte denetlenir). Ad ve metin loglanmaz, denetim kaydına yazılmaz."""
 
     async def list(self, actor: Principal, project_id: UUID) -> list[ProjectPrompt]:
@@ -152,8 +157,9 @@ class ProjectPrompts(Protocol):
         ...
 
     async def update(self, actor: Principal, project_id: UUID, prompt_id: UUID, *, name: str | None = None,
-                     body: str | None = None) -> ProjectPrompt:
-        """Verilen alanlar değişir; bu projede yoksa 404 `project_prompt_not_found`."""
+                     body: str | None = None, version: int | None = None) -> ProjectPrompt:
+        """Verilen alanlar değişir; bu projede yoksa 404 `project_prompt_not_found`, `version` güncel değilse 409
+        `project_conflict`."""
         ...
 
     async def delete(self, actor: Principal, project_id: UUID, prompt_id: UUID) -> None: ...

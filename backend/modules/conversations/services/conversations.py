@@ -43,7 +43,8 @@ from modules.conversations.domain.question_insights import QUESTION_MAX, person_
 from modules.conversations.ports import ConversationsScope, ConversationsUnit
 from modules.conversations.services.actors import current_user_id
 from modules.conversations.services.image_upload import release_images
-from modules.conversations.services.project_turn import ProjectTurn, owned_project, project_turn
+from modules.conversations.services.project_access import accessible_project
+from modules.conversations.services.project_turn import CHAT_ACCESS, ProjectTurn, project_turn
 
 _NOT_FOUND = "Konuşma bulunamadı"
 
@@ -58,13 +59,14 @@ class ConversationService:
     # --- okuma / silme ----------------------------------------------------------------------------------
     async def list(self, actor: Principal, target: Target | None,
                    project_id: UUID | None = None) -> list[Conversation]:
-        """`target` yoksa bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037). `project_id`: kendi projenin sohbetleri
-        (KPA; başkasının projesi 404, kurumda kapalıysa 403)."""
+        """`target` yoksa bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037). `project_id`: o projedeki kendi
+        sohbetlerin (projeye erişimin yoksa 404, kurumda kapalıysa 403)."""
         async with self._scope(actor.tenant_id) as uow:
             user_id = await current_user_id(uow, actor)
             if project_id is not None:
-                require_open(await uow.effective_limits())
-                await owned_project(uow, user_id, project_id)
+                limits = await uow.effective_limits()
+                require_open(limits)
+                await accessible_project(uow, actor, user_id, limits, project_id)
             found = await uow.conversations.list(user_id, target, LIST_LIMIT, project_id)
             return [replace(c, target_name=await _target_name(uow, c.target)) for c in found]
 
@@ -216,7 +218,7 @@ class ConversationService:
             if new:
                 check_budget(existing, new, limits[Limit.CHAT_ATTACHMENT_CHARS])
             images = await _images_allowed(uow, actor, [*existing, *new], new)
-            project = await project_turn(uow, user_id, limits, project_id, new_chat=conversation_id is None)
+            project = await project_turn(uow, actor, user_id, limits, project_id, new_chat=conversation_id is None)
         return (question, history, _model_attachments([*existing, *new], new, images=images), new, summary,
                 limits[Limit.CHAT_MESSAGE_MAX_CHARS], project)
 
@@ -247,14 +249,14 @@ class ConversationService:
             user_id = await current_user_id(uow, actor)
             if conversation_id is None:
                 await _require_target(uow, target)
-                await _require_project(uow, user_id, project_id)
+                await _require_project(uow, actor, user_id, project_id)
                 conversation = await uow.conversations.create(user_id, target, title_of(question), planned,
                                                               project_id)
             else:
                 conversation = await uow.conversations.get(user_id, conversation_id, lock=True)
                 if conversation is None:              # bu arada silindi: cevap yine döner, yeni konuşmaya yazılır
                     await _require_target(uow, target)
-                    await _require_project(uow, user_id, project_id)
+                    await _require_project(uow, actor, user_id, project_id)
                     conversation = await uow.conversations.create(user_id, target, title_of(question),
                                                                   project_id=project_id)
             if new:                                   # ekler soru iletisine bağlanır (sırası ileti sayısı)
@@ -290,9 +292,9 @@ def _check_project(target: Target, conversation_id: UUID | None, project_id: UUI
         raise AppError("validation_error", 422, "project_id yalnızca yeni genel sohbette")
 
 
-async def _require_project(uow: ConversationsUnit, user_id: UUID, project_id: UUID | None) -> None:
+async def _require_project(uow: ConversationsUnit, actor: Principal, user_id: UUID, project_id: UUID | None) -> None:
     if project_id is not None:
-        await owned_project(uow, user_id, project_id)
+        await accessible_project(uow, actor, user_id, await uow.effective_limits(), project_id, CHAT_ACCESS)
 
 
 def _check_action(target: Target, action: dict[str, Any] | None) -> None:

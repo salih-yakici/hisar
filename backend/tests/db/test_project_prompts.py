@@ -30,7 +30,7 @@ async def test_rls_ro_and_tenant_bound_project(app_engine, owner_engine, ro_engi
         assert seen == [a]
         changed = await s.execute(text("UPDATE project_prompts SET name = 'x' WHERE tenant_id = :b"), {"b": b})
         assert changed.rowcount == 0
-        assert not await PgProjectPromptRepository(s, a).lock_project(projects[b])
+        assert not await PgProjectRepository(s, a).lock(projects[b])
     insert = text("INSERT INTO project_prompts (tenant_id, project_id, name, body) VALUES (:t, :p, 'x', 'x')")
     with pytest.raises(DBAPIError, match="row-level security"):                    # başka kurum adına yazılamaz
         async with tenant_session(app_sessions, a) as s:
@@ -92,6 +92,7 @@ async def test_migration_round_trips_with_long_instructions(migrated, superuser_
     finally:
         await restore_head(migrated, async_sessionmaker(superuser_engine), tenants)
     async with tenant_session(app_sessions, t) as s:
-        assert (await PgProjectRepository(s, t).update(owner, kept, "Yeni", long)).instructions == long
+        updated = await PgProjectRepository(s, t).update(kept, owner, "Yeni", long, version=1, by_other=False)
+        assert updated.instructions == long
         assert await PgProjectPromptRepository(s, t).list(kept) == []
         assert await PgProjectPromptRepository(s, t).get(kept, uuid.uuid4()) is None

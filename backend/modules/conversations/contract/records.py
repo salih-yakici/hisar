@@ -9,6 +9,8 @@ from enum import StrEnum
 from typing import Any, Protocol
 from uuid import UUID
 
+from modules.conversations.contract.project_sharing import ProjectAccess, ProjectSharing
+
 # --- konuşma (ADR-032, ADR-037) ---------------------------------------------------------------------------
 
 
@@ -70,14 +72,22 @@ PROJECT_PROMPT_NAME_MAX, PROJECT_PROMPT_BODY_MAX = 80, 100_000
 
 @dataclass(frozen=True)
 class Project:
-    """Kullanıcının kendi projesi: ad ve kalıcı talimat (kayıtta koruma denetiminden geçmiş, maskeliyse maskeli
-    metin). Yalnızca sahibi görür; `conversation_count` projenin sohbet sayısı (silme onayı)."""
+    """Kişisel proje: ad ve kalıcı talimat (kayıtta koruma denetiminden geçmiş, maskeliyse maskeli metin).
+    `conversation_count` isteyenin projedeki sohbet sayısı. `access` ve sonrası isteyene göredir; tek yetki kuralı
+    doldurur (`domain/project_access.py`)."""
     id: UUID
     name: str
     instructions: str
     conversation_count: int
     created_at: datetime
     updated_at: datetime
+    owner_id: UUID
+    version: int = 1                      # her yazmada ve paylaşım değişikliğinde artar (sürüm kilidi)
+    instructions_by_other: bool = False   # kayıtlı talimatı en son sahibi olmayan biri değiştirdi
+    access: ProjectAccess = ProjectAccess.OWNER
+    owner_email: str | None = None        # yalnızca başkasının projesinde
+    sharing: ProjectSharing | None = None  # paylaşılmamışsa ya da kurumda paylaşım kapalıysa yok
+    can_leave: bool = False
 
 
 @dataclass(frozen=True)
@@ -88,6 +98,7 @@ class ProjectPrompt:
     body: str
     created_at: datetime
     updated_at: datetime
+    version: int = 1
 
 
 # --- sohbet eki (ADR-038, ADR-042) ---------------------------------------------------------------------

@@ -495,8 +495,9 @@ CREATE TABLE conversations (                    -- portal kullanıcısının asi
   target_kind text CHECK (target_kind IN ('assistant', 'collection', 'general')),   -- general: göç 0028
   assistant_id / collection_id  -- (tenant_id, …) FK ON DELETE CASCADE; hedefe göre biri dolu, general'de ikisi boş
   title text (1–120, ilk sorudan), message_count int, created_at, updated_at,
-  project_id uuid,  -- kişisel projenin sohbeti (göç 0128, KPA); boşsa proje dışı. Bileşik FK (tenant_id, user_id,
-                    -- project_id) → projects (tenant_id, user_id, id) ON DELETE CASCADE: yalnızca sahibinin projesi;
+  project_id uuid,  -- kişisel projenin sohbeti (göç 0128, KPA); boşsa proje dışı. FK (tenant_id, project_id) →
+                    -- projects (tenant_id, id) ON DELETE SET NULL (project_id) (göç 0131): proje silinince
+                    -- başkasının sohbeti projesiz kalır, sahibinkini proje silme servisi siler; projedeki yetki serviste;
                     -- CHECK (project_id IS NULL OR target_kind = 'general')
 );
 CREATE TABLE conversation_messages (
@@ -508,16 +509,18 @@ CREATE TABLE conversation_messages (
     -- Saklama: ingest-worker süpürücüsü kurumun conversation_retention_days kısıtından eskisini siler.
 ```
 
-### Kişisel projeler (KPA, ADR-110, göç 0128; hazır prompt'lar PPY, göç 0130)
+### Kişisel projeler (KPA, ADR-110, göç 0128; hazır prompt'lar PPY, göç 0130; paylaşım PPY, göç 0131)
 
 ```sql
 CREATE TABLE projects (                         -- kullanıcının genel sohbetteki kendi projesi
   tenant_id uuid REFERENCES tenants ON DELETE CASCADE, id uuid, PRIMARY KEY (tenant_id, id),
-  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- yalnızca sahibi görür (uygulamada süzgeç,
-                                                                   -- kurum yöneticisi dahil başkası 404)
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- sahibi; başkası yalnızca paylaşımla (uygulamada
+                                                                   -- tek kural, kurum yöneticisine ayrıcalık yok: 404)
   name text (1–80), instructions text NOT NULL DEFAULT '' (≤ 20000; etkin sınır project_instructions_chars),
+  version int NOT NULL DEFAULT 1,               -- yazma ve paylaşım değişikliğinde artar; UPDATE sürüm koşullu
+  instructions_by_other bool NOT NULL DEFAULT false,   -- kayıtlı talimatı en son sahibi olmayan biri değiştirdi
   created_at, updated_at,
-  UNIQUE (tenant_id, user_id, id)               -- proje sohbetinin bileşik FK hedefi
+  UNIQUE (tenant_id, user_id, id)               -- göç 0131'den önceki sohbet FK'sinin hedefi (geri alma için durur)
 );  -- RLS + FORCE (USING + WITH CHECK); dizin (tenant_id, user_id, updated_at DESC). Ad ve talimat müşteri verisi:
     -- hisar_ro okuyamaz, loglanmaz, denetim kaydına yazılmaz. Talimat kayıtta kurumun koruma profiliyle denetlenir;
     -- maskelendiyse maskeli saklanır.
@@ -526,19 +529,39 @@ CREATE TABLE project_prompts (                  -- projenin hazır prompt'ları 
   tenant_id uuid REFERENCES tenants ON DELETE CASCADE, id uuid, PRIMARY KEY (tenant_id, id),
   project_id uuid NOT NULL, FOREIGN KEY (tenant_id, project_id) REFERENCES projects ON DELETE CASCADE,
   name text (1–80), body text (1–100000; etkin sınır chat_message_max_chars),
-  created_at, updated_at
-);  -- RLS + FORCE (USING + WITH CHECK); dizin (tenant_id, project_id, created_at). Projenin sahibi uygulamada
+  version int NOT NULL DEFAULT 1, created_at, updated_at
+);  -- RLS + FORCE (USING + WITH CHECK); dizin (tenant_id, project_id, created_at). Projedeki yetki uygulamada
     -- denetlenir. Ad ve metin müşteri verisi: hisar_ro okuyamaz, loglanmaz, denetim kaydına yazılmaz. Sayı
     -- project_prompts_max. Kayıtta koruma denetimi yok: iletiyle gönderilince geçitte denetlenir.
+
+CREATE TABLE project_shares (                   -- sahibin verdiği yetki (PPY)
+  tenant_id uuid REFERENCES tenants ON DELETE CASCADE, id uuid, PRIMARY KEY (tenant_id, id),
+  project_id uuid NOT NULL, FOREIGN KEY (tenant_id, project_id) REFERENCES projects ON DELETE CASCADE,
+  user_id uuid REFERENCES users(id) ON DELETE CASCADE, group_path text (1–200), everyone bool,   -- tam olarak biri
+  level text CHECK (level IN ('view', 'edit')), created_at     -- everyone yalnızca view
+);  -- RLS + FORCE (USING + WITH CHECK); hisar_ro okuyamaz. Özne başına tek satır (kısmi benzersiz dizinler). users
+    -- FK'si kuruma bakmaz: kişinin bu kurumda olduğunu servis denetler. Sayı project_shares_max.
 ```
 
-- Proje silinince sohbetleri, iletileri, ekleri ve geri bildirimi CASCADE ile gider; sohbet resimleri işlem sonrası.
-  Kullanıcı silinince projeleri (ve sohbetleri) CASCADE.
+- **Paylaşım (PPY):** erişim sahip > düzenleyen > görüntüleyen; kişiye, gruba (üst gruba verilen alt gruplara iner) ya
+  da bütün kuruma verilir, en geniş yetki geçerlidir. Grup silinince o yolun ve altının satırları aynı işlemde gider
+  (`GroupReferences`, `kind = "project"`); aynı adla açılan grup yetkiyi devralmaz. Tam liste yalnızca sahibe görünür,
+  ötekiler sayıları görür.
+- **Bilinen sınırlar:** herkesi kapsayan bir departmanla paylaşmak tüm kuruma açma iznini gerektirmez. Kişi araması
+  kurumun grup adlarını her üyeye gösterir; üyesi olmayan grup bulunmaz. `project_shares_max = 0` satırları silmez,
+  etkisiz bırakır.
+- **Sohbet gizliliği:** proje sahibi ve paylaşılan kişiler birbirinin projedeki sohbetini görmez; `conversation_count`
+  isteyenin kendi sohbetleridir.
+- Proje silinince sahibin sohbetleri, iletileri, ekleri ve geri bildirimi gider (servis siler); sohbet resimleri işlem
+  sonrası. Başkalarının projedeki sohbetleri projesiz kalır. Kullanıcı silinince sohbetleri ve projeleri CASCADE:
+  paylaştığı projeler herkes için gider, ona verilen paylaşımlar düşer.
 - Saklama: proje kullanıcı silene kadar durur; proje sohbetleri bugünkü `conversation_retention_days` süpürücüsüyle
   gider (proje kalır).
 - Kurum `projects_per_user = 0` yaparsa veri silinmez (uçlar 403).
 - Göç 0130 geri alınırsa `project_prompts` düşer, 4.000'den uzun talimat kesilmez; eski CHECK `NOT VALID` eklendiği
   için talimatı uzun projenin sonraki her güncellemesi (ad değişikliği dahil) reddedilir.
+- Göç 0131 geri alınırsa paylaşımlar, sürümler ve `instructions_by_other` düşer; başkasının projesindeki sohbetler projesiz
+  kalır.
 
 ## Sohbet geri bildirimi (ADR-036, göç 0026)
 
@@ -840,8 +863,10 @@ kayıtlar var:
 | Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
 | `conversations` / `conversation_messages` / `conversation_summaries` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032), uzun konuşmanın özeti (AM2) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
-| `projects` | kişinin proje adları ve kalıcı talimatları (KPA, ADR-110) | kullanıcı kaldırılınca CASCADE (sohbetleriyle); kişi kendisi `DELETE /projects/{id}`; saklama süresi yok (kişi silene kadar), proje sohbetleri `conversation_retention_days` ile gider |
+| `projects` | kişinin proje adları ve kalıcı talimatları (KPA, ADR-110) | kullanıcı kaldırılınca CASCADE (kendi sohbetleriyle; paylaştığı proje herkes için gider, başkalarının sohbetleri projesiz kalır); kişi kendisi `DELETE /projects/{id}`; saklama süresi yok (kişi silene kadar), proje sohbetleri `conversation_retention_days` ile gider |
 | `project_prompts` | kişinin projesindeki hazır prompt adları ve metinleri (PPY, ADR-110 Ek 1) | proje silinince ve kullanıcı kaldırılınca (projesiyle) CASCADE; kişi kendisi `DELETE /projects/{id}/prompts/{prompt_id}`; saklama süresi yok (kişi silene kadar) |
+| `project_shares` | projenin kiminle paylaşıldığı: kişi kimliği ya da grup yolu ve yetki (PPY, ADR-110 Ek 1) | paylaşılan kişi, proje ya da sahibi kaldırılınca CASCADE; grup silinince aynı işlemde; sahibi listeden çıkarır, kişi kendisi `DELETE /projects/{id}/shares/me` |
+| Kişi araması (`POST /projects/share-candidates`) | aranan metin ve bulunan e-postalar (PPY) | saklanmaz, loglanmaz: metin gövdede gider, yanıtta en çok 10 kişinin kimliği ve e-postası; kişi başına dakikalık sınır |
 | `message_feedback` | kişinin cevaplara geri bildirimi; paylaştıysa maskeli soru + cevap (ADR-036) | konuşma / kullanıcı silinince CASCADE; kişi geri çekebilir (`DELETE …/feedback`); saklama konuşmanınki kadar; ayrı süre sınırı şimdilik yok (ADR-036 madde 5, bilinçli karar). Sete eklenen soru `eval_cases`'e yöneticinin düzelttiği metinle geçer |
 | `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz; resimde metin yok, nesne anahtarı (GR) | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
 | Sohbet resmi (nesne deposu `conversations/images/<kurum>/<kişi>/`) | kişinin sohbete eklediği resim, temizlenmiş (meta verisiz WebP; GR) | konuşmayla (tekil / toplu silme, asistan / koleksiyon silinmesi, saklama işi); kişi çıkarılınca olayla (`conversations.on_user_removed`); süpürücü `conversation_retention_days` + 1 günden eskiyi ve yetimi siler; yedekte `BACKUP_KEEP` süresince kalır |
@@ -1645,7 +1670,8 @@ change_requests.kind += 'resource_delete'                                      -
   anlamı aynen; boş = kurumdaki herkes), `view_groups` görür, `edit_groups` düzenler, `delete_groups` siler. Kurulu
   ajan, bağlantı ve seste yalnızca `allowed_groups`. Değerler grup yolu (`departman/finans`). Hangi tablonun hangi
   sütunu tek kayıt defterinde: `hisar_core/resource_access.py` `RESOURCES`; kural da orada (saf, veritabanına
-  dokunmaz). Grup silmede sayım ve temizlik (yol ve alt yolları) her tabloda sahibi modülün `GroupReferences`
+  dokunmaz). Kişisel proje bu kuralın dışındadır: defterde yoktur, paylaşımı `project_shares`'tedir (ANAYASA §7.18 ›
+  Kişisel kayıt). Grup silmede sayım ve temizlik (yol ve alt yolları) her tabloda sahibi modülün `GroupReferences`
   adaptörüyle (`modules/<modül>/adapters/pg_group_refs.py`), platformun işleminde.
 - **Parça süzgeci:** `chunks.acl_groups` = koleksiyonun dört kademesinin birleşimi (`allowed_groups` boşsa boş).
   Yazan yer tek (`VectorIndex`: koleksiyon güncellemesi, grup silme temizliği, alım işi). Arama SQL'i değişmedi;

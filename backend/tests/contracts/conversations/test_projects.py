@@ -216,7 +216,7 @@ async def test_idempotent_create_and_audit_without_content(side, guard):
         audit = await _audit(side, side.acme)
         assert [a for a, _ in audit][-3:] == ["project.created", "project.updated", "project.deleted"]
         for _, detail in audit[-3:]:
-            assert set(detail) <= {"by", "instructions_chars", "conversations"}
+            assert set(detail) <= {"by", "instructions_chars", "conversations", "other_conversations"}
             assert not {NAME, INSTRUCTIONS, "Kısa yaz."} & {str(v) for v in detail.values()}
         assert audit[-3][1]["instructions_chars"] == len(INSTRUCTIONS) and audit[-1][1]["conversations"] == 0
 

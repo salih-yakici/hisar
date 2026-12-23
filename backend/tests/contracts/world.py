@@ -6,6 +6,7 @@ portlarının sahteleri (gömme oturumu, servis yoklaması). DZ3 A1 öncesi `tes
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from copy import copy
 from uuid import UUID, uuid4
 
 from apps.shared.wiring.events import EVENT_SUBSCRIPTIONS
@@ -20,8 +21,10 @@ from tests.contracts.conversations.fakes import (
     FakeAttachments,
     FakeConversations,
     FakeFeedback,
+    FakeProjectGroupRefs,
     FakeProjectPrompts,
     FakeProjects,
+    FakeProjectShares,
     FakeQuestions,
 )
 from tests.contracts.core.fakes import (
@@ -177,11 +180,16 @@ class FakeWorld:
         tasks = dict(self.__dict__.setdefault("agent_tasks", {}))
         zones = dict(self.__dict__.setdefault("timezones", {}))    # kurumun saat dilimi (tenants.timezone)
         guard = (dict(self.guard.profiles), dict(self.guard.floors))   # aynı nesnede geri alınır (tutanlar görür)
+        projects = {name: {k: copy(row) for k, row in self.__dict__.setdefault(name, {}).items()}
+                    for name in ("projects", "project_prompts", "project_shares")}      # aynı nesnede (KPA, PPY)
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             self.agent_tasks, self.timezones = tasks, zones
             self.guard.profiles, self.guard.floors = guard
+            for name, rows in projects.items():
+                self.__dict__[name].clear()
+                self.__dict__[name].update(rows)
             (self.tenants, self.users, self.requested_by, self.audit, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
              self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results,
@@ -202,7 +210,7 @@ class _FakeUoW:
         self.documents = FakeDocuments(world, tenant_id)
         self.assistants = FakeAssistants(world, tenant_id)
         self.group_references = (FakeAssistantGroupRefs(world, tenant_id), FakeCollectionGroupRefs(world, tenant_id),
-                                 FakeConnectionGroupRefs(world, tenant_id))
+                                 FakeConnectionGroupRefs(world, tenant_id), FakeProjectGroupRefs(world, tenant_id))
         self.voices = FakeVoiceAccess(world, tenant_id)
         self.guard_profiles, self.guard_floor = FakeProfiles(world.guard, tenant_id), FakeFloor(world.guard, tenant_id)
         self.embeds = FakeEmbeds(world, tenant_id)
@@ -227,6 +235,7 @@ class _FakeUoW:
         self.attachments = FakeAttachments(world, tenant_id)
         self.projects = FakeProjects(world, tenant_id)     # kişisel projeler (KPA)
         self.project_prompts = FakeProjectPrompts(world, tenant_id)     # hazır prompt'lar (PPY)
+        self.project_shares = FakeProjectShares(world, tenant_id)       # proje paylaşımları (PPY)
         self.webhooks = FakeWebhooks(world, tenant_id)
         self.memory = FakeMemory(world, tenant_id)
         self.tasks = FakeTasks(world, tenant_id)          # otonom görevler (OT O1)
@@ -290,6 +299,8 @@ class _FakeUoW:
                 Limit.PROJECTS_PER_USER: getattr(self._w, "projects_per_user", 20),         # KPA (limits.toml)
                 Limit.PROJECT_INSTRUCTIONS_CHARS: getattr(self._w, "project_instructions_chars", 20000),
                 Limit.PROJECT_PROMPTS_MAX: getattr(self._w, "project_prompts_max", 20),     # PPY (limits.toml)
+                Limit.PROJECT_SHARES_MAX: getattr(self._w, "project_shares_max", 50),       # PPY (limits.toml)
+                Limit.PROJECT_SHARE_SEARCH_PER_MINUTE: getattr(self._w, "project_share_search_per_minute", 60),
                 Limit.EVAL_MOCKS_PER_CASE: 10, Limit.EVAL_MOCK_BYTES_PER_CASE: 65536, Limit.EVAL_PATTERN_MAX_CHARS: 200,
                 Limit.DELEGATES_PER_ASSISTANT: 3,
                 Limit.MCP_PER_ASSISTANT: getattr(self._w, "mcp_per_assistant", 25), Limit.WEBHOOKS_PER_TENANT: 3, Limit.SANDBOX_DOMAINS_PER_TENANT: getattr(self._w, "sandbox_domains_max", 50),

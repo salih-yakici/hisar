@@ -64,6 +64,7 @@ class Perm(StrEnum):
     FEEDBACK_REVIEW = "conversations.feedback.review"
     INSIGHTS_VIEW = "conversations.insights.view"
     INSIGHTS_MANAGE = "conversations.insights.manage"
+    PROJECTS_SHARE_ORG = "conversations.projects.share_org"
     # evaluation
     EVALUATION_VIEW = "evaluation.view"
     EVALUATION_MANAGE = "evaluation.manage"
@@ -147,6 +148,8 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.FEEDBACK_REVIEW: PermInfo("Geri bildirimden öneri al, uygula", _A),
     Perm.INSIGHTS_VIEW: PermInfo("Soru içgörülerini gör", _A),
     Perm.INSIGHTS_MANAGE: PermInfo("Soru içgörüsü ayarını değiştir", _O),
+    Perm.PROJECTS_SHARE_ORG: PermInfo("Projeyi tüm kuruma aç (yalnızca görüntüleme); herkesi kapsayan bir departmanla "
+                                      "paylaşmak bu izni gerektirmez", _A),
     Perm.EVALUATION_VIEW: PermInfo("Değerlendirme setlerini ve koşuları gör", _A),
     Perm.EVALUATION_MANAGE: PermInfo("Değerlendirme seti ve koşuları yönet", _A),
     Perm.TASKS_CREATE: PermInfo("Görev oluştur; kendi görevlerini yönet", _M),

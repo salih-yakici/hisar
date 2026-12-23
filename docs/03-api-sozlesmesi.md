@@ -450,8 +450,8 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   sohbete bağlı koleksiyonlarla asistandaki kuralla hesaplanır, kapalıysa boştur. Konuşma kimliği kalıcı çalışma
   alanının anahtarıdır (ADR-053; asistan sohbetiyle aynı).
 - En çok bir süzgeç (`assistant_id`, `collection_id`, `kind`, `project_id`); birden çoğu 422 `validation_error`.
-  `project_id`: kendi kişisel projenin sohbetleri (KPA; başkasının projesi 404 `project_not_found`, kurumda projeler
-  kapalıysa 403 `projects_disabled`). `project_id` alanı proje dışı sohbette `null`.
+  `project_id`: o projedeki kendi sohbetlerin (KPA, PPY; projeye erişimin yoksa 404 `project_not_found`, kurumda
+  projeler kapalıysa 403 `projects_disabled`). `project_id` alanı proje dışı sohbette `null`.
 - Süzgeçsiz liste Sohbet ekranının geçmişidir; `target_name` asistan / koleksiyon adı ya da "Genel asistan".
 - `message` biçiminde geçmiş sunucudan gelir (son 19 ileti + yeni soru; agent-service token bütçesiyle
   pencereler); `conversation_id` yoksa yeni konuşma açılır (başlık ilk sorudan). Soru + cevap (+ kaynaklar)
@@ -461,42 +461,78 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   `not_found`. Konuşma `conversation_messages_max` iletiye ulaşınca `conversation_full` (409).
 - API anahtarı ve gömülü pencere durumsuz kalır (OpenAI uyumlu; geçmişi istemci yollar).
 
-### Kişisel projeler (KPA, ADR-110; yalnızca portal)
+### Kişisel projeler (KPA, ADR-110; paylaşım PPY, Ek 1; yalnızca portal)
 
 Kullanıcının genel sohbette açtığı kendi projeleri: ad ve kalıcı talimat; projenin sohbetleri genel sohbette o
-talimatla çalışır. Uygulama conversations modülünde (`modules/conversations/services/projects.py`; şemalar
-`portal_api/api/conversations/schemas.py`). İzin `conversations.chat.use` (serviste `actor.require`).
+talimatla çalışır. Sahibi projeyi kişilerle, gruplarla ya da bütün kurumla paylaşır. Uygulama conversations modülünde
+(`modules/conversations/services/projects.py`, `project_shares.py`; şemalar `portal_api/api/conversations/schemas.py`,
+`project_schemas.py`). İzin `conversations.chat.use` (serviste `actor.require`).
 
 ```
 GET    /projects                 → [ProjectOut]          (kendi, en son güncellenen önce)
 POST   /projects                 {name, instructions?}  → 201 ProjectOut        (Idempotency-Key)
 GET    /projects/{id}            → ProjectOut
-PATCH  /projects/{id}            {name?, instructions?} (en az biri)  → ProjectOut
-DELETE /projects/{id}            → 204                   (proje ve sohbetleri; geri alınamaz)
+PATCH  /projects/{id}            {name?, instructions?, version?} (en az bir alan)  → ProjectOut
+DELETE /projects/{id}            → 204                   (proje ve sahibin sohbetleri; geri alınamaz)
 
 GET    /projects/{id}/prompts              → [ProjectPromptOut]            (eklenme sırasıyla)
 POST   /projects/{id}/prompts              {name, body}  → 201 ProjectPromptOut
-PATCH  /projects/{id}/prompts/{prompt_id}  {name?, body?} (en az biri)  → ProjectPromptOut
+PATCH  /projects/{id}/prompts/{prompt_id}  {name?, body?, version?} (en az bir alan)  → ProjectPromptOut
 DELETE /projects/{id}/prompts/{prompt_id}  → 204
 
-ProjectOut = {id, name, instructions, conversation_count, created_at, updated_at}
-ProjectPromptOut = {id, name, body, created_at, updated_at}
+GET    /projects/shared?scope=shared|org   → {items: [ProjectCardOut], truncated}     (başkalarının; en çok 200)
+POST   /projects/share-candidates          {query}  → {people: [{user_id, email}], groups: [yol]}
+GET    /projects/{id}/shares               → ProjectSharesOut                          (yalnızca sahip)
+PUT    /projects/{id}/shares               {version, users[{user_id, level}], groups[{path, level}], everyone}
+                                           → ProjectSharesOut                          (yalnızca sahip; listenin tamamı)
+DELETE /projects/{id}/shares/me            → 204                                       (paylaşımdan ayrıl)
+
+ProjectOut = {id, name, instructions, conversation_count, created_at, updated_at,
+              access: owner | edit | view, owner_email?, sharing?: {users, groups, everyone}, can_leave, version}
+ProjectPromptOut = {id, name, body, created_at, updated_at, version}
+ProjectCardOut = {id, name, summary, owner_email, access, can_leave, updated_at}
+ProjectSharesOut = {version, users[{user_id, email, level}], groups[{path, level}], everyone}      level: view | edit
 ```
 
-- **Gizlilik:** proje yalnızca sahibine görünür; kurum yöneticisi dahil başka kullanıcının, başka kurumun ya da olmayan
-  proje 404 `project_not_found`; 403 varlığı sızdırırdı. Kurum kullanıcısı olmayan kimlik 403 `forbidden`.
+- **Gizlilik ve yetki:** erişim tek kuraldan: sahip > düzenleyen > görüntüleyen; kişi, grup (üst gruba verilen alt
+  gruplara iner) ve bütün kurum satırlarından en geniş olan geçerli. Görüntüleyen projeyi ve prompt'ları okur;
+  düzenleyen adı, talimatı ve prompt'ları yazar; paylaşım ve silme yalnızca sahibin. Görüp yetkisi yetmeyen 403
+  `forbidden`. Erişimi olmayan (kurum yöneticisi dahil), başka kurumun ya da olmayan proje aynı 404
+  `project_not_found`; 403 varlığı sızdırırdı. Kurum kullanıcısı olmayan kimlik 403 `forbidden`.
 - **Kurum kısıtı:** kişi başına sayı `projects_per_user` (önerilen varsayılan 20); dolunca `POST` 409
   `project_limit_reached`. **0 = projeler kurumda kapalı:** bütün proje uçları 403 `projects_disabled`; veri silinmez,
   kısıt açılınca projeler geri gelir. Talimat uzunluğu `project_instructions_chars` (önerilen 20.000; tavan 20.000, şema
   tavanı da 20.000); aşan talimat 422 `validation_error`. Ad 1–80 karakter (boşluklar sadeleşir), aşarsa 422.
 - **Hazır prompt'lar (PPY, ADR-110 Ek 1):** proje sayfasında saklanan ad (1–80) + metin; kişi seçince yazma kutusuna
-  gelir, kendiliğinden gönderilmez, sistem istemine girmez. Her uç önce projenin sahibini denetler (yoksa 404
-  `project_not_found`); prompt bu projede değilse 404 `project_prompt_not_found`. Projedeki sayı `project_prompts_max`
-  (önerilen 20, aralık 0–50); dolunca ya da 0 iken `POST` 409 `project_prompt_limit_reached`, var olanlar kalır
+  gelir, kendiliğinden gönderilmez, sistem istemine girmez. Okumak görüntüleme, yazmak düzenleme yetkisi ister
+  (proje görünmüyorsa 404 `project_not_found`); prompt bu projede değilse 404 `project_prompt_not_found`.
+  Projedeki sayı `project_prompts_max` (önerilen 20, aralık 0–50); dolunca ya da 0 iken `POST` 409 `project_prompt_limit_reached`, var olanlar kalır
   (eşzamanlı eklemeler proje başına sıralanır). Metin en çok kurumun `chat_message_max_chars`'ı (şema tavanı 100.000),
   aşarsa 422 `validation_error`; değişmeyen metin düşürülen sınıra takılmaz. Kayıtta koruma denetiminden geçmez,
   iletiyle gönderilince geçitte denetlenir. Denetim kaydında (`project.prompt_created`, `project.prompt_updated`,
   `project.prompt_deleted`) yalnızca kimlikler, kişi ve metin uzunluğu.
+- **Paylaşım (PPY, ADR-110 Ek 1):**
+  - `project_shares_max` (önerilen 50, aralık 0–200) kişi ve grup satırlarını sayar; bütün kurum sayılmaz. **0 = paylaşım
+    kapalı:** paylaşım uçları ve arama proje aranmadan 403 `project_sharing_disabled`, paylaşımla gelen kişi 404; satırlar
+    silinmez, açılınca geri gelir. Projeler kapalıysa bütün uçlar 403 `projects_disabled`.
+  - `PUT` listenin tamamını yazar; `version` zorunlu (eksikse 422, güncel değilse 409 `project_conflict`). Bulunamayan kişi
+    ya da grup 422 `validation_error`, `details` = `{field: "users.<i>" | "groups.<i>", issue: "not_found"}` (başka
+    kurumun kişisi ile hiç olmayan aynı yanıtı alır); sınır, yinelenen özne ve sahibin kendisi `{field: "shares", issue:
+    "too_many" | "duplicate" | "owner"}`. Yalnızca yeni eklenen özneler aranır, sınır yalnızca yeni özne eklenince bakılır.
+  - Bütün kuruma (yalnızca görüntüleme) açmak `conversations.projects.share_org` ister (yoksa 403 `forbidden`); kapatmak ve
+    açıkken öteki satırları değiştirmek istemez.
+  - `scope=shared` kişiye ya da grubuna verilenler, `scope=org` bütün kuruma açılanlar; kendi projelerin ikisinde de yok.
+    `summary` talimatın ilk satırı (en çok 200 karakter). `scope` zorunlu.
+  - `sharing` yalnızca sayıdır; kimlerle paylaşıldığı yalnızca sahibin listesinde. Paylaşım yoksa ya da kapalıysa `null`.
+    `owner_email` yalnızca başkasının projesinde.
+  - Ayrılma yalnızca kişiye doğrudan verilen satırı siler (`can_leave`); grubuyla ya da bütün kurumla gelen 403 `forbidden`.
+  - Arama: e-postanın `@` öncesi ve grup adı, 2–100 karakter, en çok 10 kişi (kendisi hariç) ve 10 grup; joker karakter yok.
+    Metin gövdede gider ve loglanmaz. Kişi başına dakikada `project_share_search_per_minute`, aşarsa 429 `rate_limited`.
+  - Denetim kaydı: `project.shared` (özne kimliği ya da grup yolu, eski ve yeni yetki), `project.org_opened`,
+    `project.org_closed`, `project.left`; e-posta ve proje adı yok.
+- **Sürüm kilidi:** talimat, ad ve paylaşım yazmaları ile ayrılma `version`'ı artırır; prompt'un kendi `version`'ı var.
+  İstekteki `version` güncel değilse 409 `project_conflict`. `version` verilmese de yazma, isteğin başında okunan sürüme
+  bağlıdır: koruma denetimi sürerken araya giren değişiklik ezilmez, yetkisi kalkan kişi yazamaz.
 - **Talimatın koruması (security KPA §3):** talimat sistem istemine girer ve geçit sistem iletisini yargılamaz; bu
   yüzden kayıtta (`POST` ve talimatı değişen `PATCH`) kurumun varsayılan koruma profiliyle, girdi tarafında denetlenir
   (Koruma › Etkinlik'te görünür). Boş talimat ve yalnızca ad değişikliği denetlenmez. Uygulanan engelde 400
@@ -508,22 +544,25 @@ ProjectPromptOut = {id, name, body, created_at, updated_at}
   servisine ulaşılamazsa ya da yargıç denetleyemediyse 503 `guard_service_unavailable`; metin uzunluğu 422
   `guard_text_too_long`, profil yoksa 404 `guard_profile_not_found` (aktarılan kodlar). Denetimden sonra saklanacak
   (maskeli) metin de `project_instructions_chars`'ı aşarsa 422 `validation_error`. Ret ve kesintide hiçbir şey yazılmaz;
-  denetim veritabanı işlemi dışında beklenir, yazma işleminde kurum kısıtı, sahiplik ve sayı yeniden doğrulanır
+  denetim veritabanı işlemi dışında beklenir, yazma işleminde kurum kısıtı, yetki, sürüm ve sayı yeniden doğrulanır
   (eşzamanlı açmalar kişi başı kilitle sıralanır). Talimat ve ad loglanmaz; denetim kaydında (`project.created`,
-  `project.updated`, `project.deleted`) yalnızca kimlik, kişi ve sayılar (talimat uzunluğu, silinen sohbet sayısı).
+  `project.updated`, `project.deleted`) yalnızca kimlik, kişi ve sayılar (talimat uzunluğu, silinen ve projesiz kalan
+  başka kişilerin sohbet sayısı).
 - **Idempotency:** `POST`'ta aynı `Idempotency-Key` ve gövdeyle tekrar yeni proje açmaz, ilkinin güncel hâlini döner;
   başka gövdeyle 422 `idempotency_key_reused`.
 - **Projede sohbet (KPA adım 4):** `POST /chat[/stream]` gövdesinde `project_id` yeni genel sohbeti o projeye
-  yazar (`conversation_id` ile birlikte 422 `validation_error`; asistan ve koleksiyon sohbetinde alan yok). Kendi
-  projen değilse 404 `project_not_found`, kurumda projeler kapalıysa 403 `projects_disabled`. Devam isteğinde proje
+  yazar (`conversation_id` ile birlikte 422 `validation_error`; asistan ve koleksiyon sohbetinde alan yok). Projeye
+  erişimin yoksa 404 `project_not_found`, kurumda projeler kapalıysa 403 `projects_disabled`; paylaşılan projede sohbet
+  açmak şimdilik yalnızca sahibin (403 `forbidden`; PPY adım 9'da açılır). Devam isteğinde proje
   konuşmanın kendi kaydından okunur (istemciden alınmaz); talimat her turda güncel proje kaydından koşu bağlamına
   girer (`metadata.hisar_project = {instructions}`, yalnızca portal sohbet anahtarıyla; proje adı ve kimliği
   gönderilmez). Talimat boşsa ya da kurum projeleri kapattıysa anahtar konmaz: var olan proje sohbeti talimatsız
   sürer, geçmişte `project_id` ile görünmeye devam eder. Proje sohbeti bugünkü saklama süresine tabidir; saklama
   süpürücüsü projeyi silmez.
-- **Silme:** proje silinince sohbetleri, iletileri, ekleri, geri bildirimi (CASCADE) ve sohbet resimleri (işlem
-  sonrası; silinemezse süpürücü) gider — tekil sohbet silmesiyle aynı temizlik. `conversation_count` silme onayındaki
-  sayıdır. Kullanıcı kurumdan çıkarılınca projeleri de gider.
+- **Silme:** proje silinince sahibin sohbetleri, iletileri, ekleri, geri bildirimi (CASCADE) ve sohbet resimleri (işlem
+  sonrası; silinemezse süpürücü) gider — tekil sohbet silmesiyle aynı temizlik. Başkalarının projedeki
+  sohbetleri projesiz, olağan genel sohbet olarak kalır; ayrı bir not taşımaz. `conversation_count` isteyenin kendi
+  sohbetleridir (silme onayındaki sayı). Kullanıcı kurumdan çıkarılınca paylaştıkları dahil projeleri gider.
 
 ### Asistan istatistiği ve soru konuları (ADR-033, owner/admin)
 
@@ -1797,7 +1836,9 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `task_schedule_invalid` | 422 | Görev zamanlaması geçersiz ya da saatte birden sık (OT O1; 5 alanlı cron, dakika tek sayı) |
 | `task_limit_reached` | 409 | Kurumun görev sınırı (`tasks_per_tenant`) dolu |
 | `tasks_disabled` | 409 | Otonom görevler bu kurumda kapalı (`tasks_per_tenant` = 0) |
-| `project_not_found` | 404 | Kişisel proje yok, başka kullanıcının (kurum yöneticisi dahil) ya da başka kurumun (KPA) |
+| `project_not_found` | 404 | Kişisel proje yok, sana açık değil (kurum yöneticisi dahil) ya da başka kurumun (KPA, PPY) |
+| `project_conflict` | 409 | Proje, paylaşımı ya da hazır prompt sen açtıktan sonra değişti; yenileyip yeniden dene (PPY) |
+| `project_sharing_disabled` | 403 | Proje paylaşımı bu kurumda kapalı (`project_shares_max` = 0; paylaşımlar silinmez, PPY) |
 | `project_limit_reached` | 409 | Kişinin proje sınırı (`projects_per_user`) dolu (KPA) |
 | `projects_disabled` | 403 | Projeler bu kurumda kapalı (`projects_per_user` = 0; veri silinmez, KPA) |
 | `project_prompt_not_found` | 404 | Hazır prompt bu projede yok (PPY) |

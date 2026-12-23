@@ -55,7 +55,10 @@ async def _project(side, actor, instructions: str = INSTRUCTIONS):
 
 async def _set_instructions(side, actor, project, instructions: str) -> None:
     async with side.scope(actor.tenant_id) as uow:
-        await uow.projects.update(await user_id(uow, actor), project.id, project.name, instructions)
+        owner = await user_id(uow, actor)
+        current = await uow.projects.find(project.id, owner)
+        await uow.projects.update(project.id, owner, project.name, instructions, version=current.version,
+                                  by_other=False)
 
 
 async def _projects(side, value: int | None) -> None:

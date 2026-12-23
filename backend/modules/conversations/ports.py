@@ -2,7 +2,7 @@
 saklama. Servisler yalnızca bunları bilir."""
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from datetime import date, datetime, timedelta
 from typing import Any, Protocol
@@ -18,7 +18,9 @@ from modules.conversations.contract import (
     FeedbackInput,
     Project,
     ProjectPrompt,
+    ProjectShare,
     Satisfaction,
+    SharedScope,
     StoredMessage,
     Target,
 )
@@ -101,7 +103,7 @@ class ConversationRepository(Protocol):
     async def create(self, user_id: UUID, target: Target, title: str,
                      conversation_id: UUID | None = None, project_id: UUID | None = None) -> Conversation:
         """`conversation_id`: önceden seçilmiş kimlik (sandbox çalışma alanı anahtarı, ADR-053); yoksa üretilir.
-        `project_id`: kişisel projenin sohbeti (KPA; yalnızca genel hedef, sahibinin projesi — bileşik FK)."""
+        `project_id`: kişisel projenin sohbeti (KPA; yalnızca genel hedef); projedeki yetkiyi servis denetler."""
         ...
 
     async def append(self, conversation: Conversation, messages: list[StoredMessage]) -> None: ...
@@ -118,41 +120,76 @@ class ConversationRepository(Protocol):
 
 
 class ProjectRepository(Protocol):
-    """Kişisel projeler (göç 0128, KPA): her işlem sahibi kullanıcıya süzülü (kurum yöneticisi dahil başkası yok)."""
+    """Kişisel projeler (göç 0128, 0131): her işlem kuruma süzülü. `find` ve `shared` başkasının projesini de verir:
+    yetkiye çağıran tek kuralla karar verir (`services/project_access.py`)."""
 
-    async def list(self, user_id: UUID) -> list[Project]:
-        """En son güncellenen önce."""
+    async def list(self, owner_id: UUID) -> list[Project]:
+        """Kişinin kendi projeleri, en son güncellenen önce."""
         ...
 
-    async def count(self, user_id: UUID) -> int: ...
+    async def shared(self, user_id: UUID, groups: Sequence[str], scope: SharedScope, limit: int) -> list[Project]:
+        """Başkalarının kişiye / gruplarına ya da bütün kuruma açtığı projeler, en son güncellenen önce. `instructions`
+        kart için kısaltılmıştır."""
+        ...
+
+    async def count(self, owner_id: UUID) -> int: ...
 
     async def lock_owner(self, user_id: UUID) -> None:
         """Kişinin proje yazmalarını işlem sonuna kadar sıralar (eşzamanlı açmada sayı sınırı aşılmaz)."""
         ...
 
-    async def get(self, user_id: UUID, project_id: UUID) -> Project | None: ...
-
-    async def create(self, user_id: UUID, name: str, instructions: str) -> Project: ...
-
-    async def update(self, user_id: UUID, project_id: UUID, name: str, instructions: str) -> Project | None: ...
-
-    async def conversation_ids(self, user_id: UUID, project_id: UUID) -> list[UUID]:
-        """Projenin sohbetleri (silmede resim anahtarları için)."""
+    async def lock(self, project_id: UUID) -> bool:
+        """Projeye yazmaları (prompt, paylaşım) işlem sonuna kadar sıralar; proje yoksa False."""
         ...
 
-    async def delete(self, user_id: UUID, project_id: UUID) -> bool:
-        """Proje ve sohbetleri (CASCADE); yoksa False."""
+    async def lock_for_delete(self, project_id: UUID) -> bool:
+        """`lock` gibi, ayrıca projede yeni sohbet açılmasını da bekletir."""
+        ...
+
+    async def find(self, project_id: UUID, viewer_id: UUID) -> Project | None:
+        """Kurumdaki proje, sahibi kim olursa olsun; sohbet sayısı `viewer_id`'nindir."""
+        ...
+
+    async def create(self, owner_id: UUID, name: str, instructions: str) -> Project: ...
+
+    async def update(self, project_id: UUID, viewer_id: UUID, name: str, instructions: str, *, version: int,
+                     by_other: bool) -> Project | None:
+        """Sürüm koşullu yazma: `version` artık güncel değilse (ya da proje yoksa) None, hiçbir şey yazılmaz."""
+        ...
+
+    async def bump(self, project_id: UUID) -> int:
+        """Paylaşım değişti: yeni sürüm. Güncellenme zamanı değişmez."""
+        ...
+
+    async def conversation_ids(self, user_id: UUID, project_id: UUID) -> list[UUID]:
+        """Kişinin projedeki sohbetleri (silmede resim anahtarları için)."""
+        ...
+
+    async def others_conversation_count(self, owner_id: UUID, project_id: UUID) -> int: ...
+
+    async def delete(self, owner_id: UUID, project_id: UUID) -> bool:
+        """Proje ve sahibinin sohbetleri; başkalarının sohbetleri projesiz kalır. Yoksa False."""
+        ...
+
+
+class ProjectShareRepository(Protocol):
+    """Proje paylaşımları (göç 0131, PPY)."""
+
+    async def for_projects(self, project_ids: Collection[UUID]) -> dict[UUID, list[ProjectShare]]:
+        """Proje → paylaşım satırları, eklenme sırasıyla; paylaşımı olmayan proje sonuçta yoktur."""
+        ...
+
+    async def add(self, project_id: UUID, share: ProjectShare) -> None: ...
+
+    async def remove(self, project_id: UUID, share: ProjectShare) -> None:
+        """Öznenin satırı (yetkisinden bağımsız)."""
         ...
 
 
 class ProjectPromptRepository(Protocol):
-    """Projenin hazır prompt'ları (göç 0130, PPY): her işlem projeye süzülü; projenin sahibini servis denetler."""
+    """Projenin hazır prompt'ları (göç 0130, PPY): her işlem projeye süzülü; projedeki yetkiyi servis denetler."""
 
     async def list(self, project_id: UUID) -> list[ProjectPrompt]: ...
-
-    async def lock_project(self, project_id: UUID) -> bool:
-        """Projeye eklemeleri işlem sonuna kadar sıralar (sayı sınırı aşılmaz); proje yoksa False."""
-        ...
 
     async def count(self, project_id: UUID) -> int: ...
 
@@ -160,7 +197,10 @@ class ProjectPromptRepository(Protocol):
 
     async def create(self, project_id: UUID, name: str, body: str) -> ProjectPrompt: ...
 
-    async def update(self, project_id: UUID, prompt_id: UUID, name: str, body: str) -> ProjectPrompt | None: ...
+    async def update(self, project_id: UUID, prompt_id: UUID, name: str, body: str, *,
+                     version: int) -> ProjectPrompt | None:
+        """Sürüm koşullu yazma; `version` güncel değilse None."""
+        ...
 
     async def delete(self, project_id: UUID, prompt_id: UUID) -> bool: ...
 
@@ -222,6 +262,8 @@ class ConversationsUnit(Protocol):
     def projects(self) -> ProjectRepository: ...
     @property
     def project_prompts(self) -> ProjectPromptRepository: ...
+    @property
+    def project_shares(self) -> ProjectShareRepository: ...
     @property
     def feedback(self) -> FeedbackRepository: ...
     @property

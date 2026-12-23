@@ -1,9 +1,6 @@
-"""Projenin hazır prompt'ları (göç 0130, PPY): RLS + açık tenant_id (ANAYASA §7.1) + her sorguda `project_id`; projenin
-sahibini servis denetler (`owned_project`).
-
-Ekleme proje başına sıralanır: `lock_project` proje satırını `FOR NO KEY UPDATE` ile kilitler; eşzamanlı eklemeler
-`project_prompts_max`'ı aşamaz, bu arada silinen projeye yazılmaz. Sohbet açmanın FK kilidini (`KEY SHARE`)
-bekletmez."""
+"""Projenin hazır prompt'ları (göç 0130, PPY): RLS + açık tenant_id (ANAYASA §7.1) + her sorguda `project_id`; projedeki
+yetkiyi servis denetler (`services/project_access.py`). Yazmalar proje başına sıralanır (`PgProjectRepository.lock`):
+eşzamanlı eklemeler `project_prompts_max`'ı aşamaz, bu arada silinen projeye yazılmaz."""
 from __future__ import annotations
 
 from typing import Any
@@ -15,11 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from hisar_core.db import affected
 from modules.conversations.contract import ProjectPrompt
 
-_COLUMNS = "id, name, body, created_at, updated_at"
+_COLUMNS = "id, name, body, created_at, updated_at, version"
 
 
 def _prompt(r: Row[Any]) -> ProjectPrompt:
-    return ProjectPrompt(r.id, r.name, r.body, r.created_at, r.updated_at)
+    return ProjectPrompt(r.id, r.name, r.body, r.created_at, r.updated_at, r.version)
 
 
 class PgProjectPromptRepository:
@@ -31,11 +28,6 @@ class PgProjectPromptRepository:
             SELECT {_COLUMNS} FROM project_prompts WHERE tenant_id = :t AND project_id = :p
              ORDER BY created_at, id"""), {"t": self._t, "p": project_id})
         return [_prompt(r) for r in rows]
-
-    async def lock_project(self, project_id: UUID) -> bool:
-        return (await self._s.execute(text(
-            "SELECT 1 FROM projects WHERE tenant_id = :t AND id = :p FOR NO KEY UPDATE"),
-            {"t": self._t, "p": project_id})).first() is not None
 
     async def count(self, project_id: UUID) -> int:
         return (await self._s.execute(text(
@@ -54,11 +46,12 @@ class PgProjectPromptRepository:
             RETURNING {_COLUMNS}"""), {"t": self._t, "p": project_id, "n": name, "b": body})).one()
         return _prompt(row)
 
-    async def update(self, project_id: UUID, prompt_id: UUID, name: str, body: str) -> ProjectPrompt | None:
+    async def update(self, project_id: UUID, prompt_id: UUID, name: str, body: str, *,
+                     version: int) -> ProjectPrompt | None:
         row = (await self._s.execute(text(f"""
-            UPDATE project_prompts SET name = :n, body = :b, updated_at = now()
-             WHERE tenant_id = :t AND project_id = :p AND id = :id RETURNING {_COLUMNS}"""),
-            {"t": self._t, "p": project_id, "id": prompt_id, "n": name, "b": body})).first()
+            UPDATE project_prompts SET name = :n, body = :b, version = version + 1, updated_at = now()
+             WHERE tenant_id = :t AND project_id = :p AND id = :id AND version = :v RETURNING {_COLUMNS}"""),
+            {"t": self._t, "p": project_id, "id": prompt_id, "n": name, "b": body, "v": version})).first()
         return _prompt(row) if row else None
 
     async def delete(self, project_id: UUID, prompt_id: UUID) -> bool:

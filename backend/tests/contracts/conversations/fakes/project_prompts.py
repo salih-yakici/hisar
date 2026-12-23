@@ -17,13 +17,12 @@ class FakeProjectPrompts:
         self._projects: dict = world.__dict__.setdefault("projects", {})
         self._rows: dict = world.__dict__.setdefault("project_prompts", {})
 
-    async def lock_project(self, project_id):
-        """Bellek içi dünya tek iş parçacıklı: sıralama gerekmez."""
+    def _here(self, project_id) -> bool:
         e = self._projects.get(project_id)
         return e is not None and e["tenant"] == self._t
 
     async def list(self, project_id):
-        if not await self.lock_project(project_id):
+        if not self._here(project_id):
             return []
         return [e["prompt"] for e in self._rows.values() if (e["tenant"], e["project"]) == (self._t, project_id)]
 
@@ -39,11 +38,11 @@ class FakeProjectPrompts:
         self._rows[prompt.id] = {"tenant": self._t, "project": project_id, "prompt": prompt}
         return prompt
 
-    async def update(self, project_id, prompt_id, name, body):
+    async def update(self, project_id, prompt_id, name, body, *, version):
         current = await self.get(project_id, prompt_id)
-        if current is None:
+        if current is None or current.version != version:
             return None
-        updated = replace(current, name=name, body=body, updated_at=datetime.now(UTC))
+        updated = replace(current, name=name, body=body, version=version + 1, updated_at=datetime.now(UTC))
         self._rows[prompt_id]["prompt"] = updated
         return updated
 

@@ -1,4 +1,5 @@
 """Kaynak düzeyinde yetki (YT3, ADR-092): ürün başına dört kademe, özne yalnızca grup (ağaç).
+Kurum kaynakları içindir; kişisel proje bu kuralın dışındadır (aşağıda, son madde).
 
 Katalog istisnası (ANAYASA B6, YT3 K6 — TL onayı 2026-11-20): kademelerin adı, saf kural ve kaynak kayıt defteri
 bütün süreçlerin ortak sözlüğüdür (izin kataloğu gibi); kaynağın kendisi, kademeyi isteyen uç ve kararın sonucu
@@ -12,6 +13,9 @@ sahibi modülde. Veritabanına dokunmaz.
   kayıtlardaki `&&` karşılaştırması ve arama SQL'i bu yüzden değişmez.
 - **Kayıt defteri** (`RESOURCES`, K6): hangi modülün hangi tablosunun hangi sütunu hangi kademe; grup silmede
   temizlik ve kullanım sayısı buradan (her tabloyu sahibi modül yazar, B1).
+- **Kişisel proje** (ADR-110 Ek 1; ANAYASA §7.18 › Kişisel kayıt) kurum kaynağı değildir: `RESOURCES`'ta yoktur, öznesi
+  kişi de olabilir, erişimini sahibi verir, modül izni kapsamaz. Yalnızca `GroupReferences` uygular
+  (`kind = "project"`): grup silinince paylaşımı gider, `granted` boştur.
 """
 from __future__ import annotations
 
@@ -122,7 +126,7 @@ class GroupReferences(Protocol):
     """Bir kaynak türünün kayıtlarındaki grup yolları (K6, grup silme): sahibi modül kendi tablosunda uygular (B1),
     platform aynı işlemde çağırır. `path` silinen grup; alt yolları (`path/…`) da kapsar."""
 
-    kind: str                           # RESOURCES anahtarı
+    kind: str                           # RESOURCES anahtarı ya da "project" (kişisel proje, defterde değil)
 
     async def count(self, path: str) -> int:
         """Herhangi bir kademesinde ağaçtan bir grup geçen kayıt sayısı."""
