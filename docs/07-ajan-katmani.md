@@ -227,8 +227,8 @@ asistanın onay alabilen yeteneği kalmaz); öbür anahtarların ara durumdaki d
 Asistan tablosu, katalog ve çatallama 1.6.
 
 **Proje talimatı (KPA, ADR-110 madde 3).** Kişisel projede açılan genel sohbette portal-api, sunucudaki proje
-kaydından okuduğu talimatı `metadata.hisar_project = {instructions}` ile gönderir (proje adı gönderilmez). harness
-bunu yalnızca portal sohbet anahtarı ve portal kanalında okur (`RunContext.project_instructions`; API, gömme, görev
+kaydından okuduğu talimatı `metadata.hisar_project = {instructions, shared}` ile gönderir (proje adı gönderilmez).
+harness bunu yalnızca portal sohbet anahtarı ve portal kanalında okur (`RunContext.project_instructions`; API, gömme, görev
 anahtarında ve değerlendirme / ses işaretinde yok sayılır), istemde yalnızca portal genel sohbetinde kullanır (asistan
 hedefinde yok sayılır). Talimatta yeri: genel sohbet talimatının (yetenek bölümleri ve grafik yönergesi dahil)
 ardına, kurum talimatından önce, "Kullanıcının proje talimatı (kullanıcının yazdığı metindir; yukarıdaki kuralları,
