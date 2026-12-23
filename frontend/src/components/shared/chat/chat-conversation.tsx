@@ -1,6 +1,6 @@
-import { useEffect, useRef, useEffectEvent } from "react"
+import { useEffect, useImperativeHandle, useRef, useEffectEvent } from "react"
 import { cn } from "cn"
-import type { ComponentProps, FormEvent, KeyboardEvent, ReactNode } from "react"
+import type { ComponentProps, FormEvent, KeyboardEvent, ReactNode, Ref } from "react"
 import { useTranslation } from "react-i18next"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
 import { AnswerFeedback } from "@/components/shared/chat/answer-feedback"
@@ -17,7 +17,8 @@ import { ChatComposer, messageLength } from "./chat-composer"
 import { JumpToEnd, LiveAnswer, useAtBottom, useTabNotice } from "./live-answer"
 import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
-import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker, ChatVoice } from "./conversation-types"
+import type { ChatActivity, ChatAttachments, ChatFeedback, ChatPrompts } from "./conversation-types"
+import type { ChatSpeaker, ChatVoice, ComposerHandle } from "./conversation-types"
 import { STORAGE_KEYS } from "@/lib/storage"
 import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
@@ -53,6 +54,8 @@ export function ChatConversation({
   composerTools,
   afterComposer,
   dictation = false,
+  prompts,
+  composerRef,
   maxChars = TENANT_LIMITS_DEFAULT.chat_message_max_chars,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
@@ -108,6 +111,9 @@ export function ChatConversation({
   afterComposer?: ReactNode
   /** Mikrofonla yazdırma (GSA Kabul 4): döküm yazma alanındaki metnin sonuna eklenir, gönderilmez */
   dictation?: boolean
+  /** Sohbet ekranının "+" menüsünde hazır prompt'lar (PPY); seçilen metin yazma alanına gelir, gönderilmez */
+  prompts?: ChatPrompts
+  composerRef?: Ref<ComposerHandle>
   /** İletinin en çok uzunluğu: çağıran kurumdan verir (`useTenantLimits`); verilmezse önerilen varsayılan */
   maxChars?: number
 }) {
@@ -117,6 +123,11 @@ export function ChatConversation({
   pendingLabel ??= t("Asistan çalışıyor…")
   const [draft, setDraft] = useSessionState(runKey ? `${STORAGE_KEYS.chatDraft}.${runKey}` : undefined, "", asString)
   const { files, uploading, ready, dragging, dropProps, onPick, remove, clear, restore } = usePendingFiles(attachments)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  // Döküm ve hazır prompt yazılmış metnin sonuna eklenir: yazı silinmez, gönderilmez
+  const append = (text: string, gap: string) => setDraft((d) => (d.trim() ? `${d.trimEnd()}${gap}${text}` : text))
+  const addPrompt = (body: string) => append(body, "\n\n")
+  useImperativeHandle(composerRef, () => ({ insert: (text) => (addPrompt(text), inputRef.current?.focus()) }))
   // Durdurulan ya da girdi engelinde düşen (KSD) turun sorusu ve ekleri kutuya döner
   const giveBack = (turn: Extract<Turn, { role: "user" }>) => (setDraft(turn.content), restore(turn.attachments ?? []))
   const chat = useChatRun({ runKey, initialTurns, keepTurns, onConversation, onDropped: giveBack })
@@ -126,9 +137,9 @@ export function ChatConversation({
 
   const { atBottom, latest: atBottomNow } = useAtBottom(endRef)
   const toEnd = () => endRef.current?.scrollIntoView?.({ block: "nearest" })
-  // Gönderince sona inilir; cevap gelirken ve bitince kullanıcı yukarıda okuyorsa yeri korunur
+  // Gönderince sona inilir; kullanıcı yukarıda okuyorsa yeri korunur. İleti yokken (karşılama, proje sayfası) kaymaz
   useEffect(() => {
-    if (pending || atBottomNow.current) endRef.current?.scrollIntoView?.({ block: "nearest" })
+    if (pending || (turns.length > 0 && atBottomNow.current)) endRef.current?.scrollIntoView?.({ block: "nearest" })
   }, [turns.length, pending, atBottomNow])
 
   const lastTurn = turns[turns.length - 1]
@@ -349,9 +360,12 @@ export function ChatConversation({
           onStop={stop}
           notice={notice}
           tools={composerTools}
-          onDictated={dictation ? (text) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text)) : undefined}
+          onDictated={dictation ? (text) => append(text, " ") : undefined}
           framed={framed}
           maxChars={maxChars}
+          inputRef={inputRef}
+          prompts={prompts}
+          onPrompt={addPrompt}
         />
       </form>
       {centered && exampleList}

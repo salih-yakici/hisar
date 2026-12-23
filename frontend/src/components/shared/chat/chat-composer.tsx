@@ -1,5 +1,5 @@
 import { useId } from "react"
-import type { ChangeEvent, KeyboardEvent, ReactNode } from "react"
+import type { ChangeEvent, KeyboardEvent, ReactNode, RefObject } from "react"
 import { SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "cn"
 import { formatNumber } from "@/lib/format"
+import { AddMenu } from "./add-menu"
 import { StopButton } from "./live-answer"
 import { Dictation, type DictationParts } from "./dictation"
 import { StorageNotice } from "./storage-notice"
-import type { ChatAttachments } from "./conversation-types"
+import type { ChatAttachments, ChatPrompts } from "./conversation-types"
 
 /** Sayaç, sınırın bu oranından sonra görünür (GSA maket eki: yalnız sınıra yakınken). */
 const COUNTER_FROM = 0.9
@@ -43,6 +44,9 @@ export function ChatComposer({
   framed = false,
   onDictated,
   maxChars,
+  inputRef,
+  prompts,
+  onPrompt,
 }: {
   label: string
   draft: string
@@ -67,6 +71,12 @@ export function ChatComposer({
   onDictated?: (text: string) => void
   /** İletinin en çok uzunluğu (kurum kısıtı `chat_message_max_chars`, GSA Kabul 6); aşınca Gönder kapanır */
   maxChars: number
+  /** Yazı kutusu (prompt seçilince odak) */
+  inputRef: RefObject<HTMLTextAreaElement | null>
+  /** Çerçeveli kutuda "+" menüsünün hazır prompt'ları (PPY); dosya ekleme kapalıyken de menü açılır */
+  prompts?: ChatPrompts
+  /** Seçilen prompt'un metni; gönderilmez */
+  onPrompt: (body: string) => void
 }) {
   const { t } = useTranslation()
   const inputId = useId()
@@ -83,6 +93,7 @@ export function ChatComposer({
       </label>
       <Textarea
         id={inputId}
+        ref={inputRef}
         value={draft}
         onChange={(e) => onDraft(e.target.value)}
         onKeyDown={onKeyDown}
@@ -110,15 +121,21 @@ export function ChatComposer({
       {attachments && <PendingAttachments files={files} onRemove={onRemove} />}
       {/* Çerçeveli kutuda düğmeler tek satırda: seçici kalan yeri alır ve daralır; dar ekranda sayaç üstte kendi satırında */}
       <div className="flex flex-wrap items-center gap-2">
-        {attachments && (
-          <AttachPicker
-            attachments={attachments}
-            count={files.length}
-            disabled={pending}
-            onPick={onPick}
-            menu={framed}
-          />
-        )}
+        {framed
+          ? (attachments || prompts) && (
+              <AddMenu
+                attachments={attachments}
+                count={files.length}
+                disabled={pending}
+                onPick={onPick}
+                prompts={prompts}
+                onPrompt={onPrompt}
+                composer={inputRef}
+              />
+            )
+          : attachments && (
+              <AttachPicker attachments={attachments} count={files.length} disabled={pending} onPick={onPick} />
+            )}
         {tools && <div className="flex min-w-0 flex-1 basis-0">{tools}</div>}
         {/* Canlı bölge hep yerinde: sınıra yaklaşınca ve aşınca duyurulur */}
         <span

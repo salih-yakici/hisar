@@ -52,7 +52,7 @@ export function InstructionsCard({ project, max, onEdit }: { project: Project; m
   return (
     <aside
       aria-labelledby="project-instructions-title"
-      className="flex min-w-0 flex-[1_1_18rem] flex-col gap-2.5 rounded-xl border bg-card p-4"
+      className="flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card p-4"
     >
       <div className="flex items-center gap-2">
         <h3 id="project-instructions-title" className="flex-1 text-card-title font-semibold">

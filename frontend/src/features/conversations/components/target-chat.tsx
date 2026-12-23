@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent } from "react"
-import type { ReactNode } from "react"
+import type { ReactNode, Ref } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ChatConversation, type ChatSpeaker, type ChatVoice } from "@/components/shared/chat/chat-conversation"
+import type { ChatPrompts, ComposerHandle } from "@/components/shared/chat/conversation-types"
 import { BudgetNotice } from "@/components/shared/chat/budget-notice"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
@@ -32,6 +33,8 @@ export function TargetChat({
   banner,
   onSend,
   dictation,
+  prompts,
+  composerRef,
 }: {
   target: ConversationTarget
   conversationId: string | null
@@ -58,6 +61,9 @@ export function TargetChat({
   onSend?: () => void
   /** Mikrofonla yazdırma düğmesi (GSA Kabul 4) */
   dictation: boolean
+  /** Projenin hazır prompt'ları, "+" menüsünde (PPY) */
+  prompts?: ChatPrompts
+  composerRef?: Ref<ComposerHandle>
 }) {
   const { t } = useTranslation()
   const messageMax = useTenantLimits().chat_message_max_chars // ileti sınırı kurumdan (GSA Kabul 6)
@@ -139,6 +145,8 @@ export function TargetChat({
       composerTools={tools}
       afterComposer={afterComposer}
       dictation={dictation}
+      prompts={prompts}
+      composerRef={composerRef}
     />
   )
 }

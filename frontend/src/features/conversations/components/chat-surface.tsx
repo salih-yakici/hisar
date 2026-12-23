@@ -13,7 +13,16 @@ import { TargetChat } from "./target-chat"
 /** Ekrana göre değişen parçalar: boş sohbetin düzeni ve yazma alanının çevresi */
 type ChatSlots = Pick<
   ComponentProps<typeof TargetChat>,
-  "conversationId" | "onActive" | "intro" | "examples" | "welcome" | "tools" | "afterComposer" | "onSend"
+  | "conversationId"
+  | "onActive"
+  | "intro"
+  | "examples"
+  | "welcome"
+  | "tools"
+  | "afterComposer"
+  | "onSend"
+  | "prompts"
+  | "composerRef"
 >
 
 /**

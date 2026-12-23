@@ -10,6 +10,7 @@ export const limits = (over: Record<string, number> = {}) => ({
   voice_call_retention_days: 30,
   projects_per_user: 20,
   project_instructions_chars: 20000,
+  project_prompts_max: 20,
   ...over,
 })
 export const TENANT = {
@@ -43,6 +44,17 @@ const CONVERSATION = {
   updated_at: "2026-12-20T09:00:00Z",
   project_id: PID,
 }
+const prompt = (id: string, name: string, body: string) => ({
+  id,
+  name,
+  body,
+  created_at: "2026-12-21T09:00:00Z",
+  updated_at: "2026-12-21T09:00:00Z",
+})
+export const PROMPTS = [
+  prompt("9d1c2b4a-5d6e-4f70-8a91-b2c3d4e5f601", "Bölge özeti", "[Dönem] satışlarını bölge bölge özetle."),
+  prompt("9d1c2b4a-5d6e-4f70-8a91-b2c3d4e5f602", "Risk listesi", "Ekteki raporun üç riskini yaz."),
+]
 const DETAIL = {
   conversation: CONVERSATION,
   messages: [
@@ -58,6 +70,7 @@ export const routes = (over: Routes = {}): Routes => ({
   "/tenants/me/general-assistant": GENERAL,
   "/projects": [project(), SECOND],
   [`/projects/${PID}`]: project(),
+  [`/projects/${PID}/prompts`]: PROMPTS,
   [`/conversations/${CID}`]: DETAIL,
   ...over,
 })

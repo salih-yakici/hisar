@@ -522,9 +522,10 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   sohbetinde Projeler seçili. **Tüm projeler** sayfası: kartlar (ad, talimatın ilk satırı ya da "Talimat yok", sohbet
   sayısı ve güncelleme tarihi), "N / M proje", Yeni proje; dört durum. **Proje sayfası:** ad, "Yalnızca sen görürsün ·
   N sohbet", Düzenle / Sil; yazma alanı (asistan seçicinin yerinde "Proje: <ad>" çipi; proje sohbeti yalnızca genel
-  asistanla), altında "Bu projedeki sohbetler" (`GET /conversations?project_id=`), yanda (dar ekranda altta) talimat
-  kartı: saklanan metin (kayıtta maskelendiyse maskeli hâli; ekranda ayrıca not yok), "N / M karakter", uzunsa **Tümünü
-  oku** (metnin tamamı geniş, içinde kayan pencerede; PPY), talimat yoksa ne yazılacağı. İlk iletiyle başlık ve kart
+  asistanla), altında "Bu projedeki sohbetler" (`GET /conversations?project_id=`), yanda hazır prompt'lar
+  (aşağıda; dar ekranda yazma alanının hemen altında) ve talimat kartı (dar ekranda en altta): saklanan metin (kayıtta
+  maskelendiyse maskeli hâli; ekranda ayrıca not yok), "N / M karakter", uzunsa **Tümünü oku** (metnin tamamı geniş,
+  içinde kayan pencerede; PPY), talimat yoksa ne yazılacağı. İlk iletiyle başlık ve kart
   kalkar, yazışma düzenine geçilir (akan cevap kesilmez); proje sohbetinin üstünde
   "<ad> projesinde · proje talimatıyla", başlık satırında konum "Projeler › <ad>" / "<ad> › <sohbet>" (parçalar
   tıklanır) ve **Yeni sohbet** (aynı projede; dar ekranda "+"; açık sohbet yoksa ikisi de pasif). Proje sayfasında Geçmiş
@@ -535,13 +536,21 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   değişen alan. Pencere geniş, talimat kutusu kendi içinde kayar; sınır aşılınca metin kesilmez, sayaç kaç karakter fazla
   olduğunu söyler ve Kaydet kapanır (PPY; sınır sonradan düştüyse değişmeyen talimat adı değiştirmeyi engellemez).
   Kayıtta koruma engeli talimatın altında talimata özgü metinle (`errorMessage(error, "instructions")`), sınır dolu /
-  koruma servisi yok formun altında. **Silme onayı** sohbet sayısıyla (`conversation_count`): "Projeyi ve N sohbeti sil".
+  koruma servisi yok formun altında. **Silme onayı** sohbet sayısıyla (`conversation_count`): "Projeyi ve N sohbeti
+  sil"; hazır prompt'ların da silindiğini söyler.
   **404** `project_not_found`: "Proje bulunamadı" (varlığı ele vermez, kurum yöneticilerinin de açamadığını söyler).
   **Kurumda kapalı** (`projects_per_user = 0`): Projeler girişi yok, proje adresleri "Projeler kurumunda kapalı" ekranı
   (403 `projects_disabled` de aynı ekran; projelerin silinmediğini söyler), eski proje sohbeti talimatsız sürer ve yazma
   alanının üstünde bunu söyleyen şerit; geçmişte proje adı yerine hedef adı. **Genel asistan kapalıysa** da giriş
   yok; proje adresleri nedeni o olan "Genel sohbet kurumunda kapalı" ekranı ("Sohbete dön" kurumun ilk asistanına),
   proje şeridi yok. Panelde "Proje talimatı (karakter; 0 = talimat yazılamaz)", 0 "kapalı" görünür.
+- **Projenin hazır prompt'ları (PPY):** proje sayfasında "Hazır prompt'lar" kartı (`GET /projects/{id}/prompts`): ad ve
+  metnin başı, Ekle, Düzenle, Sil; dört durum. Satıra ya da "+" menüsünde ada basınca metin yazma kutusuna gelir:
+  yazılmış metin silinmez (sonuna, boş satırla eklenir), gönderilmez, odak yazma alanına geçer. **Form** (yeni ve düzenle
+  tek diyalog): ad 1–80, metin en çok tek iletinin sınırı kadar (`chat_message_max_chars`); aşılınca metin kesilmez,
+  Kaydet kapanır; düzenlemede yalnızca değişen alan gider. Sayı sınırı (`project_prompts_max`, önerilen 20) dolunca Ekle
+  pasif ve nedeni yazılı; 0 ise yenisi eklenmez, var olanlar kullanılır. Silme onayı, açılmış sohbetlerin etkilenmediğini
+  söyler.
 - Ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır, başlık satırı yerinde kalır.
 - Geçmişte arama (başlık ve hedef adı; Türkçe harf ve aksan duyarsız). Sekme arkadayken koşu biterse ya da onay beklemeye
   geçerse başlık "● Tamamlandı · …" / "● Onayını bekliyor · …"; sekmeye dönünce kalkar (Playground'da da).
@@ -592,7 +601,9 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 - **"+" menüsü (GSA Kabul 3):** Sohbet ekranında ataç yerine "+" (Radix menü; klavye, Esc, odak); satırı "Dosya veya
   resim ekle" (resim kapalıysa "Dosya ekle"), türler satırın altında, sınır doluysa satır pasif ve "En çok N dosya";
   altında "sürükleyip bırakabilirsin de" notu. Kabul listesi, sınır ve kurum anahtarları ek düğmesiyle aynı (GR kuralı
-  aynen); dosya ekleme kapalıysa "+" yok. Dene ve koleksiyon sohbetinde ataç düğmesi aynen.
+  aynen). Projede (sayfası ve sohbeti) altında **Hazır prompt'lar** (PPY; yükleniyor, hata ve tekrar dene, boş, dolu).
+  Dosya ekleme kapalıysa menüde yalnızca prompt'lar; proje dışında o durumda "+" yok. Dene ve koleksiyon sohbetinde ataç
+  düğmesi aynen.
 - **Mikrofonla yazdırma (GSA Kabul 4):** alt çubukta "Konuşarak yaz" (mikrofon); yalnızca `voice.use` izni olan ve
   konuşma tanıma kurulumda açıkken (`GET /voice/availability` `stt`), tarayıcı kaydı destekliyorsa. Kayıtta yazı
   kutusunun üstünde şerit: süre, "Dinliyorum… bitince yazıya dökülüp buraya eklenir, kendiliğinden gönderilmez"
@@ -614,7 +625,7 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   notlar madde madde: soru konuları (ADR-033), genel sohbette sesli görüşme, dosya, resim. Not yoksa düğme yok. Esc
   ya da dışarı tıklama kapatır, Esc'te odak düğmeye döner; pencere açıkken Esc süren cevabı durdurmaz. Sohbet
   ekranı, Dene ve koleksiyon sohbeti aynı bileşeni kullanır.
-- Sohbette genel hedefte dosya ekleme kapalıysa "+" ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
+- Sohbette genel hedefte dosya ekleme kapalıysa dosya satırı ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
   ile reddeder); kod çalıştırma ve dosya ekleme ikisi de açıksa ek ham hâliyle de yüklenir (`raw=true`, 24 saat).
   Kurum ayarı okunamazsa genel hedefte ek düğmesi gösterilmez.
 - **Dosya ekleme (ADR-038):** 📎 ya da sürükle-bırak; ileti başına en çok 3 (kurum kısıtı). Çip: okunuyor /

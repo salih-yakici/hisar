@@ -36,5 +36,33 @@ export const projectSchemaFor = (limits: TenantLimits, saved?: string) =>
 export type ProjectFormInput = z.input<ReturnType<typeof projectSchemaFor>>
 export type ProjectFormValues = z.output<ReturnType<typeof projectSchemaFor>>
 
+/** Hazır prompt adı sınırı (backend `ProjectPromptIn.name` ile aynı, sözleşme sabiti). */
+const PROMPT_NAME_MAX = 80
+
+/** Hazır prompt formu (PPY): ad 1–80, metin zorunlu ve en çok tek iletinin sınırı kadar (seçilince olduğu gibi
+ * gönderilebilsin). `saved`: düzenlenen metin. */
+export const promptSchemaFor = (limits: TenantLimits, saved?: string) =>
+  z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1, k("Prompt'a bir ad ver."))
+      .max(PROMPT_NAME_MAX, limitError(k("Ad en çok {{max}} karakter olabilir."), PROMPT_NAME_MAX)),
+    body: z
+      .string()
+      .trim()
+      .min(1, k("Prompt metnini yaz."))
+      .refine(
+        (v) => !exceeds(v, limits.chat_message_max_chars, saved),
+        limitError(
+          k("Prompt en çok {{max}} karakter olabilir. Kısaltıp yeniden kaydet."),
+          limits.chat_message_max_chars
+        )
+      ),
+  })
+
+export type PromptFormInput = z.input<ReturnType<typeof promptSchemaFor>>
+export type PromptFormValues = z.output<ReturnType<typeof promptSchemaFor>>
+
 /** Varsayılan sınırla şema (tip ve testler). */
 export const projectSchema = projectSchemaFor(TENANT_LIMITS_DEFAULT)

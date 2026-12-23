@@ -8,10 +8,14 @@ import type { components } from "@/lib/api-types.gen"
 export type Project = components["schemas"]["ProjectOut"]
 export type ProjectIn = components["schemas"]["ProjectIn"]
 export type ProjectPatch = components["schemas"]["ProjectPatchIn"]
+export type ProjectPrompt = components["schemas"]["ProjectPromptOut"]
+type ProjectPromptIn = components["schemas"]["ProjectPromptIn"]
+type ProjectPromptPatch = components["schemas"]["ProjectPromptPatchIn"]
 
 export const projectKeys = {
   all: ["projects"] as const,
   detail: (id: string) => ["projects", id] as const,
+  prompts: (id: string) => ["projects", id, "prompts"] as const,
 }
 
 /** Kendi projelerin, en son güncellenen önce. */
@@ -36,3 +40,24 @@ export const updateProject = ({ id, body }: { id: string; body: ProjectPatch }) 
 
 /** Proje ve sohbetleri silinir (geri alınamaz). */
 export const deleteProject = (id: string) => api.delete<void>(`/projects/${encodeURIComponent(id)}`)
+
+const promptsPath = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/prompts`
+
+/** Projenin hazır prompt'ları (PPY), eklenme sırasıyla. */
+export const promptsQueryOptions = (projectId: string) =>
+  queryOptions({
+    queryKey: projectKeys.prompts(projectId),
+    queryFn: ({ signal }) => api.get<ProjectPrompt[]>(promptsPath(projectId), { signal }),
+  })
+
+export const createPrompt = (projectId: string) => (body: ProjectPromptIn) =>
+  api.post<ProjectPrompt>(promptsPath(projectId), body)
+
+/** Yalnızca değişen alanlar gider: değişmeyen metin sonradan düşen sınıra takılmaz. */
+export const updatePrompt =
+  (projectId: string) =>
+  ({ id, body }: { id: string; body: ProjectPromptPatch }) =>
+    api.patch<ProjectPrompt>(`${promptsPath(projectId)}/${encodeURIComponent(id)}`, body)
+
+export const deletePrompt = (projectId: string) => (id: string) =>
+  api.delete<void>(`${promptsPath(projectId)}/${encodeURIComponent(id)}`)

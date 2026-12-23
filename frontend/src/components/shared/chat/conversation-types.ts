@@ -24,6 +24,17 @@ export interface ChatAttachments {
   max: number
   images?: "allowed" | ChatImageBlock
 }
+/** Yazma alanının hazır prompt'ları (PPY): "+" menüsünde listelenir; `items` yüklenene kadar yok. */
+export interface ChatPrompts {
+  items: readonly { id: string; name: string; body: string }[] | undefined
+  error: unknown
+  onRetry: () => void
+}
+/** Yazma alanına dışarıdan metin koyma (proje sayfasındaki prompt listesi): yazılmış metni silmez, göndermez; odak
+ * yazma alanına geçer. */
+export interface ComposerHandle {
+  insert: (text: string) => void
+}
 /** Çalışma paneli için son koşunun durumu (Playground): canlı adımlar ya da son cevabın adımları. */
 export interface ChatActivity {
   pending: boolean
