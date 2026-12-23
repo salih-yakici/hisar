@@ -19,6 +19,12 @@ export function useProject(id: string, enabled: boolean) {
   return useQuery({ ...projectQueryOptions(id), enabled })
 }
 
+/** Projenin sunucudaki güncel hâli (çakışmada; önbellekten değil). */
+export function useLoadProject() {
+  const queryClient = useQueryClient()
+  return (id: string) => queryClient.fetchQuery({ ...projectQueryOptions(id), staleTime: 0 })
+}
+
 /** Projenin sohbetleri (`GET /conversations?project_id=`). */
 export function useProjectConversations(id: string, enabled: boolean) {
   return useQuery({ ...conversationsQueryOptions({ kind: "general", projectId: id }), enabled })

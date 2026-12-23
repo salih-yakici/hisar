@@ -1,10 +1,10 @@
 /** Kişisel proje alanı hata kodları (KPA): `errors.ts`'deki tek tabloya katılır (ERROR_MESSAGES).
- * 404 metni varlığı ele vermez: silinmiş ile başkasının projesi aynı cümle; kurum yöneticisinin de açamadığını söyler. */
+ * 404 metni varlığı ele vermez: silinmiş, hiç paylaşılmamış ve paylaşımı kalkmış proje aynı cümle. */
 import { k } from "@/lib/i18n"
 
 export const PROJECT_ERRORS: Record<string, string> = {
   project_not_found: k(
-    "Bu proje silinmiş ya da sana ait değil. Projeler yalnızca sahibine görünür; kurum yöneticileri de açamaz."
+    "Bu proje silinmiş olabilir ya da seninle paylaşılmıyor. Projeyi yalnızca sahibi ve paylaştığı kişiler açar; kurum yöneticiliği tek başına yetmez. Açman gerekiyorsa proje sahibinden seni eklemesini iste."
   ),
   project_limit_reached: k(
     "Proje sınırına ulaştın. Yeni proje açmak için kullanmadığın bir projeyi sil; sınırı kurum yöneticin belirler."

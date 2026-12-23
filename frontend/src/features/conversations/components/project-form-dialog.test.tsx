@@ -16,6 +16,7 @@ const PROJECT: Project = {
   conversation_count: 0,
   created_at: "2026-12-20T09:00:00Z",
   updated_at: "2026-12-20T09:00:00Z",
+  version: 4,
 }
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
@@ -179,6 +180,6 @@ describe("Proje formu › gönderim", () => {
     const [url, init] = fetch.calls()[0]
     expect(url).toContain("/projects/p1")
     expect(init?.method).toBe("PATCH")
-    expect(JSON.parse(String(init?.body))).toEqual({ name: "Yeni ad" })
+    expect(JSON.parse(String(init?.body))).toEqual({ name: "Yeni ad", version: 4 })
   })
 })

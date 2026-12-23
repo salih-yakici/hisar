@@ -88,11 +88,13 @@ describe("Proje sayfası › uzun talimat (PPY)", () => {
 })
 
 describe("Proje › 404, 403 ve kapalı kurum", () => {
-  it("404: varlığı ele vermeyen metin, kurum yöneticisini anar", async () => {
+  it("404: varlığı ele vermeyen metin, kurum yöneticiliğini anar", async () => {
     stubApi(routes({ [`/projects/${PID}`]: apiError(404, "project_not_found") }))
     await renderRoute(PAGE, MEMBER)
     expect(await screen.findByRole("heading", { name: "Proje bulunamadı" })).toBeInTheDocument()
-    expect(screen.getByText(/silinmiş ya da sana ait değil.*kurum yöneticileri de açamaz/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/silinmiş olabilir ya da seninle paylaşılmıyor.*kurum yöneticiliği tek başına yetmez/)
+    ).toBeInTheDocument()
   })
 
   it("404'te Projelerime dön: Tüm projeler, adres geçmişte yerini bırakır (geri tuşu bulunmayan projeye dönmez)", async () => {

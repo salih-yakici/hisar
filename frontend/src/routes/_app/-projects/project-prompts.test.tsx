@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { apiError, PENDING, renderRoute, stubApi, type Routes } from "@/test/app-router"
-import { CID, GENERAL, limits, MEMBER, PID, PROMPTS, routes, TENANT } from "./projects.fixture"
+import { CID, GENERAL, limits, MEMBER, PID, PROMPTS, routes, stubWrites, TENANT } from "./projects.fixture"
 
 const PAGE = `/projects/${PID}`
 const LIST = `${PAGE}/prompts`
@@ -20,33 +20,6 @@ const openMenu = async () => {
 
 const NARROW = { addEventListener: () => {}, removeEventListener: () => {} }
 
-interface Call {
-  method: string
-  path: string
-  body: unknown
-}
-/** Okumalar `stubApi`'den; yazmalar (POST / PATCH / DELETE) kaydedilir ve `reply` ile cevaplanır. */
-function stubWrites(reads: Routes, reply: () => { status: number; body?: unknown }) {
-  const calls: Call[] = []
-  const fetch = stubApi(reads)
-  const read = fetch.getMockImplementation()
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
-    if (!init?.method || init.method === "GET") return read?.(url)
-    calls.push({
-      method: init.method,
-      path: url.replace(/^.*\/api/, ""),
-      body: init.body ? JSON.parse(String(init.body)) : undefined,
-    })
-    const { status, body } = reply()
-    return Promise.resolve(
-      new Response(status === 204 ? null : JSON.stringify(body), {
-        status,
-        headers: { "content-type": "application/json" },
-      })
-    )
-  })
-  return calls
-}
 const withLimits = (over: Record<string, number>): Routes => ({ "/tenants/me": { ...TENANT, limits: limits(over) } })
 
 afterEach(() => {
@@ -268,7 +241,9 @@ describe("Hazır prompt'lar › ekleme ve düzenleme formu", () => {
     await userEvent.clear(form.getByLabelText("Ad"))
     await userEvent.type(form.getByLabelText("Ad"), "Bölge tablosu")
     await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
-    await waitFor(() => expect(calls).toEqual([{ method: "PATCH", path: FIRST, body: { name: "Bölge tablosu" } }]))
+    await waitFor(() =>
+      expect(calls).toEqual([{ method: "PATCH", path: FIRST, body: { name: "Bölge tablosu", version: 1 } }])
+    )
   })
 })
 

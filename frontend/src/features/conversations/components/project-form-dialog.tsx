@@ -23,9 +23,11 @@ import { errorMessage } from "@/lib/errors"
 import { applyServerError } from "@/lib/form-errors"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import type { Project } from "../api"
-import { useCreateProject, useUpdateProject } from "../hooks/use-projects"
+import { keepMine, useEditConflict } from "../hooks/use-edit-conflict"
+import { useCreateProject, useLoadProject, useUpdateProject } from "../hooks/use-projects"
 import { exceeds, projectSchemaFor, type ProjectFormInput, type ProjectFormValues } from "../schemas"
 import { CharCount } from "./char-count"
+import { ConflictNote } from "./conflict-note"
 
 const FIELDS = ["name", "instructions"] as const
 const COUNT_ID = "project-instructions-count"
@@ -35,7 +37,8 @@ const INSTRUCTION_CODES = new Set(["content_blocked", "guard_text_too_long"])
 /**
  * Yeni proje ve düzenleme tek form (KPA maketi): ad ve isteğe bağlı talimat; sayaç kurumun
  * `project_instructions_chars` sınırından; sınır aşılınca metin kesilmez, Kaydet kapanır (PPY). İçerik diyalogla
- * söküldüğü için her açılış temiz başlar (Idempotency-Key dahil). Düzenlemede yalnızca değişen alanlar gider.
+ * söküldüğü için her açılış temiz başlar (Idempotency-Key dahil). Düzenlemede yalnızca değişen alanlar, açılan sürümle
+ * gider; araya başka değişiklik girdiyse yazılan durur ve güncel hâl yüklenebilir (`ConflictNote`).
  */
 export function ProjectFormDialog({
   open,
@@ -61,6 +64,8 @@ export function ProjectFormDialog({
   )
 }
 
+const draftOf = (p?: Project): ProjectFormInput => ({ name: p?.name ?? "", instructions: p?.instructions ?? "" })
+
 function ProjectForm({
   project,
   onCancel,
@@ -77,16 +82,27 @@ function ProjectForm({
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const limits = useTenantLimits()
   const max = limits.project_instructions_chars
-  const resolver = useMemo(() => zodResolver(projectSchemaFor(limits, project?.instructions)), [limits, project])
+  const loadProject = useLoadProject()
+  const { base, conflict, resolve, toggle } = useEditConflict({
+    row: project,
+    load: async () => project && (await loadProject(project.id)),
+    toDraft: draftOf,
+    merge: (mine, old, latest) => ({
+      name: keepMine(mine.name, old.name, latest.name),
+      instructions: keepMine(mine.instructions, old.instructions, latest.instructions),
+    }),
+    onDraft: (draft) => form.reset(draft),
+  })
+  const resolver = useMemo(() => zodResolver(projectSchemaFor(limits, base?.instructions)), [limits, base])
   const form = useForm<ProjectFormInput, unknown, ProjectFormValues>({
     resolver,
-    defaultValues: { name: project?.name ?? "", instructions: project?.instructions ?? "" },
+    defaultValues: draftOf(project),
     mode: "onSubmit", // onTouched değil: Radix odak tuzağıyla çakışır (create-key-dialog)
     reValidateMode: "onChange",
   })
   const { errors } = form.formState
   const instructions = useWatch({ control: form.control, name: "instructions" })
-  const over = exceeds(instructions, max, project?.instructions)
+  const over = exceeds(instructions, max, base?.instructions)
 
   const onError = (error: unknown) => {
     if (error instanceof ApiError && INSTRUCTION_CODES.has(error.code)) {
@@ -98,7 +114,7 @@ function ProjectForm({
 
   const onSubmit = form.handleSubmit((values) => {
     if (pending) return
-    if (!project) {
+    if (!base) {
       create.mutate(
         { body: values, idempotencyKey },
         {
@@ -109,13 +125,17 @@ function ProjectForm({
       return
     }
     const body = {
-      ...(values.name !== project.name ? { name: values.name } : {}),
-      ...(values.instructions !== project.instructions ? { instructions: values.instructions } : {}),
+      ...(values.name !== base.name ? { name: values.name } : {}),
+      ...(values.instructions !== base.instructions ? { instructions: values.instructions } : {}),
     }
-    if (Object.keys(body).length === 0) return onDone(project)
+    if (Object.keys(body).length === 0) return onDone(base)
     update.mutate(
-      { id: project.id, body },
-      { onSuccess: (p) => (toast.success(t("“{{name}}” kaydedildi.", { name: p.name })), onDone(p)), onError }
+      { id: base.id, body: { ...body, version: base.version } },
+      {
+        onSuccess: (p) => (toast.success(t("“{{name}}” kaydedildi.", { name: p.name })), onDone(p)),
+        onError: (error) =>
+          void resolve(error, form.getValues()).then((handled) => (handled ? undefined : onError(error)), onError),
+      }
     )
   })
 
@@ -157,6 +177,7 @@ function ProjectForm({
         )}
       </FormField>
       <CharCount id={COUNT_ID} length={messageLength(instructions)} max={max} over={over} />
+      {conflict && <ConflictNote latest={conflict.latest} onToggle={() => toggle(form.getValues())} />}
       <InlineError>{errors.root?.message}</InlineError>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel}>

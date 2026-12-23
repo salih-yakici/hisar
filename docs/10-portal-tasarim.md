@@ -538,7 +538,11 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   Kayıtta koruma engeli talimatın altında talimata özgü metinle (`errorMessage(error, "instructions")`), sınır dolu /
   koruma servisi yok formun altında. **Silme onayı** sohbet sayısıyla (`conversation_count`): "Projeyi ve N sohbeti
   sil"; hazır prompt'ların da silindiğini söyler.
-  **404** `project_not_found`: "Proje bulunamadı" (varlığı ele vermez, kurum yöneticilerinin de açamadığını söyler).
+  **404** `project_not_found`: "Proje bulunamadı" (silinmiş ile paylaşılmayan projeyi ayırmaz; kurum yöneticiliğinin tek
+  başına yetmediğini söyler). **Çakışma** (409 `project_conflict`; proje ve prompt formu, PPY Kabul 6): kayıt açılan
+  `version` ile gider; araya değişiklik girdiyse yazılan durur, dokunulmayan alan güncel değeri alır, uyarı neyin
+  değiştiğini iddia etmez. "Güncel hâli yükle" ile "Yazdıklarıma dön" arasında geçilir; yeniden Kaydet güncel sürümle
+  tek adım.
   **Kurumda kapalı** (`projects_per_user = 0`): Projeler girişi yok, proje adresleri "Projeler kurumunda kapalı" ekranı
   (403 `projects_disabled` de aynı ekran; projelerin silinmediğini söyler), eski proje sohbeti talimatsız sürer ve yazma
   alanının üstünde bunu söyleyen şerit; geçmişte proje adı yerine hedef adı. **Genel asistan kapalıysa** da giriş

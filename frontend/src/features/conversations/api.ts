@@ -1,5 +1,7 @@
-/** Kişisel projeler (KPA, ADR-110): tipler, sorgu anahtarları, istekler. Proje yalnızca sahibine görünür; başkasının
- * projesi (kurum yöneticisi dahil) 404 `project_not_found`, kurumda kapalıysa 403 `projects_disabled`. */
+/** Kişisel projeler (KPA, ADR-110; paylaşım Ek 1): tipler, sorgu anahtarları, istekler. Proje sahibine ve paylaştığı
+ * kişilere görünür; ötekiler (kurum yöneticisi dahil) 404 `project_not_found`, kurumda kapalıysa 403
+ * `projects_disabled`. Yazmalar açılan sürümle (`version`) gider; araya başka değişiklik girdiyse 409
+ * `project_conflict`. */
 import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
@@ -34,7 +36,7 @@ export const projectQueryOptions = (id: string) =>
 export const createProject = ({ body, idempotencyKey }: { body: ProjectIn; idempotencyKey: string }) =>
   api.post<Project>("/projects", body, { headers: { "Idempotency-Key": idempotencyKey } })
 
-/** Yalnızca değişen alanlar gider; değişen talimat kayıtta yeniden denetlenir. */
+/** Yalnızca değişen alanlar ve açılan sürüm gider; değişen talimat kayıtta yeniden denetlenir. */
 export const updateProject = ({ id, body }: { id: string; body: ProjectPatch }) =>
   api.patch<Project>(`/projects/${encodeURIComponent(id)}`, body)
 
@@ -53,7 +55,7 @@ export const promptsQueryOptions = (projectId: string) =>
 export const createPrompt = (projectId: string) => (body: ProjectPromptIn) =>
   api.post<ProjectPrompt>(promptsPath(projectId), body)
 
-/** Yalnızca değişen alanlar gider: değişmeyen metin sonradan düşen sınıra takılmaz. */
+/** Yalnızca değişen alanlar ve açılan sürüm gider: değişmeyen metin sonradan düşen sınıra takılmaz. */
 export const updatePrompt =
   (projectId: string) =>
   ({ id, body }: { id: string; body: ProjectPromptPatch }) =>

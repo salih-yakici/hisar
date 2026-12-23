@@ -30,10 +30,10 @@ describe("proje hata kodları (KPA)", () => {
       expect(messageForCode(code), code).toMatch(/[.]$/)
   })
 
-  it("404 varlığı ele vermez: silinmiş ile başkasının projesi aynı cümle, kurum yöneticisini anar", () => {
+  it("404 varlığı ele vermez: silinmiş ile paylaşılmayan proje aynı cümle, kurum yöneticiliğini anar", () => {
     const msg = errorMessage(new ApiError(404, "project_not_found", "r"))
     expect(msg).toBe(
-      "Bu proje silinmiş ya da sana ait değil. Projeler yalnızca sahibine görünür; kurum yöneticileri de açamaz."
+      "Bu proje silinmiş olabilir ya da seninle paylaşılmıyor. Projeyi yalnızca sahibi ve paylaştığı kişiler açar; kurum yöneticiliği tek başına yetmez. Açman gerekiyorsa proje sahibinden seni eklemesini iste."
     )
   })
 })
@@ -133,7 +133,7 @@ describe("proje talimatı koruma engeli (KPA)", () => {
         "Your instructions were blocked by your organization's security rules and weren't saved. Reason: Personal data (phone number). Edit the instructions and save again. Your organization's administrators set these rules."
       )
       expect(messageForCode("project_not_found")).toBe(
-        "This project was deleted or isn't yours. Projects are visible only to their owner; organization admins can't open them either."
+        "This project may have been deleted, or it isn't shared with you. Only its owner and the people it's shared with can open it; being an organization admin isn't enough on its own. If you need it, ask the project owner to add you."
       )
     } finally {
       await setLanguage("tr")

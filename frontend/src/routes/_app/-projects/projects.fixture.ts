@@ -1,5 +1,7 @@
 /** Proje sayfası testlerinin ortak verisi: kurum, iki proje, projede bir sohbet ve sahte uçlar. */
-import { me, type Routes } from "@/test/app-router"
+import { vi } from "vitest"
+
+import { me, stubApi, type Routes } from "@/test/app-router"
 
 export const MEMBER = me(["conversations.chat.use"])
 export const PID = "3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f601"
@@ -30,6 +32,11 @@ export const project = (over: Record<string, unknown> = {}) => ({
   conversation_count: 1,
   created_at: "2026-12-18T09:00:00Z",
   updated_at: "2026-12-20T09:00:00Z",
+  access: "owner",
+  owner_email: "ayse@ornek.com",
+  sharing: { users: 0, groups: 0, everyone: false },
+  can_leave: false,
+  version: 4,
   ...over,
 })
 const SECOND = project({ id: PID2, name: "Tedarikçi sözleşmeleri", instructions: "", conversation_count: 0 })
@@ -50,6 +57,7 @@ const prompt = (id: string, name: string, body: string) => ({
   body,
   created_at: "2026-12-21T09:00:00Z",
   updated_at: "2026-12-21T09:00:00Z",
+  version: 1,
 })
 export const PROMPTS = [
   prompt("9d1c2b4a-5d6e-4f70-8a91-b2c3d4e5f601", "Bölge özeti", "[Dönem] satışlarını bölge bölge özetle."),
@@ -91,3 +99,32 @@ const ASSISTANT = {
 }
 export const generalOff = (over: Routes = {}): Routes =>
   routes({ "/tenants/me": { ...TENANT, general_assistant: false }, "/assistants": [ASSISTANT], ...over })
+
+interface Call {
+  method: string
+  path: string
+  body: unknown
+}
+/** Okumalar `stubApi`'den; yazmalar (POST / PATCH / DELETE) kaydedilir ve `reply` ile cevaplanır. */
+export function stubWrites(reads: Routes, reply: (call: Call) => { status: number; body?: unknown }) {
+  const calls: Call[] = []
+  const fetch = stubApi(reads)
+  const read = fetch.getMockImplementation()
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    if (!init?.method || init.method === "GET") return read?.(url)
+    const call: Call = {
+      method: init.method,
+      path: url.replace(/^.*\/api/, ""),
+      body: init.body ? JSON.parse(String(init.body)) : undefined,
+    }
+    calls.push(call)
+    const { status, body } = reply(call)
+    return Promise.resolve(
+      new Response(status === 204 ? null : JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      })
+    )
+  })
+  return calls
+}

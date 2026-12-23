@@ -213,5 +213,9 @@
   "Prompt metnini yaz.": "Write the prompt text.",
   "Prompt en çok {{max}} karakter olabilir. Kısaltıp yeniden kaydet.": "A prompt can be at most {{max}} characters. Shorten it and save again.",
   "Prompt bu projenin listesinden kalkar; onunla açılmış sohbetler etkilenmez. Bu işlem geri alınamaz.": "The prompt is removed from this project's list; chats started with it aren't affected. This can't be undone.",
-  "Prompt'u sil": "Delete prompt"
+  "Prompt'u sil": "Delete prompt",
+  "Ekranda projenin güncel hâli var. Yazdıkların kaybolmadı, geri dönebilirsin.": "You're looking at the current version. Your text isn't lost; you can go back to it.",
+  "Yazdıkların duruyor. Kaydet'e basarsan senin yazdıkların geçerli olur.": "Your text is still here. If you press Save, your version is kept.",
+  "Yazdıklarıma dön": "Back to my text",
+  "Güncel hâli yükle": "Load the current version"
 }
