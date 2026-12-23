@@ -512,8 +512,9 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   durumu sekmede hatırlanır (`STORAGE_KEYS.chatHistoryOpen`), yeni oturumda kapalı. Panelde **Yeni sohbet**, geçmişte
   arama ve kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
   Başlık satırında açık konuşmanın başlığı (yoksa "Yeni sohbet"). Geniş ekranda panel kapalıyken başlıkta Geçmiş'in
-  yanında **+ Yeni sohbet** (SBN): açık sohbet yoksa pasif; panel açıkken başlıkta yok (panelde
-  var). Yazma alanında Yeni sohbet düğmesi yok; Dene ve koleksiyon sohbetinde çubuktaki Yeni sohbet. Mobilde geçmiş düğmesi ("Geçmişi aç") çekmeceyi açar, başlık satırında ayrıca Yeni sohbet (+).
+  yanında **+ Yeni sohbet** (SBN): açık sohbet yoksa pasif; panel açıkken başlıkta yok (panelde var). Yazma alanında
+  Yeni sohbet düğmesi yok; Dene ve koleksiyon sohbetinde çubuktaki Yeni sohbet. Mobilde geçmiş düğmesi ("Geçmişi aç")
+  çekmeceyi açar, başlık satırında ayrıca Yeni sohbet ("+"; açık sohbet yoksa o da pasif).
   Sohbetleri yalnızca kişi görür (ADR-032).
 - **Kişisel projeler (KPA, ADR-110; yeri PJY):** ana menüde Sohbet'in altında **Projeler** girişi (klasör simgesi). Giriş
   kişinin sohbet izni varken, kurumda genel asistan açık ve proje sınırı 0'dan büyükken görünür; kurum yüklenene kadar
@@ -525,11 +526,12 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   kartı: saklanan metin (kayıtta maskelendiyse maskeli hâli; ekranda ayrıca not yok), "N / M karakter", talimat yoksa ne
   yazılacağı. İlk iletiyle başlık ve kart kalkar, yazışma düzenine geçilir (akan cevap kesilmez); proje sohbetinin
   üstünde "<ad> projesinde · proje talimatıyla", başlık satırında konum "Projeler › <ad>" / "<ad> › <sohbet>" (parçalar
-  tıklanır) ve **Yeni sohbet** (aynı projede; açık sohbet yoksa pasif, dar ekranda "+"). Proje sayfasında Geçmiş paneli
-  yok; saklama notları genel sohbetle aynı (`ChatSurface`). Yeni sohbet `project_id` ile açılır; devamda
-  yalnızca `conversation_id` gider (proje sunucuda konuşmadan). Sohbet ekranının geçmişinde proje sohbeti proje adıyla,
-  basınca proje sayfasında açılır. **Form** (yeni ve düzenle tek diyalog; react-hook-form + zod): ad 1–80, talimat isteğe bağlı,
-  sınırı ve sayacı kurumdan (`project_instructions_chars`); `POST` `Idempotency-Key`, düzenlemede yalnızca değişen alan.
+  tıklanır) ve **Yeni sohbet** (aynı projede; dar ekranda "+"; açık sohbet yoksa ikisi de pasif). Proje sayfasında Geçmiş
+  paneli yok; saklama notları genel sohbetle aynı (`ChatSurface`). Yeni sohbet `project_id` ile açılır; devamda yalnızca
+  `conversation_id` gider (proje sunucuda konuşmadan). Sohbet ekranının geçmişinde proje sohbeti proje adıyla, basınca
+  proje sayfasında açılır. **Form** (yeni ve düzenle tek diyalog; react-hook-form + zod): ad 1–80, talimat isteğe
+  bağlı, sınırı ve sayacı kurumdan (`project_instructions_chars`); `POST` `Idempotency-Key`, düzenlemede yalnızca
+  değişen alan.
   Kayıtta koruma engeli talimatın altında talimata özgü metinle (`errorMessage(error, "instructions")`), sınır dolu /
   koruma servisi yok formun altında. **Silme onayı** sohbet sayısıyla (`conversation_count`): "Projeyi ve N sohbeti sil".
   **404** `project_not_found`: "Proje bulunamadı" (varlığı ele vermez, kurum yöneticilerinin de açamadığını söyler).

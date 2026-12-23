@@ -35,7 +35,7 @@ export function ChatHeader({
   crumbs: Crumb[]
   /** "Yeni sohbet" (geniş ekran) ve "+" (dar ekran); projede aynı projede */
   onNew: () => void
-  /** Açık sohbet varsa; yoksa düğme pasif */
+  /** Açık sohbet varsa; yoksa iki düğme de pasif */
   canStartNew: boolean
 }) {
   const { t } = useTranslation()
@@ -83,7 +83,14 @@ export function ChatHeader({
         </SidePanel>
       )}
       <ChatTitle crumbs={crumbs} />
-      <Button variant="ghost" size="icon" className="size-11 md:hidden" aria-label={t("Yeni sohbet")} onClick={onNew}>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-11 md:hidden"
+        aria-label={t("Yeni sohbet")}
+        disabled={!canStartNew}
+        onClick={onNew}
+      >
         <PlusIcon aria-hidden />
       </Button>
     </div>

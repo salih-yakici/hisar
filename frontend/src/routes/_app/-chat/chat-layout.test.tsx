@@ -222,6 +222,21 @@ describe("Sohbet › başlıkta Yeni sohbet", () => {
   })
 })
 
+describe('Sohbet › dar ekranda "+"', () => {
+  /** Metinsiz "Yeni sohbet": başlıktaki "+" */
+  const plus = () => screen.getAllByRole("button", { name: "Yeni sohbet" }).filter((b) => !b.textContent?.trim())
+
+  it("boş sohbette pasif; açık sohbette boş sohbete götürür (PJY devri)", async () => {
+    stubApi(routes({ "/conversations": [CONVERSATION], [`/conversations/${CONV_ID}`]: DETAIL }))
+    const { router } = await renderRoute(`${PAGE}&conversation=${CONV_ID}`, MEMBER)
+    await screen.findByText("Kıdeme göre 14 ile 26 gün.")
+    expect(plus()).toHaveLength(1)
+    await userEvent.click(plus()[0])
+    await waitFor(() => expect(router.state.location.search).toEqual({ assistant: "general" }))
+    await waitFor(() => expect(plus()[0]).toBeDisabled())
+  })
+})
+
 describe("Sohbet › uzun ileti sınırı kurumdan (GSA Kabul 6)", () => {
   it("kurumun sınırı (10.000) uygulanır: aşınca uyarı ve Gönder kapalı", async () => {
     stubApi(routes({ "/tenants/me": { ...TENANT, limits: { ...TENANT.limits, chat_message_max_chars: 10000 } } }))

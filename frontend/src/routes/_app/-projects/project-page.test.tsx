@@ -70,7 +70,16 @@ describe("Proje › 404, 403 ve kapalı kurum", () => {
     await renderRoute(PAGE, MEMBER)
     expect(await screen.findByRole("heading", { name: "Proje bulunamadı" })).toBeInTheDocument()
     expect(screen.getByText(/silinmiş ya da sana ait değil.*kurum yöneticileri de açamaz/)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Projelerime dön" })).toBeInTheDocument()
+  })
+
+  it("404'te Projelerime dön: Tüm projeler, adres geçmişte yerini bırakır (geri tuşu bulunmayan projeye dönmez)", async () => {
+    stubApi(routes({ [`/projects/${PID}`]: apiError(404, "project_not_found") }))
+    const { router } = await renderRoute(PAGE, MEMBER)
+    const back = await screen.findByRole("button", { name: "Projelerime dön" })
+    const length = router.history.length
+    await userEvent.click(back)
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects"))
+    expect(router.history.length).toBe(length)
   })
 
   it("403 projects_disabled: projelerin silinmediğini söyler", async () => {

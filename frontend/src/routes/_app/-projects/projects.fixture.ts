@@ -32,7 +32,7 @@ export const project = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 const SECOND = project({ id: PID2, name: "Tedarikçi sözleşmeleri", instructions: "", conversation_count: 0 })
-export const CONVERSATION = {
+const CONVERSATION = {
   id: CID,
   title: "Bölge bazında düşüşün nedenleri",
   target_kind: "general",
@@ -43,7 +43,7 @@ export const CONVERSATION = {
   updated_at: "2026-12-20T09:00:00Z",
   project_id: PID,
 }
-export const DETAIL = {
+const DETAIL = {
   conversation: CONVERSATION,
   messages: [
     { role: "user", content: "Düşüş neden?", seq: 1, sources: [], created_at: null },
@@ -65,7 +65,7 @@ export const routes = (over: Routes = {}): Routes => ({
 export const asksProjects = (fetch: { mock: { calls: unknown[][] } }) =>
   fetch.mock.calls.some(([url]) => /\/projects(\/|$|\?)/.test(String(url)))
 /** Yayımlı asistan (genel sohbet kapalı kurumda dönüş hedefi) */
-export const ASSISTANT = {
+const ASSISTANT = {
   id: "a1",
   slug: "hukuk",
   name: "Hukuk asistanı",

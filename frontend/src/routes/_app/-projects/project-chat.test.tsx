@@ -20,6 +20,8 @@ const bodyOf = (fetch: ReturnType<typeof stubApi>, path: string): unknown => {
 /** Başlıktaki metinli "Yeni sohbet"; dar ekrandaki "+" de aynı adlı ve jsdom CSS uygulamaz */
 const headerNew = () =>
   screen.getAllByRole("button", { name: "Yeni sohbet" }).filter((b) => b.textContent?.trim() === "Yeni sohbet")
+/** Dar ekrandaki "+": metni yok, adı `aria-label` */
+const narrowNew = () => screen.getAllByRole("button", { name: "Yeni sohbet" }).filter((b) => !b.textContent?.trim())
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -61,6 +63,8 @@ describe("Proje › gezinme", () => {
     const { router } = await renderRoute(CHAT, MEMBER)
     await screen.findByText(ANSWER)
     expect(headerNew()).toHaveLength(1)
+    expect(narrowNew()).toHaveLength(1)
+    expect(narrowNew()[0]).toBeEnabled()
     expect(screen.queryByRole("button", { name: "Geçmiş" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Geçmişi aç" })).toBeNull()
     await userEvent.click(headerNew()[0])
@@ -68,6 +72,7 @@ describe("Proje › gezinme", () => {
     expect(router.state.location.pathname).toBe(PAGE)
     expect(await screen.findByRole("heading", { name: "Çeyrek satış raporu" })).toBeInTheDocument()
     expect(headerNew()[0]).toBeDisabled()
+    expect(narrowNew()[0]).toBeDisabled()
   })
 
   it("konum: sohbetten projeye, projeden Projeler'e; geri tuşu projeye ve sohbete döner", async () => {
