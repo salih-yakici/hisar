@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useFocusReturn } from "@/hooks/use-focus-return"
 import { ApiError } from "@/lib/api-error"
 import { errorMessage } from "@/lib/errors"
 import type { Project, ProjectShares } from "../api"
@@ -44,10 +45,12 @@ export function ShareDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const { t } = useTranslation()
+  const focus = useFocusReturn()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-xl"
+        {...focus}
         onEscapeKeyDown={(e) => clearsSearch(e.target) && e.preventDefault()}
       >
         <DialogHeader>

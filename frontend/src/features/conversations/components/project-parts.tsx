@@ -198,12 +198,12 @@ export function ProjectChats({
 }
 
 /** Yazma alanının alt çubuğunda asistan seçicinin yerinde: proje sohbeti yalnızca genel asistanla. */
-export function ProjectChip({ name }: { name: string }) {
+export function ProjectChip({ name }: { /** Projeye erişim kalktıysa `null`: ad yazılmaz */ name: string | null }) {
   const { t } = useTranslation()
   return (
     <span className="flex min-h-11 max-w-64 min-w-0 items-center gap-1.5 rounded-full bg-muted px-3 text-sm text-muted-foreground sm:min-h-9">
       <FolderIcon aria-hidden className="size-4 shrink-0" />
-      <span className="truncate">{t("Proje: {{name}}", { name })}</span>
+      <span className="truncate">{name === null ? t("Projesiz sohbet") : t("Proje: {{name}}", { name })}</span>
     </span>
   )
 }

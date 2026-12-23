@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useMutation, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -54,5 +55,29 @@ describe("ConfirmDialog", () => {
     await user.click(screen.getByRole("button", { name: "Aç" }))
     expect(screen.getByRole("alertdialog")).toBeInTheDocument()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("denetimli kullanımda (trigger yok) kapanınca odak açan düğmeye döner", async () => {
+    function Controlled() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <Button onClick={() => setOpen(true)}>Ayrıl</Button>
+          <ConfirmDialog
+            open={open}
+            onOpenChange={setOpen}
+            title="Ayrılsın mı?"
+            confirmLabel="Evet"
+            pendingLabel="…"
+            onConfirm={(close) => close()}
+          />
+        </>
+      )
+    }
+    render(<Controlled />)
+    await userEvent.click(screen.getByRole("button", { name: "Ayrıl" }))
+    expect(await screen.findByRole("button", { name: "Vazgeç" })).toHaveFocus()
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ayrıl" })).toHaveFocus())
   })
 })

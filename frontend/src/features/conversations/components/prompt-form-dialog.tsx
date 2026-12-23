@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { useFocusReturn } from "@/hooks/use-focus-return"
 import { applyServerError } from "@/lib/form-errors"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import type { ProjectPrompt } from "../api"
@@ -43,9 +44,10 @@ export function PromptFormDialog({
   /** Düzenlenen prompt; yoksa yeni */
   prompt?: ProjectPrompt
 }) {
+  const focus = useFocusReturn()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl" {...focus}>
         <PromptForm {...form} onClose={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>

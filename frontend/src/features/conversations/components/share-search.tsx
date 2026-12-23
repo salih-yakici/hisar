@@ -108,6 +108,7 @@ export function ShareSearch({
         />
         <Input
           ref={inputRef}
+          autoFocus // pencerenin asıl işi; liste sonradan yüklendiği için Radix odağı Kapat'a verirdi
           id={id}
           role="combobox"
           aria-expanded={open}

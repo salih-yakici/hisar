@@ -261,6 +261,19 @@ describe("Paylaş penceresi › tüm kurum", () => {
   })
 })
 
+describe("Paylaş penceresi › odak", () => {
+  it("açılınca arama alanında; kapanınca açan düğmede, ikinci açılışta da", async () => {
+    stub()
+    await loaded()
+    for (const again of [false, true]) {
+      if (again) await userEvent.keyboard("{Enter}")
+      await waitFor(() => expect(screen.getByRole("combobox", { name: "Kişi ya da departman ekle" })).toHaveFocus())
+      await userEvent.keyboard("{Escape}")
+      await waitFor(() => expect(screen.getByRole("button", { name: "Paylaş" })).toHaveFocus())
+    }
+  })
+})
+
 describe("Paylaş penceresi › çakışma", () => {
   it("bu sırada ayrılan geri eklenmez, eklediğim durur; yeniden Kaydet güncel sürümle tek adımda", async () => {
     let changed = false

@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { useFocusReturn } from "@/hooks/use-focus-return"
 import { ApiError } from "@/lib/api-error"
 import { errorMessage } from "@/lib/errors"
 import { applyServerError } from "@/lib/form-errors"
@@ -51,9 +52,10 @@ export function ProjectFormDialog({
   project?: Project
   onSaved?: (p: Project) => void
 }) {
+  const focus = useFocusReturn()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl" {...focus}>
         <ProjectForm
           project={project}
           onCancel={() => onOpenChange(false)}

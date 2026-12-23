@@ -114,6 +114,7 @@ describe("Erişim cevap sürerken kalkar", () => {
     expect(await screen.findByText("Üçüncü bölge arttı.")).toBeInTheDocument()
     expect(await screen.findByText(NOTE)).toBeInTheDocument()
     expect(screen.queryByText(/proje talimatıyla/)).toBeNull()
+    expect(screen.getByText("Projesiz sohbet")).toBeInTheDocument()
     const nav = screen.getByRole("navigation", { name: "Konum" })
     expect(within(nav).queryByRole("button", { name: NAME })).toBeNull()
     // Projede artık sohbet açılamaz: yeni sohbet genel sohbette

@@ -126,7 +126,7 @@ export function ChatSurface({
       speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
       banner={
         (orphan || lost) && (
-          <p role="status" className="rounded-md bg-warning/10 px-2.5 py-1.5 text-label text-warning">
+          <p role="status" className="rounded-md bg-warning/10 px-2.5 py-1.5 text-label text-foreground">
             {lost
               ? t(
                   "Bu sohbetin açıldığı projeye artık erişimin yok. Sohbetin sende kalır ve devam edebilirsin; yeni cevaplara proje talimatı eklenmez."

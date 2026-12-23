@@ -565,7 +565,7 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   hatayla biter, soru ekranda kalır.
 - **Paylaş penceresi (PPY; yalnızca sahip):** başlıktaki Paylaş ya da "kimler görüyor" bağlantısı açar; liste her açılışta
   sunucudan okunur (`GET /projects/{id}/shares`). **Arama** (kişi ve departman, `POST /projects/share-candidates`): en az
-  2 harf, yazma 300 ms durunca; ↑ ↓ Enter ile eklenir, Esc önce aramayı temizler; listede olanlar çıkmaz; metin adrese
+  2 harf, yazma 300 ms durunca; pencere açılınca odak buradadır, kapanınca açan düğmeye döner; ↑ ↓ Enter ile eklenir, Esc önce aramayı temizler; listede olanlar çıkmaz; metin adrese
   yazılmaz. Yeni eklenen "Görüntüleyebilir" başlar. **Tüm kurum** anahtarı yalnızca görüntüleme verir;
   `conversations.projects.share_org` izni olmayan açamaz (nedeni yazılı), açık projeyi kapatabilir. Değişiklikler
   taslakta, Kaydet'le tek istekte (`PUT`, `version`) gider. Erişim kaldırılıyor ya da kurum kapatılıyorsa önce **onay**:

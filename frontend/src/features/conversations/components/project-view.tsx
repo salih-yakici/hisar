@@ -166,7 +166,7 @@ export function ProjectView({
                 />
               </div>
             ),
-            tools: lost ? null : <ProjectChip name={p.name} />,
+            tools: <ProjectChip name={lost ? null : p.name} />,
             onSend: () => setSent(true),
             prompts: lost ? undefined : { items: prompts.data, error: prompts.error, onRetry: retryPrompts },
             composerRef: composer,
