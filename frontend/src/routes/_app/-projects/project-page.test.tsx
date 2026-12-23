@@ -64,6 +64,29 @@ describe("Proje sayfası › dört durum", () => {
   })
 })
 
+describe("Proje sayfası › uzun talimat (PPY)", () => {
+  const LONG = Array.from({ length: 40 }, (_, i) => `${i + 1}. kural: kısa yaz.`).join("\n")
+
+  it("Tümünü oku: talimatın tamamı pencerede, Esc'te odak düğmeye döner", async () => {
+    stubApi(routes({ [`/projects/${PID}`]: project({ instructions: LONG }) }))
+    await renderRoute(PAGE, MEMBER)
+    expect(await screen.findByText(/\/ 20\.000 karakter/)).toBeInTheDocument()
+    const open = screen.getByRole("button", { name: "Tümünü oku" })
+    await userEvent.click(open)
+    const dialog = await screen.findByRole("dialog", { name: "Proje talimatı" })
+    expect(within(dialog).getByRole("region", { name: "Proje talimatı" }).textContent).toBe(LONG)
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(open).toHaveFocus())
+  })
+
+  it("kısa talimatta Tümünü oku yok", async () => {
+    stubApi(routes())
+    await renderRoute(PAGE, MEMBER)
+    expect(await screen.findByText(/Tabloları bölge sırasıyla ver/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Tümünü oku" })).toBeNull()
+  })
+})
+
 describe("Proje › 404, 403 ve kapalı kurum", () => {
   it("404: varlığı ele vermeyen metin, kurum yöneticisini anar", async () => {
     stubApi(routes({ [`/projects/${PID}`]: apiError(404, "project_not_found") }))

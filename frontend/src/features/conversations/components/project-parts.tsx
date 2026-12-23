@@ -12,6 +12,7 @@ import type { Conversation } from "@/lib/chat/api"
 import { messageForCode } from "@/lib/errors"
 import { formatDate, formatNumber } from "@/lib/format"
 import type { Project } from "../api"
+import { InstructionsReader, isLongInstructions } from "./instructions-reader"
 
 export function ProjectHeader({
   project,
@@ -44,7 +45,7 @@ export function ProjectHeader({
   )
 }
 
-/** Talimat kartı: saklanan metin (maskelendiyse maskeli hâli), uzunluğu ve kurumun sınırı. */
+/** Talimat kartı: saklanan metin (maskelendiyse maskeli hâli), uzunluğu ve kurumun sınırı; uzunsa "Tümünü oku" (PPY). */
 export function InstructionsCard({ project, max, onEdit }: { project: Project; max: number; onEdit: () => void }) {
   const { t } = useTranslation()
   const text = project.instructions
@@ -64,9 +65,12 @@ export function InstructionsCard({ project, max, onEdit }: { project: Project; m
       {text ? (
         <>
           <p className="line-clamp-[10] text-label break-words whitespace-pre-line">{text}</p>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {t("{{n}} / {{max}} karakter", { n: formatNumber(messageLength(text)), max: formatNumber(max) })}
-          </span>
+          <div className="flex flex-wrap items-center gap-x-3">
+            <span className="flex-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+              {t("{{n}} / {{max}} karakter", { n: formatNumber(messageLength(text)), max: formatNumber(max) })}
+            </span>
+            {isLongInstructions(text) && <InstructionsReader text={text} />}
+          </div>
         </>
       ) : (
         <p className="text-label text-muted-foreground">

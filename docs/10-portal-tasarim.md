@@ -523,15 +523,17 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   sayısı ve güncelleme tarihi), "N / M proje", Yeni proje; dört durum. **Proje sayfası:** ad, "Yalnızca sen görürsün ·
   N sohbet", Düzenle / Sil; yazma alanı (asistan seçicinin yerinde "Proje: <ad>" çipi; proje sohbeti yalnızca genel
   asistanla), altında "Bu projedeki sohbetler" (`GET /conversations?project_id=`), yanda (dar ekranda altta) talimat
-  kartı: saklanan metin (kayıtta maskelendiyse maskeli hâli; ekranda ayrıca not yok), "N / M karakter", talimat yoksa ne
-  yazılacağı. İlk iletiyle başlık ve kart kalkar, yazışma düzenine geçilir (akan cevap kesilmez); proje sohbetinin
-  üstünde "<ad> projesinde · proje talimatıyla", başlık satırında konum "Projeler › <ad>" / "<ad> › <sohbet>" (parçalar
+  kartı: saklanan metin (kayıtta maskelendiyse maskeli hâli; ekranda ayrıca not yok), "N / M karakter", uzunsa **Tümünü
+  oku** (metnin tamamı geniş, içinde kayan pencerede; PPY), talimat yoksa ne yazılacağı. İlk iletiyle başlık ve kart
+  kalkar, yazışma düzenine geçilir (akan cevap kesilmez); proje sohbetinin üstünde
+  "<ad> projesinde · proje talimatıyla", başlık satırında konum "Projeler › <ad>" / "<ad> › <sohbet>" (parçalar
   tıklanır) ve **Yeni sohbet** (aynı projede; dar ekranda "+"; açık sohbet yoksa ikisi de pasif). Proje sayfasında Geçmiş
   paneli yok; saklama notları genel sohbetle aynı (`ChatSurface`). Yeni sohbet `project_id` ile açılır; devamda yalnızca
   `conversation_id` gider (proje sunucuda konuşmadan). Sohbet ekranının geçmişinde proje sohbeti proje adıyla, basınca
   proje sayfasında açılır. **Form** (yeni ve düzenle tek diyalog; react-hook-form + zod): ad 1–80, talimat isteğe
   bağlı, sınırı ve sayacı kurumdan (`project_instructions_chars`); `POST` `Idempotency-Key`, düzenlemede yalnızca
-  değişen alan.
+  değişen alan. Pencere geniş, talimat kutusu kendi içinde kayar; sınır aşılınca metin kesilmez, sayaç kaç karakter fazla
+  olduğunu söyler ve Kaydet kapanır (PPY; sınır sonradan düştüyse değişmeyen talimat adı değiştirmeyi engellemez).
   Kayıtta koruma engeli talimatın altında talimata özgü metinle (`errorMessage(error, "instructions")`), sınır dolu /
   koruma servisi yok formun altında. **Silme onayı** sohbet sayısıyla (`conversation_count`): "Projeyi ve N sohbeti sil".
   **404** `project_not_found`: "Proje bulunamadı" (varlığı ele vermez, kurum yöneticilerinin de açamadığını söyler).

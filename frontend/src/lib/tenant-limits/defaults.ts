@@ -38,5 +38,5 @@ export const TENANT_LIMITS_DEFAULT: TenantLimits = {
   chat_message_max_chars: 60000,
   // Kişisel projeler (KPA): kişi başına proje (0 = kurumda kapalı) ve talimat uzunluğu; yanıtta ek alan
   projects_per_user: 20,
-  project_instructions_chars: 4000,
+  project_instructions_chars: 20000,
 }

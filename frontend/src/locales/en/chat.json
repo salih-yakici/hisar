@@ -188,5 +188,9 @@
   "Talimat en çok {{max}} karakter olabilir. Kısaltıp yeniden kaydet.": "Instructions can be at most {{max}} characters. Shorten them and save again.",
   "Genel sohbet kurumunda kapalı": "General chat is turned off in your organization",
   "Projeler genel sohbetin içinde çalışır; kurum yöneticin genel sohbeti kapattığı için şu an açılamaz. Projelerin silinmedi; genel sohbet yeniden açıldığında burada görünür.": "Projects run inside general chat; your organization admin has turned general chat off, so they can't be opened right now. Your projects weren't deleted; they'll show up here when general chat is turned back on.",
-  "Sohbete dön": "Back to chat"
+  "Sohbete dön": "Back to chat",
+  "Sınırı {{over}} karakter aştın · {{n}} / {{max}} karakter": "{{over}} characters over the limit · {{n}} / {{max}} characters",
+  "Sınır aşıldı; kısaltmadan kaydedilemez.": "Over the limit; shorten the text to save.",
+  "Tümünü oku": "Read all",
+  "Bu projedeki her sohbette cevaplara eklenir.": "Added to answers in every chat in this project."
 }

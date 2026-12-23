@@ -9,7 +9,7 @@ export const limits = (over: Record<string, number> = {}) => ({
   chat_attachments_per_message: 3,
   voice_call_retention_days: 30,
   projects_per_user: 20,
-  project_instructions_chars: 4000,
+  project_instructions_chars: 20000,
   ...over,
 })
 export const TENANT = {
