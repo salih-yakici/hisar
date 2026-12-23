@@ -19,8 +19,10 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.wiring import guard as wiring
 from hisar_core import errors
 from hisar_core.identity import Actor, Principal, Role
+from hisar_core.limits import Limit
 from modules.guard.contract import Category, Mode, Policy, RuleAction, Rules
 from modules.guard.domain.engine import Judgement
+from modules.guard.ports import JudgeUnavailableError
 from modules.guard.services.activity import ActivityService
 from modules.guard.services.checks import ChecksService
 from modules.guard.services.profiles import ProfilesService
@@ -80,7 +82,7 @@ async def test_admin_and_other_tenant_cannot_see(client, idp, world, guard):
 
 async def test_invalid_input_disabled_blocked_and_unauthenticated(client, idp, world, guard):
     await _setup(client, idp, world)
-    for body in ({"name": ""}, {"name": "x" * 81}, {"name": "A", "instructions": "x" * 4001}, {}):
+    for body in ({"name": ""}, {"name": "x" * 81}, {"name": "A", "instructions": "x" * 20_001}, {}):
         r = await client.post("/projects", json=body, headers=CSRF)
         assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), body
     pid = (await _create(client, {"name": "A"}))["id"]
@@ -136,7 +138,8 @@ async def real_guard(client, monkeypatch):
     `get_guard_checks`'i değişmeden ona HTTP ile bağlanır (`app.state.http` → `ASGITransport`). Etkinlik ucu aynı guard
     deposunu okur."""
     store = GuardStore()
-    scope = fake_scope(store, DEFAULTS)
+    limits = dict(DEFAULTS)
+    scope = fake_scope(store, limits)
     activity = ActivityService(scope, Timezones())
     judge = FakeJudge(Judgement(frozenset({Category.THREAT}), frozenset()))
     guard_app = FastAPI()
@@ -152,7 +155,7 @@ async def real_guard(client, monkeypatch):
     assert wiring.get_guard_checks not in portal.dependency_overrides
     async with httpx.AsyncClient(mounts={GUARD_URL: httpx.ASGITransport(app=guard_app)}) as http:
         monkeypatch.setattr(portal.state, "http", http)
-        yield SimpleNamespace(store=store, scope=scope)
+        yield SimpleNamespace(store=store, scope=scope, limits=limits, judge=judge)
 
 
 async def test_instructions_screened_over_http_and_counted(client, idp, world, real_guard, caplog):
@@ -181,3 +184,36 @@ async def test_instructions_screened_over_http_and_counted(client, idp, world, r
     assert "kartal" not in caplog.text and TCKN not in caplog.text and "Madde madde" not in caplog.text
     await _setup(client, idp, world, slug="globex")                    # başka kurumun yöneticisi
     assert (await client.get("/guardrails/activity", params={"days": 7})).json()["rows"] == []
+
+
+async def test_long_instructions_are_judged_whole_and_bounded(client, idp, world, real_guard, caplog):
+    """PPY: 20.000 karakterlik talimat açılır ve bütün pencereleriyle yargılanır (4 çağrı, Etkinlik'e tek satır); yalnız
+    ortadaki pencerede denetlenemeyen metin 503, proje yok. Kurum `guard_check_max_chars`'ı talimat sınırının altına
+    çektiyse 422 `guard_text_too_long` (denetmen Aşama 1 notu 4)."""
+    t = await _setup(client, idp, world)
+    world.project_instructions_chars = 20_000
+    owner = Principal(t.id, Actor.USER, "kc-owner", Role.OWNER)
+    profiles = ProfilesService(real_guard.scope, PACK)
+    [default] = await profiles.list(owner)
+    rules = Rules(input={Category.THREAT: RuleAction.FLAG})
+    await profiles.update(owner, default.id, default.name, Policy(rules, Mode.ENFORCE, "Hayır."), None)
+    caplog.set_level(logging.DEBUG)
+    long = ("Madde madde yaz. " * 1200)[:20_000].strip()
+    made = await _create(client, {"name": "Uzun", "instructions": long})
+    assert made["instructions"] == long and len(real_guard.judge.calls) == 4
+    assert [n for n in real_guard.store.activity.values()] == [1]
+    judge = real_guard.judge.judge
+
+    async def middle_fails(tenant_id, side, text, *args):
+        if "ORTA" in text:
+            raise JudgeUnavailableError("timeout")
+        return await judge(tenant_id, side, text, *args)
+    real_guard.judge.judge = middle_fails
+    broken = long[:9_000] + "ORTA" + long[9_004:]
+    r = await client.post("/projects", json={"name": "Yeni", "instructions": broken}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (503, "guard_service_unavailable")
+    real_guard.limits[Limit.GUARD_CHECK_MAX_CHARS] = 5_000
+    r = await client.post("/projects", json={"name": "Yeni", "instructions": long}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "guard_text_too_long")
+    assert [p["name"] for p in (await client.get("/projects")).json()] == ["Uzun"]
+    assert "Madde madde" not in caplog.text and "ORTA" not in caplog.text

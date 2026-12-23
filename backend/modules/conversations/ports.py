@@ -17,6 +17,7 @@ from modules.conversations.contract import (
     Feedback,
     FeedbackInput,
     Project,
+    ProjectPrompt,
     Satisfaction,
     StoredMessage,
     Target,
@@ -144,6 +145,26 @@ class ProjectRepository(Protocol):
         ...
 
 
+class ProjectPromptRepository(Protocol):
+    """Projenin hazır prompt'ları (göç 0130, PPY): her işlem projeye süzülü; projenin sahibini servis denetler."""
+
+    async def list(self, project_id: UUID) -> list[ProjectPrompt]: ...
+
+    async def lock_project(self, project_id: UUID) -> bool:
+        """Projeye eklemeleri işlem sonuna kadar sıralar (sayı sınırı aşılmaz); proje yoksa False."""
+        ...
+
+    async def count(self, project_id: UUID) -> int: ...
+
+    async def get(self, project_id: UUID, prompt_id: UUID) -> ProjectPrompt | None: ...
+
+    async def create(self, project_id: UUID, name: str, body: str) -> ProjectPrompt: ...
+
+    async def update(self, project_id: UUID, prompt_id: UUID, name: str, body: str) -> ProjectPrompt | None: ...
+
+    async def delete(self, project_id: UUID, prompt_id: UUID) -> bool: ...
+
+
 class AttachmentRepository(Protocol):
     """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin ya da resim anahtarı (göç 0126, GR); yalnızca sahibi,
     bağlanmamışken silinebilir."""
@@ -199,6 +220,8 @@ class ConversationsUnit(Protocol):
     def attachments(self) -> AttachmentRepository: ...
     @property
     def projects(self) -> ProjectRepository: ...
+    @property
+    def project_prompts(self) -> ProjectPromptRepository: ...
     @property
     def feedback(self) -> FeedbackRepository: ...
     @property

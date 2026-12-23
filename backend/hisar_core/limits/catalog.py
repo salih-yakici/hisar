@@ -201,7 +201,8 @@ class Limit(StrEnum):
     CHAT_ATTACHMENTS_PER_HOUR = "chat_attachments_per_hour"
     IMAGE_INPUT_ALLOWED = "image_input_allowed"                   # GR K4: 1 → kurumda sohbette resim (kurumun kararı)
     PROJECTS_PER_USER = "projects_per_user"                       # KPA: kişinin projesi (0 = kurumda kapalı)
-    PROJECT_INSTRUCTIONS_CHARS = "project_instructions_chars"     # KPA: proje talimatı (karakter; tavan 4.000)
+    PROJECT_INSTRUCTIONS_CHARS = "project_instructions_chars"     # KPA: proje talimatı (karakter; tavan 20.000)
+    PROJECT_PROMPTS_MAX = "project_prompts_max"                   # PPY: projenin hazır prompt sayısı (0 = eklenemez)
     USER_MONTHLY_TOKENS = "user_monthly_tokens"                   # KK: kişi başına aylık token (0 = sınırsız)
     USER_BUDGET_WARN_PCT = "user_budget_warn_pct"                 # KK: kişiye uyarı eşiği (aylık sınırın yüzdesi)
     VALUE_MINUTES_PER_RUN = "value_minutes_per_run"               # KK-C: değer raporu, bir işin önerilen kazancı (dk)
@@ -324,8 +325,10 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.PLAN_ESCALATE_AFTER_CALLS: (0, 64),
     # GSA (K4): portal ileti sınırı; üst sınır saklama CHECK'i ve agent-service ileti tavanı (100.000, göçsüz)
     Limit.CHAT_MESSAGE_MAX_CHARS: (1000, 100_000),
-    # KPA (ADR-110): talimat tavanı saklama CHECK'i (göç 0128); 0 = yalnızca adlı proje (talimat yazılamaz)
-    Limit.PROJECT_INSTRUCTIONS_CHARS: (0, 4000),
+    # KPA (ADR-110): talimat tavanı saklama CHECK'i (göç 0130, PPY) ve `guard_check_max_chars` varsayılanı; 0 = yalnızca
+    # adlı proje (talimat yazılamaz)
+    Limit.PROJECT_INSTRUCTIONS_CHARS: (0, 20_000),
+    Limit.PROJECT_PROMPTS_MAX: (0, 50),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

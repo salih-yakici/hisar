@@ -218,4 +218,5 @@ chat_attachments_per_hour = 30       # ADR-038: kişi başına saatlik ek yükle
 chat_message_max_chars = 60000       # GSA (K4): portal sohbetinde bir iletinin metni (~40 sayfa; panel 1.000–100.000); gömülü pencereye uygulanmaz (4.000 sabit); önerilen varsayılan
 projects_per_user = 20               # KPA (ADR-110): kişinin genel sohbette açabileceği proje; 0 = kurumda projeler kapalı (veri silinmez) — önerilen varsayılan
 project_instructions_chars = 4000    # KPA (ADR-110): proje talimatının uzunluğu (karakter; tavan 4.000, kayıtta koruma denetiminden geçer) — önerilen varsayılan
+project_prompts_max = 20             # PPY (ADR-110 Ek 1): bir projedeki hazır prompt sayısı (panel 0–50); 0 = yeni prompt eklenemez, var olanlar kalır — önerilen varsayılan
 image_input_allowed = 1              # GR (K4): 1 → kurumda sohbette resim (her yol); kurum ayarlarını değiştiren açar / kapatır, operatör değiştiremez (önerilen varsayılan)

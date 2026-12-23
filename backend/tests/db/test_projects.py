@@ -103,7 +103,7 @@ async def test_owner_only_repository_and_conversation_binding(app_sessions, supe
     with pytest.raises(IntegrityError, match="conversations_project_general"):
         async with tenant_session(app_sessions, t) as s:
             await _conversation(s, t, owner, project.id, kind="assistant", assistant=assistant)
-    for name, instructions in (("", ""), ("x" * 81, ""), ("Ad", "x" * 4001)):           # saklama CHECK'i
+    for name, instructions in (("", ""), ("x" * 81, ""), ("Ad", "x" * 20_001)):           # saklama CHECK'i
         with pytest.raises(IntegrityError):
             async with tenant_session(app_sessions, t) as s:
                 await PgProjectRepository(s, t).create(owner, name, instructions)

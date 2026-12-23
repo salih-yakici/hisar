@@ -31,7 +31,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "voice_profiles", "voice_consents", "voice_syntheses", "voice_batches", "voice_batch_items",
                  "voice_design_candidates", "voice_calls", "voice_call_turns",
                  "guard_profiles", "guard_floors", "guard_activity", "web_search_usage",
-                 "presentation_templates", "general_assistant_collections", "projects"]
+                 "presentation_templates", "general_assistant_collections", "projects", "project_prompts"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -311,8 +311,9 @@ async def restore_head(pg: PostgresContainer, sessions, tenants: dict[str, dict]
 
 async def _seed_late(sessions, tenant: uuid.UUID) -> None:
     """Göç turu testlerinin düşürdüğü en yeni tabloların tohumu (KS guard, WA `web_search_usage`, SM
-    `presentation_templates`, GY `general_assistant_collections`, KPA `projects`); turdan sonra `restore_head` yeniden
-    çağırır. Tekrar çağrılabilir: satırı duran tohuma dokunulmaz. Yeni en yeni tablo tohumu buraya eklenir."""
+    `presentation_templates`, GY `general_assistant_collections`, KPA `projects`, PPY `project_prompts`); turdan
+    sonra `restore_head` yeniden çağırır. Tekrar çağrılabilir: satırı duran tohuma dokunulmaz. Yeni en yeni tablo
+    tohumu buraya eklenir."""
     await _seed_guard(sessions, tenant)
     async with tenant_session(sessions, tenant) as s:
         await s.execute(text("INSERT INTO web_search_usage (tenant_id, period_start, assistant_slug, searches) "
@@ -320,6 +321,7 @@ async def _seed_late(sessions, tenant: uuid.UUID) -> None:
     await seed_presentation_template(sessions, tenant)
     await seed_general_link(sessions, tenant)
     await seed_project(sessions, tenant)
+    await seed_project_prompt(sessions, tenant)
 
 
 async def seed_project(sessions, tenant: uuid.UUID) -> None:
@@ -330,6 +332,16 @@ async def seed_project(sessions, tenant: uuid.UUID) -> None:
             "INSERT INTO projects (tenant_id, id, user_id, name, instructions) SELECT :t, :i, id, 'Tohum projesi', "
             "'Tohum talimatı' FROM users WHERE tenant_id = :t AND role = 'owner' ORDER BY created_at LIMIT 1 "
             "ON CONFLICT DO NOTHING"), {"t": tenant, "i": uuid.uuid5(tenant, "proje-tohum")})
+
+
+async def seed_project_prompt(sessions, tenant: uuid.UUID) -> None:
+    """Tohum projesinin bir hazır prompt'u (PPY, göç 0130); `seed_project`'ten sonra. Kimlik kurumdan türetilir, satır
+    varsa dokunulmaz (0130'un altına inen göç turundan sonra `restore_head` yeniden çağırır)."""
+    async with tenant_session(sessions, tenant) as s:
+        await s.execute(text(
+            "INSERT INTO project_prompts (tenant_id, id, project_id, name, body) VALUES (:t, :i, :p, 'Tohum prompt', "
+            "'Tohum metni') ON CONFLICT DO NOTHING"),
+            {"t": tenant, "i": uuid.uuid5(tenant, "prompt-tohum"), "p": uuid.uuid5(tenant, "proje-tohum")})
 
 
 async def seed_general_link(sessions, tenant: uuid.UUID) -> None:

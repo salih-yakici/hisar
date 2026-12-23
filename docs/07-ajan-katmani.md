@@ -236,7 +236,7 @@ güvenlik yönergelerini ve kurum talimatını değiştiremez, çelişirse onlar
 başlığıyla; genel sohbetin kurum talimatı tanımın son bölümü kalır, istemin `# Kurum talimatı` bölümü yerinde
 (`compose`, tanımdan önce). Proje varken genel sohbetin kurum notu "…; kullanıcının proje talimatıyla çelişirse bu
 talimat geçerli" diye genişler (üstteki proje bloğu "yukarıdakiler geçerli" ile üstün olmasın; ai-quality KPA §10);
-proje yokken not bugünkü. Uzunluk kurumun `project_instructions_chars` kısıtıyla (tavan 4.000) kırpılır — kayıt
+proje yokken not bugünkü. Uzunluk kurumun `project_instructions_chars` kısıtıyla (tavan 20.000) kırpılır — kayıt
 aynı sınırı uygular, kırpma kısıt sonradan düşürülünce eski uzun kayıt içindir. `projects_per_user = 0` ise talimat
 istemde yer almaz (portal da göndermez; ikinci hat). Proje yokken talimat bayt bayt bugünkü. Talimatın parçası
 olduğundan plan taslağına ve alt görevlere de geçer, kurum talimatı gibi. Metin loglanmaz; koruma denetimi kayıtta

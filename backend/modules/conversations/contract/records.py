@@ -62,8 +62,10 @@ class StoredMessage:
 
 
 # --- kişisel proje (KPA, ADR-110) -------------------------------------------------------------------------
-# Saklama CHECK'i (göç 0128); talimatın etkin sınırı kurumun `project_instructions_chars` kısıtı
-PROJECT_NAME_MAX, PROJECT_INSTRUCTIONS_MAX = 80, 4000
+# Saklama CHECK'i (göç 0128, 0130); talimatın etkin sınırı kurumun `project_instructions_chars` kısıtı
+PROJECT_NAME_MAX, PROJECT_INSTRUCTIONS_MAX = 80, 20_000
+# Hazır prompt'un saklama CHECK'i (göç 0130, PPY); metnin etkin sınırı kurumun `chat_message_max_chars` kısıtı
+PROJECT_PROMPT_NAME_MAX, PROJECT_PROMPT_BODY_MAX = 80, 100_000
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,16 @@ class Project:
     name: str
     instructions: str
     conversation_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class ProjectPrompt:
+    """Projenin hazır prompt'u (PPY): kişi seçince yazma kutusuna gelen metin. Sistem istemine girmez."""
+    id: UUID
+    name: str
+    body: str
     created_at: datetime
     updated_at: datetime
 

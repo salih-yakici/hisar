@@ -16,6 +16,7 @@ from modules.conversations.contract.records import (
     Conversation,
     Feedback,
     Project,
+    ProjectPrompt,
     QuestionInsightsView,
     StoredMessage,
     Target,
@@ -135,6 +136,27 @@ class Projects(Protocol):
     async def delete(self, actor: Principal, project_id: UUID) -> int:
         """Proje ve sohbetleri (iletiler, ekler, resimler) silinir; silinen sohbet sayısı."""
         ...
+
+
+class ProjectPrompts(Protocol):
+    """Projenin hazır prompt'ları (PPY): projeyi görmeyen (kurum yöneticisi dahil) 404 `project_not_found`, kurumda
+    projeler kapalıysa 403 `projects_disabled`. Kayıtta koruma denetimi yok (kullanıcı iletisi olarak gönderilince
+    geçitte denetlenir). Ad ve metin loglanmaz, denetim kaydına yazılmaz."""
+
+    async def list(self, actor: Principal, project_id: UUID) -> list[ProjectPrompt]:
+        """Eklenme sırasıyla."""
+        ...
+
+    async def create(self, actor: Principal, project_id: UUID, name: str, body: str) -> ProjectPrompt:
+        """`project_prompts_max` dolunca 409 `project_prompt_limit_reached`."""
+        ...
+
+    async def update(self, actor: Principal, project_id: UUID, prompt_id: UUID, *, name: str | None = None,
+                     body: str | None = None) -> ProjectPrompt:
+        """Verilen alanlar değişir; bu projede yoksa 404 `project_prompt_not_found`."""
+        ...
+
+    async def delete(self, actor: Principal, project_id: UUID, prompt_id: UUID) -> None: ...
 
 
 class Attachments(Protocol):

@@ -5,12 +5,19 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.conversations.domain.project import clean_instructions, clean_name, require_open
+from modules.conversations.domain.project import (
+    clean_instructions,
+    clean_name,
+    clean_prompt_body,
+    clean_prompt_name,
+    require_open,
+)
 from modules.conversations.services.projects import screened_text
 from modules.guard.contract import CheckResult, Mode, Verdict
 from tests.contracts.conversations.fakes.guard_checks import blocked, unchecked
 
-LIMITS = {Limit.PROJECTS_PER_USER: 20, Limit.PROJECT_INSTRUCTIONS_CHARS: 4000}
+LIMITS = {Limit.PROJECTS_PER_USER: 20, Limit.PROJECT_INSTRUCTIONS_CHARS: 20_000,
+          Limit.CHAT_MESSAGE_MAX_CHARS: 60_000}
 
 
 def _code(call) -> tuple[str, int]:
@@ -26,8 +33,21 @@ def test_name_and_instructions_limits():
     tight = {**LIMITS, Limit.PROJECT_INSTRUCTIONS_CHARS: 5}
     assert clean_instructions("x" * 5, tight) == "x" * 5
     assert _code(lambda: clean_instructions("x" * 6, tight)) == ("validation_error", 422)
-    loose = {**LIMITS, Limit.PROJECT_INSTRUCTIONS_CHARS: 9000}                 # saklama tavanı aşılmaz
-    assert _code(lambda: clean_instructions("x" * 4001, loose)) == ("validation_error", 422)
+    loose = {**LIMITS, Limit.PROJECT_INSTRUCTIONS_CHARS: 30_000}                 # saklama tavanı aşılmaz
+    assert _code(lambda: clean_instructions("x" * 20_001, loose)) == ("validation_error", 422)
+
+
+def test_prompt_name_and_body_limits():
+    """PPY: metnin sınırı tek iletinin sınırı; saklama tavanı (100.000) aşılmaz."""
+    assert clean_prompt_name("  Haftalık \n özet ") == "Haftalık özet"
+    assert _code(lambda: clean_prompt_name(" ")) == _code(lambda: clean_prompt_name("x" * 81)) \
+        == ("validation_error", 422)
+    assert clean_prompt_body("  Özetle\nmadde madde \n", LIMITS) == "Özetle\nmadde madde"
+    assert len(clean_prompt_body("x" * 60_000, LIMITS)) == 60_000
+    for body in ("  \n", "x" * 60_001):
+        assert _code(lambda b=body: clean_prompt_body(b, LIMITS)) == ("validation_error", 422)
+    loose = {**LIMITS, Limit.CHAT_MESSAGE_MAX_CHARS: 200_000}
+    assert _code(lambda: clean_prompt_body("x" * 100_001, loose)) == ("validation_error", 422)
 
 
 def test_zero_closes_projects():

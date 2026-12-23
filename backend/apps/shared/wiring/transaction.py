@@ -133,6 +133,7 @@ class PgTenantUnitOfWork:
         self.generated_files = tables.generated_files
         self.attachments = conversation_tables.attachments
         self.projects = conversation_tables.projects     # kişisel projeler (KPA)
+        self.project_prompts = conversation_tables.project_prompts      # hazır prompt'lar (PPY)
         self.webhooks = tables.webhooks
         self.memory = tables.memory                     # kullanıcı ve asistan belleği (AM5)
         self.tasks = tables.tasks                       # otonom görevler (OT O1)

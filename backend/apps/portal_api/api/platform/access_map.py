@@ -146,6 +146,10 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "DELETE /projects/{project_id}": (Perm.CHAT_USE,),
     "GET /projects/{project_id}": (Perm.CHAT_USE,),
     "PATCH /projects/{project_id}": (Perm.CHAT_USE,),
+    "GET /projects/{project_id}/prompts": (Perm.CHAT_USE,),
+    "POST /projects/{project_id}/prompts": (Perm.CHAT_USE,),
+    "DELETE /projects/{project_id}/prompts/{prompt_id}": (Perm.CHAT_USE,),
+    "PATCH /projects/{project_id}/prompts/{prompt_id}": (Perm.CHAT_USE,),
     # /settings (YT2: kurum rolleri ve grupları; K4 ayrıntısı — rolün izinleri, kendi erişimi — serviste)
     "GET /settings/groups": (Perm.USERS_VIEW,),
     "POST /settings/groups": (Perm.GROUPS_MANAGE,),
