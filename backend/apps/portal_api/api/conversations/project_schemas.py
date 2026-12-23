@@ -12,7 +12,7 @@ from modules.conversations.contract import (
     ProjectShareList,
     ShareLevel,
 )
-from modules.platform.contract import GROUP_PATH_MAX, MemberMatches
+from modules.platform.contract import GROUP_PATH_MAX, MEMBER_QUERY_MAX, MEMBER_QUERY_MIN, MemberMatches
 
 SHARES_MAX = 200                # şema tavanı (kısıt aralığının üst ucu); asıl sınır kurumun `project_shares_max`'ı
 
@@ -91,7 +91,8 @@ class SharedProjectsOut(OutModel):
 
 class ShareCandidatesIn(BaseModel):
     """Arama metni gövdede gider: adres satırı erişim loguna düşer."""
-    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=MEMBER_QUERY_MIN,
+                                            max_length=MEMBER_QUERY_MAX)]
 
 
 class ShareCandidateOut(OutModel):

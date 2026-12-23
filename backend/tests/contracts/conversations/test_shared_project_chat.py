@@ -10,10 +10,13 @@ Portalın sohbet ve proje sayfaları şuna dayanır (security §5 şart 2.3, 2.5
 - yetki her iletide yeniden okunur: erişim kalkınca ilk iletide `hisar_project` yok, yeniden paylaşılınca geri gelir;
 - erişimi kalkan sohbet geçmişte kalır: proje kimliği ve adı boş, `project_lost` doğru; silinen projede ikisi de yok;
 - cevap beklenirken erişim kalkarsa ya da proje silinirse başkasının sohbeti projesiz kaydedilir; kendi projesini
-  silen 404 alır ve sohbeti yazılmaz.
+  silen 404 alır ve sohbeti yazılmaz;
+- portalın ürettiği metadata harness'in kendi okuyucusundan (`run_context`) aynı talimat ve işaretle çıkar: alan adı
+  bir tarafta değişirse bellek sessizce açık kalırdı.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from types import SimpleNamespace
 from uuid import uuid4
@@ -26,6 +29,9 @@ from hisar_core.resource_access import effective_groups
 from modules.conversations.contract import GENERAL, ChatAnswer, ProjectShare, ShareLevel
 from modules.conversations.services.project_shares import ProjectShareService
 from modules.conversations.services.projects import ProjectService
+from modules.harness.domain.assistant import ProjectInstructions as RunInstructions
+from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.run_context import run_context
 from tests.contracts.conversations.fakes import FakeAssistantGateway, FakeGuardChecks, FakeStorageMasker
 from tests.contracts.conversations.support import fails, made, make_side, set_team
 from tests.contracts.conversations.test_conversations import _service
@@ -95,6 +101,24 @@ async def test_shared_flag_is_always_sent(app):
         await app.projects.update(friend, project.id, instructions="")            # boş talimat: işaret de yok
         for who, conversation in ((owner, chat), (friend, events[-1].conversation_id)):
             assert await _sent(app, who, conversation) == (conversation, None)
+
+
+async def test_harness_reads_what_the_portal_sends(app):
+    """Sözleşme bağı: gövde elle kurulmaz; portalın gönderdiği, JSON'dan geçip harness'in okuyucusuna girer."""
+    async with made(app.side) as m:
+        owner, friend = await m.person(), await m.person()
+        project = await app.projects.create(owner, "Bütçe", TEXT)
+        plain = await app.projects.create(owner, "Talimatsız")
+        await _share(app, owner, project.id, EVERYONE)
+        for who, project_id, expected in ((owner, project.id, RunInstructions(TEXT, shared=False)),
+                                          (friend, project.id, RunInstructions(TEXT, shared=True)),
+                                          (owner, plain.id, None), (owner, None, None)):
+            await _sent(app, who, project_id=project_id)
+            sent = app.gw.calls[-1]
+            body = json.loads(json.dumps({"model": sent["assistant"], "metadata": sent["metadata"]}))
+            caller = CallerKey(key="sk", tenant_id=app.side.acme, alias="acme/portal", team_id="t",
+                               purpose="portal-chat", user=who.subject)
+            assert run_context(caller, body, approvals_possible=False).project_instructions == expected
 
 
 @pytest.mark.parametrize("gone", ["ayrılır", "yetkisi düşer", "yetkisi kalkar", "hesabı silinir", "grubu silinir"])

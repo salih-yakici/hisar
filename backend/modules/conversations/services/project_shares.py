@@ -41,12 +41,11 @@ from modules.conversations.domain.project_access import (
 from modules.conversations.ports import ConversationsScope, ConversationsUnit, RateLimiter
 from modules.conversations.services.actors import current_user_id
 from modules.conversations.services.project_access import accessible_project
-from modules.platform.contract import MemberMatches
+from modules.platform.contract import MEMBER_QUERY_MAX, MEMBER_QUERY_MIN, MemberMatches
 
 SHARE_SEARCH_BUCKET = RateBucket("project-share-search", PER_MINUTE, "project_share_search_per_minute")   # kişi başına
 LIST_LIMIT = 200
 CANDIDATES = 10                 # kişi ve grup için ayrı ayrı
-QUERY_MIN, QUERY_MAX = 2, 100
 
 
 class ProjectShareService:
@@ -118,8 +117,9 @@ class ProjectShareService:
                                        limits[Limit.PROJECT_SHARE_SEARCH_PER_MINUTE], SHARE_SEARCH_BUCKET.window_s):
             raise AppError("rate_limited", 429, "Kişi araması sınırı doldu; bir dakika sonra yeniden dene")
         query = query.strip()
-        if not QUERY_MIN <= len(query) <= QUERY_MAX:
-            raise AppError("validation_error", 422, f"Arama metni {QUERY_MIN}–{QUERY_MAX} karakter olmalı")
+        if not MEMBER_QUERY_MIN <= len(query) <= MEMBER_QUERY_MAX:
+            raise AppError("validation_error", 422,
+                           f"Arama metni {MEMBER_QUERY_MIN}–{MEMBER_QUERY_MAX} karakter olmalı")
         async with self._scope(actor.tenant_id) as uow:
             found = await uow.users.search(query, CANDIDATES + 1)               # kendisi çıkarılacak
         people = tuple(p for p in found.people if p[0] != user_id)[:CANDIDATES]

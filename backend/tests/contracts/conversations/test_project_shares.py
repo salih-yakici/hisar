@@ -424,6 +424,17 @@ async def test_candidates_are_limited_and_exclude_self(app, caplog):
         assert friend.subject not in caplog.text
 
 
+async def test_one_letter_before_the_at_sign_finds_nobody(app):
+    """security teslim bulgusu: en az iki karakter kuralı `a@` ile aşılmaz; tam adres bulunur."""
+    async with made(app.side) as m:
+        me, friend = await m.person(role=Role.MEMBER), await m.person()
+        first = friend.subject[0]
+        for query in (f"{first}@", f" {first} @", f"{first}@soz.test"):
+            assert (await app.shares.candidates(me, query)).people == (), query
+        for query in (f"{friend.subject}@", f"{friend.subject}@soz.test"):
+            assert [i for i, _ in (await app.shares.candidates(me, query)).people] == [await _uid(app, friend)]
+
+
 async def test_audit_and_logs_carry_no_content(app, caplog):
     caplog.set_level(logging.DEBUG, logger="hisar")
     async with made(app.side) as m:

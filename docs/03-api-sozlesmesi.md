@@ -527,6 +527,7 @@ ProjectSharesOut = {version, users[{user_id, email, level}], groups[{path, level
     `owner_email` yalnızca başkasının projesinde.
   - Ayrılma yalnızca kişiye doğrudan verilen satırı siler (`can_leave`); grubuyla ya da bütün kurumla gelen 403 `forbidden`.
   - Arama: e-postanın `@` öncesi ve grup adı, 2–100 karakter, en çok 10 kişi (kendisi hariç) ve 10 grup; joker karakter yok.
+    `@` öncesi 2 karakterden kısaysa kişi dönmez (`a@`).
     Metin gövdede gider ve loglanmaz. Kişi başına dakikada `project_share_search_per_minute`, aşarsa 429 `rate_limited`.
   - Denetim kaydı: `project.shared` (özne kimliği ya da grup yolu, eski ve yeni yetki), `project.org_opened`,
     `project.org_closed`, `project.left`; e-posta ve proje adı yok.

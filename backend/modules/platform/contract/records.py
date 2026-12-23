@@ -103,6 +103,10 @@ class UserRemoved:
         return (str(self.tenant_id), self.subject)
 
 
+# Kişi ve grup aramasında metnin uzunluğu; `@` öncesi alt sınırın altındaysa kişi aranmaz (`a@` ile dökülmez)
+MEMBER_QUERY_MIN, MEMBER_QUERY_MAX = 2, 100
+
+
 @dataclass(frozen=True)
 class MemberMatches:
     """Kişi aramasının sonucu (PPY): yalnızca kimlik, e-posta ve grup yolu; rol, izin ve üyelik dönmez."""
@@ -126,7 +130,8 @@ class Members(Protocol):
         ...
 
     async def search(self, query: str, limit: int) -> MemberMatches:
-        """E-postanın `@` öncesinde ve grup yolunda arama; kişi ve grup için ayrı ayrı en çok `limit`. Joker yok."""
+        """E-postanın `@` öncesinde ve grup yolunda arama; kişi ve grup için ayrı ayrı en çok `limit`. Joker yok.
+        `@` öncesi `MEMBER_QUERY_MIN` karakterden kısaysa kişi dönmez."""
         ...
 
 

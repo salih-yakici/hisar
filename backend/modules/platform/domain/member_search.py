@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from hisar_core.resource_access import effective_groups
+from modules.platform.contract import MEMBER_QUERY_MIN
 
 
 def fold(text: str) -> str:
@@ -13,8 +14,10 @@ def fold(text: str) -> str:
 
 
 def person_term(query: str) -> str:
-    """Kişide aranan parça: `@` öncesi (tam adres yapıştırılınca kişi bulunur, alan adıyla herkes dökülmez)."""
-    return fold(query.split("@", 1)[0])
+    """Kişide aranan parça: `@` öncesi (tam adres yapıştırılınca kişi bulunur, alan adıyla herkes dökülmez). Alt
+    sınırdan kısaysa boş: kişi aranmaz."""
+    term = fold(query.split("@", 1)[0])
+    return term if len(term) >= MEMBER_QUERY_MIN else ""
 
 
 def matching_groups(paths: Iterable[str], query: str, limit: int) -> tuple[str, ...]:
