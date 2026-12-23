@@ -290,6 +290,34 @@ describe("Hazır prompt'lar › silme ve sınır", () => {
     expect(calls).toEqual([{ method: "DELETE", path: FIRST, body: undefined }])
   })
 
+  const FULL = withLimits({ project_prompts_max: 1 })
+  it.each([
+    { name: "“Prompt ekle”ye geçer", left: PROMPTS.slice(1), over: {}, at: { role: "button", name: "Prompt ekle" } },
+    {
+      name: "son prompt silinince “Prompt ekle”ye geçer",
+      left: [],
+      over: {},
+      at: { role: "button", name: "Prompt ekle" },
+    },
+    {
+      name: "Ekle pasifse kart başlığına geçer",
+      left: PROMPTS.slice(1),
+      over: FULL,
+      at: { role: "heading", name: "Hazır prompt'lar" },
+    },
+  ])("silinen satırla kaybolan klavye odağı: $name", async ({ left, over, at }) => {
+    let deleted = false
+    const list = () => (deleted ? left : [PROMPTS[0], ...left])
+    stubWrites(routes({ ...over, [LIST]: list }), () => ((deleted = true), { status: 204 }))
+    await renderRoute(PAGE, MEMBER)
+    const confirm = (await askDelete()).getByRole("button", { name: "Prompt'u sil" })
+    confirm.focus()
+    await userEvent.keyboard("{Enter}")
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    expect(screen.queryByRole("button", { name: /^Bölge özeti/ })).toBeNull()
+    await waitFor(() => expect(screen.getByRole(at.role, { name: at.name })).toHaveFocus())
+  })
+
   it("başka sekmede silinmişse onay penceresinde Türkçe neden", async () => {
     stubWrites(routes(), () => apiError(404, "project_prompt_not_found"))
     await renderRoute(PAGE, MEMBER)

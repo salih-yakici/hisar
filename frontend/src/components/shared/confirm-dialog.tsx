@@ -44,6 +44,7 @@ export function ConfirmDialog({
   showError = true,
   cancelLabel,
   children,
+  onCloseAutoFocus,
 }: {
   title: ReactNode
   description?: ReactNode
@@ -63,6 +64,8 @@ export function ConfirmDialog({
   cancelLabel?: ReactNode
   /** Açıklamanın altındaki ek içerik (gerekçe alanı, liste …) */
   children?: ReactNode
+  /** Kapanınca odağın yeri (Radix): açan düğme işlemle kalkıyorsa çağıran `preventDefault` ile odağı kendisi verir */
+  onCloseAutoFocus?: (e: Event) => void
 }) {
   const { t } = useTranslation()
   const [ownOpen, setOwnOpen] = useState(false)
@@ -90,7 +93,7 @@ export function ConfirmDialog({
   return (
     <AlertDialog open={open} onOpenChange={(next) => !pending && change(next)}>
       {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
           {description && (

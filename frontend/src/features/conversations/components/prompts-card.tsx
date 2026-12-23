@@ -1,3 +1,4 @@
+import { useImperativeHandle, useRef, type Ref } from "react"
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -10,6 +11,11 @@ import type { ProjectPrompt } from "../api"
 
 const ROW_BUTTON = "size-11 shrink-0 text-muted-foreground sm:size-8"
 
+/** Silinen satırın düğmesiyle kaybolan odağın yeni yeri: "Prompt ekle", pasifse kart başlığı. */
+export interface PromptsCardHandle {
+  focus: () => void
+}
+
 /** Proje sayfasında "Hazır prompt'lar" (PPY maketi): seç, ekle, düzenle, sil; dört durum. Sınır dolunca Ekle pasif ve
  * nedeni yazılı. Veri çekmez; diyaloglar çağıranda. */
 export function PromptsCard({
@@ -21,6 +27,7 @@ export function PromptsCard({
   onAdd,
   onEdit,
   onDelete,
+  ref,
 }: {
   /** Yüklenene kadar yok */
   prompts: ProjectPrompt[] | undefined
@@ -33,8 +40,14 @@ export function PromptsCard({
   onAdd: () => void
   onEdit: (p: ProjectPrompt) => void
   onDelete: (p: ProjectPrompt) => void
+  ref?: Ref<PromptsCardHandle>
 }) {
   const { t } = useTranslation()
+  const add = useRef<HTMLButtonElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+  useImperativeHandle(ref, () => ({
+    focus: () => (add.current?.disabled === false ? add : title).current?.focus(),
+  }))
   const full = !!prompts && prompts.length >= max
   return (
     <section
@@ -42,10 +55,22 @@ export function PromptsCard({
       className="flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card p-4 text-left"
     >
       <div className="flex items-center gap-2">
-        <h3 id="project-prompts-title" className="flex-1 text-card-title font-semibold">
+        <h3
+          ref={title}
+          id="project-prompts-title"
+          tabIndex={-1}
+          className="flex-1 rounded-sm text-card-title font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
           {t("Hazır prompt'lar")}
         </h3>
-        <Button variant="outline" size="sm" aria-label={t("Prompt ekle")} disabled={!prompts || full} onClick={onAdd}>
+        <Button
+          ref={add}
+          variant="outline"
+          size="sm"
+          aria-label={t("Prompt ekle")}
+          disabled={!prompts || full}
+          onClick={onAdd}
+        >
           <PlusIcon aria-hidden /> {t("Ekle")}
         </Button>
       </div>

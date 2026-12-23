@@ -34,8 +34,8 @@ const INSTRUCTION_CODES = new Set(["content_blocked", "guard_text_too_long"])
 
 /**
  * Yeni proje ve düzenleme tek form (KPA maketi): ad ve isteğe bağlı talimat; sayaç kurumun
- * `project_instructions_chars` sınırından; sınır aşılınca metin kesilmez, Kaydet kapanır (PPY). İçerik diyalogla söküldüğü için her açılış temiz başlar (Idempotency-Key
- * dahil). Düzenlemede yalnızca değişen alanlar gider.
+ * `project_instructions_chars` sınırından; sınır aşılınca metin kesilmez, Kaydet kapanır (PPY). İçerik diyalogla
+ * söküldüğü için her açılış temiz başlar (Idempotency-Key dahil). Düzenlemede yalnızca değişen alanlar gider.
  */
 export function ProjectFormDialog({
   open,

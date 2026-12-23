@@ -28,7 +28,7 @@ import {
 import { ProjectFormDialog } from "./project-form-dialog"
 import { PromptDeleteDialog } from "./prompt-delete-dialog"
 import { PromptFormDialog } from "./prompt-form-dialog"
-import { PromptsCard } from "./prompts-card"
+import { PromptsCard, type PromptsCardHandle } from "./prompts-card"
 
 /** Projede sohbetin yuvaları: başlık bölümü boş sohbette (karşılama yerinde), sohbet listesi yazma alanının altında. */
 export interface ProjectChatSlots {
@@ -52,7 +52,8 @@ interface PromptDialog {
 
 /**
  * Proje sayfası ve proje sohbeti (KPA maketi): boşta başlık (ad, "Yalnızca sen görürsün", Düzenle / Sil), yazma alanı,
- * projenin sohbetleri, hazır prompt'lar (PPY) ve talimat kartı; ilk iletiyle (ya da açılan proje sohbetinde) yalnızca yazışma ve proje çipi.
+ * projenin sohbetleri, hazır prompt'lar (PPY) ve talimat kartı; ilk iletiyle (ya da açılan proje sohbetinde) yalnızca
+ * yazışma ve proje çipi.
  * Sohbet bileşeni iki hâlde de ağaçta aynı yerde kalır: ilk cevap akarken konuşma kimliği adrese yazılınca yeniden
  * kurulmaz. Sohbet çağırandan (`chat`; `ProjectHome` genel sohbetin ayarlarıyla kurar).
  */
@@ -80,6 +81,7 @@ export function ProjectView({
   const chats = useProjectConversations(projectId, conversationId === null)
   const prompts = useProjectPrompts(projectId, project.data !== undefined)
   const composer = useRef<ComposerHandle>(null)
+  const promptList = useRef<PromptsCardHandle>(null)
   const remove = useDeleteProject()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -107,6 +109,7 @@ export function ProjectView({
   const retryPrompts = () => void prompts.refetch()
   const promptsCard = (
     <PromptsCard
+      ref={promptList}
       prompts={prompts.data}
       error={prompts.error}
       onRetry={retryPrompts}
@@ -163,6 +166,7 @@ export function ProjectView({
         onOpenChange={(open) => setPromptForm((d) => ({ ...d, open }))}
       />
       <PromptDeleteDialog
+        card={promptList}
         projectId={p.id}
         prompt={promptRemoval.prompt}
         open={promptRemoval.open}
