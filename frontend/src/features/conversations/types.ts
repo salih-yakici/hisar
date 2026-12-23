@@ -4,10 +4,6 @@ import type { VoiceTicket } from "@/lib/voice-call/transport"
 export interface ChatLocation {
   assistant: string
   conversation?: string
-  /** Kişisel proje (KPA): sayfası ya da sohbeti */
-  project?: string
-  /** "Tüm projeler" */
-  view?: "projects"
 }
 
 /** Genel sohbetin kurum anahtarları (GY; rota `/tenants/me/general-assistant`'dan verir) */

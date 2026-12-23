@@ -8,20 +8,15 @@ import { targetOf, type Conversation } from "@/lib/chat/api"
 import { useMyConversations } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
 import { useSessionState } from "@/lib/session-state"
-import { useProjectsEnabled, useTenantLimits } from "@/lib/tenant-limits/hooks"
+import { useProjectsEnabled } from "@/lib/tenant-limits/hooks"
 import { ChatHeader } from "./chat-header"
 import { ChatHistory } from "./chat-history"
 import { ChatSidebar } from "./chat-sidebar"
 import { ChatSurface } from "./chat-surface"
-import type { Crumb } from "./chat-title"
 import { TargetPicker } from "./target-picker"
-import { GeneralOff, ProjectsOff } from "./project-parts"
-import { ProjectsPage } from "./projects-page"
-import { ProjectsPanel } from "./projects-panel"
-import { ProjectView, type ProjectChatSlots } from "./project-view"
 import { useProjects } from "@/features/conversations/hooks/use-projects"
 import { introOf } from "@/features/conversations/intro"
-import { GENERAL_VALUE, parseTarget, valueOf } from "@/features/conversations/target"
+import { parseTarget, valueOf } from "@/features/conversations/target"
 import { STORAGE_KEYS } from "@/lib/storage"
 import type { ChatLocation, ChatSettings } from "@/features/conversations/types"
 
@@ -36,24 +31,22 @@ const GENERAL_EXAMPLES = [
 /**
  * Sohbet ekranı (ADR-037, GSA): boşta ortada karşılama ve yazma alanı, ilk iletiden sonra yazma alanı altta; "kiminle"
  * seçimi yazma alanının alt çubuğunda. Geçmiş paneli varsayılan kapalı, düğmeyle açılır; açık / kapalı durumu sekmede
- * hatırlanır (K1); mobilde çekmece. Durum URL'de (`assistant`, `conversation`, `project`, `view`): paylaşılabilir, geri
- * tuşu çalışır. Kişisel projeler (KPA) genel sohbetin içinde; kurum kısıtı 0 ise gizli. Asistan listesi ve kurum ayarı
- * çağırandan (rota).
+ * hatırlanır (K1); mobilde çekmece. Durum URL'de (`assistant`, `conversation`): paylaşılabilir, geri tuşu çalışır.
+ * Kişisel projeler (KPA) kendi sayfalarında; geçmişteki proje sohbeti proje adıyla görünür. Asistan listesi ve kurum
+ * ayarı çağırandan (rota).
  */
 export function ChatHome({
   value,
   conversationId,
-  projectId = null,
-  view = null,
   onNavigate,
+  onOpenProjectChat,
   ...settings
 }: ChatSettings & {
   value: string
   conversationId: string | null
-  /** Açık kişisel proje (KPA) */
-  projectId?: string | null
-  view?: "projects" | null
   onNavigate: (next: ChatLocation) => void
+  /** Geçmişten proje sohbeti: kendi projesinde açılır (KPA, PJY) */
+  onOpenProjectChat: (projectId: string, conversationId: string) => void
 }) {
   const { t } = useTranslation()
   const { generalEnabled, general, assistants } = settings
@@ -74,22 +67,16 @@ export function ChatHome({
     refocus.current = true
     setHistoryOpen(false)
   }
-  // Projeler genel sohbetin içinde: kurumda kapalıysa yok (menü yok, adres 403 ekranı)
+  // Kurumda projeler kapalıysa proje adı okunmaz; eski proje sohbeti bu ekranda, hedef adıyla
   const projectsOn = useProjectsEnabled()
-  const projectsMax = useTenantLimits().projects_per_user
   const projects = useProjects(projectsOn)
   const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name
-  const go = (next: ChatLocation) => (onNavigate(next), setDrawerOpen(false))
-  const openProject = (id: string) => go({ assistant: GENERAL_VALUE, project: id })
-  const openProjects = () => go({ assistant: GENERAL_VALUE, view: "projects" })
-  const goHome = () => go({ assistant: GENERAL_VALUE })
   const target = parseTarget(value)
-  const openConversation = (c: Conversation) =>
-    go(
-      c.project_id && projectsOn
-        ? { assistant: GENERAL_VALUE, project: c.project_id, conversation: c.id }
-        : { assistant: valueOf(targetOf(c)), conversation: c.id }
-    )
+  const openConversation = (c: Conversation) => {
+    if (c.project_id && projectsOn) onOpenProjectChat(c.project_id, c.id)
+    else onNavigate({ assistant: valueOf(targetOf(c)), conversation: c.id })
+    setDrawerOpen(false)
+  }
   const startNew = () => onNavigate({ assistant: value })
   const labelOf = (c: Conversation) =>
     (c.project_id && projectsOn ? projectName(c.project_id) : undefined) ?? c.target_name ?? null
@@ -112,77 +99,10 @@ export function ChatHome({
       history={
         <ChatHistory activeId={conversationId} labelOf={labelOf} onOpen={openConversation} onCleared={startNew} />
       }
-      projects={
-        projectsOn && (
-          <ProjectsPanel
-            projects={projects.data}
-            loading={projects.isPending}
-            error={projects.error}
-            onRetry={() => void projects.refetch()}
-            max={projectsMax}
-            activeId={view === null ? projectId : null}
-            onOpen={openProject}
-            onAll={openProjects}
-          />
-        )
-      }
     />
   )
   const open = conversationId ? history.data?.find((c) => c.id === conversationId) : undefined
   const title = open?.title || t("Yeni sohbet")
-  const inProject = projectsOn && projectId !== null && view === null
-  // Başlıktaki "Yeni sohbet": projedeki sohbette aynı projede yeni sohbet (proje sayfası)
-  const newChat = inProject ? () => onNavigate({ assistant: GENERAL_VALUE, project: projectId }) : startNew
-  const currentProject = inProject ? projectName(projectId) : undefined
-  const crumbs: Crumb[] =
-    view === "projects" || (projectId !== null && !currentProject)
-      ? [{ label: t("Projeler") }] // proje adı listeden; yüklenene (ya da 404'te) yalnızca "Projeler"
-      : inProject && currentProject
-        ? conversationId
-          ? [{ label: currentProject, onClick: () => openProject(projectId) }, { label: title }]
-          : [{ label: t("Projeler"), onClick: openProjects }, { label: currentProject }]
-        : [{ label: title }]
-  const chat = (slots?: ProjectChatSlots) => (
-    <ChatSurface
-      key={slots?.key ?? value}
-      {...settings}
-      value={value}
-      projectId={slots?.projectId}
-      conversationId={conversationId}
-      onActive={(id) =>
-        onNavigate(
-          slots
-            ? { assistant: GENERAL_VALUE, project: slots.projectId, conversation: id }
-            : { assistant: value, conversation: id }
-        )
-      }
-      intro={slots ? "" : introOf(t, target, assistants)}
-      examples={
-        slots ? [] : target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])
-      }
-      welcome={
-        slots ? (
-          slots.welcome
-        ) : (
-          <h2 className="text-2xl font-semibold md:text-display">{t("Merhaba, bugün ne yapalım?")}</h2>
-        )
-      }
-      tools={
-        slots?.tools ?? (
-          <TargetPicker
-            value={value}
-            generalEnabled={generalEnabled}
-            generalDocuments={general?.documents ?? false}
-            assistants={assistants}
-            extra={extra}
-            onPick={(next) => onNavigate({ assistant: next })}
-          />
-        )
-      }
-      afterComposer={slots?.afterComposer}
-      onSend={slots?.onSend}
-    />
-  )
 
   return (
     // Ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır (kabuk başlığı + kenar boşluğu düşülür)
@@ -219,38 +139,35 @@ export function ChatHome({
           drawerOpen={drawerOpen}
           onDrawerOpenChange={setDrawerOpen}
           sidebar={sidebar}
-          crumbs={crumbs}
+          crumbs={[{ label: title }]}
           onNew={startNew}
-          onNewChat={newChat}
           canStartNew={conversationId !== null}
         />
 
         {/* Yalnızca yazışma kayar; başlık satırı (geçmiş, yeni sohbet) ekranda kalır */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:pr-1">
-          {view === "projects" || projectId ? (
-            !generalEnabled ? (
-              // Genel sohbet kapalı: kurumun ilk asistanına (rota varsayılanı); asistan yoksa düğme yok
-              <GeneralOff onBack={assistants[0] && (() => go({ assistant: assistants[0].id }))} />
-            ) : !projectsOn ? (
-              <ProjectsOff onBack={goHome} />
-            ) : view === "projects" ? (
-              <ProjectsPage onOpen={openProject} />
-            ) : (
-              projectId && (
-                <ProjectView
-                  key={projectId}
-                  projectId={projectId}
-                  conversationId={conversationId}
-                  chat={chat}
-                  onOpenConversation={openConversation}
-                  onAll={openProjects}
-                  onHome={goHome}
-                />
-              )
-            )
-          ) : (
-            chat()
-          )}
+          <ChatSurface
+            key={value}
+            {...settings}
+            value={value}
+            conversationId={conversationId}
+            onActive={(id) => onNavigate({ assistant: value, conversation: id })}
+            intro={introOf(t, target, assistants)}
+            examples={
+              target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])
+            }
+            welcome={<h2 className="text-2xl font-semibold md:text-display">{t("Merhaba, bugün ne yapalım?")}</h2>}
+            tools={
+              <TargetPicker
+                value={value}
+                generalEnabled={generalEnabled}
+                generalDocuments={general?.documents ?? false}
+                assistants={assistants}
+                extra={extra}
+                onPick={(next) => onNavigate({ assistant: next })}
+              />
+            }
+          />
         </div>
       </section>
     </div>

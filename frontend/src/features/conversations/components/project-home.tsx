@@ -49,7 +49,7 @@ export function ProjectHome({
     // Ekran yüksekliğine sabit (Sohbet ekranı gibi): yalnızca yazışma kayar, başlık satırı ekranda kalır
     <section className="flex h-[calc(100dvh-6.5rem)] min-w-0 flex-col gap-4 lg:h-[calc(100dvh-7.5rem)]">
       <h1 className="sr-only">{t("Projeler")}</h1>
-      <ChatHeader crumbs={crumbs} onNew={openPage} onNewChat={openPage} canStartNew={conversationId !== null} />
+      <ChatHeader crumbs={crumbs} onNew={openPage} canStartNew={conversationId !== null} />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:pr-1">
         <ProjectView
           key={projectId}

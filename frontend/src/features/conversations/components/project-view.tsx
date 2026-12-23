@@ -37,7 +37,7 @@ export interface ProjectChatSlots {
  * Proje sayfası ve proje sohbeti (KPA maketi): boşta başlık (ad, "Yalnızca sen görürsün", Düzenle / Sil), yazma alanı,
  * projenin sohbetleri ve talimat kartı; ilk iletiyle (ya da açılan proje sohbetinde) yalnızca yazışma ve proje çipi.
  * Sohbet bileşeni iki hâlde de ağaçta aynı yerde kalır: ilk cevap akarken konuşma kimliği adrese yazılınca yeniden
- * kurulmaz. Sohbet çağırandan (`chat`, `ChatHome`'un genel sohbet ayarlarıyla).
+ * kurulmaz. Sohbet çağırandan (`chat`; `ProjectHome` genel sohbetin ayarlarıyla kurar).
  */
 export function ProjectView({
   projectId,

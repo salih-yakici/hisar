@@ -295,7 +295,8 @@ onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` �
 
 | Ekran | Başlıca uçlar | Modül |
 |---|---|---|
-| Sohbet, Playground | `/api/conversations`, `/api/chat` → agent-service, `/api/projects` (kişisel projeler, KPA) | conversations, harness |
+| Sohbet, Playground | `/api/conversations`, `/api/chat` → agent-service | conversations, harness |
+| Projeler (Tüm projeler, proje sayfası ve sohbeti; KPA, PJY) | `/api/projects`, `/api/conversations?project_id=`, `/api/chat` → agent-service | conversations, harness |
 | Asistanlar (sihirbaz, yaşam döngüsü, arşiv), Katalog, Skill'ler | `/api/assistants`, `/api/catalog`, `/api/skills` | studio |
 | Koleksiyonlar | `/api/collections`, `/api/documents` | knowledge |
 | MCP (bağlantılar, Hazır sistemler, Kurallar), API bağlantıları | `/api/mcp/*`, `/api/api-connections` | connections |

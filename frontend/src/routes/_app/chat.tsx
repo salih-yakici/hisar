@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
@@ -16,14 +16,24 @@ const searchSchema = z.object({
   assistant: z.string().max(60).optional().catch(undefined),
   /** açık konuşma */
   conversation: z.string().uuid().optional().catch(undefined),
-  /** kişisel proje (KPA): sayfası ya da (konuşmayla) sohbeti */
+  // Projelerin eski adresleri (PJY): yalnızca yönlendirme için okunur
   project: z.string().uuid().optional().catch(undefined),
-  /** "Tüm projeler" */
   view: z.enum(["projects"]).optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_app/chat")({
   validateSearch: searchSchema,
+  // Projeler kendi adresinde (/projects); eski bağlantılar çalışsın, geri tuşu eski adrese takılmasın
+  beforeLoad: ({ search: { project, view, conversation } }) => {
+    if (view === "projects") throw redirect({ to: "/projects", replace: true })
+    if (project)
+      throw redirect({
+        to: "/projects/$projectId",
+        params: { projectId: project },
+        search: { conversation },
+        replace: true,
+      })
+  },
   component: ChatPage,
 })
 
@@ -31,7 +41,7 @@ export const Route = createFileRoute("/_app/chat")({
 function ChatPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Sohbet"))
-  const { assistant, conversation, project, view } = Route.useSearch()
+  const { assistant, conversation } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const setup = useChatSetup()
   if (setup.status === "pending") return <LoadingSkeleton rows={4} />
@@ -63,14 +73,15 @@ function ChatPage() {
       <ChatHome
         value={value}
         conversationId={conversation ?? null}
-        projectId={project ?? null}
-        view={view ?? null}
         onNavigate={(next) =>
           void navigate({
             search: next,
-            // Hedef seçimi adresi değiştirir; konuşma, proje ve "Tüm projeler" geri tuşuyla dönülebilir
-            replace: (!next.conversation && !next.project && !next.view) || next.conversation === conversation,
+            // Hedef seçimi adresi değiştirir; konuşmaya geri tuşuyla dönülebilir
+            replace: !next.conversation || next.conversation === conversation,
           })
+        }
+        onOpenProjectChat={(projectId, id) =>
+          void navigate({ to: "/projects/$projectId", params: { projectId }, search: { conversation: id } })
         }
         {...setup.settings}
       />

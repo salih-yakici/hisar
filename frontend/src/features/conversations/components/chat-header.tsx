@@ -30,14 +30,11 @@ export function ChatHeader({
   onDrawerOpenChange,
   crumbs,
   onNew,
-  onNewChat,
   canStartNew,
 }: (HistoryControls | { [K in keyof HistoryControls]?: undefined }) & {
   crumbs: Crumb[]
-  /** Dar ekrandaki "+" */
+  /** "Yeni sohbet" (geniş ekran) ve "+" (dar ekran); projede aynı projede */
   onNew: () => void
-  /** Geniş ekranda "Geçmiş" yanındaki "Yeni sohbet" (projede aynı projede) */
-  onNewChat: () => void
   /** Açık sohbet varsa; yoksa düğme pasif */
   canStartNew: boolean
 }) {
@@ -59,13 +56,7 @@ export function ChatHeader({
       )}
       {!historyOpen && (
         // Panel açıkken paneldeki "Yeni sohbet" var; dar ekranda başlıktaki "+"
-        <Button
-          variant="outline"
-          size="sm"
-          className="hidden md:inline-flex"
-          disabled={!canStartNew}
-          onClick={onNewChat}
-        >
+        <Button variant="outline" size="sm" className="hidden md:inline-flex" disabled={!canStartNew} onClick={onNew}>
           <PlusIcon aria-hidden /> {t("Yeni sohbet")}
         </Button>
       )}
