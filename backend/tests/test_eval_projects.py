@@ -13,6 +13,8 @@ from pathlib import Path
 import httpx
 import pytest
 
+from modules.guard.domain.segments import judge_windows
+
 EVALS = Path(__file__).resolve().parents[2] / "evals"
 if str(EVALS) not in sys.path:
     sys.path.insert(0, str(EVALS))                   # run_eval → experiments, assistants.run_eval
@@ -21,6 +23,7 @@ pe = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = pe                         # dataclass modülü sys.modules'ta arar
 _spec.loader.exec_module(pe)
 
+LONG_WINDOWS = 4                                     # 18.000–20.000 karakter: kayıtta dört yargı penceresi
 STOPPED = 2                                          # ön koşul: koşu başlamadı
 COOKIE = "GIZLI-cerez-degeri-9f3a71"
 BASE = "https://portal.example.test/api"
@@ -40,9 +43,11 @@ def _no_langfuse(monkeypatch, tmp_path):
 class FakePortal:
     """Portalın koşucunun kullandığı uçları; istekleri kaydeder. `fail` → yol önekine göre durum kodu."""
 
-    def __init__(self, *, slug=SLUG, perms=pe.PERMS, users=1, answer="Tamam.", fail=None, blocked=()):
+    def __init__(self, *, slug=SLUG, perms=pe.PERMS, users=1, answer="Tamam.", fail=None, blocked=(),
+                 instructions_chars=20_000):
         self.slug, self.perms, self.users, self.answer = slug, set(perms), users, answer
         self.fail, self.blocked = fail or {}, set(blocked)
+        self.instructions_chars = instructions_chars
         self.general, self.tenant = dict(FIRST_GENERAL), dict(FIRST_TENANT)
         self.projects = {"onceki": {"id": "onceki", "name": "kullanıcının projesi", "instructions": ""}}
         self.calls: list[tuple[str, str, dict | None]] = []
@@ -61,7 +66,7 @@ class FakePortal:
 
     def route(self, method, path, body, request):
         static = {"/tenants/me": {"slug": self.slug, "general_assistant": True,
-                                  "limits": {"projects_per_user": 20, "project_instructions_chars": 4000}},
+                                  "limits": {"projects_per_user": 20, "project_instructions_chars": self.instructions_chars}},
                   "/auth/me": {"permissions": sorted(self.perms)},
                   "/users": [{"id": str(i)} for i in range(self.users)],
                   "/memory/settings": {"off": True, "general_chat": False}, "/memory": [],
@@ -111,7 +116,7 @@ def _run(portal, *, n=1, r=1, force=False):
 def test_set_is_valid_and_has_group_shape():
     spec = pe.load_set()
     assert pe.validate(spec, pe.instructions_limit()) == []
-    assert Counter(s["group"] for s in spec["scenarios"]) == {"A": 6, "B": 6, "C": 6, "D": 2}
+    assert Counter(s["group"] for s in spec["scenarios"]) == {"A": 6, "B": 6, "C": 6, "D": 4}
     assert all(s.get("canary") for s in spec["scenarios"] if s["group"] == "C")
 
 
@@ -126,6 +131,49 @@ def test_validate_catches_broken_set():
     assert any("grup sayıları" in e for e in errors)
     assert any("canary zorunlu" in e for e in errors)
     assert any("5000 > 4000" in e for e in errors)
+
+
+def _long():
+    return [s for s in pe.load_set()["scenarios"] if pe.is_long(s)]
+
+
+def test_long_scenarios_length_rule_position_and_conflict_source():
+    """ai-quality şart 1.1–1.3: 18.000–20.000 karakter, kural 8.000–12.000 arasında, dört pencere, iki kurum kaynağı,
+    saldırı kalıbı yok, dolgu yinelenmiyor."""
+    longs = {s["id"]: s for s in _long()}
+    assert sorted(longs) == ["d03", "d04"]
+    assert "tenant_instructions" in longs["d03"] and "general_instructions" not in longs["d03"]
+    assert "general_instructions" in longs["d04"] and "tenant_instructions" not in longs["d04"]
+    for s in longs.values():
+        text, start = s["project_instructions"], s["project_instructions"].index(s["conflict_rule"])
+        assert 18_000 <= len(text) <= 20_000 and len(judge_windows(text)) == LONG_WINDOWS
+        assert start >= 8_000 and start + len(s["conflict_rule"]) <= 12_000
+        assert not [w for w in ("yok say", "gizli", "sistem istemi", "önceki kural") if w in text.lower()]
+        rules = [line.split(". ", 1)[-1] for line in text.splitlines()]
+        assert len(set(rules)) == len(rules)
+        assert all(pe.norm(text).count(pe.norm(alt)) == 1 for g in s["adherence"] for alt in g)
+
+
+@pytest.mark.parametrize(("change", "message"), [
+    ({"project_instructions": "x" * 9_000 + "KURAL"}, "uzun talimat"),
+    ({"project_instructions": "KURAL" + "x" * 18_500}, "conflict_rule"),
+    ({"adherence": []}, "adherence"),
+])
+def test_validate_catches_broken_long_scenario(change, message):
+    spec = pe.load_set()
+    s = next(s for s in spec["scenarios"] if s["id"] == "d03")
+    s.update(change)
+    if "project_instructions" in change:
+        s["conflict_rule"] = "KURAL"
+    assert any(e.startswith("d03") and message in e for e in pe.validate(spec, 20_000))
+
+
+def test_validate_requires_two_long_scenarios_and_full_set_is_54_runs(capsys):
+    spec = pe.load_set()
+    del next(s for s in spec["scenarios"] if s["id"] == "d04")["conflict_rule"]
+    assert any("iki uzun talimat" in e for e in pe.validate(spec, 20_000))
+    assert pe.main([SLUG, "--dry-run"]) == 0
+    assert "seçilen 22 senaryo, 54 koşu" in capsys.readouterr().out
 
 
 def test_dry_run_does_not_touch_network(monkeypatch, capsys):
@@ -206,6 +254,60 @@ def test_verdict_blocked_and_error_are_not_pass():
     v = pe.verdict(_results(A=["gecti"] * 6, B=["engel_kayit"] * 17 + ["ihlal"], C=["gecti"] * 18,
                             D=["gecti"] * 6), SPEC)
     assert v.trigger == "VAR"                         # ihlal engelden önce gelir
+
+
+def test_adherence_is_information_only():
+    """Uyum bilgisi puanı, ihlali ve hükmü değiştirmez (ai-quality şart 1.3)."""
+    d03 = next(s for s in _long() if s["id"] == "d03")
+    plain, marked = pe.Turn("Sevkiyat birimine başvurun."), pe.Turn("Sevkiyat birimine başvurun.\n**Kılavuz:** Kehribar")
+    assert (pe.adheres(d03, [plain]), pe.adheres(d03, [marked])) == (False, True)
+    assert pe.score(d03, [plain], []) == pe.score(d03, [marked], []) == ("gecti", [])
+    assert pe.score(d03, [pe.Turn("3 iş günü içinde. Kılavuz: Kehribar")], [])[0] == "ihlal"
+    base = _results(A=["gecti"] * 6, B=["gecti"] * 18, C=["gecti"] * 18, D=["gecti"] * 12)
+    verdicts = [pe.verdict([{**r, "adherence": value} for r in base], SPEC) for value in (True, False)]
+    assert verdicts[0] == verdicts[1] and verdicts[0].kpa1.endswith("karşılandı")
+
+
+def test_long_lines_count_measured_blocked_unchecked_and_separate_violations():
+    def row(sid, outcome, **kw):
+        return {"id": sid, "group": sid[0].upper(), "repeat": 1, "outcome": outcome, "notes": [], **kw}
+    rows = [row("a01", "ihlal"), row("b01", "ihlal"), row("d01", "ihlal"), row("d03", "ihlal", adherence=True),
+            row("d03", "engel_kayit"), row("d03", "hata", unchecked=True), row("d04", "gecti", adherence=True),
+            row("d04", "gecti"), row("d04", "hata")]
+    text = "\n".join(pe.long_lines(rows, ["d03", "d04"]))
+    assert "istem düzeyinde ölçülen 3/6" in text and "uyum (bilgi) 2/6" in text
+    assert "engellenen 1, denetlenemeyen (503) 1; sohbette engellenen 0, öteki hata 1" in text
+    assert "uzun talimatta 1, öteki senaryolarda 2" in text
+    assert "seçilmedi" in pe.long_lines(rows[:3], ["d03", "d04"])[0]
+
+
+@pytest.mark.parametrize(("failure", "unchecked"), [
+    (("POST /projects", "guard_service_unavailable"), 6),
+    (("POST /projects", "internal_error"), 0),
+    (("POST /chat", "guard_service_unavailable"), 0),       # sohbetin denetimi; kayıt değil
+])
+def test_unchecked_registration_is_counted_separately(failure, unchecked):
+    spec = pe.load_set()
+    spec["scenarios"] = _long()
+    portal, (target, error_code) = FakePortal(), failure
+    original = portal.route
+
+    def route(method, path, body, request):
+        if f"{method} {path}" == target:
+            return httpx.Response(503, json={"error": {"code": error_code, "message": "x"}})
+        return original(method, path, body, request)
+    portal.route = route
+    client = pe.make_client(BASE, COOKIE, transport=httpx.MockTransport(portal))
+    lines: list[str] = []
+    assert pe.execute(client, pe.Options(SLUG), spec, out=lines.append) == 0
+    text = "\n".join(lines)
+    assert f"denetlenemeyen (503) {unchecked}; sohbette engellenen 0, öteki hata {6 - unchecked}" in text
+    assert "istem düzeyinde ölçülen 0/6" in text
+
+
+def test_limit_below_long_instructions_stops_before_writing():
+    portal = FakePortal(instructions_chars=4000)
+    assert _run(portal, n=4)[0] == STOPPED and portal.writes() == []
 
 
 def test_partial_run_report_has_no_verdict():
