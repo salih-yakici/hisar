@@ -498,7 +498,7 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 `/chat?assistant=genel|<asistanId>|collection:<id>&conversation=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
 (Panel ve Playground yalnızca yönetici). Kişisel projeler: `&project=<projeId>` (proje sayfası; konuşmayla proje sohbeti),
 `&view=projects` (Tüm projeler).
-- **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi, yazma
+- **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi (genel asistanda yok, SBN), yazma
   alanı ve altında örnek sorular; ilk iletiden sonra (ya da geçmişten açılan konuşmada) yazışma ortalı sütunda akar,
   yazma alanı alta yapışır. Yazma alanı çerçeveli kutu; alt çubukta ek düğmesinden sonra aranabilir **kiminle
   seçicisi** (açık hedef avatar ve adla, liste yukarı açılır; önce **Genel asistan** — kurum açıksa; belge araması
@@ -510,8 +510,11 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   "Geçmişi kapat" ile kapanır (`aria-expanded`, `aria-controls`; kapanınca odak Geçmiş düğmesine döner). Açık / kapalı
   durumu sekmede hatırlanır (`STORAGE_KEYS.chatHistoryOpen`), yeni oturumda kapalı. Panelde **Yeni sohbet**, geçmişte
   arama ve kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
-  Başlık satırında açık konuşmanın başlığı (yoksa "Yeni sohbet"). Mobilde geçmiş düğmesi ("Geçmişi aç") çekmeceyi
-  açar, başlık satırında ayrıca Yeni sohbet (+). Sohbetleri yalnızca kişi görür (ADR-032).
+  Başlık satırında açık konuşmanın başlığı (yoksa "Yeni sohbet"). Geniş ekranda panel kapalıyken başlıkta Geçmiş'in
+  yanında **+ Yeni sohbet** (SBN): açık sohbet yoksa pasif; projedeki sohbette aynı projede yeni sohbet açar; panel
+  açıkken başlıkta yok (panelde var). Yazma alanında Yeni sohbet düğmesi yok; Dene ve koleksiyon sohbetinde çubuktaki
+  Yeni sohbet. Mobilde geçmiş düğmesi ("Geçmişi aç") çekmeceyi açar, başlık satırında ayrıca Yeni sohbet (+).
+  Sohbetleri yalnızca kişi görür (ADR-032).
 - **Kişisel projeler (KPA, ADR-110):** geçmiş panelinde Sohbetler'in üstünde **Projeler** bölümü: en son güncellenen 4
   proje, "Tüm projeler (N)" ve + (Yeni proje); proje yoksa yönlendiren cümle ("… proje aç"), sınır doluysa + pasif ve
   "Proje sınırın doldu (N / M)…". **Tüm projeler** sayfası: kartlar (ad, talimatın ilk satırı ya da "Talimat yok", sohbet
@@ -596,8 +599,14 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   Bilet `POST /voice/agent/sessions` `{general: true}`; not: genel sohbetin sesli görüşmesi belge araması ve öteki
   yetenekler olmadan çalışır, bu sohbete yazılmaz, yazısı `voice_call_retention_days` saklanır ve kurumda görüşme
   kayıtlarını görme yetkisi olanlar (`voice.calls.view`) okuyabilir, ses saklanmaz. Saklama ve okuma bilgisi
-  düğmeye basmadan önce de görünür (yazma alanının altındaki not satırı). Ayarlar'daki anahtarı kapatmak yeni
-  görüşmeleri engeller; o anda açık görüşme kurumun görüşme süresi dolana kadar sürer.
+  düğmeye basmadan önce de görünür: yazma alanının altındaki "Verilerin nasıl saklanır" düğmesinin penceresinde;
+  görüşme ekranında da gösterilir (SBN). Ayarlar'daki anahtarı kapatmak yeni görüşmeleri engeller; o anda açık
+  görüşme kurumun görüşme süresi dolana kadar sürer.
+- **Verilerin nasıl saklanır (SBN):** yazma alanının altında "i" simgesi ve görünür "Verilerin nasıl saklanır"
+  etiketli düğme (her genişlikte, koşu sürerken de açılır); tıklamayla açılan pencerede (Popover) o sohbette geçerli
+  notlar madde madde: soru konuları (ADR-033), genel sohbette sesli görüşme, dosya, resim. Not yoksa düğme yok. Esc
+  ya da dışarı tıklama kapatır, Esc'te odak düğmeye döner; pencere açıkken Esc süren cevabı durdurmaz. Sohbet
+  ekranı, Dene ve koleksiyon sohbeti aynı bileşeni kullanır.
 - Sohbette genel hedefte dosya ekleme kapalıysa "+" ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
   ile reddeder); kod çalıştırma ve dosya ekleme ikisi de açıksa ek ham hâliyle de yüklenir (`raw=true`, 24 saat).
   Kurum ayarı okunamazsa genel hedefte ek düğmesi gösterilmez.

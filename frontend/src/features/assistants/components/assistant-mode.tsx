@@ -349,8 +349,7 @@ function AssistantPlayground({
           }}
           initialTurns={trying ? [] : conversation.initialTurns}
           approvals={!trying}
-          onNewChat={conversation.startNew}
-          notice={trying ? undefined : chatNotice}
+          notice={!trying && chatNotice ? [chatNotice] : undefined}
           feedback={
             trying
               ? undefined

@@ -84,9 +84,8 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
             name: t("Doküman asistanı"),
             avatar: <AssistantAvatar seed={DOCUMENT_ASSISTANT} name={t("Doküman asistanı")} size="sm" />,
           }}
-          onNewChat={chat.startNew}
           pendingLabel={t("Asistan dokümanlarda arıyor…")}
-          notice={notice}
+          notice={notice ? [notice] : undefined}
           feedback={{ canShare: false, give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}
           send={(messages, onProgress, _ids, _action, signal) =>
             chat.send(messages[messages.length - 1].content, onProgress, [], undefined, signal)

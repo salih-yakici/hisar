@@ -10,6 +10,7 @@ import { cn } from "cn"
 import { formatNumber } from "@/lib/format"
 import { StopButton } from "./live-answer"
 import { Dictation, type DictationParts } from "./dictation"
+import { StorageNotice } from "./storage-notice"
 import type { ChatAttachments } from "./conversation-types"
 
 /** Sayaç, sınırın bu oranından sonra görünür (GSA maket eki: yalnız sınıra yakınken). */
@@ -20,7 +21,8 @@ export const messageLength = (text: string) => [...text.trim()].length
 const NO_DICTATION: DictationParts = { button: null, strip: null }
 
 /**
- * Sohbet yazma alanının içi: yazı kutusu, bekleyen ekler, araç çubuğu (ek, ses, Gönder / Durdur, Yeni sohbet) ve not.
+ * Sohbet yazma alanının içi: yazı kutusu, bekleyen ekler, araç çubuğu (ek, ses, Gönder / Durdur) ve
+ * "Verilerin nasıl saklanır" düğmesi.
  * `<form>` ve gönderim kararı çağıranda (`ChatConversation`); burası yalnızca gösterir.
  */
 export function ChatComposer({
@@ -36,7 +38,6 @@ export function ChatComposer({
   onRemove,
   voiceButton,
   onStop,
-  onNewChat,
   notice,
   tools,
   framed = false,
@@ -56,9 +57,8 @@ export function ChatComposer({
   /** Sesli konuşma düğmesi (`useChatVoice`); yoksa boş */
   voiceButton: ReactNode
   onStop: () => void
-  /** Verilirse "Yeni sohbet" düğmesi (sohbette tur varken) */
-  onNewChat?: () => void
-  notice?: string
+  /** Saklama ve aydınlatma notları; boşsa ya da yoksa "Verilerin nasıl saklanır" düğmesi yok */
+  notice?: readonly string[]
   /** Alt çubukta ek düğmesinden sonra (Sohbet ekranında "kiminle" seçimi); verilirse ötekiler sağa yaslanır */
   tools?: ReactNode
   /** Yazma alanı çerçeveli kutunun içinde (Sohbet ekranı): yazı kutusunun kendi çerçevesi yok, odak kutuda */
@@ -146,20 +146,8 @@ export function ChatComposer({
             <span className={cn(framed && "max-sm:sr-only")}>{t("Gönder")}</span>
           </Button>
         )}
-        {onNewChat && (
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={pending}
-            onClick={onNewChat}
-            // Sohbet ekranında dar ekranda başlıktaki "Yeni sohbet" düğmesi var
-            className={cn(framed && "hidden sm:inline-flex")}
-          >
-            {t("Yeni sohbet")}
-          </Button>
-        )}
       </div>
-      {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
+      <StorageNotice notes={notice ?? []} />
     </>
   )
   return onDictated ? (

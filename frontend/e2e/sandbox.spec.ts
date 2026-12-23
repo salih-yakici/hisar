@@ -43,9 +43,13 @@ test("sandbox: kod çalıştırma anahtarı → sohbette kod adımı; ham ek kı
     ).status()
   ).toBe(200)
 
-  // Sohbet: ek ham dosya olarak istenir, not 24 saat der
+  // Sohbet: ek ham dosya olarak istenir, not 24 saat der ("Verilerin nasıl saklanır" penceresinde, SBN)
   await page.goto(`/chat?assistant=${assistant.id}`)
-  await expect(page.getByText(/kod çalıştırması için 24 saat saklanır/)).toBeVisible()
+  await page.getByRole("button", { name: "Verilerin nasıl saklanır" }).click()
+  const notes = page.getByRole("dialog", { name: "Verilerin nasıl saklanır" })
+  await expect(notes.getByText(/kod çalıştırması için 24 saat saklanır/)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(notes).toBeHidden()
   const upload = page.waitForRequest((r) => r.url().includes("/api/chat/attachments") && r.method() === "POST")
   await page.locator("input[type=file]").setInputFiles({
     name: "satislar.txt",
