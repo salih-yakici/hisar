@@ -16,9 +16,13 @@ export function useProjects() {
   return useQuery(projectsQueryOptions)
 }
 
-/** Benimle paylaşılanlar ve kuruma açık projeler; sekme sayıları için ikisi birlikte. */
-export function useSharedProjects() {
-  return { shared: useQuery(sharedProjectsQueryOptions("shared")), org: useQuery(sharedProjectsQueryOptions("org")) }
+/** Benimle paylaşılanlar ve kuruma açık projeler; sekme sayıları için ikisi birlikte. Kurumda paylaşım
+ * kapalıysa (`project_shares_max = 0`) istek atılmaz. */
+export function useSharedProjects(enabled: boolean) {
+  return {
+    shared: useQuery({ ...sharedProjectsQueryOptions("shared"), enabled }),
+    org: useQuery({ ...sharedProjectsQueryOptions("org"), enabled }),
+  }
 }
 
 export function useProject(id: string, enabled: boolean) {

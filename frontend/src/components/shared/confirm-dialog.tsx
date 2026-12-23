@@ -96,10 +96,11 @@ export function ConfirmDialog({
     <AlertDialog open={open} onOpenChange={(next) => !pending && change(next)}>
       {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
       <AlertDialogContent
-        {...focus}
+        // `trigger` varsa odağı Radix döndürür
+        onOpenAutoFocus={trigger ? undefined : focus.onOpenAutoFocus}
         onCloseAutoFocus={(e) => {
           onCloseAutoFocus?.(e)
-          focus.onCloseAutoFocus(e)
+          if (!trigger) focus.onCloseAutoFocus(e)
         }}
       >
         <AlertDialogHeader>

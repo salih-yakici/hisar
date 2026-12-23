@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { apiError, content, renderRoute, stubApi } from "@/test/app-router"
-import { MEMBER, PID, project, PROMPTS, routes, stubWrites } from "./projects.fixture"
+import { limits, MEMBER, PID, project, PROMPTS, routes, stubWrites, TENANT } from "./projects.fixture"
 
 const PAGE = `/projects/${PID}`
 const SHARING = { users: 2, groups: 1, everyone: false }
@@ -37,6 +37,14 @@ describe("Proje sayfası › yetkiye göre", () => {
     expect(await screen.findByRole("button", { name: /^Bölge özeti/ })).toBeEnabled()
     expect(button("“Bölge özeti” prompt'unu düzenle")).toBe(prompt)
     expect(button("“Bölge özeti” prompt'unu sil")).toBe(prompt)
+  })
+
+  it("kurumda paylaşım kapalı (kısıt 0): Paylaş yok, kimler görüyor düz yazı", async () => {
+    await open(project(), { "/tenants/me": { ...TENANT, limits: limits({ project_shares_max: 0 }) } })
+    expect(button("Paylaş")).toBe(0)
+    expect(screen.getByText("Yalnızca sen görürsün")).toBeInTheDocument()
+    expect(button("Yalnızca sen görürsün")).toBe(0)
+    expect(button("Sil")).toBe(1)
   })
 
   it("yalnızca departmanla ya da kurumla gelen ayrılamaz", async () => {

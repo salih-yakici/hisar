@@ -300,4 +300,20 @@ describe("Paylaş penceresi › çakışma", () => {
     await waitFor(() => expect(puts()).toHaveLength(2))
     expect(puts()[1].body).toMatchObject({ version: 5, users: [{ user_id: ECE.user_id, level: "view" }] })
   })
+
+  it("çakışmadan sonra kapatılıp açılınca liste yeniden sunucudan okunur, eskisi gösterilmez", async () => {
+    let waits = false
+    stub({ [SHARES]: () => (waits ? PENDING : shares()) }, { save: () => apiError(409, "project_conflict") })
+    const dialog = await loaded()
+    await add(dialog, ECE.email)
+    await userEvent.click(saveButton(dialog))
+    await dialog.findByRole("alert")
+    await userEvent.click(dialog.getByRole("button", { name: "Vazgeç" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    waits = true
+    await userEvent.click(screen.getByRole("button", { name: "Paylaş" }))
+    const again = within(await screen.findByRole("dialog"))
+    expect(await again.findByText("Yükleniyor…")).toBeInTheDocument()
+    expect(again.queryByText("Kimler görüyor")).toBeNull()
+  })
 })

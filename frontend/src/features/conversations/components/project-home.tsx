@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next"
 
 import { GENERAL_VALUE } from "@/features/conversations/target"
 import type { ChatSettings } from "@/features/conversations/types"
-import { useMyConversations } from "@/lib/chat/hooks"
+import { useOpenConversation } from "@/lib/chat/hooks"
 import { useProject } from "../hooks/use-projects"
 import { lostProject } from "../project-access"
 import { ChatHeader } from "./chat-header"
@@ -43,10 +43,9 @@ export function ProjectHome({
   onHome: () => void
 }) {
   const { t } = useTranslation()
-  const history = useMyConversations()
   const name = useProject(projectId, true).data?.name
   const openPage = () => onConversation(null)
-  const open = conversationId ? history.data?.find((c) => c.id === conversationId) : undefined
+  const open = useOpenConversation(conversationId)
   const title = open?.title || t("Yeni sohbet")
   // Yazışırken erişim kalktı: sohbet ekranda kalır, proje adı ve projede yeni sohbet kalkar (PPY)
   const lost = lostProject(open, projectId)

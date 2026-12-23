@@ -36,7 +36,8 @@ export function ProjectHeader({
   onLeave,
 }: {
   project: Project
-  onShare: () => void
+  /** Kurumda paylaşım kapalıysa yok */
+  onShare?: () => void
   onEdit: () => void
   onDelete: () => void
   onLeave: () => void
@@ -55,7 +56,7 @@ export function ProjectHeader({
             <span className="min-w-0 break-all">{t("Sahibi: {{name}}", { name: project.owner_email })}</span>
           )}
           {seen &&
-            (rights.owner ? (
+            (rights.owner && onShare ? (
               <Button variant="link" size="sm" className="h-auto min-h-6 px-0 max-md:h-auto" onClick={onShare}>
                 <SeenIcon aria-hidden /> {seen}
               </Button>
@@ -68,7 +69,7 @@ export function ProjectHeader({
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        {rights.owner && (
+        {rights.owner && onShare && (
           <Button variant="outline" onClick={onShare}>
             <UserPlusIcon aria-hidden /> {t("Paylaş")}
           </Button>

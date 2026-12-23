@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { apiError, renderRoute, stubApi, type Routes } from "@/test/app-router"
-import { CID, CONVERSATION, limits, LOST, MEMBER, PID, project, routes, TENANT } from "./projects.fixture"
+import { CID, CONVERSATION, DETAIL, limits, LOST, MEMBER, PID, project, routes, TENANT } from "./projects.fixture"
 
 const PAGE = `/projects/${PID}`
 const GENERAL_CHAT = "/chat?assistant=general"
@@ -93,6 +93,27 @@ describe("Erişimi kalkan projenin sohbeti", () => {
     stubApi(routes(over))
     await renderRoute(`${GENERAL_CHAT}&conversation=${CID}`, MEMBER)
     expect(await screen.findByText("İki bölgede satış geriledi.")).toBeInTheDocument()
+    expect(screen.queryByText(NOTE)).toBeNull()
+  })
+})
+
+describe("Geçmiş listesinin dışında kalan eski sohbet", () => {
+  const DETAIL_PATH = `/conversations/${CID}`
+  const detail = (conversation: unknown) => ({ "/conversations": [], [DETAIL_PATH]: { ...DETAIL, conversation } })
+
+  it("not, sohbetin kendi kaydından; ayrıntı bir kez okunur", async () => {
+    const fetch = stubApi(routes(detail(LOST)))
+    await renderRoute(`${GENERAL_CHAT}&conversation=${CID}`, MEMBER)
+    expect(await screen.findByText(NOTE)).toBeInTheDocument()
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith(DETAIL_PATH))).toHaveLength(1)
+  })
+
+  it("proje sayfasında başlık ve erişim de oradan", async () => {
+    stubApi(routes(detail(CONVERSATION)))
+    await renderRoute(`${PAGE}?conversation=${CID}`, MEMBER)
+    const nav = await screen.findByRole("navigation", { name: "Konum" })
+    expect(await within(nav).findByText(CONVERSATION.title)).toBeInTheDocument()
+    expect(screen.getByText(`${NAME} projesinde · proje talimatıyla`)).toBeInTheDocument()
     expect(screen.queryByText(NOTE)).toBeNull()
   })
 })

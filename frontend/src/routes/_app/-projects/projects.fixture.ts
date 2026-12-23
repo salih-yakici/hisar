@@ -13,6 +13,7 @@ export const limits = (over: Record<string, number> = {}) => ({
   projects_per_user: 20,
   project_instructions_chars: 20000,
   project_prompts_max: 20,
+  project_shares_max: 50,
   ...over,
 })
 export const TENANT = {
@@ -88,7 +89,7 @@ export const PROMPTS = [
   prompt("9d1c2b4a-5d6e-4f70-8a91-b2c3d4e5f601", "Bölge özeti", "[Dönem] satışlarını bölge bölge özetle."),
   prompt("9d1c2b4a-5d6e-4f70-8a91-b2c3d4e5f602", "Risk listesi", "Ekteki raporun üç riskini yaz."),
 ]
-const DETAIL = {
+export const DETAIL = {
   conversation: CONVERSATION,
   messages: [
     { role: "user", content: "Düşüş neden?", seq: 1, sources: [], created_at: null },

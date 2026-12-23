@@ -523,7 +523,8 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   sekmede): **Projelerim** (kart: ad, talimatın ilk satırı ya da "Talimat yok", kimler görüyor, sohbet sayın, tarih;
   "N / M proje"), **Benimle paylaşılanlar** ve **Kuruma açık** (`GET /projects/shared?scope=`; kart: yetkin, sahibinin
   adı, tarih; sohbet sayısı yok). Kuruma açtığın kendi projen "Kuruma açık"ta da görünür ("Senin projen"). Liste
-  kesildiyse (`truncated`) kaçının göründüğü yazılır. Paylaşım kurumda kapalıysa sekmeler yok. Yeni proje her sekmede;
+  kesildiyse (`truncated`) kaçının göründüğü yazılır. Paylaşım kurumda kapalıysa
+  (`project_shares_max = 0`) sekmeler ve "Paylaş" yok, paylaşım listeleri istenmez. Yeni proje her sekmede;
   her sekmede dört durum. **Proje sayfası:** ad, kimler görüyor
   (sahibe "Sen, 2 kişi ve 1 departman görüyor" / "Yalnızca sen görürsün", ötekilere yetkisi, sahibi ve yalnızca
   sayılar) ve yetkiye göre düğmeler (`project-access.ts`; yaptırım sunucuda): **sahip** Paylaş, Düzenle ve Sil, **düzenleyen**
@@ -570,8 +571,8 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   `conversations.projects.share_org` izni olmayan açamaz (nedeni yazılı), açık projeyi kapatabilir. Değişiklikler
   taslakta, Kaydet'le tek istekte (`PUT`, `version`) gider. Erişim kaldırılıyor ya da kurum kapatılıyorsa önce **onay**:
   açılmış sohbetlerin kaldığını ve başka yoldan erişimin sürdüğünü söyler; vazgeçince taslak durur. Çakışmada
-  yalnızca kişinin değişikliği güncel listeye taşınır (bu sırada ayrılan geri eklenmez). Paylaşım kurumda kapalıysa
-  pencerede nedeni.
+  yalnızca kişinin değişikliği güncel listeye taşınır (bu sırada ayrılan geri eklenmez). Paylaşım pencere
+  açıkken kapatıldıysa (403) pencerede nedeni.
 - **Projenin hazır prompt'ları (PPY):** proje sayfasında "Hazır prompt'lar" kartı (`GET /projects/{id}/prompts`): ad ve
   metnin başı; projeyi düzenleyebilende Ekle, Düzenle, Sil; dört durum. Satıra ya da "+" menüsünde ada basınca metin yazma kutusuna gelir:
   yazılmış metin silinmez (sonuna, boş satırla eklenir), gönderilmez, odak yazma alanına geçer. **Form** (yeni ve düzenle

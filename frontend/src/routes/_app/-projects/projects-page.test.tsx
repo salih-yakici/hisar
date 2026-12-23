@@ -161,7 +161,16 @@ describe("Tüm projeler › sekmeler", () => {
     expect(await tab(/1\+$/)).toBeInTheDocument()
   })
 
-  it("paylaşım kurumda kapalı: sekme yok, kendi projelerin durur; sekme adresinde nedeni", async () => {
+  it("kısıt 0: sekme yok, paylaşım listeleri istenmez; sekme adresinde nedeni", async () => {
+    const fetch = stubApi(routes({ "/tenants/me": { ...TENANT, limits: limits({ project_shares_max: 0 }) } }))
+    await renderRoute(`${PAGE}?tab=org`, MEMBER)
+    expect(await screen.findByText(/Kurumunda proje paylaşımı kapalı/)).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: /Çeyrek satış raporu/ })).toBeInTheDocument()
+    expect(screen.queryByRole("tab")).toBeNull()
+    expect(fetch.mock.calls.some(([url]) => url.includes("/projects/shared"))).toBe(false)
+  })
+
+  it("paylaşım kurumda kapalı (403): sekme yok, kendi projelerin durur; sekme adresinde nedeni", async () => {
     stubApi(routes({ [SHARED]: apiError(403, "project_sharing_disabled") }))
     await renderRoute(`${PAGE}?tab=shared`, MEMBER)
     expect(await screen.findByText(/Kurumunda proje paylaşımı kapalı/)).toBeInTheDocument()

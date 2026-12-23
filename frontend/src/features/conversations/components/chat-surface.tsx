@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
-import { useMyConversations } from "@/lib/chat/hooks"
+import { useOpenConversation } from "@/lib/chat/hooks"
 import { chatImages } from "@/lib/chat/images"
 import { useProjectsEnabled } from "@/lib/tenant-limits/hooks"
 import { lostProject } from "@/features/conversations/project-access"
@@ -53,7 +53,6 @@ export function ChatSurface({
     projectId?: string
   }) {
   const { t } = useTranslation()
-  const history = useMyConversations()
   const projectsOn = useProjectsEnabled()
   const target = parseTarget(value)
   const current = target.kind === "assistant" ? assistants.find((a) => a.id === target.id) : undefined
@@ -107,7 +106,7 @@ export function ChatSurface({
         { days: voiceRetentionDays }
       )
     : undefined
-  const open = slots.conversationId ? history.data?.find((c) => c.id === slots.conversationId) : undefined
+  const open = useOpenConversation(slots.conversationId)
   // Kurum projeleri kapattıysa eski proje sohbeti talimatsız sürer (devamda yalnızca conversation_id gider)
   // Yalnızca kısıt 0 nedeniyle (genel sohbet kapalıysa neden o; projeyle ilgili şerit yok)
   const orphan = generalEnabled && !projectsOn && !!open?.project_id

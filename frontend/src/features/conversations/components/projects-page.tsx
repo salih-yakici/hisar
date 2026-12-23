@@ -35,13 +35,16 @@ export function ProjectsPage({
 }) {
   const { t } = useTranslation()
   const narrow = useIsMobile()
-  const max = useTenantLimits().projects_per_user
+  const { projects_per_user: max, project_shares_max: sharesMax } = useTenantLimits()
+  const sharingOn = sharesMax > 0
   const { data: projects, isPending, error, refetch } = useProjects()
-  const { shared, org } = useSharedProjects()
+  const { shared, org } = useSharedProjects(sharingOn)
   const [creating, setCreating] = useState(false)
   const count = projects?.length ?? 0
   const full = count >= max
-  const sharingOff = [shared, org].some((q) => q.error instanceof ApiError && q.error.code === SHARING_OFF)
+  // Kısıt sayfa açıkken 0'a indiyse 403 söyler
+  const sharingOff =
+    !sharingOn || [shared, org].some((q) => q.error instanceof ApiError && q.error.code === SHARING_OFF)
   const openToOrg = projects?.filter((p) => p.sharing?.everyone) ?? []
   const newButton = (label: string, className?: string) => (
     <Button className={className} onClick={() => setCreating(true)} disabled={!projects || full}>

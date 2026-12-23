@@ -118,6 +118,7 @@ export function ProjectView({
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />
   }
   const rights = rightsOf(p)
+  const sharingOn = limits.project_shares_max > 0
   const retryPrompts = () => void prompts.refetch()
   const promptsCard = (
     <PromptsCard
@@ -140,7 +141,7 @@ export function ProjectView({
       ) : (
         <ProjectHeader
           project={p}
-          onShare={() => setDialog("share")}
+          onShare={sharingOn ? () => setDialog("share") : undefined}
           onEdit={() => setDialog("edit")}
           onDelete={() => setDialog("delete")}
           onLeave={() => setDialog("leave")}
@@ -192,7 +193,7 @@ export function ProjectView({
         open={promptRemoval.open}
         onOpenChange={(open) => setPromptRemoval((d) => ({ ...d, open }))}
       />
-      {rights.owner && (
+      {rights.owner && sharingOn && (
         <ShareDialog project={p} canShareOrg={canShareOrg} open={dialog === "share"} onOpenChange={toggle("share")} />
       )}
       <ProjectDeleteDialog

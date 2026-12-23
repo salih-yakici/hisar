@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useMutation, QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
 
@@ -79,5 +79,17 @@ describe("ConfirmDialog", () => {
     expect(await screen.findByRole("button", { name: "Vazgeç" })).toHaveFocus()
     await userEvent.keyboard("{Escape}")
     await waitFor(() => expect(screen.getByRole("button", { name: "Ayrıl" })).toHaveFocus())
+  })
+
+  it.each([true, false])("trigger'lı: kapanınca odak tetikleyicide (tıklama odak veriyor: %s)", async (focuses) => {
+    renderHarness(() => Promise.resolve())
+    const opener = screen.getByRole("button", { name: "Aç" })
+    if (focuses) opener.focus()
+    // Safari tıklanan düğmeye odak vermez: `fireEvent.click` odağı body'de bırakır
+    else expect(document.body).toHaveFocus()
+    fireEvent.click(opener)
+    expect(await screen.findByRole("button", { name: "Vazgeç" })).toHaveFocus()
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(opener).toHaveFocus())
   })
 })

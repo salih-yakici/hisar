@@ -63,11 +63,12 @@ export const deleteProject = (id: string) => api.delete<void>(`/projects/${encod
 
 const sharesPath = (id: string) => `/projects/${encodeURIComponent(id)}/shares`
 
-/** Kiminle paylaşıldığı; yalnızca sahibi okur. */
+/** Kiminle paylaşıldığı; yalnızca sahibi okur. Önbellekte kalmaz: her açılışta sunucudan, eski sürümle düzenlenmez. */
 export const sharesQueryOptions = (id: string) =>
   queryOptions({
     queryKey: projectKeys.shares(id),
     queryFn: ({ signal }) => api.get<ProjectShares>(sharesPath(id), { signal }),
+    gcTime: 0,
   })
 
 /** Listenin tamamı, açılan sürümle: araya değişiklik girdiyse 409 `project_conflict`. */
