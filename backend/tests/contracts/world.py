@@ -288,7 +288,7 @@ class _FakeUoW:
                 Limit.CHAT_ATTACHMENTS_PER_HOUR: 30,
                 Limit.CHAT_MESSAGE_MAX_CHARS: getattr(self._w, "chat_message_max_chars", 60000),   # GSA (limits.toml)
                 Limit.PROJECTS_PER_USER: getattr(self._w, "projects_per_user", 20),         # KPA (limits.toml)
-                Limit.PROJECT_INSTRUCTIONS_CHARS: getattr(self._w, "project_instructions_chars", 4000),
+                Limit.PROJECT_INSTRUCTIONS_CHARS: getattr(self._w, "project_instructions_chars", 20000),
                 Limit.PROJECT_PROMPTS_MAX: getattr(self._w, "project_prompts_max", 20),     # PPY (limits.toml)
                 Limit.EVAL_MOCKS_PER_CASE: 10, Limit.EVAL_MOCK_BYTES_PER_CASE: 65536, Limit.EVAL_PATTERN_MAX_CHARS: 200,
                 Limit.DELEGATES_PER_ASSISTANT: 3,
