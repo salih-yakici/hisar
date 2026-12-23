@@ -219,4 +219,6 @@ chat_message_max_chars = 60000       # GSA (K4): portal sohbetinde bir iletinin 
 projects_per_user = 20               # KPA (ADR-110): kişinin genel sohbette açabileceği proje; 0 = kurumda projeler kapalı (veri silinmez) — önerilen varsayılan
 project_instructions_chars = 20000   # KPA (ADR-110), PPY: proje talimatının uzunluğu (karakter; tavan 20.000, kayıtta koruma denetiminden geçer) — önerilen varsayılan
 project_prompts_max = 20             # PPY (ADR-110 Ek 1): bir projedeki hazır prompt sayısı (panel 0–50); 0 = yeni prompt eklenemez, var olanlar kalır — önerilen varsayılan
+project_shares_max = 50              # PPY (ADR-110 Ek 1): bir projenin paylaşıldığı kişi + grup (panel 0–200; tüm kurum sayılmaz); 0 = paylaşım kapalı, var olan paylaşımlar etkisiz ama silinmez — önerilen varsayılan
+project_share_search_per_minute = 60 # PPY (ADR-110 Ek 1): paylaşımda kişi araması, kişi başına dakikada — önerilen varsayılan
 image_input_allowed = 1              # GR (K4): 1 → kurumda sohbette resim (her yol); kurum ayarlarını değiştiren açar / kapatır, operatör değiştiremez (önerilen varsayılan)

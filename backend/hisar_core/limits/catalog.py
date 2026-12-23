@@ -203,6 +203,8 @@ class Limit(StrEnum):
     PROJECTS_PER_USER = "projects_per_user"                       # KPA: kişinin projesi (0 = kurumda kapalı)
     PROJECT_INSTRUCTIONS_CHARS = "project_instructions_chars"     # KPA: proje talimatı (karakter; tavan 20.000)
     PROJECT_PROMPTS_MAX = "project_prompts_max"                   # PPY: projenin hazır prompt sayısı (0 = eklenemez)
+    PROJECT_SHARES_MAX = "project_shares_max"                     # PPY: projenin kişi + grup paylaşımı (0 = kapalı)
+    PROJECT_SHARE_SEARCH_PER_MINUTE = "project_share_search_per_minute"   # PPY: paylaşımda kişi araması (kişi başına)
     USER_MONTHLY_TOKENS = "user_monthly_tokens"                   # KK: kişi başına aylık token (0 = sınırsız)
     USER_BUDGET_WARN_PCT = "user_budget_warn_pct"                 # KK: kişiye uyarı eşiği (aylık sınırın yüzdesi)
     VALUE_MINUTES_PER_RUN = "value_minutes_per_run"               # KK-C: değer raporu, bir işin önerilen kazancı (dk)
@@ -328,7 +330,7 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     # KPA (ADR-110): talimat tavanı saklama CHECK'i (göç 0130, PPY) ve `guard_check_max_chars` varsayılanı; 0 = yalnızca
     # adlı proje (talimat yazılamaz)
     Limit.PROJECT_INSTRUCTIONS_CHARS: (0, 20_000),
-    Limit.PROJECT_PROMPTS_MAX: (0, 50),
+    Limit.PROJECT_PROMPTS_MAX: (0, 50), Limit.PROJECT_SHARES_MAX: (0, 200),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

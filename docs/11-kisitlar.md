@@ -56,6 +56,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `projects_per_user` | tenant | 20 | portal-api `POST /projects`: kişinin genel sohbette açabileceği proje; dolunca 409 `project_limit_reached`. **0 = kurumda projeler kapalı:** proje uçları 403 `projects_disabled`, veri silinmez (kısıt açılınca geri gelir). Önerilen varsayılan | **KPA — uygulanıyor** |
 | `project_instructions_chars` | tenant | 20 000 | portal-api `POST /projects`, `PATCH /projects/{id}`: proje talimatının uzunluğu (karakter); aşarsa 422 `validation_error`. Platform aralığı 0–20 000 (saklama sınırı 20 000; 0 = talimat yazılamaz, yalnızca adlı proje). Değişmeyen talimat düşürülen sınıra takılmaz. Kayıtta metnin tamamı denetlenir: `guard_check_max_chars` bu değerin altındaysa uzun talimat 422 `guard_text_too_long` alır. Bilinen sınır: 6 000 karakteri aşan talimat anlam yargıcında birden çok (20 000'de dört) ayrı karar alır; yanlış alarm ve 503 olasılığı kısa talimattan yüksektir ve yargıcın Türkçe ölçümü yoktur. Önerilen varsayılan | **KPA, PPY — uygulanıyor** |
 | `project_prompts_max` | tenant | 20 | portal-api `POST /projects/{id}/prompts`: bir projedeki hazır prompt; dolunca 409 `project_prompt_limit_reached`. Platform aralığı 0–50 (0 = yeni prompt eklenemez, var olanlar kalır). Prompt metninin sınırı `chat_message_max_chars`. Önerilen varsayılan | **PPY — uygulanıyor** |
+| `project_shares_max` | tenant | 50 | portal-api `PUT /projects/{id}/shares`: bir projenin paylaşıldığı kişi + grup (bütün kurum sayılmaz); yeni özne eklenirken aşılırsa 422 `validation_error`. Platform aralığı 0–200. **0 = kurumda proje paylaşımı kapalı:** paylaşım uçları 403 `project_sharing_disabled`, var olan paylaşımlar etkisiz ama silinmez. Önerilen varsayılan | **PPY — uygulanıyor** |
+| `project_share_search_per_minute` | tenant | 60 | portal-api `POST /projects/share-candidates`: paylaşımda kişi araması, kişi başına dakikada; aşarsa 429 `rate_limited`. Önerilen varsayılan | **PPY — uygulanıyor** |
 | `chat_attachments_per_hour` | tenant | 30 | portal-api: kişi başına saatlik ek yükleme (`rate_limited`) | **ADR-038 — uygulanıyor** |
 | `request_output_tokens` | tenant | 8 000 | agent-service | **0.4 — uygulanıyor** |
 | `agent_max_turns` | tenant | 64 | agent-service: koşu başına araç turu tavanı; asistanın kendi sınırı (sihirbaz › Davranış › Araç turu sınırı, 1–64, varsayılan 8) bunun altında kalır (TB1.3); kaçak döngüye karşı bağlam bütçesi, sandbox oturum süresi | **1.5 — uygulanıyor** |
@@ -347,6 +349,17 @@ Kısıt değiştirmek yapılandırma işidir ama keyfi değil:
 4. Bir hafta izlenir, geri alınabilir olsun
 
 Azaltma her zaman serbesttir; gerekçe yine zorunludur.
+
+## Olay: paylaşılan projede zararlı içerik (PPY)
+
+Paylaşılan projeyi kurum yöneticisi göremez; kapatma operatör konsolundadır.
+
+1. Operatör kurumun `project_shares_max` kısıtını gerekçeyle 0 yapar: bütün paylaşımlar hemen etkisizleşir, veri
+   silinmez.
+2. Proje ve sahibi denetim kaydından bulunur (`project.shared`, `project.org_opened`; talimatı kimin değiştirdiği
+   `project.updated` kaydının `by` alanında).
+3. Sahibi talimatı temizler ya da projeyi siler; ikisi de kısıt 0 iken çalışır.
+4. Kısıt varsayılana döndürülür. Dikkat: satırlar silinmediği için temizlenmemiş proje de yeniden görünür.
 
 ## İzlenecek eşikler
 
