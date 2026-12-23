@@ -45,7 +45,7 @@ describe("Proje sayfası › dört durum", () => {
       })
     )
     await renderRoute(PAGE, MEMBER)
-    expect(await screen.findByText(/Bu projede henüz sohbet yok/)).toBeInTheDocument()
+    expect(await screen.findByText(/Bu projede henüz sohbetin yok/)).toBeInTheDocument()
     expect(screen.getByText(/Talimat yok\. Bu projedeki her sohbette/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Talimat ekle" })).toBeInTheDocument()
   })
@@ -54,7 +54,7 @@ describe("Proje sayfası › dört durum", () => {
     stubApi(routes({ "/tenants/me": { ...TENANT, limits: limits({ project_instructions_chars: 1500 }) } }))
     await renderRoute(PAGE, MEMBER)
     expect(await screen.findByRole("heading", { name: "Çeyrek satış raporu" })).toBeInTheDocument()
-    expect(screen.getByText("Yalnızca sen görürsün · 1 sohbet")).toBeInTheDocument()
+    expect(screen.getByText("Yalnızca sen görürsün")).toBeInTheDocument()
     expect(screen.getByText(/Tabloları bölge sırasıyla ver/)).toBeInTheDocument()
     expect(screen.getByText(/\/ 1\.500 karakter/)).toBeInTheDocument()
     expect(await screen.findByRole("button", { name: /Bölge bazında düşüşün nedenleri/ })).toBeInTheDocument()
@@ -154,14 +154,17 @@ describe("Proje › kurumda genel sohbet kapalı", () => {
 })
 
 describe("Proje › silme onayı", () => {
-  it("sohbet sayısıyla uyarır; vazgeçince bir şey silinmez", async () => {
+  it("yalnızca kendi sohbet sayınla uyarır; vazgeçince bir şey silinmez", async () => {
     const fetch = stubApi(routes({ [`/projects/${PID}`]: project({ conversation_count: 3 }) }))
     await renderRoute(PAGE, MEMBER)
     await userEvent.click(await screen.findByRole("button", { name: "Sil" }))
     const dialog = await screen.findByRole("alertdialog")
     expect(within(dialog).getByText("“Çeyrek satış raporu” silinsin mi?")).toBeInTheDocument()
-    expect(within(dialog).getByText(/içindeki 3 sohbet kalıcı olarak silinir/)).toBeInTheDocument()
-    expect(within(dialog).getByRole("button", { name: "Projeyi ve 3 sohbeti sil" })).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(/2 hazır prompt ve senin bu projedeki 3 sohbetin kalıcı olarak silinir/)
+    ).toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: "Projeyi ve 3 sohbetimi sil" })).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Paylaştığın kişiler/)).toBeNull()
     await userEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }))
     expect(methods(fetch)).not.toContain("DELETE")
   })

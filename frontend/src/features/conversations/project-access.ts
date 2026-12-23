@@ -36,6 +36,10 @@ const countsOf = (t: TFunction, { users, groups }: Sharing) => [
 /** Kendi kartının rozeti: "2 kişi, 1 departman"; paylaşılmadıysa null. */
 export const sharedCounts = (t: TFunction, sharing: Sharing) => countsOf(t, sharing).join(", ") || null
 
+/** Sahibinden başka gören var mı (kişi, departman ya da bütün kurum). */
+export const seenByOthers = ({ sharing }: Project) =>
+  !!sharing && (sharing.everyone || sharing.users + sharing.groups > 0)
+
 /** Proje sayfasında kimler görüyor; sahibi kendini de sayar. Ötekilere yalnızca sayı döner (güvenlik şartı 2.11). */
 export function whoSees(t: TFunction, sharing: Sharing | null | undefined, own: boolean) {
   if (sharing?.everyone) return t("Kurumdaki herkes görüyor")

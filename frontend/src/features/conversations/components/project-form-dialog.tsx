@@ -144,7 +144,9 @@ function ProjectForm({
       <DialogHeader>
         <DialogTitle>{project ? t("Projeyi düzenle") : t("Yeni proje")}</DialogTitle>
         <DialogDescription>
-          {t("Projedeki her sohbet bu talimatla cevaplanır. Projelerini yalnızca sen görürsün.")}
+          {project
+            ? t("Değişiklik, projeyi gören herkesin yeni cevaplarında geçerli olur.")
+            : t("Projedeki her sohbet bu talimatla cevaplanır. Paylaşmadıkça projeni yalnızca sen görürsün.")}
         </DialogDescription>
       </DialogHeader>
       <FormField id="project-name" label={t("Proje adı")} error={errors.name?.message}>
@@ -162,7 +164,7 @@ function ProjectForm({
         id="project-instructions"
         label={t("Talimat (isteğe bağlı)")}
         error={errors.instructions?.message}
-        help={t("Bu projedeki her sohbette cevaplara eklenir. Kaydederken kurumunun güvenlik kurallarıyla denetlenir.")}
+        help={t("Her cevaba eklenir. Kaydederken kurumunun güvenlik kurallarıyla denetlenir.")}
       >
         {(aria) => (
           <Textarea

@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_app/projects_/$projectId")({
   validateSearch: z.object({ conversation: z.string().uuid().optional().catch(undefined) }),
 })
 
-/** Kişisel proje (KPA): sayfası ya da (konuşmayla) sohbeti. */
+/** Proje (KPA; paylaşılan da, PPY): sayfası ya da (konuşmayla) sohbeti. */
 function ProjectPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Projeler"))
@@ -39,6 +39,7 @@ function ProjectPage() {
         }
         onAll={() => void navigate({ to: "/projects" })}
         onGone={() => void navigate({ to: "/projects", replace: true })}
+        onLeft={() => void navigate({ to: "/projects", search: { tab: "shared" }, replace: true })}
         onHome={() => toChat(GENERAL_VALUE)}
       />
     </ProjectsGate>

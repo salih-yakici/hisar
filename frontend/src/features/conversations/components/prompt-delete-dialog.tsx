@@ -33,7 +33,7 @@ export function PromptDeleteDialog({
       onOpenChange={onOpenChange}
       title={t("“{{name}}” silinsin mi?", { name })}
       description={t(
-        "Prompt bu projenin listesinden kalkar; onunla açılmış sohbetler etkilenmez. Bu işlem geri alınamaz."
+        "Prompt, projeyi gören herkesin listesinden kalkar. Bu prompt'la açılmış sohbetler etkilenmez. Bu işlem geri alınamaz."
       )}
       confirmLabel={t("Prompt'u sil")}
       pendingLabel={t("Siliniyor…")}

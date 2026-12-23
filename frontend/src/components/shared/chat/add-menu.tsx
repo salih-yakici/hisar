@@ -171,7 +171,7 @@ function PromptRows({
       )}
       {items?.length === 0 && (
         <p className="px-1.5 pb-1.5 text-xs text-muted-foreground">
-          {t("Bu projede hazır prompt yok. Proje sayfasından ekleyebilirsin.")}
+          {t("Bu projede hazır prompt yok. Projeyi düzenleyebilenler proje sayfasından ekler.")}
         </p>
       )}
     </DropdownMenuGroup>

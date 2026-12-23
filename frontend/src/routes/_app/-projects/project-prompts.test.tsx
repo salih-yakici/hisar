@@ -166,7 +166,7 @@ describe('Hazır prompt\'lar › "+" menüsünde yükleniyor, boş, hata', () =>
     stubApi(routes({ [LIST]: [] }))
     await renderRoute(PAGE, MEMBER)
     await (await card()).findByText(EMPTY)
-    expect((await openMenu()).getByText(/Proje sayfasından ekleyebilirsin/)).toBeInTheDocument()
+    expect((await openMenu()).getByText(/düzenleyebilenler proje sayfasından ekler/)).toBeInTheDocument()
   })
 
   it("hata: tekrar dene menüyü kapatmaz, liste gelir", async () => {

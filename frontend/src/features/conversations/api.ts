@@ -52,8 +52,11 @@ export const createProject = ({ body, idempotencyKey }: { body: ProjectIn; idemp
 export const updateProject = ({ id, body }: { id: string; body: ProjectPatch }) =>
   api.patch<Project>(`/projects/${encodeURIComponent(id)}`, body)
 
-/** Proje ve sohbetleri silinir (geri alınamaz). */
+/** Proje ve sahibin sohbetleri silinir (geri alınamaz); paylaşılan kişilerin sohbetleri geçmişlerinde kalır. */
 export const deleteProject = (id: string) => api.delete<void>(`/projects/${encodeURIComponent(id)}`)
+
+/** Paylaşımdan ayrıl: yalnızca doğrudan eklenen kişi (`can_leave`). */
+export const leaveProject = (id: string) => api.delete<void>(`/projects/${encodeURIComponent(id)}/shares/me`)
 
 const promptsPath = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/prompts`
 

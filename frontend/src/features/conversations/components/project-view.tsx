@@ -1,21 +1,18 @@
 import { useRef, useState } from "react"
 import type { ReactNode, Ref } from "react"
 import { cn } from "cn"
-import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
 
 import type { ChatPrompts, ComposerHandle } from "@/components/shared/chat/conversation-types"
-import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { ApiError } from "@/lib/api-error"
 import type { Conversation } from "@/lib/chat/api"
-import { formatNumber } from "@/lib/format"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import type { ProjectPrompt } from "../api"
 import { useProjectPrompts } from "../hooks/use-project-prompts"
-import { useDeleteProject, useProject, useProjectConversations } from "../hooks/use-projects"
+import { useProject, useProjectConversations } from "../hooks/use-projects"
+import { rightsOf } from "../project-access"
 import {
   InstructionsCard,
   ProjectChats,
@@ -25,7 +22,9 @@ import {
   ProjectsOff,
   ProjectTag,
 } from "./project-parts"
+import { ProjectDeleteDialog } from "./project-delete-dialog"
 import { ProjectFormDialog } from "./project-form-dialog"
+import { ProjectLeaveDialog } from "./project-leave-dialog"
 import { PromptDeleteDialog } from "./prompt-delete-dialog"
 import { PromptFormDialog } from "./prompt-form-dialog"
 import { PromptsCard, type PromptsCardHandle } from "./prompts-card"
@@ -44,6 +43,9 @@ export interface ProjectChatSlots {
   composerRef: Ref<ComposerHandle>
 }
 
+/** Sayfanın kendi pencereleri; aynı anda biri açık */
+type PageDialog = "edit" | "delete" | "leave"
+
 /** Prompt diyaloğu: `prompt` kapanırken de durur, kapanış sırasında başlık değişmez */
 interface PromptDialog {
   open: boolean
@@ -51,9 +53,9 @@ interface PromptDialog {
 }
 
 /**
- * Proje sayfası ve proje sohbeti (KPA maketi): boşta başlık (ad, "Yalnızca sen görürsün", Düzenle / Sil), yazma alanı,
- * projenin sohbetleri, hazır prompt'lar (PPY) ve talimat kartı; ilk iletiyle (ya da açılan proje sohbetinde) yalnızca
- * yazışma ve proje çipi.
+ * Proje sayfası ve proje sohbeti (KPA maketi): boşta başlık (ad, kimler görüyor, yetkine göre düğmeler), yazma
+ * alanı, projedeki sohbetlerin, hazır prompt'lar (PPY) ve talimat kartı; ilk iletiyle (ya da açılan proje sohbetinde)
+ * yalnızca yazışma ve proje çipi.
  * Sohbet bileşeni iki hâlde de ağaçta aynı yerde kalır: ilk cevap akarken konuşma kimliği adrese yazılınca yeniden
  * kurulmaz. Sohbet çağırandan (`chat`; `ProjectHome` genel sohbetin ayarlarıyla kurar).
  */
@@ -63,6 +65,7 @@ export function ProjectView({
   chat,
   onOpenConversation,
   onAll,
+  onLeft,
   onHome,
 }: {
   projectId: string
@@ -71,10 +74,11 @@ export function ProjectView({
   onOpenConversation: (c: Conversation) => void
   /** Tüm projeler (silindikten sonra ve 404'te) */
   onAll: () => void
+  /** Projeden ayrıldı: Benimle paylaşılanlar */
+  onLeft: () => void
   /** Genel sohbet (403'te) */
   onHome: () => void
 }) {
-  const { t } = useTranslation()
   const limits = useTenantLimits()
   const narrow = useIsMobile()
   const project = useProject(projectId, true)
@@ -82,9 +86,8 @@ export function ProjectView({
   const prompts = useProjectPrompts(projectId, project.data !== undefined)
   const composer = useRef<ComposerHandle>(null)
   const promptList = useRef<PromptsCardHandle>(null)
-  const remove = useDeleteProject()
-  const [editing, setEditing] = useState(false)
-  const [deleting, setDeleting] = useState(false)
+  const [dialog, setDialog] = useState<PageDialog | null>(null)
+  const toggle = (name: PageDialog) => (open: boolean) => setDialog(open ? name : null)
   const [promptForm, setPromptForm] = useState<PromptDialog>({ open: false })
   const [promptRemoval, setPromptRemoval] = useState<PromptDialog>({ open: false })
   // İlk ileti gönderildi: başlık ve talimat kartı kalkar. Yeni sohbete (adreste konuşma yok) dönünce sıfırlanır.
@@ -105,7 +108,7 @@ export function ProjectView({
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />
   }
   const started = sent || conversationId !== null
-  const n = p.conversation_count
+  const rights = rightsOf(p)
   const retryPrompts = () => void prompts.refetch()
   const promptsCard = (
     <PromptsCard
@@ -114,6 +117,7 @@ export function ProjectView({
       error={prompts.error}
       onRetry={retryPrompts}
       max={limits.project_prompts_max}
+      editable={rights.edit}
       onPick={(body) => composer.current?.insert(body)}
       onAdd={() => setPromptForm({ open: true })}
       onEdit={(prompt) => setPromptForm({ open: true, prompt })}
@@ -125,7 +129,12 @@ export function ProjectView({
       {started ? (
         <ProjectTag name={p.name} />
       ) : (
-        <ProjectHeader project={p} onEdit={() => setEditing(true)} onDelete={() => setDeleting(true)} />
+        <ProjectHeader
+          project={p}
+          onEdit={() => setDialog("edit")}
+          onDelete={() => setDialog("delete")}
+          onLeave={() => setDialog("leave")}
+        />
       )}
       <div className={cn("flex min-h-0 flex-1 flex-col", !started && "flex-row flex-wrap items-start gap-6")}>
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", !started && "grow-[999] basis-[30rem]")}>
@@ -138,6 +147,7 @@ export function ProjectView({
                 {/* Dar ekranda yazma alanının hemen altında, geniş ekranda yan sütunda */}
                 {narrow && promptsCard}
                 <ProjectChats
+                  own={rights.owner}
                   conversations={chats.data}
                   loading={chats.isPending}
                   error={chats.error}
@@ -155,11 +165,11 @@ export function ProjectView({
         {!started && (
           <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-4">
             {!narrow && promptsCard}
-            <InstructionsCard project={p} max={limits.project_instructions_chars} onEdit={() => setEditing(true)} />
+            <InstructionsCard project={p} max={limits.project_instructions_chars} onEdit={() => setDialog("edit")} />
           </div>
         )}
       </div>
-      <ProjectFormDialog open={editing} onOpenChange={setEditing} project={p} />
+      <ProjectFormDialog open={dialog === "edit"} onOpenChange={toggle("edit")} project={p} />
       <PromptFormDialog
         {...promptForm}
         projectId={p.id}
@@ -172,35 +182,14 @@ export function ProjectView({
         open={promptRemoval.open}
         onOpenChange={(open) => setPromptRemoval((d) => ({ ...d, open }))}
       />
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title={t("“{{name}}” silinsin mi?", { name: p.name })}
-        description={
-          n
-            ? t(
-                "Proje, talimatı, hazır prompt'ları ve içindeki {{n}} sohbet kalıcı olarak silinir. Bu işlem geri alınamaz.",
-                {
-                  n: formatNumber(n),
-                }
-              )
-            : t(
-                "Proje, talimatı ve hazır prompt'ları kalıcı olarak silinir. İçinde sohbet yok. Bu işlem geri alınamaz."
-              )
-        }
-        confirmLabel={n ? t("Projeyi ve {{n}} sohbeti sil", { n: formatNumber(n) }) : t("Projeyi sil")}
-        pendingLabel={t("Siliniyor…")}
-        onConfirm={() =>
-          remove.mutateAsync(p.id).then(() => {
-            toast.success(
-              n
-                ? t("“{{name}}” ve {{n}} sohbeti silindi.", { name: p.name, n: formatNumber(n) })
-                : t("“{{name}}” silindi.", { name: p.name })
-            )
-            onAll()
-          })
-        }
+      <ProjectDeleteDialog
+        project={p}
+        prompts={prompts.data?.length}
+        open={dialog === "delete"}
+        onOpenChange={toggle("delete")}
+        onDeleted={onAll}
       />
+      <ProjectLeaveDialog project={p} open={dialog === "leave"} onOpenChange={toggle("leave")} onLeft={onLeft} />
     </div>
   )
 }

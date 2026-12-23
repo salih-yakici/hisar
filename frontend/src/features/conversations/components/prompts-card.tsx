@@ -16,13 +16,15 @@ export interface PromptsCardHandle {
   focus: () => void
 }
 
-/** Proje sayfasında "Hazır prompt'lar" (PPY maketi): seç, ekle, düzenle, sil; dört durum. Sınır dolunca Ekle pasif ve
+/** Proje sayfasında "Hazır prompt'lar" (PPY maketi): seç, ekle, düzenle, sil; dört durum. Yalnızca görüntüleyen (`editable` değil)
+ * seçer. Sınır dolunca Ekle pasif ve
  * nedeni yazılı. Veri çekmez; diyaloglar çağıranda. */
 export function PromptsCard({
   prompts,
   error,
   onRetry,
   max,
+  editable,
   onPick,
   onAdd,
   onEdit,
@@ -35,6 +37,8 @@ export function PromptsCard({
   onRetry: () => void
   /** Kurumun `project_prompts_max` kısıtı; 0 → eklenemez, var olanlar kalır */
   max: number
+  /** Projeyi düzenleyebiliyor: ekler, değiştirir, siler */
+  editable: boolean
   /** Metin yazma alanına (gönderilmez) */
   onPick: (body: string) => void
   onAdd: () => void
@@ -63,16 +67,18 @@ export function PromptsCard({
         >
           {t("Hazır prompt'lar")}
         </h3>
-        <Button
-          ref={add}
-          variant="outline"
-          size="sm"
-          aria-label={t("Prompt ekle")}
-          disabled={!prompts || full}
-          onClick={onAdd}
-        >
-          <PlusIcon aria-hidden /> {t("Ekle")}
-        </Button>
+        {editable && (
+          <Button
+            ref={add}
+            variant="outline"
+            size="sm"
+            aria-label={t("Prompt ekle")}
+            disabled={!prompts || full}
+            onClick={onAdd}
+          >
+            <PlusIcon aria-hidden /> {t("Ekle")}
+          </Button>
+        )}
       </div>
       {prompts ? (
         prompts.length > 0 ? (
@@ -87,31 +93,37 @@ export function PromptsCard({
                   <span className="w-full truncate text-label font-medium">{p.name}</span>
                   <span className="w-full truncate text-xs text-muted-foreground">{promptPreview(p.body)}</span>
                 </button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={ROW_BUTTON}
-                  aria-label={t("“{{name}}” prompt'unu düzenle", { name: p.name })}
-                  onClick={() => onEdit(p)}
-                >
-                  <PencilIcon aria-hidden />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={ROW_BUTTON}
-                  aria-label={t("“{{name}}” prompt'unu sil", { name: p.name })}
-                  onClick={() => onDelete(p)}
-                >
-                  <Trash2Icon aria-hidden />
-                </Button>
+                {editable && (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className={ROW_BUTTON}
+                      aria-label={t("“{{name}}” prompt'unu düzenle", { name: p.name })}
+                      onClick={() => onEdit(p)}
+                    >
+                      <PencilIcon aria-hidden />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className={ROW_BUTTON}
+                      aria-label={t("“{{name}}” prompt'unu sil", { name: p.name })}
+                      onClick={() => onDelete(p)}
+                    >
+                      <Trash2Icon aria-hidden />
+                    </Button>
+                  </>
+                )}
               </li>
             ))}
           </ul>
         ) : (
-          max > 0 && (
+          (max > 0 || !editable) && (
             <p className="text-label text-muted-foreground">
-              {t("Hazır prompt yok. Sık sorduğun bir isteği adıyla kaydet; seçince yazma kutusuna gelsin.")}
+              {editable
+                ? t("Hazır prompt yok. Sık sorduğun bir isteği adıyla kaydet; projeyi görenler tek tıkla kullansın.")
+                : t("Bu projede hazır prompt yok. Eklemeyi projeyi düzenleyebilenler yapar.")}
             </p>
           )
         )
@@ -120,7 +132,7 @@ export function PromptsCard({
       ) : (
         <LoadingSkeleton rows={2} />
       )}
-      {full && (
+      {editable && full && (
         <p role="status" className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-xs">
           {max > 0
             ? t(

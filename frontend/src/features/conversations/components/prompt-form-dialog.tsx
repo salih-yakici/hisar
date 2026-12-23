@@ -112,9 +112,7 @@ function PromptForm({
     <form onSubmit={onSubmit} noValidate className="flex min-w-0 flex-col gap-4">
       <DialogHeader>
         <DialogTitle>{prompt ? t("Hazır prompt'u düzenle") : t("Yeni hazır prompt")}</DialogTitle>
-        <DialogDescription>
-          {t("Bu prompt'u proje sayfasındaki listeden ya da yazma kutusundaki + menüsünden seçip kullanırsın.")}
-        </DialogDescription>
+        <DialogDescription>{t("Projeyi gören herkes bu prompt'u listeden seçip kullanabilir.")}</DialogDescription>
       </DialogHeader>
       <FormField id="prompt-name" label={t("Ad")} error={errors.name?.message}>
         {(aria) => (

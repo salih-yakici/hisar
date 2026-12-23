@@ -21,6 +21,7 @@ export function ProjectHome({
   onConversation,
   onAll,
   onGone,
+  onLeft,
   onHome,
 }: {
   projectId: string
@@ -32,6 +33,8 @@ export function ProjectHome({
   onAll: () => void
   /** Proje artık yok (silindi ya da 404): Tüm projeler, geri tuşu bu adrese dönmez */
   onGone: () => void
+  /** Projeden ayrıldı: Benimle paylaşılanlar, geri tuşu bu adrese dönmez */
+  onLeft: () => void
   /** Genel sohbet (403'te) */
   onHome: () => void
 }) {
@@ -69,6 +72,7 @@ export function ProjectHome({
           )}
           onOpenConversation={(c) => onConversation(c.id)}
           onAll={onGone}
+          onLeft={onLeft}
           onHome={onHome}
         />
       </div>

@@ -33,7 +33,7 @@ export function InstructionsReader({ text }: { text: string }) {
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t("Proje talimatı")}</DialogTitle>
-          <DialogDescription>{t("Bu projedeki her sohbette cevaplara eklenir.")}</DialogDescription>
+          <DialogDescription>{t("Bu projedeki herkesin sohbetine eklenir.")}</DialogDescription>
         </DialogHeader>
         {/* Klavyeyle de kaydırılabilsin diye odaklanır */}
         <div

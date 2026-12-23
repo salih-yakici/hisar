@@ -1,45 +1,80 @@
 /** Proje sayfasının parçaları (KPA maketi): başlık, talimat kartı, projenin sohbetleri, proje çipi ve 404 / 403
  * ekranları. Veri çekmez; değerler `ProjectView`'dan. */
 import type { ReactNode } from "react"
-import { FolderIcon, LockIcon, MessageSquareIcon, PencilIcon, Trash2Icon } from "lucide-react"
+import {
+  BuildingIcon,
+  FolderIcon,
+  LockIcon,
+  LogOutIcon,
+  MessageSquareIcon,
+  PencilIcon,
+  Trash2Icon,
+  UsersIcon,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { messageLength } from "@/components/shared/chat/chat-composer"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { Conversation } from "@/lib/chat/api"
 import { messageForCode } from "@/lib/errors"
 import { formatDate, formatNumber } from "@/lib/format"
 import type { Project } from "../api"
+import { rightsOf, seenByOthers, whoSees } from "../project-access"
 import { InstructionsReader, isLongInstructions } from "./instructions-reader"
 
+/** Ad, kimler görüyor ve yetkine göre düğmeler: sahip düzenler ve siler; düzenleyen düzenler; doğrudan eklenen kişi
+ * ayrılır (yalnızca departmanla ya da kurumla gelen ayrılamaz, `can_leave`). */
 export function ProjectHeader({
   project,
   onEdit,
   onDelete,
+  onLeave,
 }: {
   project: Project
   onEdit: () => void
   onDelete: () => void
+  onLeave: () => void
 }) {
   const { t } = useTranslation()
+  const rights = rightsOf(project)
+  const seen = whoSees(t, project.sharing, rights.owner)
+  const SeenIcon = project.sharing?.everyone ? BuildingIcon : seenByOthers(project) ? UsersIcon : LockIcon
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1.5">
         <h2 className="text-2xl font-semibold tracking-tight break-words">{project.name}</h2>
-        <span className="flex items-center gap-1.5 text-label text-muted-foreground">
-          <LockIcon aria-hidden className="size-3.5 shrink-0" />
-          {t("Yalnızca sen görürsün · {{n}} sohbet", { n: formatNumber(project.conversation_count) })}
-        </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-muted-foreground">
+          {rights.badge && <Badge variant="secondary">{t(rights.badge)}</Badge>}
+          {!rights.owner && project.owner_email && (
+            <span className="min-w-0 break-all">{t("Sahibi: {{name}}", { name: project.owner_email })}</span>
+          )}
+          {seen && (
+            <span className="flex items-center gap-1.5">
+              <SeenIcon aria-hidden className="size-3.5 shrink-0" />
+              {seen}
+            </span>
+          )}
+        </div>
       </div>
-      <div className="flex gap-2">
-        <Button variant="outline" onClick={onEdit}>
-          <PencilIcon aria-hidden /> {t("Düzenle")}
-        </Button>
-        <Button variant="outline" className="text-destructive hover:text-destructive" onClick={onDelete}>
-          <Trash2Icon aria-hidden /> {t("Sil")}
-        </Button>
+      <div className="flex flex-wrap gap-2">
+        {rights.edit && (
+          <Button variant="outline" onClick={onEdit}>
+            <PencilIcon aria-hidden /> {t("Düzenle")}
+          </Button>
+        )}
+        {rights.owner && (
+          <Button variant="outline" className="text-destructive hover:text-destructive" onClick={onDelete}>
+            <Trash2Icon aria-hidden /> {t("Sil")}
+          </Button>
+        )}
+        {project.can_leave && (
+          <Button variant="outline" onClick={onLeave}>
+            <LogOutIcon aria-hidden /> {t("Projeden ayrıl")}
+          </Button>
+        )}
       </div>
     </div>
   )
@@ -58,9 +93,11 @@ export function InstructionsCard({ project, max, onEdit }: { project: Project; m
         <h3 id="project-instructions-title" className="flex-1 text-card-title font-semibold">
           {t("Proje talimatı")}
         </h3>
-        <Button variant="outline" size="sm" onClick={onEdit}>
-          {text ? t("Düzenle") : t("Talimat ekle")}
-        </Button>
+        {rightsOf(project).edit && (
+          <Button variant="outline" size="sm" onClick={onEdit}>
+            {text ? t("Düzenle") : t("Talimat ekle")}
+          </Button>
+        )}
       </div>
       {text ? (
         <>
@@ -74,26 +111,31 @@ export function InstructionsCard({ project, max, onEdit }: { project: Project; m
         </>
       ) : (
         <p className="text-label text-muted-foreground">
-          {t(
-            "Talimat yok. Bu projedeki her sohbette uyulmasını istediğin kuralları yaz: dil, biçim, bağlam, kaçınılacaklar."
-          )}
+          {rightsOf(project).edit
+            ? t(
+                "Talimat yok. Bu projedeki her sohbette uyulmasını istediğin kuralları yaz: dil, biçim, bağlam, kaçınılacaklar."
+              )
+            : t("Bu projede talimat yok. Eklemeyi projeyi düzenleyebilenler yapar.")}
         </p>
       )}
       <p className="border-t pt-2.5 text-xs text-muted-foreground">
-        {t("Talimat yalnızca bu projedeki sohbetlere eklenir. Kurumunun kuralları ve talimatı her zaman önce gelir.")}
+        {t("Talimat bu projedeki herkesin sohbetine eklenir. Kurumunun kuralları ve talimatı her zaman önce gelir.")}
       </p>
     </aside>
   )
 }
 
-/** "Bu projedeki sohbetler": dört durum; boşken ne yapılacağını söyler. */
+/** "Bu projedeki sohbetlerin": yalnızca kişinin kendi sohbetleri, dört durum; boşken ne yapılacağını söyler. */
 export function ProjectChats({
+  own,
   conversations,
   loading,
   error,
   onRetry,
   onOpen,
 }: {
+  /** Kendi projesi: gizlilik cümlesi sahibine göre */
+  own: boolean
   conversations: Conversation[] | undefined
   loading: boolean
   error: unknown
@@ -104,8 +146,13 @@ export function ProjectChats({
   return (
     <section aria-labelledby="project-chats-title" className="flex w-full flex-col gap-2 text-left">
       <h3 id="project-chats-title" className="text-card-title font-semibold">
-        {t("Bu projedeki sohbetler")}
+        {t("Bu projedeki sohbetlerin")}
       </h3>
+      <p className="text-label text-muted-foreground">
+        {own
+          ? t("Projeyi paylaştığın kişiler sohbetlerini görmez; sen de onlarınkini görmezsin.")
+          : t("Proje sahibi ve paylaşılan kişiler sohbetlerini görmez.")}
+      </p>
       {loading ? (
         <LoadingSkeleton rows={2} />
       ) : error ? (
@@ -113,7 +160,7 @@ export function ProjectChats({
       ) : !conversations?.length ? (
         <p className="rounded-lg border border-dashed bg-card p-4 text-muted-foreground">
           {t(
-            "Bu projede henüz sohbet yok. Yukarıya ilk sorunu yaz; sohbet proje talimatıyla cevaplanır ve burada listelenir."
+            "Bu projede henüz sohbetin yok. Yukarıya ilk sorunu yaz; sohbet proje talimatıyla cevaplanır ve burada listelenir."
           )}
         </p>
       ) : (
@@ -174,7 +221,7 @@ function NoticeScreen({ title, text, action }: { title: string; text: string; ac
   )
 }
 
-/** Proje yok ya da başkasının (kurum yöneticisi dahil): varlığı ele vermez. */
+/** Proje yok ya da seninle paylaşılmıyor (kurum yöneticisi dahil): varlığı ele vermez. */
 export function ProjectNotFound({ onBack }: { onBack: () => void }) {
   const { t } = useTranslation()
   return (

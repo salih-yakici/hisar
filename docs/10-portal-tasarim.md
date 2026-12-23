@@ -524,9 +524,13 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   "N / M proje"), **Benimle paylaşılanlar** ve **Kuruma açık** (`GET /projects/shared?scope=`; kart: yetkin, sahibinin
   adı, tarih; sohbet sayısı yok). Kuruma açtığın kendi projen "Kuruma açık"ta da görünür ("Senin projen"). Liste
   kesildiyse (`truncated`) kaçının göründüğü yazılır. Paylaşım kurumda kapalıysa sekmeler yok. Yeni proje her sekmede;
-  her sekmede dört durum. **Proje sayfası:** ad, "Yalnızca sen görürsün ·
-  N sohbet", Düzenle / Sil; yazma alanı (asistan seçicinin yerinde "Proje: <ad>" çipi; proje sohbeti yalnızca genel
-  asistanla), altında "Bu projedeki sohbetler" (`GET /conversations?project_id=`), yanda hazır prompt'lar
+  her sekmede dört durum. **Proje sayfası:** ad, kimler görüyor
+  (sahibe "Sen, 2 kişi ve 1 departman görüyor" / "Yalnızca sen görürsün", ötekilere yetkisi, sahibi ve yalnızca
+  sayılar) ve yetkiye göre düğmeler (`project-access.ts`; yaptırım sunucuda): **sahip** Düzenle ve Sil, **düzenleyen**
+  Düzenle, **görüntüleyen** hiçbiri (talimat ve prompt'lar salt okunur, boşsa kimin ekleyeceği yazılı). **Projeden
+  ayrıl** yalnızca doğrudan eklenen kişide (`can_leave`); ayrılınca Benimle paylaşılanlar açılır. Yazma alanı (asistan seçicinin yerinde "Proje: <ad>" çipi; proje sohbeti yalnızca genel
+  asistanla), altında "Bu projedeki sohbetlerin" (`GET /conversations?project_id=`; yalnızca
+  kişinin kendi sohbetleri, "Proje sahibi ve paylaşılan kişiler sohbetlerini görmez."), yanda hazır prompt'lar
   (aşağıda; dar ekranda yazma alanının hemen altında) ve talimat kartı (dar ekranda en altta): saklanan metin (kayıtta
   maskelendiyse maskeli hâli; ekranda ayrıca not yok), "N / M karakter", uzunsa **Tümünü oku** (metnin tamamı geniş,
   içinde kayan pencerede; PPY), talimat yoksa ne yazılacağı. İlk iletiyle başlık ve kart
@@ -540,8 +544,9 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   değişen alan. Pencere geniş, talimat kutusu kendi içinde kayar; sınır aşılınca metin kesilmez, sayaç kaç karakter fazla
   olduğunu söyler ve Kaydet kapanır (PPY; sınır sonradan düştüyse değişmeyen talimat adı değiştirmeyi engellemez).
   Kayıtta koruma engeli talimatın altında talimata özgü metinle (`errorMessage(error, "instructions")`), sınır dolu /
-  koruma servisi yok formun altında. **Silme onayı** sohbet sayısıyla (`conversation_count`): "Projeyi ve N sohbeti
-  sil"; hazır prompt'ların da silindiğini söyler.
+  koruma servisi yok formun altında. **Silme onayı** kendi sohbet sayınla (`conversation_count`): "Projeyi ve N
+  sohbetimi sil"; hazır prompt'ların da silindiğini, paylaşılmışsa ötekilerin sohbetlerinin geçmişlerinde kaldığını
+  söyler (sayıları yazılmaz). Silinen projenin sohbeti ötekilerin geçmişinde sıradan sohbettir, not taşımaz.
   **404** `project_not_found`: "Proje bulunamadı" (silinmiş ile paylaşılmayan projeyi ayırmaz; kurum yöneticiliğinin tek
   başına yetmediğini söyler). **Çakışma** (409 `project_conflict`; proje ve prompt formu, PPY Kabul 6): kayıt açılan
   `version` ile gider; araya değişiklik girdiyse yazılan durur, dokunulmayan alan güncel değeri alır, uyarı neyin
@@ -553,7 +558,7 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   yok; proje adresleri nedeni o olan "Genel sohbet kurumunda kapalı" ekranı ("Sohbete dön" kurumun ilk asistanına),
   proje şeridi yok. Panelde "Proje talimatı (karakter; 0 = talimat yazılamaz)", 0 "kapalı" görünür.
 - **Projenin hazır prompt'ları (PPY):** proje sayfasında "Hazır prompt'lar" kartı (`GET /projects/{id}/prompts`): ad ve
-  metnin başı, Ekle, Düzenle, Sil; dört durum. Satıra ya da "+" menüsünde ada basınca metin yazma kutusuna gelir:
+  metnin başı; projeyi düzenleyebilende Ekle, Düzenle, Sil; dört durum. Satıra ya da "+" menüsünde ada basınca metin yazma kutusuna gelir:
   yazılmış metin silinmez (sonuna, boş satırla eklenir), gönderilmez, odak yazma alanına geçer. **Form** (yeni ve düzenle
   tek diyalog): ad 1–80, metin en çok tek iletinin sınırı kadar (`chat_message_max_chars`); aşılınca metin kesilmez,
   Kaydet kapanır; düzenlemede yalnızca değişen alan gider. Sayı sınırı (`project_prompts_max`, önerilen 20) dolunca Ekle

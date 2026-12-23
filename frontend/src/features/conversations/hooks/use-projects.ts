@@ -4,6 +4,7 @@ import { conversationKeys, conversationsQueryOptions } from "@/lib/chat/api"
 import {
   createProject,
   deleteProject,
+  leaveProject,
   projectKeys,
   projectQueryOptions,
   projectsQueryOptions,
@@ -53,11 +54,11 @@ export function useUpdateProject() {
   })
 }
 
-/** Silinen projenin sohbetleri de gider: geçmiş birlikte tazelenir. */
-export function useDeleteProject() {
+/** Artık açılamayan proje (silindi ya da ayrılındı) önbellekten çıkar; geçmiş birlikte tazelenir. */
+function useProjectGone(mutationFn: (id: string) => Promise<void>) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: deleteProject,
+    mutationFn,
     onSuccess: (_, id) => queryClient.removeQueries({ queryKey: projectKeys.detail(id) }),
     onSettled: () =>
       Promise.all([
@@ -66,3 +67,9 @@ export function useDeleteProject() {
       ]),
   })
 }
+
+/** Kendi sohbetlerin projeyle birlikte silinir. */
+export const useDeleteProject = () => useProjectGone(deleteProject)
+
+/** Sohbetlerin geçmişinde kalır. */
+export const useLeaveProject = () => useProjectGone(leaveProject)
