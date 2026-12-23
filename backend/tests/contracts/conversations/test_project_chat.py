@@ -5,7 +5,8 @@ Gerçek `ConversationService` (gerçek `ChatService` ile) sahte `FakeWorld` kaps
 
 Kullanıcı tarafı — portalın proje sayfası şuna dayanır:
 - `project_id` ile açılan yeni genel sohbet projeye yazılır; çağrı metadata'sında yalnızca
-  `hisar_project = {"instructions": …}` (proje adı ve kimliği yok); boş talimatta anahtar yok;
+  `hisar_project = {"instructions": …, "shared": false}` (proje adı ve kimliği yok; paylaşılan proje
+  `test_shared_project_chat.py`'de); boş talimatta anahtar yok;
 - devamda proje konuşmanın kendi kaydından, talimat her turda güncel kayıttan (security §3 şart 5);
 - başka kullanıcının (kurum yöneticisi dahil) projesi 404 `project_not_found`; asistan hedefinde ya da devam
   isteğinde `project_id` 422;
@@ -76,16 +77,16 @@ async def test_new_project_chat_carries_current_instructions(chat):
         owner = await m.person()
         project = await _project(side, owner)
         first = await svc.ask(owner, GENERAL, None, "Selam", project_id=project.id)
-        assert gw.calls[-1]["metadata"]["hisar_project"] == {"instructions": INSTRUCTIONS}
+        assert gw.calls[-1]["metadata"]["hisar_project"] == {"instructions": INSTRUCTIONS, "shared": False}
         assert str(project.id) not in repr(gw.calls[-1]["metadata"]) and "Bütçe" not in repr(gw.calls[-1])
         conversation, _ = await svc.get(owner, first.conversation_id)
         assert conversation.project_id == project.id
         await _set_instructions(side, owner, project, "Kısa yaz.")                  # her turda güncel kayıt
         await svc.ask(owner, GENERAL, first.conversation_id, "Devam")
-        assert gw.calls[-1]["metadata"]["hisar_project"] == {"instructions": "Kısa yaz."}
+        assert gw.calls[-1]["metadata"]["hisar_project"] == {"instructions": "Kısa yaz.", "shared": False}
         events = [e async for e in await svc.stream(owner, GENERAL, first.conversation_id, "Akış")]
         assert isinstance(events[-1], ChatAnswer) and events[-1].conversation_id == first.conversation_id
-        assert gw.calls[-1]["metadata"]["hisar_project"] == {"instructions": "Kısa yaz."}
+        assert gw.calls[-1]["metadata"]["hisar_project"] == {"instructions": "Kısa yaz.", "shared": False}
         await _set_instructions(side, owner, project, "")                            # boş talimat: anahtar yok
         await svc.ask(owner, GENERAL, first.conversation_id, "Son")
         assert "hisar_project" not in gw.calls[-1]["metadata"]
@@ -131,4 +132,4 @@ async def test_disabled_projects_keep_chat_without_instructions(chat):
         finally:
             await _projects(side, None)
         await svc.ask(owner, GENERAL, first.conversation_id, "Açıldı")
-        assert gw.calls[-1]["metadata"]["hisar_project"] == {"instructions": INSTRUCTIONS}
+        assert gw.calls[-1]["metadata"]["hisar_project"] == {"instructions": INSTRUCTIONS, "shared": False}

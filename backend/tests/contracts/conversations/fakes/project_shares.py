@@ -11,13 +11,16 @@ class FakeProjectShares:
     """Proje paylaşımları (göç 0131): proje → satırlar, eklenme sırasıyla; yalnızca kendi kurumunun projeleri."""
 
     def __init__(self, world, tenant_id) -> None:
-        self._t = tenant_id
+        self._t, self._users = tenant_id, world.users
         self._projects: dict = world.__dict__.setdefault("projects", {})
         self._rows: dict = world.__dict__.setdefault("project_shares", {})
 
     async def for_projects(self, project_ids):
-        return {p: list(self._rows[p]) for p in project_ids
-                if self._rows.get(p) and self._projects[p]["tenant"] == self._t}
+        """Hesabı silinen kişinin satırı yoktur (gerçekte FK CASCADE)."""
+        people = {u.id for u in self._users.get(self._t, {}).values()}
+        found = {p: [s for s in self._rows.get(p, []) if s.user_id is None or s.user_id in people]
+                 for p in project_ids if p in self._projects and self._projects[p]["tenant"] == self._t}
+        return {p: rows for p, rows in found.items() if rows}
 
     async def add(self, project_id, share):
         self._rows.setdefault(project_id, []).append(share)

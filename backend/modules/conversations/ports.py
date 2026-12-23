@@ -146,8 +146,16 @@ class ProjectRepository(Protocol):
         """`lock` gibi, ayrıca projede yeni sohbet açılmasını da bekletir."""
         ...
 
+    async def lock_for_chat(self, project_id: UUID) -> bool:
+        """Proje işlem sonuna kadar silinemez, yazılabilir. Süren silmeyi bekler; proje yoksa False."""
+        ...
+
     async def find(self, project_id: UUID, viewer_id: UUID) -> Project | None:
         """Kurumdaki proje, sahibi kim olursa olsun; sohbet sayısı `viewer_id`'nindir."""
+        ...
+
+    async def previews(self, project_ids: Collection[UUID], viewer_id: UUID) -> list[Project]:
+        """`find` gibi, birden çok proje için; `instructions` kısaltılmıştır (`shared`)."""
         ...
 
     async def create(self, owner_id: UUID, name: str, instructions: str) -> Project: ...

@@ -408,7 +408,7 @@ GET  /files/{id}                          → 200 dosya (her zaman ek olarak)   
 DELETE /chat/attachments/{id}             → 204 (yalnızca gönderilmemiş ek)
 GET  /conversations[?assistant_id=|collection_id=|kind=general|project_id=]  → [{id, target_kind, target_id,
                                                        target_name, title, message_count, created_at, updated_at,
-                                                       project_id}]
+                                                       project_id, project_name, project_lost}]
                                                        (kendi, en yeni önce, 50; süzgeçsiz: hepsi)
 GET  /conversations/{id}                  → {conversation, messages[{role, content, sources[], created_at}]}
 DELETE /conversations/{id}                → 204          DELETE /conversations → {deleted}
@@ -552,13 +552,22 @@ ProjectSharesOut = {version, users[{user_id, email, level}], groups[{path, level
   başka gövdeyle 422 `idempotency_key_reused`.
 - **Projede sohbet (KPA adım 4):** `POST /chat[/stream]` gövdesinde `project_id` yeni genel sohbeti o projeye
   yazar (`conversation_id` ile birlikte 422 `validation_error`; asistan ve koleksiyon sohbetinde alan yok). Projeye
-  erişimin yoksa 404 `project_not_found`, kurumda projeler kapalıysa 403 `projects_disabled`; paylaşılan projede sohbet
-  açmak şimdilik yalnızca sahibin (403 `forbidden`; PPY adım 9'da açılır). Devam isteğinde proje
-  konuşmanın kendi kaydından okunur (istemciden alınmaz); talimat her turda güncel proje kaydından koşu bağlamına
-  girer (`metadata.hisar_project = {instructions}`, yalnızca portal sohbet anahtarıyla; proje adı ve kimliği
-  gönderilmez). Talimat boşsa ya da kurum projeleri kapattıysa anahtar konmaz: var olan proje sohbeti talimatsız
-  sürer, geçmişte `project_id` ile görünmeye devam eder. Proje sohbeti bugünkü saklama süresine tabidir; saklama
+  erişimin (görüntüleme yeter) yoksa 404 `project_not_found`, kurumda projeler kapalıysa 403 `projects_disabled`. Devam
+  isteğinde proje konuşmanın kendi kaydından okunur (istemciden alınmaz); yetki ve talimat her turda güncel kayıttan
+  okunur ve talimat koşu bağlamına girer (`metadata.hisar_project = {instructions, shared}`, yalnızca portal sohbet
+  anahtarıyla; proje adı, kimliği ve sahibi gönderilmez). Talimat boşsa, erişimin kalktıysa ya da kurum projeleri
+  kapattıysa anahtar konmaz: var olan proje sohbeti talimatsız sürer. Proje sohbeti bugünkü saklama süresine tabidir; saklama
   süpürücüsü projeyi silmez.
+- **`shared` işareti (PPY, ADR-110 Ek 1 madde 6):** talimat gönderilen her koşuda açıkça `true` ya da `false`. Çağıran
+  projenin sahibi değilse, düzenleme yetkisi verilmiş biri varsa ya da kayıtlı talimatı son değiştiren sahibi değilse
+  `true`; harness kişisel belleği kapatır (docs/07). Düzenleyenin ayrılması, yetkisinin, hesabının ya da grubunun
+  gitmesi işareti kaldırmaz, sahibin talimatı değiştirip kaydetmesi kaldırır. `project_shares_max = 0` iken düzenleme
+  yetkileri sayılmaz, başkasının yazdığı metin sayılır.
+- **Erişimin kalkması (PPY):** `GET /conversations` ve `GET /conversations/{id}` proje sohbetinde `project_id` ve
+  `project_name` döner. Paylaşım kalktıysa ikisi `null`, `project_lost` `true`; sohbet sürer, yeniden paylaşılınca bağ
+  geri görünür. Projesi silinen sohbette bağ da gittiği için `project_lost` `false`'tur. `projects_per_user = 0` kayıp
+  sayılmaz. Cevap beklenirken paylaşım kalkar ya da başkasının projesi silinirse cevap yine döner ve yeni sohbet projesiz
+  kaydedilir; kendi projesini silen 404 `project_not_found` alır, sohbeti kaydedilmez (akışta hata olayı).
 - **Silme:** proje silinince sahibin sohbetleri, iletileri, ekleri, geri bildirimi (CASCADE) ve sohbet resimleri (işlem
   sonrası; silinemezse süpürücü) gider — tekil sohbet silmesiyle aynı temizlik. Başkalarının projedeki
   sohbetleri projesiz, olağan genel sohbet olarak kalır; ayrı bir not taşımaz. `conversation_count` isteyenin kendi
@@ -1550,7 +1559,8 @@ PUT    /tenants/me/sandbox-internet {mode}       → {mode}
   kanallarına `voice` (göç 0090).
 - Asistan sohbetinde portal-api `metadata.hisar_workspace = <konuşma kimliği>` gönderir (kalıcı çalışma alanı; yalnızca
   portal sohbet anahtarından kabul edilir). Kişisel projenin genel sohbetinde ayrıca `metadata.hisar_project =
-  {instructions}` (KPA; yalnızca portal sohbet anahtarı ve genel hedef, aksi yok sayılır).
+  {instructions, shared}` (KPA, PPY; `shared` her zaman açıkça, ayrıntı › Kişisel projeler; yalnızca portal sohbet
+  anahtarı ve genel hedef, aksi yok sayılır).
 
 ### Ajan pazaryeri (MP adım 3, owner/admin; kapalı altyapı)
 

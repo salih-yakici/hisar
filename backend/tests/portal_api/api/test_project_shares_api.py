@@ -1,6 +1,6 @@
 """HTTP sözleşmesi: proje paylaşımı (PPY, ADR-110 Ek 1) — paylaşım listesi yalnızca sahibe, `version` zorunlu; sabit
-yollar `/projects/{id}` kalıbına düşmez; başka kurum ve yetkisiz 404 / 403; arama metni adres satırında değil; projede
-sohbet açmak adım 9'a kadar yalnızca sahibin."""
+yollar `/projects/{id}` kalıbına düşmez; başka kurum ve yetkisiz 404 / 403; arama metni adres satırında değil; paylaşılan
+projede sohbet açılır, erişim kalkınca sohbet `project_lost` ile gelir."""
 from uuid import uuid4
 
 import pytest
@@ -63,11 +63,33 @@ async def test_share_read_edit_and_leave(client, idp, project):
     for r in (await client.get(f"/projects/{pid}/shares"), await _put(client, pid, 3),
               await client.delete(f"/projects/{pid}", headers=CSRF)):
         assert _error(r) == (403, "forbidden")
-    r = await client.post("/chat", json={"message": "x", "project_id": pid}, headers=CSRF)
-    assert _error(r) == (403, "forbidden")                                        # adım 9'a kadar yalnızca sahip
     assert (await client.delete(f"/projects/{pid}/shares/me", headers=CSRF)).status_code == 204
     left = (await client.get(f"/projects/{pid}")).json()                          # bütün kuruma açık: görüntüleme sürer
     assert (left["access"], left["can_leave"]) == ("view", False)
+
+
+async def test_chat_in_a_shared_project(client, idp, project, assistants):
+    pid, ayse = project["id"], str(project["users"]["u-ayse"])
+    await _put(client, pid, 1, users=[{"user_id": ayse, "level": "view"}])
+    await sign_in(client, idp, claims("u-ayse"))
+    r = await client.post("/chat", json={"message": "Selam", "project_id": pid}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    assert assistants.calls[-1]["metadata"]["hisar_project"] == {"instructions": "İlk satır\nİkinci", "shared": True}
+    cid = r.json()["conversation_id"]
+
+    async def seen() -> tuple:
+        [listed] = (await client.get("/conversations")).json()
+        one = (await client.get(f"/conversations/{cid}")).json()["conversation"]
+        fields = (one["project_id"], one["project_name"], one["project_lost"])
+        assert (listed["project_id"], listed["project_name"], listed["project_lost"]) == fields
+        return fields
+    assert await seen() == (pid, "Bütçe", False)
+    assert (await client.delete(f"/projects/{pid}/shares/me", headers=CSRF)).status_code == 204
+    assert await seen() == (None, None, True)
+    r = await client.post("/chat", json={"message": "Devam", "conversation_id": cid}, headers=CSRF)
+    assert r.status_code == 200 and "hisar_project" not in assistants.calls[-1]["metadata"]
+    r = await client.post("/chat", json={"message": "x", "project_id": pid}, headers=CSRF)
+    assert _error(r) == (404, "project_not_found")
 
 
 async def test_strangers_get_404_and_input_is_validated(client, idp, world, project):

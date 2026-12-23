@@ -11,6 +11,7 @@ from modules.conversations.contract import (
     ChatEvent,
     ChatMessage,
     ModelGateway,
+    ProjectInstructions,
 )
 from modules.conversations.ports import ConversationsScope
 from modules.conversations.services.chat_calls import CallSender, ChatCalls, with_extras
@@ -59,10 +60,11 @@ class ChatService:
 
     async def ask_general(self, actor: Principal, messages: list[ChatMessage],
                           attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
-                          summary: str | None = None, project_instructions: str | None = None) -> ChatAnswer:
+                          summary: str | None = None,
+                          project_instructions: ProjectInstructions | None = None) -> ChatAnswer:
         """Genel asistan (ADR-037, GY): yerleşik asistan; kurum kapattıysa 403. Gruplar `ChatCalls.general`'da
         (belge araması kapalıysa boş). `workspace`: konuşmanın kalıcı çalışma alanı (ADR-053).
-        `project_instructions`: kişisel projenin talimatı (KPA)."""
+        `project_instructions`: kişisel projenin talimatı ve paylaşılmış sayılıp sayılmadığı (KPA, PPY)."""
         return await self._sender.send(with_extras(await self._calls.general(actor, messages), attachments,
                                                    workspace=workspace, summary=summary,
                                                    project_instructions=project_instructions))
@@ -90,7 +92,7 @@ class ChatService:
     async def stream_general(self, actor: Principal, messages: list[ChatMessage],
                              attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
                              summary: str | None = None,
-                             project_instructions: str | None = None) -> AsyncIterator[ChatEvent]:
+                             project_instructions: ProjectInstructions | None = None) -> AsyncIterator[ChatEvent]:
         return await self._sender.open(with_extras(await self._calls.general(actor, messages), attachments,
                                                    workspace=workspace, summary=summary,
                                                    project_instructions=project_instructions))

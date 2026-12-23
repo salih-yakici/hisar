@@ -16,6 +16,7 @@ from modules.conversations.contract.records import (
     Conversation,
     Feedback,
     Project,
+    ProjectInstructions,
     ProjectPrompt,
     QuestionInsightsView,
     StoredMessage,
@@ -52,8 +53,10 @@ class Chat(Protocol):
 
     async def ask_general(self, actor: Principal, messages: list[ChatMessage],
                           attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
-                          summary: str | None = None, project_instructions: str | None = None) -> ChatAnswer:
-        """`project_instructions`: kişisel projenin sunucudaki kayıttan okunan talimatı (KPA); yoksa gönderilmez."""
+                          summary: str | None = None,
+                          project_instructions: ProjectInstructions | None = None) -> ChatAnswer:
+        """`project_instructions`: kişisel projenin sunucudaki kayıttan okunan talimatı (KPA) ve paylaşılmış sayılıp
+        sayılmadığı (PPY); yoksa gönderilmez."""
         ...
 
     async def stream(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
@@ -72,7 +75,7 @@ class Chat(Protocol):
     async def stream_general(self, actor: Principal, messages: list[ChatMessage],
                              attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
                              summary: str | None = None,
-                             project_instructions: str | None = None) -> AsyncIterator[ChatEvent]: ...
+                             project_instructions: ProjectInstructions | None = None) -> AsyncIterator[ChatEvent]: ...
 
 
 class Conversations(Protocol):
@@ -81,7 +84,8 @@ class Conversations(Protocol):
     async def list(self, actor: Principal, target: Target | None, project_id: UUID | None = None
                    ) -> list[Conversation]:
         """`project_id`: o projedeki kendi sohbetlerin (projeye erişimin yoksa 404 `project_not_found`; kurumda
-        projeler kapalıysa 403 `projects_disabled`)."""
+        projeler kapalıysa 403 `projects_disabled`). Projesine artık erişemediğin sohbet `project_lost` ile gelir
+        (`get`'te de); projesi silinmiş sohbet olağan sohbettir."""
         ...
 
     async def get(self, actor: Principal, conversation_id: UUID) -> tuple[Conversation, list[StoredMessage]]: ...
@@ -93,9 +97,11 @@ class Conversations(Protocol):
     async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
                   attachment_ids: list[UUID] | None = None, action: dict[str, Any] | None = None,
                   project_id: UUID | None = None) -> ChatAnswer:
-        """`project_id` (KPA): yalnızca genel hedefte yeni sohbet açarken (aksi 422); kendi projen değilse 404
-        `project_not_found`. Proje sohbetine devamda proje konuşmanın kendi kaydından okunur; talimat her turda
-        güncel proje kaydından eklenir, kurumda projeler kapalıysa eklenmez."""
+        """`project_id` (KPA): yalnızca genel hedefte yeni sohbet açarken (aksi 422); projeye erişimin yoksa 404
+        `project_not_found`. Proje sohbetine devamda proje konuşmanın kendi kaydından okunur; yetki ve talimat her
+        turda güncel kayıttan, erişim kalktıysa ya da kurumda projeler kapalıysa talimat eklenmez. Cevap beklenirken
+        başkasının projesi silinir ya da paylaşımı kalkarsa yeni sohbet projesiz kaydedilir; kendi projen silindiyse
+        404 ve cevap kaydedilmez."""
         ...
 
     async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,

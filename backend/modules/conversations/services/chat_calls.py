@@ -26,6 +26,7 @@ from modules.conversations.contract import (
     ChatEvent,
     ChatMessage,
     ModelGateway,
+    ProjectInstructions,
     clean_messages,
 )
 from modules.conversations.domain.feedback import SHARED_QUESTION_MAX
@@ -247,12 +248,14 @@ class CallSender:
 
 def with_extras(call: Call, attachments: list[dict[str, Any]] | None = None, action: dict[str, Any] | None = None,
                 workspace: UUID | None = None, summary: str | None = None,
-                project_instructions: str | None = None) -> Call:
+                project_instructions: ProjectInstructions | None = None) -> Call:
     """Yalnızca portal sohbet anahtarından okunan ekler: dosya metni (ADR-038), onay kararı (ADR-040), kalıcı
     çalışma alanı = konuşma kimliği (ADR-053), konuşmanın saklı özeti (AM2; "" → kip açık, henüz özet yok),
-    kişisel projenin talimatı (KPA; boşsa anahtar yok, proje adı ve kimliği gönderilmez)."""
-    if project_instructions:
-        call.metadata["hisar_project"] = {"instructions": project_instructions}
+    kişisel projenin talimatı (KPA; yoksa anahtar yok, proje adı ve kimliği gönderilmez). `shared` (PPY) false iken de
+    açıkça gider: harness olmayan alanı paylaşılmamış sayar."""
+    if project_instructions is not None:
+        call.metadata["hisar_project"] = {"instructions": project_instructions.text,
+                                          "shared": project_instructions.shared}
     if summary is not None:
         call.metadata["hisar_summary"] = {"text": summary}
     if attachments:

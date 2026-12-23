@@ -1,5 +1,6 @@
 """Projenin tek yetki kuralı (PPY, ADR-110 Ek 1; security §5 şart 2.1, 2.10–2.12): en geniş yetki, üst grup, kurumda
 paylaşım kapalı; paylaşım listesinin farkı, sınırı ve bulunamayan öznenin ayrıntısı."""
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -13,6 +14,7 @@ from modules.conversations.domain.project_access import (
     SUMMARY_CHARS,
     check_shares,
     first_line,
+    is_shared_run,
     not_found_details,
     require_access,
     require_sharing,
@@ -59,10 +61,26 @@ def test_widest_grant_wins(shares, expected):
 def test_summary_and_leave_flag():
     shares = [ProjectShare(EDIT, ME), ProjectShare(VIEW, OTHER), ProjectShare(VIEW, group_path="departman"), EVERYONE]
     seen = seen_by(PROJECT, shares, ME, (), OPEN)
-    assert (seen.sharing, seen.can_leave) == (ProjectSharing(2, 1, True), True)
+    assert (seen.sharing, seen.can_leave) == (ProjectSharing(2, 1, True, editors=True), True)
     assert not seen_by(PROJECT, shares, OWNER, (), OPEN).can_leave
     assert not seen_by(PROJECT, shares, uuid4(), MY_GROUPS, OPEN).can_leave           # grubuyla gelen ayrılamaz
     assert seen_by(PROJECT, [], OWNER, (), OPEN).sharing is None
+
+
+@pytest.mark.parametrize(("viewer", "shares", "by_other", "limits", "expected"), [
+    (OWNER, [], False, OPEN, False),
+    (OWNER, [EVERYONE, ProjectShare(VIEW, ME)], False, OPEN, False),          # yalnızca görüntüleyen: metin sahibinin
+    (OWNER, [ProjectShare(EDIT, ME)], False, OPEN, True),
+    (OWNER, [ProjectShare(EDIT, group_path="departman")], False, OPEN, True),
+    (OWNER, [], True, OPEN, True),
+    (OWNER, [ProjectShare(EDIT, ME)], False, CLOSED, False),                  # paylaşım kapalı: satır etkisiz
+    (OWNER, [ProjectShare(EDIT, ME)], True, CLOSED, True),                    # başkasının metni duruyor
+    (ME, [ProjectShare(EDIT, ME)], False, OPEN, True),
+    (ME, [EVERYONE], False, OPEN, True),
+])
+def test_shared_run(viewer, shares, by_other, limits, expected):
+    seen = seen_by(replace(PROJECT, instructions_by_other=by_other), shares, viewer, (), limits)
+    assert is_shared_run(seen) is expected
 
 
 def test_missing_is_404_and_insufficient_is_403():

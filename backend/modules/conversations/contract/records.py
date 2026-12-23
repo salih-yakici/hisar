@@ -49,6 +49,9 @@ class Conversation:
     updated_at: datetime
     target_name: str | None = None    # asistan / koleksiyon adı (liste için); general'de yok
     project_id: UUID | None = None    # kişisel projenin sohbeti (KPA; yalnızca genel hedef)
+    # servis doldurur (PPY): kişinin artık erişemediği projenin sohbetinde kimlik ve ad boş, `project_lost` doğru
+    project_name: str | None = None
+    project_lost: bool = False
 
 
 @dataclass(frozen=True)
@@ -88,6 +91,14 @@ class Project:
     owner_email: str | None = None        # yalnızca başkasının projesinde
     sharing: ProjectSharing | None = None  # paylaşılmamışsa ya da kurumda paylaşım kapalıysa yok
     can_leave: bool = False
+
+
+@dataclass(frozen=True)
+class ProjectInstructions:
+    """Bu turda koşuya giden proje talimatı (PPY, ADR-110 Ek 1 madde 6). `shared`: metni çağırandan başkası yazmış
+    olabilir, harness kişisel belleği kapatır. Varsayılanı yok: alan gönderilmezse harness paylaşılmamış sayar."""
+    text: str
+    shared: bool
 
 
 @dataclass(frozen=True)

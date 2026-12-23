@@ -52,10 +52,12 @@ class ProjectShare:
 
 @dataclass(frozen=True)
 class ProjectSharing:
-    """Paylaşımın özeti: yalnızca sayılar. Kimlerle paylaşıldığını yalnızca sahibi, paylaşım listesinden görür."""
+    """Paylaşımın özeti: yalnızca sayılar. Kimlerle paylaşıldığını yalnızca sahibi, paylaşım listesinden görür.
+    `editors`: düzenleme yetkisi verilmiş biri var (koşunun `shared` işareti için; API'de dönmez)."""
     users: int = 0
     groups: int = 0
     everyone: bool = False
+    editors: bool = False
 
 
 @dataclass(frozen=True)

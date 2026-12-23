@@ -38,7 +38,8 @@ def seen_by(project: Project, shares: Sequence[ProjectShare], user_id: object, g
     if access is None:
         return None
     summary = ProjectSharing(sum(s.user_id is not None for s in active), sum(s.group_path is not None for s in active),
-                             any(s.everyone for s in active)) if active else None
+                             any(s.everyone for s in active),
+                             any(s.level is ShareLevel.EDIT for s in active)) if active else None
     can_leave = access is not ProjectAccess.OWNER and any(s.user_id == user_id for s in active)
     return replace(project, access=access, sharing=summary, can_leave=can_leave)
 
@@ -60,6 +61,13 @@ def require_access(project: Project | None, minimum: ProjectAccess) -> Project:
     if _RANK[project.access] < _RANK[minimum]:
         raise AppError("forbidden", 403, "Bu projede bu işlem için yetkin yok")
     return project
+
+
+def is_shared_run(project: Project) -> bool:
+    """Talimatı çağırandan başkası yazmış olabilir mi (Ek 1 madde 6): çağıran sahibi değil, düzenleme yetkisi verilmiş
+    biri var ya da kayıtlı metni son değiştiren sahibi değil. `project`: `seen_by`'ın kişiye görünen hâli."""
+    return (project.access is not ProjectAccess.OWNER or project.instructions_by_other
+            or (project.sharing is not None and project.sharing.editors))
 
 
 def require_version(current: int, sent: int | None) -> None:

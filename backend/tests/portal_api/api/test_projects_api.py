@@ -113,12 +113,14 @@ async def test_project_chat_and_conversation_filter(client, idp, world, guard, a
     r = await client.post("/chat", json={"message": "Selam", "project_id": pid}, headers=CSRF)
     assert r.status_code == 200, r.text
     cid = r.json()["conversation_id"]
-    assert assistants.calls[-1]["metadata"]["hisar_project"] == {"instructions": "Madde madde yaz."}
+    assert assistants.calls[-1]["metadata"]["hisar_project"] == {"instructions": "Madde madde yaz.",
+                                                                 "shared": False}
     r = await client.post("/chat", json={"message": "x", "conversation_id": cid, "project_id": pid}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
     await client.post("/chat", json={"message": "Proje dışı"}, headers=CSRF)
     listed = (await client.get("/conversations", params={"project_id": pid})).json()
-    assert [(c["id"], c["project_id"]) for c in listed] == [(cid, pid)]
+    assert [(c["id"], c["project_id"], c["project_name"], c["project_lost"]) for c in listed] == [
+        (cid, pid, "Bütçe", False)]
     assert (await client.get(f"/projects/{pid}")).json()["conversation_count"] == 1
     r = await client.get("/conversations", params={"project_id": pid, "kind": "general"})
     assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")

@@ -5,7 +5,8 @@ servisler sahte (`FakeWorld`) ve gerçek (`PgTenantScope`; Postgres + RLS) bile�
 - Proje silinince başkasının sohbeti resim ekiyle kalır; yalnızca sahibin resmi depodan silinir.
 - Yarışlar yalnızca Postgres'te, gerçekten açık iki bağlantıyla: `_waiting` ikinci işlemin kilitte beklediğini
   `pg_locks`'tan görmeden ilki bırakılmaz (süreye yaslanmaz). İki eşzamanlı `PUT /shares`'ten biri 409; proje silme ile
-  yeni sohbet hangi sırada olursa olsun sahibin sohbeti projesiz artakalmaz, başkasınınki projesiz kalır.
+  yeni sohbet hangi sırada olursa olsun sahibin sohbeti projesiz artakalmaz, başkasınınki projesiz kalır. Cevabı
+  kaydeden servis süren silmeyi bekler: sahibi 404 alır, başkasının cevabı projesiz kaydedilir.
 """
 from __future__ import annotations
 
@@ -17,13 +18,20 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from hisar_core.errors import AppError
-from modules.conversations.contract import GENERAL, ProjectShare, ProjectShareList, ShareLevel, image_key
+from modules.conversations.contract import GENERAL, ChatAnswer, ProjectShare, ProjectShareList, ShareLevel, image_key
 from modules.conversations.services.project_prompts import ProjectPromptService
 from modules.conversations.services.project_shares import ProjectShareService
 from modules.conversations.services.projects import ProjectService
-from tests.contracts.conversations.fakes import FakeGuardChecks, FakeImageStore
-from tests.contracts.conversations.support import made, make_side, sql, user_id
-from tests.contracts.platform.fakes import FakeRateLimiter
+from tests.contracts.conversations.fakes import (
+    FakeAssistantGateway,
+    FakeGuardChecks,
+    FakeImageStore,
+    FakeStorageMasker,
+)
+from tests.contracts.conversations.support import made, make_side, set_team, sql, user_id
+from tests.contracts.conversations.test_conversations import _service
+from tests.contracts.conversations.test_general_chat import general
+from tests.contracts.platform.fakes import FakeApiKeyGateway, FakeRateLimiter
 
 VIEW = ShareLevel.VIEW
 
@@ -146,17 +154,58 @@ async def test_chat_opened_first_is_deleted_with_the_project(real):
             assert [r.project_id for r in rows] == ([] if who is owner else [None])
 
 
-async def test_chat_opened_during_deletion_is_refused(real):
-    """Silme commit edilmeden sohbet açılır: ekleme bekler, silme bitince reddedilir; projesiz sohbet kalmaz."""
-    deleted, commit = asyncio.Event(), asyncio.Event()
+def _paused(side):
+    """→ (kapsam, işlem bitti, commit et): kapsam `commit et` gelene dek commit etmez."""
+    done, commit = asyncio.Event(), asyncio.Event()
 
     @asynccontextmanager
-    async def paused(tenant):
-        async with real.scope(tenant) as uow:
+    async def scope(tenant):
+        async with side.scope(tenant) as uow:
             yield uow
-            deleted.set()
+            done.set()
             await asyncio.wait_for(commit.wait(), 15)
+    return scope, done, commit
 
+
+async def test_answer_saved_during_deletion(real):
+    """Silme commit edilmeden cevap biter: kayıt proje kilidinde bekler (`FOR KEY SHARE`). Silme bitince sahibi 404
+    `project_not_found` alır, sohbeti yazılmaz; başkasının cevabı projesiz sohbete yazılır."""
+    paused, deleted, commit = _paused(real)
+    chats = _service(real, FakeAssistantGateway(FakeApiKeyGateway()), FakeStorageMasker())
+    before = await set_team(real, "team-acme")
+    try:
+        async with made(real) as m, general(real):
+            owner, friend = await m.person(), await m.person()
+            project = await ProjectService(real.scope, FakeGuardChecks()).create(owner, "Bütçe", "Kısa yaz.")
+            await _shares(real).replace(owner, project.id, project.version,
+                                        [ProjectShare(VIEW, await _uid(real, friend))])
+            started = [await chats.stream(who, GENERAL, None, "Selam", project_id=project.id)
+                       for who in (owner, friend)]
+            for events in started:
+                await anext(events)
+            deletion = asyncio.create_task(ProjectService(paused, FakeGuardChecks()).delete(owner, project.id))
+            await asyncio.wait_for(deleted.wait(), 10)
+
+            async def last(events):
+                return [e async for e in events][-1]
+            saves = [asyncio.create_task(last(events)) for events in started]
+            await _waiting(real, 2)
+            commit.set()
+            assert await deletion == 0
+            refused, answer = await asyncio.gather(*saves, return_exceptions=True)
+            assert isinstance(refused, AppError) and (refused.code, refused.status) == ("project_not_found", 404)
+            assert isinstance(answer, ChatAnswer)
+            assert await chats.list(owner, None) == []
+            [kept] = await chats.list(friend, None)
+            assert (kept.id, kept.project_id, kept.project_lost) == (answer.conversation_id, None, False)
+    finally:
+        await set_team(real, before)
+
+
+async def test_chat_opened_during_deletion_is_refused(real):
+    """Silme commit edilmeden sohbet açılır (depoyla): ekleme bekler, silme bitince reddedilir; projesiz sohbet
+    kalmaz."""
+    paused, deleted, commit = _paused(real)
     async with made(real) as m:
         owner, friend = await m.person(), await m.person()
         project = await ProjectService(real.scope, FakeGuardChecks()).create(owner, "Bütçe")

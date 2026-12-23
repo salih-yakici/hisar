@@ -1144,7 +1144,7 @@ export interface paths {
         put?: never;
         /**
          * Chat
-         * @description `project_id` (KPA): yeni sohbeti kişisel projende aç; proje talimatıyla cevaplanır.
+         * @description `project_id` (KPA): yeni sohbeti eriştiğin projede aç; proje talimatıyla cevaplanır.
          */
         post: operations["chat_chat_post"];
         delete?: never;
@@ -1417,7 +1417,7 @@ export interface paths {
         /**
          * List Conversations
          * @description Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id`,
-         *     `kind=general` ya da `project_id` (kendi kişisel projenin sohbetleri, KPA); süzgeçsiz bütün konuşmalar (Sohbet
+         *     `kind=general` ya da `project_id` (eriştiğin projedeki kendi sohbetlerin, KPA); süzgeçsiz bütün konuşmalar (Sohbet
          *     ekranı geçmişi, ADR-037).
          */
         get: operations["list_conversations_conversations_get"];
@@ -6847,6 +6847,13 @@ export interface components {
             message_count: number;
             /** Project Id */
             project_id?: string | null;
+            /**
+             * Project Lost
+             * @default false
+             */
+            project_lost: boolean;
+            /** Project Name */
+            project_name?: string | null;
             /** Target Id */
             target_id: string | null;
             target_kind: components["schemas"]["TargetKind"];

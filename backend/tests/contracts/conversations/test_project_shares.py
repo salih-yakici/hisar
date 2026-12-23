@@ -160,7 +160,7 @@ async def test_access_table_over_every_operation(app):
         for who in (owner, viewer):                                               # doğrudan satırı yok
             await fails(app.shares.leave(who, shared.id), FORBIDDEN)
         seen = await app.projects.get(viewer, shared.id)                          # sahibin dışındakine yalnızca sayı
-        assert (seen.sharing, seen.can_leave) == (ProjectSharing(2, 1, False), False)
+        assert (seen.sharing, seen.can_leave) == (ProjectSharing(2, 1, False, editors=True), False)
         assert seen.owner_email == f"{owner.subject}@soz.test"
         assert (await app.projects.get(owner, shared.id)).owner_email is None
 

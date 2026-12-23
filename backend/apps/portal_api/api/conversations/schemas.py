@@ -188,7 +188,9 @@ class ConversationOut(OutModel):
     message_count: int
     created_at: datetime
     updated_at: datetime
-    project_id: UUID | None = None    # kişisel projenin sohbeti (KPA); proje dışında boş
+    project_id: UUID | None = None    # kişisel projenin sohbeti (KPA); proje dışında ve erişim kalkınca boş
+    project_name: str | None = None
+    project_lost: bool = False        # projenin paylaşımı kalktı (PPY); silinen projede yanlış
 
 
 class ConversationMessageOut(OutModel):

@@ -46,7 +46,7 @@ async def list_conversations(assistant_id: UUID | None = None, collection_id: UU
                              principal: Principal = Depends(current_principal),
                              svc: Conversations = Depends(get_conversation_service)):
     """Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id`,
-    `kind=general` ya da `project_id` (kendi kişisel projenin sohbetleri, KPA); süzgeçsiz bütün konuşmalar (Sohbet
+    `kind=general` ya da `project_id` (eriştiğin projedeki kendi sohbetlerin, KPA); süzgeçsiz bütün konuşmalar (Sohbet
     ekranı geçmişi, ADR-037)."""
     if sum(x is not None for x in (assistant_id, collection_id, kind, project_id)) > 1:
         raise AppError("validation_error", 422, "assistant_id, collection_id, kind ya da project_id (en çok biri)")

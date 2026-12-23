@@ -57,9 +57,15 @@ class FakeProjects:
     async def lock_for_delete(self, project_id):
         return self._row(project_id) is not None
 
+    async def lock_for_chat(self, project_id):
+        return self._row(project_id) is not None
+
     async def find(self, project_id, viewer_id):
         e = self._row(project_id)
         return self._view(e, viewer_id) if e else None
+
+    async def previews(self, project_ids, viewer_id):
+        return [self._view(e, viewer_id) for p in project_ids if (e := self._row(p))]
 
     async def create(self, user_id, name, instructions):
         now = datetime.now(UTC)
