@@ -76,7 +76,7 @@ describe("Çakışma › proje formu", () => {
     await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
     await userEvent.click(await form.findByRole("button", { name: "Güncel hâli yükle" }))
     expect(text).toHaveValue("Başkasının talimatı.")
-    await userEvent.click(form.getByRole("button", { name: "Yazdıklarıma dön" }))
+    await userEvent.click(form.getByRole("button", { name: "Değişikliklerime dön" }))
     expect(text).toHaveValue("Benim talimatım.")
   })
 

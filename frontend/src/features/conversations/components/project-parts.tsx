@@ -9,6 +9,7 @@ import {
   MessageSquareIcon,
   PencilIcon,
   Trash2Icon,
+  UserPlusIcon,
   UsersIcon,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -25,15 +26,17 @@ import type { Project } from "../api"
 import { rightsOf, seenByOthers, whoSees } from "../project-access"
 import { InstructionsReader, isLongInstructions } from "./instructions-reader"
 
-/** Ad, kimler görüyor ve yetkine göre düğmeler: sahip düzenler ve siler; düzenleyen düzenler; doğrudan eklenen kişi
+/** Ad, kimler görüyor ve yetkine göre düğmeler: sahip paylaşır, düzenler ve siler; düzenleyen düzenler; doğrudan eklenen kişi
  * ayrılır (yalnızca departmanla ya da kurumla gelen ayrılamaz, `can_leave`). */
 export function ProjectHeader({
   project,
+  onShare,
   onEdit,
   onDelete,
   onLeave,
 }: {
   project: Project
+  onShare: () => void
   onEdit: () => void
   onDelete: () => void
   onLeave: () => void
@@ -51,15 +54,25 @@ export function ProjectHeader({
           {!rights.owner && project.owner_email && (
             <span className="min-w-0 break-all">{t("Sahibi: {{name}}", { name: project.owner_email })}</span>
           )}
-          {seen && (
-            <span className="flex items-center gap-1.5">
-              <SeenIcon aria-hidden className="size-3.5 shrink-0" />
-              {seen}
-            </span>
-          )}
+          {seen &&
+            (rights.owner ? (
+              <Button variant="link" size="sm" className="h-auto min-h-6 px-0 max-md:h-auto" onClick={onShare}>
+                <SeenIcon aria-hidden /> {seen}
+              </Button>
+            ) : (
+              <span className="flex items-center gap-1.5">
+                <SeenIcon aria-hidden className="size-3.5 shrink-0" />
+                {seen}
+              </span>
+            ))}
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
+        {rights.owner && (
+          <Button variant="outline" onClick={onShare}>
+            <UserPlusIcon aria-hidden /> {t("Paylaş")}
+          </Button>
+        )}
         {rights.edit && (
           <Button variant="outline" onClick={onEdit}>
             <PencilIcon aria-hidden /> {t("Düzenle")}

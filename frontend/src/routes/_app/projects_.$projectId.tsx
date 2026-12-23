@@ -7,7 +7,9 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { ProjectHome } from "@/features/conversations/components/project-home"
 import { ProjectsGate } from "@/features/conversations/components/projects-gate"
 import { GENERAL_VALUE } from "@/features/conversations/target"
+import { useMe } from "@/features/auth/hooks/use-me"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { can } from "@/lib/permissions"
 import { useChatSetup } from "./-chat/use-chat-setup"
 
 export const Route = createFileRoute("/_app/projects_/$projectId")({
@@ -23,6 +25,7 @@ function ProjectPage() {
   const { projectId } = Route.useParams()
   const { conversation } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
+  const me = useMe()
   const setup = useChatSetup()
   if (setup.status === "pending") return <LoadingSkeleton rows={4} />
   if (setup.status === "error") return <ErrorState error={setup.error} onRetry={setup.retry} />
@@ -34,6 +37,7 @@ function ProjectPage() {
         projectId={projectId}
         conversationId={conversation ?? null}
         settings={setup.settings}
+        canShareOrg={can(me, "conversations.projects.share_org")}
         onConversation={(id) =>
           void navigate({ search: { conversation: id ?? undefined }, replace: (id ?? undefined) === conversation })
         }

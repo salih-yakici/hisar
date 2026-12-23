@@ -18,6 +18,7 @@ export function ProjectHome({
   projectId,
   conversationId,
   settings,
+  canShareOrg,
   onConversation,
   onAll,
   onGone,
@@ -27,6 +28,8 @@ export function ProjectHome({
   projectId: string
   conversationId: string | null
   settings: ChatSettings
+  /** Projeyi bütün kuruma açma izni */
+  canShareOrg: boolean
   /** Projedeki sohbete; `null`: proje sayfasına (yeni sohbet) */
   onConversation: (id: string | null) => void
   /** Tüm projeler */
@@ -58,6 +61,7 @@ export function ProjectHome({
           key={projectId}
           projectId={projectId}
           conversationId={conversationId}
+          canShareOrg={canShareOrg}
           chat={({ key, ...slots }) => (
             <ChatSurface
               key={key}

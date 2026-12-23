@@ -12,6 +12,10 @@ export type ProjectIn = components["schemas"]["ProjectIn"]
 export type ProjectPatch = components["schemas"]["ProjectPatchIn"]
 export type ProjectPrompt = components["schemas"]["ProjectPromptOut"]
 export type ProjectCard = components["schemas"]["ProjectCardOut"]
+export type ProjectShares = components["schemas"]["ProjectSharesOut"]
+export type ShareLevel = components["schemas"]["ShareLevel"]
+type ProjectSharesIn = components["schemas"]["ProjectSharesIn"]
+type ShareCandidates = components["schemas"]["ShareCandidatesOut"]
 type SharedProjects = components["schemas"]["SharedProjectsOut"]
 type SharedScope = components["schemas"]["SharedScope"]
 type ProjectPromptIn = components["schemas"]["ProjectPromptIn"]
@@ -21,6 +25,8 @@ export const projectKeys = {
   all: ["projects"] as const,
   shared: (scope: SharedScope) => ["projects", "shared", scope] as const,
   detail: (id: string) => ["projects", id] as const,
+  shares: (id: string) => ["projects", id, "shares"] as const,
+  candidates: (query: string) => ["projects", "candidates", query] as const,
   prompts: (id: string) => ["projects", id, "prompts"] as const,
 }
 
@@ -55,8 +61,27 @@ export const updateProject = ({ id, body }: { id: string; body: ProjectPatch }) 
 /** Proje ve sahibin sohbetleri silinir (geri alınamaz); paylaşılan kişilerin sohbetleri geçmişlerinde kalır. */
 export const deleteProject = (id: string) => api.delete<void>(`/projects/${encodeURIComponent(id)}`)
 
+const sharesPath = (id: string) => `/projects/${encodeURIComponent(id)}/shares`
+
+/** Kiminle paylaşıldığı; yalnızca sahibi okur. */
+export const sharesQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: projectKeys.shares(id),
+    queryFn: ({ signal }) => api.get<ProjectShares>(sharesPath(id), { signal }),
+  })
+
+/** Listenin tamamı, açılan sürümle: araya değişiklik girdiyse 409 `project_conflict`. */
+export const saveShares = (id: string) => (body: ProjectSharesIn) => api.put<ProjectShares>(sharesPath(id), body)
+
+/** Kişi ve departman araması. Aranan metin gövdede: adrese ve erişim günlüğüne yazılmaz (güvenlik şartı 2.9). */
+export const shareCandidatesQueryOptions = (query: string) =>
+  queryOptions({
+    queryKey: projectKeys.candidates(query),
+    queryFn: ({ signal }) => api.post<ShareCandidates>("/projects/share-candidates", { query }, { signal }),
+  })
+
 /** Paylaşımdan ayrıl: yalnızca doğrudan eklenen kişi (`can_leave`). */
-export const leaveProject = (id: string) => api.delete<void>(`/projects/${encodeURIComponent(id)}/shares/me`)
+export const leaveProject = (id: string) => api.delete<void>(`${sharesPath(id)}/me`)
 
 const promptsPath = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/prompts`
 

@@ -526,7 +526,7 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   kesildiyse (`truncated`) kaçının göründüğü yazılır. Paylaşım kurumda kapalıysa sekmeler yok. Yeni proje her sekmede;
   her sekmede dört durum. **Proje sayfası:** ad, kimler görüyor
   (sahibe "Sen, 2 kişi ve 1 departman görüyor" / "Yalnızca sen görürsün", ötekilere yetkisi, sahibi ve yalnızca
-  sayılar) ve yetkiye göre düğmeler (`project-access.ts`; yaptırım sunucuda): **sahip** Düzenle ve Sil, **düzenleyen**
+  sayılar) ve yetkiye göre düğmeler (`project-access.ts`; yaptırım sunucuda): **sahip** Paylaş, Düzenle ve Sil, **düzenleyen**
   Düzenle, **görüntüleyen** hiçbiri (talimat ve prompt'lar salt okunur, boşsa kimin ekleyeceği yazılı). **Projeden
   ayrıl** yalnızca doğrudan eklenen kişide (`can_leave`); ayrılınca Benimle paylaşılanlar açılır. Yazma alanı (asistan seçicinin yerinde "Proje: <ad>" çipi; proje sohbeti yalnızca genel
   asistanla), altında "Bu projedeki sohbetlerin" (`GET /conversations?project_id=`; yalnızca
@@ -550,13 +550,22 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   **404** `project_not_found`: "Proje bulunamadı" (silinmiş ile paylaşılmayan projeyi ayırmaz; kurum yöneticiliğinin tek
   başına yetmediğini söyler). **Çakışma** (409 `project_conflict`; proje ve prompt formu, PPY Kabul 6): kayıt açılan
   `version` ile gider; araya değişiklik girdiyse yazılan durur, dokunulmayan alan güncel değeri alır, uyarı neyin
-  değiştiğini iddia etmez. "Güncel hâli yükle" ile "Yazdıklarıma dön" arasında geçilir; yeniden Kaydet güncel sürümle
+  değiştiğini iddia etmez. "Güncel hâli yükle" ile "Değişikliklerime dön" arasında geçilir; yeniden Kaydet güncel sürümle
   tek adım.
   **Kurumda kapalı** (`projects_per_user = 0`): Projeler girişi yok, proje adresleri "Projeler kurumunda kapalı" ekranı
   (403 `projects_disabled` de aynı ekran; projelerin silinmediğini söyler), eski proje sohbeti talimatsız sürer ve yazma
   alanının üstünde bunu söyleyen şerit; geçmişte proje adı yerine hedef adı. **Genel asistan kapalıysa** da giriş
   yok; proje adresleri nedeni o olan "Genel sohbet kurumunda kapalı" ekranı ("Sohbete dön" kurumun ilk asistanına),
   proje şeridi yok. Panelde "Proje talimatı (karakter; 0 = talimat yazılamaz)", 0 "kapalı" görünür.
+- **Paylaş penceresi (PPY; yalnızca sahip):** başlıktaki Paylaş ya da "kimler görüyor" bağlantısı açar; liste her açılışta
+  sunucudan okunur (`GET /projects/{id}/shares`). **Arama** (kişi ve departman, `POST /projects/share-candidates`): en az
+  2 harf, yazma 300 ms durunca; ↑ ↓ Enter ile eklenir, Esc önce aramayı temizler; listede olanlar çıkmaz; metin adrese
+  yazılmaz. Yeni eklenen "Görüntüleyebilir" başlar. **Tüm kurum** anahtarı yalnızca görüntüleme verir;
+  `conversations.projects.share_org` izni olmayan açamaz (nedeni yazılı), açık projeyi kapatabilir. Değişiklikler
+  taslakta, Kaydet'le tek istekte (`PUT`, `version`) gider. Erişim kaldırılıyor ya da kurum kapatılıyorsa önce **onay**:
+  açılmış sohbetlerin kaldığını ve başka yoldan erişimin sürdüğünü söyler; vazgeçince taslak durur. Çakışmada
+  yalnızca kişinin değişikliği güncel listeye taşınır (bu sırada ayrılan geri eklenmez). Paylaşım kurumda kapalıysa
+  pencerede nedeni.
 - **Projenin hazır prompt'ları (PPY):** proje sayfasında "Hazır prompt'lar" kartı (`GET /projects/{id}/prompts`): ad ve
   metnin başı; projeyi düzenleyebilende Ekle, Düzenle, Sil; dört durum. Satıra ya da "+" menüsünde ada basınca metin yazma kutusuna gelir:
   yazılmış metin silinmez (sonuna, boş satırla eklenir), gönderilmez, odak yazma alanına geçer. **Form** (yeni ve düzenle

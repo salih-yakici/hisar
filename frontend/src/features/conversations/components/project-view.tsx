@@ -28,6 +28,7 @@ import { ProjectLeaveDialog } from "./project-leave-dialog"
 import { PromptDeleteDialog } from "./prompt-delete-dialog"
 import { PromptFormDialog } from "./prompt-form-dialog"
 import { PromptsCard, type PromptsCardHandle } from "./prompts-card"
+import { ShareDialog } from "./share-dialog"
 
 /** Projede sohbetin yuvaları: başlık bölümü boş sohbette (karşılama yerinde), sohbet listesi yazma alanının altında. */
 export interface ProjectChatSlots {
@@ -44,7 +45,7 @@ export interface ProjectChatSlots {
 }
 
 /** Sayfanın kendi pencereleri; aynı anda biri açık */
-type PageDialog = "edit" | "delete" | "leave"
+type PageDialog = "share" | "edit" | "delete" | "leave"
 
 /** Prompt diyaloğu: `prompt` kapanırken de durur, kapanış sırasında başlık değişmez */
 interface PromptDialog {
@@ -62,6 +63,7 @@ interface PromptDialog {
 export function ProjectView({
   projectId,
   conversationId,
+  canShareOrg,
   chat,
   onOpenConversation,
   onAll,
@@ -70,6 +72,8 @@ export function ProjectView({
 }: {
   projectId: string
   conversationId: string | null
+  /** Projeyi bütün kuruma açma izni (rotadan) */
+  canShareOrg: boolean
   chat: (slots: ProjectChatSlots) => ReactNode
   onOpenConversation: (c: Conversation) => void
   /** Tüm projeler (silindikten sonra ve 404'te) */
@@ -131,6 +135,7 @@ export function ProjectView({
       ) : (
         <ProjectHeader
           project={p}
+          onShare={() => setDialog("share")}
           onEdit={() => setDialog("edit")}
           onDelete={() => setDialog("delete")}
           onLeave={() => setDialog("leave")}
@@ -182,6 +187,9 @@ export function ProjectView({
         open={promptRemoval.open}
         onOpenChange={(open) => setPromptRemoval((d) => ({ ...d, open }))}
       />
+      {rights.owner && (
+        <ShareDialog project={p} canShareOrg={canShareOrg} open={dialog === "share"} onOpenChange={toggle("share")} />
+      )}
       <ProjectDeleteDialog
         project={p}
         prompts={prompts.data?.length}
