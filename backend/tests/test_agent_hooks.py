@@ -279,6 +279,19 @@ def test_commit_include_and_all_pass_changed_paths(project, tmp_path):
     assert calls(tmp_path)[-1]["argv"][2:] == [":(top)infra/compose.yml"]
 
 
+def test_commit_all_paths_are_root_relative_with_diff_relative(project, tmp_path):
+    """Kırmızı örnek (TDK2): yerel `diff.relative=true` ile alt dizinden `-a`; sahte betiğe geçen yollar kök göreli
+    (`:(top)<yol>`), cwd dışındaki dosya dahil."""
+    (project / "backend" / "a.py").write_text("x = 1\n")
+    git(project, "add", "backend/a.py")
+    git(project, "commit", "-q", "-m", "a")
+    (project / "backend" / "a.py").write_text("x = 2\n")
+    (project / "infra" / "compose.yml").write_text("services: {b: {}}\n")
+    git(project, "config", "diff.relative", "true")                         # yerel ayar (--global değil)
+    assert not blocked(bash(project, "cd backend && git commit -aF ../msg.txt"))
+    assert calls(tmp_path)[-1]["argv"][2:] == [":(top)backend/a.py", ":(top)infra/compose.yml"]
+
+
 def test_hook_fails_closed_on_internal_error(project):
     """Kırmızı: bozuk girdi, beklenmeyen şekil, yok dizin → engellenir (çıkış 2), komut geçmez."""
     cases = [(mode, stdin) for mode in ("pre-bash", "pre-file")

@@ -186,6 +186,68 @@ describe("Sohbet › geçmiş paneli", () => {
   })
 })
 
+/** Başlıktaki "Yeni sohbet" (SBN Kabul 3). Dar ekrandaki "+" de aynı adlı ve jsdom CSS uygulamaz: metinli düğme, panel
+ * dışında. */
+const headerNew = () =>
+  screen
+    .getAllByRole("button", { name: "Yeni sohbet" })
+    .filter((b) => b.textContent?.trim() === "Yeni sohbet" && !b.closest("aside"))
+
+describe("Sohbet › başlıkta Yeni sohbet", () => {
+  it("panel kapalıyken Geçmiş'in yanında, boş sohbette pasif; panel açıkken başlıkta yok, panelde var", async () => {
+    stubApi(routes())
+    await renderRoute(PAGE, MEMBER)
+    const history = await screen.findByRole("button", { name: "Geçmiş" })
+    expect(headerNew()).toHaveLength(1)
+    expect(headerNew()[0]).toBeDisabled()
+    expect(history.nextElementSibling).toBe(headerNew()[0])
+
+    await userEvent.click(history)
+    const panel = screen.getByRole("complementary", { name: "Sohbet geçmişi" })
+    expect(within(panel).getByRole("button", { name: "Yeni sohbet" })).toBeEnabled()
+    expect(headerNew()).toHaveLength(0)
+  })
+
+  it("açık sohbetten boş sohbete götürür; yazma kutusunda Yeni sohbet yok", async () => {
+    stubApi(routes({ "/conversations": [CONVERSATION], [`/conversations/${CONV_ID}`]: DETAIL }))
+    const { router } = await renderRoute(`${PAGE}&conversation=${CONV_ID}`, MEMBER)
+    await screen.findByText("Kıdeme göre 14 ile 26 gün.")
+    const form = formOf(composer())
+    expect(form).not.toBeNull()
+    if (form) expect(within(form).queryByRole("button", { name: "Yeni sohbet" })).toBeNull()
+
+    await userEvent.click(headerNew()[0])
+    await waitFor(() => expect(router.state.location.search).toEqual({ assistant: "general" }))
+    expect(await screen.findByRole("heading", { name: WELCOME })).toBeInTheDocument()
+  })
+
+  it("projedeki sohbette aynı projede yeni sohbet açar", async () => {
+    const PID = "3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f601"
+    const PROJECT = {
+      id: PID,
+      name: "Çeyrek satış raporu",
+      instructions: "",
+      conversation_count: 1,
+      created_at: "2026-12-18T09:00:00Z",
+      updated_at: "2026-12-20T09:00:00Z",
+    }
+    const inProject = { ...CONVERSATION, project_id: PID }
+    stubApi(
+      routes({
+        "/tenants/me": { ...TENANT, limits: { ...TENANT.limits, projects_per_user: 20 } },
+        "/conversations": [inProject],
+        [`/conversations/${CONV_ID}`]: { ...DETAIL, conversation: inProject },
+        "/projects": [PROJECT],
+        [`/projects/${PID}`]: PROJECT,
+      })
+    )
+    const { router } = await renderRoute(`${PAGE}&project=${PID}&conversation=${CONV_ID}`, MEMBER)
+    await screen.findByText("Kıdeme göre 14 ile 26 gün.")
+    await userEvent.click(headerNew()[0])
+    await waitFor(() => expect(router.state.location.search).toEqual({ assistant: "general", project: PID }))
+  })
+})
+
 describe("Sohbet › uzun ileti sınırı kurumdan (GSA Kabul 6)", () => {
   it("kurumun sınırı (10.000) uygulanır: aşınca uyarı ve Gönder kapalı", async () => {
     stubApi(routes({ "/tenants/me": { ...TENANT, limits: { ...TENANT.limits, chat_message_max_chars: 10000 } } }))

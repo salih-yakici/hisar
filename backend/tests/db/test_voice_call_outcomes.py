@@ -175,9 +175,9 @@ async def test_rls_without_context_and_per_tenant(app_engine, tenants):
 
 async def test_migration_0114_round_trip(migrated, owner_engine, tenants):
     """Geri alınır ve yeniden kurulur (RLS + FORCE yeniden kurulur). 0113'e iniş 0114'ten sonraki tabloları da düşürür;
-    paylaşılan en yeni tablo tohumu (`_seed_late`) sonda geri konur (0115'in kurduğu varsayılan profil yerine tohumun
-    profili, `test_guard_tables` gibi)."""
-    from tests.fixtures.db import _alembic, _seed_late
+    paylaşılan en yeni tablo tohumu sonda `restore_head` ile geri konur (0115'in kurduğu varsayılan profil yerine
+    tohumun profili)."""
+    from tests.fixtures.db import _alembic, restore_head
     await owner_engine.dispose()
     try:
         _alembic(migrated, "downgrade", "0113")
@@ -189,12 +189,7 @@ async def test_migration_0114_round_trip(migrated, owner_engine, tenants):
         assert columns == []
         await owner_engine.dispose()
     finally:
-        _alembic(migrated, "upgrade", "head")
-        sessions = async_sessionmaker(owner_engine)
-        for seeded in tenants.values():
-            async with tenant_session(sessions, seeded["tenant"]) as s:
-                await s.execute(text("DELETE FROM guard_profiles WHERE tenant_id = :t"), {"t": seeded["tenant"]})
-            await _seed_late(sessions, seeded["tenant"])
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
     async with owner_engine.connect() as conn:
         forced = (await conn.execute(text("""
             SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE relname = 'voice_call_outcomes'"""))

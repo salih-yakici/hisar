@@ -1,4 +1,4 @@
-/** Sohbet hedefinin boş sohbetteki tanıtım cümlesi (ADR-037; GY belge notu). Sohbet ekranından taşındı (GR). */
+/** Sohbet hedefinin boş sohbetteki tanıtım cümlesi (ADR-037); genel asistanda yok (SBN Kabul 4). Ekrandan taşındı (GR). */
 import type { ConversationTarget } from "@/lib/chat/api"
 
 type IntroAssistant = { id: string; name: string; description?: string | null }
@@ -6,18 +6,9 @@ type IntroAssistant = { id: string; name: string; description?: string | null }
 export function introOf(
   t: (key: string, options?: Record<string, unknown>) => string,
   target: ConversationTarget,
-  assistants: IntroAssistant[],
-  generalDocuments: boolean
+  assistants: IntroAssistant[]
 ): string {
-  if (target.kind === "general") {
-    return generalDocuments
-      ? t(
-          "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder; kurum genel sohbete belge bağladıysa erişebildiklerinde de arar. Bir konuya özel sorular için ilgili asistanı seç."
-        )
-      : t(
-          "Genel asistan yazma, özetleme, çeviri ve genel sorularda yardım eder. Kurumunun dokümanlarına erişmez; kuruma özgü sorular için bir asistan seç."
-        )
-  }
+  if (target.kind === "general") return ""
   if (target.kind === "collection") {
     return t("Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir.")
   }

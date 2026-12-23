@@ -17,7 +17,6 @@ export function TargetChat({
   target,
   conversationId,
   onActive,
-  onNew,
   intro,
   examples,
   notice,
@@ -37,7 +36,6 @@ export function TargetChat({
   target: ConversationTarget
   conversationId: string | null
   onActive: (id: string) => void
-  onNew: () => void
   intro: string
   examples: string[]
   notice?: string
@@ -102,7 +100,6 @@ export function TargetChat({
       // Süren koşu ve yazılmış mesaj sekmede kalır: başka sayfaya gidip dönünce kaldığı yerden
       runKey={`chat.${target.kind !== "general" ? target.id : target.projectId ? `project-${target.projectId}` : "general"}.${activeId ?? "new"}`}
       onConversation={onActive}
-      onNewChat={onNew}
       notice={[
         notice,
         !attach
@@ -115,9 +112,7 @@ export function TargetChat({
         attach && images === "allowed"
           ? t("Eklediğin resim bu sohbetle saklanır, sohbet silinince silinir.")
           : undefined,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      ].filter((n): n is string => !!n)}
       attachments={
         attach
           ? {

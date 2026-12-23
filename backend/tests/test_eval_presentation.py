@@ -514,6 +514,35 @@ def test_export_writes_templates_and_raw_logos(tmp_path):
     assert (tmp_path / "kurum-yesil.pptx").read_bytes() == pc.build_template("kurum-yesil")
 
 
+# --- belirlenimci şablon (ZDT): zip girdilerinin saati sabit, üretim anına bağlı değil ---
+
+_KEPT = ("filename", "compress_type", "external_attr", "create_system", "comment", "extra")
+
+
+@pytest.mark.parametrize("name", list(pc.TEMPLATES))
+def test_every_template_entry_has_the_fixed_zip_time(name):
+    with zipfile.ZipFile(io.BytesIO(pc.build_template(name))) as z:
+        assert {info.date_time for info in z.infolist()} == {pc.ZIP_DATE_TIME}
+
+
+def test_replace_part_pins_the_time_and_keeps_the_other_entry_fields():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, stamp, kind, mode in (("a.xml", (2031, 7, 15, 13, 42, 58), zipfile.ZIP_DEFLATED, 0o600),
+                                        ("b.bin", (1999, 12, 31, 23, 59, 30), zipfile.ZIP_STORED, 0o644)):
+            info = zipfile.ZipInfo(name, date_time=stamp)
+            info.compress_type, info.external_attr, info.create_system = kind, mode << 16, 3
+            info.comment = name.encode()
+            z.writestr(info, name.encode() * 50)
+    with zipfile.ZipFile(io.BytesIO(buf.getvalue())) as z:
+        before = [tuple(getattr(i, f) for f in _KEPT) for i in z.infolist()]
+    data = pc.replace_part(buf.getvalue(), "a.xml", b"<yeni/>")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        assert [i.date_time for i in z.infolist()] == [pc.ZIP_DATE_TIME] * 2
+        assert [tuple(getattr(i, f) for f in _KEPT) for i in z.infolist()] == before
+        assert z.read("a.xml") == b"<yeni/>" and z.read("b.bin") == b"b.bin" * 50
+
+
 # --- SM ile uyum (adım 15) ---
 
 @pytest.mark.parametrize("name", list(pc.TEMPLATES))
