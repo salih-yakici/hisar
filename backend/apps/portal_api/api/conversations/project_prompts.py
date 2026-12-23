@@ -1,5 +1,6 @@
-"""Projenin hazır prompt'ları (PPY, ADR-110 Ek 1): listele, ekle, değiştir, sil. Projenin sahibine açık; proje
-bulunamıyorsa (kurum yöneticisi dahil başkası) 404 `project_not_found`, kurumda projeler kapalıysa 403."""
+"""Projenin hazır prompt'ları (PPY, ADR-110 Ek 1): listele, ekle, değiştir, sil. Okumak görüntüleme,
+yazmak düzenleme yetkisi ister; projeye erişimi olmayan (kurum yöneticisi dahil) 404 `project_not_found`, kurumda
+projeler kapalıysa 403."""
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response

@@ -13,6 +13,7 @@ from apps.portal_api.api.conversations import (
     image_input,
     playground,
     project_prompts,
+    project_shares,
     projects,
     question_insights,
 )
@@ -110,7 +111,9 @@ ROUTERS = (
     documents.router, skills.router, files.router,
     assistant_dependencies.router,                # /assistants/{id} kalıbından önce
     assistants.router, lifecycle.router, template_export.router, template_updates.router, conversations.router,
-    general_chat.router, projects.router, project_prompts.router, evaluations.router, usage.router,
+    general_chat.router,
+    project_shares.router,                        # /projects/{id} kalıbından önce
+    projects.router, project_prompts.router, evaluations.router, usage.router,
     overview.router, playground.router, models.router,
     guard_profiles.router, guard_floor.router, guard_check.router, guard_activity.router,
     guard_status.router, presentation_templates.router, presentations.router, embed.router, mcp.router,

@@ -140,9 +140,11 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "DELETE /presentation-templates/{template_id}": (Perm.DOCGEN_TEMPLATES_MANAGE,),
     "PUT /presentation-templates/{template_id}/logo": (Perm.DOCGEN_TEMPLATES_MANAGE,),
     "DELETE /presentation-templates/{template_id}/logo": (Perm.DOCGEN_TEMPLATES_MANAGE,),
-    # /projects (KPA: kişisel projeler; sahiplik ve kurum kısıtı serviste)
+    # /projects (KPA, PPY: kişisel projeler; projedeki yetki, `share_org` ve kurum kısıtı serviste)
     "GET /projects": (Perm.CHAT_USE,),
     "POST /projects": (Perm.CHAT_USE,),
+    "POST /projects/share-candidates": (Perm.CHAT_USE,),
+    "GET /projects/shared": (Perm.CHAT_USE,),
     "DELETE /projects/{project_id}": (Perm.CHAT_USE,),
     "GET /projects/{project_id}": (Perm.CHAT_USE,),
     "PATCH /projects/{project_id}": (Perm.CHAT_USE,),
@@ -150,6 +152,9 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /projects/{project_id}/prompts": (Perm.CHAT_USE,),
     "DELETE /projects/{project_id}/prompts/{prompt_id}": (Perm.CHAT_USE,),
     "PATCH /projects/{project_id}/prompts/{prompt_id}": (Perm.CHAT_USE,),
+    "GET /projects/{project_id}/shares": (Perm.CHAT_USE,),
+    "PUT /projects/{project_id}/shares": (Perm.CHAT_USE,),
+    "DELETE /projects/{project_id}/shares/me": (Perm.CHAT_USE,),
     # /settings (YT2: kurum rolleri ve grupları; K4 ayrıntısı — rolün izinleri, kendi erişimi — serviste)
     "GET /settings/groups": (Perm.USERS_VIEW,),
     "POST /settings/groups": (Perm.GROUPS_MANAGE,),

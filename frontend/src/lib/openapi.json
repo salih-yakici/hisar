@@ -7888,6 +7888,42 @@
         "title": "GroupRolesIn",
         "type": "object"
       },
+      "GroupShareIn": {
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/ShareLevel"
+          },
+          "path": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "level"
+        ],
+        "title": "GroupShareIn",
+        "type": "object"
+      },
+      "GroupShareOut": {
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/ShareLevel"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "level"
+        ],
+        "title": "GroupShareOut",
+        "type": "object"
+      },
       "GroupSsoIn": {
         "description": "`rules` ya da `values`'tan biri: `rules` eşlemenin tamamı; `values` (YT2) yalnızca onaylı grup talebindeki tek\nkoşullu kuralları değiştirir, öznitelik kurallarına dokunmaz.",
         "properties": {
@@ -11452,6 +11488,68 @@
         "title": "PreviewIn",
         "type": "object"
       },
+      "ProjectAccess": {
+        "description": "İsteyenin projedeki etkin yetkisi: sahip > düzenleyen > görüntüleyen.",
+        "enum": [
+          "owner",
+          "edit",
+          "view"
+        ],
+        "title": "ProjectAccess",
+        "type": "string"
+      },
+      "ProjectCardOut": {
+        "description": "Başkasının projesi. `summary`: talimatın ilk satırı, en çok 200 karakter.",
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/ProjectAccess"
+          },
+          "can_leave": {
+            "title": "Can Leave",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Email"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "owner_email",
+          "access",
+          "can_leave",
+          "updated_at"
+        ],
+        "title": "ProjectCardOut",
+        "type": "object"
+      },
       "ProjectIn": {
         "properties": {
           "instructions": {
@@ -11474,8 +11572,29 @@
         "type": "object"
       },
       "ProjectOut": {
-        "description": "Kullanıcının kendi projesi. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).\n`conversation_count`: projenin sohbet sayısı (silme onayı).",
+        "description": "Kişisel proje. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).\n`conversation_count`: isteyenin projedeki sohbet sayısı. `access`: isteyenin yetkisi. `owner_email` yalnızca\nbaşkasının projesinde; `sharing` paylaşılmamış projede ve paylaşım kapalıyken yok, yalnızca sayı taşır.",
         "properties": {
+          "access": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectAccess"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_leave": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Leave"
+          },
           "conversation_count": {
             "title": "Conversation Count",
             "type": "integer"
@@ -11498,10 +11617,42 @@
             "title": "Name",
             "type": "string"
           },
+          "owner_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Email"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectSharingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
@@ -11516,7 +11667,7 @@
         "type": "object"
       },
       "ProjectPatchIn": {
-        "description": "Verilen alanlar değişir (en az biri).",
+        "description": "Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`.",
         "properties": {
           "instructions": {
             "anyOf": [
@@ -11542,6 +11693,17 @@
               }
             ],
             "title": "Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "title": "ProjectPatchIn",
@@ -11594,6 +11756,17 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
@@ -11607,7 +11780,7 @@
         "type": "object"
       },
       "ProjectPromptPatchIn": {
-        "description": "Verilen alanlar değişir (en az biri).",
+        "description": "Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`.",
         "properties": {
           "body": {
             "anyOf": [
@@ -11634,9 +11807,113 @@
               }
             ],
             "title": "Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "title": "ProjectPromptPatchIn",
+        "type": "object"
+      },
+      "ProjectSharesIn": {
+        "description": "Listenin tamamı. `version`: okunan listenin sürümü (zorunlu). `everyone`: bütün kuruma, yalnızca görüntüleme.",
+        "properties": {
+          "everyone": {
+            "default": false,
+            "title": "Everyone",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupShareIn"
+            },
+            "maxItems": 200,
+            "title": "Groups",
+            "type": "array"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserShareIn"
+            },
+            "maxItems": 200,
+            "title": "Users",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ProjectSharesIn",
+        "type": "object"
+      },
+      "ProjectSharesOut": {
+        "properties": {
+          "everyone": {
+            "title": "Everyone",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupShareOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserShareOut"
+            },
+            "title": "Users",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "users",
+          "groups",
+          "everyone"
+        ],
+        "title": "ProjectSharesOut",
+        "type": "object"
+      },
+      "ProjectSharingOut": {
+        "description": "Paylaşımın sayıları; kimlerle paylaşıldığı yalnızca sahibin paylaşım listesinde.",
+        "properties": {
+          "everyone": {
+            "title": "Everyone",
+            "type": "boolean"
+          },
+          "groups": {
+            "title": "Groups",
+            "type": "integer"
+          },
+          "users": {
+            "title": "Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "users",
+          "groups",
+          "everyone"
+        ],
+        "title": "ProjectSharingOut",
         "type": "object"
       },
       "ProvisionStatus": {
@@ -13508,6 +13785,105 @@
         ],
         "title": "SessionOut",
         "type": "object"
+      },
+      "ShareCandidateOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "email"
+        ],
+        "title": "ShareCandidateOut",
+        "type": "object"
+      },
+      "ShareCandidatesIn": {
+        "description": "Arama metni gövdede gider: adres satırı erişim loguna düşer.",
+        "properties": {
+          "query": {
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "ShareCandidatesIn",
+        "type": "object"
+      },
+      "ShareCandidatesOut": {
+        "properties": {
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/ShareCandidateOut"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "people",
+          "groups"
+        ],
+        "title": "ShareCandidatesOut",
+        "type": "object"
+      },
+      "ShareLevel": {
+        "description": "Sahibin verdiği yetki. Bütün kuruma yalnızca görüntüleme verilir.",
+        "enum": [
+          "view",
+          "edit"
+        ],
+        "title": "ShareLevel",
+        "type": "string"
+      },
+      "SharedProjectsOut": {
+        "description": "En çok 200 kart; `truncated` listenin kesildiğini söyler.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectCardOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "title": "SharedProjectsOut",
+        "type": "object"
+      },
+      "SharedScope": {
+        "description": "Listenin kaynağı: kişiye ya da grubuna paylaşılanlar | bütün kuruma açılanlar.",
+        "enum": [
+          "shared",
+          "org"
+        ],
+        "title": "SharedScope",
+        "type": "string"
       },
       "Side": {
         "enum": [
@@ -17028,6 +17404,47 @@
           "permissions"
         ],
         "title": "UserOut",
+        "type": "object"
+      },
+      "UserShareIn": {
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/ShareLevel"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "level"
+        ],
+        "title": "UserShareIn",
+        "type": "object"
+      },
+      "UserShareOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/ShareLevel"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "email",
+          "level"
+        ],
+        "title": "UserShareOut",
         "type": "object"
       },
       "UserUpdateIn": {
@@ -25204,9 +25621,87 @@
         "summary": "Create Project"
       }
     },
+    "/projects/share-candidates": {
+      "post": {
+        "description": "En çok 10 kişi (e-postanın `@` öncesi) ve 10 grup; rol ve izin dönmez. Kişi başına hız sınırlı.",
+        "operationId": "share_candidates_projects_share_candidates_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareCandidatesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareCandidatesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Share Candidates"
+      }
+    },
+    "/projects/shared": {
+      "get": {
+        "description": "`shared`: sana ya da grubuna paylaşılanlar; `org`: bütün kuruma açılanlar. Kendi projelerin yok.",
+        "operationId": "shared_projects_projects_shared_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SharedScope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedProjectsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shared Projects"
+      }
+    },
     "/projects/{project_id}": {
       "delete": {
-        "description": "Proje ve sohbetleri silinir (geri alınamaz).",
+        "description": "Yalnızca sahip: proje ve kendi sohbetlerin silinir (geri alınamaz); başkalarının sohbetleri projesiz kalır.",
         "operationId": "delete_project_projects__project_id__delete",
         "parameters": [
           {
@@ -25276,7 +25771,7 @@
         "summary": "Get Project"
       },
       "patch": {
-        "description": "Değişen talimat yeniden denetlenir; yalnızca ad değişikliği denetlenmez.",
+        "description": "Değişen talimat yeniden denetlenir; yalnızca ad değişikliği denetlenmez. Araya başka değişiklik girdiyse 409\n`project_conflict`, hiçbir şey yazılmaz.",
         "operationId": "update_project_projects__project_id__patch",
         "parameters": [
           {
@@ -25518,6 +26013,129 @@
           }
         },
         "summary": "Update Project Prompt"
+      }
+    },
+    "/projects/{project_id}/shares": {
+      "get": {
+        "operationId": "list_project_shares_projects__project_id__shares_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSharesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Project Shares"
+      },
+      "put": {
+        "description": "Listenin tamamını yazar; `version` güncel değilse 409. Bütün kuruma açmak ayrı izin ister.",
+        "operationId": "replace_project_shares_projects__project_id__shares_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectSharesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSharesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replace Project Shares"
+      }
+    },
+    "/projects/{project_id}/shares/me": {
+      "delete": {
+        "description": "Sana doğrudan verilen paylaşımı bırakır; grubunla gelen erişim sürer.",
+        "operationId": "leave_project_projects__project_id__shares_me_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leave Project"
       }
     },
     "/settings/access-history": {

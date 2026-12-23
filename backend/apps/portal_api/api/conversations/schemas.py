@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from apps.portal_api.api.conversations.project_schemas import ProjectSharingOut
 from apps.portal_api.api.schemas import OutModel
 from modules.conversations.contract import (
     PROJECT_INSTRUCTIONS_MAX,
@@ -13,6 +14,7 @@ from modules.conversations.contract import (
     PROJECT_PROMPT_BODY_MAX,
     PROJECT_PROMPT_NAME_MAX,
     ActionOutcome,
+    ProjectAccess,
     TargetKind,
 )
 
@@ -280,9 +282,10 @@ class ProjectIn(BaseModel):
 
 
 class ProjectPatchIn(BaseModel):
-    """Verilen alanlar değişir (en az biri)."""
+    """Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`."""
     name: str | None = Field(default=None, min_length=1, max_length=PROJECT_NAME_MAX)
     instructions: str | None = Field(default=None, max_length=PROJECT_INSTRUCTIONS_MAX)
+    version: int | None = None
 
     @model_validator(mode="after")
     def _something(self):
@@ -292,14 +295,20 @@ class ProjectPatchIn(BaseModel):
 
 
 class ProjectOut(OutModel):
-    """Kullanıcının kendi projesi. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).
-    `conversation_count`: projenin sohbet sayısı (silme onayı)."""
+    """Kişisel proje. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).
+    `conversation_count`: isteyenin projedeki sohbet sayısı. `access`: isteyenin yetkisi. `owner_email` yalnızca
+    başkasının projesinde; `sharing` paylaşılmamış projede ve paylaşım kapalıyken yok, yalnızca sayı taşır."""
     id: UUID
     name: str
     instructions: str
     conversation_count: int
     created_at: datetime
     updated_at: datetime
+    access: ProjectAccess | None = None
+    owner_email: str | None = None
+    sharing: ProjectSharingOut | None = None
+    can_leave: bool | None = None
+    version: int | None = None
 
 
 class ProjectPromptIn(BaseModel):
@@ -309,9 +318,10 @@ class ProjectPromptIn(BaseModel):
 
 
 class ProjectPromptPatchIn(BaseModel):
-    """Verilen alanlar değişir (en az biri)."""
+    """Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`."""
     name: str | None = Field(default=None, min_length=1, max_length=PROJECT_PROMPT_NAME_MAX)
     body: str | None = Field(default=None, min_length=1, max_length=PROJECT_PROMPT_BODY_MAX)
+    version: int | None = None
 
     @model_validator(mode="after")
     def _something(self):
@@ -326,3 +336,4 @@ class ProjectPromptOut(OutModel):
     body: str
     created_at: datetime
     updated_at: datetime
+    version: int | None = None

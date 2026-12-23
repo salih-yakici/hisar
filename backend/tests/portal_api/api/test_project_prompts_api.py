@@ -19,7 +19,7 @@ async def test_lifecycle(client, idp, world):
     r = await client.post(url, json={"name": "Özet", "body": "Üç maddede özetle."}, headers=CSRF)
     assert r.status_code == 201, r.text
     prompt = r.json()
-    assert set(prompt) == {"id", "name", "body", "created_at", "updated_at"}
+    assert set(prompt) == {"id", "name", "body", "created_at", "updated_at", "version"}
     assert (await client.get(url)).json() == [prompt]
     r = await client.patch(f"{url}/{prompt['id']}", json={"name": "Kısa özet"}, headers=CSRF)
     assert (r.status_code, r.json()["name"], r.json()["body"]) == (200, "Kısa özet", "Üç maddede özetle.")

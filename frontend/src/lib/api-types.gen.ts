@@ -2473,6 +2473,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/share-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share Candidates
+         * @description En çok 10 kişi (e-postanın `@` öncesi) ve 10 grup; rol ve izin dönmez. Kişi başına hız sınırlı.
+         */
+        post: operations["share_candidates_projects_share_candidates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared Projects
+         * @description `shared`: sana ya da grubuna paylaşılanlar; `org`: bütün kuruma açılanlar. Kendi projelerin yok.
+         */
+        get: operations["shared_projects_projects_shared_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}": {
         parameters: {
             query?: never;
@@ -2486,14 +2526,15 @@ export interface paths {
         post?: never;
         /**
          * Delete Project
-         * @description Proje ve sohbetleri silinir (geri alınamaz).
+         * @description Yalnızca sahip: proje ve kendi sohbetlerin silinir (geri alınamaz); başkalarının sohbetleri projesiz kalır.
          */
         delete: operations["delete_project_projects__project_id__delete"];
         options?: never;
         head?: never;
         /**
          * Update Project
-         * @description Değişen talimat yeniden denetlenir; yalnızca ad değişikliği denetlenmez.
+         * @description Değişen talimat yeniden denetlenir; yalnızca ad değişikliği denetlenmez. Araya başka değişiklik girdiyse 409
+         *     `project_conflict`, hiçbir şey yazılmaz.
          */
         patch: operations["update_project_projects__project_id__patch"];
         trace?: never;
@@ -2538,6 +2579,47 @@ export interface paths {
         head?: never;
         /** Update Project Prompt */
         patch: operations["update_project_prompt_projects__project_id__prompts__prompt_id__patch"];
+        trace?: never;
+    };
+    "/projects/{project_id}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Project Shares */
+        get: operations["list_project_shares_projects__project_id__shares_get"];
+        /**
+         * Replace Project Shares
+         * @description Listenin tamamını yazar; `version` güncel değilse 409. Bütün kuruma açmak ayrı izin ister.
+         */
+        put: operations["replace_project_shares_projects__project_id__shares_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/shares/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave Project
+         * @description Sana doğrudan verilen paylaşımı bırakır; grubunla gelen erişim sürer.
+         */
+        delete: operations["leave_project_projects__project_id__shares_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/settings/access-history": {
@@ -7755,6 +7837,18 @@ export interface components {
              */
             roles: string[];
         };
+        /** GroupShareIn */
+        GroupShareIn: {
+            level: components["schemas"]["ShareLevel"];
+            /** Path */
+            path: string;
+        };
+        /** GroupShareOut */
+        GroupShareOut: {
+            level: components["schemas"]["ShareLevel"];
+            /** Path */
+            path: string;
+        };
         /**
          * GroupSsoIn
          * @description `rules` ya da `values`'tan biri: `rules` eşlemenin tamamı; `values` (YT2) yalnızca onaylı grup talebindeki tek
@@ -9080,6 +9174,37 @@ export interface components {
             /** Input */
             input: string;
         };
+        /**
+         * ProjectAccess
+         * @description İsteyenin projedeki etkin yetkisi: sahip > düzenleyen > görüntüleyen.
+         * @enum {string}
+         */
+        ProjectAccess: "owner" | "edit" | "view";
+        /**
+         * ProjectCardOut
+         * @description Başkasının projesi. `summary`: talimatın ilk satırı, en çok 200 karakter.
+         */
+        ProjectCardOut: {
+            access: components["schemas"]["ProjectAccess"];
+            /** Can Leave */
+            can_leave: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Owner Email */
+            owner_email: string | null;
+            /** Summary */
+            summary: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** ProjectIn */
         ProjectIn: {
             /**
@@ -9092,10 +9217,14 @@ export interface components {
         };
         /**
          * ProjectOut
-         * @description Kullanıcının kendi projesi. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).
-         *     `conversation_count`: projenin sohbet sayısı (silme onayı).
+         * @description Kişisel proje. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).
+         *     `conversation_count`: isteyenin projedeki sohbet sayısı. `access`: isteyenin yetkisi. `owner_email` yalnızca
+         *     başkasının projesinde; `sharing` paylaşılmamış projede ve paylaşım kapalıyken yok, yalnızca sayı taşır.
          */
         ProjectOut: {
+            access?: components["schemas"]["ProjectAccess"] | null;
+            /** Can Leave */
+            can_leave?: boolean | null;
             /** Conversation Count */
             conversation_count: number;
             /**
@@ -9112,21 +9241,28 @@ export interface components {
             instructions: string;
             /** Name */
             name: string;
+            /** Owner Email */
+            owner_email?: string | null;
+            sharing?: components["schemas"]["ProjectSharingOut"] | null;
             /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
+            /** Version */
+            version?: number | null;
         };
         /**
          * ProjectPatchIn
-         * @description Verilen alanlar değişir (en az biri).
+         * @description Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`.
          */
         ProjectPatchIn: {
             /** Instructions */
             instructions?: string | null;
             /** Name */
             name?: string | null;
+            /** Version */
+            version?: number | null;
         };
         /**
          * ProjectPromptIn
@@ -9159,16 +9295,60 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Version */
+            version?: number | null;
         };
         /**
          * ProjectPromptPatchIn
-         * @description Verilen alanlar değişir (en az biri).
+         * @description Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`.
          */
         ProjectPromptPatchIn: {
             /** Body */
             body?: string | null;
             /** Name */
             name?: string | null;
+            /** Version */
+            version?: number | null;
+        };
+        /**
+         * ProjectSharesIn
+         * @description Listenin tamamı. `version`: okunan listenin sürümü (zorunlu). `everyone`: bütün kuruma, yalnızca görüntüleme.
+         */
+        ProjectSharesIn: {
+            /**
+             * Everyone
+             * @default false
+             */
+            everyone: boolean;
+            /** Groups */
+            groups?: components["schemas"]["GroupShareIn"][];
+            /** Users */
+            users?: components["schemas"]["UserShareIn"][];
+            /** Version */
+            version: number;
+        };
+        /** ProjectSharesOut */
+        ProjectSharesOut: {
+            /** Everyone */
+            everyone: boolean;
+            /** Groups */
+            groups: components["schemas"]["GroupShareOut"][];
+            /** Users */
+            users: components["schemas"]["UserShareOut"][];
+            /** Version */
+            version: number;
+        };
+        /**
+         * ProjectSharingOut
+         * @description Paylaşımın sayıları; kimlerle paylaşıldığı yalnızca sahibin paylaşım listesinde.
+         */
+        ProjectSharingOut: {
+            /** Everyone */
+            everyone: boolean;
+            /** Groups */
+            groups: number;
+            /** Users */
+            users: number;
         };
         /**
          * ProvisionStatus
@@ -9863,6 +10043,53 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** ShareCandidateOut */
+        ShareCandidateOut: {
+            /** Email */
+            email: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * ShareCandidatesIn
+         * @description Arama metni gövdede gider: adres satırı erişim loguna düşer.
+         */
+        ShareCandidatesIn: {
+            /** Query */
+            query: string;
+        };
+        /** ShareCandidatesOut */
+        ShareCandidatesOut: {
+            /** Groups */
+            groups: string[];
+            /** People */
+            people: components["schemas"]["ShareCandidateOut"][];
+        };
+        /**
+         * ShareLevel
+         * @description Sahibin verdiği yetki. Bütün kuruma yalnızca görüntüleme verilir.
+         * @enum {string}
+         */
+        ShareLevel: "view" | "edit";
+        /**
+         * SharedProjectsOut
+         * @description En çok 200 kart; `truncated` listenin kesildiğini söyler.
+         */
+        SharedProjectsOut: {
+            /** Items */
+            items: components["schemas"]["ProjectCardOut"][];
+            /** Truncated */
+            truncated: boolean;
+        };
+        /**
+         * SharedScope
+         * @description Listenin kaynağı: kişiye ya da grubuna paylaşılanlar | bütün kuruma açılanlar.
+         * @enum {string}
+         */
+        SharedScope: "shared" | "org";
         /**
          * Side
          * @enum {string}
@@ -11288,6 +11515,26 @@ export interface components {
              */
             permissions: string[];
             role: components["schemas"]["Role"];
+        };
+        /** UserShareIn */
+        UserShareIn: {
+            level: components["schemas"]["ShareLevel"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** UserShareOut */
+        UserShareOut: {
+            /** Email */
+            email: string;
+            level: components["schemas"]["ShareLevel"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** UserUpdateIn */
         UserUpdateIn: {
@@ -16820,6 +17067,70 @@ export interface operations {
             };
         };
     };
+    share_candidates_projects_share_candidates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareCandidatesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareCandidatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shared_projects_projects_shared_get: {
+        parameters: {
+            query: {
+                scope: components["schemas"]["SharedScope"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedProjectsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_project_projects__project_id__get: {
         parameters: {
             query?: never;
@@ -17035,6 +17346,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectPromptOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_shares_projects__project_id__shares_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSharesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_project_shares_projects__project_id__shares_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectSharesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSharesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_project_projects__project_id__shares_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -22052,6 +22458,7 @@ export const packageKindValues: ReadonlyArray<FlattenedDeepRequired<components>[
 export const planModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlanMode"]> = ["off", "when_needed", "always"];
 export const platformSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformSkillOut"]["source"]> = ["platform", "org"];
 export const portalChatMessageInRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PortalChatMessageIn"]["role"]> = ["user", "assistant"];
+export const projectAccessValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProjectAccess"]> = ["owner", "edit", "view"];
 export const provisionStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProvisionStatus"]> = ["provisioning", "ready", "failed"];
 export const publishInTargetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PublishIn"]["target"]> = ["all", "test"];
 export const reasoningEffortValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReasoningEffort"]> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -22068,6 +22475,8 @@ export const samplingNameValues: ReadonlyArray<FlattenedDeepRequired<components>
 export const scanWarningOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanWarningOut"]["rule"]> = ["override", "role", "hidden", "url", "tools", "secret"];
 export const secondApprovalOutStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SecondApprovalOut"]["state"]> = ["none", "pending", "approved", "rejected", "withdrawn", "expired", "stale", "closed"];
 export const sentimentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Sentiment"]> = ["positive", "neutral", "negative"];
+export const shareLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ShareLevel"]> = ["view", "edit"];
+export const sharedScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SharedScope"]> = ["shared", "org"];
 export const sideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Side"]> = ["input", "output"];
 export const skillCreateInTool_scopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillCreateIn"]["tool_scope"]> = ["documents", "code", "browser", "browser_write", "connections", "connections_write"];
 export const skillInTool_scopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillIn"]["tool_scope"]> = ["documents", "code", "browser", "browser_write", "connections", "connections_write"];
