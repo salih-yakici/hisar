@@ -2,6 +2,7 @@
 arayüzler (üye, kiracı hesabı). Kiracı işlemi bunları `users` / `tenants` alanlarında sağlar."""
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import ClassVar, Protocol
@@ -102,12 +103,31 @@ class UserRemoved:
         return (str(self.tenant_id), self.subject)
 
 
+@dataclass(frozen=True)
+class MemberMatches:
+    """Kişi aramasının sonucu (PPY): yalnızca kimlik, e-posta ve grup yolu; rol, izin ve üyelik dönmez."""
+    people: tuple[tuple[UUID, str], ...] = ()       # (users.id, e-posta)
+    groups: tuple[str, ...] = ()
+
+
 class Members(Protocol):
-    """Kiracının üyeleri (aynı işlemde): işlemi yapan kullanıcı, yönetici listesi."""
+    """Kiracının üyeleri (aynı işlemde): işlemi yapan kullanıcı, yönetici listesi, paylaşımın kişi araması (PPY)."""
 
     async def get_by_subject(self, subject: str) -> User | None: ...
 
     async def list(self) -> list[User]: ...
+
+    async def emails(self, user_ids: Collection[UUID]) -> dict[UUID, str]:
+        """Kimlik → e-posta; bu kurumun üyesi olmayan kimlik sonuçta yoktur (başka kurumunki dahil)."""
+        ...
+
+    async def known_groups(self, paths: Collection[str]) -> frozenset[str]:
+        """Verilen yollardan kurumda üyesi (alt grubunda dahil) olanlar. Üyesi olmayan grup izdüşümde yoktur."""
+        ...
+
+    async def search(self, query: str, limit: int) -> MemberMatches:
+        """E-postanın `@` öncesinde ve grup yolunda arama; kişi ve grup için ayrı ayrı en çok `limit`. Joker yok."""
+        ...
 
 
 class TenantAccount(Protocol):
