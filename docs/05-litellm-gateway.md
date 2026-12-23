@@ -163,7 +163,7 @@ Koruma Servisi'nin anlam katmanı LLM yargıcıdır (`modules/guard/adapters/llm
   `CALL_KEY_TTL_S` ömür, takma ad `guard-judge/koruma-<ek>`. (kurum, model) başına Redis'te (`guard:chatkey:*`, ham
   anahtar kasada şifreli, `call-keys`); süresi dolunca yenisi üretilir, eskisinin kaydı silinir; geçit anahtarı
   reddederse (401 / 403) önbellek girdisi düşer, sonraki çağrı yenisini üretir; önbellek boşken aynı anda gelen çağrılar
-  tek anahtarı bekler (süreç içinde). Kurum anahtar
+  süreç içinde tek üretimin sonucunu paylaşır (hata dahil; sonraki çağrı yeniden dener). Kurum anahtar
   listesinde görünmez (`INTERNAL_PURPOSES`); Analitik'te anahtarlar tek "Koruma" satırında. Takımsız kurumda yargıç
   çağrılmaz (`unchecked`). Şema yalnızca sorulan kategori ve
   konuları içerir, hepsi zorunlu mantıksal değer: `{"categories": {<kategori>: bool}, "topics": {<konu id>: bool}}`.

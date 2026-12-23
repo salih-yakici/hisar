@@ -486,16 +486,16 @@ ProjectPromptOut = {id, name, body, created_at, updated_at}
 - **Gizlilik:** proje yalnızca sahibine görünür; kurum yöneticisi dahil başka kullanıcının, başka kurumun ya da olmayan
   proje 404 `project_not_found`; 403 varlığı sızdırırdı. Kurum kullanıcısı olmayan kimlik 403 `forbidden`.
 - **Kurum kısıtı:** kişi başına sayı `projects_per_user` (önerilen varsayılan 20); dolunca `POST` 409
-  `project_limit_reached`. **0 = projeler kurumda kapalı:** bütün proje uçları 403 `projects_disabled`; veri silinmez, kısıt
-  açılınca projeler geri gelir. Talimat uzunluğu `project_instructions_chars` (önerilen 20.000; tavan 20.000, şema
+  `project_limit_reached`. **0 = projeler kurumda kapalı:** bütün proje uçları 403 `projects_disabled`; veri silinmez,
+  kısıt açılınca projeler geri gelir. Talimat uzunluğu `project_instructions_chars` (önerilen 20.000; tavan 20.000, şema
   tavanı da 20.000); aşan talimat 422 `validation_error`. Ad 1–80 karakter (boşluklar sadeleşir), aşarsa 422.
 - **Hazır prompt'lar (PPY, ADR-110 Ek 1):** proje sayfasında saklanan ad (1–80) + metin; kişi seçince yazma kutusuna
   gelir, kendiliğinden gönderilmez, sistem istemine girmez. Her uç önce projenin sahibini denetler (yoksa 404
   `project_not_found`); prompt bu projede değilse 404 `project_prompt_not_found`. Projedeki sayı `project_prompts_max`
   (önerilen 20, aralık 0–50); dolunca ya da 0 iken `POST` 409 `project_prompt_limit_reached`, var olanlar kalır
   (eşzamanlı eklemeler proje başına sıralanır). Metin en çok kurumun `chat_message_max_chars`'ı (şema tavanı 100.000),
-  aşarsa 422 `validation_error`; değişmeyen metin düşürülen sınıra takılmaz. Kayıtta koruma denetiminden geçmez, iletiyle
-  gönderilince geçitte denetlenir. Denetim kaydında (`project.prompt_created`, `project.prompt_updated`,
+  aşarsa 422 `validation_error`; değişmeyen metin düşürülen sınıra takılmaz. Kayıtta koruma denetiminden geçmez,
+  iletiyle gönderilince geçitte denetlenir. Denetim kaydında (`project.prompt_created`, `project.prompt_updated`,
   `project.prompt_deleted`) yalnızca kimlikler, kişi ve metin uzunluğu.
 - **Talimatın koruması (security KPA §3):** talimat sistem istemine girer ve geçit sistem iletisini yargılamaz; bu
   yüzden kayıtta (`POST` ve talimatı değişen `PATCH`) kurumun varsayılan koruma profiliyle, girdi tarafında denetlenir
@@ -504,13 +504,13 @@ ProjectPromptOut = {id, name, body, created_at, updated_at}
   issue: "tenant"}`); izle kipindeki "engellenirdi", işaret ve yönlendirme kaydı engellemez. Maskelenen talimat maskeli
   saklanır ve yanıtta maskeli döner. Kural denetimi metnin tamamına bir kez, anlam denetimi (yargıç) metnin tamamına
   6.000 karakterlik örtüşen pencerelerle bakar (20.000 karakterde dört paralel çağrı, docs/05 › Koruma yargıcı); tek
-  pencere bile zaman aşımı, bütçe ya da hata nedeniyle denetlenemezse kayıt 503 olur ve hiçbir şey yazılmaz. Koruma servisine ulaşılamazsa ya da yargıç denetleyemediyse 503
-  `guard_service_unavailable`; metin uzunluğu 422 `guard_text_too_long`, profil yoksa 404 `guard_profile_not_found`
-  (aktarılan kodlar). Denetimden sonra saklanacak (maskeli) metin de `project_instructions_chars`'ı aşarsa 422
-  `validation_error`. Ret ve kesintide hiçbir şey yazılmaz; denetim veritabanı işlemi dışında beklenir, yazma
-  işleminde kurum kısıtı, sahiplik ve sayı yeniden doğrulanır (eşzamanlı açmalar kişi başı kilitle sıralanır). Talimat ve ad loglanmaz; denetim kaydında
-  (`project.created`, `project.updated`, `project.deleted`) yalnızca kimlik, kişi ve sayılar (talimat uzunluğu,
-  silinen sohbet sayısı).
+  pencere bile zaman aşımı, bütçe ya da hata nedeniyle denetlenemezse kayıt 503 olur ve hiçbir şey yazılmaz. Koruma
+  servisine ulaşılamazsa ya da yargıç denetleyemediyse 503 `guard_service_unavailable`; metin uzunluğu 422
+  `guard_text_too_long`, profil yoksa 404 `guard_profile_not_found` (aktarılan kodlar). Denetimden sonra saklanacak
+  (maskeli) metin de `project_instructions_chars`'ı aşarsa 422 `validation_error`. Ret ve kesintide hiçbir şey yazılmaz;
+  denetim veritabanı işlemi dışında beklenir, yazma işleminde kurum kısıtı, sahiplik ve sayı yeniden doğrulanır
+  (eşzamanlı açmalar kişi başı kilitle sıralanır). Talimat ve ad loglanmaz; denetim kaydında (`project.created`,
+  `project.updated`, `project.deleted`) yalnızca kimlik, kişi ve sayılar (talimat uzunluğu, silinen sohbet sayısı).
 - **Idempotency:** `POST`'ta aynı `Idempotency-Key` ve gövdeyle tekrar yeni proje açmaz, ilkinin güncel hâlini döner;
   başka gövdeyle 422 `idempotency_key_reused`.
 - **Projede sohbet (KPA adım 4):** `POST /chat[/stream]` gövdesinde `project_id` yeni genel sohbeti o projeye

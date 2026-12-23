@@ -10,11 +10,13 @@ Kullanıcı tarafı — portal sohbeti, değerlendirme ve ses (conversations, ev
 - `fresh_key`, `task_key`, `batch_key`, `phone_key` önbelleğe girmez (her çağrı yeni anahtar), önbellekteki anahtarı bozmaz;
 - `judge_key` (KS K1, guard-service): kurum takımında, amaç `guard-judge`, tek model, çağrı anahtarı ömrü; (kurum,
   model) başına önbellekte (süresi dolunca yenisi, eskisinin kaydı silinir — `key` ile aynı yol); model değişince
-  ayrı anahtar; kişinin anahtarını bozmaz; önbellek boşken aynı anda gelen çağrılar tek anahtar üretir (PPY);
+  ayrı anahtar; kişinin anahtarını bozmaz; önbellek boşken aynı anda gelen çağrılar tek üretimin sonucunu paylaşır, hata
+  dahil (PPY);
 - `phone_key` (TEL K1, ADR-106; harness ve telefon bileti): bileşimin amacı ne olursa olsun `voice-phone`, tek
   asistana bağlı, kimlik `phone:<numara kimliği>`, grupsuz, çağrı anahtarı ömrü; müşteri listesine girmez.
 """
 import asyncio
+import gc
 from uuid import uuid4
 
 import pytest
@@ -115,6 +117,76 @@ async def test_concurrent_judge_keys_share_one_issue(keys):
     issued = await asyncio.gather(*(svc.judge_key(t, "takim", "hisar-qwen") for _ in range(4)))
     assert len(set(issued)) == 1 and len(gateway.model_keys) == 1
     assert gateway.chat_secrets[issued[0]][0] in gateway.keys
+
+
+def _gated(gateway, monkeypatch):
+    """Anahtar üretimi `release` açılana kadar bekler; `errors`'ta hata varsa sıradakiyle düşer. Denemeler sayılır."""
+    started, release, create = asyncio.Event(), asyncio.Event(), gateway.create_chat_key
+    errors, attempts = [], []
+
+    async def slow(*args, **kwargs):
+        attempts.append(1)
+        started.set()
+        await release.wait()
+        if errors:
+            raise errors.pop(0)
+        return await create(*args, **kwargs)
+    monkeypatch.setattr(gateway, "create_chat_key", slow)
+    return started, release, errors, attempts
+
+
+async def _waiting(started: asyncio.Event) -> None:
+    await asyncio.wait_for(started.wait(), 5)
+    await asyncio.sleep(0.05)                                  # öteki çağrılar da üretimi beklemeye geçsin
+
+
+async def test_failed_judge_key_issue_is_shared_then_retried(keys, monkeypatch):
+    """Üretim düşerse bekleyenler sırayla yeniden denemez: tek deneme, birlikte hata; sonraki çağrı yeniden dener."""
+    svc, gateway = keys
+    started, release, errors, attempts = _gated(gateway, monkeypatch)
+    errors.append(AppError("gateway_unavailable", 502, "x"))
+    t = uuid4()
+    calls = [asyncio.create_task(svc.judge_key(t, "takim", "hisar-qwen")) for _ in range(8)]
+    await _waiting(started)
+    release.set()
+    results = await asyncio.gather(*calls, return_exceptions=True)
+    assert [getattr(r, "code", r) for r in results] == ["gateway_unavailable"] * 8 and len(attempts) == 1
+    assert await svc.judge_key(t, "takim", "hisar-qwen") in gateway.chat_secrets and len(attempts) == 2
+
+
+async def test_cancelled_callers_do_not_break_the_shared_issue(keys, monkeypatch):
+    """İlk çağıranın iptali ötekileri ve üretimi düşürmez; bütün bekleyenler iptal olmuşsa üretimin hatası alınmamış
+    görev uyarısı bırakmaz."""
+    svc, gateway = keys
+    started, release, errors, attempts = _gated(gateway, monkeypatch)
+    unhandled: list[dict] = []
+    loop = asyncio.get_running_loop()
+    before = loop.get_exception_handler()
+    loop.set_exception_handler(lambda _, context: unhandled.append(context))
+    try:
+        t = uuid4()
+        first, *others = [asyncio.create_task(svc.judge_key(t, "takim", "hisar-qwen")) for _ in range(3)]
+        await _waiting(started)
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        release.set()
+        assert len(set(await asyncio.gather(*others))) == 1 and len(attempts) == 1
+
+        release.clear()
+        started.clear()
+        errors.append(AppError("gateway_unavailable", 502, "x"))
+        alone = asyncio.create_task(svc.judge_key(uuid4(), "takim", "hisar-qwen"))
+        await _waiting(started)
+        alone.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await alone
+        release.set()
+        await asyncio.sleep(0.05)
+        gc.collect()
+        assert errors == [] and unhandled == []
+    finally:
+        loop.set_exception_handler(before)
 
 
 @pytest.mark.parametrize("composed", [None, PORTAL_JOB_PURPOSE])
