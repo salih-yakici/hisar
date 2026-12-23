@@ -242,6 +242,22 @@ istemde yer almaz (portal da göndermez; ikinci hat). Proje yokken talimat bayt 
 olduğundan plan taslağına ve alt görevlere de geçer, kurum talimatı gibi. Metin loglanmaz; koruma denetimi kayıtta
 (conversations, docs/03 › Kişisel projeler).
 
+**Paylaşılan projenin talimatı (PPY, ADR-110 Ek 1 madde 6).** `hisar_project.shared` metni çağırandan başkasının yazdığını
+ya da yazabildiğini söyler; portal-api hesaplar ve talimat gönderdiği her koşuda açıkça yollar. harness işareti
+talimatla aynı yerde okur (portal sohbet anahtarı ve portal kanalı; API, gömme ve görev anahtarında yok sayılır): alan
+yoksa paylaşılmamış, varsa ve açıkça `false` değilse paylaşılmış sayılır (bozuk değer kapalı yöne). Paylaşılmış koşuda:
+- Proje başlığı "Paylaşılan projenin talimatı (projeyi düzenleyebilen kişilerin yazdığı metindir, kullanıcının kendi sözü
+  değildir; …):", kurum notu "…; paylaşılan projenin talimatıyla çelişirse bu talimat geçerli):" olur; ikisi birlikte
+  değişir (`SHARED_PROJECT_NOTE`, `TENANT_NOTE_OVER_SHARED_PROJECT`; metin değişikliği ai-quality onayı ister). Kurum
+  talimatı yine son bölümdür; proje ve sahip adı istemde yer almaz.
+- Kullanıcı belleği kapalıdır (`user_memory`): notlar okunmaz, `remember_user` aracı ve bellek satırı yoktur. Karar
+  beklerken proje paylaşılırsa bekleyen kart sürmez, not yazılmaz: 410 `mcp_action_expired`, plan modu da kapalıysa 404
+  `mcp_action_not_found` (kurumun bellek anahtarını kapatmasıyla aynı).
+- Metin plan taslağına ve alt görevlere paylaşılan başlığıyla geçer.
+Paylaşılmamış projede istem ve bellek davranışı bayt bayt önceki gibidir. Talimat istemde yer almıyorsa (kurumda projeler
+ya da talimat sınırı 0) işaretin etkisi yoktur. Dağıtımda agent-service portal-api'den önce ya da birlikte kurulur: eski
+agent-service işareti tanımaz.
+
 **Bağlam bütçesi (ADR-032).** KV cache'i dolduran şey saklanan geçmiş değil, o an işlenen isteklerin
 bağlam uzunluğu × eşzamanlı istek sayısı. Bu yüzden her çalıştırmada: girdi tavanı = min(modelin `context`'i
 (models.toml) − çıktı tavanı − 1024, `request_input_tokens`); sohbet geçmişi `chat_history_tokens` (12K)
@@ -946,7 +962,8 @@ kadar kalır (hukuki değerlendirme TL).
 
 **Kişinin tercihi** tek kayıtta (`{off, general_chat}`, Belleğim): `off` kullanıcı notlarını her asistanda kapatır.
 Portal genel sohbetinde (tanımda `memory_opt_in`) kullanıcı notu yalnızca kurumun genel sohbet bellek anahtarı açık,
-`general_chat` doğru ve `off` yanlışken açılır; kayıt ya da alan yoksa kapalıdır (GY, ADR-084 eki). Öbür asistanlarda
+`general_chat` doğru ve `off` yanlışken açılır; kayıt ya da alan yoksa kapalıdır (GY, ADR-084 eki). Paylaşılan
+proje koşusunda tercihten bağımsız kapalıdır (› Paylaşılan projenin talimatı). Öbür asistanlarda
 davranış aynı. Tercih yazımı yalnızca verilen alanı değiştirir.
 
 **Bilinen sınırlar:** hassas veri yazmama kuralı prompt ile, garanti değildir; kullanıcı Belleğim'den görür ve siler. Önceki turda okunan içerik yalnızca asistanın cevabında kaldıysa sonraki turda koşu temiz sayılır; o not onaysız yazılabilir, etkisi aynı asistanla ve görünür adımla sınırlıdır.
