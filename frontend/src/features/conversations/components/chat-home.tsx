@@ -3,31 +3,27 @@ import { PanelLeftCloseIcon } from "lucide-react"
 import { cn } from "cn"
 import { useTranslation } from "react-i18next"
 
-import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { Button } from "@/components/ui/button"
 import { targetOf, type Conversation } from "@/lib/chat/api"
 import { useMyConversations } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
 import { useSessionState } from "@/lib/session-state"
-import type { VoiceTicket } from "@/lib/voice-call/transport"
-import { useTenantLimits } from "@/lib/tenant-limits/hooks"
+import { useProjectsEnabled, useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { ChatHeader } from "./chat-header"
 import { ChatHistory } from "./chat-history"
 import { ChatSidebar } from "./chat-sidebar"
+import { ChatSurface } from "./chat-surface"
 import type { Crumb } from "./chat-title"
-import { TargetChat } from "./target-chat"
 import { TargetPicker } from "./target-picker"
 import { GeneralOff, ProjectsOff } from "./project-parts"
 import { ProjectsPage } from "./projects-page"
 import { ProjectsPanel } from "./projects-panel"
 import { ProjectView, type ProjectChatSlots } from "./project-view"
 import { useProjects } from "@/features/conversations/hooks/use-projects"
-import { chatImages } from "@/lib/chat/images"
 import { introOf } from "@/features/conversations/intro"
 import { GENERAL_VALUE, parseTarget, valueOf } from "@/features/conversations/target"
-import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
 import { STORAGE_KEYS } from "@/lib/storage"
-import type { ChatAssistant, ChatLocation, GeneralChatCapabilities } from "@/features/conversations/types"
+import type { ChatLocation, ChatSettings } from "@/features/conversations/types"
 
 const asOpen = (raw: unknown) => (typeof raw === "boolean" ? raw : undefined)
 
@@ -50,43 +46,17 @@ export function ChatHome({
   projectId = null,
   view = null,
   onNavigate,
-  generalEnabled,
-  general,
-  assistants,
-  notice,
-  attachmentMax = 3,
-  startVoice,
-  startGeneralVoice,
-  dictation = false,
-  voiceRetentionDays = 30,
-  imageInput = false,
-}: {
+  ...settings
+}: ChatSettings & {
   value: string
   conversationId: string | null
   /** Açık kişisel proje (KPA) */
   projectId?: string | null
   view?: "projects" | null
   onNavigate: (next: ChatLocation) => void
-  generalEnabled: boolean
-  /** Genel sohbetin yetenekleri; yoksa (okunamadı) dosya eklenmez */
-  general?: GeneralChatCapabilities
-  assistants: ChatAssistant[]
-  /** Soru konuları açıksa çalışana not (ADR-033); genel asistanın soruları saklanmaz, orada gösterilmez */
-  notice?: string
-  /** İleti başına en çok ek (kurum kısıtı, ADR-038) */
-  attachmentMax?: number
-  /** Sesli görüşme bileti (SES S6); yalnızca ses kanalı açık asistanda kullanılır */
-  startVoice?: (assistantId: string) => Promise<VoiceTicket>
-  /** Genel sohbette sesli görüşme bileti (GSA Kabul 5); yalnızca kurum anahtarı açık ve kişinin ses izni varken verilir */
-  startGeneralVoice?: () => Promise<VoiceTicket>
-  /** Mikrofonla yazdırma (GSA Kabul 4): ses izni var ve konuşma tanıma kurulumda açık */
-  dictation?: boolean
-  /** Sesli görüşmenin yazısının saklama süresi (kurum kısıtı, S6b) */
-  voiceRetentionDays?: number
-  /** Kurumda sohbette resim açık (GR, `limits.image_input_allowed`) */
-  imageInput?: boolean
 }) {
   const { t } = useTranslation()
+  const { generalEnabled, general, assistants } = settings
   const history = useMyConversations()
   // Masaüstü paneli sekmede hatırlanır (K1); mobil çekmece her açılışta yeniden
   const [historyOpen, setHistoryOpen] = useSessionState(STORAGE_KEYS.chatHistoryOpen, false, asOpen)
@@ -104,9 +74,9 @@ export function ChatHome({
     refocus.current = true
     setHistoryOpen(false)
   }
-  // Projeler genel sohbetin içinde: kurum kısıtı 0 ya da genel asistan kapalıysa yok (menü yok, adres 403 ekranı)
+  // Projeler genel sohbetin içinde: kurumda kapalıysa yok (menü yok, adres 403 ekranı)
+  const projectsOn = useProjectsEnabled()
   const projectsMax = useTenantLimits().projects_per_user
-  const projectsOn = generalEnabled && projectsMax > 0
   const projects = useProjects(projectsOn)
   const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name
   const go = (next: ChatLocation) => (onNavigate(next), setDrawerOpen(false))
@@ -124,27 +94,6 @@ export function ChatHome({
   const labelOf = (c: Conversation) =>
     (c.project_id && projectsOn ? projectName(c.project_id) : undefined) ?? c.target_name ?? null
   const current = target.kind === "assistant" ? assistants.find((a) => a.id === target.id) : undefined
-  const speakerName =
-    target.kind === "general"
-      ? t("Genel asistan")
-      : target.kind === "collection"
-        ? t("Doküman asistanı")
-        : (current?.name ?? t("Asistan"))
-  const speakerAvatar = (size: "sm" | "md" | "xl") => (
-    <AssistantAvatar
-      avatar={current?.avatar}
-      seed={
-        target.kind === "general"
-          ? GENERAL_ASSISTANT
-          : target.kind === "collection"
-            ? DOCUMENT_ASSISTANT
-            : (current?.slug ?? value)
-      }
-      name={speakerName}
-      assistantId={current?.id}
-      size={size}
-    />
-  )
   const collectionName =
     target.kind === "collection"
       ? (history.data?.find((c) => c.target_kind === "collection" && c.target_id === target.id)?.target_name ?? null)
@@ -179,35 +128,6 @@ export function ChatHome({
       }
     />
   )
-  const startCall =
-    target.kind === "general"
-      ? startGeneralVoice
-      : current?.voice && startVoice
-        ? () => startVoice(current.id)
-        : undefined
-  const voice = startCall && {
-    start: startCall,
-    orb: speakerAvatar("xl"),
-    note:
-      target.kind === "general"
-        ? t(
-            "Genel sohbetin sesli görüşmesi belge araması ve öteki yetenekler olmadan çalışır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır ve kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir, ses saklanmaz.",
-            { days: voiceRetentionDays }
-          )
-        : t(
-            "Sesli görüşme yayındaki sürümle yapılır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır, ses saklanmaz.",
-            { days: voiceRetentionDays }
-          ),
-    // Yazdırma mikrofonunun yanında ayırt edilsin: dalga simgesi, "Sesli görüşme başlat"
-    call: true,
-  }
-  // Görüşme düğmesine basmadan önce görünür: yazının saklandığı ve kimin okuyabildiği (security şart 10)
-  const generalVoiceNotice = startGeneralVoice
-    ? t(
-        "Sesli görüşmenin yazısı denetim için {{days}} gün saklanır; kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir.",
-        { days: voiceRetentionDays }
-      )
-    : undefined
   const open = conversationId ? history.data?.find((c) => c.id === conversationId) : undefined
   const title = open?.title || t("Yeni sohbet")
   const inProject = projectsOn && projectId !== null && view === null
@@ -222,13 +142,12 @@ export function ChatHome({
           ? [{ label: currentProject, onClick: () => openProject(projectId) }, { label: title }]
           : [{ label: t("Projeler"), onClick: openProjects }, { label: currentProject }]
         : [{ label: title }]
-  // Kurum projeleri kapattıysa eski proje sohbeti talimatsız sürer (devamda yalnızca conversation_id gider)
-  // Yalnızca kısıt 0 nedeniyle (genel sohbet kapalıysa neden o; projeyle ilgili şerit yok)
-  const orphan = generalEnabled && !projectsOn && !!open?.project_id
   const chat = (slots?: ProjectChatSlots) => (
-    <TargetChat
+    <ChatSurface
       key={slots?.key ?? value}
-      target={slots ? { kind: "general", projectId: slots.projectId } : target}
+      {...settings}
+      value={value}
+      projectId={slots?.projectId}
       conversationId={conversationId}
       onActive={(id) =>
         onNavigate(
@@ -241,13 +160,6 @@ export function ChatHome({
       examples={
         slots ? [] : target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])
       }
-      notice={target.kind === "general" ? generalVoiceNotice : notice}
-      attachmentMax={attachmentMax}
-      // Genel hedefte ek ve ham dosya kurum anahtarından: dosya ekleme kapalıysa ek düğmesi yok (GY kabul 1)
-      attach={target.kind !== "general" || !!general?.file_upload}
-      rawUpload={target.kind === "general" ? !!(general?.code_exec && general.file_upload) : !!current?.code_exec}
-      images={chatImages(target.kind === "general" ? general?.image_input : current?.image_input, imageInput)}
-      speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
       welcome={
         slots ? (
           slots.welcome
@@ -269,17 +181,6 @@ export function ChatHome({
       }
       afterComposer={slots?.afterComposer}
       onSend={slots?.onSend}
-      banner={
-        orphan && (
-          <p role="status" className="rounded-md bg-warning/10 px-2.5 py-1.5 text-label text-warning">
-            {t(
-              "Bu sohbet bir projede açılmıştı; kurumun projeleri kapattığı için proje talimatı artık cevaplara eklenmiyor. Sohbete devam edebilirsin."
-            )}
-          </p>
-        )
-      }
-      voice={voice}
-      dictation={dictation}
     />
   )
 

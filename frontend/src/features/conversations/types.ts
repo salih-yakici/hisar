@@ -1,3 +1,5 @@
+import type { VoiceTicket } from "@/lib/voice-call/transport"
+
 /** Adresteki sohbet durumu (rota arama parametresi) */
 export interface ChatLocation {
   assistant: string
@@ -31,4 +33,26 @@ export interface ChatAssistant {
   example_questions?: string[]
   /** Yayın sürümünün modeli resim görüyor (GR) */
   image_input?: boolean | null
+}
+
+/** Sohbetin kurum ve kişi ayarları (rota okur); Sohbet ekranı ve proje sayfası aynı değerlerle kurulur */
+export interface ChatSettings {
+  generalEnabled: boolean
+  /** Genel sohbetin yetenekleri; yoksa (okunamadı) dosya eklenmez */
+  general?: GeneralChatCapabilities
+  assistants: ChatAssistant[]
+  /** Soru konuları açıksa çalışana not (ADR-033); genel asistanın soruları saklanmaz, orada gösterilmez */
+  notice?: string
+  /** İleti başına en çok ek (kurum kısıtı, ADR-038) */
+  attachmentMax: number
+  /** Sesli görüşme bileti (SES S6); yalnızca ses kanalı açık asistanda kullanılır */
+  startVoice?: (assistantId: string) => Promise<VoiceTicket>
+  /** Genel sohbette sesli görüşme bileti (GSA Kabul 5); yalnızca kurum anahtarı açık ve kişinin ses izni varken verilir */
+  startGeneralVoice?: () => Promise<VoiceTicket>
+  /** Mikrofonla yazdırma (GSA Kabul 4): ses izni var ve konuşma tanıma kurulumda açık */
+  dictation: boolean
+  /** Sesli görüşmenin yazısının saklama süresi (kurum kısıtı, S6b) */
+  voiceRetentionDays: number
+  /** Kurumda sohbette resim açık (GR, `limits.image_input_allowed`) */
+  imageInput: boolean
 }
