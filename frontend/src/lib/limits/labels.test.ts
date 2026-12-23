@@ -146,6 +146,14 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(formatLimit("project_prompts_max", 0)).toBe("kapalı")
   })
 
+  it("proje paylaşımı kısıtlarının panel adı ve birimi var; 0 paylaşım kapalı (PPY)", () => {
+    expect(limitLabel("project_shares_max")).toBe("Proje başına paylaşım: kişi ve grup (0 = paylaşım kapalı)")
+    expect(formatLimit("project_shares_max", 50)).toBe("50")
+    expect(formatLimit("project_shares_max", 0)).toBe("kapalı")
+    expect(limitLabel("project_share_search_per_minute")).toBe("Proje paylaşımında kişi araması: kişi başına dakikada")
+    expect(formatLimit("project_share_search_per_minute", 60)).toBe("60\u00a0/\u00a0dakika")
+  })
+
   it("plan kısıtlarının panel adı ve birimi var; plana geçişte 0 kapalı (PY)", () => {
     for (const key of ["plan_steps_per_run", "plan_timeout_s", "plan_token_budget", "plan_escalate_after_calls"])
       expect(limitLabel(key), key).not.toBe(key)

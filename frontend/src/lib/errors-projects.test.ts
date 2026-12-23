@@ -63,6 +63,36 @@ describe("hazır prompt hata kodları (PPY)", () => {
   })
 })
 
+describe("proje paylaşımı hata kodları (PPY)", () => {
+  it("çakışma: kaydedilmediğini ve ne yapılacağını söyler, neyin değiştiğini iddia etmez", () => {
+    const msg = errorMessage(new ApiError(409, "project_conflict", "r"))
+    expect(msg).toBe(
+      "Sen düzenlerken bu proje değişti, bu yüzden değişikliğin kaydedilmedi. Projenin güncel hâline bakıp yeniden kaydet."
+    )
+    expect(msg).not.toMatch(/talimat|başkası/i)
+  })
+
+  it("paylaşım kapalı: paylaşımların silinmediğini söyler", () => {
+    expect(errorMessage(new ApiError(403, "project_sharing_disabled", "r"))).toBe(
+      "Kurumunda proje paylaşımı kapalı. Paylaşımlar silinmedi; yeniden açılınca geri gelir. Kendi projelerini kullanmaya devam edebilirsin; paylaşımın açılması için kurum yöneticine yaz."
+    )
+  })
+
+  it("İngilizcesi var", async () => {
+    await setLanguage("en")
+    try {
+      expect(messageForCode("project_conflict")).toBe(
+        "This project changed while you were editing, so your change wasn't saved. Check the project's current state and save again."
+      )
+      expect(messageForCode("project_sharing_disabled")).toBe(
+        "Project sharing is turned off in your organization. Shares weren't deleted; they come back when sharing is turned on again. You can keep using your own projects; ask your organization admin about turning sharing on."
+      )
+    } finally {
+      await setLanguage("tr")
+    }
+  })
+})
+
 describe("proje talimatı koruma engeli (KPA)", () => {
   const talimat = (error: unknown) => errorMessage(error, "instructions")
 

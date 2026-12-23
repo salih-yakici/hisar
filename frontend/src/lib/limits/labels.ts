@@ -158,6 +158,12 @@ const LIMIT_LABELS = {
   project_instructions_chars: { label: k("Proje talimatı (karakter; 0 = talimat yazılamaz)"), unit: "count_off" },
   // Hazır prompt'lar (PPY): proje başına; 0 = eklenemez
   project_prompts_max: { label: k("Proje başına hazır prompt (0 = eklenemez)"), unit: "count_off" },
+  // Proje paylaşımı (PPY): 0 = bütün paylaşımlar etkisiz (silinmez); "tüm kurum" sayıya girmez
+  project_shares_max: { label: k("Proje başına paylaşım: kişi ve grup (0 = paylaşım kapalı)"), unit: "count_off" },
+  project_share_search_per_minute: {
+    label: k("Proje paylaşımında kişi araması: kişi başına dakikada"),
+    unit: "per_minute",
+  },
 } as const
 
 export type LimitKey = keyof typeof LIMIT_LABELS

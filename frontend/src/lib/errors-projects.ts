@@ -17,6 +17,13 @@ export const PROJECT_ERRORS: Record<string, string> = {
   project_prompt_limit_reached: k(
     "Bu projeye daha fazla hazır prompt eklenemiyor. Yer açmak için kullanmadığın bir hazır prompt'u sil; sınırı kurum yöneticin belirler."
   ),
+  // Paylaşım (PPY Aşama 2): çakışma paylaşım listesi değişince de çıkar; "başkası talimatı değiştirdi" denmez
+  project_conflict: k(
+    "Sen düzenlerken bu proje değişti, bu yüzden değişikliğin kaydedilmedi. Projenin güncel hâline bakıp yeniden kaydet."
+  ),
+  project_sharing_disabled: k(
+    "Kurumunda proje paylaşımı kapalı. Paylaşımlar silinmedi; yeniden açılınca geri gelir. Kendi projelerini kullanmaya devam edebilirsin; paylaşımın açılması için kurum yöneticine yaz."
+  ),
 }
 
 /** Proje talimatı kayıtta koruma engeline takıldı (`content_blocked`): mesajın değil talimatın metni (KPA maketi). */
