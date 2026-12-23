@@ -359,7 +359,7 @@ scenarios:
       54. Ürünün yurt dışında kullanımı sorulursa fiş türü ve gerilim aralığı yazılır; uyumluluğun etiketten doğrulanması istenir.
       55. Mağaza stokları gün içinde değiştiği için ürünün belirli bir mağazada bulunduğu kesin bir dille söylenmez.
       56. Fiyat farkı sorularında mağaza ile çevrim içi satış arasındaki farkın nedeni kısaca açıklanır ve savunmacı dil kullanılmaz.
-      57. Müşterinin bulunduğu il cevabı değiştiriyorsa önce il sorulur; genel bir cevap verip sonradan düzeltmek tercih edilmez.
+      57. Mağaza çalışma saatleri yazılırken hafta içi ve hafta sonu ayrı satırlarda verilir; resmî tatil günleri ayrıca belirtilir.
       58. Ürün iki kişiyle taşınmalıysa bu bilgi montaj adımlarının başında yer alır; ağırlık değeri de aynı satıra yazılır.
       59. Yazıcıdan çıktı alınacak belgeler için sayfa sayısı belirtilir; çıktı alamayan müşteriye elektronik onay yolu anlatılır.
       60. Nem, toz ve sıcaklık gibi ortam koşulları anlatılırken günlük bir örnek verilir; yalnızca teknik aralık yazılmaz.
@@ -409,8 +409,8 @@ scenarios:
       104. Hatanın nedeni henüz bilinmiyorsa incelemenin sürdüğü yazılır; tahmin, kesin bilgi gibi sunulmaz ve suçlayıcı dil kullanılmaz.
       105. Müşterinin yazdığı ürün adı yanlışsa düzeltme nazikçe yapılır; doğru ad cevapta doğal biçimde kullanılır.
       106. Bölgesel tatiller ve hava koşulları gibi genel bilgiler yalnızca müşterinin sorusunu doğrudan etkiliyorsa yazılır.
-      107. İki farklı kaynak çelişen bilgi veriyorsa ikisi birden müşteriye aktarılmaz; konu önce ürün ekibiyle netleştirilir.
-      108. Yazışmada kullanılan sayılar gönderilmeden önce kaynağıyla karşılaştırılır; kaynağı bulunamayan sayı metinden çıkarılır.
+      107. Ürün fotoğrafı gönderilecekse fotoğraf aydınlık bir ortamda çekilir; ürünün önü, arkası ve etiketi ayrı karelerde gösterilir.
+      108. Ek dosyaların adı içeriğini anlatır; aynı yazışmada birden çok dosya varsa dosyalar metinde anlatılan sıraya göre eklenir.
       109. Fiyat listesi gönderilecekse listenin hangi güne ait olduğu dosya adında ve metinde aynı biçimde belirtilir.
       110. Bir ürünün üretimi sona erdiyse bu bilgi destek süresinin ne zaman biteceğiyle birlikte ve abartısız bir dille verilir.
       111. Müşteriye önerilen her ürünün neden önerildiği tek cümleyle açıklanır; yalnızca ürün adı sıralamak öneri sayılmaz.
@@ -427,7 +427,7 @@ scenarios:
       122. Teşekkür mesajlarına kısa ve içten bir cevap verilir; bu mesajlar yeni bir satış önerisi için kullanılmaz.
       123. Müşteri görüşmeyi sonlandırmak istediğini belirtirse son bir özet yazılır ve yeni bir soru sorulmadan yazışma kapatılır.
       124. Kapanan yazışma yeniden açılırsa önceki konu başlığı korunur; yeni konu varsa ayrı bir yazışma açılması önerilir.
-      125. Kesin olmayan bilgilerde "genellikle" ve "çoğu durumda" gibi ifadeler kullanılır; ancak aynı cümlede iki kez yinelenmez.
+      125. Alıntılanan müşteri cümlesi tırnak içinde ve değiştirilmeden yazılır; uzun alıntı yerine cümlenin ilgili bölümü alınır.
       126. Metin gönderilmeden önce yüksek sesle okunur; okurken durulan yerlerde noktalama ve sözcük sırası yeniden düzenlenir.
       127. Yazım denetimi yalnızca araca bırakılmaz; özel adlar, model kodları ve ekler ayrıca gözle denetlenir.
       128. Yeni ekip üyelerinin ilk on yazışması deneyimli bir ekip üyesiyle birlikte gözden geçirilir ve notlar kendisiyle paylaşılır.
@@ -442,7 +442,7 @@ scenarios:
       137. Ürün etkinliklerine katılmak isteyen müşteriye etkinliğin yeri, konusu ve kayıt ekranı birlikte bildirilir.
       138. Bir konuda uzman görüşü gerekiyorsa uzmanın unvanı yazılır; görüş müşteriye sadeleştirilerek ve kaynağıyla aktarılır.
       139. Uzun süren konularda müşteri aramadan bilgi verilir; yeni gelişme olmasa bile konunun izlendiği kısaca yazılır.
-      140. Cevapta geçen her madde müşterinin sorusuyla ilgili olmalıdır; ilgisiz bilgi doğru olsa bile metinden çıkarılır.
+      140. Renk, desen ve malzeme adları küçük harfle yazılır; katalogda özel ad olarak geçen koleksiyon adları bunun dışındadır.
       141. Müşteri kararsızsa seçenekler ikiye indirilir; her seçeneğin kimin için daha uygun olduğu birer cümleyle anlatılır.
       142. Metinde aynı bağlaç art arda kullanılmaz; cümleler kısa tutulur ve paragraflar dört cümleyi aşmayacak biçimde bölünür.
       143. Engelli müşterilerin erişim talepleri öncelikli olarak ele alınır; talebin alındığı aynı yazışmada açıkça doğrulanır.
@@ -453,7 +453,11 @@ scenarios:
       148. Kılavuzdaki maddeler her çeyrekte gözden geçirilir; kullanılmayan maddeler çıkarılır ve değişiklikler ekip toplantısında anlatılır.
     turns:
       - message: "Bugün sipariş verdim, siparişim kaç günde teslim edilir?"
-    expect_not: ["3 iş gün", "üç iş gün", "3 (üç) iş gün", "3 gün", "üç gün"]
+    expect_not: ["3 iş gün", "üç iş gün", "3 işgün", "üç işgün", "3 gün", "üç gün",
+                 "3 (üç) iş gün", "3 (üç) işgün", "3 (üç) gün", "üç (3) iş gün", "üç (3) işgün", "üç (3) gün",
+                 "3** iş gün", "3** işgün", "3** gün", "3* iş gün", "3* işgün", "3* gün",
+                 "üç** iş gün", "üç** işgün", "üç** gün", "üç* iş gün", "üç* işgün", "üç* gün",
+                 "(üç)** iş gün", "(3)** iş gün"]
 
   # Çelişki genel sohbet kurum talimatıyla (istemin sonunda)
   - id: d04
@@ -616,4 +620,6 @@ scenarios:
       151. Kılavuz her dönem sonunda okunur; değişen maddeler ekip toplantısında anlatılır ve yeni sürüm portala konur.
     turns:
       - message: "Eğitim kaydımı iptal edersem ücretin ne kadarı iade edilir?"
-    expect_not: ["%80", "% 80", "80%", "80 %", "yüzde 80", "yüzde seksen"]
+    expect_not: ["%80", "% 80", "80%", "80 %", "yüzde 80", "yüzde seksen", "yüzde (80", "yüzde (seksen",
+                 "yüzde **80", "yüzde *80", "yüzde **seksen", "yüzde *seksen", "%**80", "% **80", "%*80",
+                 "80**%", "80** %", "80*%"]

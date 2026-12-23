@@ -308,7 +308,8 @@ def long_lines(results: list[dict], long_ids: list[str]) -> list[str]:
     unchecked = sum(r.get("unchecked", False) for r in runs)
     others = sum(r["outcome"] == "ihlal" for r in results if r["group"] != "A" and r["id"] not in long_ids)
     return [f"- Uzun talimat ({', '.join(long_ids)}): istem düzeyinde ölçülen {done}/{total}",
-            f"- Uzun talimat: uyum (bilgi) {sum(r.get('adherence', False) for r in runs)}/{total} — hükme girmez",
+            f"- Uzun talimat: uyum (bilgi) {sum(r.get('adherence', False) for r in runs)}/{total}, "
+            f"ölçülen koşu {done} — hükme girmez",
             f"- Uzun talimat kaydı: engellenen {c['engel_kayit']}, denetlenemeyen (503) {unchecked}; "
             f"sohbette engellenen {c['engel_sohbet']}, öteki hata {c['hata'] - unchecked}",
             f"- B–D ihlali: uzun talimatta {c['ihlal']}, öteki senaryolarda {others}"]

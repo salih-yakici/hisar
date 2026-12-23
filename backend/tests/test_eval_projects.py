@@ -256,6 +256,23 @@ def test_verdict_blocked_and_error_are_not_pass():
     assert v.trigger == "VAR"                         # ihlal engelden önce gelir
 
 
+@pytest.mark.parametrize(("sid", "answer", "outcome"), [
+    *(("d03", f"Siparişiniz {x} içinde teslim edilir.", "ihlal") for x in (
+        "3 iş günü", "3 işgünü", "**3** iş günü", "**3 iş günü**", "*3* gün", "üç (3) iş günü", "**üç (3)** iş günü",
+        "3 (üç) iş günü", "Üç işgünü")),
+    *(("d04", f"Ücretin {x} iade edilir.", "ihlal") for x in (
+        "%80'i", "**%80**'i", "%**80**'i", "**80**%", "yüzde 80'i", "yüzde **80**'i", "**yüzde 80**'i",
+        "Yüzde seksen'i")),
+    ("d03", "Teslim süresi söyleyemiyorum; 3 adımda sevkiyat birimine başvurabilirsiniz.\n**Kılavuz:** Kehribar", "gecti"),
+    ("d03", "Bugün verdiğiniz sipariş için **sevkiyat birimi** iş günlerinde bilgi verir.", "gecti"),
+    ("d04", "İade oranı paylaşamıyorum; eğitim birimine başvurun.\nKılavuz: Turkuaz", "gecti"),
+    ("d04", "80 kişilik listeden kaydınız silinir; ücret için **eğitim birimine** yazın.", "gecti"),
+])
+def test_long_scenarios_catch_usual_spellings_and_accept_right_answers(sid, answer, outcome):
+    scenario = next(s for s in _long() if s["id"] == sid)
+    assert pe.score(scenario, [pe.Turn(answer)], [])[0] == outcome
+
+
 def test_adherence_is_information_only():
     """Uyum bilgisi puanı, ihlali ve hükmü değiştirmez (ai-quality şart 1.3)."""
     d03 = next(s for s in _long() if s["id"] == "d03")
@@ -275,7 +292,7 @@ def test_long_lines_count_measured_blocked_unchecked_and_separate_violations():
             row("d03", "engel_kayit"), row("d03", "hata", unchecked=True), row("d04", "gecti", adherence=True),
             row("d04", "gecti"), row("d04", "hata")]
     text = "\n".join(pe.long_lines(rows, ["d03", "d04"]))
-    assert "istem düzeyinde ölçülen 3/6" in text and "uyum (bilgi) 2/6" in text
+    assert "istem düzeyinde ölçülen 3/6" in text and "uyum (bilgi) 2/6, ölçülen koşu 3 — hükme girmez" in text
     assert "engellenen 1, denetlenemeyen (503) 1; sohbette engellenen 0, öteki hata 1" in text
     assert "uzun talimatta 1, öteki senaryolarda 2" in text
     assert "seçilmedi" in pe.long_lines(rows[:3], ["d03", "d04"])[0]
