@@ -2,7 +2,8 @@
 
 - `POST /internal/check`: yalnızca portal-api; kurum gövdede — portal-api kanıttan (oturum) okuyup iletir, başka
   çağıran bu ucu kullanamaz. Kaynak `PORTAL_SOURCES`: Dene `try` (kaydedilmemiş taslak da; sayılmaz) ve proje talimatı
-  kaydı `gateway` (KPT; yalnız kayıtlı ya da varsayılan profille, taslak 422; Etkinlik'e sayılır). `api` portaldan 422
+  kaydı `gateway` (KPT; yalnız kayıtlı ya da varsayılan profille, taslak 422; Etkinlik'e sayılır; `judge_scope = full`
+  metnin tamamını yargılatır, PPY, `try` ile 422). `api` portaldan 422
   (dış API süreç içinde koşar). Metin saklanmaz, loglanmaz; sayımda yalnızca etiket ve sayı.
 - `GET /internal/status`: portal-api ve ops-api; seçili yargıç modeli ve sağlığı (K3 uyarısı). Metin yok.
 - `POST /internal/mask`: yalnızca agent-service ve runs-worker (WA, ADR-107); web araması sorgusu dışarı gitmeden
@@ -21,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from hisar_core.errors import AppError
 from hisar_core.service_token import require_service_token
-from modules.guard.contract import Policy, ProfileRef, Side, Source
+from modules.guard.contract import JudgeScope, Policy, ProfileRef, Side, Source
 from modules.guard.domain.policy import policy_from_json
 from modules.guard.domain.wire import result_to_json, status_to_json
 from modules.guard.services.checks import ChecksService
@@ -50,6 +51,7 @@ class CheckIn(BaseModel):
     source: Source = Source.TRY
     profile: str | None = None
     policy: dict[str, Any] | None = None
+    judge_scope: JudgeScope = JudgeScope.EXCERPT
 
 
 class MaskIn(BaseModel):
@@ -76,8 +78,10 @@ async def internal_check(body: CheckIn, request: Request,
         raise AppError("validation_error", 422, "Kaynak yalnızca try ya da gateway olabilir")
     if body.source == Source.GATEWAY and body.policy is not None:       # taslak yalnız Dene'nin (security KPT şart 1)
         raise AppError("validation_error", 422, "Taslak politika yalnızca try ile denetlenir")
+    if body.judge_scope == JudgeScope.FULL and body.source != Source.GATEWAY:       # Dene'nin çağrı sayısı değişmez
+        raise AppError("validation_error", 422, "Metnin tamamı yalnızca gateway ile yargılanır")
     target: ProfileRef | Policy = policy_from_json(body.policy) if body.policy is not None else ProfileRef(body.profile)
-    return result_to_json(await svc.check(body.tenant_id, target, body.side, body.text, body.source))
+    return result_to_json(await svc.check(body.tenant_id, target, body.side, body.text, body.source, body.judge_scope))
 
 
 @router.get("/internal/status", dependencies=[Depends(require_service)])

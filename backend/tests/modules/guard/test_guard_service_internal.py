@@ -4,6 +4,7 @@ cümle, bağlamla) ve yargıç anahtarının kurumdan istenmesi.
 
 KPT: portaldan kaynak `try` (sayılmaz) ya da `gateway` (proje talimatı; yalnız profille, Etkinlik'e sayılır); `api`
 ve `gateway` + taslak 422; portal dışı çağıran her kaynakta 401; sayılan satırda ve logda metin yok."""
+import json
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,6 +20,7 @@ from modules.guard.adapters.llm_judge import LlmJudge, LlmJudgeModel, load_judge
 from modules.guard.contract import (
     Category,
     GuardServiceUnavailableError,
+    JudgeScope,
     Mode,
     Policy,
     ProfileRef,
@@ -190,3 +192,35 @@ async def test_gateway_count_keeps_no_text(caplog):
     assert "kartal" not in stored and TCKN not in stored
     assert "kartal" not in caplog.text and TCKN not in caplog.text
     assert all("kartal" not in str(rec.__dict__) and TCKN not in str(rec.__dict__) for rec in caplog.records)
+
+
+async def test_full_scope_only_with_gateway_and_rejected_by_an_older_service():
+    """security §8 şart 1.4: metnin tamamı yalnızca `gateway` ile (`try` ve kaynaksız 422, sayım yok); bilinmeyen
+    değer 422. İstemci alanı yalnızca varsayılandan farklıysa yollar: alanı tanımayan eski guard-service
+    (`extra="forbid"`) kaydı reddeder, Dene sürer."""
+    w = world()
+    await w.profile(Mode.ENFORCE, default=True)
+    body = {"tenant_id": str(w.acme), "side": "input", "text": "kartal"}
+    async with w.client() as c:
+        for extra in ({"judge_scope": "full"}, {"judge_scope": "full", "source": "try"},
+                      {"judge_scope": "hepsi", "source": "gateway"}):
+            r = await c.post("/internal/check", json={**body, **extra}, headers=_svc("portal-api"))
+            assert r.status_code == 422, extra
+        assert w.counted() == []
+        r = await c.post("/internal/check", json={**body, "judge_scope": "full", "source": "gateway"},
+                         headers=_svc("portal-api"))
+        assert r.status_code == 200 and r.json()["verdict"] == "block"
+    sent: list[dict] = []
+
+    def older(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        if "judge_scope" in sent[-1]:
+            return httpx.Response(422, json={"error": {"code": "validation_error", "message": "Bilinmeyen alan"}})
+        return httpx.Response(200, json={"verdict": "allow", "mode": "enforce", "text": "x", "findings": []})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(older))
+    http = HttpGuardChecks(HttpGuardTransport(client, "http://guard", "t", timeout_s=1))
+    with pytest.raises(AppError) as e:
+        await http.check(w.acme, ProfileRef(None), Side.INPUT, "x", Source.GATEWAY, JudgeScope.FULL)
+    assert e.value.status == 422 and sent[-1]["judge_scope"] == "full"
+    assert (await http.check(w.acme, ProfileRef(None), Side.INPUT, "x", Source.TRY)).text == "x"
+    assert "judge_scope" not in sent[-1]

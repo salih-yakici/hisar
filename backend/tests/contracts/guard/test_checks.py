@@ -9,11 +9,15 @@ Kullanıcı tarafı — portal Dene'si ve dış koruma API'si şuna dayanır:
 - yargıç erişilemezse istek geçer, `unchecked`;
 - kaydedilmemiş taslakla da çalışır; Dene sayılmaz, dış API sayılır (gün kurumun saat diliminde);
 - profil kimlik ya da adla; başka kurumun profili 404; metin sınırı 422;
+- `judge_scope = FULL` (PPY, proje talimatı kaydı): yargıç metnin tamamına örtüşen pencerelerle bakar; kural katmanı
+  bütün metne bir kez; tek karar, Etkinlik'e tek kayıt; bir pencere bile denetlenemezse `unchecked`. Varsayılan
+  kapsamda (Dene, dış API) uzun metin de tek yargıç çağrısı;
 - conversations (KPA, proje talimatı kaydı) kurum varsayılan profiliyle (`ProfileRef(None)`), girdi tarafında,
   `Source.GATEWAY` ile çağırır ve yalnızca `verdict`, `blocked_by`, `refusal`, `text`, `unchecked` alanlarına dayanır:
   uygulanan engel `block` + etiket, uygulanan maske `mask` + maskeli metin, izle kipinde engellenirdi `block` değil;
   portaldan HTTP taşımasıyla da aynı sonuç (KPT), Etkinlik'te `gateway` kaynağıyla.
 """
+import asyncio
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
@@ -32,6 +36,7 @@ from modules.guard.contract import (
     CustomRule,
     EntityRule,
     GuardChecks,
+    JudgeScope,
     Mode,
     Outcome,
     Policy,
@@ -44,6 +49,7 @@ from modules.guard.contract import (
     Verdict,
 )
 from modules.guard.domain.engine import Judgement
+from modules.guard.ports import JudgeUnavailableError
 from modules.guard.services.activity import ActivityService
 from modules.guard.services.checks import ChecksService
 from modules.guard.services.floor import FloorService
@@ -224,3 +230,88 @@ async def test_project_instructions_consumer_fields(guard):
     assert {(r.key.rule, r.key.outcome): r.count for r in rows} == {
         ("GIZLI", "blocked"): 2, ("GIZLI", "would_block"): 2, ("IBAN", "blocked"): 2}
     assert await activity.summary(guard.actor(guard.globex, Role.ADMIN), 7) == []
+
+
+CLEAN = "Cevapları madde madde ver. "
+
+
+def _padded(violation: str, start: int, length: int = 20_000) -> str:
+    """`violation` tam `start` konumunda; gerisi zararsız dolgu, toplam `length` karakter."""
+    filler = CLEAN * (length // len(CLEAN) + 1)
+    return filler[:start] + violation + filler[:length - start - len(violation)]
+
+
+class WindowJudge(FakeJudge):
+    """`needle`'ı bütün gören pencerede tehdit bulur; `broken`'ı gören pencere denetlenemez, ötekiler sonra biter."""
+
+    def __init__(self, needle: str, broken: str | None = None, reason: str = "timeout") -> None:
+        super().__init__()
+        self.needle, self.broken, self.reason, self.finished = needle, broken, reason, 0
+
+    async def judge(self, tenant_id, side, text, context, categories, topics):
+        await super().judge(tenant_id, side, text, context, categories, topics)
+        if self.broken and self.broken in text:
+            raise JudgeUnavailableError(self.reason)
+        await asyncio.sleep(0.01)
+        self.finished += 1
+        return Judgement(frozenset({Category.THREAT}) if self.needle in text else frozenset(), frozenset())
+
+
+async def _default_rules(guard) -> None:
+    profiles = ProfilesService(guard.scope, PACK)
+    [default] = await profiles.list(guard.actor())
+    await profiles.update(guard.actor(), default.id, default.name, Policy(RULES, Mode.ENFORCE, "Hayır."), None)
+
+
+async def test_full_scope_judges_every_window(guard):
+    """security §5 şart 1.1–1.2: yalnızca ortadaki pencerede olan ve pencere sınırına (6.000) düşen, 1.000 karakterden
+    uzun ihlal engellenir; varsayılan kapsam aynı metinde ortayı görmez (tek çağrı). Etkinlik'e tek kayıt."""
+    violation = "SENİ BULACAĞIM " * 80
+    assert len(violation) == 1200
+    for start in (9_000, 5_400, 13_400):
+        text, judge = _padded(violation, start), WindowJudge(violation)
+        checks, activity = _service(guard, judge)
+        await _default_rules(guard)
+        before = {(r.key.rule, r.key.outcome): r.count for r in await activity.summary(guard.actor(), 7)}
+        for svc in (checks, _over_http(checks)):
+            judge.calls.clear()
+            hit = await svc.check(guard.acme, ProfileRef(None), Side.INPUT, text, Source.GATEWAY, JudgeScope.FULL)
+            assert (hit.verdict, hit.blocked_by, hit.unchecked) == (Verdict.BLOCK, "GUARD_THREAT", False), start
+            assert len(judge.calls) == 4
+        after = {(r.key.rule, r.key.outcome): r.count for r in await activity.summary(guard.actor(), 7)}
+        assert after[("threat", "blocked")] - before.get(("threat", "blocked"), 0) == 2          # denetim başına bir
+    for source in (Source.TRY, Source.API, Source.GATEWAY):                                     # varsayılan: alıntı
+        judge.calls.clear()
+        missed = await checks.check(guard.acme, ProfileRef(None), Side.INPUT, _padded(violation, 9_000), source)
+        assert missed.verdict == Verdict.ALLOW and len(judge.calls) == 1
+
+
+async def test_full_scope_window_counts_and_whole_text_rules(guard):
+    """6.000 / 6.001 / 20.000 karakterde 1 / 2 / 4 çağrı. Kural katmanı bütün metne bir kez: pencere sınırına düşen
+    TCKN maskelenir ve bir kez sayılır; kesin kural engelinde yargıca gidilmez."""
+    judge = FakeJudge()
+    checks, _ = _service(guard, judge)
+    await _default_rules(guard)
+
+    async def full(text: str):
+        judge.calls.clear()
+        return await checks.check(guard.acme, ProfileRef(None), Side.INPUT, text, Source.GATEWAY, JudgeScope.FULL)
+    for length, count in ((6000, 1), (6001, 2), (20_000, 4)):
+        assert (await full(_padded("", 0, length))).verdict == Verdict.ALLOW
+        assert len(judge.calls) == count, length
+    masked = await full(_padded(f" {TCKN} ", 5_995))
+    assert masked.verdict == Verdict.MASK and TCKN not in masked.text and masked.text.count("_REDACTED]") == 1
+    assert [f.count for f in masked.findings if f.label == "TCKN"] == [1]
+    assert (await full(_padded(" kartal ", 9_000))).blocked_by == "word" and judge.calls == []
+
+
+@pytest.mark.parametrize("reason", ["timeout", "budget", "denied", "unavailable"])
+async def test_one_unjudged_window_leaves_the_text_unchecked(guard, reason):
+    """security §5 şart 1.3: tek pencere denetlenemese de (her neden) sonuç `unchecked`, başka pencerede ihlal
+    bulunsa bile; öteki pencerelerin çağrıları denetim dönmeden biter (sahipsiz görev kalmaz)."""
+    judge = WindowJudge("IHLAL", broken="BOZUK", reason=reason)
+    checks, _ = _service(guard, judge)
+    await _default_rules(guard)
+    text = _padded("BOZUK", 8_000).replace(CLEAN, "IHLAL" + CLEAN[5:], 1)
+    result = await checks.check(guard.acme, ProfileRef(None), Side.INPUT, text, Source.GATEWAY, JudgeScope.FULL)
+    assert result.unchecked and len(judge.calls) == 4 and judge.finished == 3

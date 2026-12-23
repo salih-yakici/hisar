@@ -2,9 +2,11 @@
 sınır. Önce portal-api `ChatService`'teydi; değerlendirme de aynı yoldan çağırsın diye platformun sözleşmesi oldu."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Protocol
 from uuid import UUID
+from weakref import WeakValueDictionary
 
 from hisar_core.errors import AppError
 from modules.platform.contract import (
@@ -55,6 +57,7 @@ class CallKeysAdapter:
         değerlendirme koşusu; SG F2 K3, §10.1) — bileşim seçer, çağıran bilmez."""
         self._issuer, self._cache, self._limiter = issuer, cache, limiter
         self._purpose = purpose
+        self._judge_locks: WeakValueDictionary[tuple[UUID, str], asyncio.Lock] = WeakValueDictionary()
 
     async def admit(self, tenant_id: UUID, per_minute: int) -> None:
         if not await self._limiter.hit(AGENT_CALLS_BUCKET.key(tenant_id), per_minute, AGENT_CALLS_BUCKET.window_s):
@@ -73,16 +76,20 @@ class CallKeysAdapter:
 
     async def judge_key(self, tenant_id: UUID, team: str, model: str) -> str:
         """Kurumun yargıç anahtarı (KS K1): kurum takımında, yalnızca `model`, genel koruyuculardan çıkmış, kısa
-        ömürlü; (kurum, model) başına önbellekte, yenisi üretilince eskisi silinir (`key` ile aynı)."""
+        ömürlü; (kurum, model) başına önbellekte, yenisi üretilince eskisi silinir (`key` ile aynı). Önbellek boşken
+        aynı anda gelen çağrılar (uzun metnin pencereleri, PPY) tek anahtarı bekler: yoksa her biri üretir ve
+        öncekinin kullanmakta olduğu anahtarı silerdi."""
         subject, groups = f"{GUARD_JUDGE_PURPOSE}:{model}", ()     # forget_judge_key ile aynı
-        cached = await self._cache.get(tenant_id, subject, groups)
-        if cached:
+        if cached := await self._cache.get(tenant_id, subject, groups):
             return cached
-        key_id, secret = await self._issuer.create_chat_key(team, tenant_id, GUARD_JUDGE_PURPOSE, groups,
-                                                            CALL_KEY_TTL_S, purpose=GUARD_JUDGE_PURPOSE,
-                                                            models=(model,))
-        await self._replace(tenant_id, subject, groups, key_id, secret)
-        return secret
+        async with self._judge_locks.setdefault((tenant_id, model), asyncio.Lock()):
+            if cached := await self._cache.get(tenant_id, subject, groups):
+                return cached
+            key_id, secret = await self._issuer.create_chat_key(team, tenant_id, GUARD_JUDGE_PURPOSE, groups,
+                                                                CALL_KEY_TTL_S, purpose=GUARD_JUDGE_PURPOSE,
+                                                                models=(model,))
+            await self._replace(tenant_id, subject, groups, key_id, secret)
+            return secret
 
     async def forget_judge_key(self, tenant_id: UUID, model: str) -> None:
         """Yargıç çağrısı 401 / 403 aldı (anahtar LiteLLM'de düşmüş): önbellek boşalır, sonraki çağrı yenisini üretir

@@ -10,10 +10,11 @@ Kullanıcı tarafı — portal sohbeti, değerlendirme ve ses (conversations, ev
 - `fresh_key`, `task_key`, `batch_key`, `phone_key` önbelleğe girmez (her çağrı yeni anahtar), önbellekteki anahtarı bozmaz;
 - `judge_key` (KS K1, guard-service): kurum takımında, amaç `guard-judge`, tek model, çağrı anahtarı ömrü; (kurum,
   model) başına önbellekte (süresi dolunca yenisi, eskisinin kaydı silinir — `key` ile aynı yol); model değişince
-  ayrı anahtar; kişinin anahtarını bozmaz;
+  ayrı anahtar; kişinin anahtarını bozmaz; önbellek boşken aynı anda gelen çağrılar tek anahtar üretir (PPY);
 - `phone_key` (TEL K1, ADR-106; harness ve telefon bileti): bileşimin amacı ne olursa olsun `voice-phone`, tek
   asistana bağlı, kimlik `phone:<numara kimliği>`, grupsuz, çağrı anahtarı ömrü; müşteri listesine girmez.
 """
+import asyncio
 from uuid import uuid4
 
 import pytest
@@ -104,6 +105,16 @@ async def test_judge_key_per_tenant_and_model(keys):
     await svc.forget_judge_key(t, "hisar-yeni")                     # security B2: reddedilen anahtar önbellekten düşer
     third = await calls.judge_key(t, "takim", "hisar-yeni")
     assert third != second and await calls.judge_key(t, "takim", "hisar-qwen") == first
+
+
+async def test_concurrent_judge_keys_share_one_issue(keys):
+    """Uzun metnin pencereleri aynı anda yargılanır (PPY): önbellek boşken her çağrı anahtar üretseydi sonraki,
+    öncekinin kullandığı anahtarı LiteLLM'den silerdi."""
+    svc, gateway = keys
+    t = uuid4()
+    issued = await asyncio.gather(*(svc.judge_key(t, "takim", "hisar-qwen") for _ in range(4)))
+    assert len(set(issued)) == 1 and len(gateway.model_keys) == 1
+    assert gateway.chat_secrets[issued[0]][0] in gateway.keys
 
 
 @pytest.mark.parametrize("composed", [None, PORTAL_JOB_PURPOSE])

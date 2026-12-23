@@ -4,6 +4,7 @@
 - Kurumun `projects_per_user` kısıtı sayıyı sınırlar; 0 → her işlem 403 `projects_disabled` (veri silinmez).
 - Talimat sistem istemine girer ve geçit sistem iletisini yargılamaz: kayıtta kurumun varsayılan koruma profiliyle
   (girdi tarafı, `Source.GATEWAY` — Etkinlik'te görünür) denetlenir; boş talimat ve değişmeyen talimat denetlenmez.
+  Yargıç metnin tamamına bakar (`JudgeScope.FULL`, PPY): bir pencere denetlenemezse kayıt 503.
   Ret ve kesintide hiçbir şey yazılmaz (security §3 şart 1–4). Genel sohbetin `_prepare` / `_save` düzeni: kısa
   işlemde sahiplik, kısıt ve idempotency ayırması; koruma denetimi işlem DIŞINDA (havuz bağlantısı beklemez); yazma
   işleminde kurum kısıtı, sahiplik ve sayı yeniden doğrulanır (sayı kişi başı işlem kilidiyle). Denetimden sonra
@@ -39,6 +40,7 @@ from modules.guard.contract import (
     CheckResult,
     GuardChecks,
     GuardServiceUnavailableError,
+    JudgeScope,
     ProfileRef,
     Side,
     Source,
@@ -77,7 +79,8 @@ class ProjectService:
         if not instructions:
             return instructions
         try:
-            result = await self._guard.check(tenant_id, ProfileRef(None), Side.INPUT, instructions, Source.GATEWAY)
+            result = await self._guard.check(tenant_id, ProfileRef(None), Side.INPUT, instructions, Source.GATEWAY,
+                                             JudgeScope.FULL)
         except GuardServiceUnavailableError:
             raise AppError(*GUARD_UNAVAILABLE) from None
         return screened_text(result)
