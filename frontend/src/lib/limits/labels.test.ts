@@ -140,6 +140,12 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(formatLimit("project_instructions_chars", 0)).toBe("kapalı")
   })
 
+  it("hazır prompt kısıtının panel adı ve birimi var; 0 eklenemez demek, sınırsız değil (PPY)", () => {
+    expect(limitLabel("project_prompts_max")).toBe("Proje başına hazır prompt (0 = eklenemez)")
+    expect(formatLimit("project_prompts_max", 20)).toBe("20")
+    expect(formatLimit("project_prompts_max", 0)).toBe("kapalı")
+  })
+
   it("plan kısıtlarının panel adı ve birimi var; plana geçişte 0 kapalı (PY)", () => {
     for (const key of ["plan_steps_per_run", "plan_timeout_s", "plan_token_budget", "plan_escalate_after_calls"])
       expect(limitLabel(key), key).not.toBe(key)

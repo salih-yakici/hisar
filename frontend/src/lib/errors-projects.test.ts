@@ -38,6 +38,31 @@ describe("proje hata kodları (KPA)", () => {
   })
 })
 
+describe("hazır prompt hata kodları (PPY)", () => {
+  it("iki kodun Türkçe metni: ne yapılacağını söyler", () => {
+    expect(errorMessage(new ApiError(404, "project_prompt_not_found", "r"))).toBe(
+      "Bu hazır prompt bulunamadı; silinmiş olabilir. Sayfayı yenileyip tekrar dene."
+    )
+    expect(errorMessage(new ApiError(409, "project_prompt_limit_reached", "r"))).toBe(
+      "Bu projeye daha fazla hazır prompt eklenemiyor. Yer açmak için kullanmadığın bir hazır prompt'u sil; sınırı kurum yöneticin belirler."
+    )
+  })
+
+  it("İngilizcesi var", async () => {
+    await setLanguage("en")
+    try {
+      expect(messageForCode("project_prompt_not_found")).toBe(
+        "This saved prompt wasn't found; it may have been deleted. Refresh the page and try again."
+      )
+      expect(messageForCode("project_prompt_limit_reached")).toBe(
+        "No more saved prompts can be added to this project. To make room, delete one you no longer use; your organization admin sets the limit."
+      )
+    } finally {
+      await setLanguage("tr")
+    }
+  })
+})
+
 describe("proje talimatı koruma engeli (KPA)", () => {
   const talimat = (error: unknown) => errorMessage(error, "instructions")
 
@@ -63,6 +88,12 @@ describe("proje talimatı koruma engeli (KPA)", () => {
     expect(talimat(new ApiError(409, "project_limit_reached", "r"))).toBe(messageForCode("project_limit_reached"))
     expect(talimat(new Error("x"))).toBe(messageForCode("unexpected_error"))
     expect(errorMessage(blocked("TELEFON"))).toContain("Mesajın güvenlik kurallarına takıldı")
+  })
+
+  it("talimat kurumun denetim sınırından uzunsa ne yapılacağını söyler (PPY)", () => {
+    expect(talimat(new ApiError(422, "guard_text_too_long", "r"))).toBe(
+      "Denetlenecek metin çok uzun. Metni kısaltıp tekrar dene."
+    )
   })
 
   it("İngilizce: talimat metni ve neden çevrilir", async () => {

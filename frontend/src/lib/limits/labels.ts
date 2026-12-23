@@ -156,6 +156,8 @@ const LIMIT_LABELS = {
   // (ikisi de count_off: 0 "sınırsız" değil)
   projects_per_user: { label: k("Kullanıcı başına proje (0 = kurumda kapalı)"), unit: "count_off" },
   project_instructions_chars: { label: k("Proje talimatı (karakter; 0 = talimat yazılamaz)"), unit: "count_off" },
+  // Hazır prompt'lar (PPY): proje başına; 0 = eklenemez
+  project_prompts_max: { label: k("Proje başına hazır prompt (0 = eklenemez)"), unit: "count_off" },
 } as const
 
 export type LimitKey = keyof typeof LIMIT_LABELS

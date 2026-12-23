@@ -12,6 +12,11 @@ export const PROJECT_ERRORS: Record<string, string> = {
   projects_disabled: k(
     "Kurum yöneticin projeleri kapattı. Projelerin silinmedi; yeniden açıldığında burada görünür. Sohbet etmeye genel sohbetten devam edebilirsin."
   ),
+  // Hazır prompt'lar (PPY): 404 metni silinmiş ile başka projenin prompt'unu ayırmaz
+  project_prompt_not_found: k("Bu hazır prompt bulunamadı; silinmiş olabilir. Sayfayı yenileyip tekrar dene."),
+  project_prompt_limit_reached: k(
+    "Bu projeye daha fazla hazır prompt eklenemiyor. Yer açmak için kullanmadığın bir hazır prompt'u sil; sınırı kurum yöneticin belirler."
+  ),
 }
 
 /** Proje talimatı kayıtta koruma engeline takıldı (`content_blocked`): mesajın değil talimatın metni (KPA maketi). */
