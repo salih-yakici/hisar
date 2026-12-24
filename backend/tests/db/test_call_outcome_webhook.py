@@ -143,7 +143,7 @@ async def test_run_deliveries_stay_non_unique(app_engine, client, tenants):
 async def test_migration_0113_round_trip(migrated, owner_engine, tenants):
     """Göç 0113 geri alınır ve yeniden kurulur: downgrade'de yalnızca ses olayına abone adres silinir, karışık adresin
     listesinden olay çıkar; upgrade yeniden tekil dizini ve CHECK'i kurar."""
-    from tests.fixtures.db import _alembic
+    from tests.fixtures.db import _alembic, restore_head
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(owner_engine, expire_on_commit=False)
     only = await _hook(sessions, acme, ["voice.call.outcome_recorded"])
@@ -157,7 +157,7 @@ async def test_migration_0113_round_trip(migrated, owner_engine, tenants):
         assert rows == {mixed: ["run.completed"]}
         await owner_engine.dispose()
     finally:
-        _alembic(migrated, "upgrade", "head")
+        await restore_head(migrated, sessions, tenants)
         async with tenant_session(sessions, acme) as s:
             await s.execute(text("DELETE FROM tenant_webhooks WHERE id IN (:a, :b)"), {"a": only, "b": mixed})
 

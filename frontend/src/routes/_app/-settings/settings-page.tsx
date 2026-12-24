@@ -29,6 +29,7 @@ import { TaskOrg } from "@/features/tasks/components/task-org"
 import { AgentInstructionsSettings } from "@/features/tenant/components/agent-instructions-settings"
 import { WaitPhrasesSettings } from "@/features/tenant/components/wait-phrases-settings"
 import { GeneralAssistantSettings } from "@/features/tenant/components/general-assistant-settings"
+import { ImageInputSwitch } from "@/features/tenant/components/image-input-switch"
 import { PublishRulesSettings } from "@/features/tenant/components/publish-rules-settings"
 import { SsoWizard } from "@/features/tenant/components/sso-wizard"
 import { TimezoneSettings } from "@/features/tenant/components/timezone-settings"
@@ -202,7 +203,7 @@ function Section({
             canEdit={allowed("studio.assistants.manage")}
             webSearchInstalled={webSearch}
             presentationsInstalled={presentations}
-            canManagePresentations={allowed("docgen.templates.manage")}
+            perms={perms}
           />
         </Anchor>
         <Anchor id="wait-phrases">
@@ -268,9 +269,14 @@ function Section({
     body = (
       <>
         {allowed("platform.settings.manage") && (
-          <Anchor id="tenant-timezone">
-            <TimezoneSettings />
-          </Anchor>
+          <>
+            <Anchor id="tenant-timezone">
+              <TimezoneSettings />
+            </Anchor>
+            <Anchor id="image-input">
+              <ImageInputSwitch canEdit />
+            </Anchor>
+          </>
         )}
         {allowed("platform.sso.view") && (
           <Anchor id="enterprise-login" className="flex flex-col gap-4">

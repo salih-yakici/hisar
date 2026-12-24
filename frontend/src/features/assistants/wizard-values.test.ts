@@ -209,6 +209,24 @@ describe("sihirbaz değerleri › koruma profili (KS)", () => {
   })
 })
 
+describe("sihirbaz değerleri › alt asistan hataları (ATA K3)", () => {
+  it("delegate_cycle ve delegate_invalid alana yazılır; alan Yetenekler adımında (kayıt hatası oraya döner)", async () => {
+    const { WIZARD_STEPS } = await import("./wizard-steps")
+    const base = fromAssistant({ name: "İK", collection_ids: [], definition: template({}).definition } as never)
+    const { result } = renderHook(() => useForm<WizardValues>({ defaultValues: base }))
+    for (const code of ["delegate_cycle", "delegate_invalid"]) {
+      act(() => result.current.clearErrors())
+      act(() => applyServerError(result.current, new ApiError(422, code, "r"), SERVER_ERROR_FIELDS, SERVER_FIELDS))
+      expect(result.current.getFieldState("delegates").invalid, code).toBe(true)
+      expect(result.current.formState.errors.root, code).toBeUndefined()
+      const first = WIZARD_STEPS.findIndex((s) =>
+        (s.fields as readonly string[]).some((f) => result.current.getFieldState(f as keyof WizardValues).invalid)
+      )
+      expect(WIZARD_STEPS[first]?.id, code).toBe("capabilities")
+    }
+  })
+})
+
 describe("sihirbaz değerleri › Koruma kapalı (KYR)", () => {
   const base = () => fromAssistant({ name: "İK", collection_ids: [], definition: template({}).definition } as never)
 
@@ -337,5 +355,26 @@ describe("sihirbaz değerleri › düşünme seviyesi (RE)", () => {
     const message = "Bu model bu düşünme seviyesini desteklemiyor"
     expect(result.current.getFieldState("reasoning_effort").error?.message).toBe(message)
     expect(result.current.getFieldState("voice.reasoning_effort").error?.message).toBe(message)
+  })
+})
+
+describe("sihirbaz değerleri › görüşme sesi (GSS Kabul 4)", () => {
+  const channel = { greeting: "", interruptions: true, silence_s: 20, max_minutes: 10, handoff: "" }
+  const saved = (voice: string) =>
+    fromAssistant({
+      name: "Destek",
+      collection_ids: [],
+      definition: template({ voice: { ...channel, voice } }).definition,
+    } as never)
+
+  it("yeni asistanda ses kanalı açılınca seçili ses Duru", () => {
+    expect(newAssistantValues().voice.voice).toBe("duru")
+  })
+
+  it('kayıtlı örneksiz "default" Duru seçili gelir ve kaydedilince duru yazılır; öteki ses aynen', () => {
+    expect(saved("default").voice.voice).toBe("duru")
+    expect(definitionOf(saved("default"), null).voice).toMatchObject({ voice: "duru" })
+    expect(saved("ebru").voice.voice).toBe("ebru")
+    expect(definitionOf(saved("ebru"), null).voice).toMatchObject({ voice: "ebru" })
   })
 })

@@ -9,6 +9,7 @@ from typing import Any
 from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
 from hisar_core.limits import Limit
+from modules.conversations.contract import PROJECT_INSTRUCTIONS_MAX
 from modules.harness.contract import Channel, ResolvedAgent
 from modules.harness.domain.agent import requested_collections
 from modules.harness.domain.assistant import (
@@ -17,6 +18,7 @@ from modules.harness.domain.assistant import (
     BUILTIN_ASSISTANTS,
     GENERAL_ASSISTANT,
     AssistantDefinition,
+    ProjectInstructions,
     general_assistant,
     portal_general_assistant,
 )
@@ -37,11 +39,13 @@ class AssistantResolver:
         self._sources, self._assistant_models = sources, assistant_models
 
     async def resolve(self, caller: CallerKey, slug: str, body: dict[str, Any], channel: str = "api",
-                      *, delegate: bool = False, environment: Environment = Environment.PRODUCTION
+                      *, delegate: bool = False, environment: Environment = Environment.PRODUCTION,
+                      project: ProjectInstructions | None = None
                       ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         """Asistan + çağıranın bu çalıştırmadaki erişimi (docs/03 › Asistan isteği):
         - genel asistan: kurum kapattıysa 403 (ADR-037); portal genel sohbetinde kurumun anahtarları ve genel sohbete
-          bağlı koleksiyonlar (GY), öbür kanallarda koleksiyon yok
+          bağlı koleksiyonlar (GY), öbür kanallarda koleksiyon yok; `project` (koşu bağlamının proje talimatı, KPA)
+          yalnızca portal genel sohbetinde istemde, öbür hedeflerde yok sayılır
         - yerleşik doküman asistanı: çağıranın grupları, istekteki koleksiyonlar
         - taslak: yalnızca portal sohbet anahtarı; portal kullanıcısının gruplarıyla
         - kiracının asistanı: bağlı koleksiyonlar. Portal sohbetinde kullanıcının gruplarıyla kesişir;
@@ -50,7 +54,7 @@ class AssistantResolver:
         if delegate and (slug in BUILTIN_ASSISTANTS or slug in (GENERAL_ASSISTANT.slug, DRAFT_SLUG) or "@" in slug):
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         if slug == GENERAL_ASSISTANT.slug:
-            return await self._general(caller, channel)
+            return await self._general(caller, channel, project)
         builtin = BUILTIN_ASSISTANTS.get(slug)
         if builtin is not None:
             return builtin, caller, await self._library.visible_collections(tenant, caller.user_groups, requested)
@@ -82,7 +86,7 @@ class AssistantResolver:
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
 
-    async def _general(self, caller: CallerKey, channel: str
+    async def _general(self, caller: CallerKey, channel: str, project: ProjectInstructions | None = None
                        ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         """Genel asistan (ADR-037; GY eki). Gömülü pencere ve telefon asistana bağlıdır, burada yok. Portal genel
         sohbeti (kurum belirteçli etkileşimli portal anahtarı ve portal kanalı; gövdedeki işaret yalnızca daraltır)
@@ -103,8 +107,18 @@ class AssistantResolver:
         web = settings.web_search and bool(await self._limits.get(caller.tenant_id, Limit.WEB_SEARCH_ALLOWED))
         # Sunum: genel sohbet anahtarı ve kurumun sunum izni birlikte (yalnız ek daraltma; kapı araç kurulumunda)
         deck = settings.presentations and bool(await self._limits.get(caller.tenant_id, Limit.PRESENTATIONS_ALLOWED))
+        own = await self._project(caller.tenant_id, project)
         return portal_general_assistant(replace(settings, web_search=web, presentations=deck), collections,
-                                        self._skills), caller, collections
+                                        self._skills, own), caller, collections
+
+    async def _project(self, tenant: uuid.UUID, project: ProjectInstructions | None) -> ProjectInstructions | None:
+        """Proje talimatı (KPA, ADR-110): kurum projeleri kapattıysa (`projects_per_user = 0`) istemde yok — portal da
+        göndermez, burada ikinci hat. Uzunluk kurumun kısıtıyla kırpılır: kayıt aynı sınırı uygular; kısıt sonradan
+        düşürülünce eski uzun talimat için."""
+        if project is None or not await self._limits.get(tenant, Limit.PROJECTS_PER_USER):
+            return None
+        limit = min(await self._limits.get(tenant, Limit.PROJECT_INSTRUCTIONS_CHARS), PROJECT_INSTRUCTIONS_MAX)
+        return replace(project, text=project.text[:limit])
 
     async def _draft(self, caller: CallerKey, body: dict[str, Any], *, voice: bool
                      ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:

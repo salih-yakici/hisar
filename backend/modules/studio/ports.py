@@ -151,9 +151,11 @@ class GeneralAssistantRepository(Protocol):
 
     async def save(self, *, enabled: bool, instructions: str, actor: str,
                    switches: Mapping[GeneralSwitch, bool] | None = None,
-                   reasoning_effort: ReasoningEffort | None = None, reasoning_set: bool = False) -> None:
+                   reasoning_effort: ReasoningEffort | None = None, reasoning_set: bool = False,
+                   voice: str | None = None, voice_set: bool = False) -> None:
         """`switches`: yalnızca verilen anahtarlar yazılır; satır yoksa öbürleri sütun varsayılanını alır.
-        `reasoning_effort` yalnızca `reasoning_set` ise yazılır (None → boş: gönderilmez; RE)."""
+        `reasoning_effort` yalnızca `reasoning_set` ise yazılır (None → boş: gönderilmez; RE). `voice` yalnızca
+        `voice_set` ise yazılır (None → boş: görüşme sesi; GSS); uygunluğu servis denetler."""
         ...
 
     async def collection_ids(self) -> tuple[UUID, ...]:

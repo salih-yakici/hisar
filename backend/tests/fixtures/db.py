@@ -30,8 +30,8 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "task_auto_writes", "task_level_changes", "task_settings", "store", "voice_lexicon_entries",
                  "voice_profiles", "voice_consents", "voice_syntheses", "voice_batches", "voice_batch_items",
                  "voice_design_candidates", "voice_calls", "voice_call_turns",
-                 "guard_profiles", "guard_floors", "guard_activity", "web_search_usage",
-                 "presentation_templates", "general_assistant_collections"]
+                 "guard_profiles", "guard_floors", "guard_activity", "web_search_usage", "presentation_templates",
+                 "general_assistant_collections", "projects", "project_prompts", "project_shares"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -299,23 +299,66 @@ async def tenants(owner_engine):
     return seeded
 
 
+async def restore_head(pg: PostgresContainer, sessions, tenants: dict[str, dict]) -> None:
+    """Göç turunu kapatmanın tek yolu: şema head'e çıkar, turun düşürdüğü en yeni tabloların paylaşılan tohumu
+    (`_seed_late`) her kuruma geri konur. Şemayı head'in altına indiren her test `finally`'de bununla kapanır; yoksa
+    sonra koşan `test_rls` boş tabloda kırılır. `sessions` owner ya da süper kullanıcı oturumu olmalı (tohum `users` ve
+    `collections`'tan okur)."""
+    _alembic(pg, "upgrade", "head")
+    for seeded in tenants.values():
+        await _seed_late(sessions, seeded["tenant"])
+
+
 async def _seed_late(sessions, tenant: uuid.UUID) -> None:
     """Göç turu testlerinin düşürdüğü en yeni tabloların tohumu (KS guard, WA `web_search_usage`, SM
-    `presentation_templates`, GY `general_assistant_collections`); turdan sonra `test_guard_tables` ve
-    `test_voice_call_outcomes` (0113'e iner) yeniden koşar, `test_presentation_templates` yalnızca şablon ve genel sohbet
-    bağını. Sayaç, şablon ve bağ satırı varsa dokunulmaz."""
+    `presentation_templates`, GY `general_assistant_collections`, KPA `projects`, PPY `project_prompts`,
+    `project_shares`); turdan sonra `restore_head` yeniden çağırır. Tekrar çağrılabilir: satırı duran tohuma
+    dokunulmaz. Yeni en yeni tablo tohumu buraya eklenir."""
     await _seed_guard(sessions, tenant)
     async with tenant_session(sessions, tenant) as s:
         await s.execute(text("INSERT INTO web_search_usage (tenant_id, period_start, assistant_slug, searches) "
                              "VALUES (:t, '2030-01-01', 'tohum', 1) ON CONFLICT DO NOTHING"), {"t": tenant})
     await seed_presentation_template(sessions, tenant)
     await seed_general_link(sessions, tenant)
+    await seed_project(sessions, tenant)
+    await seed_project_prompt(sessions, tenant)
+    await seed_project_share(sessions, tenant)
+
+
+async def seed_project(sessions, tenant: uuid.UUID) -> None:
+    """Kurum sahibinin bir kişisel projesi (KPA, göç 0128): kimlik kurumdan türetilir, satır varsa dokunulmaz
+    (0128'in altına inen göç turundan sonra `restore_head` yeniden çağırır)."""
+    async with tenant_session(sessions, tenant) as s:
+        await s.execute(text(
+            "INSERT INTO projects (tenant_id, id, user_id, name, instructions) SELECT :t, :i, id, 'Tohum projesi', "
+            "'Tohum talimatı' FROM users WHERE tenant_id = :t AND role = 'owner' ORDER BY created_at LIMIT 1 "
+            "ON CONFLICT DO NOTHING"), {"t": tenant, "i": uuid.uuid5(tenant, "proje-tohum")})
+
+
+async def seed_project_prompt(sessions, tenant: uuid.UUID) -> None:
+    """Tohum projesinin bir hazır prompt'u (PPY, göç 0130); `seed_project`'ten sonra. Kimlik kurumdan türetilir, satır
+    varsa dokunulmaz (0130'un altına inen göç turundan sonra `restore_head` yeniden çağırır)."""
+    async with tenant_session(sessions, tenant) as s:
+        await s.execute(text(
+            "INSERT INTO project_prompts (tenant_id, id, project_id, name, body) VALUES (:t, :i, :p, 'Tohum prompt', "
+            "'Tohum metni') ON CONFLICT DO NOTHING"),
+            {"t": tenant, "i": uuid.uuid5(tenant, "prompt-tohum"), "p": uuid.uuid5(tenant, "proje-tohum")})
+
+
+async def seed_project_share(sessions, tenant: uuid.UUID) -> None:
+    """Tohum projesinin bir grup paylaşımı (PPY, göç 0131); `seed_project`'ten sonra. Kimlik kurumdan türetilir, satır
+    varsa dokunulmaz (0131'in altına inen göç turundan sonra `restore_head` yeniden çağırır)."""
+    async with tenant_session(sessions, tenant) as s:
+        await s.execute(text(
+            "INSERT INTO project_shares (tenant_id, id, project_id, group_path, level) "
+            "VALUES (:t, :i, :p, 'tohum-grubu', 'view') ON CONFLICT DO NOTHING"),
+            {"t": tenant, "i": uuid.uuid5(tenant, "paylasim-tohum"), "p": uuid.uuid5(tenant, "proje-tohum")})
 
 
 async def seed_general_link(sessions, tenant: uuid.UUID) -> None:
     """Genel sohbete bağlı bir koleksiyon (GY, göç 0122): kurumun tohum koleksiyonu (yetim değil); satır varsa
-    dokunulmaz. Bağı yeniden yazan testler (`test_general_assistant`) ve 0122'nin altına inen göç turları sonda bunu
-    yeniden çağırır."""
+    dokunulmaz. Bağı yeniden yazan testler (`test_general_assistant`) ve 0122'nin altına inen göç turlarını kapatan
+    `restore_head` sonda bunu yeniden çağırır."""
     async with tenant_session(sessions, tenant) as s:
         await s.execute(text(
             "INSERT INTO general_assistant_collections (tenant_id, collection_id) SELECT :t, id FROM collections "
@@ -325,8 +368,8 @@ async def seed_general_link(sessions, tenant: uuid.UUID) -> None:
 
 async def seed_presentation_template(sessions, tenant: uuid.UUID) -> None:
     """Kurumun bir sunum şablonu (SM, göç 0121): anahtarlar CHECK'lere uyar (`docgen/<kurum>/<kimlik>`, logo
-    `docgen/<kurum>/<uuid>`); kimlik kurumdan türetilir, satır varsa dokunulmaz (`test_presentation_templates` göç
-    turundan sonra yeniden çağırır)."""
+    `docgen/<kurum>/<uuid>`); kimlik kurumdan türetilir, satır varsa dokunulmaz (0121'in altına inen göç
+    turundan sonra `restore_head` yeniden çağırır)."""
     tid, logo = uuid.uuid5(tenant, "sunum-tohum"), uuid.uuid5(tenant, "sunum-tohum-logo")
     async with tenant_session(sessions, tenant) as s:
         await s.execute(text(
@@ -337,8 +380,15 @@ async def seed_presentation_template(sessions, tenant: uuid.UUID) -> None:
 
 async def _seed_guard(sessions, tenant: uuid.UUID) -> None:
     """guard tabloları (KS) yalnızca bu kurumlarda: sözleşme kurumları (`acme-c`, `globex-c`) boş başlar, guard
-    sözleşme testleri ilk okumada varsayılan profilin kurulmasını sınar."""
+    sözleşme testleri ilk okumada varsayılan profilin kurulmasını sınar. Tekrar çağrılabilir: kurumun `guard_floors`
+    satırı duruyorsa dokunulmaz; yoksa (0115'in altına inen tur üç tabloyu birlikte düşürdü) 0115'in `tenant_guardrails`
+    kopyası olan profiller silinip tohum yeniden yazılır. Ölçüt yalnızca `guard_floors` satırıdır: tohum kurumunun
+    (acme / globex) `guard_floors` satırını silen bir test, sonraki `restore_head`'de o kurumun profillerini de
+    kaybeder."""
     async with tenant_session(sessions, tenant) as s:
+        if (await s.execute(text("SELECT 1 FROM guard_floors WHERE tenant_id = :t"), {"t": tenant})).first():
+            return
+        await s.execute(text("DELETE FROM guard_profiles WHERE tenant_id = :t"), {"t": tenant})
         profile = (await s.execute(text(
             "INSERT INTO guard_profiles (tenant_id, name, is_default, policy) VALUES (:t, 'Varsayılan', true, "
             "'{\"mode\": \"monitor\", \"refusal\": null, \"rules\": {\"custom\": []}}'::jsonb) RETURNING id"),

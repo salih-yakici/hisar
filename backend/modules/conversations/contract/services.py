@@ -15,6 +15,9 @@ from modules.conversations.contract.records import (
     Candidate,
     Conversation,
     Feedback,
+    Project,
+    ProjectInstructions,
+    ProjectPrompt,
     QuestionInsightsView,
     StoredMessage,
     Target,
@@ -50,7 +53,11 @@ class Chat(Protocol):
 
     async def ask_general(self, actor: Principal, messages: list[ChatMessage],
                           attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
-                          summary: str | None = None) -> ChatAnswer: ...
+                          summary: str | None = None,
+                          project_instructions: ProjectInstructions | None = None) -> ChatAnswer:
+        """`project_instructions`: kişisel projenin sunucudaki kayıttan okunan talimatı (KPA) ve paylaşılmış sayılıp
+        sayılmadığı (PPY); yoksa gönderilmez."""
+        ...
 
     async def stream(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
                      attachments: list[dict[str, Any]] | None = None,
@@ -67,13 +74,19 @@ class Chat(Protocol):
 
     async def stream_general(self, actor: Principal, messages: list[ChatMessage],
                              attachments: list[dict[str, Any]] | None = None, workspace: UUID | None = None,
-                             summary: str | None = None) -> AsyncIterator[ChatEvent]: ...
+                             summary: str | None = None,
+                             project_instructions: ProjectInstructions | None = None) -> AsyncIterator[ChatEvent]: ...
 
 
 class Conversations(Protocol):
     """Portal konuşma geçmişi (ADR-032): yalnızca sahibi görür; sohbet cevabı konuşmaya yazılır."""
 
-    async def list(self, actor: Principal, target: Target | None) -> list[Conversation]: ...
+    async def list(self, actor: Principal, target: Target | None, project_id: UUID | None = None
+                   ) -> list[Conversation]:
+        """`project_id`: o projedeki kendi sohbetlerin (projeye erişimin yoksa 404 `project_not_found`; kurumda
+        projeler kapalıysa 403 `projects_disabled`). Projesine artık erişemediğin sohbet `project_lost` ile gelir
+        (`get`'te de); projesi silinmiş sohbet olağan sohbettir."""
+        ...
 
     async def get(self, actor: Principal, conversation_id: UUID) -> tuple[Conversation, list[StoredMessage]]: ...
 
@@ -82,11 +95,18 @@ class Conversations(Protocol):
     async def delete_all(self, actor: Principal) -> int: ...
 
     async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
-                  attachment_ids: list[UUID] | None = None, action: dict[str, Any] | None = None) -> ChatAnswer: ...
+                  attachment_ids: list[UUID] | None = None, action: dict[str, Any] | None = None,
+                  project_id: UUID | None = None) -> ChatAnswer:
+        """`project_id` (KPA): yalnızca genel hedefte yeni sohbet açarken (aksi 422); projeye erişimin yoksa 404
+        `project_not_found`. Proje sohbetine devamda proje konuşmanın kendi kaydından okunur; yetki ve talimat her
+        turda güncel kayıttan, erişim kalktıysa ya da kurumda projeler kapalıysa talimat eklenmez. Cevap beklenirken
+        başkasının projesi silinir ya da paylaşımı kalkarsa yeni sohbet projesiz kaydedilir; kendi projen silindiyse
+        404 ve cevap kaydedilmez."""
+        ...
 
     async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
-                     attachment_ids: list[UUID] | None = None,
-                     action: dict[str, Any] | None = None) -> AsyncIterator[ChatEvent]: ...
+                     attachment_ids: list[UUID] | None = None, action: dict[str, Any] | None = None,
+                     project_id: UUID | None = None) -> AsyncIterator[ChatEvent]: ...
 
     async def attachments(self, actor: Principal, conversation_id: UUID) -> list[Attachment]: ...
 
@@ -94,6 +114,61 @@ class Conversations(Protocol):
         """Taslak deneme (playground, saklanmaz; SB): kullanıcının gönderilmemiş ekleri modele gidecek biçimde.
         Konuşmaya bağlanmaz; bağlanmayan ek süresi dolunca silinir (ADR-038)."""
         ...
+
+
+class Projects(Protocol):
+    """Kişisel projeler (KPA, ADR-110; paylaşım PPY Ek 1). Erişim tek kuraldan (`domain/project_access.py`): sahip,
+    düzenleyen, görüntüleyen; erişimi olmayan (kurum yöneticisi dahil), başka kurum ve olmayan 404
+    `project_not_found`, yetkisi yetmeyen 403 `forbidden`. Kurumun `projects_per_user` kısıtı 0 ise her işlem 403
+    `projects_disabled` (veri silinmez). Talimat kayıtta kurumun koruma profiliyle (girdi tarafı) denetlenir: engel
+    `content_blocked`, koruma servisi yok ya da yargıç denetleyemedi 503 `guard_service_unavailable`; saklanan metin
+    denetimin uyguladığı (maskeli) metindir. Ad ve talimat loglanmaz, denetim kaydına yazılmaz."""
+
+    async def list(self, actor: Principal) -> list[Project]:
+        """Kendi projelerin, en son güncellenen önce."""
+        ...
+
+    async def get(self, actor: Principal, project_id: UUID) -> Project: ...
+
+    async def create(self, actor: Principal, name: str, instructions: str = "",
+                     idempotency_key: str | None = None) -> Project:
+        """`idempotency_key`: aynı anahtar ve gövdeyle tekrar yeni proje açmaz, ilkini döner."""
+        ...
+
+    async def update(self, actor: Principal, project_id: UUID, *, name: str | None = None,
+                     instructions: str | None = None, version: int | None = None) -> Project:
+        """Verilen alanlar değişir (sahip ve düzenleyen); talimat yalnızca değiştiyse ve boş değilse yeniden denetlenir.
+        `version` güncel değilse 409 `project_conflict`; verilmezse isteğin başında okunan sürüm kullanılır: araya giren
+        değişiklik ezilmez."""
+        ...
+
+    async def delete(self, actor: Principal, project_id: UUID) -> int:
+        """Yalnızca sahip. Proje ve sahibin sohbetleri (iletiler, ekler, resimler) silinir; silinen sohbet sayısı.
+        Başkalarının projedeki sohbetleri projesiz kalır."""
+        ...
+
+
+class ProjectPrompts(Protocol):
+    """Projenin hazır prompt'ları (PPY): okumak görüntüleme, yazmak düzenleme yetkisi ister (yetmezse 403 `forbidden`);
+    projeyi görmeyen (kurum yöneticisi dahil) 404 `project_not_found`, kurumda projeler kapalıysa 403
+    `projects_disabled`. Kayıtta koruma denetimi yok (kullanıcı iletisi olarak gönderilince
+    geçitte denetlenir). Ad ve metin loglanmaz, denetim kaydına yazılmaz."""
+
+    async def list(self, actor: Principal, project_id: UUID) -> list[ProjectPrompt]:
+        """Eklenme sırasıyla."""
+        ...
+
+    async def create(self, actor: Principal, project_id: UUID, name: str, body: str) -> ProjectPrompt:
+        """`project_prompts_max` dolunca 409 `project_prompt_limit_reached`."""
+        ...
+
+    async def update(self, actor: Principal, project_id: UUID, prompt_id: UUID, *, name: str | None = None,
+                     body: str | None = None, version: int | None = None) -> ProjectPrompt:
+        """Verilen alanlar değişir; bu projede yoksa 404 `project_prompt_not_found`, `version` güncel değilse 409
+        `project_conflict`."""
+        ...
+
+    async def delete(self, actor: Principal, project_id: UUID, prompt_id: UUID) -> None: ...
 
 
 class Attachments(Protocol):

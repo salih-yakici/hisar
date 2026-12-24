@@ -9,12 +9,17 @@ onayın türüne göre izni, sahiplik) serviste kalır. İzinlerin hepsi gerekir
 (`hisar_core.permissions.IMPLIES`).
 
 İlk hâli ölçümle çıkarıldı (2026-11-17): portal API testleri koşarken her ucun koşulsuz istediği izinler kaydedildi.
+Uzun yol kümeleri ayrı dosyada: `/assistants` ve `/skills` `access_map_assistants.py`, `/voice` `access_map_voice.py`.
 """
+from apps.portal_api.api.platform.access_map_assistants import ASSISTANT_ACCESS
+from apps.portal_api.api.platform.access_map_voice import VOICE_ACCESS
 from hisar_core.permissions import Perm
 
 MEMBER: tuple[Perm, ...] = ()
 
 ACCESS: dict[str, tuple[Perm, ...]] = {
+    **ASSISTANT_ACCESS,
+    **VOICE_ACCESS,
     # /actions
     "GET /actions/{action_id}/second-approval": (Perm.CHAT_USE,),
     "POST /actions/{action_id}/second-approval": (Perm.CHAT_USE,),
@@ -24,58 +29,6 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /api-keys": (Perm.API_KEYS_VIEW,),
     "POST /api-keys": (Perm.API_KEYS_MANAGE,),
     "DELETE /api-keys/{key_id}": (Perm.API_KEYS_MANAGE,),
-    # /assistants
-    "GET /assistants": (Perm.ASSISTANTS_VIEW,),
-    "POST /assistants": (Perm.ASSISTANTS_MANAGE,),
-    "GET /assistants/dependency-impact": (Perm.ASSISTANTS_MANAGE,),
-    "GET /assistants/dependency-issues": (Perm.ASSISTANTS_MANAGE,),
-    "POST /assistants/preview/chat": (Perm.CHAT_DRAFT,),
-    "POST /assistants/preview/chat/stream": (Perm.CHAT_DRAFT,),
-    "DELETE /assistants/{assistant_id}": (Perm.ASSISTANTS_VIEW,),   # YT3: silme izni ya da siler serviste (404 önce)
-    "GET /assistants/{assistant_id}": (Perm.ASSISTANTS_VIEW,),   # YT3: kullanana vitrin, görür'e tanım
-    "PUT /assistants/{assistant_id}": (Perm.ASSISTANTS_VIEW,),
-    "PUT /assistants/{assistant_id}/access": (Perm.ASSISTANTS_MANAGE,),
-    "POST /assistants/{assistant_id}/archive": (Perm.ASSISTANTS_VIEW,),
-    "GET /assistants/{assistant_id}/archive-impact": (Perm.ASSISTANTS_VIEW,),
-    "DELETE /assistants/{assistant_id}/avatar": (Perm.ASSISTANTS_VIEW,),
-    "PUT /assistants/{assistant_id}/avatar": (Perm.ASSISTANTS_VIEW,),
-    "GET /assistants/{assistant_id}/avatar.webp": (Perm.ASSISTANTS_VIEW,),
-    "POST /assistants/{assistant_id}/avatar/upload": (Perm.ASSISTANTS_VIEW,),
-    "POST /assistants/{assistant_id}/chat": (Perm.CHAT_USE,),  # taslakla sohbette CHAT_DRAFT serviste (koşullu)
-    "POST /assistants/{assistant_id}/chat/stream": (Perm.CHAT_USE,),
-    "GET /assistants/{assistant_id}/dependencies": (Perm.ASSISTANTS_VIEW,),   # YT3 8a: görür serviste
-    "GET /assistants/{assistant_id}/embed": (Perm.ASSISTANTS_VIEW,),
-    "PUT /assistants/{assistant_id}/embed": (Perm.ASSISTANTS_VIEW,),
-    "POST /assistants/{assistant_id}/embed/preview": (Perm.ASSISTANTS_VIEW,),
-    "GET /assistants/{assistant_id}/eval/candidates": (Perm.FEEDBACK_REVIEW,),
-    "POST /assistants/{assistant_id}/eval/candidates/{candidate_id}/accept": (Perm.FEEDBACK_REVIEW,),
-    "POST /assistants/{assistant_id}/eval/candidates/{candidate_id}/dismiss": (Perm.FEEDBACK_REVIEW,),
-    "GET /assistants/{assistant_id}/eval/cases": (Perm.EVALUATION_VIEW,),
-    "PUT /assistants/{assistant_id}/eval/cases": (Perm.EVALUATION_MANAGE,),
-    "POST /assistants/{assistant_id}/eval/cases/import": (Perm.EVALUATION_MANAGE,),
-    "GET /assistants/{assistant_id}/eval/mock-tools": (Perm.EVALUATION_VIEW,),
-    "POST /assistants/{assistant_id}/eval/record": (Perm.EVALUATION_MANAGE,),
-    "GET /assistants/{assistant_id}/eval/runs": (Perm.EVALUATION_VIEW,),
-    "POST /assistants/{assistant_id}/eval/runs": (Perm.EVALUATION_MANAGE,),
-    "GET /assistants/{assistant_id}/eval/runs/{run_id}": (Perm.EVALUATION_VIEW,),
-    "POST /assistants/{assistant_id}/eval/runs/{run_id}/cancel": (Perm.EVALUATION_MANAGE,),
-    "POST /assistants/{assistant_id}/eval/suggestions": (Perm.EVALUATION_MANAGE,),
-    "GET /assistants/{assistant_id}/insights": (Perm.ANALYTICS_VIEW,),
-    "GET /assistants/{assistant_id}/memory": (Perm.ASSISTANTS_VIEW,),
-    "DELETE /assistants/{assistant_id}/memory/{key}": (Perm.ASSISTANTS_VIEW,),
-    "PUT /assistants/{assistant_id}/memory/{key}": (Perm.ASSISTANTS_VIEW,),
-    "POST /assistants/{assistant_id}/promote": (Perm.ASSISTANTS_VIEW,),
-    "GET /assistants/{assistant_id}/promote-check": (Perm.ASSISTANTS_VIEW,),
-    "POST /assistants/{assistant_id}/publish": (Perm.ASSISTANTS_VIEW,),
-    "GET /assistants/{assistant_id}/publish-check": (Perm.ASSISTANTS_VIEW,),
-    "GET /assistants/{assistant_id}/template-export": (Perm.ASSISTANTS_PUBLISH,),
-    "GET /assistants/{assistant_id}/template-update": (Perm.ASSISTANTS_VIEW,),
-    "POST /assistants/{assistant_id}/template-update": (Perm.ASSISTANTS_VIEW,),
-    "POST /assistants/{assistant_id}/template-update/dismiss": (Perm.ASSISTANTS_VIEW,),
-    "POST /assistants/{assistant_id}/unarchive": (Perm.ASSISTANTS_VIEW,),
-    "GET /assistants/{assistant_id}/versions": (Perm.ASSISTANTS_VIEW,),
-    "GET /assistants/{assistant_id}/versions/{version}": (Perm.ASSISTANTS_VIEW,),
-    "POST /assistants/{assistant_id}/versions/{version}/restore": (Perm.ASSISTANTS_VIEW,),
     # /catalog
     "GET /catalog/assistants": (Perm.ASSISTANTS_VIEW,),
     "GET /catalog/skills": (Perm.CATALOG_VIEW,),
@@ -187,6 +140,21 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "DELETE /presentation-templates/{template_id}": (Perm.DOCGEN_TEMPLATES_MANAGE,),
     "PUT /presentation-templates/{template_id}/logo": (Perm.DOCGEN_TEMPLATES_MANAGE,),
     "DELETE /presentation-templates/{template_id}/logo": (Perm.DOCGEN_TEMPLATES_MANAGE,),
+    # /projects (KPA, PPY: kişisel projeler; projedeki yetki, `share_org` ve kurum kısıtı serviste)
+    "GET /projects": (Perm.CHAT_USE,),
+    "POST /projects": (Perm.CHAT_USE,),
+    "POST /projects/share-candidates": (Perm.CHAT_USE,),
+    "GET /projects/shared": (Perm.CHAT_USE,),
+    "DELETE /projects/{project_id}": (Perm.CHAT_USE,),
+    "GET /projects/{project_id}": (Perm.CHAT_USE,),
+    "PATCH /projects/{project_id}": (Perm.CHAT_USE,),
+    "GET /projects/{project_id}/prompts": (Perm.CHAT_USE,),
+    "POST /projects/{project_id}/prompts": (Perm.CHAT_USE,),
+    "DELETE /projects/{project_id}/prompts/{prompt_id}": (Perm.CHAT_USE,),
+    "PATCH /projects/{project_id}/prompts/{prompt_id}": (Perm.CHAT_USE,),
+    "GET /projects/{project_id}/shares": (Perm.CHAT_USE,),
+    "PUT /projects/{project_id}/shares": (Perm.CHAT_USE,),
+    "DELETE /projects/{project_id}/shares/me": (Perm.CHAT_USE,),
     # /settings (YT2: kurum rolleri ve grupları; K4 ayrıntısı — rolün izinleri, kendi erişimi — serviste)
     "GET /settings/groups": (Perm.USERS_VIEW,),
     "POST /settings/groups": (Perm.GROUPS_MANAGE,),
@@ -206,18 +174,6 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /settings/roles/{key}/assignments": (Perm.ROLES_VIEW,),
     "DELETE /settings/roles/{key}/users/{user_id}": (Perm.USERS_MANAGE,),
     "PUT /settings/roles/{key}/users/{user_id}": (Perm.USERS_MANAGE,),
-    # /skills
-    "GET /skills": (Perm.SKILLS_VIEW,),
-    "POST /skills": (Perm.SKILLS_MANAGE,),
-    "DELETE /skills/{slug}": (Perm.SKILLS_MANAGE,),
-    "GET /skills/{slug}": (Perm.SKILLS_VIEW,),
-    "PUT /skills/{slug}": (Perm.SKILLS_MANAGE,),
-    "POST /skills/{slug}/publish": (Perm.SKILLS_MANAGE,),
-    "GET /skills/{slug}/scan": (Perm.SKILLS_VIEW,),
-    "GET /skills/{slug}/usage": (Perm.SKILLS_VIEW,),
-    "GET /skills/{slug}/versions": (Perm.SKILLS_VIEW,),
-    "GET /skills/{slug}/versions/{version}": (Perm.SKILLS_VIEW,),
-    "POST /skills/{slug}/versions/{version}/restore": (Perm.SKILLS_MANAGE,),
     # /status
     "GET /status": MEMBER,
     # /tasks
@@ -274,6 +230,8 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /tenants/me/sso/verify-domain": (Perm.SSO_MANAGE, Perm.SSO_VIEW),
     # GY 9e: kurumun sunum anahtarı (okuma `/tenants/me` kısıtlarından); sunum şablonlarını yönetenin izni
     "PUT /tenants/me/presentations": (Perm.DOCGEN_TEMPLATES_MANAGE,),
+    # GR (K4): kurumun sohbette resim anahtarı (okuma `/tenants/me` kısıtlarından); kurum ayarlarının izni
+    "PUT /tenants/me/image-input": (Perm.SETTINGS_MANAGE,),
     "GET /tenants/me/wait-phrases": (Perm.VOICE_USE,),
     "DELETE /tenants/me/wait-phrases/{kind}": (Perm.ASSISTANTS_MANAGE,),
     "PUT /tenants/me/wait-phrases/{kind}": (Perm.ASSISTANTS_MANAGE,),
@@ -309,47 +267,6 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "DELETE /users/{user_id}": (Perm.USERS_MANAGE,),
     "PATCH /users/{user_id}": (Perm.USERS_MANAGE,),
     "GET /users/{user_id}/access": (Perm.ROLES_VIEW,),
-    # /voice
-    "POST /voice/agent/sessions": (Perm.VOICE_USE,),
-    "GET /voice/availability": (Perm.VOICE_USE,),
-    "GET /voice/batches": (Perm.VOICE_USE,),
-    "POST /voice/batches": (Perm.VOICE_USE,),
-    "DELETE /voice/batches/{batch_id}": (Perm.VOICE_USE,),
-    "GET /voice/batches/{batch_id}": (Perm.VOICE_USE,),
-    "POST /voice/batches/{batch_id}/cancel": (Perm.VOICE_USE,),
-    "POST /voice/batches/{batch_id}/files": (Perm.VOICE_USE,),
-    "GET /voice/batches/{batch_id}/items/{item_id}/transcript": (Perm.VOICE_USE,),
-    "GET /voice/batches/{batch_id}/results.csv": (Perm.VOICE_USE,),
-    "POST /voice/batches/{batch_id}/start": (Perm.VOICE_USE,),
-    "GET /voice/calls": (Perm.VOICE_CALLS_VIEW,),
-    "GET /voice/calls/summary": (Perm.VOICE_CALLS_VIEW,),
-    "GET /voice/calls/outcomes.csv": (Perm.VOICE_CALLS_VIEW,),
-    "GET /voice/calls/{call_id}": (Perm.VOICE_CALLS_VIEW,),
-    "POST /voice/design": (Perm.VOICE_LIBRARY_MANAGE,),
-    "POST /voice/design/candidates": (Perm.VOICE_LIBRARY_MANAGE,),
-    "GET /voice/design/candidates/{candidate_id}/audio": (Perm.VOICE_LIBRARY_MANAGE,),
-    "POST /voice/detect": (Perm.VOICE_USE,),
-    "GET /voice/lexicon": (Perm.VOICE_USE,),
-    "POST /voice/lexicon": (Perm.VOICE_LEXICON_MANAGE,),
-    "DELETE /voice/lexicon/{entry_id}": (Perm.VOICE_LEXICON_MANAGE,),
-    "PUT /voice/lexicon/{entry_id}": (Perm.VOICE_LEXICON_MANAGE,),
-    "GET /voice/library": (Perm.VOICE_USE,),
-    "POST /voice/library": (Perm.VOICE_LIBRARY_MANAGE,),
-    "DELETE /voice/library/{voice_id}": (Perm.VOICE_LIBRARY_MANAGE,),
-    "GET /voice/library/{voice_id}": (Perm.VOICE_USE,),
-    "PUT /voice/library/{voice_id}": (Perm.VOICE_LIBRARY_MANAGE,),
-    "PUT /voice/library/{voice_id}/access": (Perm.VOICE_LIBRARY_MANAGE,),
-    "POST /voice/library/{voice_id}/approve": (Perm.VOICE_LIBRARY_MANAGE,),
-    "POST /voice/library/{voice_id}/invite": (Perm.VOICE_LIBRARY_MANAGE,),
-    "POST /voice/library/{voice_id}/preview": (Perm.VOICE_LIBRARY_MANAGE,),
-    "POST /voice/library/{voice_id}/resume": (Perm.VOICE_LIBRARY_MANAGE,),
-    "POST /voice/library/{voice_id}/revoke": (Perm.VOICE_LIBRARY_MANAGE,),
-    "POST /voice/library/{voice_id}/suspend": (Perm.VOICE_LIBRARY_MANAGE,),
-    "GET /voice/library/{voice_id}/usage": (Perm.VOICE_LIBRARY_MANAGE,),
-    "POST /voice/normalize": (Perm.VOICE_USE,),
-    "POST /voice/speech": (Perm.VOICE_USE,),
-    "POST /voice/transcriptions": (Perm.VOICE_USE,),
-    "GET /voice/voices": (Perm.VOICE_USE,),
 }
 
 # Kaynak kademeli uçlar (YT3 §4): kapıda modülün `*.view` izni durur, kaynak başına karar serviste — kullanamıyorsa

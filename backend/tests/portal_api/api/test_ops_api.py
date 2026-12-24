@@ -231,6 +231,22 @@ async def test_catalog_editor_uploads_yaml_publishes_and_withdraws(client, parts
     assert {e["actor"] for e in events} == {"ops:nobetci@hisar.test"}
 
 
+async def test_template_card_fields_in_draft_and_listed_rejected(client, parts):
+    """SGT: taslak kartı `how_it_works` / `data_note` alanlarını gösterir; `listed` yalnızca dosya kataloğunda
+    (`listed: false` de 422)."""
+    _, _, idp, _ = parts
+    await _login(client, idp, _operator(roles=("catalog-editor",)))
+    base = "slug: satin-alma\nname: Satın alma\ndescription: Teklifler\nmodel: strong\ntools: []\nsystem_prompt: Kısa.\n"
+    card = "how_it_works: [{text: Teklifleri okur}, {text: Rapor, optional: true}]\ndata_note: PDF teklifler\n"
+    r = await client.post("/ops/templates/draft", json={"yaml": base + card}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    c = r.json()["card"]
+    assert (c["listed"], c["data_note"], [s["optional"] for s in c["how_it_works"]]) == (True, "PDF teklifler",
+                                                                                         [False, True])
+    r = await client.post("/ops/templates/draft", json={"yaml": base + "listed: false\n"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "template_invalid")
+
+
 async def test_catalog_editor_manages_the_central_lexicon(client, parts):
     """Merkezi sözlük (ADR-088 ek): katalog editörü listeler, ekler, düzenler, siler; çakışma 409, işlem kaydında
     kişisel kimlik; oturumsuz ve CSRF'siz istek giremez."""
@@ -419,7 +435,8 @@ def _models_catalog_with_standby_and_retired():
     raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
     vllm, strong = raw["vllm"]["models"], raw["vllm"]["roles"]["strong"]
     port = max(m.get("port", 0) for m in vllm.values()) + 1
-    vllm[PLATFORM_TRIAL] = {"kind": "chat", "customer": False, "context": 8192, "args": [], "gpu_share": 0.0,
+    vllm[PLATFORM_TRIAL] = {"kind": "chat", "customer": False, "context": 8192, "gpu_share": 0.0,
+                            "args": ["--language-model-only"],
                             "port": port}
     raw["vllm"]["roles"]["guard"] = PLATFORM_TRIAL
     vllm["yedek-27b"] = deepcopy(vllm[strong]) | {"port": port + 1, "state": "standby"}
@@ -517,6 +534,25 @@ async def test_assistant_health_across_tenants_flags_and_tenant_report(client, p
     assert (await client.get("/ops/tenants/yok/assistant-health")).status_code == 404
 
 
+async def test_chat_message_limit_in_console_chat_group_within_bounds(client, parts):
+    """GSA (K4): portal ileti sınırı konsolda "chat" grubunda, önerilen varsayılan 60.000; platform aralığı
+    1.000–100.000 dışı reddedilir (999, 100.001), 100.000 kabul (2× kuralı içinde)."""
+    world, _teams, idp, _ = parts
+    t = world.add_tenant("acme", status=TenantStatus.ACTIVE)
+    world.team_ids[t.id] = "team-acme"
+    await _login(client, idp, _operator())
+    rows = {r["key"]: r for r in (await client.get("/ops/tenants/acme/limits")).json()["rows"]}
+    row = rows["chat_message_max_chars"]
+    assert (row["group"], row["default"], row["override"]) == ("chat", 60000, None) and row["hint"]
+
+    def put(value: int):
+        return client.put("/ops/tenants/acme/limits/chat_message_max_chars",
+                          json={"value": value, "reason": "uzun sözleşme metinleri"}, headers=CSRF)
+    for value in (999, 100_001):
+        assert (await put(value)).json()["error"]["code"] == "limit_invalid_value"
+    assert (await put(100_000)).status_code == 204
+
+
 async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     """ADR-032 › 3b: kuruma özel kısıt — 2× tavanı, gerekçe, model bağlamı tavanı, denetim kaydı, team_* senkronu;
     platform-geneli (global) kısıt konsoldan değişmez."""
@@ -538,6 +574,9 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     for key, default in speaker.items():
         assert (rows[key]["group"], rows[key]["default"]) == ("voice", default) and not rows[key]["hint"].startswith("KV")
     assert rows["voice_speaker_threshold_pct"]["max_allowed"] == 60                    # 2× etkin, üst sınır 90
+    preview = rows["voice_previews_per_hour"]                                          # GSS: "Dinle" kotası
+    assert (preview["group"], preview["default"], preview["max_allowed"]) == ("voice", 30, 60)
+    assert not preview["hint"].startswith("GSS")
     for flag in ("voice_speaker_check", "voice_call_analysis", "task_full_autonomy_allowed"):   # KV 1b: bayrak tavanı
         assert rows[flag]["max_allowed"] == 1
 
@@ -576,6 +615,13 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     for value in (0, 1):
         assert (await put("presentations_allowed", value)).json()["error"]["code"] == "limit_not_tenant_scoped"
     r = await client.post("/ops/tenants/acme/limits/presentations_allowed/reset", json={"reason": "deneme"},
+                          headers=CSRF)
+    assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
+    # GR (K4, security koşul 13): sohbette resim anahtarı da kurumun kararı — konsolda yok, değiştirilemez
+    assert "image_input_allowed" not in rows
+    for value in (0, 1):
+        assert (await put("image_input_allowed", value)).json()["error"]["code"] == "limit_not_tenant_scoped"
+    r = await client.post("/ops/tenants/acme/limits/image_input_allowed/reset", json={"reason": "deneme"},
                           headers=CSRF)
     assert r.json()["error"]["code"] == "limit_not_tenant_scoped"
 

@@ -1,15 +1,28 @@
-/** ADR-037: Sohbet ekranı — genel asistana sor (gerçek model), geçmişte görünür, yeniden açılır; yeni sohbet. */
-import { expect, test } from "@playwright/test"
+/**
+ * ADR-037, GSA: Sohbet ekranı — genel asistana sor (gerçek model), geçmişte görünür, yeniden açılır; yeni sohbet.
+ * GSA düzeni: geçmiş paneli kapalı başlar ("Geçmiş" düğmesi; mobilde çekmece), "kiminle" seçimi yazma alanının alt
+ * çubuğunda, ek "+" menüsünden.
+ */
+import { expect, test, type Locator } from "@playwright/test"
 
 import { expectNoHorizontalScroll, snap } from "./support.ts"
 
 test("sohbet: genel asistan → geçmiş → yeniden aç", async ({ page }, info) => {
   test.setTimeout(150_000) // yerel model yanıtı onlarca saniye sürebilir
+  const mobile = info.project.name === "mobile"
 
   await page.goto("/chat")
   await expect(page).toHaveTitle("Sohbet · Hisar")
-  await expect(page.getByLabel("Kiminle konuşuyorsun?")).toHaveValue("general")
-  await expect(page.getByText(/Genel asistan yazma, özetleme/)).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Merhaba, bugün ne yapalım?" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Kiminle konuşacağını seç" })).toContainText("Genel asistan")
+  // SBN Kabul 4: genel asistanda tanıtım cümlesi yok (belgeli ve belgesiz iki eski metin de)
+  await expect(page.getByText(/Genel asistan yazma, özetleme/)).toHaveCount(0)
+  await expect(page.getByText(/erişebildiklerinde de arar|Kurumunun dokümanlarına erişmez/)).toHaveCount(0)
+  // Geçmiş paneli kapalı başlar
+  await expect(page.getByRole("complementary", { name: "Sohbet geçmişi" })).toHaveCount(0)
+  if (!mobile) {
+    await expect(page.getByRole("button", { name: "Geçmiş", exact: true })).toHaveAttribute("aria-expanded", "false")
+  }
   await expectNoHorizontalScroll(page)
   await snap(page, info, "70-sohbet")
 
@@ -21,14 +34,21 @@ test("sohbet: genel asistan → geçmiş → yeniden aç", async ({ page }, info
   await expect(page.getByRole("button", { name: "Beğendim" })).toBeVisible({ timeout: 120_000 })
   const url = page.url()
 
-  // Yeni sohbet → boş ekran; geçmişten eski konuşma yeniden açılır
-  await page.getByRole("button", { name: "Yeni sohbet" }).first().click()
-  await expect(page).not.toHaveURL(/conversation=/)
-  // Masaüstünde geçmiş kenarda; mobilde "Geçmiş" çekmecesinde (en yeni üstte)
-  let history = page.getByRole("complementary", { name: "Sohbet geçmişi" })
-  if (info.project.name === "mobile") {
-    await page.getByRole("button", { name: "Geçmiş" }).click()
-    history = page.getByRole("dialog", { name: "Sohbet geçmişi" })
+  // Yeni sohbet → boş ekran; geçmişten eski konuşma yeniden açılır (en yeni üstte).
+  // Masaüstünde "Geçmiş" kenar panelini açar, "Yeni sohbet" panelde; mobilde başlıkta "+" ve çekmece.
+  let history: Locator
+  if (mobile) {
+    await page.getByRole("button", { name: "Yeni sohbet" }).click()
+    await expect(page).not.toHaveURL(/conversation=/)
+    await page.getByRole("button", { name: "Geçmişi aç" }).click()
+    history = page.getByRole("dialog", { name: "Sohbetler" })
+  } else {
+    await page.getByRole("button", { name: "Geçmiş", exact: true }).click()
+    history = page.getByRole("complementary", { name: "Sohbet geçmişi" })
+    await expect(history).toBeVisible()
+    await expect(page.getByRole("button", { name: "Geçmişi kapat" })).toHaveAttribute("aria-expanded", "true")
+    await history.getByRole("button", { name: "Yeni sohbet" }).click()
+    await expect(page).not.toHaveURL(/conversation=/)
   }
   await history
     .getByRole("button", { name: /toplantıyı yarına erteleyen/ })
@@ -45,7 +65,13 @@ test("sohbet: genel asistan → geçmiş → yeniden aç", async ({ page }, info
 test("sohbet: dosya ekle → sor → ek çipi geçmişte", async ({ page }, info) => {
   test.setTimeout(150_000)
   await page.goto("/chat")
-  await page.locator("input[type=file]").setInputFiles({
+  // Ek "+" menüsünden; satır adı genel sohbet resim alıyorsa "Dosya veya resim ekle", yoksa "Dosya ekle"
+  await page.getByRole("button", { name: "Ekle", exact: true }).click()
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.getByRole("menuitem", { name: /^Dosya (veya resim )?ekle/ }).click(),
+  ])
+  await chooser.setFiles({
     name: "notlar.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("Toplantı kararı: proje 3 Mart'ta başlayacak; sorumlu Ayşe Hanım."),

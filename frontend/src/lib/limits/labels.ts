@@ -12,6 +12,7 @@ type LimitUnit =
 
 const LIMIT_LABELS = {
   chat_history_tokens: { label: k("Sohbet geçmişi penceresi"), unit: "tokens" },
+  chat_message_max_chars: { label: k("Sohbette bir iletinin uzunluğu (karakter)"), unit: "count" },
   request_input_tokens: { label: k("İstek başına girdi"), unit: "tokens" },
   request_output_tokens: { label: k("İstek başına çıktı"), unit: "tokens" },
   agent_max_turns: { label: k("Ajan tur sınırı"), unit: "count" },
@@ -98,6 +99,7 @@ const LIMIT_LABELS = {
   voice_speaker_min_ms: { label: k("Denetlenen en kısa konuşma (ms)"), unit: "count" },
   voice_speaker_reject_streak: { label: k("Konuşmacı doğrulamayı kapatan art arda ret"), unit: "count" },
   voice_design_candidates_per_hour: { label: k("Ses tasarlama: saatte aday"), unit: "count" },
+  voice_previews_per_hour: { label: k("Ses dinleme: kişi başına saatte örnek"), unit: "count" },
   voice_batch_files_max: { label: k("Toplu işte en çok kayıt"), unit: "count" },
   voice_batches_per_tenant: { label: k("Bitmemiş toplu iş"), unit: "count" },
   voice_batch_retention_days: { label: k("Toplu iş saklama"), unit: "days" },
@@ -143,12 +145,25 @@ const LIMIT_LABELS = {
   web_search_allowed: { label: k("Asistanlar internette arayabilir"), unit: "flag" },
   web_searches_per_month: { label: k("Aylık web araması (kurum geneli)"), unit: "count" },
   presentations_allowed: { label: k("Asistanlar sunum hazırlayabilir"), unit: "flag" },
+  image_input_allowed: { label: k("Sohbette resim açık"), unit: "flag" },
   presentation_template_max_bytes: { label: k("Sunum şablonu dosyası en çok"), unit: "bytes" },
   presentation_template_unpacked_max_bytes: { label: k("Sunum şablonunun açılmış boyutu en çok"), unit: "bytes" },
   presentation_templates_per_tenant: { label: k("Sunum şablonu (kurum)"), unit: "count" },
   presentation_logo_max_bytes: { label: k("Şablon logosu en çok"), unit: "bytes" },
   presentation_slides_max: { label: k("Sunumda en çok slayt"), unit: "count" },
   presentation_render_timeout_s: { label: k("Sunum çiziminin üst süresi"), unit: "seconds" },
+  // Kişisel proje alanı (KPA): kullanıcı başına proje, 0 = kurumda kapalı; talimatın uzunluğu, 0 = talimat yazılamaz
+  // (ikisi de count_off: 0 "sınırsız" değil)
+  projects_per_user: { label: k("Kullanıcı başına proje (0 = kurumda kapalı)"), unit: "count_off" },
+  project_instructions_chars: { label: k("Proje talimatı (karakter; 0 = talimat yazılamaz)"), unit: "count_off" },
+  // Hazır prompt'lar (PPY): proje başına; 0 = eklenemez
+  project_prompts_max: { label: k("Proje başına hazır prompt (0 = eklenemez)"), unit: "count_off" },
+  // Proje paylaşımı (PPY): 0 = bütün paylaşımlar etkisiz (silinmez); "tüm kurum" sayıya girmez
+  project_shares_max: { label: k("Proje başına paylaşım: kişi ve grup (0 = paylaşım kapalı)"), unit: "count_off" },
+  project_share_search_per_minute: {
+    label: k("Proje paylaşımında kişi araması: kişi başına dakikada"),
+    unit: "per_minute",
+  },
 } as const
 
 export type LimitKey = keyof typeof LIMIT_LABELS
@@ -176,6 +191,7 @@ const CUSTOMER_LIMITS: readonly LimitKey[] = [
   "web_search_allowed",
   "web_searches_per_month",
   "presentations_allowed",
+  "image_input_allowed",
 ]
 
 /** Tek biçimleyici: birimiyle, seçili dilde; 0 sayı / token kısıtında "sınırsız". */

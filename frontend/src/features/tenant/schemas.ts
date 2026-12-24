@@ -12,6 +12,9 @@ export const INSTRUCTIONS_MAX = 4000
 /** Genel sohbete bağlanabilecek en çok koleksiyon (backend `MAX_COLLECTIONS`, OpenAPI max_length). */
 const COLLECTIONS_MAX = 20
 
+/** Ses kimliğinin üst sınırı (backend `GeneralAssistantIn.voice`, OpenAPI max_length). */
+const VOICE_ID_MAX = 40
+
 /** Genel sohbet yetenek anahtarları (GY): adlar backend `GeneralSwitch`, varsayılanlar `GeneralAssistantSettings`
  * ile aynı. Yanıtta alan yoksa (`null`) varsayılan geçerlidir. */
 export const GENERAL_CAPABILITY_DEFAULTS = {
@@ -23,6 +26,7 @@ export const GENERAL_CAPABILITY_DEFAULTS = {
   plan_mode_allowed: true,
   charts: true,
   presentations: true,
+  voice_call: false,
 } as const satisfies Record<string, boolean>
 
 export type GeneralCapability = keyof typeof GENERAL_CAPABILITY_DEFAULTS
@@ -39,6 +43,7 @@ export function generalCapabilities(data: GeneralAssistant): GeneralCapabilities
     plan_mode_allowed: data.plan_mode_allowed ?? GENERAL_CAPABILITY_DEFAULTS.plan_mode_allowed,
     charts: data.charts ?? GENERAL_CAPABILITY_DEFAULTS.charts,
     presentations: data.presentations ?? GENERAL_CAPABILITY_DEFAULTS.presentations,
+    voice_call: data.voice_call ?? GENERAL_CAPABILITY_DEFAULTS.voice_call,
   }
 }
 
@@ -57,7 +62,10 @@ export const generalAssistantSchema = z.object({
   plan_mode_allowed: z.boolean(),
   charts: z.boolean(),
   presentations: z.boolean(),
+  voice_call: z.boolean(),
   reasoning_effort: reasoningField, // genel sohbette düşünme (RE); "" = model varsayılanı, Kapalı başlar (K1)
+  // Görüşme sesi (GSS): null = seçilmedi, görüşme Duru ile; uygunluk sunucuda (422 alanın altına)
+  voice: z.string().min(1).max(VOICE_ID_MAX).nullable(),
   collection_ids: z
     .array(z.string())
     .max(COLLECTIONS_MAX, limitError(k("En fazla {{max}} koleksiyon."), COLLECTIONS_MAX)),
@@ -66,8 +74,13 @@ export const generalAssistantSchema = z.object({
 export type GeneralAssistantFormValues = z.output<typeof generalAssistantSchema>
 
 /** PUT gövdesi. `sendReasoning`: düşünme seçimi ekranda mı (modelin yeteneği var); değilse anahtar gitmez, kayıtlı
- * değer değişmez. Gidince boş seçim `null` (boşaltır, sunucu varsayılanı; RE). */
-export function toGeneralAssistantBody(v: GeneralAssistantFormValues, sendReasoning: boolean): GeneralAssistantInput {
+ * değer değişmez. Gidince boş seçim `null` (boşaltır, sunucu varsayılanı; RE). `savedVoice`: kayıtlı görüşme sesi;
+ * ses yalnızca kullanıcı değiştirdiyse gider (GSS: kayıtlı ses sonradan uygunsuz olsa da öteki alanlar kaydedilir). */
+export function toGeneralAssistantBody(
+  v: GeneralAssistantFormValues,
+  sendReasoning: boolean,
+  savedVoice: string | null = null
+): GeneralAssistantInput {
   return {
     enabled: v.enabled,
     instructions: v.instructions,
@@ -79,7 +92,10 @@ export function toGeneralAssistantBody(v: GeneralAssistantFormValues, sendReason
     plan_mode_allowed: v.plan_mode_allowed,
     charts: v.charts,
     presentations: v.presentations,
+    voice_call: v.voice_call,
     ...(sendReasoning && { reasoning_effort: v.reasoning_effort || null }),
+    // Değişmediyse anahtar gitmez, kayıtlı değer aynen kalır; ekrandan boşaltma yok (Duru seçimi "duru" yazar)
+    ...(v.voice !== null && v.voice !== savedVoice && { voice: v.voice }),
   }
 }
 

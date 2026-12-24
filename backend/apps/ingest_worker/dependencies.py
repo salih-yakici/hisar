@@ -13,6 +13,7 @@ from apps.ingest_worker.adapters.no_gauge import NoGauge
 from apps.ingest_worker.adapters.vllm_gauge import VllmQueueGauge
 from apps.ingest_worker.config import IngestSettings
 from apps.ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS
+from apps.shared.wiring.tenants import PgTenantPresence
 from hisar_core import durable
 from hisar_core.db import make_engine
 from hisar_core.durable import DbosJobs, JobsClient
@@ -24,6 +25,8 @@ from modules.connections.services.tool_catalog_job import ToolCatalogJob
 from modules.connections.workflows.tool_catalog import PgToolCatalogScope
 from modules.conversations.adapters.pg_question_jobs import PgQuestionScope
 from modules.conversations.adapters.pg_retention import PgConversationRetentionScope
+from modules.conversations.adapters.s3_images import S3ImageStore
+from modules.conversations.services.image_sweep import ImageSweep
 from modules.conversations.services.question_topics import QuestionTopicsJob, TopicReport, TopicSettings
 from modules.conversations.services.retention import ConversationRetention
 from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
@@ -76,8 +79,9 @@ def wire(settings: IngestSettings) -> Wired:
     http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
     s3 = S3Config(settings.objectstore_endpoint, settings.documents_store_user, settings.documents_store_secret,
                   settings.objectstore_secure)
-    buckets = (S3Bucket(s3, settings.documents_bucket), S3Bucket(s3, settings.sandbox_bucket))
-    store = S3ObjectStore(buckets[0])
+    buckets = (S3Bucket(s3, settings.documents_bucket), S3Bucket(s3, settings.sandbox_bucket),
+               S3Bucket(s3, settings.conversations_bucket))
+    store, images = S3ObjectStore(buckets[0]), S3ImageStore(buckets[2])     # resim: süpürme kullanıcısı (GR K8)
     gauge = VllmQueueGauge(http, settings.vllm_metrics_url) if settings.vllm_metrics_url else NoGauge()
     throttle = Throttle(batch_size=defaults[Limit.EMBED_BATCH_SIZE], pause_ms=defaults[Limit.EMBED_BATCH_PAUSE_MS],
                         pause_queue_depth=defaults[Limit.INGEST_PAUSE_QUEUE_DEPTH])
@@ -91,6 +95,7 @@ def wire(settings: IngestSettings) -> Wired:
     topics = QuestionTopicsJob(directory, PgQuestionScope(sessions), embedder, TopicSettings(
         timedelta(days=settings.question_retention_days), settings.question_topic_min_people,
         settings.question_topic_similarity, embed_batch=defaults[Limit.EMBED_BATCH_SIZE]))
+    retention_scope = PgConversationRetentionScope(sessions, thread_events)
     schedules = [
         Schedule("knowledge.sweep_objects", "*/5 * * * *",
                  DocumentObjectSweep(directory, PgTenantJobScope(sessions, PgAuditLog), store).run),
@@ -100,7 +105,11 @@ def wire(settings: IngestSettings) -> Wired:
                  ToolCatalogJob(directory, PgToolCatalogScope(sessions), embedder).run),
         Schedule("conversations.question_topics", "15 3 * * *", _count(topics.run)),
         Schedule("conversations.retention", "*/5 * * * *",
-                 ConversationRetention(directory, PgConversationRetentionScope(sessions, thread_events), limits).run),
+                 ConversationRetention(directory, retention_scope, limits, images=images).run),
+        # Olaylı silmenin emniyet ağı (GR K6, K8, K9): saklama + 1 gün payı saatlik tur için yeterli; tur bütün
+        # `images/` önekini listeler
+        Schedule("conversations.sweep_images", "50 * * * *",
+                 ImageSweep(directory, PgTenantPresence(sessions), images, retention_scope, limits).run),
         Schedule("sandbox.sweep_objects", "*/5 * * * *",
                  SandboxObjectSweep(directory, S3SandboxObjects(buckets[1]), limits).run),
         Schedule("voice.synthesis_retention", "40 3 * * *",

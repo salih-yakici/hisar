@@ -4,25 +4,47 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from apps.portal_api.api.conversations.project_schemas import ProjectSharingOut
 from apps.portal_api.api.schemas import OutModel
-from modules.conversations.contract import ActionOutcome, TargetKind
+from modules.conversations.contract import (
+    PROJECT_INSTRUCTIONS_MAX,
+    PROJECT_NAME_MAX,
+    PROJECT_PROMPT_BODY_MAX,
+    PROJECT_PROMPT_NAME_MAX,
+    ActionOutcome,
+    ProjectAccess,
+    TargetKind,
+)
+
+# Portal ileti şema tavanı (GSA): saklama CHECK'i ve agent-service ileti tavanıyla aynı; asıl sınır kurumun
+# `chat_message_max_chars` kısıtı (422 `validation_error`). Gömülü pencere `ChatIn` / `ChatMessageIn` ile 4.000'de kalır
+PORTAL_CONTENT_MAX = 100_000
 
 
 class GeneralChatIn(BaseModel):
     """Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır)."""
-    message: str = Field(min_length=1, max_length=4000)
+    message: str = Field(min_length=1, max_length=PORTAL_CONTENT_MAX)     # asıl sınır kurumdan
     conversation_id: UUID | None = None
     attachment_ids: list[UUID] = Field(default_factory=list[UUID], max_length=10)   # ADR-038; sınır kısıtlardan
+    project_id: UUID | None = None    # KPA: yeni sohbet bu kişisel projede (devamda konuşmanın kendi projesi)
+
+    @model_validator(mode="after")
+    def _project_only_new(self):
+        if self.project_id is not None and self.conversation_id is not None:
+            raise ValueError("project_id yalnızca yeni sohbette (conversation_id olmadan)")
+        return self
 
 
 class AttachmentOut(OutModel):
-    """Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez."""
+    """Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez. Resimde (GR) `image` true, `chars` 0;
+    resmin kendisi ve nesne anahtarı hiçbir yanıtta dönmez."""
     id: UUID
     filename: str
     chars: int
     truncated: bool                   # metin konuşma sınırında kırpıldı
+    image: bool | None = None         # resim eki (ad çipinde simge); metin ekinde boş
 
 
 class ChatMessageIn(BaseModel):
@@ -35,11 +57,17 @@ class ChatIn(BaseModel):
     action: "ChatActionIn | None" = None      # gömülü pencere: onay kartındaki karar (ADR-046)
 
 
+class PortalChatMessageIn(BaseModel):
+    """Portalın durumsuz sohbet iletisi (GSA): gömmenin `ChatMessageIn`'inden ayrı; asıl sınır kurumdan."""
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=PORTAL_CONTENT_MAX)
+
+
 class PortalChatIn(BaseModel):
     """Portal sohbeti (ADR-032): ya konuşma geçmişiyle `{message, conversation_id?}` (sunucuda saklanır; yoksa
     yeni konuşma açılır) ya da durumsuz `{messages}` (taslak deneme; saklanmaz). İkisi birden olmaz."""
-    messages: list[ChatMessageIn] | None = Field(default=None, min_length=1, max_length=20)
-    message: str | None = Field(default=None, min_length=1, max_length=4000)
+    messages: list[PortalChatMessageIn] | None = Field(default=None, min_length=1, max_length=20)
+    message: str | None = Field(default=None, min_length=1, max_length=PORTAL_CONTENT_MAX)   # asıl sınır kurumdan
     conversation_id: UUID | None = None
     attachment_ids: list[UUID] = Field(default_factory=list[UUID], max_length=10)   # ADR-038; sınır kısıtlardan
     action: "ChatActionIn | None" = None    # onay kartındaki karar (ADR-040); yalnızca kayıtlı konuşmada
@@ -56,7 +84,7 @@ class PortalChatIn(BaseModel):
             raise ValueError("action yalnızca conversation_id ile")
         return self
 
-    def stateless(self) -> list[ChatMessageIn]:
+    def stateless(self) -> list[PortalChatMessageIn]:
         """Durumsuz kipin mesajları: `message` yoksa doğrulayıcı `messages`'ı zorunlu kılar."""
         if self.messages is None:
             raise ValueError("durumsuz sohbette messages gerekli")
@@ -160,6 +188,9 @@ class ConversationOut(OutModel):
     message_count: int
     created_at: datetime
     updated_at: datetime
+    project_id: UUID | None = None    # kişisel projenin sohbeti (KPA); proje dışında ve erişim kalkınca boş
+    project_name: str | None = None
+    project_lost: bool = False        # projenin paylaşımı kalktı (PPY); silinen projede yanlış
 
 
 class ConversationMessageOut(OutModel):
@@ -227,3 +258,84 @@ class ModelOut(OutModel):
     kind: Literal["chat", "embedding", "transcription", "speech", "rerank"]
     context: int | None = None          # ses modelinde yok
     dimensions: int | None = None       # yalnızca gömme modelinde
+
+
+class ImageInputSettingIn(BaseModel):
+    """Kurumun sohbette resim anahtarı (GR, K4). Kurum ve kişi yalnızca oturumdan (§7.17); başka alan kabul edilmez."""
+    model_config = ConfigDict(extra="forbid")
+    allowed: bool
+    reason: str | None = Field(default=None, max_length=300,
+                               description="Denetim kaydındaki gerekçe; boşsa \"kurum ayarı\"")
+
+
+class ImageInputSettingOut(BaseModel):
+    """Kurumun yeni değeri; okuma `GET /tenants/me` `limits.image_input_allowed`."""
+    allowed: bool
+
+
+# --- kişisel projeler (KPA, ADR-110) ----------------------------------------------------------------------
+# Şema tavanları saklama CHECK'inden (sözleşme sabiti); asıl talimat sınırı kurumun `project_instructions_chars`'ı
+# (422 `validation_error`)
+
+
+class ProjectIn(BaseModel):
+    name: str = Field(min_length=1, max_length=PROJECT_NAME_MAX)
+    instructions: str = Field(default="", max_length=PROJECT_INSTRUCTIONS_MAX)
+
+
+class ProjectPatchIn(BaseModel):
+    """Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`."""
+    name: str | None = Field(default=None, min_length=1, max_length=PROJECT_NAME_MAX)
+    instructions: str | None = Field(default=None, max_length=PROJECT_INSTRUCTIONS_MAX)
+    version: int | None = None
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.name is None and self.instructions is None:
+            raise ValueError("name ya da instructions gerekli")
+        return self
+
+
+class ProjectOut(OutModel):
+    """Kişisel proje. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).
+    `conversation_count`: isteyenin projedeki sohbet sayısı. `access`: isteyenin yetkisi. `owner_email` yalnızca
+    başkasının projesinde; `sharing` paylaşılmamış projede ve paylaşım kapalıyken yok, yalnızca sayı taşır."""
+    id: UUID
+    name: str
+    instructions: str
+    conversation_count: int
+    created_at: datetime
+    updated_at: datetime
+    access: ProjectAccess | None = None
+    owner_email: str | None = None
+    sharing: ProjectSharingOut | None = None
+    can_leave: bool | None = None
+    version: int | None = None
+
+
+class ProjectPromptIn(BaseModel):
+    """Hazır prompt (PPY). Metnin asıl sınırı kurumun `chat_message_max_chars`'ı."""
+    name: str = Field(min_length=1, max_length=PROJECT_PROMPT_NAME_MAX)
+    body: str = Field(min_length=1, max_length=PROJECT_PROMPT_BODY_MAX)
+
+
+class ProjectPromptPatchIn(BaseModel):
+    """Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`."""
+    name: str | None = Field(default=None, min_length=1, max_length=PROJECT_PROMPT_NAME_MAX)
+    body: str | None = Field(default=None, min_length=1, max_length=PROJECT_PROMPT_BODY_MAX)
+    version: int | None = None
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.name is None and self.body is None:
+            raise ValueError("name ya da body gerekli")
+        return self
+
+
+class ProjectPromptOut(OutModel):
+    id: UUID
+    name: str
+    body: str
+    created_at: datetime
+    updated_at: datetime
+    version: int | None = None

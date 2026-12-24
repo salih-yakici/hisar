@@ -152,7 +152,7 @@ from modules.studio.contract.template_catalog import (
     CatalogVersion,
     TemplateCatalogAdmin,
 )
-from modules.studio.contract.templates import Evaluation, Template, TemplateUpdate
+from modules.studio.contract.templates import Evaluation, HowItWorksStep, Template, TemplateUpdate
 from modules.studio.contract.tenant_skills import (
     ScanWarning,
     SkillContent,
@@ -284,6 +284,7 @@ __all__ = [
     "GeneralSwitch",
     "Granted",
     "GuardProfileReferences",
+    "HowItWorksStep",
     "Issue",
     "IssueKind",
     "IssueTarget",

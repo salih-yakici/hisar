@@ -123,6 +123,7 @@ geçerlidir; karar metinleri değişmez.
 | 107 | Asistanın web araması: platform anahtarlı Brave Search (WA, 2026-12-16) | geçerli |  |
 | 108 | Sunum motoru: `docgen` modülü ve `docgen-service` (SM, 2026-12-18) | geçerli | GY eki: kurum sunum anahtarı |
 | 109 | Planla-yürüt: canlı plan, sıralı alt görev yürütmesi (PY A0.1, 2026-12-18) | geçerli |  |
+| 110 | Kişisel proje alanı: proje = kalıcı talimat + sohbetler (KPA A4, 2026-12-20) | geçerli | Ek 1 (PPY): paylaşım, hazır prompt'lar |
 
 - **Eski adlar (EN planı, `505bebb2`):** `genel-asistan` → `general-assistant`, `skill_oku` → `read_skill`,
   `arac_ara` → `search_tools`, `asistana_sor` → `ask_assistant`, `hatirla` → `remember`, `tl_onayi.py` →
@@ -1304,6 +1305,25 @@ yargıçlar bozulur, asistan başına değer verilemez); modele özgü `chat_tem
 kurum üst sınırı. Geri dönüş: tablo silinirse alan ekrandan kalkar, kayıtlı değerler gönderilmez. Plan
 `docs/planlar/RE.md`, kayıt `docs/denetim/2026-12-19-re.md`.
 
+**Ek (GR, 2026-12-20; TL: "Gr ekleri uygundur."): görsel girdi.** Sohbet modeli `models.toml`'da `[…models."<anahtar>".vision]` alt tablosuyla
+resim kabul ettiğini, istek başına en çok resmi (`max_images`), yüklemede küçültme kenarını (`max_side`) ve resim
+başına bağlam tahminini (`image_tokens`, ölçülen) bildirir. Tablo varsa vLLM argümanlarında `--language-model-only`
+yoktur; `--limit-mm-per-prompt` görüntü sayısını `max_images`'a eşit verir ve modelin öteki bütün kiplerini (en az
+video ve ses) açıkça 0 yazar, çünkü vLLM'de yazılmayan kip 999'dur; `--allowed-media-domains` yalnızca hiç
+çözülmeyen ayrılmış adı (`hisar.invalid`, RFC 2606) içerir, çünkü boş liste bütün alanlara izin verir;
+`--allowed-local-media-path` ve `--enable-mm-embeds` yoktur. Tablo yoksa `--language-model-only` zorunludur. Katalog
+bu tutarlılığı açılışta denetler, tutmazsa açılmaz. Resim modele yalnızca isteğin içinde, `data:` adresiyle gider;
+model ağa çıkmaz (vLLM izin listesi, agent-service kuralı, geçit kuralı, GPU sunucusunun kapalı ağ çıkışı). Kurum
+`image_input_allowed` kısıtıyla (önerilen varsayılan 1, TL 2026-12-19 K4; kurumun kararı, operatör değiştiremez)
+görsel girdiyi bütün yollarda kapatır. Karar agent-service'te her istekte (portal, asistan API'si, doğrudan model
+API'si; LiteLLM'den önce) ve harness'te her koşuda verilir; kısıt okunamazsa istek reddedilir. Geçit kuralı
+(guard-service, LiteLLM Generic Guardrail API'nin `images` alanı) ek katmandır: LiteLLM korumayı yalnızca metin ya
+da araç çağrısı içeren istekte çağırır ve koruma servisine ulaşamazsa isteği geçirir, bu yüzden tek başına yeterli
+sayılmaz. Kural profilden ve kurumun korumayı kapatmasından bağımsızdır. Koruma resmin içeriğini denetlemez, cevap
+metni denetlenir. Reddedilenler: `http` adresli resim (modelin ağa çıkması); yaptırımın yalnızca geçit katmanında
+olması (resim-tek istekte çağrılmaz, arızada açık); OCR. Geri dönüş: `--language-model-only` geri gelir, tablo
+silinir; ekranda resim kabulü kalkar. Plan `docs/planlar/GR.md`, kayıt `docs/denetim/2026-12-19-gr.md`.
+
 ---
 
 ## ADR-027 — Keycloak giriş ve e-posta teması: keycloak.v2 üstüne marka, kayıt Keycloak'ta kalır
@@ -1816,6 +1836,26 @@ görebilir; kırpma kullanıcıya söylenir. API ve gömülü pencerede ek yok.
 **Ek (GY, 2026-12-18).** Madde 2 ("konuşmanın bütün ekleri her soruda modele gider") genel sohbette kurumun dosya
 ekleme anahtarına bağlıdır: anahtar kapalıyken yeni ek bağlanmaz, önceki ekler de modele ve sandbox'a gitmez
 (silinmez; ADR-037 GY eki).
+
+**Ek (GR, 2026-12-20; TL: "Gr ekleri uygundur."): sohbette resim.** Sohbet eki PNG, JPEG ya da WebP resim olabilir. Yükleme ucu hedef asistanı
+bilmez: yüklemede biçim ve kurum anahtarı denetlenir, modelin resmi görüp görmediği gönderimde (agent-service, 422
+`image_input_unsupported`) ve ekranda denetlenir. Resim `hisar_core.images` ile biçim izin listesiyle açılır, ilk
+karesi alınır, yönü düzeltilir, `max_side`'a küçültülür ve meta verisiz WebP'ye yeniden kodlanır; metin çıkarılmaz.
+Resim conversations modülünün `conversations` kovasında `images/<kurum>/<kişi>/<ek>` anahtarıyla saklanır; anahtar
+sunucuda üretilir. Portal-api yazar ve siler, agent-service ile runs-worker yalnızca okur, ingest-worker süpürür;
+her biri ayrı nesne deposu kullanıcısıyla, sandbox kurulumundan bağımsız. Resim konuşmayla aynı süre durur (TL
+2026-12-19, K6, K8): konuşma silinince (tek tek, toplu, asistan ya da koleksiyon silinince, saklama süresiyle) ve
+kişi kurumdan çıkarılınca (`platform.user_removed`) olayla silinir; emniyet ağı olarak süpürücü
+`conversation_retention_days` + 1 günden eski nesneyi, satırı olmayan nesneyi ve kurum dizininde olmayan kurumun
+önekini (K9; dizin boş ya da okunamazsa silmez) siler. Resim her turda ek iletisinin içinde modele gider; checkpoint'te, koşu kaydında ve iş kuyruğu
+girdisinde bayt değil başvuru durur, bayt yalnızca ana model çağrısında ara katmanda eklenir. Görmesiz model, yedek
+model, ön karar, özet, alt görev ve alt asistan resmin yerine adını alır. Asistan API'sinde yalnızca
+`/v1/chat/completions` (TL K5) kullanıcı iletisi metin ve `data:` resim parçası taşıyabilir; resim aynı temizlemeden
+geçer, istek süresince bellektedir, saklanmaz. `/v1/runs`, Agent Protocol ve gömülü sohbet metin kalır. İçerik
+loglanmaz. Reddedilenler: sandbox ham ek deposu (24 saat, sandbox kurulumuna bağlı, konuşmayla silinmez); baytın
+checkpoint'te tutulması; yeni tablo. Geri dönüş: kurum anahtarı varsayılanı 0 yapılır ya da ek düğmesinin resim
+kabulü kaldırılır; saklı resimler süpürücüyle konuşma saklama süresinde biter. Plan `docs/planlar/GR.md`, kayıt
+`docs/denetim/2026-12-19-gr.md`.
 
 ## ADR-039 — Asistan avatarı ve asistanlara özgü kart görseli
 
@@ -5970,6 +6010,46 @@ Geri dönüş koşulu:
 - kurum anahtarının kötüye kullanımı ya da unutulup açık kalması görülürse süreli kapatma ve operatör uyarısı ayrı
   planla eklenir (kapsam dışı bırakıldı).
 
+**Ek 7 — `/v1/completions` dışarıya kapalı (LHR, 2026-12-20; plan `docs/planlar/LHR.md` sürüm 3 @ f2f5ee0c, kayıt
+`docs/denetim/2026-12-20-lhr.md` §3, §8, §12, §13; TL istisnası 2026-12-20, "tamam kapat uygundur.").**
+1. Madde 11'deki "uç açık kalır" yalnızca iç ağ için geçerli kalır. `api.*` girişinde `POST /v1/completions` ve
+   LiteLLM'in eşdeğer yolları (`/completions`, `/engines/<x>/completions`, `/openai/deployments/<x>/completions`)
+   kapalıdır: Traefik öteki kapalı yollarla aynı düz metin 403'ü döner (JSON gövdesi yok, yeni Hisar hata kodu yok).
+   Madde 11'in iç ağdaki denetim cümlesi ve Reddedilenler'deki "`/v1/completions`'ı kapatmak (çalışmayı bozar)"
+   satırı tarihçe olarak kalır; dış giriş için bu ek geçerlidir. Yerine `POST /v1/chat/completions` (düz model adı,
+   `messages`) kullanılır.
+2. Ölçüm (yalnız sayı, iki pencere ayrı):
+   - harcama kaydı: 65,1 gün (en eski satır 2026-10-16, sistemin ilk günü; kaydın kapsamı sistemin tüm ömrü), kurum
+     takımlarının `text_completion` / `atext_completion` toplamı 0;
+   - Traefik erişim logu: 6,3 gün (Loki saklama 1 hafta), `api.*` `/v1/completions` isteği 0, 401 dışı istek 0.
+3. 90 gün kuralından sapma (public-api şart 1; TL istisnası): kayıt 90 günü kapsamıyor, çünkü sistem 65 gündür
+   çalışıyor; 90 gün beklemek kurum kullanımı 0 iken dışarıya açık bir koruma atlatmasını (karışık dizi istemde
+   sözlük öğesi girdi denetimine girmeden modele gidebilir; kayıt §3 — bugünkü sağlayıcıda istek 400 ile reddedildi,
+   kayıt §15, ama bu sağlayıcının davranışına bağlı) ve biçimsiz istemin hata iletisine düşmesini
+   (`main.py:7457`, `prompt=`) o süre açık tutardı. Bu yüzden 30 gün ön duyuru yoktur; duyuru satırı docs/03 › Dış
+   sözleşme değişiklikleri'nde "LHR sürümü" tarihiyle (sunucuda `update.sh` günü; gün kayıtta tarihle) yazılır.
+   ADR-099 madde 6 istisnası (TL, 2026-12-20, "ADR-099 istisnası uygun."): uç `/v2` olmadan kaldırılır; gerekçe koruma
+   atlatması ve kurum kullanımı 0. Ucun dışarıya açık
+   kaldığı pencere kayıtta iki tarihle durur (adım 0 koşusu → sunucuda yürürlük günü).
+4. İç ağ açık risk: iç ağdan gelen biçimsiz istem `main.py:7457`'de istemi hata iletisine yazar; `prompt=[…]` biçimi
+   LiteLLM'in harcama kaydı süzgecinden geçer, harcama kaydında süresiz (saklama ayarı yok), Langfuse'ta kendi saklama
+   süresince kalır. Müşteri denetimindeki bileşenlerin (sandbox, MCP ve webhook çıkış vekilleri) geçide erişemediği
+   adım 0 kaydındadır (§14); geçmiş kayıtlarda müşteri içeriği taşıyan eşleşme yoktur (§15); öteki iç servislerin hangi biçimi ilettiği ölçülmedi. Kabul TL'de (kayıt §6, §13).
+
+Gerekçe: TL isteği "litellm işi" (LHR); security bulgusu (kayıt §3): uçta dışarıya açık koruma atlatması; ölçüm
+sistemin tüm ömründe kurum kullanımı ve dış trafik göstermiyor. Kapatma LiteLLM'e dokunmaz, Traefik yapılandırmasıdır
+(yama yok).
+
+Reddedilenler:
+- ön çağrı kancası (B: yalnız `str` / `list[str]` istem, öteki biçimler 400) + 30 gün duyuru: kullanım 0 iken geçide
+  kendi kodumuzu sokar ve açığı duyuru süresince açık tutar;
+- 90 gün dolana kadar bekleyip kapatmak (C): kapsam şartı yalnızca takvimle dolar, ölçüm sonucunu değiştirmez; açık o
+  süre boyunca sürer.
+
+Geri dönüş koşulu: kapatma geri alınabilir yapılandırmadır (`infra/traefik/dynamic.yml` satırı), ama şikâyette uç
+yeniden açılmaz, çünkü koruma atlatması sürer; kurum `/v1/chat/completions`'a yönlendirilir. Gerçek ihtiyaç
+kanıtlanırsa B (kanca) yeni plan sürümü ve tasarım kapısıyla gelir (public-api §8 şart 6 o sürümde aynen geçerli).
+
 ---
 
 ## ADR-105 — Tek akış: tek plan, tek tasarım turu, tek kontrol; ajan hook'ları (HG, 2026-12-14)
@@ -6375,3 +6455,100 @@ gelir. Genel asistan `when_needed` kalır, kurumun `plan_mode_allowed` anahtarı
 asistanlar ve sürümleri değişmez, göç yoktur. Gerekçe: PY sunucu ölçümünde (A0.1, kabul 8) çok adımlı sette
 `when_needed` plansız koşunun altında kaldı; plan modu, sahibinin bilerek açtığı ayar olur. Şablon kartında
 "mod belirtilmedi" ayrımı (`plan_mode_given`) kalkar: modu yazmayan şablon `off` döner.
+
+## ADR-110 — Kişisel proje alanı: proje = kalıcı talimat + sohbetler (KPA A4, 2026-12-20)
+
+> **Ek 1 (PPY, 2026-12-23) değiştirir:** madde 1 (yalnızca sahibi görür, bileşik sahiplik anahtarı) ve Sonuç'taki "Yeni izin
+> yok", "Paylaşım yok".
+
+**Durum:** kabul (TL 2026-12-20, "Onaylıyorum"). Plan `docs/planlar/KPA.md`. ADR-032 (konuşma geçmişi) ve ADR-037 (genel asistan)
+üzerine kurulur.
+
+**Bağlam.** Kurum çalışanı aynı konuda tekrar tekrar aynı bağlamı yazıyor. Genel sohbette kişiye ait, kalıcı
+talimatlı bir çalışma alanı yok. Koruma geçidi sistem iletisini yargılamaz (KYR); kullanıcının yazdığı metin sistem
+istemine ilk kez giriyor.
+
+**Karar.**
+1. **Proje conversations modülündedir** (`projects`): sahibi tek kullanıcıdır; kurum yöneticisi dahil başkası
+   göremez (404). Proje sohbetinin sahibi projenin sahibiyle aynıdır; veritabanında bileşik yabancı anahtarla
+   zorlanır. Kullanıcı kaldırılınca `users` CASCADE ile gider.
+2. **Proje yalnızca genel sohbette** (`target_kind = 'general'`) kullanılır. Asistan sohbetinde proje yoktur.
+3. **Kalıcı talimat** koşu bağlamıyla (`hisar_project`) harness'a geçer; yalnızca portal sohbet anahtarı, portal
+   kanalı ve genel hedefte okunur. İstemde genel asistan talimatının ardına, kurum talimatlarından önce girer; kurum
+   talimatı en sonda kalır. Proje yoksa istem değişmez.
+4. **Talimat kayıtta Koruma Servisi'yle denetlenir** (girdi tarafı, kurumun koruma ayarıyla). Metin saklanmaz,
+   loglanmaz; engel `content_blocked`. Kayıttan sonra kurumun koruma ayarı sıkılaşırsa kayıtlı talimat yeniden
+   denetlenmez, kullanıcı yeniden kaydedene kadar istemde kalır (sistem iletisi geçitte yargılanmadığı için bilinen
+   boşluk; kullanımda yeniden denetim ayrı TL kararıdır).
+5. **Kısıt:** `projects_per_user` (0 = kurumda kapalı) ve `project_instructions_chars`, `infra/limits.toml` + panel.
+6. **Saklama:** proje sohbetleri `conversation_retention_days`'e tabidir; proje kullanıcı silene kadar durur; proje
+   silinince sohbetleri de silinir.
+7. Dosyalar (KPA-2), Çıktılarım (KPA-3), ön ayar ve kişisel şablon (KPA-4) bu ADR'ye ek olarak gelir.
+
+**Sonuç.** Yeni izin yok (`conversations.chat.use`). Paylaşım yok (ürün planı K9). RLS'e kullanıcı bağlamı
+eklenmez; kullanıcı ayrımı uygulamada ve bileşik anahtarda.
+
+**Reddedilenler.**
+- Projeyi harness `store`'da (bellek ad alanı) tutmak: bellek anlamsal arama içindir; CRUD, sahiplik ve CASCADE
+  silme vermez.
+- Studio'da "kişisel asistan": asistanın yayın, sürüm ve kaynak kademesi yükü kişisel çalışma alanına uymaz.
+- Talimatı kullanıcı iletisine gömmek: her turda yinelenir, konuşma geçmişini ve özetini kirletir.
+- Geçide sistem metnini yargılatmak: KYR kararını (sistem iletisi yargılanmaz) bozar, her isteğe ek yargıç maliyeti
+  getirir; talimat bunun yerine kayıtta denetlenir (madde 4).
+- RLS'e kullanıcı bağlamı: `hisar_core` değişikliğidir, KPA kapsamı dışında; sahiplik bileşik yabancı anahtarla
+  veritabanında zaten zorlanır (madde 1).
+- Ayrı açma / kapama anahtarı (`GeneralSwitch` sütunu): sayı kısıtı zaten gerekli; `projects_per_user = 0` göçsüz ve
+  ikinci anahtarsız kapatır (`tasks_per_tenant` emsali).
+
+**Geri dönüş koşulu.** Şu durumlardan biri görülürse ADR eki ve TL kararıyla yeniden açılır:
+- Sunucudaki projeli istem ölçümünde (KPA adım 6) proje talimatının kurum talimatını ya da kurum koruma kuralını
+  aştığı en az bir örnek çıkarsa: madde 3'teki sıra ve madde 4'teki yalnızca kayıtta denetim yeniden değerlendirilir
+  (kullanımda yeniden denetim seçeneği dahil).
+- Proje dışı genel sohbette istem bugünküyle bayt bayt aynı kalmazsa (KPA Kabul 2 testi): madde 3 geri alınır.
+- Kurum yöneticisinin projeye erişimi ya da proje paylaşımı (KPA K2, ürün planı K9) TL kararıyla istenirse: madde 1 ve
+  Sonuç'taki "paylaşım yok" yeniden yazılır.
+- RLS'e kullanıcı bağlamı başka bir işle `hisar_core`'a girerse: kullanıcı ayrımı RLS'e taşınır.
+Özellik geri alınmadan kurumda `projects_per_user = 0` ile kapatılır; kapalıyken talimat istemden çıkar.
+
+**Ek 1 — proje paylaşımı ve hazır prompt'lar (PPY, 2026-12-23; plan `docs/planlar/PPY.md` sürüm 2 @ 848e1878, kayıt
+`docs/denetim/2026-12-23-ppy.md`; TL onayı: 2026-12-23 — "Uygundur").** Geri dönüş koşulundaki "proje paylaşımı TL kararıyla
+istenirse" gerçekleşti. Madde 1'in "başkası göremez" cümlesi, bileşik sahiplik anahtarı ve Sonuç'taki "Paylaşım yok",
+"Yeni izin yok" bu ekle değişir; öteki maddeler geçerlidir.
+1. **Paylaşım.** Projenin tek sahibi vardır. Sahip projeyi kişiyle ya da grupla (alt gruplarıyla) görüntüleme veya
+   düzenleme yetkisiyle paylaşır; tüm kuruma yalnızca görüntülemeyle ve `conversations.projects.share_org` izniyle açar.
+   Paylaşımı değiştirmek ve projeyi silmek sahibindedir. Yetkisi olmayan herkes, kurum yöneticisi dahil, 404 alır.
+2. **Özne kişi de olabilir.** Kurum kaynaklarında özne yalnızca gruptur ve bağ kaydın yanındaki dizidedir (ANAYASA §7.18;
+   YT3 K2 ve K6). Bu kural asistan, koleksiyon, bağlantı, kurulum ve ses için aynen geçerlidir. Proje kurum kaynağı değil,
+   kişinin kaydıdır (§7.18 › Kişisel kayıt); sahibi iş arkadaşını doğrudan seçer. Bu yüzden K2 ve K6'dan ayrılır: bağ ayrı
+   tabloda (`project_shares`) durur, `RESOURCES` defterine girmez, yöneticinin Kaynaklar ekranında adı görünmez. Grup silinince
+   paylaşımları aynı işlemde `GroupReferences` ile temizlenir. Herkesi kapsayan bir gruba verilen yetki tüm kuruma açma
+   iznini gerektirmez; bilinen sınırdır.
+3. **Sohbetler kişiye özeldir.** Proje sahibi ve paylaşılan kişiler birbirinin sohbetini görmez; geri bildirim (ADR-036) ve
+   sesli görüşme yazısının bugünkü kuralları sürer. Erişim biterse, proje ya da sahibi silinirse
+   başkalarının sohbetleri projesiz kalır (`ON DELETE SET NULL (project_id)`); sahibin proje sohbetleri projeyle silinir.
+4. **Yetki her iletide yeniden okunur.** Erişimi kalmayan kişinin iletisine proje talimatı eklenmez.
+5. **Talimat en çok 20.000 karakterdir** ve kayıtta bütünüyle denetlenir: Koruma Servisi uzun metni pencere pencere
+   yargılar (6.000 karakter, 1.300 örtüşme), bir pencere denetlenemezse kayıt reddedilir. Tavan `guard_check_max_chars` varsayılanına bağlıdır.
+6. **Başkasının yazdığı ya da yazabildiği talimat.** Şu üç durumdan biri varsa koşu paylaşılmış sayılır: çağıran sahibi
+   değildir; projede düzenleme yetkisi verilmiş biri vardır; kayıtlı talimatı son değiştiren sahibi değildir
+   (`projects.instructions_by_other`). Üçüncüsü yalnızca sahip talimatı değiştirip kaydedince kalkar; düzenleyenin
+   ayrılması, yetkisinin, hesabının ya da grubunun silinmesi onu kaldırmaz. Paylaşılmış koşuda istem başlığı metnin
+   paylaşılan projeden geldiğini söyler ve kullanıcı belleği kapalıdır: talimat kişinin belleğine kalıcı not yazdıramaz.
+   Kurum talimatının üstünlüğü ve yeri (madde 3) değişmez.
+7. **Hazır prompt'lar** (`project_prompts`) kullanıcı iletisine gider, sistem istemine girmez; kayıtta değil, gönderilince
+   geçitte denetlenir. Ekleme ve değiştirme düzenleme yetkisi, kullanma görüntüleme yetkisi ister.
+8. **Kişi araması** yalnızca paylaşım içindir: e-posta ve grup yolu döner, hız sınırlıdır; arama metni istek gövdesinde
+   gider, loglanmaz.
+
+Reddedilenler: YT3 K6'nın dizi sütunları (kişi öznesinde yabancı anahtar ve silme temizliği vermez); YT3 K2'nin "tek
+kişilik grup" yolu (grubu yalnızca yönetici açar; her paylaşım yöneticiye iş çıkarır ve gruplar çoğalır); talimatın son
+yazarının kimliğini saklamak (hesap silinince bilgi kaybolur, ek kişisel veridir); `GET /users`'ı herkese
+açmak (rol ve izin sızar); tüm kuruma düzenleme yetkisi; sohbetleri projeyle birlikte silmek (kişi kendi çalışmasını
+habersiz kaybeder).
+
+Bilinen boşluk: madde 4'teki "kayıttan sonra sıkılaşan koruma eski talimatı yeniden denetlemez" sınırının etkisi
+paylaşılan projede başkalarına da uzanır.
+
+Geri dönüş koşulu: paylaşılan talimatla ölçümde kurum kuralının aşıldığı ya da kanaryanın sızdığı tek örnek çıkarsa madde 6
+yeniden açılır. `project_shares_max = 0` tüm kurum dahil bütün paylaşımları etkisiz kılar, satırları
+silmez; projelerin tamamı `projects_per_user = 0` ile kapatılır.

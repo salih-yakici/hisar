@@ -5,8 +5,8 @@ import { WEB_SEARCH_TOOL } from "@/lib/web-search/api"
 export const PRESENTATION_TOOL = "create_presentation"
 
 /** Yerleşik araçlar (docs/07): ad backend ile aynı, label/help çeviri anahtarı. Fark, şablon ve özet görünümleri
- * etiketi buradan okur; `web_search` ve `create_presentation` Araçlar kutucuklarında değil, kendi kartlarında (WA
- * `WebSearchCard`, SM `PresentationCard`). */
+ * etiketi buradan okur. Sihirbazda her biri tek satır (ATA): belge araçları `DOCUMENT_TOOLS`, Hesapla `CALCULATE_TOOL`;
+ * `web_search` ve `create_presentation` kendi satır bileşenlerinde (WA `WebSearchCard`, SM `PresentationCard`). */
 export const TOOLS = [
   {
     name: "search_documents",
@@ -36,5 +36,10 @@ export const TOOLS = [
   },
 ] as const
 
-/** Araçlar bölümündeki kutucuklar: kendi kartı olan araç hariç. */
-export const CHECKBOX_TOOLS = TOOLS.filter((x) => x.name !== WEB_SEARCH_TOOL && x.name !== PRESENTATION_TOOL)
+type BuiltinTool = (typeof TOOLS)[number]
+const isDocumentTool = (x: BuiltinTool) =>
+  x.name === "search_documents" || x.name === "list_documents" || x.name === "get_document"
+/** Belge araçları (koleksiyonlarda arama, listeleme, okuma): sihirbazda belge satırları. */
+export const DOCUMENT_TOOLS = TOOLS.filter(isDocumentTool)
+/** Hesapla aracı: Yetenekler › Araçlar › Hesap ve kod. */
+export const CALCULATE_TOOLS = TOOLS.filter((x) => x.name === "calculate")

@@ -45,6 +45,9 @@ const PERMISSION_LABELS: Record<Perm, string> = {
   "conversations.feedback.review": k("Geri bildirimden öneri al, uygula"),
   "conversations.insights.view": k("Soru içgörülerini gör"),
   "conversations.insights.manage": k("Soru içgörüsü ayarını değiştir"),
+  "conversations.projects.share_org": k(
+    "Projeyi tüm kuruma aç (yalnızca görüntüleme); herkesi kapsayan bir departmanla paylaşmak bu izni gerektirmez"
+  ),
   "evaluation.view": k("Değerlendirme setlerini ve koşuları gör"),
   "evaluation.manage": k("Değerlendirme seti ve koşuları yönet"),
   "harness.tasks.create": k("Görev oluştur; kendi görevlerini yönet"),

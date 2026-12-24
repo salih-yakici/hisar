@@ -294,5 +294,18 @@
   "Dosya bir PowerPoint sunusu ya da şablonu değil.": "The file isn't a PowerPoint presentation or template.",
   "Şablonda desteklenmeyen içerik var.": "The template contains unsupported content.",
   "Şablonda gerekli yerleşimler yok.": "The template is missing required layouts.",
-  "Şablonda şu yerleşimler yok: {{names}}.": "The template is missing these layouts: {{names}}."
+  "Şablonda şu yerleşimler yok: {{names}}.": "The template is missing these layouts: {{names}}.",
+  "Bu asistan resim okuyamıyor. Resmi kaldır ya da resim okuyabilen bir asistan seç.": "This assistant can't read images. Remove the image or pick an assistant that can read images.",
+  "Kurumunuzda sohbette resim kapalı. Kurum yöneticisi Ayarlar › Kurum bölümünden açabilir.": "Images in chat are turned off in your organization. An organization admin can turn them on under Settings › Organization.",
+  "Resim şu an kaydedilemiyor; biraz sonra tekrar dene.": "The image can't be saved right now; try again in a moment.",
+  "Bu proje silinmiş olabilir ya da seninle paylaşılmıyor. Projeyi yalnızca sahibi ve paylaştığı kişiler açar; kurum yöneticiliği tek başına yetmez. Açman gerekiyorsa proje sahibinden seni eklemesini iste.": "This project may have been deleted, or it isn't shared with you. Only its owner and the people it's shared with can open it; being an organization admin isn't enough on its own. If you need it, ask the project owner to add you.",
+  "Bu hazır prompt bulunamadı; silinmiş olabilir. Sayfayı yenileyip tekrar dene.": "This saved prompt wasn't found; it may have been deleted. Refresh the page and try again.",
+  "Bu projeye daha fazla hazır prompt eklenemiyor. Yer açmak için kullanmadığın bir hazır prompt'u sil; sınırı kurum yöneticin belirler.": "No more saved prompts can be added to this project. To make room, delete one you no longer use; your organization admin sets the limit.",
+  "Sen düzenlerken bu proje değişti, bu yüzden değişikliğin kaydedilmedi. Projenin güncel hâline bakıp yeniden kaydet.": "This project changed while you were editing, so your change wasn't saved. Check the project's current state and save again.",
+  "Kurumunda proje paylaşımı kapalı. Paylaşımlar silinmedi; yeniden açılınca geri gelir. Kendi projelerini kullanmaya devam edebilirsin; paylaşımın açılması için kurum yöneticine yaz.": "Project sharing is turned off in your organization. Shares weren't deleted; they come back when sharing is turned on again. You can keep using your own projects; ask your organization admin about turning sharing on.",
+  "Proje sınırına ulaştın. Yeni proje açmak için kullanmadığın bir projeyi sil; sınırı kurum yöneticin belirler.": "You've reached the project limit. To create a new project, delete one you no longer use; your organization admin sets the limit.",
+  "Kurum yöneticin projeleri kapattı. Projelerin silinmedi; yeniden açıldığında burada görünür. Sohbet etmeye genel sohbetten devam edebilirsin.": "Your organization admin turned projects off. Your projects weren't deleted; they'll appear here when projects are turned back on. You can keep chatting in general chat.",
+  "Talimat kurumunun güvenlik kurallarına takıldı ve kaydedilmedi. Neden: {{reason}}. Talimatı düzenleyip yeniden kaydet. Bu kuralları kurumunun yöneticileri belirler.": "Your instructions were blocked by your organization's security rules and weren't saved. Reason: {{reason}}. Edit the instructions and save again. Your organization's administrators set these rules.",
+  "Talimat kurumunun güvenlik kurallarına takıldı ve kaydedilmedi. Talimatı düzenleyip yeniden kaydet. Bu kuralları kurumunun yöneticileri belirler.": "Your instructions were blocked by your organization's security rules and weren't saved. Edit the instructions and save again. Your organization's administrators set these rules.",
+  "Saatlik dinleme sınırına ulaştın; biraz sonra yeniden dene.": "You've reached your hourly listening limit; try again a bit later."
 }

@@ -65,6 +65,8 @@ async def api():
     {"model": "assistant:ik", "input": []},
     {"model": "assistant:ik", "input": "x", "max_tokens": 0},
     {"model": "assistant:ik", "input": "x", "attachments": [{"name": "a.csv"}]},
+    {"model": "assistant:ik", "input": [{"role": "user", "content": [                  # GR K5: /v1/runs yalnızca metin
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgo="}}]}]},
 ])
 async def test_invalid_body_is_standard_validation_error(api, body):
     client, calls, _ = api

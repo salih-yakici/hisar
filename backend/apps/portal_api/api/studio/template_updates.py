@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.studio.assistants import assistant_out
+from apps.portal_api.api.studio.assistants import assistant_out, vision_roles
 from apps.portal_api.api.studio.schemas import AssistantOut, TemplateUpdateOut, TemplateVersionIn
 from apps.portal_api.wiring.studio import get_assistants_service
 from hisar_core.identity import Principal
@@ -24,11 +24,12 @@ async def template_update(assistant_id: UUID, principal: Principal = Depends(cur
 
 @router.post("/assistants/{assistant_id}/template-update", response_model=AssistantOut)
 async def apply(assistant_id: UUID, body: TemplateVersionIn, principal: Principal = Depends(current_principal),
-                svc: AssistantDefinitions = Depends(get_assistants_service)):
+                svc: AssistantDefinitions = Depends(get_assistants_service),
+                vision: frozenset[str] = Depends(vision_roles)):
     """Taslağa uygula: şablondan gelen alanlar değişir; bağlantılar, alt asistanlar, kurumun skill'leri,
     koleksiyonlar ve erişim grupları korunur."""
     updated = await svc.apply_template_update(principal, assistant_id, body.version)
-    return assistant_out(updated, await svc.templates(principal), principal)
+    return assistant_out(updated, await svc.templates(principal), principal, vision)
 
 
 @router.post("/assistants/{assistant_id}/template-update/dismiss", status_code=204)

@@ -52,6 +52,12 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `chat_attachment_max_bytes` | tenant | 10 MB | portal-api: sohbete eklenen dosya (`document_too_large`) | **ADR-038 — uygulanıyor** |
 | `chat_attachments_per_message` | tenant | 3 | portal-api: ileti başına ek | **ADR-038 — uygulanıyor** |
 | `chat_attachment_chars` | tenant | 60 000 | portal-api: bir dosyanın metni bunda kırpılır; konuşmanın eklerinin toplamı aşarsa `attachment_budget_full`. agent-service ayrıca model bağlamına sığacak kadar kırpar | **ADR-038 — uygulanıyor** |
+| `chat_message_max_chars` | tenant | 60 000 | portal-api: portal sohbetinde bir iletinin metni (kayıtlı ve durumsuz bütün kanallar, Dene dahil); aşarsa 422 `validation_error`. Kayıtlı konuşmada modele giden geçmiş de bu sınırda kırpılır. Platform aralığı 1 000–100 000 (şema tavanı ve saklama sınırı 100 000). Gömülü pencereye uygulanmaz (4 000 sabit). Değerlendirme sorusunda sınır, kurum sınırıyla eval sorusunun şema tavanının (2 000) büyüğüdür; kayıtlı vaka kurum ayarıyla reddedilmez. 6.000 karakteri aşan iletide anlam denetimi baştan ve sondan toplam 6.000 karaktere bakar; kural denetimi (maske, yasak ifade) tamamına. Önerilen varsayılan | **GSA — uygulanıyor** |
+| `projects_per_user` | tenant | 20 | portal-api `POST /projects`: kişinin genel sohbette açabileceği proje; dolunca 409 `project_limit_reached`. **0 = kurumda projeler kapalı:** proje uçları 403 `projects_disabled`, veri silinmez (kısıt açılınca geri gelir). Önerilen varsayılan | **KPA — uygulanıyor** |
+| `project_instructions_chars` | tenant | 20 000 | portal-api `POST /projects`, `PATCH /projects/{id}`: proje talimatının uzunluğu (karakter); aşarsa 422 `validation_error`. Platform aralığı 0–20 000 (saklama sınırı 20 000; 0 = talimat yazılamaz, yalnızca adlı proje). Değişmeyen talimat düşürülen sınıra takılmaz. Kayıtta metnin tamamı denetlenir: `guard_check_max_chars` bu değerin altındaysa uzun talimat 422 `guard_text_too_long` alır. Bilinen sınır: 6 000 karakteri aşan talimat anlam yargıcında birden çok (20 000'de dört) ayrı karar alır; yanlış alarm ve 503 olasılığı kısa talimattan yüksektir ve yargıcın Türkçe ölçümü yoktur. Önerilen varsayılan | **KPA, PPY — uygulanıyor** |
+| `project_prompts_max` | tenant | 20 | portal-api `POST /projects/{id}/prompts`: bir projedeki hazır prompt; dolunca 409 `project_prompt_limit_reached`. Platform aralığı 0–50 (0 = yeni prompt eklenemez, var olanlar kalır). Prompt metninin sınırı `chat_message_max_chars`. Önerilen varsayılan | **PPY — uygulanıyor** |
+| `project_shares_max` | tenant | 50 | portal-api `PUT /projects/{id}/shares`: bir projenin paylaşıldığı kişi + grup (bütün kurum sayılmaz); yeni özne eklenirken aşılırsa 422 `validation_error`. Platform aralığı 0–200. **0 = kurumda proje paylaşımı kapalı:** paylaşım uçları 403 `project_sharing_disabled`, var olan paylaşımlar etkisiz ama silinmez. Önerilen varsayılan | **PPY — uygulanıyor** |
+| `project_share_search_per_minute` | tenant | 60 | portal-api `POST /projects/share-candidates`: paylaşımda kişi araması, kişi başına dakikada; aşarsa 429 `rate_limited`. Önerilen varsayılan | **PPY — uygulanıyor** |
 | `chat_attachments_per_hour` | tenant | 30 | portal-api: kişi başına saatlik ek yükleme (`rate_limited`) | **ADR-038 — uygulanıyor** |
 | `request_output_tokens` | tenant | 8 000 | agent-service | **0.4 — uygulanıyor** |
 | `agent_max_turns` | tenant | 64 | agent-service: koşu başına araç turu tavanı; asistanın kendi sınırı (sihirbaz › Davranış › Araç turu sınırı, 1–64, varsayılan 8) bunun altında kalır (TB1.3); kaçak döngüye karşı bağlam bütçesi, sandbox oturum süresi | **1.5 — uygulanıyor** |
@@ -188,6 +194,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `voice_call_turns_max` | global | 400 | görüşmede saklanan en çok tur; fazlası kırpılır | **SES S6b — uygulanıyor** |
 | `voice_call_transcript_chars` | global | 100000 | görüşmenin saklanan metni (karakter); fazlası kırpılır | **SES S6b — uygulanıyor** |
 | `voice_design_candidates_per_hour` | tenant | 30 | ses tasarlamada son bir saatte üretilen aday; aşınca `design_limit` 429 | **SES — uygulanıyor** |
+| `voice_previews_per_hour` | tenant | 30 | kişinin son bir saatte dinlediği ses örneği (genel sohbet ses seçicisinde "Dinle": hazır seste katalog örneği, kurum sesinde sabit cümlenin filigranlı seslendirmesi); kova kurum + kişi, başarısız istek de sayılır; aşınca `rate_limited` 429. Önerilen varsayılan; operatör ops konsolunun "Ses" grubundan kuruma özel verir | **GSS** (`POST /api/voice/voices/{voice_id}/preview`) |
 | `voice_batch_files_max` | tenant | 50 | toplu işte en çok kayıt; her kayıt `stt_file_max_bytes` sınırında; aşınca `batch_file_limit` 409 | **SES S5 — uygulanıyor** |
 | `voice_batches_per_tenant` | tenant | 5 | kurumda aynı anda bitmemiş (taslak, bekleyen, işlenen) toplu iş; doluysa `batch_limit` 409 | **SES S5 — uygulanıyor** |
 | `voice_batch_retention_days` | tenant | 90 | toplu işin sesi, transkripti ve analizi (iş bittikten) bu süre sonra silinir; 24 saati geçen taslak da silinir | **SES S5 — uygulanıyor** |
@@ -221,6 +228,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `web_search_allowed` | tenant | 0 | bayrak: 1 → kurumda web araması açık (asistanda "İnternette ara" ayrıca; kurulumda `WEB_SEARCH_ENABLED`). Kurumun kararıdır (ADR-107): kurum sahibi (`harness.tasks.limits`) kendi ayarından açar / kapatır, `limit.changed` denetimde; operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden` (403) | **WA — adım 1 (anahtar)** |
 | `web_searches_per_month` | tenant | 300 | kurumun bu takvim ayındaki (kurumun saat dilimi) web araması; dolunca araç modele "Bu ayın web araması sınırı doldu" der, koşu sürer. Önerilen varsayılan; operatör değiştirir (konsol › Hız, iki kat kuralı), kurum görür. Aralık 0–100 000, 0 = sınırsız | **WA — adım 1 (anahtar)** |
 | `presentations_allowed` | tenant | 1 | bayrak: 0 → kurumun hiçbir asistanında ve kanalında `create_presentation` yok (kurulumda `PRESENTATIONS_ENABLED` ayrıca; şablonlar etkilenmez). Kurumun kararıdır (ADR-108 GY eki): sunum şablonlarını yöneten (`docgen.templates.manage`) `PUT /tenants/me/presentations` ile açar / kapatır, `limit.changed` "kurum:" izli denetimde; operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden` (403). Önerilen varsayılan açık | **GY — adım 9e (anahtar)** |
+| `image_input_allowed` | tenant | 1 | bayrak: 0 → kurumda resim hiçbir yoldan (portal sohbeti, asistan API'si, doğrudan model API'si) modele gitmez (`image_input_not_allowed`, 403); her istekte ve koşuda yeniden okunur, okunamazsa istek reddedilir. Kurumun kararıdır (TL K4): kurum ayarlarını değiştiren (`platform.settings.manage`) `PUT /tenants/me/image-input` ile açar / kapatır, `limit.changed` "kurum:" izli denetimde; operatör konsolunda yok, `make limit-set` / `limit-reset` `forbidden` (403). Önerilen varsayılan açık | **GR — adım 5 (anahtar)** |
 | `presentation_templates_per_tenant` | tenant | 10 | kurumun sunum şablonları; yükleme dosya docgen-service'e gitmeden reddedilir (`template_limit_reached`). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
 | `presentation_template_max_bytes` | tenant | 20 971 520 | yüklenen .pptx / .potx (20 MB); aşan dosya docgen-service'e gitmez (`template_too_large`, 413). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
 | `presentation_logo_max_bytes` | tenant | 2 097 152 | şablon logosu (PNG / JPEG, 2 MB; `logo_invalid`). Önerilen varsayılan | **SM — adım 5 (uygulanıyor)** |
@@ -335,12 +343,23 @@ Kısıt değiştirmek yapılandırma işidir ama keyfi değil:
    uygular (`limit_increase_too_large`); varsayılanda PR incelemesi. Açma / kapama
    bayrakları (`marketplace_enabled`, `agent_fallback_enabled`; `catalog.FLAGS`) bu kuralın dışındadır: yalnızca
    0 ya da 1 alır (`limit_invalid_value`), 0 → 1 doğrudan açılır. Kurumun kararı olan anahtarı
-   (`catalog.TENANT_DECIDED`: `web_search_allowed`, `presentations_allowed`) operatör değiştiremez ve varsayılana döndüremez (`forbidden`)
+   (`catalog.TENANT_DECIDED`: `web_search_allowed`, `presentations_allowed`, `image_input_allowed`) operatör değiştiremez ve varsayılana döndüremez (`forbidden`)
 3. Değişiklik `audit_log`'a düşer (`limit.changed`: anahtar, eski, yeni, gerekçe);
    varsayılan değişikliği git geçmişinde
 4. Bir hafta izlenir, geri alınabilir olsun
 
 Azaltma her zaman serbesttir; gerekçe yine zorunludur.
+
+## Olay: paylaşılan projede zararlı içerik (PPY)
+
+Paylaşılan projeyi kurum yöneticisi göremez; kapatma operatör konsolundadır.
+
+1. Operatör kurumun `project_shares_max` kısıtını gerekçeyle 0 yapar: bütün paylaşımlar hemen etkisizleşir, veri
+   silinmez.
+2. Proje ve sahibi denetim kaydından bulunur (`project.shared`, `project.org_opened`; talimatı kimin değiştirdiği
+   `project.updated` kaydının `by` alanında).
+3. Sahibi talimatı temizler ya da projeyi siler; ikisi de kısıt 0 iken çalışır.
+4. Kısıt varsayılana döndürülür. Dikkat: satırlar silinmediği için temizlenmemiş proje de yeniden görünür.
 
 ## İzlenecek eşikler
 

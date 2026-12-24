@@ -24,14 +24,18 @@ check open GET  "$P" /api/auth/login
 check open GET  "$P" /api/tenants/me
 check open GET  "$P" /api/tenants/me/general-assistant/collections   # GY aşama 1: genel asistan koleksiyonları
 check open GET  "$P" /api/tenants/me/presentations   # GY 9d: kurum sunum anahtarı (yalnız PUT, 9e; GET 405)
+check open PUT  "$P" /api/tenants/me/image-input     # GR 5: kurum resim girdisi anahtarı (yalnız PUT)
 check open GET  "$P" /api/users
 check open GET  "$P" /api/api-keys
 check open GET  "$P" /api/presentation-templates      # SM: kurum sunum şablonları (portal-api)
+check open GET  "$P" /api/projects                    # KPA 2: kişisel projeler (portal-api)
+check open GET  "$P" /api/projects/00000000-0000-0000-0000-000000000000
 check open GET  "$P" /api-keys
 check spa  GET  "$P" /
 check spa  GET  "$P" /users
 check open GET  "$A" /health/liveliness
 check open GET  "$A" /v1/models
+check open POST "$A" /v1/embeddings
 check open POST "$A" /v1/chat/completions
 # Operatör konsolu (ADR-029): ops.* yalnızca giriş + /api/ops/*; portal.* ve api.* üzerinden kapalı
 O="${OPS_HOST:-ops.localhost}"
@@ -95,6 +99,17 @@ for path in /key/list /ui /team/list /spend/logs /model/info /v1/model/info /v1/
             /v1/guard /v1/guardx /v1/moderations/x; do
   check deny GET "$A" "$path"
 done
+# /v1/completions dışarıya kapalı (LHR, ADR-104 madde 11 eki): biçim ve önek atlatmaları dahil, iki yöntemle
+for path in /v1/completions /v1/completions/ /V1/completions /v1%2Fcompletions /v1%2fcompletions /completions \
+            /engines/x/completions /openai/deployments/x/completions; do
+  check deny POST "$A" "$path"
+  check deny GET  "$A" "$path"
+done
+# Kapalı yanıt Traefik'in düz metin 403'ü (litellm-closed / deny); LiteLLM'e ya da bir uygulamaya ulaşmaz (JSON yok)
+resp=$(curl -s -w '\n%{http_code}' -X POST -H "Host: $A" -H "Content-Type: application/json" -d '{}' "$BASE/v1/completions")
+code=${resp##*$'\n'}; body=${resp%$'\n'*}
+if [[ $code == 403 && $body != *'{'* ]]; then printf "  ok   %-4s POST   %-22s %s\n" "$code" "$A" "/v1/completions → Traefik düz metin 403"
+else printf "  HATA %-4s POST   %-22s %s (beklenen: Traefik düz metin 403)\n" "$code" "$A" "/v1/completions"; fail=1; fi
 # Koruma Servisi'nin geçit ucu (yalnızca LiteLLM, iç ağ) ve iç uçları (Dene, kurallar) dışarı kapalı
 for path in /internal/check /beta/litellm_basic_guardrail_api /v1/guard/../../internal/check; do
   check deny POST "$A" "$path"

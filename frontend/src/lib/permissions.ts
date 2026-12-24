@@ -38,6 +38,7 @@ type PermissionCatalog = readonly [
   "conversations.feedback.review",
   "conversations.insights.view",
   "conversations.insights.manage",
+  "conversations.projects.share_org",
   "evaluation.view",
   "evaluation.manage",
   "harness.tasks.create",

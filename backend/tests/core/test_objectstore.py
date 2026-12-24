@@ -67,6 +67,12 @@ def portal_docs_user(rustfs):
         rc admin user add yerel portal-docs {secret} >/dev/null
         rc admin policy create yerel documents-portal /tmp/p.json >/dev/null
         rc admin policy attach yerel documents-portal --user portal-docs >/dev/null; echo tamam"""
+    _run_rc(container, script)
+    return secret
+
+
+def _run_rc(container, script: str) -> None:
+    """Kurulum aracı (rc) RustFS konteynerinin ağında; betik sonunda `tamam` yazar."""
     rc = (DockerContainer(_rc_image())
           .with_kwargs(network_mode=f"container:{container.get_wrapped_container().id}", entrypoint=["/bin/sh", "-c"])
           .with_command([script]))
@@ -77,7 +83,6 @@ def portal_docs_user(rustfs):
                 break
             time.sleep(0.5)
         assert b"tamam" in rc.get_logs()[0], rc.get_logs()
-    return secret
 
 
 async def test_restricted_user_cannot_write_foreign_bucket(rustfs, portal_docs_user):
@@ -92,3 +97,4 @@ async def test_restricted_user_cannot_write_foreign_bucket(rustfs, portal_docs_u
     finally:
         await docs.aclose()
         await sandbox.aclose()
+

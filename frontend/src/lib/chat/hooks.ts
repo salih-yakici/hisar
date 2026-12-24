@@ -36,6 +36,15 @@ export function useMyConversations() {
   return useQuery(myConversationsQueryOptions)
 }
 
+/** Ekrandaki sohbetin kaydı: geçmiş listesinden; liste sınırının dışındaysa sohbet ekranının zaten okuduğu ayrıntıdan
+ * (`useConversationChat`; burada yeni istek atılmaz). */
+export function useOpenConversation(id: string | null) {
+  const history = useMyConversations()
+  const detail = useQuery({ ...conversationQueryOptions(id ?? ""), enabled: false })
+  if (id === null) return undefined
+  return history.data?.find((c) => c.id === id) ?? (history.data ? detail.data?.conversation : undefined)
+}
+
 /**
  * Bir hedefin (asistan / koleksiyon) konuşmalı sohbet durumu: liste, seçili konuşma, yeni sohbet, gönderme.
  * `chatKey` yalnızca kullanıcı başka konuşma açınca ya da yeni sohbet başlatınca değişir (sohbet bileşeni

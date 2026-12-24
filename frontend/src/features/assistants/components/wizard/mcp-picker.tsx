@@ -6,10 +6,14 @@ import { PlugIcon } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 import { cn } from "cn"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
-import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { useMcpConnections } from "@/features/assistants/hooks/use-assistants"
-import { CapabilitySection, ToggleCard } from "@/features/assistants/components/wizard/wizard-parts"
+import {
+  CapabilitySection,
+  SearchField,
+  ToggleCard,
+  matchesQuery,
+} from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { InlineError } from "@/components/shared/inline-error"
 
@@ -27,22 +31,18 @@ export function McpPicker({ form }: { form: Form }) {
   const writeTools = usable.filter((c) => chosen.includes(c.slug)).flatMap((c) => c.write_tools ?? [])
   // Çok bağlantılı kurum (ADR-048): arama + seçilenler üstte
   const [query, setQuery] = useState("")
-  const q = query.trim().toLocaleLowerCase("tr")
   const shown = [...usable]
-    .filter(
-      (c) =>
-        !q ||
-        chosen.includes(c.slug) ||
-        [c.name, ...c.enabled_tools, ...(c.write_tools ?? [])].some((x) => x.toLocaleLowerCase("tr").includes(q))
-    )
+    .filter((c) => chosen.includes(c.slug) || matchesQuery(query, c.name, ...c.enabled_tools, ...(c.write_tools ?? [])))
     .sort((a, b) => Number(chosen.includes(b.slug)) - Number(chosen.includes(a.slug)))
+  // Başlık özeti (ATA): seçilen bağlantıların adı; listede olmayan (onayı kalkmış) bağlantı kimliğiyle
+  const names = chosen.map((slug) => (connections.data ?? []).find((c) => c.slug === slug)?.name ?? slug)
   return (
     <CapabilitySection
       id="capability-mcp"
       icon={PlugIcon}
       title={t("Bağlı sistemler (MCP)")}
-      selected={chosen.length}
-      total={connections.isPending ? undefined : usable.length}
+      summary={names.length ? names.join(", ") : t("Seçilmedi")}
+      count={String(chosen.length)}
       error={form.formState.errors.mcp?.message}
     >
       {connections.isPending ? (
@@ -72,12 +72,11 @@ export function McpPicker({ form }: { form: Form }) {
           render={({ field }) => (
             <div className="flex flex-col gap-3">
               {usable.length > 6 && (
-                <Input
-                  type="search"
-                  aria-label={t("Bağlı sistemlerde ara")}
+                <SearchField
+                  label={t("Bağlı sistemlerde ara")}
                   placeholder={t("Sistem ya da araç adıyla ara")}
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={setQuery}
                 />
               )}
               <p className="text-xs text-muted-foreground">

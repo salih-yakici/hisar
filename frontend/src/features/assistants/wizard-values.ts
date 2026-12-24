@@ -7,7 +7,8 @@ import type { Assistant, Definition, Template } from "@/features/assistants/type
 import { DEFAULT_RETRIEVAL_MODE, NEW_ASSISTANT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
 import { DEFAULT_PLAN_MODE, storedPlanMode, storedWorkflow } from "@/features/assistants/plan-mode"
 import { samplingNameValues } from "@/lib/api-types.gen"
-import { DEFAULT_VOICE } from "@/lib/voice"
+import { CALL_VOICE } from "@/lib/voice"
+import { callVoiceOf } from "@/lib/voices/choices"
 import { cleanSampling, filledSampling, type SamplingParam } from "@/lib/models/sampling"
 import { REASONING_UNSUPPORTED, reasoningOf, type ReasoningSpec } from "@/lib/models/reasoning"
 
@@ -29,12 +30,15 @@ export const SERVER_ERROR_FIELDS = {
   assistant_limit_reached: "name",
   guard_profile_not_found: "guard_profile", // KS: başka kurumun ya da silinmiş profil
   guard_semantic_required: "semantic_guard", // KS K1: taban anlamsal denetim istiyor
+  delegate_cycle: "delegates", // ATA: iki yönlü bağ Alt asistanlar bölümünde (sunucu kuralı tek kaynak, K3)
+  delegate_invalid: "delegates", // ATA: yayında olmayan / kendisi / başka kurumun asistanı
 } as const
 
-/** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */
+/** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları; ses görüşme sesi Duru, GSS
+ * Kabul 4: örneksiz "default" görüşmede kullanılmaz). */
 export const VOICE_OFF: WizardValues["voice"] = {
   enabled: false,
-  voice: DEFAULT_VOICE,
+  voice: CALL_VOICE,
   greeting: "",
   interruptions: true,
   silence_s: 20,
@@ -183,11 +187,13 @@ export function outcomeOf(v: OutcomeValues): OutcomeIO | null {
   }
 }
 
-/** Tanımdaki ses kanalı → form (asistandan da şablondan da aynı; yoksa kapalı). */
+/** Tanımdaki ses kanalı → form (asistandan da şablondan da aynı; yoksa kapalı). Kayıtlı "default" Duru seçili gelir;
+ * kaydedilince tanıma `duru` yazılır (görüşmede zaten Duru konuşuyordu, GSS Kabul 4). */
 export function voiceValues(voice: Definition["voice"]): WizardValues["voice"] {
   return voice
     ? {
         ...voice,
+        voice: callVoiceOf(voice.voice),
         enabled: true,
         filler: voice.filler ?? true,
         filler_after_s: voice.filler_after_s ?? 2,

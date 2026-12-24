@@ -224,6 +224,6 @@ async def test_image_only_question_does_not_send_the_system_text_to_the_judge():
     """security DÜŞÜK: kullanıcı satırı metinsizse yargılanacak metin yok (sistem metni yargıca gitmez); bellek ıska."""
     w = await _world()
     rows = [{"role": "system", "content": SYSTEM},
-            {"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:,"}}]}]
+            {"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBO"}}]}]
     assert await _post(w, litellm_body("request", [SYSTEM], rows=rows, stage="redirect")) == {"action": "NONE"}
     assert w.judge.calls == [] and w.counted() == []

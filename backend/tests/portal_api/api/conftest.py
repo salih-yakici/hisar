@@ -6,12 +6,16 @@ import pytest
 
 from apps.portal_api import dependencies as deps
 from apps.portal_api.main import create_app
+from apps.portal_api.wiring import conversations as conversations_wiring
 from apps.portal_api.wiring import platform as platform_wiring
+from hisar_core.config import INFRA_DIR
 from hisar_core.crypto import LocalCrypto
 from hisar_core.secretbox import SecretBox
+from modules.conversations.services.image_upload import ImageIntake
 from modules.platform.services.login import SingleRealm
+from modules.voice.adapters.yaml_voices import load_presets
 from tests.contracts.connections.fakes import FakeJobResults, FakeMcpGateway, FakeResolver
-from tests.contracts.conversations.fakes import FakeAssistantGateway, FakeModelGateway
+from tests.contracts.conversations.fakes import FakeAssistantGateway, FakeImageStore, FakeModelGateway
 from tests.contracts.evaluation.fakes import FakeEvalQueue
 from tests.contracts.harness.fakes import FakeTaskScheduler, FakeWebhookQueue
 from tests.contracts.knowledge.fakes import FakeIngestQueue, FakeObjectStore, FakeSearchGateway
@@ -38,9 +42,15 @@ def txt():
     return FakeTxt()
 
 
+# Hazır ses bilgisi (GSS Y9): portal açılışında bileşimin bağladığı gibi deponun ses kataloğundan, kayıt defteri hazır
+VOICE_PRESETS = load_presets(INFRA_DIR.parent / "catalog" / "voices", "voxcpm", registry=True)
+
+
 @pytest.fixture
 def world():
-    return FakeWorld()
+    w = FakeWorld()
+    w.voice_presets = VOICE_PRESETS
+    return w
 
 
 @pytest.fixture
@@ -147,6 +157,15 @@ def sandbox_files():
 
 
 @pytest.fixture
+def image_store():
+    """Sohbet resmi deposu (GR); testin görme kenarı `IMAGE_SIDE` (yerel katalogda görme modeli yok)."""
+    return FakeImageStore()
+
+
+IMAGE_SIDE = 64
+
+
+@pytest.fixture
 def notifier():
     return FakeNotifier()
 
@@ -185,7 +204,7 @@ def sandbox_domains(sandbox_store, world):
 @pytest.fixture
 async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage,
                  embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt, sandbox_files,
-                 webhook_queue, api_bridge, marketplace, sandbox_domains, job_results):
+                 webhook_queue, api_bridge, marketplace, sandbox_domains, job_results, image_store):
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
@@ -212,6 +231,8 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         platform_wiring.get_notifier: lambda: notifier,
         platform_wiring.get_txt_resolver: lambda: txt,
         deps.get_sandbox_files: lambda: sandbox_files,
+        deps.get_image_store: lambda: image_store,
+        conversations_wiring.get_image_intake: lambda: ImageIntake(image_store, app.state.image_cleaner, IMAGE_SIDE),
         deps.get_api_bridge: lambda: api_bridge,
         deps.get_api_secret_box: lambda: SECRET_BOX,
         deps.get_oauth_secret_box: lambda: SECRET_BOX,

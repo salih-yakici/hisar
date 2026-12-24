@@ -1208,7 +1208,7 @@
           "message": {
             "anyOf": [
               {
-                "maxLength": 4000,
+                "maxLength": 100000,
                 "minLength": 1,
                 "type": "string"
               },
@@ -1222,7 +1222,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ChatMessageIn"
+                  "$ref": "#/components/schemas/PortalChatMessageIn"
                 },
                 "maxItems": 20,
                 "minItems": 1,
@@ -1801,6 +1801,17 @@
             "title": "Id",
             "type": "string"
           },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Input"
+          },
           "model_name": {
             "title": "Model Name",
             "type": "string"
@@ -1944,7 +1955,7 @@
           },
           "messages": {
             "items": {
-              "$ref": "#/components/schemas/ChatMessageIn"
+              "$ref": "#/components/schemas/PortalChatMessageIn"
             },
             "maxItems": 20,
             "minItems": 1,
@@ -2018,6 +2029,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Input"
           },
           "model_name": {
             "title": "Model Name",
@@ -2344,7 +2366,7 @@
         "type": "object"
       },
       "AttachmentOut": {
-        "description": "Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez.",
+        "description": "Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez. Resimde (GR) `image` true, `chars` 0;\nresmin kendisi ve nesne anahtarı hiçbir yanıtta dönmez.",
         "properties": {
           "chars": {
             "title": "Chars",
@@ -2358,6 +2380,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
           },
           "truncated": {
             "title": "Truncated",
@@ -2392,7 +2425,7 @@
         "type": "object"
       },
       "AvailableModelOut": {
-        "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).\n`sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste. `reasoning`: Davranış\nadımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez).",
+        "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).\n`sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste. `reasoning`: Davranış\nadımındaki düşünme seçimi (RE); yeteneği olmayan modelde null (alan görünmez). `vision`: modelin resim girdisi\n(GR); görmesiz modelde null (ek düğmesi resim kabul etmez).",
         "properties": {
           "context": {
             "title": "Context",
@@ -2429,6 +2462,16 @@
               }
             ],
             "title": "Sampling"
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5050,6 +5093,34 @@
             "title": "Message Count",
             "type": "integer"
           },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_lost": {
+            "default": false,
+            "title": "Project Lost",
+            "type": "boolean"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
           "target_id": {
             "anyOf": [
               {
@@ -7435,6 +7506,30 @@
             ],
             "title": "User Memory"
           },
+          "voice": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          },
+          "voice_call": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Call"
+          },
           "web_search": {
             "anyOf": [
               {
@@ -7527,6 +7622,17 @@
             ],
             "title": "File Upload"
           },
+          "image_input": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Input"
+          },
           "instructions": {
             "title": "Instructions",
             "type": "string"
@@ -7574,6 +7680,39 @@
             ],
             "title": "User Memory"
           },
+          "voice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          },
+          "voice_available": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Available"
+          },
+          "voice_call": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Call"
+          },
           "web_search": {
             "anyOf": [
               {
@@ -7620,10 +7759,22 @@
             "title": "Conversation Id"
           },
           "message": {
-            "maxLength": 4000,
+            "maxLength": 100000,
             "minLength": 1,
             "title": "Message",
             "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
           }
         },
         "required": [
@@ -7751,6 +7902,42 @@
           "roles"
         ],
         "title": "GroupRolesIn",
+        "type": "object"
+      },
+      "GroupShareIn": {
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/ShareLevel"
+          },
+          "path": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "level"
+        ],
+        "title": "GroupShareIn",
+        "type": "object"
+      },
+      "GroupShareOut": {
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/ShareLevel"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "level"
+        ],
+        "title": "GroupShareOut",
         "type": "object"
       },
       "GroupSsoIn": {
@@ -8636,6 +8823,30 @@
         "title": "HealthDayOut",
         "type": "object"
       },
+      "HowItWorksStepOut": {
+        "description": "Kartın \"Nasıl çalışır\" satırı (SGT); `optional`: kullanıcı isterse yapılan adım.",
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "optional": {
+            "title": "Optional",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "note",
+          "optional"
+        ],
+        "title": "HowItWorksStepOut",
+        "type": "object"
+      },
       "IdentityMode": {
         "description": "Bağlantının kimlik kipi (ADR-072): kurumun tek kimliği | her kullanıcı kendi hesabı (OAuth) | okuma kurum,\nyazma kullanıcı kimliğiyle. Kipe bağlı kararlar aşağıdaki özelliklerde; çağıranlar kipi karşılaştırmaz.",
         "enum": [
@@ -8645,6 +8856,48 @@
         ],
         "title": "IdentityMode",
         "type": "string"
+      },
+      "ImageInputSettingIn": {
+        "additionalProperties": false,
+        "description": "Kurumun sohbette resim anahtarı (GR, K4). Kurum ve kişi yalnızca oturumdan (§7.17); başka alan kabul edilmez.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Denetim kaydındaki gerekçe; boşsa \"kurum ayarı\"",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "ImageInputSettingIn",
+        "type": "object"
+      },
+      "ImageInputSettingOut": {
+        "description": "Kurumun yeni değeri; okuma `GET /tenants/me` `limits.image_input_allowed`.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "title": "ImageInputSettingOut",
+        "type": "object"
       },
       "InstallIn": {
         "properties": {
@@ -11044,7 +11297,7 @@
           "message": {
             "anyOf": [
               {
-                "maxLength": 4000,
+                "maxLength": 100000,
                 "minLength": 1,
                 "type": "string"
               },
@@ -11058,7 +11311,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ChatMessageIn"
+                  "$ref": "#/components/schemas/PortalChatMessageIn"
                 },
                 "maxItems": 20,
                 "minItems": 1,
@@ -11072,6 +11325,31 @@
           }
         },
         "title": "PortalChatIn",
+        "type": "object"
+      },
+      "PortalChatMessageIn": {
+        "description": "Portalın durumsuz sohbet iletisi (GSA): gömmenin `ChatMessageIn`'inden ayrı; asıl sınır kurumdan.",
+        "properties": {
+          "content": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "PortalChatMessageIn",
         "type": "object"
       },
       "PresentationTemplateOut": {
@@ -11224,6 +11502,434 @@
           "input"
         ],
         "title": "PreviewIn",
+        "type": "object"
+      },
+      "ProjectAccess": {
+        "description": "İsteyenin projedeki etkin yetkisi: sahip > düzenleyen > görüntüleyen.",
+        "enum": [
+          "owner",
+          "edit",
+          "view"
+        ],
+        "title": "ProjectAccess",
+        "type": "string"
+      },
+      "ProjectCardOut": {
+        "description": "Başkasının projesi. `summary`: talimatın ilk satırı, en çok 200 karakter.",
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/ProjectAccess"
+          },
+          "can_leave": {
+            "title": "Can Leave",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Email"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "owner_email",
+          "access",
+          "can_leave",
+          "updated_at"
+        ],
+        "title": "ProjectCardOut",
+        "type": "object"
+      },
+      "ProjectIn": {
+        "properties": {
+          "instructions": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProjectIn",
+        "type": "object"
+      },
+      "ProjectOut": {
+        "description": "Kişisel proje. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).\n`conversation_count`: isteyenin projedeki sohbet sayısı. `access`: isteyenin yetkisi. `owner_email` yalnızca\nbaşkasının projesinde; `sharing` paylaşılmamış projede ve paylaşım kapalıyken yok, yalnızca sayı taşır.",
+        "properties": {
+          "access": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectAccess"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_leave": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Leave"
+          },
+          "conversation_count": {
+            "title": "Conversation Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Email"
+          },
+          "sharing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectSharingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "instructions",
+          "conversation_count",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ProjectOut",
+        "type": "object"
+      },
+      "ProjectPatchIn": {
+        "description": "Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`.",
+        "properties": {
+          "instructions": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "title": "ProjectPatchIn",
+        "type": "object"
+      },
+      "ProjectPromptIn": {
+        "description": "Hazır prompt (PPY). Metnin asıl sınırı kurumun `chat_message_max_chars`'ı.",
+        "properties": {
+          "body": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "body"
+        ],
+        "title": "ProjectPromptIn",
+        "type": "object"
+      },
+      "ProjectPromptOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "body",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ProjectPromptOut",
+        "type": "object"
+      },
+      "ProjectPromptPatchIn": {
+        "description": "Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`.",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "title": "ProjectPromptPatchIn",
+        "type": "object"
+      },
+      "ProjectSharesIn": {
+        "description": "Listenin tamamı. `version`: okunan listenin sürümü (zorunlu). `everyone`: bütün kuruma, yalnızca görüntüleme.",
+        "properties": {
+          "everyone": {
+            "default": false,
+            "title": "Everyone",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupShareIn"
+            },
+            "maxItems": 200,
+            "title": "Groups",
+            "type": "array"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserShareIn"
+            },
+            "maxItems": 200,
+            "title": "Users",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ProjectSharesIn",
+        "type": "object"
+      },
+      "ProjectSharesOut": {
+        "properties": {
+          "everyone": {
+            "title": "Everyone",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupShareOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserShareOut"
+            },
+            "title": "Users",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "users",
+          "groups",
+          "everyone"
+        ],
+        "title": "ProjectSharesOut",
+        "type": "object"
+      },
+      "ProjectSharingOut": {
+        "description": "Paylaşımın sayıları; kimlerle paylaşıldığı yalnızca sahibin paylaşım listesinde.",
+        "properties": {
+          "everyone": {
+            "title": "Everyone",
+            "type": "boolean"
+          },
+          "groups": {
+            "title": "Groups",
+            "type": "integer"
+          },
+          "users": {
+            "title": "Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "users",
+          "groups",
+          "everyone"
+        ],
+        "title": "ProjectSharingOut",
         "type": "object"
       },
       "ProvisionStatus": {
@@ -13038,16 +13744,33 @@
         "type": "object"
       },
       "SessionIn": {
+        "description": "Hedef: tam biri — `assistant_id` (kurumun asistanı) ya da `general: true` (genel sohbet, GSA). İkisi birden,\nhiçbiri ya da `general: false` 422 `validation_error`.",
         "properties": {
           "assistant_id": {
-            "format": "uuid",
-            "title": "Assistant Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assistant Id"
+          },
+          "general": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "General"
           }
         },
-        "required": [
-          "assistant_id"
-        ],
         "title": "SessionIn",
         "type": "object"
       },
@@ -13078,6 +13801,105 @@
         ],
         "title": "SessionOut",
         "type": "object"
+      },
+      "ShareCandidateOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "email"
+        ],
+        "title": "ShareCandidateOut",
+        "type": "object"
+      },
+      "ShareCandidatesIn": {
+        "description": "Arama metni gövdede gider: adres satırı erişim loguna düşer.",
+        "properties": {
+          "query": {
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "ShareCandidatesIn",
+        "type": "object"
+      },
+      "ShareCandidatesOut": {
+        "properties": {
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/ShareCandidateOut"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "people",
+          "groups"
+        ],
+        "title": "ShareCandidatesOut",
+        "type": "object"
+      },
+      "ShareLevel": {
+        "description": "Sahibin verdiği yetki. Bütün kuruma yalnızca görüntüleme verilir.",
+        "enum": [
+          "view",
+          "edit"
+        ],
+        "title": "ShareLevel",
+        "type": "string"
+      },
+      "SharedProjectsOut": {
+        "description": "En çok 200 kart; `truncated` listenin kesildiğini söyler.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectCardOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "title": "SharedProjectsOut",
+        "type": "object"
+      },
+      "SharedScope": {
+        "description": "Listenin kaynağı: kişiye ya da grubuna paylaşılanlar | bütün kuruma açılanlar.",
+        "enum": [
+          "shared",
+          "org"
+        ],
+        "title": "SharedScope",
+        "type": "string"
       },
       "Side": {
         "enum": [
@@ -15174,6 +15996,17 @@
             "title": "Category",
             "type": "string"
           },
+          "data_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Note"
+          },
           "definition": {
             "$ref": "#/components/schemas/DefinitionIO"
           },
@@ -15204,6 +16037,31 @@
             },
             "title": "Example Questions",
             "type": "array"
+          },
+          "how_it_works": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HowItWorksStepOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "How It Works"
+          },
+          "listed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listed"
           },
           "name": {
             "title": "Name",
@@ -16564,6 +17422,47 @@
         "title": "UserOut",
         "type": "object"
       },
+      "UserShareIn": {
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/ShareLevel"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "level"
+        ],
+        "title": "UserShareIn",
+        "type": "object"
+      },
+      "UserShareOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/ShareLevel"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "email",
+          "level"
+        ],
+        "title": "UserShareOut",
+        "type": "object"
+      },
       "UserUpdateIn": {
         "properties": {
           "groups": {
@@ -16924,6 +17823,20 @@
           "source"
         ],
         "title": "VersionSkillOut",
+        "type": "object"
+      },
+      "VisionOut": {
+        "description": "Modelin resim girdisi (GR): istek başına en çok resim. Küçültme kenarı ve jeton tahmini sunucuda kalır.",
+        "properties": {
+          "max_images": {
+            "title": "Max Images",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_images"
+        ],
+        "title": "VisionOut",
         "type": "object"
       },
       "VoiceChannelIO": {
@@ -20931,6 +21844,7 @@
     },
     "/chat": {
       "post": {
+        "description": "`project_id` (KPA): yeni sohbeti eriştiğin projede aç; proje talimatıyla cevaplanır.",
         "operationId": "chat_chat_post",
         "requestBody": {
           "content": {
@@ -21671,7 +22585,7 @@
         "summary": "Delete All Conversations"
       },
       "get": {
-        "description": "Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id` ya da\n`kind=general`; süzgeçsiz bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037).",
+        "description": "Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id`,\n`kind=general` ya da `project_id` (eriştiğin projedeki kendi sohbetlerin, KPA); süzgeçsiz bütün konuşmalar (Sohbet\nekranı geçmişi, ADR-037).",
         "operationId": "list_conversations_conversations_get",
         "parameters": [
           {
@@ -21723,6 +22637,23 @@
                 }
               ],
               "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
             }
           }
         ],
@@ -24626,6 +25557,603 @@
         "summary": "Set Logo"
       }
     },
+    "/projects": {
+      "get": {
+        "description": "Kendi projelerin, en son güncellenen önce.",
+        "operationId": "list_projects_projects_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectOut"
+                  },
+                  "title": "Response List Projects Projects Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Projects"
+      },
+      "post": {
+        "description": "Talimat kayıtta kurumun koruma kurallarıyla denetlenir (engel `content_blocked`). `Idempotency-Key`: aynı\nanahtar ve gövdeyle tekrar yeni proje açmaz, ilkini döner.",
+        "operationId": "create_project_projects_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Project"
+      }
+    },
+    "/projects/share-candidates": {
+      "post": {
+        "description": "En çok 10 kişi (e-postanın `@` öncesi) ve 10 grup; rol ve izin dönmez. Kişi başına hız sınırlı.",
+        "operationId": "share_candidates_projects_share_candidates_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareCandidatesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareCandidatesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Share Candidates"
+      }
+    },
+    "/projects/shared": {
+      "get": {
+        "description": "`shared`: sana ya da grubuna paylaşılanlar; `org`: bütün kuruma açılanlar. Kendi projelerin yok.",
+        "operationId": "shared_projects_projects_shared_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SharedScope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedProjectsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shared Projects"
+      }
+    },
+    "/projects/{project_id}": {
+      "delete": {
+        "description": "Yalnızca sahip: proje ve kendi sohbetlerin silinir (geri alınamaz); başkalarının sohbetleri projesiz kalır.",
+        "operationId": "delete_project_projects__project_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Project"
+      },
+      "get": {
+        "operationId": "get_project_projects__project_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project"
+      },
+      "patch": {
+        "description": "Değişen talimat yeniden denetlenir; yalnızca ad değişikliği denetlenmez. Araya başka değişiklik girdiyse 409\n`project_conflict`, hiçbir şey yazılmaz.",
+        "operationId": "update_project_projects__project_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectPatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Project"
+      }
+    },
+    "/projects/{project_id}/prompts": {
+      "get": {
+        "description": "Eklenme sırasıyla.",
+        "operationId": "list_project_prompts_projects__project_id__prompts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectPromptOut"
+                  },
+                  "title": "Response List Project Prompts Projects  Project Id  Prompts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Project Prompts"
+      },
+      "post": {
+        "description": "Metin kayıtta koruma denetiminden geçmez; iletiyle gönderilince denetlenir.",
+        "operationId": "create_project_prompt_projects__project_id__prompts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectPromptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectPromptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Project Prompt"
+      }
+    },
+    "/projects/{project_id}/prompts/{prompt_id}": {
+      "delete": {
+        "operationId": "delete_project_prompt_projects__project_id__prompts__prompt_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "prompt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prompt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Project Prompt"
+      },
+      "patch": {
+        "operationId": "update_project_prompt_projects__project_id__prompts__prompt_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "prompt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prompt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectPromptPatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectPromptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Project Prompt"
+      }
+    },
+    "/projects/{project_id}/shares": {
+      "get": {
+        "operationId": "list_project_shares_projects__project_id__shares_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSharesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Project Shares"
+      },
+      "put": {
+        "description": "Listenin tamamını yazar; `version` güncel değilse 409. Bütün kuruma açmak ayrı izin ister.",
+        "operationId": "replace_project_shares_projects__project_id__shares_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectSharesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSharesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replace Project Shares"
+      }
+    },
+    "/projects/{project_id}/shares/me": {
+      "delete": {
+        "description": "Sana doğrudan verilen paylaşımı bırakır; grubunla gelen erişim sürer.",
+        "operationId": "leave_project_projects__project_id__shares_me_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leave Project"
+      }
+    },
     "/settings/access-history": {
       "get": {
         "description": "Erişim geçmişi (EG): rol ve yetki olayları, yeniden eskiye.",
@@ -27055,7 +28583,7 @@
     },
     "/tenants/me/general-assistant": {
       "get": {
-        "description": "Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY).",
+        "description": "Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY); genel sohbetin modeli resim\ngörüyor mu (GR `image_input`); görüşmenin sesi ve kurumda kullanılabilirliği (GSS `voice`, `voice_available`).",
         "operationId": "general_assistant_tenants_me_general_assistant_get",
         "responses": {
           "200": {
@@ -27072,7 +28600,7 @@
         "summary": "General Assistant"
       },
       "put": {
-        "description": "`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve\nyetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) yalnızca anahtar\ngönderildiyse değişir; `null` boşaltır.",
+        "description": "`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve\nyetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) ve görüşmenin sesi (GSS)\nyalnızca anahtar gönderildiyse değişir; `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`).",
         "operationId": "save_general_assistant_tenants_me_general_assistant_put",
         "requestBody": {
           "content": {
@@ -27163,6 +28691,45 @@
           }
         },
         "summary": "Save General Assistant Collections"
+      }
+    },
+    "/tenants/me/image-input": {
+      "put": {
+        "description": "Kurumun bütün yollarında sohbette resmi açar ya da kapatır (kapalıyken resim hiçbir yoldan modele gitmez).",
+        "operationId": "set_image_input_tenants_me_image_input_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageInputSettingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageInputSettingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Image Input"
       }
     },
     "/tenants/me/presentations": {
@@ -31414,6 +32981,43 @@
           }
         },
         "summary": "Voices"
+      }
+    },
+    "/voice/voices/{voice_id}/preview": {
+      "post": {
+        "description": "Sesi dinle (GSS): gövdesiz, metin sunucuda sabit. Hazır seste katalog örneği, kurum sesinde sabit cümlenin\nfiligranlı seslendirmesi (ham örnek asla); kişi başına saatlik sınır. Kural serviste (`Speech.listen`).",
+        "operationId": "listen_voice_voices__voice_id__preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voice_id",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "Voice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/wav": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listen"
       }
     }
   }

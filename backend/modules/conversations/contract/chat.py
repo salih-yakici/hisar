@@ -12,7 +12,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 
 MAX_MESSAGES = 20
-MAX_CONTENT = 4000
+MAX_CONTENT = 4000   # gömülü pencere (dış yüzey) ileti sınırı; portal sınırı kurumdan (`chat_message_max_chars`)
 PORTAL_ASSISTANT = "assistant:document-assistant"
 
 
@@ -145,14 +145,16 @@ class ChatStatus:
 ChatEvent = ChatDelta | ChatProgress | ChatQueued | ChatStatus | ChatAnswer   # son olay her zaman ChatAnswer
 
 
-def clean_messages(messages: list[ChatMessage]) -> list[ChatMessage]:
+def clean_messages(messages: list[ChatMessage], max_chars: int = MAX_CONTENT) -> list[ChatMessage]:
+    """Durumsuz sohbetin iletileri: rolü ne olursa olsun her ileti `max_chars`'la. Verilmezse gömülü pencerenin
+    sabit sınırı (`MAX_CONTENT`); portal kanalları kurumun `chat_message_max_chars` değerini verir (GSA)."""
     if not messages or len(messages) > MAX_MESSAGES:
         raise AppError("validation_error", 422, f"1–{MAX_MESSAGES} ileti gönderilmeli")
     out: list[ChatMessage] = []
     for m in messages:
         content = m.content.strip()
-        if m.role not in ("user", "assistant") or not content or len(content) > MAX_CONTENT:
-            raise AppError("validation_error", 422, f"İleti boş olamaz, en fazla {MAX_CONTENT} karakter")
+        if m.role not in ("user", "assistant") or not content or len(content) > max_chars:
+            raise AppError("validation_error", 422, f"İleti boş olamaz, en fazla {max_chars} karakter")
         out.append(ChatMessage(m.role, content))
     if out[-1].role != "user":
         raise AppError("validation_error", 422, "Son ileti kullanıcıdan gelmeli")

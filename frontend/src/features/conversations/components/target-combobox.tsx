@@ -1,10 +1,11 @@
 /**
  * "Kiminle konuşuyorsun?" seçicisi: açık hedef (avatar, ad) düğmede; açılınca aranabilir liste (genel asistan önde,
  * sonra kişinin asistanları). Klavye: ↑ ↓ gezinir, Enter seçer, Esc kapatır. Yeni bağımlılık yok (combobox deseni).
+ * Yazma alanının alt çubuğunda yuvarlak düğme; yer yukarıda olduğu için liste düğmenin üstüne açılır (GSA Kabul 1).
  */
 import { useEffect, useId, useRef, useState } from "react"
 import type { KeyboardEvent, ReactNode } from "react"
-import { CheckIcon, ChevronsUpDownIcon, SearchIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, SearchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
@@ -79,24 +80,21 @@ export function TargetCombobox({
   }
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative min-w-0">
       <button
         type="button"
         onClick={toggle}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t("Kiminle konuşacağını seç")}
-        className="flex min-h-11 w-full items-center gap-2.5 rounded-md border bg-card px-2.5 py-1.5 text-left text-sm shadow-xs hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-10"
+        className="flex min-h-11 w-full max-w-56 min-w-0 items-center gap-1.5 rounded-full border bg-card py-1 pr-2.5 pl-1.5 text-left text-sm shadow-xs hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
       >
         {current?.avatar}
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-medium">{current?.label ?? t("Asistan seç")}</span>
-          {current?.hint && <span className="truncate text-xs text-muted-foreground">{current.hint}</span>}
-        </span>
-        <ChevronsUpDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <span className="truncate font-medium">{current?.label ?? t("Asistan seç")}</span>
+        <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </button>
       {open && (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 flex flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-lg">
+        <div className="absolute bottom-full left-0 z-30 mb-1 flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-lg">
           <div className="relative border-b p-2">
             <SearchIcon
               aria-hidden
