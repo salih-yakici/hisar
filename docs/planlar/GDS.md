@@ -1,6 +1,6 @@
 # GDS — Genel sohbette kişi kendi düşünme seviyesini seçer
 
-**Durum: sürüm 1 (2026-12-20), TL onayı bekliyor (K1–K3).** Dal `claude/gds` (main b1c4bf76). Ekler
+**Durum: sürüm 2 (2026-12-24), TL onaylı: yalnızca yerleşim değişti (Kabul 1, `(s2)`); K1–K3 sürüm 1'deki gibi onaylı.** Sürüm 1 (2026-12-20, `00169ddc`) tasarım kapısında UYGUN; adım 1–2 onunla yazıldı ve değişmedi. Dal `claude/gds` (main b1c4bf76). Ekler
 `docs/planlar/GDS-ekler.md`. **Ön koşul: GSA main'e birleşmiş olmalı** (seçici GSA'nın yazma alanına girer); "Bugün"
 ve etki haritası GSA'lı HEAD'de yeniden ölçülür. RE'nin genel sohbet kararını (K1: "genel sohbet Kapalı", seviyeyi
 kurum yöneticisi seçer) değiştirir: kişi seçer, kurumun seçimi kişinin ön değeri olur.
@@ -9,7 +9,7 @@ kurum yöneticisi seçer) değiştirir: kişi seçer, kurumun seçimi kişinin �
 
 - **TL isteği (2026-12-20, aynen):** "Genel sohbete kişisel olarak reasoning level seçme de ekleyelim ya"
 - **Amaç:** genel sohbette her kişi, modelin cevaptan önce ne kadar düşüneceğini kendisi seçer; seçimi kendisine kalır.
-- **Kabul 1 — seçici:** Genel sohbetin yazma alanının alt çubuğunda, "Kiminle"nin yanında "Düşünme" seçimi. Seçenekler modelden (bugün Kapalı, Düşük, Yüksek, Çok yüksek) ve en başta "Kurumun seçimi (…)". Model düşünmeyi desteklemiyorsa (yerel 14B) seçici görünmez. Asistan seçiliyken seçici görünmez; asistanın seviyesini tasarımcısı belirler (RE).
+- **Kabul 1 — seçici:** **(s2)** Genel sohbette yazma kutusunun hemen altındaki satırda, "Kiminle"nin yanında "Düşünme" seçimi. "Kiminle" (GSA Kabul 1) ve proje sayfasındaki "Proje: …" etiketi de kutunun içinden bu satıra iner; kutuda yalnızca ekle, mikrofon, sesli görüşme ve gönder kalır. "Verilerin nasıl saklanır" aynı satırın sağında yalnızca "i" simgesidir (yazısı görünmez; erişilebilir adı, açtığı içerik ve çıkma koşulu aynı, SBN). Dar ekranda "Düşünme" yazısı gizlenir, erişilebilir adı tamdır. Dene paneli ve koleksiyon sohbeti değişmez. Maket: https://claude.ai/artifact/Vwj2uXxZxacqejqrvSZ1GB (proje etiketi makette yok, metinle onaylandı). Seçenekler modelden (bugün Kapalı, Düşük, Yüksek, Çok yüksek) ve en başta "Kurumun seçimi (…)". Model düşünmeyi desteklemiyorsa (yerel 14B) seçici görünmez. Asistan seçiliyken seçici görünmez; asistanın seviyesini tasarımcısı belirler (RE).
 - **Kabul 2 — kişiye kalır:** Seçim kişi başına saklanır, bütün cihazlarda ve yeni sohbetlerde geçerlidir (K2). Başkası göremez, değiştiremez. Üye silinince silinir; "Belleğim › tümünü sil" seçimi silmez.
 - **Kabul 3 — uygulanma:** Kişi seçtiyse genel sohbet onunla çalışır (plan ve alt görev dahil, RE kuralı); seçmediyse kurumun Ayarlar › Genel asistan değeri, o da boşsa modelin varsayılanı (Kapalı). Model değişip seçim yeni modelde yoksa kurumun değeri uygulanır. Genel sohbetteki sesli görüşme, API anahtarıyla gelen çağrı, görev ve ölçüm koşusu kişi seçimini okumaz.
 - **Kabul 4 — değişmeyenler:** Düşünme metni gösterilmez, saklanmaz, loglanmaz (RE K3). Düşünme jetonu kişinin aylık kullanımına sayılır. Desteklenmeyen seviye kaydında 422.
@@ -94,6 +94,12 @@ Ad taşınmaz, silinmez. Davranış değişikliği: genel sohbetin portal tanım
 | `evals/engine_bench.py` portal profili (kişi kaydı) | 4 (ai-quality) |
 | docs/03 (uç), docs/07 (çözüm kuralı), docs/10 (seçici), docs/02 (`store` satırına alan) | kodla aynı commit'te, değişen kodun sahibi |
 
+### Yerleşim (s2)
+
+- Asıl değişiklik `components/shared/chat/chat-conversation.tsx`: çerçeve, odak halkası ve sınır aşımı rengi `<form>`'dan içteki kutuya iner; form yapışkan kalır ve zemini olur (yazışma alt satırın arkasından görünmez). Alt satır form içinde kalır. Değişiklik `framed` koşuluna bağlı; çerçevesiz kullananlar (Dene, koleksiyon) etkilenmez.
+- Tüketiciler (hepsi adım 3, frontend): `chat-composer.tsx` (`tools` yuvası çıkar, yerine boşluk), `storage-notice.tsx`, `target-chat.tsx`, `target-combobox.tsx` (düğme çerçevesiz), `chat-home.tsx`, `project-view.tsx`, `project-parts.tsx`; `ChatSettings.general.reasoning_effort` (`types.ts`, `use-chat-setup.ts`); testler `chat-layout`, `project-page`, `storage-notice`, `chat-page`, `project-chat`, `playground-notice`, `chat-panel`; docs/10 (Düzen, proje sayfası, saklama notu, seçici). `frontend/e2e/chat.spec.ts`'in eskiyen yorumu: test-engineer.
+- Saklama notu yoksa düğme çizilmez, satır kalır. Kurum ayarı okunamadıysa seçici çizilmez (yanlış kurum seviyesi yazılmaz). Tercih okunamazsa hata ve "Tekrar dene".
+
 ### Adımlar
 
 Sıra: 0 → 1 → 2 → 3 → 4 → 5 → teslim kapısı → push (TL) → 6. GSA main'de olmadan 1'e başlanmaz.
@@ -103,7 +109,7 @@ Sıra: 0 → 1 → 2 → 3 → 4 → 5 → teslim kapısı → push (TL) → 6. 
 | 0 | yönetici, TL | Maket: GSA maketine yeni pano (Design artifact): alt çubukta seçici, açık liste, "Kurumun seçimi", seçicisiz model, asistan hedefi, mobil. TL onayı kayda. | — | elle |
 | 1 | agent | Kişi tercihi: port, adaptör, servis (422, denetim), `GET/PUT /chat-preferences`, `access_map` satırı, docs/03, docs/02 | `backend/modules/harness`, `backend/apps/portal_api/{api,wiring}/harness*`, `access_map.py` (istisna) | birim; DB (kayıt, bellek alanları korunur, başka kişi okunamaz); API (422, izin); `test_access_map.py`; ön yüz `tsc -b`, S18 |
 | 2 | agent | `_general`'da kişi değeri, düşünce kurum değeri; kablolama; docs/07 | `backend/modules/harness/services`, `backend/apps/agent_service/wiring` | birim: kişi > kurum > boş; listede olmayan → kurum; ses, API, görev, değerlendirme kanalı okumaz; planlayıcı gövdesi |
-| 3 | frontend | Seçici (GSA alt çubuğu), kayıt ve hata, Ayarlar yardım metni, docs/10 | `frontend/src/{features/conversations,components/shared,lib/models,features/tenant}` | vitest (var / yok, asistanda yok, PUT, 422, kurum etiketi), RE tüketicilerinin testleri, kural testleri, ekran görüntüsü |
+| 3 | frontend | **(s2)** Seçici ve kutu altı satır (Yerleşim), kayıt ve hata, Ayarlar yardım metni, docs/10 | `frontend/src/{features/conversations,components/shared,lib/models,features/tenant}` | vitest (var / yok, asistanda yok, PUT, 422, kurum etiketi), RE tüketicilerinin testleri, kural testleri, ekran görüntüsü |
 | 4 | ai-quality | Genel profilde seviyenin kişi kaydından da verilebilmesi (çözücüden geçen yol). Set, eşik, taban değişmez. | `evals/` | `--dry-run`, `test_eval_patterns.py`, `test_evals_import.py` |
 | 5 | yönetici (TL onaylı) | ADR-026 eki GDS (`GDS-ekler.md` §1) | `docs/adr/README.md` | — |
 | 6 | TL | Sunucu: RE adım 9 sonrasında dağıtım (K3) | sunucu | rapor |
@@ -124,3 +130,7 @@ Sıra: 0 → 1 → 2 → 3 → 4 → 5 → teslim kapısı → push (TL) → 6. 
 | "Genel sohbete" | Kabul 1 (yalnız genel hedef), adım 2–3 |
 | "kişisel olarak" | Kabul 2, K2, adım 1 |
 | "reasoning level seçme" | Kabul 1, 3; RE mekanizması (hazır çözüm), K1, K3 |
+
+### Sürüm notu
+
+- **Sürüm 2 (2026-12-24):** TL "Acaba asistan seçme ve düşünme kutuları chat kutusunun hemen altında mı olsa, yani kutunun içi yerine altta olması daha clean bir tasarım olmaz mı ?"; güncel maket ve iki ayrıntı (yalnız "i" simgesi, proje etiketi) için "Evet güncel maketler uygun beğendim". Arka uç, sözleşme, ölçüm ve K1–K3 değişmedi.
