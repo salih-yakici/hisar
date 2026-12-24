@@ -3233,7 +3233,8 @@ değerlendirme koşusu açılmaz. Denetim kaydında `assistant.created` ve `assi
 {"error": {"code": "collection_not_found", "message": "...", "request_id": "..."}}
 ```
 
-`request_id` Langfuse iz kimliğiyle aynıdır; destek talebinde bu referans istenir.
+`request_id` isteğin sunucu logundaki kimliğidir (hatalı model isteğinin izi Langfuse'a gitmez); destek talebinde bu
+referans istenir.
 
 Kural (ADR-095): **502** üst servise ulaşılamadı ya da bozuk yanıt (`<servis>_unavailable`), **503** özellik bu
 kurulumda kapalı ya da yapılandırılmamış (`<servis>_disabled`), **504** üst servis zaman aşımı (`model_timeout`,
