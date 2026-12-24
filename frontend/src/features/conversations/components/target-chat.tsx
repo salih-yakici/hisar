@@ -51,7 +51,7 @@ export function TargetChat({
   voice?: ChatVoice
   /** Boş sohbetin karşılama başlığı (ortada yazma alanı düzeni) */
   welcome: ReactNode
-  /** Yazma alanının alt çubuğu ("kiminle" seçimi; projede proje çipi) */
+  /** Yazma kutusunun altındaki satır ("kiminle" ve düşünme seçimi; projede proje çipi) */
   tools: ReactNode
   /** Boş sohbette yazma alanının altı (projenin sohbetleri, KPA) */
   afterComposer?: ReactNode

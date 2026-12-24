@@ -198,7 +198,7 @@ export function ProjectChats({
   )
 }
 
-/** Yazma alanının alt çubuğunda asistan seçicinin yerinde: proje sohbeti yalnızca genel asistanla. */
+/** Yazma kutusunun altında asistan seçicinin yerinde: proje sohbeti yalnızca genel asistanla. */
 export function ProjectChip({ name }: { /** Projeye erişim kalktıysa `null`: ad yazılmaz */ name: string | null }) {
   const { t } = useTranslation()
   return (

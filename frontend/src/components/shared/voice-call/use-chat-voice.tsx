@@ -1,5 +1,7 @@
 /** Sohbette sesli konuşma (SES S6): yazı kutusundaki mikrofon düğmesi ve basınca sohbetin yerine geçen sesli görünüm.
- * `voice` verilmezse ikisi de yok. Görüşme tıklamayla başlar: tarayıcı sesi kullanıcı hareketi olmadan çalmaz. */
+ * `voice` verilmezse ikisi de yok. Dene'de basınca görüşme başlar. Sohbet ekranında (`voice.call`) iki adım: düğme
+ * yalnız görünümü açar, saklama notu tam metniyle görünür; mikrofon ve bağlantı "Görüşmeyi başlat"a basınca (GDS Kabul
+ * 1b, security şartı). İki yolda da başlangıç tıklamadır: tarayıcı sesi kullanıcı hareketi olmadan çalmaz. */
 import { useState } from "react"
 import { AudioLinesIcon, MicIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -43,7 +45,9 @@ export function useChatVoice(voice: ChatVoice | undefined, disabled: boolean, on
       disabled={disabled}
       onClick={() => {
         setOpen(true)
-        void call.start()
+        // Önceki görüşmenin yazısı ya da hatası kalmaz: her açılış temiz boşta ekranı
+        if (voice.call) call.reset()
+        else void call.start()
       }}
     >
       {voice.call ? <AudioLinesIcon aria-hidden /> : <MicIcon aria-hidden />}

@@ -333,6 +333,10 @@ describe("Genel asistan ayarı › Genel sohbette düşünme (RE)", () => {
     const select = await field(form)
     expect(select).toHaveValue("")
     expect(within(select).getAllByRole("option")[0]).toHaveTextContent("Model varsayılanı (Kapalı)")
+    // Kurumun seçimi kişinin başlangıç değeri (GDS)
+    expect(select).toHaveAccessibleDescription(
+      "Kişiler sohbette kendileri değiştirebilir; bu seçim onların başlangıç değeridir."
+    )
     await userEvent.selectOptions(select, "low")
     await userEvent.click(form.getByRole("button", { name: "Kaydet" }))
     await waitFor(() => expect(bodyOf(fetch, SETTINGS)).toMatchObject({ reasoning_effort: "low" }))

@@ -501,12 +501,21 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 (`/chat?view=projects`, `/chat?project=<projeId>` ve sohbetli hâli) yönlenir; geri tuşu eski adrese dönmez.
 - **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi (genel asistanda yok, SBN), yazma
   alanı ve altında örnek sorular; ilk iletiden sonra (ya da geçmişten açılan konuşmada) yazışma ortalı sütunda akar,
-  yazma alanı alta yapışır. Yazma alanı çerçeveli kutu; alt çubukta ek düğmesinden sonra aranabilir **kiminle
-  seçicisi** (açık hedef avatar ve adla, liste yukarı açılır; önce **Genel asistan** — kurum açıksa; belge araması
+  yazma alanı alta yapışır. Yazma alanı çerçeveli kutu; içinde yalnızca ekle, mikrofon, sesli görüşme ve gönder.
+  Kutunun hemen altındaki satırda (GDS) solda aranabilir **kiminle seçicisi**, genel hedefte yanında **düşünme
+  seçicisi**, sağda "Verilerin nasıl saklanır" simgesi. Kiminle seçicisi (açık hedef avatar ve adla, liste yukarı açılır; önce **Genel asistan** — kurum açıksa; belge araması
   kurumda açıksa ipucu "kurum belge bağladıysa erişebildiklerinde de arar" (bağ boşsa ya da kişi bağlı koleksiyonu
   göremiyorsa araç verilmez; metin iki durumda da doğru), değilse dokümansız —, sonra kişinin asistanları; geçmişten
   açılan koleksiyon sohbeti de seçenek; ↑ ↓ Enter Esc). Bu düzen yalnızca Sohbet ekranında (`ChatConversation`
   `welcome` seçeneği); Dene ve koleksiyon sohbeti bugünkü düzende.
+- **Düşünme seçicisi (GDS):** genel sohbette (kişisel ve paylaşılan proje sohbetleri dahil) kişi modelin cevaptan önce ne
+  kadar düşüneceğini seçer. Seçenekler genel sohbetin rolünün modelinden, başta "Kurumun seçimi (<seviye>)" (Ayarlar ›
+  Genel asistan'daki değer, boşsa modelin varsayılanı); menüde "Yüksek seviye daha uzun sürer ve daha çok jeton
+  harcar.". Seçim kişiye kalır (`GET/PUT /chat-preferences`, `null` = kurumun seçimi), sonraki iletiden uygulanır.
+  Hemen görünür; kaydedilemezse eski seçim döner, nedeni düğmenin altında (422'de "Bu model bu düşünme seviyesini
+  desteklemiyor"). Tercih okunamazsa hata ve "Tekrar dene". Asistan ve koleksiyon hedefinde, yeteneği olmayan modelde ve
+  kurum ayarı okunamadığında yok. Dar ekranda "Düşünme" yazısı gizli, erişilebilir ad tam. Liste yukarı açılır; Esc
+  yalnız listeyi kapatır.
 - **Geçmiş paneli (GSA Kabul 2, K1):** varsayılan kapalı; başlık satırındaki **Geçmiş** düğmesiyle açılır, paneldeki
   "Geçmişi kapat" ile kapanır (`aria-expanded`, `aria-controls`; kapanınca odak Geçmiş düğmesine döner). Açık / kapalı
   durumu sekmede hatırlanır (`STORAGE_KEYS.chatHistoryOpen`), yeni oturumda kapalı. Panelde **Yeni sohbet**, geçmişte
@@ -529,7 +538,7 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   (sahibe "Sen, 2 kişi ve 1 departman görüyor" / "Yalnızca sen görürsün", ötekilere yetkisi, sahibi ve yalnızca
   sayılar) ve yetkiye göre düğmeler (`project-access.ts`; yaptırım sunucuda): **sahip** Paylaş, Düzenle ve Sil, **düzenleyen**
   Düzenle, **görüntüleyen** hiçbiri (talimat ve prompt'lar salt okunur, boşsa kimin ekleyeceği yazılı). **Projeden
-  ayrıl** yalnızca doğrudan eklenen kişide (`can_leave`); ayrılınca Benimle paylaşılanlar açılır. Yazma alanı (asistan seçicinin yerinde "Proje: <ad>" çipi; proje sohbeti yalnızca genel
+  ayrıl** yalnızca doğrudan eklenen kişide (`can_leave`); ayrılınca Benimle paylaşılanlar açılır. Yazma alanı (altındaki satırda asistan seçicinin yerinde "Proje: <ad>" çipi, yanında düşünme seçicisi; proje sohbeti yalnızca genel
   asistanla), altında "Bu projedeki sohbetlerin" (`GET /conversations?project_id=`; yalnızca
   kişinin kendi sohbetleri, "Proje sahibi ve paylaşılan kişiler sohbetlerini görmez."), yanda hazır prompt'lar
   (aşağıda; dar ekranda yazma alanının hemen altında) ve talimat kartı (dar ekranda en altta): saklanan metin (kayıtta
@@ -622,7 +631,8 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   üretebilir; onu Kod çalıştırma anahtarı kapatır" notu. **Genel sohbette düşünme** (RE): tek seçim, seçenekler genel
   sohbetin rolünün (`strong`) modelinden, varsayılan "Model varsayılanı (Kapalı)" (K1); yeteneği olmayan modelde ya
   da liste yüklenmemişken alan yok ve PUT'a anahtar gitmez (kayıtlı değer değişmez); görünürken boş seçim `null`
-  (boşaltır); 422 alanın altında. **Genel sohbetin arayacağı koleksiyonlar** (`CollectionPicker`) yalnızca
+  (boşaltır); 422 alanın altında; yardım metni kişilerin sohbette kendilerinin değiştirebildiğini, bu seçimin onların
+  başlangıç değeri olduğunu söyler (GDS). **Genel sohbetin arayacağı koleksiyonlar** (`CollectionPicker`) yalnızca
   `studio.assistants.manage` izniyle görünür ve değişir; açıklama genel sohbete göre: her çalışan yalnızca kendi
   gruplarının gördüğünde arar, API anahtarı ve görevlerde genel asistan belge aramaz. Koleksiyon seçilmemişse
   yönlendiren not. İzinsiz kullanıcı anahtarları salt okunur görür, koleksiyonları görmez (istek de atılmaz). Kayıtta
@@ -645,15 +655,18 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   izni varsa alt çubukta "Sesli görüşme başlat" (dalga simgesi; Sohbet ekranında asistanlarda da bu simge ve ad).
   Bilet `POST /voice/agent/sessions` `{general: true}`; not: genel sohbetin sesli görüşmesi belge araması ve öteki
   yetenekler olmadan çalışır, bu sohbete yazılmaz, yazısı `voice_call_retention_days` saklanır ve kurumda görüşme
-  kayıtlarını görme yetkisi olanlar (`voice.calls.view`) okuyabilir, ses saklanmaz. Saklama ve okuma bilgisi
-  düğmeye basmadan önce de görünür: yazma alanının altındaki "Verilerin nasıl saklanır" düğmesinin penceresinde;
-  görüşme ekranında da gösterilir (SBN). Ayarlar'daki anahtarı kapatmak yeni görüşmeleri engeller; o anda açık
+  kayıtlarını görme yetkisi olanlar (`voice.calls.view`) okuyabilir, ses saklanmaz. **İki adımda başlar (GDS Kabul 1b;
+  Sohbet ekranında asistan hedefinde ve proje sayfasında da):** düğme yalnız sesli görünümü açar, not tam metniyle
+  görünür, mikrofon ve bağlantı kapalıdır; "Görüşmeyi başlat"a basınca mikrofon açılır ve bilet istenir. Not bağlanırken,
+  görüşmede ve bitince de durur. Aynı saklama bilgisi yazma alanının altındaki "i" simgesinin penceresinde de var. Ayarlar'daki anahtarı kapatmak yeni görüşmeleri engeller; o anda açık
   görüşme kurumun görüşme süresi dolana kadar sürer.
-- **Verilerin nasıl saklanır (SBN):** yazma alanının altında "i" simgesi ve görünür "Verilerin nasıl saklanır"
-  etiketli düğme (her genişlikte, koşu sürerken de açılır); tıklamayla açılan pencerede (Popover) o sohbette geçerli
+- **Verilerin nasıl saklanır (SBN, GDS):** Sohbet ekranında ve proje sayfasında yazma kutusunun altındaki satırın
+  sağında yalnız "i" simgesi (erişilebilir adı ve ipucu "Verilerin nasıl saklanır"; asistan hedefinde ve düşünme
+  seçicisi yokken de). Dene'de ve koleksiyon sohbetinde "i" simgesi ve görünür "Verilerin nasıl saklanır" etiketli düğme.
+  İkisi de her genişlikte, koşu sürerken de açılır; tıklamayla açılan pencerede (Popover) o sohbette geçerli
   notlar madde madde: soru konuları (ADR-033), genel sohbette sesli görüşme, dosya, resim. Not yoksa düğme yok. Esc
-  ya da dışarı tıklama kapatır, Esc'te odak düğmeye döner; pencere açıkken Esc süren cevabı durdurmaz. Sohbet
-  ekranı, Dene ve koleksiyon sohbeti aynı bileşeni kullanır.
+  ya da dışarı tıklama kapatır, Esc'te odak düğmeye döner; pencere açıkken Esc süren cevabı durdurmaz. Üç
+  yüzey aynı bileşeni kullanır.
 - Sohbette genel hedefte dosya ekleme kapalıysa dosya satırı ve sürükle-bırak yok (sunucu da `general_attachments_disabled`
   ile reddeder); kod çalıştırma ve dosya ekleme ikisi de açıksa ek ham hâliyle de yüklenir (`raw=true`, 24 saat).
   Kurum ayarı okunamazsa genel hedefte ek düğmesi gösterilmez.
@@ -1086,11 +1099,15 @@ süresi doldu (4401) / kurum sınırı dolu (4429) / servis dolu (4503) / bağla
 saklanır (S6b), ses saklanmaz.
 
 **Sesli sohbet (Playground, Sohbet):** ses kanalı açık, yayındaki asistanda yazı kutusunda mikrofon düğmesi ("Sesli
-konuş"; Sohbet ekranında "Sesli görüşme başlat"; genel asistanda kurum anahtarıyla (GSA), doküman asistanında yok). Basınca sohbetin yerine sesli görünüm: ortada küre (asistanın
+konuş"; Sohbet ekranında "Sesli görüşme başlat"; genel asistanda kurum anahtarıyla (GSA), doküman asistanında yok). Basınca sohbetin yerine sesli görünüm; odak
+görünüme geçer. Dene'de görüşme hemen başlar; Sohbet ekranında iki adım: önce boşta ekranı (tam saklama notu, "Görüşmeyi
+başlat", "Yazılı sohbete dön"; eski görüşmenin yazısı ya da hatası yok), mikrofon ve bağlantı "Görüşmeyi başlat"ta
+(GDS). Görüşmede ortada küre (asistanın
 avatarıyla), durum satırı, canlı yazı; "Görüşmeyi bitir", bitince "Yeniden başlat" / "Yazılı sohbete dön". Yazılı turlar
 arkada korunur; sesli görüşme sohbete yazılmaz, ses saklanmaz, yayındaki sürümle yapılır (Playground'da kaydedilmemiş
 ayarlar sese yansımaz; not satırı söyler). Görüşmenin yazısı denetim için `voice_call_retention_days` saklanır
-(S6b). Görüşme tıklamayla başlar (tarayıcı sesi kullanıcı hareketi ister). Playground'da sesli görüşmede de çalışma
+(S6b). Her iki yolda da başlangıç tıklamadır (tarayıcı sesi kullanıcı hareketi ister). Bağlanırken bitirilen görüşme, mikrofon
+izni sonradan verilse de başlamaz. Playground'da sesli görüşmede de çalışma
 paneli dolar (canlı adımlar, cevabın kaynakları; voice-agent'ın `hisar-run` sunucu mesajı).
 
 **Konuşma animasyonu (küre):** asistan konuşunca ses rengiyle (magenta) sesinin seviyesine göre nabız atar, kullanıcı

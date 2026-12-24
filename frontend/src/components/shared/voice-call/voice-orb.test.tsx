@@ -22,6 +22,7 @@ function call(over: Partial<VoiceCall>): VoiceCall {
     levels,
     start: vi.fn(),
     end: vi.fn(),
+    reset: vi.fn(),
     ...over,
   }
 }

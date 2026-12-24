@@ -1,3 +1,4 @@
+import type { ReasoningEffort } from "@/lib/models/reasoning"
 import type { VoiceTicket } from "@/lib/voice-call/transport"
 
 /** Tüm projeler sekmeleri (adreste `tab`): kendi projelerin, seninle paylaşılanlar, kuruma açık olanlar */
@@ -17,6 +18,8 @@ export interface GeneralChatCapabilities {
   documents: boolean
   /** Genel sohbetin modeli resim görüyor (GR) */
   image_input?: boolean
+  /** Kurumun düşünme seviyesi (RE): kişinin seçiminin ön değeri (GDS); `null` = modelin varsayılanı */
+  reasoning_effort: ReasoningEffort | null
 }
 
 export interface ChatAssistant {

@@ -1,9 +1,11 @@
 /** Sohbette sesli konuşma: `voice` yoksa düğme yok; basınca sesli görünüm açılır (mikrofon yoksa ne yapılacağını
- * söyler, bilet istenmez), "Yazılı sohbete dön" yazılı sohbete getirir. */
-import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+ * söyler, bilet istenmez), "Yazılı sohbete dön" yazılı sohbete getirir. Sohbet ekranında (`call`) iki adım (GDS). */
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { PipecatClient } from "@pipecat-ai/client-js"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { ChatVoice } from "@/components/shared/chat/conversation-types"
+import { HisarVoiceTransport } from "@/lib/voice-call/transport"
 
 import { useChatVoice } from "./use-chat-voice"
 
@@ -28,5 +30,89 @@ describe("sohbette sesli konuşma", () => {
     expect(screen.getByText("bilgi notu")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Yazılı sohbete dön" }))
     expect(await screen.findByRole("button", { name: "Sesli konuş" })).toBeInTheDocument()
+  })
+})
+
+describe("Sohbet ekranında iki adım (GDS Kabul 1b)", () => {
+  afterEach(() => vi.restoreAllMocks())
+  const NOTE = "yazısı 30 gün saklanır"
+  const TICKET = { token: "x", path: "/voice-agent/ws" }
+  const open = () => fireEvent.click(screen.getByRole("button", { name: "Sesli görüşme başlat" }))
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
+  const back = async () => {
+    click("Yazılı sohbete dön")
+    await screen.findByRole("button", { name: "Sesli görüşme başlat" })
+  }
+  /** Temiz boşta ekranı: not ve başlat düğmesi; eski yazı, durum ve hata yok */
+  const expectClean = () => {
+    expect(screen.getByRole("button", { name: "Görüşmeyi başlat" })).toHaveAccessibleDescription(NOTE)
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(screen.queryByText("Görüşme bitti")).toBeNull()
+    expect(screen.queryByRole("list", { name: "Görüşmenin yazısı" })).toBeNull()
+  }
+
+  it("düğme yalnız görünümü açar: odak görünümde, not görünür; mikrofon Görüşmeyi başlat'ta", async () => {
+    const devices = vi.spyOn(PipecatClient.prototype, "initDevices").mockResolvedValue(undefined)
+    vi.spyOn(PipecatClient.prototype, "connect").mockReturnValue(new Promise(() => {}))
+    const start = vi.fn(() => Promise.resolve(TICKET))
+    render(<Host voice={{ start, note: NOTE, call: true }} />)
+    open()
+    expect(screen.getByRole("region", { name: "Sesli görüşme" })).toHaveFocus()
+    expectClean()
+    await act(async () => {})
+    expect(devices).not.toHaveBeenCalled()
+    expect(start).not.toHaveBeenCalled()
+    click("Görüşmeyi başlat")
+    await waitFor(() => expect(start).toHaveBeenCalledTimes(1))
+    expect(devices).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(NOTE)).toBeInTheDocument()
+  })
+
+  it("mikrofon hatasından sonra yeniden açılınca eski hata yok (not 12)", async () => {
+    render(<Host voice={{ start: vi.fn(), note: NOTE, call: true }} />)
+    open()
+    click("Görüşmeyi başlat")
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mikrofon bulunamadı")
+    expect(screen.getByText(NOTE)).toBeInTheDocument()
+    await back()
+    open()
+    expectClean()
+  })
+
+  it("görüşme bittikten sonra yeniden açılınca eski yazı ve durum yok (not 12)", async () => {
+    vi.spyOn(PipecatClient.prototype, "initDevices").mockResolvedValue(undefined)
+    vi.spyOn(PipecatClient.prototype, "connect").mockResolvedValue({ version: "1" })
+    // Sunucu olayları: istemcinin taşıyıcıya verdiği geri çağrılar
+    const initialize = vi.spyOn(HisarVoiceTransport.prototype, "initialize")
+    const callbacks = () => initialize.mock.calls[0]?.[0].callbacks
+    render(<Host voice={{ start: () => Promise.resolve(TICKET), note: NOTE, call: true }} />)
+    open()
+    click("Görüşmeyi başlat")
+    expect(await screen.findByText("Konuşabilirsin")).toBeInTheDocument()
+    act(() => callbacks()?.onUserTranscript?.({ text: "Merhaba", final: true, timestamp: "", user_id: "u" }))
+    expect(screen.getByText("Merhaba")).toBeInTheDocument()
+    act(() => callbacks()?.onDisconnected?.())
+    expect(screen.getByText("Görüşme bitti")).toBeInTheDocument()
+    expect(screen.getByText(NOTE)).toBeInTheDocument()
+    await back()
+    open()
+    expectClean()
+  })
+
+  it("izin beklerken bitirilen görüşme, izin sonradan verilse de başlamaz", async () => {
+    let allow = () => {}
+    vi.spyOn(PipecatClient.prototype, "initDevices").mockReturnValue(new Promise((resolve) => (allow = resolve)))
+    const disconnect = vi.spyOn(PipecatClient.prototype, "disconnect").mockResolvedValue(undefined)
+    const start = vi.fn(() => Promise.resolve(TICKET))
+    render(<Host voice={{ start, note: NOTE, call: true }} />)
+    open()
+    click("Görüşmeyi başlat")
+    click("Görüşmeyi bitir")
+    await screen.findByRole("button", { name: "Sesli görüşme başlat" })
+    open()
+    await act(async () => allow())
+    expect(start).not.toHaveBeenCalled()
+    expect(disconnect).toHaveBeenCalledTimes(2) // bitirme ve sonradan açılan mikrofonun bırakılması
+    expectClean()
   })
 })

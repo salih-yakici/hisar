@@ -1,5 +1,5 @@
 /** Sohbet ekranının geçmiş paneli: yeni sohbet, geçmişte arama ve kalan yüksekliği kullanan liste
- * (`ChatHistory`). "Kiminle" seçimi yazma alanının alt çubuğunda (`TargetPicker`, GSA Kabul 1). */
+ * (`ChatHistory`). "Kiminle" seçimi yazma kutusunun altında (`TargetPicker`, GDS). */
 import type { ReactNode } from "react"
 import { PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"

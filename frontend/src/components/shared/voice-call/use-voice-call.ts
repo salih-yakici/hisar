@@ -38,6 +38,8 @@ export type VoiceCall = {
   levels: RefObject<VoiceLevels>
   start: () => Promise<void>
   end: () => Promise<void>
+  /** Boşta ekranına döner: önceki görüşmenin yazısı ve hatası silinir */
+  reset: () => void
 }
 
 /** `onRun`: koşu olayları (adımlar, cevabın kaynakları) — Playground çalışma paneli; verilmezse yok sayılır. */
@@ -59,18 +61,41 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>, onRun?: (
   const [interruptions, setInterruptions] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => () => void client.current?.disconnect(), [])
+  // Bitirilen, sıfırlanan ya da ekranı kapanan deneme geçersizdir: izin penceresi beklerken vazgeçildiyse izin sonradan
+  // verilse de mikrofon açık kalmaz, bilet istenmez, ekranın durumu değişmez
+  const attempt = useRef(0)
 
-  async function start() {
+  useEffect(
+    () => () => {
+      attempt.current += 1
+      void client.current?.disconnect()
+    },
+    []
+  )
+
+  function clear() {
     setError(null)
     setLines([])
     setMetrics({})
     setInterruptions(0)
     segments.current = new Set()
     run.current = VOICE_RUN_IDLE
+  }
+
+  function reset() {
+    attempt.current += 1
+    clear()
+    setPhase("idle")
+  }
+
+  async function start() {
+    clear()
     setPhase("connecting")
+    const mine = (attempt.current += 1)
+    const dropped = () => attempt.current !== mine
+    let pc: PipecatClient | null = null
     try {
-      const pc = new PipecatClient({
+      pc = new PipecatClient({
         transport: new HisarVoiceTransport(),
         enableMic: true,
         enableCam: false,
@@ -110,6 +135,7 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>, onRun?: (
             else if (service) setError(messageForCode(service))
           },
           onDisconnected: () => {
+            if (dropped()) return
             botSpeaking.current = false
             levels.current = { user: 0, bot: 0 }
             setSpeaker("none")
@@ -121,11 +147,15 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>, onRun?: (
       // Mikrofon izni bilet alınmadan önce: izin penceresi beklerken 60 sn'lik bilet dolmasın. Ayrıca connect()
       // kendi çağırdığı initDevices hatasını yutuyor; açık çağrıda hata buraya düşer (client-js 1.15).
       await pc.initDevices()
+      if (dropped()) return void (await pc.disconnect())
       const ticket = await startSession()
+      if (dropped()) return void (await pc.disconnect())
       const origin = window.location.origin.replace(/^http/, "ws")
       await pc.connect({ url: `${origin}${ticket.path}?t=${encodeURIComponent(ticket.token)}` })
+      if (dropped()) return void (await pc.disconnect())
       setPhase("live")
     } catch (e) {
+      if (dropped()) return void (await pc?.disconnect().catch(() => undefined))
       await client.current?.disconnect().catch(() => undefined)
       client.current = null
       setPhase("idle")
@@ -144,7 +174,8 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>, onRun?: (
   async function end() {
     await client.current?.disconnect()
     client.current = null
+    attempt.current += 1
   }
 
-  return { phase, speaker, lines, metrics, interruptions, error, levels, start, end }
+  return { phase, speaker, lines, metrics, interruptions, error, levels, start, end, reset }
 }

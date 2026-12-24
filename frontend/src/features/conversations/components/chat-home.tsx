@@ -29,7 +29,7 @@ const GENERAL_EXAMPLES = [
 
 /**
  * Sohbet ekranı (ADR-037, GSA): boşta ortada karşılama ve yazma alanı, ilk iletiden sonra yazma alanı altta; "kiminle"
- * seçimi yazma alanının alt çubuğunda. Geçmiş paneli varsayılan kapalı, düğmeyle açılır; açık / kapalı durumu sekmede
+ * seçimi yazma kutusunun altındaki satırda (GDS). Geçmiş paneli varsayılan kapalı, düğmeyle açılır; açık / kapalı durumu sekmede
  * hatırlanır (K1); mobilde çekmece. Durum URL'de (`assistant`, `conversation`): paylaşılabilir, geri tuşu çalışır.
  * Kişisel projeler (KPA) kendi sayfalarında; geçmişteki proje sohbeti proje adıyla görünür. Asistan listesi ve kurum
  * ayarı çağırandan (rota).
