@@ -1,7 +1,7 @@
 /**
  * ADR-037, GSA: Sohbet ekranı — genel asistana sor (gerçek model), geçmişte görünür, yeniden açılır; yeni sohbet.
- * GSA düzeni: geçmiş paneli kapalı başlar ("Geçmiş" düğmesi; mobilde çekmece), "kiminle" seçimi yazma alanının alt
- * çubuğunda, ek "+" menüsünden.
+ * GSA düzeni: geçmiş paneli kapalı başlar ("Geçmiş" düğmesi; mobilde çekmece), ek "+" menüsünden. "Kiminle" seçimi
+ * yazma kutusunun altındaki satırda (GDS).
  */
 import { expect, test, type Locator } from "@playwright/test"
 
