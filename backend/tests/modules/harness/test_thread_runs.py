@@ -195,6 +195,8 @@ async def test_background_limit_owner_only_and_delete():
     ({"assistant_id": ASSISTANT, "command": {"resume": "belki"}}, "validation_error"),
     (ask("x", multitask_strategy="rollback"), "validation_error"),
     (ask("x", webhook="https://ornek.test/h"), "webhook_not_registered"),         # kayıtlı değil
+    ({"assistant_id": ASSISTANT, "input": {"messages": [{"role": "user", "content": [            # GR K5: yalnızca metin
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgo="}}]}]}}, "validation_error"),
 ])
 async def test_invalid_run_requests(payload, code):
     world = World(ScriptedModel())

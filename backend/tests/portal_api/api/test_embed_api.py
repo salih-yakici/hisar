@@ -1,11 +1,15 @@
 """HTTP sözleşmesi: gömme (docs/03 › Gömme, ADR-020) — ayar, oturum, iframe, sohbet."""
+import asyncio
 import hashlib
 import json
+import shutil
 
 from hisar_core.errors import AppError
 from hisar_core.gateway_errors import block_error
 from hisar_core.identity import Role
+from hisar_core.limits import Limit
 from modules.conversations.contract import ChatProgress, ChatStep
+from scripts.openapi import schema
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
@@ -342,6 +346,28 @@ async def test_frame_script_shows_tenant_refusal_only_when_marked(client):
     assert 'e.code === "content_blocked" &&' in js and "innerHTML" not in js
 
 
+async def test_frame_hides_chart_block_also_mid_stream(client):
+    """SM (security koşul 10): pencere `hisar-chart` bloğunu çizmez, gizler; akışın her önekinde ne blok içeriği ne yarım
+    açılış çiti görünür, öteki metin ve başka çitli bloklar aynen kalır. Canlı metin de son cevap da `shown`'dan geçer."""
+    js = (await client.get("/embed/v1/frame.js")).text
+    assert "live.textContent = shown(raw)" in js and "var text = shown(data.answer)" in js
+    shown = js[js.index("  var CHART = "):js.index("  function answer(")]
+    full = ('Satışlar:\n\n```hisar-chart\n{"version": 1, "series": [1, 2]}\n```\n\nToplam [1] arttı.\n'
+            '```hisar-summary\n{"cards": []}\n```')
+    script = shown + "process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).map(shown)))"
+    texts = [full[:n] for n in range(len(full) + 1)]
+    node = shutil.which("node")
+    assert node, "node gerekli (pyright kapısıyla aynı araç)"
+    proc = await asyncio.create_subprocess_exec(node, "-e", script, json.dumps(texts), stdout=asyncio.subprocess.PIPE)
+    stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
+    assert proc.returncode == 0
+    out = json.loads(stdout)
+    for prefix, seen in zip(texts, out, strict=True):
+        assert "hisar-chart" not in seen and "version" not in seen, prefix
+        assert not (seen.endswith("`") and "hisar-summary" not in seen), prefix
+    assert out[-1] == 'Satışlar:\n\nToplam [1] arttı.\n```hisar-summary\n{"cards": []}\n```'
+
+
 async def test_embed_paths_enforce_body_limit_in_app(client):
     """Gömme yolları traefik'te tamponsuz (ADR-022): gövde sınırı uygulamada."""
     for path in ("/embed/v1/chat/stream", "/embed/v1/chat", "/v1/embed/sessions"):
@@ -416,3 +442,35 @@ async def test_preview_session_marks_channel_for_dry_run(client, idp, world, gat
     assert r.status_code == 200
     meta = assistants.calls[-1]["metadata"]
     assert meta["hisar_channel"] == "preview" and set(meta) == {"hisar_channel", "hisar_embed_session"}   # kimlik yok: yazma yok
+
+
+async def test_embed_message_limit_stays_4000_whatever_the_tenant_limit(client, idp, world, gateway, assistants):
+    """GSA (public-api şart 3): kurumun portal ileti sınırı (`chat_message_max_chars`) gömülü pencereye uygulanmaz.
+    Kurum sınırı 100.000 iken gömmede 4.000 kabul, 4.001 akışsız ve akışlı uçta akış başlamadan 422 tek zarf."""
+    t, a, key = await _ready(client, idp, world, gateway)
+    world.__dict__.setdefault("limit_overrides", {}).setdefault(t.id, {})[Limit.CHAT_MESSAGE_MAX_CHARS] = 100_000
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    ok = await client.post("/embed/v1/chat", json={"messages": [{"role": "user", "content": "x" * 4000}]},
+                           headers=auth)
+    assert ok.status_code == 200, ok.text
+    calls = len(assistants.calls)
+    too_long = {"messages": [{"role": "user", "content": "x" * 4001}]}
+    for path in ("/embed/v1/chat", "/embed/v1/chat/stream"):
+        r = await client.post(path, json=too_long, headers=auth)
+        assert r.status_code == 422 and r.headers["content-type"].startswith("application/json")
+        assert set(r.json()) == {"error"} and r.json()["error"]["code"] == "validation_error"
+    assert len(assistants.calls) == calls
+
+
+def test_embed_openapi_schema_unchanged():
+    """GSA (public-api şart 3a–b): gömme uçları `ChatIn`'i kullanır; ileti 1–4.000, ileti sayısı 1–20."""
+    doc = schema("portal")
+    for path in ("/embed/v1/chat", "/embed/v1/chat/stream"):
+        ref = doc["paths"][path]["post"]["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+        assert ref.endswith("/ChatIn")
+    schemas = doc["components"]["schemas"]
+    content = schemas["ChatMessageIn"]["properties"]["content"]
+    messages = schemas["ChatIn"]["properties"]["messages"]
+    assert (content["minLength"], content["maxLength"]) == (1, 4000)
+    assert (messages["minItems"], messages["maxItems"]) == (1, 20)
+    assert schemas["PortalChatMessageIn"]["properties"]["content"]["maxLength"] == 100_000

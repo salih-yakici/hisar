@@ -1,4 +1,5 @@
 /** Sihirbaz adımı: dene ve yayınla (önizleme, sesli deneme, API, gömme, sürümler) ve özet. */
+import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import { FlaskConicalIcon, MessageSquareIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -12,9 +13,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useModelLabel } from "@/lib/models/hooks"
 import { KEY_ENV, KEY_PLACEHOLDER } from "@/lib/api-examples/snippet"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { useCollectionChoices, useSkills } from "../../hooks/use-assistants"
+import { useAssistants, useMcpConnections, useSkills } from "../../hooks/use-assistants"
+import { useCollectionChoices } from "@/lib/collections/hooks"
 import type { WizardValues } from "../../schemas"
-import { TOOLS } from "../../tools"
+import { DOCUMENT_TOOLS, TOOLS } from "../../tools"
 import type { Assistant, Template } from "../../types"
 import { EmbedPanel } from "../embed-panel"
 import { VersionsPanel } from "@/features/assistants/components/lifecycle/versions-panel"
@@ -175,10 +177,25 @@ export function Summary({
   const modelLabel = useModelLabel()
   const collections = useCollectionChoices()
   const skills = useSkills()
+  const connections = useMcpConnections()
+  const assistants = useAssistants()
   const { t } = useTranslation()
   const template = templates.find((x) => x.slug === values.template_slug)
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
   const skillNames = new Map((skills.data ?? []).map((s) => [s.slug, s.name]))
+  const connectionNames = new Map((connections.data ?? []).map((c) => [c.slug, c.name]))
+  const assistantNames = new Map((assistants.data ?? []).map((a) => [a.slug, a.name]))
+  const docTools = DOCUMENT_TOOLS.filter((x) => values.tools.includes(x.name))
+  // Araçlar satırı: belge araçları dışındaki yerleşik araçlar, kod çalıştırma ve tarayıcı (Yetenekler › Araçlar sırası)
+  const toolLabels = [
+    ...TOOLS.filter((x) => values.tools.includes(x.name) && !docTools.some((d) => d.name === x.name)).map((x) =>
+      t(x.label)
+    ),
+    ...values.tools.filter((name) => !TOOLS.some((x) => x.name === name)),
+    ...(values.code_exec ? [t("Kod çalıştırma")] : []),
+    ...(values.code_exec && values.code_network ? [t("İnternete çıkabilir")] : []),
+    ...(values.browser ? [t("Web tarayıcısı")] : []),
+  ]
   return (
     <aside
       aria-label={t("Özet")}
@@ -211,18 +228,28 @@ export function Summary({
             .filter(Boolean)
             .join(", ")}
         </SummaryRow>
+        {docTools.length > 0 && (
+          <ChipRow label={t("Belgeleri kullanma")}>
+            {docTools.map((x) => (
+              <StatusBadge key={x.name} tone="neutral">
+                {t(x.label)}
+              </StatusBadge>
+            ))}
+          </ChipRow>
+        )}
         <SummaryRow label={t("Model")} value={modelLabel(values.model)} />
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs text-muted-foreground">{t("Yetenekler")}</span>
-          <div className="flex flex-wrap gap-1">
-            {values.tools.map((name) => {
-              const label = TOOLS.find((x) => x.name === name)?.label
-              return (
-                <StatusBadge key={name} tone="neutral">
-                  {label ? t(label) : name}
-                </StatusBadge>
-              )
-            })}
+        {/* Yetenekler (ATA Kabul 4): yalnızca dolu satırlar; hepsi boşsa tek "Seçilmedi" */}
+        {toolLabels.length > 0 && (
+          <ChipRow label={t("Araçlar")}>
+            {toolLabels.map((label) => (
+              <StatusBadge key={label} tone="neutral">
+                {label}
+              </StatusBadge>
+            ))}
+          </ChipRow>
+        )}
+        {values.skills.length > 0 && (
+          <ChipRow label={t("Skill'ler")}>
             {values.skills.map((s) => (
               <span
                 key={s}
@@ -231,28 +258,43 @@ export function Summary({
                 {skillNames.get(s) ?? s}
               </span>
             ))}
+          </ChipRow>
+        )}
+        {values.mcp.length > 0 && (
+          <ChipRow label={t("Bağlı sistemler")}>
             {values.mcp.map((m) => (
               <StatusBadge key={m} tone="success">
-                {m}
+                {connectionNames.get(m) ?? m}
               </StatusBadge>
             ))}
-            {values.mcp.length > 0 && values.mcp_write && <StatusBadge tone="warning">{t("Onaylı yazma")}</StatusBadge>}
-            {values.code_exec && <StatusBadge tone="neutral">{t("Kod çalıştırma")}</StatusBadge>}
-            {values.code_exec && values.code_network && (
-              <StatusBadge tone="neutral">{t("İnternete çıkabilir")}</StatusBadge>
-            )}
-            {values.browser && <StatusBadge tone="neutral">{t("Web tarayıcısı")}</StatusBadge>}
-            {values.delegates.length > 0 && (
-              <StatusBadge tone="neutral">{t("{{count}} alt asistan", { count: values.delegates.length })}</StatusBadge>
-            )}
-            {!values.tools.length &&
-              !values.skills.length &&
-              !values.mcp.length &&
-              !values.code_exec &&
-              !values.browser && <span className="text-xs text-muted-foreground">{t("Seçilmedi")}</span>}
-          </div>
-        </div>
+            {values.mcp_write && <StatusBadge tone="warning">{t("Onaylı yazma")}</StatusBadge>}
+          </ChipRow>
+        )}
+        {(values.delegates.length > 0 || values.subtasks) && (
+          <ChipRow label={t("Alt asistanlar")}>
+            {values.delegates.map((d) => (
+              <StatusBadge key={d.assistant} tone="neutral">
+                {assistantNames.get(d.assistant) ?? d.assistant}
+              </StatusBadge>
+            ))}
+            {values.subtasks && <StatusBadge tone="neutral">{t("İşi alt görevlere böler")}</StatusBadge>}
+          </ChipRow>
+        )}
+        {!toolLabels.length &&
+          !values.skills.length &&
+          !values.mcp.length &&
+          !values.delegates.length &&
+          !values.subtasks && <SummaryRow label={t("Yetenekler")} value={t("Seçilmedi")} />}
       </div>
     </aside>
+  )
+}
+/** Özette etiketli rozet satırı (Yetenekler satırları, ATA). */
+function ChipRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <div className="flex flex-wrap gap-1">{children}</div>
+    </div>
   )
 }

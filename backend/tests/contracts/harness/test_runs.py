@@ -96,6 +96,14 @@ async def test_wait_returns_final_values(runs):
     assert out["usage"] == {"prompt_tokens": 3, "completion_tokens": 2}
 
 
+async def test_project_context_reaches_the_runner(runs):
+    """KPA (ADR-110): portal genel sohbetinin proje talimatı bağlamla (`hisar_project`) koşucuya ulaşır; okuma kuralı
+    (yalnızca portal sohbet anahtarı + portal kanalı + genel hedef) harness'ta, `test_project_instructions`."""
+    context = {"hisar_project": {"instructions": "Tablo ile cevap ver.", "shared": True}}
+    out = await runs.wait("sk-portal", "assistant:general-assistant", ASK, context)
+    assert out["hisar"]["context_keys"] == sorted(context)
+
+
 async def test_stream_parts_in_order_and_values_match_wait(runs):
     parts = [p async for p in runs.stream("sk-portal", "assistant:ik", ASK, CONTEXT)]
     events = [p.event for p in parts]

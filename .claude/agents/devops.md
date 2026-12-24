@@ -46,7 +46,7 @@ adlandırılmış birimde (host yolu yok); port `127.0.0.1`'e; `healthcheck` (`1
 `::1`'e gider); en dar ağlar. `infra/compose.yml` (prometheus, `profiles: [monitoring]`):
 
 ```yaml
-    image: prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+    image: prom/prometheus:v3.15.1@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2
 ```
 
 ```yaml

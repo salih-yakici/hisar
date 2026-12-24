@@ -24,14 +24,18 @@ GROUPS: dict[str, tuple[Limit, ...]] = {
              Limit.TOOL_CALL_TIMEOUT_S, Limit.RETRIEVAL_ROUTER_TIMEOUT_S, Limit.RETRIEVAL_ROUTER_HISTORY_MESSAGES,
              Limit.CONTEXT_CHUNKS, Limit.CONTEXT_SUMMARY_TRIGGER_PCT,
              Limit.CONTEXT_SUMMARY_KEEP_PCT, Limit.CONTEXT_SUMMARY_TOKENS,
+             Limit.PLAN_STEPS_PER_RUN, Limit.PLAN_TIMEOUT_S, Limit.PLAN_TOKEN_BUDGET, Limit.PLAN_ESCALATE_AFTER_CALLS,
              Limit.MEMORY_ENABLED,
              Limit.MEMORY_ITEMS_PER_SCOPE, Limit.MEMORY_NOTE_CHARS, Limit.MEMORY_RECALL_TOP_K,
              Limit.MEMORY_MIN_SCORE_PCT,
              Limit.MEMORY_RETENTION_DAYS,
              Limit.CONVERSATION_MESSAGES_MAX, Limit.CONVERSATION_RETENTION_DAYS, Limit.CHAT_ATTACHMENT_MAX_BYTES,
-             Limit.CHAT_ATTACHMENTS_PER_MESSAGE, Limit.CHAT_ATTACHMENT_CHARS, Limit.CHAT_ATTACHMENTS_PER_HOUR),
+             Limit.CHAT_ATTACHMENTS_PER_MESSAGE, Limit.CHAT_ATTACHMENT_CHARS, Limit.CHAT_ATTACHMENTS_PER_HOUR,
+             Limit.CHAT_MESSAGE_MAX_CHARS, Limit.PROJECTS_PER_USER, Limit.PROJECT_INSTRUCTIONS_CHARS,
+             Limit.PROJECT_PROMPTS_MAX, Limit.PROJECT_SHARES_MAX),
     "rate": (Limit.TEAM_TPM, Limit.TEAM_RPM, Limit.AGENT_CALLS_PER_MINUTE, Limit.SEARCH_PER_MINUTE,
-             Limit.UPLOAD_PER_HOUR, Limit.EVAL_RUNS_PER_DAY, Limit.WEB_SEARCHES_PER_MONTH),
+             Limit.PROJECT_SHARE_SEARCH_PER_MINUTE, Limit.UPLOAD_PER_HOUR, Limit.EVAL_RUNS_PER_DAY,
+             Limit.WEB_SEARCHES_PER_MONTH),
     "content": (Limit.COLLECTIONS_PER_TENANT, Limit.DOCUMENTS_PER_COLLECTION, Limit.DOCUMENT_MAX_BYTES,
                 Limit.CHUNKS_PER_TENANT, Limit.ASSISTANTS_PER_TENANT, Limit.TOOLS_PER_ASSISTANT,
                 Limit.SKILLS_PER_ASSISTANT,
@@ -53,9 +57,10 @@ GROUPS: dict[str, tuple[Limit, ...]] = {
               Limit.TASK_RUN_MAX_SPEND_CENTS, Limit.TASK_MEMORY_ITEMS),
     "voice": (Limit.VOICE_CALL_RETENTION_DAYS, Limit.VOICE_CALL_ANALYSIS, Limit.VOICE_SPEAKER_CHECK,
               Limit.VOICE_SPEAKER_THRESHOLD_PCT, Limit.VOICE_SPEAKER_ENROLL_MS, Limit.VOICE_SPEAKER_WINDOW_MS,
-              Limit.VOICE_SPEAKER_MIN_MS, Limit.VOICE_SPEAKER_REJECT_STREAK),
+              Limit.VOICE_SPEAKER_MIN_MS, Limit.VOICE_SPEAKER_REJECT_STREAK, Limit.VOICE_PREVIEWS_PER_HOUR),
 }
-# `web_search_allowed` hiçbir grupta değil: kurumun kararı (`TENANT_DECIDED`), konsolda değiştirilemez (WA)
+# `web_search_allowed` (WA), `presentations_allowed` (GY) ve `image_input_allowed` (GR) hiçbir grupta değil: kurumun
+# kararı (`TENANT_DECIDED`), konsolda değiştirilemez
 HISTORY = 20
 
 

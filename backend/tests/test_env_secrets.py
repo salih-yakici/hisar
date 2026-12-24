@@ -323,6 +323,23 @@ def test_web_search_on_requires_key_and_distinct_guard_tokens(extra, problem):
     assert any(problem in p for p in problems), problems
 
 
+# ---------- SM (ADR-108): sunum motoru belirteçleri ----------
+
+@pytest.mark.parametrize(("values", "ok"), [
+    ({}, True),
+    ({"DOCGEN_TOKEN_PORTAL": "a", "DOCGEN_TOKEN_AGENT": "b", "DOCGEN_TOKEN_RUNS": "c"}, True),
+    ({"DOCGEN_TOKEN_PORTAL": "a"}, True),
+    ({"DOCGEN_TOKEN_PORTAL": "ayni", "DOCGEN_TOKEN_RUNS": "ayni"}, False),
+    ({"DOCGEN_TOKEN_AGENT": "ayni", "DOCGEN_TOKEN_RUNS": "ayni", "PRESENTATIONS_ENABLED": "false"}, False),
+])
+def test_docgen_tokens_from_env_must_differ(values, ok):
+    """Belirteçler kasada üretilir (.env'de yok); ilk geçişte .env'den alınırsa çağıran başına ayrı olmalı (security
+    koşul 5), bayrak kapalıyken de: docgen-service her kurulumda açılır. İleti değer taşımaz."""
+    problems = env_secrets.presentation_problems(values)
+    assert (problems == []) is ok, problems
+    assert not any("ayni" in p for p in problems)
+
+
 def test_check_stops_when_web_search_is_on_without_key(tmp_path, monkeypatch, capsys):
     """Yerelde de (HISAR_ENV=local); hata yalnızca anahtar adını yazar, değeri değil."""
     example = (INFRA_DIR / ".env.example").read_text(encoding="utf-8")

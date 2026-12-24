@@ -9,15 +9,14 @@ from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
-from hisar_core.limits import Limit
+from hisar_core.limits import Limit, is_tenant_trace, tenant_trace
 from hisar_core.limits.catalog import BOUNDS
 from hisar_core.permissions import Perm
-from modules.harness.domain.task_limits import PLATFORM, TENANT_ACTOR, TENANT_GROUPS, group_of
+from modules.harness.domain.task_limits import PLATFORM, TENANT_GROUPS, group_of
 from modules.harness.domain.tasks import AUTONOMOUS
 from modules.harness.ports import TaskScope
 
 HISTORY = 500
-DEFAULT_REASON = "kurum ayarı"
 
 
 @dataclass(frozen=True)
@@ -58,15 +57,15 @@ class TaskLimitsService:
                                  BOUNDS[k][0] if k in BOUNDS else None, BOUNDS[k][1] if k in BOUNDS else None,
                                  actor.can(Perm.TASK_LIMITS) and k in self._editable_keys,
                                  None if k not in overrides else
-                                 "tenant" if last_by.get(k.value, "").startswith(TENANT_ACTOR) else "operator")
+                                 "tenant" if is_tenant_trace(last_by.get(k.value, "")) else "operator")
                     for k in [*(k for keys in self._groups.values() for k in keys), *self._platform]]
         return rows, autonomous
 
     async def change(self, actor: Principal, key: str, value: int, reason: str | None) -> None:
         limit = self._editable(actor, key)
         async with self._scope(actor.tenant_id) as uow:
-            await uow.limits.change(actor.tenant_id, limit, value, TENANT_ACTOR + actor.subject,
-                                    (reason or "").strip()[:300] or DEFAULT_REASON, within_bounds=True)
+            by, why = tenant_trace(actor.subject, reason)
+            await uow.limits.change(actor.tenant_id, limit, value, by, why, within_bounds=True)
 
     async def reset(self, actor: Principal, key: str, reason: str | None) -> None:
         """Varsayılana dön — yalnızca kurumun koyduğu değer (operatörünkini operatör kaldırır)."""
@@ -74,10 +73,10 @@ class TaskLimitsService:
         async with self._scope(actor.tenant_id) as uow:
             history = await uow.limit_history.recent(HISTORY)
             last = next((h for h in history if h["key"] == limit.value), None)
-            if last is not None and not _by(last).startswith(TENANT_ACTOR):
+            if last is not None and not is_tenant_trace(_by(last)):
                 raise AppError("forbidden", 403, "Bu değeri operatör koydu; varsayılana operatör döndürür")
-            await uow.limits.reset(actor.tenant_id, limit, TENANT_ACTOR + actor.subject,
-                                   (reason or "").strip()[:300] or DEFAULT_REASON, by_tenant=True)
+            by, why = tenant_trace(actor.subject, reason)
+            await uow.limits.reset(actor.tenant_id, limit, by, why, by_tenant=True)
 
     def _editable(self, actor: Principal, key: str) -> Limit:
         actor.require(Perm.TASK_LIMITS)

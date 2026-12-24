@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { useForm, useWatch } from "react-hook-form"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { StepCapabilities } from "@/features/assistants/components/wizard/step-capabilities"
+import { StepKnowledge } from "@/features/assistants/components/wizard/step-basics"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition } from "@/features/assistants/types"
@@ -18,6 +18,8 @@ vi.mock("@/features/assistants/hooks/use-assistants", () => ({
   useAssistants: () => done,
   useAssistantVoices: () => done,
 }))
+// Bilgi tabanı adımı (ATA K1): koleksiyon listesi boş döner
+vi.mock("@/lib/collections/hooks", () => ({ useCollectionChoices: () => done }))
 // Kartlardaki bağlantılar (Koruma, Bağlantılar) rota ağacı istemesin
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="/">{children}</a>,
@@ -37,7 +39,6 @@ function oldDraft(tools: string[]): Assistant {
     model: "strong",
     output_format: "markdown",
     plan_approval: false,
-    planning: false,
     stream: true,
     subtasks: false,
     system_prompt: "Kısa cevap ver.",
@@ -56,7 +57,7 @@ function Harness({ tools }: { tools: string[] }) {
   useEffect(() => {
     latest = values
   }, [values])
-  return <StepCapabilities form={form} />
+  return <StepKnowledge form={form} />
 }
 
 async function renderStep(tools: string[]) {
@@ -71,9 +72,7 @@ async function renderStep(tools: string[]) {
       <Harness tools={tools} />
     </QueryClientProvider>
   )
-  const user = userEvent.setup()
-  await user.click(screen.getByRole("button", { name: /Araçlar/ }))
-  return user
+  return userEvent.setup()
 }
 
 afterEach(() => {
@@ -130,7 +129,7 @@ describe("sihirbaz › arama kipi kartı (RM)", () => {
   it("Tab sırası: doküman aracından sonra seçili kip gelir", async () => {
     const user = await renderStep(["search_documents"])
     await user.click(screen.getByRole("radio", { name: /Her soruda ara/ }))
-    screen.getByRole("checkbox", { name: /Hesapla/ }).focus()
+    screen.getByRole("checkbox", { name: /Dokümanı baştan sona oku/ }).focus()
     await user.tab()
     expect(screen.getByRole("radio", { name: /Her soruda ara/ })).toHaveFocus()
   })

@@ -83,7 +83,7 @@
   "Alt görevde görebileceği araçlar": "Tools it can see in a sub-task",
   "Asistan bu skill'le alt görev açtığında alt ajan yalnızca seçtiğin araç gruplarını görür; asistanda olmayan araç eklenmez. Hiçbiri seçili değilse okuma araçları.": "When the assistant opens a sub-task with this skill, the sub-agent sees only the tool groups you select; it never gains tools the assistant lacks. If none is selected: read tools.",
   "Belgeler": "Documents",
-  "Kod çalıştırma": "Code execution",
+  "Kod çalıştırma ve dosya üretimi": "Code execution and file creation",
   "Web tarayıcısı (okuma)": "Web browser (read)",
   "Web tarayıcısı (onaylı yazma)": "Web browser (approved write)",
   "Bağlı sistemler (okuma)": "Connected systems (read)",

@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ChatStepRef } from "@/lib/chat/types"
 import { StreamingAnswer } from "@/components/shared/chat/answer-parts"
-import { PlanCard, latestPlan, stepLabel } from "./steps"
+import { PlanCard, latestPlan } from "./plan-card"
+import { stepLabel } from "./steps"
 import type { ChatSpeaker } from "./conversation-types"
 
 export function LiveAnswer({
@@ -27,7 +28,7 @@ export function LiveAnswer({
   const plan = showPlan ? latestPlan(live.steps) : null
   return (
     <li className="flex flex-col gap-2">
-      {plan && plan.length > 0 && <PlanCard items={plan} live={!stopped} />}
+      {plan && plan.items.length > 0 && <PlanCard plan={plan} live={!stopped} />}
       {live.text ? (
         <StreamingAnswer text={live.text} speaker={speaker} />
       ) : (

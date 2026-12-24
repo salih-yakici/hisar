@@ -48,8 +48,9 @@ class LiteLLMMcp:
         await self._create(server_id, body)
 
     async def _create(self, server_id: str, body: dict[str, Any]) -> None:
-        """Çağıranın kimliğiyle kayıt (DZ3 A3). LiteLLM v1.103.4 var olan kimlikte 400 döner (ölçüldü); 400 başka
-        doğrulama hatasında da döndüğü için ileti okunmaz, sunucunun varlığı ayrıca sorulur."""
+        """Çağıranın kimliğiyle kayıt (DZ3 A3). LiteLLM var olan kimlikte 400 döner (v1.103.4'te ölçüldü; v1.103.11'de
+        tekrar kayıt canlı testte geçti); 400 başka doğrulama hatasında da döndüğü için ileti okunmaz, sunucunun
+        varlığı ayrıca sorulur."""
         r = await self._call("POST", "/v1/mcp/server", json=body)
         if r.status_code in (200, 201):
             return

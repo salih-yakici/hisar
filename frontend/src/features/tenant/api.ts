@@ -8,7 +8,10 @@ import type {
   TenantWaitPhrase,
   PublishRules,
   GeneralAssistant,
+  GeneralAssistantCollections,
   GeneralAssistantInput,
+  ImageInputSetting,
+  ImageInputSettingInput,
   QuestionInsights,
   Sso,
   SsoInput,
@@ -19,6 +22,7 @@ export const tenantKeys = {
   all: ["tenant"] as const,
   questionInsights: ["tenant", "question-insights"] as const,
   generalAssistant: ["tenant", "general-assistant"] as const,
+  generalAssistantCollections: ["tenant", "general-assistant", "collections"] as const,
   agentSettings: ["tenant", "agent-settings"] as const,
   waitPhrases: ["tenant", "wait-phrases"] as const,
   sso: ["tenant", "sso"] as const,
@@ -30,6 +34,10 @@ export { tenantQueryOptions } from "@/lib/tenant-limits/api"
 /** Kurumun saat dilimi (DZ3 A5): görev zamanı, günlük kota, aylık bütçe, analitik gün / saat; null → varsayılan. */
 export const saveTimezone = (timezone: string | null) => api.put<TenantTimezone>("/tenants/me/timezone", { timezone })
 
+/** Sohbette resim (GR, K4): `platform.settings.manage`; okuma `/tenants/me` `limits.image_input_allowed`. */
+export const setImageInputAllowed = (body: ImageInputSettingInput) =>
+  api.put<ImageInputSetting>("/tenants/me/image-input", body)
+
 /** Soru konuları ayarı (ADR-033): owner/admin görür, yalnızca owner değiştirir. */
 export const questionInsightsQueryOptions = queryOptions({
   queryKey: tenantKeys.questionInsights,
@@ -39,7 +47,7 @@ export const questionInsightsQueryOptions = queryOptions({
 export const setQuestionInsights = (enabled: boolean) =>
   api.put<QuestionInsights>("/tenants/me/question-insights", { enabled })
 
-/** Genel asistan ayarı (ADR-037): herkes görür, owner/admin değiştirir. */
+/** Genel asistan ayarı (ADR-037) ve yetenek anahtarları (GY): herkes görür, `studio.assistants.manage` değiştirir. */
 export const generalAssistantQueryOptions = queryOptions({
   queryKey: tenantKeys.generalAssistant,
   queryFn: ({ signal }) => api.get<GeneralAssistant>("/tenants/me/general-assistant", { signal }),
@@ -47,6 +55,18 @@ export const generalAssistantQueryOptions = queryOptions({
 
 export const saveGeneralAssistant = (body: GeneralAssistantInput) =>
   api.put<GeneralAssistant>("/tenants/me/general-assistant", body)
+
+/** Genel sohbete bağlı koleksiyonlar (GY): yalnızca `studio.assistants.manage` görür ve değiştirir. */
+export const generalAssistantCollectionsQueryOptions = queryOptions({
+  queryKey: tenantKeys.generalAssistantCollections,
+  queryFn: ({ signal }) =>
+    api.get<GeneralAssistantCollections>("/tenants/me/general-assistant/collections", { signal }),
+})
+
+export const saveGeneralAssistantCollections = (collectionIds: string[]) =>
+  api.put<GeneralAssistantCollections>("/tenants/me/general-assistant/collections", {
+    collection_ids: collectionIds,
+  })
 
 /** Kurum talimatı (docs/19 §3.1): kurumun bütün asistanlarına; herkes görür, owner/admin değiştirir. */
 export const agentSettingsQueryOptions = queryOptions({

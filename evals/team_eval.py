@@ -15,7 +15,7 @@ from pathlib import Path
 
 import httpx
 import team_bench
-from team_bench import fold
+from eval_common import fold
 
 from modules.studio.contract import RetrievalMode
 

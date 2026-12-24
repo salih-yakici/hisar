@@ -20,6 +20,7 @@ from uuid import UUID
 from hisar_core.permissions import Perm
 from hisar_core.resource_access import Grants, Level, level
 from modules.platform.contract import ApiKeyIdentity
+from modules.voice.contract.values import VoiceUnfitReason
 
 __all__ = ["VoiceAccess", "VoiceTablesFor", "may_use_voice"]
 
@@ -44,10 +45,24 @@ def _module_level(caller: ApiKeyIdentity) -> Level | None:
 
 
 class VoiceAccess(Protocol):
-    """Aynı işlemde kurum seslerinin kullanır grupları (studio bağımlılık uyarısı, YT3 K9)."""
+    """Aynı işlemde kurum seslerinin kullanır grupları (studio bağımlılık uyarısı, YT3 K9) ve görüşme sesinin
+    soruları (GSS). Hazır ses bilgisi bileşimin bağladığı katalogdan (süreç açılışında bir kez); bağlanmamış kapsamda
+    iki soru da hata verir (sessiz boş sonuç yok)."""
 
     async def groups(self) -> Mapping[str, tuple[str, ...]]:
         """Gruba kısıtlı sesler: ses kimliği (asistan tanımındaki değer) → gruplar. Grupsuz ses listede yok."""
+        ...
+
+    async def call_voice(self, voice_id: str) -> str:
+        """Görüşmede konuşacak ses: örneksiz hazır ses (`DEFAULT_VOICE`) → `CALL_VOICE`; öteki kimlikler aynen. Kural
+        adla değil örneksizlikle; erişim ve durum ayrıca (`Speech.usable`, seslendirme) denetlenir."""
+        ...
+
+    async def unfit_for_general(self, voice_id: str) -> VoiceUnfitReason | None:
+        """Ses kurumun genel sohbetine uygun mu (çağırandan bağımsız, kurum düzeyi): uygunsa None. Uygun: örnekli
+        hazır ses ya da bu kurumun onaylı, gruba kısıtsız sesi (`allowed_keys` bakılmaz) — ikisi de kurulum
+        seslendirebiliyorsa. Kurulum seslendiremiyorsa her ses için önce `UNAVAILABLE` (sesten bağımsız; ses
+        hakkında bilgi vermez). Neden iç koddur, yanıta girmez."""
         ...
 
 

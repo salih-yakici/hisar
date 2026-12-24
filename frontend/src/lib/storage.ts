@@ -15,14 +15,13 @@ export const STORAGE_KEYS = {
   // sekme belleği (sessionStorage; session-state oturum sahibi öneki ekler)
   catalogSearch: "hisar.catalog.search",
   catalogCategory: "hisar.catalog.category",
-  catalogShow: "hisar.catalog.show",
-  catalogSort: "hisar.catalog.sort",
   assistantsSearch: "hisar.assistants.search",
   mcpSearch: "hisar.mcp.search",
   mcpCategory: "hisar.mcp.category",
   mcpHosting: "hisar.mcp.hosting",
   mcpState: "hisar.mcp.state",
   chatHistorySearch: "hisar.chat.history-search",
+  chatHistoryOpen: "hisar.chat.history-open", // geçmiş paneli açık mı (GSA K1: sekmede, yeni oturumda kapalı)
   chatDraft: "hisar.chat.draft", // + `.${runKey}`
   collectionsSearch: "hisar.collections.search",
   collectionConversation: "hisar.collection.conversation", // + `.${collectionId}`

@@ -44,6 +44,9 @@ async def test_conversations_are_purged_with_each_tenants_retention():
             self.cleared += 1
             return 0
 
+        def released_images(self):
+            return []
+
     store = Retention()
     assert await ConversationRetention(Directory(), _scope(store), Limits()).run() == 3
     assert store.ttls == [timedelta(days=30)] and store.cleared == 1

@@ -119,7 +119,7 @@ boyut yok. Model değişirse yeni göç + yeniden gömme (docs/06). `infra/model
 dimensions = 1024               # vektör boyu: göçlerdeki vector(1024) ile aynı (değişirse yeni göç + yeniden gömme, docs/06)
 ```
 
-Okuma `backend/modules/inference/contract.py::ModelCatalog.dimensions` ile (rol adı `embedding`, §7.5).
+Okuma `backend/modules/inference/contract/catalog.py::ModelCatalog.dimensions` ile (rol adı `embedding`, §7.5).
 
 ## Alan bilgisi
 

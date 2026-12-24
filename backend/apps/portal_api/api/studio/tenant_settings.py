@@ -7,9 +7,12 @@ from pydantic import BaseModel, Field
 
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import OutModel
+from apps.portal_api.api.studio.assistants import vision_roles
 from apps.portal_api.api.studio.schemas import (
     AgentSettingsIn,
     AgentSettingsOut,
+    GeneralAssistantCollectionsIn,
+    GeneralAssistantCollectionsOut,
     GeneralAssistantIn,
     GeneralAssistantOut,
     PublishRulesIn,
@@ -24,9 +27,11 @@ from apps.portal_api.wiring.studio import (
 from hisar_core.identity import Principal
 from modules.platform.contract import ApprovalRules
 from modules.studio.contract import (
+    GENERAL_ROLE,
     AgentInstructions,
     AssistantPublishing,
     GeneralAssistant,
+    GeneralSwitch,
     PublishRules,
     TenantWaitPhrase,
     TenantWaitPhrases,
@@ -37,17 +42,45 @@ router = APIRouter(prefix="/tenants")
 
 @router.get("/me/general-assistant", response_model=GeneralAssistantOut)
 async def general_assistant(principal: Principal = Depends(current_principal),
-                            svc: GeneralAssistant = Depends(get_general_assistant_service)):
-    """Genel asistan ayarı (ADR-037): açık mı, kurum talimatı."""
-    return GeneralAssistantOut(**(await svc.get(principal)).__dict__)
+                            svc: GeneralAssistant = Depends(get_general_assistant_service),
+                            vision: frozenset[str] = Depends(vision_roles)):
+    """Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY); genel sohbetin modeli resim
+    görüyor mu (GR `image_input`); görüşmenin sesi ve kurumda kullanılabilirliği (GSS `voice`, `voice_available`)."""
+    return GeneralAssistantOut.of(await svc.get(principal), image_input=GENERAL_ROLE in vision,
+                                  voice_available=await svc.voice_available(principal))
 
 
 @router.put("/me/general-assistant", response_model=GeneralAssistantOut)
 async def save_general_assistant(body: GeneralAssistantIn, principal: Principal = Depends(current_principal),
-                                 svc: GeneralAssistant = Depends(get_general_assistant_service)):
-    """owner/admin: genel asistanı aç / kapat, kurum talimatını değiştir (temel talimatın ardına eklenir)."""
-    return GeneralAssistantOut(**(await svc.save(
-        principal, **body.model_dump(include={"enabled", "instructions"}))).__dict__)
+                                 svc: GeneralAssistant = Depends(get_general_assistant_service),
+                                 vision: frozenset[str] = Depends(vision_roles)):
+    """`studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve
+    yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) ve görüşmenin sesi (GSS)
+    yalnızca anahtar gönderildiyse değişir; `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`)."""
+    switches = {s: on for s in GeneralSwitch if (on := getattr(body, s.value)) is not None}
+    fields = body.model_dump(include={"enabled", "instructions", "reasoning_effort", "voice"})
+    given = body.model_fields_set
+    saved = await svc.save(principal, **fields, switches=switches, reasoning_set="reasoning_effort" in given,
+                           voice_set="voice" in given)
+    return GeneralAssistantOut.of(saved, image_input=GENERAL_ROLE in vision,
+                                  voice_available=await svc.voice_available(principal))
+
+
+@router.get("/me/general-assistant/collections", response_model=GeneralAssistantCollectionsOut)
+async def general_assistant_collections(principal: Principal = Depends(current_principal),
+                                        svc: GeneralAssistant = Depends(get_general_assistant_service)):
+    """`studio.assistants.manage`: genel sohbete bağlı koleksiyonlar (GY)."""
+    return GeneralAssistantCollectionsOut(collection_ids=list(await svc.collections(principal)))
+
+
+@router.put("/me/general-assistant/collections", response_model=GeneralAssistantCollectionsOut)
+async def save_general_assistant_collections(body: GeneralAssistantCollectionsIn,
+                                             principal: Principal = Depends(current_principal),
+                                             svc: GeneralAssistant = Depends(get_general_assistant_service)):
+    """`studio.assistants.manage`: bağı bütünüyle değiştir. Koleksiyon bu kurumda olmalı (yoksa 404
+    `collection_not_found`) ve arşivde olmamalı (409 `collection_archived`)."""
+    return GeneralAssistantCollectionsOut(collection_ids=list(await svc.set_collections(principal,
+                                                                                         body.collection_ids)))
 
 
 @router.get("/me/agent-settings", response_model=AgentSettingsOut)

@@ -34,10 +34,9 @@ const SAVED: ChatTurn[] = [
 ]
 
 describe("ChatConversation (ADR-032 konuşma geçmişi)", () => {
-  it("kayıtlı turlarla açılır, kaynak atıfı bağlanır; yeni sohbet çağırana devredilir", async () => {
-    const onNewChat = vi.fn()
+  it("kayıtlı turlarla açılır, kaynak atıfı bağlanır", async () => {
     const send = vi.fn()
-    render(<ChatConversation send={send} intro="giriş" initialTurns={SAVED} onNewChat={onNewChat} />)
+    render(<ChatConversation send={send} intro="giriş" initialTurns={SAVED} />)
     expect(screen.getByText("Yıllık izin kaç gün?")).toBeInTheDocument()
     expect(screen.getByText(/izin\.md/)).toBeInTheDocument()
     // Kaynak listesi kapalı başlar; metindeki atıf listeyi açar
@@ -45,17 +44,13 @@ describe("ChatConversation (ADR-032 konuşma geçmişi)", () => {
     expect(sources.open).toBe(false)
     await userEvent.click(screen.getByRole("link", { name: "Kaynak 1" }))
     expect(sources.open).toBe(true)
-    await userEvent.click(screen.getByRole("button", { name: "Yeni sohbet" }))
-    expect(onNewChat).toHaveBeenCalledOnce()
-    expect(screen.getByText("Yıllık izin kaç gün?")).toBeInTheDocument() // ekranı çağıran yeniden kurar
     expect(send).not.toHaveBeenCalled()
   })
 
-  it("geçmiş yoksa yeni sohbet yalnızca ekranı temizler", async () => {
+  it("tur varken de yazma kutusunda Yeni sohbet yok (SBN Kabul 3: sohbet ekranında başlıkta, Dene / koleksiyonda çubukta)", () => {
     render(<ChatConversation send={vi.fn()} intro="Bir soru sor" initialTurns={SAVED} />)
-    await userEvent.click(screen.getByRole("button", { name: "Yeni sohbet" }))
-    expect(screen.queryByText("Yıllık izin kaç gün?")).not.toBeInTheDocument()
-    expect(screen.getByText("Bir soru sor")).toBeInTheDocument()
+    expect(screen.getByText("Yıllık izin kaç gün?")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Yeni sohbet" })).toBeNull()
   })
 })
 

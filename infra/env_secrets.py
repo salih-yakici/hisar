@@ -157,6 +157,19 @@ def web_search_problems(values: dict[str, str]) -> list[str]:
     return problems
 
 
+DOCGEN_TOKENS = ("DOCGEN_TOKEN_PORTAL", "DOCGEN_TOKEN_AGENT", "DOCGEN_TOKEN_RUNS")
+
+
+def presentation_problems(values: dict[str, str]) -> list[str]:
+    """Sunum motoru (SM, ADR-108; her ortamda, bayraktan bağımsız: docgen-service her kurulumda açılır). Çağıran başına
+    belirteçler kasanın ürettiği uygulama sırlarıdır, `.env`'de olmaz; ilk geçişte `.env`'den alınırlarsa üçü ayrı
+    değer olmalı (docgen-service aynı değerle açılmaz, security koşul 5). Değer basılmaz."""
+    given = [values[k] for k in DOCGEN_TOKENS if values.get(k)]
+    if len(set(given)) != len(given):
+        return [f"{' / '.join(DOCGEN_TOKENS)} ayrı değer olmalı (ya da .env'den silinmeli: kasa üretir)"]
+    return []
+
+
 def fill(text: str) -> str:
     lines = text.splitlines(keepends=True)
     values: dict[str, str] = {}
@@ -313,7 +326,7 @@ def _verify(approles_missing: list[str]) -> int:
     values = {m.group(1): m.group(2) for line in _env().read_text(encoding="utf-8").splitlines()
               if (m := _LINE.match(line))}
     insecure = (production_problems(values, approles_missing) + telephony_problems(values)
-                + web_search_problems(values))
+                + web_search_problems(values) + presentation_problems(values))
     if insecure:
         print(f"HATA: HISAR_ENV={values.get('HISAR_ENV')} için ayarlanmalı: {', '.join(insecure)}", file=sys.stderr)
         return 1

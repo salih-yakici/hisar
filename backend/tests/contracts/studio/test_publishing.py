@@ -114,6 +114,22 @@ async def test_publish_promote_versions_restore_export(scope):
             assert _code(e) == code
 
 
+async def test_published_model_follows_production_version(scope):
+    """GR adım 7: kaydın `published_model`'i üretimdeki sürümün model rolü (vitrin `image_input`); yayınsız ve
+    yalnızca testteki asistanda None, taslak değişikliği yayına kadar etkilemez."""
+    svc: AssistantPublishing = AssistantPublishingService(scope.scope)
+    owner = scope.actor()
+    async with made(scope) as m, _rules(svc, owner, None, False):
+        a = await m.new()
+        assert a.published_model is None
+        assert (await svc.publish(owner, a.id, "Teste", target="test")).published_model is None
+        assert (await svc.promote(owner, a.id)).published_model == DEF.model
+        await _edit(scope, a, NEW)
+        got, _ = await svc.versions(owner, a.id)
+        assert (got.definition.model, got.published_model) == (NEW.model, DEF.model)
+        assert (await svc.publish(owner, a.id, "İkinci")).published_model == NEW.model
+
+
 async def test_publish_rules(scope):
     svc: AssistantPublishing = AssistantPublishingService(scope.scope)
     owner, member = scope.actor(), scope.actor(role=Role.MEMBER, subject="kc-uye")

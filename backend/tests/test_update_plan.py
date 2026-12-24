@@ -56,6 +56,18 @@ def test_vault_configuration_refreshes_vault_and_app_without_full_update():
     assert not plan(["backend/modules/harness/services/engine.py"]).vault
 
 
+def test_presentation_engine_rollout_refreshes_vault_and_app_without_window():
+    """SM (ADR-108): yeni süreç, nesne deposu kullanıcısı, kasa yolları ve alarmlar uygulama + kasa + izleme planına
+    girer, tam güncelleme olmaz; docgen-service uygulama profilinde (pencere onu da adla durdurur). Ekleme göçü eski
+    kodla çalışır: bakım penceresi ve boşaltma işareti değişmez (ADR-096)."""
+    p = plan(["backend/apps/docgen_service/main.py", "backend/modules/docgen/adapters/s3_objects.py",
+              "infra/compose.yml", "infra/objectstore/docgen-policy.json", "infra/openbao/services.toml",
+              "infra/openbao/db-roles.toml", "infra/observability/prometheus/targets/app.yml",
+              "infra/observability/loki/rules/fake/logs.yml", "infra/.env.example", "infra/env_secrets.py"])
+    assert p.app and p.vault and p.monitoring and not p.full and not (p.drain or p.maintenance)
+    assert "docgen-service" in APP_SERVICES
+
+
 def test_model_catalog_syncs_models_and_team_rate_change_syncs_limits():
     assert plan(["infra/litellm/config.vllm.yaml"]).models
     assert plan(["infra/models.toml"]).models and plan(["infra/models.toml"]).app

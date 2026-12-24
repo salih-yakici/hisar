@@ -38,6 +38,29 @@ async def test_catalog_lists_yaml_templates(client, idp, world):
     assert ik["verified"] is False and ik["definition"]["model"] == "strong" and ik["example_questions"]
 
 
+async def test_unlisted_template_stays_in_catalog_and_can_be_created(client, idp, world):
+    """SGT Y1: `listed: false` yanıttan süzülmez (hazırlık şeridi, görev önerisi, önden doldurma şablonu bulur); kart
+    alanları yanıtta; gizli şablondan asistan kurulur (gizlilik değil, vitrin düzeni). Gerçek katalog (adım 2)."""
+    await _setup(client, idp, world)
+    slugs = {t["slug"]: t for t in (await client.get("/catalog/assistants")).json()}
+    assert len(slugs) == 9 and [s for s, t in slugs.items() if t["listed"]] == ["vulnerability-impact-analysis"]
+    vuln, ik = slugs["vulnerability-impact-analysis"], slugs["hr-policy"]
+    assert vuln["data_note"] and [s["optional"] for s in vuln["how_it_works"]] == [False, False, True, True]
+    assert vuln["how_it_works"][0] == {"text": "Bülteni üreticinin sayfasından okur", "note": "", "optional": False}
+    assert (ik["listed"], ik["how_it_works"], ik["data_note"]) == (False, [], "")
+    a = await _create(client, [], "Gizli İK")
+    assert a["template_slug"] == "hr-policy" and a["template_name"] == "İK politika asistanı"
+
+
+async def test_catalog_plan_mode_off_unless_template_gives_it(client, idp, world):
+    """PYV (ADR-109 Ek 1): plan modunu yazmayan şablonun kartı `off` döner (saklı tanımla aynı kural); modu yazan
+    şablon kendi değeriyle gelir."""
+    await _setup(client, idp, world)
+    modes = {t["slug"]: t["definition"]["plan_mode"] for t in (await client.get("/catalog/assistants")).json()}
+    assert (modes["general-document"], modes["vulnerability-impact-analysis"], modes["satisfaction-survey"]) == (
+        "off", "when_needed", "off")
+
+
 async def test_fork_template_with_collections_three_clicks(client, idp, world):
     await _setup(client, idp, world)
     col = await _collection(client, "İK", ["ik"])
@@ -116,6 +139,40 @@ async def test_retrieval_mode_saved_returned_and_validated(client, idp, world):
     assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found")
 
 
+async def test_plan_mode_and_workflow_saved_returned_and_validated(client, idp, world):
+    """PY adım 1: `plan_mode` ve `workflow` kaydedilir ve döner; plan modu kapalıyken iş akışı ya da plan onayı 422.
+    Plan modu gönderilmezse `off`; eski `planning` girişte artık okunmaz (PY adım 6c; saklı tanımda okunur), kapalı
+    modda plan onayı göndermeyen gövde 422 almaz (TESLİM NOTU 8); başka kurum 404."""
+    await _setup(client, idp, world)
+    a = await _create(client, [], publish=False)
+    d = a["definition"]
+    assert (d["plan_mode"], d["workflow"], "planning" in d) == ("off", [], False)
+    rows = [{"text": "Etkilenen sistemleri bul", "required": True}, {"text": "Raporu yaz", "required": False}]
+    body = {"name": "x", "collection_ids": []}
+
+    async def put(definition):
+        return await client.put(f"/assistants/{a['id']}", json=body | {"definition": definition}, headers=CSRF)
+
+    r = await put(d | {"plan_mode": "always", "workflow": rows, "plan_approval": True})
+    assert r.status_code == 200, r.text
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (got["plan_mode"], got["workflow"], got["plan_approval"]) == ("always", rows, True)
+    for bad in ({"plan_mode": "off", "workflow": rows}, {"plan_mode": "off", "plan_approval": True},
+                {"plan_mode": "hep"}, {"plan_mode": "always", "workflow": [{"text": "", "required": True}]}):
+        r = await put(d | bad)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), bad
+    unset = {k: v for k, v in d.items() if k not in ("plan_mode", "workflow")}
+    r = await put(unset | {"plan_approval": False})                             # kapalı mod (teslim notu 8)
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (r.status_code, got["plan_mode"], got["plan_approval"], got["workflow"]) == (200, "off", False, [])
+    r = await put(unset | {"planning": True})                                   # eski anahtar girişte yok sayılır
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (r.status_code, got["plan_mode"], "planning" in got) == (200, "off", False)
+    await _setup(client, idp, world, "rakip")
+    r = await put(d | {"plan_mode": "always"})
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found")
+
+
 async def test_sampling_saved_returned_and_validated_against_model_schema(client, idp, world):
     """MAY: `definition.sampling` rolün modelinin şemasıyla (GET /models `sampling`) denetlenir, kaydedilip döner;
     şemada olmayan ya da aralık dışı değer 422 `sampling.<ad>`; bool, dize ve bilinmeyen ad API sınırında 422 (sayıya
@@ -144,6 +201,42 @@ async def test_sampling_saved_returned_and_validated_against_model_schema(client
                              headers=CSRF)
         assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), r.text
     assert (await client.get(f"/assistants/{a['id']}")).json()["definition"]["sampling"] == {"top_k": 40}
+
+
+async def test_reasoning_effort_saved_returned_and_validated_against_model_levels(client, idp, world):
+    """RE: `definition.reasoning_effort` ve `definition.voice.reasoning_effort` rolün modelinin listesiyle
+    (GET /models `reasoning`) denetlenir, kaydedilip döner; listede olmayan 422 (alanlı); küme dışı ad API sınırında
+    422; boş gönderilmez (anahtar `null` döner, K1). Yeteneği olmayan model: sözleşme testi (yerelde strong ve medium
+    aynı model)."""
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    for backend in ("ollama", "vllm"):
+        raw[backend]["models"][raw[backend]["roles"]["strong"]]["reasoning"] = {
+            "levels": ["none", "low", "high", "xhigh"], "default": "none", "suggested": "high"}
+    cat = parse(raw, get_model_catalog().backend)
+    client._transport.app.dependency_overrides[get_model_catalog] = lambda: cat  # type: ignore[attr-defined]
+    await _setup(client, idp, world)
+    a = await _create(client, [], publish=False)
+    assert a["definition"]["reasoning_effort"] is None
+    voice = {"voice": "ebru", "reasoning_effort": "none"}
+    d = a["definition"] | {"model": "strong", "reasoning_effort": "high", "voice": voice}
+    body = {"name": "x", "definition": d, "collection_ids": []}
+    r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
+    assert r.status_code == 200, r.text
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (got["reasoning_effort"], got["voice"]["reasoning_effort"]) == ("high", "none")
+    for bad, field in (({"reasoning_effort": "medium"}, "reasoning_effort"),
+                       ({"voice": voice | {"reasoning_effort": "max"}}, "voice.reasoning_effort")):
+        r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | bad}, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+        assert r.json()["error"]["details"] == [{"field": field, "issue": "unsupported"}]
+    r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | {"reasoning_effort": "çok"}},
+                         headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), r.text
+    got = (await client.get(f"/assistants/{a['id']}")).json()["definition"]
+    assert (got["reasoning_effort"], got["voice"]["reasoning_effort"]) == ("high", "none")   # iz bırakmaz
+    r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | {"reasoning_effort": None}},
+                         headers=CSRF)
+    assert (r.status_code, r.json()["definition"]["reasoning_effort"]) == (200, None)
 
 
 async def test_prompt_limit_comes_from_tenant_limit_not_a_fixed_cap(client, idp, world):

@@ -76,3 +76,31 @@ describe("sonraki adımlar", () => {
     expect(parseNextSteps("düz metin")).toEqual([])
   })
 })
+
+describe("grafik bloğu", () => {
+  const chart =
+    '```hisar-chart\n{"schema_version":1,"type":"column","title":"Gelir","categories":["Ç1","Ç2"],"series":[{"name":"2026","values":[1,2]}]}\n```'
+
+  it("geçerli blok grafik olur, metin olarak görünmez", () => {
+    const blocks = parseAnswer(`Sonuç.\n\n${chart}`)
+    expect(blocks.map((b) => b.kind)).toEqual(["paragraph", "chart"])
+    const block = blocks[1] as Extract<(typeof blocks)[number], { kind: "chart" }>
+    expect(block.spec.title).toBe("Gelir")
+  })
+
+  it("bozuk ya da tavanı aşan blok kartsız düşer, cevap durur", () => {
+    expect(parseAnswer("Sonuç.\n\n```hisar-chart\n{bozuk\n```").map((b) => b.kind)).toEqual(["paragraph"])
+    const tooMany = JSON.stringify({
+      schema_version: 1,
+      type: "column",
+      categories: Array.from({ length: 25 }, (_, i) => `K${i}`),
+      series: [{ name: "X", values: Array.from({ length: 25 }, () => 1) }],
+    })
+    expect(parseAnswer(`Sonuç.\n\n\`\`\`hisar-chart\n${tooMany}\n\`\`\``).map((b) => b.kind)).toEqual(["paragraph"])
+  })
+
+  it("akışta yarım ve birden çok grafik bloğu gizlenir", () => {
+    expect(withoutSummary('Sonuç. ```hisar-chart\n{"schema_version":1')).toBe("Sonuç. ")
+    expect(withoutSummary(`A ${chart} B ${chart} C`)).toBe("A  B  C")
+  })
+})

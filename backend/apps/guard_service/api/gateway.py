@@ -1,7 +1,8 @@
-"""Geçit koruma ucu (KS): LiteLLM 1.103.4 Generic Guardrail API'nin çağırdığı `POST /beta/litellm_basic_guardrail_api`
+"""Geçit koruma ucu (KS): LiteLLM 1.103.11 Generic Guardrail API'nin çağırdığı `POST /beta/litellm_basic_guardrail_api`
 (`hisar-koruma`, `hisar-koruma-anlam` ve `hisar-koruma-yonlendir`). Kimlik `x-api-key` (`GUARD_GATEWAY_SECRET`); ince
 router, karar `GatewayService`'te. İstek / yanıt biçimi LiteLLM kaynak tiplerinden (`GenericGuardrailAPIRequest`,
-`GenericGuardrailAPIResponse`); bilinmeyen alanlar yok sayılır. Bilinmeyen ya da eksik aşama kural katmanına düşer.
+`GenericGuardrailAPIResponse`); bilinmeyen alanlar yok sayılır, `images` resim kuralı için okunur (GR). Bilinmeyen
+ya da eksik aşama kural katmanına düşer.
 Yönlendirmede yanıt `structured_messages` taşır (KYR). Gövde loglanmaz."""
 from __future__ import annotations
 
@@ -33,6 +34,7 @@ class GuardrailRequest(BaseModel):
     litellm_call_id: str | None = None
     texts: list[str] | None = None
     structured_messages: list[dict[str, Any]] | None = None
+    images: list[Any] | None = None             # resim adresleri (GR geçit kuralı; biçim domain/images.py'de)
     tool_calls: list[dict[str, Any]] | None = None
     request_data: GuardrailMetadata = GuardrailMetadata()
     request_headers: dict[str, str] | None = None
@@ -60,7 +62,8 @@ def to_call(body: GuardrailRequest) -> GatewayCall:
     return GatewayCall(_SIDES[body.input_type], next((s for s in Stage if s == stage), Stage.RULES),
                        tuple(body.texts or ()), tuple(body.structured_messages) if body.structured_messages else None,
                        tuple(body.tool_calls or ()), body.litellm_call_id, body.request_data.user_api_key_team_id,
-                       body.request_data.user_api_key_hash, _guard_token(body.request_headers))
+                       body.request_data.user_api_key_hash, _guard_token(body.request_headers),
+                       tuple(body.images or ()))
 
 
 def to_response(answer: GatewayAnswer) -> dict[str, object]:

@@ -1,15 +1,31 @@
 """Genel asistan (göç 0028, ADR-037): kurum ayarı RLS'li ve satır yoksa varsayılan; agent-service aynı ayarı okur;
-`general` konuşması asistan / koleksiyon kimliği taşımaz; hedefsiz geri bildirim olur; geçmiş hedef adlarıyla."""
+`general` konuşması asistan / koleksiyon kimliği taşımaz; hedefsiz geri bildirim olur; geçmiş hedef adlarıyla.
+GY (göç 0122): anahtarların kod varsayılanı sütun varsayılanıyla aynı; genel sohbete bağlı koleksiyonlar RLS'li
+(USING + WITH CHECK), kurum başına, hisar_ro'ya kapalı, uygulama rolünde UPDATE yok. Göç 0123 (göç B):
+`plan_mode_allowed` aynı varsayılan eşitliğine girer; geri alınınca sütun düşer, yeniden kurulunca satırlı kurum
+varsayılanı (açık) görür. Göç 0124 (göç C): `charts`, `presentations` için aynısı; geri alma 0123'ü korur. Göç 0125
+(RE): `reasoning_effort` boş olabilir, varsayılansız (kodda None ile aynı: mevcut kurum boş görür, gönderilmez), değer
+kümesi dışı yazılamaz; geri alma yalnızca onu düşürür (0124 kalır), yeniden kurulunca satırlı kurum boş görür."""
+import dataclasses
+import uuid
+
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
 from modules.conversations.adapters.pg_conversations import PgConversationRepository
 from modules.conversations.adapters.pg_feedback import PgFeedbackRepository
 from modules.conversations.contract import GENERAL, FeedbackInput, StoredMessage, Target
+from modules.inference.contract import ReasoningEffort
 from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
+from modules.studio.contract import GeneralAssistantSettings, GeneralAssistantSetup, GeneralSwitch
+from tests.fixtures.db import _alembic, restore_head
+
+
+def _enabled_and_instructions(setup: GeneralAssistantSetup) -> tuple[bool, str]:
+    return setup.settings.enabled, setup.settings.instructions
 
 
 async def test_settings_default_save_isolation_and_agent_store(app_engine, tenants):
@@ -18,7 +34,7 @@ async def test_settings_default_save_isolation_and_agent_store(app_engine, tenan
     acme, globex = tenants["acme"], tenants["globex"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     store = PgAssistantCatalog(sessions)
-    assert await store.general(acme["tenant"]) == (True, "")                     # satır yok: açık, talimatsız
+    assert _enabled_and_instructions(await store.general_settings(acme["tenant"])) == (True, "")   # satırsız
     async with tenant_session(sessions, acme["tenant"]) as s:
         repo = PgGeneralAssistantRepository(s, acme["tenant"])
         assert (await repo.get()).enabled is True
@@ -26,12 +42,122 @@ async def test_settings_default_save_isolation_and_agent_store(app_engine, tenan
         await repo.save(enabled=False, instructions="Resmi ve kısa yaz.", actor="sahip@acme.test")        # upsert
         got = await repo.get()
         assert (got.enabled, got.instructions, got.changed_by) == (False, "Resmi ve kısa yaz.", "sahip@acme.test")
-    assert await store.general(acme["tenant"]) == (False, "Resmi ve kısa yaz.")
-    assert await store.general(globex["tenant"]) == (True, "")                 # RLS: başka kurumun ayarı değil
+    assert _enabled_and_instructions(await store.general_settings(acme["tenant"])) == (False, "Resmi ve kısa yaz.")
+    assert _enabled_and_instructions(await store.general_settings(globex["tenant"])) == (True, "")   # RLS
     async with tenant_session(sessions, globex["tenant"]) as s:
         assert (await s.execute(text("SELECT count(*) FROM tenant_general_assistant"))).scalar() == 0
     async with tenant_session(sessions, acme["tenant"]) as s:                   # öteki testler varsayılanı görsün
         await PgGeneralAssistantRepository(s, acme["tenant"]).save(enabled=True, instructions="", actor="test")
+
+
+async def test_switch_defaults_equal_column_defaults(owner_engine):
+    """Varsayılan iki yerde (satırsız kurum: dataclass; satırlı kurum: sütun DEFAULT); ikisi aynı olmalı (TN4)."""
+    async with owner_engine.connect() as conn:
+        rows = (await conn.execute(text("""
+            SELECT column_name, column_default, is_nullable FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'tenant_general_assistant'
+               AND column_name = ANY(:names)"""), {"names": [s.value for s in GeneralSwitch]})).all()
+    columns = {r.column_name: (r.column_default, r.is_nullable) for r in rows}
+    assert columns == {s.value: (str(on).lower(), "NO") for s, on in GeneralAssistantSettings().switches().items()}
+    fields = {f.name for f in dataclasses.fields(GeneralAssistantSettings)}
+    assert {s.value for s in GeneralSwitch} <= fields                    # ad tek yerde: alan = sütun = anahtar
+
+
+async def _plan_column(owner_engine) -> tuple[str, str] | None:
+    async with owner_engine.connect() as conn:
+        row = (await conn.execute(text("""
+            SELECT column_default, is_nullable FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'tenant_general_assistant'
+               AND column_name = 'plan_mode_allowed'"""))).first()
+    return (row.column_default, row.is_nullable) if row else None
+
+
+async def test_plan_mode_column_downgrades_and_upgrades(migrated, owner_engine, app_engine, tenants):
+    """Göç 0123: downgrade sütunu düşürür (0122'deki anahtarlar kalır), upgrade satırlı kuruma varsayılanı (açık)
+    verir. Test sonunda şema head'de, kurum varsayılanda."""
+    acme = tenants["acme"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        await PgGeneralAssistantRepository(s, acme["tenant"]).save(
+            enabled=True, instructions="", actor="test", switches={GeneralSwitch.PLAN_MODE_ALLOWED: False})
+    try:
+        assert await _plan_column(owner_engine) == ("true", "NO")
+        _alembic(migrated, "downgrade", "0122")
+        assert await _plan_column(owner_engine) is None
+        async with tenant_session(sessions, acme["tenant"]) as s:       # 0122'nin anahtarları duruyor
+            assert (await s.execute(text("SELECT count(*) FROM tenant_general_assistant WHERE tenant_id = :t "
+                                         "AND web_search IS NOT NULL"), {"t": acme["tenant"]})).scalar() == 1
+    finally:
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
+    assert await _plan_column(owner_engine) == ("true", "NO")
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        assert (await PgGeneralAssistantRepository(s, acme["tenant"]).get()).plan_mode_allowed is True
+
+
+async def _columns(owner_engine, names: tuple[str, ...]) -> dict[str, tuple[str, str]]:
+    async with owner_engine.connect() as conn:
+        rows = (await conn.execute(text("""
+            SELECT column_name, column_default, is_nullable FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'tenant_general_assistant'
+               AND column_name = ANY(:names)"""), {"names": list(names)})).all()
+    return {r.column_name: (r.column_default, r.is_nullable) for r in rows}
+
+
+async def test_chart_presentation_columns_downgrade_and_upgrade(migrated, owner_engine, app_engine, tenants):
+    """Göç 0124: downgrade iki sütunu düşürür (0123'ün `plan_mode_allowed`'ı kalır), upgrade satırlı kuruma
+    varsayılanı (açık) verir. Test sonunda şema head'de, kurum varsayılanda."""
+    acme, names = tenants["acme"], ("charts", "presentations")
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        await PgGeneralAssistantRepository(s, acme["tenant"]).save(
+            enabled=True, instructions="", actor="test",
+            switches={GeneralSwitch.CHARTS: False, GeneralSwitch.PRESENTATIONS: False})
+    try:
+        assert await _columns(owner_engine, names) == dict.fromkeys(names, ("true", "NO"))
+        _alembic(migrated, "downgrade", "0123")
+        assert await _columns(owner_engine, names) == {}
+        assert await _plan_column(owner_engine) == ("true", "NO")              # göç B'ye dokunmaz
+    finally:
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
+    assert await _columns(owner_engine, names) == dict.fromkeys(names, ("true", "NO"))
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        got = await PgGeneralAssistantRepository(s, acme["tenant"]).get()
+    assert (got.charts, got.presentations) == (True, True)
+
+
+async def test_general_collections_rls_per_tenant(app_engine, ro_engine, tenants):
+    acme, globex = tenants["acme"], tenants["globex"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    linked = uuid.uuid4()                                                # FK yok (ADR-060): kimlik serbest
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        repo = PgGeneralAssistantRepository(s, acme["tenant"])
+        seeded = await repo.collection_ids()                             # paylaşılan tohumun bağı (test_rls)
+        await repo.set_collections((acme["collection"], linked))
+    try:
+        async with tenant_session(sessions, acme["tenant"]) as s:
+            assert set(await PgGeneralAssistantRepository(s, acme["tenant"]).collection_ids()) == {
+                acme["collection"], linked}
+        async with tenant_session(sessions, globex["tenant"]) as s:      # başka kurum görmez (yalnızca kendi tohumu)
+            assert not {acme["collection"], linked} & set(
+                await PgGeneralAssistantRepository(s, globex["tenant"]).collection_ids())
+            assert (await s.execute(text("SELECT count(*) FROM general_assistant_collections WHERE tenant_id <> :t"),
+                                    {"t": globex["tenant"]})).scalar() == 0
+        async with app_engine.connect() as conn:                         # bağlamsız: sıfır satır
+            assert (await conn.execute(text("SELECT count(*) FROM general_assistant_collections"))).scalar() == 0
+        with pytest.raises(DBAPIError, match="row-level security"):     # WITH CHECK: başka kurum adına yazılamaz
+            async with tenant_session(sessions, acme["tenant"]) as s:
+                await s.execute(text("INSERT INTO general_assistant_collections (tenant_id, collection_id) "
+                                     "VALUES (:t, :c)"), {"t": globex["tenant"], "c": uuid.uuid4()})
+        with pytest.raises(DBAPIError, match="permission denied"):      # bağ yeniden yazılır, güncellenmez
+            async with tenant_session(sessions, acme["tenant"]) as s:
+                await s.execute(text("UPDATE general_assistant_collections SET collection_id = :c "
+                                     "WHERE tenant_id = :t"), {"t": acme["tenant"], "c": uuid.uuid4()})
+        with pytest.raises(DBAPIError, match="permission denied"):      # hisar_ro kapalı
+            async with ro_engine.connect() as conn:
+                await conn.execute(text("SELECT count(*) FROM general_assistant_collections"))
+    finally:
+        async with tenant_session(sessions, acme["tenant"]) as s:
+            await PgGeneralAssistantRepository(s, acme["tenant"]).set_collections(seeded)
 
 
 async def test_general_conversation_feedback_and_named_history(app_engine, tenants):
@@ -186,3 +312,29 @@ async def test_health_report_day_and_totals_from_tenant_timezone(app_engine, ten
     finally:
         async with scope(acme["tenant"]) as uow:
             await uow.tenants.set_timezone(None)
+
+
+async def test_reasoning_column_nullable_checked_downgrades_and_upgrades(migrated, owner_engine, app_engine, tenants):
+    """Göç 0125 (RE): tek sütun, NULL ve varsayılansız (dataclass None ile aynı); küme dışı değer CHECK'e takılır;
+    downgrade yalnızca onu düşürür, upgrade satırlı kurumda boş verir. Test sonunda şema head'de, kurum boş."""
+    acme = tenants["acme"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    assert GeneralAssistantSettings().reasoning_effort is None
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        await PgGeneralAssistantRepository(s, acme["tenant"]).save(
+            enabled=True, instructions="", actor="test", reasoning_effort=ReasoningEffort.HIGH, reasoning_set=True)
+    try:
+        assert await _columns(owner_engine, ("reasoning_effort",)) == {"reasoning_effort": (None, "YES")}
+        with pytest.raises(IntegrityError, match="reasoning_effort"):
+            async with tenant_session(sessions, acme["tenant"]) as s:
+                await s.execute(text("UPDATE tenant_general_assistant SET reasoning_effort = 'cok' "
+                                     "WHERE tenant_id = :t"), {"t": acme["tenant"]})
+        _alembic(migrated, "downgrade", "0124")
+        assert await _columns(owner_engine, ("reasoning_effort",)) == {}
+        assert await _columns(owner_engine, ("charts", "presentations")) == dict.fromkeys(
+            ("charts", "presentations"), ("true", "NO"))                         # göç C'ye dokunmaz
+    finally:
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
+    assert await _columns(owner_engine, ("reasoning_effort",)) == {"reasoning_effort": (None, "YES")}
+    async with tenant_session(sessions, acme["tenant"]) as s:
+        assert (await PgGeneralAssistantRepository(s, acme["tenant"]).get()).reasoning_effort is None

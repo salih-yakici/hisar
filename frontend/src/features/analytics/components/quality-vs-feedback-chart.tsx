@@ -16,7 +16,7 @@ import { dateFormat, formatPercent } from "@/lib/format"
 import { daysBetween } from "@/lib/dates"
 import { bucketKey } from "@/lib/series"
 import type { AssistantInsights } from "../api"
-import { AXIS_TICK, GRID, TOOLTIP_STYLE } from "@/features/analytics/chart-theme"
+import { AXIS_TICK, GRID, TOOLTIP_STYLE } from "@/lib/charts/chart-theme"
 import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
 
 const pct = (v: number) => formatPercent(v)

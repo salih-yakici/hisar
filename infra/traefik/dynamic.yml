@@ -61,12 +61,14 @@ http:
         || Path(`/api/auth/logout`) || Path(`/api/auth/me`)
         || Path(`/api/signup`)
         || Path(`/api/tenants/me`) || Path(`/api/tenants/me/question-insights`)
-        || Path(`/api/tenants/me/general-assistant`) || Path(`/api/tenants/me/agent-settings`)
+        || Path(`/api/tenants/me/general-assistant`) || Path(`/api/tenants/me/general-assistant/collections`)
+        || Path(`/api/tenants/me/agent-settings`) || Path(`/api/tenants/me/presentations`)
         || Path(`/api/tenants/me/publish-rules`) || Path(`/api/tenants/me/timezone`)
         || Path(`/api/tenants/me/wait-phrases`) || PathPrefix(`/api/tenants/me/wait-phrases/`)
         || Path(`/api/tenants/me/webhooks`) || PathPrefix(`/api/tenants/me/webhooks/`)
         || Path(`/api/tenants/me/sandbox-domains`) || PathPrefix(`/api/tenants/me/sandbox-domains/`)
         || Path(`/api/tenants/me/sandbox-internet`) || Path(`/api/tenants/me/web-search`)
+        || Path(`/api/tenants/me/image-input`)
         || Path(`/api/chat`) || Path(`/api/chat/stream`)
         || Path(`/api/chat/attachments`) || PathPrefix(`/api/chat/attachments/`)
         || Path(`/api/tenants/me/sso`) || PathPrefix(`/api/tenants/me/sso/`)
@@ -78,12 +80,14 @@ http:
         || PathPrefix(`/api/documents/`)
         || Path(`/api/assistants`) || PathPrefix(`/api/assistants/`)
         || Path(`/api/conversations`) || PathPrefix(`/api/conversations/`)
+        || Path(`/api/projects`) || PathPrefix(`/api/projects/`)
         || Path(`/api/catalog/assistants`) || Path(`/api/catalog/skills`) || Path(`/api/catalog/skills/platform`)
         || Path(`/api/skills`) || PathPrefix(`/api/skills/`)
         || PathPrefix(`/api/files/`)
         || Path(`/api/usage`) || Path(`/api/usage/assistant-health`) || Path(`/api/usage/patterns`) || PathPrefix(`/api/usage/assistants/`) || Path(`/api/usage/runs`) || PathPrefix(`/api/usage/runs/`) || Path(`/api/usage/end-users`) || Path(`/api/usage/users`) || Path(`/api/usage/value`) || PathPrefix(`/api/usage/value/`) || Path(`/api/usage/me`) || Path(`/api/usage/limits`) || PathPrefix(`/api/usage/limits/`) || PathPrefix(`/api/marketplace/`) || Path(`/api/status`) || Path(`/api/activity`)
         || Path(`/api/playground/models`) || Path(`/api/models`)
         || Path(`/api/guardrails`) || PathPrefix(`/api/guardrails/`)
+        || Path(`/api/presentation-templates`) || PathPrefix(`/api/presentation-templates/`)
         || PathPrefix(`/api/mcp/`) || Path(`/api/change-requests`) || PathPrefix(`/api/change-requests/`)
         || Path(`/api/tasks`) || PathPrefix(`/api/tasks/`) || PathPrefix(`/api/actions/`)
         || Path(`/api/memory`) || PathPrefix(`/api/memory/`)
@@ -200,11 +204,12 @@ http:
       # buffering yok: pencere sohbeti akışlı (ADR-022); gövde sınırı portal-api'de (hisar_core.body_limit)
       service: portal-api
       priority: 70
+    # /v1/completions dışarıya kapalı (LHR, ADR-104 madde 11 eki): dizi istemde koruma atlatması ve hata iletisinde
+    # istem; litellm-closed'un düz metin 403'ünü alır. Yerine /v1/chat/completions (agent-public).
     litellm-public:
       rule: >-
         Host(`{{ env "API_HOST" }}`) && (
-        Path(`/v1/completions`) || Path(`/v1/embeddings`)
-        || Path(`/v1/models`) || Path(`/health/liveliness`)
+        Path(`/v1/embeddings`) || Path(`/v1/models`) || Path(`/health/liveliness`)
         )
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       service: litellm

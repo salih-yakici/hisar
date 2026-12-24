@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { TemplatePreview } from "@/features/assistants/components/template-picker"
+import { TemplatePreview } from "@/features/assistants/components/template-preview"
 import { TemplateDetail } from "@/features/ops/components/template-detail"
 
 export const Route = createFileRoute("/ops/templates/$slug")({ component: TemplatePage })

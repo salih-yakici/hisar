@@ -2,6 +2,7 @@
  * Tarih, sayı, yüzde ve süre biçimi seçili dile göre (tr-TR / en-US; docs/10 tasarım kuralı 7). `Intl` ve yerel ayar
  * adı yalnızca burada, `lib/dates.ts` ve `lib/download.ts`'te (S6).
  */
+import type { ChartNumberFormat } from "@/lib/charts/chart-spec"
 import { currentLanguage, type Language, translate } from "@/lib/i18n"
 
 const INTL_LOCALE: Record<Language, string> = { tr: "tr-TR", en: "en-US" }
@@ -102,6 +103,17 @@ export const formatCompact = (n: number) =>
   Math.abs(n) < 10_000
     ? numberFormat().format(n)
     : numberFormat({ notation: "compact", maximumFractionDigits: 1 }).format(n)
+
+/** Grafik sayı biçimi değer kümesi → `Intl` seçeneği; sabit tablo, sunumdaki Excel biçim koduyla aynı anlam
+ * (`docgen/adapters/pptx_chart.py`). Serbest biçim dizesi yok (security koşul 10). */
+const CHART_NUMBER: Record<ChartNumberFormat, Intl.NumberFormatOptions> = {
+  number: { maximumFractionDigits: 3 },
+  integer: { maximumFractionDigits: 0 },
+  decimal: { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+  percent: { style: "percent", maximumFractionDigits: 0 },
+  currency_try: { style: "currency", currency: "TRY", minimumFractionDigits: 2, maximumFractionDigits: 2 },
+}
+export const formatChartValue = (v: number, format: ChartNumberFormat) => numberFormat(CHART_NUMBER[format]).format(v)
 
 /** Tarayıcının bildiği IANA saat dilimi adları; `current` listede yoksa başa eklenir (kurumun saat dilimi seçicisi). */
 export function timeZoneNames(current: string): string[] {

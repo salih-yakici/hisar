@@ -21,6 +21,11 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(rows.map((r) => r.key)).toEqual(["request_output_tokens"])
   })
 
+  it("sohbet iletisi sınırının etiketi ve biçimi (GSA K4)", () => {
+    expect(limitLabel("chat_message_max_chars")).toBe("Sohbette bir iletinin uzunluğu (karakter)")
+    expect(formatLimit("chat_message_max_chars", 60000)).toBe("60.000")
+  })
+
   it("arama sınırının etiketi kapsamını söyler (MH S5)", () => {
     expect(limitLabel("search_per_minute")).toBe("Dakikada arama (kurum geneli; portal ve API birlikte)")
   })
@@ -81,6 +86,20 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(limitLabel("context_summary_keep")).toBe("context_summary_keep")
   })
 
+  it("sunum kısıtlarının panel adı ve birimi var (SM)", () => {
+    for (const key of [
+      "presentation_template_max_bytes",
+      "presentation_template_unpacked_max_bytes",
+      "presentation_templates_per_tenant",
+      "presentation_logo_max_bytes",
+      "presentation_slides_max",
+      "presentation_render_timeout_s",
+    ])
+      expect(limitLabel(key), key).not.toBe(key)
+    expect(formatLimit("presentation_template_max_bytes", 20971520)).toBe("20\u00a0MB")
+    expect(formatLimit("presentation_templates_per_tenant", 10)).toBe("10")
+  })
+
   it("web araması kısıtları: bayrak açık / kapalı, aylık sınırda 0 sınırsız; ikisi de kurum ayarlarında (WA)", () => {
     expect(limitLabel("web_search_allowed")).toBe("Asistanlar internette arayabilir")
     expect(formatLimit("web_search_allowed", 1)).toBe("açık")
@@ -91,5 +110,57 @@ describe("kısıt etiketi ve biçimi", () => {
       { key: "web_search_allowed", label: "Asistanlar internette arayabilir", value: "kapalı" },
       { key: "web_searches_per_month", label: "Aylık web araması (kurum geneli)", value: "300" },
     ])
+  })
+
+  it("kurumda sunum hazırlama: bayrak açık / kapalı, kurum ayarlarında (GY 9c)", () => {
+    expect(limitLabel("presentations_allowed")).toBe("Asistanlar sunum hazırlayabilir")
+    expect(formatLimit("presentations_allowed", 1)).toBe("açık")
+    expect(formatLimit("presentations_allowed", 0)).toBe("kapalı")
+    expect(customerLimits({ presentations_allowed: 0, presentation_slides_max: 30 })).toEqual([
+      { key: "presentations_allowed", label: "Asistanlar sunum hazırlayabilir", value: "kapalı" },
+    ])
+  })
+
+  it("sohbette resim: bayrak açık / kapalı, kurum ayarlarında (GR, K4)", () => {
+    expect(limitLabel("image_input_allowed")).toBe("Sohbette resim açık")
+    expect(formatLimit("image_input_allowed", 1)).toBe("açık")
+    expect(formatLimit("image_input_allowed", 0)).toBe("kapalı")
+    expect(customerLimits({ image_input_allowed: 0 })).toEqual([
+      { key: "image_input_allowed", label: "Sohbette resim açık", value: "kapalı" },
+    ])
+  })
+
+  it("proje kısıtlarının panel adı ve birimi var; kullanıcı başına projede 0 kapalı (KPA)", () => {
+    expect(limitLabel("projects_per_user")).toBe("Kullanıcı başına proje (0 = kurumda kapalı)")
+    expect(limitLabel("project_instructions_chars")).toBe("Proje talimatı (karakter; 0 = talimat yazılamaz)")
+    expect(formatLimit("projects_per_user", 20)).toBe("20")
+    expect(formatLimit("projects_per_user", 0)).toBe("kapalı")
+    expect(formatLimit("project_instructions_chars", 4000)).toBe("4.000")
+    // Sunucuda 0 talimat yazılamaz demek; panel "sınırsız" göstermez
+    expect(formatLimit("project_instructions_chars", 0)).toBe("kapalı")
+  })
+
+  it("hazır prompt kısıtının panel adı ve birimi var; 0 eklenemez demek, sınırsız değil (PPY)", () => {
+    expect(limitLabel("project_prompts_max")).toBe("Proje başına hazır prompt (0 = eklenemez)")
+    expect(formatLimit("project_prompts_max", 20)).toBe("20")
+    expect(formatLimit("project_prompts_max", 0)).toBe("kapalı")
+  })
+
+  it("proje paylaşımı kısıtlarının panel adı ve birimi var; 0 paylaşım kapalı (PPY)", () => {
+    expect(limitLabel("project_shares_max")).toBe("Proje başına paylaşım: kişi ve grup (0 = paylaşım kapalı)")
+    expect(formatLimit("project_shares_max", 50)).toBe("50")
+    expect(formatLimit("project_shares_max", 0)).toBe("kapalı")
+    expect(limitLabel("project_share_search_per_minute")).toBe("Proje paylaşımında kişi araması: kişi başına dakikada")
+    expect(formatLimit("project_share_search_per_minute", 60)).toBe("60\u00a0/\u00a0dakika")
+  })
+
+  it("plan kısıtlarının panel adı ve birimi var; plana geçişte 0 kapalı (PY)", () => {
+    for (const key of ["plan_steps_per_run", "plan_timeout_s", "plan_token_budget", "plan_escalate_after_calls"])
+      expect(limitLabel(key), key).not.toBe(key)
+    expect(formatLimit("plan_timeout_s", 600)).toBe("600 sn")
+    expect(formatLimit("plan_token_budget", 200000)).toBe("200.000\u00a0token")
+    expect(formatLimit("plan_steps_per_run", 8)).toBe("8")
+    expect(formatLimit("plan_escalate_after_calls", 3)).toBe("3")
+    expect(formatLimit("plan_escalate_after_calls", 0)).toBe("kapalı")
   })
 })

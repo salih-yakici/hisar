@@ -173,9 +173,11 @@ async def test_rls_without_context_and_per_tenant(app_engine, tenants):
         await _drop_calls(sessions, globex, "gs-6")
 
 
-async def test_migration_0114_round_trip(migrated, owner_engine):
-    """Geri alınır ve yeniden kurulur (RLS + FORCE yeniden kurulur)."""
-    from tests.fixtures.db import _alembic
+async def test_migration_0114_round_trip(migrated, owner_engine, tenants):
+    """Geri alınır ve yeniden kurulur (RLS + FORCE yeniden kurulur). 0113'e iniş 0114'ten sonraki tabloları da düşürür;
+    paylaşılan en yeni tablo tohumu sonda `restore_head` ile geri konur (0115'in kurduğu varsayılan profil yerine
+    tohumun profili)."""
+    from tests.fixtures.db import _alembic, restore_head
     await owner_engine.dispose()
     try:
         _alembic(migrated, "downgrade", "0113")
@@ -187,7 +189,7 @@ async def test_migration_0114_round_trip(migrated, owner_engine):
         assert columns == []
         await owner_engine.dispose()
     finally:
-        _alembic(migrated, "upgrade", "head")
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
     async with owner_engine.connect() as conn:
         forced = (await conn.execute(text("""
             SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE relname = 'voice_call_outcomes'"""))

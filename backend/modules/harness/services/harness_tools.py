@@ -22,6 +22,7 @@ from hisar_core.limits import Limit
 from modules.harness.domain import tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.context import READ_TOOL_RESULT
+from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.prompt import clock_text
 from modules.harness.domain.run_context import RunContext
 from modules.harness.ports import TenantLimits
@@ -166,6 +167,7 @@ class DelegateTool:
     # Koşunun alt koşu yuvası, alt görevle ortak (`RunGraph.graph`): kurumun kapısından yer almaz (ADR-087)
     slots: asyncio.Semaphore
     resuming: bool = False                      # kök kullanıcının kararıyla sürüyor
+    files: FileQuota | None = None              # koşunun dosya sayacı (SM): alt asistan kökünkünü kullanır
 
     async def __call__(self, args: dict[str, Any], call_id: str = "") -> str | ToolMessage:
         ctx, run, result, approvals = self.ctx, self.run, self.run.result, self.run.approvals
@@ -201,7 +203,7 @@ class DelegateTool:
                         write=self.resolver.sub_write(ctx, sub_assistant, approvals=sub_scope is not None),
                         sub=SubRun(depth=self.depth + 1, chain=(*self.chain, assistant.slug),
                                    deadline=time.monotonic() + limit, scope=sub_scope, result=child,
-                                   resuming=self.resuming)), timeout=limit)
+                                   resuming=self.resuming, files=self.files)), timeout=limit)
             except GraphInterrupt:
                 # Alt asistan onay bekliyor: kart bu (kök) çalıştırmanın; zincir karta yazılır, durma yukarı taşınır
                 proposed = child.pending_action

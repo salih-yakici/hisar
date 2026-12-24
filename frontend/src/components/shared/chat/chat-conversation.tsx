@@ -1,27 +1,27 @@
-import { useEffect, useId, useRef, useEffectEvent } from "react"
+import { useEffect, useImperativeHandle, useRef, useEffectEvent } from "react"
 import { cn } from "cn"
-import type { ComponentProps, FormEvent, KeyboardEvent, ReactNode } from "react"
-import { PaperclipIcon, SendIcon } from "lucide-react"
+import type { ComponentProps, FormEvent, KeyboardEvent, ReactNode, Ref } from "react"
 import { useTranslation } from "react-i18next"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
 import { AnswerFeedback } from "@/components/shared/chat/answer-feedback"
-import { ATTACHMENT_ACCEPT, PendingAttachments, SentAttachments } from "@/components/shared/chat/attachment-chips-parts"
+import { SentAttachments } from "@/components/shared/chat/attachment-chips-parts"
 import { ErrorState } from "@/components/shared/error-state"
 import { useChatVoice } from "@/components/shared/voice-call/use-chat-voice"
 import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
 import type { ChatActionResult, ChatDecision, ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
 import { asString, useSessionState } from "@/lib/session-state"
 import type { ChatTurn } from "@/lib/chat/api"
 import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
 import { NextSteps } from "@/components/shared/chat/answer-summary-parts"
-import { JumpToEnd, LiveAnswer, StopButton, useAtBottom, useTabNotice } from "./live-answer"
+import { ChatComposer, messageLength } from "./chat-composer"
+import { JumpToEnd, LiveAnswer, useAtBottom, useTabNotice } from "./live-answer"
 import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
-import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker, ChatVoice } from "./conversation-types"
+import type { ChatActivity, ChatAttachments, ChatFeedback, ChatPrompts } from "./conversation-types"
+import type { ChatSpeaker, ChatVoice, ComposerHandle } from "./conversation-types"
 import { STORAGE_KEYS } from "@/lib/storage"
+import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
-const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
 type Turn = ChatTurn
 export type { ChatActivity, ChatSpeaker, ChatVoice }
@@ -38,7 +38,6 @@ export function ChatConversation({
   pendingLabel,
   showMeta = false,
   initialTurns = [],
-  onNewChat,
   notice,
   feedback,
   attachments,
@@ -51,6 +50,13 @@ export function ChatConversation({
   onConversation,
   composerNotice,
   voice,
+  welcome,
+  composerTools,
+  afterComposer,
+  dictation = false,
+  prompts,
+  composerRef,
+  maxChars = TENANT_LIMITS_DEFAULT.chat_message_max_chars,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
@@ -71,10 +77,9 @@ export function ChatConversation({
   showMeta?: boolean
   /** Kayıtlı konuşmanın turları (yalnızca ilk kurulumda okunur) */
   initialTurns?: Turn[]
-  /** Konuşma geçmişi varsa "Yeni sohbet" yeni konuşma açar (çağıran sohbeti yeniden kurar); yoksa ekran temizlenir */
-  onNewChat?: () => void
-  /** Sohbet altındaki bilgi notu (ör. kurum soru konularını açtıysa çalışana aydınlatma, ADR-033) */
-  notice?: string
+  /** Sohbet altındaki bilgi notları, "Verilerin nasıl saklanır" penceresinde madde madde (ör. kurum soru konularını
+   * açtıysa çalışana aydınlatma, ADR-033) */
+  notice?: readonly string[]
   /** Kayıtlı konuşmada cevap altında 👍/👎 (ADR-036) */
   feedback?: ChatFeedback
   /** Dosya ekleme (ADR-038; Sohbet ekranı) */
@@ -97,27 +102,44 @@ export function ChatConversation({
   composerNotice?: (pending: boolean) => ReactNode
   /** Sesli konuşma (SES S6): yazı kutusunda mikrofon düğmesi; basınca sohbet sesli görünüme geçer */
   voice?: ChatVoice
+  /** Sohbet ekranı düzeni (GSA Kabul 1): boşta karşılama, giriş ve yazma alanı ortada, örnekler altında; ilk iletiden
+   * sonra yazışma ortalı sütunda, yazma alanı altta. Verilmezse bugünkü düzen (Dene, koleksiyon sohbeti) */
+  welcome?: ReactNode
+  /** Yazma alanının alt çubuğunda ek düğmesinden sonra (Sohbet ekranında "kiminle" seçimi) */
+  composerTools?: ReactNode
+  /** Boş sohbette (karşılama düzeninde) yazma alanının altı: projenin sohbetleri (KPA) */
+  afterComposer?: ReactNode
+  /** Mikrofonla yazdırma (GSA Kabul 4): döküm yazma alanındaki metnin sonuna eklenir, gönderilmez */
+  dictation?: boolean
+  /** Sohbet ekranının "+" menüsünde hazır prompt'lar (PPY); seçilen metin yazma alanına gelir, gönderilmez */
+  prompts?: ChatPrompts
+  composerRef?: Ref<ComposerHandle>
+  /** İletinin en çok uzunluğu: çağıran kurumdan verir (`useTenantLimits`); verilmezse önerilen varsayılan */
+  maxChars?: number
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
   // Adım gelince adımın adı görünür (ör. kod çalıştırma); öncesinde genel ifade (SB: doküman araması varsayılmaz)
   pendingLabel ??= t("Asistan çalışıyor…")
   const [draft, setDraft] = useSessionState(runKey ? `${STORAGE_KEYS.chatDraft}.${runKey}` : undefined, "", asString)
-  const fileInput = useRef<HTMLInputElement>(null)
   const { files, uploading, ready, dragging, dropProps, onPick, remove, clear, restore } = usePendingFiles(attachments)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  // Döküm ve hazır prompt yazılmış metnin sonuna eklenir: yazı silinmez, gönderilmez
+  const append = (text: string, gap: string) => setDraft((d) => (d.trim() ? `${d.trimEnd()}${gap}${text}` : text))
+  const addPrompt = (body: string) => append(body, "\n\n")
+  useImperativeHandle(composerRef, () => ({ insert: (text) => (addPrompt(text), inputRef.current?.focus()) }))
   // Durdurulan ya da girdi engelinde düşen (KSD) turun sorusu ve ekleri kutuya döner
   const giveBack = (turn: Extract<Turn, { role: "user" }>) => (setDraft(turn.content), restore(turn.attachments ?? []))
   const chat = useChatRun({ runKey, initialTurns, keepTurns, onConversation, onDropped: giveBack })
   const { turns, pending, live, error, stopped, deciding } = chat
-  const inputId = useId()
   const endRef = useRef<HTMLDivElement>(null)
   const voiceMode = useChatVoice(voice, pending, onActivity) // sesli koşu da çalışma panelini doldurur
 
   const { atBottom, latest: atBottomNow } = useAtBottom(endRef)
   const toEnd = () => endRef.current?.scrollIntoView?.({ block: "nearest" })
-  // Gönderince sona inilir; cevap gelirken ve bitince kullanıcı yukarıda okuyorsa yeri korunur
+  // Gönderince sona inilir; kullanıcı yukarıda okuyorsa yeri korunur. İleti yokken (karşılama, proje sayfası) kaymaz
   useEffect(() => {
-    if (pending || atBottomNow.current) endRef.current?.scrollIntoView?.({ block: "nearest" })
+    if (pending || (turns.length > 0 && atBottomNow.current)) endRef.current?.scrollIntoView?.({ block: "nearest" })
   }, [turns.length, pending, atBottomNow])
 
   const lastTurn = turns[turns.length - 1]
@@ -187,7 +209,7 @@ export function ChatConversation({
 
   function submit(text: string) {
     const content = text.trim()
-    if (!content || pending || uploading) return
+    if (!content || messageLength(content) > maxChars || pending || uploading) return
     const history: Turn[] = [...settled(), { role: "user", content, ...(ready.length ? { attachments: ready } : {}) }]
     setDraft("")
     clear()
@@ -208,27 +230,41 @@ export function ChatConversation({
 
   if (voiceMode.stage) return voiceMode.stage
 
+  const framed = welcome !== undefined
+  const centered = framed && turns.length === 0
+  const exampleList = examples.length > 0 && (
+    <div className={cn("flex flex-wrap gap-2", centered && "justify-center")}>
+      {examples.map((q) => (
+        <Button
+          key={q}
+          variant="outline"
+          size="sm"
+          className={cn("h-auto max-w-full py-1.5 text-left whitespace-normal", centered && "rounded-full")}
+          onClick={() => submit(q)}
+        >
+          {q}
+        </Button>
+      ))}
+    </div>
+  )
+
   return (
     // flex-1 + yazı kutusunda mt-auto: sabit yükseklikli sütunda (Sohbet) kutu en altta; akışta etkisiz
-    <section aria-label={label} className="flex flex-1 flex-col gap-4">
-      {turns.length === 0 ? (
+    <section
+      aria-label={label}
+      className={cn("flex flex-1 flex-col gap-4", framed && "mx-auto w-full max-w-3xl", centered && "justify-center")}
+    >
+      {centered ? (
+        (welcome || intro) && (
+          <div className="flex flex-col items-center gap-2 text-center">
+            {welcome}
+            {intro && <p className="text-muted-foreground">{intro}</p>}
+          </div>
+        )
+      ) : turns.length === 0 ? (
         <div className="flex flex-col gap-3 rounded-lg border border-dashed bg-card p-5">
           <p className="text-muted-foreground">{intro}</p>
-          {examples.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {examples.map((q) => (
-                <Button
-                  key={q}
-                  variant="outline"
-                  size="sm"
-                  className="h-auto max-w-full py-1.5 text-left whitespace-normal"
-                  onClick={() => submit(q)}
-                >
-                  {q}
-                </Button>
-              ))}
-            </div>
-          )}
+          {exampleList}
         </div>
       ) : (
         <ol className="flex flex-col gap-4" aria-label={t("Sohbet")}>
@@ -292,82 +328,48 @@ export function ChatConversation({
       <NextSteps reply={pending || stopped ? null : lastReply} disabled={uploading} onPick={submit} />
       <form
         onSubmit={onSubmit}
+        data-position={centered ? "center" : "bottom"}
         className={cn(
-          // Yapışkan: cevap uzasa da yazı kutusu ve Durdur ekranda kalır
-          "sticky bottom-0 z-10 -mx-1 mt-auto flex flex-col gap-2 border-t px-1 pt-3 pb-3",
-          surface === "card" ? "bg-card" : "bg-background",
+          // Yapışkan: cevap uzasa da yazı kutusu ve Durdur ekranda kalır; ortadayken (boş Sohbet) akışta
+          "z-10 flex flex-col gap-2",
+          !centered && "sticky bottom-0 mt-auto",
+          framed
+            ? cn(
+                "rounded-2xl border bg-card p-3 shadow-sm focus-within:ring-2 focus-within:ring-ring/50",
+                messageLength(draft) > maxChars && "border-destructive focus-within:ring-destructive/20"
+              )
+            : cn("-mx-1 border-t px-1 pt-3 pb-3", surface === "card" ? "bg-card" : "bg-background"),
           dragging && "rounded-lg outline-2 outline-offset-4 outline-primary"
         )}
         {...dropProps}
       >
         {!atBottom && turns.length > 0 && <JumpToEnd onJump={toEnd} />}
         {composerNotice?.(pending)}
-        <label htmlFor={inputId} className="sr-only">
-          {label}
-        </label>
-        <Textarea
-          id={inputId}
-          value={draft}
-          maxLength={CONTENT_MAX}
-          onChange={(e) => setDraft(e.target.value)}
+        <ChatComposer
+          label={label}
+          draft={draft}
+          onDraft={setDraft}
           onKeyDown={onKeyDown}
-          placeholder={t("Sorunu yaz… (Enter gönderir, Shift+Enter yeni satır)")}
-          rows={2}
-          disabled={pending}
-          className="max-h-40"
+          pending={pending}
+          uploading={uploading}
+          attachments={attachments}
+          files={files}
+          onPick={onPick}
+          onRemove={remove}
+          voiceButton={voiceMode.button}
+          onStop={stop}
+          notice={notice}
+          tools={composerTools}
+          onDictated={dictation ? (text) => append(text, " ") : undefined}
+          framed={framed}
+          maxChars={maxChars}
+          inputRef={inputRef}
+          prompts={prompts}
+          onPrompt={addPrompt}
         />
-        {attachments && <PendingAttachments files={files} onRemove={remove} />}
-        <div className="flex flex-wrap items-center gap-2">
-          {attachments && (
-            <>
-              <input
-                ref={fileInput}
-                type="file"
-                multiple
-                accept={ATTACHMENT_ACCEPT}
-                className="sr-only"
-                tabIndex={-1}
-                aria-hidden
-                onChange={onPick}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label={t("Dosya ekle")}
-                title={t("Dosya ekle (PDF, Word, Excel, PowerPoint, metin; en çok {{max}})", { max: attachments.max })}
-                disabled={pending || files.length >= attachments.max}
-                onClick={() => fileInput.current?.click()}
-              >
-                <PaperclipIcon aria-hidden />
-              </Button>
-            </>
-          )}
-          {voiceMode.button}
-          {pending ? (
-            <StopButton onStop={stop} />
-          ) : (
-            <Button type="submit" className="min-h-11 sm:min-h-9" disabled={uploading || !draft.trim()}>
-              <SendIcon aria-hidden />
-              {t("Gönder")}
-            </Button>
-          )}
-          {turns.length > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => {
-                if (onNewChat) return onNewChat()
-                chat.reset()
-              }}
-            >
-              {t("Yeni sohbet")}
-            </Button>
-          )}
-        </div>
-        {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
       </form>
+      {centered && exampleList}
+      {centered && afterComposer}
       <div ref={endRef} />
     </section>
   )

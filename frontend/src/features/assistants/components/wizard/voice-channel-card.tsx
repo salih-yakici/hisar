@@ -1,5 +1,5 @@
 /** Ses kanalı kartı (SES S6, ADR-089): asistanla sesli görüşme — ses, karşılama, araya girme, sessizlik, süre, insana
- * aktarma, kalite kontrol listesi (S6b). Görüşmede asistan işlem yapmaz (yazma araçları bu kanalda kapalı); görüşmenin
+ * aktarma, kalite kontrol listesi (S6b), seste düşünme (RE). Görüşmede asistan işlem yapmaz (yazma araçları bu kanalda kapalı); görüşmenin
  * yazısı denetim için saklanır. */
 import { Controller, useWatch } from "react-hook-form"
 import { AudioLinesIcon } from "lucide-react"
@@ -11,8 +11,9 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useAssistantVoices } from "@/features/assistants/hooks/use-assistants"
 import { CapabilityToggle } from "@/features/assistants/components/wizard/wizard-parts"
+import { VoiceReasoningField } from "@/features/assistants/components/wizard/reasoning-field"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
-import { DEFAULT_VOICE } from "@/lib/voice"
+import { callVoiceChoices, hasCallVoices } from "@/lib/voices/choices"
 import { CHECKLIST_MAX } from "@/features/assistants/schemas"
 
 export function VoiceChannelCard({ form }: { form: Form }) {
@@ -22,6 +23,8 @@ export function VoiceChannelCard({ form }: { form: Form }) {
   const voices = useAssistantVoices(enabled)
   const errors = form.formState.errors.voice
   const list = voices.data ?? []
+  // "Varsayılan" (örneksiz) listede yok; Duru her zaman (GSS Kabul 4)
+  const choices = callVoiceChoices(list)
   return (
     <Controller
       control={form.control}
@@ -46,14 +49,13 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="wz-voice-voice">{t("Ses")}</Label>
                   <NativeSelect id="wz-voice-voice" {...form.register("voice.voice")}>
-                    {list.length === 0 && <option value={DEFAULT_VOICE}>{t("Varsayılan")}</option>}
-                    {list.map((v) => (
+                    {choices.map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.kind === "clone" ? t("{{name}} (kurum sesi)", { name: v.name }) : v.name}
                       </option>
                     ))}
                   </NativeSelect>
-                  {voices.isSuccess && list.length === 0 && (
+                  {voices.isSuccess && !hasCallVoices(list) && (
                     <p className="text-label text-muted-foreground">
                       {t("Ses modelleri bu kurulumda kapalı; ayar saklanır, açılınca kullanılır.")}
                     </p>
@@ -72,6 +74,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                   )}
                 />
               </div>
+              <VoiceReasoningField form={form} />
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="wz-voice-greeting">{t("Karşılama cümlesi (isteğe bağlı)")}</Label>
                 <Input

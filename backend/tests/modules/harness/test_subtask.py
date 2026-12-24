@@ -9,7 +9,7 @@ from modules.harness.domain.subtask import narrowed
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.subtask_tool import SubTaskResult, output_text
-from modules.studio.contract import Definition, Skill
+from modules.studio.contract import Definition, PlanMode, Skill
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_eval import VersionedStore
 from tests.modules.harness.test_agent_eval import ask as eval_ask
@@ -26,7 +26,7 @@ def base(**over):
     return replace(AssistantDefinition(
         slug="is", name="İş", model="medium", system_prompt="Sen analistsin.",
         tools=("search_documents", "calculate"), mcp=("jira",), mcp_write=True, code_exec=True, browser=True,
-        planning=True, task_memory=True, subtasks=True), **over)
+        plan_mode=PlanMode.WHEN_NEEDED, task_memory=True, subtasks=True), **over)
 
 
 def test_scope_only_narrows_and_write_needs_explicit_scope():
@@ -45,7 +45,7 @@ def test_scope_only_narrows_and_write_needs_explicit_scope():
 
 def test_narrowed_has_no_plan_memory_or_nested_subtask_and_carries_method():
     n = narrowed(base(), skill())
-    assert not (n.planning or n.task_memory or n.subtasks or n.delegates)
+    assert not (n.plans or n.workflow or n.task_memory or n.subtasks or n.delegates or n.plan_approval)
     assert "YÖNTEM METNİ" in n.system_prompt and "Alt görev" in n.system_prompt
 
 
@@ -160,21 +160,6 @@ async def test_approval_resumes_inside_subtask_and_write_runs_once():
     assert second.body["metadata"]["action"] == {"id": action, "status": "approved"}
     assert client.calls == [("sk-chat", "hx_jira-createJiraIssue", ARGS)]             # tam bir kez
     assert second.body["choices"][0]["message"]["content"] == "Kayıt açıldı."
-
-
-async def test_first_plan_goes_to_approval_card_then_updates_do_not():
-    todos = [{"content": "Oku", "status": "pending"}]
-    definition = Definition("medium", "Sen analistsin.", (), 0.1, planning=True, plan_approval=True)
-    model = ScriptedModel(tool_call("write_todos", {"todos": todos}, cid="p1"),
-                          tool_call("write_todos", {"todos": [{"content": "Oku", "status": "completed"}]}, cid="p2"),
-                          answer("Bitti."))
-    runner = _runner(model, definition)
-    first = await runner.handle(PORTAL, ask("Bülteni incele"))
-    card = first.body["metadata"]["pending_action"]
-    assert (card["connection"], card["tool"]) == ("Plan", "write_todos") and card["arguments"]["todos"] == todos
-    done = await runner.handle(PORTAL, ask("Onay", hisar_action={"id": card["id"], "decision": "approve"}))
-    assert "pending_action" not in done.body["metadata"]                            # güncelleme sorulmaz
-    assert done.body["choices"][0]["message"]["content"] == "Bitti."
 
 
 async def test_live_steps_read_running_subtask_from_real_checkpoints():

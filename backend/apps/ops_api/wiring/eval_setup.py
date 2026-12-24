@@ -1,5 +1,5 @@
-"""Şablon değerlendirmesi kurulumunun bağlaması (H19): portalın servisleri ops kapsayıcısında, kurumun sahibi adına.
-Kurum kısa addan (`eval_setup_service`) ya da ölçüm anahtarından (`eval_mode_service`, AKK K8)."""
+"""Şablon değerlendirmesi kurulumunun bağlaması (H19): portalın servisleri portal-api kapsayıcısında, kurumun sahibi
+adına. Kurum kısa addan (`eval_setup_service`) ya da ölçüm anahtarından (`eval_mode_service`, AKK K8)."""
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -15,6 +15,7 @@ from apps.shared.adapters.studio_collection_usage import StudioCollectionUsage
 from apps.shared.wiring.catalog import assistant_roles, get_model_catalog
 from apps.shared.wiring.transaction import tenant_scope
 from hisar_core import durable
+from hisar_core.config import required
 from hisar_core.db import make_engine
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit, load_defaults
@@ -77,6 +78,7 @@ async def _opened(sessions: async_sessionmaker[AsyncSession], tenant_id: UUID,
                   operator: str) -> AsyncGenerator[tuple[EvalSetupService, Principal]]:
     """Kurumda kurulum servisi ve kurumun sahibi olarak operatör; motoru çağıran kapatır (en sonda)."""
     s = get_ops_settings()
+    admin_token = required(s.litellm_admin_token, "LITELLM_ADMIN_TOKEN")    # kaynak açılmadan, hiçbir şey kurulmadan
     defaults = load_defaults(s.limits_file)
     jobs = durable.make_client(instances=WORKFLOW_CLASSES)
     redis = redis_from_url(s.redis_url, decode_responses=True)
@@ -87,7 +89,8 @@ async def _opened(sessions: async_sessionmaker[AsyncSession], tenant_id: UUID,
         async with httpx.AsyncClient(timeout=get_operator_settings().ops_http_timeout_s) as http:
             scope, store, limiter = tenant_scope(state), S3ObjectStore(bucket), RedisRateLimiter(redis)
             skills = load_skills(s.catalog_dir / "skills")
-            admin = LiteLLMAdmin(http, **s.litellm_admin_kwargs(), models=get_model_catalog())   # geçitten (F1.8)
+            # yönetim çağrısı geçitten kendi belirteciyle (F1.8; portal-api'de ana anahtar yok)
+            admin = LiteLLMAdmin(http, base_url=s.litellm_admin_url, master_key=admin_token, models=get_model_catalog())
             svc = EvalSetupService(
                 CollectionsService(scope), DocumentsService(scope, store, DbosIngestQueue(jobs), limiter),
                 AssistantDefinitionsService(scope, load_catalog(s.catalog_dir, defaults[Limit.TOOLS_PER_ASSISTANT]),

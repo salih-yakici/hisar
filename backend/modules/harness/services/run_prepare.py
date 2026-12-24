@@ -13,7 +13,9 @@ from modules.harness.domain.attachments import Attachment, attachment_message
 from modules.harness.domain.browser import WRITE as WEB_WRITE
 from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE, READ_TOOL_RESULT, current_question
 from modules.harness.domain.decision import Decision as ApprovalDecision
+from modules.harness.domain.plan import PLAN_TOOL, PLAN_TOOL_SCHEMA
 from modules.harness.domain.prompt import Connection, HarnessPrompt, PromptEnvironment, compose
+from modules.harness.domain.run_images import images_message
 from modules.harness.domain.run_trail import seal_step
 from modules.harness.domain.subtask import SUB_TASK_TOOL
 from modules.harness.domain.subtask import tool_schema as subtask_schema
@@ -66,8 +68,8 @@ class RunPreparation:
     async def select_tools(self, r: RunState, messages: list[dict[str, Any]],
                            attachments: list[Attachment] | None) -> None:
         """Araç seçimi: katalog ve anlamsal seçim (ADR-048; soruya en yakın araçlar, kalanlar `search_tools` ile),
-        kod çalıştırma, tarayıcı (TA: yalnızca kök; yazma kapalıysa yazan araçlar yok), web araması (WA), alt asistan
-        ve alt görev."""
+        kod çalıştırma, tarayıcı (TA: yalnızca kök; yazma kapalıysa yazan araçlar yok), web araması (WA), sunum (SM),
+        alt asistan ve alt görev."""
         ctx, assistant, tenant, depth, shared = r.ctx, r.assistant, r.ctx.caller.tenant_id, r.sub.depth, r.sub.shared
         chosen, spare, r.blocked = await self._setup.mcp_bindings(
             ctx, assistant, allow_write=r.write != "deny" and assistant.mcp_write,
@@ -85,7 +87,8 @@ class RunPreparation:
         r.toolbox = Toolbox(ctx.caller, assistant.tools, r.collections, self._search, self._library, r.mcp,
                             self._mcp_tools, assistant.skills, r.code, calculator=self._calculator, browser=r.browser,
                             document_chars=await self._limits.get(tenant, Limit.DOCUMENT_RESULT_CHARS),
-                            web_search=await self._setup.web_search(ctx, assistant, r.timeout_s))
+                            web_search=await self._setup.web_search(ctx, assistant, r.timeout_s),
+                            presentation=await self._setup.presentation(ctx, assistant, r.result, r.files))
         r.web_write = r.browser is not None and any(n in WEB_WRITE for n in r.browser.tools())
         r.delegates = await self._resolver.delegates(tenant, assistant, depth, r.sub.chain)
         r.subtasks = assistant.subtasks and depth == 0
@@ -108,12 +111,14 @@ class RunPreparation:
                                   sealed=assistant.sealed)
         r.result.harness_version = self._harness.version if self._harness else None
         r.tool_schemas = r.toolbox.schemas() + ([delegate_schema(r.delegates)] if r.delegates else []) + (
-            [subtask_schema(assistant)] if r.subtasks else []) + ([SEARCH_TOOLS_SCHEMA] if r.spare else []) + (
-            r.long_memory.schemas() if r.long_memory else [])
+            [subtask_schema(assistant)] if r.subtasks else []) + ([PLAN_TOOL_SCHEMA] if r.plan_on else []) + (
+            [SEARCH_TOOLS_SCHEMA] if r.spare else []) + (r.long_memory.schemas() if r.long_memory else [])
         # Okuma aracı (BG, K4′): yalnızca araçlı koşuda, koşu başında sabit (araçsız koşuda araç çıktısı oluşmaz)
         r.tool_schemas += [READ_TOOL_RESULT_SCHEMA] if r.tool_schemas else []
         r.tool_schemas += [CURRENT_TIME_SCHEMA]      # saat araçla, her çalıştırmada (KSD2 K4); okuma aracından sonra
-        r.fixed = TOKEN_COUNTER([SystemMessage(r.system_prompt)], tools=[*r.tool_schemas])
+        # Ara katmanın ana model çağrısına ekleyeceği resimler sabit kısımda: `image_tokens × sayı` (GR, kök koşu)
+        images = r.ctx.images.reserve() if r.ctx.images is not None and r.sub.depth == 0 else 0
+        r.fixed = TOKEN_COUNTER([SystemMessage(r.system_prompt)], tools=[*r.tool_schemas]) + images
         r.room = r.budget - r.fixed
 
     async def fit_context(self, r: RunState, messages: list[dict[str, Any]], attachments: list[Attachment] | None,
@@ -130,7 +135,11 @@ class RunPreparation:
             raise AppError.shared(Shared.CONTEXT_TOO_LONG, CONTEXT_TOO_LONG_MESSAGE)
         if result.history_dropped:
             log.info("agent.history_windowed", extra={"dropped": result.history_dropped})
-        r.attached = bool(attachments)
+        # Resim (GR): kullanıcının verdiği içerik, eklerle aynı kaynak kuralı; portal ekleri son sorudan önce adıyla
+        images = r.ctx.images if r.sub.depth == 0 else None
+        r.attached = bool(attachments) or bool(images and images.sent())
+        if images is not None and (listed := images_message(images)):
+            messages = [*messages[:-1], {"role": "user", "content": listed}, messages[-1]]
         if attachments:
             reserve = await self._limits.get(tenant, Limit.ATTACHMENT_TOOL_RESERVE_TOKENS) \
                 if set(r.assistant.tools) & {"search_documents", "get_document"} else ATTACHMENT_MIN_RESERVE
@@ -147,8 +156,8 @@ class RunPreparation:
         r.tool_run = ToolRun(assistant, r.write, r.toolbox, r.result, r.timeout_s, self._limits, r.approvals,
                              thread=r.thread, pending=self._pending, directory=self._mcp_directory,
                              hint=self._setup.hint,
-                             harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, SEARCH_TOOLS, REMEMBER, RECALL,
-                                                      REMEMBER_USER, PROPOSE_MEMORY, READ_TOOL_RESULT,
+                             harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, PLAN_TOOL, SEARCH_TOOLS, REMEMBER,
+                                                      RECALL, REMEMBER_USER, PROPOSE_MEMORY, READ_TOOL_RESULT,
                                                       CURRENT_TIME}),
                              autonomy=self._autonomy,
                              wait=await self._wait_phrases.effective(tenant)

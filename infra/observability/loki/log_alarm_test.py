@@ -46,11 +46,25 @@ def harness_guard(event: str, service: str, i: int) -> str:
 
 
 def litellm_fail_open(i: int) -> str:
-    """LiteLLM 1.103.4 (`JSON_LOGS`) Koruma Servisi'ne ulaşamayınca isteği geçirirken yazdığı satır (Generic
-    Guardrail API `_fail_open_passthrough`; KS, ADR-104). Sentetik: hata ayrıntısı uydurma, içerik yok."""
+    """LiteLLM 1.103.11 (`JSON_LOGS`) Koruma Servisi'ne ulaşamayınca isteği geçirirken yazdığı satır (Generic
+    Guardrail API `_fail_open_passthrough`; KS, ADR-104). Biçim 2026-12-18 yerel gözlemden; kimlikler sentetik,
+    `stacktrace` alanı yok, içerik yok."""
     return json.dumps({"message": "Generic Guardrail API error (fail-open). Proceeding without guardrail. "
-                                  f"Error: alarm-test {RUN}-{i}", "level": "CRITICAL",
+                                  "guardrail_name=hisar-koruma "
+                                  "api_base=http://guard-service:8500/beta/litellm_basic_guardrail_api "
+                                  f"input_type=request litellm_call_id=alarm-test-{RUN}-{i} "
+                                  f"litellm_trace_id=alarm-test-{RUN}-{i}",
+                       "level": "CRITICAL", "component": "LiteLLM Proxy", "logger": "generic_guardrail_api.py:316",
                        "timestamp": "2026-12-09T00:00:00"})
+
+
+def docgen(event: str, i: int) -> str:
+    """docgen-service uyarısı (SM, ADR-108; hisar_core.log JSON satırı, içerik yok, kurum kimliği sentetik)."""
+    return json.dumps({"ts": "2026-12-18T00:00:00.000+00:00", "level": "warning", "service": "docgen-service",
+                       "logger": "hisar.docgen", "event": event, "kind": "render", "tenant_id": f"alarm-{RUN}-{i}"})
+
+
+DOCGEN = {"service": "docgen-service", "level": "warn"}
 
 
 # Her durum: (ad, akış etiketleri, satırlar, beklenen alarmlar, olmaması gereken alarmlar). Alarm: etiket alt kümesi.
@@ -98,6 +112,16 @@ CASES: list[tuple[str, dict, list[str], list[dict], list[dict]]] = [
      {"service": "agent-service", "level": "warn"},
      [harness_guard("guard.token_unsigned", "agent-service", i) for i in range(3)],
      [], [{"alertname": "HarnessGuardDegraded", "service": "agent-service", "event": "guard.token_unsigned"}]),
+    # SM: gruplanmayan (olay başına) kurallar; koşudan önce etkinse kanıt sayılmaz
+    ("DocgenTemplateIntegrity: tek özet uyuşmazlığı alarm üretir",
+     DOCGEN, [docgen("docgen.template_digest_mismatch", 0)],
+     [{"alertname": "DocgenTemplateIntegrity", "event": "docgen.template_digest_mismatch"}], []),
+    ("DocgenSaturated: 10 dakikada 6 sıra beklemesi aşımı",
+     DOCGEN, [docgen("docgen.busy", i) for i in range(6)],
+     [{"alertname": "DocgenSaturated", "event": "docgen.busy"}], []),
+    ("DocgenSaturated: 3 zaman aşımı eşiğin altında",
+     DOCGEN, [docgen("docgen.timeout", i) for i in range(3)],
+     [], [{"alertname": "DocgenSaturated", "event": "docgen.timeout"}]),
 ]
 
 

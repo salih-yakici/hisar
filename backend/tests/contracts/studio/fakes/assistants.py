@@ -124,7 +124,8 @@ class FakeAssistants:
         v = next(x for x in self._versions(assistant_id) if x.version == version)
         if production:
             a = replace(a, published_version=version, published_fingerprint=v.fingerprint, published_at=v.published_at,
-                        published_voice=v.definition.voice is not None, published_code_exec=v.definition.code_exec)
+                        published_voice=v.definition.voice is not None, published_code_exec=v.definition.code_exec,
+                        published_model=v.definition.model)
         if test:
             a = replace(a, test_version=version)
         self._w.assistants[assistant_id] = (t, a)

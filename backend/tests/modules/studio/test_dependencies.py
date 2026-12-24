@@ -66,6 +66,13 @@ def test_eval_tool_missing_and_schema_changed():
         ("eval_schema_changed", "ik/izin_talebi", None)]
 
 
+
+def test_presentation_tool_is_agent_tool_not_catalog():
+    """SM: `create_presentation` yerleşik araç; değerlendirme beklentisi bağlı sistem kataloğunda aranmaz."""
+    d = Definition(model="strong", system_prompt="x", tools=("create_presentation",))
+    cases = [EvalCase("a", expect_tools=(ToolExpectation("create_presentation"),))]
+    assert eval_issues(d, cases, [], STATE) == []
+
 def test_uses():
     d = _d(mcp=("ik",), skills=("excel",))
     assert uses(d, connection="ik") and uses(d, skill="excel")

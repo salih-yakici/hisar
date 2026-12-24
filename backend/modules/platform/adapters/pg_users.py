@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 from uuid import UUID
 
@@ -11,7 +12,8 @@ from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.permissions import Perm, expand, permissions_for_role
-from modules.platform.contract import User
+from modules.platform.contract import MemberMatches, User
+from modules.platform.domain.member_search import matching_groups, person_term
 
 _COLUMNS = "id, tenant_id, idp_subject, email, role, groups, permissions"
 
@@ -49,6 +51,32 @@ class PgUserRepository:
             text(f"SELECT {_COLUMNS} FROM users WHERE tenant_id = :t ORDER BY created_at"), {"t": self._tenant_id}
         )
         return [_user(r) for r in rows]
+
+    async def emails(self, user_ids: Collection[UUID]) -> dict[UUID, str]:
+        if not user_ids:
+            return {}
+        rows = await self._s.execute(text("SELECT id, email FROM users WHERE tenant_id = :t AND id = ANY(:i)"),
+                                     {"t": self._tenant_id, "i": list(user_ids)})
+        return {r.id: r.email for r in rows}
+
+    async def known_groups(self, paths: Collection[str]) -> frozenset[str]:
+        if not paths:
+            return frozenset()
+        rows = await self._s.execute(text("""
+            SELECT DISTINCT p FROM unnest(CAST(:p AS text[])) p
+             WHERE EXISTS (SELECT 1 FROM users u, unnest(u.groups) g
+                            WHERE u.tenant_id = :t AND (g = p OR starts_with(g, p || '/')))"""),
+            {"t": self._tenant_id, "p": list(paths)})
+        return frozenset(rows.scalars())
+
+    async def search(self, query: str, limit: int) -> MemberMatches:
+        people = await self._s.execute(text("""
+            SELECT id, email FROM users
+             WHERE tenant_id = :t AND :q <> '' AND strpos(translate(lower(split_part(email, '@', 1)), 'ı', 'i'), :q) > 0
+             ORDER BY email LIMIT :n"""), {"t": self._tenant_id, "q": person_term(query), "n": limit})
+        groups = await self._s.execute(text(
+            "SELECT DISTINCT g FROM users u, unnest(u.groups) g WHERE u.tenant_id = :t"), {"t": self._tenant_id})
+        return MemberMatches(tuple((r.id, r.email) for r in people), matching_groups(groups.scalars(), query, limit))
 
     async def with_role(self, role: Role) -> list[User]:
         rows = await self._s.execute(

@@ -8,17 +8,36 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 from apps.portal_api.api.conversations.schemas import (
-    ChatIn,
+    ChatActionIn,
     PortalChatIn,
+    PortalChatMessageIn,
 )
 from apps.portal_api.api.schemas import OutModel
 from apps.shared.api.templates import DefinitionIO
+from modules.inference.contract import ReasoningEffort
+from modules.knowledge.contract import MAX_COLLECTIONS
 from modules.studio.contract import Environment, IssueKind, IssueTarget
 
 
 class GeneralAssistantIn(BaseModel):
     enabled: bool
     instructions: str = Field(default="", max_length=4000)
+    # GY yetenek anahtarları (adlar `GeneralSwitch`): None = değişmez
+    code_exec: bool | None = None
+    file_upload: bool | None = None
+    documents: bool | None = None
+    user_memory: bool | None = None
+    web_search: bool | None = None
+    plan_mode_allowed: bool | None = None
+    charts: bool | None = None
+    presentations: bool | None = None
+    voice_call: bool | None = None    # genel sohbette sesli görüşme (GSA; varsayılan kapalı)
+    # Genel sohbetin düşünme seviyesi (RE): anahtar yok → değişmez; null → boş (gönderilmez, sunucu varsayılanı);
+    # genel sohbetin rolünün modelinin listesinde olmayan 422 (`field: reasoning_effort`)
+    reasoning_effort: ReasoningEffort | None = None
+    # Genel sohbet görüşmesinin sesi (GSS): hazır ses adı ya da kurum sesinin UUID'si; anahtar yok → değişmez; null →
+    # boş (görüşme sesi, Duru); genel sohbete uygun olmayan ses tek 422 (`field: voice`, neden ayırt edilmez)
+    voice: str | None = Field(default=None, min_length=1, max_length=40)
 
 
 class AgentSettingsIn(BaseModel):
@@ -32,10 +51,37 @@ class AgentSettingsOut(OutModel):
 
 
 class GeneralAssistantOut(OutModel):
+    """Herkese açık (Sohbet ekranı): bağlı koleksiyonlar burada yok, ayrı uçta ve izinle (GY TN1)."""
     enabled: bool
     instructions: str                 # kurumun talimatı (temel talimatın ardına eklenir)
     changed_by: str | None
     changed_at: datetime | None
+    # GY yetenek anahtarları (adlar `GeneralSwitch`); sunucu hep doldurur
+    code_exec: bool | None = None
+    file_upload: bool | None = None
+    documents: bool | None = None
+    user_memory: bool | None = None
+    web_search: bool | None = None
+    plan_mode_allowed: bool | None = None
+    charts: bool | None = None
+    presentations: bool | None = None
+    voice_call: bool | None = None
+    reasoning_effort: ReasoningEffort | None = None   # genel sohbetin düşünme seviyesi (RE); boş → gönderilmez
+    # Genel sohbetin rolünün (`strong`) modeli resim görüyor mu (GR); kurum anahtarı ayrı (`GET /tenants/me` kısıtları)
+    image_input: bool | None = None
+    # Genel sohbet görüşmesinin sesi (GSS): null → seçilmedi, görüşme sesi (Duru)
+    voice: str | None = None
+    # Sesin (seçilmediyse görüşme sesinin) kurumda kullanılabilirliği, kurum düzeyinde (çağırandan bağımsız): false →
+    # görüşme Duru'ya düşer (ekranda uyarı); null → değerlendirilmedi (kurulum seslendiremiyor)
+    voice_available: bool | None = None
+
+
+class GeneralAssistantCollectionsIn(BaseModel):
+    collection_ids: list[UUID] = Field(default_factory=list[UUID], max_length=MAX_COLLECTIONS)
+
+
+class GeneralAssistantCollectionsOut(OutModel):
+    collection_ids: list[UUID]        # genel sohbete bağlı (kullanıcı çalışmada yalnızca erişebildiğinde arar)
 
 
 class _AssistantCard(OutModel):
@@ -55,6 +101,8 @@ class _AssistantCard(OutModel):
     # Sohbet ekranının düğmeleri, yayın sürümünden (sohbetin çalıştırdığı; taslak değil): sesli görüşme, kod çalıştırma
     voice: bool = False
     code_exec: bool = False
+    # Yayın sürümünün modeli resim görüyor mu (GR); yayınsızda null. Kurum anahtarı ayrı (`GET /tenants/me` kısıtları)
+    image_input: bool | None = None
     example_questions: list[str] = []        # açılış soruları (K7): şablonun örnek soruları; sohbet ekranında öneri
 
 
@@ -246,7 +294,11 @@ class AssistantChatIn(PortalChatIn):
         return self
 
 
-class AssistantPreviewChatIn(ChatIn):
+# Taslak denemesi (Dene, durumsuz): alan kümesi bugünkü gibi; ileti portal şemasıyla (GSA, asıl sınır kurumdan),
+# gömmenin `ChatIn`'i 4.000'de ayrı kalır
+class AssistantPreviewChatIn(BaseModel):
+    messages: list[PortalChatMessageIn] = Field(min_length=1, max_length=20)
+    action: ChatActionIn | None = None
     draft: AssistantDraftIn
 
 

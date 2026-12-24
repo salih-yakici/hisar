@@ -1,1 +1,1 @@
-SON/DZ6 değer göçleri: V3, P5 ve V4 göçleri ses değer kümelerini, tanımlardaki ses kimliğini ve bağlı parmak izlerini İngilizceye çevirir; eski kod göçten önce durur.
+PPY göç 0131: conversations_project anahtarı değişir; göçten sonra çalışan eski portal proje silerse sahibin sohbetleri silinmez, projesiz kalır. Eski kod göçten önce durur.

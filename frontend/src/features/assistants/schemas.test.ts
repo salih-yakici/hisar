@@ -24,7 +24,8 @@ describe("asistan formları", () => {
 
 describe("adım adım form", () => {
   it("her alan bir adıma ait; ad zorunlu, şablon değil (boş asistan)", async () => {
-    const { WIZARD_STEPS, wizardSchema } = await import("./schemas")
+    const { wizardSchema } = await import("./schemas")
+    const { WIZARD_STEPS } = await import("./wizard-steps")
     const all = WIZARD_STEPS.flatMap((s) => s.fields as readonly string[])
     expect(new Set(all)).toEqual(new Set(Object.keys(wizardSchema.shape)))
     const r = wizardSchema.safeParse({
@@ -44,7 +45,8 @@ describe("adım adım form", () => {
       mcp_write: false,
       code_exec: false,
       code_network: false,
-      planning: false,
+      plan_mode: "when_needed",
+      workflow: [],
       subtasks: false,
       user_memory: false,
       assistant_memory: false,
@@ -65,6 +67,7 @@ describe("adım adım form", () => {
         filler_after_s: 2,
         silence_check: true,
         checklist: "",
+        reasoning_effort: "",
       },
       outcome: OUTCOME_OFF,
       api_write: "off",
@@ -72,6 +75,7 @@ describe("adım adım form", () => {
       delegates: [],
       stream: true,
       sampling: {},
+      reasoning_effort: "",
       guard_profile: "",
       semantic_guard: true,
       guard_enabled: true,
@@ -148,12 +152,12 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
   })
 
   it("alan Davranış adımında", async () => {
-    const { WIZARD_STEPS } = await import("./schemas")
+    const { WIZARD_STEPS } = await import("./wizard-steps")
     expect(WIZARD_STEPS.find((s) => s.id === "behavior")?.fields).toContain("context_keep_pct")
   })
 
   it("adım sırası: Koruma adımı yok, Değerlendir Davranış ile Dene ve yayınla arasında (SAS)", async () => {
-    const { WIZARD_STEPS } = await import("./schemas")
+    const { WIZARD_STEPS } = await import("./wizard-steps")
     expect(WIZARD_STEPS.map((s) => s.id)).toEqual([
       "basics",
       "knowledge",
@@ -165,22 +169,33 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
   })
 
   it("Çalışma biçimi anahtarları Davranış adımında (SAS: çizildikleri adım)", async () => {
-    const { WIZARD_STEPS } = await import("./schemas")
+    const { WIZARD_STEPS } = await import("./wizard-steps")
     const behavior = WIZARD_STEPS.find((s) => s.id === "behavior")?.fields
     const capabilities = WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields
-    for (const name of ["planning", "subtasks", "user_memory", "assistant_memory", "plan_approval", "task_memory"]) {
+    const names = ["plan_mode", "workflow", "user_memory", "assistant_memory", "plan_approval", "task_memory"]
+    for (const name of names) {
       expect(behavior, name).toContain(name)
       expect(capabilities, name).not.toContain(name)
     }
   })
+
+  it("“İşi alt görevlere böl” Yetenekler › Alt asistanlar'da çizilir; hatası oraya döner (ATA K2)", async () => {
+    const { WIZARD_STEPS } = await import("./wizard-steps")
+    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).toContain("subtasks")
+    expect(WIZARD_STEPS.find((s) => s.id === "behavior")?.fields).not.toContain("subtasks")
+  })
 })
 
 describe("arama kipi (RM)", () => {
-  it("üç kip kabul edilir, değer kümesi dışı reddedilir; alan Yetenekler adımında", async () => {
-    const { WIZARD_STEPS, wizardSchema } = await import("./schemas")
+  it("üç kip kabul edilir, değer kümesi dışı reddedilir; alan Bilgi tabanı adımında (ATA K1)", async () => {
+    const { wizardSchema } = await import("./schemas")
+    const { WIZARD_STEPS } = await import("./wizard-steps")
     for (const mode of ["auto", "routed", "always"]) expect(wizardSchema.shape.retrieval_mode.parse(mode)).toBe(mode)
     expect(wizardSchema.shape.retrieval_mode.safeParse("never").success).toBe(false)
-    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).toContain("retrieval_mode")
+    expect(WIZARD_STEPS.find((s) => s.id === "knowledge")?.fields).toContain("retrieval_mode")
+    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).not.toContain("retrieval_mode")
+    // Belge araçlarının yazdığı `tools` Yetenekler'de kalır: sınır hatası Araçlar'da açılır (teslim notu 3)
+    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).toContain("tools")
   })
 })
 
@@ -216,6 +231,7 @@ describe("ses kanalı kontrol listesi", () => {
       filler: true,
       filler_after_s: 2,
       silence_check: true,
+      reasoning_effort: "",
     }
     expect(voice.safeParse({ ...base, checklist: "a\nb" }).success).toBe(true)
     expect(voice.safeParse({ ...base, checklist: Array(11).fill("m").join("\n") }).success).toBe(false)
@@ -283,5 +299,46 @@ describe("görüşme sonucu şeması (GS, ADR-100; sunucu kurallarıyla aynı)",
       "fields.5.key",
       "when_field",
     ])
+  })
+})
+
+describe("iş akışı doğrulaması (PY K2)", () => {
+  const row = (text: string, required = false) => ({ text, required })
+
+  it("plan modu kapalıyken satırlar denetlenmez (tanıma gitmez)", async () => {
+    const { workflowIssues } = await import("./schemas")
+    expect(workflowIssues({ plan_mode: "off", workflow: [row(""), row("x".repeat(300))] }, 1)).toEqual([])
+  })
+
+  it("açıkken boş ve uzun satır alanına, kurum sınırını aşan iş akışı köke düşer", async () => {
+    const { workflowIssues } = await import("./schemas")
+    const issues = workflowIssues(
+      { plan_mode: "when_needed", workflow: [row(" "), row("x".repeat(201)), row("ok")] },
+      2
+    )
+    expect(issues.map((i) => i.path.join("."))).toEqual(["workflow.0.text", "workflow.1.text", "workflow"])
+    expect(issues.map((i) => i.message)).toEqual([
+      "Satırı yaz ya da sil.",
+      "En fazla 200 karakter.",
+      "En fazla 2 satır.",
+    ])
+    expect(workflowIssues({ plan_mode: "always", workflow: [row("Bülteni oku", true)] }, 2)).toEqual([])
+  })
+
+  it("sihirbaz şeması kurumun plan_steps_per_run değerini kullanır", async () => {
+    const { wizardSchemaFor } = await import("./schemas")
+    const { TENANT_LIMITS_DEFAULT } = await import("@/lib/tenant-limits/defaults")
+    const { newAssistantValues } = await import("./wizard-values")
+    const values = {
+      ...newAssistantValues(),
+      name: "Plan",
+      system_prompt: "x",
+      plan_mode: "when_needed" as const,
+      workflow: [row("a"), row("b")],
+    }
+    const strict = wizardSchemaFor({ ...TENANT_LIMITS_DEFAULT, plan_steps_per_run: 1 }).safeParse(values)
+    expect(strict.success).toBe(false)
+    expect(strict.error?.issues.map((i) => i.path.join("."))).toEqual(["workflow"])
+    expect(wizardSchemaFor(TENANT_LIMITS_DEFAULT).safeParse(values).success).toBe(true)
   })
 })

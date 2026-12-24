@@ -437,5 +437,18 @@
   "Liste kayıtlı ve açık sohbet modellerinden gelir. Değişiklik {{seconds}} sn içinde bütün kurumlarda geçerli olur.": "The list comes from registered, active chat models. The change takes effect in every organization within {{seconds}} s.",
   "Aylık web araması (kurum geneli)": "Monthly web searches (organization-wide)",
   "açık": "on",
-  "kapalı": "off"
+  "kapalı": "off",
+  "Sunum şablonu dosyası en çok": "Presentation template file, at most",
+  "Sunum şablonunun açılmış boyutu en çok": "Presentation template unpacked size, at most",
+  "Sunum şablonu (kurum)": "Presentation templates (organization)",
+  "Şablon logosu en çok": "Template logo, at most",
+  "Sunumda en çok slayt": "Slides per presentation, at most",
+  "Sunum çiziminin üst süresi": "Presentation rendering time limit",
+  "Kullanıcı başına proje (0 = kurumda kapalı)": "Projects per user (0 = off for the organization)",
+  "Sohbette bir iletinin uzunluğu (karakter)": "Chat message length (characters)",
+  "Proje başına hazır prompt (0 = eklenemez)": "Saved prompts per project (0 = none can be added)",
+  "Proje başına paylaşım: kişi ve grup (0 = paylaşım kapalı)": "Shares per project: people and groups (0 = sharing off)",
+  "Proje paylaşımında kişi araması: kişi başına dakikada": "People search when sharing a project: per person per minute",
+  "Proje talimatı (karakter; 0 = talimat yazılamaz)": "Project instructions (characters; 0 = instructions can't be written)",
+  "Ses dinleme: kişi başına saatte örnek": "Voice preview: samples per person per hour"
 }

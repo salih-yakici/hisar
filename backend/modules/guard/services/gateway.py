@@ -1,7 +1,8 @@
-"""Geçit koruma ucu (KS › Geçit akışı; LiteLLM 1.103.4 Generic Guardrail API): `hisar-koruma` (istek ve cevap: kural
+"""Geçit koruma ucu (KS › Geçit akışı; LiteLLM 1.103.11 Generic Guardrail API): `hisar-koruma` (istek ve cevap: kural
 katmanı + çıktı anlamı), `hisar-koruma-anlam` (istek: girdi anlamı, `stage: semantic`) ve `hisar-koruma-yonlendir`
 (istek: girdi yönlendirmesi olan profilde girdi anlamı ve talimat, `stage: redirect`; `redirect_stage.py`, KYR).
 
+0. Resim (GR, ek katman; `image_gate.py`): istekte her aşamada, takımsız çıkıştan ve 2'den önce; engel `image_input`.
 1. Kurum `user_api_key_team_id`'den (`TEAM_CACHE_S`; "bulunamadı" da önbellekte). Takımsız / tanınmayan → geçer,
    sayılmaz, metinsiz `guard.no_tenant`.
 2. Profil, anlamsal anahtar, girdi kipi ve "Koruma kapalı" yalnızca imzalı koruma belirtecinden (`aud = guard-service`,
@@ -64,6 +65,7 @@ from modules.guard.domain.engine import (
 )
 from modules.guard.domain.expiring import ExpiringCache
 from modules.guard.domain.floor import Effective, effective
+from modules.guard.domain.images import IMAGE_LABEL
 from modules.guard.domain.messages import TOOL, Row, argument_text, input_text, text_roles, tool_arguments
 from modules.guard.domain.policy import REFUSAL_MAX
 from modules.guard.domain.redirect import has_redirect
@@ -77,6 +79,7 @@ from modules.guard.domain.segments import (
 )
 from modules.guard.ports import Judge, JudgeUnavailableError, StreamStates
 from modules.guard.services.activity import ActivityService
+from modules.guard.services.image_gate import ImageGate
 from modules.guard.services.redirect_stage import JudgeHooks, RedirectCall, RedirectStage
 from modules.guard.services.rules import LoadedPolicy, PolicyLoader
 from modules.guard.services.streams import StreamTracker, stream_key
@@ -100,7 +103,7 @@ class Stage(StrEnum):
 
 
 class Action(StrEnum):
-    """Generic Guardrail API yanıt eylemi (LiteLLM 1.103.4)."""
+    """Generic Guardrail API yanıt eylemi (LiteLLM 1.103.11)."""
     NONE = "NONE"
     BLOCKED = "BLOCKED"
     INTERVENED = "GUARDRAIL_INTERVENED"
@@ -117,6 +120,7 @@ class GatewayCall:
     team_id: str | None = None
     key_hash: str | None = None
     token: str | None = None
+    images: tuple[object, ...] = ()  # LiteLLM `images` (resim adresleri, GR)
 
 
 @dataclass(frozen=True)
@@ -187,14 +191,20 @@ def _blocked(result: CheckResult, side: Side) -> GatewayAnswer:
 
 class GatewayService:
     def __init__(self, tenants: TeamTenants, verify: TokenVerifier, loader: PolicyLoader, pack: Pack, judge: Judge,
-                 activity: ActivityService, streams: StreamStates, redirects: RedirectStage) -> None:
+                 activity: ActivityService, streams: StreamStates, redirects: RedirectStage,
+                 images: ImageGate) -> None:
         self.tenants, self.verify, self.loader, self.pack = tenants, verify, loader, pack
         self.judge, self.activity, self.streams = judge, activity, StreamTracker(streams)
-        self.redirects = redirects
+        self.redirects, self.images = redirects, images
         self._tasks: set[asyncio.Task[None]] = set()
 
     async def check(self, call: GatewayCall) -> GatewayAnswer:
         tenant = await self.tenants.tenant(call.team_id) if call.team_id else None
+        if call.side == Side.INPUT and (problem := await self.images.problem(tenant, call.images, call.rows)):
+            GUARD_CHECKS.labels(call.stage, call.side.value, Verdict.BLOCK.value).inc()
+            log.info("guard.image_block", extra={"tenant_id": str(tenant), "reason": problem.value})
+            reason = BLOCK_REASON.format(label=IMAGE_LABEL, side=Side.INPUT.value)
+            return GatewayAnswer(Action.BLOCKED, blocked_reason=reason, label=IMAGE_LABEL)
         if tenant is None:
             GUARD_CHECKS.labels(call.stage, call.side.value, NO_TENANT).inc()
             log.info("guard.no_tenant", extra={"key_hash": (call.key_hash or "")[:KEY_HASH_LOG_CHARS]})

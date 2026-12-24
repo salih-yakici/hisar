@@ -10,6 +10,8 @@ from modules.studio.contract import (
     ASSISTANT_SORTS,
     AssistantSummary,
     Definition,
+    GeneralAssistantSettings,
+    GeneralAssistantSetup,
     Skill,
     StoredAssistant,
 )
@@ -34,7 +36,7 @@ class FakeAssistantCatalog:
 
     def __init__(self) -> None:
         self.assistants: dict[tuple[UUID, str], _Assistant] = {}
-        self.general_settings: dict[UUID, tuple[bool, str]] = {}
+        self.general_setups: dict[UUID, GeneralAssistantSetup] = {}       # genel asistan ayarı + bağlı koleksiyonlar
         self.instructions: dict[UUID, str] = {}
         self.skills: dict[tuple[UUID, str], Skill] = {}
 
@@ -76,8 +78,8 @@ class FakeAssistantCatalog:
     async def count_published(self, tenant_id: UUID, name: str | None = None) -> int:
         return len(self._published(tenant_id, name, None))
 
-    async def general(self, tenant_id: UUID) -> tuple[bool, str]:
-        return self.general_settings.get(tenant_id, (True, ""))
+    async def general_settings(self, tenant_id: UUID) -> GeneralAssistantSetup:
+        return self.general_setups.get(tenant_id, GeneralAssistantSetup(GeneralAssistantSettings()))
 
     async def tenant_instructions(self, tenant_id: UUID) -> str:
         return self.instructions.get(tenant_id, "")

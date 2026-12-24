@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import type { ChatStepRef } from "@/lib/chat/types"
-import { planItems, stepLabel } from "./steps"
+import { planItems } from "./plan-card"
+import { stepLabel } from "./steps"
 
 const read = (args: Record<string, unknown>) => ({ tool: "get_document", ok: true, arguments: args }) as ChatStepRef
 
@@ -33,6 +34,14 @@ describe("stepLabel", () => {
     const label = stepLabel({ tool: "web_search", ok: true, arguments: args } as ChatStepRef)
     expect(label).toBe("İnternette aradı: “KVKK md. 9”")
     expect(label).not.toContain("web_search")
+  })
+
+  it("sunum adımı başlıkla okunur etiket; ham ad ve yapı görünmez (SM)", () => {
+    const step = (args: Record<string, unknown>) =>
+      ({ tool: "create_presentation", ok: true, arguments: args }) as ChatStepRef
+    expect(stepLabel(step({ title: "Bölge satışları" }))).toBe("Sunum hazırladı: “Bölge satışları”")
+    expect(stepLabel(step({ deck: { title: "Q3" } }))).toBe("Sunum hazırladı: “Q3”")
+    expect(stepLabel(step({ slides: [] }))).toBe("Sunum hazırladı")
   })
 
   it("ad bilinmiyorsa eski etikete düşer", () => {

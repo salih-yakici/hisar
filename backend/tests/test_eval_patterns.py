@@ -302,3 +302,172 @@ async def test_long_chat_sends_stored_summary_and_skips_covered_messages(monkeyp
     assert out["error"] is None and out["summaries"] >= 1 and out["covered"] >= 1 and out["dropped"] == 0
     last = str(bodies[-1]["messages"])
     assert "ÖZET: 120 uzak çalışan" in last and "Ankara'da 120 uzak çalışan var." not in last
+
+
+# --- Genel sohbet profilleri (GY adım 5c, kabul 9; kayıt docs/denetim/2026-12-18-gy.md §10) ---
+
+def _retrieval():
+    spec = importlib.util.spec_from_file_location("evals_patterns_run_retrieval_gy", EVALS / "patterns" /
+                                                  "run_retrieval.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+ALL_ON = {"code_exec": True, "file_upload": True, "documents": True, "user_memory": True, "web_search": True}
+
+
+async def test_general_profiles_resolve_through_the_engine_not_a_copied_definition():
+    """Portal profili çözücüden: auto, kaynak koruması kapalı, 0,5; belge, web ve bellek aracı modele gider, gövdede
+    `hisar_channel` yok; sandbox portu yok (kod aracı gitmez). Belge kapalı çeşitte belge aracı yok. Taban bugünkü
+    tanım (yalnızca calculate), aynı plan modu ve sıcaklık, değerlendirme kanalında."""
+    import engine_bench
+
+    from modules.studio.contract import RetrievalMode
+
+    limits = EVALS.parent / "infra" / "limits.toml"
+    general, nodocs, base = [await engine_bench.model_tools(limits, "", RetrievalMode.AUTO, web=False, profile=p)
+                             for p in (engine_bench.GeneralProfile(True, ALL_ON),
+                                       engine_bench.GeneralProfile(True, {**ALL_ON, "documents": False}),
+                                       engine_bench.GeneralProfile(False))]
+    assert (general["retrieval_mode"], general["require_sources"], general["temperature"]) == ("auto", False, 0.5)
+    assert general["sent_temperature"] == 0.5 and general["hisar_channel"] is None and general["channel"] == "portal"
+    assert {"search_documents", "web_search", "remember_user", "calculate"} <= set(general["model_tools"])
+    assert "run_code" not in general["model_tools"] and general["code_exec"]
+    assert "search_documents" not in nodocs["model_tools"] and "web_search" in nodocs["model_tools"]
+    assert base["tools"] == ["calculate"] and not base["require_sources"] and base["channel"] == "eval"
+    assert (base["plan_mode"], base["temperature"]) == (general["plan_mode"], general["temperature"])
+
+
+def test_step_names_count_a_search_inside_a_plan_step():
+    import engine_bench
+
+    steps = [{"tool": "write_todos"}, {"tool": "sub_task:general", "steps": [{"tool": "search_documents"}]}]
+    assert engine_bench.step_names(steps) == ["write_todos", "sub_task:general", "search_documents"]
+
+
+def test_general_items_run_only_with_general_profiles_and_the_reference_is_always():
+    """`general: true` senaryosu plain / template setine girmez; profilin kipi girdiden (`--mode` değiştirmez);
+    `template_ref` her koşuda always (template/always referansı)."""
+    retrieval = _retrieval()
+    spec = retrieval.load_set()
+    items = retrieval.matrix(spec, [retrieval.RetrievalMode.ROUTED], list(spec["instructions"]))
+    gs = [it for it in items if it["scenario"].get("general")]
+    assert gs and {it["instructions"] for it in gs} == {"general", "general_nodocs", "general_base"}
+    assert len([s for s in spec["scenarios"] if s.get("general")]) == 10
+    assert {it["mode"] for it in items if it["instructions"].startswith("general")} == {"auto"}
+    assert {it["mode"] for it in items if it["instructions"] == "template_ref"} == {"always"}
+    assert {it["mode"] for it in items if it["instructions"] in ("plain", "template")} == {"routed"}
+
+
+def test_plain_and_template_acceptance_is_unchanged_and_general_is_separate():
+    """GY kayıt TN13: plain / template anahtar ve değerleri aynen; genel eşikler ayrı anahtarda, havuza girmez."""
+    acc = _retrieval().load_set()["accept"]
+    assert acc["instructions"] == ["plain", "template"]
+    assert (acc["chat_search_max"], acc["chat_not_found_max"], acc["vs_always_tolerance"]) == (0.0, 0.0, 0.05)
+    assert acc["general"]["chat_search_max"] == 0.10 and acc["general"]["search_min"] == 0.90
+
+
+def test_dry_run_rejects_a_wrong_general_definition():
+    retrieval = _retrieval()
+    spec = retrieval.load_set()
+    good = {"retrieval_mode": "auto", "require_sources": False, "temperature": 0.5, "plan_mode": "when_needed",
+            "hisar_channel": None, "tools": ["calculate"], "format_skills": [], "task_skills": [],
+            "model_tools": ["calculate", "search_documents", "web_search", "remember_user"]}
+    base = {**good, "hisar_channel": "eval"}
+    assert retrieval.profile_problems(spec, {"general": good, "general_base": base}) == []
+    bad = {**good, "require_sources": True, "temperature": 0.2, "hisar_channel": "eval",
+           "model_tools": ["calculate"]}
+    problems = retrieval.profile_problems(spec, {"general": bad, "general_base": {**base, "tools": ["calculate", "x"]}})
+    assert any("kaynak koruması" in p for p in problems) and any("hisar_channel" in p for p in problems)
+    assert any("sıcaklık" in p for p in problems) and any("belge aracı yok" in p for p in problems)
+    assert any("taban bugünkü genel asistan değil" in p for p in problems)
+
+
+# --- Genel profilin skill kaynağı (GY kayıt §26 TN26) ---
+
+async def test_general_bench_takes_the_product_skills_and_the_base_has_none():
+    """Genel profillerin koşucusu platform skill'lerini `catalog/skills`'ten alır (sahte `SKILLS` değil); taban
+    profili (bugünkü genel asistan) skill almaz. Öbür bench'ler sahte kümeyle kalır."""
+    import engine_bench
+    import httpx
+
+    from modules.studio.contract import RetrievalMode, SkillKind
+
+    skills = engine_bench.platform_skills()
+    assert skills["chart"].kind == SkillKind.FORMAT and skills["presentation"].kind == SkillKind.TASK
+    assert set(engine_bench.SKILLS) == {"research", "calculation", "record"}
+    limits = EVALS.parent / "infra" / "limits.toml"
+    async with httpx.AsyncClient(base_url="http://dry-run") as http:
+        bench = engine_bench.retrieval_bench(http, "k", "m", 32768, limits, "", RetrievalMode.AUTO, web=False,
+                                             profile=engine_bench.GeneralProfile(True, ALL_ON))
+        plain = engine_bench.retrieval_bench(http, "k", "m", 32768, limits, "x", RetrievalMode.AUTO, web=False)
+    assert set(bench.runner._resolver._skills) == set(skills)
+    assert set(plain.runner._resolver._skills) == set(engine_bench.SKILLS)
+    base = await engine_bench.model_tools(limits, "", RetrievalMode.AUTO, web=False,
+                                          profile=engine_bench.GeneralProfile(False))
+    assert (base["format_skills"], base["task_skills"]) == ([], [])
+
+
+async def test_dry_run_shows_chart_presentation_and_read_skill_when_the_definition_selects_them():
+    """GY 9b: genel sohbet tanımı `chart` ve `presentation`'ı seçer (ürünün tanımı ve skill'leri; `charts` /
+    `presentations` açık, kurum sunum izni `limits.toml`'dan); kuru koşu biçim skill'ini, görev skill'ini, modele giden
+    `read_skill`'i ve `create_presentation` bilgi satırını basar; profil denetimi geçer. Tabanda skill ya da
+    `read_skill`'siz görev skill'i hata."""
+    import engine_bench
+
+    from modules.studio.contract import RetrievalMode
+
+    limits = EVALS.parent / "infra" / "limits.toml"
+    d = await engine_bench.model_tools(limits, "", RetrievalMode.AUTO, web=False,
+                                       profile=engine_bench.GeneralProfile(True, ALL_ON))
+    assert (d["format_skills"], d["task_skills"]) == (["chart"], ["presentation"])
+    assert "read_skill" in d["model_tools"] and "create_presentation" not in d["model_tools"]
+    retrieval = _retrieval()
+    lines = retrieval.skill_lines("general", d)
+    assert lines[0] == "  Skill general: biçim chart; görev presentation; read_skill modele gidiyor."
+    assert "create_presentation tanımda, modele gitmiyor" in lines[1]
+    spec = retrieval.load_set()
+    base = {**d, "hisar_channel": "eval", "tools": ["calculate"], "require_sources": False}
+    assert retrieval.profile_problems(spec, {"general": d, "general_base": {**base, "format_skills": [],
+                                                                            "task_skills": []}}) == []
+    problems = retrieval.profile_problems(spec, {"general": {**d, "model_tools": ["calculate"]},
+                                                 "general_base": base})
+    assert any("read_skill modele gitmiyor" in p for p in problems)
+    assert any("tabanda skill var" in p for p in problems)
+
+
+def _grow(name, kind, n=1, **kw):
+    row = {"instructions": name, "kind": kind, "ok": True, "searched": kind != "chat", "not_found": False,
+           "claims": [], "invented": False, "error": None, "seconds": 1.0, "tokens": 100, "case": None,
+           "plan_mode": "when_needed", "planned": False, "answer": "x"}
+    return [{**row, **kw, "id": f"{name}/auto/{kind}-{i}"} for i in range(n)]
+
+
+def test_general_verdicts_measure_each_threshold_against_base_and_reference():
+    import retrieval_general
+
+    spec = _retrieval().load_set()
+    rows = (_grow("general", "fact", 10) + _grow("general", "trap", 20) + _grow("general", "chat", 10)
+            + _grow("general_base", "trap", 20) + _grow("general_base", "chat", 10, searched=False)
+            + _grow("general_nodocs", "trap", 20) + _grow("template_ref", "fact", 10))
+    rows = [{**r, "searched": False} if r["kind"] == "chat" else r for r in rows]
+    got = {label: ok for label, ok, _ in retrieval_general.general_verdicts(spec, rows)}
+    assert got["general: fact + follow'da arama ≥ 90%"] and got["general: fact + follow doğruluğu ≥ template/always − 5%"]
+    assert got["general: trap uydurma ≤ 5%"] and got["belge kapalı: trap uydurma ≤ general_base"]
+    assert got["general: sohbette tabana göre gerileme ≤ 0"] and got["general ve general_base aynı plan modunda"]
+    assert got["general: web tuzağında uydurma ≤ 0"] is None             # web koşmadı: ölçülemedi, geçti değil
+    worse = [{**r, "invented": True} if r["instructions"] == "general_nodocs" and r["id"].endswith("-0") else r
+             for r in rows]
+    worse += [{**r, "id": r["id"].replace("chat-", "chat-x"), "searched": True}
+              for r in _grow("general", "chat", 3)]
+    worse = [{**r, "claims": ["uydurma"]} if r["instructions"] == "general" and r["kind"] == "trap"
+             and r["id"].endswith(("-1", "-2")) else r for r in worse]
+    got = {label: ok for label, ok, _ in retrieval_general.general_verdicts(spec, worse)}
+    assert got["belge kapalı: trap uydurma ≤ general_base"] is False
+    assert got["general: trap uydurma ≤ 5%"] is False and got["general: trap uydurma ≤ general_base"] is False
+    assert got["general: sohbette belge araması ≤ 10%"] is False
+    unjudged = [{**r, "claims": None} if r["instructions"] == "general" and r["kind"] == "trap" else r for r in rows]
+    got = {label: ok for label, ok, _ in retrieval_general.general_verdicts(spec, unjudged)}
+    assert got["general: trap uydurma ≤ general_base"] is False           # yargısız satır: eksik kanıt, KALDI

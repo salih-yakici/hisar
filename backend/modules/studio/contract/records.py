@@ -13,6 +13,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from hisar_core.resource_access import Grants, Level, level
+from modules.inference.contract import ReasoningEffort
 from modules.knowledge.contract import MAX_COLLECTIONS
 from modules.studio.contract.definition import Definition, fingerprint
 from modules.studio.contract.templates import Template
@@ -54,6 +55,7 @@ class Assistant:
     # Vitrin (YT3 adım 8a): kanalların çalıştırdığı yayın sürümünde sesli kanal / kod çalıştırma var mı (taslak değil)
     published_voice: bool = False
     published_code_exec: bool = False
+    published_model: str | None = None     # yayın sürümünün model rolü (GR vitrin `image_input`); yayınsızda None
 
     @property
     def grants(self) -> Grants:
@@ -264,15 +266,58 @@ class AssistantIssues:
 GENERAL_SLUG = "general-assistant"
 GENERAL_NAME = "Genel asistan"
 GENERAL_MODEL = f"assistant:{GENERAL_SLUG}"
+GENERAL_ROLE = "strong"     # genel sohbetin model rolü (ANAYASA §7.5); düşünme seviyesi bu rolün listesinden (RE)
+
+
+class GeneralSwitch(StrEnum):
+    """Genel sohbet yeteneklerinin kurum anahtarları (GY, ADR-037 eki). Ad tek yerde: tablo sütunu
+    (`tenant_general_assistant`), `GeneralAssistantSettings` alanı, portal alanı ve denetim ayrıntısı bu adı taşır."""
+    CODE_EXEC = "code_exec"           # kod çalıştırma (kalıcı çalışma alanı, ağsız)
+    FILE_UPLOAD = "file_upload"       # dosya ekleme (metin ve ham ek)
+    DOCUMENTS = "documents"           # genel sohbete bağlı koleksiyonlarda belge araması
+    USER_MEMORY = "user_memory"       # kişisel bellek (kullanıcı ayrıca açar)
+    WEB_SEARCH = "web_search"         # web araması (kurumun web araması izniyle birlikte)
+    PLAN_MODE_ALLOWED = "plan_mode_allowed"   # plan modu (açık: "Gerektiğinde" kipi; göç 0123)
+    CHARTS = "charts"                 # grafik (`chart` biçim skill'i; göç 0124)
+    PRESENTATIONS = "presentations"   # sunum (araç ve `presentation` skill'i, kurum sunum kısıtıyla birlikte; göç 0124)
+    VOICE_CALL = "voice_call"         # sesli görüşme (ses bileti genel hedefle; göç 0127, varsayılan kapalı)
 
 
 @dataclass(frozen=True)
 class GeneralAssistantSettings:
-    """Sohbet ekranının dokümansız yerleşik asistanı; talimat agent-service'te temel talimatın ardına eklenir."""
-    enabled: bool = True              # satır yoksa varsayılan: açık, talimatsız
+    """Sohbet ekranının yerleşik asistanı; talimat agent-service'te temel talimatın ardına eklenir. Satır yoksa
+    varsayılan: açık, talimatsız; anahtarlar sütun varsayılanıyla aynı (göç 0122–0124, 0127; eşitliği test
+    denetler). Genel sohbete bağlı koleksiyonlar bu kayıtta değil (`GeneralAssistantSetup`): ayar üyeye de okunur.
+    `reasoning_effort`: genel sohbetin düşünme seviyesi (RE, göç 0125); boş → gönderilmez, sunucu varsayılanı (Qwen4:
+    kapalı). `voice_call` (GSA, göç 0127): genel sohbette sesli görüşme, varsayılan kapalı. `voice` (GSS, göç 0129):
+    görüşmenin sesi (hazır ses adı ya da kurum sesi UUID'si); boş → görüşme sesi (voice `CALL_VOICE`)."""
+    enabled: bool = True
     instructions: str = ""
     changed_by: str | None = None
     changed_at: datetime | None = None
+    code_exec: bool = True
+    file_upload: bool = True
+    documents: bool = True
+    user_memory: bool = True
+    web_search: bool = False
+    plan_mode_allowed: bool = True
+    charts: bool = True
+    presentations: bool = True
+    voice_call: bool = False
+    reasoning_effort: ReasoningEffort | None = None
+    voice: str | None = None
+
+    def switches(self) -> dict[GeneralSwitch, bool]:
+        """Anahtar → durum (`GeneralSwitch` sırasıyla)."""
+        return {s: bool(getattr(self, s.value)) for s in GeneralSwitch}
+
+
+@dataclass(frozen=True)
+class GeneralAssistantSetup:
+    """Genel sohbetin çalışmada okunan hâli (`AssistantCatalog.general_settings`): kurum ayarı ve genel sohbete
+    bağlı koleksiyon kimlikleri (görünürlük çalışmada kullanıcının erişimiyle süzülür)."""
+    settings: GeneralAssistantSettings
+    collection_ids: tuple[UUID, ...] = ()
 
 
 @dataclass(frozen=True)

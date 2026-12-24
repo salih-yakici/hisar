@@ -4,7 +4,9 @@ Kullanıcı tarafı — harness şuna dayanır:
 - `assistant:<ad>` (sürüm yok) yayımlı sürümü, sayı o sürümü, `"test"` test etiketini, `"draft"` taslağı ve güncel
   koleksiyon bağlarını verir; yayın yoksa ya da ad bilinmiyorsa None;
 - sürüm, yayın anındaki koleksiyonları ve skill anlık görüntüsünü taşır;
-- genel asistan ayarı ve kurum talimatı ayarlanmamışsa (açık, "") ve "";
+- `general_settings` genel asistan ayarını (açık mı, kurum talimatı, anahtarlar) ve genel sohbete bağlı
+  koleksiyonları verir, başka kurumda varsayılan ve yalnızca kendi bağı (Postgres tohumu); kurum talimatı
+  ayarlanmamışsa "";
 - kurum skill'lerinden yalnızca istenen ve yayımlanmış olanlar döner;
 - başka kiracının asistanı görünmez;
 - asistan listesinde (Agent Protocol) yalnızca yayımlılar, ad süzgeci büyük-küçük harf duyarsız, sıralama kararlı.
@@ -20,8 +22,16 @@ from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
 from modules.studio.adapters.pg_assistants import PgAssistantRepository
 from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
 from modules.studio.adapters.pg_skills import PgSkillRepository
-from modules.studio.contract import AssistantCatalog, Definition, SkillContent
+from modules.studio.contract import (
+    AssistantCatalog,
+    Definition,
+    GeneralAssistantSettings,
+    GeneralAssistantSetup,
+    GeneralSwitch,
+    SkillContent,
+)
 from tests.contracts.studio.fakes import FakeAssistantCatalog
+from tests.fixtures.db import seed_general_link
 
 DRAFT = Definition("strong", "Taslak talimat", ())
 V1 = Definition("strong", "Birinci sürüm", ())
@@ -34,7 +44,9 @@ SKILL = SkillContent("Rapor", "Aylık rapor biçimi", "format", "Genel", "Başl�
 @pytest.fixture(params=["sahte", "postgres"])
 async def seeded(request, app_engine, tenants):
     """Bir asistan: taslak + v1 (yayın, koleksiyon + skill anlık görüntüsü) + v2 (yalnızca test). Kurum ayarları ve bir
-    yayımlı kurum skill'i. → (katalog, kiracı, öteki kiracı, asistan adı, koleksiyon, skill adı)"""
+    yayımlı kurum skill'i. → (katalog, kiracı, öteki kiracı, asistan adı, koleksiyon, skill adı, öteki kiracının
+    genel sohbet bağı: sahtede yok, Postgres'te tohumun kesin değeri — kendi 'Sözleşmeler' koleksiyonu,
+    `seed_general_link`)"""
     acme, globex = tenants["acme"], tenants["globex"]
     t, col = acme["tenant"], acme["collection"]
     slug, skill = f"soz-{uuid.uuid4().hex[:6]}", f"rapor-{uuid.uuid4().hex[:6]}"
@@ -42,10 +54,13 @@ async def seeded(request, app_engine, tenants):
         catalog = FakeAssistantCatalog()
         catalog.add(t, slug, "Sözleşme", DRAFT, links=(col,), versions={1: (V1, (col,), SNAPSHOT), 2: (V2, (), {})},
                     published=1, test=2)
-        catalog.general_settings[t] = (False, "Kısa yaz")
+        catalog.general_setups[t] = GeneralAssistantSetup(
+            GeneralAssistantSettings(False, "Kısa yaz", web_search=True, code_exec=False, plan_mode_allowed=False,
+                                     charts=False, voice_call=True),
+            (col,))
         catalog.instructions[t] = "Kurum talimatı"
         catalog.skills[(t, skill)] = SKILL.as_skill(skill, 1)
-        yield catalog, t, globex["tenant"], slug, col, skill
+        yield catalog, t, globex["tenant"], slug, col, skill, ()
         return
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     async with tenant_session(sessions, t) as s:
@@ -54,20 +69,31 @@ async def seeded(request, app_engine, tenants):
         await repo.set_collections(aid, (col,))
         await repo.add_version(aid, V1, (col,), SNAPSHOT, FP, "v1", "test", target="all")
         await repo.add_version(aid, V2, (), {}, FP, "v2", "test", target="test")
-        await PgGeneralAssistantRepository(s, t).save(enabled=False, instructions="Kısa yaz", actor="test")
+        general = PgGeneralAssistantRepository(s, t)
+        await general.save(enabled=False, instructions="Kısa yaz", actor="test",
+                           switches={GeneralSwitch.WEB_SEARCH: True, GeneralSwitch.CODE_EXEC: False,
+                                     GeneralSwitch.PLAN_MODE_ALLOWED: False, GeneralSwitch.CHARTS: False,
+                                     GeneralSwitch.VOICE_CALL: True})
+        await general.set_collections((col,))
         await PgAgentSettingsRepository(s, t).save("Kurum talimatı", "test")
         skills = PgSkillRepository(s, t)
         await skills.create(skill, SKILL, "test")
         await skills.add_version(skill, SKILL, "ilk", 0, "test")
-    yield PgAssistantCatalog(sessions), t, globex["tenant"], slug, col, skill
+    yield PgAssistantCatalog(sessions), t, globex["tenant"], slug, col, skill, (globex["collection"],)
     async with tenant_session(sessions, t) as s:                # öteki testler varsayılanı görsün
-        await PgGeneralAssistantRepository(s, t).save(enabled=True, instructions="", actor="test")
+        general = PgGeneralAssistantRepository(s, t)
+        await general.save(enabled=True, instructions="", actor="test",
+                           switches={GeneralSwitch.WEB_SEARCH: False, GeneralSwitch.CODE_EXEC: True,
+                                     GeneralSwitch.PLAN_MODE_ALLOWED: True, GeneralSwitch.CHARTS: True,
+                                     GeneralSwitch.VOICE_CALL: False})
+        await general.set_collections(())
         await PgAgentSettingsRepository(s, t).save("", "test")
         await PgAssistantRepository(s, t).delete(aid)
+    await seed_general_link(sessions, t)                        # tohum bağı geri (tests/fixtures/db.py)
 
 
 async def test_version_selection(seeded):
-    catalog, t, _other, slug, col, _skill = seeded
+    catalog, t, _other, slug, col, _skill, _links = seeded
     c: AssistantCatalog = catalog
     published = await c.get(t, slug)
     assert (published.definition, published.collection_ids, published.skills_snapshot) == (V1, (col,), SNAPSHOT)
@@ -79,15 +105,24 @@ async def test_version_selection(seeded):
 
 
 async def test_unknown_or_other_tenant_is_none(seeded):
-    catalog, t, other, slug, _col, _skill = seeded
+    catalog, t, other, slug, _col, _skill, _links = seeded
     for version in (None, 1, "test", "draft"):
         assert await catalog.get(t, "olmayan-asistan", version) is None
         assert await catalog.get(other, slug, version) is None
 
 
 async def test_tenant_settings_and_published_skills(seeded):
-    catalog, t, other, _slug, _col, skill = seeded
-    assert await catalog.general(t) == (False, "Kısa yaz")
+    catalog, t, other, _slug, col, skill, other_links = seeded
+    setup = await catalog.general_settings(t)
+    assert (setup.settings.enabled, setup.settings.instructions, setup.collection_ids) == (False, "Kısa yaz", (col,))
+    assert setup.settings.switches() == {GeneralSwitch.CODE_EXEC: False, GeneralSwitch.FILE_UPLOAD: True,
+                                         GeneralSwitch.DOCUMENTS: True, GeneralSwitch.USER_MEMORY: True,
+                                         GeneralSwitch.WEB_SEARCH: True, GeneralSwitch.PLAN_MODE_ALLOWED: False,
+                                         GeneralSwitch.CHARTS: False, GeneralSwitch.PRESENTATIONS: True,
+                                         GeneralSwitch.VOICE_CALL: True}     # GSA: ses bileti bu yoldan okur
+    other_setup = await catalog.general_settings(other)                  # başka kurum: varsayılan, yalnız kendi bağı
+    assert other_setup.settings.switches() == GeneralAssistantSettings().switches()
+    assert other_setup.collection_ids == other_links
     assert await catalog.tenant_instructions(t) == "Kurum talimatı"
     got = await catalog.tenant_skills(t, (skill, "olmayan-skill"))
     assert set(got) == {skill} and (got[skill].instruction, got[skill].version) == ("Başlık + üç madde", 1)

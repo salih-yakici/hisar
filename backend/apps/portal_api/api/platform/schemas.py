@@ -43,6 +43,9 @@ class FeaturesOut(OutModel):
     browser: bool = False           # web tarayıcısı (TA, ADR-078): sandbox + BROWSER_ENABLED
     web_search: bool | None = None  # web araması (WA, ADR-107): WEB_SEARCH_ENABLED; kurum ayarı ayrıca
     semantic_guard: bool = False    # anlamsal koruyucu bu kurulumda çalışıyor mu (AK; yalnızca GPU sunucusunda)
+    # Sunum motoru (SM, ADR-108): PRESENTATIONS_ENABLED + docgen-service belirteci. İsteğe bağlı alan (web_search
+    # emsali): mevcut ön yüz test verisi alanı taşımaz, yokluk kapalı demektir
+    presentations: bool | None = None
 
 
 class MeOut(OutModel):

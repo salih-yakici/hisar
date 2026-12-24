@@ -4,11 +4,12 @@ import uuid
 import pytest
 
 from hisar_core.errors import AppError
-from hisar_core.limits import Limit, LimitsService
+from hisar_core.limits import Limit, LimitsService, is_tenant_trace, tenant_trace
 
 DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.ACTIVE_TENANTS: 3, Limit.AGENT_MAX_TURNS: 8,
             Limit.MARKETPLACE_ENABLED: 0, Limit.TASK_FAILURES_TO_PAUSE: 3,
-            Limit.TASK_FULL_MIN_DAYS: 30, Limit.TASK_TPM: 20000, Limit.WEB_SEARCH_ALLOWED: 0}
+            Limit.TASK_FULL_MIN_DAYS: 30, Limit.TASK_TPM: 20000, Limit.WEB_SEARCH_ALLOWED: 0,
+            Limit.PRESENTATIONS_ALLOWED: 1, Limit.IMAGE_INPUT_ALLOWED: 1}
 T = uuid.uuid4()
 
 
@@ -163,3 +164,51 @@ async def test_tenant_decided_flag_is_read_only_for_the_operator():
     assert (exc.value.code, exc.value.status) == ("forbidden", 403)
     assert await svc.get(T, Limit.WEB_SEARCH_ALLOWED) == 1
     assert await svc.reset(T, Limit.WEB_SEARCH_ALLOWED, "kurum:u", "kurum ayarı", by_tenant=True) == (1, 0)
+
+
+async def test_presentations_flag_is_the_tenants_decision():
+    """GY 9e (ADR-108 GY eki, security koşul 5): `presentations_allowed` kurumun kararı — operatör açamaz, kapatamaz,
+    varsayılana döndüremez; kurum yalnızca 0 / 1 yazar."""
+    svc, store = _svc()
+    for value in (0, 1):
+        with pytest.raises(AppError) as exc:
+            await svc.change(T, Limit.PRESENTATIONS_ALLOWED, value, "ops:nobetci", "müşteri istedi")
+        assert (exc.value.code, exc.value.status) == ("forbidden", 403)
+    assert store.saved == []
+    with pytest.raises(AppError) as exc:
+        await svc.change(T, Limit.PRESENTATIONS_ALLOWED, 2, "kurum:u", "kurum ayarı", within_bounds=True)
+    assert exc.value.code == "limit_invalid_value"
+    assert await svc.change(T, Limit.PRESENTATIONS_ALLOWED, 0, "kurum:u", "kurum ayarı", within_bounds=True) == 1
+    with pytest.raises(AppError) as exc:
+        await svc.reset(T, Limit.PRESENTATIONS_ALLOWED, "ops:nobetci", "aç")
+    assert (exc.value.code, exc.value.status) == ("forbidden", 403)
+    assert await svc.get(T, Limit.PRESENTATIONS_ALLOWED) == 0
+    assert await svc.reset(T, Limit.PRESENTATIONS_ALLOWED, "kurum:u", "kurum ayarı", by_tenant=True) == (0, 1)
+
+
+async def test_image_input_flag_is_the_tenants_decision():
+    """GR adım 5 (K4, security koşul 13): `image_input_allowed` kurumun kararı — operatör açamaz, kapatamaz,
+    varsayılana döndüremez; kurum yalnızca 0 / 1 yazar."""
+    svc, store = _svc()
+    for value in (0, 1):
+        with pytest.raises(AppError) as exc:
+            await svc.change(T, Limit.IMAGE_INPUT_ALLOWED, value, "ops:nobetci", "müşteri istedi")
+        assert (exc.value.code, exc.value.status) == ("forbidden", 403)
+    assert store.saved == []
+    with pytest.raises(AppError) as exc:
+        await svc.change(T, Limit.IMAGE_INPUT_ALLOWED, 2, "kurum:u", "kurum ayarı", within_bounds=True)
+    assert exc.value.code == "limit_invalid_value"
+    assert await svc.change(T, Limit.IMAGE_INPUT_ALLOWED, 0, "kurum:u", "kurum ayarı", within_bounds=True) == 1
+    with pytest.raises(AppError) as exc:
+        await svc.reset(T, Limit.IMAGE_INPUT_ALLOWED, "ops:nobetci", "aç")
+    assert (exc.value.code, exc.value.status) == ("forbidden", 403)
+    assert await svc.get(T, Limit.IMAGE_INPUT_ALLOWED) == 0
+    assert await svc.reset(T, Limit.IMAGE_INPUT_ALLOWED, "kurum:u", "kurum ayarı", by_tenant=True) == (0, 1)
+
+
+def test_tenant_trace_is_the_single_definition_of_the_tenants_mark():
+    """TN21: kurumun değişikliği `kurum:<kişi>` izli; gerekçe kırpılır (300), boşsa "kurum ayarı"."""
+    assert tenant_trace("u-1", "  pilot  ") == ("kurum:u-1", "pilot")
+    assert tenant_trace("u-1", None) == tenant_trace("u-1", "   ") == ("kurum:u-1", "kurum ayarı")
+    assert tenant_trace("u-1", "x" * 301)[1] == "x" * 300
+    assert is_tenant_trace(tenant_trace("u-1", None)[0]) and not is_tenant_trace("ops:nobetci")

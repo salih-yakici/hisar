@@ -7,8 +7,11 @@ import pytest
 
 from apps.agent_service.config import get_agent_settings
 from apps.agent_service.dependencies import build_runner, get_agent_runner
+from apps.agent_service.wiring.infra import build_image_reader, model_reasoning, vision_by_name
+from modules.conversations.adapters.s3_images import S3ImageReader
 from modules.harness.services.agent_runner import AgentRunner
 from modules.inference.adapters.toml_catalog import catalog
+from modules.inference.contract import ReasoningEffort
 
 
 def _state():
@@ -49,3 +52,62 @@ def test_runner_cleans_assistant_sampling_with_catalog_schema():
     expected = {m.role: m.sampling for m in catalog(s.models_file, s.model_backend).available_models(None)}
     assert {role: schema(role) for role in expected} == expected
     assert schema("embedding") == () and schema("yok") == ()
+
+
+def test_runner_cleans_assistant_reasoning_with_catalog_capability(monkeypatch):
+    """RE: rol → modelin düşünme yeteneği kataloğun `available_models` listesinden (studio'nun kayıtta denetlediği);
+    yeteneği olmayan, asistana kapalı ya da bilinmeyen rolde None. Sunucu kataloğunda (`vllm`) Qwen4 tablosu
+    `strong`'a bağlı; ürünün koşucusu onu kullanır."""
+    state, _ = _state()
+    s = get_agent_settings()
+    lookup = build_runner(state)._engine._graph._model_reasoning
+    expected = {m.role: m.reasoning for m in catalog(s.models_file, s.model_backend).available_models(None)}
+    assert {role: lookup(role) for role in expected} == expected
+    assert lookup("embedding") is None and lookup("yok") is None
+    monkeypatch.setenv("MODEL_BACKEND", "vllm")
+    get_agent_settings.cache_clear()
+    try:
+        server = get_agent_settings()
+        strong = build_runner(state)._engine._graph._model_reasoning("strong")
+        assert strong is not None and strong == catalog(server.models_file, "vllm").model("strong").reasoning
+        assert ReasoningEffort.HIGH in strong.levels and model_reasoning(server)("embedding") is None
+    finally:
+        get_agent_settings.cache_clear()
+
+
+def test_runner_and_chat_service_read_vision_from_catalog(monkeypatch):
+    """GR: asistan yolunda rol → resim girdisi, düz model yolunda dışarıya görünen ad → resim girdisi; ikisi de
+    kataloğun `available_models` listesinden. Sunucu kataloğunda (`vllm`) Qwen4 tablosu; görmesiz ya da bilinmeyen
+    rolde / adda None. Temizleyici süreç durumundan (agent-service açılışı)."""
+    monkeypatch.setenv("MODEL_BACKEND", "vllm")
+    get_agent_settings.cache_clear()
+    try:
+        server = get_agent_settings()
+        models = catalog(server.models_file, "vllm")
+        state, _ = _state()
+        state.image_cleaner = object()
+        runner = build_runner(state)
+        assert runner._model_vision("strong") == models.model("strong").vision is not None
+        assert runner._model_vision("embedding") is None and runner._images._cleaner is state.image_cleaner
+        by_name = vision_by_name(models)
+        assert by_name(models.name("strong")) == models.model("strong").vision
+        assert by_name(models.name("embedding")) is None and by_name("strong") is None
+    finally:
+        get_agent_settings.cache_clear()
+
+
+def test_image_reader_is_built_only_with_its_secret_and_reaches_the_runner(monkeypatch):
+    """GR adım 11: sohbet resmi okuyucusu agent-images kullanıcısıyla `conversations` kovasında (yalnızca okuma);
+    sır yoksa yok (portal resmi adıyla gider). agent-service ve runs-worker aynı `build_runner`'dan."""
+    state, _ = _state()
+    assert build_image_reader(get_agent_settings(), state) is None and not hasattr(state, "images_bucket")
+    monkeypatch.setenv("IMAGES_STORE_SECRET", "deneme-sirri")
+    get_agent_settings.cache_clear()
+    try:
+        s = get_agent_settings()
+        state.image_reader = build_image_reader(s, state)
+        assert isinstance(state.image_reader, S3ImageReader) and s.images_store_user == "agent-images"
+        assert state.images_bucket.bucket == s.conversations_bucket == "conversations"
+        assert build_runner(state)._images._reader is state.image_reader
+    finally:
+        get_agent_settings.cache_clear()

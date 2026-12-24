@@ -23,8 +23,9 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { WIZARD_STEPS, wizardSchemaFor } from "../schemas"
-import type { WizardStepId, WizardValues } from "../schemas"
+import { wizardSchemaFor } from "../schemas"
+import type { WizardValues } from "../schemas"
+import { WIZARD_STEPS, type WizardStepId } from "../wizard-steps"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
 import { LifecycleStrip } from "@/features/assistants/components/lifecycle-strip"
@@ -36,6 +37,7 @@ import { StepTry, Summary } from "./wizard/step-try"
 import {
   SERVER_ERROR_FIELDS,
   SERVER_FIELDS,
+  SERVER_FIELD_MESSAGES,
   fromAssistant,
   definitionOf,
   newAssistantValues,
@@ -45,6 +47,8 @@ import { STORAGE_KEYS } from "@/lib/storage"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { useAvailableModelsQuery } from "@/lib/models/hooks"
 import { samplingParamsFor } from "@/lib/models/sampling"
+import { reasoningSpecFor } from "@/lib/models/reasoning"
+import { useReasoningSync } from "./wizard/reasoning-field"
 
 /**
  * Adım adım asistan formu (docs/10 › Asistanlar, 1.10.4). Oluşturma ve düzenleme aynı akış; adım URL'de.
@@ -77,6 +81,10 @@ type WizardProps = {
   browserNoDomains?: boolean
   /** İnternette arama bu kurulumda açık mı (/auth/me features.web_search; WA) */
   webSearchAvailable?: boolean
+  /** Sunum motoru bu kurulumda açık mı (/auth/me features.presentations; SM) */
+  presentationsAvailable?: boolean
+  /** Kurumun sunum anahtarını değiştirebilir mi (`docgen.templates.manage`; GY 9c): kart notunda Ayarlar bağlantısı */
+  canManagePresentations?: boolean
 }
 /** Dış formsuz adımlar (Değerlendir, Dene ve yayınla): İleri form göndermez, adım değiştirir. */
 const UNFRAMED: WizardStepId[] = ["evaluate", "try"]
@@ -101,6 +109,8 @@ function WizardBody({
   browserAvailable = false,
   browserNoDomains = false,
   webSearchAvailable = false,
+  presentationsAvailable = false,
+  canManagePresentations = false,
   templates,
   onChangeStart,
 }: WizardProps & { templates: Template[] }) {
@@ -138,6 +148,7 @@ function WizardBody({
     mode: "onSubmit",
     reValidateMode: "onChange",
   })
+  useReasoningSync(form, !editing) // düşünme seçimi: yeni asistanda modelin önerisi, model değişince temizlik (RE)
   const values = useWatch({ control: form.control, compute: (v) => v })
   const { isDirty } = form.formState
   const pending = create.isPending || update.isPending
@@ -164,7 +175,7 @@ function WizardBody({
             body: {
               name: v.name,
               description: v.description || null,
-              definition: definitionOf(v, samplingParamsFor(models, v.model)),
+              definition: definitionOf(v, samplingParamsFor(models, v.model), reasoningSpecFor(models, v.model)),
               collection_ids: v.collection_ids,
             },
           })
@@ -176,7 +187,7 @@ function WizardBody({
             name: v.name,
             description: v.description || null,
             collection_ids: v.collection_ids,
-            definition: definitionOf(v, samplingParamsFor(models, v.model)),
+            definition: definitionOf(v, samplingParamsFor(models, v.model), reasoningSpecFor(models, v.model)),
           })
           if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
           else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
@@ -189,7 +200,7 @@ function WizardBody({
           })
         }
       } catch (error) {
-        applyServerError(form, error, SERVER_ERROR_FIELDS, SERVER_FIELDS)
+        applyServerError(form, error, SERVER_ERROR_FIELDS, SERVER_FIELDS, SERVER_FIELD_MESSAGES)
         const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => form.getFieldState(f).invalid))
         if (first >= 0) onStep(first)
       }
@@ -316,6 +327,8 @@ function WizardBody({
               browserAvailable={browserAvailable}
               browserNoDomains={browserNoDomains}
               webSearchAvailable={webSearchAvailable}
+              presentationsAvailable={presentationsAvailable}
+              canManagePresentations={canManagePresentations}
             />
           )}
           {id === "behavior" && <StepBehavior form={form} templates={templates} guard={guard} />}

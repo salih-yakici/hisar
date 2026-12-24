@@ -2,9 +2,11 @@
 API'siyle aynı servisten (`modules/voice`); burada yalnızca portal biçimi. Yetki: kurum üyesi."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from http import HTTPStatus
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
@@ -26,6 +28,7 @@ from modules.voice.contract import (
 )
 
 router = APIRouter(prefix="/voice")
+NO_STORE = {"Cache-Control": "private, no-store"}      # dinleme yanıtı önbelleğe girmez (hazır ses dahil)
 
 
 class AvailabilityOut(OutModel):
@@ -93,9 +96,18 @@ async def speech(body: SpeechIn, caller: ApiKeyIdentity = Depends(get_voice_call
     return audio_response(audio)
 
 
-def audio_response(audio: AudioStream) -> StreamingResponse:
+@router.post("/voices/{voice_id}/preview", response_class=StreamingResponse,
+             responses={200: {"content": {"audio/wav": {}}}})
+async def listen(voice_id: Annotated[str, Path(max_length=40)], caller: ApiKeyIdentity = Depends(get_voice_caller),
+                 service: Speech = Depends(get_speech)):
+    """Sesi dinle (GSS): gövdesiz, metin sunucuda sabit. Hazır seste katalog örneği, kurum sesinde sabit cümlenin
+    filigranlı seslendirmesi (ham örnek asla); kişi başına saatlik sınır. Kural serviste (`Speech.listen`)."""
+    return audio_response(await service.listen(caller, voice_id), NO_STORE)
+
+
+def audio_response(audio: AudioStream, headers: Mapping[str, str] | None = None) -> StreamingResponse:
     """Seslendirme akışı; kaynak akış bitince kapanır."""
-    return StreamingResponse(audio.chunks, HTTPStatus.OK, None, audio.media_type, BackgroundTask(audio.aclose))
+    return StreamingResponse(audio.chunks, HTTPStatus.OK, headers, audio.media_type, BackgroundTask(audio.aclose))
 
 
 @router.post(

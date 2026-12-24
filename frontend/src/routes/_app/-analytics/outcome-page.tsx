@@ -7,7 +7,7 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
-import { ChartTooltip } from "@/features/analytics/components/chart-tooltip"
+import { ChartTooltip } from "@/lib/charts/chart-tooltip"
 import { ChartCard } from "@/features/analytics/components/kit/chart-card"
 import { DrillHeader } from "@/features/analytics/components/kit/drill-header"
 import { RankBars } from "@/features/analytics/components/kit/rank-bars"
@@ -22,7 +22,7 @@ import { k } from "@/lib/i18n"
 import { oneOf } from "@/lib/lookup"
 import { can } from "@/lib/permissions"
 import { getRouteApi } from "@tanstack/react-router"
-import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
+import { AXIS_TICK, GRID } from "@/lib/charts/chart-theme"
 
 const route = getRouteApi("/_app/analytics_/outcome/$kind")
 

@@ -52,6 +52,15 @@ class PortalSettings(CoreSettings):
     voice_files_user: str = "portal-voice"
     voice_files_secret: str | None = None
     voice_bucket: str = "voice"
+    # Sohbet resmi (GR, K8): conversations kovası `images/` öneki; portal-images kullanıcısı yazar / siler / önekli
+    # listeler (okuma yok). Sır yoksa resim kabul edilmez (503 image_store_disabled)
+    images_store_user: str = "portal-images"
+    images_store_secret: str | None = None
+    conversations_bucket: str = "conversations"
+    # Resim temizleme (GR, security koşul 11): süreç başına eşzamanlı çözme (doluysa beklemeden 429) ve süre sınırı
+    # (aşınca 422). Süreç ayarı, kurum kısıtı değil (docs/08)
+    image_clean_concurrency: int = Field(default=4, ge=1, le=64)
+    image_clean_timeout_s: float = Field(default=10.0, gt=0, le=120)
     # Filigran servisi (SES S4b, AudioSeal): yoksa stüdyo seslendirmesi watermark_unavailable
     watermark_url: str | None = None
     watermark_token: str | None = None      # servis belirteci (SG F0.4)
@@ -69,6 +78,14 @@ class PortalSettings(CoreSettings):
     guard_service_url: str = "http://localhost:8500"
     guard_service_token: str | None = None
     guard_timeout_s: float = 15.0
+    # Sunum motoru (SM, ADR-108; docgen-service, iç ağ): şablon işleme ve nesne silme. Çağıran başına servis belirteci
+    # (DOCGEN_TOKEN_PORTAL) + kasada imzalı iş belirteci (`docgen-portal`). Süre, docgen-service'in kendi işleme
+    # sınırından (`presentation_render_timeout_s`) ve sıra beklemesinden uzun. `presentations_enabled`: kurulum
+    # bayrağı (/auth/me `features.presentations`); belirteç yoksa kapalı sayılır
+    docgen_service_url: str = "http://localhost:8600"
+    docgen_service_token: str | None = None
+    docgen_timeout_s: float = 150.0
+    presentations_enabled: bool = False
     # Asistana sor (1.5): agent-service, kiracının portal sohbet anahtarıyla. Ajan birkaç model turu sürer.
     agent_service_url: str = "http://localhost:8300"
     agent_timeout_s: float = 180.0

@@ -5,25 +5,40 @@ import { checklistItems, wizardSchema } from "@/features/assistants/schemas"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
 import { DEFAULT_RETRIEVAL_MODE, NEW_ASSISTANT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
+import { DEFAULT_PLAN_MODE, storedPlanMode, storedWorkflow } from "@/features/assistants/plan-mode"
 import { samplingNameValues } from "@/lib/api-types.gen"
-import { DEFAULT_VOICE } from "@/lib/voice"
+import { CALL_VOICE } from "@/lib/voice"
+import { callVoiceOf } from "@/lib/voices/choices"
 import { cleanSampling, filledSampling, type SamplingParam } from "@/lib/models/sampling"
+import { REASONING_UNSUPPORTED, reasoningOf, type ReasoningSpec } from "@/lib/models/reasoning"
 
 export const FIELD_NAMES = wizardSchema.keyof().options
 /** Sunucunun alanlı 422'si (`applyServerError`): üst alanlar ve Gelişmiş alanları (`sampling.<ad>`, MAY). */
-export const SERVER_FIELDS = [...FIELD_NAMES, ...samplingNameValues.map((n) => `sampling.${n}` as const)]
+export const SERVER_FIELDS = [
+  ...FIELD_NAMES,
+  ...samplingNameValues.map((n) => `sampling.${n}` as const),
+  "voice.reasoning_effort", // seste düşünme (RE)
+] as const
+/** Alanlı 422'nin alana özgü metni (yoksa "Geçersiz değer."): modelin listesinde olmayan düşünme seviyesi (RE). */
+export const SERVER_FIELD_MESSAGES = {
+  reasoning_effort: REASONING_UNSUPPORTED,
+  "voice.reasoning_effort": REASONING_UNSUPPORTED,
+}
 /** Alana yazılan sunucu hata kodları (kod → alan). */
 export const SERVER_ERROR_FIELDS = {
   tool_limit_reached: "tools",
   assistant_limit_reached: "name",
   guard_profile_not_found: "guard_profile", // KS: başka kurumun ya da silinmiş profil
   guard_semantic_required: "semantic_guard", // KS K1: taban anlamsal denetim istiyor
+  delegate_cycle: "delegates", // ATA: iki yönlü bağ Alt asistanlar bölümünde (sunucu kuralı tek kaynak, K3)
+  delegate_invalid: "delegates", // ATA: yayında olmayan / kendisi / başka kurumun asistanı
 } as const
 
-/** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */
+/** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları; ses görüşme sesi Duru, GSS
+ * Kabul 4: örneksiz "default" görüşmede kullanılmaz). */
 export const VOICE_OFF: WizardValues["voice"] = {
   enabled: false,
-  voice: DEFAULT_VOICE,
+  voice: CALL_VOICE,
   greeting: "",
   interruptions: true,
   silence_s: 20,
@@ -33,6 +48,7 @@ export const VOICE_OFF: WizardValues["voice"] = {
   filler_after_s: 2,
   silence_check: true,
   checklist: "",
+  reasoning_effort: "", // seste düşünme: model varsayılanı, Kapalı (RE K1)
 }
 
 /** Sonuç şeması yokken formun başlangıç değeri (tanıma gitmez). */
@@ -171,16 +187,19 @@ export function outcomeOf(v: OutcomeValues): OutcomeIO | null {
   }
 }
 
-/** Tanımdaki ses kanalı → form (asistandan da şablondan da aynı; yoksa kapalı). */
+/** Tanımdaki ses kanalı → form (asistandan da şablondan da aynı; yoksa kapalı). Kayıtlı "default" Duru seçili gelir;
+ * kaydedilince tanıma `duru` yazılır (görüşmede zaten Duru konuşuyordu, GSS Kabul 4). */
 export function voiceValues(voice: Definition["voice"]): WizardValues["voice"] {
   return voice
     ? {
         ...voice,
+        voice: callVoiceOf(voice.voice),
         enabled: true,
         filler: voice.filler ?? true,
         filler_after_s: voice.filler_after_s ?? 2,
         silence_check: voice.silence_check ?? true,
         checklist: (voice.checklist ?? []).join("\n"),
+        reasoning_effort: voice.reasoning_effort ?? "",
       }
     : VOICE_OFF
 }
@@ -200,6 +219,9 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
     retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
+    // Plan modu şablondan; şablon vermiyorsa Kapalı (PYV kabul 1), saklı tanımla aynı kural (`storedPlanMode`).
+    plan_mode: storedPlanMode(d),
+    workflow: storedWorkflow(d),
     voice: voiceValues(d.voice), // memnuniyet şablonu gibi sesli şablonlar (GS 6b)
     outcome: outcomeValues(d.outcome),
     sampling: {}, // şablon gelişmiş ayar taşımaz (MAY)
@@ -219,7 +241,8 @@ export function newAssistantValues(template?: Template): WizardValues {
     mcp_write: false,
     code_exec: false,
     code_network: false,
-    planning: false,
+    plan_mode: DEFAULT_PLAN_MODE, // yeni asistanda Kapalı (PYV kabul 1)
+    workflow: [],
     subtasks: false,
     user_memory: false,
     assistant_memory: false,
@@ -240,6 +263,7 @@ export function newAssistantValues(template?: Template): WizardValues {
     context_keep_pct: null,
     output_format: "markdown",
     sampling: {}, // yeni asistanda gelişmiş ayar yok: model kendi önerisiyle (MAY)
+    reasoning_effort: "", // model listesi gelince modelin önerisi (`useReasoningSync`, RE K1); şablon taşımaz
     system_prompt: "",
     guard_profile: "", // kurum varsayılanı (KS)
     semantic_guard: true,
@@ -260,7 +284,8 @@ export function fromAssistant(a: Assistant): WizardValues {
     mcp_write: d.mcp_write ?? false,
     code_exec: d.code_exec ?? false,
     code_network: d.code_network ?? false,
-    planning: d.planning ?? false,
+    plan_mode: storedPlanMode(d),
+    workflow: storedWorkflow(d),
     subtasks: d.subtasks ?? false,
     user_memory: d.user_memory ?? false,
     assistant_memory: d.assistant_memory ?? false,
@@ -281,6 +306,7 @@ export function fromAssistant(a: Assistant): WizardValues {
     context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
     sampling: d.sampling ?? {},
+    reasoning_effort: d.reasoning_effort ?? "", // boş = gönderilmez; kayıtlı asistan değişmez (RE K1)
     system_prompt: d.system_prompt,
     guard_profile: d.guard_profile ?? "",
     semantic_guard: d.semantic_guard ?? true, // yazılmamış = açık (K1)
@@ -288,9 +314,16 @@ export function fromAssistant(a: Assistant): WizardValues {
   }
 }
 /** Form → tanım. `sampling`: seçili modelin şeması (`samplingParamsFor`); yalnızca geçerli değerler gider, boş alan
- * gitmez (K2). Şema bilinmiyorsa (`null`, liste yüklenmedi) dolu değerler olduğu gibi gider, arka uç denetler. */
-export function definitionOf(v: WizardValues, sampling: readonly SamplingParam[] | null): Definition {
+ * gitmez (K2). Şema bilinmiyorsa (`null`, liste yüklenmedi) dolu değerler olduğu gibi gider, arka uç denetler.
+ * `reasoning`: modelin düşünme yeteneği (`reasoningSpecFor`; RE); boş ya da listede olmayan seviye gitmez. */
+export function definitionOf(
+  v: WizardValues,
+  sampling: readonly SamplingParam[] | null,
+  reasoning?: ReasoningSpec | null
+): Definition {
   const values = sampling ? cleanSampling(v.sampling, sampling) : filledSampling(v.sampling)
+  const effort = reasoningOf(v.reasoning_effort, reasoning)
+  const voiceEffort = reasoningOf(v.voice.reasoning_effort, reasoning)
   return {
     max_tool_calls: v.max_tool_calls,
     context_keep_pct: v.context_keep_pct,
@@ -302,11 +335,13 @@ export function definitionOf(v: WizardValues, sampling: readonly SamplingParam[]
     mcp_write: v.mcp.length > 0 && v.mcp_write,
     code_exec: v.code_exec,
     code_network: v.code_exec && v.code_network,
-    planning: v.planning,
+    // Plan (PY): kapalı modda iş akışı ve plan onayı gitmez (sunucu 422 `plan_mode_off`; teslim notu 8)
+    plan_mode: v.plan_mode,
+    workflow: v.plan_mode === "off" ? [] : v.workflow.map((w) => ({ text: w.text.trim(), required: w.required })),
     subtasks: v.subtasks,
     user_memory: v.user_memory,
     assistant_memory: v.assistant_memory,
-    plan_approval: v.plan_approval,
+    plan_approval: v.plan_mode !== "off" && v.plan_approval,
     task_memory: v.task_memory,
     browser: v.browser,
     browser_read_only: v.browser_read_only,
@@ -324,6 +359,7 @@ export function definitionOf(v: WizardValues, sampling: readonly SamplingParam[]
           filler_after_s: v.voice.filler_after_s,
           silence_check: v.voice.silence_check,
           checklist: checklistItems(v.voice.checklist),
+          ...(voiceEffort && { reasoning_effort: voiceEffort }),
         }
       : null,
     outcome: outcomeOf(v.outcome),
@@ -338,5 +374,6 @@ export function definitionOf(v: WizardValues, sampling: readonly SamplingParam[]
     semantic_guard: v.semantic_guard,
     guard_enabled: v.guard_enabled,
     ...(Object.keys(values).length > 0 && { sampling: values }),
+    ...(effort && { reasoning_effort: effort }),
   }
 }

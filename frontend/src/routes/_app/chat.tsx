@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
@@ -6,22 +6,34 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { PageHeader } from "@/components/shared/page-header"
-import { useAssistants, useVoiceSession } from "@/features/assistants/hooks/use-assistants"
 import { ChatHome } from "@/features/conversations/components/chat-home"
 import { GENERAL_VALUE } from "@/features/conversations/target"
-import { useTenant } from "@/features/tenant/hooks/use-tenant"
-import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { useChatSetup } from "./-chat/use-chat-setup"
 
 const searchSchema = z.object({
   /** genel | <asistan kimliği> | collection:<kimlik> */
   assistant: z.string().max(60).optional().catch(undefined),
   /** açık konuşma */
   conversation: z.string().uuid().optional().catch(undefined),
+  // Projelerin eski adresleri (PJY): yalnızca yönlendirme için okunur
+  project: z.string().uuid().optional().catch(undefined),
+  view: z.enum(["projects"]).optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_app/chat")({
   validateSearch: searchSchema,
+  // Projeler kendi adresinde (/projects); eski bağlantılar çalışsın, geri tuşu eski adrese takılmasın
+  beforeLoad: ({ search: { project, view, conversation } }) => {
+    if (view === "projects") throw redirect({ to: "/projects", replace: true })
+    if (project)
+      throw redirect({
+        to: "/projects/$projectId",
+        params: { projectId: project },
+        search: { conversation },
+        replace: true,
+      })
+  },
   component: ChatPage,
 })
 
@@ -31,27 +43,11 @@ function ChatPage() {
   useDocumentTitle(t("Sohbet"))
   const { assistant, conversation } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  const tenant = useTenant()
-  const assistants = useAssistants()
-  const voiceSession = useVoiceSession()
-  if (tenant.isPending || assistants.isPending) return <LoadingSkeleton rows={4} />
-  if (tenant.isError) return <ErrorState error={tenant.error} onRetry={() => void tenant.refetch()} />
-  if (assistants.isError) return <ErrorState error={assistants.error} onRetry={() => void assistants.refetch()} />
-  const generalEnabled = tenant.data.general_assistant
-  // Yalnızca yayındakiler (ADR-043): taslak Sohbet'e çıkmaz
-  const list = assistants.data
-    .filter((a) => a.published_version != null)
-    .map((a) => ({
-      id: a.id,
-      slug: a.slug,
-      name: a.name,
-      description: a.description,
-      avatar: a.avatar,
-      code_exec: a.code_exec,
-      voice: a.voice,
-      example_questions: a.example_questions,
-    }))
-  const fallback = generalEnabled ? GENERAL_VALUE : list[0]?.id
+  const setup = useChatSetup()
+  if (setup.status === "pending") return <LoadingSkeleton rows={4} />
+  if (setup.status === "error") return <ErrorState error={setup.error} onRetry={setup.retry} />
+  const { generalEnabled, assistants } = setup.settings
+  const fallback = generalEnabled ? GENERAL_VALUE : assistants[0]?.id
   if (!fallback && !assistant) {
     return (
       <>
@@ -69,7 +65,7 @@ function ChatPage() {
     assistant &&
     (assistant === GENERAL_VALUE
       ? generalEnabled
-      : assistant.startsWith("collection:") || list.some((a) => a.id === assistant))
+      : assistant.startsWith("collection:") || assistants.some((a) => a.id === assistant))
   const value = known ? assistant : (fallback ?? GENERAL_VALUE)
   return (
     <div className="flex flex-col gap-4">
@@ -78,14 +74,16 @@ function ChatPage() {
         value={value}
         conversationId={conversation ?? null}
         onNavigate={(next) =>
-          void navigate({ search: next, replace: !next.conversation || next.conversation === conversation })
+          void navigate({
+            search: next,
+            // Hedef seçimi adresi değiştirir; konuşmaya geri tuşuyla dönülebilir
+            replace: !next.conversation || next.conversation === conversation,
+          })
         }
-        generalEnabled={generalEnabled}
-        assistants={list}
-        notice={tenant.data.question_insights ? t(QUESTION_NOTICE) : undefined}
-        attachmentMax={tenant.data.limits.chat_attachments_per_message ?? 3}
-        startVoice={(id) => voiceSession.mutateAsync(id)}
-        voiceRetentionDays={tenant.data.limits.voice_call_retention_days ?? 30}
+        onOpenProjectChat={(projectId, id) =>
+          void navigate({ to: "/projects/$projectId", params: { projectId }, search: { conversation: id } })
+        }
+        {...setup.settings}
       />
     </div>
   )

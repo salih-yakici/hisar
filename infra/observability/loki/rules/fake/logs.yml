@@ -136,8 +136,9 @@ groups:
           description: "Bu kadar güncelleme beklenmez. Bir yönetici kimliği kötüye kullanılıyor olabilir; Keycloak yönetim olaylarına bak, gerekirse kimliğin sırrını döndür (kurum realm'inde: portal-client anahtarı)."
 
       # KS (K3, ADR-104): LiteLLM Koruma Servisi'ne ulaşamayınca isteği korumasız geçirir (Generic Guardrail API
-      # `unreachable_fallback: fail_open`; LiteLLM 1.103.4 her seferinde bu CRITICAL satırı yazar). Kural ve anlamsal
-      # denetim ikisi de devre dışıdır. Tek tük yeniden başlama normal; 10 dakikada 5'ten fazlası servisin düştüğünü gösterir.
+      # `unreachable_fallback: fail_open`; LiteLLM 1.103.11 her koruyucu çağrısında, akışta her cevap parçasında da bu
+      # CRITICAL satırı yazar). Kural ve anlamsal denetim ikisi de devre dışıdır. Tek tük yeniden başlama normal;
+      # 10 dakikada 5'ten fazlası servisin düştüğünü gösterir.
       - alert: GuardServiceUnreachable
         expr: 'sum(count_over_time({service="litellm"} |= `Generic Guardrail API error (fail-open)` [10m])) > 5'
         labels: {severity: warning, service: litellm}
@@ -157,3 +158,27 @@ groups:
         annotations:
           summary: "{{ $labels.service }}: 10 dakikada {{ $value }} kez {{ $labels.event }} (koruma eksik uygulanıyor)"
           description: 'Kasa (OpenBaoDown), transit guard-agent / guard-runs politikası (make bao-bootstrap). Loki: {service="agent-service"} |= "guard.token_unsigned"'
+      # SM (ADR-108, security koşul 3): çizim yalnızca doğrulanmış saklanan nesneden yapılır. Satırdaki özetle nesne
+      # uyuşmuyor ya da nesne yok: nesne deposunda değişiklik ya da yarım silme. Beklenen durum değil, tek olay yeter.
+      - alert: DocgenTemplateIntegrity
+        expr: |
+          sum by (event) (count_over_time(
+            {service="docgen-service"} |~ `"event": "docgen\.template_(digest_mismatch|object_missing)"`
+            | json event
+            [10m])) > 0
+        labels: {severity: warning, service: docgen-service}
+        annotations:
+          summary: "Sunum motoru: 10 dakikada {{ $value }} kez {{ $labels.event }} (kurum şablonu kullanılamadı)"
+          description: 'Saklanan şablon nesnesi satırdaki özetle uyuşmuyor ya da yok; çizim reddedildi. Nesne deposuna docgen kullanıcısı dışında yazan var mı (root yalnızca kurulum ve yedek), yarım kalan silme mi? Loki: {service="docgen-service"} |= "docgen.template_" (tenant_id).'
+      # SM: eş zamanlı iş tavanı (DOCGEN_MAX_CONCURRENCY) doluyken sıra beklemesi ya da iş süresi aşıldı. Tek tük normal;
+      # sürerse kapasite yetmiyor (tavan, CPU, bellek) ya da büyük şablon / sunum servisi tıkıyor.
+      - alert: DocgenSaturated
+        expr: |
+          sum by (event) (count_over_time(
+            {service="docgen-service"} |~ `"event": "docgen\.(busy|timeout)"`
+            | json event
+            [10m])) > 5
+        labels: {severity: warning, service: docgen-service}
+        annotations:
+          summary: "Sunum motoru: 10 dakikada {{ $value }} kez {{ $labels.event }} (kullanıcılar bekliyor ya da hata alıyor)"
+          description: 'Eş zamanlı iş tavanı dolu ya da iş süresi aşılıyor. docker compose stats docgen-service (CPU / bellek), ContainerMemoryHigh; DOCGEN_MAX_CONCURRENCY, DOCGEN_SERVICE_CPUS, kurum kısıtı presentation_render_timeout_s. Loki: {service="docgen-service"} |= "docgen.busy" (kind).'

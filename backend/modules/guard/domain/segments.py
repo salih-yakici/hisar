@@ -18,6 +18,7 @@ from collections.abc import Sequence
 SEGMENT_MAX_CHARS = 400          # ürün sabiti (docs/05): noktalamasız uzun kuyruk bundan sonra bölünür
 JUDGE_CONTEXT_CHARS = 300        # yargıca yeni cümleyle giden önceki bağlam
 JUDGE_MAX_CHARS = 6000           # yargıca giden metnin üst sınırı
+JUDGE_OVERLAP_CHARS = 1300       # pencereli yargıda örtüşme: bu uzunluğa kadar her parça bir pencerede bütün görünür
 
 _END = re.compile(r"[.!?…](?=\s|$)|\n")
 _TAG = re.compile(r"\[[A-Z0-9_]+_REDACTED\]")      # maske etiketi (`LABEL_FORMAT`, `KEYWORD_TAG`) bölünmez
@@ -94,3 +95,13 @@ def judge_excerpt(text: str, limit: int = JUDGE_MAX_CHARS) -> str:
         return text
     head = (limit - 1) // 2
     return f"{text[:head]}…{text[len(text) - (limit - 1 - head):]}"
+
+
+def judge_windows(text: str) -> tuple[str, ...]:
+    """Metnin tamamı, yargıç sınırındaki örtüşen pencerelerle (kalıcı metnin kaydı, `JudgeScope.FULL`). Sınıra sığan
+    metin tek pencere; son pencere metnin sonuna yaslanır. 20.000 karakter = 4 pencere."""
+    last = len(text) - JUDGE_MAX_CHARS
+    if last <= 0:
+        return (text,)
+    starts = [*range(0, last, JUDGE_MAX_CHARS - JUDGE_OVERLAP_CHARS), last]
+    return tuple(text[s:s + JUDGE_MAX_CHARS] for s in starts)

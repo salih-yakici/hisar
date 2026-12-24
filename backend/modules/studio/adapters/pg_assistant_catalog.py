@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.json_values import is_object
 from hisar_core.resource_access import Grants, use_groups
-from modules.studio.contract import AssistantSummary, Definition, Skill, StoredAssistant
+from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
+from modules.studio.contract import AssistantSummary, Definition, GeneralAssistantSetup, Skill, StoredAssistant
 
 _GET = text("""
     SELECT a.slug, a.name, a.definition, a.allowed_groups, a.view_groups, a.edit_groups, a.delete_groups,
@@ -54,7 +55,6 @@ _PUBLISHED_FILTER = """
 """
 _SORT_COLUMNS = {"name": "a.name", "created_at": "a.created_at", "updated_at": "a.updated_at"}
 
-_GENERAL = text("SELECT enabled, instructions FROM tenant_general_assistant WHERE tenant_id = :t")
 _TENANT_INSTRUCTIONS = text("SELECT instructions FROM tenant_agent_settings WHERE tenant_id = :t")
 _TENANT_SKILLS = text("""
     SELECT s.slug, v.version, v.title, v.description, v.kind, v.category, v.body, v.files, v.tool_scope
@@ -113,10 +113,10 @@ class PgAssistantCatalog:
             return int((await s.execute(text(f"SELECT count(*) FROM assistants a {_PUBLISHED_FILTER}"),
                                         {"t": tenant_id, "slug": None, "name": name})).scalar_one())
 
-    async def general(self, tenant_id: UUID) -> tuple[bool, str]:
+    async def general_settings(self, tenant_id: UUID) -> GeneralAssistantSetup:
         async with tenant_session(self._sessions, tenant_id) as s:
-            row = (await s.execute(_GENERAL, {"t": tenant_id})).first()
-        return (bool(row.enabled), row.instructions or "") if row else (True, "")
+            repo = PgGeneralAssistantRepository(s, tenant_id)
+            return GeneralAssistantSetup(await repo.get(), await repo.collection_ids())
 
     async def tenant_instructions(self, tenant_id: UUID) -> str:
         async with tenant_session(self._sessions, tenant_id) as s:

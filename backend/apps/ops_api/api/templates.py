@@ -20,7 +20,7 @@ from apps.ops_api.api.schemas import (
     OpsTemplateWithdrawIn,
 )
 from apps.ops_api.dependencies import get_template_catalog
-from apps.shared.api.templates import template_out
+from apps.shared.api.templates import TemplateOut
 from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
 from modules.platform.domain.session import SessionData
@@ -96,7 +96,7 @@ def _detail(d: CatalogDetail) -> OpsTemplateDetailOut:
         slug=e.slug, status=e.status, audience=e.audience, audience_tenants=list(d.audience_slugs),
         latest_version=e.latest_version, created_by=e.created_by, updated_at=e.updated_at,
         draft=e.draft, draft_yaml=yaml.safe_dump(e.draft, allow_unicode=True, sort_keys=False, width=110),
-        card=template_out(d.template) if d.template else None, problem=d.problem,
+        card=TemplateOut.model_validate(d.template) if d.template else None, problem=d.problem,
         unpublished_changes=d.unpublished_changes,
         versions=[OpsTemplateVersionOut(**v.__dict__) for v in e.versions],
         events=[OpsTemplateEventOut(**v.__dict__) for v in e.events])

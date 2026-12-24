@@ -38,14 +38,11 @@ import {
 } from "../api"
 import { voicesListQueryOptions } from "@/lib/voices/api"
 import { mcpCatalogQueryOptions, mcpConnectionsQueryOptions } from "@/lib/mcp-connections/api"
-import { collectionsListQueryOptions } from "@/lib/collections/api"
 
 export const useCatalog = () => useQuery(catalogQueryOptions)
 /** Asistan listesi; `enabled` false iken istenmez (listeyi göremeyen kullanıcı). */
 export const useAssistants = (enabled = true) => useQuery({ ...assistantsQueryOptions, enabled })
 export const useAssistant = (id: string) => useQuery(assistantQueryOptions(id))
-// Sihirbazdaki "yeni sekmede oluştur" bağlantılarından dönünce liste tazelensin (genel ayar: odakta tazeleme kapalı)
-export const useCollectionChoices = () => useQuery({ ...collectionsListQueryOptions, refetchOnWindowFocus: true })
 export const useSkills = () => useQuery(skillsQueryOptions)
 export const useMcpConnections = () => useQuery({ ...mcpConnectionsQueryOptions, refetchOnWindowFocus: true })
 export const useMcpCards = () => useQuery(mcpCatalogQueryOptions)

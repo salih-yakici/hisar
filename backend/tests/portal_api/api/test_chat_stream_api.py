@@ -50,11 +50,11 @@ async def test_platform_switch_off_disables_streaming_and_reports_feature(client
     assert [e["type"] for e in events] == ["delta", "done"] and getattr(assistants, "streams", 0) == 0
     assert (await client.get("/auth/me")).json()["features"] == {"chat_streaming": False, "code_exec": True,
                                                               "semantic_guard": False, "browser": False,
-                                                              "web_search": False}
+                                                              "web_search": False, "presentations": False}
     monkeypatch.undo()
     features = (await client.get("/auth/me")).json()["features"]
     assert features == {"chat_streaming": True, "code_exec": True, "semantic_guard": False, "browser": False,
-                        "web_search": False}                                        # yerel: guard rolü yok
+                        "web_search": False, "presentations": False}                # yerel: guard rolü yok
     monkeypatch.setattr(deps.get_portal_settings(), "sandbox_enabled", False)      # DP K1 b: SANDBOX_ENABLED=false
     assert (await client.get("/auth/me")).json()["features"]["code_exec"] is False
     monkeypatch.setattr(deps.get_portal_settings(), "web_search_enabled", True)    # WA: WEB_SEARCH_ENABLED=true
