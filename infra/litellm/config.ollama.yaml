@@ -31,8 +31,9 @@ router_settings:
 # guard-service'te (Generic Guardrail API, `POST /beta/litellm_basic_guardrail_api`, `x-api-key`); profil yalnızca
 # harness'ın imzalı koruma belirtecinden (`hisar-guard-token`; yalnızca `extra_headers`'taki başlıklar iletilir). Ad
 # `x-` öneksiz: LiteLLM `x-` başlıklarını izleme üst verisine (`requester_custom_headers`, Langfuse) kopyalar
-# (ADR-104 Ek 5). `x-hisar-guard-token` geçiş adıdır, dağıtımdan sonra ayrı işle kalkar. K3: servis düşerse
-# istek geçer (`fail_open` → GuardServiceUnreachable). Akışta her parça denetlenir; maske bitmemiş cümlede bekletilir
+# (ADR-104 Ek 5). Öneksiz ad tek başına yetmez: loglanan kopyada değeri `log_redaction.py` gizler (ADR-104 Ek 8).
+# `x-hisar-guard-token` geçiş adıdır, dağıtımdan sonra ayrı işle kalkar. K3: servis düşerse istek geçer (`fail_open`
+# → GuardServiceUnreachable). Akışta her parça denetlenir; maske bitmemiş cümlede bekletilir
 # (servisin `stream_holdback_chars`'ı). Ayrıntı: docs/05 › Koruma Servisi geçit akışı.
 guardrails:
   - guardrail_name: hisar-koruma                     # kural katmanı (istek + cevap) ve cevabın anlam denetimi
