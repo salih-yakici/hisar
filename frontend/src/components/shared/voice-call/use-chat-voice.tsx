@@ -26,6 +26,7 @@ export function useChatVoice(voice: ChatVoice | undefined, disabled: boolean, on
         call={call}
         orb={voice.orb}
         note={voice.note}
+        title={voice.title}
         onClose={() => void call.end().then(() => setOpen(false))}
       />
     ) : null

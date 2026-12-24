@@ -203,6 +203,7 @@ describe("Sohbet › ses düğmeleri", () => {
       await screen.findByText(/kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir, ses saklanmaz/)
     ).toBeInTheDocument()
     expect(screen.getByText(/belge araması ve öteki yetenekler olmadan çalışır/)).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Genel asistanla sesli görüşme" })).toBeInTheDocument()
     const begin = screen.getByRole("button", { name: "Görüşmeyi başlat" })
     expect(begin).toHaveAccessibleDescription(
       "Genel sohbetin sesli görüşmesi belge araması ve öteki yetenekler olmadan çalışır ve bu sohbete yazılmaz; yazısı denetim için 30 gün saklanır ve kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir, ses saklanmaz."
@@ -227,6 +228,7 @@ describe("Sohbet › ses düğmeleri", () => {
     const tickets = ticketsOf(fetch)
     await renderRoute("/chat?assistant=a-1", VOICE)
     await userEvent.click(await screen.findByRole("button", { name: "Sesli görüşme başlat" }))
+    expect(screen.getByRole("heading", { name: `${ASSISTANT.name} ile sesli görüşme` })).toBeInTheDocument()
     expect(
       screen.getByText(
         "Sesli görüşme yayındaki sürümle yapılır ve bu sohbete yazılmaz; yazısı denetim için 30 gün saklanır, ses saklanmaz."

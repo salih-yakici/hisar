@@ -88,6 +88,13 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>, onRun?: (
     setPhase("idle")
   }
 
+  function settle() {
+    botSpeaking.current = false
+    levels.current = { user: 0, bot: 0 }
+    setSpeaker("none")
+    setPhase("ended")
+  }
+
   async function start() {
     clear()
     setPhase("connecting")
@@ -135,11 +142,7 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>, onRun?: (
             else if (service) setError(messageForCode(service))
           },
           onDisconnected: () => {
-            if (dropped()) return
-            botSpeaking.current = false
-            levels.current = { user: 0, bot: 0 }
-            setSpeaker("none")
-            setPhase("ended")
+            if (!dropped()) settle()
           },
         },
       })
@@ -172,9 +175,12 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>, onRun?: (
   }
 
   async function end() {
-    await client.current?.disconnect()
-    client.current = null
+    // Önce geçersiz: izin tam kapanırken verilirse de bilet istenmez. "Görüşme bitti" bu yüzden burada yazılır
     attempt.current += 1
+    if (!client.current) return
+    await client.current.disconnect()
+    client.current = null
+    settle()
   }
 
   return { phase, speaker, lines, metrics, interruptions, error, levels, start, end, reset }

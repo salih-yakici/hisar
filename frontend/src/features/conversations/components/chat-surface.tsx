@@ -88,6 +88,10 @@ export function ChatSurface({
   const voice = startCall && {
     start: startCall,
     orb: speakerAvatar("xl"),
+    title:
+      target.kind === "general"
+        ? t("Genel asistanla sesli görüşme")
+        : t("{{name}} ile sesli görüşme", { name: speakerName }),
     note:
       target.kind === "general"
         ? t(

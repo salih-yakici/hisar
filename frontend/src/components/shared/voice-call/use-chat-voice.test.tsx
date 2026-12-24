@@ -28,6 +28,9 @@ describe("sohbette sesli konuşma", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Mikrofon bulunamadı")
     expect(start).not.toHaveBeenCalled()
     expect(screen.getByText("bilgi notu")).toBeInTheDocument()
+    // Dene'nin başlangıç ekranı ortalanmaz: başlık yok, düğmeler altta (GDS not 17)
+    expect(screen.queryByRole("heading")).toBeNull()
+    expect(screen.getByRole("region", { name: "Sesli görüşme" })).not.toHaveClass("justify-center")
     fireEvent.click(screen.getByRole("button", { name: "Yazılı sohbete dön" }))
     expect(await screen.findByRole("button", { name: "Sesli konuş" })).toBeInTheDocument()
   })
@@ -66,6 +69,44 @@ describe("Sohbet ekranında iki adım (GDS Kabul 1b)", () => {
     await waitFor(() => expect(start).toHaveBeenCalledTimes(1))
     expect(devices).toHaveBeenCalledTimes(1)
     expect(screen.getByText(NOTE)).toBeInTheDocument()
+  })
+
+  it("başlangıç ekranı ortalı: başlık, düğmeler, not alt alta; bağlanınca bugünkü düzen (sürüm 4)", async () => {
+    vi.spyOn(PipecatClient.prototype, "initDevices").mockReturnValue(new Promise(() => {}))
+    render(<Host voice={{ start: vi.fn(), note: NOTE, title: "Genel asistanla sesli görüşme", call: true }} />)
+    open()
+    const stage = screen.getByRole("region", { name: "Sesli görüşme" })
+    const order = [
+      screen.getByRole("heading", { name: "Genel asistanla sesli görüşme" }),
+      screen.getByRole("button", { name: "Görüşmeyi başlat" }),
+      screen.getByRole("button", { name: "Yazılı sohbete dön" }),
+      screen.getByText(NOTE),
+    ]
+    order.reduce((a, b) => {
+      expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      return b
+    })
+    expect(stage).toHaveClass("justify-center")
+    // Görüşme sürüyormuş gibi görünmez: küre ve durum yazısı yok
+    expect(stage.querySelector(".voice-orb")).toBeNull()
+    expect(stage).not.toHaveTextContent(/Konuşabilirsin|Bağlanıyor/)
+    click("Görüşmeyi başlat")
+    expect(await screen.findByText("Bağlanıyor…")).toBeInTheDocument()
+    expect(screen.queryByRole("heading")).toBeNull()
+    expect(stage).not.toHaveClass("justify-center")
+    expect(screen.getByText(NOTE)).toBeInTheDocument()
+  })
+
+  it("mikrofon hatası ortalanmış ekranda, not durur; yeniden açılınca silinir (sürüm 4)", async () => {
+    render(<Host voice={{ start: vi.fn(), note: NOTE, title: "Genel asistanla sesli görüşme", call: true }} />)
+    open()
+    click("Görüşmeyi başlat")
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mikrofon bulunamadı")
+    expect(screen.getByRole("heading", { name: "Genel asistanla sesli görüşme" })).toBeInTheDocument()
+    expect(screen.getByText(NOTE)).toBeInTheDocument()
+    await back()
+    open()
+    expectClean()
   })
 
   it("mikrofon hatasından sonra yeniden açılınca eski hata yok (not 12)", async () => {
@@ -114,5 +155,43 @@ describe("Sohbet ekranında iki adım (GDS Kabul 1b)", () => {
     expect(start).not.toHaveBeenCalled()
     expect(disconnect).toHaveBeenCalledTimes(2) // bitirme ve sonradan açılan mikrofonun bırakılması
     expectClean()
+  })
+
+  it("geç gelen izin: gerçek istemciyle mikrofon izi bir kez durdurulur, bilet istenmez", async () => {
+    const stop = vi.fn()
+    const track = { stop, label: "", getSettings: () => ({}) }
+    let grant: (stream: unknown) => void = () => {}
+    const getUserMedia = vi.fn(() => new Promise((resolve) => (grant = resolve)))
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } })
+    try {
+      const start = vi.fn(() => Promise.resolve(TICKET))
+      render(<Host voice={{ start, note: NOTE, call: true }} />)
+      open()
+      click("Görüşmeyi başlat")
+      await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(1))
+      click("Görüşmeyi bitir")
+      await screen.findByRole("button", { name: "Sesli görüşme başlat" })
+      expect(stop).not.toHaveBeenCalled()
+      await act(async () => grant({ getAudioTracks: () => [track], getTracks: () => [track] }))
+      await waitFor(() => expect(stop).toHaveBeenCalledTimes(1))
+      expect(start).not.toHaveBeenCalled()
+    } finally {
+      Reflect.deleteProperty(navigator, "mediaDevices")
+    }
+  })
+
+  it("izin görüşme kapanırken verilirse de bilet istenmez", async () => {
+    let allow = () => {}
+    let closed = () => {}
+    vi.spyOn(PipecatClient.prototype, "initDevices").mockReturnValue(new Promise((resolve) => (allow = resolve)))
+    vi.spyOn(PipecatClient.prototype, "disconnect").mockReturnValue(new Promise((resolve) => (closed = resolve)))
+    const start = vi.fn(() => Promise.resolve(TICKET))
+    render(<Host voice={{ start, note: NOTE, call: true }} />)
+    open()
+    click("Görüşmeyi başlat")
+    click("Görüşmeyi bitir")
+    await act(async () => allow())
+    expect(start).not.toHaveBeenCalled()
+    await act(async () => closed())
   })
 })

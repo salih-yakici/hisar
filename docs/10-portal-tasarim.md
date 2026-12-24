@@ -1100,8 +1100,9 @@ saklanır (S6b), ses saklanmaz.
 
 **Sesli sohbet (Playground, Sohbet):** ses kanalı açık, yayındaki asistanda yazı kutusunda mikrofon düğmesi ("Sesli
 konuş"; Sohbet ekranında "Sesli görüşme başlat"; genel asistanda kurum anahtarıyla (GSA), doküman asistanında yok). Basınca sohbetin yerine sesli görünüm; odak
-görünüme geçer. Dene'de görüşme hemen başlar; Sohbet ekranında iki adım: önce boşta ekranı (tam saklama notu, "Görüşmeyi
-başlat", "Yazılı sohbete dön"; eski görüşmenin yazısı ya da hatası yok), mikrofon ve bağlantı "Görüşmeyi başlat"ta
+görünüme geçer. Dene'de görüşme hemen başlar; Sohbet ekranında iki adım: önce ortalanmış başlangıç ekranı (dalga simgesi, başlık
+"Genel asistanla sesli görüşme" / "<asistan adı> ile sesli görüşme", "Görüşmeyi başlat", "Yazılı sohbete dön", tam saklama
+notu alt alta; mikrofon hatası başlığın altında; eski görüşmenin yazısı ya da hatası yok), mikrofon ve bağlantı "Görüşmeyi başlat"ta
 (GDS). Görüşmede ortada küre (asistanın
 avatarıyla), durum satırı, canlı yazı; "Görüşmeyi bitir", bitince "Yeniden başlat" / "Yazılı sohbete dön". Yazılı turlar
 arkada korunur; sesli görüşme sohbete yazılmaz, ses saklanmaz, yayındaki sürümle yapılır (Playground'da kaydedilmemiş
