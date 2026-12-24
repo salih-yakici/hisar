@@ -33,7 +33,8 @@ import {
 import type { GeneralAssistant } from "../types"
 import { GeneralCapabilitySwitches } from "./general-capability-switches"
 import { GeneralCollections } from "./general-collections"
-import { GeneralReasoningField, useGeneralReasoningSpec } from "./general-reasoning-field"
+import { GeneralReasoningField } from "./general-reasoning-field"
+import { useGeneralReasoningSpec } from "@/lib/models/hooks"
 import { REASONING_UNSUPPORTED } from "@/lib/models/reasoning"
 
 const FIELDS = ["instructions", "collection_ids", "reasoning_effort", "voice"] as const

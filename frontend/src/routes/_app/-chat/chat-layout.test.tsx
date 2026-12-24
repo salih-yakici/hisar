@@ -106,7 +106,7 @@ describe("Sohbet › yazma alanının yeri", () => {
     const example = screen.getByRole("button", { name: "Toplantı notlarımı maddeler hâlinde özetle" })
     expect(before(welcome, composer())).toBe(true)
     expect(before(composer(), example)).toBe(true)
-    // "Kiminle" seçimi yazma alanının alt çubuğunda
+    // "Kiminle" seçimi yazma kutusunun altında, formun içinde
     expect(within(form ?? document.body).getByRole("button", { name: "Kiminle konuşacağını seç" })).toHaveTextContent(
       "Genel asistan"
     )
@@ -246,5 +246,58 @@ describe("Sohbet › uzun ileti sınırı kurumdan (GSA Kabul 6)", () => {
     expect(await screen.findByText("1 karakter fazla")).toBeInTheDocument()
     expect(screen.getByRole("alert")).toHaveTextContent("İleti en çok 10.000 karakter olabilir.")
     expect(screen.getByRole("button", { name: "Gönder" })).toBeDisabled()
+  })
+})
+
+/** Yazma kutusunun altındaki satır (GDS Kabul 1): düşünme yalnız genel hedefte; satırdaki düğmeler ileti göndermez. */
+describe("Sohbet › yazma kutusunun altındaki satır", () => {
+  const STRONG = {
+    role: "strong",
+    name: "hisar-qwen4-35b-a3b",
+    context: 65536,
+    reasoning: { levels: ["none", "low", "high", "xhigh"], default: "none", suggested: "high" },
+  }
+  const ASSISTANT = { id: "a-1", slug: "ik", name: "İK asistanı", published_version: 1, example_questions: [] }
+  const NOTES = "Verilerin nasıl saklanır"
+  const withModel = (over: Routes = {}) =>
+    routes({
+      "/models": [STRONG],
+      "/chat-preferences": { reasoning_effort: null },
+      "/assistants": [ASSISTANT],
+      "/tenants/me/general-assistant": { ...GENERAL, file_upload: true, reasoning_effort: "low" },
+      ...over,
+    })
+  const thinking = (level: string) => screen.findByRole("button", { name: `Düşünme: ${level}` })
+
+  it("genel hedefte kurumun seçimiyle; üç düğme de ileti göndermez", async () => {
+    const fetch = stubApi(withModel())
+    await renderRoute(PAGE, MEMBER)
+    const picker = await thinking("Kurumun seçimi (Düşük)")
+    await userEvent.type(composer(), "yarım ileti")
+    const row = [picker, screen.getByRole("button", { name: NOTES })]
+    row.push(screen.getByRole("button", { name: "Kiminle konuşacağını seç" }))
+    for (const button of row) {
+      expect(formOf(button)).toBe(formOf(composer()))
+      expect(button).toHaveAttribute("type", "button")
+      await userEvent.click(button)
+      await userEvent.keyboard("{Escape}")
+    }
+    expect(composer()).toHaveValue("yarım ileti")
+    expect(fetch.mock.calls.some(([url]) => url.includes("/chat/stream"))).toBe(false)
+  })
+
+  it("asistan hedefinde düşünme yok, saklama simgesi var", async () => {
+    stubApi(withModel())
+    await renderRoute("/chat?assistant=a-1", MEMBER)
+    expect(await screen.findByRole("button", { name: NOTES })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Düşünme/ })).toBeNull()
+  })
+
+  it("kurum ayarı okunamadıysa düşünme yok", async () => {
+    const fetch = stubApi(withModel({ "/tenants/me/general-assistant": apiError(500, "internal") }))
+    await renderRoute(PAGE, MEMBER)
+    await screen.findByRole("heading", { name: WELCOME })
+    expect(screen.queryByRole("button", { name: /^Düşünme/ })).toBeNull()
+    expect(fetch.mock.calls.some(([url]) => url.includes("/chat-preferences"))).toBe(false)
   })
 })

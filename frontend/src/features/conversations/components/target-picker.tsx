@@ -1,4 +1,4 @@
-/** Yazma alanının alt çubuğundaki "kiminle" seçimi (GSA Kabul 1): genel asistan önde, açık koleksiyon sohbeti, sonra
+/** Yazma kutusunun altındaki "kiminle" seçimi (GSA Kabul 1, GDS): genel asistan önde, açık koleksiyon sohbeti, sonra
  * kişinin asistanları. Seçenekler buradan kurulur, liste ve klavye `TargetCombobox`'ta. */
 import { useTranslation } from "react-i18next"
 

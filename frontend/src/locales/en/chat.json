@@ -141,6 +141,8 @@
   "Mikrofon izni verilmedi. Tarayıcının adres çubuğundaki simgeden mikrofona izin verip yeniden dene.": "Microphone access wasn't granted. Allow the microphone from the icon in your browser's address bar and try again.",
   "Sesli görüşme başlat": "Start voice call",
   "Sesli görüşme başlat: asistanla mikrofondan konuş": "Start voice call: talk to the agent through your microphone",
+  "Genel asistanla sesli görüşme": "Voice call with the general assistant",
+  "{{name}} ile sesli görüşme": "Voice call with {{name}}",
   "Genel sohbetin sesli görüşmesi belge araması ve öteki yetenekler olmadan çalışır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır ve kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir, ses saklanmaz.": "The general chat's voice call works without document search and the other capabilities, and isn't written to this chat; its transcript is kept for {{days}} days for audit and can be read by people in your organization who are allowed to view call records; the audio isn't kept.",
   "İleti en çok {{max}} karakter olabilir. Metni kısalt ya da dosya olarak ekle.": "A message can be at most {{max}} characters. Shorten the text or attach it as a file.",
   "İleti en çok {{max}} karakter olabilir. Metni kısalt.": "A message can be at most {{max}} characters. Shorten the text.",
@@ -291,5 +293,7 @@
   "Eşleşenlerin hepsi listede.": "Everyone who matches is already on the list.",
   "“{{query}}” ile eşleşen kişi ya da departman yok.": "No people or departments match “{{query}}”.",
   "Bu sohbetin açıldığı projeye artık erişimin yok. Sohbetin sende kalır ve devam edebilirsin; yeni cevaplara proje talimatı eklenmez.": "You no longer have access to the project this chat was started in. The chat stays yours and you can continue it; project instructions are not added to new answers.",
-  "Projesiz sohbet": "Chat without a project"
+  "Projesiz sohbet": "Chat without a project",
+  "Düşünme: {{level}}": "Thinking: {{level}}",
+  "Kurumun seçimi ({{level}})": "Organization's choice ({{level}})"
 }

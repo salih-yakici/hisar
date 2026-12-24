@@ -4148,6 +4148,42 @@
         "title": "ChatPendingActionOut",
         "type": "object"
       },
+      "ChatPreferencesIn": {
+        "description": "Kişinin genel sohbet tercihi (GDS). Genel sohbetin rolünün modelinin listesinde olmayan 422\n(`field: reasoning_effort`); null (ya da yok) → kurumun seçimi.",
+        "properties": {
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasoningEffort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ChatPreferencesIn",
+        "type": "object"
+      },
+      "ChatPreferencesOut": {
+        "properties": {
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasoningEffort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "reasoning_effort"
+        ],
+        "title": "ChatPreferencesOut",
+        "type": "object"
+      },
       "ChatSourceOut": {
         "properties": {
           "document_id": {
@@ -21879,6 +21915,60 @@
           }
         },
         "summary": "Chat"
+      }
+    },
+    "/chat-preferences": {
+      "get": {
+        "operationId": "chat_preferences_chat_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatPreferencesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Chat Preferences"
+      },
+      "put": {
+        "operationId": "save_chat_preferences_chat_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatPreferencesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatPreferencesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Chat Preferences"
       }
     },
     "/chat/attachments": {

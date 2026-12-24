@@ -16,8 +16,9 @@
   **Düşünme seviyesi (RE, ADR-026 eki):** `GatewayChatModel.reasoning_effort` gövdeye standart üst düzey
   `reasoning_effort` alanıyla gider (LiteLLM aynen geçirir, vLLM şablona çevirir); boşken alan hiç yazılmaz (sunucu
   varsayılanı, Qwen4: kapalı). Değer `AssistantDefinition.reasoning_effort`'tan: ses kanalında ses kartının
-  (`voice.reasoning_effort`, kart yoksa boş), öteki kanallarda tanımın, portal genel sohbetinde kurumun genel asistan
-  ayarının; API / görev genel asistanı seviye taşımaz. `run_graph.py` değeri rolün bugünkü listesiyle
+  (`voice.reasoning_effort`, kart yoksa boş), öteki kanallarda tanımın, portal genel sohbetinde kişinin seçiminin,
+  yoksa kurumun genel asistan ayarının (GDS, aşağıda); API / görev genel asistanı seviye taşımaz. `run_graph.py`
+  değeri rolün bugünkü listesiyle
   (`models.toml` `reasoning`, `inference.contract.clean_reasoning`; kablolama `model_reasoning`) temizler; listede
   olmayan gönderilmez, koşu sürer, `agent.reasoning_dropped` yalnızca rol ve seviye adıyla loglanır. **Düşünen
   çağrılar:** ana koşu, PY planlayıcısı ve gözden geçiricisi (`strong` rolünün listesiyle), alt görev (kökün
@@ -27,6 +28,15 @@
   okunmaz: `from_openai` ve `ChunkAccumulator` yalnızca metni ve araç çağrısını alır; cevaba, akışa, geçmişe,
   checkpoint'e ve loga girmez (K3, security koşul 8; `tests/modules/harness/test_reasoning_text.py`). Ölçüm koşucusu
   (`build_eval_runner`) ölçülen modelin yeteneğini `reasoning=` ile alır.
+  **Genel sohbette kişinin seçimi (GDS):** sıra kişi > kurum > modelin varsayılanı. Seçim kişinin ayar kaydında
+  (`reasoning_effort`, docs/02 › AM5; `GET/PUT /chat-preferences`); `assistant_resolver.py::_general` `SavedReasoning`
+  portuyla okur ve tanımın seviyesine yazar, sonrası kurumdan gelen seviyeyle aynı yoldur (planlayıcı ve alt görev
+  dahil; özet, yedek ve ön karar düşünmesiz; alt asistan kendi seviyesiyle). Seviye bugünkü listede değilse
+  (`agent.reasoning_dropped`) ya da kayıt okunamazsa (`agent.chat_preference_failed`) kurumun değeri uygulanır. Bellek
+  değil tercihtir: kurumun ya da kişinin bellek anahtarı kapalıyken ve paylaşılan projede de geçerlidir. **Yalnızca
+  portal kanalı** okur; değerlendirme kanalı (`hisar_channel: eval`: kurumun değerlendirmesi, şablon ölçümü, rozet
+  kararı), sesli görüşme, API anahtarı ve görev okumaz: kişinin tercihi kurumun ölçüm sonucunu ve doğrulanmış rozetini
+  etkileyemez.
   **Koruma belirteci (KS, ADR-104):** asistan çalıştırmasının her model çağrısı (özet, yedek, arama kipi ön kararı
   dahil) imzalı `hisar-guard-token` başlığını taşır (ADR-104 Ek 5: `x-` öneksiz, çünkü LiteLLM `x-` başlıklarını
   izleme üst verisine kopyalıyordu; geçişte guard-service eski `x-hisar-guard-token` adını da okur): iddialar kurum, asistanın kendi tanımındaki `guard_profile` ve

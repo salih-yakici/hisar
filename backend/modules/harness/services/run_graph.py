@@ -44,6 +44,7 @@ from modules.harness.services.harness_tools import (
 from modules.harness.services.image_layer import ImageLayer
 from modules.harness.services.plan_tool import PlanGate, PlanTool
 from modules.harness.services.planner import Planner
+from modules.harness.services.reasoning import supported_reasoning
 from modules.harness.services.run_layers import (
     RunState,
     Sink,
@@ -61,7 +62,7 @@ from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import restore_trail
 from modules.harness.services.tool_results import ToolResultStore
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, SEARCH_TOOLS_SCHEMA, ToolSetup
-from modules.inference.contract import ReasoningEffort, ReasoningSpec, SamplingParam, clean_reasoning, clean_sampling
+from modules.inference.contract import ReasoningEffort, ReasoningSpec, SamplingParam, clean_sampling
 from modules.studio.contract import PlanMode
 
 log = logging.getLogger("hisar.agent")
@@ -165,12 +166,8 @@ class RunGraph:
         return kept
 
     def reasoning(self, role: str, effort: ReasoningEffort | None) -> ReasoningEffort | None:
-        """Asistanın düşünme seviyesi rolün bugünkü listesiyle (RE): model değiştiyse listede olmayan seviye
-        gönderilmez, koşu sürer (kayıtta katı denetim studio'da). Düşen yalnızca adıyla loglanır."""
-        kept = clean_reasoning(effort, self._model_reasoning(role))
-        if effort is not None and kept is None:
-            log.info("agent.reasoning_dropped", extra={"role": role, "level": str(effort)})
-        return kept
+        """Asistanın düşünme seviyesi rolün bugünkü listesiyle (RE); listede olmayan gönderilmez, koşu sürer."""
+        return supported_reasoning(self._model_reasoning, role, effort)
 
     def tools(self, r: RunState, slots: asyncio.Semaphore | None) -> dict[str, Any]:
         """Kutunun ve yedekteki (izin listesinde değil, model görmez) araçlar, alt asistan, alt görev, arama, bellek."""

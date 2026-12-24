@@ -104,3 +104,19 @@ export const updatePrompt =
 
 export const deletePrompt = (projectId: string) => (id: string) =>
   api.delete<void>(`${promptsPath(projectId)}/${encodeURIComponent(id)}`)
+
+type ChatPreferences = components["schemas"]["ChatPreferencesOut"]
+
+const chatPreferenceKeys = {
+  mine: ["chat-preferences"] as const,
+}
+
+/** Kişinin genel sohbet tercihi (GDS): yalnızca kendisinin; `reasoning_effort: null` = kurumun seçimi. */
+export const chatPreferencesQueryOptions = queryOptions({
+  queryKey: chatPreferenceKeys.mine,
+  queryFn: ({ signal }) => api.get<ChatPreferences>("/chat-preferences", { signal }),
+})
+
+/** Modelin desteklemediği seviye 422 (`field: reasoning_effort`). */
+export const saveChatPreferences = (body: components["schemas"]["ChatPreferencesIn"]) =>
+  api.put<ChatPreferences>("/chat-preferences", body)

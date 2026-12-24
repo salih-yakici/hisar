@@ -34,6 +34,29 @@ describe("StorageNotice", () => {
   })
 })
 
+describe("Sohbet ekranında yalnız simge (GDS Kabul 1)", () => {
+  const chat = (welcome?: string) =>
+    render(<ChatConversation send={vi.fn()} intro="giriş" welcome={welcome} notice={["Not."]} />)
+
+  it("çerçeveli düzende yazı görünmez, ad ve ipucu tam; pencere başlığı görünür, Esc odağı geri verir", async () => {
+    chat("Merhaba")
+    const button = screen.getByRole("button", { name: NOTES })
+    expect(button).toHaveTextContent("")
+    expect(button).toHaveAttribute("title", NOTES)
+    await userEvent.click(button)
+    const dialog = await screen.findByRole("dialog", { name: NOTES })
+    expect(within(dialog).getByText(NOTES)).toBeInTheDocument()
+    expect(within(dialog).getByRole("listitem")).toHaveTextContent("Not.")
+    await userEvent.keyboard("{Escape}")
+    expect(button).toHaveFocus()
+  })
+
+  it("Dene ve koleksiyon düzeninde yazı görünür", () => {
+    chat()
+    expect(screen.getByRole("button", { name: NOTES })).toHaveTextContent(NOTES)
+  })
+})
+
 describe("ChatConversation › Esc ve saklama penceresi", () => {
   /** Kesilene kadar süren akış */
   const hanging = vi.fn(

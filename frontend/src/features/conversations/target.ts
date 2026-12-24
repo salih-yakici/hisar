@@ -1,6 +1,6 @@
 import type { ConversationTarget } from "@/lib/chat/api"
 
-/** Sohbet hedefinin adresteki değeri: genel asistan (kurum açıksa). Seçim yazma alanının alt çubuğunda (target-picker). */
+/** Sohbet hedefinin adresteki değeri: genel asistan (kurum açıksa). Seçim yazma kutusunun altında (target-picker). */
 export const GENERAL_VALUE = "general"
 
 const COLLECTION_PREFIX = "collection:"

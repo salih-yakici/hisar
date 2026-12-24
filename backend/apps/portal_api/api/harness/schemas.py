@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from apps.portal_api.api.conversations.schemas import ChatFileOut, ChatSourceOut, StepFieldsOut
 from apps.portal_api.api.schemas import OutModel
 from modules.harness.contract import AgentRunStatus, DeliveryStatus, WebhookStatus
+from modules.inference.contract import ReasoningEffort
 
 
 class WebhookIn(BaseModel):
@@ -245,6 +246,16 @@ class MemorySettingsOut(OutModel):
     notu açık (varsayılan kapalı; kurumun genel sohbet bellek anahtarı da açık olmalı, GY)."""
     off: bool
     general_chat: bool | None = None
+
+
+class ChatPreferencesIn(BaseModel):
+    """Kişinin genel sohbet tercihi (GDS). Genel sohbetin rolünün modelinin listesinde olmayan 422
+    (`field: reasoning_effort`); null (ya da yok) → kurumun seçimi."""
+    reasoning_effort: ReasoningEffort | None = None
+
+
+class ChatPreferencesOut(OutModel):
+    reasoning_effort: ReasoningEffort | None     # null → kurumun seçimi
 
 
 class TaskMemoryOut(OutModel):

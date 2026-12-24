@@ -871,7 +871,7 @@ kayıtlar var:
 | `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz; resimde metin yok, nesne anahtarı (GR) | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
 | Sohbet resmi (nesne deposu `conversations/images/<kurum>/<kişi>/`) | kişinin sohbete eklediği resim, temizlenmiş (meta verisiz WebP; GR) | konuşmayla (tekil / toplu silme, asistan / koleksiyon silinmesi, saklama işi); kişi çıkarılınca olayla (`conversations.on_user_removed`); süpürücü `conversation_retention_days` + 1 günden eskiyi ve yetimi siler; yedekte `BACKUP_KEEP` süresince kalır |
 | `assistant_questions` / `question_topics` | kurum açtıysa maskeli soru + tuzlu kişi anahtarı; k-anonim konular (ADR-033) | 30 gün sonra kendiliğinden; kurum ayarı kapatınca hepsi; kişi kendi silme talebinde: tuzlu anahtarla `DELETE FROM assistant_questions WHERE person = …` |
-| `store` / `store_vectors` (AM5) | kişinin bellek notları ve bellek ayarı | üye silinince olayla (`harness.on_user_removed`); kişi Belleğim'den silebilir; `memory_retention_days` sonunda saklama işi |
+| `store` / `store_vectors` (AM5) | kişinin bellek notları, bellek ayarı ve genel sohbette düşünme seviyesi (GDS; ayarla aynı kayıt) | üye silinince olayla (`harness.on_user_removed`); kişi notları Belleğim'den silebilir (ayar kaydı kalır); `memory_retention_days` sonunda saklama işi |
 | `mcp_pending_actions` / `checkpoints*` | karar bekleyen kartın argümanı, durmuş koşunun iletileri | üye silinince karar bekleyenler ve onların checkpoint'i olayla; karar verilmiş kart denetim için kalır |
 | Langfuse | yalnızca meta veri (ADR-005: içerik yok) | gerekmez; süre dolunca düşer |
 | Yedekler | yukarıdakilerin hepsi | `BACKUP_KEEP` süresi sonunda düşer; sözleşmede yazılı |
@@ -1602,7 +1602,9 @@ CREATE TABLE store_migrations (v);                                    -- paketin
 Hepsi RLS + FORCE, hisar_ro kapalı. Görev belleğinin ad alanı `task.<görev kimliği>`; görev silinince gider.
 
 **AM5 (göç 0080, ADR-084):** Store'un anlamsal dizini; aynı kiracı ayrımı. Kullanıcı ve asistan belleği ad alanı kiracıyı
-içerir (store anahtarı kiracı içermez).
+içerir (store anahtarı kiracı içermez). Kişinin ayar kaydı (`user_settings.<kurum>.<kişi özeti>`, anahtar `settings`):
+`{off, general_chat, reasoning_effort}`; ilk ikisi bellek tercihi, `reasoning_effort` genel sohbette düşünme seviyesi
+(GDS; yok ya da null → kurumun seçimi). Yazma alan alan birleşir; süresi dolmaz, üye silinince gider. Göç yok.
 
 ```sql
 CREATE TABLE store_vectors (prefix, key, field_name, embedding vector(1024), created_at, updated_at,

@@ -2,6 +2,7 @@
 erişimi; alt asistanlar ve yazma kipleri (ADR-047, ADR-054)."""
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import replace
 from typing import Any
@@ -25,18 +26,28 @@ from modules.harness.domain.assistant import (
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.policy import Decision, write_mode
 from modules.harness.domain.run_context import RunContext, split_version
-from modules.harness.ports import AssistantCatalog, Library, TenantLimits
+from modules.harness.ports import AssistantCatalog, Library, SavedReasoning, TenantLimits
 from modules.harness.services.agent_sources import AgentSources
-from modules.studio.contract import DRAFT_SLUG, Definition, Environment, Skill
+from modules.harness.services.long_memory import SETTINGS_KEY, settings_prefix
+from modules.harness.services.reasoning import ReasoningLookup, supported_reasoning
+from modules.inference.contract import ReasoningEffort
+from modules.studio.contract import DRAFT_SLUG, GENERAL_ROLE, Definition, Environment, Skill
+
+log = logging.getLogger("hisar.agent")
 
 MAX_DELEGATE_DEPTH = 2               # platform tavanı (ADR-054); kurum kısıtı `delegate_depth_max` bunu aşamaz
 
 
 class AssistantResolver:
     def __init__(self, store: AssistantCatalog, library: Library, limits: TenantLimits, skills: dict[str, Any],
-                 sources: AgentSources, assistant_models: frozenset[str] | None) -> None:
+                 sources: AgentSources, assistant_models: frozenset[str] | None, *,
+                 saved_reasoning: SavedReasoning | None = None,
+                 model_reasoning: ReasoningLookup = lambda role: None) -> None:
+        """`saved_reasoning`: kişinin genel sohbetteki düşünme seviyesi (GDS; yoksa kurumun değeri).
+        `model_reasoning`: rol → modelin düşünme yeteneği (RE)."""
         self._store, self._library, self._limits, self._skills = store, library, limits, skills
         self._sources, self._assistant_models = sources, assistant_models
+        self._saved_reasoning, self._model_reasoning = saved_reasoning, model_reasoning
 
     async def resolve(self, caller: CallerKey, slug: str, body: dict[str, Any], channel: str = "api",
                       *, delegate: bool = False, environment: Environment = Environment.PRODUCTION,
@@ -92,7 +103,8 @@ class AssistantResolver:
         sohbeti (kurum belirteçli etkileşimli portal anahtarı ve portal kanalı; gövdedeki işaret yalnızca daraltır)
         kurumun yetenek anahtarlarıyla; API, görev, arka plan, önizleme, değerlendirme ve ses bugünkü tanımla
         (yalnızca hesap, koleksiyon yok). Belge araması: genel sohbete bağlı ∩ çağıranın görebildiği koleksiyonlar;
-        anahtar kapalıysa bağ ne olursa olsun yok. Grafik ve sunum skill'leri platform skill'lerinden (GY 9b)."""
+        anahtar kapalıysa bağ ne olursa olsun yok. Grafik ve sunum skill'leri platform skill'lerinden (GY 9b). Düşünme
+        seviyesi kişinin seçimi, yoksa kurumun (GDS)."""
         if caller.is_embed or caller.is_phone:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         setup = await self._store.general_settings(caller.tenant_id)
@@ -108,8 +120,23 @@ class AssistantResolver:
         # Sunum: genel sohbet anahtarı ve kurumun sunum izni birlikte (yalnız ek daraltma; kapı araç kurulumunda)
         deck = settings.presentations and bool(await self._limits.get(caller.tenant_id, Limit.PRESENTATIONS_ALLOWED))
         own = await self._project(caller.tenant_id, project)
-        return portal_general_assistant(replace(settings, web_search=web, presentations=deck), collections,
-                                        self._skills, own), caller, collections
+        effort = await self._chosen_reasoning(caller) or settings.reasoning_effort
+        return portal_general_assistant(
+            replace(settings, web_search=web, presentations=deck, reasoning_effort=effort), collections,
+            self._skills, own), caller, collections
+
+    async def _chosen_reasoning(self, caller: CallerKey) -> ReasoningEffort | None:
+        """Kişinin genel sohbet seviyesi (GDS); None → kurumun değeri. Tercih bellek değildir: bellek anahtarlarından ve
+        projenin paylaşılmasından bağımsız. Okunamazsa sohbet kurumun değeriyle sürer (loglanır)."""
+        if self._saved_reasoning is None or not caller.user:
+            return None
+        try:
+            saved = await self._saved_reasoning(caller.tenant_id, settings_prefix(caller.tenant_id, caller.user),
+                                                SETTINGS_KEY)
+        except Exception:
+            log.warning("agent.chat_preference_failed", exc_info=True)
+            return None
+        return supported_reasoning(self._model_reasoning, GENERAL_ROLE, saved)
 
     async def _project(self, tenant: uuid.UUID, project: ProjectInstructions | None) -> ProjectInstructions | None:
         """Proje talimatı (KPA, ADR-110): kurum projeleri kapattıysa (`projects_per_user = 0`) istemde yok — portal da

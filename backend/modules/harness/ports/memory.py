@@ -14,6 +14,8 @@ from modules.platform.contract import AuditLog
 
 # Kişinin bellek tercihi tek kayıtta (ADR-084; GY eki): alan adları. Kayıt ya da alan yoksa kapalı
 PREF_OFF, PREF_GENERAL_CHAT = "off", "general_chat"
+# Aynı kayıtta sohbet tercihi (GDS, ADR-026 eki): genel sohbette kişinin düşünme seviyesi; bellek anahtarlarından ayrı
+PREF_REASONING = "reasoning_effort"
 
 
 @dataclass(frozen=True)
@@ -40,9 +42,21 @@ class MemoryNotes(Protocol):
 
     async def preferences(self, prefix: str, key: str) -> MemoryPreferences: ...
 
-    async def save_preferences(self, prefix: str, key: str, changes: Mapping[str, bool]) -> None:
+    async def save_preferences(self, prefix: str, key: str, changes: Mapping[str, bool | str | None]) -> None:
         """Verilen alanlar yazılır, kayıttaki öbür alanlar korunur."""
         ...
+
+    async def reasoning_preference(self, prefix: str, key: str) -> str | None:
+        """Kişinin genel sohbetteki düşünme seviyesinin saklı adı (GDS); seçmediyse None. Okuyan, modelin bugünkü
+        listesiyle temizler (`clean_reasoning`)."""
+        ...
+
+
+class SavedReasoning(Protocol):
+    """Koşu tarafının okuması (GDS): kişinin düşünme seviyesinin saklı adı; seçmediyse None. Bellek deposundan ayrı:
+    bellek kapalıyken de okunur."""
+
+    async def __call__(self, tenant_id: UUID, prefix: str, key: str) -> str | None: ...
 
 
 class MemoryUnit(Protocol):

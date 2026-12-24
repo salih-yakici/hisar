@@ -62,6 +62,25 @@ describe("Proje sayfası › dört durum", () => {
     expect(within(form).getByText("Proje: Çeyrek satış raporu")).toBeInTheDocument()
     expect(within(form).queryByRole("button", { name: "Kiminle konuşacağını seç" })).toBeNull()
   })
+
+  it("proje çipinin yanında kişinin düşünme seçimi (GDS)", async () => {
+    stubApi(
+      routes({
+        "/models": [
+          {
+            role: "strong",
+            name: "hisar-qwen4-35b-a3b",
+            context: 65536,
+            reasoning: { levels: ["none", "high"], default: "none", suggested: "high" },
+          },
+        ],
+        "/chat-preferences": { reasoning_effort: "high" },
+      })
+    )
+    await renderRoute(PAGE, MEMBER)
+    expect(await screen.findByRole("button", { name: "Düşünme: Yüksek" })).toBeInTheDocument()
+    expect(screen.getByText("Proje: Çeyrek satış raporu")).toBeInTheDocument()
+  })
 })
 
 describe("Proje sayfası › uzun talimat (PPY)", () => {

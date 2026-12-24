@@ -1324,6 +1324,17 @@ metni denetlenir. Reddedilenler: `http` adresli resim (modelin ağa çıkması);
 olması (resim-tek istekte çağrılmaz, arızada açık); OCR. Geri dönüş: `--language-model-only` geri gelir, tablo
 silinir; ekranda resim kabulü kalkar. Plan `docs/planlar/GR.md`, kayıt `docs/denetim/2026-12-19-gr.md`.
 
+**Ek (GDS, 2026-12-20): genel sohbette kişinin düşünme seviyesi.** Portal genel sohbetinde kişi düşünme seviyesini
+kendisi seçer; seçim kişinin ayar kaydında (`store`, `user_settings` ad alanı, ADR-084 bellek tercihiyle aynı kayıt,
+ayrı alan `reasoning_effort`) kalıcı saklanır. Kurumun genel asistan ayarındaki seviye kişinin ön değeridir; kişi
+seçmediyse o, o da boşsa modelin varsayılanı uygulanır. Kişi değeri çağrıda rolün bugünkü listesiyle temizlenir;
+listede değilse kurum değeri uygulanır. Yalnızca portal kanalı ve kurum belirteçli portal anahtarı okur; ses, API,
+görev ve değerlendirme kanalları okumaz. Kurum üst sınırı yoktur (RE K2; TL 2026-12-20, K1); maliyeti, kurum sahibi
+koyduysa kişi başına aylık token sınırı (`user_monthly_tokens`, varsayılan 0 = sınırsız) sınırlar. Bu ek RE'nin "genel
+sohbet kapalı başlar" kararını kişi seçimiyle genişletir; başlangıç değeri değişmez. Reddedilenler: tarayıcıda saklama
+(cihaz başına), konuşma başına seçim, kurum tavanı. Geri dönüş: kişi seçimi kaldırılırsa alan okunmaz, kurum değeri
+uygulanır; kayıttaki alan üye silmesiyle gider. Plan `docs/planlar/GDS.md`, kayıt `docs/denetim/2026-12-20-gds.md`.
+
 ---
 
 ## ADR-027 — Keycloak giriş ve e-posta teması: keycloak.v2 üstüne marka, kayıt Keycloak'ta kalır

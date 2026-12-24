@@ -11,10 +11,10 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from hisar_core.db import affected
-from modules.harness.ports import PREF_GENERAL_CHAT, PREF_OFF, MemoryPreferences
+from hisar_core.db import affected, tenant_session
+from modules.harness.ports import PREF_GENERAL_CHAT, PREF_OFF, PREF_REASONING, MemoryPreferences
 
 
 class PgMemoryRepository:
@@ -64,9 +64,25 @@ class PgMemoryRepository:
             return MemoryPreferences()
         return MemoryPreferences(off=row.off == "true", general_chat=row.general_chat == "true")
 
-    async def save_preferences(self, prefix: str, key: str, changes: Mapping[str, bool]) -> None:
+    async def save_preferences(self, prefix: str, key: str, changes: Mapping[str, bool | str | None]) -> None:
         """Verilen alanlar kayda eklenir (`||`), öbür alanlar korunur."""
         await self._s.execute(text("""
             INSERT INTO store (prefix, key, value) VALUES (:p, :k, CAST(:v AS jsonb))
             ON CONFLICT (prefix, key) DO UPDATE SET value = store.value || EXCLUDED.value, updated_at = now()"""),
             {"p": prefix, "k": key, "v": json.dumps(dict(changes))})
+
+    async def reasoning_preference(self, prefix: str, key: str) -> str | None:
+        return (await self._s.execute(text("""
+            SELECT value ->> CAST(:field AS text) FROM store WHERE tenant_id = :t AND prefix = :p AND key = :k"""),
+            {"t": self._t, "p": prefix, "k": key, "field": PREF_REASONING})).scalar_one_or_none()
+
+
+class PgSavedReasoning:
+    """Koşu tarafı (agent-service, runs-worker): kiracı işleminde tek okuma, RLS altında."""
+
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+        self._sessions = sessions
+
+    async def __call__(self, tenant_id: UUID, prefix: str, key: str) -> str | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            return await PgMemoryRepository(s, tenant_id).reasoning_preference(prefix, key)

@@ -14,6 +14,7 @@ import type { ChatTurn } from "@/lib/chat/api"
 import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
 import { NextSteps } from "@/components/shared/chat/answer-summary-parts"
 import { ChatComposer, messageLength } from "./chat-composer"
+import { ComposerFrame } from "./composer-frame"
 import { JumpToEnd, LiveAnswer, useAtBottom, useTabNotice } from "./live-answer"
 import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
@@ -38,7 +39,7 @@ export function ChatConversation({
   pendingLabel,
   showMeta = false,
   initialTurns = [],
-  notice,
+  notice = [],
   feedback,
   attachments,
   speaker,
@@ -105,7 +106,7 @@ export function ChatConversation({
   /** Sohbet ekranı düzeni (GSA Kabul 1): boşta karşılama, giriş ve yazma alanı ortada, örnekler altında; ilk iletiden
    * sonra yazışma ortalı sütunda, yazma alanı altta. Verilmezse bugünkü düzen (Dene, koleksiyon sohbeti) */
   welcome?: ReactNode
-  /** Yazma alanının alt çubuğunda ek düğmesinden sonra (Sohbet ekranında "kiminle" seçimi) */
+  /** Yazma kutusunun altındaki satırda (Sohbet ekranında "kiminle" ve düşünme; projede proje çipi) */
   composerTools?: ReactNode
   /** Boş sohbette (karşılama düzeninde) yazma alanının altı: projenin sohbetleri (KPA) */
   afterComposer?: ReactNode
@@ -333,40 +334,38 @@ export function ChatConversation({
           // Yapışkan: cevap uzasa da yazı kutusu ve Durdur ekranda kalır; ortadayken (boş Sohbet) akışta
           "z-10 flex flex-col gap-2",
           !centered && "sticky bottom-0 mt-auto",
+          // Çerçeveli kutu ve altındaki satır (`ComposerFrame`): altta sayfanın zemini, yazışma arkasından görünmez
           framed
-            ? cn(
-                "rounded-2xl border bg-card p-3 shadow-sm focus-within:ring-2 focus-within:ring-ring/50",
-                messageLength(draft) > maxChars && "border-destructive focus-within:ring-destructive/20"
-              )
+            ? !centered && "bg-background"
             : cn("-mx-1 border-t px-1 pt-3 pb-3", surface === "card" ? "bg-card" : "bg-background"),
           dragging && "rounded-lg outline-2 outline-offset-4 outline-primary"
         )}
         {...dropProps}
       >
         {!atBottom && turns.length > 0 && <JumpToEnd onJump={toEnd} />}
-        {composerNotice?.(pending)}
-        <ChatComposer
-          label={label}
-          draft={draft}
-          onDraft={setDraft}
-          onKeyDown={onKeyDown}
-          pending={pending}
-          uploading={uploading}
-          attachments={attachments}
-          files={files}
-          onPick={onPick}
-          onRemove={remove}
-          voiceButton={voiceMode.button}
-          onStop={stop}
-          notice={notice}
-          tools={composerTools}
-          onDictated={dictation ? (text) => append(text, " ") : undefined}
-          framed={framed}
-          maxChars={maxChars}
-          inputRef={inputRef}
-          prompts={prompts}
-          onPrompt={addPrompt}
-        />
+        <ComposerFrame framed={framed} over={messageLength(draft) > maxChars} tools={composerTools} notes={notice}>
+          {composerNotice?.(pending)}
+          <ChatComposer
+            label={label}
+            draft={draft}
+            onDraft={setDraft}
+            onKeyDown={onKeyDown}
+            pending={pending}
+            uploading={uploading}
+            attachments={attachments}
+            files={files}
+            onPick={onPick}
+            onRemove={remove}
+            voiceButton={voiceMode.button}
+            onStop={stop}
+            onDictated={dictation ? (text) => append(text, " ") : undefined}
+            framed={framed}
+            maxChars={maxChars}
+            inputRef={inputRef}
+            prompts={prompts}
+            onPrompt={addPrompt}
+          />
+        </ComposerFrame>
       </form>
       {centered && exampleList}
       {centered && afterComposer}

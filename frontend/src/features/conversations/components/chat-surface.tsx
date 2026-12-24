@@ -9,6 +9,7 @@ import { useProjectsEnabled } from "@/lib/tenant-limits/hooks"
 import { lostProject } from "@/features/conversations/project-access"
 import { parseTarget } from "@/features/conversations/target"
 import type { ChatSettings } from "@/features/conversations/types"
+import { ReasoningPicker } from "./reasoning-picker"
 import { TargetChat } from "./target-chat"
 
 /** Ekrana göre değişen parçalar: boş sohbetin düzeni ve yazma alanının çevresi */
@@ -27,7 +28,7 @@ type ChatSlots = Pick<
 >
 
 /**
- * Hedefin sohbeti, kurumun ve kişinin ayarlarıyla: ek, ham yükleme, resim, konuşan, ses, saklama notları ve kapalı
+ * Hedefin sohbeti, kurumun ve kişinin ayarlarıyla: düşünme seçimi, ek, ham yükleme, resim, konuşan, ses, saklama notları ve kapalı
  * ya da erişilemeyen projenin şeridi tek yerde; Sohbet ekranı ve proje sayfası aynı bileşeni kurar. Hedef değişince çağıran `key` ile
  * yeniden kurar.
  */
@@ -44,6 +45,7 @@ export function ChatSurface({
   dictation,
   voiceRetentionDays,
   imageInput,
+  tools,
   ...slots
 }: ChatSettings &
   ChatSlots & {
@@ -86,6 +88,10 @@ export function ChatSurface({
   const voice = startCall && {
     start: startCall,
     orb: speakerAvatar("xl"),
+    title:
+      target.kind === "general"
+        ? t("Genel asistanla sesli görüşme")
+        : t("{{name}} ile sesli görüşme", { name: speakerName }),
     note:
       target.kind === "general"
         ? t(
@@ -115,6 +121,13 @@ export function ChatSurface({
   return (
     <TargetChat
       {...slots}
+      tools={
+        <>
+          {tools}
+          {/* Yalnız genel hedefte; kurumun ayarı okunamadıysa yok (yanlış kurum seviyesi yazılmaz, GDS) */}
+          {target.kind === "general" && general && <ReasoningPicker orgEffort={general.reasoning_effort} />}
+        </>
+      }
       target={projectId ? { kind: "general", projectId } : target}
       notice={target.kind === "general" ? generalVoiceNotice : notice}
       attachmentMax={attachmentMax}

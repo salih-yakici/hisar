@@ -11,7 +11,6 @@ import { formatNumber } from "@/lib/format"
 import { AddMenu } from "./add-menu"
 import { StopButton } from "./live-answer"
 import { Dictation, type DictationParts } from "./dictation"
-import { StorageNotice } from "./storage-notice"
 import type { ChatAttachments, ChatPrompts } from "./conversation-types"
 
 /** Sayaç, sınırın bu oranından sonra görünür (GSA maket eki: yalnız sınıra yakınken). */
@@ -22,8 +21,8 @@ export const messageLength = (text: string) => [...text.trim()].length
 const NO_DICTATION: DictationParts = { button: null, strip: null }
 
 /**
- * Sohbet yazma alanının içi: yazı kutusu, bekleyen ekler, araç çubuğu (ek, ses, Gönder / Durdur) ve
- * "Verilerin nasıl saklanır" düğmesi.
+ * Sohbet yazma alanının içi: yazı kutusu, bekleyen ekler ve araç çubuğu (ek, ses, Gönder / Durdur). Çerçeve,
+ * kutunun altındaki satır ve "Verilerin nasıl saklanır" düğmesi `ComposerFrame`'de.
  * `<form>` ve gönderim kararı çağıranda (`ChatConversation`); burası yalnızca gösterir.
  */
 export function ChatComposer({
@@ -39,8 +38,6 @@ export function ChatComposer({
   onRemove,
   voiceButton,
   onStop,
-  notice,
-  tools,
   framed = false,
   onDictated,
   maxChars,
@@ -61,10 +58,6 @@ export function ChatComposer({
   /** Sesli konuşma düğmesi (`useChatVoice`); yoksa boş */
   voiceButton: ReactNode
   onStop: () => void
-  /** Saklama ve aydınlatma notları; boşsa ya da yoksa "Verilerin nasıl saklanır" düğmesi yok */
-  notice?: readonly string[]
-  /** Alt çubukta ek düğmesinden sonra (Sohbet ekranında "kiminle" seçimi); verilirse ötekiler sağa yaslanır */
-  tools?: ReactNode
   /** Yazma alanı çerçeveli kutunun içinde (Sohbet ekranı): yazı kutusunun kendi çerçevesi yok, odak kutuda */
   framed?: boolean
   /** Verilirse mikrofonla yazdırma düğmesi (GSA Kabul 4); dökülen metin buraya, gönderilmez */
@@ -119,7 +112,7 @@ export function ChatComposer({
         </p>
       )}
       {attachments && <PendingAttachments files={files} onRemove={onRemove} />}
-      {/* Çerçeveli kutuda düğmeler tek satırda: seçici kalan yeri alır ve daralır; dar ekranda sayaç üstte kendi satırında */}
+      {/* Çerçeveli kutuda "+" solda, ötekiler sağda; dar ekranda sayaç üstte kendi satırında */}
       <div className="flex flex-wrap items-center gap-2">
         {framed
           ? (attachments || prompts) && (
@@ -136,7 +129,7 @@ export function ChatComposer({
           : attachments && (
               <AttachPicker attachments={attachments} count={files.length} disabled={pending} onPick={onPick} />
             )}
-        {tools && <div className="flex min-w-0 flex-1 basis-0">{tools}</div>}
+        {framed && <span aria-hidden className="flex-1" />}
         {/* Canlı bölge hep yerinde: sınıra yaklaşınca ve aşınca duyurulur */}
         <span
           aria-live="polite"
@@ -164,7 +157,6 @@ export function ChatComposer({
           </Button>
         )}
       </div>
-      <StorageNotice notes={notice ?? []} />
     </>
   )
   return onDictated ? (

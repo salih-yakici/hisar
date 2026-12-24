@@ -162,6 +162,13 @@ describe("Sohbet › ses düğmeleri", () => {
     vi.stubGlobal("MediaRecorder", class {})
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn() } })
   }
+  const stubCall = () => ({
+    devices: vi.spyOn(PipecatClient.prototype, "initDevices").mockResolvedValue(undefined),
+    connect: vi.spyOn(PipecatClient.prototype, "connect").mockReturnValue(new Promise(() => {})),
+  })
+  /** Bilet isteklerinin ayarı; sahte fetch'in tipi tek parametreli, gövde ikinci argümanda */
+  const ticketsOf = (fetch: ReturnType<typeof stubApi>) => () =>
+    fetch.mock.calls.filter(([url]) => url.includes("/voice/agent/sessions")).map((call: unknown[]) => call[1])
   afterEach(() => Reflect.deleteProperty(navigator, "mediaDevices"))
 
   it("ses izni, konuşma tanıma ve genel sesli görüşme açıkken iki düğme", async () => {
@@ -172,12 +179,12 @@ describe("Sohbet › ses düğmeleri", () => {
     expect(screen.getByRole("button", { name: "Sesli görüşme başlat" })).toBeInTheDocument()
   })
 
-  it('görüşme notu görüşmeden önce "Verilerin nasıl saklanır" penceresinde; düğme genel hedefle bilet ister ve görüşmede not (security şart 10, SBN şart 6)', async () => {
+  it('görüşme notu görüşmeden önce "Verilerin nasıl saklanır" penceresinde; düğme yalnız notu açar, "Görüşmeyi başlat" genel hedefle bilet ister (security şart 10, SBN şart 6, GDS şart 1)', async () => {
     browserCanRecord()
     // jsdom'da ses aygıtı ve WebSocket yok: aygıt açılışı geçer, bağlantı kurulmaz (bilet isteği ölçülür)
-    vi.spyOn(PipecatClient.prototype, "initDevices").mockResolvedValue(undefined)
-    vi.spyOn(PipecatClient.prototype, "connect").mockReturnValue(new Promise(() => {}))
+    const { devices, connect } = stubCall()
     const fetch = stubApi(speech({ ...GENERAL, voice_call: true }))
+    const tickets = ticketsOf(fetch)
     await renderRoute(PAGE, VOICE)
     const call = await screen.findByRole("button", { name: "Sesli görüşme başlat" })
     // (a) görüşme düğmesine basmadan önce düğme görünür; (b) pencerede not tam metin
@@ -188,7 +195,7 @@ describe("Sohbet › ses düğmeleri", () => {
       )
     ).toBeInTheDocument()
 
-    // (c) pencere kapanır, görüşme ekranında da not
+    // (c) pencere kapanır; düğmeye basınca not görünür, mikrofon ve bilet henüz istenmedi
     await userEvent.keyboard("{Escape}")
     expect(screen.queryByRole("dialog", { name: NOTES })).toBeNull()
     await userEvent.click(call)
@@ -196,11 +203,44 @@ describe("Sohbet › ses düğmeleri", () => {
       await screen.findByText(/kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir, ses saklanmaz/)
     ).toBeInTheDocument()
     expect(screen.getByText(/belge araması ve öteki yetenekler olmadan çalışır/)).toBeInTheDocument()
-    // (d) Sahte fetch'in tipi tek parametreli; isteğin gövdesi ikinci argümanda
-    await waitFor(() => {
-      const ticket: unknown[] | undefined = fetch.mock.calls.find(([url]) => url.includes("/voice/agent/sessions"))
-      expect(ticket?.[1]).toMatchObject({ method: "POST", body: JSON.stringify({ general: true }) })
-    })
+    expect(screen.getByRole("heading", { name: "Genel asistanla sesli görüşme" })).toBeInTheDocument()
+    const begin = screen.getByRole("button", { name: "Görüşmeyi başlat" })
+    expect(begin).toHaveAccessibleDescription(
+      "Genel sohbetin sesli görüşmesi belge araması ve öteki yetenekler olmadan çalışır ve bu sohbete yazılmaz; yazısı denetim için 30 gün saklanır ve kurumunda görüşme kayıtlarını görme yetkisi olanlar okuyabilir, ses saklanmaz."
+    )
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(devices).not.toHaveBeenCalled()
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+    expect(tickets()).toHaveLength(0)
+
+    // (d) Görüşmeyi başlat: mikrofon ve bilet birer kez, genel hedefle; not durur
+    await userEvent.click(begin)
+    await waitFor(() => expect(connect).toHaveBeenCalledTimes(1))
+    expect(devices).toHaveBeenCalledTimes(1)
+    expect(tickets()).toEqual([expect.objectContaining({ method: "POST", body: JSON.stringify({ general: true }) })])
+    expect(screen.getByText(/okuyabilir, ses saklanmaz/)).toBeInTheDocument()
+  })
+
+  it("asistan hedefinde de iki adım: not önce, mikrofon ve bilet Görüşmeyi başlat'ta (GDS şart 1)", async () => {
+    browserCanRecord()
+    const { devices, connect } = stubCall()
+    const fetch = stubApi({ ...speech(GENERAL), "/assistants": [{ ...ASSISTANT, voice: true }] })
+    const tickets = ticketsOf(fetch)
+    await renderRoute("/chat?assistant=a-1", VOICE)
+    await userEvent.click(await screen.findByRole("button", { name: "Sesli görüşme başlat" }))
+    expect(screen.getByRole("heading", { name: `${ASSISTANT.name} ile sesli görüşme` })).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Sesli görüşme yayındaki sürümle yapılır ve bu sohbete yazılmaz; yazısı denetim için 30 gün saklanır, ses saklanmaz."
+      )
+    ).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(devices).not.toHaveBeenCalled()
+    expect(tickets()).toHaveLength(0)
+    await userEvent.click(screen.getByRole("button", { name: "Görüşmeyi başlat" }))
+    await waitFor(() => expect(connect).toHaveBeenCalledTimes(1))
+    expect(devices).toHaveBeenCalledTimes(1)
+    expect(tickets()).toHaveLength(1)
   })
 
   it("genel sohbette görüşme kapalıysa saklama notu da yok; başka not da yoksa düğme yok", async () => {

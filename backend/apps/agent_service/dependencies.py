@@ -30,6 +30,7 @@ from modules.conversations.contract import Threads
 from modules.harness.adapters.catalog_files import load_harness
 from modules.harness.adapters.litellm import LiteLLMGateway
 from modules.harness.adapters.litellm_mcp import LiteLLMMcpClient
+from modules.harness.adapters.pg_memory import PgSavedReasoning
 from modules.harness.adapters.pg_pending_actions import PgPendingActions
 from modules.harness.adapters.pg_run_log import PgRunLog
 from modules.harness.adapters.pg_runs import PgRunStore
@@ -165,7 +166,8 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        browser=build_browser(s, getattr(state, "sandbox", None)),
                        wait_phrases=wait_phrases(state), zones=PgTenantTimezones(state.sessions),
                        web_search=getattr(state, "web_search", None),               # WA: kurulumda açıksa
-                       presentation=getattr(state, "presentation", None))           # SM: docgen bağlıysa
+                       presentation=getattr(state, "presentation", None),           # SM: docgen bağlıysa
+                       saved_reasoning=PgSavedReasoning(state.sessions))            # GDS: kişinin düşünme seviyesi
 
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict[str, Any]],

@@ -30,7 +30,11 @@ export function useChatSetup(): ChatSetup {
     settings: {
       generalEnabled: tenant.data.general_assistant,
       general: general.data
-        ? { ...generalCapabilities(general.data), image_input: !!general.data.image_input }
+        ? {
+            ...generalCapabilities(general.data),
+            image_input: !!general.data.image_input,
+            reasoning_effort: general.data.reasoning_effort ?? null,
+          }
         : undefined,
       // Yalnızca yayındakiler (ADR-043): taslak Sohbet'e çıkmaz
       assistants: assistants.data

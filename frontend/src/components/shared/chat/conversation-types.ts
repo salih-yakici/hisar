@@ -54,6 +54,8 @@ export type ChatVoice = {
   start: () => Promise<VoiceTicket>
   orb?: ReactNode
   note?: string
+  /** Ortalanmış başlangıç ekranının başlığı, hedefin adıyla (Sohbet ekranı ve proje sayfası, GDS); Dene vermez */
+  title?: string
   /** Sohbet ekranında yazdırma mikrofonunun yanında: dalga simgesi ve "Sesli görüşme başlat" (GSA) */
   call?: boolean
 }
