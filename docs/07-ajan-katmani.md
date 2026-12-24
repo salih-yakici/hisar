@@ -39,7 +39,9 @@
   etkileyemez.
   **Koruma belirteci (KS, ADR-104):** asistan çalıştırmasının her model çağrısı (özet, yedek, arama kipi ön kararı
   dahil) imzalı `hisar-guard-token` başlığını taşır (ADR-104 Ek 5: `x-` öneksiz, çünkü LiteLLM `x-` başlıklarını
-  izleme üst verisine kopyalıyordu; geçişte guard-service eski `x-hisar-guard-token` adını da okur): iddialar kurum, asistanın kendi tanımındaki `guard_profile` ve
+  izleme üst verisine kopyalıyordu; öneksiz ad tek başına yetmez, izde gizleyen `infra/litellm/log_redaction.py`,
+  Ek 8; geçişte guard-service eski `x-hisar-guard-token` adını da okur): iddialar kurum, asistanın kendi
+  tanımındaki `guard_profile` ve
   `semantic_guard` (taslak ve alt asistan kendi tanımından), `aud = guard-service`, imza kasada (agent-service
   `guard-agent`, runs-worker `guard-runs`; `CallerKey.guard` → `LiteLLMGateway`). Asistansız düz model çağrısında
   belirteç yok (geçit kurum varsayılanını uygular); kasa imzalayamazsa çağrı belirteçsiz sürer (K3, uyarı logu).
