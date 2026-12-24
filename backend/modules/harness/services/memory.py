@@ -9,7 +9,7 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from modules.harness.ports import PREF_GENERAL_CHAT, PREF_OFF, MemoryPreferences, MemoryScope
-from modules.harness.services.long_memory import SETTINGS_KEY, assistant_namespace, settings_namespace, user_prefix
+from modules.harness.services.long_memory import SETTINGS_KEY, assistant_namespace, settings_prefix, user_prefix
 
 LIST_MAX = 500
 
@@ -79,7 +79,7 @@ class MemoryService:
             return removed
 
     def _settings(self, actor: Principal) -> str:
-        return _prefix(settings_namespace(actor.tenant_id, actor.subject))
+        return settings_prefix(actor.tenant_id, actor.subject)
 
     async def preferences(self, actor: Principal) -> MemoryPreferences:
         async with self._scope(actor.tenant_id) as uow:

@@ -83,6 +83,11 @@ def settings_namespace(tenant: Any, user: str) -> tuple[str, str, str]:
     return ("user_settings", str(tenant), _digest(user))
 
 
+def settings_prefix(tenant: Any, user: str) -> str:
+    """Kişinin ayar kaydının tablodaki ad alanı (paketin biçimi: `.` ile birleşik)."""
+    return ".".join(settings_namespace(tenant, user))
+
+
 def assistant_namespace(tenant: Any, slug: str) -> tuple[str, str, str]:
     return ("assistant", str(tenant), _digest(slug))
 

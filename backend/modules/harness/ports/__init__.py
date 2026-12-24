@@ -47,6 +47,7 @@ from modules.harness.ports.core import WebhookSettings as WebhookSettings
 from modules.harness.ports.core import run_job as run_job
 from modules.harness.ports.memory import PREF_GENERAL_CHAT as PREF_GENERAL_CHAT
 from modules.harness.ports.memory import PREF_OFF as PREF_OFF
+from modules.harness.ports.memory import PREF_REASONING as PREF_REASONING
 from modules.harness.ports.memory import MemoryNotes as MemoryNotes
 from modules.harness.ports.memory import MemoryPreferences as MemoryPreferences
 from modules.harness.ports.memory import MemoryScope as MemoryScope

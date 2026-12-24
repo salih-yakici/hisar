@@ -152,6 +152,39 @@ async def test_portal_memory_lists_edits_forgets_and_keeps_people_apart(pools, t
     await engine.dispose()
 
 
+async def test_reasoning_choice_shares_the_settings_record_and_stays_with_its_owner(app_engine, tenants):
+    """GDS: düşünme seviyesi bellek ayarıyla aynı kayıtta; iki yazma birbirinin alanını korur; başka kişi ve başka
+    kurum okuyamaz (RLS ve süzgeç)."""
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from hisar_core.db import tenant_session
+    from modules.harness.adapters.pg_memory import PgMemoryRepository
+    from modules.harness.ports import MemoryPreferences
+    from modules.harness.services.long_memory import settings_prefix
+
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    ayse = f"u-{uuid.uuid4().hex}"
+    mine, other = settings_prefix(acme, ayse), settings_prefix(acme, "u-baska")
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme) as s:
+        repo = PgMemoryRepository(s, acme)
+        assert await repo.reasoning_preference(mine, "settings") is None                       # kayıt yok
+        await repo.save_preferences(mine, "settings", {"off": True, "general_chat": True})
+        assert await repo.reasoning_preference(mine, "settings") is None                       # alan yok
+        await repo.save_preferences(mine, "settings", {"reasoning_effort": "high"})
+        assert await repo.preferences(mine, "settings") == MemoryPreferences(off=True, general_chat=True)
+        await repo.save_preferences(mine, "settings", {"off": False})
+        assert await repo.reasoning_preference(mine, "settings") == "high"
+        assert await repo.reasoning_preference(other, "settings") is None                      # başka kişi
+    async with tenant_session(sessions, globex) as s:
+        for claimed in (globex, acme):                     # süzgeç; süzgeç yanlış kurumla çağrılsa da RLS
+            assert await PgMemoryRepository(s, claimed).reasoning_preference(mine, "settings") is None
+    async with tenant_session(sessions, acme) as s:
+        repo = PgMemoryRepository(s, acme)
+        await repo.save_preferences(mine, "settings", {"reasoning_effort": None})              # kurumun seçimi
+        assert await repo.reasoning_preference(mine, "settings") is None
+        assert await repo.forget(mine, "settings") == 1
+
 
 async def test_reading_a_note_does_not_extend_its_retention(pools, tenants, app_engine):
     """AM5: saklama süresi yazmadan sayılır; okuma (hatırlama, arama) uzatmaz."""

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from modules.harness.ports import MemoryPreferences
+from modules.harness.ports import PREF_REASONING, MemoryPreferences
 
 if TYPE_CHECKING:
     from tests.contracts.world import FakeWorld
@@ -48,7 +48,10 @@ class FakeMemory:
         return 1 if notes.pop(key, None) is not None else 0
 
     async def preferences(self, prefix, key):
-        return MemoryPreferences(**self._off.get(prefix, {}))
+        return MemoryPreferences(**{k: v for k, v in self._off.get(prefix, {}).items() if k != PREF_REASONING})
 
     async def save_preferences(self, prefix, key, changes):
         self._off[prefix] = {**self._off.get(prefix, {}), **changes}
+
+    async def reasoning_preference(self, prefix, key):
+        return self._off.get(prefix, {}).get(PREF_REASONING)

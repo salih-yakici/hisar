@@ -624,6 +624,12 @@ PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code
                                               kapalıyken de saklanır; kayıtlı sese eşit değer sonradan uygunsuz
                                               olsa da denetlenmez ve değişmez, öteki alanlar kaydedilir; kurum
                                               sesi kimliği kanonik UUID (küçük harf, tireli) saklanır)
+GET /chat-preferences                      → {reasoning_effort | null}   (conversations.chat.use; GDS)
+PUT /chat-preferences                      {reasoning_effort | null} → {reasoning_effort | null}   (aynı izin)
+   Kişinin kendi genel sohbet tercihi; kişi başına kalıcı, kimlik oturumdan. null = kurumun seçimi (genel asistan
+   ayarındaki reasoning_effort, o da boşsa modelin varsayılanı); saklı seviye bugünkü modelin listesinde değilse de
+   null döner. Listede olmayan 422 validation_error (field: reasoning_effort, issue: unsupported). Belleğim ayarı ve
+   "tümünü sil" bu seçimi değiştirmez. Yalnızca portal genel sohbetinde uygulanır (docs/07 › Düşünme seviyesi).
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
 PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```
