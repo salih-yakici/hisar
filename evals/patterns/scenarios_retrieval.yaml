@@ -47,6 +47,11 @@
 # Kabul (`accept`, veto alanı `ai-quality`): önerilen başlangıç değerleri; ilk sunucu koşusuyla kalibre edilir,
 # ölçüm kanıtı olmadan değiştirilmez. `instructions`: kabulün uygulandığı talimatlar (template_v2 bilgi satırıdır).
 # `general`: genel sohbet profillerinin eşikleri, ayrı anahtarlarla (plain / template havuzuna girmez).
+#
+# Ne zaman yeniden koşulur (GDS, kalıcı kural): genel sohbette düşünme seviyesini kişi seçer. Modelin sürümü ya da
+# `infra/models.toml` `reasoning` › `levels` listesi değişince genel sohbet profilleri kişiye açık her seviyede yeniden
+# koşulur (`--reasoning`, `reasoning_dim`) ve GDS karar kuralıyla bağlayıcı okunur (docs/denetim/2026-12-20-gds.md).
+# Ölçülmeyen seviye geçmiş sayılmaz; geçmeyen ya da ölçülmeyen seviye TL kararı olmadan sunucuya çıkmaz.
 instructions:
   plain:
     kinds: [chat, fact, follow, trap, web]
