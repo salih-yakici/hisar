@@ -44,6 +44,9 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /chat/attachments": (Perm.CHAT_USE,),
     "DELETE /chat/attachments/{attachment_id}": (Perm.CHAT_USE,),
     "POST /chat/stream": (Perm.CHAT_USE,),
+    # /chat-preferences (GDS: kişinin genel sohbet tercihi)
+    "GET /chat-preferences": (Perm.CHAT_USE,),
+    "PUT /chat-preferences": (Perm.CHAT_USE,),
     # /collections
     "GET /collections": (Perm.COLLECTIONS_VIEW,),
     "POST /collections": (Perm.COLLECTIONS_MANAGE,),
