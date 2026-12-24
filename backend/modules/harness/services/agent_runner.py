@@ -49,6 +49,7 @@ from modules.harness.ports import (
     RunLog,
     Sandbox,
     SandboxPolicy,
+    SavedReasoning,
     SearchGateway,
     TaskAutonomy,
     TenantLimits,
@@ -147,35 +148,34 @@ class AgentRunner:
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
                  browser: BrowserMcp | None = None, user_tokens: UserTokens | None = None,
                  wait_phrases: WaitPhraseSource | None = None, zones: TenantTimezones | None = None,
-                 web_search: WebSearchPorts | None = None, presentation: PresentationPorts | None = None) -> None:
+                 web_search: WebSearchPorts | None = None, presentation: PresentationPorts | None = None,
+                 saved_reasoning: SavedReasoning | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi) — zorunlu:
         sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
         rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5). `model_sampling`: rol → modelin örnekleme
         şeması (MAY); verilmezse asistanın gelişmiş değerleri gönderilmez. `model_reasoning`: rol → düşünme (RE).
+        `saved_reasoning`: kişinin genel sohbet seviyesi (GDS; yoksa kurumunki).
         `model_vision` / `images`: rol → resim girdisi ve resim kuralı (GR); verilmezse resimli istek 422."""
         if model_context is None:
             raise TypeError("AgentRunner: model_context gerekli (models.toml)")
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
         self._model_name, self._model_vision, self._images = model_name, model_vision, images or ImageInput(limits)
         self._store, self._skills = store, skills or {}
-        self._mcp_directory, self._mcp_tools = mcp_directory, mcp_tools
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
         self._run_log = run_log              # koşu özeti (ADR-031); yoksa kaydedilmez
         self._user_tokens = user_tokens      # kişi başına aylık bütçe (KK); yoksa denetlenmez
         self._clock = TenantClockSource(now, zones)   # kurumun saat dilimi (DZ3 A5)
         self._model_context = model_context
         self._pending = pending              # onaylı yazma (ADR-040); yoksa yazma araçları verilmez
-        self._harness = harness              # platform kuralları (catalog/harness/system.md, ADR-041)
         self._checkpoints = checkpoints      # kiracı → checkpointer (kesintili çalıştırma, ADR-044 / ADR-064)
         self._mcp_hints = mcp_hints or {}    # katalog kartı → {empty, error} ipucu (araç sonucu sözleşmesi)
         self._sandbox, self._files = sandbox, files   # kod çalıştırma (ADR-042); yoksa kod araçları verilmez
         self._sandbox_domains = sandbox_domains       # ağ izin listesi (ADR-053); yoksa sandbox hep ağsız
-        self._model_fallback = model_fallback  # rol → yedek modelin adı (models.toml fallbacks, ADR-050) ya da None
-        self._calculator = calculator          # calculate aracı (simple_eval_calculator.py); yoksa araç hata döner
         # Ajan kaynakları (HS 4b): verilmezse yalnızca studio asistanı
         self._sources = sources or AgentSources((StudioAgentSource(store),))
         self._assistant_models = assistant_models   # taslakta izinli roller (inference kataloğu, H18)
-        self._resolver = AssistantResolver(store, library, limits, self._skills, self._sources, assistant_models)
+        self._resolver = AssistantResolver(store, library, limits, self._skills, self._sources, assistant_models,
+                                           saved_reasoning=saved_reasoning, model_reasoning=model_reasoning)
         setup = ToolSetup(models, limits, model_name, mcp_directory, mcp_tools, self._mcp_hints, sandbox, files,
                           sandbox_domains, browser,     # tarayıcı (TA): sandbox + MCP istemcisi varsa
                           web_search, self._clock.local,   # web araması (WA): kurulumda açıksa; ay kurumun saatiyle

@@ -30,6 +30,7 @@ from modules.conversations.contract import Threads
 from modules.harness.adapters.catalog_files import load_harness
 from modules.harness.adapters.litellm import LiteLLMGateway
 from modules.harness.adapters.litellm_mcp import LiteLLMMcpClient
+from modules.harness.adapters.pg_memory import PgSavedReasoning
 from modules.harness.adapters.pg_pending_actions import PgPendingActions
 from modules.harness.adapters.pg_run_log import PgRunLog
 from modules.harness.adapters.pg_runs import PgRunStore
@@ -48,6 +49,7 @@ from modules.harness.ports import (
     McpTools,
     ModelGateway,
     PendingActions,
+    SavedReasoning,
     SearchGateway,
     TenantGuard,
     TenantLimits,
@@ -165,7 +167,8 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        browser=build_browser(s, getattr(state, "sandbox", None)),
                        wait_phrases=wait_phrases(state), zones=PgTenantTimezones(state.sessions),
                        web_search=getattr(state, "web_search", None),               # WA: kurulumda açıksa
-                       presentation=getattr(state, "presentation", None))           # SM: docgen bağlıysa
+                       presentation=getattr(state, "presentation", None),           # SM: docgen bağlıysa
+                       saved_reasoning=PgSavedReasoning(state.sessions))            # GDS: kişinin düşünme seviyesi
 
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict[str, Any]],
@@ -203,13 +206,14 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
                       skills: dict[str, Any], saver: Any, stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
                       *, search: SearchGateway | None = None, library: Library | None = None,
                       web_search: WebSearchPorts | None = None, reasoning: ReasoningSpec | None = None,
-                      vision: VisionSpec | None = None) -> AgentRunner:
+                      vision: VisionSpec | None = None, saved_reasoning: SavedReasoning | None = None) -> AgentRunner:
     """Motor ölçümü (evals/patterns, AM3): gerçek model + gerçek motor (`AgentRunner`) + ürünün platform
     kuralları (`catalog/harness/system.md`), sahte bağlı sistem ve depo; doküman parçaları `search` / `library` (RM);
     `web_search`: sahte, deterministik web sonucu (WA; Brave çağrılmaz, kurum bayrağı `limits`'ten). `reasoning`:
     ölçülen modelin düşünme yeteneği (RE; katalogdaki tablo) — her rol aynı modele gider; verilmezse asistanın
     seviyesi gönderilmez (bugünkü davranış). `vision`: ölçülen modelin resim girdisi (GR; katalogdaki tablo) — API
-    resmi (`data:`) ürünün temizleyicisiyle ana model çağrısına gider; verilmezse resimli istek 422 (bugünkü)."""
+    resmi (`data:`) ürünün temizleyicisiyle ana model çağrısına gider; verilmezse resimli istek 422 (bugünkü).
+    `saved_reasoning`: kişinin genel sohbet seviyesi (GDS); verilmezse kurumun değeri (bugünkü)."""
     async def checkpoints(tenant_id: uuid.UUID) -> Any:
         return saver
 
@@ -248,7 +252,7 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
                        harness=load_harness(INFRA_DIR.parent / "catalog" / "harness" / "system.md"),
                        model_name=lambda role: model_name, model_context=lambda role: context, web_search=web_search,
                        model_reasoning=lambda role: reasoning, model_vision=lambda role: vision,
-                       images=ImageInput(limits, cleaner))
+                       images=ImageInput(limits, cleaner), saved_reasoning=saved_reasoning)
 
 
 def get_agent_runner(

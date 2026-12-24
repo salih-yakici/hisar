@@ -286,8 +286,9 @@ def portal_general_assistant(settings: GeneralAssistantSettings, collections: tu
     Grafik (`charts`): `chart` biçim skill'inin yönergesi talimata (kurum talimatından önce). Sunum (`presentations`;
     kurumun sunum izniyle birlikte, çağıran birleştirir): `create_presentation` ve `presentation` görev skill'i; aracı
     modele verme kararı yine `ToolSetup.presentation`'da (kurulum, kanal, kurum). `skills`: platform skill'leri
-    (bulunamayan seçilmez); ikisi kapalıyken talimat ve araçlar bugünküyle aynı. Düşünme seviyesi kurumun ayarından
-    (RE; boş → gönderilmez); öteki kanalların genel asistanı (`general_assistant`) seviye taşımaz.
+    (bulunamayan seçilmez); ikisi kapalıyken talimat ve araçlar bugünküyle aynı. Düşünme seviyesi `settings`'ten
+    (RE; kurumun değeri, kişi seçtiyse çözücü onunkini yazar, GDS; boş → gönderilmez); öteki kanalların genel
+    asistanı (`general_assistant`) seviye taşımaz.
     `project`: kişisel projenin talimatı (KPA; çağıran kurumun kısıtıyla kırpar), yetenek bölümlerinden sonra, kurum
     talimatından önce; boşken talimat bugünküyle bayt bayt aynı. Talimatın parçası olduğundan plan taslağına ve alt
     görevlere de geçer (`narrowed`), kurum talimatı gibi. Paylaşılmışsa (PPY) kullanıcı belleği bu koşuda kapalı:

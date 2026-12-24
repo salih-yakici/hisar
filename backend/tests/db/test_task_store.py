@@ -158,7 +158,7 @@ async def test_reasoning_choice_shares_the_settings_record_and_stays_with_its_ow
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from hisar_core.db import tenant_session
-    from modules.harness.adapters.pg_memory import PgMemoryRepository
+    from modules.harness.adapters.pg_memory import PgMemoryRepository, PgSavedReasoning
     from modules.harness.ports import MemoryPreferences
     from modules.harness.services.long_memory import settings_prefix
 
@@ -176,6 +176,8 @@ async def test_reasoning_choice_shares_the_settings_record_and_stays_with_its_ow
         await repo.save_preferences(mine, "settings", {"off": False})
         assert await repo.reasoning_preference(mine, "settings") == "high"
         assert await repo.reasoning_preference(other, "settings") is None                      # başka kişi
+    saved = PgSavedReasoning(sessions)                     # koşu tarafının okuması (agent-service, runs-worker)
+    assert (await saved(acme, mine, "settings"), await saved(globex, mine, "settings")) == ("high", None)
     async with tenant_session(sessions, globex) as s:
         for claimed in (globex, acme):                     # süzgeç; süzgeç yanlış kurumla çağrılsa da RLS
             assert await PgMemoryRepository(s, claimed).reasoning_preference(mine, "settings") is None

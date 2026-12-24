@@ -52,6 +52,7 @@ from modules.harness.ports.memory import MemoryNotes as MemoryNotes
 from modules.harness.ports.memory import MemoryPreferences as MemoryPreferences
 from modules.harness.ports.memory import MemoryScope as MemoryScope
 from modules.harness.ports.memory import MemoryUnit as MemoryUnit
+from modules.harness.ports.memory import SavedReasoning as SavedReasoning
 from modules.harness.ports.tasks import TaskAutonomy as TaskAutonomy
 from modules.harness.ports.tasks import TaskRepository as TaskRepository
 from modules.harness.ports.tasks import TaskRunStarter as TaskRunStarter

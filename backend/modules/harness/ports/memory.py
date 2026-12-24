@@ -52,6 +52,13 @@ class MemoryNotes(Protocol):
         ...
 
 
+class SavedReasoning(Protocol):
+    """Koşu tarafının okuması (GDS): kişinin düşünme seviyesinin saklı adı; seçmediyse None. Bellek deposundan ayrı:
+    bellek kapalıyken de okunur."""
+
+    async def __call__(self, tenant_id: UUID, prefix: str, key: str) -> str | None: ...
+
+
 class MemoryUnit(Protocol):
     @property
     def memory(self) -> MemoryNotes: ...

@@ -23,7 +23,8 @@ def _state():
 def _wiring(runner: AgentRunner) -> dict:
     engine = runner._engine
     return {"context": runner._model_context("strong"), "stores": engine._stores,
-            "members": type(engine._members).__name__, "autonomy": type(engine._prepare._autonomy).__name__}
+            "members": type(engine._members).__name__, "autonomy": type(engine._prepare._autonomy).__name__,
+            "saved_reasoning": type(runner._resolver._saved_reasoning).__name__}
 
 
 def test_chat_and_worker_share_one_wiring_with_model_context():
@@ -35,6 +36,7 @@ def test_chat_and_worker_share_one_wiring_with_model_context():
     assert worker == chat
     assert worker["context"] == catalog(s.models_file, s.model_backend).model("strong").context
     assert worker["stores"] is store                       # bellek (AM5) sohbette de bağlı
+    assert worker["saved_reasoning"] == "PgSavedReasoning"      # kişinin düşünme seviyesi (GDS)
     assert worker["members"] == "PgMemberCheck" and worker["autonomy"] == "PgTaskAutonomy"
 
 
@@ -64,6 +66,7 @@ def test_runner_cleans_assistant_reasoning_with_catalog_capability(monkeypatch):
     expected = {m.role: m.reasoning for m in catalog(s.models_file, s.model_backend).available_models(None)}
     assert {role: lookup(role) for role in expected} == expected
     assert lookup("embedding") is None and lookup("yok") is None
+    assert {role: build_runner(state)._resolver._model_reasoning(role) for role in expected} == expected      # GDS
     monkeypatch.setenv("MODEL_BACKEND", "vllm")
     get_agent_settings.cache_clear()
     try:
