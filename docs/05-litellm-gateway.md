@@ -59,11 +59,12 @@ bulmaz, isteği geçirir.
 
 `turn_off_message_logging: true` kritik: istek ve cevap içeriği Langfuse'a gitmez,
 yalnızca meta veri gider (içerik `redacted-by-litellm` olarak görünür — doğrulandı).
-Bu ayar hata metnini kesmez: istisna iletisi konteyner loguna, Langfuse hata izine (`span.record_exception`) ve
-harcama kaydının hata alanına aynen gider. `redact_messages_in_exceptions: true` (LHR) LiteLLM'in hata
-iletisine eklediği ``Messages: `<ilk 100 karakter>` `` önizlemesi içindir: önizleme `litellm_debug_info`'dadır, yalnız
-DEBUG loguna ve uyarı kanalına (Slack / Teams `alerting`) çıkar; bu ayar oradan kaldırır. Konteyner logu, Langfuse ve
-harcama kaydı istisna metnini (`str(e)`) taşır; bu yol K1 A (dış uç kapalı) ve harcama süzgeciyle ele alınır.
+Bu ayar hata metnini kesmez: istisna iletisi konteyner loguna (Loki) ve harcama kaydının hata alanına aynen gider;
+hatalı isteğin izi Langfuse'a gönderilmez (`failure_callback: []`, GTI K2). `redact_messages_in_exceptions: true` (LHR)
+LiteLLM'in hata iletisine eklediği ``Messages: `<ilk 100 karakter>` `` önizlemesi içindir: önizleme
+`litellm_debug_info`'dadır, yalnız DEBUG loguna ve uyarı kanalına (Slack / Teams `alerting`) çıkar; bu ayar oradan
+kaldırır. Konteyner logu ve harcama kaydı istisna metnini (`str(e)`) taşır; bu yol K1 A (dış uç kapalı) ve harcama
+süzgeciyle ele alınır.
 `general_settings.disable_error_logs` bilerek eklenmez (LHR K5: portal analitiğindeki "Hatalı" oranını ve kopan
 akışın kısmi harcamasını siler); harcama kaydında kalan hata metni LiteLLM'in kendi süzgecinden
 geçer, süzgeç yalnızca `store_prompts_in_spend_logs` kapalıyken çalışır (yapılandırma dosyasında ikisi de sabit;
@@ -119,33 +120,57 @@ bağımsızdır. Engel bugünkü yanıtla döner: `Content blocked: image_input 
 `details` `[{field: "rule", issue: "image_input"}, {field: "side", issue: "input"}]`;
 `hisar_core.gateway_errors.block_error`). Her koruyucu yalnızca kendisine gelen satırları görür: sistem satırındaki
 resmi `hisar-koruma-yonlendir` engeller; "tüm roller" üç aşamanın birleşimidir. Resmin içeriği denetlenmez (K4); adres ve
-bayt loglanmaz (logda kurum ve neden). Bu katman tek başına yeterli değildir: LiteLLM 1.103.4 yalnız resimli
-(metinsiz) istekte korumayı hiç çağırmaz (`guardrail_translation/handler.py:138`) ve servis erişilemezse istek
+bayt loglanmaz (logda kurum ve neden). Bu katman tek başına yeterli değildir: LiteLLM yalnız resimli
+(metinsiz) istekte istek denetimini hiç çağırmaz (`guardrail_translation/handler.py:138`; 1.103.4, 1.103.11'de aynı,
+2026-12-24; cevap denetimi çalışır) ve servis erişilemezse istek
 `fail_open` geçer; asıl yaptırım agent-service (`ChatService.run`) ve harness'tadır (docs/07).
 
-**Koruma belirteci ve izler (ADR-104 Ek 5):** LiteLLM gelen başlıkları istek üst verisinde tutar (`metadata.headers`,
-`proxy_server_request.headers`; yalnızca kimlik başlıklarını gizler). Langfuse'a giden OTEL izi standart günlük üst
-verisinin tamamını span'in `metadata` özniteliğine yazar (`integrations/arize/_utils.py`); bu üst verideki
-`requester_custom_headers`, `litellm_enterprise` kuruluyken adı `x-` ile başlayan **bütün** istek başlıklarını taşır
-(`litellm_enterprise/litellm_core_utils/litellm_logging.py`, `litellm/types/utils.py` "custom (`x-`) headers";
-LiteLLM 1.103.4 kaynağı ve konteynerde deneme, 2026-12-10). `turn_off_message_logging` yalnızca iletileri ve cevabı
-gizler. Bu yüzden eski ad `x-hisar-guard-token` ize yazılıyordu (bu bölümün önceki "belirteç ize yazılmaz" cümlesi
-yanlıştı); belirteç başlığı `x-` öneksiz `hisar-guard-token` oldu, öneksiz başlık standart üst veriye girmez.
-`extra_headers` adın biçimine bakmadan iletir. Geçişte harness yeni adı gönderir, geçit iki adı da iletir; eski adın
-kaldırılması ayrı iştir. Harcama kaydında belirteç bulunmadığı sunucuda kontrol edilir (KSD2 adım 10). Yalnızca
-LiteLLM DEBUG günlüğü başlıkları basar; geçit DEBUG'da çalıştırılmaz. Belirteç 5 dk geçerli ve yalnızca guard-service
-hedefli (`aud`).
+**Koruma belirteci ve izler (GTI, ADR-104):** LiteLLM gelen başlıkları istek üst verisinde tutar (`metadata.headers`,
+`/v1/responses` gibi uçlarda `litellm_metadata.headers`; `proxy_server_request.headers`) ve yalnızca kimlik
+başlıklarını gizler. `requester_metadata` bu üst verinin kopyasıdır, başlıkları da taşır; `langfuse_otel` standart
+günlük üst verisinin tamamını span'in `metadata` özniteliğine yazar (`integrations/arize/_utils.py`).
+`litellm_enterprise` kuruluyken adı `x-` ile başlayan başlıklar ayrıca `requester_custom_headers`'a girer. Yani önek
+belirteci izden korumaz: iki ad da (`hisar-guard-token`, geçiş adı `x-hisar-guard-token`) ize yazılıyordu (1.103.4 ve
+1.103.11 kaynağı; 1.103.11 ölçümü). `turn_off_message_logging` yalnızca iletileri ve cevabı gizler.
 
-**Geçit yükseltmesinde (koruma belirteci):** "yalnızca `x-` başlıkları ize" kuralı yeniden denetlenir; kural öneksiz
-başlıkları da kapsarsa ya da `extra_headers` öneksiz adı iletmezse eski ada dönülmez, TL'ye seçenek sunulur
-(ADR-104 Ek 5). Uyum denemesi (yükseltme kontrol listesi, CI'da değil): yeni görüntünün LiteLLM konteynerinde
-`python -I -c` ile `litellm.litellm_core_utils.litellm_logging.StandardLoggingPayloadSetup.get_standard_logging_metadata(
-metadata=None, proxy_server_request={"headers": {"hisar-guard-token": "DENEME"}})` çağrılır (durum değiştirmez);
-sonuçta (`requester_custom_headers` dahil) `DENEME` geçmemelidir. Aynı deneme başlıklar
-`metadata={"headers": {"hisar-guard-token": "DENEME"}}` yolundan verilerek de koşulur (`proxy_server_request=None`),
-sonuç aynı olmalıdır. Aynı çağrılar `x-hisar-guard-token` ile `DENEME`'yi `requester_custom_headers`'ta gösteriyorsa
-kural değişmemiştir. Geçidin geri çağırma listesi (`success_callback`, `failure_callback`, `callbacks`) değişince de bu denetim yeniden
-yapılır: yeni geri çağırma üst veriyi başka yoldan ize yazabilir.
+- **Başarılı istek:** `infra/litellm/log_redaction.py` kancası (`litellm_settings.callbacks`; LiteLLM'in loglanan
+  kopyayı maskelemek için belgelediği `logging_hook` / `async_logging_hook`) iki adı ada göre ve her derinlikte `***`
+  yapar: `litellm_params` altındaki `metadata`, `litellm_metadata`, `proxy_server_request` ve hazır günlük yükünün
+  (`standard_logging_object`) tamamı. Yalnızca loglanan kopya değişir: istek, koruma servisine iletilen başlık ve cevap
+  aynı kalır; belirteç taşımayan dal (ör. resimli gövde) kopyalanmaz.
+- **Kancanın kendi hatası:** gizlenmemiş kayıt hiçbir durumda dönmez. Önce belirteç adı taşıyan ya da içi okunamayan
+  alanlar bütünüyle atılır, ötekiler kalır (`guard_token.redact_failed`): bütçe rezervasyonu ve hazır yükün zorunlu
+  alanları atılırsa harcama satırı yazılmaz ve bütçeli anahtar 429 almaya başlar (ölçüldü). O da başarısızsa üst veri
+  boş, hazır yük yok (`guard_token.drop_failed`); bu son çarede iz ve harcama satırı kaybolur, rezervasyon açık
+  kalır ve bütçeli anahtar birkaç istek sonra 429 alır (ölçüldü). Kayıt `LiteLLM.hisar` logger'ıyla yazılır:
+  LiteLLM'in sır maskesi kendi logger ağacındadır, başka adla istisna iletisindeki belirteç günlüğe açık çıkar.
+- **Hatalı istek:** LiteLLM kancayı yalnızca başarılı istekte çağırır; bu yüzden hatalı isteğin izi Langfuse'a gitmez
+  (`failure_callback: []`, TL kararı K2). Hata geçidin JSON logunda (Loki) ve harcama kaydında kalır.
+
+`extra_headers` adın biçimine bakmadan iletir. Geçişte harness yeni adı gönderir, geçit iki adı da iletir; eski adın
+kaldırılması ayrı iştir ve kancadaki adı da siler. Harcama kaydında belirteç bulunmadığı sunucuda kontrol edilir (KSD2
+adım 10). LiteLLM DEBUG günlüğü başlıkları basar; geçit DEBUG'da çalıştırılmaz,
+`LITELLM_PRINT_STANDARD_LOGGING_PAYLOAD`, `LITELLM_OTEL_V2` ve `LITELLM_DISABLE_REDACT_SECRETS` verilmez
+(`tests/test_litellm_config.py`). Belirteç 5 dk geçerli ve yalnızca guard-service hedefli (`aud`).
+
+**Geçit yükseltmesinde (koruma belirteci):** uyum denemesi yeni görüntüyle, geçici konteynerde ve sahte değerle koşulur
+(yükseltme kontrol listesi, CI'da değil). Geri çağırma listesi (`success_callback`, `failure_callback`, `callbacks`)
+değişince de yinelenir: yeni geri çağırma üst veriyi başka yoldan ize yazabilir. Biri tutmazsa yükseltme durur, eski ada
+dönülmez, TL'ye seçenek sunulur (ADR-104).
+
+1. **Kancanın çağrı yerleri:** `litellm/litellm_core_utils/litellm_logging.py` içinde `callback.logging_hook` ve
+   `callback.async_logging_hook` yalnızca başarı gövdelerinde (`_success_handler_body`, `_async_success_handler_body`),
+   geri çağırma döngüsünden önce ve hazır yük kurulduktan sonra çağrılıyor (1.103.11: `:2678`, `:2684`, `:3247`,
+   `:3256`).
+2. **İz:** geçit bu yapılandırmayla, sahte modele ve `LANGFUSE_HOST` olarak sahte OTLP alıcısına bağlanır. Belirteç
+   başlığı `DENEME`, yanında `x-deneme: KONTROL` ile akışsız, akışlı ve `/v1/responses` isteği gönderilir, iki ad ayrı
+   ayrı. İzde `DENEME` 0, `KONTROL` en az 1 (hazır yük ve `requester_metadata` dahil); koruma servisine giden istekte
+   belirteç `***` değil, gerçek değeriyle. Kırmızı örnek: `callbacks` satırı kaldırılınca `DENEME` > 0.
+3. **Hatalı istek:** girdi engeli ve model hatası iz üretmiyor, harcama satırı yazılıyor.
+4. **Kancanın hatası ve sır maskesi:** `log_redaction.redact_record` JWT biçimli değer taşıyan bir istisna yükseltecek
+   biçimde değiştirilir. İzde ve günlükte değer 0, `guard_token.redact_failed` tek satır JSON ve değerin yerinde
+   `REDACTED`; istek başına span ve harcama satırı sayısı kancasız koşuyla aynı.
+5. **İletim:** `extra_headers` öneksiz adı koruma servisine iletiyor.
 
 ### Koruma yargıcı (KS, ADR-104)
 
@@ -303,7 +328,7 @@ uygulanır ve o cevabı koruma iletisiyle değiştirir (`content_blocked`, K5).
   açık kurumda akışsız argümanı maskeliyordu, bu davranış TL kararıyla kalktı.
 - Asistan yolunda koruma geçitte: koruma servisi düşerse (K3) argüman denetlenmeden geçer (açık-hata kuralı).
 
-**Yollar (LiteLLM 1.103.4, deneme + kaynak):**
+**Yollar (LiteLLM 1.103.4, deneme + kaynak; 1.103.11'de aynı, sahte modelle deneme 2026-12-24):**
 
 | Yol | Girdi (maske / engel) | Çıktı akışsız | Çıktı akışlı | Bugünkü içerik filtresiyle |
 |---|---|---|---|---|
@@ -319,9 +344,10 @@ girmeden modele gidebiliyordu ve biçimsiz istem LiteLLM'in hata iletisine (`pro
 açık kalır; iç ağdan gelen biçimsiz istem logda kalır (açık risk). Doğrulama: `make proxy-test`.
 
 **`/v1/completions` akışı (S1, belgelenmiş sınırlama; yalnızca iç ağ):** akışlı yanıtta çıktı koruma denetiminden
-geçmez; girdi ve akışsız çıktı denetlenir. Ölçüm (2026-12-09, LiteLLM 1.103.4, sahte model): bugünkü içerik
-filtresi de bu yolda akışlı çıktıyı maskelemiyor ve engellemiyor (desen ve yasaklı kelime aynen aktı; akışsızda 400 ile engelledi); yeni yapı
-bugünle eşdeğerdir, gerileme yok. Akışlı çıktı denetimi gereken müşteri `/v1/chat/completions` kullanır.
+geçmez; girdi ve akışsız çıktı denetlenir. Ölçüm (2026-12-09, LiteLLM 1.103.4, sahte model): bugünkü içerik filtresi de
+bu yolda akışlı çıktıyı maskelemiyor ve engellemiyor (desen ve yasaklı kelime aynen aktı; akışsızda 400 ile engelledi);
+yeni yapı bugünle eşdeğerdir, gerileme yok. Koruma 1.103.11'de aynı davranır (2026-12-24; eski içerik filtresi yeniden
+ölçülmedi). Akışlı çıktı denetimi gereken müşteri `/v1/chat/completions` kullanır.
 
 **İç denetim ucu:** `POST /internal/check` yalnızca portal-api'ye açık; kurum portal-api'nin oturumdan okuyup
 gövdede ilettiği kimliktir. Kaynak: Dene `try` (kaydedilmemiş taslak da; sayılmaz) ya da proje talimatı kaydı
