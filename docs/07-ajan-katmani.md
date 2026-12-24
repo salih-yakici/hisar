@@ -36,8 +36,7 @@
   değil tercihtir: kurumun ya da kişinin bellek anahtarı kapalıyken ve paylaşılan projede de geçerlidir. **Yalnızca
   portal kanalı** okur; değerlendirme kanalı (`hisar_channel: eval`: kurumun değerlendirmesi, şablon ölçümü, rozet
   kararı), sesli görüşme, API anahtarı ve görev okumaz: kişinin tercihi kurumun ölçüm sonucunu ve doğrulanmış rozetini
-  etkileyemez. `evals/` genel sohbet profili portal kanalını taklit ettiği için kaydı verebilir (`build_eval_runner`
-  `saved_reasoning=`; verilmezse kurumun değeri).
+  etkileyemez.
   **Koruma belirteci (KS, ADR-104):** asistan çalıştırmasının her model çağrısı (özet, yedek, arama kipi ön kararı
   dahil) imzalı `hisar-guard-token` başlığını taşır (ADR-104 Ek 5: `x-` öneksiz, çünkü LiteLLM `x-` başlıklarını
   izleme üst verisine kopyalıyordu; geçişte guard-service eski `x-hisar-guard-token` adını da okur): iddialar kurum, asistanın kendi tanımındaki `guard_profile` ve
