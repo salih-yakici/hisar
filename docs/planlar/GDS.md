@@ -1,6 +1,6 @@
 # GDS — Genel sohbette kişi kendi düşünme seviyesini seçer
 
-**Durum: sürüm 4 (2026-12-24), TL onaylı: sesli görüşme başlangıç ekranının düzeni (`(s4)`). Sürüm 3 (`8ef8a433`) UYGUN, `34716084` onunla yazıldı: yerleşim (`(s2)`), saklama simgesi ve iki adımlı sesli görüşme başlatma (`(s3)`); K1–K3 sürüm 1'deki gibi onaylı.** Sürüm 2 (`7aa63163`) YENİDEN. Sürüm 1 (2026-12-20, `00169ddc`) tasarım kapısında UYGUN; adım 1–2 onunla yazıldı ve değişmedi. Dal `claude/gds` (main b1c4bf76). Ekler
+**Durum: sürüm 5 (2026-12-24), TL onaylı: yalnızca K3 değişti, dağıtım ölçümü beklemez (`(s5)`); kod sürüm 4'teki gibi. Sürüm 4 (`047a3733`) UYGUN: sesli görüşme başlangıç ekranının düzeni (`(s4)`). Sürüm 3 (`8ef8a433`) UYGUN, `34716084` onunla yazıldı: yerleşim (`(s2)`), saklama simgesi ve iki adımlı sesli görüşme başlatma (`(s3)`); K1–K3 sürüm 1'deki gibi onaylı.** Sürüm 2 (`7aa63163`) YENİDEN. Sürüm 1 (2026-12-20, `00169ddc`) tasarım kapısında UYGUN; adım 1–2 onunla yazıldı ve değişmedi. Dal `claude/gds` (main b1c4bf76). Ekler
 `docs/planlar/GDS-ekler.md`. **Ön koşul: GSA main'e birleşmiş olmalı** (seçici GSA'nın yazma alanına girer); "Bugün"
 ve etki haritası GSA'lı HEAD'de yeniden ölçülür. RE'nin genel sohbet kararını (K1: "genel sohbet Kapalı", seviyeyi
 kurum yöneticisi seçer) değiştirir: kişi seçer, kurumun seçimi kişinin ön değeri olur.
@@ -18,7 +18,7 @@ kurum yöneticisi seçer) değiştirir: kişi seçer, kurumun seçimi kişinin �
 - **Kapsam dışı:** asistan hedefinde kişi seçimi · seste seviye · kurum tavanı (K1) · `/v1`'de istek başına seviye · düşünme metnini gösterme · düşünme jetonu üst sınırı · E2E.
 - **K1 — Kurum yöneticisi kişinin seçimini sınırlasın mı?** Öneri: hayır; Ayarlar'daki kurum değeri kişinin ön değeri olur, kişi modelin bütün seviyelerinden seçer. RE K2 ("kurum üst sınırı yok") ile aynı; maliyeti kurumun kişi başına aylık token sınırı (`user_monthly_tokens`) zaten sınırlar. Alternatif: Ayarlar'a "Kişiler seçebilsin" anahtarı ya da "en yüksek seviye" (tavan); göç, ek ekran, RE K2'den sapma.
 - **K2 — Seçim nerede saklansın?** Öneri: sunucuda, kişi başına kalıcı (her cihazda aynı), kişinin bugünkü ayar kaydında (bellek tercihinin kaydı); yeni tablo ve göç yok. Alternatif: tarayıcıda (cihaz başına), her iletiyle gönderilir (sohbet sözleşmesine yeni alan); ya da konuşma başına (her yeni sohbette baştan).
-- **K3 — Sunucuya ne zaman?** Öneri: kod GSA'dan sonra yazılır, sunucuya RE adım 9 ölçümünden sonra gider; adım 9'da genel sohbet profilleri Düşük / Yüksek / Çok yüksek de bağlayıcı okunur (bugün "bilgi amaçlı"), geçmeyen seviye için TL'ye seçenek gelir (K1'in tavanı ya da listeden çıkarma). Alternatif: ölçümü beklemeden dağıtım; genel profiller bilgi amaçlı kalır.
+- **K3 — Sunucuya ne zaman?** Öneri: kod GSA'dan sonra yazılır, sunucuya RE adım 9 ölçümünden sonra gider; adım 9'da genel sohbet profilleri Düşük / Yüksek / Çok yüksek de bağlayıcı okunur (bugün "bilgi amaçlı"), geçmeyen seviye için TL'ye seçenek gelir (K1'in tavanı ya da listeden çıkarma). Alternatif: ölçümü beklemeden dağıtım; genel profiller bilgi amaçlı kalır. **(s5) TL kararı 2026-12-24:** önce dağıtım, sonra ölçüm. Main'e birleşir ve sunucuya çıkar; dar ölçüm (yalnız genel sohbet, dört seviye, `r=3`) dağıtımdan hemen sonra, aynı gece sunucuda başlar. Genel profiller bağlayıcı kalır (kayıt §15 GDS karar kuralı); geçmeyen ya da ölçülemeyen seviye için TL'ye seçenek gelir. O ana kadar risk yalnızca seviye seçen kişidedir; seçmeyen kurumun değeriyle, o da boşsa Kapalı ile sürer.
 - **Adım → sahip:** 0 yönetici + TL (maket) · 1 agent (kişi tercihi: kayıt, uç, 422) · 2 agent (genel sohbet çözümünde uygulanma) · 3 frontend (seçici, ayar metni) · 4 ai-quality (ölçüm boyutu kişi yolunda) · 5 yönetici (ADR eki, TL onaylı) · 6 TL (sunucu, K3).
 - **Risk:** düşük–orta. Yüksek seviyeyi çok kişi seçerse GPU yükü ve gecikme artar; uzun düşünme 8.000 jetonluk cevap sınırını doldurabilir (RE riski, ölçüm `length` oranını verir).
 
@@ -120,7 +120,7 @@ Sıra: 0 → 1 → 2 → 3 → 4 → 5 → teslim kapısı → push (TL) → 6. 
 | 3 | frontend | **(s2)** Seçici ve kutu altı satır (Yerleşim), **(s3)** saklama simgesi ve iki adımlı başlatma (security şart 1–9), kayıt ve hata, Ayarlar yardım metni, docs/10 | `frontend/src/{features/conversations,components/shared,lib/models,features/tenant}` | vitest (var / yok, asistanda yok, PUT, 422, kurum etiketi), RE tüketicilerinin testleri, kural testleri, ekran görüntüsü |
 | 4 | ai-quality | Genel profilde seviyenin kişi kaydından da verilebilmesi (çözücüden geçen yol). Set, eşik, taban değişmez. | `evals/` | `--dry-run`, `test_eval_patterns.py`, `test_evals_import.py` |
 | 5 | yönetici (TL onaylı) | ADR-026 eki GDS (`GDS-ekler.md` §1) | `docs/adr/README.md` | — |
-| 6 | TL | Sunucu: RE adım 9 sonrasında dağıtım (K3) | sunucu | rapor |
+| 6 | TL | Sunucu: **(s5)** dağıtım, ardından aynı gece dar ölçüm (K3) | sunucu | rapor |
 
 - Göç yok. Yeni kısıt anahtarı yok. ADR-098 ek 2: adım 1 commit'inde ön yüz `npx tsc -b --noEmit` ve
   `npx vitest run src/i18n-keys.test.ts src/enum-maps.test.ts` yeşil.
@@ -129,7 +129,7 @@ Sıra: 0 → 1 → 2 → 3 → 4 → 5 → teslim kapısı → push (TL) → 6. 
 
 - Kabul 1: vitest + ekran görüntüsü. Kabul 2: DB ve API testleri (cihazdan bağımsız sunucu kaydı, kişi ayrımı, üye
   silmede kayıt gider). Kabul 3: çözücü birim testleri (kanal ve öncelik). Kabul 4: RE'nin düşünme metni testleri
-  teslimde koşar. Kalite: sunucuda, TL, RE adım 9 ile (K3); yerelde ölçüm yok.
+  teslimde koşar. Kalite: sunucuda, TL, **(s5)** dağıtımdan sonra dar ölçümle (K3); yerelde ölçüm yok.
 
 ### İzleme
 
@@ -144,3 +144,4 @@ Sıra: 0 → 1 → 2 → 3 → 4 → 5 → teslim kapısı → push (TL) → 6. 
 - **Sürüm 2 (2026-12-24):** TL "Acaba asistan seçme ve düşünme kutuları chat kutusunun hemen altında mı olsa, yani kutunun içi yerine altta olması daha clean bir tasarım olmaz mı ?"; güncel maket ve iki ayrıntı (yalnız "i" simgesi, proje etiketi) için "Evet güncel maketler uygun beğendim". Arka uç, sözleşme, ölçüm ve K1–K3 değişmedi.
 - **Sürüm 3 (2026-12-24):** denetmen sürüm 2'ye YENİDEN dedi (simge, SBN security şart 1 ile çelişiyordu; kayıt §6). TL "Yalnızca 'i' simgesi olsun" (§7); security'nin risk kabulü gerektirmeyen yolu iki adımlı başlatma (§8); TL "Uygun, önce not sonra başlat (Önerilen)" (§9). Arka uç, sözleşme, ölçüm ve K1–K3 değişmedi.
 - **Sürüm 4 (2026-12-24):** gerçek ekran görüntüsünde başlangıç ekranı boş kaldı (denetmen notu 14 bunun için istemişti). TL maketi onayladı: "Uygun, maketteki gibi olsun (Önerilen)" (kayıt §11). Başka değişiklik yok.
+- **Sürüm 5 (2026-12-24):** TL "tamam uyumadan arka planda koşalım, önce arayüzü güncelleyelim, sonra tam koşuyu başlatalım sürsün". Yalnız K3'ün sırası değişti; kabul 1–4, kod, sözleşme, set, eşik ve karar kuralı aynı.
