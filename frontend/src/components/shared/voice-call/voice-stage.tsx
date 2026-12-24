@@ -55,7 +55,11 @@ export function VoiceStage({
           <>
             <span
               aria-hidden
-              className="mx-auto grid size-20 shrink-0 place-items-center rounded-full bg-linear-135/srgb from-(--avatar-navy-from) to-(--avatar-navy-to) text-on-media sm:size-28"
+              className={cn(
+                "mx-auto grid size-20 shrink-0 place-items-center rounded-full bg-linear-135/srgb from-(--avatar-navy-from) to-(--avatar-navy-to) text-on-media sm:size-28",
+                // Dar ekranda yer hata iletisinin ve notun: ikisi birlikte görünsün
+                failed && "max-sm:hidden"
+              )}
             >
               <AudioLinesIcon className="size-8 sm:size-11" />
             </span>

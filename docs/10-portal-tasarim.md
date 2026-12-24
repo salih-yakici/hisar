@@ -511,7 +511,7 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 - **Düşünme seçicisi (GDS):** genel sohbette (kişisel ve paylaşılan proje sohbetleri dahil) kişi modelin cevaptan önce ne
   kadar düşüneceğini seçer. Seçenekler genel sohbetin rolünün modelinden, başta "Kurumun seçimi (<seviye>)" (Ayarlar ›
   Genel asistan'daki değer, boşsa modelin varsayılanı); menüde "Yüksek seviye daha uzun sürer ve daha çok jeton
-  harcar.". Seçim kişiye kalır (`GET/PUT /chat-preferences`, `null` = kurumun seçimi), sonraki iletiden uygulanır.
+  harcar.". Seçim kişiye kalır (`GET/PUT /chat-preferences`, `null` = kurumun seçimi), kaydedildikten sonraki iletiden uygulanır.
   Hemen görünür; kaydedilemezse eski seçim döner, nedeni düğmenin altında (422'de "Bu model bu düşünme seviyesini
   desteklemiyor"). Tercih okunamazsa hata ve "Tekrar dene". Asistan ve koleksiyon hedefinde, yeteneği olmayan modelde ve
   kurum ayarı okunamadığında yok. Dar ekranda "Düşünme" yazısı gizli, erişilebilir ad tam. Liste yukarı açılır; Esc

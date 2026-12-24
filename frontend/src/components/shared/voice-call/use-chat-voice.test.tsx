@@ -100,10 +100,14 @@ describe("Sohbet ekranında iki adım (GDS Kabul 1b)", () => {
   it("mikrofon hatası ortalanmış ekranda, not durur; yeniden açılınca silinir (sürüm 4)", async () => {
     render(<Host voice={{ start: vi.fn(), note: NOTE, title: "Genel asistanla sesli görüşme", call: true }} />)
     open()
+    const icon = () => screen.getByRole("heading").previousElementSibling
+    expect(icon()).not.toHaveClass("max-sm:hidden")
     click("Görüşmeyi başlat")
     expect(await screen.findByRole("alert")).toHaveTextContent("Mikrofon bulunamadı")
     expect(screen.getByRole("heading", { name: "Genel asistanla sesli görüşme" })).toBeInTheDocument()
     expect(screen.getByText(NOTE)).toBeInTheDocument()
+    // Dar ekranda simge notun yerini almaz
+    expect(icon()).toHaveClass("max-sm:hidden")
     await back()
     open()
     expectClean()
