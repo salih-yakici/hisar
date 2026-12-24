@@ -19,8 +19,8 @@ import { formatCompact } from "@/features/analytics/metrics"
 import { CHANNEL_COLORS } from "@/features/analytics/overview"
 import { lookup } from "@/lib/lookup"
 import type { UsagePatterns } from "@/features/analytics/types"
-import { ChartTooltip } from "@/features/analytics/components/chart-tooltip"
-import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
+import { ChartTooltip } from "@/lib/charts/chart-tooltip"
+import { AXIS_TICK, GRID } from "@/lib/charts/chart-theme"
 
 export function ChannelChart({
   rows,

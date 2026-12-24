@@ -63,13 +63,14 @@ describe("sihirbaz › Davranış: katlı bölümler (SAS)", () => {
     expect(screen.getByRole("combobox", { name: "Model" })).toBeInTheDocument()
     expect(screen.getByRole("combobox", { name: "Çıktı biçimi" })).toBeInTheDocument()
     expect(screen.getByRole("textbox", { name: "Talimat (sistem promptu)" })).toBeInTheDocument()
-    expect(screen.queryByRole("checkbox", { name: /Uzun işte plan yap/ })).toBeNull()
+    expect(screen.queryByRole("checkbox", { name: /Kullanıcı belleği/ })).toBeNull()
 
     const work = screen.getByRole("button", { name: /Çalışma biçimi/ })
     expect(work).toHaveAttribute("aria-expanded", "false")
-    expect(work).toHaveTextContent("1 / 6 seçili") // akış varsayılan açık
+    expect(work).toHaveTextContent("1 / 3 seçili") // akış varsayılan açık; plan ayrı bölümde (PY), alt görevler Yetenekler'de (ATA K2)
     await user.click(work)
-    expect(screen.getByRole("checkbox", { name: /Uzun işte plan yap/ })).toBeInTheDocument()
+    expect(screen.getByRole("checkbox", { name: /Kullanıcı belleği/ })).toBeInTheDocument()
+    expect(screen.queryByRole("checkbox", { name: /İşi alt görevlere böl/ })).toBeNull()
   })
 
   it("Gelişmiş başlığında güncel değerler; kapalıyken yaratıcılık ve tur alanı yok", () => {

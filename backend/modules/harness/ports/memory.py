@@ -2,14 +2,25 @@
 tablosu), kısıtlar ve denetim kaydı."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
 from hisar_core.limits import LimitsService
 from modules.platform.contract import AuditLog
+
+# Kişinin bellek tercihi tek kayıtta (ADR-084; GY eki): alan adları. Kayıt ya da alan yoksa kapalı
+PREF_OFF, PREF_GENERAL_CHAT = "off", "general_chat"
+
+
+@dataclass(frozen=True)
+class MemoryPreferences:
+    """`off`: kişinin bütün kullanıcı notları kapalı. `general_chat`: genel sohbette kullanıcı notu açık (kişi açar)."""
+    off: bool = False
+    general_chat: bool = False
 
 
 class MemoryNotes(Protocol):
@@ -27,9 +38,11 @@ class MemoryNotes(Protocol):
         """Bir not (anahtar) ya da ad alanının tamamı."""
         ...
 
-    async def is_off(self, prefix: str, key: str) -> bool: ...
+    async def preferences(self, prefix: str, key: str) -> MemoryPreferences: ...
 
-    async def set_off(self, prefix: str, key: str, *, off: bool) -> None: ...
+    async def save_preferences(self, prefix: str, key: str, changes: Mapping[str, bool]) -> None:
+        """Verilen alanlar yazılır, kayıttaki öbür alanlar korunur."""
+        ...
 
 
 class MemoryUnit(Protocol):

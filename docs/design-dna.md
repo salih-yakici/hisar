@@ -147,8 +147,8 @@ yanında tek cümle ve tek eylem; arama sonucu boşken görsel yok.
 **Formlar** tek sütun; etiket üstte, yardım altta, hata hemen altta. Çok alanlı akış modala konmaz.
 **Kod ve anahtarlar** mono, ikincil yüzeyde, kopyala düğmesiyle. **Grafikler** recharts; renkler
 yalnızca `--chart-*`, eksenler `muted-foreground`, ızgara `border`. Tek tema dosyası
-`features/analytics/chart-theme.ts` (`AXIS_TICK`, `GRID`, `TOOLTIP_STYLE`, `CHART_PALETTE`); grafik bileşenleri değeri
-yeniden yazmaz.
+`lib/charts/chart-theme.ts` (`AXIS_TICK`, `GRID`, `TOOLTIP_STYLE`, `CHART_PALETTE`), ipucu `lib/charts/chart-tooltip.tsx`;
+grafik bileşenleri değeri yeniden yazmaz.
 
 ## Yapılmayacaklar
 

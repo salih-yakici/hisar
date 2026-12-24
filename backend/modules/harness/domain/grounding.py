@@ -13,12 +13,14 @@ from typing import Any
 
 from modules.harness.domain.agent import Step
 from modules.harness.domain.assistant import AssistantDefinition
+from modules.harness.domain.clarify import CLARIFY_STEP
 from modules.harness.domain.subtask import SUB_TASK_STEP
 from modules.harness.domain.web_search import LIMIT_NOTE, WEB_SEARCH
 
 DOCUMENT_READS = ("search_documents", "get_document")
-# Kaynak üretmeden de dayanaklı cevap verebilen araçlar ve adımlar: başarılıysa koruma devreye girmez
-GROUNDED_WITHOUT_SOURCES = ("list_documents", "calculate")
+# Kaynak üretmeden de dayanaklı cevap verebilen araçlar ve adımlar: başarılıysa koruma devreye girmez (netleştirme
+# sorusu doküman iddiası değildir, PY)
+GROUNDED_WITHOUT_SOURCES = ("list_documents", "calculate", CLARIFY_STEP)
 GROUNDED_PREFIXES = ("mcp:", "assistant:", SUB_TASK_STEP)
 # Yalnızca sonuç bulduysa dayanak (WA, ADR-107 Karar 6): sıfır sonuç boş adım; sınır, sağlayıcı ve maskeleme hatası
 # başarısız adım — ikisi de dayanak sayılmaz

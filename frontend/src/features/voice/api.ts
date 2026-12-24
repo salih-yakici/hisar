@@ -16,9 +16,7 @@ import type {
   PhraseCheck,
   Reading,
   Synthesis,
-  Transcript,
   VoiceAction,
-  VoiceAvailability,
   VoiceProfile,
   VoiceProfileInput,
 } from "./types"
@@ -28,11 +26,10 @@ import type { components } from "@/lib/api-types.gen"
 import { voicesKeys } from "@/lib/voices/api"
 
 export const voiceKeys = {
-  availability: ["voice", "availability"] as const,
   voices: voicesKeys.all,
   reading: (text: string) => ["voice", "reading", text] as const,
   lexicon: ["voice", "lexicon"] as const,
-  library: ["voice", "library"] as const,
+  library: voicesKeys.library,
   consent: (token: string) => ["voice", "consent", token] as const,
   usage: (id: string) => ["voice", "library", id, "usage"] as const,
   batches: ["voice", "batches"] as const,
@@ -40,12 +37,6 @@ export const voiceKeys = {
   transcript: (batch: string, item: string) => ["voice", "batches", batch, "transcript", item] as const,
   apiKeys: ["api-keys"] as const,
 }
-
-export const availabilityQueryOptions = queryOptions({
-  queryKey: voiceKeys.availability,
-  queryFn: ({ signal }) => api.get<VoiceAvailability>("/voice/availability", { signal }),
-  staleTime: STALE.catalog,
-})
 
 /** Okunuş önizlemesi: model çağrısı yok; aynı metin önbellekten. */
 export const readingQueryOptions = (text: string) =>
@@ -57,11 +48,6 @@ export const readingQueryOptions = (text: string) =>
 
 export const synthesize = (settings: SpeechSettings) =>
   apiBlob("/voice/speech", { ...settings, response_format: "wav" })
-
-export const transcribe = ({ file, language, prompt }: { file: File; language: string; prompt: string }) =>
-  apiUpload<Transcript>("/voice/transcriptions", file, {
-    fields: { ...(language ? { language } : {}), ...(prompt.trim() ? { prompt: prompt.trim() } : {}) },
-  })
 
 /** Kurum sözlüğü (S3): okuma üye, yazma owner/admin; seslendirmede en geç 60 sn'de geçerli. */
 export const lexiconQueryOptions = queryOptions({
@@ -75,12 +61,6 @@ export const updateLexiconEntry = ({ id, body }: { id: string; body: LexiconInpu
   api.put<LexiconEntry>(`/voice/lexicon/${encodeURIComponent(id)}`, body)
 
 export const deleteLexiconEntry = (id: string) => api.delete<void>(`/voice/lexicon/${encodeURIComponent(id)}`)
-
-/** Ses kütüphanesi (S4a): okuma üye, yazma owner/admin; rıza bekleyen ses ses sahibi bağlantıyı kullanınca değişir. */
-export const libraryQueryOptions = queryOptions({
-  queryKey: voiceKeys.library,
-  queryFn: ({ signal }) => api.get<VoiceProfile[]>("/voice/library", { signal }),
-})
 
 /** Sesi kullanabilecek API anahtarlarının adları (kurumun anahtar listesi; portalda görünen ad). */
 export const apiKeyNamesQueryOptions = queryOptions({

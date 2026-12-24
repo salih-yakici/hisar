@@ -23,16 +23,18 @@ import type { Perm } from "@/lib/permissions"
 import { AccessHistoryPanel } from "@/features/access/components/access-history-panel"
 import { GroupsPanel } from "@/features/access/components/groups-panel"
 import { RolesPanel } from "@/features/access/components/roles-panel"
-import { MyMemory } from "@/features/memory/components/my-memory"
+import { PresentationTemplatesPanel } from "@/features/presentations/components/presentation-templates-panel"
 import { TaskLimits } from "@/features/tasks/components/task-limits"
 import { TaskOrg } from "@/features/tasks/components/task-org"
 import { AgentInstructionsSettings } from "@/features/tenant/components/agent-instructions-settings"
 import { WaitPhrasesSettings } from "@/features/tenant/components/wait-phrases-settings"
 import { GeneralAssistantSettings } from "@/features/tenant/components/general-assistant-settings"
+import { ImageInputSwitch } from "@/features/tenant/components/image-input-switch"
 import { PublishRulesSettings } from "@/features/tenant/components/publish-rules-settings"
 import { SsoWizard } from "@/features/tenant/components/sso-wizard"
 import { TimezoneSettings } from "@/features/tenant/components/timezone-settings"
 import { getRouteApi } from "@tanstack/react-router"
+import { MyMemorySection } from "./my-memory-section"
 import { useFocusShortcut } from "./use-focus-shortcut"
 
 const route = getRouteApi("/_app/settings")
@@ -148,14 +150,32 @@ export function SettingsPage() {
             </ul>
           </nav>
           <div className="flex min-w-0 flex-col gap-6">
-            <Section section={section} perms={perms} email={me.email} />
+            <Section
+              section={section}
+              perms={perms}
+              email={me.email}
+              presentations={me.features?.presentations ?? false}
+              webSearch={me.features?.web_search ?? false}
+            />
           </div>
         </div>
       )}
     </div>
   )
 }
-function Section({ section, perms, email }: { section: SettingsSection; perms: readonly string[]; email: string }) {
+function Section({
+  section,
+  perms,
+  email,
+  presentations,
+  webSearch,
+}: {
+  section: SettingsSection
+  perms: readonly string[]
+  email: string
+  presentations: boolean
+  webSearch: boolean
+}) {
   const { t } = useTranslation()
   const history = route.useSearch()
   const navigate = route.useNavigate()
@@ -177,10 +197,15 @@ function Section({ section, perms, email }: { section: SettingsSection; perms: r
           <Anchor id="publish-rules">
             <PublishRulesSettings />
           </Anchor>
-          <Anchor id="general-assistant">
-            <GeneralAssistantSettings />
-          </Anchor>
         </div>
+        <Anchor id="general-assistant">
+          <GeneralAssistantSettings
+            canEdit={allowed("studio.assistants.manage")}
+            webSearchInstalled={webSearch}
+            presentationsInstalled={presentations}
+            perms={perms}
+          />
+        </Anchor>
         <Anchor id="wait-phrases">
           <WaitPhrasesSettings canEdit={allowed("studio.assistants.manage")} />
         </Anchor>
@@ -200,7 +225,7 @@ function Section({ section, perms, email }: { section: SettingsSection; perms: r
   else if (section === "memory")
     body = (
       <Anchor id="my-memory">
-        <MyMemory />
+        <MyMemorySection />
       </Anchor>
     )
   else if (section === "roles" && allowed("platform.roles.view"))
@@ -244,9 +269,14 @@ function Section({ section, perms, email }: { section: SettingsSection; perms: r
     body = (
       <>
         {allowed("platform.settings.manage") && (
-          <Anchor id="tenant-timezone">
-            <TimezoneSettings />
-          </Anchor>
+          <>
+            <Anchor id="tenant-timezone">
+              <TimezoneSettings />
+            </Anchor>
+            <Anchor id="image-input">
+              <ImageInputSwitch canEdit />
+            </Anchor>
+          </>
         )}
         {allowed("platform.sso.view") && (
           <Anchor id="enterprise-login" className="flex flex-col gap-4">
@@ -257,6 +287,11 @@ function Section({ section, perms, email }: { section: SettingsSection; perms: r
               </p>
             </div>
             <SsoWizard isOwner={allowed("platform.sso.manage")} />
+          </Anchor>
+        )}
+        {allowed("docgen.templates.manage") && (
+          <Anchor id="presentation-templates">
+            <PresentationTemplatesPanel installed={presentations} canEdit={allowed("docgen.templates.manage")} />
           </Anchor>
         )}
       </>

@@ -20,8 +20,11 @@ from modules.inference.contract import (
     AvailableModel,
     ModelCatalog,
     ModelState,
+    ReasoningEffort,
+    ReasoningSpec,
     SamplingName,
     SamplingParam,
+    VisionSpec,
 )
 from modules.inference.domain.catalog import parse
 
@@ -40,6 +43,10 @@ def test_available_models_are_assistant_roles_with_real_names(cat):
     assert cat.available_models(b) == models                                     # bugün kiracıdan bağımsız
     # MAY: her model rolün modelinin örnekleme şemasını taşır (asistanın Gelişmiş bölümü, studio kayıt denetimi)
     assert all(m.sampling == cat.model(m.role).sampling for m in models)
+    # RE: her model rolün modelinin düşünme yeteneğini taşır (sihirbazın Davranış adımı, studio kayıt denetimi)
+    assert all(m.reasoning == cat.model(m.role).reasoning for m in models)
+    # GR: her model rolün modelinin görme yeteneğini taşır (ek düğmesi, gönderim denetimi)
+    assert all(m.vision == cat.model(m.role).vision for m in models)
 
 
 def test_available_models_carry_the_model_sampling_schema():
@@ -49,6 +56,26 @@ def test_available_models_carry_the_model_sampling_schema():
     cat = parse(raw, "vllm")
     by_role = {m.role: m.sampling for m in cat.available_models(uuid.uuid4())}
     assert by_role["strong"] == (SamplingParam(SamplingName.TOP_K, True, 1, 100, 20),)
+
+
+def test_available_models_carry_the_model_reasoning_capability():
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    strong = raw["vllm"]["roles"]["strong"]
+    raw["vllm"]["models"][strong]["reasoning"] = {"levels": ["none", "high"], "default": "none", "suggested": "high"}
+    cat = parse(raw, "vllm")
+    by_role = {m.role: m.reasoning for m in cat.available_models(uuid.uuid4())}
+    assert by_role["strong"] == ReasoningSpec((ReasoningEffort.NONE, ReasoningEffort.HIGH), ReasoningEffort.NONE,
+                                              ReasoningEffort.HIGH)
+
+
+def test_available_models_carry_the_model_vision_capability_and_upload_side():
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    strong = raw["vllm"]["models"][raw["vllm"]["roles"]["strong"]]
+    assert strong["vision"] == {"max_images": 4, "max_side": 2048, "image_tokens": 4098}   # GR adım 3: gerçek katalog
+    cat = parse(raw, "vllm")
+    by_role = {m.role: m.vision for m in cat.available_models(uuid.uuid4())}
+    assert by_role["strong"] == VisionSpec(4, 2048, 4098)
+    assert cat.image_side() == 2048                     # yükleme kenarı katalogdan (teslim notu 9)
 
 
 def test_roles_names_and_fallbacks(cat):

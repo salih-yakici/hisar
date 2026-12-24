@@ -9,6 +9,7 @@ export type AssistantCard = Assistant | AssistantShowcase
 export const hasDefinition = (a: AssistantCard): a is Assistant => a.access !== "use"
 export type Definition = components["schemas"]["DefinitionIO"]
 export type RetrievalMode = components["schemas"]["RetrievalMode"]
+export type PlanMode = components["schemas"]["PlanMode"]
 export type AssistantCreateIn = components["schemas"]["AssistantCreateIn"]
 export type AssistantUpdateIn = components["schemas"]["AssistantUpdateIn"]
 export type AssistantDraft = components["schemas"]["AssistantDraftIn"]

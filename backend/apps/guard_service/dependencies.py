@@ -52,6 +52,7 @@ from modules.guard.ports import (
 from modules.guard.services.activity import ActivityService
 from modules.guard.services.checks import ChecksService
 from modules.guard.services.gateway import GatewayService, TeamTenants
+from modules.guard.services.image_gate import ImageGate
 from modules.guard.services.public_api import GuardApi
 from modules.guard.services.redirect_stage import RedirectStage
 from modules.guard.services.rules import PolicyLoader
@@ -172,7 +173,8 @@ def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], r
     verifier = verifier or token_verifier(settings)
     tenants = PgTenantGuard(sessions)
     gateway = GatewayService(TeamTenants(tenants), verifier.verify_claims, loader, pack, the_judge, activity,
-                             RedisStreamStates(redis), RedirectStage(RedisRedirectMemory(redis), marks))
+                             RedisStreamStates(redis), RedirectStage(RedisRedirectMemory(redis), marks),
+                             ImageGate(scope))
     checks = ChecksService(scope, pack, the_judge, activity)
     return GuardServices(gateway, checks, verifier,
                          GuardApi(scope, checks, RedisRateLimiter(redis, REDIS_PREFIX)), LiteLLMApiKeys(http, tenants),

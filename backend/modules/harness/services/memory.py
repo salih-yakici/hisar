@@ -8,7 +8,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
-from modules.harness.ports import MemoryScope
+from modules.harness.ports import PREF_GENERAL_CHAT, PREF_OFF, MemoryPreferences, MemoryScope
 from modules.harness.services.long_memory import SETTINGS_KEY, assistant_namespace, settings_namespace, user_prefix
 
 LIST_MAX = 500
@@ -78,15 +78,25 @@ class MemoryService:
                                    detail={"by": actor.subject, "count": removed})
             return removed
 
-    async def is_off(self, actor: Principal) -> bool:
-        async with self._scope(actor.tenant_id) as uow:
-            return await uow.memory.is_off(_prefix(settings_namespace(actor.tenant_id, actor.subject)), SETTINGS_KEY)
+    def _settings(self, actor: Principal) -> str:
+        return _prefix(settings_namespace(actor.tenant_id, actor.subject))
 
-    async def set_off(self, actor: Principal, *, off: bool) -> None:
+    async def preferences(self, actor: Principal) -> MemoryPreferences:
         async with self._scope(actor.tenant_id) as uow:
-            await uow.memory.set_off(_prefix(settings_namespace(actor.tenant_id, actor.subject)), SETTINGS_KEY, off=off)
+            return await uow.memory.preferences(self._settings(actor), SETTINGS_KEY)
+
+    async def save_preferences(self, actor: Principal, *, off: bool,
+                               general_chat: bool | None = None) -> MemoryPreferences:
+        """Kişinin tercihi; verilmeyen alan (`general_chat` None) kayıttaki değeriyle kalır. Dönüş saklı durum;
+        denetim ayrıntısı içeriksiz (yalnızca anahtarlar)."""
+        changes = {PREF_OFF: off} | ({} if general_chat is None else {PREF_GENERAL_CHAT: general_chat})
+        async with self._scope(actor.tenant_id) as uow:
+            await uow.memory.save_preferences(self._settings(actor), SETTINGS_KEY, changes)
+            saved = await uow.memory.preferences(self._settings(actor), SETTINGS_KEY)
             await uow.audit.append("memory.user_setting", resource="settings", actor_type="user",
-                                   detail={"by": actor.subject, "off": off})
+                                   detail={"by": actor.subject, PREF_OFF: saved.off,
+                                           PREF_GENERAL_CHAT: saved.general_chat})
+        return saved
 
     async def of_assistant(self, actor: Principal, slug: str) -> list[tuple[str, str, datetime]]:
         return await self._list(actor, self._shared(actor, slug))

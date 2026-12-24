@@ -23,6 +23,7 @@ from hisar_core.limits import Limit
 from modules.harness.contract import Channel
 from modules.harness.domain.agent import Step
 from modules.harness.domain.context import current_question
+from modules.harness.ports import PREF_GENERAL_CHAT, PREF_OFF
 
 log = logging.getLogger("hisar.agent")
 REMEMBER_USER, PROPOSE_MEMORY = "remember_user", "propose_memory"
@@ -248,11 +249,15 @@ async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any,
         if member is not None and not await member(tenant, caller.user):
             return None
         store = await stores(tenant, memory_index(embed))
-        off = await store.aget(settings_namespace(tenant, caller.user), SETTINGS_KEY)
+        saved = await store.aget(settings_namespace(tenant, caller.user), SETTINGS_KEY)
     except Exception:
         log.warning("agent.memory_open_failed", exc_info=True)
         return None
-    user_on = assistant.user_memory and not (off is not None and _value(off).get("off"))
+    prefs = _value(saved) if saved is not None else {}
+    # Kişinin tercihi (`PREF_*`): `off` her şeyi kapatır; tercihe bağlı asistanda (genel sohbet, `memory_opt_in`)
+    # kullanıcı notu yalnızca kişi açtıysa, ötekilerde kapatmadıysa
+    chosen = prefs.get(PREF_GENERAL_CHAT) is True if assistant.memory_opt_in else True
+    user_on = assistant.user_memory and chosen and not prefs.get(PREF_OFF)
     if not user_on and not assistant.assistant_memory:
         return None
     days = await limits.get(tenant, Limit.MEMORY_RETENTION_DAYS)

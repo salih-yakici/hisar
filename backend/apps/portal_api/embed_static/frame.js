@@ -165,11 +165,25 @@
       .filter(Boolean).join(" · ")
   }
 
+  /* Grafik bloğu (`hisar-chart`, SM) pencerede çizilmez, gizlenir: kapanmamış blok ve akışta yarım açılış çiti de
+   * görünmez. Konuşma geçmişine cevap olduğu gibi gider. */
+  var CHART = /```hisar-chart[\s\S]*?(```|$)/g
+  var CHART_OPEN = "```hisar-chart"
+
+  function shown(text) {
+    var s = text.replace(CHART, "")
+    var i = s.lastIndexOf("\n") + 1
+    var outside = s.slice(0, i).split("```").length % 2 === 1                // son satır başka bloğun kapanışı değil
+    if (outside && i < s.length && CHART_OPEN.indexOf(s.slice(i)) === 0) s = s.slice(0, i)
+    return s.replace(/\n{3,}/g, "\n\n").trim()
+  }
+
   function answer(data, el) {
-    if (el) el.textContent = data.answer
-    else el = bubble("bot", data.answer)
+    var text = shown(data.answer)
+    if (el) el.textContent = text
+    else el = bubble("bot", text)
     var cited = {}
-    ;(data.answer.match(/\[(\d+)\]/g) || []).forEach(function (m) { cited[m.slice(1, -1)] = true })
+    ;(text.match(/\[(\d+)\]/g) || []).forEach(function (m) { cited[m.slice(1, -1)] = true })
     var used = (data.sources || []).filter(function (s) { return cited[String(s.n)] })
     if (used.length) {
       var ol = document.createElement("ol")
@@ -276,6 +290,7 @@
     log.appendChild(typing)
     log.scrollTop = log.scrollHeight
     var live = null
+    var raw = ""
     var body = { messages: turns.slice(-20) }
     if (action) body.action = action
     stream("/embed/v1/chat/stream", body, function (event) {
@@ -291,7 +306,8 @@
           live = bubble("bot", "")
           live.setAttribute("aria-busy", "true")
         }
-        live.textContent += event.text
+        raw += event.text
+        live.textContent = shown(raw)
         log.scrollTop = log.scrollHeight
       }
     }).then(function (data) {

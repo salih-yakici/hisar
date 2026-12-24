@@ -8,16 +8,19 @@ import { errorMessage } from "@/lib/errors"
 import { useForgetAll, useMemory, useMemorySettings, useUpdateMemorySettings } from "../hooks"
 import { MemoryNotes } from "./memory-notes"
 
-/** Belleğim (AM5, KVKK): kullanıcı asistanların onun için kaydettiği notları görür, düzeltir, siler, kapatır. */
-export function MyMemory() {
+/** Belleğim (AM5, KVKK): kullanıcı asistanların onun için kaydettiği notları görür, düzeltir, siler, kapatır.
+ * `generalChatAllowed`: kurum genel sohbette kişisel belleğe izin veriyor (GY); o zaman "Genel sohbette hatırla"
+ * anahtarı da görünür (kişi başına, varsayılan kapalı). Her yazım yalnızca değişen alanı gönderir, öbürü korunur. */
+export function MyMemory({ generalChatAllowed = false }: { generalChatAllowed?: boolean }) {
   const { t } = useTranslation()
   const notes = useMemory(null)
   const settings = useMemorySettings()
   const save = useUpdateMemorySettings()
   const clear = useForgetAll()
-  const toggle = async (on: boolean) => {
+  const off = settings.data?.off ?? false
+  const update = async (body: { off: boolean; general_chat?: boolean }) => {
     try {
-      await save.mutateAsync(!on)
+      await save.mutateAsync(body)
     } catch (e) {
       toast.error(errorMessage(e))
     }
@@ -38,10 +41,29 @@ export function MyMemory() {
         <Switch
           checked={settings.data ? !settings.data.off : false}
           disabled={!settings.data || save.isPending}
-          onCheckedChange={(on) => void toggle(on)}
+          onCheckedChange={(on) => void update({ off: !on })}
         />
         {t("Asistanlar benim için not tutabilir")}
       </label>
+      {generalChatAllowed && (
+        <div className="flex flex-col gap-1">
+          <label className="flex w-fit items-center gap-3 text-sm">
+            <Switch
+              checked={settings.data?.general_chat ?? false}
+              disabled={!settings.data || off || save.isPending}
+              onCheckedChange={(on) => void update({ off, general_chat: on })}
+            />
+            {t("Genel sohbette hatırla")}
+          </label>
+          <p className="max-w-3xl text-label text-muted-foreground">
+            {off
+              ? t("Önce asistanların not tutmasını aç; kapalıyken genel asistan da hatırlamaz.")
+              : t(
+                  "Açarsan Sohbet ekranındaki genel asistan da tercihlerini not alır ve sonraki sohbetlerde kullanır. Kapalı başlar."
+                )}
+          </p>
+        </div>
+      )}
       <MemoryNotes
         assistantId={null}
         emptyText={t("Bellek açık bir asistana kalıcı bir tercihini söylediğinde burada görünür.")}

@@ -40,7 +40,6 @@ from modules.studio.contract.definition import (
     Definition,
     Delegate,
     RetrievalMode,
-    VoiceChannel,
     compose_system_prompt,
     fingerprint,
 )
@@ -65,10 +64,20 @@ from modules.studio.contract.outcome import (  # görüşme sonucu şeması (ADR
     validate_value,
     value_schema,
 )
+from modules.studio.contract.plan_mode import (  # plan modu ve iş akışı (PY)
+    DEFAULT_PLAN_MODE,
+    PLAN_MODES,
+    WORKFLOW_MAX,
+    WORKFLOW_TEXT_MAX,
+    PlanMode,
+    WorkflowStep,
+)
+from modules.studio.contract.reasoning import carries_reasoning, checked_reasoning  # düşünme seviyesi (RE)
 from modules.studio.contract.records import (
     EVENTS_CLASS,
     GENERAL_MODEL,
     GENERAL_NAME,
+    GENERAL_ROLE,
     GENERAL_SLUG,
     INFO,
     ON_COLLECTION_DELETED,
@@ -80,6 +89,8 @@ from modules.studio.contract.records import (
     AssistantLevels,
     AssistantVersion,
     GeneralAssistantSettings,
+    GeneralAssistantSetup,
+    GeneralSwitch,
     Granted,
     Issue,
     IssueKind,
@@ -141,7 +152,7 @@ from modules.studio.contract.template_catalog import (
     CatalogVersion,
     TemplateCatalogAdmin,
 )
-from modules.studio.contract.templates import Evaluation, Template, TemplateUpdate
+from modules.studio.contract.templates import Evaluation, HowItWorksStep, Template, TemplateUpdate
 from modules.studio.contract.tenant_skills import (
     ScanWarning,
     SkillContent,
@@ -150,6 +161,7 @@ from modules.studio.contract.tenant_skills import (
     SkillVersion,
     TenantSkill,
 )
+from modules.studio.contract.voice_channel import VoiceChannel  # ses kanalı (SES S6, ADR-089)
 from modules.studio.contract.wait_phrases import (
     PHRASE_MAX,
     PHRASES_MAX,
@@ -167,6 +179,12 @@ from modules.studio.contract.wait_phrases import (
 )
 
 __all__ = [
+    "DEFAULT_PLAN_MODE",
+    "PLAN_MODES",
+    "WORKFLOW_MAX",
+    "WORKFLOW_TEXT_MAX",
+    "PlanMode",
+    "WorkflowStep",
     "FieldType",
     "OutcomeField",
     "OutcomeSchema",
@@ -192,6 +210,7 @@ __all__ = [
     "FORMAT_BODY_MAX",
     "GENERAL_MODEL",
     "GENERAL_NAME",
+    "GENERAL_ROLE",
     "GENERAL_SLUG",
     "GUARD_CHOICE_FIELDS",
     "INFO",
@@ -261,8 +280,11 @@ __all__ = [
     "GeneralAssistant",
     "GeneralAssistantLookup",
     "GeneralAssistantSettings",
+    "GeneralAssistantSetup",
+    "GeneralSwitch",
     "Granted",
     "GuardProfileReferences",
+    "HowItWorksStep",
     "Issue",
     "IssueKind",
     "IssueTarget",
@@ -297,7 +319,9 @@ __all__ = [
     "body_max_for",
     "can_change_access",
     "can_use",
+    "carries_reasoning",
     "check_fields",
+    "checked_reasoning",
     "check_files",
     "check_tool_scope",
     "clean_collection_ids",

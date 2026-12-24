@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from hisar_core.errors import AppError
-from modules.studio.contract import DEFAULT_RETRIEVAL_MODE, SLUG_PATTERN, Definition
+from modules.studio.contract import DEFAULT_PLAN_MODE, DEFAULT_RETRIEVAL_MODE, SLUG_PATTERN, Definition
 
 DESCRIPTION_TODO = "Açıklama yazılacak (dışa aktarılan asistanın açıklaması boştu)."
 
@@ -37,7 +37,7 @@ def export_template(slug: str, name: str, description: str | None, definition: D
         "yazma ayarı": int(d.mcp_write or d.api_write != "off"),
     }.items() if v}
     clean = Definition(d.model, d.system_prompt, d.tools, d.temperature, d.output_format, d.max_tool_calls, skills,
-                       code_exec=d.code_exec, code_network=d.code_network, planning=d.planning,
+                       code_exec=d.code_exec, code_network=d.code_network, plan_mode=d.plan_mode, workflow=d.workflow,
                        task_memory=d.task_memory, browser=d.browser, browser_read_only=d.browser_read_only,
                        subtasks=d.subtasks,
                        plan_approval=d.plan_approval, user_memory=d.user_memory,
@@ -55,7 +55,11 @@ def export_template(slug: str, name: str, description: str | None, definition: D
         "max_tool_calls": clean.max_tool_calls, "tools": list(clean.tools), "skills": list(clean.skills),
         "code_exec": clean.code_exec,
     }
-    for flag in ("code_network", "browser", "browser_read_only", "planning", "task_memory", "subtasks", "plan_approval",
+    if clean.plan_mode != DEFAULT_PLAN_MODE:                    # plan modu ve iş akışı (PY); kapalı / boş yazılmaz
+        doc["plan_mode"] = str(clean.plan_mode)
+    if clean.workflow:
+        doc["workflow"] = [w.to_dict() for w in clean.workflow]
+    for flag in ("code_network", "browser", "browser_read_only", "task_memory", "subtasks", "plan_approval",
                  "user_memory", "assistant_memory"):
         if getattr(clean, flag):
             doc[flag] = True

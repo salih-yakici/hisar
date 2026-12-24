@@ -3,7 +3,8 @@
 Harness (LangChain `create_agent`) modeli bu sınıftan çağırır; çağrı her zaman müşterinin
 anahtarıyla, LiteLLM adaptörünün hata eşlemesi, koruma ve bütçe davranışıyla gider (ADR-009). Gövde biçimi
 öncekiyle birebir: `model`, `temperature`, `messages`, `max_tokens?`, asistanın gelişmiş örnekleme değerleri
-(`model_kwargs`, düz alan: `top_k` …), `metadata.tags`, `tools?`.
+(`model_kwargs`, düz alan: `top_k` …), düşünme seviyesi (`reasoning_effort?`, RE), `metadata.tags`, `tools?`.
+Düşünme metni (`reasoning_content` / `reasoning`) okunmaz: cevaba, akışa ve geçmişe girmez (RE, K3).
 """
 from __future__ import annotations
 
@@ -32,11 +33,12 @@ from langchain_core.tools import BaseTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import ConfigDict
 
-from hisar_core.json_values import is_object
+from hisar_core.json_values import as_object, is_object
 from modules.guard.contract import GuardInputMode
 from modules.harness.domain.caller import GUARD_INPUT, CallerKey
 from modules.harness.domain.streaming import ChunkAccumulator
 from modules.harness.ports import ModelGateway
+from modules.inference.contract import ReasoningEffort
 
 PROVIDER = "hisar"          # LangChain izlerinde sağlayıcı adı
 INJECTED_PREFIX = "hisar-injected-"
@@ -53,6 +55,9 @@ class GatewayChatModel(BaseChatModel):
     # Asistanın gelişmiş örnekleme değerleri (MAY; adı LangChain'deki gibi), `clean_sampling`'den geçmiş: ad kapalı
     # listeden (`SamplingName`), gövdeye düz alan; LiteLLM `openai/` sağlayıcısı OpenAI dışı adı `extra_body`'ye taşır
     model_kwargs: dict[str, float | int] = {}
+    # Düşünme seviyesi (RE): yalnızca ana koşu ve planlayıcı modelinde, rolün listesiyle temizlenmiş; None → alan
+    # gönderilmez (sunucu varsayılanı). Kopyalar (özet, yedek) bunu açıkça boşaltır
+    reasoning_effort: ReasoningEffort | None = None
     tags_metadata: list[str] = []      # ADR-018 kullanım etiketi
     session_id: str | None = None      # koşu kimliği (ADR-050): Langfuse izleri koşuya göre gruplanır
     end_user: str | None = None        # LiteLLM `user` (son kullanıcı ölçümü, H20 adım 8d); kiracı önekli
@@ -76,6 +81,8 @@ class GatewayChatModel(BaseChatModel):
         if self.max_tokens:
             body["max_tokens"] = self.max_tokens
         body.update(self.model_kwargs)
+        if self.reasoning_effort is not None:
+            body["reasoning_effort"] = str(self.reasoning_effort)
         metadata: dict[str, object] = {"tags": list(self.tags_metadata)}
         if self.session_id:
             metadata["session_id"] = self.session_id
@@ -133,6 +140,13 @@ class GatewayChatModel(BaseChatModel):
 
 # --- dönüşümler (OpenAI sohbet biçimi ⇄ LangChain) ----------------------------------------------------------
 def to_openai(m: BaseMessage) -> dict[str, Any]:
+    """Parça dizisi düz metne katlanır; yalnızca kullanıcı iletisindeki resim parçası (resim ara katmanının eklediği,
+    GR) parça dizisi olarak kalır. Araç, asistan ve sistem iletisinde resim parçası modele gitmez."""
+    if isinstance(m, HumanMessage) and isinstance(m.content, list) and any(_image(p) for p in m.content):
+        return {"role": "user", "content": [
+            {"type": "image_url", "image_url": {"url": str(as_object(as_object(p).get("image_url")).get("url"))}}
+            if _image(p) else {"type": "text", "text": str(as_object(p).get("text", "")) if is_object(p) else str(p)}
+            for p in m.content]}
     content = m.content if isinstance(m.content, str) else "".join(
         str(p.get("text", "")) if is_object(p) else str(p) for p in m.content)
     if isinstance(m, SystemMessage):
@@ -191,6 +205,10 @@ def to_langchain(messages: list[dict[str, Any]]) -> list[BaseMessage]:
         elif role == "system":
             out.append(SystemMessage(content=m.get("content") or ""))
     return out
+
+
+def _image(part: object) -> bool:
+    return is_object(part) and part.get("type") == "image_url" and is_object(part.get("image_url"))
 
 
 def _openai_tool(tool: Any) -> dict[str, Any]:

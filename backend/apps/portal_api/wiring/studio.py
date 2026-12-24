@@ -3,7 +3,7 @@
 from fastapi import Depends, Request
 
 from apps.portal_api.dependencies import get_scope
-from apps.shared.wiring.catalog import assistant_roles, assistant_sampling, get_model_catalog
+from apps.shared.wiring.catalog import assistant_reasoning, assistant_roles, assistant_sampling, get_model_catalog
 from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.limits import Limit
 from modules.inference.contract import ModelCatalog
@@ -31,11 +31,12 @@ def get_skills_service(request: Request, scope: PgTenantScope = Depends(get_scop
 
 def get_assistants_service(request: Request, scope: PgTenantScope = Depends(get_scope),
                            catalog: ModelCatalog = Depends(get_model_catalog)) -> AssistantDefinitionsService:
-    """studio (M4): asistan tanımı; yayın ve görünüm ayrı servisler. Model kataloğu: seçilebilen roller ve örnekleme
-    şeması (MAY)."""
+    """studio (M4): asistan tanımı; yayın ve görünüm ayrı servisler. Model kataloğu: seçilebilen roller, örnekleme
+    şeması (MAY) ve düşünme yeteneği (RE)."""
     return AssistantDefinitionsService(scope, request.app.state.catalog, request.app.state.skills,
                                        assistant_models=assistant_roles(catalog),
                                        assistant_sampling=assistant_sampling(catalog),
+                                       assistant_reasoning=assistant_reasoning(catalog),
                                        template_max_tools=request.app.state.limit_defaults[Limit.TOOLS_PER_ASSISTANT])
 
 
@@ -56,8 +57,10 @@ def get_agent_settings_service(scope: PgTenantScope = Depends(get_scope)) -> Age
     return AgentSettingsService(scope)
 
 
-def get_general_assistant_service(scope: PgTenantScope = Depends(get_scope)) -> GeneralAssistantService:
-    return GeneralAssistantService(scope)
+def get_general_assistant_service(scope: PgTenantScope = Depends(get_scope),
+                                  catalog: ModelCatalog = Depends(get_model_catalog)) -> GeneralAssistantService:
+    """Genel asistan ayarı; düşünme seviyesi genel sohbetin rolünün modelinin yeteneğiyle denetlenir (RE)."""
+    return GeneralAssistantService(scope, assistant_reasoning(catalog))
 
 
 def get_wait_phrases_service(request: Request) -> TenantWaitPhrasesService:

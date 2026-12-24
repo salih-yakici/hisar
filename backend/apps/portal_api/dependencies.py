@@ -24,7 +24,8 @@ from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.connections.adapters.redis_oauth_flows import RedisOAuthFlows
 from modules.connections.ports import ApiBridge, McpGateway, OAuthFlows, OAuthServer
 from modules.conversations.adapters.agent_client import AgentModelChatClient, AgentServiceClient
-from modules.conversations.contract import AssistantGateway, ModelGateway
+from modules.conversations.adapters.s3_images import S3ImageStore
+from modules.conversations.contract import AssistantGateway, ImageStore, ModelGateway
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_runs import HttpRuns
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
@@ -160,7 +161,8 @@ def get_features() -> dict[str, bool]:
     # Anlamsal koruyucu (AK) geçitte `guard` rolü olan kurulumda (sunucu) çalışır; Koruma ekranı bilgi kutusu
     semantic_guard = catalog(s.models_file, s.model_backend).has("guard")
     return {"chat_streaming": s.chat_streaming, "code_exec": s.sandbox_enabled, "semantic_guard": semantic_guard,
-            "browser": s.sandbox_enabled and s.browser_enabled, "web_search": s.web_search_enabled}
+            "browser": s.sandbox_enabled and s.browser_enabled, "web_search": s.web_search_enabled,
+            "presentations": s.presentations_enabled and bool(s.docgen_service_token)}
 
 
 def get_embed_session_store(request: Request) -> EmbedSessionStore:
@@ -177,6 +179,22 @@ def get_sandbox_files(request: Request) -> SandboxFiles | None:
             S3Config(s.objectstore_endpoint, s.sandbox_files_user, s.sandbox_files_secret, s.objectstore_secure),
             s.sandbox_bucket)
     return S3SandboxFiles(request.app.state.sandbox_bucket)
+
+
+def image_store(state: AppState) -> ImageStore | None:
+    """Sohbet resmi deposu (GR, K8; portal-images kullanıcısı); sır tanımsızsa None (resim kabul edilmez)."""
+    s = get_portal_settings()
+    if not s.images_store_secret:
+        return None
+    if getattr(state, "images_bucket", None) is None:
+        state.images_bucket = S3Bucket(
+            S3Config(s.objectstore_endpoint, s.images_store_user, s.images_store_secret, s.objectstore_secure),
+            s.conversations_bucket)
+    return S3ImageStore(state.images_bucket)
+
+
+def get_image_store(request: Request) -> ImageStore | None:
+    return image_store(request.app.state)
 
 
 def get_mcp_gateway(request: Request) -> McpGateway:

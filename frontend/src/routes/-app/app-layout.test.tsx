@@ -1,8 +1,9 @@
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { TaskApproval } from "@/features/tasks/api"
+import { tenantMeKeys } from "@/lib/tenant-limits/api"
 import { PENDING, apiError, me, renderRoute, stubApi } from "@/test/app-router"
 
 /** Kabuk: kenar çubuğu, zil ve kullanıcı menüsü. İçerik olarak en hafif sayfa (yetkisiz ayarlar, veri istemez). */
@@ -63,5 +64,60 @@ describe("Uygulama kabuğu", () => {
     expect(within(badge.closest("li")!).getByRole("link", { name: "Görevler" })).toHaveAttribute("href", "/tasks")
     await user.click(bell)
     expect(await screen.findByText("Haftalık rapor")).toBeInTheDocument()
+  })
+})
+
+describe("Uygulama kabuğu › Projeler girişi", () => {
+  const MEMBER = me(["conversations.chat.use"])
+  const PID = "3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f601"
+  const tenant = (projects: number, general = true) => ({
+    id: "t1",
+    name: "Örnek A.Ş.",
+    slug: "ornek",
+    general_assistant: general,
+    question_insights: false,
+    limits: { projects_per_user: projects },
+    timezone: "UTC",
+  })
+  const link = (name: string) => screen.findByRole("link", { name })
+
+  it("sohbet izni, genel asistan ve sınır varken Sohbet'in hemen altında", async () => {
+    stubApi({ "/tenants/me": tenant(20) })
+    await renderRoute(PAGE, MEMBER)
+    const projects = await link("Projeler")
+    expect(projects).toHaveAttribute("href", "/projects")
+    expect(projects).not.toHaveAttribute("aria-current")
+    const row = projects.closest("li")
+    expect(row?.previousElementSibling).toBe((await link("Sohbet")).closest("li"))
+  })
+
+  it.each(["/projects", `/projects/${PID}`, `/projects/${PID}?conversation=${PID}`])(
+    "%s adresinde Projeler seçili, Sohbet değil",
+    async (url) => {
+      stubApi({ "/tenants/me": tenant(20) })
+      await renderRoute(url, MEMBER)
+      expect(await link("Projeler")).toHaveAttribute("aria-current", "page")
+      expect(await link("Sohbet")).not.toHaveAttribute("aria-current")
+    }
+  )
+
+  it.each([
+    ["sınır 0", tenant(0), MEMBER],
+    ["genel asistan kapalı", tenant(20, false), MEMBER],
+    ["sohbet izni yok", tenant(20), REVIEWER],
+    ["kurum okunamadı", apiError(500, "internal_error"), MEMBER],
+  ])("%s: giriş yok", async (_, reply, user) => {
+    stubApi({ "/tenants/me": reply })
+    const { queryClient } = await renderRoute(PAGE, user)
+    await screen.findByRole("heading", { level: 1, name: "Ayarlar" })
+    await waitFor(() => expect(queryClient.isFetching({ queryKey: tenantMeKeys.me })).toBe(0))
+    expect(screen.queryByRole("link", { name: "Projeler" })).toBeNull()
+  })
+
+  it("kurum yüklenmeden giriş yok (açılıp kaybolmaz)", async () => {
+    stubApi({ "/tenants/me": PENDING })
+    await renderRoute(PAGE, MEMBER)
+    expect(await link("Sohbet")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Projeler" })).toBeNull()
   })
 })

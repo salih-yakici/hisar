@@ -20,7 +20,9 @@ Kullanıcı tarafı — portalın Sohbet ekranı, konuşma geçmişi ve geri bil
   modele gider ama bağlanmaz;
 - soru konuları açıksa soru maskelenerek asistanın kısa adıyla yakalanır (koleksiyonda doküman asistanı; genel
   sohbette ve maskeleme portu yokken yakalanmaz);
-- onay kararı yalnızca asistan sohbetinde (`validation_error` 422).
+- onay kararı yalnızca asistan sohbetinde (`validation_error` 422);
+- düşünme metni (RE, security koşul 8) konuşmaya yazılmaz: gerçek agent-service istemcisiyle (koşucu yanıtında
+  `reasoning_content` / `reasoning`) sorulan ve akışla alınan cevabın saklanan iletisinde yok.
 """
 from __future__ import annotations
 
@@ -57,6 +59,7 @@ from tests.contracts.conversations.support import (
     make_side,
     set_team,
 )
+from tests.contracts.conversations.test_gateways import ANSWER, THOUGHT, ThinkingScenario, agent_service
 from tests.contracts.conversations.test_storage_masker import PACK
 from tests.contracts.platform.fakes import FakeApiKeyGateway, FakeChatKeyStore, FakeRateLimiter
 from tests.contracts.studio.support import made as made_assistants
@@ -88,6 +91,25 @@ async def chat(side):
 async def _collection_name(side):
     async with side.scope(side.acme) as uow:
         return (await uow.collections.get(side.collection)).name
+
+
+async def test_thinking_text_is_not_stored(chat):
+    """RE: `conversation_messages`'a giden kayıt gerçek yoldan (CallSender → AgentServiceClient → agent-service'in
+    Agent Protocol uçları); düşünme metni ne cevapta ne saklanan iletide."""
+    side, gateway = chat.side, FakeApiKeyGateway()
+    keys = CallKeysAdapter(gateway, FakeChatKeyStore(), FakeRateLimiter())
+    on_collection = Target("collection", side.collection)
+    async with made(side) as m, agent_service(gateway, ThinkingScenario()) as client:
+        svc = ConversationService(side.scope, ChatService(side.scope, keys, client,
+                                                          FakeModelGateway(FakeAssistantGateway(gateway))),
+                                  FakeStorageMasker() if side.fake else StorageUnitMasker(PACK))
+        owner = await m.person()
+        asked = await svc.ask(owner, on_collection, None, "Yıllık izin kaç gün?")
+        events = [e async for e in await svc.stream(owner, on_collection, asked.conversation_id, "Peki yarım gün?")]
+        assert asked.answer == ANSWER and THOUGHT not in repr(events)
+        _conv, messages = await svc.get(owner, asked.conversation_id)
+    assert [x.content for x in messages if x.role == "assistant"] == [ANSWER, ANSWER]
+    assert THOUGHT not in repr(messages)
 
 
 async def test_ask_saves_turns_lists_and_deletes(chat):
@@ -258,3 +280,29 @@ async def test_access_errors(chat):
                 (svc.ask(owner, Target("assistant", uuid4()), None, "x"), ("assistant_not_found", 404))):
             await fails(call, expected)
         assert await svc.list(owner, None) == []
+
+
+async def test_long_message_up_to_tenant_limit_is_stored(chat):
+    """GSA: kurum sınırı 100.000 iken 100.000 karakterlik ileti saklanır (gerçek kapsamda saklama CHECK'i, göçsüz) ve
+    sonraki turda modele kesilmeden gider; sınırın bir fazlası `validation_error` 422, hiçbir şey yazılmaz."""
+    side, svc, gw = chat.side, chat.svc, chat.gw
+    on_collection = Target("collection", side.collection)
+    async with side.scope(side.acme) as uow:
+        await uow.limits.change(side.acme, Limit.CHAT_MESSAGE_MAX_CHARS, 100_000, "kc-ops", "sözleşme testi")
+    try:
+        async with made(side) as m:
+            owner = await m.person()
+            first = await svc.ask(owner, on_collection, None, "x" * 100_000)
+            _conv, messages = await svc.get(owner, first.conversation_id)
+            assert [(x.role, len(x.content)) for x in messages] == [("user", 100_000), ("assistant", 16)]
+            await svc.ask(owner, on_collection, first.conversation_id, "Devam")
+            assert [len(x.content) for x in gw.calls[-1]["messages"]] == [100_000, 16, 5]
+            calls = len(gw.calls)
+            await fails(svc.ask(owner, on_collection, first.conversation_id, "x" * 100_001),
+                        ("validation_error", 422))
+            assert len(gw.calls) == calls
+            _conv, messages = await svc.get(owner, first.conversation_id)
+            assert len(messages) == 4
+    finally:
+        async with side.scope(side.acme) as uow:
+            await uow.limits.reset(side.acme, Limit.CHAT_MESSAGE_MAX_CHARS, "kc-ops", "sözleşme testi")

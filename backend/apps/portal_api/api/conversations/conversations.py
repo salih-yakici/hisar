@@ -42,17 +42,18 @@ def _out(c: Conversation) -> ConversationOut:
 
 @router.get("", response_model=list[ConversationOut])
 async def list_conversations(assistant_id: UUID | None = None, collection_id: UUID | None = None,
-                             kind: Literal["general"] | None = None,
+                             kind: Literal["general"] | None = None, project_id: UUID | None = None,
                              principal: Principal = Depends(current_principal),
                              svc: Conversations = Depends(get_conversation_service)):
-    """Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id` ya da
-    `kind=general`; süzgeçsiz bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037)."""
-    if sum(x is not None for x in (assistant_id, collection_id, kind)) > 1:
-        raise AppError("validation_error", 422, "assistant_id, collection_id ya da kind (en çok biri)")
+    """Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id`,
+    `kind=general` ya da `project_id` (eriştiğin projedeki kendi sohbetlerin, KPA); süzgeçsiz bütün konuşmalar (Sohbet
+    ekranı geçmişi, ADR-037)."""
+    if sum(x is not None for x in (assistant_id, collection_id, kind, project_id)) > 1:
+        raise AppError("validation_error", 422, "assistant_id, collection_id, kind ya da project_id (en çok biri)")
     target = (Target(TargetKind.ASSISTANT, assistant_id) if assistant_id
               else Target(TargetKind.COLLECTION, collection_id)
               if collection_id else GENERAL if kind else None)
-    return [_out(c) for c in await svc.list(principal, target)]
+    return [_out(c) for c in await svc.list(principal, target, project_id)]
 
 
 def _feedback_out(f: Feedback | None) -> FeedbackOut | None:

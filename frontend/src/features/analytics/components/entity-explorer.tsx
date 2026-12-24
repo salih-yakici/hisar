@@ -11,7 +11,7 @@ import { dateFormat, formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { formatCompact } from "../metrics"
 import type { NamedUsage, UsageDay } from "../types"
-import { TOOLTIP_STYLE } from "@/features/analytics/chart-theme"
+import { TOOLTIP_STYLE } from "@/lib/charts/chart-theme"
 
 export type ExplorerTab = "assistants" | "keys" | "models"
 

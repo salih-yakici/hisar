@@ -9,6 +9,7 @@ from typing import Any
 from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
 from hisar_core.limits import Limit
+from modules.conversations.contract import PROJECT_INSTRUCTIONS_MAX
 from modules.harness.contract import Channel, ResolvedAgent
 from modules.harness.domain.agent import requested_collections
 from modules.harness.domain.assistant import (
@@ -17,7 +18,9 @@ from modules.harness.domain.assistant import (
     BUILTIN_ASSISTANTS,
     GENERAL_ASSISTANT,
     AssistantDefinition,
+    ProjectInstructions,
     general_assistant,
+    portal_general_assistant,
 )
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.policy import Decision, write_mode
@@ -36,10 +39,13 @@ class AssistantResolver:
         self._sources, self._assistant_models = sources, assistant_models
 
     async def resolve(self, caller: CallerKey, slug: str, body: dict[str, Any], channel: str = "api",
-                      *, delegate: bool = False, environment: Environment = Environment.PRODUCTION
+                      *, delegate: bool = False, environment: Environment = Environment.PRODUCTION,
+                      project: ProjectInstructions | None = None
                       ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         """Asistan + çağıranın bu çalıştırmadaki erişimi (docs/03 › Asistan isteği):
-        - genel asistan: koleksiyon yok; kurum kapattıysa 403 (ADR-037)
+        - genel asistan: kurum kapattıysa 403 (ADR-037); portal genel sohbetinde kurumun anahtarları ve genel sohbete
+          bağlı koleksiyonlar (GY), öbür kanallarda koleksiyon yok; `project` (koşu bağlamının proje talimatı, KPA)
+          yalnızca portal genel sohbetinde istemde, öbür hedeflerde yok sayılır
         - yerleşik doküman asistanı: çağıranın grupları, istekteki koleksiyonlar
         - taslak: yalnızca portal sohbet anahtarı; portal kullanıcısının gruplarıyla
         - kiracının asistanı: bağlı koleksiyonlar. Portal sohbetinde kullanıcının gruplarıyla kesişir;
@@ -48,12 +54,12 @@ class AssistantResolver:
         if delegate and (slug in BUILTIN_ASSISTANTS or slug in (GENERAL_ASSISTANT.slug, DRAFT_SLUG) or "@" in slug):
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         if slug == GENERAL_ASSISTANT.slug:
-            return await self._general(caller)
+            return await self._general(caller, channel, project)
         builtin = BUILTIN_ASSISTANTS.get(slug)
         if builtin is not None:
             return builtin, caller, await self._library.visible_collections(tenant, caller.user_groups, requested)
         if slug == DRAFT_SLUG:
-            return await self._draft(caller, body)
+            return await self._draft(caller, body, voice=channel == Channel.VOICE)
         if slug.startswith(AGENT_PREFIX):
             # Kurulu ajan (MP adım 4): tam kimlikle çözülür (D2); kurulu sürüm çalışır, sürüm eki yok. Önizleme,
             # değerlendirme, gömme ve telefon (TEL) bu adımda kapalı (D4)
@@ -72,24 +78,49 @@ class AssistantResolver:
             stored.assistant_id.partition(":")[2]
         assistant = AssistantDefinition.from_definition(own, stored.name, stored.definition, available,
                                                         stored.skills_snapshot, sealed=stored.sealed,
-                                                        hide_tools=stored.hide_tools, canary=stored.canary)
+                                                        hide_tools=stored.hide_tools, canary=stored.canary,
+                                                        voice=channel == Channel.VOICE)
         bound = tuple(c for c in stored.collection_ids if requested is None or c in requested)
         if caller.narrows_by_groups:
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
 
-    async def _general(self, caller: CallerKey) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
-        """Genel asistan (ADR-037): dokümansız, koleksiyon yok. Gömülü pencere ve telefon asistana bağlıdır, burada
-        yok."""
+    async def _general(self, caller: CallerKey, channel: str, project: ProjectInstructions | None = None
+                       ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
+        """Genel asistan (ADR-037; GY eki). Gömülü pencere ve telefon asistana bağlıdır, burada yok. Portal genel
+        sohbeti (kurum belirteçli etkileşimli portal anahtarı ve portal kanalı; gövdedeki işaret yalnızca daraltır)
+        kurumun yetenek anahtarlarıyla; API, görev, arka plan, önizleme, değerlendirme ve ses bugünkü tanımla
+        (yalnızca hesap, koleksiyon yok). Belge araması: genel sohbete bağlı ∩ çağıranın görebildiği koleksiyonlar;
+        anahtar kapalıysa bağ ne olursa olsun yok. Grafik ve sunum skill'leri platform skill'lerinden (GY 9b)."""
         if caller.is_embed or caller.is_phone:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-        enabled, instructions = await self._store.general(caller.tenant_id)
-        if not enabled:
+        setup = await self._store.general_settings(caller.tenant_id)
+        settings = setup.settings
+        if not settings.enabled:
             raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
-        return general_assistant(instructions), caller, ()
+        if not (caller.needs_org_token and channel == Channel.PORTAL):
+            return general_assistant(settings.instructions), caller, ()
+        collections = await self._library.visible_collections(caller.tenant_id, caller.user_groups,
+                                                              setup.collection_ids) if settings.documents else ()
+        # Web: genel sohbet anahtarı ve kurumun web araması izni birlikte (araç kurulumu ikisini yine denetler)
+        web = settings.web_search and bool(await self._limits.get(caller.tenant_id, Limit.WEB_SEARCH_ALLOWED))
+        # Sunum: genel sohbet anahtarı ve kurumun sunum izni birlikte (yalnız ek daraltma; kapı araç kurulumunda)
+        deck = settings.presentations and bool(await self._limits.get(caller.tenant_id, Limit.PRESENTATIONS_ALLOWED))
+        own = await self._project(caller.tenant_id, project)
+        return portal_general_assistant(replace(settings, web_search=web, presentations=deck), collections,
+                                        self._skills, own), caller, collections
 
-    async def _draft(self, caller: CallerKey, body: dict[str, Any]
+    async def _project(self, tenant: uuid.UUID, project: ProjectInstructions | None) -> ProjectInstructions | None:
+        """Proje talimatı (KPA, ADR-110): kurum projeleri kapattıysa (`projects_per_user = 0`) istemde yok — portal da
+        göndermez, burada ikinci hat. Uzunluk kurumun kısıtıyla kırpılır: kayıt aynı sınırı uygular; kısıt sonradan
+        düşürülünce eski uzun talimat için."""
+        if project is None or not await self._limits.get(tenant, Limit.PROJECTS_PER_USER):
+            return None
+        limit = min(await self._limits.get(tenant, Limit.PROJECT_INSTRUCTIONS_CHARS), PROJECT_INSTRUCTIONS_MAX)
+        return replace(project, text=project.text[:limit])
+
+    async def _draft(self, caller: CallerKey, body: dict[str, Any], *, voice: bool
                      ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         tenant = caller.tenant_id
         if not caller.is_portal_chat:
@@ -107,7 +138,7 @@ class AssistantResolver:
         except (TypeError, ValueError):
             raise AppError("validation_error", 422, "Taslak tanımı geçersiz") from None
         bound = requested_collections({"metadata": {"collection_ids": draft.get("collection_ids") or []}}) or ()
-        assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition, available)
+        assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition, available, voice=voice)
         return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
 
     async def _studio(self, tenant: uuid.UUID, slug: str, channel: str, *, delegate: bool,

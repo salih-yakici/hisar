@@ -7,6 +7,8 @@ import { categoryValues } from "@/lib/api-types.gen"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
+import { DOCGEN_ERRORS } from "@/lib/errors-docgen"
+import { PROJECT_ERRORS } from "@/lib/errors-projects"
 import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
@@ -22,7 +24,7 @@ const OTHER_CODES = [
   "unexpected_error",
   "mcp_url_not_public",
   "mcp_url_unresolvable",
-  ...Object.keys({ ...VOICE_ERRORS, ...ACCESS_ERRORS, ...SANDBOX_ERRORS }),
+  ...Object.keys({ ...VOICE_ERRORS, ...ACCESS_ERRORS, ...SANDBOX_ERRORS, ...DOCGEN_ERRORS }),
 ]
 /** `errors.ts`'deki tek tabloya katılan alan dosyaları. */
 const DOMAIN_TABLES = {
@@ -32,6 +34,8 @@ const DOMAIN_TABLES = {
   CONNECTION_ERRORS,
   AGENT_API_ERRORS,
   SSO_ERRORS,
+  DOCGEN_ERRORS,
+  PROJECT_ERRORS,
 }
 const UNEXPECTED = messageForCode("unexpected_error")
 
@@ -39,6 +43,31 @@ describe("hata kodu eşlemesi", () => {
   it("docs/03'teki her hata kodunun Türkçe karşılığı var (sözleşme ile arayüz ayrışmaz)", () => {
     expect(CODES.length).toBeGreaterThan(20)
     expect(CODES.filter((c) => c !== "unexpected_error" && messageForCode(c) === UNEXPECTED)).toEqual([])
+  })
+
+  it("genel sohbette ek kapalı (GY): ne yapılacağını söyler, İngilizcesi var", async () => {
+    const msg = errorMessage(new ApiError(403, "general_attachments_disabled", "r"))
+    expect(msg).toBe(
+      "Genel sohbette dosya ekleme kurumunda kapalı. Eki kaldırıp gönder ya da kurum yöneticinden açmasını iste."
+    )
+    await setLanguage("en")
+    try {
+      expect(messageForCode("general_attachments_disabled")).toBe(
+        "Attaching files in general chat is turned off in your organization. Remove the attachment and send, or ask your organization admin to turn it on."
+      )
+    } finally {
+      await setLanguage("tr")
+    }
+  })
+
+  it("sohbette resim kodları (GR): kaynak docs/03'e eklemeden önce Türkçe karşılığı var", () => {
+    expect(messageForCode("image_input_unsupported")).toBe(
+      "Bu asistan resim okuyamıyor. Resmi kaldır ya da resim okuyabilen bir asistan seç."
+    )
+    expect(messageForCode("image_input_not_allowed")).toBe(
+      "Kurumunuzda sohbette resim kapalı. Kurum yöneticisi Ayarlar › Kurum bölümünden açabilir."
+    )
+    expect(messageForCode("image_store_disabled")).toBe("Resim şu an kaydedilemiyor; biraz sonra tekrar dene.")
   })
 
   it("bilinmeyen kod genel mesaja düşer, ham kod gösterilmez", () => {
@@ -92,6 +121,42 @@ describe("şablon kataloğu nedeni (SK)", () => {
   it("kuralın nedeni iletiye eklenir", () => {
     const e = new ApiError(422, "template_invalid", null, [{ field: "reason", issue: "Bilinmeyen araç: rm" }])
     expect(errorMessage(e)).toMatch(/katalog kurallarına uymuyor.*Neden: Bilinmeyen araç: rm/)
+  })
+})
+
+describe("sunum şablonu (SM)", () => {
+  const invalid = (reason?: string, serverMessage: string | null = null) =>
+    new ApiError(
+      422,
+      "presentation_template_invalid",
+      "r",
+      reason ? [{ field: "reason", issue: reason }] : [],
+      serverMessage
+    )
+  const BASE = messageForCode("presentation_template_invalid")
+
+  it("katalog şablonu kodlarından ayrı ileti", () => {
+    expect(BASE).not.toBe(messageForCode("template_invalid"))
+    expect(messageForCode("presentation_template_not_found")).not.toBe(messageForCode("template_not_found"))
+  })
+
+  it("neden kodu Türkçe nedene çevrilir, ham kod görünmez", () => {
+    expect(errorMessage(invalid("encrypted"))).toBe(`${BASE} Neden: Dosya parolalı; parolasız kaydet.`)
+    for (const code of ["corrupt", "encrypted", "not_presentation", "unsupported", "missing_layouts"]) {
+      expect(errorMessage(invalid(code)), code).not.toContain(code)
+    }
+  })
+
+  it("eksik yerleşim adları sunucu iletisinden; ileti yoksa genel neden", () => {
+    expect(errorMessage(invalid("missing_layouts", "Şablonda gerekli yerleşimler yok: kapak, bölüm"))).toBe(
+      `${BASE} Neden: Şablonda şu yerleşimler yok: kapak, bölüm.`
+    )
+    expect(errorMessage(invalid("missing_layouts"))).toBe(`${BASE} Neden: Şablonda gerekli yerleşimler yok.`)
+  })
+
+  it("bilinmeyen neden kodu ya da ayrıntısız: düz ileti", () => {
+    expect(errorMessage(invalid("yeni_neden"))).toBe(BASE)
+    expect(errorMessage(invalid())).toBe(BASE)
   })
 })
 

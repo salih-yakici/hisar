@@ -19,6 +19,9 @@
 # GuardServiceUnreachable. Yargıç göstergeleri (hisar_guard_*) burada üretilir.
 - targets: ["guard-service:9464"]
   labels: {service: guard-service}
+# Sunum motoru (SM, ADR-108): düşerse şablon yükleme ve sunum çizimi durur (docgen_unavailable); ServiceDown
+- targets: ["docgen-service:9464"]
+  labels: {service: docgen-service}
 # DBOS işçileri (H17): süreç göstergeleri; ölürse ServiceDown. İş kuyruğu göstergeleri portal-api'den.
 - targets: ["ingest-worker:9464"]
   labels: {service: ingest-worker}

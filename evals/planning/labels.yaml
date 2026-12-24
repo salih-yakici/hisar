@@ -1,0 +1,26 @@
+# Çok adımlı iş seti yargıç kalibrasyonu (OS, K2): TL ve bir ekip üyesi 20 cevabı bağımsız puanlar. İçerik ve kişisel
+# veri yok; puanlayan takma adla. Yöntem `evals/agreement.py` (puan birleştirme kuralları orada, teslim notu 2).
+#
+# Akış: koşucu yargıçlı bir koşuda iki dosya yazar. Puanlayana giden `<rapor>-answers.json` yalnızca görev ve cevabı
+# taşır, cevap kimliğine göre sıralıdır (kimlik ve sıra modu açık etmez; yargıç ve puanlayan modu bilmez). Yargıcın
+# kararları ayrı `<rapor>-judge.json`'dadır; puanlayana verilmez. Puanlayanlar cevapları alt hedef başına puanlar ve
+# `run` alanına judge dosyasının yolunu yazar. Bölme sabit tohumla (`seed`, `tune_share`): %40 ayar (yargıç istemi
+# yalnızca bunlara bakılarak en çok bir kez düzeltilir), %60 sınama (kapı kararı yalnızca bunlarla; istem
+# düzeltmesinde görülmez).
+#
+# Seçim: 20 cevap `-answers.json` havuzundan sabit tohumla seçilir (`agreement.sample(kimlikler, 20, seed)`:
+# sha256(tohum:kimlik) sırasıyla ilk 20; mod ve sonuçtan bağımsız). Rapor seçim yöntemini, kappa ile birlikte gözlenen
+# uyumu ve "karşılandı" oranını (küçük sınama bölmesinde kappa paradoksu) ve okunamayan yargı sayısını yazar. Cevap
+# metninde plan izi ("1. ✓ …") kalabilir ve puanlayana modu sezdirebilir: kaçınılmaz risk, rapora yazılır.
+#
+# Alanlar:
+#   run        yargıç kararlarının okunduğu `-judge.json` (evals/ köküne göre yol; cevap kimliği → alt hedef kararları)
+#   labels     {answer, task, rater, split, goals: [1 | 0, ...] (alt hedef sırasıyla), date}
+#              `split` bölme işlevinin sonucuyla aynı olmalı (`agreement.split`, cevap kimlikleri üzerinden)
+#   consensus  {answer, goals: [...], date}: iki puanlayanın ayrıştığı cevaplarda alt hedeflerin uzlaşılmış değeri
+#              (ikili puanda ayrışan her alt hedef tek değere bağlanır; insanlar arası kappa uzlaşmadan önce)
+seed: 20261218
+tune_share: 0.4
+run: null
+labels: []
+consensus: []

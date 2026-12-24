@@ -183,6 +183,13 @@ function StatusIcon({ status }: { status: ReadinessStatus }) {
   return <InfoIcon aria-label={t("Bilgi")} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
 }
 
+/** Şablon ayrıntı panelinde (katalog ve Yeni asistan): ihtiyaçlar kurumda hazır mı, eksik mi. */
+export function PanelReadiness({ template, env }: { template: Template; env: ReadinessEnv }) {
+  const { t } = useTranslation()
+  const readiness = useTemplateReadiness(template, env)
+  return <ReadinessList items={readiness.items} title={t("Kurumunda hazırlık")} />
+}
+
 /** "Özelleştir" sihirbazının başında: şablonun ihtiyaçları (bağlantı seçimi sihirbazın Yetenekler adımında). */
 export function TemplateReadinessPanel({ slug, env }: { slug: string; env: ReadinessEnv }) {
   const { t } = useTranslation()

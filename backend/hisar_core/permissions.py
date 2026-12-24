@@ -64,6 +64,7 @@ class Perm(StrEnum):
     FEEDBACK_REVIEW = "conversations.feedback.review"
     INSIGHTS_VIEW = "conversations.insights.view"
     INSIGHTS_MANAGE = "conversations.insights.manage"
+    PROJECTS_SHARE_ORG = "conversations.projects.share_org"
     # evaluation
     EVALUATION_VIEW = "evaluation.view"
     EVALUATION_MANAGE = "evaluation.manage"
@@ -93,6 +94,8 @@ class Perm(StrEnum):
     MARKETPLACE_MANAGE = "marketplace.manage"
     SANDBOX_DOMAINS_VIEW = "sandbox.domains.view"
     SANDBOX_DOMAINS_MANAGE = "sandbox.domains.manage"
+    # docgen (SM, ADR-108)
+    DOCGEN_TEMPLATES_MANAGE = "docgen.templates.manage"
 
 
 ALL = frozenset(p.value for p in Perm)
@@ -145,6 +148,8 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.FEEDBACK_REVIEW: PermInfo("Geri bildirimden öneri al, uygula", _A),
     Perm.INSIGHTS_VIEW: PermInfo("Soru içgörülerini gör", _A),
     Perm.INSIGHTS_MANAGE: PermInfo("Soru içgörüsü ayarını değiştir", _O),
+    Perm.PROJECTS_SHARE_ORG: PermInfo("Projeyi tüm kuruma aç (yalnızca görüntüleme); herkesi kapsayan bir departmanla "
+                                      "paylaşmak bu izni gerektirmez", _A),
     Perm.EVALUATION_VIEW: PermInfo("Değerlendirme setlerini ve koşuları gör", _A),
     Perm.EVALUATION_MANAGE: PermInfo("Değerlendirme seti ve koşuları yönet", _A),
     Perm.TASKS_CREATE: PermInfo("Görev oluştur; kendi görevlerini yönet", _M),
@@ -169,6 +174,8 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.MARKETPLACE_MANAGE: PermInfo("Pazaryerinden ajan kur, kaldır, yapılandır", _A),
     Perm.SANDBOX_DOMAINS_VIEW: PermInfo("Sandbox internet izinlerini gör", _A),
     Perm.SANDBOX_DOMAINS_MANAGE: PermInfo("Sandbox internet izinlerini yönet", _A),
+    Perm.DOCGEN_TEMPLATES_MANAGE: PermInfo("Kurum sunum şablonlarını ve logolarını yönet, sunum hazırlamayı aç / kapat",
+                                           _A),
 }
 SYSTEM_ROLES = ("owner", "admin", "member")
 # Yönetme / geniş izin → kapsadığı izinler (bir adım; zincir `expand`'de kapanır)

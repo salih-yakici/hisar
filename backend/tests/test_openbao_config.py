@@ -183,7 +183,8 @@ def test_internal_tokens_are_per_caller_callee_pair():
     """SG F1.4: aynı çağrılanın çağıranları aynı `.env` sırrını paylaşmaz; çağrılan her çağıranın belirtecini tutar."""
     _, services = bao_admin.load_services()
     for field, callee in (("RAG_SERVICE_TOKEN", "rag-service"), ("SANDBOX_SERVICE_TOKEN", None),
-                          ("WATERMARK_TOKEN", None), ("GUARD_SERVICE_TOKEN", "guard-service")):
+                          ("WATERMARK_TOKEN", None), ("GUARD_SERVICE_TOKEN", "guard-service"),
+                          ("DOCGEN_SERVICE_TOKEN", "docgen-service")):
         sources = [s["env"][field] for s in services.values() if field in s.get("env", {})]
         assert len(sources) >= 2 and len(set(sources)) == len(sources), field
         if callee:
@@ -280,13 +281,14 @@ def test_guard_gateway_secret_previous_reaches_guard_service_only():
 def test_callee_settings_have_previous_fields_for_every_rotatable_token():
     """Kasa `<AD>_PREVIOUS` yazdığında çağrılanın ayarı onu okur (alan yoksa sessizce yok sayılırdı)."""
     from apps.api_bridge.config import BridgeSettings
+    from apps.docgen_service.config import DocgenSettings
     from apps.guard_service.config import GuardSettings
     from apps.litellm_admin.config import AdminGateSettings
     from apps.rag_service.config import RagSettings
     _, services = bao_admin.load_services()
     names, _ = bao_admin.load_shared()
     settings = {"rag-service": RagSettings, "api-bridge": BridgeSettings, "litellm-admin": AdminGateSettings,
-                "guard-service": GuardSettings}
+                "guard-service": GuardSettings, "docgen-service": DocgenSettings}
     for service, spec in services.items():
         for field, template in spec.get("env", {}).items():
             if field in names and "_TOKEN_" in field and template == f"${{{field}}}":
@@ -377,3 +379,52 @@ def test_web_search_secrets_reach_only_their_processes():
                                     {**bao_admin.read_env(INFRA_DIR / ".env.example"), **seeded,
                                      **{n: "kasadan" for n in names if n not in seeded}})
     assert "BRAVE_API_KEY" not in rendered                  # örnekte boş: kasaya yazılmaz
+
+
+def test_docgen_secrets_and_signing_keys_are_per_caller():
+    """SM (ADR-108, security koşul 5): docgen-service iş belirteci çağıran başına ayrı kasa anahtarıyla imzalanır —
+    portal-api `docgen-portal`, agent-service `docgen-agent`, runs-worker `docgen-runs`; başka süreç imzalayamaz.
+    Servis belirteçleri kasanın ürettiği uygulama sırları (`.env`'de yok), çağıran yalnızca kendisininkini tutar."""
+    from modules.docgen.contract import DOCGEN_TOKEN_SIGNERS
+    _, services = bao_admin.load_services()
+    signers = {key: sorted(n for n, s in services.items() if key in s.get("transit_sign", []))
+               for key in DOCGEN_TOKEN_SIGNERS.values()}
+    assert signers == {key: [caller] for caller, key in DOCGEN_TOKEN_SIGNERS.items()}
+    readers = {n for n, s in services.items() if set(DOCGEN_TOKEN_SIGNERS.values()) & set(s.get("transit_public", []))}
+    assert readers == {"docgen-service"}
+    assert services["docgen-service"]["transit_public"] == list(DOCGEN_TOKEN_SIGNERS.values())
+    assert not services["docgen-service"].get("transit_sign") and not services["docgen-service"].get("transit")
+    assert {bao_admin.sign_key_types()[k] for k in DOCGEN_TOKEN_SIGNERS.values()} == {"rsa-2048"}   # JWKS (RS256)
+    names, _ = bao_admin.load_shared()
+    tokens = {"portal-api": "DOCGEN_TOKEN_PORTAL", "agent-service": "DOCGEN_TOKEN_AGENT", "runs-worker": "DOCGEN_TOKEN_RUNS"}
+    assert set(tokens.values()) <= set(names)
+    for caller, token in tokens.items():
+        assert services[caller]["env"]["DOCGEN_SERVICE_TOKEN"] == f"${{{token}}}", caller
+    holders = {n for n, s in services.items() for v in s.get("env", {}).values()
+               if any(f"${{{tok}}}" in v for tok in tokens.values())}
+    assert holders == {*tokens, "docgen-service"}
+    docgen = services["docgen-service"]["env"]
+    assert {docgen[t] for t in tokens.values()} == {f"${{{t}}}" for t in tokens.values()}
+    assert docgen["DATABASE_ROLE"] == "docgen-service"
+    assert docgen["DOCGEN_STORE_SECRET"] == "${OBJECTSTORE_DOCGEN_SECRET}"
+    assert not {k for k in docgen if k.startswith(("LITELLM", "REDIS", "KC_", "VLLM", "BRAVE"))}
+    seeded, _ = bao_admin.seed_shared({}, list(tokens.values()), {})
+    assert len(set(seeded.values())) == 3
+
+
+def test_conversation_image_secrets_reach_only_their_processes():
+    """GR (K8, security koşul 7): sohbet resmi deposunun iki sırrı yalnızca adla, süreç başına: portal-api
+    `portal-images` (yaz / sil), agent-service ve runs-worker `agent-images` (oku); ikisi de `IMAGES_STORE_SECRET`
+    alanında. Sandbox sırlarından bağımsız (sandbox kapalı kurulumda da), kasanın ürettiği uygulama sırrı değil
+    (`.env`, nesne deposu kullanıcısıyla aynı değer); ingest süpürücüsü kendi `ingest` kullanıcısıyla, yeni sır yok."""
+    _, services = bao_admin.load_services()
+    names, optional = bao_admin.load_shared()
+    holders = {(n, field): v for n, s in services.items() for field, v in s.get("env", {}).items()
+               if "IMAGES_SECRET" in v or field == "IMAGES_STORE_SECRET"}
+    assert holders == {("portal-api", "IMAGES_STORE_SECRET"): "${OBJECTSTORE_PORTAL_IMAGES_SECRET}",
+                       ("agent-service", "IMAGES_STORE_SECRET"): "${OBJECTSTORE_AGENT_IMAGES_SECRET}",
+                       ("runs-worker", "IMAGES_STORE_SECRET"): "${OBJECTSTORE_AGENT_IMAGES_SECRET}"}
+    example = bao_admin.read_env(INFRA_DIR / ".env.example")
+    for secret in ("OBJECTSTORE_PORTAL_IMAGES_SECRET", "OBJECTSTORE_AGENT_IMAGES_SECRET"):
+        assert example[secret] == "degistir" and secret not in {*names, *optional}
+    assert "IMAGES_STORE_SECRET" not in services["ingest-worker"]["env"]

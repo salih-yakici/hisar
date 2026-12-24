@@ -21,16 +21,18 @@ router = APIRouter(prefix="/chat")
 @router.post("", response_model=ChatOut)
 async def chat(body: GeneralChatIn, principal: Principal = Depends(current_principal),
                conversations: Conversations = Depends(get_conversation_service)):
+    """`project_id` (KPA): yeni sohbeti eriştiğin projede aç; proje talimatıyla cevaplanır."""
     return chat_out(await conversations.ask(principal, GENERAL, body.conversation_id, body.message,
-                                            body.attachment_ids))
+                                            body.attachment_ids, **body.model_dump(include={"project_id"})))
 
 
 @router.post("/stream", response_class=StreamingResponse, responses={200: {"content": {"text/event-stream": {}}}})
 async def chat_stream(body: GeneralChatIn, principal: Principal = Depends(current_principal),
                       conversations: Conversations = Depends(get_conversation_service)):
     """Akışlı genel asistan (SSE)."""
+    project = body.model_dump(include={"project_id"})
     return await sse_response(await conversations.stream(principal, GENERAL, body.conversation_id, body.message,
-                                                         body.attachment_ids))
+                                                         body.attachment_ids, **project))
 
 
 @router.post(

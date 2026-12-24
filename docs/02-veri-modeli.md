@@ -271,10 +271,9 @@ CREATE TABLE assistants (                    -- göç 0011
 CREATE TABLE assistant_collections (         -- göç 0011: bilgi tabanı bağı
   tenant_id      uuid NOT NULL,
   assistant_id   uuid NOT NULL,
-  collection_id  uuid NOT NULL,
+  collection_id  uuid NOT NULL,              -- FK yok (göç 0048, ADR-060): koleksiyon silinince olayla kalkar
   PRIMARY KEY (tenant_id, assistant_id, collection_id),
-  FOREIGN KEY (tenant_id, assistant_id)  REFERENCES assistants (tenant_id, id)  ON DELETE CASCADE,
-  FOREIGN KEY (tenant_id, collection_id) REFERENCES collections (tenant_id, id) ON DELETE CASCADE
+  FOREIGN KEY (tenant_id, assistant_id)  REFERENCES assistants (tenant_id, id)  ON DELETE CASCADE
 );
 
 -- 1.6 kararı: katalog şablonları catalog/*.yaml'da (sürümlü, kod incelemesiyle değişir); tabloda
@@ -383,6 +382,43 @@ CREATE TABLE guard_model_changes (    -- koruma (yargıç) modeli seçimi; kirac
   varsayılan profili ilk okumada paket varsayılanlarıyla, `monitor` kipinde kurulur.
 - **Modül rolü:** `hisar_m_guard` (`scripts/db_roles`, tablo sahipliği ANAYASA §2'den).
 
+## docgen modülü — kurum sunum şablonları (göç 0121, SM, ADR-108)
+
+```sql
+CREATE TABLE presentation_templates (  -- RLS + FORCE (USING ve WITH CHECK); hisar_ro kapalı (kurum içeriği)
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  id          uuid NOT NULL,          -- sunucuda nesneden önce ayrılır (varsayılan yok)
+  name        text NOT NULL,          -- 1–120 karakter (boşluk kırpılmış)
+  is_default  boolean NOT NULL DEFAULT false,   -- kurum başına tek: UNIQUE (tenant_id) WHERE is_default;
+                                      --  varsayılan yoksa Hisar şablonu
+  object_key  text NOT NULL,          -- CHECK: 'docgen/' || tenant_id || '/' || id (doğrulanmış .pptx)
+  logo_key    text,                   -- CHECK: docgen/<tenant_id>/<uuid>, object_key'den farklı (PNG / JPEG)
+  inventory   jsonb NOT NULL,         -- nesne: yerleşim rolleri, yer tutucu kutuları, tema renk ve yazı tipi adları;
+                                      --  metin içeriği ve görsel yok
+  size        bigint NOT NULL CHECK (size > 0),            -- saklanan (doğrulanan) baytlar
+  sha256      text NOT NULL,          -- 64 küçük onaltılık; çizim saklanan nesneyi buna karşı denetler
+  created_by  uuid,                   -- yükleyen kullanıcı (FK yok: kişi silinse de satır kalır)
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, id)
+);
+-- hisar_app: SELECT, INSERT, DELETE; UPDATE yalnızca (name, is_default, logo_key, updated_at)
+```
+
+- **Tek doğrulanmış nesne (security koşul 3, 4):** anahtar dosya adından ya da istek gövdesinden değil, kurum ve
+  sunucuda ayrılan kimlikten kurulur; CHECK başka kurumun önekine ya da başka kimliğe yazmayı reddeder. Anahtar, özet,
+  boyut ve envanter yalnızca eklemede yazılır: uygulama rolünün bu sütunlarda UPDATE yetkisi yok (yeni dosya = yeni
+  satır). Dosyanın kendisi nesne deposunda (`docgen/<kurum>/`), yalnızca `docgen-service` okur ve yazar.
+- **Yazma sırası (SM teslim notu 6):** kimlik önce ayrılır → docgen-service dosyayı doğrulayıp
+  `docgen/<kurum>/<kimlik>` adresine koyar → satır yazılır. Satır yazılamazsa (sınır, çakışma, veritabanı hatası)
+  nesne aynı istekte silinir; silme idempotenttir. Logo değişiminde şablonun logo kimliği varsa aynı anahtarın
+  üzerine yazılır (eski nesne yetim kalmaz), yoksa yeni kimlikle konur ve satır güncellenemezse silinir. Logo
+  kaldırmada önce nesne, sonra satır (`modules/docgen/services/templates.py`).
+- **Envanter biçimi (sürüm 1, `modules/docgen/domain/layout.py`):** `{version, slide {cx, cy}, roles {rol: yerleşim
+  sırası}, body {x, y, cx, cy}, boxes {rol: {title, text}}, fonts {major, minor}, colors {accent1..6: RRGGBB}}`; kutular
+  EMU. docgen-service şablonu işlerken üretir; çizim aynı düzeni doğrulanan baytlardan yeniden çıkarır.
+- **Modül rolü:** `hisar_m_docgen` (`scripts/db_roles`, tablo sahipliği ANAYASA §2'den).
+
 ## Gömme ayarları (1.10.7, ADR-020)
 
 ```sql
@@ -458,7 +494,11 @@ CREATE TABLE conversations (                    -- portal kullanıcısının asi
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- yalnızca sahibi görür (uygulamada süzgeç)
   target_kind text CHECK (target_kind IN ('assistant', 'collection', 'general')),   -- general: göç 0028
   assistant_id / collection_id  -- (tenant_id, …) FK ON DELETE CASCADE; hedefe göre biri dolu, general'de ikisi boş
-  title text (1–120, ilk sorudan), message_count int, created_at, updated_at
+  title text (1–120, ilk sorudan), message_count int, created_at, updated_at,
+  project_id uuid,  -- kişisel projenin sohbeti (göç 0128, KPA); boşsa proje dışı. FK (tenant_id, project_id) →
+                    -- projects (tenant_id, id) ON DELETE SET NULL (project_id) (göç 0131): proje silinince
+                    -- başkasının sohbeti projesiz kalır, sahibinkini proje silme servisi siler; projedeki yetki serviste;
+                    -- CHECK (project_id IS NULL OR target_kind = 'general')
 );
 CREATE TABLE conversation_messages (
   tenant_id, conversation_id, seq int, PRIMARY KEY (tenant_id, conversation_id, seq),
@@ -468,6 +508,60 @@ CREATE TABLE conversation_messages (
 );  -- ikisi de RLS + FORCE. İçerik müşteri verisi: hisar_ro okuyamaz, loglanmaz; UPDATE yok.
     -- Saklama: ingest-worker süpürücüsü kurumun conversation_retention_days kısıtından eskisini siler.
 ```
+
+### Kişisel projeler (KPA, ADR-110, göç 0128; hazır prompt'lar PPY, göç 0130; paylaşım PPY, göç 0131)
+
+```sql
+CREATE TABLE projects (                         -- kullanıcının genel sohbetteki kendi projesi
+  tenant_id uuid REFERENCES tenants ON DELETE CASCADE, id uuid, PRIMARY KEY (tenant_id, id),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- sahibi; başkası yalnızca paylaşımla (uygulamada
+                                                                   -- tek kural, kurum yöneticisine ayrıcalık yok: 404)
+  name text (1–80), instructions text NOT NULL DEFAULT '' (≤ 20000; etkin sınır project_instructions_chars),
+  version int NOT NULL DEFAULT 1,               -- yazma ve paylaşım değişikliğinde artar; UPDATE sürüm koşullu
+  instructions_by_other bool NOT NULL DEFAULT false,   -- kayıtlı talimatı en son sahibi olmayan biri değiştirdi
+  created_at, updated_at,
+  UNIQUE (tenant_id, user_id, id)               -- göç 0131'den önceki sohbet FK'sinin hedefi (geri alma için durur)
+);  -- RLS + FORCE (USING + WITH CHECK); dizin (tenant_id, user_id, updated_at DESC). Ad ve talimat müşteri verisi:
+    -- hisar_ro okuyamaz, loglanmaz, denetim kaydına yazılmaz. Talimat kayıtta kurumun koruma profiliyle denetlenir;
+    -- maskelendiyse maskeli saklanır.
+
+CREATE TABLE project_prompts (                  -- projenin hazır prompt'ları (PPY): seçilince yazma kutusuna gelir
+  tenant_id uuid REFERENCES tenants ON DELETE CASCADE, id uuid, PRIMARY KEY (tenant_id, id),
+  project_id uuid NOT NULL, FOREIGN KEY (tenant_id, project_id) REFERENCES projects ON DELETE CASCADE,
+  name text (1–80), body text (1–100000; etkin sınır chat_message_max_chars),
+  version int NOT NULL DEFAULT 1, created_at, updated_at
+);  -- RLS + FORCE (USING + WITH CHECK); dizin (tenant_id, project_id, created_at). Projedeki yetki uygulamada
+    -- denetlenir. Ad ve metin müşteri verisi: hisar_ro okuyamaz, loglanmaz, denetim kaydına yazılmaz. Sayı
+    -- project_prompts_max. Kayıtta koruma denetimi yok: iletiyle gönderilince geçitte denetlenir.
+
+CREATE TABLE project_shares (                   -- sahibin verdiği yetki (PPY)
+  tenant_id uuid REFERENCES tenants ON DELETE CASCADE, id uuid, PRIMARY KEY (tenant_id, id),
+  project_id uuid NOT NULL, FOREIGN KEY (tenant_id, project_id) REFERENCES projects ON DELETE CASCADE,
+  user_id uuid REFERENCES users(id) ON DELETE CASCADE, group_path text (1–200), everyone bool,   -- tam olarak biri
+  level text CHECK (level IN ('view', 'edit')), created_at     -- everyone yalnızca view
+);  -- RLS + FORCE (USING + WITH CHECK); hisar_ro okuyamaz. Özne başına tek satır (kısmi benzersiz dizinler). users
+    -- FK'si kuruma bakmaz: kişinin bu kurumda olduğunu servis denetler. Sayı project_shares_max.
+```
+
+- **Paylaşım (PPY):** erişim sahip > düzenleyen > görüntüleyen; kişiye, gruba (üst gruba verilen alt gruplara iner) ya
+  da bütün kuruma verilir, en geniş yetki geçerlidir. Grup silinince o yolun ve altının satırları aynı işlemde gider
+  (`GroupReferences`, `kind = "project"`); aynı adla açılan grup yetkiyi devralmaz. Tam liste yalnızca sahibe görünür,
+  ötekiler sayıları görür.
+- **Bilinen sınırlar:** herkesi kapsayan bir departmanla paylaşmak tüm kuruma açma iznini gerektirmez. Kişi araması
+  kurumun grup adlarını her üyeye gösterir; üyesi olmayan grup bulunmaz. `project_shares_max = 0` satırları silmez,
+  etkisiz bırakır.
+- **Sohbet gizliliği:** proje sahibi ve paylaşılan kişiler birbirinin projedeki sohbetini görmez; `conversation_count`
+  isteyenin kendi sohbetleridir.
+- Proje silinince sahibin sohbetleri, iletileri, ekleri ve geri bildirimi gider (servis siler); sohbet resimleri işlem
+  sonrası. Başkalarının projedeki sohbetleri projesiz kalır. Kullanıcı silinince sohbetleri ve projeleri CASCADE:
+  paylaştığı projeler herkes için gider, ona verilen paylaşımlar düşer.
+- Saklama: proje kullanıcı silene kadar durur; proje sohbetleri bugünkü `conversation_retention_days` süpürücüsüyle
+  gider (proje kalır).
+- Kurum `projects_per_user = 0` yaparsa veri silinmez (uçlar 403).
+- Göç 0130 geri alınırsa `project_prompts` düşer, 4.000'den uzun talimat kesilmez; eski CHECK `NOT VALID` eklendiği
+  için talimatı uzun projenin sonraki her güncellemesi (ad değişikliği dahil) reddedilir.
+- Göç 0131 geri alınırsa paylaşımlar, sürümler ve `instructions_by_other` düşer; başkasının projesindeki sohbetler projesiz
+  kalır.
 
 ## Sohbet geri bildirimi (ADR-036, göç 0026)
 
@@ -491,14 +585,38 @@ CREATE TABLE assistant_avatars (                 -- yüklenen görsel: 256×256 
 );
 ```
 
-## Genel asistan ayarı (ADR-037, göç 0028)
+## Genel asistan ayarı (ADR-037, göç 0028, 0122–0125, 0127)
 
 ```sql
 CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa varsayılan: açık, talimatsız
   tenant_id PK → tenants (CASCADE), enabled bool DEFAULT true, instructions text (≤ 4000, kurum talimatı),
-  changed_by, changed_at
-);  -- portal-api yazar (owner/admin), agent-service okur (temel talimatın ardına ekler)
+  changed_by, changed_at,
+  -- GY (göç 0122): genel sohbet yetenek anahtarları, NOT NULL; adlar `GeneralSwitch` (studio sözleşmesi)
+  code_exec bool DEFAULT true, file_upload bool DEFAULT true, documents bool DEFAULT true,
+  user_memory bool DEFAULT true, web_search bool DEFAULT false,
+  plan_mode_allowed bool DEFAULT true,             -- GY göç B (0123): genel sohbette plan modu ("Gerektiğinde")
+  charts bool DEFAULT true,                        -- GY göç C (0124): genel sohbette grafik (`chart` biçim skill'i)
+  presentations bool DEFAULT true,                 -- GY göç C (0124): genel sohbette sunum (kurum sunum kısıtıyla)
+  reasoning_effort text NULL CHECK (IN none, minimal, low, medium, high, xhigh, max),
+                                                   -- RE (0125): genel sohbetin düşünme seviyesi (`ReasoningEffort`);
+                                                   -- varsayılansız, NULL → modele gönderilmez (sunucu varsayılanı)
+  voice_call bool DEFAULT false,                   -- GSA (0127): genel sohbette sesli görüşme; varsayılan kapalı
+  voice text NULL CHECK (length 1–40)              -- GSS (0129): görüşmenin sesi (hazır ses adı ya da kurum sesi
+                                                   -- UUID'si; FK yok, ANAYASA §2); NULL → görüşme sesi (Duru).
+                                                   -- Uygunluk kaydetmede ve bilette voice sözleşmesiyle
+);  -- portal-api yazar (`studio.assistants.manage`), agent-service okur (temel talimatın ardına ekler)
+
+CREATE TABLE general_assistant_collections (      -- GY (göç 0122): genel sohbete bağlı koleksiyonlar
+  tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  collection_id uuid NOT NULL,                    -- FK yok (ADR-060): silinince `studio.on_collection_deleted` kaldırır
+  PRIMARY KEY (tenant_id, collection_id)
+);  -- RLS + FORCE (USING + WITH CHECK); hisar_ro kapalı; hisar_app SELECT, INSERT, DELETE (bağ bütünüyle yazılır)
 ```
+
+Satırı olmayan kurumun anahtarları koddaki varsayılandır (`GeneralAssistantSettings`); sütun varsayılanıyla
+eşitliğini `tests/db/test_general_assistant.py` denetler. Bağlı koleksiyonları yalnızca `studio.assistants.manage`
+görür ve yazar (PUT'ta koleksiyon bu kurumda ve etkin olmalı); çalışmada kullanıcının erişebildiği kadarıyla aranır.
+Yetim bağ `hisar_dangling_references{reference="general_assistant_collections.collection"}`.
 
 ## Sohbet ekleri (ADR-038, göç 0030)
 
@@ -511,6 +629,34 @@ CREATE TABLE conversation_attachments (           -- RLS + FORCE; hisar_ro okuya
   created_at
 );  -- bağlanmamış (gönderilmemiş) ek 24 saatte süpürücüyle silinir
 ```
+
+### Sohbet resimleri (GR, göç 0126; K6, K8, K9)
+
+```sql
+ALTER TABLE conversation_attachments ADD image_key text;   -- resim eki: nesne anahtarı; metin eki NULL
+-- CHECK conversation_attachments_image: image_key IS NULL OR (content = '' AND chars = 0 AND raw_key IS NULL)
+-- doc_type 'image'; resim satırı metin bütçesini yemez, sandbox'a girmez; anahtar hiçbir yanıtta dönmez
+```
+
+- **Nesne:** `conversations` kovası, `images/<kurum>/<kişi>/<ek>` (yalnızca temizlenmiş, meta verisiz WebP). `<kişi>`
+  Keycloak konusunun SHA-256 özetinin ilk 32 onaltılığı (deterministik, yol güvenli): kişi çıkarılınca olaydaki
+  konudan aynı önek bulunur. Anahtar sunucuda üretilir; okuyucu kurumun biçimli anahtarı dışında depoya sormaz.
+  Yükleme önce nesneyi, sonra satırı yazar; satır yazılamazsa nesne silinir.
+- **Silme (satır aynı işlemde, nesne işlem sonrası; nesne silinemezse süpürücü yetim olarak toplar; olmayan nesneyi
+  silmek başarıdır):** tekil ve toplu konuşma silme (anahtarlar silmeden önce aynı işlemde); asistan / koleksiyon
+  silinince olay tüketicisi ve saklama işi (anahtarlar silen ifadenin anlık görüntüsünden: silinmeyen konuşmanın
+  resmi seçilmez); gönderilmemiş resim 24 saatte; kişi kurumdan çıkarılınca satırlar `users` CASCADE, nesneler
+  `platform.user_removed` tüketicisiyle (`conversations.on_user_removed`, kişi öneki). Kişi çıkarılıp hemen geri
+  eklenirse gecikmeli tüketici bu arada yüklenen resimlerini de silebilir (konu aynı; zararsız, model adını görür).
+- **Süpürücü (ingest-worker `conversations.sweep_images`, saatlik; `conversations-sweep` kullanıcısı):** kurum önekinde
+  `conversation_retention_days` + 1 günden eski nesne; satırı olmayan ve 1 günden eski (yetim) nesne; kurum dizininde
+  olmayan kurumun öneki toptan (K9). Arızada güvenli: dizin okunamaz ya da boşsa toptan silme yok (log +
+  `hisar_image_sweep_skipped_total`); önek UUID değilse dokunulmaz; dizinde olan (askıdaki dahil) kurumun öneki kalır;
+  kurum kaydı durumundan bağımsız hâlâ varsa kalır; önekte 1 günden genç nesne varsa kalır.
+- **Bilinen davranış (K6 + K8):** konuşma saklama süresi son iletiden, süpürücü nesne yaşından sayar: 90 günden uzun
+  süren konuşmada eski resim silinir, model resmin yerine adını görür.
+- **Yedek:** nesne deposu yedeği (`infra/backup/backup.sh`, bütün kovalar) resmi `BACKUP_KEEP` süresince tutar;
+  kabul 3'teki süre canlı depo içindir.
 
 ## Soru konuları (ADR-033, göç 0024)
 
@@ -681,6 +827,21 @@ Müşteri doküman silerse (YT3 K12): önce **Silinenler**'e gider — parçalar
    başarısız olursa **süpürücü** (ingest-worker'da periyodik iş) DB'de karşılığı olmayan
    önekleri toplar. İşlenmekte olan dokümanın işi, satır yoksa sessizce biter.
 
+**Kurum sunum şablonu (göç 0121, SM; security koşul 11, SM teslim notu 6).** Süpürücü yok; sıra ve idempotentlik
+yetimi önler:
+1. Silmede önce nesneler (şablon ve varsa logo) docgen-service'te silinir; olmayan nesneyi silmek başarıdır.
+2. Sonra satır silinir ve `audit_log`'a kayıt düşer (aynı işlem).
+3. Nesne silinemezse istek hata döner, satır kalır; aynı istek tekrarlanabilir (1. adım idempotent). Satır
+   kalmadıkça nesne yetim kalmaz; yarıda kalan yüklemede nesne aynı istekte silinir (bkz. docgen modülü bölümü).
+
+Kurum silinirken (uygulama kurum silemez; yalnızca sahip rol, elle) satırlar CASCADE ile gider; nesne deposunda
+`docgen/<kurum>/` öneki toptan silinir. Önek kurum kimliğiyle başladığı için başka kurumun nesnesine dokunmaz.
+
+**Kurum silinirken sohbet resimleri (GR, K9).** Satırlar CASCADE ile gider. `conversations` kovasında
+`images/<kurum>/` önekini resim süpürücüsü kurum dizininden çıktıktan sonraki ilk koşuda (önekte 1 günden genç nesne
+yoksa) toptan siler; beklemeden silmek için operatör aynı öneki nesne deposunun kök kullanıcısıyla elle siler
+(docs/08 › Nesne deposu). Önek kurum kimliğiyle başladığı için başka kurumun nesnesine dokunmaz.
+
 Yedekleme politikası 30 gün saklıyorsa "hemen silindi" diyemezsiniz. Sözleşmede
 saklama ve silme süreleri açıkça yazılmalı.
 
@@ -702,8 +863,13 @@ kayıtlar var:
 | Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
 | `conversations` / `conversation_messages` / `conversation_summaries` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032), uzun konuşmanın özeti (AM2) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
+| `projects` | kişinin proje adları ve kalıcı talimatları (KPA, ADR-110) | kullanıcı kaldırılınca CASCADE (kendi sohbetleriyle; paylaştığı proje herkes için gider, başkalarının sohbetleri projesiz kalır); kişi kendisi `DELETE /projects/{id}`; saklama süresi yok (kişi silene kadar), proje sohbetleri `conversation_retention_days` ile gider |
+| `project_prompts` | kişinin projesindeki hazır prompt adları ve metinleri (PPY, ADR-110 Ek 1) | proje silinince ve kullanıcı kaldırılınca (projesiyle) CASCADE; kişi kendisi `DELETE /projects/{id}/prompts/{prompt_id}`; saklama süresi yok (kişi silene kadar) |
+| `project_shares` | projenin kiminle paylaşıldığı: kişi kimliği ya da grup yolu ve yetki (PPY, ADR-110 Ek 1) | paylaşılan kişi, proje ya da sahibi kaldırılınca CASCADE; grup silinince aynı işlemde; sahibi listeden çıkarır, kişi kendisi `DELETE /projects/{id}/shares/me` |
+| Kişi araması (`POST /projects/share-candidates`) | aranan metin ve bulunan e-postalar (PPY) | saklanmaz, loglanmaz: metin gövdede gider, yanıtta en çok 10 kişinin kimliği ve e-postası; kişi başına dakikalık sınır |
 | `message_feedback` | kişinin cevaplara geri bildirimi; paylaştıysa maskeli soru + cevap (ADR-036) | konuşma / kullanıcı silinince CASCADE; kişi geri çekebilir (`DELETE …/feedback`); saklama konuşmanınki kadar; ayrı süre sınırı şimdilik yok (ADR-036 madde 5, bilinçli karar). Sete eklenen soru `eval_cases`'e yöneticinin düzelttiği metinle geçer |
-| `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
+| `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz; resimde metin yok, nesne anahtarı (GR) | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
+| Sohbet resmi (nesne deposu `conversations/images/<kurum>/<kişi>/`) | kişinin sohbete eklediği resim, temizlenmiş (meta verisiz WebP; GR) | konuşmayla (tekil / toplu silme, asistan / koleksiyon silinmesi, saklama işi); kişi çıkarılınca olayla (`conversations.on_user_removed`); süpürücü `conversation_retention_days` + 1 günden eskiyi ve yetimi siler; yedekte `BACKUP_KEEP` süresince kalır |
 | `assistant_questions` / `question_topics` | kurum açtıysa maskeli soru + tuzlu kişi anahtarı; k-anonim konular (ADR-033) | 30 gün sonra kendiliğinden; kurum ayarı kapatınca hepsi; kişi kendi silme talebinde: tuzlu anahtarla `DELETE FROM assistant_questions WHERE person = …` |
 | `store` / `store_vectors` (AM5) | kişinin bellek notları ve bellek ayarı | üye silinince olayla (`harness.on_user_removed`); kişi Belleğim'den silebilir; `memory_retention_days` sonunda saklama işi |
 | `mcp_pending_actions` / `checkpoints*` | karar bekleyen kartın argümanı, durmuş koşunun iletileri | üye silinince karar bekleyenler ve onların checkpoint'i olayla; karar verilmiş kart denetim için kalır |
@@ -789,6 +955,11 @@ süresince kapalı) ve parmak izine bağlı saklı özetleri yeniledi: `assistan
 (+ `eval_runs.draft` kopyası) ve bekleyen `assistant_publish` / `task_autonomy` dört göz isteklerinin özeti — yalnızca
 saklı değer eski tanımdan hesaplanana tam eşitse. Yayındaki asistan "yayınlanmamış değişiklik" göstermez; `audit_log`
 dokunulmadı. Downgrade ters eşler.
+
+**Görüşme sesi (GSS).** Saklı `default` değişmez (tanım, sürüm satırı ve şablon dosyası); örneksiz hazır ses sesli
+görüşmede istek başına başka konuşmacı ürettiği için bilette görüşme sesine (`modules.voice.contract.CALL_VOICE`,
+`duru`) çözülür (voice `VoiceAccess.call_voice`; ses API'si ve ses tasarlama `default`'u aynen kullanır). Genel sohbetin
+sesi `tenant_general_assistant.voice`'tan (boşsa görüşme sesi).
 
 ## Kurum skill'leri (göç 0037, ADR-045)
 
@@ -1151,7 +1322,7 @@ göçünde silinir (ANAYASA §15.21).
 
 `assistant_collections → collections`, `conversations → assistants / collections`, `message_feedback → assistants /
 collections` FK'ları (hepsi `ON DELETE CASCADE`) kaldırıldı. Silme olayla yayılır, aynı transaction'da her abone için
-bir DBOS işi: `knowledge.collection_deleted` → studio (asistan bağı) + conversations (konuşma ve geri bildirim),
+bir DBOS işi: `knowledge.collection_deleted` → studio (asistan bağı ve genel sohbet bağı, GY) + conversations (konuşma ve geri bildirim),
 `studio.assistant_deleted` → conversations. Tüketiciler `portal_api/workflows/<modül>/events.py`, abone listesi
 `portal_api/ports.py` `EVENT_SUBSCRIPTIONS`. Yetim bağ göstergesi `hisar_dangling_references{reference}`
 (`platform.dangling_references`, 15 dk), alarm `DanglingReferences`. Modül içi FK'lar ve `tenants` / `users` FK'ları
@@ -1499,7 +1670,8 @@ change_requests.kind += 'resource_delete'                                      -
   anlamı aynen; boş = kurumdaki herkes), `view_groups` görür, `edit_groups` düzenler, `delete_groups` siler. Kurulu
   ajan, bağlantı ve seste yalnızca `allowed_groups`. Değerler grup yolu (`departman/finans`). Hangi tablonun hangi
   sütunu tek kayıt defterinde: `hisar_core/resource_access.py` `RESOURCES`; kural da orada (saf, veritabanına
-  dokunmaz). Grup silmede sayım ve temizlik (yol ve alt yolları) her tabloda sahibi modülün `GroupReferences`
+  dokunmaz). Kişisel proje bu kuralın dışındadır: defterde yoktur, paylaşımı `project_shares`'tedir (ANAYASA §7.18 ›
+  Kişisel kayıt). Grup silmede sayım ve temizlik (yol ve alt yolları) her tabloda sahibi modülün `GroupReferences`
   adaptörüyle (`modules/<modül>/adapters/pg_group_refs.py`), platformun işleminde.
 - **Parça süzgeci:** `chunks.acl_groups` = koleksiyonun dört kademesinin birleşimi (`allowed_groups` boşsa boş).
   Yazan yer tek (`VectorIndex`: koleksiyon güncellemesi, grup silme temizliği, alım işi). Arama SQL'i değişmedi;

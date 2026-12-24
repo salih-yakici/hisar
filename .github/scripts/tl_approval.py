@@ -31,12 +31,15 @@ kaydı.
    birleşimi: `git diff --name-only HEAD -- <yollar>`, `git ls-files --others --exclude-standard -- <yollar>` ve
    `--include` (`git commit -i`) ile `git diff --cached --name-only` (yolların dışındakiler index'ten okunur).
 
-Taban sıfırsa (ilk itme) yalnızca uç denetlenir. Yalnızca standart kütüphane.
+Denetim yolları (kayıt, plan) depo köküne göredir, `--pending` yolları cwd'ye göre. Git çağrıları (`GIT` öneki)
+pathspec ortamından ve `diff.relative` ayarından bağımsızdır: `--no-literal-pathspecs` (git(1)'de belgelenmez;
+`GIT_LITERAL_PATHSPECS=0` eşdeğeri, `:(top)` büyüsü korunur) ve `-c diff.relative=false` (fark çıktısı kök göreli,
+cwd'yle süzülmez). Taban sıfırsa (ilk itme) yalnızca uç denetlenir. Yalnızca standart kütüphane.
 """
 import re
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 
@@ -60,6 +63,7 @@ CODE_AREAS = ("backend/", "frontend/", "infra/", "catalog/", "evals/", ".github/
 NOT_DOMAIN_DOCS = ("docs/ANAYASA.md", "docs/adr/", "docs/planlar/", "docs/denetim/")
 # Denetimi ekleyen commit'in atası (DZ1 adım 1); yalnızca bunun torunları denetlenir
 RECORD_CHECK_AFTER = "5e4adba5d54041d141bb9bbe77cbb29f4553ee0f"
+GIT = ("git", "--no-literal-pathspecs", "-c", "diff.relative=false")   # ortamdan bağımsız git (modül belgesi)
 DROPPED = "kayıt eklendiği commit'ten sonra değişmiş; karar düştü (kayda yalnızca sona eklenir, ADR-105 madde 7)"
 
 
@@ -68,8 +72,8 @@ class Pending:
     """Henüz atılmamış commit: değişen yollar ve içerikleri (`worktree`'dekiler çalışma ağacından, öbürleri
     index'ten); atası HEAD."""
     files: frozenset[str]
+    root: Path
     worktree: frozenset[str] = frozenset()
-    root: Path = field(default_factory=Path.cwd)
 
     def read(self, path: str) -> str | None:
         """Yolun commit'e girecek içeriği; yol commit'te değilse HEAD'deki, silinmişse None."""
@@ -119,7 +123,7 @@ def record_problem(message: str, commit: str, pending: Pending | None = None) ->
 
 def _versions(path: str, commit: str, pending: Pending | None) -> list[tuple[str | None, str | None]]:
     """Kaydın eklendiği commit'ten `commit`'e (ve varsa atılacak commit'e) kadar sürümleri: (commit, içerik)."""
-    shas = _git("log", "--reverse", "--format=%H", commit, "--", path).split()
+    shas = _git("log", "--reverse", "--format=%H", commit, "--", f":(top){path}").split()
     versions: list[tuple[str | None, str | None]] = [(sha, _git_ok("show", f"{sha}:{path}")) for sha in shas]
     if pending is not None and path in pending.files:
         versions.append((None, pending.read(path)))
@@ -195,7 +199,7 @@ def _plan_problem(version_line: str, sha: str, commit: str, pending: Pending | N
         return "kaydın PLAN SÜRÜMÜ satırında plan yolu (docs/planlar/<ad>.md) yok"
     if not _succeeds("merge-base", "--is-ancestor", full, commit):
         return f"plan SHA'sı {sha} bu commit'in atası değil"
-    changed = not _succeeds("diff", "--quiet", full, commit, "--", plan.group())
+    changed = not _succeeds("diff", "--quiet", full, commit, "--", f":(top){plan.group()}")
     if pending is not None and plan.group() in pending.files:
         changed = changed or pending.read(plan.group()) != _git_ok("show", f"{full}:{plan.group()}")
     if changed:
@@ -204,16 +208,16 @@ def _plan_problem(version_line: str, sha: str, commit: str, pending: Pending | N
 
 
 def _git(*args: str) -> str:
-    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+    return subprocess.run([*GIT, *args], check=True, capture_output=True, text=True).stdout
 
 
 def _git_ok(*args: str) -> str | None:
-    result = subprocess.run(["git", *args], capture_output=True, text=True)
+    result = subprocess.run([*GIT, *args], capture_output=True, text=True)
     return result.stdout if result.returncode == 0 else None
 
 
 def _succeeds(*args: str) -> bool:
-    return subprocess.run(["git", *args], capture_output=True).returncode == 0
+    return subprocess.run([*GIT, *args], capture_output=True).returncode == 0
 
 
 def checks_record(sha: str, start: str) -> bool:
@@ -256,7 +260,7 @@ def pending_main(message_file: str, paths: list[str], start: str = RECORD_CHECK_
     message = Path(message_file).read_text(encoding="utf-8")
     files, worktree = pending_files(paths, include=include)
     root = Path(_git("rev-parse", "--show-toplevel").strip())
-    pending = Pending(frozenset(files), frozenset(worktree), root=root)
+    pending = Pending(frozenset(files), root=root, worktree=frozenset(worktree))
     files = sorted(files)
     _git("cat-file", "-e", f"{start}^{{commit}}")
     commit = "HEAD" if _succeeds("merge-base", "--is-ancestor", start, "HEAD") else None

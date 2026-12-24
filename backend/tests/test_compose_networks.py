@@ -11,15 +11,18 @@ SERVICES, NETWORKS = COMPOSE["services"], COMPOSE["networks"]
 MEMBERS = {
     "db": {"postgres", "keycloak", "litellm", "langfuse", "langfuse-worker", "portal-api", "ops-api", "agent-service",
            "runs-worker", "webhook-worker", "api-bridge", "rag-service", "guard-service", "voice-service",
-           "voice-worker", "ingest-worker", "postgres-exporter"},
+           "voice-worker", "ingest-worker", "postgres-exporter", "docgen-service"},
     "cache": {"redis", "portal-api", "ops-api", "agent-service", "runs-worker", "rag-service", "guard-service",
               "voice-agent", "redis-exporter"},
     "objects": {"objectstore", "objectstore-init", "backup-objectstore", "langfuse", "langfuse-worker", "portal-api",
-                "agent-service", "runs-worker", "rag-service", "voice-service", "voice-worker", "ingest-worker"},
+                "agent-service", "runs-worker", "rag-service", "voice-service", "voice-worker", "ingest-worker",
+                "docgen-service"},
     "llm": {"litellm", "litellm-admin", "portal-api", "ops-api", "agent-service", "runs-worker", "rag-service",
             "guard-service", "voice-service", "voice-worker", "ingest-worker"},
     "app": {"portal-api", "ops-api", "agent-service", "runs-worker", "rag-service", "guard-service", "litellm-admin",
             "api-bridge", "voice-service", "voice-agent", "mailpit"},
+    # SM (ADR-108): docgen-service yalnızca çağıranlarıyla; `app` ağında değil (güvenilmez şablonu açar)
+    "docgen": {"docgen-service", "portal-api", "agent-service", "runs-worker"},
     "iam": {"keycloak", "portal-api", "ops-api", "agent-service", "rag-service", "voice-service", "mailpit"},
     "obs": {"clickhouse", "redis-langfuse", "langfuse", "langfuse-worker", "litellm"},
     "sip": {"asterisk", "voice-agent"},                 # TEL T1: Asterisk ↔ voice-agent telefon yolu yalnızca
@@ -55,7 +58,7 @@ def test_workers_have_no_outbound_route_except_named_ones():
     """Dış ağı olmayan servis internete çıkamaz: arka plan işçileri yalnızca iç ağlarda (GPU ölçüsü hariç)."""
     outbound = {n for n, v in NETWORKS.items() if not (v or {}).get("internal")}
     assert NETWORKS["metrics"] == {"internal": True}            # kazıma ağı işçilere dış rota açmaz
-    for worker in ("runs-worker", "voice-worker", "webhook-worker", "litellm-admin", "api-bridge", "openbao",
+    for worker in ("runs-worker", "voice-worker", "webhook-worker", "litellm-admin", "api-bridge", "openbao", "docgen-service",
                    "postgres-exporter", "redis-exporter", "secrets-voice-agent", "secrets-watermark",
                    "secrets-asterisk"):
         assert not set(SERVICES[worker]["networks"]) & outbound, worker

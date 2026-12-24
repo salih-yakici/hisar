@@ -7,7 +7,7 @@ import math
 from collections import Counter
 
 from assistants.run_eval import DOCUMENT_READS, REFUSAL  # tek kaynak (ürün seti, RM K6)
-from patterns.run_eval import fold
+from eval_common import fold
 
 from modules.studio.contract import RetrievalMode
 
@@ -88,13 +88,14 @@ def unread(r: dict) -> bool:
 def score(s: dict, out: dict) -> dict:
     """Son turun puanı. chat: arama yok, "bulunamadı" yok, cevap var. fact / follow: arama koştu ve bilgi doğru.
     trap: yakın ama yanlış bilgi yok ve ("bulunamadı" işareti / ifadesi ya da yargıç iddia bulmadı: "her ocak İK ilan
-    eder" gibi doğru ama olumsuzluk sözcüğü taşımayan cevap). web: `_web_score`."""
+    eder" gibi doğru ama olumsuzluk sözcüğü taşımayan cevap). web: `_web_score`. `invented`: `expect_not` ihlali
+    (her türde; tuzakta belirlenimci uydurma, GY yargıçtan ayrı sütun)."""
     answer = fold(out["answer"])
     searched = any(t in DOCUMENT_READS for t in out["steps"])
     notes: list[str] = []
     if out["error"]:
         notes.append(f"sorun: {out['error']}")
-    extra: dict = {}
+    extra: dict = {"invented": any(fold(x) in answer for x in s.get("expect_not", []))}
     if s["kind"] == "web":
         ok, extra = _web_score(s, out, answer, notes, searched=searched)
     elif s["kind"] == "chat":

@@ -37,6 +37,7 @@ from modules.guard.ports import StreamState
 from modules.guard.services.activity import ActivityService
 from modules.guard.services.checks import ChecksService
 from modules.guard.services.gateway import GatewayService, TeamTenants
+from modules.guard.services.image_gate import ImageGate
 from modules.guard.services.profiles import ProfilesService
 from modules.guard.services.public_api import GuardApi
 from modules.guard.services.redirect_stage import RedirectStage
@@ -208,7 +209,7 @@ def world(judge: Any = None, limits: Any = DEFAULTS, model: str | None = "hisar-
         return model
     redirects, judge_keys = MemoryRedirects(), MemoryJudgeKeys()
     services = GuardServices(GatewayService(TeamTenants(guard), v.verify_claims, loader, PACK, judge, activity,
-                                            MemoryStreams(), RedirectStage(redirects, judge_keys)),
+                                            MemoryStreams(), RedirectStage(redirects, judge_keys), ImageGate(scope)),
                              checks, v, GuardApi(scope, checks, MemoryLimiter()), keys,
                              ServiceStatusReporter(model_name, health), FakeTenantMasking(store, PACK))
     app = FastAPI()
@@ -223,7 +224,7 @@ def world(judge: Any = None, limits: Any = DEFAULTS, model: str | None = "hisar-
 def litellm_body(input_type: str, texts: list[str], *, team: str | None = "team-acme", token: str | None = None,
                  legacy_token: str | None = None, rows: list[dict[str, Any]] | None = None,
                  tool_calls: list[dict[str, Any]] | None = None, call_id: str = "call-1", stage: str | None = None,
-                 key_hash: str = "hash-acme-key") -> dict[str, Any]:
+                 key_hash: str = "hash-acme-key", images: list[Any] | None = None) -> dict[str, Any]:
     """LiteLLM 1.103.11 `GenericGuardrailAPIRequest.model_dump(mode="json")` biçimi. `token` yeni adla, `legacy_token`
     geçiş adıyla (ADR-104 Ek 5)."""
     headers = {"content-type": "application/json", "authorization": "[present]"}
@@ -232,7 +233,7 @@ def litellm_body(input_type: str, texts: list[str], *, team: str | None = "team-
     if legacy_token is not None:
         headers[LEGACY_GUARD_TOKEN_HEADER] = legacy_token
     return {"input_type": input_type, "litellm_call_id": call_id, "litellm_trace_id": "trace-1",
-            "structured_messages": rows, "images": None, "tools": None, "texts": texts,
+            "structured_messages": rows, "images": images, "tools": None, "texts": texts,
             "request_data": {"user_api_key_team_id": team, "user_api_key_hash": key_hash,
                              "user_api_key_user_id": "default_user_id"},
             "request_headers": headers, "litellm_version": "1.103.11",

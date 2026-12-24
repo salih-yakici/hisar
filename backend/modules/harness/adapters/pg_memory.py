@@ -6,6 +6,7 @@ konur; sahibinin sonraki koşusunda kendi anahtarıyla yeniden dizine girer (`lo
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from datetime import datetime
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.db import affected
+from modules.harness.ports import PREF_GENERAL_CHAT, PREF_OFF, MemoryPreferences
 
 
 class PgMemoryRepository:
@@ -53,14 +55,18 @@ class PgMemoryRepository:
             DELETE FROM store WHERE tenant_id = :t AND prefix = :p AND (CAST(:k AS text) IS NULL OR key = :k)"""),
             {"t": self._t, "p": prefix, "k": key}))
 
-    async def is_off(self, prefix: str, key: str) -> bool:
+    async def preferences(self, prefix: str, key: str) -> MemoryPreferences:
         row = (await self._s.execute(text("""
-            SELECT value ->> 'off' AS off FROM store WHERE tenant_id = :t AND prefix = :p AND key = :k"""),
-            {"t": self._t, "p": prefix, "k": key})).first()
-        return row is not None and row.off == "true"
+            SELECT value ->> CAST(:off AS text) AS off, value ->> CAST(:general AS text) AS general_chat FROM store
+             WHERE tenant_id = :t AND prefix = :p AND key = :k"""),
+            {"t": self._t, "p": prefix, "k": key, "off": PREF_OFF, "general": PREF_GENERAL_CHAT})).first()
+        if row is None:
+            return MemoryPreferences()
+        return MemoryPreferences(off=row.off == "true", general_chat=row.general_chat == "true")
 
-    async def set_off(self, prefix: str, key: str, *, off: bool) -> None:
+    async def save_preferences(self, prefix: str, key: str, changes: Mapping[str, bool]) -> None:
+        """Verilen alanlar kayda eklenir (`||`), öbür alanlar korunur."""
         await self._s.execute(text("""
             INSERT INTO store (prefix, key, value) VALUES (:p, :k, CAST(:v AS jsonb))
-            ON CONFLICT (prefix, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()"""),
-            {"p": prefix, "k": key, "v": json.dumps({"off": off})})
+            ON CONFLICT (prefix, key) DO UPDATE SET value = store.value || EXCLUDED.value, updated_at = now()"""),
+            {"p": prefix, "k": key, "v": json.dumps(dict(changes))})

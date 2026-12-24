@@ -6,15 +6,21 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.knowledge.contract import Collection
 from modules.studio.contract import Definition
 from modules.studio.ports import StudioUnit
 
 
-async def require_collections(uow: StudioUnit, ids: tuple[UUID, ...]) -> None:
-    """Bağlanacak koleksiyonlar bu kiracıda olmalı (FK de engeller; burada anlamlı hata için)."""
+async def require_collections(uow: StudioUnit, ids: tuple[UUID, ...]) -> list[Collection]:
+    """Bağlanacak koleksiyonlar bu kiracıda olmalı: modüller arası FK yok (ADR-060), başka kurumun kimliğini
+    reddeden bu denetimdir (knowledge'ın okuması, aynı işlemde; yoksa 404, varlık sızmaz). Bulunanları sırayla döner."""
+    found: list[Collection] = []
     for cid in ids:
-        if await uow.collections.get(cid) is None:
+        collection = await uow.collections.get(cid)
+        if collection is None:
             raise AppError("collection_not_found", 404, "Bağlanacak koleksiyon bulunamadı")
+        found.append(collection)
+    return found
 
 
 async def check_delegates(uow: StudioUnit, definition: Definition, own_slug: str) -> None:

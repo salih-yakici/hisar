@@ -211,7 +211,6 @@ export function useChatRun({
     /** Akışı keser; true dönerse kesildi */
     abort: () => store.abort(),
     setTurns: (turns: Turn[]) => store.set({ turns }),
-    reset: () => store.set({ turns: [], error: null, stopped: false }),
     /** Girdi engelinde "Tekrar dene" yok: aynı metni yeniden göndermek yine engellenir */
     retryable: !isInputBlock(state.error),
   }

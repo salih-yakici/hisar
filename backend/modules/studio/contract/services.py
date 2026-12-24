@@ -3,11 +3,12 @@
 studio tablolarını aynı transaction'da kurar (M2 / M3 deseni)."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.identity import Principal
+from modules.inference.contract import ReasoningEffort
 from modules.platform.contract import ApprovalRules, ChangeRequest
 from modules.studio.contract.definition import Definition
 from modules.studio.contract.embeds import EmbedSettings
@@ -18,6 +19,7 @@ from modules.studio.contract.records import (
     AssistantLevels,
     AssistantVersion,
     GeneralAssistantSettings,
+    GeneralSwitch,
     Issue,
     PublishCheck,
     PublishRules,
@@ -164,11 +166,38 @@ class AssistantDependencies(Protocol):
 
 
 class GeneralAssistant(Protocol):
-    """Genel asistan ayarı (ADR-037)."""
+    """Genel asistan ayarı (ADR-037, GY eki): ayar ve anahtarlar herkese okunur; yazma ve bağlı koleksiyonlar
+    `studio.assistants.manage` ister."""
 
     async def get(self, actor: Principal) -> GeneralAssistantSettings: ...
 
-    async def save(self, actor: Principal, *, enabled: bool, instructions: str | None) -> GeneralAssistantSettings: ...
+    async def voice_available(self, actor: Principal) -> bool | None:
+        """Genel sohbet görüşmesinin sesi (ayardaki, boşsa görüşme sesi) kurumda kullanılabilir mi (GSS): kurum
+        düzeyinde, çağırandan bağımsız (grup üyeliği sızmaz); kurulum seslendiremiyorsa None. Neden yanıta girmez."""
+        ...
+
+    async def save(self, actor: Principal, *, enabled: bool, instructions: str | None,
+                   switches: Mapping[GeneralSwitch, bool] | None = None,
+                   reasoning_effort: ReasoningEffort | None = None, reasoning_set: bool = False,
+                   voice: str | None = None, voice_set: bool = False) -> GeneralAssistantSettings:
+        """`switches`: yalnızca verilen anahtarlar değişir (verilmeyen saklı değerini korur). Düşünme seviyesi (RE)
+        yalnızca `reasoning_set` ise değişir (None → boş, gönderilmez); genel sohbetin rolünün (`GENERAL_ROLE`)
+        modelinin listesinde değilse 422 `validation_error` (`field: reasoning_effort`). Görüşme sesi (GSS) yalnızca
+        `voice_set` ise değişir (None → boş: görüşme sesi); genel sohbete uygun değilse (örneksiz hazır ses, bilinmeyen
+        ya da başka kurumun sesi, onaysız, gruba kısıtlı, kurulum seslendiremiyor) tek 422 `validation_error`
+        (`field: voice`), neden ayırt edilmez ve kayıt değişmez. Kayıtlı sese eşit değer (sonradan uygunsuz olsa da)
+        denetlenmez ve değişmez: öteki alanlar kaydedilir (bilette görüşme sesine düşüş aynen). Kurum sesi kimliği
+        kanonik UUID biçiminde saklanır."""
+        ...
+
+    async def collections(self, actor: Principal) -> tuple[UUID, ...]:
+        """Genel sohbete bağlı koleksiyonlar (izinsize 403)."""
+        ...
+
+    async def set_collections(self, actor: Principal, collection_ids: list[UUID]) -> tuple[UUID, ...]:
+        """Bağı bütünüyle değiştirir: her koleksiyon bu kurumda (yoksa 404 `collection_not_found`) ve etkin (arşivde
+        ise 409 `collection_archived`) olmalı; en çok `MAX_COLLECTIONS` (422)."""
+        ...
 
 
 class AgentInstructions(Protocol):

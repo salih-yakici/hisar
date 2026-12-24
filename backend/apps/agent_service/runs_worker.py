@@ -19,7 +19,9 @@ from apps.agent_service.dependencies import WORKFLOW_CLASSES, build_runner
 from apps.agent_service.wiring.infra import (
     build_file_store,
     build_guard_tokens,
+    build_image_reader,
     build_marketplace_source,
+    build_presentation,
     build_run_service,
     build_sandbox,
     build_scaling,
@@ -66,12 +68,14 @@ async def main() -> None:
                                               embedding_dims=catalog(settings.models_file,
                                                                      settings.model_backend).dimensions())
     state.file_store = build_file_store(settings, state.sessions)
+    state.image_reader = build_image_reader(settings, state)                 # GR; sır yoksa None
     state.marketplace_source = build_marketplace_source(settings, state)
     state.http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
     state.sandbox_http = httpx.AsyncClient(timeout=settings.sandbox_http_timeout_s)
     state.sandbox = build_sandbox(settings, state.sandbox_http, "sandbox-runs")
     state.guard_tokens = build_guard_tokens("runs-worker")                     # KS; kasa yoksa None
     build_web_search(settings, state)                                          # WA; kurulumda kapalıysa None
+    state.presentation = build_presentation(settings, state.http, "runs-worker")   # SM; kurulumda kapalıysa None
     build_scaling(state, settings)
     state.jobs_client = durable.make_client(instances=WORKFLOW_CLASSES)   # webhook işleri kayıtla aynı transaction'da
     # İş akışı örnekleri launch'tan önce (ADR-096): koşu başına çalıştırıcı; harness olay tüketicileri
@@ -91,6 +95,8 @@ async def main() -> None:
             await state.redis.aclose()
         if state.file_store is not None:
             await state.file_store.aclose()
+        if getattr(state, "images_bucket", None) is not None:
+            await state.images_bucket.aclose()
 
     # Bölüm = koşunun thread'i: aynı thread'de koşular sırayla (Agent Protocol `enqueue`, adım 8)
     await durable.run_worker(RUNS_APP, engine,

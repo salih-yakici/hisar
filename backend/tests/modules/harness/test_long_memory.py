@@ -282,7 +282,9 @@ async def test_approval_writes_for_manager_and_rechecks_role_on_decision():
 def test_untrusted_content_is_tool_result_attachment_or_summary():
     from modules.harness.domain.attachments import HEADER
     user = HumanMessage(content="Raporu kısa yaz")
-    assert not untrusted_seen([user, ToolMessage(content="ok", tool_call_id="1", name="write_todos")])
+    # Plan aracının sonucu adımların çıktısını taşır (PY, security koşul 1): güvenilmeyen içerik
+    assert untrusted_seen([user, ToolMessage(content="ok", tool_call_id="1", name="write_todos")])
+    assert not untrusted_seen([user, ToolMessage(content="ok", tool_call_id="1", name="remember_user")])
     assert untrusted_seen([user, ToolMessage(content="sayfa", tool_call_id="1", name="browser_navigate")])
     assert untrusted_seen([HumanMessage(content=HEADER + "dosya"), user])
     assert untrusted_seen([HumanMessage(content="özet", additional_kwargs={"lc_source": "summarization"}), user])

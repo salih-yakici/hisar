@@ -6,6 +6,22 @@ from hisar_core.limits.catalog import BOUNDS, FLAGS, TENANT_DECIDED, Limit, Scop
 from hisar_core.limits.ports import LimitStore
 
 MAX_INCREASE_FACTOR = 2  # docs/11: tek seferde iki katından fazla artırılmaz
+# Kurumun kendi değişikliğinin izi (`within_bounds` / `by_tenant`): geçmişte `by` bu önekle (operatörünkinden ayrılır);
+# gerekçe isteğe bağlı, boşsa varsayılan. Tek tanım (GY TN21): kurum ayarı yazan ve izi okuyan her modül aşağıdaki iki
+# işlevi kullanır, öneki kendisi yazmaz
+_TENANT_PREFIX = "kurum:"
+_TENANT_DEFAULT_REASON = "kurum ayarı"
+_TENANT_REASON_MAX = 300
+
+
+def tenant_trace(subject: str, reason: str | None) -> tuple[str, str]:
+    """Kurumun değişikliği için (`by`, gerekçe): `kurum:<subject>`; gerekçe kırpılır (300), boşsa "kurum ayarı"."""
+    return _TENANT_PREFIX + subject, (reason or "").strip()[:_TENANT_REASON_MAX] or _TENANT_DEFAULT_REASON
+
+
+def is_tenant_trace(by: str) -> bool:
+    """`limit.changed` kaydındaki `by` kurumun kendi değişikliği mi (operatörünkinden ayırmak için)."""
+    return by.startswith(_TENANT_PREFIX)
 
 
 class LimitsService:

@@ -1,6 +1,7 @@
 """Bileşimin kiracı işlemi (M6 K3; portal-api ve ops-api): tek `tenant_session` içinde modüllerin tabloları."""
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
+from functools import partial
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -69,6 +70,12 @@ class _NoVoices:
     async def groups(self):
         raise RuntimeError("ses tabloları bağlanmadı (PgTenantScope voice)")
 
+    async def call_voice(self, voice_id: str):
+        raise RuntimeError("ses tabloları bağlanmadı (PgTenantScope voice)")
+
+    async def unfit_for_general(self, voice_id: str):
+        raise RuntimeError("ses tabloları bağlanmadı (PgTenantScope voice)")
+
 
 class PgTenantUnitOfWork:
     def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int],
@@ -107,7 +114,10 @@ class PgTenantUnitOfWork:
         self.voices = voice_tables.access if voice_tables is not None else _NoVoices()
         # Grup silmede kayıtlardaki yollar (YT3 K6): her tablo sahibinin uygulaması, aynı işlemde (B1). Pazaryeri ve
         # ses tabloları portalın bileşiminde bağlanır (grup silme portalda); bağlanmamış kapsamda sayılmaz.
+        # Proje paylaşımları da (PPY): conversations tabloları burada kurulur.
+        conversation_tables = conversations(session, tenant_id)
         self.group_references = (studio_tables.group_refs, knowledge_tables.group_refs, connections_tables.group_refs,
+                                 conversation_tables.group_refs,
                                  *((marketplace(session, tenant_id).group_refs,) if marketplace is not None else ()),
                                  *((voice_tables.group_refs,) if voice_tables is not None else ()))
         # değerlendirme: evaluation modülü (H19), aynı transaction'da
@@ -117,7 +127,6 @@ class PgTenantUnitOfWork:
         tables = harness(session, tenant_id)
         self.runs = tables.runs
         # conversations tabloları conversations sözleşmesinden (M5): konuşma, ek, geri bildirim, soru konuları
-        conversation_tables = conversations(session, tenant_id)
         self.conversations, self.questions = conversation_tables.conversations, conversation_tables.questions
         self.sso = PgSsoRepository(session, tenant_id)
         self.feedback = conversation_tables.feedback
@@ -125,6 +134,9 @@ class PgTenantUnitOfWork:
         self.publish_rules, self.skills = studio_tables.publish_rules, studio_tables.skills
         self.generated_files = tables.generated_files
         self.attachments = conversation_tables.attachments
+        self.projects = conversation_tables.projects     # kişisel projeler (KPA)
+        self.project_prompts = conversation_tables.project_prompts      # hazır prompt'lar (PPY)
+        self.project_shares = conversation_tables.project_shares        # proje paylaşımları (PPY)
         self.webhooks = tables.webhooks
         self.memory = tables.memory                     # kullanıcı ve asistan belleği (AM5)
         self.tasks = tables.tasks                       # otonom görevler (OT O1)
@@ -199,9 +211,13 @@ class PgTenantScope:
 
 
 def tenant_scope(state: AppState) -> PgTenantScope:
-    """Bileşimin kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir."""
+    """Bileşimin kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir. Hazır
+    ses bilgisi (`state.voice_presets`, GSS Y9) süreç açılışında bir kez okunur (portal); durumda yoksa (ops, betik)
+    ses tabloları onsuz bağlanır ve görüşme sesi soruları hata verir (sessiz boş sonuç yok)."""
+    presets = getattr(state, "voice_presets", None)
     return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
                          approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
                          knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables,
                          conversations=PgConversationsTables, evals=PgEvalStore, marketplace=PgMarketplaceTables,
-                         voice=PgVoiceTables, guard=PgGuardTables)
+                         voice=PgVoiceTables if presets is None else partial(PgVoiceTables, presets=presets),
+                         guard=PgGuardTables)

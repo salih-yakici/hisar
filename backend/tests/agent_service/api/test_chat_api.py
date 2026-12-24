@@ -18,6 +18,7 @@ from apps.agent_service.dependencies import (
 from apps.agent_service.main import create_app
 from hisar_core.config import INFRA_DIR
 from modules.inference.domain.catalog import parse
+from modules.studio.contract import GeneralAssistantSettings, GeneralAssistantSetup
 
 from ..fakes import FakeTenantGuard, FakeTenantLimits
 
@@ -164,8 +165,8 @@ class _NoAssistants:
         self.asked = getattr(self, "asked", []) + [(slug, version)]
         return None
 
-    async def general(self, tenant_id):
-        return True, ""
+    async def general_settings(self, tenant_id):
+        return GeneralAssistantSetup(GeneralAssistantSettings())
 
     async def tenant_instructions(self, tenant_id):
         return getattr(self, "instructions", "")

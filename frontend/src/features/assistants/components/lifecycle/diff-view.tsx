@@ -3,12 +3,15 @@ import { useModelLabel } from "@/lib/models/hooks"
 import { useTranslation } from "react-i18next"
 import { LineDiffView } from "@/components/shared/line-diff-view"
 import { StatusBadge } from "@/components/shared/status-badge"
-import { useCollectionChoices, useMcpConnections, useSkills } from "../../hooks/use-assistants"
+import { useMcpConnections, useSkills } from "../../hooks/use-assistants"
+import { useCollectionChoices } from "@/lib/collections/hooks"
 import type { DefinitionDiff, ListChange } from "../../lifecycle"
 import { TOOLS } from "../../tools"
+import { planModeLabel } from "../../plan-mode"
 import { retrievalLabel } from "../../retrieval"
 import { lookup } from "@/lib/lookup"
 import { formatDecimal } from "@/lib/format"
+import { REASONING, type ReasoningEffort } from "@/lib/models/reasoning"
 
 /** Talimat satır farkı + araç / skill / bağlantı / koleksiyon / ayar değişiklikleri. */
 export function DiffView({ diff }: { diff: DefinitionDiff }) {
@@ -33,7 +36,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     mcp_write: t("Onaylı yazma"),
     code_exec: t("Kod çalıştırma"),
     code_network: t("İnternete çıkabilir"),
-    planning: t("Uzun işte plan yap"),
+    plan_mode: t("Plan modu"),
     subtasks: t("İşi alt görevlere böl"),
     user_memory: t("Kullanıcı belleği"),
     assistant_memory: t("Asistan belleği"),
@@ -50,12 +53,14 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     if (field === "model") return modelLabel(v)
     if (field === "output_format") return v === "text" ? t("Düz metin") : t("Biçimli (markdown)")
     if (field === "retrieval_mode") return t(retrievalLabel(v))
+    if (field === "plan_mode") return t(planModeLabel(v))
     if (field === "context_keep_pct" && v === "") return t("Kurum ayarı")
     if (v === "true") return t("Açık")
     if (v === "false") return t("Kapalı")
     return v
   }
   const samplingValue = (v: number | null) => (v === null ? t("Önerilen") : formatDecimal(v))
+  const reasoningValue = (v: ReasoningEffort | null) => (v === null ? t("Model varsayılanı") : t(REASONING[v]))
   return (
     <div className="flex flex-col gap-3 text-sm">
       <ListDiff label={t("Araçlar")} change={diff.tools} name={toolName} />
@@ -63,6 +68,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
       <ListDiff label={t("Bağlı sistemler")} change={diff.mcp} name={mcpName} />
       <ListDiff label={t("API'de otomatik araçlar")} change={diff.auto} name={(x) => x} />
       <ListDiff label={t("Alt asistanlar")} change={diff.delegates} name={(x) => x} />
+      <ListDiff label={t("İş akışı")} change={diff.workflow} name={(x) => x} />
       <ListDiff label={t("Bilgi tabanı")} change={diff.collections} name={collectionName} />
       {diff.settings.map((s) => (
         <p key={s.field}>
@@ -84,6 +90,14 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
           <span className="font-medium">{samplingValue(s.to)}</span>
         </p>
       ))}
+      {diff.reasoning && (
+        <p>
+          {t("Düşünme: {{from}} → {{to}}", {
+            from: reasoningValue(diff.reasoning.from),
+            to: reasoningValue(diff.reasoning.to),
+          })}
+        </p>
+      )}
       {diff.prompt && <LineDiffView label={t("Talimat")} lines={diff.prompt} />}
     </div>
   )

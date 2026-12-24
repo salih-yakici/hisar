@@ -41,9 +41,27 @@ async def test_audit_has_no_note_text_and_setting_round_trips(client, idp, world
     await client.delete(f"/memory/{key}", headers=CSRF)
     assert any(act == "memory.user_forgotten" for tid, act, _, _ in world.audit if tid == t.id)
     assert "Gizli tercih" not in str(world.audit)
-    assert (await client.get("/memory/settings")).json() == {"off": False}
-    assert (await client.put("/memory/settings", json={"off": True}, headers=CSRF)).json() == {"off": True}
-    assert (await client.get("/memory/settings")).json() == {"off": True}
+    assert (await client.get("/memory/settings")).json() == {"off": False, "general_chat": False}
+    put = await client.put("/memory/settings", json={"off": True}, headers=CSRF)
+    assert put.json() == {"off": True, "general_chat": False}
+    assert (await client.get("/memory/settings")).json() == {"off": True, "general_chat": False}
+
+
+async def test_general_chat_preference_starts_off_and_each_write_keeps_the_other_field(client, idp, world):
+    """GY kabul 5, TN4: genel sohbet tercihi kapalı başlar; yazma öbür alanı korur; yanıt saklı durumdur (istek
+    değil); denetim ayrıntısında iki alan, içerik yok."""
+    t = await _setup(client, idp, world)
+    assert (await client.get("/memory/settings")).json()["general_chat"] is False
+    put = await client.put("/memory/settings", json={"off": False, "general_chat": True}, headers=CSRF)
+    assert put.json() == {"off": False, "general_chat": True}
+    put = await client.put("/memory/settings", json={"off": True}, headers=CSRF)          # alan yok: korunur
+    assert put.json() == {"off": True, "general_chat": True}
+    assert (await client.get("/memory/settings")).json() == {"off": True, "general_chat": True}
+    put = await client.put("/memory/settings", json={"off": False, "general_chat": False}, headers=CSRF)
+    assert put.json() == {"off": False, "general_chat": False}
+    details = [d for tid, act, _, d in world.audit if tid == t.id and act == "memory.user_setting"]
+    assert details[-2:] == [{"by": details[-1]["by"], "off": True, "general_chat": True},
+                            {"by": details[-1]["by"], "off": False, "general_chat": False}]
 
 
 async def test_assistant_memory_is_for_managers(client, idp, world):

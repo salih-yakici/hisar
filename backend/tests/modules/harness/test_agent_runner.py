@@ -27,7 +27,7 @@ from modules.harness.ports import (
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
 from modules.harness.services.tool_middleware import STEP_RESULT_PREVIEW
-from modules.studio.contract import Definition, RetrievalMode
+from modules.studio.contract import Definition, GeneralAssistantSettings, GeneralAssistantSetup, RetrievalMode
 from tests.contracts.platform.fakes import FakeTenantTimezones
 from tests.contracts.sandbox.fakes import FakeSandboxes
 
@@ -114,7 +114,10 @@ class Limits:
                        Limit.DELEGATE_DEPTH_MAX: 2, Limit.DELEGATE_PARALLEL_MAX: 3, Limit.TASK_APPROVAL_TTL_S: 86400,
                        Limit.TASK_AUTO_WRITES_PER_RUN: 5, Limit.TASK_AUTO_WRITES_PER_DAY: 50, Limit.TASK_AUTO_DEDUPE_H: 24,
                        Limit.TASK_AUTO_FAILURES_TO_LOWER: 3, Limit.TASK_MEMORY_ITEMS: 100,
-                       Limit.RETRIEVAL_ROUTER_TIMEOUT_S: 5, Limit.RETRIEVAL_ROUTER_HISTORY_MESSAGES: 4} | {
+                       Limit.RETRIEVAL_ROUTER_TIMEOUT_S: 5, Limit.RETRIEVAL_ROUTER_HISTORY_MESSAGES: 4,
+                       Limit.PLAN_STEPS_PER_RUN: 8, Limit.PLAN_TIMEOUT_S: 600, Limit.PLAN_TOKEN_BUDGET: 200000,
+                       Limit.PLAN_ESCALATE_AFTER_CALLS: 3, Limit.SANDBOX_SESSION_TTL_S: 900,
+                       Limit.PRESENTATIONS_ALLOWED: 1} | {
             Limit(k): v for k, v in over.items()}
 
     async def get(self, tenant_id, limit):
@@ -158,16 +161,19 @@ class Library:
 
 
 class Store:
-    def __init__(self, *assistants, general=(True, "")):
+    def __init__(self, *assistants, general=(True, ""), setup=None):
+        """`setup`: genel sohbetin kurum ayarı ve bağlı koleksiyonları (GY); yoksa `general`'dan, anahtarlar
+        varsayılan."""
         self.items = {a.slug: a for a in assistants}
-        self.general_setting = general
+        self.setup = setup or GeneralAssistantSetup(GeneralAssistantSettings(enabled=general[0],
+                                                                             instructions=general[1]))
 
     async def get(self, tenant_id, slug, version=None):
         self.asked = getattr(self, "asked", []) + [(slug, version)]
         return self.items.get(slug)
 
-    async def general(self, tenant_id):
-        return self.general_setting
+    async def general_settings(self, tenant_id):
+        return self.setup
 
     async def tenant_instructions(self, tenant_id):
         return getattr(self, "instructions", "")
@@ -1221,8 +1227,9 @@ async def test_general_assistant_answers_without_sources_with_tenant_instruction
     system = model.calls[0][1]["messages"][0]["content"]
     assert task(system).startswith(assistants.GENERAL_ASSISTANT.system_prompt)
     assert task(system).endswith("Resmi bir dil kullan.")
+    # Plan modu gerektiğinde (PY): plan aracı da verilir; plan onayı yok
     assert {t["function"]["name"] for t in model.calls[0][1]["tools"]} == {"calculate", "read_tool_result",
-                                                                         "current_time"}
+                                                                         "current_time", "write_todos"}
     assert model.calls[0][1]["metadata"]["tags"] == [f"t:{TENANT}:assistant:general-assistant"]
 
     with pytest.raises(AppError) as e:

@@ -39,6 +39,23 @@ class AgentSettings(CoreSettings):
     # bekletmez, araç "yapılamıyor" der). Varsayılan yeterli; ortamda ayrıca verilmesi gerekmez
     web_search_mask_timeout_s: float = Field(default=5.0, gt=0, le=30)
     sandbox_service_token: str | None = None
+    # Sunum motoru (SM, ADR-108; docgen-service, iç `docgen` ağı): `create_presentation` çizimi. Kurulum bayrağı
+    # (portal-api ile aynı PRESENTATIONS_ENABLED), çağıran başına servis belirteci (agent-service DOCGEN_TOKEN_AGENT,
+    # runs-worker DOCGEN_TOKEN_RUNS) ve kasada imzalı iş belirteci (`docgen-agent` / `docgen-runs`). Biri yoksa araç
+    # hiçbir koşuya verilmez. Süre docgen-service'in kendi çizim sınırından ve sıra beklemesinden uzun
+    presentations_enabled: bool = False
+    docgen_service_url: str | None = None
+    docgen_service_token: str | None = None
+    docgen_timeout_s: float = Field(default=150.0, gt=0, le=600)
+    # Resim temizleme (GR, security koşul 11; `/v1/chat/completions` resmi): süreç başına eşzamanlı çözme (doluysa
+    # beklemeden 429) ve süre sınırı (aşınca 422). Süreç ayarı, kurum kısıtı değil (portal-api ile aynı ad, docs/08)
+    image_clean_concurrency: int = Field(default=4, ge=1, le=64)
+    image_clean_timeout_s: float = Field(default=10.0, gt=0, le=120)
+    # Sohbet resmi (GR, K8): agent-images kullanıcısı, `conversations` kovası yalnızca okuma; sır yoksa portal resmi
+    # modele adıyla gider (agent-service ve runs-worker; kasa `IMAGES_STORE_SECRET`)
+    images_store_user: str = "agent-images"
+    images_store_secret: str | None = None
+    conversations_bucket: str = "conversations"
     # Sandbox dosyaları: agent-files kullanıcısı (ham eki oku, üretilen dosyayı yaz; başka yetki yok)
     objectstore_endpoint: str = "localhost:9000"
     objectstore_secure: bool = False

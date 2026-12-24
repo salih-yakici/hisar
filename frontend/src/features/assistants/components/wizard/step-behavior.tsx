@@ -1,9 +1,9 @@
-/** Sihirbaz adımı: davranış (açıkta model, çıktı biçimi, talimat; katlı Çalışma biçimi ve Gelişmiş; sonda koruma
+/** Sihirbaz adımı: davranış (açıkta model, düşünme (RE), çıktı biçimi, talimat; katlı Çalışma biçimi ve Gelişmiş; sonda koruma
  * profili ve anlamsal denetim). */
 import { useCallback, type ReactNode } from "react"
 import { useWatch } from "react-hook-form"
 import type { FieldErrors } from "react-hook-form"
-import { ListChecksIcon, SlidersHorizontalIcon } from "lucide-react"
+import { ListChecksIcon, RouteIcon, SlidersHorizontalIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
@@ -11,7 +11,6 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { distinctModels } from "@/lib/models/distinct"
 import { useAvailableModels, useModelLabel } from "@/lib/models/hooks"
-import { formatNumber } from "@/lib/format"
 import type { Template } from "../../types"
 import type { WizardValues } from "@/features/assistants/schemas"
 import { BehaviorAdvanced, useAdvancedStatus } from "@/features/assistants/components/wizard/behavior-advanced"
@@ -20,9 +19,13 @@ import {
   BehaviorToggles,
   useToggleCount,
 } from "@/features/assistants/components/wizard/behavior-toggles"
+import { PLAN_FIELDS, PlanSettings, usePlanSummary } from "@/features/assistants/components/wizard/plan-settings"
 import { useSamplingCount } from "@/features/assistants/components/wizard/sampling-card"
+import { ModelHelp } from "@/features/assistants/components/wizard/model-help"
+import { ReasoningField } from "@/features/assistants/components/wizard/reasoning-field"
 import { CapabilitySection, StepHead } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
+import { k } from "@/lib/i18n"
 
 /** Katın alanlarından ilk hata mesajı (iç içe alan, ör. örnekleme, ilk alt hatasıyla): varsa kat açılır. */
 function firstError(errors: FieldErrors<WizardValues>, names: (keyof WizardValues)[]): string | undefined {
@@ -73,6 +76,10 @@ export function StepBehavior({
   const availableModels = useAvailableModels()
   const modelLabel = useModelLabel()
   const toggles = useToggleCount(form)
+  const plan = usePlanSummary(form)
+  // İş akışı satırının hatası alan düzeyinde (`workflow.<i>.text`): bölüm açılsın, başlıkta genel ileti
+  const planError =
+    firstError(errors, [...PLAN_FIELDS]) ?? (errors.workflow ? k("İş akışında düzeltilecek satır var.") : undefined)
   const advanced = useAdvancedStatus(form)
   const sampling = useSamplingCount(form)
   const guardProfile = useWatch({ control: form.control, name: "guard_profile" })
@@ -99,10 +106,7 @@ export function StepBehavior({
           id="wz-model"
           label={t("Model")}
           error={errors.model?.message}
-          help={(() => {
-            const m = availableModels.find((x) => x.role === model)
-            return m && t("Bağlam: {{value}} token", { value: formatNumber(m.context) })
-          })()}
+          help={availableModels.some((x) => x.role === model) && <ModelHelp model={model} models={availableModels} />}
         >
           {(aria) => (
             <NativeSelect id="wz-model" {...aria} {...form.register("model")}>
@@ -117,6 +121,7 @@ export function StepBehavior({
             </NativeSelect>
           )}
         </FormField>
+        <ReasoningField form={form} />
         <FormField
           id="wz-format"
           label={t("Çıktı biçimi")}
@@ -158,6 +163,9 @@ export function StepBehavior({
           {t("Şablondaki talimata dön")}
         </Button>
       )}
+      <CapabilitySection id="behavior-plan" icon={RouteIcon} title={t("Plan")} summary={plan} error={planError}>
+        <PlanSettings form={form} />
+      </CapabilitySection>
       <CapabilitySection
         id="behavior-work"
         icon={ListChecksIcon}

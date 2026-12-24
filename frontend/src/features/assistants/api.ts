@@ -40,10 +40,15 @@ export const skillsQueryOptions = queryOptions({
   staleTime: STALE.catalog,
 })
 
-/** Sesli dene (SES S6): tek kullanımlık görüşme bileti (60 sn); anahtar sunucuda kalır. */
+/** Sesli dene (SES S6): tek kullanımlık görüşme bileti (60 sn); anahtar sunucuda kalır. Hedef bir asistan ya da genel
+ * sohbet (GSA Kabul 5: kurumda genel asistanın "Sesli görüşme" anahtarı açıksa). */
 export type VoiceSession = components["schemas"]["SessionOut"]
-export const startVoiceSession = (assistantId: string) =>
-  api.post<VoiceSession>("/voice/agent/sessions", { assistant_id: assistantId })
+export type VoiceTarget = { assistantId: string } | "general"
+export const startVoiceSession = (target: VoiceTarget) =>
+  api.post<VoiceSession>(
+    "/voice/agent/sessions",
+    target === "general" ? { general: true } : { assistant_id: target.assistantId }
+  )
 
 export const catalogQueryOptions = queryOptions({
   queryKey: assistantKeys.catalog,

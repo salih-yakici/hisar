@@ -7,8 +7,8 @@ import { dateFormat } from "@/lib/format"
 import { oneOf } from "@/lib/lookup"
 import { formatCompact } from "../metrics"
 import type { UsageDay } from "../types"
-import { ChartTooltip } from "./chart-tooltip"
-import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
+import { ChartTooltip } from "@/lib/charts/chart-tooltip"
+import { AXIS_TICK, GRID } from "@/lib/charts/chart-theme"
 
 /** Günlük istek / token eğrisi (DNA › Grafikler: yalnızca --chart-*, eksen muted, ızgara border). */
 const METRICS = ["requests", "tokens"] as const

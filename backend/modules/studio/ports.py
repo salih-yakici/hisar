@@ -14,6 +14,7 @@ from hisar_core.resource_access import Grants
 from modules.connections.contract import McpLookup
 from modules.evaluation.contract import EvalRecords
 from modules.guard.contract import GuardProfiles
+from modules.inference.contract import ReasoningEffort
 from modules.knowledge.contract import CollectionLookup
 from modules.platform.contract import Approvals, AuditLog, Members
 from modules.studio.contract import (
@@ -26,6 +27,7 @@ from modules.studio.contract import (
     Definition,
     EmbedSettings,
     GeneralAssistantSettings,
+    GeneralSwitch,
     PublishRules,
     SkillContent,
     SkillUsage,
@@ -142,11 +144,25 @@ class AgentSettingsRepository(Protocol):
 
 
 class GeneralAssistantRepository(Protocol):
-    """Genel asistan ayarı (göç 0028, ADR-037): satır yoksa varsayılan (açık, talimatsız)."""
+    """Genel asistan ayarı (göç 0028, 0122; ADR-037): satır yoksa varsayılan (açık, talimatsız; anahtarlar sütun
+    varsayılanı). Genel sohbete bağlı koleksiyonlar `general_assistant_collections`'ta (FK'sız, ADR-060)."""
 
     async def get(self) -> GeneralAssistantSettings: ...
 
-    async def save(self, *, enabled: bool, instructions: str, actor: str) -> None: ...
+    async def save(self, *, enabled: bool, instructions: str, actor: str,
+                   switches: Mapping[GeneralSwitch, bool] | None = None,
+                   reasoning_effort: ReasoningEffort | None = None, reasoning_set: bool = False,
+                   voice: str | None = None, voice_set: bool = False) -> None:
+        """`switches`: yalnızca verilen anahtarlar yazılır; satır yoksa öbürleri sütun varsayılanını alır.
+        `reasoning_effort` yalnızca `reasoning_set` ise yazılır (None → boş: gönderilmez; RE). `voice` yalnızca
+        `voice_set` ise yazılır (None → boş: görüşme sesi; GSS); uygunluğu servis denetler."""
+        ...
+
+    async def collection_ids(self) -> tuple[UUID, ...]:
+        """Bağlı koleksiyonlar (kimlik sırasıyla); bütünlük göstergesi de bunu okur."""
+        ...
+
+    async def set_collections(self, collection_ids: tuple[UUID, ...]) -> None: ...
 
 
 class CatalogTemplateReader(Protocol):

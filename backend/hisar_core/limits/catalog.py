@@ -51,6 +51,14 @@ class Limit(StrEnum):
     GUARD_TOPICS_PER_PROFILE = "guard_topics_per_profile"         # KS: profil (ve taban) başına yasak konu
     GUARD_CHECK_MAX_CHARS = "guard_check_max_chars"               # KS: denetlenen metnin üst sınırı (Dene, dış API)
     GUARD_CHECKS_PER_MINUTE = "guard_checks_per_minute"           # KS: dış koruma API'sinde kurumun dakikalık denetimi
+    # SM (ADR-108): kurum sunum şablonu ve çizim (docgen)
+    PRESENTATION_TEMPLATE_MAX_BYTES = "presentation_template_max_bytes"                    # yüklenen şablon dosyası
+    PRESENTATION_TEMPLATE_UNPACKED_MAX_BYTES = "presentation_template_unpacked_max_bytes"  # açılmış paket (bomba)
+    PRESENTATION_TEMPLATES_PER_TENANT = "presentation_templates_per_tenant"                # kurumun şablonları
+    PRESENTATION_LOGO_MAX_BYTES = "presentation_logo_max_bytes"                            # şablon logosu
+    PRESENTATION_SLIDES_MAX = "presentation_slides_max"                                    # sunum başına slayt
+    PRESENTATION_RENDER_TIMEOUT_S = "presentation_render_timeout_s"                        # tek çizimin üst süresi
+    PRESENTATIONS_ALLOWED = "presentations_allowed"   # GY 9e: 1 → kurumun asistanları sunum hazırlar (kurumun kararı)
     MCP_CONNECTIONS_PER_TENANT = "mcp_connections_per_tenant"
     SKILLS_PER_TENANT = "skills_per_tenant"               # ADR-045: kurumun kendi skill'leri
     SKILL_BODY_MAX_CHARS = "skill_body_max_chars"         # görev skill'i gövdesi (biçim: 1500 sabit üst)
@@ -109,6 +117,11 @@ class Limit(StrEnum):
     MEMORY_RETENTION_DAYS = "memory_retention_days"       # 0 = süresiz
     RUN_TOKEN_BUDGET = "run_token_budget"                 # koşu başına toplam jeton; aşılınca yeni alt görev yok
     SUBTASK_OUTPUT_CHARS = "subtask_output_chars"         # alt görev sonucunun orkestratöre giden kısmı
+    # PY (planla-yürüt): plan bütçesi; plan için 0 kabul edilmez (BOUNDS alt sınırı 1)
+    PLAN_STEPS_PER_RUN = "plan_steps_per_run"             # koşuda yürütülen en çok plan adımı (yeniden plan dahil)
+    PLAN_TIMEOUT_S = "plan_timeout_s"                     # planın en uzun süresi (sn); oturum ömrünü aşamaz
+    PLAN_TOKEN_BUDGET = "plan_token_budget"               # planın toplam jetonu (planlayıcı + adımlar + gözden geçirme)
+    PLAN_ESCALATE_AFTER_CALLS = "plan_escalate_after_calls"   # plansız işte bu kadar araçtan sonra plan; 0 = kapalı
     API_OPERATIONS_PER_CONNECTION = "api_operations_per_connection"   # ADR-051: REST bağlantısında işlem
     API_RESPONSE_MAX_BYTES = "api_response_max_bytes"     # ADR-051: köprünün okuduğu yanıt
     API_CALL_TIMEOUT_S = "api_call_timeout_s"             # ADR-051: tek REST çağrısı
@@ -184,7 +197,14 @@ class Limit(StrEnum):
     CHAT_ATTACHMENT_MAX_BYTES = "chat_attachment_max_bytes"       # ADR-038: sohbete eklenen dosya boyutu
     CHAT_ATTACHMENTS_PER_MESSAGE = "chat_attachments_per_message"
     CHAT_ATTACHMENT_CHARS = "chat_attachment_chars"               # konuşmanın eklerinin toplam metni (karakter)
+    CHAT_MESSAGE_MAX_CHARS = "chat_message_max_chars"             # GSA: portal sohbetinde bir iletinin metni (karakter)
     CHAT_ATTACHMENTS_PER_HOUR = "chat_attachments_per_hour"
+    IMAGE_INPUT_ALLOWED = "image_input_allowed"                   # GR K4: 1 → kurumda sohbette resim (kurumun kararı)
+    PROJECTS_PER_USER = "projects_per_user"                       # KPA: kişinin projesi (0 = kurumda kapalı)
+    PROJECT_INSTRUCTIONS_CHARS = "project_instructions_chars"     # KPA: proje talimatı (karakter; tavan 20.000)
+    PROJECT_PROMPTS_MAX = "project_prompts_max"                   # PPY: projenin hazır prompt sayısı (0 = eklenemez)
+    PROJECT_SHARES_MAX = "project_shares_max"                     # PPY: projenin kişi + grup paylaşımı (0 = kapalı)
+    PROJECT_SHARE_SEARCH_PER_MINUTE = "project_share_search_per_minute"   # PPY: paylaşımda kişi araması (kişi başına)
     USER_MONTHLY_TOKENS = "user_monthly_tokens"                   # KK: kişi başına aylık token (0 = sınırsız)
     USER_BUDGET_WARN_PCT = "user_budget_warn_pct"                 # KK: kişiye uyarı eşiği (aylık sınırın yüzdesi)
     VALUE_MINUTES_PER_RUN = "value_minutes_per_run"               # KK-C: değer raporu, bir işin önerilen kazancı (dk)
@@ -197,6 +217,7 @@ class Limit(StrEnum):
     VOICE_CONSENT_LINK_HOURS = "voice_consent_link_hours"         # SES S4: rıza bağlantısının ömrü (saat)
     VOICE_SYNTHESIS_RETENTION_DAYS = "voice_synthesis_retention_days"   # SES S4b: seslendirme kaydı saklama (gün)
     VOICE_DESIGN_CANDIDATES_PER_HOUR = "voice_design_candidates_per_hour"   # ses tasarlama: saatte aday
+    VOICE_PREVIEWS_PER_HOUR = "voice_previews_per_hour"           # GSS: kişinin saatte ses dinlemesi (seçicide "Dinle")
     VOICE_CALLS_CONCURRENT_PER_TENANT = "voice_calls_concurrent_per_tenant"   # SES S6: aynı anda sesli görüşme
     VOICE_CALL_MAX_MINUTES = "voice_call_max_minutes"             # SES S6: görüşme üst süresi (dk)
     VOICE_CALL_RETENTION_DAYS = "voice_call_retention_days"       # SES S6b: görüşme metni ve analizi saklama (gün)
@@ -246,10 +267,12 @@ _GLOBAL = {
 # Açma / kapama bayrakları: yalnızca 0 ya da 1; iki kat kuralı uygulanmaz (0'ın iki katı 0, docs/11)
 FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limit.TASK_FULL_AUTONOMY_ALLOWED,
                    Limit.TASK_RESULT_EMAIL, Limit.VOICE_CALL_ANALYSIS, Limit.VOICE_SPEAKER_CHECK,
-                   Limit.WEB_SEARCH_ALLOWED})
+                   Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED, Limit.IMAGE_INPUT_ALLOWED})
 # Kurumun kararı: yalnızca kurum kendi ayarından değiştirir (`within_bounds` / `by_tenant`); operatör değiştiremez
-# (konsolda yok, `make limit-set` / `limit-reset` 403). WA, ADR-107 Karar 1: sorgunun yurt dışına gitmesi kurumun kararı
-TENANT_DECIDED = frozenset({Limit.WEB_SEARCH_ALLOWED})
+# (konsolda yok, `make limit-set` / `limit-reset` 403). WA, ADR-107 Karar 1: sorgunun yurt dışına gitmesi kurumun
+# kararı; GY (ADR-108 GY eki): sunum hazırlamak kurumun kararı, operatörün kapısı kurulum bayrağı
+# (`PRESENTATIONS_ENABLED`); GR (K4): sohbette resim kurumun kararı
+TENANT_DECIDED = frozenset({Limit.WEB_SEARCH_ALLOWED, Limit.PRESENTATIONS_ALLOWED, Limit.IMAGE_INPUT_ALLOWED})
 # Platformun izin verdiği aralık (alt, üst): kurum değeri ve varsayılan bunun dışına çıkamaz. Ör. görev hata sınırı:
 # 0 "hiç durma" olurdu, 5'ten büyüğü hatalı görevin sürekli denemesi (TL, 2026-10-19).
 # Kademe 3'ün koruyucu eşikleri: kurum yalnızca sıkılaştırır (TL, O3 K3) — alt sınır varsayılan (puan, tekrar, soru,
@@ -295,6 +318,19 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.CONTEXT_SUMMARY_KEEP_PCT: (10, 60),
     # WA (ADR-107): web araması kurum sahibinin kararı (varsayılan kapalı); aylık sınır operatörün, 0 = sınırsız
     Limit.WEB_SEARCH_ALLOWED: (0, 1), Limit.WEB_SEARCHES_PER_MONTH: (0, 100_000),
+    # GY 9e (ADR-108 GY eki): kurum sunum anahtarı; docgen.templates.manage izinli kişi açar / kapatır
+    Limit.PRESENTATIONS_ALLOWED: (0, 1),
+    # GR (K4): kurumun sohbette resim anahtarı; platform.settings.manage izinli kişi açar / kapatır
+    Limit.IMAGE_INPUT_ALLOWED: (0, 1),
+    # PY: plan bütçesi zorunlu (0 = sınırsız yok); süre üst sınırı sandbox oturum ömrü (900 sn). Yükseltmede 0 = kapalı
+    Limit.PLAN_STEPS_PER_RUN: (1, 20), Limit.PLAN_TIMEOUT_S: (1, 900), Limit.PLAN_TOKEN_BUDGET: (1, 5_000_000),
+    Limit.PLAN_ESCALATE_AFTER_CALLS: (0, 64),
+    # GSA (K4): portal ileti sınırı; üst sınır saklama CHECK'i ve agent-service ileti tavanı (100.000, göçsüz)
+    Limit.CHAT_MESSAGE_MAX_CHARS: (1000, 100_000),
+    # KPA (ADR-110): talimat tavanı saklama CHECK'i (göç 0130, PPY) ve `guard_check_max_chars` varsayılanı; 0 = yalnızca
+    # adlı proje (talimat yazılamaz)
+    Limit.PROJECT_INSTRUCTIONS_CHARS: (0, 20_000),
+    Limit.PROJECT_PROMPTS_MAX: (0, 50), Limit.PROJECT_SHARES_MAX: (0, 200),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

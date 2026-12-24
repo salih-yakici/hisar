@@ -114,3 +114,21 @@ async def test_phone_number_of_a_deleted_assistant_is_counted_not_closed(integri
     finally:
         async with owner_engine.begin() as conn:
             await conn.execute(text("DELETE FROM voice_phone_numbers WHERE number = :n"), {"n": number})
+
+
+async def test_dangling_general_chat_collection_is_counted_not_deleted(integrity, tenants):
+    """GY: genel sohbetin bağı FK'sız (ADR-060); silinmiş (hiç olmamış) koleksiyona bağ yetim sayılır, silinmez."""
+    checker, sessions = integrity
+    globex = tenants["globex"]
+    before = await checker.count(globex["tenant"])
+    ghost = uuid.uuid4()
+    async with tenant_session(sessions, globex["tenant"]) as s:
+        await s.execute(text("INSERT INTO general_assistant_collections (tenant_id, collection_id) VALUES (:t, :c)"),
+                        {"t": globex["tenant"], "c": ghost})
+    counts = await checker.count(globex["tenant"])
+    assert counts["general_assistant_collections.collection"] == before["general_assistant_collections.collection"] + 1
+    async with tenant_session(sessions, globex["tenant"]) as s:          # kendiliğinden silinmedi
+        assert (await s.execute(text("SELECT count(*) FROM general_assistant_collections WHERE collection_id = :c"),
+                                {"c": ghost})).scalar() == 1
+        await s.execute(text("DELETE FROM general_assistant_collections WHERE collection_id = :c"), {"c": ghost})
+    assert await checker.count(globex["tenant"]) == before
