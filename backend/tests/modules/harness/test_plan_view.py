@@ -80,20 +80,24 @@ def summary(mid):
 
 def test_summary_of_this_run_stays_out_of_the_blind_view_and_the_question_comes_back():
     lost = [summary("s1"), *pair("a", "yeni"), running("p")]
-    start = RunStart(QUESTION)
+    first, cevap = HumanMessage("Bülteni incele"), AIMessage("Hangi ay?")
+    start = RunStart((first, cevap, QUESTION))
     blind = planner_view(lost, 5000, results=False, start=start)
-    assert blind.messages == [QUESTION] and blind.summarized
+    assert blind.messages == [first, cevap, QUESTION] and blind.summarized
+    big = [summary("s1"), *pair("a", "z" * 30000), running("p")]           # son sonuç sığmıyor: aynı araçsız görünüm
+    assert planner_view(big, 5000, results=True, start=start) == blind
     seen = planner_view(lost, 5000, results=True, start=start)
     assert kinds(seen) == ["human", "human", "ai", "tool"] and seen.messages[1] == QUESTION and seen.summarized
-    kept = planner_view([summary("s1"), QUESTION, *pair("a", "yeni"), running("p")], 5000, results=False)
-    assert kept.messages == [QUESTION] and kept.summarized                 # soru durumda: bir kez, yerinde
-    for results in (True, False):                                          # soru bulunamadı: planlayıcı çağrılmaz
+    kept = planner_view([summary("s1"), QUESTION, *pair("a", "yeni"), running("p")], 5000, results=False,
+                        start=start)
+    assert kept.messages == [first, cevap, QUESTION] and kept.summarized                 # soru durumda: bir kez
+    for results in (True, False):                                          # konuşma bulunamadı: planlayıcı çağrılmaz
         assert planner_view(lost, 5000, results=results, start=RunStart()).messages == []
 
 
 def test_summary_from_an_earlier_turn_of_the_thread_is_part_of_the_conversation():
     view = planner_view([summary("old"), QUESTION, *pair("a", "yeni"), running("p")], 5000, results=False,
-                        start=RunStart(QUESTION, frozenset({"old"})))
+                        start=RunStart((QUESTION,), frozenset({"old"})))
     assert [m.id for m in view.messages][0] == "old" and not view.summarized
 
 
@@ -104,7 +108,7 @@ async def test_run_start_reads_the_last_input_of_the_thread():
     agent, config = graph.compile(checkpointer=InMemorySaver()), {"configurable": {"thread_id": "t"}}
     await agent.ainvoke({"messages": [HumanMessage("ilk", id="q1")]}, config)
     await agent.ainvoke({"messages": [HumanMessage("ikinci", id="q2")]}, config)
-    start = await run_start(agent, config, None)
-    assert start.question is not None and start.question.content == "ikinci"
+    start = await run_start(agent, config, [])
+    assert [m.content for m in start.talk] == ["ilk", "tamam", "ikinci"]
     assert "q1" in start.known and "q2" not in start.known and len(start.known) == 2
-    assert (await run_start(graph.compile(), config, QUESTION)).question == QUESTION
+    assert (await run_start(graph.compile(), config, [*pair("a", "eski"), QUESTION])).talk == (QUESTION,)

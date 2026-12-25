@@ -158,7 +158,7 @@ class RunState:
     needs_documents: bool = True        # kaynak koruması uygulanır; yalnızca always ön kontrolü yanlışa çevirir (AKK)
     turn_tokens: int = 0                # ön aramalı turun boyu (soru + çağrı + sonuç): özetin kalan kısmı (KSD2 K1)
     started: float = field(default_factory=time.monotonic)   # koşunun başı (planın süresi oturum ömrüyle kırpılır)
-    run_start: Callable[[], Awaitable[RunStart]] | None = None     # koşunun başı (özet soruyu sildiyse; GNS)
+    run_start: Callable[[], Awaitable[RunStart]] | None = None     # koşunun başı (özet konuşmayı sildiyse; GNS)
     plan_notice: str | None = None      # planın cevaba eklenen sabit notu (zorunlu adım, bütçe; PY)
     # Koşunun teslim edilen dosya sayacı (SM): kökte yeni, alt koşuda kökünkü (`SubRun.files`; `RunGraph` verir)
     files: FileQuota = field(default_factory=FileQuota)

@@ -161,7 +161,7 @@ class PlanExecution:
         if len(required_rows(assistant.workflow)) > self.budget.steps:      # kurum sınırı sonradan düştü (not 9)
             return {"plan": Plan("", (), status=PlanStatus.FAILED, reason=StopReason.REQUIRED_OVER_LIMIT).to_dict()}
         plan, note, ask = None, "", self.ask
-        for _ in range(DRAFT_TRIES if self.view.messages else 0):       # soru bulunamadıysa plan çıkarılamaz
+        for _ in range(DRAFT_TRIES if self.view.messages else 0):       # konuşma bulunamadıysa plan çıkarılamaz
             raw = await self._draft(self.view, ask=ask, note=note)
             if raw is None:
                 note = "PlanDraft aracı çağrılmadı"

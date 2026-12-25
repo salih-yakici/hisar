@@ -704,10 +704,11 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   bana sor". Onay kartı olmayan yazmaya ya da ziyaretçiye giden karta belgedeki talimat adım olarak ulaşmasın diyedir.
   Ham sonuç plan durumuna ve adıma kopyalanmaz; adım, hedef ve varsayım metni belgeden türeyebilir, içerik sayılır,
   loglanmaz.
-  **Koşu içinde üretilen konuşma özeti** araç verisi taşıyabilir: araçsız konuşmaya girmez ve o koşuda soru yazdıran
-  ikinci çağrı yapılmaz, ilk çağrının planı kullanılır. Özet kullanıcının sorusunu durumdan sildiyse soru istekten,
-  onaydan devamda koşunun girdi checkpoint'inden geri konur (`plan_view.py::run_start`); koruma özeti değil soruyu
-  yargılar. Soru bulunamazsa planlayıcı çağrılmaz ("plan çıkarılamadı"). Sonuçları gören planlayıcı özeti de görür.
+  **Koşu içinde üretilen konuşma özeti** araç verisi taşıyabilir ve konuşmayı durumdan siler: o koşuda araçsız konuşma
+  (ve "bir kez sor" kararı) koşunun başındaki konuşmadan kurulur, özet girmez; soru yazdıran ikinci çağrı yapılmaz, ilk
+  çağrının planı kullanılır. Koşunun başı girdi checkpoint'inden, checkpoint'siz koşuda istekten okunur
+  (`plan_view.py::run_start`); koruma özeti değil soruyu yargılar. Konuşma bulunamazsa planlayıcı çağrılmaz ("plan
+  çıkarılamadı"). Sonuçları gören planlayıcı özeti de görür.
 - **Zorunlu adım garantisi** (iş akışı `workflow`, satır + zorunlu; yönetici kararı, security koşul 5): tanımda zorunlu
   satır varsa kök çalıştırma plansız başlamaz (`always` gibi). Zorunlu satır planda yoksa, düzenlemeyle düşürülürse ya
   da gözden geçirici çıkarırsa ya da yeni kimlikle yeniden yazarsa doğrulayıcı reddeder. Zorunlu adım başarısız olursa
@@ -760,7 +761,8 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
 - **Netleştirme:** kısa ya da belirsiz istekte planlayıcı en çok üç soru ve her biri için önerilen varsayılan verir.
   Turun sonuçlarını gören planlayıcı yalnızca "soru gerekli" der (`needs_question`; bilgi ne sonuçlarda ne de araçlarla
   bulunabiliyorsa); yazdığı soru metni kullanılmaz. Metni, araç sonucu görmeyen ikinci bir planlayıcı çağrısı yazar ve
-  ona yalnızca bu bilgi geçer: belgedeki veri maskesiz soruya geçemez. İkinci çağrı soru üretmezse ilk çağrının planı
+  ona yalnızca bu bilgi geçer: bu turun araç sonuçlarındaki veri maskesiz soruya geçemez. Önceki turların konuşma özeti
+  bunun dışındadır: konuşmanın parçasıdır, ikinci çağrı da görür ve o turların araç verisini taşıyabilir. İkinci çağrı soru üretmezse ilk çağrının planı
   yürür; o da yoksa bir kez daha sorusuz taslak istenir, sonra "plan çıkarılamadı". Bir planda en çok üç planlayıcı
   çağrısı olur; soru sorulamayan kanalda ek çağrı yoktur. Soru
   iletisini kod üretir (`domain/clarify.py::clarify_message`), model yeniden yazmaz; tur ara katman kancasının modeli

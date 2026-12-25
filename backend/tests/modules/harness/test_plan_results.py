@@ -363,3 +363,30 @@ async def test_question_removed_by_the_summary_is_found_after_an_approval():
     out = await runner.handle(PORTAL, ask("Karar", hisar_action={"id": card["id"], "decision": "reject"}))
     (planner,) = planners(model)
     assert judged(planner) == LONG and "Karar" not in users(planner) and text_of(out) == "Bitti."
+
+
+FIRST, GO_ON = "Bülteni incele", "devam. " + "Ayrıntı satırı. " * 185
+BIG = f"TC {SECRET} " + "x" * 1500            # özet ilk okumadan sonra tetiklenir, konuşmanın başında değil
+
+
+async def clarified():
+    """İlk tur: netleştirme sorusu; ikinci tur "devam" ile sürer (uzun, özet onu durumdan siler)."""
+    model = Model(PLAN_CALL, draft(step("Oku"), questions=[QUESTION]))
+    asked = text_of(await build(model).handle(PORTAL, ask(FIRST)))
+    assert is_clarify(asked)
+    return {"model": "assistant:jira-asistani", "messages": [
+        {"role": "user", "content": FIRST}, {"role": "assistant", "content": asked},
+        {"role": "user", "content": GO_ON}]}
+
+
+async def test_clarify_is_not_repeated_when_the_summary_removed_the_conversation():
+    """Reviewer 8: araçsız görünüm ve "bir kez" kararı koşunun başındaki konuşmadan (plan onaylı gömülü)."""
+    asked, definition = await clarified(), replace(PLAN_DEF, plan_approval=True)
+    model = Model(*reads(1), SUMMARY, *reads(2), draft(step("Oku"), questions=[QUESTION]), done(), answer("Bitti."))
+    out = await build(model, definition, client=Results(BIG), limits=SMALL).handle(EMBED, asked)
+    assert _summarized(model.calls[2]), "özet üretilmedi"
+    (planner,) = planners(model)
+    assert not is_clarify(text_of(out)) and "clarify" not in [s["tool"] for s in steps_of(out)]
+    assert users(planner) == [FIRST, GO_ON] and roles(planner) == ["system", "user", "assistant", "user"]
+    assert SECRET not in str(planner) and "soru sorulamaz" in system(planner)
+    assert judged(planner) == GO_ON

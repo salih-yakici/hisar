@@ -4,8 +4,8 @@
 kuralı ve soru metnini yazan çağrı yalnızca bunu kullanır. **Turun sonuçlarıyla** (`planner_view`): konuşma + bu turun
 araç çağrısı / sonucu çiftleri, `tool` rolünde (veri bloğu değil: koruma son kullanıcı iletisini, yani soruyu yargılar).
 Onaysız yazabilen koşuda ve plan onaylı gömülüde ikinci görünüm verilmez (`policy.planner_sees_results`).
-Bu koşuda üretilen konuşma özeti araç verisi taşır: araçsız konuşmaya girmez, soru yazdıran çağrı da yapılmaz. Özet
-kullanıcının sorusunu durumdan sildiyse soru koşunun başından geri konur (`run_start`).
+Bu koşuda üretilen konuşma özeti araç verisi taşır ve konuşmayı durumdan siler: o koşuda araçsız konuşma koşunun
+başındakidir (`run_start`), soru yazdıran ikinci çağrı da yapılmaz.
 """
 from __future__ import annotations
 
@@ -45,24 +45,25 @@ class PlannerView:
 
 @dataclass(frozen=True)
 class RunStart:
-    """Koşunun başı: kullanıcının sorusu ve thread'de o an zaten duran iletilerin kimlikleri."""
-    question: HumanMessage | None = None
+    """Koşunun başı: araçsız konuşma (kullanıcının bu turdaki sorusuyla biter) ve thread'de o an zaten duran
+    iletilerin kimlikleri."""
+    talk: tuple[BaseMessage, ...] = ()
     known: frozenset[str | None] = frozenset()
 
 
-async def run_start(agent: Any, config: dict[str, Any], question: HumanMessage | None) -> RunStart:
-    """Soru istekten (`question`); onaydan devamda istekte yoktur, koşunun girdi checkpoint'inden okunur (çerçevenin
-    durum geçmişi, `source: input`; devam yeni girdi checkpoint'i açmaz). Checkpoint'siz koşu isteğiyle başlar."""
+async def run_start(agent: Any, config: dict[str, Any], request: Sequence[BaseMessage]) -> RunStart:
+    """Checkpoint'li koşuda koşunun girdi checkpoint'inden (thread'in o andaki durumu + girdi; çerçevenin durum geçmişi,
+    `source: input`; onaydan devam yeni girdi checkpoint'i açmaz), checkpoint'siz koşuda isteğin iletilerinden
+    (`request`; onaydan devamda boş, orada konuşma yoktur)."""
     if agent.checkpointer is None:
-        return RunStart(question)
+        return RunStart(tuple(conversation(request)))
     history: AsyncIterator[StateSnapshot] = agent.aget_state_history(config, filter={"source": "input"}, limit=1)
     async for start in history:
         given = [m for task in start.tasks
                  for m in cast("Sequence[BaseMessage]", as_object(task.result).get("messages") or ())]
-        asked = next((m for m in reversed(given) if isinstance(m, HumanMessage)), None)
         before = cast("Sequence[BaseMessage]", as_object(start.values).get("messages") or ())
-        return RunStart(question or asked, frozenset(m.id for m in before))
-    return RunStart(question)
+        return RunStart(tuple(conversation([*before, *given])), frozenset(m.id for m in before))
+    return RunStart(tuple(conversation(request)))
 
 
 def turn_start(messages: Sequence[BaseMessage]) -> int:
@@ -70,7 +71,7 @@ def turn_start(messages: Sequence[BaseMessage]) -> int:
     return next((i + 1 for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage)), 0)
 
 
-def conversation(messages: Sequence[AnyMessage]) -> list[BaseMessage]:
+def conversation(messages: Sequence[BaseMessage]) -> list[BaseMessage]:
     """Kullanıcı iletileri ve asistanın metin cevapları (araç turları yok)."""
     return [m for m in messages if isinstance(m, HumanMessage)
             or (isinstance(m, AIMessage) and not m.tool_calls and isinstance(m.content, str) and m.content.strip())]
@@ -81,15 +82,15 @@ def planner_view(messages: Sequence[AnyMessage], room: int, *, results: bool,
     """Planlayıcının görünümü. Eski sonuçlar bütçeye sığana kadar kısaltılır (`compact_tool_results`); son sonuç tek
     başına sığmıyorsa sonuçlar hiç verilmez, soru kaybolmaz. Koşan araç turu (planın kendi çağrısı ve kardeşleri)
     henüz tamamlanmadı: çağrısını `recent` düşürür (`end_on`), sınırda reddedilen kardeşlerin iletisi de girmez.
-    `start`: durumda özet varken koşunun başı. Soru bulunamazsa görünüm boştur (planlayıcı çağrılmaz)."""
+    `start`: durumda özet varken koşunun başı. Konuşma bulunamazsa görünüm boştur (planlayıcı çağrılmaz)."""
     start = start or RunStart()
     summary = [m for m in messages if is_run_summary(m) and m.id not in start.known]
     messages = [m for m in messages if m not in summary]
+    if summary and not start.talk:
+        return PlannerView([], summarized=True)
+    blind = PlannerView(recent(start.talk if summary else conversation(messages), room), summarized=bool(summary))
     if summary and not any(isinstance(m, HumanMessage) for m in messages):      # özet baştan keser: soru da gitti
-        if start.question is None:
-            return PlannerView([], summarized=True)
-        messages = [start.question, *messages]
-    blind = PlannerView(recent(conversation(messages), room), summarized=bool(summary))
+        messages = [cast(AnyMessage, start.talk[-1]), *messages]
     at = turn_start(messages)
     turn = list(messages[at:])
     running = next((m for m in reversed(turn) if isinstance(m, AIMessage)), None)

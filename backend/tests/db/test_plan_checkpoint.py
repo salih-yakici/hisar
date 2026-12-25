@@ -13,9 +13,33 @@ from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, c
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from tests.modules.harness.test_agent_runner import Library, Limits, Search, Store, answer, tool_call
-from tests.modules.harness.test_mcp_write import ARGS, PORTAL, Client, Dir, Pending, ask
-from tests.modules.harness.test_plan import PLAN_CALL, PLAN_DEF, Model, done, plan, review, skill, step, users
-from tests.modules.harness.test_plan_results import LONG, SMALL, SUMMARY, judged, planners, reads
+from tests.modules.harness.test_mcp_write import API, ARGS, PORTAL, Client, Dir, Pending, ask
+from tests.modules.harness.test_plan import (
+    PLAN_CALL,
+    PLAN_DEF,
+    QUESTION,
+    Model,
+    done,
+    plan,
+    review,
+    skill,
+    step,
+    users,
+)
+from tests.modules.harness.test_plan_results import (
+    AUTO_DEF,
+    BIG,
+    FIRST,
+    GO_ON,
+    LONG,
+    SMALL,
+    SUMMARY,
+    Results,
+    clarified,
+    judged,
+    planners,
+    reads,
+)
 
 
 @pytest.fixture
@@ -71,3 +95,24 @@ async def test_question_removed_by_the_summary_comes_from_the_input_checkpoint(s
     out = await runner().handle(caller, ask("Karar", hisar_action={"id": card["id"], "decision": "reject"}))
     (planner,) = planners(model)
     assert judged(planner) == LONG and out.body["choices"][0]["message"]["content"] == "Bitti."
+
+
+async def test_start_conversation_and_ask_once_survive_summary_and_approval(savers, tenants):
+    """GNS (reviewer 8): netleştirme → "devam" → özet → yazma onayı → yeni süreç: araçsız görünüm koşunun başındaki
+    konuşmadır, ikinci soru sorulmaz. Araçsız görünüm için API'nin otomatik yazma kipi (security şart 2 b)."""
+    caller = replace(API, tenant_id=tenants["acme"]["tenant"])
+    pending, asked = Pending(), await clarified()
+    definition = replace(AUTO_DEF, api_auto_tools=("searchJiraIssuesUsingJql",))
+    model = Model(*reads(1), SUMMARY, tool_call("jira__createJiraIssue", ARGS, cid="w1"), PLAN_CALL,
+                  plan(step("Oku"), questions=[QUESTION]), done(), answer("Bitti."))
+
+    def runner():
+        return AgentRunner(model, SMALL, Search(), Library(), ConcurrencyGate(),
+                           Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {"kayit": skill()}, Dir(),
+                           Results(BIG), pending=pending, checkpoints=savers, model_context=lambda role: 16384)
+
+    card = (await runner().handle(caller, {**asked, "user": "ayse"})).body["metadata"]["pending_action"]
+    out = await runner().handle(caller, {**ask("Karar", hisar_action={"id": card["id"], "decision": "reject"}),
+                                         "user": "ayse"})
+    (planner,) = planners(model)
+    assert users(planner) == [FIRST, GO_ON] and out.body["choices"][0]["message"]["content"] == "Bitti."
