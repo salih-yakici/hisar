@@ -1,4 +1,8 @@
 {
+  "Yazdıkların silinsin mi?": "Discard what you entered?",
+  "Bu form kaydedilmedi. Çıkarsan yazdıkların kaybolur.": "This form isn't saved. If you leave, what you entered is lost.",
+  "Kal": "Stay",
+  "Sil ve çık": "Discard and leave",
   "Belgeden gelen kısa açıklama. Uzatırsan model aracı daha doğru seçer.": "Short description from the document. A longer one helps the model choose the tool correctly.",
   "API anahtarı (X-API-Key)": "API key (X-API-Key)",
   "Adres": "Address",

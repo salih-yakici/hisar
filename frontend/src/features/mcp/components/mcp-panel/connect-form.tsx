@@ -11,13 +11,22 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { applyServerError } from "@/lib/form-errors"
+import { type ReportDirty, useReportDirty } from "../../hooks/use-discard-guard"
 import { useConnect } from "../../hooks/use-mcp"
 import { mcpConnectSchemaFor, secretOf, type McpConnectForm } from "../../schemas"
 import type { McpCard } from "../../types"
 import { EMPTY_CLIENT, IdentityModeField, OAuthClientFields, clientBody } from "./identity-fields"
 import { InlineError } from "@/components/shared/inline-error"
 
-export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () => void }) {
+export function ConnectForm({
+  target,
+  onDone,
+  onDirty,
+}: {
+  target: McpCard | "ozel"
+  onDone: () => void
+  onDirty?: ReportDirty
+}) {
   const card = target === "ozel" ? null : target
   const schema = mcpConnectSchemaFor(card)
   const form = useForm<McpConnectForm>({
@@ -35,7 +44,8 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
     },
   })
   const values = useWatch({ control: form.control, compute: (v) => v })
-  const { errors } = form.formState
+  const { errors, isDirty } = form.formState
+  useReportDirty(isDirty, onDirty)
   const { mode, auth } = values
   const shared = mode !== "user" // kurum kimliği var mı (kurum / karma kip)
   const connect = useConnect()

@@ -10,9 +10,11 @@ import { SidePanel } from "@/components/shared/side-panel"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ApiConnectForm } from "@/features/mcp/components/api-connect-form"
+import { DiscardDialog } from "@/features/mcp/components/discard-dialog"
 import { VendorMark } from "@/features/mcp/components/mcp-panel/catalog-parts"
 import { ConnectForm } from "@/features/mcp/components/mcp-panel/connect-form"
 import { OWN_SERVER } from "@/features/mcp/connection-status"
+import { useDiscardGuard } from "@/features/mcp/hooks/use-discard-guard"
 import { useMcpCatalog, useMcpConnections } from "@/features/mcp/hooks/use-mcp"
 import type { McpCard, McpConnection } from "@/features/mcp/types"
 import { compareText } from "@/lib/format"
@@ -34,24 +36,34 @@ export function AddPanel({
   onDone: (connection?: McpConnection) => void
 }) {
   const [step, setStep] = useState<AddStep>(initial)
+  const guard = useDiscardGuard()
   const catalog = useMcpCatalog()
   // Katalogdaki "kendi MCP sunucusu" kartı varsa onun formu; yoksa özel adres formu
   const own = catalog.data?.find((c) => c.slug === OWN_SERVER && c.connectable) ?? "ozel"
   const fromCatalog = typeof step === "object" && step.card !== "ozel" && step.card.slug !== OWN_SERVER
   return (
-    <SidePanel open wide={step === "api"} onOpenChange={(o) => !o && onClose()}>
+    <SidePanel open wide={step === "api"} onOpenChange={(o) => !o && guard.leave(onClose)}>
       {step !== "type" && (
-        <BackButton toCatalog={fromCatalog} onBack={() => setStep(fromCatalog ? "catalog" : "type")} />
+        <BackButton
+          toCatalog={fromCatalog}
+          onBack={() => guard.leave(() => setStep(fromCatalog ? "catalog" : "type"))}
+        />
       )}
       {step === "type" ? (
         <TypeStep onStep={setStep} own={own} />
       ) : step === "catalog" ? (
         <CatalogStep onPick={(card) => setStep({ card })} />
       ) : step === "api" ? (
-        <ApiConnectForm onDone={onDone} />
+        <ApiConnectForm onDone={onDone} onDirty={guard.onDirty} />
       ) : (
-        <ConnectForm key={step.card === "ozel" ? "ozel" : step.card.slug} target={step.card} onDone={() => onDone()} />
+        <ConnectForm
+          key={step.card === "ozel" ? "ozel" : step.card.slug}
+          target={step.card}
+          onDone={() => onDone()}
+          onDirty={guard.onDirty}
+        />
       )}
+      <DiscardDialog guard={guard} />
     </SidePanel>
   )
 }

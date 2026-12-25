@@ -70,7 +70,7 @@ export function SpecSource({
       return
     }
     void file.text().then((text) => {
-      form.setValue("spec_text", text)
+      form.setValue("spec_text", text, { shouldDirty: true })
       sourceChanged()
     })
   }

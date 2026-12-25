@@ -8,6 +8,8 @@ import { PENDING, apiError, content, me, renderRoute, stubApi } from "@/test/app
 const ADMIN = me(["connections.view", "connections.manage", "tool_rules.manage"])
 const VIEWER = me(["connections.view"])
 const BUILDER = me(["connections.view", "connections.manage", "studio.assistants.view"])
+const DETAIL = "/mcp/api/connections/c-2"
+const NO_OPERATIONS = { auth: "none", operations: [], source: "manual" }
 const LIST = "/mcp/connections"
 const CATALOG = "/mcp/catalog"
 const ERP = {
@@ -304,5 +306,78 @@ describe("Araç ekle paneli", () => {
     await userEvent.click(screen.getByRole("button", { name: "Araç ekle" }))
     await userEvent.click(screen.getByRole("button", { name: /^REST API/ }))
     expect(screen.getByRole("dialog", { name: "REST API bağla" })).toBeInTheDocument()
+  })
+
+  it("REST API kaydolunca ayrıntısı açılır; kapanınca odak Araç ekle'ye döner", async () => {
+    stubApi({ [LIST]: [STOCK], [CATALOG]: [], [DETAIL]: NO_OPERATIONS, "/mcp/api/connections": STOCK })
+    await renderRoute("/tools", ADMIN)
+    const add = await screen.findByRole("button", { name: "Araç ekle" })
+    await userEvent.click(add)
+    await userEvent.click(screen.getByRole("button", { name: /^REST API/ }))
+    await userEvent.type(screen.getByLabelText("Bağlantı adı"), "Depo stok")
+    await userEvent.type(screen.getByLabelText("Temel adres"), "https://api.example.test")
+    await userEvent.click(screen.getByRole("button", { name: "Bağla" }))
+    expect(await screen.findByRole("dialog", { name: "Depo stok" })).toBeInTheDocument() // yazılı form sormadan kapandı
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(add).toHaveFocus())
+  })
+})
+
+describe("yarım form", () => {
+  const ASK = { name: "Yazdıkların silinsin mi?" }
+  const openEditor = async () => {
+    stubApi({ [LIST]: [STOCK], [CATALOG]: [], [DETAIL]: NO_OPERATIONS })
+    await renderRoute("/tools", ADMIN)
+    await userEvent.click(await screen.findByRole("button", { name: /^Depo stok/ }))
+    await userEvent.click(await screen.findByRole("button", { name: "Uç ekle" }))
+  }
+
+  it("uç formu: Esc, Uçlar ve Vazgeç sorar; kalınca yazılan yerinde, bırakınca kapanır", async () => {
+    await openEditor()
+    await userEvent.type(screen.getByLabelText("Yöntem ve yol"), "/stok")
+    for (const leave of [
+      () => userEvent.keyboard("{Escape}"),
+      () => userEvent.click(screen.getByRole("button", { name: "Uçlar" })),
+      () => userEvent.click(screen.getByRole("button", { name: "Kapat" })),
+      () => userEvent.click(screen.getByRole("button", { name: "Vazgeç" })),
+    ]) {
+      await leave()
+      await userEvent.click(within(await screen.findByRole("alertdialog", ASK)).getByRole("button", { name: "Kal" }))
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+      expect(screen.getByLabelText("Yöntem ve yol")).toHaveValue("/stok")
+    }
+    await userEvent.click(screen.getByRole("button", { name: "Vazgeç" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Sil ve çık" }))
+    expect(await screen.findByRole("dialog", { name: "Depo stok" })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole("button", { name: "Uç ekle" })).toHaveFocus())
+  })
+
+  it("temiz uç formu sormadan kapanır", async () => {
+    await openEditor()
+    await userEvent.keyboard("{Escape}")
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+
+  it("ekleme paneli: iki formda da geri ve Esc sorar, temizken sormaz", async () => {
+    stubApi({ [LIST]: [], [CATALOG]: [] })
+    await renderRoute("/tools", ADMIN)
+    await userEvent.click(await screen.findByRole("button", { name: "Araç ekle" }))
+    for (const [kind, field] of [
+      [/^MCP sunucusu/, "Belirteç"],
+      [/^REST API/, "Anahtar ya da belirteç"],
+    ] as const) {
+      await userEvent.click(screen.getByRole("button", { name: kind }))
+      await userEvent.click(screen.getByRole("button", { name: "Araç ekle" })) // temiz: sormaz
+      await userEvent.click(screen.getByRole("button", { name: kind }))
+      await userEvent.type(screen.getByLabelText(field), "deneme")
+      await userEvent.keyboard("{Escape}")
+      await userEvent.click(within(await screen.findByRole("alertdialog", ASK)).getByRole("button", { name: "Kal" }))
+      expect(screen.getByLabelText(field)).toHaveValue("deneme")
+      await userEvent.click(screen.getByRole("button", { name: "Araç ekle" }))
+      await userEvent.click(await screen.findByRole("button", { name: "Sil ve çık" }))
+      expect(await screen.findByRole("dialog", { name: "Araç ekle" })).toBeInTheDocument()
+    }
   })
 })

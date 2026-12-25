@@ -1,5 +1,5 @@
 /** Asistan formu + araç bağlama (ARC): form açık kalır, bağlama paneli üstünde açılır; bağlanan araç listeye gelir. */
-import { type ComponentProps, useState } from "react"
+import { type ComponentProps, useRef, useState } from "react"
 
 import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
 import { useMe } from "@/features/auth/hooks/use-me"
@@ -20,7 +20,13 @@ export function ConnectedWizard(props: Omit<ComponentProps<typeof AssistantWizar
   // Kaydolan REST API'nin ayrıntısı: uçları orada eklenir
   const [opened, setOpened] = useState<string | null>(null)
   const connection = connections.data?.find((c) => c.id === opened)
-  const onAdd = can(me, "connections.manage") ? () => setAdding(true) : undefined
+  // "Yeni araç bağla" formun içinde: ekleme panelinin ardından açılan ayrıntı kapanınca odak ona döner
+  const opener = useRef<HTMLElement | null>(null)
+  const add = () => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setAdding(true)
+  }
+  const onAdd = can(me, "connections.manage") ? add : undefined
   return (
     <>
       <AssistantWizard {...props} toolSource={{ onAdd, health }} />
@@ -33,7 +39,9 @@ export function ConnectedWizard(props: Omit<ComponentProps<typeof AssistantWizar
           }}
         />
       )}
-      {connection && <ConnectionPanel connection={connection} usedBy={null} onClose={() => setOpened(null)} />}
+      {connection && (
+        <ConnectionPanel connection={connection} usedBy={null} returnFocus={opener} onClose={() => setOpened(null)} />
+      )}
     </>
   )
 }

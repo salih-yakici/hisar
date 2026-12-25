@@ -1,5 +1,5 @@
 /** Araçlar sayfası (ARC): araç listesi, hazır sistemler ve kurum kuralları; ekleme sağdan panelde. */
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { getRouteApi, useNavigate } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -51,6 +51,7 @@ function ManagedTools() {
   const [adding, setAdding] = useState<AddStep | null>(null)
   // Ayrıntısı açık araç: bağlantı kimliği ya da yerleşik ad
   const [open, setOpen] = useState<string | null>(null)
+  const addButton = useRef<HTMLButtonElement>(null)
   const go = (search: z.infer<typeof searchSchema>) => void navigate({ search, replace: true })
   const showList = () => go({ tab: "connections" })
   return (
@@ -59,7 +60,7 @@ function ManagedTools() {
         title={t("Araçlar")}
         description={t("Asistanlarının yapabildiği her şey burada. Bir kez bağla, istediğin asistanda aç.")}
         actions={
-          <Button onClick={() => setAdding("type")}>
+          <Button ref={addButton} onClick={() => setAdding("type")}>
             <PlusIcon aria-hidden /> {t("Araç ekle")}
           </Button>
         }
@@ -81,6 +82,7 @@ function ManagedTools() {
             open={open}
             onOpen={setOpen}
             onAdd={() => setAdding("type")}
+            returnFocus={addButton}
           />
         </TabsContent>
         <TabsContent value="catalog" className="pt-2">

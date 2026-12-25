@@ -18,6 +18,7 @@ import { SavedChanges } from "@/features/mcp/components/operation-form/saved-cha
 import { ToolPreview } from "@/features/mcp/components/operation-form/tool-preview"
 import { reasonText } from "@/features/mcp/connection-health"
 import { isOpenTool } from "@/features/mcp/connection-status"
+import { type ReportDirty, useReportDirty } from "@/features/mcp/hooks/use-discard-guard"
 import { useSaveOperation, useSetToolOpen } from "@/features/mcp/hooks/use-mcp"
 import { changesMeaning, expectedName, formOfCurl, operationBody, operationForm } from "@/features/mcp/operation-draft"
 import { type OperationFormValues, operationSchemaFor } from "@/features/mcp/schemas"
@@ -30,11 +31,16 @@ export function OperationEditor({
   connection,
   operation,
   onDone,
+  onCancel = onDone,
+  onDirty,
 }: {
   connection: McpConnection
   /** Düzenlenen uç; yeni uçta `null` */
   operation: ApiOperation | null
   onDone: () => void
+  /** Kaydetmeden dönüş; panel yarım formda sorar */
+  onCancel?: () => void
+  onDirty?: ReportDirty
 }) {
   const { t } = useTranslation()
   const formId = useId()
@@ -48,6 +54,7 @@ export function OperationEditor({
     resolver: zodResolver(schema),
     defaultValues: operationForm(operation),
   })
+  useReportDirty(form.formState.isDirty && !result, onDirty)
   const values = useWatch({ control: form.control, compute: (v) => v })
   const renames = operation !== null && changesMeaning(operation, operationBody(values, operation))
   const wasOpen = operation !== null && isOpenTool(connection, operation.name)
@@ -100,7 +107,7 @@ export function OperationEditor({
       <SidePanelHeader className="border-b pr-12">
         <button
           type="button"
-          onClick={onDone}
+          onClick={onCancel}
           className="inline-flex min-h-6 w-fit items-center gap-1 rounded-md text-label text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11"
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Uçlar")}
@@ -135,7 +142,7 @@ export function OperationEditor({
       </form>
       <SidePanelFooter className="flex-row flex-wrap items-center justify-end border-t">
         {operation && <DeleteOperation connection={connection} operation={operation} onDone={onDone} />}
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="outline" onClick={onCancel}>
           {t("Vazgeç")}
         </Button>
         <Button type="submit" form={formId} disabled={busy}>

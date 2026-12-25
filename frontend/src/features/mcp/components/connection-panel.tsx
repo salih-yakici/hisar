@@ -1,5 +1,5 @@
 /** Bağlantının ayrıntı paneli: durum, erişim, işlemler, kullanan asistanlar (rota verir) ve bugünkü eylemler. */
-import { type ReactNode, useState } from "react"
+import { type ReactNode, type RefObject, useState } from "react"
 import { cn } from "cn"
 import { useTranslation } from "react-i18next"
 
@@ -13,9 +13,11 @@ import {
 import { StatusBadge } from "@/components/shared/status-badge"
 import { ConnectionActions } from "@/features/mcp/components/connection-actions"
 import { ConnectionState } from "@/features/mcp/components/connection-state"
+import { DiscardDialog } from "@/features/mcp/components/discard-dialog"
 import { HealthCheck } from "@/features/mcp/components/health-check"
 import { OperationEditor } from "@/features/mcp/components/operation-editor"
 import { OperationList } from "@/features/mcp/components/operation-list"
+import { useDiscardGuard } from "@/features/mcp/hooks/use-discard-guard"
 import { isActive } from "@/features/mcp/connection-health"
 import { TOOL_TYPES, toolTypeOf } from "@/features/mcp/tool-type"
 import type { ApiOperation, McpConnection } from "@/features/mcp/types"
@@ -31,11 +33,14 @@ export function ConnectionPanel({
   connection,
   usedBy,
   onClose,
+  returnFocus,
 }: {
   connection: McpConnection
   /** "Kullanan asistanlar" bölümü: asistan verisi başka özelliğin, rota birleştirir */
   usedBy: ReactNode
   onClose: () => void
+  /** Ekleme panelinin ardından açıldıysa kapanınca odağın döneceği düğme */
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   // Uç formu aynı panelde açılır (`null`: yeni uç, `undefined`: kapalı); kayıttan sonra ayrıntıya dönülür
   const [editing, setEditing] = useState<ApiOperation | null>()
@@ -45,19 +50,28 @@ export function ConnectionPanel({
     setReturnTo(operation?.name ?? null)
     setEditing(operation)
   }
+  const guard = useDiscardGuard()
   const width = editing !== undefined ? "form" : connection.kind === "api" ? "api" : "mcp"
   return (
     <SidePanel
       plain
       open
-      onOpenChange={(o) => !o && onClose()}
+      onOpenChange={(o) => !o && guard.leave(onClose)}
+      returnFocus={returnFocus}
       className={cn("gap-0 data-[side=right]:w-full", WIDTHS[width])}
     >
       {editing === undefined ? (
         <Details connection={connection} usedBy={usedBy} onEdit={edit} returnTo={returnTo} />
       ) : (
-        <OperationEditor connection={connection} operation={editing} onDone={() => setEditing(undefined)} />
+        <OperationEditor
+          connection={connection}
+          operation={editing}
+          onDone={() => setEditing(undefined)}
+          onCancel={() => guard.leave(() => setEditing(undefined))}
+          onDirty={guard.onDirty}
+        />
       )}
+      <DiscardDialog guard={guard} />
     </SidePanel>
   )
 }

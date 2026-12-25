@@ -1,6 +1,6 @@
 /** Araçlar listesi (ARC, Kabul 1): "Bağladıkların" ve "Yerleşik"; arama ve tür süzgeci; satır sağdan paneli açar. */
 import { useState } from "react"
-import type { ReactNode } from "react"
+import type { ReactNode, RefObject } from "react"
 import { BracesIcon, PlusIcon, ServerIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -37,6 +37,7 @@ export function ToolList({
   open,
   onOpen,
   onAdd,
+  returnFocus,
 }: {
   type?: TypeFilter
   onType: (type: TypeFilter | undefined) => void
@@ -44,6 +45,8 @@ export function ToolList({
   open: string | null
   onOpen: (id: string | null) => void
   onAdd: () => void
+  /** Ekleme panelinin ardından açılan ayrıntı kapanınca odak buraya döner */
+  returnFocus: RefObject<HTMLElement | null>
 }) {
   const { t } = useTranslation()
   const me = useMe()
@@ -183,6 +186,7 @@ export function ToolList({
         <ConnectionPanel
           connection={openConnection}
           usedBy={<UsedBy assistants={usersOfConnection(openConnection)} />}
+          returnFocus={returnFocus}
           onClose={() => onOpen(null)}
         />
       )}

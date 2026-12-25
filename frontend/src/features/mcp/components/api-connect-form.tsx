@@ -16,12 +16,19 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { AuthFields } from "@/features/mcp/components/api-connection/auth-fields"
 import { specSource, SpecSource } from "@/features/mcp/components/api-connection/spec-source"
+import { type ReportDirty, useReportDirty } from "@/features/mcp/hooks/use-discard-guard"
 import { useConnectApi } from "@/features/mcp/hooks/use-mcp"
 import { type ApiConnectFormValues, apiConnectSchema } from "@/features/mcp/schemas"
 import type { ApiKind, ApiPreview, McpConnection } from "@/features/mcp/types"
 import { applyServerError } from "@/lib/form-errors"
 
-export function ApiConnectForm({ onDone }: { onDone: (connection: McpConnection) => void }) {
+export function ApiConnectForm({
+  onDone,
+  onDirty,
+}: {
+  onDone: (connection: McpConnection) => void
+  onDirty?: ReportDirty
+}) {
   const { t } = useTranslation()
   const uid = useId()
   const connect = useConnectApi()
@@ -42,7 +49,8 @@ export function ApiConnectForm({ onDone }: { onDone: (connection: McpConnection)
     },
   })
   const values = useWatch({ control: form.control, compute: (v) => v })
-  const { errors } = form.formState
+  const { errors, isDirty } = form.formState
+  useReportDirty(isDirty, onDirty)
   const manual = values.source === "manual"
   const [preview, setPreview] = useState<ApiPreview | null>(null)
   const [kinds, setKinds] = useState<Record<string, ApiKind>>({})
@@ -122,9 +130,9 @@ export function ApiConnectForm({ onDone }: { onDone: (connection: McpConnection)
         name={values.auth_name}
         secret={values.secret}
         onChange={(next) => {
-          if (next.auth) form.setValue("auth", next.auth)
-          if (next.name !== undefined) form.setValue("auth_name", next.name)
-          if (next.secret !== undefined) form.setValue("secret", next.secret)
+          if (next.auth) form.setValue("auth", next.auth, { shouldDirty: true })
+          if (next.name !== undefined) form.setValue("auth_name", next.name, { shouldDirty: true })
+          if (next.secret !== undefined) form.setValue("secret", next.secret, { shouldDirty: true })
         }}
         errors={{ name: errors.auth_name?.message, secret: errors.secret?.message }}
       />
