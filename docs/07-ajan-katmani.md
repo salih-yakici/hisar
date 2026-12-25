@@ -657,8 +657,11 @@ yazılabildiğini belirler. Kümenin tek kaynağı `studio.contract.write_connec
 - İki yerde bakılır: karar gelince koşu sürmeden (`run_resume.py`) ve yürütmeden hemen önce (`write_gate.py`; bağın
   bağlantısı ve aracı kayıtla aynı mı). İkincisi kurtarılan koşuyu ve alt asistanı da kapsar; orada koşu sürer, model
   işlemin yapılmadığını görür. Kurtarmada zaten çalışmış işlem yeniden bakılmaz, `failed` yapılmaz.
-- Ret ve not her durumda sürer. Plan, bellek ve tarayıcı kartları bağlı sistem değildir: tam (kısa ad, araç) çiftiyle
-  ayrılır (`OWN_CARDS`), aynı adlı gerçek bağlantı yine denetlenir.
+- Araç değişse de kapansa da ret ve not sürer. İstisna: asistanda yazma tümüyle kapatıldıysa karar (ret dahil) 404
+  `mcp_action_not_found` alır, işlem çalışmaz. Onay kartı açabilen başka özelliği (tarayıcı, alt asistan, alt görev,
+  plan, bellek) olan asistanda karar yine alınır; onay yukarıdaki denetimden geçer.
+- Plan, bellek ve tarayıcı kartları bağlı sistem değildir: tam (kısa ad, araç) çiftiyle ayrılır (`OWN_CARDS`), aynı adlı
+  gerçek bağlantı yine denetlenir.
 - Kartı açılmış çağrıda karar kullanıcınındır: araç bu arada otomatik listeye alınsa da karar beklenir.
 
 ## Alt görev (AM3, ADR-083)

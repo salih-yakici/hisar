@@ -18,7 +18,11 @@ from modules.studio.contract import Definition, Delegate
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_eval import VersionedStore
 from tests.modules.harness.test_agent_runner import Library, Limits, ScriptedModel, Search, answer, tool_call
-from tests.modules.harness.test_mcp_write import API, PORTAL, Client, Pending
+from tests.modules.harness.test_mcp_write import API, PORTAL, Client, Pending, ask
+from tests.modules.harness.test_mcp_write import ARGS as MCP_ARGS
+from tests.modules.harness.test_task_autonomy import AUTO_RULE, Autonomy
+from tests.modules.harness.test_task_autonomy import caller as task_caller
+from tests.modules.harness.test_task_autonomy import runner as task_runner
 
 BEFORE = datetime.now(UTC) - timedelta(days=30)
 CRM = Definition("medium", "Sen talep asistanısın.", (), 0.1, mcp=("crm",), mcp_write=True)
@@ -230,6 +234,24 @@ async def test_decision_wins_over_auto_opened_meanwhile():
     world.definition = replace(CRM, api_write="auto", api_auto_tools=("kayit_ac",))
     meta = await world.decide(action, "reject")
     assert meta["action"]["status"] == "rejected" and world.client.calls == []
+
+
+@pytest.mark.parametrize("level,rules", [(3, (AUTO_RULE,)), (4, ())])
+@pytest.mark.parametrize("kind,calls", [("reject", 0), ("respond", 0), ("approve", 1)])
+async def test_decision_wins_over_task_autonomy_opened_meanwhile(level, rules, kind, calls):
+    """Kart açıkken araç görevin otomatik kapsamına girdi (kademe 3 kuralı eklendi ya da görev kademe 4'e çıktı): ret ve
+    not çalıştırmaz; onay bir kez, kullanıcının kararıyla çalışır, onaysız yazma kaydı düşmez."""
+    client, pending, autonomy = Client(), Pending(), Autonomy()
+    first = ScriptedModel(tool_call("jira__createJiraIssue", MCP_ARGS, cid="w1"))
+    out = await task_runner(first, autonomy, rules=(), client=client, pending=pending).handle(
+        task_caller(3), ask(), run_id=uuid.uuid4(), durable=True)
+    action = out.body["metadata"]["pending_action"]["id"]
+    decision = {"id": action, "decision": kind, **({"message": "Sonra"} if kind == "respond" else {})}
+    out = await task_runner(ScriptedModel(answer("Tamam.")), autonomy, rules=rules, client=client,
+                            pending=pending).handle(
+        task_caller(level), ask("Karar", hisar_action=decision), run_id=uuid.uuid4(), durable=True)
+    assert out.body["metadata"]["action"]["status"] == ("approved" if calls else "rejected")
+    assert len(client.calls) == calls and autonomy.records == []
 
 
 @pytest.mark.parametrize("slug,tool", [("plan", "kayit_ac"), ("memory", "kayit_ac"), ("browser", "kayit_ac")])
