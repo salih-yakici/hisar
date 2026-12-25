@@ -10,8 +10,9 @@ değişiklikleri var olan asistanları değiştirmez — `version` hangi sürüm
   `tools_per_assistant`.
 - `category`: şablon seçim ekranındaki süzgeç (ör. İnsan kaynakları, Hukuk, Finans, Genel); yoksa "Genel".
 - `listed: false`: vitrin düzeni; gizlilik değil, adresle kurulur. Şablon Katalog ve Yeni asistan ızgarasında
-  görünmez; liste yanıtında kalır, ondan kurulmuş asistanlar ve `make eval-setup` çalışır. Yoksa `true`. Yalnızca bu
-  klasörde (konsolda reddedilir).
+  görünmez; liste yanıtında kalır, ondan kurulmuş asistanlar ve `make eval-setup` çalışır; o asistanlarda
+  "Şablonda vN var" uyarısı çıkmaz (şablon yeniden vitrine alınınca geri gelir). Yoksa `true`. Yalnızca bu klasörde
+  (konsolda reddedilir).
 - Kart metni (isteğe bağlı, tanıma girmez): `how_it_works` en çok 8 satır `{text (≤ 120), note? (≤ 200), optional?
   (true / false)}` — sağdaki panelin "Nasıl çalışır" adımları, `optional: true` kullanıcı isterse yapılan adım;
   `data_note` (≤ 300) "Hangi verilerle çalışır" notu. Biçim dışı değer şablonu reddeder.

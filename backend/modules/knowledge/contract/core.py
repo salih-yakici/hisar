@@ -131,7 +131,10 @@ class Library(Protocol):
 
     async def sample_passages(self, tenant_id: UUID, collection_ids: tuple[UUID, ...], min_chars: int,
                               limit: int) -> list[Passage]:
-        """Rastgele pasajlar: hazır dokümanlar, etkin parçalar, en az `min_chars`; tablo satırı ve dipnot değil.
+        """Hazır dokümanların etkin parçalarından pasajlar. Uygun düz metin (en az `min_chars` karakter, tablo ya da
+        `Dipnot: ` ile başlamayan) varsa yalnızca o, rastgele. Hiç yoksa öteki parçalar (tablo, dipnotlu metin, kısa
+        parça): `min_chars`'ı karşılayanlar rastgele önce, kısalar uzundan kısaya; yalnızca bu durumda `min_chars`
+        alt sınır değil tercih sınırıdır ve daha kısa pasaj dönebilir.
         Grup süzgeci yok — yalnızca owner/admin işlemi (değerlendirme sorusu önerisi) çağırır."""
         ...
 

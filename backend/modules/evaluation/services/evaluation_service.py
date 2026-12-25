@@ -33,6 +33,7 @@ from modules.evaluation.contract import (
 )
 from modules.evaluation.domain.cases import AgentRules, clean_cases
 from modules.evaluation.domain.suggest import (
+    SUGGEST_FLOOR_CHARS,
     SUGGEST_MIN_CHARS,
     SUGGEST_ROLE,
     SUGGEST_SYSTEM,
@@ -103,9 +104,11 @@ class EvaluationService:
                 for p in await self._library.sample_passages(actor.tenant_id, assistant.collection_ids,
                                                              SUGGEST_MIN_CHARS, self._suggest_batch * 6)
                 ] if assistant.collection_ids else []
-        passages = spread(pool, self._suggest_batch)
-        if not passages:
+        if not pool:                          # hazır dokümanın her zaman parçası vardır: boş havuz = hazır doküman yok
             raise AppError("eval_no_documents", 422, "Asistana bağlı koleksiyonda hazır doküman yok")
+        passages = spread([p for p in pool if len(p.content) >= SUGGEST_FLOOR_CHARS], self._suggest_batch)
+        if not passages:
+            raise AppError("eval_no_text", 422, "Bağlı dokümanlarda soru çıkarmaya yetecek metin yok")
         for _ in range(2):                    # okunamayan cevap bir kez yeniden istenir
             raw = await self._probe.complete(actor, SUGGEST_ROLE, SUGGEST_SYSTEM, suggest_prompt(passages), 0.3)
             suggestions = parse_suggestions(raw, passages, [*saved, *existing])

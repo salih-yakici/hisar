@@ -803,8 +803,8 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   `always` (bugünkü davranış);** varsayılan tanım sözlüğüne yazılmaz, kayıtlı sürümlerin parmak izi ve davranışı
   değişmez. Yeni asistan `auto` ile başlar (AKK): portalın boş sihirbazı ve arama aracı olan beş kök şablon
   (`general-document`, `hr-policy`, `contract-review`, `it-help-desk`, `vulnerability-impact-analysis`) değeri açıkça
-  yazar; mevcut asistanlar değişmez (şablon sürümü yalnızca güncelleme bildirimi açar). Küme dışı değer
-  `validation_error` (422); tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı
+  yazar; mevcut asistanlar değişmez (şablon sürümü yalnızca güncelleme bildirimi açar; şablon gizliyse,
+  `listed: false`, bildirim de yok, SOS). Küme dışı değer `validation_error` (422); tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı
   taşıyabilir; dışa aktarmada yalnızca varsayılan dışı değer yazılır.
 - **Özetten sonra aynen kalan kısım** (`definition.context_keep_pct`, BGD; docs/07 › Bağlam özeti): uzun
   konuşmada eski kısım özetlenince son kısmın ne kadarının aynen kalacağı, özet eşiğinin yüzdesi. Tamsayı, kurumun
@@ -928,12 +928,15 @@ GET  /assistants/{id}/template-export?version=           (owner/admin) → text/
                                                           alt asistan, grup, kurumun skill'leri çıkarılır (başta yorum:
                                                           tür + sayı, katalog kartı adları); denetim template_exported
 GET  /assistants/{id}/template-update                    (owner/admin) → {template_slug, template_name, from_version,
-                                                          to_version, current, proposed} (SK; yoksa template_update_none)
+                                                          to_version, current, proposed} (SK; yoksa ya da şablon
+                                                          gizliyse (`listed: false`, SOS) template_update_none; öteki
+                                                          iki uçta da)
 POST /assistants/{id}/template-update {version}          (owner/admin) → AssistantOut   (taslağa uygula; eski sürüm
                                                           template_update_stale; yayın kurumun kuralıyla ayrı)
 POST /assistants/{id}/template-update/dismiss {version}  (owner/admin) → 204   ("şimdilik değil": o sürüm için)
                                                           AssistantOut.template_update: görülmesi gereken yeni sürüm
-                                                          (yoksa null; liste rozeti, asistan sayfasında şerit)
+                                                          (yoksa ya da şablon gizliyse null; liste rozeti, asistan
+                                                          sayfasında şerit)
 POST /assistants/{id}/versions/{v}/restore {note?}       (düzenler / publish) → AssistantOut
 GET  /tenants/me/publish-rules                           (owner/admin) → {min_eval_score, require_eval, four_eyes_publish,
                                                            four_eyes_write, four_eyes_skills, four_eyes_rules, changed_by, changed_at}
@@ -1022,8 +1025,10 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
 - İçe aktarma başlıkları (Türkçe/İngilizce): `Soru`, `Beklenen cevap`, `Olmazsa olmaz` (`;` ya da `|` ile),
   `Kaynak`, `Cevabı yok` (evet/x/1), `Etiket`. Yalnızca biçim ve başlık denetlenir; satır kuralları arayüzde
   satırın yanında gösterilir (seçili dilde), kayıtta (`PUT`) sunucu yeniden denetler.
-- Soru önerisi: bağlı koleksiyonlardan farklı dokümanlara yayılmış `eval_suggest_batch` pasaj (≥ 120 karakter,
-  tablo/dipnot hariç), tek `strong` çağrısıyla pasaj başına bir soru + kısa cevap + 1–3 olmazsa olmaz ifade.
+- Soru önerisi: bağlı koleksiyonlardan farklı dokümanlara yayılmış `eval_suggest_batch` pasaj, tek `strong` çağrısıyla
+  pasaj başına bir soru + kısa cevap + 1–3 olmazsa olmaz ifade. Uygun düz metin (≥ 120 karakter; tablo ya da dipnotla
+  başlamayan) varsa yalnızca o; hiç yoksa tablo, dipnotlu metin ve kısa parça (SOS). 40 karakterden kısa parça
+  kullanılmaz; hepsi kısaysa `eval_no_text`, hazır doküman yoksa `eval_no_documents` (ikisinde de model çağrılmaz).
   Pasajda birebir geçmeyen ifade atılır; sette ya da `existing`'de olan soru elenir; kaynak pasajın madde adı.
   Harcama ve dakikalık sınır kiracının portal anahtarında.
 - Kurtarma: işçi yarıda kalırsa DBOS iş akışını kurtarır ve yarım adımı baştan koşar; çalıştırıcı yazılmış
@@ -1931,6 +1936,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |
 | `eval_run_limit_reached` | 429 | Kiracının son 24 saatteki koşu sınırı (`eval_runs_per_day`) doldu |
 | `eval_no_documents` | 422 | Soru önerisi: asistana bağlı koleksiyonda hazır doküman yok |
+| `eval_no_text` | 422 | Soru önerisi: hazır doküman var ama bütün parçaları çok kısa (< 40 karakter; SOS) |
 | `eval_candidate_closed` | 409 | Değerlendirme adayı zaten sete eklendi ya da yoksayıldı (ADR-036) |
 | `eval_case_duplicate` | 409 | Adayın sorusu değerlendirme setinde zaten var (ADR-036) |
 | `general_assistant_disabled` | 403 | Genel asistan kurumda kapalı (ADR-037) |
@@ -1942,7 +1948,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |
 | `template_export_invalid` | 422 | Asistan katalog şablonu kurallarından geçmiyor (kısa ad biçimi, tanım; SD) |
-| `template_update_none` | 404 | Asistanın şablonunun yeni sürümü yok (ya da o sürüm kapatıldı; SK) |
+| `template_update_none` | 404 | Asistanın şablonunun yeni sürümü yok (ya da o sürüm kapatıldı, SK; ya da şablon gizli, `listed: false`, SOS) |
 | `template_update_stale` | 409 | Uygulanmak istenen sürüm güncel değil; şablonun daha yeni sürümü var (SK) |
 | `template_slug_taken` | 409 | Kısa ad yerleşik (dosya) katalogda var (SK) |
 | `template_unchanged` | 409 | Taslak yayındaki sürümle aynı (SK) |

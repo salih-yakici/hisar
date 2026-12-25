@@ -137,9 +137,12 @@ def require_level[A: Granted](principal: Principal, assistant: A | None, needed:
 
 
 def available_update(assistant: Assistant, template: Template | None) -> int | None:
-    """Şablonun yeni sürümü (SK): kurumun görmesi gereken sürüm; yoksa, arşivdeyse ya da o sürüme "şimdilik değil"
-    denmişse None. Liste rozeti ve asistan sayfasındaki şerit bunu kullanır."""
-    if template is None or assistant.template_slug != template.slug or assistant.archived_at is not None:
+    """Şablonun yeni sürümü (SK): kurumun görmesi gereken sürüm; yoksa, arşivdeyse, şablon vitrinde
+    değilse (`listed`, SOS) ya da o sürüme "şimdilik değil" denmişse None. Liste rozeti, asistan sayfasındaki şerit ve
+    güncelleme uçları bunu kullanır."""
+    if template is None or not template.listed:
+        return None
+    if assistant.template_slug != template.slug or assistant.archived_at is not None:
         return None
     if template.version <= (assistant.template_version or 0):
         return None

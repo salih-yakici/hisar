@@ -10,6 +10,7 @@ import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
 import { DOCGEN_DETAIL_MESSAGES, DOCGEN_ERRORS } from "@/lib/errors-docgen"
+import { EVALUATION_ERRORS } from "@/lib/errors-evaluations"
 import { INSTRUCTIONS_BLOCKED, PROJECT_ERRORS } from "@/lib/errors-projects"
 import { SANDBOX_DETAIL_MESSAGES, SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
@@ -73,6 +74,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   ...AGENT_API_ERRORS,
   ...SSO_ERRORS,
   ...DOCGEN_ERRORS,
+  ...EVALUATION_ERRORS,
   ...PROJECT_ERRORS,
   unsupported_document_type: k("Bu dosya türü desteklenmiyor. PDF, DOCX, XLSX, PPTX, HTML, MD veya TXT yükle."),
   document_conflict: k("Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene."),
@@ -115,13 +117,6 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Kural geçersiz: aracın bağlantıda olduğunu, sayı koşullarına sayı girdiğini ve “Onay iste”yi yalnızca yazma aracında kullandığını kontrol et."
   ),
   tool_rule_limit_reached: k("Kural sınırına ulaştın. Kullanılmayan bir kuralı silip tekrar dene."),
-  eval_case_limit_reached: k("Değerlendirme setinde soru sınırına ulaştın. Bazı soruları çıkarıp tekrar kaydet."),
-  eval_set_empty: k("Değerlendirme seti boş. Önce soru ekleyip kaydet."),
-  eval_run_active: k("Bu asistan için bir değerlendirme zaten sürüyor. Bitmesini bekle ya da durdur."),
-  eval_run_limit_reached: k("Günlük değerlendirme sınırına ulaşıldı. Yarın tekrar dene ya da destekle iletişime geç."),
-  eval_no_documents: k("Asistanın bağlı koleksiyonlarında hazır doküman yok. Önce doküman yükle ve asistana bağla."),
-  eval_suggestion_failed: k("Soru önerisi üretilemedi. Biraz sonra tekrar dene."),
-  unsupported_eval_file: k("Dosya okunamadı. Excel (.xlsx) ya da CSV yükle; şablonu indirip kullanabilirsin."),
   tool_limit_reached: k("Asistanın araç sınırına ulaştın. Birkaç aracı kaldır."),
   template_not_found: k("Bu şablon artık katalogda yok. Sayfayı yenileyip başka bir şablon seç."),
   collection_not_found: k(
@@ -132,7 +127,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   embed_disabled: k("Bu asistan için gömme kapalı. Asistanın son adımındaki “Uygulamana göm” bölümünden aç."),
   embed_session_invalid: k("Gömme oturumunun süresi doldu. Sunucundan yeni bir belirteç al."),
   model_not_allowed: k("Bu anahtar yalnızca bağlı olduğu gömülü asistanı çağırabilir."),
-  eval_candidate_closed: k("Bu aday zaten değerlendirildi. Listeyi yenile."),
   attachment_budget_full: k("Bu sohbetteki dosyalar sınıra ulaştı. Dosyayı yeni bir sohbette ekle."),
   avatar_invalid: k("Avatar geçersiz. PNG, JPEG ya da WebP; büyük ve kareye yakın bir görsel seç."),
   avatar_too_large: k("Görsel çok büyük. Daha küçük bir görsel yükle."),
@@ -146,7 +140,6 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Kurumunuzda sohbette resim kapalı. Kurum yöneticisi Ayarlar › Kurum bölümünden açabilir."
   ),
   image_store_disabled: k("Resim şu an kaydedilemiyor; biraz sonra tekrar dene."),
-  eval_case_duplicate: k("Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay."),
   task_schedule_invalid: k("Zamanlama geçersiz ya da saatte birden sık. Hazır kalıplardan birini seç."),
   task_limit_reached: k("Kurumun görev sınırı doldu. Kullanmadığın bir görevi sil."),
   tasks_disabled: k("Otonom görevler bu kurumda kapalı."),
