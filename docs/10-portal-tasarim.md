@@ -863,6 +863,10 @@ açıklama, durum, kaç asistanın kullandığı (kişinin tanımını görebild
 **Kullanıma açık** / **Kurumda kapalı** / **Kurulumda kapalı**; ayarı okunamayan araçta rozet yok. Satır sağdan **ayrıntı panelini**
 açar: durum, kimler kullanabilir, bağlam, açık işlemler (REST API'de bütün uçlar, açılmamış olan "Kapalı"), kullanan
 asistanlar ve eylemler; yerleşik araçta nereden açıldığı ve işlemleri.
+**Sağlık** (ARC): onaylı bağlantının durumu Çalışıyor / Yavaş / Ulaşılamıyor / Kimlik bilgisi geçersiz / Henüz denenmedi,
+altında ölçüm zamanı ve süresi; ucu olmayan API'de "Uç yok", kişisel hesaplı bağlantıda sağlık yerine "Kişisel hesapla
+çalışır". Kart başlığında sayılı özet ve **Şimdi denetle** (listedeki kurum hesaplı bağlantıların hepsi); ayrıntı panelinde
+nedeni, tek bağlantı için **Şimdi denetle** ve denenmeyen uçların nedeni. Yazan uç denetim için çağrılmaz.
 **Araç ekle** sağdan panelde: tür seçimi — **Hazır sistem** (bağlanabilir sistemlerin listesi, bağlı olan işaretli), **MCP
 sunucusu** (adres + belirteç), **REST API** (OpenAPI ya da elle uç) — sonra o türün formu; geri düğmesi bir önceki adıma döner.
 **Hazır sistemler** göz atma düzeninde: arama, kategori / barındırma (Kurum içi, Bulut) / durum (Bağlı, Bağlanabilir,

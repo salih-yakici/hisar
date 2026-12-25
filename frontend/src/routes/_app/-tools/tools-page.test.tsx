@@ -201,6 +201,61 @@ describe("Araçlar listesi", () => {
   })
 })
 
+describe("sağlık", () => {
+  const health = (status: string, reason: string | null = null) => ({
+    status,
+    reason,
+    latency_ms: 240,
+    checked_at: new Date().toISOString(),
+    source: "check",
+  })
+  const DOWN = { ...ERP, health: health("unreachable", "timeout") }
+
+  it("satırda durum, başlıkta özet; kişisel hesapta sağlık yerine kimin hesabıyla", async () => {
+    const personal = { ...ERP, id: "c-4", name: "Posta", identity_mode: "user", health: health("ok") }
+    const empty = { ...STOCK, operation_count: 0 }
+    stubApi({ [LIST]: [DOWN, personal, empty], [CATALOG]: [] })
+    await renderRoute("/tools", ADMIN)
+    expect(await screen.findByRole("button", { name: /^ERP/ })).toHaveTextContent("Ulaşılamıyor")
+    expect(screen.getByRole("button", { name: /^Posta/ })).toHaveTextContent("Kişisel hesapla çalışır")
+    expect(screen.getByRole("button", { name: /^Depo stok/ })).toHaveTextContent("Uç yok")
+    expect(screen.getByText("1 ulaşılamıyor")).toBeInTheDocument()
+    expect(screen.queryByText("1 çalışıyor")).not.toBeInTheDocument()
+  })
+
+  it("panelde neden ve Şimdi denetle: denenmeyen uç ve hata görünür", async () => {
+    const check = "/mcp/connections/c-1/check"
+    stubApi({
+      [LIST]: [DOWN],
+      [CATALOG]: [],
+      [check]: {
+        connection: DOWN,
+        measured: true,
+        operations: [],
+        skipped: [{ name: "stok_ara", reason: "example_missing" }],
+        unfinished: 2,
+      },
+    })
+    await renderRoute("/tools", ADMIN)
+    await userEvent.click(await screen.findByRole("button", { name: /^ERP/ }))
+    const panel = within(screen.getByRole("dialog"))
+    expect(panel.getByText("Sistem zamanında yanıt vermedi.")).toBeInTheDocument()
+    await userEvent.click(panel.getByRole("button", { name: "Şimdi denetle" }))
+    expect(await panel.findByText(/2 uç süreye yetişmedi/)).toBeInTheDocument()
+    expect(panel.getByText(/örnek değeri yok/)).toBeInTheDocument()
+  })
+
+  it("denetim sınırı: Türkçe hata, eski durum yerinde", async () => {
+    stubApi({ [LIST]: [DOWN], [CATALOG]: [], "/mcp/connections/c-1/check": apiError(429, "rate_limited") })
+    await renderRoute("/tools", ADMIN)
+    await userEvent.click(await screen.findByRole("button", { name: /^ERP/ }))
+    const panel = within(screen.getByRole("dialog"))
+    await userEvent.click(panel.getByRole("button", { name: "Şimdi denetle" }))
+    expect(await panel.findByRole("alert")).toHaveTextContent("Çok fazla deneme yaptın")
+    expect(panel.getByText("Ulaşılamıyor")).toBeInTheDocument()
+  })
+})
+
 describe("Araç ekle paneli", () => {
   it("hazır sistem: liste → form → geri; bağlı olan işaretli", async () => {
     stubApi({ [LIST]: [{ ...ERP, catalog_slug: "jira" }], [CATALOG]: [JIRA] })

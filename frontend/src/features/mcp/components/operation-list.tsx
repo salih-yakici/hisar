@@ -5,6 +5,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { KINDS } from "@/features/mcp/components/api-connection/operation-picker"
+import { HealthBadge } from "@/features/mcp/components/health-badge"
 import { useApiDetail } from "@/features/mcp/hooks/use-mcp"
 import type { McpConnection } from "@/features/mcp/types"
 
@@ -67,6 +68,7 @@ function ApiOperations({ connection }: { connection: McpConnection }) {
               <span className="text-label break-words text-muted-foreground">{op.description}</span>
             </div>
             <span className="flex flex-wrap gap-1.5">
+              {op.health && <HealthBadge health={op.health} />}
               <StatusBadge tone={KINDS[op.kind].tone}>{t(KINDS[op.kind].label)}</StatusBadge>
               {op.kind !== "destructive" && !isOpen(op.name) && <StatusBadge tone="neutral">{t("Kapalı")}</StatusBadge>}
             </span>

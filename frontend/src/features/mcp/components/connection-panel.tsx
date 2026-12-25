@@ -12,7 +12,9 @@ import {
 import { StatusBadge } from "@/components/shared/status-badge"
 import { ConnectionActions } from "@/features/mcp/components/connection-actions"
 import { ConnectionState } from "@/features/mcp/components/connection-state"
+import { HealthCheck } from "@/features/mcp/components/health-check"
 import { OperationList } from "@/features/mcp/components/operation-list"
+import { isActive } from "@/features/mcp/connection-health"
 import { TOOL_TYPES, toolTypeOf } from "@/features/mcp/tool-type"
 import type { McpConnection } from "@/features/mcp/types"
 import { formatDate } from "@/lib/format"
@@ -47,8 +49,9 @@ export function ConnectionPanel({
       </SidePanelHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain p-4">
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-start gap-1.5">
-            <ConnectionState connection={connection} />
+          {isActive(connection) && <HealthCheck connection={connection} />}
+          <div className="flex flex-wrap items-start gap-1.5 empty:hidden">
+            {!isActive(connection) && <ConnectionState connection={connection} />}
             {connection.hosting === "cloud" && <StatusBadge tone="warning">{t("Bulut")}</StatusBadge>}
             {connection.identity_mode === "user" && <StatusBadge tone="neutral">{t("Kişisel hesap")}</StatusBadge>}
             {connection.identity_mode === "mixed" && <StatusBadge tone="neutral">{t("Karma hesap")}</StatusBadge>}

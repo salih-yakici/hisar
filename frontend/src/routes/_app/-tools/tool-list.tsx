@@ -14,6 +14,7 @@ import { useAssistants } from "@/features/assistants/hooks/use-assistants"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { ConnectionPanel } from "@/features/mcp/components/connection-panel"
 import { ConnectionState } from "@/features/mcp/components/connection-state"
+import { HealthSummary } from "@/features/mcp/components/health-summary"
 import { VendorMark } from "@/features/mcp/components/mcp-panel/catalog-parts"
 import { useMcpCatalog, useMcpConnections } from "@/features/mcp/hooks/use-mcp"
 import { TOOL_TYPES, toolTypeOf } from "@/features/mcp/tool-type"
@@ -54,6 +55,9 @@ export function ToolList({
   const usersOfConnection = (c: McpConnection) => usersOf((d) => (d.mcp ?? []).includes(c.slug))
   const cardOf = (c: McpConnection) =>
     toolTypeOf(c) === "catalog" ? catalog.data?.find((card) => card.slug === c.catalog_slug) : undefined
+  const descriptionOf = (c: McpConnection) =>
+    cardOf(c)?.description ??
+    (c.operation_count ? `${t("{{count}} uç", { count: c.operation_count })} · ${c.url}` : c.url)
   const operationsOf = (c: McpConnection) => [...c.enabled_tools, ...(c.write_tools ?? [])]
 
   const bound = (connections.data ?? [])
@@ -94,7 +98,7 @@ export function ToolList({
       </div>
 
       {showBound && (
-        <Section title={t("Bağladıkların")}>
+        <Section title={t("Bağladıkların")} actions={<HealthSummary connections={bound} />}>
           {bound.length > 0 ? (
             <ul className="divide-y border-t" aria-label={t("Bağladıkların")}>
               {bound.map((c) => (
@@ -106,7 +110,7 @@ export function ToolList({
                     { label: t(TOOL_TYPES[toolTypeOf(c)]), tone: "neutral" },
                     ...(c.hosting === "cloud" ? [{ label: t("Bulut"), tone: "warning" as const }] : []),
                   ]}
-                  description={cardOf(c)?.description ?? c.url}
+                  description={descriptionOf(c)}
                   state={<ConnectionState connection={c} />}
                   users={usersOfConnection(c)?.length ?? null}
                   onOpen={() => setOpen(c.id)}
@@ -202,12 +206,23 @@ function ConnectionMark({
   return <Icon aria-hidden className="size-4" />
 }
 
-function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+function Section({
+  title,
+  note,
+  actions,
+  children,
+}: {
+  title: string
+  note?: string
+  actions?: ReactNode
+  children: ReactNode
+}) {
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
       <div className="flex flex-wrap items-baseline gap-x-3 px-4 py-3">
         <h2 className="text-card-title font-semibold">{title}</h2>
         {note && <span className="text-label text-muted-foreground">{note}</span>}
+        {actions}
       </div>
       {children}
     </section>
