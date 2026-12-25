@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Switch } from "@/components/ui/switch"
 import { useSkills } from "@/features/assistants/hooks/use-assistants"
-import { CheckRow } from "@/features/assistants/components/wizard/wizard-parts"
+import { CodeXmlIcon } from "lucide-react"
+import { ToolRow } from "@/features/assistants/components/wizard/tool-row"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { InlineError } from "@/components/shared/inline-error"
 
@@ -23,7 +24,8 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
       control={form.control}
       name="code_exec"
       render={({ field }) => (
-        <CheckRow
+        <ToolRow
+          icon={CodeXmlIcon}
           id="wz-code"
           title={t("Kod çalıştırma (sandbox)")}
           help={t("Hesap, tablo ve dosya işini yalıtılmış ortamda kodla yapar.")}
@@ -50,7 +52,7 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
               })}
             </InlineError>
           )}
-        </CheckRow>
+        </ToolRow>
       )}
     />
   )

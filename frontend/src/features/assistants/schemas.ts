@@ -261,6 +261,7 @@ const wizardFieldsFor = (limits: TenantLimits) =>
       .array(z.string())
       .max(limits.mcp_per_assistant, limitError(k("En fazla {{max}} bağlı sistem."), limits.mcp_per_assistant)),
     mcp_write: z.boolean(), // onaylı yazma (ADR-040)
+    mcp_write_connections: z.array(z.string()).nullable(), // yazmaya açık sistemler (ARC); null = eski, hepsi
     code_exec: z.boolean(), // kod çalıştırma, sandbox (ADR-042)
     code_network: z.boolean(), // sandbox'tan kurumun izin listesine HTTPS (ADR-053)
     plan_mode: z.enum(planModeValues), // plan modu (PY K12): Kapalı / Gerektiğinde / Her zaman

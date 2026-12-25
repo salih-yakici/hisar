@@ -72,7 +72,6 @@ async function renderCard({
     </QueryClientProvider>
   )
   const user = userEvent.setup()
-  await user.click(screen.getByRole("button", { name: /Araçlar/ }))
   return { user, fetch }
 }
 
@@ -84,7 +83,7 @@ afterEach(() => {
 describe("sihirbaz › İnternette ara kartı (WA)", () => {
   it("seçince tools'a web_search girer, aktarım notu görünür; kapatınca çıkar", async () => {
     const { user } = await renderCard({ tools: ["search_documents"], allowed: true })
-    const toggle = screen.getByRole("checkbox", SWITCH)
+    const toggle = screen.getByRole("switch", SWITCH)
     expect(toggle).toHaveAccessibleDescription("İnternette arar; cevapta kaynak adresini gösterir.")
     expect(screen.queryByText(TRANSFER)).toBeNull()
 
@@ -96,28 +95,25 @@ describe("sihirbaz › İnternette ara kartı (WA)", () => {
     expect(latest).toEqual(["search_documents"])
   })
 
-  it("web_search Araçlar'da bir kez (İnternet alt başlığında); sayaç görünen satırlarla tutarlı", async () => {
+  it("web_search Araçlar'da bir kez, Yerleşik grubunda", async () => {
     await renderCard({ tools: ["web_search"], allowed: true })
-    const tools = screen.getByRole("group", { name: "Araçlar" })
-    expect(within(tools).getAllByRole("checkbox", SWITCH)).toHaveLength(1)
-    expect(within(screen.getByRole("group", { name: "İnternet" })).getByRole("checkbox", SWITCH)).toBeChecked()
-    expect(screen.getByRole("button", { name: /Araçlar/ })).toHaveTextContent(
-      `1/${within(tools).getAllByRole("checkbox").length}`
-    )
+    const tools = screen.getByRole("region", { name: "Araçlar" })
+    expect(within(tools).getAllByRole("switch", SWITCH)).toHaveLength(1)
+    expect(within(screen.getByRole("group", { name: "Yerleşik" })).getByRole("switch", SWITCH)).toBeChecked()
   })
 
   it("kurulumda kapalı: satır pasif, rozet ve not görünür, kurum ayarı okunmaz", async () => {
     const { fetch } = await renderCard({ installed: false })
-    const toggle = screen.getByRole("checkbox", SWITCH)
+    const toggle = screen.getByRole("switch", SWITCH)
     expect(toggle).toBeDisabled()
-    expect(toggle.closest("label")).toHaveTextContent("Kurulumda kapalı")
+    expect(toggle.closest("div.border-t")).toHaveTextContent("Kurulumda kapalı")
     expect(screen.getByText(/İnternette arama bu kurulumda henüz kapalı/)).toBeInTheDocument()
     expect(fetch.mock.calls.some(([url]) => String(url).includes("web-search"))).toBe(false)
   })
 
   it("kurulumda kapalıyken seçili kalmışsa kapatılabilir", async () => {
     const { user } = await renderCard({ tools: ["web_search"], installed: false })
-    const toggle = screen.getByRole("checkbox", SWITCH)
+    const toggle = screen.getByRole("switch", SWITCH)
     expect(toggle).toBeEnabled()
     await user.click(toggle)
     expect(latest).toEqual([])
@@ -127,8 +123,8 @@ describe("sihirbaz › İnternette ara kartı (WA)", () => {
     await renderCard({ allowed: false })
     expect(await screen.findByText(/Kurumunda internette arama kapalı/)).toBeInTheDocument()
     expect(screen.getByText("Koruma › İnternette arama")).toBeInTheDocument()
-    expect(screen.getByRole("checkbox", SWITCH)).toBeEnabled()
-    expect(screen.getByRole("checkbox", SWITCH).closest("label")).toHaveTextContent("Kurumda kapalı")
+    expect(screen.getByRole("switch", SWITCH)).toBeEnabled()
+    expect(screen.getByText("Kurumda kapalı")).toBeInTheDocument()
   })
 
   it("kurumda açık: kurum notu yok", async () => {
@@ -143,6 +139,6 @@ describe("sihirbaz › İnternette ara kartı (WA)", () => {
     await renderCard({ failed: true })
     expect(await screen.findByText(/Kurumun internette arama ayarı okunamadı/)).toBeInTheDocument()
     expect(screen.queryByText(/Kurumunda internette arama kapalı/)).toBeNull()
-    expect(screen.getByRole("checkbox", SWITCH)).toBeEnabled()
+    expect(screen.getByRole("switch", SWITCH)).toBeEnabled()
   })
 })

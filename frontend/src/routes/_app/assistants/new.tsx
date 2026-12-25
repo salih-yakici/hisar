@@ -4,7 +4,6 @@ import { z } from "zod"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
-import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
 import { AssistantStart } from "@/features/assistants/components/assistant-start"
 import { TemplateReadinessPanel } from "@/features/assistants/components/template-readiness-parts"
 import { GuardProfileField } from "@/features/guardrails/components/guard-profile-field"
@@ -13,6 +12,7 @@ import { useMe } from "@/features/auth/hooks/use-me"
 import { useNetworkClosed } from "@/features/sandbox/hooks"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { can } from "@/lib/permissions"
+import { ConnectedWizard } from "./-assistant/connected-wizard"
 
 const STEP_IDS = WIZARD_STEPS.map((s) => s.id)
 const searchSchema = z.object({
@@ -63,7 +63,7 @@ function NewAssistantPage() {
     WIZARD_STEPS.findIndex((s) => s.id === stepId)
   )
   const wizard = (
-    <AssistantWizard
+    <ConnectedWizard
       guard={(slot) => <GuardProfileField {...slot} />}
       codeExecAvailable={me.features?.code_exec ?? true}
       browserAvailable={me.features?.browser ?? false}

@@ -28,6 +28,14 @@ const base: Definition = {
 }
 
 describe("diffDefinitions", () => {
+  it("yazma farkı etkin kümeden: eski asistanda kapatılan sistem; aynı küme fark sayılmaz (ARC)", () => {
+    const old: Definition = { ...base, mcp: ["jira", "erp"], mcp_write: true }
+    const diff = (after: Definition) =>
+      diffDefinitions({ definition: old, collection_ids: [] }, { definition: after, collection_ids: [] })
+    expect(diff({ ...old, mcp_write_connections: ["erp"] }).write).toEqual({ added: [], removed: ["jira"] })
+    expect(diff({ ...old, mcp_write_connections: ["erp", "jira"] }).empty).toBe(true)
+  })
+
   it("gelişmiş ayar farkı adıyla; yok ile boş aynı (MAY)", () => {
     const before = { definition: { ...base, sampling: { top_k: 20 } }, collection_ids: [] }
     const after = { definition: { ...base, sampling: { top_k: 40, top_p: 0.8 } }, collection_ids: [] }

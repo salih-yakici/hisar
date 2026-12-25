@@ -403,23 +403,27 @@ markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. ad�
 
 Adım adım form (1.10.4): oluşturma (`/assistants/new?template=`, katalogda "Adım adım özelleştir") ve düzenleme
 (`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı (koleksiyonlar; altında "Belgeleri nasıl kullansın?": belge araçları ve arama kipi, ATA) ③ Yetenekler
-(katlı beş bölüm: Araçlar, Bağlı sistemler, Skill'ler, Alt asistanlar, Sesli görüşme; ATA) ④ Davranış (açıkta model — ekranda modelin adı —, yanında düşünme (RE, modelin yeteneği varsa), çıktı biçimi ve talimat; altında katlı **Plan** (PY: plan modu Kapalı / Gerektiğinde / Her zaman, yeni asistanda Kapalı; "Planı önce bana sor" Kapalı modda pasif ve tanıma gitmez; iş akışı satırları "zorunlu" işaretiyle, yukarı / aşağı sıralanır, satır ≤ 200 karakter, satır sayısı kurumun `plan_steps_per_run` kısıtı; Kapalı modda satırlar formda kalır ama kaydedilmez), **Çalışma biçimi** (akış, iki bellek; "İşi alt görevlere böl" Yetenekler › Alt asistanlar'da, ATA) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
+(açık Araçlar kartı, ARC; katlı Skill'ler, Alt asistanlar, Sesli görüşme; ATA) ④ Davranış (açıkta model — ekranda modelin adı —, yanında düşünme (RE, modelin yeteneği varsa), çıktı biçimi ve talimat; altında katlı **Plan** (PY: plan modu Kapalı / Gerektiğinde / Her zaman, yeni asistanda Kapalı; "Planı önce bana sor" Kapalı modda pasif ve tanıma gitmez; iş akışı satırları "zorunlu" işaretiyle, yukarı / aşağı sıralanır, satır ≤ 200 karakter, satır sayısı kurumun `plan_steps_per_run` kısıtı; Kapalı modda satırlar formda kalır ama kaydedilmez), **Çalışma biçimi** (akış, iki bellek; "İşi alt görevlere böl" Yetenekler › Alt asistanlar'da, ATA) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir; sonda **Koruma**: "Koruma profili" seçimi ve "Anlamsal denetim" anahtarı, 1.10.6)
 ⑤ Değerlendir ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. Form adımlarında sağda canlı özet.
-③ **Yetenekler** (ATA): adım açılınca yalnızca katlı bölüm başlıkları — **Araçlar** · **Bağlı sistemler (MCP)** ·
-**Skill'ler** · **Alt asistanlar** · **Sesli görüşme**; başlıkta seçilenlerin adı (yoksa "Seçilmedi") ve sayaç; hatalı
-bölüm açılır. Araçlar'da yerleşik araçların hepsi tek desende, alt başlıkla gruplu ve her biri tek satır (kutucuk, ad,
-kısa açıklama; seçilince uzun açıklama ve satırın kendi ayarları): **Hesap ve kod** (Hesapla, Kod çalıştırma),
-**İnternet** (İnternette ara, Web tarayıcısı), **Belge üretimi** (Sunum hazırla); sayaç görünen satırları sayar.
+③ **Yetenekler** (ATA, ARC): üstte açık **Araçlar** kartı, altında katlı **Skill'ler** · **Alt asistanlar** · **Sesli
+görüşme** (başlıkta seçilenlerin adı, yoksa "Seçilmedi"; hatalı bölüm açılır). Araçlar kartında tek arama (ad, işlem) ve iki
+grup; satır: simge, ad, kısa açıklama, sağda anahtar; açılınca uzun açıklama ve satırın kendi ayarları. **Bağlı sistemler**:
+onaylı ve açık işlemi olan seçilir; onay bekleyen ya da "Açık işlem yok" olan pasif görünür, reddedilen yalnızca seçili
+kalmışsa. Yazan işlemi olan seçili sistemin altında **Yazma işlemlerine izin ver** (sistem başına, yeni eklenende kapalı; ARC
+öncesi asistanda dokunulana kadar hepsi açık okunur, ilk değişiklikte eskiler açık kalır). Yazması kapanan sistemin araçları
+"Listede otomatik"ten düşer. Ulaşılamayan ya da kimliği geçersiz sistem rozetli. **Yeni araç bağla** (`connections.manage`)
+ekleme panelini formun üstünde açar, form kaybolmaz; REST API kaydolunca uçları aynı yerde eklenir. **Yerleşik**: Hesapla, Kod
+çalıştırma, İnternette ara, Web tarayıcısı, Sunum hazırla.
 Kurulumda ya da kurumda kapalı araç satırında "Kurulumda kapalı" / "Kurumda kapalı" rozeti ve nedeni altında;
 seçilebilirlik aracın kendi kuralıyla (Kod çalıştırma ve Web tarayıcısı kurulumda kapalıyken pasif; İnternette ara
 kurulumda kapalıyken pasif, kurumda kapalıyken seçilebilir; Sunum hazırla kapalıyken pasif; seçili kalmış olan
 kapatılabilir; aşağıdaki paragraflar). Belge araçları (Dokümanlarda ara / listele / baştan sona oku) ve arama kipi
 ② Bilgi tabanı › **Belgeleri nasıl kullansın?**'da; araç sınırı belge araçlarını da sayar, sınır hatası
-(`tool_limit_reached`) Yetenekler › Araçlar'ı açar ve Bilgi tabanı bölümünde de görünür. Sağ özette (ATA) yalnızca
-dolu satırlar: Bilgi tabanı (koleksiyonlar; belge araçları "Belgeleri kullanma"), Model, Araçlar, Skill'ler, Bağlı
-sistemler (bağlantı adıyla, "Onaylı yazma"), Alt asistanlar (adıyla, "İşi alt görevlere böler"); yetenek satırlarının
-hepsi boşsa tek "Yetenekler: Seçilmedi". Sesli görüşme özette satır değil.
+(`tool_limit_reached`) Yetenekler › Araçlar'da ve Bilgi tabanı bölümünde de görünür. Sağ özette (ATA) yalnızca
+dolu satırlar: Bilgi tabanı (koleksiyonlar; belge araçları "Belgeleri kullanma"), Model, Skill'ler, Alt asistanlar (adıyla,
+"İşi alt görevlere böler"). **Seçilen araçlar (N)** her zaman (ARC): bağlı sistemler "Okur, onayla yazar" / "Yalnızca okur"
+ile, sonra yerleşikler; hiç yoksa "Asistan yalnızca konuşur; araç kullanmaz.". Sesli görüşme özette satır değil.
 ⑤ **Değerlendir** adımı (SAS): üstte kurumun yayın kurallarının durumu (son skor, "Değerlendirme zorunlu", "Asgari
 değerlendirme skoru"; yayın penceresindeki kutunun aynısı, salt okunur, yalnızca yayınlayabilene; değerlendirme koşusu
 bitince kendiliğinden tazelenir), altında değerlendirme paneli (soru seti, koşu, rapor, adaylar; düzenleyebilene).
@@ -881,25 +885,24 @@ sesli görüşmesinde araçlar asistana verilmez, API anahtarıyla kullanılmaz;
 grup: **Okuma araçları** ve **Onaylı yazma araçları** (uyarı notuyla; yıkıcı araçlar kilitli ve gerekçeli); her
 aracın yaklaşık token boyutu ve seçilenlerin toplamı. Bağla ve İşlemler pencerelerinde **Bağlam** alanı (kartın
 etiketiyle, örn. Atlassian'da "Site adresi ve varsayılan proje", zorunlu): bağlantıyı kullanan asistanlara verilir.
-Asistan formunun ③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı açık bağlantılar; seçilenlerde yazma aracı
-varsa **Onaylı yazma** anahtarı (varsayılan kapalı, hangi araçların geleceği yazılı). Cevap adımlarında "Bağlı
+Asistan formunda seçimi ve sistem başına yazma izni: ③ Yetenekler › Araçlar. Cevap adımlarında "Bağlı
 sistemi sorguladı" / "Onayını istedi".
 
-**Kod çalıştırma (H5, ADR-042):** asistan formu ③ Yetenekler › Araçlar › Hesap ve kod'da "Kod çalıştırma (sandbox)"
-satırı (kutucuk + kısa açıklama; seçilince ne yaptığı, ağsız / yalıtılmış olduğu, hangi kanallarda çalıştığı); betikli
-skill seçili ama satır seçili değilse uyarı. Özetin Araçlar satırında "Kod çalıştırma". Sohbette adım "Kod çalıştırdı (python)" — açılınca kod ve
+**Kod çalıştırma (H5, ADR-042):** asistan formu ③ Yetenekler › Araçlar › Yerleşik'te "Kod çalıştırma (sandbox)"
+satırı (anahtar + kısa açıklama; seçilince ne yaptığı, ağsız / yalıtılmış olduğu, hangi kanallarda çalıştığı); betikli
+skill seçili ama satır seçili değilse uyarı. Özetin "Seçilen araçlar"ında "Kod çalıştırma". Sohbette adım "Kod çalıştırdı (python)" — açılınca kod ve
 çıktı; cevabın altında **dosya kartları** (ad, boyut, indir). Kod çalıştırması açık asistana eklenen dosyada not
 "dosyanın kendisi 24 saat saklanır".
 
 **Şablon olarak dışa aktar (SD):** asistan sayfasının başlığında "Arşivle"nin yanında (owner / admin, arşivde değilken);
 yayındaki sürümü (yoksa taslağı) katalog YAML'ı olarak indirir; bildirim neyin dosyaya girmediğini söyler.
 
-**Web tarayıcısı (TA, ADR-078):** ③ Yetenekler › Araçlar › İnternet'te "Web tarayıcısı" satırı (kutucuk + kısa
+**Web tarayıcısı (TA, ADR-078):** ③ Yetenekler › Araçlar › Yerleşik'te "Web tarayıcısı" satırı (anahtar + kısa
 açıklama; seçilince ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadığı). Platform kapalıyken
 (`features.browser`) devre dışı, "Kurulumda kapalı" rozeti ve açıklama; açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Koruma › İnternet erişimi bağlantısı. Özetin
-Araçlar satırında "Web tarayıcısı". Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
+"Seçilen araçlar"ında "Web tarayıcısı". Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
 
-**Sunum hazırla (SM, ADR-108):** ③ Yetenekler › Araçlar › Belge üretimi'nde "Sunum hazırla" satırı: seçilince
+**Sunum hazırla (SM, ADR-108):** ③ Yetenekler › Araçlar › Yerleşik'te "Sunum hazırla" satırı: seçilince
 `tools`'a `create_presentation` girer (araç sayısına dahil). Kurulumda sunum motoru kapalıysa
 (`/auth/me` › `features.presentations`) satır pasif, "Kurulumda kapalı" rozeti ve not; seçili kalmışsa kapatılabilir. Açıkken Ayarlar › Sunum
 şablonları bağlantısı. Kurumda sunum hazırlama kapalıysa (GY 9c; `/tenants/me` › `limits.presentations_allowed`,
@@ -936,7 +939,7 @@ da saklı tanımda anahtarı olmayan asistan ve araç seçili değilken tanım b
 satırı (anahtar yok = `always`). Ön kontrolün iki kısıtı
 (`retrieval_router_timeout_s`, `retrieval_router_history_messages`) yalnızca operatör konsolunda (docs/11).
 
-**API ve gömülü pencerede yazma (H6, ADR-046):** onaylı yazma açıkken ③ Yetenekler › Bağlı sistemler'de "API'de
+**API ve gömülü pencerede yazma (H6, ADR-046):** en az bir sistemde yazma izni açıkken ③ Yetenekler › Araçlar › Bağlı sistemler'in altında "API'de
 yazma" seçimi — Kapalı (varsayılan) / Onaylı / Listede otomatik (yazma araçlarından çoklu seçim + uyarı); sürüm
 farkında görünür. ⑥ › API ile kullan: `/v1/runs` örneği (senkron, onay döngüsü). ⑥ › Sitene göm: "Yazmaya izin
 ver" anahtarı (yalnızca asistanda onaylı yazma açıkken; ziyaretçi kimliği şartı anlatılır), oturum örneklerinde

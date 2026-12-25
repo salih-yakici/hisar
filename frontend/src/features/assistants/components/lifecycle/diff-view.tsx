@@ -33,7 +33,6 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     temperature: t("Yaratıcılık (temperature)"),
     output_format: t("Çıktı biçimi"),
     stream: t("Akış"),
-    mcp_write: t("Onaylı yazma"),
     code_exec: t("Kod çalıştırma"),
     code_network: t("İnternete çıkabilir"),
     plan_mode: t("Plan modu"),
@@ -66,6 +65,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
       <ListDiff label={t("Araçlar")} change={diff.tools} name={toolName} />
       <ListDiff label={t("Skill'ler")} change={diff.skills} name={skillName} />
       <ListDiff label={t("Bağlı sistemler")} change={diff.mcp} name={mcpName} />
+      <ListDiff label={t("Onaylı yazma")} change={diff.write} name={mcpName} />
       <ListDiff label={t("API'de otomatik araçlar")} change={diff.auto} name={(x) => x} />
       <ListDiff label={t("Alt asistanlar")} change={diff.delegates} name={(x) => x} />
       <ListDiff label={t("İş akışı")} change={diff.workflow} name={(x) => x} />

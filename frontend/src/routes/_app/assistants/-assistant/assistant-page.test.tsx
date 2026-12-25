@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { Assistant } from "@/features/assistants/types"
@@ -81,5 +82,23 @@ describe("Asistan sayfası", () => {
     expect(await screen.findByText("İK asistanı")).toBeInTheDocument()
     expect(document.title).toContain("İK asistanı")
     expect(screen.queryByRole("button", { name: /Arşivle/ })).toBeNull()
+  })
+
+  it("Yeni araç bağla: panel formun üstünde açılır, kaydedilmemiş seçim kaybolmaz (ARC Kabul 5)", async () => {
+    stubApi({ [ONE]: { ...ASSISTANT, access: "edit" }, "/catalog/assistants": [], "/mcp/connections": [] })
+    await renderRoute(`${PAGE}?step=capabilities`, me(["studio.assistants.manage", "connections.manage"]))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole("switch", { name: "Hesapla" }))
+    await user.click(screen.getByRole("button", { name: "Yeni araç bağla" }))
+    expect(screen.getByRole("dialog", { name: "Araç ekle" })).toBeInTheDocument()
+    await user.keyboard("{Escape}")
+    expect(await screen.findByRole("switch", { name: "Hesapla" })).toBeChecked()
+  })
+
+  it("bağlantı yönetemeyen düzenleyen “Yeni araç bağla”yı görmez", async () => {
+    stubApi({ [ONE]: { ...ASSISTANT, access: "edit" }, "/catalog/assistants": [], "/mcp/connections": [] })
+    await renderRoute(`${PAGE}?step=capabilities`, USER)
+    expect(await screen.findByRole("switch", { name: "Hesapla" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Yeni araç bağla" })).toBeNull()
   })
 })

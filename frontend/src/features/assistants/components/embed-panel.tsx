@@ -17,6 +17,7 @@ import type { EmbedSettings } from "../api"
 import { embedSnippets } from "../embed-snippets"
 import { useEmbed, useUpdateEmbed } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
+import { writableSystems } from "@/features/assistants/write-connections"
 
 /** İzinli adres sayısının üst sınırı (sunucu da uygular). */
 const ORIGINS_MAX = 10
@@ -61,7 +62,7 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
     data.environment === "test" ? "test" : "production"
   )
   const hasTest = assistant.test_version != null
-  const canWrite = !!assistant.definition.mcp_write
+  const canWrite = writableSystems(assistant.definition).length > 0
   const [origins, setOrigins] = useState(data.allowed_origins.join("\n"))
   const save = useUpdateEmbed()
   const { t } = useTranslation()

@@ -6,7 +6,6 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { AccessButton, canChangeAccess } from "@/features/assistants/components/access-button"
 import { ArchiveControls } from "@/features/assistants/components/archive-controls"
-import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
 import { ExportTemplateButton } from "@/features/assistants/components/lifecycle/export-template-button"
 import { DependencyStrip } from "@/features/assistants/components/dependency-issues-parts"
 import { SetupStrip } from "@/features/assistants/components/template-readiness-parts"
@@ -21,6 +20,7 @@ import { useNetworkClosed } from "@/features/sandbox/hooks"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
 import { can } from "@/lib/permissions"
+import { ConnectedWizard } from "./connected-wizard"
 import { getRouteApi } from "@tanstack/react-router"
 
 const route = getRouteApi("/_app/assistants/$assistantId")
@@ -82,7 +82,7 @@ export function AssistantPage() {
           }}
         />
       )}
-      <AssistantWizard
+      <ConnectedWizard
         guard={(slot) => <GuardProfileField {...slot} />}
         actions={
           <>

@@ -4,7 +4,8 @@ import { Controller, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Switch } from "@/components/ui/switch"
-import { CheckRow } from "@/features/assistants/components/wizard/wizard-parts"
+import { PanelTopIcon } from "lucide-react"
+import { ToolRow } from "@/features/assistants/components/wizard/tool-row"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { InlineError } from "@/components/shared/inline-error"
 
@@ -26,7 +27,8 @@ export function BrowserCard({
       control={form.control}
       name="browser"
       render={({ field }) => (
-        <CheckRow
+        <ToolRow
+          icon={PanelTopIcon}
           id="wz-browser"
           title={t("Web tarayıcısı")}
           help={t("İzin verilen sitelerde sayfa açar ve okur; işlem yapmadan önce onay ister.")}
@@ -77,7 +79,7 @@ export function BrowserCard({
               </Link>
             </InlineError>
           )}
-        </CheckRow>
+        </ToolRow>
       )}
     />
   )

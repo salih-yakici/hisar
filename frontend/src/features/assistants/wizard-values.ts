@@ -5,6 +5,7 @@ import { checklistItems, wizardSchema } from "@/features/assistants/schemas"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
 import { DEFAULT_RETRIEVAL_MODE, NEW_ASSISTANT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
+import { writableSystems } from "@/features/assistants/write-connections"
 import { DEFAULT_PLAN_MODE, storedPlanMode, storedWorkflow } from "@/features/assistants/plan-mode"
 import { samplingNameValues } from "@/lib/api-types.gen"
 import { CALL_VOICE } from "@/lib/voice"
@@ -212,6 +213,7 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     skills: d.skills ?? [],
     mcp: [],
     mcp_write: false,
+    mcp_write_connections: [], // yazma izni sistem başına, kapalı başlar (ARC)
     stream: d.stream ?? true,
     model: d.model,
     temperature: d.temperature ?? 0.2,
@@ -239,6 +241,7 @@ export function newAssistantValues(template?: Template): WizardValues {
     skills: [],
     mcp: [],
     mcp_write: false,
+    mcp_write_connections: [], // yazma izni sistem başına, kapalı başlar (ARC)
     code_exec: false,
     code_network: false,
     plan_mode: DEFAULT_PLAN_MODE, // yeni asistanda Kapalı (PYV kabul 1)
@@ -282,6 +285,7 @@ export function fromAssistant(a: Assistant): WizardValues {
     skills: d.skills ?? [],
     mcp: d.mcp ?? [],
     mcp_write: d.mcp_write ?? false,
+    mcp_write_connections: d.mcp_write_connections ?? null, // null = ARC öncesi; dokunulmazsa öyle kalır
     code_exec: d.code_exec ?? false,
     code_network: d.code_network ?? false,
     plan_mode: storedPlanMode(d),
@@ -324,6 +328,7 @@ export function definitionOf(
   const values = sampling ? cleanSampling(v.sampling, sampling) : filledSampling(v.sampling)
   const effort = reasoningOf(v.reasoning_effort, reasoning)
   const voiceEffort = reasoningOf(v.voice.reasoning_effort, reasoning)
+  const writes = writableSystems(v)
   return {
     max_tool_calls: v.max_tool_calls,
     context_keep_pct: v.context_keep_pct,
@@ -332,7 +337,8 @@ export function definitionOf(
     tools: v.tools,
     skills: v.skills,
     mcp: v.mcp,
-    mcp_write: v.mcp.length > 0 && v.mcp_write,
+    mcp_write: writes.length > 0,
+    mcp_write_connections: v.mcp_write_connections && writes,
     code_exec: v.code_exec,
     code_network: v.code_exec && v.code_network,
     // Plan (PY): kapalı modda iş akışı ve plan onayı gitmez (sunucu 422 `plan_mode_off`; teslim notu 8)
@@ -363,8 +369,8 @@ export function definitionOf(
         }
       : null,
     outcome: outcomeOf(v.outcome),
-    api_write: v.mcp.length > 0 && v.mcp_write ? v.api_write : "off",
-    api_auto_tools: v.mcp.length > 0 && v.mcp_write && v.api_write === "auto" ? v.api_auto_tools : [],
+    api_write: writes.length > 0 ? v.api_write : "off",
+    api_auto_tools: writes.length > 0 && v.api_write === "auto" ? v.api_auto_tools : [],
     delegates: v.delegates,
     stream: v.stream,
     temperature: v.temperature,

@@ -1,5 +1,5 @@
 /** Yetenekler adımı (SAS, ATA): kapalı yetenek tek satır (kısa açıklama), açınca uzun açıklama ve alt ayarlar; kapalıyken
- * de görünmesi gereken notlar (kurulumda kapalı, betikli skill) görünür kalır. Bölümler katlı başlar. */
+ * de görünmesi gereken notlar (kurulumda kapalı, betikli skill) görünür kalır. Araçlar açık kart, öteki bölümler katlı. */
 import { useEffect } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
@@ -105,14 +105,14 @@ afterEach(() => {
   toolsError = undefined
 })
 
+const rowOf = (el: HTMLElement) => el.closest("div.border-t")
 const openSection = (user: ReturnType<typeof userEvent.setup>, name: RegExp) =>
   user.click(screen.getByRole("button", { name }))
 
 describe("sihirbaz › Yetenekler: kapalı yetenek tek satır (SAS)", () => {
   it("kapalı Kod çalıştırma: kısa açıklama var, uzun açıklama ve alt ayar yok; açınca ikisi de görünür", async () => {
     const user = renderStep()
-    await openSection(user, /Araçlar/)
-    const code = screen.getByRole("checkbox", { name: "Kod çalıştırma (sandbox)" })
+    const code = screen.getByRole("switch", { name: "Kod çalıştırma (sandbox)" })
     expect(code).toHaveAccessibleDescription(SHORT_CODE)
     expect(screen.queryByText(LONG_CODE)).toBeNull()
     expect(screen.queryByRole("switch", { name: "İnternete çıkabilir" })).toBeNull()
@@ -125,9 +125,8 @@ describe("sihirbaz › Yetenekler: kapalı yetenek tek satır (SAS)", () => {
 
   it("öteki yetenekler kapalıyken de tek satır; anahtar adları aynı", async () => {
     const user = renderStep()
-    await openSection(user, /Araçlar/)
     await openSection(user, /Sesli görüşme/)
-    expect(screen.getByRole("checkbox", { name: "Web tarayıcısı" })).toHaveAccessibleDescription(
+    expect(screen.getByRole("switch", { name: "Web tarayıcısı" })).toHaveAccessibleDescription(
       "İzin verilen sitelerde sayfa açar ve okur; işlem yapmadan önce onay ister."
     )
     expect(screen.getByRole("switch", { name: "Ses kanalı" })).toHaveAccessibleDescription(
@@ -138,74 +137,64 @@ describe("sihirbaz › Yetenekler: kapalı yetenek tek satır (SAS)", () => {
 
   it("kurulumda kapalı notu ve betikli skill uyarısı kapalı anahtarda da görünür; satır pasif ve rozetli", async () => {
     available = false
-    const user = renderStep(["rapor"])
-    await openSection(user, /Araçlar/)
-    const code = screen.getByRole("checkbox", { name: "Kod çalıştırma (sandbox)" })
+    renderStep(["rapor"])
+    const code = screen.getByRole("switch", { name: "Kod çalıştırma (sandbox)" })
     expect(code).toBeDisabled()
-    expect(code.closest("label")).toHaveTextContent("Kurulumda kapalı")
+    expect(rowOf(code)).toHaveTextContent("Kurulumda kapalı")
     expect(screen.getByText(/Kod çalıştırma bu kurulumda henüz kapalı/)).toBeInTheDocument()
     expect(screen.getByText(/Seçili skill betik içeriyor \(Rapor yazımı\)/)).toBeInTheDocument()
   })
 
   it("Web tarayıcısı kurulumda kapalıyken pasif; rozet ve neden görünür", async () => {
-    const user = renderStep() // tarayıcı kurulumda kapalı (varsayılan)
-    await openSection(user, /Araçlar/)
-    const browser = screen.getByRole("checkbox", { name: "Web tarayıcısı" })
+    renderStep() // tarayıcı kurulumda kapalı (varsayılan)
+    const browser = screen.getByRole("switch", { name: "Web tarayıcısı" })
     expect(browser).toBeDisabled()
-    expect(browser.closest("label")).toHaveTextContent("Kurulumda kapalı")
+    expect(rowOf(browser)).toHaveTextContent("Kurulumda kapalı")
     expect(screen.getByText(/Web tarayıcısı bu kurulumda henüz kapalı/)).toBeInTheDocument()
   })
 })
 
 describe("sihirbaz › Yetenekler: hatalı grup (SAS inceleme)", () => {
-  it("hata Araçlar'ı açar; hata düzelince açık kalır", async () => {
+  it("araç hatası kartta görünür, düzelince kalkar", async () => {
     toolsError = "En çok 4 araç seçebilirsin."
     const user = renderStep()
-    const tools = screen.getByRole("button", { name: /Araçlar/ })
-    expect(tools).toHaveAttribute("aria-expanded", "true")
-    expect(screen.getByText("En çok 4 araç seçebilirsin.")).toBeInTheDocument()
+    const tools = screen.getByRole("region", { name: "Araçlar" })
+    expect(within(tools).getByRole("alert")).toHaveTextContent("En çok 4 araç seçebilirsin.")
     await user.click(screen.getByRole("button", { name: "hatayı temizle" }))
-    expect(screen.queryByText("En çok 4 araç seçebilirsin.")).toBeNull()
-    expect(tools).toHaveAttribute("aria-expanded", "true")
+    expect(within(tools).queryByRole("alert")).toBeNull()
   })
 })
 
-describe("sihirbaz › Yetenekler: katlı beş bölüm (ATA Kabul 1–2)", () => {
-  it("adım açılınca yalnızca beş bölüm başlığı, sırayla ve kapalı; başlıkta seçilenlerin adı ve sayaç", () => {
+describe("sihirbaz › Yetenekler: Araçlar kartı ve katlı bölümler (ATA, ARC)", () => {
+  it("Araçlar açık kart; öteki üç bölüm sırayla ve kapalı, başlıkta seçilenlerin adı", () => {
     renderStep(["rapor"], ["search_documents", "calculate", "web_search"], true)
     const heads = screen.getAllByRole("button", { expanded: false })
     expect(heads.map((b) => b.querySelector(".font-medium")?.textContent)).toEqual([
-      "Araçlar",
-      "Bağlı sistemler (MCP)",
       "Skill'ler",
       "Alt asistanlar",
       "Sesli görüşme",
     ])
     expect(screen.queryByRole("checkbox")).toBeNull()
-    const tools = screen.getByRole("button", { name: /Araçlar/ })
-    // Sayaç görünen satırları sayar: Hesapla + Kod + İnternette ara + Tarayıcı + Sunum = 5 (belge araçları Bilgi
-    // tabanı'nda, K1; tanımdaki belge aracı bu sayaca girmez)
-    expect(tools).toHaveTextContent("Hesapla, Kod çalıştırma (sandbox), İnternette ara")
-    expect(tools).toHaveTextContent("3/5")
+    expect(screen.getByRole("switch", { name: "Hesapla" })).toBeChecked()
+    expect(screen.getByRole("switch", { name: "Web tarayıcısı" })).not.toBeChecked()
     expect(screen.getByRole("button", { name: /Skill'ler/ })).toHaveTextContent("Rapor yazımı")
-    expect(screen.getByRole("button", { name: /Bağlı sistemler/ })).toHaveTextContent("Seçilmedi")
     expect(screen.getByRole("button", { name: /Sesli görüşme/ })).toHaveTextContent("Kapalı")
   })
 
-  it("yerleşik araçların hepsi Araçlar'da, alt başlıkla gruplu ve birer kez", async () => {
+  it("yerleşik araçların hepsi tek grupta ve birer kez; arama ikisini de süzer", async () => {
     const user = renderStep()
-    await openSection(user, /Araçlar/)
-    const group = (name: string) => screen.getByRole("group", { name })
-    const names = (name: string) =>
-      within(group(name))
-        .getAllByRole("checkbox")
+    const names = () =>
+      within(screen.getByRole("group", { name: "Yerleşik" }))
+        .getAllByRole("switch")
         .map((c) => c.getAttribute("id"))
-    expect(names("Hesap ve kod")).toEqual(["wz-tool-calculate", "wz-code"])
-    expect(names("İnternet")).toEqual(["wz-web-search", "wz-browser"])
-    expect(names("Belge üretimi")).toEqual(["wz-presentation"])
-    expect(within(screen.getByRole("group", { name: "Araçlar" })).getAllByRole("checkbox")).toHaveLength(5)
-    expect(screen.queryByRole("checkbox", { name: /Dokümanlarda ara/ })).toBeNull()
+    expect(names()).toEqual(["wz-tool-calculate", "wz-code", "wz-web-search", "wz-browser", "wz-presentation"])
     expect(screen.getByText(/Belge araçları .* Bilgi tabanı adımında/)).toBeInTheDocument()
+    const search = screen.getByRole("searchbox", { name: "Araçlarda ara" })
+    await user.type(search, "HESAP")
+    expect(names()).toEqual(["wz-tool-calculate"])
+    expect(screen.queryByRole("group", { name: "Bağlı sistemler" })).toBeNull()
+    await user.type(search, "zzz")
+    expect(screen.getByText("Eşleşen araç yok.")).toBeInTheDocument()
   })
 
   it("skill araması ad, açıklama ve kategoride; eşleşme yoksa yönlendiren metin", async () => {
@@ -250,11 +239,10 @@ describe("sihirbaz › Yetenekler: katlı beş bölüm (ATA Kabul 1–2)", () =>
 
 describe("sihirbaz › araç sınırı hatası (ATA teslim notu 3)", () => {
   const MESSAGE = "Asistanın araç sınırına ulaştın. Birkaç aracı kaldır."
-  it("sunucunun tool_limit_reached hatası Araçlar bölümünü açar ve orada görünür", () => {
+  it("sunucunun tool_limit_reached hatası Araçlar kartında görünür", () => {
     toolsError = SERVER
     renderStep([], ["search_documents", "calculate"])
-    expect(screen.getByRole("button", { name: /Araçlar/ })).toHaveAttribute("aria-expanded", "true")
-    expect(screen.getByText(MESSAGE)).toBeInTheDocument()
+    expect(within(screen.getByRole("region", { name: "Araçlar" })).getByRole("alert")).toHaveTextContent(MESSAGE)
   })
 
   it("aynı hata Bilgi tabanı › Belgeleri nasıl kullansın?'da da görünür (belge araçları sınıra sayılır)", () => {

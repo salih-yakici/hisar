@@ -7,7 +7,8 @@
 import { Link } from "@tanstack/react-router"
 import { useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { CheckRow } from "@/features/assistants/components/wizard/wizard-parts"
+import { PresentationIcon } from "lucide-react"
+import { ToolRow } from "@/features/assistants/components/wizard/tool-row"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { PRESENTATION_TOOL } from "@/lib/builtin-tools"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
@@ -35,7 +36,8 @@ export function PresentationCard({
       shouldValidate: form.formState.isSubmitted,
     })
   return (
-    <CheckRow
+    <ToolRow
+      icon={PresentationIcon}
       id="wz-presentation"
       title={t("Sunum hazırla")}
       help={t("İstenen sunumu kurum şablonuyla .pptx olarak üretir.")}
@@ -88,6 +90,6 @@ export function PresentationCard({
           {t("Sunum hazırlama bu kurulumda henüz kapalı. Ayar saklanır; açılınca asistan sunum üretir.")}
         </p>
       )}
-    </CheckRow>
+    </ToolRow>
   )
 }

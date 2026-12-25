@@ -16,6 +16,7 @@ export const WIZARD_STEPS = [
       "skills",
       "mcp",
       "mcp_write",
+      "mcp_write_connections",
       "code_exec",
       "code_network",
       "browser",

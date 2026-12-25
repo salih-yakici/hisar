@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useModelLabel } from "@/lib/models/hooks"
 import { KEY_ENV, KEY_PLACEHOLDER } from "@/lib/api-examples/snippet"
 import { PUBLIC_API_URL } from "@/lib/config"
+import { writableSystems } from "../../write-connections"
 import { useAssistants, useMcpConnections, useSkills } from "../../hooks/use-assistants"
 import { useCollectionChoices } from "@/lib/collections/hooks"
 import type { WizardValues } from "../../schemas"
@@ -183,7 +184,14 @@ export function Summary({
   const template = templates.find((x) => x.slug === values.template_slug)
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
   const skillNames = new Map((skills.data ?? []).map((s) => [s.slug, s.name]))
-  const connectionNames = new Map((connections.data ?? []).map((c) => [c.slug, c.name]))
+  const writable = writableSystems(values)
+  // Yazan işlemi olan sistemde izin de yazılır; listede olmayan (kaldırılmış) bağlantı kimliğiyle
+  const systems = values.mcp.map((slug) => {
+    const c = connections.data?.find((x) => x.slug === slug)
+    const writes = (c?.write_tools?.length ?? 0) > 0
+    const access = writable.includes(slug) ? t("Okur, onayla yazar") : t("Yalnızca okur")
+    return { slug, name: c?.name ?? slug, access: writes ? access : null }
+  })
   const assistantNames = new Map((assistants.data ?? []).map((a) => [a.slug, a.name]))
   const docTools = DOCUMENT_TOOLS.filter((x) => values.tools.includes(x.name))
   // Araçlar satırı: belge araçları dışındaki yerleşik araçlar, kod çalıştırma ve tarayıcı (Yetenekler › Araçlar sırası)
@@ -238,16 +246,12 @@ export function Summary({
           </ChipRow>
         )}
         <SummaryRow label={t("Model")} value={modelLabel(values.model)} />
-        {/* Yetenekler (ATA Kabul 4): yalnızca dolu satırlar; hepsi boşsa tek "Seçilmedi" */}
-        {toolLabels.length > 0 && (
-          <ChipRow label={t("Araçlar")}>
-            {toolLabels.map((label) => (
-              <StatusBadge key={label} tone="neutral">
-                {label}
-              </StatusBadge>
-            ))}
-          </ChipRow>
-        )}
+        {/* Araçlar her zaman (ARC); öteki yetenekler yalnızca doluysa (ATA Kabul 4) */}
+        <ChosenTools
+          systems={systems}
+          builtins={toolLabels}
+          empty={docTools.length ? t("Seçilmedi") : t("Asistan yalnızca konuşur; araç kullanmaz.")}
+        />
         {values.skills.length > 0 && (
           <ChipRow label={t("Skill'ler")}>
             {values.skills.map((s) => (
@@ -260,16 +264,6 @@ export function Summary({
             ))}
           </ChipRow>
         )}
-        {values.mcp.length > 0 && (
-          <ChipRow label={t("Bağlı sistemler")}>
-            {values.mcp.map((m) => (
-              <StatusBadge key={m} tone="success">
-                {connectionNames.get(m) ?? m}
-              </StatusBadge>
-            ))}
-            {values.mcp_write && <StatusBadge tone="warning">{t("Onaylı yazma")}</StatusBadge>}
-          </ChipRow>
-        )}
         {(values.delegates.length > 0 || values.subtasks) && (
           <ChipRow label={t("Alt asistanlar")}>
             {values.delegates.map((d) => (
@@ -280,13 +274,42 @@ export function Summary({
             {values.subtasks && <StatusBadge tone="neutral">{t("İşi alt görevlere böler")}</StatusBadge>}
           </ChipRow>
         )}
-        {!toolLabels.length &&
-          !values.skills.length &&
-          !values.mcp.length &&
-          !values.delegates.length &&
-          !values.subtasks && <SummaryRow label={t("Yetenekler")} value={t("Seçilmedi")} />}
       </div>
     </aside>
+  )
+}
+/** Özette seçilen araçlar (ARC): bağlı sistemler yazma izniyle, sonra yerleşik araçlar. */
+function ChosenTools({
+  systems,
+  builtins,
+  empty,
+}: {
+  systems: readonly { slug: string; name: string; access: string | null }[]
+  builtins: readonly string[]
+  empty: string
+}) {
+  const { t } = useTranslation()
+  const count = systems.length + builtins.length
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs text-muted-foreground">{t("Seçilen araçlar ({{n}})", { n: count })}</span>
+      {count === 0 && <span className="text-label text-muted-foreground">{empty}</span>}
+      {count > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {systems.map((s) => (
+            <li key={s.slug} className="flex flex-col">
+              <span className="font-medium break-words">{s.name}</span>
+              {s.access && <span className="text-label text-muted-foreground">{s.access}</span>}
+            </li>
+          ))}
+          {builtins.map((name) => (
+            <li key={name} className="font-medium">
+              {name}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 /** Özette etiketli rozet satırı (Yetenekler satırları, ATA). */

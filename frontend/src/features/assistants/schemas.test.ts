@@ -43,6 +43,7 @@ describe("adım adım form", () => {
       system_prompt: "x",
       mcp: [],
       mcp_write: false,
+      mcp_write_connections: null,
       code_exec: false,
       code_network: false,
       plan_mode: "when_needed",
