@@ -317,6 +317,10 @@ class _FakeUoW:
                 Limit.PLAN_ESCALATE_AFTER_CALLS: 3,
                 Limit.API_OPERATIONS_PER_CONNECTION: getattr(self._w, "api_ops_max", 200),
                 Limit.API_RESPONSE_MAX_BYTES: 262144, Limit.API_CALL_TIMEOUT_S: 20,
+                # ARC: bağlantı sağlığı; değer limits.toml varsayılanı ya da kurumun ayarı
+                **{limit: budget[limit] for limit in (
+                    Limit.CONNECTION_HEALTH_INTERVAL_MIN, Limit.CONNECTION_SLOW_MS,
+                    Limit.CONNECTION_CHECK_TIMEOUT_S, Limit.CONNECTION_CHECKS_PER_HOUR)},
                 **getattr(self._w, "limit_overrides", {}).get(self._tenant_id, {})}
 
 
