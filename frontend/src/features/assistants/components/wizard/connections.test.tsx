@@ -27,6 +27,6 @@ describe("sihirbaz bağlantı listesi", () => {
     render(<Harness />)
     await userEvent.setup().click(screen.getByRole("button", { name: /Bağlı sistemler/ }))
     expect(screen.getByRole("alert")).toHaveTextContent("Bu işlem için yetkin yok")
-    expect(screen.queryByText(/Onaylı bir MCP bağlantın yok/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Onaylı bir bağlantın yok/)).not.toBeInTheDocument()
   })
 })

@@ -164,6 +164,14 @@ const LIMIT_LABELS = {
     label: k("Proje paylaşımında kişi araması: kişi başına dakikada"),
     unit: "per_minute",
   },
+  // Bağlantı sağlığı (ARC): aralıkta 0 = otomatik yoklama kapalı (count_off)
+  connection_health_interval_min: {
+    label: k("Bağlı sistemlerin otomatik denetim aralığı (dk; 0 = kapalı)"),
+    unit: "count_off",
+  },
+  connection_slow_ms: { label: k("Bağlı sistem bundan geç cevap verirse yavaş sayılır (ms)"), unit: "count" },
+  connection_check_timeout_s: { label: k("Bağlantı denetiminde tek çağrının üst süresi"), unit: "seconds" },
+  connection_checks_per_hour: { label: k("Kurumun saatte bağlantı denetimi"), unit: "per_hour" },
 } as const
 
 export type LimitKey = keyof typeof LIMIT_LABELS

@@ -367,7 +367,7 @@
   "“{{name}}” kalıcı olarak silindi.": "“{{name}}” deleted permanently.",
   "“{{name}}” kalıcı olarak silinsin mi?": "Delete “{{name}}” permanently?",
   "Görev belleği": "Task memory",
-  "Onaylı bir MCP bağlantın yok. <link>MCP ekranından</link> (yeni sekmede açılır) İK, ERP gibi sistemlerini bağla; buraya dönünce listede görünür.": "You don't have an approved MCP connection. Connect systems like HR or ERP <link>from the MCP screen</link> (opens in a new tab); they appear here when you come back.",
+  "Onaylı bir bağlantın yok. <link>Araçlar sayfasından</link> (yeni sekmede açılır) İK, ERP gibi sistemlerini bağla; buraya dönünce listede görünür.": "You don't have an approved connection. Connect systems like HR or ERP <link>from the Tools page</link> (opens in a new tab); they appear here when you come back.",
   "Henüz koleksiyon yok. <link>Koleksiyon oluştur</link> (yeni sekmede açılır) ve dokümanlarını yükle; buraya dönünce listede görünür.": "No collections yet. <link>Create a collection</link> (opens in a new tab) and upload your documents; it appears here when you come back.",
   "{{min}} ile {{max}} arasında bir sayı yaz.": "Enter a number between {{min}} and {{max}}.",
   "Kod çalıştıran asistanda en az {{min}} önerilir (dosya okuma, hesap, grafik, rapor ayrı turlar).": "At least {{min}} is recommended for assistants that run code (reading files, calculating, charting and reporting are separate steps).",

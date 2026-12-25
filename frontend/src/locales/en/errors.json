@@ -145,7 +145,7 @@
   "Yazma yapan araçlar okuma listesinde açılamaz; onaylı yazma olarak aç.": "Write tools can't be enabled as read tools; enable them as approved writes.",
   "Silme gibi geri alınamaz işlem yapan araçlar açılamaz.": "Tools that perform irreversible actions such as deletion can't be enabled.",
   "Onay bekleyen işlem bulunamadı.": "No action awaiting approval was found.",
-  "İşlemin onay süresi doldu; asistandan yeniden iste.": "The approval window for this action expired; ask the agent again.",
+  "Araç değişti ya da onayın süresi doldu; asistandan yeniden iste.": "The tool changed or the approval expired; ask the agent again.",
   "Bu işlem için zaten karar verildi.": "A decision has already been made for this action.",
   "Bağlı sistem kimlik bilgisini reddetti. Bağlantıda “Kimlik bilgisi”ni güncelle.": "The connected system rejected the credentials. Update “Credentials” on the connection.",
   "Bu asistan henüz yayınlanmadı. Dene ve yayınla adımından yayınla.": "This agent is not published yet. Publish it from the Try and publish step.",

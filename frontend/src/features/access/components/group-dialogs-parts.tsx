@@ -228,7 +228,7 @@ export function DeleteGroupDialog({
             )}
             {detail(remove.error, "connections") > 0 && (
               <Link
-                to="/mcp"
+                to="/tools"
                 search={{ tab: "connections" }}
                 className="font-medium text-primary underline-offset-4 hover:underline"
               >

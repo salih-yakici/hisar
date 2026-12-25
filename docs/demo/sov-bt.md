@@ -28,8 +28,8 @@ iş açar. Güvenlik duvarı yapılandırması ağın haritasıdır; burada bina
 3. **Bilgi tabanı:** Koleksiyonlar › yeni koleksiyon "BT politika ve envanter" → `docs/demo/veri/bt/` altındaki
    `envanter.md`, `subeler.md`, `yama-politikasi.md`, `degisiklik-politikasi.md`, `degisiklik-kayitlari.md`,
    `bilgi-guvenligi-politikasi.md` ve `bultenler/cve-2024-21762-ozet.md` yüklenir; hepsi "hazır" olana kadar bekle.
-4. **Jira:** MCP › Bağlantı ekle › Hazır sistemler › Atlassian Cloud (kurum kipi, e-posta + API anahtarı; bağlam
-   "Site: <site>.atlassian.net · Varsayılan proje: CHG") → operatör konsolunda onay (`/ops/mcp`). MCP › Araçlar'da
+4. **Jira:** Araçlar › Bağlantı ekle › Hazır sistemler › Atlassian Cloud (kurum kipi, e-posta + API anahtarı; bağlam
+   "Site: <site>.atlassian.net · Varsayılan proje: CHG") → operatör konsolunda onay (`/ops/mcp`). Araçlar'da bağlantının
    okuma araçları açık, kayıt oluşturma **onaylı yazma**.
 5. **Asistan:** Asistanlar › Katalog › **Zafiyet etki analizi** › Özelleştir: Bilgi tabanı adımında koleksiyon,
    Yetenekler'de Jira bağlantısı ve onaylı yazma (kod çalıştırma, web tarayıcısı, planlama, görev belleği şablonda

@@ -45,7 +45,7 @@ Analitiğe boğulmaz; "bugün ne var, nereye gideyim".
 - **Bugün şeridi:** bugünkü koşu, 7 günlük hata oranı, onayını bekleyen (değişiklik + görev), bugünkü jeton; her kartta son
   7 günün eğilim çizgisi (`Sparkline`, tek renk). Veri mevcut kullanım ve sağlık uçlarından (UTC gün).
 - **¾ hızlı erişim:** üretilmiş manzara görselli kutucuklar (koleksiyon kartlarıyla aynı `GeneratedArt`):
-  Sohbet, Asistan oluştur, Doküman yükle, Dokümanlarda ara, Analitik, API anahtarı, MCP.
+  Sohbet, Asistan oluştur, Doküman yükle, Dokümanlarda ara, Analitik, API anahtarı, Araçlar.
 - **¼ özet:** bu ay harcama (+ bütçe çubuğu), istek (30 g) ve değişim, memnuniyet, eşik aşan asistan, bekleyen
   değerlendirme adayı, servis durumu; "Analitik'te ayrıntı".
 - Altta son etkinlik, kurum ve kısıtlar.
@@ -294,7 +294,7 @@ panelde kalır, kapanınca karta döner. Operatör konsolu önizlemesi aynı ayr
 
 **Göz atma (genişleyebilir düzen):** üstte arama (Türkçe harf ve aksan duyarsız, `lib/text-search`), veriden üretilen
 süzgeç çipleri (sayılarıyla; yeni kategori ya da tür gelince kod değişmez), sıralama; kart ızgarası (3 / 2 / 1 sütun),
-24'erli "Daha fazla göster", boş sonuçta "Süzgeci temizle"; ayrıntı sağdan çekmecede. Skill'ler, Katalog ve MCP › Hazır
+24'erli "Daha fazla göster", boş sonuçta "Süzgeci temizle"; ayrıntı sağdan çekmecede. Skill'ler, Katalog ve Araçlar › Hazır
 sistemler bunu kullanır; yeni içerik türleri de buna taşınır.
 
 "Bu şablonla başla" → çatallama modalı:
@@ -738,7 +738,7 @@ Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz ku
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
 owner/admin), **Kurum** (Saat dilimi ve Sohbette resim — `platform.settings.manage`, aşağıda; Kurumsal giriş — owner/admin; Sunum şablonları — `docgen.templates.manage`, aşağıda; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
 **Gruplar** (YT2; aşağıda), **Entegrasyon**
-(MCP, API anahtarları ve webhook'lar bağlantı kartı). Geniş ekranda solda bölüm listesi (yapışkan), dar ekranda üstte
+(Araçlar, API anahtarları ve webhook'lar bağlantı kartı). Geniş ekranda solda bölüm listesi (yapışkan), dar ekranda üstte
 seçici; bölüm URL'de (`?section=`). Üstte **arama** (Ctrl/⌘+K ile odak, `aria-keyshortcuts`; `?q=`): ayar dizini `app/settings-index.ts` (ad,
 açıklama, anahtar sözcükler; iki dilde, Türkçe harf ve aksan duyarsız); asistana ve göreve özgü ayarlar (Web tarayıcısı,
 Kod çalıştırma, Soru içgörüleri) da çıkar, bağlantıyla. Sonuca tıklayınca bölüm açılır, ayara kayar ve kısa süre
@@ -854,9 +854,9 @@ nedeniyle; IE).
 Asistan formunun Yetenekler › Araçlar'ında Kod çalıştırma satırı seçiliyken altında **İnternete çıkabilir** anahtarı; gözden
 geçirmede rozet; sürüm farkında ayar olarak görünür.
 
-### MCP (1.10.8)
-`/mcp` (Entegrasyon › MCP, owner/admin). Sekmeler: **Bağlantılarım**, **Hazır sistemler** (`?tab=catalog`) ve
-**Kurallar**; sağ üstte **Bağlantı ekle** (boş durumda da). Bağlantı ekle: önce kaynak türü — **Hazır sistemler** (katalog
+### Araçlar (1.10.8; ARC)
+`/tools` (Entegrasyon › Araçlar, owner/admin; eski `/mcp` adresi arama parametreleriyle buraya yönlenir). Sekmeler:
+**Bağlantılarım**, **Hazır sistemler** (`?tab=catalog`) ve **Kurallar**; sağ üstte **Bağlantı ekle** (boş durumda da). Bağlantı ekle: önce kaynak türü — **Hazır sistemler** (katalog
 sekmesine geçer), **Kendi MCP sunucun** (adres + belirteç), **REST API** (OpenAPI ya da elle uç); sonra hepsi için aynı
 form. **Hazır sistemler** göz atma düzeninde: arama, kategori / barındırma (Kurum içi, Bulut) / durum (Bağlı, Bağlanabilir,
 Yakında) süzgeci; kart: logo, ad, satıcı · kategori, barındırma rozeti, bağlıysa "Bağlı", bulutta "Veri dışarı çıkar";
@@ -964,7 +964,7 @@ yıkıcılar seçilmez; uyarılar) → temel adres (spec'ten önerilir) → kiml
 anahtarı / basic) → bağlantı bilgisi → Bağla ("operatör onayından sonra araçlarını açabilirsin"). Bağlantılarım'da
 "REST API" rozeti, onaylıysa **Dene** (okuma işlemi seç, JSON girdi, Çalıştır; yanıtın başı), kimlik yenileme.
 
-**Yönetişim (H9, ADR-049):** MCP sayfasında üçüncü sekme **Kurallar** (owner/admin): üstte "yukarıdan aşağı denenir,
+**Yönetişim (H9, ADR-049):** Araçlar sayfasında üçüncü sekme **Kurallar** (owner/admin): üstte "yukarıdan aşağı denenir,
 ilk eşleşen karar verir; yalnızca daraltır" notu ve "Kural ekle"; sıralı liste (numara, ad, sonuç rozeti — Engelle /
 Onay iste / İzin ver (istisna), kapalıysa "Kapalı"; bağlantı / araç; koşul özeti ve kapsam), satırda yukarı / aşağı,
 etkin anahtarı, Düzenle, Sil. Boş durumda örnekli açıklama ve "İlk kuralı ekle" (onaylı bağlantı yoksa nedenini

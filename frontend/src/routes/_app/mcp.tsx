@@ -1,37 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import { createFileRoute, redirect } from "@tanstack/react-router"
+import { searchSchema } from "./-tools/tools-page"
 
-import { PageHeader } from "@/components/shared/page-header"
-import { useMe } from "@/features/auth/hooks/use-me"
-import { McpPanel } from "@/features/mcp/components/mcp-panel"
-import { can } from "@/lib/permissions"
-
-// Eski bağlantılar (?sekme=marketplace) bağlantılarıma düşer: ekleme artık "Bağlantı ekle" akışında
-const searchSchema = z.object({ tab: z.enum(["connections", "catalog", "rules"]).optional().catch(undefined) })
-
+/** Eski adres (ARC): "MCP" sayfası artık "Araçlar"; bağlantılar ve hesap bağlama dönüşü çalışsın diye yönlenir. */
 export const Route = createFileRoute("/_app/mcp")({
   validateSearch: searchSchema,
-  component: McpPage,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/tools", search, replace: true })
+  },
 })
-
-function McpPage() {
-  const { t } = useTranslation()
-  const { tab = "connections" } = Route.useSearch()
-  const navigate = useNavigate({ from: Route.fullPath })
-  const me = useMe()
-  const canManage = can(me, "connections.manage")
-  return (
-    <>
-      <PageHeader
-        title={t("MCP bağlantıları")}
-        description={t("İK, ERP, Jira gibi sistemlerini asistanlara bağla; sorulara canlı veriyle cevap versinler.")}
-      />
-      {canManage ? (
-        <McpPanel tab={tab} onTab={(t) => navigate({ search: { tab: t }, replace: true })} />
-      ) : (
-        <p className="text-muted-foreground">{t("MCP bağlantılarını kurum yöneticisi yönetir.")}</p>
-      )}
-    </>
-  )
-}

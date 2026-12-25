@@ -10,7 +10,7 @@ import { McpCatalog } from "@/features/mcp/components/mcp-panel/catalog-parts"
 import { Connections } from "./mcp-panel/connections"
 
 export type McpTab = "connections" | "catalog" | "rules"
-/** MCP (docs/10, ADR-021): kurumun bağlantıları ve araçları; "Bağlantı ekle" tek akış (hazır sistem, kendi MCP
+/** Araçlar (docs/10, ADR-021): kurumun bağlantıları ve araçları; "Bağlantı ekle" tek akış (hazır sistem, kendi MCP
  * sunucun, REST API). */
 export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => void }) {
   // Açık ekleme akışı ve başladığı adım (katalogdan gelince o kartın formu)
@@ -21,7 +21,7 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="MCP" className="flex gap-1 rounded-lg bg-secondary p-1">
+        <div role="tablist" aria-label={t("Araçlar")} className="flex gap-1 rounded-lg bg-secondary p-1">
           {(
             [
               ["connections", `${t("Bağlantılarım")}${connections.data ? ` (${connections.data.length})` : ""}`],

@@ -93,7 +93,7 @@ export function DependencyList({
                 )}
                 {issue.kind.startsWith("connection_") && (
                   <Link
-                    to="/mcp"
+                    to="/tools"
                     search={{ tab: "connections" }}
                     className="rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                   >

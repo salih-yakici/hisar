@@ -1,4 +1,4 @@
-/** Bağlantılar ve MCP kataloğu: MCP ekranı ve asistan formu aynı uç, aynı anahtar ve aynı önbellek. */
+/** Bağlantılar ve MCP kataloğu: Araçlar sayfası ve asistan formu aynı uç, aynı anahtar ve aynı önbellek. */
 import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"

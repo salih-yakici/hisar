@@ -59,7 +59,7 @@ export interface NavItem {
     | "/voice/batches"
     | "/models"
     | "/api-keys"
-    | "/mcp"
+    | "/tools"
     | "/users"
     | "/approvals"
     | "/guardrails"
@@ -136,7 +136,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: k("Entegrasyon"),
     items: [
       { to: "/models", label: k("Modeller"), icon: BoxesIcon, perm: "platform.catalog.view" },
-      { to: "/mcp", label: k("MCP"), icon: PlugIcon, perm: "connections.view" },
+      { to: "/tools", label: k("Araçlar"), icon: WrenchIcon, perm: "connections.view" },
       { to: "/api-keys", label: k("API anahtarları"), icon: KeyRoundIcon, perm: "platform.api_keys.view" },
     ],
   },

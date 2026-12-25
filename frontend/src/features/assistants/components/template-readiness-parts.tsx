@@ -25,7 +25,7 @@ export interface Readiness {
   status: ReadinessStatus
   title: string
   detail?: string
-  link?: { to: "/mcp" | "/guardrails"; hash?: string; label: string }
+  link?: { to: "/tools" | "/guardrails"; hash?: string; label: string }
   /** Bağlı ve onaylı bağlantı: asistana eklenip eklenmeyeceği seçilir */
   connection?: string
 }
@@ -79,7 +79,7 @@ export function templateReadiness(
         status: "todo",
         title: t("{{name}} bağlı değil", { name: group.map((c) => c.name).join(t(" ya da ")) }),
         detail: t("Bağlanmadan da kurulur; bu sistemle ilgili işler bağlanınca çalışır."),
-        link: { to: "/mcp", label: t("Bağla") },
+        link: { to: "/tools", label: t("Bağla") },
       })
   }
   if (d.browser)

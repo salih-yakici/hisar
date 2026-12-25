@@ -12,7 +12,7 @@ BT karar vericilerine tek, derin gösterim (zafiyet etki analizi): `docs/demo/so
 - Kod çalıştırma açık (`SANDBOX_ENABLED=true`, gVisor doğrulandı) — finans ve iş raporu PDF'i için.
 - Operatör konsolu açık (bulut bağlantılar operatör onayı ister): `/ops/mcp`.
 
-## 1. Bağlantılar (MCP › Bağlantı ekle › Hazır sistemler)
+## 1. Bağlantılar (Araçlar › Bağlantı ekle › Hazır sistemler)
 
 Bulut kartlarda "Veri dışarı çıkar" uyarısı ve onay kutusu çıkar; bu, gösterimin parçasıdır ("hangi verinin nereye
 gittiği her zaman görünür"). Kayıttan sonra operatör konsolunda onayla.
@@ -74,7 +74,7 @@ Görev sonucu e-postayla gitmez; portalda görünür (sahibe bildirim e-postası
 | Kart "Başvuru alındı" kalıyor | Operatör onayı bekliyor | `/ops/mcp`'den onayla |
 | OAuth girişinden sonra hata | Dönüş adresi istemcide yok | Sağlayıcının OAuth uygulamasına `…/api/mcp/oauth/callback` ekle |
 | "Kimlik doğrulama: none, bearer…" hatası | OAuth kartı kurum kipinde denendi | Formda **Kişisel hesap** kipini seç |
-| Asistan "aracım yok" diyor | Bağlantı asistanda seçili değil ya da araçlar açılmadı | Yetenekler'de bağlantıyı seç; MCP › Araçlar'da okuma araçlarını aç |
+| Asistan "aracım yok" diyor | Bağlantı asistanda seçili değil ya da araçlar açılmadı | Yetenekler'de bağlantıyı seç; Araçlar sayfasında bağlantının okuma araçlarını aç |
 | Yarıda "araç hakkım tükendi" | Kurumda eski özel `agent_max_turns` değeri | `make limit-reset … k=agent_max_turns` |
 | PDF'te bozuk Türkçe harf | Eski sürüm | Sunucu güncel mi (`git log -1`) |
 | Bulut sistemine erişim yok (ağ) | — | Demoyu yerelde aynı adımlarla yap; sonuçları önceden çalıştırılmış görev geçmişinden göster |

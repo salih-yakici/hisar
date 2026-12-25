@@ -449,6 +449,10 @@
   "Proje başına hazır prompt (0 = eklenemez)": "Saved prompts per project (0 = none can be added)",
   "Proje başına paylaşım: kişi ve grup (0 = paylaşım kapalı)": "Shares per project: people and groups (0 = sharing off)",
   "Proje paylaşımında kişi araması: kişi başına dakikada": "People search when sharing a project: per person per minute",
+  "Bağlı sistemlerin otomatik denetim aralığı (dk; 0 = kapalı)": "Automatic check interval for connected systems (min; 0 = off)",
+  "Bağlı sistem bundan geç cevap verirse yavaş sayılır (ms)": "Connected system counts as slow above this response time (ms)",
+  "Bağlantı denetiminde tek çağrının üst süresi": "Time limit for a single call in a connection check",
+  "Kurumun saatte bağlantı denetimi": "Connection checks per hour (organization)",
   "Proje talimatı (karakter; 0 = talimat yazılamaz)": "Project instructions (characters; 0 = instructions can't be written)",
   "Ses dinleme: kişi başına saatte örnek": "Voice preview: samples per person per hour"
 }

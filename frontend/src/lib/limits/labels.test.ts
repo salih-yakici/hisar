@@ -163,4 +163,19 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(formatLimit("plan_escalate_after_calls", 3)).toBe("3")
     expect(formatLimit("plan_escalate_after_calls", 0)).toBe("kapalı")
   })
+
+  it("bağlantı sağlığı kısıtlarının panel adı ve birimi var; aralık 0 = kapalı (ARC)", () => {
+    for (const key of [
+      "connection_health_interval_min",
+      "connection_slow_ms",
+      "connection_check_timeout_s",
+      "connection_checks_per_hour",
+    ])
+      expect(limitLabel(key), key).not.toBe(key)
+    expect(formatLimit("connection_health_interval_min", 0)).toBe("kapalı")
+    expect(formatLimit("connection_health_interval_min", 10)).toBe("10")
+    expect(formatLimit("connection_slow_ms", 3000)).toBe("3.000")
+    expect(formatLimit("connection_check_timeout_s", 10)).toBe(formatLimit("tool_call_timeout_s", 10))
+    expect(formatLimit("connection_checks_per_hour", 60)).toBe("60\u00a0/\u00a0saat")
+  })
 })

@@ -30,7 +30,7 @@ describe("şablon hazırlığı", () => {
     // Aynı satıcının kartları seçenek, farklı satıcı ayrı satır
     expect(items[1]).toMatchObject({
       title: "Atlassian Cloud ya da Jira Data Center bağlı değil",
-      link: { to: "/mcp" },
+      link: { to: "/tools" },
     })
     expect(items[2].title).toBe("Sentry bağlı değil")
     expect(usable).toEqual([])
