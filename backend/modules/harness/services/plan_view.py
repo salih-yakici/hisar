@@ -4,8 +4,8 @@
 kuralı ve soru metnini yazan çağrı yalnızca bunu kullanır. **Turun sonuçlarıyla** (`planner_view`): konuşma + bu turun
 araç çağrısı / sonucu çiftleri, `tool` rolünde (veri bloğu değil: koruma son kullanıcı iletisini, yani soruyu yargılar).
 Onaysız yazabilen koşuda ve plan onaylı gömülüde ikinci görünüm verilmez (`policy.planner_sees_results`).
-Bu koşuda üretilen konuşma özeti araç verisi taşır ve konuşmayı durumdan siler: o koşuda araçsız konuşma koşunun
-başındakidir (`run_start`), soru yazdıran ikinci çağrı da yapılmaz.
+Bu koşuda üretilen konuşma özeti araç verisi taşır ve konuşmayı durumdan siler: araçsız konuşmaya girmez, o koşuda
+araçsız konuşma koşunun başındakidir (`run_start`).
 """
 from __future__ import annotations
 
@@ -40,7 +40,6 @@ class PlannerView:
     messages: list[BaseMessage]
     results: bool = False
     supported: int = 0
-    summarized: bool = False            # bu koşuda özet üretildi: soru yazdıran ikinci çağrı yapılmaz
 
 
 @dataclass(frozen=True)
@@ -87,8 +86,8 @@ def planner_view(messages: Sequence[AnyMessage], room: int, *, results: bool,
     summary = [m for m in messages if is_run_summary(m) and m.id not in start.known]
     messages = [m for m in messages if m not in summary]
     if summary and not start.talk:
-        return PlannerView([], summarized=True)
-    blind = PlannerView(recent(start.talk if summary else conversation(messages), room), summarized=bool(summary))
+        return PlannerView([])
+    blind = PlannerView(recent(start.talk if summary else conversation(messages), room))
     if summary and not any(isinstance(m, HumanMessage) for m in messages):      # özet baştan keser: soru da gitti
         messages = [cast(AnyMessage, start.talk[-1]), *messages]
     at = turn_start(messages)
@@ -105,7 +104,7 @@ def planner_view(messages: Sequence[AnyMessage], room: int, *, results: bool,
     if not seen:
         return blind
     return PlannerView(seen, True, sum(1 for original, shown in zip(full, short, strict=True) if original is shown
-                                       and isinstance(shown, ToolMessage) and _supports(shown)), bool(summary))
+                                       and isinstance(shown, ToolMessage) and _supports(shown)))
 
 
 def _supports(message: ToolMessage) -> bool:

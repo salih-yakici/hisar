@@ -83,14 +83,14 @@ def test_summary_of_this_run_stays_out_of_the_blind_view_and_the_question_comes_
     first, cevap = HumanMessage("Bülteni incele"), AIMessage("Hangi ay?")
     start = RunStart((first, cevap, QUESTION))
     blind = planner_view(lost, 5000, results=False, start=start)
-    assert blind.messages == [first, cevap, QUESTION] and blind.summarized
+    assert blind.messages == [first, cevap, QUESTION]
     big = [summary("s1"), *pair("a", "z" * 30000), running("p")]           # son sonuç sığmıyor: aynı araçsız görünüm
     assert planner_view(big, 5000, results=True, start=start) == blind
     seen = planner_view(lost, 5000, results=True, start=start)
-    assert kinds(seen) == ["human", "human", "ai", "tool"] and seen.messages[1] == QUESTION and seen.summarized
+    assert kinds(seen) == ["human", "human", "ai", "tool"] and seen.messages[1] == QUESTION
     kept = planner_view([summary("s1"), QUESTION, *pair("a", "yeni"), running("p")], 5000, results=False,
                         start=start)
-    assert kept.messages == [first, cevap, QUESTION] and kept.summarized                 # soru durumda: bir kez
+    assert kept.messages == [first, cevap, QUESTION]                 # soru durumda: bir kez
     for results in (True, False):                                          # konuşma bulunamadı: planlayıcı çağrılmaz
         assert planner_view(lost, 5000, results=results, start=RunStart()).messages == []
 
@@ -98,7 +98,7 @@ def test_summary_of_this_run_stays_out_of_the_blind_view_and_the_question_comes_
 def test_summary_from_an_earlier_turn_of_the_thread_is_part_of_the_conversation():
     view = planner_view([summary("old"), QUESTION, *pair("a", "yeni"), running("p")], 5000, results=False,
                         start=RunStart((QUESTION,), frozenset({"old"})))
-    assert [m.id for m in view.messages][0] == "old" and not view.summarized
+    assert [m.id for m in view.messages][0] == "old"
 
 
 async def test_run_start_reads_the_last_input_of_the_thread():

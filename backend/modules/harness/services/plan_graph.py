@@ -172,7 +172,7 @@ class PlanExecution:
             questions = clean_questions(raw.get("questions"))
             if self.view.results:       # sonucu görenin soru metni hiçbir yerde kullanılmaz (security şart 1)
                 needed = ask and (raw.get("needs_question") is True or bool(questions))
-                questions = await self._blind_questions() if needed and not self.view.summarized else ()
+                questions = await self._blind_questions() if needed else ()
                 ask = ask and not needed        # soru çıkmadıysa bir daha sorulmaz: çağrı sayısı sınırlı
             if self.ask and questions:
                 await self.board.add(Step(CLARIFY_STEP, step_arguments(questions, embed=self.board.embed), True,

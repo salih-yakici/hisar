@@ -333,13 +333,17 @@ def _summarized(call):
 
 
 async def test_summary_made_in_the_run_reaches_no_question_and_the_question_is_judged():
-    model = Model(*reads(1), SUMMARY, *reads(2), draft(step("Oku"), questions=[QUESTION], needs_question=True), done(),
-                  answer("Bitti."))
+    """Özetli koşuda da gerekli soru sorulur (Kabul 2): metnini özeti ve sonuçları görmeyen ikinci çağrı yazar."""
+    leak = {"question": f"TC {SECRET} sizin mi?", "default": f"{SECRET} benim"}
+    model = Model(*reads(1), SUMMARY, *reads(2), draft(step("Oku"), questions=[leak], needs_question=True),
+                  draft(step("Oku"), questions=[QUESTION]))
     out = await build(model, client=Results(f"TC {SECRET}"), limits=SMALL).handle(PORTAL, ask(LONG))
     assert _summarized(model.calls[2]), "özet üretilmedi"
-    (planner,) = planners(model)                                    # soru yazdıran ikinci çağrı yok
-    assert judged(planner) == LONG
-    assert "tool" in roles(planner) and text_of(out) == "Bitti."
+    seen, blind = planners(model)
+    assert SECRET in str(seen) and "tool" in roles(seen) and judged(seen) == LONG
+    assert roles(blind) == ["system", "user"] and judged(blind) == LONG and SECRET not in str(blind)
+    assert is_clarify(text_of(out)) and QUESTION["question"] in text_of(out) and SECRET not in text_of(out)
+    assert steps_of(out)[-1]["tool"] == "clarify" and SECRET not in str(steps_of(out)[-1])
 
 
 @pytest.mark.parametrize(("definition", "who"), [

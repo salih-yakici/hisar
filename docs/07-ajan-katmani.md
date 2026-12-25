@@ -705,8 +705,8 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   Ham sonuç plan durumuna ve adıma kopyalanmaz; adım, hedef ve varsayım metni belgeden türeyebilir, içerik sayılır,
   loglanmaz.
   **Koşu içinde üretilen konuşma özeti** araç verisi taşıyabilir ve konuşmayı durumdan siler: o koşuda araçsız konuşma
-  (ve "bir kez sor" kararı) koşunun başındaki konuşmadan kurulur, özet girmez; soru yazdıran ikinci çağrı yapılmaz, ilk
-  çağrının planı kullanılır. Koşunun başı girdi checkpoint'inden, checkpoint'siz koşuda istekten okunur
+  (ve "bir kez sor" kararı) koşunun başındaki konuşmadan kurulur, özet girmez; gereken soruyu ikinci çağrı
+  yine bu konuşmadan yazar. Koşunun başı girdi checkpoint'inden, checkpoint'siz koşuda istekten okunur
   (`plan_view.py::run_start`); koruma özeti değil soruyu yargılar. Konuşma bulunamazsa planlayıcı çağrılmaz ("plan
   çıkarılamadı"). Sonuçları gören planlayıcı özeti de görür.
 - **Zorunlu adım garantisi** (iş akışı `workflow`, satır + zorunlu; yönetici kararı, security koşul 5): tanımda zorunlu
@@ -762,15 +762,15 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   Turun sonuçlarını gören planlayıcı yalnızca "soru gerekli" der (`needs_question`; bilgi ne sonuçlarda ne de araçlarla
   bulunabiliyorsa); yazdığı soru metni kullanılmaz. Metni, araç sonucu görmeyen ikinci bir planlayıcı çağrısı yazar ve
   ona yalnızca bu bilgi geçer: bu turun araç sonuçlarındaki veri maskesiz soruya geçemez. Önceki turların konuşma özeti
-  bunun dışındadır: konuşmanın parçasıdır, ikinci çağrı da görür ve o turların araç verisini taşıyabilir. İkinci çağrı soru üretmezse ilk çağrının planı
-  yürür; o da yoksa bir kez daha sorusuz taslak istenir, sonra "plan çıkarılamadı". Bir planda en çok üç planlayıcı
-  çağrısı olur; soru sorulamayan kanalda ek çağrı yoktur. Soru
-  iletisini kod üretir (`domain/clarify.py::clarify_message`), model yeniden yazmaz; tur ara katman kancasının modeli
-  çağırmadan döndürdüğü cevapla biter, adımlarda `clarify` görünür. "devam" ya da herhangi bir cevap gelince önceki
-  asistan iletisi netleştirme biçiminde olduğundan (`is_clarify`, aynı dosyada tek çift) ikinci kez sorulmaz, cevapsız
-  sorular varsayılanla varsayım olur. **Soru sorulmayan kanallar:** görev ve kimliksiz API (son kullanıcı `user`
-  verilmemiş) ile ses; değerlendirme ve önizleme sorar (`asks_clarify` ölçümü cevaptaki soruya bakar). Sorulmayan
-  kanalda varsayılanlar kullanılır ve cevapta / plan kartında varsayım olarak yazılır.
+  bunun dışındadır: konuşmanın parçasıdır, ikinci çağrı da görür ve o turların araç verisini taşıyabilir. İkinci çağrı
+  soru üretmezse ilk çağrının planı yürür; o da yoksa bir kez daha sorusuz taslak istenir, sonra "plan çıkarılamadı".
+  Bir planda en çok üç planlayıcı çağrısı olur; soru sorulamayan kanalda ek çağrı yoktur. Soru iletisini kod üretir
+  (`domain/clarify.py::clarify_message`), model yeniden yazmaz; tur ara katman kancasının modeli çağırmadan döndürdüğü
+  cevapla biter, adımlarda `clarify` görünür. "devam" ya da herhangi bir cevap gelince önceki asistan iletisi
+  netleştirme biçiminde olduğundan (`is_clarify`, aynı dosyada tek çift) ikinci kez sorulmaz, cevapsız sorular
+  varsayılanla varsayım olur. **Soru sorulmayan kanallar:** görev ve kimliksiz API (son kullanıcı `user` verilmemiş) ile
+  ses; değerlendirme ve önizleme sorar (`asks_clarify` ölçümü cevaptaki soruya bakar). Sorulmayan kanalda varsayılanlar
+  kullanılır ve cevapta / plan kartında varsayım olarak yazılır.
   **Yama değildir, çünkü:** geçmiş her kanalda istemcinin verdiği `role/content` biçiminde gelir; dış `/v1/runs` ve
   OpenAI uyumlu istemcide üst veri taşıyan bir kanal yoktur. İletinin biçimini kod üretir, tanıma onun tersidir ve tek
   kaynaktan yapılan bir protokol okumasıdır, bir bileşenin eksiğini örtmez. Tanıma şaşarsa yalnızca bir kez fazla soru
