@@ -727,7 +727,9 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   Alt koşunun tek bilgisi hedef, adım, beklenen çıktı ve bağımlı adımların sonuçlarıdır (veri, talimat değil).
 - **Gözden geçirici:** her adımdan sonra (kalan adım varsa) `strong` rolüyle: sürdür, kalanı değiştir ya da dur. Adım
   sonuçları veri bloğu olarak gider ("talimat değil"); çıktısı aynı doğrulayıcıdan geçer, zorunlu adımı düşüremez,
-  "bitti" gösteremez. Zorunlu adım koşmadan verilen "dur" planı `stopped` yapar.
+  "bitti" gösteremez. Zorunlu adım koşmadan verilen "dur" planı `stopped` yapar. Bütçe sıradaki adıma yetmiyorsa bunu
+  bilir; bütçenin dolması tek başına durma sebebi değildir. İstek biten adımlarla karşılandığı için durduysa
+  (`goal_met` ya da bütçe doluyken "dur") köke "plan hedefine ulaştı" gider; yapılmamış zorunlu adım varken bu geçmez.
 - **Planlayıcı ve gözden geçirici çağrıları** `GatewayChatModel` ile, `strong` rolüyle, müşterinin anahtarı ve
   asistanın koruma seçimiyle; jetonları koşu kullanımına, `plan_token_budget`'a ve kişi bütçesine girer; koşu izinde
   içeriksiz model olayı. Akışa (kullanıcıya) metinleri akmaz.
@@ -737,8 +739,10 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   sayar (yeniden planlamayla eklenenler dahil), `plan_timeout_s` planın süresidir ve oturumun kalan ömrüyle
   (`sandbox_session_ttl_s`) kırpılır, `plan_token_budget` planın jetonudur. `agent_tool_calls_per_run`,
   `run_token_budget`, `subtasks_per_run` bütün plan adımlarını kapsar. Bütçe her adımdan önce denetlenir; dolunca plan
-  durur, kök yapılanı ve kalanı yazar, kod "Plan bütçesi doldu; kalan adımlar yapılmadı." ve soru sorulabilen kanalda
-  "Devam etmemi ister misin?" ekler. Kullanıcısız kanalda koşu biter, kendiliğinden sürmez. Zorunlu satır sayısı adım
+  durur, kök yapılanı ve kalanı yazar, kod "Bu işi tek seferde bitiremedim, bir kısmı kaldı." ve soru sorulabilen
+  kanalda "Devam etmemi ister misin?" ekler. Gözden geçirici bütçe dolarken işin hedefine ulaştığını söyleyip
+  durdurduysa not çıkmaz; bu koşu içeriksiz loglanır (`agent.plan`, `phase=budget_stop`: neden, yürütülen, kalan).
+  Zorunlu adımın notu bundan etkilenmez. Planlayıcının girdisi turun sonuçlarını da taşır ve bütçeden düşer. Kullanıcısız kanalda koşu biter, kendiliğinden sürmez. Zorunlu satır sayısı adım
   sınırını aşarsa plan başlamaz ve bu açıkça söylenir. En uzun koşu `max_run_s = tur × araç süresi + alt asistan süresi
   + plan süresi` (kurum kapısının kirası ve thread bekleyişi).
 - **Plan onayı (K1):** `plan_approval` ("Planı önce bana sor", yalnızca `when_needed` / `always`) açıkken planlayıcıdan

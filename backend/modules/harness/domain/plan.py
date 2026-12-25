@@ -53,6 +53,7 @@ class StopReason(StrEnum):
     REJECTED = "rejected"                    # kullanıcı plan onayını vermedi
     INVALID_EDIT = "invalid_edit"            # düzenlenen plan doğrulamadan geçmedi
     REVIEWER = "reviewer"                    # gözden geçirici durdurdu
+    GOAL_MET = "goal_met"                    # gözden geçirici: istek kalan adımlar olmadan karşılandı (GNS)
     NEEDS_USER = "needs_user"                # adım kullanıcıdan bilgi istedi
     REQUIRED_FAILED = "required_failed"      # zorunlu adım başarısız
     STEPS = "steps"                          # bütçe: adım sayısı

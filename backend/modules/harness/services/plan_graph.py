@@ -46,6 +46,7 @@ from modules.harness.domain.plan import (
     clean_assumptions,
     over_budget,
     plan_arguments,
+    required_missed,
     required_rows,
     with_pending,
 )
@@ -216,12 +217,10 @@ class PlanExecution:
         return {"plan": plan.to_dict(), "note": note}
 
     async def step(self, state: PlanState) -> PlanState:
-        plan, runner, result = self._plan(state), self.runner, self.run.result
+        plan, runner = self._plan(state), self.runner
         self.board.publish(plan)                         # devam eden koşuda kart bu koşunun adımlarında da olsun
         started, used, left = time.monotonic(), self._tokens(), self.session_end - time.monotonic()
-        stop = over_budget(plan, self.budget, session_left=left, run_tokens=result.usage["total_tokens"],
-                           calls=runner.calls_used(),
-                           subtasks=sum(1 for s in result.steps if s.tool.startswith(SUB_TASK_STEP)))
+        stop = self._over(plan)
         if stop is not None:
             plan = replace(plan, status=PlanStatus.BUDGET, reason=stop)
             self.board.publish(plan)
@@ -256,14 +255,22 @@ class PlanExecution:
 
     async def review(self, state: PlanState) -> PlanState:
         """Gözden geçirme: sürdür, kalanı değiştir ya da dur. Çıktı veri; aynı doğrulayıcıdan geçer, zorunlu adımı
-        düşüremez, sırasını atlatamaz, "bitti" gösteremez; geçmeyen değişiklik reddedilir, plan olduğu gibi sürer."""
+        düşüremez, sırasını atlatamaz, "bitti" gösteremez; geçmeyen değişiklik reddedilir, plan olduğu gibi sürer.
+        Bütçe sıradaki adıma yetmiyorsa bunu bilir; "dur" derse iş hedefine ulaşmıştır, bütçe notu çıkmaz (GNS).
+        Yapılmamış zorunlu adım varken hedefe ulaşılmış sayılmaz."""
         plan = self._plan(state)
         started, used = time.monotonic(), self._tokens()
-        reviewed = await self.planner.review(plan)
+        full = self._over(plan)
+        reviewed = await self.planner.review(plan, budget_full=full is not None)
         raw = as_object(reviewed)
         decision = "none" if reviewed is None else str(raw.get("decision") or "continue")    # None: sürdür
         if decision == "stop":
-            plan = replace(plan, status=PlanStatus.STOPPED, reason=StopReason.REVIEWER)
+            met = (full is not None or raw.get("goal_met") is True) and not required_missed(
+                plan, self.run.assistant.workflow)
+            if full is not None:            # notsuz biten yarım plan: raporda sayılır, elle okunur
+                log.info("agent.plan", extra={"phase": "budget_stop", "reason": str(full), "executed": plan.executed,
+                                              "remaining": len(plan.pending())})
+            plan = replace(plan, status=PlanStatus.STOPPED, reason=StopReason.GOAL_MET if met else StopReason.REVIEWER)
         elif decision == "revise":
             try:
                 steps, next_id = build_steps(raw.get("steps"), skills=self._skills(),
@@ -324,6 +331,13 @@ class PlanExecution:
 
     def _skills(self) -> tuple[str, ...]:
         return tuple(k.slug for k in self.run.assistant.skills)
+
+    def _over(self, plan: Plan) -> StopReason | None:
+        """Sıradaki adıma bütçe kaldı mı; kalmadıysa dolan sınır."""
+        result = self.run.result
+        return over_budget(plan, self.budget, session_left=self.session_end - time.monotonic(),
+                           run_tokens=result.usage["total_tokens"], calls=self.runner.calls_used(),
+                           subtasks=sum(1 for s in result.steps if s.tool.startswith(SUB_TASK_STEP)))
 
     def _tokens(self) -> int:
         return self.run.result.usage["total_tokens"]

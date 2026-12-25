@@ -53,13 +53,16 @@ ALREADY = "Bu turda plan zaten yürütüldü; sonuçlarla cevap ver, yeniden pla
 READY_NEXT = ("Plan gerekmedi: bu turda topladığın sonuçlar isteği karşılıyor. Yeniden plan yapma; bu sonuçlarla son "
               "cevabı yaz.")
 REQUIRED_NOTICE = "Not: asistanın iş akışındaki zorunlu adım yapılmadı."
-BUDGET_NOTICE = "Plan bütçesi doldu; kalan adımlar yapılmadı."
+BUDGET_NOTICE = "Bu işi tek seferde bitiremedim, bir kısmı kaldı."
 CONTINUE_QUESTION = "Devam etmemi ister misin?"
 _STATUS = {StepStatus.PENDING: "bekliyor", StepStatus.IN_PROGRESS: "sürüyor", StepStatus.COMPLETED: "bitti"}
 _NEXT = {
     (PlanStatus.DONE, StopReason.NONE): "Plan tamamlandı. Sonuçları birleştirip son cevabı yaz; varsayımları belirt.",
     (PlanStatus.STOPPED, StopReason.REVIEWER): "Plan gözden geçirmede durdu. Yapılanlarla cevap ver; yapılmayan adımı "
                                                "söyle.",
+    (PlanStatus.STOPPED, StopReason.GOAL_MET): "Plan hedefine ulaştı; kalan adımlara gerek kalmadı. Sonuçları "
+                                               "birleştirip son cevabı yaz; varsayımları belirt, işi yarım kalmış gibi "
+                                               "anlatma.",
     (PlanStatus.STOPPED, StopReason.NEEDS_USER): "Bir adım kullanıcıdan bilgi istiyor; plan durdu. Gereken bilgiyi "
                                                  "kullanıcıdan iste.",
     (PlanStatus.STOPPED, StopReason.REJECTED): "Kullanıcı planı onaylamadı; plan yürütülmedi. Planı uygulamadan, "
@@ -73,8 +76,8 @@ _NEXT = {
     (PlanStatus.FAILED, StopReason.REQUIRED_OVER_LIMIT): "Asistanın zorunlu iş akışı adımları kurumun plan adım "
                                                          "sınırını aşıyor; plan yürütülmedi. Bunu kullanıcıya söyle.",
 }
-BUDGET_NEXT = ("Plan bütçesi doldu; kalan adımlar yapılmadı. Yapılanları ve kalanları kısaca yaz (devam sorusunu "
-               "sistem ekler).")
+BUDGET_NEXT = ("İş tek seferde bitmedi; kalan adımlar yapılmadı. Yapılanları ve kalanları kısaca, sade dille yaz "
+               "(devam sorusunu sistem ekler).")
 
 
 class _PlanArgs(BaseModel):

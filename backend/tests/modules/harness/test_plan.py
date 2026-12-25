@@ -186,12 +186,50 @@ async def test_budget_stops_plan_and_asks_to_continue_only_where_a_user_can_answ
     limits = Limits(mcp_action_ttl_s=900, plan_token_budget=20)          # planlayıcı + ilk adım 30 jeton
     model = Model(PLAN_CALL, two_steps(), done("Okundu"), review(), answer("Okudum, yazmadım."))
     out = await build(model, limits=limits).handle(PORTAL, ask("Rapor"))
-    assert text_of(out) == "Okudum, yazmadım.\n\nPlan bütçesi doldu; kalan adımlar yapılmadı. Devam etmemi ister misin?"
-    assert "bütçesi doldu" in last_tool(model.calls[-1])
+    assert text_of(out) == ("Okudum, yazmadım.\n\nBu işi tek seferde bitiremedim, bir kısmı kaldı. "
+                            "Devam etmemi ister misin?")
+    assert "kalan adımlar yapılmadı" in last_tool(model.calls[-1]) and "bütçe" not in last_tool(model.calls[-1])
     assert [t["status"] for t in steps_of(out)[0]["arguments"]["todos"]] == ["completed", "pending"]
     model = Model(PLAN_CALL, two_steps(), done("Okundu"), review(), answer("Okudum."))
     out = await build(model, limits=limits).handle(API, ask("Rapor"))
-    assert text_of(out) == "Okudum.\n\nPlan bütçesi doldu; kalan adımlar yapılmadı."    # kullanıcısız: soru yok
+    assert text_of(out) == "Okudum.\n\nBu işi tek seferde bitiremedim, bir kısmı kaldı."    # kullanıcısız: soru yok
+
+
+async def test_no_budget_notice_when_the_reviewer_says_the_request_is_met(caplog):
+    """GNS adım 6 (Kabul 3): bütçe dolarken gözden geçirici `stop` derse not yok, köke "yarım kaldı" denmez; koşu
+    ayrıca loglanır (`budget_stop`, içeriksiz). Sürdür derse not kalır."""
+    limits = Limits(mcp_action_ttl_s=900, plan_token_budget=20)
+    model = Model(PLAN_CALL, two_steps(), done("Okundu"), review("stop"), answer("İzniniz 20 gün."))
+    with caplog.at_level("INFO", logger="hisar"):
+        out = await build(model, limits=limits).handle(PORTAL, ask("Rapor"))
+    reviewer = system(model.calls[3])
+    assert "tek başına `stop` sebebi değildir" in reviewer and "tamamen karşılandıysa" in reviewer
+    assert text_of(out) == "İzniniz 20 gün."
+    assert "hedefine ulaştı" in last_tool(model.calls[-1]) and "yapılmayan adımı" not in last_tool(model.calls[-1])
+    plan_logs = [r.__dict__ for r in caplog.records if r.getMessage() == "agent.plan"]
+    (stopped,) = [r for r in plan_logs if r["phase"] == "budget_stop"]
+    assert (stopped["reason"], stopped["executed"], stopped["remaining"]) == ("tokens", 1, 1)
+    assert "budget" not in [r["phase"] for r in plan_logs]
+
+
+async def test_reviewer_hears_about_the_budget_only_when_it_is_full_and_goal_met_stop_has_its_own_message():
+    for met, expected in ((True, "hedefine ulaştı"), (False, "yapılmayan adımı"), ("true", "yapılmayan adımı")):
+        stop = tool_call("PlanReview", {"decision": "stop", "steps": [], "goal_met": met}, cid="rv")
+        model = Model(PLAN_CALL, two_steps(), done("Okundu"), stop, answer("Bitti."))
+        out = await build(model).handle(PORTAL, ask("Rapor"))
+        assert "tek başına `stop` sebebi" not in system(model.calls[3])
+        assert expected in last_tool(model.calls[-1]) and text_of(out) == "Bitti."
+
+
+async def test_stop_does_not_hide_a_required_step_that_did_not_run():
+    """Security şart 6, ai-quality şart 3: bütçe dolu ya da değil, `stop` zorunlu adımın notunu kaldırmaz ve iş
+    hedefine ulaşmış sayılmaz."""
+    for limits in (Limits(mcp_action_ttl_s=900, plan_token_budget=20), Limits(mcp_action_ttl_s=900)):
+        stop = tool_call("PlanReview", {"decision": "stop", "steps": [], "goal_met": True}, cid="rv")
+        model = Model(plan(*REVIEW_FLOW), done(), stop, answer("Durdum."))
+        out = await build(model, FLOW_DEF, limits=limits).handle(PORTAL, ask("Rapor"))
+        assert text_of(out) == "Durdum.\n\nNot: asistanın iş akışındaki zorunlu adım yapılmadı."
+        assert "yapılmayan adımı" in last_tool(model.calls[-1])
 
 
 async def test_run_call_budget_covers_plan_steps():
@@ -199,7 +237,7 @@ async def test_run_call_budget_covers_plan_steps():
     model = Model(PLAN_CALL, two_steps(), read, done(), review(), answer("Yarım."))
     out = await build(model, limits=Limits(mcp_action_ttl_s=900, agent_tool_calls_per_run=2)).handle(PORTAL, ask("R"))
     assert [s["tool"] for s in steps_of(out)] == ["write_todos", "sub_task:general"]
-    assert "Plan bütçesi doldu" in text_of(out)
+    assert "bir kısmı kaldı" in text_of(out)
 
 
 async def test_plan_steps_count_toward_the_runs_subtask_limit():
