@@ -59,6 +59,12 @@ class PgMcpRepository:
                                      {"t": self._t, "i": connection_id})).first()
         return _row(row) if row else None
 
+    async def lock(self, connection_id: UUID) -> McpConnection | None:
+        row = (await self._s.execute(text(
+            f"SELECT {_COLS} FROM mcp_connections WHERE tenant_id = :t AND id = :i FOR UPDATE"),
+            {"t": self._t, "i": connection_id})).first()
+        return _row(row) if row else None
+
     async def create(self, slug: str, name: str, catalog_slug: str | None, url: str, hosting: str,
                      server_name: str, created_by: UUID | None, context: str | None = None,
                      kind: ConnectionKind = ConnectionKind.MCP, identity_mode: IdentityMode = IdentityMode.TENANT,

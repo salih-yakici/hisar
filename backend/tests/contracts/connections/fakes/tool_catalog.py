@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from uuid import UUID
 
 from modules.connections.contract import CatalogTool, McpServer, ToolRule
@@ -18,6 +19,7 @@ class _Connection:
     context: str | None = None
     catalog_slug: str | None = None
     tools: dict[str, tuple[str, dict, list[float] | None]] = field(default_factory=dict)  # ad → (açıklama, şema, gömme)
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
@@ -43,7 +45,8 @@ class FakeToolCatalog:
                     yield slug, name, c.tools[name]
 
     async def approved(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[McpServer]:
-        return [McpServer(s, c.name, c.server_name, c.write, c.context, c.catalog_slug) for s in sorted(set(slugs))
+        return [McpServer(s, c.name, c.server_name, c.write, c.context, c.catalog_slug,
+                          created_at=c.created_at) for s in sorted(set(slugs))
                 if (c := self.connections.get((tenant_id, s))) is not None and c.approved]
 
     async def tools(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[CatalogTool]:

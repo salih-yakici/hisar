@@ -23,6 +23,7 @@ from modules.connections.domain.api_tools import (
     SCHEMA_MAX_BYTES,
     Operation,
     Param,
+    check_path,
     default_kind,
     tool_name,
 )
@@ -177,6 +178,7 @@ def _unique_name(names: set[str], method: str, path: str, op: dict[str, Any]) ->
 
 def _operation(refs: _Refs, out: ParseResult, names: set[str], skipped: dict[str, int], path: str, method: str,
                op: dict[str, Any], shared: list[Any]) -> Operation:
+    check_path(path)
     params, body, body_required = _params(refs, skipped, op, shared)
     body, body_required = _request_body(refs, skipped, op, (body, body_required))
     for missing in set(PATH_PARAM.findall(path)) - {p.name for p in params if p.location == "path"}:

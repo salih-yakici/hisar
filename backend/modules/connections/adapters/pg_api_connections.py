@@ -35,15 +35,48 @@ class PgApiConnectionRepository:
             VALUES (:t, :c, :a, :n, :s, :src, :ti, :v)"""),
             {"t": self._t, "c": connection_id, "a": auth, "n": auth_name, "s": secret_enc, "src": source,
              "ti": title, "v": version})
-        for i, op in enumerate(operations):
-            row = api_tools.to_row(op)
-            await self._s.execute(text("""
-                INSERT INTO api_operations (tenant_id, connection_id, name, method, path, description, params, body,
-                                            body_required, kind, position)
-                VALUES (:t, :c, :name, :m, :p, :d, CAST(:params AS jsonb), CAST(:body AS jsonb), :br, :k, :pos)"""),
-                {"t": self._t, "c": connection_id, "name": row["name"], "m": row["method"], "p": row["path"],
-                 "d": row["description"], "params": _dump(row["params"]), "body": _dump(row["body"]),
-                 "br": row["body_required"], "k": row["kind"], "pos": i})
+        for op in operations:
+            await self.add_operation(connection_id, op)
+
+    def _params(self, connection_id: UUID, op: Operation) -> dict[str, Any]:
+        row = api_tools.to_row(op)
+        return {"t": self._t, "c": connection_id, "name": row["name"], "m": row["method"], "p": row["path"],
+                "d": row["description"], "params": _dump(row["params"]), "body": _dump(row["body"]),
+                "br": row["body_required"], "k": row["kind"]}
+
+    async def add_operation(self, connection_id: UUID, op: Operation) -> None:
+        await self._s.execute(text("""
+            INSERT INTO api_operations (tenant_id, connection_id, name, method, path, description, params, body,
+                                        body_required, kind, position)
+            VALUES (:t, :c, :name, :m, :p, :d, CAST(:params AS jsonb), CAST(:body AS jsonb), :br, :k,
+                    (SELECT coalesce(max(position), -1) + 1 FROM api_operations
+                      WHERE tenant_id = :t AND connection_id = :c))"""), self._params(connection_id, op))
+
+    async def replace_operation(self, connection_id: UUID, name: str, op: Operation, *, keep_health: bool) -> None:
+        reset = "" if keep_health else (", health = 'unknown', health_reason = NULL, health_latency_ms = NULL, "
+                                        "health_checked_at = NULL, health_source = NULL")
+        await self._s.execute(text(f"""
+            UPDATE api_operations SET name = :name, method = :m, path = :p, description = :d,
+                   params = CAST(:params AS jsonb), body = CAST(:body AS jsonb), body_required = :br, kind = :k{reset}
+             WHERE tenant_id = :t AND connection_id = :c AND name = :old"""),
+            {**self._params(connection_id, op), "old": name})
+
+    async def remove_operation(self, connection_id: UUID, name: str) -> None:
+        await self._s.execute(text(
+            "DELETE FROM api_operations WHERE tenant_id = :t AND connection_id = :c AND name = :n"),
+            {"t": self._t, "c": connection_id, "n": name})
+
+    async def retired_names(self, connection_id: UUID) -> tuple[str, ...]:
+        names = (await self._s.execute(text(
+            "SELECT retired_names FROM api_connections WHERE tenant_id = :t AND connection_id = :c"),
+            {"t": self._t, "c": connection_id})).scalar_one_or_none()
+        return tuple(names or ())
+
+    async def retire_name(self, connection_id: UUID, name: str) -> None:
+        await self._s.execute(text("""
+            UPDATE api_connections SET retired_names = array_append(retired_names, :n), updated_at = now()
+             WHERE tenant_id = :t AND connection_id = :c AND NOT (:n = ANY(retired_names))"""),
+            {"t": self._t, "c": connection_id, "n": name})
 
     async def get(self, connection_id: UUID) -> ApiConnectionInfo | None:
         row = (await self._s.execute(text("""
@@ -68,7 +101,6 @@ class PgApiConnectionRepository:
                                HealthSource(r.health_source) if r.health_source else None) for r in rows}
 
     async def record_health(self, connection_id: UUID, seen: Operation, health: Health, *, every_s: int) -> bool:
-        row = api_tools.to_row(seen)
         written = await self._s.execute(text("""
             UPDATE api_operations SET health = :h, health_reason = :r, health_latency_ms = :ms, health_source = :src,
                    health_checked_at = now()
@@ -77,9 +109,8 @@ class PgApiConnectionRepository:
                AND (health <> :h OR health_checked_at IS NULL
                     OR health_checked_at <= now() - make_interval(secs => :every))
             RETURNING name"""),
-            {"t": self._t, "c": connection_id, "h": health.status, "r": health.reason, "ms": health.latency_ms,
-             "src": health.source, "name": row["name"], "m": row["method"], "p": row["path"],
-             "params": _dump(row["params"]), "body": _dump(row["body"]), "every": every_s})
+            {**self._params(connection_id, seen), "h": health.status, "r": health.reason, "ms": health.latency_ms,
+             "src": health.source, "every": every_s})
         return written.first() is not None
 
     async def set_secret(self, connection_id: UUID, auth: str, auth_name: str | None, secret_enc: str | None) -> None:

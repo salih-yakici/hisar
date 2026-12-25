@@ -73,3 +73,10 @@ class HealthSource(StrEnum):
     """REST işleminin durumunun kaynağı: "Şimdi denetle" | gerçek kullanım."""
     CHECK = "check"
     USE = "use"
+
+
+class RuleOutcome(StrEnum):
+    """Adı bırakılan uca bağlı kurala ne oldu (ARC)."""
+    MOVED = "moved"                  # yeni ada taşındı
+    DISABLED = "disabled"            # `auto`: kapatıldı
+    UNMATCHED = "unmatched"          # olduğu gibi kaldı, artık bir araca uymuyor

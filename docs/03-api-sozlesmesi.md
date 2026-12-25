@@ -1260,7 +1260,8 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 
 ```
 POST /mcp/api/preview {kind: openapi|manual, spec_text?, spec_url?, operations?[{method, path, name?, description,
-                       params[{name, in: path|query, type, required, description}], body?, body_required, kind?}]}
+                       params[{name, in: path|query, type, items?, required, description, example?}], body?,
+                       body_required, kind?}]}
                                                 → {title, version, servers[], warnings[], operations[{name, method,
                                                    path, description, kind: read|write|destructive, params[], has_body}]}
 POST /mcp/api/connections {name, base_url, auth: none|bearer|api_key_header|api_key_query|basic, auth_name?, secret?,
@@ -1268,7 +1269,13 @@ POST /mcp/api/connections {name, base_url, auth: none|bearer|api_key_header|api_
                                                 → 201 McpConnection {kind: "api", status: pending}  (operatör onayı)
                                                   | 202 {provision_status: provisioning} (MCP ile aynı saga)
 GET  /mcp/api/connections/{id}                  → {connection, auth, auth_name, source, spec_title, spec_version,
-                                                   operations[]}   (sır yok)
+                                                   operations[]}   (sır yok); işlemde ayrıca parameters[{name, location,
+                                                   type|null, items, required, description, example}], body_schema,
+                                                   body_required, health{status, reason, latency_ms, checked_at, source}
+POST /mcp/api/connections/{id}/operations {elle uç}   → 201 {operation, renamed_from, rules[{id, name, effect,
+                                                   outcome: moved|disabled|unmatched}], warnings[]}
+PUT  /mcp/api/connections/{id}/operations/{ad} {elle uç, name yok}  → aynı biçim (200)
+DELETE /mcp/api/connections/{id}/operations/{ad}  → {name, rules[]}
 PUT  /mcp/api/connections/{id}/credentials {auth, auth_name?, secret?}  → McpConnection
 POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yalnızca okuma işlemi; yanıt loglanmaz
 ```
@@ -1278,7 +1285,20 @@ POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yal
 - Hata kodları: `api_spec_invalid` (422), `api_spec_fetch_failed` (422), `api_operation_limit_reached` (409),
   `api_call_invalid` (422), `api_bridge_disabled` (503, kurulumda kapalı), `api_bridge_unavailable` (502). API bağlantısının kimliği
   `PUT /mcp/connections/{id}/credentials` ile değişmez (`mcp_identity_mode_mismatch`, 409).
-- Bağlantı onaylandıktan sonra araçlar, kurallar ve değerlendirme MCP bağlantısıyla aynı uçlardan.
+- Bağlantı onaylandıktan sonra araçlar, kurallar ve değerlendirme MCP bağlantısıyla aynı uçlardan. REST'te araç listesi
+  geçitten değil kayıtlı uçlardan okunur.
+- **Uçları sonradan değiştirme (ARC, ADR-051 eki; `connections.manage`).** `source.kind = manual` ve boş `operations`
+  ile uçsuz bağlantı açılabilir. Yeni uç kapalı eklenir; açmak `PUT /mcp/connections/{id}/tools` (yazmada dört göz).
+  **Bir ad, bir anlam:** yöntem, yol ya da sınıf (yazan uçta parametre ve gövde de) değişince uç yeni ad alır
+  (`talep_ac` → `talep_ac_2`, `renamed_from`), iki listeden düşer ve kapalı başlar. Bırakılan ve silinen ad o bağlantıda
+  bir daha verilmez; eklemede istenirse sunucu ekli ad verir. Eski ada bağlı `auto` kuralı kapanır, `deny` / `approve` /
+  `second` yeni ada taşınır, `allow` taşınmaz; sonuç `rules`'ta ve denetim kaydında. Yalnız açıklama, örnek ya da okuma
+  ucunda parametre / gövde değişince ad ve açıklık korunur. `kind` verilmezse ve yöntem aynıysa sınıf korunur.
+- **Uç biçimi.** Yolda ve yol parametresinde `.` / `..` parçası (kodlanmışı dahil) reddedilir. `type: array` (`items`:
+  string | integer | number) yalnızca sorguda; en çok 50 değer, fazlası kesilmez (`api_call_invalid`). `type: null`
+  yalnızca düzenlemede: formun gösteremediği şema korunur. `example` skaler, ≤ 200 karakter; yalnızca
+  `connections.manage` görür, modele ve araç şemasına girmez. Gövde şemasındaki `example` / `examples` / `default`
+  atılır; girdi şemasının toplamı ≤ 20.000 bayt.
 
 ### MCP bağlantıları (1.10.8, ADR-021)
 
@@ -1294,7 +1314,8 @@ POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|ba
                                           → 201 McpConnection | 202 McpConnection {provision_status: provisioning}
 GET    /mcp/connections/{id}/tools        → {connection, tools: [{name, title, description, read_only, enabled}]}
 PUT    /mcp/connections/{id}/tools {tools[], write_tools[]?}   → tools: yalnızca read_only (`mcp_write_tool_blocked`);
-       write_tools (ADR-040): salt okunur olmayan, yıkıcı olmayan (`mcp_destructive_tool_blocked`); yoksa değişmez
+       write_tools (ADR-040): salt okunur olmayan, yıkıcı olmayan (`mcp_destructive_tool_blocked`); yoksa değişmez.
+       İki liste birlikte ≤ 200. REST bağlantısında artık olmayan ad 409 `change_request_stale`
 PUT    /mcp/connections/{id}/credentials {auth?, secret}  → kimlik bilgisini yenile (auth yalnızca özel bağlantıda;
        kartta karttan). Belirteç kırpılır; yanıtta ve denetim kaydında yok (mcp.credentials_updated)
 PATCH  /mcp/connections/{id} {context}    → bağlantı bilgisi (≤ 1000; kartta context_required ise boş olamaz)
@@ -1891,7 +1912,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `assistant_delete_blocked` | 409 | Asistan hâlâ kullanılıyor (süren koşu, görev ya da onu alt asistan olarak kullanan asistan; `details`) |
 | `mcp_destructive_tool_blocked` | 422 | Yıkıcı (destructiveHint) araç onaylı yazmada açılmak istendi ya da REST API bağlantısında yıkıcı işlem çağrıldı (ADR-040) |
 | `mcp_action_not_found` | 404 | Onay bekleyen işlem yok ya da başka kullanıcının / asistanın (ADR-040) |
-| `mcp_action_expired` | 410 | Onay süresi (`mcp_action_ttl_s`) doldu |
+| `mcp_action_expired` | 410 | Onay süresi (`mcp_action_ttl_s`) doldu ya da araç öneriden sonra değişti / kapandı; asistandan yeniden istenir |
 | `mcp_action_decided` | 409 | İşlem için zaten karar verildi |
 | `mcp_not_approved` | 409 | Bağlantı henüz onaylanmadı |
 | `mcp_unreachable` | 502 | MCP sunucusuna (vekil üzerinden) ulaşılamadı |
@@ -2049,7 +2070,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `capacity_full` | 409 | Platform kiracı kapasitesi dolu; onay kapasite açılınca yapılır (operatör) |
 | `change_request_closed` | 409 | Değişiklik isteği zaten sonuçlanmış (ADR-052) |
 | `change_request_exists` | 409 | Aynı hedef için bekleyen istek var |
-| `change_request_stale` | 409 | Hedef istekten sonra değişti; istek geçersiz, yeniden istenir |
+| `change_request_stale` | 409 | Hedef istekten sonra değişti; istek geçersiz, yeniden istenir. Araç açarken: REST ucu bu arada değişti ya da silindi, liste yenilenir |
 | `delegate_cycle` | 422 | Alt asistan zinciri döngü kuruyor (ADR-054) |
 | `delegate_invalid` | 422 | Geçersiz alt asistan tanımı |
 | `embedding_unavailable` | 502 | Gömme modeli yanıt vermedi (arama, rag-service) |

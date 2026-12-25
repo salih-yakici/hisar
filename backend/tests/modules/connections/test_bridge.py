@@ -121,6 +121,19 @@ async def test_list_and_call_through_mcp(app):
             assert (await other.list_tools()).tools == []                                   # başka bağlantı boş
 
 
+async def test_too_long_list_and_dot_segments_send_nothing(monkeypatch):
+    """A-T7, G-T7: sınırı aşan liste kesilmez, yol dışına çıkan değer gitmez; müşteri sistemine istek yok."""
+    seen: list[httpx.Request] = []
+    monkeypatch.setattr(f"{__name__}.OPS", [*OPS, manual_operation({
+        "method": "get", "path": "/stok", "name": "stok", "description": "Ürün kodlarına göre güncel stok miktarını verir.",
+        "params": [{"name": "kod", "in": "query", "type": "array"}]})])
+    bridge = BridgeService(Store(), HttpApiCaller(httpx.AsyncClient(transport=customer(seen))), Limits())
+    text, error = await bridge.call(TENANT, CONN, "stok", {"kod": ["x"] * 51})
+    assert error and "en çok 50 değer" in text
+    text, error = await bridge.call(TENANT, CONN, "izin_bakiyesi", {"no": "%2e%2e"})
+    assert error and seen == []
+
+
 async def test_mcp_rejects_foreign_host():
     """DNS rebinding koruması: Host başlığı köprünün iç adı değilse reddedilir."""
     a = FastAPI()

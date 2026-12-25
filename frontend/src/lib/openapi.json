@@ -798,7 +798,7 @@
             "items": {
               "$ref": "#/components/schemas/ApiParamIn"
             },
-            "maxItems": 30,
+            "maxItems": 100,
             "title": "Params",
             "type": "array"
           },
@@ -817,8 +817,91 @@
         "title": "ApiManualOperationIn",
         "type": "object"
       },
+      "ApiOperationHealthOut": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealthSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "latency_ms",
+          "checked_at",
+          "source"
+        ],
+        "title": "ApiOperationHealthOut",
+        "type": "object"
+      },
       "ApiOperationOut": {
         "properties": {
+          "body_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Required"
+          },
+          "body_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Schema"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -826,6 +909,16 @@
           "has_body": {
             "title": "Has Body",
             "type": "boolean"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiOperationHealthOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kind": {
             "$ref": "#/components/schemas/OperationKind"
@@ -837,6 +930,20 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ApiParamOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameters"
           },
           "params": {
             "items": {
@@ -862,6 +969,174 @@
         "title": "ApiOperationOut",
         "type": "object"
       },
+      "ApiOperationRemovedOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ApiOperationRuleOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "rules"
+        ],
+        "title": "ApiOperationRemovedOut",
+        "type": "object"
+      },
+      "ApiOperationRuleOut": {
+        "description": "Adı bırakılan uca bağlı kurum kuralı ve ona ne olduğu.",
+        "properties": {
+          "effect": {
+            "enum": [
+              "allow",
+              "approve",
+              "deny",
+              "auto",
+              "second"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/RuleOutcome"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "effect",
+          "outcome"
+        ],
+        "title": "ApiOperationRuleOut",
+        "type": "object"
+      },
+      "ApiOperationSavedOut": {
+        "properties": {
+          "operation": {
+            "$ref": "#/components/schemas/ApiOperationOut"
+          },
+          "renamed_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renamed From"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ApiOperationRuleOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "operation",
+          "renamed_from",
+          "rules",
+          "warnings"
+        ],
+        "title": "ApiOperationSavedOut",
+        "type": "object"
+      },
+      "ApiOperationUpdateIn": {
+        "description": "Ucun yeni hâli (tamamı). Ad değiştirilemez: anlam değişince sunucu yeni ad verir. `kind` yoksa ve yöntem aynıysa\nsınıf korunur.",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "body_required": {
+            "default": false,
+            "title": "Body Required",
+            "type": "boolean"
+          },
+          "description": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "enum": [
+              "get",
+              "head",
+              "post",
+              "put",
+              "patch",
+              "delete"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/ApiParamIn"
+            },
+            "maxItems": 100,
+            "title": "Params",
+            "type": "array"
+          },
+          "path": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "path",
+          "description"
+        ],
+        "title": "ApiOperationUpdateIn",
+        "type": "object"
+      },
       "ApiParamIn": {
         "properties": {
           "description": {
@@ -869,6 +1144,26 @@
             "maxLength": 300,
             "title": "Description",
             "type": "string"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example"
           },
           "in": {
             "enum": [
@@ -878,8 +1173,24 @@
             "title": "In",
             "type": "string"
           },
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "string",
+                  "integer",
+                  "number"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
           "name": {
-            "maxLength": 64,
+            "maxLength": 200,
             "minLength": 1,
             "title": "Name",
             "type": "string"
@@ -890,15 +1201,23 @@
             "type": "boolean"
           },
           "type": {
-            "default": "string",
-            "enum": [
-              "string",
-              "integer",
-              "number",
-              "boolean"
+            "anyOf": [
+              {
+                "enum": [
+                  "string",
+                  "integer",
+                  "number",
+                  "boolean",
+                  "array"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Type",
-            "type": "string"
+            "default": "string",
+            "title": "Type"
           }
         },
         "required": [
@@ -906,6 +1225,93 @@
           "in"
         ],
         "title": "ApiParamIn",
+        "type": "object"
+      },
+      "ApiParamOut": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "string",
+                  "integer",
+                  "number"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "location": {
+            "enum": [
+              "path",
+              "query"
+            ],
+            "title": "Location",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "string",
+                  "integer",
+                  "number",
+                  "boolean",
+                  "array"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "name",
+          "location",
+          "type",
+          "required",
+          "description"
+        ],
+        "title": "ApiParamOut",
         "type": "object"
       },
       "ApiPreviewOut": {
@@ -8874,6 +9280,27 @@
         "title": "HealthDayOut",
         "type": "object"
       },
+      "HealthSource": {
+        "description": "REST işleminin durumunun kaynağı: \"Şimdi denetle\" | gerçek kullanım.",
+        "enum": [
+          "check",
+          "use"
+        ],
+        "title": "HealthSource",
+        "type": "string"
+      },
+      "HealthStatus": {
+        "description": "Bağlantının ya da REST işleminin son görülen durumu (ARC).",
+        "enum": [
+          "unknown",
+          "ok",
+          "slow",
+          "unreachable",
+          "auth_failed"
+        ],
+        "title": "HealthStatus",
+        "type": "string"
+      },
       "HowItWorksStepOut": {
         "description": "Kartın \"Nasıl çalışır\" satırı (SGT); `optional`: kullanıcı isterse yapılan adım.",
         "properties": {
@@ -10011,7 +10438,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 50,
+            "maxItems": 200,
             "title": "Tools",
             "type": "array"
           },
@@ -10021,7 +10448,7 @@
                 "items": {
                   "type": "string"
                 },
-                "maxItems": 50,
+                "maxItems": 200,
                 "type": "array"
               },
               {
@@ -12713,6 +13140,16 @@
           "block"
         ],
         "title": "RuleAction",
+        "type": "string"
+      },
+      "RuleOutcome": {
+        "description": "Adı bırakılan uca bağlı kurala ne oldu (ARC).",
+        "enum": [
+          "moved",
+          "disabled",
+          "unmatched"
+        ],
+        "title": "RuleOutcome",
         "type": "string"
       },
       "RuleResultOut": {
@@ -24278,6 +24715,164 @@
           }
         },
         "summary": "Api Credentials"
+      }
+    },
+    "/mcp/api/connections/{connection_id}/operations": {
+      "post": {
+        "description": "Kapalı eklenir; açmak `PUT /mcp/connections/{id}/tools`. İstenen ad kullanılamıyorsa sunucu ekli ad verir.",
+        "operationId": "api_operation_add_mcp_api_connections__connection_id__operations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiManualOperationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiOperationSavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Operation Add"
+      }
+    },
+    "/mcp/api/connections/{connection_id}/operations/{name}": {
+      "delete": {
+        "operationId": "api_operation_delete_mcp_api_connections__connection_id__operations__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiOperationRemovedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Operation Delete"
+      },
+      "put": {
+        "description": "Bir ad, bir anlam (ADR-051 eki): yöntem, yol ya da sınıf (yazan uçta parametre ve gövde de) değişince uç yeni ad\nalır ve kapanır.",
+        "operationId": "api_operation_update_mcp_api_connections__connection_id__operations__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiOperationUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiOperationSavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Operation Update"
       }
     },
     "/mcp/api/connections/{connection_id}/try": {

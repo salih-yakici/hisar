@@ -1988,6 +1988,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp/api/connections/{connection_id}/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Operation Add
+         * @description Kapalı eklenir; açmak `PUT /mcp/connections/{id}/tools`. İstenen ad kullanılamıyorsa sunucu ekli ad verir.
+         */
+        post: operations["api_operation_add_mcp_api_connections__connection_id__operations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/api/connections/{connection_id}/operations/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Api Operation Update
+         * @description Bir ad, bir anlam (ADR-051 eki): yöntem, yol ya da sınıf (yazan uçta parametre ve gövde de) değişince uç yeni ad
+         *     alır ve kapanır.
+         */
+        put: operations["api_operation_update_mcp_api_connections__connection_id__operations__name__put"];
+        post?: never;
+        /** Api Operation Delete */
+        delete: operations["api_operation_delete_mcp_api_connections__connection_id__operations__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp/api/connections/{connection_id}/try": {
         parameters: {
             query?: never;
@@ -5404,19 +5446,103 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** ApiOperationHealthOut */
+        ApiOperationHealthOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Latency Ms */
+            latency_ms: number | null;
+            /** Reason */
+            reason: string | null;
+            source: components["schemas"]["HealthSource"] | null;
+            status: components["schemas"]["HealthStatus"];
+        };
         /** ApiOperationOut */
         ApiOperationOut: {
+            /** Body Required */
+            body_required?: boolean | null;
+            /** Body Schema */
+            body_schema?: {
+                [key: string]: unknown;
+            } | null;
             /** Description */
             description: string;
             /** Has Body */
             has_body: boolean;
+            health?: components["schemas"]["ApiOperationHealthOut"] | null;
             kind: components["schemas"]["OperationKind"];
             /** Method */
             method: string;
             /** Name */
             name: string;
+            /** Parameters */
+            parameters?: components["schemas"]["ApiParamOut"][] | null;
             /** Params */
             params: string[];
+            /** Path */
+            path: string;
+        };
+        /** ApiOperationRemovedOut */
+        ApiOperationRemovedOut: {
+            /** Name */
+            name: string;
+            /** Rules */
+            rules: components["schemas"]["ApiOperationRuleOut"][];
+        };
+        /**
+         * ApiOperationRuleOut
+         * @description Adı bırakılan uca bağlı kurum kuralı ve ona ne olduğu.
+         */
+        ApiOperationRuleOut: {
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "allow" | "approve" | "deny" | "auto" | "second";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            outcome: components["schemas"]["RuleOutcome"];
+        };
+        /** ApiOperationSavedOut */
+        ApiOperationSavedOut: {
+            operation: components["schemas"]["ApiOperationOut"];
+            /** Renamed From */
+            renamed_from: string | null;
+            /** Rules */
+            rules: components["schemas"]["ApiOperationRuleOut"][];
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * ApiOperationUpdateIn
+         * @description Ucun yeni hâli (tamamı). Ad değiştirilemez: anlam değişince sunucu yeni ad verir. `kind` yoksa ve yöntem aynıysa
+         *     sınıf korunur.
+         */
+        ApiOperationUpdateIn: {
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Body Required
+             * @default false
+             */
+            body_required: boolean;
+            /** Description */
+            description: string;
+            kind?: components["schemas"]["OperationKind"] | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "get" | "head" | "post" | "put" | "patch" | "delete";
+            /** Params */
+            params?: components["schemas"]["ApiParamIn"][];
             /** Path */
             path: string;
         };
@@ -5427,11 +5553,15 @@ export interface components {
              * @default
              */
             description: string;
+            /** Example */
+            example?: string | boolean | number | null;
             /**
              * In
              * @enum {string}
              */
             in: "path" | "query";
+            /** Items */
+            items?: ("string" | "integer" | "number") | null;
             /** Name */
             name: string;
             /**
@@ -5442,9 +5572,28 @@ export interface components {
             /**
              * Type
              * @default string
+             */
+            type: ("string" | "integer" | "number" | "boolean" | "array") | null;
+        };
+        /** ApiParamOut */
+        ApiParamOut: {
+            /** Description */
+            description: string;
+            /** Example */
+            example?: string | boolean | number | null;
+            /** Items */
+            items?: ("string" | "integer" | "number") | null;
+            /**
+             * Location
              * @enum {string}
              */
-            type: "string" | "integer" | "number" | "boolean";
+            location: "path" | "query";
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+            /** Type */
+            type: ("string" | "integer" | "number" | "boolean" | "array") | null;
         };
         /** ApiPreviewOut */
         ApiPreviewOut: {
@@ -8204,6 +8353,18 @@ export interface components {
             slug: string;
         };
         /**
+         * HealthSource
+         * @description REST işleminin durumunun kaynağı: "Şimdi denetle" | gerçek kullanım.
+         * @enum {string}
+         */
+        HealthSource: "check" | "use";
+        /**
+         * HealthStatus
+         * @description Bağlantının ya da REST işleminin son görülen durumu (ARC).
+         * @enum {string}
+         */
+        HealthStatus: "unknown" | "ok" | "slow" | "unreachable" | "auth_failed";
+        /**
          * HowItWorksStepOut
          * @description Kartın "Nasıl çalışır" satırı (SGT); `optional`: kullanıcı isterse yapılan adım.
          */
@@ -9705,6 +9866,12 @@ export interface components {
          * @enum {string}
          */
         RuleAction: "off" | "flag" | "redirect" | "block";
+        /**
+         * RuleOutcome
+         * @description Adı bırakılan uca bağlı kurala ne oldu (ARC).
+         * @enum {string}
+         */
+        RuleOutcome: "moved" | "disabled" | "unmatched";
         /** RuleResultOut */
         RuleResultOut: {
             /** Detail */
@@ -16005,6 +16172,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["McpConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_operation_add_mcp_api_connections__connection_id__operations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiManualOperationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiOperationSavedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_operation_update_mcp_api_connections__connection_id__operations__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiOperationUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiOperationSavedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_operation_delete_mcp_api_connections__connection_id__operations__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiOperationRemovedOut"];
                 };
             };
             /** @description Validation Error */
@@ -22490,8 +22760,14 @@ export const apiConnectInAuthValues: ReadonlyArray<FlattenedDeepRequired<compone
 export const apiCredentialsInAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiCredentialsIn"]["auth"]> = ["none", "bearer", "api_key_header", "api_key_query", "basic"];
 export const apiDetailOutAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiDetailOut"]["auth"]> = ["none", "bearer", "api_key_header", "api_key_query", "basic"];
 export const apiManualOperationInMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiManualOperationIn"]["method"]> = ["get", "head", "post", "put", "patch", "delete"];
+export const apiOperationRuleOutEffectValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiOperationRuleOut"]["effect"]> = ["allow", "approve", "deny", "auto", "second"];
+export const apiOperationUpdateInMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiOperationUpdateIn"]["method"]> = ["get", "head", "post", "put", "patch", "delete"];
 export const apiParamInInValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamIn"]["in"]> = ["path", "query"];
-export const apiParamInTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamIn"]["type"]> = ["string", "integer", "number", "boolean"];
+export const apiParamInItemsAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamIn"]["items"]> = ["string", "integer", "number"];
+export const apiParamInTypeAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamIn"]["type"]> = ["string", "integer", "number", "boolean", "array"];
+export const apiParamOutItemsAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamOut"]["items"]> = ["string", "integer", "number"];
+export const apiParamOutLocationValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamOut"]["location"]> = ["path", "query"];
+export const apiParamOutTypeAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamOut"]["type"]> = ["string", "integer", "number", "boolean", "array"];
 export const apiSourceKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiSourceKind"]> = ["openapi", "manual"];
 export const assistantOutAccessValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantOut"]["access"]> = ["delete", "edit", "view"];
 export const assistantShowcaseOutAccessValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantShowcaseOut"]["access"]> = ["use"];
@@ -22526,6 +22802,8 @@ export const findingKindValues: ReadonlyArray<FlattenedDeepRequired<components>[
 export const guardCustomRuleIOKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardCustomRuleIO"]["kind"]> = ["keyword", "pattern"];
 export const guardRulesIOInputValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardRulesIO"]["input"][string]> = ["off", "flag", "block"];
 export const guardRulesIOOutputValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardRulesIO"]["output"][string]> = ["off", "flag", "block"];
+export const healthSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HealthSource"]> = ["check", "use"];
+export const healthStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HealthStatus"]> = ["unknown", "ok", "slow", "unreachable", "auth_failed"];
 export const identityModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IdentityMode"]> = ["tenant", "user", "mixed"];
 export const installStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InstallStatus"]> = ["active", "needs_config"];
 export const internetModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InternetMode"]> = ["allowlist", "open"];
@@ -22559,6 +22837,7 @@ export const resourceAccessOutLevelValues: ReadonlyArray<FlattenedDeepRequired<c
 export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["owner", "admin", "member"];
 export const ruleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleAction"]> = ["off", "flag", "redirect", "block"];
+export const ruleOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleOutcome"]> = ["moved", "disabled", "unmatched"];
 export const ruleResultOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleResultOut"]["rule"]> = ["min_eval_score", "require_eval"];
 export const runEventOutKValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["k"]> = ["model", "tool", "retry", "fallback", "route"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["answered", "not_found", "error", "cancelled"];

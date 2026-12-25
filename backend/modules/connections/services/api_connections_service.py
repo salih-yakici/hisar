@@ -31,6 +31,7 @@ from modules.connections.contract import (
     provision_job,
 )
 from modules.connections.domain import api_tools
+from modules.connections.domain.api_operations import distinct_names
 from modules.connections.domain.api_tools import Operation
 from modules.connections.domain.mcp import (
     CONNECTION_NAME_MIN,
@@ -90,7 +91,9 @@ class ApiConnectionsService:
         """Bağlantı açma saga'sı MCP ile aynı (DZ3 A3): satır, şifreli sır ve açılış işi tek işlemde; köprü sunucusu
         iş akışında kurulur (belirteç bağlantı kimliğinden türer). Özel bağlantı: operatör onayı (ADR-021)."""
         actor.require(Perm.CONNECTIONS_MANAGE)
-        parsed = await self._parse(source)
+        # Uçsuz API: elle kaynakta uç verilmezse bağlantı boş açılır, uçlar sonra eklenir (ARC)
+        empty = source.kind == ApiSourceKind.MANUAL and not source.manual
+        parsed = ParseResult() if empty else await self._parse(source)
         ops = parsed.operations
         if selected is not None:
             unknown = set(selected) - {o.name for o in ops}
@@ -98,7 +101,7 @@ class ApiConnectionsService:
                 raise AppError("api_spec_invalid", 422, f"Spec'te olmayan işlem: {', '.join(sorted(unknown))[:200]}")
             ops = [o for o in ops if o.name in set(selected)]
         ops = [replace(o, kind=_narrow(o, kinds.get(o.name))) for o in ops]
-        if not ops:
+        if not ops and not empty:
             raise AppError("api_spec_invalid", 422, "En az bir işlem seç")
         auth, auth_name, secret = _clean_auth(auth, auth_name, secret)
         clean = clean_url(base_url, self._dev)
@@ -109,6 +112,7 @@ class ApiConnectionsService:
         slug = connection_slug(name)
         if len(name) < CONNECTION_NAME_MIN or len(slug) < CONNECTION_SLUG_MIN:
             raise AppError("validation_error", 422, "Ad en az 3 harf ya da rakam içermeli")
+        ops = distinct_names(ops, slug)
         context = clean_context(context)
         digest = request_hash({"kind": "api", "name": name, "url": clean, "auth": auth, "auth_name": auth_name,
                                "operations": sorted(o.name for o in ops), "context": context})
@@ -149,7 +153,11 @@ class ApiConnectionsService:
             if connection is None or info is None:
                 raise AppError("not_found", 404, "API bağlantısı bulunamadı")
             ops = await uow.api_connections.operations(connection_id)
-        return ApiDetail(connection, info.auth, info.auth_name, info.source, info.spec_title, info.spec_version, ops)
+            health = await uow.api_connections.operations_health(connection_id)
+        if not actor.can(Perm.CONNECTIONS_MANAGE):               # örnek değer yalnızca yöneticiye
+            ops = [replace(o, params=tuple(replace(p, example=None) for p in o.params)) for o in ops]
+        return ApiDetail(connection, info.auth, info.auth_name, info.source, info.spec_title, info.spec_version, ops,
+                         health)
 
     async def update_credentials(self, actor: Principal, connection_id: UUID, auth: str, auth_name: str | None,
                                  secret: str | None) -> McpConnection:

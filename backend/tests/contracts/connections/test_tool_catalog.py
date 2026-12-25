@@ -9,6 +9,7 @@ Kullanıcı tarafı — harness (araç sağlayıcı, anlamsal seçim, kurum kura
 - boş ad listesi her çağrıda boş sonuç; başka kiracının bağlantısı görünmez.
 """
 import uuid
+from dataclasses import replace
 
 import pytest
 
@@ -78,7 +79,9 @@ async def world(request, app_sessions, tenants):
 async def test_only_approved_connections(world):
     catalog, acme, globex, slug, pending = world
     c: ToolCatalog = catalog
-    assert await c.approved(acme, (slug, pending, "olmayan")) == [
+    got = await c.approved(acme, (slug, pending, "olmayan"))
+    assert got[0].created_at is not None and got[0].created_at.tzinfo is not None       # aynı adla yeniden kurulan ayrılır
+    assert [replace(s, created_at=None) for s in got] == [
         McpServer(slug, "Sözleşme sistemi", f"h_{slug}", ("yaz",), CONTEXT, None)]
     assert await c.approved(globex, (slug,)) == []
     assert await c.approved(acme, ()) == []

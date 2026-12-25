@@ -26,6 +26,7 @@ from modules.connections.adapters.litellm_mcp import LiteLLMMcp
 from modules.connections.adapters.openapi_reader import OpenApiSpecReader
 from modules.connections.ports import ApiBridge, McpGateway, OAuthFlows, OAuthServer
 from modules.connections.services.api_connections_service import ApiConnectionsService
+from modules.connections.services.api_operations_service import ApiOperationsService
 from modules.connections.services.connection_access import ConnectionAccessService
 from modules.connections.services.mcp_service import McpService
 from modules.connections.services.oauth_flow import McpOAuthFlow
@@ -86,6 +87,10 @@ def get_api_connections_service(scope: PgTenantScope = Depends(get_scope),
                                 results: JobResults = Depends(get_job_results)) -> ApiConnectionsService:
     return ApiConnectionsService(scope, bridge, resolver, box, results, OpenApiSpecReader(),
                                  get_portal_settings().mcp_dev_host_set)
+
+
+def get_api_operations_service(scope: PgTenantScope = Depends(get_scope)) -> ApiOperationsService:
+    return ApiOperationsService(scope)
 
 
 def get_mcp_service(request: Request, scope: PgTenantScope = Depends(get_scope),

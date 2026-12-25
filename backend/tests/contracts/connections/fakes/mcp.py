@@ -53,6 +53,9 @@ class FakeMcp:
     async def get(self, connection_id):
         return self._mine().get(connection_id)
 
+    async def lock(self, connection_id):
+        return await self.get(connection_id)
+
     async def create(self, slug, name, catalog_slug, url, hosting, server_name, created_by, context=None,
                      kind=ConnectionKind.MCP, identity_mode=IdentityMode.TENANT, user_server_name=None, auth=None):
         if any(c.slug == slug for c in self._mine().values()):

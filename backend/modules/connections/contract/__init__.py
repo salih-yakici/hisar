@@ -12,7 +12,7 @@ hepsi buradan `X as X` ile dışa açık, diğer modüller yalnızca `modules.co
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
@@ -50,6 +50,7 @@ from modules.connections.contract.rules import applies as applies
 from modules.connections.contract.rules import condition_holds as condition_holds
 from modules.connections.contract.rules import evaluate as evaluate
 from modules.connections.contract.services import ApiConnections as ApiConnections
+from modules.connections.contract.services import ApiOperations as ApiOperations
 from modules.connections.contract.services import ConnectionAccess as ConnectionAccess
 from modules.connections.contract.services import McpConnections as McpConnections
 from modules.connections.contract.services import McpLookup as McpLookup
@@ -65,6 +66,7 @@ from modules.connections.contract.values import (
     HealthStatus,
     IdentityMode,
     ProvisionStatus,
+    RuleOutcome,
 )
 from modules.connections.contract.values import OperationKind as OperationKind
 
@@ -96,6 +98,7 @@ class McpServer:
     identity_mode: IdentityMode = IdentityMode.TENANT
     user_server_name: str | None = None   # karma kipte yazma araçlarının sunucusu (kullanıcı kimliği)
     allowed_groups: tuple[str, ...] = ()  # kullanabilen gruplar (YT3 K9): boş = herkes; dışındakine araç verilmez
+    created_at: datetime | None = None    # bağlantı ne zaman kuruldu (aynı kısa adla yeniden kurulan ayırt edilir)
 
     def server_for(self, *, write: bool) -> str:
         """Aracın çağrıldığı LiteLLM sunucusu: karma kipte yazma kullanıcı kimliğiyle ikinci sunucudan."""
@@ -264,6 +267,31 @@ class ApiDetail:
     spec_title: str | None
     spec_version: str | None
     operations: list[Any]                # domain/api_tools.Operation
+    health: dict[str, Health] = field(default_factory=dict[str, Health])     # işlem adı → son görülen durum
+
+
+@dataclass(frozen=True)
+class RuleResult:
+    """Adı bırakılan uca bağlı kural ve ona ne olduğu."""
+    id: UUID
+    name: str
+    effect: str
+    outcome: RuleOutcome
+
+
+@dataclass(frozen=True)
+class SavedOperation:
+    operation: Any                       # domain/api_tools.Operation
+    health: Health
+    renamed_from: str | None             # eski (ya da eklemede istenen) ad; ad değişmediyse None
+    rules: tuple[RuleResult, ...]
+    warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class RemovedOperation:
+    name: str
+    rules: tuple[RuleResult, ...]
 
 
 @dataclass(frozen=True)

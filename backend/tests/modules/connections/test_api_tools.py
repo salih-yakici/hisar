@@ -6,11 +6,15 @@ import pytest
 from hisar_core.errors import AppError
 from modules.connections.adapters.openapi_reader import parse_spec_text
 from modules.connections.domain.api_tools import (
+    Operation,
     build_request,
     default_kind,
+    from_row,
     manual_operation,
+    mcp_tool,
     narrowed,
     render_response,
+    to_row,
 )
 
 OPENAPI = {
@@ -104,14 +108,102 @@ def test_manual_operation_and_narrowing():
 
 def test_build_request_encodes_path_and_keeps_base():
     op = parse_spec_text(json.dumps(OPENAPI)).operations[0]
-    req = build_request(op, {"personel_no": "../../admin", "yil": 2026, "fazla": "yok"},
+    req = build_request(op, {"personel_no": "a/b c?d", "yil": 2026, "fazla": "yok"},
                         "https://ik.firma.com.tr/api/v1/")
-    assert req.url == "https://ik.firma.com.tr/api/v1/izinler/..%2F..%2Fadmin"         # kaçış yok
+    assert req.url == "https://ik.firma.com.tr/api/v1/izinler/a%2Fb%20c%3Fd"
     assert req.query == [("yil", "2026")] and req.method == "GET" and req.json is None
     with pytest.raises(AppError):
         build_request(op, {}, "https://x.com")
     post = next(o for o in parse_spec_text(json.dumps(OPENAPI)).operations if o.method == "post")
     assert build_request(post, {"body": {"gun": 3}}, "https://x.com").json == {"gun": 3}
+
+
+ESCAPES = ("..", ".", "../admin", "a/../../b", "%2e%2e", "%2E%2E%2fadmin", "%252e%252e", "..\\admin", "..;x=1/admin",
+           "a\nb")
+
+
+@pytest.mark.parametrize("value", ESCAPES)
+def test_dot_segments_are_refused(value):
+    """G-T7: `.` / `..` (kodlanmışı dahil) uç yolunda, spec'te ve yol parametresinde reddedilir."""
+    op = manual_operation({"method": "get", "path": "/izin/{no}", "description": "a" * 40,
+                           "params": [{"name": "no", "in": "path"}]})
+    with pytest.raises(AppError) as e:
+        build_request(op, {"no": value}, "https://ik.firma.com.tr/api/v1")
+    assert (e.value.code, e.value.status) == ("api_call_invalid", 422)
+    with pytest.raises(AppError) as e:
+        manual_operation({"method": "get", "path": f"/izin/{value}", "description": "a" * 40})
+    assert e.value.code == "api_spec_invalid"
+    with pytest.raises(AppError) as e:
+        parse_spec_text(json.dumps({**OPENAPI, "paths": {f"/izin/{value}": {"get": {"summary": "x"}}}}))
+    assert e.value.code == "api_spec_invalid"
+
+
+def test_final_url_stays_under_the_base():
+    # Bu denetimden önce kaydedilmiş uç: yol satırdan gelir, tanım denetiminden geçmemiş olabilir
+    for path in ("/../admin", "/%2e%2e/admin", "/x/../../admin"):
+        with pytest.raises(AppError) as e:
+            build_request(Operation("eski", "get", path, "a" * 40), {}, "https://ik.firma.com.tr/api/v1")
+        assert e.value.code == "api_call_invalid"
+    op = manual_operation({"method": "get", "path": "/a.b/..c/{v}", "description": "a" * 40,
+                           "params": [{"name": "v", "in": "path"}]})                    # nokta içeren ad serbest
+    assert build_request(op, {"v": "1.2"}, "https://x.com/api").url == "https://x.com/api/a.b/..c/1.2"
+
+
+def test_list_query_parameter():
+    """A-T7: liste yalnızca sorguda, en çok 50 değer; fazlası kesilmez."""
+    op = manual_operation({"method": "get", "path": "/stok", "description": "a" * 40, "params": [
+        {"name": "kod", "in": "query", "type": "array", "items": "integer"}]})
+    assert op.params[0].schema == {"type": "array", "items": {"type": "integer"}}
+    assert op.input_schema()["properties"]["kod"] == {"type": "array", "items": {"type": "integer"}, "maxItems": 50}
+    assert build_request(op, {"kod": [1, 2]}, "https://x.com").query == [("kod", "1"), ("kod", "2")]
+    assert build_request(op, {"kod": []}, "https://x.com").query == []
+    assert len(build_request(op, {"kod": list(range(50))}, "https://x.com").query) == 50
+    with pytest.raises(AppError) as e:
+        build_request(op, {"kod": list(range(51))}, "https://x.com")
+    assert e.value.code == "api_call_invalid"
+    for bad in ({"name": "kod", "in": "path", "type": "array"},
+                {"name": "kod", "in": "query", "type": "array", "items": "object"},
+                {"name": "kod", "in": "query", "type": None}):                            # korunacak şema yok
+        with pytest.raises(AppError) as e:
+            manual_operation({"method": "get", "path": "/stok", "description": "a" * 40, "params": [bad]})
+        assert e.value.code == "api_spec_invalid"
+
+
+def test_example_stays_out_of_the_tool_schema():
+    def op(example, kind="string", **more):
+        return manual_operation({"method": "get", "path": "/stok", "description": "a" * 40, "params": [
+            {"name": "kod", "in": "query", "type": kind, "example": example, **more}]})
+    plain, with_example = op(None), op("GIZLI-ORNEK")
+    assert with_example.params[0].example == "GIZLI-ORNEK" and from_row(to_row(with_example)) == with_example
+    assert "example" not in to_row(plain)["params"][0]
+    assert mcp_tool(with_example) == mcp_tool(plain)                                        # A-T5
+    assert op(5, "integer").params[0].example == 5 and op(1.5, "number").params[0].example == 1.5
+    assert op(7, "array", items="integer").params[0].example == 7
+    for example, kind in (("GIZLI", "integer"), (True, "integer"), (5, "string"), ("x" * 201, "string"),
+                          (float("inf"), "number"), ({"GIZLI": 1}, "string")):
+        with pytest.raises(AppError) as e:
+            op(example, kind)
+        assert e.value.code == "api_spec_invalid" and "GIZLI" not in e.value.message
+
+
+def test_manual_body_drops_samples_keeps_real_fields():
+    body = {"type": "object", "example": {"tc": "1"}, "default": {}, "properties": {
+        "example": {"type": "string", "example": "GIZLI"}, "default": {"type": "integer", "default": 3},
+        "liste": {"type": "array", "items": {"type": "object", "examples": ["GIZLI"], "properties": {
+            "ad": {"type": "string", "enum": ["a", "b"], "example": "GIZLI"}}}}}}
+    op = manual_operation({"method": "post", "path": "/t", "description": "a" * 40, "body": body})
+    assert op.body == {"type": "object", "properties": {
+        "example": {"type": "string"}, "default": {"type": "integer"},
+        "liste": {"type": "array", "items": {"type": "object", "properties": {
+            "ad": {"type": "string", "enum": ["a", "b"]}}}}}}
+    deep: dict = {}
+    for _ in range(60):
+        deep = {"items": deep}
+    big = {"type": "object", "properties": {f"alan_{i}": {"type": "string"} for i in range(900)}}
+    for bad in (deep, big):
+        with pytest.raises(AppError) as e:
+            manual_operation({"method": "post", "path": "/t", "description": "a" * 40, "body": bad})
+        assert e.value.code == "api_spec_invalid"
 
 
 def test_render_response():

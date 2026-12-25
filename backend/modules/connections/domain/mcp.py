@@ -6,13 +6,21 @@ ayrı listede, yalnızca kullanıcı onayıyla çalışır (ANAYASA §7.8, ADR-0
 """
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Sequence
+from typing import Any
 from uuid import UUID, uuid5
 
 from hisar_core.errors import AppError
 from hisar_core.text import clean_text, slugify
-from modules.connections.contract import CatalogServer, ConnectionStatus, McpConnection, McpTool
+from modules.connections.contract import (
+    TOOL_OVERHEAD_TOKENS,
+    CatalogServer,
+    ConnectionStatus,
+    McpConnection,
+    McpTool,
+)
 
 MAX_TOOLS_PER_CONNECTION = 200     # göç 0041 CHECK ile aynı; modele gideni seçim sınırlar (ADR-048)
 CONNECTION_NAME_MIN, CONNECTION_SLUG_MIN = 2, 3     # bağlantı adı ve kısa adı (MCP ve REST bağlantısı)
@@ -25,6 +33,13 @@ def connection_slug(name: str) -> str:
 
 
 CONTEXT_MAX = 1000
+SCHEMA_CHARS_PER_TOKEN = 3    # araç şeması boyutu tahmini: karakter / token
+
+
+def schema_tokens(input_schema: dict[str, Any] | None, description: str) -> int:
+    """Asistanın her istekte modele gönderdiği araç tanımının yaklaşık boyutu."""
+    return len(json.dumps(input_schema or {}, ensure_ascii=False) + description) // SCHEMA_CHARS_PER_TOKEN \
+        + TOOL_OVERHEAD_TOKENS
 
 
 def clean_context(raw: str | None) -> str | None:

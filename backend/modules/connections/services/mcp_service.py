@@ -42,7 +42,7 @@ from modules.connections.services.provisioning import (
     reserve,
     secret_context,
 )
-from modules.connections.services.tool_opening import ToolOpening, found
+from modules.connections.services.tool_opening import ToolOpening, found, stored_tools
 from modules.platform.contract import ChangeRequest
 
 log = logging.getLogger("hisar.mcp")
@@ -184,10 +184,18 @@ class McpService:
             connection = found(await uow.mcp.get(connection_id))
         if connection.status != ConnectionStatus.APPROVED:
             return connection, []
-        listed = await self._list(connection)
-        async with self._scope(actor.tenant_id) as uow:          # açılış = katalog yenileme (ADR-048)
-            await uow.mcp.save_catalog(connection_id, listed)
+        listed = await self._refresh(actor.tenant_id, connection)          # açılış = katalog yenileme (ADR-048)
         return connection, listed
+
+    async def _refresh(self, tenant_id: UUID, connection: McpConnection) -> list[McpTool]:
+        """Kataloğu yeniler: MCP araçları bağlı sistemden, REST uçları kayıttan (ağ çağrısı yok)."""
+        api = connection.kind == ConnectionKind.API
+        listed = [] if api else await self._list(connection)
+        async with self._scope(tenant_id) as uow:
+            if api:
+                listed = await stored_tools(uow, connection.id)
+            await uow.mcp.save_catalog(connection.id, listed)
+        return listed
 
     async def set_tools(self, actor: Principal, connection_id: UUID, tools: list[str],
                         write_tools: list[str] | None = None, approved: ChangeRequest | None = None) -> McpConnection:
@@ -255,12 +263,10 @@ class McpService:
         ok = failed = 0
         for c in connections:
             try:
-                listed = await self._list(c)
+                await self._refresh(tenant_id, c)
             except AppError:
                 failed += 1
                 continue
-            async with self._scope(tenant_id) as uow:
-                await uow.mcp.save_catalog(c.id, listed)
             ok += 1
         return ok, failed
 
@@ -283,7 +289,10 @@ class McpService:
             if connection.status != ConnectionStatus.PENDING:
                 raise AppError("mcp_already_reviewed", 409, f"Bağlantı zaten {connection.status}")
             if approve:                                                  # ulaşılabilir mi (vekil üzerinden)
-                await uow.mcp.save_catalog(connection_id, await self._list(connection))
+                listed = await self._list(connection)
+                if connection.kind == ConnectionKind.API:
+                    listed = await stored_tools(uow, connection_id)
+                await uow.mcp.save_catalog(connection_id, listed)
             await uow.mcp.set_status(connection_id, ConnectionStatus.APPROVED if approve else ConnectionStatus.REJECTED,
                                       note)
             if not approve:

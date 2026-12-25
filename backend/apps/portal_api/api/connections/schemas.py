@@ -10,9 +10,12 @@ from modules.connections.contract import (
     ApiSourceKind,
     ConnectionKind,
     ConnectionStatus,
+    HealthSource,
+    HealthStatus,
     IdentityMode,
     OperationKind,
     ProvisionStatus,
+    RuleOutcome,
 )
 
 
@@ -150,26 +153,41 @@ class McpConnectionOut(OutModel):
     provision_status: ProvisionStatus = ProvisionStatus.READY
 
 
+ApiParamType = Literal["string", "integer", "number", "boolean", "array"]
+ApiListItemType = Literal["string", "integer", "number"]
+ApiExample = str | bool | int | float
+
+
 class ApiParamIn(BaseModel):
-    name: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=200)
     location: Literal["path", "query"] = Field(alias="in")
-    type: Literal["string", "integer", "number", "boolean"] = "string"
+    # array: yalnızca sorguda, yinelenen anahtar (en çok 50 değer). Düzenlemede `null`: formun gösteremediği şema
+    # (`ApiParamOut.type` boş) olduğu gibi kalsın
+    type: ApiParamType | None = "string"
+    items: ApiListItemType | None = None        # listede öğe türü; yoksa string
     required: bool = False
     description: str = Field(default="", max_length=300)
+    # Sağlık denetiminin örnek değeri: skaler, parametrenin türünde, ≤ 200 karakter. Modele ve araç şemasına gitmez
+    example: ApiExample | None = None
 
     model_config = {"populate_by_name": True}
 
 
-class ApiManualOperationIn(BaseModel):
-    """Elle uç: model aracı açıklamadan seçer (≥ 40 karakter, docs/07)."""
+class ApiOperationUpdateIn(BaseModel):
+    """Ucun yeni hâli (tamamı). Ad değiştirilemez: anlam değişince sunucu yeni ad verir. `kind` yoksa ve yöntem aynıysa
+    sınıf korunur."""
     method: Literal["get", "head", "post", "put", "patch", "delete"]
     path: str = Field(min_length=1, max_length=300)
-    name: str | None = Field(default=None, max_length=64)
     description: str = Field(min_length=1, max_length=1000)
-    params: list[ApiParamIn] = Field(default_factory=list[ApiParamIn], max_length=30)
+    params: list[ApiParamIn] = Field(default_factory=list[ApiParamIn], max_length=100)
     body: dict[str, Any] | None = None
     body_required: bool = False
     kind: OperationKind | None = None
+
+
+class ApiManualOperationIn(ApiOperationUpdateIn):
+    """Elle uç: model aracı açıklamadan seçer (≥ 40 karakter, docs/07)."""
+    name: str | None = Field(default=None, max_length=64)
 
 
 class ApiSourceIn(BaseModel):
@@ -177,6 +195,24 @@ class ApiSourceIn(BaseModel):
     spec_text: str | None = Field(default=None, max_length=2_000_000)
     spec_url: str | None = Field(default=None, max_length=500)
     operations: list[ApiManualOperationIn] = Field(default_factory=list[ApiManualOperationIn], max_length=200)
+
+
+class ApiParamOut(OutModel):
+    name: str
+    location: Literal["path", "query"]
+    type: ApiParamType | None             # None: formun gösteremediği şema (OpenAPI); düzenlemede `null` gönder
+    items: ApiListItemType | None = None
+    required: bool
+    description: str
+    example: ApiExample | None = None     # yalnızca `connections.manage`
+
+
+class ApiOperationHealthOut(OutModel):
+    status: HealthStatus
+    reason: str | None                    # kısa kod
+    latency_ms: int | None
+    checked_at: datetime | None
+    source: HealthSource | None
 
 
 class ApiOperationOut(OutModel):
@@ -187,6 +223,31 @@ class ApiOperationOut(OutModel):
     kind: OperationKind
     params: list[str]
     has_body: bool
+    # Ayrıntı ve kayıt yanıtında dolu; önizlemede yok
+    parameters: list[ApiParamOut] | None = None
+    body_schema: dict[str, Any] | None = None
+    body_required: bool | None = None
+    health: ApiOperationHealthOut | None = None
+
+
+class ApiOperationRuleOut(OutModel):
+    """Adı bırakılan uca bağlı kurum kuralı ve ona ne olduğu."""
+    id: UUID
+    name: str
+    effect: Literal["allow", "approve", "deny", "auto", "second"]
+    outcome: RuleOutcome
+
+
+class ApiOperationSavedOut(OutModel):
+    operation: ApiOperationOut
+    renamed_from: str | None              # uç yeni ad aldıysa eski (eklemede istenen) ad
+    rules: list[ApiOperationRuleOut]
+    warnings: list[str]                   # girdide olmayan alana bakan kurallar
+
+
+class ApiOperationRemovedOut(OutModel):
+    name: str
+    rules: list[ApiOperationRuleOut]
 
 
 class ApiPreviewOut(OutModel):
@@ -262,8 +323,8 @@ class McpContextIn(BaseModel):
 
 
 class McpToolsIn(BaseModel):
-    tools: list[str] = Field(default_factory=list[str], max_length=50)
-    write_tools: list[str] | None = Field(default=None, max_length=50)   # yoksa değişmez
+    tools: list[str] = Field(default_factory=list[str], max_length=200)
+    write_tools: list[str] | None = Field(default=None, max_length=200)   # yoksa değişmez
 
 
 class LabelTextOut(OutModel):
