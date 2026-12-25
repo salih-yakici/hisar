@@ -271,6 +271,7 @@
   "API'den çağrıldığında yazma araçları verilmez.": "Write tools are not available when called from the API.",
   "Onaylı": "With approval",
   "Çalıştırma durur, uygulaman işlemi onaylar ya da reddeder (requires_action).": "The run pauses; your app approves or rejects the action (requires_action).",
+  "Artık açık değil": "No longer enabled",
   "Listede otomatik": "Automatic for selected",
   "Seçtiğin araçlar onaysız çalışır; diğerleri onay ister. Her işlem denetim kaydına yazılır.": "Selected tools run without approval; others need approval. Every action is audited.",
   "API'de yazma": "Writes over the API",

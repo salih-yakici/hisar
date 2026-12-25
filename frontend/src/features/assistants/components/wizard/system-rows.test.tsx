@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { ToolSource } from "@/features/assistants/components/wizard/tools-section"
 import { ToolsSection } from "@/features/assistants/components/wizard/tools-section"
 import type { WizardValues } from "@/features/assistants/schemas"
-import { newAssistantValues } from "@/features/assistants/wizard-values"
+import { definitionOf, newAssistantValues } from "@/features/assistants/wizard-values"
 import { ApiError } from "@/lib/api-error"
 import type { McpConnection } from "@/lib/mcp-connections/types"
 
@@ -51,7 +51,7 @@ function Harness({ initial, source }: { initial: Partial<WizardValues>; source?:
   return (
     <>
       <ToolsSection form={form} toolSource={source} />
-      <output>{JSON.stringify(shown)}</output>
+      <output data-saved={definitionOf(v, null).api_auto_tools?.join()}>{JSON.stringify(shown)}</output>
     </>
   )
 }
@@ -100,6 +100,39 @@ describe("bağlı sistemler", () => {
     await user.click(toggle("ERP: yazma işlemlerine izin ver"))
     expect(values()).toEqual([["erp", "jira"], true, ["jira"], "auto", ["jira_yaz"]])
     expect(screen.queryByRole("checkbox", { name: "erp_yaz" })).toBeNull()
+  })
+
+  it("otomatik listede artık açık olmayan ad işaretli görünür; kaldırılınca ötekiler korunarak kaydedilir", async () => {
+    const saved = { mcp: ["erp", "jira"], mcp_write: true, mcp_write_connections: null, api_write: "auto" as const }
+    const user = open({ ...saved, api_auto_tools: ["erp_eski", "jira_yaz"] })
+    const stale = screen.getByRole("checkbox", { name: "erp_eski Artık açık değil" })
+    expect(stale).toBeChecked()
+    expect(screen.getByRole("checkbox", { name: "jira_yaz" })).toBeChecked()
+    expect(values()).toEqual([["erp", "jira"], true, null, "auto", ["erp_eski", "jira_yaz"]]) // sessizce silinmez
+    await user.click(stale)
+    expect(screen.queryByRole("checkbox", { name: /erp_eski/ })).toBeNull()
+    expect(values()).toEqual([["erp", "jira"], true, null, "auto", ["jira_yaz"]])
+    expect(screen.getByRole("status")).toHaveAttribute("data-saved", "jira_yaz")
+  })
+
+  it("açık yazma aracı hiç kalmasa da eski ad görünür ve kip değiştirilebilir", async () => {
+    query.current = loaded([system("erp", "ERP", { write_tools: [] })])
+    const user = open({
+      mcp: ["erp"],
+      mcp_write: true,
+      mcp_write_connections: ["erp"],
+      api_write: "auto",
+      api_auto_tools: ["erp_eski"],
+    })
+    await user.click(screen.getByRole("checkbox", { name: "erp_eski Artık açık değil" }))
+    await user.click(screen.getByRole("radio", { name: /^Onaylı/ }))
+    expect(values()).toEqual([["erp"], true, ["erp"], "approve", []])
+  })
+
+  it("bağlantılar yüklenmeden hiçbir ad 'artık açık değil' sayılmaz", () => {
+    query.current = { isPending: true, isError: false, data: undefined }
+    open({ mcp: ["erp"], mcp_write: true, api_write: "auto", api_auto_tools: ["erp_yaz"] })
+    expect(screen.queryByText("Artık açık değil")).toBeNull()
   })
 
   it("seçilemeyen sistem nedeniyle pasif; reddedilen görünmez, seçili kalmışsa kapatılabilir", async () => {

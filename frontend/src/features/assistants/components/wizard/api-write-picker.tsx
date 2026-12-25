@@ -4,9 +4,11 @@ import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
 import { InlineError } from "@/components/shared/inline-error"
+import { StatusBadge } from "@/components/shared/status-badge"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
-/** `writeTools`: yazma izni açık sistemlerin yazan araçları. */
+/** `writeTools`: yazma izni açık sistemlerin yazan araçları. Otomatik listede olup artık açık olmayan ad (uç yeni ad aldı
+ * ya da kapandı) işaretli kalır: sunucu onunla kaydı reddeder, kaldırmak kullanıcının kararıdır. */
 export function ApiWritePicker({ form, writeTools }: { form: Form; writeTools: string[] }) {
   const { t } = useTranslation()
   const mode = useWatch({ control: form.control, name: "api_write" })
@@ -67,7 +69,7 @@ export function ApiWritePicker({ form, writeTools }: { form: Form; writeTools: s
                 )}
               </span>
               <div className="flex flex-wrap gap-3">
-                {writeTools.map((tool) => (
+                {[...writeTools, ...field.value.filter((x) => !writeTools.includes(x))].map((tool) => (
                   <label key={tool} className="flex items-center gap-2 font-mono text-label">
                     <input
                       type="checkbox"
@@ -79,7 +81,8 @@ export function ApiWritePicker({ form, writeTools }: { form: Form; writeTools: s
                         )
                       }
                     />
-                    {tool}
+                    {tool}{" "}
+                    {!writeTools.includes(tool) && <StatusBadge tone="warning">{t("Artık açık değil")}</StatusBadge>}
                   </label>
                 ))}
               </div>

@@ -55,6 +55,8 @@ export function ToolsSection({ toolSource, ...props }: ToolsSectionProps) {
   const writeTools = (connections.data ?? [])
     .filter((c) => writable.includes(c.slug))
     .flatMap((c) => c.write_tools ?? [])
+  // Açık yazma aracı kalmasa da otomatik kip görünür: listede kalan eski ad kaydı engeller
+  const showApiWrite = !!connections.data && writable.length > 0 && (writeTools.length > 0 || v.api_write === "auto")
   const showSystems = !connections.data || systems.length > 0 || !query.trim()
   return (
     <section aria-labelledby="capability-tool" className="rounded-xl border bg-card">
@@ -102,7 +104,7 @@ export function ToolsSection({ toolSource, ...props }: ToolsSectionProps) {
                 : t("Bağlı sistem yok. Kurum yöneticisi Araçlar sayfasından bağlayınca burada görünür.")}
             </p>
           )}
-          {writeTools.length > 0 && (
+          {showApiWrite && (
             <div className="border-t px-4 pt-1 pb-4 sm:px-5">
               <ApiWritePicker form={form} writeTools={writeTools} />
             </div>
