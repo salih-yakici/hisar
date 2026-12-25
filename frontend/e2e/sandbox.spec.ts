@@ -29,10 +29,9 @@ test("sandbox: kod çalıştırma anahtarı → sohbette kod adımı; ham ek kı
   expect(created.status()).toBe(201)
   const assistant = (await created.json()) as { id: string }
 
-  // Form: Yetenekler › Araçlar'da (bölüm kapalı başlar) satır seçili ve açıklamalı
+  // Form: Yetenekler › Araçlar'da anahtar açık ve açıklamalı
   await page.goto(`/assistants/${assistant.id}?step=capabilities`)
-  await page.getByRole("button", { name: /^Araçlar/ }).click()
-  const toggle = page.getByRole("checkbox", { name: "Kod çalıştırma (sandbox)" })
+  const toggle = page.getByRole("switch", { name: "Kod çalıştırma (sandbox)" })
   await expect(toggle).toBeChecked()
   await expect(page.getByText(/ağsız bir ortamda çalışır; veri binadan çıkmaz/)).toBeVisible()
   await expectNoHorizontalScroll(page)

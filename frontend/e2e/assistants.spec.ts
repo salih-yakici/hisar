@@ -49,7 +49,7 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   // ② Bilgi tabanı boş geçilebilir · ③ Yetenekler: skill ekle
   await next()
   await expect(page).toHaveURL(/step=capabilities/)
-  // Gruplar kapalı başlar: başlığa tıklayınca seçenekler açılır
+  // Skill'ler kapalı başlar: başlığa tıklayınca seçenekler açılır
   await expect(page.getByRole("checkbox", { name: /Kısa ve doğrudan/ })).toBeHidden()
   await page.getByRole("button", { name: /^Skill'ler/ }).click()
   await page.getByRole("checkbox", { name: /Kısa ve doğrudan/ }).check()
