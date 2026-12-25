@@ -62,6 +62,23 @@ describe("hata kodu eşlemesi", () => {
     }
   })
 
+  it("soru önerisi (SOS): belge yok ile yeterli metin yok ayrı iletiler, İngilizcesi var", async () => {
+    expect(messageForCode("eval_no_documents")).toBe(
+      "Asistanın bağlı koleksiyonlarında hazır doküman yok. Önce doküman yükle ve asistana bağla."
+    )
+    expect(errorMessage(new ApiError(422, "eval_no_text", "r"))).toBe(
+      "Bağlı dokümanlarda soru çıkarmaya yetecek metin yok. Daha ayrıntılı bir doküman bağla ya da soruları elle ekle."
+    )
+    await setLanguage("en")
+    try {
+      expect(messageForCode("eval_no_text")).toBe(
+        "The connected documents don't have enough text to suggest questions. Connect a more detailed document or add questions manually."
+      )
+    } finally {
+      await setLanguage("tr")
+    }
+  })
+
   it("sohbette resim kodları (GR): kaynak docs/03'e eklemeden önce Türkçe karşılığı var", () => {
     expect(messageForCode("image_input_unsupported")).toBe(
       "Bu asistan resim okuyamıyor. Resmi kaldır ya da resim okuyabilen bir asistan seç."
