@@ -8,7 +8,7 @@ import { RetrievalCard } from "@/features/assistants/components/wizard/retrieval
 import { CheckRow } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
-import { DOCUMENT_TOOLS } from "@/features/assistants/tools"
+import { DOCUMENT_TOOLS } from "@/lib/builtin-tools"
 
 export function DocumentTools({ form }: { form: Form }) {
   const { t } = useTranslation()

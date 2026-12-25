@@ -17,7 +17,7 @@ import { cn } from "cn"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { formatDate } from "@/lib/format"
 import { isNewTemplate } from "../templates"
-import { TOOLS } from "../tools"
+import { TOOLS } from "@/lib/builtin-tools"
 import type { Template } from "../types"
 
 const toolLabel = (name: string) => TOOLS.find((x) => x.name === name)?.label ?? name

@@ -9,7 +9,7 @@ import { useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { CheckRow } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
-import { PRESENTATION_TOOL } from "@/features/assistants/tools"
+import { PRESENTATION_TOOL } from "@/lib/builtin-tools"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { StatusBadge } from "@/components/shared/status-badge"
 

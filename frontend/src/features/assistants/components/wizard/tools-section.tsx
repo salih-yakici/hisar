@@ -4,7 +4,7 @@
 import { Controller, useWatch } from "react-hook-form"
 import { WrenchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { CALCULATE_TOOLS, PRESENTATION_TOOL } from "@/features/assistants/tools"
+import { CALCULATE_TOOLS, PRESENTATION_TOOL } from "@/lib/builtin-tools"
 import { BrowserCard } from "@/features/assistants/components/wizard/browser-card"
 import { CodeExecCard } from "@/features/assistants/components/wizard/code-exec-card"
 import { PresentationCard } from "@/features/assistants/components/wizard/presentation-card"
