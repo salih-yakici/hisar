@@ -1008,6 +1008,22 @@ Güvenlik ağları: kaynak modelden değil pasajdan gelir; olmazsa olmaz ifade h
 birebir geçmeli (yoksa doğru kısa cevap kesin kontrolden düşer); düzenleyicide zaten olan soru elenir.
 Yerel 14B ölçümü: İK koleksiyonunda 5/5 öneri, 12–40 sn.
 
+**Ek (SOS, 2026-12-25; düz metin yoksa öteki parçalar; plan `docs/planlar/SOS.md` sürüm 1 @ 5b80b913, kayıt
+`docs/denetim/2026-12-25-sos.md`).** Yukarıdaki "≥ 120 karakter, tablo/dipnot hariç" kuralı tercih oldu, kesin süzgeç
+değil.
+
+- **Karar.** Koleksiyonlarda uygun düz metin varsa yalnızca o kullanılır (değişmedi). Hiç yoksa tablo, dipnotla başlayan
+  metin ve kısa parçalar kullanılır. 40 karakterden kısa parça modele gitmez. Hazır belge var ama yeterli metin yoksa
+  `eval_no_text` (422) döner ve model çağrılmaz; `eval_no_documents` yalnızca hazır belge yokken döner.
+- **Gerekçe.** Yalnızca tablolu belgesi olan asistanda öneri hiç çalışmıyor, ileti de yanlışlıkla "belge yok" diyordu.
+  Tablo parçası başlık satırını taşır; soru çıkarmaya elverişli olması beklenir, ölçülmedi.
+- **Reddedilenler.** Süzgeci kaldırıp yalnızca sıralamak: karışık koleksiyonda tablo, düz metnin yanına girer. Servisten
+  ikinci çağrı ve yeni parametre: sözleşmenin bütün uygulayıcılarını değiştirir, tek sorgu yeter.
+- **Sınır.** 40 ölçülmemiş, önerilen değerdir; uzunluk çizgi ve boşlukları da sayar. Tablodan gelen önerinin kalitesi
+  ölçülmedi.
+- **Geri dönüş koşulu.** Sunucu denemesinde tablodan gelen önerilerin çoğu yanlış satır ya da sütuna dayanırsa
+  yedek yol kapatılır (yalnızca düz metin; ötekilerde `eval_no_text`) ya da eşik ve istem ayrı işte ele alınır.
+
 **Geri dönüş koşulu.** Eşzamanlı koşu ihtiyacı web sürecini zorlarsa (yanıt süresi alarmı) işçi aynı imajla
 ayrı servise taşınır; master key ihtiyacı için yalnızca o servise verilir ve Z4 testi güncellenir.
 
