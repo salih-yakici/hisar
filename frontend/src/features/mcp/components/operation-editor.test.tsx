@@ -1,6 +1,6 @@
 /** REST ucunun formu (ARC, Kabul 3): ekleme, cURL, gövde, anlam değişimi, sonuç ve hata. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -42,7 +42,7 @@ const WRITE: ApiOperation = {
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
 }
-type Call = { method: string; path: string; body: unknown }
+type Call = { method: string; path: string; body: unknown; key: string | null }
 /** Yazma isteklerini kaydeder; `reply` yöntem ve yola göre yanıt. */
 function stubApi(reply: (call: Call) => Response) {
   const calls: Call[] = []
@@ -60,8 +60,9 @@ function stubApi(reply: (call: Call) => Response) {
     vi.fn((url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET"
       if (method === "GET") return Promise.resolve(json(200, []))
+      const key = new Headers(init?.headers).get("Idempotency-Key")
       const text = typeof init?.body === "string" ? init.body : "null"
-      const call = { method, path: url.replace(/^.*\/mcp/, "/mcp"), body: JSON.parse(text) as unknown }
+      const call = { method, path: url.replace(/^.*\/mcp/, "/mcp"), body: JSON.parse(text) as unknown, key }
       calls.push(call)
       return Promise.resolve(reply(call))
     })
@@ -116,7 +117,7 @@ describe("uç ekle", () => {
     expect(calls[0].body).toHaveProperty("params", [
       expect.objectContaining({ name: "kod", in: "path", example: "TR-1" }),
     ])
-    expect(calls[1]).toEqual({
+    expect(calls[1]).toMatchObject({
       method: "PUT",
       path: "/mcp/connections/c-1/tools",
       body: { tools: ["urun_stogu", "stok"], write_tools: ["talep_ac"] },
@@ -177,6 +178,37 @@ describe("uç ekle", () => {
       body: { type: "object", properties: { konu: { type: "string" } }, required: ["konu"] },
       body_required: true,
     })
+  })
+
+  it("tekrarlanan gönderimde Idempotency-Key aynı, yeni açılan formda başka", async () => {
+    let fail = true
+    const calls = stubApi(() =>
+      fail
+        ? json(500, { error: { code: "internal_error", message: "x", request_id: "r" } })
+        : saved({ name: "stok", kind: "read" })
+    )
+    const pending = { ...CONNECTION, status: "pending" as const }
+    const fill = () => {
+      fireEvent.change(screen.getByLabelText("Yöntem ve yol"), { target: { value: "/stok" } })
+      fireEvent.change(screen.getByLabelText("Ne yapar?"), { target: { value: DESCRIPTION } })
+    }
+    const onDone = open(null, pending)
+    fill()
+    await userEvent.dblClick(screen.getByRole("button", { name: "Ucu ekle" }))
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    fail = false
+    await userEvent.click(screen.getByRole("button", { name: "Ucu ekle" }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(calls.length).toBeGreaterThan(1)
+    expect(calls[0].key).toMatch(/^[\w-]{8,200}$/)
+    expect(new Set(calls.map((c) => c.key)).size).toBe(1)
+    cleanup()
+    open(null, pending)
+    fill()
+    const sent = calls.length
+    await userEvent.click(screen.getByRole("button", { name: "Ucu ekle" }))
+    await waitFor(() => expect(calls).toHaveLength(sent + 1))
+    expect(calls[sent].key).not.toBe(calls[0].key)
   })
 
   it("onaysız bağlantıda açma anahtarı yok, araç isteği gitmez", async () => {

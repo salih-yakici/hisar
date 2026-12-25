@@ -58,11 +58,22 @@ export const apiDetailQueryOptions = (id: string) =>
   })
 const operationsUrl = (id: string, name?: string) =>
   `/mcp/api/connections/${encodeURIComponent(id)}/operations${name ? `/${encodeURIComponent(name)}` : ""}`
-/** Uç ekle (`name` yok) ya da düzenle: ucun tamamı gider. Anlamı değişen uca sunucu yeni ad verir (`renamed_from`). */
-export const saveOperation = ({ id, name, body }: { id: string; name?: string; body: ApiOperationInput }) =>
+/** Uç ekle (`name` yok) ya da düzenle: ucun tamamı gider. Anlamı değişen uca sunucu yeni ad verir (`renamed_from`).
+ * `idempotencyKey` yalnız eklemede gider: tekrarlanan istek ikinci uç açmaz. */
+export const saveOperation = ({
+  id,
+  name,
+  body,
+  idempotencyKey,
+}: {
+  id: string
+  name?: string
+  body: ApiOperationInput
+  idempotencyKey: string
+}) =>
   name
     ? api.put<ApiOperationSaved>(operationsUrl(id, name), body)
-    : api.post<ApiOperationSaved>(operationsUrl(id), body)
+    : api.post<ApiOperationSaved>(operationsUrl(id), body, idempotent(idempotencyKey))
 export const deleteOperation = ({ id, name }: { id: string; name: string }) =>
   api.delete<ApiOperationRemoved>(operationsUrl(id, name))
 export const saveApiCredentials = ({

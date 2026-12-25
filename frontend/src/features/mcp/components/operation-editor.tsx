@@ -40,6 +40,8 @@ export function OperationEditor({
   const formId = useId()
   const save = useSaveOperation()
   const openTools = useUpdateTools()
+  // Aynı formun tekrarı tek uç (Idempotency-Key); kayıttan sonra yenilenir
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const [schema] = useState(() => operationSchemaFor(operation))
   const [result, setResult] = useState<{ saved: ApiOperationSaved; openError: unknown } | null>(null)
   const form = useForm<OperationFormValues>({
@@ -77,7 +79,9 @@ export function OperationEditor({
   const submit = form.handleSubmit(async (v) => {
     let saved: ApiOperationSaved
     try {
-      saved = await save.mutateAsync({ id: connection.id, name: operation?.name, body: operationBody(v, operation) })
+      const body = operationBody(v, operation)
+      saved = await save.mutateAsync({ id: connection.id, name: operation?.name, body, idempotencyKey })
+      setIdempotencyKey(crypto.randomUUID())
     } catch (error) {
       if (error instanceof ApiError && error.code === "api_spec_invalid")
         form.setError("root", {
@@ -103,7 +107,7 @@ export function OperationEditor({
         <button
           type="button"
           onClick={onDone}
-          className="inline-flex min-h-6 w-fit items-center gap-1 rounded-md text-label text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="inline-flex min-h-6 w-fit items-center gap-1 rounded-md text-label text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11"
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Uçlar")}
         </button>
