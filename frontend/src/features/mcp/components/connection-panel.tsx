@@ -39,6 +39,12 @@ export function ConnectionPanel({
 }) {
   // Uç formu aynı panelde açılır (`null`: yeni uç, `undefined`: kapalı); kayıttan sonra ayrıntıya dönülür
   const [editing, setEditing] = useState<ApiOperation | null>()
+  // Formdan dönünce odak açan satıra (ya da "Uç ekle"ye) gelir
+  const [returnTo, setReturnTo] = useState<string | null>()
+  const edit = (operation: ApiOperation | null) => {
+    setReturnTo(operation?.name ?? null)
+    setEditing(operation)
+  }
   const width = editing !== undefined ? "form" : connection.kind === "api" ? "api" : "mcp"
   return (
     <SidePanel
@@ -48,7 +54,7 @@ export function ConnectionPanel({
       className={cn("gap-0 data-[side=right]:w-full", WIDTHS[width])}
     >
       {editing === undefined ? (
-        <Details connection={connection} usedBy={usedBy} onEdit={setEditing} />
+        <Details connection={connection} usedBy={usedBy} onEdit={edit} returnTo={returnTo} />
       ) : (
         <OperationEditor connection={connection} operation={editing} onDone={() => setEditing(undefined)} />
       )}
@@ -60,10 +66,12 @@ function Details({
   connection,
   usedBy,
   onEdit,
+  returnTo,
 }: {
   connection: McpConnection
   usedBy: ReactNode
   onEdit: (operation: ApiOperation | null) => void
+  returnTo?: string | null
 }) {
   const { t } = useTranslation()
   return (
@@ -89,7 +97,7 @@ function Details({
           </div>
           <Facts connection={connection} />
         </div>
-        <OperationList connection={connection} onEdit={onEdit} />
+        <OperationList connection={connection} onEdit={onEdit} returnTo={returnTo} />
         {usedBy}
       </div>
       <SidePanelFooter className="border-t">

@@ -60,7 +60,7 @@ export function InputRow({
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <label className="flex min-h-8 items-center gap-2 text-sm">
+        <label className="flex min-h-8 items-center gap-2 text-sm max-md:min-h-11">
           <input
             type="checkbox"
             className="size-4 accent-[var(--primary)]"
@@ -70,7 +70,14 @@ export function InputRow({
           {t("Zorunlu")}
         </label>
         {!fromPath && (
-          <Button type="button" size="icon" variant="ghost" onClick={onRemove} aria-label={t("Satırı sil")}>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="max-md:size-11"
+            onClick={onRemove}
+            aria-label={t("Satırı sil")}
+          >
             <XIcon aria-hidden />
           </Button>
         )}

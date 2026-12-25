@@ -62,7 +62,7 @@ function BackButton({ toCatalog, onBack }: { toCatalog: boolean; onBack: () => v
     <button
       type="button"
       onClick={onBack}
-      className="inline-flex min-h-6 w-fit items-center gap-1 rounded-md text-label text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="inline-flex min-h-6 w-fit items-center gap-1 rounded-md text-label text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11"
     >
       <ArrowLeftIcon aria-hidden className="size-3.5" /> {toCatalog ? t("Hazır sistemler") : t("Araç ekle")}
     </button>

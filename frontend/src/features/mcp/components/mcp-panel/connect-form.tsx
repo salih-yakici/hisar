@@ -125,7 +125,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
               id="mcp-address"
               {...aria}
               maxLength={300}
-              className="font-mono text-label"
+              className="font-mono md:text-label"
               placeholder="https://"
               {...form.register("url")}
             />

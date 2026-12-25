@@ -58,7 +58,7 @@ export function CurlFill({ baseUrl, onFill }: { baseUrl: string; onFill: (draft:
                 rows={3}
                 spellCheck={false}
                 autoComplete="off"
-                className="bg-background font-mono text-xs"
+                className="bg-background font-mono md:text-xs"
                 translate="no"
                 placeholder={`curl -X POST ${baseUrl.replace(/\/+$/, "")}/… -d '{…}'`}
                 value={text}

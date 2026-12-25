@@ -6,6 +6,7 @@ import { useWatch } from "react-hook-form"
 import { CalculatorIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { ErrorState } from "@/components/shared/error-state"
 import { InlineError } from "@/components/shared/inline-error"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
@@ -89,7 +90,9 @@ export function ToolsSection({ toolSource, ...props }: ToolsSectionProps) {
               <LoadingSkeleton rows={2} />
             </div>
           ) : connections.isError ? (
-            <InlineError className="px-4 pb-4 sm:px-5" error={connections.error} />
+            <div className="px-4 pb-4 sm:px-5">
+              <ErrorState error={connections.error} onRetry={() => void connections.refetch()} />
+            </div>
           ) : systems.length > 0 ? (
             <SystemRows form={form} connections={connections.data} shown={systems} health={toolSource?.health} />
           ) : (

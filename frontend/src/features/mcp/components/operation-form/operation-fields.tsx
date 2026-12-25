@@ -138,7 +138,7 @@ export function OperationFields({
         <div className="flex items-start gap-3 rounded-lg border p-3">
           <Switch
             id={`${uid}-open`}
-            className="mt-0.5"
+            className="relative mt-0.5 after:absolute after:-inset-3.5"
             checked={opens}
             aria-describedby={`${uid}-open-help`}
             onCheckedChange={(on) => form.setValue("open", on, { shouldDirty: true })}

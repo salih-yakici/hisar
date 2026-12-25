@@ -179,6 +179,10 @@ describe("Araçlar listesi", () => {
     const row = (await screen.findByText("Stok miktarı")).closest("li")
     expect(row).toHaveTextContent("GET /stok/{kod}")
     expect(row).toHaveTextContent("Kapalı")
+    // Formdan dönünce klavye kullanıcısı aynı satırdan sürer
+    await userEvent.click(screen.getByRole("button", { name: /GET \/stok/ }))
+    await userEvent.click(screen.getByRole("button", { name: "Vazgeç" }))
+    expect(screen.getByRole("button", { name: /GET \/stok/ })).toHaveFocus()
   })
 
   it("yerleşik araç: kurumda kapalı arama ile kurulumda kapalı tarayıcı ayrı; okunamayan ayar 'açık' görünmez", async () => {
@@ -271,6 +275,7 @@ describe("REST API uçları", () => {
     expect(screen.getByLabelText("Yöntem ve yol")).toHaveFocus()
     await userEvent.click(screen.getByRole("button", { name: "Vazgeç" }))
     expect(screen.getByRole("dialog", { name: "Depo stok" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Uç ekle" })).toHaveFocus()
   })
 })
 

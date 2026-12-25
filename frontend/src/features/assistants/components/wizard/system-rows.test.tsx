@@ -74,6 +74,10 @@ describe("bağlı sistemler", () => {
     await user.click(toggle("Jira: yazma işlemlerine izin ver"))
     expect(values()).toEqual([["jira"], true, ["jira"], "off", []])
     expect(screen.getByRole("radiogroup", { name: "API'de yazma" })).toBeInTheDocument()
+    // Klavye sırası: önce sistemin anahtarı, sonra onun yazma izni
+    toggle("Jira").focus()
+    await user.tab()
+    expect(write("Jira")).toHaveFocus()
   })
 
   it("eski asistan: hepsi açık görünür; sistem eklenince eskiler açık kalır, yeni kapalı (A-T8)", async () => {
@@ -149,10 +153,14 @@ describe("yükleniyor, boş, hata ve yeni araç", () => {
     expect(screen.getByText(/Kurum yöneticisi Araçlar sayfasından/)).toBeInTheDocument()
   })
 
-  it("sorgu hatasında boş metni değil hata görünür (hata ≠ boş)", () => {
-    query.current = { isPending: false, isError: true, error: new ApiError(403, "forbidden", null), data: undefined }
-    open()
+  it("sorgu hatasında boş metni değil hata görünür (hata ≠ boş); tekrar denenir", async () => {
+    const refetch = vi.fn()
+    const error = new ApiError(403, "forbidden", null)
+    query.current = { isPending: false, isError: true, error, data: undefined, refetch }
+    const user = open()
     expect(screen.getByRole("alert")).toHaveTextContent("Bu işlem için yetkin yok")
     expect(screen.queryByText(/Bağlı sistem yok/)).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Tekrar dene" }))
+    expect(refetch).toHaveBeenCalledOnce()
   })
 })

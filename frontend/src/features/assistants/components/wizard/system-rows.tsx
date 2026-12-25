@@ -85,6 +85,7 @@ export function SystemRows({
               </span>
             </div>
             <Switch
+              className="relative after:absolute after:-inset-3.5"
               aria-label={t("{{name}}: yazma işlemlerine izin ver", { name: c.name })}
               aria-describedby={`${id}-write-help`}
               checked={writable.includes(c.slug)}

@@ -23,7 +23,7 @@ export function UsedBy({ assistants }: { assistants: Assistant[] | null }) {
               <Link
                 to="/assistants/$assistantId"
                 params={{ assistantId: a.id }}
-                className="inline-flex min-h-6 items-center break-words text-primary underline-offset-2 hover:underline"
+                className="inline-flex min-h-6 items-center break-words text-primary underline-offset-2 hover:underline max-md:min-h-11"
               >
                 {a.name}
               </Link>

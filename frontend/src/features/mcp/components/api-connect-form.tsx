@@ -163,7 +163,7 @@ export function ApiConnectForm({ onDone }: { onDone: (connection: McpConnection)
         {(aria) => <Textarea id={`${uid}-ctx`} rows={2} maxLength={1000} {...aria} {...form.register("context")} />}
       </FormField>
       {errors.root && <InlineError>{errors.root.message}</InlineError>}
-      <Button type="submit" disabled={connect.isPending || !apiConnectSchema.safeParse(values).success}>
+      <Button type="submit" disabled={connect.isPending}>
         {connect.isPending ? t("Bağlanıyor…") : t("Bağla")}
       </Button>
     </form>

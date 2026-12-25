@@ -48,7 +48,8 @@ export function SpecSource({
         onPreview(r)
         form.setValue(
           "selected",
-          r.operations.filter((o) => o.kind !== "destructive").map((o) => o.name)
+          r.operations.filter((o) => o.kind !== "destructive").map((o) => o.name),
+          { shouldValidate: form.formState.isSubmitted }
         )
         onKinds({})
         if (!form.getValues("base_url") && r.servers.length) form.setValue("base_url", r.servers[0])
@@ -132,7 +133,7 @@ export function SpecSource({
             <Textarea
               id={`${uid}-spec`}
               rows={6}
-              className="font-mono text-xs"
+              className="font-mono md:text-xs"
               {...aria}
               {...form.register("spec_text", { onChange: sourceChanged })}
             />

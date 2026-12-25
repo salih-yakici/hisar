@@ -45,7 +45,7 @@ export function HealthSummary({ connections }: { connections: McpConnection[] })
           </span>
         ))}
       </p>
-      <Button size="sm" variant="ghost" disabled={check.isPending} onClick={run}>
+      <Button size="sm" variant="ghost" className="ml-auto" disabled={check.isPending} onClick={run}>
         {check.isPending ? t("Denetleniyor…") : t("Şimdi denetle")}
       </Button>
     </div>

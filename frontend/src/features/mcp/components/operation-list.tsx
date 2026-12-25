@@ -18,10 +18,12 @@ interface Props {
   connection: McpConnection
   /** REST ucunun formunu açar; `null` yeni uç */
   onEdit: (operation: ApiOperation | null) => void
+  /** Formundan dönülen uç (`null` yeni uç): odak onun düğmesine gelir */
+  returnTo?: string | null
 }
 
-export function OperationList({ connection, onEdit }: Props) {
-  if (connection.kind === "api") return <ApiOperations connection={connection} onEdit={onEdit} />
+export function OperationList({ connection, onEdit, returnTo }: Props) {
+  if (connection.kind === "api") return <ApiOperations connection={connection} onEdit={onEdit} returnTo={returnTo} />
   return <OpenTools connection={connection} />
 }
 
@@ -59,7 +61,7 @@ function OpenTools({ connection }: { connection: McpConnection }) {
 }
 
 /** REST uçları: satır uç formunu açar. */
-function ApiOperations({ connection, onEdit }: Props) {
+function ApiOperations({ connection, onEdit, returnTo }: Props) {
   const { t } = useTranslation()
   const detail = useApiDetail(connection.id)
   if (detail.isPending) return <LoadingSkeleton rows={2} />
@@ -69,7 +71,7 @@ function ApiOperations({ connection, onEdit }: Props) {
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{t("Uçlar ({{count}})", { count: operations.length })}</h3>
-        <Button size="sm" onClick={() => onEdit(null)}>
+        <Button size="sm" autoFocus={returnTo === null} onClick={() => onEdit(null)}>
           <PlusIcon aria-hidden /> {t("Uç ekle")}
         </Button>
       </div>
@@ -83,6 +85,7 @@ function ApiOperations({ connection, onEdit }: Props) {
             <li key={op.name}>
               <button
                 type="button"
+                autoFocus={returnTo === op.name}
                 onClick={() => onEdit(op)}
                 className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-[background-color] duration-150 outline-none hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
               >
