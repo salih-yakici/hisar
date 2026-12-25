@@ -66,9 +66,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 async function previewed() {
   renderIn(<ApiConnectForm onDone={vi.fn()} />)
+  await userEvent.click(screen.getByRole("radio", { name: /OpenAPI belgem var/ }))
   await userEvent.type(screen.getByRole("textbox", { name: "OpenAPI adresi" }), "https://api.kurum.test/openapi.json")
   await userEvent.click(screen.getByRole("button", { name: "İşlemleri göster" }))
-  await screen.findByLabelText("Temel adres")
+  await screen.findByRole("checkbox", { name: "list_people işlemini al" })
 }
 
 describe("ApiConnectForm › form doğrulaması", () => {
@@ -101,6 +102,22 @@ describe("ApiConnectForm › form doğrulaması", () => {
       selected: ["list_people"],
       source: { kind: "openapi", spec_url: "https://api.kurum.test/openapi.json" },
     })
+  })
+})
+
+describe("ApiConnectForm › uçsuz kayıt", () => {
+  it("uçlar sonra eklenecekse ad ve adres yeter; oluşan bağlantı ayrıntısı açılsın diye döner", async () => {
+    const created = { id: "c-9", provision_status: "ready" }
+    const bodies = stubApi(() => json(201, created))
+    const onDone = vi.fn()
+    renderIn(<ApiConnectForm onDone={onDone} />)
+    const submit = screen.getByRole("button", { name: "Bağla" })
+    expect(submit).toBeDisabled()
+    await userEvent.type(screen.getByLabelText("Bağlantı adı"), "Depo")
+    await userEvent.type(screen.getByLabelText("Temel adres"), "https://api.kurum.test/v1")
+    await userEvent.click(submit)
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith(created))
+    expect(bodies[0]).toMatchObject({ source: { kind: "manual", operations: [] }, selected: null, kinds: {} })
   })
 })
 

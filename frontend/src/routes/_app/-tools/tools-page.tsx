@@ -49,6 +49,8 @@ function ManagedTools() {
   const connections = useMcpConnections()
   // Açık ekleme paneli ve başladığı adım (Hazır sistemler sekmesinden gelince o kartın formu)
   const [adding, setAdding] = useState<AddStep | null>(null)
+  // Ayrıntısı açık araç: bağlantı kimliği ya da yerleşik ad
+  const [open, setOpen] = useState<string | null>(null)
   const go = (search: z.infer<typeof searchSchema>) => void navigate({ search, replace: true })
   const showList = () => go({ tab: "connections" })
   return (
@@ -73,7 +75,13 @@ function ManagedTools() {
           <TabsTrigger value="rules">{t("Kurallar")}</TabsTrigger>
         </TabsList>
         <TabsContent value="connections" className="pt-2">
-          <ToolList type={type} onType={(next) => go({ tab, type: next })} onAdd={() => setAdding("type")} />
+          <ToolList
+            type={type}
+            onType={(next) => go({ tab, type: next })}
+            open={open}
+            onOpen={setOpen}
+            onAdd={() => setAdding("type")}
+          />
         </TabsContent>
         <TabsContent value="catalog" className="pt-2">
           <McpCatalog
@@ -91,8 +99,9 @@ function ManagedTools() {
         <AddPanel
           initial={adding}
           onClose={() => setAdding(null)}
-          onDone={() => {
+          onDone={(connection) => {
             setAdding(null)
+            setOpen(connection?.id ?? null)
             showList()
           }}
         />

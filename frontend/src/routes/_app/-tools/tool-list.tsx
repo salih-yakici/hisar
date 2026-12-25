@@ -34,10 +34,15 @@ type TypeFilter = (typeof TYPE_FILTERS)[number]
 export function ToolList({
   type,
   onType,
+  open,
+  onOpen,
   onAdd,
 }: {
   type?: TypeFilter
   onType: (type: TypeFilter | undefined) => void
+  /** Ayrıntısı açık araç: bağlantı kimliği ya da yerleşik ad */
+  open: string | null
+  onOpen: (id: string | null) => void
   onAdd: () => void
 }) {
   const { t } = useTranslation()
@@ -47,7 +52,6 @@ export function ToolList({
   const assistants = useAssistants(can(me, "studio.assistants.view"))
   const states = useBuiltinStates(me)
   const [query, setQuery] = useState("")
-  const [open, setOpen] = useState<string | null>(null) // açık paneldeki araç: bağlantı kimliği ya da yerleşik ad
 
   /** Kişinin tanımını görebildiği, arşivde olmayan asistanlar; liste yoksa `null` */
   const usersOf = (uses: (d: Assistant["definition"]) => boolean) =>
@@ -113,7 +117,7 @@ export function ToolList({
                   description={descriptionOf(c)}
                   state={<ConnectionState connection={c} />}
                   users={usersOfConnection(c)?.length ?? null}
-                  onOpen={() => setOpen(c.id)}
+                  onOpen={() => onOpen(c.id)}
                 />
               ))}
             </ul>
@@ -151,7 +155,7 @@ export function ToolList({
                 description={t(x.description)}
                 state={<BuiltinState state={states[x.id]} />}
                 users={usersOf(x.usedIn)?.length ?? null}
-                onOpen={() => setOpen(x.id)}
+                onOpen={() => onOpen(x.id)}
               />
             ))}
           </ul>
@@ -179,7 +183,7 @@ export function ToolList({
         <ConnectionPanel
           connection={openConnection}
           usedBy={<UsedBy assistants={usersOfConnection(openConnection)} />}
-          onClose={() => setOpen(null)}
+          onClose={() => onOpen(null)}
         />
       )}
       {openBuiltin && (
@@ -187,7 +191,7 @@ export function ToolList({
           tool={openBuiltin}
           state={states[openBuiltin.id]}
           usedBy={<UsedBy assistants={usersOf(openBuiltin.usedIn)} />}
-          onClose={() => setOpen(null)}
+          onClose={() => onOpen(null)}
         />
       )}
     </div>

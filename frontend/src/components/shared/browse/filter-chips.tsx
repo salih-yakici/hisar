@@ -5,6 +5,7 @@ export interface FilterOption {
   value: string
   label: string
   count?: number
+  disabled?: boolean
 }
 
 export function FilterChips({
@@ -29,9 +30,10 @@ export function FilterChips({
           type="button"
           role="radio"
           aria-checked={value === o.value}
+          disabled={o.disabled}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-7 rounded-full border px-2.5 text-xs transition-[background-color,border-color,color] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            "h-7 rounded-full border px-2.5 text-xs transition-[background-color,border-color,color] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
             value === o.value
               ? "border-primary bg-primary/10 font-medium text-primary"
               : "bg-card text-muted-foreground hover:text-foreground"

@@ -868,7 +868,7 @@ altında ölçüm zamanı ve süresi; ucu olmayan API'de "Uç yok", kişisel hes
 çalışır". Kart başlığında sayılı özet ve **Şimdi denetle** (listedeki kurum hesaplı bağlantıların hepsi); ayrıntı panelinde
 nedeni, tek bağlantı için **Şimdi denetle** ve denenmeyen uçların nedeni. Yazan uç denetim için çağrılmaz.
 **Araç ekle** sağdan panelde: tür seçimi — **Hazır sistem** (bağlanabilir sistemlerin listesi, bağlı olan işaretli), **MCP
-sunucusu** (adres + belirteç), **REST API** (OpenAPI ya da elle uç) — sonra o türün formu; geri düğmesi bir önceki adıma döner.
+sunucusu** (adres + belirteç), **REST API** — sonra o türün formu; geri düğmesi bir önceki adıma döner.
 **Hazır sistemler** göz atma düzeninde: arama, kategori / barındırma (Kurum içi, Bulut) / durum (Bağlı, Bağlanabilir,
 Yakında) süzgeci; kart: logo, ad, satıcı · kategori, barındırma rozeti, bağlıysa "Bağlı", bulutta "Veri dışarı çıkar";
 ızgaranın başında "Sistemin listede yok mu?" (kendi sunucun, REST API). Önizleme: açıklama, kimlik türü, veri uyarısı,
@@ -967,12 +967,16 @@ yalnızca ilgili araçları görür" notu. Sohbet adımında "Araç aradı: “�
 (owner/admin) **Webhook bildirimleri**: adres + olaylar, sır bir kez (Kopyala, "Kaydettim"), satırda durum rozeti,
 son teslim, Deneme gönder / Sırrı yenile / Son teslimler / Sil, askıdaysa Etkinleştir.
 
-**REST API (H11, ADR-051):** Marketplace'te "Kurumunun sunucularında" grubunda "REST API bağla" kartı. Pencere:
-ad → kaynak (OpenAPI adresi / dosyası / metni ya da "Uçları elle tanımla": yöntem, yol — yoldaki `{parametre}`
-otomatik eklenir —, açıklama ≥ 40, sorgu parametreleri, "JSON gövde alır") → "İşlemleri göster" (işlem kartı:
-ad, yöntem + yol, açıklama, sınıf rozeti Okuma / Yazma · onaylı / Yıkıcı · açılamaz, yalnızca daraltan sınıf seçimi;
-yıkıcılar seçilmez; uyarılar) → temel adres (spec'ten önerilir) → kimlik (yok / bearer / başlıkta ya da sorguda API
-anahtarı / basic) → bağlantı bilgisi → Bağla ("operatör onayından sonra araçlarını açabilirsin"). Ayrıntı panelinde
+**REST API (H11, ADR-051; ARC):** Araç ekle › REST API: ad → temel adres (sonradan değişmez) → kimlik (yok / bearer /
+başlıkta ya da sorguda API anahtarı / basic) → **Uçlar**: "Kendim ekleyeceğim" (varsayılan; API uçsuz kaydolur ve ayrıntı
+paneli açılır) ya da "OpenAPI belgem var" (adres / dosya / metin → "İşlemleri göster": ad, yöntem + yol, açıklama, sınıf
+rozeti Okuma / Yazma · onaylı / Yıkıcı · açılamaz, yalnızca daraltan sınıf seçimi; yıkıcılar seçilmez) → bağlantı bilgisi → Bağla.
+**Uç formu** (ayrıntı panelinde "Uç ekle" ya da uç satırı; aynı panelde açılır): yöntem ve yol (yoldaki `{ad}` parametre
+olur), Ne yapar? (≥ 40), parametreler (tür, zorunlu, açıklama, denetim için örnek değer), gövde (**JSON**: örnek ya da JSON
+Şeması, alanlar çıkarılır ve değerler atılır; düz gövdede **Alan alan**), sınıf, **Asistanlara aç** (onaylı bağlantıda; yazan
+uçta kapalı başlar). Yanında asistanın göreceği araç. **cURL'den doldur** metni tarayıcıda okur, sonra siler; anahtar ve
+değerler alınmaz. Ucun ne yaptığını değiştiren düzenleme kaydetmeden önce söylenir: uç yeni ad alır ve kapanır; kaydedince
+eski ve yeni ad, bağlı kurallar ve uyarılar gösterilir. **Ucu sil** onay ister, bağlı kuralları yazar. Ayrıntı panelinde
 onaylıysa **Dene** (okuma işlemi seç, JSON girdi, Çalıştır; yanıtın başı), kimlik yenileme.
 
 **Yönetişim (H9, ADR-049):** Araçlar sayfasında üçüncü sekme **Kurallar** (owner/admin): üstte "yukarıdan aşağı denenir,

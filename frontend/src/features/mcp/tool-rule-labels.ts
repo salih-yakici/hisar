@@ -1,5 +1,10 @@
 /** Kurum kuralı etiketleri (ADR-049): etki, koşul işleci, kanal. */
-import { toolRuleConditionIOOpValues, toolRuleInChannelsValues, toolRuleInEffectValues } from "@/lib/api-types.gen"
+import {
+  ruleOutcomeValues,
+  toolRuleConditionIOOpValues,
+  toolRuleInChannelsValues,
+  toolRuleInEffectValues,
+} from "@/lib/api-types.gen"
 import { enumMap, nonNullValues } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import { isRecord, oneOf } from "@/lib/lookup"
@@ -13,6 +18,12 @@ export const EFFECTS = enumMap(toolRuleInEffectValues)<{ label: string; tone: "s
   allow: { label: k("İzin ver (istisna)"), tone: "success" },
   auto: { label: k("Görevde kendisi yapsın"), tone: "success" },
   second: { label: k("İkinci kişi onaylar"), tone: "warning" },
+})
+/** Adı bırakılan uca bağlı kurala ne oldu (ARC): uç kaydının ve silmenin yanıtında. */
+export const RULE_OUTCOMES = enumMap(ruleOutcomeValues)<string>({
+  moved: k("yeni ada taşındı"),
+  disabled: k("kapatıldı"),
+  unmatched: k("artık bu uçla eşleşmiyor"),
 })
 export const OPS = enumMap(toolRuleConditionIOOpValues)<string>({
   eq: k("eşittir"),

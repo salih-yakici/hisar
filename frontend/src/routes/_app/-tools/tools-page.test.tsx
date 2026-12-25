@@ -256,6 +256,24 @@ describe("sağlık", () => {
   })
 })
 
+describe("REST API uçları", () => {
+  it("uçsuz API ne yapılacağını söyler; Uç ekle aynı panelde formu açar, Vazgeç geri döner", async () => {
+    stubApi({
+      [LIST]: [{ ...STOCK, operation_count: 0 }],
+      [CATALOG]: [],
+      "/mcp/api/connections/c-2": { auth: "none", operations: [], source: "manual" },
+    })
+    await renderRoute("/tools", ADMIN)
+    await userEvent.click(await screen.findByRole("button", { name: /^Depo stok/ }))
+    expect(await screen.findByText(/Henüz uç yok/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Uç ekle" }))
+    expect(screen.getByRole("dialog", { name: "Uç ekle" })).toBeInTheDocument()
+    expect(screen.getByLabelText("Yöntem ve yol")).toHaveFocus()
+    await userEvent.click(screen.getByRole("button", { name: "Vazgeç" }))
+    expect(screen.getByRole("dialog", { name: "Depo stok" })).toBeInTheDocument()
+  })
+})
+
 describe("Araç ekle paneli", () => {
   it("hazır sistem: liste → form → geri; bağlı olan işaretli", async () => {
     stubApi({ [LIST]: [{ ...ERP, catalog_slug: "jira" }], [CATALOG]: [JIRA] })

@@ -14,7 +14,7 @@ import { VendorMark } from "@/features/mcp/components/mcp-panel/catalog-parts"
 import { ConnectForm } from "@/features/mcp/components/mcp-panel/connect-form"
 import { OWN_SERVER } from "@/features/mcp/connection-status"
 import { useMcpCatalog, useMcpConnections } from "@/features/mcp/hooks/use-mcp"
-import type { McpCard } from "@/features/mcp/types"
+import type { McpCard, McpConnection } from "@/features/mcp/types"
 import { compareText } from "@/lib/format"
 
 export type AddStep = "type" | "catalog" | "api" | { card: McpCard | "ozel" }
@@ -30,7 +30,8 @@ export function AddPanel({
 }: {
   initial?: AddStep
   onClose: () => void
-  onDone: () => void
+  /** `connection`: ayrıntısı açılacak REST API (uçları orada eklenir) */
+  onDone: (connection?: McpConnection) => void
 }) {
   const [step, setStep] = useState<AddStep>(initial)
   const catalog = useMcpCatalog()
@@ -49,7 +50,7 @@ export function AddPanel({
       ) : step === "api" ? (
         <ApiConnectForm onDone={onDone} />
       ) : (
-        <ConnectForm key={step.card === "ozel" ? "ozel" : step.card.slug} target={step.card} onDone={onDone} />
+        <ConnectForm key={step.card === "ozel" ? "ozel" : step.card.slug} target={step.card} onDone={() => onDone()} />
       )}
     </SidePanel>
   )

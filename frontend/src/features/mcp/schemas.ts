@@ -2,15 +2,20 @@ import { z } from "zod"
 
 import {
   apiConnectInAuthValues,
+  apiOperationUpdateInMethodValues,
+  apiParamInInValues,
   identityModeValues,
   mcpConnectInAuthValues,
   mcpCredentialsInAuthAnyOf0Values,
+  operationKindValues,
 } from "@/lib/api-types.gen"
 import { nonNullValues } from "@/lib/enum-map"
 import { limitError } from "@/lib/form-errors"
-import { k } from "@/lib/i18n"
+import { formatNumber } from "@/lib/format"
+import { k, translate } from "@/lib/i18n"
 import { isRecord } from "@/lib/lookup"
-import type { McpCard, McpConnectInput, RuleChannel } from "./types"
+import { BODY_ISSUES, PARAM_TYPES, exampleValue, plainLength, readBody, takesBody, usedParams } from "./operation-draft"
+import type { ApiOperation, McpCard, McpConnectInput, RuleChannel } from "./types"
 import { NO_VALUE, badNumber } from "@/features/mcp/tool-rule-labels"
 import type { Effect, Op } from "@/features/mcp/tool-rule-labels"
 
@@ -114,19 +119,111 @@ const apiAuthFields = {
 export const apiCredentialsSchema = z.object(apiAuthFields)
 export type ApiCredentialsFormValues = z.input<typeof apiCredentialsSchema>
 
-/** REST API bağla (ADR-051): önizlemeden sonra ad, temel adres ve en az bir işlem. */
-export const apiConnectSchema = z.object({
-  name: z.string().trim().min(1, k("Bağlantıya bir ad ver.")).max(API_NAME_MAX, maxText(API_NAME_MAX)),
-  base_url: z.string().trim().min(1, k("Temel adresi gir.")).max(API_BASE_URL_MAX, maxText(API_BASE_URL_MAX)),
-  ...apiAuthFields,
-  source: z.enum(["url", "file", "text", "manual"]),
-  spec_url: z.string().trim().max(API_SPEC_URL_MAX, maxText(API_SPEC_URL_MAX)),
-  spec_text: z.string(),
-  context: z.string().trim().max(CONTEXT_MAX, maxText(CONTEXT_MAX)),
-  selected: z.array(z.string()).min(1, k("En az bir işlem seç.")),
-})
+/** REST API bağla (ADR-051): elle kaynakta uçlar sonra eklenir; OpenAPI'de önizlemeden en az bir işlem. */
+export const apiConnectSchema = z
+  .object({
+    name: z.string().trim().min(1, k("Bağlantıya bir ad ver.")).max(API_NAME_MAX, maxText(API_NAME_MAX)),
+    base_url: z.string().trim().min(1, k("Temel adresi gir.")).max(API_BASE_URL_MAX, maxText(API_BASE_URL_MAX)),
+    ...apiAuthFields,
+    source: z.enum(["manual", "url", "file", "text"]),
+    spec_url: z.string().trim().max(API_SPEC_URL_MAX, maxText(API_SPEC_URL_MAX)),
+    spec_text: z.string(),
+    context: z.string().trim().max(CONTEXT_MAX, maxText(CONTEXT_MAX)),
+    selected: z.array(z.string()),
+  })
+  .refine((v) => v.source === "manual" || v.selected.length > 0, {
+    path: ["selected"],
+    message: k("En az bir işlem seç."),
+  })
 
 export type ApiConnectFormValues = z.input<typeof apiConnectSchema>
+
+/** REST ucu (ARC; backend ApiOperationUpdateIn ve `api_tools.manual_operation` ile aynı sınırlar). */
+const OPERATION_PATH_MAX = 300
+export const OPERATION_DESCRIPTION_MIN = 40
+const OPERATION_DESCRIPTION_MAX = 1000
+const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/
+const PARAM_TEXT_MAX = 300
+const PARAM_EXAMPLE_MAX = 200
+
+/** Gövdenin elle eklenen alanında tür: parametreyle aynı, "olduğu gibi" dışında. */
+const BODY_FIELD_TYPES = PARAM_TYPES.filter((x) => x !== "")
+
+const paramText = z.string().max(PARAM_TEXT_MAX, maxText(PARAM_TEXT_MAX))
+const operationFields = z.object({
+  method: z.enum(apiOperationUpdateInMethodValues),
+  path: z.string().trim().max(OPERATION_PATH_MAX, maxText(OPERATION_PATH_MAX)),
+  description: z.string().max(OPERATION_DESCRIPTION_MAX, maxText(OPERATION_DESCRIPTION_MAX)),
+  kind: z.enum(operationKindValues),
+  /** Yoldan silinen parametre listede kalır (yazarken `{ad}` bir an bozulur); gönderilen `usedParams`. */
+  params: z.array(
+    z.object({
+      name: z.string().trim(),
+      in: z.enum(apiParamInInValues),
+      type: z.enum(PARAM_TYPES),
+      required: z.boolean(),
+      description: paramText,
+      example: z.string().max(PARAM_EXAMPLE_MAX, maxText(PARAM_EXAMPLE_MAX)),
+    })
+  ),
+  body_mode: z.enum(["json", "fields"]),
+  body_text: z.string(),
+  /** JSON gövdede alan başına zorunluluk ve açıklama (`FieldEdits`) */
+  body_edits: z.record(z.string(), z.object({ required: z.boolean().optional(), description: z.string().optional() })),
+  body_fields: z.array(
+    z.object({
+      name: z.string().trim(),
+      type: z.enum(BODY_FIELD_TYPES),
+      required: z.boolean(),
+      description: paramText,
+    })
+  ),
+  body_required: z.boolean(),
+  /** Asistanlara açık mı; dokunulmadıysa boş (yeni uçta okuma açık, yazma kapalı başlar) */
+  open: z.boolean().nullable(),
+})
+
+export type OperationFormValues = z.input<typeof operationFields>
+
+/** Uç formu; `current`: düzenlenen uç (OpenAPI'den gelen kural dışı parametre adı değişmedikçe kalır). */
+export const operationSchemaFor = (current: ApiOperation | null) =>
+  operationFields.superRefine((v, ctx) => {
+    const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: "custom", path, message })
+    if (!v.path.startsWith("/") || /[?#\\\s]/.test(v.path))
+      issue(["path"], k("Yol / ile başlamalı; boşluk ve sorgu (?) içermemeli."))
+    else if (v.path.split("/").some((part) => part === "." || part === ".."))
+      issue(["path"], k("Yolda . ya da .. parçası olamaz."))
+    if (plainLength(v.description) < OPERATION_DESCRIPTION_MIN)
+      ctx.addIssue({
+        code: "custom",
+        path: ["description"],
+        message: translate("En az {{min}} karakter yaz.", { min: formatNumber(OPERATION_DESCRIPTION_MIN) }),
+      })
+    const kept = (p: { name: string; in: string }) =>
+      current?.parameters?.some((x) => x.name === p.name && x.location === p.in)
+    const used = usedParams(v)
+    if (used.some((p) => p.in === "path" && !kept(p) && !PARAM_NAME.test(p.name)))
+      issue(["path"], k("Yoldaki parametre adı harf ya da _ ile başlamalı; Türkçe harf ve boşluk içermemeli."))
+    v.params.forEach((p, i) => {
+      if (!used.includes(p)) return
+      if (p.in === "query" && !kept(p) && !PARAM_NAME.test(p.name))
+        issue(["params", i, "name"], k("Ad harf ya da _ ile başlamalı; Türkçe harf ve boşluk içermemeli."))
+      else if (used.some((o) => o !== p && o.in === p.in && o.name === p.name))
+        issue(["params", i, "name"], k("Bu ad iki kez geçiyor."))
+      if (exampleValue(p.example, p.type) === undefined)
+        issue(["params", i, "example"], k("Örnek değer seçilen türde olmalı."))
+    })
+    if (!takesBody(v.method, current)) return
+    if (v.body_mode === "json") {
+      const body = readBody(v.body_text, current)
+      if (body.kind === "issue") issue(["body_text"], BODY_ISSUES[body.issue])
+    } else
+      v.body_fields.forEach((f, i) => {
+        if (!f.name) issue(["body_fields", i, "name"], k("Alanın adını yaz."))
+        else if (v.body_fields.some((o) => o !== f && o.name === f.name))
+          issue(["body_fields", i, "name"], k("Bu ad iki kez geçiyor."))
+      })
+  })
 
 /** "Dene": girdi bir JSON nesnesi. */
 export const apiTrySchema = z.object({

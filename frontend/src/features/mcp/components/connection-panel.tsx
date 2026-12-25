@@ -1,5 +1,6 @@
 /** Bağlantının ayrıntı paneli: durum, erişim, işlemler, kullanan asistanlar (rota verir) ve bugünkü eylemler. */
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
+import { cn } from "cn"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -13,11 +14,18 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { ConnectionActions } from "@/features/mcp/components/connection-actions"
 import { ConnectionState } from "@/features/mcp/components/connection-state"
 import { HealthCheck } from "@/features/mcp/components/health-check"
+import { OperationEditor } from "@/features/mcp/components/operation-editor"
 import { OperationList } from "@/features/mcp/components/operation-list"
 import { isActive } from "@/features/mcp/connection-health"
 import { TOOL_TYPES, toolTypeOf } from "@/features/mcp/tool-type"
-import type { McpConnection } from "@/features/mcp/types"
+import type { ApiOperation, McpConnection } from "@/features/mcp/types"
 import { formatDate } from "@/lib/format"
+
+const WIDTHS = {
+  mcp: "data-[side=right]:sm:max-w-xl",
+  api: "data-[side=right]:sm:max-w-3xl",
+  form: "data-[side=right]:sm:max-w-5xl",
+}
 
 export function ConnectionPanel({
   connection,
@@ -29,14 +37,37 @@ export function ConnectionPanel({
   usedBy: ReactNode
   onClose: () => void
 }) {
-  const { t } = useTranslation()
+  // Uç formu aynı panelde açılır (`null`: yeni uç, `undefined`: kapalı); kayıttan sonra ayrıntıya dönülür
+  const [editing, setEditing] = useState<ApiOperation | null>()
+  const width = editing !== undefined ? "form" : connection.kind === "api" ? "api" : "mcp"
   return (
     <SidePanel
       plain
       open
       onOpenChange={(o) => !o && onClose()}
-      className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+      className={cn("gap-0 data-[side=right]:w-full", WIDTHS[width])}
     >
+      {editing === undefined ? (
+        <Details connection={connection} usedBy={usedBy} onEdit={setEditing} />
+      ) : (
+        <OperationEditor connection={connection} operation={editing} onDone={() => setEditing(undefined)} />
+      )}
+    </SidePanel>
+  )
+}
+
+function Details({
+  connection,
+  usedBy,
+  onEdit,
+}: {
+  connection: McpConnection
+  usedBy: ReactNode
+  onEdit: (operation: ApiOperation | null) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
       <SidePanelHeader className="border-b pr-12">
         <SidePanelTitle className="break-words">{connection.name}</SidePanelTitle>
         <SidePanelDescription className="break-words">
@@ -58,13 +89,13 @@ export function ConnectionPanel({
           </div>
           <Facts connection={connection} />
         </div>
-        <OperationList connection={connection} />
+        <OperationList connection={connection} onEdit={onEdit} />
         {usedBy}
       </div>
       <SidePanelFooter className="border-t">
         <ConnectionActions connection={connection} />
       </SidePanelFooter>
-    </SidePanel>
+    </>
   )
 }
 

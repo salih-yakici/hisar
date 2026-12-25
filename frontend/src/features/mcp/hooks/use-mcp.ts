@@ -10,6 +10,7 @@ import {
   tryApi,
   createRule,
   deleteConnection,
+  deleteOperation,
   deleteRule,
   impactQueryOptions,
   mcpKeys,
@@ -23,6 +24,7 @@ import {
   updateRule,
   saveContext,
   saveCredentials,
+  saveOperation,
   saveTools,
   toolsQueryOptions,
 } from "../api"
@@ -69,16 +71,22 @@ export function useUpdateCredentials() {
     onSettled: (_d, _e, vars) => queryClient.invalidateQueries({ queryKey: mcpKeys.tools(vars.id) }),
   })
 }
-export function useDeleteConnection() {
+/** Bağlantı ya da uç değişince kuralları da değişebilir: silinir, kapanır ya da yeni ada taşınır. */
+function useInvalidatingRules<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: deleteConnection,
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: mcpKeys.connections })
-      void queryClient.invalidateQueries({ queryKey: mcpKeys.rules }) // bağlantının kuralları da gider
-    },
+    mutationFn: fn,
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: mcpKeys.connections }),
+        queryClient.invalidateQueries({ queryKey: mcpKeys.rules }),
+      ]),
   })
 }
+export const useDeleteConnection = () => useInvalidatingRules(deleteConnection)
+// REST bağlantısının uçları (ARC)
+export const useSaveOperation = () => useInvalidatingRules(saveOperation)
+export const useDeleteOperation = () => useInvalidatingRules(deleteOperation)
 
 // --- kurum araç kuralları (ADR-049) ---
 export const useToolRules = () => useQuery(rulesQueryOptions)

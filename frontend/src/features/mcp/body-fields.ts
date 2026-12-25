@@ -130,6 +130,9 @@ function mapSchema(node: unknown, change: (node: JsonSchema) => JsonSchema): unk
 const withoutExamples = (node: JsonSchema): JsonSchema =>
   Object.fromEntries(Object.entries(node).filter(([key]) => !EXAMPLE_KEYS.has(key) && key !== "$schema"))
 
+/** Şemanın örnek ve varsayılan değerleri atılmış hâli (sunucunun anlam karşılaştırmasıyla aynı). */
+export const stripSamples = (schema: JsonSchema): unknown => mapSchema(schema, withoutExamples)
+
 /** JSON Şemasının araca verilecek hâli. `$ref` gövde araç şemasının içine girince boşa düşer; kabul edilmez. */
 function bodyFromSchema(value: JsonSchema): ParsedBody {
   let hasRef = false
@@ -171,7 +174,7 @@ export function withFieldEdits(schema: JsonSchema, edits: FieldEdits, pointer = 
     if (!isRecord(child)) return [name, child]
     const at = pointerTo(pointer, name)
     const edit = Object.hasOwn(edits, at) ? edits[at] : {}
-    if (edit.required !== undefined) {
+    if (edit.required !== undefined && edit.required !== required.includes(name)) {
       required = required.filter((n) => n !== name)
       if (edit.required) required.push(name)
     }

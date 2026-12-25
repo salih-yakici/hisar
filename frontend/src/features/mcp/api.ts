@@ -5,6 +5,9 @@ import type {
   AffectedAssistant,
   ApiConnectInput,
   ApiDetail,
+  ApiOperationInput,
+  ApiOperationRemoved,
+  ApiOperationSaved,
   ApiPreview,
   ApiSourceInput,
   ApiTryResult,
@@ -53,6 +56,15 @@ export const apiDetailQueryOptions = (id: string) =>
     queryKey: mcpKeys.api(id),
     queryFn: ({ signal }) => api.get<ApiDetail>(`/mcp/api/connections/${encodeURIComponent(id)}`, { signal }),
   })
+const operationsUrl = (id: string, name?: string) =>
+  `/mcp/api/connections/${encodeURIComponent(id)}/operations${name ? `/${encodeURIComponent(name)}` : ""}`
+/** Uç ekle (`name` yok) ya da düzenle: ucun tamamı gider. Anlamı değişen uca sunucu yeni ad verir (`renamed_from`). */
+export const saveOperation = ({ id, name, body }: { id: string; name?: string; body: ApiOperationInput }) =>
+  name
+    ? api.put<ApiOperationSaved>(operationsUrl(id, name), body)
+    : api.post<ApiOperationSaved>(operationsUrl(id), body)
+export const deleteOperation = ({ id, name }: { id: string; name: string }) =>
+  api.delete<ApiOperationRemoved>(operationsUrl(id, name))
 export const saveApiCredentials = ({
   id,
   ...body
