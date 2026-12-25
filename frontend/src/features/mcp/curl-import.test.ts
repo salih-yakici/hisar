@@ -77,6 +77,20 @@ describe("cURL → uç taslağı", () => {
     expect(d.body).toMatchObject({ required: ["b"] })
   })
 
+  it("tanınmayan uzun seçeneğin değeri adres sanılmaz: temel adresle eşleşen seçilir (security C3)", () => {
+    expect(draft(`curl --yeni-secenek https://vekil.example.test/x ${BASE}/stok`)).toMatchObject({
+      path: "/stok",
+      outsideBase: false,
+    })
+    expect(draft(`curl --yeni-secenek deger ${BASE}/stok`).path).toBe("/stok")
+    expect(parseCurl("curl --yeni-secenek https://a.example.test/x https://b.example.test/y", BASE)).toEqual({
+      ok: false,
+      issue: "unreadable",
+    })
+    // Tek adres belirsiz değil: başka adres yine işaretlenerek alınır
+    expect(draft("curl --location https://a.example.test/x").outsideBase).toBe(true)
+  })
+
   it("yolda {ad} okunur kalır; başka adres işaretlenir", () => {
     expect(draft(`curl ${BASE}/stok/{kod}`)).toMatchObject({ path: "/stok/{kod}", outsideBase: false })
     expect(draft("curl https://api.example.test/v10/stok")).toMatchObject({ path: "/v10/stok", outsideBase: true })

@@ -109,7 +109,7 @@ function shellWords(text: string): string[] | null {
 // --- seçenekler -----------------------------------------------------------------------------------------------
 
 /** Seçenek (uzun adıyla, değeriyle) ya da adres. */
-type Argument = { option: string; value: string } | { url: string }
+type Argument = { option: string; value: string; unknown?: boolean } | { url: string }
 
 function* argumentsOf(words: string[]): Generator<Argument> {
   let i = 0
@@ -118,7 +118,8 @@ function* argumentsOf(words: string[]): Generator<Argument> {
     if (COMMAND_END.has(word)) return
     if (word.startsWith("--")) {
       const option = word.slice(2)
-      yield { option, value: LONG_WITH_VALUE.has(option) ? (words[i++] ?? "") : "" }
+      const takesValue = LONG_WITH_VALUE.has(option)
+      yield { option, value: takesValue ? (words[i++] ?? "") : "", unknown: !takesValue }
     } else if (word.length > 1 && word.startsWith("-")) {
       // Bitişik kısa seçenekler: -sSL, -XPOST, -d'{…}'
       for (let j = 1; j < word.length; j++) {
@@ -132,7 +133,10 @@ function* argumentsOf(words: string[]): Generator<Argument> {
 }
 
 interface Command {
-  url: string | null
+  /** Adres olabilecek sözcükler, sırayla */
+  urls: string[]
+  /** Değer alıp almadığı bilinmeyen uzun seçenek var: adreslerden biri onun değeri olabilir */
+  unsure: boolean
   method: string | null
   /** Gövde parçaları; `--json` parçaları bitişik, `--data` parçaları `&` ile birleşir. */
   data: string[]
@@ -151,7 +155,8 @@ const OTHER_BODY = ["form", "form-string", "upload-file"]
 
 function readCommand(words: string[]): Command {
   const cmd: Command = {
-    url: null,
+    urls: [],
+    unsure: false,
     method: null,
     data: [],
     json: false,
@@ -161,8 +166,12 @@ function readCommand(words: string[]): Command {
     otherBody: false,
   }
   for (const arg of argumentsOf(words)) {
-    if ("url" in arg) cmd.url ??= arg.url
-    else if (arg.option === "url") cmd.url ??= arg.value
+    if ("url" in arg) {
+      cmd.urls.push(arg.url)
+      continue
+    }
+    cmd.unsure ||= arg.unknown ?? false
+    if (arg.option === "url") cmd.urls.push(arg.value)
     else if (arg.option === "request") cmd.method = arg.value.toLowerCase()
     else if (arg.option === "head") cmd.method ??= "head"
     else if (arg.option === "get") cmd.asQuery = true
@@ -180,8 +189,8 @@ function readCommand(words: string[]): Command {
 
 // --- taslak ---------------------------------------------------------------------------------------------------
 
-function parseUrl(text: string | null): URL | null {
-  if (!text || !/^https?:\/\//i.test(text)) return null
+function parseUrl(text: string): URL | null {
+  if (!/^https?:\/\//i.test(text)) return null
   return URL.canParse(text) ? new URL(text) : null
 }
 
@@ -224,6 +233,14 @@ function relativePath(url: URL, baseUrl: string): { path: string; outsideBase: b
   }
 }
 
+/** İsteğin adresi; belirsizse temel adrese ait olan, o da yoksa tahmin edilmez. */
+function requestUrl({ urls, unsure }: Command, baseUrl: string): URL | CurlIssue {
+  const found = (unsure ? urls : urls.slice(0, 1)).map(parseUrl).filter((url) => url !== null)
+  if (found.length === 0) return "no_url"
+  if (found.length === 1) return found[0]
+  return found.find((url) => !relativePath(url, baseUrl).outsideBase) ?? "unreadable"
+}
+
 const fail = (issue: CurlIssue): CurlResult => ({ ok: false, issue })
 
 function bodySchema(cmd: Command): JsonSchema | null | CurlIssue {
@@ -243,8 +260,8 @@ export function parseCurl(text: string, baseUrl: string): CurlResult {
   const start = words?.findIndex((w) => /^curl(\.exe)?$/i.test(w)) ?? -1
   if (!words || start < 0) return fail("unreadable")
   const cmd = readCommand(words.slice(start + 1))
-  const url = parseUrl(cmd.url)
-  if (!url) return fail("no_url")
+  const url = requestUrl(cmd, baseUrl)
+  if (typeof url === "string") return fail(url)
 
   const body = bodySchema(cmd)
   if (typeof body === "string") return fail(body)
