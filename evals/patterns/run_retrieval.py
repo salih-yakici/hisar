@@ -15,7 +15,7 @@ modelle (TL, sonda); yerelde yalnızca `--dry-run` (set yüklenir, ağ yok). Ön
 LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`); özet
 evals/reports/<tarih>-patterns-retrieval.md, öğe sonuçları yanında `.json` (gerileme tabanı, `regression.py`),
 cevabın tamamı ve yargıcın kanıtı `-answers.json` (GNS; yalnız sentetik set). `--rejudge <-answers.json ...>` yalnız
-yargıyı yineler; etiket ve örtüşme `label_judge.py`. Plan kararları `plan_log` ile sayılır (bilgi satırları).
+yargıyı yineler; etiket ve örtüşme `run_labels.py`. Plan kararları `plan_log` ile sayılır (bilgi satırları).
 
 Web araması (WA adım 5): `web` türündeki senaryolar sahte, deterministik web sonucuyla (`web_bench`; Brave çağrılmaz)
 asistanda `web_search` açık ve kurum bayrağı 1 iken koşar; diğer senaryolar web'siz, WA öncesiyle aynı çağrıyla.

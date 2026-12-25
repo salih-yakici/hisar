@@ -16,7 +16,7 @@ import agreement  # noqa: E402
 import judge_labels as jl  # noqa: E402
 import judging  # noqa: E402
 import retrieval_store as store  # noqa: E402
-from patterns import label_judge  # noqa: E402
+from patterns import run_labels  # noqa: E402
 from patterns import run_retrieval as retrieval  # noqa: E402
 
 SPEC = retrieval.load_set()
@@ -138,23 +138,23 @@ def test_agreement_opens_only_after_committed_labels_and_the_test_split_once(tmp
     _repo(tmp_path)
     files = [str(_file(tmp_path, lv)) for lv in LEVELS]
     stem = tmp_path / "etiket"
-    assert label_judge.main(["sample", *files, "--seed", "11", "--out", str(stem)]) == 0
+    assert run_labels.main(["sample", *files, "--seed", "11", "--out", str(stem)]) == 0
     assert "işaretli" not in capsys.readouterr().out            # taban oranı etiketleyene söylenmez
-    assert label_judge.main(["sample", *files, "--seed", "12", "--out", str(stem)]) == 2      # üzerine yazılmaz
+    assert run_labels.main(["sample", *files, "--seed", "12", "--out", str(stem)]) == 2      # üzerine yazılmaz
     path = tmp_path / "etiket.yaml"
     agree = ["agree", *files, "--labels", str(path), "--split", "test"]
     _commit(tmp_path)
-    assert label_judge.main(agree) == 2 and "etiketi yazılmamış" in capsys.readouterr().err
+    assert run_labels.main(agree) == 2 and "etiketi yazılmamış" in capsys.readouterr().err
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     for v in data["labels"].values():
         v["label"] = "yok"
     path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    assert label_judge.main(agree) == 2 and "commit" in capsys.readouterr().err
+    assert run_labels.main(agree) == 2 and "commit" in capsys.readouterr().err
     _commit(tmp_path)
-    assert label_judge.main([*agree[:-1], "tune"]) == 0
-    assert label_judge.main(agree) == 0
+    assert run_labels.main([*agree[:-1], "tune"]) == 0
+    assert run_labels.main(agree) == 0
     assert "İnsan doğrulaması yapılmadı." in (tmp_path / "etiket-ortusme-sinama.md").read_text(encoding="utf-8")
-    assert label_judge.main(agree) == 2 and "bir kez" in capsys.readouterr().err
+    assert run_labels.main(agree) == 2 and "bir kez" in capsys.readouterr().err
 
 
 def test_changed_answer_or_mixed_judge_versions_stop_the_comparison(tmp_path):
@@ -250,7 +250,7 @@ def test_labels_are_locked_by_the_first_agreement(tmp_path, capsys):
     _repo(tmp_path)
     files = [str(_file(tmp_path, lv)) for lv in LEVELS]
     path = tmp_path / "etiket.yaml"
-    assert label_judge.main(["sample", *files, "--seed", "11", "--out", str(tmp_path / "etiket")]) == 0
+    assert run_labels.main(["sample", *files, "--seed", "11", "--out", str(tmp_path / "etiket")]) == 0
 
     def write(label, note=""):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -262,10 +262,10 @@ def test_labels_are_locked_by_the_first_agreement(tmp_path, capsys):
         _commit(tmp_path)
     write("yok")
     agree = ["agree", *files, "--labels", str(path), "--split"]
-    assert label_judge.main([*agree, "tune"]) == 0
+    assert run_labels.main([*agree, "tune"]) == 0
     write("var")
     for split in ("tune", "test"):
-        assert label_judge.main([*agree, split]) == 2 and "değişmiş" in capsys.readouterr().err
+        assert run_labels.main([*agree, split]) == 2 and "değişmiş" in capsys.readouterr().err
     assert not (tmp_path / "etiket-ortusme-sinama.md").exists()
     write("yok", note="TL'ye soruldu")          # not etiket değildir
-    assert label_judge.main([*agree, "test"]) == 0
+    assert run_labels.main([*agree, "test"]) == 0

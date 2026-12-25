@@ -1,13 +1,13 @@
 """Uydurma yargıcının model etiketiyle örtüşmesi (GNS K1; kurallar `evals/judge_labels.py`). Ağ ve model yok.
 
 1. Örnek seç (saklanan cevaplardan, seviye × yargıç işareti katmanlı):
-   label_judge.py sample <seviye başına -answers.json ...> --seed <tohum> --out evals/reports/<ad>
+   run_labels.py sample <seviye başına -answers.json ...> --seed <tohum> --out evals/reports/<ad>
    → `<ad>.yaml` (etiketler), `<ad>-ornekler.md` (kanıt ve cevap), `<ad>-secim.json` (seviye, karar, bölme; etiketler
    commit edilene kadar AÇILMAZ).
 2. `<ad>.yaml` doldurulur ve commit edilir. O ana kadar seviye raporları, cevap dosyaları ve Langfuse koşusu da
    açılmaz (`judge_labels.CLOSED`). İlk `agree` etiketleri kilitler (`<ad>-kilit.json`): sonra değişen
    etiket reddedilir.
-3. Ayar bölmesi: label_judge.py agree <-answers.json ...> --labels <ad>.yaml --split tune
+3. Ayar bölmesi: run_labels.py agree <-answers.json ...> --labels <ad>.yaml --split tune
    İstem değişirse (ayrı commit, `JUDGE_VERSION` artar): run_retrieval.py --rejudge <...> --only <ad>.yaml; sonra
    yine 3.
 4. İstem dondurulunca bütün seviyeler yeniden yargılanır (`--rejudge`, `--only`'siz); sınama bir kez: --split test."""

@@ -1,4 +1,4 @@
-"""Uydurma yargıcının model etiketiyle (Claude) örtüşmesi (GNS K1; saf). Komut `patterns/label_judge.py`.
+"""Uydurma yargıcının model etiketiyle (Claude) örtüşmesi (GNS K1; saf). Komut `patterns/run_labels.py`.
 
 Etiket insan etiketi değildir: ölçütü yazan da etiketleyen de Claude'dur, ikisinin ortak yanılgısı örtüşmede görünmez.
 Kurallar koşudan önce sabit (ai-quality şart 4): örnek seviye ve işarete göre katmanlı seçilir; etiketleyen seviyeyi,
