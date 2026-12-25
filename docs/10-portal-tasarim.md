@@ -282,9 +282,9 @@ Dar ekranda tablo yerine kart listesi. Onboarding 2. adımı: hazır dokümanı 
 ### Katalog
 Ortak göz atma düzeni (`components/shared/browse`, aşağıda **Göz atma**), SGT: yalnızca vitrindeki şablonlar
 (`listed: false` olan yerleşik şablon ızgarada görünmez ama silinmez: ondan kurulmuş asistan, görev önerisi, sohbet
-örnek soruları, "şablonda vN" ve `?template=` derin bağlantısı çalışır), ad sırasıyla. Resimsiz kart: kategori simgesi,
-ad, kategori, **Önizleme** / **Doğrulanmış** ve operatör şablonunda **Yeni** rozeti, üç satır açıklama, en çok 4 yetenek
-çipi ("+N"), altta hazırlık ipucu ("Önerilen bağlantı: Jira" / "Bağlantı gerekmez"). Son hücre kesik kenarlı
+örnek soruları ve `?template=` derin bağlantısı çalışır; "Şablonda vN var" uyarısı çıkmaz, SOS), ad
+sırasıyla. Resimsiz kart: kategori simgesi, ad, kategori, **Önizleme** / **Doğrulanmış** ve operatör şablonunda **Yeni**
+rozeti, üç satır açıklama, en çok 4 yetenek çipi ("+N"), altta hazırlık ipucu ("Önerilen bağlantı: Jira" / "Bağlantı gerekmez"). Son hücre kesik kenarlı
 **Yakında** kartı (tek şablonun yanında iki sütun; yöneticiye "Sıfırdan asistan oluştur"). Arama ve kategori çipleri
 yalnızca 6'dan çok şablonda; azken araç çubuğu yok. Karta tıklayınca sağdan panel: tam açıklama, **Nasıl çalışır**
 (şablonun `how_it_works` satırları; isteğe bağlı adım ayrı tonlu), **Hangi verilerle çalışır** (belge türleri +
@@ -305,9 +305,9 @@ sistemler bunu kullanır; yeni içerik türleri de buna taşınır.
 Üç tıkta çalışan asistan. Prompt düzenleme opsiyonel, varsayılan gizli.
 
 Katalogda yerleşik şablonlar ve operatörün kuruma yayımladıkları (SK) aynı kartla; operatör şablonu ilk 14 gün
-**Yeni** rozetli. Şablonun yeni sürümü yayımlanınca Asistanlar listesinde "Şablonda vN var" rozeti, asistan sayfasında
-şerit (yalnızca owner/admin): **Farkı gör** → sürüm farkı görünümü (talimat satır farkı, araçlar, ayarlar) →
-**Taslağa uygula** (kaydedilmemiş değişiklik varken kapalı; uygulanınca form yeni taslakla yenilenir) ya da
+**Yeni** rozetli. Vitrindeki şablonun yeni sürümü yayımlanınca (gizli şablonda uyarı yok, SOS) Asistanlar
+listesinde "Şablonda vN var" rozeti, asistan sayfasında şerit (yalnızca owner/admin): **Farkı gör** → sürüm farkı görünümü
+(talimat satır farkı, araçlar, ayarlar) → **Taslağa uygula** (kaydedilmemiş değişiklik varken kapalı; uygulanınca form yeni taslakla yenilenir) ya da
 **Şimdilik değil** (o sürüm için kapanır, daha yenisinde yeniden çıkar).
 
 ### Operatör konsolu › Kokpit (ADR-087)

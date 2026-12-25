@@ -139,8 +139,8 @@ selama da arıyordu. Kip asistan ayarıdır (studio `RetrievalMode`), arama arac
 - `always` — her ilk turda ön arama (eski davranış). **Varsayılan:** anahtarı olmayan tanım `always` okunur, sözlüğe
   yazılmaz (parmak izi ve davranış değişmez). Yeni asistan `auto` ile başlar (AKK, 2026-12-02): portalın boş sihirbazı
   ve arama aracı olan beş kök şablon (sürüm +1) `auto`'yu açıkça yazar; mevcut asistanlar değişmez, şablondan
-  kurulmuş olanlar yalnızca güncelleme bildirimi görür. Şablon ölçümü (`make eval-assistant`) kipi asistanın
-  yayındaki sürümünden okur (ops CLI `eval-mode`).
+  kurulmuş olanlar yalnızca güncelleme bildirimi görür (gizli şablonda o da yok, SOS). Şablon ölçümü
+  (`make eval-assistant`) kipi asistanın yayındaki sürümünden okur (ops CLI `eval-mode`).
   Ön arama koşmuşken kaynak koruması sabit cevaptan önce aynı ön kararı sorar; model kendisi aramış olsa da (aşağıda ›
   Kaynaksız cevap, AKK, BB).
 - `routed` — kısa ön karar (`services/retrieval_router.py`, LangGraph "routing" deseni): aynı rolle, müşterinin
@@ -158,8 +158,8 @@ Onay devamı, kurtarma ve alt görev / alt asistan devamında kip sorulmaz (ön 
 zaman `auto`. Kaynağı olmayan `[n]` atıfları portal göstermez.
 Kök şablon `general-document` sürüm 3'te talimatın "önce ara" maddesi bilgi sorusuyla sınırlandı (selamlaşma ve
 sohbette arama yok; RM adım 5). Mevcut asistanların kopyalanmış talimatı değişmez; şablondan kurulmuş asistan yalnızca
-güncelleme bildirimi (`available_update`) görür, şablon güncellemesi kurumun kararıdır (sonuç taslak, yayın kurumun
-kuralıyla).
+güncelleme bildirimi (`available_update`; gizli, `listed: false` şablonda çıkmaz, SOS) görür, şablon güncellemesi
+kurumun kararıdır (sonuç taslak, yayın kurumun kuralıyla).
 
 **Kaynaksız cevap (`require_sources`).** Arama boş döndüğü halde model genel bilgiden cevap
 uydurdu ("genellikle 20–30 gün" — API üzerinden ölçüldü). Çalıştırmada doküman araması ya da okuması
@@ -429,14 +429,15 @@ konsolundan yayımlanan şablon (veritabanı; bütün ya da seçili kurumlar, ya
 kurallardan geçer (`studio/domain/template_rules.parse_template`); `verified` yalnızca dosya kataloğunda.
 Kart alanları (SGT) tanıma ve talimata girmez: `how_it_works` ("Nasıl çalışır" satırları) ve `data_note` iki kaynakta
 da serbest; `listed: false` yalnızca dosya kataloğunda ve şablonu Katalog / Yeni asistan ızgarasından gizler — liste
-yanıtında kalır, adresle ve API'yle kurulur, ondan kurulmuş asistanlar ve değerlendirme kurulumu etkilenmez
-(operatör şablonunu gizleme aracı **Geri çek**).
+yanıtında kalır, adresle ve API'yle kurulur, ondan kurulmuş asistanlar ve değerlendirme kurulumu çalışmayı sürdürür;
+yalnızca o asistanlarda yeni sürüm bildirimi çıkmaz (SOS). Şablon yeniden vitrine alınınca bildirim geri gelir,
+"Şimdilik değil" denmiş sürüm kapalı kalır (operatör şablonunu gizleme aracı **Geri çek**).
 
 Müşteri çatallar → kiracıya kopya oluşur (`assistants`), `template_slug`/`template_version`
 dolar, müşteri kendi koleksiyonunu bağlar (`assistant_collections`) ve promptu düzenler. Şablonun yeni sürümü var
-olan asistanı değiştirmez; asistan sayfasında bildirim çıkar, kurum farkı görüp **Taslağa uygula** der (yalnızca
-şablondan gelen alanlar değişir, bağlantılar / alt asistanlar / kurumun skill'leri / koleksiyonlar / gruplar
-korunur) ya da **Şimdilik değil**; yayın kurumun kuralıyla.
+olan asistanı değiştirmez; asistan sayfasında bildirim çıkar (gizli şablonda çıkmaz), kurum farkı görüp
+**Taslağa uygula** der (yalnızca şablondan gelen alanlar değişir, bağlantılar / alt asistanlar / kurumun
+skill'leri / koleksiyonlar / gruplar korunur) ya da **Şimdilik değil**; yayın kurumun kuralıyla.
 
 Arayüzde ayrım görünür olsun:
 - **Doğrulanmış şablon** — değerlendirme seti var, siz garanti ediyorsunuz
