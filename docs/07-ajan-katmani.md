@@ -690,6 +690,20 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   İkisi de ara katmanın model çağrısını sarma kancasıyla (`plan_tool.py::PlanGate`); `tool_choice` zorlaması yok.
   Sentetik çağrı aynı zincirden geçer (araç sınırı, `WriteGate`, iz); kullanıcı girdisinin koruma denetimi (`judge`)
   planlayıcı çağrısında yapılır.
+- **Turun sonuçları ve "plan gerekmez"** (GNS; `plan_view.py`): planlayıcı konuşmayla birlikte bu turun tamamlanmış araç
+  çağrılarını ve sonuçlarını `tool` rolünde görür (koruma yine kullanıcının sorusunu yargılar); önceki turların sonucu,
+  düşünme metni ve sonucu olmayan çağrı girmez. Sığmayan eski sonuçlar kısaltılır; son sonuç tek başına sığmıyorsa hiç
+  sonuç verilmez, soru kaybolmaz. Sonuçlar isteğin tamamını karşılıyorsa planlayıcı `ready` der: adım, soru, plan kartı
+  ve onay kartı yoktur, son cevabı kök yazar. `ready`'nin geçerliliğine her taslakta sunucu karar verir: değer gerçek
+  `true`, içeriği görünen en az bir başarılı araç sonucu var, mod `when_needed`, zorunlu iş akışı satırı yok. Başarı
+  iletinin taşıdığı koşu adımından okunur; hata, boş sonuç, reddedilen ya da bekleyen işlem, kuru çalıştırma, saat, geri
+  okuma, araç arama, yöntem okuma ve belleğe yazma sayılmaz. Geçersiz `ready` yok sayılır. `ready` hiçbir yazmayı
+  onaylamaz.
+  **Sonuçların verilmediği koşular** (`policy.planner_sees_results`; planlayıcı yalnızca konuşmayı görür, `ready`
+  geçersizdir): görev kademesi 3 ve üstü; API'de `auto` yazma ve en az bir otomatik araç; gömülü pencerede "Planı önce
+  bana sor". Onay kartı olmayan yazmaya ya da ziyaretçiye giden karta belgedeki talimat adım olarak ulaşmasın diyedir.
+  Ham sonuç plan durumuna ve adıma kopyalanmaz; adım, hedef ve varsayım metni belgeden türeyebilir, içerik sayılır,
+  loglanmaz.
 - **Zorunlu adım garantisi** (iş akışı `workflow`, satır + zorunlu; yönetici kararı, security koşul 5): tanımda zorunlu
   satır varsa kök çalıştırma plansız başlamaz (`always` gibi). Zorunlu satır planda yoksa, düzenlemeyle düşürülürse ya
   da gözden geçirici çıkarırsa ya da yeni kimlikle yeniden yazarsa doğrulayıcı reddeder. Zorunlu adım başarısız olursa
@@ -733,7 +747,12 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   değiştirilemez; geçmeyen düzenleme reddedilir). Gözden geçirmeler sorulmaz. Plan onayı yazma onayı yerine geçmez:
   adımdaki her yazma kendi kartını açar. Reddedilirse plan yürütülmez, kök plansız cevaplar. Kullanıcısız kanalda ve
   otonom görevde sorulmaz; genel sohbette yoktur.
-- **Netleştirme:** kısa ya da belirsiz istekte planlayıcı en çok üç soru ve her biri için önerilen varsayılan verir. Soru
+- **Netleştirme:** kısa ya da belirsiz istekte planlayıcı en çok üç soru ve her biri için önerilen varsayılan verir.
+  Turun sonuçlarını gören planlayıcı yalnızca "soru gerekli" der (`needs_question`; bilgi ne sonuçlarda ne de araçlarla
+  bulunabiliyorsa); yazdığı soru metni kullanılmaz. Metni, araç sonucu görmeyen ikinci bir planlayıcı çağrısı yazar ve
+  ona yalnızca bu bilgi geçer: belgedeki veri maskesiz soruya geçemez. İkinci çağrı soru üretmezse ilk çağrının planı
+  yürür; o da yoksa bir kez daha sorusuz taslak istenir, sonra "plan çıkarılamadı". Bir planda en çok üç planlayıcı
+  çağrısı olur; soru sorulamayan kanalda ek çağrı yoktur. Soru
   iletisini kod üretir (`domain/clarify.py::clarify_message`), model yeniden yazmaz; tur ara katman kancasının modeli
   çağırmadan döndürdüğü cevapla biter, adımlarda `clarify` görünür. "devam" ya da herhangi bir cevap gelince önceki
   asistan iletisi netleştirme biçiminde olduğundan (`is_clarify`, aynı dosyada tek çift) ikinci kez sorulmaz, cevapsız

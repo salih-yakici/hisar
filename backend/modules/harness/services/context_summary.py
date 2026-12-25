@@ -64,14 +64,16 @@ def context_summary(model: Any, trigger_tokens: int, room: int, keep_tokens: int
 class _Trimmer(Protocol):
     """`trim_messages` imzasında kurulu olmayan `langchain_text_splitters` tipi var (dış kütüphane tip sınırı)."""
     def trim_messages(self, messages: Sequence[Any], *, max_tokens: int, token_counter: Callable[[Sequence[Any]], int],
-                      strategy: str, allow_partial: bool, start_on: str | None = None) -> list[Any]: ...
+                      strategy: str, allow_partial: bool, start_on: str | None = None,
+                      end_on: tuple[str, ...] | None = None) -> list[Any]: ...
 
 
 def recent(messages: Sequence[BaseMessage], budget: int) -> list[BaseMessage]:
-    """Son iletiler bütçeye sığana kadar, kullanıcı iletisiyle başlayarak (`trim_messages`): planlayıcının gördüğü
-    konuşma (PY)."""
+    """Son iletiler bütçeye sığana kadar, kullanıcı iletisiyle başlayıp kullanıcı ya da araç iletisiyle biterek
+    (`trim_messages`; sonucu olmayan son araç çağrısı düşer): planlayıcının gördüğü konuşma (PY, GNS)."""
     return cast(_Trimmer, lc_messages).trim_messages(messages, max_tokens=max(1, budget), token_counter=TOKEN_COUNTER,
-                                                     strategy="last", allow_partial=False, start_on="human")
+                                                     strategy="last", allow_partial=False, start_on="human",
+                                                     end_on=("human", "tool"))
 
 
 def fit_history(messages: list[dict[str, Any]], budget: int) -> tuple[list[dict[str, Any]], int]:
