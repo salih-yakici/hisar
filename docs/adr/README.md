@@ -1972,6 +1972,30 @@ Küçük yerel model yazma aracını bazen kendiliğinden çağırmaz, kullanıc
   durur. Kimlik bilgisi bağlantı silinmeden yenilenir (`PUT …/credentials` → LiteLLM `PUT /v1/mcp/server`, 202).
   Yapıştırılan anahtar ve e-posta kırpılır.
 
+**Ek (ARC, 2026-12-25; yazma izni sistem başına; plan `docs/planlar/ARC.md` sürüm 2 @ 1cfb66a4, kayıt
+`docs/denetim/2026-12-25-arc.md`).** Karar 1'deki asistan anahtarı `mcp_write` bütün bağlı sistemleri birlikte
+açıyordu. Yazma artık bağlı sistem başına seçilir.
+
+- **Karar.** Tanıma `mcp_write_connections` eklenir. Alan yoksa (`None`) eski davranış sürer: `mcp_write` açıksa seçili
+  bütün sistemler. Açık listede yalnızca listedeki ve seçili sistemler yazabilir. `mcp_write` kapalıysa küme her zaman
+  boştur. İstekte alanın gelmemesi ya da `null` gelmesi "alan yok" demektir, "hepsi" demek değildir: kayıtlı liste
+  korunur. Eski asistanda yazma iznine ya da sistem seçimine dokunulunca açık listeye geçilir, eklenen sistem kapalı
+  başlar. Kümenin büyümesi dört göz için yazma genişlemesidir. Pazaryeri paketi ve şablon bu alanı taşımaz.
+- **Onay, araç hâlâ açıksa geçerlidir.** Onay kararı gelince aracın açık yazma listesinde olduğu ve bağlantının öneriden
+  önce kurulduğu yeniden denetlenir; değilse işlem `failed` olur, araç çalışmaz. Bu denetim MCP bağlantılarında da geçerlidir;
+  plan, bellek ve tarayıcı onayına uygulanmaz.
+- **Gerekçe.** Asistan bir sistemden yalnızca okurken ötekine yazabilmeli. Alanın sözlüğe yazılmaması eski asistanların
+  davranışını ve parmak izini göç olmadan korur.
+- **Reddedilenler.** Bütün tanımları göçle açık listeye çevirmek: yayın sürümleri değişmezdir, parmak izleri ve
+  değerlendirme eşleşmeleri düşerdi. `null` değerini "hepsi" saymak: eski istemci izni sessizce genişletirdi.
+- **Sınır.** Yeni alanı tanımayan eski sürüme dönülürse yalnızca `mcp_write` okunur ve daraltılmış izin genişler. Geri
+  almadan önce docs/08'deki sorguyla açık listesi bütün sistemlerini kapsamayan asistanlar bulunur, yazmaları kapatılır.
+- **Geri dönüş koşulu.** Yazması kapalı bir sistemin yazma aracının modele verildiği görülürse `mcp_write` o kurumda
+  kapatılır ve sistem başına seçim düzeltilene kadar açılmaz.
+
+TL: "uygundur maketi uçtan uca yap, kodla main ile birleştir. sabaha kadar bana sormadan tamamlayabilirsin. Sonunda
+aldığın kararları yazarsın bakarız." (2026-12-25)
+
 ## ADR-041 — Ajan harness: LangChain Deep Agents üzerinde, politika middleware'de
 
 > **Kısmen geçersiz — ANAYASA §14, ADR-055.** Deep Agents'ın araçlarını ve ara katmanlarını kapatıp kendi yürütücüsünü yazma kısmı geçersizdir (§6.1 Ç2); harness LangChain `create_agent` + kendi ara katmanlarımız üzerine taşınır.
@@ -2446,6 +2470,36 @@ sırlar `API_BRIDGE_SECRET`, `API_SECRETS_KEY`; yeni kısıtlar `api_operations_
 `api_response_max_bytes`, `api_call_timeout_s`; yeni hata kodları `api_spec_invalid`, `api_spec_fetch_failed`,
 `api_operation_limit_reached`, `api_call_invalid`, `api_bridge_unavailable`. Demo REST uçları (mcp-demo `/rest`)
 ve e2e: OpenAPI'den bağla → onay → dene → asistan aracı köprüden çağırır.
+
+**Ek (ARC, 2026-12-25; değişebilen uçlar ve sağlık; plan `docs/planlar/ARC.md` sürüm 2 @ 1cfb66a4, kayıt
+`docs/denetim/2026-12-25-arc.md`).** Uçlar bağlantı kurulurken bir kez yazılıyor, sonra değişmiyordu. Artık eklenir,
+düzenlenir ve silinir; API uçsuz da kaydedilir.
+
+- **Karar 1 — bir ad, bir anlam.** Ucun yöntemi, yolu ya da sınıfı, yazan uçta ayrıca parametresi ya da gövdesi
+  değişince uç kapanır ve sunucu yeni ad verir. Bırakılan ve silinen ad o bağlantıda bir daha kullanılmaz
+  (`api_connections.retired_names`). Eski ada bağlı `auto` kuralı kapanır; `deny`, `approve` ve `second` kuralları yeni
+  ada taşınır, `allow` taşınmaz. Yeniden açmak ayrı karardır. Temel adres değişmez; uç değişikliği operatör onayı istemez.
+- **Karar 2 — köprü de denetler.** MCP çağrısı yalnızca onaylı bağlantıda ve açık listedeki uçta çalışır. Yolda ve yol
+  parametresinde `.` / `..` parçası reddedilir, kurulan adresin temel adresin altında kaldığı denetlenir. Karar 4'teki
+  "`../` kaçışı yok" sözü bugüne kadar tutmuyordu.
+- **Açık araç sınırı.** Bağlantı başına açılabilen araç 50'den 200'e çıktı; uç sınırıyla aynı.
+- **Karar 3 — sağlık.** Durum `mcp_connections` ve `api_operations` sütunlarındadır. MCP bağlantısı düzenli aralıkla
+  geçidin araç listesiyle yoklanır. REST'te yalnızca okuma sınıfındaki GET ucu ve yalnızca "Şimdi denetle" ile çağrılır.
+  Yazan uç denetim için hiçbir zaman çağrılmaz; durumu gerçek kullanımdan gelir. Köprü bunun için ilk kez veritabanına,
+  yalnızca sağlık sütunlarına yazar. Yanıt gövdesi ve hata metni saklanmaz, gösterilmez, loglanmaz.
+- **Gerekçe.** Kullanıcı onayı, API otomatik listesi, `auto` kuralı ve süren koşu uca yalnızca adıyla bağlıdır. Ad
+  değişince hepsi aynı anda geçersizleşir ve yeniden açmak hiçbirini diriltmez.
+- **Reddedilenler.** Tanım zamanını asistanın yayın zamanıyla karşılaştırmak: eski sürüm geri yüklenince yayın zamanı
+  yenilenir, eski otomatik izin geçerli görünür. Yalnızca listelerden düşürmek: uç yeniden açılınca eski onay yeni ucu
+  çalıştırır. Yazan ucu örnek değerle denemek: gerçek sistemde kayıt açar. Ayrı sağlık tablosu: bugünkü ihtiyaç için
+  gereksiz, geçmiş tutulmuyor.
+- **Sınır.** Değerlendirme beklentisi eski adı arar, elle güncellenir. Kısıt değerleri ölçülmemiş öneridir. Kişisel
+  hesaplı bağlantı düzenli yoklanmaz.
+- **Geri dönüş koşulu.** Yoklama bağlı sistemlere ölçülebilir yük bindirirse aralık 0 yapılır (otomatik yoklama
+  kapanır). Eski adla bir çağrının dış sisteme ulaştığı görülürse uç düzenleme kapatılır, uçlar yeniden donuk olur.
+
+TL: "uygundur maketi uçtan uca yap, kodla main ile birleştir. sabaha kadar bana sormadan tamamlayabilirsin. Sonunda
+aldığın kararları yazarsın bakarız." (2026-12-25)
 
 ## ADR-052 — Dört göz: değişiklik istekleri
 
