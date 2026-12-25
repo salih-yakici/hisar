@@ -294,6 +294,21 @@
             "title": "Mcp Write",
             "type": "boolean"
           },
+          "mcp_write_connections": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Write Connections"
+          },
           "model": {
             "maxLength": 40,
             "minLength": 1,

@@ -17,6 +17,7 @@ from modules.studio.contract import (
     RetrievalMode,
     Template,
     carries_reasoning,
+    carries_write_connections,
 )
 
 VERIFIED_MIN_CASES = 40      # docs/07: değerlendirme seti en az 40 senaryo olmadan şablon doğrulanmış sayılmaz
@@ -69,12 +70,15 @@ def _card(raw: dict[str, Any]) -> tuple[bool, tuple[HowItWorksStep, ...], str]:
 
 def _check_tenant_choices(raw: dict[str, Any]) -> None:
     """Kurumun asistanında seçilen alanlar şablonda taşınmaz: gelişmiş model ayarı (MAY) ve düşünme seviyesi (RE)
-    modele bağlı; koruma seçimi (KS, KYR) kurumun."""
+    modele bağlı; koruma seçimi (KS, KYR) ve sistem başına yazma izni (ARC) kurumun."""
     if "sampling" in raw:
         raise AppError("template_invalid", 422, "sampling şablonda taşınmaz (asistanın Gelişmiş bölümünde ayarlanır)")
     if carries_reasoning(raw):
         raise AppError("template_invalid", 422,
                        "reasoning_effort şablonda taşınmaz (asistanın Davranış adımında seçilir)")
+    if carries_write_connections(raw):
+        raise AppError("template_invalid", 422,
+                       "mcp_write_connections şablonda taşınmaz (yazma izni asistanda, sistem başına seçilir)")
     if any(raw.get(k) is not None for k in GUARD_CHOICE_FIELDS):
         raise AppError("template_invalid", 422,
                        f"{' / '.join(GUARD_CHOICE_FIELDS)} şablonda taşınmaz (asistanda seçilir)")

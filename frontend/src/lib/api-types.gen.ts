@@ -6974,6 +6974,8 @@ export interface components {
              * @default false
              */
             mcp_write: boolean;
+            /** Mcp Write Connections */
+            mcp_write_connections?: string[] | null;
             /** Model */
             model: string;
             outcome?: components["schemas"]["OutcomeIO"] | null;

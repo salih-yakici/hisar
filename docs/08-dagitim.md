@@ -1079,6 +1079,32 @@ yaratma, `sandbox-image` içindeki `docker save`) yeni kodu boşaltmasız devrey
   (`python3 host/drain_state.py --file .drain-state.json schedules | make jobs-resume`), sonra kaydı sil
   (`python3 host/drain_state.py --file .drain-state.json delete`).
 
+**Sistem başına yazma izni (ARC, ADR-040 eki).** agent-service ve runs-worker portal-api'den önce güncellenir ya da üçü
+birlikte durdurulur: eski harness yeni alanı tanımaz, yalnızca `mcp_write`'a bakar ve seçili bütün sistemlere yazma
+verir. Aynı nedenle ARC öncesi sürüme dönmek daraltılmış izni genişletir. Geri almadan **önce**, yeni sürüm çalışırken
+listesi bütün sistemlerini kapsamayan asistanlar bulunur (yazmaz; taslak ile üretim ve test sürümleri):
+
+```bash
+cd infra && docker compose exec -T postgres psql -U hisar -d hisar <<'SQL'
+WITH kullanilan AS (
+  SELECT a.tenant_id, a.slug, 'taslak' AS yer, a.definition AS d FROM assistants a
+  UNION ALL
+  SELECT a.tenant_id, a.slug, CASE WHEN v.version = a.published_version THEN 'üretim' ELSE 'test' END, v.definition
+    FROM assistants a
+    JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
+                             AND v.version IN (a.published_version, a.test_version)
+)
+SELECT t.slug AS kurum, k.slug AS asistan, k.yer, k.d->'mcp' AS sistemler, k.d->'mcp_write_connections' AS yazmaya_acik
+  FROM kullanilan k JOIN tenants t ON t.id = k.tenant_id
+ WHERE (k.d->>'mcp_write')::boolean AND jsonb_typeof(k.d->'mcp_write_connections') = 'array'
+   AND NOT (k.d->'mcp_write_connections') @> (k.d->'mcp')
+ ORDER BY 1, 2, 3;
+SQL
+```
+
+Çıkan her asistanda yazma tümüyle kapatılıp yayınlanır (test sürümü de), sorgu sıfır satır dönene kadar yinelenir; sonra
+geri alınır. Kapalı yazma (`mcp_write: false`) eski sürümde de kapalıdır. Eski, listesiz sürümler etkilenmez.
+
 ## Nesne deposu (RustFS, ADR-028; H15)
 
 Depo RustFS'tir; MinIO hiçbir biçimde kullanılmaz (ANAYASA §8). Python istemcisi aiobotocore

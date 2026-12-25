@@ -1017,6 +1017,9 @@ ALTER TABLE assistant_embeds ADD write_enabled boolean NOT NULL DEFAULT false;  
 eski kayıtları siler. Asistan tanımına (`assistant_versions.definition`, sürümlenir) `api_write` (`off` | `approve`
 | `auto`) ve `api_auto_tools` eklendi; göç gerekmez (yoksa `off`).
 
+ARC (ADR-040 eki): tanıma `mcp_write_connections` (yazması açık bağlantıların kısa adları) eklendi; göç gerekmez. Anahtar
+yoksa `mcp_write` seçili bütün bağlantılar içindir ve parmak izi değişmez; boş liste yazılır ve "hiçbiri" demektir.
+
 ## Ajan değerlendirmesi ve ortamlar (göç 0040, ADR-047)
 
 ```sql

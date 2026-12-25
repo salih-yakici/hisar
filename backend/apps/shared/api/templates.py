@@ -69,6 +69,9 @@ class DefinitionIO(OutModel):
     # Düşünme seviyesi (RE): rolün modelinin listesinden (GET /models `reasoning`); boş → gönderilmez (sunucu
     # varsayılanı). Listede olmayan 422 `validation_error` (`field: reasoning_effort`); şablon ve paket taşımaz
     reasoning_effort: ReasoningEffort | None = None
+    # Sistem başına yazma izni (ARC): `mcp` içinden yazmaya açık olanlar; verilirse `mcp_write` ondan türetilir. Boş
+    # liste hiçbiri; null / yok → "alan yok": kayıtlı liste korunur, listesiz eski asistanda izin seçili hepsi için
+    mcp_write_connections: list[str] | None = Field(default=None, max_length=100)
 
 
 class WorkflowStepIO(OutModel):

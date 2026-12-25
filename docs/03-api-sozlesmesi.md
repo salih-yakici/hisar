@@ -958,6 +958,9 @@ PUT  /tenants/me/publish-rules {min_eval_score?, require_eval, four_eyes_*} (own
 - **Dört göz (H12, ADR-052)**: bayrak açıkken yayın, üretime alma, bağlantıya yazma aracı ekleme, skill yayını,
   kurum kuralı işlemleri ve (herhangi bir bayrak açıkken) yayın kuralları değişikliği **202**
   `{change_request: ChangeRequest}` döner, işlem uygulanmaz. `publish-check` / `promote-check` `needs_approval`.
+  Yalnızca `four_eyes_write` açıkken yayın, yazma genişlerse onay ister: onaylı yazma açılır, yazması açık sistemlere
+  yenisi eklenir (ARC), API kipi büyür ya da otomatik listeye araç girer. Sistem eklemek tek başına onay istemez (yeni
+  sistem kapalı başlar); o sistemin yazmasını açmak ister. Özetteki `mcp_write_connections` satırı etkin kümedir.
 
 ```
 GET  /change-requests?pending=true|false        (owner/admin) → [ChangeRequest]
@@ -1333,6 +1336,17 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
   Kurum başına `mcp_connections_per_tenant` (`mcp_connection_limit_reached`).
 - Asistan tanımında `mcp: string[]` (≤ 5, onaylı bağlantı kısa adları; değilse `validation_error`) ve
   `mcp_write: bool` (onaylı yazma, varsayılan false; `mcp` boşsa false).
+- **Sistem başına yazma izni (ARC, ADR-040 eki):** `mcp_write_connections: string[] | null` — `mcp` içinden yazmaya açık
+  sistemler (`mcp` dışı ad düşer). İstekte liste varsa `mcp_write` ondan türetilir (boş liste → `false`).
+  - Alan yok ya da `null` "alan yok" demektir, "hepsi" değil: kayıtlı liste `mcp` ile kesişerek sürer; istek
+    `mcp_write: false` ise liste boşalır, kendiliğinden yeniden dolmaz.
+  - Listesi olmayan eski asistanda (`null`) `mcp_write` seçili bütün sistemler içindir. Yazması açıkken `mcp` seçimi
+    değişirse sunucu açık listeye geçer: eskiler açık, eklenen sistem kapalı.
+  - Yazması kapanan sistemin araçları `api_auto_tools`'tan düşer; liste boşalırsa `api_write` `approve` olur. Listede
+    yazması kapalı sistemin aracı `validation_error` (422). `write_tools_gone` ve `auto_tool_stale` uyarıları da
+    yalnızca yazması açık sistemlere bakar.
+  - Şablon ve pazaryeri paketi alanı taşımaz (`template_invalid` / paket doğrulaması); şablon güncellemesi korur, sürüm
+    geri yükleme saklı değeri aynen getirir.
 - `basic` kimlikte `secret` = `kullanıcı:anahtar` (Atlassian Cloud: e-posta + API anahtarı); LiteLLM base64'ler.
 
 ### Kurum talimatı ve adım alanları (H1, docs/19)

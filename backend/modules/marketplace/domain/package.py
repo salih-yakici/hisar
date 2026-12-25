@@ -21,7 +21,13 @@ from hisar_core.errors import AppError
 from hisar_core.json_values import is_array, is_object
 from modules.harness.contract import ConfigField, ConfigSchema
 from modules.marketplace.contract import PACKAGE_KINDS, PUBLISHER_KINDS, VISIBILITIES, PackageKind, PublisherKind
-from modules.studio.contract import GUARD_CHOICE_FIELDS, Definition, carries_reasoning, skill_from_md
+from modules.studio.contract import (
+    GUARD_CHOICE_FIELDS,
+    Definition,
+    carries_reasoning,
+    carries_write_connections,
+    skill_from_md,
+)
 
 SLUG_CHARS = set("abcdefghijklmnopqrstuvwxyz0123456789-")
 MAX_TOOLS = 20                     # paket başına araç (kurumun kısıtı kurulumda ayrıca)
@@ -153,6 +159,8 @@ def _definition(raw: object, instructions: str | None, schema: ConfigSchema, kno
         raise _bad("pakette gelişmiş model ayarı (sampling) yok; kurumun asistanında ayarlanır")
     if carries_reasoning(raw):          # RE: düşünme seviyesi modele bağlı (şablon kuralı)
         raise _bad("pakette düşünme seviyesi (reasoning_effort) yok; kurumun asistanında seçilir")
+    if carries_write_connections(raw):  # ARC: hangi sisteme yazılacağı kurumun seçimi (şablon kuralı)
+        raise _bad("pakette sistem başına yazma izni (mcp_write_connections) yok; kurumun asistanında seçilir")
     if any(raw.get(k) is not None for k in GUARD_CHOICE_FIELDS):        # KYR: koruma seçimi kurumun (şablon kuralı)
         raise _bad(f"{' / '.join(GUARD_CHOICE_FIELDS)} pakette taşınmaz (kurumun asistanında seçilir)")
     if instructions is None:

@@ -177,6 +177,11 @@ from modules.studio.contract.wait_phrases import (
     WaitPhrase,
     WaitPhraseSource,
 )
+from modules.studio.contract.write_connections import (  # sistem başına yazma izni (ARC)
+    WriteScope,
+    carries_write_connections,
+    write_connections,
+)
 
 __all__ = [
     "DEFAULT_PLAN_MODE",
@@ -314,12 +319,14 @@ __all__ = [
     "WaitKind",
     "WaitPhrase",
     "WaitPhraseSource",
+    "WriteScope",
     "access_level",
     "available_update",
     "body_max_for",
     "can_change_access",
     "can_use",
     "carries_reasoning",
+    "carries_write_connections",
     "check_fields",
     "checked_reasoning",
     "check_files",
@@ -338,4 +345,5 @@ __all__ = [
     "require_level",
     "select",
     "skill_from_md",
+    "write_connections",
 ]
