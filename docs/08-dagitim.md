@@ -374,6 +374,12 @@ değişikliğin ona geçmesi için asistan yeniden yayınlanır.
   (`agent_concurrency`) Redis'te ortak. Kuyruk Redis'te değil (DBOS).
 - **Araç kataloğu**: portal-api saatte bir süresi dolan bağlantıları (`mcp_catalog_refresh_h`) listeler; ingest-worker
   dakikada bir gömmesi eksik araçları gömer.
+- **Bağlantı sağlığı (ARC)**: portal-api 5 dakikada bir uyanır, süresi gelen onaylı MCP bağlantılarını geçidin araç
+  listesiyle yoklar (kurum başına `connection_health_interval_min`, 0 = kapalı). REST uçlarını yalnızca "Şimdi denetle"
+  ve gerçek kullanım ölçer; denetim api-bridge'den ve mcp-egress'ten geçer, api-bridge ucun sağlık sütunlarını yazar
+  (yeni veritabanı yetkisi gerekmez). **Dağıtım:** portal-api, api-bridge, agent-service ve runs-worker birlikte kurulur
+  (ARC adım 3, 4, 6). Göç 0132 önce koşar: yeni api-bridge ve portal-api sağlık sütunlarını okur ve yazar. Uç düzenleme
+  açılmışken eski api-bridge kalırsa kapatılan uç, süren koşuda çalışabilir.
 
 ### Web araması (WA, ADR-107)
 

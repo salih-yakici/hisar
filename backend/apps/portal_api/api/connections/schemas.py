@@ -1,9 +1,9 @@
 """connections router'larının şemaları (M6 adım 6; ortak olanlar `apps/portal_api/api/schemas.py`)."""
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from apps.portal_api.api.schemas import ApiAuth, OutModel
 from modules.connections.contract import (
@@ -131,6 +131,15 @@ class McpRevokedOut(OutModel):
     count: int
 
 
+class ApiOperationHealthOut(OutModel):
+    """Bağlantının (`source` boş) ya da REST ucunun son görülen durumu."""
+    status: HealthStatus
+    reason: str | None                    # kısa kod (docs/03 › Bağlantı sağlığı)
+    latency_ms: int | None
+    checked_at: datetime | None
+    source: HealthSource | None
+
+
 class McpConnectionOut(OutModel):
     id: UUID
     slug: str
@@ -151,6 +160,33 @@ class McpConnectionOut(OutModel):
     allowed_groups: list[str] = Field(default_factory=list[str])        # kullanabilen gruplar (YT3 K9); boş = herkes
     # LiteLLM sunucusu kuruluyor | hazır | kurulamadı (DZ3 A3); `provisioning`te ön yüz listeyi yoklar
     provision_status: ProvisionStatus = ProvisionStatus.READY
+    # Son görülen durum (ARC). REST'te uçlarından türetilir; uçları okumayan yanıtlarda (araç seçimi, bağlam …) null
+    health: ApiOperationHealthOut | None = None
+    operation_count: int | None = None                              # yalnızca REST
+
+    @model_validator(mode="after")
+    def _underived_health_is_unknown(self) -> Self:
+        if self.kind == ConnectionKind.API and self.operation_count is None:
+            self.health = None
+        return self
+
+
+class OperationHealthOut(OutModel):
+    name: str
+    health: ApiOperationHealthOut
+
+
+class SkippedOperationOut(OutModel):
+    name: str
+    reason: str                           # example_missing | example_invalid
+
+
+class ConnectionCheckOut(OutModel):
+    connection: McpConnectionOut
+    operations: list[OperationHealthOut]            # REST: bütün uçların şimdiki durumu; MCP'de boş
+    skipped: list[SkippedOperationOut]              # örnek değeri olmadığı için çağrılmayan uçlar
+    unfinished: int                                 # süre yetmediği için denenmeyen uç sayısı (durumları değişmedi)
+    measured: bool                                  # false: geçit sonuç bildirmedi, bağlantının durumu değişmedi
 
 
 ApiParamType = Literal["string", "integer", "number", "boolean", "array"]
@@ -205,14 +241,6 @@ class ApiParamOut(OutModel):
     required: bool
     description: str
     example: ApiExample | None = None     # yalnızca `connections.manage`
-
-
-class ApiOperationHealthOut(OutModel):
-    status: HealthStatus
-    reason: str | None                    # kısa kod
-    latency_ms: int | None
-    checked_at: datetime | None
-    source: HealthSource | None
 
 
 class ApiOperationOut(OutModel):

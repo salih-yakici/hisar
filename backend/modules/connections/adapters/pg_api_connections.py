@@ -5,7 +5,7 @@ import json
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules.connections.contract import Health, HealthSource, HealthStatus
@@ -21,6 +21,14 @@ def _json(v: Any) -> Any:
 
 def _dump(v: Any) -> str | None:
     return json.dumps(v, ensure_ascii=False) if v is not None else None
+
+
+_HEALTH = "health, health_reason, health_latency_ms, health_checked_at, health_source"
+
+
+def _health(r: Row[Any]) -> Health:
+    return Health(HealthStatus(r.health), r.health_reason, r.health_latency_ms, r.health_checked_at,
+                  HealthSource(r.health_source) if r.health_source else None)
 
 
 class PgApiConnectionRepository:
@@ -93,12 +101,19 @@ class PgApiConnectionRepository:
         return [api_tools.from_row({**r, "params": _json(r["params"]), "body": _json(r["body"])})
                 for r in rows.mappings()]
 
+    async def health_by_connection(self) -> dict[UUID, list[Health]]:
+        rows = await self._s.execute(text(f"SELECT connection_id, {_HEALTH} FROM api_operations WHERE tenant_id = :t"),
+                                     {"t": self._t})
+        out: dict[UUID, list[Health]] = {}
+        for r in rows:
+            out.setdefault(r.connection_id, []).append(_health(r))
+        return out
+
     async def operations_health(self, connection_id: UUID) -> dict[str, Health]:
-        rows = await self._s.execute(text("""
-            SELECT name, health, health_reason, health_latency_ms, health_checked_at, health_source FROM api_operations
-             WHERE tenant_id = :t AND connection_id = :c"""), {"t": self._t, "c": connection_id})
-        return {r.name: Health(HealthStatus(r.health), r.health_reason, r.health_latency_ms, r.health_checked_at,
-                               HealthSource(r.health_source) if r.health_source else None) for r in rows}
+        rows = await self._s.execute(text(
+            f"SELECT name, {_HEALTH} FROM api_operations WHERE tenant_id = :t AND connection_id = :c"),
+            {"t": self._t, "c": connection_id})
+        return {r.name: _health(r) for r in rows}
 
     async def record_health(self, connection_id: UUID, seen: Operation, health: Health, *, every_s: int) -> bool:
         written = await self._s.execute(text("""

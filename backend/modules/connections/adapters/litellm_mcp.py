@@ -9,17 +9,20 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+import time
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 from typing import Any, TypeGuard
 
 import httpx
 from langchain_mcp_adapters.sessions import StreamableHttpConnection, create_session
+from mcp.types import ListToolsResult
 
 from hisar_core.errors import AppError, Shared
 from modules.connections.contract import MCP_UNREACHABLE, MCP_USER_AUTH_REQUIRED, McpTool
 from modules.connections.domain.mcp import schema_tokens
 from modules.connections.domain.oauth import OAuthClient, Tokens
+from modules.connections.ports import GatewayProbe
 
 log = logging.getLogger("hisar.mcp")
 ADMIN_TIMEOUT_S = 40          # geçidin MCP yönetim ucu (sunucu kaydı araç listesini çekerken bekler)
@@ -134,7 +137,31 @@ class LiteLLMMcp:
     async def list_tools(self, server_name: str) -> list[McpTool]:
         return await self._list(server_name, dict(self._headers))
 
-    async def _list(self, server_name: str, headers: dict[str, Any], *, user: bool = False) -> list[McpTool]:
+    async def probe(self, server_name: str, timeout_s: float) -> GatewayProbe:
+        return await self._probe(server_name, dict(self._headers), timeout_s)
+
+    async def probe_as(self, server_name: str, server_id: str, subject: str, timeout_s: float) -> GatewayProbe:
+        async with self._user_key(subject, server_id) as key:
+            return await self._probe(server_name, {"Authorization": f"Bearer {key}"}, timeout_s, user=True)
+
+    async def _probe(self, server_name: str, headers: dict[str, Any], timeout_s: float, *,
+                     user: bool = False) -> GatewayProbe:
+        """Yalnızca geçidin sunucu için bildirdiği sonuç sayılır. Süre dolarsa yavaş olan geçit mi sunucu mu
+        bilinmez; sonuç kaydı yoksa boş liste "çalışıyor" demek değildir: ikisi de `mcp_unreachable`."""
+        started = time.monotonic()
+        try:
+            async with asyncio.timeout(timeout_s):
+                listed = await self._listed(server_name, headers, user=user)
+        except TimeoutError:
+            raise AppError(*MCP_UNREACHABLE) from None
+        outcome = _outcome(listed, server_name)
+        if not outcome.get("status"):
+            raise AppError(*MCP_UNREACHABLE)
+        refused = outcome.get("http_status") in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN)
+        return GatewayProbe("auth_required" if refused else str(outcome["status"]),
+                            int((time.monotonic() - started) * 1000))
+
+    async def _listed(self, server_name: str, headers: dict[str, Any], *, user: bool) -> ListToolsResult:
         connection: StreamableHttpConnection = {
             "transport": "streamable_http", "url": f"{self._base}/{server_name}/mcp", "headers": headers,
             "timeout": 40}
@@ -143,7 +170,7 @@ class LiteLLMMcp:
         try:
             async with create_session(connection) as session:
                 await session.initialize()
-                listed = await session.list_tools()
+                return await session.list_tools()
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -151,11 +178,11 @@ class LiteLLMMcp:
             if user and _status(exc) == HTTPStatus.UNAUTHORIZED:
                 raise AppError(*MCP_USER_AUTH_REQUIRED) from exc
             raise AppError(*MCP_UNREACHABLE) from exc
+
+    async def _list(self, server_name: str, headers: dict[str, Any], *, user: bool = False) -> list[McpTool]:
+        listed = await self._listed(server_name, headers, user=user)
         prefix = f"{server_name}-"
-        # LiteLLM sunucu hatasını boş araç listesiyle bildirir (_meta.server_outcomes): 401 ayrı ve anlaşılır hata
-        meta: dict[str, Any] = listed.meta or {}
-        outcomes: dict[str, Any] = meta.get("litellm.ai/server_outcomes") or {}
-        outcome: dict[str, Any] = outcomes.get(server_name) or {}
+        outcome = _outcome(listed, server_name)                       # 401 ayrı ve anlaşılır hata
         if outcome.get("status") == "auth_required" or outcome.get("http_status") in (401, 403):
             raise AppError(*_AUTH_FAILED)
         if outcome.get("status") not in (None, "ok", "success") and not listed.tools:
@@ -185,6 +212,13 @@ class LiteLLMMcp:
             return await self._client.request(method, f"{self._base}{path}", timeout=ADMIN_TIMEOUT_S, **kwargs)
         except httpx.HTTPError:
             raise AppError(*MCP_UNREACHABLE) from None
+
+
+def _outcome(listed: ListToolsResult, server_name: str) -> dict[str, Any]:
+    """LiteLLM sunucu hatasını boş araç listesiyle bildirir; nedeni `_meta`'da (`faults/list_outcomes.py`)."""
+    meta: dict[str, Any] = listed.meta or {}
+    outcomes: dict[str, Any] = meta.get("litellm.ai/server_outcomes") or {}
+    return outcomes.get(server_name) or {}
 
 
 def _is_group(exc: BaseException) -> TypeGuard[BaseExceptionGroup[BaseException]]:

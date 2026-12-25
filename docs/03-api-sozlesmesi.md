@@ -1285,6 +1285,9 @@ POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yal
 - Hata kodları: `api_spec_invalid` (422), `api_spec_fetch_failed` (422), `api_operation_limit_reached` (409),
   `api_call_invalid` (422), `api_bridge_disabled` (503, kurulumda kapalı), `api_bridge_unavailable` (502). API bağlantısının kimliği
   `PUT /mcp/connections/{id}/credentials` ile değişmez (`mcp_identity_mode_mismatch`, 409).
+- **Köprü son sözü söyler (ARC, ADR-051 eki):** araç çağrısı yalnızca onaylı bağlantıda ve o an açık listedeki uçta
+  çalışır (okuma `enabled_tools`, yazma `write_tools`); koşu sürerken kapatılan ya da silinen uç çalışmaz. `…/try`
+  köprüde de yalnızca okuma ucunu kabul eder.
 - Bağlantı onaylandıktan sonra araçlar, kurallar ve değerlendirme MCP bağlantısıyla aynı uçlardan. REST'te araç listesi
   geçitten değil kayıtlı uçlardan okunur.
 - **Uçları sonradan değiştirme (ARC, ADR-051 eki; `connections.manage`).** `source.kind = manual` ve boş `operations`
@@ -1307,7 +1310,9 @@ GET    /mcp/catalog                       → [{slug, name, vendor, category, ho
 GET    /mcp/tool-labels                   → {fields, technical, cards: {<katalog kartı | browser>: {tools: {<araç>: {done, act, arg?}}, fields}}}
                                              metinler {tr, en?} (ADR-023 eki); sohbet adımı ve onay kartındaki `catalog` anahtarı
 GET    /mcp/connections                   → [{id, slug, name, catalog_slug, url, hosting, status (ConnectionStatus),
-                                              review_note, enabled_tools, provision_status (ProvisionStatus), ...}]
+                                              review_note, enabled_tools, provision_status (ProvisionStatus),
+                                              health{status, reason, latency_ms, checked_at, source} | null,
+                                              operation_count | null, ...}]
 POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|basic, secret?, context?,
                          identity_mode?: IdentityMode (tenant|user|mixed), oauth_client?: {client_id, client_secret?,
                          authorization_endpoint?, token_endpoint?, scopes[]}}  [Idempotency-Key]
@@ -1325,6 +1330,8 @@ PUT    /mcp/connections/{id}/access {allowed_groups[]} → McpConnection (connec
        oturumun grubu; API anahtarı kanalında gruplu bağlantı kapalı. `my-links` kullanamadığı bağlantıyı listelemez;
        `oauth/start` ona 404 `not_found` döner, akış sürerken gruptan çıkılırsa geri dönüş tamamlanmaz (hesap
        bağlanmaz); kendi bağlı hesabını kaldırma (`DELETE …/oauth`) açık kalır
+POST   /mcp/connections/{id}/check        → {connection, operations[{name, health}], skipped[{name, reason}], unfinished,
+                                             measured}   "Şimdi denetle" (connections.manage; aşağıda)
 DELETE /mcp/connections/{id}              → 204 (LiteLLM sunucusu hemen; takım izni iş akışıyla, M3)
 POST   /mcp/oauth/start {connection_id? | connection_slug?, return_to?}  → {authorize_url}   (her rol, kendi adına)
 GET    /mcp/oauth/callback?state&code|error → 303 return_to?hesap=baglandi | hesap=hata&kod=<hata kodu>
@@ -1346,6 +1353,24 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
   ve hata döner: `mcp_auth_failed` (kimlik reddedildi), `mcp_server_rejected` (geçit kaydı reddetti),
   `gateway_unavailable`; sonradan başarısız olan bağlantı listede `failed` kalır, silinir. Kurum kimliği sırrı
   saklanamıyorsa (kasa ya da yerel anahtar yok) `secret_store_unavailable` (503).
+- **Bağlantı sağlığı (ARC).** `health.status`: `unknown` (henüz denenmedi) | `ok` | `slow` (`connection_slow_ms`'ten uzun) |
+  `unreachable` | `auth_failed`. `reason` kısa kod: `rejected` (kimlik kabul edilmedi), `server_error`, `timeout`, `connect_failed`,
+  `example_rejected` (sistem cevap verdi ama örnek değeri kabul etmedi; durum `unknown`). Ham yanıt ya da hata metni
+  saklanmaz, dönmez, loglanmaz.
+  - MCP: onaylı ve kurum kimlikli bağlantılar `connection_health_interval_min` aralığıyla geçidin araç listesinden
+    yoklanır (0 = kapalı); araç çağrılmaz. Geçidin kendi hatasında, sonuç bildirmediğinde ya da süre dolduğunda kayıt
+    değişmez (denetimde `measured: false`). Kişisel hesaplı bağlantı (`identity_mode=user`) yoklanmaz: "Şimdi denetle"
+    basanın kendi hesabını kullanır; hesabı bağlı değilse ya da kabul edilmezse `mcp_user_auth_required` (409),
+    kaydedilmez.
+  - REST: durum uçlarda durur (`source`: `check` | `use`); bağlantınınki denenmiş uçların en kötüsüdür. Uçları okumayan
+    yanıtlarda (araç seçimi, bağlam, kimlik …) `health` ve `operation_count` null: bilinmiyor. Asistanın gerçek çağrısı
+    durumu günceller (aynı durum en çok dakikada bir yazılır).
+  - REST denetimi yalnızca okuyan GET uçlarını, kayıtlı `example` değerleriyle dener; istekte değer verilmez. Zorunlu
+    değerin örneği yoksa uç çağrılmaz (`skipped`: `example_missing` | `example_invalid`). En çok 4 eşzamanlı, uç başına
+    `connection_check_timeout_s` (REST'te en çok 20 sn), toplam 25 sn; yetişmeyen uç eski durumunda kalır
+    (`unfinished`).
+  - Yalnızca onaylı ve kurulu bağlantı (`mcp_not_approved`, 409). Sınır dış çağrıdan önce sayılır: bağlantı başına
+    dakikada bir, kurum başına `connection_checks_per_hour` (`rate_limited`, 429); sayaç okunamazsa denetim yapılmaz.
 - **`Idempotency-Key`** (8–200 karakter, MCP ve REST API bağlantısı): aynı anahtar ve aynı istek (sır özetlenmez) yeni
   bağlantı açmaz, ilkinin güncel hâlini döner (201 / 202); farklı istek `idempotency_key_reused` (422), ilk istek
   sürüyorsa `idempotency_in_progress` (409). Başarısız istek anahtarı boşaltır. 24 saat.

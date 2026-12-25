@@ -23,6 +23,7 @@ from modules.connections.contract import (
     provision_job,
     team_sync_job,
 )
+from modules.connections.domain.health import with_operations
 from modules.connections.domain.mcp import (
     auto_approvable,
     check_credentials,
@@ -78,7 +79,8 @@ class McpService:
     async def list(self, actor: Principal) -> list[McpConnection]:
         actor.require(Perm.CONNECTIONS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
-            return await uow.mcp.list()
+            operations = await uow.api_connections.health_by_connection()
+            return [with_operations(c, operations.get(c.id, ())) for c in await uow.mcp.list()]
 
     async def connect(self, actor: Principal, *, name: str, catalog_slug: str | None, url: str | None,
                       auth: str, secret: str | None, user_id: UUID | None,

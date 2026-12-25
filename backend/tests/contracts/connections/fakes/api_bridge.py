@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 from hisar_core.errors import AppError
+from modules.connections.ports import ApiCheck
 
 
 class FakeApiBridge:
     def __init__(self) -> None:
         self.specs: dict[str, str] = {}
         self.tries: list = []
+        self.checks: list = []
+        self.report = ApiCheck({}, 0)
 
     def connection_url(self, tenant_id, connection_id):
         return f"http://api-bridge:8500/t/{tenant_id}/c/{connection_id}/mcp"
@@ -23,3 +26,7 @@ class FakeApiBridge:
     async def try_operation(self, tenant_id, connection_id, name, arguments):
         self.tries.append((tenant_id, connection_id, name, arguments))
         return '{"kalan": 14}', False
+
+    async def check(self, tenant_id, connection_id):
+        self.checks.append((tenant_id, connection_id))
+        return self.report

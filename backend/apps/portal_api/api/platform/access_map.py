@@ -112,6 +112,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "DELETE /mcp/connections/{connection_id}": (Perm.CONNECTIONS_MANAGE,),
     "PATCH /mcp/connections/{connection_id}": (Perm.CONNECTIONS_MANAGE,),
     "PUT /mcp/connections/{connection_id}/access": (Perm.CONNECTIONS_MANAGE,),
+    "POST /mcp/connections/{connection_id}/check": (Perm.CONNECTIONS_MANAGE,),
     "PUT /mcp/connections/{connection_id}/credentials": (Perm.CONNECTIONS_MANAGE,),
     "DELETE /mcp/connections/{connection_id}/oauth": (Perm.CONNECTIONS_LINK,),
     "POST /mcp/connections/{connection_id}/oauth/revoke-all": (Perm.CONNECTIONS_MANAGE,),

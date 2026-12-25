@@ -147,6 +147,10 @@ class ApiConnectionRepository(Protocol):
         """İşlem adı → son görülen durum."""
         ...
 
+    async def health_by_connection(self) -> dict[UUID, list[Health]]:
+        """Kurumun bütün REST işlemlerinin durumu, bağlantıya göre (uçsuz bağlantı yok)."""
+        ...
+
     async def record_health(self, connection_id: UUID, seen: Operation, health: Health, *, every_s: int) -> bool:
         """Yalnızca sağlık sütunları, tek koşullu yazım: işlem hâlâ `seen`'in adı, yöntemi, yolu, parametreleri ve
         gövdesindeyse; durum değiştiyse ya da son yazım `every_s`'ten eskiyse. Yazıldı mı döner."""
@@ -185,6 +189,21 @@ class ConnectionsUnit(Protocol):
 ConnectionsScope = Callable[[UUID], AbstractAsyncContextManager[ConnectionsUnit]]
 
 
+class RateLimiter(Protocol):
+    """`hisar_core.ratelimit.RedisRateLimiter`; Redis yanıt vermezse istisna yükselir."""
+
+    async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
+        """Sayacı artırır; sınır içindeyse True."""
+        ...
+
+
+@dataclass(frozen=True)
+class ApiCheck:
+    """Köprünün denetim özeti: yanıt gövdesi yok, durumlar veritabanında."""
+    skipped: dict[str, str]     # çağrılmayan işlem → kısa neden kodu
+    unfinished: int             # süre yetmedi, denenmedi
+
+
 class ApiBridge(Protocol):
     """api-bridge (ADR-051): REST API'yi MCP sunucusu olarak sunan iç servis. LiteLLM'e kaydedilecek adres ve
     bağlantı belirteci; çıkış vekilinden spec indirme ve okuma işlemini deneme."""
@@ -197,6 +216,16 @@ class ApiBridge(Protocol):
 
     async def try_operation(self, tenant_id: UUID, connection_id: UUID, name: str,
                             arguments: dict[str, Any]) -> tuple[str, bool]: ...
+
+    async def check(self, tenant_id: UUID, connection_id: UUID) -> ApiCheck:
+        """Okuyan GET uçlarını kayıtlı örnekleriyle dener, durumlarını yazar."""
+        ...
+
+
+@dataclass(frozen=True)
+class GatewayProbe:
+    outcome: str                # LiteLLM `server_outcomes` durumu (ok, timeout, internal …)
+    latency_ms: int
 
 
 class McpGateway(Protocol):
@@ -229,6 +258,15 @@ class McpGateway(Protocol):
 
     async def list_tools(self, server_name: str) -> list[McpTool]:
         """Sunucunun araçları (MCP protokol ucu: readOnlyHint korunur). Ulaşılamazsa AppError(mcp_unreachable)."""
+        ...
+
+    async def probe(self, server_name: str, timeout_s: float) -> GatewayProbe:
+        """Sağlık yoklaması: araç listesi istenir, araç çağrılmaz. Geçit sunucu için sonuç bildirmediyse ya da süre
+        dolduysa AppError(mcp_unreachable): sunucunun durumu bilinmiyor."""
+        ...
+
+    async def probe_as(self, server_name: str, server_id: str, subject: str, timeout_s: float) -> GatewayProbe:
+        """`probe`, kullanıcının kendi belirteciyle; bağlı değilse AppError(mcp_user_auth_required)."""
         ...
 
     async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:
@@ -285,6 +323,15 @@ class ApiTarget:
     auth: str                   # none | bearer | api_key_header | api_key_query | basic
     auth_name: str | None
     secret: str | None
+    active: bool = False        # bağlantı onaylı ve kurulu
+
+
+@dataclass(frozen=True)
+class ApiCall:
+    """Tek ucun çağrı bilgisi: bağlantı, açık liste ve uç aynı sorgudan."""
+    target: ApiTarget
+    operation: Operation
+    opened: bool                # uç sınıfının açık listesinde (okuma `enabled_tools`, yazma `write_tools`)
 
 
 @dataclass(frozen=True)
@@ -298,6 +345,13 @@ class ApiStore(Protocol):
     async def target(self, tenant_id: UUID, connection_id: UUID) -> ApiTarget | None: ...
 
     async def operations(self, tenant_id: UUID, connection_id: UUID) -> list[Operation]: ...
+
+    async def call(self, tenant_id: UUID, connection_id: UUID, name: str) -> ApiCall | None: ...
+
+    async def record_health(self, tenant_id: UUID, connection_id: UUID, seen: Operation, health: Health, *,
+                            every_s: int) -> bool:
+        """`ApiConnectionRepository.record_health` ile aynı koşullu yazım."""
+        ...
 
 
 class ApiCaller(Protocol):

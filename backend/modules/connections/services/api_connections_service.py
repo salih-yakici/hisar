@@ -33,6 +33,7 @@ from modules.connections.contract import (
 from modules.connections.domain import api_tools
 from modules.connections.domain.api_operations import distinct_names
 from modules.connections.domain.api_tools import Operation
+from modules.connections.domain.health import with_operations
 from modules.connections.domain.mcp import (
     CONNECTION_NAME_MIN,
     CONNECTION_SLUG_MIN,
@@ -156,8 +157,8 @@ class ApiConnectionsService:
             health = await uow.api_connections.operations_health(connection_id)
         if not actor.can(Perm.CONNECTIONS_MANAGE):               # örnek değer yalnızca yöneticiye
             ops = [replace(o, params=tuple(replace(p, example=None) for p in o.params)) for o in ops]
-        return ApiDetail(connection, info.auth, info.auth_name, info.source, info.spec_title, info.spec_version, ops,
-                         health)
+        return ApiDetail(with_operations(connection, health.values()), info.auth, info.auth_name, info.source,
+                         info.spec_title, info.spec_version, ops, health)
 
     async def update_credentials(self, actor: Principal, connection_id: UUID, auth: str, auth_name: str | None,
                                  secret: str | None) -> McpConnection:

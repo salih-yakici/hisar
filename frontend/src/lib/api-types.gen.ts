@@ -2147,6 +2147,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp/connections/{connection_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check
+         * @description "Şimdi denetle" (ARC): onaylı bağlantı gerçek sistemde denenir; araç ya da yazan uç çağrılmaz.
+         */
+        post: operations["check_mcp_connections__connection_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp/connections/{connection_id}/credentials": {
         parameters: {
             query?: never;
@@ -5446,7 +5466,10 @@ export interface components {
             /** Path */
             path: string;
         };
-        /** ApiOperationHealthOut */
+        /**
+         * ApiOperationHealthOut
+         * @description Bağlantının (`source` boş) ya da REST ucunun son görülen durumu.
+         */
         ApiOperationHealthOut: {
             /** Checked At */
             checked_at: string | null;
@@ -6914,6 +6937,18 @@ export interface components {
             config: {
                 [key: string]: unknown;
             };
+        };
+        /** ConnectionCheckOut */
+        ConnectionCheckOut: {
+            connection: components["schemas"]["McpConnectionOut"];
+            /** Measured */
+            measured: boolean;
+            /** Operations */
+            operations: components["schemas"]["OperationHealthOut"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedOperationOut"][];
+            /** Unfinished */
+            unfinished: number;
         };
         /** ConnectionHealthOut */
         ConnectionHealthOut: {
@@ -8642,6 +8677,7 @@ export interface components {
             created_at: string;
             /** Enabled Tools */
             enabled_tools: string[];
+            health?: components["schemas"]["ApiOperationHealthOut"] | null;
             /**
              * Hosting
              * @enum {string}
@@ -8660,6 +8696,8 @@ export interface components {
             linked_users?: number | null;
             /** Name */
             name: string;
+            /** Operation Count */
+            operation_count?: number | null;
             /** @default ready */
             provision_status: components["schemas"]["ProvisionStatus"];
             /** Review Note */
@@ -8931,6 +8969,12 @@ export interface components {
             changes: components["schemas"]["ChangeOut"][];
             /** Spoken */
             spoken: string;
+        };
+        /** OperationHealthOut */
+        OperationHealthOut: {
+            health: components["schemas"]["ApiOperationHealthOut"];
+            /** Name */
+            name: string;
         };
         /**
          * OperationKind
@@ -10516,6 +10560,13 @@ export interface components {
              * @enum {string}
              */
             reason: "invalid" | "exists" | "duplicate";
+        };
+        /** SkippedOperationOut */
+        SkippedOperationOut: {
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
         };
         /**
          * Source
@@ -16526,6 +16577,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["McpConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_mcp_connections__connection_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionCheckOut"];
                 };
             };
             /** @description Validation Error */

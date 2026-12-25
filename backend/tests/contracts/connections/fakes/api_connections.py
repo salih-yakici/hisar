@@ -71,6 +71,10 @@ class FakeApiConnections:
         row = self._mine(connection_id)
         return {o.name: row["health"].get(o.name, Health()) for o in row["ops"]} if row else {}
 
+    async def health_by_connection(self):
+        return {cid: [row["health"].get(o.name, Health()) for o in row["ops"]]
+                for cid, row in self._w.api_connections.items() if self._mine(cid) and row["ops"]}
+
     async def record_health(self, connection_id, seen, health, *, every_s):
         row = self._mine(connection_id)
         op = next((o for o in row["ops"] if o.name == seen.name), None) if row else None

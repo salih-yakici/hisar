@@ -17,7 +17,7 @@ from modules.connections.adapters.http_caller import HttpApiCaller
 from modules.connections.api import bridge_admin as admin
 from modules.connections.api import bridge_mcp as mcp
 from modules.connections.domain.api_tools import bridge_token, manual_operation
-from modules.connections.ports import ApiTarget
+from modules.connections.ports import ApiCall, ApiTarget
 from modules.connections.services.bridge import BridgeService
 
 TENANT, CONN, OTHER = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
@@ -35,8 +35,9 @@ OPS = [manual_operation({"method": "get", "path": "/izin/{no}", "name": "izin_ba
 
 
 class Store:
-    def __init__(self, auth="api_key_header"):
-        self.target_ = ApiTarget("https://ik.firma.com.tr/api", auth, "X-API-Key", "gizli")
+    def __init__(self, auth="api_key_header", *, active=True, closed=()):
+        self.target_ = ApiTarget("https://ik.firma.com.tr/api", auth, "X-API-Key", "gizli", active=active)
+        self.closed, self.recorded, self.broken = closed, [], False
 
     async def target(self, tenant_id, connection_id):
         return self.target_ if (tenant_id, connection_id) == (TENANT, CONN) else None
@@ -44,10 +45,22 @@ class Store:
     async def operations(self, tenant_id, connection_id):
         return OPS if (tenant_id, connection_id) == (TENANT, CONN) else []
 
+    async def call(self, tenant_id, connection_id, name):
+        target = await self.target(tenant_id, connection_id)
+        op = next((o for o in await self.operations(tenant_id, connection_id) if o.name == name), None)
+        return ApiCall(target, op, name not in self.closed) if target and op else None
+
+    async def record_health(self, tenant_id, connection_id, seen, health, *, every_s):
+        if self.broken:
+            raise RuntimeError("yazılamadı")
+        self.recorded.append((seen.name, health, every_s))
+        return True
+
 
 class Limits:
-    async def get(self, tenant_id, limit):
-        return {Limit.API_CALL_TIMEOUT_S: 5, Limit.API_RESPONSE_MAX_BYTES: 64}[limit]
+    async def effective(self, tenant_id):
+        return {Limit.API_CALL_TIMEOUT_S: 5, Limit.API_RESPONSE_MAX_BYTES: 64, Limit.CONNECTION_SLOW_MS: 3000,
+                Limit.CONNECTION_CHECK_TIMEOUT_S: 1}
 
 
 def customer(seen):

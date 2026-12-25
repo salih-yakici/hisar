@@ -16,6 +16,7 @@ from apps.portal_api.dependencies import (
     get_mcp_oauth_flows,
     get_mcp_oauth_server,
     get_oauth_secret_box,
+    get_rate_limiter,
     get_scope,
 )
 from apps.shared.wiring.transaction import AppState, PgTenantScope, tenant_scope
@@ -24,10 +25,11 @@ from hisar_core.errors import AppError
 from hisar_core.jobs import JobResults
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
 from modules.connections.adapters.openapi_reader import OpenApiSpecReader
-from modules.connections.ports import ApiBridge, McpGateway, OAuthFlows, OAuthServer
+from modules.connections.ports import ApiBridge, McpGateway, OAuthFlows, OAuthServer, RateLimiter
 from modules.connections.services.api_connections_service import ApiConnectionsService
 from modules.connections.services.api_operations_service import ApiOperationsService
 from modules.connections.services.connection_access import ConnectionAccessService
+from modules.connections.services.connection_health import ConnectionHealthService, HealthPoller
 from modules.connections.services.mcp_service import McpService
 from modules.connections.services.oauth_flow import McpOAuthFlow
 from modules.connections.services.provisioning import ConnectionProvisioning
@@ -80,6 +82,12 @@ def catalog_refresher(state: AppState) -> Callable[[], Awaitable[int]]:
     return refresh
 
 
+def health_poller(state: AppState) -> Callable[[], Awaitable[int]]:
+    """MCP bağlantılarının zamanlanmış sağlık yoklaması (ARC)."""
+    return HealthPoller(PgTenantDirectory(state.sessions), tenant_scope(state),
+                        LiteLLMMcp(state.http, **get_portal_settings().litellm_admin_kwargs())).run
+
+
 def get_api_connections_service(scope: PgTenantScope = Depends(get_scope),
                                 bridge: ApiBridge = Depends(get_api_bridge),
                                 resolver: HostResolver = Depends(get_host_resolver),
@@ -102,6 +110,17 @@ def get_mcp_service(request: Request, scope: PgTenantScope = Depends(get_scope),
     s = get_portal_settings()
     return McpService(scope, gateway, resolver, request.app.state.mcp_catalog, s.mcp_dev_host_set,
                       oauth, box, s.mcp_oauth_redirect_uri, results)
+
+
+def get_check_bridge(request: Request) -> ApiBridge | None:
+    """Köprüsüz kurulumda None: MCP bağlantılarının denetimi yine çalışır."""
+    return api_bridge(request.app.state)
+
+
+def get_connection_health(scope: PgTenantScope = Depends(get_scope), gateway: McpGateway = Depends(get_mcp_gateway),
+                          limiter: RateLimiter = Depends(get_rate_limiter),
+                          bridge: ApiBridge | None = Depends(get_check_bridge)) -> ConnectionHealthService:
+    return ConnectionHealthService(scope, gateway, limiter, bridge)
 
 
 def get_connection_access(scope: PgTenantScope = Depends(get_scope)) -> ConnectionAccessService:

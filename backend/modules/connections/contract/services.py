@@ -15,6 +15,7 @@ if TYPE_CHECKING:                       # veri tipleri __init__'te; o da bu dosy
         ApiDetail,
         ApiSource,
         CatalogServer,
+        ConnectionCheck,
         McpConnection,
         McpTool,
         RemovedOperation,
@@ -61,6 +62,12 @@ class ConnectionAccess(Protocol):
     kişinin koşusunda bağlantının araçları ajana verilmez (harness); API anahtarı kanalında gruplu bağlantı kapalı."""
 
     async def set_access(self, actor: Any, connection_id: UUID, groups: list[str]) -> McpConnection: ...
+
+
+class ConnectionHealth(Protocol):
+    """"Şimdi denetle" (ARC, `connections.manage`): onaylı bağlantıyı gerçek sistemde dener, durumunu kaydeder."""
+
+    async def check(self, actor: Any, connection_id: UUID) -> ConnectionCheck: ...
 
 
 class McpOAuthLinks(Protocol):

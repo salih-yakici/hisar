@@ -52,6 +52,7 @@ from modules.connections.contract.rules import evaluate as evaluate
 from modules.connections.contract.services import ApiConnections as ApiConnections
 from modules.connections.contract.services import ApiOperations as ApiOperations
 from modules.connections.contract.services import ConnectionAccess as ConnectionAccess
+from modules.connections.contract.services import ConnectionHealth as ConnectionHealth
 from modules.connections.contract.services import McpConnections as McpConnections
 from modules.connections.contract.services import McpLookup as McpLookup
 from modules.connections.contract.services import McpOAuthLinks as McpOAuthLinks
@@ -215,6 +216,7 @@ class McpConnection:
     allowed_groups: tuple[str, ...] = ()   # kullanabilen gruplar (YT3 K9); yönetim connections.manage'de
     provision_status: ProvisionStatus = ProvisionStatus.READY
     health: Health = Health()              # MCP bağlantısının durumu; REST'te uçlarından türetilir
+    operation_count: int | None = None     # yalnızca REST; None: uçları okunmadı (`health` da türetilmedi)
 
     # Kimlik kipi kararları (ADR-072): çağıranlar `identity_mode`'u karşılaştırmaz.
     def links_users(self) -> bool:
@@ -268,6 +270,16 @@ class ApiDetail:
     spec_version: str | None
     operations: list[Any]                # domain/api_tools.Operation
     health: dict[str, Health] = field(default_factory=dict[str, Health])     # işlem adı → son görülen durum
+
+
+@dataclass(frozen=True)
+class ConnectionCheck:
+    """"Şimdi denetle"nin sonucu (ARC)."""
+    connection: McpConnection
+    operations: dict[str, Health] = field(default_factory=dict[str, Health])     # REST: işlem adı → şimdiki durum
+    skipped: dict[str, str] = field(default_factory=dict[str, str])      # çağrılmayan işlem → kısa neden kodu
+    unfinished: int = 0                  # süre yetmediği için denenmeyen işlem; durumları değişmedi
+    measured: bool = True                # False: geçit sonuç bildirmedi, bağlantının durumu değişmedi
 
 
 @dataclass(frozen=True)

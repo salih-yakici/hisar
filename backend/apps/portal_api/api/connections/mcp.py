@@ -20,6 +20,7 @@ from apps.portal_api.api.connections.schemas import (
     ApiSourceIn,
     ApiTryIn,
     ApiTryOut,
+    ConnectionCheckOut,
     McpCatalogOut,
     McpConnectIn,
     McpConnectionOut,
@@ -32,6 +33,8 @@ from apps.portal_api.api.connections.schemas import (
     McpToolOut,
     McpToolsIn,
     McpToolsOut,
+    OperationHealthOut,
+    SkippedOperationOut,
     ToolLabelsOut,
     ToolRuleIn,
     ToolRuleOut,
@@ -45,6 +48,7 @@ from apps.portal_api.wiring.connections import (
     get_api_connections_service,
     get_api_operations_service,
     get_connection_access,
+    get_connection_health,
     get_mcp_links,
     get_mcp_oauth,
     get_mcp_service,
@@ -59,6 +63,7 @@ from modules.connections.contract import (
     ApiSource,
     Condition,
     ConnectionAccess,
+    ConnectionHealth,
     Health,
     McpConnection,
     McpConnections,
@@ -190,6 +195,16 @@ async def update_credentials(connection_id: UUID, body: McpCredentialsIn,
                              principal: Principal = Depends(current_principal),
                              svc: McpConnections = Depends(get_mcp_service)):
     return _out(await svc.update_credentials(principal, connection_id, body.auth, body.secret))
+
+
+@router.post("/connections/{connection_id}/check", response_model=ConnectionCheckOut)
+async def check(connection_id: UUID, principal: Principal = Depends(current_principal),
+                svc: ConnectionHealth = Depends(get_connection_health)):
+    """"Şimdi denetle" (ARC): onaylı bağlantı gerçek sistemde denenir; araç ya da yazan uç çağrılmaz."""
+    done = await svc.check(principal, connection_id)
+    return ConnectionCheckOut.of(done, connection=_out(done.connection), operations=[
+        OperationHealthOut(name=n, health=ApiOperationHealthOut.model_validate(h)) for n, h in done.operations.items()],
+        skipped=[SkippedOperationOut(name=n, reason=r) for n, r in done.skipped.items()])
 
 
 @router.delete("/connections/{connection_id}", status_code=204)

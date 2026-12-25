@@ -818,6 +818,7 @@
         "type": "object"
       },
       "ApiOperationHealthOut": {
+        "description": "Bağlantının (`source` boş) ya da REST ucunun son görülen durumu.",
         "properties": {
           "checked_at": {
             "anyOf": [
@@ -5243,6 +5244,44 @@
           "config"
         ],
         "title": "ConfigIn",
+        "type": "object"
+      },
+      "ConnectionCheckOut": {
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/McpConnectionOut"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "boolean"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/OperationHealthOut"
+            },
+            "title": "Operations",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedOperationOut"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "unfinished": {
+            "title": "Unfinished",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connection",
+          "operations",
+          "skipped",
+          "unfinished",
+          "measured"
+        ],
+        "title": "ConnectionCheckOut",
         "type": "object"
       },
       "ConnectionHealthOut": {
@@ -10044,6 +10083,16 @@
             "title": "Enabled Tools",
             "type": "array"
           },
+          "health": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiOperationHealthOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "hosting": {
             "enum": [
               "on-prem",
@@ -10079,6 +10128,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "operation_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Count"
           },
           "provision_status": {
             "$ref": "#/components/schemas/ProvisionStatus",
@@ -10852,6 +10912,23 @@
           "changes"
         ],
         "title": "NormalizeOut",
+        "type": "object"
+      },
+      "OperationHealthOut": {
+        "properties": {
+          "health": {
+            "$ref": "#/components/schemas/ApiOperationHealthOut"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "health"
+        ],
+        "title": "OperationHealthOut",
         "type": "object"
       },
       "OperationKind": {
@@ -14896,6 +14973,24 @@
           "reason"
         ],
         "title": "SkippedDomainOut",
+        "type": "object"
+      },
+      "SkippedOperationOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "title": "SkippedOperationOut",
         "type": "object"
       },
       "Source": {
@@ -25206,6 +25301,47 @@
           }
         },
         "summary": "Set Access"
+      }
+    },
+    "/mcp/connections/{connection_id}/check": {
+      "post": {
+        "description": "\"Şimdi denetle\" (ARC): onaylı bağlantı gerçek sistemde denenir; araç ya da yazan uç çağrılmaz.",
+        "operationId": "check_mcp_connections__connection_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check"
       }
     },
     "/mcp/connections/{connection_id}/credentials": {
