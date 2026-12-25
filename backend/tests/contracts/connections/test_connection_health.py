@@ -12,6 +12,8 @@ yoklanmaz; aralık 0 = kapalı.
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -21,10 +23,11 @@ from hisar_core.limits import Limit
 from modules.connections.contract import ConnectionHealth, Health, HealthStatus
 from modules.connections.domain.api_tools import manual_operation
 from modules.connections.ports import ApiCheck
-from modules.connections.services.connection_health import ConnectionHealthService, HealthPoller
+from modules.connections.services.api_connections_service import ApiConnectionsService
+from modules.connections.services.connection_health import ConnectionHealthService, HealthPoller, is_due
 from modules.connections.services.mcp_service import McpService
 from tests.contracts.connections.fakes import FakeApiBridge, FakeMcpGateway, FakeResolver
-from tests.contracts.connections.support import code, made
+from tests.contracts.connections.support import BOX, code, made
 from tests.contracts.platform.fakes import FakeRateLimiter
 
 DESC = "Personel numarasına göre kalan yıllık izin gününü getirir."
@@ -177,6 +180,32 @@ async def test_rest_check_and_derived_list(scope):
         assert c.id not in {x.id for x in await mcp.list(scope.actor(scope.globex))}
 
 
+async def test_new_credentials_forget_only_the_auth_failure(scope):
+    """Kimlik yenilenince eski kimliğin hatası kalmaz; öteki durumlar ve komşu kayıtlar değişmez."""
+    owner, gw = scope.actor(), FakeMcpGateway()
+    mcp = McpService(scope.scope, gw, FakeResolver(), {})
+    api = ApiConnectionsService(scope.scope, FakeApiBridge(), FakeResolver(), BOX, None, None)
+    failed = Health(HealthStatus.AUTH_FAILED, "rejected", 5)
+    async with made(scope) as m:
+        c, other, slow, rested = await m.new(), await m.new(), await m.new(), await rest(scope, m, READ, SLOW, WRITE)
+        async with scope.scope(scope.acme) as uow:
+            for x, h in ((c, failed), (other, failed), (slow, SLOW_H)):
+                await uow.mcp.set_health(x.id, h)
+            await uow.api_connections.record_health(rested.id, READ, failed, every_s=0)
+            await uow.api_connections.record_health(rested.id, SLOW, SLOW_H, every_s=0)
+        for x in (c, slow):
+            gw.servers[str(x.id)] = {}
+        assert (await mcp.update_credentials(owner, c.id, "bearer", "yeni")).health == Health()
+        await mcp.update_credentials(owner, slow.id, "bearer", "yeni")
+        assert await stored(scope, scope.acme, c.id) == Health()                 # zamanı da boş: ilk turda yoklanır
+        assert (await stored(scope, scope.acme, other.id)).status == "auth_failed"
+        assert (await stored(scope, scope.acme, slow.id)).status == "slow"
+        await api.update_credentials(owner, rested.id, "bearer", None, "yeni")
+        async with scope.scope(scope.acme) as uow:
+            health = await uow.api_connections.operations_health(rested.id)
+        assert health["oku"] == Health() and health["yavas"].status == "slow"
+
+
 async def test_poll_two_tenants_and_who_is_skipped(scope):
     gw = FakeMcpGateway()
     async with made(scope) as m:
@@ -196,6 +225,17 @@ async def test_poll_two_tenants_and_who_is_skipped(scope):
         await poller.run()                                                       # süresi gelmedi / ölçülemeyen yeniden
         names = {name for name, _ in gw.probes}
         assert good.server_name not in names and bad.server_name in names
+
+
+async def test_interval_counts_from_the_round_not_from_the_answer(scope):
+    """Kayıt yoklama bitince yazılır: tur + birkaç saniye. 10 dakikalık aralık 10. dakikadaki turda dolar, 15.'de değil."""
+    async with made(scope) as m:
+        c = await m.new()
+    tour = datetime(2026, 12, 25, 10, 0, tzinfo=UTC)
+    for late in (1, 60):
+        seen = replace(c, health=Health(HealthStatus.OK, checked_at=tour + timedelta(seconds=late)))
+        assert [is_due(seen, 10, tour + timedelta(minutes=n)) for n in (5, 10)] == [False, True]
+        assert is_due(seen, 5, tour + timedelta(minutes=5)) and not is_due(seen, 15, tour + timedelta(minutes=10))
 
 
 async def test_poll_survives_a_failing_tenant_and_zero_is_off(scope):

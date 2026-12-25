@@ -1365,10 +1365,11 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
   - REST: durum uçlarda durur (`source`: `check` | `use`); bağlantınınki denenmiş uçların en kötüsüdür. Uçları okumayan
     yanıtlarda (araç seçimi, bağlam, kimlik …) `health` ve `operation_count` null: bilinmiyor. Asistanın gerçek çağrısı
     durumu günceller (aynı durum en çok dakikada bir yazılır).
+  - Kurum kimliği yenilenince `auth_failed` durumu (REST'te uçların) `unknown` olur; ötekiler kalır.
   - REST denetimi yalnızca okuyan GET uçlarını, kayıtlı `example` değerleriyle dener; istekte değer verilmez. Zorunlu
     değerin örneği yoksa uç çağrılmaz (`skipped`: `example_missing` | `example_invalid`). En çok 4 eşzamanlı, uç başına
-    `connection_check_timeout_s` (REST'te en çok 20 sn), toplam 25 sn; yetişmeyen uç eski durumunda kalır
-    (`unfinished`).
+    `connection_check_timeout_s` (REST'te en çok 20 sn), toplam 25 sn; yetişmeyen ya da
+    beklenmeyen hatayla ölçülemeyen uç eski durumunda kalır (`unfinished`).
   - Yalnızca onaylı ve kurulu bağlantı (`mcp_not_approved`, 409). Sınır dış çağrıdan önce sayılır: bağlantı başına
     dakikada bir, kurum başına `connection_checks_per_hour` (`rate_limited`, 429); sayaç okunamazsa denetim yapılmaz.
 - **`Idempotency-Key`** (8–200 karakter, MCP ve REST API bağlantısı): aynı anahtar ve aynı istek (sır özetlenmez) yeni

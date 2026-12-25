@@ -24,6 +24,8 @@ def _dump(v: Any) -> str | None:
 
 
 _HEALTH = "health, health_reason, health_latency_ms, health_checked_at, health_source"
+_FORGET = ("health = 'unknown', health_reason = NULL, health_latency_ms = NULL, health_checked_at = NULL, "
+           "health_source = NULL")
 
 
 def _health(r: Row[Any]) -> Health:
@@ -61,8 +63,7 @@ class PgApiConnectionRepository:
                       WHERE tenant_id = :t AND connection_id = :c))"""), self._params(connection_id, op))
 
     async def replace_operation(self, connection_id: UUID, name: str, op: Operation, *, keep_health: bool) -> None:
-        reset = "" if keep_health else (", health = 'unknown', health_reason = NULL, health_latency_ms = NULL, "
-                                        "health_checked_at = NULL, health_source = NULL")
+        reset = "" if keep_health else f", {_FORGET}"
         await self._s.execute(text(f"""
             UPDATE api_operations SET name = :name, method = :m, path = :p, description = :d,
                    params = CAST(:params AS jsonb), body = CAST(:body AS jsonb), body_required = :br, kind = :k{reset}
@@ -127,6 +128,12 @@ class PgApiConnectionRepository:
             {**self._params(connection_id, seen), "h": health.status, "r": health.reason, "ms": health.latency_ms,
              "src": health.source, "every": every_s})
         return written.first() is not None
+
+    async def forget_auth_failure(self, connection_id: UUID) -> None:
+        await self._s.execute(text(f"""
+            UPDATE api_operations SET {_FORGET}
+             WHERE tenant_id = :t AND connection_id = :c AND health = 'auth_failed'"""),
+            {"t": self._t, "c": connection_id})
 
     async def set_secret(self, connection_id: UUID, auth: str, auth_name: str | None, secret_enc: str | None) -> None:
         await self._s.execute(text("""

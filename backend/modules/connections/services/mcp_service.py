@@ -248,9 +248,10 @@ class McpService:
         await self._gateway.update_credentials(connection.server_id, connection.server_name, connection.url, kind,
                                                secret, f"{connection.name} ({connection.hosting})")
         async with self._scope(actor.tenant_id) as uow:
+            await uow.mcp.forget_auth_failure(connection_id)
             await uow.audit.append("mcp.credentials_updated", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject})
-        return connection
+            return found(await uow.mcp.get(connection_id))
 
     async def refresh_catalog(self, tenant_id: UUID) -> tuple[int, int]:
         """Araç kataloğunu bağlı sistemlerden yeniler (işçi): `mcp_catalog_refresh_h`'tan eski olanlar. Bir sunucunun

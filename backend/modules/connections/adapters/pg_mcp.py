@@ -197,6 +197,12 @@ class PgMcpRepository:
              WHERE tenant_id = :t AND id = :i"""),
             {"t": self._t, "i": connection_id, "h": health.status, "r": health.reason, "ms": health.latency_ms})
 
+    async def forget_auth_failure(self, connection_id: UUID) -> None:
+        await self._s.execute(text("""
+            UPDATE mcp_connections SET health = 'unknown', health_reason = NULL, health_latency_ms = NULL,
+                   health_checked_at = NULL
+             WHERE tenant_id = :t AND id = :i AND health = 'auth_failed'"""), {"t": self._t, "i": connection_id})
+
     async def set_context(self, connection_id: UUID, context: str | None) -> None:
         await self._s.execute(text("""
             UPDATE mcp_connections SET context = :ctx, updated_at = now() WHERE tenant_id = :t AND id = :i"""),

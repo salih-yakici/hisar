@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import timedelta
 
-from modules.connections.contract import Health
+from modules.connections.contract import Health, HealthStatus
 from tests.contracts.core.fakes import now
 
 
@@ -85,6 +85,10 @@ class FakeApiConnections:
             return False
         row["health"][op.name] = replace(health, checked_at=now())
         return True
+
+    async def forget_auth_failure(self, connection_id):
+        if row := self._mine(connection_id):
+            row["health"] = {n: h for n, h in row["health"].items() if h.status != HealthStatus.AUTH_FAILED}
 
     async def set_secret(self, connection_id, auth, auth_name, secret_enc):
         self._check(auth, auth_name, secret_enc)

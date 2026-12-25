@@ -35,6 +35,7 @@ CHECK_BUCKET = RateBucket("connection-check", PER_HOUR, "connection_checks_per_h
 # Bağlantı başına aynı anda tek denetim: pencere en uzun denetimden (köprüde 25 sn, geçitte 30 sn) uzun
 CHECKS_PER_MINUTE = 1
 SINGLE_CHECK_BUCKET = RateBucket("connection-check-single", PER_MINUTE, "checks_per_minute")
+ROUND_SLACK = timedelta(minutes=2)    # tur aralığından (5 dk) kısa: aynı tur iki kez sayılmaz
 POLL_PARALLEL = 8                    # bütün kurumlarda aynı anda en çok bu kadar yoklama
 
 
@@ -127,7 +128,8 @@ class HealthPoller:
             async with slots, self._scope(tenant_id) as uow:
                 limits = await uow.effective_limits()
                 every = limits[Limit.CONNECTION_HEALTH_INTERVAL_MIN]
-                due = [c for c in await uow.mcp.list() if _due(c, every)] if every > 0 else []
+                now = datetime.now(UTC)
+                due = [c for c in await uow.mcp.list() if is_due(c, every, now)] if every > 0 else []
         except Exception:
             log.warning("mcp.health_poll_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
             return 0
@@ -158,8 +160,9 @@ def _judged(probe: GatewayProbe, slow_ms: int) -> Health | None:
     return rules.of_gateway(probe.outcome, probe.latency_ms, slow_ms)
 
 
-def _due(connection: McpConnection, every_min: int) -> bool:
+def is_due(connection: McpConnection, every_min: int, now: datetime) -> bool:
+    """Bu turda yoklanır mı. Kayıt zamanı turun başı değil yanıtın geldiği andır; pay olmazsa aralık bir tur uzar."""
     if connection.kind != ConnectionKind.MCP or not rules.active(connection) or not connection.tenant_credentials():
         return False
     checked = connection.health.checked_at
-    return checked is None or datetime.now(UTC) - checked >= timedelta(minutes=every_min)
+    return checked is None or now - checked >= timedelta(minutes=every_min) - ROUND_SLACK

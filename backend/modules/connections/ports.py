@@ -86,6 +86,10 @@ class McpRepository(Protocol):
         """Yalnızca sağlık sütunları; `updated_at` değişmez."""
         ...
 
+    async def forget_auth_failure(self, connection_id: UUID) -> None:
+        """Kimlik yenilendi: `auth_failed` durumu `unknown` olur (zamanı da silinir), ötekiler kalır."""
+        ...
+
     async def set_allowed_groups(self, connection_id: UUID, groups: tuple[str, ...]) -> None: ...
     async def delete(self, connection_id: UUID) -> None: ...
 
@@ -154,6 +158,10 @@ class ApiConnectionRepository(Protocol):
     async def record_health(self, connection_id: UUID, seen: Operation, health: Health, *, every_s: int) -> bool:
         """Yalnızca sağlık sütunları, tek koşullu yazım: işlem hâlâ `seen`'in adı, yöntemi, yolu, parametreleri ve
         gövdesindeyse; durum değiştiyse ya da son yazım `every_s`'ten eskiyse. Yazıldı mı döner."""
+        ...
+
+    async def forget_auth_failure(self, connection_id: UUID) -> None:
+        """Kimlik yenilendi: `auth_failed` işlemler `unknown` olur, ötekiler kalır."""
         ...
 
     async def set_secret(self, connection_id: UUID, auth: str, auth_name: str | None,

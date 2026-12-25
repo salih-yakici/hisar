@@ -135,6 +135,23 @@ async def test_check_budget_leaves_the_rest_untouched(ops, monkeypatch):
     assert {(h.status, h.reason) for _, h, _ in store.recorded} == {("unreachable", "timeout")}
 
 
+async def test_one_unexpected_failure_does_not_drop_the_others(ops, caplog):
+    """Beklenmeyen hata (çağrıda ya da kayıtta) yalnızca o ucu düşürür: denenmemiş sayılır, içerik loglanmaz."""
+    def handler(request):
+        if request.url.path.endswith("bozuk"):
+            raise RuntimeError("beklenmeyen")
+        return httpx.Response(200, text="GIZLI-GOVDE")
+    ops(_op("bozuk", example="GIZLI-ORNEK"), _op("bir"), _op("iki"))
+    svc, store, _ = _bridge(handler)
+    with caplog.at_level(logging.DEBUG, "hisar"):
+        done = await svc.check(TENANT, CONN)
+    assert (done.unfinished, sorted(n for n, _, _ in store.recorded)) == (1, ["bir", "iki"])
+    assert "api_bridge.check_failed" in caplog.text
+    store.broken = True
+    assert (await svc.check(TENANT, CONN)).unfinished == 3
+    assert "GIZLI" not in caplog.text
+
+
 def test_budget_fits_the_portal_client():
     assert CoreSettings.model_fields["internal_http_timeout_s"].default > bridge_module.CHECK_BUDGET_S
 

@@ -9,6 +9,8 @@ from hisar_core.errors import AppError
 from modules.connections.contract import (
     ConnectionKind,
     ConnectionStatus,
+    Health,
+    HealthStatus,
     IdentityMode,
     McpConnection,
     ProvisionStatus,
@@ -134,6 +136,11 @@ class FakeMcp:
 
     async def set_health(self, connection_id, health):
         self._change(connection_id, health=replace(health, checked_at=now(), source=None))
+
+    async def forget_auth_failure(self, connection_id):
+        c = await self.get(connection_id)
+        if c is not None and c.health.status == HealthStatus.AUTH_FAILED:
+            self._change(connection_id, health=Health())
 
     async def set_context(self, connection_id, context):
         self._change(connection_id, context=context)

@@ -170,6 +170,7 @@ class ApiConnectionsService:
                 raise AppError("not_found", 404, "API bağlantısı bulunamadı")
             await uow.api_connections.set_secret(connection_id, auth, auth_name,
                                                  await self._box.seal(secret, str(connection_id)) if secret else None)
+            await uow.api_connections.forget_auth_failure(connection_id)
             await uow.audit.append("mcp.credentials_updated", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject, "kind": "api", "auth": auth})
         return connection

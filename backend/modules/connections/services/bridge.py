@@ -124,8 +124,13 @@ class BridgeService:
                 if time.monotonic() > last_start:
                     unfinished += 1
                     return
-                health = await self._measure(request, target, call_s, limits[Limit.CONNECTION_SLOW_MS])
-                await self._store.record_health(tenant_id, connection_id, op, health, every_s=0)
+                try:
+                    health = await self._measure(request, target, call_s, limits[Limit.CONNECTION_SLOW_MS])
+                    await self._store.record_health(tenant_id, connection_id, op, health, every_s=0)
+                except Exception:                            # bir ucun beklenmeyen hatası ötekileri iptal etmesin
+                    log.warning("api_bridge.check_failed", extra={"operation": op.name}, exc_info=True)
+                    unfinished += 1
+                    return
             log.info("api_bridge.check", extra={"status": health.status, "error": health.reason,
                                                 "ms": health.latency_ms})
 
