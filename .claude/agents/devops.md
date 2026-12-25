@@ -144,7 +144,8 @@ Ayrıntı alan belgelerinde; burada yalnızca belgede olmayan kurallar kalır.
 → servis kendi ACL kullanıcısıyla mı, önek izinli mi; ADR-010 rolleri yok → `postgres/init` yalnızca boş birimde koşar;
 `--profile app down` her şeyi durdurdu → `make down-app`; hız sınırı herkes için doldu → traefik yalnızca `edge`'de mi,
 `FORWARDED_ALLOW_IPS` doğru mu; `ServiceDown traefik` → Prometheus `edge` ağında değil; Keycloak realm değişikliği
-uygulanmadı → içe aktarma `IGNORE_EXISTING`; Langfuse'ta iz yok → LiteLLM geri çağrısı `langfuse_otel`; `rc` kova
+uygulanmadı → içe aktarma `IGNORE_EXISTING`; Langfuse'ta iz yok → LiteLLM geri çağrısı `langfuse_otel` (hatalı
+istekte iz beklenmez, ADR-104 Ek 8: Loki ve harcama kaydına bak); `rc` kova
 açmıyor → ad 3–63 karakter; LiteLLM Ollama'ya ulaşamıyor → `extra_hosts: host.docker.internal:host-gateway`;
 `extension "vector" does not exist` → `pgvector/pgvector` imajı; Langfuse çok bellek → `clickhouse/low-memory.xml` +
 `mem_limit`; Keycloak teması yok → `make kc-portal`; Keycloak sağlık kontrolü → imajda curl yok, `/dev/tcp` ile 9000;
