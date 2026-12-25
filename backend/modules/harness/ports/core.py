@@ -105,6 +105,7 @@ class PendingAction:
     arguments: dict[str, Any]
     expires_at: datetime
     thread_id: str | None = None          # sürdürülecek çalıştırma (ADR-044)
+    created_at: datetime | None = None    # öneri ne zaman yazıldı (onayda bağlantının kuruluşuyla karşılaştırılır, ARC)
 
 
 class PendingActions(Protocol):

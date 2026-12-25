@@ -16,21 +16,25 @@ from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.decision import DecisionKind
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY
-from modules.harness.ports import Library, PendingActions
+from modules.harness.ports import Library, PendingActions, ToolCatalog
 from modules.harness.services.answer_checks import AWAITING_APPROVAL
+from modules.harness.services.approval_check import APPROVAL_STALE, still_open
 from modules.harness.services.context_summary import new_summary
 from modules.harness.services.plan_tool import notice
 from modules.harness.services.run_layers import RunState
 from modules.harness.services.run_result import finish_answer
 from modules.harness.services.tool_middleware import ApprovalScope
+from modules.harness.services.write_gate import OWN_CARDS
 
 Checkpoints = Callable[[uuid.UUID], Awaitable[Any]]      # kiracı → checkpointer (ADR-044)
 
 
 async def resume_thread(pending_actions: PendingActions | None, ctx: RunContext, assistant: AssistantDefinition,
-                        action: ApprovalDecision, saver: Any) -> str:
+                        action: ApprovalDecision, saver: Any, directory: ToolCatalog | None) -> str:
     """Kullanıcının kararı (ADR-044): işlem kilitlenip karar yazılır; aynı çalıştırmanın thread'i döner.
-    Durum yoksa (süre doldu, süpürüldü, eski kayıt) işlem başarısız sayılır ve süresi doldu denir."""
+    Durum yoksa (süre doldu, süpürüldü, eski kayıt) işlem başarısız sayılır ve süresi doldu denir.
+    Onayda (düzenleyerek onay dahil) araç hâlâ açık mı diye bakılır (ARC); ret ve not her durumda sürer. Kurtarmada
+    burada bakılmaz: işlem düşmeden önce çalışmış olabilir, çalışacaksa `WriteGate` yürütmeden hemen önce bakar."""
     caller = ctx.caller
     assert pending_actions is not None and caller.user is not None
     pending = await pending_actions.decide(caller.tenant_id, action.id, caller.user, assistant.slug,
@@ -40,7 +44,13 @@ async def resume_thread(pending_actions: PendingActions | None, ctx: RunContext,
         if saver is not None and pending.thread_id else None
     if state is None:
         await pending_actions.failed(caller.tenant_id, action.id)
-        raise AppError("mcp_action_expired", 410, "İşlemin onay süresi doldu; asistandan yeniden iste")
+        raise AppError("mcp_action_expired", 410, APPROVAL_STALE)
+    if action.approved and not ctx.recovering and (pending.connection_slug, pending.tool) not in OWN_CARDS \
+            and not await still_open(directory, caller.tenant_id, pending):
+        await pending_actions.failed(caller.tenant_id, action.id)
+        if saver is not None and ctx.thread is None:
+            await saver.adelete_thread(pending.thread_id)        # sürmeyecek: durum tutulmaz (thread'inki kalır)
+        raise AppError("mcp_action_expired", 410, APPROVAL_STALE)
     return str(pending.thread_id)
 
 
@@ -59,11 +69,13 @@ def plan_pauses(assistant: AssistantDefinition) -> bool:
 
 
 async def checkpoint(r: RunState, action: ApprovalDecision | None, checkpoints: Checkpoints | None,
-                     pending: PendingActions | None) -> Command[Any] | None:
+                     pending: PendingActions | None, directory: ToolCatalog | None) -> Command[Any] | None:
     """Kesintili çalıştırma (ADR-044, arka plan koşusu H20 7b): durum checkpointer'da; alt asistan kökünkini iç içe
     kullanır. Kurtarma (DBOS): thread'in son checkpoint'i bu koşununsa grafik oradan sürer."""
     ctx, nested, scope = r.ctx, r.sub.depth > 0, r.sub.scope
-    pausable = (r.write == "approve" and (any(b.write for b in r.mcp.values()) or r.web_write)) or (
+    # Kararla süren koşu (ARC D-E3): onay beklerken yazma aracı kapandıysa da durum okunur, ret ve not sürer
+    writes = action is not None or r.web_write or any(b.write for b in r.mcp.values())
+    pausable = (r.write == "approve" and writes) or (
         (bool(r.delegates) or r.subtasks or (r.plan_on and plan_pauses(r.assistant))) and ctx.approvals_ready
         and ctx.channel in ("portal", "api", "embed")) \
         or ctx.durable \
@@ -80,7 +92,7 @@ async def checkpoint(r: RunState, action: ApprovalDecision | None, checkpoints: 
     resume: Command[Any] | None = None
     r.resumed = action is not None
     if action is not None:
-        r.thread = await resume_thread(pending, ctx, r.assistant, action, r.saver)
+        r.thread = await resume_thread(pending, ctx, r.assistant, action, r.saver, directory)
         resume = Command(resume=action.resume())
         r.approvals.thread = r.thread              # kök: öneriler devam edilen thread'e bağlı
     if r.own_browser is not None:

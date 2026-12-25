@@ -651,6 +651,16 @@ yazılabildiğini belirler. Kümenin tek kaynağı `studio.contract.write_connec
   bağlantı yazmasını açmaz. Alt asistan kendi listesini kullanır.
 - Görev kapısı (`task_gate.py`) kademe 3 kurallarını ve kademe 4 araçlarını etkin kümeyle süzer.
 
+**Bekleyen onayın yeniden denetimi (ARC, ADR-040 eki):** onay, önerinin yazıldığı bağlantı ve araç için verilir.
+- Dayanak `mcp_pending_actions` kaydıdır, koşunun bağı değil: araç kayıttaki bağlantının açık yazma listesinde olmalı,
+  bağlantı öneriden önce kurulmuş olmalı (`approval_check.py`). Değilse işlem `failed`, 410 `mcp_action_expired`.
+- İki yerde bakılır: karar gelince koşu sürmeden (`run_resume.py`) ve yürütmeden hemen önce (`write_gate.py`; bağın
+  bağlantısı ve aracı kayıtla aynı mı). İkincisi kurtarılan koşuyu ve alt asistanı da kapsar; orada koşu sürer, model
+  işlemin yapılmadığını görür. Kurtarmada zaten çalışmış işlem yeniden bakılmaz, `failed` yapılmaz.
+- Ret ve not her durumda sürer. Plan, bellek ve tarayıcı kartları bağlı sistem değildir: tam (kısa ad, araç) çiftiyle
+  ayrılır (`OWN_CARDS`), aynı adlı gerçek bağlantı yine denetlenir.
+- Kartı açılmış çağrıda karar kullanıcınındır: araç bu arada otomatik listeye alınsa da karar beklenir.
+
 ## Alt görev (AM3, ADR-083)
 
 Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(skill, task, expected_output)` aracını alır.

@@ -66,7 +66,7 @@ class AgentEngine:
         self._models, self._limits, self._library, self._pending = models, limits, library, pending
         self._checkpoints, self._clock = checkpoints, clock
         self._model_name, self._model_context = model_name, model_context
-        self._stores, self._members = stores, members
+        self._stores, self._members, self._directory = stores, members, mcp_directory
         self._router = RetrievalRouter(models, limits, model_name)      # arama kipi (RM) ve koruma ön kontrolü (AKK)
         self._prepare = RunPreparation(
             limits=limits, setup=setup, search=search, library=library, mcp_tools=mcp_tools, calculator=calculator,
@@ -91,7 +91,7 @@ class AgentEngine:
         r.plan_on = assistant.plans and sub.depth == 0 and ctx.channel != Channel.VOICE
         await self._prepare.prompt(r, messages)
         messages = await self._prepare.fit_context(r, messages, attachments, action)
-        resume = await checkpoint(r, action, self._checkpoints, self._pending)
+        resume = await checkpoint(r, action, self._checkpoints, self._pending, self._directory)
         messages = await self._prepare.prefetch(r, messages, action, sink)
         agent, config = await self._graph.graph(r)
         final = await self._graph.invoke(r, agent, config, messages, resume, action, sink)
