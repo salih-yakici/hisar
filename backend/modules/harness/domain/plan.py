@@ -79,7 +79,8 @@ class PlanStep:
     row: int | None = None                   # iş akışı satırı (0 tabanlı); zorunluluk buradan
     status: StepStatus = StepStatus.PENDING
     outcome: StepOutcome | None = None
-    revised: bool = False                    # gözden geçirici yazdı (araç çıktısından; gömülüde metni gitmez)
+    revised: bool = False                    # metni araç çıktısı görülerek yazıldı (gözden geçirici ya da turun
+    #                                          sonuçlarını gören planlayıcı): gömülüde metni gitmez
     output: str = ""                         # adımın köke dönen sonucu (veri; sonraki adıma ve köke)
 
 
@@ -267,7 +268,7 @@ def required_missed(plan: Plan | None, workflow: Sequence[WorkflowStep]) -> bool
 
 def todo_items(plan: Plan, *, embed: bool) -> list[dict[str, Any]]:
     """Dış adım biçimi (`write_todos`): `content`, `status` aynen; eklemeler `id`, `skill`, `depends_on`, `required`,
-    `outcome`. Gömülü pencerede gözden geçiricinin yazdığı madde metni gitmez (security koşul 8)."""
+    `outcome`. Gömülü pencerede araç çıktısı görülerek yazılan madde metni (`revised`) gitmez (security koşul 8)."""
     return [{"content": "" if embed and s.revised else s.content, "status": str(s.status), "id": s.id,
              "skill": s.skill, "depends_on": list(s.depends_on), "required": s.required,
              **({"outcome": str(s.outcome)} if s.outcome else {})} for s in plan.steps]

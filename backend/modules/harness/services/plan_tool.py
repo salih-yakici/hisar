@@ -40,6 +40,7 @@ from modules.harness.domain.plan import (
 from modules.harness.domain.policy import planner_sees_results
 from modules.harness.ports import TenantLimits
 from modules.harness.services.answer_checks import executed_message
+from modules.harness.services.context_summary import is_run_summary
 from modules.harness.services.gateway_model import INJECTED_PREFIX
 from modules.harness.services.plan_graph import PlanBoard, PlanExecution
 from modules.harness.services.plan_view import planner_view, turn_start
@@ -120,8 +121,9 @@ class PlanTool:
         if self._ran or _planned(messages[turn_start(messages):]):
             return ALREADY
         self._ran = True
-        blind = planner_view(messages, r.room, results=False)
-        view = planner_view(messages, r.room, results=planner_sees_results(
+        start = await r.run_start() if r.run_start and any(is_run_summary(m) for m in messages) else None
+        blind = planner_view(messages, r.room, results=False, start=start)
+        view = planner_view(messages, r.room, start=start, results=planner_sees_results(
             r.ctx.channel, embed=r.ctx.caller.is_embed, task_level=r.ctx.caller.task_level,
             api_write=r.assistant.api_write, auto_tools=r.assistant.api_auto_tools,
             plan_approval=r.assistant.plan_approval))

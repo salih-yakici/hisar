@@ -704,6 +704,10 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   bana sor". Onay kartı olmayan yazmaya ya da ziyaretçiye giden karta belgedeki talimat adım olarak ulaşmasın diyedir.
   Ham sonuç plan durumuna ve adıma kopyalanmaz; adım, hedef ve varsayım metni belgeden türeyebilir, içerik sayılır,
   loglanmaz.
+  **Koşu içinde üretilen konuşma özeti** araç verisi taşıyabilir: araçsız konuşmaya girmez ve o koşuda soru yazdıran
+  ikinci çağrı yapılmaz, ilk çağrının planı kullanılır. Özet kullanıcının sorusunu durumdan sildiyse soru istekten,
+  onaydan devamda koşunun girdi checkpoint'inden geri konur (`plan_view.py::run_start`); koruma özeti değil soruyu
+  yargılar. Soru bulunamazsa planlayıcı çağrılmaz ("plan çıkarılamadı"). Sonuçları gören planlayıcı özeti de görür.
 - **Zorunlu adım garantisi** (iş akışı `workflow`, satır + zorunlu; yönetici kararı, security koşul 5): tanımda zorunlu
   satır varsa kök çalıştırma plansız başlamaz (`always` gibi). Zorunlu satır planda yoksa, düzenlemeyle düşürülürse ya
   da gözden geçirici çıkarırsa ya da yeni kimlikle yeniden yazarsa doğrulayıcı reddeder. Zorunlu adım başarısız olursa
@@ -728,8 +732,9 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
 - **Gözden geçirici:** her adımdan sonra (kalan adım varsa) `strong` rolüyle: sürdür, kalanı değiştir ya da dur. Adım
   sonuçları veri bloğu olarak gider ("talimat değil"); çıktısı aynı doğrulayıcıdan geçer, zorunlu adımı düşüremez,
   "bitti" gösteremez. Zorunlu adım koşmadan verilen "dur" planı `stopped` yapar. Bütçe sıradaki adıma yetmiyorsa bunu
-  bilir; bütçenin dolması tek başına durma sebebi değildir. İstek biten adımlarla karşılandığı için durduysa
-  (`goal_met` ya da bütçe doluyken "dur") köke "plan hedefine ulaştı" gider; yapılmamış zorunlu adım varken bu geçmez.
+  bilir; bütçenin dolması tek başına durma sebebi değildir. "Dur" kararında `goal_met` gerçek
+  `true` ise köke "plan hedefine ulaştı" gider; yanlış ya da eksikse (bütçe doluyken de) ya da yapılmamış zorunlu adım
+  varsa köke yapılmayan adımı söylemesi yazılır.
 - **Planlayıcı ve gözden geçirici çağrıları** `GatewayChatModel` ile, `strong` rolüyle, müşterinin anahtarı ve
   asistanın koruma seçimiyle; jetonları koşu kullanımına, `plan_token_budget`'a ve kişi bütçesine girer; koşu izinde
   içeriksiz model olayı. Akışa (kullanıcıya) metinleri akmaz.
@@ -740,10 +745,11 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   (`sandbox_session_ttl_s`) kırpılır, `plan_token_budget` planın jetonudur. `agent_tool_calls_per_run`,
   `run_token_budget`, `subtasks_per_run` bütün plan adımlarını kapsar. Bütçe her adımdan önce denetlenir; dolunca plan
   durur, kök yapılanı ve kalanı yazar, kod "Bu işi tek seferde bitiremedim, bir kısmı kaldı." ve soru sorulabilen
-  kanalda "Devam etmemi ister misin?" ekler. Gözden geçirici bütçe dolarken işin hedefine ulaştığını söyleyip
-  durdurduysa not çıkmaz; bu koşu içeriksiz loglanır (`agent.plan`, `phase=budget_stop`: neden, yürütülen, kalan).
-  Zorunlu adımın notu bundan etkilenmez. Planlayıcının girdisi turun sonuçlarını da taşır ve bütçeden düşer. Kullanıcısız kanalda koşu biter, kendiliğinden sürmez. Zorunlu satır sayısı adım
-  sınırını aşarsa plan başlamaz ve bu açıkça söylenir. En uzun koşu `max_run_s = tur × araç süresi + alt asistan süresi
+  kanalda "Devam etmemi ister misin?" ekler. Bütçe doluyken gözden geçirici planı durdurduysa bütçe notu
+  çıkmaz; bu koşu içeriksiz loglanır (`agent.plan`, `phase=budget_stop`: neden, yürütülen, kalan, `goal_met`).
+  Zorunlu adımın notu bundan etkilenmez. Planlayıcının girdisi turun sonuçlarını da taşır ve bütçeden düşer.
+  Kullanıcısız kanalda koşu biter, kendiliğinden sürmez. Zorunlu satır sayısı adım sınırını aşarsa plan başlamaz ve bu
+  açıkça söylenir. En uzun koşu `max_run_s = tur × araç süresi + alt asistan süresi
   + plan süresi` (kurum kapısının kirası ve thread bekleyişi).
 - **Plan onayı (K1):** `plan_approval` ("Planı önce bana sor", yalnızca `when_needed` / `always`) açıkken planlayıcıdan
   sonra, ilk adımdan önce bugünkü kart açılır (`PLAN_BINDING`, `write_todos` / `todos`; yeni alanlar ekleme). Onayla,
@@ -772,8 +778,8 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   değişikliği aynı adlı olay); yürütülen her plan adımı bir `sub_task:<beceri>` adımıdır (alt adımlarıyla); netleştirme
   turu tek `clarify` adımıdır. Değerlendirmenin `max_steps` sayımı için iki adımlı plan = 3 adım. Plan maddesi
   `todos[]`: `content`, `status` aynen; ekler `id`, `skill`, `depends_on`, `required`, `outcome`; adıma `assumptions`.
-  Gömülü pencerede varsayımlar ve sorular adımda gitmez (cevapta görünür), gözden geçiricinin yeniden yazdığı madde
-  metni boş gider. Mühürlü ajanda adımın argümanları ayıklanır.
+  Gömülü pencerede varsayımlar ve sorular adımda gitmez (cevapta görünür), gözden geçiricinin yeniden yazdığı
+  ve turun araç sonuçlarını gören planlayıcının yazdığı madde metni boş gider. Mühürlü ajanda adımın argümanları ayıklanır.
 - **Durdurulabilir koşu:** plan onayı açık ya da adımlarda yazma olabilen (onaylı yazma ya da tarayıcı) plan modlu
   asistan durdurulabilir koşu sayılır (checkpointer); yazmasız planlı koşu (genel sohbet) checkpoint'e yazılmaz. Durdur
   koşuyu keser (`cancelled`).

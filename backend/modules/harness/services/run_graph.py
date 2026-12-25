@@ -10,6 +10,7 @@ from dataclasses import replace
 from functools import partial
 from typing import Any
 
+from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 
 from hisar_core.limits import Limit
@@ -43,6 +44,7 @@ from modules.harness.services.harness_tools import (
 )
 from modules.harness.services.image_layer import ImageLayer
 from modules.harness.services.plan_tool import PlanGate, PlanTool
+from modules.harness.services.plan_view import run_start
 from modules.harness.services.planner import Planner
 from modules.harness.services.reasoning import supported_reasoning
 from modules.harness.services.run_layers import (
@@ -218,6 +220,8 @@ class RunGraph:
             graph_input = resume if resume is not None and snapshot.interrupts else None
             if action is None:     # ilk çalıştırma: düşmeden önceki adımlar ve kaynaklar araç iletilerinden
                 restore_trail(snapshot.values.get("messages") or [], r.result, r.toolbox, str(r.ctx.run_id))
+        r.run_start = partial(run_start, agent, config, None if r.resumed else next(
+            (m for m in reversed(history) if isinstance(m, HumanMessage)), None))
         try:
             if sink is None:
                 return await agent.ainvoke(graph_input, config=config, context=r.ctx)

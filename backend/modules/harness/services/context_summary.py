@@ -99,12 +99,17 @@ def summary_message(text: str, message_id: str) -> HumanMessage:
     return HumanMessage(content=SUMMARY_PREFIX + text, id=message_id, additional_kwargs={"lc_source": SUMMARY_SOURCE})
 
 
+def is_run_summary(message: BaseMessage) -> bool:
+    """Çerçevenin ürettiği özet iletisi mi (saklı portal özeti değil): koşunun araç verisini taşıyabilir."""
+    return isinstance(message, HumanMessage) and message.id != PREVIOUS_SUMMARY_ID \
+        and message.additional_kwargs.get("lc_source") == SUMMARY_SOURCE
+
+
 def new_summary(messages: Sequence[BaseMessage], history_count: int) -> tuple[str | None, int]:
     """Koşunun son durumunda yeni bir özet iletisi varsa (metin, kapsadığı gelen geçmiş ileti sayısı); yoksa
     (None, 0). Kapsanan: gelen geçmişten durumda kalmayanlar (özet baştan keser)."""
     head = messages[0] if messages else None
-    if not isinstance(head, HumanMessage) or head.additional_kwargs.get("lc_source") != SUMMARY_SOURCE \
-            or head.id == PREVIOUS_SUMMARY_ID:
+    if head is None or not is_run_summary(head):
         return None, 0
     text = head.content if isinstance(head.content, str) else ""
     for prefix in (_FRAMEWORK_PREFIX, SUMMARY_PREFIX):

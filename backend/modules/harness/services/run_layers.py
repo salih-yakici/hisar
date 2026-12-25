@@ -32,6 +32,7 @@ from modules.harness.domain.prompt import VOICE_HINT
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.wait import GENERAL_WAIT
 from modules.harness.services.harness import Layer
+from modules.harness.services.plan_view import RunStart
 from modules.harness.services.tool_middleware import SubRun
 from modules.harness.services.tool_setup import CODE_ENVIRONMENT
 from modules.harness.services.toolbox import McpBinding, Toolbox
@@ -157,6 +158,7 @@ class RunState:
     needs_documents: bool = True        # kaynak koruması uygulanır; yalnızca always ön kontrolü yanlışa çevirir (AKK)
     turn_tokens: int = 0                # ön aramalı turun boyu (soru + çağrı + sonuç): özetin kalan kısmı (KSD2 K1)
     started: float = field(default_factory=time.monotonic)   # koşunun başı (planın süresi oturum ömrüyle kırpılır)
+    run_start: Callable[[], Awaitable[RunStart]] | None = None     # koşunun başı (özet soruyu sildiyse; GNS)
     plan_notice: str | None = None      # planın cevaba eklenen sabit notu (zorunlu adım, bütçe; PY)
     # Koşunun teslim edilen dosya sayacı (SM): kökte yeni, alt koşuda kökünkü (`SubRun.files`; `RunGraph` verir)
     files: FileQuota = field(default_factory=FileQuota)

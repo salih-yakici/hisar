@@ -161,7 +161,7 @@ class PlanExecution:
         if len(required_rows(assistant.workflow)) > self.budget.steps:      # kurum sınırı sonradan düştü (not 9)
             return {"plan": Plan("", (), status=PlanStatus.FAILED, reason=StopReason.REQUIRED_OVER_LIMIT).to_dict()}
         plan, note, ask = None, "", self.ask
-        for _ in range(DRAFT_TRIES):
+        for _ in range(DRAFT_TRIES if self.view.messages else 0):       # soru bulunamadıysa plan çıkarılamaz
             raw = await self._draft(self.view, ask=ask, note=note)
             if raw is None:
                 note = "PlanDraft aracı çağrılmadı"
@@ -172,7 +172,7 @@ class PlanExecution:
             questions = clean_questions(raw.get("questions"))
             if self.view.results:       # sonucu görenin soru metni hiçbir yerde kullanılmaz (security şart 1)
                 needed = ask and (raw.get("needs_question") is True or bool(questions))
-                questions = await self._blind_questions() if needed else ()
+                questions = await self._blind_questions() if needed and not self.view.summarized else ()
                 ask = ask and not needed        # soru çıkmadıysa bir daha sorulmaz: çağrı sayısı sınırlı
             if self.ask and questions:
                 await self.board.add(Step(CLARIFY_STEP, step_arguments(questions, embed=self.board.embed), True,
@@ -256,8 +256,9 @@ class PlanExecution:
     async def review(self, state: PlanState) -> PlanState:
         """Gözden geçirme: sürdür, kalanı değiştir ya da dur. Çıktı veri; aynı doğrulayıcıdan geçer, zorunlu adımı
         düşüremez, sırasını atlatamaz, "bitti" gösteremez; geçmeyen değişiklik reddedilir, plan olduğu gibi sürer.
-        Bütçe sıradaki adıma yetmiyorsa bunu bilir; "dur" derse iş hedefine ulaşmıştır, bütçe notu çıkmaz (GNS).
-        Yapılmamış zorunlu adım varken hedefe ulaşılmış sayılmaz."""
+        Bütçe sıradaki adıma yetmiyorsa bunu bilir; "dur" derse bütçe notu çıkmaz (GNS). İş yalnızca gerçek
+        `goal_met: true` ile ve yapılmamış zorunlu adım yokken hedefine ulaşmış sayılır; değilse köke yapılmayan adımı
+        söylemesi yazılır."""
         plan = self._plan(state)
         started, used = time.monotonic(), self._tokens()
         full = self._over(plan)
@@ -265,11 +266,10 @@ class PlanExecution:
         raw = as_object(reviewed)
         decision = "none" if reviewed is None else str(raw.get("decision") or "continue")    # None: sürdür
         if decision == "stop":
-            met = (full is not None or raw.get("goal_met") is True) and not required_missed(
-                plan, self.run.assistant.workflow)
-            if full is not None:            # notsuz biten yarım plan: raporda sayılır, elle okunur
+            met = raw.get("goal_met") is True and not required_missed(plan, self.run.assistant.workflow)
+            if full is not None:            # bütçe notu çıkmadı: raporda sayılır, elle okunur
                 log.info("agent.plan", extra={"phase": "budget_stop", "reason": str(full), "executed": plan.executed,
-                                              "remaining": len(plan.pending())})
+                                              "remaining": len(plan.pending()), "goal_met": met})
             plan = replace(plan, status=PlanStatus.STOPPED, reason=StopReason.GOAL_MET if met else StopReason.REVIEWER)
         elif decision == "revise":
             try:
@@ -325,7 +325,8 @@ class PlanExecution:
 
     def _drafted(self, raw: dict[str, Any], questions: tuple[Question, ...]) -> Plan:
         steps, next_id = build_steps(raw.get("steps"), skills=self._skills(), workflow=self.run.assistant.workflow,
-                                     done=(), keep={}, max_new=self.budget.steps, next_id=1, trusted_rows=True)
+                                     done=(), keep={}, max_new=self.budget.steps, next_id=1, trusted_rows=True,
+                                     mark_revised=self.view.results)       # sonuçtan yazılmış olabilir (security B1)
         goal = " ".join(str(raw.get("goal") or self.goal).split())[:GOAL_CHARS]
         return Plan(goal, steps, clean_assumptions(raw.get("assumptions")) + as_assumptions(questions), next_id=next_id)
 

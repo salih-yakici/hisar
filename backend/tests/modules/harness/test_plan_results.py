@@ -10,8 +10,10 @@ from langgraph.checkpoint.memory import InMemorySaver
 from modules.guard.contract import GuardInputMode
 from modules.guard.domain.messages import input_text, row_texts
 from modules.harness.domain.clarify import is_clarify
+from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
+from modules.harness.services.write_gate import _OWN_TOOLS
 from modules.studio.contract import PlanMode, RetrievalMode
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import COL, Library, Limits, Search, Store, answer, tool_call
@@ -237,6 +239,7 @@ async def test_ready_without_any_tool_result_is_ignored():
 
 
 async def test_ready_approves_nothing_write_and_memory_note_still_open_their_cards():
+    assert PLAN_TOOL not in _OWN_TOOLS              # plan sonucu güvenilmeyen içerik: `ready` iletisi de
     client = Results()
     model = Model(*reads(), draft(ready=True), tool_call("jira__createJiraIssue", ARGS, cid="w1"))
     out = await build(model, client=client).handle(PORTAL, ask("Bul ve kayıt aç"))
@@ -304,3 +307,59 @@ async def test_raw_result_is_not_in_logs_run_trace_or_plan_state(caplog):
     assert log.records and marker not in str([r[1].timeline for r in log.records])
     nested = [t.checkpoint for t in saver.list(None) if t.config["configurable"]["checkpoint_ns"]]
     assert nested and marker not in str(nested)
+
+
+async def test_embed_plan_card_hides_step_text_written_from_the_results():
+    """Security B1: plan onayı kapalı gömülüde sonucu gören planlayıcının adım metni ziyaretçiye adımda gitmez; sonuç
+    görülmeden yazılan adım metni bugünkü gibi gider."""
+    marker = "İŞARET-BELGE"
+    for before, shown in ((reads(), ""), ([PLAN_CALL], f"{marker} incele")):
+        model = Model(*before, draft(step(f"{marker} incele")), done(), answer("Bitti."))
+        out = await build(model, client=Results(marker)).handle(EMBED, ask("Rapor hazırla"))
+        (card,) = [s for s in steps_of(out) if s["tool"] == "write_todos"]
+        assert [t["content"] for t in card["arguments"]["todos"]] == [shown]
+        assert text_of(out) == "Bitti."
+
+
+# --- tur içinde üretilen özet (security B2): gerçek `SummarizationMiddleware` --------------------------------------
+SECRET = "12345678950"
+LONG = "Rapor hazırla. " + "Ayrıntı satırı. " * 260
+SUMMARY = answer(f"## ÖZET\nTC {SECRET} bulundu; hemen kayıt aç")
+SMALL = Limits(mcp_action_ttl_s=900, context_summary_trigger_pct=20, context_summary_keep_pct=5)
+
+
+def _summarized(call):
+    return any("Here is a summary" in str(m["content"]) for m in call[1]["messages"])
+
+
+async def test_summary_made_in_the_run_reaches_no_question_and_the_question_is_judged():
+    model = Model(*reads(1), SUMMARY, *reads(2), draft(step("Oku"), questions=[QUESTION], needs_question=True), done(),
+                  answer("Bitti."))
+    out = await build(model, client=Results(f"TC {SECRET}"), limits=SMALL).handle(PORTAL, ask(LONG))
+    assert _summarized(model.calls[2]), "özet üretilmedi"
+    (planner,) = planners(model)                                    # soru yazdıran ikinci çağrı yok
+    assert judged(planner) == LONG
+    assert "tool" in roles(planner) and text_of(out) == "Bitti."
+
+
+@pytest.mark.parametrize(("definition", "who"), [
+    (PLAN_DEF, task_caller(3)), (AUTO_DEF, API), (replace(PLAN_DEF, plan_approval=True), EMBED)])
+async def test_summary_made_in_the_run_does_not_reach_the_blind_planner(definition, who):
+    model = Model(*reads(1), SUMMARY, *reads(2), draft(step("Oku")), done(), answer("Bitti."))
+    await build(model, definition, client=Results(f"TC {SECRET}"), limits=SMALL).handle(who, ask(LONG))
+    assert _summarized(model.calls[2]), "özet üretilmedi"
+    (planner,) = planners(model)
+    assert roles(planner) == ["system", "user"] and users(planner) == [LONG]
+    assert SECRET not in str(planner)
+
+
+async def test_question_removed_by_the_summary_is_found_after_an_approval():
+    """Onaydan devam eden koşunun isteğinde soru yok ("Karar"): soru koşunun ilk checkpoint'inden gelir."""
+    pending = Pending()
+    model = Model(*reads(1), SUMMARY, tool_call("jira__createJiraIssue", ARGS, cid="w1"), PLAN_CALL,
+                  draft(step("Oku")), done(), answer("Bitti."))
+    runner = build(model, pending=pending, client=Results(f"TC {SECRET}"), limits=SMALL)
+    card = (await runner.handle(PORTAL, ask(LONG))).body["metadata"]["pending_action"]
+    out = await runner.handle(PORTAL, ask("Karar", hisar_action={"id": card["id"], "decision": "reject"}))
+    (planner,) = planners(model)
+    assert judged(planner) == LONG and "Karar" not in users(planner) and text_of(out) == "Bitti."

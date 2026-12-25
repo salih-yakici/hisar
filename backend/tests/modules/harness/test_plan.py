@@ -196,20 +196,27 @@ async def test_budget_stops_plan_and_asks_to_continue_only_where_a_user_can_answ
 
 
 async def test_no_budget_notice_when_the_reviewer_says_the_request_is_met(caplog):
-    """GNS adım 6 (Kabul 3): bütçe dolarken gözden geçirici `stop` derse not yok, köke "yarım kaldı" denmez; koşu
-    ayrıca loglanır (`budget_stop`, içeriksiz). Sürdür derse not kalır."""
+    """GNS adım 6 (Kabul 3): bütçe dolarken gözden geçirici `stop` derse bütçe notu yok; koşu ayrıca loglanır
+    (`budget_stop`, içeriksiz). Köke "hedefine ulaştı" yalnızca gerçek `goal_met: true` ile gider; yanlış ya da
+    eksikse yapılmayan adım söylenir. Sürdür derse not kalır."""
     limits = Limits(mcp_action_ttl_s=900, plan_token_budget=20)
-    model = Model(PLAN_CALL, two_steps(), done("Okundu"), review("stop"), answer("İzniniz 20 gün."))
-    with caplog.at_level("INFO", logger="hisar"):
-        out = await build(model, limits=limits).handle(PORTAL, ask("Rapor"))
-    reviewer = system(model.calls[3])
-    assert "tek başına `stop` sebebi değildir" in reviewer and "tamamen karşılandıysa" in reviewer
-    assert text_of(out) == "İzniniz 20 gün."
-    assert "hedefine ulaştı" in last_tool(model.calls[-1]) and "yapılmayan adımı" not in last_tool(model.calls[-1])
-    plan_logs = [r.__dict__ for r in caplog.records if r.getMessage() == "agent.plan"]
-    (stopped,) = [r for r in plan_logs if r["phase"] == "budget_stop"]
-    assert (stopped["reason"], stopped["executed"], stopped["remaining"]) == ("tokens", 1, 1)
-    assert "budget" not in [r["phase"] for r in plan_logs]
+    for decision, met in (({"goal_met": True}, True), ({"goal_met": False}, False), ({}, False),
+                          ({"goal_met": "true"}, False)):
+        caplog.clear()
+        stop = tool_call("PlanReview", {"decision": "stop", "steps": [], **decision}, cid="rv")
+        model = Model(PLAN_CALL, two_steps(), done("Okundu"), stop, answer("İzniniz 20 gün."))
+        with caplog.at_level("INFO", logger="hisar"):
+            out = await build(model, limits=limits).handle(PORTAL, ask("Rapor"))
+        reviewer = system(model.calls[3])
+        assert "tek başına `stop` sebebi değildir" in reviewer and "tamamen karşılandıysa" in reviewer
+        assert "`stop` ile birlikte `goal_met`: true" in reviewer
+        assert text_of(out) == "İzniniz 20 gün."
+        assert ("hedefine ulaştı" in last_tool(model.calls[-1])) is met
+        assert ("yapılmayan adımı" in last_tool(model.calls[-1])) is not met
+        plan_logs = [r.__dict__ for r in caplog.records if r.getMessage() == "agent.plan"]
+        (stopped,) = [r for r in plan_logs if r["phase"] == "budget_stop"]
+        assert (stopped["reason"], stopped["executed"], stopped["remaining"]) == ("tokens", 1, 1)
+        assert stopped["goal_met"] is met and "budget" not in [r["phase"] for r in plan_logs]
 
 
 async def test_reviewer_hears_about_the_budget_only_when_it_is_full_and_goal_met_stop_has_its_own_message():

@@ -15,6 +15,7 @@ from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from tests.modules.harness.test_agent_runner import Library, Limits, Search, Store, answer, tool_call
 from tests.modules.harness.test_mcp_write import ARGS, PORTAL, Client, Dir, Pending, ask
 from tests.modules.harness.test_plan import PLAN_CALL, PLAN_DEF, Model, done, plan, review, skill, step, users
+from tests.modules.harness.test_plan_results import LONG, SMALL, SUMMARY, judged, planners, reads
 
 
 @pytest.fixture
@@ -53,3 +54,20 @@ async def test_write_step_resumes_from_postgres_without_rerunning_finished_step(
     todos = out.body["metadata"]["steps"][0]["arguments"]["todos"]
     assert [t["status"] for t in todos] == ["completed", "completed"]
     assert await (await savers(acme)).aget_tuple({"configurable": {"thread_id": thread}}) is None   # silindi
+
+
+async def test_question_removed_by_the_summary_comes_from_the_input_checkpoint(savers, tenants):
+    """GNS (security B2): özet soruyu durumdan sildi, koşu onaydan yeni süreçte sürüyor; soru girdi checkpoint'inden."""
+    caller, pending = replace(PORTAL, tenant_id=tenants["acme"]["tenant"]), Pending()
+    model = Model(*reads(1), SUMMARY, tool_call("jira__createJiraIssue", ARGS, cid="w1"), PLAN_CALL,
+                  plan(step("Oku")), done(), answer("Bitti."))
+
+    def runner():
+        return AgentRunner(model, SMALL, Search(), Library(), ConcurrencyGate(),
+                           Store(StoredAssistant("jira-asistani", "Jira", PLAN_DEF, ())), {"kayit": skill()}, Dir(),
+                           Client(), pending=pending, checkpoints=savers, model_context=lambda role: 16384)
+
+    card = (await runner().handle(caller, ask(LONG))).body["metadata"]["pending_action"]
+    out = await runner().handle(caller, ask("Karar", hisar_action={"id": card["id"], "decision": "reject"}))
+    (planner,) = planners(model)
+    assert judged(planner) == LONG and out.body["choices"][0]["message"]["content"] == "Bitti."
