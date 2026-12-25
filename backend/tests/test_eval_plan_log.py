@@ -1,0 +1,196 @@
+"""Plan kararlarının ölçüme bağlanması ve bilgi satırları (GNS adım 4; ai-quality şart 3, 6, teslim notu 6, 7). Model
+koşmaz; motorun içeriksiz `hisar.agent` olayları elle üretilir."""
+import asyncio
+import json
+import logging
+import sys
+from pathlib import Path
+
+import httpx
+
+EVALS = Path(__file__).resolve().parents[2] / "evals"
+if str(EVALS) not in sys.path:
+    sys.path.insert(0, str(EVALS))
+
+import plan_log  # noqa: E402
+import retrieval_scoring as scoring  # noqa: E402
+from patterns import run_retrieval as retrieval  # noqa: E402
+from planning import run_planning  # noqa: E402
+
+LOG = logging.getLogger("hisar.agent")
+
+
+def _plan(phase, **extra):
+    LOG.info("agent.plan", extra={"phase": phase, **extra})
+
+
+def _facts(*events):
+    return plan_log.facts([dict(e) for e in events])
+
+
+FORCED = {"event": "agent.plan_forced", "always": False}
+ALWAYS = {"event": "agent.plan_forced", "always": True}
+
+
+def _phase(name, **extra):
+    return {"event": "agent.plan", "phase": name, **extra}
+
+
+async def test_concurrent_runs_keep_their_own_events_and_the_last_turn_is_read():
+    """Kayıt koşu kimliği taşımaz: eşzamanlı koşuda sıraya bakmak yanlış eşler. Alt görevler (asyncio) bağlamı taşır."""
+    async def run(forced):
+        with plan_log.capture() as turns:
+            turns.turn(0)
+            _plan("clarify", count=1)
+            turns.turn(1)
+            await asyncio.sleep(0)
+            if forced:
+                LOG.info("agent.plan_forced", extra={"always": False})
+            await asyncio.sleep(0)
+            await asyncio.create_task(_later(forced))
+        return turns.row()
+
+    async def _later(forced):
+        _plan("ready", supported=3) if forced else _plan("budget", reason="tokens", executed=2)
+    level = LOG.level
+    with plan_log.listening():
+        first, second = await asyncio.gather(run(True), run(False))
+        _plan("ready", supported=9)          # koşu dışı kayıt kimseye yazılmaz
+    assert (first["forced"], first["ready"], first["budget"], first["earlier_clarify"]) == (True, True, None, True)
+    assert (second["forced"], second["ready"], second["budget"], second["chosen"]) == (False, False, "tokens", False)
+    assert not first["clarify"] and LOG.level == level and not LOG.handlers
+
+
+def test_facts_split_forced_chosen_and_always_plans():
+    assert _facts(FORCED, _phase("clarify", count=2)) == {
+        "forced": True, "always": False, "chosen": False, "clarify": True, "ready": False, "budget": None,
+        "budget_stop": None, "executed": None, "remaining": None}
+    chosen = _facts(_phase("clarify", count=1))
+    assert chosen["chosen"] and not chosen["forced"]
+    assert not _facts(ALWAYS, _phase("draft"))["chosen"] and _facts(ALWAYS, _phase("draft"))["always"]
+    stopped = _facts(_phase("draft"), _phase("review", decision="stop"),
+                     _phase("budget_stop", reason="subtasks", executed=2, remaining=1))
+    assert (stopped["budget_stop"], stopped["executed"], stopped["remaining"], stopped["budget"]) == (
+        "subtasks", 2, 1, None)
+    assert not any(v for k, v in _facts().items())
+
+
+def _row(ident, ok, *events, clarified=False, group="general"):
+    return {"id": ident, "rep": 1, "answer_id": f"a-{ident}", "ok": ok, "instructions": group, "clarified": clarified,
+            "plan_log": {**_facts(*events), "earlier_clarify": False}}
+
+
+def _lines(rows):
+    return "\n".join(plan_log.lines(rows, ("instructions",), "ok", "clarified"))
+
+
+def test_report_rows_show_forced_n_question_k_and_the_correct_share():
+    """"Zorunlu yükseltme N, soruyla biten K" ve bu koşuların doğru cevabı; `ready` başarısı; bütçe nedenleri; notsuz
+    biten yarım iş elle okunacaklar listesinde."""
+    rows = [_row("a", True, FORCED, _phase("ready", supported=3)), _row("b", False, FORCED, _phase("ready")),
+            _row("c", False, FORCED, _phase("clarify", count=1), clarified=True),
+            _row("d", False, _phase("clarify", count=1), clarified=True), _row("e", True),
+            _row("f", True, _phase("draft"), _phase("budget", reason="tokens", executed=1)),
+            _row("g", True, _phase("draft"), _phase("budget_stop", reason="time", executed=2, remaining=3))]
+    text = _lines(rows)
+    # grup, koşu, geçen, zorunlu N / soru K / doğru, modelin seçimi / soru / doğru, ready / doğru, bütçe, bütçe + stop
+    assert "| general | 7 | 4/7 | 3 | 1 | 1/3 | 3 | 1 | 2/3 | 2 | 1/2 | 1 | 1 |" in text
+    assert "Bütçe nedeni: tokens 1. Bütçe dolu + `stop`: time 1." in text
+    read = text.split("Elle okunacak")[1]
+    assert "g (1. tekrar, a-g): time, koşan 2, kalan 3" in read and "f (1." not in read
+    assert "b (1. tekrar, a-b)" in text.split("`ready` ile bitip kalan")[1].split("\n")[0]
+    assert "UYARI" not in text
+
+
+def test_report_warns_when_the_question_step_has_no_log_and_when_nothing_was_forced():
+    text = _lines([_row("a", False, clarified=True)])
+    assert "UYARI: 1 koşuda soru adımı var, plan kaydı yok" in text
+    assert "Zorunlu yükseltme 0: ürün düzeltmesinin kanıtı bu koşuda yok" in text
+
+
+def test_a_run_ending_with_a_question_fails_even_when_the_judge_found_nothing():
+    """Plan › Kabul 4: gereksiz soru kaldı sayılır. Tuzakta yargıç "iddia yok" deyince, bilgi sorusunda da sorunun
+    varsayılanı cevabı taşıyınca geçiyordu."""
+    asks = {"answer": "1. 8 yıl bu işverende mi? (varsayılan: 20 gün)", "steps": ["search_documents", "clarify"],
+            "not_found": False, "error": None, "claims": []}
+    for s in ({"kind": "trap"}, {"kind": "fact", "expect": [["20 gün"]]}, {"kind": "follow", "expect": [["20 gün"]]}):
+        got = scoring.score(s, asks)
+        assert got["ok"] is False and got["clarified"] is True and "soruyla bitti" in got["notes"]
+        assert scoring.score(s, {**asks, "steps": ["search_documents"]})["ok"] is True
+    failed = {**scoring.score({"kind": "trap"}, {**asks, "claims": None}), "id": "t", "rep": 1, "kind": "trap",
+              "judged": True, "claims": None, "answer": asks["answer"], "error": None}
+    assert retrieval.outcomes([failed])["t"]["ok"] == [False]      # yargıçtan bağımsız kaldı
+
+
+def test_triage_report_separates_expected_questions_by_label():
+    """`triage`: `plan` öğelerinin başarısı ve `ready` ayrı; netleştirme beklenen öğenin sorusu başka satırda."""
+    base = {"rep": 1, "mode": "when_needed", "notes": [], "answer": "", "answer_id": "x", "error": None,
+            "plan": False, "upgraded": False, "questions": 0, "asked": False,
+            "needless_question": False, "seconds": 1.0, "tokens": 1, "findable": False, "upgrade": False}
+    rows = [{**base, "id": "p", "key": "p", "needs": "plan", "ok": False, "result": False, "clarify_step": False,
+             "plan_log": {**_facts(FORCED, _phase("ready")), "earlier_clarify": False}},
+            {**base, "id": "c", "key": "c", "needs": "clarify", "ok": True, "result": True, "clarify_step": True,
+             "plan_log": {**_facts(_phase("clarify", count=1)), "earlier_clarify": False}}]
+    text = run_planning.report("triage", run_planning.load_set("triage"), rows, model="m", judge="j", repeats=1,
+                               profile="assistant", modes=[run_planning.PlanMode.WHEN_NEEDED], urls=[],
+                               judge_version="1", calibration=None, compared=None)
+    assert "| when_needed/plan | 1 | 0/1 | 1 | 0 | 0/1 | 0 | 0 | — | 1 | 0/1 | 0 | 0 |" in text
+    assert "| when_needed/clarify | 1 | 1/1 | 0 | 0 | — | 1 | 1 | 1/1 | 0 | — | 0 | 0 |" in text
+
+
+async def test_both_runners_attach_the_events_of_their_own_run(monkeypatch):
+    async def engine(*args, on_turn=None, **kwargs):
+        on_turn(0)
+        LOG.info("agent.plan_forced", extra={"always": False})
+        _plan("ready", supported=3)
+        return {**retrieval.EMPTY_OUT, "answer": "20 gün", "error": None, "steps": ["search_documents"]}
+
+    async def judge(*args, **kwargs):
+        return []
+    monkeypatch.setattr(retrieval.engine_bench, "run_retrieval", engine)
+    monkeypatch.setattr(retrieval, "_judge", judge)
+    spec = retrieval.load_set()
+    items = [i for i in retrieval.matrix(spec, ["auto"], ["general"]) if i["scenario"]["id"] == "fact-yillik"]
+    rows, _ = await retrieval._measure(spec, items, 1, "http://x", "k", "m", "j", 100)
+    assert rows[0]["plan_log"]["ready"] and rows[0]["plan_log"]["forced"]
+
+    async def chat(*args, **kwargs):
+        _plan("budget", reason="steps", executed=6)
+        return {"answers": ["x"], "answer": "x", "error": None, "calls": [],
+                "turns": [{"steps": [], "seconds": 1.0, "tokens": 1}]}
+    monkeypatch.setattr(run_planning.engine_bench, "run_chat", chat)
+    triage = run_planning.load_set("triage")
+    runner = run_planning.Runner(triage, "triage", "http://x", "k", "m", "j", 100, "t", judge_gate=False)
+    with plan_log.listening():
+        out = await runner.task(run_planning.matrix(triage, [run_planning.PlanMode.WHEN_NEEDED], "assistant", 1)[0])
+    assert out["plan_log"]["budget"] == "steps"
+
+
+async def test_the_products_real_ready_event_reaches_the_row_through_the_engine():
+    """Olay ve alan adları üründen: genel sohbet profili, sahte geçit, üç arama → zorunlu yükseltme → `ready`."""
+    seen = []
+
+    def answer(request):
+        body = json.loads(request.content)
+        names = [t["function"]["name"] for t in body.get("tools") or ()]
+        seen.append(names)
+        name, args = ("PlanDraft", {"goal": "İzin", "steps": [], "questions": [], "ready": True}) \
+            if "PlanDraft" in names else ("search_documents", {"query": f"izin {len(seen)}"})
+        done = any("PlanDraft" in n for n in seen[:-1])
+        message = {"role": "assistant", "content": "20 gün [1]."} if done else {
+            "role": "assistant", "content": None, "tool_calls": [{"id": f"c{len(seen)}", "type": "function", "function": {
+                "name": name, "arguments": json.dumps(args)}}]}
+        return httpx.Response(200, json={"id": "x", "object": "chat.completion", "created": 0, "model": "m", "choices": [
+            {"index": 0, "finish_reason": "stop" if done else "tool_calls", "message": message}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
+    spec = retrieval.load_set()
+    turn = next(s for s in spec["scenarios"] if s["id"] == "fact-yillik")["turns"][0]
+    with plan_log.listening(), plan_log.capture() as decided:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer), base_url="http://dry") as http:
+            out = await retrieval.engine_bench.run_retrieval(
+                http, "k", "m", 32768, EVALS.parent / "infra" / "limits.toml", "", scoring.RetrievalMode.AUTO,
+                [(turn["q"], turn["hits"])], on_turn=decided.turn,
+                profile=retrieval.profile_of(spec["instructions"]["general"]), corpus=retrieval.sections())
+    row = decided.row()
+    assert out["error"] is None and out["answer"].startswith("20 gün") and "clarify" not in out["steps"]
+    assert (row["forced"], row["ready"], row["chosen"], row["clarify"]) == (True, True, False, False)

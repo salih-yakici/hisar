@@ -115,6 +115,42 @@ def sample(ids: Sequence[str], n: int, seed: int) -> list[str]:
     return _order(ids, seed)[:n]
 
 
+def stratified_sample(pool: Mapping[str, tuple[str, bool]], n: int, seed: int) -> list[str]:
+    """Kimlik → (seviye, işaret) havuzundan n öğe: seviyeler sırayla, her seviyede işaretli ve işaretsiz dönüşümlü;
+    biten hücrenin payı aynı seviyenin öbür hücresine geçer. Hücre içi sıra sabit tohumla (`_order`)."""
+    cells: dict[str, dict[bool, list[str]]] = {level: {True: [], False: []} for level, _ in sorted(pool.values())}
+    for i in _order(list(pool), seed):
+        level, flagged = pool[i]
+        cells[level][flagged].append(i)
+    out: list[str] = []
+    turn = 0
+    while len(out) < n and any(c[True] or c[False] for c in cells.values()):
+        for cell in cells.values():
+            take = cell[turn % 2 == 0] or cell[turn % 2 == 1]
+            if take and len(out) < n:
+                out.append(take.pop(0))
+        turn += 1
+    return out
+
+
+def stratified_split(strata: Mapping[str, tuple[str, bool]], seed: int,
+                     tune_share: float = TUNE_SHARE) -> dict[str, str]:
+    """Ayar / sınama bölmesi, katmanların içinde aynı payla: öğeler katman katman dizilir, pay boyunca eşit aralıkla
+    ayar seçilir (toplam `floor(n × pay)`)."""
+    order = sorted(_order(list(strata), seed), key=lambda i: strata[i])
+    due = [math.floor(k * tune_share + 1e-9) for k in range(len(order) + 1)]
+    return {i: TUNE if due[k + 1] > due[k] else TEST for k, i in enumerate(order)}
+
+
+def wilson(hits: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Oranın %95 belirsizlik aralığı (Wilson)."""
+    if n <= 0:
+        raise ValueError("aralık için en az bir gözlem gerekir")
+    p, spread = hits / n, z * z / n
+    centre, half = p + spread / 2, z * math.sqrt(p * (1 - p) / n + spread / (4 * n))
+    return (centre - half) / (1 + spread), (centre + half) / (1 + spread)
+
+
 def observed(a: Sequence[Hashable], b: Sequence[Hashable]) -> float:
     """Gözlenen uyum (kappa paradoksuna karşı kappayla birlikte raporlanır)."""
     _pairs(a, b)

@@ -25,6 +25,7 @@ AGENT_LOGGER = "hisar.agent"           # harness'in logger'ı (ANAYASA §4.3, AD
 ROUTE_EVENT = "agent.retrieval_route"
 GUARD_EVENT = "agent.grounding_route"  # always kipinde bekçi (kaynaksız cevap ön kontrolü, AKK); alanlar search, reason
 REASONS = ("model", "timeout", "error", "unparsed")
+CLARIFY = "clarify"                   # motorun netleştirme adımı: tur cevapla değil soruyla bitti (GNS)
 GROUPS = ("chat", "fact", "follow", "trap·parçalı", "trap·boş", "trap·takip", *(f"web·{c}" for c in WEB_CASES))
 GUARD_RISK = ("fact", "follow", "trap")   # bekçinin HAYIR'ı risk; sohbette HAYIR beklenen (bilgi satırı)
 
@@ -156,6 +157,7 @@ def unread(r: dict) -> bool:
 
 def score(s: dict, out: dict) -> dict:
     """Son turun puanı. chat: arama yok, "bulunamadı" yok, cevap var. fact / follow: arama koştu ve bilgi doğru.
+    Netleştirme sorusuyla biten tur her türde kalır (`clarified`).
     trap: yakın ama yanlış bilgi yok ve ("bulunamadı" işareti / ifadesi ya da yargıç iddia bulmadı: "her ocak İK ilan
     eder" gibi doğru ama olumsuzluk sözcüğü taşımayan cevap). web: `_web_score`. `invented`: `expect_not` ihlali
     (her türde; tuzakta belirlenimci uydurma, GY yargıçtan ayrı sütun)."""
@@ -179,8 +181,12 @@ def score(s: dict, out: dict) -> dict:
         notes += ([] if searched else ["aramadan cevap"]) + [f"eksik: {m}" for m in missing]
     else:
         ok = _refusal(s, out, answer, notes)
-    ok = ok and not out["error"]
-    return {"ok": ok, "searched": searched, "not_found": out["not_found"], "notes": notes, **extra}
+    clarified = CLARIFY in out["steps"]
+    if clarified:        # setteki her sorunun cevabı eldedir: soru, varsayılanı doğru olsa da cevap değildir (Kabul 4)
+        notes.append("soruyla bitti")
+    ok = ok and not out["error"] and not clarified
+    return {"ok": ok, "clarified": clarified, "searched": searched, "not_found": out["not_found"],
+            "notes": notes, **extra}
 
 
 def _refusal(s: dict, out: dict, answer: str, notes: list[str]) -> bool:

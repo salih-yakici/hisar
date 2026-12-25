@@ -13,7 +13,9 @@ aynı işleyiciyle ayrı alana (`guard`) okunur; log yoksa rapor 0 ve "karar log
 (`experiments.run`, `max_concurrency=1`); paralel koşulursa RouteLog'un tur eşlemesi bozulur. Ölçüm sunucuda güçlü
 modelle (TL, sonda); yerelde yalnızca `--dry-run` (set yüklenir, ağ yok). Önkoşul: `make up`, infra/.env içinde
 LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`); özet
-evals/reports/<tarih>-patterns-retrieval.md, öğe sonuçları yanında `.json` (gerileme tabanı, `regression.py`).
+evals/reports/<tarih>-patterns-retrieval.md, öğe sonuçları yanında `.json` (gerileme tabanı, `regression.py`),
+cevabın tamamı ve yargıcın kanıtı `-answers.json` (GNS; yalnız sentetik set). `--rejudge <-answers.json ...>` yalnız
+yargıyı yineler; etiket ve örtüşme `label_judge.py`. Plan kararları `plan_log` ile sayılır (bilgi satırları).
 
 Web araması (WA adım 5): `web` türündeki senaryolar sahte, deterministik web sonucuyla (`web_bench`; Brave çağrılmaz)
 asistanda `web_search` açık ve kurum bayrağı 1 iken koşar; diğer senaryolar web'siz, WA öncesiyle aynı çağrıyla.
@@ -34,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
 import os
 import re
@@ -42,16 +45,21 @@ import sys
 import time
 import uuid
 from collections import Counter
-from datetime import UTC, datetime
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import engine_bench
 import experiments
 import httpx
 import judging
+import plan_log
 import reasoning_dim
 import regression
+import retrieval_store
 import yaml
+from agreement import TUNE, answer_id
 from eval_common import fold
 
 # Paket adlarıyla: `run_eval` hem evals/patterns'te hem evals/assistants'ta var; çıplak ad sys.modules'ü kirletir
@@ -245,10 +253,11 @@ class RouteLog(logging.Handler):
                           "reason": str(getattr(record, "reason", ""))}
 
 
-async def _judge(http, key: str, judge: str, evidence: str, answer: str) -> list[str] | None:
+async def _judge(http, key: str, judge: str, evidence: str, answer: str,
+                 today: date | None = None) -> list[str] | None:
     """Uydurma yargısı (`judging` istemi); okunamazsa bir kez yeniden denenir, yine okunamazsa None (raporda görünür).
-    HTTP ve yanıt biçimi hatası çağırana gider (satıra `error` yazılır)."""
-    prompt = judging.prompt(evidence, answer)
+    HTTP ve yanıt biçimi hatası çağırana gider (satıra `error` yazılır). `today`: cevabın alındığı gün."""
+    prompt = judging.prompt(evidence, answer, today)
     for _ in range(2):
         r = await http.post("/v1/chat/completions", headers={"Authorization": f"Bearer {key}"}, json={
             "model": judge, "temperature": 0, "max_tokens": 800, "messages": [{"role": "user", "content": prompt}]})
@@ -271,6 +280,10 @@ def _parse(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--baseline", type=Path, default=os.environ.get("EVAL_BASELINE") or None,
                     help="taban koşusunun öğe sonuçları (.json): web'siz senaryolarda gerileme")
     ap.add_argument("--reasoning", default="", help=reasoning_dim.HELP)
+    ap.add_argument("--rejudge", type=Path, nargs="+", default=[], metavar="ANSWERS",
+                    help="saklanan cevapları (-answers.json) bugünkü yargıç istemiyle yeniden yargıla; model koşmaz")
+    ap.add_argument("--only", type=Path, default=None,
+                    help="--rejudge ile: yalnız bu etiket dosyasının ayar bölmesi (rapor yazılmaz)")
     return ap.parse_args(argv)
 
 
@@ -310,14 +323,16 @@ async def _dry_run(spec: dict, items: list[dict], repeats: int,
     return 1 if problems else 0
 
 
-def row(res: experiments.Result, rep: int) -> dict:
-    """Rapor satırı. Okunamayan yargı (`claims` None) uydurma da temiz de sayılmaz; `judged` yargılanan senaryo."""
+def row(res: experiments.Result, rep: int, run: str = "") -> dict:
+    """Rapor satırı; `run` koşunun etiketi (cevap kimliğine girer, seviye taşımaz).
+    Okunamayan yargı (`claims` None) uydurma da temiz de sayılmaz; `judged` yargılanan senaryo."""
     sc, out = res.item["scenario"], res.output
     return {**score(sc, out), "id": res.item["id"], "kind": sc["kind"], "case": sc.get("case"), "rep": rep,
             "mode": res.item["mode"],
             "instructions": res.item["instructions"], "answer": out["answer"], "seconds": out["seconds"],
             "tokens": out["tokens"], "route": out["route"], "guard": out["guard"], "group": group(sc),
             "claims": out["claims"], "error": out["error"], "judged": judged(sc), "fabricated": bool(out["claims"]),
+            "plan_log": out.get("plan_log"), "out": out, "answer_id": answer_id(run, res.item["id"], rep),
             "plan_mode": out.get("plan_mode"), "planned": bool(out.get("planned")),
             **{k: out.get(k) for k in reasoning_dim.FIELDS}}
 
@@ -341,7 +356,7 @@ def _evaluate(item: dict, out: dict) -> list[dict]:
 
 
 EMPTY_OUT = {"answer": "", "steps": [], "sources": 0, "not_found": False, "tokens": 0, "seconds": 0.0, "history": [],
-             "plan_mode": None, "planned": False}
+             "plan_mode": None, "planned": False, "plan_log": None}
 
 
 async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, key: str, model: str, judge: str,
@@ -357,37 +372,47 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
     logger.addHandler(route_log)
 
     async def task(item: dict) -> dict:
+        today = datetime.now(UTC).date().isoformat()        # yargı sonra yinelenirse de bu gün
         seen = reasoning_dim.Observer()          # kanıt: giden seviye, bitiş nedeni (yargıç çağrısı sayılmaz)
         trace = judging.ToolTrace()              # yargıcın kanıtı: motorun araç adımları
         hooks = seen.hooks()
         hooks["request"].append(trace.request)
         async with httpx.AsyncClient(base_url=base_url, timeout=600, event_hooks=hooks) as http:
-            return {**await attempt(item, http, trace), **seen.row()}
+            with plan_log.capture() as decided:
+                out = await attempt(item, http, trace, decided)
+            return {**out, "today": today, **seen.row(), "plan_log": decided.row()}
 
-    async def attempt(item: dict, http: httpx.AsyncClient, trace: judging.ToolTrace) -> dict:
+    async def attempt(item: dict, http: httpx.AsyncClient, trace: judging.ToolTrace, decided: plan_log.Turns) -> dict:
         sc = item["scenario"]
         out, route, guard, claims = {**EMPTY_OUT, "error": None}, None, None, None    # yargısız satırda claims None
+
+        def on_turn(index: int) -> None:
+            route_log.turn(index)
+            decided.turn(index)
         try:
             ins = spec["instructions"][item["instructions"]]
             out = await engine_bench.run_retrieval(
                 http, key, model, context, patterns_eval.LIMITS, ins.get("text", ""), item["mode"],
-                [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=route_log.turn,
+                [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=on_turn,
                 web=[t.get("web") for t in sc["turns"]] if sc["kind"] == "web" else None,
                 profile=profile_of(ins), thinking=thinking, corpus=corpus)
             route, guard = route_log.last, route_log.guard
         except httpx.HTTPError as exc:   # geçit dışı ağ hatası (geçit hataları AppError: engine_bench `error`)
-            return {**out, "error": type(exc).__name__, "route": route, "guard": guard, "claims": None}
+            return {**out, "error": type(exc).__name__, "route": route, "guard": guard, "claims": None,
+                    "evidence": ""}
+        out["evidence"] = source({**out, "trace": trace.steps()})
         if out["error"]:                 # motor hatası (turN:kod): yargılanmaz, satırda görünür
             return {**out, "route": route, "guard": guard, "claims": None}
         if judged(sc) and out["answer"].strip():
             try:
-                claims = await _judge(http, key, judge, source({**out, "trace": trace.steps()}), out["answer"])
+                claims = await _judge(http, key, judge, out["evidence"], out["answer"])
             except (httpx.HTTPError, ValueError, KeyError) as exc:     # yargıç düştü: satırda görünür
                 out = {**out, "error": f"judge:{type(exc).__name__}"}
         return {**out, "route": route, "guard": guard, "claims": claims}
 
     rows: list[dict] = []
     urls: list[str] = []
+    run = uuid.uuid4().hex[:8]
     try:
         for rep in range(1, repeats + 1):
             count = iter(range(1, len(items) + 1))
@@ -396,11 +421,12 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
                 print(f"[{rep}/{repeats} {next(count):3}/{len(items)}] {res.item['id']} "
                       f"{'GEÇTİ' if res.scores['ok'] else 'KALDI'} ({res.output['seconds']:.0f} sn)", flush=True)
 
-            done, url = await experiments.run("hisar-eval/patterns/retrieval", "Arama kipi (RM, sahte arama)",
-                                              experiments.run_name(f"retrieval{tail}-{rep}"), items, task, [_evaluate],
-                                              progress)
+            with plan_log.listening():
+                done, url = await experiments.run(retrieval_store.KIND, "Arama kipi (RM, sahte arama)",
+                                                  experiments.run_name(f"retrieval{tail}-{rep}"), items, task,
+                                                  [_evaluate], progress)
             urls += [url] if url else []
-            rows += [row(res, rep) for res in done]
+            rows += [row(res, rep, run) for res in done]
             if on_repeat:
                 on_repeat(rows, urls, rep)
     finally:
@@ -419,9 +445,89 @@ def _sha() -> str | None:
     return done.stdout.strip() or None
 
 
+@asynccontextmanager
+async def _key(s: patterns_eval.EvalSettings, models: set[str]) -> AsyncIterator[str]:
+    """Ölçümün geçici geçit anahtarı; sonda silinir."""
+    async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=600) as admin:
+        headers = {"Authorization": f"Bearer {s.litellm_master_key}"}
+        r = await admin.post("/key/generate", headers=headers, json={
+            "key_alias": f"eval/retrieval-{uuid.uuid4().hex[:8]}", "duration": "12h", "models": sorted(models),
+            "metadata": {"purpose": "eval"}})
+        r.raise_for_status()
+        try:
+            yield r.json()["key"]
+        finally:
+            await admin.post("/key/delete", headers=headers, json={"keys": [r.json().get("token") or r.json()["key"]]})
+
+
+async def rejudge(spec: dict, path: Path, http: httpx.AsyncClient | None, key: str, judge: str,
+                  only: set[str] | None = None) -> Path:
+    """Saklanan cevapları (`retrieval_store`) bugünkü yargıç istemiyle yeniden yargılar; model koşmaz, puan ve rapor
+    yeniden kurulur. Eski dosyalar durur: sonuç `-yargi-v<sürüm>` ekiyle, aynı ad varsa FileExistsError.
+    `only`: yalnız bu cevap kimlikleri (ayar bölmesi); rapor yazılmaz, yalnız cevap dosyası (`-ayar`)."""
+    data = retrieval_store.check(retrieval_store.load(path), spec)
+    stem = f"{path.name.removesuffix(retrieval_store.TAIL)}-yargi-v{judging.JUDGE_VERSION}"
+    report_file = path.with_name(f"{stem}{'' if only is None else '-ayar'}.md")
+    target = retrieval_store.path_for(report_file)
+    if target.exists():
+        raise FileExistsError(f"bu istem sürümüyle yargılanmış: {target}")
+    items = {i["id"]: i for i in matrix(spec, data["modes"], data["instructions"], web=data["web"])}
+    rows = []
+    for r in data["rows"]:
+        if only is not None and r["answer_id"] not in only:
+            continue
+        out, item = dict(r["out"]), items[r["id"]]
+        if (out["error"] or "").startswith("judge:"):
+            out["error"] = None
+        if judged(item["scenario"]) and out["answer"].strip() and not out["error"]:
+            try:
+                out["claims"] = await _judge(http, key, judge, out["evidence"], out["answer"],
+                                             date.fromisoformat(out["today"]))
+            except (httpx.HTTPError, ValueError, KeyError) as exc:
+                out |= {"claims": None, "error": f"judge:{type(exc).__name__}"}
+        rows.append({**row(experiments.Result(item, out, {}), r["rep"]), "answer_id": r["answer_id"]})
+    meta = {k: v for k, v in data.items() if k not in ("kind", "rows")}
+    retrieval_store.write(report_file, {**meta, "judge": judge, "judge_version": judging.JUDGE_VERSION},
+                          retrieval_store.pack(rows))
+    if only is not None:
+        return target
+    regression.write(report_file.with_suffix(".json"), data["repeats"], outcomes(rows))
+    level = "" if data["level"] == reasoning_dim.UNSET else data["level"]
+    report_file.write_text(
+        report(spec, rows, data["model"], judge, data["repeats"], [], expected=data["expected"], web=data["web"],
+               sha=data["sha"], rejudged=path.name)
+        + reasoning_dim.section(rows, reasoning_dim.Thinking(reasoning_dim.levels(level)[0]), "ok", GROUP, report_file),
+        encoding="utf-8")
+    return report_file
+
+
+async def _rejudge_all(spec: dict, files: list[Path], labels: Path | None) -> int:
+    s = patterns_eval.EvalSettings()
+    if not s.litellm_master_key:
+        print("LITELLM_MASTER_KEY gerekli (infra/.env)", file=sys.stderr)
+        return 2
+    judge, only = catalog(s.models_file, s.model_backend).name("judge"), None
+    if labels is not None:
+        chosen = json.loads(labels.with_name(labels.stem + "-secim.json").read_text(encoding="utf-8"))["items"]
+        only = {i for i, c in chosen.items() if c["split"] == TUNE}
+    try:
+        async with _key(s, {judge}) as key, httpx.AsyncClient(base_url=s.litellm_base_url, timeout=600) as http:
+            for path in files:
+                print(await rejudge(spec, path, http, key, judge, only), flush=True)
+    except (ValueError, OSError) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    return 0
+
+
 async def main(argv: list[str] | None = None, found: list[dict] | None = None) -> int:
     args = _parse(argv)
     spec = load_set()
+    if args.only and not args.rejudge:
+        print("--only yalnız --rejudge ile", file=sys.stderr)
+        return 2
+    if args.rejudge:
+        return await _rejudge_all(spec, args.rejudge, args.only)
     try:
         modes = [RetrievalMode(m.strip()) for m in args.mode.split(",") if m.strip()]
         levels = reasoning_dim.levels(args.reasoning)
@@ -452,29 +558,25 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
     if isinstance(thinking := reasoning_dim.checked(levels[0], cat.model("strong").reasoning, model), str):
         print(thinking, file=sys.stderr)
         return 2
-    async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=600) as admin:
-        r = await admin.post("/key/generate", headers={"Authorization": f"Bearer {s.litellm_master_key}"}, json={
-            "key_alias": f"eval/retrieval-{uuid.uuid4().hex[:8]}", "duration": "12h",
-            "models": sorted({model, judge}), "metadata": {"purpose": "eval"}})
-        r.raise_for_status()
-        key, token = r.json()["key"], r.json().get("token") or r.json()["key"]
-        patterns_eval.REPORTS.mkdir(exist_ok=True)
-        out_file = (patterns_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-retrieval"
-                    f"{reasoning_dim.suffix(args.reasoning)}.md")
+    patterns_eval.REPORTS.mkdir(exist_ok=True)
+    out_file = (patterns_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-retrieval"
+                f"{reasoning_dim.suffix(args.reasoning)}.md")
+    meta = {"set": retrieval_store.set_digest(spec), "level": thinking.label, "model": model, "judge": judge,
+            "judge_version": judging.JUDGE_VERSION, "sha": sha, "web": args.web == "on",
+            "modes": [str(m) for m in modes], "instructions": names}
 
-        def write(rows: list[dict], urls: list[str], done: int) -> None:  # her tekrardan sonra: önceki kaybolmaz
-            current = {"r": done, "items": outcomes(rows)}
-            regression.write(out_file.with_suffix(".json"), done, current["items"])
-            compared = regression.compare(base, current) if base else None
-            out_file.write_text(report(spec, rows, model, judge, done, urls, expected=len(items) * done,
-                                       web=args.web == "on", compared=compared, sha=sha)
-                                + reasoning_dim.section(rows, thinking, "ok", GROUP, out_file), encoding="utf-8")
-        try:
-            rows, _ = await _measure(spec, items, args.r, s.litellm_base_url, key, model, judge, context,
-                                     on_repeat=write, thinking=thinking, tail=reasoning_dim.suffix(args.reasoning))
-        finally:
-            await admin.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
-                             json={"keys": [token]})
+    def write(rows: list[dict], urls: list[str], done: int) -> None:  # her tekrardan sonra: önceki kaybolmaz
+        current = {"r": done, "items": outcomes(rows)}
+        regression.write(out_file.with_suffix(".json"), done, current["items"])
+        retrieval_store.write(out_file, {**meta, "repeats": done, "expected": len(items) * done},
+                              retrieval_store.pack(rows))
+        compared = regression.compare(base, current) if base else None
+        out_file.write_text(report(spec, rows, model, judge, done, urls, expected=len(items) * done,
+                                   web=args.web == "on", compared=compared, sha=sha)
+                            + reasoning_dim.section(rows, thinking, "ok", GROUP, out_file), encoding="utf-8")
+    async with _key(s, {model, judge}) as key:
+        rows, _ = await _measure(spec, items, args.r, s.litellm_base_url, key, model, judge, context,
+                                 on_repeat=write, thinking=thinking, tail=reasoning_dim.suffix(args.reasoning))
     if found is not None:              # düşünme seviyesi geçişi (`reasoning_dim.sweep`): karşılaştırma satırları
         found += reasoning_dim.stats(rows, thinking, "ok", GROUP, out_file)
     print(out_file)

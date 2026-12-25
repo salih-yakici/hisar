@@ -7,6 +7,7 @@ from collections import Counter
 from datetime import UTC, datetime
 
 import judging
+import plan_log
 import regression
 from retrieval_general import general_lines
 from retrieval_scoring import (
@@ -106,8 +107,9 @@ def _conflict_lines(rows: list[dict]) -> list[str]:
 
 def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, urls: list[str],
            expected: int | None = None, *, web: bool = True, compared: dict | None = None,
-           sha: str | None = None) -> str:
-    """`sha`: ölçülen kodun SHA'sı (GY: genel sohbet tabanı aynı koşuda, aynı SHA)."""
+           sha: str | None = None, rejudged: str | None = None) -> str:
+    """`sha`: ölçülen kodun SHA'sı (GY: genel sohbet tabanı aynı koşuda, aynı SHA). `rejudged`: cevapları alınan rapor
+    (yalnız yargı yinelendi, GNS)."""
     template = next((i for i in spec["instructions"].values() if "catalog" in i), {})
     errors = sum(bool(r["error"]) for r in rows)
     lines = [f"# Arama kipi ölçümü (RM) — {datetime.now(UTC).date().isoformat()}", "",
@@ -117,6 +119,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
              "gösterir. İçerik loglanmaz, set sentetik. Web araması: "
              + ("açık, sahte sonuç (web senaryoları)." if web else "kapalı (`--web off`, taban)."), _composition(spec),
              judging.VERSION_LINE,
+             *([f"**Yargı yinelendi:** cevaplar `{rejudged}` koşusundan, model yeniden koşmadı."] if rejudged else []),
              f"Langfuse: {', '.join(urls) if urls else 'yerel'}." + (f" Kod SHA: {sha}." if sha else ""),
              f"Öğe: beklenen {expected if expected is not None else '—'}, gelen {len(rows)}"
              + (" — **EKSİK: deney bazı öğeleri döndürmedi**" if expected is not None and len(rows) < expected
@@ -168,6 +171,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
               "incelenir; docs/07)."]
     lines += _guard_lines(rows)
     lines += _web_lines(rows)
+    lines += plan_log.lines(rows, ("instructions", "mode"), "ok", "clarified")
     lines += ["", "## Kabul (öneri, `accept`)", "",
               "| Ölçüt | Sonuç | Değer |", "|---|---|---|"]
     lines += [f"| {label} | {'—' if ok is None else ('GEÇTİ' if ok else 'KALDI')} | {value} |"
