@@ -7,6 +7,7 @@ import type {
   AffectedAssistant,
   ApiConnectInput,
   ApiDetail,
+  ApiKind,
   ApiOperationInput,
   ApiOperationRemoved,
   ApiOperationSaved,
@@ -114,7 +115,7 @@ export async function setToolOpen({
   id: string
   name: string
   replaces?: string
-  kind: "read" | "write"
+  kind: Exclude<ApiKind, "destructive">
   open: boolean
 }): Promise<McpConnection | null> {
   const now = (await api.get<McpConnection[]>("/mcp/connections")).find((c) => c.id === id)
