@@ -207,7 +207,8 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
                       web_search: WebSearchPorts | None = None, reasoning: ReasoningSpec | None = None,
                       vision: VisionSpec | None = None) -> AgentRunner:
     """Motor ölçümü (evals/patterns, AM3): gerçek model + gerçek motor (`AgentRunner`) + ürünün platform
-    kuralları (`catalog/harness/system.md`), sahte bağlı sistem ve depo; doküman parçaları `search` / `library` (RM);
+    kuralları (`catalog/harness/system.md`) ve hesap aracı (GNS), sahte bağlı sistem ve depo; doküman parçaları
+    `search` / `library` (RM);
     `web_search`: sahte, deterministik web sonucu (WA; Brave çağrılmaz, kurum bayrağı `limits`'ten). `reasoning`:
     ölçülen modelin düşünme yeteneği (RE; katalogdaki tablo) — her rol aynı modele gider; verilmezse asistanın
     seviyesi gönderilmez (bugünkü davranış). `vision`: ölçülen modelin resim girdisi (GR; katalogdaki tablo) — API
@@ -250,7 +251,7 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
                        harness=load_harness(INFRA_DIR.parent / "catalog" / "harness" / "system.md"),
                        model_name=lambda role: model_name, model_context=lambda role: context, web_search=web_search,
                        model_reasoning=lambda role: reasoning, model_vision=lambda role: vision,
-                       images=ImageInput(limits, cleaner))
+                       calculator=SimpleEvalCalculator(), images=ImageInput(limits, cleaner))
 
 
 def get_agent_runner(
