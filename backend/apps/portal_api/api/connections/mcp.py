@@ -326,9 +326,10 @@ async def api_detail(connection_id: UUID, principal: Principal = Depends(current
 @router.post("/api/connections/{connection_id}/operations", response_model=ApiOperationSavedOut, status_code=201)
 async def api_operation_add(connection_id: UUID, body: ApiManualOperationIn,
                             principal: Principal = Depends(current_principal),
-                            svc: ApiOperations = Depends(get_api_operations_service)):
+                            svc: ApiOperations = Depends(get_api_operations_service),
+                            idempotency_key: IdempotencyKey = None):
     """Kapalı eklenir; açmak `PUT /mcp/connections/{id}/tools`. İstenen ad kullanılamıyorsa sunucu ekli ad verir."""
-    saved = await svc.add(principal, connection_id, _operation(body))
+    saved = await svc.add(principal, connection_id, _operation(body), idempotency_key)
     return ApiOperationSavedOut.of(saved, operation=_op_out(saved.operation, saved.health))
 
 

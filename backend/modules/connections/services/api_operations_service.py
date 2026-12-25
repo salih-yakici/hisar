@@ -27,10 +27,12 @@ from modules.connections.contract import (
     team_sync_job,
 )
 from modules.connections.domain import api_operations as operations
-from modules.connections.domain.api_tools import Operation, manual_operation
+from modules.connections.domain.api_tools import Operation, manual_operation, to_row
 from modules.connections.domain.tool_rules import schema_warnings
 from modules.connections.ports import ConnectionsScope, ConnectionsUnit
+from modules.connections.services.provisioning import request_hash
 
+IDEMPOTENCY_SCOPE = "connections.add_operation"
 _RULE_ACTIONS = {RuleOutcome.MOVED: "tool_rule.moved", RuleOutcome.DISABLED: "tool_rule.disabled"}
 
 
@@ -38,20 +40,32 @@ class ApiOperationsService:
     def __init__(self, scope: ConnectionsScope) -> None:
         self._scope = scope
 
-    async def add(self, actor: Principal, connection_id: UUID, operation: dict[str, Any]) -> SavedOperation:
+    async def add(self, actor: Principal, connection_id: UUID, operation: dict[str, Any],
+                  idempotency_key: str | None = None) -> SavedOperation:
         actor.require(Perm.CONNECTIONS_MANAGE)
+        asked = manual_operation(operation)
         async with self._scope(actor.tenant_id) as uow:
             connection, ops = await _locked(uow, connection_id)
+            if idempotency_key:                              # anahtar, uç ve sonuç tek işlemde: hata hepsini geri alır
+                stored = await uow.idempotency.reserve(IDEMPOTENCY_SCOPE, idempotency_key,
+                                                       _request_hash(connection_id, asked))
+                if stored is not None:
+                    op = _found(ops, str(stored["name"]))
+                    health = (await uow.api_connections.operations_health(connection_id)).get(op.name, Health())
+                    return SavedOperation(op, health, stored["renamed_from"], (), await _warnings(uow, connection, op))
             limit = (await uow.effective_limits())[Limit.API_OPERATIONS_PER_CONNECTION]
             if len(ops) >= limit:
                 raise AppError("api_operation_limit_reached", 409, f"Bağlantı başına en çok {limit} işlem")
-            asked = manual_operation(operation)
             op = await _named(uow, connection, asked, ops)
             await uow.api_connections.add_operation(connection_id, op)
             await _save_catalog(uow, connection)
             await _audit(uow, actor, "mcp.operation_added", connection_id, op)
             warnings = await _warnings(uow, connection, op)
-        return SavedOperation(op, Health(), asked.name if asked.name != op.name else None, (), warnings)
+            renamed = asked.name if asked.name != op.name else None
+            if idempotency_key:
+                await uow.idempotency.complete(IDEMPOTENCY_SCOPE, idempotency_key,
+                                               {"name": op.name, "renamed_from": renamed})
+        return SavedOperation(op, Health(), renamed, (), warnings)
 
     async def update(self, actor: Principal, connection_id: UUID, name: str,
                      operation: dict[str, Any]) -> SavedOperation:
@@ -85,6 +99,12 @@ class ApiOperationsService:
             await _save_catalog(uow, connection)
             await _audit(uow, actor, "mcp.operation_deleted", connection_id, old)
         return RemovedOperation(old.name, results)
+
+
+def _request_hash(connection_id: UUID, asked: Operation) -> str:
+    """Örnek değer özete girmez."""
+    row = to_row(replace(asked, params=tuple(replace(p, example=None) for p in asked.params)))
+    return request_hash({"connection": connection_id, "operation": row})
 
 
 async def _locked(uow: ConnectionsUnit, connection_id: UUID) -> tuple[McpConnection, list[Operation]]:

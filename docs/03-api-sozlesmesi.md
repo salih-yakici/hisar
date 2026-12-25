@@ -1272,7 +1272,7 @@ GET  /mcp/api/connections/{id}                  → {connection, auth, auth_name
                                                    operations[]}   (sır yok); işlemde ayrıca parameters[{name, location,
                                                    type|null, items, required, description, example}], body_schema,
                                                    body_required, health{status, reason, latency_ms, checked_at, source}
-POST /mcp/api/connections/{id}/operations {elle uç}   → 201 {operation, renamed_from, rules[{id, name, effect,
+POST /mcp/api/connections/{id}/operations {elle uç}   [Idempotency-Key]   → 201 {operation, renamed_from, rules[{id, name, effect,
                                                    outcome: moved|disabled|unmatched}], warnings[]}
 PUT  /mcp/api/connections/{id}/operations/{ad} {elle uç, name yok}  → aynı biçim (200)
 DELETE /mcp/api/connections/{id}/operations/{ad}  → {name, rules[]}
@@ -1377,7 +1377,8 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
     dakikada bir, kurum başına `connection_checks_per_hour` (`rate_limited`, 429); sayaç okunamazsa denetim yapılmaz.
 - **`Idempotency-Key`** (8–200 karakter, MCP ve REST API bağlantısı): aynı anahtar ve aynı istek (sır özetlenmez) yeni
   bağlantı açmaz, ilkinin güncel hâlini döner (201 / 202); farklı istek `idempotency_key_reused` (422), ilk istek
-  sürüyorsa `idempotency_in_progress` (409). Başarısız istek anahtarı boşaltır. 24 saat.
+  sürüyorsa `idempotency_in_progress` (409). Başarısız istek anahtarı boşaltır. 24 saat. Uç eklemede de aynı: tekrar
+  ikinci uç açmaz, ilk ucun güncel hâli döner (arada silindiyse ya da adı değiştiyse 404).
 - Hepsi owner/admin. Adres https ve genel olmalı (`url_not_public`, `url_unresolvable`); karttaki
   sabit adres ve kimlik türü kullanılır. Belirteç yanıtta ve denetim kaydında yok.
 - Katalogdaki kurum içi kart ulaşılabilirse yanıt hemen `status: approved` (ADR-021 eki). Özel adres, bulut kartı

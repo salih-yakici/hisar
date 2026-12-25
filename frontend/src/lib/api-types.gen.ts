@@ -16239,7 +16239,9 @@ export interface operations {
     api_operation_add_mcp_api_connections__connection_id__operations_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 connection_id: string;
             };

@@ -127,6 +127,22 @@ async def test_example_never_leaks(client, idp, world, mcp_gw, resolver, caplog)
     assert "GIZLI" not in str(world.audit) and "GIZLI" not in caplog.text
 
 
+async def test_repeated_add_opens_one_operation(client, idp, world):
+    await _setup(client, idp, world)
+    c = await _api(client, [READ])
+    url, key = f"/mcp/api/connections/{c['id']}/operations", CSRF | {"Idempotency-Key": "anahtar-1"}
+    assert _error(await client.post(url, json={**READ, "path": "/../x"}, headers=key)) == (422, "api_spec_invalid")
+    first, again = [await client.post(url, json=READ, headers=key) for _ in range(2)]   # reddedilen anahtar serbest
+    assert (first.status_code, again.status_code, first.json()) == (201, 201, again.json())
+    assert first.json()["operation"]["name"] == "izin_2"
+    assert [o.name for o in world.api_connections[UUID(c["id"])]["ops"]] == ["izin", "izin_2"]
+    assert "GIZLI" not in str(world.idempotency)
+    assert _error(await client.post(url, json={**READ, "path": "/baska"}, headers=key)) == (
+        422, "idempotency_key_reused")
+    await client.delete(f"{url}/izin_2", headers=CSRF)
+    assert _error(await client.post(url, json=READ, headers=key)) == (404, "not_found")
+
+
 async def test_paths_stay_under_the_base(client, idp, world):
     await _setup(client, idp, world)
     c = await _api(client, [READ])

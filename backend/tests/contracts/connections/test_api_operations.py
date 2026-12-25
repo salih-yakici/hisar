@@ -13,6 +13,7 @@ Kullanıcı tarafı — portalın uç formu şuna dayanır:
 from __future__ import annotations
 
 from dataclasses import replace
+from uuid import uuid4
 
 import pytest
 
@@ -63,6 +64,26 @@ async def state(side, connection_id):
     async with side.scope(side.acme) as uow:
         c = await uow.mcp.get(connection_id)
         return c.enabled_tools, c.write_tools, [t.name for t in await uow.mcp.catalog(connection_id)]
+
+
+async def test_repeated_add_returns_the_first(scope):
+    """Aynı anahtar ikinci uç açmaz; reddedilen ekleme anahtarı bırakmaz (tek işlem)."""
+    svc, _, _, _ = services(scope)
+    owner, key = scope.actor(), f"k-{uuid4().hex}"
+    async with made(scope) as m:
+        c = await rest(scope, m, READ)
+        for connection_id in (uuid4(), c.id, c.id):
+            try:
+                saved = await svc.add(owner, connection_id, READ, key)
+            except AppError as e:
+                assert (e.code, connection_id == c.id) == ("not_found", False)
+            else:
+                assert (saved.operation.name, saved.renamed_from) == ("izin_2", "izin")
+        async with scope.scope(scope.acme) as uow:
+            assert [o.name for o in await uow.api_connections.operations(c.id)] == ["izin", "izin_2"]
+        with pytest.raises(AppError) as e:
+            await svc.add(owner, c.id, WRITE, key)
+        assert code(e) == ("idempotency_key_reused", 422)
 
 
 async def test_added_closed_and_taken_names_get_a_suffix(scope):

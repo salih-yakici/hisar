@@ -120,8 +120,10 @@ class ApiOperations(Protocol):
     """REST bağlantısının uçlarını sonradan değiştirme (ARC, `connections.manage`): bir ad, bir anlam. `operation`: elle
     ucun form alanları."""
 
-    async def add(self, actor: Any, connection_id: UUID, operation: dict[str, Any]) -> SavedOperation:
-        """Kapalı eklenir. İstenen ad kullanılıyorsa ya da bırakılmışsa sunucu ekli ad verir (`renamed_from`)."""
+    async def add(self, actor: Any, connection_id: UUID, operation: dict[str, Any],
+                  idempotency_key: str | None = None) -> SavedOperation:
+        """Kapalı eklenir. İstenen ad kullanılıyorsa ya da bırakılmışsa sunucu ekli ad verir (`renamed_from`). Aynı
+        anahtarla gelen tekrar yeni uç açmaz: ilkinin güncel hâli döner."""
         ...
 
     async def update(self, actor: Any, connection_id: UUID, name: str, operation: dict[str, Any]) -> SavedOperation:
