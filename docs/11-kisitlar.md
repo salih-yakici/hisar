@@ -114,6 +114,10 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `api_operations_per_connection` | tenant | 200 | REST API bağlantısında araç olan işlem (`api_operation_limit_reached`, ADR-051) | **H11 — uygulanıyor** |
 | `api_response_max_bytes` | tenant | 262144 | api-bridge'in okuduğu yanıt; modele 8000 karakter gider | **H11 — uygulanıyor** |
 | `api_call_timeout_s` | tenant | 20 | Tek REST çağrısı | **H11 — uygulanıyor** |
+| `connection_health_interval_min` | tenant | 10 | Bağlı MCP sunucusunun sağlık yoklaması aralığı (dk, 0–1440; portal-api zamanlanmış işi `connections.check_health`); 0 = otomatik yoklama kapalı. Ölçülmedi, önerilen varsayılan | **ARC — uygulanıyor** |
+| `connection_slow_ms` | tenant | 3000 | Bundan uzun süren yanıtta bağlantı ya da uç "yavaş" görünür (ms, 100–60000). Ölçülmedi, önerilen varsayılan | **ARC — uygulanıyor** |
+| `connection_check_timeout_s` | tenant | 10 | Sağlık denetiminde tek çağrının zaman aşımı (sn, 1–30). Ölçülmedi, önerilen varsayılan | **ARC — uygulanıyor** |
+| `connection_checks_per_hour` | tenant | 60 | Kurumun saatte "Şimdi denetle" sayısı (1–1000); dış çağrıdan önce sayılır. Ölçülmedi, önerilen varsayılan | **ARC — uygulanıyor** |
 | `sandbox_domains_per_tenant` | tenant | 200 | Sandbox ağ izin listesindeki alan adı (`sandbox_domain_limit_reached`; ADR-053). IE: liste oturum belirtecinde taşındığı için toplam uzunluk da sınırlı (vekil başlığı 24 KiB; aşarsa aynı hata, `details.reason = size`) | **H13 — uygulanıyor** |
 | `browser_result_chars` | tenant | 12000 | Tarayıcı aracının modele dönen metni (sayfa ağacı kısaltılır; ADR-078) | **TA — uygulanıyor** |
 | `browser_history_tokens` | tenant | 30000 | Konuşma bunu aşınca son üç araç sonucu dışındaki tarayıcı sonuçları modele gitmez (`ClearToolUsesEdit`); kayıtta durur | **TA — uygulanıyor** |

@@ -125,6 +125,11 @@ class Limit(StrEnum):
     API_OPERATIONS_PER_CONNECTION = "api_operations_per_connection"   # ADR-051: REST bağlantısında işlem
     API_RESPONSE_MAX_BYTES = "api_response_max_bytes"     # ADR-051: köprünün okuduğu yanıt
     API_CALL_TIMEOUT_S = "api_call_timeout_s"             # ADR-051: tek REST çağrısı
+    # ARC: bağlantı sağlığı (ADR-051 eki)
+    CONNECTION_HEALTH_INTERVAL_MIN = "connection_health_interval_min"   # MCP yoklama aralığı (dk); 0 = kapalı
+    CONNECTION_SLOW_MS = "connection_slow_ms"             # bundan uzun süren yanıt "yavaş"
+    CONNECTION_CHECK_TIMEOUT_S = "connection_check_timeout_s"   # tek denetim çağrısının süresi
+    CONNECTION_CHECKS_PER_HOUR = "connection_checks_per_hour"   # kurumun saatte "Şimdi denetle" sayısı
     SANDBOX_DOMAINS_PER_TENANT = "sandbox_domains_per_tenant"   # ADR-053: sandbox ağ izin listesi
     BROWSER_RESULT_CHARS = "browser_result_chars"               # TA: tarayıcı aracı sonucu (sayfa ağacı) modele
     # DZ4 adım 6 (K2): modelin bağlamına göre ayarlanan araç sonucu ve bağlam payları
@@ -331,6 +336,9 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     # adlı proje (talimat yazılamaz)
     Limit.PROJECT_INSTRUCTIONS_CHARS: (0, 20_000),
     Limit.PROJECT_PROMPTS_MAX: (0, 50), Limit.PROJECT_SHARES_MAX: (0, 200),
+    # ARC: yoklama en seyrek günde bir, 0 = kapalı; eşik, süre ve saatlik denetim 0 olamaz (denetim işlevsiz kalırdı)
+    Limit.CONNECTION_HEALTH_INTERVAL_MIN: (0, 1440), Limit.CONNECTION_SLOW_MS: (100, 60_000),
+    Limit.CONNECTION_CHECK_TIMEOUT_S: (1, 30), Limit.CONNECTION_CHECKS_PER_HOUR: (1, 1000),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

@@ -62,6 +62,21 @@ def test_context_summary_keep_pct_default_and_bounds(tmp_path):
             load_defaults(_write(tmp_path, {"context_summary_keep_pct": value}))
 
 
+@pytest.mark.parametrize(("limit", "default", "bounds"), [
+    (Limit.CONNECTION_HEALTH_INTERVAL_MIN, 10, (0, 1440)), (Limit.CONNECTION_SLOW_MS, 3000, (100, 60_000)),
+    (Limit.CONNECTION_CHECK_TIMEOUT_S, 10, (1, 30)), (Limit.CONNECTION_CHECKS_PER_HOUR, 60, (1, 1000)),
+])
+def test_connection_health_defaults_and_bounds(tmp_path, limit, default, bounds):
+    """ARC: bağlantı sağlığı kısıtları kurum kapsamında; yalnız yoklama aralığı 0 (kapalı) olabilir."""
+    low, high = bounds
+    assert load_defaults(get_settings().limits_file)[limit] == default and scope_of(limit) == Scope.TENANT
+    for value in (low, high):
+        assert load_defaults(_write(tmp_path, {limit.value: str(value)}))[limit] == value
+    for value in (*((low - 1,) if low else ()), high + 1):
+        with pytest.raises(LimitsConfigError, match=f"{limit.value} {low}–{high}"):
+            load_defaults(_write(tmp_path, {limit.value: str(value)}))
+
+
 def test_hints_come_from_limits_toml_comments_without_internal_tags(tmp_path):
     """Kısıtın ipucu limits.toml satır yorumundan; baştaki iç etiket ve yalın ADR göndermesi atılır."""
     from hisar_core.config import INFRA_DIR

@@ -111,6 +111,10 @@ plan_escalate_after_calls = 3        # PY/GNS: plansız başlayan işte bu kadar
 api_operations_per_connection = 200  # REST API bağlantısında araç olan işlem (ADR-051)
 api_response_max_bytes = 262144      # köprünün okuduğu yanıt (modele 8000 karakter gider)
 api_call_timeout_s = 20              # tek REST çağrısı
+connection_health_interval_min = 10  # ARC: bağlı MCP sunucusunun durumu bu aralıkla yoklanır (dakika, 0–1440); 0 = otomatik yoklama kapalı; önerilen varsayılan
+connection_slow_ms = 3000            # ARC: bağlı sistemin yanıtı bundan uzun sürerse durumu "yavaş" görünür (ms, 100–60000); önerilen varsayılan
+connection_check_timeout_s = 10      # ARC: bağlantı denetiminde tek çağrının en uzun süresi (sn, 1–30); önerilen varsayılan
+connection_checks_per_hour = 60      # ARC: kurumun saatte yapabileceği "Şimdi denetle" sayısı (1–1000); önerilen varsayılan
 sandbox_domains_per_tenant = 200     # sandbox'ın çıkabileceği alan adı sayısı; kurumun listesi boşsa ağ kapalı
 browser_result_chars = 12000         # TA (ADR-078): tarayıcı aracının modele dönen metni (sayfa ağacı kısaltılır)
 browser_history_tokens = 30000      # TA: konuşma bunu aşınca son üç araç sonucu dışındaki tarayıcı sonuçları modele gitmez
