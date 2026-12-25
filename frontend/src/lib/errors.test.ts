@@ -8,6 +8,7 @@ import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
 import { DOCGEN_ERRORS } from "@/lib/errors-docgen"
+import { EVALUATION_ERRORS } from "@/lib/errors-evaluations"
 import { PROJECT_ERRORS } from "@/lib/errors-projects"
 import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
@@ -35,6 +36,7 @@ const DOMAIN_TABLES = {
   AGENT_API_ERRORS,
   SSO_ERRORS,
   DOCGEN_ERRORS,
+  EVALUATION_ERRORS,
   PROJECT_ERRORS,
 }
 const UNEXPECTED = messageForCode("unexpected_error")
