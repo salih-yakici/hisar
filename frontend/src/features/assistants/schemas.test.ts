@@ -85,6 +85,26 @@ describe("adım adım form", () => {
     expect(r.error?.issues.map((i) => i.path[0])).toEqual(["name"])
   })
 
+  it("API'de otomatik yazma en az bir araç ister; yazma kapalıysa aranmaz", async () => {
+    const { wizardSchemaFor } = await import("./schemas")
+    const values = {
+      ...fromAssistant({
+        name: "BT",
+        collection_ids: [],
+        definition: { model: "strong", system_prompt: "x", tools: [], mcp: ["jira"], mcp_write: true },
+      } as never),
+      api_write: "auto",
+    }
+    const issues = (over: object) =>
+      wizardSchemaFor(TENANT_LIMITS_DEFAULT)
+        .safeParse({ ...values, ...over })
+        .error?.issues.map((i) => [i.path[0], i.message]) ?? []
+    expect(issues({})).toEqual([["api_auto_tools", "En az bir araç seç ya da Onaylı'ya geç."]])
+    expect(issues({ api_auto_tools: ["create_issue"] })).toEqual([])
+    expect(issues({ api_write: "approve" })).toEqual([])
+    expect(issues({ mcp_write: false })).toEqual([])
+  })
+
   it("gelişmiş alanın aralığı seçili modelden; liste yokken yalnızca sayı (MAY)", async () => {
     const { wizardSchemaFor } = await import("./schemas")
     const topK = { name: "top_k" as const, integer: true, low: 1, high: 100, default: 20 }

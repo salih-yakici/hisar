@@ -53,4 +53,14 @@ describe("şablon hazırlığı", () => {
     const off = templateReadiness(template, cards, [], { browser: false, networkClosed: false, code: false }, t)
     expect(off.items.filter((i) => i.status === "info").map((i) => i.id)).toEqual(["documents", "browser", "code"])
   })
+
+  it("yazması açılacak bağlantı işaretli: yazma aracı var ya da şablon yazıyor (security C4)", () => {
+    const conn = (write_tools: string[]) =>
+      [{ slug: "jira", name: "Jira", catalog_slug: "atlassian-cloud", status: "approved", write_tools }] as never
+    const opens = (x: never, tools: string[]) => templateReadiness(x, cards, conn(tools), env, t).items[1].opensWrites
+    expect(opens(template, ["create_issue"])).toBe(true)
+    expect(opens(template, [])).toBe(false)
+    const writing = { ...(template as object), definition: { skills: ["jira-issue-management"], mcp_write: true } }
+    expect(opens(writing as never, [])).toBe(true)
+  })
 })

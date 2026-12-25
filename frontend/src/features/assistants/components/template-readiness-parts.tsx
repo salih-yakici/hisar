@@ -28,7 +28,13 @@ export interface Readiness {
   link?: { to: "/tools" | "/guardrails"; hash?: string; label: string }
   /** Bağlı ve onaylı bağlantı: asistana eklenip eklenmeyeceği seçilir */
   connection?: string
+  /** Eklenirse asistanda yazma izni açık gelir (her yazma yine onaylı) */
+  opensWrites?: boolean
 }
+
+/** Şablon kurulurken bağlantının yazma izni açılır mı: şablon yazıyor ya da bağlantıda açık yazma aracı var. */
+export const opensWrites = (template: Template, c: McpConnection) =>
+  !!template.definition.mcp_write || (c.write_tools?.length ?? 0) > 0
 
 /** Saf: şablon + kurumun durumu → hazırlık satırları ve asistana eklenebilecek bağlantılar. */
 export function templateReadiness(
@@ -64,6 +70,7 @@ export function templateReadiness(
         status: "ok",
         title: t("{{name}} bağlı", { name: c.name }),
         connection: c.slug,
+        opensWrites: opensWrites(template, c),
       })
     )
     const waiting = own.filter((c) => c.status === "pending")
@@ -143,6 +150,9 @@ export function ReadinessList({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="break-words">{item.title}</span>
                 {item.detail && <span className="text-xs text-muted-foreground">{item.detail}</span>}
+                {item.opensWrites && connection && onChoose && chosen?.includes(connection) && (
+                  <span className="text-xs text-warning">{t("Yazma onaylı açılır")}</span>
+                )}
               </span>
               {item.link && (
                 <Link

@@ -24,6 +24,7 @@ import { useCreateAssistant } from "../hooks/use-assistants"
 import { forkSchema, type ForkValues } from "../schemas"
 import type { Template } from "../types"
 import {
+  opensWrites,
   ReadinessList,
   useTemplateReadiness,
   type ReadinessEnv,
@@ -72,9 +73,7 @@ function ForkForm({ template, env, onDone }: { template: Template; env: Readines
     try {
       const mcp = readiness.usable.filter((c) => chosen.includes(c.slug))
       // Seçilen bağlantıda onaylı yazma aracı varsa yazma açık: her yazma yine kullanıcı onayı ister (ADR-040)
-      const writable = mcp
-        .filter((c) => template.definition.mcp_write || (c.write_tools?.length ?? 0) > 0)
-        .map((c) => c.slug)
+      const writable = mcp.filter((c) => opensWrites(template, c)).map((c) => c.slug)
       const definition = mcp.length
         ? {
             ...template.definition,

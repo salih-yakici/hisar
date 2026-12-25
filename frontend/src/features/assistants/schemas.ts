@@ -15,6 +15,7 @@ import { samplingField, samplingIssues, samplingParamsFor } from "@/lib/models/s
 import { TENANT_LIMITS_DEFAULT, type TenantLimits } from "@/lib/tenant-limits/defaults"
 import { WORKFLOW_TEXT_MAX } from "./plan-mode"
 import type { PlanMode } from "./types"
+import { writableSystems } from "./write-connections"
 
 /**
  * Asistan formları (backend AssistantCreateIn / AssistantUpdateIn ile hizalı). Kurum kısıtları (talimat, araç, skill,
@@ -328,6 +329,7 @@ const wizardFieldsFor = (limits: TenantLimits) =>
     guard_enabled: z.boolean(), // false = "Koruma kapalı" (KYR): profil kuralları yok, taban kalır; profil boş
   })
 const OFF = k("Koruma kapalı asistanda profil seçilemez.")
+const NO_AUTO_TOOL = k("En az bir araç seç ya da Onaylı'ya geç.")
 type PlanIssue = { path: (string | number)[]; message: string }
 /** İş akışı (PY K2; sunucunun `clean_plan` kuralları): yalnızca plan modu açıkken denetlenir (kapalıyken tanıma gitmez,
  * satırlar formda saklanır); satır boş olamaz, en çok `WORKFLOW_TEXT_MAX` karakter, satır sayısı kurumun
@@ -353,6 +355,9 @@ export const wizardSchemaFor = (limits: TenantLimits, models?: readonly Availabl
       for (const { name, message } of samplingIssues(v.sampling, samplingParamsFor(models, v.model) ?? []))
         ctx.addIssue({ code: "custom", path: ["sampling", name], message })
       if (!v.guard_enabled && v.guard_profile) ctx.addIssue({ code: "custom", path: ["guard_profile"], message: OFF })
+      // Sunucu da boş listeyi reddeder; yazma kapalıysa kip tanıma gitmez
+      if (v.api_write === "auto" && !v.api_auto_tools.length && writableSystems(v).length)
+        ctx.addIssue({ code: "custom", path: ["api_auto_tools"], message: NO_AUTO_TOOL })
       for (const { path, message } of workflowIssues(v, limits.plan_steps_per_run))
         ctx.addIssue({ code: "custom", path, message })
     },
