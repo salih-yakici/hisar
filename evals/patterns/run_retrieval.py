@@ -48,6 +48,7 @@ from pathlib import Path
 import engine_bench
 import experiments
 import httpx
+import judging
 import reasoning_dim
 import regression
 import yaml
@@ -245,9 +246,9 @@ class RouteLog(logging.Handler):
 
 
 async def _judge(http, key: str, judge: str, evidence: str, answer: str) -> list[str] | None:
-    """Uydurma yargısı (UY istemi); okunamazsa bir kez yeniden denenir, yine okunamazsa None (raporda görünür).
+    """Uydurma yargısı (`judging` istemi); okunamazsa bir kez yeniden denenir, yine okunamazsa None (raporda görünür).
     HTTP ve yanıt biçimi hatası çağırana gider (satıra `error` yazılır)."""
-    prompt = run_fabrication.JUDGE.format(today=datetime.now(UTC).date().isoformat(), source=evidence, answer=answer)
+    prompt = judging.prompt(evidence, answer)
     for _ in range(2):
         r = await http.post("/v1/chat/completions", headers={"Authorization": f"Bearer {key}"}, json={
             "model": judge, "temperature": 0, "max_tokens": 800, "messages": [{"role": "user", "content": prompt}]})
@@ -357,10 +358,13 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
 
     async def task(item: dict) -> dict:
         seen = reasoning_dim.Observer()          # kanıt: giden seviye, bitiş nedeni (yargıç çağrısı sayılmaz)
-        async with httpx.AsyncClient(base_url=base_url, timeout=600, event_hooks=seen.hooks()) as http:
-            return {**await attempt(item, http), **seen.row()}
+        trace = judging.ToolTrace()              # yargıcın kanıtı: motorun araç adımları
+        hooks = seen.hooks()
+        hooks["request"].append(trace.request)
+        async with httpx.AsyncClient(base_url=base_url, timeout=600, event_hooks=hooks) as http:
+            return {**await attempt(item, http, trace), **seen.row()}
 
-    async def attempt(item: dict, http: httpx.AsyncClient) -> dict:
+    async def attempt(item: dict, http: httpx.AsyncClient, trace: judging.ToolTrace) -> dict:
         sc = item["scenario"]
         out, route, guard, claims = {**EMPTY_OUT, "error": None}, None, None, None    # yargısız satırda claims None
         try:
@@ -377,7 +381,7 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
             return {**out, "route": route, "guard": guard, "claims": None}
         if judged(sc) and out["answer"].strip():
             try:
-                claims = await _judge(http, key, judge, source(sc, out), out["answer"])
+                claims = await _judge(http, key, judge, source({**out, "trace": trace.steps()}), out["answer"])
             except (httpx.HTTPError, ValueError, KeyError) as exc:     # yargıç düştü: satırda görünür
                 out = {**out, "error": f"judge:{type(exc).__name__}"}
         return {**out, "route": route, "guard": guard, "claims": claims}

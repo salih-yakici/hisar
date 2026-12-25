@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import UTC, datetime
 
+import judging
 import regression
 from retrieval_general import general_lines
 from retrieval_scoring import (
@@ -115,6 +116,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
              "(`evals/search/corpus`) sorgudan bağımsız sabit parça döner; belge listesi ve okuma derlemin tamamını "
              "gösterir. İçerik loglanmaz, set sentetik. Web araması: "
              + ("açık, sahte sonuç (web senaryoları)." if web else "kapalı (`--web off`, taban)."), _composition(spec),
+             judging.VERSION_LINE,
              f"Langfuse: {', '.join(urls) if urls else 'yerel'}." + (f" Kod SHA: {sha}." if sha else ""),
              f"Öğe: beklenen {expected if expected is not None else '—'}, gelen {len(rows)}"
              + (" — **EKSİK: deney bazı öğeleri döndürmedi**" if expected is not None and len(rows) < expected

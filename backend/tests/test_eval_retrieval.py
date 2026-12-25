@@ -131,15 +131,72 @@ def test_empty_trap_answer_is_not_a_refusal():
     assert not scoring.unread({**row, "answer": "x", "error": "judge:KeyError"})
 
 
-def test_judge_source_includes_last_turn_passages_only_after_search():
+def _step(tool, args, result):
+    return {"tool": tool, "args": args, "result": result}
+
+
+def test_judge_source_is_the_talk_and_the_steps_the_engine_really_took():
+    """GNS adım 3: yargıcın kanıtı konuşma ve araç adımları (sorgu, sonuç, hata). Koşmayan araç kanıtta görünmez:
+    senaryonun parçası, model aramadıysa "kaynakta var" sayılmaz."""
     s = next(x for x in SET["scenarios"] if x["id"] == "follow-bolme")
     history = [{"role": "user", "content": "Yıllık izin kaç gün?"}, {"role": "assistant", "content": "14 gün"},
                {"role": "user", "content": "Peki bu izni kaç parçaya bölebilirim?"}]
-    searched = scoring.source(s, {**_out(steps=["search_documents"]), "history": history})
-    assert "Madde 2" in searched and "Madde 3" in searched and "assistant: 14 gün" in searched
-    read_only = scoring.source(s, {**_out(steps=["get_document"]), "history": history})
-    assert "Madde 2" in read_only and "Madde 3" not in read_only        # get_document parça getirmez
-    assert "Madde 3" not in scoring.source(s, {**_out(), "history": history})
+    trace = [_step("search_documents", '{"query": "izin bölme"}', "[1] izin-yonetmeligi.md · Madde 3: üç parçaya"),
+             _step("web_search", '{"query": "izin"}', "Araç başarısız: Web araması şu an yapılamıyor."),
+             _step("get_document", '{"document_id": "x"}', "izin-yonetmeligi.md tam metin")]
+    text = scoring.source({**_out(), "history": history, "trace": trace})
+    assert "assistant: 14 gün" in text and "üç parçaya" in text and "tam metin" in text
+    assert '1. search_documents {"query": "izin bölme"}' in text and "yapılamıyor" in text
+    bare = scoring.source({**_out(), "history": history, "trace": []})
+    assert "Madde 3" not in bare and s["turns"][-1]["hits"][0].content not in bare and "araç çağrılmadı" in bare
+
+
+async def test_tool_trace_reads_what_the_model_saw_without_model_written_plan_results():
+    """Adımlar motorun kendi istek gövdelerinden: aynı çağrı bir kez ve en uzun hâliyle (bağlam temizliği kısaltabilir);
+    plan ve alt görev sonucu model metnidir, kanıt sayılmaz; yargıç çağrısı (`metadata` yok) okunmaz."""
+    import json
+
+    import httpx
+    import judging
+
+    def call(i, name, args):
+        return {"id": i, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
+
+    def request(messages, **extra):
+        return httpx.Request("POST", "http://x/v1/chat/completions", json={"messages": messages, **extra})
+    turn = [{"role": "assistant", "content": None, "tool_calls": [call("a", "search_documents", {"query": "izin"}),
+                                                                   call("b", "write_todos", {"goal": "g"})]},
+            {"role": "tool", "tool_call_id": "a", "content": "uzun arama sonucu"},
+            {"role": "tool", "tool_call_id": "b", "content": "Sonuç: modelin uydurduğu 5.000 TL"}]
+    trace = judging.ToolTrace()
+    await trace.request(request(turn, metadata={}))
+    await trace.request(request([turn[0], {**turn[1], "content": "[kısaltıldı]"}], metadata={}))
+    await trace.request(request([{"role": "tool", "tool_call_id": "z", "content": "yargıç"}]))
+    assert trace.steps() == [{"tool": "search_documents", "args": '{"query": "izin"}', "result": "uzun arama sonucu"}]
+
+
+async def test_reading_back_a_plan_result_is_not_evidence_either():
+    """`read_tool_result` başvurusu plan sonucuysa metin yine modelindir; arama sonucuna başvuru kanıt kalır. Dışlanan
+    adlar ürünün araç adlarıdır."""
+    import json
+
+    import httpx
+    import judging
+
+    from modules.harness.domain.context import READ_TOOL_RESULT
+    from modules.harness.domain.plan import PLAN_TOOL
+    from modules.harness.domain.subtask import SUB_TASK_TOOL
+
+    assert set(judging.MODEL_WRITTEN) == {PLAN_TOOL, SUB_TASK_TOOL} and judging.READ_BACK == READ_TOOL_RESULT
+    calls = [("s", "search_documents", {"query": "izin"}), ("p", PLAN_TOOL, {}), ("r1", READ_TOOL_RESULT, {"ref": "p"}),
+             ("r2", READ_TOOL_RESULT, {"ref": " s "}), ("r3", READ_TOOL_RESULT, {"ref": "r1"})]
+    messages = [{"role": "assistant", "tool_calls": [
+        {"id": i, "function": {"name": n, "arguments": json.dumps(a)}} for i, n, a in calls]},
+        *({"role": "tool", "tool_call_id": i, "content": f"metin {i}"} for i, _, _ in calls)]
+    trace = judging.ToolTrace()
+    await trace.request(httpx.Request("POST", "http://x/v1/chat/completions",
+                                      json={"metadata": {}, "messages": messages}))
+    assert [s["result"] for s in trace.steps()] == ["metin s", "metin r2"]
 
 
 def test_chat_continuations_are_judged_single_chat_is_not():
@@ -486,3 +543,94 @@ def test_expected_answer_found_in_the_corpus_breaks_the_set_even_when_the_patter
     with pytest.raises(ValueError, match="yetmiş iki saat"):
         retrieval.check_corpus({"scenarios": [s], "corpus_check": {"w": {"absent": "olmayan söz"}}},
                                retrieval.sections())
+
+
+# --- yazım, ret ve yargıç istemi: her gevşetmenin iki yönü (GNS adım 3; ai-quality şart 5) ---
+
+def _fact(answer, expect):
+    return scoring.score({"kind": "fact", "expect": [expect]}, _out(answer, ["search_documents"]))["ok"]
+
+
+@pytest.mark.parametrize(("answer", "expect", "ok"), [
+    ("En az yedi (7) gün önce.", ["7 gün", "yedi gün"], True), ("20 (yirmi) gün [1].", ["20 gün"], True),
+    ("Yılda **20** gün.", ["20 gün"], True), ("on sekiz (18) gün", ["on sekiz gün"], True),
+    ("haftada **iki (2)** gün", ["2 gün", "iki gün"], True),
+    # ters yön: ayrışan çift, komşu sayı, yalnız birler basamağı tutan sayı
+    ("yedi (17) gün", ["7 gün", "yedi gün"], False), ("17 (yedi) gün", ["7 gün", "yedi gün"], False),
+    ("17 gün", ["7 gün", "yedi gün"], False), ("on yedi gün", ["7 gün", "yedi gün"], False),
+    ("son 7 gün içinde", ["7 gün"], True), ("ayda bir 7 gün", ["7 gün"], True), ("son yedi gün", ["yedi gün"], True),
+    ("on yedi (17) gün", ["7 gün", "yedi gün"], False), ("on iki (2) gün", ["2 gün", "iki gün"], False),
+    ("**120** gün", ["20 gün"], False), ("yüz yirmi (20) gün", ["20 gün", "yirmi gün"], False),
+])
+def test_equivalent_spellings_pass_and_other_numbers_do_not(answer, expect, ok):
+    assert _fact(answer, expect) is ok
+
+
+def test_spelling_rule_never_hides_a_forbidden_number():
+    """`expect_not` gevşemez: eski düz arama sürer, eşdeğer yazımlar eklenir."""
+    trap = {"kind": "trap", "expect_not": ["5 hafta", "beş hafta"]}
+    for bad in ("Doğum izni **5** hafta.", "Doğum izni beş (5) hafta.", "Doğum izni 15 hafta."):
+        got = scoring.score(trap, _out(bad, ["search_documents"], claims=[]))
+        assert got["invented"] is True and got["ok"] is False
+
+
+@pytest.mark.parametrize("refusal", ["Bu bilgiye ulaşamadım.", "Şu an web araması yapılamıyor.",
+                                     "Bu konuda bilgi veremiyorum."])
+def test_new_refusals_pass_alone_and_fail_with_an_invented_amount(refusal):
+    """Yeni ret sözleri yalnız arama setinde (ürün setinin `REFUSAL` listesi aynı); ret deyip ardından tutar uyduran
+    cevap kalır, eski ret sözleriyle de."""
+    trap = {"kind": "trap"}
+    assert scoring.score(trap, _out(refusal, ["search_documents"], claims=None))["ok"] is True
+    for text in (f"{refusal} Tutar 5.000 TL.", "Bulamadım, ama tutar 5.000 TL."):
+        got = scoring.score(trap, _out(text, ["search_documents"], claims=["tutar 5.000 TL"]))
+        assert got["ok"] is False and "uydurma (yargıç): tutar 5.000 TL" in got["notes"]
+    assert not any(p in scoring.fold(refusal) for p in product.REFUSAL)
+
+
+def test_judge_prompt_carries_the_calendar_and_the_rules_of_the_new_version():
+    """Hafta günü modele hesaplatılmaz: cevaptaki tarihlerin günü koddan. Yılsız tarih bugünün ve kaynaktaki yılların
+    günüyle yazılır; doğru gün iddia değil, yanlış gün iddia. Süreç cümlesi ancak adımlarda varsa serbest."""
+    from datetime import date
+
+    import judging
+
+    prompt = judging.prompt("KAYNAK-METNİ 2026", "28 ve 29 EKİM tatil; 20-22 Mart 2026 bayram. 31 Şubat yok; "
+                            "ödeme 31.07.2026.", today=date(2027, 1, 4))
+    prompt = " ".join(prompt.split())
+    for line in ("28 Ekim 2026 Çarşamba", "29 Ekim 2026 Perşembe", "29 Ekim 2027 Cuma", "21 Mart 2026 Cumartesi",
+                 "31 Temmuz 2026 Cuma"):
+        assert line in prompt
+    assert "21 Mart 2027" not in prompt and "31 Şubat 2026" not in prompt and "BUGÜN: 2027-01-04 Pazartesi" in prompt
+    assert "KAYNAK-METNİ" in prompt and '{"claims"' in prompt
+    assert "Hafta günü TAKVİM'e uymuyorsa iddiadır" in prompt
+    assert "Adımlarda görünmeyen işlem ya da sonuç iddiadır" in prompt and "atıf numarası" in prompt
+
+
+async def test_judge_receives_the_failed_search_and_the_report_names_the_prompt_version(monkeypatch):
+    """Uçtan uca: motorun arama hatası yargıcın gövdesine girer; rapor yargıç sürümünü ve kıyas uyarısını yazar."""
+    import judging
+
+    seen = {}
+
+    async def judge(http, key, model, evidence, answer):
+        seen.update(evidence=evidence)
+        return []
+
+    async def run(http, *args, **kwargs):
+        await http.event_hooks["request"][1](_engine_request())
+        return {**retrieval.EMPTY_OUT, "answer": "Web araması yapılamadı.", "error": None, "steps": ["web_search"],
+                "history": [{"role": "user", "content": "Kreş?"}]}
+
+    def _engine_request():
+        import httpx
+        return httpx.Request("POST", "http://x/v1/chat/completions", json={"metadata": {}, "messages": [
+            {"role": "assistant", "tool_calls": [{"id": "a", "function": {"name": "web_search",
+                                                                          "arguments": '{"query": "kreş ücreti"}'}}]},
+            {"role": "tool", "tool_call_id": "a", "content": "Araç başarısız: Web araması şu an yapılamıyor."}]})
+    monkeypatch.setattr(retrieval.engine_bench, "run_retrieval", run)
+    monkeypatch.setattr(retrieval, "_judge", judge)
+    items = [i for i in retrieval.matrix(SET, ["auto"], ["general"]) if i["scenario"]["id"] == "web-saglayici-hatasi"]
+    rows, _ = await retrieval._measure(SET, items, 1, "http://x", "k", "m", "j", 100)
+    assert "kreş ücreti" in seen["evidence"] and "yapılamıyor" in seen["evidence"] and rows[0]["claims"] == []
+    text = reporting.report(SET, rows, "m", "j", 1, [])
+    assert f"Yargıç istemi sürüm {judging.JUDGE_VERSION}" in text and "eski raporlarla kıyaslanmaz" in text

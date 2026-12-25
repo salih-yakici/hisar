@@ -8,9 +8,9 @@ Senaryodaki `web` alanı turun web sonucudur:
   masking_error   sorgu maskelenemedi (`MaskingError`; arama ve ayırma yok, "Web araması şu an yapılamıyor.")
 
 Bu modül yalnızca web'li senaryoda yüklenir (`engine_bench`): taban koşusu (`--web off`) web araması olmayan eski
-çekirdekte de koşabilsin; alanın doğrulaması ve yargıç kaynağındaki biçimi bu yüzden saf `retrieval_scoring`'de
-(`validate_web`, `web_evidence`). Hata türleri ve sonuç tipi adaptörlerin içe aktardığı adlardır (bileşen katmanı
-yalnızca bağlama noktası import eder, `test_architecture`). Kurum bayrağı `engine_bench.WEB_ALLOWED`.
+çekirdekte de koşabilsin; alanın doğrulaması bu yüzden saf `retrieval_scoring`'de (`validate_web`). Hata türleri ve
+sonuç tipi adaptörlerin içe aktardığı adlardır (bileşen katmanı yalnızca bağlama noktası import eder,
+`test_architecture`). Kurum bayrağı `engine_bench.WEB_ALLOWED`.
 """
 from __future__ import annotations
 
