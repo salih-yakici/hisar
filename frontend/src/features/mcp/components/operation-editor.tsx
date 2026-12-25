@@ -18,7 +18,7 @@ import { SavedChanges } from "@/features/mcp/components/operation-form/saved-cha
 import { ToolPreview } from "@/features/mcp/components/operation-form/tool-preview"
 import { reasonText } from "@/features/mcp/connection-health"
 import { isOpenTool } from "@/features/mcp/connection-status"
-import { useSaveOperation, useUpdateTools } from "@/features/mcp/hooks/use-mcp"
+import { useSaveOperation, useSetToolOpen } from "@/features/mcp/hooks/use-mcp"
 import { changesMeaning, expectedName, formOfCurl, operationBody, operationForm } from "@/features/mcp/operation-draft"
 import { type OperationFormValues, operationSchemaFor } from "@/features/mcp/schemas"
 import type { ApiOperation, ApiOperationSaved, McpConnection } from "@/features/mcp/types"
@@ -39,7 +39,7 @@ export function OperationEditor({
   const { t } = useTranslation()
   const formId = useId()
   const save = useSaveOperation()
-  const openTools = useUpdateTools()
+  const openTool = useSetToolOpen()
   // Aynı formun tekrarı tek uç (Idempotency-Key); kayıttan sonra yenilenir
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const [schema] = useState(() => operationSchemaFor(operation))
@@ -58,18 +58,12 @@ export function OperationEditor({
   /** Kaydedilen uca istenen açıklığı verir. Hata uç kaydını geri almaz; döner ve sonuç ekranında görünür. */
   async function applyOpen(saved: ApiOperationSaved, asked: boolean | null): Promise<unknown> {
     const { name, kind } = saved.operation
-    const now = wasOpen && !saved.renamed_from
-    const open = asked ?? (operation ? now : kind === "read")
-    if (!canOpen || open === now) return null
-    const others = (names: string[]) => names.filter((n) => n !== name && n !== operation?.name)
-    const list = (names: string[], own: boolean) => (own && open ? [...others(names), name] : others(names))
+    // Dokunulmadıysa: yeni okuma ucu açılır, düzenlenen uç olduğu gibi kalır
+    const open = asked ?? (operation === null && kind === "read" ? true : null)
+    if (!canOpen || open === null || kind === "destructive") return null
     try {
-      const out = await openTools.mutateAsync({
-        id: connection.id,
-        tools: list(connection.enabled_tools, kind === "read"),
-        write_tools: list(connection.write_tools ?? [], kind === "write"),
-      })
-      if (isPendingApproval(out)) toast.info(pendingApprovalMessage())
+      const out = await openTool.mutateAsync({ id: connection.id, name, replaces: operation?.name, kind, open })
+      if (out && isPendingApproval(out)) toast.info(pendingApprovalMessage())
       return null
     } catch (error) {
       return error
@@ -100,7 +94,7 @@ export function OperationEditor({
   })
 
   if (result) return <SavedChanges {...result} added={operation === null} onDone={onDone} />
-  const busy = save.isPending || openTools.isPending
+  const busy = save.isPending || openTool.isPending
   return (
     <>
       <SidePanelHeader className="border-b pr-12">

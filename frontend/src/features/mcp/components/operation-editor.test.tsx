@@ -43,8 +43,8 @@ function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
 }
 type Call = { method: string; path: string; body: unknown; key: string | null }
-/** Yazma isteklerini kaydeder; `reply` yöntem ve yola göre yanıt. */
-function stubApi(reply: (call: Call) => Response) {
+/** Yazma isteklerini kaydeder; `reply` yöntem ve yola göre yanıt. `now`: bağlantının sunucudaki güncel hâli. */
+function stubApi(reply: (call: Call) => Response, now: McpConnection = CONNECTION) {
   const calls: Call[] = []
   // Switch boyutu ResizeObserver ile izler; jsdom'da yok
   vi.stubGlobal(
@@ -59,7 +59,7 @@ function stubApi(reply: (call: Call) => Response) {
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET"
-      if (method === "GET") return Promise.resolve(json(200, []))
+      if (method === "GET") return Promise.resolve(json(200, url.endsWith("/mcp/connections") ? [now] : []))
       const key = new Headers(init?.headers).get("Idempotency-Key")
       const text = typeof init?.body === "string" ? init.body : "null"
       const call = { method, path: url.replace(/^.*\/mcp/, "/mcp"), body: JSON.parse(text) as unknown, key }
@@ -122,6 +122,20 @@ describe("uç ekle", () => {
       path: "/mcp/connections/c-1/tools",
       body: { tools: ["urun_stogu", "stok"], write_tools: ["talep_ac"] },
     })
+  })
+
+  it("form açıkken başkasının kapattığı araç kapalı kalır, açtığı açık kalır (security C1)", async () => {
+    const now = { ...CONNECTION, enabled_tools: ["urun_stogu", "depolar"], write_tools: [] }
+    const calls = stubApi(
+      ({ path }) => (path === OPERATIONS ? saved({ name: "stok", kind: "read" }) : json(200, {})),
+      now
+    )
+    const onDone = open(null) // form eski kopyayla açık: talep_ac yazma açık görünüyor
+    fireEvent.change(screen.getByLabelText("Yöntem ve yol"), { target: { value: "/stok" } })
+    fireEvent.change(screen.getByLabelText("Ne yapar?"), { target: { value: DESCRIPTION } })
+    await userEvent.click(screen.getByRole("button", { name: "Ucu ekle" }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(calls[1].body).toEqual({ tools: ["urun_stogu", "depolar", "stok"], write_tools: [] })
   })
 
   it("cURL formu doldurur ve metin silinir; yazma ucu kapalı başlar (G-K11)", async () => {

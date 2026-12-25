@@ -26,6 +26,7 @@ import {
   saveCredentials,
   saveOperation,
   saveTools,
+  setToolOpen,
   toolsQueryOptions,
 } from "../api"
 import { assistantsQueryOptions } from "@/lib/assistants/api"
@@ -62,6 +63,17 @@ export const useApiDetail = (id: string, enabled = true) => useQuery({ ...apiDet
 export const useUpdateApiCredentials = () => useMutation({ mutationFn: saveApiCredentials })
 export const useTryApi = () => useMutation({ mutationFn: tryApi })
 export const useUpdateTools = () => useInvalidating(saveTools)
+export const useSetToolOpen = () => useInvalidating(setToolOpen)
+/** Bağlantının sunucudaki güncel hâli: açılışta her zaman yeniden okunur, `fresh` olana dek önbellek kullanılmaz. */
+export function useFreshConnection(id: string) {
+  const list = useQuery({ ...mcpConnectionsQueryOptions, refetchOnMount: "always" })
+  return {
+    fresh: list.isFetchedAfterMount,
+    error: list.error,
+    refetch: list.refetch,
+    connection: list.data?.find((c) => c.id === id),
+  }
+}
 export const useUpdateContext = () => useInvalidating(saveContext)
 export function useUpdateCredentials() {
   const queryClient = useQueryClient()

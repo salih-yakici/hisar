@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query"
 
+import { isOpenTool } from "@/features/mcp/connection-status"
 import { api } from "@/lib/api-client"
+import { ApiError } from "@/lib/api-error"
 import type {
   AffectedAssistant,
   ApiConnectInput,
@@ -99,6 +101,35 @@ export const connect = ({ idempotencyKey, ...body }: McpConnectInput & { idempot
 
 export const saveTools = ({ id, tools, write_tools }: { id: string; tools: string[]; write_tools?: string[] }) =>
   api.put<McpConnection>(`/mcp/connections/${encodeURIComponent(id)}/tools`, { tools, write_tools })
+
+/** Tek aracı açar ya da kapatır; öteki araçlar sunucudaki güncel hâliyle kalır (önbellek değil, yeni istek: arada başka
+ * yöneticinin kapattığı araç geri açılmaz). `replaces`: aracın önceki adı. Zaten istenen durumdaysa yazmaz (`null`). */
+export async function setToolOpen({
+  id,
+  name,
+  replaces,
+  kind,
+  open,
+}: {
+  id: string
+  name: string
+  replaces?: string
+  kind: "read" | "write"
+  open: boolean
+}): Promise<McpConnection | null> {
+  const now = (await api.get<McpConnection[]>("/mcp/connections")).find((c) => c.id === id)
+  if (!now) throw new ApiError(404, "not_found", null)
+  if (isOpenTool(now, name) === open) return null
+  const list = (names: readonly string[], own: boolean) => [
+    ...names.filter((n) => n !== name && n !== replaces),
+    ...(own && open ? [name] : []),
+  ]
+  return saveTools({
+    id,
+    tools: list(now.enabled_tools, kind === "read"),
+    write_tools: list(now.write_tools ?? [], kind === "write"),
+  })
+}
 
 export const saveContext = ({ id, context }: { id: string; context: string | null }) =>
   api.patch<McpConnection>(`/mcp/connections/${encodeURIComponent(id)}`, { context })
