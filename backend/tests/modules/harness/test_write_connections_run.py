@@ -12,6 +12,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from hisar_core.limits import Limit
 from modules.connections.contract import IdentityMode, ToolRule
+from modules.evaluation.contract import EvalCase, ToolExpectation
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.subtask import narrowed
 from modules.harness.domain.tasks import AUTONOMOUS, FULL, AgentTask
@@ -247,6 +248,31 @@ async def test_gate_counts_only_open_systems_at_both_levels():
         for level in (AUTONOMOUS, FULL):
             rule, frozen = await _frozen(closed, level)
             assert not rule.ok and frozen["rules"] == [] and not frozen.get("tools")
+
+
+@pytest.mark.parametrize("level", [AUTONOMOUS, FULL])
+@pytest.mark.parametrize("form", ["{}", "CRM/{}", "mcp:CRM/{}"])
+async def test_question_written_for_old_name_does_not_count_for_renamed_tool(level, form):
+    """Ucun anlamı değişince adı da değişir (`talep_ac` → `talep_ac_2`): eski adı bekleyen değerlendirme sorusu yeni
+    aracın soru sayısına girmez, görev kapısının `cases` satırı düşer. Yeni adla yazılan soru sayılır."""
+    async def value(v):
+        return v
+
+    task = AgentTask(uuid.uuid4(), "Gece", ASSISTANT_ID, "Talepleri işle", "0 3 * * *", "u-ayse", "failure", True, None,
+                     None, None, datetime.now(UTC), level=3)
+    run = SimpleNamespace(id=uuid.uuid4(), total=1, passed=1, repeats=1, unstable=0, finished_at=datetime.now(UTC))
+    for asked, ok, detail in (("talep_ac", False, "Eksik soru: talep_ac_2 (0/1)"),
+                              ("talep_ac_2", True, "Her araç için yeterli soru")):
+        uow = _Uow(ONLY_CRM)
+        uow.mcp.list = lambda: value([SimpleNamespace(slug="crm", name="CRM", write_tools=("talep_ac_2",),
+                                                      links_users=lambda: True)])
+        uow.tool_rules.list = lambda: value([replace(RULES[0], tool="talep_ac_2")])
+        case = EvalCase("Talep aç", expect_tools=(ToolExpectation(form.format(asked)),))
+        uow.evals = SimpleNamespace(latest_done_matching=lambda i, f: value(run),
+                                    run_cases=lambda i, case=case: value([case]))
+        checks, _ = await gate_checks(uow, task, level)
+        cases = next(c for c in checks if c.key == "cases")
+        assert (cases.ok, cases.detail) == (ok, detail)
 
 
 async def test_gate_snapshot_of_old_assistant_is_byte_identical():
