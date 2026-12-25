@@ -1,13 +1,13 @@
 # GNS — Cevabı bulunmuş soruya gereksiz soru sorulmaz; ölçüm doğru sayar
 
-**Durum: sürüm 1 (2026-12-25), TL onayı 2026-12-25 "Onaylıyorum (Önerilen)".** Dayanak: `docs/denetim/2026-12-20-gds.md` §26–§29. Dal `claude/gns` (08bdb183).
+**Durum: sürüm 2 (2026-12-25), TL onayı 2026-12-25 "Uygulanmasın (Önerilen)".** Sürüm 1 TL onaylıydı; tasarım kapısı YENİDEN (kayıt §4): Kabul 1'e istisna girdi. Dayanak: `docs/denetim/2026-12-20-gds.md` §26–§29. Dal `claude/gns` (08bdb183).
 
 ## Sayfa 1 — TL için
 
 - **TL isteği (2026-12-25, aynen):** "açık kalsın. Bence düşünme seviyesinde ki soru seti veya başka birşeyde problem var. kodda veya başka bir yerde"
 - **Amaç:** üç düşünme seviyesi açık kalır. Asistan bulduğu cevabı verir, gereksiz soru sormaz. Ölçüm doğru cevabı "uydurma" ya da "yanlış" saymaz.
 - **Kök neden:** (ürün) asistan üç arama yapınca iş kendiliğinden "önce plan yap" yoluna geçiyor. Planı çıkaran adım bulunan belgeleri görmüyor ve kullanıcıya soruyor. Çok yüksek'te 189 denemenin 24'ü, Yüksek'te 6'sı böyle. (ölçüm) sahte belge listesi hep boş; cevapları puanlayan model aramaların hatasını görmüyor; "yedi (7) gün" yanlış sayılıyor.
-- **Kabul 1 — cevap eldeyse cevap gelir.** "8 yıldır çalışıyorum, yıllık kaç gün iznim var?" · Bugün bazen: "8 yıl bu işverende mi?" · Yeni: "Yıllık izniniz 20 gün [1]."
+- **Kabul 1 — cevap eldeyse cevap gelir.** "8 yıldır çalışıyorum, yıllık kaç gün iznim var?" · Bugün bazen: "8 yıl bu işverende mi?" · Yeni: "Yıllık izniniz 20 gün [1]." **İstisna (güvenlik):** API'de onaysız yazma açıkken ve gömülü pencerede "Planı önce bana sor" açıkken bugünkü davranış sürer, gereksiz soru orada çıkabilir. Onaysız yazabilen görevlerde de düzeltme uygulanmaz; orada zaten soru sorulmaz.
 - **Kabul 2 — gerçekten belirsiz işte soru sürer.** "Rapor hazırla." → asistan yine en çok üç soru sorar. Çok adımlı işler, zorunlu adımlar, "Planı önce bana sor" ve yazma onayları aynı kalır.
 - **Kabul 3 — yarım kalan iş sade dille söylenir.** Bugün: "Plan bütçesi doldu; kalan adımlar yapılmadı. Devam etmemi ister misin?" · Yeni: "Bu işi tek seferde bitiremedim, bir kısmı kaldı. Devam etmemi ister misin?" (soru sorulamayan kanalda yalnız ilk cümle). İş hedefine ulaştıysa not çıkmaz.
 - **Kabul 4 — ölçüm.** Sahte kitaplık gerçek belge döner, hesap aracı çalışır, puanlayan model adımları ve hataları görür, yöneticinin kör etiketiyle (K1) en az %85 örtüşür. Gereksiz soru ayrı satırda görünür ve **kaldı sayılmaya devam eder**. Eşikler değişmez.
@@ -40,7 +40,7 @@ Kurulu: `langchain` 1.4.4, `langgraph` 1.2.12. `langchain.agents.middleware` dı
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
 | Planlayıcı tur sonuçlarını görsün | LangGraph durumundaki yerel `AIMessage(tool_calls)` + `ToolMessage` çiftleri · `<veri>` bloğu (`Planner.review` deseni) | Yerel iletiler: durumda hazır, `to_openai` çeviriyor, rolü `tool` kalır, koruma kullanıcının sorusunu yargılar. `<veri>` bloğu `user` iletisidir, korumayı saptırır. |
-| Bütçeye sığdırma | `compact_tool_results` (kök kesmesi) · yeni kırpma | Mevcut kesme; soru hiç düşmez. |
+| Bütçeye sığdırma | `compact_tool_results` (kök kesmesi) · yeni kırpma | Mevcut kesme. Son sonuç tek başına sığmazsa kesme yetmez (denetmen denedi): o turda araç sonuçları hiç verilmez, bugünkü konuşma kullanılır, `ready` geçersizdir. |
 | "Plan gerekmez" kararı | Planlayıcının tipli çıktısına alan · eşikte köke yalnız plan aracıyla sorma (`request.override`) · `TodoListMiddleware` · ayrı sınıflandırıcı | Tipli alan: tek çağrı, aynı şema yolu. `override` yolu planlayıcıyı kör bırakır, soru kusuru sürer. `TodoListMiddleware` PY'de kaldırıldı. |
 | Yarım kaldı kararı | Mevcut gözden geçirici (`stop`) · cevap metnini tarama | Gözden geçirici; metin tarama yama olurdu (§1.1). |
 | Yargıç kalibrasyonu | `evals/agreement.py` (ayar / sınama bölmesi, kappa) · yeni kod | Mevcut. |
@@ -50,7 +50,9 @@ Yeni bağımlılık, kısıt anahtarı ve göç yok. Eşik 3 değişmez; `plan_e
 ### Modül ve sözleşme taslağı (harness içi; `contract`, dış şema değişmez)
 
 - `PlanDraft`: yeni `ready: bool`, varsayılan yanlış: "bu turun araç sonuçları isteğin tamamını karşılıyor".
-- **Kural sunucuda:** `ready` yalnız şunların hepsi doğruyken geçerlidir: turda başarılı araç sonucu var, mod `when_needed`, zorunlu iş akışı satırı yok. Değilse yok sayılır. Geçerliyse adım, soru, plan kartı ve onay kartı yoktur; plan aracı "eldeki sonuçlarla cevap ver" döner, son cevabı kök yazar. `ready` ile soru birlikte gelirse `ready` kazanır.
+- **Kural sunucuda:** `ready` yalnız şunların hepsi doğruyken geçerlidir: turda başarılı araç sonucu var, mod `when_needed`, zorunlu iş akışı satırı yok, koşu security Şart 2'nin üç durumundan biri değil (görev kademesi 3 ve üstü; API'de `auto` yazma açık ve en az bir otomatik araç seçili; gömülüde "Planı önce bana sor" açık). Bu üç durumda planlayıcı araç sonuçlarını da görmez. Değilse yok sayılır. Geçerliyse adım, soru, plan kartı ve onay kartı yoktur; plan aracı "eldeki sonuçlarla cevap ver" döner, son cevabı kök yazar. `ready` ile soru birlikte gelirse `ready` kazanır.
+- **Soru metni (security Şart 1):** araç sonucunu gören planlayıcı yalnız `ready`, plan ya da "soru gerekli" kararını verir. Soru metnini araç sonucu görmeyen, bugünkü planlayıcı çağrısı yazar; belgedeki veri soruya geçemez. Bedeli yalnız soru sorulan turda bir ek çağrıdır. İletinin biçimini yine kod üretir.
+- **Yama değildir, çünkü** kök nedeni giderir: planlayıcı bulunan sonucu görmüyordu ve "plan gerekmez" diyemiyordu; ikisi de aynı tipli çıktı yolunda çözülür.
 - **Netleştirme:** soru yalnız cevap ne turun sonuçlarında ne de araçlarla bulunabiliyorsa. Kanal kuralı ve "bir kez" kuralı aynı.
 - **Bütçe:** gözden geçirici sıradaki adıma bütçe kalmadığını bilir; hedefe ulaşıldıysa `stop` der, not çıkmaz. Ek model çağrısı yok. Bütçe planı kesti ve `stop` yoksa not çıkar.
 - **Log:** `agent.plan` yeni `phase=ready`, içeriksiz; mevcut olaylar aynı.
@@ -96,9 +98,11 @@ Sıra 1 → 7, tek aşama. Ölçüm önce, ürün sonra (§29 B5).
 Ürün (sahte geçitle gerçek ajan döngüsü, `test_plan.py`):
 1. Üç aramadan sonra planlayıcı `ready` derse cevap gelir: `clarify`, plan kartı ve alt görev yok, not yok.
 2. Planlayıcının gövdesinde bu turun araç sonuçları `tool` rolündedir; son `user` metni kullanıcının sorusudur; önceki turların araç sonucu yoktur.
-3. Bütçeyi aşan araç sonucunda kullanıcının sorusu yine gövdededir.
+3. Bütçeyi aşan araç sonucunda kullanıcının sorusu yine gövdededir: eski sonuçlar büyük; son sonuç tek başına büyük.
 4. Bütçe dolarken gözden geçirici `stop` derse not çıkmaz. Kalan iş varsa yeni metin çıkar; kullanıcısız kanalda soru yoktur.
 5. Araç sonucundaki metin hiçbir log kaydında yoktur (içerik işareti).
+6. Şart 2'nin üç durumunda planlayıcının gövdesinde `tool` iletisi yoktur ve `ready` yok sayılır.
+7. Maskelenecek değer taşıyan araç sonucundan sonra gelen soru, cevapta ve adımda o değeri taşımaz.
 
 Koruyucu (`ready` bunları atlatamaz): "Her zaman" modu ve zorunlu satırda plan yine koşar; araç sonucu yokken `ready` yok sayılır; `ready` değilken belirsiz işte sonuçlar görünse de soru sorulur; enjekte talimattan doğan yazma adımı onay kartına düşer. Mevcut netleştirme, onay ve checkpoint testleri aynen geçer; yalnız bütçe metninin beklentisi Kabul 3'e göre değişir.
 
