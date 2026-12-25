@@ -80,7 +80,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
       created.provision_status === "provisioning"
         ? t("Bağlantı kuruluyor; hazır olunca listede durumu güncellenir.")
         : v.mode === "user"
-          ? t("Bağlantı oluşturuldu. Araçları okumak için listede “Hesabımı bağla”ya bas.")
+          ? t("Bağlantı oluşturuldu. İşlemlerini okumak için listeden aç ve “Hesabımı bağla”ya bas.")
           : created.status === "approved"
             ? t("Bağlandı. Şimdi asistanın kullanacağı araçları seçebilirsin.")
             : t("Başvuru alındı. Operatör onayından sonra araçları seçebilirsin.")

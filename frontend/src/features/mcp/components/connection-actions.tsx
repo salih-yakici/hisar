@@ -1,4 +1,4 @@
-/** Bir bağlantının eylem düğmeleri ve açtıkları pencereler. */
+/** Ayrıntı panelinin alt çubuğu: bir bağlantının eylem düğmeleri ve açtıkları pencereler. */
 import { useState } from "react"
 import { FlaskConicalIcon, KeyRoundIcon, LinkIcon, WrenchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -25,22 +25,12 @@ export function ConnectionActions({ connection }: { connection: McpConnection })
     <>
       <div className="flex flex-wrap items-center gap-2">
         {connection.status === "approved" && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setOpen("tools")}
-            aria-label={t("{{name}} araçları", { name: connection.name })}
-          >
-            <WrenchIcon aria-hidden /> {t("Araçlar")}
+          <Button size="sm" variant="outline" onClick={() => setOpen("tools")}>
+            <WrenchIcon aria-hidden /> {t("İşlemleri düzenle")}
           </Button>
         )}
         {connection.kind === "api" && connection.status === "approved" && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setOpen("try")}
-            aria-label={t("{{name}} bağlantısını dene", { name: connection.name })}
-          >
+          <Button size="sm" variant="outline" onClick={() => setOpen("try")}>
             <FlaskConicalIcon aria-hidden /> {t("Dene")}
           </Button>
         )}
@@ -49,12 +39,7 @@ export function ConnectionActions({ connection }: { connection: McpConnection })
         )}
         {!!connection.linked_users && <RevokeAllButton connection={connection} />}
         {connection.status !== "rejected" && connection.identity_mode !== "user" && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setOpen("credentials")}
-            aria-label={t("{{name}} kimlik bilgisini güncelle", { name: connection.name })}
-          >
+          <Button size="sm" variant="outline" onClick={() => setOpen("credentials")}>
             <KeyRoundIcon aria-hidden /> {t("Kimlik bilgisi")}
           </Button>
         )}
@@ -97,13 +82,7 @@ function LinkButton({ connection }: { connection: McpConnection }) {
     }
   }
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      onClick={() => void go()}
-      disabled={busy}
-      aria-label={t("{{name}} için hesabımı bağla", { name: connection.name })}
-    >
+    <Button size="sm" variant="outline" onClick={() => void go()} disabled={busy}>
       <LinkIcon aria-hidden /> {busy ? t("Yönlendiriliyor…") : t("Hesabımı bağla")}
     </Button>
   )
@@ -128,11 +107,7 @@ function RevokeAllButton({ connection }: { connection: McpConnection }) {
       mutation={revoke}
       onConfirm={confirm}
       trigger={
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-label={t("{{name}} için herkesin hesabını kaldır", { name: connection.name })}
-        >
+        <Button size="sm" variant="outline">
           {t("Herkesin hesabını kaldır")}
         </Button>
       }
@@ -161,12 +136,7 @@ function DeleteButton({ connection }: { connection: McpConnection }) {
       mutation={remove}
       onConfirm={confirm}
       trigger={
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-destructive hover:text-destructive"
-          aria-label={t("{{name}} bağlantısını sil", { name: connection.name })}
-        >
+        <Button size="sm" variant="outline" className="text-destructive hover:text-destructive sm:ml-auto">
           {t("Sil")}
         </Button>
       }

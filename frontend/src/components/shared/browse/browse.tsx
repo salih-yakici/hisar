@@ -5,19 +5,15 @@
  */
 import { useState } from "react"
 import type { ReactNode } from "react"
-import { SearchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
+import { FilterChips, type FilterOption } from "@/components/shared/browse/filter-chips"
+import { SearchInput } from "@/components/shared/search-input"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 
-export interface BrowseOption {
-  value: string
-  label: string
-  count?: number
-}
+export type BrowseOption = FilterOption
 
 interface BrowseFilter {
   id: string
@@ -71,24 +67,15 @@ export function Browse<T>({
           {(search || sort) && (
             <div className="flex flex-wrap items-center gap-3">
               {search && (
-                <div className="relative min-w-56 flex-1">
-                  <SearchIcon
-                    aria-hidden
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-                  />
-                  <Input
-                    type="search"
-                    aria-label={search.label}
-                    placeholder={search.placeholder}
-                    className="pl-8"
-                    maxLength={100}
-                    value={search.value}
-                    onChange={(e) => {
-                      search.onChange(e.target.value)
-                      setLimit(PAGE)
-                    }}
-                  />
-                </div>
+                <SearchInput
+                  label={search.label}
+                  placeholder={search.placeholder}
+                  value={search.value}
+                  onChange={(value) => {
+                    search.onChange(value)
+                    setLimit(PAGE)
+                  }}
+                />
               )}
               {sort && (
                 <NativeSelect
@@ -108,30 +95,17 @@ export function Browse<T>({
           )}
           {filters.map((f) =>
             f.options.length > 2 ? (
-              <div key={f.id} role="radiogroup" aria-label={f.label} className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs text-muted-foreground">{f.label}</span>
-                {f.options.map((o) => (
-                  <button
-                    key={o.value || "all"}
-                    type="button"
-                    role="radio"
-                    aria-checked={f.value === o.value}
-                    onClick={() => {
-                      f.onChange(o.value)
-                      setLimit(PAGE)
-                    }}
-                    className={cn(
-                      "h-7 rounded-full border px-2.5 text-xs transition-[background-color,border-color,color] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                      f.value === o.value
-                        ? "border-primary bg-primary/10 font-medium text-primary"
-                        : "bg-card text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {o.label}
-                    {o.count != null && <span className="ml-1 tabular-nums opacity-70">{o.count}</span>}
-                  </button>
-                ))}
-              </div>
+              <FilterChips
+                key={f.id}
+                showLabel
+                label={f.label}
+                options={f.options}
+                value={f.value}
+                onChange={(value) => {
+                  f.onChange(value)
+                  setLimit(PAGE)
+                }}
+              />
             ) : null
           )}
         </div>

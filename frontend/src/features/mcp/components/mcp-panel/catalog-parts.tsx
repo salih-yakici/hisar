@@ -261,7 +261,7 @@ function SystemPreview({
                   onClick={onShowConnections}
                   className="text-primary underline-offset-2 hover:underline"
                 >
-                  {t("Bağlantılarım")}
+                  {t("Listede göster")}
                 </button>
               </p>
             )}

@@ -856,19 +856,26 @@ geçirmede rozet; sürüm farkında ayar olarak görünür.
 
 ### Araçlar (1.10.8; ARC)
 `/tools` (Entegrasyon › Araçlar, owner/admin; eski `/mcp` adresi arama parametreleriyle buraya yönlenir). Sekmeler:
-**Bağlantılarım**, **Hazır sistemler** (`?tab=catalog`) ve **Kurallar**; sağ üstte **Bağlantı ekle** (boş durumda da). Bağlantı ekle: önce kaynak türü — **Hazır sistemler** (katalog
-sekmesine geçer), **Kendi MCP sunucun** (adres + belirteç), **REST API** (OpenAPI ya da elle uç); sonra hepsi için aynı
-form. **Hazır sistemler** göz atma düzeninde: arama, kategori / barındırma (Kurum içi, Bulut) / durum (Bağlı, Bağlanabilir,
+**Araçlar (N)**, **Hazır sistemler** (`?tab=catalog`) ve **Kurallar**; sağ üstte **Araç ekle**. Liste iki kart: **Bağladıkların**
+ve **Yerleşik** (belge araçları, hesapla, kod çalıştırma, internette ara, web tarayıcısı, sunum). Üstte arama (ad, açıklama,
+adres, işlem adı) ve tür süzgeci (`?type=catalog|mcp|api|builtin`). Satır: simge ya da logo, ad, tür rozeti (bulutta "Bulut"),
+açıklama, durum, kaç asistanın kullandığı (kişinin tanımını görebildiği, arşivde olmayan asistanlar). Yerleşik araçta durum
+**Kullanıma açık** / **Kurumda kapalı** / **Kurulumda kapalı**; ayarı okunamayan araçta rozet yok. Satır sağdan **ayrıntı panelini**
+açar: durum, kimler kullanabilir, bağlam, açık işlemler (REST API'de bütün uçlar, açılmamış olan "Kapalı"), kullanan
+asistanlar ve eylemler; yerleşik araçta nereden açıldığı ve işlemleri.
+**Araç ekle** sağdan panelde: tür seçimi — **Hazır sistem** (bağlanabilir sistemlerin listesi, bağlı olan işaretli), **MCP
+sunucusu** (adres + belirteç), **REST API** (OpenAPI ya da elle uç) — sonra o türün formu; geri düğmesi bir önceki adıma döner.
+**Hazır sistemler** göz atma düzeninde: arama, kategori / barındırma (Kurum içi, Bulut) / durum (Bağlı, Bağlanabilir,
 Yakında) süzgeci; kart: logo, ad, satıcı · kategori, barındırma rozeti, bağlıysa "Bağlı", bulutta "Veri dışarı çıkar";
 ızgaranın başında "Sistemin listede yok mu?" (kendi sunucun, REST API). Önizleme: açıklama, kimlik türü, veri uyarısı,
 bağlanırken istenen bilgi, önerilen skill'ler, kurumdaki bağlantı sayısı; **Bağla** o kartın formunu açar (formdan
 "Hazır sistemler"e geri). Katalogdaki "kendi MCP sunucusu" kartı listede tekrar edilmez, "Kendi MCP sunucun" seçeneğidir.
-**Bağlantılarım** (durum rozeti: Onay bekliyor / Onaylandı / Reddedildi + gerekçe; açık araçlar ve onaylı yazma
-araçları; Araçlar, **Kullananlar** (YT3 K9, `connections.manage`: grup seçici; grubu dışındakinin sohbet, görev ve
-sesli görüşmesinde araçlar asistana verilmez, API anahtarıyla kullanılmaz; kartta "Kullananlar: …"), Sil). Bağla penceresi: ad, adres (karttaysa sabit), kimlik türü, belirteç (parola alanı;
-`basic` kartında e-posta + API anahtarı, örn. Atlassian Cloud), bulutta açık onay kutusu. Araçlar penceresi iki
+**Bağlantı ayrıntısı** (durum rozeti: Onay bekliyor / Onaylandı / Reddedildi + gerekçe; açık işlemler ve onaylı yazma
+işlemleri; **İşlemleri düzenle**, **Kimler kullanabilir** (YT3 K9, `connections.manage`: grup seçici; grubu dışındakinin sohbet, görev ve
+sesli görüşmesinde araçlar asistana verilmez, API anahtarıyla kullanılmaz; panelde "Kullananlar: …"), Sil). Bağla penceresi: ad, adres (karttaysa sabit), kimlik türü, belirteç (parola alanı;
+`basic` kartında e-posta + API anahtarı, örn. Atlassian Cloud), bulutta açık onay kutusu. İşlemler penceresi iki
 grup: **Okuma araçları** ve **Onaylı yazma araçları** (uyarı notuyla; yıkıcı araçlar kilitli ve gerekçeli); her
-aracın yaklaşık token boyutu ve seçilenlerin toplamı. Bağla ve Araçlar pencerelerinde **Bağlam** alanı (kartın
+aracın yaklaşık token boyutu ve seçilenlerin toplamı. Bağla ve İşlemler pencerelerinde **Bağlam** alanı (kartın
 etiketiyle, örn. Atlassian'da "Site adresi ve varsayılan proje", zorunlu): bağlantıyı kullanan asistanlara verilir.
 Asistan formunun ③ adımında "Bağlı sistemler (MCP)": onaylı ve aracı açık bağlantılar; seçilenlerde yazma aracı
 varsa **Onaylı yazma** anahtarı (varsayılan kapalı, hangi araçların geleceği yazılı). Cevap adımlarında "Bağlı
@@ -961,8 +968,8 @@ ad → kaynak (OpenAPI adresi / dosyası / metni ya da "Uçları elle tanımla":
 otomatik eklenir —, açıklama ≥ 40, sorgu parametreleri, "JSON gövde alır") → "İşlemleri göster" (işlem kartı:
 ad, yöntem + yol, açıklama, sınıf rozeti Okuma / Yazma · onaylı / Yıkıcı · açılamaz, yalnızca daraltan sınıf seçimi;
 yıkıcılar seçilmez; uyarılar) → temel adres (spec'ten önerilir) → kimlik (yok / bearer / başlıkta ya da sorguda API
-anahtarı / basic) → bağlantı bilgisi → Bağla ("operatör onayından sonra araçlarını açabilirsin"). Bağlantılarım'da
-"REST API" rozeti, onaylıysa **Dene** (okuma işlemi seç, JSON girdi, Çalıştır; yanıtın başı), kimlik yenileme.
+anahtarı / basic) → bağlantı bilgisi → Bağla ("operatör onayından sonra araçlarını açabilirsin"). Ayrıntı panelinde
+onaylıysa **Dene** (okuma işlemi seç, JSON girdi, Çalıştır; yanıtın başı), kimlik yenileme.
 
 **Yönetişim (H9, ADR-049):** Araçlar sayfasında üçüncü sekme **Kurallar** (owner/admin): üstte "yukarıdan aşağı denenir,
 ilk eşleşen karar verir; yalnızca daraltır" notu ve "Kural ekle"; sıralı liste (numara, ad, sonuç rozeti — Engelle /

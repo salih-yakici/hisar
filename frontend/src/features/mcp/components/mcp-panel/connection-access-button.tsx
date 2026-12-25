@@ -15,13 +15,8 @@ export function ConnectionAccessButton({ connection }: { connection: McpConnecti
   const save = useUpdateConnectionAccess()
   return (
     <>
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={() => setOpen(true)}
-        aria-label={t("{{name}} bağlantısını kullananlar", { name: connection.name })}
-      >
-        <UsersIcon aria-hidden /> {t("Kullananlar")}
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        <UsersIcon aria-hidden /> {t("Kimler kullanabilir")}
       </Button>
       <UseGroupsDialog
         open={open}

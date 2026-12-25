@@ -12,7 +12,7 @@ BT karar vericilerine tek, derin gösterim (zafiyet etki analizi): `docs/demo/so
 - Kod çalıştırma açık (`SANDBOX_ENABLED=true`, gVisor doğrulandı) — finans ve iş raporu PDF'i için.
 - Operatör konsolu açık (bulut bağlantılar operatör onayı ister): `/ops/mcp`.
 
-## 1. Bağlantılar (Araçlar › Bağlantı ekle › Hazır sistemler)
+## 1. Bağlantılar (Araçlar › Araç ekle › Hazır sistem)
 
 Bulut kartlarda "Veri dışarı çıkar" uyarısı ve onay kutusu çıkar; bu, gösterimin parçasıdır ("hangi verinin nereye
 gittiği her zaman görünür"). Kayıttan sonra operatör konsolunda onayla.

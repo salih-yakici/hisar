@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import type { ReactNode } from "react"
 import { cn } from "cn"
 
@@ -44,11 +45,17 @@ export function SidePanel({
   className?: string
   children: ReactNode
 }) {
+  // `trigger` yokken Radix odağı geri vermez: açılırken odakta olan öğe (ör. liste satırı) saklanır, kapanınca ona döner
+  const opener = useRef<HTMLElement | null>(null)
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
       <SheetContent
         side={side}
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        }}
+        onCloseAutoFocus={() => !trigger && opener.current?.focus()}
         className={
           plain
             ? className

@@ -1,12 +1,15 @@
 /** Araçlar sayfası (ARC): eski `/mcp` adresi yönlenir, dört durum ve yetkisiz görünüm. */
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { PENDING, apiError, content, me, renderRoute, stubApi } from "@/test/app-router"
 
 const ADMIN = me(["connections.view", "connections.manage", "tool_rules.manage"])
 const VIEWER = me(["connections.view"])
+const BUILDER = me(["connections.view", "connections.manage", "studio.assistants.view"])
 const LIST = "/mcp/connections"
+const CATALOG = "/mcp/catalog"
 const ERP = {
   id: "c-1",
   slug: "erp",
@@ -18,7 +21,31 @@ const ERP = {
   write_tools: [],
   allowed_groups: null,
   url: "https://mcp.example.test/erp",
+  kind: "mcp",
+  catalog_slug: null,
+  hosting: "on-prem",
 }
+const STOCK = { ...ERP, id: "c-2", slug: "stok", name: "Depo stok", kind: "api", enabled_tools: [] }
+const HR = {
+  ...ERP,
+  id: "c-3",
+  slug: "ik",
+  name: "İK",
+  status: "pending",
+  enabled_tools: [],
+  created_at: "2026-12-20T09:00:00Z",
+}
+const JIRA = {
+  slug: "jira",
+  name: "Jira",
+  vendor: "Atlassian",
+  connectable: true,
+  hosting: "cloud",
+  description: "Kayıt arar",
+}
+const HELPDESK = { id: "a-1", name: "BT Yardım", access: "edit", definition: { mcp: ["erp"], tools: ["calculate"] } }
+const ARCHIVED = { ...HELPDESK, id: "a-2", name: "Eski", archived_at: "2026-01-01T00:00:00Z" }
+const SHOWCASE = { id: "a-3", name: "Vitrin", access: "use" }
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -52,11 +79,13 @@ describe("Araçlar sayfası", () => {
     expect((await content()).getAllByRole("status").length).toBeGreaterThan(0)
   })
 
-  it("boş: ne yapılacağını söyler ve ekleme düğmesi verir", async () => {
+  it("boş: bağlı araç yokken ne yapılacağını söyler; yerleşikler yine listede", async () => {
     stubApi({ [LIST]: [] })
     await renderRoute("/tools", ADMIN)
-    expect(await screen.findByText(/Henüz bağlantın yok/)).toBeInTheDocument()
-    expect((await content()).getAllByRole("button", { name: "Bağlantı ekle" }).length).toBeGreaterThan(0)
+    expect(await screen.findByText(/Henüz bağladığın araç yok/)).toBeInTheDocument()
+    expect(within(screen.getByRole("list", { name: "Yerleşik" })).getAllByRole("button")).toHaveLength(6)
+    await userEvent.click(screen.getByRole("button", { name: "İlk aracını bağla" }))
+    expect(screen.getByRole("dialog", { name: "Araç ekle" })).toBeInTheDocument()
   })
 
   it("hata: Türkçe mesaj ve tekrar dene", async () => {
@@ -67,15 +96,135 @@ describe("Araçlar sayfası", () => {
     expect(within(alert).getByRole("button", { name: "Tekrar dene" })).toBeInTheDocument()
   })
 
-  it("dolu: bağlantı listede", async () => {
-    stubApi({ [LIST]: [ERP] })
-    await renderRoute("/tools", ADMIN)
-    expect(within(await screen.findByRole("list", { name: "Bağlantılar" })).getByText("ERP")).toBeInTheDocument()
+  it("dolu: tür, durum ve kaç asistanın kullandığı; sekmede toplam sayı", async () => {
+    stubApi({ [LIST]: [ERP, STOCK], "/assistants": [HELPDESK, ARCHIVED, SHOWCASE], [CATALOG]: [] })
+    await renderRoute("/tools", BUILDER)
+    const erp = await screen.findByRole("button", { name: /^ERP/ })
+    expect(erp).toHaveTextContent("MCP sunucusu")
+    expect(erp).toHaveTextContent("Onaylandı")
+    await waitFor(() => expect(erp).toHaveTextContent("1 asistan"))
+    expect(screen.getByRole("button", { name: /^Depo stok/ })).toHaveTextContent("Henüz araç açılmadı")
+    expect(screen.getByRole("button", { name: /^Hesapla/ })).toHaveTextContent("1 asistan")
+    expect(screen.getByRole("tab", { name: "Araçlar (8)" })).toHaveAttribute("aria-selected", "true")
   })
 
   it("yönetim izni yoksa liste yerine açıklama", async () => {
     stubApi({})
     await renderRoute("/tools", VIEWER)
     expect(await screen.findByText("Araçları kurum yöneticisi yönetir.")).toBeInTheDocument()
+  })
+})
+
+describe("Araçlar listesi", () => {
+  it("arama işlem adıyla bulur; eşleşme yoksa süzgeç temizlenir", async () => {
+    stubApi({ [LIST]: [ERP, STOCK], [CATALOG]: [] })
+    await renderRoute("/tools", ADMIN)
+    await screen.findByRole("button", { name: /^ERP/ })
+    const search = screen.getByRole("searchbox", { name: "Araç ara" })
+    await userEvent.type(search, "siparis")
+    expect(screen.getByRole("button", { name: /^ERP/ })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Depo stok/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("list", { name: "Yerleşik" })).not.toBeInTheDocument()
+    await userEvent.type(search, " yok")
+    expect(screen.getByText("Bu aramayla eşleşen araç yok.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Süzgeci temizle" }))
+    expect(screen.getByRole("button", { name: /^Depo stok/ })).toBeInTheDocument()
+  })
+
+  it("tür süzgeci adreste; bilinmeyen değer hepsine düşer", async () => {
+    stubApi({ [LIST]: [ERP, STOCK], [CATALOG]: [] })
+    const { router } = await renderRoute("/tools?type=api", ADMIN)
+    expect(await screen.findByRole("button", { name: /^Depo stok/ })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^ERP/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("radio", { name: "Yerleşik" }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "connections", type: "builtin" }))
+    expect(screen.queryByRole("list", { name: "Bağladıkların" })).not.toBeInTheDocument()
+  })
+
+  it("bağlantı paneli: açık işlemler, kullanan asistanlar ve eylemler", async () => {
+    stubApi({ [LIST]: [ERP], "/assistants": [HELPDESK], [CATALOG]: [] })
+    await renderRoute("/tools", BUILDER)
+    await userEvent.click(await screen.findByRole("button", { name: /^ERP/ }))
+    const panel = within(await screen.findByRole("dialog", { name: "ERP" }))
+    expect(panel.getByText("siparis_ara")).toBeInTheDocument()
+    expect(await panel.findByRole("link", { name: "BT Yardım" })).toBeInTheDocument()
+    for (const name of ["İşlemleri düzenle", "Kimlik bilgisi", "Kimler kullanabilir", "Sil"])
+      expect(panel.getByRole("button", { name })).toBeInTheDocument()
+    expect(panel.queryByRole("button", { name: "Dene" })).not.toBeInTheDocument()
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.getByRole("button", { name: /^ERP/ })).toHaveFocus())
+  })
+
+  it("onay bekleyen bağlantıda işlem düzenlenemez, ne zaman okunacağı yazar", async () => {
+    stubApi({ [LIST]: [HR], [CATALOG]: [] })
+    await renderRoute("/tools", ADMIN)
+    await userEvent.click(await screen.findByRole("button", { name: /^İK/ }))
+    const panel = within(await screen.findByRole("dialog", { name: "İK" }))
+    expect(panel.getByText(/Operatör onaylayınca işlemler sunucudan okunur/)).toBeInTheDocument()
+    expect(panel.queryByRole("button", { name: "İşlemleri düzenle" })).not.toBeInTheDocument()
+  })
+
+  it("REST panelinde uçlar yöntem ve yoluyla; kapalı olan işaretli", async () => {
+    const op = {
+      name: "stok",
+      method: "get",
+      path: "/stok/{kod}",
+      description: "Stok miktarı",
+      kind: "read",
+      params: [],
+    }
+    stubApi({ [LIST]: [STOCK], [CATALOG]: [], "/mcp/api/connections/c-2": { operations: [op] } })
+    await renderRoute("/tools", ADMIN)
+    await userEvent.click(await screen.findByRole("button", { name: /^Depo stok/ }))
+    const row = (await screen.findByText("Stok miktarı")).closest("li")
+    expect(row).toHaveTextContent("GET /stok/{kod}")
+    expect(row).toHaveTextContent("Kapalı")
+  })
+
+  it("yerleşik araç: kurumda kapalı arama ile kurulumda kapalı tarayıcı ayrı; okunamayan ayar 'açık' görünmez", async () => {
+    const user = { ...BUILDER, features: { ...BUILDER.features, web_search: true } }
+    stubApi({ [LIST]: [], "/tenants/me/web-search": { allowed: false } })
+    const view = await renderRoute("/tools", user)
+    const search = await screen.findByRole("button", { name: /^İnternette ara/ })
+    await waitFor(() => expect(search).toHaveTextContent("Kurumda kapalı"))
+    expect(screen.getByRole("button", { name: /^Web tarayıcısı/ })).toHaveTextContent("Kurulumda kapalı")
+    await userEvent.click(search)
+    expect(within(await screen.findByRole("dialog", { name: "İnternette ara" })).getByRole("link")).toHaveAttribute(
+      "href",
+      "/guardrails"
+    )
+    view.unmount()
+    stubApi({ [LIST]: [], "/tenants/me/web-search": apiError(500, "internal") })
+    await renderRoute("/tools", user)
+    const unknown = await screen.findByRole("button", { name: /^İnternette ara/ })
+    expect(unknown).not.toHaveTextContent("Kullanıma açık")
+  })
+})
+
+describe("Araç ekle paneli", () => {
+  it("hazır sistem: liste → form → geri; bağlı olan işaretli", async () => {
+    stubApi({ [LIST]: [{ ...ERP, catalog_slug: "jira" }], [CATALOG]: [JIRA] })
+    await renderRoute("/tools", ADMIN)
+    await userEvent.click(await screen.findByRole("button", { name: "Araç ekle" }))
+    await userEvent.click(screen.getByRole("button", { name: /^Hazır sistem/ }))
+    const card = await within(screen.getByRole("dialog")).findByRole("button", { name: /Jira/ })
+    expect(card).toHaveTextContent("Bağlı")
+    await userEvent.click(card)
+    expect(screen.getByRole("dialog", { name: "Jira bağla" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Hazır sistemler" }))
+    expect(screen.getByRole("dialog", { name: "Hazır sistem seç" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Araç ekle" }))
+    expect(screen.getByRole("dialog", { name: "Araç ekle" })).toBeInTheDocument()
+  })
+
+  it("MCP sunucusu ve REST API kendi formunu açar", async () => {
+    stubApi({ [LIST]: [], [CATALOG]: [] })
+    await renderRoute("/tools", ADMIN)
+    await userEvent.click(await screen.findByRole("button", { name: "Araç ekle" }))
+    await userEvent.click(screen.getByRole("button", { name: /^MCP sunucusu/ }))
+    expect(screen.getByRole("dialog", { name: "Özel MCP sunucusu" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Araç ekle" }))
+    await userEvent.click(screen.getByRole("button", { name: /^REST API/ }))
+    expect(screen.getByRole("dialog", { name: "REST API bağla" })).toBeInTheDocument()
   })
 })
