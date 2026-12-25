@@ -129,6 +129,9 @@ class FakeMcp:
     async def set_note(self, connection_id, note):
         self._change(connection_id, review_note=note)
 
+    async def set_health(self, connection_id, health):
+        self._change(connection_id, health=replace(health, checked_at=now(), source=None))
+
     async def set_context(self, connection_id, context):
         self._change(connection_id, context=context)
 

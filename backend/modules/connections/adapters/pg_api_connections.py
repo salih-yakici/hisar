@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from modules.connections.contract import Health, HealthSource, HealthStatus
 from modules.connections.domain import api_tools
 from modules.connections.domain.api_tools import Operation
 from modules.connections.ports import ApiConnectionInfo
@@ -16,6 +17,10 @@ from modules.connections.ports import ApiConnectionInfo
 def _json(v: Any) -> Any:
     """JSONB sütunu: psycopg çözülmüş değer ya da metin verir."""
     return json.loads(v) if isinstance(v, str | bytes | bytearray) else v
+
+
+def _dump(v: Any) -> str | None:
+    return json.dumps(v, ensure_ascii=False) if v is not None else None
 
 
 class PgApiConnectionRepository:
@@ -37,8 +42,7 @@ class PgApiConnectionRepository:
                                             body_required, kind, position)
                 VALUES (:t, :c, :name, :m, :p, :d, CAST(:params AS jsonb), CAST(:body AS jsonb), :br, :k, :pos)"""),
                 {"t": self._t, "c": connection_id, "name": row["name"], "m": row["method"], "p": row["path"],
-                 "d": row["description"], "params": json.dumps(row["params"], ensure_ascii=False),
-                 "body": json.dumps(row["body"], ensure_ascii=False) if row["body"] is not None else None,
+                 "d": row["description"], "params": _dump(row["params"]), "body": _dump(row["body"]),
                  "br": row["body_required"], "k": row["kind"], "pos": i})
 
     async def get(self, connection_id: UUID) -> ApiConnectionInfo | None:
@@ -55,6 +59,28 @@ class PgApiConnectionRepository:
             {"t": self._t, "c": connection_id})
         return [api_tools.from_row({**r, "params": _json(r["params"]), "body": _json(r["body"])})
                 for r in rows.mappings()]
+
+    async def operations_health(self, connection_id: UUID) -> dict[str, Health]:
+        rows = await self._s.execute(text("""
+            SELECT name, health, health_reason, health_latency_ms, health_checked_at, health_source FROM api_operations
+             WHERE tenant_id = :t AND connection_id = :c"""), {"t": self._t, "c": connection_id})
+        return {r.name: Health(HealthStatus(r.health), r.health_reason, r.health_latency_ms, r.health_checked_at,
+                               HealthSource(r.health_source) if r.health_source else None) for r in rows}
+
+    async def record_health(self, connection_id: UUID, seen: Operation, health: Health, *, every_s: int) -> bool:
+        row = api_tools.to_row(seen)
+        written = await self._s.execute(text("""
+            UPDATE api_operations SET health = :h, health_reason = :r, health_latency_ms = :ms, health_source = :src,
+                   health_checked_at = now()
+             WHERE tenant_id = :t AND connection_id = :c AND name = :name AND method = :m AND path = :p
+               AND params = CAST(:params AS jsonb) AND body IS NOT DISTINCT FROM CAST(:body AS jsonb)
+               AND (health <> :h OR health_checked_at IS NULL
+                    OR health_checked_at <= now() - make_interval(secs => :every))
+            RETURNING name"""),
+            {"t": self._t, "c": connection_id, "h": health.status, "r": health.reason, "ms": health.latency_ms,
+             "src": health.source, "name": row["name"], "m": row["method"], "p": row["path"],
+             "params": _dump(row["params"]), "body": _dump(row["body"]), "every": every_s})
+        return written.first() is not None
 
     async def set_secret(self, connection_id: UUID, auth: str, auth_name: str | None, secret_enc: str | None) -> None:
         await self._s.execute(text("""

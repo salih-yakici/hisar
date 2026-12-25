@@ -1483,6 +1483,22 @@ CREATE TABLE api_operations (                         -- RLS + FORCE, hisar_ro k
 );
 ```
 
+## Bağlantı sağlığı ve bırakılan uç adları (göç 0132, ARC, ADR-051 eki)
+
+```sql
+ALTER TABLE mcp_connections, api_operations           -- connections; RLS ve kiracı süzgeci tablodan
+  ADD health text NOT NULL DEFAULT 'unknown' CHECK (health IN ('unknown', 'ok', 'slow', 'unreachable', 'auth_failed')),
+  ADD health_reason text (kısa kod: [a-z0-9_]{1,60}), ADD health_latency_ms integer (≥ 0), ADD health_checked_at;
+ALTER TABLE api_operations  ADD health_source text CHECK (health_source IN ('check', 'use'));
+ALTER TABLE api_connections ADD retired_names text[] NOT NULL DEFAULT '{}';
+```
+
+- Yalnızca son sonuç tutulur (geçmiş yok). Ham yanıt, hata metni ve adres saklanmaz. Sağlık yazımı `updated_at`'i
+  değiştirmez; işlemde yalnızca görülen tanım (ad, yöntem, yol, parametre, gövde) hâlâ geçerliyse yazılır.
+- REST bağlantısının kendi durumu saklanmaz: denenmiş uçlarının en kötüsünden türetilir.
+- `retired_names`: anlamı değişen ya da silinen ucun eski adı; o bağlantıda bir daha verilmez.
+- `api_operations.params` öğesi isteğe bağlı `example` taşıyabilir (denetimin örnek değeri; modele gitmez).
+
 ## Kurum araç kuralları (göç 0042, ADR-049)
 
 ```sql

@@ -13,6 +13,8 @@ from hisar_core.errors import AppError
 from modules.connections.contract import (
     ConnectionKind,
     ConnectionStatus,
+    Health,
+    HealthStatus,
     IdentityMode,
     McpConnection,
     McpTool,
@@ -22,7 +24,8 @@ from modules.connections.domain.oauth import OAuthClient
 
 _COLS = ("id, slug, name, catalog_slug, url, hosting, status, review_note, server_id, server_name, enabled_tools, "
          "created_at, reviewed_at, write_tools, context, kind, identity_mode, user_server_id, user_server_name, "
-         "catalog_subject, allowed_groups, provision_status")
+         "catalog_subject, allowed_groups, provision_status, health, health_reason, health_latency_ms, "
+         "health_checked_at")
 
 
 def _row(r: Row[Any]) -> McpConnection:
@@ -31,7 +34,8 @@ def _row(r: Row[Any]) -> McpConnection:
                          r.server_id, r.server_name, tuple(r.enabled_tools), r.created_at, r.reviewed_at,
                          tuple(r.write_tools), r.context, ConnectionKind(r.kind), IdentityMode(r.identity_mode),
                          r.user_server_id, r.user_server_name, r.catalog_subject, tuple(r.allowed_groups),
-                         ProvisionStatus(r.provision_status))
+                         ProvisionStatus(r.provision_status),
+                         Health(HealthStatus(r.health), r.health_reason, r.health_latency_ms, r.health_checked_at))
 
 
 class PgMcpRepository:
@@ -179,6 +183,13 @@ class PgMcpRepository:
         await self._s.execute(text("""
             UPDATE mcp_connections SET review_note = :n, updated_at = now() WHERE tenant_id = :t AND id = :i"""),
             {"t": self._t, "i": connection_id, "n": note})
+
+    async def set_health(self, connection_id: UUID, health: Health) -> None:
+        await self._s.execute(text("""
+            UPDATE mcp_connections SET health = :h, health_reason = :r, health_latency_ms = :ms,
+                   health_checked_at = now()
+             WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": connection_id, "h": health.status, "r": health.reason, "ms": health.latency_ms})
 
     async def set_context(self, connection_id: UUID, context: str | None) -> None:
         await self._s.execute(text("""

@@ -61,6 +61,8 @@ from modules.connections.contract.values import (
     ApiSourceKind,
     ConnectionKind,
     ConnectionStatus,
+    HealthSource,
+    HealthStatus,
     IdentityMode,
     ProvisionStatus,
 )
@@ -175,6 +177,17 @@ class CatalogServer:
 
 
 @dataclass(frozen=True)
+class Health:
+    """Son denetimin ya da kullanımın sonucu (ARC): yalnızca durum, kısa neden kodu, süre ve zaman. Ham yanıt ya da hata
+    metni hiçbir yerde saklanmaz."""
+    status: HealthStatus = HealthStatus.UNKNOWN
+    reason: str | None = None                # kısa kod: küçük harf, rakam, alt çizgi
+    latency_ms: int | None = None
+    checked_at: datetime | None = None       # yazarken yok sayılır: zamanı veritabanı verir
+    source: HealthSource | None = None       # yalnızca REST işleminde
+
+
+@dataclass(frozen=True)
 class McpConnection:
     id: UUID
     slug: str
@@ -198,6 +211,7 @@ class McpConnection:
     catalog_subject: str | None = None     # araç listesini kendi hesabıyla okuyan yönetici (kullanıcı / karma kip)
     allowed_groups: tuple[str, ...] = ()   # kullanabilen gruplar (YT3 K9); yönetim connections.manage'de
     provision_status: ProvisionStatus = ProvisionStatus.READY
+    health: Health = Health()              # MCP bağlantısının durumu; REST'te uçlarından türetilir
 
     # Kimlik kipi kararları (ADR-072): çağıranlar `identity_mode`'u karşılaştırmaz.
     def links_users(self) -> bool:
