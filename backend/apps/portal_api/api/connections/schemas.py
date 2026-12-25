@@ -195,7 +195,7 @@ ApiExample = str | bool | int | float
 
 
 class ApiParamIn(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=300)
     location: Literal["path", "query"] = Field(alias="in")
     # array: yalnızca sorguda, yinelenen anahtar (en çok 50 değer). Düzenlemede `null`: formun gösteremediği şema
     # (`ApiParamOut.type` boş) olduğu gibi kalsın
@@ -215,7 +215,7 @@ class ApiOperationUpdateIn(BaseModel):
     method: Literal["get", "head", "post", "put", "patch", "delete"]
     path: str = Field(min_length=1, max_length=300)
     description: str = Field(min_length=1, max_length=1000)
-    params: list[ApiParamIn] = Field(default_factory=list[ApiParamIn], max_length=100)
+    params: list[ApiParamIn] = Field(default_factory=list[ApiParamIn], max_length=500)
     body: dict[str, Any] | None = None
     body_required: bool = False
     kind: OperationKind | None = None

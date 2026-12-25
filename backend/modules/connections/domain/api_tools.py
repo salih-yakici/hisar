@@ -32,6 +32,7 @@ METHODS = ("get", "head", "post", "put", "patch", "delete")
 KINDS = tuple(OperationKind)          # daraltma sırası
 DESCRIPTION_MIN = 40                 # docs/07: uç yolu modele bir şey söylemez
 DESCRIPTION_MAX = 1000
+PARAM_DESCRIPTION_MAX = 300
 SCHEMA_MAX_BYTES = 20_000            # tek aracın girdi şeması (modele giden)
 PATH_MAX = 300                       # uç yolu (sorgusuz)
 SCHEMA_DEPTH_MAX = 40                # elle girilen gövde şemasının iç içe derinliği
@@ -58,7 +59,7 @@ class Param:
 
     def input_schema(self) -> dict[str, Any]:
         """Modele giden biçim; listede en çok `LIST_ITEMS_MAX` öğe (`build_request` fazlasını reddeder)."""
-        out = {**self.schema, **({"description": self.description[:300]} if self.description else {})}
+        out = {**self.schema, **({"description": self.description[:PARAM_DESCRIPTION_MAX]} if self.description else {})}
         if out.get("type") == "array":
             declared = out.get("maxItems")
             out["maxItems"] = min(declared, LIST_ITEMS_MAX) if isinstance(declared, int) else LIST_ITEMS_MAX
@@ -139,16 +140,18 @@ def escapes_base(path: str) -> bool:
 def manual_operation(raw: dict[str, Any], current: Operation | None = None) -> Operation:
     """Formdan uç: yöntem, yol, ad, açıklama (≥ 40), parametreler [{name, in, type, items, required, description,
     example}], gövde (isteğe bağlı JSON şeması ya da serbest nesne). `current`: düzenlenen uç — formun gösteremediği
-    parametre şeması (`type` boş gelir) ve değişmemiş gövde ondan aynen korunur."""
+    parametre şeması (`type` boş gelir) ve değişmemiş gövde ondan aynen korunur; OpenAPI'den gelmiş ve değişmemiş yol,
+    açıklama ve girdi elle uç kurallarına takılmaz (ayrıntıyı oku, aynen kaydet)."""
     method = str(raw.get("method") or "").lower()
     if method not in METHODS:
         raise AppError("api_spec_invalid", 422, f"Yöntem: {', '.join(m.upper() for m in METHODS)}")
-    path = str(raw.get("path") or "").strip()
-    if not path.startswith("/") or len(path) > PATH_MAX or any(c in path for c in "?# \\"):
-        raise AppError("api_spec_invalid", 422, f"Yol / ile başlamalı; sorgu ve boşluk içermemeli (≤ {PATH_MAX})")
+    path = str(raw.get("path") or "")
+    if current is None or path != current.path:
+        path = _manual_path(path.strip())
     check_path(path)
     description = " ".join(str(raw.get("description") or "").split())
-    if not DESCRIPTION_MIN <= len(description) <= DESCRIPTION_MAX:
+    kept = current is not None and description == " ".join(current.description.split())
+    if not (kept or DESCRIPTION_MIN <= len(description) <= DESCRIPTION_MAX):
         raise AppError("api_spec_invalid", 422,
                        f"Açıklama {DESCRIPTION_MIN}–{DESCRIPTION_MAX} karakter: model aracı açıklamadan seçer")
     params = [_manual_param(p, current) for p in raw.get("params") or ()]
@@ -167,11 +170,23 @@ def manual_operation(raw: dict[str, Any], current: Operation | None = None) -> O
     name = tool_name(str(raw.get("name") or f"{method}_{path}"))
     op = Operation(name, method, path, description, tuple(params), body, bool(raw.get("body_required")),
                    narrowed(method, raw.get("kind")))
-    if len(json.dumps(op.input_schema())) > SCHEMA_MAX_BYTES:
+    schema = op.input_schema()
+    if len(json.dumps(schema)) > SCHEMA_MAX_BYTES and (current is None or schema != current.input_schema()):
         raise AppError("api_spec_invalid", 422, "Uç tanımı çok büyük: parametre ve gövde şeması toplamı sınırı aşıyor")
     if "\\u0000" in json.dumps(to_row(op)):
         raise AppError("api_spec_invalid", 422, "Uç tanımında geçersiz karakter var")
     return op
+
+
+def _manual_path(path: str) -> str:
+    if not path.startswith("/") or len(path) > PATH_MAX or any(c in path for c in "?# \\"):
+        raise AppError("api_spec_invalid", 422, f"Yol / ile başlamalı; sorgu ve boşluk içermemeli (≤ {PATH_MAX})")
+    return path
+
+
+def valid_path(path: str) -> bool:
+    """OpenAPI yolu kaydedilebilir mi (veritabanı sınırı ve temel adresin altında kalma)."""
+    return path.startswith("/") and len(path) <= PATH_MAX and not escapes_base(path)
 
 
 def check_path(path: str) -> None:
@@ -180,8 +195,9 @@ def check_path(path: str) -> None:
 
 
 def _manual_param(raw: dict[str, Any], current: Operation | None) -> Param:
-    name, loc = str(raw.get("name") or "").strip(), raw.get("in")
+    name, loc = str(raw.get("name") or ""), raw.get("in")
     kept = next((p for p in current.params if (p.name, p.location) == (name, loc)), None) if current else None
+    name = name if kept else name.strip()
     if loc not in PARAM_LOCATIONS or not (kept or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.\-]{0,63}", name)):
         raise AppError("api_spec_invalid", 422, f"Parametre adı ya da yeri geçersiz: {name[:40]}")
     kind = raw.get("type", "string")
@@ -198,7 +214,7 @@ def _manual_param(raw: dict[str, Any], current: Operation | None) -> Param:
     else:
         raise AppError("api_spec_invalid", 422, f"Parametre türü: {', '.join((*SCALAR_TYPES, 'array'))}")
     return Param(name, loc, bool(raw.get("required")) or loc == "path", schema,
-                 str(raw.get("description") or "")[:300], _example(raw.get("example"), schema, name))
+                 str(raw.get("description") or "")[:PARAM_DESCRIPTION_MAX], _example(raw.get("example"), schema, name))
 
 
 def _example(value: object, schema: dict[str, Any], name: str) -> Scalar | None:

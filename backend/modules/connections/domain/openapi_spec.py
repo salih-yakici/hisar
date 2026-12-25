@@ -18,17 +18,20 @@ from modules.connections.domain.api_tools import (
     DESCRIPTION_MAX,
     DESCRIPTION_MIN,
     METHODS,
+    PARAM_DESCRIPTION_MAX,
     PARAM_LOCATIONS,
+    PATH_MAX,
     PATH_PARAM,
     SCHEMA_MAX_BYTES,
     Operation,
     Param,
-    check_path,
     default_kind,
     tool_name,
+    valid_path,
 )
 
 SPEC_MAX_BYTES = 2_000_000
+BAD_PATHS_SHOWN = 10
 OPERATIONS_MAX = 500                 # ayrıştırmada; kayıtta kısıt (api_operations_per_connection)
 REF_DEPTH = 6                        # iç içe $ref zinciri
 STRUCTURE_DEPTH = 30
@@ -98,8 +101,13 @@ def parse_spec(document: object) -> ParseResult:
     out.servers += _servers(doc)
     names: set[str] = set()
     skipped = {"header": 0, "form": 0}
+    bad_paths: list[str] = []
     for path, item in doc["paths"].items():
         if not is_object(item) or not isinstance(path, str):
+            continue
+        if not valid_path(path):                            # yalnızca bu yol atlanır, belgenin kalanı alınır
+            if any(is_object(item.get(m)) for m in METHODS):
+                bad_paths.append(path)
             continue
         shared = [refs.resolve(p) for p in as_array(item.get("parameters"))]
         for method in METHODS:
@@ -116,8 +124,17 @@ def parse_spec(document: object) -> ParseResult:
         out.warnings.append(f"{skipped['form']} JSON olmayan gövde (form, dosya) atlandı")
     if refs.broken:
         out.warnings.append(f"{refs.broken} çözülemeyen ya da dış $ref boş şemaya indirildi")
+    out.warnings[:0] = _bad_path_warnings(bad_paths)
     if not out.operations:
-        raise AppError("api_spec_invalid", 422, "Spec'te işlem bulunamadı")
+        raise AppError("api_spec_invalid", 422, "; ".join(["Spec'te işlem bulunamadı", *out.warnings[:1]]))
+    return out
+
+
+def _bad_path_warnings(paths: list[str]) -> list[str]:
+    out = [f"{''.join(c if c.isprintable() else ' ' for c in p[:80])}: yol geçersiz, atlandı (/ ile başlamalı, en çok "
+           f"{PATH_MAX} karakter, . ya da .. parçası olamaz)" for p in paths[:BAD_PATHS_SHOWN]]
+    if len(paths) > BAD_PATHS_SHOWN:
+        out.append(f"{len(paths) - BAD_PATHS_SHOWN} yol daha geçersiz olduğu için atlandı")
     return out
 
 
@@ -142,9 +159,10 @@ def _params(refs: _Refs, skipped: dict[str, int], op: dict[str, Any],
         if loc in PARAM_LOCATIONS:
             params.append(Param(pname, loc, bool(p.get("required")) or loc == "path",
                                 refs.resolve(_schema_of(p)) or {"type": "string"},
-                                str(p.get("description") or "")))
+                                str(p.get("description") or "")[:PARAM_DESCRIPTION_MAX]))
         elif loc == "body":                                 # Swagger 2
-            body, body_required = refs.resolve(p.get("schema") or {}), bool(p.get("required"))
+            schema = refs.resolve(p.get("schema") or {})
+            body, body_required = schema if is_object(schema) else {"type": "object"}, bool(p.get("required"))
         elif loc == "header":
             skipped["header"] += 1
         elif loc == "formData":
@@ -161,7 +179,8 @@ def _request_body(refs: _Refs, skipped: dict[str, int], op: dict[str, Any],
         media = content.get("application/json") or next(
             (v for k, v in content.items() if "json" in k), None)
         if is_object(media):
-            return media.get("schema") or {"type": "object"}, bool(request.get("required"))
+            schema = media.get("schema")
+            return schema if is_object(schema) and schema else {"type": "object"}, bool(request.get("required"))
         if content:
             skipped["form"] += 1
     return swagger_body
@@ -178,7 +197,6 @@ def _unique_name(names: set[str], method: str, path: str, op: dict[str, Any]) ->
 
 def _operation(refs: _Refs, out: ParseResult, names: set[str], skipped: dict[str, int], path: str, method: str,
                op: dict[str, Any], shared: list[Any]) -> Operation:
-    check_path(path)
     params, body, body_required = _params(refs, skipped, op, shared)
     body, body_required = _request_body(refs, skipped, op, (body, body_required))
     for missing in set(PATH_PARAM.findall(path)) - {p.name for p in params if p.location == "path"}:
@@ -186,7 +204,7 @@ def _operation(refs: _Refs, out: ParseResult, names: set[str], skipped: dict[str
     name = _unique_name(names, method, path, op)
     description = " — ".join(x for x in (str(op.get("summary") or "").strip(),
                                           str(op.get("description") or "").strip()) if x)
-    description = " ".join(description.split())[:DESCRIPTION_MAX] or f"{method.upper()} {path}"
+    description = " ".join(description.split())[:DESCRIPTION_MAX].strip() or f"{method.upper()} {path}"
     operation = Operation(name, method, path, description, tuple(params), body, body_required,
                           default_kind(method))
     if len(json.dumps(operation.input_schema())) > SCHEMA_MAX_BYTES:

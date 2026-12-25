@@ -798,7 +798,7 @@
             "items": {
               "$ref": "#/components/schemas/ApiParamIn"
             },
-            "maxItems": 100,
+            "maxItems": 500,
             "title": "Params",
             "type": "array"
           },
@@ -1119,7 +1119,7 @@
             "items": {
               "$ref": "#/components/schemas/ApiParamIn"
             },
-            "maxItems": 100,
+            "maxItems": 500,
             "title": "Params",
             "type": "array"
           },
@@ -1191,7 +1191,7 @@
             "title": "Items"
           },
           "name": {
-            "maxLength": 200,
+            "maxLength": 300,
             "minLength": 1,
             "title": "Name",
             "type": "string"

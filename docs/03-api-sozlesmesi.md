@@ -1302,6 +1302,9 @@ POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yal
   yalnızca düzenlemede: formun gösteremediği şema korunur. `example` skaler, ≤ 200 karakter; yalnızca
   `connections.manage` görür, modele ve araç şemasına girmez. Gövde şemasındaki `example` / `examples` / `default`
   atılır; girdi şemasının toplamı ≤ 20.000 bayt.
+- **OpenAPI ucu okunduğu gibi kaydedilir (ARC).** Düzenlemede değişmemiş yol, açıklama ve girdi yukarıdaki elle uç
+  sınırlarına takılmaz; parametre açıklaması 300 karakterle döner. Spec'te geçersiz yol (`/` ile başlamıyor, 300
+  karakterden uzun, `.` / `..` parçası) atlanır ve `warnings`'e yazılır; belgenin kalanı alınır.
 
 ### MCP bağlantıları (1.10.8, ADR-021)
 

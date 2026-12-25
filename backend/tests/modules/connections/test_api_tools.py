@@ -135,7 +135,26 @@ def test_dot_segments_are_refused(value):
     assert e.value.code == "api_spec_invalid"
     with pytest.raises(AppError) as e:
         parse_spec_text(json.dumps({**OPENAPI, "paths": {f"/izin/{value}": {"get": {"summary": "x"}}}}))
-    assert e.value.code == "api_spec_invalid"
+    assert e.value.code == "api_spec_invalid"                                      # tek yol da bozuksa işlem kalmaz
+
+
+def test_a_bad_path_drops_only_itself():
+    bad = {"/../admin": "/../admin", "goreli": "goreli", "/" + "u" * 300: "/uuu", "/a\nb": "/a b"}
+    spec = {**OPENAPI, "paths": {**{p: {"get": {"operationId": "izinBakiyesi"}} for p in bad}, **OPENAPI["paths"]}}
+    r = parse_spec_text(json.dumps(spec))
+    assert [o.name for o in r.operations] == ["izinBakiyesi", "izinSil", "talep_olustur"]   # ad boşa harcanmaz
+    for shown in bad.values():
+        assert any("atlandı" in w and shown in w for w in r.warnings), shown
+    assert all(len(w) < 400 and w.isprintable() for w in r.warnings)
+    many = {f"/../{i}": {"get": {}, "post": {}} for i in range(60)}
+    r = parse_spec_text(json.dumps({**OPENAPI, "paths": {**many, **OPENAPI["paths"]}}))
+    assert len(r.warnings) < 20 and any("50 yol daha" in w for w in r.warnings)
+
+
+def test_body_schema_that_is_not_an_object_becomes_a_free_object():
+    spec = {**OPENAPI, "paths": {"/a": {"post": {"summary": "x", "requestBody": {
+        "content": {"application/json": {"schema": True}}}}}}}
+    assert parse_spec_text(json.dumps(spec)).operations[0].body == {"type": "object"}
 
 
 def test_final_url_stays_under_the_base():

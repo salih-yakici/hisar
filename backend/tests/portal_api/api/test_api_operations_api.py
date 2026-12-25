@@ -1,5 +1,6 @@
 """ARC HTTP sözleşmesi: REST bağlantısının uçları — ekle, düzenle, sil; ayrıntı alanları, dört göz özeti, bekleyen
 isteğin düşmesi, 200 araç sınırı, örnek değerin sızmaması, yetki."""
+import json
 import logging
 from uuid import UUID
 
@@ -62,6 +63,48 @@ async def test_add_edit_delete_and_detail(client, idp, world, mcp_gw, resolver):
     assert _error(await client.delete(f"{url}/talep_ac_2", headers=CSRF)) == (404, "not_found")
     detail = (await client.get(f"/mcp/api/connections/{c['id']}")).json()
     assert [o["name"] for o in detail["operations"]] == ["izin"]
+
+
+ODD_SPEC = {"openapi": "3.0.3", "info": {"title": "Tuhaf", "version": "1"}, "paths": {
+    "/kisa": {"get": {"operationId": "kisa", "summary": "Kısa"}},
+    "/uzun/" + "u" * 294: {"get": {"operationId": "uzun_yol", "description": "a" * 1500}},
+    "/ara?tur=1": {"get": {"operationId": "sorgulu", "summary": "x"}},
+    "/kayit/{kayit no}": {"post": {
+        "operationId": "tuhaf_ad", "summary": "x",
+        "parameters": [{"name": "kayit no", "in": "path", "required": True, "schema": {"type": "string"}},
+                       {"name": " $filter[ad] ", "in": "query", "description": "ç" * 900,
+                        "schema": {"type": "string", "enum": ["a", "b"], "default": "a"}},
+                       {"name": "t", "in": "query", "schema": {"oneOf": [{"type": "string"}, {"type": "integer"}]}}],
+        "requestBody": {"required": True, "content": {"application/json": {"schema": {
+            "type": "object", "properties": {"gun": {"type": "integer", "default": 1}}}}}}}},
+    "/cok": {"get": {"operationId": "cok", "summary": "x", "parameters": [
+        {"name": f"p{i}", "in": "query", "description": "d" * 280, "schema": {"type": "integer"}}
+        for i in range(120)]}}}}
+
+
+async def test_openapi_operation_read_and_saved_as_is(client, idp, world):
+    """Ayrıntıyı oku, aynen kaydet: uzun parametre açıklaması, kısa açıklama, en uzun yol, formun gösteremediği şema ve
+    çok parametre kaydı engellemez; ad ve modele giden şema değişmez."""
+    await _setup(client, idp, world)
+    r = await client.post("/mcp/api/connections", json={
+        "name": "Tuhaf API", "base_url": "https://ik.firma.com.tr/v1", "auth": "none",
+        "source": {"kind": "openapi", "spec_text": json.dumps(ODD_SPEC)}}, headers=CSRF)
+    assert r.status_code == 201, r.text
+    cid = r.json()["id"]
+    before = list(world.api_connections[UUID(cid)]["ops"])
+    detail = (await client.get(f"/mcp/api/connections/{cid}")).json()
+    assert len(detail["operations"]) == len(ODD_SPEC["paths"])
+    for op in detail["operations"]:
+        r = await client.put(f"/mcp/api/connections/{cid}/operations/{op['name']}", json={
+            "method": op["method"], "path": op["path"], "description": op["description"], "kind": op["kind"],
+            "params": op["parameters"], "body": op["body_schema"], "body_required": op["body_required"]}, headers=CSRF)
+        assert r.status_code == 200, (op["name"], r.text[:300])
+        assert r.json()["renamed_from"] is None and r.json()["operation"] == op
+    after = world.api_connections[UUID(cid)]["ops"]
+    assert [o.input_schema() for o in after] == [o.input_schema() for o in before]
+    r = await client.put(f"/mcp/api/connections/{cid}/operations/kisa",       # değişen açıklama kurala uyar
+                         json={"method": "get", "path": "/kisa", "description": "Başka"}, headers=CSRF)
+    assert _error(r) == (422, "api_spec_invalid")
 
 
 async def test_example_never_leaks(client, idp, world, mcp_gw, resolver, caplog):

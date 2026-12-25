@@ -286,7 +286,8 @@ def _preview_out(op: Any) -> ApiOperationOut:     # connections'ın işlemi (Par
 
 def _param_out(p: Any) -> ApiParamOut:
     kind, items = p.form_type()
-    return ApiParamOut.of(p, type=kind, items=items)
+    return ApiParamOut.of(p, type=kind, items=items,
+                          description=p.description[:300])       # eski kayıtta uzun olabilir: `ApiParamIn` sınırı
 
 
 def _op_out(op: Any, health: Health) -> ApiOperationOut:     # connections'ın işlemi (ApiDetail.operations)
