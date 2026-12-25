@@ -112,7 +112,8 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
     lines = [f"# Arama kipi ölçümü (RM) — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{model}`, yargıç `{judge}` (`judge` rolü, sıcaklık 0). Tekrar {repeats}. Şablon talimatı: "
              f"`{template.get('catalog', '—')}` sürüm {template.get('version', '—')}. Sahte arama "
-             "(`evals/search/corpus`); içerik loglanmaz, set sentetik. Web araması: "
+             "(`evals/search/corpus`) sorgudan bağımsız sabit parça döner; belge listesi ve okuma derlemin tamamını "
+             "gösterir. İçerik loglanmaz, set sentetik. Web araması: "
              + ("açık, sahte sonuç (web senaryoları)." if web else "kapalı (`--web off`, taban)."), _composition(spec),
              f"Langfuse: {', '.join(urls) if urls else 'yerel'}." + (f" Kod SHA: {sha}." if sha else ""),
              f"Öğe: beklenen {expected if expected is not None else '—'}, gelen {len(rows)}"

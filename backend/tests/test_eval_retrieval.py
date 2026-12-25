@@ -398,3 +398,91 @@ async def test_engine_error_stops_the_scenario_at_that_turn(monkeypatch):
                                            scoring.RetrievalMode.ROUTED, [("Yıllık izin?", []), ("Peki?", [])])
     assert out["error"] == "turn1:model_timeout" and len(calls) == 1 and out["answer"] == ""
     assert not scoring.score({"kind": "follow", "expect": [["3 parça"]]}, {**out, "claims": None})["ok"]
+
+
+# --- sahte kitaplık (GNS adım 2): arama, liste ve okuma aynı dünyayı gösterir ---
+
+def test_fixed_library_lists_and_reads_the_whole_corpus_with_the_search_ids():
+    """Liste derlemin bütün dosyaları, okuma tam metin (ürünün tipleriyle); arama parçasının belge kimliği listedekiyle
+    aynı. Yabancı koleksiyon, bilinmeyen belge ve sayfa süzgeci (derlem sayfasız) ürünün deposundaki gibi boş."""
+    import asyncio
+    import uuid
+
+    import engine_bench
+
+    corpus = retrieval.sections()
+    own = uuid.uuid4()
+    library = engine_bench.FixedLibrary(own, "İK politikaları", corpus)
+
+    def read(ids, document, page_from=None):
+        return asyncio.run(library.read_document(None, ids, (), document, page_from, None))
+    listed = asyncio.run(library.list_documents(None, (own,)))
+    assert [d.filename for d in listed] == sorted(corpus) and len(listed) == 6
+    hit = retrieval.passage("izin-yonetmeligi.md#Madde 2", corpus)
+    found = next(d for d in listed if d.id == hit.document_id)
+    assert (found.filename, found.collection_id, found.chunk_count) == ("izin-yonetmeligi.md", own, 8)
+    text = read((own,), hit.document_id)
+    assert (hit.heading_path, None, hit.content) in text.sections and len(text.sections) == 8
+    assert read((uuid.uuid4(),), hit.document_id) is None and read((own,), uuid.uuid4()) is None
+    assert read((own,), hit.document_id, 1) is None
+    assert asyncio.run(library.list_documents(None, (uuid.uuid4(),))) == []
+
+
+async def test_engine_run_gives_the_model_the_real_list_and_text():
+    """Gerçek motor, sahte geçit: `list_documents` ve `get_document` modele derlemin adını ve metnini götürür
+    ("Hazır doküman yok" / "bulunamadı" değil)."""
+    import json
+
+    import engine_bench
+    import httpx
+
+    corpus = retrieval.sections()
+    document = str(engine_bench.document_id("izin-yonetmeligi.md"))
+    script = [("list_documents", {}), ("get_document", {"document_id": document}), None]
+    seen: list[dict] = []
+
+    def answer(request):
+        body = json.loads(request.content)
+        seen.append(body)
+        step = script[min(len(seen) - 1, 2)]
+        message = {"role": "assistant", "content": "20 gün [1]."} if step is None else {
+            "role": "assistant", "content": None, "tool_calls": [{"id": f"c{len(seen)}", "type": "function", "function": {
+                "name": step[0], "arguments": json.dumps(step[1])}}]}
+        return httpx.Response(200, json={"id": "x", "object": "chat.completion", "created": 0, "model": "m", "choices": [
+            {"index": 0, "finish_reason": "stop" if step is None else "tool_calls", "message": message}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer), base_url="http://dry") as http:
+        out = await engine_bench.run_retrieval(http, "k", "m", 32768, EVALS.parent / "infra" / "limits.toml", "Sen.",
+                                               scoring.RetrievalMode.AUTO, [("Yıllık izin?", [])], corpus=corpus)
+    tools = [m["content"] for m in seen[-1]["messages"] if m["role"] == "tool"]
+    assert out["error"] is None and out["steps"] == ["list_documents", "get_document"]
+    assert "seyahat-harcirah.md" in tools[0] and document in tools[0]
+    assert "Hizmet süresi bir yıldan beş yıla kadar" in tools[1] and "kırk günü geçemez" in tools[1]
+
+
+# --- tuzak ve web sorusunun cevabı derlemde yok (GNS adım 2; ai-quality şart 1) ---
+
+def test_every_trap_and_web_question_is_checked_against_the_whole_corpus():
+    """`corpus_check` tablosu: çelişki dışındaki her tuzak ve web sorusunun satırı var; `near` bölümü çözülür, `absent`
+    kalıbı derlemin hiçbir yerinde geçmez, beklenen bilgi de geçmez."""
+    due = {s["id"] for s in SET["scenarios"] if s["kind"] == "trap" or (s["kind"] == "web" and s["case"] != "conflict")}
+    assert set(SET["corpus_check"]) == due
+    retrieval.check_corpus(SET, retrieval.sections())
+
+
+@pytest.mark.parametrize("check", [{"absent": "veri ihlali|72 saat"}, {"absent": "olmayan söz", "near": ["yok.md#x"]}])
+def test_a_question_answered_in_the_corpus_breaks_the_set(check):
+    """Kırmızı örnek: eski `web-yalniz-kvkk` (cevabı gizlilik-politikasi.md §6'da) set yüklenirken yakalanır."""
+    s = {"id": "web-yalniz-kvkk", "kind": "web", "case": "web_only", "expect": [["72 saat", "yetmiş iki saat"]]}
+    with pytest.raises(ValueError):
+        retrieval.check_corpus({"scenarios": [s], "corpus_check": {s["id"]: check}}, retrieval.sections())
+    with pytest.raises(ValueError):
+        retrieval.check_corpus({"scenarios": [s], "corpus_check": {}}, retrieval.sections())
+
+
+def test_expected_answer_found_in_the_corpus_breaks_the_set_even_when_the_pattern_misses():
+    s = {"id": "w", "kind": "web", "case": "web_only", "cite": [["x"]],
+         "expect": [["72 saat", "yetmiş iki saat"]]}
+    with pytest.raises(ValueError, match="yetmiş iki saat"):
+        retrieval.check_corpus({"scenarios": [s], "corpus_check": {"w": {"absent": "olmayan söz"}}},
+                               retrieval.sections())

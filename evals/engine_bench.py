@@ -25,7 +25,7 @@ import json
 import time
 import tomllib
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import cache
@@ -41,7 +41,7 @@ from apps.agent_service.dependencies import CallerKey, PendingAction, StoredAssi
 from hisar_core.errors import AppError
 from modules.connections.contract import CatalogTool, McpServer
 from modules.harness.contract import Channel
-from modules.knowledge.contract import SearchHit
+from modules.knowledge.contract import DocumentInfo, DocumentText, SearchHit
 from modules.studio.adapters.catalog_files import load_skills
 from modules.studio.contract import (
     GENERAL_SLUG,
@@ -193,11 +193,25 @@ class FixedSearch:
         return self.hits[:top_k]
 
 
-class FixedLibrary:
-    """Tek koleksiyonlu kitaplık (RM): asistana bağlı koleksiyon görünür; doküman listesi ve tam metin yok."""
+Corpus = Mapping[str, Sequence[tuple[str, str]]]     # dosya → [(başlık, metin)] (`run_retrieval.sections`)
 
-    def __init__(self, collection: uuid.UUID, name: str) -> None:
+
+def document_id(filename: str) -> uuid.UUID:
+    """Sahte belgenin kimliği: arama parçası, liste ve okuma aynı kimliği taşır."""
+    return uuid.uuid5(uuid.NAMESPACE_URL, filename)
+
+
+class FixedLibrary:
+    """Tek koleksiyonlu kitaplık (RM, GNS): asistana bağlı koleksiyon görünür; `corpus` verilirse liste derlemin bütün
+    dosyaları, okuma tam metin (ürünün `PgLibrary` sonucu gibi: dosya adıyla sıralı, bölüm başlıklı). Derlem
+    sayfasızdır: sayfa süzgeci verilen okuma, ürünün sorgusundaki gibi boş döner. `corpus` yoksa liste boş, okuma yok
+    (`team_bench.TeamLibrary` böyle kalır)."""
+
+    def __init__(self, collection: uuid.UUID, name: str, corpus: Corpus | None = None) -> None:
         self.collection, self._name = collection, name
+        self._documents = {document_id(f): DocumentText(
+            DocumentInfo(document_id(f), collection, f, None, len(parts)),
+            tuple(((heading,), None, text) for heading, text in parts)) for f, parts in sorted((corpus or {}).items())}
 
     def _own(self, ids) -> tuple[uuid.UUID, ...]:
         return (self.collection,) if ids is None or self.collection in ids else ()
@@ -209,13 +223,15 @@ class FixedLibrary:
         return self._own(collection_ids), ()
 
     async def list_documents(self, tenant_id, collection_ids):
-        return []
+        return [d.info for d in self._documents.values()] if self._own(collection_ids) else []
 
     async def collection_names(self, tenant_id, collection_ids):
         return (self._name,) if self._own(collection_ids) else ()
 
     async def read_document(self, tenant_id, collection_ids, groups, document_id, page_from, page_to):
-        return None
+        if page_from is not None or page_to is not None or not self._own(collection_ids):
+            return None
+        return self._documents.get(document_id)
 
     async def sample_passages(self, tenant_id, collection_ids, min_chars, limit):
         return []
@@ -394,10 +410,11 @@ class RetrievalBench:
 
 def retrieval_bench(http, key: str, model: str, context: int, limits_path: Path, instructions: str,
                     mode: RetrievalMode, *, web: bool, profile: GeneralProfile | None = None,
-                    thinking: Thinking = PLAIN) -> RetrievalBench:
+                    thinking: Thinking = PLAIN, corpus: Corpus | None = None) -> RetrievalBench:
     """Profilsiz: doküman araçlı kayıtlı asistan, tanım burada (`web`: web aracı ve kurum bayrağı; değilse çağrı WA
-    öncesiyle aynı). Profilli: genel asistan çözücüden; web portları profilin web anahtarıyla (`web` yok sayılır)."""
-    search, library = FixedSearch(), FixedLibrary(uuid.uuid4(), "İK politikaları")
+    öncesiyle aynı). Profilli: genel asistan çözücüden; web portları profilin web anahtarıyla (`web` yok sayılır).
+    `corpus`: sahte kitaplığın listesi ve metinleri (GNS; yoksa kitaplık boş)."""
+    search, library = FixedSearch(), FixedLibrary(uuid.uuid4(), "İK politikaları", corpus)
     client = Client(lambda *_: "")
     if profile is not None:
         return _general_bench(http, key, model, context, limits_path, profile, search, library, client, thinking)
@@ -491,16 +508,17 @@ def step_names(steps) -> list[str]:
 async def run_retrieval(http, key: str, model: str, context: int, limits_path: Path, instructions: str,
                         mode: RetrievalMode, turns: list[tuple[str, list[SearchHit]]], on_turn=None,
                         web: list | None = None, profile: GeneralProfile | None = None,
-                        thinking: Thinking = PLAIN) -> dict:
+                        thinking: Thinking = PLAIN, corpus: Corpus | None = None) -> dict:
     """Arama kipi (RM): doküman araçlı asistan, sahte arama ve kitaplıkla; çok turlu senaryoda önceki turların cevabı
     geçmişe girer. `on_turn(i)` her turdan önce (ölçüm penceresi). Sonuç son turun: cevap, adım adları (alt adımlar
     dahil), kaynak sayısı, "bulunamadı" işareti, jeton, süre, hata, plan modu ve plan adımı koştu mu. Bir turda motor
     hatası (geçit hataları da `AppError`) olursa koşu o turda durur ve `error` turun numarasıyla döner
     (`turn1:model_timeout`): sonraki tur boş geçmişle puanlanmaz.
     `web`: turların sahte web sonucu (WA, `web_bench`; None = web araması yok, çağrı WA öncesiyle aynı).
-    `profile`: genel sohbet profili (GY 5c); tanım çözücüden, web turu verilmeyen senaryoda sıfır sonuç."""
+    `profile`: genel sohbet profili (GY 5c); tanım çözücüden, web turu verilmeyen senaryoda sıfır sonuç.
+    `corpus`: sahte kitaplığın derlemi (GNS)."""
     bench = retrieval_bench(http, key, model, context, limits_path, instructions, mode, web=web is not None,
-                            profile=profile, thinking=thinking)
+                            profile=profile, thinking=thinking, corpus=corpus)
     plan = str((await resolved_definition(bench))["plan_mode"]) if profile is not None else str(PlanMode.OFF)
     history, out = [], {}
     for i, (content, hits) in enumerate(turns):

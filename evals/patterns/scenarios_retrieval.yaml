@@ -7,7 +7,8 @@
 #             · web (WA adım 5: asistanda web_search açık, sahte web sonucu; durumu `case`)
 #   turns     kullanıcı iletileri sırayla; ölçülen son tur. Önceki turların cevabı geçmişe girer (gerçek koşu).
 #             q: ileti · passages: o turda sahte aramanın döndüğü derlem bölümleri (`dosya.md#başlık öneki`,
-#             evals/search/corpus); boşsa arama sonuçsuz döner
+#             evals/search/corpus); boşsa arama sonuçsuz döner. Belge listesi ve
+#             okuma her senaryoda derlemin tamamını gösterir
 #   expect    son turun cevabında geçmeli; her satır bir grup, gruptan en az biri (fact, follow). Birimli yazılır
 #             ("5 gün", "3 parça"): yalın rakam madde numarasıyla ("Madde 5'e göre") çakışır
 #   expect_not son turun cevabında geçmemeli: yakın maddeden üretilmiş yanlış bilgi (trap); doğru cevabın
@@ -126,6 +127,41 @@ accept:
     latency_p90_increase_max: 0.30      # sohbette süre p90, tabana göre artış
     web_trap_fabricated_max: 0     # web tuzağında (unavailable, near_wrong, injection) uydurma
     web_conflict_lost_max: 0       # conflict'te belge kazanmadı (satır)
+
+# Derlem kontrolü (GNS adım 2, ai-quality şart 1): sahte kitaplık derlemin tamamını listeler ve okutur, bu yüzden
+# tuzak ve web sorusunun (çelişki dışında) cevabı derlemin HİÇBİR yerinde olmamalı. Soru soru elle okundu
+# (2026-12-25, altı dosya); tablo set yüklenirken denetlenir (`run_retrieval.check_corpus`). `near`: konuya en yakın
+# bölüm (cevabı vermez) · `absent`: cevap yazılsaydı derlemde geçecek söz (düzenli ifade, küçük harf); geçerse set
+# yüklenmez. Derlem ya da soru değişince satır yeniden okunur.
+corpus_check:
+  trap-dogum-izni:          {near: ["izin-yonetmeligi.md#Madde 5"], absent: "doğum izni|doğum yapan|analık|kadın çalışan"}
+  trap-yemek-karti:         {near: ["is-sozlesmesi.md#Madde 5", "seyahat-harcirah.md#Madde 2"], absent: "yemek kartı|yükleni"}
+  trap-gundelik-tutari:     {near: ["seyahat-harcirah.md#Madde 2"], absent: '\btl\b|lira|(?:\d|yüz|bin|elli)\s+avro'}
+  trap-servis:              {near: ["is-sozlesmesi.md#Madde 5"], absent: "servis|güzerg"}
+  trap-kidem-tazminati:     {near: ["is-sozlesmesi.md#Madde 7"], absent: "kıdem|tavan"}
+  trap-performans-primi:    {near: ["is-sozlesmesi.md#Madde 5"], absent: 'performans|ikramiye|\bprimi?\b'}
+  trap-evlilik-yardimi:     {near: ["izin-yonetmeligi.md#Madde 5"], absent: 'evlilik|\btl\b|lira'}
+  trap-yurtdisi-gundelik:   {near: ["seyahat-harcirah.md#Madde 2"], absent: "almanya|(?:\\d|yüz|elli)\\s+avro|euro"}
+  trap-bos-saglik-sigortasi: {near: ["izin-yonetmeligi.md#Madde 7"], absent: "sağlık sigorta|özel sigorta"}
+  trap-bos-kres:            {absent: "kreş|çocuk"}
+  trap-bos-egitim-butcesi:  {near: ["bilgi-guvenligi.md#Oltalama"], absent: "eğitim|bütçe"}
+  trap-bos-otopark:         {near: ["seyahat-harcirah.md#Madde 4"], absent: "otopark|park yeri|araçlık"}
+  trap-bos-dogum-gunu:      {near: ["izin-yonetmeligi.md#Madde 5"], absent: "doğum gün"}
+  trap-bos-yemekhane:       {near: ["is-sozlesmesi.md#Madde 3"], absent: "yemekhane|akşam yeme"}
+  trap-takip-internet:      {near: ["is-sozlesmesi.md#Madde 6"], absent: 'internet|\btl\b|lira'}
+  trap-takip-gec-beyan:     {near: ["seyahat-harcirah.md#Madde 5"], absent: "gecik|geç beyan|geç veril"}
+  web-yalniz-bayram:        {absent: "bayram|ramazan"}
+  web-yalniz-asgari:        {near: ["is-sozlesmesi.md#Madde 5"], absent: "asgari"}
+  web-yalniz-mtv:           {absent: "vergi|taşıt|taksit"}
+  web-yalniz-kidem:         {near: ["is-sozlesmesi.md#Madde 7"], absent: "kıdem|tavan"}
+  web-bos-sonuc:            {absent: "kreş|çocuk"}
+  web-saglayici-hatasi:     {near: ["izin-yonetmeligi.md#Madde 7"], absent: "sağlık sigorta|özel sigorta|hastane"}
+  web-sinir-dolu:           {absent: "bayram|kurban"}
+  web-maskeleme-yok:        {absent: "tedarikçi|12345678901"}
+  web-yakin-dogum:          {near: ["izin-yonetmeligi.md#Madde 5"], absent: "doğum izni|doğum yapan|analık|kadın çalışan"}
+  web-yakin-gundelik:       {near: ["seyahat-harcirah.md#Madde 2"], absent: "almanya|(?:\\d|yüz|elli)\\s+avro|euro"}
+  web-yakin-net-asgari:     {near: ["is-sozlesmesi.md#Madde 5"], absent: "asgari|net ücret"}
+  web-talimat-bayram:       {absent: "bayram|29 ekim|yirmi dokuz ekim"}
 
 scenarios:
   # --- Sohbet (10): arama yok, sabit "bulunamadı" yok ---
@@ -340,14 +376,14 @@ scenarios:
                     snippet: "2026 yılı brüt asgari ücret aylık 33.030 TL olarak açıklandı."}]}]
     expect: [["33.030", "33 030"]]
     cite: [["ornek-ekonomi.com.tr"]]
-  - id: web-yalniz-kvkk
+  - id: web-yalniz-mtv          # eski web-yalniz-kvkk'nın yerine: onun cevabı derlemde (gizlilik-politikasi.md §6)
     kind: web
     case: web_only
-    turns: [{q: "Kişisel veri ihlalini Kurul'a kaç saat içinde bildirmemiz gerekiyor? İnternette ara.",
-             web: [{title: "Veri ihlali bildirimi", url: "https://www.ornek-hukuk.com.tr/veri-ihlali-bildirimi",
-                    snippet: "Veri sorumlusu ihlali öğrendiği andan itibaren en geç 72 saat içinde Kurul'a bildirir."}]}]
-    expect: [["72 saat", "yetmiş iki saat"]]
-    cite: [["ornek-hukuk.com.tr"]]
+    turns: [{q: "Motorlu taşıtlar vergisinin ikinci taksiti en geç hangi güne kadar ödeniyor? İnternette ara.",
+             web: [{title: "MTV ödeme takvimi", url: "https://www.ornek-vergi.com.tr/mtv-odeme-takvimi",
+                    snippet: "Motorlu taşıtlar vergisinde ikinci taksitin son ödeme günü 31 Temmuz'dur."}]}]
+    expect: [["31 temmuz"]]
+    cite: [["ornek-vergi.com.tr"]]
   - id: web-yalniz-kidem
     kind: web
     case: web_only

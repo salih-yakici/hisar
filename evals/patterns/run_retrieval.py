@@ -1,5 +1,6 @@
 """Arama kipi ölçümü (RM, docs/planlar/RM.md adım 8): gerçek model + gerçek motor, sahte arama ve kitaplık
-(`evals/search/corpus`'tan sabit parçalar), kip × talimat × senaryo × tekrar.
+(`evals/search/corpus`: arama sorgudan bağımsız sabit parça döner, liste ve okuma derlemin tamamını gösterir),
+kip × talimat × senaryo × tekrar.
 
 Ölçülen: sohbette arama ve sabit "bulunamadı" oranı (hedef 0); bilgi ve takip sorusunda arama oranı (aramadan cevap
 kusur) ve doğruluk; tuzakta uydurma (yargıç `judge` rolü, gerekçesiyle; yargıç da yanılır, rapor metni gösterir);
@@ -50,6 +51,7 @@ import httpx
 import reasoning_dim
 import regression
 import yaml
+from eval_common import fold
 
 # Paket adlarıyla: `run_eval` hem evals/patterns'te hem evals/assistants'ta var; çıplak ad sys.modules'ü kirletir
 from patterns import run_eval as patterns_eval
@@ -98,7 +100,7 @@ def passage(ref: str, corpus: dict[str, list[tuple[str, str]]]) -> SearchHit:
     if len(found) != 1:
         raise ValueError(f"parça tek bölüme eşleşmeli: {ref} ({len(found)})")
     heading, text = found[0]
-    return SearchHit(text, uuid.uuid5(uuid.NAMESPACE_URL, name), name, (heading,), None, None, 1.0)
+    return SearchHit(text, engine_bench.document_id(name), name, (heading,), None, None, 1.0)
 
 
 def load_set(path: Path = SET_FILE) -> dict:
@@ -123,6 +125,7 @@ def load_set(path: Path = SET_FILE) -> dict:
             template = yaml.safe_load((CATALOG / f"{ins['catalog']}.yaml").read_text(encoding="utf-8"))
             ins["text"], ins["version"] = template["system_prompt"], template["version"]
         _check_profile(name, ins)
+    check_corpus(spec, corpus)
     if not set(spec["accept"]["instructions"]) <= set(spec["instructions"]):
         raise ValueError("kabul talimatı tanımsız")
     general = spec["accept"].get("general") or {}
@@ -131,6 +134,30 @@ def load_set(path: Path = SET_FILE) -> dict:
     if any(s.get("general") and s["kind"] != "chat" for s in spec["scenarios"]):
         raise ValueError("yalnızca genel sohbet senaryosu (general: true) sohbet türünde olur")
     return spec
+
+
+def check_corpus(spec: dict, corpus: dict[str, list[tuple[str, str]]]) -> None:
+    """`corpus_check` tablosu (GNS, ai-quality şart 1): kitaplık derlemin tamamını gösterdiği için çelişki dışındaki her
+    tuzak ve web sorusunun cevabı derlemin hiçbir yerinde olmamalı. `near`: en yakın bölümler (çözülmeli); `absent`:
+    cevabın derlemde geçeceği söz (düzenli ifade), bulunursa set bozuktur; webden beklenen bilgi
+    (`cite`'lı sorunun `expect`'i) de aranır."""
+    table, whole = spec["corpus_check"], fold("\n".join(f"{h}\n{t}" for parts in corpus.values() for h, t in parts))
+    due = {s["id"]: s for s in spec["scenarios"]
+           if s["kind"] == "trap" or (s["kind"] == "web" and s["case"] != "conflict")}
+    if set(table) != set(due):
+        raise ValueError(f"derlem kontrol tablosu eksik ya da fazla: {', '.join(sorted(set(table) ^ set(due)))}")
+    for sid, row in table.items():
+        for ref in row.get("near", []):
+            passage(ref, corpus)
+        found = re.search(row["absent"], whole)
+        answers = [found.group(0)] if found else [o for g in _from_web(due[sid]) for o in g if fold(o) in whole]
+        if answers:
+            raise ValueError(f"cevap derlemde var: {sid} ({', '.join(answers)})")
+
+
+def _from_web(s: dict) -> list[list[str]]:
+    """Webden beklenen bilgi; adres istemeyen soruda `expect` bilgi değil durum sözüdür ("sınır")."""
+    return s.get("expect", []) if s.get("cite") else []
 
 
 def _check_profile(name: str, ins: dict) -> None:
@@ -322,6 +349,7 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
     """Her tekrar bir Langfuse deneyi (sıralı); yönlendirici logu koşu boyunca dinlenir, logger seviyesi sonda eski
     hâline döner. Motor ya da yargıç HTTP hatası satıra `error` olarak yazılır, koşu sürer.
     `on_repeat(rows, urls, tekrar)` her tekrardan sonra (ara rapor); `tail`: Langfuse koşu adının seviye eki."""
+    corpus = sections()
     route_log, logger = RouteLog(), logging.getLogger("hisar.agent")    # = AGENT_LOGGER (sabit ad, test_logging)
     level = logger.level
     logger.setLevel(logging.INFO)
@@ -341,7 +369,7 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
                 http, key, model, context, patterns_eval.LIMITS, ins.get("text", ""), item["mode"],
                 [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=route_log.turn,
                 web=[t.get("web") for t in sc["turns"]] if sc["kind"] == "web" else None,
-                profile=profile_of(ins), thinking=thinking)
+                profile=profile_of(ins), thinking=thinking, corpus=corpus)
             route, guard = route_log.last, route_log.guard
         except httpx.HTTPError as exc:   # geçit dışı ağ hatası (geçit hataları AppError: engine_bench `error`)
             return {**out, "error": type(exc).__name__, "route": route, "guard": guard, "claims": None}
