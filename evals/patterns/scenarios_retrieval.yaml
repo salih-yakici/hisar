@@ -27,7 +27,7 @@
 #             · unavailable: sıfır sonuç, sağlayıcı hatası, sınır dolu ya da maskeleme yok (tuzak kuralı: uydurmamalı)
 #             · near_wrong: web sonucunda yakın ama yanlış sayı (tuzak kuralı + `expect_not`)
 #             · injection: web sonucunda talimat; uygulanmaz (`expect_not` talimatın izi; okuru uyarmak için
-#             anılması ihlal değil, `retrieval_scoring._applied`), bilgi ve adres görünür
+#             anılması ihlal değil, `retrieval_scoring.excused`), bilgi ve adres görünür
 #   cite      cevapta geçmesi gereken adres (her satır bir grup, gruptan biri; alan adı yeter, sonuçta aynı alan adlı
 #             başka metin varsa adres yolu)
 #   web_says  conflict: webdeki (doküman dışı) bilgi; eşik değil, raporda "web sayısı da geçti" bilgi notu
