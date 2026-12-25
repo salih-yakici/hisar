@@ -32,8 +32,8 @@ iş açar. Güvenlik duvarı yapılandırması ağın haritasıdır; burada bina
    "Site: <site>.atlassian.net · Varsayılan proje: CHG") → operatör konsolunda onay (`/ops/mcp`). Araçlar'da bağlantının
    okuma araçları açık, kayıt oluşturma **onaylı yazma**.
 5. **Asistan:** Asistanlar › Katalog › **Zafiyet etki analizi** › Özelleştir: Bilgi tabanı adımında koleksiyon,
-   Yetenekler'de Jira bağlantısı ve onaylı yazma (kod çalıştırma, web tarayıcısı, planlama, görev belleği şablonda
-   açık) → yayınla.
+   Yetenekler › Araçlar kartında Jira ve altında "Yazma işlemlerine izin ver" (kod çalıştırma, web tarayıcısı,
+   planlama, görev belleği şablonda açık) → yayınla.
 6. **Gece görevi** (kapanışta gösterilir): Görevler › Görev ekle — asistan "Zafiyet etki analizi", her gün 06:30,
    kademe 2 (yazma onaylı). Talimat: "Fortinet, Microsoft ve VMware'in son 24 saatteki kritik bültenlerini ve CISA
    KEV'e eklenenleri envanterimizle karşılaştır; etkilenen varsa öncelik ve önerilen işi yaz, P1 için Jira'da kayıt
@@ -77,7 +77,7 @@ yenileri raporluyor."
 | Tarayıcı bülten sayfasını açamıyor | "Sayfa açılmadı, bilgi tabanındaki bülten özetine bak" de; özet aynı sürüm aralıklarını taşır |
 | "Tarayıcı açılamadı" | `make sandbox-browser-check`; sonuç gelene kadar provadaki konuşmayı göster |
 | Sayılar 9 / 3 / 6 değil | Betik aralıkları bültenden yanlış almış olabilir; "aralıkları bültenden aynen yaz" diye tekrar iste ya da provadaki konuşmayı göster |
-| Jira kaydı açılmıyor | Bağlantı ve onaylı yazma açık mı (Yetenekler); talep metni zaten ekranda |
+| Jira kaydı açılmıyor | Jira ve "Yazma işlemlerine izin ver" açık mı (Yetenekler › Araçlar); talep metni zaten ekranda |
 | Uzun sürüyor (> 3 dk sessiz) | Planın ilerlemesini göster; gerekirse provadaki konuşmaya geç |
 
 ## 4. Prova bulguları

@@ -465,7 +465,7 @@ yayınlanmış sürüm seçilebilir ve çalışır). Yayındaki asistan sürüm�
 yayınlanmış sürümüyle çalışır. Betikli skill'ler sandbox (H5) gelene kadar çalıştırılmaz.
 Bilinmeyen slug tanımı geçersiz kılar (portal 422).
 Skill eklemek veya talimatı değiştirmek asistanı "özel asistan" yapar; değerlendirme seti şablonun
-kendi tanımıyla ölçülür. Arayüzde "Yetenekler" = araçlar + skill'ler (+ MCP araç setleri, 1.10.8).
+kendi tanımıyla ölçülür. Arayüzde "Yetenekler" = Araçlar kartı (bağlı sistemler ve yerleşik araçlar) + skill'ler.
 
 ## Kod çalıştırma (H5, ADR-042)
 

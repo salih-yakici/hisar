@@ -12,7 +12,7 @@ BT karar vericilerine tek, derin gösterim (zafiyet etki analizi): `docs/demo/so
 - Kod çalıştırma açık (`SANDBOX_ENABLED=true`, gVisor doğrulandı) — finans ve iş raporu PDF'i için.
 - Operatör konsolu açık (bulut bağlantılar operatör onayı ister): `/ops/mcp`.
 
-## 1. Bağlantılar (Araçlar › Araç ekle › Hazır sistem)
+## 1. Araçlar (Araçlar › Araç ekle › Hazır sistem)
 
 Bulut kartlarda "Veri dışarı çıkar" uyarısı ve onay kutusu çıkar; bu, gösterimin parçasıdır ("hangi verinin nereye
 gittiği her zaman görünür"). Kayıttan sonra operatör konsolunda onayla.
@@ -32,7 +32,7 @@ yorum ekle) **onaylı yazma** olarak aç.
 
 ## 2. Asistanlar (Asistanlar › Katalog)
 
-Her şablonu **Özelleştir** ile aç; Yetenekler adımında ilgili bağlantıyı seç, yayınla.
+Her şablonu **Özelleştir** ile aç; Yetenekler › Araçlar kartında ilgili sistemi aç, yayınla.
 
 | Şablon | Bağlantı | Ek |
 |---|---|---|
@@ -56,7 +56,7 @@ Görev sonucu e-postayla gitmez; portalda görünür (sahibe bildirim e-postası
 ## 4. Akış (20–25 dk)
 
 1. **Karşılama sayfası** (2 dk): "Yapay zekâ, kendi sınırlarınızın içinde"; katman sarmalı, Bulutpark temeli.
-2. **Bağlantılar** (3 dk): MCP kataloğu — logolu kartlar; kurum içi / bulut ayrımı, veri dışarı çıkar uyarısı,
+2. **Araçlar** (3 dk): Hazır sistemler sekmesi — logolu kartlar; kurum içi / bulut ayrımı, veri dışarı çıkar uyarısı,
    operatör onayı. "Kendi sisteminizi de bağlarsınız; REST API'yi de MCP'ye çeviririz."
 3. **E-posta** (4 dk): sohbette "Bugün neler var?" → özet; "Şuna kısa yanıt taslağı yaz" → **onay kartı** (düzenle /
    onayla / not düş). Ardından Görevler'de sabah görevinin geçmişi.
@@ -74,7 +74,7 @@ Görev sonucu e-postayla gitmez; portalda görünür (sahibe bildirim e-postası
 | Kart "Başvuru alındı" kalıyor | Operatör onayı bekliyor | `/ops/mcp`'den onayla |
 | OAuth girişinden sonra hata | Dönüş adresi istemcide yok | Sağlayıcının OAuth uygulamasına `…/api/mcp/oauth/callback` ekle |
 | "Kimlik doğrulama: none, bearer…" hatası | OAuth kartı kurum kipinde denendi | Formda **Kişisel hesap** kipini seç |
-| Asistan "aracım yok" diyor | Bağlantı asistanda seçili değil ya da araçlar açılmadı | Yetenekler'de bağlantıyı seç; Araçlar sayfasında bağlantının okuma araçlarını aç |
+| Asistan "aracım yok" diyor | Bağlantı asistanda seçili değil ya da araçlar açılmadı | Yetenekler › Araçlar kartında sistemi aç; Araçlar sayfasında bağlantının okuma araçlarını aç (İşlemleri düzenle) |
 | Yarıda "araç hakkım tükendi" | Kurumda eski özel `agent_max_turns` değeri | `make limit-reset … k=agent_max_turns` |
 | PDF'te bozuk Türkçe harf | Eski sürüm | Sunucu güncel mi (`git log -1`) |
 | Bulut sistemine erişim yok (ağ) | — | Demoyu yerelde aynı adımlarla yap; sonuçları önceden çalıştırılmış görev geçmişinden göster |
