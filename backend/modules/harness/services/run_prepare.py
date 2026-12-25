@@ -72,8 +72,7 @@ class RunPreparation:
         alt asistan ve alt görev."""
         ctx, assistant, tenant, depth, shared = r.ctx, r.assistant, r.ctx.caller.tenant_id, r.sub.depth, r.sub.shared
         chosen, spare, r.blocked = await self._setup.mcp_bindings(
-            ctx, assistant, allow_write=r.write != "deny" and assistant.mcp_write,
-            question=current_question(messages))
+            ctx, assistant, allow_write=r.write != "deny", question=current_question(messages))
         r.mcp, r.result.mcp_tools_dropped = fit_tool_schemas(  # şemalar büyük olabilir; sığmayan araç verilmez
             chosen, r.budget * await self._limits.get(tenant, Limit.MCP_SCHEMA_BUDGET_PCT) // 100)
         r.spare = {**spare, **{k: v for k, v in chosen.items() if k not in r.mcp}}
@@ -101,7 +100,7 @@ class RunPreparation:
             connections=tuple(dict.fromkeys(Connection(b.connection, b.context) for b in mcp.values())),
             write_tools=tuple(b.tool for b in mcp.values() if b.write and write == "approve"),
             # Onaylı yazma açık ama bu kanalda yazma aracı yok: model nerede yapılabildiğini söylesin (ADR-040)
-            write_blocked=assistant.mcp_write and bool(mcp) and write == "deny",
+            write_blocked=bool(assistant.write_connections) and bool(mcp) and write == "deny",
             extra=prompt_hints(r) + (await memory_context(r.long_memory, messages)),
             # Ulaşılamadı / erişim yok (YT3 K9) ayrı: dokümansız asistanda kaynak koruması yok, uydurmasın diye söylenir
             unreachable=bool(assistant.mcp) and not mcp and r.blocked != "all", access_blocked=r.blocked != "none")

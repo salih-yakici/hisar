@@ -22,6 +22,7 @@ from modules.studio.contract import (
     WorkflowStep,
     compose_system_prompt,
     select,
+    write_connections,
 )
 
 ASSISTANT_PREFIX = "assistant:"
@@ -56,7 +57,7 @@ class AssistantDefinition:
     require_sources: bool = True
     mcp: tuple[str, ...] = ()       # kiracının onaylı MCP bağlantıları (ADR-021)
     stream: bool = True             # cevap yazıldıkça akar (platform CHAT_STREAMING ile birlikte)
-    mcp_write: bool = False         # onaylı yazma araçları (ADR-040)
+    mcp_write: bool = False         # onaylı yazma araçları (ADR-040); hangi sistemlerde: `write_connections`
     skills: tuple[Skill, ...] = ()  # görev skill'leri (ADR-045): talimatta dizin, gövde `read_skill` ile
     code_exec: bool = False         # kod çalıştırma araçları (ADR-042)
     code_network: bool = False      # sandbox'tan kurumun izin listesine HTTPS (ADR-053)
@@ -89,6 +90,13 @@ class AssistantDefinition:
     # kurumun ayarı. None → gönderilmez (sunucu varsayılanı). Çağrıda rolün bugünkü listesiyle temizlenir; alt görev
     # kökünkini taşır (`narrowed`), alt asistan kendi tanımından
     reasoning_effort: ReasoningEffort | None = None
+    # Yazmaya açık bağlantılar (ARC); tek başına okunmaz, etkin küme `write_connections`
+    mcp_write_connections: tuple[str, ...] | None = None
+
+    @property
+    def write_connections(self) -> tuple[str, ...]:
+        """Etkin yazma kümesi (ARC, ADR-040 eki): yazma aracı verilebilen bağlantılar; `mcp_write` kapalıysa boş."""
+        return write_connections(self)
 
     @property
     def plans(self) -> bool:
@@ -108,6 +116,7 @@ class AssistantDefinition:
         """Kiracının asistanı (tablo) veya taslak → çalıştırılabilir tanım. Talimat + seçili skill
         yönergeleri; arama kipi tanımdan (arama aracı yoksa etkisiz); kaynak koruması doküman aracında (docs/07).
         `voice`: ses kanalı — düşünme seviyesi ses kartından (kart yoksa boş: gönderilmez), tanımınki değil (RE)."""
+        writable = write_connections(d)
         effort = (d.voice.reasoning_effort if d.voice is not None else None) if voice else d.reasoning_effort
         return cls(slug=slug, name=name, model=d.model,
                    system_prompt=compose_system_prompt(d, skills or {}, skills_snapshot),
@@ -117,7 +126,7 @@ class AssistantDefinition:
                    # Kaynak koruması yalnızca doküman aracı olan asistanda: dokümansız (ör. yalnızca bağlı sistem)
                    # asistanda "koleksiyon yok" cevabı selamlaşmayı bile engellerdi
                    require_sources=bool(set(d.tools) & DOCUMENT_TOOLS), mcp=d.mcp,
-                   stream=d.stream, mcp_write=d.mcp_write,
+                   stream=d.stream, mcp_write=bool(writable), mcp_write_connections=writable,
                    code_exec=d.code_exec, code_network=d.code_network, api_write=d.api_write,
                    api_auto_tools=d.api_auto_tools, delegates=d.delegates,
                    skills=select(d.skills, skills or {}, skills_snapshot).tasks, sealed=sealed,

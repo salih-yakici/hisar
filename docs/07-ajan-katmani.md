@@ -642,6 +642,15 @@ oturumda ziyaretçi kimliği varsa onaylı, yoksa araç yok. Onaylayan özne: `u
 onayda duran çalıştırma `requires_action` olur, karar `hisar_action` olarak aynı thread'i sürdürür. API ekleri
 (`attachments`) sandbox'ın `input/` klasörüne; üretilen dosya `generated_files.run_id` ile çalıştırmaya bağlanır.
 
+**Yazma izni sistem başına (ARC, ADR-040 eki):** kanal kararı yazmanın kipini, etkin küme hangi bağlı sistemde
+yazılabildiğini belirler. Kümenin tek kaynağı `studio.contract.write_connections`; harness'te
+`AssistantDefinition.write_connections`:
+- Yazma aracı yalnız kümedeki bağlantıdan bağlanır (`tool_setup.py::mcp_bindings`); kapalı sistemin yazma aracı yedekte
+  ve `search_tools` sonucunda da yoktur. Liste yoksa (ARC öncesi asistan) araçlar ve şemalar aynıdır.
+- Alt görevde `connections_write` kapsamı yoksa küme boşalır (`narrowed`). `browser_write` yalnız yazma kipini açar,
+  bağlantı yazmasını açmaz. Alt asistan kendi listesini kullanır.
+- Görev kapısı (`task_gate.py`) kademe 3 kurallarını ve kademe 4 araçlarını etkin kümeyle süzer.
+
 ## Alt görev (AM3, ADR-083)
 
 Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(skill, task, expected_output)` aracını alır.

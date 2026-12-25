@@ -214,8 +214,8 @@ class AgentRunner:
         attachments = read_attachments(body) if caller.is_portal_chat else []
         # İzin katmanı (ADR-044): yazma araçlarının bu kanaldaki kaderi — onay (portal), kuru (önizleme,
         # değerlendirme) ya da yok (API, gömme, taslak, kimliksiz anahtar)
-        # Tarayıcının yazan araçları (TA) da aynı izin katmanından; MCP yazma araçları ayrıca asistanın bayrağıyla
-        own_write = (assistant.mcp_write or assistant.browser) and assistant.slug != DRAFT_SLUG
+        # Tarayıcının yazan araçları (TA) da aynı izin katmanından; MCP yazma araçları ayrıca asistanın etkin kümesiyle
+        own_write = bool(assistant.write_connections or assistant.browser) and assistant.slug != DRAFT_SLUG
         write = write_mode(channel, assistant_write=own_write, has_user=caller.user is not None,
                            approvals_available=self._pending is not None and self._checkpoints is not None,
                            api_write=assistant.api_write, embed_write=ctx.embed_write, task_level=caller.task_level)

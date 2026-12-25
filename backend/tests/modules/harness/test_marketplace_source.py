@@ -353,3 +353,21 @@ async def test_restricted_agent_resolves_only_for_its_group_and_is_hidden_from_c
             with pytest.raises(AppError) as e:
                 await runner.handle(caller, body(model="agent:destek"))
             assert e.value.code == "assistant_not_found", caller
+
+
+async def test_install_does_not_widen_write_connections():
+    """ARC: kurulu ajanın yazması paketin bayrağından; bayrak kapalıysa seçilen bağlantı yazmaya açılmaz, içerikte
+    (denetimi aşmış) liste olsa da kurumun seçtiği bağlantının dışına çıkmaz."""
+    from modules.harness.domain.assistant import AssistantDefinition
+
+    def agent(**write):
+        installed = _installed({"jira": "jira-acme"})
+        content = {"definition": replace(Definition("strong", PROMPT, (), mcp=("jira",)), **write).to_dict(), "skills": {}}
+        return replace(installed, sealed_content=SealedBox(public_key_of(SECRET)).seal(json.dumps(content).encode(),
+                                                                                    installed.seal_context))
+
+    for write, expected in (({}, ()), ({"mcp_write": True}, ("jira-acme",)),
+                            ({"mcp_write_connections": ("jira-acme",)}, ()),
+                            ({"mcp_write": True, "mcp_write_connections": ("baska",)}, ())):
+        got = await _source(agent(**write)).resolve(TENANT, "destek", None)
+        assert AssistantDefinition.from_definition("destek", got.name, got.definition).write_connections == expected

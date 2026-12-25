@@ -201,9 +201,10 @@ class ToolSetup:
     async def mcp_bindings(self, ctx: RunContext, assistant: AssistantDefinition, *, allow_write: bool = False,
                            question: str = "") -> tuple[dict[str, McpBinding], dict[str, McpBinding], Blocked]:
         """Asistanın onaylı bağlantılarında kurumca açılmış araçlar, **katalogdan** (ADR-048; canlı listeleme yok).
-        Yazma araçları (ADR-040) yalnızca `allow_write` iken. Dönüş: (modele verilenler, yedek — `search_tools` ile
-        açılır, erişimle düşen bağlantı: `none` | `some` | `all`). Araç sayısı `tools_selected_per_run`'ı aşarsa soruya
-        anlamsal yakınlıkla seçilir.
+        Yazma araçları (ADR-040) yalnızca `allow_write` iken ve etkin yazma kümesindeki bağlantıda (ARC); ötekinin yazma
+        aracı yedekte de, aramada da yok. Dönüş: (modele verilenler, yedek — `search_tools` ile açılır, erişimle düşen
+        bağlantı: `none` | `some` | `all`). Araç sayısı `tools_selected_per_run`'ı aşarsa soruya anlamsal yakınlıkla
+        seçilir.
         Ajan kullanıcıyı aşmaz (YT3 K9): çağıranın kullanamadığı (grubu dışındaki) bağlantının araçları modele hiç
         verilmez — yedekte de, aramada da yok; ortam bölümü bunu ulaşılamayan sistemden ayrı söyler (ad vermeden).
         Her koşuda güncel kayıttan (görevde sahibin o anki grupları)."""
@@ -228,6 +229,7 @@ class ToolSetup:
                        if (t.connection, t.name) in snap else t for t in catalog] + [
                 CatalogTool(c, n, x.description, x.input_schema, False) for (c, n), x in snap.items()
                 if (c, n) not in known and c in by_slug]
+        writable = set(assistant.write_connections) if allow_write else set[str]()
         bindings: dict[str, McpBinding] = {}
         embedded: set[str] = set()
         for t in catalog:
@@ -235,7 +237,7 @@ class ToolSetup:
             if server is None:
                 continue
             write = t.name in server.write_tools
-            if write and not allow_write:
+            if write and server.slug not in writable:
                 continue
             short = re.sub(r"[^A-Za-z0-9_-]", "_", f"{server.slug}__{t.name}")[:64]
             # Karma kipte yazma aracı kullanıcı kimlikli ikinci sunucudan (ADR-072)

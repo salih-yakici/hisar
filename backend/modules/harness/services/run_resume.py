@@ -55,7 +55,7 @@ async def sealed_thread(saver: Any, thread: str | None) -> bool:
 def plan_pauses(assistant: AssistantDefinition) -> bool:
     """Plan durabilir mi (PY): plan onayı ya da adımlarda yazma olabilir. Yazmasız planlı koşu (genel sohbet)
     checkpoint'e yazılmaz: durma (interrupt) yoktur."""
-    return assistant.plan_approval or assistant.mcp_write or assistant.browser
+    return assistant.plan_approval or bool(assistant.write_connections) or assistant.browser
 
 
 async def checkpoint(r: RunState, action: ApprovalDecision | None, checkpoints: Checkpoints | None,

@@ -200,7 +200,8 @@ class AssistantResolver:
     @staticmethod
     def sub_write(ctx: RunContext, sub: AssistantDefinition, *, approvals: bool) -> Decision:
         """Alt asistanın yazma kipi (ADR-054): kanal ve onaylayan özne üstten; açıp açmamak alt asistanın kendi
-        ayarı (onaylı yazma, API kipi). Onay için üst çalıştırma durdurulabilir olmalı (`approvals`)."""
+        ayarı (onaylı yazma, API kipi). Yalnız kipi belirler; hangi bağlı sistemde yazılabildiği `write_connections`'ta
+        (ARC). Onay için üst çalıştırma durdurulabilir olmalı (`approvals`)."""
         decision = write_mode(ctx.channel, assistant_write=sub.mcp_write, has_user=ctx.approvals_ready,
                               approvals_available=ctx.approvals_ready,
                               api_write=sub.api_write, embed_write=ctx.embed_write,
