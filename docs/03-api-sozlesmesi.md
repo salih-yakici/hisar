@@ -1025,8 +1025,10 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
 - İçe aktarma başlıkları (Türkçe/İngilizce): `Soru`, `Beklenen cevap`, `Olmazsa olmaz` (`;` ya da `|` ile),
   `Kaynak`, `Cevabı yok` (evet/x/1), `Etiket`. Yalnızca biçim ve başlık denetlenir; satır kuralları arayüzde
   satırın yanında gösterilir (seçili dilde), kayıtta (`PUT`) sunucu yeniden denetler.
-- Soru önerisi: bağlı koleksiyonlardan farklı dokümanlara yayılmış `eval_suggest_batch` pasaj (≥ 120 karakter,
-  tablo/dipnot hariç), tek `strong` çağrısıyla pasaj başına bir soru + kısa cevap + 1–3 olmazsa olmaz ifade.
+- Soru önerisi: bağlı koleksiyonlardan farklı dokümanlara yayılmış `eval_suggest_batch` pasaj, tek `strong` çağrısıyla
+  pasaj başına bir soru + kısa cevap + 1–3 olmazsa olmaz ifade. Uygun düz metin (≥ 120 karakter; tablo ya da dipnotla
+  başlamayan) varsa yalnızca o; hiç yoksa tablo, dipnotlu metin ve kısa parça (SOS). 40 karakterden kısa parça
+  kullanılmaz; hepsi kısaysa `eval_no_text`, hazır doküman yoksa `eval_no_documents` (ikisinde de model çağrılmaz).
   Pasajda birebir geçmeyen ifade atılır; sette ya da `existing`'de olan soru elenir; kaynak pasajın madde adı.
   Harcama ve dakikalık sınır kiracının portal anahtarında.
 - Kurtarma: işçi yarıda kalırsa DBOS iş akışını kurtarır ve yarım adımı baştan koşar; çalıştırıcı yazılmış
@@ -1934,6 +1936,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |
 | `eval_run_limit_reached` | 429 | Kiracının son 24 saatteki koşu sınırı (`eval_runs_per_day`) doldu |
 | `eval_no_documents` | 422 | Soru önerisi: asistana bağlı koleksiyonda hazır doküman yok |
+| `eval_no_text` | 422 | Soru önerisi: hazır doküman var ama bütün parçaları çok kısa (< 40 karakter; SOS) |
 | `eval_candidate_closed` | 409 | Değerlendirme adayı zaten sete eklendi ya da yoksayıldı (ADR-036) |
 | `eval_case_duplicate` | 409 | Adayın sorusu değerlendirme setinde zaten var (ADR-036) |
 | `general_assistant_disabled` | 403 | Genel asistan kurumda kapalı (ADR-037) |

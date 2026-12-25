@@ -14,6 +14,8 @@ Kullanıcı tarafı — portalın Değerlendirme ekranı (studio) ve işçideki 
 - dosya okunur ama KAYDEDİLMEZ; bilinmeyen biçim `unsupported_eval_file` 415;
 - öneri bağlı koleksiyonun pasajlarından, kaynağı pasajdan; var olan / düzenleyicideki soru elenir (kalmazsa
   `eval_suggestion_failed` 502); bağlı hazır doküman yoksa `eval_no_documents` 422;
+  düz metin yoksa tablodan da önerir; 40 karakterden kısa parça isteme girmez, hepsi kısaysa `eval_no_text` 422 ve
+  model çağrılmaz (SOS);
 - koşu başlatılınca kuyruğa girer (aynı işlemde; kurum başına bölümlü); boş set `eval_set_empty` 422, süren koşu
   `eval_run_active` 409, günlük sınır `eval_run_limit_reached` 429, ortamda sürüm yoksa `environment_empty` 409,
   geçersiz hedef / tekrar `validation_error` 422; koşu başlangıçtaki setin anlık görüntüsüyle yürür;
@@ -49,7 +51,7 @@ from tests.contracts.conftest import DEFAULTS
 from tests.contracts.conversations.fakes import FakeAssistantGateway
 from tests.contracts.conversations.support import audit_actions
 from tests.contracts.evaluation.fakes import FakeEvalQueue
-from tests.contracts.evaluation.support import eval_side, fake_probe
+from tests.contracts.evaluation.support import eval_side, fake_probe, set_passages
 from tests.contracts.platform.fakes import FakeApiKeyGateway
 from tests.contracts.studio.support import DEF, made
 
@@ -228,6 +230,49 @@ async def test_suggest(ev):
     await _fails(s.suggest(owner, a.id, []), ("eval_suggestion_failed", 502))          # kayıtlı soru da elenir
     await _fails(s.suggest(owner, bare.id, []), ("eval_no_documents", 422))
     await _fails(s.suggest(side.actor(role=Role.MEMBER), a.id, []), ("forbidden", 403))
+
+
+TABLE = ("Yıllık izin", "tablo.md", "| Kıdem | İzin süresi |\n| --- | --- |\n| 1-5 yıl | on dört iş günü |\n" +
+         "| 5-15 yıl | yirmi iş günü |\n" * 3)
+CODES = ("Kodlar", "kod.md", "| Kod | Ad |")
+
+
+async def _bound(ev):
+    """acme koleksiyonuna bağlı asistan."""
+    a = await ev.made.new()
+    async with ev.side.scope(ev.side.acme) as uow:
+        await uow.assistants.set_collections(a.id, (ev.side.collection,))
+    return a
+
+
+async def test_suggest_from_table_skips_short_passages(ev):
+    """SOS Kabul 1: yalnızca tablolu belgeden öneri; başka dokümanın 40 karakterden kısa parçası isteme girmez."""
+    side, gw = ev.side, ev.gw
+    s: Evaluations = ev.svc
+    owner, a = side.actor(), await _bound(ev)
+    await set_passages(side, [CODES, TABLE])
+    (case,) = await s.suggest(owner, a.id, [])
+    assert (case.question, case.must_include, case.source) == ("Yıllık izin kaç gün?", ("on dört",), "Yıllık izin")
+    prompt = gw.calls[-1]["messages"][-1].content
+    assert "| Kıdem | İzin süresi |" in prompt and "| Kod | Ad |" not in prompt and "\n\n1 pasaj var" in prompt
+
+
+async def test_suggest_needs_enough_text(ev):
+    """SOS Kabul 3: yetecek metin yoksa ve hazır belge yoksa iki ayrı hata, ikisinde de model çağrılmaz."""
+    side, gw = ev.side, ev.gw
+    s: Evaluations = ev.svc
+    owner, a = side.actor(), await _bound(ev)
+    short, enough = ("Sınır altı", "alt.md", "a" * 39), ("Sınırda", "sinir.md", "b" * 40)
+    calls = len(gw.calls)
+    await set_passages(side, [CODES, short])
+    await _fails(s.suggest(owner, a.id, []), ("eval_no_text", 422))
+    await set_passages(side, [TABLE], ready=False)
+    await _fails(s.suggest(owner, a.id, []), ("eval_no_documents", 422))
+    assert len(gw.calls) == calls                                                     # model çağrılmadı
+
+    await set_passages(side, [short, enough])
+    gw.suggest_replies = ['[{"passage": 1, "question": "Sınır nedir?", "answer": "Kırk."}]']
+    assert [c.source for c in await s.suggest(owner, a.id, [])] == ["Sınırda"]        # tam 40 karakter yeter
 
 
 async def test_record_and_mock_tools(ev):
