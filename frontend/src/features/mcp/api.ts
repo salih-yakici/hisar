@@ -8,7 +8,6 @@ import type {
   ApiPreview,
   ApiSourceInput,
   ApiTryResult,
-  AssistantSummary,
   McpConnectInput,
   McpConnection,
   McpCredentialsInput,
@@ -22,7 +21,6 @@ import type {
 import type { components } from "@/lib/api-types.gen"
 import { hasPerm } from "@/lib/permissions"
 import { type User, usersKeys } from "@/lib/users/api"
-import { assistantsKeys } from "@/lib/assistants/api"
 import { mcpConnectionKeys } from "@/lib/mcp-connections/api"
 
 export const mcpKeys = {
@@ -31,7 +29,6 @@ export const mcpKeys = {
   tools: (id: string) => ["mcp", "connections", id, "tools"] as const,
   rules: ["mcp", "rules"] as const,
   impact: (connection: string) => ["assistants", "dependency-impact", connection] as const,
-  assistants: assistantsKeys.all,
   api: (id: string) => ["mcp", "connections", id, "api"] as const,
   myLinks: ["mcp", "my-links"] as const,
 }
@@ -97,12 +94,6 @@ export const saveCredentials = ({
 export const rulesQueryOptions = queryOptions({
   queryKey: mcpKeys.rules,
   queryFn: ({ signal }) => api.get<ToolRule[]>("/mcp/rules", { signal }),
-})
-
-/** Kural kapsamı için asistan listesi (asistan özelliğiyle aynı anahtar). */
-export const assistantsQueryOptions = queryOptions({
-  queryKey: mcpKeys.assistants,
-  queryFn: ({ signal }) => api.get<AssistantSummary[]>("/assistants", { signal }),
 })
 
 /** "İkinci kişi onaylar" (KK-B) onaylayıcıları: onay isteklerini inceleme izni olanlar (rol adı değil, YT). */

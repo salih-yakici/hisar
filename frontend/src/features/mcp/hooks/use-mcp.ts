@@ -4,7 +4,6 @@ import {
   connect,
   apiDetailQueryOptions,
   approversQueryOptions,
-  assistantsQueryOptions,
   connectApi,
   previewApi,
   saveApiCredentials,
@@ -27,6 +26,7 @@ import {
   saveTools,
   toolsQueryOptions,
 } from "../api"
+import { assistantsQueryOptions } from "@/lib/assistants/api"
 import { mcpCatalogQueryOptions, mcpConnectionsQueryOptions } from "@/lib/mcp-connections/api"
 
 export const useMcpCatalog = () => useQuery(mcpCatalogQueryOptions)

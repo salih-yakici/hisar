@@ -56,11 +56,6 @@ export const catalogQueryOptions = queryOptions({
   staleTime: STALE.catalog, // katalog dosyadan; sürüm değişmeden değişmez
 })
 
-export const assistantsQueryOptions = queryOptions({
-  queryKey: assistantKeys.all,
-  queryFn: ({ signal }) => api.get<AssistantCard[]>("/assistants", { signal }),
-})
-
 export const assistantQueryOptions = (id: string) =>
   queryOptions({
     queryKey: assistantKeys.one(id),

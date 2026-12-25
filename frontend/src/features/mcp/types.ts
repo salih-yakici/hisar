@@ -21,4 +21,3 @@ export type ApiAuth = ApiConnectInput["auth"]
 export type ApiKind = ApiOperation["kind"]
 export type ApiTryResult = components["schemas"]["ApiTryOut"]
 export type AffectedAssistant = components["schemas"]["AffectedAssistantOut"]
-export type AssistantSummary = Pick<components["schemas"]["AssistantOut"], "id" | "slug" | "name">
