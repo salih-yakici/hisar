@@ -2,12 +2,14 @@
 kapandı ya da bağlantı yeniden kurulduysa onay dış sisteme gitmez, işlem `failed` olur. Ret ve not her durumda sürer;
 plan, bellek ve tarayıcı kartları etkilenmez (test_plan.py, test_long_memory.py, test_browser_tools.py). Gerçek uç
 değişikliği ve Postgres: tests/contracts/harness/test_stale_approval_db.py."""
+import asyncio
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.errors import NodeCancelledError
 
 from hisar_core.errors import AppError
 from modules.harness.domain.browser import WRITE as BROWSER_WRITE
@@ -210,6 +212,30 @@ async def test_recovered_run_does_not_fail_a_write_that_already_ran():
     renamed(world.catalog)
     await world.decide(action, run_id=rid, durable=True, recovering=True)
     assert len(world.client.calls) == 1 and world.pending.failed_ids == []
+
+
+@pytest.mark.parametrize("change", CHANGES)
+async def test_recovered_run_says_outcome_unknown_when_the_call_may_have_run(change):
+    """Dış çağrı gitti, sonucu kaydedilmeden süreç düştü, araç bu arada değişti: ikinci çağrı yok, "yapılmadı" denmez."""
+    world, rid = World(replace(CRM, api_write="approve"), caller=API), uuid.uuid4()
+    action = await world.propose()
+
+    class Dies(Client):
+        async def call(self, *args, **kw):
+            await super().call(*args, **kw)
+            raise asyncio.CancelledError                       # süreç düştü: düğüm bitmedi, checkpoint yok
+
+    world.client = Dies()
+    with pytest.raises(NodeCancelledError):
+        await world.decide(action, run_id=rid, durable=True)
+    assert len(world.client.calls) == 1 and world.pending.failed_ids == []
+    change(world.catalog)
+    model = ScriptedModel(answer("Kontrol edin."))
+    meta = await world.decide(action, model=model, run_id=rid, durable=True, recovering=True)
+    seen = model.calls[0][1]["messages"][-1]["content"]
+    assert "sonucu bilinmiyor" in seen and "hedef sistemden kontrol et" in seen and "YAPILMADI" not in seen
+    assert "sonucu bilinmiyor" in meta["steps"][-1]["message"]
+    assert len(world.client.calls) == 1 and meta["action"] == {"id": action, "status": "failed"}
 
 
 async def test_write_closed_for_the_system_or_access_lost_fails_the_approval():

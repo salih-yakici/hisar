@@ -34,7 +34,7 @@ from modules.harness.domain.run_images import IMAGES_HEADER
 from modules.harness.domain.tasks import AUTONOMOUS, write_digest
 from modules.harness.ports import PendingAction
 from modules.harness.services.answer_checks import EXECUTED_WRITE
-from modules.harness.services.approval_check import APPROVAL_STALE, still_open
+from modules.harness.services.approval_check import APPROVAL_STALE, OUTCOME_UNKNOWN, still_open
 from modules.harness.services.context_summary import SUMMARY_SOURCE
 from modules.harness.services.long_memory import NOT_ALLOWED, PROPOSE_MEMORY, REMEMBER_USER
 from modules.harness.services.tool_middleware import (
@@ -304,11 +304,16 @@ async def await_card(run: ToolRun, binding: McpBinding, args: dict[str, Any], ca
 
 
 async def _stale(run: ToolRun, binding: McpBinding, action_id: uuid.UUID, ctx: RunContext) -> str:
-    """Onay geldi ama araç artık önerideki araç değil (ARC): işlem başarısız sayılır, dış sisteme gidilmez."""
+    """Onay geldi ama araç artık önerideki araç değil (ARC): işlem başarısız sayılır, dış sisteme gidilmez.
+    Kurtarılan koşuda çağrı düşmeden önce gitmiş olabilir: yapılmadı denmez, sonucun bilinmediği söylenir."""
+    reason = OUTCOME_UNKNOWN if ctx.recovering else APPROVAL_STALE
     if run.pending is not None:
         await run.pending.failed(ctx.caller.tenant_id, action_id)
     run.result.decision = ActionDecision(action_id, ActionStatus.FAILED)
     await run.add_step(Step(binding.step, {}, False, "failed",
-                            message=None if ctx.caller.is_embed else short(APPROVAL_STALE)))
+                            message=None if ctx.caller.is_embed else short(reason)))
     log.info("agent.tool", extra={"tool": "mcp", "ok": False, "decision": "stale"})
-    return f"Araç başarısız: {APPROVAL_STALE}. İşlem YAPILMADI; bunu kısaca belirt."
+    if ctx.recovering:
+        return (f"Araç başarısız: {reason}. İşlem yapılmış da olabilir; yapıldı ya da yapılmadı deme, "
+                "bunu kısaca belirt.")
+    return f"Araç başarısız: {reason}. İşlem YAPILMADI; bunu kısaca belirt."

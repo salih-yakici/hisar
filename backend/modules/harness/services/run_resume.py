@@ -33,8 +33,10 @@ async def resume_thread(pending_actions: PendingActions | None, ctx: RunContext,
                         action: ApprovalDecision, saver: Any, directory: ToolCatalog | None) -> str:
     """Kullanıcının kararı (ADR-044): işlem kilitlenip karar yazılır; aynı çalıştırmanın thread'i döner.
     Durum yoksa (süre doldu, süpürüldü, eski kayıt) işlem başarısız sayılır ve süresi doldu denir.
-    Onayda (düzenleyerek onay dahil) araç hâlâ açık mı diye bakılır (ARC); ret ve not her durumda sürer. Kurtarmada
-    burada bakılmaz: işlem düşmeden önce çalışmış olabilir, çalışacaksa `WriteGate` yürütmeden hemen önce bakar."""
+    Onayda (düzenleyerek onay dahil) araç hâlâ açık mı diye bakılır (ARC); araç değişse de ret ve not sürer.
+    İstisna: asistanda yazma tümüyle kapatıldıysa (kart açabilen başka özelliği de yoksa) karar, ret dahil, buraya
+    gelmeden `mcp_action_not_found` alır (`agent_runner.py`). Kurtarmada burada bakılmaz: işlem
+    düşmeden önce çalışmış olabilir, çalışacaksa `WriteGate` yürütmeden hemen önce bakar."""
     caller = ctx.caller
     assert pending_actions is not None and caller.user is not None
     pending = await pending_actions.decide(caller.tenant_id, action.id, caller.user, assistant.slug,

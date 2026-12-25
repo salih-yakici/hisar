@@ -11,6 +11,8 @@ from uuid import UUID
 from modules.harness.ports import PendingAction, ToolCatalog
 
 APPROVAL_STALE = "Araç değişti ya da onayın süresi doldu; asistandan yeniden iste"
+# Kurtarılan koşu (DBOS): süreç dış çağrıdan sonra, sonuç kaydedilmeden düşmüş olabilir; yapılmadı denemez
+OUTCOME_UNKNOWN = "Araç değişti ve işlemin sonucu bilinmiyor; yeniden istemeden önce hedef sistemden kontrol et"
 
 
 async def still_open(directory: ToolCatalog | None, tenant_id: UUID, action: PendingAction) -> bool:

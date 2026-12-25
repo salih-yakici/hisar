@@ -656,7 +656,8 @@ yazılabildiğini belirler. Kümenin tek kaynağı `studio.contract.write_connec
   bağlantı öneriden önce kurulmuş olmalı (`approval_check.py`). Değilse işlem `failed`, 410 `mcp_action_expired`.
 - İki yerde bakılır: karar gelince koşu sürmeden (`run_resume.py`) ve yürütmeden hemen önce (`write_gate.py`; bağın
   bağlantısı ve aracı kayıtla aynı mı). İkincisi kurtarılan koşuyu ve alt asistanı da kapsar; orada koşu sürer, model
-  işlemin yapılmadığını görür. Kurtarmada zaten çalışmış işlem yeniden bakılmaz, `failed` yapılmaz.
+  işlemin yapılmadığını görür. Kurtarılan koşuda çağrı düşmeden önce gitmiş olabilir: ikinci çağrı yapılmaz, sonucun
+  bilinmediği ve hedef sistemden kontrol edilmesi gerektiği söylenir. Kurtarmada zaten çalışmış işlem yeniden bakılmaz, `failed` yapılmaz.
 - Araç değişse de kapansa da ret ve not sürer. İstisna: asistanda yazma tümüyle kapatıldıysa karar (ret dahil) 404
   `mcp_action_not_found` alır, işlem çalışmaz. Onay kartı açabilen başka özelliği (tarayıcı, alt asistan, alt görev,
   plan, bellek) olan asistanda karar yine alınır; onay yukarıdaki denetimden geçer.
