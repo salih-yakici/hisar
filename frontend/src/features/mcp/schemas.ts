@@ -14,7 +14,15 @@ import { limitError } from "@/lib/form-errors"
 import { formatNumber } from "@/lib/format"
 import { k, translate } from "@/lib/i18n"
 import { isRecord } from "@/lib/lookup"
-import { BODY_ISSUES, PARAM_TYPES, exampleValue, plainLength, readBody, takesBody, usedParams } from "./operation-draft"
+import {
+  BODY_ISSUES,
+  PARAM_TYPES,
+  exampleValue,
+  missingLength,
+  readBody,
+  takesBody,
+  usedParams,
+} from "./operation-draft"
 import type { ApiOperation, McpCard, McpConnectInput, RuleChannel } from "./types"
 import { NO_VALUE, badNumber } from "@/features/mcp/tool-rule-labels"
 import type { Effect, Op } from "@/features/mcp/tool-rule-labels"
@@ -193,7 +201,7 @@ export const operationSchemaFor = (current: ApiOperation | null) =>
       issue(["path"], k("Yol / ile başlamalı; boşluk ve sorgu (?) içermemeli."))
     else if (v.path.split("/").some((part) => part === "." || part === ".."))
       issue(["path"], k("Yolda . ya da .. parçası olamaz."))
-    if (plainLength(v.description) < OPERATION_DESCRIPTION_MIN)
+    if (missingLength(v.description, OPERATION_DESCRIPTION_MIN, current?.description) > 0)
       ctx.addIssue({
         code: "custom",
         path: ["description"],

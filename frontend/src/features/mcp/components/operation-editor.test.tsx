@@ -250,6 +250,19 @@ describe("ucu düzenle", () => {
     expect(calls[0]).toMatchObject({ method: "PUT", path: `${OPERATIONS}/talep_ac`, body: { body: WRITE.body_schema } })
   })
 
+  it("belgeden gelen kısa açıklama dokunulmadıkça geçerli; değişirse 40 karakter istenir", async () => {
+    const calls = stubApi(() => saved({}))
+    const onDone = open({ ...WRITE, description: "Talep  açar" })
+    expect(screen.queryByText(/karakter kaldı/)).toBeNull()
+    fireEvent.change(screen.getByLabelText("Ne yapar?"), { target: { value: "Talep yazar" } })
+    await userEvent.click(screen.getByRole("button", { name: "Kaydet" }))
+    expect(await screen.findByText("En az 40 karakter yaz.")).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+    fireEvent.change(screen.getByLabelText("Ne yapar?"), { target: { value: " Talep açar " } })
+    await userEvent.click(screen.getByRole("button", { name: "Kaydet" }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+  })
+
   it("anlam değişince önceden söyler; sonuçta yeni ad, kurallar ve uyarılar (A-Y2, G-K10)", async () => {
     const calls = stubApi(() =>
       saved(

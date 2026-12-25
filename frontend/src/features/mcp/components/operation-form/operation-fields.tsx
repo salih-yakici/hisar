@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { KINDS, kindOptions } from "@/features/mcp/components/api-connection/operation-picker"
 import { pathLooksSecret } from "@/features/mcp/curl-import"
-import { defaultKind, type Method, missingPathParams, plainLength, takesBody } from "@/features/mcp/operation-draft"
+import { defaultKind, type Method, missingLength, missingPathParams, takesBody } from "@/features/mcp/operation-draft"
 import { OPERATION_DESCRIPTION_MIN, type OperationFormValues } from "@/features/mcp/schemas"
 import type { ApiOperation } from "@/features/mcp/types"
 import { oneOf } from "@/lib/lookup"
@@ -43,7 +43,7 @@ export function OperationFields({
   })
   const own = form.formState.defaultValues?.method
   const methods: readonly Method[] = !own || oneOf(METHODS, own) ? METHODS : [own, ...METHODS]
-  const missing = OPERATION_DESCRIPTION_MIN - plainLength(description)
+  const missing = missingLength(description, OPERATION_DESCRIPTION_MIN, current?.description)
   useEffect(() => setFocus("path"), [setFocus]) // panelin içeriği değişince odak kaybolmasın
   return (
     <>
@@ -107,7 +107,9 @@ export function OperationFields({
                 min: OPERATION_DESCRIPTION_MIN,
                 left: missing,
               })
-            : t("Yeterince açıklayıcı.")
+            : missingLength(description, OPERATION_DESCRIPTION_MIN, undefined) > 0
+              ? t("Belgeden gelen kısa açıklama. Uzatırsan model aracı daha doğru seçer.")
+              : t("Yeterince açıklayıcı.")
         }
       >
         {(aria) => <Textarea id={`${uid}-description`} rows={2} {...aria} {...form.register("description")} />}

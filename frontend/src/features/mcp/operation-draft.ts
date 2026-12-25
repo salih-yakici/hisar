@@ -56,8 +56,12 @@ export const BODY_ISSUES: Record<BodyIssue, string> = {
   unsupported_ref: k("Şemada $ref var. Başvurulan tanımı yerine yazıp yeniden yapıştır."),
 }
 
-/** Boşlukları sadeleşmiş uzunluk: sunucu açıklamayı böyle sayar. */
-export const plainLength = (text: string) => text.trim().replace(/\s+/g, " ").length
+const plain = (text: string) => text.trim().replace(/\s+/g, " ")
+
+/** Açıklamanın eksik karakteri; boşluklar sunucudaki gibi sadeleşir. Değişmeyen açıklama (belgeden kısa gelmiş
+ * olabilir) olduğu gibi kabul edilir. */
+export const missingLength = (text: string, min: number, current: string | undefined) =>
+  current !== undefined && plain(text) === plain(current) ? 0 : Math.max(0, min - plain(text).length)
 
 /** Yöntemin kendi sınıfı; yönetici yalnızca daraltabilir. */
 export const defaultKind = (method: Method): ApiKind =>

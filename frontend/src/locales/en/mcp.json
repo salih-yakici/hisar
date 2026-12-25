@@ -1,4 +1,5 @@
 {
+  "Belgeden gelen kısa açıklama. Uzatırsan model aracı daha doğru seçer.": "Short description from the document. A longer one helps the model choose the tool correctly.",
   "API anahtarı (X-API-Key)": "API key (X-API-Key)",
   "Adres": "Address",
   "Araçlar güncellendi.": "Tools updated.",
