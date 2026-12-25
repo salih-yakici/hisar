@@ -803,8 +803,8 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   `always` (bugünkü davranış);** varsayılan tanım sözlüğüne yazılmaz, kayıtlı sürümlerin parmak izi ve davranışı
   değişmez. Yeni asistan `auto` ile başlar (AKK): portalın boş sihirbazı ve arama aracı olan beş kök şablon
   (`general-document`, `hr-policy`, `contract-review`, `it-help-desk`, `vulnerability-impact-analysis`) değeri açıkça
-  yazar; mevcut asistanlar değişmez (şablon sürümü yalnızca güncelleme bildirimi açar). Küme dışı değer
-  `validation_error` (422); tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı
+  yazar; mevcut asistanlar değişmez (şablon sürümü yalnızca güncelleme bildirimi açar; şablon gizliyse,
+  `listed: false`, bildirim de yok, SOS). Küme dışı değer `validation_error` (422); tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı
   taşıyabilir; dışa aktarmada yalnızca varsayılan dışı değer yazılır.
 - **Özetten sonra aynen kalan kısım** (`definition.context_keep_pct`, BGD; docs/07 › Bağlam özeti): uzun
   konuşmada eski kısım özetlenince son kısmın ne kadarının aynen kalacağı, özet eşiğinin yüzdesi. Tamsayı, kurumun
