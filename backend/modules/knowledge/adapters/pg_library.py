@@ -54,12 +54,19 @@ _CHUNKS = text("""
 """)
 
 
+# `tier = 1`: uygun düz metin varsa yalnızca o satırlar, hiç yoksa hepsi (tablo, dipnotlu metin, kısa parça).
+# Sıra: `:m` sınırını karşılayanlar (NULL) rastgele önce, kısalar uzundan kısaya.
 _SAMPLE = text("""
-    SELECT ch.document_id, d.filename, ch.heading_path, ch.content FROM chunks ch
-      JOIN documents d ON d.tenant_id = ch.tenant_id AND d.id = ch.document_id AND d.status = 'ready'
-     WHERE ch.tenant_id = :t AND ch.collection_id = ANY(:c) AND ch.is_active
-       AND char_length(ch.content) >= :m AND ch.content NOT LIKE '| %' AND ch.content NOT LIKE 'Dipnot: %'
-     ORDER BY random() LIMIT :n
+    SELECT p.document_id, p.filename, p.heading_path, p.content FROM (
+        SELECT ch.document_id, d.filename, ch.heading_path, ch.content,
+               rank() OVER (ORDER BY (char_length(ch.content) >= :m AND ch.content NOT LIKE '| %'
+                                      AND ch.content NOT LIKE 'Dipnot: %') DESC) AS tier
+          FROM chunks ch
+          JOIN documents d ON d.tenant_id = ch.tenant_id AND d.id = ch.document_id AND d.status = 'ready'
+         WHERE ch.tenant_id = :t AND ch.collection_id = ANY(:c) AND ch.is_active) p
+     WHERE p.tier = 1
+     ORDER BY CASE WHEN char_length(p.content) < :m THEN char_length(p.content) END DESC NULLS FIRST, random()
+     LIMIT :n
 """)
 
 _NAMES = text("SELECT name FROM collections WHERE tenant_id = :t AND id = ANY(:ids) ORDER BY name")
