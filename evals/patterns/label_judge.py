@@ -4,7 +4,9 @@
    label_judge.py sample <seviye başına -answers.json ...> --seed <tohum> --out evals/reports/<ad>
    → `<ad>.yaml` (etiketler), `<ad>-ornekler.md` (kanıt ve cevap), `<ad>-secim.json` (seviye, karar, bölme; etiketler
    commit edilene kadar AÇILMAZ).
-2. `<ad>.yaml` doldurulur ve commit edilir.
+2. `<ad>.yaml` doldurulur ve commit edilir. O ana kadar seviye raporları, cevap dosyaları ve Langfuse koşusu da
+   açılmaz (`judge_labels.CLOSED`). İlk `agree` etiketleri kilitler (`<ad>-kilit.json`): sonra değişen
+   etiket reddedilir.
 3. Ayar bölmesi: label_judge.py agree <-answers.json ...> --labels <ad>.yaml --split tune
    İstem değişirse (ayrı commit, `JUDGE_VERSION` artar): run_retrieval.py --rejudge <...> --only <ad>.yaml; sonra
    yine 3.
@@ -61,13 +63,19 @@ def agree(files: list[dict], path: Path, split: str) -> None:
     commit = committed(path)
     if commit is None:
         raise ValueError("etiket dosyası önce commit edilir; yargıç kararları sonra açılır")
+    lock = path.with_name(path.stem + "-kilit.json")
+    locked = json.loads(lock.read_text(encoding="utf-8")) if lock.exists() else {
+        "labels": judge_labels.lock(labels), "commit": commit}
+    if locked["labels"] != judge_labels.lock(labels):
+        raise ValueError(f"etiketler ilk örtüşmeden sonra değişmiş (kör değil): {locked['commit']} sürümüne dönülür")
     out = path.with_name(f"{path.stem}{OUT[split]}.md")
     if split == agreement.TEST and out.exists():
         raise ValueError(f"sınama bölmesi bir kez okunur (yeni istem yeni örnek ister): {out}")
     selection = json.loads(selection_of(path).read_text(encoding="utf-8"))
     found = judge_labels.compare(labels, selection, judge_labels.verdicts(files, labels), split)
     meta = {"seed": labels["seed"], "judge": files[0]["judge"], "judge_version": files[0]["judge_version"],
-            "labels_commit": commit, "pool": selection["pool"], "items": selection["items"]}
+            "labels_commit": locked["commit"], "pool": selection["pool"], "items": selection["items"]}
+    lock.write_text(json.dumps(locked), encoding="utf-8")
     out.write_text(judge_labels.report(found, meta), encoding="utf-8")
     print(out)
 

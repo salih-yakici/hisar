@@ -234,3 +234,38 @@ async def test_measured_row_keeps_full_answer_evidence_and_an_opaque_id(monkeypa
     assert len(out["answer"]) == 900 and "Yıllık izin kaç gün?" in out["evidence"] and out["claims"] == ["iddia"]
     assert "history" not in out and out["today"]
     json.dumps(kept)
+
+
+def test_every_place_that_shows_the_verdict_is_closed_until_the_labels_are_committed():
+    """Seviye ve yargıç kararı yalnız seçim dosyasında değil: seviye raporu ve Langfuse koşusu da aynı kural altında."""
+    for named in ("-answers.json", ".md", ".json", "Langfuse", "-secim.json"):
+        assert named in jl.CLOSED
+    assert jl.CLOSED in jl.RULE and "sample → etiket → commit → raporu oku" in jl.RULE
+    text = retrieval.report(SPEC, [], "m", "j", 1, [])
+    assert text.startswith("> **") and jl.CLOSED in text.split("# Arama kipi")[0]
+
+
+def test_labels_are_locked_by_the_first_agreement(tmp_path, capsys):
+    """Ayar raporu yargıç kararını gösterir: ondan sonra değişen etiket kör değildir, commit edilse de reddedilir."""
+    _repo(tmp_path)
+    files = [str(_file(tmp_path, lv)) for lv in LEVELS]
+    path = tmp_path / "etiket.yaml"
+    assert label_judge.main(["sample", *files, "--seed", "11", "--out", str(tmp_path / "etiket")]) == 0
+
+    def write(label, note=""):
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        first = next(iter(data["labels"]))
+        for i, v in data["labels"].items():
+            v["label"] = label if i == first else "yok"
+        data["labels"][first]["note"] = note
+        path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+        _commit(tmp_path)
+    write("yok")
+    agree = ["agree", *files, "--labels", str(path), "--split"]
+    assert label_judge.main([*agree, "tune"]) == 0
+    write("var")
+    for split in ("tune", "test"):
+        assert label_judge.main([*agree, split]) == 2 and "değişmiş" in capsys.readouterr().err
+    assert not (tmp_path / "etiket-ortusme-sinama.md").exists()
+    write("yok", note="TL'ye soruldu")          # not etiket değildir
+    assert label_judge.main([*agree, "test"]) == 0

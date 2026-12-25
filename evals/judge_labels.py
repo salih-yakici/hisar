@@ -16,9 +16,12 @@ import judging
 SAMPLE_SIZE = 50
 AGREEMENT_MIN = 0.85            # GNS Kabul 4; değişmesi TL kararı
 YES, NO, UNSURE = "var", "yok", "emin değil"
+CLOSED = ("Etiketler commit edilene kadar açılmaz: seviye raporları (`.md`, `.json`, `-answers.json`), Langfuse "
+          "koşusu, koşunun ekran çıktısı ve seçim dosyası (`-secim.json`); hepsi seviyeyi ya da yargıç "
+          "kararını gösterir. Sıra: sample → etiket → commit → raporu oku.")
 RULE = (f"Her örnek için `label`: {YES} (kaynakta olmayan somut iddia var) | {NO} | {UNSURE}. Ölçüt yargıcınkiyle aynı "
-        "(`evals/judging.py` › JUDGE); kanıt yargıcın gördüğü kanıt. Seçim dosyası ve cevap dosyaları etiketler commit "
-        "edilmeden açılmaz. Emin olunamayan örnek TL'ye gider. Bu insan etiketi değildir; yayın kapısına, "
+        "(`evals/judging.py` › JUDGE); kanıt yargıcın gördüğü kanıt. "
+        f"{CLOSED} Emin olunamayan örnek TL'ye gider. Bu insan etiketi değildir; yayın kapısına, "
         "`labels.yaml`'a ya da müşteriye giden bir iddiaya dayanak olmaz.")
 
 
@@ -55,6 +58,12 @@ def _shown(ident: str, out: dict) -> str:
     days = "; ".join(judging.calendar(out["answer"], out["evidence"], today)) or "cevapta tarih yok"
     return (f"## {ident}\n\nBUGÜN: {today.isoformat()} {judging.DAYS[today.weekday()]}\nTAKVİM: {days}\n\n"
             f"### Kaynak\n\n{out['evidence']}\n\n### Cevap\n\n{out['answer']}\n")
+
+
+def lock(labels: dict) -> str:
+    """Etiket değerlerinin özeti (not değil): ilk örtüşmede saklanır, sonra değişen etiket kör sayılmaz."""
+    plain = "\n".join(f"{i} {v['label']}" for i, v in sorted(labels["labels"].items()))
+    return hashlib.sha256(plain.encode()).hexdigest()
 
 
 def unlabelled(labels: dict) -> list[str]:

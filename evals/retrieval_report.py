@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import UTC, datetime
 
+import judge_labels
 import judging
 import plan_log
 import regression
@@ -112,7 +113,8 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
     (yalnız yargı yinelendi, GNS)."""
     template = next((i for i in spec["instructions"].values() if "catalog" in i), {})
     errors = sum(bool(r["error"]) for r in rows)
-    lines = [f"# Arama kipi ölçümü (RM) — {datetime.now(UTC).date().isoformat()}", "",
+    lines = [f"> **{judge_labels.CLOSED}**", "",
+             f"# Arama kipi ölçümü (RM) — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{model}`, yargıç `{judge}` (`judge` rolü, sıcaklık 0). Tekrar {repeats}. Şablon talimatı: "
              f"`{template.get('catalog', '—')}` sürüm {template.get('version', '—')}. Sahte arama "
              "(`evals/search/corpus`) sorgudan bağımsız sabit parça döner; belge listesi ve okuma derlemin tamamını "

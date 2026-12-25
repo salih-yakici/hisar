@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 FORCED_EVENT, PLAN_EVENT = "agent.plan_forced", "agent.plan"
-FIELDS = ("always", "phase", "reason", "executed", "remaining", "supported", "count", "decision")
+FIELDS = ("always", "phase", "reason", "executed", "remaining", "supported", "count", "decision", "goal_met")
 _LOGGER = logging.getLogger("hisar.agent")
 
 
@@ -78,6 +78,7 @@ def facts(events: Sequence[dict]) -> dict:
             "clarify": "clarify" in phases, "ready": "ready" in phases,
             "budget": (phases.get("budget") or {}).get("reason"),
             "budget_stop": (phases.get("budget_stop") or {}).get("reason"),
+            "goal_met": (phases.get("budget_stop") or {}).get("goal_met") is True,
             "executed": cut.get("executed"), "remaining": cut.get("remaining")}
 
 
@@ -103,9 +104,9 @@ def lines(rows: Sequence[dict], group: Sequence[str], ok: str, clarified: str) -
     out = ["", "## Plan kararları ve gereksiz soru (bilgi, eşik yok)", "",
            "Zorunlu: araç eşiğiyle yükseltme; seçim: planı model açtı. \"Soru\" plana geçip soruyla biten koşudur. "
            "\"Doğru\", o koşuların geçenidir: soru 0 olsa da cevabın doğruluğu ayrıca okunur. `ready` ve `stop` "
-           "modelin beyanıdır.", "",
+           "(hedefe ulaşıldı ya da ulaşılmadı) modelin beyanıdır.", "",
            "| Grup | Koşu | Geçen | Zorunlu yükseltme | soru | doğru | Modelin seçimi | soru | doğru | `ready` | doğru "
-           "| Bütçe kesti | Bütçe dolu + `stop` |", "|" + "---|" * 13]
+           "| Bütçe kesti | Bütçe dolu + `stop`: hedefe ulaşıldı | ulaşılmadı |", "|" + "---|" * 14]
     for name in dict.fromkeys("/".join(str(r[k]) for k in group) for r in rows):
         own = [r for r in rows if "/".join(str(r[k]) for k in group) == name]
         cells = [name, str(len(own)), _share(own, ok)]
@@ -113,8 +114,9 @@ def lines(rows: Sequence[dict], group: Sequence[str], ok: str, clarified: str) -
             sel = [r for r in own if r["plan_log"][source]]
             cells += [str(len(sel)), str(sum(r["plan_log"]["clarify"] for r in sel)), _share(sel, ok)]
         ready = [r for r in own if r["plan_log"]["ready"]]
-        cells += [str(len(ready)), _share(ready, ok), *(str(sum(bool(r["plan_log"][k]) for r in own))
-                                                        for k in ("budget", "budget_stop"))]
+        cells += [str(len(ready)), _share(ready, ok), str(sum(bool(r["plan_log"]["budget"]) for r in own))]
+        halted = [r["plan_log"]["goal_met"] for r in own if r["plan_log"]["budget_stop"]]
+        cells += [str(sum(halted)), str(len(halted) - sum(halted))]
         out.append(f"| {' | '.join(cells)} |")
     forced = [r for r in rows if r["plan_log"]["forced"]]
     stopped = [r for r in rows if r["plan_log"]["budget_stop"]]
@@ -133,6 +135,12 @@ def lines(rows: Sequence[dict], group: Sequence[str], ok: str, clarified: str) -
                    "değişti mi; bu tablo eksik).")
     out += ["", f"Soruyla biten: {_names([r for r in rows if r['plan_log']['clarify']])}.",
             f"`ready` ile bitip kalan: {_names([r for r in rows if r['plan_log']['ready'] and r[ok] is not True])}.",
-            "", "Elle okunacak (bütçe doldu, model `stop` dedi, adım kaldı, kullanıcıya not gitmedi):"]
-    return out + ([f"- {_names([r])[:-1]}): {r['plan_log']['budget_stop']}, koşan {r['plan_log']['executed']}, kalan "
-                   f"{r['plan_log']['remaining']}" for r in stopped] or ["- yok"])
+            "", "Elle okunacak (bütçe doldu, model `stop` dedi, adım kaldı, bütçe notu çıkmadı):"]
+    return out + ([_halted(r) for r in stopped] or ["- yok"])
+
+
+def _halted(r: dict) -> str:
+    plan = r["plan_log"]
+    said = "dedi" if plan["goal_met"] else "demedi (cevap yapılmayanı söylemeli)"
+    return (f"- {_names([r])}: {plan['budget_stop']}, koşan {plan['executed']}, kalan {plan['remaining']}; model "
+            f"hedefe ulaşıldı {said}")

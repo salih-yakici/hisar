@@ -64,7 +64,7 @@ async def test_concurrent_runs_keep_their_own_events_and_the_last_turn_is_read()
 def test_facts_split_forced_chosen_and_always_plans():
     assert _facts(FORCED, _phase("clarify", count=2)) == {
         "forced": True, "always": False, "chosen": False, "clarify": True, "ready": False, "budget": None,
-        "budget_stop": None, "executed": None, "remaining": None}
+        "budget_stop": None, "goal_met": False, "executed": None, "remaining": None}
     chosen = _facts(_phase("clarify", count=1))
     assert chosen["chosen"] and not chosen["forced"]
     assert not _facts(ALWAYS, _phase("draft"))["chosen"] and _facts(ALWAYS, _phase("draft"))["always"]
@@ -91,13 +91,18 @@ def test_report_rows_show_forced_n_question_k_and_the_correct_share():
             _row("c", False, FORCED, _phase("clarify", count=1), clarified=True),
             _row("d", False, _phase("clarify", count=1), clarified=True), _row("e", True),
             _row("f", True, _phase("draft"), _phase("budget", reason="tokens", executed=1)),
-            _row("g", True, _phase("draft"), _phase("budget_stop", reason="time", executed=2, remaining=3))]
+            _row("g", True, _phase("draft"), _phase("budget_stop", reason="time", executed=2, remaining=3, goal_met=True)),
+            _row("h", False, _phase("draft"),
+                 _phase("budget_stop", reason="time", executed=1, remaining=4, goal_met=False))]
     text = _lines(rows)
-    # grup, koşu, geçen, zorunlu N / soru K / doğru, modelin seçimi / soru / doğru, ready / doğru, bütçe, bütçe + stop
-    assert "| general | 7 | 4/7 | 3 | 1 | 1/3 | 3 | 1 | 2/3 | 2 | 1/2 | 1 | 1 |" in text
-    assert "Bütçe nedeni: tokens 1. Bütçe dolu + `stop`: time 1." in text
+    # grup, koşu, geçen, zorunlu N / soru K / doğru, modelin seçimi / soru / doğru, ready / doğru, bütçe, bütçe + stop (hedefe ulaştı / ulaşmadı)
+    assert "| general | 8 | 4/8 | 3 | 1 | 1/3 | 4 | 1 | 2/4 | 2 | 1/2 | 1 | 1 | 1 |" in text
+    assert "Bütçe nedeni: tokens 1. Bütçe dolu + `stop`: time 2." in text
     read = text.split("Elle okunacak")[1]
-    assert "g (1. tekrar, a-g): time, koşan 2, kalan 3" in read and "f (1." not in read
+    assert "kullanıcıya not gitmedi" not in read
+    assert "h (1. tekrar, a-h): time, koşan 1, kalan 4; model hedefe ulaşıldı demedi (cevap" in read
+    assert "g (1. tekrar, a-g): time, koşan 2, kalan 3; model hedefe ulaşıldı dedi" in read
+    assert "bütçe notu çıkmadı" in read and "f (1." not in read
     assert "b (1. tekrar, a-b)" in text.split("`ready` ile bitip kalan")[1].split("\n")[0]
     assert "UYARI" not in text
 
@@ -134,8 +139,8 @@ def test_triage_report_separates_expected_questions_by_label():
     text = run_planning.report("triage", run_planning.load_set("triage"), rows, model="m", judge="j", repeats=1,
                                profile="assistant", modes=[run_planning.PlanMode.WHEN_NEEDED], urls=[],
                                judge_version="1", calibration=None, compared=None)
-    assert "| when_needed/plan | 1 | 0/1 | 1 | 0 | 0/1 | 0 | 0 | — | 1 | 0/1 | 0 | 0 |" in text
-    assert "| when_needed/clarify | 1 | 1/1 | 0 | 0 | — | 1 | 1 | 1/1 | 0 | — | 0 | 0 |" in text
+    assert "| when_needed/plan | 1 | 0/1 | 1 | 0 | 0/1 | 0 | 0 | — | 1 | 0/1 | 0 | 0 | 0 |" in text
+    assert "| when_needed/clarify | 1 | 1/1 | 0 | 0 | — | 1 | 1 | 1/1 | 0 | — | 0 | 0 | 0 |" in text
 
 
 async def test_both_runners_attach_the_events_of_their_own_run(monkeypatch):
