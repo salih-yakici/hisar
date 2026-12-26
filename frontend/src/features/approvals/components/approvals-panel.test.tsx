@@ -74,6 +74,35 @@ describe("ApprovalsPanel › dört göz kararları", () => {
     expect(posts[0].url).toMatch(/\/change-requests\/cr-1\/approve$/)
   })
 
+  it("önceki denemesi cevapsız kalan işlem: bekleyen istekte uyarı var, Geçmiş'te yok (CY2)", async () => {
+    const request = {
+      ...OTHERS,
+      kind: "agent_action",
+      target_label: "Kayıt açma",
+      expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+      action: {
+        connection: "crm",
+        connection_name: "CRM",
+        tool: "crm_update",
+        arguments: { ad: "Örnek" },
+        outcome_unknown_before: true,
+      },
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(json(200, [url.includes("pending=true") ? request : { ...request, status: "approved" }]))
+      )
+    )
+    renderPanel()
+    const warning = "Bu işlem daha önce yapılmış olabilir."
+    expect(within(await card("Kayıt açma")).getByText(warning)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("tab", { name: "Geçmiş" }))
+    expect(await screen.findByText("Onaylandı")).toBeInTheDocument()
+    expect(screen.getByRole("group")).toHaveTextContent("CRM")
+    expect(screen.queryByText(warning)).not.toBeInTheDocument()
+  })
+
   it("kendi isteğini onaylayamaz, yalnızca geri çekebilir", async () => {
     const posts = stubApi()
     renderPanel()
