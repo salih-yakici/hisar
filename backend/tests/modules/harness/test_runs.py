@@ -34,6 +34,7 @@ class Store:
         self.files: dict = {}
         self.exec: dict = {}
         self.jobs: list = []
+        self.keys: dict = {}                                      # koşuyla aynı işlemde yazılan Idempotency-Key
 
     async def create(self, tenant_id, key_ref, key_alias, model, status, input):
         now = datetime.now(UTC)
@@ -61,7 +62,12 @@ class Store:
 
     async def enqueue(self, tenant_id, run_id, key_ref, key_alias, model, input, key_sealed, files, *, limit,
                       thread_id=None, command=None, channel="api", task_id=None, reservation=None):
-        assert reservation is None                                # CY2 adım 5
+        key = (tenant_id, reservation.scope, reservation.key) if reservation else None
+        if key in self.keys:
+            request_hash, first = self.keys[key]
+            if request_hash != reservation.request_hash:
+                raise AppError("idempotency_key_reused", 422, "x")
+            return self.rows[first]
         self.enqueued = getattr(self, "enqueued", []) + [(run_id, channel, task_id)]
         if sum(1 for r in self.rows.values() if r.durable and r.status in ACTIVE) >= limit:
             return None
@@ -70,6 +76,8 @@ class Store:
                   thread_id, task_id)
         self.rows[run_id], self.exec[run_id] = run, {"key": key_sealed, "files": files, "command": command}
         self.jobs.append(run_job(tenant_id, run_id, thread_id=thread_id))
+        if key:
+            self.keys[key] = (reservation.request_hash, run_id)
         return run
 
     async def requeue(self, tenant_id, run_id, action_id, key_ref, key_sealed, command):
@@ -290,6 +298,25 @@ async def test_task_run_is_queued_in_task_channel_with_task_id():
     assert store.enqueued == [(rid, "task", tid)]
     # AM2: her koşu kendi thread'inde (görevden ve koşudan türer); önceki koşuların bağlamı taşınmaz
     assert store.rows[rid].thread_id == uuid.uuid5(tid, str(rid)) != tid
+
+
+async def test_repeated_task_trigger_returns_the_first_run_even_with_a_new_key_and_a_full_tenant():
+    """CY2 K1: kurtarılan tetik yeni görev anahtarıyla gelir; kapsam görevdir. API anahtarında kapsam anahtar kalır."""
+    store, tid, body = Store(), str(uuid.uuid4()), {"model": "assistant:jira-asistani", "input": "x", "background": True}
+    svc = RunService(store, None, Limits(), None, CRYPTO, None, None, object())
+    task = replace(PORTAL, purpose="task", task_id=tid)
+    first = await svc.start(task, body, "sched-task-1")
+    svc._limits = type("Full", (Limits,), {"get": staticmethod(_zero)})()
+    again = await svc.start(replace(task, key="sk-yeni"), body, "sched-task-1")
+    assert isinstance(first, Accepted) and isinstance(again, Done) and again.run["id"] == first.run["id"]
+    with pytest.raises(AppError) as other:                            # başka görev: kendi kapsamı, sınır dolu
+        await svc.start(replace(task, task_id=str(uuid.uuid4())), body, "sched-task-1")
+    assert other.value.code == "background_run_limit" and len(store.rows) == len(store.jobs) == 1
+    svc._limits = Limits()
+    for key in ("sk-a", "sk-b"):
+        assert isinstance(await svc.start(replace(API, key=key), body, "sched-task-1"), Accepted)
+    assert {scope for _, scope, _ in store.keys} == {f"runs.create:task:{tid}", *(
+        f"runs.create:{key_ref(k)}" for k in ("sk-a", "sk-b"))}
 
 
 async def test_finished_task_run_notifies_owner_hook_but_api_run_does_not():
@@ -595,6 +622,10 @@ async def test_webhook_notify_sign_retry_and_final():
 
 async def _two(tenant_id, limit):
     return 2
+
+
+async def _zero(tenant_id, limit):
+    return 0
 
 
 def test_signature_rejects_tamper_and_old_timestamp():

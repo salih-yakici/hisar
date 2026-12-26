@@ -2,8 +2,9 @@
 süreç içi işçisinde, `harness.tasks` kuyruğu (görev anahtarını yalnızca portal-api basar). Bağlam yalnızca kimlikler
 (§2).
 
-Tek adım: denetle ve arka plan koşusunu başlat (`TaskFire.fire`). Adım yeniden denenmez: aynı tetikte iki koşu
-başlamasın (DBOS adımı kaydeder; işçi düşerse tamamlanmış adım tekrar koşmaz). Hata metni DBOS'a yazılmaz.
+Tek adım: denetle ve arka plan koşusunu başlat (`TaskFire.fire`). Süreç koşu açıldıktan sonra, adım kaydedilmeden
+düşerse DBOS adımı yeniden koşar: iş akışı kimliği koşunun `Idempotency-Key`'idir, aynı tetik tek koşu açar (CY2). Hata
+metni DBOS'a yazılmaz.
 
 Zamanlanmış iş akışı (`TASK_WORKFLOW`) sınıfsızdır: DBOS'un dinamik zamanlayıcısı satırı örneksiz kuyruğa koyar
 (`config_name` yok). Örnek kurulurken onun işlevi bu örneğe bağlı bir kapanış olarak kaydolur (launch'tan önce).
@@ -45,7 +46,7 @@ class TaskWorkflows(DBOSConfiguredInstance):
         tenant_id_var.set(tenant_id)
         try:
             return await self._fire.fire(UUID(tenant_id), UUID(task_id), int(level) if level.isdigit() else None,
-                                         UUID(event_id) if event_id else None)
+                                         UUID(event_id) if event_id else None, DBOS.workflow_id)
         except AppError as exc:                     # asistan servisi yok, sınır doldu…: koşu açılmadı
             log.warning("task.fire_failed", extra={"error_code": exc.code})
             return "failed"

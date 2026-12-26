@@ -215,7 +215,8 @@ def build_run_service(state: AppState, handle: Handler) -> RunService:
     notify = WebhookNotifier(PgWebhooks(state.sessions, PgAuditLog, jobs)).run_changed if jobs is not None else None
     callers = CallerService(LiteLLMApiKeys(state.http, PgTenantGuard(state.sessions)))
     tasks = PgTaskNotices(state.sessions, jobs).finished if jobs is not None else None    # OT O1
-    return RunService(PgRunStore(state.sessions, jobs), handle, PgTenantLimits(state.sessions, state.limit_defaults),
+    return RunService(PgRunStore(state.sessions, jobs, PgIdempotency), handle,
+                      PgTenantLimits(state.sessions, state.limit_defaults),
                       getattr(state, "file_store", None), getattr(state, "secret_box", None), notify,
                       callers.authenticate, PgRunIdempotency(state.sessions, PgIdempotency), tasks)
 

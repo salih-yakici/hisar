@@ -57,9 +57,10 @@ class TaskFire:
         return len(tasks)
 
     async def fire(self, tenant_id: UUID, task_id: UUID, level: int | None = None,
-                   event_id: UUID | None = None) -> str:
+                   event_id: UUID | None = None, trigger: str | None = None) -> str:
         """Sonuç: started | paused | skipped | missing (iş akışı adımının dönüşü; içerik yok). `level`: tek seferlik
-        kademe ("Uygula": kademe 1 önerilerini onaylı çalıştırma); `event_id`: olay tetiği."""
+        kademe ("Uygula": kademe 1 önerilerini onaylı çalıştırma); `event_id`: olay tetiği. `trigger`: tetiğin sabit
+        kimliği (iş akışı); kurtarılan tetik ikinci koşu açmaz, ilkini kaydeder (CY2)."""
         async with self._scope(tenant_id) as uow:
             task = await uow.tasks.get(task_id)
             if task is None:                        # görev silinmiş, zamanlama kalmış
@@ -86,7 +87,13 @@ class TaskFire:
             key = await owner_key(uow, task, self._task_key, run_level)
         if key is None:
             return "skipped"                        # kurum etkin değil
-        run_id = await self._runs.start(key, assistant.slug, instructions)
+        try:
+            run_id = await self._runs.start(key, assistant.slug, instructions, trigger)
+        except AppError as exc:
+            if exc.code != "idempotency_key_reused":
+                raise
+            log.warning("task.changed_after_start")     # tetik ilk koşuyu açtı, görev kurtarmadan önce düzenlendi
+            return "started"
         async with self._scope(tenant_id) as uow:
             await uow.tasks.record_fire(task_id, run_id)
         log.info("task.started")

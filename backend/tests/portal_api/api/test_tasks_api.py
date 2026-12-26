@@ -109,13 +109,21 @@ class _Keys:
 
 class _Runs:
     def __init__(self, fail=False):
-        self.started, self.fail = [], fail
+        self.started, self.fail, self.triggers = [], fail, {}
 
     async def start(self, key, slug, instructions, idempotency_key=None):
         if self.fail:
             raise AppError("assistant_unavailable", 502, "x")
+        if idempotency_key in self.triggers:                      # agent-service: aynı anahtar ilk koşuyu döner
+            body, run_id = self.triggers[idempotency_key]
+            if body != (slug, instructions):
+                raise AppError("idempotency_key_reused", 422, "x")
+            return run_id
         self.started.append((key, slug, instructions))
-        return uuid.uuid4()
+        run_id = uuid.uuid4()
+        if idempotency_key:
+            self.triggers[idempotency_key] = (slug, instructions), run_id
+        return run_id
 
 
 async def test_fire_starts_run_as_owner_with_task_key(client, idp, world, scheduler):
@@ -129,6 +137,21 @@ async def test_fire_starts_run_as_owner_with_task_key(client, idp, world, schedu
     assert keys.budget == (20000, 0)                          # OT O4: kurumun görev bütçesi anahtara gider
     assert runs.started == [("sk-task", assistant["slug"], "Açık kartları özetle.")]
     assert (await client.get(f"/tasks/{tid}")).json()["last_run_id"] is not None
+
+
+async def test_recovered_trigger_keeps_one_run_even_if_the_task_was_edited(client, idp, world, scheduler, caplog):
+    """CY2 K1 (D9): aynı tetik ilk koşuyu kaydeder; arada talimat değiştiyse ikinci koşu açılmaz, içeriksiz loglanır."""
+    t, assistant, task = await _task(client, world, idp, scheduler)
+    world.team_ids[t.id] = "team-acme"
+    runs, tid = _Runs(), uuid.UUID(task["id"])
+    fire = TaskFire(world, scheduler, _Keys(), runs)
+    assert [await fire.fire(t.id, tid, trigger="sched-1") for _ in range(2)] == ["started", "started"]
+    (_, first), = runs.triggers.values()
+    assert (await client.get(f"/tasks/{tid}")).json()["last_run_id"] == str(first)
+    await client.put(f"/tasks/{tid}", json=_body(assistant["id"], instructions="Gizli yeni talimat"), headers=CSRF)
+    assert await fire.fire(t.id, tid, trigger="sched-1") == "started" and len(runs.started) == 1
+    assert "task.changed_after_start" in caplog.text and "Gizli" not in caplog.text
+    assert await fire.fire(t.id, tid, trigger="sched-2") == "started" and len(runs.started) == 2      # sonraki tetik
 
 
 async def test_fire_pauses_and_notifies_when_owner_gone_or_failing(client, idp, world, scheduler):

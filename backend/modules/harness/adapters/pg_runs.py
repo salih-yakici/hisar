@@ -18,11 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs, JobsClient
+from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.assistant import ASSISTANT_PREFIX
 from modules.harness.domain.run import Claimed, Reservation, Run
 from modules.harness.ports import run_job
+from modules.platform.contract import Idempotency, IdempotencyFor
 
 _FIELDS = ("id", "tenant_id", "key_ref", "key_alias", "model", "status", "input", "output", "required_action",
            "error_code", "created_at", "updated_at", "thread_id", "task_id")
@@ -59,10 +61,18 @@ def _run(r: Row[Any]) -> Run:
                r.task_id)
 
 
+async def _find(s: AsyncSession, tenant_id: UUID, run_id: UUID) -> Run | None:
+    row = (await s.execute(text(f"SELECT {_COLS} FROM runs WHERE tenant_id = :t AND id = :id"),
+                           {"t": tenant_id, "id": run_id})).first()
+    return _run(row) if row else None
+
+
 class PgRunStore:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], jobs: JobsClient | None = None) -> None:
-        # jobs: arka plan koşusunu kuyruğa koyan istemci (yalnızca üretici; işçide gerekmez)
-        self._sessions, self._jobs = sessions, jobs
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], jobs: JobsClient | None = None,
+                 idempotency: IdempotencyFor | None = None) -> None:
+        # jobs: arka plan koşusunu kuyruğa koyan istemci (yalnızca üretici; işçide gerekmez); idempotency: koşuyla aynı
+        # işlemde yazılan `Idempotency-Key` kaydı (platform sözleşmesi, CY2)
+        self._sessions, self._jobs, self._idempotency = sessions, jobs, idempotency
 
     async def create(self, tenant_id: UUID, key_ref: str, key_alias: str | None, model: str, status: str,
                      input: dict[str, Any]) -> Run:
@@ -106,9 +116,15 @@ class PgRunStore:
                       input: dict[str, Any], key_sealed: str, files: dict[str, str], *, limit: int,
                       thread_id: UUID | None = None, command: dict[str, Any] | None = None, channel: str = "api",
                       task_id: UUID | None = None, reservation: Reservation | None = None) -> Run | None:
-        if reservation is not None:             # CY2 adım 5: anahtar bu işlemde ayrılacak; sessizce yok sayılmaz
-            raise NotImplementedError("koşuyla aynı işlemde idempotency anahtarı")
         async with tenant_session(self._sessions, tenant_id) as s:
+            keys = self._keys(s, tenant_id) if reservation is not None else None
+            if keys is not None and reservation is not None:
+                stored = await keys.reserve(reservation.scope, reservation.key, reservation.request_hash)
+                if stored is not None:                       # tekrar: kurum sınırına bakılmaz, ilk koşu döner
+                    first = await _find(s, tenant_id, UUID(stored["run_id"]))
+                    if first is None:
+                        raise AppError("run_not_found", 404, "Çalıştırma bulunamadı")
+                    return first
             # Kiracı başına sınır (background_runs_per_tenant): eşzamanlı iki istek sınırı bir aşabilir; kabul
             row = (await s.execute(text(f"""
                 INSERT INTO runs (tenant_id, id, thread_id, key_ref, key_alias, model, status, input, channel,
@@ -122,6 +138,11 @@ class PgRunStore:
                  "slug": _slug(model), "i": json.dumps(input, ensure_ascii=False), "ks": key_sealed,
                  "f": json.dumps(files) if files else None, "c": json.dumps(command) if command else None,
                  "lim": limit, "ch": channel, "task": task_id})).first()
+            if keys is not None and reservation is not None:
+                if row is None:                              # sınır dolu: koşu yok, anahtar da yok
+                    await keys.release(reservation.scope, reservation.key)
+                else:
+                    await keys.complete(reservation.scope, reservation.key, {"run_id": str(run_id)})
             if row is None:
                 return None
             await DbosJobs(s, self._client()).enqueue(run_job(tenant_id, run_id, thread_id=thread_id,
@@ -237,6 +258,11 @@ class PgRunStore:
             raise RuntimeError("koşu kuyruğu bağlanmadı (PgRunStore jobs)")
         return self._jobs
 
+    def _keys(self, s: AsyncSession, tenant_id: UUID) -> Idempotency:
+        if self._idempotency is None:
+            raise RuntimeError("idempotency kaydı bağlanmadı (PgRunStore idempotency)")
+        return self._idempotency(s, tenant_id)
+
     async def status(self, tenant_id: UUID, run_id: UUID) -> str | None:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(text("SELECT status, required_action FROM runs WHERE tenant_id = :t AND id = :id"),
@@ -245,9 +271,7 @@ class PgRunStore:
 
     async def find(self, tenant_id: UUID, run_id: UUID) -> Run | None:
         async with tenant_session(self._sessions, tenant_id) as s:
-            row = (await s.execute(text(f"SELECT {_COLS} FROM runs WHERE tenant_id = :t AND id = :id"),
-                                   {"t": tenant_id, "id": run_id})).first()
-        return _run(row) if row else None
+            return await _find(s, tenant_id, run_id)
 
     async def file(self, tenant_id: UUID, run_id: UUID, file_id: UUID) -> tuple[str, str, str] | None:
         async with tenant_session(self._sessions, tenant_id) as s:

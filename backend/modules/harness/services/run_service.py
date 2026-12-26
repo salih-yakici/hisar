@@ -34,7 +34,7 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.decision import wire
-from modules.harness.domain.run import ACTIVE, Run, key_ref, outcome_of, parse_request, public
+from modules.harness.domain.run import ACTIVE, Reservation, Run, key_ref, outcome_of, parse_request, public
 from modules.harness.ports import FileStore, RunIdempotency, RunStore, TenantLimits
 from modules.harness.services.run_result import EmptyAnswerError
 
@@ -83,14 +83,18 @@ class RunService:
     async def start(self, caller: CallerKey, body: object,
                     idempotency_key: str | None = None) -> Accepted | Done | Events:
         """`Idempotency-Key` (ANAYASA §5): aynı anahtarla aynı gövde ikinci kez koşu açmaz; koşunun güncel hâli döner.
-        Kapsam API anahtarı başına; kayıtta yalnızca koşu kimliği (içerik yok), 24 saat."""
+        Kapsam API anahtarı başına, görevde görev (anahtarı her tetikte değişir); kayıtta yalnızca koşu kimliği (içerik
+        yok), 24 saat. Arka planda anahtar koşu satırıyla aynı işlemde yazılır (`RunStore.enqueue`)."""
         _api_only(caller)
         if idempotency_key is None:
             return await self._start(caller, body)
         idempotency = self._idempotency
         if idempotency is None:
             raise AppError("validation_error", 422, "Idempotency-Key bu kurulumda desteklenmiyor")
-        t, scope = caller.tenant_id, f"runs.create:{key_ref(caller.key)}"
+        owner = f"task:{caller.task_id}" if caller.is_task and caller.task_id else key_ref(caller.key)
+        t, scope = caller.tenant_id, f"runs.create:{owner}"
+        if is_object(body) and body.get("background") is True:
+            return await self._start(caller, body, reservation=Reservation(scope, idempotency_key, _fingerprint(body)))
         stored = await idempotency.reserve(t, scope, idempotency_key, _fingerprint(body))
         if stored is not None:
             return Done(await self.get(caller, UUID(stored["run_id"])))
@@ -102,8 +106,8 @@ class RunService:
             raise
         return result
 
-    async def _start(self, caller: CallerKey, body: object,
-                     opened: Callable[[UUID], Awaitable[None]] | None = None) -> Accepted | Done | Events:
+    async def _start(self, caller: CallerKey, body: object, opened: Callable[[UUID], Awaitable[None]] | None = None,
+                     reservation: Reservation | None = None) -> Accepted | Done | Events:
         t = caller.tenant_id
         req = parse_request(body, await self._limits.get(t, Limit.API_RUN_FILES_MAX),
                             await self._limits.get(t, Limit.API_RUN_FILE_MAX_BYTES))
@@ -116,10 +120,9 @@ class RunService:
         if req.background:
             run_id = uuid.uuid4()
             run = await self.enqueue(caller, run_id, req.model, input,
-                                     {k: base64.b64encode(v).decode() for k, v in req.files.items()})
-            if opened is not None:
-                await opened(run.id)
-            return Accepted(public(run))
+                                     {k: base64.b64encode(v).decode() for k, v in req.files.items()},
+                                     reservation=reservation)
+            return Accepted(public(run)) if run.id == run_id else Done(public(run))      # tekrar: ilk koşu
         run = await self._store.create(t, key_ref(caller.key), caller.alias, req.model, "running", input)
         if opened is not None:            # koşu açıldı: tekrar gelen istek artık onu görür (yürütme sürerken de)
             await opened(run.id)
@@ -159,7 +162,7 @@ class RunService:
 
     async def enqueue(self, caller: CallerKey, run_id: UUID, model: str, input: dict[str, Any],
                       files: dict[str, str], *, thread_id: UUID | None = None,
-                      command: dict[str, Any] | None = None) -> Run:
+                      command: dict[str, Any] | None = None, reservation: Reservation | None = None) -> Run:
         """Arka plan koşusu: anahtar şifreli satırda, iş DBOS'ta (bölüm = görev ya da thread). Kurumun sınırı
         (`background_runs_per_tenant`) doluysa 429. Görev koşusu kendi thread'inde (AM2; OT O3 K5'teki ortak thread
         kalktı): önceki koşuların bağlamı taşınmaz, süreklilik görev belleğinde; thread saklanır (koşu dökümü),
@@ -172,7 +175,8 @@ class RunService:
                                         limit=await self._limits.get(t, Limit.BACKGROUND_RUNS_PER_TENANT),
                                         thread_id=thread_id, command=command,
                                         channel="task" if caller.is_task else "api",
-                                        task_id=UUID(caller.task_id) if caller.task_id else None)
+                                        task_id=UUID(caller.task_id) if caller.task_id else None,
+                                        reservation=reservation)
         if run is None:
             raise AppError("background_run_limit", 429, "Kurumun arka plan koşusu sınırı dolu; biri bitince dene")
         return run

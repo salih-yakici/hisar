@@ -26,7 +26,7 @@ class HttpTaskRuns:
         except httpx.HTTPError as exc:
             raise AppError("assistant_unavailable", 502, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") \
                 from None
-        if r.status_code != HTTPStatus.ACCEPTED:
+        if r.status_code not in (HTTPStatus.ACCEPTED, HTTPStatus.OK):       # 200: aynı tetiğin ilk koşusu (CY2)
             raise agent_error(r.status_code, response_json(r))
         return UUID(r.json()["id"])
 

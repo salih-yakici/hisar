@@ -1,5 +1,6 @@
 """ADR-048 gerçek SQL: araç kataloğu (portal yazar, ingest gömer, ajan okur ve sıralar), webhook teslim kaydı,
 arka plan koşusunun kuyruğa girmesi ve alınması (DBOS, H20 adım 7b); kiracı ayrımı."""
+import asyncio
 import uuid
 
 import pytest
@@ -9,13 +10,16 @@ from sqlalchemy.exc import DBAPIError
 from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
 from hisar_core.db import tenant_session
 from hisar_core.durable import make_client
+from hisar_core.errors import AppError
 from modules.connections.adapters.pg_mcp import PgMcpRepository
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.connections.contract import McpTool
 from modules.connections.workflows.tool_catalog import PgToolCatalogScope
 from modules.harness.adapters.pg_runs import PgRunStore
 from modules.harness.adapters.pg_webhooks import PgWebhooks
+from modules.harness.domain.run import Reservation
 from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_idempotency import PgIdempotency
 
 
 def _vec(i: int) -> list[float]:
@@ -138,6 +142,47 @@ async def test_background_run_is_queued_with_row_and_cleared_when_done(app_sessi
     async with ro_engine.connect() as conn:                                                # hisar_ro göremez
         with pytest.raises(DBAPIError):
             await conn.execute(text("SELECT key_sealed FROM runs LIMIT 1"))
+
+
+async def test_key_run_and_job_are_written_together_or_not_at_all(app_sessions, owner_engine, urls, tenants):
+    """CY2 K1: `Idempotency-Key`, koşu satırı ve iş tek işlemde. Tekrar (sınır dolu olsa da) ve yarışan istek ilk koşuyu
+    döner; sınıra takılan ya da ortada düşen istek anahtarı da bırakmaz; başka kurumun aynı anahtarı ayrıdır."""
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    client, broken = make_client(urls["app"], instances=WORKFLOW_CLASSES), make_client(urls["app"], instances={})
+    scope = f"runs.create:task:{uuid.uuid4()}"
+
+    async def enqueue(key, *, tenant=acme, limit=1000, body="h1", jobs=client):
+        rid = uuid.uuid4()
+        run = await PgRunStore(app_sessions, jobs, PgIdempotency).enqueue(
+            tenant, rid, "d" * 24, None, "assistant:x", {"messages": []}, "v1.k", {}, limit=limit,
+            reservation=Reservation(scope, key, body))
+        return run and (run.id, run.id == rid)
+
+    async def left(key):
+        async with tenant_session(app_sessions, acme) as s:
+            return (await s.execute(text("SELECT count(*) FROM idempotency_keys WHERE tenant_id = :t AND scope = :s "
+                                         "AND key = :k"), {"t": acme, "s": scope, "k": key})).scalar_one()
+
+    first, opened = await enqueue("tetik-01")
+    assert opened and await enqueue("tetik-01", limit=0) == (first, False)
+    with pytest.raises(AppError, match="idempotency_key_reused"):
+        await enqueue("tetik-01", body="h2")
+    assert (await enqueue("tetik-01", tenant=globex))[1]
+    assert await enqueue("tetik-02", limit=0) is None and await left("tetik-02") == 0
+    with pytest.raises(LookupError):                                       # iş kuyruğa giremedi: işlemin ortası
+        await enqueue("tetik-02", jobs=broken)
+    assert await left("tetik-02") == 0 and (await enqueue("tetik-02"))[1]
+    racing = await asyncio.gather(*(enqueue("tetik-03") for _ in range(4)))
+    assert len({rid for rid, _ in racing}) == 1 and sum(new for _, new in racing) == 1
+    client.destroy()
+    broken.destroy()
+    async with tenant_session(app_sessions, acme) as s:
+        stored = (await s.execute(text("SELECT response ->> 'run_id' FROM idempotency_keys WHERE tenant_id = :t "
+                                       "AND scope = :s"), {"t": acme, "s": scope})).scalars().all()
+    async with owner_engine.connect() as conn:
+        jobs = (await conn.execute(text("SELECT count(*) FROM dbos.workflow_status WHERE workflow_uuid = ANY(:ids)"),
+                                   {"ids": [f"run:{r}:start" for r in stored]})).scalar_one()
+    assert len(stored) == jobs == 3
 
 
 async def test_thread_runs_one_running_per_thread_limit_activity_and_delete(app_sessions, urls, tenants):
