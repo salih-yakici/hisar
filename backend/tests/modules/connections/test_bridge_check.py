@@ -97,7 +97,7 @@ async def test_failed_health_write_keeps_the_result(ops, caplog):
     svc, store, _ = _bridge(lambda _: httpx.Response(200, json={"GIZLI": 1}))
     store.broken = True
     with caplog.at_level(logging.INFO):
-        text, error = await svc.call(TENANT, CONN, "oku", {})
+        text, error, _ = await svc.call(TENANT, CONN, "oku", {})
     assert "GIZLI" in text and error is False
     assert "api_bridge.health_not_recorded" in caplog.text and "GIZLI" not in caplog.text
 

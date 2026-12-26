@@ -16,6 +16,7 @@ from hisar_core.limits import Limit
 from modules.connections.adapters.http_caller import HttpApiCaller
 from modules.connections.api import bridge_admin as admin
 from modules.connections.api import bridge_mcp as mcp
+from modules.connections.contract import MCP_NO_REPLY, MCP_OUTCOME_META
 from modules.connections.domain.api_tools import bridge_token, manual_operation
 from modules.connections.ports import ApiCall, ApiTarget
 from modules.connections.services.bridge import BridgeService
@@ -134,6 +135,48 @@ async def test_list_and_call_through_mcp(app):
             assert (await other.list_tools()).tools == []                                   # başka bağlantı boş
 
 
+class Broken(httpx.AsyncByteStream):
+    async def __aiter__(self):
+        yield b'{"id"'
+        raise httpx.ReadError("x")
+
+
+@pytest.mark.parametrize(("answer", "marked", "health"), [
+    *((e("x"), False, "unreachable") for e in (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout,
+                                               httpx.ProxyError)),
+    *((e("x"), True, "unreachable") for e in (httpx.ReadTimeout, httpx.WriteTimeout, httpx.ReadError,
+                                              httpx.WriteError, httpx.RemoteProtocolError)),
+    (httpx.Response(201, stream=Broken()), True, "unreachable"),        # yanıt yarıda koptu
+    (httpx.Response(400, text="gun zorunlu"), False, None), (httpx.Response(503, text="bakım"), False, "unreachable"),
+    (httpx.Response(504), False, "unreachable"), (httpx.Response(201, json={"id": 7}), False, "ok")])
+async def test_only_a_sent_and_unanswered_request_is_marked(app, answer, marked, health):
+    """CY2 Y1 (D4, G2): istek gittiyse ve cevap gelmediyse `no_reply`; gitmeyen istek ve sistemin kendi hatası işaretsiz.
+    Tek dış çağrı; sağlık kaydı değişmez."""
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    store = Store()
+    app.state.bridge = BridgeService(store, HttpApiCaller(httpx.AsyncClient(transport=httpx.MockTransport(handler))),
+                                     Limits())
+    async with app.state.mcp.run(), mcp_session(app) as session:
+        out = await session.call_tool("talep_olustur", {"body": {"gun": 3}})
+    assert (out.meta or {}).get(MCP_OUTCOME_META) == (MCP_NO_REPLY if marked else None)
+    assert len(calls) == 1 and out.isError is (health != "ok")
+    assert [h.status for _, h, _ in store.recorded] == ([health] if health else [])
+
+
+async def test_unsent_request_is_not_marked(app):
+    async with app.state.mcp.run(), mcp_session(app) as session:
+        for name, arguments in (("talep_olustur", {}), ("talep_sil", {"id": "1"}), ("yok", {})):
+            out = await session.call_tool(name, arguments)
+            assert out.isError and not out.meta
+    assert app.state.seen == []
+
+
 async def test_too_long_list_and_dot_segments_send_nothing(monkeypatch):
     """A-T7, G-T7: sınırı aşan liste kesilmez, yol dışına çıkan değer gitmez; müşteri sistemine istek yok."""
     seen: list[httpx.Request] = []
@@ -141,9 +184,9 @@ async def test_too_long_list_and_dot_segments_send_nothing(monkeypatch):
         "method": "get", "path": "/stok", "name": "stok", "description": "Ürün kodlarına göre güncel stok miktarını verir.",
         "params": [{"name": "kod", "in": "query", "type": "array"}]})])
     bridge = BridgeService(Store(), HttpApiCaller(httpx.AsyncClient(transport=customer(seen))), Limits())
-    text, error = await bridge.call(TENANT, CONN, "stok", {"kod": ["x"] * 51})
+    text, error, _ = await bridge.call(TENANT, CONN, "stok", {"kod": ["x"] * 51})
     assert error and "en çok 50 değer" in text
-    text, error = await bridge.call(TENANT, CONN, "izin_bakiyesi", {"no": "%2e%2e"})
+    text, error, _ = await bridge.call(TENANT, CONN, "izin_bakiyesi", {"no": "%2e%2e"})
     assert error and seen == []
 
 

@@ -24,6 +24,7 @@ from starlette.types import Receive, Scope, Send
 
 from hisar_core.errors import AppError
 from modules.connections.api.bridge_deps import check_connection_token
+from modules.connections.contract import MCP_NO_REPLY, MCP_OUTCOME_META
 from modules.connections.services.bridge import BridgeService
 
 _TARGET: ContextVar[tuple[UUID, UUID, BridgeService]] = ContextVar("bridge_target")
@@ -41,10 +42,11 @@ def _server() -> Server:
     async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
         tenant_id, connection_id, svc = _TARGET.get()
         try:
-            text, error = await svc.call(tenant_id, connection_id, name, arguments or {})
+            text, error, no_reply = await svc.call(tenant_id, connection_id, name, arguments or {})
         except AppError as exc:                   # bizim kuralımız (yıkıcı işlem, bilinmeyen araç): Türkçe mesaj
-            text, error = exc.message, True
-        return types.CallToolResult(content=[types.TextContent(type="text", text=text)], isError=error)
+            text, error, no_reply = exc.message, True, False
+        return types.CallToolResult(content=[types.TextContent(type="text", text=text)], isError=error,
+                                    _meta={MCP_OUTCOME_META: MCP_NO_REPLY} if no_reply else None)
 
     return server
 

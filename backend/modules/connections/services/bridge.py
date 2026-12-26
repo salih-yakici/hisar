@@ -19,7 +19,7 @@ from modules.connections.domain import api_tools
 from modules.connections.domain import health as rules
 from modules.connections.domain.api_tools import Operation, Request
 from modules.connections.domain.health import HealthReason
-from modules.connections.ports import ApiCall, ApiCaller, ApiCheck, ApiStore, ApiTarget
+from modules.connections.ports import ApiCall, ApiCaller, ApiCheck, ApiStore, ApiTarget, NoReplyError
 from modules.platform.contract import TenantLimits
 
 log = logging.getLogger("hisar.api_bridge")
@@ -40,8 +40,9 @@ class BridgeService:
         return [api_tools.mcp_tool(op) for op in await self._store.operations(tenant_id, connection_id)]
 
     async def call(self, tenant_id: UUID, connection_id: UUID, name: str,
-                   arguments: dict[str, Any]) -> tuple[str, bool]:
-        """(metin, hata mı). Bağlı sistemin hatası modele metin olarak gider; bizim hatamız AppError.
+                   arguments: dict[str, Any]) -> tuple[str, bool, bool]:
+        """(metin, hata mı, istek gitti ama cevap gelmedi mi). Bağlı sistemin hatası modele
+        metin olarak gider; bizim hatamız AppError.
 
         Son söz köprünündür (ADR-051 eki): bağlantı onaylı ve uç bu an açık listede değilse istek gitmez — asistan
         koşarken kapatılan ya da silinen uç çalışmaz. Sonuç, ucun durumunu günceller."""
@@ -51,7 +52,7 @@ class BridgeService:
         if not found.opened:
             raise AppError("not_found", 404, "Bu işlem asistanlara açık değil")
         limits = await self._limits.effective(tenant_id)
-        text, error, health = await self._run(found, arguments, limits)
+        text, error, no_reply, health = await self._run(found, arguments, limits)
         if health is not None:
             try:
                 await self._store.record_health(tenant_id, connection_id, found.operation, health,
@@ -59,7 +60,7 @@ class BridgeService:
             except Exception:                                # durum yazılamadı: aracın sonucu bozulmaz
                 log.warning("api_bridge.health_not_recorded", extra={"status": health.status, "error": health.reason},
                             exc_info=True)
-        return text, error
+        return text, error, no_reply
 
     async def try_read(self, tenant_id: UUID, connection_id: UUID, name: str,
                        arguments: dict[str, Any]) -> tuple[str, bool]:
@@ -67,31 +68,33 @@ class BridgeService:
         found = _callable(await self._store.call(tenant_id, connection_id, name))
         if found.operation.kind != OperationKind.READ:
             raise AppError("api_call_invalid", 422, "Yalnızca okuma işlemleri denenebilir")
-        text, error, _ = await self._run(found, arguments, await self._limits.effective(tenant_id))
+        text, error, _, _ = await self._run(found, arguments, await self._limits.effective(tenant_id))
         return text, error
 
     async def _run(self, found: ApiCall, arguments: dict[str, Any],
-                   limits: Mapping[Limit, int]) -> tuple[str, bool, Health | None]:
-        """(metin, hata mı, sistemin görülen durumu); istek gitmediyse ya da yanıt durumu söylemiyorsa None."""
+                   limits: Mapping[Limit, int]) -> tuple[str, bool, bool, Health | None]:
+        """(metin, hata mı, cevap gelmedi mi, sistemin görülen durumu); durum, istek gitmediyse ya da yanıt
+        söylemiyorsa None."""
         op = found.operation
         try:
             request = api_tools.build_request(op, arguments, found.target.base_url)
         except AppError as exc:
-            return f"[hata] {exc.message}", True, None
+            return f"[hata] {exc.message}", True, False, None
         started = time.monotonic()
         try:
             response = await self._caller.send(request, found.target, float(limits[Limit.API_CALL_TIMEOUT_S]),
                                                limits[Limit.API_RESPONSE_MAX_BYTES])
         except AppError as exc:
             log.info("api_bridge.call", extra={"operation": op.name, "ok": False, "error": exc.code})
-            return (f"[hata] Sisteme ulaşılamadı ({exc.message})", True,
+            return (f"[hata] Sisteme ulaşılamadı ({exc.message})", True, isinstance(exc, NoReplyError),
                     rules.of_failure(exc.code, _ms(started), HealthSource.USE))
         ms = _ms(started)
         text, error = api_tools.render_response(response.status, response.content_type, response.body,
                                                 OUTPUT_LIMIT)
         log.info("api_bridge.call", extra={"operation": op.name, "status": response.status, "ok": not error,
                                            "ms": ms})
-        return text, error, rules.of_response(response.status, ms, limits[Limit.CONNECTION_SLOW_MS], HealthSource.USE)
+        return (text, error, False,
+                rules.of_response(response.status, ms, limits[Limit.CONNECTION_SLOW_MS], HealthSource.USE))
 
     async def check(self, tenant_id: UUID, connection_id: UUID) -> ApiCheck:
         """"Şimdi denetle": okuyan GET uçları kayıtlı örnekleriyle denenir, durumları yazılır. Toplam süre

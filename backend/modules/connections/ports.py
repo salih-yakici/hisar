@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
 
+from hisar_core.errors import AppError
 from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit
 from modules.connections.contract import (
@@ -362,8 +363,14 @@ class ApiStore(Protocol):
         ...
 
 
+class NoReplyError(AppError):
+    """İstek gönderildi, cevap gelmedi: sistem işlemi yapmış olabilir. Kod ve durum gitmeyen istekle aynı."""
+
+
 class ApiCaller(Protocol):
-    async def send(self, request: Request, target: ApiTarget, timeout_s: float, max_bytes: int) -> ApiResponse: ...
+    async def send(self, request: Request, target: ApiTarget, timeout_s: float, max_bytes: int) -> ApiResponse:
+        """Cevap alınamazsa AppError; istek gönderildikten sonraysa `NoReplyError`."""
+        ...
 
     async def fetch(self, url: str, max_bytes: int) -> bytes: ...
 
