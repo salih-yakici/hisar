@@ -3,6 +3,7 @@ arka plan koşusunun kuyruğa girmesi ve alınması (DBOS, H20 adım 7b); kirac�
 import asyncio
 import uuid
 
+import anyio
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -15,8 +16,10 @@ from modules.connections.adapters.pg_mcp import PgMcpRepository
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.connections.contract import McpTool
 from modules.connections.workflows.tool_catalog import PgToolCatalogScope
+from modules.harness.adapters.pg_pending_actions import PgPendingActions
 from modules.harness.adapters.pg_runs import PgRunStore
 from modules.harness.adapters.pg_webhooks import PgWebhooks
+from modules.harness.domain.four_eyes import WriteOutcome
 from modules.harness.domain.run import Reservation
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
@@ -216,3 +219,75 @@ async def test_thread_runs_one_running_per_thread_limit_activity_and_delete(app_
     assert [r.id for r in await store.thread_runs(acme, thread, key, 10, 0)] == [queued.id]
     assert await store.enqueue(acme, uuid.uuid4(), key, None, "assistant:x", {}, "v1.k", {}, limit=1) is None
     client.destroy()
+
+
+async def test_unfinished_run_turns_its_open_writes_into_no_reply(app_sessions, urls, tenants):
+    """CY2 Y5: koşu iptal edildiğinde ya da yarım kaldığında, kendi başlattığı ve sonucu yazılmamış yazmalar aynı
+    işlemde `no_reply` olur. Biten yazma, önceki koşunun satırı ve başka hata kodu etkilenmez; geç gelen gerçek sonuç
+    `no_reply`'ın yerine geçer."""
+    acme, key = tenants["acme"]["tenant"], "f" * 24
+    client = make_client(urls["app"], instances=WORKFLOW_CLASSES)
+    store, actions = PgRunStore(app_sessions, client), PgPendingActions(app_sessions, PgAuditLog)
+
+    async def write(thread, call, outcome=None):
+        await actions.record_auto(acme, "api:x", "x", "crm", "kayit_ac", thread_id=thread, tool_call_id=call)
+        row = await actions.find(acme, thread, call)
+        if outcome:
+            await actions.finish(acme, row.id, outcome)
+        return row.id
+
+    async def outcomes(thread, *calls):
+        return [(await actions.find(acme, thread, c)).outcome for c in calls]
+
+    async def here(thread):
+        return await store.start_thread_run(acme, uuid.uuid4(), thread, key, None, "assistant:x", {"messages": []})
+
+    ends = {"iptal": ("cancelled", "cancelled"), "yarim": ("failed", "interrupted"), "hata": ("failed", "agent_busy"),
+            "bitti": ("completed", None)}
+    for name, (status, code) in ends.items():
+        thread = uuid.uuid4()
+        await write(str(thread), "eski")                                   # önceki koşunun (göçten önceki) satırı
+        run = await here(thread)
+        await write(str(thread), "acik")
+        await write(str(thread), "tamam", WriteOutcome.DONE)
+        await store.update(acme, run.id, status, error_code=code)
+        lost = "no_reply" if name in ("iptal", "yarim") else None
+        assert await outcomes(str(thread), "eski", "acik", "tamam") == [None, lost, "done"], name
+    thread = uuid.uuid4()                                                  # süreç düştü: sonraki istek bayat koşuyu kapatır
+    async with tenant_session(app_sessions, acme) as s:
+        await s.execute(text("""INSERT INTO runs (tenant_id, thread_id, key_ref, model, status, channel, created_at,
+                                                  updated_at)
+                                VALUES (:t, :th, :k, 'assistant:x', 'running', 'api', now() - interval '2 hours',
+                                        now() - interval '2 hours')"""), {"t": acme, "th": thread, "k": key})
+    late = await write(str(thread), "acik")
+    assert await here(thread) is not None and await outcomes(str(thread), "acik") == ["no_reply"]
+    await actions.finish(acme, late, WriteOutcome.DONE)
+    assert await outcomes(str(thread), "acik") == ["done"]
+    rid = uuid.uuid4()                                                     # thread'siz arka plan: thread koşunun kendisi
+    await store.enqueue(acme, rid, key, None, "assistant:x", {}, "v1.k", {}, limit=1000)
+    await store.claim(acme, rid)
+    await write(str(rid), "acik")
+    await store.update(acme, rid, "cancelled", error_code="cancelled")
+    assert await outcomes(str(rid), "acik") == ["no_reply"]
+    client.destroy()
+
+
+async def test_dropped_request_still_records_its_run_and_open_write(app_sessions, tenants):
+    """CY2 Y5 (G5): istemci kopunca Starlette isteği anyio ile iptal eder; sonraki her bekleme de iptal olur. Koşunun
+    durumu ve açık yazmasının sonucu yine yazılır."""
+    acme, thread = tenants["acme"]["tenant"], uuid.uuid4()
+    store, actions = PgRunStore(app_sessions), PgPendingActions(app_sessions, PgAuditLog)
+    run = await store.start_thread_run(acme, uuid.uuid4(), thread, "f" * 24, None, "assistant:x", {})
+    await actions.record_auto(acme, "api:x", "x", "crm", "kayit_ac", thread_id=str(thread), tool_call_id="acik")
+
+    async def request():
+        try:
+            await asyncio.sleep(3600)
+        finally:
+            await store.update(acme, run.id, "cancelled", error_code="cancelled")
+    async with anyio.create_task_group() as group:
+        group.start_soon(request)
+        await asyncio.sleep(0)
+        group.cancel_scope.cancel()
+    assert await store.status(acme, run.id) == "cancelled"
+    assert (await actions.find(acme, str(thread), "acik")).outcome == "no_reply"

@@ -165,6 +165,26 @@ def outcome_of(completion_metadata: dict[str, Any],
     return "completed", output, None
 
 
+def failed_output(steps: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Hatayla biten koşunun çıktısı: yalnız o ana kadarki adımlar — yapılmış yazma görünür (CY2). Metin yazılmaz
+    (engellenmiş cevap olabilir); adım yoksa çıktı da yok."""
+    return outcome_of({"steps": steps}, "")[1] if steps else None
+
+
+def run_chat_body(run: Run, command: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Ajan döngüsünün gövdesi koşunun girdisinden; devamda karar `hisar_action`."""
+    body: dict[str, Any] = {"model": run.model, "messages": run.input["messages"], "metadata": {}}
+    if run.input.get("collection_ids"):
+        body["metadata"]["collection_ids"] = run.input["collection_ids"]
+    if run.input.get("max_tokens"):
+        body["max_tokens"] = run.input["max_tokens"]
+    if run.input.get("user"):                           # son kullanıcı (8d)
+        body["user"] = run.input["user"]
+    if command is not None:
+        body["metadata"]["hisar_action"] = command["action"]
+    return body
+
+
 def public(run: Run) -> dict[str, Any]:
     """Dış görünüm (anahtar izi dönmez)."""
     return {"id": str(run.id), "object": "run", "model": run.model, "status": run.status,

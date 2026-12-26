@@ -23,12 +23,12 @@ from modules.conversations.contract import Thread
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Stream
-from modules.harness.domain.run import ACTIVE, Run, key_ref, outcome_of
+from modules.harness.domain.run import ACTIVE, Run, failed_output, key_ref, outcome_of, run_chat_body
 from modules.harness.domain.run_stream import single_parts
 from modules.harness.domain.thread_run import AP_STATUS, parse_thread_run, run_out
 from modules.harness.ports import RunStore, TenantLimits, Webhooks
 from modules.harness.services.gate_lease import run_limit_s
-from modules.harness.services.run_service import RunService, run_chat_body
+from modules.harness.services.run_service import RunService
 from modules.harness.services.thread_service import ThreadService
 
 JOIN_POLL_S = 1.0
@@ -151,6 +151,7 @@ class ThreadRunService:
         """İstek sürecindeki akış: koşucunun Agent Protocol olayları; `metadata` koşu ve thread kimliğiyle, son
         `values` thread'in durumuyla. Koşunun sonucu `values` ya da `error` olayından yazılır."""
         settled = False
+        steps: list[dict[str, Any]] = []
         try:
             outcome = await self._handle(caller, chat | {"stream": True}, run_id=run.id, thread=str(run.thread_id),
                                          protocol="agent")
@@ -169,19 +170,24 @@ class ThreadRunService:
                         yield _event("values", await self._values(caller, done) | {"hisar": data.get("hisar")})
                     elif name == "error":
                         await self._runs.settle(await self._store.update(
-                            run.tenant_id, run.id, "failed", error_code=str(data.get("error") or "internal_error")))
+                            run.tenant_id, run.id, "failed", failed_output(steps),
+                            error_code=str(data.get("error") or "internal_error")))
                         settled = True
                         yield _event(name, data)
                     else:
+                        if name == "custom" and data.get("type") == "step":
+                            steps.append({k: v for k, v in data.items() if k != "type"})
                         yield _event(name, data)
         except AppError as exc:
-            await self._runs.settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=exc.code))
+            await self._runs.settle(await self._store.update(run.tenant_id, run.id, "failed", failed_output(steps),
+                                                             error_code=exc.code))
             settled = True
             yield _event("error", {"error": exc.code, "message": exc.message})
             yield _event("end", None)
         finally:
             if not settled:                    # istemci koptu ya da akış yarıda bitti: sonuç bilinmiyor
-                await self._store.update(run.tenant_id, run.id, "failed", error_code="interrupted")
+                await self._store.update(run.tenant_id, run.id, "failed", failed_output(steps),
+                                         error_code="interrupted")
 
     def _join_stream(self, caller: CallerKey, run: Run) -> AsyncIterator[bytes]:
         """Sıradaki (arka plan) koşuya bağlanan akış: yeniden bağlanmayla aynı (K7a)."""

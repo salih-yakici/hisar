@@ -41,7 +41,8 @@ def call_outcome_source(call_id: str) -> str:
 def run_source(run: dict[str, Any]) -> str:
     """Koşu olayının kaynak anahtarı: koşu, durum ve onayda bekleyen işlem. Kurtarılan iş aynı bildirimi ikinci kez
     açmaz; aynı koşunun sonraki onayı yeni bir olaydır (CY2)."""
-    action: dict[str, Any] = (run.get("required_action") or {}).get("action") or {}
+    required: dict[str, Any] = run.get("required_action") or {}
+    action: dict[str, Any] = required.get("action") or {}
     return f"run:{run['id']}:{run['status']}:{action.get('id') or ''}"
 
 

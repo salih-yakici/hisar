@@ -5,6 +5,7 @@ import json
 import uuid
 from dataclasses import replace
 
+import anyio
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -389,3 +390,29 @@ async def test_follow_up_after_unexecuted_write_is_replaced(decision, client):
     assert second["messages"][-1]["content"] == WRITE_NOT_DONE
     saved = (await world.saver.aget_tuple({"configurable": {"thread_id": tid}})).checkpoint["channel_values"]
     assert not any(EXECUTED_WRITE in m.additional_kwargs for m in saved["messages"] if isinstance(m, ToolMessage))
+
+
+async def test_dropped_stream_is_recorded_as_interrupted_with_its_steps():
+    """CY2 Y5, A4: akış ortasında istemci kopar (anyio iptali) → koşu `interrupted`, yapılmış adım kayıtta."""
+    from modules.harness.domain.chat import Stream
+    from modules.harness.domain.run_stream import AgentProtocolParts
+    world, parts = World(ScriptedModel()), AgentProtocolParts()
+    async with anyio.create_task_group() as group:
+        async def chunks():
+            yield parts.step({"type": "step", "tool": "mcp:Jira/createJiraIssue", "ok": True, "arguments": ARGS})
+            group.cancel_scope.cancel()
+            await asyncio.sleep(3600)
+
+        async def handle(caller, body, **kw):
+            return Stream(chunks())
+        world.handle = handle
+        runs, _ = world.service()
+        tid = await world.thread()
+
+        async def read():
+            async for _ in await runs.stream(API, tid, ask("Aç")):
+                pass
+        group.start_soon(read)
+    (run,) = world.store.rows.values()
+    assert (run.status, run.error_code) == ("failed", "interrupted")
+    assert run.output["steps"] == [{"tool": "mcp:Jira/createJiraIssue", "ok": True, "arguments": ARGS}]

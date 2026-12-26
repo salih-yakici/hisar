@@ -34,9 +34,20 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.decision import wire
-from modules.harness.domain.run import ACTIVE, Reservation, Run, key_ref, outcome_of, parse_request, public
+from modules.harness.domain.run import (
+    ACTIVE,
+    Reservation,
+    Run,
+    failed_output,
+    key_ref,
+    outcome_of,
+    parse_request,
+    public,
+    run_chat_body,
+)
+from modules.harness.domain.run_stream import chunk_payloads
 from modules.harness.ports import FileStore, RunIdempotency, RunStore, TenantLimits
-from modules.harness.services.run_result import EmptyAnswerError
+from modules.harness.services.run_result import RunError, completion
 
 log = logging.getLogger("hisar.runs")
 RUN_STALE = timedelta(minutes=45)        # istek sürecindeki koşu (senkron / akış): ağ geçidi süresinden çok uzun
@@ -236,8 +247,11 @@ class RunService:
                 await self._store.update(run.tenant_id, run.id, "cancelled", error_code="cancelled")
             raise
         except AppError as exc:
-            run = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=exc.code))
-            await _release(exc.result.release if isinstance(exc, EmptyAnswerError) else None)
+            result = exc.result if isinstance(exc, RunError) else None       # yapılmış adımlar kayda geçer (CY2)
+            steps: list[dict[str, Any]] = completion(run.model, result)["metadata"]["steps"] if result else []
+            run = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", failed_output(steps),
+                                                              error_code=exc.code))
+            await _release(result.release if result is not None else None)
             if raise_errors:
                 raise
             return run
@@ -264,19 +278,22 @@ class RunService:
         run.requires_action | run.failed."""
         yield _event("run.created", public(run))
         text: list[str] = []
+        steps: list[dict[str, Any]] = []
         meta: dict[str, Any] = {}
         try:
             outcome = await self._handle(caller, chat | {"stream": True}, run_id=run.id, inline_files=files)
             chunks = outcome.chunks if isinstance(outcome, Stream) else _single(outcome)
             async for raw in chunks:
-                for payload in _payloads(raw):
+                for payload in chunk_payloads(raw):
                     if "error" in payload:
                         err = payload["error"] if is_object(payload["error"]) else {}
                         failed = await self.settle(await self._store.update(
-                            run.tenant_id, run.id, "failed", error_code=str(err.get("code") or "internal_error")))
+                            run.tenant_id, run.id, "failed", failed_output(steps),
+                            error_code=str(err.get("code") or "internal_error")))
                         yield _event("run.failed", public(failed))
                         return
                     if is_object(payload.get("hisar")) and payload["hisar"].get("type") == "step":
+                        steps.append({k: v for k, v in payload["hisar"].items() if k != "type"})
                         yield _event("run.step", {"run_id": str(run.id), "step": payload["hisar"]})
                     for choice in payload.get("choices") or ():
                         part: dict[str, Any] = choice.get("delta") or {}
@@ -287,7 +304,8 @@ class RunService:
                     if is_object(payload.get("metadata")):
                         meta = payload["metadata"]
         except AppError as exc:
-            failed = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=exc.code))
+            failed = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", failed_output(steps),
+                                                                error_code=exc.code))
             yield _event("run.failed", public(failed))
             return
         status, output, required = outcome_of(meta, str(meta.get("answer") or "".join(text)))
@@ -363,33 +381,8 @@ def _api_only(caller: CallerKey) -> None:
         raise AppError("forbidden", 403, "Çalıştırma API'si yalnızca kurumun API anahtarıyla")
 
 
-def run_chat_body(run: Run, command: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Ajan döngüsünün gövdesi koşunun girdisinden; devamda karar `hisar_action`."""
-    body: dict[str, Any] = {"model": run.model, "messages": run.input["messages"], "metadata": {}}
-    if run.input.get("collection_ids"):
-        body["metadata"]["collection_ids"] = run.input["collection_ids"]
-    if run.input.get("max_tokens"):
-        body["max_tokens"] = run.input["max_tokens"]
-    if run.input.get("user"):                           # son kullanıcı (8d)
-        body["user"] = run.input["user"]
-    if command is not None:
-        body["metadata"]["hisar_action"] = command["action"]
-    return body
-
-
 def _event(name: str, data: dict[str, Any]) -> bytes:
     return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n".encode()
-
-
-def _payloads(raw: bytes) -> list[dict[str, Any]]:
-    out: list[dict[str, Any]] = []
-    for line in raw.decode("utf-8", errors="replace").splitlines():
-        if line.startswith("data: ") and line[6:].strip() != "[DONE]":
-            try:
-                out.append(json.loads(line[6:]))
-            except ValueError:
-                continue
-    return out
 
 
 async def _single(outcome: ChatOutcome) -> AsyncIterator[bytes]:

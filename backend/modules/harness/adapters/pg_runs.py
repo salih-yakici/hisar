@@ -12,6 +12,7 @@ import json
 from typing import Any, Literal
 from uuid import UUID
 
+import anyio
 from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -20,6 +21,7 @@ from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs, JobsClient
 from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
+from modules.harness.adapters.pg_pending_actions import interrupt_writes
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.assistant import ASSISTANT_PREFIX
 from modules.harness.domain.run import Claimed, Reservation, Run
@@ -34,6 +36,7 @@ _CLEAR = ("key_sealed = CASE WHEN :st IN ('pending', 'running') THEN key_sealed 
           "input_files = CASE WHEN :st IN ('pending', 'running') THEN input_files END, "
           "command = CASE WHEN :st IN ('pending', 'running') THEN command END")
 STALE = "45 minutes"     # istek sürecindeki koşu bu süreden uzun running ise süreç düşmüştür (RUN_STALE ile aynı)
+INTERRUPTED = "interrupted"     # istek sürecinde yarım kalan koşunun hata kodu
 _TO_DB = {"queued": "pending", "running": "running", "requires_action": "interrupted", "completed": "success",
           "failed": "error", "cancelled": "interrupted"}
 _FROM_DB = {"pending": "queued", "running": "running", "success": "completed", "error": "failed"}
@@ -101,6 +104,14 @@ class PgRunStore:
 
     async def update(self, tenant_id: UUID, run_id: UUID, status: str, output: dict[str, Any] | None = None,
                      required_action: dict[str, Any] | None = None, error_code: str | None = None) -> Run:
+        """Koşunun durumu; iptal edilmiş kapsamda da tamamlanır (`Gate.leave` gibi): istemci koptuğunda Starlette isteği
+        anyio ile iptal eder, korumasız yazma yarıda kalır, koşu `running` ve açık yazması sonuçsuz görünürdü (CY2)."""
+        with anyio.CancelScope(shield=True):
+            return await self._update(tenant_id, run_id, status, output, required_action, error_code)
+        raise RuntimeError("koşu durumu yazılmadı")     # kapsam hiç iptal edilmez: buraya düşülmez (tip denetimi)
+
+    async def _update(self, tenant_id: UUID, run_id: UUID, status: str, output: dict[str, Any] | None,
+                      required_action: dict[str, Any] | None, error_code: str | None) -> Run:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(text(f"""
                 UPDATE runs SET status = :st, output = coalesce(CAST(:o AS jsonb), output),
@@ -110,6 +121,8 @@ class PgRunStore:
                  "o": json.dumps(output, ensure_ascii=False) if output is not None else None,
                  "ra": json.dumps(required_action, ensure_ascii=False) if required_action else None,
                  "e": error_code})).one()
+            if status == AgentRunStatus.CANCELLED or error_code == INTERRUPTED:    # yarım kaldı: açık yazmaları (CY2)
+                await interrupt_writes(s, tenant_id, str(row.thread_id or run_id), row.created_at)
         return _run(row)
 
     async def enqueue(self, tenant_id: UUID, run_id: UUID, key_ref: str, key_alias: str | None, model: str,
@@ -154,11 +167,13 @@ class PgRunStore:
         try:
             async with tenant_session(self._sessions, tenant_id) as s:
                 # İstek sürecinde yarım kalmış koşu (süreç düştü) thread'i kilitlemesin: bayatsa hata (interrupted)
-                await s.execute(text("""
-                    UPDATE runs SET status = 'error', error_code = 'interrupted'
+                stale = await s.execute(text("""
+                    UPDATE runs SET status = 'error', error_code = :code
                      WHERE tenant_id = :t AND thread_id = :th AND status = 'running' AND key_sealed IS NULL
-                       AND updated_at < now() - CAST(:stale AS interval)"""),
-                    {"t": tenant_id, "th": thread_id, "stale": STALE})
+                       AND updated_at < now() - CAST(:stale AS interval) RETURNING created_at"""),
+                    {"t": tenant_id, "th": thread_id, "stale": STALE, "code": INTERRUPTED})
+                for since in stale.scalars().all():
+                    await interrupt_writes(s, tenant_id, str(thread_id), since)
                 row = (await s.execute(text(f"""
                     INSERT INTO runs (tenant_id, id, thread_id, key_ref, key_alias, model, status, input, channel,
                                       assistant_slug)

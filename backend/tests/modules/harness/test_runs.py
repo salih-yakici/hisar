@@ -324,6 +324,40 @@ async def test_worker_that_dies_before_the_notice_leaves_it_to_recovery_once():
     assert await worker(alive).execute_queued(API.tenant_id, cancelled) == "skipped" and len(hooks.deliveries) == 1
 
 
+async def test_failed_run_keeps_the_steps_it_has_done():
+    """CY2 A4: yazma yapıldıktan sonra hata alan koşunun `output.steps`'i dolu (senkron, arka plan ve akış); metin ve
+    ileti yazılmaz. Adımsız hatada çıktı yok."""
+    store, body = Store(), {"model": "assistant:jira-asistani", "input": "aç"}
+
+    def wrote(*tail):
+        model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), *tail)
+        return service(lambda caller, b, **kw: runner(model, AUTO_DEF).handle(caller, b, **kw), store)
+
+    def shown(output):
+        assert output["text"] == "" and output["sources"] == output["files"] == []
+        return [(s["tool"], s["ok"], "type" in s) for s in output["steps"]]
+    write = [("mcp:Atlassian Cloud/createJiraIssue", True, False)]
+    with pytest.raises(AppError) as exc:
+        await wrote(answer("")).start(API, body)
+    assert exc.value.code == "empty_answer"
+    (run,) = store.rows.values()
+    assert run.status == "failed" and shown(run.output) == write
+    svc = wrote(answer(""))
+    rid = uuid.UUID((await svc.start(API, body | {"background": True})).run["id"])
+    assert await svc.execute_queued(API.tenant_id, rid) == "failed"
+    assert shown((await svc.get(API, rid))["output"]) == write
+    out = await wrote(answer("")).start(API, body | {"stream": True})
+    raw = b"".join([c async for c in out.chunks]).decode()
+    failed = json.loads(raw.split("event: run.failed\ndata: ")[1].splitlines()[0])
+    assert shown(failed["output"]) == write and failed["error"] == {"code": "empty_answer"}
+
+    async def refuses(caller, b, **kw):
+        raise AppError("agent_busy", 429, "x")
+    with pytest.raises(AppError):
+        await service(refuses, store).start(API, body)
+    assert list(store.rows.values())[-1].output is None
+
+
 async def test_task_run_is_queued_in_task_channel_with_task_id():
     """OT O1: görev anahtarıyla arka plan koşusu `task` kanalında, görev kimliğiyle (görev geçmişi)."""
     store = Store()
