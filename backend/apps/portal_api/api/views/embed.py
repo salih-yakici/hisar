@@ -171,7 +171,8 @@ def _done_payload(event: ChatAnswer) -> dict[str, Any]:
         p = event.pending_action
         payload["pending_action"] = {"id": str(p.id), "connection": p.connection, "tool": p.tool,
                                      "arguments": p.arguments, "expires_at": p.expires_at.isoformat(),
-                                     **({"via": list(p.via)} if p.via else {})}
+                                     **({"via": list(p.via)} if p.via else {}),
+                                     **({"outcome_unknown_before": True} if p.outcome_unknown_before else {})}
     if event.action is not None:
         payload["action"] = {"id": str(event.action.id), "status": event.action.status}
     if event.files:

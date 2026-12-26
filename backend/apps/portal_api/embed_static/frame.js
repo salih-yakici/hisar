@@ -17,6 +17,7 @@
     skill: "Reading instructions…",
     approval: "Your approval is needed: {tool}", approve: "Approve", reject: "Cancel",
     via: "Sub-assistant {name} wants to do this",
+    unknown: ["This action may have already been done.", " The previous attempt timed out and the system did not respond."],
     approved: "Approved", rejected: "Cancelled", files: "Files", download: "Download",
     renewing: "Renewing the session…", generic: "Something went wrong; try again.",
     dry: "DRY RUN: {tools} was not sent to the real system (preview).",
@@ -38,6 +39,7 @@
     skill: "Yönerge okuyor…",
     approval: "Onayın gerekiyor: {tool}", approve: "Onayla", reject: "Vazgeç",
     via: "Alt asistan {name} bunu yapmak istiyor",
+    unknown: ["Bu işlem daha önce yapılmış olabilir.", " Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi."],
     approved: "Onaylandı", rejected: "Vazgeçildi", files: "Dosyalar", download: "İndir",
     renewing: "Oturum yenileniyor…", generic: "Bir sorun oluştu; tekrar dene.",
     dry: "KURU ÇALIŞTIRMA: {tools} gerçek sisteme gönderilmedi (önizleme).",
@@ -201,31 +203,34 @@
   var STEPS = T.steps
   var MESSAGES = T.messages
 
+  function line(parent, tag, className, text) {
+    var el = document.createElement(tag)
+    el.className = className
+    el.textContent = text
+    parent.appendChild(el)
+    return el
+  }
+
   /* Onay kartı (ADR-046): ziyaretçi kendi oturumunda önerilen yazma işlemini onaylar ya da vazgeçer. Karar
    * aynı soruyla gider; ajan kaldığı yerden sürer. Alan değerleri metin olarak gösterilir (HTML değil). */
   function approvalCard(action) {
     var card = document.createElement("div")
     card.className = "approval"
     card.setAttribute("role", "group")
-    var title = document.createElement("p")
-    title.className = "approval-title"
-    title.textContent = T.approval.replace("{tool}", (action.connection ? action.connection + " › " : "") + action.tool)
-    card.appendChild(title)
-    if (action.via && action.via.length) {           // alt asistanın önerisi (ADR-054)
-      var via = document.createElement("p")
-      via.className = "approval-via"
-      via.textContent = T.via.replace("{name}", action.via.join(" › "))
-      card.appendChild(via)
+    line(card, "p", "approval-title",
+      T.approval.replace("{tool}", (action.connection ? action.connection + " › " : "") + action.tool))
+    // alt asistanın önerisi (ADR-054)
+    if (action.via && action.via.length) line(card, "p", "approval-via", T.via.replace("{name}", action.via.join(" › ")))
+    if (action.outcome_unknown_before === true) {    // önceki denemeye cevap gelmedi (CY2)
+      var warning = line(card, "p", "approval-warning", "")
+      line(warning, "strong", "", T.unknown[0])
+      line(warning, "span", "", T.unknown[1])
     }
     var dl = document.createElement("dl")
     Object.keys(action.arguments || {}).forEach(function (k) {
-      var dt = document.createElement("dt")
-      dt.textContent = k
-      var dd = document.createElement("dd")
       var v = action.arguments[k]
-      dd.textContent = typeof v === "string" ? v : JSON.stringify(v)
-      dl.appendChild(dt)
-      dl.appendChild(dd)
+      line(dl, "dt", "", k)
+      line(dl, "dd", "", typeof v === "string" ? v : JSON.stringify(v))
     })
     card.appendChild(dl)
     var buttons = document.createElement("div")
@@ -237,10 +242,7 @@
       b.className = pair[0] === "approve" ? "primary" : "secondary"
       b.addEventListener("click", function () {
         buttons.querySelectorAll("button").forEach(function (x) { x.disabled = true })
-        var done = document.createElement("p")
-        done.className = "approval-done"
-        done.textContent = pair[0] === "approve" ? T.approved : T.rejected
-        card.appendChild(done)
+        line(card, "p", "approval-done", pair[0] === "approve" ? T.approved : T.rejected)
         ask({ id: action.id, decision: pair[0] })
       })
       buttons.appendChild(b)
@@ -319,10 +321,7 @@
       if (data.files && data.files.length) fileList(data.files)
       if (data.pending_action) approvalCard(data.pending_action)
       if (data.dry_run && data.dry_run.length) {
-        var dry = document.createElement("p")
-        dry.className = "dry"
-        dry.textContent = T.dry.replace("{tools}", data.dry_run.join(", "))
-        log.appendChild(dry)
+        line(log, "p", "dry", T.dry.replace("{tools}", data.dry_run.join(", ")))
       }
     }).catch(function (e) {
       typing.remove()
