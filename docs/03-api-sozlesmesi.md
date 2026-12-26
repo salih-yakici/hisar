@@ -977,7 +977,9 @@ POST /actions/{id}/second-approval {note?}      (isteyen) → aynı; `agent_acti
                                                 işlem hâlâ bekliyor ve argümanlar aynı olmalı (yoksa `change_request_stale`),
                                                 onaylayan kuralın onaylayıcılarından (yoksa 403); görev koşusu kendiliğinden
                                                 sürer. ChangeRequest'te `action {assistant, connection, connection_name,
-                                                catalog, tool, arguments}` yalnızca bu türde
+                                                catalog, tool, arguments, outcome_unknown_before?}` yalnızca bu
+                                                türde; `outcome_unknown_before: true` önceki denemeye cevap gelmediyse,
+                                                işlem yapılmış olabilir (CY2), uyarı yoksa alan yoktur
 
 ChangeRequest = {id, kind, target, target_label, summary[{field, before, after}], note, requested_by, requester_email,
                  status, decided_by, decision_note, created_at, decided_at, expires_at, mine}

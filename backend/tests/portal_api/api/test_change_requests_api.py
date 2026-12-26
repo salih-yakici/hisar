@@ -1,9 +1,14 @@
 """H12 (ADR-052) HTTP sözleşmesi: dört göz — bayrak için iki yönetici, işlem istek olur (202), isteyen onaylayamaz,
 başka yönetici onaylayınca istekteki hâlle uygulanır, hedef değiştiyse geçersiz, ret gerekçe ister, geri çekme,
 kural / yazma aracı / skill / yayın kuralı istekleri, acil geri dönüş muaf ama bildirilir."""
-from uuid import UUID
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
 
+import pytest
+
+from apps.portal_api.api.platform.change_requests import change_out
 from hisar_core.identity import Role
+from modules.platform.contract import ChangeKind, ChangeRequest, ChangeStatus
 from tests.contracts.core.fakes import deliver_notices
 from tests.contracts.platform.fakes import claims
 
@@ -169,3 +174,14 @@ async def test_write_flag_alone_gates_only_widening_publish(client, idp, world):
     a = await _create(client, [], publish=False)
     r = await client.post(f"/assistants/{a['id']}/publish", json={"note": "yazmasız"}, headers=CSRF)
     assert r.status_code == 200                                            # yazma yok: doğrudan
+
+
+@pytest.mark.parametrize(("extra", "shown"), [({"outcome_unknown_before": True}, True), ({}, "yok"),
+                                              ({"outcome_unknown_before": "true"}, "yok")])
+def test_second_approver_sees_the_unknown_outcome_warning(extra, shown):
+    """CY2 Y3: ikinci onaylayan da "daha önce yapılmış olabilir" uyarısını görür; uyarı yoksa alan hiç yoktur."""
+    now = datetime.now(UTC)
+    request = ChangeRequest(uuid4(), ChangeKind.AGENT_ACTION, "a", "Jira", {
+        "assistant": "yardim", "connection": "jira", "tool": "createJiraIssue", "arguments": {}, **extra},
+        "f", [], None, "u-ayse", None, ChangeStatus.PENDING, None, None, now, None, now + timedelta(days=1))
+    assert change_out(request).model_dump(mode="json")["action"].get("outcome_unknown_before", "yok") == shown

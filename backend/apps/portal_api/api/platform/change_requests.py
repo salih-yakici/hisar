@@ -32,7 +32,8 @@ def _action(r: ChangeRequest) -> ChangeActionOut | None:
     return ChangeActionOut(assistant=str(p.get("assistant") or ""), connection=str(p.get("connection") or ""),
                            connection_name=str(p.get("connection_name") or p.get("connection") or ""),
                            catalog=p.get("catalog"), tool=str(p.get("tool") or ""),
-                           arguments=p["arguments"] if isinstance(p.get("arguments"), dict) else {})
+                           arguments=p["arguments"] if isinstance(p.get("arguments"), dict) else {},
+                           outcome_unknown_before=p.get("outcome_unknown_before") is True)
 
 
 async def pending_approval_handler(request: Request, exc: Exception) -> JSONResponse:

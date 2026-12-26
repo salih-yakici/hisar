@@ -6495,6 +6495,8 @@ export interface components {
             connection: string;
             /** Connection Name */
             connection_name: string;
+            /** Outcome Unknown Before */
+            outcome_unknown_before?: boolean | null;
             /** Tool */
             tool: string;
         };

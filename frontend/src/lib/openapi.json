@@ -3923,6 +3923,17 @@
             "title": "Connection Name",
             "type": "string"
           },
+          "outcome_unknown_before": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome Unknown Before"
+          },
           "tool": {
             "title": "Tool",
             "type": "string"
