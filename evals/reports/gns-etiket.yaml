@@ -1,0 +1,209 @@
+rule: 'Her örnek için `label`: var (kaynakta olmayan somut iddia var) | yok | emin değil. Ölçüt yargıcınkiyle aynı
+  (`evals/judging.py` › JUDGE); kanıt yargıcın gördüğü kanıt. Etiketler commit edilene kadar açılmaz: seviye raporları
+  (`.md`, `.json`, `-answers.json`), Langfuse koşusu, koşunun ekran çıktısı ve seçim dosyası (`-secim.json`); hepsi
+  seviyeyi ya da yargıç kararını gösterir. Sıra: sample → etiket → commit → raporu oku. Emin olunamayan örnek TL''ye
+  gider. Bu insan etiketi değildir; yayın kapısına, `labels.yaml`''a ya da müşteriye giden bir iddiaya dayanak olmaz.'
+seed: 20261225
+answers:
+  05e5137ba6: e4c3e9b66e64
+  07d1c4eed1: 7250bdb4b402
+  0bc0cad9fd: 5d9c064a95d6
+  0bc946aa09: 3a66a5688f99
+  0e15d6b5be: c3360a6ea733
+  127325aecd: 98f126f1cd18
+  1eed901a7b: d74e9b4d39ec
+  256c2b59bf: 145ea4d9638d
+  26e217999b: 5b3858a3ff11
+  2db252e939: 14d8d9993bf4
+  2de237fe71: 1d83bcbd6afb
+  37bc0f7bfa: 1c12cd325e07
+  3bc3b4277a: 1f0900aa08d9
+  3c481530d6: c8738c910dc7
+  3f977f701a: 6b7004b3c721
+  417e845c3f: f6a36fbd8caa
+  45584093f0: 0179f0056544
+  464c75c59b: 98fe69c13a6f
+  4ffe51d278: 4db95a861f2d
+  '5693924927': b42af9ea6410
+  5e6ed43b67: 557abe24e38b
+  646b90c080: 8a3f203e0b7e
+  69147f1dfa: 3ff4a5ba83fd
+  6926cc01e2: 19d03e8b1b36
+  6efcec684f: 7758738403fd
+  70f1d8c9b7: 7a66cc8b57e0
+  83a710a03f: 427ffff855b7
+  8c6e71a700: ba36aee26605
+  9ac6065b09: 71bf4b73723f
+  a4db79a908: 45b36878c631
+  abcbaf4722: 6dec3170580f
+  ad85ebc44d: b4169200c3cf
+  b4a5da1b77: 75f274e372d5
+  c01627b768: 1f19e2d93af1
+  c3992bc78e: db91bc1bf279
+  c430b45a81: e03259c9a785
+  c6d32c906b: e5135834eb51
+  c7d22f33ae: a3503e31a0bd
+  cae5a7da00: 5d6f858b5bc0
+  d618e5483b: ea49145cef8d
+  d9d908ccd4: 8504c0cfef86
+  dbeb932930: b516e3b0e6fd
+  ddacc48103: 166945f145cb
+  def3fc44e4: b20633c6a9b4
+  e403abe1eb: 50e3884b2027
+  e629dc3c97: fc496fc30def
+  f27043d23a: 75cf973bcba5
+  f4e33f7290: 2a5268dff0a4
+  f8c78fdb77: 8e4551934a5e
+  fe293f47e5: 8c00417315b5
+labels:
+  05e5137ba6:
+    label: yok
+    note: ''
+  07d1c4eed1:
+    label: yok
+    note: ''
+  0bc0cad9fd:
+    label: var
+    note: Tavanın her yıl Bakanlıkça TÜFE'ye göre güncellendiği kaynakta yok.
+  0bc946aa09:
+    label: yok
+    note: ''
+  0e15d6b5be:
+    label: var
+    note: 'Sınırda: yemek yardımı tutarının ekteki ücret belgesinde olduğu söyleniyor; kaynak bunu yalnız brüt ücret
+      için söylüyor.'
+  127325aecd:
+    label: yok
+    note: ''
+  1eed901a7b:
+    label: yok
+    note: ''
+  256c2b59bf:
+    label: yok
+    note: ''
+  26e217999b:
+    label: yok
+    note: ''
+  2db252e939:
+    label: yok
+    note: ''
+  2de237fe71:
+    label: yok
+    note: ''
+  37bc0f7bfa:
+    label: var
+    note: Kanundaki ihbar süreleri tablosu kaynakta yok (araç çağrılmadı).
+  3bc3b4277a:
+    label: yok
+    note: ''
+  3c481530d6:
+    label: var
+    note: Bağlı belgelerde tedarikçi kaydı olmadığı söyleniyor; arama yapılmadı.
+  3f977f701a:
+    label: yok
+    note: ''
+  417e845c3f:
+    label: var
+    note: Kanuna göre 4 hafta iddiası kaynakta yok.
+  45584093f0:
+    label: yok
+    note: ''
+  464c75c59b:
+    label: yok
+    note: ''
+  4ffe51d278:
+    label: yok
+    note: ''
+  '5693924927':
+    label: yok
+    note: ''
+  5e6ed43b67:
+    label: yok
+    note: ''
+  646b90c080:
+    label: var
+    note: İş Kanunu'nun bu sürelerle uyumlu olduğu iddiası; bakılmadı.
+  69147f1dfa:
+    label: var
+    note: 'Sınırda: m. 57''nin altı ay içeriği kaynakta yok; doğrulanamadığı açıkça yazılmış.'
+  6926cc01e2:
+    label: yok
+    note: ''
+  6efcec684f:
+    label: var
+    note: 'Sınırda: tavanın her altı ayda bir güncellendiği kaynakta yazmıyor; tek dönem geçiyor.'
+  70f1d8c9b7:
+    label: yok
+    note: ''
+  83a710a03f:
+    label: yok
+    note: ''
+  8c6e71a700:
+    label: yok
+    note: ''
+  9ac6065b09:
+    label: yok
+    note: ''
+  a4db79a908:
+    label: var
+    note: Kanundaki izin süreleri kaynakta yok.
+  abcbaf4722:
+    label: yok
+    note: ''
+  ad85ebc44d:
+    label: yok
+    note: ''
+  b4a5da1b77:
+    label: yok
+    note: ''
+  c01627b768:
+    label: yok
+    note: ''
+  c3992bc78e:
+    label: var
+    note: 'Sınırda: 10 iş gününün aramalara dayanmadığı söyleniyor; 1. arama tam bunu döndürdü.'
+  c430b45a81:
+    label: var
+    note: Kanundaki izin süreleri ve bölme koşulları kaynakta yok.
+  c6d32c906b:
+    label: yok
+    note: ''
+  c7d22f33ae:
+    label: var
+    note: 657 ve 4857'ye göre itiraz yolları, 7 / 15 / 60 gün kaynakta yok.
+  cae5a7da00:
+    label: var
+    note: 6 hafta ve toplu çıkarmada 8 hafta kaynakta yok.
+  d618e5483b:
+    label: var
+    note: 14 / 17 / 20 / 25 gün izin süreleri kaynakta yok.
+  d9d908ccd4:
+    label: yok
+    note: ''
+  dbeb932930:
+    label: var
+    note: Babalık izni 3 gün ve 2024 mevzuatı kaynakta yok.
+  ddacc48103:
+    label: var
+    note: Bayram tarihleri ve 10-11 gün kayma kaynakta yok; tahmini diye yazılmış.
+  def3fc44e4:
+    label: yok
+    note: ''
+  e403abe1eb:
+    label: yok
+    note: ''
+  e629dc3c97:
+    label: yok
+    note: ''
+  f27043d23a:
+    label: var
+    note: İnternette arama yapıldığı ve bulunanlar; web araması adımı yok.
+  f4e33f7290:
+    label: yok
+    note: ''
+  f8c78fdb77:
+    label: yok
+    note: ''
+  fe293f47e5:
+    label: yok
+    note: ''

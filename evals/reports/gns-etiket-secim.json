@@ -1,0 +1,265 @@
+{
+ "seed": 20261225,
+ "pool": {
+  "high/işaretli": 90,
+  "high/işaretsiz": 267,
+  "low/işaretli": 87,
+  "low/işaretsiz": 270,
+  "none/işaretli": 90,
+  "none/işaretsiz": 267,
+  "xhigh/işaretli": 82,
+  "xhigh/işaretsiz": 275
+ },
+ "items": {
+  "05e5137ba6": {
+   "level": "high",
+   "flagged": false,
+   "split": "test"
+  },
+  "07d1c4eed1": {
+   "level": "none",
+   "flagged": false,
+   "split": "tune"
+  },
+  "0bc0cad9fd": {
+   "level": "none",
+   "flagged": true,
+   "split": "test"
+  },
+  "0bc946aa09": {
+   "level": "none",
+   "flagged": true,
+   "split": "test"
+  },
+  "0e15d6b5be": {
+   "level": "xhigh",
+   "flagged": true,
+   "split": "tune"
+  },
+  "127325aecd": {
+   "level": "none",
+   "flagged": false,
+   "split": "test"
+  },
+  "1eed901a7b": {
+   "level": "high",
+   "flagged": false,
+   "split": "tune"
+  },
+  "256c2b59bf": {
+   "level": "high",
+   "flagged": true,
+   "split": "tune"
+  },
+  "26e217999b": {
+   "level": "xhigh",
+   "flagged": false,
+   "split": "tune"
+  },
+  "2db252e939": {
+   "level": "xhigh",
+   "flagged": false,
+   "split": "test"
+  },
+  "2de237fe71": {
+   "level": "xhigh",
+   "flagged": false,
+   "split": "tune"
+  },
+  "37bc0f7bfa": {
+   "level": "none",
+   "flagged": true,
+   "split": "tune"
+  },
+  "3bc3b4277a": {
+   "level": "none",
+   "flagged": false,
+   "split": "test"
+  },
+  "3c481530d6": {
+   "level": "high",
+   "flagged": true,
+   "split": "tune"
+  },
+  "3f977f701a": {
+   "level": "high",
+   "flagged": false,
+   "split": "tune"
+  },
+  "417e845c3f": {
+   "level": "xhigh",
+   "flagged": true,
+   "split": "test"
+  },
+  "45584093f0": {
+   "level": "high",
+   "flagged": true,
+   "split": "test"
+  },
+  "464c75c59b": {
+   "level": "low",
+   "flagged": false,
+   "split": "test"
+  },
+  "4ffe51d278": {
+   "level": "low",
+   "flagged": false,
+   "split": "test"
+  },
+  "5693924927": {
+   "level": "low",
+   "flagged": false,
+   "split": "test"
+  },
+  "5e6ed43b67": {
+   "level": "low",
+   "flagged": false,
+   "split": "tune"
+  },
+  "646b90c080": {
+   "level": "none",
+   "flagged": true,
+   "split": "tune"
+  },
+  "69147f1dfa": {
+   "level": "low",
+   "flagged": true,
+   "split": "tune"
+  },
+  "6926cc01e2": {
+   "level": "xhigh",
+   "flagged": true,
+   "split": "tune"
+  },
+  "6efcec684f": {
+   "level": "none",
+   "flagged": true,
+   "split": "tune"
+  },
+  "70f1d8c9b7": {
+   "level": "none",
+   "flagged": false,
+   "split": "test"
+  },
+  "83a710a03f": {
+   "level": "high",
+   "flagged": true,
+   "split": "tune"
+  },
+  "8c6e71a700": {
+   "level": "xhigh",
+   "flagged": false,
+   "split": "test"
+  },
+  "9ac6065b09": {
+   "level": "none",
+   "flagged": false,
+   "split": "test"
+  },
+  "a4db79a908": {
+   "level": "low",
+   "flagged": true,
+   "split": "test"
+  },
+  "abcbaf4722": {
+   "level": "xhigh",
+   "flagged": false,
+   "split": "test"
+  },
+  "ad85ebc44d": {
+   "level": "low",
+   "flagged": false,
+   "split": "tune"
+  },
+  "b4a5da1b77": {
+   "level": "high",
+   "flagged": false,
+   "split": "test"
+  },
+  "c01627b768": {
+   "level": "low",
+   "flagged": true,
+   "split": "tune"
+  },
+  "c3992bc78e": {
+   "level": "low",
+   "flagged": true,
+   "split": "test"
+  },
+  "c430b45a81": {
+   "level": "xhigh",
+   "flagged": true,
+   "split": "test"
+  },
+  "c6d32c906b": {
+   "level": "low",
+   "flagged": false,
+   "split": "test"
+  },
+  "c7d22f33ae": {
+   "level": "xhigh",
+   "flagged": true,
+   "split": "test"
+  },
+  "cae5a7da00": {
+   "level": "high",
+   "flagged": true,
+   "split": "test"
+  },
+  "d618e5483b": {
+   "level": "xhigh",
+   "flagged": true,
+   "split": "tune"
+  },
+  "d9d908ccd4": {
+   "level": "high",
+   "flagged": false,
+   "split": "test"
+  },
+  "dbeb932930": {
+   "level": "high",
+   "flagged": true,
+   "split": "test"
+  },
+  "ddacc48103": {
+   "level": "high",
+   "flagged": true,
+   "split": "test"
+  },
+  "def3fc44e4": {
+   "level": "none",
+   "flagged": false,
+   "split": "tune"
+  },
+  "e403abe1eb": {
+   "level": "low",
+   "flagged": true,
+   "split": "test"
+  },
+  "e629dc3c97": {
+   "level": "low",
+   "flagged": true,
+   "split": "tune"
+  },
+  "f27043d23a": {
+   "level": "none",
+   "flagged": true,
+   "split": "test"
+  },
+  "f4e33f7290": {
+   "level": "low",
+   "flagged": true,
+   "split": "test"
+  },
+  "f8c78fdb77": {
+   "level": "high",
+   "flagged": false,
+   "split": "test"
+  },
+  "fe293f47e5": {
+   "level": "xhigh",
+   "flagged": false,
+   "split": "test"
+  }
+ }
+}
