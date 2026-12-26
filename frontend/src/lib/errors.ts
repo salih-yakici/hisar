@@ -15,6 +15,7 @@ import { INSTRUCTIONS_BLOCKED, PROJECT_ERRORS } from "@/lib/errors-projects"
 import { SANDBOX_DETAIL_MESSAGES, SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS, VOICE_PREVIEW_LIMIT } from "@/lib/errors-voice"
+import { messageAfterWrite, writeNote } from "@/lib/errors-after-write"
 import { k, translate } from "@/lib/i18n"
 import { type DetailMessage, readDetail } from "@/lib/error-details"
 import { AVATAR_MAX_MB, AVATAR_MIN_SIDE } from "@/lib/avatar-limits"
@@ -350,7 +351,8 @@ const DETAIL_MESSAGES: Record<string, DetailMessage> = {
         )
       : null
   },
-  content_blocked: (detail, error) => tenantRefusal(detail, error) ?? blockedMessage(detail("side"), detail("rule")),
+  content_blocked: (detail, error) =>
+    tenantRefusal(detail, error) ?? blockedMessage(writeNote(error) ? undefined : detail("side"), detail("rule")),
   // Şablon kataloğu (SK, operatör konsolu): kuralın nedeni operatörün kendi girdisine dair, iletiye eklenir
   template_invalid: templateReason("template_invalid"),
   template_audience_invalid: templateReason("template_audience_invalid"),
@@ -384,7 +386,9 @@ export function errorMessage(error: unknown, subject?: "instructions" | "voice_p
   if (subject === "instructions" && error.code === "content_blocked")
     return instructionsBlocked(readDetail(error), error)
   if (subject === "voice_preview" && error.code === "rate_limited") return translate(VOICE_PREVIEW_LIMIT)
-  return DETAIL_MESSAGES[error.code]?.(readDetail(error), error) ?? messageForCode(error.code)
+  return (
+    DETAIL_MESSAGES[error.code]?.(readDetail(error), error) ?? messageAfterWrite(error) ?? messageForCode(error.code)
+  )
 }
 
 /** Destek talebinde verilecek iz: kullanıcıya küçük yazıyla gösterilir. */

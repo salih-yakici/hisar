@@ -1,4 +1,11 @@
 {
+  "İşlem yapıldı, sonrasında bir sorun oluştu. Aynı işlemi yeniden isteme.": "The action was completed, then a problem occurred. Don't request the same action again.",
+  "Zaman aşımı: sistemden cevap gelmedi, işlem yapılmış olabilir. Yeniden istemeden önce sistemde kontrol et.": "Timed out: the system didn't respond and the action may have been completed. Check in the system before you request it again.",
+  "Asistan şu an yanıt vermiyor.": "The agent isn't responding right now.",
+  "İleti güvenlik kurallarına takıldı.": "The message was blocked by security rules.",
+  "Konuşma ya da okunan dokümanlar modelin sınırını aşıyor.": "The conversation or the documents read exceed the model's limit.",
+  "Model zamanında yanıt vermedi.": "The model didn't respond in time.",
+  "Çok fazla deneme yaptın.": "You've made too many attempts.",
   "API anahtarı geçersiz ya da silinmiş. Portaldan yeni bir anahtar oluştur.": "The API key is invalid or deleted. Create a new key in the portal.",
   "Anahtar sınırına ulaştın. Kullanmadığın bir anahtarı silip tekrar dene.": "You've reached the key limit. Delete a key you don't use and try again.",
   "Aradığın kayıt bulunamadı. Silinmiş olabilir; listeyi yenile.": "The record you're looking for was not found. It may have been deleted; refresh the list.",

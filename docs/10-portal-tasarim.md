@@ -716,6 +716,8 @@ alt görevin adımları iç içe. Süzgeç: yalnız hatalar, plan güncellemeler
 uzasa da Durdur görünür. Kullanıcı yukarıda okuyorsa sayfa kaymaz, "En alta in" çıkar; mobilde düğmeler 44 px. Akış kesilir, agent-service koşuyu iptal eder
 (tarayıcı ve sandbox oturumu kapanır); yarım metin "Durdurdun" notuyla kalır, soru ve ekler kutuya döner, tur konuşmaya
 kaydedilmez. Onaylanıp yapılmış yazma geri alınmaz. Koşu özeti `cancelled` (Analitik › Koşular: "Durduruldu").
+**Yazmadan sonra hata (CY2 Y8):** hata ayrıntısında `write` satırı varsa (`done` işlem yapıldı, `no_reply` cevap gelmedi)
+hata iletisinin altında uyarı satırı çıkar; "Tekrar dene" ve iletideki yeniden deneme önerisi çıkmaz. Tanınmayan değer yok sayılır.
 **Okunur adlar:** bağlı sistem adımı ve onay kartı başlığı katalogdan (`catalog/mcp/catalog.yaml › labels`,
 `GET /mcp/tool-labels`, kabukta bir kez; ADR-023 eki); kartta etiket yoksa sunucunun araç adı (MCP title), o da yoksa
 "sistem · araç". Yeni sistem için kod değişmez: karta `labels` eklenir, portal-api yeniden başlar. Onay kartında başlık alanı (summary, title) öne, açıklama biçimli,

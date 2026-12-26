@@ -323,7 +323,11 @@ export function ChatConversation({
       )}
 
       {error != null && !pending && (
-        <ErrorState error={error} onRetry={chat.retryable ? () => void run(turns, deciding ?? undefined) : undefined} />
+        <ErrorState
+          error={error}
+          note={chat.writeOutcome}
+          onRetry={chat.retryable ? () => void run(turns, deciding ?? undefined) : undefined}
+        />
       )}
 
       <NextSteps reply={pending || stopped ? null : lastReply} disabled={uploading} onPick={submit} />

@@ -17,6 +17,7 @@ import {
 import type { ReactNode } from "react"
 import type { ChatTurn } from "@/lib/chat/api"
 import { isInputBlock } from "@/lib/errors"
+import { writeNote } from "@/lib/errors-after-write"
 import type { ChatDecision, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
 
 type Turn = ChatTurn
@@ -205,13 +206,16 @@ export function useChatRun({
     if (turn) droppedTurn(turn)
   }, [store, state.dropped])
 
+  const writeOutcome = writeNote(state.error)
   return {
     ...state,
     run: (...args: Parameters<RunStore["run"]>) => store.run(...args),
     /** Akışı keser; true dönerse kesildi */
     abort: () => store.abort(),
     setTurns: (turns: Turn[]) => store.set({ turns }),
-    /** Girdi engelinde "Tekrar dene" yok: aynı metni yeniden göndermek yine engellenir */
-    retryable: !isInputBlock(state.error),
+    /** Yazmadan sonra gelen hatada yazmanın sonucu (CY2 Y8) */
+    writeOutcome,
+    /** "Tekrar dene" girdi engelinde yok (aynı metin yine engellenir), yazmadan sonra yok (işlem yinelenir) */
+    retryable: !isInputBlock(state.error) && !writeOutcome,
   }
 }

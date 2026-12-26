@@ -20,6 +20,7 @@ import { isRecord } from "@/lib/lookup"
 import { fieldLabel, HEADLINE_FIELDS, isTechnicalField, RICH_FIELDS, toolText } from "@/lib/tool-labels"
 import { ActionEdit, ActionNote } from "./action-edit"
 import { FourEyesControls } from "@/components/shared/chat/four-eyes-controls"
+import { WarningNote } from "@/components/shared/warning-note"
 import { RichText } from "@/components/shared/chat/answer-parts"
 
 /** "Kalan süre" göstergesinin yenilenme aralığı. */
@@ -98,16 +99,13 @@ export function ActionApproval({
         </div>
       </div>
       {action.outcome_unknown_before && !decided && !expired && (
-        <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
-          <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-          <p className="min-w-0 break-words">
-            <strong className="font-semibold">{t("Bu işlem daha önce yapılmış olabilir.")}</strong>{" "}
-            {t(
-              "Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi. Onaylamadan önce {{connection}} sisteminde kontrol et.",
-              { connection: action.connection }
-            )}
-          </p>
-        </div>
+        <WarningNote>
+          <strong className="font-semibold">{t("Bu işlem daha önce yapılmış olabilir.")}</strong>{" "}
+          {t(
+            "Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi. Onaylamadan önce {{connection}} sisteminde kontrol et.",
+            { connection: action.connection }
+          )}
+        </WarningNote>
       )}
       {plan && <PlanCard plan={plan} />}
       {plan?.items.some((i) => i.required) && (
