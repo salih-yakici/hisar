@@ -17,6 +17,7 @@ from modules.platform.contract import (
     ApprovalRules,
     ChangeKind,
     ChangeRequest,
+    ChangeStatus,
     Notice,
     Proposal,
     change,
@@ -108,6 +109,8 @@ class AssistantPublishingService:
                     definition_changes(before, assistant.definition, current.collection_ids if current else (),
                                        assistant.collection_ids), note))
             if pending is None:
+                if approved is not None:                 # karar değişiklikle aynı işlemde (CY2 K6)
+                    await uow.approvals.decide(approved.id, ChangeStatus.APPROVED, actor.subject, None)
                 version = await uow.assistants.add_version(
                     assistant_id, assistant.definition, assistant.collection_ids,
                     await self._skill_snapshot(uow, assistant.definition), assistant.draft_fingerprint, note,
@@ -166,6 +169,8 @@ class AssistantPublishingService:
                      *definition_changes(before, tested.definition, production.collection_ids if production else (),
                                          tested.collection_ids)]))
             if pending is None:
+                if approved is not None:                 # karar değişiklikle aynı işlemde (CY2 K6)
+                    await uow.approvals.decide(approved.id, ChangeStatus.APPROVED, actor.subject, None)
                 await uow.assistants.point(assistant_id, assistant.test_version, test=False, production=True)
                 await uow.audit.append("assistant.promoted", resource=str(assistant_id), actor_type="user",
                                        detail={"version": assistant.test_version,
@@ -266,6 +271,8 @@ class AssistantPublishingService:
                     ChangeKind.PUBLISH_RULES, "publish_rules", "Yayın kuralları", wanted, digest(state),
                     [change(k, state[k], wanted[k]) for k in wanted if state[k] != wanted[k]]))
             if pending is None:
+                if approved is not None:                 # karar değişiklikle aynı işlemde (CY2 K6)
+                    await uow.approvals.decide(approved.id, ChangeStatus.APPROVED, actor.subject, None)
                 await uow.publish_rules.save(score, require_eval=required, actor=actor.subject)
                 saved = await uow.approvals.save_rules(new_flags, actor.subject)
                 await uow.audit.append("tenant.publish_rules_changed", actor_type="user",
