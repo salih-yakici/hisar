@@ -100,13 +100,23 @@ def relay(status: int, body: object, fallback: str, allow: Mapping[str, int]) ->
     """İç servisin hata gövdesini (`{"error": {code, message, details}}`) aktarır (ADR-095):
     - yalnızca çağıranın izin tablosundaki (`allow`, modülde tanımlı) kod geçer, durumu tablodan;
     - yukarının 5xx'i, tanınmayan kod ya da okunamayan gövde `fallback` (502);
-    - mesaj iç servisin metnidir (bizim metnimiz), kesilerek; `details` yalnızca süzülmüş {field, issue}."""
-    error = body.get("error") if is_object(body) and status < HTTPStatus.INTERNAL_SERVER_ERROR else None
+    - mesaj iç servisin metnidir (bizim metnimiz), kesilerek; `details` yalnızca süzülmüş {field, issue};
+    - yazmanın sonucu (`write_outcome`) kod değişse de kalır ve hata "yinelenmez" olur (CY2 Y7)."""
+    error = body.get("error") if is_object(body) else None
     code = error.get("code") if is_object(error) else None
-    if not is_object(error) or not isinstance(code, str) or code not in allow:
-        return AppError(fallback, RELAY_STATUS, f"İç servis yanıtı kullanılamadı (HTTP {status})")
+    write = write_outcome(error.get("details") if is_object(error) else None)
+    if status >= HTTPStatus.INTERNAL_SERVER_ERROR or not is_object(error) or not isinstance(code, str) \
+            or code not in allow:
+        return AppError(fallback, RELAY_STATUS, f"İç servis yanıtı kullanılamadı (HTTP {status})", write,
+                        no_retry=bool(write))
     message = str(error.get("message") or "")[:RELAY_MESSAGE_MAX]
-    return AppError(code, allow[code], message, _relayed_details(error.get("details")))
+    return AppError(code, allow[code], message, _relayed_details(error.get("details")), no_retry=bool(write))
+
+
+def write_outcome(details: object) -> list[dict[str, str]]:
+    """Hata ayrıntısından yalnızca yazmanın sonucu: `{field: "write", issue: "done" | "no_reply"}` satırı, yoksa boş."""
+    rows = [{"field": "write", "issue": issue} for issue in ("done", "no_reply")]
+    return [r for r in rows if is_array(details) and r in details][-1:]
 
 
 def _relayed_details(raw: object) -> list[dict[str, str]]:

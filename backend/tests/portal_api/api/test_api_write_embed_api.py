@@ -6,10 +6,14 @@ import shutil
 from uuid import uuid4
 
 import pytest
+from langgraph_sdk.schema import StreamPart
 
 from hisar_core.errors import AppError
+from modules.conversations.adapters.agent_client import AgentServiceClient
 from modules.conversations.contract import ChatAnswer, ChatFile, ChatProgress, ChatStep, ChatUsage, PendingActionInfo
+from modules.harness.adapters.http_runs import agent_error
 from tests.contracts.core.fakes import now
+from tests.modules.conversations.test_agent_client import StubRuns
 
 from .conftest import CSRF
 from .test_assistants_api import _setup
@@ -199,6 +203,27 @@ async def test_stream_error_frame_carries_the_write_row_only(client, idp, world,
     r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "izin aç"}]},
                           headers=auth)
     assert json.loads(r.text.split("\n\n")[-2][6:]) == {"type": "error", "code": "model_timeout", "details": [write]}
+
+
+async def test_write_row_reaches_the_window_when_the_code_changes(client, idp, world, gateway, assistants, monkeypatch):
+    """agent-service hatası gerçek aktarımdan geçer: kod `assistant_unavailable` olur, `write` satırı pencereye ulaşır."""
+    _, a, key = await _ready(client, idp, world, gateway)
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    write = {"field": "write", "issue": "no_reply"}
+    details = [{"field": "rule", "issue": "X"}, write]
+    agent = AgentServiceClient(StubRuns(parts=[
+        StreamPart("messages", [{"content": "Açıyorum"}, {}]),
+        StreamPart("error", {"error": "internal_error", "message": "iç ileti", "details": details})]))
+    monkeypatch.setattr(assistants, "stream", agent.stream)
+    body = {"messages": [{"role": "user", "content": "izin aç"}]}
+    r = await client.post("/embed/v1/chat/stream", json=body, headers=auth)
+    assert json.loads(r.text.split("\n\n")[-2][6:]) == {"type": "error", "code": "assistant_unavailable",
+                                                        "details": [write]}
+    failed = agent_error(502, {"error": {"code": "empty_answer", "message": "x", "details": details}})
+    monkeypatch.setattr(assistants, "ask", AgentServiceClient(StubRuns(error=failed)).ask)
+    r = await client.post("/embed/v1/chat", json=body, headers=auth)
+    assert (r.status_code, r.headers["x-should-retry"]) == (502, "false")
+    assert (r.json()["error"]["code"], r.json()["error"]["details"]) == ("assistant_unavailable", [write])
 
 
 _WINDOW = """

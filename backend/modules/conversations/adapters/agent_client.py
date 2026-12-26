@@ -14,7 +14,7 @@ from uuid import UUID
 
 import httpx
 
-from hisar_core.errors import REQUEST_ID_HEADER, AppError, relay
+from hisar_core.errors import REQUEST_ID_HEADER, AppError, relay, write_outcome
 from hisar_core.json_values import is_array, is_object
 from hisar_core.log import request_id_var
 from hisar_core.org_token import org_token_headers
@@ -253,7 +253,8 @@ def _mapped(status: int, code: str, message: str, details: object) -> AppError:
     if code == "agent_busy":
         return AppError("agent_busy", 429, _BUSY)
     if code in ("quota_exceeded", "rate_limited"):
-        return AppError("rate_limited", 429, _BUSY)
+        write = write_outcome(details)                      # kod değişse de yazmanın sonucu kalır (CY2 Y7)
+        return AppError("rate_limited", 429, _BUSY, write, no_retry=bool(write))
     body = {"error": {"code": code, "message": message, "details": details}}
     return relay(status, body, "assistant_unavailable", _RELAYED)
 

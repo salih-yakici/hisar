@@ -10,6 +10,7 @@ from langgraph_sdk.schema import StreamPart
 from hisar_core.errors import AppError
 from modules.conversations.adapters.agent_client import AgentModelChatClient, AgentServiceClient
 from modules.conversations.contract import ChatAnswer, ChatDelta, ChatMessage, ChatProgress, ChatQueued, ChatStatus
+from modules.harness.adapters.http_runs import agent_error
 
 C, D = uuid.uuid4(), uuid.uuid4()
 MSGS = [ChatMessage("user", "izin?")]
@@ -67,6 +68,50 @@ async def test_error_mapping(status, code, expected):
         with pytest.raises(AppError) as e:
             await call()
         assert e.value.code == expected
+
+
+RULE = {"field": "rule", "issue": "X"}
+
+
+@pytest.mark.parametrize("stream", [False, True], ids=["akissiz", "akisli"])
+@pytest.mark.parametrize("issue", ["done", "no_reply"])
+@pytest.mark.parametrize("status,code,expected", [
+    (500, "internal_error", "assistant_unavailable"), (502, "empty_answer", "assistant_unavailable"),
+    (502, "gateway_unavailable", "assistant_unavailable"), (429, "quota_exceeded", "rate_limited")])
+async def test_changed_code_keeps_only_the_write_row(status, code, expected, issue, stream):
+    """CY2 Y7: kod portal koduna dönse de yazmanın sonucu ve yinelememe bilgisi kalır; öteki ayrıntı düşer."""
+    write = {"field": "write", "issue": issue}
+    e = await _failure(status, code, [RULE, write], stream=stream)
+    assert (e.code, e.details, e.no_retry) == (expected, [write], True)
+
+
+@pytest.mark.parametrize("stream", [False, True], ids=["akissiz", "akisli"])
+@pytest.mark.parametrize("details", [None, [], [RULE], [{"field": "write", "issue": "başka"}], [{"field": "write"}],
+                                     [{"field": "write", "issue": ["done"]}], "write"])
+async def test_changed_code_without_a_known_write_outcome_has_no_details(details, stream):
+    for status, code in ((500, "internal_error"), (429, "quota_exceeded")):
+        e = await _failure(status, code, details, stream=stream)
+        assert (e.details, e.no_retry) == ([], False)
+
+
+async def test_kept_code_with_a_write_row_is_not_retried():
+    write = {"field": "write", "issue": "done"}
+    for stream in (False, True):
+        e = await _failure(400, "content_blocked", [RULE, write], stream=stream)
+        assert (e.code, e.details, e.no_retry) == ("content_blocked", [RULE, write], True)
+
+
+async def _failure(status, code, details, *, stream) -> AppError:
+    """agent-service'in hatası: akışsızda HTTP gövdesi (`agent_error`), akışta `error` parçası."""
+    if stream:
+        runs = StubRuns(parts=[StreamPart("error", {"error": code, "message": "x", "details": details})])
+        call = _drain(AgentServiceClient(runs).stream("sk", "assistant:x", MSGS, {}))
+    else:
+        body = {"error": {"code": code, "message": "x", "details": details}}
+        call = AgentServiceClient(StubRuns(error=agent_error(status, body))).ask("sk", "assistant:x", MSGS, {})
+    with pytest.raises(AppError) as e:
+        await call
+    return e.value
 
 
 async def test_stream_maps_parts_and_final_values_is_authoritative():
