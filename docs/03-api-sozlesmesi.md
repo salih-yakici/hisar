@@ -3178,7 +3178,8 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   yapılmadığını göstermez. Yeni `POST /v1/runs` yeni bir iştir ve bu korumayı taşımaz; yinelemeden önce hedef sistemden
   kontrol edin. İşçi anahtarı yeniden doğrular: anahtar bu arada iptal edildiyse ya da kurum durdurulduysa `failed`
   (`error.code` doğrulama hatası).
-  Senkron / akış çalıştırması istek sürecindedir; süreç düşerse okunurken `failed` (`interrupted`).
+  Senkron / akış çalıştırması istek sürecindedir; süreç düşerse ya da akışta istemci koparsa `failed`
+  (`interrupted`), o ana kadarki adımlar `output.steps`'te.
   `RUNS_KEY_SECRET` verilmemiş kurulumda arka plan istenemez (`queue_disabled`). Onay süresi dolduysa karar
   `mcp_action_expired`.
 - **Webhook** (ADR-048, ADR-100): kurumun adreslerine abone olduğu olaylarda POST. Gövde içeriksiz, zarf hepsinde

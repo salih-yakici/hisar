@@ -47,7 +47,7 @@ from modules.harness.domain.run import (
 )
 from modules.harness.domain.run_stream import chunk_payloads
 from modules.harness.ports import FileStore, RunIdempotency, RunStore, TenantLimits
-from modules.harness.services.run_result import RunError, completion
+from modules.harness.services.run_result import RunError, error_output
 
 log = logging.getLogger("hisar.runs")
 RUN_STALE = timedelta(minutes=45)        # istek sürecindeki koşu (senkron / akış): ağ geçidi süresinden çok uzun
@@ -247,11 +247,9 @@ class RunService:
                 await self._store.update(run.tenant_id, run.id, "cancelled", error_code="cancelled")
             raise
         except AppError as exc:
-            result = exc.result if isinstance(exc, RunError) else None       # yapılmış adımlar kayda geçer (CY2)
-            steps: list[dict[str, Any]] = completion(run.model, result)["metadata"]["steps"] if result else []
-            run = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", failed_output(steps),
-                                                              error_code=exc.code))
-            await _release(result.release if result is not None else None)
+            run = await self.settle(await self._store.update(run.tenant_id, run.id, "failed",
+                                                              error_output(exc, run.model), error_code=exc.code))
+            await _release(exc.result.release if isinstance(exc, RunError) else None)
             if raise_errors:
                 raise
             return run
@@ -276,21 +274,27 @@ class RunService:
                       files: dict[str, bytes]) -> AsyncIterator[bytes]:
         """OpenAI Responses olay adlarıyla hizalı SSE: run.created → run.step / run.delta → run.completed |
         run.requires_action | run.failed."""
-        yield _event("run.created", public(run))
         text: list[str] = []
         steps: list[dict[str, Any]] = []
         meta: dict[str, Any] = {}
+        written = False
+
+        async def finish(status: str, output: dict[str, Any] | None, required: dict[str, Any] | None = None,
+                         code: str | None = None) -> dict[str, Any]:
+            nonlocal written
+            done = await self._store.update(run.tenant_id, run.id, status, output, required, code)
+            written = True
+            return public(await self.settle(done))
         try:
+            yield _event("run.created", public(run))
             outcome = await self._handle(caller, chat | {"stream": True}, run_id=run.id, inline_files=files)
             chunks = outcome.chunks if isinstance(outcome, Stream) else _single(outcome)
             async for raw in chunks:
                 for payload in chunk_payloads(raw):
                     if "error" in payload:
                         err = payload["error"] if is_object(payload["error"]) else {}
-                        failed = await self.settle(await self._store.update(
-                            run.tenant_id, run.id, "failed", failed_output(steps),
-                            error_code=str(err.get("code") or "internal_error")))
-                        yield _event("run.failed", public(failed))
+                        yield _event("run.failed", await finish("failed", failed_output(steps),
+                                                                code=str(err.get("code") or "internal_error")))
                         return
                     if is_object(payload.get("hisar")) and payload["hisar"].get("type") == "step":
                         steps.append({k: v for k, v in payload["hisar"].items() if k != "type"})
@@ -303,15 +307,16 @@ class RunService:
                             yield _event("run.delta", {"run_id": str(run.id), "delta": delta})
                     if is_object(payload.get("metadata")):
                         meta = payload["metadata"]
+            status, output, required = outcome_of(meta, str(meta.get("answer") or "".join(text)))
+            waiting = status == AgentRunStatus.REQUIRES_ACTION
+            yield _event("run.requires_action" if waiting else "run.completed", await finish(status, output, required))
         except AppError as exc:
-            failed = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", failed_output(steps),
-                                                                error_code=exc.code))
-            yield _event("run.failed", public(failed))
-            return
-        status, output, required = outcome_of(meta, str(meta.get("answer") or "".join(text)))
-        done = await self.settle(await self._store.update(run.tenant_id, run.id, status, output, required))
-        waiting = status == AgentRunStatus.REQUIRES_ACTION
-        yield _event("run.requires_action" if waiting else "run.completed", public(done))
+            yield _event("run.failed", await finish("failed", error_output(exc, run.model) or failed_output(steps),
+                                                    code=exc.code))
+        finally:
+            if not written:                    # istemci koptu ya da akış yarıda bitti: sonuç bilinmiyor (CY2)
+                await self._store.update(run.tenant_id, run.id, "failed", failed_output(steps),
+                                         error_code="interrupted")
 
     # --- oku / iptal / dosya ---------------------------------------------------------------------------------
     async def get(self, caller: CallerKey, run_id: UUID) -> dict[str, Any]:

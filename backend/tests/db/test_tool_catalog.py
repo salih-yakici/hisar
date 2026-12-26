@@ -221,6 +221,15 @@ async def test_thread_runs_one_running_per_thread_limit_activity_and_delete(app_
     client.destroy()
 
 
+async def test_cancelled_run_stays_cancelled_when_its_stream_drops(app_sessions, tenants):
+    """CY2 Y5: istemci koşuyu iptal edip akışı kapatır; kopan akışın `interrupted` yazımı iptali ezmez."""
+    acme, store = tenants["acme"]["tenant"], PgRunStore(app_sessions)
+    run = await store.create(acme, "c" * 24, None, "assistant:x", "running", {"messages": []})
+    await store.update(acme, run.id, "cancelled", error_code="cancelled")
+    late = await store.update(acme, run.id, "failed", {"text": ""}, error_code="interrupted")
+    assert (late.status, late.error_code, late.output) == ("cancelled", "cancelled", None)
+
+
 async def test_unfinished_run_turns_its_open_writes_into_no_reply(app_sessions, urls, tenants):
     """CY2 Y5: koşu iptal edildiğinde ya da yarım kaldığında, kendi başlattığı ve sonucu yazılmamış yazmalar aynı
     işlemde `no_reply` olur. Biten yazma, önceki koşunun satırı ve başka hata kodu etkilenmez; geç gelen gerçek sonuç

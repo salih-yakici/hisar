@@ -24,6 +24,7 @@ from modules.harness.domain.assistant import (
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.citations import repair_citations
 from modules.harness.domain.grounding import ungrounded, web_limit_reached
+from modules.harness.domain.run import failed_output
 from modules.harness.domain.run_stream import Encoder
 from modules.harness.domain.web_search import LIMIT_NOTE
 from modules.harness.ports import Library
@@ -211,6 +212,11 @@ def trace_event(result: AgentResult, kind: str, data: dict[str, Any]) -> None:
         result.turn_limited = True
     if len(result.trace) < TRACE_MAX:
         result.trace.append({"k": kind, **data})
+
+
+def error_output(exc: AppError, model: str) -> dict[str, Any] | None:
+    """Yükselen hatanın kayda geçecek çıktısı: koşunun yapılmış adımları (CY2)."""
+    return failed_output(completion(model, exc.result)["metadata"]["steps"]) if isinstance(exc, RunError) else None
 
 
 def error_body(exc: AppError) -> dict[str, Any]:

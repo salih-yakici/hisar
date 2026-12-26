@@ -416,3 +416,18 @@ async def test_dropped_stream_is_recorded_as_interrupted_with_its_steps():
     (run,) = world.store.rows.values()
     assert (run.status, run.error_code) == ("failed", "interrupted")
     assert run.output["steps"] == [{"tool": "mcp:Jira/createJiraIssue", "ok": True, "arguments": ARGS}]
+
+
+async def test_streamed_thread_run_that_fails_before_its_first_event_keeps_steps_and_details():
+    """CY2 A4, Y7: akışı kapalı asistanın hatası ilk olaydan önce yükselir; `error` olayı yazmanın yapıldığını
+    söyler (`details`), kayıtta adım durur."""
+    definition = replace(WRITE_DEF, api_write="auto", api_auto_tools=("createJiraIssue",), stream=False)
+    world = World(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("")), definition)
+    runs, _ = world.service()
+    events = _parse(await _collect(await runs.stream(API, await world.thread(), ask("Aç"))))
+    assert [name for name, _ in events] == ["error", "end"]
+    assert events[0][1]["error"] == "empty_answer" and events[0][1]["message"]
+    assert events[0][1]["details"] == [{"field": "write", "issue": "done"}]
+    (run,) = world.store.rows.values()
+    assert run.status == "failed"
+    assert [(s["tool"], s["ok"]) for s in run.output["steps"]] == [("mcp:Atlassian Cloud/createJiraIssue", True)]

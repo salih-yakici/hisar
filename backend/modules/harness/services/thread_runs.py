@@ -24,10 +24,11 @@ from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Stream
 from modules.harness.domain.run import ACTIVE, Run, failed_output, key_ref, outcome_of, run_chat_body
-from modules.harness.domain.run_stream import single_parts
+from modules.harness.domain.run_stream import AgentProtocolParts, single_parts
 from modules.harness.domain.thread_run import AP_STATUS, parse_thread_run, run_out
 from modules.harness.ports import RunStore, TenantLimits, Webhooks
 from modules.harness.services.gate_lease import run_limit_s
+from modules.harness.services.run_result import error_body, error_output
 from modules.harness.services.run_service import RunService
 from modules.harness.services.thread_service import ThreadService
 
@@ -179,11 +180,13 @@ class ThreadRunService:
                             steps.append({k: v for k, v in data.items() if k != "type"})
                         yield _event(name, data)
         except AppError as exc:
-            await self._runs.settle(await self._store.update(run.tenant_id, run.id, "failed", failed_output(steps),
-                                                             error_code=exc.code))
+            await self._runs.settle(await self._store.update(
+                run.tenant_id, run.id, "failed", error_output(exc, run.model) or failed_output(steps),
+                error_code=exc.code))
             settled = True
-            yield _event("error", {"error": exc.code, "message": exc.message})
-            yield _event("end", None)
+            parts = AgentProtocolParts()
+            yield parts.error(error_body(exc))
+            yield parts.end()
         finally:
             if not settled:                    # istemci koptu ya da akış yarıda bitti: sonuç bilinmiyor
                 await self._store.update(run.tenant_id, run.id, "failed", failed_output(steps),

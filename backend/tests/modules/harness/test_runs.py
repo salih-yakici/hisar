@@ -7,6 +7,7 @@ import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
+import anyio
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -14,6 +15,7 @@ from hisar_core.crypto import LocalCrypto
 from hisar_core.errors import AppError
 from hisar_core.secretbox import SecretBox
 from modules.harness.domain import webhook_delivery as webhook
+from modules.harness.domain.chat import Stream
 from modules.harness.domain.run import ACTIVE, Claimed, Run, key_ref, outcome_of, parse_request
 from modules.harness.ports import CallStart, run_job
 from modules.harness.services.run_service import Accepted, Done, Events, RunService
@@ -356,6 +358,40 @@ async def test_failed_run_keeps_the_steps_it_has_done():
     with pytest.raises(AppError):
         await service(refuses, store).start(API, body)
     assert list(store.rows.values())[-1].output is None
+
+
+async def test_streamed_run_that_fails_before_its_first_event_keeps_the_steps():
+    """CY2 A4: akışı kapalı asistan akışlı istekte tek parça koşar, hatası ilk olaydan önce yükselir; yapılmış yazma
+    `run.failed` olayında ve kayıtta yine görünür."""
+    store, model = Store(), ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer(""))
+    svc = service(lambda caller, b, **kw: runner(model, replace(AUTO_DEF, stream=False)).handle(caller, b, **kw), store)
+    out = await svc.start(API, {"model": "assistant:jira-asistani", "input": "aç", "stream": True})
+    raw = b"".join([c async for c in out.chunks]).decode()
+    failed = json.loads(raw.split("event: run.failed\ndata: ")[1].splitlines()[0])
+    (run,) = store.rows.values()
+    assert run.status == "failed" and run.output == failed["output"] and failed["error"] == {"code": "empty_answer"}
+    assert [(s["tool"], s["ok"]) for s in run.output["steps"]] == [("mcp:Atlassian Cloud/createJiraIssue", True)]
+
+
+async def test_dropped_run_stream_is_recorded_as_interrupted_with_its_steps():
+    """CY2 Y5: `POST /v1/runs` akışında istemci kopar (anyio iptali) → koşu `running` kalmaz: `interrupted`, adımlı."""
+    store, step = Store(), {"tool": "mcp:Jira/createJiraIssue", "ok": True}
+    async with anyio.create_task_group() as group:
+        async def chunks():
+            yield f"data: {json.dumps({'choices': [], 'hisar': {'type': 'step', **step}})}\n\n".encode()
+            group.cancel_scope.cancel()
+            await asyncio.sleep(3600)
+
+        async def handle(caller, body, **kw):
+            return Stream(chunks())
+
+        async def read():
+            out = await service(handle, store).start(API, {"model": "assistant:x", "input": "aç", "stream": True})
+            async for _ in out.chunks:
+                pass
+        group.start_soon(read)
+    (run,) = store.rows.values()
+    assert (run.status, run.error_code, run.output["steps"]) == ("failed", "interrupted", [step])
 
 
 async def test_task_run_is_queued_in_task_channel_with_task_id():

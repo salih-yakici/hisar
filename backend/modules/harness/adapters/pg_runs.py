@@ -64,8 +64,8 @@ def _run(r: Row[Any]) -> Run:
                r.task_id)
 
 
-async def _find(s: AsyncSession, tenant_id: UUID, run_id: UUID) -> Run | None:
-    row = (await s.execute(text(f"SELECT {_COLS} FROM runs WHERE tenant_id = :t AND id = :id"),
+async def _find(s: AsyncSession, tenant_id: UUID, run_id: UUID, lock: str = "") -> Run | None:
+    row = (await s.execute(text(f"SELECT {_COLS} FROM runs WHERE tenant_id = :t AND id = :id{lock}"),
                            {"t": tenant_id, "id": run_id})).first()
     return _run(row) if row else None
 
@@ -105,7 +105,8 @@ class PgRunStore:
     async def update(self, tenant_id: UUID, run_id: UUID, status: str, output: dict[str, Any] | None = None,
                      required_action: dict[str, Any] | None = None, error_code: str | None = None) -> Run:
         """Koşunun durumu; iptal edilmiş kapsamda da tamamlanır (`Gate.leave` gibi): istemci koptuğunda Starlette isteği
-        anyio ile iptal eder, korumasız yazma yarıda kalır, koşu `running` ve açık yazması sonuçsuz görünürdü (CY2)."""
+        anyio ile iptal eder, korumasız yazma yarıda kalır, koşu `running` ve açık yazması sonuçsuz görünürdü (CY2).
+        `interrupted` iptal edilmiş koşuya yazılmaz: istemci iptal edip akışı kapatabilir."""
         with anyio.CancelScope(shield=True):
             return await self._update(tenant_id, run_id, status, output, required_action, error_code)
         raise RuntimeError("koşu durumu yazılmadı")     # kapsam hiç iptal edilmez: buraya düşülmez (tip denetimi)
@@ -113,6 +114,10 @@ class PgRunStore:
     async def _update(self, tenant_id: UUID, run_id: UUID, status: str, output: dict[str, Any] | None,
                       required_action: dict[str, Any] | None, error_code: str | None) -> Run:
         async with tenant_session(self._sessions, tenant_id) as s:
+            if error_code == INTERRUPTED:
+                now = await _find(s, tenant_id, run_id, " FOR UPDATE")
+                if now is not None and now.status == AgentRunStatus.CANCELLED:
+                    return now
             row = (await s.execute(text(f"""
                 UPDATE runs SET status = :st, output = coalesce(CAST(:o AS jsonb), output),
                        required_action = CAST(:ra AS jsonb), error_code = coalesce(:e, error_code), {_CLEAR}
