@@ -33,8 +33,9 @@ class PgCallLog:
         jobs = self._jobs
         if job is not None and jobs is None:
             raise RuntimeError("PgCallLog: kuyruk bağlanmadı")
+        saved = call_id or uuid4()
         async with tenant_session(self._sessions, tenant_id) as s:
-            saved: UUID = (await s.execute(text("""
+            written = await affected(s, text("""
                 INSERT INTO voice_calls (tenant_id, id, assistant, actor, duration_s, turns, stt_avg_ms, stt_max_ms,
                                          llm_avg_ms, llm_max_ms, tts_avg_ms, tts_max_ms, end_reason, errors,
                                          user_talk_s, bot_talk_s, interruptions, latency_avg_ms, latency_p95_ms,
@@ -44,8 +45,8 @@ class PgCallLog:
                 VALUES (:t, :id, :a, :actor, :d, :turns, :sa, :sm, :la, :lm, :ta, :tm, :reason, :errors,
                         :ut, :bt, :intr, :lat, :p95, CAST(:checks AS jsonb), :status, :key, :st, :lt, :tt,
                         CAST(:parts AS jsonb), CAST(:outcome AS jsonb), :version, :channel)
-                RETURNING id"""),
-                {"t": tenant_id, "id": call_id or uuid4(), "a": call.assistant, "actor": actor,
+                ON CONFLICT (tenant_id, id) DO NOTHING"""),
+                {"t": tenant_id, "id": saved, "a": call.assistant, "actor": actor,
                  "d": call.duration_s, "turns": call.turns, "sa": call.stt[0], "sm": call.stt[1],
                  "la": call.llm[0], "lm": call.llm[1], "ta": call.tts[0], "tm": call.tts[1],
                  "reason": call.end_reason, "errors": list(call.errors), "ut": call.user_talk_s,
@@ -55,7 +56,9 @@ class PgCallLog:
                  "st": call.totals[0], "lt": call.totals[1], "tt": call.totals[2],
                  "parts": json.dumps(call.latency_parts) if call.latency_parts else None,
                  "outcome": json.dumps(call.outcome_schema, ensure_ascii=False) if call.outcome_schema else None,
-                 "version": call.assistant_version, "channel": call.channel.value})).scalar_one()
+                 "version": call.assistant_version, "channel": call.channel.value})
+            if not written:                          # yinelenen istek: ilk kayıt, turları ve işi yerinde
+                return saved
             if call.transcript:
                 await s.execute(text("""
                     INSERT INTO voice_call_turns (tenant_id, call_id, seq, role, text, at_ms, interrupted)

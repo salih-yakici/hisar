@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.json_values import as_array, as_object, is_object
@@ -56,6 +57,7 @@ class CallSummary:
     assistant_version: int | None = None                      # o yayın sürümü
     outcome_dropped: bool = False                             # gövdede şema vardı ama geçersiz ya da kapalıydı
     channel: CallChannel = CallChannel.BROWSER                # görüşmenin geldiği yol (TEL; yoksa tarayıcı)
+    call_id: UUID | None = None                               # voice-agent'ın görüşme başında ürettiği kimlik (CY2 K2)
 
 
 def _pair(raw: object) -> tuple[int | None, int | None]:
@@ -123,7 +125,17 @@ def parse_summary(raw: dict[str, Any], turns_max: int = TURNS_MAX, chars_max: in
         parse_turns(raw.get("transcript"), turns_max, chars_max), parse_checklist(raw.get("checklist")),
         (_total(raw.get("stt")), _total(raw.get("llm")), _total(raw.get("tts"))),
         parse_latency_parts(raw.get("latency_parts")), outcome, _version(raw.get("assistant_version")),
-        raw.get("outcome") is not None and outcome is None, CallChannel(channel))
+        raw.get("outcome") is not None and outcome is None, CallChannel(channel), parse_call_id(raw.get("call_id")))
+
+
+def parse_call_id(raw: object) -> UUID | None:
+    """Yinelenen kaydı tekilleştiren görüşme kimliği; eski voice-agent yollamaz (None), bozuk kimlik 422."""
+    if raw is None:
+        return None
+    try:
+        return UUID(raw if isinstance(raw, str) else "")
+    except ValueError:
+        raise AppError("validation_error", 422, "Görüşme kimliği geçersiz") from None
 
 
 def parse_outcome_schema(raw: object) -> dict[str, Any] | None:

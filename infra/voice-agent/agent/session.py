@@ -312,7 +312,7 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
 async def finish_call(client: HisarClient, ticket: Ticket, stats: CallStats, speaker_stats: SpeakerStats | None,
                       started: float, reason: str) -> dict:
     """Görüşme kaydı (voice-service) ve konuşmacı doğrulamanın ayrı log satırı; sayaçlar kayda gitmez (KV)."""
-    summary = {"assistant": ticket.assistant, "duration_s": round(time.time() - started, 1),
+    summary = {"call_id": stats.call_id, "assistant": ticket.assistant, "duration_s": round(time.time() - started, 1),
                "end_reason": reason, "checklist": list(ticket.checklist), **stats.summary()}
     if ticket.outcome is not None:
         summary["outcome"] = ticket.outcome

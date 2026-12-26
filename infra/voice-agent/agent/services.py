@@ -15,6 +15,7 @@ import asyncio
 import time
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass, field
+from uuid import uuid4
 
 import numpy as np
 from loguru import logger
@@ -65,6 +66,7 @@ class CallStats:
     started: float = field(default_factory=time.time)
     parts: dict[str, float] = field(default_factory=dict)       # bekleme kırılımı: parça → toplam ms (cevaplar boyu)
     parts_turns: int = 0                                         # kırılımı ölçülen cevap sayısı
+    call_id: str = field(default_factory=lambda: str(uuid4()))   # görüşme başında; yinelenen kayıtta aynı (CY2 K2)
     fillers: int = 0                                             # söylenen ara cümle (bekleme ifadeleri)
 
     def breakdown(self, contributions) -> None:

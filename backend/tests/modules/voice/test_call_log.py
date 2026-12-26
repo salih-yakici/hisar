@@ -28,7 +28,7 @@ class Calls:
     def __init__(self):
         self.saved = []
 
-    async def record(self, tenant_id, actor, call):
+    async def record(self, tenant_id, actor, call, call_id=None):
         self.saved.append((tenant_id, actor, call))
         return uuid.uuid4()
 

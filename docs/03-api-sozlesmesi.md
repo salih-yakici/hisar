@@ -2476,7 +2476,7 @@ sources, steps, not_found?, files?, usage?}}` cevabın sonu (adım çıktısı �
 `{event: "failed", code}`. İçerik aynı kişinin yazı modunda gördüğüyle aynı; Playground çalışma paneli kullanır.
 
 İç uç (voice-service, Traefik'ten açılmaz): `POST /internal/voice/calls` (görüşmenin anahtarıyla → 204). Gövde:
-`{assistant, duration_s, turns, stt|llm|tts: {avg_ms, max_ms, total_ms, count} (tts: ortalama / en yüksek her cevabın ilk sesine kadar, total_ms bütün seslendirmeler), end_reason, errors, talk: {user_s, bot_s},
+`{call_id?, assistant, duration_s, turns, stt|llm|tts: {avg_ms, max_ms, total_ms, count} (tts: ortalama / en yüksek her cevabın ilk sesine kadar, total_ms bütün seslendirmeler), end_reason, errors, talk: {user_s, bot_s},
 interruptions, latency: {avg_ms, p95_ms} (Pipecat `USER_SILENCE` kırılımının ölçtüğü aralık `total_secs`; karşılama ve araya girilen tur girmez — GA), latency_parts: {parça: ms}, transcript: [{role, text, at_ms, interrupted}],
 checklist: [madde], outcome?: {sonuç şeması}, assistant_version?: sayı, channel?: browser | phone}` — `latency_parts`: kullanıcı susunca ilk sese kadar geçen sürenin parçaları, cevap başına
 ortalama (Pipecat `UserBotLatencyObserver`; bilinen parçalar `endpointing_wait`, `transcription`, `turn_detection`,
@@ -2484,6 +2484,9 @@ ortalama (Pipecat `UserBotLatencyObserver`; bilinen parçalar `endpointing_wait`
 turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; analiz açıksa iş aynı transaction'da
 `voice.call` kuyruğuna (S6b).
 
+- `call_id?` (CY2): voice-agent'ın görüşme başında ürettiği UUID; bağlantı kopunca yinelenen istek aynısını yollar.
+  Kurumda o kimlikle kayıt varsa istek yine 204 döner, ikinci satır, tur ya da analiz işi yazılmaz. Alan yoksa sunucu
+  üretir (eski voice-agent); UUID değilse `validation_error` (422).
 - `channel` (TEL, ADR-106): görüşmenin geldiği yol; yoksa `browser` (tarayıcı yolu göndermez), bilinmeyen değer
   `validation_error` (422).
 - `outcome`, `assistant_version` (GS, ADR-100): portalın bilete koyduğu yayın sürümünün sonuç şeması (yalnızca açıksa)

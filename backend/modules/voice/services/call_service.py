@@ -48,8 +48,9 @@ class TransientCallError(Exception):
     """Geçici hata: DBOS adımı yeniden dener (mesajda içerik yok)."""
 
 
-def job_id(call_id: UUID) -> str:
-    return f"voice-call:{call_id}"
+def job_id(tenant_id: UUID, call_id: UUID) -> str:
+    """Kiracı kimliğin parçası: görüşme kimliği istemciden gelir, DBOS kimliği ise bütün kurumlarda ortaktır (CY2)."""
+    return f"voice-call:{tenant_id}:{call_id}"
 
 
 class CallRecorder:
@@ -63,12 +64,12 @@ class CallRecorder:
         call = parse_summary(body, turns_max, chars_max)
         if call.outcome_dropped:            # görüşme kaydedilir, sonuç çıkarılmaz — düşme görünür (ADR-100), içeriksiz
             log.warning("voice.call_outcome_schema_invalid", extra={"tenant_id": str(tenant_id)})
+        call_id = call.call_id or uuid4()   # eski voice-agent kimlik yollamaz
         if self._box is None or not key or not await self._limits.get(tenant_id, Limit.VOICE_CALL_ANALYSIS):
-            return await self._calls.record(tenant_id, actor, call)
+            return await self._calls.record(tenant_id, actor, call, call_id)
         if not any(t.role == "user" for t in call.transcript):
-            return await self._calls.record(tenant_id, actor, call, status="skipped")
-        call_id = uuid4()
-        job = Job(BATCH_APP, CALL_QUEUE, CALL_WORKFLOW, job_id(call_id), (tenant_id, call_id),
+            return await self._calls.record(tenant_id, actor, call, call_id, "skipped")
+        job = Job(BATCH_APP, CALL_QUEUE, CALL_WORKFLOW, job_id(tenant_id, call_id), (tenant_id, call_id),
                   partition=str(tenant_id))
         return await self._calls.record(tenant_id, actor, call, call_id, "pending",
                                         await self._box.seal(key, str(call_id)), job)

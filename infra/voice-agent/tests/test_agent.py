@@ -3,6 +3,8 @@ hata kodu), bağlamın OpenAI biçimine çevrilmesi, istatistik özeti, hattın 
 (Pipecat olayları ve gözlemcileri), kaydın yeniden denenmesi."""
 import asyncio
 import json
+import uuid
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -316,6 +318,25 @@ async def test_record_retries_transient_errors_only():
     assert await record(_client(answer(422)), {"a": 1}, delay_s=0) is False and len(calls) == 1
     calls.clear()
     assert await record(_client(answer(204)), {"a": 1}, delay_s=0) is True and calls == [204]
+
+
+@pytest.mark.parametrize("channel", ["browser", "phone"])
+async def test_call_id_is_set_at_the_start_and_repeated_on_retry(monkeypatch, channel):
+    """CY2 K2: kimlik görüşme başında üretilir; yinelenen kayıt aynısını yollar, ayrı görüşme ayrı kimlik taşır."""
+    async def no_wait(_seconds):
+        return None
+    monkeypatch.setattr("agent.session.asyncio.sleep", no_wait)
+    sent = []
+
+    def handler(request: httpx.Request):
+        sent.append(json.loads(request.content)["call_id"])
+        return httpx.Response(503 if len(sent) < 3 else 204, json={"error": {"code": "x"}})
+    ticket = replace(parse_ticket(json.dumps(TICKET)), channel=channel)
+    stats = CallStats()
+    await finish_call(_client(handler), ticket, stats, None, 0.0, "client_left")
+    assert sent == [stats.call_id] * 3 and str(uuid.UUID(stats.call_id)) == stats.call_id
+    await finish_call(_client(handler), ticket, CallStats(), None, 0.0, "client_left")
+    assert len(sent) == 4 and sent[3] != stats.call_id
 
 
 def test_redis_acl_allows_the_commands_redis_py_sends():
