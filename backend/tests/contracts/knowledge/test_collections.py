@@ -3,7 +3,8 @@ DZ3 A1). Gerçek servisler (`CollectionsService`, `CollectionArchive`; bağlı a
 `StudioCollectionUsage`'ıyla studio deposundan) sahte kapsamla (`FakeCollections`, `FakeDocuments`, `FakeObjectStore`)
 ve gerçek bileşimle (`PgTenantScope` + Postgres, olaylar kaydedici DBOS istemcisiyle; ham dosyalar gerçek RustFS'e
 `S3ObjectStore`) aynı testten geçer. Dört göz önerisi (kurumda onay kuralı açıkken kademeyle silme) platform
-`Approvals` sözleşmesinin konusu; burada kural kapalı yol sınanır.
+`Approvals` sözleşmesinin konusu; burada kural kapalı yol ve onaylanmış istekle silme (karar aynı
+işlemde, CY2 K6) sınanır.
 
 Kullanıcı tarafı — portal (koleksiyon ekranı, arşiv / kalıcı silme) ve genel RAG API'si şuna dayanır:
 - liste ve okuma kademeyle: kullanamadığı koleksiyon yokmuş gibi (404), arşivdekini yalnızca `görür` ve üstü görür;
@@ -25,6 +26,7 @@ import io
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from apps.shared.adapters.studio_collection_usage import StudioCollectionUsage
 from hisar_core.errors import AppError
@@ -34,9 +36,11 @@ from modules.conversations.contract import ON_COLLECTION_DELETED as CONVERSATION
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
 from modules.knowledge.contract import CollectionArchiving, Collections, DocumentStatus, LevelGroups
 from modules.knowledge.domain.documents.keys import collection_prefix, object_key
-from modules.knowledge.services.collection_archive import CollectionArchive
+from modules.knowledge.services.collection_archive import CollectionArchive, _fingerprint
 from modules.knowledge.services.collections_service import CollectionsService
+from modules.platform.contract import ChangeKind, ChangeStatus, Proposal
 from modules.studio.contract import ON_COLLECTION_DELETED as STUDIO_ON_COLLECTION_DELETED
+from tests.contracts.conftest import pg_side
 from tests.contracts.knowledge.fakes import FakeObjectStore
 from tests.contracts.knowledge.support import code, made
 from tests.contracts.studio.support import made as made_assistants
@@ -210,3 +214,75 @@ async def test_delete(scope, store):
         await svc.delete(owner, kept.id)                                         # modül izniyle
         async with scope.scope(scope.acme) as uow:
             assert await uow.collections.get(kept.id) is None
+
+
+async def _delete_request(side, m, store):
+    """Arşivdeki koleksiyon, ham dosyası ve `kc-isteyen`in bekleyen kalıcı silme isteği."""
+    c = await m.new()
+    doc = await m.document(c)
+    await store.put(object_key(side.acme, c.id, doc.id, 1), io.BytesIO(b"ham"), 3, "text/plain")
+    async with side.scope(side.acme) as uow:
+        await uow.collections.set_archived(c.id, "kc-acme")
+        archived = await uow.collections.get(c.id)
+        pending = await uow.approvals.propose("kc-isteyen", Proposal(
+            ChangeKind.RESOURCE_DELETE, str(c.id), c.name, {"resource": "collection", "id": str(c.id)},
+            _fingerprint(archived)))
+    return c.id, doc.id, pending.request
+
+
+async def _untouched(side, store, collection_id, document_id, request_id) -> str:
+    """Koleksiyon, dokümanı ve ham dosyası yerinde; isteğin durumunu döner."""
+    async with side.scope(side.acme) as uow:
+        assert await uow.collections.get(collection_id) and await uow.documents.get(document_id)
+        request = await uow.approvals.get(request_id)
+    assert await store.delete_prefix(collection_prefix(side.acme, collection_id)) == 1
+    return request.status
+
+
+async def test_approved_delete_writes_the_decision_itself(scope, store):
+    svc: CollectionArchiving = CollectionArchive(scope.scope, store, StudioCollectionUsage(scope.scope))
+    async with made(scope) as m:
+        cid, _, request = await _delete_request(scope, m, store)
+        await svc.delete(scope.actor(), cid, approved=request)
+        async with scope.scope(scope.acme) as uow:
+            decided = await uow.approvals.get(request.id)
+            assert await uow.collections.get(cid) is None
+        assert (decided.status, decided.decided_by) == (ChangeStatus.APPROVED, "kc-acme")
+
+
+async def test_rejected_request_deletes_nothing(scope, store):
+    """Onaylayan isteği okuduktan sonra başkası reddetti: elde bekleyen hâli var, silme uygulanmaz (G8)."""
+    svc: CollectionArchiving = CollectionArchive(scope.scope, store, StudioCollectionUsage(scope.scope))
+    async with made(scope) as m:
+        cid, did, request = await _delete_request(scope, m, store)
+        async with scope.scope(scope.acme) as uow:
+            await uow.approvals.decide(request.id, ChangeStatus.REJECTED, "kc-baska", "olmaz")
+        await _fails(svc.delete(scope.actor(), cid, approved=request), ("change_request_closed", 409))
+        assert await _untouched(scope, store, cid, did, request.id) == ChangeStatus.REJECTED
+
+
+async def test_failed_decision_deletes_nothing(request):
+    """Karar satırı yazılamadı (veritabanının dört göz kısıtı: isteyen karar veremez): silme de yok."""
+    side, store = pg_side(request), FakeObjectStore()
+    svc: CollectionArchiving = CollectionArchive(side.scope, store, StudioCollectionUsage(side.scope))
+    async with made(side) as m:
+        cid, did, cr = await _delete_request(side, m, store)
+        with pytest.raises(IntegrityError):
+            await svc.delete(side.actor(subject="kc-isteyen"), cid, approved=cr)
+        assert await _untouched(side, store, cid, did, cr.id) == ChangeStatus.PENDING
+
+
+async def test_failed_delete_leaves_the_request_pending(request, monkeypatch):
+    """Silme olayı kuyruğa giremedi: karar da geri alınır, istek yeniden onaylanabilir."""
+    side, store = pg_side(request), FakeObjectStore()
+    svc: CollectionArchiving = CollectionArchive(side.scope, store, StudioCollectionUsage(side.scope))
+    async with made(side) as m:
+        cid, did, cr = await _delete_request(side, m, store)
+
+        def down(sync_conn, options, *args):
+            if options["workflow_name"] == STUDIO_ON_COLLECTION_DELETED:
+                raise ConnectionError("kuyruk yok")
+        monkeypatch.setattr(side.dbos, "enqueue_in_transaction", down)
+        with pytest.raises(ConnectionError):
+            await svc.delete(side.actor(), cid, approved=cr)
+        assert await _untouched(side, store, cid, did, cr.id) == ChangeStatus.PENDING

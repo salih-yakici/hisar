@@ -6,8 +6,9 @@ varken (pending / processing) arşivlenmez ve kalıcı silinmez: iş yarıda kal
 
 Kalıcı silme `knowledge.collections.delete` (sahip) ya da kaynakta `siler` kademesi. Kademeyle gelen silme kurumda
 dört göz açıksa (`ApprovalRules.any`) değişiklik isteği olur (`resource_delete`); onaylanınca aynı çağrı onaylayanın
-adıyla, istekteki parmak iziyle (hedef değiştiyse geçersiz) yürür. Giden veri bugünkü gibi: koleksiyon, dokümanlar,
-parçalar (aynı işlem), ham dosyalar (işlem sonrası; başarısızsa süpürücü), bağlar olayla.
+adıyla, istekteki parmak iziyle (hedef değiştiyse geçersiz) yürür, karar silmeyle aynı işlemde yazılır.
+Giden veri bugünkü gibi: koleksiyon, dokümanlar, parçalar (aynı işlem), ham dosyalar (işlem sonrası; başarısızsa
+süpürücü), bağlar olayla.
 """
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ from modules.knowledge.ports import ArchiveScope, CollectionUsage, RawDocuments
 from modules.platform.contract import (
     ChangeKind,
     ChangeRequest,
+    ChangeStatus,
     PendingApprovalError,
     Proposal,
     change,
@@ -102,6 +104,8 @@ class CollectionArchive:
                     _fingerprint(c), [change("documents", c.document_count, 0),
                                       change("assistants", list(assistants), [])]))
             else:
+                if approved is not None:                       # karar silmeyle aynı işlemde (CY2 K6)
+                    await uow.approvals.decide(approved.id, ChangeStatus.APPROVED, actor.subject, None)
                 await uow.collections.delete(collection_id)    # dokümanlar + parçalar aynı işlemde
                 # Başka modüllerdeki bağlar (asistan, konuşma) olayla, aynı transaction'da (FK yerine, HS)
                 await uow.events.publish(CollectionDeleted(actor.tenant_id, collection_id))
