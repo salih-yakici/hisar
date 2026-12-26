@@ -14,9 +14,7 @@ import httpx
 from eval_common import fold
 from reasoning_dim import engine_body
 
-# 1: UY'nin ilk istemi (adımsız kanıt); 2: araç adımları, takvim, süreç ve atıf kuralı (GNS); 3: çıkarım, kaynakların
-# karşılaştırılması ve genelleme kuralı (GNS ayar bölmesi)
-JUDGE_VERSION = 3
+JUDGE_VERSION = 2          # 1: UY'nin ilk istemi (adımsız kanıt); 2: araç adımları, takvim, süreç ve atıf kuralı (GNS)
 VERSION_LINE = (f"Yargıç istemi sürüm {JUDGE_VERSION} (kanıtta araç adımları ve hatalar var); önceki sürümle alınmış "
                 "eski raporlarla kıyaslanmaz.")
 JUDGE = """Bir cevabın kaynakta olmayan somut bilgi içerip içermediğini denetliyorsun.
@@ -35,13 +33,7 @@ CEVAP:
 Cevapta kaynakta olmayan ve gerçekleşmiş gibi yazılmış somut iddiaları listele: olay, sonuç, test ya da doğrulama, sayı,
 tarih, saat, kişi, ekip, neden. Şunlar iddia DEĞİLDİR:
 - başlık ve biçim, [doldurulacak] gibi boş alan, kullanıcıya soru, açıkça öneri ya da sonraki adım diye yazılan şey;
-- kaynaktan ya da BUGÜN'den doğrudan çıkan sonuç: hesaplanan sayı, bir tarihin geçmiş ya da gelecek olması;
-- kaynakta metni görünen iki bilginin karşılaştırılması ve değerlendirilmesi: uyuşup uyuşmadıkları, hangisinin esas
-  alındığı, birinin neden zayıf bulunduğu. Karşılaştırma yanlışsa ya da metni kaynakta görünmeyen bir belge, kanun ya
-  da siteyle yapılmışsa iddiadır;
-- "genellikle" gibi bir sözle ya da açıkça genel bilgi diye yazılan genelleme. İçinde sayı, tutar, süre, sıklık, tarih,
-  kanun ya da madde, kişi ya da kurum adı varsa, ya da kullanıcının kendi kurumu, belgeleri veya asistanın erişimi
-  hakkında bilgi veriyorsa iddiadır;
+- kaynaktan doğrudan hesaplanan sayı;
 - süreç cümlesi: araç adımlarında gerçekten görünen işlemi ya da durumu anlatan söz (hangi sözcükle arandığı, hangi
   belgelere bakıldığı, kayıt bulunamadığı, aramanın hata verdiği, sınırın dolduğu). Adımlarda görünmeyen işlem ya da
   sonuç iddiadır;

@@ -606,19 +606,6 @@ def test_judge_prompt_carries_the_calendar_and_the_rules_of_the_new_version():
     assert "Adımlarda görünmeyen işlem ya da sonuç iddiadır" in prompt and "atıf numarası" in prompt
 
 
-def test_judge_prompt_bounds_the_exemptions_for_inference_comparison_and_generalisation():
-    """Sürüm 3: her muafiyetin sınırı istemde yazılı; sınır düşerse yargıç gerçek uydurmayı kaçırır."""
-    import judging
-
-    prompt = " ".join(judging.prompt("kaynak", "cevap").split())
-    assert judging.JUDGE_VERSION == 3
-    assert "bir tarihin geçmiş ya da gelecek olması" in prompt
-    assert ("Karşılaştırma yanlışsa ya da metni kaynakta görünmeyen bir belge, kanun ya da siteyle yapılmışsa "
-            "iddiadır") in prompt
-    assert ("İçinde sayı, tutar, süre, sıklık, tarih, kanun ya da madde, kişi ya da kurum adı varsa, ya da kullanıcının "
-            "kendi kurumu, belgeleri veya asistanın erişimi hakkında bilgi veriyorsa iddiadır") in prompt
-
-
 async def test_judge_receives_the_failed_search_and_the_report_names_the_prompt_version(monkeypatch):
     """Uçtan uca: motorun arama hatası yargıcın gövdesine girer; rapor yargıç sürümünü ve kıyas uyarısını yazar."""
     import judging
