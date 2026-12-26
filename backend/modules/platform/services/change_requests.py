@@ -44,6 +44,8 @@ class ChangeRequestsService:
             return _found(await uow.approvals.get(request_id))
 
     async def approve(self, actor: Principal, request_id: UUID) -> ChangeRequest:
+        """Uygulayan servis kararı değişiklikle aynı işlemde yazar (CY2 K6); burada istek yeniden okunur. Kararı
+        yazmayan tek tür `agent_action`: yinelenebilir ve görev sürdürme düşerse yeniden onaylanır, kararı burada."""
         request = await self._pending(actor, request_id)
         if request.requested_by == actor.subject:
             raise AppError("four_eyes_self", 403, "Kendi isteğini onaylayamazsın; başka bir yönetici onaylamalı")
@@ -53,7 +55,11 @@ class ChangeRequestsService:
             if exc.code in ("change_request_stale", "nothing_to_publish", "not_found", "assistant_not_found"):
                 await self._decide(actor, request, ChangeStatus.STALE, exc.message)
             raise
-        return await self._decide(actor, request, ChangeStatus.APPROVED, None)
+        async with self._scope(actor.tenant_id) as uow:
+            current = _found(await uow.approvals.get(request.id, lock=True))
+            if current.status == ChangeStatus.PENDING:
+                return await uow.approvals.decide(request.id, ChangeStatus.APPROVED, actor.subject, None)
+        return _require(current, ChangeStatus.APPROVED)      # arada başka türlü sonuçlandıysa başarı değil
 
     async def reject(self, actor: Principal, request_id: UUID, note: str | None) -> ChangeRequest:
         request = await self._pending(actor, request_id)
@@ -78,9 +84,7 @@ class ChangeRequestsService:
     async def _open(self, actor: Principal, request_id: UUID) -> ChangeRequest:
         async with self._scope(actor.tenant_id) as uow:
             request = _found(await uow.approvals.get(request_id))
-        if request.status != ChangeStatus.PENDING:
-            raise AppError("change_request_closed", 409, f"İstek zaten sonuçlanmış ({request.status})")
-        return request
+        return _require(request, ChangeStatus.PENDING)
 
     async def _decide(self, actor: Principal, request: ChangeRequest, status: ChangeStatus,
                       note: str | None) -> ChangeRequest:
@@ -99,4 +103,10 @@ def clean_decision_note(note: str | None, *, required: bool) -> str | None:
 def _found(request: ChangeRequest | None) -> ChangeRequest:
     if request is None:
         raise AppError("not_found", 404, "İstek bulunamadı")
+    return request
+
+
+def _require(request: ChangeRequest, status: ChangeStatus) -> ChangeRequest:
+    if request.status != status:
+        raise AppError("change_request_closed", 409, f"İstek zaten sonuçlanmış ({request.status})")
     return request

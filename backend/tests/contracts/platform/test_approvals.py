@@ -7,7 +7,8 @@ Kullanıcı tarafı — studio (asistan yayını, yayın kuralları, skill) ve c
 - bayrak yoksa hepsi kapalı; verilmeyen bayrak korunur; ilk bayrağı açmak iki yönetici ister;
 - `propose` isteği bekleyen olarak kaydeder, `PendingApprovalError` döner, diğer yöneticilere (isteyene değil) e-posta işi
   koyar; aynı hedefte ikinci bekleyen istek `change_request_exists`;
-- `decide` isteği sonuçlandırır, isteyene e-posta işi koyar; sonuçlanmış istek ikinci kez değişmez;
+- `decide` isteği sonuçlandırır, isteyene e-posta işi koyar; sonuçlanmış istekte `change_request_closed` verir, denetim
+  kaydı ve e-posta işi eklemez;
 - kiracılar birbirinin isteğini görmez.
 """
 import uuid
@@ -130,8 +131,14 @@ async def test_decide_closes_once_and_tells_the_requester(scope):
         assert (decided.status, decided.decided_by) == ("approved", second)
         assert [k for k, _ in _notices(jobs)] == [Notice.CHANGE_DECIDED]
         assert "change.approved" in audit.actions
-        again = await a.decide(request.id, "rejected", second, "geç")                # sonuçlanmış: değişmez
-        assert again.status == "approved"
+        audit.actions.clear()
+        jobs.jobs.clear()
+        for status in ("rejected", "stale", "approved"):                              # sonuçlanmış: değişmez
+            with pytest.raises(AppError) as e:
+                await a.decide(request.id, status, second, "geç")
+            assert (e.value.code, e.value.status) == ("change_request_closed", 409)
+        assert (await a.get(request.id, lock=True)).status == "approved"
+        assert not audit.actions and not jobs.jobs
         assert request.id in {r.id for r in await a.list(pending=False)}
 
 

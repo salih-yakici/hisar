@@ -61,7 +61,7 @@ class FakeApprovals:
                 await self._jobs.enqueue(notify_job(self._t, Notice.CHANGE_REQUESTED, str(request.id), user_id))
         return PendingApprovalError(request)
 
-    async def get(self, request_id: UUID) -> ChangeRequest | None:
+    async def get(self, request_id: UUID, *, lock: bool = False) -> ChangeRequest | None:
         return self._mine().get(request_id)
 
     async def list(self, pending: bool) -> list[ChangeRequest]:
@@ -72,9 +72,10 @@ class FakeApprovals:
         request = self._mine().get(request_id)
         if request is None:
             raise AppError("not_found", 404, "İstek bulunamadı")
-        if request.status == ChangeStatus.PENDING:
-            self._state["requests"][request_id] = (self._t, replace(
-                request, status=ChangeStatus(status), decided_by=decided_by, decision_note=note, decided_at=datetime.now(UTC)))
+        if request.status != ChangeStatus.PENDING:
+            raise AppError("change_request_closed", 409, f"İstek zaten sonuçlanmış ({request.status})")
+        self._state["requests"][request_id] = (self._t, replace(
+            request, status=ChangeStatus(status), decided_by=decided_by, decision_note=note, decided_at=datetime.now(UTC)))
         await self._audit.append(f"change.{status}", str(request_id), actor_type="user",
                                  detail={"by": decided_by, "kind": request.kind, "requested_by": request.requested_by})
         if status in (ChangeStatus.APPROVED, ChangeStatus.REJECTED) and request.requester_email:
