@@ -9,15 +9,16 @@ istek geçersiz olur. Dört gözlü işlem düzenlenemez (agent-service): onayla
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from hisar_core.jobs import Job
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
+from modules.harness.contract import TASK_APP, TASK_QUEUE, TASK_RESUME_WORKFLOW
 from modules.harness.domain.four_eyes import (
     KIND,
     REOPENABLE,
@@ -31,13 +32,11 @@ from modules.harness.ports import TaskScope, TaskUnit
 from modules.platform.contract import ChangeRequest, ChangeStatus, Proposal, change, digest
 
 SUMMARY_FIELDS = 12
-# Görev koşusu (kanal task) onaylanınca kendiliğinden sürer: (kiracı, sahibi, işlem) → sürdü mü
-TaskResume = Callable[[UUID, str, UUID], Awaitable[bool]]
 
 
 class ActionApprovalsService:
-    def __init__(self, scope: TaskScope, resume_task: TaskResume | None = None) -> None:
-        self._scope, self._resume_task = scope, resume_task
+    def __init__(self, scope: TaskScope) -> None:
+        self._scope = scope
 
     async def status(self, actor: Principal, action_id: UUID) -> SecondApproval:
         """İsteyenin kartı: ikinci onayın durumu ve kimlerin onaylayabileceği."""
@@ -77,7 +76,8 @@ class ActionApprovalsService:
             return await _state(uow, current)
 
     async def apply(self, actor: Principal, request: ChangeRequest) -> None:
-        """Onaylanan istek (ADR-052 applier): işlem hâlâ bekliyor, argümanlar aynı ve onaylayan uygun olmalı."""
+        """Onaylanan istek (ADR-052 applier): işlem hâlâ bekliyor, argümanlar aynı ve onaylayan uygun olmalı. Karar,
+        kart ve görev koşusunu sürdüren iş aynı işlemde yazılır (CY2 K6)."""
         actor.require(Perm.ACTION_RULES_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             action = await uow.actions.get(UUID(request.target_ref), lock=True)
@@ -88,15 +88,15 @@ class ActionApprovalsService:
             if not any(a[1] == actor.subject for a in eligible(await uow.approvals.admins(), action.user_subject,
                                                                action.approvers)):
                 raise AppError("forbidden", 403, "Bu işlemi kuralda seçilen yöneticiler onaylar")
-            current = await uow.approvals.get(request.id, lock=True)
-            if current is None or current.status != ChangeStatus.PENDING:       # arada sonuçlandı (G9)
-                raise AppError("change_request_closed", 409, "İstek zaten sonuçlanmış")
+            # Karar kartla aynı işlemde: arada sonuçlandıysa 409, kart değişmez (K6, G9)
+            await uow.approvals.decide(request.id, ChangeStatus.APPROVED, actor.subject, None)
             await uow.actions.approve_second(action.id, actor.subject)
             await uow.audit.append("mcp.action_second_approved", resource=str(action.id), actor_type="user",
                                    detail={"by": actor.subject, "requested_by": action.user_subject,
                                            "connection": action.connection_slug, "tool": action.tool[:120]})
-        if self._resume_task is not None:            # görev koşusuysa sahibi adına sürer (sohbette isteyen basar)
-            await self._resume_task(actor.tenant_id, action.user_subject, action.id)
+            # Görev koşusuysa sahibi adına sürer; sohbette iş boş biter, isteyen basar. Kimlik: işlem başına tek iş
+            await uow.jobs.enqueue(Job(TASK_APP, TASK_QUEUE, TASK_RESUME_WORKFLOW, f"task-resume:{action.id}",
+                                       (actor.tenant_id, action.id)))
 
 
 def _mine(actor: Principal, action: FourEyesAction | None) -> FourEyesAction:

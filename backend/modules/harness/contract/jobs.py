@@ -13,6 +13,7 @@ TASK_APP = PORTAL_APP
 TASK_QUEUE, TASK_WORKFLOW, TASKS_CLASS = "harness.tasks", "harness.run_task", "harness.tasks"  # run_task sınıfsız
 ON_TENANT_TIMEZONE_CHANGED = "harness.on_tenant_timezone_changed"   # platform olayı: cron kayıtları (DZ3 A5)
 TASK_ONCE_WORKFLOW = "harness.run_task_once"     # tek seferlik tetik (Uygula, olay; OT O2): argümanlar yalnızca kimlik
+TASK_RESUME_WORKFLOW = "harness.resume_task"     # ikinci onay geldi: görevin koşusu sürer (KK-B, CY2 K6)
 
 # --- Arka plan koşusu ve harness olayları (H20 adım 7b, 8c; AM5; MP adım 4b): runs-worker (`processes.RUNS_APP`) ----
 RUNS_QUEUE, RUN_WORKFLOW, RUNS_CLASS = "harness.runs", "harness.run_background", "harness.runs"
@@ -35,7 +36,8 @@ def webhook_job(tenant_id: UUID, delivery_id: UUID) -> Job:
 
 # --- İş akışı → DBOS sınıfı (ADR-096; *_CLASS kuyruk adlarının yanında): üretici istemci sınıfa ve örneğe çözer ---
 WORKFLOW_CLASSES: Mapping[str, str] = {
-    TASK_ONCE_WORKFLOW: TASKS_CLASS, ON_TENANT_TIMEZONE_CHANGED: TASKS_CLASS, RUN_WORKFLOW: RUNS_CLASS,
+    TASK_ONCE_WORKFLOW: TASKS_CLASS, TASK_RESUME_WORKFLOW: TASKS_CLASS, ON_TENANT_TIMEZONE_CHANGED: TASKS_CLASS,
+    RUN_WORKFLOW: RUNS_CLASS,
     WEBHOOK_WORKFLOW: WEBHOOK_CLASS, ON_CALL_OUTCOME: WEBHOOK_CLASS, ON_THREAD_DELETED: EVENTS_CLASS,
     ON_USER_REMOVED: EVENTS_CLASS,
     ON_ASSISTANT_SLUG_RETIRED: EVENTS_CLASS, ON_INSTALLATION_REMOVED: EVENTS_CLASS}

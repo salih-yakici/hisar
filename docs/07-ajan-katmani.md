@@ -934,7 +934,9 @@ aynı kuralları uygular.
 etmez (`four_eyes_no_edit` 422); ret serbest. İkinci onay portalda: isteyen `POST /actions/{id}/second-approval` ile
 `agent_action` değişiklik isteği açar, başka bir owner/admin (kural kişi seçtiyse yalnızca onlar) Onay istekleri'nden
 onaylar → `second_by`; sohbette isteyen "Çalıştır" der, görevde koşu sahibinin yeni görev anahtarıyla kendiliğinden
-sürer. Denetim: `mcp.action_second_requested`, `mcp.action_second_approved`, onayda `second_by` (argüman yok).
+sürer. İkinci onayın kararı, kart ve sürdürme işi (`harness.resume_task`) aynı veritabanı işleminde yazılır (CY2 K6):
+asistan servisi yanıt vermezse iş yaklaşık 5 dakika yineler, sonra bırakır (`task.resume_gave_up`) ve kart süresi
+dolunca kapanır. Denetim: `mcp.action_second_requested`, `mcp.action_second_approved`, onayda `second_by` (argüman yok).
 
 ## MCP araçları (1.10.8, ADR-021)
 

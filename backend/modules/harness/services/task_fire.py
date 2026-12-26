@@ -10,6 +10,7 @@ import json
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -18,6 +19,7 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from modules.harness.domain.autonomy import first_failure, passed
+from modules.harness.domain.four_eyes import ActionStatus
 from modules.harness.domain.tasks import AUTONOMOUS, AgentTask
 from modules.harness.ports import TaskRunStarter, TaskScheduler, TaskScope, TaskUnit
 from modules.harness.services.task_gate import gate_checks
@@ -41,6 +43,24 @@ async def owner_key(uow: TaskUnit, task: AgentTask, task_key: TaskKey, level: in
                           tpm=limits[Limit.TASK_TPM], max_spend_cents=limits[Limit.TASK_RUN_MAX_SPEND_CENTS])
 
 
+async def act_on_run(scope: TaskScope, task_key: TaskKey, runs: TaskRunStarter, tenant_id: UUID, owner: str,
+                     action_id: UUID, decision: dict[str, Any], run_id: UUID | None = None) -> bool:
+    """Kararı görevin onayda duran koşusuna sahibinin yeni anahtarıyla verir; böyle bir koşu yoksa False."""
+    async with scope(tenant_id) as uow:
+        waiting = next((a for a in await uow.tasks.awaiting(owner)
+                        if (run_id is None or a.run_id == run_id) and str(a.action.get("id")) == str(action_id)), None)
+        if waiting is None:
+            return False
+        task = require_found(await uow.tasks.get(waiting.task_id))
+        key = await owner_key(uow, task, task_key, 2)
+        await uow.audit.append("task.action_decided", resource=str(task.id), actor_type="user",
+                               detail={"by": owner, "run": str(waiting.run_id), "decision": decision.get("decision")})
+    if key is None:
+        raise AppError("tenant_not_active", 403, "Kurum hesabı etkin değil")
+    await runs.act(key, waiting.run_id, action_id, decision)
+    return True
+
+
 class TaskFire:
     def __init__(self, scope: TaskScope, scheduler: TaskScheduler, task_key: TaskKey,
                  runs: TaskRunStarter) -> None:
@@ -55,6 +75,18 @@ class TaskFire:
         for task in tasks:
             await self._scheduler.replace(tenant_id, task.id, task.cron, enabled=task.enabled, timezone=timezone)
         return len(tasks)
+
+    async def resume(self, tenant_id: UUID, action_id: UUID) -> str:
+        """Dört göz (KK-B): ikinci kişi onaylayınca görevin koşusu sahibi adına sürer (resumed). Görev işlemi değilse,
+        işleme karar verildiyse ya da süresi dolduysa skipped; yinelenen iş koşuyu ikinci kez sürdürmez."""
+        async with self._scope(tenant_id) as uow:
+            action = await uow.actions.get(action_id)
+        if action is None or action.second_by is None or action.status != ActionStatus.PENDING \
+                or action.expires_at <= datetime.now(UTC):
+            return "skipped"
+        done = await act_on_run(self._scope, self._task_key, self._runs, tenant_id, action.user_subject, action_id,
+                                {"decision": "approve"})
+        return "resumed" if done else "skipped"
 
     async def fire(self, tenant_id: UUID, task_id: UUID, level: int | None = None,
                    event_id: UUID | None = None, trigger: str | None = None) -> str:

@@ -13,16 +13,24 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
+from http import HTTPStatus
 from typing import Any
 from uuid import UUID
 
 from dbos import DBOS, DBOSConfiguredInstance
+from dbos._error import DBOSMaxStepRetriesExceeded
 
-from hisar_core.durable import INSTANCE_NAME, RETRY_TASK
+from hisar_core.durable import INSTANCE_NAME, RETRY_OUTBOX, RETRY_TASK
 from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
 from hisar_core.log import tenant_id_var
-from modules.harness.contract import ON_TENANT_TIMEZONE_CHANGED, TASK_ONCE_WORKFLOW, TASK_WORKFLOW, TASKS_CLASS
+from modules.harness.contract import (
+    ON_TENANT_TIMEZONE_CHANGED,
+    TASK_ONCE_WORKFLOW,
+    TASK_RESUME_WORKFLOW,
+    TASK_WORKFLOW,
+    TASKS_CLASS,
+)
 from modules.harness.services.task_fire import TaskFire
 
 log = logging.getLogger("hisar.tasks")
@@ -63,6 +71,30 @@ class TaskWorkflows(DBOSConfiguredInstance):
             return "invalid"
         return await self._run(str(ctx["tenant_id"]), str(ctx["task_id"]), str(ctx.get("level") or ""),
                                str(ctx.get("event_id") or ""))
+
+    @DBOS.step(name="_resume", **RETRY_OUTBOX, should_retry=lambda exc: isinstance(exc, AppError))
+    async def _resume(self, tenant_id: str, action_id: str) -> str:
+        tenant_id_var.set(tenant_id)
+        try:
+            return await self._fire.resume(UUID(tenant_id), UUID(action_id))
+        except AppError as exc:
+            if exc.status >= HTTPStatus.INTERNAL_SERVER_ERROR or exc.status == HTTPStatus.TOO_MANY_REQUESTS:
+                raise                                     # servis yok ya da dolu: DBOS yeniden dener
+            log.info("task.resume_skipped", extra={"error_code": exc.code})        # karar verilmiş, süresi dolmuş…
+            return "skipped"
+        except Exception:
+            log.exception("task.resume_error")
+            return "failed"
+
+    @DBOS.workflow(name=TASK_RESUME_WORKFLOW)
+    async def resume_task(self, tenant_id: str, action_id: str) -> str:
+        """İkinci onay (KK-B, CY2 K6): iş kararla aynı işlemde kuyruğa girer. Denemeler tükenirse kart süresi dolunca
+        kapanır."""
+        try:
+            return await self._resume(tenant_id, action_id)
+        except DBOSMaxStepRetriesExceeded:
+            log.warning("task.resume_gave_up", extra={"tenant_id": tenant_id})
+            return "failed"
 
     @DBOS.step(name="_reschedule", **RETRY_TASK)
     async def _reschedule(self, tenant_id: str) -> int:

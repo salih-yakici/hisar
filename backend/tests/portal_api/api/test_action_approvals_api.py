@@ -124,12 +124,13 @@ async def test_needs_another_admin(client, idp, world):
 
 
 async def test_task_run_resumes_itself_once_second_admin_approves(client, idp, world, scheduler):
-    """Görev kanalında (OT): ikinci onay gelince koşu, sahibinin yeni görev anahtarıyla kendiliğinden onay ucuna gider."""
+    """Görev kanalında (OT): ikinci onay koşuyu sürdüren işi kuyruğa koyar (istekte servise gidilmez); iş, sahibinin
+    yeni görev anahtarıyla onay ucuna gider. Sonradan gelen ret 409: kart ve istek aynı durumda (CY2 K6)."""
     import uuid
 
-    from apps.portal_api import dependencies as deps
+    from modules.harness.services.task_fire import TaskFire
 
-    from .test_tasks_api import _task
+    from .test_tasks_api import _Keys, _task
 
     t, _, task = await _task(client, world, idp, scheduler)                # sahibi u-acme
     world.team_ids[t.id] = "team-acme"
@@ -142,15 +143,28 @@ async def test_task_run_resumes_itself_once_second_admin_approves(client, idp, w
                                                     "outcome_unknown_before": True}})
     (card,) = (await client.get("/tasks/approvals")).json()
     assert card["four_eyes"] is True and card["outcome_unknown_before"] is True          # CY2 Y3: görev kartı
-    acted = []
+    acted, keys = [], _Keys()
 
     class Runs:
         async def act(self, key, rid, aid, decision):
-            acted.append((rid, aid, decision))
-
-    client._transport.app.dependency_overrides[deps.get_task_runs] = lambda: Runs()  # type: ignore[attr-defined]
-    cr = (await client.post(f"/actions/{action.id}/second-approval", json={}, headers=CSRF)).json()["request_id"]
-    assert acted == []
+            acted.append((key, rid, aid, decision))
+    fire = TaskFire(world, scheduler, keys, Runs())
+    url = f"/actions/{action.id}/second-approval"
+    cr = (await client.post(url, json={}, headers=CSRF)).json()["request_id"]
+    assert await fire.resume(t.id, action.id) == "skipped"                  # ikinci onay gelmeden sürmez
     await _as(client, idp, "u-ikinci")
-    assert (await client.post(f"/change-requests/{cr}/approve", headers=CSRF)).status_code == 200
-    assert acted == [(run_id, action.id, {"decision": "approve"})]
+    r = await client.post(f"/change-requests/{cr}/approve", headers=CSRF)
+    assert (r.status_code, r.json()["status"]) == (200, "approved")
+    (job,) = [j for j in world.jobs if j.workflow == "harness.resume_task"]
+    assert (job.job_id, job.args) == (f"task-resume:{action.id}", (str(t.id), str(action.id)))
+    r = await client.post(f"/change-requests/{cr}/reject", json={"note": "Geç kaldım"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "change_request_closed")
+    assert world.actions[t.id][action.id].second_by == "u-ikinci"
+
+    assert await fire.resume(*(uuid.UUID(a) for a in job.args)) == "resumed"
+    assert acted == [("sk-task", run_id, action.id, {"decision": "approve"})] and keys.minted[0][0] == "u-acme"
+    for closed in ({"status": "approved"}, {"status": "rejected"}, {"expires_at": datetime.now(UTC)}):
+        world.actions[t.id][action.id] = replace(action, second_by="u-ikinci", **closed)
+        assert await fire.resume(t.id, action.id) == "skipped"
+    chat = _action(t, world, user_subject="u-acme", second_by="u-ikinci")    # sohbet işlemi: koşusu yok, isteyen basar
+    assert await fire.resume(t.id, chat.id) == "skipped" and len(acted) == 1
