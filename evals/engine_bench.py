@@ -164,6 +164,9 @@ class Pending:
     async def find(self, tenant_id, thread_id, tool_call_id):
         return None
 
+    async def unknown_before(self, tenant_id, thread_id, connection_slug, tool):
+        return False                          # yazma hiç çalışmaz: cevapsız kalan da olmaz
+
 
 class Store:
     """Asistan deposu sahtesi: tek kayıtlı asistan (`stored`, yoksa hiçbiri) ve genel sohbet ayarı (`general`; yoksa
