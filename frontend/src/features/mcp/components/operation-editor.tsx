@@ -23,6 +23,7 @@ import { useSaveOperation, useSetToolOpen } from "@/features/mcp/hooks/use-mcp"
 import { changesMeaning, expectedName, formOfCurl, operationBody, operationForm } from "@/features/mcp/operation-draft"
 import { type OperationFormValues, operationSchemaFor } from "@/features/mcp/schemas"
 import type { ApiOperation, ApiOperationSaved, McpConnection } from "@/features/mcp/types"
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key"
 import { ApiError } from "@/lib/api-error"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { applyServerError } from "@/lib/form-errors"
@@ -46,8 +47,7 @@ export function OperationEditor({
   const formId = useId()
   const save = useSaveOperation()
   const openTool = useSetToolOpen()
-  // Aynı formun tekrarı tek uç (Idempotency-Key); kayıttan sonra yenilenir
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
+  const idempotency = useIdempotencyKey()
   const [schema] = useState(() => operationSchemaFor(operation))
   const [result, setResult] = useState<{ saved: ApiOperationSaved; openError: unknown } | null>(null)
   const form = useForm<OperationFormValues>({
@@ -81,9 +81,15 @@ export function OperationEditor({
     let saved: ApiOperationSaved
     try {
       const body = operationBody(v, operation)
-      saved = await save.mutateAsync({ id: connection.id, name: operation?.name, body, idempotencyKey })
-      setIdempotencyKey(crypto.randomUUID())
+      saved = await save.mutateAsync({
+        id: connection.id,
+        name: operation?.name,
+        body,
+        idempotencyKey: idempotency.key,
+      })
+      idempotency.renew()
     } catch (error) {
+      idempotency.afterError(error)
       if (error instanceof ApiError && error.code === "api_spec_invalid")
         form.setError("root", {
           message: t("Uç kabul edilmedi. Yolu, parametre adlarını, örnek değerleri ve gövdenin boyutunu kontrol et."),

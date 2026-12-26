@@ -1,5 +1,4 @@
 /** MCP bağlantı formu (katalogdan ya da özel adres) ve bağlam alanı. */
-import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { Trans, useTranslation } from "react-i18next"
@@ -10,6 +9,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/di
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key"
 import { applyServerError } from "@/lib/form-errors"
 import { type ReportDirty, useReportDirty } from "../../hooks/use-discard-guard"
 import { useConnect } from "../../hooks/use-mcp"
@@ -49,7 +49,7 @@ export function ConnectForm({
   const { mode, auth } = values
   const shared = mode !== "user" // kurum kimliği var mı (kurum / karma kip)
   const connect = useConnect()
-  const [requestKey] = useState(() => crypto.randomUUID()) // aynı formun tekrarı tek bağlantı (Idempotency-Key)
+  const idempotency = useIdempotencyKey()
   const { t } = useTranslation()
   const needsAck = card?.data_leaves ?? false
   const customUrl = !card?.url
@@ -59,7 +59,7 @@ export function ConnectForm({
     let created
     try {
       created = await connect.mutateAsync({
-        idempotencyKey: requestKey,
+        idempotencyKey: idempotency.key,
         name: v.name,
         catalog_slug: card?.slug ?? null,
         url: customUrl ? v.url : null,
@@ -70,6 +70,7 @@ export function ConnectForm({
         oauth_client: v.mode === "tenant" ? null : clientBody(v.client),
       })
     } catch (error) {
+      idempotency.afterError(error)
       // Adres hatası yalnızca adres alanı görünürken alana düşer (katalog adresi formda yok)
       const url = customUrl ? "url" : undefined
       applyServerError(

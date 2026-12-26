@@ -194,6 +194,28 @@ describe("uç ekle", () => {
     })
   })
 
+  it("ilk istek sürüyorsa aynı Idempotency-Key, kesin redde yeni anahtar", async () => {
+    const replies = [
+      [409, "idempotency_in_progress"],
+      [422, "api_spec_invalid"],
+      [503, "service_unavailable"],
+    ] as const
+    let sent = 0
+    const calls = stubApi(() => {
+      const [status, code] = replies[sent++]
+      return json(status, { error: { code, message: "x", request_id: "r" } })
+    })
+    open(null, { ...CONNECTION, status: "pending" })
+    fireEvent.change(screen.getByLabelText("Yöntem ve yol"), { target: { value: "/stok" } })
+    fireEvent.change(screen.getByLabelText("Ne yapar?"), { target: { value: DESCRIPTION } })
+    for (const n of [1, 2, 3]) {
+      await userEvent.click(await screen.findByRole("button", { name: "Ucu ekle" }))
+      await waitFor(() => expect(calls).toHaveLength(n))
+    }
+    expect(calls[1].key).toBe(calls[0].key)
+    expect(calls[2].key).not.toBe(calls[0].key)
+  })
+
   it("tekrarlanan gönderimde Idempotency-Key aynı, yeni açılan formda başka", async () => {
     let fail = true
     const calls = stubApi(() =>

@@ -20,6 +20,7 @@ import { type ReportDirty, useReportDirty } from "@/features/mcp/hooks/use-disca
 import { useConnectApi } from "@/features/mcp/hooks/use-mcp"
 import { type ApiConnectFormValues, apiConnectSchema } from "@/features/mcp/schemas"
 import type { ApiKind, ApiPreview, McpConnection } from "@/features/mcp/types"
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key"
 import { applyServerError } from "@/lib/form-errors"
 
 export function ApiConnectForm({
@@ -32,7 +33,7 @@ export function ApiConnectForm({
   const { t } = useTranslation()
   const uid = useId()
   const connect = useConnectApi()
-  const [requestKey] = useState(() => crypto.randomUUID()) // aynı formun tekrarı tek bağlantı (Idempotency-Key)
+  const idempotency = useIdempotencyKey()
   const form = useForm<ApiConnectFormValues>({
     resolver: zodResolver(apiConnectSchema),
     defaultValues: {
@@ -59,7 +60,7 @@ export function ApiConnectForm({
     let created: McpConnection
     try {
       created = await connect.mutateAsync({
-        idempotencyKey: requestKey,
+        idempotencyKey: idempotency.key,
         name: v.name,
         base_url: v.base_url,
         auth: v.auth,
@@ -71,6 +72,7 @@ export function ApiConnectForm({
         context: v.context || null,
       })
     } catch (error) {
+      idempotency.afterError(error)
       const fields = ["name", "base_url", "auth_name", "secret", "context"] as const
       applyServerError(form, error, { mcp_connection_exists: "name" }, fields)
       return

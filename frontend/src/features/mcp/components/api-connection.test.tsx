@@ -33,8 +33,8 @@ function json(status: number, body: unknown) {
 const fail = (status: number, code: string, details: { field: string; issue: string }[] = []) =>
   json(status, { error: { code, message: "raw english", request_id: "r-1", details } })
 
-/** Önizleme ve ayrıntı sabit; öteki yazma isteği verilen yanıtla döner (gövde kaydedilir). */
-function stubApi(write: () => Response) {
+/** Önizleme ve ayrıntı sabit; öteki yazma isteği verilen yanıtla döner (gövde ve Idempotency-Key kaydedilir). */
+function stubApi(write: () => Response, keys: (string | null)[] = []) {
   const bodies: unknown[] = []
   vi.stubGlobal(
     "fetch",
@@ -42,6 +42,7 @@ function stubApi(write: () => Response) {
       if (url.endsWith("/mcp/api/preview")) return Promise.resolve(json(200, PREVIEW))
       if (init?.method && init.method !== "GET") {
         bodies.push(JSON.parse(String(init.body)))
+        keys.push(new Headers(init.headers).get("Idempotency-Key"))
         return Promise.resolve(write())
       }
       if (url.endsWith("/mcp/api/connections/c-1")) return Promise.resolve(json(200, DETAIL))
@@ -123,6 +124,27 @@ describe("ApiConnectForm › uçsuz kayıt", () => {
     await userEvent.click(submit)
     await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith(created))
     expect(bodies[0]).toMatchObject({ source: { kind: "manual", operations: [] }, selected: null, kinds: {} })
+  })
+
+  it("sunucu cevap veremediyse aynı Idempotency-Key, kesin redde yeni anahtar", async () => {
+    const replies = [
+      fail(503, "service_unavailable"),
+      fail(409, "idempotency_in_progress"),
+      fail(409, "mcp_connection_exists"),
+      fail(503, "service_unavailable"),
+    ]
+    const keys: (string | null)[] = []
+    stubApi(() => replies.shift() ?? json(500, {}), keys)
+    renderIn(<ApiConnectForm onDone={vi.fn()} />)
+    await userEvent.type(screen.getByLabelText("Bağlantı adı"), "Depo")
+    await userEvent.type(screen.getByLabelText("Temel adres"), "https://api.kurum.test/v1")
+    for (const sent of [1, 2, 3, 4]) {
+      await userEvent.click(await screen.findByRole("button", { name: "Bağla" }))
+      await vi.waitFor(() => expect(keys).toHaveLength(sent))
+    }
+    expect(keys[0]).toMatch(/^[\w-]{8,200}$/)
+    expect(keys.slice(1, 3)).toEqual([keys[0], keys[0]])
+    expect(keys[3]).not.toBe(keys[0])
   })
 })
 

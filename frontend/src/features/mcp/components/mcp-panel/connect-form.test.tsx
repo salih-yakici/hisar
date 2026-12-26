@@ -15,14 +15,15 @@ function json(status: number, body: unknown) {
 const fail = (status: number, code: string, details: { field: string; issue: string }[] = []) =>
   json(status, { error: { code, message: "raw english", request_id: "r-1", details } })
 
-/** GET'ler boş liste; yazma isteği verilen yanıtla döner (gövde kaydedilir). */
-function stubApi(write: () => Response) {
+/** GET'ler boş liste; yazma isteği verilen yanıtla döner (gövde ve Idempotency-Key kaydedilir). */
+function stubApi(write: () => Response, keys: (string | null)[] = []) {
   const bodies: unknown[] = []
   vi.stubGlobal(
     "fetch",
     vi.fn((_url: string, init?: RequestInit) => {
       if (init?.method && init.method !== "GET") {
         bodies.push(JSON.parse(String(init.body)))
+        keys.push(new Headers(init.headers).get("Idempotency-Key"))
         return Promise.resolve(write())
       }
       return Promise.resolve(json(200, []))
@@ -78,6 +79,28 @@ describe("ConnectForm › form doğrulaması", () => {
       secret: "gizli",
     })
     expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it("sunucu cevap veremediyse aynı Idempotency-Key, kesin redde yeni anahtar", async () => {
+    const replies = [
+      fail(503, "service_unavailable"),
+      fail(409, "idempotency_in_progress"),
+      fail(409, "mcp_connection_exists"),
+      fail(503, "service_unavailable"),
+    ]
+    const keys: (string | null)[] = []
+    stubApi(() => replies.shift() ?? json(500, {}), keys)
+    renderIn(<ConnectForm target="ozel" onDone={vi.fn()} />)
+    await userEvent.type(screen.getByLabelText("Bağlantı adı"), "Jira")
+    await userEvent.type(screen.getByLabelText("MCP adresi"), "https://mcp.kurum.test/mcp")
+    await userEvent.type(screen.getByLabelText("Belirteç"), "gizli")
+    for (const sent of [1, 2, 3, 4]) {
+      await userEvent.click(await screen.findByRole("button", { name: "Bağlantı başvurusu yap" }))
+      await vi.waitFor(() => expect(keys).toHaveLength(sent))
+    }
+    expect(keys[0]).toMatch(/^[\w-]{8,200}$/)
+    expect(keys.slice(1, 3)).toEqual([keys[0], keys[0]])
+    expect(keys[3]).not.toBe(keys[0])
   })
 
   it("adres iç ağdaysa hata adres alanının altında", async () => {
