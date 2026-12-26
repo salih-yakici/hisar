@@ -712,8 +712,10 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
   üretilir (`gateway_model.py`).
 - **Kademe 3–4 görev (CY2):** onaysız yazmaya cevap gelmezse koşuda aynı araç, argüman ne olursa olsun, onaya düşer;
   sonraki koşularda aynı işlem tekrar penceresinde kartla sorulur. Süren paralel yazma etkilenmez. Kurtarılan koşu kendi
-  onaysız yazmasını yinelemez, bilinen sonucu söyler. Fren, kademe 4 kapısı ve haftalık özet aynı ölçütle sayar: hata
-  dönen, cevapsız kalan ve araç süresi geçtiği hâlde sonuçsuz kalan yazma başarısızdır; süren yazma değildir.
+  onaysız yazmasını yinelemez, bilinen sonucu söyler; kartı açılmış çağrıda kartın kaydı geçerlidir. Sonucu bilinmeyen
+  yazmadan sonra uyarı koşu boyunca kalır, aynı aracın onaylı ve başarılı yazması da kaldırmaz. Fren, kademe 4
+  kapısı ve haftalık özet aynı ölçütle sayar: hata dönen, cevapsız kalan ve araç süresi geçtiği hâlde sonuçsuz kalan
+  yazma başarısızdır; süren yazma değildir.
 - **Ağa çıkan kod (CY2):** arka plan koşusunda ağ izinli `run_code` çalışmadan önce işaretlenir; kurtarmada yeniden
   koşmaz, sonucu bilinmiyor denir. Denetimde `sandbox.network_run`; yazma sayımına girmez, satırda kod metni yoktur.
   Ağsız kod yeniden koşabilir. Bu bir onay kapısı değildir: kodun izinli adrese yazması onay istemez.
@@ -728,7 +730,9 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
   yinelenebilir. `runs-worker` 24 saatten uzun durduysa açmadan önce `running` koşular kontrol edilir. (2) Yinelenen
   çağrı kimliği yalnız modele giden konuşmada aranır; özetle silinmiş turun kimliği yinelenirse yeni işlem eskisi
   sanılır ve yazma yapılmaz. (3) Kurtarılan koşunun dosya listesi karttan önceki dosyaları da içerebilir; sonucu
-  checkpoint'e girmeden düşen aracın dosyası iki kez listelenebilir.
+  checkpoint'e girmeden düşen aracın dosyası iki kez listelenebilir. (4) Kurtarılan görevde kesin hata
+  almış onaysız yazmanın aynı argümanlı yeni denemesi o koşuda çağrılmaz, eski hata söylenir: görevin satırında çağrı
+  kimliği yoktur.
 
 ## Alt görev (AM3, ADR-083)
 

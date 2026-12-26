@@ -82,6 +82,7 @@ class World:
         self.definition, self.tool, self.caller = definition, tool, caller
         self.checkpoints, self.stream, self.child, self.text = checkpoints_of(self.saver), False, CRM, ""
         self.limits, self.fallback = {}, None              # ek kısıtlar ve yedek model adı
+        self.autonomy = None                               # görevin onaysız yazmaları
 
     async def handle(self, model, text="Aç", caller=None, action=None, **kw):
         store = VersionedStore({("talep", None): StoredAssistant("talep", "Talep", self.definition, ()),
@@ -90,7 +91,7 @@ class World:
                                            delegates_per_assistant=3, **self.limits), Search(), Library(),
                              ConcurrencyGate(), store, {}, self.catalog, self.client, pending=self.pending,
                              checkpoints=self.checkpoints, model_context=lambda role: 16384,
-                             model_fallback=lambda role: self.fallback)
+                             model_fallback=lambda role: self.fallback, autonomy=self.autonomy)
         out = await runner.handle(caller or self.caller, {
             "model": "assistant:talep", "messages": [{"role": "user", "content": text}],
             **({"metadata": {"hisar_action": action}} if action else {}),

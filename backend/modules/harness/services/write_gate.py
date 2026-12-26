@@ -111,7 +111,8 @@ class WriteGate(AgentMiddleware):
         asked = await self._asked(request, binding, call_id, ctx)
         if asked is not None and asked.started:       # dış çağrı düşmeden önce başlamış (CY): hiçbir yoldan yinelenmez
             return await already_started(run, request, binding or _lost(asked), asked, args, ctx)
-        if binding is not None and binding.write and (known := await self._task_write(binding, args, ctx)) is not None:
+        if asked is None and binding is not None and binding.write and (        # kartı açılmışsa kendi kaydı geçerli
+                known := await self._task_write(binding, args, ctx)) is not None:
             return await already_started(run, request, binding, None, args, ctx, known)
         if binding is None or not binding.write:
             return await handler(request) if asked is None else await self._unbound(request, asked, args, call_id, ctx)

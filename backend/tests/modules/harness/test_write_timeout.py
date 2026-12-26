@@ -6,8 +6,10 @@ from dataclasses import replace
 
 import pytest
 
-from modules.connections.contract import MCP_CALL_TIMEOUT_S
+from hisar_core.errors import AppError
+from modules.connections.contract import MCP_CALL_TIMEOUT_S, ToolRule
 from modules.harness.domain.four_eyes import NETWORK_CODE, NoReplyError
+from modules.harness.services.run_result import RunError
 from modules.harness.services.toolbox import Toolbox
 from tests.agent_service.fakes import checkpoints_of
 from tests.contracts.sandbox.fakes import FakeSandboxes
@@ -23,9 +25,10 @@ from tests.modules.harness.test_agent_runner import (
     tool_call,
 )
 from tests.modules.harness.test_mcp_write import API, ARGS, SAVER, Client, Pending, ask
-from tests.modules.harness.test_stale_approval import CRM, World
+from tests.modules.harness.test_recovered_cards import DELEGATE
+from tests.modules.harness.test_stale_approval import BOSS, CRM, World
 from tests.modules.harness.test_task_autonomy import Autonomy, caller, runner
-from tests.modules.harness.test_unknown_outcome import AUTO, CRASH, WRITE, recover, told, world_of
+from tests.modules.harness.test_unknown_outcome import AUTO, CRASH, WARNING, WRITE, recover, told, world_of
 
 TIMED_OUT = "Zaman aşımı: sistemden cevap gelmedi, işlem yapılmış olabilir"
 
@@ -205,6 +208,107 @@ async def test_recovered_task_does_not_repeat_or_ask_for_its_own_write(earlier, 
     meta, pending = await _task(model, autonomy, client, recovering=True)
     assert client.calls == [] and pending.proposed == 0
     assert (meta["steps"][0]["ok"], meta["steps"][0].get("error")) == (ok, error)
+
+
+async def _card_in_recovery(earlier="error"):
+    """Koşuda aynı argümanlı ilk yazma kesin hata almış, ikincisinin kartı açılmış; süreç düştü."""
+    autonomy, client, pending, rid = Autonomy(blocked="over_run"), Client(), Pending(), uuid.uuid4()
+    model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS, cid="w2"))
+    out = await runner(model, autonomy, client=client, pending=pending).handle(
+        caller(), ask(), run_id=rid, durable=True)
+    autonomy.earlier = earlier
+
+    async def again(model, **meta):
+        out = await runner(model, autonomy, client=client, pending=pending).handle(
+            caller(), ask(**meta), run_id=rid, durable=True, recovering=True)
+        return out.body["metadata"]
+    return out.body["metadata"]["pending_action"], again, client, pending
+
+
+async def test_recovered_task_shows_its_open_card_instead_of_an_earlier_outcome():
+    card, again, client, pending = await _card_in_recovery()
+    meta = await again(ScriptedModel())
+    assert meta["pending_action"] == card and client.calls == [] and pending.proposed == 1
+
+
+async def test_recovered_task_runs_its_approved_card_once_and_tells_the_real_outcome():
+    card, again, client, pending = await _card_in_recovery()
+    row = pending.rows[uuid.UUID(card["id"])]
+    await pending.decide(None, uuid.UUID(card["id"]), row[0], row[1], True)      # karar yazıldı, çağrı başlamadı
+    model = ScriptedModel(answer("Açıldı."))
+    meta = await again(model, hisar_action={"id": card["id"], "decision": "approve"})
+    assert len(client.calls) == 1 and meta["action"] == {"id": card["id"], "status": "approved"}
+    assert meta["steps"][-1]["ok"] is True and "SCRUM-12 oluşturuldu" in told(model)
+
+
+# --- Yazma sürerken alt koşunun süresi dolar / koşu iptal edilir ------------------------------------------------------
+class Hangs(Client):
+    """Dış çağrı gitti, cevap gelmeden alt koşunun süresi doluyor."""
+
+    async def call(self, *args, **kw):
+        await super().call(*args, **kw)
+        await asyncio.sleep(30)
+
+
+def _nested(**kw):
+    world = world_of(True, True)
+    world.client, world.limits = Hangs(), {"delegate_timeout_s": 1}
+    for name, value in kw.items():
+        setattr(world, name, value)
+    return world
+
+
+async def test_sub_run_that_times_out_during_a_write_makes_the_root_answer_a_warning():
+    world = _nested()
+    await world.handle(ScriptedModel(DELEGATE, WRITE, *(answer("Talebi açtım.") for _ in range(3))))
+    assert len(world.client.calls) == 1 and outcomes(world.pending) == ["no_reply"]
+    assert world.text == WARNING + "."
+
+
+async def test_error_after_a_sub_run_timed_out_during_a_write_says_no_reply():
+    class Breaks(ScriptedModel):
+        async def complete(self, caller, body):
+            if len(self.calls) == 2:
+                raise AppError("assistant_unavailable", 502, "x")
+            return await super().complete(caller, body)
+    world = _nested()
+    with pytest.raises(RunError) as e:
+        await world.handle(Breaks(DELEGATE, WRITE))
+    assert e.value.code == "assistant_unavailable" and {"field": "write", "issue": "no_reply"} in e.value.details
+
+
+async def test_task_asks_after_a_sub_run_timed_out_during_a_write():
+    """Alt asistanın yazması sürerken süresi doldu: kök aynı aracı başka argümanla da onaysız çalıştırmaz (G3)."""
+    rule = ToolRule(uuid.uuid4(), "Kendisi", "crm", "kayit_ac", (), "auto", channels=("task",))
+    world = _nested(autonomy=Autonomy(), caller=caller(), child=CRM,
+                    definition=replace(BOSS, mcp=("crm",), mcp_write=True))
+    world.catalog.rows, approved = [rule], world.catalog.approved
+
+    async def personal(tenant_id, slugs):
+        return [replace(s, identity_mode="user") for s in await approved(tenant_id, slugs)]
+    world.catalog.approved = personal
+    meta = await world.handle(ScriptedModel(DELEGATE, WRITE, tool_call("crm__kayit_ac", {"ad": "başka"}, cid="w2")),
+                              run_id=uuid.uuid4(), durable=True)
+    assert len(world.client.calls) == 1 and len(world.autonomy.records) == 1 and world.pending.proposed == 1
+    assert meta["pending_action"]["outcome_unknown_before"] is True
+
+
+async def test_outcome_is_saved_even_when_the_run_is_cancelled_while_saving():
+    world, saving, go = world_of(True, False), asyncio.Event(), asyncio.Event()
+    finish = world.pending.finish
+
+    async def slow(*args):
+        saving.set()
+        await go.wait()
+        await finish(*args)
+    world.pending.finish = slow
+    run = asyncio.create_task(world.handle(ScriptedModel(WRITE, answer("Açıldı."))))
+    await asyncio.wait_for(saving.wait(), 5)
+    run.cancel()
+    await asyncio.wait([run], timeout=5)
+    go.set()
+    await asyncio.sleep(0.01)
+    assert run.done() and outcomes(world.pending) == ["done"]
 
 
 # --- Ağa çıkan kod (Y6) ----------------------------------------------------------------------------------------------
