@@ -182,6 +182,48 @@ async def test_notice_is_resolved_and_sent_by_the_worker(app_engine, client, ten
     assert notifier.sent == [("admin@acme.test", "acme")]       # adres gönderimde çözüldü, DBOS'ta yok
 
 
+async def test_each_approval_of_a_run_is_mailed_once_with_its_own_message_id(app_engine, client, tenants, monkeypatch):
+    """CY2 K3: aynı onayın bildirimi ikinci kez gelirse e-posta yinelenmez; aynı koşunun ikinci onayı ayrı e-postadır
+    ve Message-ID'si de ayrıdır (yoksa posta sunucusu ya da kutusu onu yineleme sayıp atar)."""
+    from dataclasses import replace
+    from datetime import UTC, datetime
+
+    from modules.harness.adapters.pg_task_notices import PgTaskNotices
+    from modules.harness.adapters.pg_tasks import PgTaskRepository
+    from modules.harness.domain.run import Run
+    from modules.harness.domain.tasks import TaskDraft
+    from modules.platform.adapters import smtp_notifier
+    from tests.modules.platform.test_smtp_notifier import FakeSMTP
+
+    acme, owner = tenants["acme"]["tenant"], tenants["acme"]["user"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    monkeypatch.setattr(smtp_notifier.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(FakeSMTP, "sent", [])
+    async with tenant_session(sessions, acme) as s:
+        subject = (await s.execute(text("SELECT idp_subject FROM users WHERE tenant_id = :t AND id = :i"),
+                                   {"t": acme, "i": owner})).scalar_one()
+        task = await PgTaskRepository(s, acme).create(TaskDraft("Onay", uuid.uuid4(), "x", "0 8 * * *", "none"), subject)
+    now, notices = datetime.now(UTC), PgTaskNotices(sessions, client)
+    first = Run(uuid.uuid4(), acme, "k", "a", "assistant:x", "requires_action", {}, None,
+                {"type": "approve_tool_call", "action": {"id": str(uuid.uuid4())}}, None, now, now, True, None, task.id)
+    second = replace(first, required_action={"type": "approve_tool_call", "action": {"id": str(uuid.uuid4())}})
+    for run in (first, first, second):
+        await notices.finished(run)
+    async with tenant_session(sessions, acme) as s:
+        jobs = (await s.execute(text("SELECT workflow_uuid FROM dbos.workflow_status WHERE workflow_uuid LIKE :p"),
+                                {"p": f"notify:task_run:{task.id}:%"})).scalars().all()
+    scope = PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog, approvals=PgApprovals,
+                          idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables,
+                          connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)
+    mail = smtp_notifier.SmtpNotifier("mailpit", 1025, "a@b.test", "https://portal.test")
+    async with running(PORTAL_APP, app_engine, NOTIFY_QUEUE,
+                       fresh(NotifyWorkflows, NotificationService(scope, mail, ""))):
+        assert [await _result(job) for job in jobs] == ["sent"] * len(jobs)
+    assert [m["To"] for m in FakeSMTP.sent] == ["admin@acme.test"] * 2
+    assert all("gorevler" in m.get_content() for m in FakeSMTP.sent)
+    assert len({m["Message-ID"] for m in FakeSMTP.sent}) == 2
+
+
 async def test_thread_deleted_event_is_queued_with_delete_and_harness_cleans_up(app_engine, client, tenants):
     """H20 adım 8c: thread silinince olay silmeyle aynı transaction'da; harness tüketicisi (runs-worker) süren koşuyu
     iptal eder, öteki koşuları, karar verilmemiş onayları ve checkpoint'leri siler; karar verilmişler kalır."""
