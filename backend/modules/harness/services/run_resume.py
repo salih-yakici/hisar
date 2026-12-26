@@ -29,7 +29,7 @@ from modules.harness.services.plan_view import turn_start
 from modules.harness.services.run_layers import RunState
 from modules.harness.services.run_result import finish_answer
 from modules.harness.services.tool_middleware import ApprovalScope
-from modules.harness.services.write_gate import OWN_CARDS
+from modules.harness.services.write_gate import INNER_CARDS, OWN_CARDS
 
 Checkpoints = Callable[[uuid.UUID], Awaitable[Any]]      # kiracı → checkpointer (ADR-044)
 
@@ -101,13 +101,22 @@ async def checkpoint(r: RunState, action: ApprovalDecision | None, checkpoints: 
         saved = await resume_thread(pending, ctx, r.assistant, action, r.saver, directory)
         r.thread = str(saved.thread_id)
         if saved.status != ActionStatus.PENDING:   # kurtarma: karar uygulanmıştı; çağrı yeniden koşarsa üstüne yazılır
-            r.result.decision = ActionDecision(saved.id, saved.status)
+            r.result.decision = ActionDecision(saved.id, _outcome(saved))
         r.approvals.thread = r.thread              # kök: öneriler devam edilen thread'e bağlı
     if r.own_browser is not None:
         r.own_browser.bind(r.thread)        # onayla duran koşu sürünce aynı tarayıcı (aynı sayfa) bulunur
     if ctx.recovering and not nested and r.saver is not None and r.thread is not None:
         last = await r.saver.aget_tuple({"configurable": {"thread_id": r.thread}})
         r.recovered = last is not None and last.metadata.get(RUN_KEY) == str(ctx.run_id)
+
+
+def _outcome(saved: PendingAction) -> ActionStatus:
+    """Kararı verilmiş işlemin koşudaki sonucu, satırından. Onaylanmış ama dış çağrısı hiç başlamamış yazma yapılmadı
+    (düzenlemeyi kural engelledi): `rejected`. Plan ve bellek kartında dış çağrı yoktur, onayları olduğu gibi."""
+    if saved.status == ActionStatus.APPROVED and not saved.started \
+            and (saved.connection_slug, saved.tool) not in INNER_CARDS:
+        return ActionStatus.REJECTED
+    return saved.status
 
 
 async def graph_input(r: RunState, state: Any, history: list[Any], action: ApprovalDecision | None) -> Any:

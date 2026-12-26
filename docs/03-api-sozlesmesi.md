@@ -3138,7 +3138,9 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
 - Arka plan çalıştırması (ADR-048; H20 adım 7b) DBOS kuyruğunda (`harness.runs`), `runs-worker` yürütür (kopya sayısı
   ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. Kurtarılan
   çalıştırmada bekleyen bir onay varsa çalıştırma aynı işlemle `requires_action` döner: `action.id`, `arguments` ve
-  `expires_at` değişmez, süre uzamaz. Verilmiş bir karar yalnızca kendi işlemine uygulanır, başka işleme geçmez.
+  `expires_at` değişmez, süre uzamaz. Kararla süren çalıştırma kurtarılırsa `output.steps` onaydan önceki adımları da
+  içerebilir; istemci adımları yanıtlar arasında toplamaz, son yanıttakini esas alır. Verilmiş bir karar yalnızca kendi
+  işlemine uygulanır, başka işleme geçmez.
   `expires_at` geçmişse karar (ret dahil) `mcp_action_expired` alır ve çalıştırma `failed` olur; `background: true` ile
   verilen kararda hata yanıtta değil, çalıştırmanın `error.code` alanındadır. Başlamış ama sonucu kaydedilmemiş yazma
   yeniden gönderilmez: adım `ok: false`, `error: "failed"` olur, cevap sonucun bilinmediğini söyler ve koşu `completed`

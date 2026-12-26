@@ -3,24 +3,34 @@ sonuçla kurtarılır: araç yeniden çağrılmaz, model çağrılmaz. Kalan thr
 tests/db/test_checkpointer.py)."""
 import asyncio
 import uuid
+from dataclasses import replace
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
+from modules.connections.contract import Condition, ToolRule
+from modules.harness.ports import StoredAssistant
+from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
+from modules.studio.contract import Definition
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import (
     PORTAL_USER,
     FakeFiles,
+    Library,
+    Limits,
     ScriptedModel,
+    Search,
+    Store,
     answer,
     body,
     code_runner,
     code_sandbox,
     tool_call,
 )
-from tests.modules.harness.test_mcp_write import API, PORTAL, ask
-from tests.modules.harness.test_plan import FLOW_DEF, build, done, plan, step
-from tests.modules.harness.test_recovered_cards import DELEGATE, Runs
+from tests.modules.harness.test_long_memory import MANAGER, _store
+from tests.modules.harness.test_mcp_write import API, PORTAL, Pending, ask
+from tests.modules.harness.test_plan import FLOW_DEF, PLAN_CALL, PLAN_DEF, build, done, plan, step
+from tests.modules.harness.test_recovered_cards import DELEGATE, PlanWorld, Runs
 from tests.modules.harness.test_stale_approval import World
 from tests.modules.harness.test_unknown_outcome import APPROVE, AUTO, WRITE, world_of
 
@@ -126,6 +136,55 @@ async def test_rejected_card_and_nested_write_recover_from_the_finished_graph():
         assert world.text == "Talebi açtım." and (meta is None or again["steps"] == meta["steps"])
         meta = again
     assert len(world.client.calls) == 1
+
+
+async def test_edit_blocked_by_a_rule_is_not_shown_as_approved_after_a_crash():
+    """Düzenleme onaylandı, kural yeni argümanı engelledi: satır `approved`, çağrı hiç başlamadı."""
+    shown_results = []
+    for dies in (False, True):
+        runs = Runs(World(APPROVE, caller=API))
+        runs.world.catalog.rows = [ToolRule(uuid.uuid4(), "Yasak", "crm", "kayit_ac", (Condition("ad", "eq", "yasak"),),
+                                            "deny")]
+        rid = await runs.start()
+        await runs.work(rid, ScriptedModel(WRITE))
+        await runs.svc.act(API, rid, uuid.UUID(runs.last["pending_action"]["id"]),
+                           {"decision": "edit", "args": {"ad": "yasak"}, "background": True})
+        await runs.work(rid, ScriptedModel(answer("Kural izin vermedi.")), dies)
+        if dies:
+            (row,) = runs.world.pending.rows.values()
+            assert row[4] == "approved" and not row[2].started
+            assert await runs.work(rid, ScriptedModel()) == "completed"
+        assert runs.world.client.calls == []
+        shown_results.append(shown(await runs.svc.get(API, rid)))
+    assert shown_results[0][:3] == shown_results[1][:3] == ("completed", "Kural izin vermedi.", "rejected")
+
+
+async def test_approved_plan_and_memory_cards_stay_approved_after_a_crash():
+    """Dış çağrısı olmayan kartların "başladı" işareti hep boştur."""
+    world, rid = PlanWorld(replace(PLAN_DEF, plan_approval=True)), uuid.uuid4()
+    card = (await world.handle(ScriptedModel(PLAN_CALL, plan(step("Oku"))), run_id=rid))["pending_action"]
+    whole = await world.handle(ScriptedModel(done(), answer("Bitti.")), card["id"], run_id=rid)
+    again = await world.handle(ScriptedModel(), card["id"], run_id=rid, recovering=True)
+    assert whole["action"] == again["action"] == {"id": card["id"], "status": "approved"}
+
+    notes, saver, pending, rid = _store(), InMemorySaver(), Pending(), uuid.uuid4()
+
+    async def stores(tenant, index=None):
+        return notes
+    definition = Definition("medium", "S", (), 0.1, mcp=("jira",), mcp_write=True, assistant_memory=True)
+
+    async def handle(model, action=None, **kw):
+        runner = AgentRunner(model, Limits(mcp_action_ttl_s=900, memory_retention_days=0), Search(), Library(),
+                             ConcurrencyGate(), Store(StoredAssistant("jira-asistani", "J", definition, ())), {},
+                             pending=pending, stores=stores, checkpoints=checkpoints_of(saver),
+                             model_context=lambda role: 16384)
+        meta = {"hisar_action": {"id": action, "decision": "approve"}} if action else {}
+        return (await runner.handle(MANAGER, ask("Not al", **meta), run_id=rid, durable=True, **kw)).body["metadata"]
+    card = (await handle(ScriptedModel(tool_call("propose_memory", {"note": "Ankara VPN"}, cid="m1"))))["pending_action"]
+    whole = await handle(ScriptedModel(answer("Alındı.")), card["id"])
+    again = await handle(ScriptedModel(), card["id"], recovering=True)
+    assert whole["action"] == again["action"] == {"id": card["id"], "status": "approved"}
+    assert len(await notes.asearch((), limit=5)) == 1
 
 
 async def test_cancelled_and_empty_runs_remove_their_state_after_the_status():

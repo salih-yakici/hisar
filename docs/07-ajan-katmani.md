@@ -708,8 +708,10 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
 - **Bilinen sınırlar:** (1) kalıcı thread'de istek sürecindeki koşuda (`wait` / `stream`) süreç düşüp yarım kalan
   otomatik yazmayı sonraki koşu bilmez: koşu kurtarılmaz, satır `approved` kalır, sonraki yazma onaya düşmez. (2) Arka
   plan koşusu 24 saatten uzun süre kurtarılamazsa durumu süpürülür ve koşu baştan yürür; önceki otomatik yazması
-  yinelenebilir. (3) Yinelenen çağrı kimliği yalnız modele giden konuşmada aranır; özetle silinmiş turun kimliği
-  yinelenirse yeni işlem eskisi sanılır ve yazma yapılmaz.
+  yinelenebilir. `runs-worker` 24 saatten uzun durduysa açmadan önce `running` koşular kontrol edilir. (3) Yinelenen
+  çağrı kimliği yalnız modele giden konuşmada aranır; özetle silinmiş turun kimliği yinelenirse yeni işlem eskisi
+  sanılır ve yazma yapılmaz. (4) Kurtarılan koşunun dosya listesi karttan önceki dosyaları da içerebilir; sonucu
+  checkpoint'e girmeden düşen aracın dosyası iki kez listelenebilir.
 
 ## Alt görev (AM3, ADR-083)
 
