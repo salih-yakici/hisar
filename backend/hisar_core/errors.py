@@ -21,6 +21,7 @@ from hisar_core.json_values import is_array, is_object
 from hisar_core.log import request_id_var, tenant_id_var
 
 REQUEST_ID_HEADER = "x-request-id"
+SHOULD_RETRY_HEADER = "x-should-retry"      # OpenAI SDK'sı durum kodundan önce buna bakar (CY2)
 log = logging.getLogger("hisar.http")
 
 
@@ -75,13 +76,17 @@ _DETAIL_TEXT = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 
 class AppError(Exception):
     """`details`: istemcinin gösterebileceği yapılandırılmış ek bilgi ({field, issue}), ör. koruma kuralının
-    etiketi ({"field": "rule", "issue": "TCKN"}). İçerik ya da iç ayrıntı buraya yazılmaz."""
+    etiketi ({"field": "rule", "issue": "TCKN"}). İçerik ya da iç ayrıntı buraya yazılmaz.
+
+    `no_retry` (CY2): istek yinelenirse yapılmış işlem ikinci kez yapılabilir; yanıt `x-should-retry: false` taşır.
+    Beklenmeyen hatayı bu bilgiyle dönmek için `raise AppError("internal_error", 500, …, no_retry=True) from exc`:
+    ortak işleyici asıl hatayı yine `http.unhandled_error` olarak loglar."""
 
     def __init__(self, code: str, status: int, message: str = "",
-                 details: list[dict[str, str]] | None = None) -> None:
+                 details: list[dict[str, str]] | None = None, *, no_retry: bool = False) -> None:
         super().__init__(code)
         self.code, self.status, self.message = code, status, message or code
-        self.details = details or []
+        self.details, self.no_retry = details or [], no_retry
 
     @classmethod
     def shared(cls, code: Shared, message: str | None = None,
@@ -165,7 +170,10 @@ def install(app: FastAPI, service: str, metrics_port: int | None = None, *, adop
     async def app_error(request: Request, exc: AppError) -> JSONResponse:
         rid = getattr(request.state, "request_id", "")
         request.state.error_code = exc.code   # istek logunda: alarm kuralları koda göre süzer
-        return JSONResponse(_body(exc.code, exc.message, rid, exc.details), status_code=exc.status)
+        if exc.code == "internal_error" and exc.__cause__ is not None:
+            log.error("http.unhandled_error", exc_info=exc.__cause__)
+        return JSONResponse(_body(exc.code, exc.message, rid, exc.details), status_code=exc.status,
+                            headers={SHOULD_RETRY_HEADER: "false"} if exc.no_retry else None)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
