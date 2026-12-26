@@ -1538,7 +1538,8 @@ TaskRunOut += proposed: [{tool, arguments}]   (kademe 1: kuru çalışan yazma i
 POST   /tasks/{id}/apply               → 202 (kademe 1 önerilerini bu kez onaylı — kademe 2 — çalıştır; yalnızca görünür görev)
 POST   /tasks/{id}/trigger {mode: signed | secret_url | none} → {mode, url?, secret?}
                                          (sahibi ya da yönetici; secret_url yalnızca owner/admin; sır / adres yalnızca bu yanıtta)
-GET    /tasks/approvals                → [{run_id, task_id, task_name, action_id, connection, tool, arguments, expires_at, since}]
+GET    /tasks/approvals                → [{run_id, task_id, task_name, action_id, connection, tool, arguments, expires_at, since,
+                                         four_eyes, outcome_unknown_before}]
                                          (isteyenin kendi görevlerinin onay bekleyen işlemleri)
 POST   /tasks/approvals/{run_id}/{action_id} {decision: approve | reject} → 202
                                          (portal sahibine yeni görev anahtarı basar; koşu `/v1/runs/{id}/actions` ile arka planda sürer)
@@ -2755,6 +2756,21 @@ OpenAI `user` alanı (son kullanıcı, H20 adım 8d): ajan koşusunda `[A-Za-z0-
 LiteLLM'e (kiracı önekiyle) gider, kırılım `GET /usage/end-users`; biçim dışıysa ölçülmez (OpenAI bu alanda serbest
 metne izin verir, istemci bozulmaz). Düz model çağrısında olduğu gibi LiteLLM'e geçer.
 
+**Yazmadan sonra hata (CY2).** Yazma yapılmış ya da cevapsız kalmış bir istek hata alırsa yanıt
+`x-should-retry: false` taşır; `error.details` içindeki `write` satırı `done` (işlem yapıldı) ya da `no_reply`
+(yapılmış olabilir) der. Akış başladıktan sonraki hatada başlık yoktur, aynı bilgi hata olayındadır. İstemci isteği
+yinelemeden önce hedef sistemden kontrol eder. Bağlantı koparsa bu bilgi ulaşmaz; yinelenen
+`POST /v1/chat/completions` işlemi yeniden yapabilir.
+
+```python
+# Yazma yapabilen asistan: kütüphanenin kendiliğinden yinelemesi kapalı
+client = OpenAI(base_url="https://api.<alan>/v1", api_key=os.environ["FABREON_API_KEY"], max_retries=0)
+r = client.chat.completions.create(model="assistant:talep-asistani",
+                                   messages=[{"role": "user", "content": "Yazıcı arızası için talep aç"}])
+```
+
+Güvenli yineleme gerekiyorsa `POST /v1/runs` ve `Idempotency-Key` kullanın: aynı anahtar ve gövde ikinci koşu açmaz.
+
 **Anahtar devri (ADR-009).** agent-service istekteki `Bearer sk-...` anahtarını:
 1. LiteLLM `/key/info` ile doğrular (kendi doğrulama mantığını yazmaz); anahtarın
    `team_id`'si kiracının `litellm_team_id`'siyle eşleşmeli (security Z9),
@@ -3060,8 +3076,8 @@ DELETE /threads/{id}/runs/{run_id}     → 204 (süren koşu `run_active`)
   koşusu çalıştırma API'siyle aynı kuyrukta (kurtarılır), kurumun sınırı `background_runs_per_tenant`.
 - **Onay (K12):** yazma aracı onay isterse koşu `interrupted`, thread `interrupted`; yeni girdi `thread_interrupted`
   (409). Devam yalnızca `command.resume` ile, aynı anahtarla; bekleyen işlem thread'in son koşusundan. Kurtarılan arka
-  plan koşusunda bekleyen onay aynı işlem kimliğiyle `interrupted` olarak döner. `auto` kipinde de geçerlidir: arka plan
-  koşusunda sonucu bilinmeyen yazmadan sonra aynı thread'in sonraki koşusu, `wait` ve `stream` dahil, o araç için
+  plan koşusunda bekleyen onay aynı işlem kimliğiyle `interrupted` olarak döner. `auto` kipinde de geçerlidir:
+  sonucu bilinmeyen yazmadan sonra aynı thread'in sonraki koşusu, `wait` ve `stream` dahil, o araç için
   `interrupted` olabilir.
 - **Koşu başına webhook (8d):** `webhook` kurumun kayıtlı ve etkin webhook adreslerinden biri olmalı (yoksa
   `webhook_not_registered`, 422; keyfi adrese gönderim yok — çıkış vekili ve imza aynı). O adres, olaya abone
@@ -3099,6 +3115,8 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
        error: {code} | null}
 ```
 
+- **Hatalı koşunun adımları (CY2):** `failed` koşuda adım yapıldıysa `output` `{text: "", sources: [], steps: [...],
+  files: []}` olur (yapılmış yazma görünür); adım yoksa `null`. `error` yalnız `code` taşır.
 - **Şema** (H20 adım 7c): gövdeler ve `Run` OpenAPI'de (`RunCreate`, `RunAction`, `RunOut`). Biçim hatası standart
   `validation_error` zarfıyla 422 (`details`: alan ve hata türü; girdi değeri yansıtılmaz). Kurumun dosya sınırları
   serviste denetlenir. Bilinmeyen alanlar yok sayılır.
@@ -3106,12 +3124,13 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   gelen istek yeni koşu açmaz; koşunun **güncel hâli** 200 ile döner (koşu sürüyorsa `running` / `queued`; akış
   istenmiş olsa da JSON). Farklı gövde `idempotency_key_reused` (422); koşu açılmadan önce ilk istek sürüyorsa
   `idempotency_in_progress` (409). Koşu açılamadıysa (doğrulama, kısıt) anahtar boşalır. 24 saat; kapsam API
-  anahtarı başına. Kayıtta yalnızca koşu kimliği (platformun `idempotency_keys` kaydı).
+  anahtarı başına (otonom görevde görev başına). Arka plan koşusunda anahtar ve koşu tek işlemde yazılır; tekrar, kurumun
+  koşu sınırı doluyken de ilk koşuyu döner. Kayıtta yalnızca koşu kimliği (platformun `idempotency_keys` kaydı).
 
 - **Yazma kipi** asistan tanımındaki `api_write`: `off` (varsayılan; yazma aracı yok) · `approve`
   (`requires_action`) · `auto` (`api_auto_tools` listesindekiler onaysız çalışır ve `mcp.auto_write` denetim
   kaydı bırakır; diğerleri onaylı). Onaylayan özne `api:<anahtar izi>`. İstisnalar: kurum kuralı onay istiyorsa araç
-  onaya düşer. Arka plan koşusu yazma sırasında kesilip sonucu bilinmiyorsa aynı thread'de o aracın sonraki yazması,
+  onaya düşer. Yazmaya cevap gelmediyse ya da koşu yazma sırasında kesildiyse aynı thread'de o aracın sonraki yazması,
   araya istemcinin onayladığı ve başarıyla çalışan bir işlem girene kadar `requires_action` ister. `auto` kullanan
   istemci de bu durumu ele alır: `actions` ile karar verir ya da koşuyu iptal eder.
 - `attachments` (en çok `api_run_files_max`, dosya başına `api_run_file_max_bytes`) kod çalıştırma açık asistanda
@@ -3407,7 +3426,7 @@ kuralındadır (eşanlamlı dönüş yok).
 | GR sürümü | düz model yolunda resim parçası geçide gidiyordu, görmesi kapalı model sunucusu reddediyordu: `gateway_rejected` 400 (adım 0 geri doğrulaması: `data:` resim 400 "At most 0 image(s)"; ses / video parçası aynı kip sınırından 400); öteki parça türleri ve adresler model sunucusuna geçiyordu, kararı sunucu veriyordu | resim kabul: `data:image/(png\|jpeg\|webp);base64,` adresi temizlenip modele gider (200). Kurum anahtarı kapalı 403 `image_input_not_allowed`; görmesiz model 422 `image_input_unsupported`; biçim (adres `data:` değil ya da tür dışı, `image_url` dize, resim `user` dışı iletide, `text` / `image_url` dışı parça: `input_audio`, `file`, `video_url`, `refusal` …), sayı, bayt ve okunamayan resim 422 `validation_error` (`details[].issue`); çözme kapasitesi dolu 429 `rate_limited`; hepsi modele gitmeden. Yalnızca metin parçalı dizi aynı | `POST /v1/chat/completions` düz model adı (akışlı ve akışsız; akışta hata akış başlamadan) | yanıtta hemen; eşanlamlı yok. Adresteki resmi istemci indirip `data:` adresine çevirir; ses / video / dosya parçası gönderen istemci 400 yerine 422'ye göre davranır |
 | GR sürümü | asistan yolunda parça dizisi içerikli `user` / `assistant` iletisi sessizce atılıyordu (son ileti diziyse 422 `validation_error` "Son ileti kullanıcıdan gelmeli"; önceki iletiler geçmişten düşüyordu) | iletinin metin parçaları okunur (satır sonuyla birleşir), resim `[resim n]` yer tutucusu ve ana modele temizlenmiş resim olarak gider; resim kuralı ve hata kodları düz model yolundakiyle aynı (403, 422, 429) | `POST /v1/chat/completions` `assistant:<slug>`, `agent:<kurulum>` (akışlı ve akışsız) | yanıtta hemen; anlam değişikliği: dizi içerikli geçmiş artık modele girer, cevap ve `usage` değişebilir. Dizi içeriği bilerek gönderip yok sayılmasına dayanan istemci içeriği dizeye çevirir |
 | GR sürümü | düz model yolunda `mm_processor_kwargs`, `media_io_kwargs`, `chat_template`, `chat_template_kwargs`, `vllm_xargs`, `extra_body` geçide gidiyordu (adım 0 ölçümü: ilk üçü ve `extra_body.mm_processor_kwargs` `gateway_rejected` 400, `vllm_xargs` 200 etkisiz; `chat_template_kwargs` ölçülmedi, model sunucusuna geçen uzantı) | 422 `validation_error`, `details: [{"field": "<alan>", "issue": "not_supported"}]`, resimsiz istekte de; modele gitmeden | `POST /v1/chat/completions` düz model adı (asistan yolu gövde alanlarını modele geçirmez, değişmez) | yanıtta hemen; eşanlamlı yok — güvenlik (resim piksel tavanı ve sohbet şablonu atlatılırdı; security koşul 4). Düşünme seviyesi için standart `reasoning_effort` |
-| CY sürümü | `api_write: auto`: `api_auto_tools` listesindeki araç her çağrıda onaysız çalışır; kurtarılan arka plan koşusu yarım kalan yazmayı yeniden gönderebilirdi | yarım kalan yazma yeniden gönderilmez, adım `ok: false`, `error: "failed"` (sonuç bilinmiyor). Aynı thread'de o bağlantı ve aracın sonraki yazması, araya istemcinin onayladığı ve başarıyla çalışan bir işlem girene kadar onay ister: `requires_action` / Agent Protocol `interrupted`. Alan, kod ve HTTP durumu aynı | `POST /v1/runs` (`background: true`) ve kararla süren arka plan koşusu; Agent Protocol arka plan koşusu ve aynı thread'in sonraki `/runs`, `/runs/wait`, `/runs/stream` koşuları; abone olunan `run.requires_action` webhook'u | yanıtta hemen; eşanlamlı yok. Yalnız `auto` kullanan istemci de `requires_action`'ı ele alır (karar ver ya da iptal et). `failed` adımı "yapılmadı" sayıp işi yineleyen istemci önce hedef sistemden kontrol eder |
+| CY sürümü | `api_write: auto`: `api_auto_tools` listesindeki araç her çağrıda onaysız çalışır; kurtarılan arka plan koşusu yarım kalan yazmayı yeniden gönderebilirdi | yarım kalan yazma yeniden gönderilmez, adım `ok: false`, `error: "failed"` (sonuç bilinmiyor). Aynı thread'de o bağlantı ve aracın sonraki yazması, araya istemcinin onayladığı ve başarıyla çalışan bir işlem girene kadar onay ister: `requires_action` / Agent Protocol `interrupted`. Alan, kod ve HTTP durumu aynı. Yazmada cevap gelmezse adım `ok: false`, `error: "timeout"` olur; aynı thread'de o aracın sonraki yazması, araya başarıyla çalışan bir işlem girene kadar `auto` kipinde de onay ister. Karttaki isteğe bağlı `outcome_unknown_before: true` önceki denemenin sonucunun bilinmediğini söyler. Yazma yapılmış ya da cevapsız kalmış koşu hata alırsa kod ve HTTP durumu aynı kalır; yanıt `x-should-retry: false` başlığını ve `error.details` içinde `{field: "write", issue: "done" \| "no_reply"}` satırını taşır | `POST /v1/runs` (`background: true`) ve kararla süren arka plan koşusu; Agent Protocol arka plan koşusu ve aynı thread'in sonraki `/runs`, `/runs/wait`, `/runs/stream` koşuları; abone olunan `run.requires_action` webhook'u; `POST /v1/chat/completions` (akışlı ve akışsız), senkron ve akışlı `POST /v1/runs`, `POST /v1/runs/{id}/actions/{action_id}`, Agent Protocol `/runs/wait` ve `/runs/stream`, gömülü sohbet (`pending_action`) | yanıtta hemen; eşanlamlı yok. Yalnız `auto` kullanan istemci de `requires_action`'ı ele alır (karar ver ya da iptal et). `failed` adımı "yapılmadı" sayıp işi yineleyen istemci önce hedef sistemden kontrol eder. Ekleme türünde. 5xx ve 429'da kendiliğinden yineleyen istemci başlığa uyar ya da yinelemeyi kapatır |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı

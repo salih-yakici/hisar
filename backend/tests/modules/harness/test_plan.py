@@ -391,6 +391,17 @@ async def test_approved_plan_does_not_approve_the_steps_write():
     assert second["tool"] == "createJiraIssue" and second["id"] != card["id"] and client.calls == []
 
 
+async def test_card_after_a_finished_plan_does_not_claim_the_required_step_is_missing():
+    """N1 (CY2): plan ilk istekte bitti, kök yazma için onay istedi; onaydan sonraki cevaba yanlış not eklenmez."""
+    model = Model(plan(step("Bülteni oku", workflow_row=1)), done(),
+                  tool_call("jira__createJiraIssue", ARGS, cid="w9"), answer("Açıldı."))
+    runner, client = build(model, FLOW_DEF), Client()
+    out = await runner.handle(PORTAL, ask("Rapor"))
+    card = out.body["metadata"]["pending_action"]
+    assert card["tool"] == "createJiraIssue" and client.calls == []
+    assert text_of(await _decide(runner, card, "approve")) == "Açıldı."
+
+
 async def test_without_setting_or_in_general_chat_there_is_no_plan_card():
     model = Model(PLAN_CALL, plan(step("Oku")), done(), answer("Bitti."))
     out = await build(model).handle(PORTAL, ask("Rapor"))

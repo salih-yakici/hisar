@@ -48,6 +48,24 @@ class EmptyAnswerError(RunError):
         super().__init__("empty_answer", 502, "Asistan şu an cevap üretemedi; biraz sonra tekrar dene.", result)
 
 
+def after_write(exc: Exception, result: AgentResult) -> RunError:
+    """Yazma yapılmış ya da cevapsız kalmış koşunun hatası (CY2 Y7): kod ve durum aynı kalır; istemci isteği
+    kendiliğinden yinelemez, `details` içindeki `write` satırı ne olduğunu söyler. Kurumun kendi ret metnine söz
+    eklenmez. Beklenmeyen hata da bu bilgiyle `internal_error` olur (asıl hata `__cause__`'ta)."""
+    if isinstance(exc, RunError):
+        error = exc
+    elif isinstance(exc, AppError):
+        error = RunError(exc.code, exc.status, exc.message, result, exc.details)
+    else:
+        error = RunError("internal_error", 500, "Beklenmeyen bir hata oluştu", result)
+    issue, said = ("no_reply", "Sistemden cevap gelmedi, işlem yapılmış olabilir") if result.unknown_write else (
+        "done", "İşlem yapıldı")
+    if {"field": "message", "issue": "tenant"} not in error.details:
+        error.message = f"{error.message.rstrip('. ')}. {said}; yeniden istemeden önce hedef sistemden kontrol et."
+    error.details, error.no_retry = [*error.details, {"field": "write", "issue": issue}], True
+    return error
+
+
 def step_out(s: Step) -> dict[str, Any]:
     """Alt asistanın adımı (ADR-047): yalnızca özet alanlar; zincirde (ADR-054) kendi alt adımlarıyla."""
     return {"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),

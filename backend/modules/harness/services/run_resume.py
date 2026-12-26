@@ -181,11 +181,11 @@ def plan_notice(r: RunState, messages: list[Any]) -> str:
     """Planın cevaba eklenen notu: plan aracı koştuysa onun notu; zorunlu iş akışı satırı olan asistanda kök
     çalıştırmada plan hiç koşmadıysa "zorunlu adım yapılmadı" (security koşul 5, yönetici kararı: garanti yazılandan
     geniş görünmez). Plan kapalı ses kanalında da (telefon dahil) not eklenir: garanti kanaldan bağımsızdır.
-    Kurtarılan koşuda plan önceki süreçte koşmuş olabilir: not bu turun plan iletisinden."""
+    Kurtarılan ya da onaydan sonra süren koşuda plan önceki istekte koşmuş olabilir: not bu turun plan iletisinden."""
     if r.plan_notice is not None:
         return r.plan_notice
     saved = next((m.additional_kwargs[PLAN_NOTICE] for m in messages[turn_start(messages):]
-                  if PLAN_NOTICE in m.additional_kwargs), None) if r.recovered else None
+                  if PLAN_NOTICE in m.additional_kwargs), None)
     if saved is not None:
         return str(saved)
     return notice(None, r.assistant.workflow, ask=False) if r.sub.depth == 0 else ""

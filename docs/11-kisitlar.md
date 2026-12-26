@@ -66,7 +66,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `agent_queue_wait_s` | tenant | 60 | ADR-087: kapı doluysa sohbet / API sırada bekler (sn); 0 = beklemez, hemen `agent_busy` | **uygulanıyor** |
 | `agent_queue_wait_background_s` | tenant | 600 | ADR-087: arka plan ve görev koşusu sırada bekler (sn) | **uygulanıyor** |
 | `agent_concurrency` | tenant | 10 | Kurumun ortak kapısı (Redis; kopyalar arası): aynı anda kök koşu; alt görev / alt asistan koşunun payından (`delegate_parallel_max`) | **1.5 — uygulanıyor** |
-| `tool_call_timeout_s` | tenant | 30 | agent-service; `create_presentation` hariç: o araçta süre docgen istemcisinin süresi (`DOCGEN_TIMEOUT_S` + 5 sn, `Toolbox.timeout_for`; SM) | **1.5 — uygulanıyor** |
+| `tool_call_timeout_s` | tenant | 30 | agent-service; bağlı sistem çağrısında en çok 30 sn: model geçidi çağrıyı orada keser (`MCP_CALL_TIMEOUT_S`, CY2); `create_presentation` hariç: o araçta süre docgen istemcisinin süresi (`DOCGEN_TIMEOUT_S` + 5 sn, `Toolbox.timeout_for`; SM) | **1.5 — uygulanıyor** |
 | `retrieval_router_timeout_s` | tenant | 5 (önerilen varsayılan; sunucuda yönlendirici p95'iyle güncellenir) | agent-service `harness/services/retrieval_router.py`: `routed` kipte arama ön kararının üst süresi (sn), 1–30; aşılırsa arama yapılır | **RM — uygulanıyor** |
 | `retrieval_router_history_messages` | tenant | 4 (önerilen varsayılan) | agent-service `harness/services/retrieval_router.py`: ön kararın gördüğü son kullanıcı / asistan iletisi, 1–20 | **RM — uygulanıyor** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |

@@ -1602,7 +1602,7 @@ CREATE TABLE task_events (                          -- harness; RLS + FORCE, his
 ```sql
 CREATE TABLE task_auto_writes (                     -- harness; RLS + FORCE, hisar_ro kapalı; 8 gün (retention)
   tenant_id, id, task_id (agent_tasks'a FK, ON DELETE CASCADE), run_id, connection, tool,
-  args_hash (araç + argümanların SHA-256 özeti), ok (NULL: sürüyor), created_at, PRIMARY KEY (tenant_id, id)
+  args_hash (araç + argümanların SHA-256 özeti), ok (NULL: sürüyor ya da cevap gelmedi, CY2), created_at, PRIMARY KEY (tenant_id, id)
 );
 ```
 

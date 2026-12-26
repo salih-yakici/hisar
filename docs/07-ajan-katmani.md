@@ -116,7 +116,7 @@ varsayımı gözden geçirip bir kez yeniden denemeyi söyler.
 **1.5 kararları (harness altında aynen geçerli).** Tur sınırı
 `agent_max_turns` (asistanın `max_tool_calls`'ı daha küçükse o); sınıra gelindiğinde model
 araçsız bir kez daha çağrılır ve eldekiyle cevap verir. Her araç `tool_call_timeout_s` ile
-sınırlı (sunum aracı docgen istemcisinin kendi süresiyle, aşağıda); hata modele "araç başarısız" olarak döner, döngü sürer. Kiracı başına eşzamanlı ajan
+sınırlı (bağlı sistem çağrısı en çok 30 sn, geçidin sınırı; sunum aracı docgen istemcisinin kendi süresiyle, aşağıda); hata modele "araç başarısız" olarak döner, döngü sürer. Kiracı başına eşzamanlı ajan
 `agent_concurrency` (kopyalar arası Redis kapısı, ADR-048). **Sıra (ADR-087):** kapı doluysa istek reddedilmez,
 sıraya girer (ilk gelen ilk girer; Redis'te bekleyen kümesi + yaşam sinyali, sessiz bekleyen düşer); akışta
 `queued` olayı, sohbet `agent_queue_wait_s`, arka plan / görev `agent_queue_wait_background_s` bekler, sonra
@@ -686,12 +686,19 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
   olmayan satırda çağrı yok ve "işlem yapılmadı" denir. Tekillik argümanla değil: yeni çağrı yeni işlemdir.
 - **Kurtarmada önce kayda bakılır** (`write_gate.py`): çağrı başlamış, sonucu yoksa araç okumaya dönmüş, kapanmış,
   kurala girmiş ya da kuru çalıştırmaya geçmiş olsa da yinelenmez, kart açılmaz (`unknown_outcome.py`). Satır ve adım
-  `failed`, logda yalnız `decision: outcome_unknown`. Çağrı bitip sonucu checkpoint'e girmeden ya da kesin hatası
-  kaydedildikten hemen sonra düşen koşu da "bilinmiyor" der (temkinli yön).
+  `failed`, logda yalnız `decision: outcome_unknown`. Sonucu yazılmış çağrı checkpoint'e girmeden düşülmüşse bilinen
+  sonuç söylenir ("işlem yapıldı" ya da "sistem hata döndü"), çağrı yine yinelenmez.
+- **Sonuç her çağrıda yazılır (CY2):** `settle` cevaptan hemen sonra `mcp_pending_actions.outcome` (`done`, `error`,
+  `no_reply`) ya da görevin `task_auto_writes.ok` değerini yazar; koşu iptal edilse de yazım biter, yazılamazsa cevap
+  değişmez (`agent.write_outcome_not_saved`).
+- **Zaman aşımı:** çağrı gitti, süre doldu, bağ koptu ya da köprü `hisar/outcome: no_reply` dedi (`NoReplyError`):
+  adım `timeout`, "Zaman aşımı: sistemden cevap gelmedi, işlem yapılmış olabilir". Bağlanılamadıysa ya da geçit hata
+  durumu döndüyse işlem yapılmamıştır, sıradan hatadır. Okumada davranış değişmez. İşaret yalnız hata sonucunda okunur.
 - **Cevap:** model yine de "açtım" derse yeniden çağırma ipucu verilmez, cevap sabit uyarı olur (`answer_checks.py`,
   iç işaret `hisar_unknown_write`; alt asistan, alt görev ve plandan köke taşınır, dış dökümden ayıklanır). İşaret
   yalnız yazmanın yapıldığı koşuda etkilidir: kullanıcı sonradan kontrol ettirirse yeni koşunun cevabı değişmez.
-- **`auto` onaya düşer:** aynı thread'de o aracın sonucu bilinmeyen onaysız yazması varsa sonraki yazma kart açar; bunu
+- **`auto` onaya düşer:** aynı thread'de o aracın cevapsız kalmış yazması (onaysız ya da kartlı) varsa sonraki yazma kart
+  açar ve kart uyarır (`outcome_unknown_before`; onay kipinde de; ikinci onay isteğinin yükünde de); bunu
   yalnız kullanıcının (API'de istemcinin) onayladığı ve başarıyla çalışan bir işlem kaldırır. Onay yolu yoksa çağrı
   yapılmaz, koşu sürer.
 - **Biten koşunun durumu sonuçtan sonra silinir:** arka plan koşusunda `finish` thread'i silmez, silmeyi sonuca iliştirir
@@ -703,14 +710,24 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
 - **Checkpoint sırası:** arka plan koşusu `durability="sync"` ile koşar: modelin turu kaydedilmeden araç başlamaz, çağrı
   kimliği kurtarmada aynı kalır. Model kimlik vermezse ya da konuşmada geçmiş bir kimliği yinelerse tekil kimlik
   üretilir (`gateway_model.py`).
-- **Kapsam dışı:** kademe 3–4 görevin onaysız yazması kendi tekrar korumasını kullanır; bellek ve plan kartı dış sisteme
-  gitmez.
-- **Bilinen sınırlar:** (1) kalıcı thread'de istek sürecindeki koşuda (`wait` / `stream`) süreç düşüp yarım kalan
-  otomatik yazmayı sonraki koşu bilmez: koşu kurtarılmaz, satır `approved` kalır, sonraki yazma onaya düşmez. (2) Arka
+- **Kademe 3–4 görev (CY2):** onaysız yazmaya cevap gelmezse koşuda aynı araç, argüman ne olursa olsun, onaya düşer;
+  sonraki koşularda aynı işlem tekrar penceresinde kartla sorulur. Süren paralel yazma etkilenmez. Kurtarılan koşu kendi
+  onaysız yazmasını yinelemez, bilinen sonucu söyler. Fren, kademe 4 kapısı ve haftalık özet aynı ölçütle sayar: hata
+  dönen, cevapsız kalan ve araç süresi geçtiği hâlde sonuçsuz kalan yazma başarısızdır; süren yazma değildir.
+- **Ağa çıkan kod (CY2):** arka plan koşusunda ağ izinli `run_code` çalışmadan önce işaretlenir; kurtarmada yeniden
+  koşmaz, sonucu bilinmiyor denir. Denetimde `sandbox.network_run`; yazma sayımına girmez, satırda kod metni yoktur.
+  Ağsız kod yeniden koşabilir. Bu bir onay kapısı değildir: kodun izinli adrese yazması onay istemez.
+- **Yazmadan sonra hata (CY2):** yazma yapılmış ya da cevapsız kalmış kök koşunun hatası `engine.py`'de işaretlenir
+  (`after_write`): kod ve durum aynı, `no_retry` ve `write` ayrıntısı eklenir (docs/03).
+- **Kapsam dışı:** bellek ve plan kartı dış sisteme gitmez.
+- **Yarım kalan koşu (CY2):** iptal edilen ya da `interrupted` yapılan koşunun başlamış, sonuçsuz yazmaları aynı işlemde
+  `no_reply` olur (`interrupt_writes`); süreci düşmüş `wait` / `stream` koşusunda bu, thread'in sonraki koşusu başlarken
+  yapılır.
+- **Bilinen sınırlar:** (1) Arka
   plan koşusu 24 saatten uzun süre kurtarılamazsa durumu süpürülür ve koşu baştan yürür; önceki otomatik yazması
-  yinelenebilir. `runs-worker` 24 saatten uzun durduysa açmadan önce `running` koşular kontrol edilir. (3) Yinelenen
+  yinelenebilir. `runs-worker` 24 saatten uzun durduysa açmadan önce `running` koşular kontrol edilir. (2) Yinelenen
   çağrı kimliği yalnız modele giden konuşmada aranır; özetle silinmiş turun kimliği yinelenirse yeni işlem eskisi
-  sanılır ve yazma yapılmaz. (4) Kurtarılan koşunun dosya listesi karttan önceki dosyaları da içerebilir; sonucu
+  sanılır ve yazma yapılmaz. (3) Kurtarılan koşunun dosya listesi karttan önceki dosyaları da içerebilir; sonucu
   checkpoint'e girmeden düşen aracın dosyası iki kez listelenebilir.
 
 ## Alt görev (AM3, ADR-083)
