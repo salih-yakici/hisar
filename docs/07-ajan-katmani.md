@@ -732,7 +732,8 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
   sanılır ve yazma yapılmaz. (3) Kurtarılan koşunun dosya listesi karttan önceki dosyaları da içerebilir; sonucu
   checkpoint'e girmeden düşen aracın dosyası iki kez listelenebilir. (4) Kurtarılan görevde kesin hata
   almış onaysız yazmanın aynı argümanlı yeni denemesi o koşuda çağrılmaz, eski hata söylenir: görevin satırında çağrı
-  kimliği yoktur.
+  kimliği yoktur. (5) İkinci onaydan sonra sürdürme yinelenirse her deneme ayrı bir `task.action_decided` satırı yazar;
+  karar ve yazma tektir.
 
 ## Alt görev (AM3, ADR-083)
 
@@ -935,8 +936,9 @@ etmez (`four_eyes_no_edit` 422); ret serbest. İkinci onay portalda: isteyen `PO
 `agent_action` değişiklik isteği açar, başka bir owner/admin (kural kişi seçtiyse yalnızca onlar) Onay istekleri'nden
 onaylar → `second_by`; sohbette isteyen "Çalıştır" der, görevde koşu sahibinin yeni görev anahtarıyla kendiliğinden
 sürer. İkinci onayın kararı, kart ve sürdürme işi (`harness.resume_task`) aynı veritabanı işleminde yazılır (CY2 K6):
-asistan servisi yanıt vermezse iş yaklaşık 5 dakika yineler, sonra bırakır (`task.resume_gave_up`) ve kart süresi
-dolunca kapanır. Denetim: `mcp.action_second_requested`, `mcp.action_second_approved`, onayda `second_by` (argüman yok).
+sürdürme hata alırsa iş yaklaşık 5 dakika yineler, sonra bırakır (`task.resume_gave_up`). Bırakırsa kart süresi dolana
+kadar bekler; süresi dolmuş, cevapsız kart görevi durdurmaz: görev sonraki tetikte yeni koşuyla çalışır, eski karttan
+yazılamaz. Denetim: `mcp.action_second_requested`, `mcp.action_second_approved`, onayda `second_by` (argüman yok).
 
 ## MCP araçları (1.10.8, ADR-021)
 

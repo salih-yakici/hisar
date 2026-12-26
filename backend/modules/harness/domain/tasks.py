@@ -101,6 +101,11 @@ class TaskApproval:
     action: dict[str, Any]                      # {id, connection, tool, arguments, expires_at}
     since: datetime
 
+    def expired(self, now: datetime) -> bool:
+        """Süresi dolan karta karar verilemez (`mcp_action_expired`): yeni koşuyu bekletmez."""
+        until = self.action.get("expires_at")
+        return until is not None and datetime.fromisoformat(until) <= now
+
 
 _MINUTE = re.compile(r"^([0-9]|[1-5][0-9])$")
 

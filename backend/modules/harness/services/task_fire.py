@@ -164,8 +164,9 @@ class TaskFire:
                        grants=assistant.grants):
             return await self._pause(uow, task, "Görevin sahibi bu asistanı artık kullanamıyor",
                                      "access_lost")
-        if [a for a in await uow.tasks.awaiting(task.owner_subject) if a.task_id == task.id]:
-            log.info("task.awaiting")            # görevin thread'i onayda: karar gelmeden yeni koşu yok (K5)
+        now = datetime.now(UTC)
+        if [a for a in await uow.tasks.awaiting(task.owner_subject) if a.task_id == task.id and not a.expired(now)]:
+            log.info("task.awaiting")            # karar verilebilen kart var: karar gelmeden yeni koşu yok (K5)
             return "skipped"
         return owner, assistant
 

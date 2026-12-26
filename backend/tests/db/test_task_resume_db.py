@@ -5,6 +5,7 @@ import logging
 import uuid
 from contextlib import asynccontextmanager
 
+import pytest
 from dbos import DBOS
 from dbos._error import DBOSMaxStepRetriesExceeded
 from sqlalchemy import text
@@ -28,6 +29,7 @@ from modules.harness.workflows.tasks import TaskWorkflows
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.contract import ChangeKind
 from modules.platform.services.change_requests import ChangeRequestsService
+from modules.studio.contract import Definition
 from tests.contracts.conftest import pg_scope
 from tests.workflow_instances import fresh
 
@@ -45,15 +47,15 @@ async def _worker(app_engine, fire):
 
 
 class Runs:
-    """agent-service: ilk istek 502; sonra işlemi yürütür (karar ve dış çağrı hakkı gerçek depodan)."""
+    """agent-service: ilk istek düşer (502 ya da kopan bağlantı); sonra işlemi yürütür (karar ve dış çağrı hakkı gerçek depodan)."""
 
-    def __init__(self, store, sessions, tenant):
-        self.store, self.sessions, self.tenant, self.asked, self.writes = store, sessions, tenant, [], 0
+    def __init__(self, store, sessions, tenant, first):
+        self.first, self.store, self.sessions, self.tenant, self.asked, self.writes = first, store, sessions, tenant, [], 0
 
     async def act(self, key, run_id, action_id, decision):
         self.asked.append((key, run_id, decision))
         if len(self.asked) == 1:
-            raise AppError("assistant_unavailable", 502, "Asistan servisine ulaşılamadı")
+            raise self.first
         await self.store.decide(self.tenant, action_id, OWNER, "jira", approve=True)
         self.writes += await self.store.start(self.tenant, action_id) == CallStart.GRANTED
         async with tenant_session(self.sessions, self.tenant) as s:
@@ -67,24 +69,36 @@ async def _team(owner_engine, tenant, team):
         assert changed.rowcount == 1
 
 
-async def _waiting_task(scope, sessions, store, tenant):
+async def _waiting_task(scope, sessions, store, tenant, assistant=None, ttl=900):
     """Görev koşusu dört gözlü işlemde duruyor; sahibi kurumun üyesi."""
     async with scope(tenant) as uow:
         member = await uow.users.create(OWNER, "gorev-sahibi@acme.test", Role.MEMBER, ())
-    action = await store.propose(tenant, OWNER, "jira", "atlassian", "createJiraIssue", {"summary": "gizli"}, 900,
+    action = await store.propose(tenant, OWNER, "jira", "atlassian", "createJiraIssue", {"summary": "gizli"}, ttl,
                                  thread_id=str(uuid.uuid4()), tool_call_id="c1", four_eyes=True)
     run_id = uuid.uuid4()
     async with tenant_session(sessions, tenant) as s:
         task = await PgTaskRepository(s, tenant).create(
-            TaskDraft("Kapat", uuid.uuid4(), "Kartı kapat", "0 8 * * *", "none", 2), OWNER)
+            TaskDraft("Kapat", assistant or uuid.uuid4(), "Kartı kapat", "0 8 * * *", "none", 2), OWNER)
         await s.execute(text("""INSERT INTO runs (tenant_id, id, status, channel, model, task_id, required_action)
                                 VALUES (:t, :i, 'interrupted', 'task', 'assistant:jira', :task, CAST(:a AS jsonb))"""),
                         {"t": tenant, "i": run_id, "task": task.id,
-                         "a": json.dumps({"type": "approve_tool_call", "action": {"id": str(action.id)}})})
+                         "a": json.dumps({"type": "approve_tool_call", "action": {
+                             "id": str(action.id), "expires_at": action.expires_at.isoformat()}})})
     return member, action.id, run_id, task.id
 
 
-async def test_failed_resume_is_retried_and_the_write_happens_once(app_engine, owner_engine, tenants, urls):
+async def _clean(scope, owner_engine, tenant, member, run_id, task_id):
+    async with scope(tenant) as uow:
+        await uow.users.delete(member)
+    await _team(owner_engine, tenant, None)
+    async with tenant_session(async_sessionmaker(owner_engine), tenant) as s:        # günlük koşu sayımı ortak kurumda
+        await s.execute(text("DELETE FROM runs WHERE tenant_id = :t AND id = :i"), {"t": tenant, "i": run_id})
+        await s.execute(text("DELETE FROM agent_tasks WHERE tenant_id = :t AND id = :i"), {"t": tenant, "i": task_id})
+
+
+@pytest.mark.parametrize("first", [AppError("assistant_unavailable", 502, "Asistan servisine ulaşılamadı"),
+                                   ConnectionResetError("veritabanı bağlantısı koptu")], ids=["502", "unexpected"])
+async def test_failed_resume_is_retried_and_the_write_happens_once(first, app_engine, owner_engine, tenants, urls):
     acme = tenants["acme"]["tenant"]
     client = durable.make_client(urls["app"], instances=WORKFLOW_CLASSES)
     scope, sessions = pg_scope(app_engine, client)
@@ -96,7 +110,7 @@ async def test_failed_resume_is_retried_and_the_write_happens_once(app_engine, o
     async def key(tenant_id, team, slug, subject, groups, **kw):
         minted.append((subject, kw["task_id"]))
         return f"sk-{len(minted)}"
-    runs, approvals = Runs(store, sessions, acme), ActionApprovalsService(scope)
+    runs, approvals = Runs(store, sessions, acme, first), ActionApprovalsService(scope)
     owner = Principal(acme, Actor.USER, OWNER, Role.MEMBER, ())
     cr = (await approvals.request(owner, action, None)).request_id
     changes = ChangeRequestsService(scope, {ChangeKind.AGENT_ACTION: approvals.apply})
@@ -111,12 +125,7 @@ async def test_failed_resume_is_retried_and_the_write_happens_once(app_engine, o
         assert await TaskFire(scope, None, key, runs).resume(acme, action) == "skipped" and len(runs.asked) == 2
     finally:
         client.destroy()
-        async with scope(acme) as uow:
-            await uow.users.delete(member.id)
-        await _team(owner_engine, acme, None)
-        async with tenant_session(async_sessionmaker(owner_engine), acme) as s:      # günlük koşu sayımı ortak kurumda
-            await s.execute(text("DELETE FROM runs WHERE tenant_id = :t AND id = :i"), {"t": acme, "i": run_id})
-            await s.execute(text("DELETE FROM agent_tasks WHERE tenant_id = :t AND id = :i"), {"t": acme, "i": task_id})
+        await _clean(scope, owner_engine, acme, member.id, run_id, task_id)
         async with owner_engine.begin() as conn:
             await conn.execute(text("DELETE FROM dbos.workflow_status WHERE workflow_uuid LIKE :p"),
                                {"p": f"notify:change_%:{cr}:%"})
@@ -146,3 +155,44 @@ async def test_exhausted_and_refused_resume_end_quietly(app_engine, tenants, url
     client.destroy()
     assert len(asked) == 1 and {"task.resume_skipped", "task.resume_gave_up"} <= set(caplog.messages)
     assert "gizli" not in caplog.text
+
+
+@pytest.mark.parametrize(("ttl", "result"), [(-1, "started"), (900, "skipped")])
+async def test_an_expired_card_does_not_hold_the_next_trigger(app_engine, owner_engine, tenants, ttl, result):
+    """Cevapsız kartın süresi dolunca görev sonraki tetikte çalışır; eski koşu değişmez, eski karttan yazılamaz."""
+    acme, started = tenants["acme"]["tenant"], []
+    scope, sessions = pg_scope(app_engine)
+    await _team(owner_engine, acme, "team-devam")
+    store, definition = PgPendingActions(sessions, PgAuditLog), Definition("strong", "Kart", (), 0.1, "markdown", 6)
+    async with scope(acme) as uow:
+        assistant = await uow.assistants.create(f"kart-{uuid.uuid4().hex[:6]}", "Kart", None, None, None,
+                                                definition, None)
+    async with tenant_session(sessions, acme) as s:
+        await s.execute(text("UPDATE assistants SET published_version = 1 WHERE tenant_id = :t AND id = :i"),
+                        {"t": acme, "i": assistant})
+    member, action, run_id, task_id = await _waiting_task(scope, sessions, store, acme, assistant, ttl)
+
+    class Starts:
+        async def start(self, key, slug, text, idempotency_key=None):
+            started.append(idempotency_key)
+            return uuid.uuid4()
+
+    async def key(*a, **kw):
+        return "sk-1"
+
+    async def old_run():
+        async with tenant_session(sessions, acme) as s:
+            return (await s.execute(text("SELECT status, required_action, updated_at FROM runs "
+                                         "WHERE tenant_id = :t AND id = :i"), {"t": acme, "i": run_id})).one()
+    try:
+        before = await old_run()
+        assert await TaskFire(scope, None, key, Starts()).fire(acme, task_id, trigger="sched-2") == result
+        assert started == (["sched-2"] if result == "started" else []) and await old_run() == before
+        if ttl < 0:
+            with pytest.raises(AppError) as e:
+                await store.decide(acme, action, OWNER, "jira", approve=True)
+            assert e.value.code == "mcp_action_expired"
+    finally:
+        await _clean(scope, owner_engine, acme, member.id, run_id, task_id)
+        async with scope(acme) as uow:
+            await uow.assistants.delete(assistant)

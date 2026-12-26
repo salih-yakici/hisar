@@ -3,7 +3,7 @@ satırla tutarlı; tetikte sahibi / asistan / erişim / üst üste hata / günl�
 kimliği ve gruplarıyla, görev kimlikli anahtarla başlar."""
 import uuid
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from prometheus_client import REGISTRY
@@ -168,6 +168,21 @@ async def test_recovered_trigger_records_its_run_even_when_it_is_now_skipped(cli
     world.__dict__.setdefault("task_runs", []).extend([*others, first])         # kurumun günlük sınırı 200
     assert await TaskFire(world, scheduler, _Keys(), runs).fire(t.id, tid, trigger="sched-1") == "skipped"
     assert runs.started == [] and world.agent_tasks[tid][1].last_run_id == first["id"]
+
+
+@pytest.mark.parametrize(("left", "result"), [(-1, "started"), (60, "skipped")])
+async def test_only_a_card_that_can_still_be_decided_holds_the_next_trigger(client, idp, world, scheduler, left, result):
+    """CY2: cevapsız kartın süresi dolunca görev sonraki tetikte çalışır; eski koşu ve onay kutusu olduğu gibi kalır."""
+    t, _, task = await _task(client, world, idp, scheduler)
+    world.team_ids[t.id] = "team-acme"
+    tid, runs, now = uuid.UUID(task["id"]), _Runs(), datetime.now(UTC)
+    action = {"id": str(uuid.uuid4()), "connection": "Jira", "tool": "kart_ac", "arguments": {},
+              "expires_at": (now + timedelta(seconds=left)).isoformat()}
+    old = {"tenant": t.id, "task": tid, "id": uuid.uuid4(), "at": now, "status": "interrupted", "action": action}
+    world.__dict__.setdefault("task_runs", []).append(dict(old))
+    assert await TaskFire(world, scheduler, _Keys(), runs).fire(t.id, tid, trigger="sched-2") == result
+    assert len(runs.started) == (result == "started") and world.task_runs[0] == old
+    assert [x["run_id"] for x in (await client.get("/tasks/approvals")).json()] == [str(old["id"])]
 
 
 async def test_fire_pauses_and_notifies_when_owner_gone_or_failing(client, idp, world, scheduler):

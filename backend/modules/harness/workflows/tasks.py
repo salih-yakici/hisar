@@ -82,14 +82,14 @@ class TaskWorkflows(DBOSConfiguredInstance):
                 raise                                     # servis yok ya da dolu: DBOS yeniden dener
             log.info("task.resume_skipped", extra={"error_code": exc.code})        # karar verilmiş, süresi dolmuş…
             return "skipped"
-        except Exception:
+        except Exception:                                 # ör. veritabanı bağlantısı koptu: o da yinelenir
             log.exception("task.resume_error")
-            return "failed"
+            raise AppError("assistant_unavailable", 502, "Görev koşusu sürdürülemedi") from None
 
     @DBOS.workflow(name=TASK_RESUME_WORKFLOW)
     async def resume_task(self, tenant_id: str, action_id: str) -> str:
-        """İkinci onay (KK-B, CY2 K6): iş kararla aynı işlemde kuyruğa girer. Denemeler tükenirse kart süresi dolunca
-        kapanır."""
+        """İkinci onay (KK-B, CY2 K6): iş kararla aynı işlemde kuyruğa girer. Denemeler tükenirse kart süresi dolana
+        kadar bekler; görev sonraki tetikte yeniden çalışır."""
         try:
             return await self._resume(tenant_id, action_id)
         except DBOSMaxStepRetriesExceeded:

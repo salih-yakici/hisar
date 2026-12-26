@@ -3181,7 +3181,8 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   kontrol edin. İşçi anahtarı yeniden doğrular: anahtar bu arada iptal edildiyse ya da kurum durdurulduysa `failed`
   (`error.code` doğrulama hatası).
   Senkron / akış çalıştırması istek sürecindedir; süreç düşerse ya da akışta istemci koparsa `failed`
-  (`interrupted`), o ana kadarki adımlar `output.steps`'te.
+  (`interrupted`). İstemci koparsa o ana kadar bildirilen adımlar `output.steps`'tedir; süreç düşerse `null` kalır, süren
+  yazma görünmeyebilir.
   `RUNS_KEY_SECRET` verilmemiş kurulumda arka plan istenemez (`queue_disabled`). Onay süresi dolduysa karar
   `mcp_action_expired`.
 - **Webhook** (ADR-048, ADR-100): kurumun adreslerine abone olduğu olaylarda POST. Gövde içeriksiz, zarf hepsinde
