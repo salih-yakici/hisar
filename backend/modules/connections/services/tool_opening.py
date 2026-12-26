@@ -13,7 +13,7 @@ from modules.connections.domain.api_operations import as_tools, label
 from modules.connections.domain.api_tools import Operation
 from modules.connections.domain.mcp import check_tools
 from modules.connections.ports import ConnectionsScope, ConnectionsUnit
-from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, change, decided_audit, digest
+from modules.platform.contract import ChangeKind, ChangeRequest, ChangeStatus, Proposal, change, decided_audit, digest
 
 
 class ToolOpening:
@@ -45,6 +45,8 @@ class ToolOpening:
             if approved is not None:
                 if approved.fingerprint != state:
                     raise AppError("change_request_stale", 409, "Araçlar istekten sonra değişti; yeniden iste")
+                # Karar değişiklikle aynı işlemde (CY2 K6): istek arada sonuçlandıysa araç da açılmaz
+                await uow.approvals.decide(approved.id, ChangeStatus.APPROVED, actor.subject, None)
             elif set(writes) - set(connection.write_tools) and (await uow.approvals.rules()).write:
                 pending = await uow.approvals.propose(actor.subject, Proposal(
                     ChangeKind.MCP_WRITE_TOOLS, str(connection_id), connection.name,

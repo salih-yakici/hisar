@@ -16,7 +16,6 @@ Kullanıcı tarafı — portal kural ekranı ve dört göz uygulayıcısı (plat
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
@@ -25,16 +24,16 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from modules.connections.contract import Condition, ToolRule, ToolRules
 from modules.connections.services.tool_rules_service import ToolRulesService, rule_to_dict
-from modules.platform.contract import ChangeRequest, digest
+from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, digest
 from tests.contracts.connections.support import READ, WRITE, audited, code, made
 
 SCHEMA = {"type": "object", "properties": {"gun": {"type": "integer"}}}
 
 
-def _request(payload: dict, fingerprint: str) -> ChangeRequest:
-    now = datetime.now(UTC)
-    return ChangeRequest(uuid4(), "tool_rules", "x", "x", payload, fingerprint, [], None, "kc-onayci", None,
-                         "approved", "kc-acme", None, now, now, now)
+async def _request(side, payload: dict, fingerprint: str) -> ChangeRequest:
+    async with side.scope(side.acme) as uow:
+        return (await uow.approvals.propose("kc-onayci", Proposal(
+            ChangeKind.TOOL_RULES, f"h-{uuid4().hex[:8]}", "x", payload, fingerprint))).request
 
 
 async def _fingerprint(svc: ToolRules, actor) -> str:
@@ -115,17 +114,17 @@ async def test_apply_change_and_test(scope):
         c = await m.new(tools=[READ, replace(WRITE, input_schema=SCHEMA)], enabled=("izin_bakiyesi",),
                         write=("izin_talebi_olustur",))
         rule = ToolRule(None, "Uzun izin", c.slug, "izin_talebi_olustur", (Condition("gun", "gte", "4"),), "deny")
-        created = await svc.apply_change(owner, _request({"op": "create", "rule": rule_to_dict(rule)},
+        created = await svc.apply_change(owner, await _request(scope, {"op": "create", "rule": rule_to_dict(rule)},
                                                          await _fingerprint(svc, owner)))
         rid = created.rule.id
         detail = (await audited(scope, scope.acme, str(rid)))[0][1]
         assert detail["requested_by"] == "kc-onayci" and detail["by"] == "kc-acme"   # isteyen ve onaylayan
 
         with pytest.raises(AppError) as e:                                          # istekten sonra değişti
-            await svc.apply_change(owner, _request({"op": "delete", "rule_id": str(rid)}, "eski"))
+            await svc.apply_change(owner, await _request(scope, {"op": "delete", "rule_id": str(rid)}, "eski"))
         assert code(e) == ("change_request_stale", 409)
         with pytest.raises(AppError) as e:
-            await svc.apply_change(owner, _request({"op": "yok"}, await _fingerprint(svc, owner)))
+            await svc.apply_change(owner, await _request(scope, {"op": "yok"}, await _fingerprint(svc, owner)))
         assert code(e) == ("validation_error", 422)
 
         verdict = await svc.test(owner, c.slug, "izin_talebi_olustur", {"gun": 5})
@@ -139,13 +138,13 @@ async def test_apply_change_and_test(scope):
             await svc.test(owner, "yok-boyle", "x", {})
         assert code(e) == ("tool_rule_invalid", 422)
 
-        updated = await svc.apply_change(owner, _request(
-            {"op": "update", "rule_id": str(rid), "rule": rule_to_dict(replace(rule, name="Yeni ad"))},
+        updated = await svc.apply_change(owner, await _request(
+            scope, {"op": "update", "rule_id": str(rid), "rule": rule_to_dict(replace(rule, name="Yeni ad"))},
             await _fingerprint(svc, owner)))
         assert updated.rule.name == "Yeni ad"
         order = [r.id for r in await svc.list(owner)]
-        await svc.apply_change(owner, _request({"op": "reorder", "ids": [str(i) for i in order]},
+        await svc.apply_change(owner, await _request(scope, {"op": "reorder", "ids": [str(i) for i in order]},
                                                await _fingerprint(svc, owner)))
-        await svc.apply_change(owner, _request({"op": "delete", "rule_id": str(rid)}, await _fingerprint(svc, owner)))
+        await svc.apply_change(owner, await _request(scope, {"op": "delete", "rule_id": str(rid)}, await _fingerprint(svc, owner)))
         assert rid not in {r.id for r in await svc.list(owner)}
         assert isinstance(rid, UUID)

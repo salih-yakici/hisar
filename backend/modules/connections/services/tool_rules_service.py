@@ -22,6 +22,7 @@ from modules.platform.contract import (
     FOUR_EYES_MIN_REVIEWERS,
     ChangeKind,
     ChangeRequest,
+    ChangeStatus,
     PendingApprovalError,
     Proposal,
     change,
@@ -69,6 +70,8 @@ class ToolRulesService:
         if approved is not None:
             if approved.fingerprint != state:
                 raise AppError("change_request_stale", 409, "Kurallar istekten sonra değişti; isteği yeniden gönder")
+            # Karar kural değişikliğiyle aynı işlemde (CY2 K6): istek arada sonuçlandıysa değişiklik de olmaz
+            await uow.approvals.decide(approved.id, ChangeStatus.APPROVED, actor.subject, None)
             return None
         if not (await uow.approvals.rules()).rules:
             return None
