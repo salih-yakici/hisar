@@ -14,12 +14,15 @@ litellm_settings:
   drop_params: true
   turn_off_message_logging: true
   # LHR: ``Messages: `<ilk 100 karakter>` `` önizlemesi litellm_debug_info'dadır, yalnız DEBUG loguna ve uyarı
-  # kanalına (Slack / Teams alerting) çıkar; bu ayar oradan kaldırır. Konteyner logu, Langfuse ve harcama kaydı
-  # istisna metnini (str(e)) taşır: K1 A (dış uç kapalı) ve harcama süzgeci ele alır.
+  # kanalına (Slack / Teams alerting) çıkar; bu ayar oradan kaldırır. Konteyner logu ve harcama kaydı istisna
+  # metnini (str(e)) taşır: K1 A (dış uç kapalı) ve harcama süzgeci ele alır.
   # disable_error_logs bilerek yok (K5): portaldaki "Hatalı" oranını siler
   redact_messages_in_exceptions: true
   success_callback: ["langfuse_otel"]   # OTel + v4 alım başlığı (H16); adres LANGFUSE_HOST (iç ağ), Cloud yok
-  failure_callback: ["langfuse_otel"]
+  # GTI: koruma belirtecini loglanan kopyadan gizleyen kanca (log_redaction.py). LiteLLM kancayı yalnızca başarılı
+  # istekte çağırır; bu yüzden hatalı isteğin izi Langfuse'a gitmez, hata geçidin logunda ve harcama kaydında kalır
+  callbacks: ["log_redaction.guard_token_redactor"]
+  failure_callback: []
 
 router_settings:
   routing_strategy: least-busy
@@ -30,8 +33,9 @@ router_settings:
 # guard-service'te (Generic Guardrail API, `POST /beta/litellm_basic_guardrail_api`, `x-api-key`); profil yalnızca
 # harness'ın imzalı koruma belirtecinden (`hisar-guard-token`; yalnızca `extra_headers`'taki başlıklar iletilir). Ad
 # `x-` öneksiz: LiteLLM `x-` başlıklarını izleme üst verisine (`requester_custom_headers`, Langfuse) kopyalar
-# (ADR-104 Ek 5). `x-hisar-guard-token` geçiş adıdır, dağıtımdan sonra ayrı işle kalkar. K3: servis düşerse
-# istek geçer (`fail_open` → GuardServiceUnreachable). Akışta her parça denetlenir; maske bitmemiş cümlede bekletilir
+# (ADR-104 Ek 5). Öneksiz ad tek başına yetmez: loglanan kopyada değeri `log_redaction.py` gizler (ADR-104 Ek 8).
+# `x-hisar-guard-token` geçiş adıdır, dağıtımdan sonra ayrı işle kalkar. K3: servis düşerse istek geçer (`fail_open`
+# → GuardServiceUnreachable). Akışta her parça denetlenir; maske bitmemiş cümlede bekletilir
 # (servisin `stream_holdback_chars`'ı). Ayrıntı: docs/05 › Koruma Servisi geçit akışı.
 guardrails:
   - guardrail_name: hisar-koruma                     # kural katmanı (istek + cevap) ve cevabın anlam denetimi

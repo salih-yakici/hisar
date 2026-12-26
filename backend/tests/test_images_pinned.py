@@ -29,7 +29,7 @@ PINNED = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
 FLOATING = re.compile(r":(latest|main|main-stable|stable|edge|nightly)@|:pg\d+@|:\d+(-alpine)?@|[_-](edge|beta)@")
 # Kanal etiketi taşıyan ama özetle sabitlenmiş imajlar: kararlı etiketi yayımlanmıyor (gerekçesiyle, büyümemeli)
 CHANNEL_EXEMPT = {
-    "ubuntu/squid:6.6-24.04_edge@sha256:8a3baed477e2c282ab8aa5edad442f69873246964f225c5c2ae8364b6610963c":
+    "ubuntu/squid:6.6-24.04_edge@sha256:d9c34c5ab74c6dd41cf1070d9b4221aac072e67e983527ca2d41512958f77506":
         "Canonical yalnızca _edge/_beta kanalı yayımlıyor; özet içeriği sabitler, yükseltme yayın notuyla elle (P0 T2)",
 }
 

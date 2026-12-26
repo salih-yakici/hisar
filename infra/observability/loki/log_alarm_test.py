@@ -46,10 +46,15 @@ def harness_guard(event: str, service: str, i: int) -> str:
 
 
 def litellm_fail_open(i: int) -> str:
-    """LiteLLM 1.103.4 (`JSON_LOGS`) Koruma Servisi'ne ulaşamayınca isteği geçirirken yazdığı satır (Generic
-    Guardrail API `_fail_open_passthrough`; KS, ADR-104). Sentetik: hata ayrıntısı uydurma, içerik yok."""
+    """LiteLLM 1.103.11 (`JSON_LOGS`) Koruma Servisi'ne ulaşamayınca isteği geçirirken yazdığı satır (Generic
+    Guardrail API `_fail_open_passthrough`; KS, ADR-104). Biçim 2026-12-18 yerel gözlemden; kimlikler sentetik,
+    `stacktrace` alanı yok, içerik yok."""
     return json.dumps({"message": "Generic Guardrail API error (fail-open). Proceeding without guardrail. "
-                                  f"Error: alarm-test {RUN}-{i}", "level": "CRITICAL",
+                                  "guardrail_name=hisar-koruma "
+                                  "api_base=http://guard-service:8500/beta/litellm_basic_guardrail_api "
+                                  f"input_type=request litellm_call_id=alarm-test-{RUN}-{i} "
+                                  f"litellm_trace_id=alarm-test-{RUN}-{i}",
+                       "level": "CRITICAL", "component": "LiteLLM Proxy", "logger": "generic_guardrail_api.py:316",
                        "timestamp": "2026-12-09T00:00:00"})
 
 

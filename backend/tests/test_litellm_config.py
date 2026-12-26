@@ -9,8 +9,9 @@ import yaml
 from hisar_core.config import INFRA_DIR
 
 CONFIGS = ["config.ollama.yaml", "config.vllm.yaml"]
-LITELLM_ENV = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf-8"))["services"]["litellm"][
-    "environment"]
+LITELLM = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf-8"))["services"]["litellm"]
+LITELLM_ENV = LITELLM["environment"]
+LOG_HOOK = "log_redaction.guard_token_redactor"
 
 
 @pytest.mark.parametrize("name", CONFIGS)
@@ -18,7 +19,9 @@ def test_traces_go_through_otel_without_content(name):
     config = yaml.safe_load((INFRA_DIR / "litellm" / name).read_text(encoding="utf-8"))
     settings = config["litellm_settings"]
     assert settings["success_callback"] == ["langfuse_otel"]
-    assert settings["failure_callback"] == ["langfuse_otel"]
+    # GTI: belirteci gizleyen kanca yalnızca başarılı istekte çağrılır; hatalı isteğin izi Langfuse'a gitmez (K2)
+    assert settings["callbacks"] == [LOG_HOOK]
+    assert settings["failure_callback"] == []
     assert settings["turn_off_message_logging"] is True          # içerik loglanmaz (§7.7)
     assert settings["redact_messages_in_exceptions"] is True     # LHR: hata iletisinde istem önizlemesi yok
     # LHR: harcama kaydının hata süzgeci yalnızca bu ayar kapalıyken çalışır
@@ -29,6 +32,26 @@ def test_traces_go_through_otel_without_content(name):
 def test_spend_logs_prompt_storage_not_enabled_by_env():
     # LHR: LiteLLM ayarın yanında aynı adlı ortam değişkenine de bakar; açılırsa hata süzgeci devre dışı kalır
     assert "STORE_PROMPTS_IN_SPEND_LOGS" not in LITELLM_ENV
+
+
+@pytest.mark.parametrize("name", CONFIGS)
+def test_guard_token_reaches_only_the_guard_service(name):
+    """GTI, security şart 5, 8 ve 10. Hazır yükü basan ayar ve DEBUG günlüğü belirteci kancadan önce yazar;
+    `LITELLM_OTEL_V2` span'i istek anındaki kopyadan kurar; sır maskesi kapanırsa kancanın hata kaydı açık çıkar;
+    istemci başlıkları model sunucusuna iletilmez."""
+    forbidden = {"LITELLM_PRINT_STANDARD_LOGGING_PAYLOAD", "LITELLM_LOG", "DEBUG", "DETAILED_DEBUG", "SET_VERBOSE",
+                 "LITELLM_OTEL_V2", "LITELLM_DISABLE_REDACT_SECRETS"}
+    assert forbidden.isdisjoint(LITELLM_ENV)
+    assert not [arg for arg in LITELLM["command"] if "debug" in arg]
+    text = (INFRA_DIR / "litellm" / name).read_text(encoding="utf-8")
+    assert "forward_client_headers_to_llm_api" not in text and "set_verbose" not in text
+
+
+def test_log_hook_is_mounted_next_to_the_configuration():
+    # LiteLLM `modül.örnek` değerini yapılandırma dosyasının dizininden yükler
+    assert "./litellm:/app/config:ro" in LITELLM["volumes"]
+    module, instance = LOG_HOOK.split(".")
+    assert f"\n{instance} = " in (INFRA_DIR / "litellm" / f"{module}.py").read_text(encoding="utf-8")
 
 
 def test_langfuse_address_is_internal():
@@ -75,7 +98,7 @@ def test_guard_service_guardrails_are_global_and_fail_open(name):
 
 
 def test_guard_service_serves_the_path_litellm_appends():
-    """LiteLLM 1.103.4 `api_base`'e `/beta/litellm_basic_guardrail_api` ekler (`GenericGuardrailAPI.__init__`);
+    """LiteLLM 1.103.11 `api_base`'e `/beta/litellm_basic_guardrail_api` ekler (`GenericGuardrailAPI.__init__`);
     servis ucu ve iki koruyucunun aşaması (`stage`) servisin beklediğiyle aynı."""
     from apps.guard_service.api.gateway import GATEWAY_PATH
     from modules.guard.services.gateway import Stage

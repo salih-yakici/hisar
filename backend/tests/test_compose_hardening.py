@@ -272,6 +272,49 @@ def test_langfuse_v4_write_mode_is_explicit():
     assert env["TELEMETRY_ENABLED"] == "false"  # veri dışarı çıkmaz (ADR-005)
 
 
+def test_langfuse_web_listens_on_all_its_networks_only():
+    """IM 2b: web her ağında dinler (`HOSTNAME` düz `0.0.0.0`, sağlık 127.0.0.1); işçi değişmez. Bütün ağlarında
+    dinlediği için ağ kümesi ve yayın burada sabit (security şart 1): yeni bir ağ sessizce erişim açmasın."""
+    web, worker = SERVICES["langfuse"], SERVICES["langfuse-worker"]
+    assert web["environment"]["HOSTNAME"] == "0.0.0.0"
+    assert "HOSTNAME" not in COMPOSE["x-langfuse-env"]                  # çapada değil: işçi almasın
+    assert "HOSTNAME" not in worker["environment"]
+    assert "127.0.0.1:3000/api/public/health" in " ".join(web["healthcheck"]["test"])
+    assert set(web["networks"]) == {"obs", "db", "objects", "pub-langfuse"}
+    assert web["ports"] == ["127.0.0.1:3000:3000"]
+    assert set(worker["networks"]) == {"obs", "db", "objects"}
+    assert "ports" not in worker
+
+
+def test_langfuse_restarts_when_its_redis_is_recreated():
+    """IM 2b, S1 (a): `redis-langfuse` yeniden kurulunca web ve işçi yeniden başlar (eski adrese bağlı kalmazlar)."""
+    for name in ("langfuse", "langfuse-worker"):
+        assert SERVICES[name]["depends_on"]["redis-langfuse"] == {"condition": "service_healthy", "restart": True}
+
+
+SECRET_REF = re.compile(r"\$\{?LANGFUSE_SECRET_KEY\b")   # her yazımı: ${X}, ${X:-…}, $X
+
+
+def test_langfuse_identity_surface_is_closed():
+    """IM 2b, security şart 2: kayıt kapalı, yönetici API anahtarı ve SSO / OAuth girişi yok; proje gizli anahtarı
+    yalnızca Langfuse'un kendi ortamında (çapa) ve LiteLLM'de."""
+    env = COMPOSE["x-langfuse-env"]
+    assert env["AUTH_DISABLE_SIGNUP"] == "true"
+    for name in ("langfuse", "langfuse-worker"):
+        assert "env_file" not in SERVICES[name]                           # ortam yalnızca burada görülür
+        keys = set(SERVICES[name]["environment"])
+        assert SERVICES[name]["environment"]["AUTH_DISABLE_SIGNUP"] == "true"   # servis çapayı ezmesin
+        assert "ADMIN_API_KEY" not in keys
+        assert {k for k in keys if k.startswith("AUTH_")} == {"AUTH_DISABLE_SIGNUP"}
+    holders = {n for n, s in SERVICES.items()
+               if any(SECRET_REF.search(str(v)) for v in (s.get("environment") or {}).values())}
+    assert holders == {"litellm", "langfuse", "langfuse-worker"}         # web ve işçi çapadan alır
+    raw = (INFRA_DIR / "compose.yml").read_text(encoding="utf-8")
+    lines = [line.strip() for line in raw.splitlines() if SECRET_REF.search(line)]
+    assert lines == ["LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY}",      # çapa
+                     "LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}"]                   # litellm
+
+
 # --- M1: sandbox kümesi (k3s + agent-sandbox) ---------------------------------------------------------------
 K8S_DIR = INFRA_DIR / "sandbox/k8s"
 AGENT_SANDBOX_SHA256 = "e6fa909d82392b201ef80003dd91390450266ba356caa9be04a1c89c3caa65dc"  # v1.0.6 yayını

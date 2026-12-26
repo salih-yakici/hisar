@@ -43,8 +43,9 @@ async def test_create_server_is_inert_and_stores_secret_in_litellm():
 
 @pytest.mark.parametrize(("exists", "raised"), [(200, None), (404, "mcp_server_rejected")])
 async def test_create_server_400_is_success_only_if_the_server_exists(exists, raised):
-    """DZ3 A3: LiteLLM v1.103.4 var olan kimlikte 400 döner ama 400 başka doğrulama hatasında da döner; ileti
-    okunmaz, varlık `GET /v1/mcp/server/{id}` ile sorulur (yeniden deneme güvenli)."""
+    """DZ3 A3: LiteLLM var olan kimlikte 400 döner (v1.103.4'te ölçüldü; v1.103.11'de tekrar kayıt canlı testte
+    geçti) ama 400 başka doğrulama hatasında da döner; ileti okunmaz, varlık `GET /v1/mcp/server/{id}` ile sorulur
+    (yeniden deneme güvenli)."""
     calls = []
 
     def handler(r):

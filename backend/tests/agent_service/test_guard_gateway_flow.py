@@ -2,15 +2,15 @@
 `HisarMiddleware` + `GatewayChatModel` + `LiteLLMGateway`) gerçek guard-service uygulamasına (ASGI, `apps.guard_service`
 geçit ucu) gerçek istek biçimiyle bağlanır: iki sürecin bileşimi.
 
-LiteLLM yerine `httpx.MockTransport`: giden sohbet gövdesinden LiteLLM 1.103.4'ün Generic Guardrail API isteğini
+LiteLLM yerine `httpx.MockTransport`: giden sohbet gövdesinden LiteLLM 1.103.11'in Generic Guardrail API isteğini
 `gateway_support.litellm_body` ile kurar; metin çıkarma kuralı guard'ın kendi kuralıdır (`messages.row_texts`), ikinci
 kez yazılmaz. Koruyucular yapılandırmadaki sırayla (`infra/litellm/config.*.yaml`): `pre_call` `rules`
 (`skip_system_message_in_guardrail: true`, sistem iletisi kapsam dışı), `pre_call` `redirect` (`skip_system` kapalı:
 bütün satırlar kapsamda), sonra `during_call` `semantic`. `redirect` yanıtındaki `structured_messages` LiteLLM'in kaynak
-kuralıyla isteğe yazılır (`_LiteLLMRows`, KYR planı › LiteLLM 1.103.4 kaynağı). `BLOCKED` → 400
-`{"error": {"message": blocked_reason}}`, akışta `test_guard_streamed_tool_block.MEASURED` hata çerçevesi. Belirteç
-`gateway_support` test anahtarlarıyla imzalanır. Yargıç sahte port (`FakeJudge`), yargılananı kaydeder; iç fonksiyon
-mock'lanmaz."""
+kuralıyla isteğe yazılır (`_LiteLLMRows`, KYR planı › LiteLLM 1.103.4 kaynağı; kanca dosyası 1.103.11'de aynı).
+`BLOCKED` → 400 `{"error": {"message": blocked_reason}}`, akışta `test_guard_streamed_tool_block.MEASURED` hata
+çerçevesi. Belirteç `gateway_support` test anahtarlarıyla imzalanır. Yargıç sahte port (`FakeJudge`), yargılananı
+kaydeder; iç fonksiyon mock'lanmaz."""
 from __future__ import annotations
 
 import json
@@ -65,7 +65,7 @@ _USAGE = {"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 10}
 
 
 def _written_back(rows: list[dict[str, Any]], returned: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
-    """LiteLLM 1.103.4 `_structured_rows_to_write_back` (generic_guardrail_api.py:153-171) +
+    """LiteLLM 1.103.11 `_structured_rows_to_write_back` (generic_guardrail_api.py:153-171) +
     `merge_guardrailed_scoped_messages` (kapsam bütün satırlar, `skip_system` kapalı): sayı değişirse dönen satırlar
     aynen; hepsi aynıysa istek değişmez; aynı sayıda değişmeyen satır özgün nesnesine döner."""
     if not returned:

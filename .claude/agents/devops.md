@@ -46,7 +46,7 @@ adlandırılmış birimde (host yolu yok); port `127.0.0.1`'e; `healthcheck` (`1
 `::1`'e gider); en dar ağlar. `infra/compose.yml` (prometheus, `profiles: [monitoring]`):
 
 ```yaml
-    image: prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+    image: prom/prometheus:v3.15.1@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2
 ```
 
 ```yaml
@@ -144,7 +144,8 @@ Ayrıntı alan belgelerinde; burada yalnızca belgede olmayan kurallar kalır.
 → servis kendi ACL kullanıcısıyla mı, önek izinli mi; ADR-010 rolleri yok → `postgres/init` yalnızca boş birimde koşar;
 `--profile app down` her şeyi durdurdu → `make down-app`; hız sınırı herkes için doldu → traefik yalnızca `edge`'de mi,
 `FORWARDED_ALLOW_IPS` doğru mu; `ServiceDown traefik` → Prometheus `edge` ağında değil; Keycloak realm değişikliği
-uygulanmadı → içe aktarma `IGNORE_EXISTING`; Langfuse'ta iz yok → LiteLLM geri çağrısı `langfuse_otel`; `rc` kova
+uygulanmadı → içe aktarma `IGNORE_EXISTING`; Langfuse'ta iz yok → LiteLLM geri çağrısı `langfuse_otel` (hatalı
+istekte iz beklenmez, ADR-104 Ek 8: Loki ve harcama kaydına bak); `rc` kova
 açmıyor → ad 3–63 karakter; LiteLLM Ollama'ya ulaşamıyor → `extra_hosts: host.docker.internal:host-gateway`;
 `extension "vector" does not exist` → `pgvector/pgvector` imajı; Langfuse çok bellek → `clickhouse/low-memory.xml` +
 `mem_limit`; Keycloak teması yok → `make kc-portal`; Keycloak sağlık kontrolü → imajda curl yok, `/dev/tcp` ile 9000;

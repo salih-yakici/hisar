@@ -462,6 +462,13 @@ Değişmeyenler: `edge` (Traefik), `vault`, `vaultdb`, `egress`, `hookegress`, `
 `idp` (yalnızca Keycloak ↔ Grafana), `monitoring`, `dockerapi`. Dışarı çıkan işçi yok (runs-worker, voice-worker,
 webhook-worker, litellm-admin, api-bridge, docgen-service yalnızca iç ağlarda; dış çağrılar vekillerden). **Bilinçli sınır:** bir
 bileşen ağının istemcileri birbirine ulaşır (ör. `db`'de keycloak ve işçiler); tam ayrım F3'te NetworkPolicy ile.
+**Langfuse web (IM 2b):** bütün ağlarında dinler (`HOSTNAME: "0.0.0.0"`, Langfuse Helm şemasının varsayılanı;
+konteyner adı dört ağdan yalnızca birine çözüldüğü için LiteLLM'in izi düşüyordu). Asıl istemcisi `obs`'ta LiteLLM
+(iz); `db` ve `objects` üyeleri de 3000'e TCP açabilir. Sınır Langfuse'un kendisi: proje anahtarı, giriş ve kapalı
+kayıt (`AUTH_DISABLE_SIGNUP`); yayın yalnızca `127.0.0.1:3000`. Bu, yukarıdaki bilinçli sınırın bir örneğidir, F3'te
+NetworkPolicy ile kapanır. İşçinin dinleme adresi değişmedi (gelen bağlantısı yok). Ağ kümesi ve kimlik yüzeyi
+`tests/test_compose_hardening.py`'de sabit. `redis-langfuse` yeniden kurulunca web ve işçi yeniden başlar
+(`depends_on.restart`, Compose ≥ 2.17).
 Geçişte ağ ayarı değiştiği için yığın bir kez bütünüyle durdurulup kaldırılır (veri korunur; geçiş sırası
 `docs/planlar/SG-F2.md` §5).
 
@@ -562,7 +569,7 @@ veya tek seferlik konteyner) çalışır.
 ### Sır kasası: OpenBao (SG F1, ADR-091)
 
 Uygulama sırlarının kaynağı, servis kimlikleri, veritabanı parolaları ve şifreleme hizmeti. Kapsayıcı
-`openbao` (2.7.1, özetle sabit), yalnızca `vault` (iç, `172.30.246.0/24`), `vaultdb` (iç; yalnızca postgres) ve
+`openbao` (2.7.3, özetle sabit), yalnızca `vault` (iç, `172.30.246.0/24`), `vaultdb` (iç; yalnızca postgres) ve
 `metrics` ağlarında; host'a port yok.
 Yapılandırma `infra/openbao/bao.hcl`, servis yetkileri `infra/openbao/services.toml` (politikalar buradan üretilir).
 
@@ -847,11 +854,12 @@ standardı testleri (`test_architecture`, `test_modules`, `test_code_standard`, 
 
 ## İzleme (ADR-016)
 
-Prometheus (metrik) + Loki (log) + Alloy (toplayıcı) + Alertmanager (alarm) +
-Grafana (görüntü), hepsi kendi sunucumuzda. Yapılandırma `infra/observability/`;
-compose `observability` profili. Yapay zekâ izleri ayrıca Langfuse v4'te (ADR-005, H16): LiteLLM `langfuse_otel`
-geri çağrısıyla OTel üzerinden gönderir (`LANGFUSE_HOST` iç adres; yoksa Cloud'a giderdi, `tests/test_litellm_config.py`
-denetler), içerik `turn_off_message_logging` ile gizli. Okuma API'si v4'te Observations API v2 (`/api/public/v2/observations`).
+Prometheus (metrik) + Loki (log) + Alloy (toplayıcı) + Alertmanager (alarm) + Grafana (görüntü), hepsi kendi
+sunucumuzda. Yapılandırma `infra/observability/`; compose `observability` profili. Yapay zekâ izleri ayrıca Langfuse
+v4'te (ADR-005, H16): LiteLLM `langfuse_otel` geri çağrısıyla OTel üzerinden gönderir (`LANGFUSE_HOST` iç adres; yoksa
+Cloud'a giderdi, `tests/test_litellm_config.py` denetler), yalnızca başarılı istek için; hatalı isteğin izi gitmez, hata
+LiteLLM logunda (Loki) ve harcama kaydındadır (GTI, docs/05 › Koruma belirteci ve izler). İçerik
+`turn_off_message_logging` ile gizli. Okuma API'si v4'te Observations API v2 (`/api/public/v2/observations`).
 
 ### Kaynaklar
 
