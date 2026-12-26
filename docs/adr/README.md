@@ -2228,6 +2228,21 @@ kesintisi eski kararı yine alır.
 yerine güvenli yineleme değerlendirilir. `sync` koşu süresini ölçülür biçimde uzatırsa kip yeniden ele alınır; kilit
 kalır.
 
+**Ek 2 (CY2, 2026-12-26).** Dış yazma, ANAYASA §5'in süreç yöneticisi deseninin durum akışıdır: onaylandı → başladı →
+yapıldı / hata / zaman aşımı (`mcp_pending_actions.outcome`; görevde `task_auto_writes.ok`). Dönen hata aynen verilir.
+Cevap gelmezse işlem kendiliğinden yinelenmez, sonraki deneme uyarılı onaya düşer ve görev frenine sayılır. MCP süre
+sınırımız geçidinkini aşmaz. Telafi adımı yoktur. Yazma yapılmış koşunun hatası kendi koduyla ve
+`x-should-retry: false` ile döner. Aynı işlemin sabit kimliği vardır (görev tetiği, görüşme, bildirim, e-posta, form);
+onay kararı uyguladığı değişiklikle aynı veritabanı işleminde yazılır.
+
+**Reddedilenler.** Otomatik telafi: işlemin yapıldığı bilinmez, silme yeni ve onaysız yazmadır. Genel saga tablosu ya
+da çerçevesi: DBOS ve var olan satırlar yeter. İşaretsiz her hatayı zaman aşımı saymak ve hata yerine 200 dönmek (TL).
+Geçidin hata metnini okumak: sözleşme değil. Yanıt saklayan tekrar servisi. Karşı sisteme `Idempotency-Key`:
+kendiliğinden yineleme olmadan kazancı küçük.
+
+**Geri dönüş koşulu.** Geçit taşıma hatasını yapısal ayırırsa dış MCP'deki kopma da zaman aşımı sayılır. Bağlı
+sistemler tekil anahtarı yaygın desteklerse güvenli yineleme değerlendirilir.
+
 ## ADR-047 — Ajan değerlendirmesi (kayıtlı yanıt), alt asistan, test / üretim ortamları
 
 > **Kısmen geçersiz — ANAYASA §14, ADR-055.** Alt asistanın elle iç içe çalıştırılması ve onayı geçici çözümdür; §6.1 Ç1'e göre alt çizge / ajan araç olarak taşınır.
