@@ -111,7 +111,7 @@ class _Runs:
     def __init__(self, fail=False):
         self.started, self.fail = [], fail
 
-    async def start(self, key, slug, instructions):
+    async def start(self, key, slug, instructions, idempotency_key=None):
         if self.fail:
             raise AppError("assistant_unavailable", 502, "x")
         self.started.append((key, slug, instructions))

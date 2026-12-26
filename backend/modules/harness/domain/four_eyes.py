@@ -22,6 +22,13 @@ class ActionStatus(StrEnum):
     FAILED = "failed"
 
 
+class WriteOutcome(StrEnum):
+    """Başlamış dış çağrının sonucu (`mcp_pending_actions.outcome`, CY2); boşsa sürüyor ya da bilinmiyor."""
+    DONE = "done"
+    ERROR = "error"
+    NO_REPLY = "no_reply"         # cevap gelmedi ya da koşu kesildi: işlem yapılmış olabilir
+
+
 class SecondApprovalState(StrEnum):
     NONE = "none"
     PENDING = "pending"

@@ -1,7 +1,8 @@
 """PendingActions'ın Postgres uygulaması (göç 0032, ADR-040): tenant_session (RLS) + açık tenant_id (ANAYASA §7.1).
 
 Karar satır kilidiyle verilir (aynı işlem iki kez onaylanamaz). Argümanlar karar anında silinir; denetim
-kaydına yalnızca bağlantı ve araç adı yazılır (ANAYASA §7.7). Dış çağrı hakkı `started_at`'i tek seferlik doldurur (CY).
+kaydına yalnızca bağlantı ve araç adı yazılır (ANAYASA §7.7). Dış çağrı hakkı `started_at`'i tek seferlik doldurur (CY);
+çağrının sonucu `outcome`'dadır (CY2, göç 0134).
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
-from modules.harness.domain.four_eyes import ActionStatus
+from modules.harness.domain.four_eyes import ActionStatus, WriteOutcome
 from modules.harness.ports import CallStart, PendingAction
 from modules.platform.contract import AuditLogFor
 
@@ -27,7 +28,7 @@ def _automatic(alias: str) -> str:
 
 
 _COLUMNS = f"""a.id, a.user_subject, a.assistant_slug, a.connection_slug, a.tool, a.arguments, a.status, a.expires_at,
-           a.thread_id, a.four_eyes, a.second_by, a.created_at, a.started_at IS NOT NULL AS started,
+           a.thread_id, a.four_eyes, a.second_by, a.created_at, a.started_at IS NOT NULL AS started, a.outcome,
            {_automatic("a")} AS automatic"""
 _INSERT = text("""
     INSERT INTO mcp_pending_actions (tenant_id, user_subject, assistant_slug, connection_slug, tool, arguments,
@@ -47,6 +48,15 @@ _START = text("""
     UPDATE mcp_pending_actions SET started_at = now()
      WHERE tenant_id = :t AND id = :i AND status = 'approved' AND started_at IS NULL RETURNING id
 """)
+_FINISH = text("""
+    UPDATE mcp_pending_actions SET outcome = :o, status = :s
+     WHERE tenant_id = :t AND id = :i AND started_at IS NOT NULL
+       AND (outcome IS NULL OR (outcome = 'no_reply' AND :o <> 'no_reply'))
+""")
+_INTERRUPT = text("""
+    UPDATE mcp_pending_actions SET outcome = 'no_reply', status = 'failed'
+     WHERE tenant_id = :t AND thread_id = :th AND status = 'approved' AND started_at >= :since AND outcome IS NULL
+""")
 _RECORD_AUTO = text("""
     INSERT INTO mcp_pending_actions (tenant_id, user_subject, assistant_slug, connection_slug, tool, arguments, status,
                                      expires_at, decided_at, started_at, thread_id, tool_call_id)
@@ -64,6 +74,12 @@ _AUTO_UNKNOWN = text(f"""
                   AND card.status = 'approved' AND card.started_at IS NOT NULL AND NOT {_automatic("card")}
                   AND card.decided_at > a.created_at))
 """)
+
+
+async def interrupt_writes(s: AsyncSession, tenant_id: UUID, thread_id: str, since: datetime) -> None:
+    """Koşu kesildi (CY2): thread'de `since`'ten sonra başlamış, sonucu yazılmamış çağrılar "cevap gelmedi" olur. Açık
+    oturumda: koşunun durumuyla aynı işlemde. Önceki koşuların ve göçten önceki satırların sonucuna dokunmaz."""
+    await s.execute(_INTERRUPT, {"t": tenant_id, "th": thread_id, "since": since})
 
 
 class PgPendingActions:
@@ -125,6 +141,11 @@ class PgPendingActions:
             await s.execute(text("UPDATE mcp_pending_actions SET status = 'failed' WHERE tenant_id = :t AND id = :i"),
                             {"t": tenant_id, "i": action_id})
 
+    async def finish(self, tenant_id: UUID, action_id: UUID, outcome: WriteOutcome) -> None:
+        status = ActionStatus.APPROVED if outcome is WriteOutcome.DONE else ActionStatus.FAILED
+        async with tenant_session(self._sessions, tenant_id) as s:
+            await s.execute(_FINISH, {"t": tenant_id, "i": action_id, "o": outcome, "s": status})
+
     async def start(self, tenant_id: UUID, action_id: UUID) -> CallStart:
         async with tenant_session(self._sessions, tenant_id) as s:
             if (await s.execute(_START, {"t": tenant_id, "i": action_id})).first() is not None:
@@ -155,7 +176,8 @@ class PgPendingActions:
 def _action(row: Any) -> PendingAction:
     return PendingAction(row.id, row.connection_slug, row.tool, dict(row.arguments or {}), row.expires_at,
                          row.thread_id, row.created_at, row.user_subject, row.assistant_slug,
-                         ActionStatus(row.status), row.four_eyes, row.started, row.automatic)
+                         ActionStatus(row.status), row.four_eyes, row.started, row.automatic,
+                         WriteOutcome(row.outcome) if row.outcome else None)
 
 
 def _detail(user: str, assistant: str, connection: str, tool: str) -> dict[str, Any]:

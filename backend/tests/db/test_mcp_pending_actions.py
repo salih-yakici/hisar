@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
-from modules.harness.adapters.pg_pending_actions import PgPendingActions
+from modules.harness.adapters.pg_pending_actions import PgPendingActions, interrupt_writes
+from modules.harness.domain.four_eyes import WriteOutcome
 from modules.harness.ports import CallStart
 from modules.platform.adapters.pg_audit import PgAuditLog
 
@@ -211,3 +212,49 @@ async def test_unknown_automatic_write_asks_until_a_person_approves_one(app_engi
     assert await asks()                                                             # onaylandı, henüz çalışmadı
     await store.start(acme, card.id)
     assert not await asks()
+
+
+# --- Çağrının sonucu (CY2, göç 0134): tek yönlü; yalnız başlamış çağrıda ---
+
+async def test_write_outcome_only_moves_forward(app_engine, tenants):
+    acme, globex, thread = tenants["acme"]["tenant"], tenants["globex"]["tenant"], str(uuid4())
+    store = _store(app_engine)
+
+    async def after(*outcomes, started=True):
+        call = str(uuid4())
+        action = await _card(store, acme, thread, call)
+        if started:
+            await store.start(acme, action.id)
+        for outcome in outcomes:
+            await store.finish(globex, action.id, WriteOutcome.ERROR)                # başka kurum yazamaz
+            await store.finish(acme, action.id, outcome)
+        row = await store.find(acme, thread, call)
+        return row.outcome, row.status
+
+    done, error, lost = WriteOutcome.DONE, WriteOutcome.ERROR, WriteOutcome.NO_REPLY
+    assert await after() == (None, "approved")
+    assert await after(done, started=False) == (None, "approved")                   # çağrı yapılmadı: sonucu yok
+    assert await after(done) == await after(done, lost) == await after(done, error) == (done, "approved")
+    assert await after(error) == await after(error, lost) == await after(error, done) == (error, "failed")
+    assert await after(lost) == (lost, "failed")
+    assert await after(lost, done) == (done, "approved") and await after(lost, error) == (error, "failed")   # geç sonuç
+
+
+async def test_interrupted_run_marks_only_its_own_open_calls(app_engine, tenants):
+    acme, globex, thread = tenants["acme"]["tenant"], tenants["globex"]["tenant"], str(uuid4())
+    store, sessions = _store(app_engine), async_sessionmaker(app_engine, expire_on_commit=False)
+    await _auto(store, acme, thread, "eski")                                         # önceki koşunun satırı
+    async with tenant_session(sessions, acme) as s:
+        since = (await s.execute(text("SELECT now()"))).scalar_one()
+    for call in ("acik", "bitti"):
+        await _auto(store, acme, thread, call)
+    await store.finish(acme, (await store.find(acme, thread, "bitti")).id, WriteOutcome.DONE)
+    await _card(store, acme, thread, "kart")                                         # onaylandı, başlamadı
+    await _auto(store, acme, thread + "-b", "baska")
+    for tenant in (globex, acme):
+        async with tenant_session(sessions, tenant) as s:
+            await interrupt_writes(s, tenant, thread, since)
+        found = {c: (await store.find(acme, thread, c)).outcome for c in ("eski", "acik", "bitti", "kart")}
+        assert found == {"eski": None, "acik": "no_reply" if tenant == acme else None, "bitti": "done", "kart": None}
+    assert (await store.find(acme, thread, "acik")).status == "failed"
+    assert (await store.find(acme, thread + "-b", "baska")).outcome is None

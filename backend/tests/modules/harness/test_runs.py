@@ -60,7 +60,8 @@ class Store:
         return run
 
     async def enqueue(self, tenant_id, run_id, key_ref, key_alias, model, input, key_sealed, files, *, limit,
-                      thread_id=None, command=None, channel="api", task_id=None):
+                      thread_id=None, command=None, channel="api", task_id=None, reservation=None):
+        assert reservation is None                                # CY2 adım 5
         self.enqueued = getattr(self, "enqueued", []) + [(run_id, channel, task_id)]
         if sum(1 for r in self.rows.values() if r.durable and r.status in ACTIVE) >= limit:
             return None
@@ -133,6 +134,10 @@ class Store:
             return False
         del self.rows[run_id]
         return True
+
+    async def find(self, tenant_id, run_id):
+        run = self.rows.get(run_id)
+        return run if run and run.tenant_id == tenant_id else None
 
     async def status(self, tenant_id, run_id):
         run = self.rows.get(run_id)
@@ -532,7 +537,7 @@ class Hooks:
     async def subscribers(self, tenant_id, event):
         return self.subs.get(event, [])
 
-    async def add_delivery(self, tenant_id, webhook_id, event, payload):
+    async def add_delivery(self, tenant_id, webhook_id, event, payload, source_key=None):
         did = uuid.uuid4()
         self.deliveries[did] = {"event": event, "payload": payload, "attempts": 0, "status": "pending",
                                 "webhook_id": webhook_id, "url": self.url, "secret": "whsec_x" * 4,

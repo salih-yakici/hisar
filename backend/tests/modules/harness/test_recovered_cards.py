@@ -279,7 +279,7 @@ class Hooks:
     async def subscribers(self, tenant_id, event):
         return [uuid.uuid4()]
 
-    async def add_delivery(self, tenant_id, webhook_id, event, payload):
+    async def add_delivery(self, tenant_id, webhook_id, event, payload, source_key=None):
         self.sent.append((event, payload["data"]["run_id"]))
 
 

@@ -80,6 +80,14 @@ class Claimed:
 
 
 @dataclass(frozen=True)
+class Reservation:
+    """Koşuyla aynı işlemde ayrılan `Idempotency-Key` (CY2): kapsam, anahtar, gövdenin özeti."""
+    scope: str
+    key: str
+    request_hash: str
+
+
+@dataclass(frozen=True)
 class RunRequest:
     model: str
     messages: list[dict[str, Any]]

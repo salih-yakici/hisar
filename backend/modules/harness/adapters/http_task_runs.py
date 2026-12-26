@@ -17,9 +17,11 @@ class HttpTaskRuns:
         """`http`: taban adresi agent-service olan istemci."""
         self._http = http
 
-    async def start(self, key: str, assistant_slug: str, instructions: str) -> UUID:
+    async def start(self, key: str, assistant_slug: str, instructions: str,
+                    idempotency_key: str | None = None) -> UUID:
+        repeat = {"Idempotency-Key": idempotency_key} if idempotency_key else {}
         try:
-            r = await self._http.post("/v1/runs", headers=await agent_headers(key), json={
+            r = await self._http.post("/v1/runs", headers=await agent_headers(key) | repeat, json={
                 "model": f"assistant:{assistant_slug}", "background": True, "input": instructions})
         except httpx.HTTPError as exc:
             raise AppError("assistant_unavailable", 502, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") \

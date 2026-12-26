@@ -21,7 +21,7 @@ from hisar_core.durable import DbosJobs, JobsClient
 from hisar_core.json_values import is_object
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.assistant import ASSISTANT_PREFIX
-from modules.harness.domain.run import Claimed, Run
+from modules.harness.domain.run import Claimed, Reservation, Run
 from modules.harness.ports import run_job
 
 _FIELDS = ("id", "tenant_id", "key_ref", "key_alias", "model", "status", "input", "output", "required_action",
@@ -105,7 +105,9 @@ class PgRunStore:
     async def enqueue(self, tenant_id: UUID, run_id: UUID, key_ref: str, key_alias: str | None, model: str,
                       input: dict[str, Any], key_sealed: str, files: dict[str, str], *, limit: int,
                       thread_id: UUID | None = None, command: dict[str, Any] | None = None, channel: str = "api",
-                      task_id: UUID | None = None) -> Run | None:
+                      task_id: UUID | None = None, reservation: Reservation | None = None) -> Run | None:
+        if reservation is not None:             # CY2 adım 5: anahtar bu işlemde ayrılacak; sessizce yok sayılmaz
+            raise NotImplementedError("koşuyla aynı işlemde idempotency anahtarı")
         async with tenant_session(self._sessions, tenant_id) as s:
             # Kiracı başına sınır (background_runs_per_tenant): eşzamanlı iki istek sınırı bir aşabilir; kabul
             row = (await s.execute(text(f"""
@@ -240,6 +242,12 @@ class PgRunStore:
             row = (await s.execute(text("SELECT status, required_action FROM runs WHERE tenant_id = :t AND id = :id"),
                                    {"t": tenant_id, "id": run_id})).first()
         return api_status(row.status, _json(row.required_action)) if row else None
+
+    async def find(self, tenant_id: UUID, run_id: UUID) -> Run | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(text(f"SELECT {_COLS} FROM runs WHERE tenant_id = :t AND id = :id"),
+                                   {"t": tenant_id, "id": run_id})).first()
+        return _run(row) if row else None
 
     async def file(self, tenant_id: UUID, run_id: UUID, file_id: UUID) -> tuple[str, str, str] | None:
         async with tenant_session(self._sessions, tenant_id) as s:

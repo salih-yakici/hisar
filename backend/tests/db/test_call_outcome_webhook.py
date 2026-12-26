@@ -136,6 +136,9 @@ async def test_run_deliveries_stay_non_unique(app_engine, client, tenants):
         first = await hooks.add_delivery(acme, hook, "run.completed", {"id": "evt_a"})
         second = await hooks.add_delivery(acme, hook, "run.completed", {"id": "evt_a"})
         assert first is not None and second is not None and first != second
+        keyed = [await hooks.add_delivery(acme, hook, "run.completed", {"id": "evt_b"}, "run:1:completed")
+                 for _ in range(2)]
+        assert keyed[0] is not None and keyed[1] is None                     # aynı kaynak ikinci kez yazılmaz (CY2)
     finally:
         await _drop(sessions, acme, hook)
 

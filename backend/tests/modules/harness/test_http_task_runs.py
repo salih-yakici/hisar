@@ -15,11 +15,15 @@ async def test_body_matches_runs_contract_and_returns_run_id():
     rid = uuid.uuid4()
 
     def handler(r):
-        seen.update(body=json.loads(r.content), auth=r.headers["authorization"], path=r.url.path)
+        seen.update(body=json.loads(r.content), auth=r.headers["authorization"], path=r.url.path,
+                    repeat=r.headers.get("idempotency-key"))
         return httpx.Response(202, json={"id": str(rid), "status": "queued"})
 
     async with httpx.AsyncClient(base_url="http://agent", transport=httpx.MockTransport(handler)) as http:
         assert await HttpTaskRuns(http).start("sk-task", "gunaydin", "Özetle.") == rid
+        assert seen["repeat"] is None
+        assert await HttpTaskRuns(http).start("sk-task", "gunaydin", "Özetle.", "sched-gorev-1") == rid
+    assert seen["repeat"] == "sched-gorev-1"                      # aynı tetik ikinci koşu açmaz (CY2)
     assert seen["path"] == "/v1/runs" and seen["auth"] == "Bearer sk-task"
     req = parse_request(seen["body"], 1, 1)                       # agent-service'in kendi ayrıştırıcısı kabul eder
     assert req.background and req.model == "assistant:gunaydin" and req.messages[-1]["content"] == "Özetle."

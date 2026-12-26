@@ -454,7 +454,8 @@ CREATE TABLE mcp_pending_actions (    -- onay bekleyen yazma (ADR-040, göç 003
   tool text, arguments jsonb,          -- karar verilince NULL
   status text CHECK (status IN ('pending', 'approved', 'rejected', 'failed')),
   created_at, expires_at, decided_at timestamptz,
-  started_at timestamptz               -- dış çağrıdan hemen önce bir kez dolar (göç 0133, CY)
+  started_at timestamptz,              -- dış çağrıdan hemen önce bir kez dolar (göç 0133, CY)
+  outcome text CHECK (outcome IN ('done', 'error', 'no_reply'))   -- başlamış çağrının sonucu (göç 0134, CY2)
 );
 ```
 
@@ -1760,3 +1761,14 @@ ALTER TABLE mcp_pending_actions ADD started_at timestamptz;   -- harness; RLS + 
   arka plan ve thread koşusunda `thread_id` + `tool_call_id` ile tekildir. Karttan `created_at = decided_at` ile ayrılır
   (aynı işlemde yazılır; kartın kararı hep sonraki işlemde). `arguments` hiç yazılmaz.
 - Göçten önceki satırlarda NULL (değer yazılmaz): başlayıp başlamadığı bilinmez.
+
+### Çağrının sonucu (göç 0134, CY2)
+
+```sql
+ALTER TABLE mcp_pending_actions ADD outcome text CHECK (outcome IN ('done', 'error', 'no_reply'));
+```
+
+- `done`: yapıldı (`status` `approved`). `error`: sistem hata döndü (`failed`). `no_reply`: cevap gelmedi ya da koşu
+  kesildi, işlem yapılmış olabilir (`failed`). Boş: başlamadı, sürüyor ya da göçten önceki satır.
+- Tek yönlü (`PendingActions.finish`): `done` ve `error` değişmez; `no_reply` yalnız boşa yazılır, geç gelen gerçek sonuç
+  onun yerine geçer. Koşu kesilince (`interrupt_writes`) yalnız o koşunun başlattığı satırlar `no_reply` olur.

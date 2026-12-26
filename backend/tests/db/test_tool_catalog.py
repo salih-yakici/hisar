@@ -110,6 +110,7 @@ async def test_background_run_is_queued_with_row_and_cleared_when_done(app_sessi
                               limit=1000)
     assert run.status == "queued" and run.durable
     assert await store.claim(globex, rid) is None                                          # kiracı ayrımı
+    assert (await store.find(acme, rid)).id == rid and await store.find(globex, rid) is None
     first, again = await store.claim(acme, rid), await store.claim(acme, rid)
     assert first.run.status == "running" and not first.recovered and first.files == {"a": "MQ=="}
     assert again.recovered and again.key_sealed == "v1.gizli"                             # düşen işin kurtarılması

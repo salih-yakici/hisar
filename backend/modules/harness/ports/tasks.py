@@ -111,8 +111,10 @@ class TaskScheduler(Protocol):
 
 
 class TaskRunStarter(Protocol):
-    async def start(self, key: str, assistant_slug: str, instructions: str) -> UUID:
-        """Arka plan koşusu (`/v1/runs`, background) görev anahtarıyla; koşu kimliği. Hata → AppError."""
+    async def start(self, key: str, assistant_slug: str, instructions: str,
+                    idempotency_key: str | None = None) -> UUID:
+        """Arka plan koşusu (`/v1/runs`, background) görev anahtarıyla; koşu kimliği. Hata → AppError.
+        `idempotency_key`: aynı tetik ikinci koşu açmaz, ilk koşunun kimliği döner (CY2)."""
         ...
 
     async def act(self, key: str, run_id: UUID, action_id: UUID, decision: dict[str, Any]) -> None:

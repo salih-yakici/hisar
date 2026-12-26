@@ -32,12 +32,20 @@ log = logging.getLogger("hisar.agent")
 DELEGATE_ANSWER_MAX = 6000          # alt asistan cevabının üst asistana giden kısmı (karakter)
 
 
-class EmptyAnswerError(AppError):
-    """Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050). Koşu izi kayda geçsin diye sonucu taşır."""
+class RunError(AppError):
+    """Hatayla biten koşunun hatası; o ana kadarki sonucu (adımlar, koşu izi) kayda geçsin diye taşır."""
+
+    def __init__(self, code: str, status: int, message: str, result: AgentResult,
+                 details: list[dict[str, str]] | None = None) -> None:
+        super().__init__(code, status, message, details)
+        self.result = result
+
+
+class EmptyAnswerError(RunError):
+    """Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050)."""
 
     def __init__(self, result: AgentResult) -> None:
-        super().__init__("empty_answer", 502, "Asistan şu an cevap üretemedi; biraz sonra tekrar dene.")
-        self.result = result
+        super().__init__("empty_answer", 502, "Asistan şu an cevap üretemedi; biraz sonra tekrar dene.", result)
 
 
 def step_out(s: Step) -> dict[str, Any]:
@@ -96,7 +104,8 @@ def completion(model: str, result: AgentResult) -> dict[str, Any]:
                                    **({"via": list(a.via)} if a.via else {}),
                                    **({"catalog": a.catalog} if a.catalog else {}),
                                    **({"title": a.title} if a.title else {}),
-                                   **({"four_eyes": True} if a.four_eyes else {})}}
+                                   **({"four_eyes": True} if a.four_eyes else {}),
+                                   **({"outcome_unknown_before": True} if a.outcome_unknown_before else {})}}
                if (a := result.pending_action) else {}),
             **({"action": {"id": str(d.id), "status": d.status}} if (d := result.decision) else {}),
         },

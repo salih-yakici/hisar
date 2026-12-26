@@ -48,6 +48,7 @@ class ProposedAction:
     catalog: str | None = None    # katalog kartı ve sunucu başlığı (onay kartının okunur adı; yalnızca portal)
     title: str | None = None
     four_eyes: bool = False       # kurum kuralı ikinci onay istedi (KK-B): kart "İkinci onaya gönder" olur
+    outcome_unknown_before: bool = False     # aynı işlemin önceki denemesine cevap gelmedi (CY2): kart uyarır
 
 
 @dataclass(frozen=True)

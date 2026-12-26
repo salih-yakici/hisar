@@ -9,11 +9,13 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from hisar_core.errors import AppError
+from modules.harness.domain.agent import AgentResult, ProposedAction
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.four_eyes import ActionStatus
 from modules.harness.ports import CallStart, CatalogTool, McpServer, PendingAction, StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.chat_service import ChatService
+from modules.harness.services.run_result import completion
 from modules.studio.contract import Definition
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import (
@@ -113,6 +115,12 @@ class Pending:
         self.failed_ids.append(action_id)
         if action_id in self.rows:
             self.rows[action_id] = (*self.rows[action_id][:4], "failed")
+
+    async def finish(self, tenant_id, action_id, outcome):
+        action = self.rows[action_id][2]
+        if action.started and (action.outcome is None or (action.outcome == "no_reply" != outcome)):
+            self._mark(action_id, outcome=outcome)
+            self.rows[action_id] = (*self.rows[action_id][:4], "approved" if outcome == "done" else "failed")
 
     async def start(self, tenant_id, action_id):
         row = self.rows[action_id]
@@ -424,3 +432,10 @@ async def test_write_claim_after_executed_write_is_kept():
     out = await runner(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer(CLAIM)), definition=auto,
                        client=client).handle(API, ask())
     assert len(client.calls) == 1 and out.body["choices"][0]["message"]["content"] == CLAIM
+
+
+def test_card_carries_the_unknown_outcome_warning_only_when_true():
+    card = ProposedAction(uuid.uuid4(), "Jira", "createJiraIssue", {}, "2026-12-26T00:00:00Z")
+    for warned in (False, True):
+        shown = completion("m", AgentResult("", pending_action=replace(card, outcome_unknown_before=warned)))
+        assert shown["metadata"]["pending_action"].get("outcome_unknown_before") == (True if warned else None)
