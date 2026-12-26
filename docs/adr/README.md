@@ -2212,6 +2212,22 @@ API'de onaysız çalışmaz, `requires_action` döner; `deny` kuralı çağrıy�
 **Ek (H8, ADR-048).** Arka plan çalıştırması Redis + Arq kuyruğunda (`runs-worker`, anahtar şifreli); webhook
 bildirimi geldi.
 
+**Ek (CY, 2026-12-26).** Arka plan koşusunda yazma çağrısı, `mcp_pending_actions.started_at` tek seferlik
+doldurulduktan sonra yapılır; koşunun checkpoint'i sonraki adımdan önce yazılır (`durability="sync"`). Kurtarılan koşu
+başlamış çağrıyı yinelemez, sonucun bilinmediğini söyler. `auto` kipinde sonucu bilinmeyen aracın aynı thread'deki
+sonraki yazması, araya kullanıcının onayladığı bir işlem girene kadar onay ister. Onay kararı yalnız kendi kartının
+kesintisine, kesinti kimliğiyle verilir (ADR-044); kurtarmada bekleyen başka kart yeniden gösterilir. Bitmiş ama
+"bitti" yazılmadan düşen koşu baştan kurtarılırsa thread'in otomatik satırları da sonucu bilinmeyen sayılır.
+
+**Reddedilenler.** Göçsüz yol (karar yazılmışsa başlamış say): gereksiz uyarı verir, kilit sağlamaz.
+`task_auto_writes`: göreve bağlı, argüman özetiyle meşru ikinci yazmayı durdurur. Ayrı tablo: ikinci kopya. Dış
+sisteme tekil işlem numarası: hedefin desteğine bağlı. Kararı düz verip yalnız eşleşmeyi denetlemek: alt asistanın
+kesintisi eski kararı yine alır.
+
+**Geri dönüş koşulu.** Bağlı sistemler tekil işlem numarasını yaygın destekler ve geçit bunu taşırsa "bilinmiyor"
+yerine güvenli yineleme değerlendirilir. `sync` koşu süresini ölçülür biçimde uzatırsa kip yeniden ele alınır; kilit
+kalır.
+
 ## ADR-047 — Ajan değerlendirmesi (kayıtlı yanıt), alt asistan, test / üretim ortamları
 
 > **Kısmen geçersiz — ANAYASA §14, ADR-055.** Alt asistanın elle iç içe çalıştırılması ve onayı geçici çözümdür; §6.1 Ç1'e göre alt çizge / ajan araç olarak taşınır.
