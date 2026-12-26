@@ -16,6 +16,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from modules.harness.domain.four_eyes import (
     KIND,
@@ -57,10 +58,12 @@ class ActionApprovalsService:
                                "Bu işlemi onaylayacak başka bir yönetici yok; kurum sahibine kuralı sor")
             connection = next((c for c in await uow.mcp.list() if c.slug == action.connection_slug), None)
             name = connection.name if connection else action.connection_slug
-            payload = {"action_id": str(action.id), "assistant": action.assistant_slug,
+            payload: dict[str, Any] = {"action_id": str(action.id), "assistant": action.assistant_slug,
                        "connection": action.connection_slug, "connection_name": name,
                        "catalog": connection.catalog_slug if connection else None, "tool": action.tool,
                        "arguments": action.arguments}
+            if await uow.actions.unknown_before(action, (await uow.effective_limits())[Limit.TASK_AUTO_DEDUPE_H]):
+                payload["outcome_unknown_before"] = True         # onaylayan da kartın uyarısını görür (CY2 Y3)
             pending = await uow.approvals.propose(actor.subject, Proposal(
                 KIND, str(action.id), f"{name} · {action.tool}", payload, digest(action.arguments),
                 _summary(action.arguments), (note or "").strip()[:300] or None))
@@ -85,6 +88,9 @@ class ActionApprovalsService:
             if not any(a[1] == actor.subject for a in eligible(await uow.approvals.admins(), action.user_subject,
                                                                action.approvers)):
                 raise AppError("forbidden", 403, "Bu işlemi kuralda seçilen yöneticiler onaylar")
+            current = await uow.approvals.get(request.id, lock=True)
+            if current is None or current.status != ChangeStatus.PENDING:       # arada sonuçlandı (G9)
+                raise AppError("change_request_closed", 409, "İstek zaten sonuçlanmış")
             await uow.actions.approve_second(action.id, actor.subject)
             await uow.audit.append("mcp.action_second_approved", resource=str(action.id), actor_type="user",
                                    detail={"by": actor.subject, "requested_by": action.user_subject,

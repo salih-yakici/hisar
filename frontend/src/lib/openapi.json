@@ -15521,6 +15521,11 @@
             "title": "Four Eyes",
             "type": "boolean"
           },
+          "outcome_unknown_before": {
+            "default": false,
+            "title": "Outcome Unknown Before",
+            "type": "boolean"
+          },
           "run_id": {
             "format": "uuid",
             "title": "Run Id",

@@ -10771,6 +10771,11 @@ export interface components {
              */
             four_eyes: boolean;
             /**
+             * Outcome Unknown Before
+             * @default false
+             */
+            outcome_unknown_before: boolean;
+            /**
              * Run Id
              * Format: uuid
              */

@@ -129,6 +129,7 @@ class TaskApprovalOut(OutModel):
     expires_at: datetime | None
     since: datetime
     four_eyes: bool = False             # kurum kuralı ikinci onay istedi (KK-B): onaylanınca koşu kendiliğinden sürer
+    outcome_unknown_before: bool = False    # aynı aracın önceki yazmasına cevap gelmedi, yapılmış olabilir (CY2)
 
 
 class TaskTriggerIn(BaseModel):

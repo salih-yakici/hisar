@@ -81,6 +81,38 @@ async def test_reject_returns_note_and_can_be_resent_named_approvers_and_stale(c
     assert r.json()["error"]["code"] == "change_request_stale"
 
 
+async def test_request_carries_the_outcome_warning_only_when_there_is_one(client, idp, world):
+    """İkinci onaylayan da kartın uyarısını görür (CY2 Y3): alan isteğin dondurulmuş yükünde, yalnız uyarı varken."""
+    t = await _setup(client, idp, world)
+    world.add_user(t, "u-ikinci", role=Role.ADMIN)
+    for warned in (True, False):
+        action = _action(t, world, user_subject="u-acme")
+        world.__dict__.setdefault("unknown_actions", set()).update({action.id} if warned else ())
+        r = await client.post(f"/actions/{action.id}/second-approval", json={}, headers=CSRF)
+        (request,) = [c for _, c in world.approvals["requests"].values() if str(c.id) == r.json()["request_id"]]
+        assert request.payload.get("outcome_unknown_before") is (True if warned else None)
+
+
+async def test_closed_request_does_not_approve_the_action(client, idp, world, monkeypatch):
+    """İstek okunduktan sonra reddedildi (G9): ikinci onay işleme yazılmaz."""
+    from modules.harness.services.action_approvals import ActionApprovalsService
+    t = await _setup(client, idp, world)
+    world.add_user(t, "u-ikinci", role=Role.ADMIN)
+    action = _action(t, world, user_subject="u-acme")
+    cr = (await client.post(f"/actions/{action.id}/second-approval", json={}, headers=CSRF)).json()["request_id"]
+    apply = ActionApprovalsService.apply
+
+    async def late(self, actor, request):
+        async with self._scope(actor.tenant_id) as uow:
+            await uow.approvals.decide(request.id, "rejected", "u-baska", "olmaz")
+        await apply(self, actor, request)
+    monkeypatch.setattr(ActionApprovalsService, "apply", late)
+    await _as(client, idp, "u-ikinci")
+    r = await client.post(f"/change-requests/{cr}/approve", headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "change_request_closed")
+    assert world.actions[t.id][action.id].second_by is None
+
+
 async def test_needs_another_admin(client, idp, world):
     t = await _setup(client, idp, world)
     world.add_user(t, "u-ayse", role=Role.MEMBER)
@@ -106,7 +138,10 @@ async def test_task_run_resumes_itself_once_second_admin_approves(client, idp, w
     run_id = uuid.uuid4()
     world.__dict__.setdefault("task_runs", []).append(
         {"tenant": t.id, "task": uuid.UUID(task["id"]), "status": "interrupted", "id": run_id,
-         "at": datetime.now(UTC), "action": {"id": str(action.id), "tool": "createJiraIssue", "four_eyes": True}})
+         "at": datetime.now(UTC), "action": {"id": str(action.id), "tool": "createJiraIssue", "four_eyes": True,
+                                                    "outcome_unknown_before": True}})
+    (card,) = (await client.get("/tasks/approvals")).json()
+    assert card["four_eyes"] is True and card["outcome_unknown_before"] is True          # CY2 Y3: görev kartı
     acted = []
 
     class Runs:

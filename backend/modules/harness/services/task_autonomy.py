@@ -22,7 +22,7 @@ from modules.harness.domain.tasks import AUTONOMOUS, FULL
 from modules.harness.ports import TaskScope, TaskUnit
 from modules.harness.services.task_gate import gate_checks
 from modules.harness.services.tasks import visible
-from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, change, digest
+from modules.platform.contract import ChangeKind, ChangeRequest, ChangeStatus, Proposal, change, digest
 
 KIND = ChangeKind.TASK_AUTONOMY
 _LABELS = {2: "Sahibinin onayıyla yazar", 3: "Kurallara uyanları kendisi yapar", 4: "Bütün yazmaları kendisi yapar"}
@@ -84,6 +84,8 @@ class TaskAutonomyService:
             checks, frozen = await gate_checks(uow, task, level)
             if digest(frozen) != request.fingerprint or not passed(checks):
                 raise AppError("change_request_stale", 409, "Görev ya da kapı istekten sonra değişti; yeniden iste")
+            # Karar değişiklikle aynı işlemde (CY2 K6): istek arada sonuçlandıysa kademe değişmez
+            await uow.approvals.decide(request.id, ChangeStatus.APPROVED, actor.subject, None)
             await uow.tasks.set_level(task.id, level)
             await uow.audit.append("task.level_raised", resource=str(task.id), actor_type="user",
                                    detail={"by": actor.subject, "requested_by": request.requested_by, "level": level})

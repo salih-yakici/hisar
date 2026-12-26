@@ -16,6 +16,7 @@ const APPROVAL: TaskApproval = {
   connection: "CRM",
   expires_at: null,
   four_eyes: false,
+  outcome_unknown_before: false,
   run_id: "run1",
   since: "2026-11-23T09:00:00Z",
   task_id: "task1",
