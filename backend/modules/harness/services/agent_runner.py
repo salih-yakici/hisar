@@ -263,7 +263,7 @@ class AgentRunner:
         await self._record(ctx, assistant, started, result, None)
         body_out = completion(agent_id(assistant.slug), result)
         if not body.get("stream"):
-            return Completion(body_out)
+            return Completion(body_out, result.release)
         return Stream(single_parts(body_out) if protocol == "agent" else as_sse(body_out))
 
     async def _check_budget(self, caller: CallerKey, *, resuming: bool) -> None:

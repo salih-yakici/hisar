@@ -352,7 +352,7 @@ async def test_follow_up_after_executed_write_is_kept_and_marker_stays_out_of_du
     checkpoint'te kalır, `/threads/{id}/state` ve `/history` dökümünde yok; öteki alanlar bugünkü gibi."""
     from langchain_core.messages import ToolMessage
 
-    from modules.harness.services.answer_checks import EXECUTED_WRITE
+    from modules.harness.services.answer_checks import EXECUTED_WRITE, PLAN_NOTICE
     from modules.harness.services.thread_service import message_out
 
     world = World(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("SCRUM-12 açıldı."),
@@ -368,6 +368,8 @@ async def test_follow_up_after_executed_write_is_kept_and_marker_stays_out_of_du
     assert tools and all(m["additional_kwargs"] == {} for m in tools)
     plain = message_out(ToolMessage(content="x", tool_call_id="c1", name="n"))
     assert all(set(m) == set(plain) for m in tools)
+    noted = ToolMessage(content="x", tool_call_id="c1", name="n", additional_kwargs={PLAN_NOTICE: "Not"})
+    assert message_out(noted)["additional_kwargs"] == {}
 
 
 @pytest.mark.parametrize("decision, client", [("reject", None), ("approve", "failing")])

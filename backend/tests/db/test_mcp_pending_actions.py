@@ -203,21 +203,11 @@ async def test_unknown_automatic_write_asks_until_a_person_approves_one(app_engi
     await _auto(store, acme, thread, "w3")                                          # başka otomatik yazma kaldırmaz
     await _card(store, acme, thread, approve=False)                                 # açık kart da
     assert await asks()
+    lost = await _card(store, acme, thread)                                         # onaylı kartın sonucu da bilinmiyor
+    await store.start(acme, lost.id)
+    await store.failed(acme, lost.id)
+    assert await asks()
     card = await _card(store, acme, thread)
     assert await asks()                                                             # onaylandı, henüz çalışmadı
     await store.start(acme, card.id)
     assert not await asks()
-
-
-async def test_lost_automatic_writes_ask_again_and_cards_keep_their_state(app_engine, tenants):
-    acme, globex, thread = tenants["acme"]["tenant"], tenants["globex"]["tenant"], str(uuid4())
-    store = _store(app_engine)
-    card = await _card(store, acme, thread, call="c1")
-    await store.start(acme, card.id)
-    await _auto(store, acme, thread, "w1")
-    await store.autos_lost(globex, thread)
-    await store.autos_lost(acme, "t-baska")
-    assert not await store.auto_unknown(acme, thread, "atlassian", "createJiraIssue")
-    await store.autos_lost(acme, thread)
-    assert await store.auto_unknown(acme, thread, "atlassian", "createJiraIssue")
-    assert (await store.find(acme, thread, "c1")).status == "approved"

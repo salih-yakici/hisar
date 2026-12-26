@@ -160,13 +160,8 @@ class PendingActions(Protocol):
         ...
 
     async def auto_unknown(self, tenant_id: UUID, thread_id: str, connection_slug: str, tool: str) -> bool:
-        """Thread'de bu aracın sonucu bilinmeyen onaysız yazması var ve araya insanın onayladığı bir işlem girmedi:
-        sonraki yazma onay ister (CY)."""
-        ...
-
-    async def autos_lost(self, tenant_id: UUID, thread_id: str) -> None:
-        """Koşunun durumu yok olmuşken kurtarma (CY): baştan koşar, önceki onaysız yazmaların sonucunu bilmez; satırları
-        `failed` olur, `auto_unknown` onları görür."""
+        """Thread'de bu aracın sonucu bilinmeyen onaysız yazması var ve araya insanın onayladığı, başarıyla
+        çalışan bir işlem girmedi: sonraki yazma onay ister (CY)."""
         ...
 
 
@@ -228,6 +223,10 @@ class FileStore(Protocol):
 
     async def save_generated(self, tenant_id: UUID, user: str, assistant_slug: str, name: str, data: bytes,
                              content_type: str, ttl_days: int, run_id: UUID | None = None) -> GeneratedFile: ...
+
+    async def run_files(self, tenant_id: UUID, run_id: UUID) -> list[GeneratedFile]:
+        """Koşunun teslim edilmiş, süresi dolmamış dosyaları (kurtarma, CY)."""
+        ...
 
     async def read_generated(self, key: str) -> bytes | None: ...
 

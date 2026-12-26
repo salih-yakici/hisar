@@ -691,8 +691,14 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
 - **Cevap:** model yine de "açtım" derse yeniden çağırma ipucu verilmez, cevap sabit uyarı olur (`answer_checks.py`,
   iç işaret `hisar_unknown_write`; alt asistan, alt görev ve plandan köke taşınır, dış dökümden ayıklanır).
 - **`auto` onaya düşer:** aynı thread'de o aracın sonucu bilinmeyen onaysız yazması varsa sonraki yazma kart açar; bunu
-  yalnız insanın onayladığı ve çalışan kart kaldırır. Onay yolu yoksa çağrı yapılmaz, koşu sürer. Biten koşunun durumu
-  silinmiş ama "bitti" yazılmadan düşülmüşse kurtarma baştan koşar; önceki onaysız yazmaları da böyle sayılır.
+  yalnız kullanıcının (API'de istemcinin) onayladığı ve başarıyla çalışan bir işlem kaldırır. Onay yolu yoksa çağrı
+  yapılmaz, koşu sürer.
+- **Biten koşunun durumu sonuçtan sonra silinir:** arka plan koşusunda `finish` thread'i silmez, silmeyi sonuca iliştirir
+  (`Completion.release`); `RunService` sonucu `runs`'a yazar yazmaz, bildirimin ardından çağırır (iptal edilen ve boş
+  cevapla `failed` biten koşuda da). Sonuç yazılmadan düşen koşu biten grafikten kurtarılır: araç ve model yeniden
+  çağrılmaz; cevap, karar, adımlar, dosyalar ve plan notu durumdan ve kayıtlardan gelir. Yazıldıktan sonra düşülürse koşu
+  yeniden yürümez, kalan thread'i saklama süpürmesi toplar (24 saat). Onayda duran koşunun ve kalıcı thread'in durumu
+  kalır; sonucu `runs`'a yazmayan yollar (portal, sohbet tamamlama, akış) thread'i hemen siler.
 - **Checkpoint sırası:** arka plan koşusu `durability="sync"` ile koşar: modelin turu kaydedilmeden araç başlamaz, çağrı
   kimliği kurtarmada aynı kalır. Model kimlik vermezse tekil kimlik üretilir (`gateway_model.py`).
 - **Kapsam dışı:** kademe 3–4 görevin onaysız yazması kendi tekrar korumasını kullanır; bellek ve plan kartı dış sisteme

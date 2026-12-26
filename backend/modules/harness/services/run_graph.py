@@ -212,9 +212,11 @@ class RunGraph:
             history = with_summary(history, r.history_count, r.ctx.summary)
         snapshot = await reopened(agent, config, r.toolbox, r.spare, resumed=action is not None or r.recovered)
         given = await graph_input(r, snapshot, history, action)
-        if r.recovered and action is None and snapshot is not None:
-            # İlk çalıştırma: düşmeden önceki adımlar ve kaynaklar araç iletilerinden
+        if r.recovered and given is None and snapshot is not None:
+            # Düşmeden önceki adımlar ve kaynaklar araç iletilerinden, teslim edilmiş dosyalar kayıttan
             restore_trail(snapshot.values.get("messages") or [], r.result, r.toolbox, str(r.ctx.run_id))
+            r.result.files.extend(saved := await self._setup.run_files(r.ctx))
+            r.files.add(len(saved))
         r.run_start = partial(run_start, agent, config, [] if r.resumed else history)
         try:
             if sink is None:

@@ -39,7 +39,7 @@ from modules.harness.domain.plan import (
 )
 from modules.harness.domain.policy import planner_sees_results
 from modules.harness.ports import TenantLimits
-from modules.harness.services.answer_checks import marked_message
+from modules.harness.services.answer_checks import PLAN_NOTICE, marked_message
 from modules.harness.services.context_summary import is_run_summary
 from modules.harness.services.gateway_model import INJECTED_PREFIX
 from modules.harness.services.plan_graph import PlanBoard, PlanExecution
@@ -137,21 +137,24 @@ class PlanTool:
         final = await execution()
         if final.get("ready"):
             r.plan_notice = ""
-            return ToolMessage(content=READY_NEXT, tool_call_id=call_id, name=PLAN_TOOL)
+            return ToolMessage(content=READY_NEXT, tool_call_id=call_id, name=PLAN_TOOL,
+                               additional_kwargs={PLAN_NOTICE: ""})
         asked = final.get("questions") or []
         if asked:
             r.plan_notice = ""
             questions = [Question(q["question"], q["default"]) for q in asked]
             return ToolMessage(content="Netleştirme soruları kullanıcıya soruldu; cevabını bekle.",
                                tool_call_id=call_id, name=PLAN_TOOL,
-                               additional_kwargs={CLARIFY_KEY: clarify_message(questions)})
+                               additional_kwargs={CLARIFY_KEY: clarify_message(questions), PLAN_NOTICE: ""})
         plan = Plan.from_dict(final.get("plan") or {})
         r.plan_notice = notice(plan, r.assistant.workflow, ask=reachable)
         log.info("agent.tool", extra={"tool": "plan", "ok": plan.status == PlanStatus.DONE, "status": str(plan.status),
                                       "reason": str(plan.reason), "executed": plan.executed})
         rendered = render(plan, str(final.get("note") or ""))
-        return marked_message(rendered, tool_call_id=call_id, name=PLAN_TOOL, executed=plan.wrote,
-                              unknown=plan.unknown)
+        message = marked_message(rendered, tool_call_id=call_id, name=PLAN_TOOL, executed=plan.wrote,
+                                 unknown=plan.unknown)
+        message.additional_kwargs[PLAN_NOTICE] = r.plan_notice
+        return message
 
     async def _budget(self) -> tuple[PlanBudget, float]:
         """Kurum kısıtları: plan bütçesi ve koşunun toplam sınırları; oturumun ömrü (planın süresi bununla kırpılır)."""

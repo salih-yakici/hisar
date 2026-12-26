@@ -1,9 +1,11 @@
 """Kesintili çalıştırma ve bitiş (ADR-044): checkpoint ve onay kararıyla devam, mühürlü thread işareti (MP D3), son
-durumdan cevap; onayda durduysa durum saklanır, değilse thread silinir."""
+durumdan cevap; onayda durduysa durum saklanır, değilse thread silinir (arka plan koşusunda sonuç kaydedildikten
+sonra: arada düşen koşu biten grafikten aynı cevapla kurtarılır, CY)."""
 from __future__ import annotations
 
 import uuid
 from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import Any
 
 from langchain_core.messages import AIMessage
@@ -11,17 +13,19 @@ from langgraph.types import Command
 
 from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
-from modules.harness.domain.agent import AgentResult
+from modules.harness.domain.agent import ActionDecision, AgentResult
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.decision import DecisionKind
+from modules.harness.domain.four_eyes import ActionStatus
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY
-from modules.harness.ports import Library, PendingActions, ToolCatalog
-from modules.harness.services.answer_checks import AWAITING_APPROVAL, executed_write, unknown_write
+from modules.harness.ports import Library, PendingAction, PendingActions, ToolCatalog
+from modules.harness.services.answer_checks import AWAITING_APPROVAL, PLAN_NOTICE, executed_write, unknown_write
 from modules.harness.services.approval_check import APPROVAL_STALE, still_open
 from modules.harness.services.context_summary import new_summary
 from modules.harness.services.plan_tool import notice
+from modules.harness.services.plan_view import turn_start
 from modules.harness.services.run_layers import RunState
 from modules.harness.services.run_result import finish_answer
 from modules.harness.services.tool_middleware import ApprovalScope
@@ -31,8 +35,8 @@ Checkpoints = Callable[[uuid.UUID], Awaitable[Any]]      # kiracı → checkpoin
 
 
 async def resume_thread(pending_actions: PendingActions | None, ctx: RunContext, assistant: AssistantDefinition,
-                        action: ApprovalDecision, saver: Any, directory: ToolCatalog | None) -> str:
-    """Kullanıcının kararı (ADR-044): işlem kilitlenip karar yazılır; aynı çalıştırmanın thread'i döner.
+                        action: ApprovalDecision, saver: Any, directory: ToolCatalog | None) -> PendingAction:
+    """Kullanıcının kararı (ADR-044): işlem kilitlenip karar yazılır; işlem döner (`thread_id`: aynı çalıştırma).
     Durum yoksa (süre doldu, süpürüldü, eski kayıt) işlem başarısız sayılır ve süresi doldu denir.
     Onayda (düzenleyerek onay dahil) araç hâlâ açık mı diye bakılır (ARC); araç değişse de ret ve not sürer.
     İstisna: asistanda yazma tümüyle kapatıldıysa (kart açabilen başka özelliği de yoksa) karar, ret dahil, buraya
@@ -54,7 +58,7 @@ async def resume_thread(pending_actions: PendingActions | None, ctx: RunContext,
         if saver is not None and ctx.thread is None:
             await saver.adelete_thread(pending.thread_id)        # sürmeyecek: durum tutulmaz (thread'inki kalır)
         raise AppError("mcp_action_expired", 410, APPROVAL_STALE)
-    return str(pending.thread_id)
+    return pending
 
 
 async def sealed_thread(saver: Any, thread: str | None) -> bool:
@@ -94,15 +98,16 @@ async def checkpoint(r: RunState, action: ApprovalDecision | None, checkpoints: 
     r.approvals = scope or ApprovalScope(r.thread or "", "", r.assistant.slug, [])
     r.resumed = action is not None
     if action is not None:
-        r.thread = await resume_thread(pending, ctx, r.assistant, action, r.saver, directory)
+        saved = await resume_thread(pending, ctx, r.assistant, action, r.saver, directory)
+        r.thread = str(saved.thread_id)
+        if saved.status != ActionStatus.PENDING:   # kurtarma: karar uygulanmıştı; çağrı yeniden koşarsa üstüne yazılır
+            r.result.decision = ActionDecision(saved.id, saved.status)
         r.approvals.thread = r.thread              # kök: öneriler devam edilen thread'e bağlı
     if r.own_browser is not None:
         r.own_browser.bind(r.thread)        # onayla duran koşu sürünce aynı tarayıcı (aynı sayfa) bulunur
     if ctx.recovering and not nested and r.saver is not None and r.thread is not None:
         last = await r.saver.aget_tuple({"configurable": {"thread_id": r.thread}})
         r.recovered = last is not None and last.metadata.get(RUN_KEY) == str(ctx.run_id)
-        if last is None and pending is not None:       # biten koşunun durumu silindi, sonucu yazılmadan düştü (CY)
-            await pending.autos_lost(ctx.caller.tenant_id, r.thread)
 
 
 async def graph_input(r: RunState, state: Any, history: list[Any], action: ApprovalDecision | None) -> Any:
@@ -124,7 +129,8 @@ async def graph_input(r: RunState, state: Any, history: list[Any], action: Appro
 
 async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[str, Any],
                  library: Library) -> AgentResult:
-    """Son durumdan cevap; onayda durduysa durum saklanır, değilse thread silinir; `finish_answer`."""
+    """Son durumdan cevap; onayda durduysa durum saklanır, değilse thread silinir; `finish_answer`. Arka plan koşusunda
+    silme `result.release` ile sonucu kaydedene bırakılır (CY)."""
     result, saver, ctx = r.result, r.saver, r.ctx
     if result.pending_action is None and (ctx.resuming or ctx.recovering) and saver is not None \
             and (await agent.aget_state(config)).interrupts:
@@ -135,7 +141,7 @@ async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[st
     messages: list[Any] = final.get("messages") or []
     result.executed_write |= executed_write(messages)          # kurtarılan alt koşuda yazma önceki süreçte olabilir
     result.unknown_write = unknown_write(messages)
-    notice = plan_notice(r)
+    notice = plan_notice(r, messages)
     result.fallback_used = bool(final.get("hisar_fallback"))   # son durumdan (Ç3)
     last = messages[-1] if messages else None
     answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
@@ -148,7 +154,11 @@ async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[st
             # Onayda durdu: durum karar ya da süre dolana kadar saklanır (süpürücü siler)
             answer = answer.strip() or AWAITING_APPROVAL
         elif ctx.thread is None:
-            await saver.adelete_thread(r.thread)          # kesintisiz bitti: durum tutulmaz (thread'inki kalır)
+            release = partial(saver.adelete_thread, r.thread)     # bitti: durum tutulmaz (kalıcı thread'inki kalır)
+            if ctx.durable:
+                result.release = release
+            else:
+                await release()
     result = await finish_answer(result, answer, r.assistant, r.toolbox.sources, r.collections,
                                  attached=r.attached, caller=ctx.caller, library=library,
                                  needs_documents=r.needs_documents)
@@ -158,10 +168,15 @@ async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[st
     return result
 
 
-def plan_notice(r: RunState) -> str:
+def plan_notice(r: RunState, messages: list[Any]) -> str:
     """Planın cevaba eklenen notu: plan aracı koştuysa onun notu; zorunlu iş akışı satırı olan asistanda kök
     çalıştırmada plan hiç koşmadıysa "zorunlu adım yapılmadı" (security koşul 5, yönetici kararı: garanti yazılandan
-    geniş görünmez). Plan kapalı ses kanalında da (telefon dahil) not eklenir: garanti kanaldan bağımsızdır."""
+    geniş görünmez). Plan kapalı ses kanalında da (telefon dahil) not eklenir: garanti kanaldan bağımsızdır.
+    Kurtarılan koşuda plan önceki süreçte koşmuş olabilir: not bu turun plan iletisinden."""
     if r.plan_notice is not None:
         return r.plan_notice
+    saved = next((m.additional_kwargs[PLAN_NOTICE] for m in messages[turn_start(messages):]
+                  if PLAN_NOTICE in m.additional_kwargs), None) if r.recovered else None
+    if saved is not None:
+        return str(saved)
     return notice(None, r.assistant.workflow, ask=False) if r.sub.depth == 0 else ""

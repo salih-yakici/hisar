@@ -36,6 +36,7 @@ from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.decision import wire
 from modules.harness.domain.run import ACTIVE, Run, key_ref, outcome_of, parse_request, public
 from modules.harness.ports import FileStore, RunIdempotency, RunStore, TenantLimits
+from modules.harness.services.run_result import EmptyAnswerError
 
 log = logging.getLogger("hisar.runs")
 RUN_STALE = timedelta(minutes=45)        # istek sürecindeki koşu (senkron / akış): ağ geçidi süresinden çok uzun
@@ -229,6 +230,7 @@ class RunService:
             raise
         except AppError as exc:
             run = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=exc.code))
+            await _release(exc.result.release if isinstance(exc, EmptyAnswerError) else None)
             if raise_errors:
                 raise
             return run
@@ -236,14 +238,18 @@ class RunService:
             log.exception("runs.failed", exc_info=exc)
             return await self.settle(await self._store.update(run.tenant_id, run.id, "failed",
                                                                error_code="internal_error"))
+        release = outcome.release if isinstance(outcome, Completion) else None
         if await self._store.status(run.tenant_id, run.id) == "cancelled":   # iptal edildi: sonuç yazılmaz
+            await _release(release)
             return run
         if not isinstance(outcome, Completion):          # akışsız çağrıldı; savunma
             return await self.settle(await self._store.update(run.tenant_id, run.id, "failed",
                                                                error_code="internal_error"))
         message = outcome.body["choices"][0]["message"].get("content") or ""
         status, output, required = outcome_of(outcome.body.get("metadata") or {}, message)
-        return await self.settle(await self._store.update(run.tenant_id, run.id, status, output, required))
+        run = await self.settle(await self._store.update(run.tenant_id, run.id, status, output, required))
+        await _release(release)
+        return run
 
     async def _stream(self, caller: CallerKey, run: Run, chat: dict[str, Any],
                       files: dict[str, bytes]) -> AsyncIterator[bytes]:
@@ -328,6 +334,17 @@ class RunService:
             # İstek sürecindeki koşu yarım kaldı (süreç düştü); arka plan koşusunu DBOS kurtarır
             run = await self._store.update(run.tenant_id, run.id, "failed", error_code="interrupted")
         return run
+
+
+async def _release(release: Callable[[], Awaitable[None]] | None) -> None:
+    """Biten arka plan koşusunun durumunu siler; yalnız sonucu yazıldıktan sonra (CY): arada düşülürse kurtarma biten
+    grafikten aynı sonucu yazar. Silinemezse sonuç değişmez, kalanı saklama süpürmesi toplar."""
+    if release is None:
+        return
+    try:
+        await release()
+    except Exception:
+        log.warning("runs.state_delete_failed", exc_info=True)
 
 
 def _fingerprint(body: object) -> str:

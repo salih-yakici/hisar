@@ -100,7 +100,7 @@ class Pending:
             raise AppError("mcp_action_not_found", 404, "x")
         if again and (row[4] == ("approved" if approve else "rejected")        # kurtarma: aynı karar
                       or (approve and row[4] == "failed" and row[2].started)):
-            return row[2]
+            return self._seen(row)
         if row[4] != "pending":
             raise AppError("mcp_action_decided", 409, "x")
         if row[2].expires_at <= datetime.now(UTC):
@@ -136,16 +136,12 @@ class Pending:
         return CallStart.GRANTED
 
     async def auto_unknown(self, tenant_id, thread_id, connection_slug, tool):
-        unknown = False                       # satırlar ekleniş sırasıyla: sonraki insan onayı bilinmeyeni kaldırır
+        unknown = False                       # satırlar ekleniş sırasıyla: insanın onayladığı ve çalışan işlem kaldırır
         for _, _, action, _, status in self.rows.values():
             if action.started and (action.thread_id, action.connection_slug, action.tool) == (
                     thread_id, connection_slug, tool):
-                unknown = action.automatic and (unknown or status == "failed")
+                unknown = unknown or status == "failed" if action.automatic else unknown and status != "approved"
         return unknown
-
-    async def autos_lost(self, tenant_id, thread_id):
-        for action in [r[2] for r in self.rows.values() if r[2].automatic and r[2].thread_id == thread_id]:
-            self.rows[action.id] = (*self.rows[action.id][:4], "failed")
 
 
 SAVER = InMemorySaver()       # süreçler arası durum (gerçek Postgres saver'ı tests/db'de)

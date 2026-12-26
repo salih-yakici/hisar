@@ -1,6 +1,7 @@
 """Ajan çalıştırmasının girdisi ve çıktısı (docs/03 › Asistan isteği)."""
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -90,6 +91,8 @@ class AgentResult:
     retries: int = 0
     fallback_used: bool = False
     turn_limited: bool = False
+    # Biten arka plan koşusunun durumunu siler; sonucu kaydeden (`RunService`) kayıttan sonra çağırır (CY); iç alan
+    release: Callable[[], Awaitable[None]] | None = None
 
 
 def conversation(messages: object) -> list[dict[str, Any]]:

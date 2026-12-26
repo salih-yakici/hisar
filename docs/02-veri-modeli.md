@@ -1758,6 +1758,5 @@ ALTER TABLE mcp_pending_actions ADD started_at timestamptz;   -- harness; RLS + 
   `failed` yapar. `failed` ve `started_at` boş: çağrı hiç yapılmadı.
 - **Onaysız yazma** (API `auto` kipi, `record_auto`) satırını çağrıdan önce `approved` ve `started_at` dolu yazar;
   arka plan ve thread koşusunda `thread_id` + `tool_call_id` ile tekildir. Karttan `created_at = decided_at` ile ayrılır
-  (aynı işlemde yazılır; kartın kararı hep sonraki işlemde). `arguments` hiç yazılmaz. Durumu silinmiş koşu baştan
-  kurtarılırsa satırları `failed` olur (`autos_lost`): sonuçlarını koşu bilmez, sonraki yazma onay ister.
+  (aynı işlemde yazılır; kartın kararı hep sonraki işlemde). `arguments` hiç yazılmaz.
 - Göçten önceki satırlarda NULL (değer yazılmaz): başlayıp başlamadığı bilinmez.

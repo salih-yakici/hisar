@@ -1490,7 +1490,11 @@ class FakeFiles:
     async def save_generated(self, tenant_id, user, assistant_slug, name, data, content_type, ttl_days, run_id=None):
         self.saved.append((user, assistant_slug, name, data, content_type, ttl_days))
         self.run_ids = getattr(self, "run_ids", []) + [run_id]
-        return GeneratedFile(uuid.uuid4(), name, len(data), content_type)
+        self.of_run = getattr(self, "of_run", []) + [(run_id, GeneratedFile(uuid.uuid4(), name, len(data), content_type))]
+        return self.of_run[-1][1]
+
+    async def run_files(self, tenant_id, run_id):
+        return [f for rid, f in getattr(self, "of_run", []) if rid == run_id]
 
 
 def code_limits():
@@ -1509,14 +1513,14 @@ class FakeDomains:
         return self.domains
 
 
-def code_runner(model, sandbox, files, skills=None, network=False, domains=None):
+def code_runner(model, sandbox, files, skills=None, network=False, domains=None, **kw):
     from modules.studio.contract import Skill
     skill = Skill("excel-report", "Excel raporu", "Veri", "Excel üret", "Betiği çalıştır", kind="task",
                   files=(("scripts/report.py", "print(1)"),))
     stored = StoredAssistant("veri", "Veri", Definition("medium", "Veri asistanı.", (), skills=("excel-report",),
                                                         code_exec=True, code_network=network), ())
     return AgentRunner(model, code_limits(), Search(), Library(), ConcurrencyGate(), Store(stored),
-                       skills or {"excel-report": skill}, sandbox=sandbox, files=files, sandbox_domains=domains, model_context=lambda role: 16384)
+                       skills or {"excel-report": skill}, sandbox=sandbox, files=files, sandbox_domains=domains, model_context=lambda role: 16384, **kw)
 
 
 PORTAL_USER = replace(CALLER, purpose="portal-chat", user="u-ayse")

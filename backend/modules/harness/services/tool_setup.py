@@ -32,6 +32,7 @@ from modules.harness.ports import (
     BrowserMcp,
     CatalogTool,
     FileStore,
+    GeneratedFile,
     McpTools,
     ModelGateway,
     Sandbox,
@@ -197,6 +198,12 @@ class ToolSetup:
             return await files.save_generated(tenant, owner, assistant.slug, name, data, content_type, days,
                                               run_id=run_id)
         return save
+
+    async def run_files(self, ctx: RunContext) -> list[GeneratedFile]:
+        """Kurtarılan koşunun düşmeden önce teslim ettiği dosyalar (CY)."""
+        if self._files is None or ctx.run_id is None:
+            return []
+        return await self._files.run_files(ctx.caller.tenant_id, ctx.run_id)
 
     async def mcp_bindings(self, ctx: RunContext, assistant: AssistantDefinition, *, allow_write: bool = False,
                            question: str = "") -> tuple[dict[str, McpBinding], dict[str, McpBinding], Blocked]:

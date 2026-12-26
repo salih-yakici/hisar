@@ -144,16 +144,6 @@ async def test_second_recovery_after_the_checkpoint_repeats_nothing(auto, nested
     assert len(world.client.calls) == 1 and world.text == WARNING + "."
 
 
-async def test_run_whose_state_was_already_removed_asks_before_writing_again():
-    """Koşu bitti, durumu silindi, "bitti" yazılmadan süreç düştü: kurtarma baştan koşar, yeni kimlikli yazma onaya
-    düşer."""
-    runs = Runs(world_of(True, False))
-    rid = await runs.start()
-    await runs.work(rid, ScriptedModel(WRITE, answer("Bitti.")), dies=True)
-    assert await runs.work(rid, ScriptedModel(tool_call("crm__kayit_ac", ARGS, cid="w9"))) == "requires_action"
-    assert len(runs.world.client.calls) == 1
-
-
 def rule(effect):
     return lambda w: setattr(w.catalog, "rows", [ToolRule(uuid.uuid4(), "K", "crm", "kayit_ac", (), effect)])
 

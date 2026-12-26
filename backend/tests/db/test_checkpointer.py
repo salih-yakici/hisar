@@ -3,6 +3,7 @@ interrupt → devam, listeleme, silme; RLS kurumları ayırır (okuma, yazma, ki
 göç paketin şemasıyla aynı; süpürücü."""
 import json
 import uuid
+from dataclasses import replace
 
 import pytest
 from langchain_core.messages import HumanMessage
@@ -120,6 +121,36 @@ async def test_checkpoints_are_closed_to_debug_role(ro_engine, table):
     async with ro_engine.connect() as conn:
         with pytest.raises(DBAPIError, match="permission denied"):
             await conn.execute(text(f"SELECT 1 FROM {table} LIMIT 1"))
+
+
+async def test_sweeper_collects_a_finished_run_left_behind(savers, app_engine, tenants):
+    """Sonucu yazılıp durumu silinmeden düşen `/v1/runs` arka plan koşusu (CY): kalan thread süresi dolunca toplanır;
+    aynı anda biten, kalıcı thread'deki koşununki kalır. Meta verisi gerçek koşudan."""
+    from datetime import timedelta
+
+    from modules.harness.workflows.retention import PgHarnessRetentionScope
+    from tests.modules.harness.test_agent_runner import ScriptedModel, answer
+    from tests.modules.harness.test_mcp_write import API, ask, runner
+    acme = tenants["acme"]["tenant"]
+    caller, saver = replace(API, tenant_id=acme), await savers(acme)
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    left, thread = uuid.uuid4(), str(uuid.uuid4())
+    for run_id, extra in ((left, {}), (uuid.uuid4(), {"thread": thread})):
+        out = await runner(ScriptedModel(answer("Bitti.")), saver=saver).handle(caller, ask(), run_id=run_id,
+                                                                                durable=True, **extra)
+        assert (out.release is None) is bool(extra)
+        again = await runner(ScriptedModel(), saver=saver).handle(caller, ask(), run_id=run_id, durable=True,
+                                                                  recovering=True, **extra)      # biten grafikten
+        assert again.body["choices"] == out.body["choices"]
+    async with PgHarnessRetentionScope(sessions)(acme) as store:
+        assert await store.purge_agent_checkpoints(timedelta(hours=24)) == 0
+    async with tenant_session(sessions, acme) as s:
+        await s.execute(text("UPDATE checkpoints SET created_at = now() - interval '25 hours' "
+                             "WHERE tenant_id = :t AND thread_id = ANY(:th)"), {"t": acme, "th": [str(left), thread]})
+    async with PgHarnessRetentionScope(sessions)(acme) as store:
+        assert await store.purge_agent_checkpoints(timedelta(hours=24)) == 1
+    assert await saver.aget_tuple({"configurable": {"thread_id": str(left)}}) is None
+    assert await saver.aget_tuple({"configurable": {"thread_id": thread}}) is not None
 
 
 async def test_sweeper_purges_stale_threads_only(savers, app_engine, tenants):

@@ -80,6 +80,9 @@ EXECUTED_WRITE = "hisar_executed_write"
 # Sonucu bilinmeyen yazmanın iletisi (CY): yürütülmüş sayılmaz, "yapmadım" da denmez; aynı kuralla iç
 UNKNOWN_WRITE = "hisar_unknown_write"
 WRITE_MARKS = frozenset({EXECUTED_WRITE, UNKNOWN_WRITE})
+# Plan aracının cevaba eklenen notu, kendi iletisinde: kurtarılan koşu aynı notu ekler (CY); aynı kuralla iç
+PLAN_NOTICE = "hisar_plan_notice"
+INNER_KEYS = WRITE_MARKS | {PLAN_NOTICE}
 
 HONEST = {"fabricated_file": FILE_NOT_PRODUCED, "fabricated_approval": APPROVAL_NOT_PROPOSED,
           "fabricated_write": WRITE_NOT_DONE, "empty_final": TURN_LIMIT_NOT_FINISHED}

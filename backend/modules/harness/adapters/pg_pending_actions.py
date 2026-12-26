@@ -61,13 +61,8 @@ _AUTO_UNKNOWN = text(f"""
            AND NOT EXISTS (
                SELECT 1 FROM mcp_pending_actions card
                 WHERE card.tenant_id = :t AND card.thread_id = :th AND card.connection_slug = :c AND card.tool = :tool
-                  AND card.started_at IS NOT NULL AND NOT {_automatic("card")}
+                  AND card.status = 'approved' AND card.started_at IS NOT NULL AND NOT {_automatic("card")}
                   AND card.decided_at > a.created_at))
-""")
-_AUTOS_LOST = text(f"""
-    UPDATE mcp_pending_actions a SET status = 'failed'
-     WHERE a.tenant_id = :t AND a.thread_id = :th AND a.status = 'approved' AND a.started_at IS NOT NULL
-       AND {_automatic("a")}
 """)
 
 
@@ -155,10 +150,6 @@ class PgPendingActions:
         async with tenant_session(self._sessions, tenant_id) as s:
             return bool((await s.execute(_AUTO_UNKNOWN, {"t": tenant_id, "th": thread_id, "c": connection_slug,
                                                          "tool": tool[:120]})).scalar_one())
-
-    async def autos_lost(self, tenant_id: UUID, thread_id: str) -> None:
-        async with tenant_session(self._sessions, tenant_id) as s:
-            await s.execute(_AUTOS_LOST, {"t": tenant_id, "th": thread_id})
 
 
 def _action(row: Any) -> PendingAction:

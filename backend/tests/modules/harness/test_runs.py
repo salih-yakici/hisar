@@ -411,7 +411,8 @@ async def test_recovered_run_continues_from_checkpoint_without_repeating_steps()
                                                                  recovering=True)
     assert out.body["choices"][0]["message"]["content"] == "Bulundu." and len(client.calls) == 1
     assert [m["role"] for m in model.calls[-1][1]["messages"]][-2:] == ["assistant", "tool"]   # baştan değil
-    assert await saver.aget_tuple({"configurable": {"thread_id": str(rid)}}) is None   # bitti: durum tutulmaz
+    await out.release()                                                # sonucu yazan çağırır: durum tutulmaz
+    assert await saver.aget_tuple({"configurable": {"thread_id": str(rid)}}) is None
 
 
 async def test_recovered_run_keeps_prefetched_sources_and_steps(monkeypatch):

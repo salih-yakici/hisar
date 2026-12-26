@@ -21,7 +21,7 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.run import key_ref
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY
 from modules.harness.ports import RunStore, TenantLimits
-from modules.harness.services.answer_checks import WRITE_MARKS
+from modules.harness.services.answer_checks import INNER_KEYS
 
 Checkpoints = Callable[[UUID], Awaitable[Any]]       # kiracı → LangGraph checkpointer (ADR-064)
 STATUSES = ("idle", "busy", "interrupted", "error")
@@ -39,8 +39,8 @@ def message_out(m: Any) -> dict[str, Any]:
     çıkar; alan listesi değişmez."""
     out: dict[str, Any] = m.model_dump(exclude=_HIDDEN) if hasattr(m, "model_dump") else dict(m)
     kwargs = out.get("additional_kwargs")
-    if is_object(kwargs) and WRITE_MARKS & kwargs.keys():
-        out["additional_kwargs"] = {k: v for k, v in kwargs.items() if k not in WRITE_MARKS}
+    if is_object(kwargs) and INNER_KEYS & kwargs.keys():
+        out["additional_kwargs"] = {k: v for k, v in kwargs.items() if k not in INNER_KEYS}
     return out
 
 
