@@ -3052,7 +3052,8 @@ DELETE /threads/{id}/runs/{run_id}     → 204 (süren koşu `run_active`)
   `enqueue` arka plana düşer, wait / stream ona bağlanır (yeniden bağlanmayla aynı: adımlar + son durum). Arka plan
   koşusu çalıştırma API'siyle aynı kuyrukta (kurtarılır), kurumun sınırı `background_runs_per_tenant`.
 - **Onay (K12):** yazma aracı onay isterse koşu `interrupted`, thread `interrupted`; yeni girdi `thread_interrupted`
-  (409). Devam yalnızca `command.resume` ile, aynı anahtarla; bekleyen işlem thread'in son koşusundan.
+  (409). Devam yalnızca `command.resume` ile, aynı anahtarla; bekleyen işlem thread'in son koşusundan. Kurtarılan arka
+  plan koşusunda bekleyen onay aynı işlem kimliğiyle `interrupted` olarak döner.
 - **Koşu başına webhook (8d):** `webhook` kurumun kayıtlı ve etkin webhook adreslerinden biri olmalı (yoksa
   `webhook_not_registered`, 422; keyfi adrese gönderim yok — çıkış vekili ve imza aynı). O adres, olaya abone
   olmasa da bu koşunun `run.requires_action` / `run.completed` / `run.failed` olaylarını alır; abone ise bir kez.
@@ -3130,15 +3131,21 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   delegate_timeout_s + plan_timeout_s`'dir (önerilen varsayılanlarla 2100 sn'den 2700 sn'ye çıktı, PY); istemci
   zaman aşımını buna göre ayarlar ya da `background: true` kullanır.
 - Arka plan çalıştırması (ADR-048; H20 adım 7b) DBOS kuyruğunda (`harness.runs`), `runs-worker` yürütür (kopya sayısı
-  ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. İşçi anahtarı
-  yeniden doğrular: anahtar bu arada iptal edildiyse ya da kurum durdurulduysa `failed` (`error.code` doğrulama
-  hatası). Senkron / akış çalıştırması istek sürecindedir; süreç düşerse okunurken `failed` (`interrupted`).
+  ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. Kurtarılan
+  çalıştırmada bekleyen bir onay varsa çalıştırma aynı işlemle `requires_action` döner: `action.id`, `arguments` ve
+  `expires_at` değişmez, süre uzamaz. Verilmiş bir karar yalnızca kendi işlemine uygulanır, başka işleme geçmez.
+  `expires_at` geçmişse karar (ret dahil) `mcp_action_expired` alır ve çalıştırma `failed` olur; `background: true` ile
+  verilen kararda hata yanıtta değil, çalıştırmanın `error.code` alanındadır. İşçi anahtarı yeniden doğrular: anahtar
+  bu arada iptal edildiyse ya da kurum durdurulduysa `failed` (`error.code` doğrulama hatası).
+  Senkron / akış çalıştırması istek sürecindedir; süreç düşerse okunurken `failed` (`interrupted`).
   `RUNS_KEY_SECRET` verilmemiş kurulumda arka plan istenemez (`queue_disabled`). Onay süresi dolduysa karar
   `mcp_action_expired`.
 - **Webhook** (ADR-048, ADR-100): kurumun adreslerine abone olduğu olaylarda POST. Gövde içeriksiz, zarf hepsinde
   aynı: `{id: "evt_…", type, created, data}`.
   - `run.requires_action`, `run.completed`, `run.failed`: `data: {run_id, status, model, tool?, error?}`; ayrıntı
-    `GET /v1/runs/{id}`.
+    `GET /v1/runs/{id}`. `run.requires_action` her bekleyen işlem için ayrı bir olaydır: aynı `run_id` ile birden çok
+    kez, farklı `id`'lerle gelebilir. Kurtarma aynı işlem için ikinci olay açmaz. Alıcı `run_id` ile değil olay
+    `id`'siyle tekilleştirir; güncel işlemi `GET /v1/runs/{id}` › `required_action.action.id` ile okur.
   - `voice.call.outcome_recorded` (görüşme sonucu kaydedildi; yalnızca sonuç şeması açık asistanda ve kayıt koşulu
     tutunca): `data: {call_id}`; değerler `GET /v1/audio/calls/{call_id}/outcome` ile kurumun anahtarıyla. `id`
     görüşme başına sabittir.

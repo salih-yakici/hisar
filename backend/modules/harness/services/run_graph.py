@@ -10,8 +10,6 @@ from dataclasses import replace
 from functools import partial
 from typing import Any
 
-from langgraph.types import Command
-
 from hisar_core.limits import Limit
 from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import agent_id
@@ -56,7 +54,7 @@ from modules.harness.services.run_layers import (
     stream_graph,
 )
 from modules.harness.services.run_result import add_usage, trace_event
-from modules.harness.services.run_resume import sealed_thread
+from modules.harness.services.run_resume import graph_input, sealed_thread
 from modules.harness.services.subtask_tool import SubTaskRunner, SubTaskTool
 from modules.harness.services.token_budget import ResultClearing
 from modules.harness.services.tool_layers import tool_layers
@@ -206,24 +204,21 @@ class RunGraph:
         return tools
 
     async def invoke(self, r: RunState, agent: Any, config: dict[str, Any], messages: list[dict[str, Any]],
-                     resume: Command[Any] | None, action: ApprovalDecision | None,
-                     sink: Sink | None) -> dict[str, Any]:
+                     action: ApprovalDecision | None, sink: Sink | None) -> dict[str, Any]:
         """Grafiği koşturur (akışlıysa olaylarla); koşu bitince tarayıcı ve kod oturumu kapanır, çıktılar teslim."""
         history = to_langchain(messages)
         if r.summarize_history:                # özet kipi (AM2): gelen geçmiş kimlikli, saklı özet başta
             history = with_summary(history, r.history_count, r.ctx.summary)
-        graph_input: Any = resume if resume is not None else {"messages": history}
-        snapshot = await reopened(agent, config, r.toolbox, r.spare, resumed=resume is not None or r.recovered)
-        if r.recovered and snapshot is not None:
-            # Karar uygulanmadan düştüyse onay hâlâ bekliyor: karar yeniden verilir; yoksa son süper adımdan sürer
-            graph_input = resume if resume is not None and snapshot.interrupts else None
-            if action is None:     # ilk çalıştırma: düşmeden önceki adımlar ve kaynaklar araç iletilerinden
-                restore_trail(snapshot.values.get("messages") or [], r.result, r.toolbox, str(r.ctx.run_id))
+        snapshot = await reopened(agent, config, r.toolbox, r.spare, resumed=action is not None or r.recovered)
+        given = await graph_input(r, snapshot, history, action)
+        if r.recovered and action is None and snapshot is not None:
+            # İlk çalıştırma: düşmeden önceki adımlar ve kaynaklar araç iletilerinden
+            restore_trail(snapshot.values.get("messages") or [], r.result, r.toolbox, str(r.ctx.run_id))
         r.run_start = partial(run_start, agent, config, [] if r.resumed else history)
         try:
             if sink is None:
-                return await agent.ainvoke(graph_input, config=config, context=r.ctx)
-            return await stream_graph(r, agent, graph_input, config, sink)
+                return await agent.ainvoke(given, config=config, context=r.ctx)
+            return await stream_graph(r, agent, given, config, sink)
         finally:
             await self.close_sessions(r)
 

@@ -91,10 +91,10 @@ class AgentEngine:
         r.plan_on = assistant.plans and sub.depth == 0 and ctx.channel != Channel.VOICE
         await self._prepare.prompt(r, messages)
         messages = await self._prepare.fit_context(r, messages, attachments, action)
-        resume = await checkpoint(r, action, self._checkpoints, self._pending, self._directory)
+        await checkpoint(r, action, self._checkpoints, self._pending, self._directory)
         messages = await self._prepare.prefetch(r, messages, action, sink)
         agent, config = await self._graph.graph(r)
-        final = await self._graph.invoke(r, agent, config, messages, resume, action, sink)
+        final = await self._graph.invoke(r, agent, config, messages, action, sink)
         r.needs_documents = await self._router.needs_documents(r, messages)     # koruma ön kontrolü (AKK)
         return await finish(r, agent, config, final, self._library)
 

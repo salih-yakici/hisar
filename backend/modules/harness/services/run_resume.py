@@ -10,6 +10,7 @@ from langchain_core.messages import AIMessage
 from langgraph.types import Command
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_object
 from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.decision import Decision as ApprovalDecision
@@ -71,7 +72,7 @@ def plan_pauses(assistant: AssistantDefinition) -> bool:
 
 
 async def checkpoint(r: RunState, action: ApprovalDecision | None, checkpoints: Checkpoints | None,
-                     pending: PendingActions | None, directory: ToolCatalog | None) -> Command[Any] | None:
+                     pending: PendingActions | None, directory: ToolCatalog | None) -> None:
     """Kesintili çalıştırma (ADR-044, arka plan koşusu H20 7b): durum checkpointer'da; alt asistan kökünkini iç içe
     kullanır. Kurtarma (DBOS): thread'in son checkpoint'i bu koşununsa grafik oradan sürer."""
     ctx, nested, scope = r.ctx, r.sub.depth > 0, r.sub.scope
@@ -91,24 +92,42 @@ async def checkpoint(r: RunState, action: ApprovalDecision | None, checkpoints: 
         (ctx.thread or (str(ctx.run_id) if ctx.durable else str(uuid.uuid4()))) if r.saver is not None else None)
     # Öneriler kökün thread'ine bağlanır; bu çalıştırmada öneri hakkı tek (paralel çağrılarda ve alt asistanlarda)
     r.approvals = scope or ApprovalScope(r.thread or "", "", r.assistant.slug, [])
-    resume: Command[Any] | None = None
     r.resumed = action is not None
     if action is not None:
         r.thread = await resume_thread(pending, ctx, r.assistant, action, r.saver, directory)
-        resume = Command(resume=action.resume())
         r.approvals.thread = r.thread              # kök: öneriler devam edilen thread'e bağlı
     if r.own_browser is not None:
         r.own_browser.bind(r.thread)        # onayla duran koşu sürünce aynı tarayıcı (aynı sayfa) bulunur
     if ctx.recovering and not nested and r.saver is not None and r.thread is not None:
         last = await r.saver.aget_tuple({"configurable": {"thread_id": r.thread}})
         r.recovered = last is not None and last.metadata.get(RUN_KEY) == str(ctx.run_id)
-    return resume
+
+
+async def graph_input(r: RunState, state: Any, history: list[Any], action: ApprovalDecision | None) -> Any:
+    """Grafiğin girdisi. Karar yalnız kendi işleminin bekleyen kesintisine, kesinti kimliğiyle verilir (CY; düz devam
+    değeri iç içe grafiğin sonraki kesintisine de uygulanırdı). Kurtarılan koşuda karar zaten uygulanmışsa grafik son
+    durumdan sürer; bekleyen başka kart yeniden gösterilir ve koşunun tek öneri hakkı onundur."""
+    if action is None and not r.recovered:
+        return {"messages": history}
+    waiting = {str(i.value.get("action_id")): i.id for i in (state.interrupts if state is not None else ())
+               if is_object(i.value)}
+    if action is not None and str(action.id) in waiting:
+        return Command(resume={waiting[str(action.id)]: action.resume()})
+    if action is not None and not r.ctx.recovering:       # durum bu işlemi beklemiyor: süresi doldu sayılır
+        await r.tool_run.pending.failed(r.ctx.caller.tenant_id, action.id)
+        raise AppError("mcp_action_expired", 410, APPROVAL_STALE)
+    r.approvals.claimed.extend(waiting)
+    return None
 
 
 async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[str, Any],
                  library: Library) -> AgentResult:
     """Son durumdan cevap; onayda durduysa durum saklanır, değilse thread silinir; `finish_answer`."""
     result, saver, ctx = r.result, r.saver, r.ctx
+    if result.pending_action is None and (ctx.resuming or ctx.recovering) and saver is not None \
+            and (await agent.aget_state(config)).interrupts:
+        # Koşu var olan kartta durdu ama kart gösterilemez (`approval_card.show_again`): karar başka yerden verilmiş
+        raise AppError("mcp_action_decided", 409, "Bu işlem için zaten karar verildi")
     if r.summarize_history:
         result.summary, result.summary_covered = new_summary(final.get("messages") or [], r.history_count)
     notice = plan_notice(r)

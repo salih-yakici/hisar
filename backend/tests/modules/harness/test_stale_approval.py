@@ -3,6 +3,7 @@ kapandı ya da bağlantı yeniden kurulduysa onay dış sisteme gitmez, işlem `
 plan, bellek ve tarayıcı kartları etkilenmez (test_plan.py, test_long_memory.py, test_browser_tools.py). Gerçek uç
 değişikliği ve Postgres: tests/contracts/harness/test_stale_approval_db.py."""
 import asyncio
+import json
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -64,21 +65,35 @@ class Dated(Pending):
         return action
 
 
+async def streamed(out):
+    """Akışın son parçasındaki metadata; hata olayı akışsız yoldaki gibi `AppError`."""
+    for line in b"".join([c async for c in out.chunks]).decode().splitlines():
+        part = json.loads(line[6:]) if line.startswith("data: {") else {}
+        if "error" in part:
+            raise AppError(part["error"]["code"], 500, part["error"]["message"])
+        if "metadata" in part:
+            return part["metadata"]
+    raise AssertionError("akış bitmedi")
+
+
 class World:
     def __init__(self, definition=CRM, catalog=None, tool="crm__kayit_ac", caller=PORTAL):
         self.catalog, self.client, self.pending, self.saver = catalog or Catalog(), Client(), Dated(), InMemorySaver()
         self.definition, self.tool, self.caller = definition, tool, caller
+        self.checkpoints, self.stream = checkpoints_of(self.saver), False
 
     async def handle(self, model, text="Aç", caller=None, action=None, **kw):
         store = VersionedStore({("talep", None): StoredAssistant("talep", "Talep", self.definition, ()),
                                 ("alt", None): StoredAssistant("alt", "Alt", CRM, ())})
-        runner = AgentRunner(model, Limits(mcp_action_ttl_s=900, delegates_per_assistant=3), Search(), Library(),
+        runner = AgentRunner(model, Limits(mcp_action_ttl_s=900, four_eyes_action_ttl_s=900,
+                                           delegates_per_assistant=3), Search(), Library(),
                              ConcurrencyGate(), store, {}, self.catalog, self.client, pending=self.pending,
-                             checkpoints=checkpoints_of(self.saver), model_context=lambda role: 16384)
+                             checkpoints=self.checkpoints, model_context=lambda role: 16384)
         out = await runner.handle(caller or self.caller, {
             "model": "assistant:talep", "messages": [{"role": "user", "content": text}],
-            **({"metadata": {"hisar_action": action}} if action else {})}, **kw)
-        return out.body["metadata"]
+            **({"metadata": {"hisar_action": action}} if action else {}),
+            **({"stream": True} if self.stream else {})}, **kw)
+        return await streamed(out) if self.stream else out.body["metadata"]
 
     async def propose(self, *before):
         meta = await self.handle(ScriptedModel(*before, tool_call(self.tool, ARGS, cid="w1")))

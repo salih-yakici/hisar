@@ -665,6 +665,19 @@ yazılabildiğini belirler. Kümenin tek kaynağı `studio.contract.write_connec
   gerçek bağlantı yine denetlenir.
 - Kartı açılmış çağrıda karar kullanıcınındır: araç bu arada otomatik listeye alınsa da karar beklenir.
 
+**Karar yalnız kendi kartına (CY, ADR-044):** kullanıcının kararı, işleminin bekleyen kesintisine LangGraph'ın kesinti
+kimliğiyle verilir (`run_resume.py::graph_input`, `Command(resume={kimlik: karar})`); kök, alt asistan, alt görev ve plan
+adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki kesintisi onu eski karar olarak alırdı.
+- Durum o işlemi beklemiyorsa: kurtarmada karar zaten uygulanmıştır, verilmez, grafik son durumdan sürer. Kurtarma
+  değilse 410 `mcp_action_expired`, işlem `failed`.
+- **Kart yeniden gösterilir** (`approval_card.py::show_again`): koşu var olan kartta yeniden durursa (kurtarmada karar
+  başka işlemindi ya da ilk koşu karar gelmeden düştü) aynı kart kayıttan döner: kimlik, argüman, `expires_at` ve dört göz
+  bilgisi aynı; yeni öneri yazılmaz, süre uzamaz. Süresi geçmiş kart da gösterilir, kararı 410 alır.
+- Kurtarılan koşuda bekleyen kart, koşunun tek öneri hakkını tutar: paralel yazma ikinci kart açmaz.
+- Kart yalnız `pending` iken, öneren özneye ve kök asistanında gösterilir; değilse koşu `mcp_action_decided` ile biter.
+- Kararsız koşuda ölçüt değişmez: son checkpoint bu koşunun değilse (ilk checkpoint'ten önce düşme) yeni ileti yeniden
+  verilir; eski kart çalışmaz.
+
 ## Alt görev (AM3, ADR-083)
 
 Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(skill, task, expected_output)` aracını alır.

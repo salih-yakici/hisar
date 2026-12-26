@@ -13,6 +13,7 @@ from typing import Any
 from langchain.agents.middleware import AgentMiddleware, ToolCallRequest
 from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
+from langgraph.errors import GraphInterrupt
 from langgraph.types import interrupt
 
 from hisar_core import metrics
@@ -20,7 +21,7 @@ from hisar_core.json_values import is_object
 from hisar_core.limits import Limit
 from modules.connections.contract import evaluate as evaluate_rules
 from modules.harness.contract import Channel
-from modules.harness.domain.agent import ActionDecision, ProposedAction, Step
+from modules.harness.domain.agent import ActionDecision, Step
 from modules.harness.domain.attachments import HEADER as ATTACHMENT_HEADER
 from modules.harness.domain.browser import CONNECTION_SLUG as BROWSER_SLUG
 from modules.harness.domain.browser import WRITE as BROWSER_WRITE
@@ -34,6 +35,7 @@ from modules.harness.domain.run_images import IMAGES_HEADER
 from modules.harness.domain.tasks import AUTONOMOUS, write_digest
 from modules.harness.ports import PendingAction
 from modules.harness.services.answer_checks import EXECUTED_WRITE
+from modules.harness.services.approval_card import show_again, show_card
 from modules.harness.services.approval_check import APPROVAL_STALE, OUTCOME_UNKNOWN, still_open
 from modules.harness.services.context_summary import SUMMARY_SOURCE
 from modules.harness.services.long_memory import NOT_ALLOWED, PROPOSE_MEMORY, REMEMBER_USER
@@ -135,11 +137,12 @@ class WriteGate(AgentMiddleware):
 
     async def _asked(self, request: ToolCallRequest, binding: McpBinding | None, call_id: str,
                      ctx: RunContext) -> PendingAction | None:
-        """Bu çağrı için daha önce açılmış kart (ARC): yalnız kararla süren koşuda ya da aracı artık verilmeyen
-        çağrıda bakılır."""
+        """Bu çağrı için daha önce açılmış kart (ARC): yalnız kararla süren ya da kurtarılan koşuda (CY) ya da aracı
+        artık verilmeyen çağrıda bakılır."""
         run = self._run
         gone = binding is None and request.tool is None
-        if not call_id or run.pending is None or run.thread is None or not (gone or (binding and ctx.resuming)):
+        if not call_id or run.pending is None or run.thread is None or not (
+                gone or (binding and (ctx.resuming or ctx.recovering))):
             return None
         return await run.pending.find(ctx.caller.tenant_id, run.approvals.thread, f"{run.approvals.prefix}{call_id}")
 
@@ -247,8 +250,9 @@ async def await_card(run: ToolRun, binding: McpBinding, args: dict[str, Any], ca
                      second: Mapping[str, tuple[str, ...]] | None = None
                      ) -> tuple[uuid.UUID, dict[str, Any] | None] | str:
     """Onay için dur (ADR-044): işlem yazılır, çalıştırma `interrupt` ile durur; karar gelince aynı
-    çalıştırma buradan sürer. Devamda düğüm baştan çalışır — öneri (thread, çağrı) ile tekildir. Yazma aracı
-    (`WriteGate`, `second`: dört göz kuralı) ve plan onayı (plan yürütücüsü) aynı yoldan."""
+    çalıştırma buradan sürer. Devamda düğüm baştan çalışır — öneri (thread, çağrı) ile tekildir. Karar yalnız kendi
+    kesintisine verilir (`run_resume.graph_input`, CY): başka kartta koşu yeniden durur. Yazma aracı (`WriteGate`,
+    `second`: dört göz kuralı) ve plan onayı (plan yürütücüsü) aynı yoldan."""
     assert run.pending is not None and ctx.caller.user is not None and run.thread is not None
     approvals, tenant = run.approvals, ctx.caller.tenant_id
     call_id = f"{approvals.prefix}{call_id}" if call_id else call_id     # alt asistanda zincirle önekli
@@ -270,19 +274,16 @@ async def await_card(run: ToolRun, binding: McpBinding, args: dict[str, Any], ca
         saved = await run.pending.propose(tenant, ctx.caller.user, approvals.slug, binding.connection_slug,
                                           binding.tool, args, ttl, thread_id=approvals.thread,
                                           tool_call_id=call_id, **extra)
-        portal = ctx.caller.is_portal_chat
-        run.result.pending_action = ProposedAction(saved.id, binding.connection, binding.tool, args,
-                                                   saved.expires_at.isoformat(),
-                                                   catalog=binding.catalog_slug if portal else None,
-                                                   title=binding.title if portal else None,
-                                                   four_eyes=four_eyes)
-        shown = step_args(binding.step, args, ctx.caller)
-        await run.add_step(Step(binding.step, shown, True, None, pending=True))
-        log.info("agent.tool", extra={"tool": "mcp", "ok": True, "pending": True})
+        await show_card(run, binding, saved, ctx)
     else:
         saved = existing
     action_id = saved.id
-    kind, edited, note = kind_of(interrupt({"action_id": str(action_id)}))     # ilk geçişte burada durur
+    try:
+        kind, edited, note = kind_of(interrupt({"action_id": str(action_id)}))     # ilk geçişte burada durur
+    except GraphInterrupt:
+        if existing is not None:         # karar bu karta değil: aynı kart yeniden gösterilir (CY)
+            await show_again(run, binding, saved, call_id, ctx)
+        raise
     approved = kind == DecisionKind.APPROVE or (kind == DecisionKind.EDIT and is_object(edited))
     # Bağlı sistem aracında onay, yürütmeden hemen önce kayıttaki bağlantı ve araçla sınanır (ARC G-E1)
     if approved and binding.litellm_name and not (
