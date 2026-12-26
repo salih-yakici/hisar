@@ -1111,6 +1111,10 @@ SQL
 Çıkan her asistanda yazma tümüyle kapatılıp yayınlanır (test sürümü de), sorgu sıfır satır dönene kadar yinelenir; sonra
 geri alınır. Kapalı yazma (`mcp_write: false`) eski sürümde de kapalıdır. Eski, listesiz sürümler etkilenmez.
 
+**İkinci onaydan sonra sürdürme (CY2).** CY2 öncesi portal-api `harness.resume_task` işini tanımaz: geri almadan **önce**
+bekleyen işler yeni sürümün portal-api'sinde bitirilir (› Kuyruk boşaltma). Kalan iş yazma yapmaz; kart süresi dolana
+kadar bekler.
+
 ## Nesne deposu (RustFS, ADR-028; H15)
 
 Depo RustFS'tir; MinIO hiçbir biçimde kullanılmaz (ANAYASA §8). Python istemcisi aiobotocore

@@ -936,9 +936,11 @@ etmez (`four_eyes_no_edit` 422); ret serbest. İkinci onay portalda: isteyen `PO
 `agent_action` değişiklik isteği açar, başka bir owner/admin (kural kişi seçtiyse yalnızca onlar) Onay istekleri'nden
 onaylar → `second_by`; sohbette isteyen "Çalıştır" der, görevde koşu sahibinin yeni görev anahtarıyla kendiliğinden
 sürer. İkinci onayın kararı, kart ve sürdürme işi (`harness.resume_task`) aynı veritabanı işleminde yazılır (CY2 K6):
-sürdürme hata alırsa iş yaklaşık 5 dakika yineler, sonra bırakır (`task.resume_gave_up`). Bırakırsa kart süresi dolana
-kadar bekler; süresi dolmuş, cevapsız kart görevi durdurmaz: görev sonraki tetikte yeni koşuyla çalışır, eski karttan
-yazılamaz. Denetim: `mcp.action_second_requested`, `mcp.action_second_approved`, onayda `second_by` (argüman yok).
+işi portal-api yürütür (`TASK_APP`). Asistan servisine ulaşılamazsa, 5xx, 429 ya da beklenmeyen hatada iş yaklaşık
+5 dakika yineler, sonra bırakır (`task.resume_gave_up`); öteki 4xx yinelenmez (`task.resume_skipped`). İş bırakırsa kart
+süresi dolana kadar bekler; sürüm geri alma docs/08 › Geri alma. Süresi dolmuş, cevapsız kart görevi
+durdurmaz: görev sonraki tetikte yeni koşuyla çalışır, eski karttan yazılamaz. Denetim: `mcp.action_second_requested`,
+`mcp.action_second_approved`, onayda `second_by` (argüman yok).
 
 ## MCP araçları (1.10.8, ADR-021)
 
@@ -1077,8 +1079,8 @@ yazmalar 24 saatte sınıra ulaşınca görev kademe 2'ye iner. **Görev koşusu
 K5'in ortak thread'i kalktı):**
 - Thread `uuid5(görev, koşu)` (`task_run_thread`). Önceki koşunun bağlamı taşınmaz; süreklilik görev belleğinde.
 - Thread saklanır (koşu dökümü).
-- Kuyruk bölümü görev kimliği: aynı görevin koşuları ve onaydan sonraki devamı sırayla yürür. Onayda duran görev
-  yeni koşu başlatmaz (`TaskFire`).
+- Kuyruk bölümü görev kimliği: aynı görevin koşuları ve onaydan sonraki devamı sırayla yürür. Karar
+  verilebilen kartı olan görev yeni koşu başlatmaz (`TaskFire`); süresi dolmuş kart bekletmez.
 - Görev silinince eski ortak thread ve koşu thread'leri gider; asistan değişince eski ortak thread ve görev belleği.
 
 **Kademe (OT O2):** görev anahtarı `task_level` taşır; yazma kararı kademeden gelir: 0 → `deny`, 1 → `dry_run` (araç
