@@ -178,6 +178,7 @@ async def test_notice_is_resolved_and_sent_by_the_worker(app_engine, client, ten
         async with PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)(acme) as uow:
             await uow.jobs.enqueue(job)
         assert await _result(job.job_id) == "sent"
+    assert notifier.jobs == [job.job_id]                        # e-posta kimliği kuyruktaki işten türer (CY2 K4)
     assert notifier.sent == [("admin@acme.test", "acme")]       # adres gönderimde çözüldü, DBOS'ta yok
 
 

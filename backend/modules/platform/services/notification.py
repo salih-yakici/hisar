@@ -13,13 +13,13 @@ from uuid import UUID
 
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.platform.contract import ChangeStatus, Notice, Tenant, User
+from modules.platform.contract import ChangeStatus, Notice, Tenant, User, notify_job
 from modules.platform.ports import Notifier, PlatformScope, PlatformUnit, TextMasker
 from modules.platform.services.change_requests import KIND_LABELS
 
 log = logging.getLogger("hisar.notify")
 RESULT_CHARS = 8000     # görev sonucu e-postasında en çok karakter (TB3); fazlası portalda
-Send = Callable[[], Awaitable[None]]     # gönderim (işlem kapandıktan sonra çağrılır)
+Send = Callable[[Notifier], Awaitable[None]]     # gönderim (işlem kapandıktan sonra çağrılır)
 Emailed = tuple[str, str, int]          # TB3 sonuç e-postası: görev, koşu, karakter
 
 
@@ -54,7 +54,7 @@ class NotificationService:
             log.info("notify.skipped", extra={"kind": kind})
             return False
         try:
-            await send()
+            await send(self._notifier.for_job(notify_job(tenant_id, kind, ref, user_id).job_id))
         except Exception:
             log.warning("notify.failed", extra={"kind": kind}, exc_info=True)
             raise NoticeUndeliveredError() from None
@@ -64,16 +64,16 @@ class NotificationService:
     async def _tenant_notice(self, uow: PlatformUnit, kind: str, ref: str, user: User | None, tenant: Tenant | None,
                              name: str) -> Send | None:
         if kind == Notice.TENANT_APPROVED:
-            return (lambda: self._notifier.tenant_approved(user.email, name)) if user else None
+            return (lambda n: n.tenant_approved(user.email, name)) if user else None
         if kind == Notice.SIGNUP_RECEIVED:
             owner, ops_email = next(iter(await uow.users.with_role(Role.OWNER)), None), self._ops_email
-            return (lambda: self._notifier.signup_received(
+            return (lambda n: n.signup_received(
                 ops_email, name, tenant.slug, owner.email.rsplit("@", 1)[-1])) \
                 if ops_email and tenant and owner else None
         if kind == Notice.RESTORE_NOTICE:
             assistant_id, version = ref.split(":")
             assistant = await uow.assistants.get(UUID(assistant_id))
-            return (lambda: self._notifier.restore_notice(user.email, name, assistant.name, int(version))) \
+            return (lambda n: n.restore_notice(user.email, name, assistant.name, int(version))) \
                 if user and assistant else None
         raise ValueError(f"bilinmeyen bildirim türü: {kind}")
 
@@ -81,13 +81,13 @@ class NotificationService:
                            name: str) -> Send | None:
         if kind == Notice.TASK_DIGEST:
             _, writes, failed, lowered = ref.split(":")       # hafta:yazma:başarısız:iniş (yalnızca sayılar)
-            return (lambda: self._notifier.task_digest(user.email, name, int(writes), int(failed), int(lowered))) \
+            return (lambda n: n.task_digest(user.email, name, int(writes), int(failed), int(lowered))) \
                 if user else None
         parts = ref.split(":")                # görev | görev:koşu:completed|failed:sahibi
         what = "paused" if kind == Notice.TASK_PAUSED else parts[2]
         if user is None and kind == Notice.TASK_RUN:
             user = await uow.users.get_by_subject(parts[3])
-        return (lambda: self._notifier.task_notice(user.email, name, parts[0], what)) if user else None
+        return (lambda n: n.task_notice(user.email, name, parts[0], what)) if user else None
 
     async def _record(self, tenant_id: UUID, kind: str, tenant: Tenant | None, emailed: Emailed | None) -> None:
         if kind == Notice.SIGNUP_RECEIVED and tenant is not None:     # gönderim kurumla kuruldu
@@ -111,12 +111,12 @@ class NotificationService:
         answer = await uow.tasks.run_answer(task.id, UUID(run_id)) if allowed and masker else None
         if not answer:
             link = allowed or task.notify == "always"
-            return ((lambda: self._notifier.task_notice(user.email, tenant_name, task_id, "completed"))
+            return ((lambda n: n.task_notice(user.email, tenant_name, task_id, "completed"))
                     if link else None), None
         if masker is None:
             return None, None
         text = (await masker.for_tenant(uow))(answer, RESULT_CHARS)
-        return (lambda: self._notifier.task_result(user.email, tenant_name, task_id, task.name, text,
+        return (lambda n: n.task_result(user.email, tenant_name, task_id, task.name, text,
                                                    truncated=len(answer) > RESULT_CHARS)), (task_id, run_id, len(text))
 
     async def _change(self, uow: PlatformUnit, kind: str, request_id: UUID, user: User | None,
@@ -129,11 +129,11 @@ class NotificationService:
             if user is None:
                 return None
             requester = request.requester_email or "Bir yönetici"
-            return lambda: self._notifier.change_requested(user.email, tenant_name, label, request.target_label,
+            return lambda n: n.change_requested(user.email, tenant_name, label, request.target_label,
                                                            requester)
         if not (to := request.requester_email):
             return None
-        return lambda: self._notifier.change_decided(to, tenant_name, label,
+        return lambda n: n.change_decided(to, tenant_name, label,
                                                      request.target_label,
                                                      approved=request.status == ChangeStatus.APPROVED,
                                                      note=request.decision_note)

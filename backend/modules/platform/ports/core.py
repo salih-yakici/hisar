@@ -309,6 +309,10 @@ class TextMasker(Protocol):
 
 
 class Notifier(Protocol):
+    def for_job(self, job_id: str) -> Notifier:
+        """Bu işin göndericisi (CY2 K4): işin yeniden denemesi aynı e-posta kimliğini taşır, kopya elenebilir."""
+        ...
+
     async def tenant_approved(self, email: str, tenant_name: str) -> None: ...
 
     async def change_requested(self, to: str, tenant_name: str, kind_label: str, target_label: str,
