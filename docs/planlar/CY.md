@@ -1,22 +1,24 @@
 # CY — Çöken arka plan koşusu dış sisteme aynı kaydı ikinci kez yazmasın
 
-**Durum: sürüm 1, TL onaylı (2026-12-26, "Uygundur"; Soru 1 ve 2 önerilerle), tasarım kapısı bekliyor.** Dal `claude/cift-yazma` (main 2c742dc3). Göç 0133 (var olan tabloya bir sütun), yeni bağımlılık yok, ANAYASA değişikliği yok; ADR-046'ya kısa ek (sonda).
+**Durum: sürüm 2 (2026-12-26), TL onayı 2026-12-26 "Evet devam et kodu yaz bitir", tasarım kapısı bekliyor.** Sürüm 2'nin eklediği: karar yalnız kendi kartına uygulanır (security B1) ve üç görüşün notları; kayıt `docs/denetim/2026-12-26-cy.md` §2–§4. Dal `claude/cift-yazma` (main 2c742dc3). Göç 0133 (var olan tabloya tek sütun), yeni bağımlılık yok, ANAYASA değişikliği yok; ADR-046 eki sonda.
 
 ## Sayfa 1 — TL için
 
-- **Sorun:** Arka planda çalışan asistan dış sisteme "kayıt aç" dedikten hemen sonra süreç kapanırsa (çökme, sunucu güncellemesi), iş yeniden başlarken aynı kaydı bir daha açıyor. Tek onayla iki talep, iki ödeme oluşabilir. Denedik: onaylı yazmada da onaysız (otomatik) yazmada da oluyor.
-- **TL isteği:** ARC'taki C2 bulgusunun kapatılması ("Okey yaz").
-- **Ne yapıyoruz:** Dış sisteme gitmeden hemen önce kalıcı "başladı" işareti koyuyoruz. İş yeniden başladığında işaret var ama sonuç yoksa çağrı tekrarlanmıyor.
-- **Kullanıcı ne görür:** Normalde hiçbir fark yok. Yalnız bu kesintide koşu sürer ve cevapta şu söylenir: "İşlem sırasında kesinti oldu, sonucu bilinmiyor; yeniden istemeden önce hedef sistemden kontrol et." Kesinti çağrı çıkmadan hemen önce olduysa da aynı söz söylenir; ikisini ayırt edemeyiz.
+- **Sorun 1 — çift kayıt:** Arka planda çalışan asistan dış sisteme "kayıt aç" dedikten hemen sonra süreç kapanırsa (çökme, sunucu güncellemesi), iş yeniden başlarken aynı kaydı bir daha açıyor. Tek onayla iki talep, iki ödeme oluşabilir.
+- **Sorun 2 — onaysız kayıt:** Birinci işlemi onayladın, yapıldı, asistan ikinci bir işlem için onay kartı açtı. Tam o anda süreç kapanırsa birinci onay ikinci karta da uygulanıyor; ikinci işlem sana sorulmadan yapılıyor. İkisini de denedik, ikisi de bugün oluyor.
+- **TL isteği:** ARC'taki C2 bulgusunun kapatılması ("Okey yaz"); Sorun 2 aynı işe girdi ("Evet devam et kodu yaz bitir").
+- **Ne yapıyoruz:** Dış sisteme gitmeden hemen önce kalıcı "başladı" işareti koyuyoruz. İş yeniden başladığında işaret var ama sonuç yoksa çağrı tekrarlanmıyor. Onay da yalnız ait olduğu karta uygulanıyor.
+- **Kullanıcı ne görür:** Normalde hiçbir fark yok. Yarım kalan işlemde cevapta şu söylenir: "İşlem sırasında kesinti oldu, sonucu bilinmiyor; yeniden istemeden önce hedef sistemden kontrol et." Kesinti çağrı çıkmadan hemen önce olduysa da aynı söz söylenir; ikisini ayırt edemeyiz. Kesinti sırasında bekleyen bir kart varsa aynı kart, aynı son kullanma saatiyle yeniden gelir.
 - **Kabul 1:** Çağrıdan sonra kesilip kurtarılan koşu, onaylı ve otomatik yazmada, alt asistan ve plan adımında dahil, dış sisteme toplam bir kez gider.
 - **Kabul 2:** Bu durumda "yapıldı" ya da "yapılmadı" denmez, yukarıdaki uyarı verilir.
 - **Kabul 3:** Sonucu kaydedilmiş yazmada uyarı çıkmaz. Aynı bilgiyle bilerek istenen ikinci yazma ve kesin hatadan sonraki yeniden deneme çalışır.
 - **Kabul 4:** İşlemin içeriği ne loglanır ne yeni bir yerde saklanır.
+- **Kabul 5:** Kurtarılan koşuda hiçbir onay, düzenleme, ret ya da not başka karta uygulanmaz (işlem, plan, bellek). Bekleyen kart kullanıcıya yeniden gösterilir; o onaylamadan işlem yapılmaz.
 - **Riskli alanlar:** güvenlik ve yetki (yazma onayı, `security` bakar), veri (göç), dış API (biçim değişmez, davranış notu).
 - **Kapsam dışı:** otonom görevlerin onaysız yazması, e-posta tekrarı, dış sisteme tekil işlem numarası; ayrı iş olarak B2 (otomatik liste yalnız araç adını tutuyor) ve açık araç listesinde sürüm denetiminin olmaması.
-- **Soru 1 — Sonucu bilinmeyen otomatik yazmayı asistan aynı işte kendisi yeniden denerse?** Öneri: o araç için onay istensin; yoksa çift kayıt bu yoldan yine oluşur. Bedeli: yalnız otomatik yazma kullanan müşteri bu nadir durumda onay isteği alır. Alternatif: asistana yalnız "yeniden deneme" denir, garanti olmaz.
-- **Soru 2 — Kesinti yokken dış sistem süresinde cevap vermezse?** Bugün "başarısız" deniyor ve asistan yeniden deneyebiliyor; kayıt açılmış olabilir. Öneri: ayrı iş, bu plana girmesin. Alternatif: buraya eklenir, plan büyür.
-- **Adım → sahip:** hepsi `agent-engineer`; dış API notunu `public-api-engineer` onaylar. **Risk:** düşük–orta; en olası yan etki gereksiz uyarı, o da yalnız kesintide.
+- **Karar 1 (TL):** Sonucu bilinmeyen otomatik yazmayı asistan aynı işte yeniden denerse o araç için onay istenir. Yalnız otomatik yazma kullanan müşteri bu nadir durumda onay isteği alır.
+- **Karar 2 (TL):** Kesinti yokken dış sistemin geç cevap vermesi ayrı iştir. Açık soru yok.
+- **Adım → sahip:** hepsi `agent-engineer`; dış API notunu `public-api-engineer` onaylar. **Risk:** orta; her onayın geçtiği yola dokunuluyor, var olan onay testlerinin tamamı bekçidir.
 
 ## Teknik ek
 
@@ -42,32 +44,57 @@ Deneme depo dışında, `test_stale_approval.py` dünyasıyla koşuldu (gerçek 
 - **Yedek çağrı kimliği:** `gateway_model.py::from_openai`, model kimlik vermezse `call_<sıra>` koyar; her turda yinelenir.
 - **Portal sohbeti ve senkron `/v1/runs`:** otomatik kurtarma yok. Onaydan sonra çökerse kart yeniden onaylanamaz: portalda 409 `mcp_action_decided`; `/v1/runs`'ta 409 `run_not_waiting`, koşu sonra `interrupted` olur. İkinci çağrı gitmez. Kullanıcı işi baştan isterse yeni kart açılır; bu onun kararıdır. Değiştirilmez.
 
+### Karar eşleşmesi (ölçüldü)
+
+`run_graph.py::invoke` kararı `Command(resume=<karar>)` ile, hangi kesinti beklerse ona verir. Aynı dünyada düzeltmenin denemesiyle birlikte (dış çağrı sayısı, w1 kararıyla kurtarma):
+
+| w1'den sonra bekleyen | Bugün | Kesinti kimliğiyle |
+|---|---|---|
+| İkinci yazma: kök, alt asistan; onay ve düzenle | 1 → **2** (düzenlede w1'in argümanıyla) | 1 → 1, aynı kart döner; onaylanınca 2 |
+| Plan kartından sonra adımın yazması | 0 → **1** | 0 → 0, aynı kart |
+| Bir plan adımının yazmasından sonra ötekinin yazması | 1 → **2** | 1 → 1, aynı kart |
+| Yazmadan sonra plan kartı | plan onaysız başlar | aynı plan kartı döner |
+| Karar yok, ilk kart açıkken düşme | kart kaybolur, koşu `empty_answer` ile düşer | aynı kart döner |
+
+- **Yalnız "eşleşmezse verme" yetmez.** Düz karar kökün checkpoint'ine genel devam değeri olarak yazılır; alt asistanın sonraki kesintisi onu oradan alır. Eşleşme denetimi olup karar düz verilince alt asistanda çağrı yine 1 → 2 oldu. Kimlikli karar bu genel değeri yazmaz.
+- **`r.recovered` yeterli işaret değil:** son checkpoint'i yazan koşuya bakar. Kararı yeni koşu kimliğiyle süren thread'de ilk süper adım bitmeden düşülürse kurtarma olduğu hâlde yanlış çıkar. Ölçüt `ctx.recovering`.
+- **Normal yol ve portal güvenli, aynı koddan geçer:** `decide` işlemin sahibini, `pending` durumunu ve süresini sınar; kartın thread'i satırdan gelir; bir koşuda tek kart açılır; portalda otomatik kurtarma yok. Yine de aynı eşleşme onlarda da uygulanır, ikinci yol kalmaz.
+- Deneme kopyasında harness testlerinin tamamı geçti (2299).
+
 ### Hazır çözüm notu (§6)
 
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
 | Çağrıdan önce kalıcı işaret | (a) `mcp_pending_actions`'a `started_at`; (b) göçsüz: kurtarmada "karar zaten yazılmış" = başlamış; (c) `task_auto_writes`; (d) yeni tablo; (e) çağrıyı ayrı DBOS adımı ya da LangGraph `task` yapmak | **(a).** İki yolun da satırı zaten burada; thread + çağrı tekilliği hazır. (b) karardan çağrıya kadarki her kesintide gereksiz uyarı verir ve `recovering` bayrağına dayanır, tek seferlik kilit sağlamaz. (c) yukarıda. (d) ikinci kopya. (e) adım sonucu da çağrıdan sonra yazılır, aynı pencere kalır |
 | Çağrı kimliğinin sabit kalması | LangGraph `durability="sync"`; kendi kimliğimizi üretmek | **`sync`**, çerçevenin kendi seçeneği, yalnız arka plan koşusunda. Bedeli adım başına bir checkpoint yazımını beklemek |
+| Kararı kendi kartına vermek | LangGraph `Command(resume={kesinti kimliği: değer})`; karara `action_id` koyup kendimiz karşılaştırmak; kurtarmada `None` ile sürmek | **Kesinti kimliği**, çerçevenin kendi yolu; iç içe grafikte de çalışır. Ötekiler genel devam değerini bırakır (yukarıda) |
 | Dış sisteme tekil işlem numarası | MCP `call_tool(meta=…)` (mcp 1.30.0'da var), REST başlığı | **Kapsam dışı.** Hedef sistem desteklemiyorsa etkisi yok; LiteLLM'in `meta`'yı taşıdığı doğrulanmadı; köprü ve bağlantı ayarı değişir. İşaret bunsuz da yeterli |
 
 ### Çözüm
 
-1. **Göç 0133:** `mcp_pending_actions.started_at timestamptz NULL`. Tablonun RLS + FORCE kuralı, harness rolünün tablo yetkisi ve `hisar_ro` yasağı geçerli kalır; yeni yetki yok. Geri alma sütunu düşürür. Eski satırlara değer yazılmaz.
-2. **Tek seferlik kilit (`PendingActions` portu, modül içi):**
-   - Onaylı: çağrıdan hemen önce `started_at` boşsa tek `UPDATE` ile doldurulur; satır dönmezse çağrı daha önce başlamıştır.
-   - Otomatik: `record_auto` thread ve önekli çağrı kimliğiyle, `started_at` dolu ekler; tekillik çakışırsa çağrı daha önce başlamıştır, ikinci denetim kaydı yazılmaz. Checkpointer'sız koşuda (thread yok) bugünkü gibi anahtarsız.
-   - Yazılamazsa çağrı yapılmaz. Kilit; kural, düzenleme ve `still_open` denetimlerinden sonra, `handler`'dan hemen öncedir.
-   - Anahtar argüman değildir: yeni çağrı kimliği her zaman yeni işlemdir.
-3. **Daha önce başlamışsa:** çağrı yok; satır `failed` (otomatikte de; değer raporu çalıştırılmış saymaz), adım hatası bugünkü `failed` koduyla, `EXECUTED_WRITE` işareti yok, logda yalnız `decision: outcome_unknown`. Adım iletisi `is_embed`'de bugünkü gibi boş. Modele: sonucu bilinmiyor, yapıldı ya da yapılmadı deme, kullanıcı istemeden yeniden çağırma. Kullanıcı metni: "İşlem sırasında kesinti oldu, sonucu bilinmiyor; yeniden istemeden önce hedef sistemden kontrol et". `_stale` ve metni aynı kalır.
-4. **`_asked` ayrımı:** otomatik satır artık thread ve kimlik taşıdığı için kart sanılabilir. Başlamış otomatik satır karta düşmez, madde 3'e gider; aracı bu arada kapanmış koşuda da.
-5. **Otomatik yeniden deneme (Soru 1, öneri):** aynı thread'de o bağlantı ve aracın sonucu bilinmeyen otomatik satırı varsa ve ondan sonra onaylanmış işlemi yoksa yeni yazma onaya düşer (`forced`). Kalıcı kayıttan okunur: ikinci çökmede ve alt asistanda da geçerli. Başka thread ve araç etkilenmez.
-6. **`durability="sync"`** arka plan koşusunun grafiğinde; alt grafikler yapılandırmadan devralır. Portal, senkron ve akış koşuları değişmez.
-7. **Yedek çağrı kimliği tekil olur** (`from_openai`); checkpoint'e girdiği için kurtarmada sabittir. Yoksa kimliksiz modelde ikinci meşru yazma yanlışlıkla durur.
+1. **Göç 0133:** `mcp_pending_actions.started_at timestamptz NULL`; başka sütun yok, gerekirse iş durur. RLS + FORCE, harness rolünün yetkisi ve `hisar_ro` yasağı geçerli kalır; yeni yetki yok. Eski satıra değer yazılmaz; geri alma sütunu düşürür.
+2. **Karar eşleşmesi.** Kararın `action_id`'si, son durumun bekleyen kesintilerinde aranır; bulunursa yalnız o kesintinin kimliğiyle verilir. Girdi tek yerde (`invoke`) kurulur; akışlı ve akışsız yol, alt asistan ve plan adımı aynı değeri alır.
+   - Kurtarmada bulunamazsa karar verilmez, grafik son durumdan sürer. Kurtarma değilse bugünkü `mcp_action_expired` 410; işlem `failed`.
+   - **Kart yeniden gösterilir:** `await_card` var olan kayıtta yeniden durursa kartı kayıttan kurar (aynı kimlik, argüman, `expires_at`, dört göz bilgisi; alt asistan zinciri bugünkü yoldan). Koşu `requires_action` olur. Kart `pending` değilse gösterilmez, koşu `mcp_action_decided` ile biter.
+   - **Sahiplik, dört göz, süre:** yeni öneri yazılmaz, süre uzamaz, ikinci onay kaydı korunur. Kararı yine yalnız sahibi verir. Süresi dolmuş kart da gösterilir; karar bugünkü gibi 410 alır.
+3. **Tek seferlik kilit (`PendingActions`, modül içi).**
+   - Onaylı: `handler`'dan hemen önce, kural, düzenleme ve `still_open` denetimlerinden sonra tek `UPDATE`: `tenant_id`, `id`, `status='approved'`, `started_at IS NULL`. Satır dönmezse çağrı yok: `started_at` doluysa "bilinmiyor"; satır `pending` ise "işlem yapılmadı".
+   - Otomatik: `record_auto` thread ve önekli çağrı kimliğiyle, `started_at` dolu ekler. Çakışmada `started_at` okunur: doluysa "bilinmiyor", boşsa satır karttır ve kart yoluna gider. İkinci denetim kaydı yok. Thread'siz koşuda bugünkü gibi anahtarsız.
+   - Yazılamazsa çağrı yapılmaz. Anahtar argüman değildir: yeni çağrı kimliği yeni işlemdir.
+   - **Otomatik satırın ölçütü:** `created_at = decided_at` (karar verilmiş doğar, ikisi aynı işlemin `now()`'ı); adaptörde tek yerde, adıyla.
+4. **Kurtarmada önce kayda bakılır.** `ctx.recovering` ise yazma / okuma / kuru / zorunlu onay / kapanmış araç ayrımından önce: başlamış kayıt varsa hepsinde çağrı yok ve "bilinmiyor". Başlamış otomatik satır karta düşmez.
+5. **"Bilinmiyor" sonucu.** Satır `failed`; adım hatası bugünkü `failed` kodu (`is_embed` ve mühürlüde ileti yok); logda yalnız `decision: outcome_unknown`. Modele: yapıldı ya da yapılmadı deme, kullanıcı istemeden yeniden çağırma. Kullanıcı metni: "İşlem sırasında kesinti oldu, sonucu bilinmiyor; yeniden istemeden önce hedef sistemden kontrol et". `_stale` aynı kalır.
+   - **Cevap denetimi:** `EXECUTED_WRITE` konmaz; ayrı iç işaret. Model yine de "oluşturdum" derse yeniden çağırma ipucu gitmez, sabit metin yukarıdaki uyarı olur. İşaret alt asistan, alt görev ve plandan köke taşınır; `thread_service.py::message_out` onu da ayıklar.
+6. **İkinci kurtarma.** `decide(again=True)` aynı onay kararında `failed` satırı da kabul eder, yalnız `started_at` doluysa; kilit dolu olduğundan çağrı doğmaz, koşu uyarıyla biter. Kesin hata kaydedildikten hemen sonra düşen koşu da "bilinmiyor" der (`Keşif:` satırıyla).
+7. **Otomatik yeniden deneme (Karar 1).** Aynı thread'de o bağlantı ve aracın sonucu bilinmeyen **otomatik** satırı varsa yeni yazma onaya düşer; bunu yalnız sonradan insanın onayladığı kart kaldırır, başka otomatik satır kaldırmaz. Kalıcı kayıttan okunur. Kullanıcı ya da onay yolu yoksa çağrı yapılmaz, "bilinmiyor" denir; koşu düşmez.
+8. **`durability="sync"`** yalnız `ctx.durable` kök koşuda, iki çağrı yerinde de (`run_graph.py` `ainvoke`, `run_layers.py` `astream`); alt grafikler devralır.
+9. **Yedek çağrı kimliği tekil:** `_astream` ve `from_openai` aynı yardımcıdan alır.
 
 **Bilinen kalanlar**
 - Çağrı bitti, sonucu checkpoint'e girmeden süreç düştü: iş yapılmış olsa da "bilinmiyor" denir (dar pencere; doğru ama temkinli).
-- Kesin hata kaydedildikten hemen sonra düşerse kurtarma bugünkü gibi `mcp_action_decided` ile biter; ikinci çağrı yok.
-- İlk dağıtım anında eski kodla süren çağrının işareti yoktur; dağıtım bakım penceresinde, kuyruk boşken yapılır.
+- Kurtarma sırasında yeni bir `deny` kuralı girerse `ToolRules` önce "yapılamadı" der; çağrı gitmez, söz yanlış olabilir (DÜŞÜK).
+- Kurtarma hakkı (3) biterse otomatik satır `approved` kalır; madde 7 aynı thread'in sonraki koşusunda onu görmez (DÜŞÜK).
+- İlk dağıtım anında eski kodla süren çağrının işareti yoktur; dağıtım bakım penceresinde, kuyruk boşken yapılır. Eski kodun thread'de bıraktığı genel devam değerini de kilit durdurur: onaylanmamış satır çalışmaz.
 - Kademe 3–4 görevin otomatik yazması kapsam dışı; kendi tekrar koruması kurtarmada onaya düşürür, kullanıcı onaylarsa ikinci kez gidebilir. Görevin **onaylı** yazması kapsamda.
 
 ### Etki haritası
@@ -78,19 +105,43 @@ Komutlar: `git grep -n "record_auto\|pending.find\|PendingAction(\|mcp_pending_a
 |---|---|---|
 | `PendingActions` portu (`ports/core.py`), `pg_pending_actions.py` | `write_gate.py` (`awrap_tool_call`, `_asked`, `await_card`), `run_resume.py`; sahteler `tests/modules/harness/test_mcp_write.py::Pending` ve `test_runs.py` | 2, 3 |
 | `mcp_pending_actions` satırı | `pg_action_approvals.py` (dört göz; `write_counts` yalnız `approved` sayar), `workflows/events.py` (yalnız `pending` siler): kod değişmez; `tests/contracts/harness/test_tables.py` koşulur | 2 |
-| Kurtarma davranışı | `test_stale_approval.py`, `test_runs.py`, `test_agent_runner.py`, `test_always_prefetch.py`, `test_plan.py`; docs/02, 03, 07 | 3, 4 |
+| `decide(again=True)`, karar girdisi | `run_resume.py` (`resume_thread`, `checkpoint`), `run_graph.py::invoke`, `run_layers.py::stream_graph`; kart: `plan_graph.py`, `harness_tools.py` / `subtask_tool.py` (duran kartı yukarı taşır), `thread_service.py` (`_interrupts`, `message_out`) | 3, 4 |
+| `EXECUTED_WRITE` yanına iç işaret | `answer_checks.py`, `harness.py::_observe`, `sub_run.py`, `harness_tools.py`, `subtask_tool.py`, `plan_tool.py` | 4 |
+| Testler (hedefli koşu) | `tests/modules/harness` (sahte `Pending`'i içe aktaranlar dahil), `tests/contracts/harness`, `tests/db/{test_mcp_pending_actions,test_assistant_runs,test_plan_checkpoint,test_recovery}.py`, `tests/agent_service` | 2–4 |
+| Eval sahteleri | `evals/engine_bench.py`, `evals/team_bench.py`: kart açılınca durur, değişmez; HEAD'de yeniden ölçülür, farklıysa `ai-quality` adımı | 4 |
 
 Başka modülün kodu, üretilen şema ve ön yüz değişmez. Modül: yalnız `harness` (§2).
 
 ### Adımlar (sahip: agent-engineer)
 
-1. **Kırmızı test.** Kurtarılan koşuda ikinci çağrı: onaylı ve otomatik; gerçek Postgres onay deposu ve checkpointer'la (`tests/contracts/harness`). Güncel HEAD'de düştüğü çıktı kayda girer. **Düşmezse iş durur, TL'ye dönülür.** Yeşil olduğu adımla commit'lenir.
-2. **Göç 0133, port ve adaptör.** DB testi: kilit iki eşzamanlı istekte bir kez verilir, başka kiracı göremez ve kilitleyemez, argüman saklanmaz. docs/02 aynı commit'te.
-3. **`WriteGate`, `durability`, yedek kimlik.** Modül testleri:
-   - Tekrar yok: kök, alt asistan, plan adımı; paralelde biten yinelenmez, yarım kalan "bilinmiyor"; checkpoint yazımı yavaşken de tek çağrı; ikinci ve üçüncü kurtarmada da.
-   - Engel yok: sonucu kaydedilmiş yazmada uyarı yok; aynı argümanla ikinci yazma, kesin hatadan sonra yeni kimlikle deneme ve model kimlik vermediğinde iki yazma çalışır.
-   - Sınır: karar yazıldı ama çağrı başlamadan düştü → kurtarmada bir kez çağrılır; bilinmeyenden sonra otomatik deneme onay ister; araç kapandıysa otomatik satır karta düşmez; logda argüman yok.
-4. **Belge ve ADR eki.** docs/07 "Bekleyen onayın yeniden denetimi" yanına; docs/03 `auto` kipi ve arka plan maddesi (`public-api-engineer` onayı); ADR-046 eki.
+1. **Kırmızı testler.** Gerçek Postgres onay deposu ve checkpointer'la (`tests/contracts/harness`): kurtarmada ikinci çağrı (onaylı, otomatik) ve w1 kararının w2'ye uygulanması (onay, düzenle). HEAD'de düştükleri çıktı kayda girer. **C2 testi düşmezse iş durur, TL'ye dönülür.** Yeşil oldukları adımla commit'lenirler.
+2. **Göç 0133, port, adaptör** (Çözüm 1, 3, 6 ve otomatik satır ölçütü) + docs/02.
+3. **Karar eşleşmesi ve kartın yeniden gösterilmesi** (Çözüm 2) + docs/07 ve docs/03 (kurtarılan koşu bekleyen kartla `requires_action` döner, işlem kimliği aynı).
+4. **`WriteGate`, `durability`, cevap denetimi, yedek kimlik** (Çözüm 3–5, 7–9) + docs/07 (`record_auto` satırı ve "Bekleyen onayın yeniden denetimi" dahil) ve docs/03 (kayıt §4'teki beş metin; ikinci düşme kapandığı için `mcp_action_decided` cümlesi olmadan; "Dış sözleşme değişiklikleri" satırı).
+
+ADR-046 ekini yönetici ayrı commit'ler; anayasa değişikliği incelemesi teslimle birlikte.
+
+### Not ve şartların kapanışı
+
+D: denetmen notu, G: güvenlik şartı, P: dış sözleşme şartı.
+
+| Not | Adım | Kapatan test |
+|---|---|---|
+| G1 / B1 kilit yalnız `approved` | 2 | DB: `pending` satır kilit almaz; iki eşzamanlı istekte bir kez |
+| B1 kökü (ayrı karar) | 3 | w1 kararıyla kurtarma: onay, düzenle, ret, not × kök, alt asistan, plan adımı; bekleyen yazma, plan ve bellek kartı; akışlı ve akışsız; yeni koşu kimliğiyle süren thread; kararsız ilk koşu; süresi dolmuş ve dört gözlü kart |
+| D4, G2 otomatik satır ölçütü | 2, 4 | DB: ölçüt kartı ve otomatik satırı ayırır; w1 bilinmiyor, paralel w2 başarılı, w3 onay ister; onaylı kartın kesin hatası otomatik aracı onaya düşürmez |
+| D1, G6, P5 ikinci kurtarma | 2, 4 | "bilinmiyor"dan sonra, checkpoint'ten önce ve sonra düşme: koşu uyarıyla biter; `started_at` boş `failed` satırda 409 kalır |
+| G3 / B3 yol seçilmeden kayda bakma | 4 | araç okumaya döndü; onay kuralı girdi; kuru çalıştırmaya döndü; araç kapandı |
+| D2, G4 cevap denetimi | 4 | "Talebi açtım" diyen model: yeniden çağırma ipucu ve "yapılmadı" yok; kök, alt asistan, plan; dış dökümde iç işaret yok |
+| D3, G5 yedek kimlik | 4 | kimlik vermeyen modelle ardışık iki yazma; akışlı ve akışsız |
+| D5 onay yolu yoksa | 4 | kullanıcısız çağrıda bilinmeyenden sonraki deneme: koşu düşmez, çağrı yok |
+| D6 `sync` iki yerde | 4 | checkpoint yazımı yavaşken tek çağrı, akışlı ve akışsız; checkpointer'sız koşuda uyarı yok |
+| D7 test tüketicileri | 2–4 | etki haritasındaki liste |
+| D8 ADR eki · D9, P1–P3 belgeler | ayrı commit · 3, 4 | teslimde okunur |
+| G7 içerik ve kiracı | 2, 4 | DB: başka kiracı kilitleyemez ve göremez, otomatik satırda `arguments` boş; logda argüman yok |
+| P4 dış sözleşme | 3, 4 | `/v1/runs` `requires_action` biçimi ve onayla sürme; bilinmeyen adımda yeni anahtar yok, mühürlüde `message` yok; aynı thread'de `wait` → `__interrupt__`; OpenAPI farkı yok |
+
+Planın kendi testleri (adım 4): paralelde biten yazma yinelenmez; sonucu kaydedilmiş yazmada uyarı yok; aynı argümanla ikinci yazma ve kesin hatadan sonra yeniden deneme çalışır; karar yazıldı ama çağrı başlamadan düştüyse bir kez çağrılır.
 
 ### Doğrulama
 
@@ -98,17 +149,22 @@ Hedefli testler (harness modül, sözleşme, DB; mimari), `alembic heads` tek ba
 
 ### Denenmeden kalan
 
-Gerçek süreç öldürme (DBOS + `kill -9`); Postgres checkpointer'la ikinci çağrı (adım 1); plan yürütücüsünde kurtarma (adım 3); sunucudaki modelin her çağrıya tekil kimlik verdiği; `sync`'in sunucudaki süre etkisi.
+Gerçek süreç öldürme (DBOS + `kill -9`); Postgres checkpointer'la iki hata (adım 1); bekleyen bellek kartı ve akışlı yolda karar eşleşmesi (adım 3); sunucudaki modelin her çağrıya tekil kimlik verdiği; `sync`'in sunucudaki süre etkisi.
 
 ### İzleme
 
 | İstek | Madde |
 |---|---|
-| C2: "başladı" işareti, kurtarmada çağırma, "bilinmiyor" de | Çözüm 1–3, Kabul 1–2 |
+| C2: "başladı" işareti, kurtarmada çağırma, "bilinmiyor" de | Çözüm 1, 3–6, Kabul 1–2 |
+| B1'in kökü aynı işte | Çözüm 2, Kabul 5 |
 | Önce canlandıran test, canlanmazsa dur | Adım 1 |
-| Meşru ikinci yazma ve yeniden deneme engellenmesin | Çözüm 2 ve 7, Kabul 3 |
-| İçerik loglanmaz, saklanmaz | Kabul 4, adım 2–3 testleri |
+| Meşru ikinci yazma ve yeniden deneme engellenmesin | Çözüm 3 ve 9, Kabul 3 |
+| İçerik loglanmaz, saklanmaz | Kabul 4, G7 |
 
-### ADR-046 eki (taslak; TL onayıyla)
+### ADR-046 eki (taslak; yönetici ayrı commit'ler)
 
-> **Ek (CY, 2026-12):** Arka plan koşusunda yazma çağrısı, `mcp_pending_actions.started_at` tek seferlik doldurulduktan sonra yapılır. Kurtarılan koşu başlamış çağrıyı yinelemez; işlemin sonucunun bilinmediği söylenir. `auto` kipinde sonucu bilinmeyen aracın aynı thread'deki sonraki yazması, araya onaylanmış bir işlem girene kadar onay ister.
+> **Ek (CY, 2026-12-26).** Arka plan koşusunda yazma çağrısı, `mcp_pending_actions.started_at` tek seferlik doldurulduktan sonra yapılır; koşunun checkpoint'i sonraki adımdan önce yazılır (`durability="sync"`). Kurtarılan koşu başlamış çağrıyı yinelemez, sonucun bilinmediğini söyler. `auto` kipinde sonucu bilinmeyen aracın aynı thread'deki sonraki yazması, araya kullanıcının onayladığı bir işlem girene kadar onay ister. Onay kararı yalnız kendi kartının kesintisine, kesinti kimliğiyle verilir (ADR-044); kurtarmada bekleyen başka kart yeniden gösterilir.
+>
+> **Reddedilenler.** Göçsüz yol (karar yazılmışsa başlamış say): gereksiz uyarı verir, kilit sağlamaz. `task_auto_writes`: göreve bağlı, argüman özetiyle meşru ikinci yazmayı durdurur. Ayrı tablo: ikinci kopya. Dış sisteme tekil işlem numarası: hedefin desteğine bağlı. Kararı düz verip yalnız eşleşmeyi denetlemek: alt asistanın kesintisi eski kararı yine alır.
+>
+> **Geri dönüş koşulu.** Bağlı sistemler tekil işlem numarasını yaygın destekler ve geçit bunu taşırsa "bilinmiyor" yerine güvenli yineleme değerlendirilir. `sync` koşu süresini ölçülür biçimde uzatırsa kip yeniden ele alınır; kilit kalır.
