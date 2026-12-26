@@ -134,10 +134,18 @@ async def test_unknown_outcome_warning_reaches_the_embed_window(client, idp, wor
 
 _DOM = """
 function el(tag) {
-  return { tag: tag, kids: [], textContent: "", setAttribute: function () {}, addEventListener: function () {},
-           appendChild: function (k) { this.kids.push(k) } }
+  return { tag: tag, kids: [], textContent: "", setAttribute: function () {},
+           addEventListener: function (_, run) { this.click = run },
+           querySelectorAll: function () { return this.kids },
+           appendChild: function (k) { k.parent = this; this.kids.push(k) },
+           remove: function () { this.parent.kids.splice(this.parent.kids.indexOf(this), 1) } }
 }
 var log = el("div")
+var asked = []
+function ask(action) { asked.push(action.decision) }
+function seen() {
+  return log.kids.map(function (c) { return c.kids.map(function (k) { return [k.className || k.tag, flat(k)] }) })
+}
 function flat(n) { return n.textContent + n.kids.map(flat).join("") }
 """
 
@@ -146,24 +154,29 @@ function flat(n) { return n.textContent + n.kids.map(flat).join("") }
     ("tr", "Bu işlem daha önce yapılmış olabilir. Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi."),
     ("en", "This action may have already been done. The previous attempt timed out and the system did not respond."),
 ])
-async def test_frame_card_shows_unknown_outcome_warning_between_title_and_fields(client, lang, text):
+async def test_frame_card_shows_unknown_outcome_warning_until_the_decision(client, lang, text):
     """CY2 D1 / A7: `frame.js` kartı gerçekten çizer; uyarı başlık ile alanlar arasında, yalnız alan `true` iken."""
     js = (await client.get("/embed/v1/frame.js")).text
     script = (_DOM + 'var document = { documentElement: { lang: process.argv[1] }, createElement: el }\n'
               + js[js.index("  var EN = "):js.index("  var log = ")]
               + js[js.index("  function line("):js.index("  /* Üretilen dosyalar")]
               + "JSON.parse(process.argv[2]).forEach(approvalCard)\n"
-              + "process.stdout.write(JSON.stringify(log.kids.map(function (c) {"
-              + " return c.kids.map(function (k) { return [k.className || k.tag, flat(k)] }) })))")
+              + "var before = seen()\n"
+              + "log.kids.forEach(function (c, i) { c.kids[c.kids.length - 1].kids[i % 2].click() })\n"
+              + "process.stdout.write(JSON.stringify([before, seen(), asked]))")
     base = {"id": "1", "connection": "İK", "tool": "izin", "arguments": {"gun": 3}}
-    actions = [base | {"outcome_unknown_before": True}, base, base | {"outcome_unknown_before": "true"}]
+    risky = base | {"outcome_unknown_before": True}
+    actions = [risky, risky, base, base | {"outcome_unknown_before": "true"}]
     node = shutil.which("node")
     assert node, "node gerekli (pyright kapısıyla aynı araç)"
     proc = await asyncio.create_subprocess_exec(node, "-e", script, lang, json.dumps(actions),
                                                 stdout=asyncio.subprocess.PIPE)
     stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
     assert proc.returncode == 0
-    warned, *others = json.loads(stdout)
+    (warned, _, *others), decided, asked = json.loads(stdout)
     assert [name for name, _ in warned] == ["approval-title", "approval-warning", "dl", "approval-actions"]
     assert warned[1][1] == text
+    # Karar verilince (onay ya da vazgeçme) uyarı kalkar, portal kartıyla aynı
+    assert asked == ["approve", "reject"] * 2
+    assert all([name for name, _ in c] == ["approval-title", "dl", "approval-actions", "approval-done"] for c in decided)
     assert all([name for name, _ in c] == ["approval-title", "dl", "approval-actions"] for c in others)

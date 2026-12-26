@@ -226,13 +226,12 @@
       line(warning, "strong", "", T.unknown[0])
       line(warning, "span", "", T.unknown[1])
     }
-    var dl = document.createElement("dl")
+    var dl = line(card, "dl", "", "")
     Object.keys(action.arguments || {}).forEach(function (k) {
       var v = action.arguments[k]
       line(dl, "dt", "", k)
       line(dl, "dd", "", typeof v === "string" ? v : JSON.stringify(v))
     })
-    card.appendChild(dl)
     var buttons = document.createElement("div")
     buttons.className = "approval-actions"
     ;[["approve", T.approve], ["reject", T.reject]].forEach(function (pair) {
@@ -242,6 +241,7 @@
       b.className = pair[0] === "approve" ? "primary" : "secondary"
       b.addEventListener("click", function () {
         buttons.querySelectorAll("button").forEach(function (x) { x.disabled = true })
+        if (warning) warning.remove()
         line(card, "p", "approval-done", pair[0] === "approve" ? T.approved : T.rejected)
         ask({ id: action.id, decision: pair[0] })
       })
