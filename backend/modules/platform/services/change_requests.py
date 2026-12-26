@@ -44,8 +44,7 @@ class ChangeRequestsService:
             return _found(await uow.approvals.get(request_id))
 
     async def approve(self, actor: Principal, request_id: UUID) -> ChangeRequest:
-        """Uygulayan servis kararı değişiklikle aynı işlemde yazar (CY2 K6); burada istek yeniden okunur. Kararı
-        yazmayan tek tür `agent_action`: yinelenebilir ve görev sürdürme düşerse yeniden onaylanır, kararı burada."""
+        """Uygulayan servis kararı değişiklikle aynı işlemde yazar (CY2 K6); burada yalnızca yeniden okunur."""
         request = await self._pending(actor, request_id)
         if request.requested_by == actor.subject:
             raise AppError("four_eyes_self", 403, "Kendi isteğini onaylayamazsın; başka bir yönetici onaylamalı")
@@ -56,9 +55,9 @@ class ChangeRequestsService:
                 await self._decide(actor, request, ChangeStatus.STALE, exc.message)
             raise
         async with self._scope(actor.tenant_id) as uow:
-            current = _found(await uow.approvals.get(request.id, lock=True))
-            if current.status == ChangeStatus.PENDING:
-                return await uow.approvals.decide(request.id, ChangeStatus.APPROVED, actor.subject, None)
+            current = _found(await uow.approvals.get(request.id))
+        if current.status == ChangeStatus.PENDING:           # kod hatası: sessiz başarı yok
+            raise RuntimeError(f"{request.kind} uygulayanı kararı yazmadı")
         return _require(current, ChangeStatus.APPROVED)      # arada başka türlü sonuçlandıysa başarı değil
 
     async def reject(self, actor: Principal, request_id: UUID, note: str | None) -> ChangeRequest:

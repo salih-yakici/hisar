@@ -1,8 +1,6 @@
-"""CY2 K6 / G9: onaylanan istek türlerinin hepsi kararı değişiklikle aynı işlemde kendisi yazar; tek istisna
-`agent_action` (yinelenebilir; görev sürdürme düşerse yeniden onaylanır, kararı `approve` yazar).
+"""CY2 K6 / G9: onaylanan istek türlerinin hepsi kararı değişiklikle aynı işlemde kendisi yazar.
 
-Portalın gerçek bileşimi dolaşılır: `approve`'un kararı tamamlayan adımı kapatılır, uygulayandan sonra istek hâlâ
-bekliyorsa kararı o yazmıyor demektir. Yeni tür burada senaryosu olmadan eklenemez."""
+Portalın gerçek bileşimi dolaşılır: yalnızca uygulayan çağrılır, ardından istek onaylı olmalıdır. Yeni tür burada senaryosu olmadan eklenemez."""
 from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
 
@@ -143,8 +141,8 @@ CASES: dict[str, tuple[ChangeKind, Callable[..., Awaitable[str]]]] = {
 
 
 @pytest.mark.parametrize("name", CASES)
-async def test_only_the_agent_action_applier_leaves_the_decision_to_approve(client, idp, world, mcp_gw, resolver,
-                                                                           scheduler, monkeypatch, name):
+async def test_every_applier_writes_the_decision_itself(client, idp, world, mcp_gw, resolver, scheduler, monkeypatch,
+                                                        name):
     kind, ask = CASES[name]
     x = SimpleNamespace(client=client, idp=idp, world=world, mcp_gw=mcp_gw, resolver=resolver, t=None)
     request_id = await ask(x)
@@ -161,5 +159,5 @@ async def test_only_the_agent_action_applier_leaves_the_decision_to_approve(clie
     await sign_in(client, idp, claims("u-ikinci"))
     r = await client.post(f"/change-requests/{request_id}/approve", headers=CSRF)
     assert r.status_code == 200, r.text
-    assert (r.json()["kind"], r.json()["status"]) == (kind, "pending" if kind == ChangeKind.AGENT_ACTION else "approved")
+    assert (r.json()["kind"], r.json()["status"]) == (kind, "approved")
     assert registered == {k for k, _ in CASES.values()} == set(ChangeKind)       # kayıtlı her türün senaryosu var

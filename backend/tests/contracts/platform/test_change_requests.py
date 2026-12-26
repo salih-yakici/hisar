@@ -64,18 +64,27 @@ async def _actions(side, request) -> list[str]:
         return [r.action for r in rows]
 
 
-@pytest.mark.parametrize("decides", [True, False], ids=["karari-yazan", "karari-yazmayan"])
-async def test_approve_returns_the_decided_request_and_decides_once(scope, decides):
+async def test_approve_returns_the_decided_request_and_decides_once(scope):
     request = await _request(scope)
-    decided = await _service(scope, _applier(scope, decides=decides)).approve(_reviewer(scope), request.id)
+    decided = await _service(scope, _applier(scope, decides=True)).approve(_reviewer(scope), request.id)
     assert (decided.status, decided.decided_by) == ("approved", "kc-onaylayan")
     if not scope.fake:
         assert (await _actions(scope, request)).count("change.approved") == 1
 
 
+async def test_applier_that_does_not_decide_is_an_error(scope):
+    """Kararı yazmayan uygulayan kod hatasıdır: `approve` onun yerine karar yazmaz, sessizce başarı da dönmez."""
+    request = await _request(scope)
+    with pytest.raises(RuntimeError, match="karar"):
+        await _service(scope, _applier(scope, decides=False)).approve(_reviewer(scope), request.id)
+    assert await _status(scope, request) == "pending"
+    if not scope.fake:
+        assert "change.approved" not in await _actions(scope, request)
+
+
 @pytest.mark.parametrize("closed", [ChangeStatus.REJECTED, ChangeStatus.WITHDRAWN])
 async def test_approve_is_not_successful_when_the_request_was_closed_meanwhile(scope, closed):
-    """`agent_action` yolu: uygulayan bitti, karar yazılmadan istek reddedildi ya da geri çekildi (G9)."""
+    """Uygulayan bitti ama istek onaylı değil, reddedildi ya da geri çekildi: başarı dönmez (G9)."""
     async def close(request):
         async with scope.scope(scope.acme) as uow:
             await uow.approvals.decide(request.id, closed, "kc-baska", "olmaz")
