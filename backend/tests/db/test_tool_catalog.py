@@ -221,13 +221,17 @@ async def test_thread_runs_one_running_per_thread_limit_activity_and_delete(app_
     client.destroy()
 
 
-async def test_cancelled_run_stays_cancelled_when_its_stream_drops(app_sessions, tenants):
-    """CY2 Y5: istemci koşuyu iptal edip akışı kapatır; kopan akışın `interrupted` yazımı iptali ezmez."""
+@pytest.mark.parametrize(("status", "code"), [("cancelled", "cancelled"), ("completed", None),
+                                              ("requires_action", None), ("failed", "agent_busy")])
+async def test_closed_run_keeps_its_result_when_the_stream_drops(app_sessions, tenants, status, code):
+    """CY2 Y5: istemci koşuyu iptal edip akışı kapatır ya da sonucu yazıldıktan sonra, bildirim kuyruğa girerken kopar;
+    kopan akışın `interrupted` yazımı sonucu ve bekleyen onayı ezmez."""
     acme, store = tenants["acme"]["tenant"], PgRunStore(app_sessions)
     run = await store.create(acme, "c" * 24, None, "assistant:x", "running", {"messages": []})
-    await store.update(acme, run.id, "cancelled", error_code="cancelled")
+    action = {"type": "approve_tool_call", "action": {"id": "a1"}} if status == "requires_action" else None
+    closed = await store.update(acme, run.id, status, {"text": "sonuç"}, action, code)
     late = await store.update(acme, run.id, "failed", {"text": ""}, error_code="interrupted")
-    assert (late.status, late.error_code, late.output) == ("cancelled", "cancelled", None)
+    assert late == closed and (late.status, late.error_code, late.required_action) == (status, code, action)
 
 
 async def test_unfinished_run_turns_its_open_writes_into_no_reply(app_sessions, urls, tenants):

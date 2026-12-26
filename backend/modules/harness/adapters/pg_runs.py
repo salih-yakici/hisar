@@ -24,7 +24,7 @@ from hisar_core.json_values import is_object
 from modules.harness.adapters.pg_pending_actions import interrupt_writes
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.assistant import ASSISTANT_PREFIX
-from modules.harness.domain.run import Claimed, Reservation, Run
+from modules.harness.domain.run import ACTIVE, Claimed, Reservation, Run
 from modules.harness.ports import run_job
 from modules.platform.contract import Idempotency, IdempotencyFor
 
@@ -106,7 +106,7 @@ class PgRunStore:
                      required_action: dict[str, Any] | None = None, error_code: str | None = None) -> Run:
         """Koşunun durumu; iptal edilmiş kapsamda da tamamlanır (`Gate.leave` gibi): istemci koptuğunda Starlette isteği
         anyio ile iptal eder, korumasız yazma yarıda kalır, koşu `running` ve açık yazması sonuçsuz görünürdü (CY2).
-        `interrupted` iptal edilmiş koşuya yazılmaz: istemci iptal edip akışı kapatabilir."""
+        `interrupted` yalnız süren koşuya yazılır: istemci iptalden ya da sonuç yazıldıktan sonra da kopabilir."""
         with anyio.CancelScope(shield=True):
             return await self._update(tenant_id, run_id, status, output, required_action, error_code)
         raise RuntimeError("koşu durumu yazılmadı")     # kapsam hiç iptal edilmez: buraya düşülmez (tip denetimi)
@@ -116,7 +116,7 @@ class PgRunStore:
         async with tenant_session(self._sessions, tenant_id) as s:
             if error_code == INTERRUPTED:
                 now = await _find(s, tenant_id, run_id, " FOR UPDATE")
-                if now is not None and now.status == AgentRunStatus.CANCELLED:
+                if now is not None and now.status not in ACTIVE:
                     return now
             row = (await s.execute(text(f"""
                 UPDATE runs SET status = :st, output = coalesce(CAST(:o AS jsonb), output),
