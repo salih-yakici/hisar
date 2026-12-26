@@ -7,7 +7,8 @@ from uuid import uuid4
 
 import pytest
 
-from modules.conversations.contract import ChatAnswer, ChatFile, ChatUsage, PendingActionInfo
+from hisar_core.errors import AppError
+from modules.conversations.contract import ChatAnswer, ChatFile, ChatProgress, ChatStep, ChatUsage, PendingActionInfo
 from tests.contracts.core.fakes import now
 
 from .conftest import CSRF
@@ -180,3 +181,75 @@ async def test_frame_card_shows_unknown_outcome_warning_until_the_decision(clien
     assert asked == ["approve", "reject"] * 2
     assert all([name for name, _ in c] == ["approval-title", "dl", "approval-actions", "approval-done"] for c in decided)
     assert all([name for name, _ in c] == ["approval-title", "dl", "approval-actions"] for c in others)
+
+
+@pytest.mark.parametrize("issue", ["done", "no_reply"])
+async def test_stream_error_frame_carries_the_write_row_only(client, idp, world, gateway, assistants, monkeypatch,
+                                                             issue):
+    """CY2 Y7: yazmadan sonra hata alan pencere akışı `write` satırını taşır; öteki ayrıntı ve iç ileti süzülür."""
+    _, a, key = await _ready(client, idp, world, gateway)
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    write = {"field": "write", "issue": issue}
+
+    async def fails(*_args, **_kwargs):
+        yield ChatProgress(ChatStep("izin_talebi_olustur", {}, True))
+        raise AppError("model_timeout", 504, "iç ileti", [{"field": "rule", "issue": "X"}, write])
+
+    monkeypatch.setattr(assistants, "stream", fails)
+    r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "izin aç"}]},
+                          headers=auth)
+    assert json.loads(r.text.split("\n\n")[-2][6:]) == {"type": "error", "code": "model_timeout", "details": [write]}
+
+
+_WINDOW = """
+var ids = {}, sent = false
+var document = { documentElement: { lang: process.argv[1] }, createElement: page, getElementById: function (id) {
+  return ids[id] || (ids[id] = page(id)) } }
+function page(tag) {
+  var n = { tag: tag, kids: [], on: {}, textContent: "", value: "Aç", setAttribute: function () {}, focus: function () {},
+            removeAttribute: function () {}, addEventListener: function (name, run) { n.on[name] = run },
+            appendChild: function (k) { n.kids.push(k); k.parent = n },
+            remove: function () { if (n.parent) n.parent.kids.splice(n.parent.kids.indexOf(n), 1) } }
+  return n
+}
+var location = { search: "?t=hes_x", pathname: "/" }, history = { replaceState: function () {} }
+var window = { addEventListener: function () {} }
+var fetch = async function (path) {
+  if (path === "/embed/v1/session") return { ok: true, json: async function () { return {} } }
+  return { ok: true, body: { getReader: function () { return { read: async function () {
+    if (sent) return { done: true }
+    sent = true
+    return { value: new TextEncoder().encode("data: " + process.argv[2] + "\\n\\n") } } } } } }
+}
+"""
+
+
+@pytest.mark.parametrize(("lang", "issue", "text"), [
+    ("tr", "done", "İşlem yapıldı, sonrasında bir sorun oluştu. Aynı işlemi yeniden isteme."),
+    ("tr", "no_reply", "Sistemden cevap gelmedi, işlem yapılmış olabilir. Aynı işlemi hemen yeniden isteme."),
+    ("en", "done", "The action was done, but something went wrong afterwards. Don't request the same action again."),
+    ("en", "no_reply", "The system did not respond; the action may have been done. Don't request it again right away."),
+])
+async def test_frame_says_what_happened_to_the_write_when_the_answer_fails(client, lang, issue, text):
+    """CY2 Y7: `frame.js` bütünüyle koşar. Genel "tekrar dene" metni yerine yazmanın sonucu gösterilir; kurumun ret
+    metni aynen kalır, sonuç ayrı kutudadır; yazmasız hata bugünkü gibi."""
+    js = (await client.get("/embed/v1/frame.js")).text
+    script = (_WINDOW + ";" + js + "\ndocument.getElementById('form').on.submit({ preventDefault: function () {} })\n"
+              + "setTimeout(function () { process.stdout.write(JSON.stringify(document.getElementById('log').kids"
+              + ".filter(function (k) { return k.className === 'msg err' })"
+              + ".map(function (k) { return k.textContent }))) }, 50)")
+    write, tenant = {"field": "write", "issue": issue}, {"field": "message", "issue": "tenant"}
+
+    async def shown(**error):
+        node = shutil.which("node")
+        assert node, "node gerekli (pyright kapısıyla aynı araç)"
+        proc = await asyncio.create_subprocess_exec(node, "-e", script, lang, json.dumps({"type": "error"} | error),
+                                                    stdout=asyncio.subprocess.PIPE)
+        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
+        assert proc.returncode == 0
+        return json.loads(stdout)
+
+    assert await shown(code="model_timeout", details=[write]) == [text]
+    assert await shown(code="content_blocked", message="Kurum metni.", details=[tenant, write]) == ["Kurum metni.", text]
+    (plain,) = await shown(code="model_timeout")
+    assert plain in ("Bir sorun oluştu; tekrar dene.", "Something went wrong; try again.")

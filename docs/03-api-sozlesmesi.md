@@ -1223,10 +1223,12 @@ POST /embed/v1/chat       Authorization: Bearer <belirteç> {messages, action?: 
           → {answer, sources: [{n, filename, heading_path, page_from}], pending_action?, action?, files: [{id, name, size}]}
 POST /embed/v1/chat/stream  aynı gövde → text/event-stream: delta {text} · step {tool, ok} ·
           done {answer, sources, pending_action?, action?, files} · error {code, message?, details?}
-          error.details yalnızca koruma engelinin tarafı: [{field: "side", issue: "input" | "output"}]
+          error.details yalnızca şunlardır: koruma engelinin tarafı [{field: "side", issue: "input" | "output"}]
           (input: ziyaretçinin iletisi, output: asistanın cevabı) ve kurumun ret metni işareti
           {field: "message", issue: "tenant"}; message yalnızca bu işaretle (content_blocked) gelir ve kurumun
-          koruma profilinde yazdığı ret metnidir (KYR); kural adı ve iç mesaj çerçevede yok, ayrıntı yoksa alan yok
+          koruma profilinde yazdığı ret metnidir (KYR); yazmadan sonraki hatada {field: "write", issue: "done" |
+          "no_reply"} (CY2): işlem yapıldı / yapılmış olabilir, pencere bunu kendi metniyle söyler; kural
+          adı ve iç mesaj çerçevede yok, ayrıntı yoksa alan yok
 GET  /embed/v1/files/{id} Authorization: Bearer <belirteç> → üretilen dosya (yalnızca bu oturumun; yoksa file_not_found)
 GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, theme?, title?, lang?})
 ```

@@ -18,6 +18,8 @@
     approval: "Your approval is needed: {tool}", approve: "Approve", reject: "Cancel",
     via: "Sub-assistant {name} wants to do this",
     unknown: ["This action may have already been done.", " The previous attempt timed out and the system did not respond."],
+    wrote: { done: "The action was done, but something went wrong afterwards. Don't request the same action again.",
+      no_reply: "The system did not respond; the action may have been done. Don't request it again right away." },
     approved: "Approved", rejected: "Cancelled", files: "Files", download: "Download",
     renewing: "Renewing the session…", generic: "Something went wrong; try again.",
     dry: "DRY RUN: {tools} was not sent to the real system (preview).",
@@ -40,6 +42,8 @@
     approval: "Onayın gerekiyor: {tool}", approve: "Onayla", reject: "Vazgeç",
     via: "Alt asistan {name} bunu yapmak istiyor",
     unknown: ["Bu işlem daha önce yapılmış olabilir.", " Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi."],
+    wrote: { done: "İşlem yapıldı, sonrasında bir sorun oluştu. Aynı işlemi yeniden isteme.",
+      no_reply: "Sistemden cevap gelmedi, işlem yapılmış olabilir. Aynı işlemi hemen yeniden isteme." },
     approved: "Onaylandı", rejected: "Vazgeçildi", files: "Dosyalar", download: "İndir",
     renewing: "Oturum yenileniyor…", generic: "Bir sorun oluştu; tekrar dene.",
     dry: "KURU ÇALIŞTIRMA: {tools} gerçek sisteme gönderilmedi (önizleme).",
@@ -85,6 +89,8 @@
       return d && d.field === "side" && (d.issue === "input" || d.issue === "output")
     })[0]
     e.side = side ? side.issue : null
+    var write = details.filter(function (d) { return d && d.field === "write" })[0]
+    e.write = write ? T.wrote[write.issue] : null          // yazmadan sonraki hata (CY2)
     var tenant = details.some(function (d) { return d && d.field === "message" && d.issue === "tenant" })
     e.tenant = tenant && typeof err.message === "string" && err.message.trim() ? err.message : null
     return e
@@ -188,15 +194,11 @@
     ;(text.match(/\[(\d+)\]/g) || []).forEach(function (m) { cited[m.slice(1, -1)] = true })
     var used = (data.sources || []).filter(function (s) { return cited[String(s.n)] })
     if (used.length) {
-      var ol = document.createElement("ol")
-      ol.className = "sources"
+      var ol = line(el, "ol", "sources", "")
       ol.setAttribute("aria-label", T.sources)
       used.forEach(function (s) {
-        var li = document.createElement("li")
-        li.textContent = "[" + s.n + "] " + sourceLabel(s)
-        ol.appendChild(li)
+        line(ol, "li", "", "[" + s.n + "] " + sourceLabel(s))
       })
-      el.appendChild(ol)
     }
   }
 
@@ -286,10 +288,7 @@
   function ask(action) {
     send.disabled = true
     input.disabled = true
-    var typing = document.createElement("p")
-    typing.className = "typing"
-    typing.textContent = T.typing
-    log.appendChild(typing)
+    var typing = line(log, "p", "typing", T.typing)
     log.scrollTop = log.scrollHeight
     var live = null
     var raw = ""
@@ -343,7 +342,8 @@
       var blocked = e.code === "content_blocked" &&
         (e.tenant || (e.side && MESSAGES["content_blocked_" + e.side]))
       var known = blocked || MESSAGES[e.code]
-      bubble("err", known || (typeof e.detail === "string" && e.detail.slice(0, 300)) || T.generic)
+      if (known || !e.write) bubble("err", known || (typeof e.detail === "string" && e.detail.slice(0, 300)) || T.generic)
+      if (e.write) bubble("err", e.write)
     }).then(function () {
       if (pendingRetry) return
       send.disabled = false
