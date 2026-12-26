@@ -68,6 +68,9 @@ class TaskFire:
                 return "missing"
             if not task.enabled:
                 return "skipped"
+            last = await uow.tasks.history(task_id, 1)
+            if last and last[0].id != task.last_run_id:     # önceki deneme koşuyu açtı, kaydetmeden düştü (CY2)
+                await uow.tasks.record_fire(task_id, last[0].id)
             stopped = await self._limits_stop(uow, task)
             if stopped is not None:
                 return stopped

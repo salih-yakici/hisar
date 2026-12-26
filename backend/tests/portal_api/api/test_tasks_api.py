@@ -3,6 +3,7 @@ satırla tutarlı; tetikte sahibi / asistan / erişim / üst üste hata / günl�
 kimliği ve gruplarıyla, görev kimlikli anahtarla başlar."""
 import uuid
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 from prometheus_client import REGISTRY
@@ -152,6 +153,21 @@ async def test_recovered_trigger_keeps_one_run_even_if_the_task_was_edited(clien
     assert await fire.fire(t.id, tid, trigger="sched-1") == "started" and len(runs.started) == 1
     assert "task.changed_after_start" in caplog.text and "Gizli" not in caplog.text
     assert await fire.fire(t.id, tid, trigger="sched-2") == "started" and len(runs.started) == 2      # sonraki tetik
+
+
+@pytest.mark.parametrize("stop", ["daily_limit", "awaiting"])
+async def test_recovered_trigger_records_its_run_even_when_it_is_now_skipped(client, idp, world, scheduler, stop):
+    """CY2 K1: süreç koşuyu açıp kaydetmeden düştü; koşu günlük sınırı doldurduysa ya da onayda bekliyorsa kurtarılan
+    tetik ikinci koşu açmaz ama ilkini görevin son koşusu olarak kaydeder."""
+    t, _, task = await _task(client, world, idp, scheduler)
+    world.team_ids[t.id] = "team-acme"
+    tid, runs = uuid.UUID(task["id"]), _Runs()
+    first = {"tenant": t.id, "task": tid, "id": uuid.uuid4(), "at": datetime.now(UTC),
+             **({"status": "interrupted", "action": {"id": "a1"}} if stop == "awaiting" else {"status": "running"})}
+    others = [{**first, "task": uuid.uuid4(), "id": uuid.uuid4()} for _ in range(199)] if stop == "daily_limit" else []
+    world.__dict__.setdefault("task_runs", []).extend([*others, first])         # kurumun günlük sınırı 200
+    assert await TaskFire(world, scheduler, _Keys(), runs).fire(t.id, tid, trigger="sched-1") == "skipped"
+    assert runs.started == [] and world.agent_tasks[tid][1].last_run_id == first["id"]
 
 
 async def test_fire_pauses_and_notifies_when_owner_gone_or_failing(client, idp, world, scheduler):
