@@ -281,7 +281,47 @@ async def test_background_run_is_queued_with_sealed_key_and_one_worker_executes(
     assert seen == [(API.key, True, False, {"a.csv": b"1,2"})]
     assert rid not in store.exec and not store.rows[rid].durable                          # anahtar ve dosya silindi
     assert await svc.execute_queued(API.tenant_id, rid) == "skipped"                      # ikinci kez yürümez
-    assert notified == ["completed"]
+    assert notified == ["completed"] * 2        # kurtarma bildirimi tamamlar; tekilliği webhook kaynağı sağlar (CY2 K3)
+
+
+async def test_worker_that_dies_before_the_notice_leaves_it_to_recovery_once():
+    """CY2 K3: sonuç yazıldı, bildirimden önce işçi düştü → kurtarma bildirir; bildirimden sonra düştüyse yinelemez.
+    Görev sahibinin bildirimi de aynı yoldan. İptal edilen koşu bildirilmez."""
+    store, hooks, finished, tid = Store(), Hooks(), [], uuid.uuid4()
+    hooks.subs |= {"run.failed": hooks.subs["run.completed"]}
+
+    async def handle(caller, body, **kw):
+        return await runner(ScriptedModel(answer("Bitti."))).handle(caller, body, **kw)
+
+    async def dies(*_):
+        raise asyncio.CancelledError
+
+    async def task_finished(run):
+        finished.append(run.status)
+
+    async def authenticated(key):
+        return replace(PORTAL, key=key, purpose="task", task_id=str(tid))
+
+    def worker(notify, authenticate=authenticated):
+        return RunService(store, handle, Limits(), generated_files(), CRYPTO, notify, authenticate, None, task_finished)
+    alive, body = WebhookNotifier(hooks).run_changed, {"model": "assistant:jira-asistani", "input": "x",
+                                                       "background": True}
+    task = replace(PORTAL, purpose="task", task_id=str(tid))
+
+    async def queued():
+        return uuid.UUID((await worker(alive).start(task, body)).run["id"])
+    rid = await queued()
+    with pytest.raises(asyncio.CancelledError):
+        await worker(dies).execute_queued(API.tenant_id, rid)
+    assert store.rows[rid].status == "completed" and hooks.deliveries == {} and finished == []
+    for _ in range(2):
+        assert await worker(alive).execute_queued(API.tenant_id, rid) == "skipped"
+    (sent,) = hooks.deliveries.values()
+    assert sent["event"] == "run.completed" and sent["payload"]["data"]["run_id"] == str(rid)
+    assert set(finished) == {"completed"}                             # e-posta işi kendi kimliğiyle tekil (notify_job)
+    cancelled = await queued()
+    await worker(alive).cancel(task, cancelled)
+    assert await worker(alive).execute_queued(API.tenant_id, cancelled) == "skipped" and len(hooks.deliveries) == 1
 
 
 async def test_task_run_is_queued_in_task_channel_with_task_id():
@@ -559,12 +599,15 @@ async def test_embed_write_needs_tenant_switch_and_visitor_identity():
 class Hooks:
     def __init__(self, url="https://ornek.test/hook"):
         self.subs = {"run.completed": [uuid.uuid4()]}
-        self.deliveries, self.url, self.records, self.suspend = {}, url, [], False
+        self.deliveries, self.url, self.records, self.suspend, self.sources = {}, url, [], False, set()
 
     async def subscribers(self, tenant_id, event):
         return self.subs.get(event, [])
 
     async def add_delivery(self, tenant_id, webhook_id, event, payload, source_key=None):
+        if source_key is not None and (webhook_id, event, source_key) in self.sources:
+            return None                                               # göç 0113 tekil dizini
+        self.sources.add((webhook_id, event, source_key))
         did = uuid.uuid4()
         self.deliveries[did] = {"event": event, "payload": payload, "attempts": 0, "status": "pending",
                                 "webhook_id": webhook_id, "url": self.url, "secret": "whsec_x" * 4,

@@ -188,6 +188,9 @@ class RunService:
         if claimed == "busy":
             return "busy"
         if claimed is None:                   # iptal edildi, bitti ya da kuyruk koşusu değil
+            settled = await self._store.find(tenant_id, run_id)
+            if settled is not None:           # sonuç yazıldı, işçi bildirimden önce düştü: bildirim tamamlanır (tekil)
+                await self.settle(settled)
             return "skipped"
         run = claimed.run
         try:

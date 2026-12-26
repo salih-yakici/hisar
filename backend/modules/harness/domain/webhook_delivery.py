@@ -38,6 +38,13 @@ def call_outcome_source(call_id: str) -> str:
     return f"{CallOutcomeRecorded.NAME}:{call_id}"
 
 
+def run_source(run: dict[str, Any]) -> str:
+    """Koşu olayının kaynak anahtarı: koşu, durum ve onayda bekleyen işlem. Kurtarılan iş aynı bildirimi ikinci kez
+    açmaz; aynı koşunun sonraki onayı yeni bir olaydır (CY2)."""
+    action: dict[str, Any] = (run.get("required_action") or {}).get("action") or {}
+    return f"run:{run['id']}:{run['status']}:{action.get('id') or ''}"
+
+
 def source_payload(event: str, source_key: str, data: dict[str, Any]) -> dict[str, Any]:
     """Olay kaynaklı teslimin gövdesi (ADR-100, ADR-048 eki): içeriksiz, kimliği kaynaktan türetilir — aynı olay her
     yeniden denemede aynı `id` (müşterinin `Idempotency-Key`'i) taşır."""
