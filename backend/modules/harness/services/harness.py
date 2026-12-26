@@ -47,7 +47,7 @@ from modules.harness.services.answer_checks import (
     HINT_NOTE,
     HINTS,
     WRITE_CLAIMS,
-    executed_write,
+    attempted_write,
     honest_answer,
     produced_file,
     response_problem,
@@ -102,7 +102,8 @@ class _SubTaskArgs(BaseModel):
 def delegate_tool(schema: dict[str, Any], run: Callable[[dict[str, Any], str], Awaitable[str | ToolMessage]], *,
                   subtask: bool = False) -> BaseTool:
     """`ask_assistant` (ADR-047), `sub_task` (AM3): şema aynen modele, çağrı kimliği enjekte (`InjectedToolCallId`).
-    Alt koşu yazma yürüttüyse sonuç işaretli araç iletisidir (`marked_message`, YI K6); çerçeve aynen geçirir."""
+    Alt koşunun sonucu araç iletisidir (`marked_message`): yürütülmüş (YI K6) ve sonucu bilinmeyen (CY) yazma işaretli,
+    yazma yoksa işaretsiz; düz metin yalnız başlatılamayan çağrının sonucu. Çerçeve iletiyi aynen geçirir."""
     fn = schema["function"]
 
     async def _call(tool_call_id: str, **args: Any) -> str | ToolMessage:
@@ -239,7 +240,7 @@ class HisarMiddleware(AgentMiddleware):
         problem = response_problem(last, limited=limited, file_made=produced_file(request.messages),
                                    write_path=self._write_path or unknown,
                                    wrote=self._write_path and not unknown and (
-                                       self._proposed() or executed_write(request.messages)))
+                                       self._proposed() or attempted_write(request.messages)))
         self._on_event("model", {"ms": int((time.monotonic() - started) * 1000),
                                  "tokens": int(usage.get("total_tokens") or 0), "fallback": fallback_used,
                                  "tools": len(last.tool_calls) if last is not None else 0,

@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from hisar_core.json_values import is_object
 from modules.harness.services.approval_check import WRITE_INTERRUPTED
@@ -134,15 +134,22 @@ def executed_write(messages: Sequence[BaseMessage]) -> bool:
 
 
 def unknown_write(messages: Sequence[BaseMessage]) -> bool:
-    """Konuşmanın son yazmasının sonucu bilinmiyor mu (CY). Aynı turda biri yürütülmüş, biri bilinmeyen iki yazmada
-    evet: "açtım" sözü hangisi için belli olmaz. Sonraki turda yürütülen yazma bilinmeyeni kapatır."""
+    """Bu koşunun (son kullanıcı iletisinden sonrası) son yazmasının sonucu bilinmiyor mu (CY). Aynı turda biri
+    yürütülmüş, biri bilinmeyen iki yazmada evet: "açtım" sözü hangisi için belli olmaz. Sonraki turda yürütülen yazma
+    bilinmeyeni kapatır; kullanıcı sonradan kontrol ettirirse yeni koşunun cevabı uyarıyla değişmez."""
     marks: set[str] = set()
     for m in reversed(messages):
         if isinstance(m, ToolMessage):
             marks |= WRITE_MARKS & m.additional_kwargs.keys()
-        elif marks:
+        elif marks or isinstance(m, HumanMessage):
             break
     return UNKNOWN_WRITE in marks
+
+
+def attempted_write(messages: Sequence[BaseMessage]) -> bool:
+    """Konuşmada yürütülmüş ya da sonucu bilinmeyen yazma var mı: sonraki koşunun yazma sözü iddia sayılmaz (CY)."""
+    return executed_write(messages) or any(isinstance(m, ToolMessage) and UNKNOWN_WRITE in m.additional_kwargs
+                                           for m in messages)
 
 
 def response_problem(message: AIMessage | None, *, limited: bool, file_made: bool = True, write_path: bool = False,

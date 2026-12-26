@@ -111,7 +111,7 @@ class GatewayChatModel(BaseChatModel):
         gateway: ModelGateway = self.gateway
         response = await gateway.complete(self._caller(kwargs), self._body(messages, kwargs.get("tools")))
         message = response["choices"][0]["message"]
-        ai = from_openai(message)
+        ai = from_openai(message, _call_ids(messages))
         ai.usage_metadata = _usage(response.get("usage") or {})
         return ChatResult(generations=[ChatGeneration(message=ai)])
 
@@ -129,12 +129,13 @@ class GatewayChatModel(BaseChatModel):
                 yield piece
         final = acc.message()
         calls: list[dict[str, Any]] = final.get("tool_calls") or []
+        used = _call_ids(messages)
         # İletinin son parçası çerçevenin alanıyla işaretli (`chunk_position="last"`): akış iletinin bittiğini ve araç
         # çağrısıyla bitip bitmediğini buradan okur (RM, ilk araç turunda metni tutma)
         yield ChatGenerationChunk(message=AIMessageChunk(
             content="",
             tool_call_chunks=[{"name": c["function"]["name"], "args": c["function"].get("arguments") or "",
-                               "id": _call_id(c), "index": i} for i, c in enumerate(calls)],
+                               "id": _call_id(c, used), "index": i} for i, c in enumerate(calls)],
             usage_metadata=_usage(acc.usage), chunk_position="last"))
 
 
@@ -164,21 +165,32 @@ def to_openai(m: BaseMessage) -> dict[str, Any]:
     return {"role": "user", "content": content}
 
 
-def _call_id(call: dict[str, Any]) -> str:
-    """Modelin çağrı kimliği; vermediyse tekil kimlik (CY): işlem kaydı thread'de çağrı kimliğiyle tekildir, her turda
-    yinelenen sıra numarası yeni işlemi eskisi sanırdı."""
-    return call.get("id") or f"call_{uuid.uuid4().hex}"
+def _call_ids(messages: Sequence[BaseMessage]) -> set[str]:
+    """Konuşmada geçmiş çağrı kimlikleri."""
+    return {c["id"] for m in messages if isinstance(m, AIMessage) for c in (*m.tool_calls, *m.invalid_tool_calls)
+            if c["id"]}
 
 
-def from_openai(message: dict[str, Any]) -> AIMessage:
+def _call_id(call: dict[str, Any], used: set[str]) -> str:
+    """Modelin çağrı kimliği; vermediyse ya da konuşmada geçmiş bir kimliği (`used`) yinelediyse tekil kimlik (CY):
+    işlem kaydı thread'de çağrı kimliğiyle tekildir, yinelenen kimlik yeni işlemi eskisi sanırdı."""
+    call_id = str(call.get("id") or "")
+    if not call_id or call_id in used:
+        call_id = f"call_{uuid.uuid4().hex}"
+    used.add(call_id)
+    return call_id
+
+
+def from_openai(message: dict[str, Any], used: set[str] | None = None) -> AIMessage:
     """Geçersiz argüman (JSON değil ya da nesne değil) sessizce `{}` olmaz: `invalid_tool_calls`'a gider, harness
     modelden düzeltmesini ister (ADR-050)."""
     calls: list[ToolCall] = []
     invalid: list[InvalidToolCall] = []
+    used = set() if used is None else used
     for c in message.get("tool_calls") or ():
         fn: dict[str, Any] = c.get("function") or {}
         raw = fn.get("arguments")
-        call_id = _call_id(c)
+        call_id = _call_id(c, used)
         try:
             args = raw if is_object(raw) else json.loads(raw or "{}")
         except json.JSONDecodeError:

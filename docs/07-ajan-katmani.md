@@ -689,7 +689,8 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
   `failed`, logda yalnız `decision: outcome_unknown`. Çağrı bitip sonucu checkpoint'e girmeden ya da kesin hatası
   kaydedildikten hemen sonra düşen koşu da "bilinmiyor" der (temkinli yön).
 - **Cevap:** model yine de "açtım" derse yeniden çağırma ipucu verilmez, cevap sabit uyarı olur (`answer_checks.py`,
-  iç işaret `hisar_unknown_write`; alt asistan, alt görev ve plandan köke taşınır, dış dökümden ayıklanır).
+  iç işaret `hisar_unknown_write`; alt asistan, alt görev ve plandan köke taşınır, dış dökümden ayıklanır). İşaret
+  yalnız yazmanın yapıldığı koşuda etkilidir: kullanıcı sonradan kontrol ettirirse yeni koşunun cevabı değişmez.
 - **`auto` onaya düşer:** aynı thread'de o aracın sonucu bilinmeyen onaysız yazması varsa sonraki yazma kart açar; bunu
   yalnız kullanıcının (API'de istemcinin) onayladığı ve başarıyla çalışan bir işlem kaldırır. Onay yolu yoksa çağrı
   yapılmaz, koşu sürer.
@@ -700,9 +701,15 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
   yeniden yürümez, kalan thread'i saklama süpürmesi toplar (24 saat). Onayda duran koşunun ve kalıcı thread'in durumu
   kalır; sonucu `runs`'a yazmayan yollar (portal, sohbet tamamlama, akış) thread'i hemen siler.
 - **Checkpoint sırası:** arka plan koşusu `durability="sync"` ile koşar: modelin turu kaydedilmeden araç başlamaz, çağrı
-  kimliği kurtarmada aynı kalır. Model kimlik vermezse tekil kimlik üretilir (`gateway_model.py`).
+  kimliği kurtarmada aynı kalır. Model kimlik vermezse ya da konuşmada geçmiş bir kimliği yinelerse tekil kimlik
+  üretilir (`gateway_model.py`).
 - **Kapsam dışı:** kademe 3–4 görevin onaysız yazması kendi tekrar korumasını kullanır; bellek ve plan kartı dış sisteme
   gitmez.
+- **Bilinen sınırlar:** (1) kalıcı thread'de istek sürecindeki koşuda (`wait` / `stream`) süreç düşüp yarım kalan
+  otomatik yazmayı sonraki koşu bilmez: koşu kurtarılmaz, satır `approved` kalır, sonraki yazma onaya düşmez. (2) Arka
+  plan koşusu 24 saatten uzun süre kurtarılamazsa durumu süpürülür ve koşu baştan yürür; önceki otomatik yazması
+  yinelenebilir. (3) Yinelenen çağrı kimliği yalnız modele giden konuşmada aranır; özetle silinmiş turun kimliği
+  yinelenirse yeni işlem eskisi sanılır ve yazma yapılmaz.
 
 ## Alt görev (AM3, ADR-083)
 

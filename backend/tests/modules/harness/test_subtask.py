@@ -231,7 +231,7 @@ async def test_record_mode_returns_subtask_live_reads():
 
 
 def _spy_executed(monkeypatch):
-    """Kökün ara katmanının gördüğü iletiler (`executed_write` olduğu gibi çalışır, yalnızca girdisi kaydedilir)."""
+    """Kökün ara katmanının gördüğü iletiler (`attempted_write` olduğu gibi çalışır, yalnızca girdisi kaydedilir)."""
     from modules.harness.services import harness
 
     seen: list[list] = []
@@ -239,8 +239,8 @@ def _spy_executed(monkeypatch):
     def spy(messages):
         seen.append(list(messages))
         return original(messages)
-    original = harness.executed_write
-    monkeypatch.setattr(harness, "executed_write", spy)
+    original = harness.attempted_write
+    monkeypatch.setattr(harness, "attempted_write", spy)
     return seen
 
 

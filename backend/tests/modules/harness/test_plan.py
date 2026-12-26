@@ -35,11 +35,12 @@ def skill(slug="kayit", scope=("connections_write",)):
     return Skill(slug, slug, "Genel", f"{slug} yöntemi", "YÖNTEM", kind="task", tool_scope=scope)
 
 
-def build(model, definition=PLAN_DEF, *, limits=None, pending=None, client=None, saver=SAVER, skills=(skill(),)):
+def build(model, definition=PLAN_DEF, *, limits=None, pending=None, client=None, saver=SAVER, skills=(skill(),),
+          fallback=None):
     return AgentRunner(model, limits or Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                        Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {k.slug: k for k in skills},
                        Dir(), client or Client(), pending=pending or Pending(), checkpoints=checkpoints_of(saver),
-                       model_context=lambda role: 16384)
+                       model_context=lambda role: 16384, model_fallback=lambda role: fallback)
 
 
 def plan(*steps, assumptions=(), questions=(), goal="Bülten raporu"):

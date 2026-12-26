@@ -195,11 +195,14 @@ class PlanWorld:
     def __init__(self, definition=PLAN_DEF):
         self.definition = replace(definition, plan_approval=definition is not PLAN_DEF)
         self.client, self.pending, self.saver = Client(), Pending(), InMemorySaver()
+        self.limits, self.fallback = {}, None              # ek kısıtlar ve yedek model adı
 
     async def handle(self, model, action=None, kind="approve", **kw):
         meta = {"hisar_action": {"id": action, "decision": kind}} if action else {}
         out = await build(model, self.definition, pending=self.pending, client=self.client,
-                          saver=self.saver).handle(PORTAL, ask("Rapor", **meta), durable=True, **kw)
+                          saver=self.saver, fallback=self.fallback,
+                          limits=Limits(mcp_action_ttl_s=900, **self.limits)).handle(
+                              PORTAL, ask("Rapor", **meta), durable=True, **kw)
         self.text = out.body["choices"][0]["message"]["content"]
         return out.body["metadata"]
 

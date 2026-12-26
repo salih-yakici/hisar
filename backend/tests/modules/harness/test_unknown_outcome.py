@@ -35,6 +35,7 @@ AUTO = replace(CRM, api_write="auto", api_auto_tools=("kayit_ac",))
 WARNING = "İşlem sırasında kesinti oldu, sonucu bilinmiyor; yeniden istemeden önce hedef sistemden kontrol et"
 CRASH = (NodeCancelledError, asyncio.CancelledError, ConnectionResetError)
 WRITE = tool_call("crm__kayit_ac", ARGS, cid="w1")
+RETRIES = {"agent_empty_retries": 2, "agent_fallback_enabled": 1}
 
 
 class Dies(Client):
@@ -268,6 +269,20 @@ async def test_calls_without_an_id_are_separate_writes(stream):
     assert from_openai(broken).invalid_tool_calls[0]["id"] != from_openai(broken).invalid_tool_calls[0]["id"]
 
 
+@pytest.mark.parametrize("stream", [False, True])
+async def test_repeated_call_ids_are_separate_writes(stream):
+    """Her turda aynı kimliği veren model: ikinci yazma ilkinin kaydına takılmaz; aynı turdaki eş kimlikler de ayrı."""
+    world = world_of(True, False)
+    world.stream = stream
+    both = tool_call(world.tool, {"ad": "2"}, cid="w1")
+    both["tool_calls"] += tool_call(world.tool, {"ad": "3"}, cid="w1")["tool_calls"]
+    await world.handle(ScriptedModel(tool_call(world.tool, {"ad": "1"}, cid="w1"), both, answer("Bitti.")),
+                       run_id=uuid.uuid4(), durable=True)
+    assert sorted(c[2]["ad"] for c in world.client.calls) == ["1", "2", "3"]
+    ids = [r[3] for r in world.pending.rows.values()]
+    assert ids[0] == "w1" and len(set(ids)) == 3
+
+
 # --- checkpoint sırası ---------------------------------------------------------------------------------------------------
 class Slow(InMemorySaver):
     """Yavaş kayıt; süreç içi iptal yazımı bitirir, `kill` bitirmez: ölçülen, araç başlarken süren yazım sayısı."""
@@ -373,7 +388,9 @@ async def test_automatic_call_that_already_has_a_card_goes_the_card_way():
 @PATHS
 @pytest.mark.parametrize("claim", ["Talebi açtım.", "Talebiniz oluşturuldu.", "Onayını bekliyorum."])
 async def test_claim_after_an_unknown_write_becomes_the_warning(claim, auto, nested):
+    """Yeniden deneme hakkı ve yedek model varken de: ikisi de yazmayı yeniden isteten ipucuyla çalışırdı."""
     world, rid = world_of(auto, nested), uuid.uuid4()
+    world.limits, world.fallback = RETRIES, "yedek"
     action = await crash(world, auto, nested, rid)
     model = ScriptedModel(*[answer(claim) for _ in range(6)])
     await recover(world, action, rid, model)
@@ -385,6 +402,7 @@ async def test_claim_after_an_unknown_write_becomes_the_warning(claim, auto, nes
 
 async def test_plan_step_with_an_unknown_write_marks_the_root_answer():
     world, rid = PlanWorld(), uuid.uuid4()
+    world.limits, world.fallback = RETRIES, "yedek"
     write = tool_call("jira__createJiraIssue", {"n": 1}, cid="w1")
     card = (await world.handle(ScriptedModel(PLAN_CALL, plan(step("Kaydı aç", id="a", skill="kayit")), write),
                                run_id=rid))["pending_action"]
@@ -406,6 +424,37 @@ async def test_truthful_answer_and_later_executed_write_are_left_alone():
                                thread=thread))["pending_action"]["id"]
     await world.decide(card, model=ScriptedModel(answer("Talebi açtım.")), run_id=uuid.uuid4(), durable=True)
     assert world.text == "Talebi açtım."
+
+
+@pytest.mark.parametrize("definition", [AUTO, APPROVE])
+async def test_answer_of_a_later_run_is_not_replaced_after_a_check(definition):
+    """Kullanıcı sonradan kontrol ettirdi: "bilinmiyor" işareti yazmanın yapıldığı koşuda kalır."""
+    world, rid, thread = world_of(True, False), uuid.uuid4(), str(uuid.uuid4())
+    await crash(world, True, False, rid, thread)
+    await recover(world, None, rid, ScriptedModel(answer("Talebi açtım.")), thread=thread)
+    assert world.text == WARNING + "."
+    world.definition, world.limits = definition, RETRIES
+    model = ScriptedModel(answer("Kontrol ettim: talebiniz oluşturuldu."))
+    await world.handle(model, "Kontrol et", run_id=uuid.uuid4(), durable=True, thread=thread)
+    assert world.text == "Kontrol ettim: talebiniz oluşturuldu." and len(model.calls) == 1
+
+
+async def test_write_of_a_delegate_before_the_crash_still_backs_the_roots_claim():
+    """Alt asistan yazdı, sonucu checkpoint'te, cevabını yazarken süreç düştü; kökün de yazma yolu var."""
+    class StopsThird(ScriptedModel):
+        async def complete(self, caller, body):
+            if len(self.calls) == 2:
+                raise ConnectionResetError("süreç düştü")
+            return await super().complete(caller, body)
+    world, rid = world_of(True, True), uuid.uuid4()
+    world.definition = replace(world.definition, mcp=AUTO.mcp, mcp_write=True, api_write="auto",
+                               api_auto_tools=AUTO.api_auto_tools)
+    with pytest.raises(CRASH):
+        await world.handle(StopsThird(DELEGATE, WRITE), run_id=rid, durable=True)
+    model = ScriptedModel(answer("Alt bitti."), answer("Talebi açtım."))
+    await recover(world, None, rid, model)
+    assert any("kayit_ac" in t["function"]["name"] for t in model.calls[-1][1]["tools"])
+    assert world.text == "Talebi açtım." and len(world.client.calls) == 1
 
 
 def killed(handle):
