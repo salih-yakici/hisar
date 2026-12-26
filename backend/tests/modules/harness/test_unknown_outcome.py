@@ -15,6 +15,7 @@ from hisar_core.errors import AppError
 from modules.connections.contract import ToolRule
 from modules.harness.domain import run_trail
 from modules.harness.ports import CallStart
+from modules.harness.services import agent_runner
 from modules.harness.services.answer_checks import HINTS, UNKNOWN_WRITE, WRITE_NOT_DONE
 from modules.harness.services.gateway_model import from_openai
 from modules.studio.contract import Definition
@@ -173,12 +174,15 @@ async def test_record_is_read_before_the_path_is_chosen(change, auto):
     assert WARNING in told(model)
 
 
-async def test_dry_run_recovery_reports_unknown_too():
+async def test_dry_run_recovery_reports_unknown_too(monkeypatch):
     world, rid = world_of(True, False), uuid.uuid4()
     await crash(world, True, False, rid)
-    world.definition = replace(world.definition, mcp_write=False)
-    _, model = await recover(world, None, rid)
-    assert len(world.client.calls) == 1 and WARNING in told(model)
+    monkeypatch.setattr(agent_runner, "write_mode", lambda *args, **kw: "dry_run")
+    meta, model = await recover(world, None, rid)
+    assert len(world.client.calls) == 1 and WARNING in told(model) and "dry_run" not in str(meta["steps"])
+    fresh = ScriptedModel(second(), answer("Bitti."))                                    # kip gerçekten kuru
+    meta = await world.handle(fresh, run_id=uuid.uuid4(), durable=True)
+    assert len(world.client.calls) == 1 and "[kuru çalıştırma]" in told(fresh, 1)
 
 
 async def test_finished_parallel_write_is_not_repeated_or_doubted():
