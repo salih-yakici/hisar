@@ -10,7 +10,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from hisar_core.errors import AppError
 from modules.harness.domain.caller import CallerKey
-from modules.harness.ports import CatalogTool, McpServer, PendingAction, StoredAssistant
+from modules.harness.domain.four_eyes import ActionStatus
+from modules.harness.ports import CallStart, CatalogTool, McpServer, PendingAction, StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.chat_service import ChatService
 from modules.studio.contract import Definition
@@ -63,41 +64,84 @@ class Client:
 
 
 class Pending:
-    """Onay deposu: (thread, çağrı) ile tekil öneri; karar bekleyen işlemi kilitler (gerçeği DB testinde)."""
+    """Onay deposu: (thread, çağrı) ile tekil öneri; karar bekleyen işlemi kilitler, dış çağrı hakkı bir kez verilir
+    (gerçeği DB testinde)."""
 
     def __init__(self):
-        self.rows, self.decided, self.failed_ids, self.proposed = {}, [], [], 0
+        self.rows, self.decided, self.failed_ids, self.proposed, self.autos = {}, [], [], 0, []
 
     async def propose(self, tenant_id, user, assistant_slug, connection_slug, tool, arguments, ttl_s, *,
                       thread_id=None, tool_call_id=None, four_eyes=False, approvers=()):
         self.proposed += 1
         self.four_eyes, self.approvers, self.ttl = four_eyes, approvers, ttl_s
         action = PendingAction(uuid.uuid4(), connection_slug, tool, arguments,
-                               datetime.now(UTC) + timedelta(seconds=ttl_s), thread_id)
+                               datetime.now(UTC) + timedelta(seconds=ttl_s), thread_id, user=user,
+                               assistant_slug=assistant_slug, four_eyes=four_eyes)
         self.rows[action.id] = (user, assistant_slug, action, tool_call_id, "pending")
         return action
 
+    def _seen(self, row):
+        """Satırın bugünkü hâli: karar verilince argüman yok, durum güncel."""
+        action = row[2]
+        return replace(action, status=ActionStatus(row[4]), arguments=action.arguments if row[4] == "pending" else {})
+
+    def _mark(self, action_id, **changes):
+        row = self.rows[action_id]
+        self.rows[action_id] = (*row[:2], replace(row[2], **changes), *row[3:])
+
     async def find(self, tenant_id, thread_id, tool_call_id):
-        return next((r[2] for r in self.rows.values() if r[2].thread_id == thread_id and r[3] == tool_call_id), None)
+        return next((self._seen(r) for r in self.rows.values()
+                     if r[2].thread_id == thread_id and r[3] == tool_call_id), None)
 
     async def decide(self, tenant_id, action_id, user, assistant_slug, approve, again=False, edited=False):
         self.edited = getattr(self, "edited", []) + ([action_id] if edited else [])
         row = self.rows.get(action_id)
         if row is None or row[0] != user or row[1] != assistant_slug:
             raise AppError("mcp_action_not_found", 404, "x")
-        if again and row[4] == ("approved" if approve else "rejected"):        # kurtarma: aynı karar
+        if again and (row[4] == ("approved" if approve else "rejected")        # kurtarma: aynı karar
+                      or (approve and row[4] == "failed" and row[2].started)):
             return row[2]
         if row[4] != "pending":
             raise AppError("mcp_action_decided", 409, "x")
+        if row[2].expires_at <= datetime.now(UTC):
+            raise AppError("mcp_action_expired", 410, "x")
         self.rows[action_id] = (*row[:4], "approved" if approve else "rejected")
         self.decided.append((action_id, approve))
         return row[2]
 
     async def failed(self, tenant_id, action_id):
         self.failed_ids.append(action_id)
+        if action_id in self.rows:
+            self.rows[action_id] = (*self.rows[action_id][:4], "failed")
 
-    async def record_auto(self, tenant_id, approver, assistant_slug, connection_slug, tool):
-        self.autos = getattr(self, "autos", []) + [tool]
+    async def start(self, tenant_id, action_id):
+        row = self.rows[action_id]
+        if row[2].started:
+            return CallStart.ALREADY
+        if row[4] != "approved":
+            return CallStart.REFUSED
+        self._mark(action_id, started=True)
+        return CallStart.GRANTED
+
+    async def record_auto(self, tenant_id, approver, assistant_slug, connection_slug, tool, *, thread_id=None,
+                          tool_call_id=None):
+        found = await self.find(tenant_id, thread_id, tool_call_id) if thread_id and tool_call_id else None
+        if found is not None:
+            return CallStart.ALREADY if found.started else CallStart.REFUSED
+        action = PendingAction(uuid.uuid4(), connection_slug, tool, {}, datetime.now(UTC),
+                               thread_id if tool_call_id else None, user=approver, assistant_slug=assistant_slug,
+                               started=True, automatic=True)
+        self.rows[action.id] = (approver, assistant_slug, action, tool_call_id, "approved")
+        self.autos.append(tool)
+        return CallStart.GRANTED
+
+    async def auto_unknown(self, tenant_id, thread_id, connection_slug, tool):
+        unknown = False                       # satırlar ekleniş sırasıyla: sonraki insan onayı bilinmeyeni kaldırır
+        for _, _, action, _, status in self.rows.values():
+            if action.started and (action.thread_id, action.connection_slug, action.tool) == (
+                    thread_id, connection_slug, tool):
+                unknown = action.automatic and (unknown or status == "failed")
+        return unknown
 
 
 SAVER = InMemorySaver()       # süreçler arası durum (gerçek Postgres saver'ı tests/db'de)

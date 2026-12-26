@@ -8,6 +8,7 @@ from modules.harness.ports.core import AuditLog as AuditLog
 from modules.harness.ports.core import BrowserMcp as BrowserMcp
 from modules.harness.ports.core import Calculator as Calculator
 from modules.harness.ports.core import CallerKey as CallerKey
+from modules.harness.ports.core import CallStart as CallStart
 from modules.harness.ports.core import CatalogTool as CatalogTool
 from modules.harness.ports.core import Claimed as Claimed
 from modules.harness.ports.core import DocumentInfo as DocumentInfo

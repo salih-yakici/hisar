@@ -15,7 +15,7 @@ from hisar_core.errors import AppError
 from hisar_core.secretbox import SecretBox
 from modules.harness.domain import webhook_delivery as webhook
 from modules.harness.domain.run import ACTIVE, Claimed, Run, key_ref, outcome_of, parse_request
-from modules.harness.ports import run_job
+from modules.harness.ports import CallStart, run_job
 from modules.harness.services.run_service import Accepted, Done, Events, RunService
 from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from tests.contracts.sandbox.fakes import FakeSandboxFiles
@@ -228,8 +228,9 @@ async def test_api_auto_tool_runs_without_approval_and_is_recorded():
     client, pending = Client(), Pending()
     recorded = []
 
-    async def record_auto(tenant_id, approver, assistant_slug, connection_slug, tool):
+    async def record_auto(tenant_id, approver, assistant_slug, connection_slug, tool, **key):
         recorded.append((approver, tool))
+        return CallStart.GRANTED
     pending.record_auto = record_auto
     out = await runner(model, AUTO_DEF, client, pending).handle(API, ask())
     assert client.calls and "pending_action" not in out.body["metadata"]

@@ -1,6 +1,8 @@
 """Onaylı yazma (göç 0032, ADR-040): öneri → karar atomik; yalnızca öneren kullanıcı ve aynı asistan; süresi
 geçen çalışmaz; karar sonrası argümanlar silinir; denetim kaydı içeriksiz; RLS kurumları ayırır."""
+import asyncio
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
@@ -9,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from modules.harness.adapters.pg_pending_actions import PgPendingActions
+from modules.harness.ports import CallStart
 from modules.platform.adapters.pg_audit import PgAuditLog
 
 ARGS = {"projectKey": "SCRUM", "summary": "Gizli müşteri adı"}
@@ -106,3 +109,101 @@ async def test_four_eyes_action_needs_second_approval_before_it_runs(app_engine,
     other = await store.propose(acme, "u-ayse", "jira", "atlassian", "createJiraIssue", ARGS, 900, four_eyes=True)
     await store.decide(acme, other.id, "u-ayse", "jira", approve=False)                # ret ikinci onaysız
     assert (await _row(app_engine, acme, other.id)).status == "rejected"
+
+
+# --- Dış çağrı hakkı (CY, göç 0133): bir işlem için bir kez, yalnız onaylanmış satırda ---
+
+async def _card(store, tenant, thread="t", call=None, tool="createJiraIssue", approve=True):
+    action = await store.propose(tenant, "u-ayse", "jira", "atlassian", tool, ARGS, 900, thread_id=thread,
+                                 tool_call_id=call or str(uuid4()))
+    if approve:
+        await store.decide(tenant, action.id, "u-ayse", "jira", approve=True)
+    return action
+
+
+async def _auto(store, tenant, thread, call, tool="createJiraIssue"):
+    return await store.record_auto(tenant, "api:x", "jira", "atlassian", tool, thread_id=thread, tool_call_id=call)
+
+
+async def _audits(app_engine, tenant, action_id):
+    async with tenant_session(async_sessionmaker(app_engine), tenant) as s:
+        return (await s.execute(text("SELECT count(*) FROM audit_log WHERE tenant_id = :t AND resource = :r"),
+                                {"t": tenant, "r": str(action_id)})).scalar_one()
+
+
+async def test_only_an_approved_action_may_start_and_only_once(app_engine, tenants):
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    store = _store(app_engine)
+    action = await _card(store, acme, approve=False)
+    assert await store.start(acme, action.id) == CallStart.REFUSED                  # kart onaylanmadı
+    await store.decide(acme, action.id, "u-ayse", "jira", approve=True)
+    assert await store.start(globex, action.id) == CallStart.REFUSED                # başka kurum: satırı göremez
+    both = await asyncio.gather(*(store.start(acme, action.id) for _ in range(4)))
+    assert sorted(both) == [CallStart.ALREADY] * 3 + [CallStart.GRANTED]
+    rejected = await _card(store, acme, approve=False)
+    await store.decide(acme, rejected.id, "u-ayse", "jira", approve=False)
+    dropped = await _card(store, acme)
+    await store.failed(acme, dropped.id)                                            # araç değişti, çağrı olmadı
+    assert {await store.start(acme, a.id) for a in (rejected, dropped)} == {CallStart.REFUSED}
+
+
+async def test_recovery_accepts_a_failed_action_only_if_its_call_started(app_engine, tenants):
+    acme = tenants["acme"]["tenant"]
+    store = _store(app_engine)
+    for started in (True, False):
+        action = await _card(store, acme)
+        if started:
+            await store.start(acme, action.id)
+        await store.failed(acme, action.id)
+        for approve, again in ((True, True), (True, False), (False, True)):
+            if started and approve and again:
+                assert (await store.decide(acme, action.id, "u-ayse", "jira", approve=True, again=True)).started
+                continue
+            with pytest.raises(AppError) as e:
+                await store.decide(acme, action.id, "u-ayse", "jira", approve=approve, again=again)
+            assert (e.value.code, e.value.status) == ("mcp_action_decided", 409)
+
+
+async def test_automatic_write_is_recorded_once_per_call_without_arguments(app_engine, tenants):
+    acme, globex, thread = tenants["acme"]["tenant"], tenants["globex"]["tenant"], str(uuid4())
+    store = _store(app_engine)
+    both = await asyncio.gather(*(_auto(store, acme, thread, "w1") for _ in range(4)))
+    assert sorted(both) == [CallStart.ALREADY] * 3 + [CallStart.GRANTED]
+    row = await store.find(acme, thread, "w1")
+    assert row.started and row.automatic and row.status == "approved" and row.arguments == {}
+    assert (await _row(app_engine, acme, row.id)).arguments is None and await _audits(app_engine, acme, row.id) == 1
+    assert await store.find(globex, thread, "w1") is None
+    assert await _auto(store, globex, thread, "w1") == CallStart.GRANTED            # anahtar kuruma özel
+    assert await _auto(store, acme, thread, "w2") == CallStart.GRANTED              # yeni çağrı yeni işlem
+    assert [await _auto(store, acme, None, "w1") for _ in range(2)] == [CallStart.GRANTED] * 2     # thread'siz koşu
+    card = await _card(store, acme, thread, "w3", approve=False)
+    found = await store.find(acme, thread, "w3")
+    assert (found.id, found.user, found.assistant_slug, found.arguments) == (card.id, "u-ayse", "jira", ARGS)
+    assert not found.started and not found.automatic and found.status == "pending"
+    assert await _auto(store, acme, thread, "w3") == CallStart.REFUSED              # satır bir kart
+
+
+async def test_unknown_automatic_write_asks_until_a_person_approves_one(app_engine, tenants):
+    acme, globex, thread = tenants["acme"]["tenant"], tenants["globex"]["tenant"], str(uuid4())
+    store = _store(app_engine)
+
+    async def asks(tenant=acme, th=thread, tool="createJiraIssue"):
+        return await store.auto_unknown(tenant, th, "atlassian", tool)
+
+    failed_card = await _card(store, acme, thread)                                  # onaylı kartın kesin hatası
+    await store.start(acme, failed_card.id)
+    await store.failed(acme, failed_card.id)
+    assert not await asks()
+    await _auto(store, acme, thread, "w1")
+    await _auto(store, acme, thread, "w2")
+    assert not await asks()
+    await store.failed(acme, (await store.find(acme, thread, "w1")).id)             # w1 bilinmiyor, w2 başarılı
+    assert await asks()
+    assert not (await asks(globex) or await asks(th="t-baska") or await asks(tool="editJiraIssue"))
+    await _auto(store, acme, thread, "w3")                                          # başka otomatik yazma kaldırmaz
+    await _card(store, acme, thread, approve=False)                                 # açık kart da
+    assert await asks()
+    card = await _card(store, acme, thread)
+    assert await asks()                                                             # onaylandı, henüz çalışmadı
+    await store.start(acme, card.id)
+    assert not await asks()

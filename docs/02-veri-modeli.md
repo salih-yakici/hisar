@@ -453,7 +453,8 @@ CREATE TABLE mcp_pending_actions (    -- onay bekleyen yazma (ADR-040, göç 003
   id uuid PRIMARY KEY, tenant_id uuid NOT NULL, user_subject text, assistant_slug text, connection_slug text,
   tool text, arguments jsonb,          -- karar verilince NULL
   status text CHECK (status IN ('pending', 'approved', 'rejected', 'failed')),
-  created_at, expires_at, decided_at timestamptz
+  created_at, expires_at, decided_at timestamptz,
+  started_at timestamptz               -- dış çağrıdan hemen önce bir kez dolar (göç 0133, CY)
 );
 ```
 
@@ -1746,3 +1747,16 @@ GRANT UPDATE (timezone) ON tenants TO hisar_app;                                
 - Değişiklik `tenant.timezone_changed` denetim kaydı ve `platform.tenant_timezone_changed` olayı; harness tüketicisi
   (`harness.on_tenant_timezone_changed`, portal-api) kurumun bütün görevlerinin DBOS cron kaydını yeni dilimle kurar.
 
+## Yazma çağrısının "başladı" işareti (göç 0133, CY, ADR-046 eki)
+
+```sql
+ALTER TABLE mcp_pending_actions ADD started_at timestamptz;   -- harness; RLS + FORCE ve yetkiler tablodan
+```
+
+- Dış sisteme giden çağrının hakkı: çağrıdan hemen önce tek `UPDATE` ile, yalnızca `approved` satırda ve bir kez dolar
+  (`PendingActions.start`). Dolu işlem bir daha çağrılmaz; kurtarılan koşu sonucun bilinmediğini söyler ve satırı
+  `failed` yapar. `failed` ve `started_at` boş: çağrı hiç yapılmadı.
+- **Onaysız yazma** (API `auto` kipi, `record_auto`) satırını çağrıdan önce `approved` ve `started_at` dolu yazar;
+  arka plan ve thread koşusunda `thread_id` + `tool_call_id` ile tekildir. Karttan `created_at = decided_at` ile ayrılır
+  (aynı işlemde yazılır; kartın kararı hep sonraki işlemde). `arguments` hiç yazılmaz.
+- Göçten önceki satırlarda NULL (değer yazılmaz): başlayıp başlamadığı bilinmez.
