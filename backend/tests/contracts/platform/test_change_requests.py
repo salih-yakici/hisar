@@ -20,6 +20,12 @@ from tests.contracts.conftest import pg_side
 KIND = ChangeKind.SKILL_PUBLISH
 
 
+@pytest.fixture
+def side(request):
+    """Yalnızca Postgres kapsamı; senkron, çünkü `pg_side` oturum fikstürlerini kendisi ister."""
+    return pg_side(request)
+
+
 async def _request(side):
     async with side.scope(side.acme) as uow:
         return (await uow.approvals.propose("kc-isteyen", Proposal(KIND, f"s-{uuid.uuid4().hex[:8]}", "S", {}, "f"))).request
@@ -94,8 +100,7 @@ async def test_stale_target_of_a_closed_request_is_reported_as_closed(scope):
         assert "change.stale" not in await _actions(scope, request)
 
 
-async def test_two_admins_at_once_apply_the_change_once(request):
-    side = pg_side(request)
+async def test_two_admins_at_once_apply_the_change_once(side):
     both = asyncio.Barrier(2)
 
     async def together(_request):
@@ -109,9 +114,7 @@ async def test_two_admins_at_once_apply_the_change_once(request):
     assert sorted(await _actions(side, cr)) == ["change.approved", "change.requested", "test.applied"]
 
 
-async def test_rejection_during_the_change_rolls_the_change_back(request):
-    side = pg_side(request)
-
+async def test_rejection_during_the_change_rolls_the_change_back(side):
     async def reject(cr):
         async with side.scope(side.acme) as uow:
             await uow.approvals.decide(cr.id, ChangeStatus.REJECTED, "kc-baska", "olmaz")
