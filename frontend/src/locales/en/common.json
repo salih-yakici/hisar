@@ -104,6 +104,8 @@
   "{{name}} (yapay zekâ asistanı)": "{{name}} (AI agent)",
   "yazıyor…": "is writing…",
   "Onayın gerekiyor": "Your approval is needed",
+  "Bu işlem daha önce yapılmış olabilir.": "This action may have already been done.",
+  "Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi. Onaylamadan önce {{connection}} sisteminde kontrol et.": "The previous attempt timed out and the system did not respond. Check in {{connection}} before you approve.",
   "Yazma işlemi": "Write action",
   "{{count}} dk içinde onaylanmazsa geçersiz olur": "Expires if not approved within {{count}} min",
   "Onaylandı ve çalıştırıldı.": "Approved and executed.",

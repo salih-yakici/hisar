@@ -97,6 +97,18 @@ export function ActionApproval({
           </span>
         </div>
       </div>
+      {action.outcome_unknown_before && !decided && !expired && (
+        <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+          <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+          <p className="min-w-0 break-words">
+            <strong className="font-semibold">{t("Bu işlem daha önce yapılmış olabilir.")}</strong>{" "}
+            {t(
+              "Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi. Onaylamadan önce {{connection}} sisteminde kontrol et.",
+              { connection: action.connection }
+            )}
+          </p>
+        </div>
+      )}
       {plan && <PlanCard plan={plan} />}
       {plan?.items.some((i) => i.required) && (
         <p className="text-xs text-muted-foreground">

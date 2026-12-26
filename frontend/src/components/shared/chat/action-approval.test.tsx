@@ -64,6 +64,34 @@ describe("ActionApproval (ADR-040)", () => {
     expect(screen.getByText("Onay süresi doldu; hiçbir şey yazılmadı.")).toBeInTheDocument()
   })
 
+  describe("önceki deneme zaman aşımına uğradıysa (CY2)", () => {
+    const TITLE = "Bu işlem daha önce yapılmış olabilir."
+    const unknown = { ...action, outcome_unknown_before: true }
+
+    it("açık kartta uyarır: hangi sistemde bakılacağı; ikinci onaylayanın salt okunur kartında da", () => {
+      const { rerender } = render(<ActionApproval action={unknown} onDecide={vi.fn()} />)
+      const card = screen.getByRole("group", { name: "Onayın gerekiyor" })
+      expect(card).toHaveTextContent(
+        `createJiraIssue${TITLE} Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi. Onaylamadan önce Atlassian Cloud sisteminde kontrol et.`
+      )
+      expect(screen.getByRole("button", { name: "Onayla" })).toBeEnabled()
+      rerender(<ActionApproval action={unknown} />)
+      expect(screen.getByText(TITLE)).toBeInTheDocument()
+    })
+
+    it("işaret yoksa, karar verildiyse ya da süre dolduysa uyarı yok", () => {
+      const { rerender } = render(<ActionApproval action={action} onDecide={vi.fn()} />)
+      expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+      for (const decided of ["approved", "deciding-approve", "rejected"] as const) {
+        rerender(<ActionApproval action={unknown} decided={decided} onDecide={vi.fn()} />)
+        expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+      }
+      const past = new Date(Date.now() - 1000).toISOString()
+      rerender(<ActionApproval action={{ ...unknown, expires_at: past }} onDecide={vi.fn()} />)
+      expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+    })
+  })
+
   it("alt asistanın önerisi zinciriyle gösterilir (ADR-054)", () => {
     render(<ActionApproval action={{ ...action, via: ["proje", "jira-yazici"] }} onDecide={vi.fn()} />)
     expect(screen.getByRole("group", { name: "Onayın gerekiyor" })).toHaveTextContent(
