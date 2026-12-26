@@ -109,6 +109,23 @@ describe("Anahtar oluşturma", () => {
     expect(first).not.toBe(second)
   })
 
+  it("cevap gelmezse ve ilk istek sürüyorsa aynı idempotency anahtarıyla yeniden dener", async () => {
+    const replies = [
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      () => Promise.resolve(json(409, { error: { code: "idempotency_in_progress", message: "x", request_id: "r" } })),
+      () => Promise.resolve(json(201, { ...CREATED, key: null, replayed: true })),
+    ]
+    const fetch = withList(() => replies.shift()!())
+    const user = await openAndFill()
+    for (const sent of [1, 2, 3]) {
+      await user.click(await screen.findByRole("button", { name: "Anahtar oluştur" }))
+      await waitFor(() => expect(postCalls(fetch)).toHaveLength(sent))
+    }
+    expect(await screen.findByText(/bir daha gösterilemez/)).toBeInTheDocument()
+    const keys = postCalls(fetch).map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"))
+    expect(new Set(keys).size).toBe(1)
+  })
+
   it("tekrar edilen istek (replayed) anahtarı gösteremeyeceğini söyler", async () => {
     withList(() => Promise.resolve(json(201, { ...CREATED, key: null, replayed: true })))
     const user = await openAndFill()

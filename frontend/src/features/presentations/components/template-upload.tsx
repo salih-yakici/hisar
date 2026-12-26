@@ -6,6 +6,7 @@ import { cn } from "cn"
 
 import { InlineError } from "@/components/shared/inline-error"
 import { Button } from "@/components/ui/button"
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key"
 import { formatBytes, formatNumber } from "@/lib/format"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { useUploadTemplate } from "../hooks"
@@ -31,7 +32,10 @@ export function TemplateUpload({
   const maxBytes = limits.presentation_template_max_bytes
   const maxCount = limits.presentation_templates_per_tenant
   const upload = useUploadTemplate()
+  const idempotency = useIdempotencyKey()
   const input = useRef<HTMLInputElement>(null)
+  // Sonucu belirsiz kalan dosya: yeniden seçilirse aynı anahtarla gider
+  const unsettled = useRef<string | null>(null)
   const [local, setLocal] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const full = maxCount > 0 && count >= maxCount
@@ -46,9 +50,18 @@ export function TemplateUpload({
       return setLocal(
         t("Dosya {{max}} sınırını aşıyor. Görselleri sıkıştırıp yeniden dene.", { max: formatBytes(maxBytes) })
       )
+    const id = `${file.name}:${file.size}:${file.lastModified}`
+    const idempotencyKey = unsettled.current === id ? idempotency.key : idempotency.renew()
+    unsettled.current = id
     upload.mutate(
-      { file, idempotencyKey: crypto.randomUUID() },
-      { onSuccess: (tpl) => toast.success(t("“{{name}}” yüklendi.", { name: tpl.name })) }
+      { file, idempotencyKey },
+      {
+        onSuccess: (tpl) => {
+          unsettled.current = null
+          toast.success(t("“{{name}}” yüklendi.", { name: tpl.name }))
+        },
+        onError: idempotency.afterError,
+      }
     )
   }
   const onDrop = (e: DragEvent) => {

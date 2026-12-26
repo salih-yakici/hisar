@@ -148,6 +148,19 @@ describe("Proje formu › gönderim", () => {
     expect(key(0)).not.toBe(key(1))
   })
 
+  it("sunucu cevap veremediyse aynı Idempotency-Key ile yeniden dener", async () => {
+    const replies = [failure(503, "service_unavailable"), failure(409, "idempotency_in_progress"), json(201, PROJECT)]
+    const fetch = stubFetch(() => replies.shift() ?? json(201, PROJECT))
+    const { onSaved } = renderForm()
+    await userEvent.type(name(), "Rapor")
+    for (const sent of [1, 2, 3]) {
+      await userEvent.click(await screen.findByRole("button", { name: "Projeyi aç" }))
+      await waitFor(() => expect(fetch.calls()).toHaveLength(sent))
+    }
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(new Set(fetch.calls().map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"))).size).toBe(1)
+  })
+
   it("koruma servisi yoksa formun altında; kayıt yok", async () => {
     stubFetch(() => failure(503, "guard_service_unavailable"))
     const { onSaved } = renderForm()

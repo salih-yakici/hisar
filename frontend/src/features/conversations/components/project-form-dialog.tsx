@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslation } from "react-i18next"
@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { useFocusReturn } from "@/hooks/use-focus-return"
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key"
 import { ApiError } from "@/lib/api-error"
 import { errorMessage } from "@/lib/errors"
 import { applyServerError } from "@/lib/form-errors"
@@ -81,7 +82,7 @@ function ProjectForm({
   const create = useCreateProject()
   const update = useUpdateProject()
   const pending = create.isPending || update.isPending
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
+  const idempotency = useIdempotencyKey()
   const limits = useTenantLimits()
   const max = limits.project_instructions_chars
   const loadProject = useLoadProject()
@@ -118,10 +119,10 @@ function ProjectForm({
     if (pending) return
     if (!base) {
       create.mutate(
-        { body: values, idempotencyKey },
+        { body: values, idempotencyKey: idempotency.key },
         {
           onSuccess: (p) => (toast.success(t("“{{name}}” oluşturuldu.", { name: p.name })), onDone(p)),
-          onError: (error) => (setIdempotencyKey(crypto.randomUUID()), onError(error)),
+          onError: (error) => (idempotency.afterError(error), onError(error)),
         }
       )
       return

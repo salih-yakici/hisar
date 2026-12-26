@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { me, renderRoute, stubApi } from "@/test/app-router"
+import { apiError, me, renderRoute, stubApi } from "@/test/app-router"
 import { floor, profile, status } from "../test-fixtures"
 
 const OWNER = me(["platform.guardrails.view", "platform.guardrails.manage", "platform.guardrails.floor"])
@@ -55,5 +55,36 @@ describe("Profil › Engel metinleri (KYR)", () => {
     stubApi({ "/guardrails/profiles": [profile()], "/guardrails/floor": floor(), "/guardrails/status": status() })
     await renderRoute("/guardrails?profile=p-default", OWNER)
     expect(await screen.findByRole("textbox", { name: ANSWER })).toHaveValue("")
+  })
+})
+
+describe("Yeni profil › Idempotency-Key", () => {
+  it("sunucu cevap veremediyse aynı anahtar, kesin redde yeni anahtar", async () => {
+    let reply: Parameters<typeof stubApi>[0][string] = []
+    const fetch = stubApi({
+      "/guardrails/profiles": () => reply,
+      "/guardrails/floor": floor(),
+      "/guardrails/status": status(),
+    })
+    await renderRoute("/guardrails", OWNER)
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole("button", { name: "Yeni profil" }))[0])
+    await user.type(await screen.findByRole("textbox", { name: "Ad" }), "Destek")
+    const posts = () =>
+      (fetch.mock.calls as unknown as [string, RequestInit | undefined][]).filter(([, init]) => init?.method === "POST")
+    const replies = [
+      apiError(503, "service_unavailable"),
+      apiError(409, "idempotency_in_progress"),
+      apiError(409, "guard_profile_name_taken"),
+      apiError(503, "service_unavailable"),
+    ]
+    for (const [i, next] of replies.entries()) {
+      reply = next
+      await user.click(await screen.findByRole("button", { name: "Kaydet" }))
+      await waitFor(() => expect(posts()).toHaveLength(i + 1))
+    }
+    const [first, second, third, fourth] = posts().map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"))
+    expect([second, third]).toEqual([first, first])
+    expect(fourth).not.toBe(first)
   })
 })

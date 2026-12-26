@@ -30,9 +30,15 @@ const template = (over: object = {}) => ({
   ...over,
 })
 
-/** Yükleme XHR ile (ilerleme); sahte istek verilen durum ve gövdeyle döner. */
-function stubUpload(status: number, body: unknown) {
+/** Yükleme XHR ile (ilerleme); sahte istek verilen durum ve gövdeyle döner (`next`: sonraki yanıtlar, sonuncusu kalır;
+ * `keys`: giden Idempotency-Key'ler). */
+function stubUpload(
+  status: number,
+  body: unknown,
+  { next = [], keys = [] }: { next?: [number, unknown][]; keys?: string[] } = {}
+) {
   const sent: { method: string; url: string }[] = []
+  const replies: [number, unknown][] = [[status, body], ...next]
   vi.stubGlobal(
     "XMLHttpRequest",
     class {
@@ -46,11 +52,14 @@ function stubUpload(status: number, body: unknown) {
         this.method = method
         this.url = url
       }
-      setRequestHeader() {}
+      setRequestHeader(name: string, value: string) {
+        if (name === "Idempotency-Key") keys.push(value)
+      }
       send() {
         sent.push({ method: this.method, url: this.url })
-        this.status = status
-        this.responseText = JSON.stringify(body)
+        const [code, payload] = replies[Math.min(sent.length, replies.length) - 1]
+        this.status = code
+        this.responseText = JSON.stringify(payload)
         queueMicrotask(() => this.onload?.())
       }
     }
@@ -134,6 +143,33 @@ describe("Ayarlar › Sunum şablonları", () => {
     fireEvent.change(fileInput(), { target: { files: [pptx()] } })
     expect(await screen.findByText(/Şablonda makro var/)).toBeInTheDocument()
     expect(sent).toEqual([{ method: "POST", url: "/api/presentation-templates" }])
+  })
+
+  it("aynı dosya cevapsız kalınca aynı anahtarla gider; dosya değişince, yüklenince ve kesin redde yeni anahtar", async () => {
+    stubApi({ [LIST]: [template()], [TENANT]: PENDING })
+    const refused = { error: { code: "template_macro", message: "x" } }
+    const keys: string[] = []
+    const next: [number, unknown][] = [
+      [503, null],
+      [201, template()],
+      [422, refused],
+      [0, null],
+    ]
+    const sent = stubUpload(0, null, { next, keys })
+    await renderRoute(PAGE, ADMIN)
+    await screen.findByRole("table")
+    const upload = async (file: File) => {
+      const before = sent.length
+      fireEvent.change(fileInput(), { target: { files: [file] } })
+      await waitFor(() => expect(sent).toHaveLength(before + 1))
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Yükleniyor…" })).toBeNull())
+    }
+    const file = pptx()
+    for (let i = 0; i < 5; i++) await upload(file)
+    await upload(pptx("Baska.pptx"))
+    const [lost, retry, done, afterDone, afterRefusal, other] = keys
+    expect([retry, done]).toEqual([lost, lost])
+    expect(new Set([lost, afterDone, afterRefusal, other]).size).toBe(4)
   })
 
   it("yanlış tür ve sınırı aşan dosya gönderilmeden reddedilir", async () => {
