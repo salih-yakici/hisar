@@ -19,7 +19,7 @@ from langchain_mcp_adapters.sessions import StreamableHttpConnection, create_ses
 from mcp.types import ListToolsResult
 
 from hisar_core.errors import AppError, Shared
-from modules.connections.contract import MCP_UNREACHABLE, MCP_USER_AUTH_REQUIRED, McpTool
+from modules.connections.contract import MCP_CALL_TIMEOUT_S, MCP_UNREACHABLE, MCP_USER_AUTH_REQUIRED, McpTool
 from modules.connections.domain.mcp import schema_tokens
 from modules.connections.domain.oauth import OAuthClient, Tokens
 from modules.connections.ports import GatewayProbe
@@ -44,7 +44,7 @@ class LiteLLMMcp:
                             description: str) -> None:
         body: dict[str, Any] = {"server_id": server_id, "server_name": server_name, "alias": server_name,
                       "description": description[:200], "transport": "http", "url": url, "auth_type": _AUTH[auth],
-                      "allow_all_keys": False, "timeout": 30}          # hiçbir anahtara açık değil
+                      "allow_all_keys": False, "timeout": MCP_CALL_TIMEOUT_S}          # hiçbir anahtara açık değil
         if auth != "none":
             body["credentials"] = {"auth_value": secret or ""}
         await self._create(server_id, body)
@@ -66,7 +66,7 @@ class LiteLLMMcp:
         """Kimlik bilgisini değiştir (bağlantı silinmeden). Sunucu yine hiçbir anahtara açık değil."""
         body: dict[str, Any] = {"server_id": server_id, "server_name": server_name, "alias": server_name,
                       "description": description[:200], "transport": "http", "url": url, "auth_type": _AUTH[auth],
-                      "allow_all_keys": False, "timeout": 30}
+                      "allow_all_keys": False, "timeout": MCP_CALL_TIMEOUT_S}
         if auth != "none":
             body["credentials"] = {"auth_value": secret or ""}
         r = await self._call("PUT", "/v1/mcp/server", json=body)
@@ -84,7 +84,8 @@ class LiteLLMMcp:
             "server_id": server_id, "server_name": server_name, "alias": server_name,
             "description": description[:200], "transport": "http", "url": url, "auth_type": "oauth2",
             "oauth2_flow": "authorization_code", "authorization_url": client.authorization_endpoint,
-            "token_url": client.token_endpoint, "credentials": credentials, "allow_all_keys": False, "timeout": 30})
+            "token_url": client.token_endpoint, "credentials": credentials, "allow_all_keys": False,
+            "timeout": MCP_CALL_TIMEOUT_S})
 
     async def store_user_token(self, server_id: str, subject: str, tokens: Tokens) -> None:
         """Belirteç kullanıcının adına geçide (uç yalnızca çağıranın kendi kimliğine yazar: kısa ömürlü anahtar)."""

@@ -80,6 +80,13 @@ TOOL_OVERHEAD_TOKENS = 20
 # MCP aracı hata kodları (araç okuma ve çağırma; harness da kullanır): tek tanım
 MCP_UNREACHABLE = ("mcp_unreachable", 502, "MCP sunucusuna ulaşılamadı ya da araçları okunamadı")
 MCP_USER_AUTH_REQUIRED = ("mcp_user_auth_required", 409, "Bu bağlantı için önce kendi hesabını bağla")
+# Geçidin MCP çağrısını kestiği süre (sn): sunucu kaydı bunu yazar, harness kendi sınırını bunun üstüne çıkarmaz (CY2);
+# geçit önce keserse cevapsızlık sıradan hatadan ayrılamaz
+MCP_CALL_TIMEOUT_S = 30
+# Araç sonucunun `_meta`'sı: köprü isteği gönderdi, sistemden cevap alamadı (işlem yapılmış olabilir). Yalnızca
+# `isError` ile ve tam bu değerle anlamlı; başka değer yok sayılır
+MCP_OUTCOME_META = "hisar/outcome"
+MCP_NO_REPLY = "no_reply"
 
 
 

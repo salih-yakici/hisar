@@ -153,6 +153,24 @@ async def test_update_credentials_keeps_server_inert():
     assert seen["body"]["transport"] == "http"
 
 
+async def test_every_registration_uses_the_contract_timeout(monkeypatch):
+    """CY2: geçidin kaydı ile harness'ın üst sınırı tek sabitten; biri değişince öteki geride kalmaz."""
+    from modules.connections.adapters import litellm_mcp
+    from modules.connections.domain.oauth import OAuthClient
+    monkeypatch.setattr(litellm_mcp, "MCP_CALL_TIMEOUT_S", 17)
+    sent = []
+
+    def handler(r):
+        sent.append(json.loads(r.content)["timeout"])
+        return httpx.Response(201, json={})
+    gw = _gw(handler)
+    client = OAuthClient("https://as", "https://as/authorize", "https://as/token", "dcr", "cid", None, ("read",))
+    await gw.create_server("s", "hx", "https://mcp/", "none", None, "x")
+    await gw.update_credentials("s", "hx", "https://mcp/", "none", None, "x")
+    await gw.create_oauth_server("s", "hx", "https://mcp/", client, None, "x")
+    assert sent == [17, 17, 17]
+
+
 async def test_oauth_server_is_inert_authorization_code():
     """ADR-072: kullanıcı başına OAuth sunucusu etkisiz kurulur; istemci bilgisi geçide (yenileme için)."""
     from modules.connections.domain.oauth import OAuthClient
