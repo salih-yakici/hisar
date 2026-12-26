@@ -1674,6 +1674,8 @@ DELETE /marketplace/installations/{slug}         → 204
   `pending_action: {id, connection, tool, arguments, expires_at, via[]}` taşıyabilir; adımda `pending: true`.
   `via`: öneriyi alt asistan yaptıysa zincir (üstten alta kısa adlar, ADR-054); karar yine bu sohbetten verilir,
   önce alt sonra üst çalıştırma sürer. Alt adımlar `steps[].steps[]` (iki seviye).
+  İsteğe bağlı `outcome_unknown_before: true`: aynı işlemin önceki denemesine cevap gelmedi, işlem yapılmış olabilir;
+  uyarı yoksa alan hiç yoktur. Yeniden açılan konuşmadaki kartta da durur (CY2).
 - Karar: aynı uca `{message, conversation_id, action: {id, decision: approve|reject}}`. Yanıtta
   `action: {id, status: approved|rejected|failed}`. Kayıtlı konuşma şart (yoksa 422); yalnızca asistan sohbeti.
 - Hatalar: `mcp_action_not_found` 404 (başka kullanıcı / asistan / yok), `mcp_action_expired` 410,

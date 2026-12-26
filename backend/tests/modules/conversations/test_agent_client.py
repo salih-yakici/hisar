@@ -162,6 +162,16 @@ def test_pending_action_carries_delegate_chain():
                                         "tool": "t", "arguments": {}, "expires_at": "2026-10-12T12:00:00+00:00"}}).via == ()
 
 
+@pytest.mark.parametrize(("sent", "shown"), [({"outcome_unknown_before": True}, True), ({}, False),
+                                             ({"outcome_unknown_before": "true"}, False)])
+def test_pending_action_carries_the_unknown_outcome_warning(sent, shown):
+    """CY2 Y3: önceki denemeye cevap gelmediyse kart uyarır; yalnızca tam `true` sayılır."""
+    from modules.conversations.adapters.agent_client import _pending
+    p = _pending({"pending_action": {"id": "7f0c8a8e-8d0f-4a52-9c39-0b6f5c4b7a10", "connection": "Jira", "tool": "t",
+                                     "arguments": {}, "expires_at": "2026-10-12T12:00:00+00:00", **sent}})
+    assert p is not None and p.outcome_unknown_before is shown
+
+
 async def test_step_duration_is_kept_only_when_a_valid_count_of_ms():
     steps = [{"tool": "calculate", "arguments": {}, "ok": True, "duration_ms": 1250, "output": "2",
               "catalog": "atlassian-cloud", "title": "  Create   issue "},

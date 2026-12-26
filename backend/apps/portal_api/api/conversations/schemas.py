@@ -148,6 +148,8 @@ class ChatPendingActionOut(OutModel):
     catalog: str | None = None                       # katalog kartı (okunur ad: GET /mcp/tool-labels)
     title: str | None = None                         # sunucunun verdiği araç adı
     four_eyes: bool = False                          # ikinci kişi onaylar (KK-B): kart istek akışına geçer
+    # Önceki denemeye cevap gelmedi, işlem yapılmış olabilir (CY2): yalnız uyarı varken gönderilir
+    outcome_unknown_before: bool | None = Field(None, exclude_if=lambda warned: not warned)
 
 
 class ChatActionOut(OutModel):

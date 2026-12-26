@@ -6720,6 +6720,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Outcome Unknown Before */
+            outcome_unknown_before?: boolean | null;
             /** Title */
             title?: string | null;
             /** Tool */

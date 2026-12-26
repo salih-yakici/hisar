@@ -3,6 +3,8 @@ başarısız cevapta hiçbir şey yazılmaz, sınır dolunca yeni sohbet."""
 import json
 from uuid import uuid4
 
+import pytest
+
 from hisar_core.identity import Role
 from tests.contracts.platform.fakes import claims
 
@@ -142,6 +144,32 @@ async def test_write_approval_card_is_stored_and_decision_passed_to_agent(client
     assert replies[0]["pending_action"]["arguments"] == {"summary": "Hisar deneme"}
     assert replies[0]["pending_action"]["via"] == ["jira-yazici"]                 # saklanan kartta da zincir
     assert replies[1]["action"]["status"] == "approved" and replies[1]["pending_action"] is None
+
+
+@pytest.mark.parametrize("warned", [True, False])
+async def test_unknown_outcome_warning_reaches_the_chat_and_the_reopened_conversation(client, idp, world, assistants,
+                                                                                      warned):
+    """CY2 Y3 / A5: uyarı yanıtta, akışta ve yeniden açılan konuşmada durur; uyarı yoksa alan hiç yoktur."""
+    from datetime import UTC, datetime, timedelta
+
+    from modules.conversations.contract import ChatAnswer, PendingActionInfo
+
+    await _setup(client, idp, world)
+    col = await _collection(client, "İK", [])
+    a = await _create(client, [col["id"]])
+    answer = ChatAnswer("Onayını bekliyorum.", (), (), pending_action=PendingActionInfo(
+        uuid4(), "Jira", "createJiraIssue", {}, datetime.now(UTC) + timedelta(minutes=15),
+        outcome_unknown_before=warned))
+    assistants.next_answers = [answer, answer]
+    path, expected = f"/assistants/{a['id']}/chat", True if warned else "yok"
+    first = await _ask(client, path, "Kayıt aç")
+    assert first["pending_action"].get("outcome_unknown_before", "yok") == expected
+    r = await client.post(f"{path}/stream", json={"message": "Kayıt aç"}, headers=CSRF)
+    cards = [e["pending_action"] for line in r.text.splitlines() if line.startswith("data: {")
+             if (e := json.loads(line[6:])).get("pending_action")]
+    assert [c.get("outcome_unknown_before", "yok") for c in cards] == [expected]
+    detail = (await client.get(f"/conversations/{first['conversation_id']}")).json()
+    assert detail["messages"][1]["pending_action"].get("outcome_unknown_before", "yok") == expected
 
 
 async def test_assistant_conversation_id_is_the_sandbox_workspace(client, idp, world, assistants):
