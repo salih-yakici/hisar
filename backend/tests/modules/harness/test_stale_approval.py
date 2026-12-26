@@ -80,11 +80,11 @@ class World:
     def __init__(self, definition=CRM, catalog=None, tool="crm__kayit_ac", caller=PORTAL):
         self.catalog, self.client, self.pending, self.saver = catalog or Catalog(), Client(), Dated(), InMemorySaver()
         self.definition, self.tool, self.caller = definition, tool, caller
-        self.checkpoints, self.stream = checkpoints_of(self.saver), False
+        self.checkpoints, self.stream, self.child, self.text = checkpoints_of(self.saver), False, CRM, ""
 
     async def handle(self, model, text="Aç", caller=None, action=None, **kw):
         store = VersionedStore({("talep", None): StoredAssistant("talep", "Talep", self.definition, ()),
-                                ("alt", None): StoredAssistant("alt", "Alt", CRM, ())})
+                                ("alt", None): StoredAssistant("alt", "Alt", self.child, ())})
         runner = AgentRunner(model, Limits(mcp_action_ttl_s=900, four_eyes_action_ttl_s=900,
                                            delegates_per_assistant=3), Search(), Library(),
                              ConcurrencyGate(), store, {}, self.catalog, self.client, pending=self.pending,
@@ -93,7 +93,10 @@ class World:
             "model": "assistant:talep", "messages": [{"role": "user", "content": text}],
             **({"metadata": {"hisar_action": action}} if action else {}),
             **({"stream": True} if self.stream else {})}, **kw)
-        return await streamed(out) if self.stream else out.body["metadata"]
+        if self.stream:
+            return await streamed(out)
+        self.text = out.body["choices"][0]["message"]["content"]
+        return out.body["metadata"]
 
     async def propose(self, *before):
         meta = await self.handle(ScriptedModel(*before, tool_call(self.tool, ARGS, cid="w1")))

@@ -18,7 +18,7 @@ from modules.harness.domain.decision import DecisionKind
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY
 from modules.harness.ports import Library, PendingActions, ToolCatalog
-from modules.harness.services.answer_checks import AWAITING_APPROVAL
+from modules.harness.services.answer_checks import AWAITING_APPROVAL, executed_write, unknown_write
 from modules.harness.services.approval_check import APPROVAL_STALE, still_open
 from modules.harness.services.context_summary import new_summary
 from modules.harness.services.plan_tool import notice
@@ -101,6 +101,8 @@ async def checkpoint(r: RunState, action: ApprovalDecision | None, checkpoints: 
     if ctx.recovering and not nested and r.saver is not None and r.thread is not None:
         last = await r.saver.aget_tuple({"configurable": {"thread_id": r.thread}})
         r.recovered = last is not None and last.metadata.get(RUN_KEY) == str(ctx.run_id)
+        if last is None and pending is not None:       # biten koşunun durumu silindi, sonucu yazılmadan düştü (CY)
+            await pending.autos_lost(ctx.caller.tenant_id, r.thread)
 
 
 async def graph_input(r: RunState, state: Any, history: list[Any], action: ApprovalDecision | None) -> Any:
@@ -130,9 +132,12 @@ async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[st
         raise AppError("mcp_action_decided", 409, "Bu işlem için zaten karar verildi")
     if r.summarize_history:
         result.summary, result.summary_covered = new_summary(final.get("messages") or [], r.history_count)
+    messages: list[Any] = final.get("messages") or []
+    result.executed_write |= executed_write(messages)          # kurtarılan alt koşuda yazma önceki süreçte olabilir
+    result.unknown_write = unknown_write(messages)
     notice = plan_notice(r)
     result.fallback_used = bool(final.get("hisar_fallback"))   # son durumdan (Ç3)
-    last = (final.get("messages") or [None])[-1]
+    last = messages[-1] if messages else None
     answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
     result.structured = final.get("structured_response")
     answer = getattr(result.structured, "summary", None) or answer

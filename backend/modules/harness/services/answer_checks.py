@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
 from hisar_core.json_values import is_object
+from modules.harness.services.approval_check import WRITE_INTERRUPTED
 
 # İpucu kullanıcı iletisi biçiminde gider: model onu kullanıcının sözü sanıp özür diliyordu (ölçüm 2026-10-31)
 HINT_NOTE = "[Sistem notu, kullanıcı yazmadı. Özür dileme, bu nottan söz etme; doğrudan cevap ver.] "
@@ -76,10 +77,19 @@ WRITE_NOT_DONE = ("Bu işlemi yapmadım: yazma adımı oluşmadı, bu cevapta ba
                   "Yapılmasını istiyorsan isteğini tekrar yazar mısın?")
 # Yürütülmüş yazma iletisinin işareti (`additional_kwargs`; YI): iç, modele gitmez, dış thread dökümünden ayıklanır
 EXECUTED_WRITE = "hisar_executed_write"
-
+# Sonucu bilinmeyen yazmanın iletisi (CY): yürütülmüş sayılmaz, "yapmadım" da denmez; aynı kuralla iç
+UNKNOWN_WRITE = "hisar_unknown_write"
+WRITE_MARKS = frozenset({EXECUTED_WRITE, UNKNOWN_WRITE})
 
 HONEST = {"fabricated_file": FILE_NOT_PRODUCED, "fabricated_approval": APPROVAL_NOT_PROPOSED,
           "fabricated_write": WRITE_NOT_DONE, "empty_final": TURN_LIMIT_NOT_FINISHED}
+WRITE_CLAIMS = frozenset({"fabricated_write", "fabricated_approval"})
+
+
+def honest_answer(problem: str | None, *, unknown: bool) -> str | None:
+    """Denemeler tükenince sorunlu cevabın yerine giden ileti (yoksa None). Sonucu bilinmeyen yazmadan sonraki yazma ya
+    da onay iddiasında "yapmadım" denmez: aynı uyarı (CY)."""
+    return f"{WRITE_INTERRUPTED}." if unknown and problem in WRITE_CLAIMS else HONEST.get(problem or "")
 
 
 def claims_file(text: str) -> bool:
@@ -106,9 +116,11 @@ def produced_file(messages: Sequence[BaseMessage]) -> bool:
     return any(isinstance(m, ToolMessage) and m.name in _FILE_TOOLS and m.status != "error" for m in messages)
 
 
-def executed_message(content: str, *, tool_call_id: str, name: str) -> ToolMessage:
-    """Yürütülmüş yazmayı taşıyan araç iletisi: alt koşusu yazma yürüten `ask_assistant` / `sub_task` sonucu."""
-    return ToolMessage(content=content, tool_call_id=tool_call_id, name=name, additional_kwargs={EXECUTED_WRITE: True})
+def marked_message(content: str, *, tool_call_id: str, name: str, executed: bool, unknown: bool) -> ToolMessage:
+    """Alt koşusunun yazmasını köke taşıyan araç iletisi (`ask_assistant`, `sub_task`, plan): yürütülmüş (YI) ve
+    sonucu bilinmeyen (CY) yazmanın işaretleri; yazma yoksa işaretsiz."""
+    marks = {**({EXECUTED_WRITE: True} if executed else {}), **({UNKNOWN_WRITE: True} if unknown else {})}
+    return ToolMessage(content=content, tool_call_id=tool_call_id, name=name, additional_kwargs=marks)
 
 
 def executed_write(messages: Sequence[BaseMessage]) -> bool:
@@ -116,6 +128,18 @@ def executed_write(messages: Sequence[BaseMessage]) -> bool:
     reddi ve kuru çalıştırma işaretsiz). Pencere konuşmanın tamamı (K5)."""
     return any(isinstance(m, ToolMessage) and m.additional_kwargs.get(EXECUTED_WRITE) and m.status != "error"
                for m in messages)
+
+
+def unknown_write(messages: Sequence[BaseMessage]) -> bool:
+    """Konuşmanın son yazmasının sonucu bilinmiyor mu (CY). Aynı turda biri yürütülmüş, biri bilinmeyen iki yazmada
+    evet: "açtım" sözü hangisi için belli olmaz. Sonraki turda yürütülen yazma bilinmeyeni kapatır."""
+    marks: set[str] = set()
+    for m in reversed(messages):
+        if isinstance(m, ToolMessage):
+            marks |= WRITE_MARKS & m.additional_kwargs.keys()
+        elif marks:
+            break
+    return UNKNOWN_WRITE in marks
 
 
 def response_problem(message: AIMessage | None, *, limited: bool, file_made: bool = True, write_path: bool = False,

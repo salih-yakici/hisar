@@ -8,10 +8,11 @@ from modules.harness.domain.agent import AgentResult
 
 def absorb(result: AgentResult, child: AgentResult) -> None:
     """Alt koşunun biriken sonucunu (`SubRun.result`) üst koşuya ekler: kullanım toplamı, kayıt kipinin canlı
-    okumaları (ADR-047), teslim edilen dosyalar (SM) ve yürütülmüş yazma (YI K6; torun → çocuk → kök aynı
-    yoldan). Her alt koşu için tek kez, aracın `finally`'sinde çağrılır."""
+    okumaları (ADR-047), teslim edilen dosyalar (SM), yürütülmüş (YI K6) ve sonucu bilinmeyen yazma (CY);
+    torun → çocuk → kök aynı yoldan. Her alt koşu için tek kez, aracın `finally`'sinde çağrılır."""
     for key in result.usage:
         result.usage[key] += child.usage.get(key, 0)
     result.recorded.extend(child.recorded)
     result.files.extend(child.files)          # alt koşunun teslim ettiği dosyalar (sunum, alt asistanın kod çıktısı)
     result.executed_write |= child.executed_write
+    result.unknown_write |= child.unknown_write

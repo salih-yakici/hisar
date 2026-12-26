@@ -26,7 +26,7 @@ from modules.harness.domain.file_quota import FileQuota
 from modules.harness.domain.prompt import clock_text
 from modules.harness.domain.run_context import RunContext
 from modules.harness.ports import TenantLimits
-from modules.harness.services.answer_checks import executed_message
+from modules.harness.services.answer_checks import marked_message
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.harness import hisar_tool, search_tool
 from modules.harness.services.run_result import delegate_output
@@ -178,7 +178,7 @@ class DelegateTool:
         shown = {"assistant": slug} if caller.is_embed else {"assistant": slug, "question": question[:200]}
         children: tuple[Step, ...] = ()
         error: str | None = None
-        wrote = False                               # alt asistan yazma yürüttü (YI K6)
+        child = AgentResult(answer="")
         if slug not in self.delegates or not question:
             output, ok, error = (f"Araç başarısız: geçerli asistanlar {', '.join(self.delegates)}; soru boş olamaz",
                                  False, "failed")
@@ -187,7 +187,6 @@ class DelegateTool:
             # LangGraph ad alanıyla yazılır ve buradan yukarı taşınır; kökün kararıyla (Command(resume)) kaldığı yerden
             # sürer. Kayıt anahtarı: kökün thread'i + çağrı yolu öneki + kökün asistanı. Biriken sonuç (`child`;
             # başarıda dönen sonucun kendisi) her çıkışta köke aktarılır (`absorb`).
-            child = AgentResult(answer="")
             try:
                 sub_assistant, sub_caller, sub_collections = await self.resolver.resolve(
                     caller, slug, {"metadata": {}}, ctx.channel, delegate=True, environment=ctx.environment)
@@ -223,9 +222,10 @@ class DelegateTool:
                     result.decision = sub.decision
             finally:
                 absorb(result, child)             # harcama, kullanım ve kayıtlı okumalar üst çalıştırmaya
-            children, wrote = tuple(child.steps), child.executed_write
+            children = tuple(child.steps)
         await run.add_step(Step(step_name, shown, ok, error, children=children, **step_detail(caller, output, started)))
         log.info("agent.tool", extra={"tool": "delegate", "ok": ok})
         rendered = tool_result.render(tool_result.classify(output, failed=not ok), output, None)
         # Yazma yürütüldüyse (hata / zaman aşımıyla bitse de) kökün iletisi işaretli: kökün özeti iddia sayılmaz
-        return executed_message(rendered, tool_call_id=call_id, name=DELEGATE_TOOL) if wrote else rendered
+        return marked_message(rendered, tool_call_id=call_id, name=DELEGATE_TOOL, executed=child.executed_write,
+                              unknown=child.unknown_write)

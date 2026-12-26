@@ -178,6 +178,12 @@ class RunState:
                          decided=self.result.decision is not None)
 
 
+def durable_writes(r: RunState) -> dict[str, Any]:
+    """Arka plan koşusunda checkpoint sonraki adımdan önce yazılır (CY; LangGraph `durability`, varsayılanı beklemez):
+    modelin turu kaydedilmeden araç başlamaz, kurtarmada çağrı kimliği aynı kalır. Alt grafikler kökten devralır."""
+    return {"durability": "sync"} if r.ctx.durable and r.saver is not None else {}
+
+
 async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[str, Any], sink: Sink) -> dict[str, Any]:
     """Akışlı koşu: değerler son durum, özel olaylar araç adımı, metin parçaları dayanak varsa (kaynak koruması).
 
@@ -190,7 +196,7 @@ async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[s
     held: dict[str, tuple[list[str], bool]] = {}     # ileti kimliği → (tutulan metin, araç çağrısı görüldü)
     announced = False
     async for mode, payload in agent.astream(graph_input, config=config, context=r.ctx,
-                                             stream_mode=["messages", "values", "custom"]):
+                                             stream_mode=["messages", "values", "custom"], **durable_writes(r)):
         if mode == "values":
             final = payload
             continue

@@ -96,6 +96,7 @@ class Plan:
     spent_s: float = 0.0
     tokens: int = 0
     wrote: bool = False                      # bir adım yazma yürüttü (kökün iletisi işaretli)
+    unknown: bool = False                    # bir adımın yazmasının sonucu bilinmiyor (CY; aynı işaret yolu)
 
     def pending(self) -> tuple[PlanStep, ...]:
         return tuple(s for s in self.steps if s.status == StepStatus.PENDING)
@@ -114,7 +115,7 @@ class Plan:
         return cls(str(d["goal"]), tuple(_step_of(as_object(s)) for s in as_array(d.get("steps"))),
                    tuple(str(a) for a in as_array(d.get("assumptions"))), PlanStatus(d["status"]),
                    StopReason(d.get("reason") or ""), int(d["next_id"]), int(d["executed"]), float(d["spent_s"]),
-                   int(d["tokens"]), bool(d["wrote"]))
+                   int(d["tokens"]), bool(d["wrote"]), bool(d.get("unknown")))
 
 
 def _step_of(s: Mapping[str, Any]) -> PlanStep:

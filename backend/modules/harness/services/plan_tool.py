@@ -3,7 +3,7 @@
 - **Araç** (`write_todos`, dış adım adı korunur): planlayıcı (bu turun araç sonuçlarını görür, `plan_view.py`; cevap
   eldeyse plan ve soru yok) → iç içe plan grafiği (`plan_graph.py`) → sonuç köke döner,
   son cevabı kök yazar. Sonuç adımların çıktısını taşır: güvenilmeyen içeriktir (`write_gate._OWN_TOOLS`'ta değil);
-  bir adım yazma yürüttüyse ileti işaretlidir (`executed_message`). Turda bir kez çalışır.
+  bir adım yazma yürüttüyse ileti işaretlidir (`marked_message`). Turda bir kez çalışır.
 - **Kanca** (`PlanGate`, ara katmanın model çağrısını sarma kancası; `tool_choice` zorlaması yok): "Her zaman" modunda
   ve tanımda zorunlu iş akışı satırı varsa turun ilk model çağrısı, "Gerektiğinde" modunda kökte plan dışı araç çağrısı
   `plan_escalate_after_calls`'a varınca sıradaki çağrı modeli çağırmadan plan aracı çağrısı olur. Sentetik çağrı aynı
@@ -39,7 +39,7 @@ from modules.harness.domain.plan import (
 )
 from modules.harness.domain.policy import planner_sees_results
 from modules.harness.ports import TenantLimits
-from modules.harness.services.answer_checks import executed_message
+from modules.harness.services.answer_checks import marked_message
 from modules.harness.services.context_summary import is_run_summary
 from modules.harness.services.gateway_model import INJECTED_PREFIX
 from modules.harness.services.plan_graph import PlanBoard, PlanExecution
@@ -150,8 +150,8 @@ class PlanTool:
         log.info("agent.tool", extra={"tool": "plan", "ok": plan.status == PlanStatus.DONE, "status": str(plan.status),
                                       "reason": str(plan.reason), "executed": plan.executed})
         rendered = render(plan, str(final.get("note") or ""))
-        return executed_message(rendered, tool_call_id=call_id, name=PLAN_TOOL) if plan.wrote else ToolMessage(
-            content=rendered, tool_call_id=call_id, name=PLAN_TOOL)
+        return marked_message(rendered, tool_call_id=call_id, name=PLAN_TOOL, executed=plan.wrote,
+                              unknown=plan.unknown)
 
     async def _budget(self) -> tuple[PlanBudget, float]:
         """Kurum kısıtları: plan bütçesi ve koşunun toplam sınırları; oturumun ömrü (planın süresi bununla kırpılır)."""

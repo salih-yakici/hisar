@@ -33,7 +33,7 @@ from modules.harness.domain.policy import auto_approved, task_auto
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_images import IMAGES_HEADER
 from modules.harness.domain.tasks import AUTONOMOUS, write_digest
-from modules.harness.ports import PendingAction
+from modules.harness.ports import CallStart, PendingAction
 from modules.harness.services.answer_checks import EXECUTED_WRITE
 from modules.harness.services.approval_card import show_again, show_card
 from modules.harness.services.approval_check import APPROVAL_STALE, OUTCOME_UNKNOWN, still_open
@@ -50,6 +50,7 @@ from modules.harness.services.tool_middleware import (
     tool_message,
 )
 from modules.harness.services.toolbox import McpBinding
+from modules.harness.services.unknown_outcome import outcome_unknown
 
 log = logging.getLogger("hisar.agent")
 
@@ -99,6 +100,8 @@ class WriteGate(AgentMiddleware):
             return special
         args, call_id, ctx = call_args(request), str(request.tool_call.get("id") or ""), call_context(request)
         asked = await self._asked(request, binding, call_id, ctx)
+        if asked is not None and asked.started:       # dış çağrı düşmeden önce başlamış (CY): hiçbir yoldan yinelenmez
+            return await outcome_unknown(run, request, binding or _lost(asked), asked, args, ctx)
         if binding is None or not binding.write:
             return await handler(request) if asked is None else await self._unbound(request, asked, args, call_id, ctx)
         if run.write == "dry_run":
@@ -106,26 +109,17 @@ class WriteGate(AgentMiddleware):
         forced = call_id in self._rules.forced or asked is not None     # kartı açılmış çağrıda karar kullanıcının
         action_id: uuid.UUID | None = None
         auto_write = None if forced else await self._task_auto(binding, args, call_id, ctx)
-        if auto_write is not None:
-            log.info("agent.tool", extra={"tool": "mcp", "ok": True, "decision": "task_auto"})
-        elif not forced and auto_approved(ctx.channel, run.assistant.api_write, run.assistant.api_auto_tools,
-                                          binding.tool):
-            # API'de yöneticinin seçtiği araç: onaysız çalışır, denetime yazılır (ADR-046)
-            if run.pending is not None:
-                await run.pending.record_auto(ctx.caller.tenant_id, ctx.caller.user or "api", run.assistant.slug,
-                                              binding.connection_slug, binding.tool)
-            log.info("agent.tool", extra={"tool": "mcp", "ok": True, "decision": "auto"})
+        start = CallStart.REFUSED if forced or auto_write is not None else await self._start_auto(binding, call_id, ctx)
+        if start == CallStart.ALREADY:
+            return await outcome_unknown(run, request, binding, await self._saved(call_id, ctx), args, ctx)
+        if auto_write is not None or start == CallStart.GRANTED:
+            log.info("agent.tool", extra={"tool": "mcp", "ok": True,
+                                          "decision": "auto" if auto_write is None else "task_auto"})
         else:
-            approval = await self._await_approval(binding, args, call_id, ctx)
-            if isinstance(approval, str):
-                return tool_message(request, approval)
-            action_id, edited = approval
-            if edited is not None:                  # düzenle (OT O4): kurum kuralı yeni argümanla yeniden
-                blocked = await self._denied(binding, edited, ctx)
-                if blocked is not None:
-                    run.result.decision = ActionDecision(action_id, ActionStatus.REJECTED)
-                    return tool_message(request, blocked)
-                request = request.override(tool_call={**request.tool_call, "args": edited})
+            ready = await self._approved_call(request, binding, args, call_id, ctx)
+            if isinstance(ready, ToolMessage):
+                return ready
+            request, action_id = ready
         response = await handler(request.override(tool=self._confirmed(request.tool_call["name"])))
         await self._settle(response, ctx, auto_write, action_id)
         if isinstance(response, ToolMessage) and response.status != "error":
@@ -139,18 +133,66 @@ class WriteGate(AgentMiddleware):
                      ctx: RunContext) -> PendingAction | None:
         """Bu çağrı için daha önce açılmış kart (ARC): yalnız kararla süren ya da kurtarılan koşuda (CY) ya da aracı
         artık verilmeyen çağrıda bakılır."""
-        run = self._run
         gone = binding is None and request.tool is None
-        if not call_id or run.pending is None or run.thread is None or not (
-                gone or (binding and (ctx.resuming or ctx.recovering))):
+        if not (gone or (binding and (ctx.resuming or ctx.recovering))):
+            return None
+        return await self._saved(call_id, ctx)
+
+    async def _saved(self, call_id: str, ctx: RunContext) -> PendingAction | None:
+        """Çağrının kaydı: kart ya da onaysız yazma (kökün thread'i, zincirle önekli çağrı kimliği)."""
+        run = self._run
+        if not call_id or run.pending is None or run.thread is None:
             return None
         return await run.pending.find(ctx.caller.tenant_id, run.approvals.thread, f"{run.approvals.prefix}{call_id}")
+
+    async def _start_auto(self, binding: McpBinding, call_id: str, ctx: RunContext) -> CallStart:
+        """API'de yöneticinin seçtiği aracın (ADR-046) onaysız çağrı hakkı; denetim kaydı çağrıdan önce (CY). REFUSED:
+        onay istenir — araç seçili değil, çağrının kartı var ya da aracın bu thread'deki onaysız yazmasının sonucu
+        bilinmiyor. Sonuncusunda onay yolu yoksa çağrı yapılmaz."""
+        run, scope, tenant = self._run, self._run.approvals, ctx.caller.tenant_id
+        if not auto_approved(ctx.channel, run.assistant.api_write, run.assistant.api_auto_tools, binding.tool):
+            return CallStart.REFUSED
+        if run.pending is None:
+            return CallStart.GRANTED
+        if run.thread is not None and await run.pending.auto_unknown(tenant, scope.thread, binding.connection_slug,
+                                                                     binding.tool):
+            return CallStart.REFUSED if ctx.approvals_ready else CallStart.ALREADY
+        keyed = run.thread is not None and bool(call_id)
+        return await run.pending.record_auto(
+            tenant, ctx.caller.user or "api", run.assistant.slug, binding.connection_slug, binding.tool,
+            thread_id=scope.thread if keyed else None, tool_call_id=f"{scope.prefix}{call_id}" if keyed else None)
+
+    async def _approved_call(self, request: ToolCallRequest, binding: McpBinding, args: dict[str, Any], call_id: str,
+                             ctx: RunContext) -> tuple[ToolCallRequest, uuid.UUID] | ToolMessage:
+        """Onay ve dış çağrı hakkı: yapılacak çağrı ve işlemi; yapılmayacaksa modele giden sonuç."""
+        run = self._run
+        approval = await self._await_approval(binding, args, call_id, ctx)
+        if isinstance(approval, str):
+            return tool_message(request, approval)
+        action_id, edited = approval
+        if edited is not None:                  # düzenle (OT O4): kurum kuralı yeni argümanla yeniden
+            blocked = await self._denied(binding, edited, ctx)
+            if blocked is not None:
+                run.result.decision = ActionDecision(action_id, ActionStatus.REJECTED)
+                return tool_message(request, blocked)
+            request, args = request.override(tool_call={**request.tool_call, "args": edited}), edited
+        # Bütün denetimlerden sonra, çağrıdan hemen önce (CY): hak bir kez verilir, yazılamazsa çağrı yok
+        assert run.pending is not None
+        start = await run.pending.start(ctx.caller.tenant_id, action_id)
+        if start == CallStart.GRANTED:
+            return request, action_id
+        if start == CallStart.ALREADY:
+            return await outcome_unknown(run, request, binding, await self._saved(call_id, ctx), args, ctx)
+        run.result.decision = ActionDecision(action_id, ActionStatus.FAILED)
+        await run.add_step(Step(binding.step, {}, False, "failed"))
+        log.info("agent.tool", extra={"tool": "mcp", "ok": False, "decision": "not_approved"})
+        return tool_message(request, "Araç başarısız: işlem onaylı değil. İşlem YAPILMADI; bunu kısaca belirt.")
 
     async def _unbound(self, request: ToolCallRequest, asked: PendingAction, args: dict[str, Any], call_id: str,
                        ctx: RunContext) -> ToolMessage:
         """Kartı açılmış aracın yazma bağı artık yok (sistemin yazması kapandı, araç okumaya döndü, erişim kalktı):
         ret ve not sürer, onay hiçbir şeyi çalıştırmaz."""
-        lost = McpBinding("", asked.connection_slug, asked.tool, "", {}, asked.connection_slug, write=True)
+        lost = _lost(asked)
         approval = await await_card(self._run, lost, args, call_id, ctx)
         return tool_message(request, approval if isinstance(approval, str) else
                             await _stale(self._run, lost, approval[0], ctx))
@@ -244,6 +286,11 @@ class WriteGate(AgentMiddleware):
         await self._run.add_step(Step(binding.step, step_args(binding.step, args, ctx.caller), False,
                                       "policy_denied"))
         return f"Araç başarısız: düzenlenen girdi kurum kuralına takıldı ({verdict.rule.name}). İşlem YAPILMADI."
+
+
+def _lost(saved: PendingAction) -> McpBinding:
+    """Bağı artık olmayan aracın kaydından bağ: adım ve kart için; hiçbir şey çalıştırmaz."""
+    return McpBinding("", saved.connection_slug, saved.tool, "", {}, saved.connection_slug, write=True)
 
 
 async def await_card(run: ToolRun, binding: McpBinding, args: dict[str, Any], call_id: str, ctx: RunContext,

@@ -134,7 +134,7 @@ class GatewayChatModel(BaseChatModel):
         yield ChatGenerationChunk(message=AIMessageChunk(
             content="",
             tool_call_chunks=[{"name": c["function"]["name"], "args": c["function"].get("arguments") or "",
-                               "id": c.get("id") or f"call_{i}", "index": i} for i, c in enumerate(calls)],
+                               "id": _call_id(c), "index": i} for i, c in enumerate(calls)],
             usage_metadata=_usage(acc.usage), chunk_position="last"))
 
 
@@ -164,15 +164,21 @@ def to_openai(m: BaseMessage) -> dict[str, Any]:
     return {"role": "user", "content": content}
 
 
+def _call_id(call: dict[str, Any]) -> str:
+    """Modelin çağrı kimliği; vermediyse tekil kimlik (CY): işlem kaydı thread'de çağrı kimliğiyle tekildir, her turda
+    yinelenen sıra numarası yeni işlemi eskisi sanırdı."""
+    return call.get("id") or f"call_{uuid.uuid4().hex}"
+
+
 def from_openai(message: dict[str, Any]) -> AIMessage:
     """Geçersiz argüman (JSON değil ya da nesne değil) sessizce `{}` olmaz: `invalid_tool_calls`'a gider, harness
     modelden düzeltmesini ister (ADR-050)."""
     calls: list[ToolCall] = []
     invalid: list[InvalidToolCall] = []
-    for i, c in enumerate(message.get("tool_calls") or ()):
+    for c in message.get("tool_calls") or ():
         fn: dict[str, Any] = c.get("function") or {}
         raw = fn.get("arguments")
-        call_id = c.get("id") or f"call_{i}"
+        call_id = _call_id(c)
         try:
             args = raw if is_object(raw) else json.loads(raw or "{}")
         except json.JSONDecodeError:

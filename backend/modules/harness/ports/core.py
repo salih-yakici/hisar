@@ -164,6 +164,11 @@ class PendingActions(Protocol):
         sonraki yazma onay ister (CY)."""
         ...
 
+    async def autos_lost(self, tenant_id: UUID, thread_id: str) -> None:
+        """Koşunun durumu yok olmuşken kurtarma (CY): baştan koşar, önceki onaysız yazmaların sonucunu bilmez; satırları
+        `failed` olur, `auto_unknown` onları görür."""
+        ...
+
 
 
 

@@ -200,6 +200,7 @@ class PlanWorld:
         meta = {"hisar_action": {"id": action, "decision": kind}} if action else {}
         out = await build(model, self.definition, pending=self.pending, client=self.client,
                           saver=self.saver).handle(PORTAL, ask("Rapor", **meta), durable=True, **kw)
+        self.text = out.body["choices"][0]["message"]["content"]
         return out.body["metadata"]
 
 

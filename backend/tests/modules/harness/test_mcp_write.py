@@ -143,6 +143,10 @@ class Pending:
                 unknown = action.automatic and (unknown or status == "failed")
         return unknown
 
+    async def autos_lost(self, tenant_id, thread_id):
+        for action in [r[2] for r in self.rows.values() if r[2].automatic and r[2].thread_id == thread_id]:
+            self.rows[action.id] = (*self.rows[action.id][:4], "failed")
+
 
 SAVER = InMemorySaver()       # süreçler arası durum (gerçek Postgres saver'ı tests/db'de)
 

@@ -636,7 +636,8 @@ kurumun varsayılan şablonuyla (yoksa Hisar şablonu) çizer, harness dosyayı 
 
 İzin katmanı (`domain/policy.py`) yazma aracına kanala göre karar verir: portal → onaylı (kullanıcı); API →
 asistanın `api_write` kipi (`off` → araç yok, `approve` → onaylı, `auto` → `api_auto_tools` listesindekiler onaysız,
-`record_auto` ile onaylanmış satır + `mcp.auto_write` denetimi); gömülü pencere → kurum `write_enabled` açtıysa ve
+`record_auto` ile çağrıdan önce yazılan onaylanmış satır + `mcp.auto_write` denetimi; sonucu bilinmeyen yazmadan sonra
+onaylı, aşağıda "Sonucu bilinmeyen yazma"); gömülü pencere → kurum `write_enabled` açtıysa ve
 oturumda ziyaretçi kimliği varsa onaylı, yoksa araç yok. Onaylayan özne: `user:<sub>` · `api:<anahtar izi>` ·
 `embed:<ziyaretçi>`. `/v1/runs` (`services/run_service.py`) aynı `AgentRunner.handle`'ı `run_id` ile çağırır:
 onayda duran çalıştırma `requires_action` olur, karar `hisar_action` olarak aynı thread'i sürdürür. API ekleri
@@ -657,7 +658,8 @@ yazılabildiğini belirler. Kümenin tek kaynağı `studio.contract.write_connec
 - İki yerde bakılır: karar gelince koşu sürmeden (`run_resume.py`) ve yürütmeden hemen önce (`write_gate.py`; bağın
   bağlantısı ve aracı kayıtla aynı mı). İkincisi kurtarılan koşuyu ve alt asistanı da kapsar; orada koşu sürer, model
   işlemin yapılmadığını görür. Kurtarılan koşuda çağrı düşmeden önce gitmiş olabilir: ikinci çağrı yapılmaz, sonucun
-  bilinmediği ve hedef sistemden kontrol edilmesi gerektiği söylenir. Kurtarmada zaten çalışmış işlem yeniden bakılmaz, `failed` yapılmaz.
+  bilinmediği ve hedef sistemden kontrol edilmesi gerektiği söylenir (çağrının başladığı kayıtlıysa araç aynı kalsa da:
+  aşağıda "Sonucu bilinmeyen yazma"). Kurtarmada zaten çalışmış işlem yeniden bakılmaz, `failed` yapılmaz.
 - Araç değişse de kapansa da ret ve not sürer. İstisna: asistanda yazma tümüyle kapatıldıysa karar (ret dahil) 404
   `mcp_action_not_found` alır, işlem çalışmaz. Onay kartı açabilen başka özelliği (tarayıcı, alt asistan, alt görev,
   plan, bellek) olan asistanda karar yine alınır; onay yukarıdaki denetimden geçer.
@@ -677,6 +679,24 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
 - Kart yalnız `pending` iken, öneren özneye ve kök asistanında gösterilir; değilse koşu `mcp_action_decided` ile biter.
 - Kararsız koşuda ölçüt değişmez: son checkpoint bu koşunun değilse (ilk checkpoint'ten önce düşme) yeni ileti yeniden
   verilir; eski kart çalışmaz.
+
+**Sonucu bilinmeyen yazma (CY, ADR-046 eki):** bağlı sistem ve tarayıcı yazması dış sisteme en çok bir kez gider.
+- **Hak çağrıdan hemen önce alınır:** onaylı kartta bütün denetimlerden sonra `PendingActions.start` (yalnız `approved`
+  satır, bir kez), API `auto` kipinde `record_auto` (thread + çağrı kimliğiyle tekil). Yazılamazsa çağrı yok; onaylı
+  olmayan satırda çağrı yok ve "işlem yapılmadı" denir. Tekillik argümanla değil: yeni çağrı yeni işlemdir.
+- **Kurtarmada önce kayda bakılır** (`write_gate.py`): çağrı başlamış, sonucu yoksa araç okumaya dönmüş, kapanmış,
+  kurala girmiş ya da kuru çalıştırmaya geçmiş olsa da yinelenmez, kart açılmaz (`unknown_outcome.py`). Satır ve adım
+  `failed`, logda yalnız `decision: outcome_unknown`. Çağrı bitip sonucu checkpoint'e girmeden ya da kesin hatası
+  kaydedildikten hemen sonra düşen koşu da "bilinmiyor" der (temkinli yön).
+- **Cevap:** model yine de "açtım" derse yeniden çağırma ipucu verilmez, cevap sabit uyarı olur (`answer_checks.py`,
+  iç işaret `hisar_unknown_write`; alt asistan, alt görev ve plandan köke taşınır, dış dökümden ayıklanır).
+- **`auto` onaya düşer:** aynı thread'de o aracın sonucu bilinmeyen onaysız yazması varsa sonraki yazma kart açar; bunu
+  yalnız insanın onayladığı ve çalışan kart kaldırır. Onay yolu yoksa çağrı yapılmaz, koşu sürer. Biten koşunun durumu
+  silinmiş ama "bitti" yazılmadan düşülmüşse kurtarma baştan koşar; önceki onaysız yazmaları da böyle sayılır.
+- **Checkpoint sırası:** arka plan koşusu `durability="sync"` ile koşar: modelin turu kaydedilmeden araç başlamaz, çağrı
+  kimliği kurtarmada aynı kalır. Model kimlik vermezse tekil kimlik üretilir (`gateway_model.py`).
+- **Kapsam dışı:** kademe 3–4 görevin onaysız yazması kendi tekrar korumasını kullanır; bellek ve plan kartı dış sisteme
+  gitmez.
 
 ## Alt görev (AM3, ADR-083)
 

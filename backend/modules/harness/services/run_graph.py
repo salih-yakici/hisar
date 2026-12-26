@@ -47,6 +47,7 @@ from modules.harness.services.reasoning import supported_reasoning
 from modules.harness.services.run_layers import (
     RunState,
     Sink,
+    durable_writes,
     execute_tool,
     limit_layer,
     page_cleanup,
@@ -217,7 +218,7 @@ class RunGraph:
         r.run_start = partial(run_start, agent, config, [] if r.resumed else history)
         try:
             if sink is None:
-                return await agent.ainvoke(given, config=config, context=r.ctx)
+                return await agent.ainvoke(given, config=config, context=r.ctx, **durable_writes(r))
             return await stream_graph(r, agent, given, config, sink)
         finally:
             await self.close_sessions(r)

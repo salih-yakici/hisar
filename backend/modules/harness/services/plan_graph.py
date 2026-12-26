@@ -240,7 +240,8 @@ class PlanExecution:
         outcome = StepOutcome(done.status or StepOutcome.DONE) if done.ok else StepOutcome.FAILED
         plan = _with_step(plan, replace(current, status=StepStatus.COMPLETED, outcome=outcome,
                                         output=done.output[:self.output_chars]))
-        plan = replace(plan, executed=plan.executed + 1, wrote=plan.wrote or done.wrote)
+        plan = replace(plan, executed=plan.executed + 1, wrote=plan.wrote or done.wrote,
+                       unknown=plan.unknown or done.unknown)
         if current.required and outcome == StepOutcome.FAILED:      # zorunlu adım başarısız: plan durur
             plan = replace(plan, status=PlanStatus.FAILED, reason=StopReason.REQUIRED_FAILED)
         elif outcome == StepOutcome.NEEDS_USER:
