@@ -358,6 +358,7 @@ class Notice:
     RESTORE_NOTICE = "restore_notice"          # ref: asistan:sürüm, user: diğer yönetici
     TASK_PAUSED = "task_paused"                # ref: görev, user: görevin sahibi (OT O1)
     TASK_RUN = "task_run"                      # ref: görev:koşu:completed|failed|awaiting|lowered|budget:sahibi
+    #                                            awaiting'de sonda işlem kimliği: aynı koşunun her onayı ayrı bildirim
     TASK_DIGEST = "task_digest"                # ref: hafta:onaysız yazma:başarısız:iniş, user: sahibi (OT O4)
     TASK_RESULT = "task_result"                # ref: görev:koşu:sahibi — cevap gönderimde okunur, maskelenir (TB3)
 
