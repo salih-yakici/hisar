@@ -32,6 +32,8 @@ def caller(level=3):
 
 
 class Autonomy:
+    lost, earlier = False, None          # cevapsız aynı işlem; kurtarılan koşunun önceki satırının sonucu
+
     def __init__(self, blocked=None):
         self.blocked_reason, self.records, self.finished = blocked, [], []
 
@@ -43,9 +45,16 @@ class Autonomy:
         self.records.append((str(task_id), connection, tool, len(digest), subject))
         return uuid.uuid4()
 
-    async def finish(self, tenant_id, task_id, write_id, ok, failures_to_lower):
+    async def finish(self, tenant_id, task_id, write_id, ok, failures_to_lower, answer_s):
+        assert answer_s == 30
         self.finished.append((ok, failures_to_lower))
         return False
+
+    async def unknown(self, tenant_id, task_id, run_id, connection, tool, digest, dedupe_h, since):
+        return self.lost
+
+    async def recorded(self, tenant_id, task_id, run_id, digest, since):
+        return self.earlier
 
 
 def runner(model, autonomy, identity="user", rules=(AUTO_RULE,), client=None, pending=None):

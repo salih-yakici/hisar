@@ -4,6 +4,7 @@ Yazma aracı ToolNode'a yalnızca onaydan sonra, onaylanmış araç nesnesiyle g
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import uuid
@@ -26,7 +27,7 @@ from modules.harness.domain.attachments import HEADER as ATTACHMENT_HEADER
 from modules.harness.domain.browser import CONNECTION_SLUG as BROWSER_SLUG
 from modules.harness.domain.browser import WRITE as BROWSER_WRITE
 from modules.harness.domain.decision import DecisionKind, kind_of
-from modules.harness.domain.four_eyes import ActionStatus
+from modules.harness.domain.four_eyes import ActionStatus, UnansweredWriteError, WriteOutcome
 from modules.harness.domain.image_input import PLACEHOLDER as IMAGE_PLACEHOLDER
 from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.domain.policy import auto_approved, task_auto
@@ -35,7 +36,7 @@ from modules.harness.domain.run_images import IMAGES_HEADER
 from modules.harness.domain.tasks import AUTONOMOUS, write_digest
 from modules.harness.ports import CallStart, PendingAction
 from modules.harness.services.answer_checks import EXECUTED_WRITE
-from modules.harness.services.approval_card import show_again, show_card
+from modules.harness.services.approval_card import show_again, show_card, task_unknown
 from modules.harness.services.approval_check import APPROVAL_STALE, OUTCOME_UNKNOWN, still_open
 from modules.harness.services.context_summary import SUMMARY_SOURCE
 from modules.harness.services.long_memory import NOT_ALLOWED, PROPOSE_MEMORY, REMEMBER_USER
@@ -50,7 +51,13 @@ from modules.harness.services.tool_middleware import (
     tool_message,
 )
 from modules.harness.services.toolbox import McpBinding
-from modules.harness.services.unknown_outcome import outcome_unknown
+from modules.harness.services.unknown_outcome import (
+    already_started,
+    network_code,
+    saved_call,
+    settle,
+    timed_out,
+)
 
 log = logging.getLogger("hisar.agent")
 
@@ -99,9 +106,13 @@ class WriteGate(AgentMiddleware):
         if special is not _NOT_CARD:
             return special
         args, call_id, ctx = call_args(request), str(request.tool_call.get("id") or ""), call_context(request)
+        if ctx.durable and run.toolbox.networked(request.tool_call["name"]):
+            return await network_code(run, request, handler, ctx)
         asked = await self._asked(request, binding, call_id, ctx)
         if asked is not None and asked.started:       # dış çağrı düşmeden önce başlamış (CY): hiçbir yoldan yinelenmez
-            return await outcome_unknown(run, request, binding or _lost(asked), asked, args, ctx)
+            return await already_started(run, request, binding or _lost(asked), asked, args, ctx)
+        if binding is not None and binding.write and (known := await self._task_write(binding, args, ctx)) is not None:
+            return await already_started(run, request, binding, None, args, ctx, known)
         if binding is None or not binding.write:
             return await handler(request) if asked is None else await self._unbound(request, asked, args, call_id, ctx)
         if run.write == "dry_run":
@@ -111,7 +122,7 @@ class WriteGate(AgentMiddleware):
         auto_write = None if forced else await self._task_auto(binding, args, call_id, ctx)
         start = CallStart.REFUSED if forced or auto_write is not None else await self._start_auto(binding, call_id, ctx)
         if start == CallStart.ALREADY:
-            return await outcome_unknown(run, request, binding, await self._saved(call_id, ctx), args, ctx)
+            return await already_started(run, request, binding, await saved_call(run, call_id, ctx), args, ctx)
         if auto_write is not None or start == CallStart.GRANTED:
             log.info("agent.tool", extra={"tool": "mcp", "ok": True,
                                           "decision": "auto" if auto_write is None else "task_auto"})
@@ -120,14 +131,40 @@ class WriteGate(AgentMiddleware):
             if isinstance(ready, ToolMessage):
                 return ready
             request, action_id = ready
-        response = await handler(request.override(tool=self._confirmed(request.tool_call["name"])))
-        await self._settle(response, ctx, auto_write, action_id)
-        if isinstance(response, ToolMessage) and response.status != "error":
-            # Yürütülmüş yazmanın tek satırı (YI): ret, not, kural reddi, kuru çalıştırma buraya varmaz, işaretsiz
-            run.result.executed_write = True
-            return response.model_copy(update={"additional_kwargs": {**response.additional_kwargs,
-                                                                     EXECUTED_WRITE: True}})
-        return response
+        return await self._execute(request, handler, binding, ctx, auto_write, action_id)
+
+    async def _execute(self, request: ToolCallRequest, handler: Handler, binding: McpBinding, ctx: RunContext,
+                       auto_write: uuid.UUID | None, action_id: uuid.UUID | None) -> Any:
+        """Dış çağrı ve sonucunun kaydı (CY2): yapıldı, hata ya da cevap gelmedi."""
+        run, call_id = self._run, str(request.tool_call.get("id") or "")
+        try:
+            response = await handler(request.override(tool=self._confirmed(request.tool_call["name"])))
+        except UnansweredWriteError:
+            await settle(run, ctx, WriteOutcome.NO_REPLY, call_id, auto_write, action_id)
+            return await timed_out(run, request, binding, call_args(request), ctx)
+        except (asyncio.CancelledError, Exception):
+            # Çağrı sürerken alt koşunun süresi doldu, koşu iptal edildi ya da beklenmeyen hata: yapılmış olabilir.
+            # Görevin satırı boş kalır; fren yalnız kesinleşen zaman aşımını hemen sayar (G4)
+            run.result.unknown_write = True
+            run.approvals.unanswered.add((binding.connection_slug, binding.tool))
+            if auto_write is None:
+                await settle(run, ctx, WriteOutcome.NO_REPLY, call_id, None, action_id)
+            raise
+        if not isinstance(response, ToolMessage) or response.status == "error":
+            await settle(run, ctx, WriteOutcome.ERROR, call_id, auto_write, action_id)
+            return response
+        # Yürütülmüş yazmanın tek satırı (YI): ret, not, kural reddi, kuru çalıştırma buraya varmaz, işaretsiz
+        run.result.executed_write = True
+        await settle(run, ctx, WriteOutcome.DONE, call_id, auto_write, action_id)
+        return response.model_copy(update={"additional_kwargs": {**response.additional_kwargs, EXECUTED_WRITE: True}})
+
+    async def _task_write(self, binding: McpBinding, args: dict[str, Any], ctx: RunContext) -> WriteOutcome | None:
+        """Kurtarılan görev koşusu bu işlemi düşmeden önce onaysız yapmış mı ve sonucu ne (CY2 Y3)."""
+        run, caller = self._run, ctx.caller
+        if not ctx.recovering or run.autonomy is None or caller.task_id is None or ctx.run_id is None:
+            return None
+        return await run.autonomy.recorded(caller.tenant_id, uuid.UUID(caller.task_id), ctx.run_id, write_digest(
+            binding.connection_slug, binding.tool, args), run.approvals.since)
 
     async def _asked(self, request: ToolCallRequest, binding: McpBinding | None, call_id: str,
                      ctx: RunContext) -> PendingAction | None:
@@ -136,26 +173,19 @@ class WriteGate(AgentMiddleware):
         gone = binding is None and request.tool is None
         if not (gone or (binding and (ctx.resuming or ctx.recovering))):
             return None
-        return await self._saved(call_id, ctx)
-
-    async def _saved(self, call_id: str, ctx: RunContext) -> PendingAction | None:
-        """Çağrının kaydı: kart ya da onaysız yazma (kökün thread'i, zincirle önekli çağrı kimliği)."""
-        run = self._run
-        if not call_id or run.pending is None or run.thread is None:
-            return None
-        return await run.pending.find(ctx.caller.tenant_id, run.approvals.thread, f"{run.approvals.prefix}{call_id}")
+        return await saved_call(self._run, call_id, ctx)
 
     async def _start_auto(self, binding: McpBinding, call_id: str, ctx: RunContext) -> CallStart:
         """API'de yöneticinin seçtiği aracın (ADR-046) onaysız çağrı hakkı; denetim kaydı çağrıdan önce (CY). REFUSED:
-        onay istenir — araç seçili değil, çağrının kartı var ya da aracın bu thread'deki onaysız yazmasının sonucu
-        bilinmiyor. Sonuncusunda onay yolu yoksa çağrı yapılmaz."""
+        onay istenir — araç seçili değil, çağrının kartı var ya da aracın bu thread'deki bir yazmasına cevap
+        gelmedi. Sonuncusunda onay yolu yoksa çağrı yapılmaz."""
         run, scope, tenant = self._run, self._run.approvals, ctx.caller.tenant_id
         if not auto_approved(ctx.channel, run.assistant.api_write, run.assistant.api_auto_tools, binding.tool):
             return CallStart.REFUSED
         if run.pending is None:
             return CallStart.GRANTED
-        if run.thread is not None and await run.pending.auto_unknown(tenant, scope.thread, binding.connection_slug,
-                                                                     binding.tool):
+        if run.thread is not None and await run.pending.unknown_before(
+                tenant, scope.thread, binding.connection_slug, binding.tool):
             return CallStart.REFUSED if ctx.approvals_ready else CallStart.ALREADY
         keyed = run.thread is not None and bool(call_id)
         return await run.pending.record_auto(
@@ -182,7 +212,7 @@ class WriteGate(AgentMiddleware):
         if start == CallStart.GRANTED:
             return request, action_id
         if start == CallStart.ALREADY:
-            return await outcome_unknown(run, request, binding, await self._saved(call_id, ctx), args, ctx)
+            return await already_started(run, request, binding, await saved_call(run, call_id, ctx), args, ctx)
         run.result.decision = ActionDecision(action_id, ActionStatus.FAILED)
         await run.add_step(Step(binding.step, {}, False, "failed"))
         log.info("agent.tool", extra={"tool": "mcp", "ok": False, "decision": "not_approved"})
@@ -211,22 +241,6 @@ class WriteGate(AgentMiddleware):
             return await self._card_approval(USER_MEMORY_BINDING, request, handler)
         return _NOT_CARD
 
-    async def _settle(self, response: Any, ctx: RunContext, auto_write: uuid.UUID | None,
-                      action_id: uuid.UUID | None) -> None:
-        """Yürütülen yazmanın sonucu: görevin onaysız yazma kaydı ve onaylı işlemin kararı."""
-        run = self._run
-        if auto_write is not None and run.autonomy is not None:
-            ok = not (isinstance(response, ToolMessage) and response.status == "error")
-            limit = await run.limits.get(ctx.caller.tenant_id, Limit.TASK_AUTO_FAILURES_TO_LOWER)
-            metrics.observe_task_auto_write("ok" if ok else "failed", ctx.caller.task_level)
-            await run.autonomy.finish(ctx.caller.tenant_id, uuid.UUID(ctx.caller.task_id), auto_write, ok=ok,
-                                      failures_to_lower=limit)
-        if action_id is not None:
-            ok = not (isinstance(response, ToolMessage) and response.status == "error")
-            run.result.decision = ActionDecision(action_id, ActionStatus.APPROVED if ok else ActionStatus.FAILED)
-            if not ok and run.pending is not None:
-                await run.pending.failed(ctx.caller.tenant_id, action_id)
-
     async def _card_approval(self, binding: McpBinding, request: ToolCallRequest, handler: Handler) -> Any:
         """Asistan belleği (AM5) kullanıcıya sorulur: kart, düzenle, reddet; onay kodu yazma aracıyla aynı.
         Reddedilirse yazılmaz, model nota göre sürer."""
@@ -243,14 +257,16 @@ class WriteGate(AgentMiddleware):
     async def _task_auto(self, binding: McpBinding, args: dict[str, Any], call_id: str,
                          ctx: RunContext) -> uuid.UUID | None:
         """Kademe 3 görevde kurala uyan yazma (ADR-075): kullanıcı kimlikli bağlantı, bütçe ve tekrar koruması
-        tutarsa onaysız çalışır ve kaydedilir (kayıt kimliği döner); tutmazsa None — yazma onaya düşer."""
+        tutarsa onaysız çalışır ve kaydedilir (kayıt kimliği döner); tutmazsa None — yazma onaya düşer. Koşuda aynı
+        araca cevap gelmediyse argüman ne olursa olsun onaya düşer (CY2 G3)."""
         run, caller = self._run, ctx.caller
         if run.autonomy is None or caller.task_id is None or ctx.run_id is None or not task_auto(
                 ctx.channel, caller.task_level, rule_auto=call_id in self._rules.auto, per_user=binding.per_user):
             return None
         tenant, task = caller.tenant_id, uuid.UUID(caller.task_id)
         digest = write_digest(binding.connection_slug, binding.tool, args)
-        blocked = await run.autonomy.blocked(
+        lost = await task_unknown(run, binding.connection_slug, binding.tool, args, ctx)
+        blocked = "unknown" if lost else await run.autonomy.blocked(
             tenant, task, ctx.run_id, digest, await run.limits.get(tenant, Limit.TASK_AUTO_WRITES_PER_RUN),
             await run.limits.get(tenant, Limit.TASK_AUTO_WRITES_PER_DAY),
             await run.limits.get(tenant, Limit.TASK_AUTO_DEDUPE_H))

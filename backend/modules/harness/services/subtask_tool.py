@@ -38,7 +38,7 @@ from modules.harness.ports import TenantLimits
 from modules.harness.services.answer_checks import marked_message
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.sub_run import absorb
-from modules.harness.services.tool_middleware import ApprovalScope, SubRun, ToolRun, step_detail
+from modules.harness.services.tool_middleware import SubRun, ToolRun, step_detail
 from modules.studio.contract import Skill
 
 log = logging.getLogger("hisar.agent")
@@ -125,8 +125,7 @@ class SubTaskRunner:
         ctx, tenant, approvals = self.ctx, self.ctx.caller.tenant_id, self.run.approvals
         scoped = narrowed(self.run.assistant, skill)
         allow_write = browser_write_scope(skill)
-        scope = ApprovalScope(approvals.thread, f"{approvals.prefix}{call_id}/", approvals.slug,
-                              approvals.claimed) if self.pausable else None
+        scope = replace(approvals, prefix=f"{approvals.prefix}{call_id}/") if self.pausable else None
         write = self.resolver.sub_write(ctx, replace(scoped, mcp_write=scoped.mcp_write or allow_write),
                                         approvals=scope is not None)
         limit = float(await self.limits.get(tenant, Limit.DELEGATE_TIMEOUT_S))

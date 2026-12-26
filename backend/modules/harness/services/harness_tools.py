@@ -31,7 +31,7 @@ from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.harness import hisar_tool, search_tool
 from modules.harness.services.run_result import delegate_output
 from modules.harness.services.sub_run import absorb
-from modules.harness.services.tool_middleware import ApprovalScope, SubRun, ToolRun, step_detail
+from modules.harness.services.tool_middleware import SubRun, ToolRun, step_detail
 from modules.harness.services.tool_results import read_result
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, ToolSetup
 from modules.harness.services.toolbox import McpBinding, Toolbox
@@ -193,8 +193,7 @@ class DelegateTool:
                 limit = float(await self.limits.get(tenant, Limit.DELEGATE_TIMEOUT_S))
                 if self.deadline is not None:
                     limit = max(1.0, min(limit, self.deadline - time.monotonic()))
-                sub_scope = ApprovalScope(approvals.thread, f"{approvals.prefix}{call_id}/", approvals.slug,
-                                          approvals.claimed) if self.pausable else None
+                sub_scope = replace(approvals, prefix=f"{approvals.prefix}{call_id}/") if self.pausable else None
                 async with self.slots:
                     sub = await asyncio.wait_for(self.sub_run(
                         replace(ctx, caller=sub_caller), sub_assistant,

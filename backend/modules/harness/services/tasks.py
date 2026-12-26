@@ -215,7 +215,8 @@ class TaskService:
     async def weekly(self, actor: Principal) -> tuple[int, int, int]:
         """Son 7 gün (OT O4): görünen görevlerin onaysız yazma, başarısız, iniş toplamı (yönetici kurum, üye kendi)."""
         async with self._scope(actor.tenant_id) as uow:
-            rows = await uow.tasks.weekly(None if _manager(actor) else actor.subject)
+            answer_s = (await uow.effective_limits())[Limit.TOOL_CALL_TIMEOUT_S]
+            rows = await uow.tasks.weekly(None if _manager(actor) else actor.subject, answer_s)
         return sum(r[1] for r in rows), sum(r[2] for r in rows), sum(r[3] for r in rows)
 
     async def approvals(self, actor: Principal) -> list[TaskApproval]:

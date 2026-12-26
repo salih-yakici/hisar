@@ -18,6 +18,7 @@ from modules.harness.ports import CallStart
 from modules.harness.services import agent_runner
 from modules.harness.services.answer_checks import HINTS, UNKNOWN_WRITE, WRITE_NOT_DONE
 from modules.harness.services.gateway_model import from_openai
+from modules.harness.services.run_result import RunError
 from modules.studio.contract import Definition
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import ScriptedModel, answer, tool_call
@@ -33,7 +34,8 @@ from tests.modules.harness.test_thread_runs import ask as thread_ask
 APPROVE = replace(CRM, api_write="approve")
 AUTO = replace(CRM, api_write="auto", api_auto_tools=("kayit_ac",))
 WARNING = "İşlem sırasında kesinti oldu, sonucu bilinmiyor; yeniden istemeden önce hedef sistemden kontrol et"
-CRASH = (NodeCancelledError, asyncio.CancelledError, ConnectionResetError)
+# Yazmadan sonraki beklenmeyen hata `RunError` olarak çıkar (CY2 Y7; asıl hata `__cause__`)
+CRASH = (NodeCancelledError, asyncio.CancelledError, ConnectionResetError, RunError)
 WRITE = tool_call("crm__kayit_ac", ARGS, cid="w1")
 RETRIES = {"agent_empty_retries": 2, "agent_fallback_enabled": 1}
 
@@ -67,10 +69,15 @@ async def crash(world, auto, nested, rid, thread=None, call=WRITE):
     if not auto:
         action = (await world.handle(ScriptedModel(*before, call), **kw))["pending_action"]["id"]
         kw = {}                                   # karar thread'i işlemin kaydından alır
-    world.client = Dies()
+    world.client, finish = Dies(), world.pending.finish
+
+    async def lost(*args):
+        """Süreç öldü: iptal edilen koşunun son yazımı da yapılmaz (yapıldığı hâl: test_stale_approval.py)."""
+    world.pending.finish = lost
     with pytest.raises((*CRASH, AppError) if world.stream else CRASH):       # akışta düşme hata olayı olarak görünür
         await (world.handle(ScriptedModel(*before, call), run_id=rid, durable=True, **kw) if auto
                else world.decide(action, run_id=rid, durable=True))
+    world.pending.finish = finish
     assert len(world.client.calls) == 1
     return action
 
@@ -113,15 +120,15 @@ async def test_second_recovery_before_the_first_checkpoint_repeats_nothing(auto,
     """İlk kurtarma "bilinmiyor" satırını yazdı, sonucu checkpoint'e girmeden yeniden düştü."""
     world, rid = world_of(auto, nested), uuid.uuid4()
     action = await crash(world, auto, nested, rid)
-    failed = world.pending.failed
+    finish = world.pending.finish
 
-    async def dies(tenant, action_id):
-        await failed(tenant, action_id)
+    async def dies(*args):
+        await finish(*args)
         raise asyncio.CancelledError
-    world.pending.failed = dies
+    world.pending.finish = dies
     with pytest.raises(CRASH):
         await recover(world, action, rid)
-    world.pending.failed = failed
+    world.pending.finish = finish
     meta, _ = await recover(world, action, rid)
     assert len(world.client.calls) == 1 and meta.get("action", {}).get("status") == ("failed" if action else None)
 
@@ -352,14 +359,15 @@ async def test_successful_parallel_automatic_write_does_not_lift_the_question():
     assert len(world.client.calls) == 2 and meta["pending_action"]["arguments"] == {"ad": "3"}
 
 
-async def test_failed_approved_card_does_not_make_automatic_writes_ask():
+async def test_approved_card_without_a_reply_makes_automatic_writes_ask_too():
+    """Uyarı ve zorunlu onay tek ölçütle (CY2 D2): cevapsız yazma kartla da başlamış olsa sonraki onaysız yapılmaz."""
     world, rid, thread = world_of(False, False), uuid.uuid4(), str(uuid.uuid4())
     action = await crash(world, False, False, rid, thread)
     await recover(world, action, rid)
     world.definition = AUTO
     meta = await world.handle(ScriptedModel(second(), answer("Bitti.")), run_id=uuid.uuid4(), durable=True,
                               thread=thread)
-    assert len(world.client.calls) == 2 and "pending_action" not in meta
+    assert len(world.client.calls) == 1 and meta["pending_action"]["outcome_unknown_before"] is True
 
 
 async def test_without_an_approval_path_nothing_is_called_and_the_run_ends(monkeypatch):

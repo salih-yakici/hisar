@@ -9,6 +9,8 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
+from hisar_core.errors import AppError
+from modules.connections.contract import MCP_UNREACHABLE
 from modules.platform.contract import ChangeKind
 
 KIND = ChangeKind.AGENT_ACTION
@@ -27,6 +29,24 @@ class WriteOutcome(StrEnum):
     DONE = "done"
     ERROR = "error"
     NO_REPLY = "no_reply"         # cevap gelmedi ya da koşu kesildi: işlem yapılmış olabilir
+
+
+# Ağa çıkan kod çalıştırmasının satırındaki (bağlantı, araç) çifti (CY2 Y6). Bağlantı kısa adında `#` olamaz: kurumun
+# hiçbir bağlantısıyla karışmaz; bağlı sistem yazması sayılmaz, denetimde de ayrıdır
+NETWORK_CODE = ("#kod", "run_code")
+
+
+class NoReplyError(AppError):
+    """Dış çağrı gitti, cevap gelmedi (CY2 Y1): yazmada işlem yapılmış olabilir, yinelenmez. Okumada sıradan ulaşılamama
+    hatasıdır. `text`: bağlı sistemden cevap alamadığını söyleyen köprünün hata metni."""
+
+    def __init__(self, text: str | None = None) -> None:
+        super().__init__(*MCP_UNREACHABLE)
+        self.text = text
+
+
+class UnansweredWriteError(NoReplyError):
+    """Yazmaya cevap gelmedi: süre doldu, bağ koptu ya da köprü cevap alamadığını söyledi."""
 
 
 class SecondApprovalState(StrEnum):

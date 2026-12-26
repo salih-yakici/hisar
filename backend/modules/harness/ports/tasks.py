@@ -10,7 +10,7 @@ from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit, LimitsService
 from modules.connections.contract import McpLookup, ToolRuleLookup
 from modules.evaluation.contract import EvalRecords
-from modules.harness.domain.four_eyes import FourEyesAction
+from modules.harness.domain.four_eyes import FourEyesAction, WriteOutcome
 from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun, TaskRunRecord
 from modules.platform.contract import Approvals, AuditLog, Members, TenantAccount
 from modules.studio.contract import AssistantLookup
@@ -27,8 +27,21 @@ class TaskAutonomy(Protocol):
     async def record(self, tenant_id: UUID, task_id: UUID, run_id: UUID, connection: str, tool: str, digest: str,
                      subject: str, assistant: str) -> UUID: ...
 
-    async def finish(self, tenant_id: UUID, task_id: UUID, write_id: UUID, *, ok: bool, failures_to_lower: int) -> bool:
-        """Sonuç; üst üste hata sınıra ulaştıysa görev kademe 2'ye iner (True)."""
+    async def finish(self, tenant_id: UUID, task_id: UUID, write_id: UUID, *, ok: bool | None, failures_to_lower: int,
+                     answer_s: int) -> bool:
+        """Sonuç (`None`: cevap gelmedi, satır boş kalır); üst üste hata sınıra ulaştıysa görev kademe 2'ye iner (True).
+        Başka yazmanın boş satırı yalnız `answer_s`'ten (araç süresi) eskiyse hata sayılır: süren yazma sayılmaz."""
+        ...
+
+    async def unknown(self, tenant_id: UUID, task_id: UUID, run_id: UUID, connection: str, tool: str, digest: str,
+                      dedupe_h: int, since: datetime) -> bool:
+        """Cevapsız yazma (CY2): son `dedupe_h` saatte aynı işlem ya da bu koşuda, yürütmenin başından (`since`) önce,
+        aynı araç."""
+        ...
+
+    async def recorded(self, tenant_id: UUID, task_id: UUID, run_id: UUID, digest: str,
+                       since: datetime) -> WriteOutcome | None:
+        """Koşunun `since`'ten önce onaysız yaptığı aynı işlemin sonucu; boş satır `no_reply`, satır yoksa None."""
         ...
 
 
@@ -55,12 +68,13 @@ class TaskRepository(Protocol):
 
     async def set_full_autonomy(self, *, on: bool, actor: str) -> None: ...
 
-    async def autonomy_history(self, task_id: UUID, days: int) -> tuple[datetime | None, int, int, int]:
-        """Kademe 4 kapısı (OT O4): (kademe 3'e son çıkış, son `days` günde iniş sayısı, onaysız yazma, başarısız)."""
+    async def autonomy_history(self, task_id: UUID, days: int, answer_s: int) -> tuple[datetime | None, int, int, int]:
+        """Kademe 4 kapısı (OT O4): (kademe 3'e son çıkış, son `days` günde iniş sayısı, onaysız yazma, başarısız).
+        Başarısız: hata dönen ya da `answer_s`'te (araç süresi) cevap gelmeyen (CY2)."""
         ...
 
-    async def weekly(self, owner_subject: str | None) -> list[tuple[str, int, int, int]]:
-        """Son 7 gün sahibine göre (sahibi, onaysız yazma, başarısız, iniş; OT O4)."""
+    async def weekly(self, owner_subject: str | None, answer_s: int) -> list[tuple[str, int, int, int]]:
+        """Son 7 gün sahibine göre (sahibi, onaysız yazma, başarısız, iniş; OT O4). Başarısız kapıdakiyle aynı."""
         ...
 
     async def reset_thread(self, task_id: UUID, *, runs: bool = False) -> None:
@@ -135,6 +149,10 @@ class ActionApprovalRepository(Protocol):
     async def get(self, action_id: UUID, *, lock: bool = False) -> FourEyesAction | None: ...
 
     async def set_request(self, action_id: UUID, request_id: UUID) -> None: ...
+
+    async def unknown_before(self, action: FourEyesAction, dedupe_h: int) -> bool:
+        """Bekleyen işlemin kartındaki uyarı (CY2 Y3): aynı aracın daha önceki yazmasına cevap gelmedi."""
+        ...
 
     async def approve_second(self, action_id: UUID, by: str) -> None: ...
 

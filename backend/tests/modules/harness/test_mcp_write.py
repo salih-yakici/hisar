@@ -121,6 +121,7 @@ class Pending:
         if action.started and (action.outcome is None or (action.outcome == "no_reply" != outcome)):
             self._mark(action_id, outcome=outcome)
             self.rows[action_id] = (*self.rows[action_id][:4], "approved" if outcome == "done" else "failed")
+            self.failed_ids += [] if outcome == "done" else [action_id]
 
     async def start(self, tenant_id, action_id):
         row = self.rows[action_id]
@@ -143,12 +144,11 @@ class Pending:
         self.autos.append(tool)
         return CallStart.GRANTED
 
-    async def auto_unknown(self, tenant_id, thread_id, connection_slug, tool):
+    async def unknown_before(self, tenant_id, thread_id, connection_slug, tool):
         unknown = False                       # satırlar ekleniş sırasıyla: insanın onayladığı ve çalışan işlem kaldırır
-        for _, _, action, _, status in self.rows.values():
-            if action.started and (action.thread_id, action.connection_slug, action.tool) == (
-                    thread_id, connection_slug, tool):
-                unknown = unknown or status == "failed" if action.automatic else unknown and status != "approved"
+        for _, _, action, _, _ in self.rows.values():
+            if (action.thread_id, action.connection_slug, action.tool) == (thread_id, connection_slug, tool):
+                unknown = action.outcome == "no_reply" or (unknown and (action.automatic or action.outcome != "done"))
         return unknown
 
 

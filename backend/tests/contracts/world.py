@@ -286,7 +286,7 @@ class _FakeUoW:
                 Limit.TASK_AUTONOMY_EVAL_MAX_AGE_DAYS: 30, Limit.TASK_AUTONOMY_CASES_PER_TOOL: 3,
                 Limit.TASK_FULL_MIN_DAYS: getattr(self._w, "task_full_min_days", 30),
                 Limit.TASK_FULL_MIN_AUTO_WRITES: getattr(self._w, "task_full_min_auto_writes", 20),
-                Limit.TASK_FULL_MAX_FAILURE_PCT: 2, Limit.TASK_FULL_MAX_LOWERINGS: 0, Limit.TASK_FULL_MIN_SCORE: 98,
+                Limit.TOOL_CALL_TIMEOUT_S: 30, Limit.TASK_FULL_MAX_FAILURE_PCT: 2, Limit.TASK_FULL_MAX_LOWERINGS: 0, Limit.TASK_FULL_MIN_SCORE: 98,
                 Limit.TASK_FULL_AUTONOMY_ALLOWED: getattr(self._w, "task_full_autonomy_allowed", 1),
                 Limit.TASK_TPM: 20000, Limit.TASK_RUN_MAX_SPEND_CENTS: 0, Limit.TASK_MEMORY_ITEMS: 100,
                 Limit.TASK_RESULT_EMAIL: 0,

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from modules.harness.adapters.pg_pending_actions import PgPendingActions, interrupt_writes
-from modules.harness.domain.four_eyes import WriteOutcome
+from modules.harness.domain.four_eyes import NETWORK_CODE, WriteOutcome
 from modules.harness.ports import CallStart
 from modules.platform.adapters.pg_audit import PgAuditLog
 
@@ -184,34 +184,50 @@ async def test_automatic_write_is_recorded_once_per_call_without_arguments(app_e
     assert await _auto(store, acme, thread, "w3") == CallStart.REFUSED              # satır bir kart
 
 
-async def test_unknown_automatic_write_asks_until_a_person_approves_one(app_engine, tenants):
+async def test_unanswered_write_asks_until_a_person_approves_one_that_works(app_engine, tenants):
     acme, globex, thread = tenants["acme"]["tenant"], tenants["globex"]["tenant"], str(uuid4())
     store = _store(app_engine)
 
     async def asks(tenant=acme, th=thread, tool="createJiraIssue"):
-        return await store.auto_unknown(tenant, th, "atlassian", tool)
+        return await store.unknown_before(tenant, th, "atlassian", tool)
 
-    failed_card = await _card(store, acme, thread)                                  # onaylı kartın kesin hatası
-    await store.start(acme, failed_card.id)
-    await store.failed(acme, failed_card.id)
+    async def card(outcome):
+        action = await _card(store, acme, thread)
+        await store.start(acme, action.id)
+        await store.finish(acme, action.id, outcome)
+
+    async def auto(call, outcome):
+        await _auto(store, acme, thread, call)
+        await store.finish(acme, (await store.find(acme, thread, call)).id, outcome)
+
+    await card(WriteOutcome.ERROR)                                                  # kesin hata: sonucu biliniyor
+    await auto("w0", WriteOutcome.ERROR)
+    await _auto(store, acme, thread, "suren")                                       # sürüyor
     assert not await asks()
-    await _auto(store, acme, thread, "w1")
-    await _auto(store, acme, thread, "w2")
-    assert not await asks()
-    await store.failed(acme, (await store.find(acme, thread, "w1")).id)             # w1 bilinmiyor, w2 başarılı
+    await auto("w1", WriteOutcome.NO_REPLY)
     assert await asks()
     assert not (await asks(globex) or await asks(th="t-baska") or await asks(tool="editJiraIssue"))
-    await _auto(store, acme, thread, "w3")                                          # başka otomatik yazma kaldırmaz
+    await auto("w2", WriteOutcome.DONE)                                             # başka otomatik yazma kaldırmaz
     await _card(store, acme, thread, approve=False)                                 # açık kart da
+    await card(WriteOutcome.ERROR)                                                  # onaylı ama başarısız işlem de
     assert await asks()
-    lost = await _card(store, acme, thread)                                         # onaylı kartın sonucu da bilinmiyor
-    await store.start(acme, lost.id)
-    await store.failed(acme, lost.id)
-    assert await asks()
-    card = await _card(store, acme, thread)
-    assert await asks()                                                             # onaylandı, henüz çalışmadı
-    await store.start(acme, card.id)
+    await card(WriteOutcome.DONE)
     assert not await asks()
+    await card(WriteOutcome.NO_REPLY)                                               # kartla başlayan yazma da sayılır (D2)
+    assert await asks()
+
+
+async def test_network_code_is_audited_apart_and_leaves_no_code(app_engine, tenants):
+    """Ağa çıkan kodun işareti bağlı sistem yazması görünmez (CY2 Y6)."""
+    acme, thread, store = tenants["acme"]["tenant"], str(uuid4()), _store(app_engine)
+    for start in (CallStart.GRANTED, CallStart.ALREADY):
+        assert await store.record_auto(acme, "u-ayse", "veri", *NETWORK_CODE, thread_id=thread,
+                                       tool_call_id="k1") == start
+    row = await store.find(acme, thread, "k1")
+    async with tenant_session(async_sessionmaker(app_engine), acme) as s:
+        audit = (await s.execute(text("SELECT action FROM audit_log WHERE tenant_id = :t AND resource = :r"),
+                                 {"t": acme, "r": str(row.id)})).scalars().all()
+    assert audit == ["sandbox.network_run"] and row.arguments in (None, {})
 
 
 # --- Çağrının sonucu (CY2, göç 0134): tek yönlü; yalnız başlamış çağrıda ---

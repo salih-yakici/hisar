@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.db import affected
 from hisar_core.json_values import is_object
+from modules.harness.adapters.pg_task_autonomy import FAILED_WRITE
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun, TaskRunRecord
 
@@ -206,9 +207,9 @@ class PgTaskRepository:
              WHERE tenant_id = :t AND id = :i"""),
             {"t": self._t, "i": task_id, "lv": level, "r": (lowered_reason or "")[:300] or None})
 
-    async def autonomy_history(self, task_id: UUID, days: int) -> tuple[datetime | None, int, int, int]:
+    async def autonomy_history(self, task_id: UUID, days: int, answer_s: int) -> tuple[datetime | None, int, int, int]:
         """Kademe 4 kapısı (OT O4): (kademe 3'e son çıkış, son `days` günde iniş sayısı, onaysız yazma, başarısız)."""
-        row = (await self._s.execute(text("""
+        row = (await self._s.execute(text(f"""
             SELECT (SELECT max(created_at) FROM task_level_changes
                      WHERE tenant_id = :t AND task_id = :i AND to_level = 3 AND from_level < 3) AS since,
                    (SELECT count(*) FROM task_level_changes
@@ -217,10 +218,10 @@ class PgTaskRepository:
                    (SELECT count(*) FROM task_auto_writes
                      WHERE tenant_id = :t AND task_id = :i
                        AND created_at >= now() - make_interval(days => :d)) AS writes,
-                   (SELECT count(*) FROM task_auto_writes
-                     WHERE tenant_id = :t AND task_id = :i AND ok IS FALSE
+                   (SELECT count(*) FROM task_auto_writes w
+                     WHERE tenant_id = :t AND task_id = :i AND {FAILED_WRITE}
                        AND created_at >= now() - make_interval(days => :d)) AS failed"""),
-            {"t": self._t, "i": task_id, "d": days})).one()
+            {"t": self._t, "i": task_id, "d": days, "answer": answer_s})).one()
         return row.since, row.lowerings, row.writes, row.failed
 
     async def memory(self, task_id: UUID) -> list[tuple[str, str, datetime]]:
@@ -238,13 +239,13 @@ class PgTaskRepository:
             DELETE FROM store WHERE tenant_id = :t AND prefix = :p AND (CAST(:k AS text) IS NULL OR key = :k)"""),
             {"t": self._t, "p": f"task.{task_id}", "k": key}))
 
-    async def weekly(self, owner_subject: str | None) -> list[tuple[str, int, int, int]]:
+    async def weekly(self, owner_subject: str | None, answer_s: int) -> list[tuple[str, int, int, int]]:
         """Son 7 gün, sahibine göre (OT O4 özeti): (sahibi, onaysız yazma, başarısız, kademe inişi). `owner_subject`
         verilirse yalnızca onunki."""
-        rows = await self._s.execute(text("""
+        rows = await self._s.execute(text(f"""
             SELECT t.owner_subject,
                    count(w.id) FILTER (WHERE w.id IS NOT NULL) AS writes,
-                   count(w.id) FILTER (WHERE w.ok IS FALSE) AS failed,
+                   count(w.id) FILTER (WHERE {FAILED_WRITE}) AS failed,
                    (SELECT count(*) FROM task_level_changes c JOIN agent_tasks t2
                         ON t2.tenant_id = c.tenant_id AND t2.id = c.task_id
                      WHERE c.tenant_id = :t AND t2.owner_subject = t.owner_subject AND c.to_level < c.from_level
@@ -253,7 +254,7 @@ class PgTaskRepository:
               LEFT JOIN task_auto_writes w ON w.tenant_id = t.tenant_id AND w.task_id = t.id
                                           AND w.created_at >= now() - interval '7 days'
              WHERE t.tenant_id = :t AND (CAST(:o AS text) IS NULL OR t.owner_subject = :o)
-             GROUP BY t.owner_subject"""), {"t": self._t, "o": owner_subject})
+             GROUP BY t.owner_subject"""), {"t": self._t, "o": owner_subject, "answer": answer_s})
         return [(r.owner_subject, r.writes, r.failed, r.lowered) for r in rows]
 
     async def full_autonomy(self) -> bool:

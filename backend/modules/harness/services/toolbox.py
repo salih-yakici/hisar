@@ -9,10 +9,12 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from modules.connections.contract import MCP_CALL_TIMEOUT_S
 from modules.harness.domain import browser as web
 from modules.harness.domain.agent import Source
 from modules.harness.domain.calculator import HELP, CalculationError
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.four_eyes import NoReplyError
 from modules.harness.domain.presentation import CREATE_PRESENTATION
 from modules.harness.domain.prompt import SKILL_TOOL
 from modules.harness.domain.web_search import SCHEMA as WEB_SEARCH_SCHEMA
@@ -142,10 +144,11 @@ class Toolbox:
 
     def timeout_for(self, name: str, default: float) -> float:
         """Araç katmanının süre sınırı: genel `tool_call_timeout_s`; sunum aracında docgen istemcisinin kendi süresi
-        daha uzunsa o (çizim genel sınırla kesilmez; istemcinin süresi dolunca Türkçe araç hatası, SM)."""
+        daha uzunsa o (çizim genel sınırla kesilmez; istemcinin süresi dolunca Türkçe araç hatası, SM).
+        Bağlı sistem çağrısında geçidinkini aşmaz: geçit önce keserse cevapsızlık sıradan hatadan ayrılamaz (CY2)."""
         if name == CREATE_PRESENTATION and self._presentation is not None:
             return max(default, self._presentation.timeout_s)
-        return default
+        return min(default, MCP_CALL_TIMEOUT_S) if name in self._mcp else default
 
     def step_name(self, name: str, args: dict[str, Any] | None = None) -> str:
         if name == SKILL_TOOL:
@@ -156,6 +159,10 @@ class Toolbox:
 
     def binding(self, name: str) -> McpBinding | None:
         return self._mcp.get(name) or self._web.get(name)
+
+    def networked(self, name: str) -> bool:
+        """Ağa çıkabilen kod çalıştırma mı (ADR-053 izin listesi)."""
+        return name == "run_code" and self._code is not None and self._code.network
 
     def label_of(self, step: str) -> tuple[str | None, str | None]:
         """Adımın katalog kartı ve sunucu başlığı (okunur ad ön yüzde katalog etiketinden); yalnızca portal."""
@@ -207,8 +214,12 @@ class Toolbox:
 
     async def _run_mcp(self, client: McpTools, name: str, args: dict[str, Any]) -> str:
         binding = self._mcp[name]
-        text, failed = await client.call(self._caller, binding.litellm_name, args,
-                                                   per_user=binding.per_user)
+        try:
+            text, failed = await client.call(self._caller, binding.litellm_name, args, per_user=binding.per_user)
+        except NoReplyError as exc:
+            if binding.write or exc.text is None:
+                raise
+            text, failed = exc.text, True            # okumada cevapsızlık sıradan araç hatası
         if failed:
             raise ToolError(text[:300] or "bağlı sistem hata döndü")
         return text or "Sonuç boş."

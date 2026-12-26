@@ -248,7 +248,7 @@ async def test_recovered_run_says_outcome_unknown_when_the_call_may_have_run(cha
     world.client = Dies()
     with pytest.raises(NodeCancelledError):
         await world.decide(action, run_id=rid, durable=True)
-    assert len(world.client.calls) == 1 and world.pending.failed_ids == []
+    assert len(world.client.calls) == 1 and world.pending.failed_ids == [uuid.UUID(action)]     # iptalde de yazılır
     change(world.catalog)
     model = ScriptedModel(answer("Kontrol edin."))
     meta = await world.decide(action, model=model, run_id=rid, durable=True, recovering=True)

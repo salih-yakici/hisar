@@ -225,7 +225,7 @@ class _Uow:
         self.mcp = SimpleNamespace(list=lambda: value(connections))
         self.tool_rules = SimpleNamespace(list=lambda: value(list(RULES)))
         self.evals = SimpleNamespace(latest_done_matching=lambda i, f: value(None))
-        self.tasks = SimpleNamespace(autonomy_history=lambda i, w: value((None, 0, 0, 0)),
+        self.tasks = SimpleNamespace(autonomy_history=lambda i, w, s: value((None, 0, 0, 0)),
                                      full_autonomy=lambda: value(False))
 
     async def effective_limits(self):

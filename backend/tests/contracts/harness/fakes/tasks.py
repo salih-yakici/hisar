@@ -50,7 +50,7 @@ class FakeTasks:
         if task_id in self._mine():
             del self._all()[task_id]
 
-    async def autonomy_history(self, task_id, days):
+    async def autonomy_history(self, task_id, days, answer_s):
         """(kademe 3'e çıkış, iniş, onaysız yazma, başarısız): testler `world.autonomy_history` ile verir."""
         from datetime import timedelta
         default = (now() - timedelta(days=60), 0, 50, 0)
@@ -71,7 +71,7 @@ class FakeTasks:
         self._w.task_memory[task_id] = keep
         return len(rows) - len(keep)
 
-    async def weekly(self, owner_subject):
+    async def weekly(self, owner_subject, answer_s):
         rows = self._w.__dict__.get("task_weekly", {}).get(self._t, [])
         return [r for r in rows if owner_subject is None or r[0] == owner_subject]
 

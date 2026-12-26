@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
-from modules.harness.domain.four_eyes import ActionStatus, WriteOutcome
+from modules.harness.domain.four_eyes import NETWORK_CODE, ActionStatus, WriteOutcome
 from modules.harness.ports import CallStart, PendingAction
 from modules.platform.contract import AuditLogFor
 
@@ -63,16 +63,15 @@ _RECORD_AUTO = text("""
     VALUES (:t, :u, :a, :c, :tool, NULL, 'approved', now(), now(), now(), :th, :call)
     ON CONFLICT (tenant_id, thread_id, tool_call_id) WHERE thread_id IS NOT NULL DO NOTHING RETURNING id
 """)
-_AUTO_UNKNOWN = text(f"""
+UNKNOWN_BEFORE = text(f"""
     SELECT EXISTS (
         SELECT 1 FROM mcp_pending_actions a
          WHERE a.tenant_id = :t AND a.thread_id = :th AND a.connection_slug = :c AND a.tool = :tool
-           AND a.status = 'failed' AND a.started_at IS NOT NULL AND {_automatic("a")}
+           AND a.outcome = 'no_reply'
            AND NOT EXISTS (
                SELECT 1 FROM mcp_pending_actions card
                 WHERE card.tenant_id = :t AND card.thread_id = :th AND card.connection_slug = :c AND card.tool = :tool
-                  AND card.status = 'approved' AND card.started_at IS NOT NULL AND NOT {_automatic("card")}
-                  AND card.decided_at > a.created_at))
+                  AND card.outcome = 'done' AND NOT {_automatic("card")} AND card.decided_at > a.decided_at))
 """)
 
 
@@ -163,14 +162,15 @@ class PgPendingActions:
             if row is None:                                  # aynı çağrının satırı var: ikinci denetim kaydı yok
                 found = (await s.execute(_FIND, {"t": tenant_id, "th": thread_id, "call": tool_call_id})).one()
                 return CallStart.ALREADY if found.started else CallStart.REFUSED
-            await self._audit(s, tenant_id).append("mcp.auto_write", str(row.id),
+            action = "sandbox.network_run" if (connection_slug, tool) == NETWORK_CODE else "mcp.auto_write"
+            await self._audit(s, tenant_id).append(action, str(row.id),
                                                    _detail(approver, assistant_slug, connection_slug, tool), "user")
         return CallStart.GRANTED
 
-    async def auto_unknown(self, tenant_id: UUID, thread_id: str, connection_slug: str, tool: str) -> bool:
+    async def unknown_before(self, tenant_id: UUID, thread_id: str, connection_slug: str, tool: str) -> bool:
         async with tenant_session(self._sessions, tenant_id) as s:
-            return bool((await s.execute(_AUTO_UNKNOWN, {"t": tenant_id, "th": thread_id, "c": connection_slug,
-                                                         "tool": tool[:120]})).scalar_one())
+            return bool((await s.execute(UNKNOWN_BEFORE, {"t": tenant_id, "th": thread_id, "c": connection_slug,
+                                                           "tool": tool[:120]})).scalar_one())
 
 
 def _action(row: Any) -> PendingAction:

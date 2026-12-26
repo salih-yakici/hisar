@@ -73,7 +73,8 @@ async def gate_checks(uow: TaskUnit, task: AgentTask,
 
 async def _full_checks(uow: TaskUnit, task: AgentTask, limits: Mapping[Limit, int], now: datetime) -> list[GateCheck]:
     window = max(1, limits[Limit.TASK_FULL_MIN_DAYS])
-    since, lowerings, writes, failed = await uow.tasks.autonomy_history(task.id, window)
+    since, lowerings, writes, failed = await uow.tasks.autonomy_history(
+        task.id, window, limits[Limit.TOOL_CALL_TIMEOUT_S])
     return check_full(History(task.level, since, lowerings, writes, failed),
                       FullThresholds(limits[Limit.TASK_FULL_MIN_DAYS], limits[Limit.TASK_FULL_MIN_AUTO_WRITES],
                                      limits[Limit.TASK_FULL_MAX_FAILURE_PCT], limits[Limit.TASK_FULL_MAX_LOWERINGS]),

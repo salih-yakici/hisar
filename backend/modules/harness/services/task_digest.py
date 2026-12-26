@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 
+from hisar_core.limits import Limit
 from modules.harness.ports import TaskScope
 from modules.platform.contract import Notice, TenantDirectory, notify_job
 
@@ -22,7 +23,8 @@ class TaskDigest:
         sent = 0
         for tenant_id in await self._dir.tenant_ids():
             async with self._scope(tenant_id) as uow:
-                for subject, writes, failed, lowered in await uow.tasks.weekly(None):
+                answer_s = (await uow.effective_limits())[Limit.TOOL_CALL_TIMEOUT_S]
+                for subject, writes, failed, lowered in await uow.tasks.weekly(None, answer_s):
                     if not (writes or lowered):
                         continue
                     owner = await uow.users.get_by_subject(subject)

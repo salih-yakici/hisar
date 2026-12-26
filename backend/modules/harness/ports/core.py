@@ -165,9 +165,9 @@ class PendingActions(Protocol):
         yazılmaz. (thread, çağrı) ile tekil: aynı çağrının ikinci kaydı açılmaz. Anahtarsız çağrı her zaman yeni."""
         ...
 
-    async def auto_unknown(self, tenant_id: UUID, thread_id: str, connection_slug: str, tool: str) -> bool:
-        """Thread'de bu aracın sonucu bilinmeyen onaysız yazması var ve araya insanın onayladığı, başarıyla
-        çalışan bir işlem girmedi: sonraki yazma onay ister (CY)."""
+    async def unknown_before(self, tenant_id: UUID, thread_id: str, connection_slug: str, tool: str) -> bool:
+        """Thread'de bu aracın bir yazmasına cevap gelmedi ve araya insanın onayladığı, başarıyla çalışan bir işlem
+        girmedi: sonraki yazma onaysız yapılmaz, kartı uyarır (CY, CY2)."""
         ...
 
 
