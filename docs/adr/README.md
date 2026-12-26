@@ -2215,9 +2215,9 @@ bildirimi geldi.
 **Ek (CY, 2026-12-26).** Arka plan koşusunda yazma çağrısı, `mcp_pending_actions.started_at` tek seferlik
 doldurulduktan sonra yapılır; koşunun checkpoint'i sonraki adımdan önce yazılır (`durability="sync"`). Kurtarılan koşu
 başlamış çağrıyı yinelemez, sonucun bilinmediğini söyler. `auto` kipinde sonucu bilinmeyen aracın aynı thread'deki
-sonraki yazması, araya kullanıcının onayladığı bir işlem girene kadar onay ister. Onay kararı yalnız kendi kartının
-kesintisine, kesinti kimliğiyle verilir (ADR-044); kurtarmada bekleyen başka kart yeniden gösterilir. Bitmiş ama
-"bitti" yazılmadan düşen koşu baştan kurtarılırsa thread'in otomatik satırları da sonucu bilinmeyen sayılır.
+sonraki yazması, araya kullanıcının onayladığı ve çalışan bir işlem girene kadar onay ister. Onay kararı yalnız kendi kartının
+kesintisine, kesinti kimliğiyle verilir (ADR-044); kurtarmada bekleyen başka kart yeniden gösterilir. Arka plan
+koşusunun checkpoint'i, sonucu `runs`'a yazıldıktan sonra silinir; arada düşen koşu baştan yürümez.
 
 **Reddedilenler.** Göçsüz yol (karar yazılmışsa başlamış say): gereksiz uyarı verir, kilit sağlamaz.
 `task_auto_writes`: göreve bağlı, argüman özetiyle meşru ikinci yazmayı durdurur. Ayrı tablo: ikinci kopya. Dış
