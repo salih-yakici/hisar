@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import httpx
+import pytest
 
 EVALS = Path(__file__).resolve().parents[2] / "evals"
 if str(EVALS) not in sys.path:
@@ -114,6 +115,26 @@ def test_facts_name_an_upgrade_that_ended_without_a_plan():
     assert _facts(FORCED, _phase("draft", steps=2, status="running"))["undrafted"] is None
     assert _facts(_phase("draft", steps=0, status="failed"))["undrafted"] is None      # yükseltme değil
     assert _facts(FORCED, _phase("ready", supported=0))["supported"] == 0
+
+
+@pytest.mark.parametrize("reason", ["no_tool_call", "other_tool", "bad_arguments", "ready_rejected", "empty_steps",
+                                    "text_too_long", "dependency", "invalid_steps", "no_conversation"])
+def test_an_upgrade_without_a_plan_carries_the_reason_code_to_the_report(reason):
+    """KDT2: kod varsa o, yoksa (eski kayıt) taslağın durumu."""
+    coded = _row("k", False, FORCED, _phase("draft", steps=0, status="failed", reason=reason))
+    old = _row("e", False, FORCED, _phase("draft", steps=0, status="failed"))
+    assert coded["plan_log"]["undrafted"] == reason and old["plan_log"]["undrafted"] == "failed"
+    text = _lines([coded, old])
+    assert "plan çıkmadı 2, 0/2" in text and f"{reason} 1" in text and "failed 1" in text
+
+
+def test_required_rows_over_the_limit_are_neither_a_choice_nor_a_failed_upgrade():
+    """Denetmen notu 6: bu yol artık `phase=draft` kaydı yazar; planı model seçmedi, araç eşiği de yükseltmedi."""
+    over = _phase("draft", steps=0, status="failed", reason="required_over_limit")
+    for events in ((over,), (ALWAYS, over)):
+        got = _facts(*events)
+        assert not got["chosen"] and not got["forced"] and got["undrafted"] is None
+    assert _facts(_phase("draft", steps=0, status="failed", reason="no_tool_call"))["chosen"]
 
 
 def test_report_splits_how_upgrades_ended_and_lists_empty_ready_runs():

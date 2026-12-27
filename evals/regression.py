@@ -17,9 +17,10 @@ def passed(results: list[bool | None]) -> bool | None:
     return sum(measured) * 2 > len(measured) if measured else None
 
 
-def write(path: Path, repeats: int, items: dict[str, dict]) -> None:
-    """`items`: kimlik → {"web": bool, "ok": [tekrar sonuçları]}."""
-    path.write_text(json.dumps({"r": repeats, "items": items}, ensure_ascii=False, indent=1), encoding="utf-8")
+def write(path: Path, repeats: int, items: dict[str, dict], rule: int | None = None) -> None:
+    """`items`: kimlik → {"web": bool, "ok": [tekrar sonuçları]}. `rule`: puanlama kuralının sürümü (varsa)."""
+    data = {"r": repeats, **({} if rule is None else {"rule": rule}), "items": items}
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def load(path: Path) -> dict:
@@ -27,6 +28,14 @@ def load(path: Path) -> dict:
     if not isinstance(data.get("r"), int) or not isinstance(data.get("items"), dict):
         raise ValueError(f"taban dosyası biçimi tanınmadı: {path}")
     return data
+
+
+def without(base: dict, current: dict, keys: set[str]) -> tuple[dict, dict, list[str]]:
+    """Kuralı değişen öğeler iki tarafta da kıyastan çıkar (eksik ya da ölçülemeyen sayılmaz); dönüşün sonu tabandan
+    çıkanlardır."""
+    def rest(data: dict) -> dict:
+        return {**data, "items": {k: v for k, v in data["items"].items() if k not in keys}}
+    return rest(base), rest(current), sorted(keys & base["items"].keys())
 
 
 def compare(base: dict, current: dict) -> dict:

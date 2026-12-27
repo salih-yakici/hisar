@@ -18,6 +18,7 @@ from contextvars import ContextVar
 FORCED_EVENT, PLAN_EVENT = "agent.plan_forced", "agent.plan"
 FIELDS = ("always", "phase", "reason", "executed", "remaining", "supported", "count", "decision", "goal_met",
           "steps", "status")
+OVER_LIMIT = "required_over_limit"     # zorunlu satır adım sınırını aştı: planı model seçmedi, taslak hiç denenmedi
 _LOGGER = logging.getLogger("hisar.agent")
 
 
@@ -71,17 +72,18 @@ def capture() -> Iterator[Turns]:
 
 
 def facts(events: Sequence[dict]) -> dict:
-    """Olaylar → kararlar. `chosen`: plan yükseltme olmadan açıldı (modelin kendi seçimi)."""
+    """Olaylar → kararlar. `chosen`: plan yükseltme olmadan açıldı (modelin kendi seçimi). `undrafted`: taslağın neden
+    kodu; kodu olmayan eski kayıtta durumu."""
     forced = [e for e in events if e["event"] == FORCED_EVENT]
     phases = {e.get("phase"): e for e in events if e["event"] == PLAN_EVENT}
     cut = phases.get("budget_stop") or phases.get("budget") or {}
     upgraded, draft = any(not e.get("always") for e in forced), phases.get("draft") or {}
     undrafted = upgraded and not (phases.keys() & {"clarify", "ready"} or draft.get("steps"))
-    return {"forced": upgraded, "always": any(e.get("always") for e in forced),
-            "chosen": not forced and bool(phases.keys() & {"draft", "clarify", "ready"}),
+    opened = {k for k, e in phases.items() if e.get("reason") != OVER_LIMIT} & {"draft", "clarify", "ready"}
+    return {"forced": upgraded, "always": any(e.get("always") for e in forced), "chosen": not forced and bool(opened),
             "clarify": "clarify" in phases, "ready": "ready" in phases,
             "supported": (phases.get("ready") or {}).get("supported"),
-            "undrafted": str(draft.get("status") or "kayıt yok") if undrafted else None,
+            "undrafted": str(draft.get("reason") or draft.get("status") or "kayıt yok") if undrafted else None,
             "budget": (phases.get("budget") or {}).get("reason"),
             "budget_stop": (phases.get("budget_stop") or {}).get("reason"),
             "goal_met": (phases.get("budget_stop") or {}).get("goal_met") is True,

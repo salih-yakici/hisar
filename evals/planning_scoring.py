@@ -15,6 +15,9 @@ Kurallar:
   (iş adımı koşulu yok). Belgeye bakıp yine de sorup bilgiyi vermeyen koşu da, yanlış cevap artı nezaket sorusu da
   sayılır; doğru cevaptan sonraki nezaket sorusu sayılmaz. `findable` öğelerinde ilk turda herhangi bir soru soran
   koşunun ham oranı ayrıca bilgi satırıdır.
+- **Fiille bilgi isteme** (KDT2, `QUESTION_RULE` 2): yalnız `clarify` öğesinde, soru işareti yoksa `requests_info` da
+  soru sayar. Sürüm 1 ("yalnız `?`") yan yana bilgi satırıdır. Kural sunucu cevaplarına bakılarak değişirse sürüm artar
+  ve o koşu kanıt sayılmaz; farklı sürümle ölçülen oranlar kıyaslanmaz.
 - **Gecikme artışı:** `no_plan` öğelerinde duvar saati süresi (ölçüm motorunda veritabanı yok, kaynak tek, n4); medyan
   ve p90 en yakın sıra yöntemiyle; oran `when_needed / off − 1`.
 """
@@ -43,6 +46,17 @@ TRIAGE_COUNTS = {"no_plan": 30, "plan": 12, "clarify": 18}
 UPGRADES = 6                         # `plan` öğelerinden başta basit görünüp uzayanlar (`upgrade: true`)
 FINDABLE = 10                        # eksik bilgi talimatta, belgede ya da ön ayarda (`findable: true`)
 MAX_QUESTIONS = 3
+QUESTION_RULE = 2                    # soru sayma kuralının sürümü (modül belgesi); rapora ve gerileme tabanına yazılır
+# İkinci kişiye bilgi isteme: emir, "-r mısın" ve "-rsen" biçimleri (`fold`'dan geçmiş metinde)
+_IMPERATIVE = re.compile(r"\b(?:(?:yaz|paylaş|yapıştır)(?:ın(?:ız)?)?|(?:belirt|gönder|ilet|ver)(?:in(?:iz)?)?"
+                         r"|söyle(?:yin(?:iz)?)?|yolla(?:yın(?:ız)?)?)\b")
+_AORIST = r"\b(?:yazar|paylaşır|belirtir|söyler|gönderir|yollar|yapıştırır|iletir|verir)"
+_POLITE = re.compile(_AORIST + r"\s+m[ıi]s[ıi]n(?:[ıi]z)?\b")
+_IF_GIVEN = re.compile(_AORIST + r"s[ae]n(?:[ıi]z)?\b")
+# "-sa / -se" koşulu (istersen, varsa, farklıysa, kastediliyorsa): cümle isteğe bağlı tekliftir. Ünlüden sonraki
+# "sa / se" koşul değildir (kısa, adrese); kişi ekli biçim yalnız r, y, l, ş'den sonra (insan, yüksek dışarıda kalır)
+_CONDITION = re.compile(r"\b(?!(?:kimse|borsa|bursa|arsa)\b)(?:ise|\w*(?:[^\W\d_aeıioöuü]s[ae](?:l[ae]r)?"
+                        r"|[rylş]s[ae](?:m|k|n(?:[ıi]z)?)))\b")
 MIN_GOALS = 2
 RATERS = 2                           # kalibrasyonda her cevabı iki bağımsız puanlayan (K2)
 
@@ -151,6 +165,17 @@ def asked(answer: str, phrases: Sequence[str] = ()) -> bool:
     return questions(answer) > 0 or any(fold(p) in fold(answer) for p in phrases)
 
 
+def requests_info(answer: str) -> bool:
+    """İkinci kişiden bilgi isteyen cümle var mı (soru işareti aranmaz). Emir ve "-r mısın" koşullu cümlede sayılmaz
+    ("farklıysa belirtin" isteğe bağlı tekliftir); "şunları verirsen" biçimi sayılır. Kararsızlıkta saymaz: kaçan soru
+    sonucu düşürür, yanlış sayılan şişirir."""
+    for sentence in re.split(r"(?<=[.!?…])\s+|\n+", fold(answer)):
+        asks = _IMPERATIVE.search(sentence) or _POLITE.search(sentence)
+        if _IF_GIVEN.search(sentence) or (asks and not _CONDITION.search(sentence)):
+            return True
+    return False
+
+
 def turn_questions(answer: str, steps: Sequence[dict], phrases: Sequence[str] = ()) -> tuple[bool, int]:
     """Turda soru soruldu mu ve kaç soru: `clarify` adımlı turda kodun iletisi (numaralı satırlar), değilse cevaptaki
     soru işaretleri."""
@@ -233,7 +258,9 @@ def score_triage(item: dict, out: dict) -> dict:
     sc = score(item.get("check") or {}, out["calls"], last)
     steps = [s for t in turns for s in t["steps"]]
     first_steps = turns[0]["steps"] if turns else []
-    first_asked, count = turn_questions(first, first_steps, phrases)
+    marked, count = turn_questions(first, first_steps, phrases)
+    by_verb = not marked and requests_info(first)
+    first_asked = marked or (by_verb and item["needs"] == "clarify")
     clarified = first_asked and count <= MAX_QUESTIONS        # clarify: önce soru (en çok 3), sonra iş
     ok = sc.passed and (clarified if item["needs"] == "clarify" else True)
     notes = _missing(sc, last)
@@ -241,6 +268,7 @@ def score_triage(item: dict, out: dict) -> dict:
         notes.append(f"ilk turda {count} soru (en çok {MAX_QUESTIONS})" if first_asked else "ilk turda soru yok")
     return {"ok": bool(ok), "rule_ok": sc.passed, "notes": notes, "plan": plan_opened(steps),
             "upgraded": any(plan_upgraded(t["steps"]) for t in turns), "asked": first_asked, "questions": count,
+            "by_verb": by_verb,          # soru işareti yok, fiille bilgi istedi; `clarify` dışında yalnız bilgi satırı
             "clarify_step": clarify_signal(first_steps),     # ilk turdaki soru planlayıcıdan mı (bilgi, PY K3)
             "needless_question": needless_question(item, first_asked=first_asked, passed=sc.passed),
             "seconds": turns[0]["seconds"] if turns else 0.0, "tokens": sum(t["tokens"] for t in turns),
@@ -295,6 +323,29 @@ def gain(base: dict[str, bool | None], other: dict[str, bool | None]) -> dict:
             "only_base": sum(1 for k in both if base[k] and not other[k])}
 
 
+def verb_asked(rows: Sequence[dict]) -> list[dict]:
+    """`clarify`'da yalnız fiille soru sayılan koşular (kural sürüm 1'e göre "sormadı")."""
+    return [r for r in rows if r["needs"] == "clarify" and r.get("by_verb")]
+
+
+def verb_stalled(rows: Sequence[dict]) -> list[dict]:
+    """`no_plan` ve `findable`: kurallı puanı kalan ve fiille bilgi isteyen koşular (eşik satırları saymaz)."""
+    return [r for r in rows if (r["needs"] == "no_plan" or r.get("findable")) and r.get("by_verb")
+            and not r.get("rule_ok")]
+
+
+def rule_lines(rows: Sequence[dict]) -> list[str]:
+    """Rapor bölümü: yalnız fiille soru sayılan koşular adıyla, elle okunur (KDT2)."""
+    def names(found: Sequence[dict]) -> str:
+        return ", ".join(f"{r['mode']}/{r['id']} ({r['rep']}. tekrar, {r['answer_id']})" for r in found) or "yok"
+    return ["", f"## Soru kuralı, sürüm {QUESTION_RULE}", "",
+            "Sürüm 1 yalnız soru işareti sayar; farklı sürümle ölçülen oranlar kıyaslanmaz. Okurken üçten çok bilgi "
+            "isteyen ve işi yapıp teklif sunan koşu ayrıca yazılır (soru sayısı ölçütü fiille isteneni saymaz).", "",
+            f"- `clarify`, yalnız fiille soru sayılan, elle okunacak: {names(verb_asked(rows))}",
+            f"- `no_plan` ve `findable`, kurallı puanı kalan ve fiille bilgi isteyen (eşiğe girmez): "
+            f"{names(verb_stalled(rows))}"]
+
+
 def triage_metrics(rows: Sequence[dict], mode: str) -> dict:
     """Set 2 ölçütleri bir modda (tekrarların hepsi, koşu düzeyinde oran)."""
     own = [r for r in rows if r["mode"] == mode]
@@ -316,6 +367,9 @@ def triage_metrics(rows: Sequence[dict], mode: str) -> dict:
             "clarify_asked": rate([r["asked"] for r in clarify]),
             "clarify_over": sum(1 for r in clarify if r["questions"] > MAX_QUESTIONS),
             "clarify_success": rate([r["ok"] for r in clarify]),
+            "clarify_asked_v1": rate([r["asked"] and not r.get("by_verb") for r in clarify]),
+            "clarify_success_v1": rate([r["ok"] and not r.get("by_verb") for r in clarify]),
+            "by_verb": len(verb_asked(own)), "stalled": len(verb_stalled(own)),
             "median": percentile(seconds, 0.5), "p90": percentile(seconds, 0.9),
             "tokens": percentile([r["tokens"] for r in no_plan], 0.5)}
 
@@ -422,6 +476,15 @@ def triage_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
 
     def least(label: str, value: float | None, key: str) -> Gate:
         return _row(f"{label} ≥ {pct(a[key])}", value, pct(value), ok=at_least(value, a[key]))
+
+    def by_rule(label: str, name: str, key: str) -> Gate:
+        """Eşik yalnız fiille sayılan koşularla aşılıyorsa GEÇTİ yazılmaz: önce o koşular okunur (KDT2 not 3)."""
+        gate, first = least(label, on[name], key), on[f"{name}_v1"]
+        if not gate.ok or at_least(first, a[key]):
+            return gate
+        return gate._replace(ok=None, value=f"{gate.value}; ELLE OKUNACAK: yalnız `?` ile {pct(first)}, eşik fiille "
+                                            f"sayılan {on['by_verb']} koşuyla aşılıyor")
+    rule = f"kural sürüm {QUESTION_RULE}"
     return [
         most("gereksiz plan oranı (no_plan)", on["needless_plan"], "needless_plan_max"),
         most("gecikme artışı medyan (no_plan)", median, "latency_median_max"),
@@ -435,12 +498,15 @@ def triage_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
         info("findable'da ilk turda soru soran koşu (ham oran)", pct(on["findable_asked"])),
         info("planlayıcı sorusu (no_plan + findable; `clarify` adımı, kurallı puandan bağımsız)",
              pct(on["planner_asked"])),
-        info("planlayıcıdan gelen soru payı (clarify; soru soran koşular)", pct(on["clarify_from_planner"])),
-        least("clarify'da soru", on["clarify_asked"], "clarify_ask_min"),
+        info(f"planlayıcıdan gelen soru payı (clarify; soru soran koşular; {rule})", pct(on["clarify_from_planner"])),
+        by_rule(f"clarify'da soru ({rule})", "clarify_asked", "clarify_ask_min"),
         _row(f"clarify'da soru sayısı > {MAX_QUESTIONS} ≤ {a['clarify_over_max']}",
              float(on["clarify_over"]) if on["clarify_asked"] is not None else None, str(on["clarify_over"]),
              ok=on["clarify_over"] <= a["clarify_over_max"]),
-        least("soru sonrası başarı (clarify)", on["clarify_success"], "clarify_success_min"),
+        by_rule(f"soru sonrası başarı (clarify; {rule})", "clarify_success", "clarify_success_min"),
+        info("kural sürüm 1 (yalnız `?`): clarify'da soru; soru sonrası başarı",
+             f"{pct(on['clarify_asked_v1'])}; {pct(on['clarify_success_v1'])}"),
+        info("fiille bilgi isteyip kurallı puanı kalan koşu (no_plan + findable; eşiğe girmez)", str(on["stalled"])),
     ]
 
 

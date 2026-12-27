@@ -255,10 +255,26 @@ def outcomes(rows: list[dict]) -> dict[str, dict]:
     return items
 
 
+def compared_with(base: dict | None, current: dict, set_name: str, spec: dict) -> dict | None:
+    """Tabana göre gerileme. Taban başka soru kuralıyla (ya da sürümsüz) yazıldıysa `clarify` öğeleri kıyasa girmez."""
+    if base is None:
+        return None
+    dropped: list[str] = []
+    if set_name == "triage" and base.get("rule") != ps.QUESTION_RULE:
+        clarify = {e["id"] for e in spec["entries"] if e["needs"] == "clarify"}
+        keys = {k for k in (*base["items"], *current["items"]) if k.rsplit("/", 1)[-1] in clarify}
+        base, current, dropped = regression.without(base, current, keys)
+    return {**regression.compare(base, current), "dropped": dropped}
+
+
 def gates(set_name: str, spec: dict, rows: list[dict], compared: dict | None) -> list[Gate]:
     accept = spec["accept"]
     out = ps.multi_gates(accept, rows) if set_name == "multi" else ps.triage_gates(accept, rows)
     _, ok, value = regression.verdict(compared, accept["regression_max"])
+    if compared and compared.get("dropped"):
+        ok = None if ok and not compared["compared"] else ok        # kıyaslanan öğe kalmadı: geçti sayılmaz
+        value += (f"; tabanın soru kuralı farklı (kural sürüm {ps.QUESTION_RULE} değil): {len(compared['dropped'])} "
+                  "`clarify` öğesi kıyas dışı")
     return [*out, Gate(f"off modunda tabana göre gerileme ≤ {accept['regression_max']} (asistan profili, aynı r)", ok,
                        value)]
 
@@ -283,6 +299,7 @@ def report(set_name: str, spec: dict, rows: list[dict], *, model: str, judge: st
         planned = sum(bool(r.get("plan")) for r in own)
         lines.append(f"| {mode} | {sum(measured)}/{len(measured)} | {planned}/{len(own)} |")
     lines += plan_log.lines(rows, ("mode", "family" if set_name == "multi" else "needs"), "result", "clarify_step")
+    lines += ps.rule_lines(rows) if set_name == "triage" else []
     failed = [r for r in rows if r["result"] is not True]
     lines += ["", "## Geçmeyen koşular", ""]
     lines += [f"- {r['key']} r{r['rep']}: {'ölçülemedi' if r['result'] is None else 'kaldı'}"
@@ -439,8 +456,9 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
                 urls += [url] if url else []
                 rows += [row_of(res, rep, stamp) for res in done]
                 current = {"r": rep, "items": outcomes(rows)}
-                regression.write(out_file.with_suffix(".json"), rep, current["items"])
-                compared = regression.compare(base, current) if base else None
+                regression.write(out_file.with_suffix(".json"), rep, current["items"],
+                                 rule=ps.QUESTION_RULE if args.set == "triage" else None)
+                compared = compared_with(base, current, args.set, spec)
                 out_file.write_text(report(args.set, spec, rows, model=model, judge=judge, repeats=rep,
                                            profile=args.profile, modes=modes, urls=urls, judge_version=version,
                                            calibration=calibration, compared=compared)
