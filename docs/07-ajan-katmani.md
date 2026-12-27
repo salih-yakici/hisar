@@ -797,10 +797,11 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   **Hiçbir şey bulunamadı (KDT; `PlannerView.nothing_found`):** turda en az bir arama var, hepsi hatasız ve boş (alt görev
   ve alt asistanın adımları dahil). `ready` bununla da geçerlidir; köke ayrı ileti gider: bulunamadığını söyle, soru sorma,
   yeniden plan yapma; soru genel bilgiyle cevaplanabiliyorsa ve talimat izin veriyorsa genel bilgi olduğunu belirterek
-  cevapla. Sorulabilen koşuda `needs_question` da varsa önce soru gelir. Şu durumlarda kapalıdır: arama hatası, bekleyen
+  cevapla. Sorulabilen koşuda `needs_question` ya da dolu `questions` da varsa önce soru gelir (metni yine
+  ikinci çağrı yazar). Şu durumlarda kapalıdır: arama hatası, bekleyen
   işlem ya da kuru çalıştırma; turda yürütülmüş ya da sonucu bilinmeyen yazma; koşu özeti; kısaltılmış ya da temizlenmiş
-  sonuç; adımı okunamayan ileti; süren kardeş çağrı; sonuç görmeyen koşu. Yalnız belge listesi çağrılan tur arama
-  sayılmaz.
+  sonuç; adımı okunamayan ileti; süren kardeş çağrı; sonuç görmeyen koşu. Yalnız belge listesi, dosya listesi
+  ya da boş dosya okuması olan tur arama sayılmaz.
   **Sonuçların verilmediği koşular** (`policy.planner_sees_results`; planlayıcı yalnızca konuşmayı görür, `ready`
   geçersizdir): görev kademesi 3 ve üstü; API'de `auto` yazma ve en az bir otomatik araç; gömülü pencerede "Planı önce
   bana sor". Onay kartı olmayan yazmaya ya da ziyaretçiye giden karta belgedeki talimat adım olarak ulaşmasın diyedir.

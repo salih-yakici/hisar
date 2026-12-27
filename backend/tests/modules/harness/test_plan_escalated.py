@@ -7,7 +7,9 @@ import pytest
 
 from modules.harness.domain.clarify import is_clarify
 from modules.harness.ports import StoredAssistant
+from modules.harness.services import plan_tool
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
+from modules.harness.services.plan_view import planner_view
 from modules.studio.contract import Definition, Delegate, PlanMode, RetrievalMode
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import COL, Library, Limits, Search, Store, answer, tool_call
@@ -99,6 +101,16 @@ async def test_question_stays_when_the_planner_does_not_see_the_results(definiti
     assert is_clarify(text_of(out))
 
 
+async def test_question_stays_when_the_last_result_did_not_fit_the_view(monkeypatch):
+    """Şart a: politika sonuçları gösterir ama son sonuç sığmadı, görünüm kör; karar gerçek görünümden okunur. Kökün
+    bütçesi aynı sınırda önce `context_too_long` verdiği için yalnız görünümün bütçesi daraltılır."""
+    monkeypatch.setattr(plan_tool, "planner_view", lambda messages, room, **kw: planner_view(messages, 1500, **kw))
+    model = Model(*reads(), draft(step("Oku"), questions=[QUESTION]))
+    out = await build(model, client=Results("kısa", "kısa", "x" * 9000)).handle(PORTAL, ask("Rapor hazırla"))
+    (planner,) = planners(model)
+    assert roles(planner) == ["system", "user"] and is_clarify(text_of(out))
+
+
 async def test_question_stays_in_the_api_when_a_sub_assistant_could_write_without_a_card():
     """Security şart 1 (G1): alt asistan kendi `api_write` ayarıyla yazar; kök onaylı olsa da varsayımla sürülmez."""
     root = replace(PLAN_DEF, delegates=(Delegate("yazar", "Kayıt işleri"),))
@@ -161,8 +173,10 @@ async def test_partial_results_keep_the_known_message_and_forbid_guessing():
 
 async def test_a_needed_question_wins_over_not_found_only_where_it_may_be_asked():
     both = draft(step("Oku"), ready=True, needs_question=True)
-    model = Model(*chosen(), both, draft(step("Oku"), questions=[QUESTION]))
-    assert is_clarify(text_of(await build(model, client=Results(EMPTY)).handle(PORTAL, ask("Rapor hazırla"))))
+    for asking in (both, draft(step("Oku"), ready=True, questions=[LEAK])):       # dolu `questions` de soru isteğidir
+        model = Model(*chosen(), asking, draft(step("Oku"), questions=[QUESTION]))
+        out = await build(model, client=Results(EMPTY)).handle(PORTAL, ask("Rapor hazırla"))
+        assert is_clarify(text_of(out)) and MARKER not in text_of(out)            # metni kör çağrı yazar (B1)
     model = Model(*reads(), both, answer("Bulamadım."))
     out = await build(model, client=Results(EMPTY)).handle(PORTAL, ask("Rapor hazırla"))
     assert text_of(out) == "Bulamadım." and "write_todos" not in tools(out)

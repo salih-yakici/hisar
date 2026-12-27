@@ -322,8 +322,9 @@ class PlanExecution:
             and not required_rows(assistant.workflow)
 
     def _ready(self, raw: dict[str, Any], *, ask: bool) -> bool:
-        """Hiçbir şey bulunamadıysa gereken soru `ready`'den önce gelir (sorulabiliyorsa)."""
-        asking = self.view.nothing_found and ask and raw.get("needs_question") is True
+        """Hiçbir şey bulunamadıysa istenen soru (işaret ya da dolu `questions`) `ready`'den önce gelir."""
+        asking = self.view.nothing_found and ask and (raw.get("needs_question") is True
+                                                      or bool(clean_questions(raw.get("questions"))))
         return raw.get("ready") is True and not asking and self._may_be_ready(self.view)
 
     def _drafted(self, raw: dict[str, Any], questions: tuple[Question, ...]) -> Plan:

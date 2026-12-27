@@ -91,9 +91,13 @@ def test_nothing_found_needs_every_search_read_whole_and_empty():
     assert nothing(*pair("s", "yok", Step("sub_task:general", {}, True, None, children=(EMPTY,))))
     assert not nothing(*empty, results=False)
     for step in (Step("list_documents", {}, True, None, count=1), Step("list_documents", {}, True, None, empty=True),
-                 Step("current_time", {}, True, None)):
-        assert not nothing(*pair("l", "izin.md", step)), step             # yalnız belge listesi: arama yapılmadı
-    for other in (Step("search_documents", {}, True, None), Step("web_search", {}, False, "failed"),
+                 Step("current_time", {}, True, None), Step("list_files", {}, True, None, empty=True),
+                 Step("read_file", {}, True, None, empty=True)):
+        assert not nothing(*pair("l", "izin.md", step)), step             # yalnız liste ya da dosya: arama yapılmadı
+        assert nothing(*empty, *pair("l", "izin.md", step)), step
+    read = Step("read_file", {}, True, None)                              # dolu dosya dayanaktır
+    assert planner_view([QUESTION, *pair("f", "x", read), running("p")], 5000, results=True).supported == 1
+    for other in (read, Step("search_documents", {}, True, None), Step("web_search", {}, False, "failed"),
                   Step("list_documents", {}, False, "failed"), Step("mcp:Jira/ac", {}, True, None, dry_run=True),
                   Step("mcp:Jira/ac", {}, True, None, pending=True),
                   Step("sub_task:general", {}, True, None, children=(EMPTY, Step("ara", {}, False, "failed"))),

@@ -33,6 +33,8 @@ from modules.harness.services.tool_setup import SEARCH_TOOLS
 # yazma
 _NO_SUPPORT = frozenset({CURRENT_TIME, "list_documents", READ_TOOL_RESULT, SEARCH_TOOLS, SKILL_TOOL, "skill", REMEMBER,
                          REMEMBER_USER, PROPOSE_MEMORY})
+# Boş dönmesi "arandı, bulunamadı" sayılmayan dosya adımları; dolu dosya dayanaktır
+_NO_SEARCH = frozenset({"list_files", "read_file"})
 
 
 @dataclass(frozen=True)
@@ -124,7 +126,7 @@ def _supports(message: ToolMessage) -> bool:
 def _nothing_found(results: Sequence[ToolMessage]) -> bool:
     """Turun aramaları hatasız bitti ve hepsi boş mu (KDT şart b), alt görev ve alt asistanın adımları dahil. Yazma
     taşıyan ya da adımı okunamayan ileti, hata, bekleyen işlem ve kuru çalıştırma varsa hayır; dayanak sayılmayan adım
-    (belge listesi, saat) tek başına arama değildir."""
+    (belge listesi, saat) ve boş dosya / dosya listesi tek başına arama değildir."""
     steps: list[Step] = []
     for m in results:
         own = run_trail.unpack(m.artifact)[0]
@@ -139,7 +141,7 @@ def _nothing_found(results: Sequence[ToolMessage]) -> bool:
         steps += step.children
         if not step.children and not _no_support(step):
             leaves.append(step)
-    return bool(leaves) and all(s.empty for s in leaves)
+    return all(s.empty for s in leaves) and any(s.tool not in _NO_SEARCH for s in leaves)
 
 
 def _no_support(step: Step) -> bool:
