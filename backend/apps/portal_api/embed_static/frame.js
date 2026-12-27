@@ -19,13 +19,11 @@
     unknown: ["This action may have already been done.", " The previous attempt timed out and the system did not respond."],
     wrote: { done: "The action was done, but something went wrong afterwards. Don't request the same action again.",
       no_reply: "The system did not respond; the action may have been done. Don't request it again right away." },
-    retry: / and wasn't sent to the assistant\. Edit your message and send it again(?=\.)| Try rephrasing your question\.| Change the content and try again\.|; wait a moment and try again(?=\.)/,
     approved: "Approved", rejected: "Cancelled", files: "Files", download: "Download",
     renewing: "Renewing the session…", generic: "Something went wrong; try again.",
     dry: "DRY RUN: {tools} was not sent to the real system (preview).",
     steps: { search_documents: "Searching the documents…", get_document: "Reading the document…",
-      list_documents: "Looking at the document list…", calculate: "Calculating…",
-      current_time: "Checking the time…" },
+      list_documents: "Looking at the document list…", calculate: "Calculating…", current_time: "Checking the time…" },
     messages: {
       embed_session_invalid: "The session has expired. Refresh the page.",
       embed_disabled: "This assistant is currently unavailable.",
@@ -35,6 +33,9 @@
       rate_limited: "You're asking too fast; wait a moment and try again.",
       agent_busy: "The assistant is busy right now; try again shortly.",
     },
+    after_write: { rate_limited: "You're asking too fast.", content_blocked: "The message was blocked by security rules. The organization providing this assistant sets these rules.",
+      content_blocked_input: "Your message was blocked by security rules. The organization providing this assistant sets these rules.",
+      content_blocked_output: "The assistant's answer was blocked by security rules and wasn't shown. The organization providing this assistant sets these rules." },
   } : {
     sources: "Kaynaklar", page: "s.", typing: "Asistan yazıyor…",
     queued: "Şu an yoğun; sıradasın ({n}. sıra). Sıran gelince kendiliğinden başlar.", tool: "Araç kullanıyor…",
@@ -43,13 +44,11 @@
     unknown: ["Bu işlem daha önce yapılmış olabilir.", " Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi."],
     wrote: { done: "İşlem yapıldı, sonrasında bir sorun oluştu. Aynı işlemi yeniden isteme.",
       no_reply: "Sistemden cevap gelmedi, işlem yapılmış olabilir. Aynı işlemi hemen yeniden isteme." },
-    retry: / ve asistana gönderilmedi\. Mesajını düzenleyip yeniden gönderebilirsin(?=\.)| Sorunu farklı biçimde sormayı deneyebilirsin\.| İçeriği değiştirip yeniden deneyebilirsin\.|; biraz bekleyip tekrar dene(?=\.)/,
     approved: "Onaylandı", rejected: "Vazgeçildi", files: "Dosyalar", download: "İndir",
     renewing: "Oturum yenileniyor…", generic: "Bir sorun oluştu; tekrar dene.",
     dry: "KURU ÇALIŞTIRMA: {tools} gerçek sisteme gönderilmedi (önizleme).",
     steps: { search_documents: "Dokümanlarda arıyor…", get_document: "Dokümanı okuyor…",
-      list_documents: "Doküman listesine bakıyor…", calculate: "Hesaplıyor…",
-      current_time: "Saate bakıyor…" },
+      list_documents: "Doküman listesine bakıyor…", calculate: "Hesaplıyor…", current_time: "Saate bakıyor…" },
     messages: {
       embed_session_invalid: "Oturumun süresi doldu. Sayfayı yenile.",
       embed_disabled: "Bu asistan şu an kullanıma kapalı.",
@@ -59,6 +58,9 @@
       rate_limited: "Çok hızlı soruyorsun; biraz bekleyip tekrar dene.",
       agent_busy: "Asistan şu an yoğun; biraz sonra tekrar dene.",
     },
+    after_write: { rate_limited: "Çok hızlı soruyorsun.", content_blocked: "İleti güvenlik kurallarına takıldı. Bu kuralları asistanı sunan kurum belirler.",
+      content_blocked_input: "Mesajın güvenlik kurallarına takıldı. Bu kuralları asistanı sunan kurum belirler.",
+      content_blocked_output: "Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Bu kuralları asistanı sunan kurum belirler." },
   }
 
   var log = document.getElementById("log")
@@ -202,7 +204,6 @@
     }
   }
 
-  var STEPS = T.steps
   var MESSAGES = T.messages
 
   function line(parent, tag, className, text) {
@@ -296,7 +297,7 @@
     if (action) body.action = action
     stream("/embed/v1/chat/stream", body, function (event) {
       if (event.type === "step") {
-        typing.textContent = STEPS[event.tool] || (String(event.tool).indexOf("skill:") === 0 ? T.skill : T.tool)
+        typing.textContent = T.steps[event.tool] || (String(event.tool).indexOf("skill:") === 0 ? T.skill : T.tool)
       } else if (event.type === "status") {
         typing.textContent = event.text + "…"
       } else if (event.type === "queued") {
@@ -337,10 +338,10 @@
       }
       if (!action) turns.pop()
       // Kurumun işaretli ret metni aynen (KYR C); yoksa pencerenin kendi metni (tarafa göre; yazmadan sonra yeniden
-      // deneme önerisi düşer, KDT); yoksa sunucunun açıklaması; o da yoksa genel. Kural adı gösterilmez (KSD2 K2).
+      // deneme önermeyen hâli, KDT); yoksa sunucunun açıklaması; o da yoksa genel. Kural adı gösterilmez (KSD2 K2).
+      var after = e.write && !e.tenant && (T.after_write[e.code + "_" + e.side] || T.after_write[e.code])
       var blocked = e.code === "content_blocked" && (e.tenant || (e.side && MESSAGES["content_blocked_" + e.side]))
-      var known = blocked || MESSAGES[e.code]
-      if (known && e.write && !e.tenant) known = known.replace(T.retry, "")
+      var known = after || blocked || MESSAGES[e.code]
       if (known || !e.write) bubble("err", known || (typeof e.detail === "string" && e.detail.slice(0, 300)) || T.generic)
       if (e.write) bubble("err", e.write)
     }).then(function () {
