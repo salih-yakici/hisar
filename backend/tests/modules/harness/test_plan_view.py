@@ -6,6 +6,7 @@ from langgraph.graph import MessagesState, StateGraph
 
 from modules.harness.domain import run_trail
 from modules.harness.domain.agent import Step
+from modules.harness.services.answer_checks import EXECUTED_WRITE, UNKNOWN_WRITE
 from modules.harness.services.context_summary import SUMMARY_SOURCE
 from modules.harness.services.plan_view import RunStart, planner_view, run_start
 from modules.harness.services.token_budget import TOKEN_COUNTER
@@ -69,9 +70,47 @@ def test_support_is_read_from_the_steps_not_the_text():
     for step in (dry, Step("x", {}, False, "rejected"), Step("x", {}, True, None, pending=True),
                  Step("x", {}, True, None, empty=True), Step("sub_task:general", {}, True, None, children=(dry,)),
                  *(Step(name, {}, True, None) for name in ("current_time", "read_tool_result", "search_tools",
-                                                           "skill:izin", "read_skill", "remember_user"))):
+                                                           "list_documents", "skill:izin", "read_skill", "remember_user"))):
         assert supported(step) == 0, step
     assert supported(Step("sub_task:general", {}, True, None, children=(dry, ok))) == 1
+
+
+EMPTY = Step("search_documents", {}, True, None, empty=True)
+
+
+def test_nothing_found_needs_every_search_read_whole_and_empty():
+    """KDT şart b: karar adımdan; içeriği görülmeyen, okunamayan ya da yazma taşıyan turda "bulunamadı" denmez."""
+    def nothing(*turn, results=True, start=None, room=5000, before=(QUESTION,)):
+        view = planner_view([*before, *turn, running("p")], room, results=results, start=start)
+        assert not (view.nothing_found and view.supported)
+        return view.nothing_found
+    empty = pair("a", "[sonuç: boş]", EMPTY)
+    assert nothing(*empty, *pair("b", "[sonuç: boş]", EMPTY))
+    assert nothing(*empty, *pair("l", "izin.md", Step("list_documents", {}, True, None, count=1)))
+    assert nothing(*empty, *pair("t", "09:00", Step("current_time", {}, True, None)))
+    assert nothing(*pair("s", "yok", Step("sub_task:general", {}, True, None, children=(EMPTY,))))
+    assert not nothing(*empty, results=False)
+    for step in (Step("list_documents", {}, True, None, count=1), Step("list_documents", {}, True, None, empty=True),
+                 Step("current_time", {}, True, None)):
+        assert not nothing(*pair("l", "izin.md", step)), step             # yalnız belge listesi: arama yapılmadı
+    for other in (Step("search_documents", {}, True, None), Step("web_search", {}, False, "failed"),
+                  Step("list_documents", {}, False, "failed"), Step("mcp:Jira/ac", {}, True, None, dry_run=True),
+                  Step("mcp:Jira/ac", {}, True, None, pending=True),
+                  Step("sub_task:general", {}, True, None, children=(EMPTY, Step("ara", {}, False, "failed"))),
+                  Step("sub_task:general", {}, False, "timeout", children=(EMPTY,)),
+                  Step("ask_assistant", {}, True, None)):
+        assert not nothing(*empty, *pair("b", "x", other)), other
+    for extra in ({"status": "error"}, {"response_metadata": {"context_editing": {"cleared": True}}},
+                  {"additional_kwargs": {EXECUTED_WRITE: True}}, {"additional_kwargs": {UNKNOWN_WRITE: True}}):
+        assert not nothing(*empty, *pair("b", "[sonuç: boş]", EMPTY, **extra)), extra
+    unreadable = [AIMessage("", tool_calls=[{"name": "x", "args": {}, "id": "u"}]), ToolMessage("y", tool_call_id="u")]
+    assert not nothing(*empty, *unreadable)
+    full = pair("big", "x" * 9000)
+    assert not nothing(*full, *empty, room=1500)                          # dolu sonuç kısaltıldı
+    assert not nothing(*pair("big", "x" * 9000, EMPTY), *empty, room=1500)
+    assert not nothing(*empty, before=(summary("s1"),), start=RunStart((QUESTION,)))      # tur içi özet
+    sibling = planner_view([QUESTION, *empty, running("p", "r2")], 5000, results=True)
+    assert not sibling.nothing_found                                      # kardeş aramanın sonucu henüz yok
 
 
 def summary(mid):

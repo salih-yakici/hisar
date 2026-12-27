@@ -3157,8 +3157,11 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
 
   `id` sunucunun verdiği kimliktir; başlamış adımın kimliği yeni adıma verilmez. `clarify` netleştirme turudur: tur
   soruları ve önerilen varsayılanları taşıyan cevapla `completed` biter, istemci cevabı ya da "devam" ile yeni koşu
-  açar. Son kullanıcı (`user`) verilmemiş koşuda soru sorulmaz; varsayılanlar `assumptions`'a yazılır. Mühürlü kurulu
-  ajanda adımın argümanları ayıklanır (aşağıda). `tool` açık metin alanıdır: bilinmeyen adı genel etiketle gösterin.
+  açar. Son kullanıcı (`user`) verilmemiş koşuda soru sorulmaz; varsayılanlar `assumptions`'a yazılır. Araç eşiğiyle
+  plana yükseltilen koşuda, planlayıcı turun sonuçlarını görüyorsa soru sorulmaz: makul varsayım `assumptions`'a yazılır,
+  koşu sürer. Aramaların hepsi boşsa plan adımı olmadan "bulunamadı" cevabı dönebilir. API'de alt asistanı olan asistanda
+  soru sürebilir. Mühürlü kurulu ajanda adımın argümanları ayıklanır (aşağıda). `tool` açık metin alanıdır:
+  bilinmeyen adı genel etiketle gösterin.
 - **Plan onayı** (asistanda "Planı önce bana sor" açıksa): planlayıcıdan sonra, ilk adımdan önce `requires_action`;
   `action.tool = "write_todos"`, `action.arguments` yukarıdaki `write_todos` argümanlarıdır (biçim bugünkü, alanlar
   eklendi). `edit` kararında `args: {todos}` sunucuda yeniden doğrulanır: `content`, `skill`, `depends_on` ve mevcut

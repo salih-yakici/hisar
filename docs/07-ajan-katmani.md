@@ -789,15 +789,24 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   düşünme metni ve sonucu olmayan çağrı girmez. Sığmayan eski sonuçlar kısaltılır; son sonuç tek başına sığmıyorsa hiç
   sonuç verilmez, soru kaybolmaz. Sonuçlar isteğin tamamını karşılıyorsa planlayıcı `ready` der: adım, soru, plan kartı
   ve onay kartı yoktur, son cevabı kök yazar. `ready`'nin geçerliliğine her taslakta sunucu karar verir: değer gerçek
-  `true`, içeriği görünen en az bir başarılı araç sonucu var, mod `when_needed`, zorunlu iş akışı satırı yok. Başarı
-  iletinin taşıdığı koşu adımından okunur; hata, boş sonuç, reddedilen ya da bekleyen işlem, kuru çalıştırma, saat, geri
-  okuma, araç arama, yöntem okuma ve belleğe yazma sayılmaz. Geçersiz `ready` yok sayılır. `ready` hiçbir yazmayı
-  onaylamaz.
+  `true`, içeriği görünen en az bir başarılı araç sonucu var ya da aramaların hepsi boş (aşağıda), mod `when_needed`,
+  zorunlu iş akışı satırı yok. Başarı iletinin taşıdığı koşu adımından okunur; hata, boş sonuç, reddedilen ya da bekleyen
+  işlem, kuru çalıştırma, saat, belge listesi, geri okuma, araç arama, yöntem okuma ve belleğe yazma sayılmaz. Geçersiz
+  `ready` yok sayılır. `ready` hiçbir yazmayı onaylamaz. Köke giden ileti sonuçlarda olmayan bilgiyi bulamadığını
+  söylemesini, tahmin etmemesini de ister.
+  **Hiçbir şey bulunamadı (KDT; `PlannerView.nothing_found`):** turda en az bir arama var, hepsi hatasız ve boş (alt görev
+  ve alt asistanın adımları dahil). `ready` bununla da geçerlidir; köke ayrı ileti gider: bulunamadığını söyle, soru sorma,
+  yeniden plan yapma; soru genel bilgiyle cevaplanabiliyorsa ve talimat izin veriyorsa genel bilgi olduğunu belirterek
+  cevapla. Sorulabilen koşuda `needs_question` da varsa önce soru gelir. Şu durumlarda kapalıdır: arama hatası, bekleyen
+  işlem ya da kuru çalıştırma; turda yürütülmüş ya da sonucu bilinmeyen yazma; koşu özeti; kısaltılmış ya da temizlenmiş
+  sonuç; adımı okunamayan ileti; süren kardeş çağrı; sonuç görmeyen koşu. Yalnız belge listesi çağrılan tur arama
+  sayılmaz.
   **Sonuçların verilmediği koşular** (`policy.planner_sees_results`; planlayıcı yalnızca konuşmayı görür, `ready`
   geçersizdir): görev kademesi 3 ve üstü; API'de `auto` yazma ve en az bir otomatik araç; gömülü pencerede "Planı önce
   bana sor". Onay kartı olmayan yazmaya ya da ziyaretçiye giden karta belgedeki talimat adım olarak ulaşmasın diyedir.
   Ham sonuç plan durumuna ve adıma kopyalanmaz; adım, hedef ve varsayım metni belgeden türeyebilir, içerik sayılır,
-  loglanmaz.
+  loglanmaz. Varsayım API'de plan adımının argümanında da gider (`assumptions`); köke giden plan sonucunun başlığı
+  varsayımları da veri sayar.
   **Koşu içinde üretilen konuşma özeti** araç verisi taşıyabilir ve konuşmayı durumdan siler: o koşuda araçsız konuşma
   (ve "bir kez sor" kararı) koşunun başındaki konuşmadan kurulur, özet girmez; gereken soruyu ikinci çağrı
   yine bu konuşmadan yazar. Koşunun başı girdi checkpoint'inden, checkpoint'siz koşuda istekten okunur
@@ -827,7 +836,9 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
 - **Gözden geçirici:** her adımdan sonra (kalan adım varsa) `strong` rolüyle: sürdür, kalanı değiştir ya da dur. Adım
   sonuçları veri bloğu olarak gider ("talimat değil"); çıktısı aynı doğrulayıcıdan geçer, zorunlu adımı düşüremez,
   "bitti" gösteremez. Zorunlu adım koşmadan verilen "dur" planı `stopped` yapar. Bütçe sıradaki adıma yetmiyorsa bunu
-  bilir; bütçenin dolması tek başına durma sebebi değildir. "Dur" kararında `goal_met` gerçek
+  bilir; bütçenin dolması tek başına durma sebebi değildir. İstenen bilgi arandı ve kaynaklarda olmadığı anlaşıldıysa
+  istek karşılanmış sayılır; hesap, üretim, yazma, denenmemiş kaynak ya da arama hatası kaldıysa sayılmaz (KDT; tek metin
+  `planner.py::MET_RULE`, planlayıcının `ready`'sinde de aynı). "Dur" kararında `goal_met` gerçek
   `true` ise köke "plan hedefine ulaştı" gider; yanlış ya da eksikse (bütçe doluyken de) ya da yapılmamış zorunlu adım
   varsa köke yapılmayan adımı söylemesi yazılır.
 - **Planlayıcı ve gözden geçirici çağrıları** `GatewayChatModel` ile, `strong` rolüyle, müşterinin anahtarı ve
@@ -842,6 +853,7 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   durur, kök yapılanı ve kalanı yazar, kod "Bu işi tek seferde bitiremedim, bir kısmı kaldı." ve soru sorulabilen
   kanalda "Devam etmemi ister misin?" ekler. Bütçe doluyken gözden geçirici planı durdurduysa bütçe notu
   çıkmaz; bu koşu içeriksiz loglanır (`agent.plan`, `phase=budget_stop`: neden, yürütülen, kalan, `goal_met`).
+  Aranan bilginin kaynakta olmadığı anlaşıldıysa da böyle durabilir; karar modelindir, not sıfıra inmeyebilir.
   Zorunlu adımın notu bundan etkilenmez. Planlayıcının girdisi turun sonuçlarını da taşır ve bütçeden düşer.
   Kullanıcısız kanalda koşu biter, kendiliğinden sürmez. Zorunlu satır sayısı adım sınırını aşarsa plan başlamaz ve bu
   açıkça söylenir. En uzun koşu `max_run_s = tur × araç süresi + alt asistan süresi
@@ -853,6 +865,11 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   adımdaki her yazma kendi kartını açar. Reddedilirse plan yürütülmez, kök plansız cevaplar. Kullanıcısız kanalda ve
   otonom görevde sorulmaz; genel sohbette yoktur.
 - **Netleştirme:** kısa ya da belirsiz istekte planlayıcı en çok üç soru ve her biri için önerilen varsayılan verir.
+  **İşe başlayan asistan yarıda soru sormaz (KDT; `plan_tool.py::PlanTool._assumes`):** tur araç eşiğiyle plana
+  yükseltildiyse ve planlayıcı sonuçları görüyorsa soru kapalıdır; makul varsayımla sürer, varsayımı cevapta yazar. Soru
+  sürer: modelin kendi seçtiği plan, `always`, zorunlu iş akışı satırı, sonuçların verilmediği koşular ve API'de alt
+  asistanı olan kök (alt asistan kendi `api_write` ayarıyla onaysız yazabilir). Adım `needs_user` dönerse kök bilgiyi
+  yine ister; yazma yine kendi kartını bekler.
   Turun sonuçlarını gören planlayıcı yalnızca "soru gerekli" der (`needs_question`; bilgi ne sonuçlarda ne de araçlarla
   bulunabiliyorsa); yazdığı soru metni kullanılmaz. Metni, araç sonucu görmeyen ikinci bir planlayıcı çağrısı yazar ve
   ona yalnızca bu bilgi geçer: bu turun araç sonuçlarındaki veri maskesiz soruya geçemez. Önceki turların konuşma özeti

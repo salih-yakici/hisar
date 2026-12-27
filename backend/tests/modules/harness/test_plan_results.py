@@ -59,6 +59,11 @@ def reads(count=3):
     return [tool_call(READ, {"jql": f"q{i}"}, cid=f"r{i}") for i in range(count)]
 
 
+def chosen(count=2):
+    """Okumalardan sonra planı model kendisi seçer (araç eşiği değil): soru sorulabilir (KDT)."""
+    return [*reads(count), PLAN_CALL]
+
+
 def draft(*steps, questions=(), goal="İzin", **decision):
     return tool_call("PlanDraft", {"goal": goal, "steps": list(steps), "assumptions": [],
                                    "questions": list(questions), **decision}, cid="pd")
@@ -135,7 +140,7 @@ async def test_question_text_comes_only_from_the_planner_that_did_not_see_the_re
     secret = "12345678950"
     leak = {"question": f"TC {secret} sizin mi?", "default": f"{secret} benim"}
     for signal in ({"needs_question": True}, {}):               # işaretsiz soru metni de yalnızca "soru gerekli" demek
-        model = Model(*reads(), draft(step("Oku"), questions=[leak], goal=f"{secret} kaydı", **signal),
+        model = Model(*chosen(), draft(step("Oku"), questions=[leak], goal=f"{secret} kaydı", **signal),
                       draft(step("Oku"), questions=[QUESTION], ready=True))
         out = await build(model, client=Results(f"Çalışan TC {secret}")).handle(PORTAL, ask("Rapor hazırla"))
         seen, blind = planners(model)
@@ -150,7 +155,7 @@ async def test_question_text_comes_only_from_the_planner_that_did_not_see_the_re
 async def test_question_needed_but_not_written_uses_the_first_plan():
     """Not 12: ikinci çağrı soru üretmezse (ya da aracı çağırmazsa) ilk çağrının planı; metni varsayıma çevrilmez."""
     for blind in (draft(step("Kör plan")), answer("bilmem")):
-        model = Model(*reads(), draft(step("Oku"), questions=[QUESTION], needs_question=True), blind, done(),
+        model = Model(*chosen(), draft(step("Oku"), questions=[QUESTION], needs_question=True), blind, done(),
                       answer("Bitti."))
         out = await build(model, client=Results()).handle(PORTAL, ask("Rapor hazırla"))
         assert text_of(out) == "Bitti." and len(planners(model)) == 2
@@ -160,24 +165,24 @@ async def test_question_needed_but_not_written_uses_the_first_plan():
 
 
 async def test_no_question_and_no_plan_ends_in_plan_failed_with_bounded_calls():
-    model = Model(*reads(), draft(needs_question=True), draft(), draft(needs_question=True), answer("Kısa cevap."))
+    model = Model(*chosen(), draft(needs_question=True), draft(), draft(needs_question=True), answer("Kısa cevap."))
     out = await build(model, client=Results()).handle(PORTAL, ask("Rapor hazırla"))
     assert len(planners(model)) == 3 and "soru sorulamaz" in system(planners(model)[-1])
     assert "Plan çıkarılamadı" in last_tool(model.calls[-1]) and text_of(out) == "Kısa cevap."
 
 
 async def test_channel_without_a_user_makes_no_extra_call():
-    model = Model(*reads(), draft(step("Oku"), questions=[QUESTION], needs_question=True), done(), answer("Bitti."))
+    model = Model(*chosen(), draft(step("Oku"), questions=[QUESTION], needs_question=True), done(), answer("Bitti."))
     out = await build(model, client=Results()).handle(API, ask("Rapor hazırla"))
     assert len(planners(model)) == 1 and text_of(out) == "Bitti."
 
 
 async def test_clarify_is_not_repeated_after_continue_even_with_tool_results():
-    """Not 8: "bir kez" kararı araçsız konuşmadan: netleştirme → "devam" → üç arama → yükseltme → ikinci soru yok."""
+    """Not 8: "bir kez" kararı araçsız konuşmadan: netleştirme → "devam" → aramalar → plan → ikinci soru yok."""
     model = Model(PLAN_CALL, draft(step("Oku"), questions=[QUESTION]))
     asked = text_of(await build(model).handle(PORTAL, ask("Bülteni incele")))
     assert is_clarify(asked)
-    model = Model(*reads(), draft(step("Oku"), needs_question=True, questions=[QUESTION]), done(), answer("Bitti."))
+    model = Model(*chosen(), draft(step("Oku"), needs_question=True, questions=[QUESTION]), done(), answer("Bitti."))
     out = await build(model, client=Results()).handle(PORTAL, {"model": "assistant:jira-asistani", "messages": [
         {"role": "user", "content": "Bülteni incele"}, {"role": "assistant", "content": asked},
         {"role": "user", "content": "devam"}]})
@@ -197,17 +202,16 @@ async def test_only_a_real_true_is_ready(value):
     await _ignored(Model(*reads(), draft(step("Oku"), ready=value), done(), answer("Bitti.")))
 
 
-@pytest.mark.parametrize("client", [Results('{"issues": []}'), Results("bağlantı koptu", failed=True)])
-async def test_empty_or_failed_results_do_not_support_ready(client):
-    await _ignored(Model(*reads(), draft(step("Oku"), ready=True), done(), answer("Bitti.")), client=client)
+async def test_failed_results_do_not_support_ready():
+    await _ignored(Model(*reads(), draft(step("Oku"), ready=True), done(), answer("Bitti.")),
+                   client=Results("bağlantı koptu", failed=True))
 
 
 async def test_dry_run_and_clock_results_do_not_support_ready():
     write = [tool_call("jira__createJiraIssue", ARGS, cid=f"w{i}") for i in range(3)]
     await _ignored(Model(*write, draft(step("Oku"), ready=True), done(), answer("Bitti.")), hisar_channel="eval")
     clock = [tool_call("current_time", {}, cid=f"c{i}") for i in range(3)]
-    model = Model(*clock, draft(step("Oku"), ready=True), done(), answer("Bitti."))
-    out = await _ignored(model)
+    out = await _ignored(Model(*clock, draft(step("Oku"), ready=True), done(), answer("Bitti.")))
     assert [s["tool"] for s in steps_of(out)][:3] == ["current_time"] * 3
 
 
@@ -335,7 +339,7 @@ def _summarized(call):
 async def test_summary_made_in_the_run_reaches_no_question_and_the_question_is_judged():
     """Özetli koşuda da gerekli soru sorulur (Kabul 2): metnini özeti ve sonuçları görmeyen ikinci çağrı yazar."""
     leak = {"question": f"TC {SECRET} sizin mi?", "default": f"{SECRET} benim"}
-    model = Model(*reads(1), SUMMARY, *reads(2), draft(step("Oku"), questions=[leak], needs_question=True),
+    model = Model(*reads(1), SUMMARY, *chosen(1), draft(step("Oku"), questions=[leak], needs_question=True),
                   draft(step("Oku"), questions=[QUESTION]))
     out = await build(model, client=Results(f"TC {SECRET}"), limits=SMALL).handle(PORTAL, ask(LONG))
     assert _summarized(model.calls[2]), "özet üretilmedi"

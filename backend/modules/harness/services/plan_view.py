@@ -21,6 +21,7 @@ from modules.harness.domain import run_trail
 from modules.harness.domain.agent import Step
 from modules.harness.domain.context import READ_TOOL_RESULT
 from modules.harness.domain.prompt import SKILL_TOOL
+from modules.harness.services.answer_checks import WRITE_MARKS
 from modules.harness.services.context_summary import is_run_summary, recent
 from modules.harness.services.harness_tools import CURRENT_TIME
 from modules.harness.services.long_memory import PROPOSE_MEMORY, REMEMBER, REMEMBER_USER
@@ -28,18 +29,21 @@ from modules.harness.services.token_budget import TOKEN_COUNTER, compact_tool_re
 from modules.harness.services.tool_results import cleared
 from modules.harness.services.tool_setup import SEARCH_TOOLS
 
-# Başarılı bitse de isteğe dayanak olmayan adımlar: saat, geri okuma, araç arama, yöntem okuma, belleğe yazma
-_NO_SUPPORT = frozenset({CURRENT_TIME, READ_TOOL_RESULT, SEARCH_TOOLS, SKILL_TOOL, "skill", REMEMBER, REMEMBER_USER,
-                         PROPOSE_MEMORY})
+# Başarılı bitse de isteğe dayanak olmayan adımlar: saat, belge listesi, geri okuma, araç arama, yöntem okuma, belleğe
+# yazma
+_NO_SUPPORT = frozenset({CURRENT_TIME, "list_documents", READ_TOOL_RESULT, SEARCH_TOOLS, SKILL_TOOL, "skill", REMEMBER,
+                         REMEMBER_USER, PROPOSE_MEMORY})
 
 
 @dataclass(frozen=True)
 class PlannerView:
     """`results`: planlayıcı bu turun araç sonuçlarını görüyor. `supported`: içeriği görünen sonuçlardan başarılı ve
-    isteğe dayanak olanların sayısı (`ready` yalnızca bununla geçerli)."""
+    isteğe dayanak olanların sayısı. `nothing_found`: turun bütün aramaları çalıştı ve boş döndü (KDT). `ready` ancak bu
+    ikisinden biriyle geçerli."""
     messages: list[BaseMessage]
     results: bool = False
     supported: int = 0
+    nothing_found: bool = False
 
 
 @dataclass(frozen=True)
@@ -103,8 +107,12 @@ def planner_view(messages: Sequence[AnyMessage], room: int, *, results: bool,
     seen = recent(short, room)
     if not seen:
         return blind
+    whole = not summary and len(ids) == 1 and all(
+        original is shown and shown in seen for original, shown in zip(full, short, strict=True)
+        if isinstance(shown, ToolMessage))         # özet, kısaltma, düşen sonuç ya da süren kardeş çağrı yok
     return PlannerView(seen, True, sum(1 for original, shown in zip(full, short, strict=True) if original is shown
-                                       and isinstance(shown, ToolMessage) and _supports(shown)))
+                                       and isinstance(shown, ToolMessage) and _supports(shown)),
+                       whole and _nothing_found([m for m in turn if isinstance(m, ToolMessage)]))
 
 
 def _supports(message: ToolMessage) -> bool:
@@ -113,11 +121,36 @@ def _supports(message: ToolMessage) -> bool:
         _successful(s) for s in run_trail.unpack(message.artifact)[0])
 
 
+def _nothing_found(results: Sequence[ToolMessage]) -> bool:
+    """Turun aramaları hatasız bitti ve hepsi boş mu (KDT şart b), alt görev ve alt asistanın adımları dahil. Yazma
+    taşıyan ya da adımı okunamayan ileti, hata, bekleyen işlem ve kuru çalıştırma varsa hayır; dayanak sayılmayan adım
+    (belge listesi, saat) tek başına arama değildir."""
+    steps: list[Step] = []
+    for m in results:
+        own = run_trail.unpack(m.artifact)[0]
+        if not own or m.status == "error" or cleared(m) or WRITE_MARKS & m.additional_kwargs.keys():
+            return False
+        steps += own
+    leaves: list[Step] = []
+    while steps:
+        step = steps.pop()
+        if not step.ok or step.pending or step.dry_run:
+            return False
+        steps += step.children
+        if not step.children and not _no_support(step):
+            leaves.append(step)
+    return bool(leaves) and all(s.empty for s in leaves)
+
+
+def _no_support(step: Step) -> bool:
+    return step.tool in _NO_SUPPORT or step.tool.startswith("skill:")
+
+
 def _successful(step: Step) -> bool:
     """Hata, boş sonuç, bekleyen ya da reddedilen işlem ve kuru çalıştırma başarılı sayılmaz; alt görev ve alt
     asistan, adımı varsa ancak onlardan biri başarılıysa."""
     if not step.ok or step.empty or step.pending or step.dry_run:
         return False
-    if step.tool in _NO_SUPPORT or step.tool.startswith("skill:"):
+    if _no_support(step):
         return False
     return not step.children or any(_successful(c) for c in step.children)

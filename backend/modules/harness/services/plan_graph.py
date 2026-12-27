@@ -166,7 +166,7 @@ class PlanExecution:
             if raw is None:
                 note = "PlanDraft aracı çağrılmadı"
                 continue
-            if self._ready(raw):
+            if self._ready(raw, ask=ask):
                 log.info("agent.plan", extra={"phase": "ready", "supported": self.view.supported})
                 return {"ready": True}
             questions = clean_questions(raw.get("questions"))
@@ -315,14 +315,16 @@ class PlanExecution:
         return clean_questions(as_object(raw).get("questions"))
 
     def _may_be_ready(self, view: PlannerView) -> bool:
-        """"Plan gerekmez" geçerli olabilir mi: görünen başarılı sonuç var, mod "Gerektiğinde", zorunlu satır yok
-        (mod ve satır tanımdan; onaysız yazabilen koşuda sonuç zaten görünmez)."""
+        """"Plan gerekmez" geçerli olabilir mi: görünen başarılı sonuç var ya da aramaların hepsi boş (KDT),
+        mod "Gerektiğinde", zorunlu satır yok (mod ve satır tanımdan; onaysız yazabilen koşuda sonuç zaten görünmez)."""
         assistant = self.run.assistant
-        return view.supported > 0 and assistant.plan_mode == PlanMode.WHEN_NEEDED and not required_rows(
-            assistant.workflow)
+        return (view.supported > 0 or view.nothing_found) and assistant.plan_mode == PlanMode.WHEN_NEEDED \
+            and not required_rows(assistant.workflow)
 
-    def _ready(self, raw: dict[str, Any]) -> bool:
-        return raw.get("ready") is True and self._may_be_ready(self.view)
+    def _ready(self, raw: dict[str, Any], *, ask: bool) -> bool:
+        """Hiçbir şey bulunamadıysa gereken soru `ready`'den önce gelir (sorulabiliyorsa)."""
+        asking = self.view.nothing_found and ask and raw.get("needs_question") is True
+        return raw.get("ready") is True and not asking and self._may_be_ready(self.view)
 
     def _drafted(self, raw: dict[str, Any], questions: tuple[Question, ...]) -> Plan:
         steps, next_id = build_steps(raw.get("steps"), skills=self._skills(), workflow=self.run.assistant.workflow,
