@@ -34,6 +34,7 @@ from modules.harness.domain.four_eyes import ActionStatus
 from modules.harness.domain.plan import (
     GOAL_CHARS,
     PLAN_TOOL,
+    DraftFailure,
     Plan,
     PlanBudget,
     PlanInvalidError,
@@ -159,12 +160,14 @@ class PlanExecution:
         assistant = self.run.assistant
         started, used = time.monotonic(), self._tokens()
         if len(required_rows(assistant.workflow)) > self.budget.steps:      # kurum sınırı sonradan düştü (not 9)
-            return {"plan": Plan("", (), status=PlanStatus.FAILED, reason=StopReason.REQUIRED_OVER_LIMIT).to_dict()}
-        plan, note, ask = None, "", self.ask
+            plan = Plan("", (), status=PlanStatus.FAILED, reason=StopReason.REQUIRED_OVER_LIMIT)
+            _log_draft(plan, DraftFailure.REQUIRED_OVER_LIMIT)
+            return {"plan": plan.to_dict()}
+        plan, note, ask, failure = None, "", self.ask, DraftFailure.NO_CONVERSATION
         for _ in range(DRAFT_TRIES if self.view.messages else 0):       # konuşma bulunamadıysa plan çıkarılamaz
             raw = await self._draft(self.view, ask=ask, note=note)
-            if raw is None:
-                note = "PlanDraft aracı çağrılmadı"
+            if isinstance(raw, DraftFailure):
+                note, failure = "PlanDraft aracı çağrılmadı", raw
                 continue
             if self._ready(raw, ask=ask):
                 log.info("agent.plan", extra={"phase": "ready", "supported": self.view.supported})
@@ -183,11 +186,13 @@ class PlanExecution:
                 plan = self._drafted(raw, questions)
                 break
             except PlanInvalidError as exc:
-                note = str(exc)
+                note, failure = str(exc), exc.code
+                if failure == DraftFailure.EMPTY_STEPS and raw.get("ready") is True:
+                    failure = DraftFailure.READY_REJECTED
         plan = self._spent(plan or Plan("", (), status=PlanStatus.FAILED, reason=StopReason.PLANNER), started, used)
         if plan.steps:
             self.board.publish(plan)
-        log.info("agent.plan", extra={"phase": "draft", "steps": len(plan.steps), "status": str(plan.status)})
+        _log_draft(plan, failure)
         return {"plan": plan.to_dict()}
 
     async def approve(self, state: PlanState) -> PlanState:
@@ -259,13 +264,18 @@ class PlanExecution:
         düşüremez, sırasını atlatamaz, "bitti" gösteremez; geçmeyen değişiklik reddedilir, plan olduğu gibi sürer.
         Bütçe sıradaki adıma yetmiyorsa bunu bilir; "dur" derse bütçe notu çıkmaz (GNS). İş yalnızca gerçek
         `goal_met: true` ile ve yapılmamış zorunlu adım yokken hedefine ulaşmış sayılır; değilse köke yapılmayan adımı
-        söylemesi yazılır."""
+        söylemesi yazılır. Bütçe doluyken "değiştir" uygulanmaz, sürdür sayılır: adımlar koşmaz, metni araç
+        çıktısından doğmuş olabilir (KDT2, security şart 1); kayıtta `revise_ignored`."""
         plan = self._plan(state)
         started, used = time.monotonic(), self._tokens()
         full = self._over(plan)
-        reviewed = await self.planner.review(plan, budget_full=full is not None)
+        reviewed = await self.planner.review(plan, self.view, budget_full=full is not None)
         raw = as_object(reviewed)
         decision = "none" if reviewed is None else str(raw.get("decision") or "continue")    # None: sürdür
+        if decision not in ("none", "continue", "revise", "stop"):       # modelin serbest metni loga girmez
+            decision = "other"
+        if decision == "revise" and full is not None:
+            decision = "revise_ignored"
         if decision == "stop":
             met = raw.get("goal_met") is True and not required_missed(plan, self.run.assistant.workflow)
             if full is not None:            # bütçe notu çıkmadı: raporda sayılır, elle okunur
@@ -302,7 +312,7 @@ class PlanExecution:
 
     # --- yardımcılar ------------------------------------------------------------------------------------------------
     async def _draft(self, view: PlannerView, *, ask: bool, note: str = "",
-                     needed: bool = False) -> dict[str, Any] | None:
+                     needed: bool = False) -> dict[str, Any] | DraftFailure:
         assistant = self.run.assistant
         return await self.planner.draft(self.system_prompt, view.messages, steps=self.budget.steps,
                                         skills=assistant.skills, workflow=assistant.workflow, ask=ask, note=note,
@@ -366,6 +376,12 @@ class PlanExecution:
     @staticmethod
     def _plan(state: PlanState) -> Plan:
         return Plan.from_dict(state.get("plan") or {})
+
+
+def _log_draft(plan: Plan, failure: DraftFailure) -> None:
+    """Taslağın kaydı; plan çıkmadıysa son denemenin nedeni (kapalı kod: metin, ad ve hata iletisi girmez)."""
+    log.info("agent.plan", extra={"phase": "draft", "steps": len(plan.steps), "status": str(plan.status),
+                                  **({"reason": str(failure)} if plan.status == PlanStatus.FAILED else {})})
 
 
 def _with_step(plan: Plan, step: PlanStep) -> Plan:

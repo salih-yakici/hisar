@@ -35,17 +35,22 @@ _NO_SUPPORT = frozenset({CURRENT_TIME, "list_documents", READ_TOOL_RESULT, SEARC
                          REMEMBER_USER, PROPOSE_MEMORY})
 # Boş dönmesi "arandı, bulunamadı" sayılmayan dosya adımları; dolu dosya dayanaktır
 _NO_SEARCH = frozenset({"list_files", "read_file"})
+# Gözden geçiriciye giden sonucun işaretleri (KDT2)
+FAILED_MARK, CUT_MARK = "hata", "kesilmiş"
 
 
 @dataclass(frozen=True)
 class PlannerView:
     """`results`: planlayıcı bu turun araç sonuçlarını görüyor. `supported`: içeriği görünen sonuçlardan başarılı ve
     isteğe dayanak olanların sayısı. `nothing_found`: turun bütün aramaları çalıştı ve boş döndü (KDT). `ready` ancak bu
-    ikisinden biriyle geçerli."""
+    ikisinden biriyle geçerli. `shortened`: metni yer tutucuya çevrilen sonuçların çağrı kimlikleri; `room`: görünümün
+    sığdırıldığı bütçe (token)."""
     messages: list[BaseMessage]
     results: bool = False
     supported: int = 0
     nothing_found: bool = False
+    shortened: frozenset[str] = frozenset()
+    room: int = 0
 
 
 @dataclass(frozen=True)
@@ -114,7 +119,36 @@ def planner_view(messages: Sequence[AnyMessage], room: int, *, results: bool,
         if isinstance(shown, ToolMessage))         # özet, kısaltma, düşen sonuç ya da süren kardeş çağrı yok
     return PlannerView(seen, True, sum(1 for original, shown in zip(full, short, strict=True) if original is shown
                                        and isinstance(shown, ToolMessage) and _supports(shown)),
-                       whole and _nothing_found([m for m in turn if isinstance(m, ToolMessage)]))
+                       whole and _nothing_found([m for m in turn if isinstance(m, ToolMessage)]),
+                       frozenset(shown.tool_call_id for original, shown in zip(full, short, strict=True)
+                                 if original is not shown and isinstance(shown, ToolMessage)), room)
+
+
+def turn_results(view: PlannerView, limit: int) -> list[BaseMessage]:
+    """Gözden geçiricinin gördüğü (KDT2): bu turun isteği ve tamamlanmış araç çağrısı / sonucu çiftleri, `tool`
+    rolünde. Konuşma özeti (o da kullanıcı iletisidir), önceki turlar ve modelin ara metni girmez. Metin `limit`
+    karakterde kesilir; kesilen, kısaltılan ya da temizlenen sonuç "kesilmiş", başarısız olan "hata" işareti taşır."""
+    asked = [i for i, m in enumerate(view.messages) if isinstance(m, HumanMessage) and not is_run_summary(m)]
+    if not view.results or not asked:
+        return []
+    turn = view.messages[asked[-1] + 1:]
+    finished = {m.tool_call_id for m in turn if isinstance(m, ToolMessage)}
+    out: list[BaseMessage] = [view.messages[asked[-1]]]
+    for m in turn:
+        if isinstance(m, ToolMessage):
+            out.append(_labelled(m, limit, shortened=m.tool_call_id in view.shortened or cleared(m)))
+        elif isinstance(m, AIMessage) and (calls := [c for c in m.tool_calls if c["id"] in finished]):
+            out.append(AIMessage(content="", tool_calls=calls))
+    return out
+
+
+def _labelled(message: ToolMessage, limit: int, *, shortened: bool) -> ToolMessage:
+    text = str(message.text)
+    failed = (message.status == "error" or any(not s.ok for s in run_trail.unpack(message.artifact)[0])) \
+        and not text.startswith(f"[{FAILED_MARK}]")          # araç katmanı çoğu hatayı zaten böyle etiketler
+    marks = [mark for mark, on in ((FAILED_MARK, failed), (CUT_MARK, shortened or len(text) > limit)) if on]
+    return ToolMessage(content="".join(f"[{mark}]\n" for mark in marks) + text[:limit],
+                       tool_call_id=message.tool_call_id, name=message.name)
 
 
 def _supports(message: ToolMessage) -> bool:

@@ -64,8 +64,27 @@ class StopReason(StrEnum):
     SUBTASKS = "subtasks"                    # koşunun alt görev sınırı
 
 
+class DraftFailure(StrEnum):
+    """Plan taslağı neden çıkmadı (yalnızca `agent.plan` kaydı, KDT2): kapalı kod, içerik taşımaz."""
+    NO_TOOL_CALL = "no_tool_call"            # araç çağrısı yok (bozuk olanı da)
+    OTHER_TOOL = "other_tool"                # `PlanDraft` yerine başka araç
+    BAD_ARGUMENTS = "bad_arguments"          # çağrı var, argümanı bozuk
+    READY_REJECTED = "ready_rejected"        # `ready: true` geçersiz sayıldı, taslak boş
+    EMPTY_STEPS = "empty_steps"
+    TEXT_TOO_LONG = "text_too_long"
+    DEPENDENCY = "dependency"
+    INVALID_STEPS = "invalid_steps"          # doğrulamanın kalan kuralları
+    NO_CONVERSATION = "no_conversation"      # konuşma bulunamadı, planlayıcı çağrılmadı
+    REQUIRED_OVER_LIMIT = "required_over_limit"
+
+
 class PlanInvalidError(ValueError):
-    """Plan girdisi doğrulamadan geçmedi; ileti Türkçe ve içeriksiz (planlayıcıya düzeltme ipucu, kullanıcıya neden)."""
+    """Plan girdisi doğrulamadan geçmedi; ileti Türkçe (planlayıcıya düzeltme ipucu, kullanıcıya neden), loglanmaz.
+    `code`: loga giden içeriksiz neden."""
+
+    def __init__(self, message: str, code: DraftFailure = DraftFailure.INVALID_STEPS) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -135,7 +154,7 @@ def _text(value: object, limit: int, label: str) -> str:
     if not text:
         raise PlanInvalidError(f"{label} boş olamaz")
     if len(text) > limit:
-        raise PlanInvalidError(f"{label} en çok {limit} karakter")
+        raise PlanInvalidError(f"{label} en çok {limit} karakter", DraftFailure.TEXT_TOO_LONG)
     return text
 
 
@@ -159,7 +178,7 @@ def build_steps(raw: object, *, skills: Collection[str], workflow: Sequence[Work
     `outcome` gibi alanlar okunmaz."""
     items = [x for x in as_array(raw) if is_object(x)]
     if not items:
-        raise PlanInvalidError("plan en az bir adım içermeli")
+        raise PlanInvalidError("plan en az bir adım içermeli", DraftFailure.EMPTY_STEPS)
     if len(items) > max_new:
         raise PlanInvalidError(f"plan en çok {max_new} adım olabilir")
     known = {s.id for s in done}
@@ -207,7 +226,7 @@ def _depends(item: Mapping[str, Any], ids: Mapping[str, str], known: Collection[
     for ref in (str(r).strip() for r in as_array(item.get("depends_on"))):
         target = ids.get(ref) or (ref if ref in known else None)
         if target is None:
-            raise PlanInvalidError("bağımlılık yalnızca önceki adımlara olabilir")
+            raise PlanInvalidError("bağımlılık yalnızca önceki adımlara olabilir", DraftFailure.DEPENDENCY)
         out.append(target)
     return tuple(dict.fromkeys(out))
 

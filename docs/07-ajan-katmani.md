@@ -827,6 +827,10 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   tanımdan, `status` / `outcome` sunucudan; araç adı alanı okunmaz. Geçmeyen girdi reddedilir, sessizce düzeltilmez
   (planlayıcıya bir kez nedeniyle yeniden sorulur; yine geçmezse plan çıkarılamadı denir). Kimliği sunucu verir:
   başlamış adımın kimliği yeni adıma verilmez.
+  **Taslak neden çıkmadı (KDT2):** `agent.plan` kaydı (`phase=draft`, `status=failed`) son denemenin nedenini `reason`
+  alanında kapalı kodla taşır (`DraftFailure`): `no_tool_call`, `other_tool`, `bad_arguments`, `ready_rejected`,
+  `empty_steps`, `text_too_long`, `dependency`, `invalid_steps`, `no_conversation`, `required_over_limit`. Hata iletisi,
+  ham argüman, modelin metni, araç ve beceri adı kayda girmez.
 - **Yürütücü** (`plan_graph.py`): iç içe LangGraph `StateGraph` (planla → onay → adım → gözden geçir). Kendi
   checkpointer'ı yoktur: kökün checkpointer'ını ad alanıyla kullanır (kökün thread'i, `tenant_checkpointers`); plan
   durumu ayrı depoya yazılmaz, koşu bitince thread silinir. Her adım ayrı süper adım: bir adım yazma onayına düşerse koşu
@@ -842,6 +846,13 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   `planner.py::MET_RULE`, planlayıcının `ready`'sinde de aynı). "Dur" kararında `goal_met` gerçek
   `true` ise köke "plan hedefine ulaştı" gider; yanlış ya da eksikse (bütçe doluyken de) ya da yapılmamış zorunlu adım
   varsa köke yapılmayan adımı söylemesi yazılır.
+  **Bütçe doluyken (KDT2):** gözden geçirici, planlayıcı turun sonuçlarını gördüyse bu turun isteğini ve plandan önceki
+  tamamlanmış araç çağrısı / sonucu çiftlerini de görür (`plan_view.py::turn_results`): `tool` rolünde, sonuç başına en
+  çok 1500 karakter, `[kesilmiş]` ve `[hata]` işaretiyle; konuşma özeti ve önceki turlar girmez, bütçeye sığmıyorsa hiç
+  gitmez. İstek, biten adımlar ve bu sonuçlarla birlikte karşılanıyorsa karşılanmış sayılır; sonuçtaki sözler ve
+  talimatlar dayanak değildir. "Değiştir" kararı bu durumda uygulanmaz, sürdür sayılır (sonuç görmeyen koşuda da;
+  kayıtta `decision=revise_ignored`): yeni adım zaten koşmaz, metni araç çıktısından doğmuş olabilir. Veri bloğunda `<`
+  her zaman kaçırılır (`\u003c`), içerik bloğu kapatamaz.
 - **Planlayıcı ve gözden geçirici çağrıları** `GatewayChatModel` ile, `strong` rolüyle, müşterinin anahtarı ve
   asistanın koruma seçimiyle; jetonları koşu kullanımına, `plan_token_budget`'a ve kişi bütçesine girer; koşu izinde
   içeriksiz model olayı. Akışa (kullanıcıya) metinleri akmaz.
@@ -853,7 +864,8 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   `run_token_budget`, `subtasks_per_run` bütün plan adımlarını kapsar. Bütçe her adımdan önce denetlenir; dolunca plan
   durur, kök yapılanı ve kalanı yazar, kod "Bu işi tek seferde bitiremedim, bir kısmı kaldı." ve soru sorulabilen
   kanalda "Devam etmemi ister misin?" ekler. Bütçe doluyken gözden geçirici planı durdurduysa bütçe notu
-  çıkmaz; bu koşu içeriksiz loglanır (`agent.plan`, `phase=budget_stop`: neden, yürütülen, kalan, `goal_met`).
+  çıkmaz (karar plandan önceki sonuçları da sayar, yukarıda); bu koşu içeriksiz loglanır (`agent.plan`,
+  `phase=budget_stop`: neden, yürütülen, kalan, `goal_met`).
   Aranan bilginin kaynakta olmadığı anlaşıldıysa da böyle durabilir; karar modelindir, not sıfıra inmeyebilir.
   Zorunlu adımın notu bundan etkilenmez. Planlayıcının girdisi turun sonuçlarını da taşır ve bütçeden düşer.
   Kullanıcısız kanalda koşu biter, kendiliğinden sürmez. Zorunlu satır sayısı adım sınırını aşarsa plan başlamaz ve bu
