@@ -14,12 +14,12 @@
   var T = EN ? {
     sources: "Sources", page: "p.", typing: "The assistant is typing…",
     queued: "Busy right now; you are number {n} in line. It starts automatically.", tool: "Using a tool…",
-    skill: "Reading instructions…",
-    approval: "Your approval is needed: {tool}", approve: "Approve", reject: "Cancel",
+    skill: "Reading instructions…", approval: "Your approval is needed: {tool}", approve: "Approve", reject: "Cancel",
     via: "Sub-assistant {name} wants to do this",
     unknown: ["This action may have already been done.", " The previous attempt timed out and the system did not respond."],
     wrote: { done: "The action was done, but something went wrong afterwards. Don't request the same action again.",
       no_reply: "The system did not respond; the action may have been done. Don't request it again right away." },
+    retry: / and wasn't sent to the assistant\. Edit your message and send it again(?=\.)| Try rephrasing your question\.| Change the content and try again\.|; wait a moment and try again(?=\.)/,
     approved: "Approved", rejected: "Cancelled", files: "Files", download: "Download",
     renewing: "Renewing the session…", generic: "Something went wrong; try again.",
     dry: "DRY RUN: {tools} was not sent to the real system (preview).",
@@ -38,12 +38,12 @@
   } : {
     sources: "Kaynaklar", page: "s.", typing: "Asistan yazıyor…",
     queued: "Şu an yoğun; sıradasın ({n}. sıra). Sıran gelince kendiliğinden başlar.", tool: "Araç kullanıyor…",
-    skill: "Yönerge okuyor…",
-    approval: "Onayın gerekiyor: {tool}", approve: "Onayla", reject: "Vazgeç",
+    skill: "Yönerge okuyor…", approval: "Onayın gerekiyor: {tool}", approve: "Onayla", reject: "Vazgeç",
     via: "Alt asistan {name} bunu yapmak istiyor",
     unknown: ["Bu işlem daha önce yapılmış olabilir.", " Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi."],
     wrote: { done: "İşlem yapıldı, sonrasında bir sorun oluştu. Aynı işlemi yeniden isteme.",
       no_reply: "Sistemden cevap gelmedi, işlem yapılmış olabilir. Aynı işlemi hemen yeniden isteme." },
+    retry: / ve asistana gönderilmedi\. Mesajını düzenleyip yeniden gönderebilirsin(?=\.)| Sorunu farklı biçimde sormayı deneyebilirsin\.| İçeriği değiştirip yeniden deneyebilirsin\.|; biraz bekleyip tekrar dene(?=\.)/,
     approved: "Onaylandı", rejected: "Vazgeçildi", files: "Dosyalar", download: "İndir",
     renewing: "Oturum yenileniyor…", generic: "Bir sorun oluştu; tekrar dene.",
     dry: "KURU ÇALIŞTIRMA: {tools} gerçek sisteme gönderilmedi (önizleme).",
@@ -336,12 +336,11 @@
         return
       }
       if (!action) turns.pop()
-      // Koruma engelinde kurumun ret metni işaretliyse aynen (KYR C); yoksa bilinen kod → pencerenin kendi metni
-      // (tarafa göre); yoksa sunucunun açıklaması (ör. bağlam sınırı); o da yoksa genel. Engelin nedeni (kural adı)
-      // pencerede gösterilmez (KSD2 K2).
-      var blocked = e.code === "content_blocked" &&
-        (e.tenant || (e.side && MESSAGES["content_blocked_" + e.side]))
+      // Kurumun işaretli ret metni aynen (KYR C); yoksa pencerenin kendi metni (tarafa göre; yazmadan sonra yeniden
+      // deneme önerisi düşer, KDT); yoksa sunucunun açıklaması; o da yoksa genel. Kural adı gösterilmez (KSD2 K2).
+      var blocked = e.code === "content_blocked" && (e.tenant || (e.side && MESSAGES["content_blocked_" + e.side]))
       var known = blocked || MESSAGES[e.code]
+      if (known && e.write && !e.tenant) known = known.replace(T.retry, "")
       if (known || !e.write) bubble("err", known || (typeof e.detail === "string" && e.detail.slice(0, 300)) || T.generic)
       if (e.write) bubble("err", e.write)
     }).then(function () {

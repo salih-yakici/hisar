@@ -249,6 +249,22 @@ var fetch = async function (path) {
 """
 
 
+async def _shown(client, lang, **error):
+    """`frame.js` bütünüyle koşar; hata olayından sonra pencerede görünen hata kutuları."""
+    js = (await client.get("/embed/v1/frame.js")).text
+    script = (_WINDOW + ";" + js + "\ndocument.getElementById('form').on.submit({ preventDefault: function () {} })\n"
+              + "setTimeout(function () { process.stdout.write(JSON.stringify(document.getElementById('log').kids"
+              + ".filter(function (k) { return k.className === 'msg err' })"
+              + ".map(function (k) { return k.textContent }))) }, 50)")
+    node = shutil.which("node")
+    assert node, "node gerekli (pyright kapısıyla aynı araç)"
+    proc = await asyncio.create_subprocess_exec(node, "-e", script, lang, json.dumps({"type": "error"} | error),
+                                                stdout=asyncio.subprocess.PIPE)
+    stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
+    assert proc.returncode == 0
+    return json.loads(stdout)
+
+
 @pytest.mark.parametrize(("lang", "issue", "text"), [
     ("tr", "done", "İşlem yapıldı, sonrasında bir sorun oluştu. Aynı işlemi yeniden isteme."),
     ("tr", "no_reply", "Sistemden cevap gelmedi, işlem yapılmış olabilir. Aynı işlemi hemen yeniden isteme."),
@@ -258,23 +274,41 @@ var fetch = async function (path) {
 async def test_frame_says_what_happened_to_the_write_when_the_answer_fails(client, lang, issue, text):
     """CY2 Y7: `frame.js` bütünüyle koşar. Genel "tekrar dene" metni yerine yazmanın sonucu gösterilir; kurumun ret
     metni aynen kalır, sonuç ayrı kutudadır; yazmasız hata bugünkü gibi."""
-    js = (await client.get("/embed/v1/frame.js")).text
-    script = (_WINDOW + ";" + js + "\ndocument.getElementById('form').on.submit({ preventDefault: function () {} })\n"
-              + "setTimeout(function () { process.stdout.write(JSON.stringify(document.getElementById('log').kids"
-              + ".filter(function (k) { return k.className === 'msg err' })"
-              + ".map(function (k) { return k.textContent }))) }, 50)")
     write, tenant = {"field": "write", "issue": issue}, {"field": "message", "issue": "tenant"}
-
-    async def shown(**error):
-        node = shutil.which("node")
-        assert node, "node gerekli (pyright kapısıyla aynı araç)"
-        proc = await asyncio.create_subprocess_exec(node, "-e", script, lang, json.dumps({"type": "error"} | error),
-                                                    stdout=asyncio.subprocess.PIPE)
-        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
-        assert proc.returncode == 0
-        return json.loads(stdout)
-
-    assert await shown(code="model_timeout", details=[write]) == [text]
-    assert await shown(code="content_blocked", message="Kurum metni.", details=[tenant, write]) == ["Kurum metni.", text]
-    (plain,) = await shown(code="model_timeout")
+    assert await _shown(client, lang, code="model_timeout", details=[write]) == [text]
+    assert await _shown(client, lang, code="content_blocked", message="Kurum metni.",
+                        details=[tenant, {"field": "side", "issue": "output"}, write]) == ["Kurum metni.", text]
+    (plain,) = await _shown(client, lang, code="model_timeout")
     assert plain in ("Bir sorun oluştu; tekrar dene.", "Something went wrong; try again.")
+
+
+_RULES = {"tr": " Bu kuralları asistanı sunan kurum belirler.",
+          "en": " The organization providing this assistant sets these rules."}
+
+
+@pytest.mark.parametrize(("lang", "code", "side", "after", "plain"), [
+    ("tr", "content_blocked", "output", "Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi.",
+     "Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Sorunu farklı biçimde sormayı deneyebilirsin."),
+    ("tr", "content_blocked", "input", "Mesajın güvenlik kurallarına takıldı.",
+     "Mesajın güvenlik kurallarına takıldı ve asistana gönderilmedi. Mesajını düzenleyip yeniden gönderebilirsin."),
+    ("tr", "content_blocked", None, "İleti güvenlik kurallarına takıldı.",
+     "İleti güvenlik kurallarına takıldı. İçeriği değiştirip yeniden deneyebilirsin."),
+    ("tr", "rate_limited", None, "Çok hızlı soruyorsun.", "Çok hızlı soruyorsun; biraz bekleyip tekrar dene."),
+    ("en", "content_blocked", "output", "The assistant's answer was blocked by security rules and wasn't shown.",
+     "The assistant's answer was blocked by security rules and wasn't shown. Try rephrasing your question."),
+    ("en", "content_blocked", "input", "Your message was blocked by security rules.",
+     "Your message was blocked by security rules and wasn't sent to the assistant. Edit your message and send it again."),
+    ("en", "content_blocked", None, "The message was blocked by security rules.",
+     "The message was blocked by security rules. Change the content and try again."),
+    ("en", "rate_limited", None, "You're asking too fast.", "You're asking too fast; wait a moment and try again."),
+])
+async def test_frame_does_not_suggest_retrying_after_a_write(client, lang, code, side, after, plain):
+    """KDT madde 6: yazmadan sonra ileti yalnız ne olduğunu söyler ("Aynı işlemi yeniden isteme" ile çelişmez);
+    yazmasız metin aynen kalır."""
+    rules = _RULES[lang] if code == "content_blocked" else ""
+    sides = [{"field": "side", "issue": side}] if side else []
+    for issue in ("done", "no_reply"):
+        first, second = await _shown(client, lang, code=code, details=[*sides, {"field": "write", "issue": issue}])
+        assert first == after + rules
+        assert second.startswith(("İşlem yapıldı", "Sistemden cevap gelmedi", "The action was done", "The system did"))
+    assert await _shown(client, lang, code=code, details=sides) == [plain + rules]

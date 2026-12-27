@@ -1249,7 +1249,8 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 - Koruma engeli (KSD2, KYR): pencere engel metnini kendisi seçer. Hata `{field: "message", issue: "tenant"}`
   taşıyorsa (akış çerçevesi ya da akışsız / akış öncesi HTTP hata gövdesi) `message` kurumun ret metnidir ve pencerede
   aynen gösterilir; işaret yoksa pencerenin taraflı genel metni (`side`), taraf da yoksa genel engel metni. İşaretsiz
-  engelin `message`'ı pencerede gösterilmez.
+  engelin `message`'ı pencerede gösterilmez. Hata yazmadan sonra geldiyse (`{field: "write"}`, KDT) pencerenin kendi
+  metni (koruma engeli, `rate_limited`) yalnız ne olduğunu söyler, yeniden deneme önermez; yazmanın sonucu ayrı satırdadır.
 - Gömme anahtarı agent-service'te yalnızca kendi asistanını çağırır (`model_not_allowed`, 403).
 - Ortam (ADR-047): `PUT …/embed {environment: Environment (test|production)}` (test seçilirse test sürümü olmalı,
   `environment_empty`); oturum gövdesinde `environment` ayarı geçersiz kılar. Test penceresi `assistant:<ad>@test`.
