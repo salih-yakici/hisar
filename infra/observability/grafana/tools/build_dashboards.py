@@ -53,11 +53,15 @@ def target(expr, legend="", ds=PROM, *, instant=False):
     return t
 
 
-def timeseries(title, exprs, unit="short", desc="", ds=PROM):
+def timeseries(title, exprs, unit="short", desc="", ds=PROM, colors=None):
+    """`colors`: seri adı → sabit renk; yoksa Grafana'nın kendi paleti."""
     return {"type": "timeseries", "title": title, "description": desc, "datasource": ds,
             "targets": [dict(target(expr, legend, ds), refId=chr(65 + i)) for i, (expr, legend) in enumerate(exprs)],
             "fieldConfig": {"defaults": {"unit": unit, "custom": {"fillOpacity": 10, "lineWidth": 1}},
-                            "overrides": []},
+                            "overrides": [{"matcher": {"id": "byName", "options": name},
+                                           "properties": [{"id": "color",
+                                                           "value": {"mode": "fixed", "fixedColor": color}}]}
+                                          for name, color in (colors or {}).items()]},
             "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}}
 
 
@@ -159,7 +163,8 @@ def logs():
     sel = '{service=~"$service", level=~"$level"}'
     grid.add(timeseries("Seviyeye göre log hacmi",
                      [(f'sum by (level) (count_over_time({sel} |~ "(?i)$ara" [$__auto]))', "{{level}}")],
-                     ds=LOKI), 24, 6)
+                     ds=LOKI, colors={"error": "red", "warn": "orange", "info": "blue", "debug": "gray",
+                                      "unknown": "gray"}), 24, 6)
     # request_id boşsa tüm satırlar; doluysa yalnızca o isteğin satırları (JSON alanı, etiket değil — ADR-016 md. 5)
     grid.add({"type": "logs", "title": "Loglar", "datasource": LOKI,
            "description": "Müşteri bir istek kimliği verdiyse yukarıdaki kutuya yapıştır: o isteğin tüm satırları.",
