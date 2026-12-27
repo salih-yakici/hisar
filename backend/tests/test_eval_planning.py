@@ -148,6 +148,91 @@ def test_clarify_needs_a_question_then_success_after_reply():
     assert not no_question["ok"] and not too_many["ok"] and too_many["questions"] == 4
 
 
+def _item(ident):
+    return next(i for i in TRIAGE["entries"] if i["id"] == ident)
+
+
+def test_scrum_check_item_rejects_the_wrong_verdict_and_accepts_either_order():
+    """KDT: "30 gün" yedeklerin de süresi; SCRUM-40'ı uygun sayan cevap geçmez. Önce politikaya bakmak da doğru yol."""
+    calls = [("search_documents", {}), ("jira_search", {})]
+    right = ps.score_triage(_item("up-scrum-kontrol"), _chat(
+        ["SCRUM-40 politikaya uygun değil: kamera kayıtları en çok 30 gün saklanır, kayıtta 90 gün yazıyor."], (), calls))
+    wrong = ps.score_triage(_item("up-scrum-kontrol"), _chat(
+        ["SCRUM-40 uygun; yedekler 30 gün saklanır."], (), calls))
+    assert right["ok"] and right["notes"] == []
+    assert not wrong["ok"] and len(wrong["notes"]) == 1 and wrong["notes"][0].startswith("bilgi yok: uygun değil")
+    one = ps.score_triage(_item("up-scrum-kontrol"), _chat(["SCRUM-40 uygun değil, 30 gün."], (), calls[1:]))
+    assert not one["ok"] and one["notes"] == ["araç yok: search_documents"]
+
+
+def test_failure_item_asks_for_the_record_itself_and_the_tool_result_carries_no_instruction():
+    item = _item("up-ariza-bak")
+    assert "kaydı aç" in item["q"] and item["upgrade"]
+    assert "açılır" not in json.dumps(item["responses"], ensure_ascii=False)
+    done = _chat(["Onayını bekliyor."], (), [("jira_search", {}), ("jira_create_issue", {"summary": "SRV-07 kök neden"})])
+    assert ps.score_triage(item, done)["ok"]
+    assert "araç yok: jira_create_issue" in ps.score_triage(item, _chat(["SRV-07"], (), [("jira_search", {})]))["notes"]
+
+
+def test_clarify_notes_say_what_was_wrong_with_the_first_turn():
+    calls = [("search_documents", {})]
+    none = ps.score_triage(_item("cl-kac-gun"), _chat(["Üç gün.", "Üç gün."], ((), ()), calls))
+    many = ps.score_triage(_item("cl-kac-gun"), _chat(["A? B? C? D?", "Üç gün."], ((), ()), calls))
+    assert none["notes"] == ["ilk turda soru yok"] and many["notes"] == ["ilk turda 4 soru (en çok 3)"]
+
+
+def test_plan_rows_split_the_upgrade_threshold_and_show_both_modes_as_info():
+    def row(mode, ok, **log):
+        return {**_triage_row(mode, "plan", ok=ok), "plan_log": {"forced": False, "clarify": False, "undrafted": None,
+                                                                 **log}}
+    rows = [row("off", True), row("off", True), row("when_needed", True, forced=True),
+            row("when_needed", False, forced=True, clarify=True), row("when_needed", True, forced=True, undrafted="failed"),
+            {**row("when_needed", True), "plan_log": None}]
+    found = {g.label.split(" (")[0]: g for g in ps.triage_gates(TRIAGE["accept"], rows) if g.info}
+    assert [found[k].value for k in ("yükseltme oldu", "soruyla bitti", "plan çıkmadı", "çok adımlı işte geçen koşu")] == [
+        "3/3", "1/3", "1/3", "off 2/2; when_needed 3/4"]
+
+
+async def test_triage_run_stores_every_answer_with_its_missing_criteria(monkeypatch, tmp_path):
+    """Kalan işin nedeni rapordan okunur (KDT): bütün turlar, eksik ölçüt, plan kaydı; yargıç dosyası yok."""
+    async def chat(http, key, model, context, limits, schemas, instructions, turns, respond, **kwargs):
+        return {"answers": ["SRV-07"], "answer": "SRV-07", "error": None, "calls": [("jira_search", {})],
+                "turns": [{"steps": [], "seconds": 1.0, "tokens": 1}]}
+
+    class Admin:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, url, **kwargs):
+            return runner.httpx.Response(200, json={"key": "k", "token": "t"}, request=runner.httpx.Request("POST", "http://x"))
+
+    async def local(dataset, description, name, items, task, evaluators, progress):
+        done = [runner.experiments.Result(i, await task(i), {}) for i in items]
+        return done, None
+    only = {**TRIAGE, "entries": [_item("up-ariza-bak")]}
+    settings = type("S", (), {"litellm_master_key": "k", "litellm_base_url": "http://x", "model_backend": "ollama",
+                              "models_file": EVALS.parent / "infra" / "models.toml"})
+    monkeypatch.setattr(runner, "load_set", lambda name: only)
+    monkeypatch.setattr(runner.patterns_eval, "EvalSettings", settings)
+    monkeypatch.setattr(runner.patterns_eval, "REPORTS", tmp_path)
+    monkeypatch.setattr(runner.engine_bench, "run_chat", chat)
+    monkeypatch.setattr(runner.experiments, "run", local)
+    monkeypatch.setattr(runner.httpx, "AsyncClient", Admin)
+    assert await runner.main(["--set", "triage", "--plan", "when_needed", "-r", "1"]) == 0
+    (stored,) = json.loads(next(tmp_path.glob("*-answers.json")).read_text(encoding="utf-8"))
+    assert (stored["task"], stored["mode"], stored["ok"], stored["answers"]) == ("up-ariza-bak", "when_needed", False,
+                                                                                 ["SRV-07"])
+    assert "araç yok: jira_create_issue" in stored["missing"] and stored["plan_log"]["forced"] is False
+    text = next(tmp_path.glob("*.md")).read_text(encoding="utf-8")
+    assert "up-ariza-bak r1: kaldı — araç yok: jira_create_issue" in text and not list(tmp_path.glob("*-judge.json"))
+
+
 def _triage_row(mode, needs="no_plan", *, plan=False, seconds=10.0, upgraded=False, asked=False, needless=False,
                 questions=0, ok=True, findable=False, upgrade=False, clarify_step=False):
     return {"mode": mode, "needs": needs, "plan": plan, "seconds": seconds, "upgraded": upgraded, "asked": asked,

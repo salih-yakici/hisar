@@ -5,7 +5,8 @@ Kaynak motorun içeriksiz logu (`hisar.agent`): `agent.plan_forced` (`always`: F
 modu ya da zorunlu satır) ve `agent.plan` (`phase`: draft, clarify, ready, budget, budget_stop ...). Kayıt koşu kimliği
 taşımaz; koşuya bağlam değişkeniyle bağlanır (`capture`), sıraya bakılmaz: eşzamanlı koşular karışmaz.
 
-`ready` ve `stop` modelin beyanıdır: yanlışsa cevap hatasız ama eksiktir, bu yüzden ayrı sayılır (ai-quality şart 3)."""
+`ready` ve `stop` modelin beyanıdır: yanlışsa cevap hatasız ama eksiktir, bu yüzden ayrı sayılır (ai-quality şart 3).
+Boş aramayla gelen `ready` (`supported` 0, KDT) da ayrıdır: yanlışsa asistan var olan bilgiye "bulamadım" der."""
 from __future__ import annotations
 
 import logging
@@ -15,7 +16,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 FORCED_EVENT, PLAN_EVENT = "agent.plan_forced", "agent.plan"
-FIELDS = ("always", "phase", "reason", "executed", "remaining", "supported", "count", "decision", "goal_met")
+FIELDS = ("always", "phase", "reason", "executed", "remaining", "supported", "count", "decision", "goal_met",
+          "steps", "status")
 _LOGGER = logging.getLogger("hisar.agent")
 
 
@@ -73,9 +75,13 @@ def facts(events: Sequence[dict]) -> dict:
     forced = [e for e in events if e["event"] == FORCED_EVENT]
     phases = {e.get("phase"): e for e in events if e["event"] == PLAN_EVENT}
     cut = phases.get("budget_stop") or phases.get("budget") or {}
-    return {"forced": any(not e.get("always") for e in forced), "always": any(e.get("always") for e in forced),
+    upgraded, draft = any(not e.get("always") for e in forced), phases.get("draft") or {}
+    undrafted = upgraded and not (phases.keys() & {"clarify", "ready"} or draft.get("steps"))
+    return {"forced": upgraded, "always": any(e.get("always") for e in forced),
             "chosen": not forced and bool(phases.keys() & {"draft", "clarify", "ready"}),
             "clarify": "clarify" in phases, "ready": "ready" in phases,
+            "supported": (phases.get("ready") or {}).get("supported"),
+            "undrafted": str(draft.get("status") or "kayıt yok") if undrafted else None,
             "budget": (phases.get("budget") or {}).get("reason"),
             "budget_stop": (phases.get("budget_stop") or {}).get("reason"),
             "goal_met": (phases.get("budget_stop") or {}).get("goal_met") is True,
@@ -93,7 +99,7 @@ def _names(rows: Sequence[dict]) -> str:
 
 
 def _reasons(rows: Sequence[dict], key: str) -> str:
-    found = Counter(r["plan_log"][key] for r in rows if r["plan_log"][key])
+    found = Counter(r["plan_log"][key] for r in rows if r["plan_log"].get(key))
     return ", ".join(f"{k} {n}" for k, n in sorted(found.items())) or "yok"
 
 
@@ -123,7 +129,7 @@ def lines(rows: Sequence[dict], group: Sequence[str], ok: str, clarified: str) -
     asked = sum(r["plan_log"]["clarify"] for r in forced)
     summary = (f"Zorunlu yükseltme {len(forced)}, soruyla biten {asked}, doğru cevap {_share(forced, ok)}." if forced
                else "Zorunlu yükseltme 0: ürün düzeltmesinin kanıtı bu koşuda yok, yalnız testlerde.")
-    out += ["", summary,
+    out += ["", summary, *_ends(forced, ok), *_empty_ready(rows, ok),
             f"Bütçe nedeni: {_reasons(rows, 'budget')}. Bütçe dolu + `stop`: {_reasons(rows, 'budget_stop')}."]
     earlier = sum(r["plan_log"]["earlier_clarify"] for r in rows)
     if earlier:
@@ -137,6 +143,40 @@ def lines(rows: Sequence[dict], group: Sequence[str], ok: str, clarified: str) -
             f"`ready` ile bitip kalan: {_names([r for r in rows if r['plan_log']['ready'] and r[ok] is not True])}.",
             "", "Elle okunacak (bütçe doldu, model `stop` dedi, adım kaldı, bütçe notu çıkmadı):"]
     return out + ([_halted(r) for r in stopped] or ["- yok"])
+
+
+def _ends(forced: Sequence[dict], ok: str) -> list[str]:
+    """Zorunlu yükseltmenin sonu ve o sonla geçen koşu; "plan çıkmadı" (ne plan, ne soru, ne `ready`) taslağın
+    durumuyla. KDT öncesi saklanan kayıtta alan yok: ayrım yazılmaz."""
+    if not forced:
+        return []
+    if any("undrafted" not in r["plan_log"] for r in forced):
+        return ["Yükseltmenin sonu: ölçülemedi (cevaplar bu ayrımdan önce saklandı)."]
+    ends: dict[str, list[dict]] = {"clarify": [], "ready": [], "undrafted": [], "opened": []}
+    for r in forced:
+        ends[next((k for k in ("clarify", "ready", "undrafted") if r["plan_log"][k]), "opened")].append(r)
+    asked, ready, none, opened = ends.values()
+    return [f"Yükseltmenin sonu (koşu, geçen): plan açıldı {len(opened)}, {_share(opened, ok)}; soruyla bitti "
+            f"{len(asked)}, {_share(asked, ok)}; `ready` {len(ready)}, {_share(ready, ok)}; plan çıkmadı {len(none)}, "
+            f"{_share(none, ok)} (taslağın durumu: {_reasons(none, 'undrafted')}).",
+            f"Plan çıkmayan: {_names(none)}."]
+
+
+def _empty_ready(rows: Sequence[dict], ok: str) -> list[str]:
+    """Boş aramayla `ready`: soru grubu başına koşu ve geçen, koşuların adı. Cevabı eldeki soruda yanlış erken
+    bitirmedir, hepsi elle okunur (KDT › Doğrulama)."""
+    ready = [r for r in rows if r["plan_log"]["ready"]]
+    if any("supported" not in r["plan_log"] for r in ready):
+        return ["Boş aramayla `ready`: ölçülemedi (cevaplar bu ayrımdan önce saklandı)."]
+    empty = [r for r in ready if r["plan_log"]["supported"] == 0]
+    if not empty:
+        return ["Boş aramayla `ready`: 0 koşu."]
+    groups: dict[str, list[dict]] = {}
+    for r in empty:
+        groups.setdefault(str(r.get("group") or r.get("needs") or r.get("family") or "—"), []).append(r)
+    shown = "; ".join(f"{name} {len(own)} koşu, geçen {_share(own, ok)}" for name, own in groups.items())
+    return [f"Boş aramayla `ready`: {len(empty)} koşu, geçen {_share(empty, ok)} ({shown}).",
+            f"Boş aramayla `ready`, elle okunacak: {_names(empty)}."]
 
 
 def _halted(r: dict) -> str:

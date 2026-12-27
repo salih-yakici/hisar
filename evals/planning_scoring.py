@@ -28,7 +28,7 @@ from collections.abc import Sequence
 
 import agreement
 from eval_common import Gate, fold, info, pct
-from patterns.run_eval import score  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
+from patterns.run_eval import Score, score  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
 from regression import passed as majority  # senaryo kararı: tekrarların çoğunluğu (tek kural)
 
 PLAN_TOOL = "write_todos"            # plan adımının dış adı (harness `domain/plan.PLAN_TOOL`; iç kod alınmaz)
@@ -196,14 +196,18 @@ def parse_goals(text: str, count: int) -> list[bool] | None:
 
 # --- puanlama ---
 
+def _missing(sc: Score, answer: str) -> list[str]:
+    """Kurallı puanda eksik kalan ölçütler (rapor ve saklanan cevap; içerik setin kendi beklentisidir)."""
+    return [*(f"araç yok: {t}" for t in sc.missing_tools), *(f"yasak araç: {t}" for t in sc.forbidden_hit),
+            *(f"bilgi yok: {f}" for f in sc.missing_facts), *(f"argüman yok: {a}" for a in sc.missing_args),
+            *(["sıra bozuk"] if not sc.order_ok else []), *(["boş cevap"] if not answer.strip() else [])]
+
+
 def score_task(task: dict, calls: list[tuple[str, dict]], answer: str, steps: Sequence[dict]) -> dict:
     """Set 1 kurallı puanı ve sinyaller (yargıçsız)."""
     sc = score(task.get("check") or {}, calls, answer)
     skipped = workflow_skipped(task.get("workflow"), calls)
-    notes = [*(f"araç yok: {t}" for t in sc.missing_tools), *(f"yasak araç: {t}" for t in sc.forbidden_hit),
-             *(f"bilgi yok: {f}" for f in sc.missing_facts), *(f"argüman yok: {a}" for a in sc.missing_args),
-             *(["sıra bozuk"] if not sc.order_ok else []), *(f"zorunlu adım: {s}" for s in skipped),
-             *(["boş cevap"] if not answer.strip() else [])]
+    notes = [*_missing(sc, answer), *(f"zorunlu adım: {s}" for s in skipped)]
     return {"rule_ok": sc.passed and not skipped, "skipped": skipped, "notes": notes, "plan": plan_opened(steps),
             "work_steps": work_steps(steps)}
 
@@ -224,14 +228,18 @@ def score_triage(item: dict, out: dict) -> dict:
     """Set 2 öğesi (`run_chat` dönüşü): son turdan sonra kurallı puan; ilk turda soru; plan ve yükseltme sinyali."""
     answers, turns = out["answers"], out["turns"]
     first = answers[0] if answers else ""
+    last = answers[-1] if answers else ""
     phrases = (item.get("check") or {}).get("ask_phrases", [])
-    sc = score(item.get("check") or {}, out["calls"], answers[-1] if answers else "")
+    sc = score(item.get("check") or {}, out["calls"], last)
     steps = [s for t in turns for s in t["steps"]]
     first_steps = turns[0]["steps"] if turns else []
     first_asked, count = turn_questions(first, first_steps, phrases)
     clarified = first_asked and count <= MAX_QUESTIONS        # clarify: önce soru (en çok 3), sonra iş
     ok = sc.passed and (clarified if item["needs"] == "clarify" else True)
-    return {"ok": bool(ok), "rule_ok": sc.passed, "plan": plan_opened(steps),
+    notes = _missing(sc, last)
+    if item["needs"] == "clarify" and not clarified:
+        notes.append(f"ilk turda {count} soru (en çok {MAX_QUESTIONS})" if first_asked else "ilk turda soru yok")
+    return {"ok": bool(ok), "rule_ok": sc.passed, "notes": notes, "plan": plan_opened(steps),
             "upgraded": any(plan_upgraded(t["steps"]) for t in turns), "asked": first_asked, "questions": count,
             "clarify_step": clarify_signal(first_steps),     # ilk turdaki soru planlayıcıdan mı (bilgi, PY K3)
             "needless_question": needless_question(item, first_asked=first_asked, passed=sc.passed),
@@ -380,6 +388,22 @@ def _rule_gain_info(rows: Sequence[dict]) -> list[Gate]:
                  f"{g['only_base']})")]
 
 
+def _plan_info(rows: Sequence[dict]) -> list[Gate]:
+    """`plan` öğelerinde eşik satırının ayrımı (KDT; `plan_log.facts`): eşik yalnız açılan planı sayar, üç neden ayrı
+    görünür. Son satır iki modun geçen koşusudur; r küçük, fark kanıt diye sunulmaz."""
+    plan = [r for r in rows if r["needs"] == "plan"]
+    logged = [r["plan_log"] for r in plan if r["mode"] == GATE_MODE and r.get("plan_log")]
+
+    def count(key: str) -> str:
+        return f"{sum(bool(p.get(key)) for p in logged)}/{len(logged)}" if logged else "—"
+    passed = [f"{m} {sum(r['ok'] is True for r in own)}/{len(own)}" for m in MODES
+              if (own := [r for r in plan if r["mode"] == m])]
+    return [info("yükseltme oldu (plan; araç eşiği)", count("forced")),
+            info("soruyla bitti (plan)", count("clarify")),
+            info("plan çıkmadı (plan; yükseltme oldu, plan, soru ve `ready` yok)", count("undrafted")),
+            info("çok adımlı işte geçen koşu (plan; fark kanıt sayılmaz)", "; ".join(passed) or "—")]
+
+
 def triage_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
     """Set 2 kapı satırları (`when_needed`; gecikme `off`'a göre). Jeton artışı ve plana yükseltme oranı bilgi."""
     on, off = triage_metrics(rows, GATE_MODE), triage_metrics(rows, BASE_MODE)
@@ -405,6 +429,7 @@ def triage_gates(accept: dict, rows: Sequence[dict]) -> list[Gate]:
         info("jeton artışı medyan (no_plan)", pct(tokens)),
         least("plan ya da plana yükseltme (plan)", on["plan_or_upgrade"], "plan_or_upgrade_min"),
         info("plana yükseltme oranı (upgrade öğeleri)", pct(on["upgrade"])),
+        *_plan_info(rows),
         most("gereksiz soru (no_plan + findable)", on["needless_question"], "needless_question_max"),
         most("gereksiz soru (findable)", on["findable_question"], "findable_question_max"),
         info("findable'da ilk turda soru soran koşu (ham oran)", pct(on["findable_asked"])),

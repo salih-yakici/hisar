@@ -21,7 +21,8 @@ Düşünme seviyesi (RE adım 7): `--reasoning none,low,high` seviye başına ay
 veri seti `hisar-eval/planning/<set>`); özet evals/reports/<tarih>-planning-<set>.md, öğe sonuçları yanında `.json`
 (gerileme tabanı, `regression.py`, `web: False`); plan kararları (zorunlu yükseltme, soru, `ready`, bütçe nedeni)
 bilgi tablosunda (`plan_log`); set 1'de kalibrasyon için puanlayana giden `-answers.json` (yalnızca
-görev ve cevap, kimliğe göre sıralı) ve yargıç kararları ayrı `-judge.json`.
+görev ve cevap, kimliğe göre sıralı) ve yargıç kararları ayrı `-judge.json`. Set 2'nin `-answers.json`'ı kalan işi
+okumak içindir (yargıç yok): bütün turların cevabı, mod, eksik ölçüt ve plan kaydı.
 """
 from __future__ import annotations
 
@@ -229,7 +230,7 @@ class Runner:
                                           instructions(self.spec, entry), turns, responder(entry),
                                           definition=definition, thinking=self.thinking)
         row = ps.score_triage(entry, out)
-        return {**row, "result": row["ok"], "error": out["error"], "answer": out["answer"]}
+        return {**row, "result": row["ok"], "error": out["error"], "answer": out["answer"], "answers": out["answers"]}
 
 
 def row_of(res: experiments.Result, rep: int, run: str) -> dict:
@@ -354,11 +355,23 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
-def _write_calibration(out_file: Path, rows: list[dict]) -> None:
-    answers, verdicts = calibration_files(rows)
-    for suffix, body in (("-answers.json", answers), ("-judge.json", verdicts)):
+def _write_answers(set_name: str, out_file: Path, rows: list[dict]) -> None:
+    """Set 1: kalibrasyon etiketlemesi için iki dosya (mod yok, yargıç ayrı). Set 2: kalan işi okumak için tek dosya."""
+    if set_name == "multi":
+        answers, verdicts = calibration_files(rows)
+        files = (("-answers.json", answers), ("-judge.json", verdicts))
+    else:
+        files = (("-answers.json", triage_answers(rows)),)
+    for suffix, body in files:
         out_file.with_name(out_file.stem + suffix).write_text(json.dumps(body, ensure_ascii=False, indent=1),
                                                               encoding="utf-8")
+
+
+def triage_answers(rows: list[dict]) -> list[dict]:
+    """Set 2'nin saklanan cevapları: koşu sırasıyla; ağ hatasıyla düşen koşu da yazılır (cevapsız). Set sentetik."""
+    return [{"answer_id": r["answer_id"], "task": r["id"], "needs": r["needs"], "mode": r["mode"], "rep": r["rep"],
+             "ok": r["result"], "missing": r["notes"], "answers": r.get("answers") or [], "error": r.get("error"),
+             "plan_log": r.get("plan_log")} for r in rows]
 
 
 async def main(argv: list[str] | None = None, found: list[dict] | None = None) -> int:
@@ -432,8 +445,7 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
                                            profile=args.profile, modes=modes, urls=urls, judge_version=version,
                                            calibration=calibration, compared=compared)
                                     + reasoning_dim.section(rows, thinking, "result", ("mode",), out_file), "utf-8")
-                if args.set == "multi":       # sentetik set: kalibrasyon etiketlemesi için (mod yok, yargıç ayrı)
-                    _write_calibration(out_file, rows)
+                _write_answers(args.set, out_file, rows)       # iki set de sentetik
         finally:
             await admin.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
                              json={"keys": [token]})

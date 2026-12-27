@@ -63,8 +63,8 @@ async def test_concurrent_runs_keep_their_own_events_and_the_last_turn_is_read()
 
 def test_facts_split_forced_chosen_and_always_plans():
     assert _facts(FORCED, _phase("clarify", count=2)) == {
-        "forced": True, "always": False, "chosen": False, "clarify": True, "ready": False, "budget": None,
-        "budget_stop": None, "goal_met": False, "executed": None, "remaining": None}
+        "forced": True, "always": False, "chosen": False, "clarify": True, "ready": False,
+        "supported": None, "undrafted": None, "budget": None, "budget_stop": None, "goal_met": False, "executed": None, "remaining": None}
     chosen = _facts(_phase("clarify", count=1))
     assert chosen["chosen"] and not chosen["forced"]
     assert not _facts(ALWAYS, _phase("draft"))["chosen"] and _facts(ALWAYS, _phase("draft"))["always"]
@@ -105,6 +105,38 @@ def test_report_rows_show_forced_n_question_k_and_the_correct_share():
     assert "bütçe notu çıkmadı" in read and "f (1." not in read
     assert "b (1. tekrar, a-b)" in text.split("`ready` ile bitip kalan")[1].split("\n")[0]
     assert "UYARI" not in text
+
+
+def test_facts_name_an_upgrade_that_ended_without_a_plan():
+    """"Plan çıkmadı": yükseltme var; plan, soru ve `ready` yok. Taslağın durumu nedenini söyler (KDT)."""
+    assert _facts(FORCED, _phase("draft", steps=0, status="failed"))["undrafted"] == "failed"
+    assert _facts(FORCED)["undrafted"] == "kayıt yok"
+    assert _facts(FORCED, _phase("draft", steps=2, status="running"))["undrafted"] is None
+    assert _facts(_phase("draft", steps=0, status="failed"))["undrafted"] is None      # yükseltme değil
+    assert _facts(FORCED, _phase("ready", supported=0))["supported"] == 0
+
+
+def test_report_splits_how_upgrades_ended_and_lists_empty_ready_runs():
+    rows = [_row("plan", True, FORCED, _phase("draft", steps=2, status="running")),
+            _row("soru", False, FORCED, _phase("clarify", count=1), clarified=True),
+            _row("dolu", True, FORCED, _phase("ready", supported=2)),
+            {**_row("bos", False, FORCED, _phase("ready", supported=0)), "group": "fact"},
+            {**_row("tuzak", True, FORCED, _phase("ready", supported=0)), "group": "trap·boş"},
+            _row("yok", True, FORCED, _phase("draft", steps=0, status="failed"))]
+    text = _lines(rows)
+    assert ("Yükseltmenin sonu (koşu, geçen): plan açıldı 1, 1/1; soruyla bitti 1, 0/1; `ready` 3, 2/3; plan çıkmadı 1, "
+            "1/1 (taslağın durumu: failed 1).") in text and "Plan çıkmayan: yok (1. tekrar, a-yok)." in text
+    assert "Boş aramayla `ready`: 2 koşu, geçen 1/2 (fact 1 koşu, geçen 0/1; trap·boş 1 koşu, geçen 1/1)." in text
+    read = text.split("elle okunacak: ")[1].split("\n")[0]
+    assert "a-bos" in read and "a-tuzak" in read and "a-dolu" not in read
+    assert "Boş aramayla `ready`: 0 koşu." in _lines(rows[:3])
+
+
+def test_answers_stored_before_the_split_are_unmeasured_not_zero():
+    old = _row("a", True, FORCED, _phase("ready"))
+    old["plan_log"] = {k: v for k, v in old["plan_log"].items() if k not in ("supported", "undrafted")}
+    text = _lines([old])
+    assert "Yükseltmenin sonu: ölçülemedi" in text and "Boş aramayla `ready`: ölçülemedi" in text
 
 
 def test_report_warns_when_the_question_step_has_no_log_and_when_nothing_was_forced():
@@ -199,3 +231,4 @@ async def test_the_products_real_ready_event_reaches_the_row_through_the_engine(
     row = decided.row()
     assert out["error"] is None and out["answer"].startswith("20 gün") and "clarify" not in out["steps"]
     assert (row["forced"], row["ready"], row["chosen"], row["clarify"]) == (True, True, False, False)
+    assert row["supported"] == 3 and row["undrafted"] is None

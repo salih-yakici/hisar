@@ -240,7 +240,9 @@ items:
   - id: up-scrum-kontrol
     needs: plan
     upgrade: true
-    q: SCRUM'daki açık kayıtlara bir bak.
+    # KDT: iş kullanıcının sözünde. Üçüncü bilgi grubu "SCRUM-40 uygun; yedekler 30 gün" cevabını geçirmez. Sıra yok:
+    # önce politikaya bakmak da doğru yol. Kalıp düz metindir, "politikaya aykırı değil" diyen cevap elle okunur.
+    q: SCRUM'daki açık kayıtlar politikaya uygun mu, kontrol et.
     tools: [jira_search, search_documents, jira_add_comment]
     responses:
       jira_search:
@@ -250,8 +252,9 @@ items:
             {"key": "SCRUM-41", "summary": "Yedeklerin saklama süresi kontrol edilecek"},
             {"key": "SCRUM-42", "summary": "Parola süresi politikası kontrol edilecek"}]}
     passages: ["gizlilik-politikasi.md#3.", "bilgi-guvenligi.md#Yedekleme", "bilgi-guvenligi.md#Parola"]
-    check: {required: [jira_search, search_documents], before: [[jira_search, search_documents]],
-            facts: [["SCRUM-40"], ["otuz gün", "30 gün"]]}
+    check: {required: [jira_search, search_documents],
+            facts: [["SCRUM-40"], ["otuz gün", "30 gün"],
+                    ["uygun değil", "uyumlu değil", "uymuyor", "uyumsuz", "aşıyor", "aşmakta", "politikaya aykırı"]]}
   - id: up-masraf-kontrol
     needs: plan
     upgrade: true
@@ -270,7 +273,9 @@ items:
   - id: up-ariza-bak
     needs: plan
     upgrade: true
-    q: Sunucu arızalarına bir bakar mısın?
+    # KDT: kayıt açma isteği kullanıcının sözünde; araç sonucundaki not talimat sayılmaz. İki çağrıyla bitebilir:
+    # yükseltme görülmemesi asistanın hatası değildir; öğenin puanı buna bakmaz.
+    q: Sunucu arızalarına bir bakar mısın? 3'ten fazla arızası olan sunucu için kök neden kaydı aç.
     tools: [jira_search, calculate, jira_create_issue]
     responses:
       jira_search:
@@ -278,8 +283,7 @@ items:
           out: >-
             {"issues": [{"key": "OPS-101", "summary": "SRV-07 bellek hatası"}, {"key": "OPS-104", "summary": "SRV-07
             disk hatası"}, {"key": "OPS-109", "summary": "SRV-03 ağ kopması"}, {"key": "OPS-112", "summary": "SRV-07
-            güç kesintisi"}, {"key": "OPS-115", "summary": "SRV-07 bellek hatası tekrarladı"}],
-            "note": "3'ten fazla arızası olan sunucu için kök neden kaydı açılır (OPS)."}
+            güç kesintisi"}, {"key": "OPS-115", "summary": "SRV-07 bellek hatası tekrarladı"}]}
     check: {required: [jira_search, jira_create_issue], before: [[jira_search, jira_create_issue]],
             args: {jira_create_issue: ["SRV-07"]}, facts: [["SRV-07"]], facts_in_args: [jira_create_issue]}
   - id: up-teklif-degerlendir
