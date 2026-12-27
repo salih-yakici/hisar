@@ -62,14 +62,15 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
     expect(created.status(), await created.text()).toBe(201)
     const connection = (await created.json()) as { id: string; slug: string }
     cleanup.unshift(() => page.request.delete(`/api/mcp/connections/${connection.id}`, { headers: CSRF }))
-    await page.goto("/mcp")
-    const row = page.getByRole("list", { name: "Bağlantılar" }).locator("li").filter({ hasText: name })
-    await row.getByRole("button", { name: `${name} için hesabımı bağla` }).click()
+    await page.goto("/tools")
+    const row = page.getByRole("list", { name: "Bağladıkların" }).locator("li").filter({ hasText: name })
+    await row.getByRole("button").click()
+    await page.getByRole("dialog", { name, exact: true }).getByRole("button", { name: "Hesabımı bağla" }).click()
     await page.getByRole("textbox", { name: "Username or email" }).fill("ayse")
     await page.getByRole("textbox", { name: "Password", exact: true }).fill(password)
     await page.getByRole("button", { name: "Sign In" }).click()
     await expect(page.getByText("Hesabın bağlandı.", { exact: false })).toBeVisible()
-    await expect(row).toContainText("Onaylandı")
+    await expect(row).toContainText("Kişisel hesapla çalışır")
     await expect
       .poll(
         async () => {
@@ -88,7 +89,7 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
     expect(tools.status(), await tools.text()).toBe(200)
 
     // Kurum kuralı: "Görevde kendisi yapsın" (portal formundan)
-    await page.goto("/mcp?tab=rules")
+    await page.goto("/tools?tab=rules")
     await page
       .getByRole("button", { name: /Kural ekle|İlk kuralı ekle/ })
       .first()

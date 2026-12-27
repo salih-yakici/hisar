@@ -69,6 +69,9 @@ class DefinitionIO(OutModel):
     # Düşünme seviyesi (RE): rolün modelinin listesinden (GET /models `reasoning`); boş → gönderilmez (sunucu
     # varsayılanı). Listede olmayan 422 `validation_error` (`field: reasoning_effort`); şablon ve paket taşımaz
     reasoning_effort: ReasoningEffort | None = None
+    # Sistem başına yazma izni (ARC): `mcp` içinden yazmaya açık olanlar; verilirse `mcp_write` ondan türetilir. Boş
+    # liste hiçbiri; null / yok → "alan yok": kayıtlı liste korunur, listesiz eski asistanda izin seçili hepsi için
+    mcp_write_connections: list[str] | None = Field(default=None, max_length=100)
 
 
 class WorkflowStepIO(OutModel):
@@ -129,6 +132,13 @@ class EvaluationOut(OutModel):
     date: str
 
 
+class HowItWorksStepOut(OutModel):
+    """Kartın "Nasıl çalışır" satırı (SGT); `optional`: kullanıcı isterse yapılan adım."""
+    text: str
+    note: str
+    optional: bool
+
+
 class TemplateOut(OutModel):
     slug: str
     version: int
@@ -142,6 +152,11 @@ class TemplateOut(OutModel):
     category: str = "Genel"         # şablon seçiminde süzgeç
     task_prompt: str = ""           # görev oluşturulurken önerilen istek (GK)
     published_at: datetime | None = None    # operatörün yayımladığı şablon (SK): "yeni" rozeti
+    # SGT kart alanları; varsayılan değersiz isteğe bağlı (ADR-098 ek 2). Daraltılmayacak, çünkü ön yüz
+    # `listed !== false` ve boş alanı "yok" diye okur; daraltma yalnızca test fikstürü değişikliği getirir.
+    listed: bool | None = None      # false: seçim ızgarasında gösterilmez (vitrin düzeni; gizlilik değil)
+    how_it_works: list[HowItWorksStepOut] | None = None
+    data_note: str | None = None
 
 
 def render(out: TemplateExport) -> str:

@@ -2,7 +2,7 @@
 Altyapı sağlayıcıları `apps/portal_api/dependencies.py`'de."""
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.views.integrity_service import DanglingReferences
-from apps.portal_api.wiring.connections import catalog_refresher
+from apps.portal_api.wiring.connections import catalog_refresher, health_poller
 from apps.shared.wiring.jobs import build_model_reconciler
 from apps.shared.wiring.transaction import AppState, tenant_scope
 from hisar_core.durable import DbosRetention
@@ -28,7 +28,7 @@ WORKFLOW_CLASSES = {**CONNECTIONS_WORKFLOWS, **CONVERSATIONS_WORKFLOWS, **EVALUA
 
 
 def build_schedules(state: AppState) -> list[Schedule]:
-    """portal-api'nin zamanlanmış işleri (DBOS, H17): idempotency saklama, araç kataloğu yenileme."""
+    """portal-api'nin zamanlanmış işleri (DBOS, H17): idempotency saklama, araç kataloğu yenileme, bağlantı sağlığı."""
     directory = PgTenantDirectory(state.sessions)
     scope = tenant_scope(state)
     s = get_portal_settings()
@@ -38,6 +38,7 @@ def build_schedules(state: AppState) -> list[Schedule]:
             Schedule("platform.dbos_retention", "17 3 * * *", retention.run),
             Schedule("platform.dangling_references", "*/15 * * * *", dangling.run),
             Schedule("connections.refresh_tools", "23 * * * *", catalog_refresher(state)),
+            Schedule("connections.check_health", "*/5 * * * *", health_poller(state)),
             Schedule("inference.reconcile_models", "*/5 * * * *",
                      build_model_reconciler(state.http, state.engine, s).run),
             Schedule("harness.task_digest", "0 6 * * 1", TaskDigest(directory, scope).run)]   # OT O4: pazartesi

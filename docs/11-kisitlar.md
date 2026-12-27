@@ -54,7 +54,10 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `chat_attachment_chars` | tenant | 60 000 | portal-api: bir dosyanın metni bunda kırpılır; konuşmanın eklerinin toplamı aşarsa `attachment_budget_full`. agent-service ayrıca model bağlamına sığacak kadar kırpar | **ADR-038 — uygulanıyor** |
 | `chat_message_max_chars` | tenant | 60 000 | portal-api: portal sohbetinde bir iletinin metni (kayıtlı ve durumsuz bütün kanallar, Dene dahil); aşarsa 422 `validation_error`. Kayıtlı konuşmada modele giden geçmiş de bu sınırda kırpılır. Platform aralığı 1 000–100 000 (şema tavanı ve saklama sınırı 100 000). Gömülü pencereye uygulanmaz (4 000 sabit). Değerlendirme sorusunda sınır, kurum sınırıyla eval sorusunun şema tavanının (2 000) büyüğüdür; kayıtlı vaka kurum ayarıyla reddedilmez. 6.000 karakteri aşan iletide anlam denetimi baştan ve sondan toplam 6.000 karaktere bakar; kural denetimi (maske, yasak ifade) tamamına. Önerilen varsayılan | **GSA — uygulanıyor** |
 | `projects_per_user` | tenant | 20 | portal-api `POST /projects`: kişinin genel sohbette açabileceği proje; dolunca 409 `project_limit_reached`. **0 = kurumda projeler kapalı:** proje uçları 403 `projects_disabled`, veri silinmez (kısıt açılınca geri gelir). Önerilen varsayılan | **KPA — uygulanıyor** |
-| `project_instructions_chars` | tenant | 4 000 | portal-api `POST /projects`, `PATCH /projects/{id}`: proje talimatının uzunluğu (karakter); aşarsa 422 `validation_error`. Platform aralığı 0–4 000 (saklama sınırı 4 000; 0 = talimat yazılamaz, yalnızca adlı proje). Değişmeyen talimat düşürülen sınıra takılmaz. Önerilen varsayılan | **KPA — uygulanıyor** |
+| `project_instructions_chars` | tenant | 20 000 | portal-api `POST /projects`, `PATCH /projects/{id}`: proje talimatının uzunluğu (karakter); aşarsa 422 `validation_error`. Platform aralığı 0–20 000 (saklama sınırı 20 000; 0 = talimat yazılamaz, yalnızca adlı proje). Değişmeyen talimat düşürülen sınıra takılmaz. Kayıtta metnin tamamı denetlenir: `guard_check_max_chars` bu değerin altındaysa uzun talimat 422 `guard_text_too_long` alır. Bilinen sınır: 6 000 karakteri aşan talimat anlam yargıcında birden çok (20 000'de dört) ayrı karar alır; yanlış alarm ve 503 olasılığı kısa talimattan yüksektir ve yargıcın Türkçe ölçümü yoktur. Önerilen varsayılan | **KPA, PPY — uygulanıyor** |
+| `project_prompts_max` | tenant | 20 | portal-api `POST /projects/{id}/prompts`: bir projedeki hazır prompt; dolunca 409 `project_prompt_limit_reached`. Platform aralığı 0–50 (0 = yeni prompt eklenemez, var olanlar kalır). Prompt metninin sınırı `chat_message_max_chars`. Önerilen varsayılan | **PPY — uygulanıyor** |
+| `project_shares_max` | tenant | 50 | portal-api `PUT /projects/{id}/shares`: bir projenin paylaşıldığı kişi + grup (bütün kurum sayılmaz); yeni özne eklenirken aşılırsa 422 `validation_error`. Platform aralığı 0–200. **0 = kurumda proje paylaşımı kapalı:** paylaşım uçları 403 `project_sharing_disabled`, var olan paylaşımlar etkisiz ama silinmez. Önerilen varsayılan | **PPY — uygulanıyor** |
+| `project_share_search_per_minute` | tenant | 60 | portal-api `POST /projects/share-candidates`: paylaşımda kişi araması, kişi başına dakikada; aşarsa 429 `rate_limited`. Önerilen varsayılan | **PPY — uygulanıyor** |
 | `chat_attachments_per_hour` | tenant | 30 | portal-api: kişi başına saatlik ek yükleme (`rate_limited`) | **ADR-038 — uygulanıyor** |
 | `request_output_tokens` | tenant | 8 000 | agent-service | **0.4 — uygulanıyor** |
 | `agent_max_turns` | tenant | 64 | agent-service: koşu başına araç turu tavanı; asistanın kendi sınırı (sihirbaz › Davranış › Araç turu sınırı, 1–64, varsayılan 8) bunun altında kalır (TB1.3); kaçak döngüye karşı bağlam bütçesi, sandbox oturum süresi | **1.5 — uygulanıyor** |
@@ -63,7 +66,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `agent_queue_wait_s` | tenant | 60 | ADR-087: kapı doluysa sohbet / API sırada bekler (sn); 0 = beklemez, hemen `agent_busy` | **uygulanıyor** |
 | `agent_queue_wait_background_s` | tenant | 600 | ADR-087: arka plan ve görev koşusu sırada bekler (sn) | **uygulanıyor** |
 | `agent_concurrency` | tenant | 10 | Kurumun ortak kapısı (Redis; kopyalar arası): aynı anda kök koşu; alt görev / alt asistan koşunun payından (`delegate_parallel_max`) | **1.5 — uygulanıyor** |
-| `tool_call_timeout_s` | tenant | 30 | agent-service; `create_presentation` hariç: o araçta süre docgen istemcisinin süresi (`DOCGEN_TIMEOUT_S` + 5 sn, `Toolbox.timeout_for`; SM) | **1.5 — uygulanıyor** |
+| `tool_call_timeout_s` | tenant | 30 | agent-service; bağlı sistem çağrısında en çok 30 sn: model geçidi çağrıyı orada keser (`MCP_CALL_TIMEOUT_S`, CY2); `create_presentation` hariç: o araçta süre docgen istemcisinin süresi (`DOCGEN_TIMEOUT_S` + 5 sn, `Toolbox.timeout_for`; SM) | **1.5 — uygulanıyor** |
 | `retrieval_router_timeout_s` | tenant | 5 (önerilen varsayılan; sunucuda yönlendirici p95'iyle güncellenir) | agent-service `harness/services/retrieval_router.py`: `routed` kipte arama ön kararının üst süresi (sn), 1–30; aşılırsa arama yapılır | **RM — uygulanıyor** |
 | `retrieval_router_history_messages` | tenant | 4 (önerilen varsayılan) | agent-service `harness/services/retrieval_router.py`: ön kararın gördüğü son kullanıcı / asistan iletisi, 1–20 | **RM — uygulanıyor** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |
@@ -111,6 +114,10 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `api_operations_per_connection` | tenant | 200 | REST API bağlantısında araç olan işlem (`api_operation_limit_reached`, ADR-051) | **H11 — uygulanıyor** |
 | `api_response_max_bytes` | tenant | 262144 | api-bridge'in okuduğu yanıt; modele 8000 karakter gider | **H11 — uygulanıyor** |
 | `api_call_timeout_s` | tenant | 20 | Tek REST çağrısı | **H11 — uygulanıyor** |
+| `connection_health_interval_min` | tenant | 10 | Bağlı MCP sunucusunun sağlık yoklaması aralığı (dk, 0–1440; portal-api zamanlanmış işi `connections.check_health`); 0 = otomatik yoklama kapalı. Ölçülmedi, önerilen varsayılan | **ARC — uygulanıyor** |
+| `connection_slow_ms` | tenant | 3000 | Bundan uzun süren yanıtta bağlantı ya da uç "yavaş" görünür (ms, 100–60000). Ölçülmedi, önerilen varsayılan | **ARC — uygulanıyor** |
+| `connection_check_timeout_s` | tenant | 10 | Sağlık denetiminde tek çağrının zaman aşımı (sn, 1–30). Ölçülmedi, önerilen varsayılan | **ARC — uygulanıyor** |
+| `connection_checks_per_hour` | tenant | 60 | Kurumun saatte "Şimdi denetle" sayısı (1–1000); dış çağrıdan önce sayılır. Ölçülmedi, önerilen varsayılan | **ARC — uygulanıyor** |
 | `sandbox_domains_per_tenant` | tenant | 200 | Sandbox ağ izin listesindeki alan adı (`sandbox_domain_limit_reached`; ADR-053). IE: liste oturum belirtecinde taşındığı için toplam uzunluk da sınırlı (vekil başlığı 24 KiB; aşarsa aynı hata, `details.reason = size`) | **H13 — uygulanıyor** |
 | `browser_result_chars` | tenant | 12000 | Tarayıcı aracının modele dönen metni (sayfa ağacı kısaltılır; ADR-078) | **TA — uygulanıyor** |
 | `browser_history_tokens` | tenant | 30000 | Konuşma bunu aşınca son üç araç sonucu dışındaki tarayıcı sonuçları modele gitmez (`ClearToolUsesEdit`); kayıtta durur | **TA — uygulanıyor** |
@@ -139,7 +146,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `plan_steps_per_run` | tenant | 8 | Planlı koşuda yürütülen en çok plan adımı (yeniden planlamayla eklenenler dahil); asistan iş akışının satır sınırı da bu. İzinli aralık 1–20 (plan için 0 = sınırsız yok). Önerilen varsayılan; ölçümle netleşir | **PY — adım 1 (anahtar); yürütme adım 3** |
 | `plan_timeout_s` | tenant | 600 | Planın en uzun süresi (sn); izinli aralık 1–900, koşu anında sandbox oturumunun kalan ömrüyle sınırlanır. Önerilen varsayılan | **PY — adım 1 (anahtar); yürütme adım 3** |
 | `plan_token_budget` | tenant | 200 000 | Planın toplam jetonu (planlayıcı, adımlar, gözden geçirme); aşılınca plan durur, yapılanı ve kalanı yazar. İzinli aralık 1–5 000 000. Önerilen varsayılan; OS ölçümüyle netleşir | **PY — adım 1 (anahtar); yürütme adım 3** |
-| `plan_escalate_after_calls` | tenant | 3 | "Gerektiğinde" modunda plansız başlayan işte bu kadar araç çağrısından sonra plana geçilir; 0 = yükseltme kapalı (izinli aralık 0–64) | **PY — adım 1 (anahtar); yürütme adım 3** |
+| `plan_escalate_after_calls` | tenant | 3 | "Gerektiğinde" modunda plansız başlayan işte bu kadar araç çağrısından sonra planlayıcıya geçilir; toplanan sonuçlar isteği karşılıyorsa plan açılmaz, cevap yazılır (GNS); 0 = yükseltme kapalı (izinli aralık 0–64) | **PY — adım 1 (anahtar); yürütme adım 3** |
 | `guardrail_rules_per_tenant` | tenant | 30 | Koruma profili (ve kurum tabanı) başına özel kural (KS'den önce kurum başına); guard profil / taban kaydı (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor; KS: profil başına** |
 | `guard_profiles_per_tenant` | tenant | 20 | Kurumun koruma profilleri (varsayılan profil dahil; `guard_profile_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |
 | `guard_topics_per_profile` | tenant | 10 | Koruma profili (ve kurum tabanı) başına yasak konu (`guard_topic_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |
@@ -191,6 +198,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `voice_call_turns_max` | global | 400 | görüşmede saklanan en çok tur; fazlası kırpılır | **SES S6b — uygulanıyor** |
 | `voice_call_transcript_chars` | global | 100000 | görüşmenin saklanan metni (karakter); fazlası kırpılır | **SES S6b — uygulanıyor** |
 | `voice_design_candidates_per_hour` | tenant | 30 | ses tasarlamada son bir saatte üretilen aday; aşınca `design_limit` 429 | **SES — uygulanıyor** |
+| `voice_previews_per_hour` | tenant | 30 | kişinin son bir saatte dinlediği ses örneği (genel sohbet ses seçicisinde "Dinle": hazır seste katalog örneği, kurum sesinde sabit cümlenin filigranlı seslendirmesi); kova kurum + kişi, başarısız istek de sayılır; aşınca `rate_limited` 429. Önerilen varsayılan; operatör ops konsolunun "Ses" grubundan kuruma özel verir | **GSS** (`POST /api/voice/voices/{voice_id}/preview`) |
 | `voice_batch_files_max` | tenant | 50 | toplu işte en çok kayıt; her kayıt `stt_file_max_bytes` sınırında; aşınca `batch_file_limit` 409 | **SES S5 — uygulanıyor** |
 | `voice_batches_per_tenant` | tenant | 5 | kurumda aynı anda bitmemiş (taslak, bekleyen, işlenen) toplu iş; doluysa `batch_limit` 409 | **SES S5 — uygulanıyor** |
 | `voice_batch_retention_days` | tenant | 90 | toplu işin sesi, transkripti ve analizi (iş bittikten) bu süre sonra silinir; 24 saati geçen taslak da silinir | **SES S5 — uygulanıyor** |
@@ -345,6 +353,17 @@ Kısıt değiştirmek yapılandırma işidir ama keyfi değil:
 4. Bir hafta izlenir, geri alınabilir olsun
 
 Azaltma her zaman serbesttir; gerekçe yine zorunludur.
+
+## Olay: paylaşılan projede zararlı içerik (PPY)
+
+Paylaşılan projeyi kurum yöneticisi göremez; kapatma operatör konsolundadır.
+
+1. Operatör kurumun `project_shares_max` kısıtını gerekçeyle 0 yapar: bütün paylaşımlar hemen etkisizleşir, veri
+   silinmez.
+2. Proje ve sahibi denetim kaydından bulunur (`project.shared`, `project.org_opened`; talimatı kimin değiştirdiği
+   `project.updated` kaydının `by` alanında).
+3. Sahibi talimatı temizler ya da projeyi siler; ikisi de kısıt 0 iken çalışır.
+4. Kısıt varsayılana döndürülür. Dikkat: satırlar silinmediği için temizlenmemiş proje de yeniden görünür.
 
 ## İzlenecek eşikler
 

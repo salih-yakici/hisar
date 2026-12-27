@@ -24,6 +24,17 @@ def test_repository_catalog_is_valid():
     assert {"general-document", "hr-policy", "contract-review"} <= set(load_catalog(CATALOG, 6))
 
 
+def test_repository_catalog_lists_only_vulnerability_analysis():
+    """SGT Kabul 1: 9 şablon yüklenir, vitrinde yalnızca zafiyet etki analizi; öteki sekizi silinmez (`listed: false`).
+    Kart metni zafiyet şablonunda (iki isteğe bağlı adım: talep ve rapor, Jira kaydı)."""
+    catalog = load_catalog(CATALOG, 6)
+    assert len(catalog) == 9
+    assert [s for s, t in catalog.items() if t.listed] == ["vulnerability-impact-analysis"]
+    vuln = catalog["vulnerability-impact-analysis"]
+    assert vuln.data_note and len(vuln.how_it_works) == 4
+    assert [s.optional for s in vuln.how_it_works] == [False, False, True, True]
+
+
 @pytest.mark.parametrize("extra,message", [
     ("verified: true\n", "evaluation"),
     ("verified: true\nevaluation: {passed: 9, total: 10, date: '2026-10-04', report: x}\n", "evaluation"),

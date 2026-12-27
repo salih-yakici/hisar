@@ -43,9 +43,11 @@ from modules.conversations.domain.question_insights import QUESTION_MAX, person_
 from modules.conversations.ports import ConversationsScope, ConversationsUnit
 from modules.conversations.services.actors import current_user_id
 from modules.conversations.services.image_upload import release_images
-from modules.conversations.services.project_turn import ProjectTurn, owned_project, project_turn
+from modules.conversations.services.project_access import accessible_project
+from modules.conversations.services.project_turn import ProjectTurn, project_to_save, project_turn, with_projects
 
 _NOT_FOUND = "Konuşma bulunamadı"
+_NO_PROJECT = ProjectTurn()
 
 
 class ConversationService:
@@ -58,21 +60,25 @@ class ConversationService:
     # --- okuma / silme ----------------------------------------------------------------------------------
     async def list(self, actor: Principal, target: Target | None,
                    project_id: UUID | None = None) -> list[Conversation]:
-        """`target` yoksa bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037). `project_id`: kendi projenin sohbetleri
-        (KPA; başkasının projesi 404, kurumda kapalıysa 403)."""
+        """`target` yoksa bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037). `project_id`: o projedeki kendi
+        sohbetlerin (projeye erişimin yoksa 404, kurumda kapalıysa 403)."""
         async with self._scope(actor.tenant_id) as uow:
             user_id = await current_user_id(uow, actor)
             if project_id is not None:
-                require_open(await uow.effective_limits())
-                await owned_project(uow, user_id, project_id)
+                limits = await uow.effective_limits()
+                require_open(limits)
+                await accessible_project(uow, actor, user_id, limits, project_id)
             found = await uow.conversations.list(user_id, target, LIST_LIMIT, project_id)
-            return [replace(c, target_name=await _target_name(uow, c.target)) for c in found]
+            return [replace(c, target_name=await _target_name(uow, c.target))
+                    for c in await with_projects(uow, actor, user_id, found)]
 
     async def get(self, actor: Principal, conversation_id: UUID) -> tuple[Conversation, list[StoredMessage]]:
         async with self._scope(actor.tenant_id) as uow:
-            conversation = await uow.conversations.get(await current_user_id(uow, actor), conversation_id)
+            user_id = await current_user_id(uow, actor)
+            conversation = await uow.conversations.get(user_id, conversation_id)
             if conversation is None:
                 raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
+            [conversation] = await with_projects(uow, actor, user_id, [conversation])
             return conversation, await uow.conversations.messages(conversation.id)
 
     async def delete(self, actor: Principal, conversation_id: UUID) -> None:
@@ -117,7 +123,7 @@ class ConversationService:
         else:
             answer = await self._chat.ask(actor, target.ref, messages, attachments, summary=summary)
         saved, seq = await self._save(actor, target, conversation_id, question, answer, new, planned,
-                                      sent_seqs(history), project.id)
+                                      sent_seqs(history), project)
         return replace(answer, conversation_id=saved, message_seq=seq)
 
     async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None,
@@ -142,7 +148,7 @@ class ConversationService:
             async for event in events:
                 if isinstance(event, ChatAnswer):
                     saved, seq = await self._save(actor, target, conversation_id, question, event, new, planned,
-                                                  sent_seqs(history), project.id)
+                                                  sent_seqs(history), project)
                     event = replace(event, conversation_id=saved, message_seq=seq)
                 yield event
         return relay()
@@ -175,9 +181,9 @@ class ConversationService:
                                   ProjectTurn]:
         """(soru, geçmiş, modele gidecek bütün ekler, bu iletinin yeni ekleri, saklı özet, kurumun ileti sınırı,
         projesi). Proje (KPA) yeni sohbette istekteki `project_id`'den, devamda konuşmanın kendi kaydından; talimat
-        her turda güncel proje kaydından (`project_turn`). Özet
-        varsa geçmiş özete giren son iletiden sonrasıdır (AM2); "" → henüz özet yok (kip açık). Soru kurumun
-        `chat_message_max_chars` sınırıyla doğrulanır (GSA); geçmiş aynı sınırla kırpılır (`history_for_model`).
+        her turda güncel proje kaydından (`project_turn`). Özet varsa geçmiş özete giren son iletiden sonrasıdır (AM2);
+        "" → henüz özet yok (kip açık). Soru kurumun `chat_message_max_chars` sınırıyla doğrulanır (GSA);
+        geçmiş aynı sınırla kırpılır (`history_for_model`).
 
         Genel sohbette kurum dosya eklemeyi kapattıysa (GY): yeni ek 403 `general_attachments_disabled` — karar ek
         aranmadan, yalnızca kurumun anahtarıyla (başkasının ek kimliği de aynı yanıtı alır); konuşmanın önceki ekleri
@@ -216,16 +222,16 @@ class ConversationService:
             if new:
                 check_budget(existing, new, limits[Limit.CHAT_ATTACHMENT_CHARS])
             images = await _images_allowed(uow, actor, [*existing, *new], new)
-            project = await project_turn(uow, user_id, limits, project_id, new_chat=conversation_id is None)
+            project = await project_turn(uow, actor, user_id, limits, project_id, new_chat=conversation_id is None)
         return (question, history, _model_attachments([*existing, *new], new, images=images), new, summary,
                 limits[Limit.CHAT_MESSAGE_MAX_CHARS], project)
 
     async def _save(self, actor: Principal, target: Target, conversation_id: UUID | None, question: str,
                     answer: ChatAnswer, new: Sequence[Attachment] = (), planned: UUID | None = None,
-                    sent: Sequence[int] = (), project_id: UUID | None = None) -> tuple[UUID, int]:
+                    sent: Sequence[int] = (), project: ProjectTurn = _NO_PROJECT) -> tuple[UUID, int]:
         """(konuşma, kaydedilen cevabın sırası). `sent`: modele giden geçmişin ileti sıraları; harness özeti
-        yenilediyse kapsadığı son iletinin sırasıyla saklanır (AM2). `project_id`: yeni konuşma o projede (KPA;
-        proje bu arada silindiyse 404, cevap yazılmaz)."""
+        yenilediyse kapsadığı son iletinin sırasıyla saklanır (AM2). `project`: yeni konuşma o projede; bu arada
+        erişim kalktıysa kural `project_to_save`'de."""
         sources = [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,
                     "heading_path": list(s.heading_path), "page_from": s.page_from} for s in answer.sources]
         stored_action = None
@@ -236,7 +242,8 @@ class ConversationService:
                                          **({"via": list(p.via)} if p.via else {}),
                                          **({"catalog": p.catalog} if p.catalog else {}),
                                          **({"title": p.title} if p.title else {}),
-                                         **({"four_eyes": True} if p.four_eyes else {})}}
+                                         **({"four_eyes": True} if p.four_eyes else {}),
+                                         **({"outcome_unknown_before": True} if p.outcome_unknown_before else {})}}
         elif answer.action is not None:
             stored_action = {"decision": {"id": str(answer.action.id), "status": answer.action.status}}
         turn = [StoredMessage(0, "user", question),
@@ -247,16 +254,15 @@ class ConversationService:
             user_id = await current_user_id(uow, actor)
             if conversation_id is None:
                 await _require_target(uow, target)
-                await _require_project(uow, user_id, project_id)
-                conversation = await uow.conversations.create(user_id, target, title_of(question), planned,
-                                                              project_id)
+                conversation = await uow.conversations.create(
+                    user_id, target, title_of(question), planned, await project_to_save(uow, actor, user_id, project))
             else:
                 conversation = await uow.conversations.get(user_id, conversation_id, lock=True)
                 if conversation is None:              # bu arada silindi: cevap yine döner, yeni konuşmaya yazılır
                     await _require_target(uow, target)
-                    await _require_project(uow, user_id, project_id)
-                    conversation = await uow.conversations.create(user_id, target, title_of(question),
-                                                                  project_id=project_id)
+                    conversation = await uow.conversations.create(
+                        user_id, target, title_of(question),
+                        project_id=await project_to_save(uow, actor, user_id, project))
             if new:                                   # ekler soru iletisine bağlanır (sırası ileti sayısı)
                 await uow.attachments.link([a.id for a in new], conversation.id, conversation.message_count)
             await uow.conversations.append(conversation, turn)
@@ -288,11 +294,6 @@ def _check_project(target: Target, conversation_id: UUID | None, project_id: UUI
     """Proje (KPA) yalnızca genel hedefte ve yeni sohbette istekten gelir; devamda konuşmanın kaydından."""
     if project_id is not None and (target.kind != TargetKind.GENERAL or conversation_id is not None):
         raise AppError("validation_error", 422, "project_id yalnızca yeni genel sohbette")
-
-
-async def _require_project(uow: ConversationsUnit, user_id: UUID, project_id: UUID | None) -> None:
-    if project_id is not None:
-        await owned_project(uow, user_id, project_id)
 
 
 def _check_action(target: Target, action: dict[str, Any] | None) -> None:

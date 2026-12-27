@@ -32,6 +32,7 @@ import {
   SpeechIcon,
   ScanSearchIcon,
   FilesIcon,
+  FolderIcon,
 } from "lucide-react"
 
 import { k } from "@/lib/i18n"
@@ -43,6 +44,7 @@ export interface NavItem {
   to:
     | "/"
     | "/chat"
+    | "/projects"
     | "/analytics"
     | "/collections"
     | "/assistants"
@@ -57,7 +59,7 @@ export interface NavItem {
     | "/voice/batches"
     | "/models"
     | "/api-keys"
-    | "/mcp"
+    | "/tools"
     | "/users"
     | "/approvals"
     | "/guardrails"
@@ -94,6 +96,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: k("Genel"),
     items: [
       { to: "/chat", label: k("Sohbet"), icon: MessageSquareIcon, perm: "conversations.chat.use" },
+      // Yalnızca kurumda projeler açıkken: düzen süzer (`routes/-app/app-layout.tsx`)
+      { to: "/projects", label: k("Projeler"), icon: FolderIcon, perm: "conversations.chat.use" },
       { to: "/", label: k("Panel"), icon: LayoutDashboardIcon, exact: true, perm: "analytics.view" },
       { to: "/analytics", label: k("Analitik"), icon: BarChart3Icon, perm: "analytics.view" },
     ],
@@ -132,7 +136,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: k("Entegrasyon"),
     items: [
       { to: "/models", label: k("Modeller"), icon: BoxesIcon, perm: "platform.catalog.view" },
-      { to: "/mcp", label: k("MCP"), icon: PlugIcon, perm: "connections.view" },
+      { to: "/tools", label: k("Araçlar"), icon: WrenchIcon, perm: "connections.view" },
       { to: "/api-keys", label: k("API anahtarları"), icon: KeyRoundIcon, perm: "platform.api_keys.view" },
     ],
   },

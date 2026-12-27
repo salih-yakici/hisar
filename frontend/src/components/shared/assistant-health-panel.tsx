@@ -100,7 +100,7 @@ export function AssistantHealthPanel({ report, overview }: { report: AssistantHe
           )}
         </section>
         <section className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
-          <h3 className="text-base font-semibold">{t("Bağlı sistemler (MCP)")}</h3>
+          <h3 className="text-base font-semibold">{t("Bağlı sistemler")}</h3>
           {report.connections.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("Bu dönemde bağlı sistem çağrısı yok.")}</p>
           ) : (

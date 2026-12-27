@@ -10,8 +10,6 @@ from dataclasses import replace
 from functools import partial
 from typing import Any
 
-from langgraph.types import Command
-
 from hisar_core.limits import Limit
 from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import agent_id
@@ -43,10 +41,13 @@ from modules.harness.services.harness_tools import (
 )
 from modules.harness.services.image_layer import ImageLayer
 from modules.harness.services.plan_tool import PlanGate, PlanTool
+from modules.harness.services.plan_view import run_start
 from modules.harness.services.planner import Planner
+from modules.harness.services.reasoning import supported_reasoning
 from modules.harness.services.run_layers import (
     RunState,
     Sink,
+    durable_writes,
     execute_tool,
     limit_layer,
     page_cleanup,
@@ -54,14 +55,14 @@ from modules.harness.services.run_layers import (
     stream_graph,
 )
 from modules.harness.services.run_result import add_usage, trace_event
-from modules.harness.services.run_resume import sealed_thread
+from modules.harness.services.run_resume import graph_input, sealed_thread
 from modules.harness.services.subtask_tool import SubTaskRunner, SubTaskTool
 from modules.harness.services.token_budget import ResultClearing
 from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import restore_trail
 from modules.harness.services.tool_results import ToolResultStore
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, SEARCH_TOOLS_SCHEMA, ToolSetup
-from modules.inference.contract import ReasoningEffort, ReasoningSpec, SamplingParam, clean_reasoning, clean_sampling
+from modules.inference.contract import ReasoningEffort, ReasoningSpec, SamplingParam, clean_sampling
 from modules.studio.contract import PlanMode
 
 log = logging.getLogger("hisar.agent")
@@ -165,12 +166,8 @@ class RunGraph:
         return kept
 
     def reasoning(self, role: str, effort: ReasoningEffort | None) -> ReasoningEffort | None:
-        """Asistanın düşünme seviyesi rolün bugünkü listesiyle (RE): model değiştiyse listede olmayan seviye
-        gönderilmez, koşu sürer (kayıtta katı denetim studio'da). Düşen yalnızca adıyla loglanır."""
-        kept = clean_reasoning(effort, self._model_reasoning(role))
-        if effort is not None and kept is None:
-            log.info("agent.reasoning_dropped", extra={"role": role, "level": str(effort)})
-        return kept
+        """Asistanın düşünme seviyesi rolün bugünkü listesiyle (RE); listede olmayan gönderilmez, koşu sürer."""
+        return supported_reasoning(self._model_reasoning, role, effort)
 
     def tools(self, r: RunState, slots: asyncio.Semaphore | None) -> dict[str, Any]:
         """Kutunun ve yedekteki (izin listesinde değil, model görmez) araçlar, alt asistan, alt görev, arama, bellek."""
@@ -208,23 +205,23 @@ class RunGraph:
         return tools
 
     async def invoke(self, r: RunState, agent: Any, config: dict[str, Any], messages: list[dict[str, Any]],
-                     resume: Command[Any] | None, action: ApprovalDecision | None,
-                     sink: Sink | None) -> dict[str, Any]:
+                     action: ApprovalDecision | None, sink: Sink | None) -> dict[str, Any]:
         """Grafiği koşturur (akışlıysa olaylarla); koşu bitince tarayıcı ve kod oturumu kapanır, çıktılar teslim."""
         history = to_langchain(messages)
         if r.summarize_history:                # özet kipi (AM2): gelen geçmiş kimlikli, saklı özet başta
             history = with_summary(history, r.history_count, r.ctx.summary)
-        graph_input: Any = resume if resume is not None else {"messages": history}
-        snapshot = await reopened(agent, config, r.toolbox, r.spare, resumed=resume is not None or r.recovered)
-        if r.recovered and snapshot is not None:
-            # Karar uygulanmadan düştüyse onay hâlâ bekliyor: karar yeniden verilir; yoksa son süper adımdan sürer
-            graph_input = resume if resume is not None and snapshot.interrupts else None
-            if action is None:     # ilk çalıştırma: düşmeden önceki adımlar ve kaynaklar araç iletilerinden
-                restore_trail(snapshot.values.get("messages") or [], r.result, r.toolbox, str(r.ctx.run_id))
+        snapshot = await reopened(agent, config, r.toolbox, r.spare, resumed=action is not None or r.recovered)
+        given = await graph_input(r, snapshot, history, action)
+        if r.recovered and given is None and snapshot is not None:
+            # Düşmeden önceki adımlar ve kaynaklar araç iletilerinden, teslim edilmiş dosyalar kayıttan
+            restore_trail(snapshot.values.get("messages") or [], r.result, r.toolbox, str(r.ctx.run_id))
+            r.result.files.extend(saved := await self._setup.run_files(r.ctx))
+            r.files.add(len(saved))
+        r.run_start = partial(run_start, agent, config, [] if r.resumed else history)
         try:
             if sink is None:
-                return await agent.ainvoke(graph_input, config=config, context=r.ctx)
-            return await stream_graph(r, agent, graph_input, config, sink)
+                return await agent.ainvoke(given, config=config, context=r.ctx, **durable_writes(r))
+            return await stream_graph(r, agent, given, config, sink)
         finally:
             await self.close_sessions(r)
 

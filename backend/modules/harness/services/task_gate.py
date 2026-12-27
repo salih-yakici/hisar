@@ -22,6 +22,7 @@ from modules.harness.domain.autonomy import (
 )
 from modules.harness.domain.tasks import AUTONOMOUS, FULL, AgentTask
 from modules.harness.ports import TaskUnit
+from modules.studio.contract import write_connections
 
 
 async def gate_checks(uow: TaskUnit, task: AgentTask,
@@ -43,7 +44,8 @@ async def gate_checks(uow: TaskUnit, task: AgentTask,
         if assistant.published_version is not None else None
     if published is None:
         return check([], None, thresholds, now, full=full) + extra, {}
-    bound = set(published.definition.mcp)      # yayındaki sürümün bağlantıları (taslakta eklenen sayılmaz)
+    # Yayındaki sürümün yazmaya açık bağlantıları (ARC; taslakta eklenen sayılmaz): kademe 3 kuralı da 4 aracı da
+    bound = set(write_connections(published.definition))
     connections = {c.slug: c for c in await uow.mcp.list() if c.slug in bound}
     rules = [r for r in await uow.tool_rules.list()
              if r.effect == "auto" and r.enabled and r.connection in connections
@@ -71,7 +73,8 @@ async def gate_checks(uow: TaskUnit, task: AgentTask,
 
 async def _full_checks(uow: TaskUnit, task: AgentTask, limits: Mapping[Limit, int], now: datetime) -> list[GateCheck]:
     window = max(1, limits[Limit.TASK_FULL_MIN_DAYS])
-    since, lowerings, writes, failed = await uow.tasks.autonomy_history(task.id, window)
+    since, lowerings, writes, failed = await uow.tasks.autonomy_history(
+        task.id, window, limits[Limit.TOOL_CALL_TIMEOUT_S])
     return check_full(History(task.level, since, lowerings, writes, failed),
                       FullThresholds(limits[Limit.TASK_FULL_MIN_DAYS], limits[Limit.TASK_FULL_MIN_AUTO_WRITES],
                                      limits[Limit.TASK_FULL_MAX_FAILURE_PCT], limits[Limit.TASK_FULL_MAX_LOWERINGS]),

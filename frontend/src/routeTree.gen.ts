@@ -25,9 +25,11 @@ import { Route as AppGuardrailsRouteImport } from './routes/_app/guardrails'
 import { Route as AppMcpRouteImport } from './routes/_app/mcp'
 import { Route as AppModelsRouteImport } from './routes/_app/models'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
+import { Route as AppProjectsRouteImport } from './routes/_app/projects'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSsoRouteImport } from './routes/_app/sso'
 import { Route as AppTasksRouteImport } from './routes/_app/tasks'
+import { Route as AppToolsRouteImport } from './routes/_app/tools'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as AppVoiceRouteImport } from './routes/_app/voice'
 import { Route as OpsIndexRouteImport } from './routes/ops/index'
@@ -49,6 +51,7 @@ import { Route as AppAssistantsCatalogRouteImport } from './routes/_app/assistan
 import { Route as AppAssistantsNewRouteImport } from './routes/_app/assistants/new'
 import { Route as AppCollectionsIndexRouteImport } from './routes/_app/collections/index'
 import { Route as AppCollectionsCollectionIdRouteImport } from './routes/_app/collections/$collectionId'
+import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects_.$projectId'
 import { Route as AppSkillsIndexRouteImport } from './routes/_app/skills/index'
 import { Route as AppSkillsSlugRouteImport } from './routes/_app/skills/$slug'
 import { Route as AppSkillsNewRouteImport } from './routes/_app/skills/new'
@@ -150,6 +153,11 @@ const AppPlaygroundRoute = AppPlaygroundRouteImport.update({
   path: '/playground',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjectsRoute = AppProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -163,6 +171,11 @@ const AppSsoRoute = AppSsoRouteImport.update({
 const AppTasksRoute = AppTasksRouteImport.update({
   id: '/tasks',
   path: '/tasks',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppToolsRoute = AppToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
   getParentRoute: () => AppRoute,
 } as any)
 const AppUsersRoute = AppUsersRouteImport.update({
@@ -272,6 +285,11 @@ const AppCollectionsCollectionIdRoute =
     path: '/collections/$collectionId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdRoute = AppProjectsProjectIdRouteImport.update({
+  id: '/projects_/$projectId',
+  path: '/projects/$projectId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSkillsIndexRoute = AppSkillsIndexRouteImport.update({
   id: '/skills/',
   path: '/skills/',
@@ -395,9 +413,11 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof AppMcpRoute
   '/models': typeof AppModelsRoute
   '/playground': typeof AppPlaygroundRoute
+  '/projects': typeof AppProjectsRoute
   '/settings': typeof AppSettingsRoute
   '/sso': typeof AppSsoRoute
   '/tasks': typeof AppTasksRoute
+  '/tools': typeof AppToolsRoute
   '/users': typeof AppUsersRoute
   '/voice': typeof AppVoiceRoute
   '/ops/applications': typeof OpsApplicationsRoute
@@ -417,6 +437,7 @@ export interface FileRoutesByFullPath {
   '/assistants/catalog': typeof AppAssistantsCatalogRoute
   '/assistants/new': typeof AppAssistantsNewRoute
   '/collections/$collectionId': typeof AppCollectionsCollectionIdRoute
+  '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/skills/$slug': typeof AppSkillsSlugRoute
   '/skills/new': typeof AppSkillsNewRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
@@ -455,9 +476,11 @@ export interface FileRoutesByTo {
   '/mcp': typeof AppMcpRoute
   '/models': typeof AppModelsRoute
   '/playground': typeof AppPlaygroundRoute
+  '/projects': typeof AppProjectsRoute
   '/settings': typeof AppSettingsRoute
   '/sso': typeof AppSsoRoute
   '/tasks': typeof AppTasksRoute
+  '/tools': typeof AppToolsRoute
   '/users': typeof AppUsersRoute
   '/voice': typeof AppVoiceRoute
   '/ops/applications': typeof OpsApplicationsRoute
@@ -478,6 +501,7 @@ export interface FileRoutesByTo {
   '/assistants/catalog': typeof AppAssistantsCatalogRoute
   '/assistants/new': typeof AppAssistantsNewRoute
   '/collections/$collectionId': typeof AppCollectionsCollectionIdRoute
+  '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/skills/$slug': typeof AppSkillsSlugRoute
   '/skills/new': typeof AppSkillsNewRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
@@ -519,9 +543,11 @@ export interface FileRoutesById {
   '/_app/mcp': typeof AppMcpRoute
   '/_app/models': typeof AppModelsRoute
   '/_app/playground': typeof AppPlaygroundRoute
+  '/_app/projects': typeof AppProjectsRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/sso': typeof AppSsoRoute
   '/_app/tasks': typeof AppTasksRoute
+  '/_app/tools': typeof AppToolsRoute
   '/_app/users': typeof AppUsersRoute
   '/_app/voice': typeof AppVoiceRoute
   '/ops/applications': typeof OpsApplicationsRoute
@@ -542,6 +568,7 @@ export interface FileRoutesById {
   '/_app/assistants/catalog': typeof AppAssistantsCatalogRoute
   '/_app/assistants/new': typeof AppAssistantsNewRoute
   '/_app/collections/$collectionId': typeof AppCollectionsCollectionIdRoute
+  '/_app/projects_/$projectId': typeof AppProjectsProjectIdRoute
   '/_app/skills/$slug': typeof AppSkillsSlugRoute
   '/_app/skills/new': typeof AppSkillsNewRoute
   '/_app/tasks_/$taskId': typeof AppTasksTaskIdRoute
@@ -584,9 +611,11 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/models'
     | '/playground'
+    | '/projects'
     | '/settings'
     | '/sso'
     | '/tasks'
+    | '/tools'
     | '/users'
     | '/voice'
     | '/ops/applications'
@@ -606,6 +635,7 @@ export interface FileRouteTypes {
     | '/assistants/catalog'
     | '/assistants/new'
     | '/collections/$collectionId'
+    | '/projects/$projectId'
     | '/skills/$slug'
     | '/skills/new'
     | '/tasks/$taskId'
@@ -644,9 +674,11 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/models'
     | '/playground'
+    | '/projects'
     | '/settings'
     | '/sso'
     | '/tasks'
+    | '/tools'
     | '/users'
     | '/voice'
     | '/ops/applications'
@@ -667,6 +699,7 @@ export interface FileRouteTypes {
     | '/assistants/catalog'
     | '/assistants/new'
     | '/collections/$collectionId'
+    | '/projects/$projectId'
     | '/skills/$slug'
     | '/skills/new'
     | '/tasks/$taskId'
@@ -707,9 +740,11 @@ export interface FileRouteTypes {
     | '/_app/mcp'
     | '/_app/models'
     | '/_app/playground'
+    | '/_app/projects'
     | '/_app/settings'
     | '/_app/sso'
     | '/_app/tasks'
+    | '/_app/tools'
     | '/_app/users'
     | '/_app/voice'
     | '/ops/applications'
@@ -730,6 +765,7 @@ export interface FileRouteTypes {
     | '/_app/assistants/catalog'
     | '/_app/assistants/new'
     | '/_app/collections/$collectionId'
+    | '/_app/projects_/$projectId'
     | '/_app/skills/$slug'
     | '/_app/skills/new'
     | '/_app/tasks_/$taskId'
@@ -879,6 +915,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPlaygroundRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects': {
+      id: '/_app/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof AppProjectsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
@@ -898,6 +941,13 @@ declare module '@tanstack/react-router' {
       path: '/tasks'
       fullPath: '/tasks'
       preLoaderRoute: typeof AppTasksRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tools': {
+      id: '/_app/tools'
+      path: '/tools'
+      fullPath: '/tools'
+      preLoaderRoute: typeof AppToolsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/users': {
@@ -1045,6 +1095,13 @@ declare module '@tanstack/react-router' {
       path: '/collections/$collectionId'
       fullPath: '/collections/$collectionId'
       preLoaderRoute: typeof AppCollectionsCollectionIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects_/$projectId': {
+      id: '/_app/projects_/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof AppProjectsProjectIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/skills/': {
@@ -1207,9 +1264,11 @@ interface AppRouteChildren {
   AppMcpRoute: typeof AppMcpRoute
   AppModelsRoute: typeof AppModelsRoute
   AppPlaygroundRoute: typeof AppPlaygroundRoute
+  AppProjectsRoute: typeof AppProjectsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppSsoRoute: typeof AppSsoRoute
   AppTasksRoute: typeof AppTasksRoute
+  AppToolsRoute: typeof AppToolsRoute
   AppUsersRoute: typeof AppUsersRoute
   AppVoiceRoute: typeof AppVoiceRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -1218,6 +1277,7 @@ interface AppRouteChildren {
   AppAssistantsCatalogRoute: typeof AppAssistantsCatalogRoute
   AppAssistantsNewRoute: typeof AppAssistantsNewRoute
   AppCollectionsCollectionIdRoute: typeof AppCollectionsCollectionIdRoute
+  AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
   AppSkillsSlugRoute: typeof AppSkillsSlugRoute
   AppSkillsNewRoute: typeof AppSkillsNewRoute
   AppTasksTaskIdRoute: typeof AppTasksTaskIdRoute
@@ -1248,9 +1308,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppMcpRoute: AppMcpRoute,
   AppModelsRoute: AppModelsRoute,
   AppPlaygroundRoute: AppPlaygroundRoute,
+  AppProjectsRoute: AppProjectsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppSsoRoute: AppSsoRoute,
   AppTasksRoute: AppTasksRoute,
+  AppToolsRoute: AppToolsRoute,
   AppUsersRoute: AppUsersRoute,
   AppVoiceRoute: AppVoiceRoute,
   AppIndexRoute: AppIndexRoute,
@@ -1259,6 +1321,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssistantsCatalogRoute: AppAssistantsCatalogRoute,
   AppAssistantsNewRoute: AppAssistantsNewRoute,
   AppCollectionsCollectionIdRoute: AppCollectionsCollectionIdRoute,
+  AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
   AppSkillsSlugRoute: AppSkillsSlugRoute,
   AppSkillsNewRoute: AppSkillsNewRoute,
   AppTasksTaskIdRoute: AppTasksTaskIdRoute,

@@ -58,6 +58,7 @@ ENV_SAMPLES = (".env", ".env.local", ".env.production")   # dışlama denetimind
 CHECK_SCRIPT = Path(".github") / "scripts" / "tl_approval.py"
 POST_EDIT_BUDGET = 2.5                        # saniye; düzenleme sonrası denetimin toplam süresi
 GIT_TIMEOUT = 25
+GIT = ("git", "--no-literal-pathspecs", "-c", "diff.relative=false")   # tl_approval.GIT ile aynı: ortamdan bağımsız
 GLOB_CHARS = re.compile(r"[*?\[]")
 NAME_ONLY = {"test", "[", "[[", "ls", "echo"}    # `.env` adını alır, içeriği okumaz (yalnızca yönlendirme denetlenir)
 INDEX_CHANGING = {"add", "rm", "mv", "stage"}
@@ -198,7 +199,8 @@ def check_push(args: list[str]) -> None:
 
 
 def _git_lines(args: list[str], where: Path) -> list[str]:
-    result = subprocess.run(["git", *args], cwd=where, capture_output=True, text=True, timeout=GIT_TIMEOUT, check=True)
+    """Git çıktısının satırları; `GIT` öneki (`tl_approval.py` ile aynı): pathspec ortamı, `diff.relative` karışmaz."""
+    result = subprocess.run([*GIT, *args], cwd=where, capture_output=True, text=True, timeout=GIT_TIMEOUT, check=True)
     return [line for line in result.stdout.split("\0" if "-z" in args else "\n") if line]
 
 

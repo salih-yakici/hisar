@@ -152,7 +152,7 @@ from modules.studio.contract.template_catalog import (
     CatalogVersion,
     TemplateCatalogAdmin,
 )
-from modules.studio.contract.templates import Evaluation, Template, TemplateUpdate
+from modules.studio.contract.templates import Evaluation, HowItWorksStep, Template, TemplateUpdate
 from modules.studio.contract.tenant_skills import (
     ScanWarning,
     SkillContent,
@@ -176,6 +176,11 @@ from modules.studio.contract.wait_phrases import (
     WaitKind,
     WaitPhrase,
     WaitPhraseSource,
+)
+from modules.studio.contract.write_connections import (  # sistem başına yazma izni (ARC)
+    WriteScope,
+    carries_write_connections,
+    write_connections,
 )
 
 __all__ = [
@@ -284,6 +289,7 @@ __all__ = [
     "GeneralSwitch",
     "Granted",
     "GuardProfileReferences",
+    "HowItWorksStep",
     "Issue",
     "IssueKind",
     "IssueTarget",
@@ -313,12 +319,14 @@ __all__ = [
     "WaitKind",
     "WaitPhrase",
     "WaitPhraseSource",
+    "WriteScope",
     "access_level",
     "available_update",
     "body_max_for",
     "can_change_access",
     "can_use",
     "carries_reasoning",
+    "carries_write_connections",
     "check_fields",
     "checked_reasoning",
     "check_files",
@@ -337,4 +345,5 @@ __all__ = [
     "require_level",
     "select",
     "skill_from_md",
+    "write_connections",
 ]

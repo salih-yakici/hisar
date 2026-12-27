@@ -1,7 +1,12 @@
 """Paylaşılan hata kataloğu ve iç servis hatasının aktarım kuralı (DZ4 adım 2, ADR-095; plan §B)."""
 from __future__ import annotations
 
-from hisar_core.errors import SHARED, AppError, Shared, relay
+import logging
+
+import httpx
+from fastapi import FastAPI
+
+from hisar_core.errors import SHARED, AppError, Shared, install, relay
 
 ALLOW = {"sandbox_busy": 429, "validation_error": 422}
 
@@ -44,3 +49,54 @@ def test_message_is_cut_and_details_are_filtered():
 def test_tenant_refusal_up_to_600_is_relayed_whole():
     text = "y" * 600
     assert relay(400, _body("validation_error", text), "sandbox_unavailable", ALLOW).message == text
+
+
+async def _get(path: str) -> httpx.Response:
+    app = FastAPI()
+    install(app, "test")
+    write = [{"field": "write", "issue": "done"}]
+
+    @app.get("/yazildi")
+    async def written():
+        raise AppError("empty_answer", 502, "Boş cevap", write, no_retry=True)
+
+    @app.get("/sonradan")
+    async def marked():
+        exc = AppError.shared(Shared.GATEWAY_UNAVAILABLE)
+        exc.no_retry = True
+        raise exc
+
+    @app.get("/sade")
+    async def plain():
+        raise AppError("empty_answer", 502, "Boş cevap")
+
+    @app.get("/beklenmeyen")
+    async def unexpected():
+        try:
+            raise RuntimeError("iç ayrıntı")
+        except RuntimeError as exc:
+            raise AppError("internal_error", 500, "Beklenmeyen bir hata oluştu", write, no_retry=True) from exc
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        return await c.get(path)
+
+
+async def test_no_retry_error_tells_the_client_library_and_keeps_code_and_status():
+    """CY2 Y7: yazma yapılmış isteğin hatası kendi koduyla döner; istemci kütüphanesi kendiliğinden yinelemez."""
+    r = await _get("/yazildi")
+    assert (r.status_code, r.headers["x-should-retry"]) == (502, "false")
+    assert r.json()["error"]["code"] == "empty_answer"
+    assert r.json()["error"]["details"] == [{"field": "write", "issue": "done"}]
+    r = await _get("/sonradan")
+    assert (r.status_code, r.headers["x-should-retry"]) == (502, "false")
+    r = await _get("/sade")
+    assert r.status_code == 502 and "x-should-retry" not in r.headers and "details" not in r.json()["error"]
+
+
+async def test_unexpected_error_with_no_retry_is_still_logged(caplog):
+    caplog.set_level(logging.ERROR)
+    r = await _get("/beklenmeyen")
+    assert (r.status_code, r.json()["error"]["code"], r.headers["x-should-retry"]) == (500, "internal_error", "false")
+    assert "iç ayrıntı" not in r.text
+    logged = [x for x in caplog.records if x.getMessage() == "http.unhandled_error"]
+    assert len(logged) == 1 and logged[0].exc_info[0] is RuntimeError

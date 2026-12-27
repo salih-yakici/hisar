@@ -11,7 +11,17 @@ from modules.connections.contract.rules import ToolRule, Verdict
 from modules.connections.contract.values import IdentityMode
 
 if TYPE_CHECKING:                       # veri tipleri __init__'te; o da bu dosyayı dışa aktarır (döngü olmasın)
-    from modules.connections.contract import ApiDetail, ApiSource, CatalogServer, McpConnection, McpTool, SavedRule
+    from modules.connections.contract import (
+        ApiDetail,
+        ApiSource,
+        CatalogServer,
+        ConnectionCheck,
+        McpConnection,
+        McpTool,
+        RemovedOperation,
+        SavedOperation,
+        SavedRule,
+    )
 
 
 class McpConnections(Protocol):
@@ -52,6 +62,12 @@ class ConnectionAccess(Protocol):
     kişinin koşusunda bağlantının araçları ajana verilmez (harness); API anahtarı kanalında gruplu bağlantı kapalı."""
 
     async def set_access(self, actor: Any, connection_id: UUID, groups: list[str]) -> McpConnection: ...
+
+
+class ConnectionHealth(Protocol):
+    """"Şimdi denetle" (ARC, `connections.manage`): onaylı bağlantıyı gerçek sistemde dener, durumunu kaydeder."""
+
+    async def check(self, actor: Any, connection_id: UUID) -> ConnectionCheck: ...
 
 
 class McpOAuthLinks(Protocol):
@@ -98,6 +114,23 @@ class ApiConnections(Protocol):
 
     async def try_operation(self, actor: Any, connection_id: UUID, name: str,
                             arguments: dict[str, Any]) -> tuple[str, bool]: ...
+
+
+class ApiOperations(Protocol):
+    """REST bağlantısının uçlarını sonradan değiştirme (ARC, `connections.manage`): bir ad, bir anlam. `operation`: elle
+    ucun form alanları."""
+
+    async def add(self, actor: Any, connection_id: UUID, operation: dict[str, Any],
+                  idempotency_key: str | None = None) -> SavedOperation:
+        """Kapalı eklenir. İstenen ad kullanılıyorsa ya da bırakılmışsa sunucu ekli ad verir (`renamed_from`). Aynı
+        anahtarla gelen tekrar yeni uç açmaz: ilkinin güncel hâli döner."""
+        ...
+
+    async def update(self, actor: Any, connection_id: UUID, name: str, operation: dict[str, Any]) -> SavedOperation:
+        """Anlamı değişen uç yeni ad alır ve kapanır; eski ad bir daha verilmez."""
+        ...
+
+    async def delete(self, actor: Any, connection_id: UUID, name: str) -> RemovedOperation: ...
 
 
 class ToolRules(Protocol):

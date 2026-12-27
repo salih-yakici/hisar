@@ -21,7 +21,7 @@ router = APIRouter(prefix="/chat")
 @router.post("", response_model=ChatOut)
 async def chat(body: GeneralChatIn, principal: Principal = Depends(current_principal),
                conversations: Conversations = Depends(get_conversation_service)):
-    """`project_id` (KPA): yeni sohbeti kişisel projende aç; proje talimatıyla cevaplanır."""
+    """`project_id` (KPA): yeni sohbeti eriştiğin projede aç; proje talimatıyla cevaplanır."""
     return chat_out(await conversations.ask(principal, GENERAL, body.conversation_id, body.message,
                                             body.attachment_ids, **body.model_dump(include={"project_id"})))
 

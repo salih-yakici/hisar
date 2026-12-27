@@ -139,7 +139,8 @@ async def approvals(principal: Principal = Depends(current_principal), svc: Task
         expires = action.get("expires_at")
         out.append(TaskApprovalOut.of(a, action_id=action_id, connection=str(action.get("connection") or ""),
                                       tool=str(action.get("tool") or ""), arguments=action.get("arguments") or {},
-                                      expires_at=expires, four_eyes=action.get("four_eyes") is True))
+                                      expires_at=expires, four_eyes=action.get("four_eyes") is True,
+                                      outcome_unknown_before=action.get("outcome_unknown_before") is True))
     return out
 
 

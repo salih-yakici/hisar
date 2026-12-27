@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
+from modules.conversations.adapters.pg_group_refs import PgProjectGroupRefs
 from modules.knowledge.adapters.pg_group_refs import PgCollectionGroupRefs
 from modules.studio.adapters.pg_group_refs import PgAssistantGroupRefs
 
@@ -73,3 +74,34 @@ async def test_granted_lists_records_whose_levels_name_the_groups(app_engine, ow
         cols = await PgCollectionGroupRefs(s, ids["tenant"]).granted(("satis",))
         assert sorted(r.name for r in cols) == ["c1", "c2"] and cols[0].grants.allowed
         assert await PgCollectionGroupRefs(s, ids["tenant"]).granted(()) == []
+
+
+async def test_project_shares_follow_group_deletion(app_engine, owner_engine):
+    """PPY (security şart 2.13): kişisel projenin grup paylaşımı ağaçla gider, önek olan başka yol kalır, sürüm projede bir kez
+    artar; başka kiracının satırı etkilenmez."""
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    made = []
+    for ids in (await _tenant(owner_engine), await _tenant(owner_engine)):
+        t, project = ids["tenant"], uuid.uuid4()
+        async with tenant_session(sessions, t) as s:
+            user = (await s.execute(text("INSERT INTO users (tenant_id, idp_subject, email) VALUES (:t, :s, :s) "
+                                         "RETURNING id"), {"t": t, "s": f"kc-{project.hex[:8]}"})).scalar_one()
+            await s.execute(text("INSERT INTO projects (tenant_id, id, user_id, name) VALUES (:t, :p, :u, 'Gizli ad')"),
+                            {"t": t, "p": project, "u": user})
+            for path in ("departman/finans", "departman/finans/muhasebe", "departmanlar"):
+                await s.execute(text("INSERT INTO project_shares (tenant_id, project_id, group_path, level) "
+                                     "VALUES (:t, :p, :g, 'edit')"), {"t": t, "p": project, "g": path})
+        made.append((t, project))
+    (t, project), (other, untouched) = made
+    async with tenant_session(sessions, t) as s:
+        refs = PgProjectGroupRefs(s, t)
+        assert (await refs.count("departman"), await refs.count("departman/fin")) == (1, 0)
+        assert await refs.sole_use("departman") == 0 and await refs.granted(("departmanlar",)) == []
+        assert await refs.remove("departman/finans") == 1
+    left = text("SELECT p.version, array_agg(s.group_path ORDER BY s.group_path) FROM projects p JOIN project_shares s "
+                "ON (s.tenant_id, s.project_id) = (p.tenant_id, p.id) WHERE p.id = :p GROUP BY p.version")
+    async with tenant_session(sessions, t) as s:
+        assert tuple((await s.execute(left, {"p": project})).one()) == (2, ["departmanlar"])
+    async with tenant_session(sessions, other) as s:
+        version, paths = (await s.execute(left, {"p": untouched})).one()
+        assert (version, len(paths)) == (1, 3)

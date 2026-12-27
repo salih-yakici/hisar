@@ -24,6 +24,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.permissions import Perm
+from hisar_core.ratelimit import RedisRateLimiter
 from modules.inference.adapters.litellm_audio import LiteLLMAudio
 from modules.inference.adapters.omni_speakers import speaker_registry
 from modules.inference.adapters.toml_catalog import catalog
@@ -106,7 +107,8 @@ def get_speech(request: Request) -> Speech:
                                      HttpWatermarker(state.http, s.watermark_url, s.watermark_token)
                                      if s.watermark_url and s.watermark_token else None,
                                      PgSynthesisLog(state.sessions),
-                                     central=PgCachedCentralLexicon(state.sessions))
+                                     central=PgCachedCentralLexicon(state.sessions),
+                                     limiter=RedisRateLimiter(state.redis))   # dinleme sınırı (GSS, kurum + kişi)
     return state.speech
 
 

@@ -71,6 +71,7 @@ class PendingActionInfo:
     catalog: str | None = None     # katalog kartı ve sunucu başlığı (kartın okunur adı)
     title: str | None = None
     four_eyes: bool = False        # kurum kuralı ikinci onay istedi (KK-B)
+    outcome_unknown_before: bool = False     # önceki denemeye cevap gelmedi, işlem yapılmış olabilir (CY2)
 
 
 class ActionOutcome(StrEnum):

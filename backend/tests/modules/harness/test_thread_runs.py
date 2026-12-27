@@ -5,6 +5,7 @@ import json
 import uuid
 from dataclasses import replace
 
+import anyio
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -352,7 +353,7 @@ async def test_follow_up_after_executed_write_is_kept_and_marker_stays_out_of_du
     checkpoint'te kalır, `/threads/{id}/state` ve `/history` dökümünde yok; öteki alanlar bugünkü gibi."""
     from langchain_core.messages import ToolMessage
 
-    from modules.harness.services.answer_checks import EXECUTED_WRITE
+    from modules.harness.services.answer_checks import EXECUTED_WRITE, PLAN_NOTICE
     from modules.harness.services.thread_service import message_out
 
     world = World(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("SCRUM-12 açıldı."),
@@ -368,6 +369,8 @@ async def test_follow_up_after_executed_write_is_kept_and_marker_stays_out_of_du
     assert tools and all(m["additional_kwargs"] == {} for m in tools)
     plain = message_out(ToolMessage(content="x", tool_call_id="c1", name="n"))
     assert all(set(m) == set(plain) for m in tools)
+    noted = ToolMessage(content="x", tool_call_id="c1", name="n", additional_kwargs={PLAN_NOTICE: "Not"})
+    assert message_out(noted)["additional_kwargs"] == {}
 
 
 @pytest.mark.parametrize("decision, client", [("reject", None), ("approve", "failing")])
@@ -387,3 +390,44 @@ async def test_follow_up_after_unexecuted_write_is_replaced(decision, client):
     assert second["messages"][-1]["content"] == WRITE_NOT_DONE
     saved = (await world.saver.aget_tuple({"configurable": {"thread_id": tid}})).checkpoint["channel_values"]
     assert not any(EXECUTED_WRITE in m.additional_kwargs for m in saved["messages"] if isinstance(m, ToolMessage))
+
+
+async def test_dropped_stream_is_recorded_as_interrupted_with_its_steps():
+    """CY2 Y5, A4: akış ortasında istemci kopar (anyio iptali) → koşu `interrupted`, yapılmış adım kayıtta."""
+    from modules.harness.domain.chat import Stream
+    from modules.harness.domain.run_stream import AgentProtocolParts
+    world, parts = World(ScriptedModel()), AgentProtocolParts()
+    async with anyio.create_task_group() as group:
+        async def chunks():
+            yield parts.step({"type": "step", "tool": "mcp:Jira/createJiraIssue", "ok": True, "arguments": ARGS})
+            group.cancel_scope.cancel()
+            await asyncio.sleep(3600)
+
+        async def handle(caller, body, **kw):
+            return Stream(chunks())
+        world.handle = handle
+        runs, _ = world.service()
+        tid = await world.thread()
+
+        async def read():
+            async for _ in await runs.stream(API, tid, ask("Aç")):
+                pass
+        group.start_soon(read)
+    (run,) = world.store.rows.values()
+    assert (run.status, run.error_code) == ("failed", "interrupted")
+    assert run.output["steps"] == [{"tool": "mcp:Jira/createJiraIssue", "ok": True, "arguments": ARGS}]
+
+
+async def test_streamed_thread_run_that_fails_before_its_first_event_keeps_steps_and_details():
+    """CY2 A4, Y7: akışı kapalı asistanın hatası ilk olaydan önce yükselir; `error` olayı yazmanın yapıldığını
+    söyler (`details`), kayıtta adım durur."""
+    definition = replace(WRITE_DEF, api_write="auto", api_auto_tools=("createJiraIssue",), stream=False)
+    world = World(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("")), definition)
+    runs, _ = world.service()
+    events = _parse(await _collect(await runs.stream(API, await world.thread(), ask("Aç"))))
+    assert [name for name, _ in events] == ["error", "end"]
+    assert events[0][1]["error"] == "empty_answer" and events[0][1]["message"]
+    assert events[0][1]["details"] == [{"field": "write", "issue": "done"}]
+    (run,) = world.store.rows.values()
+    assert run.status == "failed"
+    assert [(s["tool"], s["ok"]) for s in run.output["steps"]] == [("mcp:Atlassian Cloud/createJiraIssue", True)]

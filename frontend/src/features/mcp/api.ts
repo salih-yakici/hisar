@@ -1,14 +1,19 @@
 import { queryOptions } from "@tanstack/react-query"
 
+import { isOpenTool } from "@/features/mcp/connection-status"
 import { api } from "@/lib/api-client"
+import { ApiError } from "@/lib/api-error"
 import type {
   AffectedAssistant,
   ApiConnectInput,
   ApiDetail,
+  ApiKind,
+  ApiOperationInput,
+  ApiOperationRemoved,
+  ApiOperationSaved,
   ApiPreview,
   ApiSourceInput,
   ApiTryResult,
-  AssistantSummary,
   McpConnectInput,
   McpConnection,
   McpCredentialsInput,
@@ -22,7 +27,6 @@ import type {
 import type { components } from "@/lib/api-types.gen"
 import { hasPerm } from "@/lib/permissions"
 import { type User, usersKeys } from "@/lib/users/api"
-import { assistantsKeys } from "@/lib/assistants/api"
 import { mcpConnectionKeys } from "@/lib/mcp-connections/api"
 
 export const mcpKeys = {
@@ -31,7 +35,6 @@ export const mcpKeys = {
   tools: (id: string) => ["mcp", "connections", id, "tools"] as const,
   rules: ["mcp", "rules"] as const,
   impact: (connection: string) => ["assistants", "dependency-impact", connection] as const,
-  assistants: assistantsKeys.all,
   api: (id: string) => ["mcp", "connections", id, "api"] as const,
   myLinks: ["mcp", "my-links"] as const,
 }
@@ -56,6 +59,26 @@ export const apiDetailQueryOptions = (id: string) =>
     queryKey: mcpKeys.api(id),
     queryFn: ({ signal }) => api.get<ApiDetail>(`/mcp/api/connections/${encodeURIComponent(id)}`, { signal }),
   })
+const operationsUrl = (id: string, name?: string) =>
+  `/mcp/api/connections/${encodeURIComponent(id)}/operations${name ? `/${encodeURIComponent(name)}` : ""}`
+/** Uç ekle (`name` yok) ya da düzenle: ucun tamamı gider. Anlamı değişen uca sunucu yeni ad verir (`renamed_from`).
+ * `idempotencyKey` yalnız eklemede gider: tekrarlanan istek ikinci uç açmaz. */
+export const saveOperation = ({
+  id,
+  name,
+  body,
+  idempotencyKey,
+}: {
+  id: string
+  name?: string
+  body: ApiOperationInput
+  idempotencyKey: string
+}) =>
+  name
+    ? api.put<ApiOperationSaved>(operationsUrl(id, name), body)
+    : api.post<ApiOperationSaved>(operationsUrl(id), body, idempotent(idempotencyKey))
+export const deleteOperation = ({ id, name }: { id: string; name: string }) =>
+  api.delete<ApiOperationRemoved>(operationsUrl(id, name))
 export const saveApiCredentials = ({
   id,
   ...body
@@ -80,6 +103,35 @@ export const connect = ({ idempotencyKey, ...body }: McpConnectInput & { idempot
 export const saveTools = ({ id, tools, write_tools }: { id: string; tools: string[]; write_tools?: string[] }) =>
   api.put<McpConnection>(`/mcp/connections/${encodeURIComponent(id)}/tools`, { tools, write_tools })
 
+/** Tek aracı açar ya da kapatır; öteki araçlar sunucudaki güncel hâliyle kalır (önbellek değil, yeni istek: arada başka
+ * yöneticinin kapattığı araç geri açılmaz). `replaces`: aracın önceki adı. Zaten istenen durumdaysa yazmaz (`null`). */
+export async function setToolOpen({
+  id,
+  name,
+  replaces,
+  kind,
+  open,
+}: {
+  id: string
+  name: string
+  replaces?: string
+  kind: Exclude<ApiKind, "destructive">
+  open: boolean
+}): Promise<McpConnection | null> {
+  const now = (await api.get<McpConnection[]>("/mcp/connections")).find((c) => c.id === id)
+  if (!now) throw new ApiError(404, "not_found", null)
+  if (isOpenTool(now, name) === open) return null
+  const list = (names: readonly string[], own: boolean) => [
+    ...names.filter((n) => n !== name && n !== replaces),
+    ...(own && open ? [name] : []),
+  ]
+  return saveTools({
+    id,
+    tools: list(now.enabled_tools, kind === "read"),
+    write_tools: list(now.write_tools ?? [], kind === "write"),
+  })
+}
+
 export const saveContext = ({ id, context }: { id: string; context: string | null }) =>
   api.patch<McpConnection>(`/mcp/connections/${encodeURIComponent(id)}`, { context })
 
@@ -97,12 +149,6 @@ export const saveCredentials = ({
 export const rulesQueryOptions = queryOptions({
   queryKey: mcpKeys.rules,
   queryFn: ({ signal }) => api.get<ToolRule[]>("/mcp/rules", { signal }),
-})
-
-/** Kural kapsamı için asistan listesi (asistan özelliğiyle aynı anahtar). */
-export const assistantsQueryOptions = queryOptions({
-  queryKey: mcpKeys.assistants,
-  queryFn: ({ signal }) => api.get<AssistantSummary[]>("/assistants", { signal }),
 })
 
 /** "İkinci kişi onaylar" (KK-B) onaylayıcıları: onay isteklerini inceleme izni olanlar (rol adı değil, YT). */

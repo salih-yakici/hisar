@@ -453,7 +453,9 @@ CREATE TABLE mcp_pending_actions (    -- onay bekleyen yazma (ADR-040, göç 003
   id uuid PRIMARY KEY, tenant_id uuid NOT NULL, user_subject text, assistant_slug text, connection_slug text,
   tool text, arguments jsonb,          -- karar verilince NULL
   status text CHECK (status IN ('pending', 'approved', 'rejected', 'failed')),
-  created_at, expires_at, decided_at timestamptz
+  created_at, expires_at, decided_at timestamptz,
+  started_at timestamptz,              -- dış çağrıdan hemen önce bir kez dolar (göç 0133, CY)
+  outcome text CHECK (outcome IN ('done', 'error', 'no_reply'))   -- başlamış çağrının sonucu (göç 0134, CY2)
 );
 ```
 
@@ -495,8 +497,9 @@ CREATE TABLE conversations (                    -- portal kullanıcısının asi
   target_kind text CHECK (target_kind IN ('assistant', 'collection', 'general')),   -- general: göç 0028
   assistant_id / collection_id  -- (tenant_id, …) FK ON DELETE CASCADE; hedefe göre biri dolu, general'de ikisi boş
   title text (1–120, ilk sorudan), message_count int, created_at, updated_at,
-  project_id uuid,  -- kişisel projenin sohbeti (göç 0128, KPA); boşsa proje dışı. Bileşik FK (tenant_id, user_id,
-                    -- project_id) → projects (tenant_id, user_id, id) ON DELETE CASCADE: yalnızca sahibinin projesi;
+  project_id uuid,  -- kişisel projenin sohbeti (göç 0128, KPA); boşsa proje dışı. FK (tenant_id, project_id) →
+                    -- projects (tenant_id, id) ON DELETE SET NULL (project_id) (göç 0131): proje silinince
+                    -- başkasının sohbeti projesiz kalır, sahibinkini proje silme servisi siler; projedeki yetki serviste;
                     -- CHECK (project_id IS NULL OR target_kind = 'general')
 );
 CREATE TABLE conversation_messages (
@@ -508,26 +511,59 @@ CREATE TABLE conversation_messages (
     -- Saklama: ingest-worker süpürücüsü kurumun conversation_retention_days kısıtından eskisini siler.
 ```
 
-### Kişisel projeler (KPA, ADR-110, göç 0128)
+### Kişisel projeler (KPA, ADR-110, göç 0128; hazır prompt'lar PPY, göç 0130; paylaşım PPY, göç 0131)
 
 ```sql
 CREATE TABLE projects (                         -- kullanıcının genel sohbetteki kendi projesi
   tenant_id uuid REFERENCES tenants ON DELETE CASCADE, id uuid, PRIMARY KEY (tenant_id, id),
-  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- yalnızca sahibi görür (uygulamada süzgeç,
-                                                                   -- kurum yöneticisi dahil başkası 404)
-  name text (1–80), instructions text NOT NULL DEFAULT '' (≤ 4000; etkin sınır project_instructions_chars),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- sahibi; başkası yalnızca paylaşımla (uygulamada
+                                                                   -- tek kural, kurum yöneticisine ayrıcalık yok: 404)
+  name text (1–80), instructions text NOT NULL DEFAULT '' (≤ 20000; etkin sınır project_instructions_chars),
+  version int NOT NULL DEFAULT 1,               -- yazma ve paylaşım değişikliğinde artar; UPDATE sürüm koşullu
+  instructions_by_other bool NOT NULL DEFAULT false,   -- kayıtlı talimatı en son sahibi olmayan biri değiştirdi
   created_at, updated_at,
-  UNIQUE (tenant_id, user_id, id)               -- proje sohbetinin bileşik FK hedefi
+  UNIQUE (tenant_id, user_id, id)               -- göç 0131'den önceki sohbet FK'sinin hedefi (geri alma için durur)
 );  -- RLS + FORCE (USING + WITH CHECK); dizin (tenant_id, user_id, updated_at DESC). Ad ve talimat müşteri verisi:
     -- hisar_ro okuyamaz, loglanmaz, denetim kaydına yazılmaz. Talimat kayıtta kurumun koruma profiliyle denetlenir;
     -- maskelendiyse maskeli saklanır.
+
+CREATE TABLE project_prompts (                  -- projenin hazır prompt'ları (PPY): seçilince yazma kutusuna gelir
+  tenant_id uuid REFERENCES tenants ON DELETE CASCADE, id uuid, PRIMARY KEY (tenant_id, id),
+  project_id uuid NOT NULL, FOREIGN KEY (tenant_id, project_id) REFERENCES projects ON DELETE CASCADE,
+  name text (1–80), body text (1–100000; etkin sınır chat_message_max_chars),
+  version int NOT NULL DEFAULT 1, created_at, updated_at
+);  -- RLS + FORCE (USING + WITH CHECK); dizin (tenant_id, project_id, created_at). Projedeki yetki uygulamada
+    -- denetlenir. Ad ve metin müşteri verisi: hisar_ro okuyamaz, loglanmaz, denetim kaydına yazılmaz. Sayı
+    -- project_prompts_max. Kayıtta koruma denetimi yok: iletiyle gönderilince geçitte denetlenir.
+
+CREATE TABLE project_shares (                   -- sahibin verdiği yetki (PPY)
+  tenant_id uuid REFERENCES tenants ON DELETE CASCADE, id uuid, PRIMARY KEY (tenant_id, id),
+  project_id uuid NOT NULL, FOREIGN KEY (tenant_id, project_id) REFERENCES projects ON DELETE CASCADE,
+  user_id uuid REFERENCES users(id) ON DELETE CASCADE, group_path text (1–200), everyone bool,   -- tam olarak biri
+  level text CHECK (level IN ('view', 'edit')), created_at     -- everyone yalnızca view
+);  -- RLS + FORCE (USING + WITH CHECK); hisar_ro okuyamaz. Özne başına tek satır (kısmi benzersiz dizinler). users
+    -- FK'si kuruma bakmaz: kişinin bu kurumda olduğunu servis denetler. Sayı project_shares_max.
 ```
 
-- Proje silinince sohbetleri, iletileri, ekleri ve geri bildirimi CASCADE ile gider; sohbet resimleri işlem sonrası.
-  Kullanıcı silinince projeleri (ve sohbetleri) CASCADE.
+- **Paylaşım (PPY):** erişim sahip > düzenleyen > görüntüleyen; kişiye, gruba (üst gruba verilen alt gruplara iner) ya
+  da bütün kuruma verilir, en geniş yetki geçerlidir. Grup silinince o yolun ve altının satırları aynı işlemde gider
+  (`GroupReferences`, `kind = "project"`); aynı adla açılan grup yetkiyi devralmaz. Tam liste yalnızca sahibe görünür,
+  ötekiler sayıları görür.
+- **Bilinen sınırlar:** herkesi kapsayan bir departmanla paylaşmak tüm kuruma açma iznini gerektirmez. Kişi araması
+  kurumun grup adlarını her üyeye gösterir; üyesi olmayan grup bulunmaz. `project_shares_max = 0` satırları silmez,
+  etkisiz bırakır.
+- **Sohbet gizliliği:** proje sahibi ve paylaşılan kişiler birbirinin projedeki sohbetini görmez; `conversation_count`
+  isteyenin kendi sohbetleridir.
+- Proje silinince sahibin sohbetleri, iletileri, ekleri ve geri bildirimi gider (servis siler); sohbet resimleri işlem
+  sonrası. Başkalarının projedeki sohbetleri projesiz kalır. Kullanıcı silinince sohbetleri ve projeleri CASCADE:
+  paylaştığı projeler herkes için gider, ona verilen paylaşımlar düşer.
 - Saklama: proje kullanıcı silene kadar durur; proje sohbetleri bugünkü `conversation_retention_days` süpürücüsüyle
   gider (proje kalır).
 - Kurum `projects_per_user = 0` yaparsa veri silinmez (uçlar 403).
+- Göç 0130 geri alınırsa `project_prompts` düşer, 4.000'den uzun talimat kesilmez; eski CHECK `NOT VALID` eklendiği
+  için talimatı uzun projenin sonraki her güncellemesi (ad değişikliği dahil) reddedilir.
+- Göç 0131 geri alınırsa paylaşımlar, sürümler ve `instructions_by_other` düşer; başkasının projesindeki sohbetler projesiz
+  kalır.
 
 ## Sohbet geri bildirimi (ADR-036, göç 0026)
 
@@ -566,7 +602,10 @@ CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa v
   reasoning_effort text NULL CHECK (IN none, minimal, low, medium, high, xhigh, max),
                                                    -- RE (0125): genel sohbetin düşünme seviyesi (`ReasoningEffort`);
                                                    -- varsayılansız, NULL → modele gönderilmez (sunucu varsayılanı)
-  voice_call bool DEFAULT false                    -- GSA (0127): genel sohbette sesli görüşme; varsayılan kapalı
+  voice_call bool DEFAULT false,                   -- GSA (0127): genel sohbette sesli görüşme; varsayılan kapalı
+  voice text NULL CHECK (length 1–40)              -- GSS (0129): görüşmenin sesi (hazır ses adı ya da kurum sesi
+                                                   -- UUID'si; FK yok, ANAYASA §2); NULL → görüşme sesi (Duru).
+                                                   -- Uygunluk kaydetmede ve bilette voice sözleşmesiyle
 );  -- portal-api yazar (`studio.assistants.manage`), agent-service okur (temel talimatın ardına ekler)
 
 CREATE TABLE general_assistant_collections (      -- GY (göç 0122): genel sohbete bağlı koleksiyonlar
@@ -826,12 +865,15 @@ kayıtlar var:
 | Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
 | `conversations` / `conversation_messages` / `conversation_summaries` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032), uzun konuşmanın özeti (AM2) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
-| `projects` | kişinin proje adları ve kalıcı talimatları (KPA, ADR-110) | kullanıcı kaldırılınca CASCADE (sohbetleriyle); kişi kendisi `DELETE /projects/{id}`; saklama süresi yok (kişi silene kadar), proje sohbetleri `conversation_retention_days` ile gider |
+| `projects` | kişinin proje adları ve kalıcı talimatları (KPA, ADR-110) | kullanıcı kaldırılınca CASCADE (kendi sohbetleriyle; paylaştığı proje herkes için gider, başkalarının sohbetleri projesiz kalır); kişi kendisi `DELETE /projects/{id}`; saklama süresi yok (kişi silene kadar), proje sohbetleri `conversation_retention_days` ile gider |
+| `project_prompts` | kişinin projesindeki hazır prompt adları ve metinleri (PPY, ADR-110 Ek 1) | proje silinince ve kullanıcı kaldırılınca (projesiyle) CASCADE; kişi kendisi `DELETE /projects/{id}/prompts/{prompt_id}`; saklama süresi yok (kişi silene kadar) |
+| `project_shares` | projenin kiminle paylaşıldığı: kişi kimliği ya da grup yolu ve yetki (PPY, ADR-110 Ek 1) | paylaşılan kişi, proje ya da sahibi kaldırılınca CASCADE; grup silinince aynı işlemde; sahibi listeden çıkarır, kişi kendisi `DELETE /projects/{id}/shares/me` |
+| Kişi araması (`POST /projects/share-candidates`) | aranan metin ve bulunan e-postalar (PPY) | saklanmaz, loglanmaz: metin gövdede gider, yanıtta en çok 10 kişinin kimliği ve e-postası; kişi başına dakikalık sınır |
 | `message_feedback` | kişinin cevaplara geri bildirimi; paylaştıysa maskeli soru + cevap (ADR-036) | konuşma / kullanıcı silinince CASCADE; kişi geri çekebilir (`DELETE …/feedback`); saklama konuşmanınki kadar; ayrı süre sınırı şimdilik yok (ADR-036 madde 5, bilinçli karar). Sete eklenen soru `eval_cases`'e yöneticinin düzelttiği metinle geçer |
 | `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz; resimde metin yok, nesne anahtarı (GR) | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
 | Sohbet resmi (nesne deposu `conversations/images/<kurum>/<kişi>/`) | kişinin sohbete eklediği resim, temizlenmiş (meta verisiz WebP; GR) | konuşmayla (tekil / toplu silme, asistan / koleksiyon silinmesi, saklama işi); kişi çıkarılınca olayla (`conversations.on_user_removed`); süpürücü `conversation_retention_days` + 1 günden eskiyi ve yetimi siler; yedekte `BACKUP_KEEP` süresince kalır |
 | `assistant_questions` / `question_topics` | kurum açtıysa maskeli soru + tuzlu kişi anahtarı; k-anonim konular (ADR-033) | 30 gün sonra kendiliğinden; kurum ayarı kapatınca hepsi; kişi kendi silme talebinde: tuzlu anahtarla `DELETE FROM assistant_questions WHERE person = …` |
-| `store` / `store_vectors` (AM5) | kişinin bellek notları ve bellek ayarı | üye silinince olayla (`harness.on_user_removed`); kişi Belleğim'den silebilir; `memory_retention_days` sonunda saklama işi |
+| `store` / `store_vectors` (AM5) | kişinin bellek notları, bellek ayarı ve genel sohbette düşünme seviyesi (GDS; ayarla aynı kayıt) | üye silinince olayla (`harness.on_user_removed`); kişi notları Belleğim'den silebilir (ayar kaydı kalır); `memory_retention_days` sonunda saklama işi |
 | `mcp_pending_actions` / `checkpoints*` | karar bekleyen kartın argümanı, durmuş koşunun iletileri | üye silinince karar bekleyenler ve onların checkpoint'i olayla; karar verilmiş kart denetim için kalır |
 | Langfuse | yalnızca meta veri (ADR-005: içerik yok) | gerekmez; süre dolunca düşer |
 | Yedekler | yukarıdakilerin hepsi | `BACKUP_KEEP` süresi sonunda düşer; sözleşmede yazılı |
@@ -916,6 +958,11 @@ süresince kapalı) ve parmak izine bağlı saklı özetleri yeniledi: `assistan
 saklı değer eski tanımdan hesaplanana tam eşitse. Yayındaki asistan "yayınlanmamış değişiklik" göstermez; `audit_log`
 dokunulmadı. Downgrade ters eşler.
 
+**Görüşme sesi (GSS).** Saklı `default` değişmez (tanım, sürüm satırı ve şablon dosyası); örneksiz hazır ses sesli
+görüşmede istek başına başka konuşmacı ürettiği için bilette görüşme sesine (`modules.voice.contract.CALL_VOICE`,
+`duru`) çözülür (voice `VoiceAccess.call_voice`; ses API'si ve ses tasarlama `default`'u aynen kullanır). Genel sohbetin
+sesi `tenant_general_assistant.voice`'tan (boşsa görüşme sesi).
+
 ## Kurum skill'leri (göç 0037, ADR-045)
 
 ```sql
@@ -971,6 +1018,9 @@ ALTER TABLE assistant_embeds ADD write_enabled boolean NOT NULL DEFAULT false;  
 Çalıştırmayı yalnızca aynı kiracı ve aynı anahtar izi okur. Süpürücü `updated_at`'i `api_run_retention_days`'ten
 eski kayıtları siler. Asistan tanımına (`assistant_versions.definition`, sürümlenir) `api_write` (`off` | `approve`
 | `auto`) ve `api_auto_tools` eklendi; göç gerekmez (yoksa `off`).
+
+ARC (ADR-040 eki): tanıma `mcp_write_connections` (yazması açık bağlantıların kısa adları) eklendi; göç gerekmez. Anahtar
+yoksa `mcp_write` seçili bütün bağlantılar içindir ve parmak izi değişmez; boş liste yazılır ve "hiçbiri" demektir.
 
 ## Ajan değerlendirmesi ve ortamlar (göç 0040, ADR-047)
 
@@ -1438,6 +1488,22 @@ CREATE TABLE api_operations (                         -- RLS + FORCE, hisar_ro k
 );
 ```
 
+## Bağlantı sağlığı ve bırakılan uç adları (göç 0132, ARC, ADR-051 eki)
+
+```sql
+ALTER TABLE mcp_connections, api_operations           -- connections; RLS ve kiracı süzgeci tablodan
+  ADD health text NOT NULL DEFAULT 'unknown' CHECK (health IN ('unknown', 'ok', 'slow', 'unreachable', 'auth_failed')),
+  ADD health_reason text (kısa kod: [a-z0-9_]{1,60}), ADD health_latency_ms integer (≥ 0), ADD health_checked_at;
+ALTER TABLE api_operations  ADD health_source text CHECK (health_source IN ('check', 'use'));
+ALTER TABLE api_connections ADD retired_names text[] NOT NULL DEFAULT '{}';
+```
+
+- Yalnızca son sonuç tutulur (geçmiş yok). Ham yanıt, hata metni ve adres saklanmaz. Sağlık yazımı `updated_at`'i
+  değiştirmez; işlemde yalnızca görülen tanım (ad, yöntem, yol, parametre, gövde) hâlâ geçerliyse yazılır.
+- REST bağlantısının kendi durumu saklanmaz: denenmiş uçlarının en kötüsünden türetilir.
+- `retired_names`: anlamı değişen ya da silinen ucun eski adı; o bağlantıda bir daha verilmez.
+- `api_operations.params` öğesi isteğe bağlı `example` taşıyabilir (denetimin örnek değeri; modele gitmez).
+
 ## Kurum araç kuralları (göç 0042, ADR-049)
 
 ```sql
@@ -1536,7 +1602,7 @@ CREATE TABLE task_events (                          -- harness; RLS + FORCE, his
 ```sql
 CREATE TABLE task_auto_writes (                     -- harness; RLS + FORCE, hisar_ro kapalı; 8 gün (retention)
   tenant_id, id, task_id (agent_tasks'a FK, ON DELETE CASCADE), run_id, connection, tool,
-  args_hash (araç + argümanların SHA-256 özeti), ok (NULL: sürüyor), created_at, PRIMARY KEY (tenant_id, id)
+  args_hash (araç + argümanların SHA-256 özeti), ok (NULL: sürüyor ya da cevap gelmedi, CY2), created_at, PRIMARY KEY (tenant_id, id)
 );
 ```
 
@@ -1557,7 +1623,9 @@ CREATE TABLE store_migrations (v);                                    -- paketin
 Hepsi RLS + FORCE, hisar_ro kapalı. Görev belleğinin ad alanı `task.<görev kimliği>`; görev silinince gider.
 
 **AM5 (göç 0080, ADR-084):** Store'un anlamsal dizini; aynı kiracı ayrımı. Kullanıcı ve asistan belleği ad alanı kiracıyı
-içerir (store anahtarı kiracı içermez).
+içerir (store anahtarı kiracı içermez). Kişinin ayar kaydı (`user_settings.<kurum>.<kişi özeti>`, anahtar `settings`):
+`{off, general_chat, reasoning_effort}`; ilk ikisi bellek tercihi, `reasoning_effort` genel sohbette düşünme seviyesi
+(GDS; yok ya da null → kurumun seçimi). Yazma alan alan birleşir; süresi dolmaz, üye silinince gider. Göç yok.
 
 ```sql
 CREATE TABLE store_vectors (prefix, key, field_name, embedding vector(1024), created_at, updated_at,
@@ -1625,7 +1693,8 @@ change_requests.kind += 'resource_delete'                                      -
   anlamı aynen; boş = kurumdaki herkes), `view_groups` görür, `edit_groups` düzenler, `delete_groups` siler. Kurulu
   ajan, bağlantı ve seste yalnızca `allowed_groups`. Değerler grup yolu (`departman/finans`). Hangi tablonun hangi
   sütunu tek kayıt defterinde: `hisar_core/resource_access.py` `RESOURCES`; kural da orada (saf, veritabanına
-  dokunmaz). Grup silmede sayım ve temizlik (yol ve alt yolları) her tabloda sahibi modülün `GroupReferences`
+  dokunmaz). Kişisel proje bu kuralın dışındadır: defterde yoktur, paylaşımı `project_shares`'tedir (ANAYASA §7.18 ›
+  Kişisel kayıt). Grup silmede sayım ve temizlik (yol ve alt yolları) her tabloda sahibi modülün `GroupReferences`
   adaptörüyle (`modules/<modül>/adapters/pg_group_refs.py`), platformun işleminde.
 - **Parça süzgeci:** `chunks.acl_groups` = koleksiyonun dört kademesinin birleşimi (`allowed_groups` boşsa boş).
   Yazan yer tek (`VectorIndex`: koleksiyon güncellemesi, grup silme temizliği, alım işi). Arama SQL'i değişmedi;
@@ -1679,3 +1748,27 @@ GRANT UPDATE (timezone) ON tenants TO hisar_app;                                
 - Değişiklik `tenant.timezone_changed` denetim kaydı ve `platform.tenant_timezone_changed` olayı; harness tüketicisi
   (`harness.on_tenant_timezone_changed`, portal-api) kurumun bütün görevlerinin DBOS cron kaydını yeni dilimle kurar.
 
+## Yazma çağrısının "başladı" işareti (göç 0133, CY, ADR-046 eki)
+
+```sql
+ALTER TABLE mcp_pending_actions ADD started_at timestamptz;   -- harness; RLS + FORCE ve yetkiler tablodan
+```
+
+- Dış sisteme giden çağrının hakkı: çağrıdan hemen önce tek `UPDATE` ile, yalnızca `approved` satırda ve bir kez dolar
+  (`PendingActions.start`). Dolu işlem bir daha çağrılmaz; kurtarılan koşu sonucun bilinmediğini söyler ve satırı
+  `failed` yapar. `failed` ve `started_at` boş: çağrı hiç yapılmadı.
+- **Onaysız yazma** (API `auto` kipi, `record_auto`) satırını çağrıdan önce `approved` ve `started_at` dolu yazar;
+  arka plan ve thread koşusunda `thread_id` + `tool_call_id` ile tekildir. Karttan `created_at = decided_at` ile ayrılır
+  (aynı işlemde yazılır; kartın kararı hep sonraki işlemde). `arguments` hiç yazılmaz.
+- Göçten önceki satırlarda NULL (değer yazılmaz): başlayıp başlamadığı bilinmez.
+
+### Çağrının sonucu (göç 0134, CY2)
+
+```sql
+ALTER TABLE mcp_pending_actions ADD outcome text CHECK (outcome IN ('done', 'error', 'no_reply'));
+```
+
+- `done`: yapıldı (`status` `approved`). `error`: sistem hata döndü (`failed`). `no_reply`: cevap gelmedi ya da koşu
+  kesildi, işlem yapılmış olabilir (`failed`). Boş: başlamadı, sürüyor ya da göçten önceki satır.
+- Tek yönlü (`PendingActions.finish`): `done` ve `error` değişmez; `no_reply` yalnız boşa yazılır, geç gelen gerçek sonuç
+  onun yerine geçer. Koşu kesilince (`interrupt_writes`) yalnız o koşunun başlattığı satırlar `no_reply` olur.

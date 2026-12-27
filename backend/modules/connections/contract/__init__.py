@@ -12,7 +12,7 @@ hepsi buradan `X as X` ile dışa açık, diğer modüller yalnızca `modules.co
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
@@ -50,7 +50,9 @@ from modules.connections.contract.rules import applies as applies
 from modules.connections.contract.rules import condition_holds as condition_holds
 from modules.connections.contract.rules import evaluate as evaluate
 from modules.connections.contract.services import ApiConnections as ApiConnections
+from modules.connections.contract.services import ApiOperations as ApiOperations
 from modules.connections.contract.services import ConnectionAccess as ConnectionAccess
+from modules.connections.contract.services import ConnectionHealth as ConnectionHealth
 from modules.connections.contract.services import McpConnections as McpConnections
 from modules.connections.contract.services import McpLookup as McpLookup
 from modules.connections.contract.services import McpOAuthLinks as McpOAuthLinks
@@ -61,8 +63,11 @@ from modules.connections.contract.values import (
     ApiSourceKind,
     ConnectionKind,
     ConnectionStatus,
+    HealthSource,
+    HealthStatus,
     IdentityMode,
     ProvisionStatus,
+    RuleOutcome,
 )
 from modules.connections.contract.values import OperationKind as OperationKind
 
@@ -75,6 +80,13 @@ TOOL_OVERHEAD_TOKENS = 20
 # MCP aracı hata kodları (araç okuma ve çağırma; harness da kullanır): tek tanım
 MCP_UNREACHABLE = ("mcp_unreachable", 502, "MCP sunucusuna ulaşılamadı ya da araçları okunamadı")
 MCP_USER_AUTH_REQUIRED = ("mcp_user_auth_required", 409, "Bu bağlantı için önce kendi hesabını bağla")
+# Geçidin MCP çağrısını kestiği süre (sn): sunucu kaydı bunu yazar, harness kendi sınırını bunun üstüne çıkarmaz (CY2);
+# geçit önce keserse cevapsızlık sıradan hatadan ayrılamaz
+MCP_CALL_TIMEOUT_S = 30
+# Araç sonucunun `_meta`'sı: köprü isteği gönderdi, sistemden cevap alamadı (işlem yapılmış olabilir). Yalnızca
+# `isError` ile ve tam bu değerle anlamlı; başka değer yok sayılır
+MCP_OUTCOME_META = "hisar/outcome"
+MCP_NO_REPLY = "no_reply"
 
 
 
@@ -94,6 +106,7 @@ class McpServer:
     identity_mode: IdentityMode = IdentityMode.TENANT
     user_server_name: str | None = None   # karma kipte yazma araçlarının sunucusu (kullanıcı kimliği)
     allowed_groups: tuple[str, ...] = ()  # kullanabilen gruplar (YT3 K9): boş = herkes; dışındakine araç verilmez
+    created_at: datetime | None = None    # bağlantı ne zaman kuruldu (aynı kısa adla yeniden kurulan ayırt edilir)
 
     def server_for(self, *, write: bool) -> str:
         """Aracın çağrıldığı LiteLLM sunucusu: karma kipte yazma kullanıcı kimliğiyle ikinci sunucudan."""
@@ -175,6 +188,17 @@ class CatalogServer:
 
 
 @dataclass(frozen=True)
+class Health:
+    """Son denetimin ya da kullanımın sonucu (ARC): yalnızca durum, kısa neden kodu, süre ve zaman. Ham yanıt ya da hata
+    metni hiçbir yerde saklanmaz."""
+    status: HealthStatus = HealthStatus.UNKNOWN
+    reason: str | None = None                # kısa kod: küçük harf, rakam, alt çizgi
+    latency_ms: int | None = None
+    checked_at: datetime | None = None       # yazarken yok sayılır: zamanı veritabanı verir
+    source: HealthSource | None = None       # yalnızca REST işleminde
+
+
+@dataclass(frozen=True)
 class McpConnection:
     id: UUID
     slug: str
@@ -198,6 +222,8 @@ class McpConnection:
     catalog_subject: str | None = None     # araç listesini kendi hesabıyla okuyan yönetici (kullanıcı / karma kip)
     allowed_groups: tuple[str, ...] = ()   # kullanabilen gruplar (YT3 K9); yönetim connections.manage'de
     provision_status: ProvisionStatus = ProvisionStatus.READY
+    health: Health = Health()              # MCP bağlantısının durumu; REST'te uçlarından türetilir
+    operation_count: int | None = None     # yalnızca REST; None: uçları okunmadı (`health` da türetilmedi)
 
     # Kimlik kipi kararları (ADR-072): çağıranlar `identity_mode`'u karşılaştırmaz.
     def links_users(self) -> bool:
@@ -250,6 +276,41 @@ class ApiDetail:
     spec_title: str | None
     spec_version: str | None
     operations: list[Any]                # domain/api_tools.Operation
+    health: dict[str, Health] = field(default_factory=dict[str, Health])     # işlem adı → son görülen durum
+
+
+@dataclass(frozen=True)
+class ConnectionCheck:
+    """"Şimdi denetle"nin sonucu (ARC)."""
+    connection: McpConnection
+    operations: dict[str, Health] = field(default_factory=dict[str, Health])     # REST: işlem adı → şimdiki durum
+    skipped: dict[str, str] = field(default_factory=dict[str, str])      # çağrılmayan işlem → kısa neden kodu
+    unfinished: int = 0                  # süre yetmediği için denenmeyen işlem; durumları değişmedi
+    measured: bool = True                # False: geçit sonuç bildirmedi, bağlantının durumu değişmedi
+
+
+@dataclass(frozen=True)
+class RuleResult:
+    """Adı bırakılan uca bağlı kural ve ona ne olduğu."""
+    id: UUID
+    name: str
+    effect: str
+    outcome: RuleOutcome
+
+
+@dataclass(frozen=True)
+class SavedOperation:
+    operation: Any                       # domain/api_tools.Operation
+    health: Health
+    renamed_from: str | None             # eski (ya da eklemede istenen) ad; ad değişmediyse None
+    rules: tuple[RuleResult, ...]
+    warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class RemovedOperation:
+    name: str
+    rules: tuple[RuleResult, ...]
 
 
 @dataclass(frozen=True)

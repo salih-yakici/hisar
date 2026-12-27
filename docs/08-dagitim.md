@@ -346,7 +346,7 @@ değişikliğin ona geçmesi için asistan yeniden yayınlanır.
   | Uygulama | Süreç | Kuyruk / zamanlanmış iş |
   |---|---|---|
   | `hisar-ingest` | ingest-worker | `knowledge.ingest` (kiracı başına bölümlü); `knowledge.sweep_objects`, `connections.embed_tools`, `conversations.question_topics`, `conversations.retention`, `conversations.sweep_images` (saatlik, GR), `sandbox.sweep_objects` |
-  | `hisar-portal` | portal-api (süreç içi) | `evaluation.eval` (kiracı başına bölümlü; ayırma koşulu ANAYASA §16), `platform.notify` (e-posta, alıcı başına iş), `portal.events` (olay tüketicileri), `connections.team` (takım izni ve bağlantı açma, kurum başına sıralı), `harness.tasks` (otonom görev tetikleri); `platform.idempotency_retention`, `platform.dbos_retention`, `platform.dangling_references`, `connections.refresh_tools`, `inference.reconcile_models` (5 dk; LiteLLM = `models.toml`, katalog dışı model silinir, ADR-057) |
+  | `hisar-portal` | portal-api (süreç içi) | `evaluation.eval` (kiracı başına bölümlü; ayırma koşulu ANAYASA §16), `platform.notify` (e-posta, alıcı başına iş), `portal.events` (olay tüketicileri), `connections.team` (takım izni ve bağlantı açma, kurum başına sıralı), `harness.tasks` (otonom görev tetikleri); `platform.idempotency_retention`, `platform.dbos_retention`, `platform.dangling_references`, `connections.refresh_tools`, `connections.check_health` (5 dk; süresi gelen MCP bağlantılarını yoklar, araç çağırmaz), `inference.reconcile_models` (5 dk; LiteLLM = `models.toml`, katalog dışı model silinir, ADR-057) |
   | `hisar-webhook` | webhook-worker | `harness.webhook` (yeniden deneme dayanıklı uykuyla) |
   | `hisar-runs` | runs-worker | `harness.runs` (arka plan koşuları); `harness.retention` (koşu, çalıştırma, checkpoint, üretilen dosya ve webhook kayıtları); `harness.events`: `harness.on_thread_deleted`, `harness.on_installation_removed` (MP) |
 
@@ -374,6 +374,12 @@ değişikliğin ona geçmesi için asistan yeniden yayınlanır.
   (`agent_concurrency`) Redis'te ortak. Kuyruk Redis'te değil (DBOS).
 - **Araç kataloğu**: portal-api saatte bir süresi dolan bağlantıları (`mcp_catalog_refresh_h`) listeler; ingest-worker
   dakikada bir gömmesi eksik araçları gömer.
+- **Bağlantı sağlığı (ARC)**: portal-api 5 dakikada bir uyanır, süresi gelen onaylı MCP bağlantılarını geçidin araç
+  listesiyle yoklar (kurum başına `connection_health_interval_min`, 0 = kapalı). REST uçlarını yalnızca "Şimdi denetle"
+  ve gerçek kullanım ölçer; denetim api-bridge'den ve mcp-egress'ten geçer, api-bridge ucun sağlık sütunlarını yazar
+  (yeni veritabanı yetkisi gerekmez). **Dağıtım:** portal-api, api-bridge, agent-service ve runs-worker birlikte kurulur
+  (ARC adım 3, 4, 6). Göç 0132 önce koşar: yeni api-bridge ve portal-api sağlık sütunlarını okur ve yazar. Uç düzenleme
+  açılmışken eski api-bridge kalırsa kapatılan uç, süren koşuda çalışabilir.
 
 ### Web araması (WA, ADR-107)
 
@@ -1078,6 +1084,36 @@ yaratma, `sandbox-image` içindeki `docker save`) yeni kodu boşaltmasız devrey
   etiket zaten eski imajda olduğu için `make up-app-nobuild`; duraklatılmış zamanlamalar kayıttan
   (`python3 host/drain_state.py --file .drain-state.json schedules | make jobs-resume`), sonra kaydı sil
   (`python3 host/drain_state.py --file .drain-state.json delete`).
+
+**Sistem başına yazma izni (ARC, ADR-040 eki).** agent-service ve runs-worker portal-api'den önce güncellenir ya da üçü
+birlikte durdurulur: eski harness yeni alanı tanımaz, yalnızca `mcp_write`'a bakar ve seçili bütün sistemlere yazma
+verir. Aynı nedenle ARC öncesi sürüme dönmek daraltılmış izni genişletir. Geri almadan **önce**, yeni sürüm çalışırken
+listesi bütün sistemlerini kapsamayan asistanlar bulunur (yazmaz; taslak ile üretim ve test sürümleri):
+
+```bash
+cd infra && docker compose exec -T postgres psql -U hisar -d hisar <<'SQL'
+WITH kullanilan AS (
+  SELECT a.tenant_id, a.slug, 'taslak' AS yer, a.definition AS d FROM assistants a
+  UNION ALL
+  SELECT a.tenant_id, a.slug, CASE WHEN v.version = a.published_version THEN 'üretim' ELSE 'test' END, v.definition
+    FROM assistants a
+    JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
+                             AND v.version IN (a.published_version, a.test_version)
+)
+SELECT t.slug AS kurum, k.slug AS asistan, k.yer, k.d->'mcp' AS sistemler, k.d->'mcp_write_connections' AS yazmaya_acik
+  FROM kullanilan k JOIN tenants t ON t.id = k.tenant_id
+ WHERE (k.d->>'mcp_write')::boolean AND jsonb_typeof(k.d->'mcp_write_connections') = 'array'
+   AND NOT (k.d->'mcp_write_connections') @> (k.d->'mcp')
+ ORDER BY 1, 2, 3;
+SQL
+```
+
+Çıkan her asistanda yazma tümüyle kapatılıp yayınlanır (test sürümü de), sorgu sıfır satır dönene kadar yinelenir; sonra
+geri alınır. Kapalı yazma (`mcp_write: false`) eski sürümde de kapalıdır. Eski, listesiz sürümler etkilenmez.
+
+**İkinci onaydan sonra sürdürme (CY2).** CY2 öncesi portal-api `harness.resume_task` işini tanımaz: geri almadan **önce**
+bekleyen işler yeni sürümün portal-api'sinde bitirilir (› Kuyruk boşaltma). Kalan iş yazma yapmaz; kart süresi dolana
+kadar bekler.
 
 ## Nesne deposu (RustFS, ADR-028; H15)
 

@@ -1,6 +1,7 @@
 """Ajan çalıştırmasının girdisi ve çıktısı (docs/03 › Asistan isteği)."""
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -47,6 +48,7 @@ class ProposedAction:
     catalog: str | None = None    # katalog kartı ve sunucu başlığı (onay kartının okunur adı; yalnızca portal)
     title: str | None = None
     four_eyes: bool = False       # kurum kuralı ikinci onay istedi (KK-B): kart "İkinci onaya gönder" olur
+    outcome_unknown_before: bool = False     # aynı işlemin önceki denemesine cevap gelmedi (CY2): kart uyarır
 
 
 @dataclass(frozen=True)
@@ -80,6 +82,7 @@ class AgentResult:
     pending_action: ProposedAction | None = None   # onay bekleyen yazma (ADR-040), koşu başına en çok bir
     decision: ActionDecision | None = None         # bu turda uygulanan onay / ret
     executed_write: bool = False                   # koşu ya da alt koşuları bir yazmayı yürüttü (YI K6); iç alan
+    unknown_write: bool = False                    # sonucu bilinmeyen yazma var (CY); iç alan, `executed_write` gibi
     files: list[Any] = field(default_factory=list[Any])      # sandbox'ta üretilip teslim edilen dosyalar (ADR-042)
     sandbox: str | None = None                     # kullanıldıysa yalıtım: gvisor | runc-dev
     # Kayıt kipi (ADR-047, yalnızca portal sohbet anahtarı + değerlendirme): okunan bağlı sistem yanıtları
@@ -89,6 +92,8 @@ class AgentResult:
     retries: int = 0
     fallback_used: bool = False
     turn_limited: bool = False
+    # Biten arka plan koşusunun durumunu siler; sonucu kaydeden (`RunService`) kayıttan sonra çağırır (CY); iç alan
+    release: Callable[[], Awaitable[None]] | None = None
 
 
 def conversation(messages: object) -> list[dict[str, Any]]:

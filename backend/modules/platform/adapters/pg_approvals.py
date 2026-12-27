@@ -106,10 +106,11 @@ class PgApprovals:
                 await self._jobs.enqueue(notify_job(self._t, Notice.CHANGE_REQUESTED, str(request.id), user_id))
         return PendingApprovalError(request)
 
-    async def get(self, request_id: UUID) -> ChangeRequest | None:
+    async def get(self, request_id: UUID, *, lock: bool = False) -> ChangeRequest | None:
         await self._expire()
-        row = (await self._s.execute(text(f"SELECT {_COLS} FROM change_requests WHERE tenant_id = :t AND id = :i"),
-                                     {"t": self._t, "i": request_id})).first()
+        row = (await self._s.execute(text(f"""
+            SELECT {_COLS} FROM change_requests WHERE tenant_id = :t AND id = :i{" FOR UPDATE" if lock else ""}"""),
+            {"t": self._t, "i": request_id})).first()
         return _row(row) if row else None
 
     async def list(self, *, pending: bool, limit: int = 100) -> list[ChangeRequest]:
@@ -121,9 +122,11 @@ class PgApprovals:
         return [_row(r) for r in rows]
 
     async def decide(self, request_id: UUID, status: ChangeStatus, decided_by: str, note: str | None) -> ChangeRequest:
-        request = await self.get(request_id)
+        request = await self.get(request_id, lock=True)
         if request is None:
             raise AppError("not_found", 404, "İstek bulunamadı")
+        if request.status != ChangeStatus.PENDING:
+            raise AppError("change_request_closed", 409, f"İstek zaten sonuçlanmış ({request.status})")
         await self._s.execute(text("""
             UPDATE change_requests SET status = :s, decided_by = :by, decision_note = :n, decided_at = now()
              WHERE tenant_id = :t AND id = :i AND status = 'pending'"""),

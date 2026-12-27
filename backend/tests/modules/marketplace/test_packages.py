@@ -64,6 +64,8 @@ def test_template_package_loads_and_seals_content_only():
      "reasoning_effort"),                           # RE: düşünme seviyesi kurumun asistanında
     ({"definition": {"model": "strong", "tools": ["calculate"], "voice": {"voice": "ebru", "reasoning_effort": "none"}}},
      "reasoning_effort"),
+    ({"definition": {"model": "strong", "tools": ["calculate"], "mcp": ["jira"], "mcp_write_connections": ["jira"]}},
+     "mcp_write_connections"),                      # ARC: hangi sisteme yazılacağı kurumun asistanında
     ({"config_schema": {"fields": [{"key": "a b", "type": "text", "label": "x"}]}}, "config_schema"),
     *[(_guarded(choice), GUARD_MESSAGE) for choice in GUARD_CHOICES],
 ])

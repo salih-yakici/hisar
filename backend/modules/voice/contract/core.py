@@ -27,6 +27,7 @@ from modules.voice.contract.values import (
 TRANSCRIPT_FORMATS = ("json", "text", "srt", "verbose_json", "vtt")      # OpenAI biçimleri (model ailesi daraltır)
 TIMESTAMP_GRANULARITIES = ("word", "segment")                          # yalnızca verbose_json ile
 DEFAULT_VOICE = "default"                                              # katalogda her zaman bulunan ses
+CALL_VOICE = "duru"                                                    # görüşme sesi (GSS; örnekli, for_family)
 
 
 @dataclass(frozen=True)
@@ -382,6 +383,11 @@ class Speech(Protocol):
     async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, *, preview: bool = False) -> AudioStream:
         """`preview`: onay bekleyen kurum sesi de (yalnızca portalın yönetici önizlemesi; genel API geçmez). Çıktıya
         kurumun filigranı gömülür ve seslendirme kaydı yazılır (S4b); ses tamamı hazır olunca tek parça döner."""
+        ...
+
+    async def listen(self, caller: ApiKeyIdentity, voice: str) -> AudioStream:
+        """"Dinle" (GSS): sabit metin; hazır seste katalog örneği, onaylı kurum sesinde filigranlı seslendirme. Kişi
+        başına saatlik sınır: rate_limited (429); unknown_voice (422; örneksiz ses dahil), voice_unavailable (409)."""
         ...
 
     async def synthesize_stream(self, caller: ApiKeyIdentity, request: SpeechRequest) -> AudioStream:

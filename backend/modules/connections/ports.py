@@ -9,11 +9,13 @@ from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
 
+from hisar_core.errors import AppError
 from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit
 from modules.connections.contract import (
     ConnectionKind,
     ConnectionStatus,
+    Health,
     IdentityMode,
     McpConnection,
     McpTool,
@@ -30,6 +32,10 @@ from modules.studio.contract import AssistantSlugs
 class McpRepository(Protocol):
     async def list(self) -> list[McpConnection]: ...
     async def get(self, connection_id: UUID) -> McpConnection | None: ...
+
+    async def lock(self, connection_id: UUID) -> McpConnection | None:
+        """Satırı işlem sonuna kadar kilitleyip okur: araç açma ile uç düzenleme birbirini bekler."""
+        ...
 
     async def create(self, slug: str, name: str, catalog_slug: str | None, url: str, hosting: str,
                      server_name: str, created_by: UUID | None, context: str | None = None,
@@ -76,6 +82,15 @@ class McpRepository(Protocol):
         ...
 
     async def set_note(self, connection_id: UUID, note: str | None) -> None: ...
+
+    async def set_health(self, connection_id: UUID, health: Health) -> None:
+        """Yalnızca sağlık sütunları; `updated_at` değişmez."""
+        ...
+
+    async def forget_auth_failure(self, connection_id: UUID) -> None:
+        """Kimlik yenilendi: `auth_failed` durumu `unknown` olur (zamanı da silinir), ötekiler kalır."""
+        ...
+
     async def set_allowed_groups(self, connection_id: UUID, groups: tuple[str, ...]) -> None: ...
     async def delete(self, connection_id: UUID) -> None: ...
 
@@ -119,6 +134,37 @@ class ApiConnectionRepository(Protocol):
 
     async def operations(self, connection_id: UUID) -> list[Operation]: ...
 
+    async def add_operation(self, connection_id: UUID, op: Operation) -> None: ...
+
+    async def replace_operation(self, connection_id: UUID, name: str, op: Operation, *, keep_health: bool) -> None:
+        """Sırası korunur; `keep_health` değilse durum `unknown` olur."""
+        ...
+
+    async def remove_operation(self, connection_id: UUID, name: str) -> None: ...
+
+    async def retired_names(self, connection_id: UUID) -> tuple[str, ...]: ...
+
+    async def retire_name(self, connection_id: UUID, name: str) -> None:
+        """Ad bu bağlantıda bir daha verilmez."""
+        ...
+
+    async def operations_health(self, connection_id: UUID) -> dict[str, Health]:
+        """İşlem adı → son görülen durum."""
+        ...
+
+    async def health_by_connection(self) -> dict[UUID, list[Health]]:
+        """Kurumun bütün REST işlemlerinin durumu, bağlantıya göre (uçsuz bağlantı yok)."""
+        ...
+
+    async def record_health(self, connection_id: UUID, seen: Operation, health: Health, *, every_s: int) -> bool:
+        """Yalnızca sağlık sütunları, tek koşullu yazım: işlem hâlâ `seen`'in adı, yöntemi, yolu, parametreleri ve
+        gövdesindeyse; durum değiştiyse ya da son yazım `every_s`'ten eskiyse. Yazıldı mı döner."""
+        ...
+
+    async def forget_auth_failure(self, connection_id: UUID) -> None:
+        """Kimlik yenilendi: `auth_failed` işlemler `unknown` olur, ötekiler kalır."""
+        ...
+
     async def set_secret(self, connection_id: UUID, auth: str, auth_name: str | None,
                          secret_enc: str | None) -> None: ...
 
@@ -152,6 +198,21 @@ class ConnectionsUnit(Protocol):
 ConnectionsScope = Callable[[UUID], AbstractAsyncContextManager[ConnectionsUnit]]
 
 
+class RateLimiter(Protocol):
+    """`hisar_core.ratelimit.RedisRateLimiter`; Redis yanıt vermezse istisna yükselir."""
+
+    async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
+        """Sayacı artırır; sınır içindeyse True."""
+        ...
+
+
+@dataclass(frozen=True)
+class ApiCheck:
+    """Köprünün denetim özeti: yanıt gövdesi yok, durumlar veritabanında."""
+    skipped: dict[str, str]     # çağrılmayan işlem → kısa neden kodu
+    unfinished: int             # süre yetmedi, denenmedi
+
+
 class ApiBridge(Protocol):
     """api-bridge (ADR-051): REST API'yi MCP sunucusu olarak sunan iç servis. LiteLLM'e kaydedilecek adres ve
     bağlantı belirteci; çıkış vekilinden spec indirme ve okuma işlemini deneme."""
@@ -164,6 +225,16 @@ class ApiBridge(Protocol):
 
     async def try_operation(self, tenant_id: UUID, connection_id: UUID, name: str,
                             arguments: dict[str, Any]) -> tuple[str, bool]: ...
+
+    async def check(self, tenant_id: UUID, connection_id: UUID) -> ApiCheck:
+        """Okuyan GET uçlarını kayıtlı örnekleriyle dener, durumlarını yazar."""
+        ...
+
+
+@dataclass(frozen=True)
+class GatewayProbe:
+    outcome: str                # LiteLLM `server_outcomes` durumu (ok, timeout, internal …)
+    latency_ms: int
 
 
 class McpGateway(Protocol):
@@ -196,6 +267,15 @@ class McpGateway(Protocol):
 
     async def list_tools(self, server_name: str) -> list[McpTool]:
         """Sunucunun araçları (MCP protokol ucu: readOnlyHint korunur). Ulaşılamazsa AppError(mcp_unreachable)."""
+        ...
+
+    async def probe(self, server_name: str, timeout_s: float) -> GatewayProbe:
+        """Sağlık yoklaması: araç listesi istenir, araç çağrılmaz. Geçit sunucu için sonuç bildirmediyse ya da süre
+        dolduysa AppError(mcp_unreachable): sunucunun durumu bilinmiyor."""
+        ...
+
+    async def probe_as(self, server_name: str, server_id: str, subject: str, timeout_s: float) -> GatewayProbe:
+        """`probe`, kullanıcının kendi belirteciyle; bağlı değilse AppError(mcp_user_auth_required)."""
         ...
 
     async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:
@@ -252,6 +332,15 @@ class ApiTarget:
     auth: str                   # none | bearer | api_key_header | api_key_query | basic
     auth_name: str | None
     secret: str | None
+    active: bool = False        # bağlantı onaylı ve kurulu
+
+
+@dataclass(frozen=True)
+class ApiCall:
+    """Tek ucun çağrı bilgisi: bağlantı, açık liste ve uç aynı sorgudan."""
+    target: ApiTarget
+    operation: Operation
+    opened: bool                # uç sınıfının açık listesinde (okuma `enabled_tools`, yazma `write_tools`)
 
 
 @dataclass(frozen=True)
@@ -266,9 +355,22 @@ class ApiStore(Protocol):
 
     async def operations(self, tenant_id: UUID, connection_id: UUID) -> list[Operation]: ...
 
+    async def call(self, tenant_id: UUID, connection_id: UUID, name: str) -> ApiCall | None: ...
+
+    async def record_health(self, tenant_id: UUID, connection_id: UUID, seen: Operation, health: Health, *,
+                            every_s: int) -> bool:
+        """`ApiConnectionRepository.record_health` ile aynı koşullu yazım."""
+        ...
+
+
+class NoReplyError(AppError):
+    """İstek gönderildi, cevap gelmedi: sistem işlemi yapmış olabilir. Kod ve durum gitmeyen istekle aynı."""
+
 
 class ApiCaller(Protocol):
-    async def send(self, request: Request, target: ApiTarget, timeout_s: float, max_bytes: int) -> ApiResponse: ...
+    async def send(self, request: Request, target: ApiTarget, timeout_s: float, max_bytes: int) -> ApiResponse:
+        """Cevap alınamazsa AppError; istek gönderildikten sonraysa `NoReplyError`."""
+        ...
 
     async def fetch(self, url: str, max_bytes: int) -> bytes: ...
 

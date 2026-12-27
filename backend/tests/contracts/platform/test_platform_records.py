@@ -4,7 +4,8 @@ dünyası) ve Postgres kapsamına (`PgUserRepository`, `PgTenantRepository`, `Pg
 
 Kullanıcı tarafı — modüllerin dayandığı davranış:
 - Members (conversations, harness, studio): kişi yalnızca kendi kurumunda bulunur (başka kurumun kişisi None);
-  liste kurumun üyeleri (yönetici bildirimi, işlemi yapan kişi).
+  liste kurumun üyeleri (yönetici bildirimi, işlemi yapan kişi). Proje paylaşımı (PPY): kimlikle e-posta, bilinen
+  grup yolu ve arama yalnızca kendi kurumundan; arama e-postanın `@` öncesinde ve grup yolunda, jokersiz, sınırlı.
 - TenantAccount (connections, conversations, harness): kurum kaydı kendi kimliği ve kısa adıyla, LiteLLM takımı ve
   saat dilimi aynı işlemde okunur; yazımlar işlemle birlikte geri alınır.
 - Idempotency (connections, knowledge; `Idempotency-Key`, §5): yeni anahtar ayrılır (None), aynı gövdeyle süren
@@ -19,6 +20,7 @@ from sqlalchemy import text
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
+from hisar_core.identity import Role
 from modules.platform.contract import Idempotency, Members, TenantAccount, TenantStatus
 
 
@@ -35,6 +37,39 @@ async def test_members_are_tenant_scoped(scope):
         assert await members.get_by_subject(f"yok-{uuid4()}") is None
         assert scope.subject() in {u.subject for u in await members.list()}
         assert all(u.tenant_id == scope.acme for u in await members.list())
+
+
+async def test_members_share_lookup_is_narrow_and_tenant_scoped(scope):
+    tag = uuid4().hex[:8]
+    async with scope.scope(scope.globex) as uow:
+        foreign = await uow.users.create(f"kc-{tag}-g", f"{tag}-ayse@globex.test", Role.MEMBER, (f"{tag}/gizli",))
+    async with scope.scope(scope.acme) as uow:
+        made = [await uow.users.create(f"kc-{tag}-{n}", f"{tag}-{n}@acme.test", Role.MEMBER, groups)
+                for n, groups in (("ayse", (f"{tag}/finans/muhasebe",)), ("ali_can", ()), ("alixcan", ()))]
+    try:
+        async with scope.scope(scope.acme) as uow:
+            members: Members = uow.users
+            ayse, ali, _ = made
+            assert await members.emails([ayse.id, foreign.id, uuid4()]) == {ayse.id: ayse.email}
+            assert await members.emails([]) == {} and await members.known_groups([]) == frozenset()
+            wanted = [f"{tag}/finans", f"{tag}/finans/muhasebe", f"{tag}/fin", f"{tag}/gizli"]     # önek değil, segment
+            assert await members.known_groups(wanted) == {f"{tag}/finans", f"{tag}/finans/muhasebe"}
+            found = await members.search(f"{tag}-AY", 10)                          # başka kurumun Ayşe'si yok
+            assert found.people == ((ayse.id, ayse.email),) and found.groups == ()
+            assert (await members.search(f"{tag}-ali_can", 10)).people == ((ali.id, ali.email),)   # `_` joker değil
+            for wild in ("%", "_%", "\\%"):
+                assert (await members.search(f"{tag}{wild}", 10)).people == ()
+            assert (await members.search("@acme.test", 10)).people == ()             # alan adıyla herkes dökülmez
+            assert (await members.search(ayse.email, 10)).people == ((ayse.id, ayse.email),)
+            assert len((await members.search(tag, 2)).people) == 2
+            assert (await members.search(f"{tag}/FİNANS", 10)).groups == (f"{tag}/finans", f"{tag}/finans/muhasebe")
+            assert (await members.search(f"{tag}/gizli", 10)).groups == ()
+    finally:
+        async with scope.scope(scope.acme) as uow:
+            for user in made:
+                await uow.users.delete(user.id)
+        async with scope.scope(scope.globex) as uow:
+            await uow.users.delete(foreign.id)
 
 
 async def test_tenant_account_reads_own_record_and_writes_roll_back(scope):

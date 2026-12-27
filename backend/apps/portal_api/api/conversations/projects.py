@@ -1,5 +1,6 @@
-"""Kişisel projeler (KPA, ADR-110): kullanıcının kendi projeleri — listele, aç, değiştir, sil. Yalnızca sahibi görür
-(kurum yöneticisi dahil başkası 404); kurumda kapalıysa 403 `projects_disabled`. Proje sohbeti genel sohbet ucunda."""
+"""Kişisel projeler (KPA, ADR-110; paylaşım PPY Ek 1): kendi projelerini listele, aç; projeyi oku (görüntüleyen),
+değiştir (düzenleyen), sil (sahip). Erişimi olmayan (kurum yöneticisi dahil) 404, yetkisi yetmeyen 403 `forbidden`;
+kurumda kapalıysa 403 `projects_disabled`. Proje sohbeti genel sohbet ucunda."""
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -38,13 +39,14 @@ async def get_project(project_id: UUID, principal: Principal = Depends(current_p
 @router.patch("/{project_id}", response_model=ProjectOut)
 async def update_project(project_id: UUID, body: ProjectPatchIn, principal: Principal = Depends(current_principal),
                          svc: Projects = Depends(get_project_service)):
-    """Değişen talimat yeniden denetlenir; yalnızca ad değişikliği denetlenmez."""
+    """Değişen talimat yeniden denetlenir; yalnızca ad değişikliği denetlenmez. Araya başka değişiklik girdiyse 409
+    `project_conflict`, hiçbir şey yazılmaz."""
     return ProjectOut.model_validate(await svc.update(principal, project_id, **body.model_dump()))
 
 
 @router.delete("/{project_id}", status_code=204)
 async def delete_project(project_id: UUID, principal: Principal = Depends(current_principal),
                          svc: Projects = Depends(get_project_service)):
-    """Proje ve sohbetleri silinir (geri alınamaz)."""
+    """Yalnızca sahip: proje ve kendi sohbetlerin silinir (geri alınamaz); başkalarının sohbetleri projesiz kalır."""
     await svc.delete(principal, project_id)
     return Response(status_code=204)

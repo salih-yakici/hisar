@@ -32,8 +32,9 @@ from modules.studio.contract import (
 from modules.studio.domain.assistant import clean_description, clean_name, found, slug_base, unique_slug
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.domain.template_update import apply_template
+from modules.studio.domain.write_request import requested_write
 from modules.studio.ports import StudioScope, StudioUnit
-from modules.studio.services.checks import check_auto_tools, check_delegates, check_guard, require_collections
+from modules.studio.services.checks import check_delegates, check_guard, checked_auto_tools, require_collections
 from modules.studio.services.skills import available_skills
 
 log = logging.getLogger("hisar.studio")
@@ -144,7 +145,6 @@ class AssistantDefinitionsService:
                 assert template is not None                   # yukarıda denetlendi
                 definition = template.definition
             definition = await self._validated(uow, actor, definition)
-            await check_auto_tools(uow, definition)
             slug = unique_slug(slug_base(name), await uow.assistants.slugs_like(slug_base(name)))
             await check_delegates(uow, definition, slug)
             assistant_id = await uow.assistants.create(
@@ -165,7 +165,6 @@ class AssistantDefinitionsService:
         async with self._scope(actor.tenant_id) as uow:
             current = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)
             definition = await self._validated(uow, actor, definition, current.definition)
-            await check_auto_tools(uow, definition)
             await check_delegates(uow, definition, current.slug)
             await require_collections(uow, ids)
             await uow.assistants.update(assistant_id, name, description, definition)
@@ -194,7 +193,6 @@ class AssistantDefinitionsService:
             if update.to_version != version:
                 raise AppError("template_update_stale", 409, "Şablonun daha yeni sürümü var; farkı yeniden aç")
             definition = await self._validated(uow, actor, update.proposed, assistant.definition)
-            await check_auto_tools(uow, definition)
             await check_delegates(uow, definition, assistant.slug)
             await uow.assistants.apply_template(assistant_id, version, definition)
             await uow.audit.append("assistant.template_applied", resource=str(assistant_id), actor_type="user",
@@ -224,17 +222,16 @@ class AssistantDefinitionsService:
 
     async def _validated(self, uow: StudioUnit, actor: Principal, definition: Definition,
                          previous: Definition | None = None) -> Definition:
+        """İstekteki tanım → saklanacak tanım; `previous`: kayıtlı taslak (yazma izni ve koruma ona göre)."""
         await check_guard(uow, actor.tenant_id, definition, previous)
         limits = await uow.effective_limits()
-        return definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
-                                    frozenset(await available_skills(uow, self._skills)),
-                                    await uow.mcp.approved_slugs(),
-                                    limits[Limit.MCP_PER_ASSISTANT], self._roles(actor.tenant_id),
-                                    max_prompt=limits[Limit.ASSISTANT_PROMPT_MAX_CHARS],
-                                    max_skills=limits[Limit.SKILLS_PER_ASSISTANT],
-                                    sampling_params=self._sampling(actor.tenant_id),
-                                    max_workflow=limits[Limit.PLAN_STEPS_PER_RUN],
-                                    reasoning=self._reasoning(actor.tenant_id))
+        clean = requested_write(definition, previous).validated(
+            limits[Limit.TOOLS_PER_ASSISTANT], frozenset(await available_skills(uow, self._skills)),
+            await uow.mcp.approved_slugs(), limits[Limit.MCP_PER_ASSISTANT], self._roles(actor.tenant_id),
+            max_prompt=limits[Limit.ASSISTANT_PROMPT_MAX_CHARS], max_skills=limits[Limit.SKILLS_PER_ASSISTANT],
+            sampling_params=self._sampling(actor.tenant_id), max_workflow=limits[Limit.PLAN_STEPS_PER_RUN],
+            reasoning=self._reasoning(actor.tenant_id))
+        return await checked_auto_tools(uow, clean, previous)
 
 
 def _listed(actor: Principal, a: Assistant) -> bool:

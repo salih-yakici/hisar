@@ -1,7 +1,7 @@
 /**
  * "Kiminle konuşuyorsun?" seçicisi: açık hedef (avatar, ad) düğmede; açılınca aranabilir liste (genel asistan önde,
  * sonra kişinin asistanları). Klavye: ↑ ↓ gezinir, Enter seçer, Esc kapatır. Yeni bağımlılık yok (combobox deseni).
- * Yazma alanının alt çubuğunda yuvarlak düğme; yer yukarıda olduğu için liste düğmenin üstüne açılır (GSA Kabul 1).
+ * Yazma kutusunun altında çerçevesiz düğme (GDS); yer yukarıda olduğu için liste düğmenin üstüne açılır (GSA Kabul 1).
  */
 import { useEffect, useId, useRef, useState } from "react"
 import type { KeyboardEvent, ReactNode } from "react"
@@ -87,7 +87,7 @@ export function TargetCombobox({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t("Kiminle konuşacağını seç")}
-        className="flex min-h-11 w-full max-w-56 min-w-0 items-center gap-1.5 rounded-full border bg-card py-1 pr-2.5 pl-1.5 text-left text-sm shadow-xs hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+        className="flex min-h-11 w-full max-w-56 min-w-0 items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1.5 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
       >
         {current?.avatar}
         <span className="truncate font-medium">{current?.label ?? t("Asistan seç")}</span>

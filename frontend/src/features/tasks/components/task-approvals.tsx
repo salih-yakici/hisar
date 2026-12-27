@@ -79,6 +79,7 @@ export function ApprovalItem({ approval: a }: { approval: TaskApproval }) {
           arguments: a.arguments,
           expires_at: a.expires_at ?? a.since,
           four_eyes: a.four_eyes,
+          outcome_unknown_before: a.outcome_unknown_before,
         }}
         autoResume
         decided={decided}

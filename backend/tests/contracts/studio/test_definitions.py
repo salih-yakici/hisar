@@ -13,6 +13,8 @@ Kullanıcı tarafı — portal (asistan ekranları), değerlendirme kurulumu ve 
 - erişim (kademe grupları) hemen geçerli: kullanır grubu dışındaki üye için asistan yok (404);
 - şablon güncellemesi: yeni sürüm yoksa `template_update_none` (404), eski sürüm numarasıyla
   `template_update_stale` (409); uygulanınca taslak ve şablon sürümü değişir, "şimdilik değil" o sürümü kapatır.
+  Gizli (`listed: false`) şablonda yeni sürüm de `template_update_none` (yetki denetimi önce); taslak, şablon sürümü,
+  kapatılan sürüm ve denetim kaydı değişmez. Şablon yeniden vitrine alınınca güncelleme geri gelir (SOS).
 
 Kullanıcı tarafı — harness (koşuda arama kipi, RM) şuna dayanır:
 - `Definition.retrieval_mode` ve `RetrievalMode` değerleri (`auto`, `routed`, `always`); anahtar yokken ve saklı değer
@@ -41,7 +43,9 @@ from dataclasses import replace
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
 
+from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from modules.inference.contract import ReasoningEffort, ReasoningSpec, SamplingName, SamplingParam
@@ -177,6 +181,52 @@ async def test_template_update_apply_and_dismiss(scope):
         assert _code(e) == ("template_update_none", 404)
         current = await new.get(owner, b.id)
         assert (current.template_version, current.template_dismissed_version) == (1, 2)
+
+
+async def _template_audits(scope, assistant_id) -> list[str]:
+    """Asistanın şablon güncellemesi denetim kayıtları, eskiden yeniye."""
+    if scope.fake:
+        return [a for t, a, r, _d in scope.world.audit
+                if (t, r) == (scope.acme, str(assistant_id)) and a.startswith("assistant.template_")]
+    async with tenant_session(scope.sessions, scope.acme) as s:
+        return list((await s.execute(text("""SELECT action FROM audit_log WHERE tenant_id = :t AND resource = :r
+                                              AND starts_with(action, 'assistant.template_') ORDER BY id"""),
+                                     {"t": scope.acme, "r": str(assistant_id)})).scalars())
+
+
+async def test_hidden_template_offers_no_update_until_listed_again(scope):
+    """SOS Kabul 4: gizli şablonda üç uç da 404 ve iz yok; `listed` geri gelince güncelleme ve kapatılan sürüm aynen."""
+    def catalog(version: int, listed: bool) -> AssistantDefinitionsService:
+        template = replace(V2["soz-satis"], version=version, listed=listed, verified=True)
+        return AssistantDefinitionsService(scope.scope, {"soz-satis": template})
+    old, hidden = AssistantDefinitionsService(scope.scope, V1), catalog(2, listed=False)
+    owner, member = scope.actor(), scope.actor(role=Role.MEMBER, subject="kc-uye")
+    async with made(scope) as m:
+        a = await old.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
+        m.track(scope.acme, a.id)
+        for actor, code in ((owner, ("template_update_none", 404)), (member, ("forbidden", 403)),
+                            (scope.actor(scope.globex), ("assistant_not_found", 404))):
+            for call in (hidden.template_update(actor, a.id), hidden.apply_template_update(actor, a.id, 2),
+                         hidden.dismiss_template_update(actor, a.id, 2)):
+                with pytest.raises(AppError) as e:
+                    await call
+                assert _code(e) == code
+        assert await hidden.get(owner, a.id) == a                            # taslak ve şablon sürümü aynı
+        assert await _template_audits(scope, a.id) == []
+
+        await catalog(2, listed=True).dismiss_template_update(owner, a.id, 2)
+        for svc in (catalog(3, listed=False), catalog(2, listed=True)):      # gizli; yeniden vitrinde ama kapatılmış
+            with pytest.raises(AppError) as e:
+                await svc.template_update(owner, a.id)
+            assert _code(e) == ("template_update_none", 404)
+        assert (await old.get(owner, a.id)).template_dismissed_version == 2
+        assert (await catalog(3, listed=True).template_update(owner, a.id)).to_version == 3
+        applied = await catalog(3, listed=True).apply_template_update(owner, a.id, 3)
+        assert applied.template_version == 3
+        assert await _template_audits(scope, a.id) == ["assistant.template_update_dismissed",
+                                                       "assistant.template_applied"]
+        for listed in (True, False):                                         # rozet vitrin düzenine bağlı değil
+            assert is_verified(applied, await catalog(3, listed=listed).templates(owner))
 
 
 async def test_retrieval_mode_for_harness(scope):

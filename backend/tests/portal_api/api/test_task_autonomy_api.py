@@ -95,6 +95,27 @@ async def test_request_four_eyes_and_apply(client, idp, world, mcp_gw, resolver,
     assert any(a == "task.level_raised" for tid_, a, _, _ in world.audit if tid_ == t.id)
 
 
+async def test_closed_autonomy_request_does_not_raise_the_level(client, idp, world, mcp_gw, resolver, scheduler,
+                                                               monkeypatch):
+    """Karar kademeyle aynı işlemde (CY2 K6): istek arada reddedildiyse kademe değişmez."""
+    from modules.harness.services.task_autonomy import TaskAutonomyService
+    t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver)
+    _eval(world, t, assistant)
+    world.add_user(t, "u-ikinci", role=Role.ADMIN)
+    r = await client.post(f"/tasks/{task['id']}/autonomy", json={}, headers=CSRF)
+    cr, apply = r.json()["change_request"], TaskAutonomyService.apply
+
+    async def late(self, actor, request):
+        async with self._scope(actor.tenant_id) as uow:
+            await uow.approvals.decide(request.id, "rejected", "u-baska", "olmaz")
+        await apply(self, actor, request)
+    monkeypatch.setattr(TaskAutonomyService, "apply", late)
+    await sign_in(client, idp, claims("u-ikinci"))
+    r = await client.post(f"/change-requests/{cr['id']}/approve", headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "change_request_closed")
+    assert not any(a == "task.level_raised" for tid_, a, _, _ in world.audit if tid_ == t.id)
+
+
 async def test_request_goes_stale_when_task_changes(client, idp, world, mcp_gw, resolver, scheduler):
     t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver)
     _eval(world, t, assistant)

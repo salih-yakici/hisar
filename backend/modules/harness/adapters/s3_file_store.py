@@ -45,6 +45,14 @@ class S3FileStore:
                                                    {"size": len(data), "assistant": assistant_slug, "by": user})
         return GeneratedFile(file_id, name, len(data), content_type)
 
+    async def run_files(self, tenant_id: UUID, run_id: UUID) -> list[GeneratedFile]:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = await s.execute(text("""
+                SELECT id, name, size, content_type FROM generated_files
+                 WHERE tenant_id = :t AND run_id = :r AND expires_at > now() ORDER BY created_at, id"""),
+                {"t": tenant_id, "r": run_id})
+            return [GeneratedFile(row.id, row.name, row.size, row.content_type) for row in rows]
+
     async def read_generated(self, key: str) -> bytes | None:
         """Çalıştırma API'sinde indirme (ADR-046): yalnızca generated/ öneki (agent-files politikası)."""
         if not key.startswith("generated/") or ".." in key:

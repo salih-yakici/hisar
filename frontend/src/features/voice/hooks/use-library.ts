@@ -8,7 +8,6 @@ import {
   designCandidates,
   deleteVoice,
   inviteVoiceOwner,
-  libraryQueryOptions,
   previewVoice,
   setVoiceAccess,
   updateVoice,
@@ -17,11 +16,12 @@ import {
 } from "../api"
 import type { VoiceProfile } from "../types"
 import { POLL } from "@/lib/query-timing"
+import { voiceLibraryQueryOptions } from "@/lib/voices/api"
 
 /** Rıza ya da onay bekleyen ses varken liste 10 sn'de bir yenilenir (ses sahibi kendi cihazında ilerler). */
 export const useLibrary = () =>
   useQuery({
-    ...libraryQueryOptions,
+    ...voiceLibraryQueryOptions,
     refetchInterval: (query) =>
       (query.state.data as VoiceProfile[] | undefined)?.some((v) => v.status === "consent_pending") ? POLL.slow : false,
   })

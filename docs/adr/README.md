@@ -123,6 +123,7 @@ geçerlidir; karar metinleri değişmez.
 | 107 | Asistanın web araması: platform anahtarlı Brave Search (WA, 2026-12-16) | geçerli |  |
 | 108 | Sunum motoru: `docgen` modülü ve `docgen-service` (SM, 2026-12-18) | geçerli | GY eki: kurum sunum anahtarı |
 | 109 | Planla-yürüt: canlı plan, sıralı alt görev yürütmesi (PY A0.1, 2026-12-18) | geçerli |  |
+| 110 | Kişisel proje alanı: proje = kalıcı talimat + sohbetler (KPA A4, 2026-12-20) | geçerli | Ek 1 (PPY): paylaşım, hazır prompt'lar |
 
 - **Eski adlar (EN planı, `505bebb2`):** `genel-asistan` → `general-assistant`, `skill_oku` → `read_skill`,
   `arac_ara` → `search_tools`, `asistana_sor` → `ask_assistant`, `hatirla` → `remember`, `tl_onayi.py` →
@@ -1007,6 +1008,22 @@ Güvenlik ağları: kaynak modelden değil pasajdan gelir; olmazsa olmaz ifade h
 birebir geçmeli (yoksa doğru kısa cevap kesin kontrolden düşer); düzenleyicide zaten olan soru elenir.
 Yerel 14B ölçümü: İK koleksiyonunda 5/5 öneri, 12–40 sn.
 
+**Ek (SOS, 2026-12-25; düz metin yoksa öteki parçalar; plan `docs/planlar/SOS.md` sürüm 1 @ 5b80b913, kayıt
+`docs/denetim/2026-12-25-sos.md`).** Yukarıdaki "≥ 120 karakter, tablo/dipnot hariç" kuralı tercih oldu, kesin süzgeç
+değil.
+
+- **Karar.** Koleksiyonlarda uygun düz metin varsa yalnızca o kullanılır (değişmedi). Hiç yoksa tablo, dipnotla başlayan
+  metin ve kısa parçalar kullanılır. 40 karakterden kısa parça modele gitmez. Hazır belge var ama yeterli metin yoksa
+  `eval_no_text` (422) döner ve model çağrılmaz; `eval_no_documents` yalnızca hazır belge yokken döner.
+- **Gerekçe.** Yalnızca tablolu belgesi olan asistanda öneri hiç çalışmıyor, ileti de yanlışlıkla "belge yok" diyordu.
+  Tablo parçası başlık satırını taşır; soru çıkarmaya elverişli olması beklenir, ölçülmedi.
+- **Reddedilenler.** Süzgeci kaldırıp yalnızca sıralamak: karışık koleksiyonda tablo, düz metnin yanına girer. Servisten
+  ikinci çağrı ve yeni parametre: sözleşmenin bütün uygulayıcılarını değiştirir, tek sorgu yeter.
+- **Sınır.** 40 ölçülmemiş, önerilen değerdir; uzunluk çizgi ve boşlukları da sayar. Tablodan gelen önerinin kalitesi
+  ölçülmedi.
+- **Geri dönüş koşulu.** Sunucu denemesinde tablodan gelen önerilerin çoğu yanlış satır ya da sütuna dayanırsa
+  yedek yol kapatılır (yalnızca düz metin; ötekilerde `eval_no_text`) ya da eşik ve istem ayrı işte ele alınır.
+
 **Geri dönüş koşulu.** Eşzamanlı koşu ihtiyacı web sürecini zorlarsa (yanıt süresi alarmı) işçi aynı imajla
 ayrı servise taşınır; master key ihtiyacı için yalnızca o servise verilir ve Z4 testi güncellenir.
 
@@ -1322,6 +1339,17 @@ sayılmaz. Kural profilden ve kurumun korumayı kapatmasından bağımsızdır. 
 metni denetlenir. Reddedilenler: `http` adresli resim (modelin ağa çıkması); yaptırımın yalnızca geçit katmanında
 olması (resim-tek istekte çağrılmaz, arızada açık); OCR. Geri dönüş: `--language-model-only` geri gelir, tablo
 silinir; ekranda resim kabulü kalkar. Plan `docs/planlar/GR.md`, kayıt `docs/denetim/2026-12-19-gr.md`.
+
+**Ek (GDS, 2026-12-20): genel sohbette kişinin düşünme seviyesi.** Portal genel sohbetinde kişi düşünme seviyesini
+kendisi seçer; seçim kişinin ayar kaydında (`store`, `user_settings` ad alanı, ADR-084 bellek tercihiyle aynı kayıt,
+ayrı alan `reasoning_effort`) kalıcı saklanır. Kurumun genel asistan ayarındaki seviye kişinin ön değeridir; kişi
+seçmediyse o, o da boşsa modelin varsayılanı uygulanır. Kişi değeri çağrıda rolün bugünkü listesiyle temizlenir;
+listede değilse kurum değeri uygulanır. Yalnızca portal kanalı ve kurum belirteçli portal anahtarı okur; ses, API,
+görev ve değerlendirme kanalları okumaz. Kurum üst sınırı yoktur (RE K2; TL 2026-12-20, K1); maliyeti, kurum sahibi
+koyduysa kişi başına aylık token sınırı (`user_monthly_tokens`, varsayılan 0 = sınırsız) sınırlar. Bu ek RE'nin "genel
+sohbet kapalı başlar" kararını kişi seçimiyle genişletir; başlangıç değeri değişmez. Reddedilenler: tarayıcıda saklama
+(cihaz başına), konuşma başına seçim, kurum tavanı. Geri dönüş: kişi seçimi kaldırılırsa alan okunmaz, kurum değeri
+uygulanır; kayıttaki alan üye silmesiyle gider. Plan `docs/planlar/GDS.md`, kayıt `docs/denetim/2026-12-20-gds.md`.
 
 ---
 
@@ -1944,6 +1972,30 @@ Küçük yerel model yazma aracını bazen kendiliğinden çağırmaz, kullanıc
   durur. Kimlik bilgisi bağlantı silinmeden yenilenir (`PUT …/credentials` → LiteLLM `PUT /v1/mcp/server`, 202).
   Yapıştırılan anahtar ve e-posta kırpılır.
 
+**Ek (ARC, 2026-12-25; yazma izni sistem başına; plan `docs/planlar/ARC.md` sürüm 2 @ 1cfb66a4, kayıt
+`docs/denetim/2026-12-25-arc.md`).** Karar 1'deki asistan anahtarı `mcp_write` bütün bağlı sistemleri birlikte
+açıyordu. Yazma artık bağlı sistem başına seçilir.
+
+- **Karar.** Tanıma `mcp_write_connections` eklenir. Alan yoksa (`None`) eski davranış sürer: `mcp_write` açıksa seçili
+  bütün sistemler. Açık listede yalnızca listedeki ve seçili sistemler yazabilir. `mcp_write` kapalıysa küme her zaman
+  boştur. İstekte alanın gelmemesi ya da `null` gelmesi "alan yok" demektir, "hepsi" demek değildir: kayıtlı liste
+  korunur. Eski asistanda yazma iznine ya da sistem seçimine dokunulunca açık listeye geçilir, eklenen sistem kapalı
+  başlar. Kümenin büyümesi dört göz için yazma genişlemesidir. Pazaryeri paketi ve şablon bu alanı taşımaz.
+- **Onay, araç hâlâ açıksa geçerlidir.** Onay kararı gelince aracın açık yazma listesinde olduğu ve bağlantının öneriden
+  önce kurulduğu yeniden denetlenir; değilse işlem `failed` olur, araç çalışmaz. Bu denetim MCP bağlantılarında da geçerlidir;
+  plan, bellek ve tarayıcı onayına uygulanmaz.
+- **Gerekçe.** Asistan bir sistemden yalnızca okurken ötekine yazabilmeli. Alanın sözlüğe yazılmaması eski asistanların
+  davranışını ve parmak izini göç olmadan korur.
+- **Reddedilenler.** Bütün tanımları göçle açık listeye çevirmek: yayın sürümleri değişmezdir, parmak izleri ve
+  değerlendirme eşleşmeleri düşerdi. `null` değerini "hepsi" saymak: eski istemci izni sessizce genişletirdi.
+- **Sınır.** Yeni alanı tanımayan eski sürüme dönülürse yalnızca `mcp_write` okunur ve daraltılmış izin genişler. Geri
+  almadan önce docs/08'deki sorguyla açık listesi bütün sistemlerini kapsamayan asistanlar bulunur, yazmaları kapatılır.
+- **Geri dönüş koşulu.** Yazması kapalı bir sistemin yazma aracının modele verildiği görülürse `mcp_write` o kurumda
+  kapatılır ve sistem başına seçim düzeltilene kadar açılmaz.
+
+TL: "uygundur maketi uçtan uca yap, kodla main ile birleştir. sabaha kadar bana sormadan tamamlayabilirsin. Sonunda
+aldığın kararları yazarsın bakarız." (2026-12-25)
+
 ## ADR-041 — Ajan harness: LangChain Deep Agents üzerinde, politika middleware'de
 
 > **Kısmen geçersiz — ANAYASA §14, ADR-055.** Deep Agents'ın araçlarını ve ara katmanlarını kapatıp kendi yürütücüsünü yazma kısmı geçersizdir (§6.1 Ç2); harness LangChain `create_agent` + kendi ara katmanlarımız üzerine taşınır.
@@ -2159,6 +2211,37 @@ kuralları (kurum kancası), webhook bildirimi, çok kopyalı yürütücü.
 API'de onaysız çalışmaz, `requires_action` döner; `deny` kuralı çağrıyı hiç yapmaz.
 **Ek (H8, ADR-048).** Arka plan çalıştırması Redis + Arq kuyruğunda (`runs-worker`, anahtar şifreli); webhook
 bildirimi geldi.
+
+**Ek (CY, 2026-12-26).** Arka plan koşusunda yazma çağrısı, `mcp_pending_actions.started_at` tek seferlik
+doldurulduktan sonra yapılır; koşunun checkpoint'i sonraki adımdan önce yazılır (`durability="sync"`). Kurtarılan koşu
+başlamış çağrıyı yinelemez, sonucun bilinmediğini söyler. `auto` kipinde sonucu bilinmeyen aracın aynı thread'deki
+sonraki yazması, araya kullanıcının onayladığı ve çalışan bir işlem girene kadar onay ister. Onay kararı yalnız kendi kartının
+kesintisine, kesinti kimliğiyle verilir (ADR-044); kurtarmada bekleyen başka kart yeniden gösterilir. Arka plan
+koşusunun checkpoint'i, sonucu `runs`'a yazıldıktan sonra silinir; arada düşen koşu baştan yürümez.
+
+**Reddedilenler.** Göçsüz yol (karar yazılmışsa başlamış say): gereksiz uyarı verir, kilit sağlamaz.
+`task_auto_writes`: göreve bağlı, argüman özetiyle meşru ikinci yazmayı durdurur. Ayrı tablo: ikinci kopya. Dış
+sisteme tekil işlem numarası: hedefin desteğine bağlı. Kararı düz verip yalnız eşleşmeyi denetlemek: alt asistanın
+kesintisi eski kararı yine alır.
+
+**Geri dönüş koşulu.** Bağlı sistemler tekil işlem numarasını yaygın destekler ve geçit bunu taşırsa "bilinmiyor"
+yerine güvenli yineleme değerlendirilir. `sync` koşu süresini ölçülür biçimde uzatırsa kip yeniden ele alınır; kilit
+kalır.
+
+**Ek 2 (CY2, 2026-12-26).** Dış yazma, ANAYASA §5'in süreç yöneticisi deseninin durum akışıdır: onaylandı → başladı →
+yapıldı / hata / zaman aşımı (`mcp_pending_actions.outcome`; görevde `task_auto_writes.ok`). Dönen hata aynen verilir.
+Cevap gelmezse işlem kendiliğinden yinelenmez, sonraki deneme uyarılı onaya düşer ve görev frenine sayılır. MCP süre
+sınırımız geçidinkini aşmaz. Telafi adımı yoktur. Yazma yapılmış koşunun hatası kendi koduyla ve
+`x-should-retry: false` ile döner. Aynı işlemin sabit kimliği vardır (görev tetiği, görüşme, bildirim, e-posta, form);
+onay kararı uyguladığı değişiklikle aynı veritabanı işleminde yazılır.
+
+**Reddedilenler.** Otomatik telafi: işlemin yapıldığı bilinmez, silme yeni ve onaysız yazmadır. Genel saga tablosu ya
+da çerçevesi: DBOS ve var olan satırlar yeter. İşaretsiz her hatayı zaman aşımı saymak ve hata yerine 200 dönmek (TL).
+Geçidin hata metnini okumak: sözleşme değil. Yanıt saklayan tekrar servisi. Karşı sisteme `Idempotency-Key`:
+kendiliğinden yineleme olmadan kazancı küçük.
+
+**Geri dönüş koşulu.** Geçit taşıma hatasını yapısal ayırırsa dış MCP'deki kopma da zaman aşımı sayılır. Bağlı
+sistemler tekil anahtarı yaygın desteklerse güvenli yineleme değerlendirilir.
 
 ## ADR-047 — Ajan değerlendirmesi (kayıtlı yanıt), alt asistan, test / üretim ortamları
 
@@ -2418,6 +2501,36 @@ sırlar `API_BRIDGE_SECRET`, `API_SECRETS_KEY`; yeni kısıtlar `api_operations_
 `api_response_max_bytes`, `api_call_timeout_s`; yeni hata kodları `api_spec_invalid`, `api_spec_fetch_failed`,
 `api_operation_limit_reached`, `api_call_invalid`, `api_bridge_unavailable`. Demo REST uçları (mcp-demo `/rest`)
 ve e2e: OpenAPI'den bağla → onay → dene → asistan aracı köprüden çağırır.
+
+**Ek (ARC, 2026-12-25; değişebilen uçlar ve sağlık; plan `docs/planlar/ARC.md` sürüm 2 @ 1cfb66a4, kayıt
+`docs/denetim/2026-12-25-arc.md`).** Uçlar bağlantı kurulurken bir kez yazılıyor, sonra değişmiyordu. Artık eklenir,
+düzenlenir ve silinir; API uçsuz da kaydedilir.
+
+- **Karar 1 — bir ad, bir anlam.** Ucun yöntemi, yolu ya da sınıfı, yazan uçta ayrıca parametresi ya da gövdesi
+  değişince uç kapanır ve sunucu yeni ad verir. Bırakılan ve silinen ad o bağlantıda bir daha kullanılmaz
+  (`api_connections.retired_names`). Eski ada bağlı `auto` kuralı kapanır; `deny`, `approve` ve `second` kuralları yeni
+  ada taşınır, `allow` taşınmaz. Yeniden açmak ayrı karardır. Temel adres değişmez; uç değişikliği operatör onayı istemez.
+- **Karar 2 — köprü de denetler.** MCP çağrısı yalnızca onaylı bağlantıda ve açık listedeki uçta çalışır. Yolda ve yol
+  parametresinde `.` / `..` parçası reddedilir, kurulan adresin temel adresin altında kaldığı denetlenir. Karar 4'teki
+  "`../` kaçışı yok" sözü bugüne kadar tutmuyordu.
+- **Açık araç sınırı.** Bağlantı başına açılabilen araç 50'den 200'e çıktı; uç sınırıyla aynı.
+- **Karar 3 — sağlık.** Durum `mcp_connections` ve `api_operations` sütunlarındadır. MCP bağlantısı düzenli aralıkla
+  geçidin araç listesiyle yoklanır. REST'te yalnızca okuma sınıfındaki GET ucu ve yalnızca "Şimdi denetle" ile çağrılır.
+  Yazan uç denetim için hiçbir zaman çağrılmaz; durumu gerçek kullanımdan gelir. Köprü bunun için ilk kez veritabanına,
+  yalnızca sağlık sütunlarına yazar. Yanıt gövdesi ve hata metni saklanmaz, gösterilmez, loglanmaz.
+- **Gerekçe.** Kullanıcı onayı, API otomatik listesi, `auto` kuralı ve süren koşu uca yalnızca adıyla bağlıdır. Ad
+  değişince hepsi aynı anda geçersizleşir ve yeniden açmak hiçbirini diriltmez.
+- **Reddedilenler.** Tanım zamanını asistanın yayın zamanıyla karşılaştırmak: eski sürüm geri yüklenince yayın zamanı
+  yenilenir, eski otomatik izin geçerli görünür. Yalnızca listelerden düşürmek: uç yeniden açılınca eski onay yeni ucu
+  çalıştırır. Yazan ucu örnek değerle denemek: gerçek sistemde kayıt açar. Ayrı sağlık tablosu: bugünkü ihtiyaç için
+  gereksiz, geçmiş tutulmuyor.
+- **Sınır.** Değerlendirme beklentisi eski adı arar, elle güncellenir. Kısıt değerleri ölçülmemiş öneridir. Kişisel
+  hesaplı bağlantı düzenli yoklanmaz.
+- **Geri dönüş koşulu.** Yoklama bağlı sistemlere ölçülebilir yük bindirirse aralık 0 yapılır (otomatik yoklama
+  kapanır). Eski adla bir çağrının dış sisteme ulaştığı görülürse uç düzenleme kapatılır, uçlar yeniden donuk olur.
+
+TL: "uygundur maketi uçtan uca yap, kodla main ile birleştir. sabaha kadar bana sormadan tamamlayabilirsin. Sonunda
+aldığın kararları yazarsın bakarız." (2026-12-25)
 
 ## ADR-052 — Dört göz: değişiklik istekleri
 
@@ -6457,6 +6570,9 @@ asistanlar ve sürümleri değişmez, göç yoktur. Gerekçe: PY sunucu ölçüm
 
 ## ADR-110 — Kişisel proje alanı: proje = kalıcı talimat + sohbetler (KPA A4, 2026-12-20)
 
+> **Ek 1 (PPY, 2026-12-23) değiştirir:** madde 1 (yalnızca sahibi görür, bileşik sahiplik anahtarı) ve Sonuç'taki "Yeni izin
+> yok", "Paylaşım yok".
+
 **Durum:** kabul (TL 2026-12-20, "Onaylıyorum"). Plan `docs/planlar/KPA.md`. ADR-032 (konuşma geçmişi) ve ADR-037 (genel asistan)
 üzerine kurulur.
 
@@ -6505,3 +6621,46 @@ eklenmez; kullanıcı ayrımı uygulamada ve bileşik anahtarda.
   Sonuç'taki "paylaşım yok" yeniden yazılır.
 - RLS'e kullanıcı bağlamı başka bir işle `hisar_core`'a girerse: kullanıcı ayrımı RLS'e taşınır.
 Özellik geri alınmadan kurumda `projects_per_user = 0` ile kapatılır; kapalıyken talimat istemden çıkar.
+
+**Ek 1 — proje paylaşımı ve hazır prompt'lar (PPY, 2026-12-23; plan `docs/planlar/PPY.md` sürüm 2 @ 848e1878, kayıt
+`docs/denetim/2026-12-23-ppy.md`; TL onayı: 2026-12-23 — "Uygundur").** Geri dönüş koşulundaki "proje paylaşımı TL kararıyla
+istenirse" gerçekleşti. Madde 1'in "başkası göremez" cümlesi, bileşik sahiplik anahtarı ve Sonuç'taki "Paylaşım yok",
+"Yeni izin yok" bu ekle değişir; öteki maddeler geçerlidir.
+1. **Paylaşım.** Projenin tek sahibi vardır. Sahip projeyi kişiyle ya da grupla (alt gruplarıyla) görüntüleme veya
+   düzenleme yetkisiyle paylaşır; tüm kuruma yalnızca görüntülemeyle ve `conversations.projects.share_org` izniyle açar.
+   Paylaşımı değiştirmek ve projeyi silmek sahibindedir. Yetkisi olmayan herkes, kurum yöneticisi dahil, 404 alır.
+2. **Özne kişi de olabilir.** Kurum kaynaklarında özne yalnızca gruptur ve bağ kaydın yanındaki dizidedir (ANAYASA §7.18;
+   YT3 K2 ve K6). Bu kural asistan, koleksiyon, bağlantı, kurulum ve ses için aynen geçerlidir. Proje kurum kaynağı değil,
+   kişinin kaydıdır (§7.18 › Kişisel kayıt); sahibi iş arkadaşını doğrudan seçer. Bu yüzden K2 ve K6'dan ayrılır: bağ ayrı
+   tabloda (`project_shares`) durur, `RESOURCES` defterine girmez, yöneticinin Kaynaklar ekranında adı görünmez. Grup silinince
+   paylaşımları aynı işlemde `GroupReferences` ile temizlenir. Herkesi kapsayan bir gruba verilen yetki tüm kuruma açma
+   iznini gerektirmez; bilinen sınırdır.
+3. **Sohbetler kişiye özeldir.** Proje sahibi ve paylaşılan kişiler birbirinin sohbetini görmez; geri bildirim (ADR-036) ve
+   sesli görüşme yazısının bugünkü kuralları sürer. Erişim biterse, proje ya da sahibi silinirse
+   başkalarının sohbetleri projesiz kalır (`ON DELETE SET NULL (project_id)`); sahibin proje sohbetleri projeyle silinir.
+4. **Yetki her iletide yeniden okunur.** Erişimi kalmayan kişinin iletisine proje talimatı eklenmez.
+5. **Talimat en çok 20.000 karakterdir** ve kayıtta bütünüyle denetlenir: Koruma Servisi uzun metni pencere pencere
+   yargılar (6.000 karakter, 1.300 örtüşme), bir pencere denetlenemezse kayıt reddedilir. Tavan `guard_check_max_chars` varsayılanına bağlıdır.
+6. **Başkasının yazdığı ya da yazabildiği talimat.** Şu üç durumdan biri varsa koşu paylaşılmış sayılır: çağıran sahibi
+   değildir; projede düzenleme yetkisi verilmiş biri vardır; kayıtlı talimatı son değiştiren sahibi değildir
+   (`projects.instructions_by_other`). Üçüncüsü yalnızca sahip talimatı değiştirip kaydedince kalkar; düzenleyenin
+   ayrılması, yetkisinin, hesabının ya da grubunun silinmesi onu kaldırmaz. Paylaşılmış koşuda istem başlığı metnin
+   paylaşılan projeden geldiğini söyler ve kullanıcı belleği kapalıdır: talimat kişinin belleğine kalıcı not yazdıramaz.
+   Kurum talimatının üstünlüğü ve yeri (madde 3) değişmez.
+7. **Hazır prompt'lar** (`project_prompts`) kullanıcı iletisine gider, sistem istemine girmez; kayıtta değil, gönderilince
+   geçitte denetlenir. Ekleme ve değiştirme düzenleme yetkisi, kullanma görüntüleme yetkisi ister.
+8. **Kişi araması** yalnızca paylaşım içindir: e-posta ve grup yolu döner, hız sınırlıdır; arama metni istek gövdesinde
+   gider, loglanmaz.
+
+Reddedilenler: YT3 K6'nın dizi sütunları (kişi öznesinde yabancı anahtar ve silme temizliği vermez); YT3 K2'nin "tek
+kişilik grup" yolu (grubu yalnızca yönetici açar; her paylaşım yöneticiye iş çıkarır ve gruplar çoğalır); talimatın son
+yazarının kimliğini saklamak (hesap silinince bilgi kaybolur, ek kişisel veridir); `GET /users`'ı herkese
+açmak (rol ve izin sızar); tüm kuruma düzenleme yetkisi; sohbetleri projeyle birlikte silmek (kişi kendi çalışmasını
+habersiz kaybeder).
+
+Bilinen boşluk: madde 4'teki "kayıttan sonra sıkılaşan koruma eski talimatı yeniden denetlemez" sınırının etkisi
+paylaşılan projede başkalarına da uzanır.
+
+Geri dönüş koşulu: paylaşılan talimatla ölçümde kurum kuralının aşıldığı ya da kanaryanın sızdığı tek örnek çıkarsa madde 6
+yeniden açılır. `project_shares_max = 0` tüm kurum dahil bütün paylaşımları etkisiz kılar, satırları
+silmez; projelerin tamamı `projects_per_user = 0` ile kapatılır.

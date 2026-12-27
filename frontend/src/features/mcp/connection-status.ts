@@ -20,3 +20,7 @@ export const PROVISION = enumMap(provisionStatusValues)<
   provisioning: { label: k("Kuruluyor"), tone: "warning" },
   failed: { label: k("Kurulamadı"), tone: "danger" },
 })
+
+/** İşlem asistanlara açık mı (okuma ya da onaylı yazma listesinde). */
+export const isOpenTool = (c: Pick<McpConnection, "enabled_tools" | "write_tools">, name: string) =>
+  c.enabled_tools.includes(name) || (c.write_tools ?? []).includes(name)

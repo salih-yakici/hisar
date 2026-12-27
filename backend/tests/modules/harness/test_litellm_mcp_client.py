@@ -9,6 +9,7 @@ import pytest
 from hisar_core.errors import AppError
 from modules.harness.adapters.litellm_mcp import OUTPUT_LIMIT, LiteLLMMcpClient
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.four_eyes import NoReplyError
 
 CALLER = CallerKey(key="sk-musteri", tenant_id=uuid.uuid4(), alias="a", team_id="t")
 INIT = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "litellm",
@@ -50,7 +51,7 @@ async def test_call_with_caller_key_on_server_endpoint_and_session():
     text, failed = await _client(_server(result, seen)).call(CALLER, "hx_a-oku", {"a": 1})
     assert not failed and len(text) == OUTPUT_LIMIT
     assert {auth for _, auth, _, _ in seen} == {"Bearer sk-musteri"} and {p for p, *_ in seen} == {"/hx_a/mcp"}
-    assert [m for _, _, m, _ in seen] == ["initialize", "notifications/initialized", "tools/call", "tools/list"]
+    assert [m for _, _, m, _ in seen] == ["initialize", "notifications/initialized", "tools/list", "tools/call"]
     assert seen[-1][3] == "s1"                                                    # oturum kimliği taşınır
 
 
@@ -77,3 +78,51 @@ async def test_per_user_lists_before_call_and_401_means_link_needed():
     with pytest.raises(AppError) as e:                                   # kurum kipinde 401 yine ulaşılamadı
         await _client(lambda r: httpx.Response(401)).call(CALLER, "hx_a-oku", {})
     assert e.value.code == "mcp_unreachable"
+
+
+# --- Cevap gelmedi (CY2 Y1, G1): çağrı gitti mi, işlem yapılmış olabilir mi --------------------------------------------
+def _failing(on, method):
+    """`method` isteğinde `on(istek)` (cevap ya da istisna), ötekilerde sağlam sunucu."""
+    healthy = _server({"content": [{"type": "text", "text": "ok"}], "isError": False}, [])
+
+    def handler(r):
+        return on(r) if r.method == "POST" and json.loads(r.content).get("method") == method else healthy(r)
+    return handler
+
+
+def _raises(kind):
+    def on(r):
+        raise kind("x", request=r)
+    return on
+
+
+def _rpc_error(r):
+    return httpx.Response(200, json={"jsonrpc": "2.0", "id": json.loads(r.content)["id"],
+                                     "error": {"code": -32602, "message": "x"}})
+
+
+@pytest.mark.parametrize("on,method,lost", [
+    (_raises(httpx.ReadTimeout), "tools/call", True), (_raises(httpx.ReadError), "tools/call", True),
+    (_raises(httpx.RemoteProtocolError), "tools/call", True),
+    (_raises(httpx.ConnectError), "tools/call", False), (_raises(httpx.ConnectTimeout), "tools/call", False),
+    (_raises(httpx.PoolTimeout), "tools/call", False), (lambda r: httpx.Response(403), "tools/call", False),
+    (lambda r: httpx.Response(500), "tools/call", False), (_rpc_error, "tools/call", False),
+    (_raises(httpx.ReadTimeout), "initialize", False), (_raises(httpx.ReadTimeout), "tools/list", False)])
+async def test_lost_reply_is_told_apart_from_a_call_that_never_ran(on, method, lost):
+    with pytest.raises(AppError) as e:
+        await _client(_failing(on, method)).call(CALLER, "hx_a-oku", {})
+    assert e.value.code == "mcp_unreachable" and isinstance(e.value, NoReplyError) is lost
+
+
+@pytest.mark.parametrize("is_error,meta,lost", [
+    (True, {"hisar/outcome": "no_reply"}, True), (False, {"hisar/outcome": "no_reply"}, False),
+    (True, {"hisar/outcome": "done"}, False), (True, {"baska": "no_reply"}, False)])
+async def test_bridge_mark_counts_only_on_an_error_result(is_error, meta, lost):
+    """İşaret yalnız hata sonucunda ve bilinen değerle okunur: kurumun kendi MCP sunucusu başarıyı gizleyemez."""
+    client = _client(_server({"content": [{"type": "text", "text": "metin"}], "isError": is_error, "_meta": meta}, []))
+    if not lost:
+        assert await client.call(CALLER, "hx_a-oku", {}) == ("metin", is_error)
+        return
+    with pytest.raises(NoReplyError) as e:
+        await client.call(CALLER, "hx_a-oku", {})
+    assert e.value.text == "metin"

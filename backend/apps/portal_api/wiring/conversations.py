@@ -26,6 +26,8 @@ from modules.conversations.services.conversations import ConversationService
 from modules.conversations.services.feedback import FeedbackService
 from modules.conversations.services.image_input_settings import ImageInputSettingsService
 from modules.conversations.services.image_upload import ImageIntake
+from modules.conversations.services.project_prompts import ProjectPromptService
+from modules.conversations.services.project_shares import ProjectShareService
 from modules.conversations.services.projects import ProjectService
 from modules.conversations.services.question_insights import QuestionInsightsService
 from modules.guard.contract import GuardChecks
@@ -90,3 +92,12 @@ def get_project_service(scope: PgTenantScope = Depends(get_scope), guard: GuardC
                         images: ImageStore | None = Depends(get_image_store)) -> ProjectService:
     """Kişisel projeler (KPA): talimat kayıtta guard-service'e B3 HTTP ile denetlenir (Dene'yle aynı taşıma)."""
     return ProjectService(scope, guard, images)
+
+
+def get_project_prompt_service(scope: PgTenantScope = Depends(get_scope)) -> ProjectPromptService:
+    return ProjectPromptService(scope)
+
+
+def get_project_share_service(scope: PgTenantScope = Depends(get_scope),
+                              limiter: RateLimiter = Depends(get_rate_limiter)) -> ProjectShareService:
+    return ProjectShareService(scope, limiter)

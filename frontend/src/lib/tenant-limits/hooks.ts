@@ -27,3 +27,11 @@ export function useTenantTimezone(): string | undefined {
 export function useImageInputAllowed(): boolean {
   return useQuery(tenantQueryOptions).data?.limits.image_input_allowed === 1
 }
+
+/** Kurumda kişisel projeler açık mı (KPA): genel asistan açık ve kişi başına sınır 0'dan büyük. Kurum yüklenmeden
+ * kapalı: menü girişi açılıp kaybolmaz (asıl yaptırım sunucuda). */
+export function useProjectsEnabled(): boolean {
+  const generalAssistant = useQuery(tenantQueryOptions).data?.general_assistant
+  const max = useTenantLimits().projects_per_user
+  return generalAssistant === true && max > 0
+}

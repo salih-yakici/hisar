@@ -19,7 +19,8 @@ Düşünme seviyesi (RE adım 7): `--reasoning none,low,high` seviye başına ay
 Ölçüm sunucuda güçlü modelle (TL, sonda); yerelde yalnızca `--dry-run` (set yüklenir ve doğrulanır, ağ yok).
 Önkoşul: `make up`, infra/.env içinde LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`,
 veri seti `hisar-eval/planning/<set>`); özet evals/reports/<tarih>-planning-<set>.md, öğe sonuçları yanında `.json`
-(gerileme tabanı, `regression.py`, `web: False`); set 1'de kalibrasyon için puanlayana giden `-answers.json` (yalnızca
+(gerileme tabanı, `regression.py`, `web: False`); plan kararları (zorunlu yükseltme, soru, `ready`, bütçe nedeni)
+bilgi tablosunda (`plan_log`); set 1'de kalibrasyon için puanlayana giden `-answers.json` (yalnızca
 görev ve cevap, kimliğe göre sıralı) ve yargıç kararları ayrı `-judge.json`.
 """
 from __future__ import annotations
@@ -38,6 +39,7 @@ import engine_bench
 import eval_common
 import experiments
 import httpx
+import plan_log
 import planning_scoring as ps
 import reasoning_dim
 import regression
@@ -182,7 +184,9 @@ class Runner:
         entry, mode, seen = item["entry"], item["mode"], reasoning_dim.Observer()     # kanıt: giden seviye, bitiş
         async with httpx.AsyncClient(base_url=self.base_url, timeout=600, event_hooks=seen.hooks()) as http:
             try:
-                out = await (self._multi if self.set_name == "multi" else self._triage)(http, entry, mode)
+                with plan_log.capture() as decided:
+                    out = await (self._multi if self.set_name == "multi" else self._triage)(http, entry, mode)
+                out["plan_log"] = decided.row()
             except httpx.HTTPError as exc:     # geçit dışı ağ hatası (geçit hataları AppError: engine_bench `error`)
                 out = {**FAILED, "error": type(exc).__name__}
         return {**out, **seen.row()}
@@ -277,6 +281,7 @@ def report(set_name: str, spec: dict, rows: list[dict], *, model: str, judge: st
         own = [r for r in rows if r["mode"] == str(mode)]
         planned = sum(bool(r.get("plan")) for r in own)
         lines.append(f"| {mode} | {sum(measured)}/{len(measured)} | {planned}/{len(own)} |")
+    lines += plan_log.lines(rows, ("mode", "family" if set_name == "multi" else "needs"), "result", "clarify_step")
     failed = [r for r in rows if r["result"] is not True]
     lines += ["", "## Geçmeyen koşular", ""]
     lines += [f"- {r['key']} r{r['rep']}: {'ölçülemedi' if r['result'] is None else 'kaldı'}"
@@ -349,6 +354,13 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
+def _write_calibration(out_file: Path, rows: list[dict]) -> None:
+    answers, verdicts = calibration_files(rows)
+    for suffix, body in (("-answers.json", answers), ("-judge.json", verdicts)):
+        out_file.with_name(out_file.stem + suffix).write_text(json.dumps(body, ensure_ascii=False, indent=1),
+                                                              encoding="utf-8")
+
+
 async def main(argv: list[str] | None = None, found: list[dict] | None = None) -> int:
     args = _parse(argv)
     try:
@@ -408,8 +420,9 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
                           f"{'GEÇTİ' if o.get('result') else 'KALDI'} plan={'var' if o.get('plan') else 'yok'} "
                           f"({o.get('seconds', 0):.0f} sn)", flush=True)
 
-                done, url = await experiments.run(dataset, description, f"{stamp}-r{rep}", items, runner.task,
-                                                  [_evaluate], progress)
+                with plan_log.listening():
+                    done, url = await experiments.run(dataset, description, f"{stamp}-r{rep}", items, runner.task,
+                                                      [_evaluate], progress)
                 urls += [url] if url else []
                 rows += [row_of(res, rep, stamp) for res in done]
                 current = {"r": rep, "items": outcomes(rows)}
@@ -420,10 +433,7 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
                                            calibration=calibration, compared=compared)
                                     + reasoning_dim.section(rows, thinking, "result", ("mode",), out_file), "utf-8")
                 if args.set == "multi":       # sentetik set: kalibrasyon etiketlemesi için (mod yok, yargıç ayrı)
-                    answers, verdicts = calibration_files(rows)
-                    for suffix, body in (("-answers.json", answers), ("-judge.json", verdicts)):
-                        out_file.with_name(out_file.stem + suffix).write_text(
-                            json.dumps(body, ensure_ascii=False, indent=1), encoding="utf-8")
+                    _write_calibration(out_file, rows)
         finally:
             await admin.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
                              json={"keys": [token]})

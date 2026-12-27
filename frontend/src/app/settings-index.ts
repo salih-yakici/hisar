@@ -29,7 +29,7 @@ export interface SettingEntry {
   description: string
   /** Aramada ek sözcükler (çeviri değil; iki dilde de yazılır) */
   keywords: string[]
-  to?: "/assistants" | "/tasks" | "/analytics" | "/users" | "/approvals" | "/mcp" | "/api-keys" | "/guardrails"
+  to?: "/assistants" | "/tasks" | "/analytics" | "/users" | "/approvals" | "/tools" | "/api-keys" | "/guardrails"
   /** Görmek için gereken izin (yoksa herkes) */
   perm?: Perm
 }
@@ -197,13 +197,13 @@ export const SETTINGS: SettingEntry[] = [
     to: "/approvals",
   },
   {
-    id: "mcp",
+    id: "tools",
     perm: "connections.view",
     section: "integration",
-    title: k("MCP bağlantıları"),
+    title: k("Araçlar"),
     description: k("Asistanların kullandığı sistemler (Jira, Confluence, …) ve yazma izinleri."),
     keywords: ["mcp", "connection", "bağlantı", "jira", "confluence", "araç", "tool"],
-    to: "/mcp",
+    to: "/tools",
   },
   {
     id: "api-keys",

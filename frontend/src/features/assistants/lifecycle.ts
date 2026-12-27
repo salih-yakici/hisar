@@ -6,6 +6,7 @@ import type { ReasoningEffort } from "@/lib/models/reasoning"
 import { storedPlanMode, storedWorkflow } from "./plan-mode"
 import { DEFAULT_RETRIEVAL_MODE } from "./retrieval"
 import type { Definition } from "./types"
+import { writableSystems } from "./write-connections"
 
 export { lineDiff, type PromptLine }
 
@@ -17,7 +18,6 @@ export type SettingChange = {
     | "temperature"
     | "output_format"
     | "stream"
-    | "mcp_write"
     | "code_exec"
     | "code_network"
     | "browser"
@@ -44,6 +44,8 @@ export type DefinitionDiff = {
   tools: ListChange
   skills: ListChange
   mcp: ListChange
+  /** Yazma izni olan sistemler: saklı liste değil etkin küme (ARC) */
+  write: ListChange
   auto: ListChange
   delegates: ListChange
   workflow: ListChange
@@ -64,7 +66,6 @@ const SETTINGS: SettingChange["field"][] = [
   "temperature",
   "output_format",
   "stream",
-  "mcp_write",
   "code_exec",
   "code_network",
   "plan_mode",
@@ -125,6 +126,7 @@ export function diffDefinitions(
     tools: listChange(a.tools, b.tools),
     skills: listChange(a.skills, b.skills),
     mcp: listChange(a.mcp, b.mcp),
+    write: listChange(writableSystems(a), writableSystems(b)),
     auto: listChange(a.api_auto_tools, b.api_auto_tools),
     delegates: listChange(
       (a.delegates ?? []).map((d) => `${d.assistant}: ${d.when}`),
@@ -136,7 +138,16 @@ export function diffDefinitions(
     sampling: samplingChanges(a.sampling, b.sampling),
     reasoning: reasoningChange(a.reasoning_effort ?? null, b.reasoning_effort ?? null),
   }
-  const lists = [diff.tools, diff.skills, diff.mcp, diff.auto, diff.delegates, diff.workflow, diff.collections]
+  const lists = [
+    diff.tools,
+    diff.skills,
+    diff.mcp,
+    diff.write,
+    diff.auto,
+    diff.delegates,
+    diff.workflow,
+    diff.collections,
+  ]
   const same = !prompt && !settings.length && !diff.sampling.length && !diff.reasoning
   return { ...diff, empty: same && lists.every((l) => !l.added.length && !l.removed.length) }
 }

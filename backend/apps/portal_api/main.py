@@ -12,6 +12,8 @@ from apps.portal_api.api.conversations import (
     general_chat,
     image_input,
     playground,
+    project_prompts,
+    project_shares,
     projects,
     question_insights,
 )
@@ -85,11 +87,16 @@ from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
 from modules.harness.contract import TASK_QUEUE, WEBHOOK_QUEUE
 from modules.harness.workflows.tasks import TaskWorkflows
+from modules.inference.adapters.omni_speakers import has_speaker_registry
+from modules.inference.adapters.toml_catalog import catalog as model_catalog
 from modules.knowledge.contract import INGEST_QUEUE
 from modules.platform.contract import NOTIFY_QUEUE, PendingApprovalError
 from modules.platform.workflows.notify import NotifyWorkflows
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
 from modules.studio.workflows.events import StudioEvents
+from modules.voice.adapters.engines import tts_family
+from modules.voice.adapters.yaml_voices import load_presets
+from modules.voice.domain.voices import PresetVoices
 
 # Göstergesi izlenen kuyruklar (bütün süreçlerinki; ad sözleşmedir)
 JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, EVENTS_QUEUE, WEBHOOK_QUEUE, TEAM_SYNC_QUEUE, TASK_QUEUE)
@@ -104,8 +111,10 @@ ROUTERS = (
     documents.router, skills.router, files.router,
     assistant_dependencies.router,                # /assistants/{id} kalıbından önce
     assistants.router, lifecycle.router, template_export.router, template_updates.router, conversations.router,
-    general_chat.router, projects.router, evaluations.router, usage.router, overview.router, playground.router,
-    models.router,
+    general_chat.router,
+    project_shares.router,                        # /projects/{id} kalıbından önce
+    projects.router, project_prompts.router, evaluations.router, usage.router,
+    overview.router, playground.router, models.router,
     guard_profiles.router, guard_floor.router, guard_check.router, guard_activity.router,
     guard_status.router, presentation_templates.router, presentations.router, embed.router, mcp.router,
     webhooks.router, web_search.router, image_input.router,
@@ -164,6 +173,14 @@ def _load_catalogs(app: FastAPI, settings: PortalSettings) -> None:
     unknown = {k for c in app.state.mcp_catalog.values() for k in c.skills} - set(app.state.skills)
     if unknown:                                   # kart olmayan skill önermesin (ADR-045)
         raise RuntimeError(f"mcp kataloğu: bilinmeyen skill {sorted(unknown)}")
+    app.state.voice_presets = voice_presets(settings)     # ses tablolarına bağlanır (transaction.tenant_scope)
+
+
+def voice_presets(settings: PortalSettings) -> PresetVoices:
+    """Hazır ses bilgisi (GSS Y9): seslendirme rolünün ailesi ve kayıt defteri kurulumun yapılandırmasından, açılışta
+    bir kez. Ses kataloğu bozuksa (görüşme sesi yok ya da örneksiz, ikinci örneksiz hazır ses) süreç açılmaz."""
+    models = model_catalog(settings.models_file, settings.model_backend)
+    return load_presets(settings.catalog_dir / "voices", tts_family(models), registry=has_speaker_registry(models))
 
 
 def _open_state(app: FastAPI, settings: PortalSettings) -> AsyncEngine:

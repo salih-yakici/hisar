@@ -322,8 +322,8 @@ class Approvals(Protocol):
         `change_request_exists`."""
         ...
 
-    async def get(self, request_id: UUID) -> ChangeRequest | None:
-        """Süresi dolan bekleyen istek okurken `expired` olur."""
+    async def get(self, request_id: UUID, *, lock: bool = False) -> ChangeRequest | None:
+        """Süresi dolan bekleyen istek okurken `expired` olur. `lock`: satır işlem bitene kadar kilitli."""
         ...
 
     async def list(self, *, pending: bool) -> list[ChangeRequest]: ...
@@ -333,7 +333,8 @@ class Approvals(Protocol):
         ...
 
     async def decide(self, request_id: UUID, status: ChangeStatus, decided_by: str, note: str | None) -> ChangeRequest:
-        """Bekleyen isteği sonuçlandırır + denetim; onay / retse isteyene e-posta işi."""
+        """Bekleyen isteği sonuçlandırır + denetim; onay / retse isteyene e-posta işi. İstek artık beklemiyorsa
+        `change_request_closed`: uygulayan servis bunu değişiklikle aynı işlemde çağırır, değişiklik de geri alınır."""
         ...
 
 
@@ -357,6 +358,7 @@ class Notice:
     RESTORE_NOTICE = "restore_notice"          # ref: asistan:sürüm, user: diğer yönetici
     TASK_PAUSED = "task_paused"                # ref: görev, user: görevin sahibi (OT O1)
     TASK_RUN = "task_run"                      # ref: görev:koşu:completed|failed|awaiting|lowered|budget:sahibi
+    #                                            awaiting'de sonda işlem kimliği: aynı koşunun her onayı ayrı bildirim
     TASK_DIGEST = "task_digest"                # ref: hafta:onaysız yazma:başarısız:iniş, user: sahibi (OT O4)
     TASK_RESULT = "task_result"                # ref: görev:koşu:sahibi — cevap gönderimde okunur, maskelenir (TB3)
 

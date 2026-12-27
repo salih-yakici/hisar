@@ -7,6 +7,11 @@ class FakeNotifier:
         self.sent: list[tuple[str, str]] = []
         self.signups: list[tuple[str, str, str, str]] = []
         self.broken = broken
+        self.jobs: list[str] = []
+
+    def for_job(self, job_id: str) -> FakeNotifier:
+        self.jobs.append(job_id)
+        return self
 
     async def change_requested(self, to, tenant_name, kind_label, target_label, requester):
         self.__dict__.setdefault("changes", []).append(("requested", to, kind_label, target_label))

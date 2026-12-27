@@ -127,6 +127,7 @@ const USAGE: { field: string; label: string }[] = [
   { field: "connections", label: k("{{count}} bağlantı") },
   { field: "installations", label: k("{{count}} kurulu ajan") },
   { field: "voices", label: k("{{count}} ses") },
+  { field: "projects", label: k("{{count}} proje") },
 ]
 
 function UsageList({ error }: { error: unknown }) {
@@ -196,7 +197,7 @@ export function DeleteGroupDialog({
           <UsageList error={remove.error} />
           <p>
             {t(
-              "Onaylarsan grup ve alt grupları asistan, koleksiyon, bağlantı ve seslerin erişim listelerinden de çıkar."
+              "Onaylarsan grup ve alt grupları asistan, koleksiyon, bağlantı ve seslerin erişim listelerinden de çıkar; bu gruplarla paylaşılan projelerin paylaşımı da kalkar."
             )}
           </p>
         </InlineError>
@@ -227,7 +228,7 @@ export function DeleteGroupDialog({
             )}
             {detail(remove.error, "connections") > 0 && (
               <Link
-                to="/mcp"
+                to="/tools"
                 search={{ tab: "connections" }}
                 className="font-medium text-primary underline-offset-4 hover:underline"
               >

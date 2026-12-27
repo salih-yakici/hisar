@@ -7,9 +7,9 @@ from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
-from modules.platform.contract import (
-    User,
-)
+from hisar_core.resource_access import effective_groups
+from modules.platform.contract import MemberMatches, User
+from modules.platform.domain.member_search import fold, matching_groups, person_term
 
 if TYPE_CHECKING:
     from tests.contracts.world import FakeWorld
@@ -30,6 +30,19 @@ class FakeUsers:
 
     async def list(self) -> list[User]:
         return list(self._mine().values())
+
+    async def emails(self, user_ids) -> dict[UUID, str]:
+        return {u.id: u.email for u in self._mine().values() if u.id in set(user_ids)}
+
+    async def known_groups(self, paths) -> frozenset[str]:
+        return frozenset(paths) & frozenset(effective_groups(g for u in self._mine().values() for g in u.groups))
+
+    async def search(self, query: str, limit: int) -> MemberMatches:
+        term = person_term(query)
+        people = sorted((u for u in self._mine().values() if term and term in fold(u.email.split("@", 1)[0])),
+                        key=lambda u: u.email)
+        return MemberMatches(tuple((u.id, u.email) for u in people[:limit]),
+                             matching_groups((g for u in self._mine().values() for g in u.groups), query, limit))
 
     async def create(self, subject: str, email: str, role: Role, groups=()) -> User:
         if any(subject in us or any(u.email == email.lower() for u in us.values())

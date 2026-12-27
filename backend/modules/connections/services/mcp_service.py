@@ -23,10 +23,10 @@ from modules.connections.contract import (
     provision_job,
     team_sync_job,
 )
+from modules.connections.domain.health import with_operations
 from modules.connections.domain.mcp import (
     auto_approvable,
     check_credentials,
-    check_tools,
     clean_context,
     clean_secret,
     connection_name,
@@ -43,7 +43,8 @@ from modules.connections.services.provisioning import (
     reserve,
     secret_context,
 )
-from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, change, decided_audit, digest
+from modules.connections.services.tool_opening import ToolOpening, found, stored_tools
+from modules.platform.contract import ChangeRequest
 
 log = logging.getLogger("hisar.mcp")
 
@@ -68,6 +69,7 @@ class McpService:
         self._scope, self._gateway, self._resolver = scope, gateway, resolver
         self._catalog, self._dev_hosts = catalog, dev_hosts
         self._oauth, self._box, self._redirect_uri, self._results = oauth, box, redirect_uri, results
+        self._opening = ToolOpening(scope, self._list)
 
     def catalog(self) -> list[CatalogServer]:
         """Geliştirmeye özel kartlar yalnızca geliştirme ana makinesi tanımlıysa görünür."""
@@ -77,7 +79,8 @@ class McpService:
     async def list(self, actor: Principal) -> list[McpConnection]:
         actor.require(Perm.CONNECTIONS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
-            return await uow.mcp.list()
+            operations = await uow.api_connections.health_by_connection()
+            return [with_operations(c, operations.get(c.id, ())) for c in await uow.mcp.list()]
 
     async def connect(self, actor: Principal, *, name: str, catalog_slug: str | None, url: str | None,
                       auth: str, secret: str | None, user_id: UUID | None,
@@ -180,60 +183,32 @@ class McpService:
     async def tools(self, actor: Principal, connection_id: UUID) -> tuple[McpConnection, list[McpTool]]:
         actor.require(Perm.CONNECTIONS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
-            connection = _found(await uow.mcp.get(connection_id))
+            connection = found(await uow.mcp.get(connection_id))
         if connection.status != ConnectionStatus.APPROVED:
             return connection, []
-        listed = await self._list(connection)
-        async with self._scope(actor.tenant_id) as uow:          # açılış = katalog yenileme (ADR-048)
-            await uow.mcp.save_catalog(connection_id, listed)
+        listed = await self._refresh(actor.tenant_id, connection)          # açılış = katalog yenileme (ADR-048)
         return connection, listed
+
+    async def _refresh(self, tenant_id: UUID, connection: McpConnection) -> list[McpTool]:
+        """Kataloğu yeniler: MCP araçları bağlı sistemden, REST uçları kayıttan (ağ çağrısı yok)."""
+        api = connection.kind == ConnectionKind.API
+        listed = [] if api else await self._list(connection)
+        async with self._scope(tenant_id) as uow:
+            if api:
+                listed = await stored_tools(uow, connection.id)
+            await uow.mcp.save_catalog(connection.id, listed)
+        return listed
 
     async def set_tools(self, actor: Principal, connection_id: UUID, tools: list[str],
                         write_tools: list[str] | None = None, approved: ChangeRequest | None = None) -> McpConnection:
-        """Dört göz (ADR-052): `four_eyes_write` açıksa bağlantıya yeni yazma aracı eklemek istek olur."""
-        actor.require(Perm.CONNECTIONS_MANAGE)
-        pending = None
-        async with self._scope(actor.tenant_id) as uow:
-            connection = _found(await uow.mcp.get(connection_id))
-            if connection.status != ConnectionStatus.APPROVED:
-                raise AppError("mcp_not_approved", 409, "Bağlantı henüz onaylanmadı")
-            listed = await self._list(connection)
-            chosen, writes = check_tools(tools, listed,
-                                         connection.write_tools if write_tools is None else write_tools)
-            state = digest([list(connection.enabled_tools), list(connection.write_tools)])
-            if approved is not None:
-                if approved.fingerprint != state:
-                    raise AppError("change_request_stale", 409, "Araçlar istekten sonra değişti; yeniden iste")
-            elif set(writes) - set(connection.write_tools) and (await uow.approvals.rules()).write:
-                pending = await uow.approvals.propose(actor.subject, Proposal(
-                    ChangeKind.MCP_WRITE_TOOLS, str(connection_id), connection.name,
-                    {"connection_id": str(connection_id), "tools": list(chosen), "write_tools": list(writes)}, state,
-                    [change("write_tools", list(connection.write_tools), list(writes)),
-                     *([change("tools", list(connection.enabled_tools), list(chosen))]
-                       if tuple(chosen) != tuple(connection.enabled_tools) else [])]))
-        if pending is not None:
-            raise pending
-        async with self._scope(actor.tenant_id) as uow:
-            await uow.mcp.set_tools(connection_id, chosen, writes)
-            await uow.mcp.save_catalog(connection_id, listed)
-            await uow.jobs.enqueue(team_sync_job(actor.tenant_id, uuid4().hex))   # izin LiteLLM'e iş akışıyla
-            await uow.audit.append("mcp.tools_updated", resource=str(connection_id), actor_type="user",
-                                   detail={"by": actor.subject, "tools": list(chosen)})
-            if writes != connection.write_tools:
-                await uow.audit.append("mcp.write_tools_changed", resource=str(connection_id), actor_type="user",
-                                       detail={"write_tools": list(writes),
-                                               **(decided_audit(actor, approved) if approved
-                                                  else {"by": actor.subject})})
-            updated = await uow.mcp.get(connection_id)
-        assert updated is not None
-        return updated
+        return await self._opening.set_tools(actor, connection_id, tools, write_tools, approved)
 
     async def set_context(self, actor: Principal, connection_id: UUID, context: str | None) -> McpConnection:
         """Bağlantı bağlamı (site, varsayılan proje…): bu bağlantıyı kullanan asistanların talimatına eklenir."""
         actor.require(Perm.CONNECTIONS_MANAGE)
         value = clean_context(context)
         async with self._scope(actor.tenant_id) as uow:
-            connection = _found(await uow.mcp.get(connection_id))
+            connection = found(await uow.mcp.get(connection_id))
             card = self._catalog.get(connection.catalog_slug or "")
             if card is not None and card.context_required and not value:
                 raise AppError("validation_error", 422, f"{card.context_label or 'Bağlam'} gerekli")
@@ -252,7 +227,7 @@ class McpService:
         özel bağlantıda istekten. Belirteç yalnızca LiteLLM'e gider; yanıtta ve denetim kaydında yok."""
         actor.require(Perm.CONNECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
-            connection = _found(await uow.mcp.get(connection_id))
+            connection = found(await uow.mcp.get(connection_id))
         if connection.kind == ConnectionKind.API:
             raise AppError("mcp_identity_mode_mismatch", 409,
                            "REST API bağlantısının kimliği API bağlantısı ekranından değişir")
@@ -273,9 +248,10 @@ class McpService:
         await self._gateway.update_credentials(connection.server_id, connection.server_name, connection.url, kind,
                                                secret, f"{connection.name} ({connection.hosting})")
         async with self._scope(actor.tenant_id) as uow:
+            await uow.mcp.forget_auth_failure(connection_id)
             await uow.audit.append("mcp.credentials_updated", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject})
-        return connection
+            return found(await uow.mcp.get(connection_id))
 
     async def refresh_catalog(self, tenant_id: UUID) -> tuple[int, int]:
         """Araç kataloğunu bağlı sistemlerden yeniler (işçi): `mcp_catalog_refresh_h`'tan eski olanlar. Bir sunucunun
@@ -290,19 +266,17 @@ class McpService:
         ok = failed = 0
         for c in connections:
             try:
-                listed = await self._list(c)
+                await self._refresh(tenant_id, c)
             except AppError:
                 failed += 1
                 continue
-            async with self._scope(tenant_id) as uow:
-                await uow.mcp.save_catalog(c.id, listed)
             ok += 1
         return ok, failed
 
     async def delete(self, actor: Principal, connection_id: UUID) -> None:
         actor.require(Perm.CONNECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
-            connection = _found(await uow.mcp.get(connection_id))
+            connection = found(await uow.mcp.get(connection_id))
             await uow.mcp.delete(connection_id)
             await uow.jobs.enqueue(team_sync_job(actor.tenant_id, uuid4().hex))   # izin iş akışıyla kalkar
             for server_id in _servers(connection):        # kullanıcı belirteçleri sunucuyla birlikte gider
@@ -314,11 +288,14 @@ class McpService:
                      note: str | None = None) -> McpConnection:
         """Operatör (CLI). Onay tek başına araç açmaz: kurum salt okunur araçları ayrıca seçer."""
         async with self._scope(tenant_id) as uow:
-            connection = _found(await uow.mcp.get(connection_id))
+            connection = found(await uow.mcp.get(connection_id))
             if connection.status != ConnectionStatus.PENDING:
                 raise AppError("mcp_already_reviewed", 409, f"Bağlantı zaten {connection.status}")
             if approve:                                                  # ulaşılabilir mi (vekil üzerinden)
-                await uow.mcp.save_catalog(connection_id, await self._list(connection))
+                listed = await self._list(connection)
+                if connection.kind == ConnectionKind.API:
+                    listed = await stored_tools(uow, connection_id)
+                await uow.mcp.save_catalog(connection_id, listed)
             await uow.mcp.set_status(connection_id, ConnectionStatus.APPROVED if approve else ConnectionStatus.REJECTED,
                                       note)
             if not approve:
@@ -384,9 +361,3 @@ class McpService:
 
 def _servers(connection: McpConnection) -> list[str]:
     return [s for s in (connection.server_id, connection.user_server_id) if s]
-
-
-def _found(connection: McpConnection | None) -> McpConnection:
-    if connection is None:
-        raise AppError("not_found", 404, "Bağlantı bulunamadı")
-    return connection

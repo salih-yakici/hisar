@@ -34,8 +34,20 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.decision import wire
-from modules.harness.domain.run import ACTIVE, Run, key_ref, outcome_of, parse_request, public
+from modules.harness.domain.run import (
+    ACTIVE,
+    Reservation,
+    Run,
+    failed_output,
+    key_ref,
+    outcome_of,
+    parse_request,
+    public,
+    run_chat_body,
+)
+from modules.harness.domain.run_stream import chunk_payloads
 from modules.harness.ports import FileStore, RunIdempotency, RunStore, TenantLimits
+from modules.harness.services.run_result import RunError, error_output
 
 log = logging.getLogger("hisar.runs")
 RUN_STALE = timedelta(minutes=45)        # istek sürecindeki koşu (senkron / akış): ağ geçidi süresinden çok uzun
@@ -82,14 +94,18 @@ class RunService:
     async def start(self, caller: CallerKey, body: object,
                     idempotency_key: str | None = None) -> Accepted | Done | Events:
         """`Idempotency-Key` (ANAYASA §5): aynı anahtarla aynı gövde ikinci kez koşu açmaz; koşunun güncel hâli döner.
-        Kapsam API anahtarı başına; kayıtta yalnızca koşu kimliği (içerik yok), 24 saat."""
+        Kapsam API anahtarı başına, görevde görev (anahtarı her tetikte değişir); kayıtta yalnızca koşu kimliği (içerik
+        yok), 24 saat. Arka planda anahtar koşu satırıyla aynı işlemde yazılır (`RunStore.enqueue`)."""
         _api_only(caller)
         if idempotency_key is None:
             return await self._start(caller, body)
         idempotency = self._idempotency
         if idempotency is None:
             raise AppError("validation_error", 422, "Idempotency-Key bu kurulumda desteklenmiyor")
-        t, scope = caller.tenant_id, f"runs.create:{key_ref(caller.key)}"
+        owner = f"task:{caller.task_id}" if caller.is_task and caller.task_id else key_ref(caller.key)
+        t, scope = caller.tenant_id, f"runs.create:{owner}"
+        if is_object(body) and body.get("background") is True:
+            return await self._start(caller, body, reservation=Reservation(scope, idempotency_key, _fingerprint(body)))
         stored = await idempotency.reserve(t, scope, idempotency_key, _fingerprint(body))
         if stored is not None:
             return Done(await self.get(caller, UUID(stored["run_id"])))
@@ -101,8 +117,8 @@ class RunService:
             raise
         return result
 
-    async def _start(self, caller: CallerKey, body: object,
-                     opened: Callable[[UUID], Awaitable[None]] | None = None) -> Accepted | Done | Events:
+    async def _start(self, caller: CallerKey, body: object, opened: Callable[[UUID], Awaitable[None]] | None = None,
+                     reservation: Reservation | None = None) -> Accepted | Done | Events:
         t = caller.tenant_id
         req = parse_request(body, await self._limits.get(t, Limit.API_RUN_FILES_MAX),
                             await self._limits.get(t, Limit.API_RUN_FILE_MAX_BYTES))
@@ -115,10 +131,9 @@ class RunService:
         if req.background:
             run_id = uuid.uuid4()
             run = await self.enqueue(caller, run_id, req.model, input,
-                                     {k: base64.b64encode(v).decode() for k, v in req.files.items()})
-            if opened is not None:
-                await opened(run.id)
-            return Accepted(public(run))
+                                     {k: base64.b64encode(v).decode() for k, v in req.files.items()},
+                                     reservation=reservation)
+            return Accepted(public(run)) if run.id == run_id else Done(public(run))      # tekrar: ilk koşu
         run = await self._store.create(t, key_ref(caller.key), caller.alias, req.model, "running", input)
         if opened is not None:            # koşu açıldı: tekrar gelen istek artık onu görür (yürütme sürerken de)
             await opened(run.id)
@@ -158,7 +173,7 @@ class RunService:
 
     async def enqueue(self, caller: CallerKey, run_id: UUID, model: str, input: dict[str, Any],
                       files: dict[str, str], *, thread_id: UUID | None = None,
-                      command: dict[str, Any] | None = None) -> Run:
+                      command: dict[str, Any] | None = None, reservation: Reservation | None = None) -> Run:
         """Arka plan koşusu: anahtar şifreli satırda, iş DBOS'ta (bölüm = görev ya da thread). Kurumun sınırı
         (`background_runs_per_tenant`) doluysa 429. Görev koşusu kendi thread'inde (AM2; OT O3 K5'teki ortak thread
         kalktı): önceki koşuların bağlamı taşınmaz, süreklilik görev belleğinde; thread saklanır (koşu dökümü),
@@ -171,7 +186,8 @@ class RunService:
                                         limit=await self._limits.get(t, Limit.BACKGROUND_RUNS_PER_TENANT),
                                         thread_id=thread_id, command=command,
                                         channel="task" if caller.is_task else "api",
-                                        task_id=UUID(caller.task_id) if caller.task_id else None)
+                                        task_id=UUID(caller.task_id) if caller.task_id else None,
+                                        reservation=reservation)
         if run is None:
             raise AppError("background_run_limit", 429, "Kurumun arka plan koşusu sınırı dolu; biri bitince dene")
         return run
@@ -183,6 +199,9 @@ class RunService:
         if claimed == "busy":
             return "busy"
         if claimed is None:                   # iptal edildi, bitti ya da kuyruk koşusu değil
+            settled = await self._store.find(tenant_id, run_id)
+            if settled is not None:           # sonuç yazıldı, işçi bildirimden önce düştü: bildirim tamamlanır (tekil)
+                await self.settle(settled)
             return "skipped"
         run = claimed.run
         try:
@@ -228,7 +247,9 @@ class RunService:
                 await self._store.update(run.tenant_id, run.id, "cancelled", error_code="cancelled")
             raise
         except AppError as exc:
-            run = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=exc.code))
+            run = await self.settle(await self._store.update(run.tenant_id, run.id, "failed",
+                                                              error_output(exc, run.model), error_code=exc.code))
+            await _release(exc.result.release if isinstance(exc, RunError) else None)
             if raise_errors:
                 raise
             return run
@@ -236,34 +257,47 @@ class RunService:
             log.exception("runs.failed", exc_info=exc)
             return await self.settle(await self._store.update(run.tenant_id, run.id, "failed",
                                                                error_code="internal_error"))
+        release = outcome.release if isinstance(outcome, Completion) else None
         if await self._store.status(run.tenant_id, run.id) == "cancelled":   # iptal edildi: sonuç yazılmaz
+            await _release(release)
             return run
         if not isinstance(outcome, Completion):          # akışsız çağrıldı; savunma
             return await self.settle(await self._store.update(run.tenant_id, run.id, "failed",
                                                                error_code="internal_error"))
         message = outcome.body["choices"][0]["message"].get("content") or ""
         status, output, required = outcome_of(outcome.body.get("metadata") or {}, message)
-        return await self.settle(await self._store.update(run.tenant_id, run.id, status, output, required))
+        run = await self.settle(await self._store.update(run.tenant_id, run.id, status, output, required))
+        await _release(release)
+        return run
 
     async def _stream(self, caller: CallerKey, run: Run, chat: dict[str, Any],
                       files: dict[str, bytes]) -> AsyncIterator[bytes]:
         """OpenAI Responses olay adlarıyla hizalı SSE: run.created → run.step / run.delta → run.completed |
         run.requires_action | run.failed."""
-        yield _event("run.created", public(run))
         text: list[str] = []
+        steps: list[dict[str, Any]] = []
         meta: dict[str, Any] = {}
+        written = False
+
+        async def finish(status: str, output: dict[str, Any] | None, required: dict[str, Any] | None = None,
+                         code: str | None = None) -> dict[str, Any]:
+            nonlocal written
+            done = await self._store.update(run.tenant_id, run.id, status, output, required, code)
+            written = True
+            return public(await self.settle(done))
         try:
+            yield _event("run.created", public(run))
             outcome = await self._handle(caller, chat | {"stream": True}, run_id=run.id, inline_files=files)
             chunks = outcome.chunks if isinstance(outcome, Stream) else _single(outcome)
             async for raw in chunks:
-                for payload in _payloads(raw):
+                for payload in chunk_payloads(raw):
                     if "error" in payload:
                         err = payload["error"] if is_object(payload["error"]) else {}
-                        failed = await self.settle(await self._store.update(
-                            run.tenant_id, run.id, "failed", error_code=str(err.get("code") or "internal_error")))
-                        yield _event("run.failed", public(failed))
+                        yield _event("run.failed", await finish("failed", failed_output(steps),
+                                                                code=str(err.get("code") or "internal_error")))
                         return
                     if is_object(payload.get("hisar")) and payload["hisar"].get("type") == "step":
+                        steps.append({k: v for k, v in payload["hisar"].items() if k != "type"})
                         yield _event("run.step", {"run_id": str(run.id), "step": payload["hisar"]})
                     for choice in payload.get("choices") or ():
                         part: dict[str, Any] = choice.get("delta") or {}
@@ -273,14 +307,16 @@ class RunService:
                             yield _event("run.delta", {"run_id": str(run.id), "delta": delta})
                     if is_object(payload.get("metadata")):
                         meta = payload["metadata"]
+            status, output, required = outcome_of(meta, str(meta.get("answer") or "".join(text)))
+            waiting = status == AgentRunStatus.REQUIRES_ACTION
+            yield _event("run.requires_action" if waiting else "run.completed", await finish(status, output, required))
         except AppError as exc:
-            failed = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=exc.code))
-            yield _event("run.failed", public(failed))
-            return
-        status, output, required = outcome_of(meta, str(meta.get("answer") or "".join(text)))
-        done = await self.settle(await self._store.update(run.tenant_id, run.id, status, output, required))
-        waiting = status == AgentRunStatus.REQUIRES_ACTION
-        yield _event("run.requires_action" if waiting else "run.completed", public(done))
+            yield _event("run.failed", await finish("failed", error_output(exc, run.model) or failed_output(steps),
+                                                    code=exc.code))
+        finally:
+            if not written:                    # istemci koptu ya da akış yarıda bitti: sonuç bilinmiyor (CY2)
+                await self._store.update(run.tenant_id, run.id, "failed", failed_output(steps),
+                                         error_code="interrupted")
 
     # --- oku / iptal / dosya ---------------------------------------------------------------------------------
     async def get(self, caller: CallerKey, run_id: UUID) -> dict[str, Any]:
@@ -330,6 +366,17 @@ class RunService:
         return run
 
 
+async def _release(release: Callable[[], Awaitable[None]] | None) -> None:
+    """Biten arka plan koşusunun durumunu siler; yalnız sonucu yazıldıktan sonra (CY): arada düşülürse kurtarma biten
+    grafikten aynı sonucu yazar. Silinemezse sonuç değişmez, kalanı saklama süpürmesi toplar."""
+    if release is None:
+        return
+    try:
+        await release()
+    except Exception:
+        log.warning("runs.state_delete_failed", exc_info=True)
+
+
 def _fingerprint(body: object) -> str:
     return canonical_digest(body, default=str)
 
@@ -339,33 +386,8 @@ def _api_only(caller: CallerKey) -> None:
         raise AppError("forbidden", 403, "Çalıştırma API'si yalnızca kurumun API anahtarıyla")
 
 
-def run_chat_body(run: Run, command: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Ajan döngüsünün gövdesi koşunun girdisinden; devamda karar `hisar_action`."""
-    body: dict[str, Any] = {"model": run.model, "messages": run.input["messages"], "metadata": {}}
-    if run.input.get("collection_ids"):
-        body["metadata"]["collection_ids"] = run.input["collection_ids"]
-    if run.input.get("max_tokens"):
-        body["max_tokens"] = run.input["max_tokens"]
-    if run.input.get("user"):                           # son kullanıcı (8d)
-        body["user"] = run.input["user"]
-    if command is not None:
-        body["metadata"]["hisar_action"] = command["action"]
-    return body
-
-
 def _event(name: str, data: dict[str, Any]) -> bytes:
     return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n".encode()
-
-
-def _payloads(raw: bytes) -> list[dict[str, Any]]:
-    out: list[dict[str, Any]] = []
-    for line in raw.decode("utf-8", errors="replace").splitlines():
-        if line.startswith("data: ") and line[6:].strip() != "[DONE]":
-            try:
-                out.append(json.loads(line[6:]))
-            except ValueError:
-                continue
-    return out
 
 
 async def _single(outcome: ChatOutcome) -> AsyncIterator[bytes]:

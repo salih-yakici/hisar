@@ -10,6 +10,7 @@ import { dateFormat } from "@/lib/format"
 import { useEmbed, useEmbedPreview } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
 import { oneOf } from "@/lib/lookup"
+import { writableSystems } from "@/features/assistants/write-connections"
 
 const THEMES = ["light", "dark"] as const
 type Theme = (typeof THEMES)[number]
@@ -82,7 +83,7 @@ export function EmbedPreview({ assistant }: { assistant: Assistant }) {
           "Önizleme kaydedilmiş taslağı gerçek modelle çalıştırır (yayındaki sürümü değil): sorular kurumunun harcamasına yazılır."
         )}
       </p>
-      {assistant.definition.mcp_write && (
+      {writableSystems(assistant.definition).length > 0 && (
         <p role="note" className="rounded-md border px-3 py-2 text-label text-muted-foreground">
           {t(
             "Kuru çalıştırma: önizlemede yazma işlemleri (kayıt açma, güncelleme) gerçek sisteme gitmez; asistan ne yapacağını gösterir. Gerçek işlem Sohbet ekranında, kullanıcı onayıyla yapılır."

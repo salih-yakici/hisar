@@ -35,6 +35,7 @@ from modules.studio.contract.plan_mode import (
 from modules.studio.contract.reasoning import checked_reasoning, stored_reasoning
 from modules.studio.contract.skills import Skill, select
 from modules.studio.contract.voice_channel import VoiceChannel
+from modules.studio.contract.write_connections import checked_write, put_write_connections, stored_write_connections
 
 # --- Asistan tanımı (docs/03 › Asistan tanımı şeması, docs/07) ------------------------------------------------
 BUILTIN_TOOLS = ("search_documents", "list_documents", "get_document", "calculate", "web_search", "create_presentation")
@@ -156,12 +157,15 @@ class Definition:
     guard_enabled: bool = True
     # Düşünme seviyesi (RE): rolün modelinin listesinden (GET /models `reasoning`); boş → gönderilmez, sözlükte yok
     reasoning_effort: ReasoningEffort | None = None
+    # Yazması açık bağlantılar (ARC); None → seçili hepsi, sözlükte yok. Etkin küme: `write_connections`
+    mcp_write_connections: tuple[str, ...] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
              "api_auto_tools": list(self.api_auto_tools),
              "delegates": [{"assistant": d.assistant, "when": d.when} for d in self.delegates]}
         _put_plan(d, self.plan_mode, self.workflow)
+        put_write_connections(d, self.mcp_write_connections)
         for flag in ("code_network", "task_memory", "browser", "browser_read_only", "subtasks",
                      "plan_approval", "user_memory", "assistant_memory"):
             if not getattr(self, flag):
@@ -219,7 +223,8 @@ class Definition:
                    guard_profile=str(d["guard_profile"]) if d.get("guard_profile") else None,
                    semantic_guard=d.get("semantic_guard") is not False,
                    guard_enabled=d.get("guard_enabled") is not False,
-                   reasoning_effort=stored_reasoning(d.get("reasoning_effort")))
+                   reasoning_effort=stored_reasoning(d.get("reasoning_effort")),
+                   mcp_write_connections=stored_write_connections(d.get("mcp_write_connections")))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
@@ -239,7 +244,7 @@ class Definition:
         plan_mode, workflow = clean_plan(self.plan_mode, self.workflow, plan_approval=bool(self.plan_approval),
                                          max_rows=min(max_workflow, WORKFLOW_MAX))
         effort = checked_reasoning(self.reasoning_effort, reasoning, self.model, "reasoning_effort")
-        write = bool(self.mcp_write) and bool(mcp)
+        write, write_mcp = checked_write(self, mcp)
         api_write = self.api_write if write else "off"          # onaylı yazma kapalıysa API'de de yok
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
                           self.max_tool_calls, skills, mcp, bool(self.stream), write, bool(self.code_exec),
@@ -254,7 +259,7 @@ class Definition:
                           context_keep_pct=self._keep_pct(), sampling=self._sampling(sampling_params),
                           guard_profile=self.guard_profile, semantic_guard=bool(self.semantic_guard),
                           guard_enabled=bool(self.guard_enabled),
-                          reasoning_effort=effort)
+                          reasoning_effort=effort, mcp_write_connections=write_mcp)
 
     def _voice(self, reasoning: Mapping[str, ReasoningSpec | None] | None) -> VoiceChannel | None:
         """Ses kanalı; seste düşünme seviyesi de tanımın rolünün modeline göre (422 `voice.reasoning_effort`)."""

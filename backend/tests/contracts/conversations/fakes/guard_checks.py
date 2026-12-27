@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
-from modules.guard.contract import CheckResult, Mode, Verdict
+from modules.guard.contract import CheckResult, JudgeScope, Mode, Verdict
 
 
 @dataclass
@@ -17,8 +17,8 @@ class FakeGuardChecks:
     # denetim sırasında çağrılır (ör. açık işlem sayısını ölçmek, eşzamanlı istekleri burada buluşturmak)
     during: Callable[[], Awaitable[None]] | None = None
 
-    async def check(self, tenant_id, target, side, text, source) -> CheckResult:
-        self.calls.append((tenant_id, target, side, text, source))
+    async def check(self, tenant_id, target, side, text, source, judge_scope=JudgeScope.EXCERPT) -> CheckResult:
+        self.calls.append((tenant_id, target, side, text, source, judge_scope))
         if self.during is not None:
             await self.during()
         if isinstance(self.reply, Exception):

@@ -58,3 +58,25 @@ class OperationKind(StrEnum):
 class ApiSourceKind(StrEnum):
     OPENAPI = "openapi"
     MANUAL = "manual"
+
+
+class HealthStatus(StrEnum):
+    """Bağlantının ya da REST işleminin son görülen durumu (ARC)."""
+    UNKNOWN = "unknown"              # henüz denenmedi
+    OK = "ok"
+    SLOW = "slow"                    # yanıt verdi, `connection_slow_ms`'ten uzun sürdü
+    UNREACHABLE = "unreachable"
+    AUTH_FAILED = "auth_failed"
+
+
+class HealthSource(StrEnum):
+    """REST işleminin durumunun kaynağı: "Şimdi denetle" | gerçek kullanım."""
+    CHECK = "check"
+    USE = "use"
+
+
+class RuleOutcome(StrEnum):
+    """Adı bırakılan uca bağlı kurala ne oldu (ARC)."""
+    MOVED = "moved"                  # yeni ada taşındı
+    DISABLED = "disabled"            # `auto`: kapatıldı
+    UNMATCHED = "unmatched"          # olduğu gibi kaldı, artık bir araca uymuyor

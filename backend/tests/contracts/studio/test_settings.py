@@ -16,21 +16,35 @@ Kullanıcı tarafı — portal (Ayarlar, Sohbet ekranı) şuna dayanır:
   modelinin listesinde olmayan `validation_error` (422, `reasoning_effort`) ve kayıt değişmez; kurum başına; denetim
   ayrıntısında seviye;
 - GY: genel sohbete bağlı koleksiyonları yalnızca `studio.assistants.manage` okur ve yazar (üyeye 403); kurumda
-  olmayan (başka kurumun) koleksiyon 404 `collection_not_found`, sınır üstü 422; bağ kurum başına.
+  olmayan (başka kurumun) koleksiyon 404 `collection_not_found`, sınır üstü 422; bağ kurum başına;
+- GSS: genel sohbet görüşmesinin sesi herkese okunur, varsayılan boş (görüşme sesi); yalnızca gönderildiyse değişir
+  (boş gönderilen boşaltır); voice'un uygunluk sorusundan geçmeyen her ses (örneksiz, bilinmeyen, başka kurumun,
+  taslak, rıza / onay bekleyen, askıda, geri çekilmiş, gruba kısıtlı; kurulum seslendiremiyorsa her ses) tek, ayırt
+  etmeyen `validation_error` (422, `voice`) ve kayıt değişmez; `allowed_keys` dolu grupsuz ses uygun; denetim
+  ayrıntısında yalnız ses kimliği; `voice_available` kurum düzeyinde (seçili ses sonradan kısıtlanırsa False, kurulum
+  seslendiremiyorsa None). Hazır ses bilgisi Postgres tarafında bileşimin kendi bağlamasıyla (`tenant_scope`,
+  `state.voice_presets`).
 """
 import uuid
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
 
+from apps.shared.wiring.transaction import tenant_scope
+from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
+from hisar_core.limits import load_defaults
 from modules.inference.contract import ReasoningEffort, ReasoningSpec
 from modules.knowledge.contract import MAX_COLLECTIONS
 from modules.studio.contract import AgentInstructions, GeneralAssistant, GeneralSwitch
 from modules.studio.services.settings import AgentSettingsService, GeneralAssistantService
+from modules.voice.contract import DEFAULT_VOICE
+from tests.contracts.voice.test_general_voice import PRESETS, _store, _Voices
 
 
 async def test_general_assistant_read_write_and_permission(scope):
@@ -129,7 +143,7 @@ async def test_general_switches_partial_update_and_content_free_audit(scope):
         assert detail == {"enabled": True, "instructions": True, "code_exec": False, "file_upload": True,
                           "documents": False, "user_memory": True, "web_search": True, "plan_mode_allowed": False,
                           "charts": False, "presentations": False, "voice_call": True, "reasoning_effort": None,
-                          "collections": 0}
+                          "voice": None, "collections": 0}
         assert (await _audits(scope, scope.acme))[-2]["voice_call"] is True             # GSA: ayrı alan, ayrı kayıt
         assert (await _audits(scope, scope.acme))[-3]["voice_call"] is False
         assert (await _audits(scope, scope.acme))[-4]["charts"] is False                # ayrı alan, ayrı kayıt
@@ -197,3 +211,102 @@ async def test_general_collections_permission_tenant_and_limits(scope):
         assert await svc.collections(owner) == (scope.collection,)             # reddedilen yazım iz bırakmaz
     finally:
         assert await svc.set_collections(owner, []) == ()
+
+
+def _voiced(scope, presets=PRESETS):
+    """Hazır ses bilgisi bağlı kapsam: sahte dünyada `voice_presets`, Postgres'te bileşimin `tenant_scope`'u (portal
+    açılışındaki `state.voice_presets` ile aynı bağlama)."""
+    if scope.fake:
+        scope.world.voice_presets = presets
+        return scope.scope
+    return tenant_scope(SimpleNamespace(sessions=scope.sessions, limit_defaults=load_defaults(get_settings().limits_file),
+                                        jobs_client=None, voice_presets=presets))
+
+
+async def test_general_voice_checked_kept_cleared_and_audited(scope):
+    svc: GeneralAssistant = GeneralAssistantService(_voiced(scope))
+    owner, member = scope.actor(subject=scope.subject()), scope.actor(role=Role.MEMBER, subject="kc-uye")
+    voices = _Voices(_store(scope))
+    try:
+        approved = str(await voices.designed(scope.acme, "approved"))
+        keyed = str(await voices.designed(scope.acme, "approved", keys=("ivr",)))     # anahtar listesi dolu, grupsuz
+        consent = await voices.draft(scope.acme)
+        await voices.store.open_consent(scope.acme, consent, uuid.uuid4(), b"h" * 32, "cümle", "v1",
+                                        datetime.now(UTC) + timedelta(hours=1), "kc-acme")
+        refused = [DEFAULT_VOICE, "yok", str(uuid.uuid4()), str(await voices.draft(scope.acme)), str(consent),
+                   str(await voices.designed(scope.acme)),
+                   str(await voices.designed(scope.acme, "approved", groups=("ik",))),
+                   str(await voices.designed(scope.acme, "suspended")),
+                   str(await voices.designed(scope.acme, "revoked")),
+                   str(await voices.designed(scope.globex, "approved"))]                 # başka kurumun grupsuz sesi
+        assert (await svc.get(owner)).voice is None and await svc.voice_available(owner) is True
+        for chosen in ("ebru", keyed, approved):
+            saved = await svc.save(owner, enabled=True, instructions=None, voice=chosen, voice_set=True)
+            assert saved.voice == chosen and await svc.voice_available(member) is True
+        kept = await svc.save(owner, enabled=True, instructions=None, switches={GeneralSwitch.CHARTS: False})
+        assert kept.voice == approved and await svc.get(member) == kept              # gönderilmeyen değişmez
+        detail = (await _audits(scope, scope.acme))[-1]
+        assert detail["voice"] == approved and "Ses " not in str(detail)            # şart 6: kimlik, ad değil
+        refusals = set()
+        for bad in refused:
+            with pytest.raises(AppError) as e:
+                await svc.save(owner, enabled=True, instructions=None, voice=bad, voice_set=True)
+            refusals.add((e.value.code, e.value.status, e.value.message, str(e.value.details)))
+        [(code, status, _message, details)] = refusals                              # tek, ayırt etmeyen ret
+        assert (code, status, details) == ("validation_error", 422, str([{"field": "voice", "issue": "unsupported"}]))
+        assert (await svc.get(owner)).voice == approved                              # reddedilen yazım iz bırakmaz
+        with pytest.raises(AppError) as e:
+            await svc.save(member, enabled=True, instructions=None, voice="ebru", voice_set=True)
+        assert (e.value.code, e.value.status) == ("forbidden", 403)
+        assert (await svc.get(scope.actor(scope.globex))).voice is None             # kurum başına
+        await voices.store.set_access(scope.acme, uuid.UUID(approved), ("ik",), "kc-acme")   # sonradan kısıtlandı
+        assert await svc.voice_available(owner) is False and await svc.voice_available(member) is False
+        silent: GeneralAssistant = GeneralAssistantService(_voiced(scope, replace(PRESETS, ready=False)))
+        assert await silent.voice_available(owner) is None                           # kurulum seslendiremez
+        with pytest.raises(AppError) as e:
+            await silent.save(owner, enabled=True, instructions=None, voice="duru", voice_set=True)
+        assert (e.value.code, e.value.details) == ("validation_error", [{"field": "voice", "issue": "unsupported"}])
+        svc = GeneralAssistantService(_voiced(scope))                               # sahte dünya ortak: yeniden bağla
+        cleared = await svc.save(owner, enabled=True, instructions=None, voice=None, voice_set=True)
+        assert cleared.voice is None and cleared.charts is False and await svc.voice_available(owner) is True
+    finally:
+        await svc.save(owner, enabled=True, instructions=None, switches={GeneralSwitch.CHARTS: True}, voice=None,
+                       voice_set=True)
+        if not scope.fake:
+            await voices.remove()
+
+
+async def test_stored_voice_that_became_unfit_does_not_block_other_fields(scope):
+    """Teslim düzeltmesi: kayıtlı ses sonradan kısıtlanır / geri çekilirse ayarın öteki alanları yine kaydedilir —
+    kayıtlıya eşit ses denetlenmez ve değişmez; farklı uygunsuz ses yine tek 422. Kurum sesi kimliği kanonik
+    saklanır (büyük harf, tiresiz biçim → küçük harf tireli)."""
+    svc: GeneralAssistant = GeneralAssistantService(_voiced(scope))
+    owner = scope.actor(subject=scope.subject())
+    voices = _Voices(_store(scope))
+    try:
+        grouped, revoked = await voices.designed(scope.acme, "approved"), await voices.designed(scope.acme, "approved")
+        saved = await svc.save(owner, enabled=True, instructions=None, voice=grouped.hex.upper(), voice_set=True)
+        assert saved.voice == str(grouped) and await svc.voice_available(owner) is True        # kanonik
+        before = len(await _audits(scope, scope.acme))
+        await voices.store.set_access(scope.acme, grouped, ("ik",), "kc-acme")               # sonradan kısıtlandı
+        for sent in (str(grouped), str(grouped).upper(), None):                              # aynı ses ya da yok
+            kwargs = {"voice": sent, "voice_set": True} if sent else {}
+            kept = await svc.save(owner, enabled=True, instructions=None,
+                                  switches={GeneralSwitch.CHARTS: False}, **kwargs)
+            assert (kept.voice, kept.charts) == (str(grouped), False)
+        assert await svc.voice_available(owner) is False                                     # bilet Duru'ya düşer
+        assert {d["voice"] for d in (await _audits(scope, scope.acme))[before:]} == {str(grouped)}
+        saved = await svc.save(owner, enabled=True, instructions=None, voice=str(revoked), voice_set=True)
+        await voices.store.transition(scope.acme, revoked, ("approved",), "revoked", "kc-onay", "voice.revoked")
+        kept = await svc.save(owner, enabled=False, instructions=None, voice=str(revoked), voice_set=True)
+        assert (kept.voice, kept.enabled) == (str(revoked), False)                           # geri çekilmiş de
+        with pytest.raises(AppError) as e:                                                   # farklı uygunsuz ses
+            await svc.save(owner, enabled=True, instructions=None, voice=str(grouped), voice_set=True)
+        assert (e.value.code, e.value.status, e.value.details) == (
+            "validation_error", 422, [{"field": "voice", "issue": "unsupported"}])
+        assert (await svc.get(owner)).voice == str(revoked)
+    finally:
+        await svc.save(owner, enabled=True, instructions=None, switches={GeneralSwitch.CHARTS: True}, voice=None,
+                       voice_set=True)
+        if not scope.fake:
+            await voices.remove()

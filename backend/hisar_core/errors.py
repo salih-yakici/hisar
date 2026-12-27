@@ -21,6 +21,7 @@ from hisar_core.json_values import is_array, is_object
 from hisar_core.log import request_id_var, tenant_id_var
 
 REQUEST_ID_HEADER = "x-request-id"
+SHOULD_RETRY_HEADER = "x-should-retry"      # OpenAI SDK'sı durum kodundan önce buna bakar (CY2)
 log = logging.getLogger("hisar.http")
 
 
@@ -75,13 +76,17 @@ _DETAIL_TEXT = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 
 class AppError(Exception):
     """`details`: istemcinin gösterebileceği yapılandırılmış ek bilgi ({field, issue}), ör. koruma kuralının
-    etiketi ({"field": "rule", "issue": "TCKN"}). İçerik ya da iç ayrıntı buraya yazılmaz."""
+    etiketi ({"field": "rule", "issue": "TCKN"}). İçerik ya da iç ayrıntı buraya yazılmaz.
+
+    `no_retry` (CY2): istek yinelenirse yapılmış işlem ikinci kez yapılabilir; yanıt `x-should-retry: false` taşır.
+    Beklenmeyen hatayı bu bilgiyle dönmek için `raise AppError("internal_error", 500, …, no_retry=True) from exc`:
+    ortak işleyici asıl hatayı yine `http.unhandled_error` olarak loglar."""
 
     def __init__(self, code: str, status: int, message: str = "",
-                 details: list[dict[str, str]] | None = None) -> None:
+                 details: list[dict[str, str]] | None = None, *, no_retry: bool = False) -> None:
         super().__init__(code)
         self.code, self.status, self.message = code, status, message or code
-        self.details = details or []
+        self.details, self.no_retry = details or [], no_retry
 
     @classmethod
     def shared(cls, code: Shared, message: str | None = None,
@@ -95,13 +100,23 @@ def relay(status: int, body: object, fallback: str, allow: Mapping[str, int]) ->
     """İç servisin hata gövdesini (`{"error": {code, message, details}}`) aktarır (ADR-095):
     - yalnızca çağıranın izin tablosundaki (`allow`, modülde tanımlı) kod geçer, durumu tablodan;
     - yukarının 5xx'i, tanınmayan kod ya da okunamayan gövde `fallback` (502);
-    - mesaj iç servisin metnidir (bizim metnimiz), kesilerek; `details` yalnızca süzülmüş {field, issue}."""
-    error = body.get("error") if is_object(body) and status < HTTPStatus.INTERNAL_SERVER_ERROR else None
+    - mesaj iç servisin metnidir (bizim metnimiz), kesilerek; `details` yalnızca süzülmüş {field, issue};
+    - yazmanın sonucu (`write_outcome`) kod değişse de kalır ve hata "yinelenmez" olur (CY2 Y7)."""
+    error = body.get("error") if is_object(body) else None
     code = error.get("code") if is_object(error) else None
-    if not is_object(error) or not isinstance(code, str) or code not in allow:
-        return AppError(fallback, RELAY_STATUS, f"İç servis yanıtı kullanılamadı (HTTP {status})")
+    write = write_outcome(error.get("details") if is_object(error) else None)
+    if status >= HTTPStatus.INTERNAL_SERVER_ERROR or not is_object(error) or not isinstance(code, str) \
+            or code not in allow:
+        return AppError(fallback, RELAY_STATUS, f"İç servis yanıtı kullanılamadı (HTTP {status})", write,
+                        no_retry=bool(write))
     message = str(error.get("message") or "")[:RELAY_MESSAGE_MAX]
-    return AppError(code, allow[code], message, _relayed_details(error.get("details")))
+    return AppError(code, allow[code], message, _relayed_details(error.get("details")), no_retry=bool(write))
+
+
+def write_outcome(details: object) -> list[dict[str, str]]:
+    """Hata ayrıntısından yalnızca yazmanın sonucu: `{field: "write", issue: "done" | "no_reply"}` satırı, yoksa boş."""
+    rows = [{"field": "write", "issue": issue} for issue in ("done", "no_reply")]
+    return [r for r in rows if is_array(details) and r in details][-1:]
 
 
 def _relayed_details(raw: object) -> list[dict[str, str]]:
@@ -165,7 +180,10 @@ def install(app: FastAPI, service: str, metrics_port: int | None = None, *, adop
     async def app_error(request: Request, exc: AppError) -> JSONResponse:
         rid = getattr(request.state, "request_id", "")
         request.state.error_code = exc.code   # istek logunda: alarm kuralları koda göre süzer
-        return JSONResponse(_body(exc.code, exc.message, rid, exc.details), status_code=exc.status)
+        if exc.code == "internal_error" and exc.__cause__ is not None:
+            log.error("http.unhandled_error", exc_info=exc.__cause__)
+        return JSONResponse(_body(exc.code, exc.message, rid, exc.details), status_code=exc.status,
+                            headers={SHOULD_RETRY_HEADER: "false"} if exc.no_retry else None)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:

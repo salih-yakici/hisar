@@ -23,6 +23,8 @@ class ChangeActionOut(OutModel):
     catalog: str | None = None
     tool: str
     arguments: dict[str, Any]
+    # Önceki denemeye cevap gelmedi, işlem yapılmış olabilir (CY2): yalnız uyarı varken gönderilir
+    outcome_unknown_before: bool | None = Field(None, exclude_if=lambda warned: not warned)
 
 
 class ChangeRequestOut(OutModel):

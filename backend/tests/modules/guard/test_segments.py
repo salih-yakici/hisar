@@ -1,11 +1,15 @@
 """Akışta cümle bölme ve bekletme (KS, T5; risk 4)."""
+import pytest
+
 from modules.guard.domain.segments import (
+    JUDGE_MAX_CHARS,
     SEGMENT_MAX_CHARS,
     complete_length,
     extends,
     holdback,
     judge_context,
     judge_excerpt,
+    judge_windows,
     new_sentences,
 )
 
@@ -64,3 +68,18 @@ def test_judge_excerpt_keeps_head_and_tail_within_the_limit():
     assert judge_excerpt("kısa", 10) == "kısa"
     cut = judge_excerpt("BAS" + "x" * 50 + "SON", 11)
     assert cut == "BASxx…xxSON" and len(cut) == 11
+
+
+@pytest.mark.parametrize(("length", "count"), [(0, 1), (6000, 1), (6001, 2), (10_700, 2), (10_701, 3), (20_000, 4)])
+def test_judge_windows_cover_every_character(length, count):
+    """PPY: pencereler metnin her karakterini kapsar, komşular en az 1.300 karakter örtüşür (bu uzunluğa kadar her
+    parça bir pencerede bütün görünür), hiçbiri yargıç sınırını aşmaz."""
+    text = "".join(chr(0x4E00 + i) for i in range(length))              # her karakter tek: konum bulunabilir
+    windows = judge_windows(text)
+    assert len(windows) == count and all(len(w) <= JUDGE_MAX_CHARS for w in windows)
+    if count == 1:
+        assert windows == (text,)
+        return
+    starts = [text.index(w) for w in windows]
+    assert starts[0] == 0 and starts[-1] + len(windows[-1]) == length
+    assert all(b - a <= JUDGE_MAX_CHARS - 1300 for a, b in zip(starts, starts[1:], strict=False))

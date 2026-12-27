@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key"
 import { applyServerError } from "@/lib/form-errors"
 import { useCreateApiKey } from "../hooks/use-api-keys"
 import { createKeySchema, toCreateBody, type CreateKeyInput, type CreateKeyValues } from "../schemas"
@@ -28,7 +29,7 @@ const EMPTY: CreateKeyInput = { name: "", max_budget: "", rpm_limit: "" }
 /**
  * Anahtar oluşturma (docs/03 › api-keys).
  * - Diyalog başına bir Idempotency-Key: çift tıklama / ağ tekrarı ikinci anahtar üretmez.
- *   Hatadan sonra gövde değişebileceği için yeni anahtar alınır (aksi halde idempotency_key_reused).
+ *   Yalnızca kesin redden sonra yenilenir (`useIdempotencyKey`).
  * - Gizli anahtar YALNIZCA bu yanıtta gelir; ekran kapatılınca bir daha gösterilemez. Bu yüzden
  *   gösterilirken dışarı tıklama / Esc ile kapanmaz, kullanıcı açıkça kapatır.
  * - Kontrollü ve listeden BAĞIMSIZ bir yerde durur: ilk anahtar oluşunca liste boş durumdan
@@ -46,7 +47,7 @@ export function CreateKeyDialog({
   returnFocusRef?: React.RefObject<HTMLButtonElement | null>
 }) {
   const [created, setCreated] = useState<ApiKeyCreated | null>(null)
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
+  const idempotency = useIdempotencyKey()
   const create = useCreateApiKey()
   const { t } = useTranslation()
   const currency = useCurrency()
@@ -63,11 +64,11 @@ export function CreateKeyDialog({
   const onSubmit = form.handleSubmit((values) => {
     if (create.isPending) return
     create.mutate(
-      { body: toCreateBody(values), idempotencyKey },
+      { body: toCreateBody(values), idempotencyKey: idempotency.key },
       {
         onSuccess: setCreated,
         onError: (error) => {
-          setIdempotencyKey(crypto.randomUUID())
+          idempotency.afterError(error)
           applyServerError(form, error, { key_name_taken: "name" }, FIELDS)
         },
       }

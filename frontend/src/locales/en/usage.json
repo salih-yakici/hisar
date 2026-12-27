@@ -30,7 +30,6 @@
   "Bu dönemde koruma kuralına takılan istek yok.": "No requests hit a guardrail in this period.",
   "{{count}} kez_one": "{{count}} time",
   "{{count}} kez_other": "{{count}} times",
-  "Bağlı sistemler (MCP)": "Connected systems (MCP)",
   "Bu dönemde bağlı sistem çağrısı yok.": "No connected system calls in this period.",
   "{{calls}} çağrı · {{rate}} başarısız": "{{calls}} calls · {{rate}} failed",
   "Çağrı": "Calls",

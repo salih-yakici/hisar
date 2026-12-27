@@ -9,6 +9,8 @@ from enum import StrEnum
 from typing import Any, Protocol
 from uuid import UUID
 
+from modules.conversations.contract.project_sharing import ProjectAccess, ProjectSharing
+
 # --- konuşma (ADR-032, ADR-037) ---------------------------------------------------------------------------
 
 
@@ -47,6 +49,9 @@ class Conversation:
     updated_at: datetime
     target_name: str | None = None    # asistan / koleksiyon adı (liste için); general'de yok
     project_id: UUID | None = None    # kişisel projenin sohbeti (KPA; yalnızca genel hedef)
+    # servis doldurur (PPY): kişinin artık erişemediği projenin sohbetinde kimlik ve ad boş, `project_lost` doğru
+    project_name: str | None = None
+    project_lost: bool = False
 
 
 @dataclass(frozen=True)
@@ -62,20 +67,49 @@ class StoredMessage:
 
 
 # --- kişisel proje (KPA, ADR-110) -------------------------------------------------------------------------
-# Saklama CHECK'i (göç 0128); talimatın etkin sınırı kurumun `project_instructions_chars` kısıtı
-PROJECT_NAME_MAX, PROJECT_INSTRUCTIONS_MAX = 80, 4000
+# Saklama CHECK'i (göç 0128, 0130); talimatın etkin sınırı kurumun `project_instructions_chars` kısıtı
+PROJECT_NAME_MAX, PROJECT_INSTRUCTIONS_MAX = 80, 20_000
+# Hazır prompt'un saklama CHECK'i (göç 0130, PPY); metnin etkin sınırı kurumun `chat_message_max_chars` kısıtı
+PROJECT_PROMPT_NAME_MAX, PROJECT_PROMPT_BODY_MAX = 80, 100_000
 
 
 @dataclass(frozen=True)
 class Project:
-    """Kullanıcının kendi projesi: ad ve kalıcı talimat (kayıtta koruma denetiminden geçmiş, maskeliyse maskeli
-    metin). Yalnızca sahibi görür; `conversation_count` projenin sohbet sayısı (silme onayı)."""
+    """Kişisel proje: ad ve kalıcı talimat (kayıtta koruma denetiminden geçmiş, maskeliyse maskeli metin).
+    `conversation_count` isteyenin projedeki sohbet sayısı. `access` ve sonrası isteyene göredir; tek yetki kuralı
+    doldurur (`domain/project_access.py`)."""
     id: UUID
     name: str
     instructions: str
     conversation_count: int
     created_at: datetime
     updated_at: datetime
+    owner_id: UUID
+    version: int = 1                      # her yazmada ve paylaşım değişikliğinde artar (sürüm kilidi)
+    instructions_by_other: bool = False   # kayıtlı talimatı en son sahibi olmayan biri değiştirdi
+    access: ProjectAccess = ProjectAccess.OWNER
+    owner_email: str | None = None        # yalnızca başkasının projesinde
+    sharing: ProjectSharing | None = None  # paylaşılmamışsa ya da kurumda paylaşım kapalıysa yok
+    can_leave: bool = False
+
+
+@dataclass(frozen=True)
+class ProjectInstructions:
+    """Bu turda koşuya giden proje talimatı (PPY, ADR-110 Ek 1 madde 6). `shared`: metni çağırandan başkası yazmış
+    olabilir, harness kişisel belleği kapatır. Varsayılanı yok: alan gönderilmezse harness paylaşılmamış sayar."""
+    text: str
+    shared: bool
+
+
+@dataclass(frozen=True)
+class ProjectPrompt:
+    """Projenin hazır prompt'u (PPY): kişi seçince yazma kutusuna gelen metin. Sistem istemine girmez."""
+    id: UUID
+    name: str
+    body: str
+    created_at: datetime
+    updated_at: datetime
+    version: int = 1
 
 
 # --- sohbet eki (ADR-038, ADR-042) ---------------------------------------------------------------------

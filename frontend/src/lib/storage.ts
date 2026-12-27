@@ -15,8 +15,6 @@ export const STORAGE_KEYS = {
   // sekme belleği (sessionStorage; session-state oturum sahibi öneki ekler)
   catalogSearch: "hisar.catalog.search",
   catalogCategory: "hisar.catalog.category",
-  catalogShow: "hisar.catalog.show",
-  catalogSort: "hisar.catalog.sort",
   assistantsSearch: "hisar.assistants.search",
   mcpSearch: "hisar.mcp.search",
   mcpCategory: "hisar.mcp.category",

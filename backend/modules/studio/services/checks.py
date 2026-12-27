@@ -2,12 +2,13 @@
 ve API otomatik yazma listesi, koruma profili. Tanım ve yayın servisleri ortak kullanır."""
 from __future__ import annotations
 
+from dataclasses import replace
 from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.knowledge.contract import Collection
-from modules.studio.contract import Definition
+from modules.studio.contract import Definition, write_connections
 from modules.studio.ports import StudioUnit
 
 
@@ -42,15 +43,25 @@ async def check_delegates(uow: StudioUnit, definition: Definition, own_slug: str
             raise AppError("delegate_cycle", 422, f"{found.name} zaten bu asistana soruyor; iki yönlü bağ olmaz")
 
 
-async def check_auto_tools(uow: StudioUnit, definition: Definition) -> None:
-    """API'de otomatik yazma (ADR-046): liste yalnızca seçili bağlantıların kurumca açılmış yazma araçlarından."""
+async def checked_auto_tools(uow: StudioUnit, definition: Definition, previous: Definition | None = None) -> Definition:
+    """API'de otomatik yazma (ADR-046): liste yalnızca asistanda yazması açık bağlantıların (ARC) kurumca açılmış yazma
+    araçlarından; başkası 422. `previous` (kayıtlı taslak): bu değişiklikle yazması kapanan sistemin araçları listeden
+    düşer; geriye araç kalmazsa API'de yazma onaya döner. Dönen tanım saklanır."""
     if definition.api_write != "auto":
-        return
-    allowed = {t for c in await uow.mcp.list() if c.slug in definition.mcp for t in c.write_tools}
-    unknown = [t for t in definition.api_auto_tools if t not in allowed]
-    if unknown or not definition.api_auto_tools:
-        raise AppError("validation_error", 422, "Otomatik yazma için seçili bağlantıların yazma araçlarından en az "
-                       "birini seç" + (f"; tanınmayan: {', '.join(unknown)}" if unknown else ""))
+        return definition
+    connections = await uow.mcp.list()
+    now = set(write_connections(definition))
+    before = set(write_connections(previous)) if previous is not None else set[str]()
+    allowed = {t for c in connections if c.slug in now for t in c.write_tools}
+    closed = {t for c in connections if c.slug in before - now for t in c.write_tools} - allowed
+    tools = tuple(t for t in definition.api_auto_tools if t not in closed)
+    if definition.api_auto_tools and not tools:
+        return replace(definition, api_write="approve", api_auto_tools=())
+    unknown = [t for t in tools if t not in allowed]
+    if unknown or not tools:
+        raise AppError("validation_error", 422, "Otomatik yazma için yazması açık bağlantıların yazma araçlarından en "
+                       "az birini seç" + (f"; tanınmayan: {', '.join(unknown)}" if unknown else ""))
+    return replace(definition, api_auto_tools=tools)
 
 
 async def check_guard(uow: StudioUnit, tenant_id: UUID, definition: Definition,

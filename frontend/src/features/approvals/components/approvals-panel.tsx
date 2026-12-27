@@ -145,6 +145,8 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
             expires_at: r.expires_at,
             catalog: r.action.catalog,
             four_eyes: false, // ikinci onaylayıcının kartı: onay doğrudan işler
+            // Karar verilmiş istekte uyarı yok; kart kararı bilmiyor
+            outcome_unknown_before: r.status === "pending" && r.action.outcome_unknown_before,
           }}
         />
       ) : (

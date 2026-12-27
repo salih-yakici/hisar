@@ -13,7 +13,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from hisar_core.resource_access import Level
-from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, change, decided_audit, digest
+from modules.platform.contract import ChangeKind, ChangeRequest, ChangeStatus, Proposal, change, decided_audit, digest
 from modules.studio.contract import Assistant, AssistantDeleted, AssistantSlugRetired, require_level
 from modules.studio.domain.assistant import found
 from modules.studio.domain.publish import require_fresh
@@ -96,6 +96,8 @@ class AssistantArchive:
                     {"resource": "assistant", "id": str(assistant_id)}, _fingerprint(a),
                     [change("assistant", a.slug, None)]))
             else:
+                if approved is not None:                 # karar silmeyle aynı işlemde (CY2 K6)
+                    await uow.approvals.decide(approved.id, ChangeStatus.APPROVED, actor.subject, None)
                 await uow.assistants.delete(assistant_id)
                 # Konuşmalar ve geri bildirimler (conversations) olayla, aynı transaction'da (FK yerine, HS)
                 await uow.events.publish(AssistantDeleted(actor.tenant_id, assistant_id))

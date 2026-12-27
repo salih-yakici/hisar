@@ -26,6 +26,7 @@ from modules.voice.contract import (
     VoiceProfile,
 )
 from modules.voice.domain.library import clean_draft, engine_name, wav_seconds
+from modules.voice.domain.voices import SAMPLE_TEXT
 from modules.voice.ports import AudioObjects, DesignCandidates, VoiceStore
 
 log = logging.getLogger("hisar.voice")
@@ -33,8 +34,6 @@ CANDIDATE_TTL = timedelta(hours=1)
 CANDIDATES_MAX = 5
 PROMPT_MAX = 300                       # deneysel ses tarifi (modele `instructions`)
 DESIGNED_OWNER = "Yapay ses"           # ses sahibi alanı (kişi yok)
-SAMPLE_TEXT = ("Merhaba, size nasıl yardımcı olabilirim? Talebinizi dinliyorum; gerekirse sizi hemen ilgili ekibe "
-               "aktarabilirim. Bugün hava çok güzel, toplantımız saat üçte başlayacak.")
 _GONE = "Aday bulunamadı ya da süresi doldu; yeni aday üret"
 
 

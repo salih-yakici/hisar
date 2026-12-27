@@ -18,6 +18,7 @@ import {
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { compareText } from "@/lib/format"
+import { writableSystems } from "@/features/assistants/write-connections"
 
 /**
  * Alt asistanlar (ADR-047, ADR-054): kurumun yayınlanmış başka asistanlarına soru sorar ya da iş verir (asistan
@@ -164,7 +165,7 @@ export function DelegatesCard({ form, self }: { form: Form; self?: string }) {
 function DelegateFacts({ assistant: a, self }: { assistant: { definition: Definition; name: string }; self?: string }) {
   const { t } = useTranslation()
   const own = (a.definition.delegates ?? []).map((d) => d.assistant).filter((s) => s !== self)
-  const writes = !!a.definition.mcp_write && (a.definition.mcp ?? []).length > 0
+  const writes = writableSystems(a.definition).length > 0
   if (!own.length && !writes) return null
   return (
     <p className="text-xs break-words text-muted-foreground">

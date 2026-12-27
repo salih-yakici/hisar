@@ -1,9 +1,14 @@
 """Notifier'ın SMTP uygulaması — standart kütüphane, iş parçacığında (ADR-014 madde 8)."""
 import asyncio
+import copy
 import smtplib
 import ssl
 from dataclasses import dataclass
 from email.message import EmailMessage
+from email.utils import parseaddr
+from typing import Self
+
+from hisar_core.digest import canonical_digest
 
 SMTP_TIMEOUT_S = 10              # SMTP bağlantısı ve komutları (bildirim adımı yeniden dener)
 
@@ -22,7 +27,12 @@ class SmtpNotifier:
     def __init__(self, host: str, port: int, sender: str, portal_url: str, console_url: str = "",
                  security: SmtpSecurity = SmtpSecurity()) -> None:
         self._host, self._port, self._sender, self._portal_url = host, port, sender, portal_url
-        self._console_url, self._security = console_url, security
+        self._console_url, self._security, self._job_id = console_url, security, ""
+
+    def for_job(self, job_id: str) -> Self:
+        bound = copy.copy(self)
+        bound._job_id = job_id
+        return bound
 
     async def tenant_approved(self, email: str, tenant_name: str) -> None:
         msg = EmailMessage()
@@ -124,6 +134,9 @@ class SmtpNotifier:
         await asyncio.to_thread(self._send, msg)
 
     def _send(self, msg: EmailMessage) -> None:
+        if self._job_id:            # özet: iş ve alıcı; iş kimliğindeki kayıt ve kişi kimlikleri dışarı çıkmaz
+            domain = parseaddr(self._sender)[1].rpartition("@")[2]
+            msg["Message-ID"] = f"<{canonical_digest([self._job_id, str(msg['To'])])[:32]}@{domain}>"
         sec, context = self._security, ssl.create_default_context()      # sertifika ve ana makine adı doğrulanır
         if sec.ssl:
             client = smtplib.SMTP_SSL(self._host, self._port, timeout=SMTP_TIMEOUT_S, context=context)

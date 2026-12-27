@@ -8,17 +8,15 @@ import { expectNoHorizontalScroll, snap } from "./support.ts"
 test("değerlendirme: set içe aktar → kaydet → koş → rapor", async ({ page }, info) => {
   test.setTimeout(240_000)
   const name = `E2E değerlendirme ${info.project.name} ${Date.now().toString(36)}`
-  await page.goto("/assistants/catalog")
-  await page
-    .getByRole("list", { name: "Şablonlar" })
-    .getByRole("button", { name: /Doküman asistanı/ })
-    .click()
-  await page.getByRole("button", { name: "Doküman asistanı şablonunu kullan" }).click()
-  await page.getByLabel("Asistanın adı").fill(name)
-  await page.getByRole("button", { name: "Asistanı oluştur" }).click()
+  // Doküman asistanı vitrinde değil (SGT, listed: false): katalogdaki "Bu şablonla başla" ile aynı istek
+  const created = await page.request.post("/api/assistants", {
+    data: { template_slug: "general-document", name, collection_ids: [] },
+    headers: { "X-Hisar-CSRF": "1" },
+  })
+  expect(created.ok()).toBe(true)
+  const assistant = (await created.json()) as { id: string }
+  await page.goto(`/assistants/${assistant.id}?step=evaluate`)
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
-
-  await page.goto(`${page.url().split("?")[0]}?step=evaluate`)
   await page.getByRole("tab", { name: /Soru seti/ }).click()
   // Soru önerisi: kurumun hazır dokümanı yok → nedenini söyler (öneri üretimi canlıda ayrıca denendi)
   await page.getByRole("button", { name: "Dokümanlardan soru öner" }).click()

@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent } from "react"
-import type { ReactNode } from "react"
+import type { ReactNode, Ref } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ChatConversation, type ChatSpeaker, type ChatVoice } from "@/components/shared/chat/chat-conversation"
+import type { ChatPrompts, ComposerHandle } from "@/components/shared/chat/conversation-types"
 import { BudgetNotice } from "@/components/shared/chat/budget-notice"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
@@ -17,7 +18,6 @@ export function TargetChat({
   target,
   conversationId,
   onActive,
-  onNew,
   intro,
   examples,
   notice,
@@ -33,11 +33,12 @@ export function TargetChat({
   banner,
   onSend,
   dictation,
+  prompts,
+  composerRef,
 }: {
   target: ConversationTarget
   conversationId: string | null
   onActive: (id: string) => void
-  onNew: () => void
   intro: string
   examples: string[]
   notice?: string
@@ -50,7 +51,7 @@ export function TargetChat({
   voice?: ChatVoice
   /** Boş sohbetin karşılama başlığı (ortada yazma alanı düzeni) */
   welcome: ReactNode
-  /** Yazma alanının alt çubuğu ("kiminle" seçimi; projede proje çipi) */
+  /** Yazma kutusunun altındaki satır ("kiminle" ve düşünme seçimi; projede proje çipi) */
   tools: ReactNode
   /** Boş sohbette yazma alanının altı (projenin sohbetleri, KPA) */
   afterComposer?: ReactNode
@@ -60,6 +61,9 @@ export function TargetChat({
   onSend?: () => void
   /** Mikrofonla yazdırma düğmesi (GSA Kabul 4) */
   dictation: boolean
+  /** Projenin hazır prompt'ları, "+" menüsünde (PPY) */
+  prompts?: ChatPrompts
+  composerRef?: Ref<ComposerHandle>
 }) {
   const { t } = useTranslation()
   const messageMax = useTenantLimits().chat_message_max_chars // ileti sınırı kurumdan (GSA Kabul 6)
@@ -102,7 +106,6 @@ export function TargetChat({
       // Süren koşu ve yazılmış mesaj sekmede kalır: başka sayfaya gidip dönünce kaldığı yerden
       runKey={`chat.${target.kind !== "general" ? target.id : target.projectId ? `project-${target.projectId}` : "general"}.${activeId ?? "new"}`}
       onConversation={onActive}
-      onNewChat={onNew}
       notice={[
         notice,
         !attach
@@ -115,9 +118,7 @@ export function TargetChat({
         attach && images === "allowed"
           ? t("Eklediğin resim bu sohbetle saklanır, sohbet silinince silinir.")
           : undefined,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      ].filter((n): n is string => !!n)}
       attachments={
         attach
           ? {
@@ -144,6 +145,8 @@ export function TargetChat({
       composerTools={tools}
       afterComposer={afterComposer}
       dictation={dictation}
+      prompts={prompts}
+      composerRef={composerRef}
     />
   )
 }

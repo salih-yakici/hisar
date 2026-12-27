@@ -5,7 +5,6 @@ import {
   assistantKeys,
   assistantQueryOptions,
   assistantUsageQueryOptions,
-  assistantsQueryOptions,
   catalogQueryOptions,
   chatWithAssistant,
   createAssistant,
@@ -36,6 +35,7 @@ import {
   unarchiveAssistant,
   versionsQueryOptions,
 } from "../api"
+import { assistantsQueryOptions } from "@/lib/assistants/api"
 import { voicesListQueryOptions } from "@/lib/voices/api"
 import { mcpCatalogQueryOptions, mcpConnectionsQueryOptions } from "@/lib/mcp-connections/api"
 

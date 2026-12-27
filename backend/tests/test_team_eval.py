@@ -295,3 +295,19 @@ async def test_always_single_y02_stalls_on_empty_prefetch():
                                             preview=300, mode=RetrievalMode.ALWAYS)
     assert row["error"] is None and row["mode"] == "always" and row["tools"] == []
     assert row["search_trail"][0] == "search_documents(boş)" and row["stalled"] and row["not_found"], row
+
+
+async def test_team_library_still_has_no_documents():
+    """GNS adım 2: tek koleksiyonlu sahte kitaplık derlemi gösterir; çok koleksiyonlu olan (bu ölçüm) eski davranışta
+    kalır: koleksiyon ve ad görünür, liste boş, okuma yok."""
+    import uuid
+
+    import engine_bench
+
+    own = uuid.uuid4()
+    library = team_bench.TeamLibrary({own: "İK"})
+    assert await library.visible_collections(None, (), None) == (own,)
+    assert await library.collection_names(None, (own,)) == ("İK",)
+    assert await library.list_documents(None, (own,)) == []
+    document = engine_bench.document_id("izin-yonetmeligi.md")
+    assert await library.read_document(None, (own,), (), document, None, None) is None

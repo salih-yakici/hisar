@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Protocol
 from uuid import UUID
 
-from modules.guard.contract.types import CheckResult, Policy, ProfileRef, Side, Source
+from modules.guard.contract.types import CheckResult, JudgeScope, Policy, ProfileRef, Side, Source
 
 
 class GuardServiceUnavailableError(Exception):
@@ -16,9 +16,10 @@ class GuardServiceUnavailableError(Exception):
 
 class GuardChecks(Protocol):
     async def check(self, tenant_id: UUID, target: ProfileRef | Policy, side: Side, text: str,
-                    source: Source) -> CheckResult:
+                    source: Source, judge_scope: JudgeScope = JudgeScope.EXCERPT) -> CheckResult:
         """`target`: kayıtlı profil (kimlik / ad / kurum varsayılanı) ya da kaydedilmemiş taslak. Metin saklanmaz,
         loglanmaz; `Source.TRY` Etkinlik'e sayılmaz. Bilinmeyen ya da başka kurumun profili 404
         (`guard_profile_not_found`); metin sınırı 422 (`guard_text_too_long`); HTTP taşımasında servise
-        ulaşılamazsa `GuardServiceUnavailableError`."""
+        ulaşılamazsa `GuardServiceUnavailableError`. `judge_scope = FULL`: yargıç metnin tamamına bakar; bir parça
+        bile denetlenemezse sonuç `unchecked` (HTTP taşımasında yalnızca `Source.GATEWAY` ile, yoksa 422)."""
         ...

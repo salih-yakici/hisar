@@ -48,6 +48,8 @@ body { background: var(--bg); color: var(--fg); font: 14px/1.55 "Open Sans", sys
 .approval { border: 1px solid var(--warn, #b45309); border-radius: 10px; padding: 10px 12px; margin: 6px 0;
   background: color-mix(in srgb, var(--warn, #b45309) 8%, transparent); font-size: 13px; }
 .approval-title { margin: 0 0 6px; font-weight: 600; }
+.approval-warning { margin: 0 0 8px; }
+.approval-warning::before { content: "\26A0\FE0E" / ""; margin-right: 6px; color: var(--warn, #b45309); }
 .approval dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0 0 8px; }
 .approval dt { color: var(--muted); }
 .approval dd { margin: 0; word-break: break-word; }

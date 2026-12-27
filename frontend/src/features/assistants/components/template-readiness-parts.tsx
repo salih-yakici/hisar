@@ -25,10 +25,16 @@ export interface Readiness {
   status: ReadinessStatus
   title: string
   detail?: string
-  link?: { to: "/mcp" | "/guardrails"; hash?: string; label: string }
+  link?: { to: "/tools" | "/guardrails"; hash?: string; label: string }
   /** Bağlı ve onaylı bağlantı: asistana eklenip eklenmeyeceği seçilir */
   connection?: string
+  /** Eklenirse asistanda yazma izni açık gelir (her yazma yine onaylı) */
+  opensWrites?: boolean
 }
+
+/** Şablon kurulurken bağlantının yazma izni açılır mı: şablon yazıyor ya da bağlantıda açık yazma aracı var. */
+export const opensWrites = (template: Template, c: McpConnection) =>
+  !!template.definition.mcp_write || (c.write_tools?.length ?? 0) > 0
 
 /** Saf: şablon + kurumun durumu → hazırlık satırları ve asistana eklenebilecek bağlantılar. */
 export function templateReadiness(
@@ -64,6 +70,7 @@ export function templateReadiness(
         status: "ok",
         title: t("{{name}} bağlı", { name: c.name }),
         connection: c.slug,
+        opensWrites: opensWrites(template, c),
       })
     )
     const waiting = own.filter((c) => c.status === "pending")
@@ -79,7 +86,7 @@ export function templateReadiness(
         status: "todo",
         title: t("{{name}} bağlı değil", { name: group.map((c) => c.name).join(t(" ya da ")) }),
         detail: t("Bağlanmadan da kurulur; bu sistemle ilgili işler bağlanınca çalışır."),
-        link: { to: "/mcp", label: t("Bağla") },
+        link: { to: "/tools", label: t("Bağla") },
       })
   }
   if (d.browser)
@@ -143,6 +150,9 @@ export function ReadinessList({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="break-words">{item.title}</span>
                 {item.detail && <span className="text-xs text-muted-foreground">{item.detail}</span>}
+                {item.opensWrites && connection && onChoose && chosen?.includes(connection) && (
+                  <span className="text-xs text-warning">{t("Yazma onaylı açılır")}</span>
+                )}
               </span>
               {item.link && (
                 <Link
@@ -181,6 +191,13 @@ function StatusIcon({ status }: { status: ReadinessStatus }) {
   if (status === "todo")
     return <CircleAlertIcon aria-label={t("Yapılacak")} className="mt-0.5 size-4 shrink-0 text-warning" />
   return <InfoIcon aria-label={t("Bilgi")} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+}
+
+/** Şablon ayrıntı panelinde (katalog ve Yeni asistan): ihtiyaçlar kurumda hazır mı, eksik mi. */
+export function PanelReadiness({ template, env }: { template: Template; env: ReadinessEnv }) {
+  const { t } = useTranslation()
+  const readiness = useTemplateReadiness(template, env)
+  return <ReadinessList items={readiness.items} title={t("Kurumunda hazırlık")} />
 }
 
 /** "Özelleştir" sihirbazının başında: şablonun ihtiyaçları (bağlantı seçimi sihirbazın Yetenekler adımında). */

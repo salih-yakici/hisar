@@ -43,7 +43,9 @@ class PgTaskNotices:
                 if row is None or (outcome not in ("awaiting", "budget") and (
                         row.notify == "none" or (row.notify == "failure" and outcome == "completed"))):
                     return
-                await jobs.enqueue(notify_job(
-                    run.tenant_id, Notice.TASK_RUN, f"{run.task_id}:{run.id}:{outcome}:{row.owner_subject}"))
+                ref = f"{run.task_id}:{run.id}:{outcome}:{row.owner_subject}"
+                if outcome == "awaiting" and run.required_action:    # her onay ayrı iş; aynısı gelirse kuyruk yok sayar
+                    ref += f":{run.required_action['action']['id']}"
+                await jobs.enqueue(notify_job(run.tenant_id, Notice.TASK_RUN, ref))
         except Exception:
             log.warning("task.notify_enqueue_failed", exc_info=True)

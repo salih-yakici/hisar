@@ -1,5 +1,5 @@
 """Şablon güncellemesi (SK adım 5): şablondan gelen alanlar değişir, kuruma özgü olanlar korunur; bildirim yalnızca
-daha yeni ve kapatılmamış sürümde."""
+daha yeni, kapatılmamış sürümde ve şablon vitrindeyken (SOS)."""
 from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -38,3 +38,15 @@ def test_notice_only_for_newer_not_dismissed_not_archived():
     assert available_update(_assistant(archived_at=NOW), tpl) is None
     assert available_update(_assistant(template_slug="baska"), tpl) is None
     assert available_update(_assistant(), None) is None
+
+
+def test_no_notice_while_template_hidden_returns_when_listed_again():
+    """SOS Kabul 4: gizli şablonda uyarı yok; yeniden vitrine alınınca geri gelir, kapatılan sürüm kapalı kalır."""
+    tpl = Template("satin-alma", 2, "Satın alma", "d", TEMPLATE)
+    hidden = replace(tpl, listed=False)
+    assert available_update(_assistant(), hidden) is None
+    assert available_update(_assistant(template_dismissed_version=1), hidden) is None
+    assert available_update(_assistant(), replace(hidden, listed=True)) == 2
+    closed = _assistant(template_dismissed_version=2)
+    assert available_update(closed, replace(hidden, listed=True)) is None
+    assert available_update(closed, replace(hidden, listed=True, version=3)) == 3

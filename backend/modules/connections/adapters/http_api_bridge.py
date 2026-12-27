@@ -9,10 +9,12 @@ import httpx
 from hisar_core.errors import AppError, relay
 from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.connections.domain.api_tools import bridge_token
+from modules.connections.ports import ApiCheck
 
 # api-bridge'in aktarılan kodları (ADR-095 aktarım kuralı); gerisi api_bridge_unavailable 502
 BRIDGE_ERRORS = {"not_found": 404, "validation_error": 422, "api_call_invalid": 422, "api_spec_fetch_failed": 422,
-                 "api_spec_invalid": 422, "mcp_destructive_tool_blocked": 422}
+                 "api_spec_invalid": 422, "mcp_destructive_tool_blocked": 422,
+                 "mcp_not_approved": 409}
 
 class HttpApiBridge:
     def __init__(self, client: httpx.AsyncClient, base_url: str, secret: str, service_token: str, *,
@@ -45,6 +47,10 @@ class HttpApiBridge:
                             ) -> tuple[str, bool]:
         out = await self._post(f"/t/{tenant_id}/c/{connection_id}/try", {"name": name, "arguments": arguments})
         return str(out["text"]), bool(out["is_error"])
+
+    async def check(self, tenant_id: UUID, connection_id: UUID) -> ApiCheck:
+        out = await self._post(f"/t/{tenant_id}/c/{connection_id}/check", {})
+        return ApiCheck({str(k): str(v) for k, v in out["skipped"].items()}, int(out["unfinished"]))
 
 
 def _json(r: httpx.Response) -> object:

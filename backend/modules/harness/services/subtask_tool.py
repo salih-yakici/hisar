@@ -35,10 +35,10 @@ from modules.harness.domain.subtask import (
     narrowed,
 )
 from modules.harness.ports import TenantLimits
-from modules.harness.services.answer_checks import executed_message
+from modules.harness.services.answer_checks import marked_message
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.sub_run import absorb
-from modules.harness.services.tool_middleware import ApprovalScope, SubRun, ToolRun, step_detail
+from modules.harness.services.tool_middleware import SubRun, ToolRun, step_detail
 from modules.studio.contract import Skill
 
 log = logging.getLogger("hisar.agent")
@@ -58,13 +58,14 @@ SubRunner = Callable[..., Awaitable[AgentResult]]
 @dataclass(frozen=True)
 class Attempt:
     """Alt görev denemesinin sonucu: köke dönen metin, başarı, hata türü, alt adımlar, yazma yürüttü mü, tipli sonucun
-    durumu (`SubTaskResult.status`; hata ya da süre dolduysa None)."""
+    durumu (`SubTaskResult.status`; hata ya da süre dolduysa None), yazmasının sonucu bilinmiyor mu (CY)."""
     output: str
     ok: bool
     error: str | None
     children: tuple[Step, ...]
     wrote: bool
     status: str | None
+    unknown: bool = False
 
 
 def result_status(sub: AgentResult) -> str:
@@ -124,8 +125,7 @@ class SubTaskRunner:
         ctx, tenant, approvals = self.ctx, self.ctx.caller.tenant_id, self.run.approvals
         scoped = narrowed(self.run.assistant, skill)
         allow_write = browser_write_scope(skill)
-        scope = ApprovalScope(approvals.thread, f"{approvals.prefix}{call_id}/", approvals.slug,
-                              approvals.claimed) if self.pausable else None
+        scope = replace(approvals, prefix=f"{approvals.prefix}{call_id}/") if self.pausable else None
         write = self.resolver.sub_write(ctx, replace(scoped, mcp_write=scoped.mcp_write or allow_write),
                                         approvals=scope is not None)
         limit = float(await self.limits.get(tenant, Limit.DELEGATE_TIMEOUT_S))
@@ -177,7 +177,8 @@ class SubTaskRunner:
             output, ok, error, status = await self.output(sub), True, None, result_status(sub)
         finally:
             absorb(result, child)             # harcama, kullanım ve kayıtlı okumalar köke
-        return Attempt(output, ok, error, tuple(child.steps), child.executed_write, status)
+        return Attempt(output, ok, error, tuple(child.steps), child.executed_write, status,
+                       child.unknown_write)
 
 
 @dataclass
@@ -213,7 +214,7 @@ class SubTaskTool:
         shown = {"task": task[:200]} if not ctx.caller.is_embed else {}
         children: tuple[Step, ...] = ()
         error: str | None = None
-        wrote = False                               # alt görev yazma yürüttü (YI K6)
+        wrote = unknown = False                     # alt görev yazma yürüttü (YI K6); sonucu bilinmiyor (CY)
         refused = await self._refused(tenant)
         if refused is not None and not self.runner.resuming:
             output, ok, error = refused, False, "failed"
@@ -224,10 +225,11 @@ class SubTaskTool:
             self._started += 1
             content = task + (f"\n\nBeklenen çıktı: {expected}" if expected else "")
             done = await self.runner.attempt(skill, step_name, shown, content, call_id, run.add_step)
-            output, ok, error, children, wrote = done.output, done.ok, done.error, done.children, done.wrote
+            output, ok, error, children = done.output, done.ok, done.error, done.children
+            wrote, unknown = done.wrote, done.unknown
         await run.add_step(Step(step_name, shown, ok, error, children=children,
                                 **step_detail(ctx.caller, output, started)))
         log.info("agent.tool", extra={"tool": "sub_task", "ok": ok})
         rendered = tool_result.render(tool_result.classify(output, failed=not ok), output, None)
         # Yazma yürütüldüyse (hata / zaman aşımıyla bitse de) kökün iletisi işaretli: kökün özeti iddia sayılmaz
-        return executed_message(rendered, tool_call_id=call_id, name=SUB_TASK_TOOL) if wrote else rendered
+        return marked_message(rendered, tool_call_id=call_id, name=SUB_TASK_TOOL, executed=wrote, unknown=unknown)

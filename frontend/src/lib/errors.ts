@@ -10,10 +10,12 @@ import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
 import { DOCGEN_DETAIL_MESSAGES, DOCGEN_ERRORS } from "@/lib/errors-docgen"
+import { EVALUATION_ERRORS } from "@/lib/errors-evaluations"
 import { INSTRUCTIONS_BLOCKED, PROJECT_ERRORS } from "@/lib/errors-projects"
 import { SANDBOX_DETAIL_MESSAGES, SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
-import { VOICE_ERRORS } from "@/lib/errors-voice"
+import { VOICE_ERRORS, VOICE_PREVIEW_LIMIT } from "@/lib/errors-voice"
+import { messageAfterWrite, writeNote } from "@/lib/errors-after-write"
 import { k, translate } from "@/lib/i18n"
 import { type DetailMessage, readDetail } from "@/lib/error-details"
 import { AVATAR_MAX_MB, AVATAR_MIN_SIDE } from "@/lib/avatar-limits"
@@ -73,6 +75,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   ...AGENT_API_ERRORS,
   ...SSO_ERRORS,
   ...DOCGEN_ERRORS,
+  ...EVALUATION_ERRORS,
   ...PROJECT_ERRORS,
   unsupported_document_type: k("Bu dosya türü desteklenmiyor. PDF, DOCX, XLSX, PPTX, HTML, MD veya TXT yükle."),
   document_conflict: k("Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene."),
@@ -115,13 +118,6 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Kural geçersiz: aracın bağlantıda olduğunu, sayı koşullarına sayı girdiğini ve “Onay iste”yi yalnızca yazma aracında kullandığını kontrol et."
   ),
   tool_rule_limit_reached: k("Kural sınırına ulaştın. Kullanılmayan bir kuralı silip tekrar dene."),
-  eval_case_limit_reached: k("Değerlendirme setinde soru sınırına ulaştın. Bazı soruları çıkarıp tekrar kaydet."),
-  eval_set_empty: k("Değerlendirme seti boş. Önce soru ekleyip kaydet."),
-  eval_run_active: k("Bu asistan için bir değerlendirme zaten sürüyor. Bitmesini bekle ya da durdur."),
-  eval_run_limit_reached: k("Günlük değerlendirme sınırına ulaşıldı. Yarın tekrar dene ya da destekle iletişime geç."),
-  eval_no_documents: k("Asistanın bağlı koleksiyonlarında hazır doküman yok. Önce doküman yükle ve asistana bağla."),
-  eval_suggestion_failed: k("Soru önerisi üretilemedi. Biraz sonra tekrar dene."),
-  unsupported_eval_file: k("Dosya okunamadı. Excel (.xlsx) ya da CSV yükle; şablonu indirip kullanabilirsin."),
   tool_limit_reached: k("Asistanın araç sınırına ulaştın. Birkaç aracı kaldır."),
   template_not_found: k("Bu şablon artık katalogda yok. Sayfayı yenileyip başka bir şablon seç."),
   collection_not_found: k(
@@ -132,7 +128,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   embed_disabled: k("Bu asistan için gömme kapalı. Asistanın son adımındaki “Uygulamana göm” bölümünden aç."),
   embed_session_invalid: k("Gömme oturumunun süresi doldu. Sunucundan yeni bir belirteç al."),
   model_not_allowed: k("Bu anahtar yalnızca bağlı olduğu gömülü asistanı çağırabilir."),
-  eval_candidate_closed: k("Bu aday zaten değerlendirildi. Listeyi yenile."),
   attachment_budget_full: k("Bu sohbetteki dosyalar sınıra ulaştı. Dosyayı yeni bir sohbette ekle."),
   avatar_invalid: k("Avatar geçersiz. PNG, JPEG ya da WebP; büyük ve kareye yakın bir görsel seç."),
   avatar_too_large: k("Görsel çok büyük. Daha küçük bir görsel yükle."),
@@ -146,7 +141,6 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Kurumunuzda sohbette resim kapalı. Kurum yöneticisi Ayarlar › Kurum bölümünden açabilir."
   ),
   image_store_disabled: k("Resim şu an kaydedilemiyor; biraz sonra tekrar dene."),
-  eval_case_duplicate: k("Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay."),
   task_schedule_invalid: k("Zamanlama geçersiz ya da saatte birden sık. Hazır kalıplardan birini seç."),
   task_limit_reached: k("Kurumun görev sınırı doldu. Kullanmadığın bir görevi sil."),
   tasks_disabled: k("Otonom görevler bu kurumda kapalı."),
@@ -357,7 +351,8 @@ const DETAIL_MESSAGES: Record<string, DetailMessage> = {
         )
       : null
   },
-  content_blocked: (detail, error) => tenantRefusal(detail, error) ?? blockedMessage(detail("side"), detail("rule")),
+  content_blocked: (detail, error) =>
+    tenantRefusal(detail, error) ?? blockedMessage(writeNote(error) ? undefined : detail("side"), detail("rule")),
   // Şablon kataloğu (SK, operatör konsolu): kuralın nedeni operatörün kendi girdisine dair, iletiye eklenir
   template_invalid: templateReason("template_invalid"),
   template_audience_invalid: templateReason("template_audience_invalid"),
@@ -385,12 +380,15 @@ function templateReason(code: string): DetailMessage {
   }
 }
 
-/** `subject`: hatanın düştüğü alan; "instructions" (proje talimatı formu) koruma engelinde talimat metnini verir. */
-export function errorMessage(error: unknown, subject?: "instructions"): string {
+/** `subject`: hatanın düştüğü alan; "instructions" koruma engelinde talimat metni, "voice_preview" ("Dinle") sınır. */
+export function errorMessage(error: unknown, subject?: "instructions" | "voice_preview"): string {
   if (!(error instanceof ApiError)) return messageForCode("unexpected_error")
   if (subject === "instructions" && error.code === "content_blocked")
     return instructionsBlocked(readDetail(error), error)
-  return DETAIL_MESSAGES[error.code]?.(readDetail(error), error) ?? messageForCode(error.code)
+  if (subject === "voice_preview" && error.code === "rate_limited") return translate(VOICE_PREVIEW_LIMIT)
+  return (
+    DETAIL_MESSAGES[error.code]?.(readDetail(error), error) ?? messageAfterWrite(error) ?? messageForCode(error.code)
+  )
 }
 
 /** Destek talebinde verilecek iz: kullanıcıya küçük yazıyla gösterilir. */

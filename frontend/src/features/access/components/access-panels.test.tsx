@@ -137,6 +137,7 @@ describe("Ayarlar › Gruplar", () => {
         return apiError(409, "group_in_use", [
           { field: "members", issue: "3" },
           { field: "roles", issue: "1" },
+          { field: "projects", issue: "3" },
         ])
       return url.includes("force=true") ? json(204, null) : apiError(409, "group_sole_access")
     })
@@ -148,6 +149,9 @@ describe("Ayarlar › Gruplar", () => {
     expect(await screen.findByText("Grup ağacı kullanılıyor:")).toBeInTheDocument()
     expect(screen.getByText("3 üye")).toBeInTheDocument()
     expect(screen.getByText("1 rol")).toBeInTheDocument()
+    // Proje yalnızca sayıyla: adı yöneticiye gösterilmez (PPY)
+    expect(screen.getByText("3 proje")).toBeInTheDocument()
+    expect(screen.getByText(/paylaşılan projelerin paylaşımı da kalkar/)).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Yine de sil" }))
     const deletes = fetch.mock.calls.filter(([, init]) => init?.method === "DELETE").map(([url]) => url)
     expect(deletes).toEqual(["/api/settings/groups/finans", "/api/settings/groups/finans?force=true"])

@@ -1,6 +1,6 @@
 /** Profil düzenleyici (KS): ad, kip, kurallar (taban kilitli), engel metinleri (mesaj ve cevap, KYR K1); yan sütunda
  * taslakla Dene. Kayıtta "uygulanacak" özeti; yeni profil izle kipinde başlar. */
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ArrowLeftIcon } from "lucide-react"
@@ -13,6 +13,7 @@ import { UnsavedGuard } from "@/components/shared/unsaved-guard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key"
 import { applyServerError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
@@ -64,8 +65,7 @@ export function ProfileEditor({
   const resolver = useMemo(() => zodResolver(profileSchemaFor(limits)), [limits])
   const form = useForm<ProfileValues>({ resolver, defaultValues: valuesOf(profile, status) })
   const create = useCreateProfile()
-  // Düzenleyici başına bir anahtar; hatadan sonra gövde değişebileceği için yenilenir (idempotency_key_reused olmasın)
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
+  const idempotency = useIdempotencyKey()
   const update = useUpdateProfile()
   const pending = create.isPending || update.isPending
   const { errors, isDirty } = form.formState
@@ -78,7 +78,7 @@ export function ProfileEditor({
   const onSubmit = form.handleSubmit((v) => {
     const body = { name: v.name, policy: policyOf(v) }
     const onError = (error: unknown) => {
-      setIdempotencyKey(crypto.randomUUID())
+      idempotency.afterError(error)
       applyServerError(
         form,
         error,
@@ -96,7 +96,7 @@ export function ProfileEditor({
       onDone()
     }
     if (profile) update.mutate({ id: profile.id, body }, { onSuccess, onError })
-    else create.mutate({ body, idempotencyKey }, { onSuccess, onError })
+    else create.mutate({ body, idempotencyKey: idempotency.key }, { onSuccess, onError })
   })
 
   return (

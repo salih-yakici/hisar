@@ -147,12 +147,12 @@ class Observer:
         return {"request": [self.request], "response": [self.response]}
 
     async def request(self, request: httpx.Request) -> None:
-        body = _engine_body(request)
+        body = engine_body(request)
         if body is not None:
             (self.aux if "max_tokens" in body else self.sent)[str(body.get("reasoning_effort") or NOT_SENT)] += 1
 
     async def response(self, response: httpx.Response) -> None:
-        body = _engine_body(response.request)
+        body = engine_body(response.request)
         if body is None or "max_tokens" in body:
             return
         if body.get("stream") or response.status_code != httpx.codes.OK:
@@ -180,7 +180,8 @@ def output_cap(limits: Path = LIMITS) -> int:
     return next(int(v[CAP_KEY]) for v in sections if isinstance(v, dict) and CAP_KEY in v)
 
 
-def _engine_body(request: httpx.Request) -> dict | None:
+def engine_body(request: httpx.Request) -> dict | None:
+    """Motorun model isteği (`metadata` taşır); yargıç ve öbür istekler None."""
     if not request.url.path.endswith("/chat/completions"):
         return None
     body = json.loads(request.content)

@@ -20,7 +20,7 @@ from modules.platform.contract import digest
 from modules.studio.adapters.pg_assistants import PgAssistantRepository
 from modules.studio.contract import Definition, fingerprint
 from modules.voice.contract import DEFAULT_VOICE
-from tests.fixtures.db import BACKEND, _alembic, _url
+from tests.fixtures.db import BACKEND, _alembic, _url, restore_head
 
 OLD = "varsayilan"                       # göçten önceki ses kimliği (kod varsayılanı)
 CUSTOM = "7f0e2c1a"                      # kurum sesi kimliği: göç dokunmaz
@@ -226,7 +226,7 @@ async def test_voice_id_and_dependent_prints_migrated_and_downgraded(migrated, o
         assert await _template_voice(owner_engine) == OLD
         await owner_engine.dispose()
     finally:
-        _alembic(migrated, "upgrade", "head")
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
         for t in (acme, globex):
             await _cleanup(owner_engine, t["tenant"])
         await _template(owner_engine, None)

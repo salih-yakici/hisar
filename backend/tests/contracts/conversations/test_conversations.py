@@ -183,13 +183,15 @@ async def test_summary_and_action_are_stored(chat):
             assert await uow.conversations.summary(first.conversation_id) == ("Kısa özet", 1)
 
         expires = datetime.now(UTC) + timedelta(hours=1)
-        pending = PendingActionInfo(uuid4(), "İK sistemi", "izin_gir", {"gun": 2}, expires, ("alt",), four_eyes=True)
+        pending = PendingActionInfo(uuid4(), "İK sistemi", "izin_gir", {"gun": 2}, expires, ("alt",), four_eyes=True,
+                                    outcome_unknown_before=True)
         gw.next_answers = [ChatAnswer("Onayını bekliyorum.", (), (), pending_action=pending)]
         asked = await svc.ask(owner, target, None, "İzin gir")
         _, messages = await svc.get(owner, asked.conversation_id)
         assert messages[1].action == {"pending": {
             "id": str(pending.id), "connection": "İK sistemi", "tool": "izin_gir", "arguments": {"gun": 2},
-            "expires_at": expires.isoformat(), "via": ["alt"], "four_eyes": True}}
+            "expires_at": expires.isoformat(), "via": ["alt"], "four_eyes": True,
+            "outcome_unknown_before": True}}
         decision = {"id": str(pending.id), "decision": "approve"}
         await svc.ask(owner, target, asked.conversation_id, "Onaylıyorum", action=decision)
         assert gw.calls[-1]["metadata"]["hisar_action"] == decision

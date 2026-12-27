@@ -171,7 +171,8 @@ def _done_payload(event: ChatAnswer) -> dict[str, Any]:
         p = event.pending_action
         payload["pending_action"] = {"id": str(p.id), "connection": p.connection, "tool": p.tool,
                                      "arguments": p.arguments, "expires_at": p.expires_at.isoformat(),
-                                     **({"via": list(p.via)} if p.via else {})}
+                                     **({"via": list(p.via)} if p.via else {}),
+                                     **({"outcome_unknown_before": True} if p.outcome_unknown_before else {})}
     if event.action is not None:
         payload["action"] = {"id": str(event.action.id), "status": event.action.status}
     if event.files:
@@ -183,14 +184,14 @@ _TENANT_MESSAGE = {"field": "message", "issue": "tenant"}
 
 
 def _error_frame(exc: AppError) -> dict[str, object]:
-    """Akış ortası hata çerçevesi: kod, engelin tarafı (`side`, KSD2 K2) ve yalnızca kurumun ret metni işaretliyse
-    (`content_blocked` + `{field: "message", issue: "tenant"}`, KYR C) `message` ile o işaret. Kural adı ve iç mesaj
-    dış ziyaretçiye çıkmaz; ayrıntı yoksa `details` hiç yazılmaz."""
+    """Akış ortası hata çerçevesi: kod, engelin tarafı (`side`, KSD2 K2), yazmanın sonucu (`write`, CY2) ve
+    yalnızca kurumun ret metni işaretliyse (`content_blocked` + `{field: "message", issue: "tenant"}`, KYR C) `message`
+    ile o işaret. Kural adı ve iç mesaj dış ziyaretçiye çıkmaz; ayrıntı yoksa `details` hiç yazılmaz."""
     frame: dict[str, object] = {"type": "error", "code": exc.code}
     tenant = exc.code == Shared.CONTENT_BLOCKED and _TENANT_MESSAGE in exc.details
     if tenant:
         frame["message"] = exc.message
-    details = [d for d in exc.details if d.get("field") == "side" or (tenant and d == _TENANT_MESSAGE)]
+    details = [d for d in exc.details if d.get("field") in ("side", "write") or (tenant and d == _TENANT_MESSAGE)]
     if details:
         frame["details"] = details
     return frame

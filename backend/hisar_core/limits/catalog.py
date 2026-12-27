@@ -125,6 +125,11 @@ class Limit(StrEnum):
     API_OPERATIONS_PER_CONNECTION = "api_operations_per_connection"   # ADR-051: REST bağlantısında işlem
     API_RESPONSE_MAX_BYTES = "api_response_max_bytes"     # ADR-051: köprünün okuduğu yanıt
     API_CALL_TIMEOUT_S = "api_call_timeout_s"             # ADR-051: tek REST çağrısı
+    # ARC: bağlantı sağlığı (ADR-051 eki)
+    CONNECTION_HEALTH_INTERVAL_MIN = "connection_health_interval_min"   # MCP yoklama aralığı (dk); 0 = kapalı
+    CONNECTION_SLOW_MS = "connection_slow_ms"             # bundan uzun süren yanıt "yavaş"
+    CONNECTION_CHECK_TIMEOUT_S = "connection_check_timeout_s"   # tek denetim çağrısının süresi
+    CONNECTION_CHECKS_PER_HOUR = "connection_checks_per_hour"   # kurumun saatte "Şimdi denetle" sayısı
     SANDBOX_DOMAINS_PER_TENANT = "sandbox_domains_per_tenant"   # ADR-053: sandbox ağ izin listesi
     BROWSER_RESULT_CHARS = "browser_result_chars"               # TA: tarayıcı aracı sonucu (sayfa ağacı) modele
     # DZ4 adım 6 (K2): modelin bağlamına göre ayarlanan araç sonucu ve bağlam payları
@@ -201,7 +206,10 @@ class Limit(StrEnum):
     CHAT_ATTACHMENTS_PER_HOUR = "chat_attachments_per_hour"
     IMAGE_INPUT_ALLOWED = "image_input_allowed"                   # GR K4: 1 → kurumda sohbette resim (kurumun kararı)
     PROJECTS_PER_USER = "projects_per_user"                       # KPA: kişinin projesi (0 = kurumda kapalı)
-    PROJECT_INSTRUCTIONS_CHARS = "project_instructions_chars"     # KPA: proje talimatı (karakter; tavan 4.000)
+    PROJECT_INSTRUCTIONS_CHARS = "project_instructions_chars"     # KPA: proje talimatı (karakter; tavan 20.000)
+    PROJECT_PROMPTS_MAX = "project_prompts_max"                   # PPY: projenin hazır prompt sayısı (0 = eklenemez)
+    PROJECT_SHARES_MAX = "project_shares_max"                     # PPY: projenin kişi + grup paylaşımı (0 = kapalı)
+    PROJECT_SHARE_SEARCH_PER_MINUTE = "project_share_search_per_minute"   # PPY: paylaşımda kişi araması (kişi başına)
     USER_MONTHLY_TOKENS = "user_monthly_tokens"                   # KK: kişi başına aylık token (0 = sınırsız)
     USER_BUDGET_WARN_PCT = "user_budget_warn_pct"                 # KK: kişiye uyarı eşiği (aylık sınırın yüzdesi)
     VALUE_MINUTES_PER_RUN = "value_minutes_per_run"               # KK-C: değer raporu, bir işin önerilen kazancı (dk)
@@ -214,6 +222,7 @@ class Limit(StrEnum):
     VOICE_CONSENT_LINK_HOURS = "voice_consent_link_hours"         # SES S4: rıza bağlantısının ömrü (saat)
     VOICE_SYNTHESIS_RETENTION_DAYS = "voice_synthesis_retention_days"   # SES S4b: seslendirme kaydı saklama (gün)
     VOICE_DESIGN_CANDIDATES_PER_HOUR = "voice_design_candidates_per_hour"   # ses tasarlama: saatte aday
+    VOICE_PREVIEWS_PER_HOUR = "voice_previews_per_hour"           # GSS: kişinin saatte ses dinlemesi (seçicide "Dinle")
     VOICE_CALLS_CONCURRENT_PER_TENANT = "voice_calls_concurrent_per_tenant"   # SES S6: aynı anda sesli görüşme
     VOICE_CALL_MAX_MINUTES = "voice_call_max_minutes"             # SES S6: görüşme üst süresi (dk)
     VOICE_CALL_RETENTION_DAYS = "voice_call_retention_days"       # SES S6b: görüşme metni ve analizi saklama (gün)
@@ -323,8 +332,13 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.PLAN_ESCALATE_AFTER_CALLS: (0, 64),
     # GSA (K4): portal ileti sınırı; üst sınır saklama CHECK'i ve agent-service ileti tavanı (100.000, göçsüz)
     Limit.CHAT_MESSAGE_MAX_CHARS: (1000, 100_000),
-    # KPA (ADR-110): talimat tavanı saklama CHECK'i (göç 0128); 0 = yalnızca adlı proje (talimat yazılamaz)
-    Limit.PROJECT_INSTRUCTIONS_CHARS: (0, 4000),
+    # KPA (ADR-110): talimat tavanı saklama CHECK'i (göç 0130, PPY) ve `guard_check_max_chars` varsayılanı; 0 = yalnızca
+    # adlı proje (talimat yazılamaz)
+    Limit.PROJECT_INSTRUCTIONS_CHARS: (0, 20_000),
+    Limit.PROJECT_PROMPTS_MAX: (0, 50), Limit.PROJECT_SHARES_MAX: (0, 200),
+    # ARC: yoklama en seyrek günde bir, 0 = kapalı; eşik, süre ve saatlik denetim 0 olamaz (denetim işlevsiz kalırdı)
+    Limit.CONNECTION_HEALTH_INTERVAL_MIN: (0, 1440), Limit.CONNECTION_SLOW_MS: (100, 60_000),
+    Limit.CONNECTION_CHECK_TIMEOUT_S: (1, 30), Limit.CONNECTION_CHECKS_PER_HOUR: (1, 1000),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

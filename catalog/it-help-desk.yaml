@@ -5,6 +5,7 @@ description: >-
   Gelen IT taleplerini sınıflandırır, öncelik verir, bilgi tabanından çözüm önerir ve kullanıcıya yanıt taslağı
   hazırlar. Jira Service Management bağlantısıyla; talep geldikçe çalışan otonom görev olarak kurulabilir.
 category: IT
+listed: false                 # SGT: vitrinde gösterilmez; kurulmuş asistanlar ve eval-setup çalışır
 document_types: [IT bilgi tabanı, Kurulum kılavuzu, Bilgi güvenliği politikası]
 example_questions:
   - Bugün açılan IT taleplerini önceliğe göre sırala.

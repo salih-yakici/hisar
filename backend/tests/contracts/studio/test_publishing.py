@@ -8,7 +8,7 @@ Kullanıcı tarafı — portal (Yayınla, Üretime al, Sürümler), dört göz u
   `nothing_to_publish` (409); hedef `all` / `test` dışı 422; sürüm notu zorunlu;
 - üretime alma test sürümünü üretime işaret eder (yeni sürüm açmaz); test sürümü yoksa `environment_empty` (409);
 - sürümler yeni önce; olmayan sürüm `not_found` (404); geri dönüş eski içeriği YENİ sürüm olarak yayınlar ve taslağı
-  eşitler (yayın kuralı uygulanmaz);
+  eşitler (yayın kuralı uygulanmaz); `mcp_write_connections` (ARC) dahil saklı tanım aynen gelir;
 - kurumun yayın kuralı (asgari skor / değerlendirme şartı) tutmazsa `publish_rule_failed` (409); kurallar
   `studio.assistants.publish` ile okunur / yazılır, skor 0–100 (422);
 - dışa aktarma: verilen sürüm, yoksa yayındaki, o da yoksa taslak;
@@ -112,6 +112,24 @@ async def test_publish_promote_versions_restore_export(scope):
             with pytest.raises(AppError) as e:
                 await call
             assert _code(e) == code
+
+
+async def test_write_connections_round_trip_and_restore_exactly(scope):
+    """ARC: boş liste "alan yok" ile karışmaz; geri dönüş eski sürümün saklı değerini aynen getirir (acil dönüş)."""
+    svc: AssistantPublishing = AssistantPublishingService(scope.scope)
+    owner = scope.actor()
+    async with made(scope) as m, _rules(svc, owner, None, False):
+        values = (None, (), ("ik",))
+        defs = [Definition("strong", "Yazar", (), mcp=("ik", "crm"), mcp_write=v != (), mcp_write_connections=v)
+                for v in values]
+        a = await m.new(definition=defs[0], publish=True)
+        for d in defs[1:]:
+            await _edit(scope, a, d)
+            await svc.publish(owner, a.id, "Yazma izni")
+        for number, (value, definition) in enumerate(zip(values, defs, strict=True), start=1):
+            assert (await svc.version(owner, a.id, number)).definition == definition
+            restored = await svc.restore(owner, a.id, number, None)
+            assert restored.definition.mcp_write_connections == value and restored.definition == definition
 
 
 async def test_published_model_follows_production_version(scope):

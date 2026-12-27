@@ -68,6 +68,13 @@ class Source(StrEnum):
     TRY = "try"
 
 
+class JudgeScope(StrEnum):
+    """Yargıcın baktığı metin. `excerpt`: uzun metnin başı ve sonu, tek çağrı (sohbet, Dene, dış API). `full`: metnin
+    tamamı, örtüşen pencerelerle; kalıcı metnin kaydında (proje talimatı, PPY)."""
+    EXCERPT = "excerpt"
+    FULL = "full"
+
+
 class FindingKind(StrEnum):
     CATEGORY = "category"
     ENTITY = "entity"

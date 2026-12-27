@@ -30,7 +30,7 @@ yazsın, `status` iş bittiyse `done`, eksik kaldıysa `partial`, kullanıcıdan
 
 def narrowed(assistant: AssistantDefinition, skill: Skill | None) -> AssistantDefinition:
     """Alt görevin asistanı: araçlar kapsamla daralır, talimata skill yönergesi eklenir; plan, bellek, ön arama ve yeni
-    alt görev yok. Yazma yalnızca kapsam açıkça istiyorsa."""
+    alt görev yok. Yazma yalnızca kapsam açıkça istiyorsa; istemiyorsa etkin yazma kümesi de boşalır (ARC G-K1)."""
     scope = set((skill.tool_scope if skill is not None else ()) or READ_SCOPE)
     prompt = f"{assistant.system_prompt}\n\n{BASE_INSTRUCTIONS}"
     if skill is not None:
@@ -47,6 +47,7 @@ def narrowed(assistant: AssistantDefinition, skill: Skill | None) -> AssistantDe
         assistant, system_prompt=prompt, tools=tools, retrieval=RetrievalMode.AUTO, require_sources=False,
         mcp=assistant.mcp if connections_write or "connections" in scope else (),
         mcp_write=assistant.mcp_write and connections_write,
+        mcp_write_connections=assistant.write_connections if connections_write else (),
         api_write=assistant.api_write if connections_write else "off",
         code_exec=assistant.code_exec and "code" in scope,
         browser=assistant.browser and (browser_write or "browser" in scope),

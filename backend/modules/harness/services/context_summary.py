@@ -64,14 +64,16 @@ def context_summary(model: Any, trigger_tokens: int, room: int, keep_tokens: int
 class _Trimmer(Protocol):
     """`trim_messages` imzasında kurulu olmayan `langchain_text_splitters` tipi var (dış kütüphane tip sınırı)."""
     def trim_messages(self, messages: Sequence[Any], *, max_tokens: int, token_counter: Callable[[Sequence[Any]], int],
-                      strategy: str, allow_partial: bool, start_on: str | None = None) -> list[Any]: ...
+                      strategy: str, allow_partial: bool, start_on: str | None = None,
+                      end_on: tuple[str, ...] | None = None) -> list[Any]: ...
 
 
 def recent(messages: Sequence[BaseMessage], budget: int) -> list[BaseMessage]:
-    """Son iletiler bütçeye sığana kadar, kullanıcı iletisiyle başlayarak (`trim_messages`): planlayıcının gördüğü
-    konuşma (PY)."""
+    """Son iletiler bütçeye sığana kadar, kullanıcı iletisiyle başlayıp kullanıcı ya da araç iletisiyle biterek
+    (`trim_messages`; sonucu olmayan son araç çağrısı düşer): planlayıcının gördüğü konuşma (PY, GNS)."""
     return cast(_Trimmer, lc_messages).trim_messages(messages, max_tokens=max(1, budget), token_counter=TOKEN_COUNTER,
-                                                     strategy="last", allow_partial=False, start_on="human")
+                                                     strategy="last", allow_partial=False, start_on="human",
+                                                     end_on=("human", "tool"))
 
 
 def fit_history(messages: list[dict[str, Any]], budget: int) -> tuple[list[dict[str, Any]], int]:
@@ -97,12 +99,17 @@ def summary_message(text: str, message_id: str) -> HumanMessage:
     return HumanMessage(content=SUMMARY_PREFIX + text, id=message_id, additional_kwargs={"lc_source": SUMMARY_SOURCE})
 
 
+def is_run_summary(message: BaseMessage) -> bool:
+    """Çerçevenin ürettiği özet iletisi mi (saklı portal özeti değil): koşunun araç verisini taşıyabilir."""
+    return isinstance(message, HumanMessage) and message.id != PREVIOUS_SUMMARY_ID \
+        and message.additional_kwargs.get("lc_source") == SUMMARY_SOURCE
+
+
 def new_summary(messages: Sequence[BaseMessage], history_count: int) -> tuple[str | None, int]:
     """Koşunun son durumunda yeni bir özet iletisi varsa (metin, kapsadığı gelen geçmiş ileti sayısı); yoksa
     (None, 0). Kapsanan: gelen geçmişten durumda kalmayanlar (özet baştan keser)."""
     head = messages[0] if messages else None
-    if not isinstance(head, HumanMessage) or head.additional_kwargs.get("lc_source") != SUMMARY_SOURCE \
-            or head.id == PREVIOUS_SUMMARY_ID:
+    if head is None or not is_run_summary(head):
         return None, 0
     text = head.content if isinstance(head.content, str) else ""
     for prefix in (_FRAMEWORK_PREFIX, SUMMARY_PREFIX):

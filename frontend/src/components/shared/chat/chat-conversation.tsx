@@ -1,6 +1,6 @@
-import { useEffect, useRef, useEffectEvent } from "react"
+import { useEffect, useImperativeHandle, useRef, useEffectEvent } from "react"
 import { cn } from "cn"
-import type { ComponentProps, FormEvent, KeyboardEvent, ReactNode } from "react"
+import type { ComponentProps, FormEvent, KeyboardEvent, ReactNode, Ref } from "react"
 import { useTranslation } from "react-i18next"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
 import { AnswerFeedback } from "@/components/shared/chat/answer-feedback"
@@ -14,10 +14,12 @@ import type { ChatTurn } from "@/lib/chat/api"
 import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
 import { NextSteps } from "@/components/shared/chat/answer-summary-parts"
 import { ChatComposer, messageLength } from "./chat-composer"
+import { ComposerFrame } from "./composer-frame"
 import { JumpToEnd, LiveAnswer, useAtBottom, useTabNotice } from "./live-answer"
 import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
-import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker, ChatVoice } from "./conversation-types"
+import type { ChatActivity, ChatAttachments, ChatFeedback, ChatPrompts } from "./conversation-types"
+import type { ChatSpeaker, ChatVoice, ComposerHandle } from "./conversation-types"
 import { STORAGE_KEYS } from "@/lib/storage"
 import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
@@ -37,8 +39,7 @@ export function ChatConversation({
   pendingLabel,
   showMeta = false,
   initialTurns = [],
-  onNewChat,
-  notice,
+  notice = [],
   feedback,
   attachments,
   speaker,
@@ -54,6 +55,8 @@ export function ChatConversation({
   composerTools,
   afterComposer,
   dictation = false,
+  prompts,
+  composerRef,
   maxChars = TENANT_LIMITS_DEFAULT.chat_message_max_chars,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
@@ -75,10 +78,9 @@ export function ChatConversation({
   showMeta?: boolean
   /** Kayıtlı konuşmanın turları (yalnızca ilk kurulumda okunur) */
   initialTurns?: Turn[]
-  /** Konuşma geçmişi varsa "Yeni sohbet" yeni konuşma açar (çağıran sohbeti yeniden kurar); yoksa ekran temizlenir */
-  onNewChat?: () => void
-  /** Sohbet altındaki bilgi notu (ör. kurum soru konularını açtıysa çalışana aydınlatma, ADR-033) */
-  notice?: string
+  /** Sohbet altındaki bilgi notları, "Verilerin nasıl saklanır" penceresinde madde madde (ör. kurum soru konularını
+   * açtıysa çalışana aydınlatma, ADR-033) */
+  notice?: readonly string[]
   /** Kayıtlı konuşmada cevap altında 👍/👎 (ADR-036) */
   feedback?: ChatFeedback
   /** Dosya ekleme (ADR-038; Sohbet ekranı) */
@@ -104,12 +106,15 @@ export function ChatConversation({
   /** Sohbet ekranı düzeni (GSA Kabul 1): boşta karşılama, giriş ve yazma alanı ortada, örnekler altında; ilk iletiden
    * sonra yazışma ortalı sütunda, yazma alanı altta. Verilmezse bugünkü düzen (Dene, koleksiyon sohbeti) */
   welcome?: ReactNode
-  /** Yazma alanının alt çubuğunda ek düğmesinden sonra (Sohbet ekranında "kiminle" seçimi) */
+  /** Yazma kutusunun altındaki satırda (Sohbet ekranında "kiminle" ve düşünme; projede proje çipi) */
   composerTools?: ReactNode
   /** Boş sohbette (karşılama düzeninde) yazma alanının altı: projenin sohbetleri (KPA) */
   afterComposer?: ReactNode
   /** Mikrofonla yazdırma (GSA Kabul 4): döküm yazma alanındaki metnin sonuna eklenir, gönderilmez */
   dictation?: boolean
+  /** Sohbet ekranının "+" menüsünde hazır prompt'lar (PPY); seçilen metin yazma alanına gelir, gönderilmez */
+  prompts?: ChatPrompts
+  composerRef?: Ref<ComposerHandle>
   /** İletinin en çok uzunluğu: çağıran kurumdan verir (`useTenantLimits`); verilmezse önerilen varsayılan */
   maxChars?: number
 }) {
@@ -119,6 +124,11 @@ export function ChatConversation({
   pendingLabel ??= t("Asistan çalışıyor…")
   const [draft, setDraft] = useSessionState(runKey ? `${STORAGE_KEYS.chatDraft}.${runKey}` : undefined, "", asString)
   const { files, uploading, ready, dragging, dropProps, onPick, remove, clear, restore } = usePendingFiles(attachments)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  // Döküm ve hazır prompt yazılmış metnin sonuna eklenir: yazı silinmez, gönderilmez
+  const append = (text: string, gap: string) => setDraft((d) => (d.trim() ? `${d.trimEnd()}${gap}${text}` : text))
+  const addPrompt = (body: string) => append(body, "\n\n")
+  useImperativeHandle(composerRef, () => ({ insert: (text) => (addPrompt(text), inputRef.current?.focus()) }))
   // Durdurulan ya da girdi engelinde düşen (KSD) turun sorusu ve ekleri kutuya döner
   const giveBack = (turn: Extract<Turn, { role: "user" }>) => (setDraft(turn.content), restore(turn.attachments ?? []))
   const chat = useChatRun({ runKey, initialTurns, keepTurns, onConversation, onDropped: giveBack })
@@ -128,9 +138,9 @@ export function ChatConversation({
 
   const { atBottom, latest: atBottomNow } = useAtBottom(endRef)
   const toEnd = () => endRef.current?.scrollIntoView?.({ block: "nearest" })
-  // Gönderince sona inilir; cevap gelirken ve bitince kullanıcı yukarıda okuyorsa yeri korunur
+  // Gönderince sona inilir; kullanıcı yukarıda okuyorsa yeri korunur. İleti yokken (karşılama, proje sayfası) kaymaz
   useEffect(() => {
-    if (pending || atBottomNow.current) endRef.current?.scrollIntoView?.({ block: "nearest" })
+    if (pending || (turns.length > 0 && atBottomNow.current)) endRef.current?.scrollIntoView?.({ block: "nearest" })
   }, [turns.length, pending, atBottomNow])
 
   const lastTurn = turns[turns.length - 1]
@@ -313,7 +323,11 @@ export function ChatConversation({
       )}
 
       {error != null && !pending && (
-        <ErrorState error={error} onRetry={chat.retryable ? () => void run(turns, deciding ?? undefined) : undefined} />
+        <ErrorState
+          error={error}
+          note={chat.writeOutcome}
+          onRetry={chat.retryable ? () => void run(turns, deciding ?? undefined) : undefined}
+        />
       )}
 
       <NextSteps reply={pending || stopped ? null : lastReply} disabled={uploading} onPick={submit} />
@@ -324,38 +338,38 @@ export function ChatConversation({
           // Yapışkan: cevap uzasa da yazı kutusu ve Durdur ekranda kalır; ortadayken (boş Sohbet) akışta
           "z-10 flex flex-col gap-2",
           !centered && "sticky bottom-0 mt-auto",
+          // Çerçeveli kutu ve altındaki satır (`ComposerFrame`): altta sayfanın zemini, yazışma arkasından görünmez
           framed
-            ? cn(
-                "rounded-2xl border bg-card p-3 shadow-sm focus-within:ring-2 focus-within:ring-ring/50",
-                messageLength(draft) > maxChars && "border-destructive focus-within:ring-destructive/20"
-              )
+            ? !centered && "bg-background"
             : cn("-mx-1 border-t px-1 pt-3 pb-3", surface === "card" ? "bg-card" : "bg-background"),
           dragging && "rounded-lg outline-2 outline-offset-4 outline-primary"
         )}
         {...dropProps}
       >
         {!atBottom && turns.length > 0 && <JumpToEnd onJump={toEnd} />}
-        {composerNotice?.(pending)}
-        <ChatComposer
-          label={label}
-          draft={draft}
-          onDraft={setDraft}
-          onKeyDown={onKeyDown}
-          pending={pending}
-          uploading={uploading}
-          attachments={attachments}
-          files={files}
-          onPick={onPick}
-          onRemove={remove}
-          voiceButton={voiceMode.button}
-          onStop={stop}
-          onNewChat={turns.length > 0 ? () => (onNewChat ? onNewChat() : chat.reset()) : undefined}
-          notice={notice}
-          tools={composerTools}
-          onDictated={dictation ? (text) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text)) : undefined}
-          framed={framed}
-          maxChars={maxChars}
-        />
+        <ComposerFrame framed={framed} over={messageLength(draft) > maxChars} tools={composerTools} notes={notice}>
+          {composerNotice?.(pending)}
+          <ChatComposer
+            label={label}
+            draft={draft}
+            onDraft={setDraft}
+            onKeyDown={onKeyDown}
+            pending={pending}
+            uploading={uploading}
+            attachments={attachments}
+            files={files}
+            onPick={onPick}
+            onRemove={remove}
+            voiceButton={voiceMode.button}
+            onStop={stop}
+            onDictated={dictation ? (text) => append(text, " ") : undefined}
+            framed={framed}
+            maxChars={maxChars}
+            inputRef={inputRef}
+            prompts={prompts}
+            onPrompt={addPrompt}
+          />
+        </ComposerFrame>
       </form>
       {centered && exampleList}
       {centered && afterComposer}

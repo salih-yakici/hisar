@@ -2,6 +2,7 @@
 sınır. Önce portal-api `ChatService`'teydi; değerlendirme de aynı yoldan çağırsın diye platformun sözleşmesi oldu."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Protocol
 from uuid import UUID
@@ -55,6 +56,7 @@ class CallKeysAdapter:
         değerlendirme koşusu; SG F2 K3, §10.1) — bileşim seçer, çağıran bilmez."""
         self._issuer, self._cache, self._limiter = issuer, cache, limiter
         self._purpose = purpose
+        self._judge_issues: dict[tuple[UUID, str], asyncio.Task[str]] = {}        # süren üretimler
 
     async def admit(self, tenant_id: UUID, per_minute: int) -> None:
         if not await self._limiter.hit(AGENT_CALLS_BUCKET.key(tenant_id), per_minute, AGENT_CALLS_BUCKET.window_s):
@@ -73,15 +75,31 @@ class CallKeysAdapter:
 
     async def judge_key(self, tenant_id: UUID, team: str, model: str) -> str:
         """Kurumun yargıç anahtarı (KS K1): kurum takımında, yalnızca `model`, genel koruyuculardan çıkmış, kısa
-        ömürlü; (kurum, model) başına önbellekte, yenisi üretilince eskisi silinir (`key` ile aynı)."""
+        ömürlü; (kurum, model) başına önbellekte, yenisi üretilince eskisi silinir (`key` ile aynı). Önbellek boşken
+        aynı anda gelen çağrılar (uzun metnin pencereleri, PPY) süren tek üretimin sonucunu paylaşır, hata dahil: yoksa
+        her biri üretir ve öncekinin kullanmakta olduğu anahtarı silerdi. Bekleyenin iptali üretimi düşürmez; hatadan
+        sonra gelen çağrı yeniden dener."""
         subject, groups = f"{GUARD_JUDGE_PURPOSE}:{model}", ()     # forget_judge_key ile aynı
-        cached = await self._cache.get(tenant_id, subject, groups)
-        if cached:
+        if cached := await self._cache.get(tenant_id, subject, groups):
             return cached
-        key_id, secret = await self._issuer.create_chat_key(team, tenant_id, GUARD_JUDGE_PURPOSE, groups,
-                                                            CALL_KEY_TTL_S, purpose=GUARD_JUDGE_PURPOSE,
-                                                            models=(model,))
-        await self._replace(tenant_id, subject, groups, key_id, secret)
+        issue = self._judge_issues.get((tenant_id, model))
+        if issue is None:
+            issue = asyncio.create_task(self._issue_judge_key(tenant_id, team, model, subject))
+            self._judge_issues[(tenant_id, model)] = issue
+
+            def finished(task: asyncio.Task[str]) -> None:
+                del self._judge_issues[(tenant_id, model)]
+                if not task.cancelled():
+                    task.exception()                     # bekleyeni kalmayan üretimin hatası alınmış sayılır
+            issue.add_done_callback(finished)
+        return await asyncio.shield(issue)
+
+    async def _issue_judge_key(self, tenant_id: UUID, team: str, model: str, subject: str) -> str:
+        if cached := await self._cache.get(tenant_id, subject, ()):     # önceki üretim çağıran bakarken bitti
+            return cached
+        key_id, secret = await self._issuer.create_chat_key(team, tenant_id, GUARD_JUDGE_PURPOSE, (), CALL_KEY_TTL_S,
+                                                            purpose=GUARD_JUDGE_PURPOSE, models=(model,))
+        await self._replace(tenant_id, subject, (), key_id, secret)
         return secret
 
     async def forget_judge_key(self, tenant_id: UUID, model: str) -> None:

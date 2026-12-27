@@ -1,6 +1,9 @@
 /** Ses hizmetinin hata kodları (ADR-088, SES): `errors.ts`'deki tek tabloya katılır (ERROR_MESSAGES). */
 import { k } from "@/lib/i18n"
 
+/** Ses seçicide "Dinle" hız sınırına takılınca (`rate_limited` 429, kişi başına saatlik sınır; GSS Kabul 5). */
+export const VOICE_PREVIEW_LIMIT = k("Saatlik dinleme sınırına ulaştın; biraz sonra yeniden dene.")
+
 export const VOICE_ERRORS: Record<string, string> = {
   audio_too_large: k("Ses dosyası çok büyük. Kaydı bölüp parça parça gönder."),
   text_too_long: k("Metin çok uzun. Metni parçalara bölüp ayrı ayrı seslendir."),

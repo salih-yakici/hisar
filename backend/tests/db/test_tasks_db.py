@@ -156,3 +156,61 @@ async def test_task_schedules_move_to_the_current_queue_and_keep_their_state(url
         for name in names:
             client.delete_schedule(name)
         client.destroy()
+
+
+async def test_trigger_recovered_after_a_crash_opens_one_run(app_engine, owner_engine, tenants, urls):
+    """CY2 K1, gerçek DBOS: koşu açıldı, adım kaydedilmeden süreç düştü. Kurtarılan iş akışı aynı kimlikle gelir;
+    koşu servisi (yeni görev anahtarıyla) ilk koşuyu döner."""
+    import uuid
+    from dataclasses import replace
+
+    from dbos import DBOS
+
+    from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
+    from hisar_core import durable
+    from hisar_core.durable import DbosJobs
+    from hisar_core.jobs import Queue
+    from modules.harness.adapters.pg_runs import PgRunStore
+    from modules.harness.contract import TASK_APP, TASK_QUEUE
+    from modules.harness.services.run_service import RunService
+    from modules.harness.services.tasks import task_job
+    from modules.harness.workflows.tasks import TaskWorkflows
+    from modules.platform.adapters.pg_idempotency import PgIdempotency
+    from tests.modules.harness.test_runs import CRYPTO, PORTAL, Limits
+    from tests.workflow_instances import fresh
+
+    acme, task_id = tenants["acme"]["tenant"], uuid.uuid4()
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    client = durable.make_client(urls["app"], instances=WORKFLOW_CLASSES)
+    service = RunService(PgRunStore(sessions, client, PgIdempotency), None, Limits(), None, CRYPTO, None, None, object())
+    opened = []
+
+    class Fire:
+        async def fire(self, tenant_id, task, level, event_id, trigger):
+            caller = replace(PORTAL, tenant_id=tenant_id, purpose="task", task_id=str(task), key=f"sk-{len(opened)}")
+            out = await service.start(caller, {"model": "assistant:x", "input": "Özetle", "background": True}, trigger)
+            opened.append((trigger, out.run["id"]))
+            return "started"
+
+    job = task_job(acme, task_id)
+    async with tenant_session(sessions, acme) as s:
+        await DbosJobs(s, client).enqueue(job)
+    for _ in range(2):
+        await durable.launch(TASK_APP, app_engine, [Queue(TASK_QUEUE, worker_concurrency=1)],
+                             instances=[fresh(TaskWorkflows, Fire())])
+        try:
+            assert await (await DBOS.retrieve_workflow_async(job.job_id)).get_result() == "started"
+        finally:
+            await durable.shutdown()
+        async with owner_engine.begin() as conn:                       # adımın kaydı hiç yazılmamış gibi
+            await conn.execute(text("DELETE FROM dbos.operation_outputs WHERE workflow_uuid = :i"), {"i": job.job_id})
+            await conn.execute(text("UPDATE dbos.workflow_status SET status = 'PENDING', output = NULL "
+                                    "WHERE workflow_uuid = :i"), {"i": job.job_id})
+    async with owner_engine.begin() as conn:
+        await conn.execute(text("UPDATE dbos.workflow_status SET status = 'SUCCESS' WHERE workflow_uuid = :i"),
+                           {"i": job.job_id})
+    client.destroy()
+    assert len(opened) == 2 and len(set(opened)) == 1 and opened[0][0] == job.job_id
+    async with tenant_session(sessions, acme) as s:
+        assert (await s.execute(text("SELECT count(*) FROM runs WHERE tenant_id = :t AND task_id = :i"),
+                                {"t": acme, "i": task_id})).scalar_one() == 1

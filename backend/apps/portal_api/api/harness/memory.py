@@ -1,14 +1,22 @@
-"""Belleğim ve asistan belleği (AM5, ADR-084; docs/03)."""
+"""Belleğim ve asistan belleği (AM5, ADR-084; docs/03); kişinin genel sohbet tercihi aynı ayar kaydında (GDS)."""
 from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
 
-from apps.portal_api.api.harness.schemas import MemoryIn, MemoryOut, MemorySettingsIn, MemorySettingsOut
+from apps.portal_api.api.harness.schemas import (
+    ChatPreferencesIn,
+    ChatPreferencesOut,
+    MemoryIn,
+    MemoryOut,
+    MemorySettingsIn,
+    MemorySettingsOut,
+)
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.wiring.harness import get_memory_service
+from apps.portal_api.wiring.harness import get_chat_preferences, get_memory_service
 from apps.portal_api.wiring.studio import get_assistants_service
 from hisar_core.identity import Principal
+from modules.harness.services.chat_preferences import ChatPreferences
 from modules.harness.services.memory import MemoryService
 from modules.studio.contract import AssistantDefinitions
 
@@ -37,6 +45,18 @@ async def my_settings(principal: Principal = Depends(current_principal),
 async def save_settings(body: MemorySettingsIn, principal: Principal = Depends(current_principal),
                         svc: MemoryService = Depends(get_memory_service)):
     return MemorySettingsOut.of(await svc.save_preferences(principal, **body.model_dump()))
+
+
+@router.get("/chat-preferences", response_model=ChatPreferencesOut)
+async def chat_preferences(principal: Principal = Depends(current_principal),
+                           svc: ChatPreferences = Depends(get_chat_preferences)):
+    return ChatPreferencesOut(reasoning_effort=await svc.reasoning(principal))
+
+
+@router.put("/chat-preferences", response_model=ChatPreferencesOut)
+async def save_chat_preferences(body: ChatPreferencesIn, principal: Principal = Depends(current_principal),
+                                svc: ChatPreferences = Depends(get_chat_preferences)):
+    return ChatPreferencesOut(reasoning_effort=await svc.save_reasoning(principal, body.reasoning_effort))
 
 
 @router.put("/memory/{key}", status_code=204)

@@ -3,6 +3,7 @@ satırla tutarlı; tetikte sahibi / asistan / erişim / üst üste hata / günl�
 kimliği ve gruplarıyla, görev kimlikli anahtarla başlar."""
 import uuid
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from prometheus_client import REGISTRY
@@ -109,13 +110,21 @@ class _Keys:
 
 class _Runs:
     def __init__(self, fail=False):
-        self.started, self.fail = [], fail
+        self.started, self.fail, self.triggers = [], fail, {}
 
-    async def start(self, key, slug, instructions):
+    async def start(self, key, slug, instructions, idempotency_key=None):
         if self.fail:
             raise AppError("assistant_unavailable", 502, "x")
+        if idempotency_key in self.triggers:                      # agent-service: aynı anahtar ilk koşuyu döner
+            body, run_id = self.triggers[idempotency_key]
+            if body != (slug, instructions):
+                raise AppError("idempotency_key_reused", 422, "x")
+            return run_id
         self.started.append((key, slug, instructions))
-        return uuid.uuid4()
+        run_id = uuid.uuid4()
+        if idempotency_key:
+            self.triggers[idempotency_key] = (slug, instructions), run_id
+        return run_id
 
 
 async def test_fire_starts_run_as_owner_with_task_key(client, idp, world, scheduler):
@@ -129,6 +138,51 @@ async def test_fire_starts_run_as_owner_with_task_key(client, idp, world, schedu
     assert keys.budget == (20000, 0)                          # OT O4: kurumun görev bütçesi anahtara gider
     assert runs.started == [("sk-task", assistant["slug"], "Açık kartları özetle.")]
     assert (await client.get(f"/tasks/{tid}")).json()["last_run_id"] is not None
+
+
+async def test_recovered_trigger_keeps_one_run_even_if_the_task_was_edited(client, idp, world, scheduler, caplog):
+    """CY2 K1 (D9): aynı tetik ilk koşuyu kaydeder; arada talimat değiştiyse ikinci koşu açılmaz, içeriksiz loglanır."""
+    t, assistant, task = await _task(client, world, idp, scheduler)
+    world.team_ids[t.id] = "team-acme"
+    runs, tid = _Runs(), uuid.UUID(task["id"])
+    fire = TaskFire(world, scheduler, _Keys(), runs)
+    assert [await fire.fire(t.id, tid, trigger="sched-1") for _ in range(2)] == ["started", "started"]
+    (_, first), = runs.triggers.values()
+    assert (await client.get(f"/tasks/{tid}")).json()["last_run_id"] == str(first)
+    await client.put(f"/tasks/{tid}", json=_body(assistant["id"], instructions="Gizli yeni talimat"), headers=CSRF)
+    assert await fire.fire(t.id, tid, trigger="sched-1") == "started" and len(runs.started) == 1
+    assert "task.changed_after_start" in caplog.text and "Gizli" not in caplog.text
+    assert await fire.fire(t.id, tid, trigger="sched-2") == "started" and len(runs.started) == 2      # sonraki tetik
+
+
+@pytest.mark.parametrize("stop", ["daily_limit", "awaiting"])
+async def test_recovered_trigger_records_its_run_even_when_it_is_now_skipped(client, idp, world, scheduler, stop):
+    """CY2 K1: süreç koşuyu açıp kaydetmeden düştü; koşu günlük sınırı doldurduysa ya da onayda bekliyorsa kurtarılan
+    tetik ikinci koşu açmaz ama ilkini görevin son koşusu olarak kaydeder."""
+    t, _, task = await _task(client, world, idp, scheduler)
+    world.team_ids[t.id] = "team-acme"
+    tid, runs = uuid.UUID(task["id"]), _Runs()
+    first = {"tenant": t.id, "task": tid, "id": uuid.uuid4(), "at": datetime.now(UTC),
+             **({"status": "interrupted", "action": {"id": "a1"}} if stop == "awaiting" else {"status": "running"})}
+    others = [{**first, "task": uuid.uuid4(), "id": uuid.uuid4()} for _ in range(199)] if stop == "daily_limit" else []
+    world.__dict__.setdefault("task_runs", []).extend([*others, first])         # kurumun günlük sınırı 200
+    assert await TaskFire(world, scheduler, _Keys(), runs).fire(t.id, tid, trigger="sched-1") == "skipped"
+    assert runs.started == [] and world.agent_tasks[tid][1].last_run_id == first["id"]
+
+
+@pytest.mark.parametrize(("left", "result"), [(-1, "started"), (60, "skipped")])
+async def test_only_a_card_that_can_still_be_decided_holds_the_next_trigger(client, idp, world, scheduler, left, result):
+    """CY2: cevapsız kartın süresi dolunca görev sonraki tetikte çalışır; eski koşu ve onay kutusu olduğu gibi kalır."""
+    t, _, task = await _task(client, world, idp, scheduler)
+    world.team_ids[t.id] = "team-acme"
+    tid, runs, now = uuid.UUID(task["id"]), _Runs(), datetime.now(UTC)
+    action = {"id": str(uuid.uuid4()), "connection": "Jira", "tool": "kart_ac", "arguments": {},
+              "expires_at": (now + timedelta(seconds=left)).isoformat()}
+    old = {"tenant": t.id, "task": tid, "id": uuid.uuid4(), "at": now, "status": "interrupted", "action": action}
+    world.__dict__.setdefault("task_runs", []).append(dict(old))
+    assert await TaskFire(world, scheduler, _Keys(), runs).fire(t.id, tid, trigger="sched-2") == result
+    assert len(runs.started) == (result == "started") and world.task_runs[0] == old
+    assert [x["run_id"] for x in (await client.get("/tasks/approvals")).json()] == [str(old["id"])]
 
 
 async def test_fire_pauses_and_notifies_when_owner_gone_or_failing(client, idp, world, scheduler):

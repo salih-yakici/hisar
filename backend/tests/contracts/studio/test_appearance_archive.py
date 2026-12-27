@@ -109,7 +109,7 @@ async def test_embed_settings(scope):
             with pytest.raises(AppError) as e:
                 await call
             assert _code(e) == code
-        writer = await m.new(definition=Definition("strong", "Yazar", (), mcp_write=True), publish=True)
+        writer = await m.new(definition=Definition("strong", "Yazar", (), mcp=("ik",), mcp_write=True), publish=True)
         got = await svc.save_embed_settings(owner, writer.id, enabled=True, origins=["https://a.test"], write_enabled=True, environment="test")
         assert (got.write_enabled, got.environment) == (True, "test")
 

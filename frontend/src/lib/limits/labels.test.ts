@@ -140,6 +140,20 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(formatLimit("project_instructions_chars", 0)).toBe("kapalı")
   })
 
+  it("hazır prompt kısıtının panel adı ve birimi var; 0 eklenemez demek, sınırsız değil (PPY)", () => {
+    expect(limitLabel("project_prompts_max")).toBe("Proje başına hazır prompt (0 = eklenemez)")
+    expect(formatLimit("project_prompts_max", 20)).toBe("20")
+    expect(formatLimit("project_prompts_max", 0)).toBe("kapalı")
+  })
+
+  it("proje paylaşımı kısıtlarının panel adı ve birimi var; 0 paylaşım kapalı (PPY)", () => {
+    expect(limitLabel("project_shares_max")).toBe("Proje başına paylaşım: kişi ve grup (0 = paylaşım kapalı)")
+    expect(formatLimit("project_shares_max", 50)).toBe("50")
+    expect(formatLimit("project_shares_max", 0)).toBe("kapalı")
+    expect(limitLabel("project_share_search_per_minute")).toBe("Proje paylaşımında kişi araması: kişi başına dakikada")
+    expect(formatLimit("project_share_search_per_minute", 60)).toBe("60\u00a0/\u00a0dakika")
+  })
+
   it("plan kısıtlarının panel adı ve birimi var; plana geçişte 0 kapalı (PY)", () => {
     for (const key of ["plan_steps_per_run", "plan_timeout_s", "plan_token_budget", "plan_escalate_after_calls"])
       expect(limitLabel(key), key).not.toBe(key)
@@ -148,5 +162,20 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(formatLimit("plan_steps_per_run", 8)).toBe("8")
     expect(formatLimit("plan_escalate_after_calls", 3)).toBe("3")
     expect(formatLimit("plan_escalate_after_calls", 0)).toBe("kapalı")
+  })
+
+  it("bağlantı sağlığı kısıtlarının panel adı ve birimi var; aralık 0 = kapalı (ARC)", () => {
+    for (const key of [
+      "connection_health_interval_min",
+      "connection_slow_ms",
+      "connection_check_timeout_s",
+      "connection_checks_per_hour",
+    ])
+      expect(limitLabel(key), key).not.toBe(key)
+    expect(formatLimit("connection_health_interval_min", 0)).toBe("kapalı")
+    expect(formatLimit("connection_health_interval_min", 10)).toBe("10")
+    expect(formatLimit("connection_slow_ms", 3000)).toBe("3.000")
+    expect(formatLimit("connection_check_timeout_s", 10)).toBe(formatLimit("tool_call_timeout_s", 10))
+    expect(formatLimit("connection_checks_per_hour", 60)).toBe("60\u00a0/\u00a0saat")
   })
 })

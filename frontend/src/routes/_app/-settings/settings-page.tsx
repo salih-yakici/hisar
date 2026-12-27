@@ -203,7 +203,7 @@ function Section({
             canEdit={allowed("studio.assistants.manage")}
             webSearchInstalled={webSearch}
             presentationsInstalled={presentations}
-            canManagePresentations={allowed("docgen.templates.manage")}
+            perms={perms}
           />
         </Anchor>
         <Anchor id="wait-phrases">

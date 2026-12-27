@@ -38,6 +38,20 @@ async def test_catalog_lists_yaml_templates(client, idp, world):
     assert ik["verified"] is False and ik["definition"]["model"] == "strong" and ik["example_questions"]
 
 
+async def test_unlisted_template_stays_in_catalog_and_can_be_created(client, idp, world):
+    """SGT Y1: `listed: false` yanıttan süzülmez (hazırlık şeridi, görev önerisi, önden doldurma şablonu bulur); kart
+    alanları yanıtta; gizli şablondan asistan kurulur (gizlilik değil, vitrin düzeni). Gerçek katalog (adım 2)."""
+    await _setup(client, idp, world)
+    slugs = {t["slug"]: t for t in (await client.get("/catalog/assistants")).json()}
+    assert len(slugs) == 9 and [s for s, t in slugs.items() if t["listed"]] == ["vulnerability-impact-analysis"]
+    vuln, ik = slugs["vulnerability-impact-analysis"], slugs["hr-policy"]
+    assert vuln["data_note"] and [s["optional"] for s in vuln["how_it_works"]] == [False, False, True, True]
+    assert vuln["how_it_works"][0] == {"text": "Bülteni üreticinin sayfasından okur", "note": "", "optional": False}
+    assert (ik["listed"], ik["how_it_works"], ik["data_note"]) == (False, [], "")
+    a = await _create(client, [], "Gizli İK")
+    assert a["template_slug"] == "hr-policy" and a["template_name"] == "İK politika asistanı"
+
+
 async def test_catalog_plan_mode_off_unless_template_gives_it(client, idp, world):
     """PYV (ADR-109 Ek 1): plan modunu yazmayan şablonun kartı `off` döner (saklı tanımla aynı kural); modu yazan
     şablon kendi değeriyle gelir."""
@@ -408,3 +422,27 @@ async def test_template_update_notice_diff_apply_and_dismiss(client, idp, world)
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye"))
     assert (await client.get(f"/assistants/{a['id']}/template-update")).status_code == 403
+
+
+async def test_hidden_template_shows_no_update(client, idp, world):
+    """SOS Kabul 4: gerçek katalogda gizli `hr-policy`nin eski sürümünden kurulmuş asistanda uyarı ne listede ne
+    ayrıntıda; doğrudan adres 404, taslak ve denetim kaydı aynı. Vitrindeki şablonda uyarı sürer."""
+    from dataclasses import replace
+    from uuid import UUID
+    await _setup(client, idp, world)
+    hidden = await _create(client, [], "Eski İK")
+    shown = await _create(client, [], "Zafiyet", template="vulnerability-impact-analysis")
+    for made in (hidden, shown):
+        tenant, saved = world.assistants[UUID(made["id"])]
+        world.assistants[UUID(made["id"])] = (tenant, replace(saved, template_version=1))
+    rows = {x["id"]: x for x in (await client.get("/assistants")).json()}
+    assert rows[hidden["id"]]["template_update"] is None and rows[shown["id"]]["template_update"] == 3
+    before = (await client.get(f"/assistants/{hidden['id']}")).json()
+    assert before["template_update"] is None
+    assert (await client.get(f"/assistants/{shown['id']}")).json()["template_update"] == 3
+    url = f"/assistants/{hidden['id']}/template-update"
+    for r in (await client.get(url), await client.post(url, json={"version": 3}, headers=CSRF),
+              await client.post(f"{url}/dismiss", json={"version": 3}, headers=CSRF)):
+        assert (r.status_code, r.json()["error"]["code"]) == (404, "template_update_none")
+    assert (await client.get(f"/assistants/{hidden['id']}")).json() == before
+    assert not [x for _, x, _, _ in world.audit if x.startswith("assistant.template_")]

@@ -40,7 +40,7 @@ export const CONNECTION_ERRORS: Record<string, string> = {
   mcp_oauth_denied: k("Bağlı sistemde giriş onaylanmadı. Hesabı bağlamak için yeniden dene."),
   mcp_destructive_tool_blocked: k("Silme gibi geri alınamaz işlem yapan araçlar açılamaz."),
   mcp_action_not_found: k("Onay bekleyen işlem bulunamadı."),
-  mcp_action_expired: k("İşlemin onay süresi doldu; asistandan yeniden iste."),
+  mcp_action_expired: k("Araç değişti ya da onayın süresi doldu; asistandan yeniden iste."),
   mcp_action_decided: k("Bu işlem için zaten karar verildi."),
   mcp_not_approved: k("Bağlantı henüz onaylanmadı. Onaydan sonra araçları seçebilirsin."),
   mcp_unreachable: k("MCP sunucusuna ulaşılamadı. Adresi ve belirteci kontrol et."),

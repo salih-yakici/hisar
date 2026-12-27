@@ -61,6 +61,7 @@ async def test_setup_is_idempotent_shows_key_once_and_removes(client, idp, world
     t = await _setup(client, idp, world)
     actor = Principal(t.id, Actor.USER, "operator:test", Role.OWNER, ())
     svc = _service(world, store, queue, limiter, gateway)
+    assert (await _definitions(world).templates(actor))["hr-policy"].listed is False    # SGT: vitrinde gizli şablon
 
     first = await svc.setup(actor, "hr-policy", CORPUS)
     assert (first.assistant, first.documents, first.failed) == ("eval-hr-policy", 2, 0) and first.key

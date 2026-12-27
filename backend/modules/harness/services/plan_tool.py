@@ -1,8 +1,9 @@
 """Plan aracı ve plan kancası (PY, docs/07 › Planla-yürüt).
 
-- **Araç** (`write_todos`, dış adım adı korunur): planlayıcı → iç içe plan grafiği (`plan_graph.py`) → sonuç köke döner,
+- **Araç** (`write_todos`, dış adım adı korunur): planlayıcı (bu turun araç sonuçlarını görür, `plan_view.py`; cevap
+  eldeyse plan ve soru yok) → iç içe plan grafiği (`plan_graph.py`) → sonuç köke döner,
   son cevabı kök yazar. Sonuç adımların çıktısını taşır: güvenilmeyen içeriktir (`write_gate._OWN_TOOLS`'ta değil);
-  bir adım yazma yürüttüyse ileti işaretlidir (`executed_message`). Turda bir kez çalışır.
+  bir adım yazma yürüttüyse ileti işaretlidir (`marked_message`). Turda bir kez çalışır.
 - **Kanca** (`PlanGate`, ara katmanın model çağrısını sarma kancası; `tool_choice` zorlaması yok): "Her zaman" modunda
   ve tanımda zorunlu iş akışı satırı varsa turun ilk model çağrısı, "Gerektiğinde" modunda kökte plan dışı araç çağrısı
   `plan_escalate_after_calls`'a varınca sıradaki çağrı modeli çağırmadan plan aracı çağrısı olur. Sentetik çağrı aynı
@@ -36,11 +37,13 @@ from modules.harness.domain.plan import (
     StopReason,
     required_missed,
 )
+from modules.harness.domain.policy import planner_sees_results
 from modules.harness.ports import TenantLimits
-from modules.harness.services.answer_checks import executed_message
-from modules.harness.services.context_summary import recent
+from modules.harness.services.answer_checks import PLAN_NOTICE, marked_message
+from modules.harness.services.context_summary import is_run_summary
 from modules.harness.services.gateway_model import INJECTED_PREFIX
 from modules.harness.services.plan_graph import PlanBoard, PlanExecution
+from modules.harness.services.plan_view import planner_view, turn_start
 from modules.harness.services.planner import Planner
 from modules.harness.services.run_layers import RunState
 from modules.harness.services.subtask_tool import SubTaskRunner
@@ -48,14 +51,19 @@ from modules.harness.services.subtask_tool import SubTaskRunner
 log = logging.getLogger("hisar.agent")
 CLARIFY_KEY = "hisar_clarify"       # plan aracının iletisinde: kancanın döneceği soru iletisi (modele gitmez)
 ALREADY = "Bu turda plan zaten yürütüldü; sonuçlarla cevap ver, yeniden plan yapma."
+READY_NEXT = ("Plan gerekmedi: bu turda topladığın sonuçlar isteği karşılıyor. Yeniden plan yapma; bu sonuçlarla son "
+              "cevabı yaz.")
 REQUIRED_NOTICE = "Not: asistanın iş akışındaki zorunlu adım yapılmadı."
-BUDGET_NOTICE = "Plan bütçesi doldu; kalan adımlar yapılmadı."
+BUDGET_NOTICE = "Bu işi tek seferde bitiremedim, bir kısmı kaldı."
 CONTINUE_QUESTION = "Devam etmemi ister misin?"
 _STATUS = {StepStatus.PENDING: "bekliyor", StepStatus.IN_PROGRESS: "sürüyor", StepStatus.COMPLETED: "bitti"}
 _NEXT = {
     (PlanStatus.DONE, StopReason.NONE): "Plan tamamlandı. Sonuçları birleştirip son cevabı yaz; varsayımları belirt.",
     (PlanStatus.STOPPED, StopReason.REVIEWER): "Plan gözden geçirmede durdu. Yapılanlarla cevap ver; yapılmayan adımı "
                                                "söyle.",
+    (PlanStatus.STOPPED, StopReason.GOAL_MET): "Plan hedefine ulaştı; kalan adımlara gerek kalmadı. Sonuçları "
+                                               "birleştirip son cevabı yaz; varsayımları belirt, işi yarım kalmış gibi "
+                                               "anlatma.",
     (PlanStatus.STOPPED, StopReason.NEEDS_USER): "Bir adım kullanıcıdan bilgi istiyor; plan durdu. Gereken bilgiyi "
                                                  "kullanıcıdan iste.",
     (PlanStatus.STOPPED, StopReason.REJECTED): "Kullanıcı planı onaylamadı; plan yürütülmedi. Planı uygulamadan, "
@@ -69,8 +77,8 @@ _NEXT = {
     (PlanStatus.FAILED, StopReason.REQUIRED_OVER_LIMIT): "Asistanın zorunlu iş akışı adımları kurumun plan adım "
                                                          "sınırını aşıyor; plan yürütülmedi. Bunu kullanıcıya söyle.",
 }
-BUDGET_NEXT = ("Plan bütçesi doldu; kalan adımlar yapılmadı. Yapılanları ve kalanları kısaca yaz (devam sorusunu "
-               "sistem ekler).")
+BUDGET_NEXT = ("İş tek seferde bitmedi; kalan adımlar yapılmadı. Yapılanları ve kalanları kısaca, sade dille yaz "
+               "(devam sorusunu sistem ekler).")
 
 
 class _PlanArgs(BaseModel):
@@ -79,25 +87,13 @@ class _PlanArgs(BaseModel):
     runtime: Annotated[Any, InjectedToolArg] = None
 
 
-def _turn(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
-    """Son kullanıcı iletisinden sonraki iletiler (bu tur)."""
-    at = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage)), -1)
-    return list(messages[at + 1:])
-
-
 def _planned(turn: Sequence[AnyMessage]) -> bool:
     return any(isinstance(m, ToolMessage) and m.name == PLAN_TOOL for m in turn)
 
 
-def _conversation(messages: Sequence[AnyMessage]) -> list[BaseMessage]:
-    """Planlayıcının gördüğü konuşma: kullanıcı iletileri ve asistanın metin cevapları (araç turları yok)."""
-    return [m for m in messages if isinstance(m, HumanMessage)
-            or (isinstance(m, AIMessage) and not m.tool_calls and isinstance(m.content, str) and m.content.strip())]
-
-
-def _history(conversation: Sequence[BaseMessage]) -> list[dict[str, Any]]:
+def _history(messages: Sequence[BaseMessage]) -> list[dict[str, Any]]:
     return [{"role": "user" if isinstance(m, HumanMessage) else "assistant", "content": m.content}
-            for m in conversation]
+            for m in messages]
 
 
 @dataclass
@@ -122,32 +118,43 @@ class PlanTool:
     async def __call__(self, runtime: ToolRuntime[Any, Any], goal: str) -> str | ToolMessage:
         r, call_id = self.r, str(runtime.tool_call_id or "")
         messages: list[AnyMessage] = list(runtime.state.get("messages") or [])
-        if self._ran or _planned(_turn(messages)):
+        if self._ran or _planned(messages[turn_start(messages):]):
             return ALREADY
         self._ran = True
-        conversation = recent(_conversation(messages), r.room)
+        start = await r.run_start() if r.run_start and any(is_run_summary(m) for m in messages) else None
+        blind = planner_view(messages, r.room, results=False, start=start)
+        view = planner_view(messages, r.room, start=start, results=planner_sees_results(
+            r.ctx.channel, embed=r.ctx.caller.is_embed, task_level=r.ctx.caller.task_level,
+            api_write=r.assistant.api_write, auto_tools=r.assistant.api_auto_tools,
+            plan_approval=r.assistant.plan_approval))
         reachable = may_ask(r.ctx.channel, r.ctx.end_user)
         budget, ttl = await self._budget()
         execution = PlanExecution(
-            r.tool_run, self.runner, self.planner, budget, r.system_prompt, conversation, call_id, goal,
-            reachable and not asked_before(_history(conversation)), r.started + ttl,
+            r.tool_run, self.runner, self.planner, budget, r.system_prompt, blind, view, call_id, goal,
+            reachable and not asked_before(_history(blind.messages)), r.started + ttl,
             PlanBoard(r.tool_run, r.ctx.caller.is_embed, runtime.stream_writer),
             await self.limits.get(r.ctx.caller.tenant_id, Limit.SUBTASK_OUTPUT_CHARS))
         final = await execution()
+        if final.get("ready"):
+            r.plan_notice = ""
+            return ToolMessage(content=READY_NEXT, tool_call_id=call_id, name=PLAN_TOOL,
+                               additional_kwargs={PLAN_NOTICE: ""})
         asked = final.get("questions") or []
         if asked:
             r.plan_notice = ""
             questions = [Question(q["question"], q["default"]) for q in asked]
             return ToolMessage(content="Netleştirme soruları kullanıcıya soruldu; cevabını bekle.",
                                tool_call_id=call_id, name=PLAN_TOOL,
-                               additional_kwargs={CLARIFY_KEY: clarify_message(questions)})
+                               additional_kwargs={CLARIFY_KEY: clarify_message(questions), PLAN_NOTICE: ""})
         plan = Plan.from_dict(final.get("plan") or {})
         r.plan_notice = notice(plan, r.assistant.workflow, ask=reachable)
         log.info("agent.tool", extra={"tool": "plan", "ok": plan.status == PlanStatus.DONE, "status": str(plan.status),
                                       "reason": str(plan.reason), "executed": plan.executed})
         rendered = render(plan, str(final.get("note") or ""))
-        return executed_message(rendered, tool_call_id=call_id, name=PLAN_TOOL) if plan.wrote else ToolMessage(
-            content=rendered, tool_call_id=call_id, name=PLAN_TOOL)
+        message = marked_message(rendered, tool_call_id=call_id, name=PLAN_TOOL, executed=plan.wrote,
+                                 unknown=plan.unknown)
+        message.additional_kwargs[PLAN_NOTICE] = r.plan_notice
+        return message
 
     async def _budget(self) -> tuple[PlanBudget, float]:
         """Kurum kısıtları: plan bütçesi ve koşunun toplam sınırları; oturumun ömrü (planın süresi bununla kırpılır)."""
@@ -192,7 +199,7 @@ class PlanGate(AgentMiddleware):
         self._always, self._escalate = always, escalate_after
 
     async def awrap_model_call(self, request: ModelRequest, handler: Any) -> ModelResponse:
-        turn = _turn(request.messages)
+        turn = request.messages[turn_start(request.messages):]
         asked = next((m.additional_kwargs.get(CLARIFY_KEY) for m in turn if isinstance(m, ToolMessage)
                       and m.name == PLAN_TOOL and m.additional_kwargs.get(CLARIFY_KEY)), None)
         if isinstance(asked, str):

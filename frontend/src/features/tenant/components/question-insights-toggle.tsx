@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button"
 import { useQuestionInsights, useUpdateQuestionInsights } from "../hooks/use-tenant"
 
 /**
- * Soru konularını aç / kapat (ADR-033). Yalnızca kurum sahibi; açarken çalışanların bilgilendirileceği söylenir
- * (portal sohbetinde not gösterilir), kapatınca saklanan sorular ve konular hemen silinir.
+ * Soru konularını aç / kapat (ADR-033). Yalnızca kurum sahibi; açarken çalışanın bilgiyi nerede okuyacağı söylenir
+ * (portal sohbetinde "i" simgesinin penceresi), kapatınca saklanan sorular ve konular hemen silinir.
  */
 export function QuestionInsightsToggle({ isOwner }: { isOwner: boolean }) {
   const { t } = useTranslation()
@@ -29,7 +29,7 @@ export function QuestionInsightsToggle({ isOwner }: { isOwner: boolean }) {
         enabled
           ? t("Saklanan bütün sorular ve hesaplanmış konular hemen silinir.")
           : t(
-              "Portal sohbetindeki sorular kişisel veriler maskelenerek {{days}} gün tutulur ve her gece konulara gruplanır. Kimin sorduğu gösterilmez; bir konu en az {{k}} farklı kişi sorunca görünür. Çalışanlar sohbet ekranında bu konuda bilgilendirilir; aydınlatma metninizde de yer almalı.",
+              "Portal sohbetindeki sorular kişisel veriler maskelenerek {{days}} gün tutulur ve her gece konulara gruplanır. Kimin sorduğu gösterilmez; bir konu en az {{k}} farklı kişi sorunca görünür. Çalışanlar bu bilgiyi sohbet ekranındaki 'i' simgesinden okuyabilir; asıl bilgilendirme aydınlatma metninizde yer almalı.",
               { days: retention_days, k: min_people }
             )
       }

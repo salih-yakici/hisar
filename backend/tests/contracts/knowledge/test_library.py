@@ -7,6 +7,8 @@ Kullanıcı tarafı — harness (belge araçları, API anahtarı yetkisi) şuna 
   gruplarının birleşimini verir;
 - yalnızca hazır (`ready`) doküman listelenir ve okunur; okumada parça ACL'i ve sayfa aralığı uygulanır, etkin
   olmayan parça görünmez; okunacak parça yoksa None;
+- soru önerisi pasajı (`sample_passages`, evaluation): uygun düz metin varsa yalnızca o; hiç yoksa tablo, dipnotlu
+  metin ve kısa parça, uzunlar önce (SOS);
 - başka kiracının koleksiyonu ve dokümanı görünmez.
 """
 from uuid import uuid4
@@ -118,3 +120,81 @@ async def test_sample_passages_ready_active_long_enough_and_tenant_only(world):
     assert len(await lib.sample_passages(acme, (ids["open"],), 1, 1)) == 1
     assert await lib.sample_passages(acme, (), 1, 10) == []
     assert await lib.sample_passages(globex, (ids["open"],), 1, 10) == []               # çapraz kiracı
+
+
+@pytest.fixture(params=["sahte", "postgres"])
+async def shelf(request, app_engine, tenants):
+    """→ (kütüphane, acme, globex, koy). `koy(kiracı, {içerik: etkin mi}, ready=)` tek dokümanlı yeni koleksiyon
+    açar, kimliğini döner."""
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    if request.param == "sahte":
+        lib = FakeLibrary()
+
+        async def put_fake(tenant, chunks, ready=True):
+            cid, did = uuid4(), uuid4()
+            lib.collections[cid] = _Collection(tenant, f"raf-{cid.hex[:6]}")
+            lib.documents[did] = _Document(tenant, cid, "raf.md", ready=ready)
+            lib.chunks += [_Chunk(did, i, content, active=active)
+                           for i, (content, active) in enumerate(chunks.items(), 1)]
+            return cid
+
+        return lib, acme, globex, put_fake
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+
+    async def put_postgres(tenant, chunks, ready=True):
+        cid, did = await _collection(app_engine, tenant)
+        for i, (content, active) in enumerate(chunks.items(), 1):
+            await _chunk(app_engine, tenant, cid, did, content, i, active=active)
+        if ready:
+            async with tenant_session(sessions, tenant) as s:
+                await s.execute(text("UPDATE documents SET status = 'ready' WHERE tenant_id = :t AND id = :d"),
+                                {"t": tenant, "d": did})
+        return cid
+
+    return PgLibrary(sessions), acme, globex, put_postgres
+
+
+TABLE = "| Kıdem | İzin |\n| --- | --- |\n| 1-5 yıl | 14 gün |\n| 5-15 yıl | 20 gün |"
+FOOTNOTED = "Dipnot: 2 Deneme süresi hariçtir.\n\nYıllık izin, işe girişten bir yıl sonra kullanılır."
+PLAIN = "Fazla mesai ücreti yüzde elli zamlı ödenir ve ertesi ayın bordrosuna yansır."
+MIN_CHARS = 60
+
+
+async def test_sample_passages_fall_back_to_tables_footnotes_and_short_text(shelf):
+    """SOS Kabul 1: uygun düz metin hiç yoksa ötekiler döner; `min_chars` o zaman tercih sınırıdır."""
+    lib, acme, _globex, put = shelf
+    cols = (await put(acme, {"Kısa.": True, TABLE: True, "Biraz uzun satır.": True, FOOTNOTED: True}),)
+    got = [p.content for p in await lib.sample_passages(acme, cols, MIN_CHARS, 10)]
+    assert set(got[:2]) == {TABLE, FOOTNOTED}                         # sınırı karşılayanlar önce (kendi içinde rastgele)
+    assert got[2:] == ["Biraz uzun satır.", "Kısa."]                  # kısalar uzundan kısaya
+    assert [p.content for p in await lib.sample_passages(acme, cols, MIN_CHARS, 1)][0] in {TABLE, FOOTNOTED}
+
+
+async def test_sample_passages_use_only_plain_text_when_there_is_any(shelf):
+    """SOS Kabul 2: bir tane bile uygun düz metin varsa tablo, dipnotlu metin ve kısa parça gelmez."""
+    lib, acme, _globex, put = shelf
+    tables = await put(acme, {TABLE: True, FOOTNOTED: True, "Kısa.": True})
+    mixed = await put(acme, {TABLE + "\n| 15+ yıl | 26 gün |": True, PLAIN: True})
+    assert [p.content for p in await lib.sample_passages(acme, (tables, mixed), MIN_CHARS, 10)] == [PLAIN]
+
+
+async def test_sample_passages_fallback_keeps_active_ready_and_tenant_filters(shelf):
+    """Yalnızca tablolu koleksiyonlar: süzgeçler yedek yolda da aynı (kayıt §2 teslim notu 5)."""
+    lib, acme, globex, put = shelf
+    mine = await put(acme, {TABLE: True, TABLE + "\n| eski | sürüm |": False})
+    pending = await put(acme, {TABLE + "\n| hazır | değil |": True}, ready=False)
+    theirs = await put(globex, {TABLE + "\n| başka | kurum |": True})
+    every = (mine, pending, theirs)
+    assert [p.content for p in await lib.sample_passages(acme, every, MIN_CHARS, 10)] == [TABLE]
+    assert [p.content for p in await lib.sample_passages(globex, every, MIN_CHARS, 10)] \
+        == [TABLE + "\n| başka | kurum |"]
+    assert await lib.sample_passages(globex, (mine,), MIN_CHARS, 10) == []
+    assert await lib.sample_passages(acme, (pending,), MIN_CHARS, 10) == []
+
+
+async def test_sample_passages_inactive_or_unready_plain_text_does_not_block_the_fallback(shelf):
+    """Etkin olmayan, hazır olmayan ya da başka kiracıya ait düz metin "uygun düz metin" sayılmaz."""
+    lib, acme, globex, put = shelf
+    cols = (await put(acme, {TABLE: True, PLAIN: False}), await put(acme, {PLAIN: True}, ready=False),
+            await put(globex, {PLAIN: True}))
+    assert [p.content for p in await lib.sample_passages(acme, cols, MIN_CHARS, 10)] == [TABLE]

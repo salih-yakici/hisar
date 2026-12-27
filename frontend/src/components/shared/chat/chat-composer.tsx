@@ -1,5 +1,5 @@
 import { useId } from "react"
-import type { ChangeEvent, KeyboardEvent, ReactNode } from "react"
+import type { ChangeEvent, KeyboardEvent, ReactNode, RefObject } from "react"
 import { SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "cn"
 import { formatNumber } from "@/lib/format"
+import { AddMenu } from "./add-menu"
 import { StopButton } from "./live-answer"
 import { Dictation, type DictationParts } from "./dictation"
-import type { ChatAttachments } from "./conversation-types"
+import type { ChatAttachments, ChatPrompts } from "./conversation-types"
 
 /** Sayaç, sınırın bu oranından sonra görünür (GSA maket eki: yalnız sınıra yakınken). */
 const COUNTER_FROM = 0.9
@@ -20,7 +21,8 @@ export const messageLength = (text: string) => [...text.trim()].length
 const NO_DICTATION: DictationParts = { button: null, strip: null }
 
 /**
- * Sohbet yazma alanının içi: yazı kutusu, bekleyen ekler, araç çubuğu (ek, ses, Gönder / Durdur, Yeni sohbet) ve not.
+ * Sohbet yazma alanının içi: yazı kutusu, bekleyen ekler ve araç çubuğu (ek, ses, Gönder / Durdur). Çerçeve,
+ * kutunun altındaki satır ve "Verilerin nasıl saklanır" düğmesi `ComposerFrame`'de.
  * `<form>` ve gönderim kararı çağıranda (`ChatConversation`); burası yalnızca gösterir.
  */
 export function ChatComposer({
@@ -36,12 +38,12 @@ export function ChatComposer({
   onRemove,
   voiceButton,
   onStop,
-  onNewChat,
-  notice,
-  tools,
   framed = false,
   onDictated,
   maxChars,
+  inputRef,
+  prompts,
+  onPrompt,
 }: {
   label: string
   draft: string
@@ -56,17 +58,18 @@ export function ChatComposer({
   /** Sesli konuşma düğmesi (`useChatVoice`); yoksa boş */
   voiceButton: ReactNode
   onStop: () => void
-  /** Verilirse "Yeni sohbet" düğmesi (sohbette tur varken) */
-  onNewChat?: () => void
-  notice?: string
-  /** Alt çubukta ek düğmesinden sonra (Sohbet ekranında "kiminle" seçimi); verilirse ötekiler sağa yaslanır */
-  tools?: ReactNode
   /** Yazma alanı çerçeveli kutunun içinde (Sohbet ekranı): yazı kutusunun kendi çerçevesi yok, odak kutuda */
   framed?: boolean
   /** Verilirse mikrofonla yazdırma düğmesi (GSA Kabul 4); dökülen metin buraya, gönderilmez */
   onDictated?: (text: string) => void
   /** İletinin en çok uzunluğu (kurum kısıtı `chat_message_max_chars`, GSA Kabul 6); aşınca Gönder kapanır */
   maxChars: number
+  /** Yazı kutusu (prompt seçilince odak) */
+  inputRef: RefObject<HTMLTextAreaElement | null>
+  /** Çerçeveli kutuda "+" menüsünün hazır prompt'ları (PPY); dosya ekleme kapalıyken de menü açılır */
+  prompts?: ChatPrompts
+  /** Seçilen prompt'un metni; gönderilmez */
+  onPrompt: (body: string) => void
 }) {
   const { t } = useTranslation()
   const inputId = useId()
@@ -83,6 +86,7 @@ export function ChatComposer({
       </label>
       <Textarea
         id={inputId}
+        ref={inputRef}
         value={draft}
         onChange={(e) => onDraft(e.target.value)}
         onKeyDown={onKeyDown}
@@ -108,18 +112,24 @@ export function ChatComposer({
         </p>
       )}
       {attachments && <PendingAttachments files={files} onRemove={onRemove} />}
-      {/* Çerçeveli kutuda düğmeler tek satırda: seçici kalan yeri alır ve daralır; dar ekranda sayaç üstte kendi satırında */}
+      {/* Çerçeveli kutuda "+" solda, ötekiler sağda; dar ekranda sayaç üstte kendi satırında */}
       <div className="flex flex-wrap items-center gap-2">
-        {attachments && (
-          <AttachPicker
-            attachments={attachments}
-            count={files.length}
-            disabled={pending}
-            onPick={onPick}
-            menu={framed}
-          />
-        )}
-        {tools && <div className="flex min-w-0 flex-1 basis-0">{tools}</div>}
+        {framed
+          ? (attachments || prompts) && (
+              <AddMenu
+                attachments={attachments}
+                count={files.length}
+                disabled={pending}
+                onPick={onPick}
+                prompts={prompts}
+                onPrompt={onPrompt}
+                composer={inputRef}
+              />
+            )
+          : attachments && (
+              <AttachPicker attachments={attachments} count={files.length} disabled={pending} onPick={onPick} />
+            )}
+        {framed && <span aria-hidden className="flex-1" />}
         {/* Canlı bölge hep yerinde: sınıra yaklaşınca ve aşınca duyurulur */}
         <span
           aria-live="polite"
@@ -146,20 +156,7 @@ export function ChatComposer({
             <span className={cn(framed && "max-sm:sr-only")}>{t("Gönder")}</span>
           </Button>
         )}
-        {onNewChat && (
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={pending}
-            onClick={onNewChat}
-            // Sohbet ekranında dar ekranda başlıktaki "Yeni sohbet" düğmesi var
-            className={cn(framed && "hidden sm:inline-flex")}
-          >
-            {t("Yeni sohbet")}
-          </Button>
-        )}
       </div>
-      {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
     </>
   )
   return onDictated ? (

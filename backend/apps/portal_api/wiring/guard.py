@@ -1,6 +1,7 @@
 """Koruma sayfasının bağlaması (KS adım 11): profil, taban ve etkinlik bileşimin kiracı işleminde (`PgTenantScope`,
-guard tabloları + studio dar okuması + denetim kaydı); Dene ve durum guard-service'e B3 HTTP (yargıç anahtarını
-yalnızca guard-service üretir, yönetim geçidi kuralı 9a). Kurum her zaman oturumdan (kanıt), gövdeden değil."""
+guard tabloları + studio dar okuması + denetim kaydı); Dene, proje talimatı denetimi (KPT) ve durum guard-service'e
+B3 HTTP (yargıç anahtarını yalnızca guard-service üretir, yönetim geçidi kuralı 9a). Kurum her zaman oturumdan
+(kanıt), gövdeden değil."""
 from __future__ import annotations
 
 from uuid import UUID

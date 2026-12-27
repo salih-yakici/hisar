@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
 from modules.voice.contract import CHECK_RESULTS, SENTIMENTS, VOICE_GENDERS, CheckResult, Sentiment, VoiceGender
-from tests.fixtures.db import _alembic
+from tests.fixtures.db import _alembic, restore_head
 
 NARROW = "0112"
 # Eski Türkçe değer → sözleşmenin yeni üyesi
@@ -145,6 +145,6 @@ async def test_values_translated_widened_and_downgraded(migrated, owner_engine, 
             await _insert_call(owner_engine, tenant, str(Sentiment.POSITIVE))
         await owner_engine.dispose()
     finally:
-        _alembic(migrated, "upgrade", "head")
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
         await _cleanup(owner_engine, tenant)
         await _cleanup(owner_engine, other)

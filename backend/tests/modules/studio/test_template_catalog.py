@@ -47,6 +47,8 @@ async def test_draft_publish_versions_audience_withdraw_with_events():
 @pytest.mark.parametrize("raw,code", [
     ({**RAW, "slug": "general-document"}, "template_slug_taken"),
     ({**RAW, "verified": True}, "template_invalid"),
+    ({**RAW, "listed": False}, "template_invalid"),                   # SGT Y3: yanlış değerli de reddedilir
+    ({**RAW, "listed": True}, "template_invalid"),
     ({**RAW, "tools": ["rm"]}, "template_invalid"),
     ({**RAW, "slug": "X"}, "template_invalid"),
 ])
@@ -56,6 +58,16 @@ async def test_draft_rules(raw, code):
     assert exc.value.code == code
     if code == "template_invalid":                                    # konsol nedeni gösterir
         assert exc.value.details == [{"field": "reason", "issue": exc.value.message}]
+
+
+async def test_listed_is_file_only_but_card_text_is_allowed():
+    """SGT Y3: `listed` yalnızca dosya kataloğunda (konsolda gizleme aracı Geri çek); kart metni konsolda da serbest."""
+    with pytest.raises(AppError) as exc:
+        await _svc().save_draft("ops:a", {**RAW, "listed": False})
+    assert "listed" in exc.value.message
+    d = await _svc().save_draft("ops:a", {**RAW, "how_it_works": [{"text": "Teklifleri okur"}], "data_note": "PDF"})
+    assert d.template is not None and d.template.listed is True
+    assert (d.template.how_it_works[0].text, d.template.data_note) == ("Teklifleri okur", "PDF")
 
 
 @pytest.mark.parametrize("audience,tenants,message", [

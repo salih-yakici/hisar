@@ -357,3 +357,24 @@ describe("sihirbaz değerleri › düşünme seviyesi (RE)", () => {
     expect(result.current.getFieldState("voice.reasoning_effort").error?.message).toBe(message)
   })
 })
+
+describe("sihirbaz değerleri › görüşme sesi (GSS Kabul 4)", () => {
+  const channel = { greeting: "", interruptions: true, silence_s: 20, max_minutes: 10, handoff: "" }
+  const saved = (voice: string) =>
+    fromAssistant({
+      name: "Destek",
+      collection_ids: [],
+      definition: template({ voice: { ...channel, voice } }).definition,
+    } as never)
+
+  it("yeni asistanda ses kanalı açılınca seçili ses Duru", () => {
+    expect(newAssistantValues().voice.voice).toBe("duru")
+  })
+
+  it('kayıtlı örneksiz "default" Duru seçili gelir ve kaydedilince duru yazılır; öteki ses aynen', () => {
+    expect(saved("default").voice.voice).toBe("duru")
+    expect(definitionOf(saved("default"), null).voice).toMatchObject({ voice: "duru" })
+    expect(saved("ebru").voice.voice).toBe("ebru")
+    expect(definitionOf(saved("ebru"), null).voice).toMatchObject({ voice: "ebru" })
+  })
+})

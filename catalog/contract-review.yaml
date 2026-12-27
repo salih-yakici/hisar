@@ -3,6 +3,7 @@ version: 3
 name: Sözleşme inceleme asistanı
 description: Sözleşmelerde süreleri, fesih ve ihbar koşullarını, cezai şartları ve riskli maddeleri çıkarır.
 category: Hukuk
+listed: false                 # SGT: vitrinde gösterilmez; kurulmuş asistanlar ve eval-setup çalışır
 document_types: [Hizmet sözleşmesi, Çerçeve sözleşme, İş sözleşmesi, Gizlilik sözleşmesi]
 example_questions:
   - Fesih ve ihbar süreleri neler?

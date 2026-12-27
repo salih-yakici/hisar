@@ -9,11 +9,18 @@ from apps.portal_api.api.connections.schemas import (
     ApiConnectIn,
     ApiCredentialsIn,
     ApiDetailOut,
+    ApiManualOperationIn,
+    ApiOperationHealthOut,
     ApiOperationOut,
+    ApiOperationRemovedOut,
+    ApiOperationSavedOut,
+    ApiOperationUpdateIn,
+    ApiParamOut,
     ApiPreviewOut,
     ApiSourceIn,
     ApiTryIn,
     ApiTryOut,
+    ConnectionCheckOut,
     McpCatalogOut,
     McpConnectIn,
     McpConnectionOut,
@@ -26,6 +33,8 @@ from apps.portal_api.api.connections.schemas import (
     McpToolOut,
     McpToolsIn,
     McpToolsOut,
+    OperationHealthOut,
+    SkippedOperationOut,
     ToolLabelsOut,
     ToolRuleIn,
     ToolRuleOut,
@@ -37,7 +46,9 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import UseAccessIn
 from apps.portal_api.wiring.connections import (
     get_api_connections_service,
+    get_api_operations_service,
     get_connection_access,
+    get_connection_health,
     get_mcp_links,
     get_mcp_oauth,
     get_mcp_service,
@@ -48,9 +59,12 @@ from hisar_core.http import IdempotencyKey
 from hisar_core.identity import Principal
 from modules.connections.contract import (
     ApiConnections,
+    ApiOperations,
     ApiSource,
     Condition,
     ConnectionAccess,
+    ConnectionHealth,
+    Health,
     McpConnection,
     McpConnections,
     McpOAuthLinks,
@@ -183,6 +197,16 @@ async def update_credentials(connection_id: UUID, body: McpCredentialsIn,
     return _out(await svc.update_credentials(principal, connection_id, body.auth, body.secret))
 
 
+@router.post("/connections/{connection_id}/check", response_model=ConnectionCheckOut)
+async def check(connection_id: UUID, principal: Principal = Depends(current_principal),
+                svc: ConnectionHealth = Depends(get_connection_health)):
+    """"Şimdi denetle" (ARC): onaylı bağlantı gerçek sistemde denenir; araç ya da yazan uç çağrılmaz."""
+    done = await svc.check(principal, connection_id)
+    return ConnectionCheckOut.of(done, connection=_out(done.connection), operations=[
+        OperationHealthOut(name=n, health=ApiOperationHealthOut.model_validate(h)) for n, h in done.operations.items()],
+        skipped=[SkippedOperationOut(name=n, reason=r) for n, r in done.skipped.items()])
+
+
 @router.delete("/connections/{connection_id}", status_code=204)
 async def delete(connection_id: UUID, principal: Principal = Depends(current_principal),
                  svc: McpConnections = Depends(get_mcp_service)):
@@ -247,14 +271,29 @@ async def delete_rule(rule_id: UUID, principal: Principal = Depends(current_prin
 
 
 # --- REST API bağlantısı (ADR-051) -----------------------------------------------------------------------------
+def _operation(op: ApiOperationUpdateIn) -> dict[str, Any]:
+    return {**op.model_dump(exclude={"params"}), "params": [p.model_dump(by_alias=True) for p in op.params]}
+
+
 def _source(body: ApiSourceIn) -> ApiSource:
-    return ApiSource(body.kind, body.spec_text, body.spec_url,
-                     tuple({**op.model_dump(exclude={"params"}),
-                            "params": [p.model_dump(by_alias=True) for p in op.params]} for op in body.operations))
+    return ApiSource(body.kind, body.spec_text, body.spec_url, tuple(_operation(op) for op in body.operations))
 
 
-def _op_out(op: Any) -> ApiOperationOut:     # connections'ın işlemi (ApiDetail.operations)
-    return ApiOperationOut.of(op, params=[p.name for p in op.params], has_body=op.body is not None)
+def _preview_out(op: Any) -> ApiOperationOut:     # connections'ın işlemi (ParseResult.operations)
+    return ApiOperationOut.of(op, params=[p.name for p in op.params], has_body=op.body is not None, parameters=None,
+                              body_schema=None, body_required=None, health=None)
+
+
+def _param_out(p: Any) -> ApiParamOut:
+    kind, items = p.form_type()
+    return ApiParamOut.of(p, type=kind, items=items,
+                          description=p.description[:300])       # eski kayıtta uzun olabilir: `ApiParamIn` sınırı
+
+
+def _op_out(op: Any, health: Health) -> ApiOperationOut:     # connections'ın işlemi (ApiDetail.operations)
+    return ApiOperationOut.of(op, params=[p.name for p in op.params], has_body=op.body is not None,
+                              parameters=[_param_out(p) for p in op.params], body_schema=op.body,
+                              health=ApiOperationHealthOut.model_validate(health))
 
 
 @router.post("/api/preview", response_model=ApiPreviewOut)
@@ -263,7 +302,7 @@ async def api_preview(body: ApiSourceIn, principal: Principal = Depends(current_
     """Kaydetmeden: spec ya da elle uçlardan çıkan işlemler, sınıfları ve uyarılar."""
     r = await svc.preview(principal, _source(body))
     return ApiPreviewOut.of(r, servers=r.servers[:5], warnings=r.warnings[:50],
-                            operations=[_op_out(o) for o in r.operations])
+                            operations=[_preview_out(o) for o in r.operations])
 
 
 @router.post("/api/connections", response_model=McpConnectionOut, status_code=201,
@@ -280,7 +319,34 @@ async def api_connect(body: ApiConnectIn, response: Response, principal: Princip
 async def api_detail(connection_id: UUID, principal: Principal = Depends(current_principal),
                      svc: ApiConnections = Depends(get_api_connections_service)):
     d = await svc.detail(principal, connection_id)
-    return ApiDetailOut.of(d, connection=_out(d.connection), operations=[_op_out(o) for o in d.operations])
+    return ApiDetailOut.of(d, connection=_out(d.connection), operations=[
+        _op_out(o, d.health.get(o.name, Health())) for o in d.operations])
+
+
+@router.post("/api/connections/{connection_id}/operations", response_model=ApiOperationSavedOut, status_code=201)
+async def api_operation_add(connection_id: UUID, body: ApiManualOperationIn,
+                            principal: Principal = Depends(current_principal),
+                            svc: ApiOperations = Depends(get_api_operations_service),
+                            idempotency_key: IdempotencyKey = None):
+    """Kapalı eklenir; açmak `PUT /mcp/connections/{id}/tools`. İstenen ad kullanılamıyorsa sunucu ekli ad verir."""
+    saved = await svc.add(principal, connection_id, _operation(body), idempotency_key)
+    return ApiOperationSavedOut.of(saved, operation=_op_out(saved.operation, saved.health))
+
+
+@router.put("/api/connections/{connection_id}/operations/{name}", response_model=ApiOperationSavedOut)
+async def api_operation_update(connection_id: UUID, name: str, body: ApiOperationUpdateIn,
+                               principal: Principal = Depends(current_principal),
+                               svc: ApiOperations = Depends(get_api_operations_service)):
+    """Bir ad, bir anlam (ADR-051 eki): yöntem, yol ya da sınıf (yazan uçta parametre ve gövde de) değişince uç yeni ad
+    alır ve kapanır."""
+    saved = await svc.update(principal, connection_id, name, _operation(body))
+    return ApiOperationSavedOut.of(saved, operation=_op_out(saved.operation, saved.health))
+
+
+@router.delete("/api/connections/{connection_id}/operations/{name}", response_model=ApiOperationRemovedOut)
+async def api_operation_delete(connection_id: UUID, name: str, principal: Principal = Depends(current_principal),
+                               svc: ApiOperations = Depends(get_api_operations_service)):
+    return ApiOperationRemovedOut.model_validate(await svc.delete(principal, connection_id, name))
 
 
 @router.put("/api/connections/{connection_id}/credentials", response_model=McpConnectionOut)

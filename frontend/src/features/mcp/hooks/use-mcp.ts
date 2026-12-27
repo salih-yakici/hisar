@@ -4,13 +4,13 @@ import {
   connect,
   apiDetailQueryOptions,
   approversQueryOptions,
-  assistantsQueryOptions,
   connectApi,
   previewApi,
   saveApiCredentials,
   tryApi,
   createRule,
   deleteConnection,
+  deleteOperation,
   deleteRule,
   impactQueryOptions,
   mcpKeys,
@@ -24,9 +24,12 @@ import {
   updateRule,
   saveContext,
   saveCredentials,
+  saveOperation,
   saveTools,
+  setToolOpen,
   toolsQueryOptions,
 } from "../api"
+import { assistantsQueryOptions } from "@/lib/assistants/api"
 import { mcpCatalogQueryOptions, mcpConnectionsQueryOptions } from "@/lib/mcp-connections/api"
 
 export const useMcpCatalog = () => useQuery(mcpCatalogQueryOptions)
@@ -60,6 +63,17 @@ export const useApiDetail = (id: string, enabled = true) => useQuery({ ...apiDet
 export const useUpdateApiCredentials = () => useMutation({ mutationFn: saveApiCredentials })
 export const useTryApi = () => useMutation({ mutationFn: tryApi })
 export const useUpdateTools = () => useInvalidating(saveTools)
+export const useSetToolOpen = () => useInvalidating(setToolOpen)
+/** Bağlantının sunucudaki güncel hâli: açılışta her zaman yeniden okunur, `fresh` olana dek önbellek kullanılmaz. */
+export function useFreshConnection(id: string) {
+  const list = useQuery({ ...mcpConnectionsQueryOptions, refetchOnMount: "always" })
+  return {
+    fresh: list.isFetchedAfterMount,
+    error: list.error,
+    refetch: list.refetch,
+    connection: list.data?.find((c) => c.id === id),
+  }
+}
 export const useUpdateContext = () => useInvalidating(saveContext)
 export function useUpdateCredentials() {
   const queryClient = useQueryClient()
@@ -69,16 +83,22 @@ export function useUpdateCredentials() {
     onSettled: (_d, _e, vars) => queryClient.invalidateQueries({ queryKey: mcpKeys.tools(vars.id) }),
   })
 }
-export function useDeleteConnection() {
+/** Bağlantı ya da uç değişince kuralları da değişebilir: silinir, kapanır ya da yeni ada taşınır. */
+function useInvalidatingRules<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: deleteConnection,
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: mcpKeys.connections })
-      void queryClient.invalidateQueries({ queryKey: mcpKeys.rules }) // bağlantının kuralları da gider
-    },
+    mutationFn: fn,
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: mcpKeys.connections }),
+        queryClient.invalidateQueries({ queryKey: mcpKeys.rules }),
+      ]),
   })
 }
+export const useDeleteConnection = () => useInvalidatingRules(deleteConnection)
+// REST bağlantısının uçları (ARC)
+export const useSaveOperation = () => useInvalidatingRules(saveOperation)
+export const useDeleteOperation = () => useInvalidatingRules(deleteOperation)
 
 // --- kurum araç kuralları (ADR-049) ---
 export const useToolRules = () => useQuery(rulesQueryOptions)

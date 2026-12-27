@@ -1144,9 +1144,27 @@ export interface paths {
         put?: never;
         /**
          * Chat
-         * @description `project_id` (KPA): yeni sohbeti kişisel projende aç; proje talimatıyla cevaplanır.
+         * @description `project_id` (KPA): yeni sohbeti eriştiğin projede aç; proje talimatıyla cevaplanır.
          */
         post: operations["chat_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chat Preferences */
+        get: operations["chat_preferences_chat_preferences_get"];
+        /** Save Chat Preferences */
+        put: operations["save_chat_preferences_chat_preferences_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1417,7 +1435,7 @@ export interface paths {
         /**
          * List Conversations
          * @description Kendi konuşmaların, en yeni önce (en çok 50). En çok bir süzgeç: `assistant_id`, `collection_id`,
-         *     `kind=general` ya da `project_id` (kendi kişisel projenin sohbetleri, KPA); süzgeçsiz bütün konuşmalar (Sohbet
+         *     `kind=general` ya da `project_id` (eriştiğin projedeki kendi sohbetlerin, KPA); süzgeçsiz bütün konuşmalar (Sohbet
          *     ekranı geçmişi, ADR-037).
          */
         get: operations["list_conversations_conversations_get"];
@@ -1970,6 +1988,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp/api/connections/{connection_id}/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Api Operation Add
+         * @description Kapalı eklenir; açmak `PUT /mcp/connections/{id}/tools`. İstenen ad kullanılamıyorsa sunucu ekli ad verir.
+         */
+        post: operations["api_operation_add_mcp_api_connections__connection_id__operations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/api/connections/{connection_id}/operations/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Api Operation Update
+         * @description Bir ad, bir anlam (ADR-051 eki): yöntem, yol ya da sınıf (yazan uçta parametre ve gövde de) değişince uç yeni ad
+         *     alır ve kapanır.
+         */
+        put: operations["api_operation_update_mcp_api_connections__connection_id__operations__name__put"];
+        post?: never;
+        /** Api Operation Delete */
+        delete: operations["api_operation_delete_mcp_api_connections__connection_id__operations__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp/api/connections/{connection_id}/try": {
         parameters: {
             query?: never;
@@ -2081,6 +2141,26 @@ export interface paths {
          */
         put: operations["set_access_mcp_connections__connection_id__access_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/connections/{connection_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check
+         * @description "Şimdi denetle" (ARC): onaylı bağlantı gerçek sistemde denenir; araç ya da yazan uç çağrılmaz.
+         */
+        post: operations["check_mcp_connections__connection_id__check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2473,6 +2553,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/share-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share Candidates
+         * @description En çok 10 kişi (e-postanın `@` öncesi) ve 10 grup; rol ve izin dönmez. Kişi başına hız sınırlı.
+         */
+        post: operations["share_candidates_projects_share_candidates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared Projects
+         * @description `shared`: sana ya da grubuna paylaşılanlar; `org`: bütün kuruma açılanlar. Kendi projelerin yok.
+         */
+        get: operations["shared_projects_projects_shared_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}": {
         parameters: {
             query?: never;
@@ -2486,16 +2606,100 @@ export interface paths {
         post?: never;
         /**
          * Delete Project
-         * @description Proje ve sohbetleri silinir (geri alınamaz).
+         * @description Yalnızca sahip: proje ve kendi sohbetlerin silinir (geri alınamaz); başkalarının sohbetleri projesiz kalır.
          */
         delete: operations["delete_project_projects__project_id__delete"];
         options?: never;
         head?: never;
         /**
          * Update Project
-         * @description Değişen talimat yeniden denetlenir; yalnızca ad değişikliği denetlenmez.
+         * @description Değişen talimat yeniden denetlenir; yalnızca ad değişikliği denetlenmez. Araya başka değişiklik girdiyse 409
+         *     `project_conflict`, hiçbir şey yazılmaz.
          */
         patch: operations["update_project_projects__project_id__patch"];
+        trace?: never;
+    };
+    "/projects/{project_id}/prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Prompts
+         * @description Eklenme sırasıyla.
+         */
+        get: operations["list_project_prompts_projects__project_id__prompts_get"];
+        put?: never;
+        /**
+         * Create Project Prompt
+         * @description Metin kayıtta koruma denetiminden geçmez; iletiyle gönderilince denetlenir.
+         */
+        post: operations["create_project_prompt_projects__project_id__prompts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/prompts/{prompt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Project Prompt */
+        delete: operations["delete_project_prompt_projects__project_id__prompts__prompt_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Project Prompt */
+        patch: operations["update_project_prompt_projects__project_id__prompts__prompt_id__patch"];
+        trace?: never;
+    };
+    "/projects/{project_id}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Project Shares */
+        get: operations["list_project_shares_projects__project_id__shares_get"];
+        /**
+         * Replace Project Shares
+         * @description Listenin tamamını yazar; `version` güncel değilse 409. Bütün kuruma açmak ayrı izin ister.
+         */
+        put: operations["replace_project_shares_projects__project_id__shares_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/shares/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave Project
+         * @description Sana doğrudan verilen paylaşımı bırakır; grubunla gelen erişim sürer.
+         */
+        delete: operations["leave_project_projects__project_id__shares_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/settings/access-history": {
@@ -3373,14 +3577,14 @@ export interface paths {
         /**
          * General Assistant
          * @description Genel asistan ayarı (ADR-037): açık mı, kurum talimatı, yetenek anahtarları (GY); genel sohbetin modeli resim
-         *     görüyor mu (GR `image_input`).
+         *     görüyor mu (GR `image_input`); görüşmenin sesi ve kurumda kullanılabilirliği (GSS `voice`, `voice_available`).
          */
         get: operations["general_assistant_tenants_me_general_assistant_get"];
         /**
          * Save General Assistant
          * @description `studio.assistants.manage`: genel asistanı aç / kapat, kurum talimatını (temel talimatın ardına eklenir) ve
-         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) yalnızca anahtar
-         *     gönderildiyse değişir; `null` boşaltır.
+         *     yetenek anahtarlarını değiştir (gönderilmeyen anahtar değişmez). Düşünme seviyesi (RE) ve görüşmenin sesi (GSS)
+         *     yalnızca anahtar gönderildiyse değişir; `null` boşaltır. Genel sohbete uygun olmayan ses 422 (`field: voice`).
          */
         put: operations["save_general_assistant_tenants_me_general_assistant_put"];
         post?: never;
@@ -4966,6 +5170,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/voice/voices/{voice_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Listen
+         * @description Sesi dinle (GSS): gövdesiz, metin sunucuda sabit. Hazır seste katalog örneği, kurum sesinde sabit cümlenin
+         *     filigranlı seslendirmesi (ham örnek asla); kişi başına saatlik sınır. Kural serviste (`Speech.listen`).
+         */
+        post: operations["listen_voice_voices__voice_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5241,19 +5466,106 @@ export interface components {
             /** Path */
             path: string;
         };
+        /**
+         * ApiOperationHealthOut
+         * @description Bağlantının (`source` boş) ya da REST ucunun son görülen durumu.
+         */
+        ApiOperationHealthOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Latency Ms */
+            latency_ms: number | null;
+            /** Reason */
+            reason: string | null;
+            source: components["schemas"]["HealthSource"] | null;
+            status: components["schemas"]["HealthStatus"];
+        };
         /** ApiOperationOut */
         ApiOperationOut: {
+            /** Body Required */
+            body_required?: boolean | null;
+            /** Body Schema */
+            body_schema?: {
+                [key: string]: unknown;
+            } | null;
             /** Description */
             description: string;
             /** Has Body */
             has_body: boolean;
+            health?: components["schemas"]["ApiOperationHealthOut"] | null;
             kind: components["schemas"]["OperationKind"];
             /** Method */
             method: string;
             /** Name */
             name: string;
+            /** Parameters */
+            parameters?: components["schemas"]["ApiParamOut"][] | null;
             /** Params */
             params: string[];
+            /** Path */
+            path: string;
+        };
+        /** ApiOperationRemovedOut */
+        ApiOperationRemovedOut: {
+            /** Name */
+            name: string;
+            /** Rules */
+            rules: components["schemas"]["ApiOperationRuleOut"][];
+        };
+        /**
+         * ApiOperationRuleOut
+         * @description Adı bırakılan uca bağlı kurum kuralı ve ona ne olduğu.
+         */
+        ApiOperationRuleOut: {
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "allow" | "approve" | "deny" | "auto" | "second";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            outcome: components["schemas"]["RuleOutcome"];
+        };
+        /** ApiOperationSavedOut */
+        ApiOperationSavedOut: {
+            operation: components["schemas"]["ApiOperationOut"];
+            /** Renamed From */
+            renamed_from: string | null;
+            /** Rules */
+            rules: components["schemas"]["ApiOperationRuleOut"][];
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * ApiOperationUpdateIn
+         * @description Ucun yeni hâli (tamamı). Ad değiştirilemez: anlam değişince sunucu yeni ad verir. `kind` yoksa ve yöntem aynıysa
+         *     sınıf korunur.
+         */
+        ApiOperationUpdateIn: {
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Body Required
+             * @default false
+             */
+            body_required: boolean;
+            /** Description */
+            description: string;
+            kind?: components["schemas"]["OperationKind"] | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "get" | "head" | "post" | "put" | "patch" | "delete";
+            /** Params */
+            params?: components["schemas"]["ApiParamIn"][];
             /** Path */
             path: string;
         };
@@ -5264,11 +5576,15 @@ export interface components {
              * @default
              */
             description: string;
+            /** Example */
+            example?: string | boolean | number | null;
             /**
              * In
              * @enum {string}
              */
             in: "path" | "query";
+            /** Items */
+            items?: ("string" | "integer" | "number") | null;
             /** Name */
             name: string;
             /**
@@ -5279,9 +5595,28 @@ export interface components {
             /**
              * Type
              * @default string
+             */
+            type: ("string" | "integer" | "number" | "boolean" | "array") | null;
+        };
+        /** ApiParamOut */
+        ApiParamOut: {
+            /** Description */
+            description: string;
+            /** Example */
+            example?: string | boolean | number | null;
+            /** Items */
+            items?: ("string" | "integer" | "number") | null;
+            /**
+             * Location
              * @enum {string}
              */
-            type: "string" | "integer" | "number" | "boolean";
+            location: "path" | "query";
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+            /** Type */
+            type: ("string" | "integer" | "number" | "boolean" | "array") | null;
         };
         /** ApiPreviewOut */
         ApiPreviewOut: {
@@ -6160,6 +6495,8 @@ export interface components {
             connection: string;
             /** Connection Name */
             connection_name: string;
+            /** Outcome Unknown Before */
+            outcome_unknown_before?: boolean | null;
             /** Tool */
             tool: string;
         };
@@ -6385,12 +6722,26 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Outcome Unknown Before */
+            outcome_unknown_before?: boolean | null;
             /** Title */
             title?: string | null;
             /** Tool */
             tool: string;
             /** Via */
             via?: string[];
+        };
+        /**
+         * ChatPreferencesIn
+         * @description Kişinin genel sohbet tercihi (GDS). Genel sohbetin rolünün modelinin listesinde olmayan 422
+         *     (`field: reasoning_effort`); null (ya da yok) → kurumun seçimi.
+         */
+        ChatPreferencesIn: {
+            reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
+        };
+        /** ChatPreferencesOut */
+        ChatPreferencesOut: {
+            reasoning_effort: components["schemas"]["ReasoningEffort"] | null;
         };
         /** ChatSourceOut */
         ChatSourceOut: {
@@ -6591,6 +6942,18 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ConnectionCheckOut */
+        ConnectionCheckOut: {
+            connection: components["schemas"]["McpConnectionOut"];
+            /** Measured */
+            measured: boolean;
+            /** Operations */
+            operations: components["schemas"]["OperationHealthOut"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedOperationOut"][];
+            /** Unfinished */
+            unfinished: number;
+        };
         /** ConnectionHealthOut */
         ConnectionHealthOut: {
             /** Calls */
@@ -6702,6 +7065,13 @@ export interface components {
             message_count: number;
             /** Project Id */
             project_id?: string | null;
+            /**
+             * Project Lost
+             * @default false
+             */
+            project_lost: boolean;
+            /** Project Name */
+            project_name?: string | null;
             /** Target Id */
             target_id: string | null;
             target_kind: components["schemas"]["TargetKind"];
@@ -6792,6 +7162,8 @@ export interface components {
              * @default false
              */
             mcp_write: boolean;
+            /** Mcp Write Connections */
+            mcp_write_connections?: string[] | null;
             /** Model */
             model: string;
             outcome?: components["schemas"]["OutcomeIO"] | null;
@@ -7573,6 +7945,8 @@ export interface components {
             reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
+            /** Voice */
+            voice?: string | null;
             /** Voice Call */
             voice_call?: boolean | null;
             /** Web Search */
@@ -7608,6 +7982,10 @@ export interface components {
             reasoning_effort?: components["schemas"]["ReasoningEffort"] | null;
             /** User Memory */
             user_memory?: boolean | null;
+            /** Voice */
+            voice?: string | null;
+            /** Voice Available */
+            voice_available?: boolean | null;
             /** Voice Call */
             voice_call?: boolean | null;
             /** Web Search */
@@ -7685,6 +8063,18 @@ export interface components {
              * @description Kurum rolü anahtarları; grubun rolleri bunlar olur
              */
             roles: string[];
+        };
+        /** GroupShareIn */
+        GroupShareIn: {
+            level: components["schemas"]["ShareLevel"];
+            /** Path */
+            path: string;
+        };
+        /** GroupShareOut */
+        GroupShareOut: {
+            level: components["schemas"]["ShareLevel"];
+            /** Path */
+            path: string;
         };
         /**
          * GroupSsoIn
@@ -8002,6 +8392,30 @@ export interface components {
             slug: string;
         };
         /**
+         * HealthSource
+         * @description REST işleminin durumunun kaynağı: "Şimdi denetle" | gerçek kullanım.
+         * @enum {string}
+         */
+        HealthSource: "check" | "use";
+        /**
+         * HealthStatus
+         * @description Bağlantının ya da REST işleminin son görülen durumu (ARC).
+         * @enum {string}
+         */
+        HealthStatus: "unknown" | "ok" | "slow" | "unreachable" | "auth_failed";
+        /**
+         * HowItWorksStepOut
+         * @description Kartın "Nasıl çalışır" satırı (SGT); `optional`: kullanıcı isterse yapılan adım.
+         */
+        HowItWorksStepOut: {
+            /** Note */
+            note: string;
+            /** Optional */
+            optional: boolean;
+            /** Text */
+            text: string;
+        };
+        /**
          * IdentityMode
          * @description Bağlantının kimlik kipi (ADR-072): kurumun tek kimliği | her kullanıcı kendi hesabı (OAuth) | okuma kurum,
          *     yazma kullanıcı kimliğiyle. Kipe bağlı kararlar aşağıdaki özelliklerde; çağıranlar kipi karşılaştırmaz.
@@ -8267,6 +8681,7 @@ export interface components {
             created_at: string;
             /** Enabled Tools */
             enabled_tools: string[];
+            health?: components["schemas"]["ApiOperationHealthOut"] | null;
             /**
              * Hosting
              * @enum {string}
@@ -8285,6 +8700,8 @@ export interface components {
             linked_users?: number | null;
             /** Name */
             name: string;
+            /** Operation Count */
+            operation_count?: number | null;
             /** @default ready */
             provision_status: components["schemas"]["ProvisionStatus"];
             /** Review Note */
@@ -8556,6 +8973,12 @@ export interface components {
             changes: components["schemas"]["ChangeOut"][];
             /** Spoken */
             spoken: string;
+        };
+        /** OperationHealthOut */
+        OperationHealthOut: {
+            health: components["schemas"]["ApiOperationHealthOut"];
+            /** Name */
+            name: string;
         };
         /**
          * OperationKind
@@ -8999,6 +9422,37 @@ export interface components {
             /** Input */
             input: string;
         };
+        /**
+         * ProjectAccess
+         * @description İsteyenin projedeki etkin yetkisi: sahip > düzenleyen > görüntüleyen.
+         * @enum {string}
+         */
+        ProjectAccess: "owner" | "edit" | "view";
+        /**
+         * ProjectCardOut
+         * @description Başkasının projesi. `summary`: talimatın ilk satırı, en çok 200 karakter.
+         */
+        ProjectCardOut: {
+            access: components["schemas"]["ProjectAccess"];
+            /** Can Leave */
+            can_leave: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Owner Email */
+            owner_email: string | null;
+            /** Summary */
+            summary: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** ProjectIn */
         ProjectIn: {
             /**
@@ -9011,10 +9465,14 @@ export interface components {
         };
         /**
          * ProjectOut
-         * @description Kullanıcının kendi projesi. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).
-         *     `conversation_count`: projenin sohbet sayısı (silme onayı).
+         * @description Kişisel proje. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).
+         *     `conversation_count`: isteyenin projedeki sohbet sayısı. `access`: isteyenin yetkisi. `owner_email` yalnızca
+         *     başkasının projesinde; `sharing` paylaşılmamış projede ve paylaşım kapalıyken yok, yalnızca sayı taşır.
          */
         ProjectOut: {
+            access?: components["schemas"]["ProjectAccess"] | null;
+            /** Can Leave */
+            can_leave?: boolean | null;
             /** Conversation Count */
             conversation_count: number;
             /**
@@ -9031,21 +9489,114 @@ export interface components {
             instructions: string;
             /** Name */
             name: string;
+            /** Owner Email */
+            owner_email?: string | null;
+            sharing?: components["schemas"]["ProjectSharingOut"] | null;
             /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
+            /** Version */
+            version?: number | null;
         };
         /**
          * ProjectPatchIn
-         * @description Verilen alanlar değişir (en az biri).
+         * @description Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`.
          */
         ProjectPatchIn: {
             /** Instructions */
             instructions?: string | null;
             /** Name */
             name?: string | null;
+            /** Version */
+            version?: number | null;
+        };
+        /**
+         * ProjectPromptIn
+         * @description Hazır prompt (PPY). Metnin asıl sınırı kurumun `chat_message_max_chars`'ı.
+         */
+        ProjectPromptIn: {
+            /** Body */
+            body: string;
+            /** Name */
+            name: string;
+        };
+        /** ProjectPromptOut */
+        ProjectPromptOut: {
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version?: number | null;
+        };
+        /**
+         * ProjectPromptPatchIn
+         * @description Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`.
+         */
+        ProjectPromptPatchIn: {
+            /** Body */
+            body?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Version */
+            version?: number | null;
+        };
+        /**
+         * ProjectSharesIn
+         * @description Listenin tamamı. `version`: okunan listenin sürümü (zorunlu). `everyone`: bütün kuruma, yalnızca görüntüleme.
+         */
+        ProjectSharesIn: {
+            /**
+             * Everyone
+             * @default false
+             */
+            everyone: boolean;
+            /** Groups */
+            groups?: components["schemas"]["GroupShareIn"][];
+            /** Users */
+            users?: components["schemas"]["UserShareIn"][];
+            /** Version */
+            version: number;
+        };
+        /** ProjectSharesOut */
+        ProjectSharesOut: {
+            /** Everyone */
+            everyone: boolean;
+            /** Groups */
+            groups: components["schemas"]["GroupShareOut"][];
+            /** Users */
+            users: components["schemas"]["UserShareOut"][];
+            /** Version */
+            version: number;
+        };
+        /**
+         * ProjectSharingOut
+         * @description Paylaşımın sayıları; kimlerle paylaşıldığı yalnızca sahibin paylaşım listesinde.
+         */
+        ProjectSharingOut: {
+            /** Everyone */
+            everyone: boolean;
+            /** Groups */
+            groups: number;
+            /** Users */
+            users: number;
         };
         /**
          * ProvisionStatus
@@ -9363,6 +9914,12 @@ export interface components {
          * @enum {string}
          */
         RuleAction: "off" | "flag" | "redirect" | "block";
+        /**
+         * RuleOutcome
+         * @description Adı bırakılan uca bağlı kurala ne oldu (ARC).
+         * @enum {string}
+         */
+        RuleOutcome: "moved" | "disabled" | "unmatched";
         /** RuleResultOut */
         RuleResultOut: {
             /** Detail */
@@ -9740,6 +10297,53 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** ShareCandidateOut */
+        ShareCandidateOut: {
+            /** Email */
+            email: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * ShareCandidatesIn
+         * @description Arama metni gövdede gider: adres satırı erişim loguna düşer.
+         */
+        ShareCandidatesIn: {
+            /** Query */
+            query: string;
+        };
+        /** ShareCandidatesOut */
+        ShareCandidatesOut: {
+            /** Groups */
+            groups: string[];
+            /** People */
+            people: components["schemas"]["ShareCandidateOut"][];
+        };
+        /**
+         * ShareLevel
+         * @description Sahibin verdiği yetki. Bütün kuruma yalnızca görüntüleme verilir.
+         * @enum {string}
+         */
+        ShareLevel: "view" | "edit";
+        /**
+         * SharedProjectsOut
+         * @description En çok 200 kart; `truncated` listenin kesildiğini söyler.
+         */
+        SharedProjectsOut: {
+            /** Items */
+            items: components["schemas"]["ProjectCardOut"][];
+            /** Truncated */
+            truncated: boolean;
+        };
+        /**
+         * SharedScope
+         * @description Listenin kaynağı: kişiye ya da grubuna paylaşılanlar | bütün kuruma açılanlar.
+         * @enum {string}
+         */
+        SharedScope: "shared" | "org";
         /**
          * Side
          * @enum {string}
@@ -9961,6 +10565,13 @@ export interface components {
              */
             reason: "invalid" | "exists" | "duplicate";
         };
+        /** SkippedOperationOut */
+        SkippedOperationOut: {
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+        };
         /**
          * Source
          * @description Denetimin kaynağı (Etkinlik kırılımı). `try` (Dene) sayılmaz.
@@ -10161,6 +10772,11 @@ export interface components {
              * @default false
              */
             four_eyes: boolean;
+            /**
+             * Outcome Unknown Before
+             * @default false
+             */
+            outcome_unknown_before: boolean;
             /**
              * Run Id
              * Format: uuid
@@ -10617,6 +11233,8 @@ export interface components {
              * @default Genel
              */
             category: string;
+            /** Data Note */
+            data_note?: string | null;
             definition: components["schemas"]["DefinitionIO"];
             /** Description */
             description: string;
@@ -10625,6 +11243,10 @@ export interface components {
             evaluation: components["schemas"]["EvaluationOut"] | null;
             /** Example Questions */
             example_questions: string[];
+            /** How It Works */
+            how_it_works?: components["schemas"]["HowItWorksStepOut"][] | null;
+            /** Listed */
+            listed?: boolean | null;
             /** Name */
             name: string;
             /** Published At */
@@ -11159,6 +11781,26 @@ export interface components {
              */
             permissions: string[];
             role: components["schemas"]["Role"];
+        };
+        /** UserShareIn */
+        UserShareIn: {
+            level: components["schemas"]["ShareLevel"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** UserShareOut */
+        UserShareOut: {
+            /** Email */
+            email: string;
+            level: components["schemas"]["ShareLevel"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** UserUpdateIn */
         UserUpdateIn: {
@@ -13846,6 +14488,59 @@ export interface operations {
             };
         };
     };
+    chat_preferences_chat_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPreferencesOut"];
+                };
+            };
+        };
+    };
+    save_chat_preferences_chat_preferences_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatPreferencesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPreferencesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_attachment_chat_attachments_post: {
         parameters: {
             query?: {
@@ -15550,6 +16245,111 @@ export interface operations {
             };
         };
     };
+    api_operation_add_mcp_api_connections__connection_id__operations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiManualOperationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiOperationSavedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_operation_update_mcp_api_connections__connection_id__operations__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiOperationUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiOperationSavedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_operation_delete_mcp_api_connections__connection_id__operations__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiOperationRemovedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     api_try_mcp_api_connections__connection_id__try_post: {
         parameters: {
             query?: never;
@@ -15788,6 +16588,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["McpConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_mcp_connections__connection_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionCheckOut"];
                 };
             };
             /** @description Validation Error */
@@ -16691,6 +17522,70 @@ export interface operations {
             };
         };
     };
+    share_candidates_projects_share_candidates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareCandidatesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareCandidatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shared_projects_projects_shared_get: {
+        parameters: {
+            query: {
+                scope: components["schemas"]["SharedScope"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedProjectsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_project_projects__project_id__get: {
         parameters: {
             query?: never;
@@ -16774,6 +17669,233 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_prompts_projects__project_id__prompts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectPromptOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_project_prompt_projects__project_id__prompts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectPromptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectPromptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_project_prompt_projects__project_id__prompts__prompt_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                prompt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_project_prompt_projects__project_id__prompts__prompt_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                prompt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectPromptPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectPromptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_shares_projects__project_id__shares_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSharesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_project_shares_projects__project_id__shares_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectSharesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSharesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_project_projects__project_id__shares_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -21679,6 +22801,37 @@ export interface operations {
             };
         };
     };
+    listen_voice_voices__voice_id__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
 }
 type FlattenedDeepRequired<T> = {
     [K in keyof T]-?: FlattenedDeepRequired<T[K] extends unknown[] | undefined | null ? Extract<T[K], unknown[]>[number] : T[K]>;
@@ -21700,8 +22853,14 @@ export const apiConnectInAuthValues: ReadonlyArray<FlattenedDeepRequired<compone
 export const apiCredentialsInAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiCredentialsIn"]["auth"]> = ["none", "bearer", "api_key_header", "api_key_query", "basic"];
 export const apiDetailOutAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiDetailOut"]["auth"]> = ["none", "bearer", "api_key_header", "api_key_query", "basic"];
 export const apiManualOperationInMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiManualOperationIn"]["method"]> = ["get", "head", "post", "put", "patch", "delete"];
+export const apiOperationRuleOutEffectValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiOperationRuleOut"]["effect"]> = ["allow", "approve", "deny", "auto", "second"];
+export const apiOperationUpdateInMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiOperationUpdateIn"]["method"]> = ["get", "head", "post", "put", "patch", "delete"];
 export const apiParamInInValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamIn"]["in"]> = ["path", "query"];
-export const apiParamInTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamIn"]["type"]> = ["string", "integer", "number", "boolean"];
+export const apiParamInItemsAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamIn"]["items"]> = ["string", "integer", "number"];
+export const apiParamInTypeAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamIn"]["type"]> = ["string", "integer", "number", "boolean", "array"];
+export const apiParamOutItemsAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamOut"]["items"]> = ["string", "integer", "number"];
+export const apiParamOutLocationValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamOut"]["location"]> = ["path", "query"];
+export const apiParamOutTypeAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiParamOut"]["type"]> = ["string", "integer", "number", "boolean", "array"];
 export const apiSourceKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiSourceKind"]> = ["openapi", "manual"];
 export const assistantOutAccessValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantOut"]["access"]> = ["delete", "edit", "view"];
 export const assistantShowcaseOutAccessValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantShowcaseOut"]["access"]> = ["use"];
@@ -21736,6 +22895,8 @@ export const findingKindValues: ReadonlyArray<FlattenedDeepRequired<components>[
 export const guardCustomRuleIOKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardCustomRuleIO"]["kind"]> = ["keyword", "pattern"];
 export const guardRulesIOInputValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardRulesIO"]["input"][string]> = ["off", "flag", "block"];
 export const guardRulesIOOutputValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardRulesIO"]["output"][string]> = ["off", "flag", "block"];
+export const healthSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HealthSource"]> = ["check", "use"];
+export const healthStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HealthStatus"]> = ["unknown", "ok", "slow", "unreachable", "auth_failed"];
 export const identityModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IdentityMode"]> = ["tenant", "user", "mixed"];
 export const installStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InstallStatus"]> = ["active", "needs_config"];
 export const internetModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InternetMode"]> = ["allowlist", "open"];
@@ -21760,6 +22921,7 @@ export const packageKindValues: ReadonlyArray<FlattenedDeepRequired<components>[
 export const planModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlanMode"]> = ["off", "when_needed", "always"];
 export const platformSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformSkillOut"]["source"]> = ["platform", "org"];
 export const portalChatMessageInRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PortalChatMessageIn"]["role"]> = ["user", "assistant"];
+export const projectAccessValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProjectAccess"]> = ["owner", "edit", "view"];
 export const provisionStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProvisionStatus"]> = ["provisioning", "ready", "failed"];
 export const publishInTargetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PublishIn"]["target"]> = ["all", "test"];
 export const reasoningEffortValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReasoningEffort"]> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -21768,6 +22930,7 @@ export const resourceAccessOutLevelValues: ReadonlyArray<FlattenedDeepRequired<c
 export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["owner", "admin", "member"];
 export const ruleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleAction"]> = ["off", "flag", "redirect", "block"];
+export const ruleOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleOutcome"]> = ["moved", "disabled", "unmatched"];
 export const ruleResultOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleResultOut"]["rule"]> = ["min_eval_score", "require_eval"];
 export const runEventOutKValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["k"]> = ["model", "tool", "retry", "fallback", "route"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["answered", "not_found", "error", "cancelled"];
@@ -21776,6 +22939,8 @@ export const samplingNameValues: ReadonlyArray<FlattenedDeepRequired<components>
 export const scanWarningOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanWarningOut"]["rule"]> = ["override", "role", "hidden", "url", "tools", "secret"];
 export const secondApprovalOutStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SecondApprovalOut"]["state"]> = ["none", "pending", "approved", "rejected", "withdrawn", "expired", "stale", "closed"];
 export const sentimentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Sentiment"]> = ["positive", "neutral", "negative"];
+export const shareLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ShareLevel"]> = ["view", "edit"];
+export const sharedScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SharedScope"]> = ["shared", "org"];
 export const sideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Side"]> = ["input", "output"];
 export const skillCreateInTool_scopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillCreateIn"]["tool_scope"]> = ["documents", "code", "browser", "browser_write", "connections", "connections_write"];
 export const skillInTool_scopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillIn"]["tool_scope"]> = ["documents", "code", "browser", "browser_write", "connections", "connections_write"];

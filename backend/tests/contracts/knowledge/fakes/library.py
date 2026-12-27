@@ -101,7 +101,9 @@ class FakeLibrary:
                               limit: int) -> list[Passage]:
         out = [Passage(c.document, d.filename, c.heading, c.content) for c in self.chunks
                if c.active and (d := self.documents[c.document]).tenant == tenant_id and d.ready
-               and d.collection in collection_ids and len(c.content) >= min_chars
-               and not c.content.startswith(("| ", "Dipnot: "))]
+               and d.collection in collection_ids]
+        plain = [p for p in out if len(p.content) >= min_chars and not p.content.startswith(("| ", "Dipnot: "))]
+        out = plain or out
         random.shuffle(out)
-        return out[:limit]
+        # Sınırı karşılayanlar kendi içinde rastgele önce, kısalar uzundan kısaya
+        return sorted(out, key=lambda p: -min(len(p.content), min_chars))[:limit]

@@ -1,9 +1,8 @@
 import { useRef, type ChangeEvent, type RefObject } from "react"
-import { FileTextIcon, ImageIcon, LoaderCircleIcon, PaperclipIcon, PlusIcon, XIcon } from "lucide-react"
+import { FileTextIcon, ImageIcon, LoaderCircleIcon, PaperclipIcon, XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { AttachmentRef } from "@/lib/chat/api"
 import { errorMessage, messageForCode } from "@/lib/errors"
 import { formatBytes, formatCompact } from "@/lib/format"
@@ -28,63 +27,23 @@ const IMAGE_EXTENSIONS = IMAGE_ACCEPT.split(",")
 export const isImageFile = (file: File) =>
   file.type.startsWith("image/") || IMAGE_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))
 
-/** Ek düğmesi: gizli dosya seçici + ataş. Resim türleri yalnızca hedef resim alıyorsa listede. `menu` (Sohbet ekranı,
- * GSA Kabul 3): ataş yerine "+" menüsü, satırı "Dosya veya resim ekle"; kabul listesi ve sınır aynı. */
+/** Ek düğmesi: gizli dosya seçici + ataş. Resim türleri yalnızca hedef resim alıyorsa listede. Sohbet ekranında yerine
+ * "+" menüsü (`AddMenu`); kabul listesi ve sınır aynı. */
 export function AttachPicker({
   attachments,
   count,
   disabled,
   onPick,
-  menu = false,
 }: {
   attachments: ChatAttachments
   count: number
   disabled: boolean
   onPick: (e: ChangeEvent<HTMLInputElement>) => void
-  menu?: boolean
 }) {
   const { t } = useTranslation()
   const input = useRef<HTMLInputElement>(null)
   const images = attachments.images === "allowed"
   const full = count >= attachments.max
-  if (menu)
-    return (
-      <>
-        <FileInput input={input} images={images} onPick={onPick} />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="size-11 rounded-full sm:size-9"
-              aria-label={t("Ekle")}
-              disabled={disabled}
-            >
-              <PlusIcon aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start" className="w-72">
-            <DropdownMenuItem disabled={full} onSelect={() => input.current?.click()} className="items-start">
-              <PaperclipIcon aria-hidden className="mt-0.5" />
-              <span className="flex flex-col gap-0.5">
-                <span className="font-medium">{images ? t("Dosya veya resim ekle") : t("Dosya ekle")}</span>
-                <span className="text-xs text-muted-foreground">
-                  {full
-                    ? t("En çok {{max}} dosya eklenebilir.", { max: attachments.max })
-                    : images
-                      ? t("PDF, Word, Excel, PowerPoint, metin · resim: PNG, JPEG, WebP")
-                      : t("PDF, Word, Excel, PowerPoint, metin")}
-                </span>
-              </span>
-            </DropdownMenuItem>
-            <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
-              {t("Dosyayı sohbete sürükleyip bırakabilirsin de.")}
-            </p>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </>
-    )
   return (
     <>
       <FileInput input={input} images={images} onPick={onPick} />
@@ -110,7 +69,7 @@ export function AttachPicker({
 }
 
 /** Gizli dosya seçici: ataş ya da menü satırı tıklar. */
-function FileInput({
+export function FileInput({
   input,
   images,
   onPick,

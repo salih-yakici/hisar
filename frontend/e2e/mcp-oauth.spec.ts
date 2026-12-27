@@ -28,11 +28,11 @@ test("kullanıcı başına OAuth: kendi hesabını bağla → araçlar ve çağr
     for (const c of stale.filter((x) => x.name === name))
       await page.request.delete(`/api/mcp/connections/${c.id}`, { headers: CSRF })
 
-    // 1. Yönetici: Kendi MCP sunucun → "Her kullanıcı kendi hesabı" + istemci bilgisi elle
-    await page.goto("/mcp")
-    await page.getByRole("button", { name: "Bağlantı ekle" }).first().click()
+    // 1. Yönetici: Araç ekle › MCP sunucusu → "Her kullanıcı kendi hesabı" + istemci bilgisi elle
+    await page.goto("/tools")
+    await page.getByRole("button", { name: "Araç ekle" }).click()
     const dialog = page.getByRole("dialog")
-    await dialog.getByRole("button", { name: /Kendi MCP sunucun/ }).click()
+    await dialog.getByRole("button", { name: /^MCP sunucusu/ }).click()
     await dialog.getByLabel("Bağlantı adı").fill(name)
     await dialog.getByLabel("MCP adresi").fill(`http://host.docker.internal:${PORT}/mcp`)
     await dialog.getByLabel("Kimin hesabıyla çalışsın").selectOption("user")
@@ -50,34 +50,39 @@ test("kullanıcı başına OAuth: kendi hesabını bağla → araçlar ve çağr
     await expectNoHorizontalScroll(page)
     await snap(page, info, "k1-kisisel-hesap-formu")
     await dialog.getByRole("button", { name: "Bağlantı başvurusu yap" }).click()
-    await expect(page.getByText("Araçları okumak için listede", { exact: false })).toBeVisible()
-    const row = page.getByRole("list", { name: "Bağlantılar" }).locator("li").filter({ hasText: name })
-    await expect(row).toContainText("Kişisel hesap")
-    await expect(row.getByRole("button", { name: `${name} kimlik bilgisini güncelle` })).toHaveCount(0)
+    await expect(page.getByText("Bağlantı oluşturuldu.", { exact: false })).toBeVisible()
+    const row = page.getByRole("list", { name: "Bağladıkların" }).locator("li").filter({ hasText: name })
     const connection = (
       (await (await page.request.get("/api/mcp/connections")).json()) as { id: string; name: string; slug: string }[]
     ).find((c) => c.name === name)!
     cleanup.unshift(() => page.request.delete(`/api/mcp/connections/${connection.id}`, { headers: CSRF }))
 
-    // 2. Hesabımı bağla → bağlı sistemin girişi → portala dönüş
-    await row.getByRole("button", { name: `${name} için hesabımı bağla` }).click()
+    // 2. Ayrıntı › Hesabımı bağla → bağlı sistemin girişi → portala dönüş
+    await row.getByRole("button").click()
+    const panel = page.getByRole("dialog", { name, exact: true })
+    await expect(panel).toContainText("Kişisel hesap")
+    await expect(panel.getByRole("button", { name: "Kimlik bilgisi" })).toHaveCount(0) // kurum kimliği yok
+    await panel.getByRole("button", { name: "Hesabımı bağla" }).click()
     await expect(page).toHaveURL(new RegExp(`host.docker.internal:8180/realms/${REALM}/`))
     await page.getByRole("textbox", { name: "Username or email" }).fill("ayse")
     await page.getByRole("textbox", { name: "Password", exact: true }).fill(password)
     await page.getByRole("button", { name: "Sign In" }).click()
     await expect(page.getByText("Hesabın bağlandı.", { exact: false })).toBeVisible()
-    await expect(page).not.toHaveURL(/hesap=/) // sonuç sorgusu temizlendi
+    await expect(page).not.toHaveURL(/account=/) // sonuç sorgusu temizlendi
     // Katalogdaki kurum içi kart: araç listesi yöneticinin hesabıyla okundu, bağlantı onaylı
-    await expect(row).toContainText("Onaylandı")
-    await row.getByRole("button", { name: `${name} araçları` }).click()
-    const tools = page.getByRole("dialog")
+    await expect(row).toContainText("Kişisel hesapla çalışır")
+    await row.getByRole("button").click()
+    await panel.getByRole("button", { name: "İşlemleri düzenle" }).click()
+    const tools = page.getByRole("dialog", { name: `${name} araçları` })
     const kimBen = tools.getByRole("listitem").filter({ hasText: "kim_ben" })
     await expect(kimBen).toContainText("Okuma")
     await kimBen.getByRole("checkbox").check()
     await snap(page, info, "k2-kisisel-hesap-araclar")
     await tools.getByRole("button", { name: "Araçları kaydet" }).click()
     await expect(page.getByText("Araçlar güncellendi.")).toBeVisible()
-    await expect(row).toContainText("1 kişi kendi hesabını bağladı") // KK3: yönetici görünümü (belirteç yok)
+    await expect(panel).toContainText("1 kişi kendi hesabını bağladı") // KK3: yönetici görünümü (belirteç yok)
+    await page.keyboard.press("Escape")
+    await expect(panel).toBeHidden()
 
     // 3. Asistan çağrısı kullanıcının kendi hesabıyla
     const created = await page.request.post("/api/assistants", {
@@ -113,7 +118,7 @@ test("kullanıcı başına OAuth: kendi hesabını bağla → araçlar ve çağr
     expect(linked.some((x) => x.tool.endsWith("/kim_ben") && x.ok)).toBe(true)
 
     // 4. Bağlı hesaplarım (KK3): kullanıcı menüsünden; kaldırınca çağrı "hesabını bağla"ya düşer (kısa adıyla)
-    await page.getByRole("button", { name: "Hesap" }).click()
+    await page.getByRole("button", { name: "Hesap", exact: true }).click()
     await page.getByRole("menuitem", { name: "Bağlı hesaplarım" }).click()
     await expect(page.getByRole("heading", { name: "Bağlı hesaplarım", level: 1 })).toBeVisible()
     const mine = page.getByRole("list", { name: "Bağlı hesaplarım" }).locator("li").filter({ hasText: name })

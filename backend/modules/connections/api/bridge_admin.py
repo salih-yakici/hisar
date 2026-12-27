@@ -1,4 +1,5 @@
-"""Portal-api'nin köprü uçları (servis belirteciyle): spec indirme ve bağlantıyı deneme — ikisi de çıkış vekilinden."""
+"""Portal-api'nin köprü uçları (servis belirteciyle): spec indirme, okuma ucunu deneme ve
+sağlık denetimi — hepsi çıkış vekilinden."""
 from typing import Any
 from uuid import UUID
 
@@ -28,5 +29,12 @@ async def fetch_spec(body: SpecFetchIn, request: Request, svc: BridgeService = D
 @router.post("/t/{tenant_id}/c/{connection_id}/try")
 async def try_operation(tenant_id: UUID, connection_id: UUID, body: TryIn,
                         svc: BridgeService = Depends(get_bridge_service)):
-    text, error = await svc.call(tenant_id, connection_id, body.name, body.arguments)
+    text, error = await svc.try_read(tenant_id, connection_id, body.name, body.arguments)
     return {"text": text, "is_error": error}
+
+
+@router.post("/t/{tenant_id}/c/{connection_id}/check")
+async def check(tenant_id: UUID, connection_id: UUID, svc: BridgeService = Depends(get_bridge_service)):
+    """Gövde ve argüman almaz: uçlar, sınıfları ve örnekleri veritabanından. Müşteri yanıtı dönmez."""
+    done = await svc.check(tenant_id, connection_id)
+    return {"skipped": done.skipped, "unfinished": done.unfinished}

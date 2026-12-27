@@ -8,6 +8,7 @@ import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
 import { CONNECTION_ERRORS } from "@/lib/errors-connections"
 import { DOCGEN_ERRORS } from "@/lib/errors-docgen"
+import { EVALUATION_ERRORS } from "@/lib/errors-evaluations"
 import { PROJECT_ERRORS } from "@/lib/errors-projects"
 import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
@@ -35,6 +36,7 @@ const DOMAIN_TABLES = {
   AGENT_API_ERRORS,
   SSO_ERRORS,
   DOCGEN_ERRORS,
+  EVALUATION_ERRORS,
   PROJECT_ERRORS,
 }
 const UNEXPECTED = messageForCode("unexpected_error")
@@ -54,6 +56,23 @@ describe("hata kodu eşlemesi", () => {
     try {
       expect(messageForCode("general_attachments_disabled")).toBe(
         "Attaching files in general chat is turned off in your organization. Remove the attachment and send, or ask your organization admin to turn it on."
+      )
+    } finally {
+      await setLanguage("tr")
+    }
+  })
+
+  it("soru önerisi (SOS): belge yok ile yeterli metin yok ayrı iletiler, İngilizcesi var", async () => {
+    expect(messageForCode("eval_no_documents")).toBe(
+      "Asistanın bağlı koleksiyonlarında hazır doküman yok. Önce doküman yükle ve asistana bağla."
+    )
+    expect(errorMessage(new ApiError(422, "eval_no_text", "r"))).toBe(
+      "Bağlı dokümanlarda soru çıkarmaya yetecek metin yok. Daha ayrıntılı bir doküman bağla ya da soruları elle ekle."
+    )
+    await setLanguage("en")
+    try {
+      expect(messageForCode("eval_no_text")).toBe(
+        "The connected documents don't have enough text to suggest questions. Connect a more detailed document or add questions manually."
       )
     } finally {
       await setLanguage("tr")

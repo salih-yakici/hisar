@@ -6,8 +6,17 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from apps.portal_api.api.conversations.project_schemas import ProjectSharingOut
 from apps.portal_api.api.schemas import OutModel
-from modules.conversations.contract import PROJECT_INSTRUCTIONS_MAX, PROJECT_NAME_MAX, ActionOutcome, TargetKind
+from modules.conversations.contract import (
+    PROJECT_INSTRUCTIONS_MAX,
+    PROJECT_NAME_MAX,
+    PROJECT_PROMPT_BODY_MAX,
+    PROJECT_PROMPT_NAME_MAX,
+    ActionOutcome,
+    ProjectAccess,
+    TargetKind,
+)
 
 # Portal ileti şema tavanı (GSA): saklama CHECK'i ve agent-service ileti tavanıyla aynı; asıl sınır kurumun
 # `chat_message_max_chars` kısıtı (422 `validation_error`). Gömülü pencere `ChatIn` / `ChatMessageIn` ile 4.000'de kalır
@@ -139,6 +148,8 @@ class ChatPendingActionOut(OutModel):
     catalog: str | None = None                       # katalog kartı (okunur ad: GET /mcp/tool-labels)
     title: str | None = None                         # sunucunun verdiği araç adı
     four_eyes: bool = False                          # ikinci kişi onaylar (KK-B): kart istek akışına geçer
+    # Önceki denemeye cevap gelmedi, işlem yapılmış olabilir (CY2): yalnız uyarı varken gönderilir
+    outcome_unknown_before: bool | None = Field(None, exclude_if=lambda warned: not warned)
 
 
 class ChatActionOut(OutModel):
@@ -179,7 +190,9 @@ class ConversationOut(OutModel):
     message_count: int
     created_at: datetime
     updated_at: datetime
-    project_id: UUID | None = None    # kişisel projenin sohbeti (KPA); proje dışında boş
+    project_id: UUID | None = None    # kişisel projenin sohbeti (KPA); proje dışında ve erişim kalkınca boş
+    project_name: str | None = None
+    project_lost: bool = False        # projenin paylaşımı kalktı (PPY); silinen projede yanlış
 
 
 class ConversationMessageOut(OutModel):
@@ -273,9 +286,10 @@ class ProjectIn(BaseModel):
 
 
 class ProjectPatchIn(BaseModel):
-    """Verilen alanlar değişir (en az biri)."""
+    """Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`."""
     name: str | None = Field(default=None, min_length=1, max_length=PROJECT_NAME_MAX)
     instructions: str | None = Field(default=None, max_length=PROJECT_INSTRUCTIONS_MAX)
+    version: int | None = None
 
     @model_validator(mode="after")
     def _something(self):
@@ -285,11 +299,45 @@ class ProjectPatchIn(BaseModel):
 
 
 class ProjectOut(OutModel):
-    """Kullanıcının kendi projesi. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).
-    `conversation_count`: projenin sohbet sayısı (silme onayı)."""
+    """Kişisel proje. `instructions`: saklanan talimat (kayıtta koruma maskelediyse maskeli metin).
+    `conversation_count`: isteyenin projedeki sohbet sayısı. `access`: isteyenin yetkisi. `owner_email` yalnızca
+    başkasının projesinde; `sharing` paylaşılmamış projede ve paylaşım kapalıyken yok, yalnızca sayı taşır."""
     id: UUID
     name: str
     instructions: str
     conversation_count: int
     created_at: datetime
     updated_at: datetime
+    access: ProjectAccess | None = None
+    owner_email: str | None = None
+    sharing: ProjectSharingOut | None = None
+    can_leave: bool | None = None
+    version: int | None = None
+
+
+class ProjectPromptIn(BaseModel):
+    """Hazır prompt (PPY). Metnin asıl sınırı kurumun `chat_message_max_chars`'ı."""
+    name: str = Field(min_length=1, max_length=PROJECT_PROMPT_NAME_MAX)
+    body: str = Field(min_length=1, max_length=PROJECT_PROMPT_BODY_MAX)
+
+
+class ProjectPromptPatchIn(BaseModel):
+    """Verilen alanlar değişir (en az biri). `version`: okunan sürüm; güncel değilse 409 `project_conflict`."""
+    name: str | None = Field(default=None, min_length=1, max_length=PROJECT_PROMPT_NAME_MAX)
+    body: str | None = Field(default=None, min_length=1, max_length=PROJECT_PROMPT_BODY_MAX)
+    version: int | None = None
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.name is None and self.body is None:
+            raise ValueError("name ya da body gerekli")
+        return self
+
+
+class ProjectPromptOut(OutModel):
+    id: UUID
+    name: str
+    body: str
+    created_at: datetime
+    updated_at: datetime
+    version: int | None = None

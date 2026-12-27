@@ -13,11 +13,10 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Protocol, TypedDict, cast
 
-from langchain_core.messages import BaseMessage
 from langgraph import graph as lg_graph
 from langgraph.constants import END, START
 
@@ -47,14 +46,17 @@ from modules.harness.domain.plan import (
     clean_assumptions,
     over_budget,
     plan_arguments,
+    required_missed,
     required_rows,
     with_pending,
 )
 from modules.harness.domain.subtask import SUB_TASK_STEP
+from modules.harness.services.plan_view import PlannerView
 from modules.harness.services.planner import Planner
 from modules.harness.services.subtask_tool import TASK_MAX, SubTaskRunner
 from modules.harness.services.tool_middleware import ToolRun, step_detail
 from modules.harness.services.write_gate import PLAN_BINDING, await_card, needs_plan_approval
+from modules.studio.contract import PlanMode
 
 log = logging.getLogger("hisar.agent")
 DRAFT_TRIES = 2                  # geçersiz taslakta planlayıcı bir kez daha, hatanın nedeniyle
@@ -80,6 +82,7 @@ class _Graphs(Protocol):
 class PlanState(TypedDict, total=False):
     plan: dict[str, Any]
     questions: list[dict[str, str]]
+    ready: bool                  # plan gerekmedi: turun sonuçları isteği karşılıyor (GNS)
     note: str                    # düzenleme reddinin nedeni ya da onay kartının ret / not iletisi (köke veri olarak)
 
 
@@ -125,7 +128,8 @@ class PlanExecution:
     planner: Planner
     budget: PlanBudget
     system_prompt: str
-    conversation: Sequence[BaseMessage]
+    blind: PlannerView          # araçsız konuşma: soru metnini yazan çağrı
+    view: PlannerView           # planlayıcının gördüğü (izinliyse turun araç sonuçlarıyla)
     call_id: str
     goal: str
     ask: bool
@@ -156,15 +160,20 @@ class PlanExecution:
         started, used = time.monotonic(), self._tokens()
         if len(required_rows(assistant.workflow)) > self.budget.steps:      # kurum sınırı sonradan düştü (not 9)
             return {"plan": Plan("", (), status=PlanStatus.FAILED, reason=StopReason.REQUIRED_OVER_LIMIT).to_dict()}
-        plan, note = None, ""
-        for _ in range(DRAFT_TRIES):
-            raw = await self.planner.draft(self.system_prompt, self.conversation, steps=self.budget.steps,
-                                           skills=assistant.skills, workflow=assistant.workflow, ask=self.ask,
-                                           note=note)
+        plan, note, ask = None, "", self.ask
+        for _ in range(DRAFT_TRIES if self.view.messages else 0):       # konuşma bulunamadıysa plan çıkarılamaz
+            raw = await self._draft(self.view, ask=ask, note=note)
             if raw is None:
                 note = "PlanDraft aracı çağrılmadı"
                 continue
+            if self._ready(raw):
+                log.info("agent.plan", extra={"phase": "ready", "supported": self.view.supported})
+                return {"ready": True}
             questions = clean_questions(raw.get("questions"))
+            if self.view.results:       # sonucu görenin soru metni hiçbir yerde kullanılmaz (security şart 1)
+                needed = ask and (raw.get("needs_question") is True or bool(questions))
+                questions = await self._blind_questions() if needed else ()
+                ask = ask and not needed        # soru çıkmadıysa bir daha sorulmaz: çağrı sayısı sınırlı
             if self.ask and questions:
                 await self.board.add(Step(CLARIFY_STEP, step_arguments(questions, embed=self.board.embed), True,
                                           None))
@@ -208,12 +217,10 @@ class PlanExecution:
         return {"plan": plan.to_dict(), "note": note}
 
     async def step(self, state: PlanState) -> PlanState:
-        plan, runner, result = self._plan(state), self.runner, self.run.result
+        plan, runner = self._plan(state), self.runner
         self.board.publish(plan)                         # devam eden koşuda kart bu koşunun adımlarında da olsun
         started, used, left = time.monotonic(), self._tokens(), self.session_end - time.monotonic()
-        stop = over_budget(plan, self.budget, session_left=left, run_tokens=result.usage["total_tokens"],
-                           calls=runner.calls_used(),
-                           subtasks=sum(1 for s in result.steps if s.tool.startswith(SUB_TASK_STEP)))
+        stop = self._over(plan)
         if stop is not None:
             plan = replace(plan, status=PlanStatus.BUDGET, reason=stop)
             self.board.publish(plan)
@@ -233,7 +240,8 @@ class PlanExecution:
         outcome = StepOutcome(done.status or StepOutcome.DONE) if done.ok else StepOutcome.FAILED
         plan = _with_step(plan, replace(current, status=StepStatus.COMPLETED, outcome=outcome,
                                         output=done.output[:self.output_chars]))
-        plan = replace(plan, executed=plan.executed + 1, wrote=plan.wrote or done.wrote)
+        plan = replace(plan, executed=plan.executed + 1, wrote=plan.wrote or done.wrote,
+                       unknown=plan.unknown or done.unknown)
         if current.required and outcome == StepOutcome.FAILED:      # zorunlu adım başarısız: plan durur
             plan = replace(plan, status=PlanStatus.FAILED, reason=StopReason.REQUIRED_FAILED)
         elif outcome == StepOutcome.NEEDS_USER:
@@ -248,14 +256,22 @@ class PlanExecution:
 
     async def review(self, state: PlanState) -> PlanState:
         """Gözden geçirme: sürdür, kalanı değiştir ya da dur. Çıktı veri; aynı doğrulayıcıdan geçer, zorunlu adımı
-        düşüremez, sırasını atlatamaz, "bitti" gösteremez; geçmeyen değişiklik reddedilir, plan olduğu gibi sürer."""
+        düşüremez, sırasını atlatamaz, "bitti" gösteremez; geçmeyen değişiklik reddedilir, plan olduğu gibi sürer.
+        Bütçe sıradaki adıma yetmiyorsa bunu bilir; "dur" derse bütçe notu çıkmaz (GNS). İş yalnızca gerçek
+        `goal_met: true` ile ve yapılmamış zorunlu adım yokken hedefine ulaşmış sayılır; değilse köke yapılmayan adımı
+        söylemesi yazılır."""
         plan = self._plan(state)
         started, used = time.monotonic(), self._tokens()
-        reviewed = await self.planner.review(plan)
+        full = self._over(plan)
+        reviewed = await self.planner.review(plan, budget_full=full is not None)
         raw = as_object(reviewed)
         decision = "none" if reviewed is None else str(raw.get("decision") or "continue")    # None: sürdür
         if decision == "stop":
-            plan = replace(plan, status=PlanStatus.STOPPED, reason=StopReason.REVIEWER)
+            met = raw.get("goal_met") is True and not required_missed(plan, self.run.assistant.workflow)
+            if full is not None:            # bütçe notu çıkmadı: raporda sayılır, elle okunur
+                log.info("agent.plan", extra={"phase": "budget_stop", "reason": str(full), "executed": plan.executed,
+                                              "remaining": len(plan.pending()), "goal_met": met})
+            plan = replace(plan, status=PlanStatus.STOPPED, reason=StopReason.GOAL_MET if met else StopReason.REVIEWER)
         elif decision == "revise":
             try:
                 steps, next_id = build_steps(raw.get("steps"), skills=self._skills(),
@@ -273,7 +289,7 @@ class PlanExecution:
 
     # --- yönlendirme ------------------------------------------------------------------------------------------------
     def _after_draft(self, state: PlanState) -> str:
-        if state.get("questions") or self._plan(state).status != PlanStatus.RUNNING:
+        if state.get("ready") or state.get("questions") or self._plan(state).status != PlanStatus.RUNNING:
             return END
         return "approve" if needs_plan_approval(self.runner.ctx, self.run) else "step"
 
@@ -285,14 +301,45 @@ class PlanExecution:
         return "step" if plan.status == PlanStatus.RUNNING and plan.pending() else END
 
     # --- yardımcılar ------------------------------------------------------------------------------------------------
+    async def _draft(self, view: PlannerView, *, ask: bool, note: str = "",
+                     needed: bool = False) -> dict[str, Any] | None:
+        assistant = self.run.assistant
+        return await self.planner.draft(self.system_prompt, view.messages, steps=self.budget.steps,
+                                        skills=assistant.skills, workflow=assistant.workflow, ask=ask, note=note,
+                                        results=view.results, ready=self._may_be_ready(view), needed=needed)
+
+    async def _blind_questions(self) -> tuple[Question, ...]:
+        """Soru metnini araç sonucu görmeyen planlayıcı yazar: belgedeki veri soruya geçemez. Yalnızca soruları
+        okunur; planı ve `ready`'si kullanılmaz."""
+        raw = await self._draft(self.blind, ask=True, needed=True)
+        return clean_questions(as_object(raw).get("questions"))
+
+    def _may_be_ready(self, view: PlannerView) -> bool:
+        """"Plan gerekmez" geçerli olabilir mi: görünen başarılı sonuç var, mod "Gerektiğinde", zorunlu satır yok
+        (mod ve satır tanımdan; onaysız yazabilen koşuda sonuç zaten görünmez)."""
+        assistant = self.run.assistant
+        return view.supported > 0 and assistant.plan_mode == PlanMode.WHEN_NEEDED and not required_rows(
+            assistant.workflow)
+
+    def _ready(self, raw: dict[str, Any]) -> bool:
+        return raw.get("ready") is True and self._may_be_ready(self.view)
+
     def _drafted(self, raw: dict[str, Any], questions: tuple[Question, ...]) -> Plan:
         steps, next_id = build_steps(raw.get("steps"), skills=self._skills(), workflow=self.run.assistant.workflow,
-                                     done=(), keep={}, max_new=self.budget.steps, next_id=1, trusted_rows=True)
+                                     done=(), keep={}, max_new=self.budget.steps, next_id=1, trusted_rows=True,
+                                     mark_revised=self.view.results)       # sonuçtan yazılmış olabilir (security B1)
         goal = " ".join(str(raw.get("goal") or self.goal).split())[:GOAL_CHARS]
         return Plan(goal, steps, clean_assumptions(raw.get("assumptions")) + as_assumptions(questions), next_id=next_id)
 
     def _skills(self) -> tuple[str, ...]:
         return tuple(k.slug for k in self.run.assistant.skills)
+
+    def _over(self, plan: Plan) -> StopReason | None:
+        """Sıradaki adıma bütçe kaldı mı; kalmadıysa dolan sınır."""
+        result = self.run.result
+        return over_budget(plan, self.budget, session_left=self.session_end - time.monotonic(),
+                           run_tokens=result.usage["total_tokens"], calls=self.runner.calls_used(),
+                           subtasks=sum(1 for s in result.steps if s.tool.startswith(SUB_TASK_STEP)))
 
     def _tokens(self) -> int:
         return self.run.result.usage["total_tokens"]

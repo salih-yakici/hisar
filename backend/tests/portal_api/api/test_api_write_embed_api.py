@@ -1,13 +1,23 @@
 """HTTP sözleşmesi (ADR-046): asistanın API'de yazma kipleri, gömülü pencerede onaylı yazma (ziyaretçi kimliği),
 pencerede onay iletimi ve üretilen dosyayı indirme."""
+import asyncio
+import json
+import shutil
 from uuid import uuid4
 
-from modules.conversations.contract import ChatAnswer, ChatFile, ChatUsage, PendingActionInfo
+import pytest
+from langgraph_sdk.schema import StreamPart
+
+from hisar_core.errors import AppError
+from modules.conversations.adapters.agent_client import AgentServiceClient
+from modules.conversations.contract import ChatAnswer, ChatFile, ChatProgress, ChatStep, ChatUsage, PendingActionInfo
+from modules.harness.adapters.http_runs import agent_error
 from tests.contracts.core.fakes import now
+from tests.modules.conversations.test_agent_client import StubRuns
 
 from .conftest import CSRF
 from .test_assistants_api import _setup
-from .test_embed_api import ORIGIN, _session
+from .test_embed_api import ORIGIN, _ready, _session
 from .test_mcp_api import _approve, _connect
 
 DEF = {"model": "strong", "system_prompt": "İK asistanı.", "tools": [], "mcp": ["ik-sistemi"], "mcp_write": True}
@@ -108,3 +118,163 @@ async def test_embed_file_download_only_for_its_session_or_visitor(client, idp, 
     r = await client.post("/embed/v1/chat", json={"messages": [{"role": "user", "content": "rapor"}]},
                           headers={"Authorization": f"Bearer {token}"})
     assert r.json()["files"] == [{"id": str(fid), "name": "rapor.xlsx", "size": 4}]
+
+
+@pytest.mark.parametrize("warned", [True, False])
+async def test_unknown_outcome_warning_reaches_the_embed_window(client, idp, world, gateway, assistants, warned):
+    """CY2 D1 / A7: uyarı pencerenin akışsız ve akışlı yanıtında aynı biçimde; uyarı yoksa alan hiç yoktur."""
+    _, a, key = await _ready(client, idp, world, gateway)
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    card = PendingActionInfo(uuid4(), "İK sistemi", "izin_talebi_olustur", {"gun": 3}, now(),
+                             outcome_unknown_before=warned)
+    answer = ChatAnswer("Onayın gerekiyor.", (), (), ChatUsage(1, 1), pending_action=card)
+    assistants.next_answers = [answer, answer]
+    msg = {"messages": [{"role": "user", "content": "izin aç"}]}
+    plain = (await client.post("/embed/v1/chat", json=msg, headers=auth)).json()["pending_action"]
+    r = await client.post("/embed/v1/chat/stream", json=msg, headers=auth)
+    done = [json.loads(b[6:]) for b in r.text.split("\n\n") if b.startswith("data: ")][-1]["pending_action"]
+    expected = True if warned else "yok"
+    assert [c.get("outcome_unknown_before", "yok") for c in (plain, done)] == [expected, expected]
+
+
+_DOM = """
+function el(tag) {
+  return { tag: tag, kids: [], textContent: "", setAttribute: function () {},
+           addEventListener: function (_, run) { this.click = run },
+           querySelectorAll: function () { return this.kids },
+           appendChild: function (k) { k.parent = this; this.kids.push(k) },
+           remove: function () { this.parent.kids.splice(this.parent.kids.indexOf(this), 1) } }
+}
+var log = el("div")
+var asked = []
+function ask(action) { asked.push(action.decision) }
+function seen() {
+  return log.kids.map(function (c) { return c.kids.map(function (k) { return [k.className || k.tag, flat(k)] }) })
+}
+function flat(n) { return n.textContent + n.kids.map(flat).join("") }
+"""
+
+
+@pytest.mark.parametrize(("lang", "text"), [
+    ("tr", "Bu işlem daha önce yapılmış olabilir. Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi."),
+    ("en", "This action may have already been done. The previous attempt timed out and the system did not respond."),
+])
+async def test_frame_card_shows_unknown_outcome_warning_until_the_decision(client, lang, text):
+    """CY2 D1 / A7: `frame.js` kartı gerçekten çizer; uyarı başlık ile alanlar arasında, yalnız alan `true` iken."""
+    js = (await client.get("/embed/v1/frame.js")).text
+    script = (_DOM + 'var document = { documentElement: { lang: process.argv[1] }, createElement: el }\n'
+              + js[js.index("  var EN = "):js.index("  var log = ")]
+              + js[js.index("  function line("):js.index("  /* Üretilen dosyalar")]
+              + "JSON.parse(process.argv[2]).forEach(approvalCard)\n"
+              + "var before = seen()\n"
+              + "log.kids.forEach(function (c, i) { c.kids[c.kids.length - 1].kids[i % 2].click() })\n"
+              + "process.stdout.write(JSON.stringify([before, seen(), asked]))")
+    base = {"id": "1", "connection": "İK", "tool": "izin", "arguments": {"gun": 3}}
+    risky = base | {"outcome_unknown_before": True}
+    actions = [risky, risky, base, base | {"outcome_unknown_before": "true"}]
+    node = shutil.which("node")
+    assert node, "node gerekli (pyright kapısıyla aynı araç)"
+    proc = await asyncio.create_subprocess_exec(node, "-e", script, lang, json.dumps(actions),
+                                                stdout=asyncio.subprocess.PIPE)
+    stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
+    assert proc.returncode == 0
+    (warned, _, *others), decided, asked = json.loads(stdout)
+    assert [name for name, _ in warned] == ["approval-title", "approval-warning", "dl", "approval-actions"]
+    assert warned[1][1] == text
+    # Karar verilince (onay ya da vazgeçme) uyarı kalkar, portal kartıyla aynı
+    assert asked == ["approve", "reject"] * 2
+    assert all([name for name, _ in c] == ["approval-title", "dl", "approval-actions", "approval-done"] for c in decided)
+    assert all([name for name, _ in c] == ["approval-title", "dl", "approval-actions"] for c in others)
+
+
+@pytest.mark.parametrize("issue", ["done", "no_reply"])
+async def test_stream_error_frame_carries_the_write_row_only(client, idp, world, gateway, assistants, monkeypatch,
+                                                             issue):
+    """CY2 Y7: yazmadan sonra hata alan pencere akışı `write` satırını taşır; öteki ayrıntı ve iç ileti süzülür."""
+    _, a, key = await _ready(client, idp, world, gateway)
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    write = {"field": "write", "issue": issue}
+
+    async def fails(*_args, **_kwargs):
+        yield ChatProgress(ChatStep("izin_talebi_olustur", {}, True))
+        raise AppError("model_timeout", 504, "iç ileti", [{"field": "rule", "issue": "X"}, write])
+
+    monkeypatch.setattr(assistants, "stream", fails)
+    r = await client.post("/embed/v1/chat/stream", json={"messages": [{"role": "user", "content": "izin aç"}]},
+                          headers=auth)
+    assert json.loads(r.text.split("\n\n")[-2][6:]) == {"type": "error", "code": "model_timeout", "details": [write]}
+
+
+async def test_write_row_reaches_the_window_when_the_code_changes(client, idp, world, gateway, assistants, monkeypatch):
+    """agent-service hatası gerçek aktarımdan geçer: kod `assistant_unavailable` olur, `write` satırı pencereye ulaşır."""
+    _, a, key = await _ready(client, idp, world, gateway)
+    auth = {"Authorization": f"Bearer {(await _session(client, key, a['slug'])).json()['token']}"}
+    write = {"field": "write", "issue": "no_reply"}
+    details = [{"field": "rule", "issue": "X"}, write]
+    agent = AgentServiceClient(StubRuns(parts=[
+        StreamPart("messages", [{"content": "Açıyorum"}, {}]),
+        StreamPart("error", {"error": "internal_error", "message": "iç ileti", "details": details})]))
+    monkeypatch.setattr(assistants, "stream", agent.stream)
+    body = {"messages": [{"role": "user", "content": "izin aç"}]}
+    r = await client.post("/embed/v1/chat/stream", json=body, headers=auth)
+    assert json.loads(r.text.split("\n\n")[-2][6:]) == {"type": "error", "code": "assistant_unavailable",
+                                                        "details": [write]}
+    failed = agent_error(502, {"error": {"code": "empty_answer", "message": "x", "details": details}})
+    monkeypatch.setattr(assistants, "ask", AgentServiceClient(StubRuns(error=failed)).ask)
+    r = await client.post("/embed/v1/chat", json=body, headers=auth)
+    assert (r.status_code, r.headers["x-should-retry"]) == (502, "false")
+    assert (r.json()["error"]["code"], r.json()["error"]["details"]) == ("assistant_unavailable", [write])
+
+
+_WINDOW = """
+var ids = {}, sent = false
+var document = { documentElement: { lang: process.argv[1] }, createElement: page, getElementById: function (id) {
+  return ids[id] || (ids[id] = page(id)) } }
+function page(tag) {
+  var n = { tag: tag, kids: [], on: {}, textContent: "", value: "Aç", setAttribute: function () {}, focus: function () {},
+            removeAttribute: function () {}, addEventListener: function (name, run) { n.on[name] = run },
+            appendChild: function (k) { n.kids.push(k); k.parent = n },
+            remove: function () { if (n.parent) n.parent.kids.splice(n.parent.kids.indexOf(n), 1) } }
+  return n
+}
+var location = { search: "?t=hes_x", pathname: "/" }, history = { replaceState: function () {} }
+var window = { addEventListener: function () {} }
+var fetch = async function (path) {
+  if (path === "/embed/v1/session") return { ok: true, json: async function () { return {} } }
+  return { ok: true, body: { getReader: function () { return { read: async function () {
+    if (sent) return { done: true }
+    sent = true
+    return { value: new TextEncoder().encode("data: " + process.argv[2] + "\\n\\n") } } } } } }
+}
+"""
+
+
+@pytest.mark.parametrize(("lang", "issue", "text"), [
+    ("tr", "done", "İşlem yapıldı, sonrasında bir sorun oluştu. Aynı işlemi yeniden isteme."),
+    ("tr", "no_reply", "Sistemden cevap gelmedi, işlem yapılmış olabilir. Aynı işlemi hemen yeniden isteme."),
+    ("en", "done", "The action was done, but something went wrong afterwards. Don't request the same action again."),
+    ("en", "no_reply", "The system did not respond; the action may have been done. Don't request it again right away."),
+])
+async def test_frame_says_what_happened_to_the_write_when_the_answer_fails(client, lang, issue, text):
+    """CY2 Y7: `frame.js` bütünüyle koşar. Genel "tekrar dene" metni yerine yazmanın sonucu gösterilir; kurumun ret
+    metni aynen kalır, sonuç ayrı kutudadır; yazmasız hata bugünkü gibi."""
+    js = (await client.get("/embed/v1/frame.js")).text
+    script = (_WINDOW + ";" + js + "\ndocument.getElementById('form').on.submit({ preventDefault: function () {} })\n"
+              + "setTimeout(function () { process.stdout.write(JSON.stringify(document.getElementById('log').kids"
+              + ".filter(function (k) { return k.className === 'msg err' })"
+              + ".map(function (k) { return k.textContent }))) }, 50)")
+    write, tenant = {"field": "write", "issue": issue}, {"field": "message", "issue": "tenant"}
+
+    async def shown(**error):
+        node = shutil.which("node")
+        assert node, "node gerekli (pyright kapısıyla aynı araç)"
+        proc = await asyncio.create_subprocess_exec(node, "-e", script, lang, json.dumps({"type": "error"} | error),
+                                                    stdout=asyncio.subprocess.PIPE)
+        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
+        assert proc.returncode == 0
+        return json.loads(stdout)
+
+    assert await shown(code="model_timeout", details=[write]) == [text]
+    assert await shown(code="content_blocked", message="Kurum metni.", details=[tenant, write]) == ["Kurum metni.", text]
+    (plain,) = await shown(code="model_timeout")
+    assert plain in ("Bir sorun oluştu; tekrar dene.", "Something went wrong; try again.")

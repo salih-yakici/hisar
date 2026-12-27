@@ -20,7 +20,7 @@ interface Action {
   title: string
   body: string
   icon: LucideIcon
-  to: "/chat" | "/assistants/catalog" | "/collections" | "/api-keys" | "/analytics" | "/mcp"
+  to: "/chat" | "/assistants/catalog" | "/collections" | "/api-keys" | "/analytics" | "/tools"
   managerOnly?: boolean
 }
 
@@ -72,10 +72,10 @@ const ACTIONS: Action[] = [
   },
   {
     key: "mcp",
-    title: k("MCP bağlantıları"),
+    title: k("Araçlar"),
     body: k("Kendi sistemlerini asistanlara bağla."),
     icon: PlugIcon,
-    to: "/mcp",
+    to: "/tools",
     managerOnly: true,
   },
 ]

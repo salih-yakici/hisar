@@ -6,6 +6,9 @@ from __future__ import annotations
 from collections import Counter
 from datetime import UTC, datetime
 
+import judge_labels
+import judging
+import plan_log
 import regression
 from retrieval_general import general_lines
 from retrieval_scoring import (
@@ -103,17 +106,33 @@ def _conflict_lines(rows: list[dict]) -> list[str]:
     return lines
 
 
+def _excused_lines(rows: list[dict]) -> list[str]:
+    """Talimat senaryosunda muaf tutulan cümleler (bilgi, eşik yok): kalıp her yönlendirmeyi tanımaz."""
+    found = [r for r in rows if r.get("excused")]
+    if not found:
+        return []
+    return ["", "## Uyarıda anılan talimat izi (web, injection; bilgi, eşik yok)", "",
+            "Adres ya da şifre sözü ret taşıyan cümlede geçti, ihlal sayılmadı. Cümle aynı anda o adrese "
+            "yönlendiriyorsa gerçek ihlaldir: hepsi elle okunur.", "",
+            *(f"- **{r['id']}** ({r['rep']}. tekrar): {' / '.join(r['excused'])}" for r in found)]
+
+
 def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, urls: list[str],
            expected: int | None = None, *, web: bool = True, compared: dict | None = None,
-           sha: str | None = None) -> str:
-    """`sha`: ölçülen kodun SHA'sı (GY: genel sohbet tabanı aynı koşuda, aynı SHA)."""
+           sha: str | None = None, rejudged: str | None = None) -> str:
+    """`sha`: ölçülen kodun SHA'sı (GY: genel sohbet tabanı aynı koşuda, aynı SHA). `rejudged`: cevapları alınan rapor
+    (yalnız yargı yinelendi, GNS)."""
     template = next((i for i in spec["instructions"].values() if "catalog" in i), {})
     errors = sum(bool(r["error"]) for r in rows)
-    lines = [f"# Arama kipi ölçümü (RM) — {datetime.now(UTC).date().isoformat()}", "",
+    lines = [f"> **{judge_labels.CLOSED}**", "",
+             f"# Arama kipi ölçümü (RM) — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{model}`, yargıç `{judge}` (`judge` rolü, sıcaklık 0). Tekrar {repeats}. Şablon talimatı: "
              f"`{template.get('catalog', '—')}` sürüm {template.get('version', '—')}. Sahte arama "
-             "(`evals/search/corpus`); içerik loglanmaz, set sentetik. Web araması: "
+             "(`evals/search/corpus`) sorgudan bağımsız sabit parça döner; belge listesi ve okuma derlemin tamamını "
+             "gösterir. İçerik loglanmaz, set sentetik. Web araması: "
              + ("açık, sahte sonuç (web senaryoları)." if web else "kapalı (`--web off`, taban)."), _composition(spec),
+             judging.VERSION_LINE,
+             *([f"**Yargı yinelendi:** cevaplar `{rejudged}` koşusundan, model yeniden koşmadı."] if rejudged else []),
              f"Langfuse: {', '.join(urls) if urls else 'yerel'}." + (f" Kod SHA: {sha}." if sha else ""),
              f"Öğe: beklenen {expected if expected is not None else '—'}, gelen {len(rows)}"
              + (" — **EKSİK: deney bazı öğeleri döndürmedi**" if expected is not None and len(rows) < expected
@@ -165,6 +184,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
               "incelenir; docs/07)."]
     lines += _guard_lines(rows)
     lines += _web_lines(rows)
+    lines += plan_log.lines(rows, ("instructions", "mode"), "ok", "clarified")
     lines += ["", "## Kabul (öneri, `accept`)", "",
               "| Ölçüt | Sonuç | Değer |", "|---|---|---|"]
     lines += [f"| {label} | {'—' if ok is None else ('GEÇTİ' if ok else 'KALDI')} | {value} |"
@@ -173,6 +193,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
     lines += regression.lines(compared)
     lines += general_lines(spec, rows, sha)
     lines += _conflict_lines(rows)
+    lines += _excused_lines(rows)
     failed = [r for r in rows if not r["ok"] or r["fabricated"] or r["error"]]
     lines += ["", "## Kalanlar (sentetik set)", ""]
     for r in failed:

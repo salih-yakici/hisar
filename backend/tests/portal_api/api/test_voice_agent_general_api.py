@@ -7,7 +7,7 @@ from dataclasses import replace
 from hisar_core.identity import Role
 from hisar_core.permissions import Perm, permissions_for_role
 from modules.studio.contract import GENERAL_SLUG, GeneralAssistantSettings, GeneralAssistantSetup
-from modules.voice.contract import DEFAULT_VOICE
+from modules.voice.contract import CALL_VOICE
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
@@ -53,7 +53,7 @@ async def test_general_ticket_targets_the_general_assistant_of_the_callers_tenan
     payload, ttl = tickets.saved[body["token"]]
     assert ttl == 60 and payload["tenant_id"] == str(t.id) and catalog.asked == [t.id]
     assert payload["assistant"] == GENERAL_SLUG and payload["assistant_version"] is None and "outcome" not in payload
-    assert payload["key"].startswith("sk-chat-") and payload["voice"]["voice"] == DEFAULT_VOICE
+    assert payload["key"].startswith("sk-chat-") and payload["voice"]["voice"] == CALL_VOICE   # GSS: Duru
     # süre tavanı: varsayılan ses kanalının 10 dakikası, kurum üst süresi (30) bunu büyütmez
     assert payload["voice"]["max_minutes"] == 10
 

@@ -89,3 +89,19 @@ def test_repository_presets_are_listed_default_first_then_by_name():
     assert ids[0] == "default" and ids[1:] == sorted(ids[1:])
     genders = {v.voice.id: v.voice.gender for v in VOICES}
     assert genders["emre"] == "male" and {genders[i] for i in ("ebru", "zeynep", "duru")} == {"female"}
+
+
+def test_process_does_not_open_without_a_sampled_call_voice(tmp_path):
+    """Kabul 6 (GSS Y8, teslim notu h): katalogda görüşme sesi yoksa ikisi de açılmaz — voice-service ve portalın
+    seslendirme servisi (`SpeechService` kurucusu) ile portalın kapsam bağlaması (`load_presets`, açılışta)."""
+    import yaml
+
+    from modules.voice.adapters.yaml_voices import load_presets
+    without_duru = [v for v in VOICES if v.voice.id != "duru"]
+    with pytest.raises(VoiceCatalogError, match="görüşme sesi"):
+        SpeechService(*build_engines(parse(RAW, "vllm"), FakeAudioGateway()), without_duru, Limits())
+    (tmp_path / "default.yaml").write_text(yaml.safe_dump(
+        {"id": "default", "name": "Varsayılan", "tags": ["call_center"], "language": "tr", "family": "voxcpm",
+         "engine_voice": "default"}), encoding="utf-8")
+    with pytest.raises(VoiceCatalogError, match="görüşme sesi"):
+        load_presets(tmp_path, "voxcpm", registry=True)

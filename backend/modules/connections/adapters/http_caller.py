@@ -11,7 +11,7 @@ import httpx
 
 from hisar_core.errors import AppError
 from modules.connections.domain.api_tools import Request
-from modules.connections.ports import ApiResponse, ApiTarget
+from modules.connections.ports import ApiResponse, ApiTarget, NoReplyError
 
 USER_AGENT = "Hisar-API-Bridge/1"
 SPEC_FETCH_TIMEOUT_S = 20.0       # OpenAPI belgesinin adresten indirilmesi
@@ -44,10 +44,14 @@ class HttpApiCaller:
                                            json=request.json, timeout=timeout_s, follow_redirects=False) as r:
                 body = await _read(r, max_bytes)
                 return ApiResponse(r.status_code, r.headers.get("content-type", ""), body)
-        except httpx.TimeoutException:
-            raise AppError("api_timeout", 504, f"{timeout_s:.0f} sn içinde yanıt yok") from None
-        except httpx.HTTPError:
+        except (httpx.ConnectTimeout, httpx.PoolTimeout):
+            raise AppError("api_timeout", 504, f"{timeout_s:.0f} sn içinde bağlantı kurulamadı") from None
+        except (httpx.ConnectError, httpx.ProxyError):
             raise AppError("api_unreachable", 502, "bağlantı kurulamadı") from None
+        except httpx.TimeoutException:                       # bundan sonrası: istek (kısmen de olsa) gitmiş olabilir
+            raise NoReplyError("api_timeout", 504, f"{timeout_s:.0f} sn içinde yanıt yok") from None
+        except httpx.HTTPError:
+            raise NoReplyError("api_unreachable", 502, "bağlantı yanıt gelmeden koptu") from None
 
     async def fetch(self, url: str, max_bytes: int) -> bytes:
         if not _allowed(url, self._dev):

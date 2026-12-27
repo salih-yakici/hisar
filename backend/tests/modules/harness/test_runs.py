@@ -7,6 +7,7 @@ import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
+import anyio
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -14,8 +15,9 @@ from hisar_core.crypto import LocalCrypto
 from hisar_core.errors import AppError
 from hisar_core.secretbox import SecretBox
 from modules.harness.domain import webhook_delivery as webhook
+from modules.harness.domain.chat import Stream
 from modules.harness.domain.run import ACTIVE, Claimed, Run, key_ref, outcome_of, parse_request
-from modules.harness.ports import run_job
+from modules.harness.ports import CallStart, run_job
 from modules.harness.services.run_service import Accepted, Done, Events, RunService
 from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from tests.contracts.sandbox.fakes import FakeSandboxFiles
@@ -34,6 +36,7 @@ class Store:
         self.files: dict = {}
         self.exec: dict = {}
         self.jobs: list = []
+        self.keys: dict = {}                                      # koşuyla aynı işlemde yazılan Idempotency-Key
 
     async def create(self, tenant_id, key_ref, key_alias, model, status, input):
         now = datetime.now(UTC)
@@ -60,7 +63,13 @@ class Store:
         return run
 
     async def enqueue(self, tenant_id, run_id, key_ref, key_alias, model, input, key_sealed, files, *, limit,
-                      thread_id=None, command=None, channel="api", task_id=None):
+                      thread_id=None, command=None, channel="api", task_id=None, reservation=None):
+        key = (tenant_id, reservation.scope, reservation.key) if reservation else None
+        if key in self.keys:
+            request_hash, first = self.keys[key]
+            if request_hash != reservation.request_hash:
+                raise AppError("idempotency_key_reused", 422, "x")
+            return self.rows[first]
         self.enqueued = getattr(self, "enqueued", []) + [(run_id, channel, task_id)]
         if sum(1 for r in self.rows.values() if r.durable and r.status in ACTIVE) >= limit:
             return None
@@ -69,6 +78,8 @@ class Store:
                   thread_id, task_id)
         self.rows[run_id], self.exec[run_id] = run, {"key": key_sealed, "files": files, "command": command}
         self.jobs.append(run_job(tenant_id, run_id, thread_id=thread_id))
+        if key:
+            self.keys[key] = (reservation.request_hash, run_id)
         return run
 
     async def requeue(self, tenant_id, run_id, action_id, key_ref, key_sealed, command):
@@ -133,6 +144,10 @@ class Store:
             return False
         del self.rows[run_id]
         return True
+
+    async def find(self, tenant_id, run_id):
+        run = self.rows.get(run_id)
+        return run if run and run.tenant_id == tenant_id else None
 
     async def status(self, tenant_id, run_id):
         run = self.rows.get(run_id)
@@ -228,8 +243,9 @@ async def test_api_auto_tool_runs_without_approval_and_is_recorded():
     client, pending = Client(), Pending()
     recorded = []
 
-    async def record_auto(tenant_id, approver, assistant_slug, connection_slug, tool):
+    async def record_auto(tenant_id, approver, assistant_slug, connection_slug, tool, **key):
         recorded.append((approver, tool))
+        return CallStart.GRANTED
     pending.record_auto = record_auto
     out = await runner(model, AUTO_DEF, client, pending).handle(API, ask())
     assert client.calls and "pending_action" not in out.body["metadata"]
@@ -267,7 +283,115 @@ async def test_background_run_is_queued_with_sealed_key_and_one_worker_executes(
     assert seen == [(API.key, True, False, {"a.csv": b"1,2"})]
     assert rid not in store.exec and not store.rows[rid].durable                          # anahtar ve dosya silindi
     assert await svc.execute_queued(API.tenant_id, rid) == "skipped"                      # ikinci kez yürümez
-    assert notified == ["completed"]
+    assert notified == ["completed"] * 2        # kurtarma bildirimi tamamlar; tekilliği webhook kaynağı sağlar (CY2 K3)
+
+
+async def test_worker_that_dies_before_the_notice_leaves_it_to_recovery_once():
+    """CY2 K3: sonuç yazıldı, bildirimden önce işçi düştü → kurtarma bildirir; bildirimden sonra düştüyse yinelemez.
+    Görev sahibinin bildirimi de aynı yoldan. İptal edilen koşu bildirilmez."""
+    store, hooks, finished, tid = Store(), Hooks(), [], uuid.uuid4()
+    hooks.subs |= {"run.failed": hooks.subs["run.completed"]}
+
+    async def handle(caller, body, **kw):
+        return await runner(ScriptedModel(answer("Bitti."))).handle(caller, body, **kw)
+
+    async def dies(*_):
+        raise asyncio.CancelledError
+
+    async def task_finished(run):
+        finished.append(run.status)
+
+    async def authenticated(key):
+        return replace(PORTAL, key=key, purpose="task", task_id=str(tid))
+
+    def worker(notify, authenticate=authenticated):
+        return RunService(store, handle, Limits(), generated_files(), CRYPTO, notify, authenticate, None, task_finished)
+    alive, body = WebhookNotifier(hooks).run_changed, {"model": "assistant:jira-asistani", "input": "x",
+                                                       "background": True}
+    task = replace(PORTAL, purpose="task", task_id=str(tid))
+
+    async def queued():
+        return uuid.UUID((await worker(alive).start(task, body)).run["id"])
+    rid = await queued()
+    with pytest.raises(asyncio.CancelledError):
+        await worker(dies).execute_queued(API.tenant_id, rid)
+    assert store.rows[rid].status == "completed" and hooks.deliveries == {} and finished == []
+    for _ in range(2):
+        assert await worker(alive).execute_queued(API.tenant_id, rid) == "skipped"
+    (sent,) = hooks.deliveries.values()
+    assert sent["event"] == "run.completed" and sent["payload"]["data"]["run_id"] == str(rid)
+    assert set(finished) == {"completed"}                             # e-posta işi kendi kimliğiyle tekil (notify_job)
+    cancelled = await queued()
+    await worker(alive).cancel(task, cancelled)
+    assert await worker(alive).execute_queued(API.tenant_id, cancelled) == "skipped" and len(hooks.deliveries) == 1
+
+
+async def test_failed_run_keeps_the_steps_it_has_done():
+    """CY2 A4: yazma yapıldıktan sonra hata alan koşunun `output.steps`'i dolu (senkron, arka plan ve akış); metin ve
+    ileti yazılmaz. Adımsız hatada çıktı yok."""
+    store, body = Store(), {"model": "assistant:jira-asistani", "input": "aç"}
+
+    def wrote(*tail):
+        model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), *tail)
+        return service(lambda caller, b, **kw: runner(model, AUTO_DEF).handle(caller, b, **kw), store)
+
+    def shown(output):
+        assert output["text"] == "" and output["sources"] == output["files"] == []
+        return [(s["tool"], s["ok"], "type" in s) for s in output["steps"]]
+    write = [("mcp:Atlassian Cloud/createJiraIssue", True, False)]
+    with pytest.raises(AppError) as exc:
+        await wrote(answer("")).start(API, body)
+    assert exc.value.code == "empty_answer"
+    (run,) = store.rows.values()
+    assert run.status == "failed" and shown(run.output) == write
+    svc = wrote(answer(""))
+    rid = uuid.UUID((await svc.start(API, body | {"background": True})).run["id"])
+    assert await svc.execute_queued(API.tenant_id, rid) == "failed"
+    assert shown((await svc.get(API, rid))["output"]) == write
+    out = await wrote(answer("")).start(API, body | {"stream": True})
+    raw = b"".join([c async for c in out.chunks]).decode()
+    failed = json.loads(raw.split("event: run.failed\ndata: ")[1].splitlines()[0])
+    assert shown(failed["output"]) == write and failed["error"] == {"code": "empty_answer"}
+
+    async def refuses(caller, b, **kw):
+        raise AppError("agent_busy", 429, "x")
+    with pytest.raises(AppError):
+        await service(refuses, store).start(API, body)
+    assert list(store.rows.values())[-1].output is None
+
+
+async def test_streamed_run_that_fails_before_its_first_event_keeps_the_steps():
+    """CY2 A4: akışı kapalı asistan akışlı istekte tek parça koşar, hatası ilk olaydan önce yükselir; yapılmış yazma
+    `run.failed` olayında ve kayıtta yine görünür."""
+    store, model = Store(), ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer(""))
+    svc = service(lambda caller, b, **kw: runner(model, replace(AUTO_DEF, stream=False)).handle(caller, b, **kw), store)
+    out = await svc.start(API, {"model": "assistant:jira-asistani", "input": "aç", "stream": True})
+    raw = b"".join([c async for c in out.chunks]).decode()
+    failed = json.loads(raw.split("event: run.failed\ndata: ")[1].splitlines()[0])
+    (run,) = store.rows.values()
+    assert run.status == "failed" and run.output == failed["output"] and failed["error"] == {"code": "empty_answer"}
+    assert [(s["tool"], s["ok"]) for s in run.output["steps"]] == [("mcp:Atlassian Cloud/createJiraIssue", True)]
+
+
+async def test_dropped_run_stream_is_recorded_as_interrupted_with_its_steps():
+    """CY2 Y5: `POST /v1/runs` akışında istemci kopar (anyio iptali) → koşu `running` kalmaz: `interrupted`, adımlı."""
+    store, step = Store(), {"tool": "mcp:Jira/createJiraIssue", "ok": True}
+    async with anyio.create_task_group() as group:
+        async def chunks():
+            yield f"data: {json.dumps({'choices': [], 'hisar': {'type': 'step', **step}})}\n\n".encode()
+            group.cancel_scope.cancel()
+            await asyncio.sleep(3600)
+
+        async def handle(caller, body, **kw):
+            return Stream(chunks())
+
+        async def read():
+            out = await service(handle, store).start(API, {"model": "assistant:x", "input": "aç", "stream": True})
+            async for _ in out.chunks:
+                pass
+        group.start_soon(read)
+    (run,) = store.rows.values()
+    assert (run.status, run.error_code, run.output["steps"]) == ("failed", "interrupted", [step])
 
 
 async def test_task_run_is_queued_in_task_channel_with_task_id():
@@ -284,6 +408,25 @@ async def test_task_run_is_queued_in_task_channel_with_task_id():
     assert store.enqueued == [(rid, "task", tid)]
     # AM2: her koşu kendi thread'inde (görevden ve koşudan türer); önceki koşuların bağlamı taşınmaz
     assert store.rows[rid].thread_id == uuid.uuid5(tid, str(rid)) != tid
+
+
+async def test_repeated_task_trigger_returns_the_first_run_even_with_a_new_key_and_a_full_tenant():
+    """CY2 K1: kurtarılan tetik yeni görev anahtarıyla gelir; kapsam görevdir. API anahtarında kapsam anahtar kalır."""
+    store, tid, body = Store(), str(uuid.uuid4()), {"model": "assistant:jira-asistani", "input": "x", "background": True}
+    svc = RunService(store, None, Limits(), None, CRYPTO, None, None, object())
+    task = replace(PORTAL, purpose="task", task_id=tid)
+    first = await svc.start(task, body, "sched-task-1")
+    svc._limits = type("Full", (Limits,), {"get": staticmethod(_zero)})()
+    again = await svc.start(replace(task, key="sk-yeni"), body, "sched-task-1")
+    assert isinstance(first, Accepted) and isinstance(again, Done) and again.run["id"] == first.run["id"]
+    with pytest.raises(AppError) as other:                            # başka görev: kendi kapsamı, sınır dolu
+        await svc.start(replace(task, task_id=str(uuid.uuid4())), body, "sched-task-1")
+    assert other.value.code == "background_run_limit" and len(store.rows) == len(store.jobs) == 1
+    svc._limits = Limits()
+    for key in ("sk-a", "sk-b"):
+        assert isinstance(await svc.start(replace(API, key=key), body, "sched-task-1"), Accepted)
+    assert {scope for _, scope, _ in store.keys} == {f"runs.create:task:{tid}", *(
+        f"runs.create:{key_ref(k)}" for k in ("sk-a", "sk-b"))}
 
 
 async def test_finished_task_run_notifies_owner_hook_but_api_run_does_not():
@@ -410,7 +553,8 @@ async def test_recovered_run_continues_from_checkpoint_without_repeating_steps()
                                                                  recovering=True)
     assert out.body["choices"][0]["message"]["content"] == "Bulundu." and len(client.calls) == 1
     assert [m["role"] for m in model.calls[-1][1]["messages"]][-2:] == ["assistant", "tool"]   # baştan değil
-    assert await saver.aget_tuple({"configurable": {"thread_id": str(rid)}}) is None   # bitti: durum tutulmaz
+    await out.release()                                                # sonucu yazan çağırır: durum tutulmaz
+    assert await saver.aget_tuple({"configurable": {"thread_id": str(rid)}}) is None
 
 
 async def test_recovered_run_keeps_prefetched_sources_and_steps(monkeypatch):
@@ -525,12 +669,15 @@ async def test_embed_write_needs_tenant_switch_and_visitor_identity():
 class Hooks:
     def __init__(self, url="https://ornek.test/hook"):
         self.subs = {"run.completed": [uuid.uuid4()]}
-        self.deliveries, self.url, self.records, self.suspend = {}, url, [], False
+        self.deliveries, self.url, self.records, self.suspend, self.sources = {}, url, [], False, set()
 
     async def subscribers(self, tenant_id, event):
         return self.subs.get(event, [])
 
-    async def add_delivery(self, tenant_id, webhook_id, event, payload):
+    async def add_delivery(self, tenant_id, webhook_id, event, payload, source_key=None):
+        if source_key is not None and (webhook_id, event, source_key) in self.sources:
+            return None                                               # göç 0113 tekil dizini
+        self.sources.add((webhook_id, event, source_key))
         did = uuid.uuid4()
         self.deliveries[did] = {"event": event, "payload": payload, "attempts": 0, "status": "pending",
                                 "webhook_id": webhook_id, "url": self.url, "secret": "whsec_x" * 4,
@@ -588,6 +735,10 @@ async def test_webhook_notify_sign_retry_and_final():
 
 async def _two(tenant_id, limit):
     return 2
+
+
+async def _zero(tenant_id, limit):
+    return 0
 
 
 def test_signature_rejects_tamper_and_old_timestamp():

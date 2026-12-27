@@ -34,7 +34,7 @@ function CatalogPage() {
         <PageHeader
           title={t("Katalog")}
           description={t(
-            "Hazır asistan şablonları. Ara ya da kategoriye göre süz; seçtiğin şablonu hemen kullan ya da adım adım özelleştir."
+            "Hisar ekibinin hazırladığı, gerçek bir işi uçtan uca yapan asistanlar. Ayrıntı için karta tıkla; kendi dokümanlarını bağlayıp kullanmaya başla."
           )}
         />
       </div>

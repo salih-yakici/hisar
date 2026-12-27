@@ -8,10 +8,14 @@ Aşama sırası burada; hazırlık (araç seçimi, talimat, bağlam bütçesi, �
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
+from langgraph.errors import NodeCancelledError
+
+from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.harness.contract import Channel
 from modules.harness.domain.agent import AgentResult
@@ -41,11 +45,14 @@ from modules.harness.services.retrieval_router import RetrievalRouter
 from modules.harness.services.run_graph import RunGraph
 from modules.harness.services.run_layers import RunState, Sink
 from modules.harness.services.run_prepare import RunPreparation
+from modules.harness.services.run_result import after_write
 from modules.harness.services.run_resume import checkpoint, finish
 from modules.harness.services.tool_middleware import ROOT, SubRun
 from modules.harness.services.tool_setup import ToolSetup
 from modules.inference.contract import ReasoningSpec, SamplingParam
 from modules.studio.contract import WaitPhraseSource
+
+log = logging.getLogger("hisar.agent")
 
 
 class AgentEngine:
@@ -66,7 +73,7 @@ class AgentEngine:
         self._models, self._limits, self._library, self._pending = models, limits, library, pending
         self._checkpoints, self._clock = checkpoints, clock
         self._model_name, self._model_context = model_name, model_context
-        self._stores, self._members = stores, members
+        self._stores, self._members, self._directory = stores, members, mcp_directory
         self._router = RetrievalRouter(models, limits, model_name)      # arama kipi (RM) ve koruma ön kontrolü (AKK)
         self._prepare = RunPreparation(
             limits=limits, setup=setup, search=search, library=library, mcp_tools=mcp_tools, calculator=calculator,
@@ -84,6 +91,21 @@ class AgentEngine:
         içe grafik olarak koşar: checkpoint'i ve interrupt'ı kökün thread'inde, LangGraph ad alanlarıyla; kendi
         thread'i ve checkpointer'ı yoktur (`sub`). `sink`: akış olayları."""
         r = await self._start(ctx, assistant, collections, max_tokens, write, sub)
+        try:
+            return await self._run(r, messages, collections, sink, attachments, action)
+        except NodeCancelledError:
+            raise                                        # süreç kapanıyor: arka plan koşusunu DBOS kurtarır
+        except Exception as exc:
+            if sub.depth or not (r.result.executed_write or r.result.unknown_write):
+                raise
+            if ctx.durable and not isinstance(exc, AppError):    # HTTP yanıtı yok: ortak işleyici loglamaz
+                log.exception("agent.run_failed")
+            raise after_write(exc, r.result) from exc
+
+    async def _run(self, r: RunState, messages: list[dict[str, Any]], collections: tuple[uuid.UUID, ...],
+                   sink: Sink | None, attachments: list[Attachment] | None,
+                   action: ApprovalDecision | None) -> AgentResult:
+        ctx, assistant, sub = r.ctx, r.assistant, r.sub
         await self._prepare.select_tools(r, messages, attachments)
         r.long_memory = await open_memory(ctx, assistant, self._limits, self._stores, lambda text: self._models.embed(
             ctx.caller, self._model_name("embedding"), text), self._members) if sub.depth == 0 else None
@@ -91,10 +113,10 @@ class AgentEngine:
         r.plan_on = assistant.plans and sub.depth == 0 and ctx.channel != Channel.VOICE
         await self._prepare.prompt(r, messages)
         messages = await self._prepare.fit_context(r, messages, attachments, action)
-        resume = await checkpoint(r, action, self._checkpoints, self._pending)
+        await checkpoint(r, action, self._checkpoints, self._pending, self._directory)
         messages = await self._prepare.prefetch(r, messages, action, sink)
         agent, config = await self._graph.graph(r)
-        final = await self._graph.invoke(r, agent, config, messages, resume, action, sink)
+        final = await self._graph.invoke(r, agent, config, messages, action, sink)
         r.needs_documents = await self._router.needs_documents(r, messages)     # koruma ön kontrolü (AKK)
         return await finish(r, agent, config, final, self._library)
 

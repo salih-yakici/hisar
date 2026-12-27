@@ -39,7 +39,6 @@
   "Kullanıcılar": "Users",
   "Kullanılamayan model": "Unavailable model",
   "Kurum": "Organization",
-  "MCP": "MCP",
   "Mobil gezinme menüsü.": "Mobile navigation menu.",
   "Panel": "Overview",
   "Panele dön": "Back to overview",
@@ -105,6 +104,8 @@
   "{{name}} (yapay zekâ asistanı)": "{{name}} (AI agent)",
   "yazıyor…": "is writing…",
   "Onayın gerekiyor": "Your approval is needed",
+  "Bu işlem daha önce yapılmış olabilir.": "This action may have already been done.",
+  "Önceki deneme zaman aşımına uğradı, sistemden cevap gelmedi. Onaylamadan önce {{connection}} sisteminde kontrol et.": "The previous attempt timed out and the system did not respond. Check in {{connection}} before you approve.",
   "Yazma işlemi": "Write action",
   "{{count}} dk içinde onaylanmazsa geçersiz olur": "Expires if not approved within {{count}} min",
   "Onaylandı ve çalıştırıldı.": "Approved and executed.",
@@ -225,5 +226,10 @@
   "Çok yüksek": "Very high",
   "En yüksek": "Maximum",
   "Bu model bu düşünme seviyesini desteklemiyor": "This model does not support this thinking level",
-  "Model varsayılanı ({{level}})": "Model default ({{level}})"
+  "Model varsayılanı ({{level}})": "Model default ({{level}})",
+  "Hazır sesler": "Built-in voices",
+  "Kurum sesleri": "Organization voices",
+  "Kurum sesi": "Organization voice",
+  "{{name}} sesini dinle": "Listen to {{name}}",
+  "{{name}} sesini durdur": "Stop {{name}}"
 }

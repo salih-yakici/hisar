@@ -36,6 +36,20 @@ export const formatDate = (v: string | Date | null | undefined) =>
  * batısında bir gün önceye kaymaz. Zaman damgası için `formatDate`. */
 export const formatCalendarDate = (v: string | null | undefined) =>
   v ? dateFormat({ dateStyle: "medium" }).format(new Date(`${v}T00:00:00`)) : "—"
+const RELATIVE_UNITS = [
+  ["day", 86_400],
+  ["hour", 3_600],
+  ["minute", 60],
+] as const
+/** "2 dk. önce", "dün"; bir dakikadan yeni olan "şimdi". */
+export function formatRelative(v: string | Date, now = Date.now()): string {
+  const seconds = Math.min(0, (new Date(v).getTime() - now) / 1000)
+  const [unit, size] = RELATIVE_UNITS.find(([, s]) => -seconds >= s) ?? (["second", Infinity] as const)
+  return new Intl.RelativeTimeFormat(intlLocale(), { numeric: "auto", style: "short" }).format(
+    size === Infinity ? 0 : Math.ceil(seconds / size),
+    unit
+  )
+}
 export const formatNumber = (v: number | null | undefined) =>
   v == null ? "—" : numberFormat({ maximumFractionDigits: 0 }).format(v)
 /** Ayar değeri (ör. modelin örnekleme parametresi 0,05): ondalık korunur, en çok 4 basamak. */

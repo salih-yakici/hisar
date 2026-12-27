@@ -21,7 +21,7 @@ from hisar_core.limits import load_defaults
 from hisar_core.processes import WEBHOOK_APP
 from modules.harness.adapters.pg_webhooks import PgWebhooks
 from modules.harness.contract import ON_CALL_OUTCOME, WEBHOOK_QUEUE
-from modules.harness.services.webhook_service import WebhookDeliverer
+from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from modules.harness.workflows.webhook import WebhookWorkflows
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_limits import PgTenantLimits
@@ -127,14 +127,23 @@ async def test_call_outcome_is_delivered_once_without_content(app_engine, client
         await _drop(sessions, acme, subscribed, runs_only)
 
 
-async def test_run_deliveries_stay_non_unique(app_engine, client, tenants):
+async def test_run_state_is_delivered_once_but_each_approval_is_its_own_event(app_engine, client, tenants):
+    """CY2 K3: kurtarılan iş aynı durumu yeniden bildirirse ikinci teslim açılmaz; aynı koşunun sonraki onayı ve
+    bitişi ayrı olaydır. Kaynaksız teslim (portaldaki deneme) tekil değildir."""
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    hook = await _hook(sessions, acme, ["run.completed"])
+    hook = await _hook(sessions, acme, ["run.failed", "run.requires_action"])
     hooks = PgWebhooks(sessions, PgAuditLog, client)
+    run = {"id": str(uuid.uuid4()), "model": "assistant:a", "required_action": None, "error": None}
+    waiting = [run | {"status": "requires_action", "required_action": {"action": {"id": a, "tool": "t"}}}
+               for a in ("a1", "a2")]
     try:
-        first = await hooks.add_delivery(acme, hook, "run.completed", {"id": "evt_a"})
-        second = await hooks.add_delivery(acme, hook, "run.completed", {"id": "evt_a"})
+        for state in (waiting[0], waiting[0], waiting[1], run | {"status": "failed"}, run | {"status": "failed"}):
+            await WebhookNotifier(hooks).run_changed(acme, state)
+        sources = [source for _, _, source in await _deliveries(sessions, acme, hook)]
+        assert sorted(sources) == [f"run:{run['id']}:failed:", f"run:{run['id']}:requires_action:a1",
+                                   f"run:{run['id']}:requires_action:a2"]
+        first, second = [await hooks.add_delivery(acme, hook, "run.failed", {"id": "evt_a"}) for _ in range(2)]
         assert first is not None and second is not None and first != second
     finally:
         await _drop(sessions, acme, hook)
@@ -143,7 +152,7 @@ async def test_run_deliveries_stay_non_unique(app_engine, client, tenants):
 async def test_migration_0113_round_trip(migrated, owner_engine, tenants):
     """Göç 0113 geri alınır ve yeniden kurulur: downgrade'de yalnızca ses olayına abone adres silinir, karışık adresin
     listesinden olay çıkar; upgrade yeniden tekil dizini ve CHECK'i kurar."""
-    from tests.fixtures.db import _alembic
+    from tests.fixtures.db import _alembic, restore_head
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(owner_engine, expire_on_commit=False)
     only = await _hook(sessions, acme, ["voice.call.outcome_recorded"])
@@ -157,7 +166,7 @@ async def test_migration_0113_round_trip(migrated, owner_engine, tenants):
         assert rows == {mixed: ["run.completed"]}
         await owner_engine.dispose()
     finally:
-        _alembic(migrated, "upgrade", "head")
+        await restore_head(migrated, sessions, tenants)
         async with tenant_session(sessions, acme) as s:
             await s.execute(text("DELETE FROM tenant_webhooks WHERE id IN (:a, :b)"), {"a": only, "b": mixed})
 

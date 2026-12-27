@@ -1,7 +1,7 @@
 /**
  * ADR-037, GSA: Sohbet ekranı — genel asistana sor (gerçek model), geçmişte görünür, yeniden açılır; yeni sohbet.
- * GSA düzeni: geçmiş paneli kapalı başlar ("Geçmiş" düğmesi; mobilde çekmece), "kiminle" seçimi yazma alanının alt
- * çubuğunda, ek "+" menüsünden.
+ * GSA düzeni: geçmiş paneli kapalı başlar ("Geçmiş" düğmesi; mobilde çekmece), ek "+" menüsünden. "Kiminle" seçimi
+ * yazma kutusunun altındaki satırda (GDS).
  */
 import { expect, test, type Locator } from "@playwright/test"
 
@@ -15,7 +15,9 @@ test("sohbet: genel asistan → geçmiş → yeniden aç", async ({ page }, info
   await expect(page).toHaveTitle("Sohbet · Hisar")
   await expect(page.getByRole("heading", { name: "Merhaba, bugün ne yapalım?" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Kiminle konuşacağını seç" })).toContainText("Genel asistan")
-  await expect(page.getByText(/Genel asistan yazma, özetleme/)).toBeVisible()
+  // SBN Kabul 4: genel asistanda tanıtım cümlesi yok (belgeli ve belgesiz iki eski metin de)
+  await expect(page.getByText(/Genel asistan yazma, özetleme/)).toHaveCount(0)
+  await expect(page.getByText(/erişebildiklerinde de arar|Kurumunun dokümanlarına erişmez/)).toHaveCount(0)
   // Geçmiş paneli kapalı başlar
   await expect(page.getByRole("complementary", { name: "Sohbet geçmişi" })).toHaveCount(0)
   if (!mobile) {

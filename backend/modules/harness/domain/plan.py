@@ -53,6 +53,7 @@ class StopReason(StrEnum):
     REJECTED = "rejected"                    # kullanıcı plan onayını vermedi
     INVALID_EDIT = "invalid_edit"            # düzenlenen plan doğrulamadan geçmedi
     REVIEWER = "reviewer"                    # gözden geçirici durdurdu
+    GOAL_MET = "goal_met"                    # gözden geçirici: istek kalan adımlar olmadan karşılandı (GNS)
     NEEDS_USER = "needs_user"                # adım kullanıcıdan bilgi istedi
     REQUIRED_FAILED = "required_failed"      # zorunlu adım başarısız
     STEPS = "steps"                          # bütçe: adım sayısı
@@ -78,7 +79,8 @@ class PlanStep:
     row: int | None = None                   # iş akışı satırı (0 tabanlı); zorunluluk buradan
     status: StepStatus = StepStatus.PENDING
     outcome: StepOutcome | None = None
-    revised: bool = False                    # gözden geçirici yazdı (araç çıktısından; gömülüde metni gitmez)
+    revised: bool = False                    # metni araç çıktısı görülerek yazıldı (gözden geçirici ya da turun
+    #                                          sonuçlarını gören planlayıcı): gömülüde metni gitmez
     output: str = ""                         # adımın köke dönen sonucu (veri; sonraki adıma ve köke)
 
 
@@ -94,6 +96,7 @@ class Plan:
     spent_s: float = 0.0
     tokens: int = 0
     wrote: bool = False                      # bir adım yazma yürüttü (kökün iletisi işaretli)
+    unknown: bool = False                    # bir adımın yazmasının sonucu bilinmiyor (CY; aynı işaret yolu)
 
     def pending(self) -> tuple[PlanStep, ...]:
         return tuple(s for s in self.steps if s.status == StepStatus.PENDING)
@@ -112,7 +115,7 @@ class Plan:
         return cls(str(d["goal"]), tuple(_step_of(as_object(s)) for s in as_array(d.get("steps"))),
                    tuple(str(a) for a in as_array(d.get("assumptions"))), PlanStatus(d["status"]),
                    StopReason(d.get("reason") or ""), int(d["next_id"]), int(d["executed"]), float(d["spent_s"]),
-                   int(d["tokens"]), bool(d["wrote"]))
+                   int(d["tokens"]), bool(d["wrote"]), bool(d.get("unknown")))
 
 
 def _step_of(s: Mapping[str, Any]) -> PlanStep:
@@ -266,7 +269,7 @@ def required_missed(plan: Plan | None, workflow: Sequence[WorkflowStep]) -> bool
 
 def todo_items(plan: Plan, *, embed: bool) -> list[dict[str, Any]]:
     """Dış adım biçimi (`write_todos`): `content`, `status` aynen; eklemeler `id`, `skill`, `depends_on`, `required`,
-    `outcome`. Gömülü pencerede gözden geçiricinin yazdığı madde metni gitmez (security koşul 8)."""
+    `outcome`. Gömülü pencerede araç çıktısı görülerek yazılan madde metni (`revised`) gitmez (security koşul 8)."""
     return [{"content": "" if embed and s.revised else s.content, "status": str(s.status), "id": s.id,
              "skill": s.skill, "depends_on": list(s.depends_on), "required": s.required,
              **({"outcome": str(s.outcome)} if s.outcome else {})} for s in plan.steps]

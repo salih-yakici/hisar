@@ -1,5 +1,5 @@
-/** H11 kabul ölçütü (ADR-051): REST API bağla (OpenAPI adresi) → işlemler önizlenir (DELETE seçilmez) → bağla →
- * operatör onayı → Dene (gerçek yanıt) → asistan aracı köprü üzerinden kullanır. Demo REST sunucusu gerekir
+/** H11 kabul ölçütü (ADR-051, ARC): Araç ekle › REST API (OpenAPI adresi) → işlemler önizlenir (DELETE seçilmez) → bağla →
+ * ayrıntıda uçlar → operatör onayı → Dene (gerçek yanıt) → asistan aracı köprü üzerinden kullanır. Demo REST sunucusu gerekir
  * (compose profili dev, MCP_DEV_HOSTS=mcp-demo). */
 import { expect, test } from "@playwright/test"
 
@@ -12,11 +12,12 @@ test("REST API: OpenAPI → bağla → onay → dene → asistan kullanır", asy
   const name = `İK REST ${info.project.name} ${Date.now().toString(36)}`
   const cleanup: (() => Promise<unknown>)[] = []
   try {
-    await page.goto("/mcp")
-    await page.getByRole("button", { name: "Bağlantı ekle" }).first().click()
+    await page.goto("/tools")
+    await page.getByRole("button", { name: "Araç ekle" }).click()
     const dialog = page.getByRole("dialog")
     await dialog.getByRole("button", { name: /^REST API/ }).click()
     await dialog.getByLabel("Bağlantı adı").fill(name)
+    await dialog.getByText("OpenAPI belgem var").click() // uçlar belgeden; varsayılan "Kendim ekleyeceğim"
     await dialog.getByRole("textbox", { name: "OpenAPI adresi" }).fill("http://mcp-demo:8000/rest/openapi.json")
     await dialog.getByRole("button", { name: "İşlemleri göster" }).click()
     const ops = dialog.getByRole("region", { name: "İşlemler" })
@@ -29,17 +30,23 @@ test("REST API: OpenAPI → bağla → onay → dene → asistan kullanır", asy
     await snap(page, info, "95-rest-api-onizleme")
     await dialog.getByRole("button", { name: "Bağla", exact: true }).click()
     await expect(page.getByText(/REST API bağlandı/)).toBeVisible()
+    // Bağlanınca ayrıntı paneli açılır: seçilen uçlar orada, DELETE alınmadı
+    const panel = page.getByRole("dialog", { name, exact: true })
+    const endpoints = panel.getByRole("list", { name: "Uçlar" })
+    await expect(endpoints).toContainText("/izin/{personel_no}")
+    await expect(endpoints).not.toContainText("DELETE")
 
     const list = (await (await page.request.get("/api/mcp/connections")).json()) as { id: string; name: string }[]
     const conn = list.find((c) => c.name === name)!
     cleanup.push(() => page.request.delete(`/api/mcp/connections/${conn.id}`, { headers: CSRF }))
     approveMcp(conn.id)
 
-    await page.goto("/mcp?tab=connections")
-    const row = page.getByRole("list", { name: "Bağlantılar" }).getByRole("listitem").filter({ hasText: name })
+    await page.goto("/tools")
+    const row = page.getByRole("list", { name: "Bağladıkların" }).getByRole("listitem").filter({ hasText: name })
     await expect(row).toContainText("REST API")
-    await row.getByRole("button", { name: `${name} bağlantısını dene` }).click()
-    const tryDialog = page.getByRole("dialog")
+    await row.getByRole("button").click()
+    await panel.getByRole("button", { name: "Dene", exact: true }).click()
+    const tryDialog = page.getByRole("dialog", { name: `${name}: dene` })
     await tryDialog.getByLabel("Girdi (JSON)").fill('{"personel_no": "1001"}')
     await tryDialog.getByRole("button", { name: "Çalıştır" }).click()
     await expect(tryDialog.locator("pre")).toContainText('"kalan_gun": 14')

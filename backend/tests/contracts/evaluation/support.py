@@ -31,26 +31,39 @@ async def eval_side(kind: str, app_engine, owner_engine) -> Side:
     if kind == "sahte":
         side = fake_side()
         side.world.team_ids[side.acme] = TEAM
-        heading, filename, content = PASSAGE
-        side.world.eval_passages[side.acme] = [Passage(uuid4(), filename, (heading,), content)]
+        await set_passages(side, [PASSAGE])
         return side
     owner = async_sessionmaker(owner_engine)
     a = await _seed_tenant(owner, f"deger-{uuid4().hex[:8]}")
     b = await _seed_tenant(owner, f"deger-{uuid4().hex[:8]}")
-    heading, filename, content = PASSAGE
     async with tenant_session(owner, a["tenant"]) as s:
         await s.execute(text("UPDATE tenants SET litellm_team_id = :m WHERE id = :t"), {"t": a["tenant"], "m": f"team-{a['tenant']}"})
-        doc = uuid4()
-        await s.execute(text("INSERT INTO documents (id, tenant_id, collection_id, filename, mime_type, object_key, "
-                             "status) VALUES (:id, :t, :c, :f, 'text/markdown', :k, 'ready')"),
-                        {"id": doc, "t": a["tenant"], "c": a["collection"], "f": filename, "k": f"{doc}/{filename}"})
-        await s.execute(text("INSERT INTO chunks (tenant_id, collection_id, document_id, document_version, ordinal, "
-                             "content, heading_path, embedding) VALUES (:t, :c, :d, 1, 0, :content, :h, "
-                             "array_fill(0.1::real, ARRAY[1024])::vector)"),
-                        {"t": a["tenant"], "c": a["collection"], "d": doc, "content": content, "h": [heading]})
     dbos = RecordingDbos()
     pg, sessions = pg_scope(app_engine, dbos)
-    return Side("postgres", pg, a["tenant"], b["tenant"], sessions=sessions, collection=a["collection"], dbos=dbos)
+    side = Side("postgres", pg, a["tenant"], b["tenant"], sessions=sessions, collection=a["collection"], dbos=dbos)
+    await set_passages(side, [PASSAGE])
+    return side
+
+
+async def set_passages(side: Side, passages: list[tuple[str, str, str]], *, ready: bool = True) -> None:
+    """acme koleksiyonunun içeriğini değiştirir: (başlık, dosya adı, metin) başına tek parçalı bir doküman.
+    `ready=False`: doküman henüz işleniyor (sahte `Library` onu hiç göstermez)."""
+    if side.fake:
+        side.world.eval_passages[side.acme] = [Passage(uuid4(), f, (h,), c) for h, f, c in passages if ready]
+        return
+    async with tenant_session(side.sessions, side.acme) as s:
+        await s.execute(text("DELETE FROM chunks WHERE tenant_id = :t"), {"t": side.acme})
+        await s.execute(text("DELETE FROM documents WHERE tenant_id = :t"), {"t": side.acme})
+        for heading, filename, content in passages:
+            doc = uuid4()
+            await s.execute(text("INSERT INTO documents (id, tenant_id, collection_id, filename, mime_type, object_key, "
+                                 "status) VALUES (:id, :t, :c, :f, 'text/markdown', :k, :s)"),
+                            {"id": doc, "t": side.acme, "c": side.collection, "f": filename, "k": f"{doc}/{filename}",
+                             "s": "ready" if ready else "processing"})
+            await s.execute(text("INSERT INTO chunks (tenant_id, collection_id, document_id, document_version, "
+                                 "ordinal, content, heading_path, embedding) VALUES (:t, :c, :d, 1, 0, :content, :h, "
+                                 "array_fill(0.1::real, ARRAY[1024])::vector)"),
+                            {"t": side.acme, "c": side.collection, "d": doc, "content": content, "h": [heading]})
 
 
 def fake_probe(side: Side, assistants: FakeAssistantGateway | None = None) -> RunsAssistantProbe:

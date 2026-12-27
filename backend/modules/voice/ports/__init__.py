@@ -19,6 +19,7 @@ from modules.voice.ports.core import ItemResult as ItemResult
 from modules.voice.ports.core import LexiconSource as LexiconSource
 from modules.voice.ports.core import LexiconStore as LexiconStore
 from modules.voice.ports.core import Marked as Marked
+from modules.voice.ports.core import RateLimiter as RateLimiter
 from modules.voice.ports.core import Reading as Reading
 from modules.voice.ports.core import SynthesisEntry as SynthesisEntry
 from modules.voice.ports.core import SynthesisLog as SynthesisLog

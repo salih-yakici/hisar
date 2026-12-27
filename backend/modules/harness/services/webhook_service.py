@@ -4,7 +4,8 @@ Notifier istek / işçi içinde teslim kaydını açar; teslim işi kayıtla ayn
 gönderim beklenmez). Deliverer webhook-worker'daki iş akışının adımıdır: bir deneme yapar, sonucu yazar ve tekrar
 gerekiyorsa bekleme süresini döner (`webhook_retries`, üstel geri çekilme; beklemeyi iş akışı dayanıklı uykuyla
 yapar). Son denemede de düşerse adresin art arda hata sayacı artar, eşikte adres askıya alınır. Bildirim hatası
-çalıştırmayı hiçbir zaman bozmaz.
+çalıştırmayı hiçbir zaman bozmaz. Aynı durum bir adrese bir kez bildirilir (kaynak anahtarı): kurtarılan iş yarım kalan
+bildirimi güvenle yineler.
 """
 from __future__ import annotations
 
@@ -38,7 +39,8 @@ class WebhookNotifier:
             if run_webhook is not None and run_webhook not in targets:
                 targets = [*targets, run_webhook]
             for webhook_id in targets:
-                await self._hooks.add_delivery(tenant_id, webhook_id, event, webhook.payload(run, event))
+                await self._hooks.add_delivery(tenant_id, webhook_id, event, webhook.payload(run, event),
+                                               webhook.run_source(run))
         except (AppError, OSError) as exc:      # bildirim çalıştırmayı bozmaz
             log.warning("webhook.enqueue_failed", extra={"error": type(exc).__name__})
 

@@ -13,7 +13,16 @@ from hisar_core.digest import canonical_digest
 from hisar_core.resource_access import effective_groups
 from modules.connections.contract import ConnectionStatus
 from modules.evaluation.contract import EvalCase, tool_matches
-from modules.studio.contract import BUILTIN_TOOLS, INFO, WARNING, Definition, Issue, IssueKind, IssueTarget
+from modules.studio.contract import (
+    BUILTIN_TOOLS,
+    INFO,
+    WARNING,
+    Definition,
+    Issue,
+    IssueKind,
+    IssueTarget,
+    write_connections,
+)
 
 # Ajanın kendi araçları (bağlı sistem değil): değerlendirme beklentisinde katalogda aranmaz
 AGENT_TOOLS = frozenset({*BUILTIN_TOOLS, "read_skill", "ask_assistant", "sub_task", "search_tools", "run_code",
@@ -87,12 +96,13 @@ def _connection_issues(add: _Add, d: Definition, state: TenantState, own_groups:
 
 
 def _write_issues(add: _Add, d: Definition, state: TenantState) -> None:
-    live = [state.connections[s] for s in d.mcp if s in state.connections and
+    chosen = write_connections(d)            # asistanın yazmaya açtığı sistemler (ARC)
+    live = [state.connections[s] for s in chosen if s in state.connections and
             state.connections[s].status == ConnectionStatus.APPROVED]
     writable = {t for c in live for t in c.write_tools}
-    if d.mcp_write and d.mcp and not writable:
-        add(IssueKind.WRITE_TOOLS_GONE, ",".join(d.mcp),
-            "Onaylı yazma açık ama seçili bağlantılarda açık yazma aracı kalmadı")
+    if chosen and not writable:
+        add(IssueKind.WRITE_TOOLS_GONE, ",".join(chosen),
+            "Onaylı yazma açık ama yazması açık bağlantılarda açık yazma aracı kalmadı")
     if d.api_write == "auto":
         for tool in d.api_auto_tools:
             if tool not in writable:

@@ -38,7 +38,9 @@ class CallLog(Protocol):
     """Sesli görüşme kaydı (RLS; SES S6, S6b): üst veri, turlar ve (varsa) analiz işi aynı transaction'da."""
 
     async def record(self, tenant_id: UUID, actor: str, call: CallSummary, call_id: UUID | None = None,
-                     status: str = "none", key_sealed: str | None = None, job: Job | None = None) -> UUID: ...
+                     status: str = "none", key_sealed: str | None = None, job: Job | None = None) -> UUID:
+        """Aynı kurumda aynı `call_id` ikinci kez gelirse var olan kayıt kalır; tur ve iş de yazılmaz (CY2 K2)."""
+        ...
 
     async def pending(self, tenant_id: UUID, call_id: UUID) -> PendingAnalysis | None:
         """Analiz bekliyorsa (durum `pending`, metin silinmemiş) girdisi; değilse None."""

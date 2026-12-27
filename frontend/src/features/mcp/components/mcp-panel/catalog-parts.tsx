@@ -261,7 +261,7 @@ function SystemPreview({
                   onClick={onShowConnections}
                   className="text-primary underline-offset-2 hover:underline"
                 >
-                  {t("Bağlantılarım")}
+                  {t("Listede göster")}
                 </button>
               </p>
             )}
@@ -282,7 +282,10 @@ function SystemPreview({
 export function VendorMark({ card }: { card: { vendor: string; logo?: string | null } }) {
   if (!card.logo)
     return (
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary font-semibold">
+      <span
+        aria-hidden
+        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary font-semibold"
+      >
         {card.vendor.slice(0, 1)}
       </span>
     )

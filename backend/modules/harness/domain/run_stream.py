@@ -65,6 +65,18 @@ class OpenAIChunks:
         return b"data: [DONE]\n\n"
 
 
+def chunk_payloads(raw: bytes) -> list[dict[str, Any]]:
+    """`OpenAIChunks` parçalarının JSON gövdeleri (çalıştırma API'si kendi olaylarına çevirir)."""
+    out: list[dict[str, Any]] = []
+    for line in raw.decode("utf-8", errors="replace").splitlines():
+        if line.startswith("data: ") and line[6:].strip() != "[DONE]":
+            try:
+                out.append(json.loads(line[6:]))
+            except ValueError:
+                continue
+    return out
+
+
 class AgentProtocolParts:
     def __init__(self) -> None:
         self._run_id, self._message_id = str(uuid.uuid4()), f"run-{uuid.uuid4().hex}"

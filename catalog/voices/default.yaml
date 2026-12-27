@@ -2,6 +2,9 @@
 # Yeni hazır ses: örnek kayıt samples/<ad>.wav (ses tasarımıyla üretilmiş yapay ses ya da rızası alınmış kayıt) +
 # bu biçimde bir dosya: sample: samples/<ad>.wav, engine_voice: hp-<ad> ("hv" öneki kurum seslerinin), gender:
 # female | male. Örnek ilk kullanımda modelin ses kayıt defterine yüklenir; adım adım: docs/planlar/SES.md › Hazır sesler.
+# Bu ses örneksizdir: model her istekte başka konuşmacı üretir. Ses tasarlamada aday üretir, dış ses API'sinde aynen
+# kalır; sesli görüşmede kullanılmaz, yerine görüşme sesi (duru) konuşur (GSS). Örneksiz hazır ses yalnız bu olabilir
+# (açılış denetimi: modules/voice/domain/voices.py::for_family).
 id: default
 name: Varsayılan
 description: Modelin kendi sesi; kayıt gerektirmez.

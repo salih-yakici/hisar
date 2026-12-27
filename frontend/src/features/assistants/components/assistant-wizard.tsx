@@ -32,6 +32,7 @@ import { LifecycleStrip } from "@/features/assistants/components/lifecycle-strip
 import { StepBasics, StepKnowledge } from "./wizard/step-basics"
 import { StepBehavior, type GuardSlot } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
+import type { ToolSource } from "./wizard/tools-section"
 import { StepEvaluate } from "./wizard/step-evaluate"
 import { StepTry, Summary } from "./wizard/step-try"
 import {
@@ -73,6 +74,8 @@ type WizardProps = {
   evaluation?: (draft: AssistantDraft | null) => ReactNode
   /** Yeni asistanda başlangıcı (sıfırdan / şablon) değiştir: seçim ekranına döner */
   onChangeStart?: () => void
+  /** Yetenekler › Araçlar: yeni araç bağlama ve sistem sağlığı (rota verir, ARC) */
+  toolSource?: ToolSource
   /** Kod çalıştırma bu kurulumda açık mı (/auth/me features.code_exec; rota verir — DP) */
   codeExecAvailable?: boolean
   /** Web tarayıcısı bu kurulumda açık mı (/auth/me features.browser; TA) */
@@ -105,6 +108,7 @@ function WizardBody({
   actions,
   guard,
   evaluation,
+  toolSource,
   codeExecAvailable = true,
   browserAvailable = false,
   browserNoDomains = false,
@@ -323,6 +327,7 @@ function WizardBody({
             <StepCapabilities
               form={form}
               self={assistant?.slug}
+              toolSource={toolSource}
               codeExecAvailable={codeExecAvailable}
               browserAvailable={browserAvailable}
               browserNoDomains={browserNoDomains}

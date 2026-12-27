@@ -125,7 +125,7 @@
   "Şartlar": "Requirements",
   "tutuyor": "met",
   "tutmuyor": "not met",
-  "Kuralı MCP › Kurallar'dan, ölçümü asistanın Değerlendirme adımından tamamla.": "Add the rule under MCP › Rules and the evaluation in the assistant's Evaluation step.",
+  "Kuralı Araçlar › Kurallar'dan, ölçümü asistanın Değerlendirme adımından tamamla.": "Add the rule under Tools › Rules and the evaluation in the assistant's Evaluation step.",
   "Asistana git": "Go to assistant",
   "Onaylayana not (isteğe bağlı)": "Note for the approver (optional)",
   "Yeniden iste": "Request again",

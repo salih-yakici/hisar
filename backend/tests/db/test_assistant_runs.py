@@ -279,6 +279,7 @@ async def test_value_counts_done_work_and_writes(app_engine, tenants):
 
     from modules.harness.adapters.pg_action_approvals import PgActionApprovals
     from modules.harness.adapters.pg_pending_actions import PgPendingActions
+    from modules.harness.domain.four_eyes import NETWORK_CODE
     from modules.platform.adapters.pg_audit import PgAuditLog
 
     acme = tenants["acme"]["tenant"]
@@ -293,6 +294,7 @@ async def test_value_counts_done_work_and_writes(app_engine, tenants):
     for approve in (True, True, False):
         action = await pending.propose(acme, "u-1", "kd-a", "jira", "createJiraIssue", {}, 900)
         await pending.decide(acme, action.id, "u-1", "kd-a", approve=approve)
+    await pending.record_auto(acme, "u-1", "kd-a", *NETWORK_CODE)          # ağa çıkan kod yazma değil (CY2 Y6)
     async with tenant_session(sessions, acme) as s:
         (row,) = [r for r in await PgAssistantRunRepository(s, acme).value(TODAY - timedelta(days=1), TODAY, timezone=TZ)
                   if r["assistant_slug"] == "kd-a"]

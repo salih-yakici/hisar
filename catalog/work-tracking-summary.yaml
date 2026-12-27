@@ -5,6 +5,7 @@ description: >-
   Jira, Linear ya da Asana'daki açık, geciken ve bu hafta bitecek işleri ekip ve kişi bazında özetler; istersen
   Excel ya da PDF rapor üretir. Haftalık otonom görev olarak kurulabilir.
 category: Proje yönetimi
+listed: false                 # SGT: vitrinde gösterilmez; kurulmuş asistanlar ve eval-setup çalışır
 document_types: [Jira kayıtları, Linear kayıtları, Asana görevleri]
 example_questions:
   - Bu hafta geciken işleri sorumlularıyla listele.

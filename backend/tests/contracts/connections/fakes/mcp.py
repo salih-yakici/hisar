@@ -9,6 +9,8 @@ from hisar_core.errors import AppError
 from modules.connections.contract import (
     ConnectionKind,
     ConnectionStatus,
+    Health,
+    HealthStatus,
     IdentityMode,
     McpConnection,
     ProvisionStatus,
@@ -52,6 +54,9 @@ class FakeMcp:
 
     async def get(self, connection_id):
         return self._mine().get(connection_id)
+
+    async def lock(self, connection_id):
+        return await self.get(connection_id)
 
     async def create(self, slug, name, catalog_slug, url, hosting, server_name, created_by, context=None,
                      kind=ConnectionKind.MCP, identity_mode=IdentityMode.TENANT, user_server_name=None, auth=None):
@@ -128,6 +133,14 @@ class FakeMcp:
 
     async def set_note(self, connection_id, note):
         self._change(connection_id, review_note=note)
+
+    async def set_health(self, connection_id, health):
+        self._change(connection_id, health=replace(health, checked_at=now(), source=None))
+
+    async def forget_auth_failure(self, connection_id):
+        c = await self.get(connection_id)
+        if c is not None and c.health.status == HealthStatus.AUTH_FAILED:
+            self._change(connection_id, health=Health())
 
     async def set_context(self, connection_id, context):
         self._change(connection_id, context=context)

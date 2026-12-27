@@ -32,6 +32,7 @@ AGENT_ERRORS = {
     "validation_error": 422, "config_invalid": 422, "assistant_archived": 409, "installation_needs_config": 409,
     "mcp_action_not_found": 404, "mcp_action_expired": 410, "mcp_action_decided": 409,
     "background_run_limit": 429, "run_not_found": 404, "run_not_waiting": 409,      # /v1/runs (görev koşusu)
+    "idempotency_key_reused": 422,
 }
 
 

@@ -27,6 +27,7 @@ const pendingAction = (a: TaskApproval | undefined): ChatPendingAction => ({
   arguments: a?.arguments ?? {},
   expires_at: a?.expires_at ?? "",
   four_eyes: a?.four_eyes ?? false,
+  outcome_unknown_before: a?.outcome_unknown_before,
 })
 
 /** Döküm → sohbetin cevap / etkinlik biçimi (Playground'un bileşenleri aynen kullanılır). */

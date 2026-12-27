@@ -6,15 +6,22 @@ sürümünün sonuç şeması ve bekleme ifadeleri. HTTP'ye özgü olan (oturum,
 Redis) router'da; görünüm bilet gövdesini ve görüşmenin süresini döner.
 
 Genel sohbet bileti (GSA; `general_ticket`): genel asistanın kurum ayarı her istekte sunucudan
-(`AssistantCatalog.general_settings`); ses kanalı tanımda değil, `VoiceChannel()` varsayılanı (hazır ses).
+(`AssistantCatalog.general_settings`); ses kanalı tanımda değil, `VoiceChannel()` varsayılanı, sesi kurum ayarındaki ses
+(boşsa görüşme sesi `CALL_VOICE`). Ayardaki ses bilet anında genel sohbete uygun değilse (voice `unfit_for_general`,
+kurum düzeyi) ya da kişinin ses listesinde yoksa herkes için görüşme sesi (GSS şart 2) ve içeriksiz log satırı.
+
+Görüşme sesi (GSS): her bilette ses voice sözleşmesinin `call_voice` sorusundan geçer — örneksiz hazır ses (istek
+başına başka konuşmacı) görüşmede görüşme sesiyle konuşur. Asistan ve telefon biletinde başka düşüş yok: kişiye açık
+olmayan ses 403, kanal kapalı 409 (GSS şart 3).
 
 Telefon bileti (TEL, ADR-106; `PhoneTicketService`): arayan kişisizdir. Numara kurumdan önce çözülür; asistan kurumun
 işleminde kimlikle ve yayın sürümüyle okunur (var olan studio okuma yolları), kısıtı görünüm kendisi denetler.
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID
 
 from apps.shared.views.ports import ViewScope
@@ -33,7 +40,9 @@ from modules.studio.contract import (
     WaitPhraseSource,
     can_use,
 )
-from modules.voice.contract import CallChannel, PhoneDirectory, Speech
+from modules.voice.contract import CALL_VOICE, CallChannel, PhoneDirectory, Speech, VoiceUnfitReason
+
+log = logging.getLogger("hisar.voice")
 
 
 @dataclass(frozen=True)
@@ -60,12 +69,13 @@ class VoiceTicketService:
         if assistant.published_version is None:
             raise AppError("assistant_not_published", 409,
                            "Asistan henüz yayınlanmadı; sesli denemek için önce yayınla")
-        # Asistanın sesi kişiye açık olmalı (YT3 K9): yedeğe (varsayılan ses) düşmez, görüşme açılmaz
+        async with self._scope(tenant_id) as uow:
+            voice = replace(voice, voice=await uow.voices.call_voice(voice.voice))     # örneksiz → görüşme sesi
+            tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+        # Asistanın sesi kişiye açık olmalı (YT3 K9): yedeğe (görüşme sesi) düşmez, görüşme açılmaz (GSS şart 3)
         if not await self._speech.usable(identity, voice.voice):
             raise AppError("voice_not_allowed", 403, "Bu asistanın sesi senin grubuna açık değil; yöneticinden sesin "
                                                      "erişimini ya da asistanın sesini değiştirmesini iste")
-        async with self._scope(tenant_id) as uow:
-            tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
         if tenant is None or team is None:
             raise AppError("tenant_not_active", 403, "Kurum hesabı hazır değil")
         key = await self._keys.fresh_key(tenant_id, team, tenant.slug, principal.subject, principal.groups,
@@ -76,10 +86,10 @@ class VoiceTicketService:
 
     async def general_ticket(self, principal: Principal, identity: ApiKeyIdentity) -> VoiceTicket:
         """Genel sohbette sesli görüşme (GSA). Sıra: sohbet izni (403) → genel asistan kurumda kapalı (403) →
-        `voice_call` kapalı (409) → ses kişiye açık mı (403) → kurum hazır mı (403) → anahtar; ret dallarında anahtar
-        basılmaz. Biletin hiçbir alanı istekten gelmez: kurum ve kişi `principal`'dan, `assistant` `GENERAL_SLUG`,
-        sürüm boş, sonuç şeması yok. Süre: varsayılan ses kanalının 10 dakikası ile kurumun
-        `voice_call_max_minutes` değerinin küçüğü."""
+        `voice_call` kapalı (409) → kurum hazır mı (403) → anahtar; ret dallarında anahtar basılmaz. Ses reddi yok:
+        kullanılamayan ses görüşme sesine düşer (GSS). Biletin hiçbir alanı istekten gelmez: kurum ve kişi
+        `principal`'dan, ses kurum ayarından, `assistant` `GENERAL_SLUG`, sürüm boş, sonuç şeması yok. Süre:
+        varsayılan ses kanalının 10 dakikası ile kurumun `voice_call_max_minutes` değerinin küçüğü."""
         principal.require(Perm.CHAT_USE)
         tenant_id = principal.tenant_id
         settings = (await self._catalog.general_settings(tenant_id)).settings
@@ -88,14 +98,18 @@ class VoiceTicketService:
         if not settings.voice_call:
             raise AppError("voice_channel_off", 409, "Genel sohbette sesli görüşme kapalı; Ayarlar › Asistanlar › "
                                                      "Genel asistan'dan aç")
-        voice = VoiceChannel()
-        if not await self._speech.usable(identity, voice.voice):
-            raise AppError("voice_not_allowed", 403, "Genel sohbetin sesi senin grubuna açık değil; yöneticinden "
-                                                     "sesin erişimini iste")
+        chosen = settings.voice or CALL_VOICE
         async with self._scope(tenant_id) as uow:
+            unfit = await uow.voices.unfit_for_general(chosen)
             tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
         if tenant is None or team is None:
             raise AppError("tenant_not_active", 403, "Kurum hesabı hazır değil")
+        if unfit is None and chosen not in {v.id for v in await self._speech.voices(identity)}:
+            unfit = VoiceUnfitReason.RESTRICTED        # kurum düzeyinde uygun, kişinin listesinde değil (şart 2)
+        if unfit is not None and chosen != CALL_VOICE:
+            log.warning("voice.general_voice_fallback",
+                        extra={"tenant_id": str(tenant_id), "voice_id": chosen, "reason": unfit.value})
+        voice = VoiceChannel(voice=chosen if unfit is None else CALL_VOICE)
         key = await self._keys.fresh_key(tenant_id, team, tenant.slug, principal.subject, principal.groups,
                                          manager=principal.can(Perm.CONTENT_VIEW_ALL))
         return await _ticket(self._phrases, tenant_id, GENERAL_SLUG, None, None, voice, key,
@@ -136,6 +150,8 @@ class PhoneTicketService:
         voice = published.definition.voice
         if voice is None:
             raise AppError("voice_channel_off", 409, "Bu asistanda ses kanalı kapalı")
+        async with self._scope(tenant_id) as uow:                  # örneksiz → görüşme sesi (GSS)
+            voice = replace(voice, voice=await uow.voices.call_voice(voice.voice))
         caller = ApiKeyIdentity("", tenant_id, team, None, {"purpose": PHONE_PURPOSE, "user_groups": [],
                                                             "user": f"phone:{route.number_id}"})
         if not can_use(manager=False, groups=(), grants=assistant.grants) or not await self._speech.usable(

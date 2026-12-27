@@ -10,7 +10,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.resource_access import Level
-from modules.studio.contract import Assistant, EmbedSettings, clean_settings, require_level
+from modules.studio.contract import Assistant, EmbedSettings, clean_settings, require_level, write_connections
 from modules.studio.contract.avatar import MAX_UPLOAD_BYTES, UPLOAD, clean_preset
 from modules.studio.domain.assistant import found
 from modules.studio.ports import StudioScope
@@ -83,7 +83,7 @@ class AssistantAppearanceService:
                 raise AppError("assistant_not_published", 409, "Gömmek için önce asistanı yayınla")
             if settings.enabled and settings.environment == "test" and assistant.test_version is None:
                 raise AppError("environment_empty", 409, "Test ortamında sürüm yok; önce teste yayınla")
-            if settings.write_enabled and not assistant.definition.mcp_write:
+            if settings.write_enabled and not write_connections(assistant.definition):
                 # Pencerede yazma yalnızca asistanda onaylı yazma açıksa (ADR-046); kurumun bilinçli kararı
                 raise AppError("validation_error", 422, "Pencerede yazma için asistanda onaylı yazma açık olmalı")
             await uow.embeds.save(assistant_id, settings)

@@ -22,7 +22,10 @@ from modules.evaluation.domain.checks import flat_steps
 
 SUGGEST_ROLE = "strong"          # model rolü (kural 3)
 PATTERN_FIELDS_MAX = 3           # araç çağrısından önerilen en çok argüman örüntüsü
-SUGGEST_MIN_CHARS = 120          # bundan kısası tek başına soru taşımaz (başlık, tek satır); kısa madde yeter
+SUGGEST_MIN_CHARS = 120          # düz metinde aranan uzunluk: kısası tek başına soru taşımaz; kısa madde yeter
+# Düz metin yokken (tablo, dipnotlu metin, kısa parça) isteme girebilecek en kısa parça: "Kod | Ad" gibi satırı eler.
+# Yalnızca uzunluğu ölçer (tablo çizgileri ve boşluk dahil), soru taşıyıp taşımadığını değil. Ölçülmedi, önerilen değer.
+SUGGEST_FLOOR_CHARS = 40
 
 
 @dataclass(frozen=True)

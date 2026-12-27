@@ -24,6 +24,7 @@ from modules.harness.domain.assistant import (
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.citations import repair_citations
 from modules.harness.domain.grounding import ungrounded, web_limit_reached
+from modules.harness.domain.run import failed_output
 from modules.harness.domain.run_stream import Encoder
 from modules.harness.domain.web_search import LIMIT_NOTE
 from modules.harness.ports import Library
@@ -32,12 +33,38 @@ log = logging.getLogger("hisar.agent")
 DELEGATE_ANSWER_MAX = 6000          # alt asistan cevabının üst asistana giden kısmı (karakter)
 
 
-class EmptyAnswerError(AppError):
-    """Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050). Koşu izi kayda geçsin diye sonucu taşır."""
+class RunError(AppError):
+    """Hatayla biten koşunun hatası; o ana kadarki sonucu (adımlar, koşu izi) kayda geçsin diye taşır."""
+
+    def __init__(self, code: str, status: int, message: str, result: AgentResult,
+                 details: list[dict[str, str]] | None = None) -> None:
+        super().__init__(code, status, message, details)
+        self.result = result
+
+
+class EmptyAnswerError(RunError):
+    """Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050)."""
 
     def __init__(self, result: AgentResult) -> None:
-        super().__init__("empty_answer", 502, "Asistan şu an cevap üretemedi; biraz sonra tekrar dene.")
-        self.result = result
+        super().__init__("empty_answer", 502, "Asistan şu an cevap üretemedi; biraz sonra tekrar dene.", result)
+
+
+def after_write(exc: Exception, result: AgentResult) -> RunError:
+    """Yazma yapılmış ya da cevapsız kalmış koşunun hatası (CY2 Y7): kod ve durum aynı kalır; istemci isteği
+    kendiliğinden yinelemez, `details` içindeki `write` satırı ne olduğunu söyler. Kurumun kendi ret metnine söz
+    eklenmez. Beklenmeyen hata da bu bilgiyle `internal_error` olur (asıl hata `__cause__`'ta)."""
+    if isinstance(exc, RunError):
+        error = exc
+    elif isinstance(exc, AppError):
+        error = RunError(exc.code, exc.status, exc.message, result, exc.details)
+    else:
+        error = RunError("internal_error", 500, "Beklenmeyen bir hata oluştu", result)
+    issue, said = ("no_reply", "Sistemden cevap gelmedi, işlem yapılmış olabilir") if result.unknown_write else (
+        "done", "İşlem yapıldı")
+    if {"field": "message", "issue": "tenant"} not in error.details:
+        error.message = f"{error.message.rstrip('. ')}. {said}; yeniden istemeden önce hedef sistemden kontrol et."
+    error.details, error.no_retry = [*error.details, {"field": "write", "issue": issue}], True
+    return error
 
 
 def step_out(s: Step) -> dict[str, Any]:
@@ -96,7 +123,8 @@ def completion(model: str, result: AgentResult) -> dict[str, Any]:
                                    **({"via": list(a.via)} if a.via else {}),
                                    **({"catalog": a.catalog} if a.catalog else {}),
                                    **({"title": a.title} if a.title else {}),
-                                   **({"four_eyes": True} if a.four_eyes else {})}}
+                                   **({"four_eyes": True} if a.four_eyes else {}),
+                                   **({"outcome_unknown_before": True} if a.outcome_unknown_before else {})}}
                if (a := result.pending_action) else {}),
             **({"action": {"id": str(d.id), "status": d.status}} if (d := result.decision) else {}),
         },
@@ -184,6 +212,11 @@ def trace_event(result: AgentResult, kind: str, data: dict[str, Any]) -> None:
         result.turn_limited = True
     if len(result.trace) < TRACE_MAX:
         result.trace.append({"k": kind, **data})
+
+
+def error_output(exc: AppError, model: str) -> dict[str, Any] | None:
+    """Yükselen hatanın kayda geçecek çıktısı: koşunun yapılmış adımları (CY2)."""
+    return failed_output(completion(model, exc.result)["metadata"]["steps"]) if isinstance(exc, RunError) else None
 
 
 def error_body(exc: AppError) -> dict[str, Any]:

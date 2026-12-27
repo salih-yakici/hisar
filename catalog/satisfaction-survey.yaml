@@ -4,6 +4,7 @@ name: Memnuniyet anketi
 description: 'Müşteriyle kısa sesli memnuniyet anketi yapar: katılım onayı, 1–10 puan ve nedeni, tekrar aranma isteği ve
   uygun gün. Sonuçlar görüşme sonucu olarak kaydedilir; kurumun sistemi webhook ve API ile alır.'
 category: Müşteri hizmetleri
+listed: false                 # SGT: vitrinde gösterilmez; kurulmuş asistanlar ve eval-setup çalışır
 document_types: []
 example_questions:
 - Görüşmeyi başlat ve anketi yap.

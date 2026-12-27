@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { useFocusReturn } from "@/hooks/use-focus-return"
 
 /** Onayın izlediği istek: TanStack Query mutasyonunun bu alt kümesi. */
 interface ConfirmMutation {
@@ -44,6 +45,7 @@ export function ConfirmDialog({
   showError = true,
   cancelLabel,
   children,
+  onCloseAutoFocus,
 }: {
   title: ReactNode
   description?: ReactNode
@@ -63,8 +65,11 @@ export function ConfirmDialog({
   cancelLabel?: ReactNode
   /** Açıklamanın altındaki ek içerik (gerekçe alanı, liste …) */
   children?: ReactNode
+  /** Kapanınca odak açan öğeye döner; açan düğme işlemle kalkıyorsa çağıran `preventDefault` ile odağı kendisi verir */
+  onCloseAutoFocus?: (e: Event) => void
 }) {
   const { t } = useTranslation()
+  const focus = useFocusReturn()
   const [ownOpen, setOwnOpen] = useState(false)
   const [run, setRun] = useState<{ pending: boolean; error: unknown }>({ pending: false, error: null })
   const open = controlledOpen ?? ownOpen
@@ -90,7 +95,14 @@ export function ConfirmDialog({
   return (
     <AlertDialog open={open} onOpenChange={(next) => !pending && change(next)}>
       {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
-      <AlertDialogContent>
+      <AlertDialogContent
+        // `trigger` varsa odağı Radix döndürür
+        onOpenAutoFocus={trigger ? undefined : focus.onOpenAutoFocus}
+        onCloseAutoFocus={(e) => {
+          onCloseAutoFocus?.(e)
+          if (!trigger) focus.onCloseAutoFocus(e)
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
           {description && (

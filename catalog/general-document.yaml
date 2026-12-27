@@ -3,6 +3,7 @@ version: 4
 name: Doküman asistanı
 description: Yüklediğin dokümanlarda arar, cevabını kaynak numarasıyla verir. Her tür kurum dokümanı için.
 category: Genel
+listed: false                 # SGT: vitrinde gösterilmez; kurulmuş asistanlar ve eval-setup çalışır
 document_types: [Yönetmelik, Politika, Kılavuz, Rapor]
 example_questions:
   - Bu dokümanlarda hangi konular var?

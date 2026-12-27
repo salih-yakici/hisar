@@ -15,7 +15,7 @@ from modules.conversations.adapters.pg_attachments import PgAttachmentRepository
 from modules.conversations.adapters.pg_conversations import PgConversationRepository
 from modules.conversations.adapters.pg_retention import PgConversationRetentionScope
 from modules.conversations.contract import GENERAL, image_key
-from tests.fixtures.db import _alembic
+from tests.fixtures.db import _alembic, restore_head
 
 
 class Published:
@@ -96,7 +96,7 @@ async def test_downgrade_drops_image_rows_and_keeps_text(migrated, owner_engine,
         assert ids == {note.id} and "image_key" not in columns
         await owner_engine.dispose()
     finally:
-        _alembic(migrated, "upgrade", "head")
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
         async with tenant_session(sessions, acme["tenant"]) as s:
             repo = PgAttachmentRepository(s, acme["tenant"])
             await repo.delete_pending(acme["user"], note.id)

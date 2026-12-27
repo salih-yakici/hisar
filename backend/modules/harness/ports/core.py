@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
@@ -25,7 +26,8 @@ from modules.harness.contract import (
     WebhookSettings,
 )
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.run import Claimed, Run
+from modules.harness.domain.four_eyes import ActionStatus, WriteOutcome
+from modules.harness.domain.run import Claimed, Reservation, Run
 from modules.harness.domain.run_record import RunRecord
 from modules.knowledge.contract import DocumentInfo as DocumentInfo
 from modules.knowledge.contract import DocumentText as DocumentText
@@ -105,6 +107,21 @@ class PendingAction:
     arguments: dict[str, Any]
     expires_at: datetime
     thread_id: str | None = None          # sürdürülecek çalıştırma (ADR-044)
+    created_at: datetime | None = None    # öneri ne zaman yazıldı (onayda bağlantının kuruluşuyla karşılaştırılır, ARC)
+    user: str = ""                        # öneren: kart yalnız ona gösterilir (kurtarma, CY)
+    assistant_slug: str = ""
+    status: ActionStatus = ActionStatus.PENDING
+    four_eyes: bool = False
+    started: bool = False                 # dış çağrı için hak alındı (`start` ya da `record_auto`, CY)
+    automatic: bool = False               # kart değil: `record_auto`'nun yazdığı onaysız yazma
+    outcome: WriteOutcome | None = None   # başlamış çağrının sonucu (CY2); boş: sürüyor ya da bilinmiyor
+
+
+class CallStart(StrEnum):
+    """Dış çağrı hakkı (CY): bir işlem için en çok bir kez verilir."""
+    GRANTED = "granted"      # hak şimdi alındı: çağrı yapılabilir
+    ALREADY = "already"      # hak daha önce alınmış: çağrı gitmiş olabilir, yinelenmez
+    REFUSED = "refused"      # hiç başlamadı ve bu yoldan başlayamaz (onaylı değil; otomatik yolda satır bir kart)
 
 
 class PendingActions(Protocol):
@@ -125,16 +142,32 @@ class PendingActions(Protocol):
                      *, approve: bool, again: bool = False, edited: bool = False) -> PendingAction:
         """Bekleyen ve süresi geçmemiş, aynı kullanıcı + asistanın işlemi. Argümanlar silinir, dönen nesnede
         kalır. Yoksa AppError(mcp_action_not_found 404 / mcp_action_expired 410 / mcp_action_decided 409).
-        `again`: düşen arka plan koşusu kurtarılıyor — aynı karar zaten yazılmışsa yeniden yazılmaz, işlem döner.
+        `again`: düşen arka plan koşusu kurtarılıyor — aynı karar zaten yazılmışsa yeniden yazılmaz, işlem döner;
+        onayda çağrısı başlamış `failed` işlem de (CY: ikinci kurtarma; hak dolu olduğundan çağrı doğmaz).
         Dört gözlü işlem (KK-B) ikinci onay gelmeden onaylanamaz (`four_eyes_waiting` 409), düzenlenemez
         (`four_eyes_no_edit` 422); ret her zaman serbest."""
         ...
 
     async def failed(self, tenant_id: UUID, action_id: UUID) -> None: ...
 
+    async def finish(self, tenant_id: UUID, action_id: UUID, outcome: WriteOutcome) -> None:
+        """Başlamış çağrının sonucu; `status` birlikte yazılır (`done` → approved, ötekiler → failed). Tek yönlü (CY2):
+        `done` ve `error` değişmez, `no_reply` yalnız boşa yazılır ve geç gelen gerçek sonuç onun yerine geçer."""
+        ...
+
+    async def start(self, tenant_id: UUID, action_id: UUID) -> CallStart:
+        """Onaylanmış işlemin dış çağrı hakkı, çağrıdan hemen önce (CY): tek seferlik, atomik."""
+        ...
+
     async def record_auto(self, tenant_id: UUID, approver: str, assistant_slug: str, connection_slug: str,
-                          tool: str) -> None:
-        """API `auto` kipinde onaysız çalışan yazma: işlem kaydı (onaylandı) + denetim; argüman yazılmaz."""
+                          tool: str, *, thread_id: str | None = None, tool_call_id: str | None = None) -> CallStart:
+        """API `auto` kipinde onaysız çalışan yazma: çağrıdan önce işlem kaydı (onaylandı, başladı) + denetim; argüman
+        yazılmaz. (thread, çağrı) ile tekil: aynı çağrının ikinci kaydı açılmaz. Anahtarsız çağrı her zaman yeni."""
+        ...
+
+    async def unknown_before(self, tenant_id: UUID, thread_id: str, connection_slug: str, tool: str) -> bool:
+        """Thread'de bu aracın bir yazmasına cevap gelmedi ve araya insanın onayladığı, başarıyla çalışan bir işlem
+        girmedi: sonraki yazma onaysız yapılmaz, kartı uyarır (CY, CY2)."""
         ...
 
 
@@ -197,6 +230,10 @@ class FileStore(Protocol):
     async def save_generated(self, tenant_id: UUID, user: str, assistant_slug: str, name: str, data: bytes,
                              content_type: str, ttl_days: int, run_id: UUID | None = None) -> GeneratedFile: ...
 
+    async def run_files(self, tenant_id: UUID, run_id: UUID) -> list[GeneratedFile]:
+        """Koşunun teslim edilmiş, süresi dolmamış dosyaları (kurtarma, CY)."""
+        ...
+
     async def read_generated(self, key: str) -> bytes | None: ...
 
 
@@ -224,9 +261,11 @@ class RunStore(Protocol):
     async def enqueue(self, tenant_id: UUID, run_id: UUID, key_ref: str, key_alias: str | None, model: str,
                       input: dict[str, Any], key_sealed: str, files: dict[str, str], *, limit: int,
                       thread_id: UUID | None = None, command: dict[str, Any] | None = None, channel: str = "api",
-                      task_id: UUID | None = None) -> Run | None:
+                      task_id: UUID | None = None, reservation: Reservation | None = None) -> Run | None:
         """Arka plan koşusu (pending) ve DBOS işi aynı transaction'da (`run_job`, bölüm = thread). Kiracının
-        kuyruktaki + süren arka plan koşusu `limit`'e ulaştıysa None. `task_id`: otonom görevin koşusu (OT O1)."""
+        kuyruktaki + süren arka plan koşusu `limit`'e ulaştıysa None. `task_id`: otonom görevin koşusu (OT O1).
+        `reservation` (CY2): anahtar, koşu ve anahtarın yanıtı tek işlemde, sınırdan önce bakılır; anahtar daha önce
+        koşu açtıysa o koşu döner (`id` ≠ `run_id`), gövde farklıysa AppError. None dönerse anahtar ayrılmamıştır."""
         ...
 
     async def start_thread_run(self, tenant_id: UUID, run_id: UUID, thread_id: UUID, key_ref: str,
@@ -263,6 +302,10 @@ class RunStore(Protocol):
         ...
 
     async def status(self, tenant_id: UUID, run_id: UUID) -> str | None: ...
+
+    async def find(self, tenant_id: UUID, run_id: UUID) -> Run | None:
+        """İşçinin okuması, anahtarsız: kurtarılan iş koşuyu bitmiş bulursa bildirimi tamamlar (CY2)."""
+        ...
 
 
 class RunIdempotency(Protocol):
@@ -305,8 +348,10 @@ class Webhooks(Protocol):
         """Kurumun bu adresle kayıtlı ve etkin webhook'u (koşu başına webhook, H20 adım 8d)."""
         ...
 
-    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict[str, Any]) -> UUID:
-        """Teslim kaydı ve teslim işi aynı transaction'da (H17): biri yazılıp diğeri kaybolamaz."""
+    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict[str, Any],
+                           source_key: str | None = None) -> UUID | None:
+        """Teslim kaydı ve teslim işi aynı transaction'da (H17): biri yazılıp diğeri kaybolamaz. `source_key` ile aynı
+        (adres, olay, kaynak) ikinci kez yazılmaz → None (CY2)."""
         ...
 
     async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict[str, Any] | None:

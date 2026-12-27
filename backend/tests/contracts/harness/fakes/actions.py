@@ -7,10 +7,14 @@ class FakeActions:
 
     def __init__(self, world, tenant_id) -> None:
         self._rows = world.__dict__.setdefault("actions", {}).setdefault(tenant_id, {})
+        self.unknown = world.__dict__.setdefault("unknown_actions", set())
         self._rows_w = world.__dict__.setdefault("write_counts", {}).setdefault(tenant_id, {})
 
     async def get(self, action_id, *, lock=False):
         return self._rows.get(action_id)
+
+    async def unknown_before(self, action, dedupe_h):
+        return action.id in self.unknown
 
     async def set_request(self, action_id, request_id):
         from dataclasses import replace

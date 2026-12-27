@@ -17,6 +17,15 @@ const role = (over: Partial<TenantRole> = {}): TenantRole => ({
 const ADMIN = ["platform.roles.view", "platform.users.manage", "knowledge.collections.view"]
 const OWNER = [...ADMIN, "platform.roles.manage", "knowledge.collections.manage"]
 
+describe("izin etiketi", () => {
+  it("projeyi tüm kuruma açma: departman sınırını söyler, Sohbet modülünde (PPY)", () => {
+    expect(permissionLabel("conversations.projects.share_org")).toBe(
+      "Projeyi tüm kuruma aç (yalnızca görüntüleme); herkesi kapsayan bir departmanla paylaşmak bu izni gerektirmez"
+    )
+    expect(moduleOf("conversations.projects.share_org")).toBe("conversations")
+  })
+})
+
 describe("K4 arayüz karşılığı (karar sunucuda)", () => {
   it("taşınmayan izin role konamaz, çıkarılamaz", () => {
     expect(canToggle(ADMIN, "knowledge.collections.manage")).toBe(false)

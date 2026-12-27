@@ -1,7 +1,9 @@
 """ADR-048 gerçek SQL: araç kataloğu (portal yazar, ingest gömer, ajan okur ve sıralar), webhook teslim kaydı,
 arka plan koşusunun kuyruğa girmesi ve alınması (DBOS, H20 adım 7b); kiracı ayrımı."""
+import asyncio
 import uuid
 
+import anyio
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -9,13 +11,18 @@ from sqlalchemy.exc import DBAPIError
 from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
 from hisar_core.db import tenant_session
 from hisar_core.durable import make_client
+from hisar_core.errors import AppError
 from modules.connections.adapters.pg_mcp import PgMcpRepository
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.connections.contract import McpTool
 from modules.connections.workflows.tool_catalog import PgToolCatalogScope
+from modules.harness.adapters.pg_pending_actions import PgPendingActions
 from modules.harness.adapters.pg_runs import PgRunStore
 from modules.harness.adapters.pg_webhooks import PgWebhooks
+from modules.harness.domain.four_eyes import WriteOutcome
+from modules.harness.domain.run import Reservation
 from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_idempotency import PgIdempotency
 
 
 def _vec(i: int) -> list[float]:
@@ -110,6 +117,7 @@ async def test_background_run_is_queued_with_row_and_cleared_when_done(app_sessi
                               limit=1000)
     assert run.status == "queued" and run.durable
     assert await store.claim(globex, rid) is None                                          # kiracı ayrımı
+    assert (await store.find(acme, rid)).id == rid and await store.find(globex, rid) is None
     first, again = await store.claim(acme, rid), await store.claim(acme, rid)
     assert first.run.status == "running" and not first.recovered and first.files == {"a": "MQ=="}
     assert again.recovered and again.key_sealed == "v1.gizli"                             # düşen işin kurtarılması
@@ -137,6 +145,47 @@ async def test_background_run_is_queued_with_row_and_cleared_when_done(app_sessi
     async with ro_engine.connect() as conn:                                                # hisar_ro göremez
         with pytest.raises(DBAPIError):
             await conn.execute(text("SELECT key_sealed FROM runs LIMIT 1"))
+
+
+async def test_key_run_and_job_are_written_together_or_not_at_all(app_sessions, owner_engine, urls, tenants):
+    """CY2 K1: `Idempotency-Key`, koşu satırı ve iş tek işlemde. Tekrar (sınır dolu olsa da) ve yarışan istek ilk koşuyu
+    döner; sınıra takılan ya da ortada düşen istek anahtarı da bırakmaz; başka kurumun aynı anahtarı ayrıdır."""
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    client, broken = make_client(urls["app"], instances=WORKFLOW_CLASSES), make_client(urls["app"], instances={})
+    scope = f"runs.create:task:{uuid.uuid4()}"
+
+    async def enqueue(key, *, tenant=acme, limit=1000, body="h1", jobs=client):
+        rid = uuid.uuid4()
+        run = await PgRunStore(app_sessions, jobs, PgIdempotency).enqueue(
+            tenant, rid, "d" * 24, None, "assistant:x", {"messages": []}, "v1.k", {}, limit=limit,
+            reservation=Reservation(scope, key, body))
+        return run and (run.id, run.id == rid)
+
+    async def left(key):
+        async with tenant_session(app_sessions, acme) as s:
+            return (await s.execute(text("SELECT count(*) FROM idempotency_keys WHERE tenant_id = :t AND scope = :s "
+                                         "AND key = :k"), {"t": acme, "s": scope, "k": key})).scalar_one()
+
+    first, opened = await enqueue("tetik-01")
+    assert opened and await enqueue("tetik-01", limit=0) == (first, False)
+    with pytest.raises(AppError, match="idempotency_key_reused"):
+        await enqueue("tetik-01", body="h2")
+    assert (await enqueue("tetik-01", tenant=globex))[1]
+    assert await enqueue("tetik-02", limit=0) is None and await left("tetik-02") == 0
+    with pytest.raises(LookupError):                                       # iş kuyruğa giremedi: işlemin ortası
+        await enqueue("tetik-02", jobs=broken)
+    assert await left("tetik-02") == 0 and (await enqueue("tetik-02"))[1]
+    racing = await asyncio.gather(*(enqueue("tetik-03") for _ in range(4)))
+    assert len({rid for rid, _ in racing}) == 1 and sum(new for _, new in racing) == 1
+    client.destroy()
+    broken.destroy()
+    async with tenant_session(app_sessions, acme) as s:
+        stored = (await s.execute(text("SELECT response ->> 'run_id' FROM idempotency_keys WHERE tenant_id = :t "
+                                       "AND scope = :s"), {"t": acme, "s": scope})).scalars().all()
+    async with owner_engine.connect() as conn:
+        jobs = (await conn.execute(text("SELECT count(*) FROM dbos.workflow_status WHERE workflow_uuid = ANY(:ids)"),
+                                   {"ids": [f"run:{r}:start" for r in stored]})).scalar_one()
+    assert len(stored) == jobs == 3
 
 
 async def test_thread_runs_one_running_per_thread_limit_activity_and_delete(app_sessions, urls, tenants):
@@ -170,3 +219,88 @@ async def test_thread_runs_one_running_per_thread_limit_activity_and_delete(app_
     assert [r.id for r in await store.thread_runs(acme, thread, key, 10, 0)] == [queued.id]
     assert await store.enqueue(acme, uuid.uuid4(), key, None, "assistant:x", {}, "v1.k", {}, limit=1) is None
     client.destroy()
+
+
+@pytest.mark.parametrize(("status", "code"), [("cancelled", "cancelled"), ("completed", None),
+                                              ("requires_action", None), ("failed", "agent_busy")])
+async def test_closed_run_keeps_its_result_when_the_stream_drops(app_sessions, tenants, status, code):
+    """CY2 Y5: istemci koşuyu iptal edip akışı kapatır ya da sonucu yazıldıktan sonra, bildirim kuyruğa girerken kopar;
+    kopan akışın `interrupted` yazımı sonucu ve bekleyen onayı ezmez."""
+    acme, store = tenants["acme"]["tenant"], PgRunStore(app_sessions)
+    run = await store.create(acme, "c" * 24, None, "assistant:x", "running", {"messages": []})
+    action = {"type": "approve_tool_call", "action": {"id": "a1"}} if status == "requires_action" else None
+    closed = await store.update(acme, run.id, status, {"text": "sonuç"}, action, code)
+    late = await store.update(acme, run.id, "failed", {"text": ""}, error_code="interrupted")
+    assert late == closed and (late.status, late.error_code, late.required_action) == (status, code, action)
+
+
+async def test_unfinished_run_turns_its_open_writes_into_no_reply(app_sessions, urls, tenants):
+    """CY2 Y5: koşu iptal edildiğinde ya da yarım kaldığında, kendi başlattığı ve sonucu yazılmamış yazmalar aynı
+    işlemde `no_reply` olur. Biten yazma, önceki koşunun satırı ve başka hata kodu etkilenmez; geç gelen gerçek sonuç
+    `no_reply`'ın yerine geçer."""
+    acme, key = tenants["acme"]["tenant"], "f" * 24
+    client = make_client(urls["app"], instances=WORKFLOW_CLASSES)
+    store, actions = PgRunStore(app_sessions, client), PgPendingActions(app_sessions, PgAuditLog)
+
+    async def write(thread, call, outcome=None):
+        await actions.record_auto(acme, "api:x", "x", "crm", "kayit_ac", thread_id=thread, tool_call_id=call)
+        row = await actions.find(acme, thread, call)
+        if outcome:
+            await actions.finish(acme, row.id, outcome)
+        return row.id
+
+    async def outcomes(thread, *calls):
+        return [(await actions.find(acme, thread, c)).outcome for c in calls]
+
+    async def here(thread):
+        return await store.start_thread_run(acme, uuid.uuid4(), thread, key, None, "assistant:x", {"messages": []})
+
+    ends = {"iptal": ("cancelled", "cancelled"), "yarim": ("failed", "interrupted"), "hata": ("failed", "agent_busy"),
+            "bitti": ("completed", None)}
+    for name, (status, code) in ends.items():
+        thread = uuid.uuid4()
+        await write(str(thread), "eski")                                   # önceki koşunun (göçten önceki) satırı
+        run = await here(thread)
+        await write(str(thread), "acik")
+        await write(str(thread), "tamam", WriteOutcome.DONE)
+        await store.update(acme, run.id, status, error_code=code)
+        lost = "no_reply" if name in ("iptal", "yarim") else None
+        assert await outcomes(str(thread), "eski", "acik", "tamam") == [None, lost, "done"], name
+    thread = uuid.uuid4()                                                  # süreç düştü: sonraki istek bayat koşuyu kapatır
+    async with tenant_session(app_sessions, acme) as s:
+        await s.execute(text("""INSERT INTO runs (tenant_id, thread_id, key_ref, model, status, channel, created_at,
+                                                  updated_at)
+                                VALUES (:t, :th, :k, 'assistant:x', 'running', 'api', now() - interval '2 hours',
+                                        now() - interval '2 hours')"""), {"t": acme, "th": thread, "k": key})
+    late = await write(str(thread), "acik")
+    assert await here(thread) is not None and await outcomes(str(thread), "acik") == ["no_reply"]
+    await actions.finish(acme, late, WriteOutcome.DONE)
+    assert await outcomes(str(thread), "acik") == ["done"]
+    rid = uuid.uuid4()                                                     # thread'siz arka plan: thread koşunun kendisi
+    await store.enqueue(acme, rid, key, None, "assistant:x", {}, "v1.k", {}, limit=1000)
+    await store.claim(acme, rid)
+    await write(str(rid), "acik")
+    await store.update(acme, rid, "cancelled", error_code="cancelled")
+    assert await outcomes(str(rid), "acik") == ["no_reply"]
+    client.destroy()
+
+
+async def test_dropped_request_still_records_its_run_and_open_write(app_sessions, tenants):
+    """CY2 Y5 (G5): istemci kopunca Starlette isteği anyio ile iptal eder; sonraki her bekleme de iptal olur. Koşunun
+    durumu ve açık yazmasının sonucu yine yazılır."""
+    acme, thread = tenants["acme"]["tenant"], uuid.uuid4()
+    store, actions = PgRunStore(app_sessions), PgPendingActions(app_sessions, PgAuditLog)
+    run = await store.start_thread_run(acme, uuid.uuid4(), thread, "f" * 24, None, "assistant:x", {})
+    await actions.record_auto(acme, "api:x", "x", "crm", "kayit_ac", thread_id=str(thread), tool_call_id="acik")
+
+    async def request():
+        try:
+            await asyncio.sleep(3600)
+        finally:
+            await store.update(acme, run.id, "cancelled", error_code="cancelled")
+    async with anyio.create_task_group() as group:
+        group.start_soon(request)
+        await asyncio.sleep(0)
+        group.cancel_scope.cancel()
+    assert await store.status(acme, run.id) == "cancelled"
+    assert (await actions.find(acme, str(thread), "acik")).outcome == "no_reply"

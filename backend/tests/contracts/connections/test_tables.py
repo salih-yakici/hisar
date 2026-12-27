@@ -17,7 +17,9 @@ onaylı bağlantı, yazma araçları, bağımlılık uyarısı), conversations (
   kurallar, REST tanımı, OAuth istemcisi ve bağlı hesaplar da gider;
 - kurallar kurumun sırasıyla, yeni kural sona; güncellemede sıra korunur; kuralın bağlantı adı bağlantı kimliğinden;
 - grup yolu ve alt yolları yalnızca kullanır listesinde sayılır ve temizlenir (tek kademe); `sole_use` kullanır listesi
-  yalnızca o ağaçtan olanlar; `granted` tam eşleşme, ada göre sıralı.
+  yalnızca o ağaçtan olanlar; `granted` tam eşleşme, ada göre sıralı;
+- sağlık `unknown` başlar; başka kurum göremez, yazamaz; işlem tanımı değiştiyse ya da aynı durum yeni yazıldıysa
+  yazım etkisiz (ARC).
 """
 from __future__ import annotations
 
@@ -32,7 +34,16 @@ import pytest
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from modules.connections.adapters.pg_tables import PgConnectionsTables
-from modules.connections.contract import Condition, McpLookup, McpTool, ToolRule, ToolRuleLookup
+from modules.connections.contract import (
+    Condition,
+    Health,
+    HealthSource,
+    HealthStatus,
+    McpLookup,
+    McpTool,
+    ToolRule,
+    ToolRuleLookup,
+)
 from modules.connections.domain.api_tools import manual_operation
 from modules.connections.domain.oauth import OAuthClient
 from tests.contracts.connections.support import READ, WRITE, code, made
@@ -239,6 +250,38 @@ async def test_api_connection_repository(scope):
             assert (info.auth, info.auth_name, info.has_secret) == ("none", None, False)
             await t.mcp.delete(c.id)                                           # REST tanımı bağlantıyla gider
             assert await t.api_connections.get(c.id) is None and await t.api_connections.operations(c.id) == []
+
+
+async def test_health(scope):
+    slow = Health(HealthStatus.SLOW, "timeout", 3200, source=HealthSource.CHECK)
+    ok = Health(HealthStatus.OK, None, 40, source=HealthSource.USE)
+    seen, other = OPS
+    async with made(scope) as m:
+        c = await m.new(kind="api")
+        async with tables(scope, scope.acme) as t:
+            await t.api_connections.create(c.id, "none", None, None, "manual", None, None, OPS)
+            assert (await t.mcp.get(c.id)).health == Health()                               # henüz denenmedi
+            assert await t.api_connections.operations_health(c.id) == {o.name: Health() for o in OPS}
+        async with tables(scope, scope.globex) as t:                           # başka kurum: görünmez, etkisiz
+            await t.mcp.set_health(c.id, slow)
+            assert await t.api_connections.record_health(c.id, seen, slow, every_s=0) is False
+            assert await t.api_connections.operations_health(c.id) == {}
+        async with tables(scope, scope.acme) as t:
+            assert (await t.mcp.get(c.id)).health == Health()
+            await t.mcp.set_health(c.id, slow)
+            assert await t.api_connections.record_health(c.id, seen, slow, every_s=0) is True
+        async with tables(scope, scope.acme) as t:
+            got = (await t.mcp.get(c.id)).health
+            assert (got.status, got.reason, got.latency_ms, got.source) == ("slow", "timeout", 3200, None)
+            assert got.checked_at is not None
+            health = await t.api_connections.operations_health(c.id)
+            assert replace(health[seen.name], checked_at=None) == slow and health[other.name] == Health()
+            for stale in (replace(seen, path="/eski/{no}"), replace(seen, method="post"), replace(seen, params=()),
+                          replace(seen, body={"type": "object"}), replace(seen, name="yok")):
+                assert await t.api_connections.record_health(c.id, stale, ok, every_s=0) is False
+            assert await t.api_connections.record_health(c.id, seen, slow, every_s=60) is False     # aynı durum, yeni
+            assert await t.api_connections.record_health(c.id, seen, ok, every_s=60) is True        # durum değişti
+            assert (await t.api_connections.operations_health(c.id))[seen.name].source == "use"
 
 
 async def test_group_references(scope):

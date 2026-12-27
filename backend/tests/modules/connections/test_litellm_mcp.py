@@ -1,4 +1,5 @@
 """LiteLLMMcp: sunucu etkisiz kurulur, araçlar protokol ucundan (readOnlyHint), takım izni tam liste."""
+import asyncio
 import json
 
 import httpx
@@ -152,6 +153,24 @@ async def test_update_credentials_keeps_server_inert():
     assert seen["body"]["transport"] == "http"
 
 
+async def test_every_registration_uses_the_contract_timeout(monkeypatch):
+    """CY2: geçidin kaydı ile harness'ın üst sınırı tek sabitten; biri değişince öteki geride kalmaz."""
+    from modules.connections.adapters import litellm_mcp
+    from modules.connections.domain.oauth import OAuthClient
+    monkeypatch.setattr(litellm_mcp, "MCP_CALL_TIMEOUT_S", 17)
+    sent = []
+
+    def handler(r):
+        sent.append(json.loads(r.content)["timeout"])
+        return httpx.Response(201, json={})
+    gw = _gw(handler)
+    client = OAuthClient("https://as", "https://as/authorize", "https://as/token", "dcr", "cid", None, ("read",))
+    await gw.create_server("s", "hx", "https://mcp/", "none", None, "x")
+    await gw.update_credentials("s", "hx", "https://mcp/", "none", None, "x")
+    await gw.create_oauth_server("s", "hx", "https://mcp/", client, None, "x")
+    assert sent == [17, 17, 17]
+
+
 async def test_oauth_server_is_inert_authorization_code():
     """ADR-072: kullanıcı başına OAuth sunucusu etkisiz kurulur; istemci bilgisi geçide (yenileme için)."""
     from modules.connections.domain.oauth import OAuthClient
@@ -215,3 +234,40 @@ async def test_list_as_user_without_token_is_auth_required():
     with pytest.raises(AppError) as exc:
         await _gw(handler).list_tools_as("hx_jira_k", "srv-o", "kc-sub")
     assert exc.value.code == "mcp_user_auth_required"
+
+
+def _listing(outcome, key="hx_ik"):
+    def handler(r):
+        body = json.loads(r.content)
+        if body.get("method") == "tools/list":
+            meta = {"_meta": {"litellm.ai/server_outcomes": {key: outcome}}} if outcome else {}
+            return httpx.Response(200, json=_rpc(body, {**meta, "tools": []}))
+        return httpx.Response(200, json=_rpc(body, INIT)) if body.get("method") == "initialize" else httpx.Response(202)
+    return handler
+
+
+@pytest.mark.parametrize(("outcome", "expected"), [
+    ({"status": "ok", "tool_count": 0}, "ok"), ({"status": "auth_required", "http_status": 401}, "auth_required"),
+    ({"status": "upstream_error", "http_status": 403}, "auth_required"), ({"status": "timeout"}, "timeout"),
+    ({"status": "upstream_error", "http_status": 500}, "upstream_error"), ({"status": "internal"}, "internal")])
+async def test_probe_returns_the_gateway_outcome(outcome, expected):
+    probe = await _gw(_listing(outcome)).probe("hx_ik", 5)
+    assert probe.outcome == expected and probe.latency_ms >= 0
+
+
+@pytest.mark.parametrize("handler", [_listing(None), _listing({"status": "ok"}, key="baska"),
+                                     lambda r: httpx.Response(503)])
+async def test_probe_without_outcome_is_unmeasured(handler):
+    """D9: sonuç kaydı yoksa boş liste "çalışıyor" sayılmaz; geçidin düşmesi sunucunun durumu değildir."""
+    with pytest.raises(AppError) as e:
+        await _gw(handler).probe("hx_ik", 5)
+    assert e.value.code == "mcp_unreachable"
+
+
+async def test_probe_timeout_is_unmeasured():
+    async def slow(_):
+        await asyncio.sleep(5)
+        return httpx.Response(200)
+    with pytest.raises(AppError) as e:
+        await _gw(slow).probe("hx_ik", 0.05)
+    assert e.value.code == "mcp_unreachable"

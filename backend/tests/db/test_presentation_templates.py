@@ -9,11 +9,12 @@ from dataclasses import replace
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import make_engine, tenant_session
 from modules.docgen.adapters.pg_templates import PgTemplateRepository
 from modules.docgen.ports import NewTemplate, object_key
-from tests.fixtures.db import _alembic, _url, seed_general_link, seed_presentation_template
+from tests.fixtures.db import _alembic, _url, restore_head
 
 INVENTORY = {"roles": {"cover": 0, "title_body": 1}, "fonts": ["Calibri"]}
 SHA = "a" * 64
@@ -148,8 +149,8 @@ async def test_migration_round_trips(migrated, owner_engine, app_sessions, pair,
             assert (await conn.execute(text("SELECT to_regclass('presentation_templates')"))).scalar() is None
             assert (await conn.execute(text("SELECT to_regclass('web_search_usage')"))).scalar() is not None
         await owner_engine.dispose()
-    finally:
-        _alembic(migrated, "upgrade", "head")
+    finally:                                              # göç turu paylaşılan tohumun satırlarını düşürdü (test_rls)
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
     async with owner_engine.connect() as conn:
         row = (await conn.execute(text(
             "SELECT c.relrowsecurity AND c.relforcerowsecurity, "
@@ -159,6 +160,3 @@ async def test_migration_round_trips(migrated, owner_engine, app_sessions, pair,
     await owner_engine.dispose()
     assert tuple(row) == (True, 1, True)
     await _seed(app_sessions, pair[0])                                             # yeniden kurulan tablo çalışır
-    for seeded in tenants.values():                       # göç turu paylaşılan tohumun satırlarını düşürdü (test_rls)
-        await seed_presentation_template(app_sessions, seeded["tenant"])
-        await seed_general_link(app_sessions, seeded["tenant"])

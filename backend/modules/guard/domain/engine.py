@@ -7,6 +7,7 @@ kararı akış sonunda gelir, harness aracı yalnızca hatasız akışta çalı�
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from modules.guard.contract import Category, Pack, RuleAction, RuleResult, Rules, Side, Topic, evaluate_rules
@@ -34,6 +35,12 @@ class Judgement:
     """Yargıcın kararı: tespit edilen kategoriler ve konu kimlikleri (yalnızca sorulanlar sayılır)."""
     categories: frozenset[Category]
     topics: frozenset[str]
+
+
+def merged(judgements: Sequence[Judgement]) -> Judgement:
+    """Aynı metnin pencerelerinin kararları: birinde bulunan, metinde bulunmuştur."""
+    return Judgement(frozenset[Category]().union(*(j.categories for j in judgements)),
+                     frozenset[str]().union(*(j.topics for j in judgements)))
 
 
 def rule_pass(effective: Effective, pack: Pack, text: str, side: Side) -> RulePass:

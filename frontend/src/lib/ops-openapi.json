@@ -294,6 +294,21 @@
             "title": "Mcp Write",
             "type": "boolean"
           },
+          "mcp_write_connections": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Write Connections"
+          },
           "model": {
             "maxLength": 40,
             "minLength": 1,
@@ -592,6 +607,30 @@
           "p95_ms"
         ],
         "title": "HealthDayOut",
+        "type": "object"
+      },
+      "HowItWorksStepOut": {
+        "description": "Kartın \"Nasıl çalışır\" satırı (SGT); `optional`: kullanıcı isterse yapılan adım.",
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "optional": {
+            "title": "Optional",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "note",
+          "optional"
+        ],
+        "title": "HowItWorksStepOut",
         "type": "object"
       },
       "LogoutOut": {
@@ -2894,6 +2933,17 @@
             "title": "Category",
             "type": "string"
           },
+          "data_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Note"
+          },
           "definition": {
             "$ref": "#/components/schemas/DefinitionIO"
           },
@@ -2924,6 +2974,31 @@
             },
             "title": "Example Questions",
             "type": "array"
+          },
+          "how_it_works": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HowItWorksStepOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "How It Works"
+          },
+          "listed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listed"
           },
           "name": {
             "title": "Name",

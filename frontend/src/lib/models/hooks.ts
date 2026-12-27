@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { modelsQueryOptions, availableModelsQueryOptions } from "@/lib/models/api"
 import type { components } from "@/lib/api-types.gen"
 import type { ModelRole, AvailableModel } from "@/lib/models/api"
+import { GENERAL_ASSISTANT_ROLE, reasoningSpecFor, type ReasoningSpec } from "@/lib/models/reasoning"
 import { apiServices } from "@/lib/models/services"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { tenantQueryOptions } from "@/lib/tenant-limits/api"
@@ -20,6 +21,12 @@ export function useAvailableModels(): AvailableModel[] {
 
 /** Aynı liste, yükleniyor / hata ayrımıyla (Gelişmiş alanlar: liste yüklenmeden değerlere dokunulmaz, MAY). */
 export const useAvailableModelsQuery = () => useQuery(availableModelsQueryOptions)
+
+/** Genel sohbetin modelinin düşünme yeteneği (RE); yoksa ya da bilinmiyorsa null. */
+export function useGeneralReasoningSpec(): ReasoningSpec | null {
+  const models = useAvailableModelsQuery().data
+  return reasoningSpecFor(models, GENERAL_ASSISTANT_ROLE) ?? null
+}
 
 /** Asistanın model alanı: rol adı (`models.toml`); ekranda rol değil modelin adı görünür (MAY). */
 type AssistantModel = components["schemas"]["DefinitionIO"]["model"]

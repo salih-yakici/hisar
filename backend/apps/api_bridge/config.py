@@ -1,8 +1,8 @@
 """api-bridge ayarları (ADR-051): müşterinin REST API'sini MCP sunucusu olarak sunar.
 
-Veritabanına uygulama rolüyle (hisar_app, RLS) bağlanır, yalnızca api_connections / api_operations okur. Dış istek
-yalnızca çıkış vekilinden (mcp-egress; iç / özel adresleri o reddeder) — istemci ortamdaki vekil ayarına güvenmez,
-vekili açıkça kullanır.
+Veritabanına kendi süreç kullanıcısıyla (hisar_svc_api_bridge, RLS) bağlanır: bağlantıyı ve uçlarını okur, yalnızca
+ucun sağlık sütunlarını (`api_operations.health*`, ARC) yazar. Dış istek yalnızca çıkış vekilinden
+(mcp-egress; iç / özel adresleri o reddeder) — istemci ortamdaki vekil ayarına güvenmez, vekili açıkça kullanır.
 """
 from functools import lru_cache
 

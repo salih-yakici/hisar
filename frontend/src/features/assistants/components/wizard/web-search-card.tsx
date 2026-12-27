@@ -5,7 +5,8 @@
 import { Link } from "@tanstack/react-router"
 import { useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { CheckRow } from "@/features/assistants/components/wizard/wizard-parts"
+import { GlobeIcon } from "lucide-react"
+import { ToolRow } from "@/features/assistants/components/wizard/tool-row"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { WEB_SEARCH_TOOL } from "@/lib/web-search/api"
 import { useWebSearchSettings } from "@/lib/web-search/hooks"
@@ -27,7 +28,8 @@ export function WebSearchCard({ form, installed = false }: { form: Form; install
       shouldValidate: form.formState.isSubmitted,
     })
   return (
-    <CheckRow
+    <ToolRow
+      icon={GlobeIcon}
       id="wz-web-search"
       title={t("İnternette ara")}
       help={t("İnternette arar; cevapta kaynak adresini gösterir.")}
@@ -65,6 +67,6 @@ export function WebSearchCard({ form, installed = false }: { form: Form; install
           </Link>
         </InlineError>
       )}
-    </CheckRow>
+    </ToolRow>
   )
 }

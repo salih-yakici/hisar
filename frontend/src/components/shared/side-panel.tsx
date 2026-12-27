@@ -1,4 +1,5 @@
-import type { ReactNode } from "react"
+import { useRef } from "react"
+import type { ReactNode, RefObject } from "react"
 import { cn } from "cn"
 
 import {
@@ -33,6 +34,7 @@ export function SidePanel({
   side = "right",
   trigger,
   className,
+  returnFocus,
   children,
 }: {
   open: boolean
@@ -42,13 +44,23 @@ export function SidePanel({
   side?: "right" | "left"
   trigger?: ReactNode
   className?: string
+  /** Açılırken odakta öğe yoksa (önceki panel aynı anda kapandı) kapanınca odağın döneceği düğme */
+  returnFocus?: RefObject<HTMLElement | null>
   children: ReactNode
 }) {
+  // `trigger` yokken Radix odağı geri vermez: açılırken odakta olan öğe (ör. liste satırı) saklanır, kapanınca ona döner
+  const opener = useRef<HTMLElement | null>(null)
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
       <SheetContent
         side={side}
+        onOpenAutoFocus={() => {
+          const active = document.activeElement
+          opener.current =
+            active instanceof HTMLElement && active !== document.body ? active : (returnFocus?.current ?? null)
+        }}
+        onCloseAutoFocus={() => !trigger && opener.current?.focus()}
         className={
           plain
             ? className

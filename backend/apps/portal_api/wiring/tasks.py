@@ -55,10 +55,9 @@ def _live_steps(checkpointers: TenantCheckpointers) -> Callable[[UUID, str], Awa
     return steps
 
 
-def get_action_approvals(scope: PgTenantScope = Depends(get_scope),
-                         tasks: TaskService = Depends(get_task_service)) -> ActionApprovalsService:
-    """Asistan işlemine dört göz (KK-B): istek, durum, onaylanınca görev koşusunu sürdürme."""
-    return ActionApprovalsService(scope, tasks.resume_after_second)
+def get_action_approvals(scope: PgTenantScope = Depends(get_scope)) -> ActionApprovalsService:
+    """Asistan işlemine dört göz (KK-B): istek, durum, ikinci onay."""
+    return ActionApprovalsService(scope)
 
 
 def get_task_autonomy(scope: PgTenantScope = Depends(get_scope)) -> TaskAutonomyService:

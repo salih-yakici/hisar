@@ -81,6 +81,18 @@ def auto_approved(channel: Channel, api_write: str, auto_tools: tuple[str, ...],
     return channel == Channel.API and api_write == "auto" and tool in auto_tools
 
 
+def planner_sees_results(channel: Channel, *, embed: bool, task_level: int, api_write: str,
+                         auto_tools: tuple[str, ...], plan_approval: bool) -> bool:
+    """Planlayıcı bu turun araç sonuçlarını görür mü (GNS, security şart 2). Görmez: onaysız yazabilen koşuda (görev
+    kademesi 3 ve üstü; API'de `auto` kipi ve seçili araç), çünkü adım metni belgedeki talimattan doğabilir ve onay
+    kartı yoktur; plan onayı açık gömülü pencerede, çünkü kart adım metnini ziyaretçiye gösterir."""
+    if channel == Channel.TASK and task_level >= AUTONOMOUS:
+        return False
+    if channel == Channel.API and api_write == "auto" and auto_tools:
+        return False
+    return not (embed and plan_approval)
+
+
 # Tarayıcı (TA): görevde de (yazmalar kademe kurallarıyla onaylı); gömülü pencerede yok — sitenin anonim ziyaretçisi
 # kurum adına tarayıcı sürmez
 BROWSER_CHANNELS = frozenset({"portal", "preview", "eval", "api", "task"})

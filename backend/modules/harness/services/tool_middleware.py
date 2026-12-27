@@ -22,6 +22,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from typing import Any, Protocol, cast
 
 from langchain.agents.middleware import AgentMiddleware, ToolCallRequest
@@ -39,6 +40,7 @@ from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.file_quota import FileQuota
+from modules.harness.domain.four_eyes import NoReplyError, UnansweredWriteError
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import SharedSessions
@@ -68,6 +70,9 @@ class ApprovalScope:
     prefix: str
     slug: str
     claimed: list[str]
+    # Bu yürütmede cevapsız kalan (bağlantı, araç) çiftleri: görevde o araç onaya düşer (CY2 G3); zincir boyunca tek
+    unanswered: set[tuple[str, str]] = field(default_factory=set[tuple[str, str]])
+    since: datetime = field(default_factory=lambda: datetime.now(UTC))   # yürütmenin başı: öncesi artık sürmüyor
 
 
 @dataclass(frozen=True)
@@ -297,6 +302,15 @@ def step_detail(caller: CallerKey, output: str, started: float, limit: int = STE
     return {"output": output[:limit], "duration_ms": round((time.monotonic() - started) * 1000)}
 
 
+async def _reply(call: Awaitable[Any], limit_s: float, *, write: bool) -> Any:
+    try:
+        return await asyncio.wait_for(call, timeout=limit_s)
+    except (TimeoutError, NoReplyError) as exc:
+        if write:
+            raise UnansweredWriteError from exc
+        raise
+
+
 class ToolSteps(AgentMiddleware):
     """Yürütme sonucunun adımı: süre sınırı, hata türü, kayıt kipi, adım + akış olayı, araç sonucu sözleşmesi."""
 
@@ -322,7 +336,7 @@ class ToolSteps(AgentMiddleware):
             output, ok, error = f"Araç başarısız: Bilinmeyen araç: {name}", False, "failed"
         else:
             try:
-                response = await asyncio.wait_for(handler(request), timeout=limit_s)
+                response = await _reply(handler(request), limit_s, write=binding is not None and binding.write)
                 output, ok = str(response.content) if isinstance(response, ToolMessage) else str(response), True
             except ToolError as exc:
                 output, ok = f"Araç başarısız: {exc}", False
@@ -332,6 +346,8 @@ class ToolSteps(AgentMiddleware):
                     message = web_step_message(str(exc))
             except TimeoutError:
                 output, ok, error = f"Araç başarısız: {int(limit_s)} sn içinde yanıt vermedi", False, "timeout"
+            except UnansweredWriteError:
+                raise                                # sonucu bilinmeyen yazma: adımını yazma katmanı yazar (CY2)
             except AppError as exc:                  # alt servis (rag, MCP geçidi) hatası: döngü sürer
                 output, ok = f"Araç başarısız: {exc.message}", False
                 error = "unreachable" if exc.code == "mcp_unreachable" else "failed"

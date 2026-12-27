@@ -408,7 +408,7 @@ GET  /files/{id}                          → 200 dosya (her zaman ek olarak)   
 DELETE /chat/attachments/{id}             → 204 (yalnızca gönderilmemiş ek)
 GET  /conversations[?assistant_id=|collection_id=|kind=general|project_id=]  → [{id, target_kind, target_id,
                                                        target_name, title, message_count, created_at, updated_at,
-                                                       project_id}]
+                                                       project_id, project_name, project_lost}]
                                                        (kendi, en yeni önce, 50; süzgeçsiz: hepsi)
 GET  /conversations/{id}                  → {conversation, messages[{role, content, sources[], created_at}]}
 DELETE /conversations/{id}                → 204          DELETE /conversations → {deleted}
@@ -450,8 +450,8 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   sohbete bağlı koleksiyonlarla asistandaki kuralla hesaplanır, kapalıysa boştur. Konuşma kimliği kalıcı çalışma
   alanının anahtarıdır (ADR-053; asistan sohbetiyle aynı).
 - En çok bir süzgeç (`assistant_id`, `collection_id`, `kind`, `project_id`); birden çoğu 422 `validation_error`.
-  `project_id`: kendi kişisel projenin sohbetleri (KPA; başkasının projesi 404 `project_not_found`, kurumda projeler
-  kapalıysa 403 `projects_disabled`). `project_id` alanı proje dışı sohbette `null`.
+  `project_id`: o projedeki kendi sohbetlerin (KPA, PPY; projeye erişimin yoksa 404 `project_not_found`, kurumda
+  projeler kapalıysa 403 `projects_disabled`). `project_id` alanı proje dışı sohbette `null`.
 - Süzgeçsiz liste Sohbet ekranının geçmişidir; `target_name` asistan / koleksiyon adı ya da "Genel asistan".
 - `message` biçiminde geçmiş sunucudan gelir (son 19 ileti + yeni soru; agent-service token bütçesiyle
   pencereler); `conversation_id` yoksa yeni konuşma açılır (başlık ilk sorudan). Soru + cevap (+ kaynaklar)
@@ -461,53 +461,118 @@ DELETE /conversations/{id}                → 204          DELETE /conversations
   `not_found`. Konuşma `conversation_messages_max` iletiye ulaşınca `conversation_full` (409).
 - API anahtarı ve gömülü pencere durumsuz kalır (OpenAI uyumlu; geçmişi istemci yollar).
 
-### Kişisel projeler (KPA, ADR-110; yalnızca portal)
+### Kişisel projeler (KPA, ADR-110; paylaşım PPY, Ek 1; yalnızca portal)
 
 Kullanıcının genel sohbette açtığı kendi projeleri: ad ve kalıcı talimat; projenin sohbetleri genel sohbette o
-talimatla çalışır. Uygulama conversations modülünde (`modules/conversations/services/projects.py`; şemalar
-`portal_api/api/conversations/schemas.py`). İzin `conversations.chat.use` (serviste `actor.require`).
+talimatla çalışır. Sahibi projeyi kişilerle, gruplarla ya da bütün kurumla paylaşır. Uygulama conversations modülünde
+(`modules/conversations/services/projects.py`, `project_shares.py`; şemalar `portal_api/api/conversations/schemas.py`,
+`project_schemas.py`). İzin `conversations.chat.use` (serviste `actor.require`).
 
 ```
 GET    /projects                 → [ProjectOut]          (kendi, en son güncellenen önce)
 POST   /projects                 {name, instructions?}  → 201 ProjectOut        (Idempotency-Key)
 GET    /projects/{id}            → ProjectOut
-PATCH  /projects/{id}            {name?, instructions?} (en az biri)  → ProjectOut
-DELETE /projects/{id}            → 204                   (proje ve sohbetleri; geri alınamaz)
+PATCH  /projects/{id}            {name?, instructions?, version?} (en az bir alan)  → ProjectOut
+DELETE /projects/{id}            → 204                   (proje ve sahibin sohbetleri; geri alınamaz)
 
-ProjectOut = {id, name, instructions, conversation_count, created_at, updated_at}
+GET    /projects/{id}/prompts              → [ProjectPromptOut]            (eklenme sırasıyla)
+POST   /projects/{id}/prompts              {name, body}  → 201 ProjectPromptOut
+PATCH  /projects/{id}/prompts/{prompt_id}  {name?, body?, version?} (en az bir alan)  → ProjectPromptOut
+DELETE /projects/{id}/prompts/{prompt_id}  → 204
+
+GET    /projects/shared?scope=shared|org   → {items: [ProjectCardOut], truncated}     (başkalarının; en çok 200)
+POST   /projects/share-candidates          {query}  → {people: [{user_id, email}], groups: [yol]}
+GET    /projects/{id}/shares               → ProjectSharesOut                          (yalnızca sahip)
+PUT    /projects/{id}/shares               {version, users[{user_id, level}], groups[{path, level}], everyone}
+                                           → ProjectSharesOut                          (yalnızca sahip; listenin tamamı)
+DELETE /projects/{id}/shares/me            → 204                                       (paylaşımdan ayrıl)
+
+ProjectOut = {id, name, instructions, conversation_count, created_at, updated_at,
+              access: owner | edit | view, owner_email?, sharing?: {users, groups, everyone}, can_leave, version}
+ProjectPromptOut = {id, name, body, created_at, updated_at, version}
+ProjectCardOut = {id, name, summary, owner_email, access, can_leave, updated_at}
+ProjectSharesOut = {version, users[{user_id, email, level}], groups[{path, level}], everyone}      level: view | edit
 ```
 
-- **Gizlilik:** proje yalnızca sahibine görünür; kurum yöneticisi dahil başka kullanıcının, başka kurumun ya da olmayan
-  proje 404 `project_not_found`; 403 varlığı sızdırırdı. Kurum kullanıcısı olmayan kimlik 403 `forbidden`.
+- **Gizlilik ve yetki:** erişim tek kuraldan: sahip > düzenleyen > görüntüleyen; kişi, grup (üst gruba verilen alt
+  gruplara iner) ve bütün kurum satırlarından en geniş olan geçerli. Görüntüleyen projeyi ve prompt'ları okur;
+  düzenleyen adı, talimatı ve prompt'ları yazar; paylaşım ve silme yalnızca sahibin. Görüp yetkisi yetmeyen 403
+  `forbidden`. Erişimi olmayan (kurum yöneticisi dahil), başka kurumun ya da olmayan proje aynı 404
+  `project_not_found`; 403 varlığı sızdırırdı. Kurum kullanıcısı olmayan kimlik 403 `forbidden`.
 - **Kurum kısıtı:** kişi başına sayı `projects_per_user` (önerilen varsayılan 20); dolunca `POST` 409
-  `project_limit_reached`. **0 = projeler kurumda kapalı:** beş uç da 403 `projects_disabled`; veri silinmez, kısıt
-  açılınca projeler geri gelir. Talimat uzunluğu `project_instructions_chars` (önerilen 4.000; tavan 4.000, şema
-  tavanı da 4.000); aşan talimat 422 `validation_error`. Ad 1–80 karakter (boşluklar sadeleşir), aşarsa 422.
+  `project_limit_reached`. **0 = projeler kurumda kapalı:** bütün proje uçları 403 `projects_disabled`; veri silinmez,
+  kısıt açılınca projeler geri gelir. Talimat uzunluğu `project_instructions_chars` (önerilen 20.000; tavan 20.000, şema
+  tavanı da 20.000); aşan talimat 422 `validation_error`. Ad 1–80 karakter (boşluklar sadeleşir), aşarsa 422.
+- **Hazır prompt'lar (PPY, ADR-110 Ek 1):** proje sayfasında saklanan ad (1–80) + metin; kişi seçince yazma kutusuna
+  gelir, kendiliğinden gönderilmez, sistem istemine girmez. Okumak görüntüleme, yazmak düzenleme yetkisi ister
+  (proje görünmüyorsa 404 `project_not_found`); prompt bu projede değilse 404 `project_prompt_not_found`.
+  Projedeki sayı `project_prompts_max` (önerilen 20, aralık 0–50); dolunca ya da 0 iken `POST` 409 `project_prompt_limit_reached`, var olanlar kalır
+  (eşzamanlı eklemeler proje başına sıralanır). Metin en çok kurumun `chat_message_max_chars`'ı (şema tavanı 100.000),
+  aşarsa 422 `validation_error`; değişmeyen metin düşürülen sınıra takılmaz. Kayıtta koruma denetiminden geçmez,
+  iletiyle gönderilince geçitte denetlenir. Denetim kaydında (`project.prompt_created`, `project.prompt_updated`,
+  `project.prompt_deleted`) yalnızca kimlikler, kişi ve metin uzunluğu.
+- **Paylaşım (PPY, ADR-110 Ek 1):**
+  - `project_shares_max` (önerilen 50, aralık 0–200) kişi ve grup satırlarını sayar; bütün kurum sayılmaz. **0 = paylaşım
+    kapalı:** paylaşım uçları ve arama proje aranmadan 403 `project_sharing_disabled`, paylaşımla gelen kişi 404; satırlar
+    silinmez, açılınca geri gelir. Projeler kapalıysa bütün uçlar 403 `projects_disabled`.
+  - `PUT` listenin tamamını yazar; `version` zorunlu (eksikse 422, güncel değilse 409 `project_conflict`). Bulunamayan kişi
+    ya da grup 422 `validation_error`, `details` = `{field: "users.<i>" | "groups.<i>", issue: "not_found"}` (başka
+    kurumun kişisi ile hiç olmayan aynı yanıtı alır); sınır, yinelenen özne ve sahibin kendisi `{field: "shares", issue:
+    "too_many" | "duplicate" | "owner"}`. Yalnızca yeni eklenen özneler aranır, sınır yalnızca yeni özne eklenince bakılır.
+  - Bütün kuruma (yalnızca görüntüleme) açmak `conversations.projects.share_org` ister (yoksa 403 `forbidden`); kapatmak ve
+    açıkken öteki satırları değiştirmek istemez.
+  - `scope=shared` kişiye ya da grubuna verilenler, `scope=org` bütün kuruma açılanlar; kendi projelerin ikisinde de yok.
+    `summary` talimatın ilk satırı (en çok 200 karakter). `scope` zorunlu.
+  - `sharing` yalnızca sayıdır; kimlerle paylaşıldığı yalnızca sahibin listesinde. Paylaşım yoksa ya da kapalıysa `null`.
+    `owner_email` yalnızca başkasının projesinde.
+  - Ayrılma yalnızca kişiye doğrudan verilen satırı siler (`can_leave`); grubuyla ya da bütün kurumla gelen 403 `forbidden`.
+  - Arama: e-postanın `@` öncesi ve grup adı, 2–100 karakter, en çok 10 kişi (kendisi hariç) ve 10 grup; joker karakter yok.
+    `@` öncesi 2 karakterden kısaysa kişi dönmez (`a@`).
+    Metin gövdede gider ve loglanmaz. Kişi başına dakikada `project_share_search_per_minute`, aşarsa 429 `rate_limited`.
+  - Denetim kaydı: `project.shared` (özne kimliği ya da grup yolu, eski ve yeni yetki), `project.org_opened`,
+    `project.org_closed`, `project.left`; e-posta ve proje adı yok.
+- **Sürüm kilidi:** talimat, ad ve paylaşım yazmaları ile ayrılma `version`'ı artırır; prompt'un kendi `version`'ı var.
+  İstekteki `version` güncel değilse 409 `project_conflict`. `version` verilmese de yazma, isteğin başında okunan sürüme
+  bağlıdır: koruma denetimi sürerken araya giren değişiklik ezilmez, yetkisi kalkan kişi yazamaz.
 - **Talimatın koruması (security KPA §3):** talimat sistem istemine girer ve geçit sistem iletisini yargılamaz; bu
   yüzden kayıtta (`POST` ve talimatı değişen `PATCH`) kurumun varsayılan koruma profiliyle, girdi tarafında denetlenir
   (Koruma › Etkinlik'te görünür). Boş talimat ve yalnızca ad değişikliği denetlenmez. Uygulanan engelde 400
   `content_blocked` (`details`: `rule`, `side` = `input`; kurumun ret metni varsa ileti odur ve `{field: "message",
   issue: "tenant"}`); izle kipindeki "engellenirdi", işaret ve yönlendirme kaydı engellemez. Maskelenen talimat maskeli
-  saklanır ve yanıtta maskeli döner. Koruma servisine ulaşılamazsa ya da yargıç denetleyemediyse 503
-  `guard_service_unavailable`; metin uzunluğu 422 `guard_text_too_long`, profil yoksa 404 `guard_profile_not_found`
-  (aktarılan kodlar). Denetimden sonra saklanacak (maskeli) metin de `project_instructions_chars`'ı aşarsa 422
-  `validation_error`. Ret ve kesintide hiçbir şey yazılmaz; denetim veritabanı işlemi dışında beklenir, yazma
-  işleminde kurum kısıtı, sahiplik ve sayı yeniden doğrulanır (eşzamanlı açmalar kişi başı kilitle sıralanır). Talimat ve ad loglanmaz; denetim kaydında
-  (`project.created`, `project.updated`, `project.deleted`) yalnızca kimlik, kişi ve sayılar (talimat uzunluğu,
-  silinen sohbet sayısı).
+  saklanır ve yanıtta maskeli döner. Kural denetimi metnin tamamına bir kez, anlam denetimi (yargıç) metnin tamamına
+  6.000 karakterlik örtüşen pencerelerle bakar (20.000 karakterde dört paralel çağrı, docs/05 › Koruma yargıcı); tek
+  pencere bile zaman aşımı, bütçe ya da hata nedeniyle denetlenemezse kayıt 503 olur ve hiçbir şey yazılmaz. Koruma
+  servisine ulaşılamazsa ya da yargıç denetleyemediyse 503 `guard_service_unavailable`; metin uzunluğu 422
+  `guard_text_too_long`, profil yoksa 404 `guard_profile_not_found` (aktarılan kodlar). Denetimden sonra saklanacak
+  (maskeli) metin de `project_instructions_chars`'ı aşarsa 422 `validation_error`. Ret ve kesintide hiçbir şey yazılmaz;
+  denetim veritabanı işlemi dışında beklenir, yazma işleminde kurum kısıtı, yetki, sürüm ve sayı yeniden doğrulanır
+  (eşzamanlı açmalar kişi başı kilitle sıralanır). Talimat ve ad loglanmaz; denetim kaydında (`project.created`,
+  `project.updated`, `project.deleted`) yalnızca kimlik, kişi ve sayılar (talimat uzunluğu, silinen ve projesiz kalan
+  başka kişilerin sohbet sayısı).
 - **Idempotency:** `POST`'ta aynı `Idempotency-Key` ve gövdeyle tekrar yeni proje açmaz, ilkinin güncel hâlini döner;
   başka gövdeyle 422 `idempotency_key_reused`.
 - **Projede sohbet (KPA adım 4):** `POST /chat[/stream]` gövdesinde `project_id` yeni genel sohbeti o projeye
-  yazar (`conversation_id` ile birlikte 422 `validation_error`; asistan ve koleksiyon sohbetinde alan yok). Kendi
-  projen değilse 404 `project_not_found`, kurumda projeler kapalıysa 403 `projects_disabled`. Devam isteğinde proje
-  konuşmanın kendi kaydından okunur (istemciden alınmaz); talimat her turda güncel proje kaydından koşu bağlamına
-  girer (`metadata.hisar_project = {instructions}`, yalnızca portal sohbet anahtarıyla; proje adı ve kimliği
-  gönderilmez). Talimat boşsa ya da kurum projeleri kapattıysa anahtar konmaz: var olan proje sohbeti talimatsız
-  sürer, geçmişte `project_id` ile görünmeye devam eder. Proje sohbeti bugünkü saklama süresine tabidir; saklama
+  yazar (`conversation_id` ile birlikte 422 `validation_error`; asistan ve koleksiyon sohbetinde alan yok). Projeye
+  erişimin (görüntüleme yeter) yoksa 404 `project_not_found`, kurumda projeler kapalıysa 403 `projects_disabled`. Devam
+  isteğinde proje konuşmanın kendi kaydından okunur (istemciden alınmaz); yetki ve talimat her turda güncel kayıttan
+  okunur ve talimat koşu bağlamına girer (`metadata.hisar_project = {instructions, shared}`, yalnızca portal sohbet
+  anahtarıyla; proje adı, kimliği ve sahibi gönderilmez). Talimat boşsa, erişimin kalktıysa ya da kurum projeleri
+  kapattıysa anahtar konmaz: var olan proje sohbeti talimatsız sürer. Proje sohbeti bugünkü saklama süresine tabidir; saklama
   süpürücüsü projeyi silmez.
-- **Silme:** proje silinince sohbetleri, iletileri, ekleri, geri bildirimi (CASCADE) ve sohbet resimleri (işlem
-  sonrası; silinemezse süpürücü) gider — tekil sohbet silmesiyle aynı temizlik. `conversation_count` silme onayındaki
-  sayıdır. Kullanıcı kurumdan çıkarılınca projeleri de gider.
+- **`shared` işareti (PPY, ADR-110 Ek 1 madde 6):** talimat gönderilen her koşuda açıkça `true` ya da `false`. Çağıran
+  projenin sahibi değilse, düzenleme yetkisi verilmiş biri varsa ya da kayıtlı talimatı son değiştiren sahibi değilse
+  `true`; harness kişisel belleği kapatır (docs/07). Düzenleyenin ayrılması, yetkisinin, hesabının ya da grubunun
+  gitmesi işareti kaldırmaz, sahibin talimatı değiştirip kaydetmesi kaldırır. `project_shares_max = 0` iken düzenleme
+  yetkileri sayılmaz, başkasının yazdığı metin sayılır.
+- **Erişimin kalkması (PPY):** `GET /conversations` ve `GET /conversations/{id}` proje sohbetinde `project_id` ve
+  `project_name` döner. Paylaşım kalktıysa ikisi `null`, `project_lost` `true`; sohbet sürer, yeniden paylaşılınca bağ
+  geri görünür. Projesi silinen sohbette bağ da gittiği için `project_lost` `false`'tur. `projects_per_user = 0` kayıp
+  sayılmaz. Cevap beklenirken paylaşım kalkar ya da başkasının projesi silinirse cevap yine döner ve yeni sohbet projesiz
+  kaydedilir; kendi projesini silen 404 `project_not_found` alır, sohbeti kaydedilmez (akışta hata olayı).
+- **Silme:** proje silinince sahibin sohbetleri, iletileri, ekleri, geri bildirimi (CASCADE) ve sohbet resimleri (işlem
+  sonrası; silinemezse süpürücü) gider — tekil sohbet silmesiyle aynı temizlik. Başkalarının projedeki
+  sohbetleri projesiz, olağan genel sohbet olarak kalır; ayrı bir not taşımaz. `conversation_count` isteyenin kendi
+  sohbetleridir (silme onayındaki sayı). Kullanıcı kurumdan çıkarılınca paylaştıkları dahil projeleri gider.
 
 ### Asistan istatistiği ve soru konuları (ADR-033, owner/admin)
 
@@ -528,21 +593,43 @@ DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana d
 GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at, code_exec, file_upload,
                                               documents, user_memory, web_search, plan_mode_allowed, charts,
-                                              presentations, voice_call, reasoning_effort, image_input}
+                                              presentations, voice_call, reasoning_effort, image_input, voice,
+                                              voice_available}
                                               (chat.use; ADR-037)
                                               (image_input (GR): genel sohbetin rolünün (strong) modeli resim
                                               görüyor mu — `GET /models` › `vision`; kurum anahtarı ayrı:
                                               `GET /tenants/me` kısıtları › image_input_allowed)
+                                              (voice (GSS): genel sohbet görüşmesinin sesi — hazır ses adı ya da
+                                              kurum sesinin UUID'si; null = seçilmedi, görüşme sesi Duru.
+                                              voice_available: sesin (seçilmediyse Duru'nun) kurumda
+                                              kullanılabilirliği, kurum düzeyinde ve çağırandan bağımsız; false →
+                                              görüşme Duru ile konuşur; null → kurulum seslendiremiyor (ses rolü ya
+                                              da kayıt defteri yok); neden ya da ses adı yanıtta yok)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000, code_exec?, file_upload?, documents?,
                                               user_memory?, web_search?, plan_mode_allowed?, charts?,
-                                              presentations?, voice_call?, reasoning_effort?}  → aynı
+                                              presentations?, voice_call?, reasoning_effort?, voice? (1–40)}
+                                              → aynı
                                               (studio.assistants.manage)
                                               (instructions verilmezse boşalır; anahtarlar verilmezse değişmez;
                                               reasoning_effort (RE): anahtar yoksa değişmez, null boşaltır, genel
                                               sohbetin rolünün (strong) modelinin `GET /models` › `reasoning.levels`
                                               listesinde olmayan 422 validation_error, field: reasoning_effort;
                                               varsayılan null = gönderilmez, sunucu varsayılanı;
-                                              voice_call (GSA): genel sohbette sesli görüşme, varsayılan kapalı)
+                                              voice_call (GSA): genel sohbette sesli görüşme, varsayılan kapalı;
+                                              voice (GSS): anahtar yoksa değişmez, null boşaltır (görüşme sesi);
+                                              kabul: örnekli ve kurulumda seslendirilebilen hazır ses ya da kurumun
+                                              onaylı, gruba kısıtsız sesi; öteki her ses ("default", bilinmeyen,
+                                              başka kurumun, onaysız, askıda, geri çekilmiş, gruba kısıtlı) tek
+                                              422 validation_error, field: voice — neden ayırt edilmez; anahtar
+                                              kapalıyken de saklanır; kayıtlı sese eşit değer sonradan uygunsuz
+                                              olsa da denetlenmez ve değişmez, öteki alanlar kaydedilir; kurum
+                                              sesi kimliği kanonik UUID (küçük harf, tireli) saklanır)
+GET /chat-preferences                      → {reasoning_effort | null}   (conversations.chat.use; GDS)
+PUT /chat-preferences                      {reasoning_effort | null} → {reasoning_effort | null}   (aynı izin)
+   Kişinin kendi genel sohbet tercihi; kişi başına kalıcı, kimlik oturumdan. null = kurumun seçimi (genel asistan
+   ayarındaki reasoning_effort, o da boşsa modelin varsayılanı); saklı seviye bugünkü modelin listesinde değilse de
+   null döner. Listede olmayan 422 validation_error (field: reasoning_effort, issue: unsupported). Belleğim ayarı ve
+   "tümünü sil" bu seçimi değiştirmez. Yalnızca portal genel sohbetinde uygulanır (docs/07 › Düşünme seviyesi).
 GET /tenants/me/general-assistant/collections → {collection_ids[]}   (studio.assistants.manage; GY)
 PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {collection_ids[]}   (studio.assistants.manage)
 ```
@@ -554,8 +641,8 @@ PUT /tenants/me/general-assistant/collections {collection_ids[] ≤ 20} → {col
 - **Genel sohbete bağlı koleksiyonlar:** bağı bütünüyle değiştirir; tekrarlanan kimlik bir kez sayılır. Kurumda
   olmayan (başka kurumun) koleksiyon `collection_not_found` (404), arşivdeki `collection_archived` (409), 20'den
   fazlası `validation_error` (422). Sohbette kullanıcı yalnızca erişebildiği bağlı koleksiyonda arar. Üye
-  `forbidden`. Denetim kaydı `general_assistant.changed` içeriksizdir: anahtar durumları ayrı alanlarda, bağlı
-  koleksiyon sayısı; talimat metni ve koleksiyon adı yok.
+  `forbidden`. Denetim kaydı `general_assistant.changed` içeriksizdir: anahtar durumları ayrı alanlarda, görüşme
+  sesinin kimliği (`voice`, GSS; ses adı değil), bağlı koleksiyon sayısı; talimat metni ve koleksiyon adı yok.
 
 - **Asistana grup erişimi (AY, ADR-071):** `allowed_groups` koleksiyon kuralıyla aynı: boş = kurumdaki herkes; dolu =
   yalnızca grubu kesişen üye (owner/admin hepsini görür). Erişemediği asistan üyeye liste ve ayrıntıda yok (404),
@@ -673,7 +760,12 @@ Uçlar ve biçimler değişmedi.
 
 ```
 GET    /catalog/assistants              → [{slug, version, name, description, document_types,
-                                            example_questions, verified, evaluation, definition}]
+                                            example_questions, verified, evaluation, definition, category,
+                                            task_prompt, published_at, listed?, how_it_works?, data_note?}]
+                                            (SGT: `listed: false` şablon seçim ızgarasında gösterilmez, yanıtta
+                                            kalır ve kurulabilir — vitrin düzeni, gizlilik değil; `how_it_works`:
+                                            [{text, note, optional}] kartın "Nasıl çalışır" satırları,
+                                            `data_note`: "Hangi verilerle çalışır" notu; ikisi tanıma girmez)
 GET    /catalog/skills                  → [{slug, name, category, description}]
 GET    /assistants                      → [AssistantOut | AssistantShowcaseOut]  (`access` ayırır; YT3 K7)
                                             vitrin: {id, slug, model_name, name, description, template_slug,
@@ -711,8 +803,8 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   `always` (bugünkü davranış);** varsayılan tanım sözlüğüne yazılmaz, kayıtlı sürümlerin parmak izi ve davranışı
   değişmez. Yeni asistan `auto` ile başlar (AKK): portalın boş sihirbazı ve arama aracı olan beş kök şablon
   (`general-document`, `hr-policy`, `contract-review`, `it-help-desk`, `vulnerability-impact-analysis`) değeri açıkça
-  yazar; mevcut asistanlar değişmez (şablon sürümü yalnızca güncelleme bildirimi açar). Küme dışı değer
-  `validation_error` (422); tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı
+  yazar; mevcut asistanlar değişmez (şablon sürümü yalnızca güncelleme bildirimi açar; şablon gizliyse,
+  `listed: false`, bildirim de yok, SOS). Küme dışı değer `validation_error` (422); tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı
   taşıyabilir; dışa aktarmada yalnızca varsayılan dışı değer yazılır.
 - **Özetten sonra aynen kalan kısım** (`definition.context_keep_pct`, BGD; docs/07 › Bağlam özeti): uzun
   konuşmada eski kısım özetlenince son kısmın ne kadarının aynen kalacağı, özet eşiğinin yüzdesi. Tamsayı, kurumun
@@ -836,12 +928,15 @@ GET  /assistants/{id}/template-export?version=           (owner/admin) → text/
                                                           alt asistan, grup, kurumun skill'leri çıkarılır (başta yorum:
                                                           tür + sayı, katalog kartı adları); denetim template_exported
 GET  /assistants/{id}/template-update                    (owner/admin) → {template_slug, template_name, from_version,
-                                                          to_version, current, proposed} (SK; yoksa template_update_none)
+                                                          to_version, current, proposed} (SK; yoksa ya da şablon
+                                                          gizliyse (`listed: false`, SOS) template_update_none; öteki
+                                                          iki uçta da)
 POST /assistants/{id}/template-update {version}          (owner/admin) → AssistantOut   (taslağa uygula; eski sürüm
                                                           template_update_stale; yayın kurumun kuralıyla ayrı)
 POST /assistants/{id}/template-update/dismiss {version}  (owner/admin) → 204   ("şimdilik değil": o sürüm için)
                                                           AssistantOut.template_update: görülmesi gereken yeni sürüm
-                                                          (yoksa null; liste rozeti, asistan sayfasında şerit)
+                                                          (yoksa ya da şablon gizliyse null; liste rozeti, asistan
+                                                          sayfasında şerit)
 POST /assistants/{id}/versions/{v}/restore {note?}       (düzenler / publish) → AssistantOut
 GET  /tenants/me/publish-rules                           (owner/admin) → {min_eval_score, require_eval, four_eyes_publish,
                                                            four_eyes_write, four_eyes_skills, four_eyes_rules, changed_by, changed_at}
@@ -863,6 +958,9 @@ PUT  /tenants/me/publish-rules {min_eval_score?, require_eval, four_eyes_*} (own
 - **Dört göz (H12, ADR-052)**: bayrak açıkken yayın, üretime alma, bağlantıya yazma aracı ekleme, skill yayını,
   kurum kuralı işlemleri ve (herhangi bir bayrak açıkken) yayın kuralları değişikliği **202**
   `{change_request: ChangeRequest}` döner, işlem uygulanmaz. `publish-check` / `promote-check` `needs_approval`.
+  Yalnızca `four_eyes_write` açıkken yayın, yazma genişlerse onay ister: onaylı yazma açılır, yazması açık sistemlere
+  yenisi eklenir (ARC), API kipi büyür ya da otomatik listeye araç girer. Sistem eklemek tek başına onay istemez (yeni
+  sistem kapalı başlar); o sistemin yazmasını açmak ister. Özetteki `mcp_write_connections` satırı etkin kümedir.
 
 ```
 GET  /change-requests?pending=true|false        (owner/admin) → [ChangeRequest]
@@ -879,7 +977,9 @@ POST /actions/{id}/second-approval {note?}      (isteyen) → aynı; `agent_acti
                                                 işlem hâlâ bekliyor ve argümanlar aynı olmalı (yoksa `change_request_stale`),
                                                 onaylayan kuralın onaylayıcılarından (yoksa 403); görev koşusu kendiliğinden
                                                 sürer. ChangeRequest'te `action {assistant, connection, connection_name,
-                                                catalog, tool, arguments}` yalnızca bu türde
+                                                catalog, tool, arguments, outcome_unknown_before?}` yalnızca bu
+                                                türde; `outcome_unknown_before: true` önceki denemeye cevap gelmediyse,
+                                                işlem yapılmış olabilir (CY2), uyarı yoksa alan yoktur
 
 ChangeRequest = {id, kind, target, target_label, summary[{field, before, after}], note, requested_by, requester_email,
                  status, decided_by, decision_note, created_at, decided_at, expires_at, mine}
@@ -930,8 +1030,10 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
 - İçe aktarma başlıkları (Türkçe/İngilizce): `Soru`, `Beklenen cevap`, `Olmazsa olmaz` (`;` ya da `|` ile),
   `Kaynak`, `Cevabı yok` (evet/x/1), `Etiket`. Yalnızca biçim ve başlık denetlenir; satır kuralları arayüzde
   satırın yanında gösterilir (seçili dilde), kayıtta (`PUT`) sunucu yeniden denetler.
-- Soru önerisi: bağlı koleksiyonlardan farklı dokümanlara yayılmış `eval_suggest_batch` pasaj (≥ 120 karakter,
-  tablo/dipnot hariç), tek `strong` çağrısıyla pasaj başına bir soru + kısa cevap + 1–3 olmazsa olmaz ifade.
+- Soru önerisi: bağlı koleksiyonlardan farklı dokümanlara yayılmış `eval_suggest_batch` pasaj, tek `strong` çağrısıyla
+  pasaj başına bir soru + kısa cevap + 1–3 olmazsa olmaz ifade. Uygun düz metin (≥ 120 karakter; tablo ya da dipnotla
+  başlamayan) varsa yalnızca o; hiç yoksa tablo, dipnotlu metin ve kısa parça (SOS). 40 karakterden kısa parça
+  kullanılmaz; hepsi kısaysa `eval_no_text`, hazır doküman yoksa `eval_no_documents` (ikisinde de model çağrılmaz).
   Pasajda birebir geçmeyen ifade atılır; sette ya da `existing`'de olan soru elenir; kaynak pasajın madde adı.
   Harcama ve dakikalık sınır kiracının portal anahtarında.
 - Kurtarma: işçi yarıda kalırsa DBOS iş akışını kurtarır ve yarım adımı baştan koşar; çalıştırıcı yazılmış
@@ -1121,10 +1223,12 @@ POST /embed/v1/chat       Authorization: Bearer <belirteç> {messages, action?: 
           → {answer, sources: [{n, filename, heading_path, page_from}], pending_action?, action?, files: [{id, name, size}]}
 POST /embed/v1/chat/stream  aynı gövde → text/event-stream: delta {text} · step {tool, ok} ·
           done {answer, sources, pending_action?, action?, files} · error {code, message?, details?}
-          error.details yalnızca koruma engelinin tarafı: [{field: "side", issue: "input" | "output"}]
+          error.details yalnızca şunlardır: koruma engelinin tarafı [{field: "side", issue: "input" | "output"}]
           (input: ziyaretçinin iletisi, output: asistanın cevabı) ve kurumun ret metni işareti
           {field: "message", issue: "tenant"}; message yalnızca bu işaretle (content_blocked) gelir ve kurumun
-          koruma profilinde yazdığı ret metnidir (KYR); kural adı ve iç mesaj çerçevede yok, ayrıntı yoksa alan yok
+          koruma profilinde yazdığı ret metnidir (KYR); yazmadan sonraki hatada {field: "write", issue: "done" |
+          "no_reply"} (CY2): işlem yapıldı / yapılmış olabilir, pencere bunu kendi metniyle söyler; kural
+          adı ve iç mesaj çerçevede yok, ayrıntı yoksa alan yok
 GET  /embed/v1/files/{id} Authorization: Bearer <belirteç> → üretilen dosya (yalnızca bu oturumun; yoksa file_not_found)
 GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, theme?, title?, lang?})
 ```
@@ -1153,6 +1257,8 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
   `pending_action` pencerede onay kartı olur, karar aynı uca `action` ile gelir (onaylayan `embed:<user.id>`).
   Aksi hâlde yazma aracı modele verilmez. Kod çalıştırma asistanda açıksa pencerede de çalışır; üretilen dosya
   `files` ile döner. Pencerede dosya ekleme yok.
+  `pending_action.outcome_unknown_before: true` (isteğe bağlı, yalnızca uyarı varken gönderilir): aynı işlemin önceki
+  denemesine cevap gelmedi, işlem yapılmış olabilir; pencere kartta ziyaretçiyi uyarır.
 - Grafik bloğu (`hisar-chart`, SM): pencere çizmez ve gizler (akışta yarım blok da görünmez); `answer` alanı bloğu
   olduğu gibi taşır.
 
@@ -1160,7 +1266,8 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 
 ```
 POST /mcp/api/preview {kind: openapi|manual, spec_text?, spec_url?, operations?[{method, path, name?, description,
-                       params[{name, in: path|query, type, required, description}], body?, body_required, kind?}]}
+                       params[{name, in: path|query, type, items?, required, description, example?}], body?,
+                       body_required, kind?}]}
                                                 → {title, version, servers[], warnings[], operations[{name, method,
                                                    path, description, kind: read|write|destructive, params[], has_body}]}
 POST /mcp/api/connections {name, base_url, auth: none|bearer|api_key_header|api_key_query|basic, auth_name?, secret?,
@@ -1168,7 +1275,13 @@ POST /mcp/api/connections {name, base_url, auth: none|bearer|api_key_header|api_
                                                 → 201 McpConnection {kind: "api", status: pending}  (operatör onayı)
                                                   | 202 {provision_status: provisioning} (MCP ile aynı saga)
 GET  /mcp/api/connections/{id}                  → {connection, auth, auth_name, source, spec_title, spec_version,
-                                                   operations[]}   (sır yok)
+                                                   operations[]}   (sır yok); işlemde ayrıca parameters[{name, location,
+                                                   type|null, items, required, description, example}], body_schema,
+                                                   body_required, health{status, reason, latency_ms, checked_at, source}
+POST /mcp/api/connections/{id}/operations {elle uç}   [Idempotency-Key]   → 201 {operation, renamed_from, rules[{id, name, effect,
+                                                   outcome: moved|disabled|unmatched}], warnings[]}
+PUT  /mcp/api/connections/{id}/operations/{ad} {elle uç, name yok}  → aynı biçim (200)
+DELETE /mcp/api/connections/{id}/operations/{ad}  → {name, rules[]}
 PUT  /mcp/api/connections/{id}/credentials {auth, auth_name?, secret?}  → McpConnection
 POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yalnızca okuma işlemi; yanıt loglanmaz
 ```
@@ -1178,7 +1291,26 @@ POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yal
 - Hata kodları: `api_spec_invalid` (422), `api_spec_fetch_failed` (422), `api_operation_limit_reached` (409),
   `api_call_invalid` (422), `api_bridge_disabled` (503, kurulumda kapalı), `api_bridge_unavailable` (502). API bağlantısının kimliği
   `PUT /mcp/connections/{id}/credentials` ile değişmez (`mcp_identity_mode_mismatch`, 409).
-- Bağlantı onaylandıktan sonra araçlar, kurallar ve değerlendirme MCP bağlantısıyla aynı uçlardan.
+- **Köprü son sözü söyler (ARC, ADR-051 eki):** araç çağrısı yalnızca onaylı bağlantıda ve o an açık listedeki uçta
+  çalışır (okuma `enabled_tools`, yazma `write_tools`); koşu sürerken kapatılan ya da silinen uç çalışmaz. `…/try`
+  köprüde de yalnızca okuma ucunu kabul eder.
+- Bağlantı onaylandıktan sonra araçlar, kurallar ve değerlendirme MCP bağlantısıyla aynı uçlardan. REST'te araç listesi
+  geçitten değil kayıtlı uçlardan okunur.
+- **Uçları sonradan değiştirme (ARC, ADR-051 eki; `connections.manage`).** `source.kind = manual` ve boş `operations`
+  ile uçsuz bağlantı açılabilir. Yeni uç kapalı eklenir; açmak `PUT /mcp/connections/{id}/tools` (yazmada dört göz).
+  **Bir ad, bir anlam:** yöntem, yol ya da sınıf (yazan uçta parametre ve gövde de) değişince uç yeni ad alır
+  (`talep_ac` → `talep_ac_2`, `renamed_from`), iki listeden düşer ve kapalı başlar. Bırakılan ve silinen ad o bağlantıda
+  bir daha verilmez; eklemede istenirse sunucu ekli ad verir. Eski ada bağlı `auto` kuralı kapanır, `deny` / `approve` /
+  `second` yeni ada taşınır, `allow` taşınmaz; sonuç `rules`'ta ve denetim kaydında. Yalnız açıklama, örnek ya da okuma
+  ucunda parametre / gövde değişince ad ve açıklık korunur. `kind` verilmezse ve yöntem aynıysa sınıf korunur.
+- **Uç biçimi.** Yolda ve yol parametresinde `.` / `..` parçası (kodlanmışı dahil) reddedilir. `type: array` (`items`:
+  string | integer | number) yalnızca sorguda; en çok 50 değer, fazlası kesilmez (`api_call_invalid`). `type: null`
+  yalnızca düzenlemede: formun gösteremediği şema korunur. `example` skaler, ≤ 200 karakter; yalnızca
+  `connections.manage` görür, modele ve araç şemasına girmez. Gövde şemasındaki `example` / `examples` / `default`
+  atılır; girdi şemasının toplamı ≤ 20.000 bayt.
+- **OpenAPI ucu okunduğu gibi kaydedilir (ARC).** Düzenlemede değişmemiş yol, açıklama ve girdi yukarıdaki elle uç
+  sınırlarına takılmaz; parametre açıklaması 300 karakterle döner. Spec'te geçersiz yol (`/` ile başlamıyor, 300
+  karakterden uzun, `.` / `..` parçası) atlanır ve `warnings`'e yazılır; belgenin kalanı alınır.
 
 ### MCP bağlantıları (1.10.8, ADR-021)
 
@@ -1187,14 +1319,17 @@ GET    /mcp/catalog                       → [{slug, name, vendor, category, ho
 GET    /mcp/tool-labels                   → {fields, technical, cards: {<katalog kartı | browser>: {tools: {<araç>: {done, act, arg?}}, fields}}}
                                              metinler {tr, en?} (ADR-023 eki); sohbet adımı ve onay kartındaki `catalog` anahtarı
 GET    /mcp/connections                   → [{id, slug, name, catalog_slug, url, hosting, status (ConnectionStatus),
-                                              review_note, enabled_tools, provision_status (ProvisionStatus), ...}]
+                                              review_note, enabled_tools, provision_status (ProvisionStatus),
+                                              health{status, reason, latency_ms, checked_at, source} | null,
+                                              operation_count | null, ...}]
 POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|basic, secret?, context?,
                          identity_mode?: IdentityMode (tenant|user|mixed), oauth_client?: {client_id, client_secret?,
                          authorization_endpoint?, token_endpoint?, scopes[]}}  [Idempotency-Key]
                                           → 201 McpConnection | 202 McpConnection {provision_status: provisioning}
 GET    /mcp/connections/{id}/tools        → {connection, tools: [{name, title, description, read_only, enabled}]}
 PUT    /mcp/connections/{id}/tools {tools[], write_tools[]?}   → tools: yalnızca read_only (`mcp_write_tool_blocked`);
-       write_tools (ADR-040): salt okunur olmayan, yıkıcı olmayan (`mcp_destructive_tool_blocked`); yoksa değişmez
+       write_tools (ADR-040): salt okunur olmayan, yıkıcı olmayan (`mcp_destructive_tool_blocked`); yoksa değişmez.
+       İki liste birlikte ≤ 200. REST bağlantısında artık olmayan ad 409 `change_request_stale`
 PUT    /mcp/connections/{id}/credentials {auth?, secret}  → kimlik bilgisini yenile (auth yalnızca özel bağlantıda;
        kartta karttan). Belirteç kırpılır; yanıtta ve denetim kaydında yok (mcp.credentials_updated)
 PATCH  /mcp/connections/{id} {context}    → bağlantı bilgisi (≤ 1000; kartta context_required ise boş olamaz)
@@ -1204,6 +1339,8 @@ PUT    /mcp/connections/{id}/access {allowed_groups[]} → McpConnection (connec
        oturumun grubu; API anahtarı kanalında gruplu bağlantı kapalı. `my-links` kullanamadığı bağlantıyı listelemez;
        `oauth/start` ona 404 `not_found` döner, akış sürerken gruptan çıkılırsa geri dönüş tamamlanmaz (hesap
        bağlanmaz); kendi bağlı hesabını kaldırma (`DELETE …/oauth`) açık kalır
+POST   /mcp/connections/{id}/check        → {connection, operations[{name, health}], skipped[{name, reason}], unfinished,
+                                             measured}   "Şimdi denetle" (connections.manage; aşağıda)
 DELETE /mcp/connections/{id}              → 204 (LiteLLM sunucusu hemen; takım izni iş akışıyla, M3)
 POST   /mcp/oauth/start {connection_id? | connection_slug?, return_to?}  → {authorize_url}   (her rol, kendi adına)
 GET    /mcp/oauth/callback?state&code|error → 303 return_to?hesap=baglandi | hesap=hata&kod=<hata kodu>
@@ -1225,9 +1362,29 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
   ve hata döner: `mcp_auth_failed` (kimlik reddedildi), `mcp_server_rejected` (geçit kaydı reddetti),
   `gateway_unavailable`; sonradan başarısız olan bağlantı listede `failed` kalır, silinir. Kurum kimliği sırrı
   saklanamıyorsa (kasa ya da yerel anahtar yok) `secret_store_unavailable` (503).
+- **Bağlantı sağlığı (ARC).** `health.status`: `unknown` (henüz denenmedi) | `ok` | `slow` (`connection_slow_ms`'ten uzun) |
+  `unreachable` | `auth_failed`. `reason` kısa kod: `rejected` (kimlik kabul edilmedi), `server_error`, `timeout`, `connect_failed`,
+  `example_rejected` (sistem cevap verdi ama örnek değeri kabul etmedi; durum `unknown`). Ham yanıt ya da hata metni
+  saklanmaz, dönmez, loglanmaz.
+  - MCP: onaylı ve kurum kimlikli bağlantılar `connection_health_interval_min` aralığıyla geçidin araç listesinden
+    yoklanır (0 = kapalı); araç çağrılmaz. Geçidin kendi hatasında, sonuç bildirmediğinde ya da süre dolduğunda kayıt
+    değişmez (denetimde `measured: false`). Kişisel hesaplı bağlantı (`identity_mode=user`) yoklanmaz: "Şimdi denetle"
+    basanın kendi hesabını kullanır; hesabı bağlı değilse ya da kabul edilmezse `mcp_user_auth_required` (409),
+    kaydedilmez.
+  - REST: durum uçlarda durur (`source`: `check` | `use`); bağlantınınki denenmiş uçların en kötüsüdür. Uçları okumayan
+    yanıtlarda (araç seçimi, bağlam, kimlik …) `health` ve `operation_count` null: bilinmiyor. Asistanın gerçek çağrısı
+    durumu günceller (aynı durum en çok dakikada bir yazılır).
+  - Kurum kimliği yenilenince `auth_failed` durumu (REST'te uçların) `unknown` olur; ötekiler kalır.
+  - REST denetimi yalnızca okuyan GET uçlarını, kayıtlı `example` değerleriyle dener; istekte değer verilmez. Zorunlu
+    değerin örneği yoksa uç çağrılmaz (`skipped`: `example_missing` | `example_invalid`). En çok 4 eşzamanlı, uç başına
+    `connection_check_timeout_s` (REST'te en çok 20 sn), toplam 25 sn; yetişmeyen ya da
+    beklenmeyen hatayla ölçülemeyen uç eski durumunda kalır (`unfinished`).
+  - Yalnızca onaylı ve kurulu bağlantı (`mcp_not_approved`, 409). Sınır dış çağrıdan önce sayılır: bağlantı başına
+    dakikada bir, kurum başına `connection_checks_per_hour` (`rate_limited`, 429); sayaç okunamazsa denetim yapılmaz.
 - **`Idempotency-Key`** (8–200 karakter, MCP ve REST API bağlantısı): aynı anahtar ve aynı istek (sır özetlenmez) yeni
   bağlantı açmaz, ilkinin güncel hâlini döner (201 / 202); farklı istek `idempotency_key_reused` (422), ilk istek
-  sürüyorsa `idempotency_in_progress` (409). Başarısız istek anahtarı boşaltır. 24 saat.
+  sürüyorsa `idempotency_in_progress` (409). Başarısız istek anahtarı boşaltır. 24 saat. Uç eklemede de aynı: tekrar
+  ikinci uç açmaz, ilk ucun güncel hâli döner (arada silindiyse ya da adı değiştiyse 404).
 - Hepsi owner/admin. Adres https ve genel olmalı (`url_not_public`, `url_unresolvable`); karttaki
   sabit adres ve kimlik türü kullanılır. Belirteç yanıtta ve denetim kaydında yok.
 - Katalogdaki kurum içi kart ulaşılabilirse yanıt hemen `status: approved` (ADR-021 eki). Özel adres, bulut kartı
@@ -1236,6 +1393,17 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
   Kurum başına `mcp_connections_per_tenant` (`mcp_connection_limit_reached`).
 - Asistan tanımında `mcp: string[]` (≤ 5, onaylı bağlantı kısa adları; değilse `validation_error`) ve
   `mcp_write: bool` (onaylı yazma, varsayılan false; `mcp` boşsa false).
+- **Sistem başına yazma izni (ARC, ADR-040 eki):** `mcp_write_connections: string[] | null` — `mcp` içinden yazmaya açık
+  sistemler (`mcp` dışı ad düşer). İstekte liste varsa `mcp_write` ondan türetilir (boş liste → `false`).
+  - Alan yok ya da `null` "alan yok" demektir, "hepsi" değil: kayıtlı liste `mcp` ile kesişerek sürer; istek
+    `mcp_write: false` ise liste boşalır, kendiliğinden yeniden dolmaz.
+  - Listesi olmayan eski asistanda (`null`) `mcp_write` seçili bütün sistemler içindir. Yazması açıkken `mcp` seçimi
+    değişirse sunucu açık listeye geçer: eskiler açık, eklenen sistem kapalı.
+  - Yazması kapanan sistemin araçları `api_auto_tools`'tan düşer; liste boşalırsa `api_write` `approve` olur. Listede
+    yazması kapalı sistemin aracı `validation_error` (422). `write_tools_gone` ve `auto_tool_stale` uyarıları da
+    yalnızca yazması açık sistemlere bakar.
+  - Şablon ve pazaryeri paketi alanı taşımaz (`template_invalid` / paket doğrulaması); şablon güncellemesi korur, sürüm
+    geri yükleme saklı değeri aynen getirir.
 - `basic` kimlikte `secret` = `kullanıcı:anahtar` (Atlassian Cloud: e-posta + API anahtarı); LiteLLM base64'ler.
 
 ### Kurum talimatı ve adım alanları (H1, docs/19)
@@ -1374,7 +1542,8 @@ TaskRunOut += proposed: [{tool, arguments}]   (kademe 1: kuru çalışan yazma i
 POST   /tasks/{id}/apply               → 202 (kademe 1 önerilerini bu kez onaylı — kademe 2 — çalıştır; yalnızca görünür görev)
 POST   /tasks/{id}/trigger {mode: signed | secret_url | none} → {mode, url?, secret?}
                                          (sahibi ya da yönetici; secret_url yalnızca owner/admin; sır / adres yalnızca bu yanıtta)
-GET    /tasks/approvals                → [{run_id, task_id, task_name, action_id, connection, tool, arguments, expires_at, since}]
+GET    /tasks/approvals                → [{run_id, task_id, task_name, action_id, connection, tool, arguments, expires_at, since,
+                                         four_eyes, outcome_unknown_before}]
                                          (isteyenin kendi görevlerinin onay bekleyen işlemleri)
 POST   /tasks/approvals/{run_id}/{action_id} {decision: approve | reject} → 202
                                          (portal sahibine yeni görev anahtarı basar; koşu `/v1/runs/{id}/actions` ile arka planda sürer)
@@ -1474,7 +1643,8 @@ PUT    /tenants/me/sandbox-internet {mode}       → {mode}
   kanallarına `voice` (göç 0090).
 - Asistan sohbetinde portal-api `metadata.hisar_workspace = <konuşma kimliği>` gönderir (kalıcı çalışma alanı; yalnızca
   portal sohbet anahtarından kabul edilir). Kişisel projenin genel sohbetinde ayrıca `metadata.hisar_project =
-  {instructions}` (KPA; yalnızca portal sohbet anahtarı ve genel hedef, aksi yok sayılır).
+  {instructions, shared}` (KPA, PPY; `shared` her zaman açıkça, ayrıntı › Kişisel projeler; yalnızca portal sohbet
+  anahtarı ve genel hedef, aksi yok sayılır).
 
 ### Ajan pazaryeri (MP adım 3, owner/admin; kapalı altyapı)
 
@@ -1511,6 +1681,8 @@ DELETE /marketplace/installations/{slug}         → 204
   `pending_action: {id, connection, tool, arguments, expires_at, via[]}` taşıyabilir; adımda `pending: true`.
   `via`: öneriyi alt asistan yaptıysa zincir (üstten alta kısa adlar, ADR-054); karar yine bu sohbetten verilir,
   önce alt sonra üst çalıştırma sürer. Alt adımlar `steps[].steps[]` (iki seviye).
+  İsteğe bağlı `outcome_unknown_before: true`: aynı işlemin önceki denemesine cevap gelmedi, işlem yapılmış olabilir;
+  uyarı yoksa alan hiç yoktur. Yeniden açılan konuşmadaki kartta da durur (CY2).
 - Karar: aynı uca `{message, conversation_id, action: {id, decision: approve|reject}}`. Yanıtta
   `action: {id, status: approved|rejected|failed}`. Kayıtlı konuşma şart (yoksa 422); yalnızca asistan sohbeti.
 - Hatalar: `mcp_action_not_found` 404 (başka kullanıcı / asistan / yok), `mcp_action_expired` 410,
@@ -1760,9 +1932,13 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `task_schedule_invalid` | 422 | Görev zamanlaması geçersiz ya da saatte birden sık (OT O1; 5 alanlı cron, dakika tek sayı) |
 | `task_limit_reached` | 409 | Kurumun görev sınırı (`tasks_per_tenant`) dolu |
 | `tasks_disabled` | 409 | Otonom görevler bu kurumda kapalı (`tasks_per_tenant` = 0) |
-| `project_not_found` | 404 | Kişisel proje yok, başka kullanıcının (kurum yöneticisi dahil) ya da başka kurumun (KPA) |
+| `project_not_found` | 404 | Kişisel proje yok, sana açık değil (kurum yöneticisi dahil) ya da başka kurumun (KPA, PPY) |
+| `project_conflict` | 409 | Proje, paylaşımı ya da hazır prompt sen açtıktan sonra değişti; yenileyip yeniden dene (PPY) |
+| `project_sharing_disabled` | 403 | Proje paylaşımı bu kurumda kapalı (`project_shares_max` = 0; paylaşımlar silinmez, PPY) |
 | `project_limit_reached` | 409 | Kişinin proje sınırı (`projects_per_user`) dolu (KPA) |
 | `projects_disabled` | 403 | Projeler bu kurumda kapalı (`projects_per_user` = 0; veri silinmez, KPA) |
+| `project_prompt_not_found` | 404 | Hazır prompt bu projede yok (PPY) |
+| `project_prompt_limit_reached` | 409 | Projenin hazır prompt sınırı (`project_prompts_max`; 0 = eklenemez) dolu (PPY) |
 | `task_paused` | 409 | Görev durdurulmuş; "Şimdi çalıştır" için önce başlatılmalı |
 | `task_assistant_unpublished` | 409 | Görev yalnızca yayındaki asistanla çalışır |
 | `task_autonomy_gate` | 409 | Kademe 3 isteği: kapının bir şartı tutmuyor (kural, ölçüm, araç sorusu ya da kullanıcı kimliği; ayrıntı mesajda) |
@@ -1775,7 +1951,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `assistant_delete_blocked` | 409 | Asistan hâlâ kullanılıyor (süren koşu, görev ya da onu alt asistan olarak kullanan asistan; `details`) |
 | `mcp_destructive_tool_blocked` | 422 | Yıkıcı (destructiveHint) araç onaylı yazmada açılmak istendi ya da REST API bağlantısında yıkıcı işlem çağrıldı (ADR-040) |
 | `mcp_action_not_found` | 404 | Onay bekleyen işlem yok ya da başka kullanıcının / asistanın (ADR-040) |
-| `mcp_action_expired` | 410 | Onay süresi (`mcp_action_ttl_s`) doldu |
+| `mcp_action_expired` | 410 | Onay süresi (`mcp_action_ttl_s`) doldu ya da araç öneriden sonra değişti / kapandı; asistandan yeniden istenir |
 | `mcp_action_decided` | 409 | İşlem için zaten karar verildi |
 | `mcp_not_approved` | 409 | Bağlantı henüz onaylanmadı |
 | `mcp_unreachable` | 502 | MCP sunucusuna (vekil üzerinden) ulaşılamadı |
@@ -1834,6 +2010,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |
 | `eval_run_limit_reached` | 429 | Kiracının son 24 saatteki koşu sınırı (`eval_runs_per_day`) doldu |
 | `eval_no_documents` | 422 | Soru önerisi: asistana bağlı koleksiyonda hazır doküman yok |
+| `eval_no_text` | 422 | Soru önerisi: hazır doküman var ama bütün parçaları çok kısa (< 40 karakter; SOS) |
 | `eval_candidate_closed` | 409 | Değerlendirme adayı zaten sete eklendi ya da yoksayıldı (ADR-036) |
 | `eval_case_duplicate` | 409 | Adayın sorusu değerlendirme setinde zaten var (ADR-036) |
 | `general_assistant_disabled` | 403 | Genel asistan kurumda kapalı (ADR-037) |
@@ -1845,7 +2022,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |
 | `template_export_invalid` | 422 | Asistan katalog şablonu kurallarından geçmiyor (kısa ad biçimi, tanım; SD) |
-| `template_update_none` | 404 | Asistanın şablonunun yeni sürümü yok (ya da o sürüm kapatıldı; SK) |
+| `template_update_none` | 404 | Asistanın şablonunun yeni sürümü yok (ya da o sürüm kapatıldı, SK; ya da şablon gizli, `listed: false`, SOS) |
 | `template_update_stale` | 409 | Uygulanmak istenen sürüm güncel değil; şablonun daha yeni sürümü var (SK) |
 | `template_slug_taken` | 409 | Kısa ad yerleşik (dosya) katalogda var (SK) |
 | `template_unchanged` | 409 | Taslak yayındaki sürümle aynı (SK) |
@@ -1870,7 +2047,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `voice_unavailable` | 409 | Seslendirme: kurum sesi onay bekliyor, askıda ya da geri çekildi; örnek kaydı yoksa da |
 | `call_outcome_not_found` | 404 | Görüşme sonucu (GS, ADR-100): görüşme ya da sonucu yok, başka kurumun, şemasız, kayıt koşulu tutmadı, analiz kapalı ya da başarısız, saklama süresi doldu (ayrım verilmez) |
 | `analysis_pending` | 409 | Görüşme sonucu (GS): şemalı görüşmenin analizi henüz bitmedi; sonra yeniden dene |
-| `voice_not_allowed` | 403 | Sesli görüşme: asistanın sesi (kurum sesi) kişinin gruplarına açık değil (YT3 K9); varsayılan sese düşülmez |
+| `voice_not_allowed` | 403 | Sesli görüşme (asistan bileti): asistanın sesi (kurum sesi) kişinin gruplarına açık değil (YT3 K9); görüşme sesine düşülmez. Genel sohbet biletinde dönmez: kullanılamayan ses görüşme sesine (Duru) düşer (GSS) |
 | `voice_engine_unavailable` | 502 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
 | `watermark_disabled` | 503 | Ses filigran servisi bu kurulumda tanımlı değil (`WATERMARK_URL`); ses filigransız verilmez (SES S4b) |
 | `watermark_unavailable` | 502 | Ses filigran servisine ulaşılamadı; ses filigransız verilmez (SES S4b) |
@@ -1932,7 +2109,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `capacity_full` | 409 | Platform kiracı kapasitesi dolu; onay kapasite açılınca yapılır (operatör) |
 | `change_request_closed` | 409 | Değişiklik isteği zaten sonuçlanmış (ADR-052) |
 | `change_request_exists` | 409 | Aynı hedef için bekleyen istek var |
-| `change_request_stale` | 409 | Hedef istekten sonra değişti; istek geçersiz, yeniden istenir |
+| `change_request_stale` | 409 | Hedef istekten sonra değişti; istek geçersiz, yeniden istenir. Araç açarken: REST ucu bu arada değişti ya da silindi, liste yenilenir |
 | `delegate_cycle` | 422 | Alt asistan zinciri döngü kuruyor (ADR-054) |
 | `delegate_invalid` | 422 | Geçersiz alt asistan tanımı |
 | `embedding_unavailable` | 502 | Gömme modeli yanıt vermedi (arama, rag-service) |
@@ -2219,7 +2396,9 @@ VoiceProfile = {id, name, description, owner_name, status, allowed_keys, allowed
 # Kullanır kuralı (YT3 K9, `may_use_voice`): allowed_groups boşsa voice.use taşıyan herkes; doluysa grubu (alt gruplar
 # dahil) kesişen kişi ya da yönetici (content.view_all / voice.library.manage). API anahtarı: grupsuz seste
 # allowed_keys (boş = hepsi); gruplu seste yalnızca adı allowed_keys'te açıkça yazılıysa. Sesler listesi, seslendirme
-# ve sesli görüşme bileti (asistanın sesi açık değilse voice_not_allowed 403; varsayılan sese düşülmez) aynı kuraldan.
+# ve sesli görüşme bileti (asistanın sesi açık değilse voice_not_allowed 403; görüşme sesine düşülmez) aynı kuraldan.
+# Genel sohbet bileti (GSS): kurumun seçtiği ses kurum düzeyinde uygun (onaylı, grupsuz) ve kişinin listesindeyse o,
+# değilse herkes için görüşme sesi (Duru); 403 yok.
 
 # Girişsiz (ses sahibi); sır başlıkta: X-Voice-Consent: <token>  (portal sayfası /voice-consent#<token>)
 GET    /api/voice/consent                 → {tenant_name, voice_name, owner_name, consent_text, consent_version,
@@ -2249,6 +2428,29 @@ tarifi şu an uygulamıyor (sunucu denemesi), sonuç dinlenerek seçilir. Aday k
 bir yönetici onaylar (`/api/voice/library/{id}/approve`). Sınır `voice_design_candidates_per_hour` (`design_limit` 429).
 `VoiceProfile`'a `kind` (clone · designed) ve `gender` eklendi.
 
+### Portal: sesi dinle (GSS)
+
+```
+POST /api/voice/voices/{voice_id}/preview   (gövdesiz; voice_id ≤ 40: hazır ses adı ya da kurum sesi UUID'si)
+                                            → audio/wav   (voice.use; Cache-Control: private, no-store)
+```
+
+Genel sohbet ses seçicisindeki "Dinle". Metin istekten gelmez: hazır seste katalogdaki örnek kayıt döner (model
+çağrısı, filigran ve seslendirme kaydı yok; değer yalnız açılışta yüklenen katalogda aranır, dosya yoluna girmez);
+kurum sesinde sunucudaki sabit cümle mevcut seslendirme yolundan (filigranlı, seslendirme kaydı kanal `preview`,
+kişiyle; kurumun ses kullanımına sayılır) seslendirilir, sesin kaynak örneği hiçbir durumda dönmez. Kurum sesinde
+yalnız onaylı ve kişinin kullanabildiği ses (`may_use_voice`); onay bekleyen sesin önizlemesi yalnız
+`/api/voice/library/{id}/preview`'da. Kişi başına saatlik sınır `voice_previews_per_hour` (kova kurum + kişi; sayaç
+seslendirmeden önce, başarısız istek ve hazır ses örneği de sayılır).
+Hatalar: `forbidden` (403 — `voice.use` yok), `unknown_voice` (422 — örneksiz hazır ses `default`, katalogda olmayan
+ad, var olmayan, başka kurumun, kişiye kapalı (gruplu), taslak ya da rıza bekleyen kurum sesi; ayrım verilmez, aynı
+gövde), `validation_error` (422 — `voice_id` 40 karakteri aşıyor), `voice_unavailable` (409 — sese erişebilen kişiye:
+onay bekleyen, askıda, geri çekilmiş), `rate_limited` (429 — saatlik dinleme sınırı), `budget_exceeded` (429 —
+harcama bütçesi doldu), `speech_disabled` (503 — seslendirme rolü yok ya da kurulumda modelin kayıt defteri yok; ikinci
+durumda hazır ses örneği yine döner), `watermark_disabled` (503 — filigran servisi tanımlı değil),
+`watermark_unavailable` (502 — filigran servisine ulaşılamadı). Bütçe ve filigran kodları yalnız kurum sesinde;
+model geçidinin öteki kodları seslendirmeyle (`/v1/audio/speech`) aynı. Ses, metin ve bayt boyutu loga ya da metriğe girmez.
+
 ### Portal: sesli dene (SES S6, ADR-089)
 
 ```
@@ -2263,9 +2465,13 @@ Asistan hedefi: erişebildiği (yoksa 404 `assistant_not_found`), ses kanalı a�
 yayınlanmış (`assistant_not_published` 409) asistanda.
 Genel hedef (GSA): kurumun genel asistanı; ret sırası sohbet izni (403 `forbidden`) → genel asistan kurumda kapalı
 (403 `general_assistant_disabled`) → genel sohbette sesli görüşme kapalı (409 `voice_channel_off`; Ayarlar ›
-Asistanlar › Genel asistan, varsayılan kapalı) → ses kişiye açık değil (403 `voice_not_allowed`) → kurum hazır değil
-(403 `tenant_not_active`); ret dallarında anahtar basılmaz, bilet yazılmaz. Bilette `assistant` genel asistanın kısa
-adı, sürüm ve sonuç şeması yok, ses hazır ses (`default`). Genel hedefte görüşmenin en uzun süresi varsayılan ses
+Asistanlar › Genel asistan, varsayılan kapalı) → kurum hazır değil (403 `tenant_not_active`); ret dallarında anahtar
+basılmaz, bilet yazılmaz. Bilette `assistant` genel asistanın kısa adı, sürüm ve sonuç şeması yok. Ses (GSS) kurumun
+genel asistan ayarından (`voice`, boşsa görüşme sesi Duru), istekten gelmez: bilet anında genel sohbete uygun değilse
+(silinmiş, onaysız, askıda, geri çekilmiş, sonradan gruba kısıtlanmış, kurulumda seslendirilemez) ya da kişinin ses
+listesinde yoksa herkes için Duru (403 yok); sunucu kaydına içeriksiz `voice.general_voice_fallback` satırı (kurum,
+ses kimliği, sabit neden). Asistan ve telefon biletinde örneksiz hazır ses (`default`, istek başına başka konuşmacı)
+görüşmede Duru ile konuşur; tanımdaki değer değişmez, öteki sesler aynen (403 / 409 dalları aynı). Genel hedefte görüşmenin en uzun süresi varsayılan ses
 kanalının 10 dakikası ile `voice_call_max_minutes`'ın küçüğüdür (kurum değeri 10 dakikayı aşsa da 10 dakika).
 Bilet tek kullanımlık, 60 sn; içinde taze kısa ömürlü portal anahtarı (tarayıcıya gitmez). Görüşmenin en uzun süresi
 asistan ayarı ile `voice_call_max_minutes`'ın küçüğü. WebSocket kapanış kodları: 4401 bilet geçersiz / kullanılmış ·
@@ -2279,7 +2485,7 @@ sources, steps, not_found?, files?, usage?}}` cevabın sonu (adım çıktısı �
 `{event: "failed", code}`. İçerik aynı kişinin yazı modunda gördüğüyle aynı; Playground çalışma paneli kullanır.
 
 İç uç (voice-service, Traefik'ten açılmaz): `POST /internal/voice/calls` (görüşmenin anahtarıyla → 204). Gövde:
-`{assistant, duration_s, turns, stt|llm|tts: {avg_ms, max_ms, total_ms, count} (tts: ortalama / en yüksek her cevabın ilk sesine kadar, total_ms bütün seslendirmeler), end_reason, errors, talk: {user_s, bot_s},
+`{call_id?, assistant, duration_s, turns, stt|llm|tts: {avg_ms, max_ms, total_ms, count} (tts: ortalama / en yüksek her cevabın ilk sesine kadar, total_ms bütün seslendirmeler), end_reason, errors, talk: {user_s, bot_s},
 interruptions, latency: {avg_ms, p95_ms} (Pipecat `USER_SILENCE` kırılımının ölçtüğü aralık `total_secs`; karşılama ve araya girilen tur girmez — GA), latency_parts: {parça: ms}, transcript: [{role, text, at_ms, interrupted}],
 checklist: [madde], outcome?: {sonuç şeması}, assistant_version?: sayı, channel?: browser | phone}` — `latency_parts`: kullanıcı susunca ilk sese kadar geçen sürenin parçaları, cevap başına
 ortalama (Pipecat `UserBotLatencyObserver`; bilinen parçalar `endpointing_wait`, `transcription`, `turn_detection`,
@@ -2287,6 +2493,9 @@ ortalama (Pipecat `UserBotLatencyObserver`; bilinen parçalar `endpointing_wait`
 turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; analiz açıksa iş aynı transaction'da
 `voice.call` kuyruğuna (S6b).
 
+- `call_id?` (CY2): voice-agent'ın görüşme başında ürettiği UUID; bağlantı kopunca yinelenen istek aynısını yollar.
+  Kurumda o kimlikle kayıt varsa istek yine 204 döner, ikinci satır, tur ya da analiz işi yazılmaz. Alan yoksa sunucu
+  üretir (eski voice-agent); UUID değilse `validation_error` (422).
 - `channel` (TEL, ADR-106): görüşmenin geldiği yol; yoksa `browser` (tarayıcı yolu göndermez), bilinmeyen değer
   `validation_error` (422).
 - `outcome`, `assistant_version` (GS, ADR-100): portalın bilete koyduğu yayın sürümünün sonuç şeması (yalnızca açıksa)
@@ -2551,6 +2760,22 @@ OpenAI `user` alanı (son kullanıcı, H20 adım 8d): ajan koşusunda `[A-Za-z0-
 LiteLLM'e (kiracı önekiyle) gider, kırılım `GET /usage/end-users`; biçim dışıysa ölçülmez (OpenAI bu alanda serbest
 metne izin verir, istemci bozulmaz). Düz model çağrısında olduğu gibi LiteLLM'e geçer.
 
+**Yazmadan sonra hata (CY2).** Yazma yapılmış ya da cevapsız kalmış bir istek hata alırsa yanıt
+`x-should-retry: false` taşır; `error.details` içindeki `write` satırı `done` (işlem yapıldı) ya da `no_reply`
+(yapılmış olabilir) der. Akış başladıktan sonraki hatada başlık yoktur, aynı bilgi hata olayındadır. Akışlı
+`/v1/runs`'ta `write` satırı yoktur: bilgi `run.failed` içindeki `output.steps`'tedir, `GET /v1/runs/{id}`'de de öyle.
+Agent Protocol `__error__` yalnız kod taşır. İstemci isteği yinelemeden önce hedef sistemden kontrol eder.
+Bağlantı koparsa bu bilgi ulaşmaz; yinelenen `POST /v1/chat/completions` işlemi yeniden yapabilir.
+
+```python
+# Yazma yapabilen asistan: kütüphanenin kendiliğinden yinelemesi kapalı
+client = OpenAI(base_url="https://api.<alan>/v1", api_key=os.environ["FABREON_API_KEY"], max_retries=0)
+r = client.chat.completions.create(model="assistant:talep-asistani",
+                                   messages=[{"role": "user", "content": "Yazıcı arızası için talep aç"}])
+```
+
+Güvenli yineleme gerekiyorsa `POST /v1/runs` ve `Idempotency-Key` kullanın: aynı anahtar ve gövde ikinci koşu açmaz.
+
 **Anahtar devri (ADR-009).** agent-service istekteki `Bearer sk-...` anahtarını:
 1. LiteLLM `/key/info` ile doğrular (kendi doğrulama mantığını yazmaz); anahtarın
    `team_id`'si kiracının `litellm_team_id`'siyle eşleşmeli (security Z9),
@@ -2782,7 +3007,7 @@ sözleşmesi, `modules/harness/adapters/http_runs.py`).
 POST /runs/wait     {assistant_id: "assistant:<slug>", input: {messages}, context, command?}  → values
 POST /runs/stream   aynı gövde + stream_mode                                                  → SSE
   context  = koşu bağlamı (RunContext: hisar_channel, hisar_eval, hisar_record, hisar_workspace, hisar_summary,
-             hisar_project {instructions; KPA, yalnızca portal genel sohbeti}, hisar_embed_*, attachments,
+             hisar_project {instructions, shared; KPA / PPY, yalnızca portal genel sohbeti}, hisar_embed_*, attachments,
              collection_ids, draft)
   command  = onay kararı {resume: {action_id, decision: approve | reject}}
   values   = {messages: [{type: "ai", content}], hisar: {sources, steps, pending_action, action, files,
@@ -2855,7 +3080,10 @@ DELETE /threads/{id}/runs/{run_id}     → 204 (süren koşu `run_active`)
   `enqueue` arka plana düşer, wait / stream ona bağlanır (yeniden bağlanmayla aynı: adımlar + son durum). Arka plan
   koşusu çalıştırma API'siyle aynı kuyrukta (kurtarılır), kurumun sınırı `background_runs_per_tenant`.
 - **Onay (K12):** yazma aracı onay isterse koşu `interrupted`, thread `interrupted`; yeni girdi `thread_interrupted`
-  (409). Devam yalnızca `command.resume` ile, aynı anahtarla; bekleyen işlem thread'in son koşusundan.
+  (409). Devam yalnızca `command.resume` ile, aynı anahtarla; bekleyen işlem thread'in son koşusundan. Kurtarılan arka
+  plan koşusunda bekleyen onay aynı işlem kimliğiyle `interrupted` olarak döner. `auto` kipinde de geçerlidir:
+  sonucu bilinmeyen yazmadan sonra aynı thread'in sonraki koşusu, `wait` ve `stream` dahil, o araç için
+  `interrupted` olabilir.
 - **Koşu başına webhook (8d):** `webhook` kurumun kayıtlı ve etkin webhook adreslerinden biri olmalı (yoksa
   `webhook_not_registered`, 422; keyfi adrese gönderim yok — çıkış vekili ve imza aynı). O adres, olaya abone
   olmasa da bu koşunun `run.requires_action` / `run.completed` / `run.failed` olaylarını alır; abone ise bir kez.
@@ -2892,6 +3120,9 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
        error: {code} | null}
 ```
 
+- **Hatalı koşunun adımları (CY2):** yazma yapılmış ya da cevapsız kalmış `failed` koşuda `output.steps` doludur;
+  yazmasız hatada dolu ya da `null` olabilir. Dolu `output` `{text: "", sources: [], steps: [...], files: []}`
+  biçimindedir. `error` yalnız `code` taşır.
 - **Şema** (H20 adım 7c): gövdeler ve `Run` OpenAPI'de (`RunCreate`, `RunAction`, `RunOut`). Biçim hatası standart
   `validation_error` zarfıyla 422 (`details`: alan ve hata türü; girdi değeri yansıtılmaz). Kurumun dosya sınırları
   serviste denetlenir. Bilinmeyen alanlar yok sayılır.
@@ -2899,11 +3130,15 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   gelen istek yeni koşu açmaz; koşunun **güncel hâli** 200 ile döner (koşu sürüyorsa `running` / `queued`; akış
   istenmiş olsa da JSON). Farklı gövde `idempotency_key_reused` (422); koşu açılmadan önce ilk istek sürüyorsa
   `idempotency_in_progress` (409). Koşu açılamadıysa (doğrulama, kısıt) anahtar boşalır. 24 saat; kapsam API
-  anahtarı başına. Kayıtta yalnızca koşu kimliği (platformun `idempotency_keys` kaydı).
+  anahtarı başına (otonom görevde görev başına). Arka plan koşusunda anahtar ve koşu tek işlemde yazılır; tekrar, kurumun
+  koşu sınırı doluyken de ilk koşuyu döner. Kayıtta yalnızca koşu kimliği (platformun `idempotency_keys` kaydı).
 
 - **Yazma kipi** asistan tanımındaki `api_write`: `off` (varsayılan; yazma aracı yok) · `approve`
   (`requires_action`) · `auto` (`api_auto_tools` listesindekiler onaysız çalışır ve `mcp.auto_write` denetim
-  kaydı bırakır; diğerleri onaylı). Onaylayan özne `api:<anahtar izi>`.
+  kaydı bırakır; diğerleri onaylı). Onaylayan özne `api:<anahtar izi>`. İstisnalar: kurum kuralı onay istiyorsa araç
+  onaya düşer. Yazmaya cevap gelmediyse ya da koşu yazma sırasında kesildiyse aynı thread'de o aracın sonraki yazması,
+  araya istemcinin onayladığı ve başarıyla çalışan bir işlem girene kadar `requires_action` ister. `auto` kullanan
+  istemci de bu durumu ele alır: `actions` ile karar verir ya da koşuyu iptal eder.
 - `attachments` (en çok `api_run_files_max`, dosya başına `api_run_file_max_bytes`) kod çalıştırma açık asistanda
   sandbox'ın `input/` klasörüne konur.
 - **Plan adımı** (PY; docs/07 › Planla-yürüt): plan modlu asistanda plan `output.steps` içinde **tek** `write_todos`
@@ -2933,15 +3168,29 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   delegate_timeout_s + plan_timeout_s`'dir (önerilen varsayılanlarla 2100 sn'den 2700 sn'ye çıktı, PY); istemci
   zaman aşımını buna göre ayarlar ya da `background: true` kullanır.
 - Arka plan çalıştırması (ADR-048; H20 adım 7b) DBOS kuyruğunda (`harness.runs`), `runs-worker` yürütür (kopya sayısı
-  ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. İşçi anahtarı
-  yeniden doğrular: anahtar bu arada iptal edildiyse ya da kurum durdurulduysa `failed` (`error.code` doğrulama
-  hatası). Senkron / akış çalıştırması istek sürecindedir; süreç düşerse okunurken `failed` (`interrupted`).
+  ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. Kurtarılan
+  çalıştırmada bekleyen bir onay varsa çalıştırma aynı işlemle `requires_action` döner: `action.id`, `arguments` ve
+  `expires_at` değişmez, süre uzamaz. Kararla süren çalıştırma kurtarılırsa `output.steps` onaydan önceki adımları da
+  içerebilir; istemci adımları yanıtlar arasında toplamaz, son yanıttakini esas alır. Verilmiş bir karar yalnızca kendi
+  işlemine uygulanır, başka işleme geçmez.
+  `expires_at` geçmişse karar (ret dahil) `mcp_action_expired` alır ve çalıştırma `failed` olur; `background: true` ile
+  verilen kararda hata yanıtta değil, çalıştırmanın `error.code` alanındadır. Başlamış ama sonucu kaydedilmemiş yazma
+  yeniden gönderilmez: adım `ok: false`, `error: "failed"` olur, cevap sonucun bilinmediğini söyler ve koşu `completed`
+  bitebilir. `failed` biten çalıştırma (`error.code` ne olursa olsun) ve `output.action.status: "failed"` da yazmanın
+  yapılmadığını göstermez. Yeni `POST /v1/runs` yeni bir iştir ve bu korumayı taşımaz; yinelemeden önce hedef sistemden
+  kontrol edin. İşçi anahtarı yeniden doğrular: anahtar bu arada iptal edildiyse ya da kurum durdurulduysa `failed`
+  (`error.code` doğrulama hatası).
+  Senkron / akış çalıştırması istek sürecindedir; süreç düşerse ya da akışta istemci koparsa `failed`
+  (`interrupted`). İstemci koparsa o ana kadar bildirilen adımlar `output.steps`'tedir; süreç düşerse `null` kalır, süren
+  yazma görünmeyebilir.
   `RUNS_KEY_SECRET` verilmemiş kurulumda arka plan istenemez (`queue_disabled`). Onay süresi dolduysa karar
   `mcp_action_expired`.
 - **Webhook** (ADR-048, ADR-100): kurumun adreslerine abone olduğu olaylarda POST. Gövde içeriksiz, zarf hepsinde
   aynı: `{id: "evt_…", type, created, data}`.
   - `run.requires_action`, `run.completed`, `run.failed`: `data: {run_id, status, model, tool?, error?}`; ayrıntı
-    `GET /v1/runs/{id}`.
+    `GET /v1/runs/{id}`. `run.requires_action` her bekleyen işlem için ayrı bir olaydır: aynı `run_id` ile birden çok
+    kez, farklı `id`'lerle gelebilir. Kurtarma aynı işlem için ikinci olay açmaz. Alıcı `run_id` ile değil olay
+    `id`'siyle tekilleştirir; güncel işlemi `GET /v1/runs/{id}` › `required_action.action.id` ile okur.
   - `voice.call.outcome_recorded` (görüşme sonucu kaydedildi; yalnızca sonuç şeması açık asistanda ve kayıt koşulu
     tutunca): `data: {call_id}`; değerler `GET /v1/audio/calls/{call_id}/outcome` ile kurumun anahtarıyla. `id`
     görüşme başına sabittir.
@@ -3018,7 +3267,9 @@ Asistan cevabında `metadata.steps[].error` başarısız adımın nedenidir (`un
 `failed` | `policy_denied` — kurum kuralı engelledi, `message`: kural adı ve mesajı, gömülü pencerede yok; bağlı
 sistemin ham hatası aktarılmaz) ve doküman araması ya da okuması bu koşuda koştuğu hâlde dayanak bulunamadığında
 `metadata.not_found = {reason: no_match|no_collections, collections[]}` (koleksiyon adları yalnızca portal sohbet
-anahtarında). Aramasız turda `metadata.steps` ve `metadata.sources` boş olabilir; `metadata.not_found` gelmez, modelin
+anahtarında). `failed` yazma adımında işlemin yapılmadığı anlamına gelmez; kesilen arka plan koşusunda sonuç bilinmiyor
+olabilir. `message` insan içindir, metni değişebilir ve her adımda gelmez (mühürlü ajanda yoktur); istemci metne göre
+karar vermez. Aramasız turda `metadata.steps` ve `metadata.sources` boş olabilir; `metadata.not_found` gelmez, modelin
 cevabı döner. `always` kipinde ön arama koşmuş olsa da tur arama gerektirmiyorsa (selamlaşma, sohbet; karar iç
 yönlendiricinin) `metadata.not_found` gelmez, modelin cevabı döner; belirsiz durumda sabit "bulunamadı" cevabı ve
 `metadata.not_found` korunur. Asistanın arama kipi (`definition.retrieval_mode`, RM) dış API'de alan değildir:
@@ -3183,6 +3434,7 @@ kuralındadır (eşanlamlı dönüş yok).
 | GR sürümü | düz model yolunda resim parçası geçide gidiyordu, görmesi kapalı model sunucusu reddediyordu: `gateway_rejected` 400 (adım 0 geri doğrulaması: `data:` resim 400 "At most 0 image(s)"; ses / video parçası aynı kip sınırından 400); öteki parça türleri ve adresler model sunucusuna geçiyordu, kararı sunucu veriyordu | resim kabul: `data:image/(png\|jpeg\|webp);base64,` adresi temizlenip modele gider (200). Kurum anahtarı kapalı 403 `image_input_not_allowed`; görmesiz model 422 `image_input_unsupported`; biçim (adres `data:` değil ya da tür dışı, `image_url` dize, resim `user` dışı iletide, `text` / `image_url` dışı parça: `input_audio`, `file`, `video_url`, `refusal` …), sayı, bayt ve okunamayan resim 422 `validation_error` (`details[].issue`); çözme kapasitesi dolu 429 `rate_limited`; hepsi modele gitmeden. Yalnızca metin parçalı dizi aynı | `POST /v1/chat/completions` düz model adı (akışlı ve akışsız; akışta hata akış başlamadan) | yanıtta hemen; eşanlamlı yok. Adresteki resmi istemci indirip `data:` adresine çevirir; ses / video / dosya parçası gönderen istemci 400 yerine 422'ye göre davranır |
 | GR sürümü | asistan yolunda parça dizisi içerikli `user` / `assistant` iletisi sessizce atılıyordu (son ileti diziyse 422 `validation_error` "Son ileti kullanıcıdan gelmeli"; önceki iletiler geçmişten düşüyordu) | iletinin metin parçaları okunur (satır sonuyla birleşir), resim `[resim n]` yer tutucusu ve ana modele temizlenmiş resim olarak gider; resim kuralı ve hata kodları düz model yolundakiyle aynı (403, 422, 429) | `POST /v1/chat/completions` `assistant:<slug>`, `agent:<kurulum>` (akışlı ve akışsız) | yanıtta hemen; anlam değişikliği: dizi içerikli geçmiş artık modele girer, cevap ve `usage` değişebilir. Dizi içeriği bilerek gönderip yok sayılmasına dayanan istemci içeriği dizeye çevirir |
 | GR sürümü | düz model yolunda `mm_processor_kwargs`, `media_io_kwargs`, `chat_template`, `chat_template_kwargs`, `vllm_xargs`, `extra_body` geçide gidiyordu (adım 0 ölçümü: ilk üçü ve `extra_body.mm_processor_kwargs` `gateway_rejected` 400, `vllm_xargs` 200 etkisiz; `chat_template_kwargs` ölçülmedi, model sunucusuna geçen uzantı) | 422 `validation_error`, `details: [{"field": "<alan>", "issue": "not_supported"}]`, resimsiz istekte de; modele gitmeden | `POST /v1/chat/completions` düz model adı (asistan yolu gövde alanlarını modele geçirmez, değişmez) | yanıtta hemen; eşanlamlı yok — güvenlik (resim piksel tavanı ve sohbet şablonu atlatılırdı; security koşul 4). Düşünme seviyesi için standart `reasoning_effort` |
+| CY sürümü | `api_write: auto`: `api_auto_tools` listesindeki araç her çağrıda onaysız çalışır; kurtarılan arka plan koşusu yarım kalan yazmayı yeniden gönderebilirdi | yarım kalan yazma yeniden gönderilmez, adım `ok: false`, `error: "failed"` (sonuç bilinmiyor). Aynı thread'de o bağlantı ve aracın sonraki yazması, araya istemcinin onayladığı ve başarıyla çalışan bir işlem girene kadar onay ister: `requires_action` / Agent Protocol `interrupted`. Alan, kod ve HTTP durumu aynı. Yazmada cevap gelmezse adım `ok: false`, `error: "timeout"` olur; aynı thread'de o aracın sonraki yazması, araya istemcinin onayladığı ve başarıyla çalışan bir işlem girene kadar `auto` kipinde de onay ister. Karttaki isteğe bağlı `outcome_unknown_before: true` önceki denemenin sonucunun bilinmediğini söyler. Yazma yapılmış ya da cevapsız kalmış koşu hata alırsa kod ve HTTP durumu aynı kalır; yanıt `x-should-retry: false` başlığını ve `error.details` içinde `{field: "write", issue: "done" \| "no_reply"}` satırını taşır (akışlı `/v1/runs`'ta satır yok, bilgi `run.failed` ve `GET /v1/runs/{id}` `output.steps`'te; Agent Protocol `__error__` yalnız kod taşır). `failed` koşuda `output` artık `null` yerine nesne olabilir | `POST /v1/runs` (`background: true`) ve kararla süren arka plan koşusu; Agent Protocol arka plan koşusu ve aynı thread'in sonraki `/runs`, `/runs/wait`, `/runs/stream` koşuları; abone olunan `run.requires_action` webhook'u; `POST /v1/chat/completions` (akışlı ve akışsız), senkron ve akışlı `POST /v1/runs`, `POST /v1/runs/{id}/actions/{action_id}`, Agent Protocol `/runs/wait` ve `/runs/stream`, gömülü sohbet (`pending_action`) | yanıtta hemen; eşanlamlı yok. Yalnız `auto` kullanan istemci de `requires_action`'ı ele alır (karar ver ya da iptal et). `failed` ya da `timeout` adımı "yapılmadı" sayıp işi yineleyen istemci önce hedef sistemden kontrol eder. Ekleme türünde. 5xx ve 429'da kendiliğinden yineleyen istemci başlığa uyar ya da yinelemeyi kapatır |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı
