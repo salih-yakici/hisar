@@ -482,8 +482,10 @@ sohbetteki onay kartıyla aynı görünümde (okunur alanlar, biçimli açıklam
 **Dört gözlü onay kartı (KK-B):** kurum kuralı "İkinci kişi onaylar" eşleşince sohbetteki ve görev onay kutusundaki
 kart: "Kurum kuralı: bu işlemi başka bir yönetici de onaylamalı. Onaylayabilecekler: …"; **İkinci onaya gönder**
 (isteğe bağlı not) / Notsuz gönder / Vazgeç; Düzenle ve Not düş yok. Bekleyen istek 10 sn'de bir yenilenir ("İkinci
-onay bekleniyor"); onaylanınca "X onayladı" + **Çalıştır** (görevde "görev sürüyor"), reddedilince gerekçe ve yeniden
-gönder. Kural formunda sonuç seçeneği **İkinci kişi onaylar** ve "Kim onaylar?" (kurumun owner/admin'leri; seçilmezse
+onay bekleniyor"); onaylanınca "X onayladı" + **Çalıştır** / Vazgeç, reddedilince gerekçe ve yeniden gönder. Görevde
+onaydan sonra iş kendiliğinden sürer; kart birkaç dakika sonra hâlâ duruyorsa sahibi Çalıştır'a basar ya da vazgeçer
+(KDT). Görev kartında karar bu arada verilmişse "Bu işlem için karar zaten verilmiş; sonucu koşuda gör." ve liste
+yenilenir. Kural formunda sonuç seçeneği **İkinci kişi onaylar** ve "Kim onaylar?" (kurumun owner/admin'leri; seçilmezse
 isteyen dışındaki herhangi biri).
 
 **Uygulamana göm** (1.10.7, ADR-020): asistan formunun son adımında, owner/admin. "Gömmeye izin ver" anahtarı,

@@ -24,6 +24,19 @@ const MESSAGES = {
   rate_limited: k("Çok fazla deneme yaptın."),
 }
 
+/** Yazmadan sonra engellenen cevap (KDT): neyin engellendiğini söyler, yeniden sormayı önermez. Girdi engelinde ve
+ * tarafı bilinmeyen engelde ileti tarafsız kalır. */
+export const BLOCKED_AFTER_WRITE: Record<string, { reason: string; plain: string }> = {
+  output: {
+    reason: k(
+      "Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Neden: {{reason}}. Bu kuralları kurumunun yöneticileri belirler."
+    ),
+    plain: k(
+      "Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Bu kuralları kurumunun yöneticileri belirler."
+    ),
+  },
+}
+
 /** Hatanın altındaki satır; yazma yoksa ya da değer tanınmıyorsa null (değer ekrana basılmaz). */
 export function writeNote(error: unknown): string | null {
   const note = error instanceof ApiError ? lookup(NOTES, readDetail(error)("write")) : undefined

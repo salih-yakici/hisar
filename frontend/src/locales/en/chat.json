@@ -88,7 +88,7 @@
   "Kurum kuralı: bu işlemi başka bir yönetici de onaylamalı.": "Organization rule: another admin must also approve this action.",
   "Onaylayabilecekler: {{who}}": "Can approve: {{who}}",
   "İkinci onay bekleniyor. Karar gelince burada görünür.": "Waiting for the second approval. The decision will appear here.",
-  "{{who}} onayladı; görev sürüyor.": "{{who}} approved; the task is continuing.",
+  "{{who}} onayladı; görev kendiliğinden sürer. Birkaç dakika sonra bu kart hâlâ buradaysa Çalıştır'a bas.": "{{who}} approved; the task continues on its own. If this card is still here in a few minutes, select Run.",
   "{{who}} onayladı. Artık çalıştırabilirsin.": "{{who}} approved. You can run it now.",
   "{{who}} reddetti: {{note}}": "{{who}} rejected: {{note}}",
   "İsteğin süresi doldu.": "The request expired.",

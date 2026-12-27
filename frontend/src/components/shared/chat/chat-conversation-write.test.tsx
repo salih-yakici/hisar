@@ -106,11 +106,23 @@ describe("ChatConversation › yazmadan sonraki hatanın iletisi", () => {
         { field: "rule", issue: "GUARD_PROMPT_ATTACK" },
         { field: "side", issue: "output" },
       ],
+      "Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Neden: Talimat saldırısı. Bu kuralları kurumunun yöneticileri belirler.",
+    ],
+    [
+      "content_blocked",
+      [{ field: "side", issue: "output" }],
+      "Asistanın cevabı güvenlik kurallarına takıldı ve gösterilmedi. Bu kuralları kurumunun yöneticileri belirler.",
+    ],
+    // Girdi ve tarafsız engel: bugünkü ileti
+    ["content_blocked", [{ field: "side", issue: "input" }], "İleti güvenlik kurallarına takıldı."],
+    [
+      "content_blocked",
+      [{ field: "rule", issue: "GUARD_PROMPT_ATTACK" }],
       "İleti güvenlik kurallarına takıldı. Neden: Talimat saldırısı. Bu kuralları kurumunun yöneticileri belirler.",
     ],
   ])("%s: hata aynen, yeniden isteme önerisi yok", async (code, details, text) => {
     const alert = await failWith(inStream(code, [...details, ...write("done")]))
-    expect(alert).toHaveTextContent(`${text}${DONE}`)
+    expect(alert.textContent?.startsWith(`${text}${DONE}`)).toBe(true)
   })
 
   it("İngilizcede çevrilir", async () => {
@@ -119,6 +131,14 @@ describe("ChatConversation › yazmadan sonraki hatanın iletisi", () => {
       const alert = await failWith(inStream("assistant_unavailable", write("no_reply")))
       expect(alert).toHaveTextContent("The agent isn't responding right now.Timed out:")
       expect(alert).not.toHaveTextContent(/try again/i)
+      cleanup()
+      const blocked = [
+        { field: "rule", issue: "GUARD_PROMPT_ATTACK" },
+        { field: "side", issue: "output" },
+      ]
+      expect(await failWith(inStream("content_blocked", [...blocked, ...write("done")]))).toHaveTextContent(
+        /^The assistant's answer was blocked by security rules and wasn't shown\. Reason: [^.]+\. Your organization's administrators set these rules\./
+      )
     } finally {
       await setLanguage("tr")
     }

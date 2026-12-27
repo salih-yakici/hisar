@@ -46,7 +46,7 @@ export function ActionApproval({
   disabled?: boolean
   /** Verilmezse kart yalnızca okunur (ör. onay yetkisi olmayan görünüm) */
   onDecide?: (decision: ChatDecision["decision"], extra?: { args?: Record<string, unknown>; message?: string }) => void
-  /** Dört gözde ikinci onay gelince iş kendiliğinden sürer (görev kanalı): "Çalıştır" yerine bilgi */
+  /** Dört gözde ikinci onay gelince iş kendiliğinden sürer (görev kanalı): kart bunu söyler */
   autoResume?: boolean
 }) {
   const { t } = useTranslation()

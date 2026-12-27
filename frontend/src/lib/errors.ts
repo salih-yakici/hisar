@@ -15,7 +15,7 @@ import { INSTRUCTIONS_BLOCKED, PROJECT_ERRORS } from "@/lib/errors-projects"
 import { SANDBOX_DETAIL_MESSAGES, SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS, VOICE_PREVIEW_LIMIT } from "@/lib/errors-voice"
-import { messageAfterWrite, writeNote } from "@/lib/errors-after-write"
+import { BLOCKED_AFTER_WRITE, messageAfterWrite, writeNote } from "@/lib/errors-after-write"
 import { k, translate } from "@/lib/i18n"
 import { type DetailMessage, readDetail } from "@/lib/error-details"
 import { AVATAR_MAX_MB, AVATAR_MIN_SIDE } from "@/lib/avatar-limits"
@@ -300,9 +300,9 @@ const BLOCKED = enumMap(sideValues)<{ reason: string; plain: string }>({
   },
 })
 
-function blockedMessage(side: string | undefined, rule: string | undefined): string | null {
+function blockedMessage(side: string | undefined, rule: string | undefined, written: boolean): string | null {
   const reason = rule ? guardReason(rule) : null
-  const texts = lookup(BLOCKED, side)
+  const texts = lookup(written ? BLOCKED_AFTER_WRITE : BLOCKED, side)
   if (texts) return reason ? translate(texts.reason, { reason }) : translate(texts.plain)
   // Taraf bilinmiyor (eski sunucu): nedeni söyler; neden de yoksa kodun düz iletisi
   return reason
@@ -352,7 +352,7 @@ const DETAIL_MESSAGES: Record<string, DetailMessage> = {
       : null
   },
   content_blocked: (detail, error) =>
-    tenantRefusal(detail, error) ?? blockedMessage(writeNote(error) ? undefined : detail("side"), detail("rule")),
+    tenantRefusal(detail, error) ?? blockedMessage(detail("side"), detail("rule"), writeNote(error) !== null),
   // Şablon kataloğu (SK, operatör konsolu): kuralın nedeni operatörün kendi girdisine dair, iletiye eklenir
   template_invalid: templateReason("template_invalid"),
   template_audience_invalid: templateReason("template_audience_invalid"),

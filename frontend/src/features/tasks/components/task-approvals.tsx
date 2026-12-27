@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
 import { StatusBadge } from "@/components/shared/status-badge"
+import { ApiError } from "@/lib/api-error"
 import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import type { TaskApproval, TaskDecision } from "../api"
@@ -33,6 +34,10 @@ export function TaskApprovals() {
   )
 }
 
+/** Karar bu arada başka yerden verilmiş ya da koşu ilerlemiş (KDT). `four_eyes_waiting` ve `mcp_action_expired` bu
+ * demek değildir; kendi iletileri kalır. */
+const LATE_DECISION = ["run_not_waiting", "mcp_action_decided", "mcp_action_not_found"]
+
 export function ApprovalItem({ approval: a }: { approval: TaskApproval }) {
   const { t } = useTranslation()
   const decide = useDecideTaskAction()
@@ -47,7 +52,8 @@ export function ApprovalItem({ approval: a }: { approval: TaskApproval }) {
       await decide.mutateAsync({ approval: a, decision: { decision, ...extra } })
     } catch (e) {
       setDecided(undefined)
-      toast.error(errorMessage(e))
+      const late = e instanceof ApiError && LATE_DECISION.includes(e.code)
+      toast.error(late ? t("Bu işlem için karar zaten verilmiş; sonucu koşuda gör.") : errorMessage(e))
       return
     }
     toast.success(

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -58,7 +58,7 @@ describe("Dört gözlü onay kartı (KK-B)", () => {
     expect(onDecide).not.toHaveBeenCalled()
   })
 
-  it("reddedilince gerekçe görünür; görevde onay sonrası Çalıştır yerine bilgi", async () => {
+  it("reddedilince gerekçe görünür ve yeniden gönderilebilir", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() => json({ state: "rejected", approvers: ["m@x"], decided_by: "m@x", note: "Önce CAB" }))
@@ -66,12 +66,21 @@ describe("Dört gözlü onay kartı (KK-B)", () => {
     renderCard()
     expect(await screen.findByText(/m@x reddetti: Önce CAB/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /İkinci onaya gönder/ })).toBeInTheDocument()
+  })
 
+  it("görevde onaydan sonra kart çıkmaza girmez: bilgi, Çalıştır ve Vazgeç (KDT)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() => json({ state: "approved", approvers: [], decided_by: "m@x" }))
     )
-    renderCard(vi.fn(), true)
-    await waitFor(() => expect(screen.getByText(/onayladı; görev sürüyor/)).toBeInTheDocument())
+    const user = userEvent.setup()
+    const onDecide = renderCard(vi.fn(), true)
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "m@x onayladı; görev kendiliğinden sürer. Birkaç dakika sonra bu kart hâlâ buradaysa Çalıştır'a bas."
+    )
+    await user.click(screen.getByRole("button", { name: "Çalıştır" }))
+    expect(onDecide).toHaveBeenLastCalledWith("approve")
+    await user.click(screen.getByRole("button", { name: "Vazgeç" }))
+    expect(onDecide).toHaveBeenLastCalledWith("reject")
   })
 })

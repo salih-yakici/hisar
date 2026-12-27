@@ -1,7 +1,8 @@
 /**
  * Dört gözlü işlemin kart düğmeleri (KK-B): kurum kuralı bu işlemi başka bir yöneticinin de onaylamasını istiyor.
  * İsteyen "İkinci onaya gönder" der (Onay istekleri'ne düşer); onaylanınca "Çalıştır" ile yürür, reddedilirse gerekçe
- * görünür ve yeniden gönderilebilir. Vazgeç her zaman açık. İşlem düzenlenemez: onaylanan, çalışanla aynıdır.
+ * görünür ve yeniden gönderilebilir. Görevde onaydan sonra iş kendiliğinden sürer; sürmezse sahibi yine karttan
+ * çalıştırır. Vazgeç her zaman açık. İşlem düzenlenemez: onaylanan, çalışanla aynıdır.
  */
 import { useId, useState } from "react"
 import { CheckIcon, ClockIcon, PlayIcon, SendIcon, UsersIcon, XIcon } from "lucide-react"
@@ -63,11 +64,16 @@ export function FourEyesControls({
         </p>
       )}
       {s?.state === "approved" && (
-        <p role="status" className="flex items-center gap-1.5 text-label text-success">
-          <CheckIcon aria-hidden className="size-3.5" />
-          {autoResume
-            ? t("{{who}} onayladı; görev sürüyor.", { who: s.decided_by ?? t("Yönetici") })
-            : t("{{who}} onayladı. Artık çalıştırabilirsin.", { who: s.decided_by ?? t("Yönetici") })}
+        <p role="status" className="flex items-start gap-1.5 text-label text-success">
+          <CheckIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">
+            {autoResume
+              ? t(
+                  "{{who}} onayladı; görev kendiliğinden sürer. Birkaç dakika sonra bu kart hâlâ buradaysa Çalıştır'a bas.",
+                  { who: s.decided_by ?? t("Yönetici") }
+                )
+              : t("{{who}} onayladı. Artık çalıştırabilirsin.", { who: s.decided_by ?? t("Yönetici") })}
+          </span>
         </p>
       )}
       {s?.state === "rejected" && (
@@ -101,11 +107,9 @@ export function FourEyesControls({
       )}
       <div className="flex flex-wrap items-center gap-2">
         {s?.state === "approved" ? (
-          autoResume ? null : (
-            <Button size="sm" disabled={disabled} onClick={onApprove}>
-              <PlayIcon aria-hidden /> {t("Çalıştır")}
-            </Button>
-          )
+          <Button size="sm" disabled={disabled} onClick={onApprove}>
+            <PlayIcon aria-hidden /> {t("Çalıştır")}
+          </Button>
         ) : s && s.state !== "pending" && s.state !== "closed" ? (
           <>
             <Button size="sm" disabled={disabled || send.isPending} onClick={noting ? submit : () => setNoting(true)}>
@@ -118,7 +122,7 @@ export function FourEyesControls({
             )}
           </>
         ) : null}
-        {!(autoResume && s?.state === "approved") && reject}
+        {reject}
       </div>
     </div>
   )
