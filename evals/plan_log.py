@@ -17,7 +17,10 @@ from contextvars import ContextVar
 
 FORCED_EVENT, PLAN_EVENT = "agent.plan_forced", "agent.plan"
 FIELDS = ("always", "phase", "reason", "executed", "remaining", "supported", "count", "decision", "goal_met",
-          "steps", "status")
+          "steps", "status", "turn_results")
+RESULTS = ("sent", "too_large", "no_results")       # ürünün `ReviewResults` kodları (KDT3): turun sonuçları gitti mi
+UNKNOWN = "bilinmiyor"
+SPENT_BY_REVIEW = {"time", "tokens", "run_tokens"}  # gözden geçirmenin kendisi de doldurabilir
 OVER_LIMIT = "required_over_limit"     # zorunlu satır adım sınırını aştı: planı model seçmedi, taslak hiç denenmedi
 _LOGGER = logging.getLogger("hisar.agent")
 
@@ -88,7 +91,31 @@ def facts(events: Sequence[dict]) -> dict:
             "budget": (phases.get("budget") or {}).get("reason"),
             "budget_stop": (phases.get("budget_stop") or {}).get("reason"),
             "goal_met": (phases.get("budget_stop") or {}).get("goal_met") is True,
-            "executed": cut.get("executed"), "remaining": cut.get("remaining")}
+            "executed": cut.get("executed"), "remaining": cut.get("remaining"),
+            "turn_results": _results(phases.get("review") or {}, cut),
+            "revise_ignored": (phases.get("review") or {}).get("decision") == "revise_ignored"}
+
+
+def _results(review: dict, cut: dict) -> str | None:
+    """Bütçe doluyken yapılan gözden geçirmenin kodu; öyle bir gözden geçirme yoksa None. Kodu olmayan kayıt (KDT3
+    öncesi) ya da tanınmayan kod `UNKNOWN`: bütçe adımdan sonra kesildiyse ondan önce gözden geçirme yapılmıştır; süre
+    ve jeton onun içinde de dolabilir, kodsuz sayılmaz."""
+    if (code := review.get("turn_results")) is not None:
+        return code if code in RESULTS else UNKNOWN
+    stopped = cut.get("reason") if cut.get("phase") == "budget_stop" else None
+    return UNKNOWN if review.get("decision") == "revise_ignored" or _cut_after_review(
+        cut.get("reason"), stopped, cut.get("executed")) else None
+
+
+def _cut_after_review(budget: str | None, stopped: str | None, executed: int | None) -> bool:
+    return bool(stopped or (budget and executed and budget not in SPENT_BY_REVIEW))
+
+
+def review_code(log: dict) -> str | None:
+    """Saklanan kararlardan kod; alanı olmayan eski kayıtta (KDT3 öncesi) `UNKNOWN`, aynı kuralla."""
+    if "turn_results" in log:
+        return log["turn_results"]
+    return UNKNOWN if _cut_after_review(log["budget"], log["budget_stop"], log["executed"]) else None
 
 
 # --- rapor ---
@@ -142,10 +169,33 @@ def lines(rows: Sequence[dict], group: Sequence[str], ok: str, clarified: str) -
     if silent:
         out.append(f"**UYARI: {silent} koşuda soru adımı var, plan kaydı yok** (`{PLAN_EVENT}` adı ya da alanları "
                    "değişti mi; bu tablo eksik).")
+    out += _reviews(rows, group)
     out += ["", f"Soruyla biten: {_names([r for r in rows if r['plan_log']['clarify']])}.",
             f"`ready` ile bitip kalan: {_names([r for r in rows if r['plan_log']['ready'] and r[ok] is not True])}.",
             "", "Elle okunacak (bütçe doldu, model `stop` dedi, adım kaldı, bütçe notu çıkmadı):"]
     return out + ([_halted(r) for r in stopped] or ["- yok"])
+
+
+def _reviews(rows: Sequence[dict], group: Sequence[str]) -> list[str]:
+    """Bütçe doluyken yapılan gözden geçirme (payda): turun sonuçları gitti mi, uygulanmayan "değiştir" (KDT3)."""
+    full = [{**r, "plan_log": {**r["plan_log"], "turn_results": code}} for r in rows
+            if (code := review_code(r["plan_log"]))]
+    if not full:
+        return ["", "Bütçe doluyken gözden geçirme: 0 koşu."]
+    out = ["", "Bütçe doluyken gözden geçirme: turun araç sonuçları gözden geçiriciye gitti mi (sunucunun kaydı).", "",
+           "| Grup | Gözden geçirme | Gitti | Sığmadı | Sonuç yok | Bilinmiyor | \"Değiştir\" uygulanmadı |",
+           "|" + "---|" * 7]
+    for name in dict.fromkeys("/".join(str(r[k]) for k in group) for r in full):
+        own = [r["plan_log"] for r in full if "/".join(str(r[k]) for k in group) == name]
+        found = Counter(p["turn_results"] for p in own)
+        ignored = sum(p["revise_ignored"] for p in own) if all("revise_ignored" in p for p in own) else "—"
+        out.append(f"| {name} | {len(own)} | {' | '.join(str(found[k]) for k in (*RESULTS, UNKNOWN))} | {ignored} |")
+    if unknown := sum(r["plan_log"]["turn_results"] == UNKNOWN for r in full):
+        out += ["", f"**UYARI: {unknown} gözden geçirmede kod yok** (ölçülen ürün KDT3'ten eski ya da kayıt değişti)."]
+    noted = [r for r in full if r["plan_log"]["budget"]]
+    return [*out, "", f"\"Bir kısmı kaldı\" notu çıkanda kod: {_reasons(noted, 'turn_results')}.",
+            f"\"Değiştir\" uygulanmayan, not doğru mu elle okunacak: "
+            f"{_names([r for r in full if r['plan_log'].get('revise_ignored')])}."]
 
 
 def _ends(forced: Sequence[dict], ok: str) -> list[str]:

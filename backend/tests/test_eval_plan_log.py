@@ -9,6 +9,8 @@ from pathlib import Path
 import httpx
 import pytest
 
+from modules.harness.domain.plan import ReviewResults
+
 EVALS = Path(__file__).resolve().parents[2] / "evals"
 if str(EVALS) not in sys.path:
     sys.path.insert(0, str(EVALS))
@@ -65,7 +67,8 @@ async def test_concurrent_runs_keep_their_own_events_and_the_last_turn_is_read()
 def test_facts_split_forced_chosen_and_always_plans():
     assert _facts(FORCED, _phase("clarify", count=2)) == {
         "forced": True, "always": False, "chosen": False, "clarify": True, "ready": False,
-        "supported": None, "undrafted": None, "budget": None, "budget_stop": None, "goal_met": False, "executed": None, "remaining": None}
+        "supported": None, "undrafted": None, "budget": None, "budget_stop": None, "goal_met": False,
+        "executed": None, "remaining": None, "turn_results": None, "revise_ignored": False}
     chosen = _facts(_phase("clarify", count=1))
     assert chosen["chosen"] and not chosen["forced"]
     assert not _facts(ALWAYS, _phase("draft"))["chosen"] and _facts(ALWAYS, _phase("draft"))["always"]
@@ -105,7 +108,7 @@ def test_report_rows_show_forced_n_question_k_and_the_correct_share():
     assert "g (1. tekrar, a-g): time, koşan 2, kalan 3; model hedefe ulaşıldı dedi" in read
     assert "bütçe notu çıkmadı" in read and "f (1." not in read
     assert "b (1. tekrar, a-b)" in text.split("`ready` ile bitip kalan")[1].split("\n")[0]
-    assert "UYARI" not in text
+    assert "soru adımı var, plan kaydı yok" not in text
 
 
 def test_facts_name_an_upgrade_that_ended_without_a_plan():
@@ -155,6 +158,52 @@ def test_report_splits_how_upgrades_ended_and_lists_empty_ready_runs():
     read = text.split("elle okunacak: ")[1].split("\n")[0]
     assert "a-bos" in read and "a-tuzak" in read and "a-dolu" not in read
     assert "Boş aramayla `ready`: 0 koşu." in _lines(rows[:3])
+
+
+def _cut(code=None, *, decision="continue", reason="calls", executed=1):
+    return (_phase("draft", steps=2, status="running"),
+            _phase("review", decision=decision, status="running", **({"turn_results": code} if code else {})),
+            _phase("budget", reason=reason, executed=executed))
+
+
+def test_review_codes_are_the_products_closed_set():
+    """KDT3 adım 2b: ürün kod eklerse ya da adını değiştirirse rapor onu sessizce "bilinmiyor" saymasın."""
+    assert set(plan_log.RESULTS) == set(ReviewResults) and "turn_results" in plan_log.FIELDS
+
+
+async def test_the_products_field_reaches_the_row():
+    with plan_log.listening(), plan_log.capture() as turns:
+        _plan("review", decision="revise_ignored", status="running", turn_results=str(ReviewResults.TOO_LARGE), secret="x")
+    assert turns.row()["turn_results"] == "too_large" and turns.row()["revise_ignored"]
+    assert "secret" not in turns.events[0][0]
+
+
+@pytest.mark.parametrize(("events", "expected"), [
+    (_cut("sent"), "sent"), (_cut("too_large"), "too_large"), (_cut("no_results"), "no_results"),
+    (_cut(), "bilinmiyor"), (_cut("yeni_kod"), "bilinmiyor"),
+    (_cut(decision="revise_ignored", reason="tokens"), "bilinmiyor"),
+    ((_phase("review", decision="stop"), _phase("budget_stop", reason="time", executed=1, remaining=1)), "bilinmiyor"),
+    (_cut(reason="tokens"), None),                                      # bütçe gözden geçirmenin içinde dolmuş olabilir
+    ((_phase("budget", reason="calls", executed=0),), None),            # ilk adımdan önce doldu: gözden geçirme yok
+    ((_phase("review", decision="continue"),), None),                   # bütçe açık
+])
+def test_missing_code_is_unknown_only_when_a_full_budget_review_happened(events, expected):
+    assert _facts(*events)["turn_results"] == expected
+
+
+def test_report_counts_review_codes_per_group_with_ignored_revisions():
+    rows = [_row("a", True, *_cut("sent")), _row("b", False, *_cut("sent", decision="revise_ignored")),
+            _row("c", True, *_cut("too_large"), group="diger"), _row("d", True, *_cut("no_results")), _row("e", True)]
+    text = _lines(rows)
+    assert "| general | 3 | 2 | 0 | 1 | 0 | 1 |" in text and "| diger | 1 | 0 | 1 | 0 | 0 | 0 |" in text
+    assert "notu çıkanda kod: no_results 1, sent 2, too_large 1." in text and "gözden geçirmede kod yok" not in text
+    assert "elle okunacak: b (1. tekrar, a-b)." in text
+    old = _lines([_row("z", True, *_cut())])
+    assert "| general | 1 | 0 | 0 | 0 | 1 | 0 |" in old and "UYARI: 1 gözden geçirmede kod yok" in old
+    assert "Bütçe doluyken gözden geçirme: 0 koşu." in _lines([_row("e", True)])
+    stored = _row("s", True, *_cut("sent"))          # KDT3 öncesi saklanan cevap: alan hiç yok
+    stored["plan_log"] = {k: v for k, v in stored["plan_log"].items() if k not in ("turn_results", "revise_ignored")}
+    assert "| general | 1 | 0 | 0 | 0 | 1 | — |" in _lines([stored])
 
 
 def test_answers_stored_before_the_split_are_unmeasured_not_zero():
