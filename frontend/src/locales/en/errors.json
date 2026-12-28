@@ -1,4 +1,6 @@
 {
+  "Yalnızca biten değerlendirmeler karşılaştırılır. Koşunun bitmesini bekle.": "Only finished evaluations can be compared. Wait for the run to finish.",
+  "Karşılaştırmak için iki farklı koşu seç.": "Select two different runs to compare.",
   "İşlem yapıldı, sonrasında bir sorun oluştu. Aynı işlemi yeniden isteme.": "The action was completed, then a problem occurred. Don't request the same action again.",
   "Zaman aşımı: sistemden cevap gelmedi, işlem yapılmış olabilir. Yeniden istemeden önce sistemde kontrol et.": "Timed out: the system didn't respond and the action may have been completed. Check in the system before you request it again.",
   "Asistan şu an yanıt vermiyor.": "The agent isn't responding right now.",

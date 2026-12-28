@@ -1,7 +1,16 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api, apiUpload } from "@/lib/api-client"
-import type { EvalCandidate, EvalCase, EvalDraft, EvalRecord, EvalRun, EvalRunDetail, EvalTarget } from "./types"
+import type {
+  EvalCandidate,
+  EvalCase,
+  EvalComparison,
+  EvalDraft,
+  EvalRecord,
+  EvalRun,
+  EvalRunDetail,
+  EvalTarget,
+} from "./types"
 import { POLL } from "@/lib/query-timing"
 
 /** Çalışan koşu varken liste ve ayrıntı kendini yeniler (arka plan işi, ADR-024). */
@@ -13,6 +22,8 @@ export const evalKeys = {
   cases: (assistantId: string) => ["evals", assistantId, "cases"] as const,
   runs: (assistantId: string) => ["evals", assistantId, "runs"] as const,
   run: (assistantId: string, runId: string) => ["evals", assistantId, "runs", runId] as const,
+  compare: (assistantId: string, baseRun: string, otherRun: string) =>
+    ["evals", assistantId, "compare", baseRun, otherRun] as const,
   candidates: (assistantId: string) => ["evals", assistantId, "candidates"] as const,
   all: (assistantId: string) => ["evals", assistantId] as const,
 }
@@ -38,6 +49,17 @@ export const runQueryOptions = (assistantId: string, runId: string) =>
       api.get<EvalRunDetail>(`${base(assistantId)}/runs/${encodeURIComponent(runId)}`, { signal }),
     refetchInterval: (query) => (query.state.data && isActive(query.state.data.run) ? POLL.active : false),
     refetchIntervalInBackground: false,
+  })
+
+/** Biten iki koşu, soru başına (IAK): `baseRun` eski, `otherRun` yeni. Hesap ve karar sunucuda. */
+export const compareQueryOptions = (assistantId: string, baseRun: string, otherRun: string) =>
+  queryOptions({
+    queryKey: evalKeys.compare(assistantId, baseRun, otherRun),
+    queryFn: ({ signal }) =>
+      api.get<EvalComparison>(
+        `${base(assistantId)}/compare?${new URLSearchParams({ base: baseRun, other: otherRun }).toString()}`,
+        { signal }
+      ),
   })
 
 export const saveCases = ({ assistantId, cases }: { assistantId: string; cases: EvalCase[] }) =>

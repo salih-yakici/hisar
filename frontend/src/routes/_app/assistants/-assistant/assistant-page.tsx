@@ -28,7 +28,7 @@ const route = getRouteApi("/_app/assistants/$assistantId")
 export function AssistantPage() {
   const { t } = useTranslation()
   const { assistantId } = route.useParams()
-  const { step, tab } = route.useSearch()
+  const { step, tab, base, other } = route.useSearch()
   const navigate = route.useNavigate()
   const me = useMe()
   const assistant = useAssistant(assistantId)
@@ -111,7 +111,10 @@ export function AssistantPage() {
             assistantId={current.id}
             draft={draft}
             notes={notes}
-            initialTab={tab}
+            search={{ tab, base, other }}
+            onSearch={(next) =>
+              navigate({ search: (prev) => ({ ...prev, ...next }), replace: true, resetScroll: false })
+            }
             environments={{
               test: current.test_version ?? null,
               production: current.published_version ?? null,

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { changes, previousDone, rowProblems, score, usedWebSearch } from "./report"
+import { comparedRuns, previousDone, rowProblems, score, usedWebSearch } from "./report"
 import type { EvalResult, EvalRun } from "./types"
 
 const run = (id: string, created_at: string, status = "done", passed = 1, total = 2) =>
   ({ id, created_at, status, passed, total }) as EvalRun
-const result = (position: number, question: string, passed: boolean) => ({ position, question, passed }) as EvalResult
 
 describe("değerlendirme raporu", () => {
   it("puan ve önceki biten koşu", () => {
@@ -20,15 +19,22 @@ describe("değerlendirme raporu", () => {
     expect(previousDone(runs, runs[2])).toBeUndefined()
   })
 
-  it("soru metnine göre değişim", () => {
-    const before = [result(0, "Yıllık izin?", false), result(1, "Mesai?", true)]
-    const now = [result(0, "  yıllık   İZİN? ", true), result(1, "Mesai?", false), result(2, "Yeni?", true)]
-    expect([...changes(now, before)]).toEqual([
-      [0, "improved"],
-      [1, "regressed"],
-      [2, "new"],
-    ])
-    expect(changes(now, undefined).get(0)).toBe("new")
+  it("karşılaştırılan koşular: varsayılan son iki; seçim biten koşuysa o", () => {
+    const runs = [
+      run("d", "2026-10-05T13:00:00Z", "running"),
+      run("c", "2026-10-05T12:00:00Z"),
+      run("b", "2026-10-05T11:00:00Z"),
+      run("a", "2026-10-05T10:00:00Z"),
+    ]
+    const ids = (selected: { base?: string; other?: string }) => {
+      const found = comparedRuns(runs, selected)
+      return found && [found.base.id, found.other.id]
+    }
+    expect(ids({})).toEqual(["b", "c"])
+    expect(ids({ base: "a" })).toEqual(["a", "c"])
+    expect(ids({ other: "b" })).toEqual(["a", "b"])
+    expect(ids({ base: "yok", other: "d" })).toEqual(["b", "c"]) // bilinmeyen ve sürmekte olan seçim düşer
+    expect(comparedRuns(runs.slice(0, 2), {})).toBeUndefined()
   })
 
   it("satır sorunları sunucu kuralıyla aynı", () => {

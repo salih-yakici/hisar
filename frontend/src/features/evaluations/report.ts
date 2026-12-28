@@ -1,10 +1,9 @@
-/** Değerlendirme raporu yardımcıları (saf, testli): puan, önceki koşuyla karşılaştırma, şablon. */
+/** Değerlendirme raporu yardımcıları (saf, testli): puan, karşılaştırılacak koşular, satır kuralları. İki koşunun
+ * farkını yalnız sunucu hesaplar (`eval/compare`, IAK). */
 import { k } from "@/lib/i18n"
 import { WEB_SEARCH_TOOL } from "@/lib/web-search/api"
 import { isAgentic } from "./agent-case"
 import type { EvalCase, EvalResult, EvalRun } from "./types"
-
-export type Change = "improved" | "regressed" | "same" | "new"
 
 export const score = (run: Pick<EvalRun, "passed" | "total">) => (run.total ? run.passed / run.total : 0)
 
@@ -14,16 +13,14 @@ export function previousDone(runs: EvalRun[], current: EvalRun): EvalRun | undef
   return older.sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
 }
 
-/** Soru metnine göre eşleştirir (vaka kimliği kopyada korunur ama soru silinip yeniden eklenmiş olabilir). */
-export function changes(current: EvalResult[], previous: EvalResult[] | undefined): Map<number, Change> {
-  const before = new Map((previous ?? []).map((r) => [key(r.question), r.passed]))
-  return new Map(
-    current.map((r) => {
-      const was = before.get(key(r.question))
-      const change: Change = was === undefined ? "new" : was === r.passed ? "same" : r.passed ? "improved" : "regressed"
-      return [r.position, change]
-    })
-  )
+/** Karşılaştırılan koşular: seçim (URL) biten bir koşuysa o, değilse son iki biten koşu; iki koşu yoksa undefined. */
+export function comparedRuns(runs: EvalRun[], selected: { base?: string; other?: string }) {
+  const done = runs.filter((r) => r.status === "done").sort((a, b) => b.created_at.localeCompare(a.created_at))
+  if (done.length < 2) return undefined
+  const pick = (id: string | undefined) => done.find((r) => r.id === id)
+  const other = pick(selected.other) ?? done[0]
+  const base = pick(selected.base) ?? previousDone(done, other) ?? done[0]
+  return { done, base, other }
 }
 
 type StepTree = { tool: string; steps?: StepTree[] }
