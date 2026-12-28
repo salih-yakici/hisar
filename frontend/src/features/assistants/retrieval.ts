@@ -20,7 +20,8 @@ export const RETRIEVAL_TOOL = "search_documents"
 
 /**
  * Kip başına satır (S18): değer kümesi üretilen `retrievalModeValues`'tan; eksik satır derleme hatası, kümede olmayan
- * satır listeye girmez. `rank` sihirbaz sırası içindir: ekran sırası üretilen sıraya bağlı değil, satırların anahtar sırasını `Object.keys` / `entries` ile okumak `string` döndürür ve `as` isterdi (K10).
+ * satır listeye girmez. `rank` sihirbaz sırası içindir: ekran sırası üretilen sıraya bağlı değil, satırların anahtar
+ * sırasını `Object.keys` / `entries` ile okumak `string` döndürür ve `as` isterdi (K10).
  */
 const RETRIEVAL_MODE_ROWS = enumMap(retrievalModeValues)<{ rank: number; label: string; help: string }>({
   auto: {
