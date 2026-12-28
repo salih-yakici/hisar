@@ -322,7 +322,7 @@ async def test_second_draft_that_passes_has_no_reason(caplog):
         await build(model).handle(PORTAL, ask("Rapor"))
     (log,) = logs(caplog, "draft")
     assert log["status"] == "running" and "reason" not in log
-    assert "PlanDraft aracı çağrılmadı" in system(model.calls[2])              # planlayıcıya giden ipucu aynı
+    assert model.calls[2][1]["messages"] == model.calls[1][1]["messages"]      # aynı istek, düzeltme notu yok (AHD)
 
 
 async def test_streamed_broken_arguments_have_the_same_reason(caplog):

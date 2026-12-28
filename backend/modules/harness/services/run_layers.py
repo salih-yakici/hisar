@@ -95,8 +95,8 @@ class BrowserStepLimit(AgentMiddleware):
         for call in calls:
             if used >= self._max:
                 blocked.append(ToolMessage(
-                    content=f"Araç başarısız: Bu koşuda tarayıcı adım sınırı doldu ({self._max}); bulduklarınla cevap "
-                            "ver", tool_call_id=call["id"], name=call["name"], status="error"))
+                    content=f"Araç başarısız: Bu koşuda tarayıcı adım sınırı doldu ({self._max})",
+                    tool_call_id=call["id"], name=call["name"], status="error"))
             else:
                 used += 1
         return {"hisar_browser_steps": used, **({"messages": blocked} if blocked else {})}

@@ -163,7 +163,7 @@ async def test_step_limit_is_counted_in_graph_state():
     await agent.handle(PORTAL, form_ask())
     assert [c[1] for c in mcp.calls] == ["browser_navigate", "browser_navigate"]   # üçüncüsü yürütülmedi
     tools = [m["content"] for m in model.calls[-1][1]["messages"] if m["role"] == "tool"]
-    assert sum("adım sınırı doldu (2)" in t for t in tools) == 1
+    assert sum(t.endswith("tarayıcı adım sınırı doldu (2)") for t in tools) == 1       # öğüt yok (AHD)
 
 
 async def test_snapshot_file_link_becomes_an_instruction():

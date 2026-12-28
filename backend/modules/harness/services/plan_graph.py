@@ -163,11 +163,11 @@ class PlanExecution:
             plan = Plan("", (), status=PlanStatus.FAILED, reason=StopReason.REQUIRED_OVER_LIMIT)
             _log_draft(plan, DraftFailure.REQUIRED_OVER_LIMIT)
             return {"plan": plan.to_dict()}
-        plan, note, ask, failure = None, "", self.ask, DraftFailure.NO_CONVERSATION
+        plan, ask, failure = None, self.ask, DraftFailure.NO_CONVERSATION
         for _ in range(DRAFT_TRIES if self.view.messages else 0):       # konuşma bulunamadıysa plan çıkarılamaz
-            raw = await self._draft(self.view, ask=ask, note=note)
+            raw = await self._draft(self.view, ask=ask)
             if isinstance(raw, DraftFailure):
-                note, failure = "PlanDraft aracı çağrılmadı", raw
+                failure = raw
                 continue
             if self._ready(raw, ask=ask):
                 log.info("agent.plan", extra={"phase": "ready", "supported": self.view.supported})
@@ -186,7 +186,7 @@ class PlanExecution:
                 plan = self._drafted(raw, questions)
                 break
             except PlanInvalidError as exc:
-                note, failure = str(exc), exc.code
+                failure = exc.code
                 if failure == DraftFailure.EMPTY_STEPS and raw.get("ready") is True:
                     failure = DraftFailure.READY_REJECTED
         plan = self._spent(plan or Plan("", (), status=PlanStatus.FAILED, reason=StopReason.PLANNER), started, used)
@@ -312,11 +312,10 @@ class PlanExecution:
         return "step" if plan.status == PlanStatus.RUNNING and plan.pending() else END
 
     # --- yardımcılar ------------------------------------------------------------------------------------------------
-    async def _draft(self, view: PlannerView, *, ask: bool, note: str = "",
-                     needed: bool = False) -> dict[str, Any] | DraftFailure:
+    async def _draft(self, view: PlannerView, *, ask: bool, needed: bool = False) -> dict[str, Any] | DraftFailure:
         assistant = self.run.assistant
         return await self.planner.draft(self.system_prompt, view.messages, steps=self.budget.steps,
-                                        skills=assistant.skills, workflow=assistant.workflow, ask=ask, note=note,
+                                        skills=assistant.skills, workflow=assistant.workflow, ask=ask,
                                         results=view.results, ready=self._may_be_ready(view), needed=needed)
 
     async def _blind_questions(self) -> tuple[Question, ...]:

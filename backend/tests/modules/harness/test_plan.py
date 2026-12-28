@@ -273,7 +273,7 @@ async def test_required_workflow_row_forces_a_plan_and_is_kept():
 async def test_plan_without_required_row_is_rejected_and_answer_says_so():
     model = Model(plan(step("Başka iş")), plan(step("Yine başka")), answer("Plan yapılamadı."))
     out = await build(model, FLOW_DEF).handle(PORTAL, ask("Rapor"))
-    assert "zorunlu iş akışı adımı planda yok: 1" in system(model.calls[1])          # bir kez düzeltme şansı
+    assert model.calls[1][1]["messages"] == model.calls[0][1]["messages"]     # aynı istek bir kez daha, not yok (AHD)
     assert text_of(out) == "Plan yapılamadı.\n\nNot: asistanın iş akışındaki zorunlu adım yapılmadı."
     assert "Plan çıkarılamadı" in last_tool(model.calls[-1])
 
@@ -484,7 +484,7 @@ async def test_plan_step_gets_no_tool_the_assistant_lacks_and_tool_fields_are_ig
     assert "jira__createJiraIssue" not in names(model.calls[2]) and "write_todos" in names(model.calls[0])
     model = Model(PLAN_CALL, plan(step("x", skill="yok")), plan(step("x", skill="yok")), answer("Plan yok."))
     out = await build(model).handle(PORTAL, ask("x"))
-    assert "bilinmeyen beceri" in system(model.calls[2]) and "Plan çıkarılamadı" in last_tool(model.calls[-1])
+    assert system(model.calls[2]) == system(model.calls[1]) and "Plan çıkarılamadı" in last_tool(model.calls[-1])
     assert steps_of(out) == []
 
 

@@ -148,18 +148,16 @@ class Planner:
     result: AgentResult
 
     async def draft(self, system: str, conversation: Sequence[BaseMessage], *, steps: int, skills: Sequence[Skill],
-                    workflow: Sequence[WorkflowStep], ask: bool, note: str = "", results: bool = False,
-                    ready: bool = False, needed: bool = False) -> dict[str, Any] | DraftFailure:
-        """Plan taslağı (ham); model aracı çağırmadıysa nedeni. `note`: önceki denemenin doğrulama hatası. `results`:
-        konuşmada bu turun araç sonuçları var; `ready`: "plan gerekmez" kararı bu koşuda geçerli olabilir; `needed`:
-        soru metnini yazan ikinci çağrı (sonuçları görmez, ilk çağrıdan yalnızca bu bilgiyi alır)."""
+                    workflow: Sequence[WorkflowStep], ask: bool, results: bool = False, ready: bool = False,
+                    needed: bool = False) -> dict[str, Any] | DraftFailure:
+        """Plan taslağı (ham); model aracı çağırmadıysa nedeni. `results`: konuşmada bu turun araç sonuçları
+        var; `ready`: "plan gerekmez" kararı bu koşuda geçerli olabilir; `needed`: soru metnini yazan ikinci çağrı
+        (sonuçları görmez, ilk çağrıdan yalnızca bu bilgiyi alır)."""
         asking = (ASK_SEEN_TEXT if results else ASK_TEXT) if ask else NO_ASK_TEXT
         prompt = PLANNER_PROMPT.format(
             steps=steps, skills=_skills_text(skills), workflow=_workflow_text(workflow),
             questions=(RESULTS_TEXT if results else "") + (READY_TEXT if ready else "") + asking + (
                 NEEDED_TEXT if needed else ""))
-        if note:
-            prompt += f"\n\nÖnceki plan reddedildi ({note}); kurala uyan yeni plan ver."
         messages = [SystemMessage(f"{system}\n\n{prompt}"), *conversation]
         message = await self._call(messages, PlanDraft, judge=True)
         raw = _tool_args(message, PlanDraft.__name__) if message else None
