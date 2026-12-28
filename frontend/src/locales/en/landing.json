@@ -1,6 +1,6 @@
 {
   "Asistan uydurursa ne olur?": "What if the agent makes things up?",
-  "Asistan önce dokümanlarında arar ve her iddiaya kaynak numarası koyar. Dayanak bulamazsa cevap uydurmak yerine bulamadığını söyler.": "The agent first searches your documents and puts a source number on every claim. If it can't find support, it says so instead of making up an answer.",
+  "Asistanın nasıl davranacağını, onu hazırlayan kişi talimatıyla belirler. Cevapta kullanılan kaynaklar gösterilir; bilgiyi oradan kendin kontrol edebilirsin. Yapay zekâ yine de yanılabilir, önemli bilgilerde kaynağa bak.": "The person who prepares the agent decides how it behaves, through its instructions. The sources used in an answer are shown, so you can check the information there yourself. AI can still be wrong; check the source for important information.",
   "Geliştiriciler için": "For developers",
   "Giriş yap": "Sign in",
   "Güvenlik ve KVKK": "Security and KVKK",

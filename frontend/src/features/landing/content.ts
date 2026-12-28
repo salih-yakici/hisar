@@ -214,7 +214,7 @@ export const FAQ = [
   {
     q: k("Asistan uydurursa ne olur?"),
     a: k(
-      "Asistan önce dokümanlarında arar ve her iddiaya kaynak numarası koyar. Dayanak bulamazsa cevap uydurmak yerine bulamadığını söyler."
+      "Asistanın nasıl davranacağını, onu hazırlayan kişi talimatıyla belirler. Cevapta kullanılan kaynaklar gösterilir; bilgiyi oradan kendin kontrol edebilirsin. Yapay zekâ yine de yanılabilir, önemli bilgilerde kaynağa bak."
     ),
   },
   {
