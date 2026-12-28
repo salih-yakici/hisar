@@ -277,22 +277,21 @@ async def _delegate_decided(decision, *after):
 
 
 async def test_root_summary_after_executed_write_in_delegate_is_kept(monkeypatch):
-    """YI K6: alt asistanda onaylı yürütme köke taşınır; kökün `ask_assistant` iletisi işaretli, özet iddia değil."""
+    """YI K6: alt asistanda onaylı yürütme köke taşınır; kökün `ask_assistant` iletisi işaretli."""
     from modules.harness.services.answer_checks import EXECUTED_WRITE
-    from tests.modules.harness.test_subtask import _spy_executed
+    from tests.modules.harness.test_subtask import _spy_messages
 
-    seen = _spy_executed(monkeypatch)
+    seen = _spy_messages(monkeypatch)
     done = await _delegate_decided("approve", answer("SCRUM-12 açıldı."), answer("Kaydı açtım: SCRUM-12."))
     assert done.body["choices"][0]["message"]["content"] == "Kaydı açtım: SCRUM-12."
     marked = [m for m in seen[-1] if getattr(m, "name", None) == "ask_assistant"]
     assert marked and marked[-1].additional_kwargs == {EXECUTED_WRITE: True}
 
 
-async def test_root_write_claim_after_rejected_delegate_write_is_replaced():
-    from modules.harness.services.answer_checks import WRITE_NOT_DONE
-
+async def test_root_answer_after_rejected_delegate_write_is_left_alone():
     done = await _delegate_decided("reject", answer("Kayıt açılmadı."), answer("Talebi oluşturdum."))
-    assert done.body["choices"][0]["message"]["content"] == WRITE_NOT_DONE
+    assert done.body["choices"][0]["message"]["content"] == "Talebi oluşturdum."
+    assert done.body["metadata"]["action"]["status"] == "rejected"
 
 
 def test_executed_write_is_carried_grandchild_to_child_to_root():

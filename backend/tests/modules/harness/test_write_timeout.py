@@ -28,7 +28,7 @@ from tests.modules.harness.test_mcp_write import API, ARGS, SAVER, Client, Pendi
 from tests.modules.harness.test_recovered_cards import DELEGATE
 from tests.modules.harness.test_stale_approval import BOSS, CRM, World
 from tests.modules.harness.test_task_autonomy import Autonomy, caller, runner
-from tests.modules.harness.test_unknown_outcome import AUTO, CRASH, WARNING, WRITE, recover, told, world_of
+from tests.modules.harness.test_unknown_outcome import AUTO, CRASH, WRITE, recover, told, world_of
 
 TIMED_OUT = "Zaman aşımı: sistemden cevap gelmedi, işlem yapılmış olabilir"
 
@@ -258,11 +258,13 @@ def _nested(**kw):
     return world
 
 
-async def test_sub_run_that_times_out_during_a_write_makes_the_root_answer_a_warning():
+async def test_sub_run_that_times_out_during_a_write_is_recorded_and_the_root_answer_is_left_alone():
     world = _nested()
-    await world.handle(ScriptedModel(DELEGATE, WRITE, *(answer("Talebi açtım.") for _ in range(3))))
+    model = ScriptedModel(DELEGATE, WRITE, *(answer("Talebi açtım.") for _ in range(3)))
+    meta = await world.handle(model)
     assert len(world.client.calls) == 1 and outcomes(world.pending) == ["no_reply"]
-    assert world.text == WARNING + "."
+    assert world.text == "Talebi açtım." and len(model.calls) == 3
+    assert [(s["ok"], s["error"]) for s in meta["steps"]] == [(False, "timeout")]
 
 
 async def test_error_after_a_sub_run_timed_out_during_a_write_says_no_reply():

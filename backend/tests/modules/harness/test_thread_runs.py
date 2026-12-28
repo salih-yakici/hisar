@@ -349,7 +349,7 @@ async def _approved_then(world, decision, follow_up="Oluştu mu?"):
 
 
 async def test_follow_up_after_executed_write_is_kept_and_marker_stays_out_of_dumps():
-    """YI K5: aynı thread'in önceki turunda yürütülmüş yazma varsa takip özeti iddia sayılmaz. K7: işaret
+    """YI K5: aynı thread'in önceki turunda yürütülmüş yazmanın işareti. K7: işaret
     checkpoint'te kalır, `/threads/{id}/state` ve `/history` dökümünde yok; öteki alanlar bugünkü gibi."""
     from langchain_core.messages import ToolMessage
 
@@ -374,12 +374,12 @@ async def test_follow_up_after_executed_write_is_kept_and_marker_stays_out_of_du
 
 
 @pytest.mark.parametrize("decision, client", [("reject", None), ("approve", "failing")])
-async def test_follow_up_after_unexecuted_write_is_replaced(decision, client):
-    """YI K5: önceki turda ret ya da hatayla dönen yazma işaretsiz (yürütülmemiş): takip turundaki "talebiniz
-    oluşturuldu" dürüst metinle değişir."""
+async def test_follow_up_after_unexecuted_write_is_left_alone_and_unmarked(decision, client):
+    """YI K5: önceki turda ret ya da hatayla dönen yazma işaretsiz (yürütülmemiş); takip turunun cevabı
+    modelin yazdığı gibi gider (AHD)."""
     from langchain_core.messages import ToolMessage
 
-    from modules.harness.services.answer_checks import EXECUTED_WRITE, WRITE_NOT_DONE
+    from modules.harness.services.answer_checks import EXECUTED_WRITE
     from tests.modules.harness.test_mcp_write import FailingClient
 
     world = World(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("Kayıt açılmadı."),
@@ -387,7 +387,7 @@ async def test_follow_up_after_unexecuted_write_is_replaced(decision, client):
     if client:
         world.client = FailingClient()
     tid, _, second = await _approved_then(world, decision)
-    assert second["messages"][-1]["content"] == WRITE_NOT_DONE
+    assert second["messages"][-1]["content"] == "Evet, talebiniz oluşturuldu."
     saved = (await world.saver.aget_tuple({"configurable": {"thread_id": tid}})).checkpoint["channel_values"]
     assert not any(EXECUTED_WRITE in m.additional_kwargs for m in saved["messages"] if isinstance(m, ToolMessage))
 

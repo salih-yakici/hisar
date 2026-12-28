@@ -396,31 +396,29 @@ def _ops_denied():
     ({"decision": "edit", "args": ARGS | {"projectKey": "OPS"}}, Client),           # düzenlenen girdide kural reddi
     ({"decision": "approve"}, FailingClient),                                       # yürüdü ama hata (status=error)
 ])
-async def test_write_claim_after_unexecuted_write_is_replaced(decision, client, monkeypatch):
-    """YI şart 1: ret, not, kural reddi ve hatayla dönen yazma yürütülmüş sayılmaz (işaretsiz): kartsız "oluşturdum"
-    kullanıcıya gitmez, dürüst metin gider."""
-    from modules.harness.services.answer_checks import WRITE_NOT_DONE
-
+async def test_write_claim_after_unexecuted_write_does_not_change_the_record(decision, client, monkeypatch):
+    """Ret, not, kural reddi ve hatayla dönen yazma yapılmış görünmez: modelin cevabı aynen gider (AHD), kanıt
+    `metadata.action` ve başarısız adımdadır."""
     monkeypatch.setattr(Dir, "rules", _ops_denied())
     pending, client = Pending(), client()
     action_id = await _proposed(pending, client)
     done = await runner(ScriptedModel(answer(CLAIM)), client=client, pending=pending).handle(
         PORTAL, ask("Karar", hisar_action={"id": action_id, **decision}))
-    assert done.body["choices"][0]["message"]["content"] == WRITE_NOT_DONE
-    assert done.body["metadata"]["context"]["problems"] == ["fabricated_write"]
+    meta = done.body["metadata"]
+    assert done.body["choices"][0]["message"]["content"] == CLAIM and "problems" not in meta["context"]
+    assert meta["action"]["status"] != "approved" or not meta["steps"][-1]["ok"]
+    assert len(client.calls) == isinstance(client, FailingClient)
 
 
-async def test_write_claim_after_dry_run_is_replaced():
-    from modules.harness.services.answer_checks import WRITE_NOT_DONE
-
+async def test_write_claim_after_dry_run_keeps_the_dry_run_mark():
     model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer(CLAIM))
     out = await runner(model).handle(PORTAL, ask(hisar_channel="eval"))
     assert out.body["metadata"]["steps"][0]["dry_run"] is True
-    assert out.body["choices"][0]["message"]["content"] == WRITE_NOT_DONE
+    assert out.body["choices"][0]["message"]["content"] == CLAIM
 
 
 async def test_write_claim_after_executed_write_is_kept():
-    """Onaylı yürütme ve API otomatik onayından sonra "oluşturuldu" iddia değildir (yürütülmüş yazma işaretli)."""
+    """Onaylı yürütme ve API otomatik onayından sonra modelin cevabı aynen gider, araç bir kez çağrılır."""
     pending, client = Pending(), Client()
     action_id = await _proposed(pending, client)
     done = await runner(ScriptedModel(answer("Talebiniz oluşturuldu: SCRUM-12.")), client=client, pending=pending).handle(

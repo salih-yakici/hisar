@@ -230,8 +230,8 @@ async def test_record_mode_returns_subtask_live_reads():
     assert rec["tool"] == "searchJiraIssuesUsingJql" and rec["response"] == "SCRUM-12 oluşturuldu"
 
 
-def _spy_executed(monkeypatch):
-    """Kökün ara katmanının gördüğü iletiler (`attempted_write` olduğu gibi çalışır, yalnızca girdisi kaydedilir)."""
+def _spy_messages(monkeypatch):
+    """Kökün ara katmanının gördüğü iletiler (`_tool_rounds` olduğu gibi çalışır, yalnızca girdisi kaydedilir)."""
     from modules.harness.services import harness
 
     seen: list[list] = []
@@ -239,8 +239,8 @@ def _spy_executed(monkeypatch):
     def spy(messages):
         seen.append(list(messages))
         return original(messages)
-    original = harness.attempted_write
-    monkeypatch.setattr(harness, "attempted_write", spy)
+    original = harness._tool_rounds
+    monkeypatch.setattr(harness, "_tool_rounds", spy)
     return seen
 
 
@@ -254,10 +254,10 @@ async def _subtask_decided(decision, *after):
 
 
 async def test_root_summary_after_executed_write_in_subtask_is_kept(monkeypatch):
-    """YI K6: alt görevde onaylı yürütme köke taşınır; kökün `sub_task` iletisi işaretli, "Kaydı açtım" iddia değil."""
+    """YI K6: alt görevde onaylı yürütme köke taşınır; kökün `sub_task` iletisi işaretli."""
     from modules.harness.services.answer_checks import EXECUTED_WRITE
 
-    seen = _spy_executed(monkeypatch)
+    seen = _spy_messages(monkeypatch)
     done = await _subtask_decided("approve", tool_call("SubTaskResult", RESULT), answer("Kaydı açtım."))
     assert done.body["choices"][0]["message"]["content"] == "Kaydı açtım."
     assert "problems" not in done.body["metadata"]["context"]
@@ -272,9 +272,8 @@ async def test_root_summary_after_executed_write_and_subtask_error_is_kept():
     assert done.body["choices"][0]["message"]["content"] == "Kaydı açtım."
 
 
-async def test_root_write_claim_after_rejected_subtask_write_is_replaced():
-    from modules.harness.services.answer_checks import WRITE_NOT_DONE
-
+async def test_root_answer_after_rejected_subtask_write_is_left_alone():
     done = await _subtask_decided("reject", tool_call("SubTaskResult", RESULT | {"summary": "Açılmadı"}),
                                   answer("Talebi oluşturdum."))
-    assert done.body["choices"][0]["message"]["content"] == WRITE_NOT_DONE
+    assert done.body["choices"][0]["message"]["content"] == "Talebi oluşturdum."
+    assert done.body["metadata"]["action"]["status"] == "rejected"

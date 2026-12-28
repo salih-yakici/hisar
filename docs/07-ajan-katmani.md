@@ -712,9 +712,9 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
 - **Zaman aşımı:** çağrı gitti, süre doldu, bağ koptu ya da köprü `hisar/outcome: no_reply` dedi (`NoReplyError`):
   adım `timeout`, "Zaman aşımı: sistemden cevap gelmedi, işlem yapılmış olabilir". Bağlanılamadıysa ya da geçit hata
   durumu döndüyse işlem yapılmamıştır, sıradan hatadır. Okumada davranış değişmez. İşaret yalnız hata sonucunda okunur.
-- **Cevap:** model yine de "açtım" derse yeniden çağırma ipucu verilmez, cevap sabit uyarı olur (`answer_checks.py`,
-  iç işaret `hisar_unknown_write`; alt asistan, alt görev ve plandan köke taşınır, dış dökümden ayıklanır). İşaret
-  yalnız yazmanın yapıldığı koşuda etkilidir: kullanıcı sonradan kontrol ettirirse yeni koşunun cevabı değişmez.
+- **Cevap:** modelin sözü okunmaz ve değiştirilmez (AHD). Sonucun bilinmediğini araç iletisi modele, adım ve onay kartı
+  kullanıcıya söyler; süresi dolan alt koşuda kök iletisi yalnız zaman aşımını yazar. İç işaret
+  `hisar_unknown_write` alt asistan, alt görev ve plandan köke taşınır, dış dökümden ayıklanır; koşu hatayla biterse hata çerçevesi `write: no_reply` taşır.
 - **`auto` onaya düşer:** aynı thread'de o aracın cevapsız kalmış yazması (onaysız ya da kartlı) varsa sonraki yazma kart
   açar ve kart uyarır (`outcome_unknown_before`; onay kipinde de; ikinci onay isteğinin yükünde de); bunu
   yalnız kullanıcının (API'de istemcinin) onayladığı ve başarıyla çalışan bir işlem kaldırır. Onay yolu yoksa çağrı

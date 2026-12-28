@@ -16,7 +16,7 @@ from modules.connections.contract import ToolRule
 from modules.harness.domain import run_trail
 from modules.harness.ports import CallStart
 from modules.harness.services import agent_runner
-from modules.harness.services.answer_checks import HINTS, UNKNOWN_WRITE, WRITE_NOT_DONE
+from modules.harness.services.answer_checks import UNKNOWN_WRITE
 from modules.harness.services.gateway_model import from_openai
 from modules.harness.services.run_result import RunError
 from modules.studio.contract import Definition
@@ -149,7 +149,7 @@ async def test_second_recovery_after_the_checkpoint_repeats_nothing(auto, nested
         await recover(world, action, rid, Stops())
     model = ScriptedModel(*[answer("Talebi açtım.") for _ in range(3)])
     await recover(world, action, rid, model)
-    assert len(world.client.calls) == 1 and world.text == WARNING + "."
+    assert len(world.client.calls) == 1 and world.text == "Talebi açtım." and WARNING in told(model)
 
 
 def rule(effect):
@@ -395,20 +395,20 @@ async def test_automatic_call_that_already_has_a_card_goes_the_card_way():
 # --- cevap denetimi ----------------------------------------------------------------------------------------------------------
 @PATHS
 @pytest.mark.parametrize("claim", ["Talebi açtım.", "Talebiniz oluşturuldu.", "Onayını bekliyorum."])
-async def test_claim_after_an_unknown_write_becomes_the_warning(claim, auto, nested):
-    """Yeniden deneme hakkı ve yedek model varken de: ikisi de yazmayı yeniden isteten ipucuyla çalışırdı."""
+async def test_claim_after_an_unknown_write_is_left_alone_and_the_record_says_unknown(claim, auto, nested):
+    """Modelin sözü okunmaz (AHD): cevap aynen gider, yeniden istenmez. Sonucun bilinmediği araç iletisinde ve
+    adımdadır; yazma yinelenmez."""
     world, rid = world_of(auto, nested), uuid.uuid4()
     world.limits, world.fallback = RETRIES, "yedek"
     action = await crash(world, auto, nested, rid)
     model = ScriptedModel(*[answer(claim) for _ in range(6)])
-    await recover(world, action, rid, model)
-    sent = "".join(m["content"] or "" for c in model.calls for m in c[1]["messages"])
-    assert world.text == WARNING + "." and WRITE_NOT_DONE not in sent
-    assert HINTS["fabricated_write"] not in sent and HINTS["fabricated_approval"] not in sent
+    meta, _ = await recover(world, action, rid, model)
+    assert world.text == claim and WARNING in told(model) and "problems" not in meta["context"]
+    assert WARNING in str(meta["steps"])
     assert len(model.calls) == (2 if nested else 1) and len(world.client.calls) == 1
 
 
-async def test_plan_step_with_an_unknown_write_marks_the_root_answer():
+async def test_plan_step_with_an_unknown_write_tells_the_root_and_leaves_its_answer():
     world, rid = PlanWorld(), uuid.uuid4()
     world.limits, world.fallback = RETRIES, "yedek"
     write = tool_call("jira__createJiraIssue", {"n": 1}, cid="w1")
@@ -420,7 +420,8 @@ async def test_plan_step_with_an_unknown_write_marks_the_root_answer():
     model = ScriptedModel(done("Kaydı açtım"), *[answer("Kaydı açtım.") for _ in range(4)])
     out = await world.handle(model, card["id"], run_id=rid, recovering=True)
     assert len(world.client.calls) == 1 and len(model.calls) == 2
-    assert out["action"] == {"id": card["id"], "status": "failed"} and world.text == WARNING + "."
+    assert out["action"] == {"id": card["id"], "status": "failed"} and world.text == "Kaydı açtım."
+    assert WARNING in str(out["steps"])
 
 
 async def test_truthful_answer_and_later_executed_write_are_left_alone():
@@ -436,11 +437,10 @@ async def test_truthful_answer_and_later_executed_write_are_left_alone():
 
 @pytest.mark.parametrize("definition", [AUTO, APPROVE])
 async def test_answer_of_a_later_run_is_not_replaced_after_a_check(definition):
-    """Kullanıcı sonradan kontrol ettirdi: "bilinmiyor" işareti yazmanın yapıldığı koşuda kalır."""
+    """Kullanıcı sonradan kontrol ettirdi: önceki koşunun "bilinmiyor" işareti yeni cevabı değiştirmez."""
     world, rid, thread = world_of(True, False), uuid.uuid4(), str(uuid.uuid4())
     await crash(world, True, False, rid, thread)
-    await recover(world, None, rid, ScriptedModel(answer("Talebi açtım.")), thread=thread)
-    assert world.text == WARNING + "."
+    await recover(world, None, rid, ScriptedModel(answer("Sonucu bilinmiyor.")), thread=thread)
     world.definition, world.limits = definition, RETRIES
     model = ScriptedModel(answer("Kontrol ettim: talebiniz oluşturuldu."))
     await world.handle(model, "Kontrol et", run_id=uuid.uuid4(), durable=True, thread=thread)

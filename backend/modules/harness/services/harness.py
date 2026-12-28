@@ -46,12 +46,8 @@ from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE
 from modules.harness.services.answer_checks import (
     HINT_NOTE,
     HINTS,
-    WRITE_CLAIMS,
-    attempted_write,
-    honest_answer,
-    produced_file,
+    TURN_LIMIT_NOT_FINISHED,
     response_problem,
-    unknown_write,
 )
 from modules.harness.services.gateway_model import INJECTED_PREFIX
 from modules.harness.services.token_budget import TOKEN_COUNTER, compact_tool_results
@@ -159,19 +155,15 @@ class HisarMiddleware(AgentMiddleware):
 
     def __init__(self, *, allowed: Sequence[str], max_turns: int,
                  on_response: Callable[[AIMessage], None], retries: int = 0, fallback: Any = None,
-                 on_event: Callable[[str, dict[str, Any]], None] = lambda kind, data: None,
-                 proposed: Callable[[], bool] = lambda: False, write_tools: Sequence[str] = ()) -> None:
+                 on_event: Callable[[str, dict[str, Any]], None] = lambda kind, data: None) -> None:
         """`retries`: kullanılamaz cevapta aynı turun yeniden istenme sayısı; `fallback`: yedek model (yoksa
-        denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek); `proposed`: bu
-        koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil); `write_tools`: koşunun yazma
-        araçları — boşsa yazma yolu yok, onay ve yazma iddiası denetlenmez (YI).
+        denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek).
         Yeni girdinin ilk model turunda (araç turu yok; yeniden deneme ve yedek model dahil) koruma girdi kipi `judge`
         (`model_settings`, KSD K2); araç turları ve ara katmanın dışındaki çağrılar (yönlendirme, özet) `skip`."""
         super().__init__()
         self._allowed, self._max_turns = frozenset(allowed), max_turns
         self._on_response = on_response
         self._retries, self._fallback, self._on_event = retries, fallback, on_event
-        self._proposed, self._write_path = proposed, bool(write_tools)
 
     async def abefore_agent(self, state: AgentState[Any], runtime: Runtime[None]) -> dict[str, Any] | None:
         """Yeni girdiyle başlayan koşu (onaydan devam ve kurtarma bu düğümden geçmez): durum sıfırdan."""
@@ -192,7 +184,7 @@ class HisarMiddleware(AgentMiddleware):
         base = request.override(tools=tools, messages=messages)
         if not rounds:            # girdi kipi (KSD K2, ADR-104 ek 4): yeni girdinin ilk turu, bütün denemeler `judge`
             base = base.override(model_settings={**request.model_settings, GUARD_INPUT: GuardInputMode.JUDGE})
-        attempt, hint, unknown = 0, None, unknown_write(request.messages)
+        attempt, hint = 0, None
         while True:               # ipucu sorunun hemen önüne: […, ipucu, soru]
             req = base if hint is None else base.override(messages=_before_question(messages, [
                 HumanMessage(content=HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")]))
@@ -207,13 +199,11 @@ class HisarMiddleware(AgentMiddleware):
                     self._on_event("fallback", {"reason": exc.code})
                     continue
                 raise
-            last, problem = self._observe(response, request, started, limited=limited, fallback_used=fallback_used)
+            last, problem = self._observe(response, started, limited=limited, fallback_used=fallback_used)
             if problem is None:
                 if last is not None and last.tool_calls and not limited:
                     seen = rounds + 1
                 break
-            if (limited and problem == "fabricated_write") or (unknown and problem in WRITE_CLAIMS):
-                break       # sınırda araç yok: yeniden deneme kart üretemez (YI); bilinmeyen yazma yinelenmez (CY)
             if attempt < self._retries:
                 attempt += 1
                 self._on_event("retry", {"reason": problem})
@@ -223,24 +213,19 @@ class HisarMiddleware(AgentMiddleware):
             else:
                 break                                     # çağıran boş cevabı dürüstçe hata sayar
             hint = HINTS[problem]
-        out = _cleaned(response.result, last, problem, limited=limited, unknown=unknown)
+        out = _cleaned(response.result, last, problem, limited=limited)
         return ExtendedModelResponse(ModelResponse(result=out, structured_response=response.structured_response),
                                      Command(update={"hisar_rounds": seen, "hisar_fallback": fallback_used}))
 
-    def _observe(self, response: ModelResponse, request: ModelRequest, started: float, *, limited: bool,
-                 fallback_used: bool) -> tuple[AIMessage | None, str | None]:
+    def _observe(self, response: ModelResponse, started: float, *, limited: bool, fallback_used: bool
+                 ) -> tuple[AIMessage | None, str | None]:
         """Kullanım ve olay kaydı; cevabın sorunu (yoksa None)."""
         last = next((m for m in reversed(response.result) if isinstance(m, AIMessage)), None)
         for message in response.result:
             if isinstance(message, AIMessage):
                 self._on_response(message)            # yeniden denemelerin token'ı da sayılır
         usage = (last.usage_metadata or {}) if last is not None else {}
-        # Sonucu bilinmeyen yazmada (CY) iddia, yazma yolu bu koşuda kapalı olsa da denetlenir (alt asistan yazmıştı)
-        unknown = unknown_write(request.messages)
-        problem = response_problem(last, limited=limited, file_made=produced_file(request.messages),
-                                   write_path=self._write_path or unknown,
-                                   wrote=self._write_path and not unknown and (
-                                       self._proposed() or attempted_write(request.messages)))
+        problem = response_problem(last, limited=limited)
         self._on_event("model", {"ms": int((time.monotonic() - started) * 1000),
                                  "tokens": int(usage.get("total_tokens") or 0), "fallback": fallback_used,
                                  "tools": len(last.tool_calls) if last is not None else 0,
@@ -249,13 +234,11 @@ class HisarMiddleware(AgentMiddleware):
 
 
 def _cleaned(result: list[BaseMessage], last: AIMessage | None, problem: str | None, *,
-             limited: bool, unknown: bool) -> list[BaseMessage]:
-    honest = honest_answer(problem, unknown=unknown)
+             limited: bool) -> list[BaseMessage]:
     out: list[BaseMessage] = []
     for message in result:
-        if isinstance(message, AIMessage) and honest is not None and message is last:
-            # denemeler tükendi: sahte bağlantı / onay isteği / yazma iddiası kullanıcıya gitmez, dürüst ileti gider
-            message = AIMessage(content=honest, usage_metadata=message.usage_metadata)
+        if isinstance(message, AIMessage) and problem == "empty_final" and message is last:
+            message = AIMessage(content=TURN_LIMIT_NOT_FINISHED, usage_metadata=message.usage_metadata)
         elif isinstance(message, AIMessage) and (limited and message.tool_calls or message.invalid_tool_calls):
             # sınırda araç istese de cevap sayılır; geçersiz çağrı yürütülmez
             message = AIMessage(content=message.content, usage_metadata=message.usage_metadata,

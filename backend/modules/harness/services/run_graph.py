@@ -105,9 +105,7 @@ class RunGraph:
                                      # Yedek başka model olabilir: gelişmiş değerler gitmez, kendi önerisiyle (MAY)
                                      fallback=plain.model_copy(update={"model_name": fallback_name,
                                                                        "model_kwargs": {}})
-                                     if fallback_name else None, on_event=partial(trace_event, r.result),
-                                     proposed=lambda: r.result.pending_action is not None,
-                                     write_tools=[name for name, b in r.mcp.items() if b.write])
+                                     if fallback_name else None, on_event=partial(trace_event, r.result))
         # Koşunun alt koşu yuvası: alt asistan ve alt görev aynı semaforu paylaşır (toplam delegate_parallel_max);
         # kurumun kapısından yer almaz (ADR-087). Alt asistanın kendi alt koşuları kendi seviyesinde.
         slots = asyncio.Semaphore(max(1, await self._limits.get(tenant, Limit.DELEGATE_PARALLEL_MAX))) if (

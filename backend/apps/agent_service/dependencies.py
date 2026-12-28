@@ -174,15 +174,12 @@ def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tool
                         run_tool: Callable[[str, dict[str, Any]], Awaitable[str]], system: str, *, max_turns: int,
                         retries: int = 0, fallback: str | None = None, tags: tuple[str, ...] = (),
                         on_event: Callable[[str, dict[str, Any]], None] | None = None, checkpointer: Any = None,
-                        room: int | None = None, proposed: Callable[[], bool] | None = None,
-                        write_tools: Sequence[str] = ()):
+                        room: int | None = None):
     """Çerçeve ölçümü için ajan (evals/harness, H20 adım 9): gerçek model (müşterinin anahtarıyla LiteLLM) + gerçek
     çerçeve (create_agent + HisarMiddleware), verilen araç şemaları ve yürütücü. Ürünün koşucusunun kurduğu katmanın
     aynısı; kiracı, katalog ve onay yok. `run_tool(ad, argümanlar)`; `on_event(tür, veri)` koşu izi olayları.
     `checkpointer`: thread koşusu (geçmiş checkpoint'te birikir); `room`: ürünün bağlam bütçesi ara katmanı (AM1) —
-    araç listesi boş değilse okuma aracı ve kopya katmanıyla (ürünle aynı kural, BG); `proposed`: sahte yazma aracı
-    çağrıldı mı (üründe onay kartı, AM6); `write_tools`: yazma araçlarının adları — boşsa yazma yolu yok, onay ve
-    yazma iddiası denetlenmez (ürünle aynı, YI)."""
+    araç listesi boş değilse okuma aracı ve kopya katmanıyla (ürünle aynı kural, BG)."""
     caller = CallerKey(key=key, tenant_id=uuid.uuid4(), alias="eval-harness")
     model = GatewayChatModel(gateway=LiteLLMGateway(http), caller=caller, model_name=model_name, temperature=0.2,
                              tags_metadata=list(tags))
@@ -193,8 +190,7 @@ def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tool
     middleware = HisarMiddleware(allowed=[t["function"]["name"] for t in tools + (
                                      [READ_TOOL_RESULT_SCHEMA] if lossless else [])], max_turns=max_turns,
                                  on_response=lambda m: None, retries=retries, fallback=backup,
-                                 on_event=on_event or (lambda kind, data: None),
-                                 proposed=proposed or (lambda: False), write_tools=write_tools)
+                                 on_event=on_event or (lambda kind, data: None))
     layers = [middleware, *([ToolResultStore()] if lossless else [])] + (
         [context_budget(room, lambda used: None)] if room is not None else [])
     return build_agent(model, agent_tools, system, layers, checkpointer=checkpointer)
