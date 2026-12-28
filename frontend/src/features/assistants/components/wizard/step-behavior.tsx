@@ -140,7 +140,7 @@ export function StepBehavior({
         id="wz-prompt"
         label={t("Talimat (sistem promptu)")}
         error={errors.system_prompt?.message}
-        help={t("Kaynak gösterme ve uydurmama kurallarını silme; skill'ler bunun sonuna eklenir.")}
+        help={t("Varsayılan metni istediğin gibi değiştirebilirsin; skill'ler bunun sonuna eklenir.")}
       >
         {(aria) => (
           <Textarea
