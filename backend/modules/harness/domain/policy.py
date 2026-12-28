@@ -98,8 +98,10 @@ def planner_sees_results(channel: Channel, *, embed: bool, task_level: int, api_
 BROWSER_CHANNELS = frozenset({"portal", "preview", "eval", "api", "task"})
 
 
-def browser_tools_allowed(channel: str, *, assistant_browser: bool) -> bool:
-    return assistant_browser and channel in BROWSER_CHANNELS
+def browser_tools_allowed(channel: str, *, assistant_browser: bool, recording: bool = False) -> bool:
+    """`recording`: değerlendirmenin kayıt kipi okumaları canlı yapar; sayfa adresiyle dışarı veri taşınabildiği için
+    tarayıcı o kipte verilmez (DAK S1). Olağan değerlendirmede verilir, çağrısı kayıtlı yanıttan döner."""
+    return assistant_browser and channel in BROWSER_CHANNELS and not recording
 
 
 def web_search_allowed(channel: str) -> bool:
@@ -109,7 +111,14 @@ def web_search_allowed(channel: str) -> bool:
 
 
 def code_tools_allowed(*, assistant_code_exec: bool) -> bool:
-    """Kod çalıştırma (ADR-042): yan etkisi sandbox'ta kalır; asistanın ayarıyla her kanalda — görevde de (ADR-086:
-    görev asistanı tetikler, yeteneğini değiştirmez). API ve gömülü pencerede dosya teslimi ADR-046 ile."""
+    """Kod çalıştırma (ADR-042): asistanın ayarıyla her kanalda — görevde de (ADR-086: görev asistanı tetikler,
+    yeteneğini değiştirmez); ağı ayrıca kanala bağlı (`code_network_allowed`). API ve gömülü pencerede dosya teslimi
+    ADR-046 ile."""
     return assistant_code_exec
 
+
+
+def code_network_allowed(channel: str, *, assistant_network: bool) -> bool:
+    """Kodun ağı (ADR-053): asistanın ayarıyla, değerlendirme kanalı hariç — değerlendirme (kayıt kipi dahil) yalnız
+    ölçer, kod dışarı çıkmaz (DAK). Alt asistan, alt görev ve plan adımı kökün kanalıyla koşar: kural aynı."""
+    return assistant_network and channel != Channel.EVAL

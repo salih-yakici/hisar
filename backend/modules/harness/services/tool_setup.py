@@ -23,7 +23,12 @@ from modules.harness.domain.attachments import Attachment
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.context import current_question
 from modules.harness.domain.file_quota import FileQuota
-from modules.harness.domain.policy import browser_tools_allowed, code_tools_allowed, web_search_allowed
+from modules.harness.domain.policy import (
+    browser_tools_allowed,
+    code_network_allowed,
+    code_tools_allowed,
+    web_search_allowed,
+)
 from modules.harness.domain.presentation import CREATE_PRESENTATION
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tool_result import ToolStatus
@@ -91,7 +96,7 @@ class ToolSetup:
     async def code_tools(self, ctx: RunContext, assistant: AssistantDefinition,
                          attachments: list[Attachment], depth: int = 0) -> CodeTools | None:
         """Kod çalıştırma araçları (ADR-042): asistanda açık ve sandbox bağlıysa (her kanalda, görevde de). Oturum
-        tembel açılır."""
+        tembel açılır; ağı kurumun izin listesiyle, değerlendirmede ağsız (`code_network_allowed`)."""
         caller = ctx.caller
         if self._sandbox is None or not code_tools_allowed(assistant_code_exec=assistant.code_exec):
             return None
@@ -120,7 +125,8 @@ class ToolSetup:
             return out
 
         domains: tuple[str, ...] = ()
-        if assistant.code_network and self._sandbox_domains is not None:
+        if self._sandbox_domains is not None and code_network_allowed(ctx.channel,
+                                                                      assistant_network=assistant.code_network):
             domains = (await self._sandbox_domains.list(tenant))[:await get(tenant, Limit.SANDBOX_DOMAINS_PER_TENANT)]
         workspace = None
         # Kalıcı alan yalnızca kök çalıştırmada: alt asistanlar (paralel olabilir) konuşmanın alanına yazmaz
@@ -136,9 +142,11 @@ class ToolSetup:
     async def browser_tools(self, ctx: RunContext, assistant: AssistantDefinition,
                             *, write: bool) -> BrowserTools | None:
         """Web tarayıcısı (TA, ADR-078): asistanda açık, kanal izinli, sandbox ve MCP istemcisi bağlı ve kurumun izin
-        listesi boş değilse (tarayıcı ağsız açılmaz). Oturum ilk tarayıcı aracında açılır."""
+        listesi boş değilse (tarayıcı ağsız açılmaz); değerlendirmenin kayıt kipinde verilmez (DAK S1). Oturum ilk
+        tarayıcı aracında açılır."""
         if self._sandbox is None or self._browser is None or self._sandbox_domains is None \
-                or not browser_tools_allowed(ctx.channel, assistant_browser=assistant.browser):
+                or not browser_tools_allowed(ctx.channel, assistant_browser=assistant.browser,
+                                             recording=ctx.record_mode):
             return None
         tenant, get = ctx.caller.tenant_id, self._limits.get
         domains = (await self._sandbox_domains.list(tenant))[:await get(tenant, Limit.SANDBOX_DOMAINS_PER_TENANT)]

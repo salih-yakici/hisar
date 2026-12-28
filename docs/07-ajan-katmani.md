@@ -502,6 +502,9 @@ oturumu açılamaz. Tarayıcı geçidinin başlıkları her çağrıda yeniden i
 
 **Ağ ve kalıcı çalışma alanı (H13, ADR-053).** Asistanda `code_network` açık ve kurumun izin listesi doluysa oturum
 listeyle açılır; `run_code` açıklaması izinli alanları söyler (vekil ortamda hazır, `urllib.request` yeter).
+Değerlendirme kanalında (kayıt kipi dahil) ayar açık olsa da oturum ağsız açılır ve araç açıklaması "Ağ yok" der
+(`domain/policy.py` › `code_network_allowed`, DAK): değerlendirme yalnız ölçer. Alt asistan, alt görev ve plan adımı
+kökün kanalıyla koştuğu için onlarda da aynı; portal sohbeti, önizleme, API, gömülü pencere ve görev değişmez.
 Portal sohbetinde `metadata.hisar_workspace` (konuşma kimliği) varsa açılışta önceki arşiv geri yüklenir (önceki
 `output/` → `previous/`), kapanışta `/workspace` saklanır; açıklamaya "çalışma alanı bu konuşma boyunca korunur" eklenir.
 
@@ -513,7 +516,10 @@ MCP'nin 11 aracını alır (`domain/browser.py`, şemalar sabit sürümden). Oku
 `browser_click`, `browser_type`, `browser_fill_form`, `browser_select_option`, `browser_press_key`,
 `browser_handle_dialog` — Toolbox bunları yazma bağlaması olarak bildirir, `WriteGate` onay kartı açar (önizlemede
 kuru, görevde kademe kuralları); yazma kapalı kanalda verilmez. Keyfi kod, dosya yükleme, sürükleme, ekran görüntüsü
-yok. Tarayıcı kurumun alanındaki tarayıcılı sandbox pod'unda (`services/browser_tools.py`), ilk tarayıcı aracında
+yok. **Değerlendirmede** araçlar verilir ama sayfa açılmaz: okuma kayıtlı yanıttan döner ("Kayıtlı yanıt yok"), yazma
+kuru. Kayıt kipinde (`hisar_record`) okumalar canlı olduğu için tarayıcı araçları hiç verilmez (DAK S1): sayfa
+adresiyle dışarı veri taşınabilir.
+Tarayıcı kurumun alanındaki tarayıcılı sandbox pod'unda (`services/browser_tools.py`), ilk tarayıcı aracında
 açılır; ağ kurumun kuralıyla (IE, ADR-081): izin listesi kipinde yalnızca listedeki alanlar (liste boşsa araç
 verilmez), Bütün internet kipinde engel listesi dışında her genel site; her kipte yalnızca HTTPS, iç ağ kapalı. Onayda duran koşuda tarayıcı
 açık kalır (claim `b-<thread anahtarı>`, MCP oturumu claim üst verisinde): karar gelince aynı sayfa, doldurulmuş form
@@ -922,7 +928,8 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   anahtarı + `hisar_channel=eval`) ile `services/recorded_mcp.py` `McpTools` portunun yerine geçer: araç listesi
   kayıtlı şemadan (yoksa canlı şema listesi), çağrı kayıtlı yanıttan (`domain/recorded.py`; örüntü
   `hisar_core/patterns.py`), eşleşme yoksa "Kayıtlı yanıt yok" hatası. `hisar_record: true` kayıt kipi: okumalar
-  canlı, yanıtlar `metadata.recorded`'da döner (loglanmaz).
+  canlı, yanıtlar `metadata.recorded`'da döner (loglanmaz); tarayıcı araçları verilmez. İki kipte de kod ağsızdır
+  (DAK).
 - **Alt asistan**: `delegates` varsa model `ask_assistant(asistan, soru)` alır; alt çalıştırma aynı runner, aynı
   anahtar ve kanal (gruba kısıtlı alt asistan son kullanıcının erişimiyle çözülür, AY; kayıtta daha dar kitle
   uyarısı `delegate_narrower_access`), yayın sürümü (test ortamında test etiketi). H14 (ADR-054): zincir `delegate_depth_max`'a (≤ 2)

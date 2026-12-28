@@ -1630,6 +1630,7 @@ PUT    /tenants/me/sandbox-internet {mode}       → {mode}
   `adding`. Her eklenen tek tek denetime yazılır.
 - Asistan tanımında `code_network` (yalnızca `code_exec` açıkken saklanır). İkisi birden: kod çalıştırma yalnızca bu
   alanlara HTTPS ile çıkar. Değişiklik sonraki çalıştırmadan geçerli. Ekleme / silme denetime yazılır.
+  Değerlendirmede (kayıt dahil) kod ağa çıkmaz (DAK); kayıtta tarayıcı araçları da verilmez.
 - Asistan tanımında `browser` (TA, ADR-078; kapalıyken sözlükte yok): web tarayıcısı aynı listeyle; liste boşsa
   tarayıcı araçları verilmez. Platform açıklığı `/auth/me` › `features.browser` (`BROWSER_ENABLED` ve sandbox).
 - `/auth/me` › `features.web_search` (WA, ADR-107): kurulumda web araması açık mı (`WEB_SEARCH_ENABLED`); eski
