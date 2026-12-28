@@ -132,17 +132,16 @@ class AgentRunner:
                  library: Library, gate: Gate, store: AssistantCatalog, skills: dict[str, Any] | None = None,
                  mcp_directory: ToolCatalog | None = None, mcp_tools: McpTools | None = None, *, streaming: bool = True,
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
-                 model_context: Callable[[str], int] | None = None,
-                 pending: PendingActions | None = None, harness: HarnessPrompt | None = None,
-                 checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
+                 model_context: Callable[[str], int] | None = None, pending: PendingActions | None = None,
+                 harness: HarnessPrompt | None = None, checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
                  mcp_hints: dict[str, dict[str, str]] | None = None,
-                 now: Callable[[], datetime] = lambda: datetime.now(UTC),
+                 now: Callable[[], datetime] = lambda: datetime.now(UTC), sandbox_domains: SandboxPolicy | None = None,
                  sandbox: Sandbox | None = None, files: FileStore | None = None,
-                 sandbox_domains: SandboxPolicy | None = None,
                  model_fallback: Callable[[str], str | None] = lambda role: None,
                  model_sampling: Callable[[str], Sequence[SamplingParam]] = lambda role: (),
                  model_reasoning: Callable[[str], ReasoningSpec | None] = lambda role: None,
                  model_vision: Callable[[str], VisionSpec | None] = lambda role: None, images: ImageInput | None = None,
+                 fallback_vision: Callable[[str], VisionSpec | None] = lambda name: None,
                  calculator: Calculator | None = None, sources: AgentSources | None = None,
                  assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
@@ -154,8 +153,8 @@ class AgentRunner:
         sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
         rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5). `model_sampling`: rol → modelin örnekleme
         şeması (MAY); verilmezse asistanın gelişmiş değerleri gönderilmez. `model_reasoning`: rol → düşünme (RE).
-        `saved_reasoning`: kişinin genel sohbet seviyesi (GDS; yoksa kurumunki).
-        `model_vision` / `images`: rol → resim girdisi ve resim kuralı (GR); verilmezse resimli istek 422."""
+        `saved_reasoning`: kişinin genel sohbet seviyesi (GDS; yoksa kurumunki). `model_vision` / `images`: rol → resim
+        girdisi ve kuralı (GR; yoksa resimli istek 422). `fallback_vision`: yedek modelin adı → resim girdisi."""
         if model_context is None:
             raise TypeError("AgentRunner: model_context gerekli (models.toml)")
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -185,7 +184,8 @@ class AgentRunner:
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,
             checkpoints=checkpoints, harness=harness, clock=self._clock, model_name=model_name, calculator=calculator,
             model_fallback=model_fallback, model_sampling=model_sampling, model_reasoning=model_reasoning,
-            autonomy=autonomy, stores=stores, members=members, model_context=model_context, wait_phrases=wait_phrases)
+            model_vision=model_vision, fallback_vision=fallback_vision, autonomy=autonomy, stores=stores,
+            members=members, model_context=model_context, wait_phrases=wait_phrases)
 
     async def handle(self, caller: CallerKey, body: dict[str, Any], *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None, protocol: str = "openai", durable: bool = False,

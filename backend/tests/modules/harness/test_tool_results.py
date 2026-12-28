@@ -24,7 +24,7 @@ from modules.harness.services.context_summary import (
     summary_message,
 )
 from modules.harness.services.gateway_model import GatewayChatModel
-from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, hisar_tool
+from modules.harness.services.harness import build_agent, context_budget, hisar_tool, turn_layers
 from modules.harness.services.harness_tools import READ_TOOL_RESULT_SCHEMA, read_tool
 from modules.harness.services.token_budget import ResultClearing, clear_tool_results, compact_tool_results
 from modules.harness.services.tool_results import (
@@ -92,8 +92,7 @@ def _agent(gateway, run, *, room=None, names=("ara",), summary=None, store=True,
              for n in names]
     if store:
         tools.append(read_tool())
-    middleware = HisarMiddleware(allowed=[t.name for t in tools], max_turns=8, on_response=lambda m: None)
-    layers = [middleware, *([ToolResultStore()] if store else []), *([clearing] if clearing else []),
+    layers = [*turn_layers(allowed=[t.name for t in tools], max_turns=8), *([ToolResultStore()] if store else []), *([clearing] if clearing else []),
               *([summary] if summary else []),
               *([context_budget(room, lambda used: None)] if room else [])]
     return build_agent(model, tools, "S", layers, checkpointer=saver)
@@ -329,7 +328,7 @@ async def test_checkpoint_keeps_the_copy_in_the_persistent_shape_and_summary_dro
                               keep_tokens=summary_keep_tokens(threshold, 40, 200), summary_tokens=200)
     tools = [hisar_tool(_schema("ara"), lambda args: _outputs(**texts)("ara", args)), read_tool()]
     agent = build_agent(model, tools, "S", [
-        HisarMiddleware(allowed=[t.name for t in tools], max_turns=8, on_response=lambda m: None), ToolResultStore(),
+        *turn_layers(allowed=[t.name for t in tools], max_turns=8), ToolResultStore(),
         summary, context_budget(room, lambda used: None, step=room - threshold)], checkpointer=saver)
     out = await agent.ainvoke({"messages": [HumanMessage("ara")]}, config=config)
     assert "c1" not in {m.tool_call_id for m in out["messages"] if isinstance(m, ToolMessage)}   # özet sildi

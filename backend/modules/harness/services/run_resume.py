@@ -21,7 +21,13 @@ from modules.harness.domain.four_eyes import ActionStatus
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY
 from modules.harness.ports import Library, PendingAction, PendingActions, ToolCatalog
-from modules.harness.services.answer_checks import AWAITING_APPROVAL, PLAN_NOTICE, executed_write, unknown_write
+from modules.harness.services.answer_checks import (
+    AWAITING_APPROVAL,
+    PLAN_NOTICE,
+    executed_write,
+    from_fallback,
+    unknown_write,
+)
 from modules.harness.services.approval_check import APPROVAL_STALE, still_open
 from modules.harness.services.context_summary import new_summary
 from modules.harness.services.plan_tool import notice
@@ -151,7 +157,9 @@ async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[st
     result.executed_write |= executed_write(messages)          # kurtarılan alt koşuda yazma önceki süreçte olabilir
     result.unknown_write = unknown_write(messages)
     notice = plan_notice(r, messages)
-    result.fallback_used = bool(final.get("hisar_fallback"))   # son durumdan (Ç3)
+    # Yedek: bu süreçteki izden (`trace_event`) ya da turun önceki süreçte yazılmış cevaplarından
+    result.fallback_used |= any(isinstance(m, AIMessage) and from_fallback(m, r.model)
+                                for m in messages[turn_start(messages):])
     last = messages[-1] if messages else None
     answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
     result.structured = final.get("structured_response")

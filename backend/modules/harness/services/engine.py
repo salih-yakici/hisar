@@ -49,7 +49,7 @@ from modules.harness.services.run_result import after_write
 from modules.harness.services.run_resume import checkpoint, finish
 from modules.harness.services.tool_middleware import ROOT, SubRun
 from modules.harness.services.tool_setup import ToolSetup
-from modules.inference.contract import ReasoningSpec, SamplingParam
+from modules.inference.contract import ReasoningSpec, SamplingParam, VisionSpec
 from modules.studio.contract import WaitPhraseSource
 
 log = logging.getLogger("hisar.agent")
@@ -63,7 +63,8 @@ class AgentEngine:
                  clock: TenantClock, model_name: Callable[[str], str], model_context: Callable[[str], int],
                  model_fallback: Callable[[str], str | None], model_sampling: Callable[[str], Sequence[SamplingParam]],
                  model_reasoning: Callable[[str], ReasoningSpec | None],
-                 calculator: Calculator | None,
+                 model_vision: Callable[[str], VisionSpec | None],
+                 fallback_vision: Callable[[str], VisionSpec | None], calculator: Calculator | None,
                  autonomy: TaskAutonomy | None = None, stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
                  members: Callable[[Any, str], Awaitable[bool]] | None = None,
                  wait_phrases: WaitPhraseSource | None = None) -> None:
@@ -81,7 +82,8 @@ class AgentEngine:
             wait_phrases=wait_phrases, pending=pending, mcp_directory=mcp_directory, autonomy=autonomy)
         self._graph = RunGraph(models=models, limits=limits, setup=setup, resolver=resolver, model_name=model_name,
                                model_fallback=model_fallback, run=self.run, model_sampling=model_sampling,
-                               model_reasoning=model_reasoning)
+                               model_reasoning=model_reasoning, model_vision=model_vision,
+                               fallback_vision=fallback_vision)
 
     async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict[str, Any]],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, *, sink: Sink | None = None,

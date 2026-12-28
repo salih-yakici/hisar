@@ -128,9 +128,10 @@ def test_image_items_are_not_text_attachments_and_text_items_are_not_images():
 
 def test_openai_body_keeps_image_parts_only_on_user_messages():
     parts = [{"type": "text", "text": "metin"}, {"type": "image_url", "image_url": {"url": webp(b"a")}}]
-    assert to_openai(HumanMessage(parts)) == {"role": "user", "content": parts}
+    assert to_openai(HumanMessage(parts), images=True) == {"role": "user", "content": parts}
+    assert to_openai(HumanMessage(parts))["content"] == "metin"              # resim almayan model
     for message in (ToolMessage(parts, tool_call_id="c1"), AIMessage(parts), SystemMessage(parts)):
-        assert to_openai(message)["content"] == "metin"                    # araç / MCP çıktısı resim olarak girmez
+        assert to_openai(message, images=True)["content"] == "metin"                    # araç / MCP çıktısı resim olarak girmez
     assert to_openai(HumanMessage([{"type": "text", "text": "a"}, {"type": "text", "text": "b"}]))["content"] == "ab"
 
 

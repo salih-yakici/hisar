@@ -46,7 +46,7 @@ async def test_pausable_run_gets_prefixed_scope_and_resolver_decision():
     assert sub.scope.claimed is runner.run.approvals.claimed                        # tek öneri hakkı kökle ortak
     assert write == "approve" and resolver.calls == [(True, True)]
     assert sub.result is child and sub.depth == 1 and sub.chain == ("kok", "is")
-    assert sub.response_format is SubTaskResult and messages == [{"role": "user", "content": "Kaydı aç"}]
+    assert sub.response_format.schema is SubTaskResult and messages == [{"role": "user", "content": "Kaydı aç"}]
     assert scoped.mcp_write and not scoped.subtasks
 
 

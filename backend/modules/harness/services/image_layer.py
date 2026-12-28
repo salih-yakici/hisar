@@ -3,10 +3,11 @@ eklenir — çerçevenin `wrap_model_call` kancası, istek `ModelRequest.overrid
 
 Durumdaki iletiler (checkpoint) yalnızca ad yer tutucusunu (`[resim n]`) taşır; bayt istek belleğinde
 (`RunContext.images`, `runtime.context`). Katman `HisarMiddleware`'in içinde, model çağıran katmanların en içinde
-kurulur: yedek model (`HisarMiddleware` modeli değiştirir), çağrılan model ana model değilse yer tutucu kalır. Öteki
-çağrılar (arama ön kararı, bağlam özeti, planlayıcı, alt görev, alt asistan) bu kancadan geçmez ya da kendi
-grafiklerinde bu katmanı taşımaz: varsayılan güvenli. Tek resim ekleyen bu katmandır; araç / MCP / beceri / sandbox
-çıktısı metin olarak gider (`gateway_model.to_openai`). Düşünme içeriği taşınmaz (security koşul 14)."""
+kurulur. Model resim alıp almadığını kendisi bilir (`GatewayChatModel.images`): almayan modele (ör. yedek) resim
+gitmez, yer tutucusu metinde kalır. Öteki çağrılar (arama ön kararı, bağlam özeti, planlayıcı, alt görev, alt asistan)
+bu kancadan geçmez ya da kendi grafiklerinde bu katmanı taşımaz: varsayılan güvenli. Tek resim ekleyen bu katmandır;
+araç / MCP / beceri / sandbox çıktısı metin olarak gider (`gateway_model.to_openai`). Düşünme içeriği taşınmaz
+(security koşul 14)."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
@@ -41,15 +42,11 @@ def with_image_parts(messages: Sequence[AnyMessage], images: RunImages) -> list[
 
 
 class ImageLayer(AgentMiddleware):
-    """`model`: kök koşunun ana modeli (`create_agent`'a verilen nesne); başka model çağrısında resim eklenmez."""
-
-    def __init__(self, model: Any) -> None:
-        super().__init__()
-        self._model = model
+    """Kök koşunun model çağrılarına gönderilecek resimleri ekler."""
 
     async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[Any]]) -> Any:
         context = cast(Runtime[RunContext | None], request.runtime).context
         images = context.images if context is not None else None
-        if images is None or not images.sent() or request.model is not self._model:
+        if images is None or not images.sent():
             return await handler(request)
         return await handler(request.override(messages=with_image_parts(request.messages, images)))

@@ -62,7 +62,7 @@ from modules.harness.services.assistant_directory import AssistantDirectory
 from modules.harness.services.caller_service import CallerService
 from modules.harness.services.chat_service import ChatService
 from modules.harness.services.gateway_model import GatewayChatModel
-from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, hisar_tool
+from modules.harness.services.harness import build_agent, context_budget, hisar_tool, turn_layers, with_fallback
 from modules.harness.services.harness_tools import READ_TOOL_RESULT_SCHEMA, read_tool
 from modules.harness.services.image_input import ImageInput
 from modules.harness.services.long_memory import assistant_namespace as assistant_namespace  # evals (AM5)
@@ -149,8 +149,9 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(s.litellm_base_url),
                        streaming=s.chat_streaming, model_name=models_toml.name, model_fallback=models_toml.fallback,
                        model_sampling=model_sampling(s), model_reasoning=model_reasoning(s),
-                       model_vision=model_vision(s), images=ImageInput(limits, getattr(state, "image_cleaner", None),
-                                                                       getattr(state, "image_reader", None)),
+                       model_vision=model_vision(s), fallback_vision=vision_by_name(models_toml),
+                       images=ImageInput(limits, getattr(state, "image_cleaner", None),
+                                         getattr(state, "image_reader", None)),
                        model_context=lambda role: models_toml.model(role).context,
                        calculator=SimpleEvalCalculator(),
                        run_log=(log := PgRunLog(state.sessions)), user_tokens=log,
@@ -173,27 +174,27 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict[str, Any]],
                         run_tool: Callable[[str, dict[str, Any]], Awaitable[str]], system: str, *, max_turns: int,
                         retries: int = 0, fallback: str | None = None, tags: tuple[str, ...] = (),
-                        on_event: Callable[[str, dict[str, Any]], None] | None = None, checkpointer: Any = None,
-                        room: int | None = None):
+                        on_event: Callable[[str, dict[str, Any]], None] = lambda kind, data: None,
+                        checkpointer: Any = None, room: int | None = None):
     """Çerçeve ölçümü için ajan (evals/harness, H20 adım 9): gerçek model (müşterinin anahtarıyla LiteLLM) + gerçek
-    çerçeve (create_agent + HisarMiddleware), verilen araç şemaları ve yürütücü. Ürünün koşucusunun kurduğu katmanın
+    çerçeve (create_agent + `turn_layers`), verilen araç şemaları ve yürütücü. Ürünün koşucusunun kurduğu katmanın
     aynısı; kiracı, katalog ve onay yok. `run_tool(ad, argümanlar)`; `on_event(tür, veri)` koşu izi olayları.
     `checkpointer`: thread koşusu (geçmiş checkpoint'te birikir); `room`: ürünün bağlam bütçesi ara katmanı (AM1) —
     araç listesi boş değilse okuma aracı ve kopya katmanıyla (ürünle aynı kural, BG)."""
     caller = CallerKey(key=key, tenant_id=uuid.uuid4(), alias="eval-harness")
-    model = GatewayChatModel(gateway=LiteLLMGateway(http), caller=caller, model_name=model_name, temperature=0.2,
+    gateway = LiteLLMGateway(http)
+    model = GatewayChatModel(gateway=gateway, caller=caller, model_name=model_name, temperature=0.2,
                              tags_metadata=list(tags))
-    backup = model.model_copy(update={"model_name": fallback}) if fallback else None
     lossless = room is not None and bool(tools)
     agent_tools = [hisar_tool(t, lambda args, n=t["function"]["name"]: run_tool(n, args)) for t in tools] + (
         [read_tool()] if lossless else [])
-    middleware = HisarMiddleware(allowed=[t["function"]["name"] for t in tools + (
-                                     [READ_TOOL_RESULT_SCHEMA] if lossless else [])], max_turns=max_turns,
-                                 on_response=lambda m: None, retries=retries, fallback=backup,
-                                 on_event=on_event or (lambda kind, data: None))
-    layers = [middleware, *([ToolResultStore()] if lossless else [])] + (
+    allowed = [t["function"]["name"] for t in tools + ([READ_TOOL_RESULT_SCHEMA] if lossless else [])]
+    turn = turn_layers(allowed=allowed, max_turns=max_turns, retries=retries, on_event=on_event)
+    served = with_fallback(model, model.model_copy(update={"model_name": fallback}), gateway.outages, on_event
+                           ) if fallback else model
+    layers = [*turn, *([ToolResultStore()] if lossless else [])] + (
         [context_budget(room, lambda used: None)] if room is not None else [])
-    return build_agent(model, agent_tools, system, layers, checkpointer=checkpointer)
+    return build_agent(served, agent_tools, system, layers, checkpointer=checkpointer)
 
 
 def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, limits: TenantLimits,

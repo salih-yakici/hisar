@@ -1,23 +1,19 @@
-"""Cevabın yapısı (ADR-050, AHD): boş cevap ve geçersiz araç argümanı; düzeltme ipuçları. Modelin cevap metni
-okunmaz: iş, dosya ve onay kanıtı koşunun kaydındadır. Yazma iletilerinin iç işaretleri de burada. `HisarMiddleware`
-(`harness.py`) ve `run_resume.py` kullanır."""
+"""Cevabın yapısı (ADR-050, AHD): boş cevap ve geçersiz araç argümanı. Modelin cevap metni okunmaz: iş, dosya ve onay
+kanıtı koşunun kaydındadır. Kullanılamaz cevabı `AnswerCheck` katmanı istisnaya çevirir, aynı isteği çerçevenin
+`ModelRetryMiddleware`'i yeniden gönderir (`harness.turn_layers`). Yazma iletilerinin iç işaretleri de burada."""
 from __future__ import annotations
 
-from collections.abc import Sequence
+import time
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
 
+from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from hisar_core.json_values import is_object
+from modules.harness.services.gateway_model import answered_by
 
-# İpucu kullanıcı iletisi biçiminde gider: model onu kullanıcının sözü sanıp özür diliyordu (ölçüm 2026-10-31)
-HINT_NOTE = "[Sistem notu, kullanıcı yazmadı. Özür dileme, bu nottan söz etme; doğrudan cevap ver.] "
-HINTS = {
-    "empty": "Önceki cevabın boştu. Gerekiyorsa uygun aracı çağır; değilse kullanıcıya Türkçe, kısa bir cevap yaz.",
-    "invalid_args": "Önceki araç çağrının argümanı geçerli bir JSON nesnesi değildi. Aracı şemasına uygun, geçerli "
-                    "JSON argümanla yeniden çağır.",
-    "empty_final": "Araç kullanma hakkın bitti. Elindeki bilgilerle kullanıcıya Türkçe, kısa bir cevap yaz; bilgi "
-                   "yetmiyorsa bunu söyle.",
-}
 # Tur sınırında model denemelere rağmen boş döndü (ölçüm 2026-10-31): kullanıcı boş ekran görmez
 TURN_LIMIT_NOT_FINISHED = "Araç kullanma hakkım doldu ve işi tamamlayamadım. İsteği daraltıp yeniden deneyebilirsin."
 # Yazma işlemi onaya alınınca sistemin yazdığı cevap (`run_resume.py`); model metin yazdıysa onunki kalır
@@ -74,3 +70,55 @@ def response_problem(message: AIMessage | None, *, limited: bool) -> str | None:
 def _text(message: AIMessage) -> str:
     return message.content if isinstance(message.content, str) else "".join(
         str(p.get("text", "")) if is_object(p) else str(p) for p in message.content)
+
+
+class UnusableAnswerError(Exception):
+    """Modelin cevabı kullanılamaz (`response_problem`); yeniden denemenin tek nedeni. İçerik taşımaz."""
+
+
+@dataclass
+class Turn:
+    """Tek model turunun denemeleri arasında taşınan bilgi; `HisarMiddleware` her turda yenisini isteğin durumuna koyar
+    (nesnede ve checkpoint'te tutulmaz, Ç3)."""
+    limited: bool = False                                      # araç hakkı bitti: araç çağrısı sayılmaz
+    problems: list[str] = field(default_factory=list[str])     # kullanılamayan denemelerin nedenleri
+
+
+TURN = "hisar_turn"
+
+
+class AnswerCheck(AgentMiddleware):
+    """Her denemenin kullanımını ve içeriksiz izini yazar (`model`, `retry`), kullanılamaz cevapta istisna yükseltir."""
+
+    def __init__(self, on_response: Callable[[AIMessage], None], on_event: Callable[[str, dict[str, Any]], None]
+                 ) -> None:
+        super().__init__()
+        self._on_response, self._on_event = on_response, on_event
+
+    async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
+                               ) -> ModelResponse:
+        state: dict[str, Any] = dict(request.state)
+        turn: Turn = state[TURN]
+        if turn.problems:
+            self._on_event("retry", {"reason": turn.problems[-1]})
+        started = time.monotonic()
+        response = await handler(request)
+        last = next((m for m in reversed(response.result) if isinstance(m, AIMessage)), None)
+        for message in response.result:
+            if isinstance(message, AIMessage):
+                self._on_response(message)            # yeniden denemelerin token'ı da sayılır
+        usage = (last.usage_metadata or {}) if last is not None else {}
+        problem = None if response.structured_response is not None else response_problem(last, limited=turn.limited)
+        self._on_event("model", {
+            "ms": int((time.monotonic() - started) * 1000), "tokens": int(usage.get("total_tokens") or 0),
+            "fallback": last is not None and from_fallback(last, request.model),
+            "tools": len(last.tool_calls) if last is not None else 0, **({"problem": problem} if problem else {})})
+        if problem:
+            turn.problems.append(problem)
+            raise UnusableAnswerError
+        return response
+
+
+def from_fallback(message: AIMessage, model: Any) -> bool:
+    """Cevabı asıl model değil yedek mi verdi (cevabın taşıdığı model adından)."""
+    return answered_by(message) not in (None, getattr(model, "model_name", None))

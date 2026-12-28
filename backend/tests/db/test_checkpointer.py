@@ -16,7 +16,7 @@ from hisar_core.db import tenant_session
 from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
 from modules.harness.domain.caller import CallerKey
 from modules.harness.services.gateway_model import GatewayChatModel
-from modules.harness.services.harness import HisarMiddleware, build_agent, hisar_tool
+from modules.harness.services.harness import build_agent, hisar_tool, turn_layers
 
 SCHEMA = {"type": "function", "function": {"name": "yaz", "description": "yaz",
                                            "parameters": {"type": "object", "properties": {"x": {"type": "string"}}}}}
@@ -41,7 +41,7 @@ def _agent(saver, tenant, ran, gateway):
         return f"karar={decision}"
     model = GatewayChatModel(gateway=gateway, caller=CallerKey(key="k", tenant_id=tenant, alias=None),
                              model_name="x")
-    mw = HisarMiddleware(allowed=["yaz"], max_turns=5, on_response=lambda m: None)
+    mw = turn_layers(allowed=["yaz"], max_turns=5)
     return build_agent(model, [hisar_tool(SCHEMA, lambda args: run_tool("yaz", args))], "S", mw,
                        checkpointer=saver)
 

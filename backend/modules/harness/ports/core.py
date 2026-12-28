@@ -10,6 +10,7 @@ from enum import StrEnum
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
+from hisar_core.errors import AppError
 from hisar_core.jobs import Job, Jobs, Subscription
 from hisar_core.limits import Limit
 from hisar_core.processes import RUNS_APP
@@ -50,6 +51,11 @@ Sandbox = Sandboxes  # harness'ın port adı (ADR-042)
 
 class ModelGateway(Protocol):
     """Model çağrısı. Her metot CallerKey ister: servis anahtarıyla çağrı yapmanın yolu yok."""
+
+    @property
+    def outages(self) -> tuple[type[AppError], ...]:
+        """Kesinti hatalarının türleri: yedek model yalnız bunlarda denenir (AHD)."""
+        ...
 
     async def complete(self, caller: CallerKey, body: dict[str, Any]) -> dict[str, Any]: ...
 

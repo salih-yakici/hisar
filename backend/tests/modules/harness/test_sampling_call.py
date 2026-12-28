@@ -12,12 +12,21 @@ from modules.harness.domain import assistant as assistants
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.inference.contract import SamplingName, SamplingParam
 from modules.studio.contract import Definition, RetrievalMode
-from tests.modules.harness.test_agent_runner import CALLER, Library, Limits, ScriptedModel, Search, Store, answer, body
+from tests.modules.harness.test_agent_runner import (
+    CALLER,
+    Library,
+    Limits,
+    ScriptedModel,
+    Search,
+    Store,
+    answer,
+    body,
+    outage,
+)
 
 SCHEMA = (SamplingParam(SamplingName.TOP_K, True, 1, 100, 20),
           SamplingParam(SamplingName.TOP_P, False, 0.05, 1.0, 0.8, 0.05))
 NAMES = {n.value for n in SamplingName}
-EMPTY = {"role": "assistant", "content": ""}
 
 
 def schema_of(role: str) -> tuple[SamplingParam, ...]:
@@ -78,8 +87,8 @@ async def test_runner_without_schema_sends_nothing(monkeypatch):
 
 async def test_fallback_copy_does_not_send_values(monkeypatch):
     assistant(monkeypatch, {"top_k": 40})
-    model = ScriptedModel(EMPTY, EMPTY, answer("Yedekten."))
-    await runner(model, Limits(agent_empty_retries=1, agent_fallback_enabled=1),
+    model = ScriptedModel(outage(), answer("Yedekten."))
+    await runner(model, Limits(agent_fallback_enabled=1),
                  model_fallback=lambda role: "hisar-yedek").handle(CALLER, body())
     first, last = model.calls[0][1], model.calls[-1][1]
     assert first["model"] != "hisar-yedek" and sent_sampling(first) == {"top_k": 40}

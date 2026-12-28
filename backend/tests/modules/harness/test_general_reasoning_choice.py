@@ -25,11 +25,11 @@ from tests.modules.harness.test_agent_runner import (
     Store,
     answer,
     body,
+    outage,
     tool_call,
 )
 from tests.modules.harness.test_general_portal import ALL_OFF, ALL_ON, GENERAL, PORTAL, setup
 from tests.modules.harness.test_reasoning_call import (
-    EMPTY,
     HIGH,
     LOW,
     NONE,
@@ -151,8 +151,8 @@ async def test_summary_and_fallback_stay_plain(person, tenant):
     summary, main = (b for _, b in model.calls)
     assert SUMMARY_MARK in summary["messages"][-1]["content"] and (level(summary), level(main)) == (None, "high")
 
-    model = ScriptedModel(EMPTY, EMPTY, answer("Yedekten."))
-    await runner(model, Saved(person), tenant, limits=Limits(agent_empty_retries=1, agent_fallback_enabled=1),
+    model = ScriptedModel(outage(), answer("Yedekten."))
+    await runner(model, Saved(person), tenant, limits=Limits(agent_fallback_enabled=1),
                  model_fallback=lambda role: "hisar-yedek").handle(PORTAL, body(model=GENERAL))
     first, last = model.calls[0][1], model.calls[-1][1]
     assert last["model"] == "hisar-yedek" and (level(first), level(last)) == ("high", None)

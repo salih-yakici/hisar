@@ -38,6 +38,7 @@ from tests.modules.harness.test_agent_runner import (
     Store,
     answer,
     body,
+    outage,
     tool_call,
 )
 
@@ -45,7 +46,6 @@ NONE, LOW, HIGH, XHIGH = (ReasoningEffort.NONE, ReasoningEffort.LOW, ReasoningEf
 STRONG = ReasoningSpec((NONE, LOW, HIGH), NONE, HIGH)
 MEDIUM = ReasoningSpec((NONE, LOW), NONE, LOW)
 PORTAL = replace(CALLER, purpose="portal-chat", user="u-ayse")
-EMPTY = {"role": "assistant", "content": ""}
 SUMMARY_MARK = "Özetlenecek iletiler"
 
 
@@ -132,8 +132,8 @@ async def test_request_field_is_ignored_on_the_assistant_path(monkeypatch):
 # --- düşünmeyen çağrılar ----------------------------------------------------------------------------------------
 async def test_fallback_copy_sends_no_level(monkeypatch):
     builtin(monkeypatch, HIGH)
-    model = ScriptedModel(EMPTY, EMPTY, answer("Yedekten."))
-    await runner(model, limits=Limits(agent_empty_retries=1, agent_fallback_enabled=1),
+    model = ScriptedModel(outage(), answer("Yedekten."))
+    await runner(model, limits=Limits(agent_fallback_enabled=1),
                  model_fallback=lambda role: "hisar-yedek").handle(CALLER, body())
     first, last = model.calls[0][1], model.calls[-1][1]
     assert first["model"] != "hisar-yedek" and level(first) == "high"

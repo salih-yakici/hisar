@@ -7,16 +7,16 @@ Döngü, durum ve araç yürütme çerçevesi LangChain'in (`create_agent` → L
 - **tur sınırı**: `max_turns` araç turundan sonra model araçsız çağrılır, cevap vermek zorunda kalır,
 - **bağlam bütçesi** ve **kullanım** (çağıranın kancalarıyla, ADR-032),
 - araç yürütme ToolNode'da; kesişen kaygılar (politika, kurum kuralı, onay, adım, iz) `tool_middleware`'de (H20),
-- **cevap denetimi** (ADR-050): boş cevap ya da geçersiz araç argümanı aynı turda düzeltme ipucuyla yeniden istenir;
-  denemeler tükenir ya da model geçidi düşerse bir kez yedek model denenir.
-İstek durumu (tur sayısı, yedek model kararı, açılan araçlar) nesnede değil, grafiğin durumunda (`HisarState`,
+- **cevap denetimi** (ADR-050, AHD): boş cevap ya da geçersiz araç argümanında aynı istek, değişmeden, çerçevenin
+  `ModelRetryMiddleware`'iyle yeniden gider (`turn_layers`); yedek model yalnız kesintide, çerçevenin
+  `with_fallbacks`'iyle (`with_fallback`).
+İstek durumu (tur sayısı, açılan araçlar) nesnede değil, grafiğin durumunda (`HisarState`,
 ANAYASA §6.1 Ç3; DZ3 A4): checkpoint'li koşu onayda durup sürünce korunur.
 """
 from __future__ import annotations
 
 import logging
 import operator
-import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Any, NotRequired, Protocol, cast
@@ -29,10 +29,13 @@ from langchain.agents.middleware import (
     ContextEditingMiddleware,
     ModelRequest,
     ModelResponse,
+    ModelRetryMiddleware,
 )
 from langchain.agents.middleware.context_editing import TokenCounter
 from langchain.agents.middleware.types import ExtendedModelResponse
+from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.messages import AIMessage, AnyMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool, InjectedToolCallId, StructuredTool
 from langgraph.runtime import Runtime
 from langgraph.types import Command, Overwrite
@@ -44,12 +47,13 @@ from modules.guard.contract import GuardInputMode
 from modules.harness.domain.caller import GUARD_INPUT
 from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE
 from modules.harness.services.answer_checks import (
-    HINT_NOTE,
-    HINTS,
+    TURN,
     TURN_LIMIT_NOT_FINISHED,
-    response_problem,
+    AnswerCheck,
+    Turn,
+    UnusableAnswerError,
 )
-from modules.harness.services.gateway_model import INJECTED_PREFIX
+from modules.harness.services.gateway_model import INJECTED_PREFIX, GatewayChatModel
 from modules.harness.services.token_budget import TOKEN_COUNTER, compact_tool_results
 
 log = logging.getLogger("hisar.agent")
@@ -127,124 +131,89 @@ class HisarState(AgentState):
     `before_agent` sıfırlar (thread'in önceki koşusundan taşınmaz)."""
     # Görülen araç turu: bağlam özeti (AM2) eski turları özet iletisine katlayınca iletilerden sayım eksik kalır
     hisar_rounds: NotRequired[int]
-    hisar_fallback: NotRequired[bool]                                   # yedek modele geçildi (ADR-050)
     # `search_tools`'la açılan araçlar (ADR-048); aynı turdaki paralel aramalar birleşir
     hisar_opened: NotRequired[Annotated[list[str], operator.add]]
-
-
-# Model geçidinin geçici hataları: yedek model bir kez denenir (ADR-050)
-TRANSIENT = frozenset({"gateway_unavailable", "model_timeout"})
 
 
 # Çerçevenin ara katmanı; durum türü katmana göre değişir (ör. ToolCallLimitState), liste her türü taşır
 Layer = AgentMiddleware[Any, Any, Any]
 
 
-def _before_question(messages: list[AnyMessage], notes: list[HumanMessage]) -> list[AnyMessage]:
-    """Yeniden deneme ipucu son `HumanMessage`'ın hemen önüne (KSD A; ekler gibi "son sorudan önce"); istekte
-    kullanıcı iletisi yoksa başa. Araç turunda da: `[…, ipucu, soru, assistant(araç), tool]`. Koruma "son kullanıcı
-    iletisi" olarak ipucunu değil soruyu yargılar. Saat notu yok: saat `current_time` aracıyla (KSD2 K4)."""
-    if not notes:
-        return messages
-    at = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage)), 0)
-    return [*messages[:at], *notes, *messages[at:]]
-
-
 class HisarMiddleware(AgentMiddleware):
+    """En dış katman: turun araçları, sınırı ve koruma kipi; denemeler tükenince ya da sınırda cevabın son hâli."""
     state_schema = HisarState
 
-    def __init__(self, *, allowed: Sequence[str], max_turns: int,
-                 on_response: Callable[[AIMessage], None], retries: int = 0, fallback: Any = None,
-                 on_event: Callable[[str, dict[str, Any]], None] = lambda kind, data: None) -> None:
-        """`retries`: kullanılamaz cevapta aynı turun yeniden istenme sayısı; `fallback`: yedek model (yoksa
-        denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek).
-        Yeni girdinin ilk model turunda (araç turu yok; yeniden deneme ve yedek model dahil) koruma girdi kipi `judge`
-        (`model_settings`, KSD K2); araç turları ve ara katmanın dışındaki çağrılar (yönlendirme, özet) `skip`."""
+    def __init__(self, *, allowed: Sequence[str], max_turns: int) -> None:
         super().__init__()
         self._allowed, self._max_turns = frozenset(allowed), max_turns
-        self._on_response = on_response
-        self._retries, self._fallback, self._on_event = retries, fallback, on_event
 
     async def abefore_agent(self, state: AgentState[Any], runtime: Runtime[None]) -> dict[str, Any] | None:
         """Yeni girdiyle başlayan koşu (onaydan devam ve kurtarma bu düğümden geçmez): durum sıfırdan."""
-        return {"hisar_rounds": 0, "hisar_fallback": False, "hisar_opened": Overwrite([])}
+        return {"hisar_rounds": 0, "hisar_opened": Overwrite([])}
 
     async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
                                ) -> ExtendedModelResponse:
-        """Durum (`HisarState`) çağrının girdisinden okunur, güncellemesi `Command` ile döner (Ç3)."""
-        state = request.state
-        # Tur sınırı iletilerden sayılanla durumdakinin büyüğüyle; yedek karar ve açılan araçlar durumdan
+        """Durum (`HisarState`) çağrının girdisinden okunur, güncellemesi `Command` ile döner (Ç3). Yeni girdinin ilk
+        model turunda (araç turu yok) koruma girdi kipi `judge` (`model_settings`, KSD K2): bir kez burada yazılır,
+        yeniden denemede ve yedekte de geçerlidir; araç turları ve ara katmanın dışındaki çağrılar (özet) `skip`."""
+        state: dict[str, Any] = dict(request.state)
+        # Tur sınırı iletilerden sayılanla durumdakinin büyüğüyle; açılan araçlar durumdan
         rounds = max(_tool_rounds(request.messages), state.get("hisar_rounds") or 0)
-        fallback_used = bool(state.get("hisar_fallback"))
         allowed = self._allowed | set(state.get("hisar_opened") or ())
-        seen = rounds
         limited = rounds >= self._max_turns
         tools = [] if limited else [t for t in request.tools if _tool_name(t) in allowed]
-        messages = list(request.messages)
-        base = request.override(tools=tools, messages=messages)
-        if not rounds:            # girdi kipi (KSD K2, ADR-104 ek 4): yeni girdinin ilk turu, bütün denemeler `judge`
+        base = request.override(tools=tools, state=cast(AgentState[Any], {**state, TURN: Turn(limited)}))
+        if not rounds:
             base = base.override(model_settings={**request.model_settings, GUARD_INPUT: GuardInputMode.JUDGE})
-        attempt, hint = 0, None
-        while True:               # ipucu sorunun hemen önüne: […, ipucu, soru]
-            req = base if hint is None else base.override(messages=_before_question(messages, [
-                HumanMessage(content=HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")]))
-            if fallback_used:
-                req = req.override(model=self._fallback)
-            started = time.monotonic()
-            try:
-                response = await handler(req)
-            except AppError as exc:
-                if exc.code in TRANSIENT and self._fallback is not None and not fallback_used:
-                    fallback_used = True
-                    self._on_event("fallback", {"reason": exc.code})
-                    continue
-                raise
-            last, problem = self._observe(response, started, limited=limited, fallback_used=fallback_used)
-            if problem is None:
-                if last is not None and last.tool_calls and not limited:
-                    seen = rounds + 1
-                break
-            if attempt < self._retries:
-                attempt += 1
-                self._on_event("retry", {"reason": problem})
-            elif self._fallback is not None and not fallback_used:
-                fallback_used = True
-                self._on_event("fallback", {"reason": problem})
-            else:
-                break                                     # çağıran boş cevabı dürüstçe hata sayar
-            hint = HINTS[problem]
-        out = _cleaned(response.result, last, problem, limited=limited)
+        try:
+            response = await handler(base)
+        except UnusableAnswerError:           # denemeler tükendi: yarım metin cevap sayılmaz, çağıran boşu hata sayar
+            text = TURN_LIMIT_NOT_FINISHED if limited else ""
+            response = ModelResponse(result=[AIMessage(content=text)])
+        out = _without_calls(response.result) if limited else response.result
+        asked = any(isinstance(m, AIMessage) and m.tool_calls for m in out) and not limited
         return ExtendedModelResponse(ModelResponse(result=out, structured_response=response.structured_response),
-                                     Command(update={"hisar_rounds": seen, "hisar_fallback": fallback_used}))
-
-    def _observe(self, response: ModelResponse, started: float, *, limited: bool, fallback_used: bool
-                 ) -> tuple[AIMessage | None, str | None]:
-        """Kullanım ve olay kaydı; cevabın sorunu (yoksa None)."""
-        last = next((m for m in reversed(response.result) if isinstance(m, AIMessage)), None)
-        for message in response.result:
-            if isinstance(message, AIMessage):
-                self._on_response(message)            # yeniden denemelerin token'ı da sayılır
-        usage = (last.usage_metadata or {}) if last is not None else {}
-        problem = response_problem(last, limited=limited)
-        self._on_event("model", {"ms": int((time.monotonic() - started) * 1000),
-                                 "tokens": int(usage.get("total_tokens") or 0), "fallback": fallback_used,
-                                 "tools": len(last.tool_calls) if last is not None else 0,
-                                 **({"problem": problem} if problem else {})})
-        return last, problem
+                                     Command(update={"hisar_rounds": rounds + asked}))
 
 
-def _cleaned(result: list[BaseMessage], last: AIMessage | None, problem: str | None, *,
-             limited: bool) -> list[BaseMessage]:
-    out: list[BaseMessage] = []
-    for message in result:
-        if isinstance(message, AIMessage) and problem == "empty_final" and message is last:
-            message = AIMessage(content=TURN_LIMIT_NOT_FINISHED, usage_metadata=message.usage_metadata)
-        elif isinstance(message, AIMessage) and (limited and message.tool_calls or message.invalid_tool_calls):
-            # sınırda araç istese de cevap sayılır; geçersiz çağrı yürütülmez
-            message = AIMessage(content=message.content, usage_metadata=message.usage_metadata,
-                                tool_calls=[] if limited else message.tool_calls)
-        out.append(message)
-    return out
+def _without_calls(result: list[BaseMessage]) -> list[BaseMessage]:
+    """Tur sınırında araç istese de cevap sayılır: çağrı yürütülmez. Çerçevenin sonucunu yazdığı çağrı (tipli çıktı)
+    kalır."""
+    done = {m.tool_call_id for m in result if isinstance(m, ToolMessage)}
+    return [AIMessage(content=m.content, usage_metadata=m.usage_metadata, response_metadata=m.response_metadata,
+                      tool_calls=[c for c in m.tool_calls if c["id"] in done])
+            if isinstance(m, AIMessage) and (m.tool_calls or m.invalid_tool_calls) else m for m in result]
+
+
+def turn_layers(*, allowed: Sequence[str], max_turns: int, retries: int = 0,
+                on_response: Callable[[AIMessage], None] = lambda message: None,
+                on_event: Callable[[str, dict[str, Any]], None] = lambda kind, data: None) -> list[Layer]:
+    """Model turunun dış katmanları, dıştan içe: Hisar kuralları → çerçevenin yeniden denemesi → cevap denetimi.
+    `retries`: kullanılamaz cevapta aynı isteğin yeniden gönderilme sayısı; başka hiçbir hata yeniden denenmez.
+    `on_event`: koşu izi için içeriksiz olaylar."""
+    return [HisarMiddleware(allowed=allowed, max_turns=max_turns),
+            ModelRetryMiddleware(max_retries=retries, retry_on=(UnusableAnswerError,), on_failure="error",
+                                 initial_delay=0, backoff_factor=0, jitter=False),
+            AnswerCheck(on_response, on_event)]
+
+
+class _OutageNote(AsyncCallbackHandler):
+    """Asıl model kesintiyle düştü: yedeğe geçildiği koşu izine nedeniyle yazılır."""
+
+    def __init__(self, outages: tuple[type[AppError], ...], on_event: Callable[[str, dict[str, Any]], None]) -> None:
+        self._outages, self._on_event = outages, on_event
+
+    async def on_llm_error(self, error: BaseException, **kwargs: Any) -> None:
+        if isinstance(error, self._outages):
+            self._on_event("fallback", {"reason": error.code})
+
+
+def with_fallback(model: GatewayChatModel, backup: GatewayChatModel, outages: tuple[type[AppError], ...],
+                  on_event: Callable[[str, dict[str, Any]], None] = lambda kind, data: None) -> Runnable[Any, Any]:
+    """Yedek model çerçevenin düzeneğiyle, yalnız kesintide (`outages`); kota, bütçe, koruma engeli ve boş cevapta
+    yedeğe geçilmez. Yalnız ajana verilir: sarılı modelin `model_copy`'si değişikliği sessizce yok sayar."""
+    noted = model.model_copy(update={"callbacks": [_OutageNote(outages, on_event)]})
+    return noted.with_fallbacks([backup], exceptions_to_handle=outages)
 
 
 @dataclass

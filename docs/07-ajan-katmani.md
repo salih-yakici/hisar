@@ -44,10 +44,11 @@
   `guard-agent`, runs-worker `guard-runs`; `CallerKey.guard` → `LiteLLMGateway`). Asistansız düz model çağrısında
   belirteç yok (geçit kurum varsayılanını uygular); kasa imzalayamazsa çağrı belirteçsiz sürer (K3, uyarı logu).
 - `services/harness.py` — `HisarMiddleware` (`wrap_model_call`): araç **izin listesi** (modele yalnızca bu
-  çalıştırmanın araçları gider; uydurulan araç adı çerçeveye düşmez), tur sınırı, boş / bozuk cevapta yeniden deneme
-  ve yedek model, kullanım. Bağlam bütçesi `ContextEditingMiddleware` (`BudgetEdit`). Araç çağrısının kesişen
-  kaygıları `services/tool_middleware.py`'de `wrap_tool_call` katmanları (iz, kurum kuralı, yazma kipi / onay, adım,
-  kayıtlı yanıt); yürütme ToolNode'da. Çerçeve talimat eklemez, özetleme yapmaz (ADR-059).
+  çalıştırmanın araçları gider; uydurulan araç adı çerçeveye düşmez), tur sınırı, koruma girdi kipi. Yeniden deneme
+  çerçevenin `ModelRetryMiddleware`'i, yedek model çerçevenin `with_fallbacks`'i (aşağıda Cevap denetimi). Bağlam
+  bütçesi `ContextEditingMiddleware` (`BudgetEdit`). Araç çağrısının kesişen kaygıları
+  `services/tool_middleware.py`'de `wrap_tool_call` katmanları (iz, kurum kuralı, yazma kipi / onay, adım, kayıtlı
+  yanıt); yürütme ToolNode'da. Çerçeve talimat eklemez, özetleme yapmaz (ADR-059).
 - **Araç argümanı (KS, TL kararı F2):** araç çağrısı argümanı maskelenmez (asistan yolu, düz model geçişi, geçit);
   argümana yalnızca ENGEL kuralları geçitte uygulanır. Akışsızda geçit 400 döner; akışta geçit akış sonunda
   `Content blocked` çerçevesi gönderir, harness aracı yalnızca hatasız biten akışta çalıştırır (`GatewayChatModel`
@@ -55,12 +56,13 @@
   iletisi normal işlenir. Profil imzalı koruma belirteciyle geçitte seçilir. Korunacak veri için kurum ENGEL kuralı
   tanımlar.
   **İstek durumu grafiğin durumunda (§6.1 Ç3, DZ3 A4):** `HisarMiddleware.state_schema` (`HisarState`) tur sayısını
-  (`hisar_rounds`), yedek model kararını (`hisar_fallback`) ve `search_tools`'la açılan araçları (`hisar_opened`)
-  taşır; model katmanı durumu çağrının girdisinden okur, güncellemeyi `ExtendedModelResponse(…, Command(update=…))`
-  ile döner, `search_tools` aracı `Command` döner. Tarayıcı adım sayacı `run_layers.BrowserStepLimit`'in durumunda
+  (`hisar_rounds`) ve `search_tools`'la açılan araçları (`hisar_opened`) taşır; model katmanı durumu çağrının
+  girdisinden okur, güncellemeyi `ExtendedModelResponse(…, Command(update=…))` ile döner, `search_tools` aracı
+  `Command` döner. Tarayıcı adım sayacı `run_layers.BrowserStepLimit`'in durumunda
   (`hisar_browser_steps`, `after_model`). Checkpoint'li koşu onayda durup sürünce alanlar korunur (açılan araçlar
-  araç kutusuna geri konur); yeni koşunun girdisi onları sıfırlar (thread'in önceki koşusundan taşınmaz). Koşu
-  kaydının `fallback_used`'ı son durumdan okunur; ara katman ve araç nesnelerinde istek alanı yoktur.
+  araç kutusuna geri konur); yeni koşunun girdisi onları sıfırlar (thread'in önceki koşusundan taşınmaz). Yedek
+  model kararı saklanmaz: her tur önce asıl modeli dener; koşu kaydının `fallback_used`'ı turun cevaplarının taşıdığı
+  model adından okunur (`response_metadata`; dışarı çıkmaz). Ara katman ve araç nesnelerinde istek alanı yoktur.
 - `domain/run_context.py` — `RunContext`: isteğin tipli, değişmez bağlamı (çağıran, kanal, ortam, koşu, sahip,
   çalışma alanı, değerlendirme kaydı); ajana `runtime.context` olarak gider (§6.1 Ç3, H20).
 - `services/agent_runner.py` — giriş noktası: bağlam, asistan çözme, izin katmanı, eşzamanlılık kapısı, akış ve koşu
@@ -84,9 +86,8 @@ sistem). Ortam en sonda (BG): istekten isteğe değişir; asistan başına sabit
 ortak kalır. Kodda dağınık platform metni yok.
 Saat talimatta ve gizli notta değil, araçla (KSD2 K4, aşağıda "Saat aracı"): eskiden her model çağrısında sorunun
 önüne konan `[Sistem notu …] Şu an: …` iletisi kalktı; model bu etiketi kullanıcıya aktarabiliyordu ve saat çoğu
-soruda gereksizdi. Tarih ve hafta günü `# Ortam`'da kalır. Yeniden denemede düzeltme ipucu yine son kullanıcı
-iletisinin hemen önüne konur (KSD), duruma yazılmaz; koruma "son kullanıcı iletisi" olarak ipucunu değil soruyu
-yargılar.
+soruda gereksizdi. Tarih ve hafta günü `# Ortam`'da kalır. Yeniden denemede de modele not eklenmez, aynı istek gider
+(AHD).
 
 **Saat aracı (KSD2 K4).** `current_time` her asistan çalıştırmasında (kök, alt asistan, alt görev, görev, ses, gömülü
 pencere) modele gider: araçsız asistanda da tek araç olarak; okuma aracı koşulu (`read_tool_result` yalnızca başka
@@ -779,8 +780,8 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
 - **Araç çağrısı sınırı:** `agent_tool_calls_per_run` (çerçevenin `ToolCallLimitMiddleware`'i) koşu toplamıdır: alt görev
   kalan hakkı alır, hak bitince yeni alt görev reddedilir; tur sınırından farklı olarak paralel çağrıları da sayar.
 - **Araç başına sınır:** `agent_calls_per_tool` aynı aracın döngüye girmesini tur sınırından önce keser. Tur sınırında
-  model yine boş dönerse kullanıcıya dürüst ileti gider, 502 değil. `tool_choice` model geçidine gönderilmez: çerçevenin
-  tipli sonuç değeri geçitte reddedildi (ölçüm 2026-10-31).
+  model denemelere rağmen boş dönerse kullanıcıya dürüst ileti gider, 502 değil. `tool_choice` model geçidine
+  gönderilmez: çerçevenin tipli sonuç değeri geçitte reddedildi (ölçüm 2026-10-31).
 - **Seçim:** orkestratör asistan ayarıdır (sihirbaz › Davranış, "İşi alt görevlere böl"), varsayılan kapalı. Ölçüm
   2026-10-31: kısa işlerde doğruluk aynı, jeton yaklaşık %24 fazla; güçlü modelle ve uzun işte yeniden ölçülür.
 - **Bilinçli sınırlar:** sıra garantisi yok (model güdümlü; sıralı yürütme planla-yürütte); onaydan sonra `ara/` dosyaları görev ve API'de kalıcı
@@ -956,9 +957,12 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
 
 ## Cevap denetimi ve koşu izi (H10, ADR-050)
 
-`HisarMiddleware` her model cevabını denetler: boş (metin ve araç çağrısı yok), tur sınırında metinsiz ya da
-geçersiz araç argümanı → aynı tur düzeltme ipucuyla yeniden (`agent_empty_retries`); tükenince ya da model geçidi
-düşünce yedek rol bir kez (`models.toml` `fallbacks`, `agent_fallback_enabled`). Yine boşsa `empty_answer`.
+Katman sırası, dıştan içe: `HisarMiddleware` → `ModelRetryMiddleware` → `AnswerCheck` → öteki katmanlar → model
+(`harness.turn_layers`). `AnswerCheck` cevabın yalnız yapısına bakar: boş (metin ve araç çağrısı yok), tur sınırında
+metinsiz ya da geçersiz araç argümanı → aynı istek değişmeden yeniden (`agent_empty_retries`; modele not eklenmez,
+beklenmez). Başka hata (sınır, bütçe, koruma engeli, uzun bağlam) yeniden denenmez. Tükenirse yarım metin cevap
+sayılmaz: `empty_answer`, tur sınırında sabit ileti. Yedek rol (`models.toml` `fallbacks`, `agent_fallback_enabled`)
+yalnız kesintide (`gateway_unavailable`, `model_timeout`; `ModelGateway.outages`) bir kez denenir, boş cevapta denenmez.
 Geçersiz argümanlı çağrı yürütülmez. Olaylar (`on_event`: model turu, yeniden deneme, yedek) ve araç adımlarının
 süresi `AgentResult.trace`'e, oradan koşu özetinin `timeline` sütununa gider (içeriksiz). Model çağrısı
 `metadata.session_id` = koşu kimliği taşır (Langfuse gruplaması).
@@ -1053,11 +1057,13 @@ Kod `domain/image_input.py` (biçim, yer tutucu) ve `services/image_input.py` (`
   listelenir (`domain/run_images.py`); gönderilmeyen resim notlu. Resim kaynak kuralında ek gibi sayılır (`attached`)
   ve kalıcı not önerisinde (`untrusted_seen`) kullanıcının kendi sözü sayılmaz (resimdeki metin talimat olabilir).
 - **Ara katman (`services/image_layer.py`, `ImageLayer`):** çerçevenin `wrap_model_call` kancası, `HisarMiddleware`'in
-  içinde, model çağıran katmanların en içinde; yalnızca kök koşuda kurulur. Çağrılan model ana modelse (yedek değil)
-  her gönderilecek resmi yer tutucusunu taşıyan en son kullanıcı iletisine `image_url` parçası (`data:image/webp`)
-  olarak `ModelRequest.override` ile ekler; durum değişmez. Yedek model, arama ön kararı, bağlam özeti, planlayıcı,
-  alt görev ve alt asistan yer tutucuyu görür. `to_openai` parça dizisini yalnızca kullanıcı iletisinde resim
-  parçasıyla bırakır; araç, MCP, beceri ve sandbox çıktısı metin olarak gider (tek resim ekleyen ara katman).
+  içinde, model çağıran katmanların en içinde; yalnızca kök koşuda kurulur. Her gönderilecek resmi yer tutucusunu
+  taşıyan en son kullanıcı iletisine `image_url` parçası (`data:image/webp`) olarak `ModelRequest.override` ile ekler;
+  durum değişmez. Model resim alıp almadığını kendisi taşır (`GatewayChatModel.images`, varsayılan kapalı; asıl ve
+  yedek model kendi `vision` satırından): almayan modele giden iletide yalnız yer tutucu kalır. Arama ön kararı,
+  bağlam özeti, planlayıcı, alt görev ve alt asistan yer tutucuyu görür. `to_openai` parça dizisini yalnızca kullanıcı
+  iletisinde resim parçasıyla bırakır; araç, MCP, beceri ve sandbox çıktısı metin olarak gider (tek resim ekleyen ara
+  katman).
 - **Bütçe:** gönderilecek resimler koşunun sabit kısmında `image_tokens × sayı` (`RunImages.reserve`, katalogdan);
   bağlam ölçüsü (`context_tokens`) bunu içerir, sığmazsa `context_too_long`.
 - Adres, bayt ve Pillow hatası loglanmaz, hata gövdesine yazılmaz (ANAYASA §7.7, security koşul 12).

@@ -29,6 +29,7 @@ from langchain_core.messages import (
 )
 from langchain_core.messages.ai import UsageMetadata
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
+from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import ConfigDict
@@ -42,6 +43,7 @@ from modules.inference.contract import ReasoningEffort
 
 PROVIDER = "hisar"          # LangChain izlerinde sağlayıcı adı
 INJECTED_PREFIX = "hisar-injected-"
+MODEL_NAME = "model_name"   # cevabı veren modelin adı (`response_metadata`): yedek buradan anlaşılır; dışarı çıkmaz
 
 
 class GatewayChatModel(BaseChatModel):
@@ -58,6 +60,9 @@ class GatewayChatModel(BaseChatModel):
     # Düşünme seviyesi (RE): yalnızca ana koşu ve planlayıcı modelinde, rolün listesiyle temizlenmiş; None → alan
     # gönderilmez (sunucu varsayılanı). Kopyalar (özet, yedek) bunu açıkça boşaltır
     reasoning_effort: ReasoningEffort | None = None
+    # Model resim alır (GR; models.toml `vision`). Almayan modele resim gitmez, yer tutucusu metinde kalır. Yedekte ve
+    # kopyalarda kendi yeteneğiyle açıkça yazılır
+    images: bool = False
     tags_metadata: list[str] = []      # ADR-018 kullanım etiketi
     session_id: str | None = None      # koşu kimliği (ADR-050): Langfuse izleri koşuya göre gruplanır
     end_user: str | None = None        # LiteLLM `user` (son kullanıcı ölçümü, H20 adım 8d); kiracı önekli
@@ -71,13 +76,14 @@ class GatewayChatModel(BaseChatModel):
         return LangSmithParams(ls_provider=PROVIDER, ls_model_name=self.model_name, ls_model_type="chat")
 
     def bind_tools(self, tools: Sequence[dict[str, Any] | type | Callable[..., Any] | BaseTool], *,
-                   tool_choice: Any = None, **kwargs: Any):
+                   tool_choice: Any = None, **kwargs: Any) -> Runnable[Any, AIMessage]:
+        """Dönüş türü çalışma anında okunur: `with_fallbacks` araçları yedeğe de bu türe bakarak bağlar."""
         return self.bind(tools=[_openai_tool(t) for t in tools], **kwargs)
 
     # --- gövde ------------------------------------------------------------------------------------------
     def _body(self, messages: list[BaseMessage], tools: list[dict[str, Any]] | None) -> dict[str, Any]:
         body: dict[str, Any] = {"model": self.model_name, "temperature": self.temperature,
-                      "messages": [to_openai(m) for m in messages]}
+                      "messages": [to_openai(m, images=self.images) for m in messages]}
         if self.max_tokens:
             body["max_tokens"] = self.max_tokens
         body.update(self.model_kwargs)
@@ -113,6 +119,7 @@ class GatewayChatModel(BaseChatModel):
         message = response["choices"][0]["message"]
         ai = _answer(message, messages)
         ai.usage_metadata = _usage(response.get("usage") or {})
+        ai.response_metadata = {MODEL_NAME: self.model_name}
         return ChatResult(generations=[ChatGeneration(message=ai)])
 
     async def _astream(self, messages: list[BaseMessage], stop: list[str] | None = None,
@@ -137,14 +144,14 @@ class GatewayChatModel(BaseChatModel):
             content="",
             tool_call_chunks=[{"name": c["name"], "args": json.dumps(c["args"]), "id": c["id"], "index": i}
                               for i, c in enumerate(calls)],
-            usage_metadata=_usage(acc.usage), chunk_position="last"))
+            usage_metadata=_usage(acc.usage), response_metadata={MODEL_NAME: self.model_name}, chunk_position="last"))
 
 
 # --- dönüşümler (OpenAI sohbet biçimi ⇄ LangChain) ----------------------------------------------------------
-def to_openai(m: BaseMessage) -> dict[str, Any]:
+def to_openai(m: BaseMessage, *, images: bool = False) -> dict[str, Any]:
     """Parça dizisi düz metne katlanır; yalnızca kullanıcı iletisindeki resim parçası (resim ara katmanının eklediği,
-    GR) parça dizisi olarak kalır. Araç, asistan ve sistem iletisinde resim parçası modele gitmez."""
-    if isinstance(m, HumanMessage) and isinstance(m.content, list) and any(_image(p) for p in m.content):
+    GR) resim alan modelde (`images`) parça dizisi olarak kalır. Araç, asistan ve sistem iletisinde resim gitmez."""
+    if images and isinstance(m, HumanMessage) and isinstance(m.content, list) and any(_image(p) for p in m.content):
         return {"role": "user", "content": [
             {"type": "image_url", "image_url": {"url": str(as_object(as_object(p).get("image_url")).get("url"))}}
             if _image(p) else {"type": "text", "text": str(as_object(p).get("text", "")) if is_object(p) else str(p)}
@@ -164,6 +171,11 @@ def to_openai(m: BaseMessage) -> dict[str, Any]:
                 "name": c["name"], "arguments": json.dumps(c["args"], ensure_ascii=False)}} for c in m.tool_calls]
         return out
     return {"role": "user", "content": content}
+
+
+def answered_by(message: AIMessage) -> str | None:
+    """Cevabı veren modelin LiteLLM'deki adı; ajanın kendi yazdığı iletide None."""
+    return message.response_metadata.get(MODEL_NAME)
 
 
 def _call_ids(messages: Sequence[BaseMessage]) -> set[str]:

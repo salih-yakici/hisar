@@ -8,8 +8,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.limits import Limit
+from modules.harness.adapters.litellm import LiteLLMGateway, LiteLLMTimeoutError, LiteLLMUnreachableError
 from modules.harness.adapters.simple_eval_calculator import SimpleEvalCalculator
 from modules.harness.domain import assistant as assistants
 from modules.harness.domain.caller import CallerKey
@@ -60,17 +61,29 @@ def said_and_called(text, name, args, cid="c1"):
     return tool_call(name, args, cid) | {"content": text}
 
 
+def outage(code=Shared.GATEWAY_UNAVAILABLE):
+    """Model geçidinin kesinti hatası (yedek model yalnız bunda denenir)."""
+    return {Shared.GATEWAY_UNAVAILABLE: LiteLLMUnreachableError, Shared.MODEL_TIMEOUT: LiteLLMTimeoutError}[code].shared(code)
+
+
 class ScriptedModel:
-    """Sırayla verilen iletileri döner; her çağrının anahtarını ve gövdesini kaydeder."""
+    """Sırayla verilen iletileri döner (hata nesnesi yükselir); her çağrının anahtarını ve gövdesini kaydeder."""
+    outages = LiteLLMGateway.outages
 
     def __init__(self, *messages):
         self.script, self.calls = list(messages), []
 
     async def complete(self, caller, body):
         self.calls.append((caller.key, body))
-        message = self.script.pop(0) if self.script else answer("son")
+        message = self._scripted()
         return {"choices": [{"message": message}], "usage": {"prompt_tokens": 10, "completion_tokens": 5,
                                                              "total_tokens": 15}}
+
+    def _scripted(self):
+        message = self.script.pop(0) if self.script else answer("son")
+        if isinstance(message, Exception):
+            raise message
+        return message
 
     async def open_stream(self, caller, body):  # pragma: no cover
         raise AssertionError
@@ -84,7 +97,7 @@ class ScriptedModel:
         """Aynı betik, akış olarak: metin kelime kelime, araç çağrıları tek parça, sonda kullanım."""
         self.calls.append((caller.key, body))
         self.streamed = getattr(self, "streamed", 0) + 1
-        message = self.script.pop(0) if self.script else answer("son")
+        message = self._scripted()
 
         async def chunks():
             for word in (message.get("content") or "").split(" "):
@@ -1779,7 +1792,7 @@ async def test_summary_leaves_state_below_threshold_and_is_not_retriggered():
 
     from modules.harness.services.context_summary import summary_layer
     from modules.harness.services.gateway_model import GatewayChatModel
-    from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget
+    from modules.harness.services.harness import build_agent, context_budget, turn_layers
 
     class Reporting(ScriptedModel):
         summaries = 0
@@ -1800,7 +1813,7 @@ async def test_summary_leaves_state_below_threshold_and_is_not_retriggered():
     summary, threshold, _ = await summary_layer(model, Limits(), None, room, None, keep_pct=None)
     assert threshold == 14000 and summary is not None and summary.keep == ("tokens", 5600)   # 14000 × %40
     tool = StructuredTool.from_function(coroutine=ara, name="ara", description="Arama aracı; sorguyla arar ve döner.")
-    agent = build_agent(model, [tool], "S", [HisarMiddleware(allowed=["ara"], max_turns=10, on_response=lambda m: None),
+    agent = build_agent(model, [tool], "S", [*turn_layers(allowed=["ara"], max_turns=10),
                                              summary, context_budget(room, used.append, step=room - threshold)])
     out = await agent.ainvoke({"messages": [HumanMessage("ara")]})
     assert gw.summaries == 1 and out["messages"][-1].content == "Bitti."

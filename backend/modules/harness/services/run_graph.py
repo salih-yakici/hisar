@@ -24,12 +24,13 @@ from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.context_summary import summary_layer, with_summary
 from modules.harness.services.gateway_model import GatewayChatModel, to_langchain
 from modules.harness.services.harness import (
-    HisarMiddleware,
     build_agent,
     context_budget,
     delegate_tool,
     hisar_tool,
     tool_schema,
+    turn_layers,
+    with_fallback,
 )
 from modules.harness.services.harness_tools import (
     CURRENT_TIME,
@@ -62,7 +63,7 @@ from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import restore_trail
 from modules.harness.services.tool_results import ToolResultStore
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, SEARCH_TOOLS_SCHEMA, ToolSetup
-from modules.inference.contract import ReasoningEffort, ReasoningSpec, SamplingParam, clean_sampling
+from modules.inference.contract import ReasoningEffort, ReasoningSpec, SamplingParam, VisionSpec, clean_sampling
 from modules.studio.contract import PlanMode
 
 log = logging.getLogger("hisar.agent")
@@ -74,12 +75,16 @@ class RunGraph:
     def __init__(self, *, models: ModelGateway, limits: TenantLimits, setup: ToolSetup, resolver: AssistantResolver,
                  model_name: Callable[[str], str], model_fallback: Callable[[str], str | None], run: Run,
                  model_sampling: Callable[[str], Sequence[SamplingParam]],
-                 model_reasoning: Callable[[str], ReasoningSpec | None]) -> None:
+                 model_reasoning: Callable[[str], ReasoningSpec | None],
+                 model_vision: Callable[[str], VisionSpec | None],
+                 fallback_vision: Callable[[str], VisionSpec | None]) -> None:
         """`model_sampling`: rol → modelin bugünkü örnekleme şeması (models.toml `sampling`, MAY).
-        `model_reasoning`: rol → modelin bugünkü düşünme yeteneği (models.toml `reasoning`, RE; yoksa None)."""
+        `model_reasoning`: rol → modelin bugünkü düşünme yeteneği (models.toml `reasoning`, RE; yoksa None).
+        `model_vision`: rol → resim girdisi; `fallback_vision`: yedek modelin adı → onun resim girdisi (GR)."""
         self._models, self._limits, self._setup, self._resolver = models, limits, setup, resolver
         self._model_name, self._model_fallback, self._run = model_name, model_fallback, run
         self._model_sampling, self._model_reasoning = model_sampling, model_reasoning
+        self._model_vision, self._fallback_vision = model_vision, fallback_vision
 
     async def graph(self, r: RunState) -> tuple[Any, dict[str, Any]]:
         """Harness (ADR-041): create_agent döngüsü + Hisar ara katmanları, araçlar, çerçeve yapılandırması."""
@@ -90,6 +95,7 @@ class RunGraph:
                                                                                        assistant.sampling),
                                    # Düşünme seviyesi yalnızca ana koşuda ve planlayıcıda (RE)
                                    reasoning_effort=self.reasoning(assistant.model, assistant.reasoning_effort),
+                                   images=self._model_vision(assistant.model) is not None,
                                    tags_metadata=[f"t:{tenant}:{agent_id(assistant.slug)}"],   # ADR-018 etiketi
                                    session_id=str(ctx.run_id or uuid.uuid4()),     # Langfuse: izler koşuya göre
                                    # LiteLLM'in son kullanıcı kimliği tüm sistemde ortak: kiracı önekiyle (8d)
@@ -98,14 +104,15 @@ class RunGraph:
             tenant, Limit.AGENT_FALLBACK_ENABLED) else None
         allowed = [x["function"]["name"] for x in r.tool_schemas]
         # Ana koşu dışındaki çağrılar düşünmesiz (RE): özet ve yedek seviye göndermez, sunucu varsayılanı (kapalı)
-        plain = r.model.model_copy(update={"reasoning_effort": None})
-        middleware = HisarMiddleware(allowed=allowed, max_turns=r.max_turns,
-                                     on_response=partial(add_usage, r.result),
-                                     retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
-                                     # Yedek başka model olabilir: gelişmiş değerler gitmez, kendi önerisiyle (MAY)
-                                     fallback=plain.model_copy(update={"model_name": fallback_name,
-                                                                       "model_kwargs": {}})
-                                     if fallback_name else None, on_event=partial(trace_event, r.result))
+        plain = r.model.model_copy(update={"reasoning_effort": None, "images": False})
+        note = partial(trace_event, r.result)
+        turn = turn_layers(allowed=allowed, max_turns=r.max_turns, on_response=partial(add_usage, r.result),
+                           retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES), on_event=note)
+        # Yedek başka model olabilir: gelişmiş değerler gitmez, kendi önerisi ve kendi resim yeteneğiyle (MAY, GR).
+        # `r.model` çıplak kalır: özet ve planlayıcı onun kopyasıyla koşar
+        model = r.model if fallback_name is None else with_fallback(r.model, plain.model_copy(update={
+            "model_name": fallback_name, "model_kwargs": {},
+            "images": self._fallback_vision(fallback_name) is not None}), self._models.outages, note)
         # Koşunun alt koşu yuvası: alt asistan ve alt görev aynı semaforu paylaşır (toplam delegate_parallel_max);
         # kurumun kapısından yer almaz (ADR-087). Alt asistanın kendi alt koşuları kendi seviyesinde.
         slots = asyncio.Semaphore(max(1, await self._limits.get(tenant, Limit.DELEGATE_PARALLEL_MAX))) if (
@@ -125,13 +132,13 @@ class RunGraph:
         store = [ToolResultStore()] if READ_TOOL_RESULT in tools else []
         # Önce kayıpsız temizleme, sonra özet (BGD sürüm 5): kopya varken, özetin eşiğinde, kalan kısmına kadar
         clearing = [ResultClearing(threshold, keep)] if store and summary else []
-        agent = build_agent(r.model, list(tools.values()), r.system_prompt, [
-            middleware, *store, *clearing, *([summary] if summary else []),
+        agent = build_agent(model, list(tools.values()), r.system_prompt, [
+            *turn, *store, *clearing, *([summary] if summary else []),
             context_budget(r.room, r.measured, pages, step),
             *await self.plan_gate(r),
             *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser),
             # Resim (GR): yalnızca kök koşunun ana model çağrısında, model çağıran katmanların en içinde
-            *([ImageLayer(r.model)] if r.sub.depth == 0 and ctx.images is not None else []), *layers],
+            *([ImageLayer()] if r.sub.depth == 0 and ctx.images is not None else []), *layers],
             checkpointer=r.saver, context_schema=RunContext, response_format=r.sub.response_format)
         config: dict[str, Any] = {"recursion_limit": recursion_limit(agent, r.max_turns)}
         if r.saver is not None:                # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
@@ -188,7 +195,7 @@ class RunGraph:
         if r.plan_on and runner is not None:         # planlayıcı ve gözden geçirici `strong` rolüyle (PY)
             # Planlayıcı düşünür: asistanın seviyesi `strong` rolünün listesiyle (RE)
             planner = Planner(r.model.model_copy(update={
-                "model_name": self._model_name("strong"), "model_kwargs": {},
+                "model_name": self._model_name("strong"), "model_kwargs": {}, "images": False,
                 "reasoning_effort": self.reasoning("strong", r.assistant.reasoning_effort)}), r.result)
             tools[PLAN_TOOL] = PlanTool(r, runner, planner, self._limits).as_tool()
         if r.spare:

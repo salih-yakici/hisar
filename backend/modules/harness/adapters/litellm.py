@@ -9,7 +9,8 @@ Asistan çalıştırmasının model çağrısı imzalı koruma belirteci taşır
 """
 import json
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Generator, Mapping
+from contextlib import contextmanager
 from http import HTTPStatus
 from typing import Any, NoReturn
 from uuid import UUID
@@ -28,25 +29,53 @@ log = logging.getLogger("hisar.agent")
 GuardTokenFor = Callable[[UUID, Mapping[str, str | bool]], Awaitable[str]]
 
 
+class LiteLLMUnreachableError(AppError):
+    """Model geçidine ulaşılamadı (`gateway_unavailable`): yedek model yalnız kesintide denenir (AHD)."""
+
+
+class LiteLLMTimeoutError(AppError):
+    """Model süresinde cevap vermedi (`model_timeout`); kesinti."""
+
+
+_OUTAGES: dict[str, type[AppError]] = {Shared.GATEWAY_UNAVAILABLE.value: LiteLLMUnreachableError,
+                                       Shared.MODEL_TIMEOUT.value: LiteLLMTimeoutError}
+
+
+@contextmanager
+def _outages() -> Generator[None]:
+    """Kesinti hatası kendi türüyle, aynı kod, durum ve ayrıntıyla çıkar; öteki hatalar olduğu gibi."""
+    try:
+        yield
+    except AppError as exc:
+        kind = _OUTAGES.get(exc.code)
+        if kind is None:
+            raise
+        raise kind(exc.code, exc.status, exc.message, exc.details) from exc
+
+
 class LiteLLMGateway:
+    outages: tuple[type[AppError], ...] = tuple(_OUTAGES.values())
+
     def __init__(self, client: httpx.AsyncClient, guard_token: GuardTokenFor | None = None) -> None:
         """`guard_token`: koruma belirteci imzalayıcısı (kasa yoksa None: belirteç gitmez, geçit kurum varsayılanını
         uygular)."""
         self._client, self._guard_token = client, guard_token
 
     async def complete(self, caller: CallerKey, body: dict[str, Any]) -> dict[str, Any]:
-        r = await send(self._client, await self._chat_request(caller, body))
-        _raise_for_status(r)
+        with _outages():
+            r = await send(self._client, await self._chat_request(caller, body))
+            _raise_for_status(r)
         data = r.json()
         _raise_if_synthetic_block(data)
         return data
 
     async def open_stream(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[bytes]:
-        r = await send(self._client, await self._chat_request(caller, body), stream=True)
-        if r.status_code != HTTPStatus.OK:
-            await r.aread()
-            await r.aclose()
-            _raise_for_status(r)
+        with _outages():
+            r = await send(self._client, await self._chat_request(caller, body), stream=True)
+            if r.status_code != HTTPStatus.OK:
+                await r.aread()
+                await r.aclose()
+                _raise_for_status(r)
         return await _relay_checked(r)
 
     async def stream_chat(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
@@ -202,7 +231,7 @@ def _raise_stream_error(error: object) -> NoReturn:
         raise block_error(*block) if block else AppError.shared(Shared.CONTENT_BLOCKED)
     if CONTEXT_HINT.search(message):
         raise AppError.shared(Shared.CONTEXT_TOO_LONG)
-    raise AppError.shared(Shared.GATEWAY_UNAVAILABLE, "Model akışı yarıda kesildi")
+    raise LiteLLMUnreachableError.shared(Shared.GATEWAY_UNAVAILABLE, "Model akışı yarıda kesildi")
 
 
 async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict[str, Any]]:

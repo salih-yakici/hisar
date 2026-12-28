@@ -16,7 +16,16 @@ from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
 from modules.harness.services.run_service import Accepted
 from modules.studio.contract import Definition, Delegate, PlanMode, RetrievalMode
 from tests.agent_service.fakes import checkpoints_of
-from tests.modules.harness.test_agent_runner import COL, Library, ScriptedModel, Search, Store, answer, tool_call
+from tests.modules.harness.test_agent_runner import (
+    COL,
+    Library,
+    ScriptedModel,
+    Search,
+    Store,
+    answer,
+    outage,
+    tool_call,
+)
 from tests.modules.harness.test_image_input import cleaner, png
 from tests.modules.harness.test_image_run import (
     CALLER,
@@ -35,7 +44,6 @@ from tests.modules.harness.test_mcp_write import API, ARGS, WRITE_DEF, Client, D
 from tests.modules.harness.test_runs import Store as RunStore
 from tests.modules.harness.test_runs import service
 
-EMPTY = {"role": "assistant", "content": ""}
 SUMMARY_MARK = "Özetlenecek iletiler"
 B64 = base64.b64encode(STORED).decode()
 APPROVE_DEF = replace(WRITE_DEF, model="strong", api_write="approve")
@@ -64,14 +72,23 @@ def leaked(text: str) -> bool:
 async def test_fallback_model_gets_the_placeholder_not_the_image(monkeypatch):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", replace(
         assistants.DOCUMENT_ASSISTANT, require_sources=False, retrieval=RetrievalMode.AUTO))
-    model = ScriptedModel(EMPTY, EMPTY, answer("Yedekten."))
-    await runner(model, limits=image_limits(agent_empty_retries=1, agent_fallback_enabled=1),
+    model = ScriptedModel(outage(), answer("Yedekten."))
+    await runner(model, limits=image_limits(agent_fallback_enabled=1),
                  model_fallback=lambda role: "hisar-yedek").handle(
         PORTAL, portal_body(item("ekran.png", 1)) | {"model": "assistant:document-assistant"})
     first, last = bodies(model)[0], bodies(model)[-1]
     assert first["model"] != "hisar-yedek" and len(addresses(first)) == 1
     assert last["model"] == "hisar-yedek" and addresses(last) == [] and not leaked(json.dumps(last))
     assert "[resim 1] ekran.png" in json.dumps(last, ensure_ascii=False)          # yedek adını görür
+
+
+async def test_fallback_with_its_own_vision_gets_the_image():
+    model = ScriptedModel(outage(), answer("Yedekten."))
+    await runner(model, limits=image_limits(agent_fallback_enabled=1), model_fallback=lambda role: "hisar-yedek",
+                 fallback_vision=lambda name: VISION if name == "hisar-yedek" else None,
+                 store=Store(studio("gorsel", Definition("strong", "Görsel.", (), 0.1)))).handle(
+        PORTAL, portal_body(item("ekran.png", 1)) | {"model": "assistant:gorsel"})
+    assert [(b["model"] == "hisar-yedek", len(addresses(b))) for b in bodies(model)] == [(False, 1), (True, 1)]
 
 
 async def test_summary_call_gets_no_image(monkeypatch):

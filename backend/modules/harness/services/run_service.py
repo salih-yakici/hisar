@@ -307,7 +307,7 @@ class RunService:
                             yield _event("run.delta", {"run_id": str(run.id), "delta": delta})
                     if is_object(payload.get("metadata")):
                         meta = payload["metadata"]
-            status, output, required = outcome_of(meta, str(meta.get("answer") or "".join(text)))
+            status, output, required = outcome_of(meta, str(meta.get("answer", "".join(text))))
             waiting = status == AgentRunStatus.REQUIRES_ACTION
             yield _event("run.requires_action" if waiting else "run.completed", await finish(status, output, required))
         except AppError as exc:

@@ -79,6 +79,21 @@ async def test_empty_answer_after_a_write_must_not_be_retried(client, issue, sai
     assert _writes(error) == [issue] and said in error["message"]
 
 
+HALF = {"role": "assistant", "content": "Kaydı açıyo", "tool_calls": [
+    {"id": "c1", "type": "function", "function": {"name": "jira__createJiraIssue", "arguments": '{"summary": '}}]}
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("path,body", [("/v1/chat/completions", None), ("/v1/runs", {"input": "Kayıt aç"})])
+async def test_half_text_with_a_broken_call_is_an_empty_answer_on_every_endpoint(path, body, stream):
+    """AHD: denemeler geçersiz çağrıyla biterse yarım metin cevap sayılmaz; dört uçta aynı kod."""
+    client = Client()
+    r = await _post(ScriptedModel(HALF), client, path, body, stream=stream)
+    assert "empty_answer" in r.text and client.calls == [] and r.status_code == (200 if stream else 502)
+    if stream:
+        assert "[DONE]" not in r.text.split("empty_answer")[0] and '"completed"' not in r.text
+
+
 async def test_unexpected_error_after_a_write_is_the_same_500_and_is_still_logged(caplog):
     r = await _post(Fails(WRITE, error=RuntimeError("gizli")), Client())
     error = r.json()["error"]

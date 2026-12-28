@@ -1,4 +1,4 @@
-"""ADR-050: güvenilirlik — boş cevap ve geçersiz araç argümanı aynı turda yeniden istenir, tükenince yedek rol,
+"""ADR-050, AHD: güvenilirlik — boş cevap ve geçersiz araç argümanında aynı istek yeniden gider, yedek yalnız kesintide,
 kurtarılamazsa sessiz "tamamlandı" yerine `empty_answer`; koşu izi içeriksiz (araç adı, süre, sonuç)."""
 import asyncio
 
@@ -20,6 +20,7 @@ from tests.modules.harness.test_agent_runner import (
     Store,
     answer,
     body,
+    outage,
     tool_call,
 )
 from tests.modules.harness.test_mcp_write import PORTAL, WRITE_DEF, Client, Dir, Pending, ask
@@ -59,19 +60,39 @@ async def test_empty_answer_is_retried_and_trace_is_contentless():
     assert "gizli soru" not in repr(run) and "On dört" not in repr(run)            # ANAYASA §7.7
 
 
-async def test_fallback_role_is_tried_once_then_empty_answer_error_is_recorded():
+@pytest.mark.parametrize("stream", [False, True])
+async def test_fallback_answers_an_outage_and_the_record_says_so(stream):
     log = RunLog()
-    model = ScriptedModel(EMPTY, EMPTY, EMPTY, answer("Yedekten [1]."))
-    out = await runner(model, log, retries=2).handle(CALLER, body())
-    assert out.body["choices"][0]["message"]["content"] == "Yedekten [1]."
-    assert model.calls[-1][1]["model"] == "hisar-yedek" and log.records[-1][1].fallback_used
+    model = ScriptedModel(outage(), answer("Yedekten [1]."))
+    out = await runner(model, log, retries=2).handle(CALLER, body(stream=stream))
+    if stream:
+        assert "Yedekten" in b"".join([c async for c in out.chunks]).decode()
+    else:
+        assert out.body["choices"][0]["message"]["content"] == "Yedekten [1]."
+    run = log.records[-1][1]
+    assert [b["model"] == "hisar-yedek" for _, b in model.calls] == [False, True]
+    assert run.fallback_used and run.retries == 0 and run.turns == 1
+    events = [e for e in run.timeline if e["k"] in ("fallback", "model")]
+    assert [e["k"] for e in events] == ["fallback", "model"]
+    assert events[0]["reason"] == "gateway_unavailable" and events[1]["fallback"]
 
+
+async def test_empty_answers_end_as_an_error_without_the_fallback():
+    log = RunLog()
+    model = ScriptedModel(EMPTY, EMPTY, EMPTY)
     with pytest.raises(AppError) as e:
-        await runner(ScriptedModel(EMPTY, EMPTY, EMPTY, EMPTY), log, retries=2).handle(CALLER, body())
-    assert e.value.code == "empty_answer"
+        await runner(model, log, retries=2).handle(CALLER, body())
+    assert e.value.code == "empty_answer" and len(model.calls) == 3
     run = log.records[-1][1]
     assert run.outcome == "error" and run.finish == "empty" and run.error_category == "model"
-    assert run.retries == 2 and run.fallback_used and run.turns == 4                # iz hatada da kayıtlı
+    assert run.retries == 2 and not run.fallback_used and run.turns == 3            # iz hatada da kayıtlı
+
+
+async def test_outage_of_both_models_is_the_outage_error():
+    model = ScriptedModel(outage(), outage())
+    with pytest.raises(AppError) as e:
+        await runner(model, RunLog()).handle(CALLER, body())
+    assert e.value.code == "gateway_unavailable" and len(model.calls) == 2
 
 
 async def test_no_fallback_when_disabled_or_role_has_none():

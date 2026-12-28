@@ -1,5 +1,5 @@
 """Asistan + Koruma Servisi bileşimi (KSD adım 12, tasarım D; KYR adım 14): gerçek harness (`create_agent` +
-`HisarMiddleware` + `GatewayChatModel` + `LiteLLMGateway`) gerçek guard-service uygulamasına (ASGI, `apps.guard_service`
+`turn_layers` + `GatewayChatModel` + `LiteLLMGateway`) gerçek guard-service uygulamasına (ASGI, `apps.guard_service`
 geçit ucu) gerçek istek biçimiyle bağlanır: iki sürecin bileşimi.
 
 LiteLLM yerine `httpx.MockTransport`: giden sohbet gövdesinden LiteLLM 1.103.4'ün Generic Guardrail API isteğini
@@ -45,7 +45,7 @@ from modules.harness.domain.assistant import NOT_FOUND_ANSWER
 from modules.harness.domain.caller import CallerKey, GuardSelection
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.gateway_model import GatewayChatModel
-from modules.harness.services.harness import HisarMiddleware, build_agent, hisar_tool
+from modules.harness.services.harness import build_agent, hisar_tool, turn_layers
 from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
 from modules.studio.contract import Definition, RetrievalMode
 from tests.contracts.conftest import DEFAULTS
@@ -155,7 +155,7 @@ def _gateway(proxy: FakeLiteLLM) -> LiteLLMGateway:
 def _agent(proxy: FakeLiteLLM, tools: tuple[Any, ...] = (), guard: GuardSelection | None = None):
     caller = CallerKey("sk-acme", proxy.w.acme, "acme", team_id="team-acme", guard=guard or GuardSelection())
     model = GatewayChatModel(gateway=_gateway(proxy), caller=caller, model_name="fake")
-    middleware = HisarMiddleware(allowed=[t.name for t in tools], max_turns=8, on_response=lambda m: None)
+    middleware = turn_layers(allowed=[t.name for t in tools], max_turns=8)
     return build_agent(model, list(tools), "Sen yardımcı bir asistansın.", middleware)
 
 

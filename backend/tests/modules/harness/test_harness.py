@@ -1,4 +1,4 @@
-"""Harness (ADR-041): LangChain create_agent üzerinde GatewayChatModel + HisarMiddleware.
+"""Harness (ADR-041): LangChain create_agent üzerinde GatewayChatModel + `turn_layers`.
 
 Davranış eşdeğerliği test_agent_runner.py'de (değiştirilmeden geçer); burada çerçeveye özgü güvenceler:
 çerçevenin araçları modele sızmaz, gövde biçimi aynı, akış birleşimi, ileti dönüşümleri.
@@ -6,12 +6,16 @@ Davranış eşdeğerliği test_agent_runner.py'de (değiştirilmeden geçer); bu
 import json
 import uuid
 
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
+from hisar_core.errors import AppError, Shared
 from modules.guard.contract import GuardInputMode
+from modules.harness.adapters.litellm import LiteLLMGateway
 from modules.harness.domain.caller import CallerKey, GuardSelection
 from modules.harness.services.gateway_model import GatewayChatModel, from_openai, to_langchain, to_openai
-from modules.harness.services.harness import HisarMiddleware, build_agent, hisar_tool
+from modules.harness.services.harness import build_agent, hisar_tool, turn_layers, with_fallback
+from tests.modules.harness.test_agent_runner import outage
 
 CALLER = CallerKey(key="sk-acme", tenant_id=uuid.uuid4(), alias="acme")
 SCHEMA = {"type": "function", "function": {"name": "calculate", "description": "Hesap",
@@ -21,13 +25,18 @@ SCHEMA = {"type": "function", "function": {"name": "calculate", "description": "
 
 
 class Gateway:
+    outages = LiteLLMGateway.outages
+
     def __init__(self, *messages):
         self.script, self.bodies, self.guards = list(messages), [], []
 
     async def complete(self, caller, body):
         self.bodies.append((caller.key, body))
         self.guards.append(caller.guard)
-        return {"choices": [{"message": self.script.pop(0)}],
+        message = self.script.pop(0)
+        if isinstance(message, Exception):
+            raise message
+        return {"choices": [{"message": message}],
                 "usage": {"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 10}}
 
     async def stream_chat(self, caller, body):
@@ -51,16 +60,18 @@ def _call(args):
 
 def _agent(gateway, ran, max_turns=8, retries=0, fallback_gateway=None, events=None, caller=CALLER):
     model = GatewayChatModel(gateway=gateway, caller=caller, model_name="hisar-x", tags_metadata=["t:x"])
-    fallback = (GatewayChatModel(gateway=fallback_gateway, caller=caller, model_name="hisar-yedek")
-                if fallback_gateway is not None else None)
+
+    def note(kind, data):
+        if events is not None:
+            events.append((kind, data.get("reason") or data.get("problem")))
 
     async def run_tool(name, args, call_id=""):
         ran.append((name, args))
         return "2"
-    middleware = HisarMiddleware(allowed=["calculate"], max_turns=max_turns, on_response=lambda m: None, retries=retries, fallback=fallback,
-                                 on_event=lambda kind, data: (events if events is not None else []).append(
-                                     (kind, data.get("reason") or data.get("problem"))))
-    return build_agent(model, [hisar_tool(SCHEMA, lambda args: run_tool("calculate", args))], "SİSTEM", middleware)
+    served = model if fallback_gateway is None else with_fallback(
+        model, GatewayChatModel(gateway=fallback_gateway, caller=caller, model_name="hisar-yedek"), gateway.outages, note)
+    return build_agent(served, [hisar_tool(SCHEMA, lambda args: run_tool("calculate", args))], "SİSTEM", turn_layers(
+        allowed=["calculate"], max_turns=max_turns, retries=retries, on_event=note))
 
 
 async def test_framework_tools_never_reach_model_and_body_shape_is_unchanged():
@@ -77,23 +88,21 @@ async def test_framework_tools_never_reach_model_and_body_shape_is_unchanged():
     assert out["messages"][-1].content == "2"
 
 
-async def test_run_state_is_in_graph_state_and_a_new_run_in_the_thread_starts_fresh():
-    """Ç3, DZ3 A4: yedek kararı ve tur sayısı grafiğin durumunda (son durumda okunur); aynı thread'in yeni koşusu
-    `before_agent`'ta sıfırdan başlar (önceki koşunun yedek kararı taşınmaz)."""
+async def test_every_turn_tries_the_main_model_first_and_a_new_run_starts_fresh():
+    """Ç3: tur sayısı grafiğin durumunda, aynı thread'in yeni koşusu sıfırdan başlar. Yedek kararı saklanmaz (AHD):
+    kesinti geçince sonraki tur yine asıl modeldedir."""
     from langgraph.checkpoint.memory import InMemorySaver
 
-    gw = Gateway(EMPTY, {"role": "assistant", "content": "Asıl"})
-    fb = Gateway({"role": "assistant", "content": "Yedekten"})
-    model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
-    backup = GatewayChatModel(gateway=fb, caller=CALLER, model_name="hisar-yedek")
-    agent = build_agent(model, [], "SİSTEM", HisarMiddleware(allowed=[], max_turns=8, on_response=lambda m: None,
-                                                              fallback=backup), checkpointer=InMemorySaver())
+    gw = Gateway(outage(), {"role": "assistant", "content": "Asıl"}, {"role": "assistant", "content": "Yeni"})
+    fb = Gateway(_call({"expression": "1"}))
+    agent = _agent(gw, [], fallback_gateway=fb)
+    agent.checkpointer = InMemorySaver()
     config = {"configurable": {"thread_id": "t-1"}}
     out = await agent.ainvoke({"messages": [HumanMessage("x")]}, config)
-    assert out["messages"][-1].content == "Yedekten" and out["hisar_fallback"] is True and out["hisar_rounds"] == 0
+    assert out["messages"][-1].content == "Asıl" and out["hisar_rounds"] == 1 and len(fb.bodies) == 1
+    assert not {"hisar_fallback", "hisar_turn"} & set(out)
     out = await agent.ainvoke({"messages": [HumanMessage("y")]}, config)
-    assert out["messages"][-1].content == "Asıl" and out["hisar_fallback"] is False      # yeni koşu: asıl model
-    assert len(fb.bodies) == 1
+    assert out["messages"][-1].content == "Yeni" and out["hisar_rounds"] == 0
 
 
 async def test_turn_limit_forces_answer_without_tools():
@@ -134,17 +143,12 @@ def test_message_conversions_round_trip():
 EMPTY = {"role": "assistant", "content": ""}
 
 
-async def test_empty_answer_is_retried_with_a_hint():
-    """ADR-050: boş cevap aynı turda düzeltme ipucuyla yeniden istenir; ipucu kalıcı geçmişe girmez. KSD A: ipucu
-    sorunun hemen önünde (`[…, ipucu, soru]`); koruma son kullanıcı iletisi olarak soruyu görür (K5, değişmez)."""
-    gw, ran, events = Gateway(EMPTY, {"role": "assistant", "content": "Cevap"}), [], []
-    out = await _agent(gw, ran, retries=2, events=events).ainvoke({"messages": [HumanMessage("soru")]})
-    assert out["messages"][-1].content == "Cevap"
-    retried = gw.bodies[1][1]["messages"]
-    assert retried[-1] == {"role": "user", "content": "soru"}
-    assert "boştu" in retried[-2]["content"] and [m["role"] for m in retried] == ["system", "user", "user"]
-    assert ("retry", "empty") in events
-    assert not any("boştu" in str(m.content) for m in out["messages"])
+async def test_empty_answer_is_retried_with_the_same_body():
+    """ADR-050, AHD: boş cevapta aynı istek değişmeden yeniden gider; modele not eklenmez."""
+    gw, events = Gateway(EMPTY, {"role": "assistant", "content": "Cevap"}), []
+    out = await _agent(gw, [], retries=2, events=events).ainvoke({"messages": [HumanMessage("soru")]})
+    assert out["messages"][-1].content == "Cevap" and len(out["messages"]) == 2
+    assert gw.bodies[0] == gw.bodies[1] and events == [("model", "empty"), ("retry", "empty"), ("model", None)]
 
 
 async def test_invalid_tool_arguments_are_not_executed_but_retried():
@@ -156,20 +160,43 @@ async def test_invalid_tool_arguments_are_not_executed_but_retried():
     assert ("retry", "invalid_args") in events and out["messages"][-1].content == "2"
 
 
-async def test_fallback_model_after_retries_and_on_gateway_error():
-    gw, fb, events = Gateway(EMPTY, EMPTY), Gateway({"role": "assistant", "content": "Yedekten"}), []
-    out = await _agent(gw, [], retries=1, fallback_gateway=fb, events=events).ainvoke(
-        {"messages": [HumanMessage("x")]})
-    assert out["messages"][-1].content == "Yedekten" and fb.bodies[0][1]["model"] == "hisar-yedek"
-    assert ("fallback", "empty") in events
+@pytest.mark.parametrize("code", [Shared.GATEWAY_UNAVAILABLE, Shared.MODEL_TIMEOUT])
+async def test_fallback_model_answers_an_outage_with_the_tools_bound(code):
+    gw, fb = Gateway(outage(code), {"role": "assistant", "content": "bitti"}), Gateway(_call({"expression": "1"}))
+    ran, events = [], []
+    out = await _agent(gw, ran, fallback_gateway=fb, events=events).ainvoke({"messages": [HumanMessage("x")]})
+    assert out["messages"][-1].content == "bitti" and ran == [("calculate", {"expression": "1"})]
+    assert events[:2] == [("fallback", str(code)), ("model", None)]
+    backup = fb.bodies[0][1]
+    assert backup["tools"] == [SCHEMA] and backup["model"] == "hisar-yedek"
 
-    class Down(Gateway):
-        async def complete(self, caller, body):
-            from hisar_core.errors import AppError
-            raise AppError("gateway_unavailable", 502, "x")
-    fb2, events2 = Gateway({"role": "assistant", "content": "Yedek"}), []
-    out = await _agent(Down(), [], fallback_gateway=fb2, events=events2).ainvoke({"messages": [HumanMessage("x")]})
-    assert out["messages"][-1].content == "Yedek" and ("fallback", "gateway_unavailable") in events2
+
+@pytest.mark.parametrize("error", [AppError("content_blocked", 400, "x"), AppError("rate_limited", 429, "x"),
+                                   AppError("budget_exceeded", 402, "x"), AppError("context_too_long", 400, "x")],
+                         ids=lambda e: e.code)
+async def test_other_errors_are_raised_after_one_call(error):
+    """Koruma engeli, sınır, bütçe ve uzun bağlam yeniden denenmez, yedeğe geçilmez."""
+    gw, fb, events = Gateway(error), Gateway(), []
+    with pytest.raises(AppError) as e:
+        await _agent(gw, [], retries=2, fallback_gateway=fb, events=events).ainvoke({"messages": [HumanMessage("x")]})
+    assert e.value is error and len(gw.bodies) == 1 and fb.bodies == [] and events == []
+
+
+async def test_empty_answers_never_use_the_fallback():
+    gw, fb = Gateway(EMPTY, EMPTY), Gateway()
+    out = await _agent(gw, [], retries=1, fallback_gateway=fb).ainvoke({"messages": [HumanMessage("x")]})
+    assert out["messages"][-1].content == "" and fb.bodies == []
+
+
+async def test_broken_call_with_text_is_not_an_answer_when_attempts_run_out():
+    """Yarım metin cevap sayılmaz; sağlam denemede yalnız onun metni kalır."""
+    half = {"role": "assistant", "content": "Bakıyo", "tool_calls": [
+        {"id": "c1", "type": "function", "function": {"name": "calculate", "arguments": "{bozuk"}}]}
+    out = await _agent(Gateway(half, half), [], retries=1).ainvoke({"messages": [HumanMessage("x")]})
+    assert out["messages"][-1].content == "" and not out["messages"][-1].invalid_tool_calls
+    out = await _agent(Gateway(half, {"role": "assistant", "content": "Tamam"}), [], retries=1).ainvoke(
+        {"messages": [HumanMessage("x")]})
+    assert [m.content for m in out["messages"]] == ["x", "Tamam"]
 
 
 async def test_exhausted_empty_answer_is_left_empty_for_the_caller():
@@ -188,11 +215,11 @@ async def test_context_budget_runs_inside_framework_context_editing():
         {"role": "assistant", "content": "bitti"})
     model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
     seen: list[int] = []
-    middleware = HisarMiddleware(allowed=["calculate"], max_turns=8, on_response=lambda m: None)
+    middleware = turn_layers(allowed=["calculate"], max_turns=8)
 
     async def big(args):
         return "x" * 6000                                     # ~2000 token
-    agent = build_agent(model, [hisar_tool(SCHEMA, big)], "S", [middleware, context_budget(3000, seen.append)])
+    agent = build_agent(model, [hisar_tool(SCHEMA, big)], "S", [*middleware, context_budget(3000, seen.append)])
     out = await agent.ainvoke({"messages": [HumanMessage("hesapla")]})
     third = gw.bodies[2][1]["messages"]
     tools = [m["content"] for m in third if m["role"] == "tool"]
@@ -206,7 +233,7 @@ async def test_no_time_note_in_any_call_including_the_tool_round():
     soruyla (ilk tur) ya da araç sonucuyla biter. Saat `current_time` aracıyla gelir (`test_clock_tool`)."""
     gw = Gateway(_call({"expression": "1"}), {"role": "assistant", "content": "bitti"})
     model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
-    middleware = HisarMiddleware(allowed=["calculate"], max_turns=8, on_response=lambda m: None)
+    middleware = turn_layers(allowed=["calculate"], max_turns=8)
 
     async def tool(args):
         return "1"
@@ -233,7 +260,7 @@ async def test_recursion_limit_covers_a_long_run_with_per_tool_limits():
 
         async def calc(args):
             return "1"
-        layers = [HisarMiddleware(allowed=["calculate"], max_turns=30, on_response=lambda m: None),
+        layers = [*turn_layers(allowed=["calculate"], max_turns=30),
                   *[ToolCallLimitMiddleware(tool_name=f"t{i}", run_limit=6) for i in range(30)]]
         return build_agent(model, [hisar_tool(SCHEMA, calc)], "S", layers)
 
@@ -255,12 +282,20 @@ JUDGE, SKIP = GuardSelection(input=GuardInputMode.JUDGE), GuardSelection()
 async def test_first_round_judges_input_in_every_attempt_and_tool_round_skips():
     """KSD K2: yeni girdinin ilk turunda bütün denemeler (yeniden deneme ve yedek model) `judge` — geçici hata yargıyı
     atlatmaz; araç sonrası tur `skip`. Ayar gövdeye yazılmaz (model_settings → çağıranın koruma seçimi)."""
-    gw, fb = Gateway(EMPTY, EMPTY), Gateway(_call({"expression": "1"}), {"role": "assistant", "content": "bitti"})
+    gw = Gateway(EMPTY, outage(), outage())
+    fb = Gateway(_call({"expression": "1"}), {"role": "assistant", "content": "bitti"})
     out = await _agent(gw, [], retries=1, fallback_gateway=fb, caller=GUARDED).ainvoke(
         {"messages": [HumanMessage("x")]})
     assert out["messages"][-1].content == "bitti"
-    assert gw.guards == [JUDGE, JUDGE] and fb.guards == [JUDGE, SKIP]
+    assert gw.guards == [JUDGE, JUDGE, SKIP] and fb.guards == [JUDGE, SKIP]
     assert not any("hisar_guard_input" in json.dumps(b) for _, b in gw.bodies + fb.bodies)
+
+
+async def test_toolless_last_call_judges_in_the_fallback_too():
+    """Araçsız çağrı `bind` yolundan gider; koruma kipi yedeğe yine ulaşır."""
+    gw, fb = Gateway(outage()), Gateway({"role": "assistant", "content": "bitti"})
+    await _agent(gw, [], max_turns=0, fallback_gateway=fb, caller=GUARDED).ainvoke({"messages": [HumanMessage("x")]})
+    assert gw.guards == [JUDGE] == fb.guards and "tools" not in fb.bodies[0][1]
 
 
 async def test_tool_round_in_the_request_means_skip_and_plain_caller_stays_without_selection():
