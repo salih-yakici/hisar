@@ -277,7 +277,7 @@ Bunlarla insan giriş yapmaz; servisler bağlanır. Parolaların hepsi `make ini
 | `hisar_owner` | `HISAR_OWNER_PASSWORD` | `make migrate` | tablo sahibi; şema değiştirir |
 | `hisar_app` | `HISAR_APP_PASSWORD` | portal-api, ops-api, agent-service, rag-service, ingest-worker | veri okur/yazar; **RLS'e tabidir** (ADR-010). `model_prices`'ı yalnızca okur (uzlaştırıcı, H18) |
 | `hisar_ops` | `HISAR_OPS_PASSWORD` | ops-api, operatör komutları | yalnızca kurum dizini ve içeriksiz sayılar |
-| `hisar_ro` | `HISAR_RO_PASSWORD` | yalnızca kişisel hata ayıklama | salt okuma (bazı tablolar kapalı) |
+| `hisar_ro` | `HISAR_RO_PASSWORD` | yalnızca kişisel hata ayıklama | salt okuma: kurum ayarları, sayılar, bağlar. Sohbet, doküman metni, asistan tanımı ve değerlendirme içeriği kapalı; yeni tablo kapalı doğar (göç 0136). Hâlâ açık olan kişisel veri: kullanıcı e-postası, dosya adı, denetim ayrıntısı (tam liste: `backend/tests/db/test_ro_grants.py`) |
 | `hisar_monitor` | `MONITOR_DB_PASSWORD` | postgres-exporter | yalnızca ölçüm |
 | `kc_user` | `KC_DB_PASSWORD` | Keycloak | yalnızca `keycloak` veritabanı |
 | `litellm_user` | `LITELLM_DB_PASSWORD` | LiteLLM | yalnızca `litellm` veritabanı |

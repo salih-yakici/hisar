@@ -56,7 +56,7 @@ CREATE TABLE documents (
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE chunks (
+CREATE TABLE chunks (                        -- hisar_ro kapalı (göç 0136)
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id      uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   collection_id  uuid NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
@@ -161,8 +161,8 @@ başvuru realm'indeki organizasyon düzeni ve `tenants.idp_org_id` göç 0102 il
 
 Operatör aracı (`make tenant-*`) dizini **`hisar_ops`** rolüyle okur
 (`OPS_DATABASE_URL`): bu rol yalnızca `tenant_directory`'yi görür, kiracı
-tablolarına hiç yetkisi yoktur (security 2. tur Ö3 — `hisar_ro` her tabloyu okur
-ve `app.tenant_id`'yi ayarlayabildiği için tüm kiracı verisini görebilirdi).
+tablolarına hiç yetkisi yoktur (security 2. tur Ö3 — `hisar_ro` `app.tenant_id`'yi
+ayarlayabildiği için okuyabildiği tablolarda bütün kiracıları görürdü).
 Uygulama rolüne listeleme fonksiyonu verilmez. *(ADR-015: üyelik `users`'tan çözülür; bir kişi tek kiracıda
 olduğu için çoklu kurum durumu oluşmaz.)*
 
@@ -183,7 +183,10 @@ CREATE INDEX ON documents (tenant_id, collection_id, status);
 
 **1. Rol ayrımı** (ADR-010) — uygulama tablo sahibi olmamalı.
 Roller `infra/postgres/init/00-roles.sh` ile ilk açılışta oluşturulur; tablo
-yetkileri `ALTER DEFAULT PRIVILEGES` ile owner'ın oluşturduğu her tabloya otomatik verilir:
+yetkileri `ALTER DEFAULT PRIVILEGES` ile owner'ın oluşturduğu her tabloya otomatik verilir. Varsayılan yalnızca
+`hisar_app` içindir: betik `hisar_ro`'ya da SELECT verir ama göç 0136 (DKD, ADR-010) onu kaldırır, yeni tablo
+`hisar_ro`'ya **kapalı doğar**. Açmak ayrı bir `GRANT` ve `tests/db/test_ro_grants.py`'deki sabit listede yazılı bir
+neden ister; `hisar_ro`'nun okuyabildiği her tablo ve sütun o listededir:
 
 ```sql
 CREATE ROLE hisar_owner LOGIN;     -- yalnızca Alembic
@@ -252,7 +255,7 @@ SELECT set_config('app.tenant_id', :tenant_id, true);   -- true = LOCAL
 ## Asistan ve araç tabloları
 
 ```sql
-CREATE TABLE assistants (                    -- göç 0011
+CREATE TABLE assistants (                    -- göç 0011; hisar_ro kapalı (göç 0136)
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id        uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   slug             text NOT NULL,          -- API'de assistant:<slug>; kiracıda benzersiz, değişmez
@@ -487,13 +490,14 @@ CREATE TABLE eval_results (                     -- soru × deneme; soru/beklenen
   verdict text CHECK (verdict IN ('correct', 'partial', 'incorrect', 'error')), reason text,
   must_include_ok, source_ok, refuse_ok boolean, passed boolean, sources jsonb, duration_ms, tokens int,
   FOREIGN KEY (tenant_id, run_id) REFERENCES eval_runs (tenant_id, id) ON DELETE CASCADE
-);  -- üçü de RLS + FORCE. Sorular, cevaplar, gerekçeler müşteri verisi: loglanmaz (ANAYASA §7.7).
+);  -- üçü de RLS + FORCE, hisar_ro kapalı (göç 0136). Sorular, cevaplar, gerekçeler müşteri verisi: loglanmaz (ANAYASA §7.7).
 ```
 
 ## Konuşma geçmişi (ADR-032, göç 0022)
 
 ```sql
 CREATE TABLE conversations (                    -- portal kullanıcısının asistan / koleksiyon / genel asistan sohbeti
+                                                -- hisar_ro sütun yetkisiyle okur: title ve metadata kapalı (göç 0136)
   tenant_id, id, PRIMARY KEY (tenant_id, id),
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- yalnızca sahibi görür (uygulamada süzgeç)
   target_kind text CHECK (target_kind IN ('assistant', 'collection', 'general')),   -- general: göç 0028
@@ -509,7 +513,7 @@ CREATE TABLE conversation_messages (
   role text CHECK (role IN ('user', 'assistant')), content text (≤ 100 000), sources jsonb, created_at,
   action jsonb,   -- cevabın onay kartı {"pending": {...}} ya da uyguladığı karar {"decision": {...}} (ADR-040)
   FOREIGN KEY (tenant_id, conversation_id) REFERENCES conversations ON DELETE CASCADE
-);  -- ikisi de RLS + FORCE. İçerik müşteri verisi: hisar_ro okuyamaz, loglanmaz; UPDATE yok.
+);  -- ikisi de RLS + FORCE. İçerik müşteri verisi: hisar_ro iletileri okuyamaz, loglanmaz; UPDATE yok.
     -- Saklama: ingest-worker süpürücüsü kurumun conversation_retention_days kısıtından eskisini siler.
 ```
 
@@ -592,7 +596,7 @@ CREATE TABLE assistant_avatars (                 -- yüklenen görsel: 256×256 
 ## Genel asistan ayarı (ADR-037, göç 0028, 0122–0125, 0127)
 
 ```sql
-CREATE TABLE tenant_general_assistant (           -- RLS + FORCE; satır yoksa varsayılan: açık, talimatsız
+CREATE TABLE tenant_general_assistant (           -- RLS + FORCE, hisar_ro kapalı (göç 0136); satır yoksa varsayılan: açık, talimatsız
   tenant_id PK → tenants (CASCADE), enabled bool DEFAULT true, instructions text (≤ 4000, kurum talimatı),
   changed_by, changed_at,
   -- GY (göç 0122): genel sohbet yetenek anahtarları, NOT NULL; adlar `GeneralSwitch` (studio sözleşmesi)
@@ -671,7 +675,8 @@ CREATE TABLE assistant_questions (               -- yalnızca kurum açtıysa; p
   question text (≤ 1000, KİŞİSEL VERİ DESENLERİYLE MASKELİ), not_found bool, embedding vector(1024), created_at
 );  -- QUESTION_RETENTION_DAYS (30) sonra silinir; ayar kapanınca hemen silinir; hisar_ro okuyamaz
 CREATE TABLE question_topics (tenant_id, assistant_slug, rank, label, questions, people, not_found, computed_at);
-    -- gece işi: yalnızca en az QUESTION_TOPIC_MIN_PEOPLE (5) farklı kişinin sorduğu konular yazılır
+    -- gece işi: yalnızca en az QUESTION_TOPIC_MIN_PEOPLE (5) farklı kişinin sorduğu konular yazılır; hisar_ro kapalı (göç 0136):
+    -- label kümedeki gerçek bir sorudur
 ```
 
 ## Kurum SSO'su (ADR-034, göç 0025)
@@ -744,7 +749,7 @@ Yalnızca varsayılandan farklı olan kiracı değerleri tutulur; satır yoksa
 ## Idempotency
 
 ```sql
-CREATE TABLE idempotency_keys (
+CREATE TABLE idempotency_keys (           -- hisar_ro kapalı (göç 0136)
   tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   key           text NOT NULL,
   scope         text NOT NULL,            -- 'api_keys.create', 'runs.create:<anahtar izi>' (H20 adım 7c),
@@ -892,7 +897,7 @@ indekslenir, sonra eski parçalar temizlenir. Arama daima `is_active` filtreler.
 ## Kurum talimatı (göç 0034, docs/19 §3.1)
 
 ```sql
-CREATE TABLE tenant_agent_settings (   -- RLS + FORCE
+CREATE TABLE tenant_agent_settings (   -- RLS + FORCE, hisar_ro kapalı (göç 0136)
   tenant_id uuid PRIMARY KEY REFERENCES tenants ON DELETE CASCADE,
   instructions text (≤ 4000),           -- kurumun bütün asistanlarına; katmanlı talimatın 2. bölümü
   changed_by text, changed_at timestamptz
@@ -935,7 +940,7 @@ ALTER TABLE mcp_pending_actions ADD thread_id text, ADD tool_call_id text;   -- 
 ```sql
 ALTER TABLE assistants ADD published_version int,        -- NULL: hiç yayınlanmadı; tablo = taslak
                        ADD draft_changed_at timestamptz;
-CREATE TABLE assistant_versions (                         -- RLS + FORCE; değişmez
+CREATE TABLE assistant_versions (                         -- RLS + FORCE, hisar_ro kapalı (göç 0136); değişmez
   tenant_id, assistant_id (FK assistants ON DELETE CASCADE), version int,
   definition jsonb, collection_ids uuid[], skills_snapshot jsonb,   -- skill yönergeleri yayın anındaki metin
   fingerprint text (sha256: tanım + sıralı koleksiyonlar), note text (1–500),
