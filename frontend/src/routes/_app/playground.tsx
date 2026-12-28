@@ -7,13 +7,14 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { AssistantMode } from "@/features/assistants/components/assistant-mode"
-import { rememberPlayground, restorePlayground } from "@/features/assistants/playground-memory"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { loadSessionOwner } from "@/features/auth/session-owner"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
+import { rememberSelection, restoreSelection } from "@/lib/chat/last-selection"
 import { can } from "@/lib/permissions"
 import { useSessionOwner } from "@/lib/session-state"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 // Eski `?mod=` bağlantıları (düz model kipi UX1'de kalktı) şemada olmadığı için yok sayılır
 const searchSchema = z.object({
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/_app/playground")({
   validateSearch: searchSchema,
   // Menüden dönünce (adreste seçim yok) son seçilen asistan ve konuşma açılır
   beforeLoad: async ({ search, context }) => {
-    const last = restorePlayground(search, await loadSessionOwner(context.queryClient))
+    const last = restoreSelection(STORAGE_KEYS.playgroundLast, search, await loadSessionOwner(context.queryClient))
     if (last) throw redirect({ to: "/playground", search: last, replace: true })
   },
   component: PlaygroundPage,
@@ -42,7 +43,7 @@ function PlaygroundPage() {
   const tenant = useTenant()
   const sessionOwner = useSessionOwner()
   useEffect(
-    () => rememberPlayground({ assistant, conversation }, sessionOwner),
+    () => rememberSelection(STORAGE_KEYS.playgroundLast, { assistant, conversation }, sessionOwner),
     [assistant, conversation, sessionOwner]
   )
   if (!canManage) {
