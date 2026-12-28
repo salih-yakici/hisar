@@ -31,7 +31,7 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.gate import LEASE_S
-from modules.harness.domain.policy import Decision, write_mode
+from modules.harness.domain.policy import Decision, draft_write_allowed, write_mode
 from modules.harness.domain.prompt import HarnessPrompt
 from modules.harness.domain.run_context import RunContext, action, run_context
 from modules.harness.domain.run_record import RunRecord, ToolCall, classify
@@ -212,10 +212,10 @@ class AgentRunner:
         caller, channel, tenant = ctx.caller, ctx.channel, ctx.caller.tenant_id
         # Ekli dosyalar (ADR-038) yalnızca portal sohbetinden; API / gömme anahtarında yok sayılır
         attachments = read_attachments(body) if caller.is_portal_chat else []
-        # İzin katmanı (ADR-044): yazma araçlarının bu kanaldaki kaderi — onay (portal), kuru (önizleme,
-        # değerlendirme) ya da yok (API, gömme, taslak, kimliksiz anahtar)
-        # Tarayıcının yazan araçları (TA) da aynı izin katmanından; MCP yazma araçları ayrıca asistanın etkin kümesiyle
-        own_write = bool(assistant.write_connections or assistant.browser) and assistant.slug != DRAFT_SLUG
+        # İzin katmanı (ADR-044): yazma araçlarının bu kanaldaki kaderi (`domain/policy.py`: kanal, form taslağı).
+        # Tarayıcının yazan araçları (TA) da aynı katmandan; MCP yazma araçları ayrıca asistanın etkin kümesiyle
+        own_write = bool(assistant.write_connections or assistant.browser) and draft_write_allowed(
+            channel, draft=assistant.slug == DRAFT_SLUG)
         write = write_mode(channel, assistant_write=own_write, has_user=caller.user is not None,
                            approvals_available=self._pending is not None and self._checkpoints is not None,
                            api_write=assistant.api_write, embed_write=ctx.embed_write, task_level=caller.task_level)

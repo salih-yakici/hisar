@@ -66,6 +66,12 @@ def write_mode(channel: Channel, *, assistant_write: bool, has_user: bool, appro
                               task_level))
 
 
+def draft_write_allowed(channel: Channel, *, draft: bool) -> bool:
+    """Form taslağı (kaydedilmemiş tanım; portal "Dene") yazma aracı almaz. Tek istisna değerlendirme kanalı: yazma
+    orada zaten kuru, taslak da kayıtlı asistan gibi ölçülür (IAK 0b)."""
+    return not draft or channel == Channel.EVAL
+
+
 def task_auto(channel: Channel, task_level: int, *, rule_auto: bool, per_user: bool) -> bool:
     """OT O3–O4 (ADR-075/076): görevde onaysız yazma — kademe 3'te `auto` kuralına uyan, kademe 4'te onaylı yazma
     listesindeki her araç; ikisinde de yalnızca kullanıcı kimlikli bağlantıda (sahibinin belirteci; ADR-072 K1).
