@@ -798,12 +798,14 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   bilinmeyen slug → 422). Skill hazır bir yönerge paketidir; agent-service sistem promptunun sonuna
   ekler (`compose_system_prompt`), tanımdaki `system_prompt` değişmez.
 - **Arama kipi** (`definition.retrieval_mode`, RM; docs/07 › Arama kipi): `auto` (model araç çağrısıyla karar
-  verir) | `routed` (kısa ön karar, gerekiyorsa ön arama) | `always` (her ilk turda ön arama). **Anahtar yok =
+  verir) | `always` (her ilk turda ön arama). **Anahtar yok =
   `always` (bugünkü davranış);** varsayılan tanım sözlüğüne yazılmaz, kayıtlı sürümlerin parmak izi ve davranışı
   değişmez. Yeni asistan `auto` ile başlar (AKK): portalın boş sihirbazı ve arama aracı olan beş kök şablon
   (`general-document`, `hr-policy`, `contract-review`, `it-help-desk`, `vulnerability-impact-analysis`) değeri açıkça
   yazar; mevcut asistanlar değişmez (şablon sürümü yalnızca güncelleme bildirimi açar; şablon gizliyse,
-  `listed: false`, bildirim de yok, SOS). Küme dışı değer `validation_error` (422); tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı
+  `listed: false`, bildirim de yok, SOS). Küme dışı değer `validation_error` (422). Eski
+  `routed` değeri saklı tanımda, yayın sürümünde, kurulu pakette ve şablonda `auto` okunur; yazılan değer yalnız `auto`
+  ve `always`'tir. Portal isteğinde `routed` 422 alır. Tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı
   taşıyabilir; dışa aktarmada yalnızca varsayılan dışı değer yazılır.
 - **Özetten sonra aynen kalan kısım** (`definition.context_keep_pct`, BGD; docs/07 › Bağlam özeti): uzun
   konuşmada eski kısım özetlenince son kısmın ne kadarının aynen kalacağı, özet eşiğinin yüzdesi. Tamsayı, kurumun
@@ -3221,7 +3223,8 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   soruları ve önerilen varsayılanları taşıyan cevapla `completed` biter, istemci cevabı ya da "devam" ile yeni koşu
   açar. Son kullanıcı (`user`) verilmemiş koşuda soru sorulmaz; varsayılanlar `assumptions`'a yazılır. Araç eşiğiyle
   plana yükseltilen koşuda, planlayıcı turun sonuçlarını görüyorsa soru sorulmaz: makul varsayım `assumptions`'a yazılır,
-  koşu sürer. Aramaların hepsi boşsa plan adımı olmadan "bulunamadı" cevabı dönebilir. API'de alt asistanı olan asistanda
+  koşu sürer. Aramaların hepsi boşsa plan adımı olmadan modelin bilgiyi bulamadığını söyleyen cevabı
+  dönebilir. API'de alt asistanı olan asistanda
   soru sürebilir. Mühürlü kurulu ajanda adımın argümanları ayıklanır (aşağıda). `tool` açık metin alanıdır:
   bilinmeyen adı genel etiketle gösterin.
 - **Plan onayı** (asistanda "Planı önce bana sor" açıksa): planlayıcıdan sonra, ilk adımdan önce `requires_action`;

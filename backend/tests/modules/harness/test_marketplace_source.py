@@ -16,7 +16,7 @@ from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.agent_sources import AgentSources, MarketplaceAgentSource
 from modules.marketplace.contract import InstalledAgent
 from modules.marketplace.services.catalog import InstalledAgentDirectory
-from modules.studio.contract import Definition, Skill
+from modules.studio.contract import Definition, RetrievalMode, Skill
 from tests.contracts.marketplace.fakes import FakeMarketplaceLimits, FakeMarketplaceStore
 from tests.modules.harness.test_agent_runner import (
     CALLER,
@@ -46,9 +46,9 @@ SKILL_MD = "---\nname: greeting\ndescription: Selamlaşma yönergesi\n---\nGizli
 PLATFORM = {"kisa-yanit": Skill("kisa-yanit", "Kısa yanıt", "", "", "Kısa yaz.")}
 
 
-def _installed(config, kind="sealed", status="active", tools=("calculate",), slug="destek"):
+def _installed(config, kind="sealed", status="active", tools=("calculate",), slug="destek", stored=None):
     content = {"definition": Definition("strong", PROMPT, tools, mcp=("jira",),
-                                        skills=("greeting", "kisa-yanit")).to_dict(),
+                                        skills=("greeting", "kisa-yanit")).to_dict() | (stored or {}),
                "skills": {"greeting": {"md": SKILL_MD, "files": {}}}}
     sealed = SealedBox(public_key_of(SECRET)).seal(json.dumps(content).encode(), "hisar-sample:2")
     now = datetime.now(UTC)
@@ -89,6 +89,15 @@ async def test_unset_optional_values_drop_connection_and_use_inverted_section():
     got = await _source(_installed({"ton": "samimi"}, kind="open")).resolve(TENANT, "destek", None)
     assert got.definition.system_prompt == "Gizli talimat. Ton: samimi. İmzasız."         # open: kanarya yok
     assert got.definition.mcp == () and got.collection_ids == () and not got.sealed and got.canary is None
+
+
+async def test_sealed_package_with_removed_routed_mode_opens_as_auto():
+    """AHD: eski paketin mührü saklandığı ham içerikle (`routed`) açılır, kip ondan sonra `auto` okunur."""
+    agent = _installed({}, tools=("search_documents",), stored={"retrieval_mode": "routed"})
+    raw = json.loads(OPENER.open(agent.sealed_content, agent.seal_context))
+    assert raw["definition"]["retrieval_mode"] == "routed"
+    got = await _source(agent).resolve(TENANT, "destek", None)
+    assert got.definition.retrieval_mode is RetrievalMode.AUTO
 
 
 async def test_no_version_pin_needs_config_and_broken_seal():

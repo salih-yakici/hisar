@@ -9982,7 +9982,7 @@ export interface components {
          * @description Doküman araması kipi (RM, docs/07 › Arama kipi): ilk turda aramaya kim karar verir.
          * @enum {string}
          */
-        RetrievalMode: "auto" | "routed" | "always";
+        RetrievalMode: "auto" | "always";
         /**
          * Role
          * @enum {string}
@@ -23137,7 +23137,7 @@ export const publishInTargetValues: ReadonlyArray<FlattenedDeepRequired<componen
 export const reasoningEffortValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReasoningEffort"]> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 export const resourceAccessOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ResourceAccessOut"]["kind"]> = ["assistant", "collection", "installation", "connection", "voice"];
 export const resourceAccessOutLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ResourceAccessOut"]["level"]> = ["use", "view", "edit", "delete"];
-export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
+export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "always"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["owner", "admin", "member"];
 export const ruleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleAction"]> = ["off", "flag", "redirect", "block"];
 export const ruleOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleOutcome"]> = ["moved", "disabled", "unmatched"];

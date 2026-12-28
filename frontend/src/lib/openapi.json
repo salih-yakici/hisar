@@ -13409,7 +13409,6 @@
         "description": "Doküman araması kipi (RM, docs/07 › Arama kipi): ilk turda aramaya kim karar verir.",
         "enum": [
           "auto",
-          "routed",
           "always"
         ],
         "title": "RetrievalMode",

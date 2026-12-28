@@ -27,7 +27,7 @@ def test_default_is_always_and_not_written():
     assert DEFAULT_RETRIEVAL_MODE is RetrievalMode.ALWAYS
     assert DOC.retrieval_mode is RetrievalMode.ALWAYS
     assert "retrieval_mode" not in DOC.to_dict()
-    assert {m.value for m in RetrievalMode} == {"auto", "routed", "always"}
+    assert {m.value for m in RetrievalMode} == {"auto", "always"}
 
 
 def test_stored_definition_round_trips_with_same_fingerprint():
@@ -43,15 +43,26 @@ def test_explicit_always_is_the_default_and_not_written():
     assert fingerprint(d, [COLLECTION]) == STORED_FINGERPRINT
 
 
-@pytest.mark.parametrize("mode", [RetrievalMode.ROUTED, RetrievalMode.AUTO])
-def test_explicit_mode_round_trips_and_changes_fingerprint(mode):
-    d = Definition.from_dict({**STORED, "retrieval_mode": mode.value}).validated(6)
-    assert d.retrieval_mode is mode and d.to_dict()["retrieval_mode"] == mode.value
+def test_explicit_mode_round_trips_and_changes_fingerprint():
+    d = Definition.from_dict({**STORED, "retrieval_mode": "auto"}).validated(6)
+    assert d.retrieval_mode is RetrievalMode.AUTO and d.to_dict()["retrieval_mode"] == "auto"
     assert Definition.from_dict(d.to_dict()) == d
     assert fingerprint(d, [COLLECTION]) != STORED_FINGERPRINT
 
 
-@pytest.mark.parametrize("value", ["gelecek", "", None, 3])
+def test_removed_routed_reads_as_auto_and_is_written_as_auto():
+    """AHD (ANAYASA §15.41): saklı `routed` `auto` okunur, `always`'e düşmez; yeniden yazılınca `auto` saklanır. Kipini
+    kullanıcının seçtiği yeni tanımda kabul edilmez."""
+    d = Definition.from_dict({**STORED, "retrieval_mode": "routed"})
+    assert d.retrieval_mode is RetrievalMode.AUTO and d.to_dict()["retrieval_mode"] == "auto"
+    assert d == Definition.from_dict({**STORED, "retrieval_mode": "auto"})
+    with pytest.raises(AppError) as e:
+        Definition("strong", "Talimat", ("search_documents",),
+                   retrieval_mode=cast(RetrievalMode, "routed")).validated(6)
+    assert (e.value.code, e.value.status) == ("validation_error", 422)
+
+
+@pytest.mark.parametrize("value", ["gelecek", "", None, 3, ["routed"]])
 def test_unknown_stored_value_reads_as_default(value):
     assert Definition.from_dict({**STORED, "retrieval_mode": value}).retrieval_mode is RetrievalMode.ALWAYS
 
@@ -97,7 +108,8 @@ def test_template_export_writes_only_non_default():
 def test_parse_template_reads_the_field():
     raw = {"slug": "belge-kip", "name": "Belge", "description": "Açıklama", "model": "strong",
            "tools": ["search_documents"], "system_prompt": "Talimat", "retrieval_mode": "routed"}
-    assert parse_template(raw, max_tools=6, known_skills=set()).definition.retrieval_mode is RetrievalMode.ROUTED
+    definition = parse_template(raw, max_tools=6, known_skills=set()).definition       # eski şablon dosyası (AHD)
+    assert definition.retrieval_mode is RetrievalMode.AUTO and definition.to_dict()["retrieval_mode"] == "auto"
 
 
 @pytest.mark.parametrize("value", ["rooted", "", None, 3, ["auto"]])

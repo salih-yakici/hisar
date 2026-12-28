@@ -121,14 +121,15 @@ async def test_retrieval_mode_saved_returned_and_validated(client, idp, world):
     t = await _setup(client, idp, world)
     a = await _create(client, [], publish=False)
     assert a["definition"]["retrieval_mode"] == "auto"                       # şablon `auto` yazar (AKK K3)
-    d = a["definition"] | {"tools": ["search_documents"], "retrieval_mode": "routed"}
+    d = a["definition"] | {"tools": ["search_documents"], "retrieval_mode": "always"}
     body = {"name": "x", "definition": d, "collection_ids": []}
     r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
     assert r.status_code == 200, r.text
-    assert (await client.get(f"/assistants/{a['id']}")).json()["definition"]["retrieval_mode"] == "routed"
-    r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | {"retrieval_mode": "her-zaman"}},
-                         headers=CSRF)
-    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+    assert (await client.get(f"/assistants/{a['id']}")).json()["definition"]["retrieval_mode"] == "always"
+    for refused in ("her-zaman", "routed"):                                  # `routed` kalktı (AHD): istekte 422
+        r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | {"retrieval_mode": refused}},
+                             headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), refused
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye"))
     r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | {"retrieval_mode": "always"}},

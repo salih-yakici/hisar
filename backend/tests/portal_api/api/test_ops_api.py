@@ -224,10 +224,15 @@ async def test_catalog_editor_uploads_yaml_publishes_and_withdraws(client, parts
     form = {**d["draft"], "name": "Satın alma (form)"}
     r = await client.post("/ops/templates/draft", json={"document": form}, headers=CSRF)
     assert (r.json()["card"]["name"], r.json()["unpublished_changes"]) == ("Satın alma (form)", True)
+    r = await client.post("/ops/templates/draft", json={"document": {**form, "retrieval_mode": "routed"}}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "template_invalid")      # kalkan kip (AHD): formda 422
+    r = await client.post("/ops/templates/draft", json={"yaml": yaml_text + "retrieval_mode: routed\n"}, headers=CSRF)
+    assert (r.status_code, r.json()["draft"]["retrieval_mode"]) == (200, "auto")        # eski dosya `auto` okunur
     r = await client.post("/ops/templates/satin-alma/withdraw", json={"reason": "Kategori yanlış"}, headers=CSRF)
     assert r.json()["status"] == "withdrawn"
     events = r.json()["events"]
-    assert [e["action"] for e in events] == ["withdrawn", "draft_saved", "published", "draft_saved"]
+    assert [e["action"] for e in events] == ["withdrawn", "draft_saved", "draft_saved", "published",
+                                             "draft_saved"]
     assert {e["actor"] for e in events} == {"ops:nobetci@hisar.test"}
 
 

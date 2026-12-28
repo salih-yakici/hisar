@@ -69,7 +69,6 @@ _ANY_SAMPLING = tuple(SamplingParam(n, i, lo, hi, lo) for n, (i, lo, hi) in SAMP
 class RetrievalMode(StrEnum):
     """Doküman araması kipi (RM, docs/07 › Arama kipi): ilk turda aramaya kim karar verir."""
     AUTO = "auto"            # model karar verir (araç çağrısı; LangGraph agentic RAG)
-    ROUTED = "routed"        # kısa ön karar; gerekiyorsa ön arama
     ALWAYS = "always"        # her ilk turda ön arama
 
 
@@ -79,9 +78,16 @@ DEFAULT_RETRIEVAL_MODE = RetrievalMode.ALWAYS
 _RETRIEVAL_VALUES = frozenset(m.value for m in RetrievalMode)
 
 
+def stored_retrieval(value: object) -> object:
+    """Kalkan `routed` kipi okunurken `auto` olur (AHD; geçiş kodu, ANAYASA §15.41): tek eşleme burada. Yalnızca saklı
+    ve içe aktarılan veride; istekte `routed` 422."""
+    return RetrievalMode.AUTO.value if value == "routed" else value
+
+
 def _retrieval_mode(value: object) -> RetrievalMode:
     """Saklı değer: bilinmeyen ya da eksik → varsayılan (saklanan veri zaten doğrulanmış; geri alma sonrası okuma
     bozulmasın)."""
+    value = stored_retrieval(value)
     return RetrievalMode(value) if isinstance(value, str) and value in _RETRIEVAL_VALUES else DEFAULT_RETRIEVAL_MODE
 
 

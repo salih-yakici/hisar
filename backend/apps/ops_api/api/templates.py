@@ -24,7 +24,7 @@ from apps.shared.api.templates import TemplateOut
 from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
 from modules.platform.domain.session import SessionData
-from modules.studio.contract import CatalogDetail, TemplateCatalogAdmin
+from modules.studio.contract import CatalogDetail, RetrievalMode, TemplateCatalogAdmin
 
 router = APIRouter(prefix="/ops/templates")
 
@@ -48,7 +48,7 @@ async def save_draft(body: OpsTemplateDraftIn, op: SessionData = Depends(catalog
     """Taslağı kaydet (yoksa oluşur): katalog biçiminde YAML (SD'nin dışa aktardığı dosya olduğu gibi) ya da form."""
     if (body.yaml is None) == (body.document is None):
         raise AppError("validation_error", 422, "Taslak için YAML ya da form alanlarından yalnızca biri gönderilir")
-    raw = _parse_yaml(body.yaml) if body.yaml is not None else _jsonable(body.document or {})
+    raw = _parse_yaml(body.yaml) if body.yaml is not None else _form(body.document or {})
     return _detail(await svc.save_draft(operator_of(op), raw))
 
 
@@ -80,6 +80,13 @@ def _parse_yaml(source: str) -> dict[str, Any]:
     if not is_object(raw):
         raise _invalid("YAML bir şablon sözlüğü olmalı (slug, name, …)")
     return _jsonable(raw)
+
+
+def _form(document: dict[str, Any]) -> dict[str, Any]:
+    """Formdan gelen sözlük yeni istektir: kalkan arama kipi (`routed`) burada reddedilir, YAML dosyasında okunur."""
+    if "retrieval_mode" in document and document["retrieval_mode"] not in tuple(RetrievalMode):
+        raise _invalid(f"retrieval_mode: {', '.join(RetrievalMode)}")
+    return _jsonable(document)
 
 
 def _invalid(reason: str) -> AppError:

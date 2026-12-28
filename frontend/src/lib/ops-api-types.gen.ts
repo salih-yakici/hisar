@@ -1824,7 +1824,7 @@ export interface components {
          * @description Doküman araması kipi (RM, docs/07 › Arama kipi): ilk turda aramaya kim karar verir.
          * @enum {string}
          */
-        RetrievalMode: "auto" | "routed" | "always";
+        RetrievalMode: "auto" | "always";
         /**
          * SamplingName
          * @description Asistanda ayarlanabilen örnekleme parametresi (vLLM / OpenAI sözlüğü; MAY). Model hangilerini açtığını
@@ -3366,7 +3366,7 @@ export const opsTemplateRowOutSourceValues: ReadonlyArray<FlattenedDeepRequired<
 export const opsTemplateRowOutStatusAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["status"]> = ["draft", "published", "withdrawn"];
 export const planModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlanMode"]> = ["off", "when_needed", "always"];
 export const reasoningEffortValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReasoningEffort"]> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
-export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
+export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "always"];
 export const samplingNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SamplingName"]> = ["top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty", "repetition_penalty"];
 export const ssoConfigOutProtocolValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["protocol"]> = ["oidc", "saml"];
 export const ssoConfigOutProviderValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["provider"]> = ["entra", "adfs", "google", "okta", "other"];

@@ -42,6 +42,7 @@ from modules.studio.contract.definition import (
     RetrievalMode,
     compose_system_prompt,
     fingerprint,
+    stored_retrieval,
 )
 from modules.studio.contract.definition_changes import changed_fields
 from modules.studio.contract.embeds import (
@@ -185,6 +186,7 @@ from modules.studio.contract.write_connections import (  # sistem başına yazma
 )
 
 __all__ = [
+    "stored_retrieval",
     "DEFAULT_PLAN_MODE",
     "PLAN_MODES",
     "WORKFLOW_MAX",

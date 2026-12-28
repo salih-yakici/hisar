@@ -19,6 +19,7 @@ from modules.studio.contract import (
     CatalogEvent,
     CatalogRow,
     Template,
+    stored_retrieval,
 )
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.ports import TemplateCatalogStore
@@ -50,7 +51,7 @@ class TemplateCatalogService:
         return await self._detail(await self._entry(slug))
 
     async def save_draft(self, actor: str, raw: dict[str, Any]) -> CatalogDetail:
-        draft = {k: v for k, v in raw.items() if k != "version"}       # sürümü yayım verir
+        draft = _current({k: v for k, v in raw.items() if k != "version"})       # sürümü yayım verir
         template = self._parse(draft)
         if template.slug in self._builtin:
             raise AppError("template_slug_taken", 409, "Bu kısa ad yerleşik katalogda var; başka bir kısa ad seç")
@@ -88,7 +89,8 @@ class TemplateCatalogService:
         entry = await self._store.get(slug)
         if entry is None:
             raise AppError("template_not_found", 404, "Şablon bulunamadı")
-        return entry
+        latest = entry.latest_document
+        return replace(entry, draft=_current(entry.draft), latest_document=_current(latest) if latest else latest)
 
     async def _detail(self, entry: CatalogEntry) -> CatalogDetail:
         """Kurallar sonradan değiştiyse taslak açılır, sorun gösterilir (yayım reddedilir)."""
@@ -122,6 +124,13 @@ class TemplateCatalogService:
         if missing:
             raise _audience_invalid(f"Kurum bulunamadı: {', '.join(missing)}")
         return [ids[s] for s in wanted]
+
+
+def _current(document: dict[str, Any]) -> dict[str, Any]:
+    """Saklı ya da içe aktarılan şablonda kalkan arama kipi bugünkü karşılığıyla (`stored_retrieval`)."""
+    if "retrieval_mode" not in document:
+        return document
+    return {**document, "retrieval_mode": stored_retrieval(document["retrieval_mode"])}
 
 
 def _without_version(document: dict[str, Any] | None) -> dict[str, Any] | None:

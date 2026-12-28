@@ -86,9 +86,9 @@ async def test_mode_reads_the_published_version_not_the_draft(client, idp, world
 
     defs = _definitions(world)
     a = next(x for x in await defs.list(actor) if x.name == "eval-hr-policy")
-    await defs.update(actor, a.id, a.name, a.description, replace(a.definition, retrieval_mode=RetrievalMode.ROUTED),
+    await defs.update(actor, a.id, a.name, a.description, replace(a.definition, retrieval_mode=RetrievalMode.ALWAYS),
                       list(a.collection_ids))                                     # taslak değişir, yayınlanmaz
-    assert (await defs.get(actor, a.id)).definition.retrieval_mode is RetrievalMode.ROUTED
+    assert (await defs.get(actor, a.id)).definition.retrieval_mode is RetrievalMode.ALWAYS
     assert await svc.mode(actor, "hr-policy") is RetrievalMode.AUTO                 # ölçülen yayındaki sürüm
 
 

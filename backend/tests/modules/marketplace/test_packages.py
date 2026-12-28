@@ -39,6 +39,12 @@ def _build(meta=None, instructions="Talimat.", skills=None):
     return build_package("deneme", meta or META, instructions, skills or {}, PLATFORM_SKILLS, mustache_tags)
 
 
+def test_old_routed_package_is_sealed_as_auto():
+    """AHD: eski `routed` kipli paket dosyası kabul edilir; mühre yazılan değer `auto`."""
+    meta = {**META, "definition": {**META["definition"], "tools": ["search_documents"], "retrieval_mode": "routed"}}
+    assert json.loads(_build(meta).sealed_bytes)["definition"]["retrieval_mode"] == "auto"
+
+
 def test_template_package_loads_and_seals_content_only():
     src = load_package(CATALOG / "marketplace" / "hisar-sample", PLATFORM_SKILLS)
     assert (src.slug, src.visibility, src.kind, src.version) == ("hisar-sample", "internal", "sealed", 3)

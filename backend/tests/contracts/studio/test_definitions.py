@@ -17,9 +17,10 @@ Kullanıcı tarafı — portal (asistan ekranları), değerlendirme kurulumu ve 
   kapatılan sürüm ve denetim kaydı değişmez. Şablon yeniden vitrine alınınca güncelleme geri gelir (SOS).
 
 Kullanıcı tarafı — harness (koşuda arama kipi, RM) şuna dayanır:
-- `Definition.retrieval_mode` ve `RetrievalMode` değerleri (`auto`, `routed`, `always`); anahtar yokken ve saklı değer
+- `Definition.retrieval_mode` ve `RetrievalMode` değerleri (`auto`, `always`); anahtar yokken ve saklı değer
   bilinmeyenken `ALWAYS` (bugünkü davranış, K4); `search_documents` araçsız doğrulanmış tanımda varsayılan
-  (`ALWAYS`); açık `routed` / `auto` kaydedilip okunduğunda aynen döner;
+  (`ALWAYS`); açık `auto` kaydedilip okunduğunda aynen döner; saklı eski `routed` taslakta ve yayın sürümünde `auto`
+  okunur, yeniden yazılınca `auto` saklanır (AHD);
 - `Definition.context_keep_pct` (BGD, özetten sonra aynen kalan kısım): boş → `None` (kurumun ayarı), kaydedilen
   değer aynen döner; aralık dışı `validation_error` (422) ve taslak değişmez;
 - `Definition.sampling` (MAY, gelişmiş model ayarları): boş → `{}`; rolün modelinin şemasındaki değer kaydedilip aynen
@@ -232,9 +233,11 @@ async def test_hidden_template_offers_no_update_until_listed_again(scope):
 async def test_retrieval_mode_for_harness(scope):
     svc: AssistantDefinitions = AssistantDefinitionsService(scope.scope, V1)
     owner = scope.actor()
-    assert {m.value for m in RetrievalMode} == {"auto", "routed", "always"}
+    assert {m.value for m in RetrievalMode} == {"auto", "always"}
     assert Definition.from_dict({"model": "strong", "system_prompt": "x", "retrieval_mode": "gelecek"}).retrieval_mode \
         is RetrievalMode.ALWAYS                                             # saklı bilinmeyen değer
+    old = Definition.from_dict({**STORED, "retrieval_mode": "routed"})                       # kalkan kip (AHD)
+    assert old.retrieval_mode is RetrievalMode.AUTO and old.to_dict()["retrieval_mode"] == "auto"
     async with made(scope) as m:
         a = await svc.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
         m.track(scope.acme, a.id)
@@ -242,9 +245,6 @@ async def test_retrieval_mode_for_harness(scope):
         auto = Definition("strong", "Ara ve cevapla.", ("search_documents",), retrieval_mode=RetrievalMode.AUTO)
         await svc.update(owner, a.id, a.name, None, auto, [])
         assert (await svc.get(owner, a.id)).definition.retrieval_mode is RetrievalMode.AUTO
-        routed = Definition("strong", "Ara ve cevapla.", ("search_documents",), retrieval_mode=RetrievalMode.ROUTED)
-        await svc.update(owner, a.id, a.name, None, routed, [])
-        assert (await svc.get(owner, a.id)).definition.retrieval_mode is RetrievalMode.ROUTED
         no_search = Definition("strong", "Hesapla.", ("calculate",), retrieval_mode=RetrievalMode.AUTO)
         u = await svc.update(owner, a.id, a.name, None, no_search, [])
         assert u.definition.retrieval_mode is RetrievalMode.ALWAYS

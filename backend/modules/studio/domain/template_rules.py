@@ -18,6 +18,7 @@ from modules.studio.contract import (
     Template,
     carries_reasoning,
     carries_write_connections,
+    stored_retrieval,
 )
 
 VERIFIED_MIN_CASES = 40      # docs/07: değerlendirme seti en az 40 senaryo olmadan şablon doğrulanmış sayılmaz
@@ -90,7 +91,7 @@ def parse_template(raw: dict[str, Any], *, max_tools: int, known_skills: frozens
     if not SLUG_PATTERN.match(slug):
         raise AppError("template_invalid", 422, "slug biçime uygun olmalı (küçük harf, rakam, tire; 3–50 karakter)")
     # Şablonda yanlış yazılmış kip sessizce varsayılana dönmesin (`from_dict` bunu yalnızca saklı veri için yapar)
-    if "retrieval_mode" in raw and raw["retrieval_mode"] not in _RETRIEVAL_MODES:
+    if "retrieval_mode" in raw and stored_retrieval(raw["retrieval_mode"]) not in _RETRIEVAL_MODES:
         raise AppError("template_invalid", 422, f"retrieval_mode: {', '.join(_RETRIEVAL_MODES)}")
     _check_plan(raw)
     # Aynı nedenle: tamsayı olmayan kalan kısım (ör. "40%") sessizce kurum ayarına düşmesin; aralık `validated`'da

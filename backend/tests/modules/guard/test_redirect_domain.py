@@ -65,7 +65,7 @@ def test_digests_scope_the_memory_by_the_first_system_message():
     assert system_digest([{"role": "user", "content": "x"}]) == empty     # sistem iletisiz (özet çağrısı)
     a = system_digest([{"role": "system", "content": "Asistan"}, {"role": "user", "content": "x"}])
     b = system_digest([{"role": "system", "content": [{"type": "text", "text": "Asistan"}]}])
-    router = system_digest([{"role": "system", "content": "ROUTER_PROMPT"}])
+    router = system_digest([{"role": "system", "content": "İç denetim talimatı"}])
     assert a == b != router and a != empty
 
 

@@ -1,10 +1,12 @@
 """Şablon kataloğu yönetimi (SK adım 3): taslak ve yayım aynı kurallardan; yerleşik kısa ad, verified, hedef
 denetimi; yayım yeni sürüm (değişmez), değişmemiş taslak yeniden yayımlanmaz; her yazma işlem kaydına."""
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 
 from hisar_core.errors import AppError
+from modules.studio.contract import CatalogEvent, RetrievalMode
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.services.template_catalog import TemplateCatalogService
 from tests.contracts.studio.fakes import FakeTemplateCatalogStore
@@ -108,3 +110,21 @@ async def test_stored_draft_breaking_new_rules_opens_with_problem():
     with pytest.raises(AppError) as exc:
         await svc.publish("ops:a", "satin-alma", "all", [])
     assert exc.value.code == "template_invalid"
+
+
+async def test_removed_routed_mode_in_stored_and_imported_template_becomes_auto():
+    """AHD: eski `routed` şablon dosyada ve saklı kayıtta `auto` okunur; kaydedilen ve yayımlanan değer `auto`. Saklı
+    kayıt okunurken "yayımlanmamış değişiklik" doğmaz."""
+    store = FakeTemplateCatalogStore()
+    svc = _svc(store)
+    old = {**RAW, "retrieval_mode": "routed"}
+    d = await svc.save_draft("ops:a", old)
+    assert d.entry.draft["retrieval_mode"] == "auto" and d.template.definition.retrieval_mode is RetrievalMode.AUTO
+    now = datetime.now(UTC)
+    await store.save_draft("satin-alma", old, CatalogEvent("draft_saved", "ops:a", now))          # güncelleme öncesi
+    await store.publish("satin-alma", 1, {**old, "version": 1}, "all", [], CatalogEvent("published", "ops:a", now))
+    d = await svc.get("satin-alma")
+    assert (d.entry.draft["retrieval_mode"], d.unpublished_changes, d.problem) == ("auto", False, None)
+    await svc.save_draft("ops:a", {**d.entry.draft, "system_prompt": "Tablo ver."})
+    await svc.publish("ops:a", "satin-alma", "all", [])
+    assert store.documents[("satin-alma", 2)]["retrieval_mode"] == "auto"

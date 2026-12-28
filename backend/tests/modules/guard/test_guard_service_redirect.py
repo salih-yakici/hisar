@@ -110,7 +110,7 @@ async def test_judge_claim_with_a_tool_ending_request_keeps_tool_rows():
 
 async def test_skip_rounds_recall_the_decision_only_with_the_same_system_message():
     """Araç turu (`skip`) aynı sistem iletisi ve aynı son kullanıcı metniyle bellekten talimat alır; yargı ve sayım
-    yok. Yönlendirici / kaynak denetimi (`ROUTER_PROMPT`) ve sistem iletisiz özet çağrısı ıskalar."""
+    yok. İç denetim çağrısı (başka sistem iletisi) ve sistem iletisiz özet çağrısı ıskalar."""
     w = await _world()
     judge = await guard_tokens().for_tenant(w.acme, {"input": "judge"})
     skip_token = await guard_tokens().for_tenant(w.acme, {"input": "skip"})
@@ -119,7 +119,7 @@ async def test_skip_rounds_recall_the_decision_only_with_the_same_system_message
                       {"role": "tool", "tool_call_id": "call_0", "content": "sonuç"})
     hit = await _post(w, _redirect(tool_turn, token=skip_token, call_id="c-2"))
     assert hit["structured_messages"][0]["content"].endswith(INSTRUCTION) and hit["structured_messages"][1:] == tool_turn[1:]
-    router = await _post(w, _redirect(_rows("ROUTER_PROMPT: ara mı?"), token=skip_token, call_id="c-3"))
+    router = await _post(w, _redirect(_rows("İç denetim talimatı"), token=skip_token, call_id="c-3"))
     summary = await _post(w, _redirect(_rows(None), token=skip_token, call_id="c-4"))
     assert router == {"action": "NONE"} and summary == {"action": "NONE"}
     assert len(w.judge.calls) == 1 and w.counted() == [("input", "topic", "hitap", "redirected")]
