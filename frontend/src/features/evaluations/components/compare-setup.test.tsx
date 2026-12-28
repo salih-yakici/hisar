@@ -63,7 +63,7 @@ const RESULT: EvalComparison = {
 
 function renderPanel({
   runs = [OLD],
-  cases = 40,
+  cases = 60,
   estimate = ESTIMATE,
   changes = [{ name: "Düşünme", value: "Kapalı → Yüksek" }],
   environments = { production: 4, test: 5 },
@@ -158,7 +158,7 @@ describe("Yan yana koşu › kurma", () => {
     expect(card).toHaveTextContent("Değişen: Düşünme (Kapalı → Yüksek)")
     expect(within(card).getByText("kurma uyarısı")).toBeInTheDocument()
     await within(card).findByText("~40 dk")
-    expect(await value("Soru")).toBe("40")
+    expect(await value("Soru")).toBe("60")
     expect(await value("Tahmini token")).toBe("~960.000")
     expect(await value("Günlük haktan")).toBe("2 (kalan 8)")
     expect(card).toHaveTextContent("Tahmin önceki koşularına dayanır; yargıcın harcadığı token dahil değildir.")
@@ -192,7 +192,7 @@ describe("Yan yana koşu › kurma", () => {
     renderPanel({ cases: 12, changes: [{ name: "Talimat" }, { name: "Düşünme", value: "Kapalı → Yüksek" }] })
     const card = await setup()
     expect(card).toHaveTextContent(
-      "Bu sette 12 soru var. Bu sette büyük farklar bile çoğu zaman görülmez. En az 30 soru öneririz."
+      "Bu sette 12 soru var. Her soru 1 kez sorulursa büyük bir fark bile gözden kaçabilir. Bu tekrar sayısında en az 60 soru öneririz."
     )
     expect(card).toHaveTextContent("Değişen: Talimat, Düşünme (Kapalı → Yüksek)")
     expect(card).toHaveTextContent(
@@ -202,6 +202,23 @@ describe("Yan yana koşu › kurma", () => {
     cleanup()
     renderPanel({ changes: ["Model", "Akış", "Talimat"].map((name) => ({ name })) })
     expect(await setup()).toHaveTextContent("3 ayar birden değişti: Model, Akış ve Talimat.")
+  })
+
+  it.each([
+    [1, 60],
+    [2, 40],
+    [3, 30],
+    [5, 25],
+  ])("az soru: %i tekrarda %i soruda uyarı yok, bir altında var; tekrarla değişir (DKD)", async (repeats, enough) => {
+    for (const cases of [enough, enough - 1]) {
+      renderPanel({ cases })
+      const card = await setup()
+      await userEvent.selectOptions(within(card).getByRole("combobox", { name: "Tekrar" }), String(repeats))
+      const warning = `Bu sette ${cases} soru var. Her soru ${repeats} kez sorulursa büyük bir fark bile gözden kaçabilir. Bu tekrar sayısında en az ${enough} soru öneririz.`
+      if (cases < enough) expect(card).toHaveTextContent(warning)
+      else expect(card).not.toHaveTextContent("soru var")
+      cleanup()
+    }
   })
 
   it("hak yetmiyor: neden yazılı, düğme kapalı", async () => {
@@ -266,6 +283,7 @@ describe("Yan yana koşu › kurma", () => {
     await act(() => setLanguage("en"))
     try {
       expect(screen.getByText("This set has 12 questions.")).toBeInTheDocument()
+      expect(screen.getByText(/If each question is asked 1 time, even a large difference/)).toBeInTheDocument()
       expect(screen.getByText(/^A and B\. If there is a difference/)).toBeInTheDocument()
     } finally {
       await act(() => setLanguage("tr"))

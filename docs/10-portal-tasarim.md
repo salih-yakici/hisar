@@ -443,8 +443,10 @@ Aynı sekmede üstte **iki ayarı birlikte koşturma** (IAK Aşama 2): eski tara
 taslak ya da test sürümü; yeni taraf her zaman formdaki ayarlar. Değişen ayarların adı yazılır; "önce → sonra" değeri
 yalnız model, düşünme, yaratıcılık ve açık / kapalı ayarlarda, öteki her alanda (talimat, sonuç şeması, ses, alt
 asistan, sonradan eklenen alan) yalnız ad. Taban okunamazsa fark satırı çıkmaz. Başlatmadan önce soru, tekrar, tahmini
-süre ve token (önceki koşulardan; yoksa "Tahmin yok") ve günlük hak (karşılaştırma 2 hak kullanır); uyarılar: 30'dan az
-soru, birden çok ayar, web araması, tarayıcı. İki taraf aynıysa, hak yetmiyorsa ya da başka koşu sürüyorsa düğme kapalı.
+süre ve token (önceki koşulardan; yoksa "Tahmin yok") ve günlük hak (karşılaştırma 2 hak kullanır); uyarılar: az
+soru (tekrara göre 1 kez 60, 2 kez 40, 3 kez 30, 5 kez 25 sorunun altında; DKD), birden çok ayar, web araması, tarayıcı.
+Az soru eşikleri iki ayar arasında 20 puanlık fark içindir; daha küçük fark bu sayıda soruyla da çoğu zaman görülmez.
+İki taraf aynıysa, hak yetmiyorsa ya da başka koşu sürüyorsa düğme kapalı.
 Koşu arka planda rolün yetkisiyle sürer: izinleri yalnız özel rolden gelen kişi yan yana koşu başlatamaz
 (`eval_role_insufficient`). İlerleme koşu çubuğunda iki tarafın toplamıdır; Durdur ikisini birden durdurur, puanlar ikisi
 de bitince görünür. Sonuçta değişen ayarların adı ve süre kararı ("Yeni daha yavaş") vardır; skill içeriğindeki

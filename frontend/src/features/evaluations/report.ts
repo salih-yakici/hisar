@@ -35,6 +35,15 @@ export function comparedRuns(runs: EvalRun[], selected: { base?: string; other?:
 
 /** Tekrar seçenekleri (koşu çubuğu ve yan yana kurma) */
 export const REPEATS = [1, 2, 3, 5]
+/** Tekrar → uyarısız en az soru: 20 puanlık fark yaklaşık 5 denemenin 4'ünde yakalanır (docs/planlar/DKD.md). Yeni
+ * tekrar seçeneği buraya da eklenir. */
+const ENOUGH_QUESTIONS = new Map([
+  [1, 60],
+  [2, 40],
+  [3, 30],
+  [5, 25],
+])
+export const enoughQuestions = (repeats: number) => ENOUGH_QUESTIONS.get(repeats) ?? 0
 
 const MINUTE_MS = 60_000
 /** Tahmini süre dakika olarak; bir dakikadan azı 1 yazılır. */

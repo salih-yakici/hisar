@@ -11,14 +11,12 @@ import { evalTargetValues } from "@/lib/api-types.gen"
 import { formatList, formatNumber } from "@/lib/format"
 import { oneOf } from "@/lib/lookup"
 import { useEvalEstimate, useStartEvalPair } from "../hooks/use-evaluations"
-import { REPEATS, toMinutes } from "../report"
+import { enoughQuestions, REPEATS, toMinutes } from "../report"
 import type { EvalChange, EvalChanges, EvalDraft, EvalEnvironments, EvalEstimate, EvalRun, EvalTarget } from "../types"
 import { ArmMark } from "./compare-criteria"
 
 /** Yan yana koşu günlük haktan iki düşer (iki koşu) */
 const PAIR_RUNS = 2
-/** Bunun altında büyük farklar bile çoğu zaman görülmez (docs/planlar/IAK.md) */
-const ENOUGH_QUESTIONS = 30
 
 export function CompareSetup({
   assistantId,
@@ -50,6 +48,7 @@ export function CompareSetup({
   const [base, setBase] = useState<EvalTarget>(production === null ? "draft" : "production")
   const estimate = useEvalEstimate(assistantId, repeats).data
   const start = useStartEvalPair(assistantId)
+  const enough = enoughQuestions(repeats)
   const noQuota = estimate !== undefined && estimate.runs_left < PAIR_RUNS
   return (
     <section aria-label={t("İki ayarı karşılaştır")} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
@@ -88,12 +87,11 @@ export function CompareSetup({
       {changes(base, (changed) => (
         <>
           {changed && <Changes changed={changed} />}
-          {caseCount < ENOUGH_QUESTIONS && (
+          {caseCount < enough && (
             <WarningNote>
               <strong className="font-semibold">{t("Bu sette {{count}} soru var.", { count: caseCount })}</strong>{" "}
-              {t("Bu sette büyük farklar bile çoğu zaman görülmez. En az {{n}} soru öneririz.", {
-                n: ENOUGH_QUESTIONS,
-              })}
+              {t("Her soru {{count}} kez sorulursa büyük bir fark bile gözden kaçabilir.", { count: repeats })}{" "}
+              {t("Bu tekrar sayısında en az {{n}} soru öneririz.", { n: enough })}
             </WarningNote>
           )}
           {notes}
