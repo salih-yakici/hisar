@@ -1,6 +1,8 @@
 # DKD — Değerlendirme küçük düzeltmeleri
 
-**Durum: sürüm 1, TL onaylı (2026-12-28, "maket uygun devam et"); tasarım kapısı bekliyor.** Taban: main 3446121e; dal `claude/dkd-kgd`.
+**Durum: sürüm 2, TL onaylı (2026-12-28, "uygundur"); adım 4 için tasarım kapısı bekliyor.** Sürüm 1 aynı gün onaylandı
+("maket uygun devam et"), kapısı UYGUN; adım 1, 2, 3 ve 5 onunla yazıldı. **Sürüm 2'de değişen tek şey adım 4'ün
+kapsamı:** `question_topics` ve sohbet başlıkları da kapanır, yeni tablolar kapalı doğar. Taban: main 3446121e; dal `claude/dkd-kgd`.
 Kaynak: `docs/denetim/2026-12-28-iak.md` §20, §21, §22, §24, §27.
 
 ## Sayfa 1 — TL için
@@ -13,7 +15,7 @@ denetiminde takılmasını kapatmak.
 | 1 | Aynı anda iki kez başlatılırsa günlük hak ve "aynı anda tek koşu" kuralı aşılabiliyor | İkinci istek sırasını bekler, kurala takılırsa bugünkü hata mesajını alır |
 | 2 | Art arda 5 karşılaştırma, asistan istatistiğindeki puan eğilimini boşaltıyor | Eğilim, araya kaç karşılaştırma girerse girsin son 5 gerçek değerlendirmeyi gösterir |
 | 3 | Az soru uyarısı yalnız "30 sorudan az mı" diye bakıyor | Uyarı tekrar sayısına da bakar; cümle değişir (S1) |
-| 4 | Yalnızca elle hata ayıklamada kullanılan salt okuma hesabı, değerlendirme soru ve cevaplarını okuyabiliyor | Okuyamaz (kapsamı S2). Hiçbir servis bu hesabı kullanmıyor |
+| 4 | Yalnızca elle hata ayıklamada kullanılan salt okuma hesabı, değerlendirme soru ve cevaplarını okuyabiliyor | Okuyamaz (kapsamı S2). Sohbet başlığı ve soru konusu da kapanır; bundan sonra eklenen her tablo bu hesaba kapalı gelir. Hiçbir servis bu hesabı kullanmıyor |
 | 5 | Tarayıcı denetimi cevap gelmezse sonsuza kadar bekliyor, nerede takıldığı görünmüyor | Bir adım en çok 90 saniye cevap bekler; sonra adımın adını yazar, denetim "geçmedi" der, güncelleme sürer |
 
 **Riskli alan:** veri ve yetki (4, göç var; security bakar), kalite metni (3, ai-quality bakar). Dış API değişmez.
@@ -81,7 +83,8 @@ denetiminde takılmasını kapatmak.
 |---|---|---|
 | Başlatmayı sıraya koymak | Kısmi tekil indeks; `SERIALIZABLE`; işlem kilidi (`pg_projects.py`, `pg_web_search_usage.py` emsali) | **Kurum başına `pg_advisory_xact_lock`.** İki kuralı birden kapatır, göç istemez. İndeks yalnız "tek koşu"yu tutar, günlük hakkı tutmaz; `SERIALIZABLE` yeniden deneme kodu ister |
 | Süzgeçli okuma | Okuma sınırını büyütmek; sözleşmeye süzgeçli okuma | **Süzgeçli okuma.** Büyük sınır yalnız erteler (yama) |
-| `hisar_ro` daraltma | Sütun yetkisi (0055 emsali); `REVOKE ALL` | **`REVOKE ALL`**, içerik tablolarındaki yerleşik kalıp |
+| `hisar_ro` daraltma | Sütun yetkisi (0055 emsali); `REVOKE ALL` | **`REVOKE ALL`**, içerik tablolarındaki yerleşik kalıp. Yalnız `conversations`'ta sütun yetkisi: hata ayıklamada gereken içeriksiz alanlar açık kalır |
+| Yeni tablonun açık doğması | Her göçte elle `REVOKE` (bugünkü, iki kez unutuldu); varsayılan yetkiyi kapatmak | **`ALTER DEFAULT PRIVILEGES … REVOKE`**, Postgres'in kendi mekanizması; sabit liste testi ikinci kat |
 | MCP yanıt süresi | `sse_read_timeout` (işe yaramadı); `asyncio.wait_for`; SDK'nın `read_timeout_seconds`'ı | **SDK'nın kendi süresi** |
 
 ### Sözleşme ve şema
@@ -90,8 +93,15 @@ denetiminde takılmasını kapatmak.
   (107_001 ve 110_001 dolu). `_require_startable`'ın ilk okumasından önce alınır.
 - `EvalRecords` (contract): `scored_runs(assistant_id, limit) -> list[EvalRun]`; biten, taslaksız, taban olmayan, en yeni
   önce. `runs`'ın sözleşmede tüketicisi kalmaz, `EvalStore`'a iner.
-- Göç `0136` (yazarken `alembic heads`'e yeniden bakılır): S2'ye göre 3 ya da 9 tabloda `REVOKE ALL … FROM hisar_ro`;
-  geri alma `GRANT SELECT`. Veri ve uygulama rolleri değişmez. Portal ve dış API şeması değişmez.
+- Göç `0136` (yazarken `alembic heads`'e yeniden bakılır), yalnız `hisar_ro` yetkisi; veri ve uygulama rolleri değişmez:
+  - **Tam kapanan on tablo, `REVOKE ALL`:** `eval_cases`, `eval_runs`, `eval_results`, `chunks`, `assistants`,
+    `assistant_versions`, `tenant_agent_settings`, `tenant_general_assistant`, `idempotency_keys`, `question_topics`.
+  - **`conversations`:** `REVOKE ALL`, sonra `title` ve `metadata` dışındaki sütunlara `GRANT SELECT (…)`.
+  - **Varsayılan yetki:** `ALTER DEFAULT PRIVILEGES FOR ROLE hisar_owner IN SCHEMA public REVOKE SELECT ON TABLES FROM
+    hisar_ro`. Göçü koşan rol `hisar_owner`'dır. `infra/postgres/init/00-roles.sh` değişmez: temiz kurulumda init
+    varsayılanı verir, eski göçler onunla koşar, 0136 kapatır; iki yolun sonucu aynıdır.
+  - **Geri alma:** yalnız önceden açık olanı geri verir (on tablo, `conversations`'ın tamamı, varsayılan yetki).
+  - Portal ve dış API şeması değişmez. Açık kalan öteki tablolar bu işte kapanmaz; testte her birinin yanında nedeni yazar.
 
 ### Adımlar ve etki haritası
 
@@ -100,7 +110,7 @@ denetiminde takılmasını kapatmak.
 | 1 Kilit | platform-engineer | evaluation `ports.py`, `pg_evals.py`, `evaluation_service.py` | `start` (tek çağıran); sahte depo `fakes/eval_store.py` | Sözleşme, Postgres: iki eşzamanlı `start`. (i) aynı asistan → biri 409; (ii) iki asistan, tek hak → biri 429 ve satır, iş, denetim kaydı yok. Kilit kaldırılınca ikisi de düşmeli |
 | 2 Eğilim | platform-engineer | `contract/core.py`, `pg_evals.py`, `assistant_insights_service.py` | İstatistik görünümü, sahte depo | `test_records.py`: süzgeç ve sıra; `test_assistant_insights_api.py`: 6 karşılaştırmanın altındaki eski puanlar görünür |
 | 3 Uyarı | frontend-engineer, ai-quality görüşü | `compare-setup.tsx`, `locales/en/evaluations.json` | `compare-setup.test.tsx:195` cümleyi arar | Her tekrarda eşik ve bir altı; tekrar değişince uyarı değişir |
-| 4 Yetki | platform-engineer, security görüşü | göç 0136, docs/02, docs/18, ADR-010'a not | `hisar_ro` ile bağlanan servis yok; testlerde bu tabloları bu rolle okuyan yok | Kapanan tablolar reddeder; `hisar_ro`'nun okuyabildiği tablolar sabit listeyle eşit (yeni tablo unutulursa test düşer); göç gidiş dönüş |
+| 4 Yetki | platform-engineer, security görüşü; ADR-010 notu yöneticide | göç 0136, docs/02, docs/18:280, `multi-tenancy` skill'i ve `platform-engineer.md` satırları yeni varsayılanla çelişirse yönetici | `hisar_ro` ile bağlanan servis yok; bu rolü kullanan testler (`tests/db`, `modules/harness`) yeniden koşar | On tablo ve iki sütun reddeder, `conversations`'ın kalanı okunur. Sabit liste: sistem dışı bütün şemalar, tablo ve görünümler; tablo **ve** sütun yetkisi; yazma yetkisi yok; açık her tablonun nedeni yazılı. 0136'dan sonra oluşturulan tablo kapalı doğar. Gidiş dönüşte yetki listesi aynı |
 | 5 Denetim | devops | `k8s_browser_check.py`, `k8s_escape_check.py`, docs/08 | `make sandbox-browser-check`, `sandbox-check`, `update.sh::run_check` (`SAPMA` satırını zaten gösterir) | `test_browser_check_rule.py`: susan sunucuda adımın adıyla `SAPMA`, çıkış 1, oturum yine kapatılır. `test_sandbox_compose_env.py`: `kubectl` süresi geçer |
 
 Adım 5 ayrıntısı: MCP çağrısında 90 sn (üründeki tarayıcı istemcisinin değeri; gezinme 30 sn). İlk takılmada denetim
@@ -133,5 +143,6 @@ satırı okunur. E2E ve sunucu ölçümü yok.
 | İstatistik eğilimi | Adım 2 |
 | Az soru uyarısı, metin TL'ye | Adım 3, S1 |
 | `hisar_ro`, önce ölç, aynı kural | Adım 4, S2 |
+| Sohbet başlığı, soru konusu, yeni tablo kapalı (sürüm 2) | Adım 4; security şart 13–16 (`2026-12-28-kgd.md` §2) |
 | Denetim süresi ve adım adı | Adım 5 |
 | (a) / (b) / (c) sığar mı | S3 |
