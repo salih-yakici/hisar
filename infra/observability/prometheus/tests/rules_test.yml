@@ -336,7 +336,7 @@ tests:
           - exp_labels: {severity: warning}
             exp_annotations:
               summary: "Asistan boş cevap oranı 10%"
-              description: "Son 15 dakikada asistan koşularının %5'inden fazlası denemelere ve yedek modele rağmen cevapsız kaldı (empty_answer). Model sunucusunun durumunu ve son değişen araç tanımlarını incele; koşu ayrıntısı: Analitik › Koşular (sonuç: Boş cevap)."
+              description: "Son 15 dakikada asistan koşularının %5'inden fazlası yeniden denemelere rağmen cevapsız kaldı (empty_answer). Model sunucusunun durumunu ve son değişen araç tanımlarını incele; koşu ayrıntısı: Analitik › Koşular (sonuç: Boş cevap)."
               runbook: docs/08-dagitim.md#izleme-adr-016
 
   # --- AssistantEmptyAnswerRateHigh: %2 → alarm yok

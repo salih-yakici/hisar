@@ -928,7 +928,7 @@ indirir: debug | info | warn | error (panic → error; log, information, notice 
 | `HighLatency` | Servis p95 > 1 sn | 10 dk | uyarı |
 | `AssistantErrorRateHigh` | Asistan koşularında bizim tarafımızdaki hata (model, zaman aşımı, iç, arama) > %5; eval hariç (ADR-032) | 10 dk | uyarı |
 | `AssistantLatencyHigh` | Asistan koşusu p95 > 30 sn; eval hariç (ADR-032) | 10 dk | uyarı |
-| `AssistantEmptyAnswerRateHigh` | Yeniden deneme ve yedek modele rağmen boş kalan koşu > %5 (ADR-050); ayrıntı Analitik › Koşular | 15 dk | uyarı |
+| `AssistantEmptyAnswerRateHigh` | Yeniden denemelere rağmen boş kalan koşu (yedek model yalnız kesintide devreye girer) > %5 (ADR-050); ayrıntı Analitik › Koşular | 15 dk | uyarı |
 | `TaskFailureRateHigh` | Son 1 saatte otonom görev koşularının > %50'si başarısız (en az 4 koşu; OT); kendiliğinden duranlar `hisar_task_auto_paused_total` | 15 dk | uyarı |
 | `TaskAutoWriteFailureRateHigh` | Görevlerin kurala uyan onaysız yazmalarının > %20'si bağlı sistemde başarısız (1 sa, en az 5; OT O3): kural geniş, sistem değişti ya da kimlik düştü | 15 dk | uyarı |
 | `TaskAutoBudgetExceeded` | Onaysız yazma denemelerinin > %30'u koşu ya da gün bütçesine takılıp onaya düştü (1 sa, en az 5; OT O3) | 15 dk | uyarı |

@@ -61,7 +61,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `chat_attachments_per_hour` | tenant | 30 | portal-api: kişi başına saatlik ek yükleme (`rate_limited`) | **ADR-038 — uygulanıyor** |
 | `request_output_tokens` | tenant | 8 000 | agent-service | **0.4 — uygulanıyor** |
 | `agent_max_turns` | tenant | 64 | agent-service: koşu başına araç turu tavanı; asistanın kendi sınırı (sihirbaz › Davranış › Araç turu sınırı, 1–64, varsayılan 8) bunun altında kalır (TB1.3); kaçak döngüye karşı bağlam bütçesi, sandbox oturum süresi | **1.5 — uygulanıyor** |
-| `agent_tool_calls_per_run` | tenant | 15 | Koşu başına araç çağrısı (kök ve alt görevlerin toplamı; süren paralel alt görevler anlık sayılmaz); tur sınırı aynı turdaki paralel çağrıları saymaz. Aşan çağrı reddedilir, model elindekiyle cevap verir (çerçevenin `ToolCallLimitMiddleware`'i); 0 = sınırsız | **AM — uygulanıyor** |
+| `agent_tool_calls_per_run` | tenant | 30 | Koşu başına araç çağrısı (kök ve alt görevlerin toplamı; süren paralel alt görevler anlık sayılmaz); tur sınırı aynı turdaki paralel çağrıları saymaz. Aşan çağrı reddedilir, model elindekiyle cevap verir (çerçevenin `ToolCallLimitMiddleware`'i); 0 = sınırsız | **AM — uygulanıyor** |
 | `agent_calls_per_tool` | tenant | 6 | Koşuda aynı aracın çağrısı; döngüyü tur sınırından önce keser, aşan çağrı reddedilir, plan aracı sayılmaz; 0 = sınırsız. Çok sayfa ya da çok hesap isteyen kurum yükseltir | **AM — uygulanıyor** |
 | `agent_queue_wait_s` | tenant | 60 | ADR-087: kapı doluysa sohbet / API sırada bekler (sn); 0 = beklemez, hemen `agent_busy` | **uygulanıyor** |
 | `agent_queue_wait_background_s` | tenant | 600 | ADR-087: arka plan ve görev koşusu sırada bekler (sn) | **uygulanıyor** |
@@ -110,7 +110,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `webhook_retries` | tenant | 6 | Başarısız teslimde üstel geri çekilmeli deneme; sonra adres askıya alınır | **H8 — uygulanıyor** |
 | `webhook_retention_days` | tenant | 30 | Teslim kaydı saklama (süpürücü) | **H8 — uygulanıyor** |
 | `tool_rules_per_tenant` | tenant | 100 | Bağlı sistem araçları için kurum kuralı (`tool_rule_limit_reached`, ADR-049) | **H9 — uygulanıyor** |
-| `agent_empty_retries` | tenant | 2 | Boş cevap / geçersiz araç argümanında aynı turun düzeltme ipucuyla yeniden istenmesi (ADR-050) | **H10 — uygulanıyor** |
+| `agent_empty_retries` | tenant | 2 | Boş cevap / geçersiz araç argümanında aynı isteğin değişmeden yeniden gönderilmesi (ADR-050) | **H10 — uygulanıyor** |
 | `api_operations_per_connection` | tenant | 200 | REST API bağlantısında araç olan işlem (`api_operation_limit_reached`, ADR-051) | **H11 — uygulanıyor** |
 | `api_response_max_bytes` | tenant | 262144 | api-bridge'in okuduğu yanıt; modele 8000 karakter gider | **H11 — uygulanıyor** |
 | `api_call_timeout_s` | tenant | 20 | Tek REST çağrısı | **H11 — uygulanıyor** |
@@ -130,7 +130,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `sandbox_workspace_mb` | tenant | 100 | Konuşmanın kalıcı çalışma alanı (kümede claim'in diski, çalıştırma sonunda ölçülür); üstü saklanmaz | **H13 — uygulanıyor** |
 | `sandbox_workspace_ttl_min` | tenant | 1 440 | Çalışma alanı son kullanımdan sonra saklama; claim'in `shutdownTime`'ı (her kullanımda yenilenir), denetleyici disk dahil siler | **H13 — uygulanıyor** |
 | `sandbox_workspaces_per_tenant` | tenant | 20 | Kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede kalıcı disk kotası); doluysa oturum geçici açılır, alan saklanmaz | **M1 — kümede** |
-| `agent_fallback_enabled` | tenant | 1 | 1: denemeler tükenince ya da model geçidi düşünce yedek rol (`models.toml` `fallbacks`) bir kez denenir; kurtarılamazsa `empty_answer` | **H10 — uygulanıyor** |
+| `agent_fallback_enabled` | tenant | 1 | 1: model kesintisinde (`gateway_unavailable`, `model_timeout`) yedek rol (`models.toml` `fallbacks`) bir kez denenir; boş cevapta denenmez (denemeler tükenirse `empty_answer`) | **H10 — uygulanıyor** |
 | `context_summary_trigger_pct` | tenant | 70 | Konuşma bağlam bütçesinin bu yüzdesini aşınca eski kısım özetlenir (portal konuşmasında en çok `chat_history_tokens`); 0 = kapalı | **AM2 (ADR-082) — uygulanıyor** |
 | `context_summary_keep_pct` | tenant | 40 | Özetten sonra aynen kalan kısım: özet eşiğinin yüzdesi (izinli aralık 10–60); jetonla ölçülür, eşikten özetin tavanı düşülerek sınırlanır. Önerilen varsayılan; ölçümle netleşir. Operatör konsolundan kurum başına değişir; asistan tanımında değer varsa kurumunkinin yerine geçer, aralık aynıdır | **BGD — uygulanıyor** |
 | `context_summary_tokens` | tenant | 1500 | Özetin tavanı (çıktı token) | **AM2 (ADR-082) — uygulanıyor** |

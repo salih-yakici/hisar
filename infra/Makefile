@@ -220,7 +220,7 @@ eval-harness: ## Harness güvenilirliği (ADR-050, SB): boş cevap, geçersiz ar
 eval-patterns: ## İş biçimi ölçümü (AM1): sıra, yasak araç, bilgi; uzun görev ve uzun sohbet; make eval-patterns [r=2] [k=okuma_yazma|uzun] [runs=10] [long=0] [path=engine|orchestrator|single|delegate] [mode=auto|routed|always] (single/delegate)
 	cd ../backend && $(EVAL_PY) ../evals/patterns/run_eval.py $(if $(r),-r $(r),) $(if $(k),-k $(k),) $(if $(runs),--runs $(runs),) $(if $(filter 0,$(long)),--no-long,) $(if $(path),--path $(path),) $(if $(mode),--mode $(mode),)
 
-eval-retrieval: ## Arama kipi ölçümü (RM): sohbette arama, bilgi sorusunda arama, tuzakta uydurma; make eval-retrieval [r=3] [mode=auto|routed|always] (virgülle birden çok)
+eval-retrieval: ## Arama kipi ölçümü (RM): sohbette arama, bilgi sorusunda arama, tuzakta uydurma; make eval-retrieval [r=3] [mode=auto|always] (virgülle birden çok)
 	cd ../backend && $(EVAL_PY) ../evals/patterns/run_retrieval.py $(if $(r),-r $(r),) $(if $(mode),--mode $(mode),)
 
 eval-compaction: ## Bağlam sıkıştırma ölçümü (BG): özet tutma, araç çıktısına geri dönüş, önek oranı; make eval-compaction [r=3] [g=retention|recall]
