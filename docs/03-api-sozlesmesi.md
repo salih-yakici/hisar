@@ -1289,10 +1289,15 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
 - Belirteç geçersiz/süresi dolmuşsa `embed_session_invalid` (401); gömme sonradan kapatılırsa açık oturum da
   `embed_disabled` alır; kurum askıya alınırsa (ya da etkin değilse) oturum açma ve açık oturumun sohbeti
   `tenant_not_active` (403). Oturum başına dakikada `embed_messages_per_minute`, kiracı başına dakikada
-  `embed_sessions_per_minute` (yapılandırma); kiracının `agent_calls_per_minute` sınırı ortak.
+  `embed_sessions_per_minute` (yapılandırma); kiracının `agent_calls_per_minute` sınırı ortak. Pencere, belirteci
+  dolduğu için reddedilen isteği (soru ya da onay kararı) en çok 6 saniye saklar; sayfadan bu sürede yeni belirteç
+  gelirse aynısını bir kez yeniden gönderir. Süre dolunca saklanan istek silinir ve kutu açılır; geç gelen belirteç
+  yalnız sonraki isteklerde kullanılır, ziyaretçi soruyu yeniden yazar ya da kartı yeniden onaylar. Reddedilen istek
+  işlenmemiştir; onayın süresi ve sahibi sunucuda yeniden denetlenir.
 - Akış (ADR-022): sınır ve yetki hataları akış başlamadan normal HTTP hatasıdır. `CHAT_STREAMING=false` veya
   asistanın `stream: false` ayarında aynı uç tek `delta` + `done` döner. `done` iç kimlik, adım argümanı ve
-  kullanım taşımaz (pencere üçüncü taraf sayfada çalışır).
+  kullanım taşımaz (pencere üçüncü taraf sayfada çalışır). Parçalar geçicidir, kesin cevap `done.answer`'dır. Model
+  cevap üretemezse hata `assistant_unavailable` olarak gelir.
 - Koruma engeli (KSD2, KYR): pencere engel metnini kendisi seçer. Hata `{field: "message", issue: "tenant"}`
   taşıyorsa (akış çerçevesi ya da akışsız / akış öncesi HTTP hata gövdesi) `message` kurumun ret metnidir ve pencerede
   aynen gösterilir; işaret yoksa pencerenin taraflı genel metni (`side`), taraf da yoksa genel engel metni. İşaretsiz

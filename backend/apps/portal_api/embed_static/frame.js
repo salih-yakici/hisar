@@ -71,7 +71,7 @@
   var intro = document.getElementById("intro")
   var turns = []
   var origins = []
-  var pendingRetry = null
+  var waiting = null                 // belirteci dolduğu için reddedilen istek: {resend, timer}
 
   function setStatus(text) {
     statusEl.textContent = text || ""
@@ -162,10 +162,7 @@
 
   function bubble(kind, text) {
     if (intro) { intro.remove(); intro = null }
-    var el = document.createElement("div")
-    el.className = "msg " + kind
-    el.textContent = text
-    log.appendChild(el)
+    var el = line(log, "div", "msg " + kind, text)
     log.scrollTop = log.scrollHeight
     return el
   }
@@ -190,6 +187,7 @@
 
   function answer(data, el) {
     var text = shown(data.answer)
+    if (!text) { if (el) el.remove(); return }             // boş cevap (dosya, onay kartı): balon yok
     if (el) el.textContent = text
     else el = bubble("bot", text)
     var cited = {}
@@ -217,8 +215,7 @@
   /* Onay kartı (ADR-046): ziyaretçi kendi oturumunda önerilen yazma işlemini onaylar ya da vazgeçer. Karar
    * aynı soruyla gider; ajan kaldığı yerden sürer. Alan değerleri metin olarak gösterilir (HTML değil). */
   function approvalCard(action) {
-    var card = document.createElement("div")
-    card.className = "approval"
+    var card = line(log, "div", "approval", "")
     card.setAttribute("role", "group")
     line(card, "p", "approval-title",
       T.approval.replace("{tool}", (action.connection ? action.connection + " › " : "") + action.tool))
@@ -235,36 +232,33 @@
       line(dl, "dt", "", k)
       line(dl, "dd", "", typeof v === "string" ? v : JSON.stringify(v))
     })
-    var buttons = document.createElement("div")
-    buttons.className = "approval-actions"
+    var buttons = line(card, "div", "approval-actions", "")
+    function lock(on) { buttons.querySelectorAll("button").forEach(function (x) { x.disabled = on }) }
     ;[["approve", T.approve], ["reject", T.reject]].forEach(function (pair) {
-      var b = document.createElement("button")
+      var b = line(buttons, "button", pair[0] === "approve" ? "primary" : "secondary", pair[1])
       b.type = "button"
-      b.textContent = pair[1]
-      b.className = pair[0] === "approve" ? "primary" : "secondary"
       b.addEventListener("click", function () {
-        buttons.querySelectorAll("button").forEach(function (x) { x.disabled = true })
+        if (send.disabled) return                          // süren ya da yeni belirteç bekleyen istek var
+        lock(true)
         if (warning) warning.remove()
-        line(card, "p", "approval-done", pair[0] === "approve" ? T.approved : T.rejected)
-        ask({ id: action.id, decision: pair[0] })
+        var done = line(card, "p", "approval-done", pair[0] === "approve" ? T.approved : T.rejected)
+        ask({ id: action.id, decision: pair[0] }, function () {      // karar işlenmedi: kart uyarısıyla geri gelir
+          done.remove()
+          if (warning) card.insertBefore(warning, dl)
+          lock(false)
+        })
       })
-      buttons.appendChild(b)
     })
-    card.appendChild(buttons)
-    log.appendChild(card)
     log.scrollTop = log.scrollHeight
   }
 
   /* Üretilen dosyalar (ADR-046): belirteçle indirilir (bağlantı başlık taşıyamaz → fetch + blob). */
   function fileList(files) {
-    var ul = document.createElement("ul")
-    ul.className = "files"
+    var ul = line(log, "ul", "files", "")
     ul.setAttribute("aria-label", T.files)
     files.forEach(function (f) {
-      var li = document.createElement("li")
-      var b = document.createElement("button")
+      var b = line(line(ul, "li", "", ""), "button", "", T.download + ": " + f.name)
       b.type = "button"
-      b.textContent = T.download + ": " + f.name
       b.addEventListener("click", function () {
         fetch("/embed/v1/files/" + encodeURIComponent(f.id), {
           headers: { Authorization: "Bearer " + token }, credentials: "omit",
@@ -280,15 +274,19 @@
           setTimeout(function () { URL.revokeObjectURL(a.href); a.remove() }, 1000)
         }).catch(function () { bubble("err", T.generic) })
       })
-      li.appendChild(b)
-      ul.appendChild(li)
     })
-    log.appendChild(ul)
   }
 
-  function ask(action) {
-    send.disabled = true
-    input.disabled = true
+  function busy(on) {
+    send.disabled = on
+    input.disabled = on
+    if (!on) input.focus()
+  }
+
+  /* Belirteci dolan istek işlenmemiştir: yeni belirteç 6 saniyede gelirse aynısı bir kez yeniden gider (`resent`).
+   * Gelmezse ya da o da geçersizse düşer: soru geçmişten çıkar, kart `reopen` ile yeniden açılır. */
+  function ask(action, reopen, resent) {
+    busy(true)
     var typing = line(log, "p", "typing", T.typing)
     log.scrollTop = log.scrollHeight
     var live = null
@@ -316,7 +314,7 @@
       typing.remove()
       if (live) live.removeAttribute("aria-busy")
       // Onay bekleyen cevap konuşmaya eklenmez: karar aynı soruyla gider (son ileti kullanıcının)
-      if (!data.pending_action) turns.push({ role: "assistant", content: data.answer })
+      if (!data.pending_action && data.answer) turns.push({ role: "assistant", content: data.answer })
       answer(data, live)
       if (data.files && data.files.length) fileList(data.files)
       if (data.pending_action) approvalCard(data.pending_action)
@@ -326,17 +324,21 @@
     }).catch(function (e) {
       typing.remove()
       if (live) live.remove()
-      if (e.code === "embed_session_invalid" && window.parent !== window) {
+      var expired = e.code === "embed_session_invalid"
+      function drop() { if (action) reopen(); else turns.pop() }
+      if (expired && !resent && window.parent !== window) {
         setStatus(T.renewing)
-        pendingRetry = setTimeout(function () {
-          pendingRetry = null
+        waiting = { resend: function () { ask(action, reopen, true) }, timer: setTimeout(function () {
+          waiting = null
           setStatus("")
+          drop()
           bubble("err", MESSAGES.embed_session_invalid)
-        }, 6000)
+          busy(false)
+        }, 6000) }
         window.parent.postMessage({ type: "hisar:token-expired" }, "*")
         return
       }
-      if (!action) turns.pop()
+      if (!action || expired) drop()
       // Kurumun işaretli ret metni aynen (KYR C); yoksa pencerenin kendi metni (tarafa göre; yazmadan sonra yeniden
       // deneme önermeyen hâli, KDT); yoksa sunucunun açıklaması; o da yoksa genel. Kural adı gösterilmez (KSD2 K2).
       var after = e.write && !e.tenant && (T.after_write[e.code + "_" + e.side] || T.after_write[e.code])
@@ -345,10 +347,7 @@
       if (known || !e.write) bubble("err", known || (typeof e.detail === "string" && e.detail.slice(0, 300)) || T.generic)
       if (e.write) bubble("err", e.write)
     }).then(function () {
-      if (pendingRetry) return
-      send.disabled = false
-      input.disabled = false
-      input.focus()
+      if (!waiting) busy(false)
     })
   }
 
@@ -357,11 +356,12 @@
     var data = e.data || {}
     if (data.type === "hisar:token" && typeof data.token === "string" && data.token.indexOf("hes_") === 0) {
       token = data.token
-      if (pendingRetry) {
-        clearTimeout(pendingRetry)
-        pendingRetry = null
+      if (waiting) {
+        var resend = waiting.resend
+        clearTimeout(waiting.timer)
+        waiting = null
         setStatus("")
-        ask()
+        resend()
       }
     }
   })
@@ -393,8 +393,7 @@
       document.querySelector(".logo").hidden = true
     }
   }).catch(function () {
-    send.disabled = true
-    input.disabled = true
+    busy(true)
     setStatus(MESSAGES.embed_session_invalid)
   })
 })()

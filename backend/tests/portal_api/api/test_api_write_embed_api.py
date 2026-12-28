@@ -146,7 +146,7 @@ function el(tag) {
            remove: function () { this.parent.kids.splice(this.parent.kids.indexOf(this), 1) } }
 }
 var log = el("div")
-var asked = []
+var asked = [], send = { disabled: false }
 function ask(action) { asked.push(action.decision) }
 function seen() {
   return log.kids.map(function (c) { return c.kids.map(function (k) { return [k.className || k.tag, flat(k)] }) })
