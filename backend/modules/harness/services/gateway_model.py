@@ -111,7 +111,7 @@ class GatewayChatModel(BaseChatModel):
         gateway: ModelGateway = self.gateway
         response = await gateway.complete(self._caller(kwargs), self._body(messages, kwargs.get("tools")))
         message = response["choices"][0]["message"]
-        ai = from_openai(message, _call_ids(messages))
+        ai = _answer(message, messages)
         ai.usage_metadata = _usage(response.get("usage") or {})
         return ChatResult(generations=[ChatGeneration(message=ai)])
 
@@ -127,15 +127,16 @@ class GatewayChatModel(BaseChatModel):
                 if run_manager is not None:
                     await run_manager.on_llm_new_token(text, chunk=piece)
                 yield piece
-        final = acc.message()
-        calls: list[dict[str, Any]] = final.get("tool_calls") or []
-        used = _call_ids(messages)
+        ai = _answer(acc.message(), messages)
+        # Çerçeve parçadaki yarım JSON'u onarıp çalıştırır (`parse_partial_json`); geçersiz argüman bu yüzden JSON
+        # dizgesi olarak konur, çerçeve onu `invalid_tool_calls`'a ayırır ve argüman orada tırnaklı görünür (ADR-050).
+        calls = [*ai.tool_calls, *ai.invalid_tool_calls]          # biri hep boş (`_answer`)
         # İletinin son parçası çerçevenin alanıyla işaretli (`chunk_position="last"`): akış iletinin bittiğini ve araç
         # çağrısıyla bitip bitmediğini buradan okur (RM, ilk araç turunda metni tutma)
         yield ChatGenerationChunk(message=AIMessageChunk(
             content="",
-            tool_call_chunks=[{"name": c["function"]["name"], "args": c["function"].get("arguments") or "",
-                               "id": _call_id(c, used), "index": i} for i, c in enumerate(calls)],
+            tool_call_chunks=[{"name": c["name"], "args": json.dumps(c["args"]), "id": c["id"], "index": i}
+                              for i, c in enumerate(calls)],
             usage_metadata=_usage(acc.usage), chunk_position="last"))
 
 
@@ -201,6 +202,18 @@ def from_openai(message: dict[str, Any], used: set[str] | None = None) -> AIMess
             continue
         calls.append({"name": fn.get("name", ""), "args": args, "id": call_id, "type": "tool_call"})
     return AIMessage(content=message.get("content") or "", tool_calls=calls, invalid_tool_calls=invalid)
+
+
+def _answer(message: dict[str, Any], history: Sequence[BaseMessage]) -> AIMessage:
+    """Modelin yeni cevabı, akışlı ve akışsız yolda aynı: çağrılardan birinin argümanı geçersizse hiçbiri çalışmaz,
+    sağlam olanlar da `invalid_tool_calls`'a gider (AHD). Konuşma geçmişi buradan geçmez (`to_langchain`)."""
+    ai = from_openai(message, _call_ids(history))
+    if ai.invalid_tool_calls:
+        ai.invalid_tool_calls += [InvalidToolCall(
+            name=c["name"], args=json.dumps(c["args"], ensure_ascii=False), id=c["id"], type="invalid_tool_call",
+            error="iletideki başka bir çağrının argümanı geçersiz") for c in ai.tool_calls]
+        ai.tool_calls = []
+    return ai
 
 
 def to_langchain(messages: list[dict[str, Any]]) -> list[BaseMessage]:
