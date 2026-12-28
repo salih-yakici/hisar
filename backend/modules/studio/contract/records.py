@@ -271,6 +271,10 @@ GENERAL_NAME = "Genel asistan"
 GENERAL_MODEL = f"assistant:{GENERAL_SLUG}"
 GENERAL_ROLE = "strong"     # genel sohbetin model rolü (ANAYASA §7.5); düşünme seviyesi bu rolün listesinden (RE)
 
+# Genel asistanın talimat alanının varsayılan metni (AHD2 Ek C 1, harfiyen onaylı): kurum değiştirir ya da siler
+GENERAL_DEFAULT_INSTRUCTIONS = ("Kullanıcının dilinde, kısa ve net cevap ver. Bilmediğin bilgiyi uydurma; emin "
+                                "olmadığın yerde bunu söyle.")
+
 
 class GeneralSwitch(StrEnum):
     """Genel sohbet yeteneklerinin kurum anahtarları (GY, ADR-037 eki). Ad tek yerde: tablo sütunu
@@ -289,13 +293,14 @@ class GeneralSwitch(StrEnum):
 @dataclass(frozen=True)
 class GeneralAssistantSettings:
     """Sohbet ekranının yerleşik asistanı; talimat agent-service'te temel talimatın ardına eklenir. Satır yoksa
-    varsayılan: açık, talimatsız; anahtarlar sütun varsayılanıyla aynı (göç 0122–0124, 0127; eşitliği test
-    denetler). Genel sohbete bağlı koleksiyonlar bu kayıtta değil (`GeneralAssistantSetup`): ayar üyeye de okunur.
+    varsayılan: açık, varsayılan talimatla; boş kaydedilen talimat boş kalır. Anahtarlar sütun varsayılanıyla aynı (göç
+    0122–0124, 0127; eşitliği test denetler). Genel sohbete bağlı koleksiyonlar bu kayıtta değil
+    (`GeneralAssistantSetup`): ayar üyeye de okunur.
     `reasoning_effort`: genel sohbetin düşünme seviyesi (RE, göç 0125); boş → gönderilmez, sunucu varsayılanı (Qwen4:
     kapalı). `voice_call` (GSA, göç 0127): genel sohbette sesli görüşme, varsayılan kapalı. `voice` (GSS, göç 0129):
     görüşmenin sesi (hazır ses adı ya da kurum sesi UUID'si); boş → görüşme sesi (voice `CALL_VOICE`)."""
     enabled: bool = True
-    instructions: str = ""
+    instructions: str = GENERAL_DEFAULT_INSTRUCTIONS
     changed_by: str | None = None
     changed_at: datetime | None = None
     code_exec: bool = True

@@ -594,11 +594,13 @@ CREATE TABLE assistant_avatars (                 -- yüklenen görsel: 256×256 
 );
 ```
 
-## Genel asistan ayarı (ADR-037, göç 0028, 0122–0125, 0127)
+## Genel asistan ayarı (ADR-037, göç 0028, 0122–0125, 0127, 0129, 0137)
 
 ```sql
-CREATE TABLE tenant_general_assistant (           -- RLS + FORCE, hisar_ro kapalı (göç 0136); satır yoksa varsayılan: açık, talimatsız
+CREATE TABLE tenant_general_assistant (           -- RLS + FORCE, hisar_ro kapalı (göç 0136); satır yoksa varsayılan: açık, varsayılan talimat
   tenant_id PK → tenants (CASCADE), enabled bool DEFAULT true, instructions text (≤ 4000, kurum talimatı),
+                                                   -- varsayılan metin kodda (`GeneralAssistantSettings`); göç 0137 (AHD2)
+                                                   -- boş talimatlı satırlara yazdı. Kurum boş kaydederse boş kalır
   changed_by, changed_at,
   -- GY (göç 0122): genel sohbet yetenek anahtarları, NOT NULL; adlar `GeneralSwitch` (studio sözleşmesi)
   code_exec bool DEFAULT true, file_upload bool DEFAULT true, documents bool DEFAULT true,

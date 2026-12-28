@@ -5,27 +5,34 @@ GY (göç 0122): anahtarların kod varsayılanı sütun varsayılanıyla aynı; 
 `plan_mode_allowed` aynı varsayılan eşitliğine girer; geri alınınca sütun düşer, yeniden kurulunca satırlı kurum
 varsayılanı (açık) görür. Göç 0124 (göç C): `charts`, `presentations` için aynısı; geri alma 0123'ü korur. Göç 0125
 (RE): `reasoning_effort` boş olabilir, varsayılansız (kodda None ile aynı: mevcut kurum boş görür, gönderilmez), değer
-kümesi dışı yazılamaz; geri alma yalnızca onu düşürür (0124 kalır), yeniden kurulunca satırlı kurum boş görür."""
+kümesi dışı yazılamaz; geri alma yalnızca onu düşürür (0124 kalır), yeniden kurulunca satırlı kurum boş görür. Göç
+0137 (AHD2): boş talimata varsayılan metin yazılır, kurumun kendi metni ve satırsız kurum değişmez."""
 import dataclasses
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from hisar_core.db import tenant_session
+from hisar_core.db import make_engine, tenant_session
 from modules.conversations.adapters.pg_conversations import PgConversationRepository
 from modules.conversations.adapters.pg_feedback import PgFeedbackRepository
 from modules.conversations.contract import GENERAL, FeedbackInput, StoredMessage, Target
 from modules.inference.contract import ReasoningEffort
 from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
 from modules.studio.contract import GeneralAssistantSettings, GeneralAssistantSetup, GeneralSwitch
-from tests.fixtures.db import _alembic, restore_head
+from tests.fixtures.db import _alembic, _url, restore_head
 
 
 def _enabled_and_instructions(setup: GeneralAssistantSetup) -> tuple[bool, str]:
     return setup.settings.enabled, setup.settings.instructions
+
+
+async def _forget(sessions, tenant: uuid.UUID) -> None:
+    async with tenant_session(sessions, tenant) as s:
+        await s.execute(text("DELETE FROM tenant_general_assistant WHERE tenant_id = :t"), {"t": tenant})
 
 
 async def test_settings_default_save_isolation_and_agent_store(app_engine, tenants):
@@ -34,7 +41,10 @@ async def test_settings_default_save_isolation_and_agent_store(app_engine, tenan
     acme, globex = tenants["acme"], tenants["globex"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     store = PgAssistantCatalog(sessions)
-    assert _enabled_and_instructions(await store.general_settings(acme["tenant"])) == (True, "")   # satırsız
+    default = (True, GeneralAssistantSettings().instructions)
+    for tenant in (acme["tenant"], globex["tenant"]):                            # öteki testlerin satırı kalmasın
+        await _forget(sessions, tenant)
+    assert _enabled_and_instructions(await store.general_settings(acme["tenant"])) == default      # satırsız
     async with tenant_session(sessions, acme["tenant"]) as s:
         repo = PgGeneralAssistantRepository(s, acme["tenant"])
         assert (await repo.get()).enabled is True
@@ -43,11 +53,76 @@ async def test_settings_default_save_isolation_and_agent_store(app_engine, tenan
         got = await repo.get()
         assert (got.enabled, got.instructions, got.changed_by) == (False, "Resmi ve kısa yaz.", "sahip@acme.test")
     assert _enabled_and_instructions(await store.general_settings(acme["tenant"])) == (False, "Resmi ve kısa yaz.")
-    assert _enabled_and_instructions(await store.general_settings(globex["tenant"])) == (True, "")   # RLS
+    assert _enabled_and_instructions(await store.general_settings(globex["tenant"])) == default      # RLS
     async with tenant_session(sessions, globex["tenant"]) as s:
         assert (await s.execute(text("SELECT count(*) FROM tenant_general_assistant"))).scalar() == 0
-    async with tenant_session(sessions, acme["tenant"]) as s:                   # öteki testler varsayılanı görsün
-        await PgGeneralAssistantRepository(s, acme["tenant"]).save(enabled=True, instructions="", actor="test")
+    async with tenant_session(sessions, acme["tenant"]) as s:                    # kurum alanı silip kaydeder (AHD2)
+        repo = PgGeneralAssistantRepository(s, acme["tenant"])
+        await repo.save(enabled=True, instructions="", actor="test")
+        assert (await repo.get()).instructions == ""                             # portal: varsayılana dönmez
+    assert _enabled_and_instructions(await store.general_settings(acme["tenant"])) == (True, "")    # ajan da
+    await _forget(sessions, acme["tenant"])                                      # öteki testler varsayılanı görsün
+
+
+async def _rows(sessions, ids: dict[str, uuid.UUID]) -> dict[str, tuple | None]:
+    found = {}
+    for state, tenant in ids.items():
+        async with tenant_session(sessions, tenant) as s:
+            row = (await s.execute(text("SELECT instructions, changed_by, changed_at FROM tenant_general_assistant "
+                                        "WHERE tenant_id = :t"), {"t": tenant})).first()
+        found[state] = tuple(row) if row else None
+    return found
+
+
+async def _rls(owner_engine) -> tuple[bool, bool]:
+    async with owner_engine.connect() as conn:
+        return tuple((await conn.execute(text("SELECT relrowsecurity, relforcerowsecurity FROM pg_class "
+                                              "WHERE oid = 'tenant_general_assistant'::regclass"))).one())
+
+
+@pytest.fixture
+async def states(migrated):
+    """Göç testinin dört taze kurumu (talimat durumu → kimlik); süper kullanıcı açar, sonda kaskatla siler."""
+    ids = {state: uuid.uuid4() for state in ("satirsiz", "bos", "kendi", "varsayilan")}
+    engine = make_engine(_url(migrated, "hisar"))
+    async with engine.begin() as conn:
+        for state, tenant in ids.items():
+            await conn.execute(text("INSERT INTO tenants (id, name, slug, status) VALUES (:i, :s, :s, 'active')"),
+                               {"i": tenant, "s": f"ahd2-{state}-{tenant.hex[:6]}"})
+    yield ids
+    async with engine.begin() as conn:
+        await conn.execute(text("DELETE FROM tenants WHERE id = ANY(:ids)"), {"ids": list(ids.values())})
+    await engine.dispose()
+
+
+async def test_default_instructions_migration_in_both_directions(migrated, owner_engine, app_engine, tenants, states):
+    """Göç 0137 (AHD2 kaydı §7 şart 2, §8 not 3), dört kurumla: satırsız, boş, kendi metni, varsayılanla aynı metin.
+    Geri alma yalnızca varsayılan metni boşaltır, yükseltme yalnızca boşu doldurur; satır açılmaz, `changed_by` ve
+    `changed_at` aynı kalır, FORCE her iki yönde açık. Göçün metni kodun varsayılanıyla aynı."""
+    default, own, at = GeneralAssistantSettings().instructions, "Resmi yaz.", datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    write = text("INSERT INTO tenant_general_assistant (tenant_id, instructions, changed_by, changed_at) "
+                 "VALUES (:t, :i, 'sahip@kurum.test', :at) "
+                 "ON CONFLICT (tenant_id) DO UPDATE SET instructions = EXCLUDED.instructions")
+
+    async def put(state: str, instructions: str) -> None:
+        async with tenant_session(sessions, states[state]) as s:
+            await s.execute(write, {"t": states[state], "i": instructions, "at": at})
+
+    def expected(**texts: str) -> dict[str, tuple | None]:
+        return {"satirsiz": None} | {state: (value, "sahip@kurum.test", at) for state, value in texts.items()}
+    try:
+        for state, value in (("bos", ""), ("kendi", own), ("varsayilan", default)):
+            await put(state, value)
+        _alembic(migrated, "downgrade", "0136")
+        assert await _rows(sessions, states) == expected(bos="", kendi=own, varsayilan="")
+        assert await _rls(owner_engine) == (True, True)
+        await put("varsayilan", default)                                 # göçten önce aynı metni kendisi yazmış kurum
+        _alembic(migrated, "upgrade", "0137")
+        assert await _rows(sessions, states) == expected(bos=default, kendi=own, varsayilan=default)
+        assert await _rls(owner_engine) == (True, True)
+    finally:
+        await restore_head(migrated, async_sessionmaker(owner_engine), tenants)
 
 
 async def test_switch_defaults_equal_column_defaults(owner_engine):

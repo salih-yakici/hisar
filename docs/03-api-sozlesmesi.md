@@ -596,6 +596,8 @@ GET /tenants/me/general-assistant          → {enabled, instructions, changed_b
                                               presentations, voice_call, reasoning_effort, image_input, voice,
                                               voice_available}
                                               (chat.use; ADR-037)
+                                              (instructions (AHD2): kaydı olmayan kurumda varsayılan metin döner;
+                                              kurum değiştirir ya da boşaltır, boş kaydedilen boş kalır)
                                               (image_input (GR): genel sohbetin rolünün (strong) modeli resim
                                               görüyor mu — `GET /models` › `vision`; kurum anahtarı ayrı:
                                               `GET /tenants/me` kısıtları › image_input_allowed)

@@ -9,7 +9,8 @@ Kullanıcı tarafı — modüllerin dayandığı davranış:
   yalnızca kurumun asistanları; `version` yalnızca var olan yayın sürümünü (tanım ve koleksiyonlar donmuş) verir,
   başka kurumun asistanında None.
 - AssistantSlugs (connections kurum kuralının asistan süzgeci): kurumun bütün kısa adları, başkasınınki yok.
-- GeneralAssistantLookup (sohbet çağrısı, kurum özeti): satır yoksa açık ve talimatsız; kayıt kurum başına.
+- GeneralAssistantLookup (sohbet çağrısı, kurum özeti): satır yoksa açık ve varsayılan talimatla
+  (AHD2); boş kaydedilen talimat boş kalır; kayıt kurum başına.
 - Granted (studio `Assistant`, evaluation `EvalAssistant`, hisar_core `GrantedRecord`): `grants` dört kademeyi
   taşır; `access_level` / `require_level` bunu okur — kullanamayana 404 (varlık sızmaz), kademesi yetmeyene 403.
 - require_guard_off_allowed (conversations taslakla deneme / sohbet, evaluation formdaki taslakla başlatma; KYR
@@ -91,8 +92,9 @@ async def test_general_assistant_lookup_defaults_and_is_per_tenant(scope):
     finally:
         async with scope.scope(scope.acme) as uow:
             await uow.general_assistant.save(enabled=True, instructions="", actor="test")
-    if scope.fake:                                                       # satırsız kurum: açık, talimatsız
-        assert (before.enabled, before.instructions) == (True, "")
+            assert (await uow.general_assistant.get()).instructions == ""    # varsayılana dönmez
+    if scope.fake:                                                       # satırsız kurum
+        assert (before.enabled, before.instructions) == (True, GeneralAssistantSettings().instructions) != (True, "")
 
 
 # --- Granted: saf veri sözleşmesi (uygulamalar kayıt türleri; sahte / gerçek ayrımı yok) ----------------------

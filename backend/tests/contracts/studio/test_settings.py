@@ -6,7 +6,7 @@ talimatı, docs/19 §3.1) (ANAYASA §9 sözleşme testi; DZ3 A1). Gerçek servis
 Kullanıcı tarafı — portal (Ayarlar, Sohbet ekranı) şuna dayanır:
 - herkes okur (üye dahil: Sohbet ekranı genel asistan açık mı bilir); yalnızca `studio.assistants.manage` yazar,
   üyeye `forbidden` (403);
-- kayıt kurum başına; talimat temizlenir (baş / son boşluk), boş talimat "" olur; değiştiren kişinin e-postası
+- kayıt kurum başına; talimat temizlenir (baş / son boşluk), boş talimat "" olur ve öyle kalır (varsayılan metne dönmez, AHD2); değiştiren kişinin e-postası
   (`changed_by`) ve zamanı döner;
 - denetim kaydına içerik yazılmaz (yalnızca talimat var mı);
 - GY: yetenek anahtarları herkese okunur, yalnızca gönderilen anahtar değişir, varsayılan web araması kapalı öbürleri
@@ -65,6 +65,7 @@ async def test_general_assistant_read_write_and_permission(scope):
     finally:
         restored = await svc.save(owner, enabled=True, instructions=None)
     assert (restored.enabled, restored.instructions) == (True, "")
+    assert (await svc.get(member)).instructions == ""
 
 
 async def test_agent_instructions_read_write_and_permission(scope):
@@ -180,8 +181,8 @@ async def test_general_reasoning_effort_set_kept_cleared_and_checked(scope):
         cleared = await svc.save(owner, enabled=True, instructions="Talimat", reasoning_effort=None, reasoning_set=True)
         assert cleared.reasoning_effort is None and cleared.charts is False
     finally:
-        await svc.save(owner, enabled=True, instructions=None, switches=before.switches(), reasoning_effort=None,
-                       reasoning_set=True)
+        await svc.save(owner, enabled=True, instructions=before.instructions, switches=before.switches(),
+                       reasoning_effort=None, reasoning_set=True)
     assert await svc.get(owner) == replace(before, changed_by=(await svc.get(owner)).changed_by,
                                            changed_at=(await svc.get(owner)).changed_at)
 

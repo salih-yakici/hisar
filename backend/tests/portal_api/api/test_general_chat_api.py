@@ -2,6 +2,7 @@
 kurum anahtarlarıyla (GY); kurum kapatabilir / talimat ekler (owner/admin); geçmiş bütün hedefleri adlarıyla
 listeler; geri bildirim paylaşılmaz."""
 from hisar_core.identity import Role
+from modules.studio.contract import GeneralAssistantSettings
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
@@ -75,6 +76,16 @@ async def test_tenant_can_disable_and_instruct_general_assistant(client, idp, wo
     long = {"enabled": True, "instructions": "x" * 4001}
     await sign_in(client, idp, claims("u-acme"))
     assert (await client.put("/tenants/me/general-assistant", json=long, headers=CSRF)).status_code == 422
+
+
+async def test_default_instructions_are_shown_and_a_cleared_field_stays_empty(client, idp, world, assistants):
+    """AHD2: kaydı olmayan kurum varsayılan metni alanda görür; silip kaydeden kurumda alan boş kalır."""
+    await _setup(client, idp, world)
+    shown = (await client.get("/tenants/me/general-assistant")).json()
+    assert shown["instructions"] == GeneralAssistantSettings().instructions != "" and shown["changed_at"] is None
+    r = await client.put("/tenants/me/general-assistant", json={"enabled": True, "instructions": ""}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["instructions"] == ""
+    assert (await client.get("/tenants/me/general-assistant")).json()["instructions"] == ""
 
 
 async def test_general_assistant_ratings_reach_health_report(client, idp, world, assistants):

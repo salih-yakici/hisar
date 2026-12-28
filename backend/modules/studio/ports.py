@@ -144,8 +144,9 @@ class AgentSettingsRepository(Protocol):
 
 
 class GeneralAssistantRepository(Protocol):
-    """Genel asistan ayarı (göç 0028, 0122; ADR-037): satır yoksa varsayılan (açık, talimatsız; anahtarlar sütun
-    varsayılanı). Genel sohbete bağlı koleksiyonlar `general_assistant_collections`'ta (FK'sız, ADR-060)."""
+    """Genel asistan ayarı (göç 0028, 0122; ADR-037): satır yoksa varsayılan (açık, varsayılan talimat;
+    anahtarlar sütun varsayılanı), boş kaydedilen talimat boş kalır.
+    Genel sohbete bağlı koleksiyonlar `general_assistant_collections`'ta (FK'sız, ADR-060)."""
 
     async def get(self) -> GeneralAssistantSettings: ...
 
