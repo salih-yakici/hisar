@@ -132,12 +132,14 @@ async def test_new_table_is_born_closed(owner_engine):
 async def test_downgrade_restores_only_what_was_open(migrated, superuser_engine, tenants):  # noqa: F811
     head = await _grants(superuser_engine)
     try:
+        _alembic(migrated, "downgrade", "0136")             # sonraki göçlerin yetkileri farka karışmasın
+        after = await _grants(superuser_engine)
         _alembic(migrated, "downgrade", "0135")
         before = await _grants(superuser_engine)
     finally:
         await restore_head(migrated, async_sessionmaker(superuser_engine), tenants)
     read = ("hisar_ro", "SELECT", False)
-    assert before - head == {*(("table", t, "", *read) for t in [*CLOSED, "conversations"]),
-                             ("default", "hisar_owner", "public:r", *read)}
-    assert head - before == {("column", "conversations", c, *read) for c in OPEN_COLUMNS["conversations"][1].split()}
+    assert before - after == {*(("table", t, "", *read) for t in [*CLOSED, "conversations"]),
+                              ("default", "hisar_owner", "public:r", *read)}
+    assert after - before == {("column", "conversations", c, *read) for c in OPEN_COLUMNS["conversations"][1].split()}
     assert await _grants(superuser_engine) == head
