@@ -5579,6 +5579,12 @@ Geri dönüş: teslim kapısında yönetici kararının madde 1 sınırlarını 
 bir bulgu çıkarsa madde 1 askıya alınır ve TL karar verir; reviewer bulgusunun başka sahibin commit'ine taşındığı bir
 teslim olursa madde 2 commit başına döner; `db-roles.toml` commit dışı (kurulumda türetilen) olursa madde 3 düşer.
 
+**ADR-098 ek 6 (2026-12-28, AHD, TL onayı ve denetmen görüşü: `docs/denetim/2026-12-28-ahd.md` §15, §16, §25).**
+Kaynağa bağlı dosyalar kapalı listesindeki "`infra/limits.toml`'da yeni kısıt anahtarı satırı" kalemi
+"`infra/limits.toml`'da yeni ya da kaldırılan kısıt anahtarının satırı" olur. Kaldırmada anahtarı kullanan kod
+kalmamış olmalı; satır, katalogdan silen commit'te silinir. Var olan anahtarın değerini değiştirmek kapsam dışıdır,
+sahibi devops'tur.
+
 ---
 
 ## ADR-099 — Dış HTTP API değişiklik kuralı: duyuru, istekte bir sürüm eşanlamlı, yanıtta hemen (SON, 2026-11-25)

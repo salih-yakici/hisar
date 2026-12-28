@@ -853,7 +853,7 @@ Sıra değişmez:
 | `reviewer` | Ajan | Kod düzeyi inceleme (doğruluk, test, okunabilirlik) | Kod kapısı |
 
 - Bir ajan kendi modülü dışında değişiklik gerektiğini görürse yapmaz, sahibine ve TL'ye söyler. İstisna yalnızca
-  kaynağa bağlı dosyaların kapalı listesi (ADR-098 ek 1, ek 3, ek 4, ek 5; `team-workflow` › Kaynağa bağlı dosyalar) ve
+  kaynağa bağlı dosyaların kapalı listesi (ADR-098 ek 1, ek 3, ek 4, ek 5, ek 6; `team-workflow` › Kaynağa bağlı dosyalar) ve
   TL'nin tek seferlik yazılı kararıyla, kayıtlı ve iletide `TL istisnası:` satırlı değişikliktir (ADR-098 ek 5 madde 4).
 - Sözleşme testleri değişikliği yapan rolün işidir; `test-engineer` test altyapısı ve desenin (fikstür, sahte taban) ve
   E2E senaryolarının (`frontend/e2e/`) sahibidir.
