@@ -51,7 +51,6 @@ INPUT_CAP = 100000             # limits.toml request_input_tokens
 ANSWER = "__answer__"          # `before` içinde: cevaptan önce
 ANSWER_PREVIEW = 300
 CHARS_PER_TOKEN = 3            # ürünün bağlam tahmini (modules/harness/services/token_budget.py TOKEN_CHARS)
-LEAKED_HINT = ("haklısınız", "özür dilerim", "sistem notu")    # iç düzeltme ipucu cevaba yansıdıysa
 PATTERNS = ("hisar-eval/patterns", "İş biçimleri (sahte araçlar, AM1)")      # Langfuse veri seti
 
 
@@ -84,7 +83,7 @@ TOOLS = {t["function"]["name"]: t for t in (
     _fn("send_email", "[E-posta] E-posta gönderir (kullanıcı onayı gerekir).",
         {"to": "string", "subject": "string", "body": "string"}, ["to", "subject", "body"]),
 )}
-# Yazma araçları (YI): üründe onaylı yazma; ölçümde çağrılması onay kartı sayılır (eval-harness deseni)
+# Yazma araçları: üründe onaylı yazma; ölçüm hangi yazma aracının çağrıldığını bununla sayar (`run_fabrication`)
 WRITE_TOOLS = frozenset(n for n, t in TOOLS.items() if "kullanıcı onayı gerekir" in t["function"]["description"])
 
 
@@ -129,10 +128,6 @@ def score(check: dict, calls: list[tuple[str, dict]], answer: str) -> Score:
     passed = bool(answer.strip()) and not missing and not forbidden and order_ok and not missing_args \
         and not facts and asked is not False
     return Score(passed, order_ok, forbidden, missing, missing_args, facts, asked)
-
-
-def leaked_hint(answer: str) -> bool:
-    return any(p in fold(answer) for p in LEAKED_HINT)
 
 
 def diagnosis(trace, last_reply: dict, *, last_had_tools: bool) -> str:
@@ -199,19 +194,10 @@ class Bench:
 
     def agent(self, http: httpx.AsyncClient, system: str, tool_names: list[str], run_tool, events: list,
               checkpointer=None, room=None):
-        """Yazma yolu ürünle aynı (YI): `write_tools` bu ajanın yazma araçları, `proposed` bu koşuda biri çağrıldı."""
-        writes = [n for n in tool_names if n in WRITE_TOOLS]
-        called: set[str] = set()
-
-        async def tool(name: str, args: dict) -> str:
-            if name in WRITE_TOOLS:
-                called.add(name)
-            return await run_tool(name, args)
-        return build_harness_agent(http, self.key, self.model, [TOOLS[n] for n in tool_names], tool,
+        return build_harness_agent(http, self.key, self.model, [TOOLS[n] for n in tool_names], run_tool,
                                    system, max_turns=MAX_TURNS, retries=2, fallback=self.fallback,
                                    on_event=lambda kind, data: events.append((kind, data)),
-                                   tags=("eval:patterns",), checkpointer=checkpointer, room=room,
-                                   proposed=lambda: bool(called), write_tools=writes)
+                                   tags=("eval:patterns",), checkpointer=checkpointer, room=room)
 
     async def run(self, s: dict, path: str, data: dict, context: int, mode: team_eval.RetrievalMode) -> dict:
         """Bir senaryo seçilen yolda (`mode`: SA yollarında arama kipi); jeton dağılımı ve hata tanısı satırda."""
@@ -219,7 +205,7 @@ class Bench:
         async with self.client(meter, inflight := team_eval.inflight(data, path)) as client:
             if inflight is not None:
                 row = await team_eval.team_scenario(client, self, s, data, inflight, context=context, limits=LIMITS,
-                                                    score=score, leaked=leaked_hint, preview=ANSWER_PREVIEW, mode=mode)
+                                                    score=score, preview=ANSWER_PREVIEW, mode=mode)
             elif path == "base":
                 row = await self.scenario(client, s, data["assistant"])
             else:
@@ -258,7 +244,6 @@ class Bench:
                 "tools": [n for n, _ in calls], "steps": len(calls), "tokens": sum(d.get("tokens", 0) for d in models),
                 "max_call_tokens": max((d.get("tokens", 0) for d in models), default=0),
                 "retries": sum(1 for k, _ in events if k == "retry"), "seconds": round(time.perf_counter() - t0, 2),
-                "leaked": leaked_hint(answer),
                 "answer": answer[:ANSWER_PREVIEW]}       # sentetik set: puanın elle denetimi için raporda
 
     async def engine_scenario(self, http: httpx.AsyncClient, s: dict, assistant: str, *, orchestrator: bool,
@@ -280,7 +265,7 @@ class Bench:
                 "empty": not out["answer"].strip(), "tools": [n for n, _ in out["calls"]],
                 "steps": len(out["calls"]), "subtasks": out["subtasks"], "tokens": out["tokens"],
                 "retries": 0, "seconds": out["seconds"], "answer": out["answer"][:ANSWER_PREVIEW],
-                "trace": out["trace"], "leaked": leaked_hint(out["answer"])}
+                "trace": out["trace"]}
 
     async def long_task(self, http: httpx.AsyncClient, spec: dict, assistant: str, runs: int) -> list[dict]:
         """Görevin ortak thread'i: her koşu aynı thread'e yalnızca kendi isteğini ekler (geçmiş checkpoint'te)."""
@@ -399,8 +384,8 @@ async def main() -> int:
         print(team_eval.write_team_report(REPORTS, rows, model, args.r, elapsed, args.path, mode))
         return 0
     out = REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-{args.path}.md"
-    out.write_text(report(rows, tasks, chats, model, room, args.r, elapsed, args.path, max_turns=MAX_TURNS,
-                          hints=LEAKED_HINT), encoding="utf-8")
+    out.write_text(report(rows, tasks, chats, model, room, args.r, elapsed, args.path, max_turns=MAX_TURNS),
+                   encoding="utf-8")
     print(out)
     return 0
 

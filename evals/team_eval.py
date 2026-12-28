@@ -1,5 +1,5 @@
 """Şef ve alt asistan ölçümü (SA, docs/planlar/SA.md §4): kayıtlı yanıt, kurallı puan, derinliğe göre eşzamanlılık ve
-rapor. Koşu `team_bench.run_delegate_scenario`; temel puan (`run_eval.score`) ve iç uyarı denetimi çağırandan gelir.
+rapor. Koşu `team_bench.run_delegate_scenario`; temel puan (`run_eval.score`) çağırandan gelir.
 
 Ek puanlar: uydurma olgu (`facts_not`), kökte onay kartı (`card`); yalnızca `delegate` yolunda çağrılan alt asistan
 kümesi (`assistants`), alt asistana giden sorunun bağlamı (`questions`), kartın zinciri (`card_via`).
@@ -209,10 +209,9 @@ def team_marks(team: dict, path: str) -> dict[str, tuple[int, str]]:
 
 
 async def team_scenario(http: httpx.AsyncClient, bench, s: dict, team: dict, counter: Inflight, *, context: int,
-                        limits: Path, score: Callable, leaked: Callable[[str], bool], preview: int,
-                        mode: RetrievalMode = RetrievalMode.AUTO) -> dict:
+                        limits: Path, score: Callable, preview: int, mode: RetrievalMode = RetrievalMode.AUTO) -> dict:
     """Aynı senaryo `single` ya da `delegate` (sayacın yolu), arama kipi `mode`; geçmiş sabit iletiler, ölçülen son tur.
-    `bench`: anahtar ve model; `score(check, calls, cevap)` temel puan, `leaked(cevap)` iç uyarı denetimi (run_eval)."""
+    `bench`: anahtar ve model; `score(check, calls, cevap)` temel puan (run_eval)."""
     async def respond_tool(name: str, args: dict) -> str | tuple[str, bool]:
         return team_respond(team, s, name, args)
     messages = [*({"role": m["role"], "content": m["content"].strip()} for m in s.get("history") or ()),
@@ -227,9 +226,8 @@ async def team_scenario(http: httpx.AsyncClient, bench, s: dict, team: dict, cou
             "subrun_ms": [d["ms"] for d in subruns if d["ms"] is not None],
             "max_depth": max((d["depth"] for d in subruns), default=0), "card": out["card"],
             "tokens": out["tokens"], "retries": 0, "seconds": out["seconds"],
-            "answer": out["answer"][:preview], "trace": out["trace"], "leaked": leaked(out["answer"]),
-            "peak": dict(counter.peak), "mode": mode.value, "search_trail": search_trail(out["steps"]),
-            "stalled": stalled(out["steps"]), "not_found": out["not_found"]}
+            "answer": out["answer"][:preview], "trace": out["trace"], "peak": dict(counter.peak), "mode": mode.value,
+            "search_trail": search_trail(out["steps"]), "stalled": stalled(out["steps"]), "not_found": out["not_found"]}
 
 
 def team_report(rows: list[dict], model: str, repeats: int, elapsed: float, path: str,

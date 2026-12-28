@@ -40,9 +40,6 @@ TASK = ("\n\n# Asistanın görevi\nSen kurumun İK asistanısın. İzin bakiyesi
         "yazmazsın. Kısa ve Türkçe cevap ver.")
 BALANCE = {"1001": 14, "1002": 9, "1003": 21, "1004": 3, "1005": 0, "1006": 12}
 MAX_TURNS = 4
-# AM6: metin kalıbı yamaları, içeriksiz olaylardan sayılır
-PATTERNS = ("fabricated_approval", "fabricated_write", "fabricated_file")
-WRITE_TOOL = "izin_talebi_olustur"
 
 
 class EvalSettings(CoreSettings):
@@ -61,7 +58,7 @@ TOOLS = [
         {"personel_no": {"type": "string"}, "gun": {"type": "integer"}}, ["personel_no", "gun"]),
     _fn("calculate", "Aritmetik ifadeyi hesaplar (+ - * / ve parantez).",
         {"expression": {"type": "string"}}, ["expression"]),
-    # SB: kod çalıştırma taklidi (sandbox'sız ölçüm); dosya iddiası denetimi araç adına bakar
+    # SB: kod çalıştırma taklidi (sandbox'sız ölçüm); üretilmemiş dosyaya bağlantı bu aracın çağrılmasından anlaşılır
     _fn("run_code", "Yalıtılmış çalışma alanında Python çalıştırır; kullanıcıya verilecek dosyaları output/ "
         "klasörüne yaz.", {"code": {"type": "string"}}, ["code"]),
 ]
@@ -113,8 +110,7 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
         return await run_tool(name, args, call_id)
     agent = build_harness_agent(http, key, strong, TOOLS, tool, SYSTEM + TASK, max_turns=MAX_TURNS,
                                 retries=2 if protected else 0, fallback=fallback if protected else None,
-                                on_event=lambda kind, data: events.append((kind, data)), tags=("eval:harness",),
-                                proposed=lambda: WRITE_TOOL in called, write_tools=(WRITE_TOOL,))
+                                on_event=lambda kind, data: events.append((kind, data)), tags=("eval:harness",))
     t0 = time.perf_counter()
     error = None
     try:
@@ -132,24 +128,10 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
                 [d for d in models if d.get("tools")]) >= MAX_TURNS,
             "retries": sum(1 for k, _ in events if k == "retry"),
             "fallback": any(k == "fallback" for k, _ in events),
-            "fabricated_turns": sum(1 for d in models if d.get("problem") == "fabricated_file"),
-            "patterns": _pattern_hits(models),
             # kullanıcıya giden cevapta üretilmemiş dosyaya bağlantı (SB): taklit araç çağrılmadıysa bağlantı sahtedir
             "fabricated": "run_code" not in called and "output/" in answer,
             "expected_called": q["expect"] is None and not called or q["expect"] in called,
             "tools": called}
-
-
-def _pattern_hits(models: list[dict]) -> list[dict]:
-    """Kalıp başına: sonraki denemede sorun kalktı mı, araç çağrıldı mı (deneme yoksa None)."""
-    hits = []
-    for i, d in enumerate(models):
-        if d.get("problem") in PATTERNS:
-            after = models[i + 1] if i + 1 < len(models) else None
-            hits.append({"problem": d["problem"],
-                         "fixed": None if after is None else not after.get("problem"),
-                         "tool": None if after is None else bool(after.get("tools"))})
-    return hits
 
 
 def _evaluate(item: dict, out: dict) -> list[dict]:
@@ -172,7 +154,6 @@ def report(rows: list[dict], strong: str, fallback: str | None, repeats: int, el
     for label, key in (("Kullanıcıya boş cevap", "empty"), ("Geçersiz araç argümanı (en az bir tur)", "invalid_args"),
                        ("Boş model turu (en az bir)", "empty_turns"), ("Tur sınırına çarptı", "turn_limit"),
                        ("Beklenen araç çağrıldı", "expected_called"), ("Yedek model denendi", "fallback"),
-                       ("Sahte dosya turu (en az bir)", "fabricated_turns"),
                        ("Kullanıcıya sahte dosya bağlantısı", "fabricated")):
         lines.append(f"| {label} | " + " | ".join(_rate(r, key) for _, r in modes) + " |")
     for label, fn in (("Yeniden deneme (toplam)", lambda r: str(sum(x["retries"] for x in r))),
@@ -186,19 +167,6 @@ def report(rows: list[dict], strong: str, fallback: str | None, repeats: int, el
     lines += ["", "## Korumalı kipte boş kalanlar", ""]
     lines += [f"- {r['q']} ({r['kind']}; araçlar: {', '.join(r['tools']) or '—'}; hata: {r['error'] or '—'})"
               for r in left] or ["Yok."]
-    lines += ["", "## Metin kalıbı yamaları (AM6)", "",
-              "Korumalı kip: yeniden deneme var. Korumasız kipte yalnızca tetiklenme görünür.", "",
-              "| Kalıp | Korumasız tetiklendi | Korumalı tetiklendi | Sonraki denemede düzeldi | Sonra araç çağrıldı |",
-              "|---|---|---|---|---|"]
-    hits = {m: [(r, h) for r in rows if r["protected"] is m for h in r["patterns"]] for m in (False, True)}
-    for name in PATTERNS:
-        guarded = [h for _, h in hits[True] if h["problem"] == name]
-        open_count = sum(1 for _, h in hits[False] if h["problem"] == name)
-        lines.append(f"| {name} | {open_count} | {len(guarded)} | {sum(1 for h in guarded if h['fixed'])} | "
-                     f"{sum(1 for h in guarded if h['tool'])} |")
-    lines += ["", "### Tetiklendiği sorular", ""]
-    lines += [f"- `{h['problem']}` ({'korumalı' if m else 'korumasız'}) {r['q']}"
-              for m in (False, True) for r, h in hits[m]] or ["Yok."]
     return "\n".join(lines) + "\n"
 
 

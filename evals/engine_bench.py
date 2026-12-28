@@ -127,7 +127,10 @@ class Limits:
         self._values.update(overrides or {})      # kurumun açtığı ayar (WA: `web_search_allowed`)
 
     async def get(self, tenant_id, limit) -> int:
-        return self._values[str(limit.value)]
+        return self.value(str(limit.value))
+
+    def value(self, key: str) -> int:
+        return self._values[key]
 
 
 class Directory:

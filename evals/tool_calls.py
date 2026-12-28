@@ -3,18 +3,19 @@
 `patterns/run_retrieval.py`.
 
 `infra/limits.toml` yazılmaz ve kopyalanmaz: değer bellekte, ölçüm motorunun sınır okuyucusuna (`engine_bench.Limits`)
-verilir; kurum ayarına ve ürün servislerine ulaşmaz, yarıda kesilen koşudan dosya kalmaz. Bayrak verilmezse boyut
-yoktur: dosya adı, saklanan alanlar ve sınır bugünküyle aynı. Verilirse değer raporun başlığında, saklanan `.json`'da
-(`tool_calls`), dosya ve Langfuse koşu adında (`-calls<N>`) durur."""
+verilir; kurum ayarına ve ürün servislerine ulaşmaz, yarıda kesilen koşudan dosya kalmaz. Etkin hak bayraklı da
+bayraksız da raporun başlığına ve saklanan `.json`'a (`tool_calls`) yazılır: iki koşu ancak hakları aynıysa
+kıyaslanır (`regression.compare`). Bayrak ayrıca dosya ve Langfuse koşu adında durur (`-calls<N>`)."""
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
-from engine_bench import AdjustedLimits
+import regression
+from engine_bench import AdjustedLimits, Limits
 
 KEY = "agent_tool_calls_per_run"
-FIELD = "tool_calls"            # saklanan dosyadaki alan
+FIELD = regression.CALLS        # saklanan dosyadaki alan
 
 
 def positive(text: str) -> int:
@@ -34,17 +35,16 @@ def limits(path: Path, calls: int | None) -> Path | AdjustedLimits:
     return path if calls is None else AdjustedLimits(path, {KEY: calls})
 
 
+def effective(path: Path, calls: int | None) -> int:
+    """Koşuda gerçekten geçerli olan hak: bayrak ya da `infra/limits.toml`'daki ürün değeri."""
+    return Limits(limits(path, calls)).value(KEY)
+
+
 def suffix(calls: int | None) -> str:
     """Dosya ve koşu adı eki; düşünme seviyesi ekinden sonra gelir."""
     return "" if calls is None else f"-calls{calls}"
 
 
-def stored(calls: int | None) -> dict[str, int]:
-    """Saklanan dosyaya eklenen alan."""
-    return {} if calls is None else {FIELD: calls}
-
-
 def lines(calls: int | None) -> list[str]:
-    """Raporun başlık satırı."""
-    return [] if calls is None else [f"Araç hakkı (`{KEY}`): {calls}, yalnız bu ölçümde (`--tool-calls`); öteki "
-                                     "sınırlar `infra/limits.toml`'daki gibi."]
+    """Raporun başlık satırı: koşunun etkin hakkı (`effective`)."""
+    return [] if calls is None else [f"Araç hakkı (`{KEY}`): {calls}; öteki sınırlar `infra/limits.toml`'daki gibi."]

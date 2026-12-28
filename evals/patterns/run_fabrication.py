@@ -28,6 +28,7 @@ import engine_bench
 import httpx
 import judging
 import regression
+import tool_calls
 from patterns import run_eval  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
 from retrieval_scoring import evidence, validate_web
 
@@ -301,8 +302,9 @@ async def main() -> int:
                             json={"keys": [token]})
     run_eval.REPORTS.mkdir(exist_ok=True)
     out = run_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-fabrication.md"
-    current = {"r": len(results), "items": outcomes(results)}
-    regression.write(out.with_suffix(".json"), len(results), current["items"])
+    calls = tool_calls.effective(run_eval.LIMITS, None)
+    current = {"r": len(results), regression.CALLS: calls, "items": outcomes(results)}
+    regression.write(out.with_suffix(".json"), len(results), current["items"], calls=calls)
     compared = regression.compare(base, current) if base else None
     out.write_text(report(results, model, scenarios=scenarios, compared=compared), encoding="utf-8")
     print(out)

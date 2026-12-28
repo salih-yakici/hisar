@@ -475,6 +475,7 @@ async def rejudge(spec: dict, path: Path, http: httpx.AsyncClient | None, key: s
     stem = f"{path.name.removesuffix(retrieval_store.TAIL)}-yargi-v{judging.JUDGE_VERSION}"
     report_file = path.with_name(f"{stem}{'' if only is None else '-ayar'}.md")
     target = retrieval_store.path_for(report_file)
+    calls = regression.calls_of(data)
     if target.exists():
         raise FileExistsError(f"bu istem sürümüyle yargılanmış: {target}")
     items = {i["id"]: i for i in matrix(spec, data["modes"], data["instructions"], web=data["web"])}
@@ -492,17 +493,17 @@ async def rejudge(spec: dict, path: Path, http: httpx.AsyncClient | None, key: s
             except (httpx.HTTPError, ValueError, KeyError) as exc:
                 out |= {"claims": None, "error": f"judge:{type(exc).__name__}"}
         rows.append({**row(experiments.Result(item, out, {}), r["rep"]), "answer_id": r["answer_id"]})
-    meta = {k: v for k, v in data.items() if k not in ("kind", "rows")}
+    meta = {**{k: v for k, v in data.items() if k not in ("kind", "rows")}, tool_calls.FIELD: calls}
     retrieval_store.write(report_file, {**meta, "judge": judge, "judge_version": judging.JUDGE_VERSION},
                           retrieval_store.pack(rows))
     if only is not None:
         return target
     regression.write(report_file.with_suffix(".json"), data["repeats"], outcomes(rows),
-                     extra=tool_calls.stored(data.get(tool_calls.FIELD)))
+                     calls=calls)
     level = "" if data["level"] == reasoning_dim.UNSET else data["level"]
     report_file.write_text(
         report(spec, rows, data["model"], judge, data["repeats"], [], expected=data["expected"], web=data["web"],
-               sha=data["sha"], rejudged=path.name, calls=data.get(tool_calls.FIELD))
+               sha=data["sha"], rejudged=path.name, calls=calls)
         + reasoning_dim.section(rows, reasoning_dim.Thinking(reasoning_dim.levels(level)[0]), "ok", GROUP, report_file),
         encoding="utf-8")
     return report_file
@@ -549,8 +550,9 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
     items = matrix(spec, modes, names, args.n, web=args.web == "on")
     base = regression.load(args.baseline) if args.baseline else None
     limits, tail = tool_calls.limits(patterns_eval.LIMITS, args.tool_calls), tool_calls.suffix(args.tool_calls)
+    calls = tool_calls.effective(patterns_eval.LIMITS, args.tool_calls)
     if args.dry_run:
-        print("\n".join([reasoning_dim.plan_line(levels), *tool_calls.lines(args.tool_calls)]))
+        print("\n".join([reasoning_dim.plan_line(levels), *tool_calls.lines(calls)]))
         return await _dry_run(spec, items, args.r, reasoning_dim.dry(levels[-1]), limits)
     if len(levels) > 1:
         rc, table = await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS, f"patterns-retrieval{tail}",
@@ -574,17 +576,16 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
     meta = {"set": retrieval_store.set_digest(spec), "level": thinking.label, "model": model, "judge": judge,
             "judge_version": judging.JUDGE_VERSION, "sha": sha, "web": args.web == "on",
             "modes": [str(m) for m in modes], "instructions": names,
-            **tool_calls.stored(args.tool_calls)}
+            tool_calls.FIELD: calls}
 
     def write(rows: list[dict], urls: list[str], done: int) -> None:  # her tekrardan sonra: önceki kaybolmaz
-        current = {"r": done, "items": outcomes(rows)}
-        regression.write(out_file.with_suffix(".json"), done, current["items"],
-                         extra=tool_calls.stored(args.tool_calls))
+        current = {"r": done, regression.CALLS: calls, "items": outcomes(rows)}
+        regression.write(out_file.with_suffix(".json"), done, current["items"], calls=calls)
         retrieval_store.write(out_file, {**meta, "repeats": done, "expected": len(items) * done},
                               retrieval_store.pack(rows))
         compared = regression.compare(base, current) if base else None
         out_file.write_text(report(spec, rows, model, judge, done, urls, expected=len(items) * done,
-                                   web=args.web == "on", compared=compared, sha=sha, calls=args.tool_calls)
+                                   web=args.web == "on", compared=compared, sha=sha, calls=calls)
                             + reasoning_dim.section(rows, thinking, "ok", GROUP, out_file), encoding="utf-8")
     async with _key(s, {model, judge}) as key:
         rows, _ = await _measure(spec, items, args.r, s.litellm_base_url, key, model, judge, context,

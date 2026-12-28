@@ -360,6 +360,21 @@ def test_different_r_fails_without_comparison():
     assert regression.verdict(got, 0)[1:] == (False, "r farklı: taban 3, koşu 5")
 
 
+@pytest.mark.parametrize(("base", "now", "value"), [
+    ({}, {"tool_calls": 30}, "araç hakkı farklı: taban 15, koşu 30"),            # alansız eski dosya: 15
+    ({"tool_calls": 30}, {"tool_calls": 15}, "araç hakkı farklı: taban 30, koşu 15")])
+def test_different_tool_call_limit_fails_without_comparison(base, now, value):
+    got = regression.compare({**_items(3, a=[True] * 3), **base}, {**_items(3, a=[False] * 3), **now})
+    assert got["same_r"] and got["same_calls"] is False and got["compared"] == 0 and got["regressed"] == []
+    assert regression.verdict(got, 0)[1:] == (False, value) and regression.lines(got) == []
+
+
+@pytest.mark.parametrize("base", [{}, {"tool_calls": 15}])
+def test_a_file_without_the_limit_counts_as_fifteen(base):
+    got = regression.compare({**_items(1, a=[True]), **base}, {**_items(1, a=[False]), "tool_calls": 15})
+    assert got["same_calls"] and got["regressed"] == ["a"]
+
+
 def test_base_item_missing_from_the_run_fails():
     got = regression.compare(_items(1, a=[True], b=[True], web1=[True]), _items(1, a=[True]))
     assert got["missing"] == ["b"]
@@ -389,8 +404,8 @@ def test_majority_of_measured_repeats(results, expected):
 
 def test_written_baseline_round_trips(tmp_path):
     path = tmp_path / "rapor.json"
-    regression.write(path, 3, {"a": {"web": False, "ok": [True, None, False]}})
-    assert regression.load(path) == {"r": 3, "items": {"a": {"web": False, "ok": [True, None, False]}}}
+    regression.write(path, 3, {"a": {"web": False, "ok": [True, None, False]}}, calls=30)
+    assert regression.load(path) == {"r": 3, "tool_calls": 30, "items": {"a": {"web": False, "ok": [True, None, False]}}}
     path.write_text('{"r": "3", "items": {}}', encoding="utf-8")
     with pytest.raises(ValueError):
         regression.load(path)

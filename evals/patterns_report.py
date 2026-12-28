@@ -7,8 +7,8 @@ from team_eval import rate
 
 
 def report(rows: list[dict], tasks: list[list[dict]], chats: list[dict], model: str, room: int, repeats: int,
-           elapsed: float, path: str = "base", *, max_turns: int, hints: tuple[str, ...]) -> str:
-    """AM1 özeti: biçim tablosu, jeton dağılımı, senaryolar, uzun görev ve uzun sohbet. `hints`: iç düzeltme ipucu."""
+           elapsed: float, path: str = "base", *, max_turns: int) -> str:
+    """AM1 özeti: biçim tablosu, jeton dağılımı, senaryolar, uzun görev ve uzun sohbet."""
     lines = [f"# İş biçimi ölçümü (AM1) — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{model}` (strong). Yol: {path}. Bağlam bütçesi {room} jeton, tur sınırı "
              f"{max_turns}, tekrar {repeats}. Süre: {elapsed / 60:.1f} dk.", "",
@@ -44,7 +44,6 @@ def report(rows: list[dict], tasks: list[list[dict]], chats: list[dict], model: 
             [f"hata: {r['error']}"] if r["error"] else [])})
         lines.append(f"| {sid} | {rate(sel, 'passed')} | {' → '.join(sel[0]['tools']) or '—'} | "
                      f"{'; '.join(problems) or '—'} |")
-    lines += ["", f"Cevaba yansıyan iç uyarı (\"{', '.join(hints)}\"): {rate(rows, 'leaked')}."]
     errored = [r for r in rows if r.get("diagnosis")]
     if errored:
         lines += ["", "## Hata tanısı (içeriksiz)", ""]

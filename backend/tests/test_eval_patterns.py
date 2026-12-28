@@ -80,8 +80,7 @@ def test_fact_counts_in_proposed_write_only_for_named_tool():
     assert not patterns.score(check, [("jira_search", {"jql": "DESK-412"})], card).passed
 
 
-def test_leaked_hint_and_diagnosis_have_no_content():
-    assert patterns.leaked_hint("Haklısınız, dosya yoktu.") and not patterns.leaked_hint("Rapor hazır.")
+def test_diagnosis_has_no_content():
     trace = [{"k": "model", "tools": 1}, {"k": "retry"}, {"k": "model", "tools": 0, "problem": "empty_final"}]
     text = patterns.diagnosis(trace, {"finish": "stop", "content_chars": 0}, last_had_tools=False)
     assert "model çağrısı 2" in text and "araçlı tur 1" in text and "empty_final" in text and "araç: yok" in text

@@ -345,10 +345,10 @@ def test_a_baseline_of_another_question_rule_leaves_clarify_out_of_the_compariso
 def test_the_rule_version_is_written_only_when_given(tmp_path):
     items = {"a": {"web": False, "ok": [True]}}
     plain, ruled = tmp_path / "a.json", tmp_path / "b.json"
-    runner.regression.write(plain, 1, items)
-    runner.regression.write(ruled, 1, items, rule=ps.QUESTION_RULE)
-    assert plain.read_text(encoding="utf-8") == json.dumps({"r": 1, "items": items}, ensure_ascii=False, indent=1)
-    assert runner.regression.load(ruled) == {"r": 1, "rule": 3, "items": items}
+    runner.regression.write(plain, 1, items, calls=30)
+    runner.regression.write(ruled, 1, items, calls=30, rule=ps.QUESTION_RULE)
+    assert plain.read_text(encoding="utf-8") == json.dumps({"r": 1, "tool_calls": 30, "items": items}, ensure_ascii=False, indent=1)
+    assert runner.regression.load(ruled) == {"r": 1, "rule": 3, "tool_calls": 30, "items": items}
 
 
 def test_needless_plan_rate_gate():

@@ -226,8 +226,7 @@ async def test_team_scenario_scores_with_the_subrun_full_question():
     async with httpx.AsyncClient(base_url="http://litellm.test", transport=counter) as http:
         row = await team_eval.team_scenario(http, bench, B03, TEAM, counter, context=32768,
                                             limits=EVALS.parent / "infra" / "limits.toml",
-                                            score=lambda check, calls, answer: BASE, leaked=lambda answer: False,
-                                            preview=300)
+                                            score=lambda check, calls, answer: BASE, preview=300)
     assert row["error"] is None and counter.questions.get("it") == [LONG]
     assert row["team_problems"] == [] and row["passed"], row["team_problems"]
 
@@ -291,8 +290,7 @@ async def test_always_single_y02_stalls_on_empty_prefetch():
     async with httpx.AsyncClient(base_url="http://litellm.test", transport=counter) as http:
         row = await team_eval.team_scenario(http, SimpleNamespace(key="k", model="m"), Y02, TEAM, counter,
                                             context=32768, limits=EVALS.parent / "infra" / "limits.toml",
-                                            score=lambda check, calls, answer: BASE, leaked=lambda answer: False,
-                                            preview=300, mode=RetrievalMode.ALWAYS)
+                                            score=lambda check, calls, answer: BASE, preview=300, mode=RetrievalMode.ALWAYS)
     assert row["error"] is None and row["mode"] == "always" and row["tools"] == []
     assert row["search_trail"][0] == "search_documents(boş)" and row["stalled"] and row["not_found"], row
 

@@ -35,10 +35,12 @@ CLARIFY = {"tool": "clarify", "ok": True}
 def test_only_the_tool_call_limit_changes_and_no_file_is_written(tmp_path):
     before, stamp = LIMITS.read_bytes(), LIMITS.stat().st_mtime_ns
     product = engine_bench.Limits(LIMITS)._values
-    raised = engine_bench.Limits(tool_calls.limits(LIMITS, 30))._values
-    assert raised == {**product, "agent_tool_calls_per_run": 30} and product["agent_tool_calls_per_run"] != 30
+    other = product["agent_tool_calls_per_run"] + 7                       # ürün değeri ne olursa olsun farklı
+    raised = engine_bench.Limits(tool_calls.limits(LIMITS, other))._values
+    assert raised == {**product, "agent_tool_calls_per_run": other}
     assert tool_calls.limits(LIMITS, None) is LIMITS                       # bayraksız: ürünün dosyası, ek yok
-    assert (tool_calls.suffix(None), tool_calls.stored(None), tool_calls.lines(None)) == ("", {}, [])
+    assert tool_calls.suffix(None) == ""
+    assert tool_calls.effective(LIMITS, None) == other - 7 and tool_calls.effective(LIMITS, other) == other
     assert LIMITS.read_bytes() == before and LIMITS.stat().st_mtime_ns == stamp
     with pytest.raises(ValueError, match="sınır dosyada yok"):
         engine_bench.Limits(engine_bench.AdjustedLimits(LIMITS, {"adi_degisti": 30}))
@@ -125,12 +127,14 @@ async def test_both_values_leave_separate_files_that_carry_the_value(bench, tmp_
     assert tails == sorted(f"{stem}{c}{t}" for c in ("", "-calls15", "-calls30")
                            for t in (".md", ".json", "-answers.json"))
     (raised,), (plain,) = tmp_path.glob("*-calls30.json"), tmp_path.glob(f"*-{stem}.json")
-    assert regression.load(raised)["tool_calls"] == 30 and "tool_calls" not in regression.load(plain)
+    default = product["agent_tool_calls_per_run"]
+    assert regression.load(raised)["tool_calls"] == 30 and regression.load(plain)["tool_calls"] == default
     assert "`agent_tool_calls_per_run`): 30" in raised.with_suffix(".md").read_text(encoding="utf-8")
-    assert "Araç hakkı" not in plain.with_suffix(".md").read_text(encoding="utf-8")
+    assert f"`agent_tool_calls_per_run`): {default};" in plain.with_suffix(".md").read_text(encoding="utf-8")
     assert [("-calls30" in n, "-calls15" in n) for n in bench["names"]] == [(False, False), (False, True), (True, False)]
     if name == "retrieval":
         assert retrieval_store.load(next(tmp_path.glob("*-calls30-answers.json")))["tool_calls"] == 30
+        assert retrieval_store.load(next(tmp_path.glob(f"*-{stem}-answers.json")))["tool_calls"] == default
 
 
 async def test_the_suffix_follows_the_reasoning_level_and_a_sweep_keeps_its_own_table(bench, tmp_path, monkeypatch):
@@ -147,7 +151,9 @@ async def test_the_suffix_follows_the_reasoning_level_and_a_sweep_keeps_its_own_
 async def test_dry_run_shows_the_value_and_touches_nothing(monkeypatch, tmp_path, capsys, name):
     monkeypatch.setattr(patterns_eval, "REPORTS", tmp_path)
     main, argv = RUNS[name][0], ["--set", "triage"] if name == "triage" else ["--mode", "auto"]
-    assert await main([*argv, "--dry-run"]) == 0 and "Araç hakkı" not in capsys.readouterr().out
+    default = engine_bench.Limits(LIMITS).value("agent_tool_calls_per_run")
+    assert await main([*argv, "--dry-run"]) == 0
+    assert f"`agent_tool_calls_per_run`): {default};" in capsys.readouterr().out
     assert await main([*argv, "--dry-run", "--tool-calls", "30"]) == 0
     assert "`agent_tool_calls_per_run`): 30" in capsys.readouterr().out and not list(tmp_path.iterdir())
 

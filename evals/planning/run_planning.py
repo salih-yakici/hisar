@@ -413,10 +413,11 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
         return 2
     spec = load_set(args.set)
     labels = load_labels(spec) if args.set == "multi" else {}
-    base = regression.load(args.baseline) if args.baseline else None
+    base, calls = (regression.load(args.baseline) if args.baseline else None,
+                   tool_calls.effective(patterns_eval.LIMITS, args.tool_calls))
     if args.dry_run:
         dry_run(args.set, spec, modes, [args.profile, *(p for p in PENDING if p != args.profile)], args.r, args.n)
-        print("\n".join([reasoning_dim.plan_line(levels), *tool_calls.lines(args.tool_calls)]))
+        print("\n".join([reasoning_dim.plan_line(levels), *tool_calls.lines(calls)]))
         return 0
     if len(levels) > 1:
         rc, table = await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS,
@@ -470,14 +471,13 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
                                                       [_evaluate], progress)
                 urls += [url] if url else []
                 rows += [row_of(res, rep, stamp) for res in done]
-                current = {"r": rep, "items": outcomes(rows)}
-                regression.write(out_file.with_suffix(".json"), rep, current["items"],
-                                 rule=ps.QUESTION_RULE if args.set == "triage" else None,
-                                 extra=tool_calls.stored(args.tool_calls))
+                current = {"r": rep, regression.CALLS: calls, "items": outcomes(rows)}
+                regression.write(out_file.with_suffix(".json"), rep, current["items"], calls=calls,
+                                 rule=ps.QUESTION_RULE if args.set == "triage" else None)
                 compared = compared_with(base, current, args.set, spec)
                 out_file.write_text(report(args.set, spec, rows, model=model, judge=judge, repeats=rep,
                                            profile=args.profile, modes=modes, urls=urls, judge_version=version,
-                                           calibration=calibration, compared=compared, calls=args.tool_calls)
+                                           calibration=calibration, compared=compared, calls=calls)
                                     + reasoning_dim.section(rows, thinking, "result", ("mode",), out_file), "utf-8")
                 _write_answers(args.set, out_file, rows)       # iki set de sentetik
         finally:
