@@ -2548,6 +2548,8 @@ ortalama (Pipecat `UserBotLatencyObserver`; bilinen parçalar `endpointing_wait`
 turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; analiz açıksa iş aynı transaction'da
 `voice.call` kuyruğuna (S6b).
 
+- Araç öncesi söz (AHD): model araçtan önce konuştuysa söz araç çalışırken okunur; `transcript`'te ayrı asistan turu,
+  `tts` ortalamasında ayrı örnektir. `turns` ve `llm` cevap başına bir kalır.
 - `call_id?` (CY2): voice-agent'ın görüşme başında ürettiği UUID; bağlantı kopunca yinelenen istek aynısını yollar.
   Kurumda o kimlikle kayıt varsa istek yine 204 döner, ikinci satır, tur ya da analiz işi yazılmaz. Alan yoksa sunucu
   üretir (eski voice-agent); UUID değilse `validation_error` (422).

@@ -190,7 +190,8 @@ class HisarAgent(FrameProcessor):
     """LLM yuvası: harness asistanı (kısa adı) `voice` kanalında. Araya girilince Pipecat bu işlemcinin süren işini
     iptal eder; akış kesilir. `fillers` verilirse beklerken ara cümle söyler (TTSSpeakFrame: seslendirilir ve
     asistanın söylediği olarak bağlama girer). `busy`: cevap hazırlanıyor (araçlar Pipecat'in değil harness'ın; Pipecat
-sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
+    sessizlik sayacı bunu görmez, ara cümleden sonra sayar). Araç başlarken söylenmiş söz varsa cevap orada bölünür: söz
+    araç çalışırken okunur, kayıtta ayrı asistan turu olur (AHD adım 21)."""
 
     def __init__(self, client: HisarClient, assistant: str, stats: CallStats, handoff: str = "",
                  on_error: Callable[[str], None] | None = None, fillers: Fillers | None = None) -> None:
@@ -214,6 +215,7 @@ sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
         await self.start_ttfb_metrics()
         late = asyncio.create_task(self._late(turn)) if self._fillers and self._fillers.waiting else None
         tool: asyncio.Task | None = None
+        said = False                    # açık cevapta metin gönderildi
         self.busy = True
         await self._run({"event": "start"})
         try:
@@ -225,6 +227,10 @@ sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
                     await self._run({"event": "done", "reply": item.reply})
                     continue
                 if isinstance(item, ToolStarted):
+                    if said:            # araç öncesi söz: Pipecat bekleyen cümleyi ancak cevap kapanınca okur
+                        said = False
+                        await self.push_frame(LLMFullResponseEndFrame())
+                        await self.push_frame(LLMFullResponseStartFrame())
                     if self._fillers is not None and tool is None:     # ilk araç: gecikmeli, cevap gelirse düşer
                         tool = asyncio.create_task(self._after(turn, item.say, self._fillers.tool_after_s))
                     continue
@@ -232,7 +238,7 @@ sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
                     await self.stop_ttfb_metrics()
                     self._stats.llm.append(_ms(start))
                     first = False
-                turn["text"] = True
+                turn["text"] = said = True
                 await self.push_frame(LLMTextFrame(item))
         except HisarError as exc:
             self._stats.errors.append(f"llm:{exc.code}")
@@ -272,8 +278,9 @@ sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
 
 class HisarTTS(TTSService):
     """Akışlı seslendirme (ADR-089 ek 4): parçalar geldiği anda çalınır. TTS ölçüsü kullanıcının beklediği süre:
-    her cevabın ilk seslendirmesinde ilk parçaya kadar (`stats.tts`); sonraki cümleler ilk çalarken üretildiğinden
-    beklemeye girmez, tamamı yük olarak `stats.tts_total`'a. Kurulumda akış yoksa (yerel) akışsız yola düşer."""
+    her cevabın (araçla bölündüyse her parçasının) ilk seslendirmesinde ilk parçaya kadar (`stats.tts`); sonraki
+    cümleler ilk çalarken üretildiğinden beklemeye girmez, tamamı yük olarak `stats.tts_total`'a. Kurulumda akış yoksa
+    (yerel) akışsız yola düşer."""
 
     def __init__(self, client: HisarClient, voice: str, stats: CallStats, sample_rate: int = 48_000) -> None:
         super().__init__(sample_rate=sample_rate, push_start_frame=True, push_stop_frames=True,
