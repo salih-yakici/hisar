@@ -670,6 +670,8 @@ POST   /assistants/{id}/eval/candidates/{cid}/dismiss → 204
   koleksiyon sohbetinde yok sayılır. Paylaşılmazsa yöneticiye yalnızca sayı (`insights.satisfaction`).
 - Adaylar owner/admin; üye `forbidden`. Kabul seti doğrular (kota); soru sette zaten varsa 409
   `eval_case_duplicate` (soruyu düzenle ya da adayı yoksay); bitmiş aday 409 `eval_candidate_closed`.
+- `GET /assistants/{id}/insights` → `evals[]`: kayıtlı taslak ya da sürümle biten son 5 koşu, en yeni önce; kaydedilmemiş
+  ayarla koşanlar ve yan yana koşunun taban kolu girmez, sayıdan da yemez (DKD).
 - `GET /assistants/{id}/insights` → `satisfaction {up, down, reasons{}, pending_candidates}`.
 
 ### Kurum SSO'su (ADR-034, owner/admin)
@@ -1051,7 +1053,8 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
 - Koşu: başlatıldığı andaki setin kopyasıyla, arka planda (portal-api süreç içi DBOS işçisi, `evaluation.eval`
   kuyruğu ve iş akışı, kiracı başına bölümlü);
   `draft` verilirse kaydedilmemiş form ayarlarıyla. Asistan başına aynı anda bir koşu; kiracı başına 24 saatte
-  `eval_runs_per_day`. Çağrılar başlatanın yetkisi ve gruplarıyla, kiracının portal anahtarıyla (ADR-009);
+  `eval_runs_per_day`; aynı kurumun eşzamanlı başlatmaları sıraya girer, sonraki bu iki kuralı öncekinin sonucuna göre
+  denetler (DKD). Çağrılar başlatanın yetkisi ve gruplarıyla, kiracının portal anahtarıyla (ADR-009);
   dakikalık asistan sınırı dolarsa işçi bekleyip devam eder.
 - Puan (soru başına): yargıç modeli (`judge` takma adı, sıcaklık 0) `correct | partial | incorrect`, kesin
   kontroller (ifadeler, kaynağa atıf, "bulunamadı"). Geçme: `correct` ve kesin kontrollerin hiçbiri başarısız
