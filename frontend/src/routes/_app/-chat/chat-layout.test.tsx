@@ -194,7 +194,7 @@ const headerNew = () =>
     .filter((b) => b.textContent?.trim() === "Yeni sohbet" && !b.closest("aside"))
 
 describe("Sohbet › başlıkta Yeni sohbet", () => {
-  it("panel kapalıyken Geçmiş'in yanında, boş sohbette pasif; panel açıkken başlıkta yok, panelde var", async () => {
+  it("panel kapalıyken Geçmiş'in yanında, boş sohbette pasif; panel açıkken başlıkta yok, panelde aynı kuralla", async () => {
     stubApi(routes())
     await renderRoute(PAGE, MEMBER)
     const history = await screen.findByRole("button", { name: "Geçmiş" })
@@ -204,7 +204,7 @@ describe("Sohbet › başlıkta Yeni sohbet", () => {
 
     await userEvent.click(history)
     const panel = screen.getByRole("complementary", { name: "Sohbet geçmişi" })
-    expect(within(panel).getByRole("button", { name: "Yeni sohbet" })).toBeEnabled()
+    expect(within(panel).getByRole("button", { name: "Yeni sohbet" })).toBeDisabled()
     expect(headerNew()).toHaveLength(0)
   })
 

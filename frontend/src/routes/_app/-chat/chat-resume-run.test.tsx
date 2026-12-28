@@ -1,6 +1,6 @@
 /** Sohbet › süren cevap, ekran gidip gelince (SSD Kabul 3, 4): soru, metin ve hata korunur; geç gelen cevap başka
  * sohbete geçmiş ekranı ele geçirmez; sonraki ileti doğru konuşmaya gider. */
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -99,6 +99,50 @@ describe("Sohbet › cevap sürerken ayrılıp dönme", () => {
     await leave(router)
     await router.navigate({ to: "/chat", search: at(X) })
     expect((await screen.findAllByText("İkinci cevap")).length).toBeGreaterThan(0)
+  })
+})
+
+describe("Sohbet › konuşması belli olan koşu", () => {
+  it("ikinci ileti sürerken ayrılıp boş sohbete giden süren soruyu görmez (yeni sohbetin yeri boşalır)", async () => {
+    const runs = stubChat(routes())
+    const { router } = await renderRoute("/chat?assistant=general", MEMBER)
+    await ask("İlk soru")
+    runs[0].finish("İlk cevap", N)
+    await waitFor(() => expect(router.state.location.search).toEqual(at(N)))
+    await ask("İkinci soru")
+    await leave(router)
+    await router.navigate({ to: "/chat", search: NEW })
+    await expectBlank()
+    expect(screen.queryByText("İkinci soru")).toBeNull()
+  })
+
+  it("açık sohbet, cevaptan sonra kayıt arka planda okunurken sökülmez", async () => {
+    let read = 0
+    const runs = stubChat(routes({ [`/conversations/${X}`]: () => (read++ === 0 ? detail(X, "İzin") : PENDING) }))
+    await renderRoute(`/chat?assistant=general&conversation=${X}`, MEMBER)
+    const box = await composer()
+    await screen.findByText("İzin cevabı")
+    await ask("İkinci soru")
+    runs[0].finish("İkinci cevap", X)
+    await screen.findByText("İkinci cevap")
+    await waitFor(() => expect(read).toBe(2))
+    await settle()
+    expect(screen.getByText("İkinci cevap")).toBeInTheDocument()
+    expect(await composer()).toBe(box)
+  })
+
+  it("ilk cevap sürerken Yeni sohbet geçmiş panelinde ve çekmecede de pasif; konuşma açılınca etkin", async () => {
+    const runs = stubChat(routes())
+    await renderRoute("/chat?assistant=general", MEMBER)
+    await ask("İlk soru")
+    await userEvent.click(screen.getByRole("button", { name: "Geçmiş" }))
+    const newIn = (el: HTMLElement) => within(el).getByRole("button", { name: "Yeni sohbet" })
+    const buttons = [newIn(screen.getByRole("complementary", { name: "Sohbet geçmişi" }))]
+    await userEvent.click(screen.getByRole("button", { name: "Geçmişi aç" }))
+    buttons.push(newIn(await screen.findByRole("dialog", { name: "Sohbetler" })))
+    buttons.forEach((b) => expect(b).toBeDisabled())
+    runs[0].finish("İlk cevap", N)
+    await waitFor(() => buttons.forEach((b) => expect(b).toBeEnabled()))
   })
 })
 

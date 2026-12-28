@@ -540,8 +540,9 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   konuşma ya da "Yeni sohbet" / asistan seçimiyle kalan boş sohbet. Adreste asistan ya da konuşma varsa adres geçerlidir.
   Sohbet açıkken menüde Sohbet'e basmak açık olanda kalır, geri tuşuna kayıt eklemez. Hatırlanan konuşma silinmişse
   (404) hata değil boş sohbet açılır; aynı konuşmaya bağlantıyla gelen hatayı görür, öteki hatalarda "Tekrar dene" çıkar
-  ve hatırlanan silinmez. Hatırlanan asistan artık yoksa varsayılan asistanın boş sohbeti açılır. Hatırlanan yalnız
-  kimliklerdir; sekme kapanınca, çıkışta ve sekmede başka kullanıcı girince silinir.
+  ve hatırlanan silinmez. Hatırlanan asistan artık yoksa varsayılan asistanın boş sohbeti açılır; koleksiyon hedefi de
+  öyle, ama konuşması duruyorsa konuşma okunur. Hatırlanan yalnız kimliklerdir; sekme kapanınca, çıkışta ve sekmede
+  başka kullanıcı girince silinir.
 - **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi (genel asistanda yok, SBN), yazma
   alanı ve altında örnek sorular; ilk iletiden sonra (ya da geçmişten açılan konuşmada) yazışma ortalı sütunda akar,
   yazma alanı alta yapışır. Yazma alanı çerçeveli kutu; içinde yalnızca ekle, mikrofon, sesli görüşme ve gönder.
@@ -564,7 +565,8 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   durumu sekmede hatırlanır (`STORAGE_KEYS.chatHistoryOpen`), yeni oturumda kapalı. Panelde **Yeni sohbet**, geçmişte
   arama ve kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
   Başlık satırında açık konuşmanın başlığı (yoksa "Yeni sohbet"). Geniş ekranda panel kapalıyken başlıkta Geçmiş'in
-  yanında **+ Yeni sohbet** (SBN): açık sohbet yoksa pasif; panel açıkken başlıkta yok (panelde var). Yazma alanında
+  yanında **+ Yeni sohbet** (SBN): açık sohbet yoksa pasif (ilk cevap sürerken de), panelde ve
+  çekmecede aynı kural; panel açıkken başlıkta yok (panelde var). Yazma alanında
   Yeni sohbet düğmesi yok; Dene ve koleksiyon sohbetinde çubuktaki Yeni sohbet. Mobilde geçmiş düğmesi ("Geçmişi aç")
   çekmeceyi açar, başlık satırında ayrıca Yeni sohbet ("+"; açık sohbet yoksa o da pasif).
   Sohbetleri yalnızca kişi görür (ADR-032).

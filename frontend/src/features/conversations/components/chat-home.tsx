@@ -96,12 +96,14 @@ export function ChatHome({
     target.kind === "collection"
       ? { value, label: t("Koleksiyon: {{name}}", { name: collectionName ?? t("Doküman asistanı") }) }
       : undefined
+  const canStartNew = conversationId !== null
   const sidebar = (
     <ChatSidebar
       onNew={() => {
         startNew()
         setDrawerOpen(false)
       }}
+      canStartNew={canStartNew}
       history={
         <ChatHistory activeId={conversationId} labelOf={labelOf} onOpen={openConversation} onCleared={startNew} />
       }
@@ -147,7 +149,7 @@ export function ChatHome({
           sidebar={sidebar}
           crumbs={[{ label: title }]}
           onNew={startNew}
-          canStartNew={conversationId !== null}
+          canStartNew={canStartNew}
         />
 
         {/* Yalnızca yazışma kayar; başlık satırı (geçmiş, yeni sohbet) ekranda kalır */}

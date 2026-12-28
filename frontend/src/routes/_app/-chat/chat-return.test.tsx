@@ -178,13 +178,16 @@ describe("Sohbet › hatırlanan artık açılamıyor", () => {
     expect(remembered()).toEqual({ assistant: "general", conversation: X })
   })
 
-  it("silinmiş asistan: konuşması varsayılana taşınmaz, hatırlanan silinir", async () => {
-    const runs = stubChat(routes())
+  it("silinmiş asistan: konuşması okunmaz, adres ve hatırlanan varsayılan asistanın boş sohbeti olur", async () => {
+    const read = vi.fn(() => detail(X, "İzin"))
+    const runs = stubChat(routes({ [`/conversations/${X}`]: read }))
     remember("a-9", X)
-    await renderRoute("/chat", MEMBER)
+    const { router } = await renderRoute("/chat", MEMBER)
     await expectBlank()
-    expect(screen.queryByText("İzin cevabı")).toBeNull()
-    expect(remembered()).toBeNull()
+    await expectSearch(router, NEW)
+    expect(router.history.length).toBe(1)
+    expect(read).not.toHaveBeenCalled()
+    expect(remembered()).toEqual({ assistant: "general", conversation: undefined })
     await ask("Yeni konu")
     expect(runs[0]).toMatchObject({ path: "/chat/stream", body: { message: "Yeni konu" } })
   })
@@ -195,6 +198,35 @@ describe("Sohbet › hatırlanan artık açılamıyor", () => {
     await renderRoute(`/chat?assistant=a-9&conversation=${X}`, MEMBER)
     expect(await screen.findByText("İzin cevabı")).toBeInTheDocument()
     expect(remembered()).toBeNull()
+  })
+
+  describe("koleksiyon hedefi", () => {
+    const COLLECTION = "collection:c-1"
+    const LISTED = [{ id: "c-1", name: "İK belgeleri" }]
+    it.each([
+      ["konuşmasıyla silinmiş koleksiyon: varsayılan asistan", X, [], "general"],
+      ["boş sohbeti hatırlanan silinmiş koleksiyon: varsayılan asistan", undefined, [], "general"],
+      ["yalnız konuşma silinmiş: koleksiyon kalır", X, LISTED, COLLECTION],
+      ["koleksiyon listesi okunamadı: koleksiyon kalır", X, apiError(500, "internal"), COLLECTION],
+    ])("%s", async (_, conversation, collections, expected) => {
+      stubApi(routes({ ...GONE, "/collections": collections }))
+      remember(COLLECTION, conversation)
+      const { router } = await renderRoute("/chat", MEMBER)
+      await expectBlank()
+      await settle()
+      expect(router.state.location.search).toEqual({ assistant: expected })
+      expect(router.history.length).toBe(1)
+      expect(remembered()).toEqual({ assistant: expected, conversation: undefined })
+    })
+
+    it("konuşması duran ama erişimi kalkan koleksiyon: konuşma okunur", async () => {
+      const over = { target_kind: "collection", target_id: "c-1", target_name: "İK belgeleri" }
+      stubApi(routes({ [`/conversations/${X}`]: detail(X, "İzin", over), "/collections": [] }))
+      remember(COLLECTION, X)
+      const { router } = await renderRoute("/chat", MEMBER)
+      expect(await screen.findByText("İzin cevabı")).toBeInTheDocument()
+      expect(router.state.location.search).toEqual({ assistant: COLLECTION, conversation: X })
+    })
   })
 
   it.each([

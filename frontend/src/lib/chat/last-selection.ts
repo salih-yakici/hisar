@@ -5,7 +5,7 @@
 import { readSession, writeSession } from "@/lib/session-state"
 import { isRecord } from "@/lib/lookup"
 
-interface ChatSelection {
+export interface ChatSelection {
   assistant?: string
   conversation?: string
 }

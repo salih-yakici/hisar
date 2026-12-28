@@ -67,9 +67,11 @@ export function useConversationChat(target: ConversationTarget, initialId: strin
   // Turlar yalnızca sohbet kurulurken okunur: önbellek geçersizse (cevap geldi, kayıt daha yeniden okunmadı) taze kayıt
   // beklenir; kurulmuş sohbet arka plandaki okumada sökülmez
   const [shownKey, setShownKey] = useState<string | null>(null)
+  // (`isInvalidated` sorgu sonucunda yok, değişince çizdirmez: taze kayıt aynıysa da bitişi `isFetching` haber verir)
   const current =
     selected === null ||
-    (!!detail.data && !queryClient.getQueryState(conversationQueryOptions(selected).queryKey)?.isInvalidated)
+    (detail.isSuccess &&
+      (!detail.isFetching || !queryClient.getQueryState(conversationQueryOptions(selected).queryKey)?.isInvalidated))
   if (current && shownKey !== chatKey) setShownKey(chatKey)
   const shown = current || shownKey === chatKey
 

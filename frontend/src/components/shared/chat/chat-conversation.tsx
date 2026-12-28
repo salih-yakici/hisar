@@ -61,8 +61,7 @@ export function ChatConversation({
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
-   * `action`: onay kartındaki karar (ADR-040; yalnızca `approvals` açık sohbette)
-   * `signal`: Durdur'da kesilir; akış biter, tur kaydedilmez */
+   * `action`: onay kartındaki karar (ADR-040; `approvals` açıkken). `signal`: Durdur'da kesilir, tur kaydedilmez */
   send: (
     messages: ChatMessageIn[],
     onProgress?: (p: ChatProgress) => void,
@@ -94,8 +93,9 @@ export function ChatConversation({
   surface?: "page" | "card"
   /** Verilirse koşu ve gönderilmemiş mesaj sekmede tutulur: başka sayfaya gidip dönünce kaldığı yerden (use-chat-run) */
   runKey?: string
-  /** Kayıtsız sohbet (taslak denemesi): bitmiş turlar da sekmede tutulur. `fresh`: yeni sohbet istendi, boş açılır */
+  /** Kayıtsız sohbet (taslak denemesi): bitmiş turlar da sekmede tutulur */
   keepTurns?: boolean
+  /** Yeni sohbet isteğinin kimliği: boş açılır (use-chat-run) */
   fresh?: string
   /** Biten koşunun konuşması (use-chat-run): çağıran etkin yapar ve adrese yazar */
   onConversation?: (id: string) => void

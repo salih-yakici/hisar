@@ -1,5 +1,4 @@
-import { useEffect } from "react"
-import { createFileRoute, redirect, useLocation, useNavigate } from "@tanstack/react-router"
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
@@ -9,12 +8,11 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { PageHeader } from "@/components/shared/page-header"
 import { loadSessionOwner } from "@/features/auth/session-owner"
 import { ChatHome } from "@/features/conversations/components/chat-home"
-import { GENERAL_VALUE } from "@/features/conversations/target"
 import { useDocumentTitle } from "@/hooks/use-document-title"
-import { rememberSelection, restoreSelection } from "@/lib/chat/last-selection"
-import { clearSession, useSessionOwner } from "@/lib/session-state"
+import { restoreSelection } from "@/lib/chat/last-selection"
 import { STORAGE_KEYS } from "@/lib/storage"
 import { useChatSetup } from "./-chat/use-chat-setup"
+import { useChatTarget } from "./-chat/use-chat-target"
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -59,28 +57,15 @@ function ChatPage() {
   useDocumentTitle(t("Sohbet"))
   const { assistant, conversation } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  const restored = useLocation({ select: (l) => l.state.restoredChat === true })
-  const owner = useSessionOwner()
   const setup = useChatSetup()
-  const settings = setup.status === "ready" ? setup.settings : undefined
-  const fallback = settings?.generalEnabled ? GENERAL_VALUE : settings?.assistants[0]?.id
-  // Kapatılmış genel asistan ya da silinmiş asistan bağlantısı: varsayılana düş
-  const known =
-    !!assistant &&
-    (assistant === GENERAL_VALUE
-      ? !!settings?.generalEnabled
-      : assistant.startsWith("collection:") || !!settings?.assistants.some((a) => a.id === assistant))
-  const value = known ? assistant : (fallback ?? GENERAL_VALUE)
-  // Ekranda açık olan hatırlanır; adresteki asistan tanınmıyorsa hatırlanan silinir (liste gelmeden karar verilmez)
-  const ready = settings !== undefined
-  useEffect(() => {
-    if (!ready || (!assistant && !conversation)) return
-    if (assistant && !known) clearSession(STORAGE_KEYS.chatLast, owner)
-    else rememberSelection(STORAGE_KEYS.chatLast, { assistant: value, conversation }, owner)
-  }, [ready, assistant, known, value, conversation, owner])
-  if (setup.status === "pending") return <LoadingSkeleton rows={4} />
+  const { value, empty, restored, settling } = useChatTarget(
+    { assistant, conversation },
+    setup.status === "ready" ? setup.settings : undefined,
+    (next) => void navigate({ search: next, state: true, replace: true })
+  )
+  if (setup.status === "pending" || (settling && setup.status !== "error")) return <LoadingSkeleton rows={4} />
   if (setup.status === "error") return <ErrorState error={setup.error} onRetry={setup.retry} />
-  if (!fallback && !assistant) {
+  if (empty) {
     return (
       <>
         <PageHeader title={t("Sohbet")} />
@@ -97,9 +82,11 @@ function ChatPage() {
       <h1 className="sr-only">{t("Sohbet")}</h1>
       <ChatHome
         value={value}
-        // Hatırlanan asistan artık yoksa konuşması varsayılan asistana taşınmaz
-        conversationId={(restored && !known ? undefined : conversation) ?? null}
-        onMissing={restored ? () => void navigate({ search: { assistant: value }, replace: true }) : undefined}
+        conversationId={conversation ?? null}
+        // Hatırlanan konuşma silinmiş: hedefin boş sohbeti (hatırlama bilgisi kalır, koleksiyon hedefi de denetlenir)
+        onMissing={
+          restored ? () => void navigate({ search: { assistant: value }, state: true, replace: true }) : undefined
+        }
         onNavigate={(next) =>
           void navigate({
             search: next,
