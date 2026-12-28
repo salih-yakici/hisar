@@ -102,7 +102,7 @@ class McpServer:
     server_name: str
     write_tools: tuple[str, ...] = ()     # kurumun onaylı yazma için açtığı araçlar (ADR-040)
     context: str | None = None            # kurumun bağlantı bilgisi (site, varsayılan proje…), talimata eklenir
-    catalog_slug: str | None = None       # katalog kartı: araç sonucu ipuçları
+    catalog_slug: str | None = None       # katalog kartı: araçların okunur adları
     identity_mode: IdentityMode = IdentityMode.TENANT
     user_server_name: str | None = None   # karma kipte yazma araçlarının sunucusu (kullanıcı kimliği)
     allowed_groups: tuple[str, ...] = ()  # kullanabilen gruplar (YT3 K9): boş = herkes; dışındakine araç verilmez
