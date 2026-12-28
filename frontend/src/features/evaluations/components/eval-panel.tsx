@@ -12,12 +12,15 @@ import { runStatusValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { formatDateTime, formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
+import { oneOf } from "@/lib/lookup"
 import { isActive } from "../api"
 import { useEvalCandidates, useEvalCases, useEvalRun, useEvalRuns, useStartEvalRun } from "../hooks/use-evaluations"
-import { changes, previousDone, score } from "../report"
-import type { EvalDraft, EvalRun, EvalTarget } from "../types"
+import { previousDone, score } from "../report"
+import { EVAL_TABS, type EvalDraft, type EvalRun, type EvalSearch, type EvalTarget } from "../types"
 import { CandidateList } from "./candidate-list"
 import { CaseEditor } from "./case-editor"
+import { ChecksBadge } from "./checks-badge"
+import { ComparePanel } from "./compare-panel"
 import { RunBar } from "./run-bar"
 import { RunResults } from "./run-results"
 import { InlineError } from "@/components/shared/inline-error"
@@ -33,20 +36,22 @@ const STATUS = enumMap(runStatusValues)<{ label: string; tone: StatusTone }>({
 
 /**
  * Asistan değerlendirmesi (ADR-024): kurumun kendi soru seti (altın cevaplar), arka planda koşu, rapor ve
- * önceki koşuyla karşılaştırma. `draft` verilirse kaydedilmemiş form ayarlarıyla koşar. Sonuç kaydı engellemez.
+ * iki koşunun karşılaştırması (IAK). `draft` verilirse kaydedilmemiş form ayarlarıyla koşar. Sonuç kaydı engellemez.
  */
 export function EvalPanel({
   assistantId,
   draft,
-  initialTab,
+  search,
+  onSearch,
   environments,
   notes,
   onRunsSettled,
 }: {
   assistantId: string
   draft: EvalDraft | null
-  /** Açılışta seçili sekme (ör. "adaylar" — istatistikten gelince) */
-  initialTab?: string
+  /** Sekme ve karşılaştırılan koşular URL'de (rota verir); sekme yoksa sonuçlar ya da soru seti */
+  search: EvalSearch
+  onSearch: (next: EvalSearch) => void
   /** Ortam sürümleri (ADR-047): varsa test / üretim sürümü de değerlendirilebilir */
   environments?: { test: number | null; production: number | null }
   /** Koşu çubuğundaki uyarılar (DAK): asistanın ayarını bilen adım verir */
@@ -59,7 +64,7 @@ export function EvalPanel({
   const runs = useEvalRuns(assistantId)
   const candidates = useEvalCandidates(assistantId)
   const [selected, setSelected] = useState<string | null>(null)
-  const [tab, setTab] = useState<string | null>(initialTab ?? null)
+  const setTab = (tab: EvalSearch["tab"]) => onSearch({ tab })
   // Adaylardan sete eklenen soru sayısı (bu oturumda): "Şimdi değerlendir" kısayolu için (ADR-036)
   const [accepted, setAccepted] = useState(0)
   const start = useStartEvalRun(assistantId)
@@ -92,7 +97,11 @@ export function EvalPanel({
   if (runs.isError) return <ErrorState error={runs.error} onRetry={() => runs.refetch()} />
   const runId = selected ?? runs.data[0]?.id ?? null
   const current = runs.data.find((r) => r.id === runId)
-  const activeTab = tab ?? (runs.data.length ? "results" : "set")
+  const hasRuns = runs.data.length > 0
+  // Koşu yokken Sonuçlar ve Geçmiş kapalı: URL'den gelse de soru seti açılır
+  const activeTab =
+    search.tab && (hasRuns || !["results", "history"].includes(search.tab)) ? search.tab : hasRuns ? "results" : "set"
+  const cannotStart = start.isPending || (runs.data[0] != null && isActive(runs.data[0]))
   return (
     <section aria-labelledby="evaluation-title" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -119,11 +128,16 @@ export function EvalPanel({
         environments={environments}
         notes={notes}
       />
-      <Tabs value={activeTab} onValueChange={setTab} className="gap-4">
-        <TabsList>
+      <Tabs
+        value={activeTab}
+        onValueChange={(next) => oneOf(EVAL_TABS, next) && setTab(next)}
+        className="min-w-0 gap-4"
+      >
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="results" disabled={!current}>
             {t("Sonuçlar")}
           </TabsTrigger>
+          <TabsTrigger value="compare">{t("Karşılaştır")}</TabsTrigger>
           <TabsTrigger value="set">{t("Soru seti ({{count}})", { count: cases.data.length })}</TabsTrigger>
           <TabsTrigger value="history" disabled={!runs.data.length}>
             {t("Geçmiş")}
@@ -133,7 +147,26 @@ export function EvalPanel({
           </TabsTrigger>
         </TabsList>
         <TabsContent value="results">
-          {current && <RunReport assistantId={assistantId} run={current} runs={runs.data} />}
+          {current && (
+            <RunReport
+              assistantId={assistantId}
+              run={current}
+              runs={runs.data}
+              onCompare={(base) => onSearch({ tab: "compare", base, other: current.id })}
+            />
+          )}
+        </TabsContent>
+        <TabsContent value="compare">
+          <ComparePanel
+            assistantId={assistantId}
+            runs={runs.data}
+            selected={search}
+            onSelect={onSearch}
+            hasCases={cases.data.length > 0}
+            onAddCases={() => setTab("set")}
+            onStart={startRun}
+            startDisabled={cannotStart}
+          />
         </TabsContent>
         <TabsContent value="set">
           <CaseEditor
@@ -154,11 +187,7 @@ export function EvalPanel({
                   count: accepted,
                 })}
               </span>
-              <Button
-                size="sm"
-                onClick={() => void startRun()}
-                disabled={start.isPending || (runs.data[0] != null && isActive(runs.data[0]))}
-              >
+              <Button size="sm" onClick={() => void startRun()} disabled={cannotStart}>
                 <PlayIcon aria-hidden /> {start.isPending ? t("Başlatılıyor…") : t("Şimdi değerlendir")}
               </Button>
             </div>
@@ -187,15 +216,23 @@ export function EvalPanel({
   )
 }
 
-function RunReport({ assistantId, run, runs }: { assistantId: string; run: EvalRun; runs: EvalRun[] }) {
+function RunReport({
+  assistantId,
+  run,
+  runs,
+  onCompare,
+}: {
+  assistantId: string
+  run: EvalRun
+  runs: EvalRun[]
+  onCompare: (base: string) => void
+}) {
   const { t } = useTranslation()
   const detail = useEvalRun(assistantId, run.id)
-  const previous = previousDone(runs, run)
-  const before = useEvalRun(assistantId, previous?.id ?? null)
+  const previous = run.status === "done" ? previousDone(runs, run) : undefined
   if (detail.isPending) return <LoadingSkeleton rows={3} />
   if (detail.isError) return <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
   const d = detail.data
-  const delta = previous && d.run.status === "done" ? score(d.run) - score(previous) : null
   const status = STATUS[d.run.status]
   return (
     <div className="flex flex-col gap-4">
@@ -222,12 +259,13 @@ function RunReport({ assistantId, run, runs }: { assistantId: string; run: EvalR
                 : t("Üretim v{{v}}", { v: d.run.version })}
             </StatusBadge>
           )}
-          {delta != null && delta !== 0 && (
-            <StatusBadge tone={delta > 0 ? "success" : "danger"}>
-              {t("önceki koşuya göre {{delta}}", {
-                delta: `${delta > 0 ? "+" : ""}${Math.round(delta * 100)}`,
-              })}
-            </StatusBadge>
+          {previous && (
+            <>
+              <ChecksBadge assistantId={assistantId} base={previous.id} other={run.id} />
+              <Button type="button" variant="outline" size="sm" onClick={() => onCompare(previous.id)}>
+                {t("Karşılaştır")}
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -241,7 +279,7 @@ function RunReport({ assistantId, run, runs }: { assistantId: string; run: EvalR
           "Yerel geliştirmede aynı model hem cevaplar hem yargılar; sonuçları önizleme say. Sunucuda yargıç ayrı yapılandırılır."
         )}
       </p>
-      <RunResults results={d.results} changes={changes(d.results, before.data?.results)} />
+      <RunResults results={d.results} />
     </div>
   )
 }

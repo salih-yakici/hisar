@@ -2,12 +2,30 @@
 from __future__ import annotations
 
 import random
+from contextlib import asynccontextmanager
 from dataclasses import replace
+from types import SimpleNamespace
+from typing import Any
+from uuid import uuid4
 
 import pytest
 
-from modules.evaluation.contract import CaseResult, Criterion, Decision, EvalCase, MockSpec, UndecidedReason, Verdict
+from hisar_core.identity import Actor, Principal, Role
+from modules.evaluation.contract import (
+    CaseResult,
+    Criterion,
+    Decision,
+    EvalAssistant,
+    EvalCase,
+    MockSpec,
+    RunActor,
+    RunStatus,
+    UndecidedReason,
+    Verdict,
+)
 from modules.evaluation.domain.comparison import Arm, compare, sign_test
+from modules.evaluation.services.evaluation_service import EvaluationService
+from tests.contracts.evaluation.fakes import EvalWorld, FakeEvalStore
 
 CASE = EvalCase("Soru?", "Cevap", ("ifade",))
 
@@ -66,6 +84,11 @@ def test_five_and_six_differing_questions(wins, decision):
     assert (c.questions[0].checks.base, c.questions[0].checks.other, c.questions[0].checks.trials) == (0, 1, 1)
     _, back = _compare(other, base)
     assert back[Criterion.CHECKS].decision is (Decision.WORSE if wins == 6 else Decision.UNCLEAR)
+
+
+def test_exactly_six_questions_are_enough():
+    checks = _compare(_arm(["0"] * 6), _arm(["1"] * 6))[1][Criterion.CHECKS]
+    assert (checks.questions, checks.decision, checks.reason) == (6, Decision.BETTER, None)
 
 
 def test_same_behaviour_with_one_and_three_repeats_stays_under_five_percent():
@@ -174,6 +197,14 @@ def test_small_but_steady_cost_change(factor, decision):
     assert rows[Criterion.TOKENS].decision is rows[Criterion.DURATION].decision is decision
 
 
+@pytest.mark.parametrize(("new", "decision"), [
+    (950, Decision.BETTER),                  # tam %5: sınır karara dahil
+    (1051, Decision.WORSE)])                 # yeni / eski %5,1; ters oran (eski / yeni) %4,9 olurdu
+def test_minimum_change_is_measured_as_new_over_old(new, decision):
+    rows = _compare(_costs([1000] * 20), _costs([new] * 20), together=True)[1]
+    assert rows[Criterion.TOKENS].decision is rows[Criterion.DURATION].decision is decision
+
+
 def test_minimum_change_counts_equal_questions():
     """13 soruda %50 artış, 14 soruda eşit: test karar verir ama eşitler dahil oranın ortancası 1'dir."""
     same = [10] * 7 + [5000] * 7
@@ -200,3 +231,30 @@ def test_duration_is_decided_only_side_by_side():
     assert (late[Criterion.DURATION].base, late[Criterion.DURATION].other) == (1000, 2000)
     assert late[Criterion.TOKENS].decision is Decision.WORSE
     assert _compare(base, other, together=True)[1][Criterion.DURATION].decision is Decision.WORSE
+
+
+@pytest.mark.parametrize(("prints", "same"), [((None, None), False), (("iz", None), False), (("iz", "iz"), True)])
+async def test_runs_without_fingerprint_are_not_the_same_settings(prints, same):
+    """Parmak izi olmayan eski koşuların ayarı bilinmez: "aynı ayar" denmez, karar verilir."""
+    tenant, assistant = uuid4(), uuid4()
+    store = FakeEvalStore(EvalWorld(), tenant)
+    runs = []
+    for mark, print_ in zip(("0", "1"), prints, strict=True):
+        arm = _arm([mark] * 6)
+        run = await store.create_run(assistant, RunActor("kc-1", "owner", ()), arm.cases, None, print_)
+        for result in arm.results:
+            await store.add_result(run, result)
+        await store.set_status(run, RunStatus.DONE)
+        runs.append(run)
+
+    async def get(_):
+        return EvalAssistant(assistant, (), None, None, None)
+
+    @asynccontextmanager
+    async def scope(_):
+        yield SimpleNamespace(evals=store, assistants=SimpleNamespace(get=get))
+    unused: Any = None                                         # karşılaştırma dosya, model ve doküman kullanmaz
+    service = EvaluationService(scope, unused, unused, unused, "portal-api")
+    c = await service.compare(Principal(tenant, Actor.USER, "kc-1", Role.OWNER), assistant, *runs)
+    checks = next(r for r in c.criteria if r.criterion is Criterion.CHECKS)
+    assert (c.same_settings, checks.decision) == (same, Decision.NOT_DECIDED if same else Decision.BETTER)

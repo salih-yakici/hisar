@@ -432,6 +432,13 @@ Başlat düğmesinin altında uyarı (DAK): asistanda ya da doğrudan alt asista
 kurulumda açıksa "Web aramaları gerçek yapılır ve aylık haktan düşer.". Alt asistanın ayarı asistan listesindeki
 taslağından okunur: tanımını göremeyen kişiye ve daha derindeki alt asistan için uyarı çıkmaz; ağ sunucuda yine
 kapalıdır.
+**Karşılaştır** sekmesi (IAK): biten iki koşu seçilir (varsayılan son iki; seçim ve sekme URL'de `tab`, `base` eski,
+`other` yeni). Ölçüt tablosu: kesin kontroller, genel puan (yargıç doğrulanana kadar karar yok), cevap süresi (koşular
+farklı zamanda yapıldığı için karar yok), token. Fark ve karar sunucudan gelir (`eval/compare`), ekran hesap yapmaz;
+şanstan ayırt edilemeyen fark "Fark belirsiz", karar yoksa nedeni satırda. Hesaba girmeyen sorular, ortak tekrar, az
+kesin kontrol ve aynı ayar (yalnız puan satırları) üstte yazılır. Altta soru soru geçen sayısı: farklı sonuç verenler
+önce, renksiz. Sonuçlar'da önceki biten koşuya göre yalnız kesin kontrollerin rozeti ("Kesin kontrollerde: fark
+belirsiz"; karar yoksa çıkmaz) ve "Karşılaştır" düğmesi; soru satırında "düzeldi / bozuldu" yazılmaz.
 ⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Sesli dene** · **API ile kullan**
 (model adı, curl — anahtar `FABREON_API_KEY` değişkeninden; Playground bağlantısı) · **Sitene göm** · **Sürümler**. Ayrı
 deneme sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑤ ve ⑥ yalnızca "oluşturduktan sonra

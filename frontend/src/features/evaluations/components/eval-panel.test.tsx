@@ -37,7 +37,7 @@ async function renderPanel(statuses: string[], notes?: ReactNode) {
   const settled = vi.fn()
   render(
     <QueryClientProvider client={client}>
-      <EvalPanel assistantId="a1" draft={null} notes={notes} onRunsSettled={settled} />
+      <EvalPanel assistantId="a1" draft={null} search={{}} onSearch={vi.fn()} notes={notes} onRunsSettled={settled} />
     </QueryClientProvider>
   )
   await screen.findByRole("heading", { name: "Değerlendirme" })

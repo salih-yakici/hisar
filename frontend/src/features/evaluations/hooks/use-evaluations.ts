@@ -6,6 +6,7 @@ import {
   candidatesQueryOptions,
   dismissCandidate,
   casesQueryOptions,
+  compareQueryOptions,
   evalKeys,
   importCases,
   recordCase,
@@ -21,6 +22,12 @@ export const useEvalCases = (assistantId: string) => useQuery(casesQueryOptions(
 export const useEvalRuns = (assistantId: string) => useQuery(runsQueryOptions(assistantId))
 export const useEvalRun = (assistantId: string, runId: string | null) =>
   useQuery({ ...runQueryOptions(assistantId, runId ?? ""), enabled: !!runId })
+/** Aynı koşu ya da eksik taraf sorulmaz. */
+export const useEvalComparison = (assistantId: string, baseRun: string | undefined, otherRun: string | undefined) =>
+  useQuery({
+    ...compareQueryOptions(assistantId, baseRun ?? "", otherRun ?? ""),
+    enabled: !!baseRun && !!otherRun && baseRun !== otherRun,
+  })
 
 export function useUpdateEvalCases(assistantId: string) {
   const queryClient = useQueryClient()

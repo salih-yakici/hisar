@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
@@ -8,7 +7,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Switch } from "@/components/ui/switch"
 import { k } from "@/lib/i18n"
 import { problemLabel } from "@/lib/problems"
-import { usedWebSearch, type Change } from "../report"
+import { usedWebSearch } from "../report"
 import type { EvalResult } from "../types"
 import { formatSeconds } from "@/lib/format"
 import { lookup } from "@/lib/lookup"
@@ -20,8 +19,8 @@ const VERDICT = {
   error: { label: k("Hata"), tone: "neutral" },
 } as const
 
-/** Soru başına sonuç: karar, önceki koşuya göre değişim; açılınca beklenen ↔ verilen, gerekçe, kontroller. */
-export function RunResults({ results, changes }: { results: EvalResult[]; changes: Map<number, Change> }) {
+/** Soru başına sonuç: karar; açılınca beklenen ↔ verilen, gerekçe, kontroller. */
+export function RunResults({ results }: { results: EvalResult[] }) {
   const { t } = useTranslation()
   const [onlyFailing, setOnlyFailing] = useState(false)
   const shown = onlyFailing ? results.filter((r) => !r.passed) : results
@@ -51,12 +50,7 @@ export function RunResults({ results, changes }: { results: EvalResult[]; change
       ) : (
         <ol className="flex flex-col divide-y rounded-lg border bg-card" aria-label={t("Sonuçlar")}>
           {shown.map((r) => (
-            <ResultRow
-              key={`${r.position}-${r.attempt ?? 0}`}
-              result={r}
-              change={(r.attempt ?? 0) === 0 ? changes.get(r.position) : undefined}
-              rate={rates.get(r.position)}
-            />
+            <ResultRow key={`${r.position}-${r.attempt ?? 0}`} result={r} rate={rates.get(r.position)} />
           ))}
         </ol>
       )}
@@ -64,15 +58,7 @@ export function RunResults({ results, changes }: { results: EvalResult[]; change
   )
 }
 
-function ResultRow({
-  result: r,
-  change,
-  rate,
-}: {
-  result: EvalResult
-  change?: Change
-  rate?: { passed: number; total: number }
-}) {
+function ResultRow({ result: r, rate }: { result: EvalResult; rate?: { passed: number; total: number } }) {
   const { t } = useTranslation()
   const verdict = lookup(VERDICT, r.verdict) ?? VERDICT.error
   const checks = [
@@ -108,18 +94,6 @@ function ResultRow({
                     : `${rate.passed}/${rate.total}`}
                 </StatusBadge>
               )}
-            </span>
-          )}
-          {change === "improved" && (
-            <span className="flex items-center gap-0.5 text-xs text-success">
-              <ArrowUpIcon aria-hidden className="size-3.5" />
-              {t("düzeldi")}
-            </span>
-          )}
-          {change === "regressed" && (
-            <span className="flex items-center gap-0.5 text-xs text-destructive">
-              <ArrowDownIcon aria-hidden className="size-3.5" />
-              {t("bozuldu")}
             </span>
           )}
         </summary>

@@ -6,6 +6,8 @@ export const EVALUATION_ERRORS: Record<string, string> = {
   eval_set_empty: k("Değerlendirme seti boş. Önce soru ekleyip kaydet."),
   eval_run_active: k("Bu asistan için bir değerlendirme zaten sürüyor. Bitmesini bekle ya da durdur."),
   eval_run_limit_reached: k("Günlük değerlendirme sınırına ulaşıldı. Yarın tekrar dene ya da destekle iletişime geç."),
+  eval_run_not_done: k("Yalnızca biten değerlendirmeler karşılaştırılır. Koşunun bitmesini bekle."),
+  eval_compare_same_run: k("Karşılaştırmak için iki farklı koşu seç."),
   eval_no_documents: k("Asistanın bağlı koleksiyonlarında hazır doküman yok. Önce doküman yükle ve asistana bağla."),
   eval_no_text: k(
     "Bağlı dokümanlarda soru çıkarmaya yetecek metin yok. Daha ayrıntılı bir doküman bağla ya da soruları elle ekle."

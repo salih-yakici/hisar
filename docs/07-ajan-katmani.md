@@ -108,6 +108,8 @@ varsayımı gözden geçirip bir kez yeniden denemeyi söyler.
 **İzin katmanı ve kesintili çalıştırma (H2, ADR-044).** `domain/policy.py` her araç çağrısına karar verir
 (allow / approve / dry_run / deny). Onay gereken yazmada çalıştırma `interrupt` ile durur, durum kendi
 `PgCheckpointSaver`'ımızda (RLS); karar gelince aynı thread sürer. Önizleme ve değerlendirmede yazma kuru çalışır.
+Form taslağı (kaydedilmemiş tanım) yalnızca değerlendirme kanalında yazma aracı alır, kuru; portal "Dene" sohbetinde
+almaz (`draft_write_allowed`, IAK 0b). Böylece form ölçümü kayıtlı asistanınkiyle aynı araçları görür.
 
 **Adım şeffaflığı (H1).** Bağlı sistem adımında girdinin tamamı (değer ≤ 200 karakter, en çok 10 alan) ve sonuç
 özeti (`count`, `empty`) kullanıcının kendi adımında — portal ve API; gömülü pencerede girdi yok. Loglanmaz, koşu
