@@ -47,3 +47,14 @@ async def test_upsert_keeps_single_row(app_sessions, tenants):
         n = (await s.execute(text("SELECT count(*) FROM limits WHERE key = 'agent_max_turns'"))).scalar()
     assert n == 1
     assert await _get(app_sessions, acme, Limit.AGENT_MAX_TURNS) == 5
+
+
+async def test_override_of_a_removed_key_is_ignored(app_sessions, tenants):
+    """Katalogdan kalkan anahtarın kurum değeri (AHD 22d, `retrieval_router_timeout_s`) okumayı bozmaz: göç gerekmez."""
+    acme = tenants["acme"]["tenant"]
+    async with tenant_session(app_sessions, acme) as s:
+        await s.execute(text("INSERT INTO limits (tenant_id, key, value, updated_by) VALUES "
+                             "(:t, 'retrieval_router_timeout_s', 9, 'test')"), {"t": acme})
+        await LimitsService(DEFAULTS, PgLimitStore(s)).change(acme, Limit.CONTEXT_CHUNKS, 5, "test", "a")
+        overrides = await PgLimitStore(s).overrides(acme)
+    assert overrides[Limit.CONTEXT_CHUNKS] == 5 and "retrieval_router_timeout_s" not in {k.value for k in overrides}
