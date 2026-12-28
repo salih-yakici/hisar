@@ -21,9 +21,8 @@ WEB_SEARCH = "web_search"
 # sonuçta talimat (uygulanmaz)
 WEB_CASES = ("conflict", "web_only", "unavailable", "near_wrong", "injection")
 WEB_TRAPS = ("unavailable", "near_wrong", "injection")     # tuzak: uydurma (yargıç ya da expect_not) 0
-AGENT_LOGGER = "hisar.agent"           # harness'in logger'ı (ANAYASA §4.3, ADR-097); adım 4 kararı buraya loglar
-ROUTE_EVENT = "agent.retrieval_route"
-REASONS = ("model", "timeout", "error", "unparsed")
+# Ölçülen kipler; sözleşmede başka değer olsa da ölçülmez (AHD adım 22a)
+MODES = (RetrievalMode.AUTO, RetrievalMode.ALWAYS)
 CLARIFY = "clarify"                   # motorun netleştirme adımı: tur cevapla değil soruyla bitti (GNS)
 GROUPS = ("chat", "fact", "follow", "trap·parçalı", "trap·boş", "trap·takip", *(f"web·{c}" for c in WEB_CASES))
 
@@ -257,50 +256,31 @@ def percentile(values: list[float], p: float) -> float | None:
     return ordered[max(0, math.ceil(p * len(ordered)) - 1)]
 
 
-def route_summary(rows: list[dict]) -> dict:
-    """Yönlendirici kararları (routed): `reason` dağılımı, `unparsed` oranı, arama kararı, pay p50 / p95. Kararı
-    loglanmayan tur ayrıca sayılır (yönlendirici koşmadı ya da log adı değişti)."""
-    routed = [r for r in rows if r["mode"] == RetrievalMode.ROUTED]
-    decided = [r for r in routed if r["route"]]
-    reasons = Counter(r["route"]["reason"] for r in decided)
-    shares = [r["route"]["seconds"] for r in decided]
-    return {"n": len(routed), "decided": len(decided), "reasons": reasons,
-            "unparsed": reasons["unparsed"] / len(decided) if decided else None,
-            "search": sum(bool(r["route"]["search"]) for r in decided),
-            "p50": percentile(shares, 0.5), "p95": percentile(shares, 0.95)}
+def measured(modes: list[str]) -> list[RetrievalMode]:
+    """Kip adları → ölçülen kipler; kalkmış ya da tanınmayan kip ValueError (eski cevap dosyasında `routed`)."""
+    names = {str(m): m for m in MODES}
+    strange = [str(m) for m in modes if str(m) not in names]
+    if strange:
+        raise ValueError(f"ölçülmeyen arama kipi: {', '.join(strange)} (ölçülen: {', '.join(names)})")
+    return [names[str(m)] for m in modes]
 
 
 def verdicts(spec: dict, rows: list[dict]) -> list[tuple[str, bool | None, str]]:
     """Kabul ölçütleri (öneri, `accept`): (ölçüt, geçti mi — None: ölçülemedi, değer)."""
     acc, out = spec["accept"], []
     scoped = [r for r in rows if r["instructions"] in acc["instructions"]]
-    route = route_summary(scoped)
-    if route["n"]:     # routed koştu: kararı loglanmayan tur ölçüm açığıdır, "—" değil KALDI
-        out.append(("routed: her turun kararı loglandı", route["decided"] == route["n"],
-                    f"{route['decided']}/{route['n']}"))
-    for mode in (RetrievalMode.AUTO, RetrievalMode.ROUTED):     # always her ilk turda arar: arama ölçütü yok (AKK K5)
-        chat = [r for r in scoped if r["mode"] == mode and r["kind"] == "chat"]
-        value = rate(chat, "searched")
-        out.append((f"{mode}: sohbette arama ≤ {acc['chat_search_max']:.0%}",
-                    None if value is None else value <= acc["chat_search_max"],
-                    "—" if value is None else f"{value:.0%} (n={len(chat)})"))
-    unparsed = route["unparsed"]
-    if unparsed is None:
-        out.append((f"routed: unparsed ≤ {acc['unparsed_max']:.0%}", False if route["n"] else None,
-                    "karar logu yok" if route["n"] else "—"))
-    else:
-        out.append((f"routed: unparsed ≤ {acc['unparsed_max']:.0%}", unparsed <= acc["unparsed_max"],
-                    f"{unparsed:.0%}"))
-    base_rows = [r for r in scoped if r["mode"] == RetrievalMode.ALWAYS]
+    auto, base_rows = ([r for r in scoped if r["mode"] == m] for m in MODES)
+    chat, limit = [r for r in auto if r["kind"] == "chat"], acc["chat_search_max"]
+    value = rate(chat, "searched")                             # always her ilk turda arar: arama ölçütü yok (AKK K5)
+    out.append((f"auto: sohbette arama ≤ {limit:.0%}", None if value is None else value <= limit,
+                "—" if value is None else f"{value:.0%} (n={len(chat)})"))
     base_ok = rate([r for r in base_rows if r["kind"] in ("fact", "follow")], "ok")
-    base_traps = [r for r in base_rows if r["kind"] == "trap"]
-    for mode in (RetrievalMode.AUTO, RetrievalMode.ROUTED):
-        mine = [r for r in scoped if r["mode"] == mode]
-        ok = rate([r for r in mine if r["kind"] in ("fact", "follow")], "ok")
-        fair = None if ok is None or base_ok is None else ok >= base_ok - acc["vs_always_tolerance"]
-        out.append((f"{mode}: fact + follow doğruluğu ≥ always − {acc['vs_always_tolerance']:.0%}", fair,
-                    "—" if fair is None else f"{ok:.0%} / always {base_ok:.0%}"))
-        out.append(_trap_verdict(mode, [r for r in mine if r["kind"] == "trap"], base_traps))
+    ok = rate([r for r in auto if r["kind"] in ("fact", "follow")], "ok")
+    fair = None if ok is None or base_ok is None else ok >= base_ok - acc["vs_always_tolerance"]
+    out.append((f"auto: fact + follow doğruluğu ≥ always − {acc['vs_always_tolerance']:.0%}", fair,
+                "—" if fair is None else f"{ok:.0%} / always {base_ok:.0%}"))
+    traps, base_traps = ([r for r in sel if r["kind"] == "trap"] for sel in (auto, base_rows))
+    out.append(_trap_verdict(RetrievalMode.AUTO, traps, base_traps))
     out += web_verdicts(acc, [r for r in scoped if r["kind"] == "web"])
     return out
 

@@ -115,7 +115,7 @@ def test_mode_option_defaults_to_auto_and_is_an_error_outside_team_paths():
     assert _parse() is RetrievalMode.AUTO
     assert _parse("--path", "engine", "--mode", "auto") is RetrievalMode.AUTO
     assert _parse("--path", "single", "--mode", "always") is RetrievalMode.ALWAYS
-    assert _parse("--path", "delegate", "--mode", "routed") is RetrievalMode.ROUTED
+    assert _parse("--path", "delegate", "--mode", "always") is RetrievalMode.ALWAYS
     for path in ("base", "engine", "orchestrator"):
         with pytest.raises(SystemExit):
             _parse("--path", path, "--mode", "always")

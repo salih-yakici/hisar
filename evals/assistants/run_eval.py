@@ -43,7 +43,7 @@ REFUSAL = ("bulunamadı", "bulamadım", "bulunmamaktadır", "bulunmuyor", "yer a
            "bahsedilmemektedir", "geçmiyor", "geçmemektedir", "içermiyor", "içermemektedir", "mevcut değil")
 DOCUMENT_READS = ("search_documents", "get_document")      # "arama koştu" (RM K6)
 SEARCH_KINDS = ("fact", "calc", "refuse")                  # aramadan cevap kusur
-MODES = ("auto", "routed", "always")                       # asistanın arama kipi (yayındaki sürümden, AKK K8)
+MODES = ("auto", "always")                                 # asistanın arama kipi (yayındaki sürümden, AKK K8)
 
 
 
@@ -168,7 +168,7 @@ def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode
         "avg_seconds": round(sum(r["seconds"] for r in results) / len(results), 1) if results else 0,
     }
     full = len(results) == len(spec["scenarios"])
-    # Sohbet kapısı yalnızca ön kararı olan kipte (auto, routed): always her ilk turda arar
+    # Sohbet kapısı yalnızca auto'da: always her ilk turda arar
     chat_gate = mode != "always" and summary["chat"] is not None
     summary["verified"] = bool(full and summary["score"] >= spec["pass_threshold"]
                                and (summary["refusal"] or 0) >= spec["refuse_threshold"]

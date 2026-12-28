@@ -26,16 +26,16 @@ Harcama kurumun takımına yazılır. (Agent Protocol uçları dışarı açıl�
 **Arama ölçütü (RM):** `fact`, `calc` ve `refuse`'da adımlarda doküman araması ya da okuması (`search_documents`,
 `get_document`) olmalı; aramadan verilen cevap kusurdur (rapor satırı "Aramadan cevap"). `chat` senaryosunda (selam,
 teşekkür, biçim isteği, genel yazma) arama yok, kaynak yok; oranı `chat_threshold`'u geçmeli
-(rozet kapısı yalnızca `auto` / `routed`'da; `always`'te her ilk turda arandığı için bilgi satırı). Genel başarı
+(rozet kapısı yalnızca `auto`'da; `always`'te her ilk turda arandığı için bilgi satırı). Genel başarı
 sohbet senaryoları hariç hesaplanır; "Kapsam dışında uydurmama" yalnızca reddi ölçer, arama şartı "Aramadan cevap"
 satırındadır.
-Asistanın arama kipi (`auto` / `routed` / `always`) portalda seçilir; ölçümler arasında TL değiştirip yayınlar (RM K7).
+Asistanın arama kipi (`auto` / `always`) portalda seçilir; ölçümler arasında TL değiştirip yayınlar (RM K7).
 Kip elle verilmez, asistanın **yayındaki sürümünden** okunur (AKK K8, K9; ölçülen, `/v1/chat/completions`'ın koştuğu
 sürümdür): betik başta `<EVAL_COMPOSE> exec -T portal-api python -m apps.ops_api.cli eval-mode <şablon>` koşar, anahtarı
 stdin'den verir (komut satırında, ortamda ya da logda sır yok). `EVAL_COMPOSE`'u `make eval-assistant` verir; yoksa,
 asistan yoksa ya da yayında değilse betik koşuya başlamadan açık hatayla durur (önce `make eval-setup`). Rapor adı
 `<tarih>-<şablon>-<kip>.md`, Langfuse koşu adı `<tarih>-<şablon>-<kip>`. Rozet kapısı okunan kiple çalışır.
-Kipin kendisi, yönlendiricinin `reason` dağılımı ve şablon talimatı ekseni bileşen yolunda ölçülür:
+Kipin kendisi ve şablon talimatı ekseni bileşen yolunda ölçülür:
 `evals/patterns/run_retrieval.py` (gerçek motor, sahte arama; set `evals/patterns/scenarios_retrieval.yaml`,
 yerelde yalnızca `--dry-run`).
 

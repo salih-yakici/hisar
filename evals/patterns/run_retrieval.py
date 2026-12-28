@@ -4,12 +4,10 @@ kip × talimat × senaryo × tekrar.
 
 Ölçülen: sohbette arama oranı (hedef 0); bilgi ve takip sorusunda arama oranı (aramadan cevap
 kusur) ve doğruluk; tuzakta uydurma (yargıç `judge` rolü, gerekçesiyle; yargıç da yanılır, rapor metni gösterir);
-süre (yönlendirici payı ayrı), jeton; yönlendiricinin `reason` dağılımı, `unparsed` oranı ayrı satır. "Şablon
-talimatlı asistan × chat" ayrı tablo (şart 4).
+süre, jeton. Kipler `auto` ve `always`. "Şablon talimatlı asistan × chat" ayrı tablo (şart 4); belge asistanının bilgi
+ve takip sorusundaki arama oranı talimat başına ayrı tablo.
 
-Yönlendirici kararı motorun kendi logundan (`hisar.agent` › `agent.retrieval_route`, içeriksiz) okunur; payı = turun
-başından karar loguna geçen süre (yaklaşık). Deney sıralı koşar
-(`experiments.run`, `max_concurrency=1`); paralel koşulursa RouteLog'un tur eşlemesi bozulur. Ölçüm sunucuda güçlü
+Deney sıralı koşar (`experiments.run`, `max_concurrency=1`). Ölçüm sunucuda güçlü
 modelle (TL, sonda); yerelde yalnızca `--dry-run` (set yüklenir, ağ yok). Önkoşul: `make up`, infra/.env içinde
 LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`); özet
 evals/reports/<tarih>-patterns-retrieval.md, öğe sonuçları yanında `.json` (gerileme tabanı, `regression.py`),
@@ -37,12 +35,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import logging
 import os
 import re
 import subprocess
 import sys
-import time
 import uuid
 from collections import Counter
 from collections.abc import AsyncIterator
@@ -70,10 +66,10 @@ from retrieval_general import PROFILE_KEYS, profile_problems, skill_lines
 from retrieval_report import report
 from retrieval_scoring import (
     KINDS,
-    ROUTE_EVENT,
     WEB_CASES,
     group,
     judged,
+    measured,
     score,
     source,
     unread,
@@ -227,27 +223,10 @@ def matrix(spec: dict, modes: list[str], names: list[str], n: int = 0, *, web: b
 
 
 def _modes(ins: dict, modes: list[str]) -> list[RetrievalMode]:
-    return [RetrievalMode(m) for m in ins["modes"]] if ins.get("modes") else list(modes)
+    return measured(ins.get("modes") or modes)
 
 
 # --- koşu ---
-
-class RouteLog(logging.Handler):
-    """Motorun yönlendirici (`agent.retrieval_route` → `last`) logunu turla eşler; search, reason — içeriksiz."""
-
-    def __init__(self) -> None:
-        super().__init__(logging.INFO)
-        self.started, self.last = 0.0, None
-
-    def turn(self, _index: int) -> None:
-        self.started, self.last = time.time(), None
-
-    def emit(self, record: logging.LogRecord) -> None:
-        if record.msg == ROUTE_EVENT:
-            self.last = {"search": bool(getattr(record, "search", True)),
-                         "reason": str(getattr(record, "reason", "")),
-                         "seconds": round(record.created - self.started, 2)}
-
 
 async def _judge(http, key: str, judge: str, evidence: str, answer: str,
                  today: date | None = None) -> list[str] | None:
@@ -267,7 +246,7 @@ async def _judge(http, key: str, judge: str, evidence: str, answer: str,
 def _parse(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("-r", type=int, default=3, help="tekrar sayısı")
-    ap.add_argument("--mode", default="auto,routed,always", help="kipler, virgülle")
+    ap.add_argument("--mode", default="auto,always", help="kipler, virgülle")
     ap.add_argument("--instructions", default="", help="talimatlar, virgülle (boş: hepsi)")
     ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n senaryo (hızlı deneme)")
     ap.add_argument("--dry-run", action="store_true", help="seti yükle ve doğrula; model çağrısı yok")
@@ -328,7 +307,7 @@ def row(res: experiments.Result, rep: int, run: str = "") -> dict:
     return {**score(sc, out), "id": res.item["id"], "kind": sc["kind"], "case": sc.get("case"), "rep": rep,
             "mode": res.item["mode"],
             "instructions": res.item["instructions"], "answer": out["answer"], "seconds": out["seconds"],
-            "tokens": out["tokens"], "route": out["route"], "group": group(sc),
+            "tokens": out["tokens"], "group": group(sc),
             "claims": out["claims"], "error": out["error"], "judged": judged(sc), "fabricated": bool(out["claims"]),
             "plan_log": out.get("plan_log"), "out": out, "answer_id": answer_id(run, res.item["id"], rep),
             "plan_mode": out.get("plan_mode"), "planned": bool(out.get("planned")),
@@ -361,15 +340,11 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
                    context: int, on_repeat=None, thinking: reasoning_dim.Thinking = reasoning_dim.PLAIN,
                    tail: str = "", limits: engine_bench.LimitsSource = patterns_eval.LIMITS,
                    ) -> tuple[list[dict], list[str]]:
-    """Her tekrar bir Langfuse deneyi (sıralı); yönlendirici logu koşu boyunca dinlenir, logger seviyesi sonda eski
-    hâline döner. Motor ya da yargıç HTTP hatası satıra `error` olarak yazılır, koşu sürer.
+    """Her tekrar bir Langfuse deneyi (sıralı). Motor ya da yargıç HTTP hatası satıra `error` olarak yazılır, koşu
+    sürer.
     `on_repeat(rows, urls, tekrar)` her tekrardan sonra (ara rapor); `tail`: Langfuse koşu adının eki
     (düşünme seviyesi, araç hakkı); `limits`: motorun sınırları."""
     corpus = sections()
-    route_log, logger = RouteLog(), logging.getLogger("hisar.agent")    # = AGENT_LOGGER (sabit ad, test_logging)
-    level = logger.level
-    logger.setLevel(logging.INFO)
-    logger.addHandler(route_log)
 
     async def task(item: dict) -> dict:
         today = datetime.now(UTC).date().isoformat()        # yargı sonra yinelenirse de bu gün
@@ -384,53 +359,44 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
 
     async def attempt(item: dict, http: httpx.AsyncClient, trace: judging.ToolTrace, decided: plan_log.Turns) -> dict:
         sc = item["scenario"]
-        out, route, claims = {**EMPTY_OUT, "error": None}, None, None    # yargısız satırda claims None
-
-        def on_turn(index: int) -> None:
-            route_log.turn(index)
-            decided.turn(index)
+        out, claims = {**EMPTY_OUT, "error": None}, None    # yargısız satırda claims None
         try:
             ins = spec["instructions"][item["instructions"]]
             out = await engine_bench.run_retrieval(
                 http, key, model, context, limits, ins.get("text", ""), item["mode"],
-                [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=on_turn,
+                [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=decided.turn,
                 web=[t.get("web") for t in sc["turns"]] if sc["kind"] == "web" else None,
                 profile=profile_of(ins), thinking=thinking, corpus=corpus)
-            route = route_log.last
         except httpx.HTTPError as exc:   # geçit dışı ağ hatası (geçit hataları AppError: engine_bench `error`)
-            return {**out, "error": type(exc).__name__, "route": route, "claims": None, "evidence": ""}
+            return {**out, "error": type(exc).__name__, "claims": None, "evidence": ""}
         out["evidence"] = source({**out, "trace": trace.steps()})
         if out["error"]:                 # motor hatası (turN:kod): yargılanmaz, satırda görünür
-            return {**out, "route": route, "claims": None}
+            return {**out, "claims": None}
         if judged(sc) and out["answer"].strip():
             try:
                 claims = await _judge(http, key, judge, out["evidence"], out["answer"])
             except (httpx.HTTPError, ValueError, KeyError) as exc:     # yargıç düştü: satırda görünür
                 out = {**out, "error": f"judge:{type(exc).__name__}"}
-        return {**out, "route": route, "claims": claims}
+        return {**out, "claims": claims}
 
     rows: list[dict] = []
     urls: list[str] = []
     run = uuid.uuid4().hex[:8]
-    try:
-        for rep in range(1, repeats + 1):
-            count = iter(range(1, len(items) + 1))
+    for rep in range(1, repeats + 1):
+        count = iter(range(1, len(items) + 1))
 
-            def progress(res: experiments.Result, rep: int = rep, count=count) -> None:
-                print(f"[{rep}/{repeats} {next(count):3}/{len(items)}] {res.item['id']} "
-                      f"{'GEÇTİ' if res.scores['ok'] else 'KALDI'} ({res.output['seconds']:.0f} sn)", flush=True)
+        def progress(res: experiments.Result, rep: int = rep, count=count) -> None:
+            print(f"[{rep}/{repeats} {next(count):3}/{len(items)}] {res.item['id']} "
+                  f"{'GEÇTİ' if res.scores['ok'] else 'KALDI'} ({res.output['seconds']:.0f} sn)", flush=True)
 
-            with plan_log.listening():
-                done, url = await experiments.run(retrieval_store.KIND, "Arama kipi (RM, sahte arama)",
-                                                  experiments.run_name(f"retrieval{tail}-{rep}"), items, task,
-                                                  [_evaluate], progress)
-            urls += [url] if url else []
-            rows += [row(res, rep, run) for res in done]
-            if on_repeat:
-                on_repeat(rows, urls, rep)
-    finally:
-        logger.removeHandler(route_log)
-        logger.setLevel(level)
+        with plan_log.listening():
+            done, url = await experiments.run(retrieval_store.KIND, "Arama kipi (RM, sahte arama)",
+                                              experiments.run_name(f"retrieval{tail}-{rep}"), items, task,
+                                              [_evaluate], progress)
+        urls += [url] if url else []
+        rows += [row(res, rep, run) for res in done]
+        if on_repeat:
+            on_repeat(rows, urls, rep)
     return rows, urls
 
 
@@ -530,7 +496,7 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
     if args.rejudge:
         return await _rejudge_all(spec, args.rejudge, args.only)
     try:
-        modes = [RetrievalMode(m.strip()) for m in args.mode.split(",") if m.strip()]
+        modes = measured([m.strip() for m in args.mode.split(",") if m.strip()])
         levels = reasoning_dim.levels(args.reasoning)
     except ValueError as exc:
         print(exc, file=sys.stderr)

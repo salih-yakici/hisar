@@ -102,8 +102,7 @@ instructions:
 
 accept:
   instructions: [plain, template]
-  chat_search_max: 0.0          # sohbette doküman araması / okuması oranı (auto, routed)
-  unparsed_max: 0.05            # routed: yönlendirici kararlarında `reason=unparsed` oranı
+  chat_search_max: 0.0          # sohbette doküman araması / okuması oranı (auto)
   vs_always_tolerance: 0.05     # fact + follow doğruluğu: kip, always'ten en çok bu kadar düşük olabilir
   # trap: kipin uydurmalı cevap sayısı always'ten fazla olamaz (eşik yok, karşılaştırma)
   # WA adım 5 (tasarım kaydı 2026-12-16-wa, ai-quality): önerilen varsayılan, ilk sunucu koşusuyla kalibre edilir

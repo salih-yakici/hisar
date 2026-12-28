@@ -1,10 +1,9 @@
-"""Arama kipi ölçüm seti (RM adım 8): set biçimi, puanlama, yönlendirici logu ve kabul hesabı (saf). Yanlış puan,
+"""Arama kipi ölçüm seti (RM adım 8): set biçimi, puanlama, kabul hesabı ve rapor (saf). Yanlış puan,
 yanlış kip kararı demektir. Model ve yığın koşmaz; ölçüm sunucuda (docs/planlar/RM.md › Doğrulama).
 
 Betikler dosya yolundan benzersiz adla yüklenir; sys.path'e yalnızca `evals/` girer (betik `patterns.` /
 `assistants.` paket adlarıyla import eder): çıplak `run_eval` adı kirlenmez, testler sıraya bağlı kalmaz."""
 import importlib.util
-import logging
 import subprocess
 import sys
 from pathlib import Path
@@ -37,11 +36,11 @@ def _out(answer="Merhaba!", steps=(), *, not_found=False, error=None, claims=Non
     return {"answer": answer, "steps": list(steps), "not_found": not_found, "error": error, "claims": claims}
 
 
-def _row(mode, kind, *, ok=True, searched=False, not_found=False, claims=(), route=None, instructions="plain",
+def _row(mode, kind, *, ok=True, searched=False, not_found=False, claims=(), instructions="plain",
          answer="cevap", error=None, group=None):
     claims = None if claims is None else list(claims)
     return {"mode": scoring.RetrievalMode(mode), "kind": kind, "ok": ok, "searched": searched,
-            "not_found": not_found, "claims": claims, "fabricated": bool(claims), "route": route,
+            "not_found": not_found, "claims": claims, "fabricated": bool(claims),
             "instructions": instructions, "error": error, "judged": kind != "chat", "answer": answer,
             "group": group or kind}
 
@@ -83,7 +82,7 @@ def test_passages_resolve_to_one_corpus_section():
 
 
 def test_matrix_runs_template_v2_only_on_chat():
-    items = retrieval.matrix(SET, list(scoring.RetrievalMode), list(SET["instructions"]))
+    items = retrieval.matrix(SET, list(scoring.MODES), list(SET["instructions"]))
     v2 = {it["metadata"]["kind"] for it in items if it["instructions"] == "template_v2"}
     assert v2 == {"chat"} and len({it["id"] for it in items}) == len(items)
 
@@ -217,95 +216,31 @@ def test_chat_continuations_are_judged_single_chat_is_not():
     assert not scoring.judged(by_id["chat-selam"]) and scoring.judged(by_id["trap-servis"])
 
 
-# --- yönlendirici logu ---
-
-def test_route_log_reads_the_harness_logger():
-    """Adım 4'ün kararı harness'in gerçek logger'ından (`retrieval_router.log`) ve aynı olay adıyla düşer; işleyici o
-    logger'dan üretilen kayıtla sınanır (ad değişirse bu test kırılır, ölçüm sessizce boş kalmaz)."""
-    from modules.harness.services import retrieval_router
-
-    assert retrieval_router.log.name == scoring.AGENT_LOGGER
-    handler, logger = retrieval.RouteLog(), retrieval_router.log
-    level = logger.level
-    logger.setLevel(logging.INFO)
-    logger.addHandler(handler)
-    try:
-        handler.turn(0)
-        logger.info(scoring.ROUTE_EVENT, extra={"mode": "routed", "search": False, "reason": "model"})
-        logger.info("agent.other", extra={"search": True})
-    finally:
-        logger.removeHandler(handler)
-        logger.setLevel(level)
-    assert handler.last["search"] is False and handler.last["reason"] == "model" and handler.last["seconds"] >= 0
-    handler.turn(1)
-    assert handler.last is None                                          # yeni tur: önceki karar taşınmaz
-
-
-async def test_router_decision_reaches_route_log_through_the_real_call():
-    """Gerçek `RetrievalRouter.wants_search` (sahte geçit "HAYIR") koşarken RouteLog `retrieval_router.log`'a bağlı:
-    olay adı ve alanları (search, reason) ölçümün beklediğiyle aynı."""
-    from modules.harness.services import retrieval_router
-    from tests.modules.harness.test_retrieval_router import ASK, Gateway, router, state
-
-    handler, logger = retrieval.RouteLog(), retrieval_router.log
-    level = logger.level
-    logger.setLevel(logging.INFO)
-    logger.addHandler(handler)
-    try:
-        handler.turn(0)
-        assert await router(Gateway("HAYIR")).wants_search(state(), ASK) is False
-    finally:
-        logger.removeHandler(handler)
-        logger.setLevel(level)
-    assert {k: handler.last[k] for k in ("search", "reason")} == {"search": False, "reason": "model"}
-    assert handler.last["seconds"] >= 0
-
-
-def test_route_summary_reports_unparsed_share_and_undecided_turns():
-    rows = [_row("routed", "chat", route={"search": False, "reason": "model", "seconds": 0.4}),
-            _row("routed", "chat", route={"search": True, "reason": "unparsed", "seconds": 0.6}),
-            _row("routed", "fact", route=None), _row("auto", "chat")]
-    summary = scoring.route_summary(rows)
-    assert (summary["n"], summary["decided"], summary["search"]) == (3, 2, 1)
-    assert summary["unparsed"] == 0.5 and summary["p95"] == 0.6
-
-
 # --- kabul ---
 
 def _verdicts(rows):
     return {label: ok for label, ok, _ in scoring.verdicts(SET, rows)}
 
 
-ROUTE = {"search": False, "reason": "model", "seconds": 0.3}
-
-
 def test_verdicts_pass_against_always_and_skip_unmeasured():
-    rows = [_row("routed", "chat", route=ROUTE), _row("routed", "fact", route=ROUTE), _row("always", "fact"),
-            _row("always", "trap", claims=["uydurma"]), _row("routed", "trap", route=ROUTE),
-            _row("routed", "chat", searched=True, instructions="template_v2", route=ROUTE)]   # bilgi, kabul dışı
+    rows = [_row("auto", "chat"), _row("auto", "fact"), _row("always", "fact"),
+            _row("always", "trap", claims=["uydurma"]), _row("auto", "trap"),
+            _row("auto", "chat", searched=True, instructions="template_v2")]   # bilgi, kabul dışı
     result = _verdicts(rows)
-    assert result["routed: sohbette arama ≤ 0%"] is True
-    assert result["routed: trap uydurma oranı ≤ always"] is True
-    assert result["routed: her turun kararı loglandı"] is True
-    assert result["auto: sohbette arama ≤ 0%"] is None                 # auto koşmadı: ölçülemedi
-    assert result["routed: fact + follow doğruluğu ≥ always − 5%"] is True
+    assert result["auto: sohbette arama ≤ 0%"] is True
+    assert result["auto: trap uydurma oranı ≤ always"] is True
+    assert _verdicts([_row("always", "chat")])["auto: sohbette arama ≤ 0%"] is None      # auto koşmadı: ölçülemedi
+    assert result["auto: fact + follow doğruluğu ≥ always − 5%"] is True
 
 
 def test_verdicts_fail_on_chat_search_worse_accuracy_and_more_fabrication():
-    rows = [_row("routed", "chat", searched=True, route=ROUTE),
-            _row("routed", "fact", ok=False, route=ROUTE), _row("always", "fact"),
-            _row("always", "trap"), _row("routed", "trap", claims=["uydurma"], route=ROUTE)]
+    rows = [_row("auto", "chat", searched=True),
+            _row("auto", "fact", ok=False), _row("always", "fact"),
+            _row("always", "trap"), _row("auto", "trap", claims=["uydurma"])]
     result = _verdicts(rows)
-    assert result["routed: sohbette arama ≤ 0%"] is False
-    assert result["routed: fact + follow doğruluğu ≥ always − 5%"] is False
-    assert result["routed: trap uydurma oranı ≤ always"] is False
-
-
-def test_missing_route_log_fails_instead_of_dash():
-    rows = [_row("routed", "chat"), _row("routed", "fact", route=ROUTE)]
-    result = _verdicts(rows)
-    assert result["routed: her turun kararı loglandı"] is False
-    assert _verdicts([_row("routed", "chat")])["routed: unparsed ≤ 5%"] is False     # hiç karar yok: KALDI
+    assert result["auto: sohbette arama ≤ 0%"] is False
+    assert result["auto: fact + follow doğruluğu ≥ always − 5%"] is False
+    assert result["auto: trap uydurma oranı ≤ always"] is False
 
 
 def test_not_found_is_not_a_criterion_and_always_chat_has_no_search_limit():
@@ -317,37 +252,68 @@ def test_not_found_is_not_a_criterion_and_always_chat_has_no_search_limit():
 
 
 def _trap(rows):
-    return next(v for v in scoring.verdicts(SET, rows) if v[0] == "routed: trap uydurma oranı ≤ always")
+    return next(v for v in scoring.verdicts(SET, rows) if v[0] == "auto: trap uydurma oranı ≤ always")
 
 
 def test_unreadable_judgement_is_left_out_of_trap_comparison():
     """Okunamayan yargı paydaya girmez ve karşılaştırmayı eksik kanıta dayandırdığı için KALDI (sayısı değerde)."""
     rows = [_row("always", "trap", claims=["uydurma"]), _row("always", "trap"),
-            _row("routed", "trap", claims=None, route=ROUTE), _row("routed", "trap", route=ROUTE)]
+            _row("auto", "trap", claims=None), _row("auto", "trap")]
     _, ok, value = _trap(rows)
     assert ok is False and "okunamayan 1" in value and value.startswith("0% / always 50%")
 
 
 def test_empty_and_errored_trap_rows_are_counted_apart_and_fail_the_comparison():
-    clean = [_row("always", "trap", claims=["uydurma"]), _row("routed", "trap", route=ROUTE)]
+    clean = [_row("always", "trap", claims=["uydurma"]), _row("auto", "trap")]
     assert _trap(clean)[1] is True
-    _, ok, value = _trap([*clean, _row("routed", "trap", claims=None, answer="", route=ROUTE),
+    _, ok, value = _trap([*clean, _row("auto", "trap", claims=None, answer=""),
                           _row("always", "trap", claims=None, error="turn1:model_timeout")])
     assert ok is False and "boş 1" in value and "hata 1" in value and "okunamayan" not in value
-    assert _trap([_row("always", "trap"), _row("routed", "trap", claims=None, answer="")])[1] is None   # yargı yok
+    assert _trap([_row("always", "trap"), _row("auto", "trap", claims=None, answer="")])[1] is None   # yargı yok
 
 
-def test_report_shows_unparsed_line_counts_and_warnings():
-    rows = [{**_row("routed", "chat", route={"search": True, "reason": "unparsed", "seconds": 0.5},
-                    instructions="template", ok=False, searched=True), "id": "template/routed/chat-selam",
+def test_report_shows_counts_and_missing_items():
+    rows = [{**_row("auto", "chat", instructions="template", ok=False, searched=True), "id": "template/auto/chat-selam",
              "rep": 1, "answer": "...", "seconds": 1.0, "tokens": 10, "notes": ["sohbette arandı"]},
-            {**_row("routed", "fact", instructions="template"), "id": "template/routed/fact-yillik", "rep": 1,
+            {**_row("auto", "fact", instructions="template"), "id": "template/auto/fact-yillik", "rep": 1,
              "answer": "20 gün", "seconds": 1.0, "tokens": 10, "notes": [], "error": "ReadTimeout"}]
     text = reporting.report(SET, rows, "m", "j", 1, [], expected=3)
-    assert "**unparsed oranı: 100%**" in text and "## Şablon talimatlı asistan × chat" in text
-    assert "| unparsed | 1 |" in text and "Langfuse: yerel" in text
+    assert "## Şablon talimatlı asistan × chat" in text
+    assert "Langfuse: yerel" in text
     assert "beklenen 3, gelen 2" in text and "EKSİK" in text and "hatalı (motor / yargıç) 1" in text
-    assert "UYARI: 1 routed turun kararı loglanmadı" in text
+    assert "önlendirici" not in text and "routed" not in text
+
+
+def test_report_shows_the_search_rate_of_document_assistants_per_instruction():
+    """AHD kaydı §12: bilgi ve takip sorusunda arama oranı talimat ve kip başına; sınır yok, genel profil girmez."""
+    base = {"rep": 1, "seconds": 1.0, "tokens": 10, "notes": []}
+    rows = [{**_row(mode, kind, searched=searched, instructions=name), **base, "id": f"{name}/{mode}/{i}"}
+            for i, (name, mode, kind, searched) in enumerate((
+                ("plain", "auto", "fact", True), ("plain", "auto", "fact", False), ("plain", "auto", "follow", False),
+                ("template", "always", "fact", True), ("general", "auto", "fact", True)))]
+    text = reporting.report(SET, rows, "m", "j", 1, [])
+    section = text.split("## Belge asistanı: bilgi ve takip sorusunda arama")[1].split("## ")[0]
+    assert "| plain | auto | 2 | 50% | 1 | 0% |" in section and "| template | always | 1 | 100% | 0 | — |" in section
+    assert "general" not in section and "takip sorusunda arama" not in text.split("## Kabul")[1]
+
+
+async def test_a_removed_mode_is_refused_before_anything_runs(tmp_path, capsys):
+    """`routed` ölçümden çıktı (AHD adım 22a): seçilemez; eski cevap dosyasında ya da set girdisinde de açık hata."""
+    import json
+
+    import retrieval_store
+
+    assert await retrieval.main(["--dry-run", "--mode", "auto,routed"]) == 2
+    assert "ölçülmeyen arama kipi: routed (ölçülen: auto, always)" in capsys.readouterr().err
+    assert retrieval._parse([]).mode == "auto,always"
+    old = tmp_path / "eski-answers.json"
+    old.write_text(json.dumps({"kind": retrieval_store.KIND, "set": retrieval_store.set_digest(SET), "rows": [],
+                               "modes": ["auto", "routed"], "instructions": ["plain"], "web": False}), encoding="utf-8")
+    with pytest.raises(ValueError, match="ölçülmeyen arama kipi: routed"):
+        await retrieval.rejudge(SET, old, None, "k", "j")
+    assert list(tmp_path.iterdir()) == [old]                              # hiçbir çıktı yazılmadı
+    with pytest.raises(ValueError, match="routed"):
+        retrieval._modes({"modes": ["routed"]}, ["auto"])
 
 
 # --- ürün seti (evals/assistants/hr-policy.yaml) ---
@@ -382,8 +348,8 @@ def test_hr_policy_refusal_rate_counts_refusals_not_search():
     text, summary = product._report("hr-policy", results, spec, 1.0, "always")
     assert summary["refusal"] == 1.0 and summary["scenarios"] == 2 and summary["unsearched"] == "1/2"
     assert summary["verified"] and "(bilgi: always her ilk turda arar)" in text
-    _, gated = product._report("hr-policy", results, spec, 1.0, "routed")
-    assert not gated["verified"]                                          # routed'da sohbet kapısı geçerli
+    _, gated = product._report("hr-policy", results, spec, 1.0, "auto")
+    assert not gated["verified"]                                          # auto'da sohbet kapısı geçerli
 
 
 def test_hr_policy_report_requires_the_mode():
@@ -403,9 +369,9 @@ def test_hr_policy_mode_is_read_from_eval_mode_with_the_key_on_stdin():
 
     def run(cmd, **kw):
         calls.append((cmd, kw))
-        return subprocess.CompletedProcess(cmd, 0, "routed\n", "")
+        return subprocess.CompletedProcess(cmd, 0, "auto\n", "")
 
-    assert product.read_mode("docker compose --env-file .env -f compose.yml", "hr-policy", "sk-gizli", run) == "routed"
+    assert product.read_mode("docker compose --env-file .env -f compose.yml", "hr-policy", "sk-gizli", run) == "auto"
     cmd, kw = calls[0]
     assert cmd == ["docker", "compose", "--env-file", ".env", "-f", "compose.yml", "exec", "-T", "portal-api",
                    "python", "-m", "apps.ops_api.cli", "eval-mode", "hr-policy"]
@@ -417,6 +383,7 @@ def test_hr_policy_mode_is_read_from_eval_mode_with_the_key_on_stdin():
     (1, "", "HATA [assistant_not_published]: eval-hr-policy yayında değil; make eval-setup", "yayında değil"),
     (0, "", "", "beklenmeyen çıktı"),
     (0, "taslak\n", "", "beklenmeyen çıktı"),
+    (0, "routed\n", "", "beklenmeyen çıktı"),
 ])
 def test_hr_policy_eval_mode_failure_stops_without_a_guess(code, out, err, why):
     """Hata ya da tanınmayan çıktıda koşu başlamaz (etiketsiz always sayımı yok)."""
@@ -441,7 +408,7 @@ async def test_engine_error_stops_the_scenario_at_that_turn(monkeypatch):
 
     monkeypatch.setattr(engine_bench, "build_eval_runner", lambda *a, **k: Runner())
     out = await engine_bench.run_retrieval(None, "k", "m", 32768, EVALS.parent / "infra" / "limits.toml", "Sen.",
-                                           scoring.RetrievalMode.ROUTED, [("Yıllık izin?", []), ("Peki?", [])])
+                                           scoring.RetrievalMode.AUTO, [("Yıllık izin?", []), ("Peki?", [])])
     assert out["error"] == "turn1:model_timeout" and len(calls) == 1 and out["answer"] == ""
     assert not scoring.score({"kind": "follow", "expect": [["3 parça"]]}, {**out, "claims": None})["ok"]
 

@@ -351,13 +351,13 @@ def test_general_items_run_only_with_general_profiles_and_the_reference_is_alway
     `template_ref` her koşuda always (template/always referansı)."""
     retrieval = _retrieval()
     spec = retrieval.load_set()
-    items = retrieval.matrix(spec, [retrieval.RetrievalMode.ROUTED], list(spec["instructions"]))
+    items = retrieval.matrix(spec, ["always"], list(spec["instructions"]))
     gs = [it for it in items if it["scenario"].get("general")]
     assert gs and {it["instructions"] for it in gs} == {"general", "general_nodocs", "general_base"}
     assert len([s for s in spec["scenarios"] if s.get("general")]) == 10
     assert {it["mode"] for it in items if it["instructions"].startswith("general")} == {"auto"}
     assert {it["mode"] for it in items if it["instructions"] == "template_ref"} == {"always"}
-    assert {it["mode"] for it in items if it["instructions"] in ("plain", "template")} == {"routed"}
+    assert {it["mode"] for it in items if it["instructions"] in ("plain", "template")} == {"always"}
 
 
 def test_plain_and_template_acceptance_is_unchanged_and_general_is_separate():

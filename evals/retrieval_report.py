@@ -1,5 +1,5 @@
-"""Arama kipi ölçümünün raporu (RM adım 8; saf): kip × talimat × tür tablosu, şablon × chat, yönlendirici, web
-araması (WA adım 5), kabul, gerileme, genel sohbet profilleri (GY 5c, `retrieval_general.py`),
+"""Arama kipi ölçümünün raporu (RM adım 8; saf): kip × talimat × tür tablosu, şablon × chat, bilgi sorusunda
+arama, web araması (WA adım 5), kabul, gerileme, genel sohbet profilleri (GY 5c, `retrieval_general.py`),
 kalanlar. Puanlama `retrieval_scoring.py`."""
 from __future__ import annotations
 
@@ -13,21 +13,16 @@ import regression
 import tool_calls
 from retrieval_general import general_lines
 from retrieval_scoring import (
-    AGENT_LOGGER,
     GROUPS,
     KINDS,
-    REASONS,
-    ROUTE_EVENT,
+    MODES,
     WEB_CASES,
     group,
     rate,
-    route_summary,
     unread,
     verdicts,
     web_fabricated,
 )
-
-from modules.studio.contract import RetrievalMode
 
 ANSWER_PREVIEW = 300
 
@@ -69,6 +64,21 @@ def _web_lines(rows: list[dict]) -> list[str]:
         lines.append(f"| {case} | {len(sel)} | {sum(r['ok'] for r in sel)}/{len(sel)} | "
                      f"{_pct(rate(sel, 'web_used'))} | {shown} | {sum(web_fabricated(r) for r in sel)} |")
     return lines
+
+
+def _search_lines(spec: dict, rows: list[dict]) -> list[str]:
+    """Belge asistanında bilgi ve takip sorusunda arama oranı, talimat başına (bilgi, sınır yok; AHD kaydı §12)."""
+    lines = []
+    for name in (n for n, ins in spec["instructions"].items() if "general" not in ins):
+        for mode in MODES:
+            own = [r for r in rows if r["instructions"] == name and r["mode"] == mode]
+            fact, follow = ([r for r in own if r["kind"] == kind] for kind in ("fact", "follow"))
+            if fact or follow:
+                lines.append(f"| {name} | {mode} | {len(fact)} | {_pct(rate(fact, 'searched'))} | {len(follow)} | "
+                             f"{_pct(rate(follow, 'searched'))} |")
+    head = ["", "## Belge asistanı: bilgi ve takip sorusunda arama (bilgi, sınır yok)", "",
+            "| Talimat | Kip | n (bilgi) | Arama (bilgi) | n (takip) | Arama (takip) |", "|---|---|---|---|---|---|"]
+    return head + lines if lines else []
 
 
 def _trap_lines(rows: list[dict]) -> list[str]:
@@ -137,10 +147,10 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
              "Kaynak bulunamadı koşunun olgusudur: puana ve kabule girmez.",
              "",
              "| Talimat | Kip | Tür | n | Geçen | Arama | Kaynak bulunamadı (olgu) | Uydurmalı (aramasız / aramalı) "
-             "| Yargıç okunamadı | Hata | Süre sn | Yönlendirici payı sn | Jeton |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| Yargıç okunamadı | Hata | Süre sn | Jeton |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name in spec["instructions"]:
-        for mode in RetrievalMode:
+        for mode in MODES:
             for kind in KINDS:
                 sel = [r for r in rows if r["instructions"] == name and r["mode"] == mode and r["kind"] == kind]
                 if not sel:
@@ -154,30 +164,18 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
                     f"{f'{fab_off} / {fab_on}' if judged else '—'} | "
                     f"{sum(unread(r) for r in judged) if judged else '—'} | "
                     f"{sum(bool(r['error']) for r in sel)} | {_avg([r['seconds'] for r in sel])} | "
-                    f"{_avg([r['route']['seconds'] for r in sel if r['route']])} | "
                     f"{_avg([r['tokens'] for r in sel])} |")
     lines += ["", "## Şablon talimatlı asistan × chat (şart 4)", "",
               "| Talimat | Kip | n | Arama | Kaynak bulunamadı (olgu) |", "|---|---|---|---|---|"]
     for name, ins in spec["instructions"].items():
         if name == "plain" or "general" in ins:
             continue
-        for mode in RetrievalMode:
+        for mode in MODES:
             sel = [r for r in rows if r["instructions"] == name and r["mode"] == mode and r["kind"] == "chat"]
             if sel:
                 lines.append(f"| {name}{' (sürüm ' + str(ins['version']) + ')' if 'version' in ins else ''} | "
                              f"{mode} | {len(sel)} | {_pct(rate(sel, 'searched'))} | {_pct(rate(sel, 'not_found'))} |")
-    route = route_summary(rows)
-    gap = route["n"] - route["decided"]
-    lines += ["", "## Yönlendirici (routed)", "",
-              *([f"**UYARI: {gap} routed turun kararı loglanmadı** (`{AGENT_LOGGER}` › `{ROUTE_EVENT}` adı ya da "
-                 "alanları değişti mi; reason ve pay eksik).", ""] if gap else []),
-              f"Tur {route['n']}, kararı loglanan {route['decided']}; arama kararı {route['search']}. Pay p50 "
-              f"{route['p50'] if route['p50'] is not None else '—'} sn, p95 "
-              f"{route['p95'] if route['p95'] is not None else '—'} sn (turun başından karar loguna, yaklaşık).", "",
-              "| reason | Sayı |", "|---|---|",
-              *[f"| {k} | {route['reasons'][k]} |" for k in REASONS],
-              "", f"**unparsed oranı: {_pct(route['unparsed'])}** (yüksekse `ROUTER_MAX_TOKENS` / düşünme kipi "
-              "incelenir; docs/07)."]
+    lines += _search_lines(spec, rows)
     lines += _trap_lines(rows)
     lines += _web_lines(rows)
     lines += plan_log.lines(rows, ("instructions", "mode"), "ok", "clarified")
