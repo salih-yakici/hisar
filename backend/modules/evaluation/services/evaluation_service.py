@@ -267,6 +267,7 @@ async def _require_startable(unit: EvalUnit, assistant_id: UUID, cases: list[Eva
                              cost: int) -> None:
     if not cases:
         raise AppError("eval_set_empty", 422, "Önce değerlendirme setine soru ekle")
+    await unit.evals.lock_starts()                # iki sayım ile yeni satırın arasına başka başlatma girmesin
     if await unit.evals.active_run(assistant_id):
         raise AppError("eval_run_active", 409, "Bu asistan için bir değerlendirme zaten sürüyor")
     limits = await unit.limits()

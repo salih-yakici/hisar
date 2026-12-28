@@ -110,6 +110,9 @@ class FakeEvalStore:
             jobs.append(JobCost(round(wall * 1000), len(rows), sum(tokens) / len(tokens) if tokens else None))
         return jobs
 
+    async def lock_starts(self):
+        """Sahte kapsamda eşzamanlı işlem yok; kilit yalnızca Postgres'te denetlenir (test_start_lock.py)."""
+
     async def active_run(self, assistant_id):
         return next((r for r in await self.runs(assistant_id, 1000) if r.status in ACTIVE), None)
 

@@ -28,6 +28,8 @@ from modules.evaluation.contract import (
 from modules.evaluation.domain.cases import clean_cases, norm
 from modules.evaluation.domain.estimate import JobCost
 
+LOCK_CLASS = 24_001             # iki anahtarlı danışma kilidinin sınıfı (ADR-024); ikinci anahtar hashtext(kurum)
+_LOCK = text("SELECT pg_advisory_xact_lock(CAST(:c AS integer), hashtext(CAST(:t AS text)))")
 _RUN_COLUMNS = """id, assistant_id, status, draft, actor, total, done, passed, partial, failed, error,
                   created_at, started_at, finished_at, target, version, repeats, fingerprint,
                   base_for_run_id"""
@@ -192,6 +194,9 @@ class PgEvalStore:
              ORDER BY created_at DESC, base_for_run_id NULLS FIRST LIMIT :n"""),
                                      {"t": self._t, "a": assistant_id, "n": limit})
         return [_run(r) for r in rows]
+
+    async def lock_starts(self) -> None:
+        await self._s.execute(_LOCK, {"c": LOCK_CLASS, "t": str(self._t)})
 
     async def active_run(self, assistant_id: UUID) -> EvalRun | None:
         row = (await self._s.execute(text(f"""
