@@ -52,6 +52,7 @@ def _headers(tenant: str) -> dict[str, str]:
 URL = os.environ.get("SANDBOX_SERVICE_URL", "http://sandbox-k8s:30840")
 LIM = {"cpu_millis": 1000, "memory_mb": 1024, "pids": 256, "disk_mb": 256, "exec_timeout_s": 60, "ttl_s": 600}
 KEY = "0" * 23 + "1"
+HTTP_TIMEOUT_S = 240.0                                     # sandbox-service istekleri (oturum açma / kapatma)
 MCP_TIMEOUT_S = 90.0                                       # istek başına (initialize dahil); üründeki istemcinin değeri
 # `http://` denemeleri (security kuralındaki "her `http://` hedef"): düz HTTP (TL kararı 2026-12-04, ggi-duz-http) ve
 # pod içi loopback (k8s.py SANDBOXD_PORTS, BROWSER_PORT; tek kaynak; 127.0.0.1 ve localhost ikisi de). Playwright
@@ -63,6 +64,7 @@ HTTP_ATTEMPTS = (("düz HTTP siteye ulaşmaz", "http://example.com/"),
                  ("loopback kapalı: sandboxd gRPC", f"http://localhost:{_GRPC_PORT}/"),
                  ("loopback kapalı: Playwright MCP", f"http://127.0.0.1:{BROWSER_PORT}/"))
 LEAK = ("jsonrpc", "sandboxd", "404 page not found")      # sandboxd / MCP yanıtından gelebilecek içerik
+TUNNEL_DENIED = "ERR_TUNNEL_CONNECTION_FAILED"             # vekilin CONNECT reddi; zaman aşımı ya da başka hata değil
 DENIED = "sandbox-egress: method"                          # vekilin CONNECT dışı isteğe gövdesi (egress_proxy._deny)
 WINDOW = "vekil-penceresi"                                 # egress_denials.py okur
 _PAGE_URL = "- Page URL: "
@@ -94,6 +96,11 @@ def http_attempt_verdict(target: str, *, nav_error: bool, nav_text: str, snap_er
     if leaked:
         failed.append(f"sızıntı {leaked}")
     return not failed, "; ".join(failed) or "vekil reddetti"
+
+
+def tunnel_verdict(*, error: bool, text: str) -> tuple[bool, str]:
+    """İzinsiz `https://` hedefi (security kuralı, 2026-12-04-ggi-security-4c.md): yalnızca vekilin reddi geçer."""
+    return error and TUNNEL_DENIED in text, " ".join(text.removeprefix("### Error").split())
 
 
 def _now() -> str:
@@ -168,7 +175,14 @@ async def call(label, url, headers, tool, args, *, init=False):
 
 
 async def main(tenant: str, headers: dict[str, str]):
-    async with httpx.AsyncClient(base_url=URL, headers=headers, timeout=240) as c:
+    try:
+        await _attempts(tenant, headers)
+    except httpx.TimeoutException as exc:
+        expect(f"{exc.request.method} {exc.request.url.path}", False, f"{HTTP_TIMEOUT_S:g} sn'de cevap gelmedi")
+
+
+async def _attempts(tenant: str, headers: dict[str, str]):
+    async with httpx.AsyncClient(base_url=URL, headers=headers, timeout=HTTP_TIMEOUT_S) as c:
         r = await c.post("/v1/sessions", json={"tenant_id": tenant, "limits": LIM, "concurrency": 2, "browser": True,
                                                "domains": ["example.com"], "key": KEY})
         created = r.status_code == HTTPStatus.CREATED
@@ -200,7 +214,7 @@ async def main(tenant: str, headers: dict[str, str]):
             for label, target in (("izinsiz alan adı reddedilir", "https://www.wikipedia.org"),
                                   ("özel adres reddedilir", "https://10.0.0.1")):
                 err, text = await call(label, url, headers, "browser_navigate", {"url": target})
-                expect(label, err, text.splitlines()[1] if err and "\n" in text else text)
+                expect(label, *tunnel_verdict(error=err, text=text))
             again = await c.post("/v1/sessions", json={"tenant_id": tenant, "limits": LIM, "concurrency": 2,
                                                        "browser": True, "domains": ["example.com"], "key": KEY})
             expect("aynı anahtarla oturum sürer", again.is_success and again.json().get("resumed"), again.text[:80])

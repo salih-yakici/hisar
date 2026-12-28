@@ -285,7 +285,7 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   `infra/sandbox/egress_denials.py` deneme penceresinde kurumun iki vekil kopyasındaki `egress.denied reason=method`
   sayısının deneme sayısından az olmadığını `kubectl logs` ile sayar (okunamazsa sapma);
   tarayıcıya giden her istek en çok 90 sn cevap bekler, aşılırsa takılan adımın adı `SAPMA` satırında yazar, denetim
-  orada durur ve oturum kapatılır (DKD);
+  orada durur ve oturum kapatılır (DKD); izinsiz `https://` hedef yalnızca `ERR_TUNNEL_CONNECTION_FAILED` ile geçer;
   sunucunun araç şemaları sabit sürümün üst kümesidir (eksik araç sapma, sunucunun fazladan sunduğu araç adıyla
   yazılır; `required` ve bizim alanlarımız iç içe şemasıyla birebir; yalnızca sunucunun eklediği isteğe bağlı alan
   hoş görülür, adıyla yazılır); imaj ortamında `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` yoktur. Açıldıktan sonra her
@@ -306,7 +306,8 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
 - **Kaçış denetimi**: `make sandbox-check` — kaçış (`k8s_escape_check.py`: ağ, jeton, kök, yetki, fork bombası,
   bellek, süre, paketler, başka kurumdan `sandboxd`, sandbox-service'in kurum dışı yazması, yetkili pod, Prometheus
   hesabının yetkisi; `kubectl` 180 sn'de dönmezse komutu `SAPMA` satırında yazar, denetim durur, deneme alanları
-  yine silinir, DKD), ağ (`k8s_network_check.py`, agent-service'in içinden; internet gerektirir) ve kalıcı alan
+  yine silinir, DKD; red beklenen deneme yalnızca reddin kendi izi görülünce geçer, komutun hata vermesi yetmez), ağ
+  (`k8s_network_check.py`, agent-service'in içinden; internet gerektirir) ve kalıcı alan
   (`k8s_workspace_check.py` + claim silinince disk). Sunucu kurulumunda gVisor ile koşulur, çıktı gözden geçirilir.
 - **İzleme**: Prometheus kümeyi API sunucusu üzerinden kazır (`sandbox-pods`: sandbox-service ve denetleyici,
   `prometheus.io/scrape` duyurusuyla; `sandbox-kubelet`: cAdvisor — sandbox pod'larının CPU / bellek / OOM'u). Hesap

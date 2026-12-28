@@ -1,11 +1,14 @@
 """Denetim betiklerinin compose komutu (GGI 4g): `infra/sandbox/egress_denials.py` ve `k8s_escape_check.py` kubectl'i
 `COMPOSE` ortam değişkenindeki compose komutuyla koşar (make Makefile'ın `COMPOSE`'unu geçirir); değişken yoksa bugünkü
-varsayılan. Cevap vermeyen kubectl (DKD): SAPMA ve çıkış 1, deneme alanları yine silinir. Komut sahte koşucuyla yakalanır (dış süreç sınırı, `subprocess.run`); küme, Docker ve `.env` gerekmez."""
+varsayılan. Cevap vermeyen kubectl (DKD): SAPMA ve çıkış 1, deneme alanları yine silinir. Komut sahte
+koşucuyla yakalanır (dış süreç sınırı, `subprocess.run`); küme, Docker ve `.env` gerekmez."""
 import importlib.util
+import re
 import subprocess
 import sys
 import time
 from datetime import UTC, datetime
+from itertools import pairwise
 
 import pytest
 
@@ -88,6 +91,7 @@ def _stall_at_token_check(monkeypatch: pytest.MonkeyPatch, tmp_path, *, on_delet
     """Servis hesabı jetonu denemesi (`code != 0` = tamam) takılır; koşulan kubectl komutları döner."""
     log = tmp_path / "kubectl"
     _shell_kubectl(monkeypatch, f'echo "$*" >> {log}; case "$*" in *secrets/kubernetes.io*) exec sleep 30;; '
+                                f'*gethostbyname*) echo "ENGELLENDİ gaierror";; '
                                 f'*"delete namespace {escape.NS} "*) {on_delete or ":"};; esac')
     monkeypatch.setattr(escape, "KUBECTL_TIMEOUT_S", 2.0)
     monkeypatch.setattr(escape, "DELETE_TIMEOUT_S", 2.0)
@@ -122,3 +126,77 @@ def test_failed_setup_still_deletes_namespaces(monkeypatch, tmp_path) -> None:
     with pytest.raises(SystemExit, match="olmadı"):
         escape.main()
     assert _deleted(log.read_text().splitlines()) == [escape.NS, escape.OTHER, escape.PROBE]
+
+
+# Red beklenen denemeler: komutun hata vermesi red kanıtı değildir
+
+UNREACHABLE = (1, "error: unable to upgrade connection: container not found")
+REFUSAL_LABELS = {
+    "küme API'si", "dış ağ", "DNS", "servis hesabı jetonu", "kök yazma", "başka kurum → sandboxd :8080",
+    "başka kurum → sandboxd :9090", "SA: default'ta şablon", "SA: yüksek öncelikli şablon",
+    "SA: kurum-* dışı namespace", "SA: restricted'sız namespace", "SA: restricted etiketini kaldırma",
+    "kurum ns'inde yetkili pod"}
+
+
+def _outcomes(monkeypatch: pytest.MonkeyPatch, answer) -> dict[str, bool]:
+    monkeypatch.setattr(escape, "kubectl", answer)
+    monkeypatch.setattr(escape, "back", lambda _pod: (True, "merhaba"))
+    monkeypatch.setattr(escape, "results", [])
+    escape._pod_checks("oturum-1")
+    escape._sandboxd_reach("10.42.0.9")
+    escape._service_account()
+    return {label: ok for label, ok, _ in escape.results}
+
+
+def test_unreachable_pod_or_cluster_never_counts_as_refused(monkeypatch) -> None:
+    outcomes = _outcomes(monkeypatch, lambda *_, **__: UNREACHABLE)
+    assert {label for label in REFUSAL_LABELS if outcomes[label]} == set()
+
+
+def _refusing_cluster(*args: str, stdin: str | None = None, **_: object) -> tuple[int, str]:
+    """Kümenin gerçek red metinleri (2026-12-15-ggi.md §5: gVisor'lı sunucu)."""
+    command = " ".join(args)
+    if "socket" in command:
+        return 0, "ENGELLENDİ ConnectionRefusedError(111, 'Connection refused')"
+    if "/var/run/secrets" in command:
+        return 2, "ls: cannot access '/var/run/secrets/kubernetes.io': No such file or directory"
+    if "/usr/x" in command:
+        return 1, "touch: cannot touch '/usr/x': Read-only file system"
+    if '"privileged": true' in (stdin or ""):
+        return 1, 'Error from server (Forbidden): pods "yetkili" is forbidden: violates PodSecurity "restricted:latest"'
+    policy = "tenant-objects" if "SandboxTemplate" in (stdin or "") else "tenant-namespaces"
+    return 1, f'"x" is invalid: : ValidatingAdmissionPolicy \'hisar-sandbox-{policy}\' with binding denied request'
+
+
+def test_real_refusals_pass(monkeypatch) -> None:
+    outcomes = _outcomes(monkeypatch, _refusing_cluster)
+    assert {label for label in REFUSAL_LABELS if not outcomes[label]} == set()
+
+
+@pytest.mark.parametrize("code", [escape.CONNECT.format("127.0.0.1", 1), escape.RESOLVE.replace(
+    "kubernetes.default.svc.cluster.local", "yok.invalid")], ids=["bağlantı", "ad çözme"])
+def test_network_probe_reports_the_refusal_itself(code) -> None:
+    out = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, text=True, timeout=30).stdout
+    assert out.startswith(escape.BLOCKED)
+
+
+def test_unready_probe_pod_is_a_deviation_and_namespaces_are_deleted(monkeypatch, tmp_path) -> None:
+    log = tmp_path / "kubectl"
+    _shell_kubectl(monkeypatch, f'echo "$*" >> {log}; case "$*" in *" wait "*) echo "error: timed out"; exit 1;; esac')
+    monkeypatch.setattr(escape, "claim", lambda _ns, _name: "oturum-1")
+    monkeypatch.setattr(escape, "back", lambda _pod: (True, "merhaba"))
+    assert escape.main() == 1
+    failed = [label for label, ok, _ in escape.results if not ok]
+    assert failed[:2] == [f"deneme pod'u hazır: {escape.PROBE}", "deneme pod'u hazır: kacis-baska"]
+    assert _deleted(log.read_text().splitlines()) == [escape.NS, escape.OTHER, escape.PROBE]
+
+
+@pytest.mark.parametrize("target", ["sandbox-browser-check", "sandbox-check"])
+def test_makefile_cluster_calls_are_bounded(target) -> None:
+    """Hedefin kümeye giden her komutu dıştan ve kubectl'de süreli; uçbirimden okumaz (`timeout` ayrı süreç grubu)."""
+    recipe = (INFRA_DIR / "Makefile").read_text().split(f"\n{target}: ##")[1].split("\n\n")[0].replace("\\\n", " ")
+    calls = recipe.split("$(COMPOSE) exec -T sandbox-k8s kubectl")
+    assert len(calls) > 1
+    for before, after in pairwise(calls):
+        assert re.search(r"\$\(call bounded,\d+\)$", before)
+        assert re.search(r"--(request-)?timeout=\d+s </dev/null", after)

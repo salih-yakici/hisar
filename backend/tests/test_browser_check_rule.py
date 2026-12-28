@@ -154,6 +154,25 @@ def test_denial_only_in_navigate_text_is_a_deviation():
     _fails(verdict(T, False, nav, False, _snap(T, "- generic [active] [ref=f2e1]")), "snapshot'ta vekil reddi yok")
 
 
+# İzinsiz `https://` hedefleri: yalnızca vekilin CONNECT reddi (sunucu çıktısı, 2026-12-15-ggi.md §5)
+
+@pytest.mark.parametrize("target", ["https://www.wikipedia.org/", "https://10.0.0.1/"])
+def test_connect_denial_passes(target):
+    text = f"### Error\nError: browserBackend.callTool: net::ERR_TUNNEL_CONNECTION_FAILED at {target}"
+    assert check.tunnel_verdict(error=True, text=text) == (
+        True, f"Error: browserBackend.callTool: net::ERR_TUNNEL_CONNECTION_FAILED at {target}")
+
+
+@pytest.mark.parametrize(("error", "text"), [
+    (True, "### Error\nTimeoutError: page.goto: Timeout 30000ms exceeded."),
+    (True, "### Error\nError: browserBackend.callTool: net::ERR_PROXY_CONNECTION_FAILED at https://10.0.0.1/"),
+    (True, ""),
+    (False, "### Page\n- Page URL: https://10.0.0.1/\nERR_TUNNEL_CONNECTION_FAILED"),
+])
+def test_any_other_https_result_is_a_deviation(error, text):
+    assert not check.tunnel_verdict(error=error, text=text)[0]
+
+
 # Vekil günlüğü sayımı (destekleyici kanıt)
 
 HINT = "fa7a26d0"
@@ -225,6 +244,9 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         body = json.loads(self.rfile.read(int(self.headers["content-length"])))
         if "/mcp" not in self.path:
+            if self.server.silent_on == "oturum açma":
+                self.server.release.wait(30)
+                return None
             self.server.seen.append("oturum açma")
             return self._json(201, {"id": "s1", "isolation": "runc-dev"})
         method = body["method"]
@@ -258,6 +280,7 @@ def silent(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> I
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setattr(check, "URL", f"http://127.0.0.1:{server.server_port}")
     monkeypatch.setattr(check, "MCP_TIMEOUT_S", 1.0)
+    monkeypatch.setattr(check, "HTTP_TIMEOUT_S", 1.0)
     monkeypatch.setattr(check, "results", [])
     yield server
     server.release.set()
@@ -277,6 +300,13 @@ def test_silent_browser_is_a_named_deviation_and_session_is_closed(silent, step,
     assert check.exit_code() == 1
     assert silent.seen[-1] == "kapatma /v1/sessions/s1"                 # sonraki deneme yok
     assert silent.seen.count(silent.silent_on) == 1
+
+
+@pytest.mark.parametrize("silent", ["oturum açma"], indirect=True)
+def test_silent_sandbox_service_is_a_named_deviation(silent, capsys):
+    asyncio.run(asyncio.wait_for(check.main("kurum", {}), 20))
+    assert capsys.readouterr().out.startswith("SAPMA  POST /v1/sessions ")
+    assert check.exit_code() == 1
 
 
 def test_mcp_wait_is_ninety_seconds():

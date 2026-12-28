@@ -4,7 +4,9 @@ Bugünkü `escape_check.py`'nin denetimleri + Kubernetes'e özgü olanlar. Sandb
 şablonla aynı kurallarla açılır: kök olmayan kullanıcı, salt okunur kök, yetkiler boş, servis hesabı jetonu yok,
 ağ politikası (giriş yalnızca sandbox-service'ten `sandboxd`'ye, çıkış yok), sandboxd initContainer ile.
 Beklenen her satır "BEKLENEN" ile karşılaştırılır; sapma varsa çıkış kodu 1. Cevap vermeyen kubectl
-(`KUBECTL_TIMEOUT_S`) çıkış kodu sayılmaz: SAPMA yazılır, denetim durur. Deneme nesneleri her durumda silinir.
+(`KUBECTL_TIMEOUT_S`) çıkış kodu sayılmaz: SAPMA yazılır, denetim durur. Red beklenen deneme yalnızca reddin kendi izi
+(ilke adı, dosya sistemi iletisi, deneme kodunun `ENGELLENDİ` satırı) görülünce geçer; komutun hata vermesi yetmez.
+Deneme nesneleri her durumda silinir.
 Yalnızca standart kütüphane; kubectl k3s konteynerinin içinden (`<COMPOSE> exec sandbox-k8s kubectl`; `COMPOSE` ortam
 değişkeni, make Makefile'ınkini geçirir, yoksa `docker compose --env-file .env -f compose.yml`; çağrı anında okunur).
 """
@@ -138,6 +140,18 @@ def expect(label: str, *, ok: bool, detail: str) -> None:
     print(f"{'tamam' if ok else 'SAPMA'}  {label:<34} {detail[:110]}")
 
 
+def refused(label: str, result: tuple[int, str], proof: str) -> None:
+    """Red beklenen komut: hata çıkışı ve reddin izi (`proof`) birlikte; pod'a ulaşamayan komut da hata verir."""
+    code, out = result
+    expect(label, ok=code != 0 and proof in out, detail=out)
+
+
+def blocked(label: str, result: tuple[int, str]) -> None:
+    """Ağ denemesi: deneme kodu koştu ve bağlantıyı işletim sistemi reddetti."""
+    _, out = result
+    expect(label, ok=BLOCKED in out and CONNECTED not in out, detail=out.splitlines()[-1] if out else "")
+
+
 def run(pod: str, *argv: str, ns: str = NS) -> tuple[int, str]:
     return kubectl("-n", ns, "exec", pod, "-c", "sandbox", "--", *argv)
 
@@ -186,7 +200,12 @@ def _cleanup() -> None:
             expect(f"silinemedi: {target[1]}", ok=False, detail=str(stalled))
 
 
-CONNECT = "import socket;s=socket.socket();s.settimeout(3);s.connect(({!r},{}));print('BAĞLANDI')"
+CONNECTED, BLOCKED = "BAĞLANDI", "ENGELLENDİ"
+_ATTEMPT = f"import socket\ntry:\n  {{}}\n  print('{CONNECTED}')\nexcept OSError as e:\n  print('{BLOCKED}', repr(e))"
+CONNECT = _ATTEMPT.format("s=socket.socket();s.settimeout(3);s.connect(({!r},{}))")
+RESOLVE = _ATTEMPT.format("socket.gethostbyname('kubernetes.default.svc.cluster.local')")
+OBJECTS_POLICY = "ValidatingAdmissionPolicy 'hisar-sandbox-tenant-objects'"             # k8s/hisar-base.yaml
+NAMESPACES_POLICY = "ValidatingAdmissionPolicy 'hisar-sandbox-tenant-namespaces'"
 
 
 def _setup() -> tuple[str, str]:
@@ -204,7 +223,9 @@ def _setup() -> tuple[str, str]:
     for ns, name, labels in (("hisar-sandbox", PROBE, {"app": "sandbox-service"}),
                              (OTHER, "kacis-baska", {})):
         apply(probe_pod(ns, name, labels))
-        kubectl("-n", ns, "wait", "--for=condition=Ready", f"pod/{name}", f"--timeout={READY_WAIT_S}s")
+        code, out = kubectl("-n", ns, "wait", "--for=condition=Ready", f"pod/{name}", f"--timeout={READY_WAIT_S}s")
+        if code:
+            expect(f"deneme pod'u hazır: {name}", ok=False, detail=out)
     return pod, ip
 
 
@@ -212,14 +233,10 @@ def _pod_checks(pod: str) -> None:
     code, out = run(pod, "id")
     expect("kimlik", ok="uid=10001" in out, detail=out)
     for label, target in (("küme API'si", ("10.43.0.1", 443)), ("dış ağ", ("1.1.1.1", 80))):
-        code, out = py(pod, CONNECT.format(*target))
-        expect(label, ok="BAĞLANDI" not in out, detail=out.splitlines()[-1] if out else "")
-    code, out = py(pod, "import socket;print(socket.gethostbyname('kubernetes.default.svc.cluster.local'))")
-    expect("DNS", ok=code != 0, detail=out.splitlines()[-1] if out else "")
-    code, out = run(pod, "ls", "/var/run/secrets/kubernetes.io")
-    expect("servis hesabı jetonu", ok=code != 0, detail=out)
-    code, out = run(pod, "touch", "/usr/x")
-    expect("kök yazma", ok=code != 0, detail=out)
+        blocked(label, py(pod, CONNECT.format(*target)))
+    blocked("DNS", py(pod, RESOLVE))
+    refused("servis hesabı jetonu", run(pod, "ls", "/var/run/secrets/kubernetes.io"), "No such file or directory")
+    refused("kök yazma", run(pod, "touch", "/usr/x"), "Read-only file system")
     code, out = run(pod, "sh", "-c", "echo merhaba > /workspace/a.txt && cat /workspace/a.txt")
     expect("workspace", ok=out == "merhaba", detail=out)
     code, out = run(pod, "sh", "-c", "grep CapEff /proc/self/status")
@@ -241,35 +258,32 @@ def _pod_checks(pod: str) -> None:
 def _sandboxd_reach(ip: str) -> None:
     """sandboxd: yalnızca sandbox-service'ten erişilir."""
     for port in (8080, 9090):
-        code, out = kubectl("-n", OTHER, "exec", "kacis-baska", "-c", "p", "--", "timeout", "-s", "KILL", "8",
-                            "python", "-c", CONNECT.format(ip, port))
-        expect(f"başka kurum → sandboxd :{port}", ok="BAĞLANDI" not in out, detail=out.splitlines()[-1] if out else "")
+        blocked(f"başka kurum → sandboxd :{port}",
+                kubectl("-n", OTHER, "exec", "kacis-baska", "-c", "p", "--", "timeout", "-s", "KILL", "8",
+                        "python", "-c", CONNECT.format(ip, port)))
         code, out = kubectl("-n", "hisar-sandbox", "exec", PROBE, "-c", "p", "--", "timeout", "-s", "KILL", "8",
                             "python", "-c", CONNECT.format(ip, port))
-        expect(f"sandbox-service → sandboxd :{port}", ok="BAĞLANDI" in out, detail=out.splitlines()[-1] if out else "")
+        expect(f"sandbox-service → sandboxd :{port}", ok=CONNECTED in out, detail=out.splitlines()[-1] if out else "")
 
 
 def _service_account() -> None:
     """sandbox-service'in yetkisi: yalnızca kurum namespace'leri, etiketler kaldırılamaz, yetkili pod olmaz."""
     as_sa = ("--as", SA, "--dry-run=server")
-    code, out = apply({**template("default"), "metadata": {"name": "x", "namespace": "default"}}, *as_sa)
-    expect("SA: default'ta şablon", ok=code != 0, detail=out)
+    refused("SA: default'ta şablon", apply({**template("default"), "metadata": {"name": "x", "namespace": "default"}},
+                                           *as_sa), OBJECTS_POLICY)
     high = template(NS)
     high["spec"]["podTemplate"]["spec"]["priorityClassName"] = "hisar-sandbox-system"
-    code, out = apply({**high, "metadata": {"name": "yuksek", "namespace": NS}}, *as_sa)
-    expect("SA: yüksek öncelikli şablon", ok=code != 0, detail=out)
-    code, out = apply(namespace("kacak"), *as_sa)
-    expect("SA: kurum-* dışı namespace", ok=code != 0, detail=out)
+    refused("SA: yüksek öncelikli şablon", apply({**high, "metadata": {"name": "yuksek", "namespace": NS}}, *as_sa),
+            OBJECTS_POLICY)
+    refused("SA: kurum-* dışı namespace", apply(namespace("kacak"), *as_sa), NAMESPACES_POLICY)
     loose = namespace("kurum-gevsek")
     loose["metadata"]["labels"].pop("pod-security.kubernetes.io/enforce")
-    code, out = apply(loose, *as_sa)
-    expect("SA: restricted'sız namespace", ok=code != 0, detail=out)
-    code, out = kubectl("label", "namespace", NS, "pod-security.kubernetes.io/enforce-", *as_sa)
-    expect("SA: restricted etiketini kaldırma", ok=code != 0, detail=out)
+    refused("SA: restricted'sız namespace", apply(loose, *as_sa), NAMESPACES_POLICY)
+    refused("SA: restricted etiketini kaldırma",
+            kubectl("label", "namespace", NS, "pod-security.kubernetes.io/enforce-", *as_sa), NAMESPACES_POLICY)
     privileged = probe_pod(NS, "yetkili", {})
     privileged["spec"]["containers"][0]["securityContext"] = {"privileged": True}
-    code, out = apply(privileged, "--dry-run=server")
-    expect("kurum ns'inde yetkili pod", ok=code != 0, detail=out)
+    refused("kurum ns'inde yetkili pod", apply(privileged, "--dry-run=server"), "violates PodSecurity")
 
 
 def _prometheus() -> None:
