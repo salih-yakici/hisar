@@ -1,5 +1,5 @@
 """Bir çalıştırmanın araçlarının kurulumu (H20 adım 3): bağlı sistem araçları (katalog, anlamsal seçim, `search_tools`
-yedeği; ADR-048), kod çalıştırma (ADR-042), çıktı teslimi, önden arama, ipuçları."""
+yedeği; ADR-048), kod çalıştırma (ADR-042), çıktı teslimi, önden arama."""
 from __future__ import annotations
 
 import asyncio

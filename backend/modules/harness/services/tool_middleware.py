@@ -8,7 +8,7 @@ yürütmeyi ToolNode'a (`handler`) bırakır. Sıra (dıştan içe): iz → kuru
   onaysız yazma (kademe 3: bütçe, tekrar koruması, kullanıcı kimliği), onay için durma (`interrupt`).
   Yazma aracı ToolNode'a yalnızca onaydan sonra, onaylanmış araç nesnesiyle gider (`request.override(tool=…)`).
 - **adım**: süre sınırı, hata türü, kayıt kipi (ADR-047), `Step` ve akış olayı (`get_stream_writer`, Ç7), araç
-  sonucu sözleşmesi (etiket + ipucu).
+  sonucu sözleşmesi (etiket + çıktı).
 - **kayıtlı yanıt** (ADR-047, değerlendirme): bağlı sisteme gidilmez, yanıt kayıttan.
 
 Harness'in kendi araçları (alt asistan, alt görev, plan, `search_tools`) adımlarını kendileri yazar; buradaki katmanlar
@@ -359,7 +359,7 @@ class ToolSteps(AgentMiddleware):
                 "description": binding.description, "input_schema": binding.schema, "arguments": args,
                 "response": output[:recorded_mod.RECORD_OUTPUT_MAX], "is_error": not ok,
                 "truncated": len(output) > recorded_mod.RECORD_OUTPUT_MAX})
-        # Araç sonucu sözleşmesi (docs/19 §3.3): etiket + ipucu; boş sonuç ayrı işaretli
+        # Araç sonucu sözleşmesi (docs/19 §3.3): etiket + çıktı; boş sonuç ayrı işaretli
         outcome = tool_result.classify(output, failed=not ok)
         shown = step_args(step, args, caller)
         detail = step_detail(caller, output, started, CODE_STEP_OUTPUT if step == "run_code" else STEP_RESULT_PREVIEW)

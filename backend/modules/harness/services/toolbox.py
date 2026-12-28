@@ -89,7 +89,7 @@ class McpBinding:
     connection_slug: str = ""
     write: bool = False       # onaylı yazma aracı (ADR-040): yalnızca kullanıcı onayından sonra çalışır
     context: str | None = None  # kurumun bağlantı bilgisi (site, varsayılan proje…)
-    catalog_slug: str | None = None  # katalog kartı (ipuçları buradan)
+    catalog_slug: str | None = None  # katalog kartı (adım etiketi ve onay kartı)
     per_user: bool = False    # kullanıcının kendi hesabıyla (ADR-072): bağlı değilse "hesabını bağla"
     title: str | None = None  # sunucunun verdiği okunur ad (adım etiketi, katalogda yoksa)
 
