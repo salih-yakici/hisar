@@ -55,7 +55,7 @@ Kesişen kaygı `wrap_model_call` kancasında; isteği değiştirmenin tek yolu 
 yerinde değiştirilmez). Aynı dosyada `HisarMiddleware.awrap_model_call`:
 
 ```python
-        base = request.override(tools=tools, messages=messages)
+        base = request.override(tools=tools, state=cast(AgentState[Any], {**state, TURN: Turn(limited)}))
 ```
 
 Koşu başına araç sınırı kendi sayacımız değil, çerçevenin ara katmanı; değer kurum kısıtından
