@@ -146,6 +146,7 @@
   "{{count}} soru · yayın sürümüyle_other": "{{count}} questions · with a published version",
   "Test v{{v}}": "Test v{{v}}",
   "Üretim v{{v}}": "Production v{{v}}",
+  "Okuma işlemleri gerçek sistemde çalışır.": "Read actions run on the real system.",
   "Bağlı sistemden kaydet": "Record from connected systems",
   "Soruyu asistana bir kez sor: bağlı sistemlerden okunan yanıtlar kaydedilir ve senaryoya eklenir. Değerlendirme bundan sonra gerçek sisteme gitmeden aynı yanıtlarla koşar. Yazma işlemleri gerçek sisteme gitmez.": "Ask the agent the question once: responses read from connected systems are recorded and added to the scenario. From then on the evaluation runs with the same responses without reaching the real system. Write actions never reach the real system.",
   "Kaydedilecek soru": "Question to record",

@@ -1,13 +1,16 @@
 /** Değerlendir adımı (SAS): kayıtsız asistanda yönlendiren not; kayıtlıda yayın kuralları kutusu (yayın penceresiyle
  * aynı bileşen) ve değerlendirme yuvası; yuvaya kirli formda taslak, temizde null gider. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen } from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { StepEvaluate } from "@/features/assistants/components/wizard/step-evaluate"
-import type { Assistant, AssistantDraft } from "@/features/assistants/types"
+import type { Assistant, AssistantCard, AssistantDraft } from "@/features/assistants/types"
+import type { WizardValues } from "@/features/assistants/schemas"
+import { assistantsQueryOptions } from "@/lib/assistants/api"
 import { fromAssistant } from "@/features/assistants/wizard-values"
-import { stubApi } from "@/test/app-router"
+import { apiError, stubApi } from "@/test/app-router"
 
 const ASSISTANT = {
   id: "a1",
@@ -29,24 +32,38 @@ const CHECK = {
 }
 
 function renderStep(
-  over: { assistant?: Assistant; dirty?: boolean; canManage?: boolean; canPublish?: boolean } = {},
-  slot = vi.fn((draft: AssistantDraft | null) => <p>{draft ? "yuva: taslak" : "yuva: kayıtlı"}</p>)
+  over: {
+    assistant?: Assistant
+    dirty?: boolean
+    canManage?: boolean
+    canPublish?: boolean
+    values?: Partial<WizardValues>
+    webSearch?: boolean
+    list?: unknown
+  } = {},
+  slot = vi.fn((draft: AssistantDraft | null, notes: ReactNode) => (
+    <div>
+      <p>{draft ? "yuva: taslak" : "yuva: kayıtlı"}</p>
+      {notes}
+    </div>
+  ))
 ) {
-  stubApi({ "/assistants/a1/publish-check": CHECK, "/models": [] })
+  const fetch = stubApi({ "/assistants/a1/publish-check": CHECK, "/models": [], "/assistants": over.list ?? [] })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <StepEvaluate
         assistant={"assistant" in over ? over.assistant : ASSISTANT}
-        values={VALUES}
+        values={{ ...VALUES, ...over.values }}
         dirty={over.dirty ?? false}
         canManage={over.canManage ?? true}
         canPublish={over.canPublish ?? true}
+        webSearchAvailable={over.webSearch ?? true}
         evaluation={slot}
       />
     </QueryClientProvider>
   )
-  return slot
+  return Object.assign(slot, { fetch, client })
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -87,5 +104,61 @@ describe("sihirbaz › Değerlendir adımı (SAS)", () => {
     const draft = slot.mock.calls[0][0]
     expect(draft?.collection_ids).toEqual(["c1"])
     expect(draft?.definition.system_prompt).toBe("Kaynak göster.")
+  })
+})
+
+describe("sihirbaz › Değerlendir adımı › uyarılar (DAK)", () => {
+  const CODE = "Değerlendirmede kod internete çıkmaz; internetten veri isteyen sorular geçmeyebilir."
+  const WEB = "Web aramaları gerçek yapılır ve aylık haktan düşer."
+  const delegates = [{ assistant: "politika", when: "Politika soruları" }]
+  const listed = (over: object) => [{ id: "a2", slug: "politika", name: "Politika", access: "view", ...over }]
+  const definition = (over: object) => ({
+    definition: { model: "strong", code_exec: true, code_network: true, ...over },
+  })
+
+  it("ayarlar kapalıyken uyarı yok; asistan listesi istenmez", () => {
+    const { fetch } = renderStep({ values: { code_exec: true, code_network: false } })
+    expect(screen.queryByText(CODE)).toBeNull()
+    expect(screen.queryByText(WEB)).toBeNull()
+    expect(fetch.mock.calls.map(([url]) => url)).not.toContain("/api/assistants")
+  })
+
+  it("asistanda kod internete çıkabiliyorsa kod uyarısı; kod çalıştırma kapalıysa yok", () => {
+    renderStep({ values: { code_exec: true, code_network: true } })
+    expect(screen.getByText(CODE)).toBeInTheDocument()
+    expect(screen.queryByText(WEB)).toBeNull()
+    cleanup()
+    renderStep({ values: { code_exec: false, code_network: true } })
+    expect(screen.queryByText(CODE)).toBeNull()
+  })
+
+  it("web araması seçiliyse hak uyarısı; kurulumda kapalıysa arama yapılmaz, uyarı yok", () => {
+    renderStep({ values: { tools: ["web_search"] } })
+    expect(screen.getByText(WEB)).toBeInTheDocument()
+    expect(screen.queryByText(CODE)).toBeNull()
+    cleanup()
+    renderStep({ values: { tools: ["web_search"] }, webSearch: false })
+    expect(screen.queryByText(WEB)).toBeNull()
+  })
+
+  it("doğrudan alt asistanda açıksa kod uyarısı", async () => {
+    renderStep({ values: { delegates }, list: listed(definition({})) })
+    expect(await screen.findByText(CODE)).toBeInTheDocument()
+  })
+
+  it.each([
+    ["alt asistanda kapalı", listed(definition({ code_network: false }))],
+    ["seçili olmayan asistanda açık", listed({ ...definition({}), slug: "baska" })],
+    ["listede tanım yok (yalnızca kullanır)", listed({ access: "use" })],
+    ["alt asistan listede yok", []],
+    ["liste okunamadı", apiError(500, "internal_error")],
+  ])("%s: uyarı yok, ekran hata vermez", async (_, list) => {
+    const { client } = renderStep({ values: { delegates }, list })
+    await waitFor(() =>
+      expect(client.getQueryState<AssistantCard[]>(assistantsQueryOptions.queryKey)?.status).toMatch(/success|error/)
+    )
+    expect(screen.getByText("yuva: kayıtlı")).toBeInTheDocument()
+    expect(screen.queryByText(CODE)).toBeNull()
+    expect(screen.queryByRole("alert")).toBeNull()
   })
 })

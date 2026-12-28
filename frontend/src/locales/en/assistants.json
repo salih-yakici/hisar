@@ -598,6 +598,8 @@
   "Asistanı taslak olarak oluştur; sonra burada kalitesini ölçersin.": "Create the assistant as a draft; then measure its quality here.",
   "Oluşturduktan sonra bu adımda kurumunun soru setiyle kaliteyi ölçer, yayın kurallarını görürsün.": "Once created, this step measures quality with your organization's question set and shows the publishing rules.",
   "Kaydedilmemiş değişiklik var: değerlendirme formdaki ayarlarla koşar.": "There are unsaved changes: the evaluation runs with the settings in the form.",
+  "Değerlendirmede kod internete çıkmaz; internetten veri isteyen sorular geçmeyebilir.": "Code can't access the internet during evaluation; questions that need data from the internet may not pass.",
+  "Web aramaları gerçek yapılır ve aylık haktan düşer.": "Web searches are real and count toward your monthly allowance.",
   "Taslağı kurumunun soru setiyle ölç.": "Measure the draft with your organization's question set.",
   "Değerlendirmeyi asistanı düzenleyebilenler çalıştırır.": "Evaluations are run by people who can edit the assistant.",
   "Oluşturduktan sonra bu adımda pencere önizlemesi, yayın, sürümler, API ile kullanım ve sitene gömme seçenekleri açılır. Yayınlanana kadar Sohbet'te ve API'de görünmez.": "Once created, this step offers the widget preview, publishing, versions, API usage and embedding on your site. Until published it is not visible in Chat or the API.",

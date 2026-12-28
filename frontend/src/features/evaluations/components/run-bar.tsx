@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { PlayIcon, SquareIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -24,6 +25,7 @@ export function RunBar({
   repeats,
   onRepeats,
   environments,
+  notes,
 }: {
   assistantId: string
   draft: EvalDraft | null
@@ -36,6 +38,8 @@ export function RunBar({
   repeats: number
   onRepeats: (n: number) => void
   environments?: { test: number | null; production: number | null }
+  /** Başlatmadan önce bilinmesi gerekenler (DAK); koşu sürerken görünmez */
+  notes?: ReactNode
 }) {
   const { t } = useTranslation()
   const cancel = useCancelEvalRun(assistantId)
@@ -126,6 +130,7 @@ export function RunBar({
           </span>
         </div>
       )}
+      {!active && notes}
       {(start.isError || cancel.isError) && <InlineError error={start.error ?? cancel.error} />}
     </div>
   )

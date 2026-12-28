@@ -427,6 +427,11 @@ ile, sonra yerleşikler; hiç yoksa "Asistan yalnızca konuşur; araç kullanmaz
 ⑤ **Değerlendir** adımı (SAS): üstte kurumun yayın kurallarının durumu (son skor, "Değerlendirme zorunlu", "Asgari
 değerlendirme skoru"; yayın penceresindeki kutunun aynısı, salt okunur, yalnızca yayınlayabilene; değerlendirme koşusu
 bitince kendiliğinden tazelenir), altında değerlendirme paneli (soru seti, koşu, rapor, adaylar; düzenleyebilene).
+Başlat düğmesinin altında uyarı (DAK): asistanda ya da doğrudan alt asistanında "İnternete çıkabilir" açıksa
+"Değerlendirmede kod internete çıkmaz; internetten veri isteyen sorular geçmeyebilir."; "İnternette ara" seçili ve
+kurulumda açıksa "Web aramaları gerçek yapılır ve aylık haktan düşer.". Alt asistanın ayarı asistan listesindeki
+taslağından okunur: tanımını göremeyen kişiye ve daha derindeki alt asistan için uyarı çıkmaz; ağ sunucuda yine
+kapalıdır.
 ⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Sesli dene** · **API ile kullan**
 (model adı, curl — anahtar `FABREON_API_KEY` değişkeninden; Playground bağlantısı) · **Sitene göm** · **Sürümler**. Ayrı
 deneme sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑤ ve ⑥ yalnızca "oluşturduktan sonra
@@ -951,7 +956,8 @@ ver" anahtarı (yalnızca asistanda onaylı yazma açıkken; ziyaretçi kimliği
 
 **Ajan değerlendirmesi, alt asistan, ortamlar (H7, ADR-047):** Sihirbaz › Değerlendir › Soru seti'nde her sorunun altında
 açılır "Ajan beklentileri" (beklenen araçlar + girdi örüntüsü, yasak araçlar, davranış, adım / token sınırı, kayıtlı
-yanıtlar); üstte "Bağlı sistemden kaydet" (soru bir kez çalışır, önerilen senaryo düzenleyiciye eklenir). Sonuç
+yanıtlar); üstte "Bağlı sistemden kaydet" (soru bir kez çalışır, önerilen senaryo düzenleyiciye eklenir; "Okuma
+işlemleri gerçek sistemde çalışır." uyarısıyla, DAK). Sonuç
 ayrıntısında ajan kontrolleri rozet olarak ve adım listesi. Koşu çubuğunda hedef (Taslak / Test vN / Üretim vN)
 ve **Tekrar** (1 / 2 / 3 / 5 kez, DG): sonuçta soru başına "2/3" ve "kararsız" rozeti, deneme numarası, ajan
 katmanının yakaladığı sorunlar; özet satırında "Kararsız soru". Adaylar'da **Senaryo olarak kaydet** (soru "Bağlı

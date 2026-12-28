@@ -70,8 +70,8 @@ type WizardProps = {
   /** Davranış › Koruma içeriği (profil seçimi ve anlamsal anahtar); rota katmanı verir — özellikler birbirini import
    * etmez */
   guard?: (slot: GuardSlot) => ReactNode
-  /** "Değerlendir" adımındaki değerlendirme paneli (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
-  evaluation?: (draft: AssistantDraft | null) => ReactNode
+  /** "Değerlendir" adımındaki değerlendirme paneli (rota katmanı verir); taslak: kaydedilmemiş ayarlar, notes: başlatma uyarıları (DAK) */
+  evaluation?: (draft: AssistantDraft | null, notes: ReactNode) => ReactNode
   /** Yeni asistanda başlangıcı (sıfırdan / şablon) değiştir: seçim ekranına döner */
   onChangeStart?: () => void
   /** Yetenekler › Araçlar: yeni araç bağlama ve sistem sağlığı (rota verir, ARC) */
@@ -344,6 +344,7 @@ function WizardBody({
               dirty={isDirty}
               canManage={canManage}
               canPublish={canPublish}
+              webSearchAvailable={webSearchAvailable}
               evaluation={evaluation}
             />
           )}

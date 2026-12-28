@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { useRecordEvalCase } from "../hooks/use-evaluations"
 import type { EvalCase, EvalRecord } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
+import { WarningNote } from "@/components/shared/warning-note"
 
 /**
  * Kayıttan senaryo (ADR-047): soru kayıtlı taslakla bir kez çalışır — bağlı sistem okumaları gerçek, yazma kuru.
@@ -52,6 +53,7 @@ export function RecordPanel({
           "Soruyu asistana bir kez sor: bağlı sistemlerden okunan yanıtlar kaydedilir ve senaryoya eklenir. Değerlendirme bundan sonra gerçek sisteme gitmeden aynı yanıtlarla koşar. Yazma işlemleri gerçek sisteme gitmez."
         )}
       </p>
+      <WarningNote>{t("Okuma işlemleri gerçek sistemde çalışır.")}</WarningNote>
       <form
         className="flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {

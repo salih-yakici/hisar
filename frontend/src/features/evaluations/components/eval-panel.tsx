@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { PlayIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -40,6 +40,7 @@ export function EvalPanel({
   draft,
   initialTab,
   environments,
+  notes,
   onRunsSettled,
 }: {
   assistantId: string
@@ -48,6 +49,8 @@ export function EvalPanel({
   initialTab?: string
   /** Ortam sürümleri (ADR-047): varsa test / üretim sürümü de değerlendirilebilir */
   environments?: { test: number | null; production: number | null }
+  /** Koşu çubuğundaki uyarılar (DAK): asistanın ayarını bilen adım verir */
+  notes?: ReactNode
   /** Etkin koşu (sırada / sürüyor) bitince bir kez çağrılır (ör. yayın kuralları kutusunu tazelemek için) */
   onRunsSettled?: () => void
 }) {
@@ -114,6 +117,7 @@ export function EvalPanel({
         repeats={repeats}
         onRepeats={setRepeats}
         environments={environments}
+        notes={notes}
       />
       <Tabs value={activeTab} onValueChange={setTab} className="gap-4">
         <TabsList>

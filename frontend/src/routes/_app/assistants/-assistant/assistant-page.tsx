@@ -106,10 +106,11 @@ export function AssistantPage() {
         presentationsAvailable={me.features?.presentations ?? false}
         canManagePresentations={can(me, "docgen.templates.manage")}
         browserNoDomains={networkClosed}
-        evaluation={(draft) => (
+        evaluation={(draft, notes) => (
           <EvalPanel
             assistantId={current.id}
             draft={draft}
+            notes={notes}
             initialTab={tab}
             environments={{
               test: current.test_version ?? null,

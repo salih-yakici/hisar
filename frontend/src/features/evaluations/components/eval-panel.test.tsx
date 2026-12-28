@@ -1,6 +1,7 @@
 /** Değerlendirme paneli › onRunsSettled (SAS): etkin koşu bitince bir kez çağrılır; etkin koşu yokken çağrılmaz. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, render, screen, waitFor } from "@testing-library/react"
+import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { evalKeys } from "@/features/evaluations/api"
@@ -26,7 +27,7 @@ const run = (status: string) => ({
   version: null,
 })
 
-async function renderPanel(statuses: string[]) {
+async function renderPanel(statuses: string[], notes?: ReactNode) {
   let call = 0
   stubApi({
     "/assistants/a1/eval/cases": [],
@@ -36,7 +37,7 @@ async function renderPanel(statuses: string[]) {
   const settled = vi.fn()
   render(
     <QueryClientProvider client={client}>
-      <EvalPanel assistantId="a1" draft={null} onRunsSettled={settled} />
+      <EvalPanel assistantId="a1" draft={null} notes={notes} onRunsSettled={settled} />
     </QueryClientProvider>
   )
   await screen.findByRole("heading", { name: "Değerlendirme" })
@@ -61,5 +62,16 @@ describe("değerlendirme paneli › koşu bitince haber (SAS)", () => {
     await refetch()
     await refetch()
     expect(settled).not.toHaveBeenCalled()
+  })
+})
+
+describe("değerlendirme paneli › başlatmadan önceki uyarılar (DAK)", () => {
+  it("başlat düğmesinin altında görünür; koşu sürerken görünmez", async () => {
+    const { refetch } = await renderPanel(["done", "running"], <p>uyarı</p>)
+    expect(screen.getByRole("button", { name: "Değerlendirmeyi başlat" })).toBeInTheDocument()
+    expect(screen.getByText("uyarı")).toBeInTheDocument()
+    await refetch()
+    expect(await screen.findByRole("button", { name: "Durdur" })).toBeInTheDocument()
+    expect(screen.queryByText("uyarı")).toBeNull()
   })
 })
