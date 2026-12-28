@@ -15,12 +15,11 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
-from modules.evaluation.contract import ACTIVE, AssistantProbe, CaseResult, EvalCase, EvalRun, RunStatus, Verdict
+from modules.evaluation.contract import ACTIVE, AssistantProbe, CaseResult, EvalCase, RunStatus, Verdict
 from modules.evaluation.domain.checks import agent_checks, checks, passed
 from modules.evaluation.domain.judge import JUDGE_SYSTEM, judge_prompt, parse_judgement
 from modules.evaluation.ports import EvalScope
-from modules.evaluation.services.arms import Draft, run_principal
-from modules.studio.contract import Definition
+from modules.evaluation.services.arms import Draft, run_draft, run_principal
 
 log = logging.getLogger("hisar.eval")
 
@@ -50,7 +49,7 @@ class EvalRunner:
             tools = [{k: t[k] for k in ("connection", "tool", "description", "input_schema")}
                      for t in await unit.evals.mock_tools(arms[0].assistant_id)]
         actor = run_principal(tenant_id, arms[0].actor)
-        drafts = {run.id: _draft(run) for run in arms}
+        drafts = {run.id: run_draft(run) for run in arms}
         try:
             # DG: set `repeats` kez; tekrarlar dalgalanmayı (bazen geçen, bazen kalan soru) görünür kılar
             for attempt in range(arms[0].repeats):
@@ -143,12 +142,6 @@ class EvalRunner:
             for run in await unit.evals.run_group(run_id, lock=True):
                 if run.status in ACTIVE:                     # iptal edildiyse iptal kalır
                     await unit.evals.set_status(run.id, status, error)
-
-
-def _draft(run: EvalRun) -> Draft | None:
-    if not run.draft:
-        return None
-    return Definition.from_dict(run.draft["definition"]), [UUID(c) for c in run.draft["collection_ids"]]
 
 
 async def _timed[T](call: Awaitable[T]) -> tuple[T, int]:

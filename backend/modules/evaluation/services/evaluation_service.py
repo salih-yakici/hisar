@@ -7,6 +7,7 @@ Web isteğinde çalışır; koşuyu işçideki `EvalRunner` yürütür. Asistan 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -48,9 +49,16 @@ from modules.evaluation.domain.suggest import (
     suggest_record,
 )
 from modules.evaluation.ports import CaseImporter, EvalScope, EvalUnit
-from modules.evaluation.services.arms import ArmSpec, base_arm, draft_arm, require_runnable, target_arm
+from modules.evaluation.services.arms import (
+    ArmSpec,
+    base_arm,
+    changed_settings,
+    draft_arm,
+    require_runnable,
+    target_arm,
+)
 from modules.knowledge.contract import Library
-from modules.studio.contract import Definition, require_guard_off_allowed, require_level
+from modules.studio.contract import Definition, access_level, require_guard_off_allowed, require_level
 
 RUN_HISTORY = 20
 
@@ -144,7 +152,8 @@ class EvaluationService:
                 arms.append(await base_arm(unit, assistant, base))
                 require_runnable(actor, run_actor, arms)
                 if arms[0].fingerprint == arms[1].fingerprint:
-                    raise AppError("eval_same_settings", 422, "İki taraf da aynı ayar; formda bir ayarı değiştir")
+                    raise AppError("eval_same_settings", 422, "İki taraf aynı ayarda; formda bir ayarı değiştir. Skill "
+                                                              "içeriğindeki değişiklik burada ayar sayılmaz.")
             cases = await unit.evals.cases(assistant_id)
             await _require_startable(unit, assistant_id, cases, repeats, len(arms))
             run_id = await _create(unit, assistant_id, run_actor, cases, arms[0], repeats)
@@ -211,7 +220,7 @@ class EvaluationService:
     async def compare(self, actor: Principal, assistant_id: UUID, base_run: UUID, other_run: UUID) -> Comparison:
         actor.require(Perm.EVALUATION_VIEW)
         async with self._scope(actor.tenant_id) as unit:
-            await _assistant(unit, actor, assistant_id)
+            assistant = await _assistant(unit, actor, assistant_id)
             base = _own_run(await unit.evals.run(base_run), assistant_id)
             other = _own_run(await unit.evals.run(other_run), assistant_id)
             if base.id == other.id:
@@ -220,8 +229,13 @@ class EvaluationService:
                 raise AppError("eval_run_not_done", 409, "Yalnızca biten değerlendirmeler karşılaştırılır")
             arms = [Arm(await unit.evals.run_cases(r.id), await unit.evals.results(r.id), r.repeats)
                     for r in (base, other)]
-        return compare(*arms, same_settings=base.fingerprint is not None and base.fingerprint == other.fingerprint,
-                       side_by_side=other.id == base.base_for_run_id or base.id == other.base_for_run_id)
+            side_by_side = other.id == base.base_for_run_id or base.id == other.base_for_run_id
+            # Tanım "görür" kademesinin bilgisidir: yetmiyorsa hiç okunmaz, alan None kalır
+            shown = side_by_side and (access_level(actor, assistant) or 0) >= Level.VIEW
+            changed = await changed_settings(unit, base, other) if shown else None
+        result = compare(*arms, same_settings=base.fingerprint is not None and base.fingerprint == other.fingerprint,
+                         side_by_side=side_by_side)
+        return replace(result, changed_settings=changed)
 
     async def cancel(self, actor: Principal, assistant_id: UUID, run_id: UUID) -> EvalRun:
         actor.require(Perm.EVALUATION_MANAGE)

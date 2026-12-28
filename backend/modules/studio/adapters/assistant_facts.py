@@ -24,6 +24,10 @@ class AssistantFactsAdapter:
         found = await self._repo.version(assistant_id, version)
         return found.fingerprint if found else None
 
+    async def version_definition(self, assistant_id: UUID, version: int) -> tuple[Definition, list[UUID]] | None:
+        found = await self._repo.version(assistant_id, version)
+        return (found.definition, list(found.collection_ids)) if found else None
+
     async def draft(self, assistant_id: UUID) -> tuple[Definition, list[UUID]] | None:
         a = await self._repo.get(assistant_id)
         return (a.definition, list(a.collection_ids)) if a else None

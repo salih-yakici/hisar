@@ -43,6 +43,7 @@ from modules.studio.contract.definition import (
     compose_system_prompt,
     fingerprint,
 )
+from modules.studio.contract.definition_changes import changed_fields
 from modules.studio.contract.embeds import (
     ENVIRONMENTS,
     MAX_ORIGINS,
@@ -327,6 +328,7 @@ __all__ = [
     "can_use",
     "carries_reasoning",
     "carries_write_connections",
+    "changed_fields",
     "check_fields",
     "checked_reasoning",
     "check_files",

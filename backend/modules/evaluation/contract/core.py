@@ -231,6 +231,10 @@ class AssistantFacts(Protocol):
 
     async def version_fingerprint(self, assistant_id: UUID, version: int) -> str | None: ...
 
+    async def version_definition(self, assistant_id: UUID, version: int) -> tuple[Definition, list[UUID]] | None:
+        """O yayın sürümünün tanımı ve koleksiyonları; bu asistanın böyle bir sürümü yoksa None."""
+        ...
+
     async def draft(self, assistant_id: UUID) -> tuple[Definition, list[UUID]] | None:
         """Kayıtlı taslak: tanım ve bağlı koleksiyonlar."""
         ...

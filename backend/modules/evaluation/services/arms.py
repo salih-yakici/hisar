@@ -7,9 +7,9 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.permissions import Perm
-from modules.evaluation.contract import EvalAssistant, EvalTarget, RunActor
+from modules.evaluation.contract import EvalAssistant, EvalRun, EvalTarget, RunActor
 from modules.evaluation.ports import EvalUnit
-from modules.studio.contract import Definition, fingerprint, require_guard_off_allowed
+from modules.studio.contract import Definition, changed_fields, fingerprint, require_guard_off_allowed
 
 type Draft = tuple[Definition, list[UUID]]
 
@@ -48,6 +48,26 @@ async def base_arm(unit: EvalUnit, assistant: EvalAssistant, base: EvalTarget) -
     kendi sürümüyle ve o sürümün skill kopyasıyla koşar."""
     saved = await unit.assistants.draft(assistant.id) if base == EvalTarget.DRAFT else None
     return draft_arm(saved) if saved else await target_arm(unit, assistant, base)
+
+
+def run_draft(run: EvalRun) -> Draft | None:
+    """Koşuya kopyalanan taslak."""
+    if not run.draft:
+        return None
+    return Definition.from_dict(run.draft["definition"]), [UUID(c) for c in run.draft["collection_ids"]]
+
+
+async def changed_settings(unit: EvalUnit, base: EvalRun, other: EvalRun) -> list[str] | None:
+    """İki kol arasında değişen ayarların adı. Kollardan birinin tanımı okunamazsa None: boş liste "fark yok" demek
+    olurdu."""
+    old, new = await _arm_definition(unit, base), await _arm_definition(unit, other)
+    return changed_fields(old[0], new[0], old[1], new[1]) if old and new else None
+
+
+async def _arm_definition(unit: EvalUnit, run: EvalRun) -> Draft | None:
+    if run.version is not None:
+        return await unit.assistants.version_definition(run.assistant_id, run.version)
+    return run_draft(run)
 
 
 def run_principal(tenant_id: UUID, actor: RunActor) -> Principal:

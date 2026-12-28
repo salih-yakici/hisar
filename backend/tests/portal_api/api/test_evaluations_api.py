@@ -316,5 +316,6 @@ async def test_side_by_side_start_estimate_and_no_definition_leak(client, idp, w
     detail = await client.get(f"{base}/{other['id']}")
     c = await client.get(f"/assistants/{a['id']}/eval/compare?base={other['id']}&other={form['id']}")
     assert c.json()["side_by_side"] is True and c.json()["same_settings"] is False
+    assert c.json()["changed_settings"] == ["temperature"]
     prompt = a["definition"]["system_prompt"]
     assert prompt and all(prompt not in x.text for x in (r, detail, c))
