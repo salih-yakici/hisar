@@ -184,6 +184,7 @@ class EvalComparisonOut(OutModel):
     excluded: EvalExcludedOut
     criteria: list[EvalCriterionOut]       # genel puan satırı yalnızca yargıçlı soru varsa
     questions: list[EvalQuestionComparisonOut]
+    changed_settings: list[str] | None = None       # yan yana koşuda değişen ayarların adı; null: gösterilmez
 
 
 class EvalEstimateOut(OutModel):

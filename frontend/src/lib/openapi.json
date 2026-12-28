@@ -7073,6 +7073,20 @@
       },
       "EvalComparisonOut": {
         "properties": {
+          "changed_settings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed Settings"
+          },
           "criteria": {
             "items": {
               "$ref": "#/components/schemas/EvalCriterionOut"

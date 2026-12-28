@@ -7649,6 +7649,8 @@ export interface components {
         };
         /** EvalComparisonOut */
         EvalComparisonOut: {
+            /** Changed Settings */
+            changed_settings?: string[] | null;
             /** Criteria */
             criteria: components["schemas"]["EvalCriterionOut"][];
             excluded: components["schemas"]["EvalExcludedOut"];

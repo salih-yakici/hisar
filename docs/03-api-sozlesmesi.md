@@ -1029,7 +1029,8 @@ GET    /assistants/{id}/eval/compare?base=&other=  (`evaluation.view`) → biten
                                                  excluded: {changed, only_base, only_other, no_answer},
                                                  criteria: [{criterion, decision, reason, questions, base, other,
                                                  base_higher, other_higher, equal}],
-                                                 questions: [{position, question, checks, overall}]}
+                                                 questions: [{position, question, checks, overall}],
+                                                 changed_settings: [ad] | null}
 POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan iptal olur)
 ```
 
@@ -1081,6 +1082,10 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
     kişide eksikse `forbidden`, rolde eksikse `eval_role_insufficient`.
   - `compare` bu iki koşuda `side_by_side: true` döner ve süreye de karar verir. Taban koşu yayın kuralındaki son
     değerlendirmeye ve asistan istatistiğine girmez.
+  - `changed_settings`: iki kol arasında değişen ayarların **adı**, değeri değil: tanım alanları ve `collections` (sırasız).
+    Boş liste "fark yok" demektir. `null` "gösterilmez" demektir, neden ayrıca yazılmaz: koşular yan yana değildir, kişi
+    asistanın tanımını göremez (`görür` kademesi gerekir) ya da kollardan birinin tanımı okunamamıştır. Skill
+    içeriğindeki değişiklik burada görünmez ve ayar sayılmaz (`eval_same_settings`).
   - `estimate`: son 5 biten koşudan (yan yana koşu tek sayılır) cevap başına ortanca × soru × tekrar × 2; süreye
     yargıcın payı eklenir, `tokens` yargıcı içermez. Biten koşu yoksa null. `runs_left` günlük haktan kalan.
 - **Ajan senaryosu (H7, ADR-047)**: vakada `expect_tools: [{tool, args: {alan: örüntü}, min, max?}]` (≤ 10),
@@ -2046,7 +2051,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_set_empty` | 422 | Değerlendirme seti boşken koşu başlatıldı |
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |
 | `eval_run_limit_reached` | 429 | Kiracının son 24 saatteki koşu sınırı (`eval_runs_per_day`) doldu |
-| `eval_same_settings` | 422 | Yan yana karşılaştırmada iki taraf aynı ayar (IAK) |
+| `eval_same_settings` | 422 | Yan yana karşılaştırmada iki taraf aynı ayarda; skill içeriği ayar sayılmaz (IAK) |
 | `eval_role_insufficient` | 403 | Yan yana karşılaştırmayı başlatanın rolü arka planda asistanı denemeye yetmiyor (IAK) |
 | `eval_run_not_done` | 409 | Karşılaştırılan koşulardan biri bitmedi (IAK) |
 | `eval_compare_same_run` | 422 | Karşılaştırmada iki koşu da aynı (IAK) |

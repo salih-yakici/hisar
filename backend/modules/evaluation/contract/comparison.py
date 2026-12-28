@@ -79,6 +79,9 @@ class Comparison:
     excluded: ExcludedQuestions
     criteria: tuple[CriterionResult, ...]
     questions: tuple[QuestionComparison, ...]
+    # Yan yana koşuda değişen ayarların adı (studio `changed_fields`); boş: fark yok. None: gösterilmez — ayrı koşular,
+    # tanımı görmeye yetmeyen kademe ya da okunamayan tanım
+    changed_settings: list[str] | None = None
 
 
 @dataclass(frozen=True)
