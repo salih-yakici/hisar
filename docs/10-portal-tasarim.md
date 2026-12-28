@@ -962,17 +962,16 @@ hata kutusunda Türkçe (`lib/errors-docgen.ts`). Tablo: şablon, yerleşimler (
 satır işlemleri Varsayılan yap / kaldır, Yeniden adlandır, Logo yükle / değiştir / kaldır (PNG / JPEG), Sil (onaylı).
 
 **Arama kipi (RM):** ② Bilgi tabanı › Belgeleri nasıl kullansın?'da (ATA K1) **Dokümanlarda ara** seçiliyken altında "Arama kipi" kartı (radyo grubu,
-`components/ui/radio-group.tsx`; ok tuşlarıyla seçilir): **Gerektiğinde ara** (`routed`) — "Kısa bir ön kontrol,
-sorunun dokümanlarda arama gerektirip gerektirmediğine karar verir. Selamlaşma ve sohbette arama yapılmaz."; **Model
-karar versin** (`auto`, "Önerilen" rozeti, AKK K4) — "Model aramaya kendisi karar verir. Güçlü modelde hızlıdır; küçük
-modelde aramadan cevap verebilir."; **Her soruda ara** (`always`) — "Her soruda önce dokümanlarda arar; selamlaşmada da."
+`components/ui/radio-group.tsx`; ok tuşlarıyla seçilir): **Model karar versin** (`auto`, "Önerilen" rozeti, AKK K4) —
+"Model aramaya kendisi karar verir. Güçlü modelde hızlıdır; küçük modelde aramadan cevap verebilir."; **Her soruda ara**
+(`always`) — "Her soruda önce dokümanlarda arar; selamlaşmada da."
 Boş sihirbazla kurulan yeni asistan `auto` ile başlar (AKK K2; ön yüzde `NEW_ASSISTANT_RETRIEVAL_MODE`); şablonla
 kurulan asistan şablonun kipini alır. Anahtarsız saklı tanımın kipi `always` kalır (ön yüzde tek sabit
 `DEFAULT_RETRIEVAL_MODE`, `openapi.json` varsayılanıyla testte eşit): mevcut asistanlar değişmez, göç yok; şablonda ya
 da saklı tanımda anahtarı olmayan asistan ve araç seçili değilken tanım bu kipi taşır. Kart açıklaması: "Yeni asistan
 “Model karar versin” ile başlar. Küçük modelde “Her soruda ara” daha güvenlidir." Yaşam döngüsü farkında "Arama kipi"
-satırı (anahtar yok = `always`). Ön kontrolün iki kısıtı
-(`retrieval_router_timeout_s`, `retrieval_router_history_messages`) yalnızca operatör konsolunda (docs/11).
+satırı (anahtar yok = `always`). Üçüncü kip "Gerektiğinde ara" (`routed`) kalktı (AHD, ADR-111): eskiden seçilmişse
+"Model karar versin" olarak açılır.
 
 **API ve gömülü pencerede yazma (H6, ADR-046):** en az bir sistemde yazma izni açıkken ③ Yetenekler › Araçlar › Bağlı sistemler'in altında "API'de
 yazma" seçimi — Kapalı (varsayılan) / Onaylı / Listede otomatik (yazma araçlarından çoklu seçim + uyarı); sürüm
