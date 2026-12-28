@@ -1,31 +1,24 @@
 # IAK — Değerlendir: iki ayarı karşılaştır
 
-**Durum: sürüm 2, TL onayladı (2026-12-28, "başla uygundur."; S1 önerildiği gibi, S2 kişi sonra belirlenecek). Tasarım kapısı bekliyor.** Sürüm 1 onaylıydı (0dfbef1f); tasarım kapısı YENİDEN dedi. Görüşler: `docs/denetim/2026-12-28-iak.md` §2–§4. Dal `claude/iak`, main c99bc763. Önce DAK girer (`docs/planlar/DAK.md`).
+**Durum: sürüm 3, TL onaylı (2026-12-28: "3 anlamadım ilk 2 madde uygun"; 2. madde bu sürüm ve maketiydi). Aşama 1 sürüm 2 ile değişmeden teslim edildi.** Sürüm 2 onaylıydı ("başla uygundur.", ad22ddbd) ve tasarım kapısı UYGUN dedi. Dal `claude/iak2`; adım 2a kodu 735e6a3e. Kayıt: `docs/denetim/2026-12-28-iak.md`.
 
 ## Sayfa 1 — TL için
 
-**İstek:** "ya bu öçlüm özelliği ürünün bir özelliği olamaz mı bu arada ?" · "önerdiğin kararlarla ilerle, ayrı bulgu da sadece ölçme olsun yazma olmasın, bir kontrol edersin"
+**Neden yeni sürüm?** Onayladığın yan yana sonuç ekranında "Değişen ayar: Düşünme" yazıyor. Planda bu bilginin sunucudan nasıl geleceği yoktu. Bu sürüm yalnız Aşama 2'yi (tek düğmeyle yan yana koşu) tamamlar; Aşama 1 değişmez.
 
-**Amaç.** Müşteri asistanının iki ayarını kendi sorularıyla karşılaştırsın: hangisi daha doğru, daha hızlı, daha az token harcıyor? Fark şans eseri olabilecek kadar küçükse ürün bunu söylesin.
+**Aşama 2'de ne değişiyor**
+1. **Sonuçta yalnız değişen ayarın adı yazar:** "Değişen ayar: Düşünme". Makette yanında duran "(Kapalı → Yüksek)" sonuçtan kalkar; talimat gibi uzun ya da gizli içerik sonuca taşınmasın. Koşuyu kurarken, formu zaten gören kişiye kısa değerler gösterilir; talimat ve listelerde orada da yalnız ad.
+2. **Yayın penceresindeki fark listesi tamamlanır.** Kurma ekranı aynı listeyi kullanacak, ama liste eksik: bugün korumayı kapatsan bile "Fark yok" diyor. Koruma, alt görev, bellek, ses ve görüşme sonucu ayarları eklenir.
+3. **Yalnız bir skill'in içeriği değiştiyse yan yana koşu başlamaz.** Ekran bunu açık söyler: "Skill içeriğindeki değişiklik burada ayar sayılmaz."
+4. **Planda yazmayan küçük ekranlar:** kurarken tahmini süre, token ve kalan hak; Geçmiş'te bir karşılaştırma için "eski" ve "yeni" etiketli iki satır; rolü yetmeyene açık hata.
 
-**İki aşama (onayladığın gibi).** Aşama 1: bitmiş iki koşuyu seçip karşılaştırma ekranı, veritabanı değişikliği yok. Aşama 2: tek düğmeyle iki ayarı aynı anda, sorular dönüşümlü olarak koşma.
+**Kabul:** yan yana sonuçta değişen ayarların tamamı adıyla yazar, içerik ve değer yazmaz · koşu bitince ekran kendi iki kolunu açar · asistanın ayarlarını göremeyen kişiye bu satır çıkmaz · sürüm 2'nin kabulü aynen geçerli.
+**Riskli alanlar:** güvenlik (ayar adlarını kim görür) · modüller arası sözleşme. Yeni veri ve dış API yok.
+**Kapsam dışı:** Aşama 1'e ayar adı eklemek; skill içeriğini ayrı ayar saymak; araç hakkı.
+**Adım → sahip:** maket (yönetici) · platform-engineer (ayar adları) · frontend-engineer (ekran). **Risk:** düşük.
 
-### Sürüm 1'e göre ne değişti
-1. **Süre için karar yalnız Aşama 2'de.** Aşama 1'de iki koşu ayrı saatlerde yapılır; sunucu o an yoğunsa ayar yavaş sanılır. Ekran iki süreyi gösterir ve "koşular farklı zamanda yapıldı" yazar.
-2. **Süre ve tokenda %5'ten küçük fark "fark çok küçük" yazar.** Böylece soru başına birkaç token artış "daha kötü" görünmez.
-3. **Rozet yalnız kesin kontrollere bakar** (olmazsa olmaz ifade, kaynak, araç). Kesin kontrol yoksa rozet yok. Tek tek sorularda renkli "iyi" etiketi de yok; yalnız "eski 1/3, yeni 3/3" yazar.
-4. **Karşılaştırma daha adil.** İki taraftan eşit sayıda deneme alınır, cevap alınamayan soru taraf taraf yazılır ("eski 0, yeni 4"), iki koşunun ayarı aynıysa karar yazılmaz.
-5. **Yargıç ölçümü 50 yerine 100 cevapla,** iki ayardan 50'şer; doğru / yanlış etiketini bir insan koyar. Yargıçlı puanda karar, bu ölçüm geçince ayrı küçük bir işle açılır.
-6. **Yazma aracı olan asistan iki yoldan da aynı ölçülür.** Bugün kaydedilmemiş formla ölçünce yazma araçları asistana hiç verilmiyor, kayıtlı taslakla ölçünce deneme olarak veriliyor. İkisinde de deneme olarak verilecek, gerçek yazma olmayacak. Bu asistanların form puanı değişir. "İnternete çıkan kod açıksa başlamaz" engeli de kalkıyor; DAK interneti değerlendirmede kapatıyor.
-
-**Kabul:** gerçekte fark yokken, karar yazılan bir ölçütte tek bir karşılaştırmanın yanlış "daha iyi / kötü" deme olasılığı en çok %5 · birden çok ölçüte bakınca birinin şansla çıkması daha olasıdır, ekran asıl ölçütün puan olduğunu söyler · hesaba girmeyen sorular nedeniyle yazılır · yayın kuralı bozulmaz · bağlı sistemde gerçek yazma olmaz.
-**Riskli alanlar:** kalite veto alanı (karar yöntemi, yargıç, form ölçümünün değişmesi) · güvenlik (yeni okuma ucu, form taslağında deneme yazma) · Aşama 2'de veri (tek sütun). Dış API yok.
-**Kapsam dışı:** araç hakkı ve öteki kurum sınırları, ikiden çok ayar, uydurma oranı, yargıçlı kararı açma işi.
-**Adım → sahip:** maket güncellemesi (yönetici) · agent-engineer (madde 6) · platform-engineer (hesap, uç, yan yana koşu) · frontend-engineer (ekran) · ai-quality (yöntem, yargıç ölçümü). **Risk:** Aşama 1 düşük, Aşama 2 orta.
-
-**Sorular**
-- **S1 — Yukarıdaki altı değişikliği ve ADR-024 eklerini onaylıyor musun?** Öneri: evet. Alternatif: hangi maddeyi istemediğini yaz. 1'i istemezsen süre kararında %5 sözünü veremeyiz.
-- **S2 — 100 cevabı kim etiketlesin?** Öneri: soruların konusunu bilen bir kişi; en az 30 cevabı ikinci bir kişi de etiketler. Aşama 1'i bekletmez. Alternatif: şimdilik kimse; yargıçlı puan "yargıç doğrulanmadı" olarak kalır.
+**Soru**
+- **S1 — Yukarıdaki dört maddeyi onaylıyor musun?** Öneri: evet. Alternatif: 3'te skill içeriği de ayrı ayar sayılsın; daha doğru, ama saklanan koşu kaydına yeni bilgi ve ek bağlantı ister, Aşama 2'yi büyütür.
 
 ## Teknik ek
 
@@ -124,7 +117,54 @@ Yeni bağımlılık ve yama yok.
 - **Canlı kullanıcı:** aynı anda yine tek soru; dakikalık sınır portal sohbetiyle ortak.
 - **Bilinen sınır:** kurumun yalnız bu asistanın adına yazılmış araç kuralı, form kolunda uygulanmaz (`ToolRules` kısa ada bakar, form `draft` adıyla koşar; kod okuması). Yazma yine kuru. Bugün de var; düzeltmesi modüller arası sözleşme ister, ayrı iştir.
 
+### Sürüm 3 eki — değişen ayarlar ve 2a'da planda olmayanlar
+
+**Bugün (ölçüldü, 735e6a3e)**
+- `definition_changes` (`studio/domain/four_eyes.py`) alan farkını buluyor, ama değer taşıyor, 40 satırda kesiyor ve koleksiyon **sırası** değişince de fark yazıyor; parmak izi sıraya bakmıyor (denedim: aynı parmak izi, fark "2 → 2"). Onay özeti için yazılmış, olduğu gibi kullanılamaz.
+- Form kolunun ve kayıtlı taslağın tanımı `eval_runs.draft`'ta; test / yayın kolunda yalnız sürüm numarası var. `AssistantFacts` sürümün tanımını vermiyor.
+- `diffDefinitions` (`features/assistants/lifecycle.ts`) sekiz alanı görmüyor. Çalıştırdım: `guard_enabled`, `semantic_guard`, `guard_profile`, `subtasks`, `user_memory`, `assistant_memory`, `outcome`, `voice` tek tek değişince `empty: true`. Yayın, üretime alma ve şablon güncelleme pencereleri bunu kullanıyor.
+- **Yanlış çift:** iki kol aynı işlemde yazıldığı için `created_at` değerleri eşit; `previousDone` kesin küçük arıyor. Çalıştırdım: yan yana koşudan sonra ekran "yeni" kolu kendi tabanıyla değil **daha eski bir koşuyla** açıyor. Rozet de aynı işlevi kullanıyor.
+
+**Sözleşme (yalnız ekleme)**
+
+| Yer | Ek | Kural |
+|---|---|---|
+| `studio/contract` | `changed_fields(before, after, before_collections, after_collections) -> list[str]` | Alan **adları**; koleksiyonlar sırasız karşılaştırılır (`collections`); etkin yazma kümesi `definition_changes` ile ortak koddan. Kesme yok. `definition_changes`'in çıktısı değişmez |
+| `evaluation/contract` | `AssistantFacts.version_definition(assistant_id, version) -> (Definition, koleksiyonlar) \| None` | Uygulama `studio/adapters/assistant_facts.py`; başka kurum ve olmayan sürüm None |
+| `evaluation/contract` | `Comparison.changed_settings: list[str] \| None` | Uçta `list[str] \| None = None`; daraltılmayacak, çünkü null "gösterilmez" demek |
+
+- **Ne zaman dolu:** yalnız yan yana koşuda ve kişinin asistandaki kademesi `Level.VIEW` ve üstüyse (`access_level`). Aksi hâlde null; neden ayrıca söylenmez. Aşama 1'in ayrı koşularında null: kayıtlı taslakla yapılan eski koşunun tanımı saklanmıyor, yarım bilgi verilmez.
+- Tanım hiçbir yanıta, loga ya da denetim kaydına girmez. Boş liste gelirse satır çıkmaz (etkin küme aynı, saklanış farklı).
+- **Ad → Türkçe karşılık:** tek sözlük `frontend/src/lib`'de; anahtarları üretilen `DefinitionIO` alanları + `collections`. Yeni tanım alanı eklenip karşılığı yazılmazsa derleme kırılır. `diff-view.tsx`'in etiketleri buraya taşınır. Aynı karşılığa düşen adlar bir kez yazılır.
+
+**Kurma ekranı:** `diffDefinitions` kullanılır (taban: kayıtlı taslak ya da sürüm ayrıntısı; `VIEW` ister, formu düzenleyende var). Rota katmanı `EvalPanel`'e verir; özellikler birbirini içe aktarmaz. Değer yalnız tek değerli ayarlarda (model, düşünme, sıcaklık, açık / kapalı); talimat, araç, skill, alt asistan, iş akışı, koleksiyon, ses ve sonuç şemasında yalnız ad. Eksik sekiz alan eklenir.
+Elenen: farkı kurma ekranı için de sunucudan istemek; yeni uç demek, işlev zaten var.
+
+**Skill içeriği: neden ileti düzeltmesi**
+
+| Seçenek | Ne ister | Karar |
+|---|---|---|
+| İletiyi düzelt, sonuçta not | Bir hata metni, bir ekran cümlesi | **Öneri** |
+| Skill özetini farka kat | `skill_updates` kuralı hazır, ama değerlendirme işlemine kurum skill deposu ve platform kataloğu bağlanır; form kolunun saklanan kopyasına özet eklenir (yoksa skill sonra değişince eski sonuç yanlış okunur); başlatma ve `same_settings` kuralı değişir; güvenlik yeniden bakar | İstenirse ayrı iş |
+
+Yan etkisi de vardır: taban test / yayın sürümüyken başka bir ayarla **birlikte** skill içeriği de değişmişse liste skill'i yazmaz. Bu yüzden o iki tabanda sonuç satırının altında "Skill içeriğindeki değişiklik burada yazmaz." notu durur. Kayıtlı taslak tabanında iki kol aynı canlı skill'i kullanır, not gerekmez.
+
+**2a'da olup planda yazmayanlar**
+
+| Ek | Ekranda |
+|---|---|
+| `GET …/eval/estimate?repeats=` (`EVALUATION_VIEW`): soru sayısı, süre, token, kalan hak; son 5 biten koşudan, yan yana koşu tek sayılır | Kurma: "Tahmini süre", "Tahmini token", "Günlük haktan 2 (kalan N)". Tekrar değişince yenilenir. Biten koşu yoksa "Tahmin yok: bu asistanda biten değerlendirme yok". Kalan 2'den azsa düğme kapalı. Uç hata verirse tahmin yazmaz, başlatma açık |
+| `POST …/eval/runs` gövdesinde `base` (`draft`, `test`, `production`) | "Eski" seçimi; sürümü olmayan ortam listede yok |
+| `eval_same_settings` 422 | "İki taraf aynı ayarda; formda bir ayarı değiştir. Skill içeriğindeki değişiklik burada ayar sayılmaz." |
+| `eval_role_insufficient` 403 | "Karşılaştırma arka planda rolünün yetkisiyle koşar; rolün bu asistanı denemeye yetmiyor. Kurum yöneticinden iste." |
+| `EvalRun.base_for_run_id` | Geçmiş'te art arda iki satır: "Yan yana · yeni" (form) ve "Yan yana · eski" (taban, sürümüyle). Yeni satırın "Kaydedilmemiş ayarlar" rozeti kalır, eskide yok. Son 20 satırda iki yer tutar |
+
+- **Doğru çift:** "yeni" kol seçiliyken eski taraf kendi tabanıdır (`base_for_run_id`); yoksa bugünkü kural. Sonuçlar, rozet ve Karşılaştır aynı işlevi kullanır.
+- **İlerleme:** iki kolun cevap sayısı toplanır; Durdur ikisini birden durdurur.
+
 ### Ekran durumları ve maket
+
+Onaylı maket: `iak-v3.html`, SHA-256 `501ab58b2c83800b9a0887913b16c15390f3cee3c5514f84af3fc512803bbcf1` (depo dışında).
 
 Yetki: uç `evaluation.view`; ekran, başlatma ve durdurma bugünkü gibi. **D** değişecek, **E** eklenecek, **=** aynı, **O** çizilmez, bugünkü ortak bileşenle.
 
@@ -137,12 +177,16 @@ Yetki: uç `evaluation.view`; ekran, başlatma ve durdurma bugünkü gibi. **D**
 | D | Hesaba girmeyen soru | Ayrıca "Cevap alınamadı: eski 0, yeni 4" ve "ortak 1 tekrar kullanıldı" örneği |
 | D | Aynı ayar | Hiçbir satırda karar yok; belge / model / platform notu |
 | = | Tek koşu var | — |
-| E | Yan yana sonuç (Aşama 2) | Süre satırında karar var |
+| D (sürüm 3) | Yan yana sonuç (Aşama 2) | Süre satırında karar var. "Değişen ayar: **Düşünme**", değer yok; altında "Skill içeriğindeki değişiklik burada yazmaz." (taban yayındaki sürüm) |
+| E (sürüm 3) | Geçmiş, iki satır | "Yan yana · yeni" ve "Yan yana · eski" |
+| E (sürüm 3) | Kurma, tahmin yok | "Tahmin yok: bu asistanda biten değerlendirme yok" |
+| E (sürüm 3) | Kurma, iki taraf aynı | Yeni ileti, düğme kapalı |
+| = | Kurma, "(Kapalı → Yüksek)" | Kısa değer kalır; talimatta yalnız ad |
 | D | Koşuyu kur | Web araması açıksa "aramalar gerçek yapılır, aylık haktan düşer"; tarayıcı varsa "sayfa açılmaz, kayıtlı yanıt kullanılır" |
 | D | Uyarılı kurulum | 12 soru: "Bu sette büyük farklar bile çoğu zaman görülmez." |
 | E | Kesin kontrol az | "Bu sette 4 soruda kesin kontrol var; karar için en az 6 gerekir." |
 | = | Başlatılamaz (hak), Sürüyor | İnternete çıkan kod engeli yok |
-| O | Set yok, iki taraf aynı, başka koşu sürüyor, iptal, koşu hatası, %10'dan çok hata, kesin kontrol hiç yok, yükleniyor, uç hatası | Boş durum, uyarı ve hata bileşenleri; satırda kısa neden |
+| O | Set yok, yetersiz rol, başka koşu sürüyor, iptal, koşu hatası, %10'dan çok hata, kesin kontrol hiç yok, yükleniyor, uç hatası | Boş durum, uyarı ve hata bileşenleri; satırda kısa neden |
 
 ### Etki haritası, adımlar ve testler
 
@@ -154,11 +198,16 @@ Yetki: uç `evaluation.view`; ekran, başlatma ve durdurma bugünkü gibi. **D**
 | 1b | frontend-engineer | seçim, sonuç, rozet; `report.ts`, `eval-panel`, `run-results`; karar etiketleri | asistan sayfası | vitest: ekran durumları |
 | 1c | ai-quality | yöntem onayı; 100 cevaplık yargıç ölçümü (sunucuda, TL koşturur) | — | — |
 | 2a | platform-engineer | göç, `start`, `EvalRunner`, iptal, `latest_done`, tahmin; docs/02, docs/03, docs/11 (2 hak) | studio yayın kuralları, `studio/adapters/assistant_facts.py`, `assistant_insights_service.py`, `task_gate`, sahte depolar | Göç ileri / geri; asistan ve kurum silme; çapraz kiracı FK; iptal iki kol; yayın kapısı; hak 2 düşer; yetkisi yetmeyen başlatamaz; `test_assistant_facts.py`, `test_assistant_records.py` |
-| 2b | frontend-engineer | kurma, ilerleme, yan yana sonuç | — | vitest |
+| 2a-ek | platform-engineer | `changed_fields`, `version_definition`, `changed_settings`, `eval_same_settings` iletisi; docs/03; üretilen tipler | `four_eyes.py` ve `publishing.py` (çıktı değişmez), `FakeAssistants`, `assistant_facts.py`, uç şeması | Aşağıdaki liste |
+| 2b | frontend-engineer | kurma, ilerleme, yan yana sonuç, Geçmiş, doğru çift, ayar sözlüğü, `diffDefinitions`'ın sekiz alanı, iki hata metni | `diff-view`, yayın / üretime alma / şablon güncelleme pencereleri, `checks-badge`, `compare-panel`, `assistant-page` | vitest: ekran durumları; aşağıdaki liste |
 
 **1a testleri.** Hesap: farklı tekrar (1'e 3) aynı davranışta %5'i aşmaz · yalnız yargıç hatası olan soru · tek denemesi hatalı soru · yön çelişkisi · aynı parmak izi · değişmiş `mocks` · kesin kontrolü 6'dan az büyük set · %5 altı fark · 5 ve 6 farklı soru. Uç: iki parametre için ayrı ayrı başka kurum ve başka asistan, yetkisiz üye, bitmemiş koşu, aynı koşu.
 
-Şemada yalnız ekleme var; kaynak adım önce, ön yüz sonra. Sonda tek tam koşu, E2E yok. **ADR-024 ekleri** aşağıda; TL onayı bu planla birlikte istenir, 1a ve 2a'nın commit'lerine girer. 0b için ADR değişmez; ADR-044'ün kararı uygulanır.
+**2a-ek testleri.** `changed_fields`: her tanım alanı tek tek adıyla çıkar · koleksiyon sırası fark değil · 40'tan çok fark kesilmez · parmak izi aynıysa liste boş. `definition_changes` testleri değişmeden geçer. `version_definition`: sözleşme testinde sürüm, olmayan sürüm, başka kurum (`test_assistant_facts.py`, sahte ve Postgres). `compare`: üç tabanda doğru adlar · ayrı koşularda null · yalnız kullanan kişide null, `VIEW`'de dolu · yanıtta talimat metni ve değer yok.
+
+**2b testleri.** Yan yana koşudan sonra varsayılan çift ve rozet kendi iki kolu · bilinen her alanın karşılığı · sekiz alan için fark artık boş değil · talimatın metni kurma ve sonuç ekranında yok · `changed_settings` null ya da boşken satır yok · tahminsiz, hak yetmez, aynı ayar. · süre satırı kendi metnini yazar: "Yeni daha yavaş", "… soruda eski daha yavaş" (Aşama 1 kalite teslim bulgusu; puanın "daha iyi" metni kullanılmaz).
+
+Sıra: 2a-ek → 2b. Şemada yalnız ekleme var; kaynak adım önce, ön yüz sonra. Sonda tek tam koşu, E2E yok. **ADR-024 ekleri** aşağıda; TL onayı bu planla birlikte istenir, 1a ve 2a'nın commit'lerine girer. 0b için ADR değişmez; ADR-044'ün kararı uygulanır.
 
 **Ayrı bulgu (kapsam dışı):** `hisar_ro` kullanıcısı değerlendirme tablolarını okuyabiliyor görünüyor (güvenlik görüşü, veritabanında denenmedi); ayrı küçük iş.
 
@@ -171,6 +220,7 @@ Yetki: uç `evaluation.view`; ekran, başlatma ve durdurma bugünkü gibi. **D**
 | Denetmen bulgu 1 ve küçük 1–7 | Karar yöntemi 1, 7; yargıç ölçümü; Aşama 2; etki haritası; ADR eki. Eski koşu süre notu kalktı |
 | ai-quality 1–13 | Karar yöntemi 1–9, ölçütler, maket tablosu, yargıç ölçümü |
 | security 1–6 | Aşama 1 ucu; DAK; 0b; Aşama 2 |
+| Onaylı maketteki "Değişen ayar" | Sürüm 3 eki |
 
 ### ADR-024 ekleri (taslak)
 
