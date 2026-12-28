@@ -25,7 +25,7 @@ LEVELS = ("none", "low", "high", "xhigh")
 
 def _out(answer="20 gün [1].", claims=(), **extra):
     return {**retrieval.EMPTY_OUT, "answer": answer, "steps": ["search_documents"], "error": None, "route": None,
-            "guard": None, "claims": None if claims is None else list(claims), "evidence": "user: Yıllık izin?\nMadde 2",
+            "claims": None if claims is None else list(claims), "evidence": "user: Yıllık izin?\nMadde 2",
             "today": "2026-12-26",
             "sent": {}, "aux_sent": {}, "finish": {}, "reasoning_tokens": 0, "completion": [], **extra}
 

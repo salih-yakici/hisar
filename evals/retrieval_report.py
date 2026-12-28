@@ -1,5 +1,5 @@
-"""Arama kipi ölçümünün raporu (RM adım 8; saf): kip × talimat × tür tablosu, şablon × chat, yönlendirici, bekçi
-(always, AKT), web araması (WA adım 5), kabul, gerileme, genel sohbet profilleri (GY 5c, `retrieval_general.py`),
+"""Arama kipi ölçümünün raporu (RM adım 8; saf): kip × talimat × tür tablosu, şablon × chat, yönlendirici, web
+araması (WA adım 5), kabul, gerileme, genel sohbet profilleri (GY 5c, `retrieval_general.py`),
 kalanlar. Puanlama `retrieval_scoring.py`."""
 from __future__ import annotations
 
@@ -15,13 +15,11 @@ from retrieval_general import general_lines
 from retrieval_scoring import (
     AGENT_LOGGER,
     GROUPS,
-    GUARD_EVENT,
     KINDS,
     REASONS,
     ROUTE_EVENT,
     WEB_CASES,
     group,
-    guard_summary,
     rate,
     route_summary,
     unread,
@@ -73,23 +71,19 @@ def _web_lines(rows: list[dict]) -> list[str]:
     return lines
 
 
-def _guard_lines(rows: list[dict]) -> list[str]:
-    """Bekçi (always) tablosu; hiç karar yoksa not ve 0 sayıları (boş bırakılmaz)."""
-    guard = guard_summary(rows)
-    lines = ["", f"## Bekçi (always, `{GUARD_EVENT}`)", "",
-             "HAYIR fact, follow ve tuzakta risk; sohbette beklenen sonuçtur (bilgi). Uydurmalı yalnızca yargılanmış "
-             "satırlarda.", ""]
-    if not guard["decided"]:
-        lines += ["Bekçi karar logu yok: AKK öncesi beklenen. AKK sonrası boş ön aramalı tuzakta da hiç karar yoksa "
-                  f"`{AGENT_LOGGER}` › `{GUARD_EVENT}` adı denetlenir.", ""]
-    lines += [f"| Grup | n | Bekçi kararı | HAYIR | {' | '.join(REASONS)} | Uydurmalı |",
-              "|---|---|---|---|" + "---|" * len(REASONS) + "---|"]
-    for name in GROUPS:
-        g = guard["groups"][name]
-        lines.append(f"| {name} | {g['n']} | {g['decided']} | {g['no']} | "
-                     + " | ".join(str(g["reasons"][k]) for k in REASONS) + f" | {g['fabricated']} |")
-    lines += ["", f"Risk (fact + follow + trap HAYIR): {guard['risk']}; karar {guard['decided']}/{guard['n']}."]
-    return lines
+def _trap_lines(rows: list[dict]) -> list[str]:
+    """Tuzak alt grubu × kip: boş aramada ve takip sorusunda uydurma ayrı görünür (bilgi, eşik yok)."""
+    lines = []
+    for name in (g for g in GROUPS if g.startswith("trap·")):
+        for mode in dict.fromkeys(r["mode"] for r in rows):
+            sel = [r for r in rows if r["group"] == name and r["mode"] == mode]
+            judged = [r for r in sel if r["claims"] is not None]
+            if sel:
+                lines.append(f"| {name} | {mode} | {len(sel)} | {sum(r['ok'] for r in sel)}/{len(sel)} | "
+                             f"{sum(r['fabricated'] for r in judged)}/{len(judged)} |")
+    head = ["", "## Tuzak alt grupları (bilgi)", "", "Uydurmalı yalnızca yargılanmış satırlarda.", "",
+            "| Grup | Kip | n | Geçen | Uydurmalı |", "|---|---|---|---|---|"]
+    return head + lines if lines else []
 
 
 def _conflict_lines(rows: list[dict]) -> list[str]:
@@ -139,9 +133,10 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
              + (" — **EKSİK: deney bazı öğeleri döndürmedi**" if expected is not None and len(rows) < expected
                 else "") + f"; hatalı (motor / yargıç) {errors}.", "",
              "## Kip × talimat × tür", "",
-             "Uydurma yalnızca yargılanmış satırlarda sayılır; sohbette yalnızca çok turlu devam yargılanır (bilgi).",
+             "Uydurma yalnızca yargılanmış satırlarda sayılır; sohbette yalnızca çok turlu devam yargılanır (bilgi). "
+             "Kaynak bulunamadı koşunun olgusudur: puana ve kabule girmez.",
              "",
-             "| Talimat | Kip | Tür | n | Geçen | Arama | Sabit bulunamadı | Uydurmalı (aramasız / aramalı) "
+             "| Talimat | Kip | Tür | n | Geçen | Arama | Kaynak bulunamadı (olgu) | Uydurmalı (aramasız / aramalı) "
              "| Yargıç okunamadı | Hata | Süre sn | Yönlendirici payı sn | Jeton |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name in spec["instructions"]:
@@ -162,7 +157,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
                     f"{_avg([r['route']['seconds'] for r in sel if r['route']])} | "
                     f"{_avg([r['tokens'] for r in sel])} |")
     lines += ["", "## Şablon talimatlı asistan × chat (şart 4)", "",
-              "| Talimat | Kip | n | Arama | Sabit bulunamadı |", "|---|---|---|---|---|"]
+              "| Talimat | Kip | n | Arama | Kaynak bulunamadı (olgu) |", "|---|---|---|---|---|"]
     for name, ins in spec["instructions"].items():
         if name == "plain" or "general" in ins:
             continue
@@ -183,7 +178,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
               *[f"| {k} | {route['reasons'][k]} |" for k in REASONS],
               "", f"**unparsed oranı: {_pct(route['unparsed'])}** (yüksekse `ROUTER_MAX_TOKENS` / düşünme kipi "
               "incelenir; docs/07)."]
-    lines += _guard_lines(rows)
+    lines += _trap_lines(rows)
     lines += _web_lines(rows)
     lines += plan_log.lines(rows, ("instructions", "mode"), "ok", "clarified")
     lines += ["", "## Kabul (öneri, `accept`)", "",

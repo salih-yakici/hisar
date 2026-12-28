@@ -140,8 +140,9 @@ def _single_root(team: dict, collections: dict[str, uuid.UUID], mode: RetrievalM
 def _team(team: dict, path: str, mode: RetrievalMode = RetrievalMode.AUTO):
     """Set (scenarios_delegate.yaml) → (asistanlar, bağlantılar, arama, kitaplık). Kök `ROOT` yola göre.
     Arama kipi `mode` (single kökü ve her uzman; araçsız şefte etkisiz), iki yolda aynı kip. Varsayılan `auto` (model
-    karar verir; SA raporlarıyla karşılaştırılabilir): ürün varsayılanı `always` boş ön aramada sabit "bulunamadı" ile
-    biter, bağlantı araçlarına hiç geçmez. `always` bu hatanın doğrulaması için (AKD, docs/planlar/AKD.md)."""
+    karar verir; SA raporlarıyla karşılaştırılabilir): `always` belge aramasını ilk turda kendisi koşar.
+    `always` yolu, boş ön aramadan sonra bağlantı araçlarına geçilip geçilmediğini ölçer (AKD,
+    docs/planlar/AKD.md)."""
     experts = team["experts"]
     connections = {slug: _tools(e) for slug, e in experts.items()}
     collections = {slug: uuid.uuid5(uuid.NAMESPACE_URL, f"eval-sa/{slug}") for slug, e in experts.items()
@@ -196,7 +197,8 @@ async def run_delegate_scenario(http, key: str, model: str, context: int, limits
                                 mode: RetrievalMode = RetrievalMode.AUTO) -> dict:
     """Bir koşu, yol `single` ya da `delegate`, arama kipi `mode` (`_team`). Sonuç: araç çağrıları (tam ad, alt koşular
     dahil), cevap, onay kartı (`pending_action`), alt asistan çağrıları (`questions` ile tam soru), jeton, süre,
-    hata; yanıtın adımları (`steps`, alt koşular iç içe) ve kökün "bulunamadı" nedeni (`not_found`, yoksa None)."""
+    hata; yanıtın adımları (`steps`, alt koşular iç içe) ve kökün kaynak bulamama nedeni (`not_found`:
+    olgu, yoksa None)."""
     stored, connections, search, library = _team(team, path, mode)
     client = TeamClient(respond)
     runner = build_eval_runner(http, model, context, Limits(limits_path), TeamDirectory(connections), client,

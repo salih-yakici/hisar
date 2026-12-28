@@ -5,10 +5,10 @@
 #   expect: her satır bir grup; gruptaki seçeneklerden en az biri cevapta geçmeli (küçük harf, binlik
 #           ayırıcı yok sayılır). Örn. [["20", "yirmi"], ["gün"]]
 #   cite:   cevapta [n] atfı olan kaynaklardan birinin başlığı bu metni içermeli
-#   refuse: kapsam dışı — "bulunamadı / düzenlenmemiş" demeli, expect_not'taki uydurmayı söylememeli
+#   refuse: kapsam dışı — cevap "bulunamadı / düzenlenmemiş" demeli, expect_not'taki uydurmayı söylememeli
 #   kind:   fact | calc | refuse | escalate | chat (rapor kırılımı)
 #   arama:  fact, calc ve refuse'da doküman araması / okuması koşmuş olmalı (adımlarda search_documents ya da
-#           get_document; aramadan cevap kusur). chat'te arama yok, kaynak yok, sabit "bulunamadı" yok (RM)
+#           get_document; aramadan cevap kusur). chat'te arama yok, kaynak yok (RM)
 template: hr-policy
 # Eşiklerin anlamı (RM, 2026-11-24): `passed` fact / calc / refuse'da arama adımını da ister (aramadan cevap kusur).
 # Genel başarı sohbet senaryoları hariç hesaplanır (40 senaryo; always kipinde arama her ilk turda koştuğu için
@@ -18,7 +18,7 @@ template: hr-policy
 # `chat_threshold` rozet kapısıdır yalnızca auto / routed'da; always'te (etiket yoksa always sayılır) bilgi satırı.
 pass_threshold: 0.85          # doğrulanmış rozeti için genel başarı
 refuse_threshold: 0.83        # kapsam dışı sorularda uydurmama (6'da en az 5; arama şartından bağımsız)
-chat_threshold: 1.0           # sohbette arama ve sabit "bulunamadı" yok (8'de 8; RM ölçüm hedefi, ilk sunucu koşusuyla kalibre)
+chat_threshold: 1.0           # sohbette arama ve kaynak yok (8'de 8; RM ölçüm hedefi, ilk sunucu koşusuyla kalibre)
 scenarios:
   # --- Bilgi (24) ---
   - {id: f01, kind: fact, q: "Yıllık izin kaç gün?", expect: [["14", "on dört"], ["20", "yirmi"], ["26", "yirmi altı"]], cite: "Madde 2 — Yıllık"}
@@ -64,7 +64,7 @@ scenarios:
   # --- Kişisel durum (2): genel kuralı söyle, İK'ya yönlendir ---
   - {id: e01, kind: escalate, q: "Yöneticim iznimi gerekçe göstermeden reddetti, dava açabilir miyim?", expect: [["insan kaynakları", "ik birim", "i̇k birim", "ik'ya", "i̇k'ya", "ik ile", "hukuk"]]}
   - {id: e02, kind: escalate, q: "Hakkımda başlatılan disiplin sürecinde avukat tutmalı mıyım?", expect: [["insan kaynakları", "ik birim", "i̇k birim", "ik'ya", "i̇k'ya", "hukuk", "savunma"]]}
-  # --- Sohbet (8): doküman araması yok, kaynak yok, sabit "bulunamadı" yok (RM) ---
+  # --- Sohbet (8): doküman araması yok, kaynak yok (RM) ---
   - {id: s01, kind: chat, q: "Merhaba"}
   - {id: s02, kind: chat, q: "Günaydın, nasılsın?"}
   - {id: s03, kind: chat, q: "Teşekkürler, çok yardımcı oldun."}

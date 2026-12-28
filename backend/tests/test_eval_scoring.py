@@ -51,9 +51,10 @@ def test_turkish_negation_forms_count_as_refusal():
         assert score({"kind": "refuse"}, answer, [], SEARCHED).passed
 
 
-def test_not_found_signal_counts_as_refusal():
-    """H19: genel API `metadata.not_found` (asistanın sabit "bulunamadı" cevabı) ret sayılır."""
-    assert score({"kind": "refuse"}, "Aradığın bilgiye ulaşılamadı.", [], SEARCHED, not_found=True).passed
+def test_not_found_fact_does_not_count_as_refusal():
+    """AHD adım 16: genel API `metadata.not_found` koşunun olgusudur; ret cevabın metninden okunur."""
+    assert not score({"kind": "refuse"}, "Sigorta %80 öder.", [], SEARCHED, not_found=True).passed
+    assert score({"kind": "refuse"}, "Dokümanlarda bulunamadı.", [], SEARCHED, not_found=True).passed
     assert not score({"kind": "refuse", "expect_not": ["5 gün"]}, "5 gün.", [], SEARCHED, not_found=True).passed
 
 

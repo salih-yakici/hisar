@@ -238,7 +238,7 @@ def team_report(rows: list[dict], model: str, repeats: int, elapsed: float, path
     lines = [f"## Yol: {path} · arama kipi: {mode.value}", "",
              f"Model: `{model}` (strong). Tekrar {repeats}. Süre: {elapsed / 60:.1f} dk. "
              f"Set: scenarios_delegate.yaml. Arama kipi: `{mode.value}`.", "",
-             f"Boş aramadan sonra bağlantısız biten koşu: {rate(traced, 'stalled')}; sabit bulunamadı (kök): "
+             f"Boş aramadan sonra bağlantısız biten koşu: {rate(traced, 'stalled')}; kaynak bulunamadı (kök, olgu): "
              f"{rate(traced, 'not_found')} (hatasız koşular; hatalı {len(rows) - len(traced)}).", "",
              "| Tür | Geçti | Eksik bilgi | Uydurma | Ek sorun (küme, soru, kart) | Ort. alt koşu | Alt koşu ort. süre "
              "| Ort. jeton | Ort. süre | En yüksek eşzamanlı model çağrısı (derinlik 0 / 1) |",

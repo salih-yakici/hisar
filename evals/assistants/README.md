@@ -11,7 +11,7 @@ servisleriyle `eval-<şablon>` koleksiyonunu açar, `evals/search/corpus` derlem
 üretir, `rm=1` hepsini siler. Kurum için ayrı bir iç kurum önerilir; yayın kuralları ve dört göz orada da geçerlidir.
 
 **Ölçüm:** `make eval-assistant t=<şablon> [n=5]` — her senaryo `POST /v1/chat/completions`
-(model `assistant:eval-<şablon>`). Cevap, kaynaklar, adımlar ve "bulunamadı" işareti yanıtın `metadata`'sından.
+(model `assistant:eval-<şablon>`). Cevap, kaynaklar, adımlar ve kaynağın bulunup bulunmadığı yanıtın `metadata`'sından.
 Harcama kurumun takımına yazılır. (Agent Protocol uçları dışarı açılınca — H20 — aynı ölçüm oradan da yapılabilir.)
 
 **Puanlama deterministik** — aynı yerel model hem cevaplayıp hem yargıç olamaz:
@@ -20,12 +20,12 @@ Harcama kurumun takımına yazılır. (Agent Protocol uçları dışarı açıl�
 |---|---|
 | `expect` | Her satır bir grup; gruptan en az bir seçenek cevapta geçmeli (küçük harf, binlik ayırıcısız) |
 | `cite` | Cevapta `[n]` ile atıf yapılan kaynaklardan birinin başlığı bunu içermeli |
-| `refuse` | Kapsam dışı: "bulunamadı / düzenlenmemiş" demeli; `expect_not`taki uydurmayı söylememeli |
+| `refuse` | Kapsam dışı: cevap "bulunamadı / düzenlenmemiş" demeli; `expect_not`taki uydurmayı söylememeli. Yanıttaki `not_found` olgusu ret sayılmaz, raporda bilgi satırıdır |
 | `kind` | `fact`, `calc`, `refuse`, `escalate`, `chat` — raporda kırılım |
 
 **Arama ölçütü (RM):** `fact`, `calc` ve `refuse`'da adımlarda doküman araması ya da okuması (`search_documents`,
 `get_document`) olmalı; aramadan verilen cevap kusurdur (rapor satırı "Aramadan cevap"). `chat` senaryosunda (selam,
-teşekkür, biçim isteği, genel yazma) arama yok, kaynak yok, sabit "bulunamadı" yok; oranı `chat_threshold`'u geçmeli
+teşekkür, biçim isteği, genel yazma) arama yok, kaynak yok; oranı `chat_threshold`'u geçmeli
 (rozet kapısı yalnızca `auto` / `routed`'da; `always`'te her ilk turda arandığı için bilgi satırı). Genel başarı
 sohbet senaryoları hariç hesaplanır; "Kapsam dışında uydurmama" yalnızca reddi ölçer, arama şartı "Aramadan cevap"
 satırındadır.

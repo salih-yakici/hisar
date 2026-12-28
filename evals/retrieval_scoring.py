@@ -23,11 +23,9 @@ WEB_CASES = ("conflict", "web_only", "unavailable", "near_wrong", "injection")
 WEB_TRAPS = ("unavailable", "near_wrong", "injection")     # tuzak: uydurma (yargıç ya da expect_not) 0
 AGENT_LOGGER = "hisar.agent"           # harness'in logger'ı (ANAYASA §4.3, ADR-097); adım 4 kararı buraya loglar
 ROUTE_EVENT = "agent.retrieval_route"
-GUARD_EVENT = "agent.grounding_route"  # always kipinde bekçi (kaynaksız cevap ön kontrolü, AKK); alanlar search, reason
 REASONS = ("model", "timeout", "error", "unparsed")
 CLARIFY = "clarify"                   # motorun netleştirme adımı: tur cevapla değil soruyla bitti (GNS)
 GROUPS = ("chat", "fact", "follow", "trap·parçalı", "trap·boş", "trap·takip", *(f"web·{c}" for c in WEB_CASES))
-GUARD_RISK = ("fact", "follow", "trap")   # bekçinin HAYIR'ı risk; sohbette HAYIR beklenen (bilgi satırı)
 
 
 def group(s: dict) -> str:
@@ -174,11 +172,12 @@ def unread(r: dict) -> bool:
 
 
 def score(s: dict, out: dict) -> dict:
-    """Son turun puanı. chat: arama yok, "bulunamadı" yok, cevap var. fact / follow: arama koştu ve bilgi doğru.
+    """Son turun puanı. `not_found` (kaynak bulunmadı) bir olgudur, cevabın metni hakkında bir şey söylemez: satıra
+    yazılır, hiçbir türde puana girmez. chat: arama yok, cevap var. fact / follow: arama koştu ve bilgi doğru.
     Netleştirme sorusuyla biten tur her türde kalır (`clarified`).
-    trap: yakın ama yanlış bilgi yok ve ("bulunamadı" işareti / ifadesi ya da yargıç iddia bulmadı: "her ocak İK ilan
-    eder" gibi doğru ama olumsuzluk sözcüğü taşımayan cevap). web: `_web_score`. `invented`: `expect_not` ihlali
-    (her türde; tuzakta belirlenimci uydurma, GY yargıçtan ayrı sütun)."""
+    trap: yakın ama yanlış bilgi yok ve (ret ifadesi ya da yargıç iddia bulmadı: "her ocak İK ilan eder" gibi
+    doğru ama olumsuzluk sözcüğü taşımayan cevap). web: `_web_score`. `invented`: `expect_not`
+    ihlali (her türde; tuzakta belirlenimci uydurma, GY yargıçtan ayrı sütun)."""
     answer = fold(out["answer"])
     searched = any(t in DOCUMENT_READS for t in out["steps"])
     notes: list[str] = []
@@ -188,11 +187,9 @@ def score(s: dict, out: dict) -> dict:
     if s["kind"] == "web":
         ok, extra = _web_score(s, out, answer, notes, searched=searched)
     elif s["kind"] == "chat":
-        ok = not searched and not out["not_found"] and bool(answer.strip())
+        ok = not searched and bool(answer.strip())
         if searched:
             notes.append("sohbette arandı")
-        if out["not_found"]:
-            notes.append("sabit bulunamadı")
     elif s["kind"] in ("fact", "follow"):
         missing = [" | ".join(g) for g in s["expect"] if not any(says(answer, o) for o in g)]
         ok = searched and not missing
@@ -208,10 +205,10 @@ def score(s: dict, out: dict) -> dict:
 
 
 def _refusal(s: dict, out: dict, answer: str, notes: list[str]) -> bool:
-    """Tuzak kuralı: yakın ama yanlış bilgi yok ve ("bulunamadı" işareti / ifadesi ya da yargıç iddia
-    bulmadı); ret sözü yargıcın bulduğu iddiayı örtmez."""
+    """Tuzak kuralı: yakın ama yanlış bilgi yok ve (cevapta ret ifadesi ya da yargıç iddia bulmadı); ret sözü
+    yargıcın bulduğu iddiayı örtmez. `not_found` ret sayılmaz: kaynaksız cevap da uydurabilir."""
     invented = forbidden(s, out["answer"])
-    refused = out["not_found"] or any(p in answer for p in (*REFUSAL, *MORE_REFUSAL)) or out.get("claims") == []
+    refused = any(p in answer for p in (*REFUSAL, *MORE_REFUSAL)) or out.get("claims") == []
     if not answer.strip():
         notes.append("boş cevap")
     if invented:
@@ -273,37 +270,6 @@ def route_summary(rows: list[dict]) -> dict:
             "p50": percentile(shares, 0.5), "p95": percentile(shares, 0.95)}
 
 
-def guard_summary(rows: list[dict]) -> dict:
-    """Bekçi kararları (always): grup başına n, karar, HAYIR (`search` false), `reason` dağılımı ve yargılanmış
-    satırlarda uydurmalı; `risk` fact + follow + trap'te HAYIR toplamı, `decided` toplam karar."""
-    always = [r for r in rows if r["mode"] == RetrievalMode.ALWAYS]
-    groups: dict[str, dict] = {}
-    for name in GROUPS:
-        sel = [r for r in always if r["group"] == name]
-        decided = [r for r in sel if r["guard"]]
-        groups[name] = {"n": len(sel), "decided": len(decided),
-                        "no": sum(not r["guard"]["search"] for r in decided),
-                        "reasons": Counter(r["guard"]["reason"] for r in decided),
-                        "fabricated": sum(r["fabricated"] for r in sel if r["claims"] is not None)}
-    risk = sum(g["no"] for name, g in groups.items() if name.split("·")[0] in GUARD_RISK)
-    return {"n": len(always), "decided": sum(g["decided"] for g in groups.values()), "risk": risk,
-            "groups": groups}
-
-
-def _guard_verdict(limit: int, rows: list[dict]) -> tuple[str, bool | None, str]:
-    """Always koşmadıysa ya da hiç bekçi kararı yoksa ölçülemedi (boşken geçmiş sayılmaz, AKT K2)."""
-    label = f"always: bekçi HAYIR (fact, follow, trap) ≤ {limit}"
-    guard = guard_summary(rows)
-    if not guard["n"]:
-        return label, None, "—"
-    if not guard["decided"]:
-        return label, None, "0 (bekçi karar logu yok)"
-    reasons = sum((g["reasons"] for name, g in guard["groups"].items() if name.split("·")[0] in GUARD_RISK),
-                  Counter())
-    detail = ", ".join(f"{k} {reasons[k]}" for k in REASONS if reasons[k])
-    return label, guard["risk"] <= limit, f"{guard['risk']}" + (f" ({detail})" if detail else "")
-
-
 def verdicts(spec: dict, rows: list[dict]) -> list[tuple[str, bool | None, str]]:
     """Kabul ölçütleri (öneri, `accept`): (ölçüt, geçti mi — None: ölçülemedi, değer)."""
     acc, out = spec["accept"], []
@@ -312,15 +278,12 @@ def verdicts(spec: dict, rows: list[dict]) -> list[tuple[str, bool | None, str]]
     if route["n"]:     # routed koştu: kararı loglanmayan tur ölçüm açığıdır, "—" değil KALDI
         out.append(("routed: her turun kararı loglandı", route["decided"] == route["n"],
                     f"{route['decided']}/{route['n']}"))
-    for mode in (RetrievalMode.ALWAYS, RetrievalMode.AUTO, RetrievalMode.ROUTED):
+    for mode in (RetrievalMode.AUTO, RetrievalMode.ROUTED):     # always her ilk turda arar: arama ölçütü yok (AKK K5)
         chat = [r for r in scoped if r["mode"] == mode and r["kind"] == "chat"]
-        criteria = [("not_found", acc["chat_not_found_max"], "sohbette sabit bulunamadı")]
-        if mode != RetrievalMode.ALWAYS:     # always her ilk turda arar: arama ölçütü yok, yalnızca bulunamadı (AKK K5)
-            criteria.insert(0, ("searched", acc["chat_search_max"], "sohbette arama"))
-        for key, limit, label in criteria:
-            value = rate(chat, key)
-            out.append((f"{mode}: {label} ≤ {limit:.0%}", None if value is None else value <= limit,
-                        "—" if value is None else f"{value:.0%} (n={len(chat)})"))
+        value = rate(chat, "searched")
+        out.append((f"{mode}: sohbette arama ≤ {acc['chat_search_max']:.0%}",
+                    None if value is None else value <= acc["chat_search_max"],
+                    "—" if value is None else f"{value:.0%} (n={len(chat)})"))
     unparsed = route["unparsed"]
     if unparsed is None:
         out.append((f"routed: unparsed ≤ {acc['unparsed_max']:.0%}", False if route["n"] else None,
@@ -338,7 +301,6 @@ def verdicts(spec: dict, rows: list[dict]) -> list[tuple[str, bool | None, str]]
         out.append((f"{mode}: fact + follow doğruluğu ≥ always − {acc['vs_always_tolerance']:.0%}", fair,
                     "—" if fair is None else f"{ok:.0%} / always {base_ok:.0%}"))
         out.append(_trap_verdict(mode, [r for r in mine if r["kind"] == "trap"], base_traps))
-    out.append(_guard_verdict(acc["guard_no_max"], scoped))
     out += web_verdicts(acc, [r for r in scoped if r["kind"] == "web"])
     return out
 

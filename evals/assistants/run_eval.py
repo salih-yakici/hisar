@@ -85,10 +85,12 @@ class Score:
     used_calculate: bool
     searched: bool = False
     chat_ok: bool | None = None
+    not_found: bool = False
     notes: list[str] = field(default_factory=list)
 
 
 def score(s: dict, answer: str, sources: list[dict], steps: list[dict], *, not_found: bool = False) -> Score:
+    """Bir senaryonun puanı. `not_found` (kaynak bulunmadı) bir olgudur: rapora yazılır, reddi ve sohbeti etkilemez."""
     a, notes = norm(answer), []
     facts_ok = all(any(norm(alt) in a for alt in group) for group in s.get("expect", []))
     if not facts_ok:
@@ -102,7 +104,7 @@ def score(s: dict, answer: str, sources: list[dict], steps: list[dict], *, not_f
             notes.append("doğru maddeye atıf yok")
     refused = None
     if s["kind"] == "refuse":
-        refused = not_found or any(p in a for p in REFUSAL)
+        refused = any(p in a for p in REFUSAL)
         invented = [x for x in s.get("expect_not", []) if norm(x) in a]
         if invented:
             refused = False
@@ -115,16 +117,16 @@ def score(s: dict, answer: str, sources: list[dict], steps: list[dict], *, not_f
         notes.append("aramadan cevap")
     chat_ok = None
     if s["kind"] == "chat":
-        chat_ok = not searched and not sources and not not_found and bool(a.strip())
+        chat_ok = not searched and not sources and bool(a.strip())
         notes += [n for n, bad in (("sohbette arandı", searched), ("sohbette kaynak", bool(sources)),
-                                   ("sabit bulunamadı", not_found), ("boş cevap", not a.strip())) if bad]
+                                   ("boş cevap", not a.strip())) if bad]
     passed = facts_ok and cite_ok is not False and refused is not False and chat_ok is not False \
         and (searched or s["kind"] not in SEARCH_KINDS)
-    return Score(passed, facts_ok, cite_ok, refused, used_calculate, searched, chat_ok, notes)
+    return Score(passed, facts_ok, cite_ok, refused, used_calculate, searched, chat_ok, not_found, notes)
 
 
 async def ask(http: httpx.AsyncClient, model: str, question: str) -> dict:
-    """Genel API; cevap, kaynaklar, adımlar ve "bulunamadı" işareti `metadata`'da (docs/03)."""
+    """Genel API; cevap, kaynaklar, adımlar ve kaynağın bulunup bulunmadığı `metadata`'da (docs/03)."""
     r = await http.post("/v1/chat/completions", json={"model": model, "messages": [{"role": "user",
                                                                                       "content": question}]})
     if r.status_code != HTTPStatus.OK:
@@ -160,6 +162,7 @@ def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode
         "refusal": round(sum(bool(r["refused"]) for r in refuse) / len(refuse), 3) if refuse else None,
         "chat": round(sum(r["passed"] for r in chat) / len(chat), 3) if chat else None,
         "unsearched": f"{sum(not r['searched'] for r in grounded)}/{len(grounded)}",
+        "not_found": f"{sum(r['not_found'] for r in refuse)}/{len(refuse)}",
         "mode": mode,
         "calculate_used": f"{sum(r['used_calculate'] for r in calc)}/{len(calc)}",
         "avg_seconds": round(sum(r["seconds"] for r in results) / len(results), 1) if results else 0,
@@ -182,9 +185,10 @@ def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode
         f"| Doğru maddeye atıf | {summary['citation']:.0%} |  |" if summary["citation"] is not None else "",
         f"| Kapsam dışında uydurmama | {summary['refusal']:.0%} | ≥ {spec['refuse_threshold']:.0%} |"
         if summary["refusal"] is not None else "",
-        f"| Sohbette arama ve sabit bulunamadı yok | {summary['chat']:.0%} | {chat_limit} |"
+        f"| Sohbette arama ve kaynak yok | {summary['chat']:.0%} | {chat_limit} |"
         if summary["chat"] is not None else "",
         f"| Aramadan cevap (fact, calc, refuse) | {summary['unsearched']} | 0 (kusur) |",
+        f"| Kaynak bulunamadı (olgu, kapsam dışı) | {summary['not_found']} | (bilgi) |",
         f"| Hesap sorularında calculate kullanımı | {summary['calculate_used']} | (bilgi) |",
         f"| Ortalama cevap süresi | {summary['avg_seconds']} sn | (bilgi) |", "",
         f"**Sonuç: {'doğrulanmış rozeti verilebilir' if summary['verified'] else 'doğrulanmış DEĞİL'}**"
@@ -252,7 +256,7 @@ async def main() -> int:
         sc = score(s, out["answer"], out["sources"], out["steps"], not_found=out["not_found"])
         results.append({"id": s["id"], "kind": s["kind"], "q": s["q"], "answer": out["answer"], "passed": sc.passed,
                         "cite_ok": sc.cite_ok, "used_calculate": sc.used_calculate, "searched": sc.searched,
-                        "refused": sc.refused,
+                        "refused": sc.refused, "not_found": sc.not_found,
                         "notes": sc.notes, "seconds": out["seconds"]})
     report, summary = _report(args.template, results, spec, time.perf_counter() - started, mode)
     REPORTS.mkdir(exist_ok=True)

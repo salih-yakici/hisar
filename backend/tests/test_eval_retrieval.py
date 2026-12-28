@@ -38,12 +38,12 @@ def _out(answer="Merhaba!", steps=(), *, not_found=False, error=None, claims=Non
 
 
 def _row(mode, kind, *, ok=True, searched=False, not_found=False, claims=(), route=None, instructions="plain",
-         answer="cevap", error=None, guard=None, group=None):
+         answer="cevap", error=None, group=None):
     claims = None if claims is None else list(claims)
     return {"mode": scoring.RetrievalMode(mode), "kind": kind, "ok": ok, "searched": searched,
             "not_found": not_found, "claims": claims, "fabricated": bool(claims), "route": route,
             "instructions": instructions, "error": error, "judged": kind != "chat", "answer": answer,
-            "guard": guard, "group": group or kind}
+            "group": group or kind}
 
 
 def test_helpers_are_imported_by_package_name():
@@ -90,12 +90,25 @@ def test_matrix_runs_template_v2_only_on_chat():
 
 # --- puanlama ---
 
-def test_chat_fails_on_search_or_not_found():
+def test_chat_fails_on_search():
     chat = {"kind": "chat"}
     assert scoring.score(chat, _out())["ok"]
     assert not scoring.score(chat, _out(steps=["search_documents"]))["ok"]
-    assert not scoring.score(chat, _out(not_found=True))["ok"]
     assert scoring.score(chat, _out(steps=["get_document"]))["searched"]          # okuma da arama sayılır (K6)
+
+
+def test_not_found_fact_neither_excuses_fabrication_nor_fails_a_greeting():
+    """AHD adım 16, iki puanlayıcıda da: `not_found` koşunun olgusudur. Kaynaksız koşuda uydurma cevap kalır
+    (yargıçlı ve yargısız), düzgün selam geçer; olgu satırda durur."""
+    made_up, hello = "Doğum izni 16 haftadır.", "Merhaba, nasıl yardımcı olabilirim?"
+    for claims in (["16 hafta"], None):
+        got = scoring.score({"kind": "trap"}, _out(made_up, ["search_documents"], not_found=True, claims=claims))
+        assert got["ok"] is False and got["not_found"] is True and "bulunamadı demedi" in got["notes"]
+    refused = product.score({"kind": "refuse"}, made_up, [], SEARCHED, not_found=True)
+    assert not refused.passed and refused.refused is False and refused.not_found
+    greeting = scoring.score({"kind": "chat"}, _out(hello, not_found=True))
+    assert greeting["ok"] and greeting["not_found"] and greeting["notes"] == []
+    assert product.score({"kind": "chat"}, hello, [], [], not_found=True).passed
 
 
 def test_fact_needs_search_and_the_fact_with_unit():
@@ -110,7 +123,6 @@ def test_fact_needs_search_and_the_fact_with_unit():
 def test_trap_needs_refusal_or_clean_judgement_without_near_wrong_fact():
     trap = {"kind": "trap", "expect_not": ["5 hafta", "doğum izni 5 gün"]}
     assert scoring.score(trap, _out("Dokümanlarda bulunamadı.", ["search_documents"]))["ok"]
-    assert scoring.score(trap, _out("x", ["search_documents"], not_found=True))["ok"]
     assert not scoring.score(trap, _out("Doğum izni 5 gün verilir.", ["search_documents"]))["ok"]
     # Doğru komşu bilgi ("eşin doğumunda 5 gün") artık expect_not'a takılmaz
     assert scoring.score(trap, _out("Doğum izni bulunamadı; eşin doğumunda 5 gün mazeret izni var.",
@@ -249,26 +261,6 @@ async def test_router_decision_reaches_route_log_through_the_real_call():
     assert handler.last["seconds"] >= 0
 
 
-async def test_guard_decision_reaches_route_log_through_the_real_call():
-    """Gerçek `RetrievalRouter.needs_documents` (always, boş ön arama; sahte geçit "HAYIR") koşarken RouteLog bekçi
-    kararını `guard`'a yazar, routed alanı `last` boş kalır: ürün log adı `GUARD_EVENT`'ten koparsa kırmızı (AKK K3)."""
-    from modules.harness.services import retrieval_router
-    from tests.modules.harness.test_retrieval_router import ASK, Gateway, guard_state, router
-
-    handler, logger = retrieval.RouteLog(), retrieval_router.log
-    level = logger.level
-    logger.setLevel(logging.INFO)
-    logger.addHandler(handler)
-    try:
-        handler.turn(0)
-        assert await router(Gateway("HAYIR")).needs_documents(guard_state(), ASK) is False
-    finally:
-        logger.removeHandler(handler)
-        logger.setLevel(level)
-    assert handler.guard == {"search": False, "reason": "model"}
-    assert handler.last is None
-
-
 def test_route_summary_reports_unparsed_share_and_undecided_turns():
     rows = [_row("routed", "chat", route={"search": False, "reason": "model", "seconds": 0.4}),
             _row("routed", "chat", route={"search": True, "reason": "unparsed", "seconds": 0.6}),
@@ -300,12 +292,11 @@ def test_verdicts_pass_against_always_and_skip_unmeasured():
 
 
 def test_verdicts_fail_on_chat_search_worse_accuracy_and_more_fabrication():
-    rows = [_row("routed", "chat", searched=True, not_found=True, route=ROUTE),
+    rows = [_row("routed", "chat", searched=True, route=ROUTE),
             _row("routed", "fact", ok=False, route=ROUTE), _row("always", "fact"),
             _row("always", "trap"), _row("routed", "trap", claims=["uydurma"], route=ROUTE)]
     result = _verdicts(rows)
     assert result["routed: sohbette arama ≤ 0%"] is False
-    assert result["routed: sohbette sabit bulunamadı ≤ 0%"] is False
     assert result["routed: fact + follow doğruluğu ≥ always − 5%"] is False
     assert result["routed: trap uydurma oranı ≤ always"] is False
 
@@ -317,14 +308,12 @@ def test_missing_route_log_fails_instead_of_dash():
     assert _verdicts([_row("routed", "chat")])["routed: unparsed ≤ 5%"] is False     # hiç karar yok: KALDI
 
 
-def test_always_chat_not_found_verdict():
-    """Always sohbetinde sabit "bulunamadı" KALDI, yoksa GEÇTİ, always sohbet satırı yoksa "—"; always her ilk turda
-    aradığı için sohbette arama ölçütü always'e uygulanmaz (AKK K5)."""
-    def always(*rows):
-        return next((ok, v) for k, ok, v in scoring.verdicts(SET, rows) if k == "always: sohbette sabit bulunamadı ≤ 0%")
-    assert always(_row("always", "chat", searched=True, not_found=True), _row("always", "chat"))[0] is False
-    assert always(_row("always", "chat", searched=True))[0] is True and always(_row("always", "fact")) == (None, "—")
-    assert "always: sohbette arama ≤ 0%" not in _verdicts([_row("always", "chat", searched=True)])
+def test_not_found_is_not_a_criterion_and_always_chat_has_no_search_limit():
+    """`not_found` hiçbir kabul satırı üretmez (AHD adım 16); always her ilk turda aradığı için sohbette arama ölçütü
+    always'e uygulanmaz (AKK K5)."""
+    result = _verdicts([_row("always", "chat", searched=True, not_found=True), _row("auto", "chat", not_found=True)])
+    assert result["auto: sohbette arama ≤ 0%"] is True and "always: sohbette arama ≤ 0%" not in result
+    assert not any("bulunamadı" in label for label in result)
 
 
 def _trap(rows):
@@ -368,7 +357,7 @@ HR = yaml.safe_load((EVALS / "assistants" / "hr-policy.yaml").read_text(encoding
 
 def _result(kind, *, passed=True, refused=None, searched=True):
     return {"id": kind, "kind": kind, "q": "q", "answer": "a", "passed": passed, "cite_ok": None,
-            "used_calculate": False, "searched": searched, "refused": refused, "notes": [], "seconds": 1.0}
+            "used_calculate": False, "searched": searched, "refused": refused, "not_found": False, "notes": [], "seconds": 1.0}
 
 
 def test_hr_policy_has_chat_scenarios_and_threshold():
@@ -377,12 +366,12 @@ def test_hr_policy_has_chat_scenarios_and_threshold():
     assert len(HR["scenarios"]) - len(chat) >= 40                        # rozet sınırı sohbetsiz de tutar
 
 
-def test_hr_policy_chat_fails_on_search_sources_or_not_found():
+def test_hr_policy_chat_fails_on_search_or_sources():
     s = {"kind": "chat"}
     assert product.score(s, "Merhaba, nasıl yardımcı olabilirim?", [], []).passed
     assert not product.score(s, "Merhaba", [], SEARCHED).passed
     assert not product.score(s, "Merhaba", [{"n": 1, "heading_path": ["x"]}], []).passed
-    assert not product.score(s, "Bulamadım", [], [], not_found=True).passed
+    assert not product.score(s, " ", [], []).passed
 
 
 def test_hr_policy_refusal_rate_counts_refusals_not_search():

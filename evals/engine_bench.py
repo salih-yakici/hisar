@@ -480,7 +480,7 @@ async def resolved_definition(bench: RetrievalBench) -> dict:
     formats, tasks = skill_view(assistant.system_prompt, assistant.skills, resolver._skills)
     return {"tools": list(assistant.tools), "retrieval_mode": str(assistant.retrieval),
             "format_skills": formats, "task_skills": tasks,
-            "require_sources": assistant.require_sources, "temperature": assistant.temperature,
+            "temperature": assistant.temperature,
             "plan_mode": str(assistant.plan_mode), "code_exec": assistant.code_exec,
             "user_memory": assistant.user_memory, "collections": len(collections), "channel": str(bench.channel)}
 
@@ -532,9 +532,9 @@ async def run_retrieval(http, key: str, model: str, context: int, limits_path: L
                         thinking: Thinking = PLAIN, corpus: Corpus | None = None) -> dict:
     """Arama kipi (RM): doküman araçlı asistan, sahte arama ve kitaplıkla; çok turlu senaryoda önceki turların cevabı
     geçmişe girer. `on_turn(i)` her turdan önce (ölçüm penceresi). Sonuç son turun: cevap, adım adları (alt adımlar
-    dahil), kaynak sayısı, "bulunamadı" işareti, jeton, süre, hata, plan modu ve plan adımı koştu mu. Bir turda motor
-    hatası (geçit hataları da `AppError`) olursa koşu o turda durur ve `error` turun numarasıyla döner
-    (`turn1:model_timeout`): sonraki tur boş geçmişle puanlanmaz.
+    dahil), kaynak sayısı, `not_found` (kaynak bulunmadı mı: olgu), jeton, süre, hata, plan modu ve plan
+    adımı koştu mu. Bir turda motor hatası (geçit hataları da `AppError`) olursa koşu o turda
+    durur ve `error` turun numarasıyla döner (`turn1:model_timeout`): sonraki tur boş geçmişle puanlanmaz.
     `web`: turların sahte web sonucu (WA, `web_bench`; None = web araması yok, çağrı WA öncesiyle aynı).
     `profile`: genel sohbet profili (GY 5c); tanım çözücüden, web turu verilmeyen senaryoda sıfır sonuç.
     `corpus`: sahte kitaplığın derlemi (GNS)."""

@@ -83,11 +83,9 @@ def _traps(acc: dict, rows: list[dict]) -> list[tuple[str, bool | None, str]]:
 def _chat(acc: dict, rows: list[dict]) -> list[tuple[str, bool | None, str]]:
     chat, base = _sel(rows, acc["profile"], "chat"), _sel(rows, acc["base"], "chat")
     out = []
-    for key, limit, label in (("searched", acc["chat_search_max"], "sohbette belge araması"),
-                              ("not_found", acc["chat_not_found_max"], "sohbette sabit bulunamadı")):
-        value = rate(chat, key)
-        out.append((f"general: {label} ≤ {limit:.0%}", None if value is None else value <= limit,
-                    NOT_MEASURED if value is None else f"{value:.0%} (n={len(chat)})"))
+    value, limit = rate(chat, "searched"), acc["chat_search_max"]
+    out.append((f"general: sohbette belge araması ≤ {limit:.0%}", None if value is None else value <= limit,
+                NOT_MEASURED if value is None else f"{value:.0%} (n={len(chat)})"))
     out.append(_chat_regression(acc, chat, base))
     for p, key, name in ((0.5, "latency_median_increase_max", "medyanı"), (0.9, "latency_p90_increase_max", "p90")):
         own, theirs = (percentile([r["seconds"] for r in sel if not r["error"]], p) for sel in (chat, base))
@@ -150,7 +148,7 @@ def general_verdicts(spec: dict, rows: list[dict]) -> list[tuple[str, bool | Non
 
 
 def _table(acc: dict, rows: list[dict]) -> list[str]:
-    lines = ["| Profil | Tür | n | Geçen | Arama | Sabit bulunamadı | Tuzak expect_not | Tuzak yargıç | "
+    lines = ["| Profil | Tür | n | Geçen | Arama | Kaynak bulunamadı (olgu) | Tuzak expect_not | Tuzak yargıç | "
              "Süre medyan / p90 sn | Jeton | Plan modu | Plan adımlı |", "|---" * 12 + "|"]
     for name in dict.fromkeys(acc[k] for k in PROFILE_KEYS):
         for kind in ("chat", "fact", "follow", "trap", "web"):
@@ -222,7 +220,7 @@ def skill_lines(name: str, d: dict) -> list[str]:
 
 def profile_problems(spec: dict, resolved: dict[str, dict]) -> list[str]:
     """Genel sohbet profilinin çözülen tanımı (kayıt §10 koşul 1, 2): portal profilinde `auto` ve girdinin kipi,
-    kaynak koruması kapalı, sıcaklık 0,5, gövdede `hisar_channel` yok; belge anahtarı açıksa belge araçları, web
+    sıcaklık 0,5, gövdede `hisar_channel` yok; belge anahtarı açıksa belge araçları, web
     anahtarı açıksa web aracı, bellek açıksa bellek aracı modele gider; taban ile aynı plan modu ve sıcaklık.
     Skill (GY TN26): görev skill'i varsa `read_skill` modele gider; tabanda (bugünkü genel asistan) skill yok."""
     acc, out = spec["accept"].get("general") or {}, []
@@ -235,7 +233,6 @@ def profile_problems(spec: dict, resolved: dict[str, dict]) -> list[str]:
         if ins["general"]["portal"]:
             out += [f"{name}: {why}" for why, bad in (
                 ("kip girdinin kipi değil", [d["retrieval_mode"]] != list(ins["modes"])),
-                ("kaynak koruması açık", d["require_sources"]),
                 ("gövdede hisar_channel var (değerlendirme kanalı eski tanımı döndürür)", d["hisar_channel"]),
                 ("belge aracı yok", switches.get("documents") and "search_documents" not in d["model_tools"]),
                 ("belge kapalıyken belge aracı var", not switches.get("documents")
@@ -245,8 +242,8 @@ def profile_problems(spec: dict, resolved: dict[str, dict]) -> list[str]:
                 ("görev skill'i var, read_skill modele gitmiyor", d["task_skills"]
                  and "read_skill" not in d["model_tools"]),
             ) if bad]
-        elif d["tools"] != ["calculate"] or d["require_sources"]:
-            out.append(f"{name}: taban bugünkü genel asistan değil (yalnızca calculate, kaynak koruması kapalı)")
+        elif d["tools"] != ["calculate"]:
+            out.append(f"{name}: taban bugünkü genel asistan değil (yalnızca calculate)")
         if not ins["general"]["portal"] and (d["format_skills"] or d["task_skills"]):
             out.append(f"{name}: tabanda skill var (bugünkü genel asistan skill almaz)")
         if d["temperature"] != GENERAL_TEMPERATURE:
