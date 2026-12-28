@@ -195,17 +195,18 @@ Her sorguda zorunlu:
 ## Bağlam derleme
 
 ```
-[Kaynak 1] cerceve-sozlesme-2024.pdf · Bölüm 4 > Madde 12 · s.14
+[1] cerceve-sozlesme-2024.pdf · Bölüm 4 › Madde 12 · s.14 (doküman <kimlik>)
 <içerik>
 
-[Kaynak 2] ...
+[2] ...
 ```
 
-Modele giden sabit metin: kullanıcının sözünde, araç sonucunda ya da dokümanda olmayan
-bilgiyi uydurma (bütün asistanlar, `catalog/harness/system.md`). Hazır genel asistan ve
-doküman asistanı ayrıca kaynağın numarasını yazar (`[1]`); doküman asistanı yalnızca
-araçlardan gelen doküman içeriğine dayanır (`backend/modules/harness/domain/assistant.py`).
-Kurumun kendi asistanında kaynak numarası asistanın talimatına bağlıdır.
+Hazır genel asistan ve doküman asistanının sabit metni kaynağın numarasını yazdırır (`[1]`);
+doküman asistanı yalnızca araçlardan gelen doküman içeriğine dayanır
+(`backend/modules/harness/domain/assistant.py`). Kurumun kendi asistanında kaynak numarası
+asistanın talimatına bağlıdır. "Bilgiyi uydurma" kuralı sabit metinde yoktur: genel
+asistanın ve yeni asistanın talimat alanında varsayılan metin olarak gelir, kurum
+değiştirebilir ya da silebilir.
 
 ## Kalite ölçümü
 
