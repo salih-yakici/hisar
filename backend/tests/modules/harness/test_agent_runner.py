@@ -691,8 +691,7 @@ def _mode(mode):
     return replace(assistants.DOCUMENT_ASSISTANT, retrieval=mode)
 
 
-@pytest.mark.parametrize("mode, searches", [(RetrievalMode.AUTO, 0), (RetrievalMode.ALWAYS, 1),
-                                            (RetrievalMode.ROUTED, 0)])       # kip kalkana dek `auto` gibi (AHD)
+@pytest.mark.parametrize("mode, searches", [(RetrievalMode.AUTO, 0), (RetrievalMode.ALWAYS, 1)])
 async def test_mode_decides_the_prefetch_without_an_extra_model_call(monkeypatch, mode, searches):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", _mode(mode))
     model, search = ScriptedModel(answer("Merhaba!")), Search()

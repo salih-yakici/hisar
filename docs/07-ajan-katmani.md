@@ -153,8 +153,8 @@ selama da arıyordu. Kip asistan ayarıdır (studio `RetrievalMode`), arama arac
 - `auto` — ön arama yok; model araç çağrısıyla karar verir (LangGraph agentic RAG; araç açıklaması "kuruma özgü bilgi
   gerektiren her soruda"). Küçük modelde aramadan cevap verebilir (14B notu yukarıda).
 
-Modele ayrıca "arama gerekli mi" diye sorulmaz (AHD, ADR-111: `routed` kipinin ön kararı kalktı); değer şemadan
-kalkana dek saklı `routed`, `auto` gibi çalışır. Eski koşu izindeki `route` olayı okunmaya devam eder.
+Modele ayrıca "arama gerekli mi" diye sorulmaz (AHD, ADR-111: `routed` kipinin ön kararı kalktı); saklı `routed`
+okunurken `auto` olur. Eski koşu izindeki `route` olayı okunmaya devam eder.
 Onay devamı, kurtarma ve alt görev / alt asistan devamında kip sorulmaz (ön arama koşmaz); alt görev (`narrowed`) her
 zaman `auto`. Kaynağı olmayan `[n]` atıfları portal göstermez.
 Kök şablon `general-document` sürüm 3'te talimatın "önce ara" maddesi bilgi sorusuyla sınırlandı (selamlaşma ve
