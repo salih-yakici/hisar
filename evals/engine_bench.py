@@ -187,7 +187,7 @@ class Pending:
 
 class Store:
     """Asistan deposu sahtesi: tek kayıtlı asistan (`stored`, yoksa hiçbiri) ve genel sohbet ayarı (`general`; yoksa
-    sütun varsayılanı: açık, talimatsız, bağlı koleksiyon yok)."""
+    varsayılanı: açık, varsayılan talimatla, bağlı koleksiyon yok)."""
 
     def __init__(self, stored, general: GeneralAssistantSetup | None = None) -> None:
         self._stored = stored
