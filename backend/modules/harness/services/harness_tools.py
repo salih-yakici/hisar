@@ -30,7 +30,7 @@ from modules.harness.services.answer_checks import marked_message
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.harness import hisar_tool, search_tool
 from modules.harness.services.run_result import delegate_output
-from modules.harness.services.sub_run import absorb
+from modules.harness.services.sub_run import absorb, failure_text
 from modules.harness.services.tool_middleware import SubRun, ToolRun, step_detail
 from modules.harness.services.tool_results import read_result
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, ToolSetup
@@ -212,9 +212,10 @@ class DelegateTool:
                     result.pending_action = replace(proposed, via=(slug, *proposed.via))
                 raise
             except TimeoutError:
-                output, ok, error = "Araç başarısız: alt asistan zamanında cevap vermedi", False, "timeout"
+                output = failure_text("Araç başarısız: alt asistan zamanında cevap vermedi", child)
+                ok, error = False, "timeout"
             except AppError as exc:
-                output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
+                output, ok, error = failure_text(f"Araç başarısız: {exc.message}", child), False, "failed"
             else:
                 output, ok = delegate_output(sub), not sub.not_found
                 if sub.decision is not None:

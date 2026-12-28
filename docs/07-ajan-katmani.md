@@ -713,8 +713,9 @@ adımı aynı yoldan. Düz devam değeri verilmez: iç içe grafiğin sonraki ke
   adım `timeout`, "Zaman aşımı: sistemden cevap gelmedi, işlem yapılmış olabilir". Bağlanılamadıysa ya da geçit hata
   durumu döndüyse işlem yapılmamıştır, sıradan hatadır. Okumada davranış değişmez. İşaret yalnız hata sonucunda okunur.
 - **Cevap:** modelin sözü okunmaz ve değiştirilmez (AHD). Sonucun bilinmediğini araç iletisi modele, adım ve onay kartı
-  kullanıcıya söyler; süresi dolan alt koşuda kök iletisi yalnız zaman aşımını yazar. İç işaret
-  `hisar_unknown_write` alt asistan, alt görev ve plandan köke taşınır, dış dökümden ayıklanır; koşu hatayla biterse hata çerçevesi `write: no_reply` taşır.
+  kullanıcıya söyler; yazma sürerken süresi dolan ya da hatayla biten alt koşunun kökteki iletisine aynı söz eklenir
+  (`failure_text`). İç işaret `hisar_unknown_write` alt asistan, alt görev ve plandan köke taşınır, dış dökümden
+  ayıklanır; koşu hatayla biterse hata çerçevesi `write: no_reply` taşır.
 - **`auto` onaya düşer:** aynı thread'de o aracın cevapsız kalmış yazması (onaysız ya da kartlı) varsa sonraki yazma kart
   açar ve kart uyarır (`outcome_unknown_before`; onay kipinde de; ikinci onay isteğinin yükünde de); bunu
   yalnız kullanıcının (API'de istemcinin) onayladığı ve başarıyla çalışan bir işlem kaldırır. Onay yolu yoksa çağrı

@@ -37,7 +37,7 @@ from modules.harness.domain.subtask import (
 from modules.harness.ports import TenantLimits
 from modules.harness.services.answer_checks import marked_message
 from modules.harness.services.assistant_resolver import AssistantResolver
-from modules.harness.services.sub_run import absorb
+from modules.harness.services.sub_run import absorb, failure_text
 from modules.harness.services.tool_middleware import SubRun, ToolRun, step_detail
 from modules.studio.contract import Skill
 
@@ -170,9 +170,9 @@ class SubTaskRunner:
                 result.pending_action = child.pending_action
             raise
         except TimeoutError:
-            output, ok, error = "Araç başarısız: alt görev zamanında bitmedi", False, "timeout"
+            output, ok, error = failure_text("Araç başarısız: alt görev zamanında bitmedi", child), False, "timeout"
         except AppError as exc:
-            output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
+            output, ok, error = failure_text(f"Araç başarısız: {exc.message}", child), False, "failed"
         else:
             output, ok, error, status = await self.output(sub), True, None, result_status(sub)
         finally:

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from modules.harness.domain.agent import AgentResult
+from modules.harness.services.approval_check import WRITE_INTERRUPTED
 
 
 def absorb(result: AgentResult, child: AgentResult) -> None:
@@ -16,3 +17,8 @@ def absorb(result: AgentResult, child: AgentResult) -> None:
     result.files.extend(child.files)          # alt koşunun teslim ettiği dosyalar (sunum, alt asistanın kod çıktısı)
     result.executed_write |= child.executed_write
     result.unknown_write |= child.unknown_write
+
+
+def failure_text(text: str, child: AgentResult) -> str:
+    """Hatayla biten alt koşunun köke dönen metni: dış yazması başlamış ve sonucu bilinmiyorsa bu da söylenir (AHD)."""
+    return f"{text}. {WRITE_INTERRUPTED}" if child.unknown_write else text
