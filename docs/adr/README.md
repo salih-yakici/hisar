@@ -1030,6 +1030,16 @@ ayrı servise taşınır; master key ihtiyacı için yalnızca o servise verilir
 
 ---
 
+**Ek (IAK, 2026-12-28, TL: "başla uygundur."; plan `docs/planlar/IAK.md` sürüm 2 @ ad22ddbd, kayıt
+`docs/denetim/2026-12-28-iak.md`).** Madde 4'teki "önceki koşuyla karşılaştırma"nın yöntemi.
+
+1. **Karar yöntemi (Aşama 1).** İki koşu soru başına eşleştirilir ve iki yönlü kesin işaret testiyle karşılaştırılır
+   (p < 0,05). İki koldan eşit sayıda ortak deneme alınır. Fark ayırt edilemiyorsa ürün "fark belirsiz" der. Süre için
+   karar yalnız yan yana koşuda yazılır. Yargıca dayanan puanda, yargıcın insanla örtüşmesi ölçülene kadar karar
+   yazılmaz. Eşikler kurum ayarı değildir.
+2. **Bağlı koşu (Aşama 2).** Yan yana karşılaştırma iki bağlı `eval_runs` satırı ve tek iştir, günlük haktan 2 düşer;
+   taban kol yayın kapısında sayılmaz.
+
 ## ADR-025 — Anlamsal koruma katmanı: desen + küçük koruma modeli + eylem politikası (b' dar kapsamla karar)
 
 > **Değişti → ADR-104** (anlamsal koruma Koruma Servisi'nde (guard modülü)).
@@ -2629,6 +2639,9 @@ kalıcı diskinde (askıya alma / sürdürme); `sandbox/workspaces/` öneki, kay
 
 **Ek (GY, 2026-12-18).** Kalıcı çalışma alanı genel sohbet konuşmasında da açılır (kod çalıştırma anahtarı açıkken,
 yalnızca etkileşimli portal sohbetinde, kök çalıştırmada). Ağ genel sohbette her zaman kapalıdır.
+
+**Ek (DAK, 2026-12-28, TL: "başla uygundur."; plan `docs/planlar/DAK.md` sürüm 1 @ ad22ddbd).** Değerlendirme kanalında
+(kayıt kipi dahil) `code_network` açık olsa da oturum ağsız açılır: değerlendirme yalnız ölçer (DAK).
 
 ## ADR-054 — Alt asistan: onaylı yazma, derinlik 2, paralel
 
