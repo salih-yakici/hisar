@@ -31,6 +31,7 @@ Genel sohbet profilleri (GY adım 5c, kabul 9): talimat girdisinde `general` var
 Düşünme seviyesi (RE adım 7): `--reasoning none,low,high` seviye başına ayrı geçiş ve rapor (`reasoning_dim`). Seviye
 kayıtlı asistanın tanımına ve portal genel sohbet profilinin kurum ayarına gider; taban profili (değerlendirme kanalı,
 API genel asistanı) seviye taşımaz: raporun kanıt sütunu bunu gösterir. Kuru koşu giden seviyeyi profil başına basar.
+Araç hakkı (KDT3): `--tool-calls N` (`tool_calls`).
 """
 from __future__ import annotations
 
@@ -58,6 +59,7 @@ import plan_log
 import reasoning_dim
 import regression
 import retrieval_store
+import tool_calls
 import yaml
 from agreement import TUNE, answer_id
 from eval_common import fold
@@ -280,6 +282,7 @@ def _parse(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--baseline", type=Path, default=os.environ.get("EVAL_BASELINE") or None,
                     help="taban koşusunun öğe sonuçları (.json): web'siz senaryolarda gerileme")
     ap.add_argument("--reasoning", default="", help=reasoning_dim.HELP)
+    tool_calls.add_argument(ap)
     ap.add_argument("--rejudge", type=Path, nargs="+", default=[], metavar="ANSWERS",
                     help="saklanan cevapları (-answers.json) bugünkü yargıç istemiyle yeniden yargıla; model koşmaz")
     ap.add_argument("--only", type=Path, default=None,
@@ -288,7 +291,8 @@ def _parse(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 async def _dry_run(spec: dict, items: list[dict], repeats: int,
-                   thinking: reasoning_dim.Thinking = reasoning_dim.PLAIN) -> int:
+                   thinking: reasoning_dim.Thinking = reasoning_dim.PLAIN,
+                   limits: engine_bench.LimitsSource = patterns_eval.LIMITS) -> int:
     """Set özeti ve her talimat × kip için çözülen tanım (modelsiz, ağsız) ve modele giden düşünme seviyesi
     (`thinking`). Genel sohbet profilinin tanımı GY şartlarına uymuyorsa çıkış 1 (kayıt §10 koşul 1, 2)."""
     kinds = Counter(it["metadata"]["kind"] for it in items)
@@ -301,7 +305,7 @@ async def _dry_run(spec: dict, items: list[dict], repeats: int,
     resolved: dict[str, dict] = {}
     for name, mode in dict.fromkeys((it["instructions"], it["mode"]) for it in items):
         ins = spec["instructions"][name]
-        d = await engine_bench.model_tools(patterns_eval.LIMITS, ins.get("text", ""), mode,
+        d = await engine_bench.model_tools(limits, ins.get("text", ""), mode,
                                            web="web" in ins["kinds"], profile=profile_of(ins), thinking=thinking)
         resolved[name] = d
         print(f"Tanım {name}/{mode}: kanal {d['channel']}, hisar_channel {d['hisar_channel'] or 'yok'}; araçlar "
@@ -361,10 +365,12 @@ EMPTY_OUT = {"answer": "", "steps": [], "sources": 0, "not_found": False, "token
 
 async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, key: str, model: str, judge: str,
                    context: int, on_repeat=None, thinking: reasoning_dim.Thinking = reasoning_dim.PLAIN,
-                   tail: str = "") -> tuple[list[dict], list[str]]:
+                   tail: str = "", limits: engine_bench.LimitsSource = patterns_eval.LIMITS,
+                   ) -> tuple[list[dict], list[str]]:
     """Her tekrar bir Langfuse deneyi (sıralı); yönlendirici logu koşu boyunca dinlenir, logger seviyesi sonda eski
     hâline döner. Motor ya da yargıç HTTP hatası satıra `error` olarak yazılır, koşu sürer.
-    `on_repeat(rows, urls, tekrar)` her tekrardan sonra (ara rapor); `tail`: Langfuse koşu adının seviye eki."""
+    `on_repeat(rows, urls, tekrar)` her tekrardan sonra (ara rapor); `tail`: Langfuse koşu adının eki
+    (düşünme seviyesi, araç hakkı); `limits`: motorun sınırları."""
     corpus = sections()
     route_log, logger = RouteLog(), logging.getLogger("hisar.agent")    # = AGENT_LOGGER (sabit ad, test_logging)
     level = logger.level
@@ -392,7 +398,7 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
         try:
             ins = spec["instructions"][item["instructions"]]
             out = await engine_bench.run_retrieval(
-                http, key, model, context, patterns_eval.LIMITS, ins.get("text", ""), item["mode"],
+                http, key, model, context, limits, ins.get("text", ""), item["mode"],
                 [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=on_turn,
                 web=[t.get("web") for t in sc["turns"]] if sc["kind"] == "web" else None,
                 profile=profile_of(ins), thinking=thinking, corpus=corpus)
@@ -491,11 +497,12 @@ async def rejudge(spec: dict, path: Path, http: httpx.AsyncClient | None, key: s
                           retrieval_store.pack(rows))
     if only is not None:
         return target
-    regression.write(report_file.with_suffix(".json"), data["repeats"], outcomes(rows))
+    regression.write(report_file.with_suffix(".json"), data["repeats"], outcomes(rows),
+                     extra=tool_calls.stored(data.get(tool_calls.FIELD)))
     level = "" if data["level"] == reasoning_dim.UNSET else data["level"]
     report_file.write_text(
         report(spec, rows, data["model"], judge, data["repeats"], [], expected=data["expected"], web=data["web"],
-               sha=data["sha"], rejudged=path.name)
+               sha=data["sha"], rejudged=path.name, calls=data.get(tool_calls.FIELD))
         + reasoning_dim.section(rows, reasoning_dim.Thinking(reasoning_dim.levels(level)[0]), "ok", GROUP, report_file),
         encoding="utf-8")
     return report_file
@@ -541,11 +548,13 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
         return 2
     items = matrix(spec, modes, names, args.n, web=args.web == "on")
     base = regression.load(args.baseline) if args.baseline else None
+    limits, tail = tool_calls.limits(patterns_eval.LIMITS, args.tool_calls), tool_calls.suffix(args.tool_calls)
     if args.dry_run:
-        print(reasoning_dim.plan_line(levels))
-        return await _dry_run(spec, items, args.r, reasoning_dim.dry(levels[-1]))
+        print("\n".join([reasoning_dim.plan_line(levels), *tool_calls.lines(args.tool_calls)]))
+        return await _dry_run(spec, items, args.r, reasoning_dim.dry(levels[-1]), limits)
     if len(levels) > 1:
-        rc, table = await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS, "patterns-retrieval", "Arama")
+        rc, table = await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS, f"patterns-retrieval{tail}",
+                                              "Arama")
         print(table)
         return rc
     s = patterns_eval.EvalSettings()
@@ -559,24 +568,27 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
         print(thinking, file=sys.stderr)
         return 2
     patterns_eval.REPORTS.mkdir(exist_ok=True)
+    tail = reasoning_dim.suffix(args.reasoning) + tail
     out_file = (patterns_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-retrieval"
-                f"{reasoning_dim.suffix(args.reasoning)}.md")
+                f"{tail}.md")
     meta = {"set": retrieval_store.set_digest(spec), "level": thinking.label, "model": model, "judge": judge,
             "judge_version": judging.JUDGE_VERSION, "sha": sha, "web": args.web == "on",
-            "modes": [str(m) for m in modes], "instructions": names}
+            "modes": [str(m) for m in modes], "instructions": names,
+            **tool_calls.stored(args.tool_calls)}
 
     def write(rows: list[dict], urls: list[str], done: int) -> None:  # her tekrardan sonra: önceki kaybolmaz
         current = {"r": done, "items": outcomes(rows)}
-        regression.write(out_file.with_suffix(".json"), done, current["items"])
+        regression.write(out_file.with_suffix(".json"), done, current["items"],
+                         extra=tool_calls.stored(args.tool_calls))
         retrieval_store.write(out_file, {**meta, "repeats": done, "expected": len(items) * done},
                               retrieval_store.pack(rows))
         compared = regression.compare(base, current) if base else None
         out_file.write_text(report(spec, rows, model, judge, done, urls, expected=len(items) * done,
-                                   web=args.web == "on", compared=compared, sha=sha)
+                                   web=args.web == "on", compared=compared, sha=sha, calls=args.tool_calls)
                             + reasoning_dim.section(rows, thinking, "ok", GROUP, out_file), encoding="utf-8")
     async with _key(s, {model, judge}) as key:
         rows, _ = await _measure(spec, items, args.r, s.litellm_base_url, key, model, judge, context,
-                                 on_repeat=write, thinking=thinking, tail=reasoning_dim.suffix(args.reasoning))
+                                 on_repeat=write, thinking=thinking, tail=tail, limits=limits)
     if found is not None:              # düşünme seviyesi geçişi (`reasoning_dim.sweep`): karşılaştırma satırları
         found += reasoning_dim.stats(rows, thinking, "ok", GROUP, out_file)
     print(out_file)

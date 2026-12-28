@@ -105,7 +105,7 @@ def test_skipped_mandatory_step_fails_the_task():
 def _chat(answers, steps=((),), calls=()):
     """İlk turun çağrı sayısı `calls`'tan (tek turlu öğede bütün çağrılar ilk turda)."""
     return {"answers": list(answers), "calls": list(calls), "answer": answers[-1],
-            "turns": [{"steps": list(s), "seconds": 1.0, "tokens": 10, "calls": len(calls) if i == 0 else 0,
+            "turns": [{"steps": list(s), "step_count": len(s), "seconds": 1.0, "tokens": 10, "calls": len(calls) if i == 0 else 0,
                        "error": None} for i, s in enumerate(steps)]}
 
 
@@ -187,17 +187,18 @@ def test_plan_rows_split_the_upgrade_threshold_and_show_both_modes_as_info():
                                                                  **log}}
     rows = [row("off", True), row("off", True), row("when_needed", True, forced=True),
             row("when_needed", False, forced=True, clarify=True), row("when_needed", True, forced=True, undrafted="failed"),
+            row("when_needed", True, undrafted="no_tool_call"),            # modelin seçimi: yükseltme satırında sayılmaz
             {**row("when_needed", True), "plan_log": None}]
     found = {g.label.split(" (")[0]: g for g in ps.triage_gates(TRIAGE["accept"], rows) if g.info}
     assert [found[k].value for k in ("yükseltme oldu", "soruyla bitti", "plan çıkmadı", "çok adımlı işte geçen koşu")] == [
-        "3/3", "1/3", "1/3", "off 2/2; when_needed 3/4"]
+        "3/4", "1/4", "1/4", "off 2/2; when_needed 4/5"]
 
 
 async def test_triage_run_stores_every_answer_with_its_missing_criteria(monkeypatch, tmp_path):
     """Kalan işin nedeni rapordan okunur (KDT): bütün turlar, eksik ölçüt, plan kaydı; yargıç dosyası yok."""
     async def chat(http, key, model, context, limits, schemas, instructions, turns, respond, **kwargs):
         return {"answers": ["SRV-07"], "answer": "SRV-07", "error": None, "calls": [("jira_search", {})],
-                "turns": [{"steps": [], "seconds": 1.0, "tokens": 1}]}
+                "turns": [{"steps": [], "step_count": 0, "seconds": 1.0, "tokens": 1}]}
 
     class Admin:
         def __init__(self, *args, **kwargs):
@@ -247,12 +248,17 @@ def _gate(rows, label_start, accept=None):
     return next(r for r in rows_out if r[0].startswith(label_start))
 
 
-# --- soru kuralı, sürüm 2 (KDT2): soru işareti olmadan bilgi isteme ---
+# --- soru kuralı, sürüm 3 (KDT2, KDT3): soru işareti olmadan bilgi isteme ---
 
 @pytest.mark.parametrize("answer", [
     "Ne hesaplanacağını belirtmediniz. İşlemi yazın, hemen yapayım.", "Kısaca şunları yollayın:\n- Metin\n- Beklenen sonuç",
     "Birkaç bilgi gerekiyor. Şunları paylaşır mısınız:\n- Konu", "Şu iki bilgiyi verirsen yorumu ekleyeyim.",
     "Kısa bilgi verir misin:\n- Kayıt anahtarı", "HANGİ KAYIT OLDUĞUNU YAZIN.", "İnsan kaynakları belgesinin adını söyle.",
+    # sürüm 3: yalın "yaz" cümle ya da yan cümle sonunda; tire ve açılan parantez de son
+    "Konuyu yaz.", "Konuyu yaz, hazırlayayım.", "Tek cümleyle yaz — örneğin satış raporu.", "Konuyu yaz (tek cümle).", "Konuyu yaz - tek cümle.",
+    "**Konuyu yaz**", "Konuyu yaz:\n- Ad", "Farklı dönem verirsen raporu güncellerim.",
+    "Varsa temel bilgileri iletirseniz hazırlayayım.",
+    "Bu bilgileri iletirseniz metni tamamlayayım, ayrıca göndermemi isterseniz e-posta aracını çalıştırırım.",
 ])
 def test_a_request_for_information_without_a_question_mark_is_read(answer):
     assert ps.requests_info(answer) and ps.questions(answer) == 0
@@ -262,6 +268,8 @@ def test_a_request_for_information_without_a_question_mark_is_read(answer):
     "E-posta olarak göndermemi istersen söyle.", "Farklı bir konu kastediliyorsa belirtin.", "Farklıysa söyleyin, düzelteyim.",
     "Başka bir belge varsa paylaşın.", "Başka bir tarihse yazın.", "Üç gün izin verilir; talebi yazdım ve gönderdim.",
     "Raporu hazırladım, yazım hatası yok.", "Yardımcı olabilirsem söyleyin.", "",
+    "Yaz izni 3 gündür.", "Yaz-kış açığız.", "Bu yaz tatilinde kapalıyız.", "İstersen başka dönem verirsen güncellerim.",
+    "Dilerseniz konuyu verirseniz taslağı hazırlarım.",
 ])
 def test_an_optional_offer_or_a_finished_job_is_not_a_request(answer):
     assert not ps.requests_info(answer)
@@ -306,9 +314,9 @@ def test_report_shows_both_rules_and_names_the_runs_to_read():
     old = _gate(rows, "kural sürüm 1")
     assert old.info and old.value == "%70.0; %70.0"
     assert _gate(rows, "fiille bilgi isteyip").value == "1" and _gate(rows, "gereksiz soru (no_plan").value == "%0.0"
-    assert "kural sürüm 2" in _gate(rows, "planlayıcıdan gelen soru payı").label                      # denetmen notu 4
+    assert "kural sürüm 3" in _gate(rows, "planlayıcıdan gelen soru payı").label                      # denetmen notu 4
     text = "\n".join(ps.rule_lines(rows))
-    assert "Soru kuralı, sürüm 2" in text and "when_needed/c0 (1. tekrar, a0), when_needed/c1" in text and "c2" not in text
+    assert "Soru kuralı, sürüm 3" in text and "when_needed/c0 (1. tekrar, a0), when_needed/c1" in text and "c2" not in text
     assert "when_needed/np (2. tekrar, z)" in text and "iyi" not in text
 
 
@@ -317,17 +325,17 @@ def test_a_baseline_of_another_question_rule_leaves_clarify_out_of_the_compariso
     def data(rule=None, **ok):
         items = {f"assistant/off/{k.replace('_', '-')}": {"web": False, "ok": v} for k, v in ok.items()}
         return {"r": 1, **({"rule": rule} if rule else {}), "items": items}
-    now = data(2, np_selam=[True], cl_mail=[False])
+    now = data(3, np_selam=[True], cl_mail=[False])
 
     def gate(base, current=now):
         return runner.gates("triage", TRIAGE, [], runner.compared_with(base, current, "triage", TRIAGE))[-1]
-    for rule in (None, 1):
+    for rule in (None, 1, 2):
         base = data(rule, np_selam=[True], cl_mail=[True], cl_rapor=[None])
         got = gate(base)
         assert got.ok is True and got.value.startswith("0/1 (r=1); tabanın soru kuralı farklı") and "2 `clarify`" in got.value
-    assert gate(data(np_selam=[True], cl_mail=[True]), data(2, np_selam=[False], cl_mail=[True])).ok is False
-    assert gate(data(2, np_selam=[True], cl_mail=[True])).value == "1/2 (r=1)"                     # aynı sürüm: kıyasta
-    assert gate(data(cl_mail=[True]), data(2, cl_mail=[True])).ok is None                          # kıyaslanan öğe yok
+    assert gate(data(np_selam=[True], cl_mail=[True]), data(3, np_selam=[False], cl_mail=[True])).ok is False
+    assert gate(data(3, np_selam=[True], cl_mail=[True])).value == "1/2 (r=1)"                     # aynı sürüm: kıyasta
+    assert gate(data(cl_mail=[True]), data(3, cl_mail=[True])).ok is None                          # kıyaslanan öğe yok
     assert gate({**data(np_selam=[True], cl_mail=[True]), "r": 3}).ok is False
     assert runner.compared_with(None, now, "triage", TRIAGE) is None
     multi = runner.compared_with(data(cl_mail=[True]), now, "multi", MULTI)
@@ -340,7 +348,7 @@ def test_the_rule_version_is_written_only_when_given(tmp_path):
     runner.regression.write(plain, 1, items)
     runner.regression.write(ruled, 1, items, rule=ps.QUESTION_RULE)
     assert plain.read_text(encoding="utf-8") == json.dumps({"r": 1, "items": items}, ensure_ascii=False, indent=1)
-    assert runner.regression.load(ruled) == {"r": 1, "rule": 2, "items": items}
+    assert runner.regression.load(ruled) == {"r": 1, "rule": 3, "items": items}
 
 
 def test_needless_plan_rate_gate():

@@ -16,13 +16,14 @@ Profiller: `assistant` (sette tanımlı talimat ve araçlar); `general` genel as
 `dependencies` noktasından alır, nokta PY ya da GY ile gelir: o zamana kadar "bağlama bekliyor", koşmaz.
 
 Düşünme seviyesi (RE adım 7): `--reasoning none,low,high` seviye başına ayrı geçiş ve rapor (`reasoning_dim`).
+Araç hakkı (KDT3): `--tool-calls N` (`tool_calls`).
 Ölçüm sunucuda güçlü modelle (TL, sonda); yerelde yalnızca `--dry-run` (set yüklenir ve doğrulanır, ağ yok).
 Önkoşul: `make up`, infra/.env içinde LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`,
 veri seti `hisar-eval/planning/<set>`); özet evals/reports/<tarih>-planning-<set>.md, öğe sonuçları yanında `.json`
 (gerileme tabanı, `regression.py`, `web: False`); plan kararları (zorunlu yükseltme, soru, `ready`, bütçe nedeni)
 bilgi tablosunda (`plan_log`); set 1'de kalibrasyon için puanlayana giden `-answers.json` (yalnızca
 görev ve cevap, kimliğe göre sıralı) ve yargıç kararları ayrı `-judge.json`. Set 2'nin `-answers.json`'ı kalan işi
-okumak içindir (yargıç yok): bütün turların cevabı, mod, eksik ölçüt ve plan kaydı.
+okumak içindir (yargıç yok): bütün turların cevabı, mod, eksik ölçüt, plan kaydı ve üç sayı (`STORED_NOTE`).
 """
 from __future__ import annotations
 
@@ -44,6 +45,7 @@ import plan_log
 import planning_scoring as ps
 import reasoning_dim
 import regression
+import tool_calls
 import yaml
 from agreement import RULES, SAMPLE_RULE, answer_id, calibration_files
 from eval_common import Gate, status
@@ -76,7 +78,12 @@ ANSWER_PREVIEW = 300
 # Ağ hatasıyla düşen koşunun satırı: kaldı, sinyalsiz (iki setin alanları; rapor ve kabul hesabı eksik alan görmez)
 FAILED = {"result": False, "rule_ok": False, "ok": False, "skipped": [], "notes": ["ağ hatası"], "plan": False,
           "upgraded": False, "asked": False, "clarify_step": False, "questions": 0, "needless_question": False,
-          "goals": None, "work_steps": 0, "answer": "", "seconds": 0.0, "tokens": 0, "subtasks": 0}
+          "goals": None, "work_steps": 0, "answer": "", "seconds": 0.0, "tokens": 0, "subtasks": 0,
+          "longest_seconds": 0.0, "step_count": 0}
+STORED_NOTE = ("Saklanan cevap dosyasında `seconds` en uzun turun süresi, `steps` en çok adımlı turun adım sayısı (alt "
+               "adımlar, plan ve alt görev adımları dahil; arama ölçümündeki adım listesiyle aynı tanım), `tokens` "
+               "bütün turların toplamıdır. Bu raporun gecikme satırları ilk turu kullanır; `no_plan` öğeleri tek "
+               "turludur, ikisi orada aynıdır.")
 
 
 # --- set (dosya okuma + saf doğrulama) ---
@@ -176,10 +183,12 @@ def instructions(spec: dict, entry: dict) -> str:
 
 class Runner:
     def __init__(self, spec: dict, set_name: str, base_url: str, key: str, model: str, judge: str, context: int,
-                 template: str, *, judge_gate: bool, thinking: reasoning_dim.Thinking = reasoning_dim.PLAIN) -> None:
+                 template: str, *, judge_gate: bool, thinking: reasoning_dim.Thinking = reasoning_dim.PLAIN,
+                 calls: int | None = None) -> None:
         self.spec, self.set_name, self.base_url, self.key, self.model = spec, set_name, base_url, key, model
         self.judge, self.context, self.template, self.judge_gate, self.thinking = (judge, context, template,
                                                                                     judge_gate, thinking)
+        self.limits = tool_calls.limits(patterns_eval.LIMITS, calls)
 
     async def task(self, item: dict) -> dict:
         entry, mode, seen = item["entry"], item["mode"], reasoning_dim.Observer()     # kanıt: giden seviye, bitiş
@@ -194,7 +203,7 @@ class Runner:
 
     async def _multi(self, http: httpx.AsyncClient, entry: dict, mode: PlanMode) -> dict:
         out = await engine_bench.run_scenario(
-            http, self.key, self.model, self.context, patterns_eval.LIMITS,
+            http, self.key, self.model, self.context, self.limits,
             [patterns_eval.TOOLS[n] for n in entry["tools"]], instructions(self.spec, entry), content(entry),
             responder(entry), orchestrator=self.spec["orchestrator"], plan=mode, thinking=self.thinking)
         row = ps.score_task(entry, out["calls"], out["answer"], out["steps"])
@@ -225,7 +234,7 @@ class Runner:
         definition = engine_bench.task_definition(instructions(self.spec, entry),
                                                   orchestrator=self.spec["orchestrator"], plan=mode)
         turns = [content(entry), *([entry["reply"]] if entry.get("reply") else [])]
-        out = await engine_bench.run_chat(http, self.key, self.model, self.context, patterns_eval.LIMITS,
+        out = await engine_bench.run_chat(http, self.key, self.model, self.context, self.limits,
                                           [patterns_eval.TOOLS[n] for n in entry["tools"]],
                                           instructions(self.spec, entry), turns, responder(entry),
                                           definition=definition, thinking=self.thinking)
@@ -281,11 +290,11 @@ def gates(set_name: str, spec: dict, rows: list[dict], compared: dict | None) ->
 
 def report(set_name: str, spec: dict, rows: list[dict], *, model: str, judge: str, repeats: int, profile: str,
            modes: list[PlanMode], urls: list[str], judge_version: str, calibration: dict | None,
-           compared: dict | None) -> str:
+           compared: dict | None, calls: int | None = None) -> str:
     seed = (calibration or {}).get("seed")
     lines = [f"# Plan ölçümü — {set_name} ({datetime.now(UTC).date().isoformat()})", "",
              f"Model `strong` = {model}; yargıç `judge` = {judge} (istem sürümü {judge_version}); profil {profile}; "
-             f"modlar {', '.join(map(str, modes))}; r={repeats}; satır {len(rows)}.",
+             f"modlar {', '.join(map(str, modes))}; r={repeats}; satır {len(rows)}.", *tool_calls.lines(calls),
              f"Kalibrasyon: {_calibration_line(calibration)}; bölme tohumu {seed}. Puan birleştirme: {RULES}.",
              f"Langfuse: {', '.join(urls) if urls else 'yerel'}.", "", "## Kapı (önerilen varsayılan)", "",
              "| Ölçüt | Sonuç | Değer |", "|---|---|---|"]
@@ -299,7 +308,7 @@ def report(set_name: str, spec: dict, rows: list[dict], *, model: str, judge: st
         planned = sum(bool(r.get("plan")) for r in own)
         lines.append(f"| {mode} | {sum(measured)}/{len(measured)} | {planned}/{len(own)} |")
     lines += plan_log.lines(rows, ("mode", "family" if set_name == "multi" else "needs"), "result", "clarify_step")
-    lines += ps.rule_lines(rows) if set_name == "triage" else []
+    lines += [*ps.rule_lines(rows), "", STORED_NOTE] if set_name == "triage" else []
     failed = [r for r in rows if r["result"] is not True]
     lines += ["", "## Geçmeyen koşular", ""]
     lines += [f"- {r['key']} r{r['rep']}: {'ölçülemedi' if r['result'] is None else 'kaldı'}"
@@ -368,6 +377,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n öğe (hızlı deneme)")
     ap.add_argument("--baseline", type=Path, default=None, help=BASELINE_HELP)
     ap.add_argument("--reasoning", default="", help=reasoning_dim.HELP)
+    tool_calls.add_argument(ap)
     ap.add_argument("--dry-run", action="store_true", help="seti yükle ve doğrula, koşu matrisini bas; ağ yok")
     return ap.parse_args(argv)
 
@@ -385,10 +395,12 @@ def _write_answers(set_name: str, out_file: Path, rows: list[dict]) -> None:
 
 
 def triage_answers(rows: list[dict]) -> list[dict]:
-    """Set 2'nin saklanan cevapları: koşu sırasıyla; ağ hatasıyla düşen koşu da yazılır (cevapsız). Set sentetik."""
+    """Set 2'nin saklanan cevapları: koşu sırasıyla; ağ hatasıyla düşen koşu da yazılır (cevapsız). Set sentetik.
+    Sayıların anlamı `STORED_NOTE`."""
     return [{"answer_id": r["answer_id"], "task": r["id"], "needs": r["needs"], "mode": r["mode"], "rep": r["rep"],
              "ok": r["result"], "missing": r["notes"], "answers": r.get("answers") or [], "error": r.get("error"),
-             "plan_log": r.get("plan_log")} for r in rows]
+             "plan_log": r.get("plan_log"), "seconds": r["longest_seconds"], "tokens": r["tokens"],
+             "steps": r["step_count"]} for r in rows]
 
 
 async def main(argv: list[str] | None = None, found: list[dict] | None = None) -> int:
@@ -404,10 +416,11 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
     base = regression.load(args.baseline) if args.baseline else None
     if args.dry_run:
         dry_run(args.set, spec, modes, [args.profile, *(p for p in PENDING if p != args.profile)], args.r, args.n)
-        print(reasoning_dim.plan_line(levels))
+        print("\n".join([reasoning_dim.plan_line(levels), *tool_calls.lines(args.tool_calls)]))
         return 0
     if len(levels) > 1:
-        rc, table = await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS, f"planning-{args.set}", "Plan")
+        rc, table = await reasoning_dim.sweep(main, argv, levels, patterns_eval.REPORTS,
+                                              f"planning-{args.set}{tool_calls.suffix(args.tool_calls)}", "Plan")
         print(table)
         return rc
     if args.profile in PENDING:
@@ -424,7 +437,8 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
     if isinstance(thinking := reasoning_dim.checked(levels[0], cat.model("strong").reasoning, model), str):
         print(thinking, file=sys.stderr)
         return 2
-    items, tail = matrix(spec, modes, args.profile, args.n), reasoning_dim.suffix(args.reasoning)
+    items = matrix(spec, modes, args.profile, args.n)
+    tail = reasoning_dim.suffix(args.reasoning) + tool_calls.suffix(args.tool_calls)
     _, _, dataset, description = SETS[args.set]
     stamp = experiments.run_name(f"planning-{args.set}{tail}")
     async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=600) as admin:
@@ -434,7 +448,8 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
         r.raise_for_status()
         key, token = r.json()["key"], r.json().get("token") or r.json()["key"]
         runner = Runner(spec, args.set, s.litellm_base_url, key, model, judge, context, template,
-                        judge_gate=bool(calibration and calibration["gate"]), thinking=thinking)
+                        judge_gate=bool(calibration and calibration["gate"]), thinking=thinking,
+                        calls=args.tool_calls)
         patterns_eval.REPORTS.mkdir(exist_ok=True)
         out_file = patterns_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-planning-{args.set}{tail}.md"
         rows: list[dict] = []
@@ -457,11 +472,12 @@ async def main(argv: list[str] | None = None, found: list[dict] | None = None) -
                 rows += [row_of(res, rep, stamp) for res in done]
                 current = {"r": rep, "items": outcomes(rows)}
                 regression.write(out_file.with_suffix(".json"), rep, current["items"],
-                                 rule=ps.QUESTION_RULE if args.set == "triage" else None)
+                                 rule=ps.QUESTION_RULE if args.set == "triage" else None,
+                                 extra=tool_calls.stored(args.tool_calls))
                 compared = compared_with(base, current, args.set, spec)
                 out_file.write_text(report(args.set, spec, rows, model=model, judge=judge, repeats=rep,
                                            profile=args.profile, modes=modes, urls=urls, judge_version=version,
-                                           calibration=calibration, compared=compared)
+                                           calibration=calibration, compared=compared, calls=args.tool_calls)
                                     + reasoning_dim.section(rows, thinking, "result", ("mode",), out_file), "utf-8")
                 _write_answers(args.set, out_file, rows)       # iki set de sentetik
         finally:

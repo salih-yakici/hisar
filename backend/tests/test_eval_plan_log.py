@@ -113,7 +113,11 @@ def test_facts_name_an_upgrade_that_ended_without_a_plan():
     assert _facts(FORCED, _phase("draft", steps=0, status="failed"))["undrafted"] == "failed"
     assert _facts(FORCED)["undrafted"] == "kayıt yok"
     assert _facts(FORCED, _phase("draft", steps=2, status="running"))["undrafted"] is None
-    assert _facts(_phase("draft", steps=0, status="failed"))["undrafted"] is None      # yükseltme değil
+    # modelin kendi seçiminde de (KDT3): saklanan dosyadan "plan açıldı mı" okunur; yükseltme satırları değişmez
+    chosen = _phase("draft", steps=0, status="failed", reason="no_tool_call")
+    assert _facts(chosen)["undrafted"] == "no_tool_call" and _facts(chosen)["chosen"]
+    assert _facts(_phase("draft", steps=2, status="running"))["undrafted"] is None and _facts()["undrafted"] is None
+    assert "plan çıkmadı" not in _lines([_row("s", True, chosen)])
     assert _facts(FORCED, _phase("ready", supported=0))["supported"] == 0
 
 
@@ -133,7 +137,7 @@ def test_required_rows_over_the_limit_are_neither_a_choice_nor_a_failed_upgrade(
     over = _phase("draft", steps=0, status="failed", reason="required_over_limit")
     for events in ((over,), (ALWAYS, over)):
         got = _facts(*events)
-        assert not got["chosen"] and not got["forced"] and got["undrafted"] is None
+        assert not got["chosen"] and not got["forced"] and got["undrafted"] == "required_over_limit"
     assert _facts(_phase("draft", steps=0, status="failed", reason="no_tool_call"))["chosen"]
 
 
@@ -215,7 +219,7 @@ async def test_both_runners_attach_the_events_of_their_own_run(monkeypatch):
     async def chat(*args, **kwargs):
         _plan("budget", reason="steps", executed=6)
         return {"answers": ["x"], "answer": "x", "error": None, "calls": [],
-                "turns": [{"steps": [], "seconds": 1.0, "tokens": 1}]}
+                "turns": [{"steps": [], "step_count": 0, "seconds": 1.0, "tokens": 1}]}
     monkeypatch.setattr(run_planning.engine_bench, "run_chat", chat)
     triage = run_planning.load_set("triage")
     runner = run_planning.Runner(triage, "triage", "http://x", "k", "m", "j", 100, "t", judge_gate=False)

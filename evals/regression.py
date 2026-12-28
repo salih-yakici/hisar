@@ -17,9 +17,11 @@ def passed(results: list[bool | None]) -> bool | None:
     return sum(measured) * 2 > len(measured) if measured else None
 
 
-def write(path: Path, repeats: int, items: dict[str, dict], rule: int | None = None) -> None:
-    """`items`: kimlik → {"web": bool, "ok": [tekrar sonuçları]}. `rule`: puanlama kuralının sürümü (varsa)."""
-    data = {"r": repeats, **({} if rule is None else {"rule": rule}), "items": items}
+def write(path: Path, repeats: int, items: dict[str, dict], rule: int | None = None,
+          extra: dict[str, int] | None = None) -> None:
+    """`items`: kimlik → {"web": bool, "ok": [tekrar sonuçları]}. `rule`: puanlama kuralının sürümü (varsa); `extra`:
+    koşunun ölçüm boyutu (`tool_calls.stored`)."""
+    data = {"r": repeats, **({} if rule is None else {"rule": rule}), **(extra or {}), "items": items}
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
 

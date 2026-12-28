@@ -72,13 +72,14 @@ def capture() -> Iterator[Turns]:
 
 
 def facts(events: Sequence[dict]) -> dict:
-    """Olaylar → kararlar. `chosen`: plan yükseltme olmadan açıldı (modelin kendi seçimi). `undrafted`: taslağın neden
-    kodu; kodu olmayan eski kayıtta durumu."""
+    """Olaylar → kararlar. `chosen`: plan yükseltme olmadan açıldı (modelin kendi seçimi). `undrafted`: plan yolu
+    (yükseltme, seçim, "Her zaman") plan, soru ve `ready` olmadan bitti; taslağın neden kodu, kodu olmayan eski
+    kayıtta durumu. KDT3 öncesi saklanan cevapta yalnız yükseltmede dolu."""
     forced = [e for e in events if e["event"] == FORCED_EVENT]
     phases = {e.get("phase"): e for e in events if e["event"] == PLAN_EVENT}
     cut = phases.get("budget_stop") or phases.get("budget") or {}
     upgraded, draft = any(not e.get("always") for e in forced), phases.get("draft") or {}
-    undrafted = upgraded and not (phases.keys() & {"clarify", "ready"} or draft.get("steps"))
+    undrafted = bool(forced or draft) and not (phases.keys() & {"clarify", "ready"} or draft.get("steps"))
     opened = {k for k, e in phases.items() if e.get("reason") != OVER_LIMIT} & {"draft", "clarify", "ready"}
     return {"forced": upgraded, "always": any(e.get("always") for e in forced), "chosen": not forced and bool(opened),
             "clarify": "clarify" in phases, "ready": "ready" in phases,

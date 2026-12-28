@@ -10,6 +10,7 @@ import judge_labels
 import judging
 import plan_log
 import regression
+import tool_calls
 from retrieval_general import general_lines
 from retrieval_scoring import (
     AGENT_LOGGER,
@@ -119,9 +120,9 @@ def _excused_lines(rows: list[dict]) -> list[str]:
 
 def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, urls: list[str],
            expected: int | None = None, *, web: bool = True, compared: dict | None = None,
-           sha: str | None = None, rejudged: str | None = None) -> str:
+           sha: str | None = None, rejudged: str | None = None, calls: int | None = None) -> str:
     """`sha`: ölçülen kodun SHA'sı (GY: genel sohbet tabanı aynı koşuda, aynı SHA). `rejudged`: cevapları alınan rapor
-    (yalnız yargı yinelendi, GNS)."""
+    (yalnız yargı yinelendi, GNS). `calls`: ölçümün araç hakkı (`tool_calls`)."""
     template = next((i for i in spec["instructions"].values() if "catalog" in i), {})
     errors = sum(bool(r["error"]) for r in rows)
     lines = [f"> **{judge_labels.CLOSED}**", "",
@@ -131,7 +132,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
              "(`evals/search/corpus`) sorgudan bağımsız sabit parça döner; belge listesi ve okuma derlemin tamamını "
              "gösterir. İçerik loglanmaz, set sentetik. Web araması: "
              + ("açık, sahte sonuç (web senaryoları)." if web else "kapalı (`--web off`, taban)."), _composition(spec),
-             judging.VERSION_LINE,
+             judging.VERSION_LINE, *tool_calls.lines(calls),
              *([f"**Yargı yinelendi:** cevaplar `{rejudged}` koşusundan, model yeniden koşmadı."] if rejudged else []),
              f"Langfuse: {', '.join(urls) if urls else 'yerel'}." + (f" Kod SHA: {sha}." if sha else ""),
              f"Öğe: beklenen {expected if expected is not None else '—'}, gelen {len(rows)}"

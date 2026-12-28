@@ -106,10 +106,24 @@ def step_signals(meta: dict) -> list[dict]:
     return [{"tool": str(s.get("tool", "")), "ok": bool(s.get("ok"))} for s in meta.get("steps") or ()]
 
 
+@dataclass(frozen=True)
+class AdjustedLimits:
+    """`limits.toml` ve üstüne yalnız bu süreçte geçerli değerler (`tool_calls`, KDT3): dosya yazılmaz, kopyalanmaz."""
+    path: Path
+    values: Mapping[str, int]
+
+
+LimitsSource = Path | AdjustedLimits
+
+
 class Limits:
-    def __init__(self, path: Path, overrides: dict[str, int] | None = None) -> None:
+    def __init__(self, source: LimitsSource, overrides: dict[str, int] | None = None) -> None:
+        path, values = (source.path, source.values) if isinstance(source, AdjustedLimits) else (source, {})
         sections = tomllib.loads(path.read_text(encoding="utf-8")).values()
         self._values = {k: v for section in sections if isinstance(section, dict) for k, v in section.items()}
+        if unknown := set(values) - set(self._values):          # adı değişen sınır sessizce etkisiz kalmasın
+            raise ValueError(f"sınır dosyada yok: {', '.join(sorted(unknown))}")
+        self._values.update(values)
         self._values.update(overrides or {})      # kurumun açtığı ayar (WA: `web_search_allowed`)
 
     async def get(self, tenant_id, limit) -> int:
@@ -240,7 +254,7 @@ class FixedLibrary:
         return []
 
 
-def _runner(http, model: str, context: int, limits_path: Path, schemas: list[dict], client: Client, definition,
+def _runner(http, model: str, context: int, limits_path: LimitsSource, schemas: list[dict], client: Client, definition,
             web_ports=None, thinking: Thinking = PLAIN):
     stored = StoredAssistant("bench", "Bench", thinking.apply(definition), ())
     web = {} if web_ports is None else {"web_search": web_ports}   # web'siz: çağrı WA öncesiyle aynı (eski çekirdek)
@@ -265,7 +279,7 @@ def _caller(key: str) -> CallerKey:
                      user="eval")
 
 
-async def run_scenario(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
+async def run_scenario(http, key: str, model: str, context: int, limits_path: LimitsSource, schemas: list[dict],
                        instructions: str, content: str, respond, *, orchestrator: bool, web=None,
                        plan: PlanMode = DEFAULT_PLAN, thinking: Thinking = PLAIN) -> dict:
     """Bir senaryo koşusu: (araç çağrıları, cevap, alt görev sayısı, içeriksiz adımlar, jeton, süre, hata). `web`:
@@ -292,15 +306,16 @@ async def run_scenario(http, key: str, model: str, context: int, limits_path: Pa
             "steps": step_signals(meta), "seconds": round(time.perf_counter() - started, 2)}
 
 
-async def run_chat(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
+async def run_chat(http, key: str, model: str, context: int, limits_path: LimitsSource, schemas: list[dict],
                    instructions: str, turns: list[str], respond, on_turn=None, *, plan: PlanMode | None = None,
                    definition: Definition | None = None, thinking: Thinking = PLAIN) -> dict:
     """Portal konuşması (özet kipi, AM2): konuşma servisi gibi saklı özet gövdede gider, özetin kapsadığı iletiler bir
     sonraki turda gönderilmez. Sonuç: (son cevap, turların cevapları sırayla, özet sayısı, kapsanan ileti, pencereden
     düşen ileti, saklanan özetlerin en büyüğünün uzunluğu (karakter; yalnızca sayı, metin dönmez), hata). Ayrıca
-    araç çağrıları (`calls`, sırayla) ve tur başına içeriksiz ölçüm (`turns`: adımlar, süre, jeton, çağrı sayısı,
-    hata). Tanım: `definition` verilirse o (ör. `task_definition`: iki turlu öğe tek turluyla aynı tanımla), yoksa
-    sohbet tanımı `plan` ile (varsayılan bugünkü davranış); ikisi birlikte verilmez."""
+    araç çağrıları (`calls`, sırayla) ve tur başına içeriksiz ölçüm (`turns`: adımlar, alt adımlar dahil adım sayısı
+    (`step_count`, `run_retrieval`'daki listenin uzunluğuyla aynı tanım), süre, jeton, çağrı sayısı, hata). Tanım:
+    `definition` verilirse o (ör. `task_definition`: iki turlu öğe tek turluyla aynı tanımla), yoksa sohbet
+    tanımı `plan` ile (varsayılan bugünkü davranış); ikisi birlikte verilmez."""
     if definition is not None and plan is not None:
         raise ValueError("plan tanımın içinde: definition ile plan birlikte verilmez")
     definition = definition or chat_definition(instructions, plan or DEFAULT_PLAN)
@@ -323,9 +338,9 @@ async def run_chat(http, key: str, model: str, context: int, limits_path: Path, 
         except AppError as exc:
             answer, error, state, turn_error = "", exc.code, {}, exc.code
         answers.append(answer)
-        measured.append({"steps": step_signals(meta), "seconds": round(time.perf_counter() - started, 2),
-                         "tokens": usage.get("total_tokens", 0), "calls": len(client.calls) - before,
-                         "error": turn_error})
+        measured.append({"steps": step_signals(meta), "step_count": len(step_names(meta.get("steps"))),
+                         "seconds": round(time.perf_counter() - started, 2), "tokens": usage.get("total_tokens", 0),
+                         "calls": len(client.calls) - before, "error": turn_error})
         dropped += state.get("history_dropped", 0)
         history = [*sent, {"role": "assistant", "content": answer}]
         fresh = state.get("summary") or {}
@@ -339,8 +354,8 @@ async def run_chat(http, key: str, model: str, context: int, limits_path: Path, 
             "summary_chars": summary_chars, "error": error, "calls": client.calls, "turns": measured}
 
 
-async def run_skill_turn(http, key: str, model: str, context: int, limits_path: Path, instructions: str, content: str,
-                         skills: dict, selected: tuple[str, ...]) -> dict:
+async def run_skill_turn(http, key: str, model: str, context: int, limits_path: LimitsSource, instructions: str,
+                         content: str, skills: dict, selected: tuple[str, ...]) -> dict:
     """Skill seçimi (KA): verilen skill'lerle tek soru. Sonuç: (adım adları, jeton, hata)."""
     definition = Definition("strong", instructions, (), 0.2, max_tool_calls=12, stream=False, skills=selected)
     client = Client(lambda *_: "")
@@ -411,7 +426,7 @@ class RetrievalBench:
                 **({"metadata": dict(self.metadata)} if self.metadata else {})}
 
 
-def retrieval_bench(http, key: str, model: str, context: int, limits_path: Path, instructions: str,
+def retrieval_bench(http, key: str, model: str, context: int, limits_path: LimitsSource, instructions: str,
                     mode: RetrievalMode, *, web: bool, profile: GeneralProfile | None = None,
                     thinking: Thinking = PLAIN, corpus: Corpus | None = None) -> RetrievalBench:
     """Profilsiz: doküman araçlı kayıtlı asistan, tanım burada (`web`: web aracı ve kurum bayrağı; değilse çağrı WA
@@ -432,7 +447,7 @@ def retrieval_bench(http, key: str, model: str, context: int, limits_path: Path,
     return RetrievalBench(runner, _caller(key), BENCH_MODEL, search, fake)
 
 
-def _general_bench(http, key: str, model: str, context: int, limits_path: Path, profile: GeneralProfile,
+def _general_bench(http, key: str, model: str, context: int, limits_path: LimitsSource, profile: GeneralProfile,
                    search: FixedSearch, library: FixedLibrary, client: Client, thinking: Thinking) -> RetrievalBench:
     memory = OptedInStore()
 
@@ -475,7 +490,7 @@ def skill_view(system_prompt: str, tasks, available: Mapping[str, Skill]) -> tup
     return formats, sorted(s.slug for s in tasks)
 
 
-async def model_tools(limits_path: Path, instructions: str, mode: RetrievalMode, *, web: bool,
+async def model_tools(limits_path: LimitsSource, instructions: str, mode: RetrievalMode, *, web: bool,
                       profile: GeneralProfile | None = None, thinking: Thinking = PLAIN) -> dict:
     """Kuru koşu (modelsiz, ağsız): bir "Merhaba" turu sahte geçitle; modele giden araç adları, sıcaklık ve düşünme
     seviyesi (ilk model çağrısı; `thinking`'in yeteneğiyle) ile gövdede `hisar_channel` olmadığı."""
@@ -508,7 +523,7 @@ def step_names(steps) -> list[str]:
     return out
 
 
-async def run_retrieval(http, key: str, model: str, context: int, limits_path: Path, instructions: str,
+async def run_retrieval(http, key: str, model: str, context: int, limits_path: LimitsSource, instructions: str,
                         mode: RetrievalMode, turns: list[tuple[str, list[SearchHit]]], on_turn=None,
                         web: list | None = None, profile: GeneralProfile | None = None,
                         thinking: Thinking = PLAIN, corpus: Corpus | None = None) -> dict:
@@ -556,7 +571,7 @@ class MemoryLimits(Limits):
         return 0 if str(limit.value) == "memory_retention_days" else await super().get(tenant_id, limit)
 
 
-async def run_memory_turn(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
+async def run_memory_turn(http, key: str, model: str, context: int, limits_path: LimitsSource, schemas: list[dict],
                           instructions: str, content: str, respond, store, tenant: uuid.UUID, user: str,
                           *, admin: bool = False) -> dict:
     """Bellek senaryosunun bir sohbeti (AM5): aynı depo, yeni konuşma; `store` sohbetler arasında kalır."""

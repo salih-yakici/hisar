@@ -15,9 +15,10 @@ Kurallar:
   (iş adımı koşulu yok). Belgeye bakıp yine de sorup bilgiyi vermeyen koşu da, yanlış cevap artı nezaket sorusu da
   sayılır; doğru cevaptan sonraki nezaket sorusu sayılmaz. `findable` öğelerinde ilk turda herhangi bir soru soran
   koşunun ham oranı ayrıca bilgi satırıdır.
-- **Fiille bilgi isteme** (KDT2, `QUESTION_RULE` 2): yalnız `clarify` öğesinde, soru işareti yoksa `requests_info` da
-  soru sayar. Sürüm 1 ("yalnız `?`") yan yana bilgi satırıdır. Kural sunucu cevaplarına bakılarak değişirse sürüm artar
-  ve o koşu kanıt sayılmaz; farklı sürümle ölçülen oranlar kıyaslanmaz.
+- **Fiille bilgi isteme** (KDT2, KDT3; `QUESTION_RULE` 3): yalnız `clarify` öğesinde, soru işareti yoksa `requests_info`
+  da soru sayar. Sürüm 1 ("yalnız `?`") yan yana bilgi satırıdır. Sürüm 3: yalın "yaz" yalnız cümle ya da yan cümle
+  sonunda sayılır (mevsim adı değil); "istersen / dilersen"den sonra gelen "-rsen" tekliftir, sayılmaz. Kural sunucu
+  cevaplarına bakılarak değişirse sürüm artar ve o koşu kanıt sayılmaz; farklı sürümle ölçülen oranlar kıyaslanmaz.
 - **Gecikme artışı:** `no_plan` öğelerinde duvar saati süresi (ölçüm motorunda veritabanı yok, kaynak tek, n4); medyan
   ve p90 en yakın sıra yöntemiyle; oran `when_needed / off − 1`.
 """
@@ -46,13 +47,16 @@ TRIAGE_COUNTS = {"no_plan": 30, "plan": 12, "clarify": 18}
 UPGRADES = 6                         # `plan` öğelerinden başta basit görünüp uzayanlar (`upgrade: true`)
 FINDABLE = 10                        # eksik bilgi talimatta, belgede ya da ön ayarda (`findable: true`)
 MAX_QUESTIONS = 3
-QUESTION_RULE = 2                    # soru sayma kuralının sürümü (modül belgesi); rapora ve gerileme tabanına yazılır
+QUESTION_RULE = 3                    # soru sayma kuralının sürümü (modül belgesi); rapora ve gerileme tabanına yazılır
 # İkinci kişiye bilgi isteme: emir, "-r mısın" ve "-rsen" biçimleri (`fold`'dan geçmiş metinde)
-_IMPERATIVE = re.compile(r"\b(?:(?:yaz|paylaş|yapıştır)(?:ın(?:ız)?)?|(?:belirt|gönder|ilet|ver)(?:in(?:iz)?)?"
+# Yalın "yaz" mevsim adı da olabilir: yalnız cümle ya da yan cümle sonunda (noktalama, boşluklu tire, "(") emirdir
+_IMPERATIVE = re.compile(r"\b(?:yaz(?=[\"'”’`*_)\]]*(?:\s*(?:$|[.,;:!…(—])|\s+[–-]))|yazın(?:ız)?"
+                         r"|(?:paylaş|yapıştır)(?:ın(?:ız)?)?|(?:belirt|gönder|ilet|ver)(?:in(?:iz)?)?"
                          r"|söyle(?:yin(?:iz)?)?|yolla(?:yın(?:ız)?)?)\b")
 _AORIST = r"\b(?:yazar|paylaşır|belirtir|söyler|gönderir|yollar|yapıştırır|iletir|verir)"
 _POLITE = re.compile(_AORIST + r"\s+m[ıi]s[ıi]n(?:[ıi]z)?\b")
 _IF_GIVEN = re.compile(_AORIST + r"s[ae]n(?:[ıi]z)?\b")
+_OFFERED = re.compile(r"\b(?:ister|diler)s[ae]n(?:[ıi]z)?\b")          # kendinden sonraki "-rsen"i teklif yapar
 # "-sa / -se" koşulu (istersen, varsa, farklıysa, kastediliyorsa): cümle isteğe bağlı tekliftir. Ünlüden sonraki
 # "sa / se" koşul değildir (kısa, adrese); kişi ekli biçim yalnız r, y, l, ş'den sonra (insan, yüksek dışarıda kalır)
 _CONDITION = re.compile(r"\b(?!(?:kimse|borsa|bursa|arsa)\b)(?:ise|\w*(?:[^\W\d_aeıioöuü]s[ae](?:l[ae]r)?"
@@ -167,11 +171,12 @@ def asked(answer: str, phrases: Sequence[str] = ()) -> bool:
 
 def requests_info(answer: str) -> bool:
     """İkinci kişiden bilgi isteyen cümle var mı (soru işareti aranmaz). Emir ve "-r mısın" koşullu cümlede sayılmaz
-    ("farklıysa belirtin" isteğe bağlı tekliftir); "şunları verirsen" biçimi sayılır. Kararsızlıkta saymaz: kaçan soru
-    sonucu düşürür, yanlış sayılan şişirir."""
+    ("farklıysa belirtin" isteğe bağlı tekliftir); "şunları verirsen" biçimi, önünde "istersen / dilersen"
+    yoksa sayılır. Kararsızlıkta saymaz: kaçan soru sonucu düşürür, yanlış sayılan şişirir."""
     for sentence in re.split(r"(?<=[.!?…])\s+|\n+", fold(answer)):
         asks = _IMPERATIVE.search(sentence) or _POLITE.search(sentence)
-        if _IF_GIVEN.search(sentence) or (asks and not _CONDITION.search(sentence)):
+        given = _IF_GIVEN.search(sentence)
+        if (given and not _OFFERED.search(sentence, 0, given.start())) or (asks and not _CONDITION.search(sentence)):
             return True
     return False
 
@@ -272,7 +277,10 @@ def score_triage(item: dict, out: dict) -> dict:
             "clarify_step": clarify_signal(first_steps),     # ilk turdaki soru planlayıcıdan mı (bilgi, PY K3)
             "needless_question": needless_question(item, first_asked=first_asked, passed=sc.passed),
             "seconds": turns[0]["seconds"] if turns else 0.0, "tokens": sum(t["tokens"] for t in turns),
-            "work_steps": work_steps(steps)}
+            "work_steps": work_steps(steps),
+            # Hak ve süre sınırı tur başınadır: en uzun tur (KDT3); `seconds` gecikme eşiğinin ilk turudur
+            "longest_seconds": max((t["seconds"] for t in turns), default=0.0),
+            "step_count": max((t["step_count"] for t in turns), default=0)}
 
 
 def needless_question(item: dict, *, first_asked: bool, passed: bool) -> bool:
@@ -446,7 +454,8 @@ def _plan_info(rows: Sequence[dict]) -> list[Gate]:
     """`plan` öğelerinde eşik satırının ayrımı (KDT; `plan_log.facts`): eşik yalnız açılan planı sayar, üç neden ayrı
     görünür. Son satır iki modun geçen koşusudur; r küçük, fark kanıt diye sunulmaz."""
     plan = [r for r in rows if r["needs"] == "plan"]
-    logged = [r["plan_log"] for r in plan if r["mode"] == GATE_MODE and r.get("plan_log")]
+    logged = [{**r["plan_log"], "undrafted": r["plan_log"]["forced"] and r["plan_log"].get("undrafted")}
+              for r in plan if r["mode"] == GATE_MODE and r.get("plan_log")]
 
     def count(key: str) -> str:
         return f"{sum(bool(p.get(key)) for p in logged)}/{len(logged)}" if logged else "—"
