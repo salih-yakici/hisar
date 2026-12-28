@@ -16,6 +16,7 @@ from modules.guard.contract import (
     evaluate_rules,
     iban_valid,
     pattern_name,
+    rule_spans,
     tckn_valid,
     template_regex,
 )
@@ -62,6 +63,32 @@ def test_custom_keyword_and_template():
                           clean_rule(CustomRule("pattern", "Proje kodu", "PRJ-####", "MASK"))))
     out = _apply(rules, "proje kartal PRJ-2024 ve PRJ-20245, XPRJ-2024")
     assert out.text == "[KEYWORD_REDACTED] [PROJE_KODU_REDACTED] ve PRJ-20245, XPRJ-2024"
+
+
+def _word(value: str) -> Rules:
+    return Rules(custom=(clean_rule(CustomRule("keyword", "Kelime", value, "MASK")),))
+
+
+@pytest.mark.parametrize("written", ["İHALE", "ihale", "İhale", "IHALE", "I\u0307HALE", "i\u0307hale"])
+def test_keyword_with_dotted_capital_i_matches_every_spelling(written):
+    """AHD: "İ" küçültülünce iki karaktere ayrılıyor, "İHALE" kuralı olağan yazımları yakalamıyordu. Birleşik noktalı
+    yazım da (I / i + U+0307) yakalanır; maske ve kesim aralığı tam sözcüğü kapsar."""
+    text = f"Yarınki {written} iptal"
+    assert _apply(_word("İHALE"), text).text == "Yarınki [KEYWORD_REDACTED] iptal"
+    assert rule_spans(_word("İHALE"), PACK, text) == ((8, 8 + len(written)),)
+
+
+def test_keyword_without_dotted_capital_i_is_unchanged():
+    for value, hits, misses in (("KIRMIZI", ("KIRMIZI", "kırmızı", "kirmizi"), ("KRMZ",)),
+                                ("IĞDIR", ("IĞDIR", "Iğdır", "ığdır", "iğdir"), ("IGDIR",))):
+        for text in hits:
+            assert _apply(_word(value), text).text == "[KEYWORD_REDACTED]", (value, text)
+        for text in misses:
+            assert _apply(_word(value), text).text == text, (value, text)
+
+
+def test_keyword_with_dotted_capital_i_stays_escaped():
+    assert _apply(_word("a.İ+"), "A.i+ abi a.ii").text == "[KEYWORD_REDACTED] abi a.ii"
 
 
 def test_template_regex_is_bounded_and_linear():

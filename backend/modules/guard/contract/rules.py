@@ -107,6 +107,12 @@ def template_regex(template: str) -> str:
     return rf"(?<!\w){body}(?!\w)"
 
 
+def keyword_regex(value: str) -> str:
+    """Kelime kuralı, kaçışlı ve küçültülmeden: `"İ".lower()` iki karaktere (i + U+0307) ayrılır ve "İHALE" kuralı
+    olağan yazımları kaçırır; harf duyarsızlığı `re.IGNORECASE`'de. Birleşik noktalı yazım da yakalanır."""
+    return re.escape(value).replace("İ", "İ\u0307?")
+
+
 TCKN_DIGITS = 11
 
 
@@ -216,7 +222,7 @@ def _stages(rules: RuleSet, pack: Pack) -> list[_Stage]:
             name = pattern_name(c.label)
             stages.append(_Stage(re.compile(template_regex(c.value), re.IGNORECASE), c.action, name, name,
                                  LABEL_FORMAT.format(pattern_name=name.upper()), False))
-    stages += [_Stage(re.compile(re.escape(c.value.lower()), re.IGNORECASE), c.action, c.value.lower(),
+    stages += [_Stage(re.compile(keyword_regex(c.value), re.IGNORECASE), c.action, c.value.lower(),
                       pattern_name(c.label), KEYWORD_TAG, False, keyword=True)
                for c in rules.custom if c.kind == "keyword"]
     return stages
