@@ -43,9 +43,14 @@ _OUTAGES: dict[str, type[AppError]] = {Shared.GATEWAY_UNAVAILABLE.value: LiteLLM
 
 @contextmanager
 def _outages() -> Generator[None]:
-    """Kesinti hatası kendi türüyle, aynı kod, durum ve ayrıntıyla çıkar; öteki hatalar olduğu gibi."""
+    """Kesinti hatası kendi türüyle, aynı kod, durum ve ayrıntıyla çıkar; öteki hatalar olduğu gibi. Gövde okunurken
+    susan ya da kopan bağlantı da kesintidir (`send` yalnız isteğin açılışını çevirir)."""
     try:
         yield
+    except httpx.TimeoutException as exc:
+        raise LiteLLMTimeoutError.shared(Shared.MODEL_TIMEOUT) from exc
+    except httpx.HTTPError as exc:
+        raise LiteLLMUnreachableError.shared(Shared.GATEWAY_UNAVAILABLE) from exc
     except AppError as exc:
         kind = _OUTAGES.get(exc.code)
         if kind is None:
@@ -143,11 +148,17 @@ def _marker(content: str) -> Block | None:
     return block[:2] if block else None
 
 
+async def _body(r: httpx.Response) -> AsyncIterator[bytes]:
+    with _outages():
+        async for chunk in r.aiter_raw():
+            yield chunk
+
+
 async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
     """Sentetik engel akışı (tek içerik olayı "Content blocked: X", ardından bitiş) istemciye yanıt başlamadan
     400'e çevrilir. İçerik taşıyan ilk olay işarete uymuyorsa okunan aynen iletilir;
     gerçek akışta bu yalnızca ilk metin parçasını bekletir."""
-    raw = r.aiter_raw()
+    raw = _body(r)
     head, events, marked = b"", 0, None
     try:
         while True:

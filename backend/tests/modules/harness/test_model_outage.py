@@ -1,5 +1,6 @@
 """Kesinti hataları ve yedek model (AHD adım 2b): tür yalnız `gateway_unavailable` ve `model_timeout`'ta değişir, dışarı
 aynı kod / durum / ayrıntı çıkar; yedek açıkken planlayıcı ve özet çıplak modelin kopyasıyla koşar."""
+import asyncio
 import json
 import uuid
 from dataclasses import replace
@@ -74,6 +75,65 @@ async def test_outages_have_their_own_type_with_the_same_code_and_status(handler
 async def test_a_stream_cut_midway_is_an_outage():
     error = await _failure(broken_stream, True)
     assert error.code == "gateway_unavailable" and isinstance(error, LiteLLMGateway.outages)
+
+
+def _sse(text):
+    return b"data: " + json.dumps({"choices": [{"index": 0, "delta": {"content": text}}]}).encode() + b"\n\n"
+
+
+def _breaking(asked, head, end):
+    """Asıl modelin 200'lü akışı `head`'den sonra `end()` ile biter; yedek cevabı tam verir."""
+    def handler(request):
+        asked.append(json.loads(request.content)["model"])
+
+        async def body():
+            if asked[-1] == "hisar-yedek":
+                yield _sse("Yedekten.") + b"data: [DONE]\n\n"
+                return
+            for part in head:
+                yield part
+            await end()
+        return httpx.Response(200, content=body())
+    return handler
+
+
+@pytest.mark.parametrize("head", [(), (_sse("Yarım "), _sse("metin"))])
+@pytest.mark.parametrize("error,code", [(httpx.ReadTimeout("süre"), "model_timeout"),
+                                        (httpx.RemoteProtocolError("koptu"), "gateway_unavailable")])
+async def test_a_connection_lost_while_reading_the_stream_goes_to_the_fallback(head, error, code):
+    """200 başlığından sonra susan ya da kopan bağlantı da kesintidir: yedek bir kez denenir, son cevap onunkidir."""
+    async def lose():
+        raise error
+    assert isinstance(failure := await _failure(_breaking([], head, lose), True), LiteLLMGateway.outages)
+    assert failure.code == code
+    asked = []
+    async with httpx.AsyncClient(base_url="http://litellm",
+                                 transport=httpx.MockTransport(_breaking(asked, head, lose))) as client:
+        out = await _runner(LiteLLMGateway(client), Definition("strong", "S", (), 0.1)).handle(PORTAL, {
+            "model": "assistant:analist", "stream": True, "messages": [{"role": "user", "content": "Kaç gün?"}]})
+        raw = b"".join([c async for c in out.chunks]).decode()
+    events = [json.loads(line[6:]) for line in raw.splitlines() if line.startswith("data: {")]
+    assert asked == ["hisar-strong", "hisar-yedek"] and not any("error" in e for e in events)
+    assert events[-1]["metadata"]["answer"] == "Yedekten."
+
+
+async def test_a_cancelled_client_is_not_an_outage():
+    """İstemcinin iptali kesinti türüne çevrilmez, olduğu gibi yükselir (yedek yalnız kesinti türünde denenir)."""
+    asked, reading = [], asyncio.Event()
+
+    async def hang():
+        reading.set()
+        await asyncio.sleep(3600)
+    async with httpx.AsyncClient(base_url="http://litellm",
+                                 transport=httpx.MockTransport(_breaking(asked, (_sse("Yarım "),), hang))) as client:
+        async def read():
+            return [c async for c in await LiteLLMGateway(client).stream_chat(CALLER, CALL)]
+        task = asyncio.create_task(read())
+        await reading.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert asked == ["m"]
 
 
 @pytest.mark.parametrize("stream", [False, True])

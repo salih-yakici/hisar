@@ -748,6 +748,7 @@ async def test_approval_resume_does_not_prefetch():
         PORTAL, ask("Onaylıyorum", hisar_action={"id": action_id, "decision": "approve"}))
     sent = str(resumed.calls[0][1]["messages"])
     assert sent.count("'id': 'prefetch-") == 1 and len(resumed.calls) == 1          # yalnızca ilk koşununki
+    assert [s["tool"] for s in done.body["metadata"]["steps"]] == ["mcp:Atlassian Cloud/createJiraIssue"]
     assert done.body["choices"][0]["message"]["content"] == "SCRUM-12 açıldı."
 
 
