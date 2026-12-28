@@ -95,7 +95,7 @@ Kullanıcı grupları çağrıda **zorunlu**dur, varsayılanı yoktur: `backend/
       yalnızca `tenants` / `users`'a (§2).
 - [ ] `tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE`.
 - [ ] `ENABLE` + `FORCE ROW LEVEL SECURITY` + politika (`USING` ve `WITH CHECK`, `NULLIF(current_setting(...))`).
-- [ ] Yetki `hisar_app`'e gereken kadar; içerik taşıyorsa `REVOKE ALL … FROM hisar_ro`.
+- [ ] Yetki `hisar_app`'e gereken kadar. Yeni tablo `hisar_ro`'ya kapalı doğar; açmak açık `GRANT` ve gerekçe ister.
 - [ ] `(tenant_id, …)` ile başlayan indeks.
 - [ ] Tablo `backend/tests/fixtures/db.py` `TENANT_TABLES` listesinde (bağlamsız sıfır satır ve kendi-kiracı testleri
       parametreli koşar); RLS'i unutan göçü `backend/tests/db/test_rls.py::test_every_tenant_table_has_forced_rls`

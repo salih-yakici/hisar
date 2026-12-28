@@ -39,6 +39,10 @@ Sahip olduğun yollar: `team-workflow` › Sahiplik matrisi; bu modüllerin gö�
    kurum kuralı içeriği, Türkçe ürün davranışı, DBOS'un karşılamadığı canlı istek kapıları.
 4. **Ortak yardımcı:** `backend-gates` tablosu (`Limit`, `Jobs`, `IdempotencyKey`, `clean_url`, `relay`,
    `raise_for_status`).
+5. **Modelin zayıflığını örtme (§6.1 Ç8).** Yanlış cevap gördüğünde kalıp, ipucu ya da çıktı düzeltici yazma; dur
+   ve bulguyu yöneticiye bildir. Önce LangChain / LangGraph'ın kendi düzeneğine bak. Planlama, ajan döngüsü ve
+   bellek yalnız işleyişleriyle istisnadır; oraya da düzeltme notu, cevabı kelimeyle denetleme ve cevabı değiştirme
+   girmez.
 
 ## Standartlar ve örnekler
 

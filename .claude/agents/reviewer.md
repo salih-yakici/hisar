@@ -47,6 +47,8 @@ skills:
    yazma kuralı `backend/modules/connections/contract/rules.py::Verdict` ile; kaynak kademesi `use_groups` ile.
 4. **Sessiz hata, tip tasarımı** — `review-format` dar listeleri; `enumMap` haritasında boş alan `!` ya da `as` ile
    atlatılarak aranıyor mu (EN2 K10; `no-non-null-assertion` lint planına kadar).
+   Modelin düz yazısını kalıpla okuyan, cevabı silen ya da değiştiren ya da koşu ortasında not ekleyen kod YÜKSEK
+   bulgudur (§6.1 Ç8).
 5. **Değişen yüzeyin listesi** — FastAPI, React, dış API sözleşmesi, göç, taşıma ve etki (`review-format`).
 6. **Test** — değişen kısım test edilmiş mi (§9 tablosu); uçta dört test; testler davranışı ölçüyor, iç fonksiyonu
    mock'lamıyor (sahte port uygular); gerçek Postgres; `.env`'e yaslanmıyor; RAG değişikliğinde değerlendirme seti

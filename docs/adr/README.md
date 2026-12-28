@@ -1849,6 +1849,11 @@ araması (madde 5) ile aynı kural.
 Reddedilenlerdeki "Anahtarlar için `limits.toml` ya da JSONB" maddesi genel sohbetin yetenek anahtarları
 içindir; kurumun bütün asistanlarını kapsayan tek bayrak kısıt mekanizmasıdır (ADR-107 emsali, ADR-108 GY eki).
 
+**Ek düzeltmesi (AHD, 2026-12-28, ADR-111).** `routed` kipi kalktı. Geri dönüş (A)'daki "ai-quality `routed`'a geçişi
+önerir" seçeneği düşer: model aramadan cevap veriyorsa ve talimat düzeltmesi yetmezse sonuç TL'ye gider, kip
+kendiliğinden değişmez ve yeni bir ön karar eklenmez. Reddedilenlerdeki `routed` maddesinin "geri dönüş seçeneği
+olarak duruyor" cümlesi geçersizdir.
+
 ## ADR-038 — Sohbete dosya ekleme; memnuniyet her asistanda
 
 > **Değişti → ADR-042** (ham ek kod çalıştırma için 24 saat saklanır).
@@ -6706,3 +6711,47 @@ paylaşılan projede başkalarına da uzanır.
 Geri dönüş koşulu: paylaşılan talimatla ölçümde kurum kuralının aşıldığı ya da kanaryanın sızdığı tek örnek çıkarsa madde 6
 yeniden açılır. `project_shares_max = 0` tüm kurum dahil bütün paylaşımları etkisiz kılar, satırları
 silmez; projelerin tamamı `projects_per_user = 0` ile kapatılır.
+
+---
+
+## ADR-111 — Davranış modelden bağımsız, modelin zayıflığı kodla telafi edilmez (AHD, 2026-12-28)
+
+**Sorun.** Cevabı kelime kalıbıyla denetleyen üç kural (dosya, onay, yazma iddiası) modele gizli düzeltme notu
+ekliyor, sonra cevabı sabit iletiyle değiştiriyordu. 1.440 ölçüm koşusunda 33 cevap silindi; 24'ünde dosya aracı
+çağrılmıştı. Kaynak koruması da belge araması boş dönünce modelin cevabını silip sabit "bulunamadı" yazıyordu.
+
+**Karar.**
+1. Üç denetim, bütün gizli notlar ve iddianın yerine geçen iletiler kalkar; kanıt onay kartı, işlem kaydı ve teslim
+   edilen dosyadır.
+2. Boş ve geçersiz çağrılı cevapta aynı isteği LangChain'in `ModelRetryMiddleware`'i yeniden dener; tükenirse
+   `empty_answer`, tur sınırında sabit olgu iletisi.
+3. Yedek model LangChain'in `with_fallbacks(exceptions_to_handle=…)` düzeneğiyle ve yalnız kesintide (geçide
+   ulaşılamadı, zaman aşımı) devreye girer. Boş cevap, kota, bütçe ve koruma engelinde geçilmez. Kendi yedek kodumuz
+   kalkar.
+4. Kaynak koruması kalkar: arama boş dönse de modelin cevabı gider, akış tutulmaz. `not_found` olgu olarak kaydedilir.
+   Uydurmama talimatı ortak kurallarda ve asistanın kendi talimatındadır; kod asistana metin eklemez (TL).
+5. Reddedilen plan taslağı için modele düzeltme notu gitmez, aynı istek bir kez yinelenir.
+6. ANAYASA §1.1 madde 6, §6.1 Ç8, §4.2 satırı ve §15 madde 40–41 eklenir; iki test denetler. Kapalı liste tavanları:
+   ileti üretim yeri 11, düzenli ifade kullanan dosya 11, model adı taşıyan yer 5.
+7. `agent_tool_calls_per_run` varsayılanı 30 olur.
+8. Kaynak numarası onarımı kalkar; atfı model yazar, metin düzeltilmez.
+9. `routed` arama kipi, `ROUTER_PROMPT` ve iki `retrieval_router_*` kısıtı kalkar. Kip `auto` (model karar verir) ya
+   da `always`'tir. Saklı `routed` `auto` okunur, göç yapılmaz (ANAYASA §15 madde 41).
+
+**Değişen kararlar.** SB, TB1, AM6 ve YI'nin cevap denetimi (YI'nin 2026-12-03 tasarım kararındaki "yama değildir"
+kabulü düşer); RM ve ADR-107 Karar 6'daki kaynak koruması; RM'nin `routed` kipi ve K4'teki "ölçümden sonra `routed`"
+hedefi; ADR-037 GY ekinin `routed`'a dönüş seçeneği; AKK ve BB'nin koruma ön kontrolü; WA kabul 5'in cevaba eklenen
+satırı; araç sonucuna eklenen `İpucu:` satırı (docs/19 §3.3); CY'nin (ADR-046 eki) kelimeye bağlı uyarısı. CY'nin
+tekil yazma ve uyarılı kart kuralları geçerlidir. ADR-050'nin 1. maddesindeki düzeltme ipucu ve 2. maddesindeki
+"denemeler tükenince yedek" kalkar.
+
+**Kabul edilen sonuç.** Model yapmadığı bir işi yaptım derse ya da kaynaksız bilgi yazarsa cümle kullanıcıya gider.
+Zayıf model boş dönerse kullanıcı hata görür. Kesinti sürerken her tur önce asıl modeli dener.
+
+**Reddedilenler.** Notu yalnız boş cevap için tutmak; `ModelFallbackMiddleware` (hata süzgeci yok, kota ve koruma
+engelinde de yedeği çağırır); korumayı ölçüme kadar tutmak; kurulmuş asistana kodla "uydurma" cümlesi eklemek;
+`routed`'ı `always`'e çevirmek; yayın sürümlerini göçle yeniden yazmak; kalıbı daraltmak; ikinci modelle cevabı
+yargılamak; her cevaba "işlem yapılmadı" satırı.
+
+**Geri dönüş koşulu.** Canlıda yapılmamış bir işlemin yapıldı sanıldığı ya da uydurmanın arttığı görülürse çözüm
+asistan talimatında ve olgudan gösterimde aranır; kelime kalıbı ve cevap silme geri gelmez.

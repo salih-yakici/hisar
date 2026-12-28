@@ -51,6 +51,13 @@ yok" diye dön (§10). Çıktının başına SHA'yı yaz. Tek tursun: ADR-105 ma
 `TESLİM NOTLARI`'dır; plan metninin üslubu bulgu değildir. Bak:
 0. **Yama (§1.1):** planda yama sayılan bir çözüm var mı; yama şüphesi taşıyan çözümün "Yama değildir, çünkü …"
    gerekçesi var mı ve doğru mu? Her yetenek iddiası birincil kaynakla doğrulandı mı?
+   Plan modele giden bir metin ekliyor ya da değiştiriyorsa, ya da modelin cevabını okuyup karar veriyorsa §6.1 Ç8'i
+   sor: "Güçlü bir modelde de gerekir miydi?", "Model değişse kod aynı davranır mı?", "LangChain'de karşılığı var mı,
+   dört pakete de bakılmış mı?" Harfiyen metin ve Ç8'in istediği ölçüm planda yoksa ya da cevap hayırsa UYGUN
+   verilmez.
+   Bir kuralın yorumu belirsizse ya da "TL netleştirsin" diyorsan bu öneri değil bulgudur: TL'nin cevabı kayda
+   girmeden UYGUN verilmez. Belgelerimizin "yama" dediği bir yapıya ekleme yapan plana, TL'nin yazılı yama izni yoksa
+   UYGUN verilmez.
 1. Doğru modülde mi (§2)? Yeni tablo varsa hangi modüle ait, sahibi dışında kim okuyacak?
 2. Modüller arası etkileşim sözleşme + olayla mı (B1–B4)? Başka modülün tablosuna erişim var mı?
 3. Altyapı port arkasında mı (B5, §8)? Satıcı tipi imzaya sızıyor mu?
@@ -120,6 +127,8 @@ Bak:
 5. 400 satırı aşan yeni dosya, `if/elif` ile eklenmiş yeni tür, iç istek durumu tutan sınıf var mı? Temiz kod (§4.2):
    yutulan hata, ölü / yorumlanmış kod, bayrak parametresi, sihirli değer, erken soyutlama?
 6. Yama mı, yapı mı (§1.1)? Özellik mevcut yapıya oturmadığı için yanına yama eklenmiş mi?
+   `backend/tests/test_model_texts.py` listesi ya da altın kopyası değiştiyse değişen her satır planda harfiyen var
+   mı? Araç sonucuna gömülmüş davranış notu var mı (test bunu her zaman yakalamaz)?
 7. Yeni tablo: sahip modül, RLS + FORCE, göç, `docs/02-veri-modeli.md`?
 8. Sözleşme değişti mi; sözleşme testi ve belge (`docs/03-api-sozlesmesi.md`) güncel mi? Dış yüzeyse
    `public-api-engineer` onayı var mı (§11 Yetki)?
@@ -144,6 +153,8 @@ Bak:
 Bütün kod tabanında sapma taraması: tablo erişim haritası, modüller arası import'lar, `hisar_core`'daki iş kavramları,
 dosya boyutları, §15 geçiş listesinin ilerlemesi ve elle izlenen maddeler. Çıktıya "geçen denetimden beri değişen"
 bölümü ekle.
+Her büyük sürümden önce kodun tamamı §1.1 madde 6 ve §6.1 Ç8'e göre bağımsız taranır; bulgular TL'ye özetlenir. §15
+madde 40'ın satırları tek tek yoklanır.
 
 ### Anayasa, yığın ve rol dosyası değişikliği incelemesi
 Girdi: TL onay satırlı commit SHA'sı ve taban. `.claude/` altındaki her şey ve `CLAUDE.md` de böyle incelenir (§10

@@ -65,6 +65,8 @@ Yama sayılanlar:
    DBOS — yama değildir.)
 5. **Kuralı görünmez kılmak.** Mimari testin taban listesine (§15) satır eklemek ya da kuralı daraltıp ihlali gizlemek.
    (§4'teki dinamik SQL listesi taban listesi değildir; kuralın kendisidir.)
+6. **Modelin zayıflığını kodla ya da notla örtmek.** Güçlü bir modelde yaşanmayacak bir sorunu cevap denetimi,
+   düzeltme notu ya da çıktı düzelticiyle telafi etmek (§6.1 Ç8).
 
 **Geçiş kodu yama değildir** yalnızca şu koşulla: §15'te aşaması, kaldırma koşulu yazılı olsun ve yeni kullanımı
 yasaklansın (ör. H15'e kadar `minio` istemcisi, H20'ye kadar `/v1/runs` kuyruğunda Arq; ikisi de kalktı). §15'te yazılı olmayan "geçici" kod yamadır.
@@ -339,6 +341,7 @@ Bu koşulları sağlamayan taşıma §1.1 madde 5'tir. Ruff'ta izin listesi gird
 | Ön yüz | Katman (`components/shared` → `features` / `routes` yasak), ince rota, ham `fetch` yalnızca `api-client`, tek tuş kısayolu yok, satır içi `queryKey` yok, izin denetimi `can()` ile, elle API tipi yok, gerekçesiz `exhaustive-deps` bastırması yok, `cn` tek yoldan; ürün kodunda `!` yok (`no-non-null-assertion`) ve güvensiz tip dönüşümü yok (`no-unsafe-type-assertion`, tip bilgili; test dosyaları ve `components/ui` hariç; taban yok, dış sınırda tavanlı izin listesi — ADR-094 ek 9, ek 10) | §4.1, §4.2.10 | `frontend/src/architecture.test.ts`, eslint (`frontend/eslint.config.js`; yapılandırma `src/code-standard.test.ts`'te `calculateConfigForFile` ile ölçülür) |
 | Ön yüz | Tasarım değişmezleri, renk ve palet, uyarı ve diyalog tek bileşende, biçim ve depolama tek yardımcıda, zamanlayıcı sayısı adlı, değer kümesi tipli, kısıt mesajında sayı gömülmez (`t("…")` / zod mesajında "en fazla / en çok / en az <sayı>" yasak, yer tutucu `{{max}}`; `schemas.ts`'te `.max(<sayı>)` taban listeli — S11 otomatik kısmı, ADR-094 ek 2), dosya adı = bileşen, `features/<x>/` kök adları (S13), kullanılmayan dışa aktarım yok, kopya blok (içe aktarma bildirimleri sayılmaz, ADR-094 ek 9), veri girişi formu react-hook-form ile, saat dilimi ayardan, sıralanan tablo TanStack Table ile, üretilen değer kümesi tüketimi `enumMap` / `xValues` ile — yeni değer yalnızca `enumMap` satırını kırar (S1–S18) | §4.1, §4.2, docs/design-dna | `frontend/src/code-standard.test.ts`, `frontend/src/enum-maps.test.ts` (S18) |
 | Her iki taraf | Rol adıyla karar yok: aktörün rolüyle karar yasak; hedef kaydın rol değeriyle karşılaştırma ön yüzde yalnızca `features/users/roles.ts`'te (rol etiket haritası `lib/roles.ts`'te, `enumMap(roleValues)`), arka uçta `Role` enum'uyla veri olarak (§7.18) | §7.18 | `backend/tests/test_permissions.py` (`ROLE_DATA` / `ROLE_AUTH` arka uç; ön yüz rol adı değişmezi karşılaştırması `frontend/src/architecture.test.ts` `ROLE_ALLOWLIST`) |
+| Backend | Modele giden metin yalnız kapalı listedeki yerlerden çıkar, modelin düz yazısından karar verilmez, model adıyla dallanma yok. Tavanlar: ileti üretim yeri 11, düzenli ifade kullanan `modules/harness` dosyası 11, model adı taşıyan yer 5; yalnız küçülür | §6.1 Ç8 | `tests/test_model_texts.py`, `tests/modules/harness/test_model_independence.py` |
 | Ön yüz | Kısıt kaynaklı sayının `useTenantLimits()`'ten gelmesi (S11 anlamsal kısmı) | §7.10 | inceleme kapısı (reviewer, denetmen teslim kapısı; docs/10 kontrol listesi) |
 
 ### §4.3 Sistem logları
@@ -453,6 +456,39 @@ ve Agent Protocol biçimindedir (Ç6).
   içerik blokları (metin, görsel, ses, dosya) + LangGraph akış olayları; kendi paralel olay şemamız yazılmaz (Ç1–Ç2).
   Sohbet, ses, API ve otonom tetikleyici aynı akışın istemcileridir; yeni kanal harness'a ikinci yol açmaz. Bugün
   harness girdisi metin; geçiş §15 madde 8'de.
+- **Ç8 — Davranış modelden bağımsızdır, modelin zayıflığı telafi edilmez** (TL, 2026-12-28; ADR-111). Ölçüt iki
+  sorudur: "Güçlü bir modelde de gerekir miydi?" ve "Model değişse kod aynı davranır mı?" Biri hayırsa yazılmaz.
+  - **Dallanma yok.** Davranış model adına, sağlayıcıya ya da cevabın sözcüğüne ve diline göre değişmez. Modele özgü
+    ayar yalnız `infra/models.toml`'da ve model geçidinin bağdaştırıcısında durur. Çerçevenin model adına bakarak
+    seçtiği yol (ör. `response_format` stratejisi) açıkça sabitlenir.
+  - **Önce çerçevenin düzeneği (Ç1, Ç2).** Yeniden deneme, yedek model, sınır, onayda durma, araç hatası ve tipli
+    çıktı LangChain / LangGraph'ın kendi düzeneğiyle yapılır. "Çerçevede yok" denmeden önce `langchain`,
+    `langchain_core`, `langgraph` ve `langgraph.prebuilt` birlikte aranır, bakılan yer plana yazılır.
+    Kullanılabilirlik cevabın yapısından anlaşılır (metin var mı, çağrı geçerli mi); yeniden denemede istek değişmez,
+    modele not eklenmez.
+  - Modele giden metin yalnız şuralardan gelir: temel talimat; kurum, asistan, proje ve skill talimatı; kullanıcının
+    iletisi, eki ve resmi; konuşma geçmişi, özeti ve bellek kaydı; araç tarifi ve araç sonucu; ayrı model çağrısının
+    görev tarifi; olgu bildiren ortam satırı. Koşu ortasında davranış ya da düzeltme notu eklenmez.
+  - Araç sonucu ne olduğunu, hangi alanın neden reddedildiğini ve aracın gerçek kullanımını söyler; modelin genel
+    davranışını düzeltmez.
+  - Modelin düz yazısından kelime ya da düzenli ifadeyle davranış kararı verilmez; cevap silinmez, değiştirilmez.
+    İşlemin ve dosyanın kanıtı sistem kaydıdır. Aramanın kaynak bulamaması kayda yazılır, cevabı değiştirmez.
+  - **Değişmezler her modelde tutar:** onaysız ve çift yazma olmaz, sınır aşılmaz, izinsiz araç çalışmaz, her koşu
+    tanımlı bir durumla biter. Cevabın kalitesi modele ve asistanın talimatına bağlıdır; ölçülür, kodla garanti
+    edilmez.
+  - **İstisna (TL):** planlama, ajan döngüsü, kısa ve uzun süreli bellek. İstisna bu üçünün işleyişidir (adım planı,
+    tur ve araç sınırı, özet ve hatırlama). Düzeltme notu, cevabı kelimeyle denetleme ve cevabı değiştirme istisnaya
+    girmez.
+  - **Yama değildir:** yetki, onay, kiracı sınırı, sır, dış içerik uyarısı, bütçe ve süre sınırı, şemaya uymayan
+    argümanın reddi; koruma kuralları, KVKK maskeleme, kurumun yasaklı kelimeleri ve kurumun kendi yazdığı yönlendirme
+    kuralı (ADR-104 ek 6); mühürlü talimatın sızıntı denetimi; dış yazmanın sonucunu bildiren araç iletisi (yapılmadı,
+    sonucu bilinmiyor, yeniden çağırma). Bunlar model kalitesine bağlı değildir.
+  - Yeni ya da değişen model metni harfiyen TL onaylı planda yazılır. Yeni ya da davranışı değiştiren metin önce
+    ölçülür. Silme ve yanlış bilgi düzeltmesi, güncellemeden hemen sonra ve bir sonraki talimat değişikliğinden önce
+    ölçülür.
+  - Denetleyen: `backend/tests/test_model_texts.py` ve `backend/tests/modules/harness/test_model_independence.py`;
+    kapalı listeleri kuralın parçasıdır (§4.2). Kuraldan önce yazılmış yapılar §15 madde 40'tadır; yeni koda emsal
+    olmaz.
 
 ---
 
@@ -1066,13 +1102,13 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
     kurum rolleri, gruplar, gruba rol ve SSO grup eşlemesi Keycloak'ta (uygulamada rol / grup tablosu yok,
     `users.groups` izdüşüm), K4 yükseltme yasağı `modules/platform/domain/roles.py`'de tek yerde; geçiş kodu madde 30.
     Kaynak düzeyi ve anahtar kapsamı YT3–YT4.
-30. **YT2 taşımaları** (geçiş kodu, `docs/planlar/YT2.md` §5.4, §5.7): `kc-sync-realms` bir kez (a) `users.groups`
-    adlarını Keycloak grubuna ve üyeliğine (`GroupProjection`, yalnızca ekler), (b) uygulamadaki SSO grup eşlemesini
-    (`tenant_sso.group_map`) Keycloak IdP eşleyicisine taşır, sağlayıcıya onaylı grup talebi kaydını ekler ve eski
-    `idp_groups` özniteliği eşleyicisini kaldırır (`SsoGroupMigration`, `KeycloakRealmSso.migrate_group_map`,
-    `SsoRepository.legacy_group_map`). Yeni kullanım yasak. **Kaldırma koşulu:** sunucuda YT2 sürümüyle
-    `kc-sync-realms` raporu (b) için "taşındı" / boş verdikten sonra — `group_map` sütunu göçle düşer, (b) kodu ve
-    (a)'nın `users.groups → Keycloak` ekleme kısmı kalkar (izdüşüm uzlaştırması kalır).
+30. **YT2 SSO eşlemesi taşıması** (geçiş kodu, `docs/planlar/YT2.md` §5.7): `kc-sync-realms` bir kez uygulamadaki SSO
+    grup eşlemesini (`tenant_sso.group_map`) Keycloak IdP eşleyicisine taşır, sağlayıcıya onaylı grup talebi kaydını
+    ekler ve eski `idp_groups` özniteliği eşleyicisini kaldırır (`SsoGroupMigration`,
+    `KeycloakRealmSso.migrate_group_map`, `SsoRepository.legacy_group_map`). Yeni kullanım yasak. **Kaldırma koşulu:**
+    sunucuda YT2 sürümüyle `kc-sync-realms` raporu "taşındı" / boş verdikten sonra `group_map` sütunu göçle düşer, bu
+    kod kalkar. `users.groups` adlarının Keycloak'a eklenmesi kapandı (AHD): `GroupProjection` yalnız Keycloak'tan
+    `users.groups`'a yazar.
 
 33. **Açık konu — pyright testleri kapsamıyor** (DZ2, ADR-094): `[tool.pyright]` `include` ürün kodudur (`hisar_core`,
     `modules`, `apps`, `scripts`); `tests` ve `migrations` dışarıdadır. Gerekçe: §4.2.10 ürün kodunu hedefler,
@@ -1099,6 +1135,29 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
 39. **Ön yüz `mcp_url_*` hata kodu eşanlamlısı** (ADR-095 madde 1, ADR-099 madde 3; geçiş kodu):
     `frontend/src/lib/errors-connections.ts`, `connect-form.tsx`; arka uç bu kodları artık üretmez. Yeni kullanım
     yasak. **Kaldırma koşulu:** ayrı planla silinir (sahip frontend-engineer).
+40. **Ç8'den önce yazılmış telafiler** (AHD, ADR-111). Yeni kullanım yasak; yeni koda emsal olmaz. Kalkan satır
+    buradan silinir.
+    a. **Zorunlu ön arama** (`modules/harness/services/tool_setup.py` › `prefetch`; `always` kipi): model adına araç
+       çağrısı yazar. AHD Aşama 4. **Kaldırma koşulu:** `auto` kipi sunucu ölçümünde TL onaylı karar kuralını geçince
+       ve asistanlar bu kipe taşınınca.
+    b. **Uzun vaka talimatları ve genel öğütler** (`catalog/harness/system.md`; `modules/harness` içinde
+       `domain/prompt.py`, `domain/subtask.py`, `domain/plan.py`, `domain/presentation.py`, `services/toolbox.py`,
+       `services/tool_setup.py`, `services/planner.py`, `services/plan_tool.py`, `services/browser_tools.py`). AHD
+       Aşama 4. **Kaldırma koşulu:** sade metin aynı ölçümde kuralı geçince, grup grup.
+    c. **Araç sonucunun metinden tahmin edilen etiketi** (`modules/harness/domain/tool_result.py` › `classify`). AHD
+       Aşama 3, talimattaki karşılığı Aşama 4. **Kaldırma koşulu:** araçlar kayıt sayısını yapısal alanla verince.
+    d. **Koruma engelini hata metninden tanıma** (`modules/harness/adapters/litellm.py`). AHD Aşama 3. **Kaldırma
+       koşulu:** geçit engeli hata koduyla bildirince; o güne kadar kalır, yoksa engel görünmez olur.
+    e. **Netleştirme iletisini biçiminden tanıma** (`modules/harness/domain/clarify.py` › `is_clarify`). AHD Aşama 3.
+       **Kaldırma koşulu:** ileti yapısal işaret taşıyınca.
+    f. **Alt asistan cevabından `[n]` silme** (`modules/harness/services/run_result.py`). AHD Aşama 2. **Kaldırma
+       koşulu:** kaynaklar yapısal alanla taşınınca.
+41. **Kalkan arama kipi eşlemesi** (AHD, ADR-111; geçiş kodu): `modules/studio/contract/definition.py` saklı ya da
+    içe aktarılan `retrieval_mode: routed` değerini `auto` okur; yazılan değer yalnız `auto` ve `always`'tir. Yeni
+    kullanım yasak. **Kaldırma koşulu:** sunucu AHD'li sürümle güncellendikten sonra taslaklarda, bütün yayın
+    sürümlerinde ve operatör şablonlarında `routed` kalmayınca (sayım 0 ya da kalan kayıtları ayrı planın göçü yeniden
+    yazınca). Önce silinmez: bilinmeyen değer
+    `always` okunur, asistan sessizce davranış değiştirir.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

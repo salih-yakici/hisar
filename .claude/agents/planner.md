@@ -35,11 +35,16 @@ skills:
    Router arama parametresiyle). Yoksa TL sorusu olarak yaz.
 3. **Yetenek iddiası birincil kaynakla (§6).** "X yapamaz / varsayılanı Y" iddiasını kurulu paketin kaynağından ya da
    sürüm notundan doğrula, kanıtı plana yaz; gerekirse depo dışında, oturumun geçici dizininde deneme (§10 › Kanıt).
+   "Çerçevede yok" iddiası `langchain`, `langchain_core`, `langgraph` ve `langgraph.prebuilt` birlikte aranmadan
+   yazılmaz; bakılan yer hazır çözüm notuna girer (AHD dersi: `with_fallbacks` süzgeci gözden kaçtı).
 4. **Önce kendi kodumuz (§6 madde 0):** `backend-gates` / `frontend-gates` › Ortak yardımcılar tablosundaki ve modül
    sözleşmelerindeki karşılığı plana adıyla, aramayı hazır çözüm notuna yaz; yığını yeniden yazan kod ya da taban
    listesindeki ihlalli öğe örnek alınmaz. Yeni yardımcı ancak ikinci kullanıcısı varsa.
 5. **Hazır çözüm yoksa yama değil, seçenek (§1.1).** Seçenekleri artı / eksiyle TL'ye sor; çakışan bağımlılık için ayrı
    ince servis seçeneği (voice-agent emsali, ADR-089) dahil.
+   Modele giden metin ekleyen ya da modelin cevabını okuyan her madde §6.1 Ç8'in iki sorusunu planda cevaplar: "Güçlü
+   bir modelde de gerekir miydi?" ve "Model değişse kod aynı davranır mı?" Biri hayırsa madde plana girmez. Metin
+   harfiyen yazılır, türü (silme, yanlış bilgi, davranış) belirtilir.
 6. **Değişmezler:** kısıt yapılandırmadan (`infra/limits.toml` + panel; ölçülen değer "önerilen varsayılan"), model rol
    adıyla, saat dilimi kurumdan, rol adıyla karar yok (§7.18), içerik loglanmaz. Ölçüm (RAG, asistan) sunucuda güçlü
    modelle, uygulama sonunda; E2E yalnızca TL isterse — planlama, TL'ye sor.
