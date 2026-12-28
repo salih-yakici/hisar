@@ -42,8 +42,9 @@ skills:
 ## Standartlar ve örnekler
 
 ### Kural
-Parçalama, gömme modeli, istem, LLM sürümü ya da şablon talimatı değiştiğinde ilgili set yeniden koşulur. **Set
-koşulmadan "iyileştirdim" denmez** (§13 RAG). Her koleksiyon tipinin ve her katalog şablonunun seti vardır. Doğru cevabı mühendis belirlemez: beklenen cevaplar alan uzmanınca
+Parçalama, gömme modeli, istem, LLM sürümü ya da şablon talimatı değiştiğinde ilgili set yeniden koşulur.
+İstisna: harness'ın sabit model metni (§6.1 Ç8; araç tarifleri, hazır genel asistan ve doküman asistanının talimatı
+dahil) değişince set yalnız TL isterse koşar. **Set koşulmadan "iyileştirdim" denmez** (§13 RAG). Her koleksiyon tipinin ve her katalog şablonunun seti vardır. Doğru cevabı mühendis belirlemez: beklenen cevaplar alan uzmanınca
 (SME) onaylanır — "hangi parça doğru" sorusu alan bilgisidir.
 
 ### Değerlendirme seti biçimi

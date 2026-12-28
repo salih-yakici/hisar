@@ -53,8 +53,8 @@ yok" diye dön (§10). Çıktının başına SHA'yı yaz. Tek tursun: ADR-105 ma
    gerekçesi var mı ve doğru mu? Her yetenek iddiası birincil kaynakla doğrulandı mı?
    Plan modele giden bir metin ekliyor ya da değiştiriyorsa, ya da modelin cevabını okuyup karar veriyorsa §6.1 Ç8'i
    sor: "Güçlü bir modelde de gerekir miydi?", "Model değişse kod aynı davranır mı?", "LangChain'de karşılığı var mı,
-   dört pakete de bakılmış mı?" Harfiyen metin ve Ç8'in istediği ölçüm planda yoksa ya da cevap hayırsa UYGUN
-   verilmez.
+   dört pakete de bakılmış mı?" Harfiyen metin ve türü planda yoksa, metin genel öğüt, vaka cümlesi ya da tekrar
+   ekliyorsa ya da cevap hayırsa UYGUN verilmez. Ölçüm eksikliği bulgu değildir (Ç8: ölçüm TL isterse).
    Bir kuralın yorumu belirsizse ya da "TL netleştirsin" diyorsan bu öneri değil bulgudur: TL'nin cevabı kayda
    girmeden UYGUN verilmez. Belgelerimizin "yama" dediği bir yapıya ekleme yapan plana, TL'nin yazılı yama izni yoksa
    UYGUN verilmez.

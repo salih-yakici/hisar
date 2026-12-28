@@ -474,8 +474,7 @@ ve Agent Protocol biçimindedir (Ç6).
   - Modelin düz yazısından kelime ya da düzenli ifadeyle davranış kararı verilmez; cevap silinmez, değiştirilmez.
     İşlemin ve dosyanın kanıtı sistem kaydıdır. Aramanın kaynak bulamaması kayda yazılır, cevabı değiştirmez.
   - **Değişmezler her modelde tutar:** onaysız ve çift yazma olmaz, sınır aşılmaz, izinsiz araç çalışmaz, her koşu
-    tanımlı bir durumla biter. Cevabın kalitesi modele ve asistanın talimatına bağlıdır; ölçülür, kodla garanti
-    edilmez.
+    tanımlı bir durumla biter. Cevabın kalitesi modele ve asistanın talimatına bağlıdır; kodla garanti edilmez.
   - **İstisna (TL):** planlama, ajan döngüsü, kısa ve uzun süreli bellek. İstisna bu üçünün işleyişidir (adım planı,
     tur ve araç sınırı, özet ve hatırlama). Düzeltme notu, cevabı kelimeyle denetleme ve cevabı değiştirme istisnaya
     girmez.
@@ -483,9 +482,11 @@ ve Agent Protocol biçimindedir (Ç6).
     argümanın reddi; koruma kuralları, KVKK maskeleme, kurumun yasaklı kelimeleri ve kurumun kendi yazdığı yönlendirme
     kuralı (ADR-104 ek 6); mühürlü talimatın sızıntı denetimi; dış yazmanın sonucunu bildiren araç iletisi (yapılmadı,
     sonucu bilinmiyor, yeniden çağırma). Bunlar model kalitesine bağlı değildir.
-  - Yeni ya da değişen model metni harfiyen TL onaylı planda yazılır. Yeni ya da davranışı değiştiren metin önce
-    ölçülür. Silme ve yanlış bilgi düzeltmesi, güncellemeden hemen sonra ve bir sonraki talimat değişikliğinden önce
-    ölçülür.
+  - Yeni ya da değişen model metni harfiyen TL onaylı planda, türüyle (silme, taşıma, olgu, yanlış bilgi, davranış)
+    yazılır. Ölçüt yaygın pratiktir: aracın ne yaptığı, girdisi, sınırı ve ne zaman kullanıldığı araç tarifinde bir
+    kez durur; genel davranış ve üslup öğüdü, vaka cümlesi ve aynı kuralın ikinci yazımı eklenmez. Ölçümde görülen
+    yanlış cevap yeni cümle için gerekçe değildir. Metin değişikliği (araç tarifi dahil) ölçüm beklemez; ölçüm yalnız
+    TL isterse koşar (TL, 2026-12-28; AHD2).
   - Denetleyen: `backend/tests/test_model_texts.py` ve `backend/tests/modules/harness/test_model_independence.py`;
     kapalı listeleri kuralın parçasıdır (§4.2). Kuraldan önce yazılmış yapılar §15 madde 40'tadır; yeni koda emsal
     olmaz.
@@ -1140,12 +1141,9 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
     a. **Zorunlu ön arama** (`modules/harness/services/tool_setup.py` › `prefetch`; `always` kipi): model adına araç
        çağrısı yazar. AHD Aşama 4. **Kaldırma koşulu:** `auto` kipi sunucu ölçümünde TL onaylı karar kuralını geçince
        ve asistanlar bu kipe taşınınca.
-    b. **Uzun vaka talimatları ve genel öğütler** (`catalog/harness/system.md`; `modules/harness` içinde
-       `domain/prompt.py`, `domain/subtask.py`, `domain/plan.py`, `domain/presentation.py`, `services/toolbox.py`,
-       `services/tool_setup.py`, `services/planner.py`, `services/plan_tool.py`, `services/browser_tools.py`). AHD
-       Aşama 4. **Kaldırma koşulu:** sade metin aynı ölçümde kuralı geçince, grup grup.
     c. **Araç sonucunun metinden tahmin edilen etiketi** (`modules/harness/domain/tool_result.py` › `classify`). AHD
-       Aşama 3, talimattaki karşılığı Aşama 4. **Kaldırma koşulu:** araçlar kayıt sayısını yapısal alanla verince.
+       Aşama 3; `system.md`'deki açıklama cümlesi etiketle birlikte kalkar. **Kaldırma koşulu:** araçlar kayıt
+       sayısını yapısal alanla verince.
     d. **Koruma engelini hata metninden tanıma** (`modules/harness/adapters/litellm.py`). AHD Aşama 3. **Kaldırma
        koşulu:** geçit engeli hata koduyla bildirince; o güne kadar kalır, yoksa engel görünmez olur.
     e. **Netleştirme iletisini biçiminden tanıma** (`modules/harness/domain/clarify.py` › `is_clarify`). AHD Aşama 3.

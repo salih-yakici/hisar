@@ -44,7 +44,7 @@ skills:
    ince servis seçeneği (voice-agent emsali, ADR-089) dahil.
    Modele giden metin ekleyen ya da modelin cevabını okuyan her madde §6.1 Ç8'in iki sorusunu planda cevaplar: "Güçlü
    bir modelde de gerekir miydi?" ve "Model değişse kod aynı davranır mı?" Biri hayırsa madde plana girmez. Metin
-   harfiyen yazılır, türü (silme, yanlış bilgi, davranış) belirtilir.
+   harfiyen yazılır, türü (silme, taşıma, olgu, yanlış bilgi, davranış) belirtilir.
 6. **Değişmezler:** kısıt yapılandırmadan (`infra/limits.toml` + panel; ölçülen değer "önerilen varsayılan"), model rol
    adıyla, saat dilimi kurumdan, rol adıyla karar yok (§7.18), içerik loglanmaz. Ölçüm (RAG, asistan) sunucuda güçlü
    modelle, uygulama sonunda; E2E yalnızca TL isterse — planlama, TL'ye sor.
