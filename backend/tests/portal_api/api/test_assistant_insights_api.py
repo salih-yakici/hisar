@@ -40,6 +40,27 @@ async def test_insights_combine_usage_health_eval_and_are_admin_only(client, idp
     assert (await client.get(f"/assistants/{a['id']}/insights")).json()["error"]["code"] == "forbidden"
 
 
+async def test_comparisons_do_not_empty_the_eval_trend(client, idp, world):
+    """Eski puanların üstünde 6 karşılaştırma (form kolu + taban), tek form denemesi ve iptal edilmiş koşu."""
+    t = await _setup(client, idp, world)
+    a = await _create(client, [(await _collection(client, "İK", []))["id"]])
+    now, form = datetime.now(UTC), {"definition": {}}
+
+    def add(at: int, passed: int, draft=None, status=RunStatus.DONE, base_for=None) -> UUID:
+        run = EvalRun(uuid4(), UUID(a["id"]), status, draft, RunActor("s", "admin", ()), 10, 10, passed, 0, 10 - passed,
+                      created_at=now.replace(microsecond=at), finished_at=now, base_for_run_id=base_for)
+        world.eval_runs[run.id] = (t.id, run, [])
+        return run.id
+    add(0, 5)
+    add(1, 7)
+    for i in range(6):
+        add(10 + i, 1, base_for=add(10 + i, 9, form))
+    add(20, 9, form)
+    add(21, 2, status=RunStatus.CANCELLED)
+    body = (await client.get(f"/assistants/{a['id']}/insights")).json()
+    assert [e["score"] for e in body["evals"]] == [0.7, 0.5]
+
+
 async def test_question_capture_is_opt_in_masked_pseudonymous_and_wiped_on_disable(client, idp, world):
     t = await _setup(client, idp, world)                                         # u-acme: admin
     col = await _collection(client, "İK", [])

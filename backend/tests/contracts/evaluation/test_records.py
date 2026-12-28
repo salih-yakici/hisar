@@ -3,7 +3,8 @@
 Tüketiciler (studio yayın kapısı, içgörü, geri bildirim adayı, bağımlılık uyarısı) şuna dayanır:
 - `latest_done` yalnızca biten koşunun skorunu (geçen / toplam, yüzde) ve koştuğu taslağın parmak izini verir; kuyrukta
   ya da çalışan koşu sayılmaz; başka kiracının sonucu görünmez;
-- `runs` en yeni önce, sınırlı;
+- `scored_runs` kayıtlı taslak ya da sürümle biten koşuları verir (en yeni önce); form denemesi, taban kol ve bitmemiş
+  koşu sınırdan yemez;
 - `add_case` soruyu doğrulayıp sete ekler; aynı soru (büyük / küçük harf, Türkçe İ / ı dahil) `eval_case_duplicate`,
   set sınırı `eval_case_limit_reached`;
 - başka kiracının seti ve kayıtlı araç şemaları görünmez.
@@ -78,7 +79,7 @@ async def test_latest_done_is_last_finished_run_and_tenant_only(world):
         assert ((await r.latest_done(assistant)).score, (await r.latest_done(assistant)).fingerprint) == (67, "iz-2")
     async with scope(globex) as r:
         assert await r.latest_done(assistant) is None                                    # çapraz kiracı
-        assert await r.runs(assistant, 10) == []
+        assert await r.scored_runs(assistant, 10) == []
 
 
 async def test_runs_newest_first_and_limited(world):
@@ -89,6 +90,29 @@ async def test_runs_newest_first_and_limited(world):
             ids.append(await r.create_run(assistant, ACTOR, [EvalCase("S?", "x")], None))
     async with scope(acme) as r:
         assert [run.id for run in await r.runs(assistant, 2)] == [ids[2], ids[1]]
+
+
+async def test_scored_runs_are_filtered_before_the_limit(world):
+    scope, acme, _globex, assistant = world
+    cases, form = [EvalCase("S?", "x")], {"definition": {}, "collection_ids": []}
+
+    async def ended(status: RunStatus, draft=None, **kw):
+        async with scope(acme) as r:                       # her koşu kendi işleminde: sıra created_at'e göre
+            run_id = await r.create_run(assistant, ACTOR, cases, draft, **kw)
+            await r.set_status(run_id, status)
+            return run_id
+    saved = await ended(RunStatus.DONE)
+    version = await ended(RunStatus.DONE, target="production", version=1)
+    for _ in range(6):                                     # karşılaştırma: formun kolu + taban sürüm
+        compared = await ended(RunStatus.DONE, form)
+        await ended(RunStatus.DONE, target="production", version=1, base_for_run_id=compared)
+    await ended(RunStatus.DONE, form)                      # tek başına form denemesi
+    await ended(RunStatus.CANCELLED)
+    async with scope(acme) as r:
+        await r.create_run(assistant, ACTOR, cases, None)  # kuyrukta
+    async with scope(acme) as r:
+        assert [x.id for x in await r.scored_runs(assistant, 5)] == [version, saved]
+        assert [x.id for x in await r.scored_runs(assistant, 1)] == [version]
 
 
 async def test_add_case_validates_rejects_duplicates_and_limit(world):

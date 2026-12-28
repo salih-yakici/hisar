@@ -193,8 +193,9 @@ class EvalRecords(Protocol):
 
     async def run_cases(self, run_id: UUID) -> list[EvalCase]: ...
 
-    async def runs(self, assistant_id: UUID, limit: int) -> list[EvalRun]:
-        """En yeni önce; yan yana koşuda taban kol kendi kolunun ardından."""
+    async def scored_runs(self, assistant_id: UUID, limit: int) -> list[EvalRun]:
+        """Kayıtlı taslak ya da sürümle biten koşular, en yeni önce; formdaki ayarla koşanlar ve yan yana koşunun taban
+        kolu yok. Sınır süzgeçten sonra uygulanır."""
         ...
 
     async def add_case(self, assistant_id: UUID, case: EvalCase, limit: int) -> list[EvalCase]:

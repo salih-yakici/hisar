@@ -91,6 +91,10 @@ class FakeEvalStore:
         return sorted(mine, key=lambda r: (at.get(r.base_for_run_id, r.created_at), r.base_for_run_id is None),
                       reverse=True)[:limit]
 
+    async def scored_runs(self, assistant_id, limit):
+        return [r for r in await self.runs(assistant_id, 1000)
+                if r.status == RunStatus.DONE and r.draft is None and r.base_for_run_id is None][:limit]
+
     async def run_group(self, run_id, *, lock=False):
         run = await self.run(run_id)
         if run is None:

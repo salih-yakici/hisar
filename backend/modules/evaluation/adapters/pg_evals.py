@@ -195,6 +195,14 @@ class PgEvalStore:
                                      {"t": self._t, "a": assistant_id, "n": limit})
         return [_run(r) for r in rows]
 
+    async def scored_runs(self, assistant_id: UUID, limit: int) -> list[EvalRun]:
+        rows = await self._s.execute(text(f"""
+            SELECT {_RUN_COLUMNS}{_UNSTABLE} FROM eval_runs
+             WHERE tenant_id = :t AND assistant_id = :a AND status = 'done'
+               AND draft IS NULL AND base_for_run_id IS NULL
+             ORDER BY created_at DESC LIMIT :n"""), {"t": self._t, "a": assistant_id, "n": limit})
+        return [_run(r) for r in rows]
+
     async def lock_starts(self) -> None:
         await self._s.execute(_LOCK, {"c": LOCK_CLASS, "t": str(self._t)})
 

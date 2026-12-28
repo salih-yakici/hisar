@@ -50,6 +50,10 @@ class EvalStore(EvalRecords, Protocol):
         """Koşu, yan yana koşuysa hangi kolla sorulursa sorulsun iki kolu; formun kolu önce. Kilit hep aynı sırayla."""
         ...
 
+    async def runs(self, assistant_id: UUID, limit: int) -> list[EvalRun]:
+        """En yeni önce; yan yana koşuda taban kol kendi kolunun ardından."""
+        ...
+
     async def job_costs(self, assistant_id: UUID, limit: int) -> list[JobCost]:
         """Son biten koşuların ölçüleri; yan yana koşunun iki kolu tek kayıt."""
         ...
