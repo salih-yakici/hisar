@@ -27,7 +27,7 @@ export type EvaluationSlot = {
   notes: ReactNode
   /** Yan yana koşunun uyarıları */
   compareNotes: ReactNode
-  /** Asistan ya da alt asistanı tarayıcı kullanıyor (kayıt paneli uyarısı) */
+  /** Asistan tarayıcı kullanıyor (kayıt paneli uyarısı) */
   browser: boolean
   changes: (base: EvaluationBase, children: (changes: FormChange[] | null) => ReactNode) => ReactNode
 }
@@ -107,8 +107,9 @@ function RulesBox({ assistantId }: { assistantId: string }) {
 
 const codeOnline = (d: { code_exec?: boolean; code_network?: boolean }) => !!d.code_exec && !!d.code_network
 
-/** Uyarılar koşunun gerçek kullanımdan farkıdır (DAK): kod ağsız çalışır, tarayıcı açılmaz, web araması gerçektir. Alt
- * asistanın ayarı asistan listesindeki taslağından okunur; tanımı görünmüyorsa ya da liste okunamazsa uyarı çıkmaz. */
+/** Uyarılar koşunun gerçek kullanımdan farkıdır (DAK): kod ağsız çalışır, tarayıcı açılmaz, web araması gerçektir. Kod
+ * ve web araması doğrudan alt asistanda da aranır; tarayıcı alt asistana verilmez (`run_prepare.py`). Alt asistanın
+ * ayarı listedeki taslağından okunur; tanımı görünmüyorsa ya da liste okunamazsa uyarı çıkmaz. */
 function Evaluation({
   assistant,
   values,
@@ -129,12 +130,12 @@ function Evaluation({
   const assistants = useAssistants(values.delegates.length > 0).data ?? []
   const delegates = assistants.filter((a) => values.delegates.some((d) => d.assistant === a.slug)).filter(hasDefinition)
   const definitions = [values, ...delegates.map((a) => a.definition)]
-  const browser = browserAvailable && definitions.some((d) => d.browser)
+  const browser = browserAvailable && values.browser
   const form: AssistantDraft = {
     definition: definitionOf(values, samplingParamsFor(models, values.model), reasoningSpecFor(models, values.model)),
     collection_ids: values.collection_ids,
   }
-  const web = webSearchAvailable && values.tools.includes(WEB_SEARCH_TOOL) && (
+  const web = webSearchAvailable && definitions.some((d) => d.tools?.includes(WEB_SEARCH_TOOL)) && (
     <WarningNote>{t("Web aramaları gerçek yapılır ve aylık haktan düşer.")}</WarningNote>
   )
   return evaluation({

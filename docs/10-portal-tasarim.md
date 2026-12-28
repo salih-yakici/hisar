@@ -428,10 +428,10 @@ ile, sonra yerleşikler; hiç yoksa "Asistan yalnızca konuşur; araç kullanmaz
 değerlendirme skoru"; yayın penceresindeki kutunun aynısı, salt okunur, yalnızca yayınlayabilene; değerlendirme koşusu
 bitince kendiliğinden tazelenir), altında değerlendirme paneli (soru seti, koşu, rapor, adaylar; düzenleyebilene).
 Başlat düğmesinin altında uyarı (DAK): asistanda ya da doğrudan alt asistanında "İnternete çıkabilir" açıksa
-"Değerlendirmede kod internete çıkmaz; internetten veri isteyen sorular geçmeyebilir."; "İnternette ara" seçili ve
-kurulumda açıksa "Web aramaları gerçek yapılır ve aylık haktan düşer.". Alt asistanın ayarı asistan listesindeki
-taslağından okunur: tanımını göremeyen kişiye ve daha derindeki alt asistan için uyarı çıkmaz; ağ sunucuda yine
-kapalıdır.
+"Değerlendirmede kod internete çıkmaz; internetten veri isteyen sorular geçmeyebilir."; "İnternette ara" asistanda ya da
+doğrudan alt asistanında seçili ve kurulumda açıksa "Web aramaları gerçek yapılır ve aylık haktan düşer.". Alt asistanın
+ayarı asistan listesindeki taslağından okunur: tanımını göremeyen kişiye ve daha derindeki alt asistan için uyarı çıkmaz;
+ağ sunucuda yine kapalıdır.
 **Karşılaştır** sekmesi (IAK): biten iki koşu seçilir (varsayılan son iki; seçim ve sekme URL'de `tab`, `base` eski,
 `other` yeni). Ölçüt tablosu: kesin kontroller, genel puan (yargıç doğrulanana kadar karar yok), cevap süresi (koşular
 farklı zamanda yapıldığı için karar yok), token. Fark ve karar sunucudan gelir (`eval/compare`), ekran hesap yapmaz;
@@ -977,8 +977,8 @@ ver" anahtarı (yalnızca asistanda onaylı yazma açıkken; ziyaretçi kimliği
 **Ajan değerlendirmesi, alt asistan, ortamlar (H7, ADR-047):** Sihirbaz › Değerlendir › Soru seti'nde her sorunun altında
 açılır "Ajan beklentileri" (beklenen araçlar + girdi örüntüsü, yasak araçlar, davranış, adım / token sınırı, kayıtlı
 yanıtlar); üstte "Bağlı sistemden kaydet" (soru bir kez çalışır, önerilen senaryo düzenleyiciye eklenir; "Okuma
-işlemleri gerçek sistemde çalışır." uyarısıyla, DAK; asistan ya da doğrudan alt asistanı tarayıcı kullanıyorsa ayrıca
-"Tarayıcı kullanan soruların yanıtını elle yazman gerekir."). Sonuç
+işlemleri gerçek sistemde çalışır." uyarısıyla, DAK; asistan tarayıcı kullanıyorsa ayrıca (alt asistana tarayıcı
+verilmez) "Tarayıcı kullanan soruların yanıtını elle yazman gerekir."). Sonuç
 ayrıntısında ajan kontrolleri rozet olarak ve adım listesi. Koşu çubuğunda hedef (Taslak / Test vN / Üretim vN)
 ve **Tekrar** (1 / 2 / 3 / 5 kez, DG): sonuçta soru başına "2/3" ve "kararsız" rozeti, deneme numarası, ajan
 katmanının yakaladığı sorunlar; özet satırında "Kararsız soru". Adaylar'da **Senaryo olarak kaydet** (soru "Bağlı

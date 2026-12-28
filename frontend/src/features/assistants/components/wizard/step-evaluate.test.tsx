@@ -148,6 +148,16 @@ describe("sihirbaz › Değerlendir adımı › uyarılar (DAK)", () => {
     expect(await screen.findByText(CODE)).toBeInTheDocument()
   })
 
+  it("doğrudan alt asistanda web araması seçiliyse hak uyarısı; kurulumda kapalıysa yok", async () => {
+    const list = listed(definition({ tools: ["web_search"] }))
+    renderStep({ values: { delegates }, list })
+    expect(await screen.findAllByText(WEB)).toHaveLength(2)
+    cleanup()
+    renderStep({ values: { delegates }, list, webSearch: false })
+    await screen.findByText(CODE)
+    expect(screen.queryByText(WEB)).toBeNull()
+  })
+
   it.each([
     ["alt asistanda kapalı", listed(definition({ code_network: false }))],
     ["seçili olmayan asistanda açık", listed({ ...definition({}), slug: "baska" })],
@@ -187,11 +197,20 @@ describe("sihirbaz › Değerlendir adımı › yan yana koşu (IAK)", () => {
     expect(last(renderStep()).browser).toBe(false)
   })
 
-  it("doğrudan alt asistan tarayıcı kullanıyorsa uyarı", async () => {
-    renderStep({
+  it("yalnız alt asistanda açıksa uyarı ve kayıt paneli cümlesi yok: alt asistana tarayıcı verilmez", async () => {
+    const slot = renderStep({
       values: { delegates: [{ assistant: "politika", when: "Politika soruları" }] },
-      list: [{ id: "a2", slug: "politika", access: "view", definition: { model: "strong", browser: true } }],
+      list: [
+        {
+          id: "a2",
+          slug: "politika",
+          access: "view",
+          definition: { model: "strong", browser: true, code_exec: true, code_network: true },
+        },
+      ],
     })
-    expect(await screen.findByText(BROWSER)).toBeInTheDocument()
+    await screen.findByText(/Değerlendirmede kod internete çıkmaz/) // liste geldi
+    expect(screen.queryByText(BROWSER)).toBeNull()
+    expect(last(slot).browser).toBe(false)
   })
 })
