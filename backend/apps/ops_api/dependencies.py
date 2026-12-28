@@ -155,7 +155,7 @@ def build_setup_emails(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Setu
 
 
 def build_group_projection(http: httpx.AsyncClient, app_engine: AsyncEngine) -> GroupProjection:
-    """Grupların Keycloak'a taşınması ve users.groups izdüşümü (YT2 §5.4)."""
+    """users.groups izdüşümü: tek yönlü, Keycloak → tablo (AHD)."""
     _, scope = _tenant_scope(app_engine)
     return GroupProjection(scope, build_realms(http))
 

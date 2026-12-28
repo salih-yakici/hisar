@@ -73,7 +73,7 @@ def render(template: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
 
 
 class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
-    """TenantRealms ve RealmGroupSync (grupların taşınması, YT2 §5.4); hazır rollerin açılışı için rol işlemleri ve
+    """TenantRealms ve RealmGroupSync (grup izdüşümü); hazır rollerin açılışı için rol işlemleri ve
     realm özniteliği (RS; kural serviste) — `hisar-provisioner` kimliğiyle."""
 
     def __init__(self, client: httpx.AsyncClient, *, internal_url: str, public_url: str, template: Path,

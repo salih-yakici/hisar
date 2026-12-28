@@ -222,8 +222,8 @@ class RealmGroups(Protocol):
         ...
 
 
-class RealmGroupSync(RealmGroups, Protocol):
-    """Grupların Keycloak'a taşınması ve izdüşüm uzlaştırması (YT2 §5.4; ops `kc-sync-realms`, `hisar-provisioner`)."""
+class RealmGroupSync(RealmRoles, RealmGroups, Protocol):
+    """Grup izdüşümünün uzlaştırması (ops `kc-sync-realms`, `hisar-provisioner`): yalnızca okunur (AHD)."""
 
     async def has_user(self, slug: str, subject: str) -> bool: ...
 

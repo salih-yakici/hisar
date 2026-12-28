@@ -1,6 +1,6 @@
-"""Kurum realm'indeki üyeler için operatör işleri (YT1, YT2, ADR-092): grupların ve SSO grup eşlemesinin Keycloak'a
-taşınması, grup / rol / izin izdüşümünün uzlaştırması (`kc-sync-realms`), parola belirleme e-postasının yeniden
-gönderilmesi (`kc-setup-email`)."""
+"""Kurum realm'indeki üyeler için operatör işleri (YT1, YT2, ADR-092): SSO grup eşlemesinin Keycloak'a taşınması, grup /
+rol / izin izdüşümünün uzlaştırması (`kc-sync-realms`), parola belirleme e-postasının yeniden gönderilmesi
+(`kc-setup-email`)."""
 from __future__ import annotations
 
 from uuid import UUID
@@ -15,7 +15,7 @@ from modules.platform.domain.default_roles import DEFAULT_ROLES_MARKER, DEFAULT_
 from modules.platform.domain.roles import is_custom_role
 from modules.platform.domain.sso_groups import SsoLink
 from modules.platform.ports import PlatformScope, RealmGroupSync, SsoIdentityAdmin, TenantRealms
-from modules.platform.services.access_projection import record_access
+from modules.platform.services.access_projection import AccessProjection, record_access
 
 
 class SetupEmails:
@@ -104,40 +104,25 @@ class RoleProjection:
 
 
 class GroupProjection:
-    """Gruplar Keycloak realm gruplarında (YT2 K1). Taşıma (§5.4): `users.groups`'taki her ad realm'de grup açılır
-    (yoksa), üyelik yazılır (eksikse); sonra `users.groups` Keycloak'taki üyeliğin izdüşümü olur. Yalnızca ekler, hiçbir
-    grubu ya da üyeliği silmez: yeniden uygulanabilir ve tablo Keycloak'ın alt kümesi kaldıkça değişiklik üretmez (yazma
-    yolları önce Keycloak'a yazar). Realm'de hesabı olmayan üye atlanır. Rapor sayı ve grup adı taşır, kişi değil."""
+    """`users.groups` Keycloak realm gruplarının izdüşümü (YT2 K1, AHD): tek yönlü, Keycloak → tablo; Keycloak'a hiçbir
+    şey yazılmaz, konsolda kaldırılan üyelik geri gelmez. Grubu değişen üye `AccessProjection` ile yazılır (izinleri de,
+    erişim geçmişiyle). Kurumun tamamı tek işlem: bir üyenin okuması düşerse hiçbir üye yazılmaz. Realm'de hesabı
+    olmayan üyeye dokunulmaz. Rapor yalnızca sayı taşır."""
 
     def __init__(self, scope: PlatformScope, realms: RealmGroupSync) -> None:
         self._scope, self._realms = scope, realms
+        self._projection = AccessProjection(realms, realms)
 
     async def reconcile(self, tenant_id: UUID, slug: str) -> list[str]:
-        changes: list[str] = []
+        projected = 0
         async with self._scope(tenant_id) as uow:
-            users = await uow.users.list()
-            existing = {g.name for g in await self._realms.list_groups(slug)}
-            for name in sorted({g for u in users for g in u.groups} - existing):
-                await self._realms.create_group(slug, name)
-                changes.append(f"grup açıldı: {name}")
-            joined = projected = 0
-            for user in users:
+            for user in await uow.users.list():
                 if not await self._realms.has_user(slug, user.subject):
                     continue
-                have = set(await self._realms.user_groups(slug, user.subject))
-                for name in sorted(set(user.groups) - have):
-                    await self._realms.add_member(slug, name, user.subject)
-                    joined += 1
-                groups = tuple(sorted(have | set(user.groups)))
-                if groups != tuple(sorted(user.groups)):
-                    await record_access(uow, user, groups, user.effective_permissions, AccessCause("reconcile"))
-                    await uow.users.update(user.id, user.role, groups)
+                if set(await self._realms.user_groups(slug, user.subject)) != set(user.groups):
+                    await self._projection.write(uow, slug, user, AccessCause("reconcile"))
                     projected += 1
-            if joined:
-                changes.append(f"grup üyeliği: +{joined}")
-            if projected:
-                changes.append(f"grup izdüşümü: {projected} kişi")
-        return changes
+        return [f"grup izdüşümü: {projected} kişi"] if projected else []
 
 
 class SsoGroupMigration:

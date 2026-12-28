@@ -89,23 +89,53 @@ class FakeGroupRealm(FakeIdentityUsers):
         return subject in self.realm_users
 
 
-async def test_group_migration_moves_groups_to_keycloak_and_is_rerunnable():
-    """YT2 §5.4: users.groups'taki adlar realm grubu olur, üyelik yazılır; Keycloak'ta portaldan eklenmiş üyelik
-    izdüşüme geçer; hiçbir şey silinmez; ikinci koşu değişiklik üretmez; realm'de hesabı olmayan atlanır."""
+async def _realm_with_groups(**members: set[str]) -> FakeGroupRealm:
+    realm = FakeGroupRealm({"kc-a", "kc-b"})
+    for group, subjects in members.items():
+        await realm.create_group("acme", group)
+        for subject in subjects:
+            await realm.add_member("acme", group, subject)
+    return realm
+
+
+async def test_membership_removed_in_keycloak_does_not_come_back():
+    """AHD: gruplar tek yönlü, Keycloak → users.groups. Konsolda kaldırılan üyelik ve silinen grup geri gelmez,
+    konsolda eklenen izdüşüme geçer; realm'de hesabı olmayan üyeye dokunulmaz; ikinci koşu değişiklik üretmez."""
     world = FakeWorld()
     t = world.add_tenant("acme")
-    world.add_user(t, "kc-a", groups=("finans", "hukuk"))
+    world.add_user(t, "kc-a", groups=("finans", "hukuk"))            # hukuk konsolda silindi
+    world.add_user(t, "kc-b", groups=("finans",))                    # finans üyeliği konsolda kaldırıldı, ik eklendi
+    world.add_user(t, "kc-yok", groups=("arsiv",))                   # realm'de hesabı yok
+    realm = await _realm_with_groups(finans={"kc-a"}, ik={"kc-b"})
+    assert await GroupProjection(world, realm).reconcile(t.id, "acme") == ["grup izdüşümü: 2 kişi"]
+    users = world.users[t.id]
+    assert (users["kc-a"].groups, users["kc-b"].groups, users["kc-yok"].groups) == (("finans",), ("ik",), ("arsiv",))
+    assert [g.name for g in await realm.list_groups("acme")] == ["finans", "ik"]
+    assert await realm.user_groups("acme", "kc-b") == ("ik",)
+    assert [a[1] for a in world.audit] == ["user.access_changed"] * 2
+    assert all(a[3]["cause"] == "reconcile" and a[3]["by"] == "system" for a in world.audit)
+    assert await GroupProjection(world, realm).reconcile(t.id, "acme") == [] and len(world.audit) == 2
+
+
+async def test_failed_group_read_leaves_every_member_unchanged():
+    """AHD: bir üyenin Keycloak okuması düşerse kurumun hiçbir üyesi yazılmaz, denetim kaydı da kalmaz."""
+    world = FakeWorld()
+    t = world.add_tenant("acme")
+    world.add_user(t, "kc-a", groups=("finans",))
     world.add_user(t, "kc-b", groups=("finans",))
-    world.add_user(t, "kc-yok", groups=("arsiv",))                  # realm'de hesabı yok
-    realm = FakeGroupRealm({"kc-a", "kc-b"})
-    await realm.create_group("acme", "ik")
-    await realm.add_member("acme", "ik", "kc-b")                     # Keycloak'ta zaten var (portaldan)
-    changes = await GroupProjection(world, realm).reconcile(t.id, "acme")
-    assert changes == ["grup açıldı: arsiv", "grup açıldı: finans", "grup açıldı: hukuk", "grup üyeliği: +3",
-                       "grup izdüşümü: 1 kişi"]
-    assert await realm.user_groups("acme", "kc-a") == ("finans", "hukuk")
-    assert world.users[t.id]["kc-b"].groups == ("finans", "ik") and world.users[t.id]["kc-yok"].groups == ("arsiv",)
-    assert await GroupProjection(world, realm).reconcile(t.id, "acme") == []
+    realm = await _realm_with_groups(finans=set())
+    read, seen = realm.user_groups, []
+
+    async def failing(slug, subject):
+        seen.append(subject)
+        if subject == "kc-b":
+            raise AppError("x", 502, "x")
+        return await read(slug, subject)
+    realm.user_groups = failing
+    with pytest.raises(AppError):
+        await GroupProjection(world, realm).reconcile(t.id, "acme")
+    assert seen[0] == "kc-a" and seen[-1] == "kc-b"                  # ilk üye okunup yazılmıştı
+    assert {u.groups for u in world.users[t.id].values()} == {("finans",)} and world.audit == []
 
 
 async def test_sso_group_map_migrates_once_for_live_sso_only():

@@ -29,8 +29,8 @@ async def _tenants(ro_engine: AsyncEngine, tenant: str | None) -> list[dict[str,
 async def run_realm_command(args: argparse.Namespace, http: httpx.AsyncClient, app_engine: AsyncEngine,
                             ro_engine: AsyncEngine) -> int:
     if args.command == "realms-sync":
-        # Şablon + izin kataloğu; yoksa açılır. Değişiklik raporu, değer yok. Gruplar Keycloak'a taşınır ve
-        # users.groups izdüşümü Keycloak'taki üyeliğe göre (YT2 §5.4); SSO grup eşlemesi IdP eşleyicisine (§5.7);
+        # Şablon + izin kataloğu; yoksa açılır. Değişiklik raporu, değer yok.
+        # users.groups Keycloak'taki üyeliğe göre yazılır (tek yönlü, AHD); SSO grup eşlemesi IdP eşleyicisine (§5.7);
         # sonra users.role / izinler Keycloak'a göre (gruba verilen roller de izne girer) — fark düzeltilir, raporlanır
         realms, projection = build_realms(http), build_role_projection(http, app_engine)
         groups, sso_groups = build_group_projection(http, app_engine), build_sso_group_migration(http, app_engine)

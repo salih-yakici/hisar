@@ -99,8 +99,9 @@ ve `users.permissions` (etkin izinler, kapsananlar dahil; göç 0101) onun izdü
 izinler), UsersService (rol değişince Keycloak'tan), `kc-sync-realms` (uzlaştırma). Gruplar da Keycloak'ta (YT2 K1,
 kurum realm grupları): `users.groups` izdüşümdür — yazan giriş (belirteçteki `groups` talebi; SSO girişinde
 Keycloak'ın IdP eşleyicisi grupları belirteçten önce uygular, K7), UsersService / GroupsService (önce Keycloak) ve
-`kc-sync-realms` (uzlaştırma). Uygulamada rol, grup ya da gruba-rol tablosu yok; kaynakların kademe listeleri grup
-yoluyla (YT3, aşağıda "Kaynak düzeyinde yetki"). `users.groups` doğrudan üyelikleri baştaki `/` olmadan tam yolla
+`kc-sync-realms` (uzlaştırma; tek yönlü, Keycloak → tablo: konsolda kaldırılan üyelik geri gelmez).
+Eski Keycloak yedeğine dönülürse gruplar da o güne döner. Uygulamada rol, grup ya da gruba-rol tablosu yok; kaynakların
+kademe listeleri grup yoluyla (YT3, aşağıda "Kaynak düzeyinde yetki"). `users.groups` doğrudan üyelikleri baştaki `/` olmadan tam yolla
 tutar (`departman/finans/muhasebe`); üst yollara açma saklanmaz, denetim anında yapılır (`effective_groups`).
 
 ## Kiracılar arası dizin (ADR-014)
