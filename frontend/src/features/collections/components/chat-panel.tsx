@@ -90,9 +90,7 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
           send={(messages, onProgress, _ids, _action, signal) =>
             chat.send(messages[messages.length - 1].content, onProgress, [], undefined, signal)
           }
-          intro={t(
-            "Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir. Dokümanda olmayan bilgiyi uydurmaz."
-          )}
+          intro={t("Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir.")}
           examples={EXAMPLES.map((e) => t(e))}
         />
       )}

@@ -21,7 +21,7 @@
   "Bu koleksiyonda henüz doküman yok.": "This collection has no documents yet.",
   "Daha az göster": "Show less",
   "Değişmedi": "Unchanged",
-  "Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir. Dokümanda olmayan bilgiyi uydurmaz.": "The document agent searches this collection and answers with source numbers. It doesn't make up information that isn't in the documents.",
+  "Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir.": "The document agent searches this collection and answers with source numbers.",
   "Doküman yok": "No documents",
   "Doküman yükle": "Upload documents",
   "Doküman çok uzun; ilk bölümler gösteriliyor.": "The document is very long; showing the first sections.",
