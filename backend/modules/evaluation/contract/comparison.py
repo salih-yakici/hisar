@@ -70,7 +70,7 @@ class QuestionComparison:
 @dataclass(frozen=True)
 class Comparison:
     same_settings: bool
-    side_by_side: bool                    # iki kol birlikte mi koştu (Aşama 1'de hep False)
+    side_by_side: bool                    # iki kol birlikte koştu; süreye yalnızca o zaman karar verilir
     repeats: int                          # kullanılan ortak tekrar
     repeats_differ: bool
     min_questions: int                    # bir ölçütte karar için gereken en az soru
@@ -79,3 +79,12 @@ class Comparison:
     excluded: ExcludedQuestions
     criteria: tuple[CriterionResult, ...]
     questions: tuple[QuestionComparison, ...]
+
+
+@dataclass(frozen=True)
+class EvalEstimate:
+    """Yan yana koşunun tahmini, iki kol birlikte. Asistanın biten koşusu yoksa süre ve token None."""
+    questions: int
+    duration_ms: int | None
+    tokens: int | None                    # yargıcın harcadığı dahil değil
+    runs_left: int                        # kurumun günlük hakkından kalan; karşılaştırma 2 harcar

@@ -25,6 +25,7 @@ from modules.evaluation.contract import (
     Comparison,
     EvalAssistant,
     EvalCase,
+    EvalEstimate,
     EvalRun,
     EvalTarget,
     Recording,
@@ -34,6 +35,7 @@ from modules.evaluation.contract import (
 )
 from modules.evaluation.domain.cases import AgentRules, clean_cases
 from modules.evaluation.domain.comparison import Arm, compare
+from modules.evaluation.domain.estimate import RECENT_JOBS, estimate_costs
 from modules.evaluation.domain.suggest import (
     SUGGEST_FLOOR_CHARS,
     SUGGEST_MIN_CHARS,
@@ -46,8 +48,9 @@ from modules.evaluation.domain.suggest import (
     suggest_record,
 )
 from modules.evaluation.ports import CaseImporter, EvalScope, EvalUnit
+from modules.evaluation.services.arms import ArmSpec, base_arm, draft_arm, require_runnable, target_arm
 from modules.knowledge.contract import Library
-from modules.studio.contract import Definition, fingerprint, require_guard_off_allowed, require_level
+from modules.studio.contract import Definition, require_guard_off_allowed, require_level
 
 RUN_HISTORY = 20
 
@@ -121,50 +124,51 @@ class EvaluationService:
     async def start(self, actor: Principal, assistant_id: UUID,
                     draft: tuple[Definition, list[UUID]] | None = None,
                     target: EvalTarget = EvalTarget.DRAFT,
-                    repeats: int = 1) -> EvalRun:
+                    repeats: int = 1, base: EvalTarget | None = None) -> EvalRun:
         """Kaydedilmiş asistanı ya da formdaki kaydedilmemiş ayarları (taslak) değerlendirir; `target` test /
-        production o ortamın sürümünü (ADR-047)."""
+        production o ortamın sürümünü (ADR-047). `base`: formdaki ayar bu tabanla yan yana koşar (IAK)."""
         actor.require(Perm.EVALUATION_MANAGE)
         if target not in TARGETS:
             raise AppError("validation_error", 422, "Hedef: draft, test ya da production")
+        if base is not None and (draft is None or target != EvalTarget.DRAFT):
+            raise AppError("validation_error", 422, "Yan yana karşılaştırma formdaki ayarlarla başlar")
         async with self._scope(actor.tenant_id) as unit:
             assistant = await _assistant(unit, actor, assistant_id)
-            version = None
-            if target != EvalTarget.DRAFT:
-                draft = None
-                version = assistant.test_version if target == EvalTarget.TEST else assistant.published_version
-                if version is None:
-                    where = "teste yayınla" if target == EvalTarget.TEST else "yayınla"
-                    raise AppError("environment_empty", 409, f"Bu ortamda sürüm yok; önce {where}")
-            if draft is not None:          # "Koruma kapalı" taslak: asistan izni, gerçek izinlerle ve koşu açılmadan
-                require_guard_off_allowed(actor, draft[0])
-            cases = await unit.evals.cases(assistant_id)
-            if not cases:
-                raise AppError("eval_set_empty", 422, "Önce değerlendirme setine soru ekle")
-            if await unit.evals.active_run(assistant_id):
-                raise AppError("eval_run_active", 409, "Bu asistan için bir değerlendirme zaten sürüyor")
-            limits = await unit.limits()
-            if await unit.evals.runs_since(24) >= limits[Limit.EVAL_RUNS_PER_DAY]:
-                raise AppError("eval_run_limit_reached", 429, "Günlük değerlendirme sınırı doldu")
-            if not 1 <= repeats <= min(10, limits[Limit.EVAL_REPEATS_MAX]):
-                raise AppError("validation_error", 422,
-                               f"Tekrar 1–{min(10, limits[Limit.EVAL_REPEATS_MAX])} arası olmalı")
-            snapshot = None if draft is None else {"definition": draft[0].to_dict(),
-                                                   "collection_ids": [str(c) for c in draft[1]]}
             run_actor = RunActor(actor.subject, actor.role.value if actor.role else "", actor.groups)
-            # Hangi taslakla koştu (yayın kuralları, ADR-043): formdaki taslak ya da kayıtlı taslak
-            print_ = fingerprint(draft[0], draft[1]) if draft is not None else assistant.draft_fingerprint
-            if version is not None:               # ortam sürümüyle koştu: kurallar o sürümle karşılaştırır
-                print_ = await unit.assistants.version_fingerprint(assistant_id, version) or print_
-            run_id = await unit.evals.create_run(assistant_id, run_actor, cases, snapshot, print_, target, version,
-                                                 repeats)
+            if draft is None or target != EvalTarget.DRAFT:
+                arms = [await target_arm(unit, assistant, target)]
+            else:                          # "Koruma kapalı" taslak: asistan izni, gerçek izinlerle ve koşu açılmadan
+                require_guard_off_allowed(actor, draft[0])
+                arms = [draft_arm(draft)]
+            if base is not None:
+                arms.append(await base_arm(unit, assistant, base))
+                require_runnable(actor, run_actor, arms)
+                if arms[0].fingerprint == arms[1].fingerprint:
+                    raise AppError("eval_same_settings", 422, "İki taraf da aynı ayar; formda bir ayarı değiştir")
+            cases = await unit.evals.cases(assistant_id)
+            await _require_startable(unit, assistant_id, cases, repeats, len(arms))
+            run_id = await _create(unit, assistant_id, run_actor, cases, arms[0], repeats)
+            detail: dict[str, Any] = {"by": actor.subject, "run_id": str(run_id), "cases": len(cases),
+                                      "draft": arms[0].draft is not None, "target": target, "repeats": repeats}
+            if base is not None:
+                base_id = await _create(unit, assistant_id, run_actor, cases, arms[1], repeats, run_id)
+                detail |= {"base": base, "base_run_id": str(base_id)}
             await unit.audit.append("assistant.eval_started", resource=str(assistant_id), actor_type="user",
-                                    detail={"by": actor.subject, "run_id": str(run_id), "cases": len(cases),
-                                            "draft": draft is not None, "target": target, "repeats": repeats})
+                                    detail=detail)
             await unit.jobs.enqueue(eval_job(self._job_app, actor.tenant_id, run_id))   # aynı transaction (H17)
             run = await unit.evals.run(run_id)
         assert run is not None
         return run
+
+    async def estimate(self, actor: Principal, assistant_id: UUID, repeats: int) -> EvalEstimate:
+        actor.require(Perm.EVALUATION_VIEW)
+        async with self._scope(actor.tenant_id) as unit:
+            await _assistant(unit, actor, assistant_id)
+            questions = len(await unit.evals.cases(assistant_id))
+            jobs = await unit.evals.job_costs(assistant_id, RECENT_JOBS)
+            left = (await unit.limits())[Limit.EVAL_RUNS_PER_DAY] - await unit.evals.runs_since(24)
+        duration, tokens = estimate_costs(jobs, questions, repeats)
+        return EvalEstimate(questions, duration, tokens, max(0, left))
 
     async def record(self, actor: Principal, assistant_id: UUID, question: str) -> Recording:
         """Kayıt (ADR-047): soru kayıtlı taslakla bir kez çalışır; bağlı sistem okumaları canlı, yazma kuru.
@@ -216,17 +220,17 @@ class EvaluationService:
                 raise AppError("eval_run_not_done", 409, "Yalnızca biten değerlendirmeler karşılaştırılır")
             arms = [Arm(await unit.evals.run_cases(r.id), await unit.evals.results(r.id), r.repeats)
                     for r in (base, other)]
-        # Aşama 1: iki koşu hep ayrı zamanda yapılır, süreye karar verilmez
         return compare(*arms, same_settings=base.fingerprint is not None and base.fingerprint == other.fingerprint,
-                       side_by_side=False)
+                       side_by_side=other.id == base.base_for_run_id or base.id == other.base_for_run_id)
 
     async def cancel(self, actor: Principal, assistant_id: UUID, run_id: UUID) -> EvalRun:
         actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, actor, assistant_id)
-            run = _own_run(await unit.evals.run(run_id, lock=True), assistant_id)
-            if run.status in ACTIVE:
-                await unit.evals.set_status(run_id, RunStatus.CANCELLED)
+            arms = await unit.evals.run_group(run_id, lock=True)
+            for run in [_own_run(r, assistant_id) for r in arms or [None]]:    # yan yana koşunun iki kolu birlikte
+                if run.status in ACTIVE:
+                    await unit.evals.set_status(run.id, RunStatus.CANCELLED)
             updated = await unit.evals.run(run_id)
         assert updated is not None
         return updated
@@ -237,6 +241,26 @@ def _own_run(run: EvalRun | None, assistant_id: UUID) -> EvalRun:
     if run is None or run.assistant_id != assistant_id:
         raise AppError("not_found", 404, "Değerlendirme bulunamadı")
     return run
+
+
+async def _create(unit: EvalUnit, assistant_id: UUID, actor: RunActor, cases: list[EvalCase], arm: ArmSpec,
+                  repeats: int, base_for: UUID | None = None) -> UUID:
+    return await unit.evals.create_run(assistant_id, actor, cases, arm.snapshot(), arm.fingerprint, arm.target,
+                                       arm.version, repeats, base_for)
+
+
+async def _require_startable(unit: EvalUnit, assistant_id: UUID, cases: list[EvalCase], repeats: int,
+                             cost: int) -> None:
+    if not cases:
+        raise AppError("eval_set_empty", 422, "Önce değerlendirme setine soru ekle")
+    if await unit.evals.active_run(assistant_id):
+        raise AppError("eval_run_active", 409, "Bu asistan için bir değerlendirme zaten sürüyor")
+    limits = await unit.limits()
+    if await unit.evals.runs_since(24) + cost > limits[Limit.EVAL_RUNS_PER_DAY]:
+        raise AppError("eval_run_limit_reached", 429, "Günlük değerlendirme sınırı doldu")
+    most = min(10, limits[Limit.EVAL_REPEATS_MAX])
+    if not 1 <= repeats <= most:
+        raise AppError("validation_error", 422, f"Tekrar 1–{most} arası olmalı")
 
 
 async def _assistant(unit: EvalUnit, actor: Principal, assistant_id: UUID) -> EvalAssistant:

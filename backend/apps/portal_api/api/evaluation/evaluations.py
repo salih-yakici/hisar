@@ -3,7 +3,7 @@ ters vekilde yeni yol açılmaz (/api/assistants/ öneki zaten izinli)."""
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from apps.portal_api.api.conversations.chat_io import step_out
@@ -12,6 +12,7 @@ from apps.portal_api.api.evaluation.schemas import (
     EvalCaseIO,
     EvalCasesIn,
     EvalComparisonOut,
+    EvalEstimateOut,
     EvalMockToolOut,
     EvalRecordIn,
     EvalRecordOut,
@@ -48,8 +49,9 @@ def case_in(c: EvalCaseIO, *, with_id: bool = True) -> EvalCase:
 
 
 def run_out(r: EvalRun) -> EvalRunOut:
-    """Sözleşmenin alanları adlarıyla (S10); `draft` yalnızca taslağın varlığı."""
-    return EvalRunOut.of(r, draft=r.draft is not None)
+    """Sözleşmenin alanları adlarıyla (S10); `draft` kaydedilmemiş form ayarı (yan yana koşunun
+    tabanındaki kopya kayıtlı taslaktır)."""
+    return EvalRunOut.of(r, draft=r.draft is not None and r.base_for_run_id is None)
 
 
 def result_out(r: CaseResult) -> EvalResultOut:
@@ -106,7 +108,7 @@ async def runs(assistant_id: UUID, principal: Principal = Depends(current_princi
 async def start(assistant_id: UUID, body: EvalRunIn, principal: Principal = Depends(current_principal),
                 svc: Evaluations = Depends(get_evaluation_service)):
     draft = (definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
-    run = await svc.start(principal, assistant_id, draft, body.target, body.repeats)
+    run = await svc.start(principal, assistant_id, draft, body.target, body.repeats, body.base)
     return JSONResponse(run_out(run).model_dump(mode="json"), status_code=202)
 
 
@@ -132,6 +134,14 @@ async def compare(assistant_id: UUID, base: UUID, other: UUID, principal: Princi
                   svc: Evaluations = Depends(get_evaluation_service)):
     """Biten iki koşuyu soru başına karşılaştırır (IAK): `base` eski, `other` yeni."""
     return EvalComparisonOut.of(await svc.compare(principal, assistant_id, base, other))
+
+
+@router.get("/estimate", response_model=EvalEstimateOut)
+async def estimate(assistant_id: UUID, repeats: int = Query(1, ge=1, le=10),
+                   principal: Principal = Depends(current_principal),
+                   svc: Evaluations = Depends(get_evaluation_service)):
+    """Yan yana koşunun süre ve token tahmini (iki kol birlikte) ve kalan günlük hak."""
+    return EvalEstimateOut.of(await svc.estimate(principal, assistant_id, repeats))
 
 
 @router.get("/runs/{run_id}", response_model=EvalRunDetailOut)

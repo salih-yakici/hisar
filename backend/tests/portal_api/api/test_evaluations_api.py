@@ -290,3 +290,31 @@ async def test_compare_endpoint_returns_every_row(client, idp, world, gateway, a
     await sign_in(client, idp, claims("u-uye"))
     r = await client.get(f"{base}/compare", params={"base": ids[0], "other": ids[1]})
     assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")
+
+
+async def test_side_by_side_start_estimate_and_no_definition_leak(client, idp, world, gateway, assistants, chat_keys,
+                                                                  limiter):
+    """IAK Aşama 2: `base` ile iki koşu; taban kolu "kaydedilmemiş ayar" değildir ve tanımı hiçbir yanıtta görünmez."""
+    t, a = await _ready(client, idp, world)
+    base = f"/assistants/{a['id']}/eval/runs"
+    r = await client.get(f"/assistants/{a['id']}/eval/estimate?repeats=2")
+    assert r.json() == {"questions": 3, "duration_ms": None, "tokens": None, "runs_left": 10}
+    draft = {"definition": {**a["definition"], "temperature": 0.9}, "collection_ids": []}
+    r = await client.post(base, json={"base": "draft"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+    same = {"definition": a["definition"], "collection_ids": []}
+    r = await client.post(base, json={"draft": same, "base": "draft"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "eval_same_settings")
+    r = await client.post(base, json={"draft": draft, "base": "draft"}, headers=CSRF)
+    assert r.status_code == 202, r.text
+    run = r.json()
+    runner, _ = _runner(world, gateway, assistants, chat_keys, limiter)
+    assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
+    form, other = (await client.get(base)).json()
+    assert (form["id"], form["draft"], form["base_for_run_id"]) == (run["id"], True, None)
+    assert (other["draft"], other["base_for_run_id"], other["target"]) == (False, run["id"], "draft")
+    detail = await client.get(f"{base}/{other['id']}")
+    c = await client.get(f"/assistants/{a['id']}/eval/compare?base={other['id']}&other={form['id']}")
+    assert c.json()["side_by_side"] is True and c.json()["same_settings"] is False
+    prompt = a["definition"]["system_prompt"]
+    assert prompt and all(prompt not in x.text for x in (r, detail, c))

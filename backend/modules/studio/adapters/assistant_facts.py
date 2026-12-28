@@ -5,6 +5,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from modules.evaluation.contract import EvalAssistant
+from modules.studio.contract import Definition
 from modules.studio.ports import AssistantRepository
 
 
@@ -22,3 +23,7 @@ class AssistantFactsAdapter:
     async def version_fingerprint(self, assistant_id: UUID, version: int) -> str | None:
         found = await self._repo.version(assistant_id, version)
         return found.fingerprint if found else None
+
+    async def draft(self, assistant_id: UUID) -> tuple[Definition, list[UUID]] | None:
+        a = await self._repo.get(assistant_id)
+        return (a.definition, list(a.collection_ids)) if a else None

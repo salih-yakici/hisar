@@ -239,7 +239,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `presentation_template_unpacked_max_bytes` | tenant | 104 857 600 | şablon paketinin akışla sayılan açılmış boyutu (100 MB, sıkıştırma bombası; `template_too_large`). Önerilen varsayılan | **SM — adım 6 (docgen-service)** |
 | `presentation_slides_max` | tenant | 40 | bir sunumda en çok slayt; aşan yapı modele araç hatası. Önerilen varsayılan | **SM — adım 6 (docgen-service)** |
 | `presentation_render_timeout_s` | tenant | 60 | tek sunum çiziminin üst süresi (sn). Önerilen varsayılan | **SM — adım 6 (docgen-service)** |
-| `eval_runs_per_day` | tenant | 10 | portal-api `POST /assistants/{id}/eval/runs`, son 24 saat (`eval_run_limit_reached`); token kiracının bütçesinden | **ADR-024 — uygulanıyor** |
+| `eval_runs_per_day` | tenant | 10 | portal-api `POST /assistants/{id}/eval/runs`, son 24 saat (`eval_run_limit_reached`); yan yana karşılaştırma 2 hak; token kiracının bütçesinden | **ADR-024 — uygulanıyor** |
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |
 | `identity_outage_grace_s` | global | 900 | portal-api: izinler 5 dk'da bir Keycloak'tan tazelenir; Keycloak'a ulaşılamazsa (`identity_unavailable`) oturumdaki izinler bu kadar daha geçerli (0–3600, 0 = yok). Bitmiş Keycloak oturumu ek süre almaz; kurum belirteci (sohbet) Keycloak'sız basılamaz | **SG F2 — uygulanıyor** |

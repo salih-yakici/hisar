@@ -7,7 +7,8 @@ Kullanıcı tarafı — `EvaluationService` ve `EvalRunner` şuna dayanır:
   ve üretim ortamının sürümünü ve kademe gruplarını verir; olmayan ya da başka kurumun asistanı `None` (servis
   `not_found` 404 der);
 - `version_fingerprint` o yayın sürümünün parmak izini verir (ortam sürümüyle koşu o sürümle karşılaştırılır);
-  olmayan sürüm ya da başka kurumun asistanı `None`.
+  olmayan sürüm ya da başka kurumun asistanı `None`;
+- `draft` kayıtlı taslağın tanımını ve koleksiyonlarını verir (yan yana koşunun taban kopyası, IAK).
 """
 from __future__ import annotations
 
@@ -40,7 +41,10 @@ async def test_get_and_version_fingerprint(scope):
             assert await facts.version_fingerprint(a.id, 9) is None
             assert await facts.version_fingerprint(plain.id, 1) is None
             assert await facts.get(uuid4()) is None
+            assert await facts.draft(a.id) == (DEF, [side.collection])                   # sürüm değil, taslak
+            assert await facts.draft(uuid4()) is None
         async with side.scope(side.globex) as uow:                         # başka kurum
             facts = AssistantFactsAdapter(uow.assistants)
             assert await facts.get(a.id) is None
+            assert await facts.draft(a.id) is None
             assert await facts.version_fingerprint(a.id, 1) is None

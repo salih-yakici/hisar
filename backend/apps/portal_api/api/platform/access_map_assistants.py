@@ -32,6 +32,7 @@ ASSISTANT_ACCESS: dict[str, tuple[Perm, ...]] = {
     "PUT /assistants/{assistant_id}/eval/cases": (Perm.EVALUATION_MANAGE,),
     "POST /assistants/{assistant_id}/eval/cases/import": (Perm.EVALUATION_MANAGE,),
     "GET /assistants/{assistant_id}/eval/compare": (Perm.EVALUATION_VIEW,),
+    "GET /assistants/{assistant_id}/eval/estimate": (Perm.EVALUATION_VIEW,),
     "GET /assistants/{assistant_id}/eval/mock-tools": (Perm.EVALUATION_VIEW,),
     "POST /assistants/{assistant_id}/eval/record": (Perm.EVALUATION_MANAGE,),
     "GET /assistants/{assistant_id}/eval/runs": (Perm.EVALUATION_VIEW,),

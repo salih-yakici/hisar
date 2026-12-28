@@ -18,9 +18,11 @@ async def test_insights_combine_usage_health_eval_and_are_admin_only(client, idp
     col = await _collection(client, "İK", [])
     a = await _create(client, [col["id"]])
     now = datetime.now(UTC)
-    for i, (passed, total, draft) in enumerate([(8, 10, None), (6, 10, None), (9, 10, {"definition": {}})]):
+    for i, (passed, total, draft, base_for) in enumerate([
+            (8, 10, None, None), (6, 10, None, None), (9, 10, {"definition": {}}, None), (1, 10, None, uuid4())]):
         run = EvalRun(uuid4(), UUID(a["id"]), RunStatus.DONE, draft, RunActor("s", "admin", ()), total, total,
-                      passed, 0, total - passed, created_at=now.replace(microsecond=i), finished_at=now)
+                      passed, 0, total - passed, created_at=now.replace(microsecond=i), finished_at=now,
+                      base_for_run_id=base_for)
         world.eval_runs[run.id] = (t.id, run, [])
     world.run_stats = {t.id: {"per_assistant": [
         {"assistant_slug": a["slug"], "runs": 12, "answered": 10, "not_found": 1, "errors": 1, "avg_ms": 3000,
@@ -30,7 +32,7 @@ async def test_insights_combine_usage_health_eval_and_are_admin_only(client, idp
     body = r.json()
     assert body["totals"]["requests"] == 3 and usage.tag_calls[-1] == [f"t:{t.id}:assistant:{a['slug']}"]
     assert body["health"]["runs"] == 12
-    assert [e["score"] for e in body["evals"]] == [0.6, 0.8]                   # taslak denemesi sayılmaz
+    assert [e["score"] for e in body["evals"]] == [0.6, 0.8]                   # taslak denemesi ve taban kol sayılmaz
     assert body["topics_enabled"] is False and body["topics"] == []
 
     world.add_user(t, "u-uye", role=Role.MEMBER)

@@ -52,7 +52,7 @@ class AssistantInsightsService:
             topics: tuple[list[dict[str, Any]], datetime | None] = ([], None)
             if assistant is not None:
                 runs = [r for r in await uow.evals.runs(assistant.id, EVAL_HISTORY * 2)
-                        if r.status == RunStatus.DONE and r.draft is None][:EVAL_HISTORY]
+                        if r.status == RunStatus.DONE and r.draft is None and r.base_for_run_id is None][:EVAL_HISTORY]
                 enabled = await uow.questions.enabled()
                 topics = await uow.questions.topics(slug) if enabled else ([], None)
                 satisfaction = await uow.feedback.satisfaction(assistant.id, since, until)

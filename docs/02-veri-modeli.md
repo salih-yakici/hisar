@@ -471,7 +471,9 @@ CREATE TABLE eval_cases (                       -- müşterinin altın seti, asi
 CREATE TABLE eval_runs (
   id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NOT NULL,
   status text CHECK (status IN ('queued', 'running', 'done', 'failed', 'cancelled')),
-  draft jsonb,                                  -- kaydedilmemiş form ayarları (varsa)
+  draft jsonb,                                  -- kaydedilmemiş form ayarları (varsa); taban kolda kayıtlı taslağın kopyası
+  base_for_run_id uuid,                         -- göç 0135 (IAK): yalnız yan yana koşunun taban kolunda, formun koşusu;
+                                                -- FK (tenant_id, base_for_run_id) → eval_runs, NO ACTION; kısmi tekil indeks
   cases jsonb NOT NULL,                         -- başlatıldığı andaki setin kopyası
   actor jsonb NOT NULL,                         -- başlatanın subject/rol/grupları: işçi aynı yetkiyle çağırır
   total, done, passed, partial, failed int, error text, created_at, started_at, finished_at,

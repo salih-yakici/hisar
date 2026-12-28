@@ -543,6 +543,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/eval/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estimate
+         * @description Yan yana koşunun süre ve token tahmini (iki kol birlikte) ve kalan günlük hak.
+         */
+        get: operations["estimate_assistants__assistant_id__eval_estimate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/{assistant_id}/eval/mock-tools": {
         parameters: {
             query?: never;
@@ -7667,6 +7687,17 @@ export interface components {
             questions: number;
             reason: components["schemas"]["UndecidedReason"] | null;
         };
+        /** EvalEstimateOut */
+        EvalEstimateOut: {
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Questions */
+            questions: number;
+            /** Runs Left */
+            runs_left: number;
+            /** Tokens */
+            tokens: number | null;
+        };
         /** EvalExcludedOut */
         EvalExcludedOut: {
             /** Changed */
@@ -7808,6 +7839,7 @@ export interface components {
         };
         /** EvalRunIn */
         EvalRunIn: {
+            base?: components["schemas"]["EvalTarget"] | null;
             draft?: components["schemas"]["AssistantDraftIn"] | null;
             /**
              * Repeats
@@ -7819,6 +7851,8 @@ export interface components {
         };
         /** EvalRunOut */
         EvalRunOut: {
+            /** Base For Run Id */
+            base_for_run_id?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -13477,6 +13511,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvalComparisonOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    estimate_assistants__assistant_id__eval_estimate_get: {
+        parameters: {
+            query?: {
+                repeats?: number;
+            };
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalEstimateOut"];
                 };
             };
             /** @description Validation Error */

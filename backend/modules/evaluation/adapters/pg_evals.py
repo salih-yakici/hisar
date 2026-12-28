@@ -26,9 +26,11 @@ from modules.evaluation.contract import (
     Verdict,
 )
 from modules.evaluation.domain.cases import clean_cases, norm
+from modules.evaluation.domain.estimate import JobCost
 
 _RUN_COLUMNS = """id, assistant_id, status, draft, actor, total, done, passed, partial, failed, error,
-                  created_at, started_at, finished_at, target, version, repeats, fingerprint"""
+                  created_at, started_at, finished_at, target, version, repeats, fingerprint,
+                  base_for_run_id"""
 # DG: denemelerinde hem geçen hem kalan soru (kilitli okumada sorgulanmaz: toplama FOR UPDATE ile kullanılamaz)
 _UNSTABLE = """, (SELECT count(*) FROM (SELECT 1 FROM eval_results er
                                        WHERE er.tenant_id = eval_runs.tenant_id AND er.run_id = eval_runs.id
@@ -66,7 +68,7 @@ def _run(r: Row[Any]) -> EvalRun:
                      UUID(a["user_id"]) if a.get("user_id") else None)
     return EvalRun(r.id, r.assistant_id, RunStatus(r.status), r.draft, actor, r.total, r.done, r.passed, r.partial,
                    r.failed, r.error, r.created_at, r.started_at, r.finished_at, EvalTarget(r.target), r.version,
-                   r.repeats, getattr(r, "unstable", 0) or 0, r.fingerprint)
+                   r.repeats, getattr(r, "unstable", 0) or 0, r.fingerprint, r.base_for_run_id)
 
 
 class PgEvalStore:
@@ -131,7 +133,8 @@ class PgEvalStore:
     async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase],
                          draft: dict[str, Any] | None, fingerprint: str | None = None,
                          target: EvalTarget = EvalTarget.DRAFT,
-                         version: int | None = None, repeats: int = 1) -> UUID:
+                         version: int | None = None, repeats: int = 1,
+                         base_for_run_id: UUID | None = None) -> UUID:
         actor_json = {"subject": actor.subject, "role": actor.role, "groups": list(actor.groups),
                       "user_id": str(actor.user_id) if actor.user_id else None}
         snapshot = [{"id": str(c.id) if c.id else None, "question": c.question, "expected": c.expected,
@@ -140,13 +143,14 @@ class PgEvalStore:
                     for c in cases]
         row = await self._s.execute(text("""
             INSERT INTO eval_runs (tenant_id, assistant_id, actor, total, cases, draft, fingerprint, target, version,
-                                   repeats)
-            VALUES (:t, :a, CAST(:actor AS jsonb), :n, CAST(:cases AS jsonb), CAST(:draft AS jsonb), :f, :tg, :v, :rp)
+                                   repeats, base_for_run_id)
+            VALUES (:t, :a, CAST(:actor AS jsonb), :n, CAST(:cases AS jsonb), CAST(:draft AS jsonb), :f, :tg, :v, :rp,
+                    :base)
             RETURNING id"""),
             {"t": self._t, "a": assistant_id, "actor": json.dumps(actor_json), "n": len(cases) * repeats, "rp": repeats,
              "cases": json.dumps(snapshot, ensure_ascii=False),
              "draft": json.dumps(draft) if draft is not None else None, "f": fingerprint, "tg": target,
-             "v": version})
+             "v": version, "base": base_for_run_id})
         return row.scalar_one()
 
     async def run_cases(self, run_id: UUID) -> list[EvalCase]:
@@ -163,17 +167,39 @@ class PgEvalStore:
             {"t": self._t, "id": run_id})).first()
         return _run(row) if row else None
 
+    async def run_group(self, run_id: UUID, *, lock: bool = False) -> list[EvalRun]:
+        rows = await self._s.execute(text(f"""
+            SELECT {_RUN_COLUMNS} FROM eval_runs
+             WHERE tenant_id = :t AND (id = :id OR base_for_run_id = :id OR id = (
+                   SELECT base_for_run_id FROM eval_runs WHERE tenant_id = :t AND id = :id))
+             ORDER BY id{' FOR UPDATE' if lock else ''}"""), {"t": self._t, "id": run_id})
+        return sorted((_run(r) for r in rows), key=lambda r: r.base_for_run_id is not None)
+
+    async def job_costs(self, assistant_id: UUID, limit: int) -> list[JobCost]:
+        rows = await self._s.execute(text("""
+            SELECT max(extract(epoch FROM r.finished_at - r.started_at) * 1000)::bigint AS wall_ms,
+                   count(e.position) AS answers,
+                   COALESCE(array_agg(e.duration_ms) FILTER (WHERE e.duration_ms > 0), '{}') AS durations,
+                   COALESCE(array_agg(e.tokens) FILTER (WHERE e.tokens > 0), '{}') AS tokens
+              FROM eval_runs r LEFT JOIN eval_results e ON e.tenant_id = r.tenant_id AND e.run_id = r.id
+             WHERE r.tenant_id = :t AND r.assistant_id = :a AND r.status = 'done'
+             GROUP BY COALESCE(r.base_for_run_id, r.id)
+             ORDER BY max(r.finished_at) DESC NULLS LAST LIMIT :n"""), {"t": self._t, "a": assistant_id, "n": limit})
+        return [JobCost(r.wall_ms or 0, r.answers, r.durations, r.tokens) for r in rows]
+
     async def runs(self, assistant_id: UUID, limit: int) -> list[EvalRun]:
         rows = await self._s.execute(text(f"""
             SELECT {_RUN_COLUMNS}{_UNSTABLE} FROM eval_runs WHERE tenant_id = :t AND assistant_id = :a
-             ORDER BY created_at DESC LIMIT :n"""), {"t": self._t, "a": assistant_id, "n": limit})
+             ORDER BY created_at DESC, base_for_run_id NULLS FIRST LIMIT :n"""),
+                                     {"t": self._t, "a": assistant_id, "n": limit})
         return [_run(r) for r in rows]
 
     async def active_run(self, assistant_id: UUID) -> EvalRun | None:
         row = (await self._s.execute(text(f"""
             SELECT {_RUN_COLUMNS} FROM eval_runs
              WHERE tenant_id = :t AND assistant_id = :a AND status IN ('queued', 'running')
-             ORDER BY created_at DESC LIMIT 1"""), {"t": self._t, "a": assistant_id})).first()
+             ORDER BY created_at DESC, base_for_run_id NULLS FIRST LIMIT 1"""),
+                                     {"t": self._t, "a": assistant_id})).first()
         return _run(row) if row else None
 
     async def runs_since(self, hours: int) -> int:
@@ -237,10 +263,11 @@ class PgEvalStore:
         return _run(row) if row else None
 
     async def latest_done(self, assistant_id: UUID) -> LastEval | None:
-        """Son biten değerlendirme: skor (geçen / toplam) ve hangi taslakla koştuğu (yayın kuralları, ADR-043)."""
+        """Son biten değerlendirme: skor (geçen / toplam) ve hangi taslakla koştuğu (yayın kuralları, ADR-043).
+        Yan yana koşunun taban kolu sayılmaz: kapı formdaki ayarın sonucuna bakar."""
         row = (await self._s.execute(text("""
             SELECT total, passed, fingerprint, finished_at FROM eval_runs
-             WHERE tenant_id = :t AND assistant_id = :a AND status = 'done'
+             WHERE tenant_id = :t AND assistant_id = :a AND status = 'done' AND base_for_run_id IS NULL
              ORDER BY finished_at DESC NULLS LAST LIMIT 1"""), {"t": self._t, "a": assistant_id})).first()
         if row is None:
             return None

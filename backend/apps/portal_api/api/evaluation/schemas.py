@@ -60,6 +60,7 @@ class EvalRunIn(BaseModel):
     draft: AssistantDraftIn | None = None   # kaydedilmemiş form ayarlarıyla değerlendir
     target: EvalTarget = EvalTarget.DRAFT   # ADR-047: test / üretim sürümü
     repeats: int = Field(default=1, ge=1, le=10)        # DG: set kaç kez koşsun (kurumun üst sınırı eval_repeats_max)
+    base: EvalTarget | None = None          # IAK: `draft` bu tabanla yan yana koşar (iki koşu, 2 hak)
 
 
 class EvalRecordIn(BaseModel):
@@ -97,6 +98,7 @@ class EvalRunOut(OutModel):
     finished_at: datetime | None
     repeats: int = 1                       # DG: set kaç kez koştu
     unstable: int = 0                      # denemelerinde hem geçen hem kalan soru sayısı
+    base_for_run_id: UUID | None = None    # yan yana koşunun taban kolu: hangi koşunun tabanı
 
 
 class EvalSourceOut(OutModel):
@@ -182,6 +184,13 @@ class EvalComparisonOut(OutModel):
     excluded: EvalExcludedOut
     criteria: list[EvalCriterionOut]       # genel puan satırı yalnızca yargıçlı soru varsa
     questions: list[EvalQuestionComparisonOut]
+
+
+class EvalEstimateOut(OutModel):
+    questions: int
+    duration_ms: int | None
+    tokens: int | None
+    runs_left: int
 
 
 class EvalCandidateOut(OutModel):

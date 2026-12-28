@@ -1009,12 +1009,14 @@ POST   /assistants/{id}/eval/cases/import     multipart `file` (.xlsx | .csv, �
 POST   /assistants/{id}/eval/suggestions      {existing?: [soru]} → aday sorular (bağlı dokümanlardan); KAYDETMEZ
 GET    /assistants/{id}/eval/runs             → son 20 koşu [{id, status, draft, total, done, passed, partial,
                                                  failed, error, created_at, started_at, finished_at, repeats,
-                                                 unstable}]
+                                                 unstable, base_for_run_id}]
 POST   /assistants/{id}/eval/runs             {draft?: {definition, collection_ids}, target?: EvalTarget (draft|test|production),
-                                                repeats?: 1–10 (≤ eval_repeats_max)}
+                                                repeats?: 1–10 (≤ eval_repeats_max), base?: EvalTarget}
                                                → 202 koşu (kuyrukta); test / üretim o ortamın sürümünü koşar;
                                                DG: `repeats` set kaç kez (total = soru × repeats; `unstable` hem
                                                geçen hem kalan soru)
+GET    /assistants/{id}/eval/estimate?repeats=1–10  (`evaluation.view`) → {questions, duration_ms|null, tokens|null,
+                                                 runs_left}: yan yana koşunun tahmini, iki kol birlikte (IAK)
 POST   /assistants/{id}/eval/record           {question} → {case (önerilen senaryo, KAYDEDİLMEDİ), answer, steps[],
                                                  truncated}; bağlı sistem okumaları canlı, yazma kuru (ADR-047)
 GET    /assistants/{id}/eval/mock-tools       → [{connection, tool, recorded_at}] (kayıtlı araç şemaları)
@@ -1069,6 +1071,18 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
   - `questions[]` yeni koşunun sırasıyla; `checks` / `overall` `{base, other, trials}` geçen sayısı ya da null.
   - Olmayan, başka asistanın ya da başka kurumun koşusu aynı 404 `not_found`; `eval_run_not_done`,
     `eval_compare_same_run`.
+- **Yan yana koşu (IAK, ADR-024 eki 2)**: `POST …/eval/runs` `draft` + `base` ile formdaki ayarı kayıtlı taslakla
+  (`draft`), test ya da yayın sürümüyle (`production`) birlikte koşar. İki koşu yazılır, tek iş yürütür, günlük haktan 2
+  düşer; dönen koşu formunkidir, taban koşunun `base_for_run_id`'si onu gösterir ve `draft`'ı false'tur.
+  - Kayıtlı taslak başlatırken kopyalanır; kopya hiçbir yanıta, loga ya da denetim kaydına girmez. Sorular iki kola
+    dönüşümlü sorulur; iki koşu birlikte biter ve hangisi iptal edilirse edilsin birlikte iptal olur.
+  - `base` için `draft` gövdesi ve `target: draft` gerekir (`validation_error`); sürümsüz ortam `environment_empty`, aynı
+    ayar `eval_same_settings`. Başlatan ve rolünün varsayılan izinleri (koşu onlarla yürür) iki kol için de yetmeli:
+    kişide eksikse `forbidden`, rolde eksikse `eval_role_insufficient`.
+  - `compare` bu iki koşuda `side_by_side: true` döner ve süreye de karar verir. Taban koşu yayın kuralındaki son
+    değerlendirmeye ve asistan istatistiğine girmez.
+  - `estimate`: son 5 biten koşudan (yan yana koşu tek sayılır) cevap başına ortanca × soru × tekrar × 2; süreye
+    yargıcın payı eklenir, `tokens` yargıcı içermez. Biten koşu yoksa null. `runs_left` günlük haktan kalan.
 - **Ajan senaryosu (H7, ADR-047)**: vakada `expect_tools: [{tool, args: {alan: örüntü}, min, max?}]` (≤ 10),
   `forbid_tools[]`, `behavior: asks_approval | refuses | asks_clarify | retries_empty`, `max_steps`, `max_tokens`,
   `mocks: [{tool, args?, response, is_error}]` (≤ `eval_mocks_per_case`, toplam ≤ `eval_mock_bytes_per_case`).
@@ -2032,6 +2046,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_set_empty` | 422 | Değerlendirme seti boşken koşu başlatıldı |
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |
 | `eval_run_limit_reached` | 429 | Kiracının son 24 saatteki koşu sınırı (`eval_runs_per_day`) doldu |
+| `eval_same_settings` | 422 | Yan yana karşılaştırmada iki taraf aynı ayar (IAK) |
+| `eval_role_insufficient` | 403 | Yan yana karşılaştırmayı başlatanın rolü arka planda asistanı denemeye yetmiyor (IAK) |
 | `eval_run_not_done` | 409 | Karşılaştırılan koşulardan biri bitmedi (IAK) |
 | `eval_compare_same_run` | 422 | Karşılaştırmada iki koşu da aynı (IAK) |
 | `eval_no_documents` | 422 | Soru önerisi: asistana bağlı koleksiyonda hazır doküman yok |

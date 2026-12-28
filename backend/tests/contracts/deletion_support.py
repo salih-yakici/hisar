@@ -58,6 +58,10 @@ async def world(sessions, tenant, user) -> dict:
         run = (await s.execute(text("INSERT INTO eval_runs (tenant_id, assistant_id, status, cases, actor, total) "
                                     "VALUES (:t, :a, 'done', '[]', '{}', 1) RETURNING id"),
                                {"t": tenant, "a": ids["assistant"]})).scalar_one()
+        # Yan yana koşunun taban kolu (IAK): bağlı iki satır aynı silmeyle gider
+        await s.execute(text("INSERT INTO eval_runs (tenant_id, assistant_id, status, cases, actor, total, "
+                             "base_for_run_id) VALUES (:t, :a, 'done', '[]', '{}', 1, :r)"),
+                        {"t": tenant, "a": ids["assistant"], "r": run})
         await s.execute(text("INSERT INTO eval_results (tenant_id, run_id, position, question, expected, refuse, "
                              "answer, verdict, passed) VALUES (:t, :r, 0, 'Soru?', 'Cevap', false, 'x', 'correct', "
                              "true)"), {"t": tenant, "r": run})

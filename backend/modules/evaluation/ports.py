@@ -24,6 +24,7 @@ from modules.evaluation.contract import (
     RunActor,
     RunStatus,
 )
+from modules.evaluation.domain.estimate import JobCost
 from modules.platform.contract import AuditLog
 
 
@@ -36,7 +37,7 @@ class EvalStore(EvalRecords, Protocol):
 
     async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase], draft: dict[str, Any] | None,
                          fingerprint: str | None = None, target: EvalTarget = EvalTarget.DRAFT,
-                         version: int | None = None, repeats: int = 1) -> UUID:
+                         version: int | None = None, repeats: int = 1, base_for_run_id: UUID | None = None) -> UUID:
         ...
 
     async def run_cases(self, run_id: UUID) -> list[EvalCase]:
@@ -44,6 +45,14 @@ class EvalStore(EvalRecords, Protocol):
         ...
 
     async def run(self, run_id: UUID, *, lock: bool = False) -> EvalRun | None: ...
+
+    async def run_group(self, run_id: UUID, *, lock: bool = False) -> list[EvalRun]:
+        """Koşu, yan yana koşuysa hangi kolla sorulursa sorulsun iki kolu; formun kolu önce. Kilit hep aynı sırayla."""
+        ...
+
+    async def job_costs(self, assistant_id: UUID, limit: int) -> list[JobCost]:
+        """Son biten koşuların ölçüleri; yan yana koşunun iki kolu tek kayıt."""
+        ...
 
     async def active_run(self, assistant_id: UUID) -> EvalRun | None: ...
 

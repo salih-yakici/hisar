@@ -1,6 +1,7 @@
 """Değerlendirme koşusu (ADR-024, ADR-047): işçide soru soru asistanı çağırır, yargıca sorar, kesin ve ajan
 kontrollerini uygular, sonucu hemen yazar — işçi yeniden başlarsa kaldığı yerden devam eder. İptal soru aralarında
-denetlenir. Sorular, cevaplar ve gerekçeler loglanmaz (ANAYASA §7.7).
+denetlenir. Yan yana koşuda (IAK) iki kol birlikte yürür ve birlikte biter. Sorular, cevaplar ve gerekçeler
+loglanmaz (ANAYASA §7.7).
 """
 from __future__ import annotations
 
@@ -13,11 +14,12 @@ from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Actor, Principal, Role
-from modules.evaluation.contract import ACTIVE, AssistantProbe, CaseResult, EvalCase, RunStatus, Verdict
+from hisar_core.identity import Principal
+from modules.evaluation.contract import ACTIVE, AssistantProbe, CaseResult, EvalCase, EvalRun, RunStatus, Verdict
 from modules.evaluation.domain.checks import agent_checks, checks, passed
 from modules.evaluation.domain.judge import JUDGE_SYSTEM, judge_prompt, parse_judgement
 from modules.evaluation.ports import EvalScope
+from modules.evaluation.services.arms import Draft, run_principal
 from modules.studio.contract import Definition
 
 log = logging.getLogger("hisar.eval")
@@ -30,7 +32,7 @@ _FATAL = {"not_found", "assistant_not_found", "tenant_not_active", "forbidden", 
 
 
 class EvalRunner:
-    """İşçide tek koşu. Her soru ayrı işlemde yazılır."""
+    """İşçide tek koşu (yan yana koşuda iki kol). Her soru ayrı işlemde yazılır."""
 
     def __init__(self, scope: EvalScope, probe: AssistantProbe,
                  sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
@@ -38,30 +40,31 @@ class EvalRunner:
 
     async def execute(self, tenant_id: UUID, run_id: UUID) -> RunStatus:
         async with self._scope(tenant_id) as unit:
-            run = await unit.evals.run(run_id, lock=True)
-            if run is None or run.status not in ACTIVE:
-                return run.status if run else RunStatus.FAILED
-            await unit.evals.set_status(run_id, RunStatus.RUNNING)
+            arms = await unit.evals.run_group(run_id, lock=True)
+            if not arms or any(r.status not in ACTIVE for r in arms):
+                return arms[0].status if arms else RunStatus.FAILED
+            for run in arms:
+                await unit.evals.set_status(run.id, RunStatus.RUNNING)
             cases = await unit.evals.run_cases(run_id)
-            done = {(r.position, r.attempt) for r in await unit.evals.results(run_id)}
+            done = {(run.id, r.position, r.attempt) for run in arms for r in await unit.evals.results(run.id)}
             tools = [{k: t[k] for k in ("connection", "tool", "description", "input_schema")}
-                     for t in await unit.evals.mock_tools(run.assistant_id)]
-        actor = Principal(tenant_id, Actor.USER, run.actor.subject, Role(run.actor.role) if run.actor.role else None,
-                          run.actor.groups)
-        draft = None
-        if run.draft:
-            draft = (Definition.from_dict(run.draft["definition"]), [UUID(c) for c in run.draft["collection_ids"]])
+                     for t in await unit.evals.mock_tools(arms[0].assistant_id)]
+        actor = run_principal(tenant_id, arms[0].actor)
+        drafts = {run.id: _draft(run) for run in arms}
         try:
             # DG: set `repeats` kez; tekrarlar dalgalanmayı (bazen geçen, bazen kalan soru) görünür kılar
-            for attempt in range(run.repeats):
+            for attempt in range(arms[0].repeats):
                 for position, case in enumerate(cases):
-                    if (position, attempt) in done:
-                        continue
-                    if await self._status(tenant_id, run_id) is RunStatus.CANCELLED:
-                        return RunStatus.CANCELLED
-                    result = await self._evaluate(actor, run.assistant_id, draft, position, case, run.version, tools)
-                    async with self._scope(tenant_id) as unit:
-                        await unit.evals.add_result(run_id, replace(result, attempt=attempt))
+                    # Hep aynı kol önce sorulsa öteki önbellekten yararlanırdı: sıra soru ve tekrarla dönüşür
+                    for run in arms if (position + attempt) % 2 == 0 else reversed(arms):
+                        if (run.id, position, attempt) in done:
+                            continue
+                        if await self._status(tenant_id, run_id) is RunStatus.CANCELLED:
+                            return RunStatus.CANCELLED
+                        result = await self._evaluate(actor, run.assistant_id, drafts[run.id], position, case,
+                                                      run.version, tools)
+                        async with self._scope(tenant_id) as unit:
+                            await unit.evals.add_result(run.id, replace(result, attempt=attempt))
         except AppError as exc:
             log.warning("eval.run_failed", extra={"run_id": str(run_id), "code": exc.code})
             await self._finish(tenant_id, run_id, RunStatus.FAILED, exc.code)
@@ -69,7 +72,7 @@ class EvalRunner:
         await self._finish(tenant_id, run_id, RunStatus.DONE)
         return RunStatus.DONE
 
-    async def _evaluate(self, actor: Principal, assistant_id: UUID, draft: tuple[Definition, list[UUID]] | None,
+    async def _evaluate(self, actor: Principal, assistant_id: UUID, draft: Draft | None,
                         position: int, case: EvalCase, version: int | None = None,
                         tools: list[dict[str, Any]] | None = None) -> CaseResult:
         # Bağlı sistem yanıtları kayıttan (ADR-047): koşu dış sisteme gitmez
@@ -137,9 +140,15 @@ class EvalRunner:
 
     async def _finish(self, tenant_id: UUID, run_id: UUID, status: RunStatus, error: str | None = None) -> None:
         async with self._scope(tenant_id) as unit:
-            run = await unit.evals.run(run_id, lock=True)
-            if run and run.status in ACTIVE:                 # iptal edildiyse iptal kalır
-                await unit.evals.set_status(run_id, status, error)
+            for run in await unit.evals.run_group(run_id, lock=True):
+                if run.status in ACTIVE:                     # iptal edildiyse iptal kalır
+                    await unit.evals.set_status(run.id, status, error)
+
+
+def _draft(run: EvalRun) -> Draft | None:
+    if not run.draft:
+        return None
+    return Definition.from_dict(run.draft["definition"]), [UUID(c) for c in run.draft["collection_ids"]]
 
 
 async def _timed[T](call: Awaitable[T]) -> tuple[T, int]:

@@ -11,7 +11,7 @@ from uuid import UUID
 
 from hisar_core.identity import Principal
 from hisar_core.resource_access import Grants
-from modules.evaluation.contract.comparison import Comparison
+from modules.evaluation.contract.comparison import Comparison, EvalEstimate
 from modules.studio.contract import Definition
 
 BEHAVIORS = ("asks_approval", "refuses", "asks_clarify", "retries_empty")
@@ -122,6 +122,7 @@ class EvalRun:
     repeats: int = 1                  # DG: set kaç kez koştu (soru başına oran ve kararsızlık)
     unstable: int = 0                 # denemelerinde hem geçen hem kalan soru sayısı
     fingerprint: str | None = None    # hangi ayarla koştu (yayın kuralları ADR-043, karşılaştırma)
+    base_for_run_id: UUID | None = None   # yalnızca yan yana koşunun taban kolunda: formdaki ayarla koşan kol
 
 
 @dataclass(frozen=True)
@@ -183,7 +184,9 @@ class EvalRecords(Protocol):
         """Kayıtlı araç şemaları: connection, tool, description, input_schema, recorded_at."""
         ...
 
-    async def latest_done(self, assistant_id: UUID) -> LastEval | None: ...
+    async def latest_done(self, assistant_id: UUID) -> LastEval | None:
+        """Yan yana koşunun taban kolu sayılmaz (yayın kapısı)."""
+        ...
 
     # OT O3 kapısı: bu parmak iziyle (yayındaki sürüm) biten son değerlendirme ve o koşunun soru seti (anlık görüntü)
     async def latest_done_matching(self, assistant_id: UUID, fingerprint: str) -> EvalRun | None: ...
@@ -191,7 +194,7 @@ class EvalRecords(Protocol):
     async def run_cases(self, run_id: UUID) -> list[EvalCase]: ...
 
     async def runs(self, assistant_id: UUID, limit: int) -> list[EvalRun]:
-        """En yeni önce."""
+        """En yeni önce; yan yana koşuda taban kol kendi kolunun ardından."""
         ...
 
     async def add_case(self, assistant_id: UUID, case: EvalCase, limit: int) -> list[EvalCase]:
@@ -227,6 +230,10 @@ class AssistantFacts(Protocol):
     async def get(self, assistant_id: UUID) -> EvalAssistant | None: ...
 
     async def version_fingerprint(self, assistant_id: UUID, version: int) -> str | None: ...
+
+    async def draft(self, assistant_id: UUID) -> tuple[Definition, list[UUID]] | None:
+        """Kayıtlı taslak: tanım ve bağlı koleksiyonlar."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -275,7 +282,12 @@ class Evaluations(Protocol):
 
     async def start(self, actor: Principal, assistant_id: UUID,
                     draft: tuple[Definition, list[UUID]] | None = None, target: EvalTarget = EvalTarget.DRAFT,
-                    repeats: int = 1) -> EvalRun: ...
+                    repeats: int = 1, base: EvalTarget | None = None) -> EvalRun:
+        """`base` verilirse formdaki taslak o ayarla yan yana koşar: iki bağlı koşu, tek iş, 2 hak. Dönen formun
+        koludur."""
+        ...
+
+    async def estimate(self, actor: Principal, assistant_id: UUID, repeats: int) -> EvalEstimate: ...
 
     async def record(self, actor: Principal, assistant_id: UUID, question: str) -> Recording: ...
 
