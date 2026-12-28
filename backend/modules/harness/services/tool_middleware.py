@@ -131,11 +131,7 @@ class ToolRun:
         """Araç başladı olayı (göç 0096): türü, yazı modu durum satırı ve sıradaki sesli cümle — araç adı yok (mühürlü
         ajanda da sızmaz). İfadesi olmayan tür (plan aracı) ya da akışsız koşu: yok. Ön arama da bunu kullanır."""
         kind = wait_kind(tool)
-        return self.wait_event(kind) if kind else None
-
-    def wait_event(self, kind: str) -> dict[str, Any] | None:
-        """Bekleme olayı türüyle (araçsız bekleme, ör. akışın metni tuttuğu ilk tur: `general`, RM)."""
-        phrase = self.wait.get(kind)
+        phrase = self.wait.get(kind) if kind else None
         if phrase is None:
             return None
         say = phrase.phrases[self._said[0] % len(phrase.phrases)] if phrase.phrases else None
@@ -342,7 +338,7 @@ class ToolSteps(AgentMiddleware):
                 output, ok = f"Araç başarısız: {exc}", False
                 error = "tool_error" if step.startswith("mcp:") else "failed"
                 message = short(str(exc)) if step.startswith("mcp:") and caller.is_portal_chat else None
-                if step == WEB_SEARCH:      # sabit Türkçe neden (sınır / yapılamıyor); kaynak koruması okur (kabul 5)
+                if step == WEB_SEARCH:      # sabit Türkçe neden (sınır / yapılamıyor)
                     message = web_step_message(str(exc))
             except TimeoutError:
                 output, ok, error = f"Araç başarısız: {int(limit_s)} sn içinde yanıt vermedi", False, "timeout"

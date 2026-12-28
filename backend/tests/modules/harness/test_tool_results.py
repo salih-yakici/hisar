@@ -375,17 +375,17 @@ async def test_sealed_assistant_read_step_is_stripped():
     assert [s for s in result.steps if s.tool == READ_TOOL_RESULT] == [Step(READ_TOOL_RESULT, {}, True, None)]
 
 
-def test_successful_read_does_not_change_the_source_guard():
-    """Kaynak koruması değişmez: okuma dayanaklı adım sayılmaz, kaynaksız koşunun "bulunamadı" kararı aynı."""
+def test_successful_read_is_not_an_anchor():
+    """Araç sonucunu yeniden okumak dayanak sayılmaz: `not_found` olgusu aynı."""
     from modules.harness.domain import assistant as assistants
     from modules.harness.domain.agent import Step
-    from modules.harness.domain.grounding import ungrounded
-    guarded = replace(assistants.DOCUMENT_ASSISTANT, require_sources=True)
+    from modules.harness.domain.grounding import no_sources
+    guarded = replace(assistants.DOCUMENT_ASSISTANT, tracks_sources=True)
     search = [Step("search_documents", {"query": "izin"}, True, None, count=0, empty=True)]
     read = [*search, Step(READ_TOOL_RESULT, {"ref": "c1"}, True, None)]
-    kwargs = {"attached": False, "decided": False, "needs_documents": True}
-    assert ungrounded(guarded, search, [], **kwargs) is True
-    assert ungrounded(guarded, read, [], **kwargs) is True
+    kwargs = {"attached": False, "decided": False}
+    assert no_sources(guarded, search, [], **kwargs) is True
+    assert no_sources(guarded, read, [], **kwargs) is True
 
 
 def _ran(*outputs, human="ara"):

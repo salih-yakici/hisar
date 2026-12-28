@@ -718,11 +718,8 @@ değiştikçe yeniden gelir, sıra gelince koşu kendiliğinden başlar. Müşte
 adı taşımaz; araç bitince `step` gelir. Müşteri API'sinde ve sesli görüşmede aynı bilgi `hisar` parçasında
 `{"type": "step_started", "kind", "status" (ses türlerinde null), "say"}` (`say`: sıradaki sesli ara cümle), Agent
 Protocol'de `custom` olayında. Gömülü pencere (`/embed/v1/chat/stream`) de `status` alır.
-Doküman araçlı asistanda arama koşmadan önceki ilk model iletisi tutulurken bir kez `step_started` (`kind:
-"general"`) gelir; ardından `step` gelmeyebilir. Bu iletinin metni araç çağrısıyla biterse akmaz, araçsız biterse
-tek parça akar; yetkili cevap `metadata.answer`.
-`done.answer` yetkili cevaptır (atıf onarımı / kaynak koruması sonrası). Akış öncesi hatalar normal HTTP hata
-yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında aynı uç `delta` + `done` döner.
+Araçtan önceki söz de akar ve son cevapta yer almayabilir; yetkili cevap `metadata.answer`.
+`done.answer` yetkili cevaptır. Akış öncesi hatalar normal HTTP hata yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında aynı uç `delta` + `done` döner.
 `GET /auth/me` → `features.chat_streaming`. Müşteri API'sinde `stream: true` artık gerçek akış (son parçada
 `metadata.answer`, araç adımları `hisar` alanında); asistanın `stream` ayarı kapalıysa tek parça.
 
@@ -2934,6 +2931,10 @@ Yanıt OpenAI `chat.completion` biçimindedir, ek olarak:
 }
 ```
 
+`metadata.sources` koşuda bulunan kaynaklardır. Cevaptaki `[n]`, `sources[].n` ile eşleşir. Atfı model yazar: `[n]`
+bulunmayabilir ya da kaynak adıyla yazılmış olabilir; sunucu metni düzeltmez. İstemci eşleşmeyen atfı düz metin
+gösterir ve kaynak listesini `metadata.sources`'tan alabilir.
+
 `usage` ajanın tüm model çağrılarının toplamıdır. Araç girdileri yanıtta döner ama araç
 çıktıları ve içerik loglanmaz (ANAYASA §7.7). Asistanda grafik (chart) skill'i seçiliyse
 `choices[].message.content` / `output.text` içinde ```` ```hisar-chart ```` JSON bloğu olduğu gibi döner (gömülü
@@ -3332,10 +3333,11 @@ sistemin ham hatası aktarılmaz) ve doküman araması ya da okuması bu koşuda
 `metadata.not_found = {reason: no_match|no_collections, collections[]}` (koleksiyon adları yalnızca portal sohbet
 anahtarında). `failed` yazma adımında işlemin yapılmadığı anlamına gelmez; kesilen arka plan koşusunda sonuç bilinmiyor
 olabilir. `message` insan içindir, metni değişebilir ve her adımda gelmez (mühürlü ajanda yoktur); istemci metne göre
-karar vermez. Aramasız turda `metadata.steps` ve `metadata.sources` boş olabilir; `metadata.not_found` gelmez, modelin
-cevabı döner. `always` kipinde ön arama koşmuş olsa da tur arama gerektirmiyorsa (selamlaşma, sohbet; karar iç
-yönlendiricinin) `metadata.not_found` gelmez, modelin cevabı döner; belirsiz durumda sabit "bulunamadı" cevabı ve
-`metadata.not_found` korunur. Asistanın arama kipi (`definition.retrieval_mode`, RM) dış API'de alan değildir:
+karar vermez. Aramasız turda `metadata.steps` ve `metadata.sources` boş olabilir, `metadata.not_found` gelmez.
+`metadata.not_found` cevabı değiştirmez ve cevabın içeriği hakkında bir şey söylemez: modelin metni aynen döner, alan
+yalnız aramanın kaynak bulmadığını bildirir. `always` kipinde ön arama her turda koştuğu için selamlaşmada da
+gelebilir.
+Asistanın arama kipi (`definition.retrieval_mode`, RM) dış API'de alan değildir:
 `/v1/chat/completions`, Agent Protocol ve `/v1/runs` istek ve yanıt şemasına yeni alan eklenmez.
 
 **Kısıtlar** (`docs/11-kisitlar.md`): istek başına 100.000 girdi / 8.000 çıktı
@@ -3500,6 +3502,8 @@ kuralındadır (eşanlamlı dönüş yok).
 | CY sürümü | `api_write: auto`: `api_auto_tools` listesindeki araç her çağrıda onaysız çalışır; kurtarılan arka plan koşusu yarım kalan yazmayı yeniden gönderebilirdi | yarım kalan yazma yeniden gönderilmez, adım `ok: false`, `error: "failed"` (sonuç bilinmiyor). Aynı thread'de o bağlantı ve aracın sonraki yazması, araya istemcinin onayladığı ve başarıyla çalışan bir işlem girene kadar onay ister: `requires_action` / Agent Protocol `interrupted`. Alan, kod ve HTTP durumu aynı. Yazmada cevap gelmezse adım `ok: false`, `error: "timeout"` olur; aynı thread'de o aracın sonraki yazması, araya istemcinin onayladığı ve başarıyla çalışan bir işlem girene kadar `auto` kipinde de onay ister. Karttaki isteğe bağlı `outcome_unknown_before: true` önceki denemenin sonucunun bilinmediğini söyler. Yazma yapılmış ya da cevapsız kalmış koşu hata alırsa kod ve HTTP durumu aynı kalır; yanıt `x-should-retry: false` başlığını ve `error.details` içinde `{field: "write", issue: "done" \| "no_reply"}` satırını taşır (akışlı `/v1/runs`'ta satır yok, bilgi `run.failed` ve `GET /v1/runs/{id}` `output.steps`'te; Agent Protocol `__error__` yalnız kod taşır). `failed` koşuda `output` artık `null` yerine nesne olabilir | `POST /v1/runs` (`background: true`) ve kararla süren arka plan koşusu; Agent Protocol arka plan koşusu ve aynı thread'in sonraki `/runs`, `/runs/wait`, `/runs/stream` koşuları; abone olunan `run.requires_action` webhook'u; `POST /v1/chat/completions` (akışlı ve akışsız), senkron ve akışlı `POST /v1/runs`, `POST /v1/runs/{id}/actions/{action_id}`, Agent Protocol `/runs/wait` ve `/runs/stream`, gömülü sohbet (`pending_action`) | yanıtta hemen; eşanlamlı yok. Yalnız `auto` kullanan istemci de `requires_action`'ı ele alır (karar ver ya da iptal et). `failed` ya da `timeout` adımı "yapılmadı" sayıp işi yineleyen istemci önce hedef sistemden kontrol eder. Ekleme türünde. 5xx ve 429'da kendiliğinden yineleyen istemci başlığa uyar ya da yinelemeyi kapatır |
 | AHD sürümü | bütün denemelerde geçersiz araç çağrısı üreten koşu 200 / `completed`, cevap yarım metin | `empty_answer` 502 (akışta hata olayı, `/v1/runs`'ta `failed`); gömülü sohbette `assistant_unavailable` 502. Onay kartı, dosya ve sabit metin durumları hariç | `POST /v1/chat/completions` (asistan), `/v1/runs`, Agent Protocol thread koşuları, gömülü sohbet | eşanlamlı yok; istemci `empty_answer`'ı zaten ele alır |
 | AHD sürümü | dosya, onay ya da yazma iddiası içeren cevap sabit iletiyle değişebiliyordu; `metadata.context.problems` içinde `fabricated_file`, `fabricated_approval`, `fabricated_write` | modelin cevabı bu nedenle değişmez; üç değer üretilmez (alan ve öteki değerler aynı) | aynı uçlar | yanıtta hemen; sabit iletiyi arayan istemci `files`, `pending_action`, `action`, `steps` alanlarına geçer |
+| AHD sürümü | belge araması kaynak bulamayınca cevap sabit "bulunamadı" ya da "koleksiyon yok" metniydi, `metadata.not_found` bunu bildiriyordu; kaynak bulamayan alt asistanın adımı `ok: false`; akışta arama öncesi metin tutuluyor, bir kez `step_started` (`kind: "general"`) geliyordu | modelin cevabı aynen döner; `metadata.not_found` aynı biçimde kalır, yalnız aramanın kaynak bulmadığını bildirir ve cevabın içeriği hakkında bir şey söylemez; alt asistanın adımı `ok: true`; metin tutulmadan akar, tutma için gönderilen `step_started` gelmez | `POST /v1/chat/completions` (akışlı ve akışsız), Agent Protocol koşuları, `/v1/runs`, gömülü sohbet (yalnız cevap metni ve akış) | yanıtta hemen; `not_found` gelince cevabı gizleyen ya da kendi metnini koyan istemci bunu bırakır |
+| AHD sürümü | kaynak adı ve madde numarasıyla yazılmış atıf (ör. `[İzin Yönetmeliği, Madde 4]`) sunucuda `[n]`'ye çevriliyordu | modelin yazdığı atıf aynen döner; `metadata.sources` ve `[n]` eşleşmesi aynı | `POST /v1/chat/completions`, Agent Protocol koşuları, `/v1/runs`, gömülü sohbet | yanıtta hemen; istemci kaynak listesini `metadata.sources`'tan alır |
 
 AHD notu (ADR-111): tarih "AHD sürümü", sunucunun AHD'li sürümle güncellendiği (`update.sh`) gündür.
 

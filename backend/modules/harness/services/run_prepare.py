@@ -102,7 +102,7 @@ class RunPreparation:
             # Onaylı yazma açık ama bu kanalda yazma aracı yok: model nerede yapılabildiğini söylesin (ADR-040)
             write_blocked=bool(assistant.write_connections) and bool(mcp) and write == "deny",
             extra=prompt_hints(r) + (await memory_context(r.long_memory, messages)),
-            # Ulaşılamadı / erişim yok (YT3 K9) ayrı: dokümansız asistanda kaynak koruması yok, uydurmasın diye söylenir
+            # Ulaşılamadı / erişim yok (YT3 K9) ayrı: dokümansız asistanda uydurmasın diye söylenir
             unreachable=bool(assistant.mcp) and not mcp and r.blocked != "all", access_blocked=r.blocked != "none")
         r.system_prompt = compose(self._harness, await self._store.tenant_instructions(r.ctx.caller.tenant_id),
                                   assistant.system_prompt, env,
@@ -169,7 +169,6 @@ class RunPreparation:
         messages = await self._setup.prefetch(r.toolbox, r.result, messages, r.timeout_s,
                                               str(r.ctx.run_id) if r.ctx.run_id else None)
         r.result.steps[-1] = seal_step(r.result.steps[-1], sealed=assistant.sealed, hide_tools=assistant.hide_tools)
-        r.prefetched = True                  # kaynak koruması ön kontrolü (AKK) bu adımı modelin aramasından ayırır
         r.turn_tokens = TOKEN_COUNTER(messages[-3:])     # soru + çağrı + sonuç özetten korunur (KSD2 K1)
         if sink is not None:
             last = r.result.steps[-1]

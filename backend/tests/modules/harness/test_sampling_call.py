@@ -35,7 +35,7 @@ def schema_of(role: str) -> tuple[SamplingParam, ...]:
 
 def assistant(monkeypatch, sampling):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", replace(
-        assistants.DOCUMENT_ASSISTANT, model="strong", retrieval=RetrievalMode.AUTO, require_sources=False,
+        assistants.DOCUMENT_ASSISTANT, model="strong", retrieval=RetrievalMode.AUTO, tracks_sources=False,
         sampling=sampling))
 
 

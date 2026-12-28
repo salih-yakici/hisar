@@ -329,7 +329,7 @@ class AgentRunner:
                              turn: AsyncGenerator[int] | None = None,
                              encoder: Encoder | None = None, lease: GateLease | None = None) -> AsyncIterator[bytes]:
         """Akış: kapı doluysa sıradaki yer ("queued" olayı), metin parçaları, araç adımları, sonda **yetkili cevap**
-        (atıf onarımı / kaynak koruması sonrası) ve kaynaklar. Tel biçimi `encoder`'da (domain/run_stream.py).
+        ve kaynaklar. Tel biçimi `encoder`'da (domain/run_stream.py).
         `turn`, `lease`: kurum kapısına sıra (ADR-087) ve girilince tutulan kira (DZ3 A2); verilmezse kapı çağıranda
         alınmıştır."""
         queue: asyncio.Queue[_Item] = asyncio.Queue()

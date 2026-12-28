@@ -217,13 +217,14 @@ class DelegateTool:
             except AppError as exc:
                 output, ok, error = failure_text(f"Araç başarısız: {exc.message}", child), False, "failed"
             else:
-                output, ok = delegate_output(sub), not sub.not_found
+                output, ok = delegate_output(sub), True
                 if sub.decision is not None:
                     result.decision = sub.decision
             finally:
                 absorb(result, child)             # harcama, kullanım ve kayıtlı okumalar üst çalıştırmaya
             children = tuple(child.steps)
-        await run.add_step(Step(step_name, shown, ok, error, children=children, **step_detail(caller, output, started)))
+        await run.add_step(Step(step_name, shown, ok, error, children=children,
+                                not_found=child.not_found is not None, **step_detail(caller, output, started)))
         log.info("agent.tool", extra={"tool": "delegate", "ok": ok})
         rendered = tool_result.render(tool_result.classify(output, failed=not ok), output, None)
         # Yazma yürütüldüyse (hata / zaman aşımıyla bitse de) kökün iletisi işaretli

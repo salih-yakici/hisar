@@ -15,18 +15,14 @@ from hisar_core.errors import AppError
 from hisar_core.log import request_id_var
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import (
-    NO_COLLECTIONS_ANSWER,
-    NOT_FOUND_ANSWER,
     SEALED_ANSWER,
     AssistantDefinition,
     canary_leaked,
 )
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.citations import repair_citations
-from modules.harness.domain.grounding import ungrounded, web_limit_reached
+from modules.harness.domain.grounding import no_sources
 from modules.harness.domain.run import failed_output
 from modules.harness.domain.run_stream import Encoder
-from modules.harness.domain.web_search import LIMIT_NOTE
 from modules.harness.ports import Library
 
 log = logging.getLogger("hisar.agent")
@@ -164,28 +160,23 @@ def finish(exc: BaseException | None, result: AgentResult | None) -> str:
 
 async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDefinition, sources: list[Any],
                         collections: tuple[uuid.UUID, ...], *, attached: bool, caller: CallerKey,
-                        library: Library, needs_documents: bool) -> AgentResult:
-    """Cevabın son hâli: atıf onarımı, kaynak koruması (arama koştu ve dayanak yoksa sabit "bulunamadı";
-    `domain/grounding.py`, akışla aynı kural ve aynı `needs_documents`), boş cevapta dürüst hata (ADR-050)."""
+                        library: Library) -> AgentResult:
+    """Cevabın son hâli: modelin metni aynen; mühürlü talimat sızarsa sabit metin, boş cevapta dürüst hata (ADR-050).
+    Aramanın kaynak bulamadığı yalnız olgu olarak yazılır (`not_found`, `domain/grounding.py`; AHD)."""
     result.sources = sources
-    result.answer = repair_citations(answer, result.sources)
+    result.answer = answer
     if assistant.canary and canary_leaked(result.answer, assistant.canary):
         # Mühürlü talimat cevaba sızdı (MP adım 5): metin kullanıcıya gitmez, koşu koruma kategorisinde; içerik yok
         result.answer, result.guarded = SEALED_ANSWER, "sealed"
         log.warning("agent.sealed_leak_blocked")
-    if ungrounded(assistant, result.steps, result.sources, attached=attached, decided=result.decision is not None,
-                  needs_documents=needs_documents):
-        # Arama koştu, dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez
-        result.answer = NOT_FOUND_ANSWER if collections else NO_COLLECTIONS_ANSWER
-        if web_limit_reached(result.steps):     # WA kabul 5: web araması sınırdan yapılamadıysa kullanıcı bunu da görür
-            result.answer += f"\n\n{LIMIT_NOTE}"
+    if no_sources(assistant, result.steps, result.sources, attached=attached, decided=result.decision is not None):
         result.not_found = "no_match" if collections else "no_collections"
         if caller.is_portal_chat:     # aranan koleksiyonların adı: yalnızca portal kullanıcısına (zaten görür)
             try:
                 result.searched_collections = await library.collection_names(caller.tenant_id, collections)
             except Exception:
                 log.warning("agent.collection_names_failed", exc_info=True)
-        log.info("agent.ungrounded_answer_replaced", extra={"collections": len(collections)})
+        log.info("agent.no_sources", extra={"collections": len(collections)})
     if not result.answer.strip() and result.pending_action is None and not result.files:
         # Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050): sessiz boş "tamamlandı" yerine dürüst hata
         metrics.observe_empty_answer()

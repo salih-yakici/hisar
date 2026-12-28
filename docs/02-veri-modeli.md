@@ -673,7 +673,8 @@ ALTER TABLE conversation_attachments ADD image_key text;   -- resim eki: nesne a
 CREATE TABLE question_insights (tenant_id PK, enabled bool DEFAULT false, salt text, changed_by, changed_at);
 CREATE TABLE assistant_questions (               -- yalnızca kurum açtıysa; portal sohbeti
   tenant_id, id, assistant_slug, person text (kurum tuzlu sha256 — yalnızca farklı kişi sayımı),
-  question text (≤ 1000, KİŞİSEL VERİ DESENLERİYLE MASKELİ), not_found bool, embedding vector(1024), created_at
+  question text (≤ 1000, KİŞİSEL VERİ DESENLERİYLE MASKELİ), embedding vector(1024), created_at,
+  not_found bool   -- arama kaynak bulamadı (olgu; cevabın içeriğini söylemez, AHD)
 );  -- QUESTION_RETENTION_DAYS (30) sonra silinir; ayar kapanınca hemen silinir; hisar_ro okuyamaz
 CREATE TABLE question_topics (tenant_id, assistant_slug, rank, label, questions, people, not_found, computed_at);
     -- gece işi: yalnızca en az QUESTION_TOPIC_MIN_PEOPLE (5) farklı kişinin sorduğu konular yazılır; hisar_ro kapalı (göç 0136):
@@ -702,7 +703,7 @@ CREATE TABLE assistant_runs (                   -- asistan çağrısı başına 
   tenant_id uuid NOT NULL, id uuid NOT NULL, PRIMARY KEY (tenant_id, id),
   assistant_slug text NOT NULL, channel text CHECK (channel IN ('portal', 'api', 'embed', 'eval')),  -- sonra 'preview', 'task' (0064), 'voice' (0090)
   started_at timestamptz NOT NULL, duration_ms int NOT NULL,
-  outcome text CHECK (outcome IN ('answered', 'not_found', 'error', 'cancelled')),  -- cancelled: göç 0081, Durdur
+  outcome text CHECK (outcome IN ('answered', 'not_found', 'error', 'cancelled')),  -- cancelled: göç 0081, Durdur; not_found: arama kaynak bulamadı, cevap modelin (AHD)
   error_code text, error_category text CHECK (… 'limit','guard','context','timeout','model','search','internal'),
   guard_rule text CHECK (guard_rule ~ '^[A-Za-z0-9_]{1,24}$'),   -- TCKN, IBAN… ya da "word"; kelime asla
   tool_calls jsonb NOT NULL DEFAULT '[]',       -- [{tool, ok, error?}] — araç girdisi/çıktısı yok

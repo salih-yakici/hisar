@@ -1,7 +1,7 @@
 """Web araması (WA, ADR-107): yerleşik `web_search` aracının şeması, modele giden Türkçe dönüşler ve sonuç biçimi. Saf.
 
 Açıklama planda harfiyen sabittir (ai-quality, kaynak koruması). Sonuç numarasızdır: doküman atıflarıyla (`[n]`)
-karışmaz. Sıfır sonuç, sınır, sağlayıcı hatası ve maskeleme hatası kaynak korumasında dayanak sayılmaz
+karışmaz. Sıfır sonuç, sınır, sağlayıcı hatası ve maskeleme hatası `not_found` olgusunda dayanak sayılmaz
 (`grounding.py`). Sorgu ve sonuç loga, metriğe ve sayaca girmez (§7.7).
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ SCHEMA: dict[str, Any] = {"type": "function", "function": {
 NO_RESULTS = "Web aramasında sonuç bulunamadı."
 LIMIT_REACHED = "Bu ayın web araması sınırı doldu; kullanıcıya söyle, aramadan devam et."
 UNAVAILABLE = "Web araması şu an yapılamıyor."      # sağlayıcı hatası, zaman aşımı ve maskeleme yok
-# Kullanıcıya giden not (adım iletisi; kaynak koruması sabit "bulunamadı" verirse cevaba eklenir — kabul 5)
+# Kullanıcıya giden not (adım iletisi; cevaba eklenmez, AHD)
 LIMIT_NOTE = "Bu ayın web araması sınırı doldu."
 HEADER = "Web sonuçları:"
 _TAG = re.compile(r"<[^>]{0,200}>")

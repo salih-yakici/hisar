@@ -105,9 +105,10 @@ dahil). Eski `/assistants/$id/stats` buraya yönlenir.
 **Koşular (H10, ADR-050):** `/analytics/runs?range&assistant&channel&outcome` — süzgeçler (asistan, kanal, sonuç:
 Cevaplandı / Bulunamadı / Onay bekliyor / Tur sınırı / Boş cevap / Hata) adreste; satır: zaman, asistan, sonuç
 rozeti, yeniden deneme ve yedek model işareti, kanal · tur · araç adımı, süre; 50'lik sayfa, "Daha eski koşular".
+"Bulunamadı": belge araması kaynak bulamadı; cevap modelindir, içeriği hakkında bir şey söylemez (AHD).
 `/analytics/runs/$runId`: özet ve **zaman çizelgesi** (model turu, araç adımı, yeniden istendi, yedek modele geçildi,
 arama ön kontrolü (`route`: "Kaynak koruması ön kontrolü" ya da "Arama ön kontrolü"; ayrıntı "doküman gerekli" /
-"doküman gerekmez" / "karar verilemedi, arandı"; AKK) — süresi olan satırda süre çubuğu). Olay türü listesi
+"doküman gerekmez" / "karar verilemedi, arandı"; ilki yalnız AHD öncesi koşularda) — süresi olan satırda süre çubuğu). Olay türü listesi
 kesin karşılıklı: yeni tür derleme hatası verir, başka türün etiketine düşmez. Soru / cevap / araç girdisi yok.
 
 ### Landing (1.10.9; iş planıyla yenilendi 2026-10-20; yeni tasarım 2026-11-10, ADR-090)

@@ -12,7 +12,6 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 
 from hisar_core.errors import AppError
 from modules.conversations.contract import image_key
-from modules.harness.domain.assistant import NOT_FOUND_ANSWER
 from modules.harness.domain.attachments import AttachedImage, read_attachments, read_images
 from modules.harness.domain.run_images import IMAGES_HEADER, NOT_SENT, RunImage, RunImages, images_message
 from modules.harness.ports import StoredAssistant
@@ -20,7 +19,6 @@ from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.gateway_model import to_openai
 from modules.harness.services.image_input import ImageInput
 from modules.harness.services.image_layer import with_image_parts
-from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
 from modules.harness.services.write_gate import untrusted_seen
 from modules.inference.contract import VisionSpec
 from modules.studio.contract import Definition, Delegate
@@ -235,7 +233,7 @@ def test_images_count_as_untrusted_content_for_memory_notes():
     assert not untrusted_seen([HumanMessage("Bunu not et")])
 
 
-# --- kaynak koruması (GR; run_prepare: ek ya da gönderilen resim varsa sabit "bulunamadı" yok) -------------------
+# --- `not_found` olgusu (GR; run_prepare: ek ya da gönderilen resim varsa yazılmaz) ------------------------------
 # Dokümanlı (kaynak isteyen, `always` arama kipli) asistan; ön arama koşar ve boş döner: kaynak yok.
 DOC_DEF = Definition("strong", "Sen doküman asistanısın.", ("search_documents",), 0.1)
 DOC_STORE = Store(StoredAssistant("gorsel", "Görsel", DOC_DEF, (COL,)))
@@ -243,7 +241,7 @@ SEEN = "Ekranda hata kodu 42 yazıyor."
 
 
 async def test_sent_image_keeps_the_answer_without_sources():
-    """(a) Resmin baytı modele gitti: cevap kullanıcının verdiği içeriğe dayanır, sabit "bulunamadı" uygulanmaz."""
+    """(a) Resmin baytı modele gitti: cevap kullanıcının verdiği içeriğe dayanır, `not_found` yazılmaz."""
     model, search = ScriptedModel(answer(SEEN)), EmptySearch()
     out = await runner(model, reader=Reader({key(1): STORED}), search=search, store=DOC_STORE).handle(
         PORTAL, portal_body(item("ekran.png", 1)))
@@ -256,31 +254,29 @@ async def test_sent_image_keeps_the_answer_without_sources():
     (Reader({key(1): STORED}), image_limits(0), False),   # kurum kapalı: eski resim yalnızca adıyla
 ])
 async def test_image_sent_only_by_name_does_not_ground_the_answer(reader, limits, current):
-    """(b) Resim yalnızca adıyla gitti (bayt yok): model resmi görmedi, koruma ekli koşudaki gibi değil, uygulanır."""
+    """(b) Resim yalnızca adıyla gitti (bayt yok): model resmi görmedi, `not_found` yazılır; cevap modelin metni."""
     model, search = ScriptedModel(answer(SEEN)), EmptySearch()
     out = await runner(model, limits=limits, reader=reader, search=search, store=DOC_STORE).handle(
         PORTAL, portal_body(item("ekran.png", 1, current=current)))
     assert search.calls and addresses(model.calls[-1][1]) == []
     assert f"[resim 1] ekran.png ({NOT_SENT})" in str(model.calls[-1][1]["messages"])
-    assert out.body["choices"][0]["message"]["content"] == NOT_FOUND_ANSWER
+    assert out.body["choices"][0]["message"]["content"] == SEEN
     assert out.body["metadata"]["not_found"]["reason"] == "no_match"
 
 
 async def test_sub_assistant_run_is_not_attached_by_the_roots_image():
-    """(c) Alt asistan koşusu (depth > 0) resmi almaz, `attached` false kalır: alt asistanın kaynaksız cevabı sabit
-    "bulunamadı" olur (kökün resmi alt koşuyu ekli saymaz); kök cevabı değişmez."""
+    """(c) Alt asistan koşusu (depth > 0) resmi almaz, `attached` false kalır: alt asistanın metni köke aynen
+    gider (kökün resmi alt koşuyu ekli saymaz); ek model çağrısı yok (AHD)."""
     head = StoredAssistant("yonetici", "Yönetici", Definition(
         "strong", "Yönetici.", (), 0.1, delegates=(Delegate("hukuk", "Hukuk"),)), ())
     sub = StoredAssistant("hukuk", "Hukuk", Definition("medium", "Hukuk.", ("search_documents",), 0.1), (COL,))
     model = ScriptedModel(tool_call("ask_assistant", {"assistant": "hukuk", "question": "[resim 1]'deki madde?"}),
-                          answer("Uydurma madde."), answer("EVET"), answer(SEEN))
+                          answer("Madde 4."), answer(SEEN))
     out = await runner(model, limits=image_limits(delegates_per_assistant=3), reader=Reader({key(1): STORED}),
                        search=EmptySearch(), store=Store(head, sub)).handle(
         PORTAL, portal_body(item("ekran.png", 1)) | {"model": "assistant:yonetici"})
-    routers = [b for _, b in model.calls if b.get("max_tokens") == ROUTER_MAX_TOKENS]   # alt koşunun ön kararı
-    root, child, root_again = (b for _, b in model.calls if b.get("max_tokens") != ROUTER_MAX_TOKENS)
-    assert all(addresses(b) == [] for b in routers)
+    root, child, root_again = (b for _, b in model.calls)
     assert (len(addresses(root)), addresses(child), len(addresses(root_again))) == (1, [], 1)
     relayed = [m["content"] for m in root_again["messages"] if m["role"] == "tool"]
-    assert any(NOT_FOUND_ANSWER in c for c in relayed) and not any("Uydurma madde." in c for c in relayed)
+    assert any("Madde 4." in c for c in relayed)
     assert out.body["choices"][0]["message"]["content"] == SEEN

@@ -71,37 +71,29 @@ async def test_sub_assistant_run_has_the_clock_tool_too():
     assert sub == ["current_time"]                                   # alt asistan kendi çalıştırmasında
 
 
-# --- Kaynak koruması (doküman asistanı, gerçek motor) -------------------------------------------------------------
+# --- Belge araması + saat (doküman asistanı, gerçek motor) -------------------------------------------------------------
 def _document(monkeypatch, mode):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant",
-                        replace(assistants.DOCUMENT_ASSISTANT, retrieval=mode, require_sources=True))
+                        replace(assistants.DOCUMENT_ASSISTANT, retrieval=mode, tracks_sources=True))
 
 
-async def test_auto_mode_clock_only_gets_no_fixed_answer(monkeypatch):
-    """`auto` + yalnızca saat aracı: arama koşmadı, koruma uygulanmaz; modelin cevabı gider."""
+async def test_auto_mode_clock_only_does_not_search(monkeypatch):
+    """`auto` + yalnızca saat aracı: arama koşmadı, `not_found` yok."""
     _document(monkeypatch, RetrievalMode.AUTO)
     model, search = ScriptedModel(tool_call("current_time", {}), answer("Saat 05:05.")), Search()
     out = await _runner(model, search=search).handle(CALLER, body(messages=[{"role": "user", "content": "Saat kaç?"}]))
     assert search.calls == [] and out.body["choices"][0]["message"]["content"] == "Saat 05:05."
+    assert "not_found" not in out.body["metadata"]
 
 
-async def test_always_mode_router_no_keeps_the_clock_answer(monkeypatch):
-    """`always` + boş ön arama + saat aracı + ön kontrol `HAYIR` (`needs_documents` yanlış): sabit cevap yok."""
-    _document(monkeypatch, RetrievalMode.ALWAYS)
-    model = ScriptedModel(tool_call("current_time", {}), answer("Saat 05:05."), answer("HAYIR"))
-    out = await _runner(model, search=EmptySearch()).handle(
-        CALLER, body(messages=[{"role": "user", "content": "Saat kaç?"}]))
-    assert len(_routed_calls(model)) == 1
-    assert out.body["choices"][0]["message"]["content"] == "Saat 05:05."
-
-
-async def test_empty_model_search_plus_clock_still_gets_the_fixed_not_found(monkeypatch):
+async def test_empty_model_search_plus_clock_still_records_not_found(monkeypatch):
     """Karma (denetmen önerisi: `auto`, model kendisi arar): arama boş + saat aracı çağrıldı → saat aracı dayanak
-    sayılmaz, sabit "bulunamadı" döner (korumayı ölçer; ön karar yok)."""
+    sayılmaz, `not_found` yazılır; cevap modelin metnidir (AHD)."""
     _document(monkeypatch, RetrievalMode.AUTO)
     model = ScriptedModel(tool_call("search_documents", {"query": "izin"}), tool_call("current_time", {}, cid="c2"),
                           answer("Genellikle yirmi gün."))
     out = await _runner(model, search=EmptySearch()).handle(CALLER, body())
     assert _routed_calls(model) == []
     assert [s["tool"] for s in out.body["metadata"]["steps"]] == ["search_documents", "current_time"]
-    assert out.body["choices"][0]["message"]["content"] == assistants.NOT_FOUND_ANSWER
+    assert out.body["choices"][0]["message"]["content"] == "Genellikle yirmi gün."
+    assert out.body["metadata"]["not_found"]["reason"] == "no_match"

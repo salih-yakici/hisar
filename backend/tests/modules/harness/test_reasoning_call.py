@@ -55,7 +55,7 @@ def specs(role: str) -> ReasoningSpec | None:
 
 def builtin(monkeypatch, effort, **kw):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", replace(
-        assistants.DOCUMENT_ASSISTANT, model="strong", require_sources=False, reasoning_effort=effort,
+        assistants.DOCUMENT_ASSISTANT, model="strong", tracks_sources=False, reasoning_effort=effort,
         **{"retrieval": RetrievalMode.AUTO, **kw}))
 
 

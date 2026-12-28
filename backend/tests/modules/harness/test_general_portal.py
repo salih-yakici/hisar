@@ -125,7 +125,7 @@ def test_every_switch_combination_sets_tools_and_instruction_sections(flags):
     assert [k.slug for k in a.skills] == ([GENERAL_PRESENTATION_SKILL] if decks else [])            # görev skill'i
     assert (a.code_exec, a.user_memory, a.memory_opt_in) == (settings.code_exec, settings.user_memory, True)
     assert (a.code_network, a.browser, a.mcp, a.delegates, a.subtasks) == (False, False, (), (), False)   # koşul 3
-    assert (a.retrieval, a.require_sources, a.temperature) == (RetrievalMode.AUTO, False, 0.5)       # kural 6
+    assert (a.retrieval, a.tracks_sources, a.temperature) == (RetrievalMode.AUTO, False, 0.5)       # kural 6
     plan = PlanMode.WHEN_NEEDED if settings.plan_mode_allowed else PlanMode.OFF                       # adım 8b
     assert (a.plan_mode, a.slug, a.model) == (plan, "general-assistant", "strong")                      # TN15
     prompt = a.system_prompt

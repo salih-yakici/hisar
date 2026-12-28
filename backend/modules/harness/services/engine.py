@@ -75,10 +75,9 @@ class AgentEngine:
         self._checkpoints, self._clock = checkpoints, clock
         self._model_name, self._model_context = model_name, model_context
         self._stores, self._members, self._directory = stores, members, mcp_directory
-        self._router = RetrievalRouter(models, limits, model_name)      # arama kipi (RM) ve koruma ön kontrolü (AKK)
         self._prepare = RunPreparation(
             limits=limits, setup=setup, search=search, library=library, mcp_tools=mcp_tools, calculator=calculator,
-            resolver=resolver, store=store, harness=harness, router=self._router,
+            resolver=resolver, store=store, harness=harness, router=RetrievalRouter(models, limits, model_name),
             wait_phrases=wait_phrases, pending=pending, mcp_directory=mcp_directory, autonomy=autonomy)
         self._graph = RunGraph(models=models, limits=limits, setup=setup, resolver=resolver, model_name=model_name,
                                model_fallback=model_fallback, run=self.run, model_sampling=model_sampling,
@@ -119,7 +118,6 @@ class AgentEngine:
         messages = await self._prepare.prefetch(r, messages, action, sink)
         agent, config = await self._graph.graph(r)
         final = await self._graph.invoke(r, agent, config, messages, action, sink)
-        r.needs_documents = await self._router.needs_documents(r, messages)     # koruma ön kontrolü (AKK)
         return await finish(r, agent, config, final, self._library)
 
     async def _start(self, ctx: RunContext, assistant: AssistantDefinition, collections: tuple[uuid.UUID, ...],

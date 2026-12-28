@@ -37,7 +37,7 @@ Claude Agent SDK'nın kalıplarını izler; ihtiyacımızın çoğu kutudan çı
 Bizim yazdığımız **middleware**'ler (harness'i değiştirmeden takılır):
 - **Kiracı ve kimlik**: her çağrı kiracı süzgeçli; model ve MCP çağrıları müşterinin anahtarıyla.
 - **İzin politikası**: her araç çağrısından önce izinli / onay gerekli / yasak (§4).
-- **Doküman dayanağı**: doküman araçları kullanıldıysa atıf denetimi (bugünkü kaynak koruması, yalnızca orada).
+- **Doküman dayanağı**: doküman araçları kullanıldıysa arama kaynak bulamadıysa yalnız olgu yazılır (`not_found`; cevap değişmez, AHD).
 - **Araç sonucu biçimi**: boş sonuç ve hata modele açık metin + ipucu (bağlantı kartından / skill'den).
 - **Olaylar**: delta, araç başladı/bitti (girdi özeti dahil), onay gerekli, bitti — portal ve API aynı olaylar.
 - **Koruma (ADR-019)** ve **koşu özeti (ADR-031)**: bugünkü gibi, içeriksiz.

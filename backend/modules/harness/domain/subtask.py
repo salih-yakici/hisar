@@ -44,7 +44,7 @@ def narrowed(assistant: AssistantDefinition, skill: Skill | None) -> AssistantDe
                   or (t in ("calculate", CREATE_PRESENTATION) and "code" in scope)
                   or (t == WEB_SEARCH and "browser" in scope))
     return replace(
-        assistant, system_prompt=prompt, tools=tools, retrieval=RetrievalMode.AUTO, require_sources=False,
+        assistant, system_prompt=prompt, tools=tools, retrieval=RetrievalMode.AUTO, tracks_sources=False,
         mcp=assistant.mcp if connections_write or "connections" in scope else (),
         mcp_write=assistant.mcp_write and connections_write,
         mcp_write_connections=assistant.write_connections if connections_write else (),

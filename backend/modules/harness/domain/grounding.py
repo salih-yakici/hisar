@@ -1,11 +1,7 @@
-"""Kaynak koruması (docs/07 › Kaynaksız cevap, RM): sabit "bulunamadı" cevabının tek kuralı. Akış (`RunState`) ve son
-cevap (`finish_answer`) aynı kararı buradan alır. Saf.
+"""Belge araması kaynak bulamadı olgusu (docs/07 › Kaynak bulunamadı, AHD). Saf.
 
-Koruma yalnızca doküman araması ya da okuması bu koşuda koştuysa uygulanır: aramasız turda korunacak bir doküman
-iddiası yoktur (TL kararı, RM). "Koştu" adımlardan okunur; kurtarılan koşuda önceki adımlar geri yüklenir.
-`needs_documents`: cevabın dokümana dayanması gerekiyor mu (AKK). Varsayılanı yoktur; iki çağıran koşu durumundan
-açıkça geçer. Yanlışsa koruma uygulanmaz (always kipinde ön arama koşmuşken ön karar `HAYIR` dediyse; model kendisi
-aramış olsa da, BB)."""
+Yalnız olgudur (`metadata.not_found`, koşu kaydı): modelin cevabını ve akışı değiştirmez, cevabın içeriği hakkında bir
+şey söylemez. Adımlardan okunur; kurtarılan koşuda önceki adımlar geri yüklenir."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
@@ -15,10 +11,10 @@ from modules.harness.domain.agent import Step
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.clarify import CLARIFY_STEP
 from modules.harness.domain.subtask import SUB_TASK_STEP
-from modules.harness.domain.web_search import LIMIT_NOTE, WEB_SEARCH
+from modules.harness.domain.web_search import WEB_SEARCH
 
 DOCUMENT_READS = ("search_documents", "get_document")
-# Kaynak üretmeden de dayanaklı cevap verebilen araçlar ve adımlar: başarılıysa koruma devreye girmez (netleştirme
+# Kaynak üretmeden de dayanaklı cevap verebilen araçlar ve adımlar: başarılıysa olgu yazılmaz (netleştirme
 # sorusu doküman iddiası değildir, PY)
 GROUNDED_WITHOUT_SOURCES = ("list_documents", "calculate", CLARIFY_STEP)
 GROUNDED_PREFIXES = ("mcp:", "assistant:", SUB_TASK_STEP)
@@ -33,35 +29,16 @@ def searched(steps: Iterable[Step]) -> bool:
 
 
 def _anchored(steps: Iterable[Step]) -> bool:
-    return any(step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith(GROUNDED_PREFIXES)
-                            or (step.tool in GROUNDED_IF_FOUND and not step.empty))
-               for step in steps)
+    """Kaynak bulamayan alt asistan (`Step.not_found`) başarılı adımdır ama dayanak değildir."""
+    return any(step.ok and not step.not_found and (
+        step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith(GROUNDED_PREFIXES)
+        or (step.tool in GROUNDED_IF_FOUND and not step.empty)) for step in steps)
 
 
-def _guarded(assistant: AssistantDefinition, sources: Sequence[Any], *, attached: bool, decided: bool) -> bool:
-    """Koruma bu koşuda uygulanabilir: asistan kaynak ister, kaynak yok, ek yok, onay turu değil (ADR-040: model
-    kararın sonucunu anlatır)."""
-    return assistant.require_sources and not attached and not sources and not decided
-
-
-def ungrounded(assistant: AssistantDefinition, steps: Sequence[Step], sources: Sequence[Any], *, attached: bool,
-               decided: bool, needs_documents: bool) -> bool:
-    """Sabit "bulunamadı" gerekir mi: cevap dokümana dayanmalı, koruma açık, doküman araması / okuması bu koşuda koştu,
-    kaynak yok, ek yok, onay turu değil ve kaynaksız dayanaklı başarılı adım yok (list_documents, calculate, mcp:,
-    assistant:, sub_task:, sonuç bulan web_search)."""
-    return needs_documents and _guarded(assistant, sources, attached=attached, decided=decided) and searched(steps) \
+def no_sources(assistant: AssistantDefinition, steps: Sequence[Step], sources: Sequence[Any], *, attached: bool,
+               decided: bool) -> bool:
+    """Doküman araması ya da okuması bu koşuda koştu, kaynak yok ve kaynaksız dayanaklı başarılı adım da yok
+    (list_documents, calculate, mcp:, assistant:, sub_task:, sonuç bulan web_search). Ekli koşuda ve onay turunda
+    (ADR-040) yazılmaz."""
+    return assistant.tracks_sources and not attached and not sources and not decided and searched(steps) \
         and not _anchored(steps)
-
-
-def undecided(assistant: AssistantDefinition, steps: Sequence[Step], sources: Sequence[Any], *, attached: bool,
-              decided: bool) -> bool:
-    """Koruma henüz karar veremez: asistanın doküman okuma aracı var ama bu koşuda arama / okuma koşmadı ve dayanaklı
-    adım yok. Model iletisi araç çağrısıyla biterse arama gelebilir; akış metni ileti bitene kadar tutar."""
-    return _guarded(assistant, sources, attached=attached, decided=decided) \
-        and any(tool in DOCUMENT_READS for tool in assistant.tools) and not searched(steps) and not _anchored(steps)
-
-
-def web_limit_reached(steps: Iterable[Step]) -> bool:
-    """Bu koşuda web araması aylık sınır yüzünden yapılamadı mı (adımın sabit iletisi; WA kabul 5): sabit "bulunamadı"
-    cevabı kullanıcıya sınırı da söyler."""
-    return any(step.tool == WEB_SEARCH and not step.ok and step.message == LIMIT_NOTE for step in steps)

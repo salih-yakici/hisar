@@ -1,5 +1,5 @@
 """Değerlendirme fabrikası (RM adım 4, `build_eval_runner`): ölçümün sabit doküman parçaları (`search=` / `library=`)
-motora gerçekten ulaşır; verilmeyince bugünkü "koleksiyon yok" davranışı aynen kalır. Model geçidi HTTP sınırında
+motora gerçekten ulaşır; verilmeyince koleksiyon yoktur (`not_found`). Model geçidi HTTP sınırında
 sahte (LiteLLM yanıtı)."""
 import json
 import uuid
@@ -9,7 +9,6 @@ import httpx
 from langgraph.checkpoint.memory import InMemorySaver
 
 from apps.agent_service.dependencies import StoredAssistant, build_eval_runner
-from modules.harness.domain.assistant import NO_COLLECTIONS_ANSWER
 from modules.inference.contract import ReasoningEffort, ReasoningSpec
 from modules.studio.contract import Definition, RetrievalMode
 from tests.modules.harness.test_agent_runner import CALLER, COL, Limits, Search, Store
@@ -50,7 +49,8 @@ async def test_without_documents_the_eval_runner_has_no_collection_as_before():
         out = await _runner(http).handle(
             CALLER, {"model": "assistant:ik", "messages": [{"role": "user", "content": "Yıllık izin?"}]},
             run_id=uuid.uuid4())
-    assert out.body["choices"][0]["message"]["content"] == NO_COLLECTIONS_ANSWER
+    assert out.body["choices"][0]["message"]["content"] == "On dört gün [1]."
+    assert out.body["metadata"]["not_found"]["reason"] == "no_collections"
 
 
 async def test_eval_runner_has_the_products_calculator():

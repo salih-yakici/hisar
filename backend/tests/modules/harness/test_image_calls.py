@@ -71,7 +71,7 @@ def leaked(text: str) -> bool:
 # --- yalnızca ana çağrı -----------------------------------------------------------------------------------------
 async def test_fallback_model_gets_the_placeholder_not_the_image(monkeypatch):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", replace(
-        assistants.DOCUMENT_ASSISTANT, require_sources=False, retrieval=RetrievalMode.AUTO))
+        assistants.DOCUMENT_ASSISTANT, tracks_sources=False, retrieval=RetrievalMode.AUTO))
     model = ScriptedModel(outage(), answer("Yedekten."))
     await runner(model, limits=image_limits(agent_fallback_enabled=1),
                  model_fallback=lambda role: "hisar-yedek").handle(
@@ -93,7 +93,7 @@ async def test_fallback_with_its_own_vision_gets_the_image():
 
 async def test_summary_call_gets_no_image(monkeypatch):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", replace(
-        assistants.DOCUMENT_ASSISTANT, model="strong", require_sources=False, retrieval=RetrievalMode.AUTO))
+        assistants.DOCUMENT_ASSISTANT, model="strong", tracks_sources=False, retrieval=RetrievalMode.AUTO))
     history = [{"role": r, "content": f"eski {i} " + "x" * 400} for i in range(6) for r in ("user", "assistant")]
     body = api_body(png()) | {"model": "assistant:document-assistant"}
     body["messages"] = [*history, *body["messages"]]
@@ -107,7 +107,7 @@ async def test_summary_call_gets_no_image(monkeypatch):
 
 async def test_routed_pre_decision_gets_no_image(monkeypatch):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", replace(
-        assistants.DOCUMENT_ASSISTANT, model="strong", require_sources=False, retrieval=RetrievalMode.ROUTED,
+        assistants.DOCUMENT_ASSISTANT, model="strong", tracks_sources=False, retrieval=RetrievalMode.ROUTED,
         tools=("search_documents",)))
     model = ScriptedModel(answer("HAYIR"), answer("Kırmızı."))
     await runner(model).handle(CALLER, api_body(png()) | {"model": "assistant:document-assistant",

@@ -177,8 +177,7 @@ async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[st
             else:
                 await release()
     result = await finish_answer(result, answer, r.assistant, r.toolbox.sources, r.collections,
-                                 attached=r.attached, caller=ctx.caller, library=library,
-                                 needs_documents=r.needs_documents)
+                                 attached=r.attached, caller=ctx.caller, library=library)
     if result.guarded and saver is not None and ctx.thread is not None and isinstance(last, AIMessage):
         # Thread'in durumu da sızan metni taşımasın: aynı ileti kimliğiyle sabit cevap (LangGraph add_messages)
         await agent.aupdate_state(config, {"messages": [AIMessage(content=result.answer, id=last.id)]})

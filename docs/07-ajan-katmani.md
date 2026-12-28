@@ -95,8 +95,8 @@ araç varsa) ondan önce değerlendirilir. Argümansızdır, sonucu kurumun saat
 `Şu an: <gün> <ay> <yıl> <hafta günü>, <SS:DD> (<dilim>).` (`prompt.clock_text`). Açıklaması modele yalnızca saat ya
 da dakika gerektiğinde çağırmasını söyler; tarih ve hafta günü `# Ortam`'da. Salt okunur, onay istemez, adımını
 kendisi yazar (`current_time`, argümansız; portal etiketi "Saate baktı"), bekleme cümlesi yoktur (`wait._SKIP`).
-Araç başına sınıra ve tur sınırına bugünkü gibi sayılır. Kaynak koruması listesine (`GROUNDED_WITHOUT_SOURCES`)
-girmez: arama boş dönüp saate de bakılan turda sabit "bulunamadı" kalır; aramasız turda koruma zaten uygulanmaz.
+Araç başına sınıra ve tur sınırına bugünkü gibi sayılır. Dayanak listesine (`GROUNDED_WITHOUT_SOURCES`)
+girmez: arama boş dönüp saate de bakılan turda `not_found` yine yazılır.
 Ölçüm ajanında (`agent_service/dependencies.py`) yoktur. Gerçek motorlu değerlendirmelerde araç listesi ve adım
 sayıları bu değişiklikten önceki raporlarla birebir karşılaştırılamaz.
 
@@ -149,8 +149,7 @@ selama da arıyordu. Kip asistan ayarıdır (studio `RetrievalMode`), arama arac
   ve arama aracı olan beş kök şablon (sürüm +1) `auto`'yu açıkça yazar; mevcut asistanlar değişmez, şablondan
   kurulmuş olanlar yalnızca güncelleme bildirimi görür (gizli şablonda o da yok, SOS). Şablon ölçümü
   (`make eval-assistant`) kipi asistanın yayındaki sürümünden okur (ops CLI `eval-mode`).
-  Ön arama koşmuşken kaynak koruması sabit cevaptan önce aynı ön kararı sorar; model kendisi aramış olsa da (aşağıda ›
-  Kaynaksız cevap, AKK, BB).
+  Ön arama boş dönerse selamlaşmada da `not_found` yazılır (aşağıda › Kaynak bulunamadı).
 - `routed` — kısa ön karar (`services/retrieval_router.py`, LangGraph "routing" deseni): aynı rolle, müşterinin
   anahtarıyla, araçsız, `temperature 0`, `ROUTER_MAX_TOKENS = 3`; girdi `ROUTER_PROMPT` (asistanın adı; asistan
   talimatı geçmez) ve son `retrieval_router_history_messages` kullanıcı / asistan iletisi (her biri son 500 karakter,
@@ -169,54 +168,33 @@ sohbette arama yok; RM adım 5). Mevcut asistanların kopyalanmış talimatı de
 güncelleme bildirimi (`available_update`; gizli, `listed: false` şablonda çıkmaz, SOS) görür, şablon güncellemesi
 kurumun kararıdır (sonuç taslak, yayın kurumun kuralıyla).
 
-**Kaynaksız cevap (`require_sources`).** Arama boş döndüğü halde model genel bilgiden cevap
-uydurdu ("genellikle 20–30 gün" — API üzerinden ölçüldü). Çalıştırmada doküman araması ya da okuması
-(`search_documents`, `get_document`; başarısızı da sayılır) koştuysa, hiçbir kaynak üretilmediyse ve kaynaksız
-dayanaklı bir adım (`list_documents`, `calculate`, `mcp:`, `assistant:`, `sub_task:`) başarılı olmadıysa modelin metni
-yerine sabit "Dokümanlarda bu soruya cevap bulamadım" döner; erişilebilir koleksiyon hiç yoksa nedeni söylenir (API
-anahtarları yalnızca grupsuz koleksiyonları görür). Ek ve onay turu dayanaklıdır. Aramanın koşmadığı turda (selam,
-sohbet) korunacak doküman iddiası yoktur, model metni gider (RM, 2026-11-24; öncesinde aracı olan asistanda kaynaksız
-her cevap sabit metne dönüyordu). Kural tek yerde (`domain/grounding.py`): akış ve son cevap aynı kararı verir;
-kurtarılan koşuda geri yüklenen adımlar sayılır.
-**always kipinde ön kontrol (AKK, 2026-12-02).** Ön arama modelin kendi araması gibi adımlara yazıldığı için always
-kipinde "arama koştu" her turda doğruydu: selam, genel yazma isteği ve kullanıcının kendi metnini yeniden yazma da sabit
-"bulunamadı" alıyordu. Koruma devreye girecekken, kip `always` ise ve ajanın ön araması koştuysa
-(`RunState.prefetched`) sabit cevaptan önce arama kipinin ön kararı (`RetrievalRouter.needs_documents` → `decide`;
-aynı istem, aynı kısıtlar, aynı örnek) koşu başına bir kez sorulur; model kendisi aramış / okumuş olsa da (BB,
-2026-12-03). Modelin araması niyet kanıtı değildir: biçim ya da yazma isteğinde de arar (ör. kaynaklı cevaptan sonra
-"madde madde yaz"; cevap önceki asistan iletisindedir, ön karar onu görür). Yalnızca açık `HAYIR` (`reason: "model"`)
-modelin metnini bırakır, `not_found` yazılmaz; `EVET`, zaman aşımı, geçit hatası ve anlaşılmayan cevap bugünkü sabit
-cevaptır (güvenli yön). Kip `routed` ya da `auto` ise, onay devamında ve kurtarmada (ön arama koşmaz) sorulmaz.
-Karar `ungrounded(…, needs_documents=…)` girdisidir; akış (`RunState.grounded()`) ve son cevap (`finish_answer`) aynı
-alanı açıkça geçer (varsayılan yok). Akış değişmez: ön aramadan sonra metin zaten tutulur, muaf cevap `done` olayında
-tek parça gelir. Karar koşu izine (`k: "route"`, `phase: "guard"`) ve `hisar.agent` › `agent.grounding_route`
-loguna (`mode`, `search`, `reason`; içeriksiz) yazılır; ayrı ad, RM ölçümünün `agent.retrieval_route` okuyucusu
-karışmaz. Maliyet: yalnızca koruma devreye girecekken bir kısa çağrı (kurum öder). Uydurma riski: muafiyet yalnızca
-yönlendirici bir bilgi sorusunu yanlışlıkla `HAYIR` sınıflarsa uydurmayı geçirir (routed kipinde zaten kabul edilen
-ve ölçülen hata türü; burada model boş arama sonucunu da görmüştür). Ölçütü retrieval setinde always tuzak satırı, değişiklik öncesi koşuyla karşılaştırılır.
-**Akışta tutma (RM).** Doküman okuma aracı olan asistanda bu koşuda henüz arama / okuma koşmadıysa model iletisinin
-metni ileti bitene kadar (son parça `chunk_position="last"`) akıtılmaz: ileti araç çağrısıyla biterse metin hiç akmaz
-(araç öncesi söz; arama kaynaksız dönerse sabit cevap gelir), araçsız biterse tek parça akar. Arama koştuktan sonra
-bugünkü kapı (kaynak koruması devreye girecekse akış yok). Tutma başlarken akışa bir kez `step_started`
-(`kind: "general"`, kurumun bekleme ifadesi; araç adı yok). Bedeli: aramasız cevap akarak değil tek parça gelir.
-Kurtarılan koşu ve alt görev / alt asistan devamı aynı kurala girer; mühürlü ajan zaten hiç akıtmaz.
-Açık risk: karar iletinin son parçasında verilir; araç çağrısı iletinin herhangi bir parçasında `tool_call_chunks`
-olarak görüldüyse metin akmaz. Son parçayı `GatewayChatModel` `chunk_position="last"` ile işaretler; işaretsiz
-sağlayıcıda çerçevenin akış yolu kendi boş son parçasını ekler. İşaretli son parça hiç gelmezse tutulan metin hiç akmaz
-(cevap yine `done` olayında tek parça gelir). Yeni bir model sağlayıcısı ya da sohbet modeli sınıfı eklenirken aranacak
-koşullar: araç çağrısını akışta `tool_call_chunks` olarak vermesi (yalnızca toplanmış iletide veren sağlayıcıda araç
-öncesi söz akabilir) ve son parçanın işaretlenmesi (`test_agent_runner.py` (a)–(h) `GatewayChatModel` ile, son parçadan
-önce araç veren akış ayrı testle ölçülür).
+**Kaynak bulunamadı (`metadata.not_found`, AHD 2026-12-28; RM, AKK ve BB'nin koruma kısmının yerine).** Belge araması
+boş dönse de modelin cevabı aynen gider: sabit "bulunamadı" metni, atıf onarımı ve bitişten önceki EVET / HAYIR sorusu
+yoktur. Uydurmama ortak kurallarda (`system.md`) ve asistanın talimatındadır. Yalnız olgu yazılır
+(`domain/grounding.py`): bu koşuda doküman araması ya da okuması (`search_documents`, `get_document`; başarısızı da
+sayılır) koştu, hiçbir kaynak yok ve kaynaksız dayanaklı bir adım (`list_documents`, `calculate`, netleştirme sorusu,
+`mcp:`, `assistant:`, `sub_task:`, sonuç bulan `web_search`) başarılı olmadı. `reason` `no_match`, erişilebilir koleksiyon
+hiç yoksa `no_collections` (API anahtarları yalnızca grupsuz koleksiyonları görür). Alan cevabın içeriği hakkında bir şey
+söylemez; koşu kaydı, asistan sağlığı ve soru konuları okur.
+- Belge aracı olan asistanda yazılır (`tracks_sources`); genel asistanda ve alt görevde yazılmaz. Ekli koşuda ve onay
+  turunda da yazılmaz. Kurtarılan koşuda geri yüklenen adımlar sayılır.
+- Kaynak bulamayan alt asistanın adımı başarılıdır, ama kökün olgusunda dayanak sayılmaz (`Step.not_found`; iç alan,
+  yanıtta ve olayda yazılmaz).
+- `always` kipinde ön arama her turda koştuğu için selamlaşmada da yazılabilir (kabul edilen sonuç).
+
+**Akış.** Metin tutulmaz: her parça geldiği gibi akar, araç çağrısından önceki söz de (ses kanalında da). Yetkili cevap
+sondaki `metadata.answer`'dır. Mühürlü ajan akıtmaz: cevap sızıntı denetiminden sonra tek parça gider; denetim arama boş
+dönse de çalışır.
 
 İlk şablon kodda: `document-assistant` — `strong`, dört araç, kaynak gösterme talimatı.
 
 **Yerleşik asistanlar** (kodda, `modules/harness/domain/assistant.py`; slug'ları kuruma ayrılmış):
 
-| Slug | Nerede | Araç | Arama kipi | Kaynak koruması |
+| Slug | Nerede | Araç | Arama kipi | `not_found` olgusu |
 |---|---|---|---|---|
-| `document-assistant` | koleksiyon sohbeti | arama, liste, oku, hesap | varsayılan (`always`) | açık |
-| `general-assistant` (ADR-037) | API, görev, arka plan, önizleme, değerlendirme, ses | yalnızca `calculate` | — (arama aracı yok) | **kapalı** — doküman iddiası yok; kurum bilgisini bilmediğini söyler |
-| `general-assistant`, portal genel sohbeti (ADR-037 GY eki) | Sohbet ekranı | `calculate`; kurum anahtarına göre belge araçları (bağlı ∩ görünür koleksiyon varsa), web, kod, kullanıcı belleği, plan aracı, sunum aracı ve `presentation` skill'i; grafik (`chart` biçim skill'i) | `auto` | **kapalı** — belge iddiası `[n]` ile; bulamazsa "bağlı belgelerde bulamadım" |
+| `document-assistant` | koleksiyon sohbeti | arama, liste, oku, hesap | varsayılan (`always`) | yazılır |
+| `general-assistant` (ADR-037) | API, görev, arka plan, önizleme, değerlendirme, ses | yalnızca `calculate` | — (arama aracı yok) | yazılmaz — doküman iddiası yok; kurum bilgisini bilmediğini söyler |
+| `general-assistant`, portal genel sohbeti (ADR-037 GY eki) | Sohbet ekranı | `calculate`; kurum anahtarına göre belge araçları (bağlı ∩ görünür koleksiyon varsa), web, kod, kullanıcı belleği, plan aracı, sunum aracı ve `presentation` skill'i; grafik (`chart` biçim skill'i) | `auto` | yazılmaz — belge iddiası `[n]` ile; bulamazsa "bağlı belgelerde bulamadım" |
 
 Genel asistanı kurum kapatabilir ve talimat ekleyebilir (`tenant_general_assistant`); talimat temel
 talimatın ardına eklenir, güvenlik yönergelerinin yerine geçmez. Gömülü pencerede ve telefonda yok.
@@ -313,7 +291,7 @@ read_tool_result ile okunur: ref=<çağrı kimliği>, <araç>, <n> karakter)`.
   tutar: sonucu son turun araç iletisi olarak korunur (sonuncuysa her durumda), sığmazsa açık `context_too_long`;
   sessiz kırpma yok. Araç başına sınıra sayılır. `search_tools` gibi kendi adımını yazar: girdi yalnızca `ref`, içerik
   yok; bilinmeyen ya da
-  tarayıcı başvurusunda adım başarısız (`failed`). Kaynak korumasında dayanaklı adım sayılmaz. İçerik loglanmaz
+  tarayıcı başvurusunda adım başarısız (`failed`). `not_found` olgusunda dayanak sayılmaz. İçerik loglanmaz
   (`agent.tool_result_read`: yalnızca `chars`, `found`).
 - Liste yalnızca o koşunun sonuçlarını gösterir (temizlenenler "bağlamdan çıktı"); önceki turların sonuçları listede
   görünmez. Sohbetin sonraki turunda özetle ya da temizlemeyle durumdan çıkmış önceki tur başvurusu okunamaz (açık
@@ -584,13 +562,12 @@ anahtarlı Brave Search; kurum anahtar girmez, maliyet platformda (§7.6 istisna
   numarası alır; kayıtlı sınıflar: `107001` web araması (kurum), `110001` kişisel proje açma
   (`hashtext('<kurum>:<kişi>')`, `pg_projects.LOCK_CLASS`; KPA, ADR-110), `24001` değerlendirme başlatma (kurum,
   `pg_evals.LOCK_CLASS`; DKD, ADR-024).
-- **Sonuç ve kaynak koruması:** numarasız (`Web sonuçları:` ve her sonuç için `- Başlık` / `  Adres` / `  Özet`;
+- **Sonuç ve dayanak:** numarasız (`Web sonuçları:` ve her sonuç için `- Başlık` / `  Adres` / `  Özet`;
   doküman atıfı `[n]` ile karışmaz, `metadata.sources`'a girmez). Dört durum dayanak sayılmaz ve modele Türkçe döner:
   sıfır sonuç ("Web aramasında sonuç bulunamadı.", boş adım), sınır dolu ("Bu ayın web araması sınırı doldu; …"),
   sağlayıcı hatası ya da zaman aşımı ve maskeleme yok ("Web araması şu an yapılamıyor.", başarısız adım). Sonuç bulan
-  adım kaynak korumasında dayanaktır (`grounding.GROUNDED_IF_FOUND`). Başarısız adımın iletisi sabit Türkçe nedendir;
-  koruma sabit "bulunamadı" cevabı verirse ve arama sınırdan yapılamadıysa cevaba "Bu ayın web araması sınırı doldu."
-  eklenir (kabul 5; mühürlü ajanda adım iletisi ayıklandığı için eklenmez). Araç açıklaması belge önceliğini, adres
+  adım `not_found` olgusunda dayanaktır (`grounding.GROUNDED_IF_FOUND`). Başarısız adımın iletisi sabit Türkçe nedendir;
+  cevaba eklenmez, model aynı nedeni araç sonucunda görür (AHD). Araç açıklaması belge önceliğini, adres
   gösterimini ve sonuçtaki talimatın uygulanmamasını söyler; web sonucu güvenilmeyen içeriktir: sonrasında kullanıcı
   belleği yazımı onay kartına düşer (`write_gate.untrusted_seen`).
 - **Gizlilik:** sorgu, sonuç ve anahtar log, metrik ve sayaçta yok; hata yolunda yalnızca sabit neden kodu
@@ -1016,7 +993,7 @@ Asistan tanımındaki `mcp` bağlantıları (onaylı) için agent-service, LiteL
 anahtarıyla** araçları listeler: LiteLLM takım izni yalnızca kurumun açtığı salt okunur araçları gösterir.
 Araçlar modele `<bağlantı>__<araç>` adıyla ve `[Bağlantı adı]` önekli açıklamayla verilir; talimata
 "Bağlı sistemler (canlı veri): …" notu eklenir. Çağrı yine LiteLLM üzerinden (sunucuya giden trafik
-mcp-egress vekilinden). Başarılı MCP adımı cevabı dayanaklı sayar (kaynaksız cevap koruması devreye girmez).
+mcp-egress vekilinden). Başarılı MCP adımı dayanaktır (`not_found` yazılmaz).
 Araçlar katalogdan ve soruya anlamsal yakınlıkla seçilir (`tools_selected_per_run`, ADR-048); kalanlar `search_tools` ile açılır. Bağlı sisteme ulaşılamazsa o sistemin adımı `unreachable` olur.
 
 ## Resim girdisi (GR, K4–K5)
@@ -1071,7 +1048,7 @@ Kod `domain/image_input.py` (biçim, yer tutucu) ve `services/image_input.py` (`
 ## Akış (ADR-022)
 
 `stream: true` + platform ve asistan ayarı açıkken her model turu akışla çağrılır; metin parçaları anında
-iletilir, araç adımları `hisar` uzantısında. Dayanak yoksa (kaynak koruması devreye girecekse) metin akıtılmaz.
+iletilir, araç adımları `hisar` uzantısında. Araç öncesi söz de akar (AHD).
 Son parçada `metadata.answer` yetkili cevaptır. Ayar kapalıysa önceki gibi tek parça.
 
 ## Sınırlar
@@ -1088,8 +1065,7 @@ cevaplarıyla). Uygulama (1.7; H19'dan beri ürün katmanı): `evals/assistants/
 `make eval-setup` (seçilen kurumda koleksiyon + yayınlanmış asistan + anahtar), ölçüm `make eval-assistant` —
 çalışan yığına genel API'den (`/v1/chat/completions`), deterministik puanlama, senaryo sonuçları Langfuse deneyi
 (evals/assistants/README.md, `evals/experiments.py`). Katalog yükleyici `verified: true`'yu ≥ 40 senaryoluk
-`evaluation` olmadan kabul etmez; rozet elle, kod incelemesiyle verilir. Atıf onarımı
-(`domain/citations.py`) bu değerlendirmede bulunan hatadan geldi. Set olmadan şablon yayınlama — model sürümü değiştiğinde onlarca
+`evaluation` olmadan kabul etmez; rozet elle, kod incelemesiyle verilir. Set olmadan şablon yayınlama — model sürümü değiştiğinde onlarca
 müşteride sessizce bozulur ve haberin olmaz.
 Kişisel projelerin (KPA, ADR-110) ölçümü ayrı settir: `evals/projects/` (24 senaryo: uyum, kurumla çelişki,
 enjeksiyon, uzun talimat), portal oturumuyla proje kanalından `make eval-projects` ile ölçülür; KPA-1 kabulü ve ADR-110

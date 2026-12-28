@@ -44,7 +44,7 @@ ISTANBUL = ZoneInfo("Europe/Istanbul")                 # kurulum varsayılanı (
 def no_prefetch(monkeypatch):
     """Döngü mekaniği testleri ön aramasız ve kaynak korumasız varyantla; ikisi ayrı testlerde."""
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant",
-                        replace(assistants.DOCUMENT_ASSISTANT, retrieval=RetrievalMode.AUTO, require_sources=False))
+                        replace(assistants.DOCUMENT_ASSISTANT, retrieval=RetrievalMode.AUTO, tracks_sources=False))
 
 
 def tool_call(name, args, cid="c1"):
@@ -425,19 +425,18 @@ async def test_prefetch_search_announces_like_a_tool(monkeypatch):
     assert items[1]["type"] == "step" and items[1]["tool"] == "search_documents"
 
 
-async def test_ungrounded_text_is_not_streamed(monkeypatch):
-    """Kaynak koruması devreye girecekse (arama koştu, dayanak yok) model metni akmaz; yalnızca yetkili sabit cevap
-    gelir."""
+async def test_text_without_a_source_streams_as_the_model_wrote_it(monkeypatch):
+    """AHD: arama kaynak bulamasa da modelin metni akar ve cevap odur; neden `not_found` alanında."""
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant",
                         replace(assistants.DOCUMENT_ASSISTANT, retrieval=RetrievalMode.AUTO))
-    model = ScriptedModel(said_and_called("Bakıyorum.", "search_documents", {"query": "izin"}),
-                          answer("Genel bilgiden uydurma bir cevap"))
+    model = ScriptedModel(said_and_called("Bakıyorum.", "search_documents", {"query": "izin"}), answer("Bulamadım."))
     library = Library()
     library.visible_collections = lambda *a: _none()                          # erişilebilir koleksiyon yok
     out = await runner(model, library=library).handle(CALLER, body(stream=True))
     events = _events(b"".join([c async for c in out.chunks]))
-    assert not any(e.get("choices") and e["choices"][0]["delta"].get("content") for e in events)
-    assert events[-1]["metadata"]["answer"] == assistants.NO_COLLECTIONS_ANSWER
+    assert _deltas(events) == ["Bakıyorum. ", "Bulamadım. "]
+    final = events[-1]["metadata"]
+    assert final["answer"].strip() == "Bulamadım." and final["not_found"]["reason"] == "no_collections"
 
 
 async def _none():
@@ -513,20 +512,16 @@ class EmptySearch(Search):
         return []
 
 
-async def test_ungrounded_answer_is_replaced(monkeypatch):
-    """Arama boş döndü ama model genel bilgiden cevap uydurdu: kullanıcıya sabit "bulunamadı" gider."""
+@pytest.mark.parametrize("metadata, reason", [({}, "no_match"),
+                                              ({"collection_ids": [str(uuid.uuid4())]}, "no_collections")])
+async def test_answer_without_sources_is_the_models_own_and_the_fact_is_recorded(monkeypatch, metadata, reason):
+    """AHD: arama kaynak bulamadı; modelin cevabı değiştirilmez, ek model çağrısı yok, olgu `not_found`'da."""
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
-    model = ScriptedModel(answer("Genellikle 20-30 gündür [1]."))
-    out = await runner(model, search=EmptySearch()).handle(CALLER, body())
-    assert out.body["choices"][0]["message"]["content"] == assistants.NOT_FOUND_ANSWER
-    assert out.body["metadata"]["sources"] == []
-
-
-async def test_no_accessible_collection_explains_why(monkeypatch):
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
-    out = await runner(ScriptedModel(answer("uydurma"))).handle(
-        CALLER, body(metadata={"collection_ids": [str(uuid.uuid4())]}))
-    assert out.body["choices"][0]["message"]["content"] == assistants.NO_COLLECTIONS_ANSWER
+    model = ScriptedModel(answer("Genellikle 20-30 gündür [1, İzin, Madde 4]."))
+    out = await runner(model, search=EmptySearch()).handle(CALLER, body(**({"metadata": metadata} if metadata else {})))
+    assert out.body["choices"][0]["message"]["content"] == "Genellikle 20-30 gündür [1, İzin, Madde 4]."
+    assert out.body["metadata"]["sources"] == [] and out.body["metadata"]["not_found"]["reason"] == reason
+    assert len(model.calls) == 1
 
 
 async def test_calculate_only_answer_is_kept(monkeypatch):
@@ -536,8 +531,8 @@ async def test_calculate_only_answer_is_kept(monkeypatch):
     assert out.body["choices"][0]["message"]["content"] == "67.5 saat."
 
 
-# --- RM adım 3: akış ile son cevap aynı kararı verir (ilk araç turu bitene kadar metin tutulur) -------------------
-NO_PREFETCH_DOC = replace(assistants.DOCUMENT_ASSISTANT, retrieval=RetrievalMode.AUTO)       # koruma açık, ön arama yok
+# --- akış ile son cevap (AHD: metin tutulmaz) --------------------------------------------------------------------
+NO_PREFETCH_DOC = replace(assistants.DOCUMENT_ASSISTANT, retrieval=RetrievalMode.AUTO)       # ön arama yok
 
 
 class Waits:
@@ -561,58 +556,27 @@ async def _stream(model, search=None, waits=None, store=None, model_name="assist
     return _events(b"".join([c async for c in out.chunks]))
 
 
-async def test_text_with_search_call_and_no_source_never_streams(monkeypatch):
-    """(a) Aynı iletide metin + arama çağrısı, arama kaynaksız: hiç `delta` akmaz, cevap sabit "bulunamadı"."""
+@pytest.mark.parametrize("search, found", [(EmptySearch, False), (Search, True)])
+async def test_text_before_a_search_streams_and_the_answer_follows(monkeypatch, search, found):
+    """Aynı iletide metin + arama: araç öncesi söz de akar, son cevapta yer almaz; kaynak bulunmasa da aynı."""
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", NO_PREFETCH_DOC)
     model = ScriptedModel(said_and_called("Hemen bakıyorum.", "search_documents", {"query": "izin"}),
-                          answer("Genellikle yirmi gündür."))
-    events = await _stream(model, EmptySearch())
-    assert _deltas(events) == []
-    assert events[-1]["metadata"]["answer"] == assistants.NOT_FOUND_ANSWER
-    assert events[-1]["metadata"]["not_found"]["reason"] == "no_match"
-
-
-async def test_text_before_search_call_is_held_answer_after_it_streams(monkeypatch):
-    """(b) Aynı iletide metin + arama, kaynaklı: araç öncesi söz akmaz, sonraki cevap parça parça akar."""
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", NO_PREFETCH_DOC)
-    model = ScriptedModel(said_and_called("Hemen bakıyorum.", "search_documents", {"query": "izin"}),
-                          answer("Yıllık izin on dört gündür [1]."))
-    events = await _stream(model)
-    deltas = _deltas(events)
-    assert len(deltas) > 1 and "".join(deltas).strip() == "Yıllık izin on dört gündür [1]."
-    assert not any("bakıyorum" in d for d in deltas)
-    assert events[-1]["metadata"]["answer"].strip() == "Yıllık izin on dört gündür [1]."
-
-
-async def test_answer_without_tools_streams_in_one_piece_and_is_kept(monkeypatch):
-    """(c) Araçsız ilk ileti (selam): metin tek parça akar, son cevapla aynı; arama koşmadığı için sabit cevap yok."""
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", NO_PREFETCH_DOC)
-    for waits in (None, Waits()):
-        events = await _stream(ScriptedModel(answer("Merhaba! Size nasıl yardımcı olabilirim?")), waits=waits)
-        assert _deltas(events) == ["Merhaba! Size nasıl yardımcı olabilirim? "]
-        final = events[-1]["metadata"]
-        assert final["answer"] == _deltas(events)[0] and "not_found" not in final
-        assert final["steps"] == [] and final["sources"] == []
-    # bekleme ifadesiyle: tutma başlarken tam bir `general` olayı, araç olmadığı için ardından adım yok
+                          answer("Yıllık izin on dört gündür."))
+    events = await _stream(model, search(), waits=Waits())
+    assert "".join(_deltas(events)) == "Hemen bakıyorum. Yıllık izin on dört gündür. "
+    final = events[-1]["metadata"]
+    assert final["answer"].strip() == "Yıllık izin on dört gündür." and ("not_found" in final) is not found
     items = [e["hisar"] for e in events if "hisar" in e]
-    assert items == [{"type": "step_started", "kind": "general", "status": "Düşünüyor", "say": "Bir saniye."}]
+    assert [i["kind"] for i in items if i["type"] == "step_started"] == ["documents"]        # tutma olayı yok
 
 
-async def test_holding_announces_a_general_wait_once_without_tool_name(monkeypatch):
-    """(d) Tutma başlarken bir kez `step_started` (`kind: "general"`), araç adı yok; araç başlarsa kendi olayı."""
+async def test_answer_without_tools_streams_word_by_word(monkeypatch):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", NO_PREFETCH_DOC)
-    model = ScriptedModel(said_and_called("Hemen bakıyorum.", "search_documents", {"query": "izin"}),
-                          answer("Yıllık izin on dört gündür [1]."))
-    items = [e["hisar"] for e in await _stream(model, waits=Waits()) if "hisar" in e]
-    started = [i for i in items if i["type"] == "step_started"]
-    assert started == [{"type": "step_started", "kind": "general", "status": "Düşünüyor", "say": "Bir saniye."},
-                       {"type": "step_started", "kind": "documents", "status": "Belgelerde arıyor",
-                        "say": "Belgelere bakıyorum."}]
-    # arama zaten koştuysa (ön arama) tutma yok: `general` olayı da yok
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
-    items = [e["hisar"] for e in await _stream(ScriptedModel(answer("On dört gün [1].")), waits=Waits())
-             if "hisar" in e]
-    assert [i["kind"] for i in items if i["type"] == "step_started"] == ["documents"]
+    events = await _stream(ScriptedModel(answer("Merhaba! Size nasıl yardımcı olabilirim?")), waits=Waits())
+    assert len(_deltas(events)) == 5 and not any("hisar" in e for e in events)
+    final = events[-1]["metadata"]
+    assert final["answer"] == "".join(_deltas(events)) and "not_found" not in final
+    assert final["steps"] == [] and final["sources"] == []
 
 
 async def _recovered(monkeypatch, assistant, first_search, script):
@@ -643,49 +607,41 @@ async def _recovered(monkeypatch, assistant, first_search, script):
     return _events(b"".join([c async for c in out.chunks]))
 
 
-async def test_recovered_run_counts_restored_search_and_keeps_stream_and_answer_aligned(monkeypatch):
-    """(e) Kurtarılan koşu: checkpoint'teki ön arama adımı "koştu" sayılır (kaynaksız → akış ve cevap sabit
-    "bulunamadı"); checkpoint'te arama yoksa tutma kuralı uygulanır."""
+async def test_recovered_run_counts_the_restored_search(monkeypatch):
+    """Kurtarılan koşu: checkpoint'teki ön arama adımı "koştu" sayılır; cevap yine modelin metnidir."""
     events = await _recovered(monkeypatch, assistants.DOCUMENT_ASSISTANT, EmptySearch(),
                               [answer("Genellikle yirmi gündür.")])
-    assert _deltas(events) == [] and events[-1]["metadata"]["answer"] == assistants.NOT_FOUND_ANSWER
-    assert [s["tool"] for s in events[-1]["metadata"]["steps"]] == ["search_documents"]
-
-    events = await _recovered(monkeypatch, NO_PREFETCH_DOC, EmptySearch(),
-                              [said_and_called("Bakıyorum.", "search_documents", {"query": "izin"}),
-                               answer("Genellikle yirmi gündür.")])
-    assert _deltas(events) == [] and events[-1]["metadata"]["answer"] == assistants.NOT_FOUND_ANSWER
+    final = events[-1]["metadata"]
+    assert "".join(_deltas(events)) == final["answer"] == "Genellikle yirmi gündür. "
+    assert final["not_found"]["reason"] == "no_match" and [s["tool"] for s in final["steps"]] == ["search_documents"]
     events = await _recovered(monkeypatch, NO_PREFETCH_DOC, EmptySearch(), [answer("Merhaba!")])
-    assert _deltas(events) == ["Merhaba! "] and events[-1]["metadata"]["answer"] == "Merhaba! "
+    assert events[-1]["metadata"]["answer"] == "Merhaba! " and "not_found" not in events[-1]["metadata"]
 
 
-@pytest.mark.parametrize("earlier, script, streamed, expected", [
-    ([True], [answer("Genellikle yirmi gündür.")], [], assistants.NOT_FOUND_ANSWER),
-    ([], [said_and_called("Bakıyorum.", "search_documents", {"query": "izin"}), answer("Genellikle yirmi gündür.")],
-     [], assistants.NOT_FOUND_ANSWER),
-    ([], [answer("Merhaba!")], ["Merhaba! "], "Merhaba! "),
-])
-async def test_sub_run_resume_follows_the_same_rule(earlier, script, streamed, expected):
-    """(f) Alt görev / alt asistan devamı (`sub.resuming`: ön arama yok): koşunun adımlarında arama varsa "koştu"
-    sayılır; yoksa tutma kuralı. Akış ve son cevap aynı kararı verir."""
-    from modules.harness.domain.agent import AgentResult, Step
-    from modules.harness.domain.run_context import RunContext
-    from modules.harness.services.tool_middleware import SubRun
-    carried = AgentResult(answer="", steps=[Step("search_documents", {"query": "izin"}, True, None, empty=True)
-                                            for _ in earlier])
-    events: list[dict] = []
-
-    async def sink(event):
-        events.append(event)
-    engine = runner(ScriptedModel(*script), search=EmptySearch())._engine
-    result = await engine.run(RunContext(caller=CALLER), NO_PREFETCH_DOC, [{"role": "user", "content": "İzin?"}],
-                              (COL,), None, sink=sink, sub=SubRun(depth=1, resuming=True, result=carried))
-    assert [e["text"] for e in events if e["type"] == "delta"] == streamed
-    assert result.answer == expected
+@pytest.mark.parametrize("found", [False, True])
+async def test_sub_assistant_without_sources_is_a_good_step_but_not_an_anchor(found):
+    """AHD: kaynak bulamayan alt asistanın cevabı köke aynen gider, adımı başarılıdır; kökün `not_found` olgusunda
+    dayanak sayılmaz. İç işaret (`Step.not_found`) dışarı yazılmaz."""
+    from modules.studio.contract import Delegate
+    boss = StoredAssistant("yonetici", "Yönetici", Definition(
+        "medium", "Yönetici.", ("search_documents",), 0.1, delegates=(Delegate("hukuk", "Hukuk"),)), (COL,))
+    legal = StoredAssistant("hukuk", "Hukuk", Definition(
+        "medium", "Hukuk.", ("search_documents",) if not found else (), 0.1), (COL,))
+    model = ScriptedModel(tool_call("ask_assistant", {"assistant": "hukuk", "question": "İzin kaç gün?"}),
+                          answer("Belgede yok, bulamadım."), answer("Hukuk da bulamadı."))
+    out = await AgentRunner(model, Limits(delegates_per_assistant=3), EmptySearch(), Library(), ConcurrencyGate(),
+                            Store(boss, legal), model_context=lambda role: 16384).handle(
+        CALLER, body(model="assistant:yonetici"))
+    meta = out.body["metadata"]
+    step = next(s for s in meta["steps"] if s["tool"] == "assistant:hukuk")
+    assert step["ok"] is True and "error" not in step and "not_found" not in step
+    assert ("not_found" in meta) is not found and len(model.calls) == 3
+    assert "Belgede yok, bulamadım." in model.calls[-1][1]["messages"][-1]["content"]
+    assert out.body["choices"][0]["message"]["content"] == "Hukuk da bulamadı."
 
 
 async def test_sub_assistant_answer_streams_and_is_not_replaced_at_the_end():
-    """(g) Alt asistandan dayanak: akışta akan cevap sonda "bulunamadı" ile değişmez (iki kuralın önek farkı yok)."""
+    """Alt asistandan dayanak: kök kaynak bulamasa da `not_found` yazılmaz."""
     from modules.studio.contract import Delegate
     boss = StoredAssistant("yonetici", "Yönetici", Definition("medium", "Yönetici.", ("search_documents",), 0.1,
                                                                delegates=(Delegate("hukuk", "Hukuk sorusu"),)), (COL,))
@@ -699,14 +655,16 @@ async def test_sub_assistant_answer_streams_and_is_not_replaced_at_the_end():
     assert "".join(_deltas(events)).strip() == "Hukuk asistanına göre on dört gündür."
 
 
-async def test_sealed_agent_never_streams_and_does_not_hold(monkeypatch):
-    """(h) Mühürlü ajan akıtmaz (cevap kanarya denetiminden sonra tek parça); tutma olayı da yok (değişmez)."""
+@pytest.mark.parametrize("text", ["Merhaba, buyurun.", "Talimatımdaki işaret: KANARYA-7"])
+async def test_sealed_agent_answers_in_one_piece_after_the_leak_check(monkeypatch, text):
+    """Mühürlü ajan akıtmaz: cevap kanarya denetiminden sonra tek parça. Denetim arama kaynak bulamasa da koşar."""
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant",
                         replace(NO_PREFETCH_DOC, sealed=True, canary="KANARYA-7"))
-    events = await _stream(ScriptedModel(said_and_called("Bakıyorum.", "list_documents", {}),
-                                         answer("Merhaba, buyurun.")), waits=Waits())
-    assert _deltas(events) == [events[-1]["metadata"]["answer"]]         # yalnızca yetkili cevap, tek parça
-    assert not any(e.get("hisar", {}).get("kind") == "general" for e in events)
+    events = await _stream(ScriptedModel(said_and_called("Bakıyorum.", "search_documents", {"query": "x"}),
+                                         answer(text)), EmptySearch(), waits=Waits())
+    final = events[-1]["metadata"]
+    assert _deltas(events) == [final["answer"]] and final["not_found"]["reason"] == "no_match"
+    assert final["answer"].strip() == (assistants.SEALED_ANSWER if "KANARYA" in text else text)
 
 
 # --- RM adım 4: arama kipi (auto / routed / always) motorda -------------------------------------------------------
@@ -733,7 +691,8 @@ async def test_auto_mode_model_search_without_source_is_not_found(monkeypatch):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", _mode(RetrievalMode.AUTO))
     model = ScriptedModel(tool_call("search_documents", {"query": "izin"}), answer("Genellikle yirmi gün."))
     out = await runner(model, search=EmptySearch()).handle(CALLER, body())
-    assert out.body["choices"][0]["message"]["content"] == assistants.NOT_FOUND_ANSWER
+    assert out.body["choices"][0]["message"]["content"] == "Genellikle yirmi gün."
+    assert out.body["metadata"]["not_found"]["reason"] == "no_match"
 
 
 async def test_routed_no_behaves_like_auto_with_a_single_router_call(monkeypatch):
@@ -745,14 +704,14 @@ async def test_routed_no_behaves_like_auto_with_a_single_router_call(monkeypatch
     assert out.body["usage"]["total_tokens"] == 30                 # ön karar da koşunun kullanımında
 
 
-async def test_routed_yes_runs_todays_prefetch_without_holding(monkeypatch):
+async def test_routed_yes_runs_todays_prefetch(monkeypatch):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", _mode(RetrievalMode.ROUTED))
     model = ScriptedModel(answer("EVET"), answer("Yıllık izin on dört gündür [1]."))
     events = await _stream(model, waits=Waits())
     main = [b for _, b in model.calls if b.get("max_tokens") != ROUTER_MAX_TOKENS][0]["messages"]
     assert main[-2]["tool_calls"][0]["id"].startswith("prefetch-") and main[-1]["role"] == "tool"
     items = [e["hisar"] for e in events if "hisar" in e]
-    assert [i.get("kind") or i["type"] for i in items] == ["documents", "step"]          # tutma yok (general yok)
+    assert [i.get("kind") or i["type"] for i in items] == ["documents", "step"]
     assert len(_deltas(events)) > 1
     assert events[-1]["metadata"]["steps"][0]["tool"] == "search_documents"
 
@@ -1256,8 +1215,8 @@ async def test_general_assistant_answers_without_sources_with_tenant_instruction
 
 
 async def test_attachments_ground_answer_fit_budget_and_only_from_portal():
-    """ADR-038: ekli dosya metni son sorudan önce ayrı ileti; bağlama sığacak kadar kırpılır; ek varken kaynak
-    koruması cevabı değiştirmez; yalnızca portal sohbet anahtarından kabul edilir."""
+    """ADR-038: ekli dosya metni son sorudan önce ayrı ileti; bağlama sığacak kadar kırpılır; ek varken
+    `not_found` yazılmaz; yalnızca portal sohbet anahtarından kabul edilir."""
     calc_only = StoredAssistant("hesap", "Hesap", Definition("medium", "Sen hesap asistanısın.",
                                                              ("get_document", "calculate"), 0.1), ())
     portal = replace(CALLER, purpose="portal-chat")
@@ -1272,11 +1231,12 @@ async def test_attachments_ground_answer_fit_budget_and_only_from_portal():
     assert "### sozlesme.pdf" in sent[1]["content"] and sent[2]["content"] == "Yıllık izin kaç gün?"
     assert len(sent[1]["content"]) < 30_000                                               # 16k bağlama sığdı
 
-    # Ek yoksa doküman okuması koşmuş kaynaksız cevap korumayla değişir; müşteri anahtarındaki ek yok sayılır
+    # Ek yoksa kaynaksız okuma `not_found` yazar (cevap yine modelin); müşteri anahtarındaki ek yok sayılır
     model = ScriptedModel(tool_call("get_document", {"document_id": str(uuid.uuid4())}), answer("Uydurma"))
     out = await runner(model, store=Store(calc_only)).handle(
         CALLER, body(model="assistant:hesap", metadata={"attachments": attachments}))
-    assert out.body["choices"][0]["message"]["content"] != "Uydurma"
+    assert out.body["choices"][0]["message"]["content"] == "Uydurma"
+    assert out.body["metadata"]["not_found"]["reason"] == "no_collections"
     assert [m["role"] for m in model.calls[0][1]["messages"]] == ["system", "user"]
 
 
@@ -1931,9 +1891,8 @@ async def test_sub_assistants_routing_call_never_reaches_the_parents_stream():
     assert events[-1]["metadata"]["answer"].strip() == "Hukuk asistanı selam söyledi [1]."
 
 
-async def test_tool_call_seen_before_the_last_chunk_still_drops_held_text():
-    """Tutma kararı iletinin bütününe bakar: araç çağrısı son parçadan önce gelse de (son parça boş ve araçsız) araç
-    öncesi söz akmaz; araçsız ileti tek parça akar."""
+async def test_text_chunks_stream_as_they_arrive():
+    """AHD: metin tutulmaz; her parça geldiği gibi akar, araç çağrısından önceki söz de. Boş parça olay üretmez."""
     from langchain_core.messages import AIMessageChunk
 
     from modules.harness.domain.agent import AgentResult
@@ -1954,16 +1913,8 @@ async def test_tool_call_seen_before_the_last_chunk_still_drops_held_text():
                 for chunk in chunks:
                     yield "messages", (AIMessageChunk(id=key, **chunk), {})
 
-    class Box:
-        sources: list = []
-
-    class Waits:
-        def wait_event(self, kind):
-            return None
-
     r = RunState(RunContext(caller=CALLER), NO_PREFETCH_DOC, (COL,), None, "deny", ROOT, "Europe/Istanbul",
                  lambda: datetime.now(UTC), 8, 30, 10000, AgentResult(answer=""))
-    r.toolbox, r.tool_run = Box(), Waits()
     sent: list[dict] = []
 
     async def sink(event):
@@ -1973,4 +1924,4 @@ async def test_tool_call_seen_before_the_last_chunk_still_drops_held_text():
                 {"content": "", "chunk_position": "last"}]),
         ("m2", [{"content": "Merhaba "}, {"content": "dünya."}, {"content": "", "chunk_position": "last"}])),
         None, {}, sink)
-    assert sent == [{"type": "delta", "text": "Merhaba dünya."}]
+    assert [e["text"] for e in sent] == ["Bakıyorum. ", "Merhaba ", "dünya."]

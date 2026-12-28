@@ -25,12 +25,10 @@ from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.browser import HINT as BROWSER_HINT
 from modules.harness.domain.browser import PAGE_CLEARED, READ_ONLY_HINT, SCHEMAS
 from modules.harness.domain.file_quota import FileQuota
-from modules.harness.domain.grounding import undecided, ungrounded
 from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.prompt import VOICE_HINT
 from modules.harness.domain.run_context import RunContext
-from modules.harness.domain.wait import GENERAL_WAIT
 from modules.harness.services.harness import Layer
 from modules.harness.services.plan_view import RunStart
 from modules.harness.services.tool_middleware import SubRun
@@ -154,8 +152,6 @@ class RunState:
     recovered: bool = False
     tool_run: Any = None
     model: Any = None
-    prefetched: bool = False            # ön aramayı ajan yaptı (adım modelin kendi aramasından ayırt edilmez)
-    needs_documents: bool = True        # kaynak koruması uygulanır; yalnızca always ön kontrolü yanlışa çevirir (AKK)
     turn_tokens: int = 0                # ön aramalı turun boyu (soru + çağrı + sonuç): özetin kalan kısmı (KSD2 K1)
     started: float = field(default_factory=time.monotonic)   # koşunun başı (planın süresi oturum ömrüyle kırpılır)
     run_start: Callable[[], Awaitable[RunStart]] | None = None     # koşunun başı (özet konuşmayı sildiyse; GNS)
@@ -167,16 +163,6 @@ class RunState:
         """Bağlam bütçesi (ADR-032): modele giden girdinin en büyüğü (konuşma + sabit kısım)."""
         self.result.context_tokens = max(self.result.context_tokens, used + self.fixed)
 
-    def grounded(self) -> bool:
-        """Akışın kaynak koruması, son cevapla aynı kural (`domain/grounding.py`)."""
-        return not ungrounded(self.assistant, self.result.steps, self.toolbox.sources, attached=self.attached,
-                              decided=self.result.decision is not None, needs_documents=self.needs_documents)
-
-    def holds_text(self) -> bool:
-        """Koruma henüz karar veremez (doküman okuma aracı var, arama koşmadı): ileti bitene kadar metin tutulur."""
-        return undecided(self.assistant, self.result.steps, self.toolbox.sources, attached=self.attached,
-                         decided=self.result.decision is not None)
-
 
 def durable_writes(r: RunState) -> dict[str, Any]:
     """Arka plan koşusunda checkpoint sonraki adımdan önce yazılır (CY; LangGraph `durability`, varsayılanı beklemez):
@@ -185,16 +171,8 @@ def durable_writes(r: RunState) -> dict[str, Any]:
 
 
 async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[str, Any], sink: Sink) -> dict[str, Any]:
-    """Akışlı koşu: değerler son durum, özel olaylar araç adımı, metin parçaları dayanak varsa (kaynak koruması).
-
-    İlk araç turu bitene kadar metin tutulur (RM): arama henüz koşmadıysa iletinin metni ileti bitene kadar (çerçevenin
-    `chunk_position="last"` parçası) bekler. İletinin herhangi bir parçasında araç çağrısı görüldüyse metin akmaz
-    (cevap değil, araç öncesi söz; arama kaynaksız dönerse sabit cevap gelir); araçsız biten ileti tek parça akar.
-    Tutma başlarken bir kez `general` bekleme olayı. Böylece akış ile son cevap (`finish_answer`) aynı kararı verir;
-    kurtarılan koşu ve alt görev devamı da aynı kurala girer (koşunun kendi adımları, geri yüklenenler dahil)."""
+    """Akışlı koşu: değerler son durum, özel olaylar araç adımı, metin parçaları geldiği gibi (araç öncesi söz de)."""
     final: dict[str, Any] = {}
-    held: dict[str, tuple[list[str], bool]] = {}     # ileti kimliği → (tutulan metin, araç çağrısı görüldü)
-    announced = False
     async for mode, payload in agent.astream(graph_input, config=config, context=r.ctx,
                                              stream_mode=["messages", "values", "custom"], **durable_writes(r)):
         if mode == "values":
@@ -209,24 +187,8 @@ async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[s
         # cevap kanarya denetiminden sonra tek parça gider (MP adım 5)
         if info.get("lc_source") in QUIET_SOURCES or not isinstance(chunk, AIMessageChunk) or r.assistant.canary:
             continue
-        key, text = chunk.id or "", chunk.content if isinstance(chunk.content, str) else ""
-        calls = bool(chunk.tool_call_chunks)
-        if key in held or ((text or calls) and r.holds_text()):
-            if text and not announced:
-                announced = True
-                if (event := r.tool_run.wait_event(GENERAL_WAIT)) is not None:
-                    await sink(event)
-            parts, tooled = held.get(key, ([], False))
-            held[key] = ([*parts, text] if text else parts, tooled or calls)   # araç iletinin herhangi bir parçasında
-            if chunk.chunk_position == "last":
-                parts, tooled = held.pop(key)
-                said = "".join(parts)
-                if said and not tooled and r.grounded():
-                    await sink({"type": "delta", "text": said})
-            continue
-        # Kaynak koruması devreye girecekse (arama koştu, dayanak yok) metin akıtılmaz: yerine sabit cevap gelir
-        if text and r.grounded():
-            await sink({"type": "delta", "text": text})
+        if isinstance(chunk.content, str) and chunk.content:
+            await sink({"type": "delta", "text": chunk.content})
     return final
 
 

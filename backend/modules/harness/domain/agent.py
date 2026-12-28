@@ -33,6 +33,7 @@ class Step(ChatStep):
 
     children: tuple[Step, ...] = ()   # alanın yeri sohbet adımındaki gibi; tip harness adımı
     auto: bool = False            # görev kendisi yaptı: kurala uyan onaysız yazma (OT O3, kademe 3)
+    not_found: bool = False       # alt asistan kaynak bulamadı: kökün olgusunda dayanak değil; dışarı yazılmaz
 
 
 @dataclass(frozen=True)

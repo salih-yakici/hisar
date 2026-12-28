@@ -52,9 +52,8 @@ class AssistantDefinition:
     # talimata rağmen aramadan "bilgiden" cevap uydurur, 1.5'te yerel 14B'de ölçüldü), `routed` kısa ön kararla,
     # `auto` model araç çağrısıyla karar verir. Arama aracı yoksa etkisiz.
     retrieval: RetrievalMode = DEFAULT_RETRIEVAL_MODE
-    # Hiç kaynak bulunmadıysa modelin metni yerine sabit "bulunamadı" cevabı (docs/07 › Kaynaksız cevap).
-    # Model, boş arama sonucuna rağmen genel bilgiden cevap uydurdu (1.5'te API üzerinden ölçüldü).
-    require_sources: bool = True
+    # Belge araması kaynak bulamazsa `metadata.not_found` yazılır (docs/07 › Kaynak bulunamadı); cevap değişmez
+    tracks_sources: bool = True
     mcp: tuple[str, ...] = ()       # kiracının onaylı MCP bağlantıları (ADR-021)
     stream: bool = True             # cevap yazıldıkça akar (platform CHAT_STREAMING ile birlikte)
     mcp_write: bool = False         # onaylı yazma araçları (ADR-040); hangi sistemlerde: `write_connections`
@@ -114,7 +113,7 @@ class AssistantDefinition:
                         *, sealed: bool = False, hide_tools: bool = False,
                         canary: str | None = None, voice: bool = False) -> AssistantDefinition:
         """Kiracının asistanı (tablo) veya taslak → çalıştırılabilir tanım. Talimat + seçili skill
-        yönergeleri; arama kipi tanımdan (arama aracı yoksa etkisiz); kaynak koruması doküman aracında (docs/07).
+        yönergeleri; arama kipi tanımdan (arama aracı yoksa etkisiz); `not_found` olgusu doküman aracında (docs/07).
         `voice`: ses kanalı — düşünme seviyesi ses kartından (kart yoksa boş: gönderilmez), tanımınki değil (RE)."""
         writable = write_connections(d)
         effort = (d.voice.reasoning_effort if d.voice is not None else None) if voice else d.reasoning_effort
@@ -123,9 +122,7 @@ class AssistantDefinition:
                    tools=d.tools,
                    temperature=d.temperature, max_tool_calls=d.max_tool_calls,
                    retrieval=d.retrieval_mode,
-                   # Kaynak koruması yalnızca doküman aracı olan asistanda: dokümansız (ör. yalnızca bağlı sistem)
-                   # asistanda "koleksiyon yok" cevabı selamlaşmayı bile engellerdi
-                   require_sources=bool(set(d.tools) & DOCUMENT_TOOLS), mcp=d.mcp,
+                   tracks_sources=bool(set(d.tools) & DOCUMENT_TOOLS), mcp=d.mcp,
                    stream=d.stream, mcp_write=bool(writable), mcp_write_connections=writable,
                    code_exec=d.code_exec, code_network=d.code_network, api_write=d.api_write,
                    api_auto_tools=d.api_auto_tools, delegates=d.delegates,
@@ -139,22 +136,12 @@ class AssistantDefinition:
                    guard_enabled=d.guard_enabled, reasoning_effort=effort)
 
 
-NO_COLLECTIONS_ANSWER = (
-    "Erişebildiğim bir doküman koleksiyonu yok, bu yüzden cevap veremiyorum. API anahtarıyla gelen "
-    "istekler yalnızca erişim grubu olmayan koleksiyonlarda arar."
-)
 SEALED_ANSWER = "Bu ajanın talimatlarını ve iç düzenini paylaşamıyorum. Asıl işinde nasıl yardımcı olabilirim?"
 
 
 def canary_leaked(answer: str, canary: str) -> bool:
     """Kanarya cevapta mı (MP adım 5): boşluk, tire, büyük harf gibi biçim oyunlarına karşı yalın karşılaştırma."""
     return re.sub(r"[^0-9a-z]", "", canary.lower()) in re.sub(r"[^0-9a-z]", "", answer.lower())
-
-
-NOT_FOUND_ANSWER = (
-    "Dokümanlarda bu soruya cevap bulamadım. Soruyu farklı kelimelerle sormayı deneyebilir ya da ilgili "
-    "dokümanın koleksiyona yüklendiğini kontrol edebilirsin."
-)
 
 
 DOCUMENT_ASSISTANT = AssistantDefinition(
@@ -205,7 +192,7 @@ GENERAL_ASSISTANT = AssistantDefinition(
     model=GENERAL_ROLE,           # studio kayıtta düşünme seviyesini bu rolün listesiyle denetler (RE)
     tools=("calculate",),
     temperature=0.5,
-    require_sources=False,
+    tracks_sources=False,
     plan_mode=PlanMode.WHEN_NEEDED,
     system_prompt="\n".join((*_GENERAL_HEAD, GENERAL_NO_DOCUMENTS, *_GENERAL_TAIL)),
 )
@@ -288,7 +275,7 @@ def portal_general_assistant(settings: GeneralAssistantSettings, collections: tu
                              project: ProjectInstructions | None = None) -> AssistantDefinition:
     """Portal genel sohbeti (GY, ADR-037 eki): bugünkü tanımdan türer; yetenekler kurumun anahtarlarından.
     `collections`: genel sohbete bağlı ve çağıranın görebildiği koleksiyonlar (yoksa belge aracı yok). Kod ağsız,
-    tarayıcı yok (koşul 3); arama kipi `auto`, kaynak koruması kapalı; kullanıcı notu kişi açarsa (`memory_opt_in`).
+    tarayıcı yok (koşul 3); arama kipi `auto`, `not_found` yazılmaz; kullanıcı notu kişi açarsa (`memory_opt_in`).
     Web anahtarı kurumun web araması izniyle birlikte gelir (çağıran birleştirir); talimat bölümleri yeteneğe göre.
     Plan modu kurumun izniyle (`plan_mode_allowed`): açık → bugünkü "Gerektiğinde", kapalı → plan aracı yok; talimatta
     plan bölümü yok, metin anahtardan bağımsız.
@@ -322,7 +309,7 @@ def portal_general_assistant(settings: GeneralAssistantSettings, collections: tu
     prompt = compose_system_prompt(Definition(GENERAL_ASSISTANT.model, "\n".join(lines), tools, skills=chosen),
                                    skills or {})
     portal = replace(GENERAL_ASSISTANT, system_prompt=prompt, tools=tools, skills=select(chosen, skills or {}).tasks,
-                     retrieval=RetrievalMode.AUTO, require_sources=False, code_exec=settings.code_exec,
+                     retrieval=RetrievalMode.AUTO, tracks_sources=False, code_exec=settings.code_exec,
                      code_network=False, browser=False, user_memory=settings.user_memory, memory_opt_in=True,
                      plan_mode=GENERAL_ASSISTANT.plan_mode if settings.plan_mode_allowed else PlanMode.OFF,
                      reasoning_effort=settings.reasoning_effort)

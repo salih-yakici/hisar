@@ -41,12 +41,10 @@ from modules.guard.domain.messages import row_texts
 from modules.guard.services.floor import FloorService
 from modules.guard.services.profiles import ProfilesService
 from modules.harness.adapters.litellm import LiteLLMGateway
-from modules.harness.domain.assistant import NOT_FOUND_ANSWER
 from modules.harness.domain.caller import CallerKey, GuardSelection
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.harness import build_agent, hisar_tool, turn_layers
-from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
 from modules.studio.contract import Definition, RetrievalMode
 from tests.contracts.conftest import DEFAULTS
 from tests.contracts.guard.fakes import FakeJudge, fake_scope
@@ -330,25 +328,21 @@ async def test_tool_round_keeps_the_instruction_on_the_last_call():
     assert _judged(w) == [TITLE] and w.counted() == [("input", "topic", "hitap", "redirected")]
 
 
-async def test_always_mode_router_and_summary_calls_get_no_instruction():
-    """(b') `always` kipi: özet çağrısı (sistem iletisiz) ve kaynak denetimi yönlendiricisi (`needs_documents`,
-    `ROUTER_PROMPT`) talimat almaz, istekleri değişmeden geçer; yönlendiricinin `HAYIR`'ı ayrıştırılır, cevap sabit
-    "bulunamadı"ya düşmez. Ana çağrı (ön arama sonucuyla biten, `judge`) talimatı alır."""
+async def test_always_mode_summary_call_gets_no_instruction():
+    """(b') `always` kipi: özet çağrısı (sistem iletisiz) talimat almaz, isteği değişmeden geçer. Ana çağrı (ön arama sonucuyla biten, `judge`) talimatı alır."""
     w = await _policy_world(Rules(topics=(HITAP,)), FakeJudge(FOUND))
     history = [{"role": r, "content": f"eski {i} " + "x" * 600} for i in range(8) for r in ("user", "assistant")]
-    proxy = FakeLiteLLM(w, answer("## AMAÇ\nHitap. ## ÖZET\nEski konuşma."), answer(REPLY), answer("HAYIR"))
+    proxy = FakeLiteLLM(w, answer("## AMAÇ\nHitap. ## ÖZET\nEski konuşma."), answer(REPLY))
     caller = CallerKey("sk-acme", w.acme, "acme", team_id="team-acme", user_groups=("ik",))
     limits = Limits(context_summary_trigger_pct=10, context_summary_keep_pct=40, context_summary_tokens=300)
     out = await runner(_gateway(proxy), limits=limits, search=EmptySearch(), store=Store(ALWAYS)).handle(
         caller, {"model": "assistant:ik", "messages": [*history, {"role": "user", "content": TITLE}]})
-    assert out.body["choices"][0]["message"]["content"] == REPLY != NOT_FOUND_ANSWER
-    assert "not_found" not in out.body["metadata"]
-    summary, main, router = zip(proxy.received, proxy.sent, strict=True)
+    assert out.body["choices"][0]["message"]["content"] == REPLY
+    summary, main = zip(proxy.received, proxy.sent, strict=True)
     assert "Özetlenecek iletiler" in summary[0]["messages"][-1]["content"] and summary[1] == summary[0]["messages"]
-    assert router[0]["max_tokens"] == ROUTER_MAX_TOKENS and router[1] == router[0]["messages"]
-    assert not any(HEAD in str(m.get("content")) for m in [*summary[1], *router[1]])
+    assert not any(HEAD in str(m.get("content")) for m in summary[1])
     _redirected(main[1], main[0]["messages"])
-    assert [claim for _, claim in proxy.requests] == ["skip", "judge", "skip"] and _judged(w) == [TITLE]
+    assert [claim for _, claim in proxy.requests] == ["skip", "judge"] and _judged(w) == [TITLE]
 
 
 @pytest.mark.parametrize("stream", [False, True])

@@ -13,8 +13,8 @@ from langchain_core.messages import ToolMessage
 from langgraph.store.memory import InMemoryStore
 
 from modules.harness.domain.agent import Step
-from modules.harness.domain.assistant import DOCUMENT_ASSISTANT, NO_COLLECTIONS_ANSWER, NOT_FOUND_ANSWER
-from modules.harness.domain.grounding import ungrounded
+from modules.harness.domain.assistant import DOCUMENT_ASSISTANT
+from modules.harness.domain.grounding import no_sources
 from modules.harness.domain.web_search import (
     DESCRIPTION,
     HEADER,
@@ -238,12 +238,12 @@ async def test_four_failure_states_are_not_grounding(case):
                  "provider": ports(Web(fail="timeout")), "masking": ports(masker=Masker(fail="network"))}[case]
     steps = await _steps(web_ports)
     searched = [Step("search_documents", {}, True, None), *steps]
-    assert ungrounded(DOCUMENT_ASSISTANT, searched, [], attached=False, decided=False, needs_documents=True)
+    assert no_sources(DOCUMENT_ASSISTANT, searched, [], attached=False, decided=False)
 
 
 async def test_found_results_ground_the_answer():
     searched = [Step("search_documents", {}, True, None), *await _steps(ports())]
-    assert not ungrounded(DOCUMENT_ASSISTANT, searched, [], attached=False, decided=False, needs_documents=True)
+    assert not no_sources(DOCUMENT_ASSISTANT, searched, [], attached=False, decided=False)
 
 
 async def test_no_results_message_is_an_empty_step():
@@ -305,16 +305,15 @@ class NoHits:
 
 
 @pytest.mark.parametrize("case", ["limit", "provider"])
-async def test_fixed_not_found_answer_tells_the_monthly_limit(case):
-    """Kabul 5: kaynak isteyen asistanda doküman araması da koştuysa sabit "bulunamadı" cevabı; sınır doluysa
-    kullanıcı bunu da görür. Sağlayıcı hatasında not yok (başka davranış değişmez)."""
+async def test_models_answer_is_kept_and_the_step_tells_the_reason(case):
+    """Doküman ve web araması sonuçsuz: modelin cevabı aynen gider, not eklenmez (AHD). Neden adımın iletisinde ve
+    modelin gördüğü araç sonucundadır."""
     definition = Definition("medium", "Sen araştırmacısın.", ("search_documents", "web_search"), 0.1)
     model = ScriptedModel(tool_call("search_documents", {"query": "KVKK"}, cid="c0"),
-                          tool_call("web_search", {"query": QUERY}), answer("Uydurma cevap."))
+                          tool_call("web_search", {"query": QUERY}), answer("Bulamadım."))
     web_ports = ports(usage=Usage(allow=False)) if case == "limit" else ports(Web(fail="upstream"))
     out = await runner(model, web_ports, definition, search=NoHits()).handle(PORTAL, ask())
     text = out.body["choices"][0]["message"]["content"]
-    assert text.startswith((NOT_FOUND_ANSWER, NO_COLLECTIONS_ANSWER)) and "Uydurma" not in text
-    assert (LIMIT_NOTE in text) is (case == "limit")
+    assert text == "Bulamadım." and out.body["metadata"]["not_found"]["reason"]
     web_step = next(s for s in out.body["metadata"]["steps"] if s["tool"] == "web_search")
     assert web_step["ok"] is False and web_step["message"] == (LIMIT_NOTE if case == "limit" else UNAVAILABLE)
