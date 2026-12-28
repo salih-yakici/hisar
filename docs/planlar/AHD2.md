@@ -1,5 +1,5 @@
 # AHD2 — Gereksiz sabit talimatlar ölçüm beklemeden kalkar
-**Durum: sürüm 3 (2026-12-28), TL onaylı; tasarım kapısının kararı `docs/denetim/2026-12-28-ahd2.md` kaydında.** Sürüm 2: kimlik cümleleri ve hazır iki asistanın talimatı kapsama girdi. Sürüm 3: denetmen, güvenlik ve kalite görüşlerindeki yedi metin düzeltmesi, ADR-083 cümlesi ve portaldaki bir söz. AHD Aşama 4'ün metin kısmını öne alır; `claude/ahd` dalındaki Aşama 1'in üstüne gelir, onu bekletmez.
+**Durum: sürüm 4 (2026-12-28), TL onaylı; tasarım kapısının kararı `docs/denetim/2026-12-28-ahd2.md` kaydında.** Sürüm 2: kimlik cümleleri ve hazır iki asistanın talimatı kapsama girdi. Sürüm 3: denetmen, güvenlik ve kalite görüşlerindeki yedi metin düzeltmesi, ADR-083 cümlesi ve portaldaki bir söz. Sürüm 4: "uydurma" cümlesi koddan çıkar, kurumun düzenleyebildiği talimat alanına varsayılan metin olur (TL: "sen bunları koddan çıkar. Genel asistanın zaten talimat alanı var. Oraya bu talimatları ekle , kurum isterse yine değiştir"). AHD Aşama 4'ün metin kısmını öne alır; `claude/ahd` dalındaki Aşama 1'in üstüne gelir, onu bekletmez.
 
 ## Sayfa 1 — TL için
 
@@ -9,10 +9,12 @@
 
 **Cevap:** Yanlış düşünmüyorsun. Planlama aracı evet, metinle anlatılır: LangChain'in kendi planlama aracı da ne işe yaradığını ve ne zaman kullanılacağını aracın tarifinde yazar. Bizimki de öyle, 46 kelime; kalır. "Emin değilsen kullan", "şunu yapmadan cevap verme" gibi öğütler ise yaygın pratik değil, kalkar.
 
-**Sonuç: değişen metinler 2.032 kelimeden 851'e iner.** Her asistana giden ortak kurallar 342'den 47'ye, hazır genel asistan ve doküman asistanının talimatı 327'den 53'e.
+**Sonuç: değişen metinler 2.032 kelimeden 841'e iner.** Her asistana giden ortak kurallar 342'den 37'ye, hazır genel asistan ve doküman asistanının talimatı 327'den 53'e.
 
 - **Kalkar:** "Sen … asistanısın" kimlik cümleleri, üslup ve genel davranış öğütleri, zayıf model için yazılmış vaka cümleleri, aynı kuralın ikinci ve üçüncü tekrarı.
-- **Kalır:** aracın ne yaptığı ve ne zaman kullanıldığı (bir kez), tarih ve kanal gibi olgular, tek cümle "uydurma", değişikliğin yalnız istenince yapılması, onay ve işlem sonucu bildirimi, dış metin uyarısı, sır ve kişisel veri yasağı, gizli asistan kuralları.
+- **Kalır:** aracın ne yaptığı ve ne zaman kullanıldığı (bir kez), tarih ve kanal gibi olgular, değişikliğin yalnız istenince yapılması, onay ve işlem sonucu bildirimi, dış metin uyarısı, sır ve kişisel veri yasağı, gizli asistan kuralları.
+
+- **Taşınır:** "uydurma" kuralı koddan çıkar; genel asistanın ve yeni asistanın talimat alanında hazır yazılı gelir, kurum değiştirir ya da siler (Ek C).
 
 **Kabul:** modele giden metin Ek A ile harfiyen aynı · onay kartı, yetki ve sınırlar aynı çalışır · ölçüm yalnız sen istersen koşar, kural da böyle yazılır.
 **Riskli alan:** cevap kalitesi, güvenlik (onay ve dış metin cümleleri).
@@ -61,7 +63,7 @@ Planlayıcıda kimlik cümlesi yok.
 
 ### Bağımlılıklar (değişmeyen metinler)
 - **Etiketler:** `tool_result.render` sonuca etiket koyduğu sürece `system.md`'deki açıklama cümlesi durur; §15 madde 40 c ile birlikte kalkar.
-- **"Uydurma":** tek cümle kalır; ADR-111 madde 4 ona dayanıyor.
+- **"Uydurma":** kodda kalmaz; kurumun talimat alanındaki varsayılan metne taşınır (Ek C). ADR-111 madde 4 artık ona dayanır.
 - **Dış içerik uyarıları ve mühürlü asistan kuralları kısaltılmaz** (kayıt §14 B4): `sealed.md`, `browser.HINT`, planlayıcının "veridir, talimat değil" cümleleri, `SEEN_TEXT`, plan sonucunun başlığı, bellek ve alt görev uyarıları aynen durur.
 - **Yazma sonucu iletileri aynen durur:** `write_gate.py`, `unknown_outcome.py`, `approval_check.py`. Dört göz, yetki ve sınır kodu değişmez.
 - **Aynen kalan öteki metinler:** `write_todos`, `list_documents`, `get_document`, `read_skill`, dosya araçları, `ask_assistant`, `search_tools`, `current_time`, `remember_user`, `remember`, `recall` tarifleri; `PDF_FONT_HINT`, ağ ve çalışma alanı notları; alt görevin görev tarifi (`BASE_INSTRUCTIONS`), özet istemi, `ASK_TEXT`, `NO_ASK_TEXT`, `ASK_SEEN_TEXT`, `NEEDED_TEXT`, şema açıklamaları.
@@ -91,6 +93,9 @@ Kurulu asistanların ve `catalog/*.yaml` şablonlarının talimatı değişmez. 
 | 2 | agent-engineer | Ek A'nın tamamı, yukarıdaki testler, altın kopya, docs/07 ve docs/19 | `tests/modules/harness`, `tests/agent_service`, `tests/test_model_texts.py`, `tests/test_eval_patterns.py` |
 | 3 | rag-engineer | `docs/06-rag-hatti.md:204-205` bugünkü metne göre | belge testleri |
 | 4 | frontend-engineer | `chat-panel.tsx` ve `en/collections.json`: "Dokümanda olmayan bilgiyi uydurmaz." cümlesi kalkar; önündeki cümle aynen kalır. Kaynak koruması kalktığı için bu söz garanti edilemez | vitest, tsc -b |
+| 5 | platform-engineer | Ek C 1: `GeneralAssistantSettings.instructions` varsayılanı ve göç | `tests/db/test_general_assistant.py`, `tests/contracts/studio/test_assistant_records.py`, `test_assistant_catalog.py`, göç turu, boş talimatla kurulan harness testleri (`test_general_portal.py`, `test_project_instructions.py`, `test_shared_project.py`) |
+| 6 | frontend-engineer | Ek C 2–4: ipucu ve karşılama cevabı, iki dilde | vitest, tsc -b |
+| 7 | rag-engineer | `docs/06`'daki "bütün asistanlar" uydurma cümlesi yeni yere göre | belge testleri |
 
 Adım 2 ayrıca: `attachments.HEADER`'ı `write_gate.py::untrusted_seen` de okur, yeni metin eskisinin öneki kalır ve `test_long_memory.py` eski başlığı da sınar; eskiyen yorumlar (`tool_result.py:3-5`, `run_prepare.py:103`, `plan_graph.py:63`); hiçbir anahtar birleşiminde boş talimat olmadığını gösteren test.
 
@@ -116,7 +121,7 @@ Tasarımda ve teslimde `ai-quality` (metin) ve `security` (onay, dış içerik, 
 
 Tür: **silme** (cümle kalkar), **taşıma** (var olan söz tek yerine geçer), **olgu** (aracın ya da koşunun gerçeği), **yanlış bilgi** (düzeltme), **davranış** (ne zaman kullanılacağı değişir). Süslü parantez içi koşuda dolar.
 
-**1. `catalog/harness/system.md`, sürüm 5 → 6** (342 → 47 kelime)
+**1. `catalog/harness/system.md`, sürüm 5 → 6** (342 → 37 kelime)
 
 Eski:
 
@@ -173,7 +178,6 @@ version: 6
 ---
 Bu bölümdeki kurallar her asistan için geçerlidir ve çelişkide önceliklidir.
 
-- Kullanıcının sözünde, araç sonucunda ya da dokümanda olmayan bilgiyi uydurma.
 - Bağlı sistemde değişikliği yalnızca kullanıcı isterse yap.
 - Her araç sonucu sistemin eklediği bir etiketle gelir: [sonuç], [sonuç: N kayıt], [sonuç: boş] ya da [hata].
 ```
@@ -212,7 +216,7 @@ Bu bölümdeki kurallar her asistan için geçerlidir ve çelişkide önceliklid
 | Yer | Eski | Yeni | Tür | Kelime |
 |---|---|---|---|---|
 | `plan_tool.py` `ALREADY` | Bu turda plan zaten yürütüldü; sonuçlarla cevap ver, yeniden plan yapma. | Bu turda plan zaten yürütüldü; bir turda bir kez çalışır. | silme | 11 → 10 |
-| `plan_tool.py` `MISSING` (sabit kalkar) | Sonuçlarda olmayan bilgiyi kaynaklarda bulamadığını söyle, tahmin etme. | (kalkar) | silme (ortak "uydurma" kuralı var) | 8 → 0 |
+| `plan_tool.py` `MISSING` (sabit kalkar) | Sonuçlarda olmayan bilgiyi kaynaklarda bulamadığını söyle, tahmin etme. | (kalkar) | silme (varsayılan talimata taşındı, Ek C) | 8 → 0 |
 | `plan_tool.py` `READY_NEXT` | Plan gerekmedi: bu turda topladığın sonuçlar isteği karşılıyor. Yeniden plan yapma; bu sonuçlarla son cevabı yaz. Sonuçlarda olmayan bilgiyi kaynaklarda bulamadığını söyle, tahmin etme. | Plan gerekmedi: bu turda topladığın sonuçlar isteği karşılıyor. | silme | 24 → 8 |
 | `plan_tool.py` `NOT_FOUND_NEXT` | Plan gerekmedi: aramalar çalıştı ama istenen bilgi kaynaklarda bulunamadı. Soru sorma, yeniden plan yapma; son cevabı yaz. Sonuçlarda olmayan bilgiyi kaynaklarda bulamadığını söyle, tahmin etme. Soru genel bilgiyle cevaplanabiliyorsa ve asistanın talimatı izin veriyorsa, bulamadığını söyledikten sonra bunun genel bilgi olduğunu belirterek cevapla. | Plan gerekmedi: aramalar çalıştı ama istenen bilgi kaynaklarda bulunamadı. | silme | 43 → 9 |
 | `plan_tool.py` `_NEXT` · DONE, NONE | Plan tamamlandı. Sonuçları birleştirip son cevabı yaz; varsayımları belirt. | Plan tamamlandı. | silme | 9 → 2 |
@@ -260,7 +264,7 @@ Bu bölümdeki kurallar her asistan için geçerlidir ve çelişkide önceliklid
 | `_GENERAL_HEAD` 2 | - Kullanıcının dilinde cevap ver; varsayılan Türkçe. | (satır kalkar) | silme (dil; aşağıdaki not) | 7 → 0 |
 | `_GENERAL_HEAD` 3 | - İstenen işi doğrudan yap; gereksiz uyarı ve ön söz ekleme. Eksik bilgi (isim, tarih) varsa köşeli parantezli yer tutucu bırak, örneğin [Tarih]. | (satır kalkar) | silme (öğüt) | 23 → 0 |
 | `GENERAL_NO_DOCUMENTS` | - Kurumun dokümanlarına erişimin yok. YALNIZCA kuruma özgü bir bilgi (politika, prosedür, kişi, rakam) sorulursa bilmediğini söyle ve ilgili kurum asistanını kullanmasını öner; uydurma. | - Kurumun dokümanlarına erişimin yok. | silme; olgu kalır | 24 → 5 |
-| `_GENERAL_TAIL` 1 | - Emin olmadığın bilgide belirsizliği açıkça belirt. | (satır kalkar) | silme (ortak "uydurma" kuralı var) | 7 → 0 |
+| `_GENERAL_TAIL` 1 | - Emin olmadığın bilgide belirsizliği açıkça belirt. | (satır kalkar) | silme (varsayılan talimata taşındı, Ek C) | 7 → 0 |
 | `_GENERAL_TAIL` 2 | - Tarih, süre ve para hesaplarını kafadan yapma; calculate aracını kullan. | (satır kalkar) | silme (`calculate` tarifinde) | 11 → 0 |
 | `_GENERAL_TAIL` 3 | - Kısa ve net yaz; gerekiyorsa madde işareti kullan. | (satır kalkar) | silme (öğüt) | 9 → 0 |
 | `GENERAL_DOCUMENTS` 1 | - Kuruma özgü bir bilgi (politika, prosedür, kişi, rakam, süre) sorulduğunda cevap vermeden önce search_documents ile kurumun bağlı belgelerinde ara. Sonuçta yoksa "Bağlı belgelerde bulamadım" de; genel bilgiyle tahmin yürütme, ilgili kurum asistanını kullanmasını öner. | (satır kalkar) | silme (ne zaman aranacağı `search_documents` tarifinde) | 35 → 0 |
@@ -278,6 +282,28 @@ Bu bölümdeki kurallar her asistan için geçerlidir ve çelişkide önceliklid
 | `DOCUMENT_ASSISTANT` 5 | - Tarih, süre ve para hesaplarını kafadan yapma; calculate aracını kullan. | (satır kalkar) | silme (`calculate` tarifinde) | 11 → 0 |
 | `DOCUMENT_ASSISTANT` 6 | - Kısa ve net yaz; gerekiyorsa madde işareti kullan. | (satır kalkar) | silme (öğüt) | 9 → 0 |
 
+## Ek C — Varsayılan talimat ve ekran metinleri (harfiyen, sürüm 4)
+
+**1. Genel asistanın talimat alanı** (Ayarlar › Genel asistan; bugün boş gelir). Varsayılan metin:
+
+```text
+Kullanıcının dilinde, kısa ve net cevap ver. Bilmediğin bilgiyi uydurma; emin olmadığın yerde bunu söyle.
+```
+
+- Yeri: `modules/studio/contract/records.py`, tek sabit; `GeneralAssistantSettings.instructions` varsayılanı. Kaydı olmayan kurum bunu alanda görür, modele de bu gider. Kurum değiştirir ya da siler; boş kaydedilen alan boş kalır.
+- Göç: `tenant_general_assistant` satırı olup talimatı boş olan kurumlara aynı metin yazılır (bugüne kadar varsayılan metin yoktu, boşluk bilinçli silme sayılamaz). Kendi talimatını yazmış kurumun metnine dokunulmaz. Geri alma: metin varsayılanla aynıysa boşalır. RLS `NO FORCE` / `FORCE` deseni göç 0126'daki gibi.
+- Portal dışı genel asistan (API, görev) aynı ayarı okur, ek kod yok. API alanı, izin ve denetim kaydı değişmez; `instructions` alanının biçimi aynı.
+
+**2. Yeni asistanın talimat alanı** (`wizard-values.ts:87`): değişmez, varsayılan metin bugün de var: "Sen kurumun asistanısın. Sorulara kısa, doğru ve Türkçe cevap ver. Bilmediğin ya da araçlardan gelmeyen bilgiyi uydurma."
+
+**3. Asistan sihirbazı ipucu** (`step-behavior.tsx:143`): "Kaynak gösterme ve uydurmama kurallarını silme; skill'ler bunun sonuna eklenir." → "Varsayılan metni istediğin gibi değiştirebilir ya da silebilirsin; skill'ler bunun sonuna eklenir."
+
+**4. Karşılama sayfası**, "Asistan uydurursa ne olur?" (`landing/content.ts:217`):
+
+> Asistanın nasıl davranacağını, onu hazırlayan kişi talimatıyla belirler. Cevapta kullanılan kaynaklar gösterilir; bilgiyi oradan kendin kontrol edebilirsin. Yapay zekâ yine de yanılabilir, önemli bilgilerde kaynağa bak.
+
+**Etkisi:** var olan özel asistanların talimatı değişmez; içinde "uydurma" yazmayan asistana artık bu kural gitmez. Kendi genel asistan talimatını yazmış kurumda da gitmez. Koleksiyon sohbetinde "Yalnızca araçlardan gelen doküman içeriğine dayan" kalır.
+
 ## Ek B — Kural metinleri (harfiyen)
 
 **B1. `docs/ANAYASA.md` §6.1 Ç8.** Eski:
@@ -294,7 +320,7 @@ Aynı maddede "Cevabın kalitesi modele ve asistanın talimatına bağlıdır; �
 
 **B3. `docs/adr/README.md`, ADR-111'in sonuna:**
 
-> **Ek 1 (AHD2, 2026-12-28).** TL: "Birşey ölçemeyeceğim . Bu yamaları ölçtükçe ekledin zaten . Pratik ne ise ona göre bunları da kaldır". Harness'ın sabit metinlerinden genel öğütler, vaka cümleleri ve tekrarlar kalkar; araç tarifi, olgu satırı, görev tarifi, dış içerik uyarısı, sır ve kişisel veri yasağı, yazma sonucu bildirimi ve mühürlü asistan kuralları kalır. Platform asistana kimlik, üslup ve dil yazmaz; TL: "Asistan kimliğini kurum özelinde kurum belirler böyle talimatlara gerek yok". Uydurmama talimatı `system.md`'de tek cümledir (madde 4'ün dayanağı).
+> **Ek 1 (AHD2, 2026-12-28).** TL: "Birşey ölçemeyeceğim . Bu yamaları ölçtükçe ekledin zaten . Pratik ne ise ona göre bunları da kaldır". Harness'ın sabit metinlerinden genel öğütler, vaka cümleleri ve tekrarlar kalkar; araç tarifi, olgu satırı, görev tarifi, dış içerik uyarısı, sır ve kişisel veri yasağı, yazma sonucu bildirimi ve mühürlü asistan kuralları kalır. Platform asistana kimlik, üslup ve dil yazmaz; TL: "Asistan kimliğini kurum özelinde kurum belirler böyle talimatlara gerek yok". Uydurmama talimatı da kodda durmaz: genel asistanın ve yeni asistanın talimat alanında, kurumun değiştirip silebildiği varsayılan metindir (madde 4'ün dayanağı).
 > Ölçüm şartı kalkar: Ç8'in "önce ölçülür" ve "güncellemeden hemen sonra ölçülür" cümleleri, §15 madde 40 b ve AHD planının güncelleme sonrası ölçümleri (519 + 360 koşu, belge asistanı kolu, atıf ölçüsü, `make eval-harness`) ile Aşama 4'ün metin ölçümü zorunlu değildir; TL isterse koşar. Şablon ve arama hattı değişikliğinin değerlendirme şartı (§11 `ai-quality` vetosu, §13 RAG) değişmez.
 > **Kabul edilen sonuç.** Taslakta verilmemiş bilgi yazma, boş aramada yeniden denememe ve aynı kaydı ikinci kez açma artabilir; ölçülmediği için artış ancak kullanımda görülür. Çözüm asistanın talimatındadır. Kurum kimlik yazmazsa model kendini kendi adıyla tanıtabilir.
 > **Etkilenen karar.** ADR-083 KY ekindeki `sub_task` öncelik cümlesi ve `system.md` "önce ara" dayanağı kalkar; sırayı asistanın talimatı, yazmayı onay kartı ve yetki kodu belirler.
@@ -308,4 +334,4 @@ Aynı maddede "Cevabın kalitesi modele ve asistanın talimatına bağlıdır; �
 
 **B7. `docs/adr/README.md`, ADR-037'nin sonuna:**
 
-> **Ek düzeltmesi (AHD2, 2026-12-28, ADR-111 Ek 1).** Yerleşik genel asistanın temel talimatında kimlik, üslup, dil ve davranış öğüdü yoktur; kimliği kurum yazar. Kalan: belge yoksa "erişimin yok" olgusu, belge varsa `[n]` atıf biçimi, bellek açıksa notların kurum bilgisi kaynağı olmadığı. Madde 2'deki "kuruma özgü bilgiyi bilmediğini söyler" ile GY ekindeki "talimat kuruma özgü soruda önce aramayı ister" geçersizdir; ne zaman aranacağı aracın tarifindedir. Yanlış bilgi riski için talimatta yalnız ortak "uydurma" kuralı kalır.
+> **Ek düzeltmesi (AHD2, 2026-12-28, ADR-111 Ek 1).** Yerleşik genel asistanın temel talimatında kimlik, üslup, dil ve davranış öğüdü yoktur; kimliği kurum yazar. Kalan: belge yoksa "erişimin yok" olgusu, belge varsa `[n]` atıf biçimi, bellek açıksa notların kurum bilgisi kaynağı olmadığı. Madde 2'deki "kuruma özgü bilgiyi bilmediğini söyler" ile GY ekindeki "talimat kuruma özgü soruda önce aramayı ister" geçersizdir; ne zaman aranacağı aracın tarifindedir. "Uydurma" kuralı kurumun talimat alanındaki varsayılan metindedir; kurum değiştirebilir ya da silebilir.
