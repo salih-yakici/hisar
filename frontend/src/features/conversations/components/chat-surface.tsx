@@ -16,6 +16,7 @@ import { TargetChat } from "./target-chat"
 type ChatSlots = Pick<
   ComponentProps<typeof TargetChat>,
   | "conversationId"
+  | "asked"
   | "onActive"
   | "onMissing"
   | "intro"

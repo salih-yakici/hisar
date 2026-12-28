@@ -741,7 +741,8 @@ uygulama kökündeki `ChatRunProvider` bağlamında, modül globali yok): sohbet
 sayfaya gidip dönünce soru, canlı adımlar ve metin kaldığı yerden; kimse bakmazken bittiyse konuşma açılır, sonraki
 ileti aynı konuşmaya gider. Kimse bakmazken hata aldıysa dönünce soru, hata ve (yazmadan sonra ve girdi engelinde değilse)
 "Tekrar dene" bir kez görünür; soru metni sekme belleğine yazılmaz, yenilemede gider. Cevap sürerken yeni sohbete ya da
-başka konuşmaya geçildiyse geç gelen cevap ekranı değiştirmez, kendi konuşmasına yazılır (SSD).
+başka konuşmaya geçildiyse geç gelen cevap ekranı değiştirmez, kendi konuşmasına yazılır; yeni sohbetin
+ilk cevabı da öyledir: "Yeni sohbet" boş açılır, biten konuşma geçmişte görünür (SSD).
 Asistan düzenlerken kaydedilmemiş değişiklikle başka sayfaya geçmek ya da sekmeyi kapatmak sorar (`UnsavedGuard`). Taslak denemesinin turları sekmede kalır, yenilemede gider.
 Bütün depolama anahtarları `lib/storage.ts` `STORAGE_KEYS`'te (`hisar.<alan>.<ad>`, İngilizce; local ve session tek
 kayıt); kalıcı tercih `readLocal` / `writeLocal` (tema, dil, son e-posta, kılavuzu gizle). Anahtar adı değişince tercih bir

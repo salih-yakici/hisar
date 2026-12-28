@@ -18,6 +18,7 @@ import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 export function TargetChat({
   target,
   conversationId,
+  asked,
   onActive,
   onMissing,
   intro,
@@ -40,6 +41,8 @@ export function TargetChat({
 }: {
   target: ConversationTarget
   conversationId: string | null
+  /** Hedefi kullanıcı bu ekranda seçti (sayfaya dönüş değil): boş sohbet açılır */
+  asked?: boolean
   onActive: (id: string) => void
   /** Konuşma bulunamadı (silinmiş); verilmezse hata görünür */
   onMissing?: () => void
@@ -71,7 +74,7 @@ export function TargetChat({
 }) {
   const { t } = useTranslation()
   const messageMax = useTenantLimits().chat_message_max_chars // ileti sınırı kurumdan (GSA Kabul 6)
-  const chat = useConversationChat(target, conversationId)
+  const chat = useConversationChat(target, conversationId, asked)
   const { activeId, open, startNew } = chat
 
   // URL → sohbet: geçmişten başka konuşma seçildi ya da "Yeni sohbet"

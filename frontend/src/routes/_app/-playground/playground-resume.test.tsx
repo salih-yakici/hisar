@@ -43,3 +43,23 @@ it("ilk cevap dönünce adrese yazılır, sonraki ileti sürer; cevap sürerken 
   await ask("Üç")
   expect(runs[2].body).toEqual({ message: "Üç" })
 })
+
+it("ilk cevap sürerken başka konuşma, sonra Yeni sohbet: ekran boşalır, geç cevap gelmez, sonraki ileti yeni konuşma açar", async () => {
+  const runs = stubChat(routes({ "/assistants": [ASSISTANT], "/catalog/assistants": [], "/collections": [] }))
+  const { router } = await renderRoute(`/playground?assistant=${ID}`, ADMIN)
+  await ask("Bir")
+  // İlk cevap sürerken Yeni sohbet düğmesi pasif: önce geçmişten başka konuşma açılır
+  expect(screen.getByRole("button", { name: "Yeni sohbet" })).toBeDisabled()
+  await userEvent.click(screen.getByRole("button", { name: /^Geçmiş/ }))
+  await userEvent.click(await screen.findByRole("button", { name: /^Bütçe(?! sohbetini)/ }))
+  await screen.findByText("Bütçe cevabı")
+  await userEvent.click(screen.getByRole("button", { name: "Yeni sohbet" }))
+  await waitFor(() => expect(screen.queryByText("Bütçe cevabı")).toBeNull())
+  expect(screen.queryByText("Bir")).toBeNull()
+  runs[0].finish("Geç cevap", N)
+  await settle()
+  expect(screen.queryByText("Geç cevap")).toBeNull()
+  expect(router.state.location.search).toEqual({ assistant: ID })
+  await ask("İki")
+  expect(runs[1].body).toEqual({ message: "İki" })
+})

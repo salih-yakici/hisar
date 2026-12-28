@@ -47,7 +47,7 @@ export function ChatConversation({
   surface = "page",
   runKey,
   keepTurns = false,
-  fresh = false,
+  fresh,
   onConversation,
   composerNotice,
   voice,
@@ -96,7 +96,7 @@ export function ChatConversation({
   runKey?: string
   /** Kayıtsız sohbet (taslak denemesi): bitmiş turlar da sekmede tutulur. `fresh`: yeni sohbet istendi, boş açılır */
   keepTurns?: boolean
-  fresh?: boolean
+  fresh?: string
   /** Biten koşunun konuşması (use-chat-run): çağıran etkin yapar ve adrese yazar */
   onConversation?: (id: string) => void
   /** Yazı kutusunun üstünde bildirim (ör. aylık kullanım sınırı, KK); koşu sürüyor mu bilgisiyle */

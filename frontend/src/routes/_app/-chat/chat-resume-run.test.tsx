@@ -4,7 +4,7 @@ import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { renderRoute } from "@/test/app-router"
+import { PENDING, renderRoute } from "@/test/app-router"
 import {
   ask,
   composer,
@@ -102,6 +102,31 @@ describe("Sohbet › cevap sürerken ayrılıp dönme", () => {
   })
 })
 
+describe("Sohbet › cevap biter bitmez ayrılıp dönme", () => {
+  it("konuşmanın kaydı yeniden okunamadan çıkıldıysa dönünce taze kayıt beklenir, son tur görünür", async () => {
+    let read = 0
+    const before = detail(X, "İzin")
+    const second = { role: "assistant", content: "İkinci cevap", seq: 4, sources: [], created_at: null }
+    const after = {
+      ...before,
+      messages: [...before.messages, { ...second, content: "İkinci soru", role: "user" }, second],
+    }
+    // İkinci okuma (cevaptan sonraki) hiç dönmez: ekran o sürerken bırakılır
+    const reads = [before, PENDING, after]
+    const runs = stubChat(routes({ [`/conversations/${X}`]: () => reads[Math.min(read++, 2)] }))
+    const { router } = await renderRoute(`/chat?assistant=general&conversation=${X}`, MEMBER)
+    await screen.findByText("İzin cevabı")
+    await ask("İkinci soru")
+    runs[0].finish("İkinci cevap", X)
+    await screen.findByText("İkinci cevap")
+    await leave(router)
+    await router.navigate({ to: "/chat", search: at(X) })
+    expect(await screen.findByText("İzin cevabı")).toBeInTheDocument()
+    expect(await screen.findByText("İkinci soru")).toBeInTheDocument()
+    expect(screen.getByText("İkinci cevap")).toBeInTheDocument()
+  })
+})
+
 describe("Sohbet › kimse bakmazken hata", () => {
   it.each([
     ["ilk ileti", "/chat?assistant=general", NEW],
@@ -170,5 +195,44 @@ describe("Sohbet › geç gelen cevap ekranı ele geçirmez", () => {
     expect(router.state.location.search).toEqual(NEW)
     await userEvent.type(await composer(), "Yeni konu{Enter}")
     expect(runs[1].body).toEqual({ message: "Yeni konu" })
+  })
+
+  it("yeni sohbetin ilk cevabı sürerken başka konuşma, sonra Yeni sohbet: süren soru değil boş sohbet", async () => {
+    const saved: unknown[] = []
+    const runs = stubChat(routes({ "/conversations": () => saved }))
+    const { router } = await renderRoute("/chat?assistant=general", MEMBER)
+    await ask("İlk soru")
+    await router.navigate({ to: "/chat", search: at(Y) })
+    await screen.findByText("Bütçe cevabı")
+    await newChat()
+    await expectBlank()
+    expect(screen.queryByText("İlk soru")).toBeNull()
+    saved.push(detail(N, "Biten iş").conversation)
+    runs[0].finish("Geç cevap", N)
+    await settle()
+    await expectBlank()
+    expect(router.state.location.search).toEqual(NEW)
+    await userEvent.click(screen.getByRole("button", { name: "Geçmiş" }))
+    expect(await screen.findByRole("button", { name: "Biten iş,Genel asistan" })).toBeInTheDocument()
+    await ask("Yeni konu")
+    expect(runs[1].body).toEqual({ message: "Yeni konu" })
+  })
+
+  it("ilk cevap sürerken başka asistan seçip geri seçince de boş sohbet", async () => {
+    const runs = stubChat(routes())
+    const { router } = await renderRoute("/chat?assistant=general", MEMBER)
+    await ask("İlk soru")
+    const pick = async (name: RegExp) => {
+      await userEvent.click(screen.getByRole("button", { name: "Kiminle konuşacağını seç" }))
+      await userEvent.click(await screen.findByRole("option", { name }))
+    }
+    await pick(/İK asistanı/)
+    await expectBlank()
+    await pick(/Genel asistan/)
+    await expectBlank()
+    runs[0].finish("Geç cevap", N)
+    await settle()
+    await expectBlank()
+    expect(router.state.location.search).toEqual(NEW)
   })
 })

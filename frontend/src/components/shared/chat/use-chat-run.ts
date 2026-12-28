@@ -46,7 +46,11 @@ class RunStore {
   controller: AbortController | null = null
   private listeners = new Set<() => void>()
 
-  constructor(turns: Turn[]) {
+  /** Hangi "Yeni sohbet" isteğiyle açıldı (`fresh`) */
+  readonly request: string | undefined
+
+  constructor(turns: Turn[], request?: string) {
+    this.request = request
     this.state = {
       turns,
       pending: false,
@@ -139,15 +143,16 @@ const KEEP = 20 // sekmede tutulan en çok sohbet durumu
 class ChatRuns {
   private stores = new Map<string, RunStore>()
 
-  resolve(key: string, initialTurns: Turn[], keepTurns: boolean, fresh: boolean): RunStore {
+  resolve(key: string, initialTurns: Turn[], keepTurns: boolean, fresh?: string): RunStore {
     // Aynı anahtar hep aynı nesne (StrictMode ilk değeri iki kez kurar): boştaysa sunucunun turlarıyla tazelenir.
-    // Ekrana verilmemiş sonuç korunur; kullanıcı yeni sohbet istediyse (`fresh`) o da bırakılır
+    // Ekrana verilmemiş sonuç korunur. Kullanıcı yeni sohbet istediyse (`fresh`) yeni depo açılır: eskisinin süren
+    // koşusu ekransız biter, konuşması geçmişte görünür
     const found = this.stores.get(key)
-    if (found) {
-      if (!found.state.pending && !keepTurns && (fresh || !found.state.outcome)) found.reset(initialTurns)
+    if (found && (keepTurns || !fresh || found.request === fresh)) {
+      if (!found.state.pending && !keepTurns && !found.state.outcome) found.reset(initialTurns)
       return found
     }
-    const created = new RunStore(initialTurns)
+    const created = new RunStore(initialTurns, fresh)
     this.stores.set(key, created)
     for (const oldest of this.stores.keys()) {
       if (this.stores.size <= KEEP) break
@@ -171,7 +176,7 @@ export function ChatRunProvider({ children }: { children: ReactNode }) {
   return createElement(ChatRunsContext.Provider, { value: runs }, children)
 }
 
-function useRunStore(key: string | undefined, initialTurns: Turn[], keepTurns: boolean, fresh: boolean): RunStore {
+function useRunStore(key: string | undefined, initialTurns: Turn[], keepTurns: boolean, fresh?: string): RunStore {
   const runs = useContext(ChatRunsContext)
   if (key && !runs) throw new Error("useChatRun with runKey needs ChatRunProvider at the app root")
   const [store] = useState(() =>
@@ -187,15 +192,15 @@ export function useChatRun({
   runKey,
   initialTurns,
   keepTurns = false,
-  fresh = false,
+  fresh,
   onConversation,
   onDropped,
 }: {
   runKey?: string
   initialTurns: Turn[]
   keepTurns?: boolean
-  /** Kullanıcı yeni sohbet istedi: önceki yeni sohbetin biten koşusu geri gelmez (sürüyorsa görünür) */
-  fresh?: boolean
+  /** Kullanıcı yeni sohbet istedi (isteğin kimliği): önceki yeni sohbetin süren ya da biten koşusu bu ekrana gelmez */
+  fresh?: string
   /** Koşu bitti, konuşması belli: yalnızca koşunun sohbetini gösteren ekrana, kimse yoksa dönünce; bir kez */
   onConversation?: (id: string) => void
   /** Girdi engelinde düşen kullanıcı turu (KSD): çağıran metni ve ekleri yazma kutusuna geri koyar */

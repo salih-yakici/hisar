@@ -72,6 +72,13 @@ export function ChatHome({
   // Kurumda projeler kapalıysa proje adı gösterilmez; eski proje sohbeti bu ekranda, hedef adıyla
   const projectsOn = useProjectsEnabled()
   const target = parseTarget(value)
+  // Hedef bu ekranda değişti: önceki hedefin yarım kalan yeni sohbeti geri seçilince gelmez (sayfadan dönünce gelir)
+  const [seen, setSeen] = useState(value)
+  const [asked, setAsked] = useState(false)
+  if (seen !== value) {
+    setSeen(value)
+    setAsked(true)
+  }
   const openConversation = (c: Conversation) => {
     if (c.project_id && projectsOn) onOpenProjectChat(c.project_id, c.id)
     else onNavigate({ assistant: valueOf(targetOf(c)), conversation: c.id })
@@ -150,6 +157,7 @@ export function ChatHome({
             {...settings}
             value={value}
             conversationId={conversationId}
+            asked={asked}
             onMissing={onMissing}
             onActive={(id) => onNavigate({ assistant: value, conversation: id })}
             intro={introOf(t, target, assistants)}
