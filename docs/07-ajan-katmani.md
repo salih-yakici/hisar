@@ -504,9 +504,10 @@ oturumu açılamaz. Tarayıcı geçidinin başlıkları her çağrıda yeniden i
 
 **Ağ ve kalıcı çalışma alanı (H13, ADR-053).** Asistanda `code_network` açık ve kurumun izin listesi doluysa oturum
 listeyle açılır; `run_code` açıklaması izinli alanları söyler (vekil ortamda hazır, `urllib.request` yeter).
-Değerlendirme kanalında (kayıt kipi dahil) ayar açık olsa da oturum ağsız açılır ve araç açıklaması "Ağ yok" der
-(`domain/policy.py` › `code_network_allowed`, DAK): değerlendirme yalnız ölçer. Alt asistan, alt görev ve plan adımı
-kökün kanalıyla koştuğu için onlarda da aynı; portal sohbeti, önizleme, API, gömülü pencere ve görev değişmez.
+Değerlendirme (kayıt kipi dahil, DAK) ve pencere önizlemesinde (KGD) ayar açık olsa da oturum ağsız açılır ve araç
+açıklaması "Ağ yok" der (`domain/policy.py` › `code_network_allowed`): değerlendirme yalnız ölçer, önizleme yalnız
+dener. Alt asistan, alt görev ve plan adımı kökün kanalıyla koştuğu için onlarda da aynı; portal sohbeti (Playground
+dahil), API, gömülü pencere ve görev asistanın ayarına uyar. Önizlemede web araması ve tarayıcının okuması açıktır.
 Kayıtlı liste kod ve tarayıcı oturumuna kesilmeden gider (KGD): `sandbox_domains_per_tenant` yalnızca yeni kaydı
 durdurur. Sınır sonradan düşürülürse önceden kaydedilen engeller de izinli adlar da geçerli kalır; bir adı kapatmak
 için listeden silinir. sandbox-service oturumda en çok 1024 desen kabul eder; aşan liste kesilmez, oturum açılmaz.

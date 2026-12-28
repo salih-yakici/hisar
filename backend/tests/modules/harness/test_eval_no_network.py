@@ -1,5 +1,5 @@
-"""DAK (ADR-053 eki): değerlendirme yalnız ölçer. Kod oturumu değerlendirmede ve kayıt kipinde ağsız, öteki kanallarda
-aynı asistan ağlı; kayıtta tarayıcı yok; tarayıcı ve yanlış sınıflanmış araç canlıya gitmez; bellek, webhook kapalı."""
+"""DAK ve KGD (ADR-053 ekleri): kod oturumu değerlendirmede, kayıt kipinde ve önizlemede ağsız, öteki kanallarda aynı
+asistan ağlı; kayıtta tarayıcı yok; tarayıcı ve yanlış sınıflanmış araç canlıya gitmez; bellek, webhook kapalı."""
 import uuid
 from dataclasses import replace
 
@@ -40,6 +40,7 @@ EVAL, RECORD = {"hisar_channel": "eval"}, {"hisar_channel": "eval", "hisar_recor
 RUN = tool_call("run_code", {"code": "print(1)"}, cid="kod")
 CODE = Definition("medium", "Veri asistanı.", (), code_exec=True, code_network=True)
 KOD = Skill("kod", "Kod", "Genel", "kodla hesapla", "YÖNTEM", kind="task", tool_scope=("code",))
+EMBED = replace(API, purpose="embed", user=None)
 TASK = replace(API, purpose="task", user="u-ayse", task_id=str(uuid.uuid4()))
 
 # Oturumu açan yer: asistanlar, sürücü iletiler
@@ -84,17 +85,28 @@ async def test_eval_code_session_has_no_network_same_assistant_keeps_it_in_porta
     assert opened == domains and "Ağ yok" not in description
 
 
+@pytest.mark.parametrize("domains", [ALLOWLIST, OPEN], ids=["izin_listesi", "acik_internet"])
+@pytest.mark.parametrize("kind", KINDS)
+async def test_preview_code_session_has_no_network_same_assistant_keeps_it_in_the_embed(kind, domains):
+    """KGD S1: önizlemede kod çalışır, internete çıkmaz; aynı anahtar gömülü pencerede ağlı."""
+    opened, description = await run_code_in(kind, domains, EMBED, {"hisar_channel": "preview"})
+    assert opened == () and "Ağ yok" in description and domains[0] not in description
+    opened, description = await run_code_in(kind, domains, EMBED)
+    assert opened == domains and "Ağ yok" not in description
+
+
 @pytest.mark.parametrize("caller", [API, TASK], ids=["api", "gorev"])
 async def test_api_and_task_keep_the_network_even_with_the_eval_mark(caller):
     """İşareti yalnızca portal sohbet anahtarı koyabilir: başka anahtarda kanal değişmez."""
     assert (await run_code_in("kok", ALLOWLIST, caller, EVAL))[0] == ALLOWLIST
 
 
-@pytest.mark.parametrize("channel", ["portal", "preview", "api", "embed", "task", "voice"])
-def test_only_the_eval_channel_closes_the_code_network(channel):
+@pytest.mark.parametrize("channel", ["portal", "api", "embed", "task", "voice"])
+def test_only_eval_and_preview_close_the_code_network(channel):
     assert code_network_allowed(channel, assistant_network=True)
     assert not code_network_allowed(channel, assistant_network=False)
     assert not code_network_allowed("eval", assistant_network=True)
+    assert not code_network_allowed("preview", assistant_network=True)
 
 
 @pytest.mark.parametrize("domains", [ALLOWLIST, OPEN], ids=["izin_listesi", "acik_internet"])

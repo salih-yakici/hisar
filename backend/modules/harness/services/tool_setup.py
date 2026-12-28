@@ -96,7 +96,7 @@ class ToolSetup:
     async def code_tools(self, ctx: RunContext, assistant: AssistantDefinition,
                          attachments: list[Attachment], depth: int = 0) -> CodeTools | None:
         """Kod çalıştırma araçları (ADR-042): asistanda açık ve sandbox bağlıysa (her kanalda, görevde de). Oturum
-        tembel açılır; ağı kurumun izin listesiyle, değerlendirmede ağsız (`code_network_allowed`)."""
+        tembel açılır; ağı kurumun izin listesiyle, değerlendirme ve önizlemede ağsız (`code_network_allowed`)."""
         caller = ctx.caller
         if self._sandbox is None or not code_tools_allowed(assistant_code_exec=assistant.code_exec):
             return None
