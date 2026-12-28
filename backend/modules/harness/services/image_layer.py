@@ -4,7 +4,7 @@ eklenir — çerçevenin `wrap_model_call` kancası, istek `ModelRequest.overrid
 Durumdaki iletiler (checkpoint) yalnızca ad yer tutucusunu (`[resim n]`) taşır; bayt istek belleğinde
 (`RunContext.images`, `runtime.context`). Katman `HisarMiddleware`'in içinde, model çağıran katmanların en içinde
 kurulur. Model resim alıp almadığını kendisi bilir (`GatewayChatModel.images`): almayan modele (ör. yedek) resim
-gitmez, yer tutucusu metinde kalır. Öteki çağrılar (arama ön kararı, bağlam özeti, planlayıcı, alt görev, alt asistan)
+gitmez, yer tutucusu metinde kalır. Öteki çağrılar (bağlam özeti, planlayıcı, alt görev, alt asistan)
 bu kancadan geçmez ya da kendi grafiklerinde bu katmanı taşımaz: varsayılan güvenli. Tek resim ekleyen bu katmandır;
 araç / MCP / beceri / sandbox çıktısı metin olarak gider (`gateway_model.to_openai`). Düşünme içeriği taşınmaz
 (security koşul 14)."""

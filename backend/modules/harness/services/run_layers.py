@@ -40,7 +40,7 @@ from modules.harness.services.toolbox import McpBinding, Toolbox
 
 def recursion_limit(agent: Any, max_turns: int) -> int:
     """Çerçevenin adım sınırı tur sınırından önce kesmesin: her ara katman turda bir düğüm geçer (araç başına sınır,
-    araç sayısı kadar katman). Çift sayı: modelin düzeltme için yeniden denediği turlar ve kapanış payı."""
+    araç sayısı kadar katman). Çift sayı: ek turlar ve kapanış payı."""
     return 2 * len(agent.nodes) * (max_turns + 2)
 
 

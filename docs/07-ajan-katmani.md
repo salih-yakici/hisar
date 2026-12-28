@@ -12,7 +12,7 @@
   `GatewayChatModel.model_kwargs` ile gövdeye düz alan olarak gider; LiteLLM `openai/` sağlayıcısında OpenAI dışı adı
   kendisi `extra_body`'ye taşır. Şemada olmayan ya da aralık dışı değer gönderilmez (koşu sürer, yalnızca ad
   loglanır); boş alan hiç gitmez (modelin önerisi). **Yedek modelde gönderilmez:** yedek başka model olabilir,
-  kendi önerisiyle çalışır. Özet katmanı aynı modeli kullanır; arama kipi ön kararı (`temperature 0`) kullanmaz.
+  kendi önerisiyle çalışır. Özet katmanı aynı modeli kullanır.
   **Düşünme seviyesi (RE, ADR-026 eki):** `GatewayChatModel.reasoning_effort` gövdeye standart üst düzey
   `reasoning_effort` alanıyla gider (LiteLLM aynen geçirir, vLLM şablona çevirir); boşken alan hiç yazılmaz (sunucu
   varsayılanı, Qwen4: kapalı). Değer `AssistantDefinition.reasoning_effort`'tan: ses kanalında ses kartının
@@ -23,7 +23,7 @@
   olmayan gönderilmez, koşu sürer, `agent.reasoning_dropped` yalnızca rol ve seviye adıyla loglanır. **Düşünen
   çağrılar:** ana koşu, PY planlayıcısı ve gözden geçiricisi (`strong` rolünün listesiyle), alt görev (kökün
   asistanını, dolayısıyla seviyesini taşır), alt asistan (kendi tanımından). **Düşünmeyen çağrılar:** bağlam özeti ve
-  yedek model (kopyada seviye boşaltılır), arama kipi ön kararı ve kaynak ön kontrolü (kendi modelini kurar); koruma
+  yedek model (kopyada seviye boşaltılır); koruma
   ve değerlendirme yargıçları ajan dışında, seviye göndermez. **Düşünme metni** (`reasoning_content` / `reasoning`)
   okunmaz: `from_openai` ve `ChunkAccumulator` yalnızca metni ve araç çağrısını alır; cevaba, akışa, geçmişe,
   checkpoint'e ve loga girmez (K3, security koşul 8; `tests/modules/harness/test_reasoning_text.py`). Ölçüm koşucusu
@@ -31,13 +31,13 @@
   **Genel sohbette kişinin seçimi (GDS):** sıra kişi > kurum > modelin varsayılanı. Seçim kişinin ayar kaydında
   (`reasoning_effort`, docs/02 › AM5; `GET/PUT /chat-preferences`); `assistant_resolver.py::_general` `SavedReasoning`
   portuyla okur ve tanımın seviyesine yazar, sonrası kurumdan gelen seviyeyle aynı yoldur (planlayıcı ve alt görev
-  dahil; özet, yedek ve ön karar düşünmesiz; alt asistan kendi seviyesiyle). Seviye bugünkü listede değilse
+  dahil; özet ve yedek düşünmesiz; alt asistan kendi seviyesiyle). Seviye bugünkü listede değilse
   (`agent.reasoning_dropped`) ya da kayıt okunamazsa (`agent.chat_preference_failed`) kurumun değeri uygulanır. Bellek
   değil tercihtir: kurumun ya da kişinin bellek anahtarı kapalıyken ve paylaşılan projede de geçerlidir. **Yalnızca
   portal kanalı** okur; değerlendirme kanalı (`hisar_channel: eval`: kurumun değerlendirmesi, şablon ölçümü, rozet
   kararı), sesli görüşme, API anahtarı ve görev okumaz: kişinin tercihi kurumun ölçüm sonucunu ve doğrulanmış rozetini
   etkileyemez.
-  **Koruma belirteci (KS, ADR-104):** asistan çalıştırmasının her model çağrısı (özet, yedek, arama kipi ön kararı
+  **Koruma belirteci (KS, ADR-104):** asistan çalıştırmasının her model çağrısı (özet ve yedek
   dahil) imzalı `hisar-guard-token` başlığını taşır (ADR-104 Ek 5: `x-` öneksiz, çünkü LiteLLM `x-` başlıklarını
   izleme üst verisine kopyalıyordu; geçişte guard-service eski `x-hisar-guard-token` adını da okur): iddialar kurum, asistanın kendi tanımındaki `guard_profile` ve
   `semantic_guard` (taslak ve alt asistan kendi tanımından), `aud = guard-service`, imza kasada (agent-service
@@ -1030,8 +1030,8 @@ Kod `domain/image_input.py` (biçim, yer tutucu) ve `services/image_input.py` (`
   içinde, model çağıran katmanların en içinde; yalnızca kök koşuda kurulur. Her gönderilecek resmi yer tutucusunu
   taşıyan en son kullanıcı iletisine `image_url` parçası (`data:image/webp`) olarak `ModelRequest.override` ile ekler;
   durum değişmez. Model resim alıp almadığını kendisi taşır (`GatewayChatModel.images`, varsayılan kapalı; asıl ve
-  yedek model kendi `vision` satırından): almayan modele giden iletide yalnız yer tutucu kalır. Arama ön kararı,
-  bağlam özeti, planlayıcı, alt görev ve alt asistan yer tutucuyu görür. `to_openai` parça dizisini yalnızca kullanıcı
+  yedek model kendi `vision` satırından): almayan modele giden iletide yalnız yer tutucu kalır.
+  Bağlam özeti, planlayıcı, alt görev ve alt asistan yer tutucuyu görür. `to_openai` parça dizisini yalnızca kullanıcı
   iletisinde resim parçasıyla bırakır; araç, MCP, beceri ve sandbox çıktısı metin olarak gider (tek resim ekleyen ara
   katman).
 - **Bütçe:** gönderilecek resimler koşunun sabit kısmında `image_tokens × sayı` (`RunImages.reserve`, katalogdan);

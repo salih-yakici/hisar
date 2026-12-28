@@ -138,8 +138,7 @@ class GatewayChatModel(BaseChatModel):
         # Çerçeve parçadaki yarım JSON'u onarıp çalıştırır (`parse_partial_json`); geçersiz argüman bu yüzden JSON
         # dizgesi olarak konur, çerçeve onu `invalid_tool_calls`'a ayırır ve argüman orada tırnaklı görünür (ADR-050).
         calls = [*ai.tool_calls, *ai.invalid_tool_calls]          # biri hep boş (`_answer`)
-        # İletinin son parçası çerçevenin alanıyla işaretli (`chunk_position="last"`): akış iletinin bittiğini ve araç
-        # çağrısıyla bitip bitmediğini buradan okur (RM, ilk araç turunda metni tutma)
+        # İletinin son parçası çerçevenin alanıyla işaretli (`chunk_position="last"`)
         yield ChatGenerationChunk(message=AIMessageChunk(
             content="",
             tool_call_chunks=[{"name": c["name"], "args": json.dumps(c["args"]), "id": c["id"], "index": i}
@@ -195,8 +194,8 @@ def _call_id(call: dict[str, Any], used: set[str]) -> str:
 
 
 def from_openai(message: dict[str, Any], used: set[str] | None = None) -> AIMessage:
-    """Geçersiz argüman (JSON değil ya da nesne değil) sessizce `{}` olmaz: `invalid_tool_calls`'a gider, harness
-    modelden düzeltmesini ister (ADR-050)."""
+    """Geçersiz argüman (JSON değil ya da nesne değil) sessizce `{}` olmaz: `invalid_tool_calls`'a gider,
+    yürütülmez; aynı istek yinelenir (AHD, ADR-111)."""
     calls: list[ToolCall] = []
     invalid: list[InvalidToolCall] = []
     used = set() if used is None else used
