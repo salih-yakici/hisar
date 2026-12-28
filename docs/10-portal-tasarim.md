@@ -536,6 +536,12 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 (Panel ve Playground yalnızca yönetici). Kişisel projeler kendi adresinde (PJY): `/projects` (Tüm projeler),
 `/projects/<projeId>` (proje sayfası), `/projects/<projeId>?conversation=<konuşmaId>` (proje sohbeti). Eski adresler
 (`/chat?view=projects`, `/chat?project=<projeId>` ve sohbetli hâli) yönlenir; geri tuşu eski adrese dönmez.
+- **Kaldığı yer (SSD):** parametresiz `/chat` (menü, Panel, girişteki yönlendirme) sekmede en son ekranda olanı açar:
+  konuşma ya da "Yeni sohbet" / asistan seçimiyle kalan boş sohbet. Adreste asistan ya da konuşma varsa adres geçerlidir.
+  Sohbet açıkken menüde Sohbet'e basmak açık olanda kalır, geri tuşuna kayıt eklemez. Hatırlanan konuşma silinmişse
+  (404) hata değil boş sohbet açılır; aynı konuşmaya bağlantıyla gelen hatayı görür, öteki hatalarda "Tekrar dene" çıkar
+  ve hatırlanan silinmez. Hatırlanan asistan artık yoksa varsayılan asistanın boş sohbeti açılır. Hatırlanan yalnız
+  kimliklerdir; sekme kapanınca, çıkışta ve sekmede başka kullanıcı girince silinir.
 - **Düzen (GSA Kabul 1):** boş sohbette ortada karşılama ("Merhaba, bugün ne yapalım?"), hedefin giriş cümlesi (genel asistanda yok, SBN), yazma
   alanı ve altında örnek sorular; ilk iletiden sonra (ya da geçmişten açılan konuşmada) yazışma ortalı sütunda akar,
   yazma alanı alta yapışır. Yazma alanı çerçeveli kutu; içinde yalnızca ekle, mikrofon, sesli görüşme ve gönder.
@@ -740,6 +746,9 @@ Asistan düzenlerken kaydedilmemiş değişiklikle başka sayfaya geçmek ya da 
 Bütün depolama anahtarları `lib/storage.ts` `STORAGE_KEYS`'te (`hisar.<alan>.<ad>`, İngilizce; local ve session tek
 kayıt); kalıcı tercih `readLocal` / `writeLocal` (tema, dil, son e-posta, kılavuzu gizle). Anahtar adı değişince tercih bir
 kez varsayılana döner (DZ5, TL 2026-11-22; geçiş kodu yok): eski anahtarlar okunmaz, silinmez.
+
+**Kaldığı yer (SSD):** Sohbet ve Playground son asistanı ve açık konuşmayı sekmede hatırlar (yalnız kimlikler;
+`lib/chat/last-selection`); adreste seçim yokken rota oraya yönlendirir. Ayrıntı: Sohbet.
 
 ### Playground (1.10.5)
 `/playground?asistan=<id>` — **yalnızca yönetici** (üyeye "Sohbete git" boş durumu). Yalnızca yayındaki asistanlar.

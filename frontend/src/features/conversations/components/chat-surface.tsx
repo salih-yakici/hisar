@@ -17,6 +17,7 @@ type ChatSlots = Pick<
   ComponentProps<typeof TargetChat>,
   | "conversationId"
   | "onActive"
+  | "onMissing"
   | "intro"
   | "examples"
   | "welcome"

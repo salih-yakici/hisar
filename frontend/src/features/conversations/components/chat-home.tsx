@@ -38,12 +38,15 @@ export function ChatHome({
   value,
   conversationId,
   onNavigate,
+  onMissing,
   onOpenProjectChat,
   ...settings
 }: ChatSettings & {
   value: string
   conversationId: string | null
   onNavigate: (next: ChatLocation) => void
+  /** Verilirse açık konuşma bulunamayınca hata yerine çağrılır (`TargetChat`) */
+  onMissing?: () => void
   /** Geçmişten proje sohbeti: kendi projesinde açılır (KPA, PJY) */
   onOpenProjectChat: (projectId: string, conversationId: string) => void
 }) {
@@ -147,6 +150,7 @@ export function ChatHome({
             {...settings}
             value={value}
             conversationId={conversationId}
+            onMissing={onMissing}
             onActive={(id) => onNavigate({ assistant: value, conversation: id })}
             intro={introOf(t, target, assistants)}
             examples={

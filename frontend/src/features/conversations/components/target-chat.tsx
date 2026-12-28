@@ -8,6 +8,7 @@ import { BudgetNotice } from "@/components/shared/chat/budget-notice"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { deleteAttachment, uploadAttachment, type ConversationTarget } from "@/lib/chat/api"
+import { ApiError } from "@/lib/api-error"
 import { useConversationChat } from "@/lib/chat/hooks"
 import type { ChatImages } from "@/lib/chat/images"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
@@ -18,6 +19,7 @@ export function TargetChat({
   target,
   conversationId,
   onActive,
+  onMissing,
   intro,
   examples,
   notice,
@@ -39,6 +41,8 @@ export function TargetChat({
   target: ConversationTarget
   conversationId: string | null
   onActive: (id: string) => void
+  /** Konuşma bulunamadı (silinmiş); verilmezse hata görünür */
+  onMissing?: () => void
   intro: string
   examples: string[]
   notice?: string
@@ -85,8 +89,15 @@ export function TargetChat({
   })
   useEffect(() => writeUrl(activeId), [activeId])
 
+  const { error } = chat.detail
+  const missing = !!onMissing && error instanceof ApiError && error.code === "not_found"
+  const reportMissing = useEffectEvent(() => onMissing?.())
+  useEffect(() => {
+    if (missing) reportMissing()
+  }, [missing])
+
   if (chat.initialTurns === undefined) {
-    return chat.detail.isError ? (
+    return chat.detail.isError && !missing ? (
       <ErrorState error={chat.detail.error} onRetry={() => void chat.detail.refetch()} />
     ) : (
       <LoadingSkeleton rows={3} />
