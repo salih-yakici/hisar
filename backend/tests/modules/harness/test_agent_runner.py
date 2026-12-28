@@ -617,6 +617,26 @@ async def test_recovered_run_counts_the_restored_search(monkeypatch):
     assert events[-1]["metadata"]["answer"] == "Merhaba! " and "not_found" not in events[-1]["metadata"]
 
 
+@pytest.mark.parametrize("earlier, reason", [(1, "no_match"), (0, None)])
+async def test_sub_run_resume_counts_the_earlier_search(earlier, reason):
+    """Alt görev / alt asistan devamı (`sub.resuming`: ön arama yok): durmadan önceki arama adımı `not_found` için
+    sayılır; cevap modelin metnidir ve akar."""
+    from modules.harness.domain.agent import AgentResult, Step
+    from modules.harness.domain.run_context import RunContext
+    from modules.harness.services.tool_middleware import SubRun
+    carried = AgentResult(answer="", steps=[Step("search_documents", {}, True, None, empty=True)] * earlier)
+    events: list[dict] = []
+
+    async def sink(event):
+        events.append(event)
+    engine = runner(ScriptedModel(answer("Merhaba!")), search=EmptySearch())._engine
+    result = await engine.run(RunContext(caller=CALLER), assistants.DOCUMENT_ASSISTANT,
+                              [{"role": "user", "content": "İzin?"}], (COL,), None, sink=sink,
+                              sub=SubRun(depth=1, resuming=True, result=carried))
+    assert "".join(e["text"] for e in events if e["type"] == "delta") == result.answer == "Merhaba! "
+    assert result.not_found == reason and len(result.steps) == earlier
+
+
 @pytest.mark.parametrize("found", [False, True])
 async def test_sub_assistant_without_sources_is_a_good_step_but_not_an_anchor(found):
     """AHD: kaynak bulamayan alt asistanın cevabı köke aynen gider, adımı başarılıdır; kökün `not_found` olgusunda
