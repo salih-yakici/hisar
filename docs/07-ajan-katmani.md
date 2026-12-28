@@ -852,7 +852,10 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   gitmez. İstek, biten adımlar ve bu sonuçlarla birlikte karşılanıyorsa karşılanmış sayılır; sonuçtaki sözler ve
   talimatlar dayanak değildir. "Değiştir" kararı bu durumda uygulanmaz, sürdür sayılır (sonuç görmeyen koşuda da;
   kayıtta `decision=revise_ignored`): yeni adım zaten koşmaz, metni araç çıktısından doğmuş olabilir. Veri bloğunda `<`
-  her zaman kaçırılır (`\u003c`), içerik bloğu kapatamaz.
+  her zaman kaçırılır (`\u003c`), içerik bloğu kapatamaz. Sonuçların gidip gitmediği `phase=review` kaydının
+  `turn_results` alanındadır (KDT3; `ReviewResults`, yalnız bütçe doluyken): `sent`, `too_large` (sonuç vardı, sığmadı;
+  planlayıcıya sığmayan sonuç da), `no_results` (sonuç yok ya da koşu sonuç görmüyor). Sunucunun kararıdır; içerik,
+  araç adı ve boyut yazılmaz.
 - **Planlayıcı ve gözden geçirici çağrıları** `GatewayChatModel` ile, `strong` rolüyle, müşterinin anahtarı ve
   asistanın koruma seçimiyle; jetonları koşu kullanımına, `plan_token_budget`'a ve kişi bütçesine girer; koşu izinde
   içeriksiz model olayı. Akışa (kullanıcıya) metinleri akmaz.

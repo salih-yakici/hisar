@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from modules.guard.contract import GuardInputMode
 from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.caller import GUARD_INPUT
-from modules.harness.domain.plan import DraftFailure, Plan
+from modules.harness.domain.plan import DraftFailure, Plan, ReviewResults
 from modules.harness.domain.subtask import GENERAL
 from modules.harness.services.plan_view import CUT_MARK, FAILED_MARK, PlannerView, turn_results
 from modules.harness.services.run_result import add_usage, trace_event
@@ -165,10 +165,12 @@ class Planner:
         raw = _tool_args(message, PlanDraft.__name__) if message else None
         return _missing(message) if raw is None else raw
 
-    async def review(self, plan: Plan, view: PlannerView, *, budget_full: bool = False) -> dict[str, Any] | None:
-        """Gözden geçirme kararı (ham); adım sonuçları veri bloğu olarak (talimat değil; `<` kaçırılır, içerik bloğu
-        kapatamaz). `budget_full`: sıradaki adım bütçe yüzünden koşmayacak; planlayıcının gördüğü turun sonuçları da
-        gider (`view`, KDT2), blokla birlikte bütçeye sığmıyorsa gitmez: iş bittikten sonra bağlam hatası olmaz."""
+    async def review(self, plan: Plan, view: PlannerView, *, budget_full: bool = False
+                     ) -> tuple[dict[str, Any] | None, ReviewResults | None]:
+        """(gözden geçirme kararı (ham), turun sonuçları gitti mi; bütçe açıkken None). Adım sonuçları veri
+        bloğu olarak (talimat değil; `<` kaçırılır, içerik bloğu kapatamaz). `budget_full`: sıradaki adım bütçe yüzünden
+        koşmayacak; planlayıcının gördüğü turun sonuçları da gider (`view`, KDT2), blokla birlikte
+        bütçeye sığmıyorsa gitmez: iş bittikten sonra bağlam hatası olmaz."""
         data = {"goal": plan.goal,
                 "steps": [{"id": s.id, "content": s.content, "skill": s.skill, "required": s.required,
                            "status": str(s.status), **({"outcome": str(s.outcome)} if s.outcome else {})}
@@ -177,11 +179,13 @@ class Planner:
         escaped = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
         block = HumanMessage(f"<veri>\n{escaped}\n</veri>")
         seen = turn_results(view, OUTPUT_PREVIEW) if budget_full else []
-        if TOKEN_COUNTER([*seen, block]) > view.room:
-            seen = []
+        sent = ReviewResults.SENT if seen else ReviewResults.NO_RESULTS
+        if view.too_large or seen and TOKEN_COUNTER([*seen, block]) > view.room:
+            seen, sent = [], ReviewResults.TOO_LARGE
         prompt = REVIEW_PROMPT + (BUDGET_FULL_TEXT if budget_full else "") + (SEEN_TEXT if seen else "")
         message = await self._call([SystemMessage(prompt), *seen, block], PlanReview, judge=False)
-        return _tool_args(message, PlanReview.__name__) if message else None
+        raw = _tool_args(message, PlanReview.__name__) if message else None
+        return raw, sent if budget_full else None
 
     async def _call(self, messages: list[BaseMessage], schema: type[BaseModel], *, judge: bool) -> AIMessage | None:
         """Tek model çağrısı: kullanım ve iz koşuya; `judge`: kullanıcı girdisinin koruma denetimi (planlayıcı).

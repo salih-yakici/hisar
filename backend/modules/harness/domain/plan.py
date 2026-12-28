@@ -78,6 +78,14 @@ class DraftFailure(StrEnum):
     REQUIRED_OVER_LIMIT = "required_over_limit"
 
 
+class ReviewResults(StrEnum):
+    """Bütçe doluyken turun sonuçları gözden geçiriciye gitti mi (yalnızca `agent.plan` kaydı, KDT3): sunucunun kararı,
+    içerik ve boyut taşımaz."""
+    SENT = "sent"
+    TOO_LARGE = "too_large"                  # sonuç vardı, bütçeye sığmadı
+    NO_RESULTS = "no_results"                # gönderilecek sonuç yok (sonuçların hiç verilmediği koşular dahil)
+
+
 class PlanInvalidError(ValueError):
     """Plan girdisi doğrulamadan geçmedi; ileti Türkçe (planlayıcıya düzeltme ipucu, kullanıcıya neden), loglanmaz.
     `code`: loga giden içeriksiz neden."""

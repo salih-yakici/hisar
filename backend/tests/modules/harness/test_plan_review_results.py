@@ -157,12 +157,14 @@ def test_shortened_and_cleared_results_are_marked_and_only_finished_pairs_stay()
     assert [c["id"] for c in turn_results(half, 10)[1].tool_calls] == ["a"]
 
 
-async def test_results_that_do_not_fit_leave_the_review_as_it_was(monkeypatch):
+async def test_results_that_do_not_fit_leave_the_review_as_it_was(monkeypatch, caplog):
     """İş bittikten sonra gözden geçirme bağlam hatasıyla düşmez."""
     from modules.harness.services import planner
     monkeypatch.setattr(planner, "TOKEN_COUNTER", lambda messages: 10**9 if len(messages) > 1 else 1)
-    _, _, call = await reviewed()
+    with caplog.at_level("INFO", logger="hisar"):
+        _, _, call = await reviewed()
     assert roles(call) == ["system", "user"] and "bu sonuçlarla birlikte" not in system(call)
+    assert logs(caplog, "review")[0]["turn_results"] == "too_large"
 
 
 async def test_document_block_rule_does_not_stop_the_review_when_documents_are_not_scanned():
@@ -226,6 +228,34 @@ async def test_free_text_in_the_decision_is_not_logged(caplog):
     with caplog.at_level("INFO", logger="hisar"):
         _, out, _ = await reviewed(decision=review(f"sürdür {MARK}"))
     assert logs(caplog, "review")[0]["decision"] == "other" and "bir kısmı kaldı" in text_of(out)
+
+
+# --- sonuçlar gitti mi: kayıt kodu (KDT3 adım 2; security şart 1) ---------------------------------------------------
+@pytest.mark.parametrize(("kwargs", "code"), [
+    ({}, "sent"), ({"decision": answer("düz metin")}, "sent"), ({"before": [PLAN_CALL]}, "no_results"),
+    ({"who": task_caller(3)}, "no_results"), ({"decision": review("revise", step("Yeni"))}, "sent")])
+async def test_full_budget_review_logs_whether_the_results_were_sent(kwargs, code, caplog):
+    """Kod sunucunun kararıdır: modelin cevabı ya da kararı onu değiştirmez."""
+    with caplog.at_level("INFO", logger="hisar"):
+        _, _, call = await reviewed(**kwargs)
+    (log,) = logs(caplog, "review")
+    assert log["turn_results"] == code and ("tool" in roles(call)) is (code == "sent")
+
+
+async def test_open_budget_review_has_no_results_code(caplog):
+    with caplog.at_level("INFO", logger="hisar"):
+        await reviewed(limits=OPEN, decision=review())
+    (log,) = logs(caplog, "review")
+    assert "turn_results" not in log
+
+
+async def test_results_the_planner_could_not_fit_are_logged_as_too_large(caplog, monkeypatch):
+    """Son sonuç planlayıcının görünümüne de sığmadıysa "sonuç yok" yazılmaz."""
+    from modules.harness.services import plan_tool
+    monkeypatch.setattr(plan_tool, "planner_view", lambda messages, room, **kw: planner_view(messages, 300, **kw))
+    with caplog.at_level("INFO", logger="hisar"):
+        _, _, call = await reviewed(client=Results("x" * 4000))
+    assert roles(call) == ["system", "user"] and logs(caplog, "review")[0]["turn_results"] == "too_large"
 
 
 # --- veri bloğu (security şart 2) ----------------------------------------------------------------------------------
@@ -326,5 +356,6 @@ async def test_result_seen_by_the_reviewer_is_not_logged_traced_or_stored(caplog
     with caplog.at_level("DEBUG"):
         await runner.handle(PORTAL, ask(ASKING), run_id=uuid.uuid4())
     assert MARK in str(reviewers(model)[0]) and states and MARK not in str(states)
+    assert logs(caplog, "review")[0]["turn_results"] == "sent"
     assert not [r for r in caplog.records if MARK in str(r.__dict__) or MARK in r.getMessage()]
     assert trace.records and MARK not in str([r[1].timeline for r in trace.records])

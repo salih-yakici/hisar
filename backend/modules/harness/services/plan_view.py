@@ -10,7 +10,7 @@ araçsız konuşma koşunun başındakidir (`run_start`).
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any, cast
 
 from langchain_core.messages import AIMessage, AnyMessage, BaseMessage, HumanMessage, ToolMessage
@@ -44,13 +44,14 @@ class PlannerView:
     """`results`: planlayıcı bu turun araç sonuçlarını görüyor. `supported`: içeriği görünen sonuçlardan başarılı ve
     isteğe dayanak olanların sayısı. `nothing_found`: turun bütün aramaları çalıştı ve boş döndü (KDT). `ready` ancak bu
     ikisinden biriyle geçerli. `shortened`: metni yer tutucuya çevrilen sonuçların çağrı kimlikleri; `room`: görünümün
-    sığdırıldığı bütçe (token)."""
+    sığdırıldığı bütçe (token). `too_large`: turun sonucu vardı ama sığmadığı için verilmedi."""
     messages: list[BaseMessage]
     results: bool = False
     supported: int = 0
     nothing_found: bool = False
     shortened: frozenset[str] = frozenset()
     room: int = 0
+    too_large: bool = field(default=False, compare=False)      # yalnızca kayıt için: görünümün içeriği değil
 
 
 @dataclass(frozen=True)
@@ -113,7 +114,7 @@ def planner_view(messages: Sequence[AnyMessage], room: int, *, results: bool,
     short, _ = compact_tool_results(full, room)
     seen = recent(short, room)
     if not seen:
-        return blind
+        return replace(blind, too_large=True)
     whole = not summary and len(ids) == 1 and all(
         original is shown and shown in seen for original, shown in zip(full, short, strict=True)
         if isinstance(shown, ToolMessage))         # özet, kısaltma, düşen sonuç ya da süren kardeş çağrı yok

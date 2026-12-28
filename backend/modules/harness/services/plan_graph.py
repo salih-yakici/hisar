@@ -269,7 +269,7 @@ class PlanExecution:
         plan = self._plan(state)
         started, used = time.monotonic(), self._tokens()
         full = self._over(plan)
-        reviewed = await self.planner.review(plan, self.view, budget_full=full is not None)
+        reviewed, sent = await self.planner.review(plan, self.view, budget_full=full is not None)
         raw = as_object(reviewed)
         decision = "none" if reviewed is None else str(raw.get("decision") or "continue")    # None: sürdür
         if decision not in ("none", "continue", "revise", "stop"):       # modelin serbest metni loga girmez
@@ -294,7 +294,8 @@ class PlanExecution:
                 decision = "rejected"
         plan = self._spent(plan, started, used)
         self.board.publish(plan)
-        log.info("agent.plan", extra={"phase": "review", "decision": decision, "status": str(plan.status)})
+        log.info("agent.plan", extra={"phase": "review", "decision": decision, "status": str(plan.status),
+                                      **({"turn_results": str(sent)} if sent else {})})
         return {"plan": plan.to_dict()}
 
     # --- yönlendirme ------------------------------------------------------------------------------------------------
