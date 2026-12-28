@@ -17,7 +17,7 @@ export function CompareQuestions({ questions }: { questions: Question[] }) {
     <section aria-labelledby="compare-questions" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 id="compare-questions" className="text-sm font-semibold">
-          {t("Soru soru")}
+          {t("Soru soru · genel puan")}
         </h4>
         <span className="text-xs text-muted-foreground">{t("Farklı sonuç verenler önce")}</span>
       </div>

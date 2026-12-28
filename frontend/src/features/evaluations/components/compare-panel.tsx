@@ -142,7 +142,7 @@ function Result({ comparison: c }: { comparison: EvalComparison }) {
       {checks?.reason === "too_few_questions" && checks.questions > 0 && (
         <WarningNote>
           <strong className="font-semibold">
-            {t("Bu sette {{n}} soruda kesin kontrol var;", { n: checks.questions })}
+            {t("Hesaba giren {{n}} soruda kesin kontrol var;", { n: checks.questions })}
           </strong>{" "}
           {t("karar için en az {{min}} gerekir. Sorulara olmazsa olmaz ifade ya da beklenen kaynak ekleyebilirsin.", {
             min: c.min_questions,
@@ -153,7 +153,7 @@ function Result({ comparison: c }: { comparison: EvalComparison }) {
         <Note>
           <strong className="font-semibold">{t("İki koşu aynı ayarla yapılmış, bu yüzden karar yazılmaz.")}</strong>{" "}
           {t(
-            "Görünen fark, asistanın aynı soruya her seferinde biraz farklı cevap vermesinden gelir. Belgeler, model ya da platform değiştiyse fark ondan da gelebilir."
+            "Görünen fark, asistanın aynı soruya her seferinde biraz farklı cevap vermesinden gelir. Belgeler, alt asistan, skill, model ya da platform değiştiyse fark ondan da gelebilir."
           )}
         </Note>
       )}
@@ -185,8 +185,8 @@ function Excluded({ comparison: c }: { comparison: EvalComparison }) {
   const reasons = [
     c.unanswered_base + c.unanswered_other > 0 &&
       t("Cevap alınamadı: eski {{old}}, yeni {{new}}.", { old: c.unanswered_base, new: c.unanswered_other }),
-    changed === 1 && t("Bir sorunun beklenen cevabı iki koşu arasında değişti."),
-    changed > 1 && t("{{n}} sorunun beklenen cevabı iki koşu arasında değişti.", { n: changed }),
+    changed === 1 && t("Bir sorunun beklentisi ya da kayıtlı yanıtı iki koşu arasında değişti."),
+    changed > 1 && t("{{n}} sorunun beklentisi ya da kayıtlı yanıtı iki koşu arasında değişti.", { n: changed }),
     onlyBase + onlyOther > 0 &&
       t("Tek koşuda olan soru: eski {{old}}, yeni {{new}}.", { old: onlyBase, new: onlyOther }),
   ].filter(Boolean)

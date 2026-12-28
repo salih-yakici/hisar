@@ -155,7 +155,7 @@ describe("Karşılaştır › sonuç", () => {
 
   it("soru soru: ayrışan önce, renksiz; puanı olmayan soruda çizgi", async () => {
     renderPanel()
-    const list = await screen.findByRole("list", { name: "Soru soru" })
+    const list = await screen.findByRole("list", { name: "Soru soru · genel puan" })
     const items = within(list).getAllByRole("listitem")
     expect(items.map((i) => i.textContent)).toEqual([
       "12İznimi bölebilir miyim?Eski 1/3Yeni 3/3",
@@ -219,7 +219,9 @@ describe("Karşılaştır › sonuç", () => {
     })
     expect(await screen.findByText("4 soru hesaba girmedi.")).toBeInTheDocument()
     expect(
-      screen.getByText(/Cevap alınamadı: eski 0, yeni 3\. Bir sorunun beklenen cevabı iki koşu arasında değişti\./)
+      screen.getByText(
+        /Cevap alınamadı: eski 0, yeni 3\. Bir sorunun beklentisi ya da kayıtlı yanıtı iki koşu arasında değişti\./
+      )
     ).toBeInTheDocument()
     expect(screen.getByText("Tekrar sayıları farklı; adil olsun diye ortak 1 tekrar kullanıldı.")).toBeInTheDocument()
   })
@@ -229,7 +231,9 @@ describe("Karşılaştır › sonuç", () => {
       compare: comparison({ excluded: { changed: 2, only_base: 1, only_other: 4, no_answer: 0 } }),
     })
     expect(await screen.findByText("7 soru hesaba girmedi.")).toBeInTheDocument()
-    expect(screen.getByText(/2 sorunun beklenen cevabı .* Tek koşuda olan soru: eski 1, yeni 4\./)).toBeInTheDocument()
+    expect(
+      screen.getByText(/2 sorunun beklentisi ya da kayıtlı yanıtı .* Tek koşuda olan soru: eski 1, yeni 4\./)
+    ).toBeInTheDocument()
     cleanup()
     renderPanel({ compare: comparison({ unanswered_base: 2 }) })
     expect(await screen.findByText("Cevap alınamadı: eski 2, yeni 0.")).toBeInTheDocument()
@@ -239,7 +243,7 @@ describe("Karşılaştır › sonuç", () => {
   it("kesin kontrol az: kaç soruda var, en az kaç gerekir; hiç yoksa yalnız satırda neden", async () => {
     const few = { ...CHECKS, decision: "not_decided", reason: "too_few_questions" } as const
     renderPanel({ compare: comparison({ criteria: [{ ...few, questions: 4 }, OVERALL] }) })
-    expect(await screen.findByText("Bu sette 4 soruda kesin kontrol var;")).toBeInTheDocument()
+    expect(await screen.findByText("Hesaba giren 4 soruda kesin kontrol var;")).toBeInTheDocument()
     expect(screen.getByText(/karar için en az 6 gerekir/)).toBeInTheDocument()
     const checks = await rowOf("Kesin kontroller")
     expect(checks.getByText("4 soru")).toBeInTheDocument()
@@ -272,6 +276,7 @@ describe("Karşılaştır › sonuç", () => {
     })
     expect((await rowOf("Kesin kontroller")).getByText("Aynı ayar")).toBeInTheDocument()
     expect(screen.getByText("İki koşu aynı ayarla yapılmış, bu yüzden karar yazılmaz.")).toBeInTheDocument()
+    expect(screen.getByText(/Belgeler, alt asistan, skill, model ya da platform değiştiyse/)).toBeInTheDocument()
     expect(within(await table()).getAllByRole("rowheader")).toHaveLength(2)
     expect(screen.queryByText(/Yeni daha/)).toBeNull()
   })
@@ -281,7 +286,7 @@ describe("Karşılaştır › sonuç", () => {
     try {
       renderPanel()
       expect(await screen.findByText("New is better")).toBeInTheDocument()
-      expect(screen.getByText("Question by question")).toBeInTheDocument()
+      expect(screen.getByText("Question by question · overall score")).toBeInTheDocument()
     } finally {
       await setLanguage("tr")
     }
