@@ -24,7 +24,8 @@ describe("sihirbaz › yeni asistanın arama kipi (AKK)", () => {
     expect(auto).toBeChecked()
     expect(auto.closest("label")).toHaveTextContent("Önerilen")
     expect(screen.getByRole("radio", { name: /Her soruda ara/ })).not.toBeChecked()
-    expect(screen.getByRole("radio", { name: /Gerektiğinde ara/ })).not.toBeChecked()
+    const group = screen.getByRole("radiogroup", { name: "Arama kipi" })
+    expect(within(group).getAllByRole("radio", { checked: true })).toEqual([auto])
   })
 })
 

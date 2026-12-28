@@ -22,12 +22,12 @@ describe("arama kipi değerleri (RM)", () => {
     expect(schemas.DefinitionIO.properties?.retrieval_mode.default).toBe(DEFAULT_RETRIEVAL_MODE)
   })
 
-  it("seçenekler üretilen değer kümesiyle aynı; sıra rank'tan, bilinen kiplerde routed, auto, always (S18 deseni)", () => {
-    // Üretilen sıra auto, routed, always; ekrandaki sıra rank'tan gelir. Aynı rank sessizce üretilen sıraya düşerdi.
-    // Yeni değer eklenince yalnızca küme ve rank denetimleri onu kapsar; bilinen üç kipin göreli sırası korunur.
+  it("seçenekler üretilen değer kümesiyle aynı; sıra rank'tan, auto always'ten önce (S18 deseni)", () => {
+    // Ekrandaki sıra rank'tan gelir; aynı rank sessizce üretilen sıraya düşerdi. Başka değer eklenince ya da kalkınca
+    // onu yalnızca küme ve rank denetimleri kapsar; auto ile always'in göreli sırası korunur.
     const values = RETRIEVAL_MODES.map((m) => m.value)
     expect(new Set(values)).toEqual(new Set(retrievalModeValues))
-    expect(values.filter((v) => ["routed", "auto", "always"].includes(v))).toEqual(["routed", "auto", "always"])
+    expect(values.filter((v) => ["auto", "always"].includes(v))).toEqual(["auto", "always"])
     const ranks = RETRIEVAL_MODES.map((m) => m.rank)
     expect(new Set(ranks).size).toBe(ranks.length)
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b))

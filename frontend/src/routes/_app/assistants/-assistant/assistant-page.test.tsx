@@ -28,7 +28,7 @@ const ASSISTANT: Assistant = {
     model: "strong",
     output_format: "markdown",
     plan_approval: false,
-    retrieval_mode: "routed",
+    retrieval_mode: "auto",
     stream: true,
     subtasks: false,
     system_prompt: "Kısa cevap ver.",

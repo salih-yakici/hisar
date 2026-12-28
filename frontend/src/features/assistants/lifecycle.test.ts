@@ -144,9 +144,9 @@ describe("diffDefinitions › arama kipi (RM)", () => {
     expect(same.empty).toBe(true)
     const changed = diffDefinitions(
       { definition: old as Definition, collection_ids: [] },
-      { definition: { ...base, retrieval_mode: "routed" }, collection_ids: [] }
+      { definition: { ...base, retrieval_mode: "auto" }, collection_ids: [] }
     )
-    expect(changed.settings).toEqual([{ field: "retrieval_mode", from: "always", to: "routed" }])
+    expect(changed.settings).toEqual([{ field: "retrieval_mode", from: "always", to: "auto" }])
   })
 })
 

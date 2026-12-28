@@ -22,7 +22,7 @@ const template = (definition: Record<string, unknown>) =>
 describe("sihirbaz değerleri › arama kipi (RM)", () => {
   it("şablonda kip yoksa varsayılan, varsa şablonun kipi", () => {
     expect(fromTemplate(template({})).retrieval_mode).toBe("always")
-    expect(fromTemplate(template({ retrieval_mode: "routed" })).retrieval_mode).toBe("routed")
+    expect(fromTemplate(template({ retrieval_mode: "auto" })).retrieval_mode).toBe("auto")
   })
 
   it("doküman araması seçiliyken kip tanıma gider; değilse varsayılan gider", () => {

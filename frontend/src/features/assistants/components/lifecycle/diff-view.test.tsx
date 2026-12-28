@@ -26,7 +26,7 @@ describe("fark görünümü › arama kipi (RM)", () => {
       delegates: none,
       workflow: none,
       collections: none,
-      settings: [{ field: "retrieval_mode", from: "routed", to: "always" }],
+      settings: [{ field: "retrieval_mode", from: "auto", to: "always" }],
       content: [],
       sampling: [],
       reasoning: null,
@@ -34,7 +34,7 @@ describe("fark görünümü › arama kipi (RM)", () => {
     }
     render(<DiffView diff={diff} />)
     expect(screen.getByText(/Arama kipi/).closest("p")).toHaveTextContent(
-      "Arama kipi: Gerektiğinde ara → Her soruda ara"
+      "Arama kipi: Model karar versin → Her soruda ara"
     )
   })
 })

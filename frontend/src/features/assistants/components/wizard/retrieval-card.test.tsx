@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useForm, useWatch } from "react-hook-form"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -98,10 +98,10 @@ describe("sihirbaz › arama kipi kartı (RM)", () => {
     const auto = screen.getByRole("radio", { name: /Model karar versin/ })
     expect(auto).not.toBeChecked()
     expect(auto.closest("label")).toHaveTextContent("Önerilen")
-    const routed = screen.getByRole("radio", { name: /Gerektiğinde ara/ })
-    expect(routed).not.toBeChecked()
-    expect(routed.closest("label")).not.toHaveTextContent("Önerilen")
-    expect(screen.getByRole("radiogroup", { name: "Arama kipi" })).toHaveAccessibleDescription(
+    const group = screen.getByRole("radiogroup", { name: "Arama kipi" })
+    expect(within(group).getAllByRole("radio", { checked: true })).toHaveLength(1)
+    expect(within(group).getAllByText("Önerilen")).toHaveLength(1)
+    expect(group).toHaveAccessibleDescription(
       /Yeni asistan “Model karar versin” ile başlar\. Küçük modelde “Her soruda ara” daha güvenlidir\./
     )
     expect(latest?.retrieval_mode).toBe("always")
@@ -116,8 +116,8 @@ describe("sihirbaz › arama kipi kartı (RM)", () => {
       await user.keyboard(`{/${key}}`)
       expect(screen.getByRole("radio", { name })).toHaveFocus()
     }
-    screen.getByRole("radio", { name: /Gerektiğinde ara/ }).focus()
-    await press("ArrowDown", /Model karar versin/)
+    screen.getByRole("radio", { name: /Her soruda ara/ }).focus()
+    await press("ArrowUp", /Model karar versin/)
     expect(latest?.retrieval_mode).toBe("auto")
     await press("ArrowDown", /Her soruda ara/)
     expect(latest?.retrieval_mode).toBe("always")

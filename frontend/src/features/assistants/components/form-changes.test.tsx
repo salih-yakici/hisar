@@ -124,7 +124,7 @@ it("tanımın her alanı farkta görünür (sözlükteki her ad)", () => {
     output_format: "text",
     max_tool_calls: 3,
     context_keep_pct: 30,
-    retrieval_mode: "routed",
+    retrieval_mode: "auto",
     plan_mode: "always",
     api_write: "auto",
     reasoning_effort: "high",

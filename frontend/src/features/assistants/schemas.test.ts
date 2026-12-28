@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
+import { retrievalModeValues } from "@/lib/api-types.gen"
 import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
 import { KEEP_PCT, outcomeForm, wizardSchema } from "./schemas"
@@ -55,7 +56,7 @@ describe("adım adım form", () => {
       task_memory: false,
       browser: false,
       browser_read_only: false,
-      retrieval_mode: "routed",
+      retrieval_mode: "auto",
       voice: {
         enabled: false,
         voice: "default",
@@ -208,10 +209,10 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
 })
 
 describe("arama kipi (RM)", () => {
-  it("üç kip kabul edilir, değer kümesi dışı reddedilir; alan Bilgi tabanı adımında (ATA K1)", async () => {
+  it("üretilen her kip kabul edilir, değer kümesi dışı reddedilir; alan Bilgi tabanı adımında (ATA K1)", async () => {
     const { wizardSchema } = await import("./schemas")
     const { WIZARD_STEPS } = await import("./wizard-steps")
-    for (const mode of ["auto", "routed", "always"]) expect(wizardSchema.shape.retrieval_mode.parse(mode)).toBe(mode)
+    for (const mode of retrievalModeValues) expect(wizardSchema.shape.retrieval_mode.parse(mode)).toBe(mode)
     expect(wizardSchema.shape.retrieval_mode.safeParse("never").success).toBe(false)
     expect(WIZARD_STEPS.find((s) => s.id === "knowledge")?.fields).toContain("retrieval_mode")
     expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).not.toContain("retrieval_mode")
