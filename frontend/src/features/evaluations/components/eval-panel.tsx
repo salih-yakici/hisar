@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { PlayIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -12,7 +12,14 @@ import { formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { oneOf } from "@/lib/lookup"
 import { isActive } from "../api"
-import { useEvalCandidates, useEvalCases, useEvalRun, useEvalRuns, useStartEvalRun } from "../hooks/use-evaluations"
+import {
+  useEvalCandidates,
+  useEvalCases,
+  useEvalRun,
+  useEvalRuns,
+  useRunsSettled,
+  useStartEvalRun,
+} from "../hooks/use-evaluations"
 import { baseArm, newestFirst, previousDone, score } from "../report"
 import { RUN_STATUS } from "../run-status"
 import {
@@ -82,13 +89,8 @@ export function EvalPanel({
   const [target, setTarget] = useState<EvalTarget>("draft")
   const [repeats, setRepeats] = useState(1)
   const [recordQuestion, setRecordQuestion] = useState<string | undefined>()
-  // Önceki çizimde etkin koşu vardı, şimdi yok: koşu bitti (yoklama runsQueryOptions'ta)
   const active = runs.data?.some(isActive) ?? false
-  const wasActive = useRef(active)
-  useEffect(() => {
-    if (wasActive.current && !active) onRunsSettled?.()
-    wasActive.current = active
-  }, [active, onRunsSettled])
+  useRunsSettled(assistantId, active, onRunsSettled)
 
   function startRun() {
     start.mutate(

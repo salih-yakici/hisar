@@ -1,4 +1,5 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useRef } from "react"
+import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
   acceptCandidate,
@@ -18,6 +19,7 @@ import {
   startRun,
   suggestCases,
 } from "../api"
+import type { EvalCase } from "../types"
 import { assistantsKeys } from "@/lib/assistants/api"
 
 export const useEvalCases = (assistantId: string) => useQuery(casesQueryOptions(assistantId))
@@ -35,11 +37,31 @@ export const useEvalComparison = (assistantId: string, baseRun: string | undefin
 export const useEvalEstimate = (assistantId: string, repeats: number, enabled = true) =>
   useQuery({ ...estimateQueryOptions(assistantId, repeats), enabled, placeholderData: keepPreviousData })
 
+/** Etkin koşu bitti: önceki çizimde vardı, şimdi yok (yoklama runsQueryOptions'ta). Biten koşulara dayanan tahmin
+ * yenilenir, `onSettled` bir kez çağrılır. */
+export function useRunsSettled(assistantId: string, active: boolean, onSettled?: () => void) {
+  const queryClient = useQueryClient()
+  const wasActive = useRef(active)
+  useEffect(() => {
+    if (wasActive.current && !active) {
+      void queryClient.invalidateQueries({ queryKey: evalKeys.estimates(assistantId) })
+      onSettled?.()
+    }
+    wasActive.current = active
+  }, [active, assistantId, onSettled, queryClient])
+}
+
+/** Set değişti: yeni set yazılır, soru sayısına bağlı tahmin yenilenir. */
+function storeCases(queryClient: QueryClient, assistantId: string, cases: EvalCase[]) {
+  queryClient.setQueryData(evalKeys.cases(assistantId), cases)
+  void queryClient.invalidateQueries({ queryKey: evalKeys.estimates(assistantId) })
+}
+
 export function useUpdateEvalCases(assistantId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: saveCases,
-    onSuccess: (cases) => queryClient.setQueryData(evalKeys.cases(assistantId), cases),
+    onSuccess: (cases) => storeCases(queryClient, assistantId, cases),
   })
 }
 
@@ -71,7 +93,7 @@ export function useAcceptCandidate(assistantId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: acceptCandidate,
-    onSuccess: (cases) => queryClient.setQueryData(evalKeys.cases(assistantId), cases),
+    onSuccess: (cases) => storeCases(queryClient, assistantId, cases),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: evalKeys.candidates(assistantId) })
       void queryClient.invalidateQueries({ queryKey: assistantsKeys.usage })

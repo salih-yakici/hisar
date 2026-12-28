@@ -52,7 +52,7 @@ async function renderPanel(statuses: string[], notes?: ReactNode) {
   )
   await screen.findByRole("heading", { name: "Değerlendirme" })
   const refetch = () => act(() => client.refetchQueries({ queryKey: evalKeys.runs("a1"), exact: true }))
-  return { settled, refetch }
+  return { client, settled, refetch }
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -65,6 +65,16 @@ describe("değerlendirme paneli › koşu bitince haber (SAS)", () => {
     await waitFor(() => expect(settled).toHaveBeenCalledTimes(1))
     await refetch()
     expect(settled).toHaveBeenCalledTimes(1)
+  })
+
+  it("koşu kendiliğinden bitince yan yana kurmanın tahmini tazelenir (IAK)", async () => {
+    const { client, refetch } = await renderPanel(["running", "running", "done"])
+    const key = evalKeys.estimate("a1", 3)
+    client.setQueryData(key, { questions: 2, duration_ms: null, tokens: null, runs_left: 8 })
+    await refetch()
+    expect(client.getQueryState(key)?.isInvalidated).toBe(false)
+    await refetch()
+    await waitFor(() => expect(client.getQueryState(key)?.isInvalidated).toBe(true))
   })
 
   it("etkin koşu yokken çağrılmaz", async () => {

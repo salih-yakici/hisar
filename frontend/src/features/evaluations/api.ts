@@ -25,6 +25,7 @@ export const evalKeys = {
   run: (assistantId: string, runId: string) => ["evals", assistantId, "runs", runId] as const,
   compare: (assistantId: string, baseRun: string, otherRun: string) =>
     ["evals", assistantId, "compare", baseRun, otherRun] as const,
+  estimates: (assistantId: string) => ["evals", assistantId, "estimate"] as const,
   estimate: (assistantId: string, repeats: number) => ["evals", assistantId, "estimate", repeats] as const,
   candidates: (assistantId: string) => ["evals", assistantId, "candidates"] as const,
   all: (assistantId: string) => ["evals", assistantId] as const,
