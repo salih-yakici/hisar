@@ -117,7 +117,7 @@ async def test_listing_shows_sizes_and_skips_browser_and_read_results():
     await _agent(gw, _outputs(a="A" * 900, p="sayfa"), names=("ara", "browser_snapshot")).ainvoke(
         {"messages": [HumanMessage("ara")]})
     listing = _tool_texts(gw.bodies[3])[-1]
-    assert "ref=c1 · ara · 900 karakter" in listing and "yalnızca cevap için gereken sonucu oku" in listing
+    assert "ref=c1 · ara · 900 karakter" in listing and "(okunan sonucun tamamı bağlama geri gelir):" in listing
     assert "b1" not in listing and "r1" not in listing
 
 
@@ -282,16 +282,17 @@ async def test_parallel_compacted_output_reads_verbatim_or_fails_openly():
     check(gw.bodies, big)
 
 
-def test_description_and_listing_carry_size_and_read_only_if_needed():
+def test_description_and_listing_carry_size_and_that_the_full_result_comes_back():
     description = READ_TOOL_RESULT_SCHEMA["function"]["description"]
-    assert "karakter sayısı" in description and "tahmin etme" in description
-    assert "yalnızca cevap için gereken sonucu oku" in description and "art arda okuma" in description
+    assert "ref, araç adı ve karakter sayısı yazar" in description
+    assert "Böyle bir sonuçtaki ayrıntı gerektiğinde kullan." in description
+    assert "Tamamı bağlama geri gelir ve yer kaplar." in description
     state = {"messages": [HumanMessage("s"), AIMessage("", tool_calls=[{"id": "c1", "name": "ara", "args": {}}]),
                           ToolMessage("x" * 1234, tool_call_id="c1", name="ara")],
              RESULTS_KEY: {"c0": {"tool": "ara", "text": "y" * 77}}}
     listing, _ = read_result(state, "")
     assert "ref=c0 · ara · 77 karakter · bağlamdan çıktı" in listing and "ref=c1 · ara · 1234 karakter" in listing
-    assert "yalnızca cevap için gereken sonucu oku" in listing
+    assert listing.startswith("Okunabilir araç sonuçları (okunan sonucun tamamı bağlama geri gelir):")
 
 
 def test_state_out_never_shows_the_copy():

@@ -49,8 +49,8 @@ parametreleri) uygulamadan önce sürüm sabitlenip doğrulanır.
 ## 3. Talimat, skill ve araçlar
 
 ### 3.1 Sistem talimatı katmanları
-1. **Harness talimatı** (platformun, sürümlü): araç kullanımı, belirsizlikte sor, boş sonuç / hatada yeniden dene
-   ya da açıkça söyle, yazmada öner-onay, uydurmama.
+1. **Harness talimatı** (platformun, sürümlü): öncelik, değişikliğin yalnızca kullanıcı isteyince yapılması, araç
+   sonucu etiketleri. Genel davranış, üslup ve uydurmama kuralı burada değil, asistanın ve kurumun talimatındadır (AHD2).
 2. **Kurum talimatı** (tüm asistanlara: dil, hitap).
 3. **Asistan talimatı** (görev).
 4. **Skill dizini**: yalnızca ad + açıklama (gövde gerekince yüklenir).

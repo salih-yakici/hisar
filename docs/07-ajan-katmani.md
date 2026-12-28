@@ -102,8 +102,8 @@ sayıları bu değişiklikten önceki raporlarla birebir karşılaştırılamaz.
 
 **Araç sonucu sözleşmesi (H1, docs/19 §3.3).** Her araç sonucu modele etiketle gider: `[sonuç: N kayıt]`,
 `[sonuç: boş]`, `[hata]` (`domain/tool_result.py`); boş tespiti temkinli (JSON'da bilinen liste alanı — issues,
-results… — boşsa; tanınmayan çıktı "boş" sayılmaz). Sonuca öğüt satırı eklenmez (AHD). Harness talimatı boş sonuçta
-varsayımı gözden geçirip bir kez yeniden denemeyi söyler.
+results… — boşsa; tanınmayan çıktı "boş" sayılmaz). Sonuca öğüt satırı eklenmez (AHD); harness talimatı yalnızca
+etiketleri tanıtır (AHD2).
 
 **İzin katmanı ve kesintili çalıştırma (H2, ADR-044).** `domain/policy.py` her araç çağrısına karar verir
 (allow / approve / dry_run / deny). Onay gereken yazmada çalıştırma `interrupt` ile durur, durum kendi
@@ -149,8 +149,8 @@ selama da arıyordu. Kip asistan ayarıdır (studio `RetrievalMode`), arama arac
   kurulmuş olanlar yalnızca güncelleme bildirimi görür (gizli şablonda o da yok, SOS). Şablon ölçümü
   (`make eval-assistant`) kipi asistanın yayındaki sürümünden okur (ops CLI `eval-mode`).
   Ön arama boş dönerse selamlaşmada da `not_found` yazılır (aşağıda › Kaynak bulunamadı).
-- `auto` — ön arama yok; model araç çağrısıyla karar verir (LangGraph agentic RAG; araç açıklaması "kuruma özgü bilgi
-  gerektiren her soruda"). Küçük modelde aramadan cevap verebilir (14B notu yukarıda).
+- `auto` — ön arama yok; model araç çağrısıyla karar verir (LangGraph agentic RAG; araç açıklaması "Kuruma özgü
+  bilgi gerektiğinde kullan"). Küçük modelde aramadan cevap verebilir (14B notu yukarıda).
 
 Modele ayrıca "arama gerekli mi" diye sorulmaz (AHD, ADR-111: `routed` kipinin ön kararı kalktı); saklı `routed`
 okunurken `auto` olur. Eski koşu izindeki `route` olayı okunmaya devam eder.
@@ -163,7 +163,8 @@ kurumun kararıdır (sonuç taslak, yayın kurumun kuralıyla).
 
 **Kaynak bulunamadı (`metadata.not_found`, AHD 2026-12-28; RM, AKK ve BB'nin koruma kısmının yerine).** Belge araması
 boş dönse de modelin cevabı aynen gider: sabit "bulunamadı" metni, atıf onarımı ve bitişten önceki EVET / HAYIR sorusu
-yoktur. Uydurmama ortak kurallarda (`system.md`) ve asistanın talimatındadır. Yalnız olgu yazılır
+yoktur. Uydurmama kuralı kodda değil, kurumun düzenlediği talimat
+alanındadır: genel asistanda ve yeni asistanda varsayılan metinle gelir, kurum değiştirebilir (AHD2). Yalnız olgu yazılır
 (`domain/grounding.py`): bu koşuda doküman araması ya da okuması (`search_documents`, `get_document`; başarısızı da
 sayılır) koştu, hiçbir kaynak yok ve kaynaksız dayanaklı bir adım (`list_documents`, `calculate`, netleştirme sorusu,
 `mcp:`, `assistant:`, `sub_task:`, sonuç bulan `web_search`) başarılı olmadı. `reason` `no_match`, erişilebilir koleksiyon
@@ -186,8 +187,8 @@ dönse de çalışır.
 | Slug | Nerede | Araç | Arama kipi | `not_found` olgusu |
 |---|---|---|---|---|
 | `document-assistant` | koleksiyon sohbeti | arama, liste, oku, hesap | varsayılan (`always`) | yazılır |
-| `general-assistant` (ADR-037) | API, görev, arka plan, önizleme, değerlendirme, ses | yalnızca `calculate` | — (arama aracı yok) | yazılmaz — doküman iddiası yok; kurum bilgisini bilmediğini söyler |
-| `general-assistant`, portal genel sohbeti (ADR-037 GY eki) | Sohbet ekranı | `calculate`; kurum anahtarına göre belge araçları (bağlı ∩ görünür koleksiyon varsa), web, kod, kullanıcı belleği, plan aracı, sunum aracı ve `presentation` skill'i; grafik (`chart` biçim skill'i) | `auto` | yazılmaz — belge iddiası `[n]` ile; bulamazsa "bağlı belgelerde bulamadım" |
+| `general-assistant` (ADR-037) | API, görev, arka plan, önizleme, değerlendirme, ses | yalnızca `calculate` | — (arama aracı yok) | yazılmaz — doküman iddiası yok; talimatta "Kurumun dokümanlarına erişimin yok." |
+| `general-assistant`, portal genel sohbeti (ADR-037 GY eki) | Sohbet ekranı | `calculate`; kurum anahtarına göre belge araçları (bağlı ∩ görünür koleksiyon varsa), web, kod, kullanıcı belleği, plan aracı, sunum aracı ve `presentation` skill'i; grafik (`chart` biçim skill'i) | `auto` | yazılmaz — belge iddiası `[n]` ile |
 
 Genel asistanı kurum kapatabilir ve talimat ekleyebilir (`tenant_general_assistant`); talimat temel
 talimatın ardına eklenir, güvenlik yönergelerinin yerine geçmez. Gömülü pencerede ve telefonda yok.
@@ -509,8 +510,8 @@ açık kalır (claim `b-<thread anahtarı>`, MCP oturumu claim üst verisinde): 
 sürer; koşu bitince pod silinir. Sınırlar `browser_steps_per_run` (grafiğin durumunda sayılır; aşan çağrı yürütülmez,
 modele hata; alt görev kendi grafiğinde kendi sayacıyla), `browser_result_chars`, `browser_history_tokens`.
 **Ses kanalı (SES S6, ADR-089):** sesli görüşmede koşu `voice` kanalında — yazma kararı bu kanalda `deny` (araç modele
-hiç verilmez), tarayıcı yok; ortam bölümüne `VOICE_HINT` (kısa, konuşma dilinde, markdown'sız; işlem yapılamaz,
-gerekiyorsa portaldan yapılır; aktarma sözü yok, AHD). Kanalı yalnızca portal sohbet anahtarı işaretleyebilir.
+hiç verilmez), tarayıcı yok; ortam bölümüne `VOICE_HINT` (kısa, konuşma dilinde, markdown'sız). İşlem
+yapılamadığını, onaylı yazması olan asistanda kanal satırı söyler (AHD2). Kanalı yalnızca portal sohbet anahtarı işaretleyebilir.
 **Araç başladı (göç 0096):** akışlı koşuda adım katmanı (`ToolSteps`) her araç çalışmaya başlarken LangGraph akış
 yazıcısıyla `{"type": "step_started", "kind", "status", "say"}` yazar: tür araçtan (`domain/wait.py`; plan aracı
 hariç), durum satırı ve sıradaki sesli cümle kurumun bekleme ifadesinden (studio `WaitPhraseSource`, 60 sn önbellek).
@@ -557,7 +558,7 @@ anahtarlı Brave Search; kurum anahtar girmez, maliyet platformda (§7.6 istisna
   `pg_evals.LOCK_CLASS`; DKD, ADR-024).
 - **Sonuç ve dayanak:** numarasız (`Web sonuçları:` ve her sonuç için `- Başlık` / `  Adres` / `  Özet`;
   doküman atıfı `[n]` ile karışmaz, `metadata.sources`'a girmez). Dört durum dayanak sayılmaz ve modele Türkçe döner:
-  sıfır sonuç ("Web aramasında sonuç bulunamadı.", boş adım), sınır dolu ("Bu ayın web araması sınırı doldu; …"),
+  sıfır sonuç ("Web aramasında sonuç bulunamadı.", boş adım), sınır dolu ("Bu ayın web araması sınırı doldu."),
   sağlayıcı hatası ya da zaman aşımı ve maskeleme yok ("Web araması şu an yapılamıyor.", başarısız adım). Sonuç bulan
   adım `not_found` olgusunda dayanaktır (`grounding.GROUNDED_IF_FOUND`). Başarısız adımın iletisi sabit Türkçe nedendir;
   cevaba eklenmez, model aynı nedeni araç sonucunda görür (AHD). Araç açıklaması belge önceliğini, adres
@@ -782,12 +783,11 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   `true`, içeriği görünen en az bir başarılı araç sonucu var ya da aramaların hepsi boş (aşağıda), mod `when_needed`,
   zorunlu iş akışı satırı yok. Başarı iletinin taşıdığı koşu adımından okunur; hata, boş sonuç, reddedilen ya da bekleyen
   işlem, kuru çalıştırma, saat, belge listesi, geri okuma, araç arama, yöntem okuma ve belleğe yazma sayılmaz. Geçersiz
-  `ready` yok sayılır. `ready` hiçbir yazmayı onaylamaz. Köke giden ileti sonuçlarda olmayan bilgiyi bulamadığını
-  söylemesini, tahmin etmemesini de ister.
+  `ready` yok sayılır. `ready` hiçbir yazmayı onaylamaz. Köke giden ileti yalnız olguyu söyler: plan
+  gerekmedi, sonuçlar isteği karşılıyor (AHD2).
   **Hiçbir şey bulunamadı (KDT; `PlannerView.nothing_found`):** turda en az bir arama var, hepsi hatasız ve boş (alt görev
-  ve alt asistanın adımları dahil). `ready` bununla da geçerlidir; köke ayrı ileti gider: bulunamadığını söyle, soru sorma,
-  yeniden plan yapma; soru genel bilgiyle cevaplanabiliyorsa ve talimat izin veriyorsa genel bilgi olduğunu belirterek
-  cevapla. Sorulabilen koşuda `needs_question` ya da dolu `questions` da varsa önce soru gelir (metni yine
+  ve alt asistanın adımları dahil). `ready` bununla da geçerlidir; köke ayrı ileti gider: plan gerekmedi,
+  aramalar çalıştı ama istenen bilgi kaynaklarda bulunamadı. Sorulabilen koşuda `needs_question` ya da dolu `questions` da varsa önce soru gelir (metni yine
   ikinci çağrı yazar). Şu durumlarda kapalıdır: arama hatası, bekleyen
   işlem ya da kuru çalıştırma; turda yürütülmüş ya da sonucu bilinmeyen yazma; koşu özeti; kısaltılmış ya da temizlenmiş
   sonuç; adımı okunamayan ileti; süren kardeş çağrı; sonuç görmeyen koşu. Yalnız belge listesi, dosya listesi
@@ -833,9 +833,9 @@ günceller; son cevabı kök yazar. AM2'nin `TodoListMiddleware` not defteri kal
   "bitti" gösteremez. Zorunlu adım koşmadan verilen "dur" planı `stopped` yapar. Bütçe sıradaki adıma yetmiyorsa bunu
   bilir; bütçenin dolması tek başına durma sebebi değildir. İstenen bilgi arandı ve kaynaklarda olmadığı anlaşıldıysa
   istek karşılanmış sayılır; hesap, üretim, yazma, denenmemiş kaynak ya da arama hatası kaldıysa sayılmaz (KDT; tek metin
-  `planner.py::MET_RULE`, planlayıcının `ready`'sinde de aynı). "Dur" kararında `goal_met` gerçek
+  `planner.py::MET_RULE`, `goal_met` ve planlayıcının `ready` alanının tarifinde). "Dur" kararında `goal_met` gerçek
   `true` ise köke "plan hedefine ulaştı" gider; yanlış ya da eksikse (bütçe doluyken de) ya da yapılmamış zorunlu adım
-  varsa köke yapılmayan adımı söylemesi yazılır.
+  varsa köke planın durduğu, bekleyen adımların yapılmadığı yazılır.
   **Bütçe doluyken (KDT2):** gözden geçirici, planlayıcı turun sonuçlarını gördüyse bu turun isteğini ve plandan önceki
   tamamlanmış araç çağrısı / sonucu çiftlerini de görür (`plan_view.py::turn_results`): `tool` rolünde, sonuç başına en
   çok 1500 karakter, `[kesilmiş]` ve `[hata]` işaretiyle; konuşma özeti ve önceki turlar girmez, bütçeye sığmıyorsa hiç
@@ -1105,7 +1105,7 @@ karşılığı). Ajan çalıştırıcısı tek yerde kurulur (`build_runner`): s
 bütçe / tekrar koruması yine şart; `deny` / `approve` kuralı önce). Görev anahtarında LiteLLM `tpm_limit` / `max_budget`.
 Görev belleği asistanın belleğinin görev kapsamı (`long_memory.py`, ADR-086): "Asistan belleği" açıksa (eski
 tanımlarda `task_memory`) her görev koşusunda `remember`, `recall` o görevin ad alanında (`AsyncPostgresStore`).
-Ortam talimatı: önceki koşuların bilgisi yalnızca bellekte.
+Ortam satırı: önceki koşuların bilgisi yalnızca bellekte.
 
 Plan (planla-yürüt, `write_todos`; yukarıda › Planla-yürüt) asistanın plan moduyla her kanalda (ses hariç), kök
 çalıştırmada; görevde soru sorulmaz. Onay kararı `{type: approve|reject|edit|respond}` olarak `interrupt`'tan döner

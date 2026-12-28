@@ -178,7 +178,7 @@ async def test_write_call_stops_for_approval_without_executing():
     out = await runner(model, client=client, pending=pending).handle(PORTAL, ask())
     assert tool_names(model) == ["jira__searchJiraIssuesUsingJql", "jira__createJiraIssue", "read_tool_result",
                                  "current_time"]
-    assert "Onaylı yazma araçları: createJiraIssue" in model.calls[0][1]["messages"][0]["content"]
+    assert "- Yazma araçları: createJiraIssue. Onay gereken çağrıda kullanıcıya onay kartı " in model.calls[0][1]["messages"][0]["content"]
     assert client.calls == [] and len(model.calls) == 1                       # araçta durdu, model beklemede
     meta = out.body["metadata"]
     assert meta["pending_action"]["tool"] == "createJiraIssue" and meta["pending_action"]["arguments"] == ARGS

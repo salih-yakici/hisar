@@ -1318,7 +1318,7 @@ async def test_mcp_step_shows_inputs_and_count_except_in_embed():
 
 async def test_user_mode_connection_without_link_asks_user_to_connect():
     """ADR-072: kullanıcı kipindeki bağlantıda çağrı kullanıcının kendi belirteciyle; bağlı değilse adım
-    `auth_required` + bağlantının kısa adı (sohbette "hesabını bağla" kartı), model işlemi yapmış gibi davranmaz."""
+    `auth_required` + bağlantının kısa adı (sohbette "hesabını bağla" kartı), araç sonucu işlemin yapılmadığını söyler."""
     class NotLinked(McpClient):
         async def call(self, caller, name, arguments, per_user=False):
             self.calls.append((name, per_user))
@@ -1333,7 +1333,7 @@ async def test_user_mode_connection_without_link_asks_user_to_connect():
     step = out.body["metadata"]["steps"][0]
     assert step["ok"] is False and step["error"] == "auth_required" and step["link"] == "ik-sistemi"
     reply = model.calls[1][1]["messages"][-1]["content"]
-    assert "İK sistemi hesabını bağla" in reply and "yapmış gibi davranma" in reply
+    assert "“İK sistemi hesabını bağla” düğmesiyle" in reply and "bağlamadı; işlem yapılmadı." in reply
 
 
 def test_mixed_mode_routes_writes_to_user_server():
@@ -1530,9 +1530,11 @@ async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
     first = model.calls[0][1]
     names = [t["function"]["name"] for t in first["tools"]]
     assert {"run_code", "write_file", "read_file", "list_files"} <= set(names)
-    assert "Kod çalıştırabilirsin" in first["messages"][0]["content"]
     run_desc = next(t for t in first["tools"] if t["function"]["name"] == "run_code")["function"]["description"]
     assert "DejaVuSans.ttf" in run_desc and "Helvetica" in run_desc                 # Türkçe PDF ipucu
+    assert "Kullanıcının eklediği dosyalar input/, seçili skill'lerin dosyaları skills/<ad>/ altındadır." in run_desc
+    assert "output/ klasörüne yaz; cevap bitince indirme olarak sunulur." in run_desc
+    assert "run_code" not in first["messages"][0]["content"]                         # olgular yalnız tarifte
     assert sandbox.opened[0].limits["memory_mb"] == 512 and sandbox.opened[0].concurrency == 2
     assert sandbox.written["skills/excel-report/scripts/report.py"] == b"print(1)"     # skill betiği girdi
     assert sandbox.written["input/veri.csv"] == b"bolge,tutar\n"                       # ham ek girdi

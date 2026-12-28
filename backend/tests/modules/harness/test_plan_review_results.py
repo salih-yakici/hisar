@@ -199,7 +199,7 @@ async def test_decision_and_notes_stay_with_the_code():
     for value in ("true", 1, None):
         fake = tool_call("PlanReview", {"decision": "stop", "steps": [], "goal_met": value}, cid="rv")
         model, _, _ = await reviewed(decision=fake)
-        assert "yapılmayan adımı" in last_tool(model.calls[-1])
+        assert "bekleyen adımlar yapılmadı" in last_tool(model.calls[-1])
     model = Model(plan(*REVIEW_FLOW), done(), STOP, answer("Durdum."))
     out = await build(model, FLOW_DEF, limits=FULL).handle(PORTAL, ask("Rapor"))
     assert text_of(out).endswith("zorunlu adım yapılmadı.")

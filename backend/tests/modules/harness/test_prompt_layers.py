@@ -27,7 +27,7 @@ def test_sections_in_fixed_order_with_precedence():
     assert order == sorted(order)
     assert "- Bugün: 10 Ekim 2026, Cumartesi (2026-10-10). Saat dilimi: Europe/Berlin." in text   # kurumun (DZ3 A5) and "- Kanal: kurum portalı sohbeti." in text
     assert "- Atlassian Cloud bağlantı bilgisi: Site: x.atlassian.net" in text
-    assert "- Onaylı yazma araçları: createJiraIssue" in text
+    assert "- Yazma araçları: createJiraIssue. Onay gereken çağrıda kullanıcıya onay kartı gösterilir; " in text
     bare = compose(None, "  ", "Görev.", PromptEnvironment(date(2026, 1, 1), "api"))
     assert bare.startswith("# Asistanın görevi\nGörev.") and "# Kurum talimatı" not in bare   # boş katman yok
 
@@ -67,7 +67,8 @@ def test_channel_limits_and_unreachable_are_environment_facts():
 
 def test_harness_file_is_versioned_and_loaded():
     harness = load_harness(CATALOG / "harness" / "system.md")
-    assert harness.version >= 1 and "[sonuç: boş]" in harness.text and "Asistanın görevi" in harness.text
+    assert harness.version >= 1 and "[sonuç: boş]" in harness.text and "yalnızca kullanıcı isterse yap." in harness.text
+    assert "uydurma" not in harness.text                    # kurumun talimat alanındaki varsayılan metinde (AHD2)
     with pytest.raises(ValueError):
         parse_harness("sürümsüz metin")
 

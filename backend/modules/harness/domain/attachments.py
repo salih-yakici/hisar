@@ -14,8 +14,7 @@ from hisar_core.json_values import is_array, is_object
 ATTACHMENTS_MAX = 10                 # savunma: portal ileti başına 3, konuşma toplamı karakterle sınırlı
 IMAGES_LISTED_MAX = 50               # savunma: konuşmanın resimlerinden adı modele giden en yeni kısım
 TEXT_MAX = 200_000
-HEADER = ("Kullanıcının bu sohbete eklediği dosyalar aşağıda (metin dosyadan çıkarıldı). Soruyu cevaplarken "
-          "bu içeriğe dayan; dosyada olmayanı dosyadaymış gibi sunma.")
+HEADER = "Kullanıcının bu sohbete eklediği dosyalar aşağıda (metin dosyadan çıkarıldı)."
 CLIPPED = "\n[… dosyanın geri kalanı bağlam sınırı nedeniyle verilmedi]"
 
 

@@ -12,23 +12,19 @@ PPTX_SUFFIX = ".pptx"
 FALLBACK_NAME = "sunum.pptx"
 
 DESCRIPTION = ("Kurumun sunum şablonuyla düzenlenebilir PowerPoint (.pptx) dosyası üretir; grafikler PowerPoint'in "
-               "kendi grafiğidir. Kullanıcı sunum, slayt ya da PowerPoint dosyası istediğinde, içeriği topladıktan "
-               "sonra çağır (sunum skill'i varsa önce onu yükle). Slaytları yerleşim + değişkenler ya da 12 sütunlu "
-               "serbest ızgara olarak ver; `template` alanını yazma (kurumun varsayılan şablonu). Hata dönerse "
-               "iletideki yolu ve nedeni oku, yalnızca o alanı düzeltip yeniden çağır. Dosya cevabın altında "
-               "indirme olarak sunulur; cevaba bağlantı ya da JSON yazma.")
+               "kendi grafiğidir. Kullanıcı sunum, slayt ya da PowerPoint dosyası istediğinde kullan. Slaytları "
+               "yerleşim + değişkenler ya da 12 sütunlu serbest ızgara olarak ver; `template` alanını yazma "
+               "(kurumun varsayılan şablonu).")
 
 # Modele giden dönüşler (araç hatası: koşu sürer)
 INVALID = "Sunum yapısı geçersiz"
 FIX_HINT = "Yalnızca bu alanı düzeltip aracı yeniden çağır."
 TEMPLATE_NOT_FOUND = "Seçilen sunum şablonu bulunamadı; `template` alanını yazmadan yeniden çağır."
-TEMPLATE_INVALID = ("Kurumun sunum şablonu şu an kullanılamıyor; dosya üretilemedi. Bunu kullanıcıya söyle, kurum "
-                    "yöneticisinin şablonu yeniden yüklemesi gerektiğini belirt; içeriği slayt slayt metin olarak "
-                    "öner.")
-UNAVAILABLE = ("Sunum motoru şu an kullanılamıyor; dosya üretilemedi. Bunu kullanıcıya söyle, içeriği slayt slayt "
-               "metin olarak öner.")
+TEMPLATE_INVALID = ("Kurumun sunum şablonu şu an kullanılamıyor; dosya üretilemedi. Şablonu kurum yöneticisinin "
+                    "yeniden yüklemesi gerekir.")
+UNAVAILABLE = "Sunum motoru şu an kullanılamıyor; dosya üretilemedi."
 TOO_LARGE = "Sunum dosyası boyut sınırını aşıyor; slayt ya da grafik sayısını azaltıp yeniden çağır."
-FILES_FULL = "Bu koşuda üretilebilecek dosya sınırı doldu; sunum üretilemedi. Bunu kullanıcıya söyle."
+FILES_FULL = "Bu koşuda üretilebilecek dosya sınırı doldu; sunum üretilemedi."
 
 
 def tool_schema(parameters: dict[str, Any]) -> dict[str, Any]:
@@ -44,8 +40,7 @@ def invalid_message(path: str, reason: str) -> str:
 
 
 def ready_message(filename: str, slides: int) -> str:
-    return (f"Sunum hazır: {filename} ({slides} slayt). Dosya cevabın altında indirme olarak sunulur; slayt akışını "
-            "kısaca anlat, bağlantı ya da JSON yazma.")
+    return f"Sunum hazır: {filename} ({slides} slayt). Dosya cevabın altında indirme olarak sunulur."
 
 
 def file_name(name: str) -> str:

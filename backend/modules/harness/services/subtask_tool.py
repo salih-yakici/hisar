@@ -196,13 +196,13 @@ class SubTaskTool:
         # Koşu toplamı: biten plan adımları da alt görevdir (PY, security koşul 10)
         done = sum(1 for s in result.steps if s.tool.startswith(SUB_TASK_STEP))
         if most and max(self._started, done) >= most:
-            return f"Bu koşuda alt görev sınırı doldu ({most}); elindekilerle cevap ver."
+            return f"Bu koşuda alt görev sınırı doldu ({most})."
         calls = await limits.get(tenant, Limit.AGENT_TOOL_CALLS_PER_RUN)
         if calls and self.runner.calls_used() >= calls:
-            return "Bu koşunun araç çağrısı hakkı doldu; elindekilerle cevap ver."
+            return "Bu koşunun araç çağrısı hakkı doldu."
         budget = await limits.get(tenant, Limit.RUN_TOKEN_BUDGET)
         if budget and result.usage["total_tokens"] >= budget:
-            return "Bu koşunun jeton bütçesi doldu; elindekilerle cevap ver."
+            return "Bu koşunun jeton bütçesi doldu."
         return None
 
     async def __call__(self, args: dict[str, Any], call_id: str = "") -> str | ToolMessage:

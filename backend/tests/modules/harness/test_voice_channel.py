@@ -26,5 +26,5 @@ def test_voice_channel_has_no_write_tools_and_no_browser():
 
 
 def test_voice_hint_asks_for_short_spoken_answers():
-    assert "sesli" in VOICE_HINT and "markdown" in VOICE_HINT and "işlem yapamazsın" in VOICE_HINT
-    assert "aktar" not in VOICE_HINT                    # aktarma aracı yok (AHD)
+    assert VOICE_HINT == ("Bu görüşme sesli: cevabın seslendirilecek. Kısa ve konuşma dilinde yaz; madde işareti, "
+                          "tablo, başlık, markdown, bağlantı ve emoji kullanma.")

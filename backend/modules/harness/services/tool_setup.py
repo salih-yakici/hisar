@@ -55,11 +55,6 @@ from modules.harness.services.web_search_tool import WebSearchPorts, WebSearchTo
 from modules.sandbox.contract import WorkspaceSpec
 
 log = logging.getLogger("hisar.agent")
-CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (run_code; Python ya da bash) — yalıtılmış çalışma alanı /workspace, "
-                    "ağ yok, paket kurulamaz. Kullanıcının eklediği dosyalar input/, seçili skill'lerin dosyaları "
-                    "skills/<ad>/ altında. Kullanıcıya verilecek dosyaları (Excel, PDF, grafik) output/ klasörüne yaz; "
-                    "cevap bitince indirme olarak sunulur. Hesap ve veri işlemeyi tahminle değil kodla yap: dosya ya "
-                    "da hesap istendiğinde run_code'ı çağırmadan cevap verme; dosyayı üretmeden bağlantı yazma.")
 DELEGATE_TOOL = "ask_assistant"      # alt asistan (ADR-047)
 SEARCH_TOOLS = "search_tools"           # araç kataloğunda arama (ADR-048)
 SEARCH_WORD_MIN = 2                     # gömmesiz aramada bundan kısa kelime eşleşmez

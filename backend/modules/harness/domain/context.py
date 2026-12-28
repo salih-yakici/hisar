@@ -20,7 +20,7 @@ def compacted(ref: str, tool: str, chars: int) -> str:
     if not ref:
         return (f"(önceki araç sonucu bağlam sınırı için kısaltıldı; ayrıntı gerekiyorsa {READ_TOOL_RESULT} aracını "
                 "ref vermeden çağır, listeden seç)")
-    return (f"(önceki araç sonucu bağlam sınırı için kısaltıldı; içindeki ayrıntı gerekiyorsa tahmin etme, "
+    return (f"(önceki araç sonucu bağlam sınırı için kısaltıldı; içindeki ayrıntı gerekiyorsa "
             f"{READ_TOOL_RESULT} ile oku: ref={ref}, {tool}, {chars} karakter)")
 
 

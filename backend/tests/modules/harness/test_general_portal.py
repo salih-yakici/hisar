@@ -14,16 +14,12 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.harness.contract import Channel
 from modules.harness.domain.assistant import (
+    DOCUMENT_ASSISTANT,
     GENERAL_ASSISTANT,
     GENERAL_CHART_SKILL,
     GENERAL_DOCUMENT_TOOLS,
-    GENERAL_DOCUMENTS,
-    GENERAL_FILES_CODE,
-    GENERAL_MEMORY,
     GENERAL_NO_DOCUMENTS,
     GENERAL_PRESENTATION_SKILL,
-    GENERAL_WEB,
-    GENERAL_WEB_DOCUMENTS,
     general_assistant,
     portal_general_assistant,
 )
@@ -59,8 +55,8 @@ PORTAL = replace(CALLER, purpose="portal-chat", user="u-ayse")
 OTHER = uuid.uuid4()                                    # bağlı ama çağıranın göremediği koleksiyon
 SWITCHES = ("code_exec", "file_upload", "documents", "user_memory", "web_search", "plan_mode_allowed", "charts",
             "presentations")
-ALL_ON = GeneralAssistantSettings(**dict.fromkeys(SWITCHES, True))
-ALL_OFF = GeneralAssistantSettings(**dict.fromkeys(SWITCHES, False))
+ALL_ON = GeneralAssistantSettings(instructions="", **dict.fromkeys(SWITCHES, True))
+ALL_OFF = GeneralAssistantSettings(instructions="", **dict.fromkeys(SWITCHES, False))
 GENERAL = "assistant:general-assistant"
 FRAMEWORK = {"read_tool_result", "current_time"}       # her koşunun çerçeve araçları
 CODE = {"run_code", "write_file", "read_file", "list_files"}
@@ -68,19 +64,10 @@ CATALOG = load_skills(Path(__file__).resolve().parents[4] / "catalog" / "skills"
 CHART_BODY = CATALOG[GENERAL_CHART_SKILL].instruction.strip()
 TENANT_NOTE = "Kurumun talimatı (yukarıdaki kurallarla çelişirse yukarıdakiler geçerli):\n"
 
-# Ana daldaki (main a10f0524) `GENERAL_ASSISTANT` metni (TN19): taban bu metindir, kopya değil sabit
-MAIN_GENERAL_PROMPT = (
-    "Sen kurum çalışanlarına yardım eden genel amaçlı bir asistansın; yazma, özetleme, çeviri, fikir "
-    "üretme ve genel sorularda yardım edersin.\n"
-    "- Kullanıcının dilinde cevap ver; varsayılan Türkçe.\n"
-    "- İstenen işi doğrudan yap; gereksiz uyarı ve ön söz ekleme. Eksik bilgi (isim, tarih) varsa "
-    "köşeli parantezli yer tutucu bırak, örneğin [Tarih].\n"
-    "- Kurumun dokümanlarına erişimin yok. YALNIZCA kuruma özgü bir bilgi (politika, prosedür, kişi, "
-    "rakam) sorulursa bilmediğini söyle ve ilgili kurum asistanını kullanmasını öner; uydurma.\n"
-    "- Emin olmadığın bilgide belirsizliği açıkça belirt.\n"
-    "- Tarih, süre ve para hesaplarını kafadan yapma; calculate aracını kullan.\n"
-    "- Kısa ve net yaz; gerekiyorsa madde işareti kullan."
-)
+# Genel asistanın ve portal genel sohbetinin tam metinleri (TN19; AHD2 Ek A 6): sabitten değil, harfiyen
+MAIN_GENERAL_PROMPT = "- Kurumun dokümanlarına erişimin yok."
+CITE = "- Belgeye dayanan her cümlenin sonuna kaynağın numarasını köşeli parantezle yaz, örneğin [1] veya [2][3]."
+MEMORY = "- Bellekteki notlar kullanıcının tercihleridir, kurum bilgisinin kaynağı değildir."
 
 
 def setup(settings=ALL_ON, collections=(COL,)):
@@ -99,7 +86,7 @@ def tools_of(call):
 
 # --- tanım: talimat ve araç listesi (kurallar 1–6) -----------------------------------------------------------------
 def test_todays_text_is_byte_for_byte_the_main_text_and_documents_off_keeps_the_section():
-    """Kural 1: bugünkü tanım ve belge bölümü main'deki metinle bayt bayt aynı; bütün anahtarlar kapalıyken portal
+    """Kural 1: genel asistanın tanımı ve belge bölümü planlanan metinle bayt bayt aynı; bütün anahtarlar kapalıyken portal
     talimatı da tamamen aynı (taban geçerli)."""
     assert GENERAL_ASSISTANT.system_prompt == MAIN_GENERAL_PROMPT
     assert general_assistant("").system_prompt == MAIN_GENERAL_PROMPT
@@ -109,7 +96,7 @@ def test_todays_text_is_byte_for_byte_the_main_text_and_documents_off_keeps_the_
     # Belge açık ama görünür koleksiyon yok ya da belge kapalı (bağ olsa da): belge bölümü aynen
     for settings, collections in ((ALL_ON, ()), (replace(ALL_ON, documents=False), (COL,))):
         prompt = portal_general_assistant(settings, collections).system_prompt
-        assert prompt.startswith(MAIN_GENERAL_PROMPT) and GENERAL_DOCUMENTS[0] not in prompt
+        assert prompt.startswith(MAIN_GENERAL_PROMPT) and CITE not in prompt
 
 
 @pytest.mark.parametrize("flags", list(itertools.product((False, True), repeat=len(SWITCHES) + 1)))
@@ -129,22 +116,32 @@ def test_every_switch_combination_sets_tools_and_instruction_sections(flags):
     plan = PlanMode.WHEN_NEEDED if settings.plan_mode_allowed else PlanMode.OFF                       # adım 8b
     assert (a.plan_mode, a.slug, a.model) == (plan, "general-assistant", "strong")                      # TN15
     prompt = a.system_prompt
-    assert (GENERAL_NO_DOCUMENTS in prompt) is not documents                                          # kural 1, 2
-    assert all((line in prompt) is documents for line in GENERAL_DOCUMENTS)
-    assert (GENERAL_WEB in prompt) is web and (GENERAL_WEB_DOCUMENTS in prompt) is (web and documents)   # kural 3
-    files_code = settings.file_upload and settings.code_exec
-    assert all((line in prompt) is files_code for line in GENERAL_FILES_CODE)                         # kural 4
-    assert (GENERAL_MEMORY in prompt) is settings.user_memory                                         # kural 5
+    lines = "\n".join([CITE if documents else MAIN_GENERAL_PROMPT, *([MEMORY] if settings.user_memory else [])])
+    tenant = TENANT_NOTE + "Resmi yaz."
+    assert prompt.startswith(f"{lines}\n\n") if settings.charts else prompt == f"{lines}\n\n{tenant}"  # kural 1, 2, 5
     assert (CHART_BODY in prompt) is settings.charts                                                  # TN17
     assert CATALOG[GENERAL_PRESENTATION_SKILL].instruction.strip() not in prompt      # görev skill'i talimata girmez
-    assert prompt.endswith(TENANT_NOTE + "Resmi yaz.")                                                # kural 6
+    assert prompt.endswith(tenant)                                                # kural 6
     if settings.charts:                                     # ai-quality §24 ORTA (b): grafik kurum talimatından önce
         assert prompt.index(CHART_BODY) < prompt.index(TENANT_NOTE)
 
 
-def test_files_rule_keeps_attachments_apart_from_document_search():
-    """ai-quality §10 koşul 8: kural 4'te "belge aramasıyla karıştırma" cümlesi."""
-    assert "belge aramasıyla karıştırma" in GENERAL_FILES_CODE[0]
+def test_no_switch_combination_leaves_the_instruction_empty():
+    """Kurum talimatı ve proje olmadan da: her birleşimde en az belge satırı var."""
+    for flags in itertools.product((False, True), repeat=len(SWITCHES)):
+        settings = GeneralAssistantSettings(instructions="", **dict(zip(SWITCHES, flags, strict=True)))
+        for collections in ((), (COL,)):
+            prompt = portal_general_assistant(settings, collections, CATALOG).system_prompt
+            assert prompt.startswith(CITE if settings.documents and collections else MAIN_GENERAL_PROMPT)
+    assert GENERAL_ASSISTANT.system_prompt == MAIN_GENERAL_PROMPT
+
+
+def test_document_assistant_text_is_the_planned_one():
+    """Doküman asistanının metni altın kopyadan geçmez: tam metin burada (AHD2)."""
+    assert DOCUMENT_ASSISTANT.system_prompt == (
+        "- Yalnızca araçlardan gelen doküman içeriğine dayan.\n"
+        "- Her iddianın sonuna kaynağın numarasını köşeli parantezle yaz, örneğin [1] veya [2][3]. Numaralar arama "
+        "sonuçlarındaki numaralardır.")
 
 
 # --- çözümleme: portal kararı (koşul 2), belge kapsamı (kabul 3), web (kabul 4) ------------------------------------
@@ -198,11 +195,11 @@ async def test_documents_are_bound_and_visible_and_off_or_empty_gives_none():
 
 @pytest.mark.parametrize(("switch", "allowed", "expected"), [(True, 1, True), (True, 0, False), (False, 1, False)])
 async def test_web_needs_both_the_general_switch_and_the_tenants_web_search(switch, allowed, expected):
-    """Kabul 4: web aracı ve talimatı yalnızca genel sohbet anahtarı ve kurumun web araması izni birlikteyken."""
+    """Kabul 4: web aracı yalnızca genel sohbet anahtarı ve kurumun web araması izni birlikteyken."""
     store = Store(setup=setup(replace(ALL_ON, web_search=switch)))
     assistant, _, _ = await resolver(store, web_allowed=allowed).resolve(PORTAL, "general-assistant", {},
                                                                          Channel.PORTAL)
-    assert (WEB_SEARCH in assistant.tools) is expected and (GENERAL_WEB in assistant.system_prompt) is expected
+    assert (WEB_SEARCH in assistant.tools) is expected
 
 
 @pytest.mark.parametrize(("switch", "allowed"), list(itertools.product((False, True), (0, 1))))
@@ -228,7 +225,7 @@ async def test_presentation_needs_both_the_general_switch_and_the_tenants_presen
 @pytest.mark.parametrize("charts", [False, True])
 async def test_chart_format_follows_the_switch_and_sits_before_the_tenants_instruction(charts):
     """`charts`: `chart` biçim yönergesi talimata (platform skill'lerinden, çözücünün kümesi); kurum talimatı en sonda.
-    Kapalıyken (sunum da kapalı, kurum kapalı) talimat ana daldaki metin + kurum talimatı, bayt bayt."""
+    Kapalıyken (sunum da kapalı, kurum kapalı) talimat genel asistanın metni + kurum talimatı, bayt bayt."""
     off = replace(ALL_OFF, charts=charts, instructions="Resmi yaz.")
     assistant, _, _ = await resolver(Store(setup=setup(off)), decks_allowed=0).resolve(
         PORTAL, "general-assistant", {}, Channel.PORTAL)

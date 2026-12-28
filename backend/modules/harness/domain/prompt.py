@@ -120,36 +120,30 @@ def environment_text(env: PromptEnvironment) -> str:
             if c.context:
                 lines.append(f"- {c.name} bağlantı bilgisi: {c.context}")
     if env.write_tools:
-        lines.append(f"- Onaylı yazma araçları: {', '.join(env.write_tools)} (her çağrı kullanıcı onayı ister). "
-                     "Değişiklik için aracı çağır; onay kartını sistem gösterir. Onay isteyen cümleyi kendin yazma "
-                     "(\"onayın gerekiyor\", \"karttan onayla\" gibi): araç çağrılmadan kart oluşmaz.")
+        lines.append(f"- Yazma araçları: {', '.join(env.write_tools)}. Onay gereken çağrıda kullanıcıya onay kartı "
+                     "gösterilir; işlem onaylanınca çalışır.")
     if env.write_blocked:
         lines.append("- Bu kanalda bağlı sistemlerde değişiklik (kayıt açma, güncelleme, yorum) yapılamaz; "
                      "değişiklik yalnızca kurum portalının Sohbet ekranında, kullanıcı onayıyla yapılabilir.")
     if env.unreachable:
-        lines.append("- Bağlı sistemlere şu an ulaşılamıyor. O sistemlerdeki bilgiyle ilgili sorularda cevap "
-                     "uydurma; sisteme şu an ulaşılamadığını söyle.")
+        lines.append("- Bağlı sistemlere şu an ulaşılamıyor.")
     if env.access_blocked:
-        lines.append("- Bağlı sistemlerin bir kısmı erişim izinleri nedeniyle bu kullanıcıya açık değil. O "
-                     "sistemlerdeki bilgiyle ilgili sorularda cevap uydurma; bu bilgiye erişim izni olmadığını, "
-                     "gerekirse kurum yöneticisinden erişim isteyebileceğini söyle.")
+        lines.append("- Bağlı sistemlerin bir kısmı erişim izinleri nedeniyle bu kullanıcıya açık değil; erişimi "
+                     "kurum yöneticisi verir.")
     lines.extend(f"- {x}" for x in env.extra)
     return "\n".join(lines)
 
 
 def skills_text(skills: tuple[tuple[str, str, str], ...]) -> str:
     """(kısa ad, görünen ad, açıklama) → dizin. Gövde talimata girmez: model gerektiğinde yükler."""
-    lines = [f"Aşağıdaki işlerde önce ilgili skill'i `{SKILL_TOOL}` aracıyla yükle ve yönergesine uy; yüklemeden "
-             "içeriğini bildiğini varsayma. İşle ilgisi olmayan skill'i yükleme."]
+    lines = [f"Yönergesi `{SKILL_TOOL}` aracıyla yüklenebilen işler:"]
     lines.extend(f"- {slug} ({name}): {' '.join(description.split())}" for slug, name, description in skills)
     return "\n".join(lines)
 
 
 # Ses kanalı (SES S6, ADR-089): cevap seslendirilir; yazma araçları bu kanalda yok (policy)
-VOICE_HINT = ("Bu görüşme sesli: cevabın seslendirilecek. Kısa yaz (bir iki cümle), konuşma dilinde; madde işareti, "
-              "tablo, başlık, markdown, bağlantı ve emoji kullanma. Uzun bilgiyi parça parça ver, gerekirse "
-              "\"devam edeyim mi?\" diye sor. Bu kanalda kayıt açma, gönderme gibi işlem yapamazsın; gerekiyorsa "
-              "portaldan yapılabileceğini söyle.")
+VOICE_HINT = ("Bu görüşme sesli: cevabın seslendirilecek. Kısa ve konuşma dilinde yaz; madde işareti, tablo, "
+              "başlık, markdown, bağlantı ve emoji kullanma.")
 
 
 def compose(harness: HarnessPrompt | None, tenant_instructions: str, assistant_prompt: str,

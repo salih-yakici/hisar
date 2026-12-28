@@ -287,6 +287,9 @@ def test_untrusted_content_is_tool_result_attachment_or_summary():
     assert not untrusted_seen([user, ToolMessage(content="ok", tool_call_id="1", name="remember_user")])
     assert untrusted_seen([user, ToolMessage(content="sayfa", tool_call_id="1", name="browser_navigate")])
     assert untrusted_seen([HumanMessage(content=HEADER + "dosya"), user])
+    old = ("Kullanıcının bu sohbete eklediği dosyalar aşağıda (metin dosyadan çıkarıldı). Soruyu cevaplarken bu içeriğe "
+           "dayan; dosyada olmayanı dosyadaymış gibi sunma.")          # onay bekleyen koşunun saklı iletisi (AHD2 öncesi)
+    assert untrusted_seen([HumanMessage(content=old + "dosya"), user])
     assert untrusted_seen([HumanMessage(content="özet", additional_kwargs={"lc_source": "summarization"}), user])
 
 

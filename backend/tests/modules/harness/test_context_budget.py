@@ -144,7 +144,7 @@ def test_placeholder_is_referenced_and_deterministic():
     first, _ = compact_tool_results(msgs, budget=2500)
     second, _ = compact_tool_results(msgs, budget=2500)
     assert first[2].content == compacted("c1", "jira_search", 6000) == second[2].content
-    assert "read_tool_result ile oku: ref=c1" in first[2].content and "tahmin etme" in first[2].content
+    assert "içindeki ayrıntı gerekiyorsa read_tool_result ile oku: ref=c1" in first[2].content
     assert [m.content for m in first] == [m.content for m in second] and msgs[2].content == "x" * 6000
 
 

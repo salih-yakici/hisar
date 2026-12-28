@@ -21,7 +21,7 @@ log = logging.getLogger("hisar.agent")
 # İşlem sonrası sayfa ağacını Playwright MCP dosyaya yazıp bağlantı verir (yalnızca açık browser_snapshot satır içi);
 # dosya modelin erişemediği bir yerde, adı ref sanılıyor (yerel modelle e2e'de görüldü): yerine yönerge
 _SNAPSHOT_FILE = re.compile(r"^- \[Snapshot\]\([^)]*\)$", re.M)
-SNAPSHOT_NEXT = "(Öğeleri ve ref'lerini görmek için şimdi browser_snapshot çağır; dosya adı ref değildir.)"
+SNAPSHOT_NEXT = "(Öğeleri ve ref'lerini görmek için browser_snapshot çağır.)"
 
 
 class BrowserToolError(Exception):

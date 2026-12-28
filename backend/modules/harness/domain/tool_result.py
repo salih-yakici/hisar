@@ -1,8 +1,8 @@
 """Araç sonucu sözleşmesi (docs/19 §3.3): her sonuç modele tek biçimde gider.
 
-`[sonuç: N kayıt]`, `[sonuç: boş]` ya da `[hata]` etiketi + çıktı; öğüt eklenmez (AHD). Boş sonuç
-ayrı işaretlenir: model "yok" demeden önce varsayımını gözden geçirip yeniden dener (harness talimatı). Boş tespiti
-temkinli: tanınmayan çıktı "ok" sayılır (yanlış "boş" demektense).
+`[sonuç: N kayıt]`, `[sonuç: boş]` ya da `[hata]` etiketi + çıktı; öğüt eklenmez (AHD). Boş sonuç ayrı
+işaretlenir: araç çalıştı ama kayıt dönmedi. Boş tespiti temkinli: tanınmayan çıktı "ok" sayılır (yanlış "boş"
+demektense).
 """
 from __future__ import annotations
 

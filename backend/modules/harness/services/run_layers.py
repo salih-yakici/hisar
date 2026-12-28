@@ -34,7 +34,6 @@ from modules.harness.services.harness import Layer
 from modules.harness.services.plan_view import RunStart
 from modules.harness.services.planner import PLAN_SOURCE
 from modules.harness.services.tool_middleware import SubRun
-from modules.harness.services.tool_setup import CODE_ENVIRONMENT
 from modules.harness.services.toolbox import McpBinding, Toolbox
 
 
@@ -104,8 +103,8 @@ class BrowserStepLimit(AgentMiddleware):
         return {"hisar_browser_steps": used, **({"messages": blocked} if blocked else {})}
 
 
-DRY_RUN_HINT = ("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
-                "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.")
+DRY_RUN_HINT = ("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu \"[kuru "
+                "çalıştırma]\" etiketiyle gelir.")
 Sink = Callable[[dict[str, Any]], Awaitable[None]]          # akış olayları (agent_runner kuyruğu)
 QUIET_SOURCES = (SUMMARY_SOURCE, PLAN_SOURCE)     # özet (AM2, çerçevenin işareti) ve planlayıcı kullanıcıya akmaz
 
@@ -199,9 +198,9 @@ def execute_tool(toolbox: Toolbox, name: str, *, confirmed: bool = False) -> Cal
 
 
 def prompt_hints(r: RunState) -> tuple[str, ...]:
-    """Ortam ipuçları: kuru çalıştırma, kod, tarayıcı (salt okunur), ses kanalı."""
+    """Ortam ipuçları: kuru çalıştırma, tarayıcı (salt okunur), ses kanalı."""
     dry = r.write == "dry_run" and (any(b.write for b in r.mcp.values()) or r.web_write)
-    return ((DRY_RUN_HINT,) if dry else ()) + ((CODE_ENVIRONMENT,) if r.code is not None else ()) + (
+    return ((DRY_RUN_HINT,) if dry else ()) + (
         (BROWSER_HINT,) if r.browser is not None else ()) + (
         (READ_ONLY_HINT,) if r.browser is not None and r.assistant.browser_read_only else ()) + (
         (VOICE_HINT,) if r.ctx.channel == "voice" else ())

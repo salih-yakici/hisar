@@ -41,9 +41,11 @@ PDF_FONT_HINT = ("Türkçe metinli PDF: reportlab'in yerleşik Helvetica'sı ğ,
 SCHEMAS: dict[str, dict[str, Any]] = {
     "run_code": {
         "description": "Yalıtılmış çalışma alanında (/workspace) kod çalıştırır: Python (pandas, numpy, openpyxl, "
-                       "xlsxwriter, matplotlib, reportlab, python-docx kurulu) ya da bash. Ağ yok, paket "
-                       "kurulamaz. Kullanıcıya verilecek dosyaları output/ klasörüne yaz. Çıktı: stdout, stderr, "
-                       "çıkış kodu. " + PDF_FONT_HINT,
+                       "xlsxwriter, matplotlib, reportlab, python-docx kurulu) ya da bash. Hesap, veri işleme ve "
+                       "dosya üretimi için kullan. Ağ yok, paket kurulamaz. Kullanıcının eklediği dosyalar input/, "
+                       "seçili skill'lerin dosyaları skills/<ad>/ altındadır. Kullanıcıya verilecek dosyaları "
+                       "output/ klasörüne yaz; cevap bitince indirme olarak sunulur. Çıktı: stdout, stderr, çıkış "
+                       "kodu. " + PDF_FONT_HINT,
         "parameters": {"type": "object", "properties": {
             "code": {"type": "string", "description": "Çalıştırılacak kod"},
             "language": {"type": "string", "enum": ["python", "bash"],

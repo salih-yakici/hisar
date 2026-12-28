@@ -213,7 +213,7 @@ async def test_voice_channel_uses_the_voice_cards_level(voice, channel, expected
 @pytest.mark.parametrize("caller,expected", [(PORTAL, "low"), (CALLER, None)])
 async def test_general_chat_level_comes_from_the_tenant_setting_on_the_portal_only(caller, expected):
     """Genel sohbet (kabul 7): kurumun ayarı portal genel sohbetinde; API / görev genel asistanı seviye taşımaz."""
-    setup = GeneralAssistantSetup(GeneralAssistantSettings(reasoning_effort=LOW, plan_mode_allowed=False))
+    setup = GeneralAssistantSetup(GeneralAssistantSettings(instructions="", reasoning_effort=LOW, plan_mode_allowed=False))
     model = ScriptedModel(answer("Merhaba."))
     await runner(model, store=Store(setup=setup)).handle(caller, body(model="assistant:general-assistant"))
     assert level(model.calls[0][1]) == expected
@@ -225,8 +225,8 @@ def test_definition_to_runtime_carries_the_channel_rule():
     assert AssistantDefinition.from_definition("a", "A", d, voice=True).reasoning_effort == LOW
     plain = Definition("strong", "S.", (), 0.1)
     assert AssistantDefinition.from_definition("a", "A", plain).reasoning_effort is None
-    assert portal_general_assistant(GeneralAssistantSettings(), ()).reasoning_effort is None
-    assert portal_general_assistant(GeneralAssistantSettings(reasoning_effort=HIGH), ()).reasoning_effort == HIGH
+    assert portal_general_assistant(GeneralAssistantSettings(instructions=""), ()).reasoning_effort is None
+    assert portal_general_assistant(GeneralAssistantSettings(instructions="", reasoning_effort=HIGH), ()).reasoning_effort == HIGH
 
 
 async def test_draft_run_sends_its_level():
@@ -240,4 +240,4 @@ def test_general_chat_runs_on_the_role_studio_checks_its_level_against():
     """Genel sohbetin seviyesi studio'da `GENERAL_ROLE`'ün listesiyle kaydedilir, harness aynı rolle çağırır ve
     temizler: iki tanım ayrışırsa kaydedilen seviye çağrıda sessizce düşer."""
     assert GENERAL_ASSISTANT.model == GENERAL_ROLE
-    assert portal_general_assistant(GeneralAssistantSettings(), ()).model == GENERAL_ROLE
+    assert portal_general_assistant(GeneralAssistantSettings(instructions=""), ()).model == GENERAL_ROLE

@@ -42,11 +42,9 @@ REMEMBER_USER_SCHEMA = {"type": "function", "function": {
 PROPOSE_MEMORY_SCHEMA = {"type": "function", "function": {
     "name": PROPOSE_MEMORY,
     "description": ("Bu asistanı kullanan herkes için geçerli kalıcı bir bilgiyi önerir; onay kartına düşer, "
-                    "onaylanınca kaydedilir. Yalnızca kullanıcının kendi sözünden. Kişisel veri önerme."),
+                    "onaylanınca kaydedilir. Yalnızca kullanıcının kendi sözünden. Kişisel veri ve sır önerme."),
     "parameters": {"type": "object", "properties": {
         "note": {"type": "string", "description": "Kısa, kendi başına anlaşılır bilgi"}}, "required": ["note"]}}}
-MEMORY_HINT = ("Bellek araçları: yalnızca kalıcı tercih ve bilgiyi yaz; geçici ayrıntıyı, sırrı ve özel nitelikli "
-               "kişisel veriyi yazma. Yazdığını kullanıcıya kısaca söyle.")
 NOTES_OPEN, NOTES_CLOSE = "<bellek_notlari>", "</bellek_notlari>"
 REMEMBER_SCHEMA = {"type": "function", "function": {
     "name": REMEMBER,
@@ -62,8 +60,7 @@ RECALL_SCHEMA: dict[str, Any] = {"type": "function", "function": {
     "parameters": {"type": "object", "properties": {}}}}
 # Görev koşusu temiz thread'de başlar (AM2): önceki koşuların bilgisi yalnızca görevin notlarında
 TASK_MEMORY_HINT = ("Bu bir görev koşusu ve önceki koşuların konuşması bu koşuda yok; bilgisi yalnızca görev "
-                    "belleğinde. İşe başlarken recall ile önceki notlara bak; bitirirken sonraki koşuda "
-                    "gerekecek bulguyu (ör. işlediğin kayıt, raporladığın madde) remember ile kaydet.")
+                    "belleğinde.")
 
 
 def _digest(value: str) -> str:
@@ -173,7 +170,7 @@ class LongMemory:
         except Exception:
             log.warning("agent.memory_write_failed", exc_info=True)
             await self._step(step, note, ok=False)
-            return "Araç başarısız: not kaydedilemedi. Kullanıcıya kaydedilemediğini söyle."
+            return "Araç başarısız: not kaydedilemedi."
         await self._step(step, note, ok=True)
         log.info("agent.tool", extra={"tool": step, "ok": True})
         return "Kaydedildi."
@@ -210,8 +207,7 @@ class LongMemory:
         if await self.store.aget(ns, key) is None and len(await self.store.asearch(ns, limit=self.task_items)) \
                 >= self.task_items:
             await self._task_step(Step(REMEMBER, {"key": key}, False, "failed"))
-            return (f"Araç başarısız: görev belleği dolu (en çok {self.task_items} not). Eski notları kullanmaya "
-                    "devam et.")
+            return f"Araç başarısız: görev belleği dolu (en çok {self.task_items} not)."
         await self.store.aput(ns, key, {"note": note})
         await self._task_step(Step(REMEMBER, {"key": key}, True, None))
         log.info("agent.tool", extra={"tool": REMEMBER, "ok": True})
@@ -275,13 +271,13 @@ async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any,
 
 
 async def memory_context(memory: LongMemory | None, messages: list[dict[str, Any]]) -> tuple[str, ...]:
-    """Ortam bölümüne giden satırlar: yazma kuralı ve soruyla ilgili notlar."""
+    """Ortam bölümüne giden satırlar: görev koşusunun olgusu ya da soruyla ilgili notlar."""
     if memory is None:
         return ()
     if memory.task_id:
         return (TASK_MEMORY_HINT,)
     block = await memory.recalled(current_question(messages))
-    return (MEMORY_HINT, *([block] if block else [])) if memory.schemas() else ((block,) if block else ())
+    return (block,) if block else ()
 
 
 async def _task_memory(ctx: Any, assistant: Any, limits: Any, stores: Any) -> LongMemory | None:

@@ -60,7 +60,7 @@ from modules.harness.services.write_gate import PLAN_BINDING, await_card, needs_
 from modules.studio.contract import PlanMode
 
 log = logging.getLogger("hisar.agent")
-DRAFT_TRIES = 2                  # geçersiz taslakta planlayıcı bir kez daha, hatanın nedeniyle
+DRAFT_TRIES = 2                  # geçersiz taslakta planlayıcı bir kez daha
 
 
 class _Compiled(Protocol):

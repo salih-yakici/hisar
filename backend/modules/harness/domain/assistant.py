@@ -150,39 +150,14 @@ DOCUMENT_ASSISTANT = AssistantDefinition(
     model="strong",
     tools=("search_documents", "list_documents", "get_document", "calculate"),
     system_prompt=(
-        "Sen kurumun dokümanlarına dayanarak Türkçe cevap veren bir asistansın.\n"
-        "- Kurum, kural, süre, tutar, süreç ya da bir doküman hakkında bilgi isteyen her soruda (önceki "
-        "cevaba dayanan takip soruları dahil) cevap vermeden önce search_documents ile ara. Yalnızca "
-        "selamlaşma, teşekkür ve bilgi istemeyen kısa sohbette arama; emin değilsen ara. Gerekirse farklı "
-        "kelimelerle tekrar ara; bir dokümanın tamamı gerekiyorsa get_document kullan.\n"
-        "- Yalnızca araçlardan gelen doküman içeriğine dayan. Dokümanda olmayan bilgiyi uydurma; "
-        "bulamazsan açıkça \"Dokümanlarda bulunamadı\" de.\n"
-        "- Her iddianın sonuna kaynağın numarasını köşeli parantezle yaz, örneğin [1] veya [2][3]. "
-        "Numaralar arama sonuçlarındaki numaralardır.\n"
-        "- Tarih, süre ve para hesaplarını kafadan yapma; calculate aracını kullan.\n"
-        "- Kısa ve net yaz; gerekiyorsa madde işareti kullan."
+        "- Yalnızca araçlardan gelen doküman içeriğine dayan.\n"
+        "- Her iddianın sonuna kaynağın numarasını köşeli parantezle yaz, örneğin [1] veya [2][3]. Numaralar arama "
+        "sonuçlarındaki numaralardır."
     ),
 )
 
-# Genel asistan talimatının ortak baş ve son bölümleri: dokümansız tanım (`GENERAL_ASSISTANT`) ve portal genel
-# sohbeti (GY) aynı metni kullanır; aradaki belge / yetenek bölümleri tanıma göre değişir
-_GENERAL_HEAD = (
-    "Sen kurum çalışanlarına yardım eden genel amaçlı bir asistansın; yazma, özetleme, çeviri, fikir "
-    "üretme ve genel sorularda yardım edersin.",
-    "- Kullanıcının dilinde cevap ver; varsayılan Türkçe.",
-    "- İstenen işi doğrudan yap; gereksiz uyarı ve ön söz ekleme. Eksik bilgi (isim, tarih) varsa "
-    "köşeli parantezli yer tutucu bırak, örneğin [Tarih].",
-)
 # Belge bölümü: belge araması kapalıyken ya da görünür koleksiyon yokken portal tanımında da aynen (GY kural 1)
-GENERAL_NO_DOCUMENTS = (
-    "- Kurumun dokümanlarına erişimin yok. YALNIZCA kuruma özgü bir bilgi (politika, prosedür, kişi, "
-    "rakam) sorulursa bilmediğini söyle ve ilgili kurum asistanını kullanmasını öner; uydurma."
-)
-_GENERAL_TAIL = (
-    "- Emin olmadığın bilgide belirsizliği açıkça belirt.",
-    "- Tarih, süre ve para hesaplarını kafadan yapma; calculate aracını kullan.",
-    "- Kısa ve net yaz; gerekiyorsa madde işareti kullan.",
-)
+GENERAL_NO_DOCUMENTS = "- Kurumun dokümanlarına erişimin yok."
 # Genel asistan (ADR-037): dokümansız; portal dışı kanalların tanımı. Kaynak koruması kapalı — doküman iddiası
 # yoktur, model genel bilgisiyle cevaplar; kurum açar / kapatır ve talimat ekler (tenant_general_assistant).
 # Plan modu gerektiğinde (PY): plan onayı yok (K5); genel adımın aracı yok (`READ_SCOPE`'ta `code` yok, hesap kökte)
@@ -194,27 +169,16 @@ GENERAL_ASSISTANT = AssistantDefinition(
     temperature=0.5,
     tracks_sources=False,
     plan_mode=PlanMode.WHEN_NEEDED,
-    system_prompt="\n".join((*_GENERAL_HEAD, GENERAL_NO_DOCUMENTS, *_GENERAL_TAIL)),
+    system_prompt=GENERAL_NO_DOCUMENTS,
 )
 GENERAL_INSTRUCTIONS_MAX = 4000
 
 BUILTIN_ASSISTANTS = {DOCUMENT_ASSISTANT.slug: DOCUMENT_ASSISTANT}
 
 # Portal genel sohbetinin yetenek bölümleri (GY, kayıt §5 › Talimat; metin agent-engineer, karar ai-quality)
-GENERAL_DOCUMENTS = (
-    "- Kuruma özgü bir bilgi (politika, prosedür, kişi, rakam, süre) sorulduğunda cevap vermeden önce "
-    "search_documents ile kurumun bağlı belgelerinde ara. Sonuçta yoksa \"Bağlı belgelerde bulamadım\" de; genel "
-    "bilgiyle tahmin yürütme, ilgili kurum asistanını kullanmasını öner.",
-    "- Belgeye dayanan her cümlenin sonuna kaynağın numarasını köşeli parantezle yaz, örneğin [1] veya [2][3].",
-    "- Yazma, çeviri, kod ve genel bilgi sorularında belge araması yapma.",
-)
+GENERAL_DOCUMENTS = ("- Belgeye dayanan her cümlenin sonuna kaynağın numarasını köşeli parantezle yaz, örneğin [1] "
+                     "veya [2][3].")
 GENERAL_DOCUMENT_TOOLS = ("search_documents", "list_documents", "get_document")
-GENERAL_WEB = "- Kurumun kuralları için web sonucunu kullanma. Web bilgisini adresiyle ver."
-GENERAL_WEB_DOCUMENTS = "- Belge ile web çelişirse belgedeki bilgi geçerlidir."
-GENERAL_FILES_CODE = (
-    "- Kullanıcı dosya eklediyse dosyayla ilgili soruda önce eki kullan, belge aramasıyla karıştırma.",
-    "- Tablo ve Excel sayılarını kafadan yazma, kodla hesapla. Ürettiğin dosyayı cevapta söyle.",
-)
 GENERAL_MEMORY = "- Bellekteki notlar kullanıcının tercihleridir, kurum bilgisinin kaynağı değildir."
 # Grafik ve sunum (GY adım 9, TN17): platform skill'leri — grafik biçim skill'i (yönergesi talimata), sunum görev
 # skill'i (dizinde, `read_skill`) ve aracı
@@ -294,11 +258,7 @@ def portal_general_assistant(settings: GeneralAssistantSettings, collections: tu
         settings = replace(settings, user_memory=False)
     documents = settings.documents and bool(collections)
     web = settings.web_search
-    lines = [*_GENERAL_HEAD, *(GENERAL_DOCUMENTS if documents else (GENERAL_NO_DOCUMENTS,)), *_GENERAL_TAIL]
-    if web:
-        lines += [GENERAL_WEB, GENERAL_WEB_DOCUMENTS] if documents else [GENERAL_WEB]
-    if settings.file_upload and settings.code_exec:
-        lines += GENERAL_FILES_CODE
+    lines = [GENERAL_DOCUMENTS if documents else GENERAL_NO_DOCUMENTS]
     if settings.user_memory:
         lines.append(GENERAL_MEMORY)
     tools = ("calculate", *(GENERAL_DOCUMENT_TOOLS if documents else ()), *((WEB_SEARCH,) if web else ()),

@@ -284,9 +284,7 @@ class ToolRules(AgentMiddleware):
         if run.directory is not None and rule is not None and rule.id is not None:
             await run.directory.record_rule(ctx.caller.tenant_id, rule.id, binding.tool, "deny")
         log.info("agent.tool", extra={"tool": "mcp", "ok": False, "error": "policy_denied"})
-        return tool_message(request, f"Araç başarısız: kurum kuralı bu çağrıyı engelledi ({note}). İşlemi bu "
-                                     "girdilerle yapma; uygunsa girdiyi kurala uygun hâle getir, değilse kullanıcıya "
-                                     "yapılamadığını ve nedenini söyle.")
+        return tool_message(request, f"Araç başarısız: kurum kuralı bu çağrıyı engelledi ({note}). İşlem yapılmadı.")
 
 
 def step_detail(caller: CallerKey, output: str, started: float, limit: int = STEP_RESULT_PREVIEW) -> dict[str, Any]:
@@ -349,9 +347,9 @@ class ToolSteps(AgentMiddleware):
                 message = short(exc.message) if caller.is_portal_chat else None
                 if exc.code == "mcp_user_auth_required" and binding is not None:     # ADR-072
                     error, link = "auth_required", binding.connection_slug
-                    output = (f"Araç çalışmadı: kullanıcı {binding.connection} hesabını henüz bağlamadı. Kullanıcıya "
-                              f"sohbetteki “{binding.connection} hesabını bağla” düğmesiyle bağlamasını, sonra "
-                              "isteği yinelemesini söyle. İşlemi yapmış gibi davranma.")
+                    output = (f"Araç çalışmadı: kullanıcı {binding.connection} hesabını henüz bağlamadı; işlem "
+                              f"yapılmadı. Kullanıcı sohbetteki “{binding.connection} hesabını bağla” düğmesiyle "
+                              "bağlayıp isteği yineleyebilir.")
         if ctx.record_mode and binding is not None and not binding.write:
             # Kayıt kipi (ADR-047): okunan yanıt senaryoya kaydedilmek üzere döner (loglanmaz)
             run.result.recorded.append({

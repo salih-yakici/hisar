@@ -1,10 +1,10 @@
 """Alt görev açıkken kökün yazması (KY, ADR-083 eki): kök bağlı sistem yazma aracını kanal izniyle alır ve onay
-`WriteGate`'ten geçer; kökte tek kart; tarayıcı kökte salt okunur; `sub_task` açıklaması asistan talimatına öncelik
-verir."""
+`WriteGate`'ten geçer; kökte tek kart; tarayıcı kökte salt okunur; `sub_task` tarifi genel alt görevin sınırını
+yazar."""
 import json
 import uuid
 
-from modules.harness.domain.subtask import INSTRUCTION_FIRST, tool_schema
+from modules.harness.domain.subtask import tool_schema
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.subtask_tool import scoped_browser
@@ -28,7 +28,7 @@ async def test_root_writes_itself_card_from_root_and_approval_runs_once():
     meta = first.body["metadata"]
     assert meta["pending_action"]["tool"] == "createJiraIssue" and client.calls == []
     assert meta["steps"][0]["tool"] == "mcp:Atlassian Cloud/createJiraIssue"        # alt görev değil, kök
-    assert "Onaylı yazma araçları: createJiraIssue" in model.calls[0][1]["messages"][0]["content"]
+    assert "- Yazma araçları: createJiraIssue. Onay gereken çağrıda kullanıcıya onay kartı " in model.calls[0][1]["messages"][0]["content"]
     action = meta["pending_action"]["id"]
     second = await runner.handle(PORTAL, ask("Onaylıyorum", hisar_action={"id": action, "decision": "approve"}))
     assert second.body["metadata"]["action"] == {"id": action, "status": "approved"}
@@ -96,6 +96,13 @@ async def test_same_turn_approval_runs_root_write_once_and_finished_subtask_is_n
     assert second.body["choices"][0]["message"]["content"] == "Kayıt açıldı."
 
 
-def test_subtask_description_gives_assistant_instruction_priority():
-    description = tool_schema(base())["function"]["description"]
-    assert INSTRUCTION_FIRST in description and "alt görev açma" in description
+def test_subtask_schema_says_when_to_use_it_and_that_general_only_reads():
+    function = tool_schema(base())["function"]
+    listed = "; ".join(f"{k.slug}: {k.description}" for k in base().skills)
+    assert function["description"] == (
+        "İşin bir parçasını ayrı, temiz bağlamlı bir alt ajana yaptırır; sonucu tipli döner. Farklı araç gerektiren "
+        "büyük adımlar, bağımsız toplama işleri ve bağlamı şişirecek büyük okumalar için kullan. Tarayıcıda form "
+        "doldurma gibi çok adımlı yazmaları, bunu yapan bir skill varsa alt göreve ver. "
+        f"Skill'ler: {listed or 'yok'}.")
+    assert function["parameters"]["properties"]["skill"]["description"] == (
+        "Yöntem skill'i; özel yöntem yoksa general (yalnızca okur: kayıt açamaz, form dolduramaz, kod çalıştıramaz)")

@@ -37,7 +37,7 @@ BROWSER_REF = "Araç başarısız: tarayıcı sayfaları saklanmaz; gerekiyorsa 
 UNKNOWN_REF = ("Araç başarısız: bu başvuruyla saklanan bir araç sonucu yok ({ref}). Okunabilir sonuçları görmek için "
                "ref vermeden çağır.")
 NOTHING_SAVED = "Bu koşuda okunabilir araç sonucu yok."
-LISTING_HEAD = "Okunabilir araç sonuçları (yalnızca cevap için gereken sonucu oku; tamamı bağlama geri gelir):"
+LISTING_HEAD = "Okunabilir araç sonuçları (okunan sonucun tamamı bağlama geri gelir):"
 
 
 class SavedResult(TypedDict):

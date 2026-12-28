@@ -101,7 +101,7 @@ class RunPreparation:
             # Onaylı yazma açık ama bu kanalda yazma aracı yok: model nerede yapılabildiğini söylesin (ADR-040)
             write_blocked=bool(assistant.write_connections) and bool(mcp) and write == "deny",
             extra=prompt_hints(r) + (await memory_context(r.long_memory, messages)),
-            # Ulaşılamadı / erişim yok (YT3 K9) ayrı: dokümansız asistanda uydurmasın diye söylenir
+            # Ulaşılamadı / erişim yok (YT3 K9) ayrı olgu
             unreachable=bool(assistant.mcp) and not mcp and r.blocked != "all", access_blocked=r.blocked != "none")
         r.system_prompt = compose(self._harness, await self._store.tenant_instructions(r.ctx.caller.tenant_id),
                                   assistant.system_prompt, env,

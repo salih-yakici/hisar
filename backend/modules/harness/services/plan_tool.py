@@ -53,39 +53,27 @@ from modules.studio.contract import PlanMode
 
 log = logging.getLogger("hisar.agent")
 CLARIFY_KEY = "hisar_clarify"       # plan aracının iletisinde: kancanın döneceği soru iletisi (modele gitmez)
-ALREADY = "Bu turda plan zaten yürütüldü; sonuçlarla cevap ver, yeniden plan yapma."
-MISSING = "Sonuçlarda olmayan bilgiyi kaynaklarda bulamadığını söyle, tahmin etme."
-READY_NEXT = ("Plan gerekmedi: bu turda topladığın sonuçlar isteği karşılıyor. Yeniden plan yapma; bu sonuçlarla son "
-              f"cevabı yaz. {MISSING}")
-NOT_FOUND_NEXT = ("Plan gerekmedi: aramalar çalıştı ama istenen bilgi kaynaklarda bulunamadı. Soru sorma, yeniden plan "
-                  f"yapma; son cevabı yaz. {MISSING} Soru genel bilgiyle cevaplanabiliyorsa ve asistanın talimatı izin "
-                  "veriyorsa, bulamadığını söyledikten sonra bunun genel bilgi olduğunu belirterek cevapla.")
+ALREADY = "Bu turda plan zaten yürütüldü; bir turda bir kez çalışır."
+READY_NEXT = "Plan gerekmedi: bu turda topladığın sonuçlar isteği karşılıyor."
+NOT_FOUND_NEXT = "Plan gerekmedi: aramalar çalıştı ama istenen bilgi kaynaklarda bulunamadı."
 REQUIRED_NOTICE = "Not: asistanın iş akışındaki zorunlu adım yapılmadı."
 BUDGET_NOTICE = "Bu işi tek seferde bitiremedim, bir kısmı kaldı."
 CONTINUE_QUESTION = "Devam etmemi ister misin?"
 _STATUS = {StepStatus.PENDING: "bekliyor", StepStatus.IN_PROGRESS: "sürüyor", StepStatus.COMPLETED: "bitti"}
 _NEXT = {
-    (PlanStatus.DONE, StopReason.NONE): "Plan tamamlandı. Sonuçları birleştirip son cevabı yaz; varsayımları belirt.",
-    (PlanStatus.STOPPED, StopReason.REVIEWER): "Plan gözden geçirmede durdu. Yapılanlarla cevap ver; yapılmayan adımı "
-                                               "söyle, varsayımları belirt.",
-    (PlanStatus.STOPPED, StopReason.GOAL_MET): "Plan hedefine ulaştı; kalan adımlara gerek kalmadı. Sonuçları "
-                                               "birleştirip son cevabı yaz; varsayımları belirt, işi yarım kalmış gibi "
-                                               f"anlatma. {MISSING}",
-    (PlanStatus.STOPPED, StopReason.NEEDS_USER): "Bir adım kullanıcıdan bilgi istiyor; plan durdu. Gereken bilgiyi "
-                                                 "kullanıcıdan iste.",
-    (PlanStatus.STOPPED, StopReason.REJECTED): "Kullanıcı planı onaylamadı; plan yürütülmedi. Planı uygulamadan, "
-                                               "elindeki bilgiyle kısa cevap ver.",
-    (PlanStatus.STOPPED, StopReason.INVALID_EDIT): "Düzenlenen plan kurala uymadı; plan yürütülmedi. Bunu ve nedenini "
-                                                   "kısaca söyle.",
-    (PlanStatus.FAILED, StopReason.REQUIRED_FAILED): "Zorunlu bir adım başarısız oldu; plan durdu. Yapılanları ve "
-                                                     "başarısız adımı açıkça söyle.",
-    (PlanStatus.FAILED, StopReason.PLANNER): "Plan çıkarılamadı. Elindeki bilgiyle kısa cevap ver; plan yapılmış gibi "
-                                             "anlatma.",
+    (PlanStatus.DONE, StopReason.NONE): "Plan tamamlandı.",
+    (PlanStatus.STOPPED, StopReason.REVIEWER): "Plan gözden geçirmede durdu; bekleyen adımlar yapılmadı.",
+    (PlanStatus.STOPPED, StopReason.GOAL_MET): "Plan hedefine ulaştı; kalan adımlara gerek kalmadı.",
+    (PlanStatus.STOPPED, StopReason.NEEDS_USER): "Bir adım kullanıcıdan bilgi istiyor; plan durdu.",
+    (PlanStatus.STOPPED, StopReason.REJECTED): "Kullanıcı planı onaylamadı; plan yürütülmedi. Planı uygulama.",
+    (PlanStatus.STOPPED, StopReason.INVALID_EDIT): "Düzenlenen plan kurala uymadı; plan yürütülmedi.",
+    (PlanStatus.FAILED, StopReason.REQUIRED_FAILED): "Zorunlu bir adım başarısız oldu; plan durdu.",
+    (PlanStatus.FAILED, StopReason.PLANNER): "Plan çıkarılamadı; hiçbir adım yürütülmedi.",
     (PlanStatus.FAILED, StopReason.REQUIRED_OVER_LIMIT): "Asistanın zorunlu iş akışı adımları kurumun plan adım "
-                                                         "sınırını aşıyor; plan yürütülmedi. Bunu kullanıcıya söyle.",
+                                                         "sınırını aşıyor; plan yürütülmedi.",
 }
-BUDGET_NEXT = ("İş tek seferde bitmedi; kalan adımlar yapılmadı. Yapılanları ve kalanları kısaca, sade dille yaz, "
-               "varsayımları belirt (devam sorusunu sistem ekler).")
+BUDGET_NEXT = ("İş tek seferde bitmedi; kalan adımlar yapılmadı. Cevabın sonuna işin bir kısmının kaldığı notunu "
+               "sistem ekler; not kalan adımları saymaz.")
 
 
 class _PlanArgs(BaseModel):
@@ -201,7 +189,7 @@ def render(plan: Plan, note: str = "") -> str:
         if s.output:
             lines.append(f"  Sonuç: {s.output}")
     if plan.assumptions:
-        lines.append("Varsayımlar:\n" + "\n".join(f"- {a}" for a in plan.assumptions))
+        lines.append("Varsayımlar (cevapta belirt):\n" + "\n".join(f"- {a}" for a in plan.assumptions))
     if note:
         lines.append(f"Neden: {note}")
     lines.append(BUDGET_NEXT if plan.status == PlanStatus.BUDGET else _NEXT.get(

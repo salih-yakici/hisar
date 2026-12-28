@@ -213,7 +213,7 @@ async def test_no_budget_notice_when_the_reviewer_says_the_request_is_met(caplog
         assert "`stop` ile birlikte `goal_met`: true" in reviewer
         assert text_of(out) == "İzniniz 20 gün."
         assert ("hedefine ulaştı" in last_tool(model.calls[-1])) is met
-        assert ("yapılmayan adımı" in last_tool(model.calls[-1])) is not met
+        assert ("bekleyen adımlar yapılmadı" in last_tool(model.calls[-1])) is not met
         plan_logs = [r.__dict__ for r in caplog.records if r.getMessage() == "agent.plan"]
         (stopped,) = [r for r in plan_logs if r["phase"] == "budget_stop"]
         assert (stopped["reason"], stopped["executed"], stopped["remaining"]) == ("tokens", 1, 1)
@@ -221,7 +221,8 @@ async def test_no_budget_notice_when_the_reviewer_says_the_request_is_met(caplog
 
 
 async def test_reviewer_hears_about_the_budget_only_when_it_is_full_and_goal_met_stop_has_its_own_message():
-    for met, expected in ((True, "hedefine ulaştı"), (False, "yapılmayan adımı"), ("true", "yapılmayan adımı")):
+    for met, expected in ((True, "hedefine ulaştı"), (False, "bekleyen adımlar yapılmadı"),
+                          ("true", "bekleyen adımlar yapılmadı")):
         stop = tool_call("PlanReview", {"decision": "stop", "steps": [], "goal_met": met}, cid="rv")
         model = Model(PLAN_CALL, two_steps(), done("Okundu"), stop, answer("Bitti."))
         out = await build(model).handle(PORTAL, ask("Rapor"))
@@ -237,7 +238,7 @@ async def test_stop_does_not_hide_a_required_step_that_did_not_run():
         model = Model(plan(*REVIEW_FLOW), done(), stop, answer("Durdum."))
         out = await build(model, FLOW_DEF, limits=limits).handle(PORTAL, ask("Rapor"))
         assert text_of(out) == "Durdum.\n\nNot: asistanın iş akışındaki zorunlu adım yapılmadı."
-        assert "yapılmayan adımı" in last_tool(model.calls[-1])
+        assert "bekleyen adımlar yapılmadı" in last_tool(model.calls[-1])
 
 
 async def test_run_call_budget_covers_plan_steps():

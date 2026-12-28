@@ -61,7 +61,7 @@ class SearchTool:
         await self.run.add_step(Step(SEARCH_TOOLS, {"query": query}, True, None, count=len(found), empty=not found))
         log.info("agent.tool", extra={"tool": SEARCH_TOOLS, "ok": True, "count": len(found)})
         if not found:
-            return "Uygun araç bulunamadı. Elindeki araçlarla devam et ya da yapılamadığını söyle."
+            return "Uygun araç bulunamadı."
         listing = "\n".join(f"- {k}: {_description(self.run.toolbox.binding(k))[:200]}" for k in found)
         text = f"Şu araçlar artık kullanılabilir (bir sonraki adımda çağırabilirsin):\n{listing}"
         return Command(update={"hisar_opened": list(found), "messages": [
@@ -85,12 +85,10 @@ async def reopened(agent: Any, config: dict[str, Any], toolbox: Toolbox, spare: 
 READ_TOOL_RESULT_SCHEMA: dict[str, Any] = {"type": "function", "function": {
     "name": READ_TOOL_RESULT,
     "description": (
-        "Bağlam sınırı için kısaltılmış ya da konuşma özetiyle bağlamdan çıkmış önceki bir araç sonucunun tamamını "
-        "olduğu gibi okur. Cevap için gereken bir değer (sayı, kimlik, tarih, koşul) böyle bir sonuçtaysa tahmin "
-        "etme, başka çıktılardaki benzer değeri aktarma; önce bu araçla oku. Kısaltılan sonucun yerindeki notta ref, "
-        "araç adı ve karakter sayısı yazar. Konuşma özetinden sonra önceki bir aracın ayrıntısı gerekiyorsa ref "
-        "vermeden çağır: okunabilir sonuçlar başvuru, araç adı ve karakter sayısıyla listelenir. Tamamı bağlama geri "
-        "gelir ve yer kaplar; yalnızca cevap için gereken sonucu oku, aynı sonucu art arda okuma. Tarayıcı sayfaları "
+        "Bağlam sınırı için kısaltılmış ya da konuşma özetiyle bağlamdan çıkmış önceki bir araç sonucunun "
+        "tamamını olduğu gibi okur. Böyle bir sonuçtaki ayrıntı gerektiğinde kullan. Kısaltılan sonucun yerindeki "
+        "notta ref, araç adı ve karakter sayısı yazar; ref vermeden çağırınca okunabilir sonuçlar başvuru, araç "
+        "adı ve karakter sayısıyla listelenir. Tamamı bağlama geri gelir ve yer kaplar. Tarayıcı sayfaları "
         "saklanmaz; gerekiyorsa adresi yeniden aç."),
     "parameters": {"type": "object", "properties": {"ref": {
         "type": "string",

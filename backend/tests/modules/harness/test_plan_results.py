@@ -95,7 +95,7 @@ async def test_ready_after_three_searches_answers_without_question_plan_card_or_
         out = await build(model, client=Results()).handle(PORTAL, ask(ASKING))
     assert text_of(out) == "Yıllık izniniz 20 gün [1]." and len(model.calls) == 5      # soru yazan ikinci çağrı yok
     assert [s["tool"] for s in steps_of(out)] == [READ_STEP] * 3                      # clarify, plan, alt görev yok
-    assert "sonuçlarla son cevabı" in last_tool(model.calls[-1])
+    assert "topladığın sonuçlar isteği karşılıyor." in last_tool(model.calls[-1])
     (ready,) = [r.__dict__ for r in caplog.records if r.__dict__.get("phase") == "ready"]
     assert ready["supported"] == 3 and phases(caplog) == ["ready"]
 
