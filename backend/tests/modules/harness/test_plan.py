@@ -330,7 +330,8 @@ async def test_rejected_plan_runs_no_step_and_answer_says_required_step_not_done
     runner, _, card = await _card(model, Pending())
     out = await _decide(runner, card, "reject")
     assert out.body["metadata"]["action"]["status"] == "rejected" and len(model.calls) == 2
-    assert "onaylamadı" in last_tool(model.calls[-1])
+    # yetki sınırı (AHD2, security): ret iletisi "Planı uygulama." sözünü sessizce yitirmesin
+    assert last_tool(model.calls[-1]).endswith("\nKullanıcı planı onaylamadı; plan yürütülmedi. Planı uygulama.")
     assert text_of(out) == "Planı uygulamadım.\n\nNot: asistanın iş akışındaki zorunlu adım yapılmadı."
 
 
