@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { dateFormat } from "@/lib/format"
 import { useEmbed, useEmbedPreview } from "../hooks/use-assistants"
+import { codeOnline, useDelegateDefinitions } from "../hooks/use-delegate-definitions"
 import type { Assistant } from "../types"
 import { oneOf } from "@/lib/lookup"
 import { writableSystems } from "@/features/assistants/write-connections"
@@ -25,6 +26,7 @@ export function EmbedPreview({ assistant }: { assistant: Assistant }) {
   const preview = useEmbedPreview()
   const settings = useEmbed(assistant.id)
   const origin = settings.data?.allowed_origins[0]
+  const definitions = [assistant.definition, ...useDelegateDefinitions(assistant.definition.delegates)]
   const [theme, setTheme] = useState<Theme>("light")
   const open = preview.mutate
   useEffect(() => {
@@ -87,6 +89,13 @@ export function EmbedPreview({ assistant }: { assistant: Assistant }) {
         <p role="note" className="rounded-md border px-3 py-2 text-label text-muted-foreground">
           {t(
             "Kuru çalıştırma: önizlemede yazma işlemleri (kayıt açma, güncelleme) gerçek sisteme gitmez; asistan ne yapacağını gösterir. Gerçek işlem Sohbet ekranında, kullanıcı onayıyla yapılır."
+          )}
+        </p>
+      )}
+      {definitions.some(codeOnline) && (
+        <p role="note" className="rounded-md border px-3 py-2 text-label text-muted-foreground">
+          {t(
+            "Önizlemede kod internete çıkmaz; internetten veri isteyen cevaplar eksik kalabilir. İnternetle denemek için asistanı test ortamına yayınla."
           )}
         </p>
       )}

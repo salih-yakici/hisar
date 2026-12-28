@@ -11,9 +11,10 @@ import { reasoningSpecFor } from "@/lib/models/reasoning"
 import { type EvaluationBase, type FormChange, FormChanges } from "@/features/assistants/components/form-changes"
 import { PublishChecks } from "@/features/assistants/components/lifecycle/publish-dialog"
 import { StepHead } from "@/features/assistants/components/wizard/wizard-parts"
-import { useAssistants, usePublishCheck } from "@/features/assistants/hooks/use-assistants"
+import { usePublishCheck } from "@/features/assistants/hooks/use-assistants"
+import { codeOnline, useDelegateDefinitions } from "@/features/assistants/hooks/use-delegate-definitions"
 import type { WizardValues } from "@/features/assistants/schemas"
-import { type Assistant, type AssistantDraft, hasDefinition } from "@/features/assistants/types"
+import type { Assistant, AssistantDraft } from "@/features/assistants/types"
 import { definitionOf } from "@/features/assistants/wizard-values"
 import { WEB_SEARCH_TOOL } from "@/lib/web-search/api"
 
@@ -105,8 +106,6 @@ function RulesBox({ assistantId }: { assistantId: string }) {
   return <PublishChecks check={check.data} />
 }
 
-const codeOnline = (d: { code_exec?: boolean; code_network?: boolean }) => !!d.code_exec && !!d.code_network
-
 /** Uyarılar koşunun gerçek kullanımdan farkıdır (DAK): kod ağsız çalışır, tarayıcı açılmaz, web araması gerçektir. Kod
  * ve web araması doğrudan alt asistanda da aranır; tarayıcı alt asistana verilmez (`run_prepare.py`). Alt asistanın
  * ayarı listedeki taslağından okunur; tanımı görünmüyorsa ya da liste okunamazsa uyarı çıkmaz. */
@@ -127,9 +126,7 @@ function Evaluation({
 }) {
   const { t } = useTranslation()
   const models = useAvailableModelsQuery().data
-  const assistants = useAssistants(values.delegates.length > 0).data ?? []
-  const delegates = assistants.filter((a) => values.delegates.some((d) => d.assistant === a.slug)).filter(hasDefinition)
-  const definitions = [values, ...delegates.map((a) => a.definition)]
+  const definitions = [values, ...useDelegateDefinitions(values.delegates)]
   const browser = browserAvailable && values.browser
   const form: AssistantDraft = {
     definition: definitionOf(values, samplingParamsFor(models, values.model), reasoningSpecFor(models, values.model)),

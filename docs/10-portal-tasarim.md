@@ -521,7 +521,10 @@ API anahtarı ortam değişkeninden) ② sayfana pencereyi koy (SDK ya da iframe
 bağımsız, kendi başına bir sayfa (vtron renkleri, açık/koyu, kaynak numaralı cevap).
 **Önizleme** (⑥'nın ilk sekmesi): örnek bir müşteri sayfasının (adres çubuğunda ilk izinli adres) sağında gerçek pencere —
 açık / koyu tema, yenile; içinden soru sorulabilir. 10 dakikalık oturum, yalnızca portalda çerçevelenir; gömme
-kapalıyken de görülür. Üstünde uyarı: sorular model kullanır, kurumun harcamasına yazılır. Portal CSP'si yalnızca kendi API kökünü `frame-src` ile çerçeveler (derlemede yazılır).
+kapalıyken de görülür. Üstünde uyarı: sorular model kullanır, kurumun harcamasına yazılır. Kayıtlı tanımda ya da
+doğrudan alt asistanında "İnternete çıkabilir" açıksa not (KGD): "Önizlemede kod internete çıkmaz; internetten veri isteyen
+cevaplar eksik kalabilir. İnternetle denemek için asistanı test ortamına yayınla."; tanımını göremeyen kişiye alt asistan
+için not çıkmaz (Değerlendir'deki kural). Portal CSP'si yalnızca kendi API kökünü `frame-src` ile çerçeveler (derlemede yazılır).
 
 **Bilgi tabanı yeniden bağlama** birinci sınıf işlem. Müşteri bugün hukuk
 koleksiyonuna bağlar, yarın İK'yı da ekler, ertesi gün hukuku çıkarır.

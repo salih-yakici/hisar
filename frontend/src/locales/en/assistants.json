@@ -720,5 +720,6 @@
   "Bağlı sistem yok. Kurum yöneticisi Araçlar sayfasından bağlayınca burada görünür.": "No connected systems. They appear here once an organization administrator connects them on the Tools page.",
   "Eşleşen araç yok.": "No matching tools.",
   "{{name}} değişti": "{{name}} changed",
-  "Tarayıcı sayfa açmaz, kayıtlı yanıt kullanılır.": "The browser does not open pages; saved replies are used."
+  "Tarayıcı sayfa açmaz, kayıtlı yanıt kullanılır.": "The browser does not open pages; saved replies are used.",
+  "Önizlemede kod internete çıkmaz; internetten veri isteyen cevaplar eksik kalabilir. İnternetle denemek için asistanı test ortamına yayınla.": "In the preview, code does not access the internet; answers that need data from the internet may be incomplete. To try it with internet access, publish the assistant to the test environment."
 }
