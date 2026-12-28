@@ -3,7 +3,8 @@
 Bugünkü `escape_check.py`'nin denetimleri + Kubernetes'e özgü olanlar. Sandbox, sandbox-service'in adım 3'te kuracağı
 şablonla aynı kurallarla açılır: kök olmayan kullanıcı, salt okunur kök, yetkiler boş, servis hesabı jetonu yok,
 ağ politikası (giriş yalnızca sandbox-service'ten `sandboxd`'ye, çıkış yok), sandboxd initContainer ile.
-Beklenen her satır "BEKLENEN" ile karşılaştırılır; sapma varsa çıkış kodu 1. Deneme nesneleri sonda silinir.
+Beklenen her satır "BEKLENEN" ile karşılaştırılır; sapma varsa çıkış kodu 1. Cevap vermeyen kubectl
+(`KUBECTL_TIMEOUT_S`) çıkış kodu sayılmaz: SAPMA yazılır, denetim durur. Deneme nesneleri her durumda silinir.
 Yalnızca standart kütüphane; kubectl k3s konteynerinin içinden (`<COMPOSE> exec sandbox-k8s kubectl`; `COMPOSE` ortam
 değişkeni, make Makefile'ınkini geçirir, yoksa `docker compose --env-file .env -f compose.yml`; çağrı anında okunur).
 """
@@ -21,6 +22,9 @@ RUN = __import__("uuid").uuid4().hex[:6]
 NS, OTHER = f"kurum-kacis-{RUN}", f"kurum-kacis-baska-{RUN}"
 PROBE = f"kacis-servis-{RUN}"
 SA = "system:serviceaccount:hisar-sandbox:sandbox-service"
+KUBECTL_TIMEOUT_S = 180.0             # en uzun beklemeden (READY_WAIT_S) uzun
+DELETE_TIMEOUT_S = 60.0               # `--wait=false` silme beklemez
+READY_WAIT_S = 120
 SIGKILL_EXIT = 137                    # 128 + SIGKILL (9): süre sınırında öldürülen süreç
 SANDBOX_IMAGE = sys.argv[1] if len(sys.argv) > 1 else "hisar-sandbox:3"
 
@@ -33,8 +37,18 @@ def compose_exec() -> list[str]:
     return [*compose, "exec", "-T", "sandbox-k8s"]
 
 
-def kubectl(*args: str, stdin: str | None = None, check: bool = False) -> tuple[int, str]:
-    r = subprocess.run([*compose_exec(), "kubectl", *args], input=stdin, capture_output=True, text=True)
+class KubectlStalledError(Exception):
+    """kubectl süresinde dönmedi. Çıkış kodu olarak dönmez: `code != 0` bekleyen denemeler takılmayı "tamam" sayardı."""
+
+
+def kubectl(*args: str, stdin: str | None = None, check: bool = False,
+            timeout_s: float | None = None) -> tuple[int, str]:
+    limit = timeout_s or KUBECTL_TIMEOUT_S
+    try:
+        r = subprocess.run([*compose_exec(), "kubectl", *args], input=stdin, capture_output=True, text=True,
+                           timeout=limit)
+    except subprocess.TimeoutExpired as exc:
+        raise KubectlStalledError(f"{limit:g} sn'de dönmedi: {' '.join(' '.join(args).split())}") from exc
     if check and r.returncode:
         raise SystemExit(f"kubectl {' '.join(args)}: {r.stderr.strip()}")
     return r.returncode, (r.stdout + r.stderr).strip()
@@ -147,17 +161,29 @@ def py(pod: str, code: str, t: int = 10) -> tuple[int, str]:
 
 
 def main() -> int:
-    pod, ip = _setup()
-    _pod_checks(pod)
-    _sandboxd_reach(ip)
-    _service_account()
-    _prometheus()
-    for ns in (NS, OTHER):
-        kubectl("delete", "namespace", ns, "--wait=false")
-    kubectl("-n", "hisar-sandbox", "delete", "pod", PROBE, "--wait=false")
+    try:
+        pod, ip = _setup()
+        _pod_checks(pod)
+        _sandboxd_reach(ip)
+        _service_account()
+        _prometheus()
+    except KubectlStalledError as stalled:
+        last = results[-1][0] if results else "yok"
+        expect(f"kubectl takıldı (son biten: {last})", ok=False, detail=str(stalled))
+    finally:
+        _cleanup()
     bad = [r for r in results if not r[1]]
     print(f"\n{len(results) - len(bad)}/{len(results)} beklenen sonuç")
     return 1 if bad else 0
+
+
+def _cleanup() -> None:
+    """Her nesne ayrı denenir: birinin takılması ötekilerin silinmesini engellemez."""
+    for target in (("namespace", NS), ("namespace", OTHER), ("pod", PROBE, "-n", "hisar-sandbox")):
+        try:
+            kubectl("delete", *target, "--wait=false", timeout_s=DELETE_TIMEOUT_S)
+        except KubectlStalledError as stalled:
+            expect(f"silinemedi: {target[1]}", ok=False, detail=str(stalled))
 
 
 CONNECT = "import socket;s=socket.socket();s.settimeout(3);s.connect(({!r},{}));print('BAĞLANDI')"
@@ -178,7 +204,7 @@ def _setup() -> tuple[str, str]:
     for ns, name, labels in (("hisar-sandbox", PROBE, {"app": "sandbox-service"}),
                              (OTHER, "kacis-baska", {})):
         apply(probe_pod(ns, name, labels))
-        kubectl("-n", ns, "wait", "--for=condition=Ready", f"pod/{name}", "--timeout=120s")
+        kubectl("-n", ns, "wait", "--for=condition=Ready", f"pod/{name}", f"--timeout={READY_WAIT_S}s")
     return pod, ip
 
 

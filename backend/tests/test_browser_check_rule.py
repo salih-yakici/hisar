@@ -1,11 +1,16 @@
 """Tarayıcı denetiminin `http://` kuralı (GGI 4f; security kuralı 2026-12-14-ggi-security-loopback-kanit.md):
 `infra/sandbox/k8s_browser_check.py::http_attempt_verdict` ve `infra/sandbox/egress_denials.py` sayımı. Yeşil örnek
 Playwright MCP 0.0.86'nın gerçek çıktısından (kısaltılmış); her SAPMA örneği ayrı kırmızı durum. Küme, kasa ve `.env`
-gerekmez (betik içe aktarılınca yan etkisiz, GGI 4e)."""
+gerekmez (betik içe aktarılınca yan etkisiz, GGI 4e). Susan sunucu (DKD): yerel HTTP sunucusu MCP isteğinde akışı açar,
+cevap yazmaz; denetim gerçek MCP istemcisiyle koşar."""
+import asyncio
 import importlib.util
 import json
 import sys
+import threading
+from collections.abc import Iterator
 from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
@@ -190,3 +195,89 @@ def test_window_line_is_read_from_the_check_output():
     assert denials.parse_window(out) == (SINCE, UNTIL, 4)
     assert denials.parse_window("tamam  izinli alan adı açılır\n") is None
     assert check.WINDOW == denials.WINDOW
+
+
+# Cevap vermeyen tarayıcı (DKD adım 5)
+
+class SilentServer(ThreadingHTTPServer):
+    """sandbox-service'in oturum uçları ve MCP geçidi; `silent_on` yöntemine gelen istekte akış açılır, cevap gelmez."""
+    daemon_threads = True
+
+    def __init__(self, silent_on: str) -> None:
+        super().__init__(("127.0.0.1", 0), _Handler)
+        self.silent_on, self.release, self.seen = silent_on, threading.Event(), []
+
+
+class _Handler(BaseHTTPRequestHandler):
+    server: SilentServer
+
+    def log_message(self, *_: object) -> None:
+        """Sunucu günlüğü test çıktısına yazılmaz."""
+
+    def _json(self, status: int, body: dict | None = None) -> None:
+        data = json.dumps(body).encode() if body is not None else b""
+        self.send_response(status)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self) -> None:
+        body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        if "/mcp" not in self.path:
+            self.server.seen.append("oturum açma")
+            return self._json(201, {"id": "s1", "isolation": "runc-dev"})
+        method = body["method"]
+        self.server.seen.append(method)
+        if method == self.server.silent_on:
+            self.send_response(200)
+            self.send_header("content-type", "text/event-stream")
+            self.end_headers()
+            self.wfile.flush()
+            self.server.release.wait(30)
+            return None
+        if "id" not in body:
+            return self._json(202)
+        result = {"initialize": {"protocolVersion": body.get("params", {}).get("protocolVersion"), "capabilities": {},
+                                 "serverInfo": {"name": "sahte", "version": "1"}},
+                  "tools/list": {"tools": [{"name": n, "inputSchema": s["parameters"]}
+                                           for n, s in check.SCHEMAS.items()]}}[method]
+        return self._json(200, {"jsonrpc": "2.0", "id": body["id"], "result": result})
+
+    def do_GET(self) -> None:
+        self._json(405)
+
+    def do_DELETE(self) -> None:
+        self.server.seen.append(f"kapatma {self.path.split('?')[0]}")
+        self._json(200, {})
+
+
+@pytest.fixture
+def silent(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> Iterator[SilentServer]:
+    server = SilentServer(request.param)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(check, "URL", f"http://127.0.0.1:{server.server_port}")
+    monkeypatch.setattr(check, "MCP_TIMEOUT_S", 1.0)
+    monkeypatch.setattr(check, "results", [])
+    yield server
+    server.release.set()
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.mark.parametrize(("silent", "step"), [("initialize", "araç şemaları okunur: initialize"),
+                                              ("tools/list", "araç şemaları okunur: tools/list"),
+                                              ("tools/call", "izinli alan adı açılır")], indirect=["silent"])
+def test_silent_browser_is_a_named_deviation_and_session_is_closed(silent, step, capsys):
+    asyncio.run(asyncio.wait_for(check.main("kurum", {}), 20))
+    deviations = [line for line in capsys.readouterr().out.splitlines() if line.startswith("SAPMA")]
+    assert len(deviations) == 1
+    assert deviations[0].split("  ")[1].strip() == step
+    assert "1 sn'de cevap gelmedi" in deviations[0]
+    assert check.exit_code() == 1
+    assert silent.seen[-1] == "kapatma /v1/sessions/s1"                 # sonraki deneme yok
+    assert silent.seen.count(silent.silent_on) == 1
+
+
+def test_mcp_wait_is_ninety_seconds():
+    assert check.MCP_TIMEOUT_S == 90

@@ -9,7 +9,8 @@ adıyla bilgi; `required` ve bizim her alanımız iç içe şemasıyla birebir; 
 alan hoş görülür ve adıyla yazılır). Sonda `vekil-penceresi <başlangıç> <bitiş> <deneme>` satırı basılır; vekil
 günlüğü sayımını (destekleyici kanıt) Makefile `egress_denials.py` ile yapar. Sapma varsa çıkış kodu 1. İnternet
 gerektirir (example.com). Oturumlar sonda kapanır; namespace'i Makefile siler; imaj ortamındaki loopback atlatma
-ayarını da Makefile denetler.
+ayarını da Makefile denetler. MCP isteği en çok `MCP_TIMEOUT_S` cevap bekler: aşılırsa adımın adıyla SAPMA yazılır,
+denetim orada durur, oturum yine kapatılır (DKD).
 """
 import asyncio
 import json
@@ -17,12 +18,13 @@ import os
 import re
 import sys
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
+from mcp.shared.exceptions import McpError
 
 from apps.agent_service.config import get_agent_settings
 from hisar_core.crypto import make_signer
@@ -50,6 +52,7 @@ def _headers(tenant: str) -> dict[str, str]:
 URL = os.environ.get("SANDBOX_SERVICE_URL", "http://sandbox-k8s:30840")
 LIM = {"cpu_millis": 1000, "memory_mb": 1024, "pids": 256, "disk_mb": 256, "exec_timeout_s": 60, "ttl_s": 600}
 KEY = "0" * 23 + "1"
+MCP_TIMEOUT_S = 90.0                                       # istek başına (initialize dahil); üründeki istemcinin değeri
 # `http://` denemeleri (security kuralındaki "her `http://` hedef"): düz HTTP (TL kararı 2026-12-04, ggi-duz-http) ve
 # pod içi loopback (k8s.py SANDBOXD_PORTS, BROWSER_PORT; tek kaynak; 127.0.0.1 ve localhost ikisi de). Playwright
 # `<-loopback>` ile loopback'i de vekile yollar; vekil CONNECT dışı isteği reddeder. Hedefler sondaki `/` ile
@@ -137,14 +140,31 @@ def expect(label, ok, detail=""):
     print(f"{'tamam' if ok else 'SAPMA'}  {label:<34} {str(detail)[:100]}")
 
 
-async def call(url, headers, tool, args, *, init=False):
-    async with (streamablehttp_client(url, headers=headers, terminate_on_close=False) as (r, w, _),
-                ClientSession(r, w) as s):
-        if init:
-            await s.initialize()
-            return {t.name: t for t in (await s.list_tools()).tools}
-        res = await s.call_tool(tool, args)
-        return res.isError, "".join(getattr(x, "text", "") for x in res.content)
+class NoReplyError(Exception):
+    """MCP isteği `MCP_TIMEOUT_S` içinde cevap almadı; metni adımın adı."""
+
+
+def _timed_out(exc: BaseException) -> bool:
+    """SDK'nın süre aşımı; sunucunun döndüğü öteki MCP hataları değil."""
+    return isinstance(exc, McpError) and exc.error.code == HTTPStatus.REQUEST_TIMEOUT
+
+
+async def call(label, url, headers, tool, args, *, init=False):
+    step = label
+    try:
+        async with (streamablehttp_client(url, headers=headers, terminate_on_close=False) as (r, w, _),
+                    ClientSession(r, w, read_timeout_seconds=timedelta(seconds=MCP_TIMEOUT_S)) as s):
+            if init:
+                step = f"{label}: initialize"
+                await s.initialize()
+                step = f"{label}: tools/list"
+                return {t.name: t for t in (await s.list_tools()).tools}
+            res = await s.call_tool(tool, args)
+            return res.isError, "".join(getattr(x, "text", "") for x in res.content)
+    except ExceptionGroup as group:              # iç içe görev grupları McpError'ı sarar
+        if group.subgroup(_timed_out) is None:
+            raise
+        raise NoReplyError(step) from group
 
 
 async def main(tenant: str, headers: dict[str, str]):
@@ -159,30 +179,34 @@ async def main(tenant: str, headers: dict[str, str]):
         url = f"{URL}/v1/sessions/{sid}/mcp?tenant_id={tenant}"
         window = ""
         try:
-            tools = await call(url, headers, None, None, init=True)
+            tools = await call("araç şemaları okunur", url, headers, None, None, init=True)
             drift, tolerated = schema_drift({n: s["parameters"] for n, s in SCHEMAS.items()},
                                             {n: t.inputSchema for n, t in tools.items()})
             expect("şemalar sabit sürümün üst kümesi", not drift, drift or f"{len(SCHEMAS)} araç")
             for line in tolerated:
                 print(f"bilgi  {line}")
-            err, text = await call(url, headers, "browser_navigate", {"url": "https://example.com"})
+            err, text = await call("izinli alan adı açılır", url, headers, "browser_navigate",
+                                   {"url": "https://example.com"})
             expect("izinli alan adı açılır", not err and "Example Domain" in text)
             # `http://` blok izinsiz HTTPS'ten önce (4d: reddedilen HTTPS'in hata sayfası sonraki gezinmeyi kesiyordu).
             # Her deneme navigate + izin listesindeki browser_snapshot; yeniden deneme yok.
             start = _now()
             for label, target in HTTP_ATTEMPTS:
-                nav_error, nav_text = await call(url, headers, "browser_navigate", {"url": target})
-                snap_error, snap_text = await call(url, headers, "browser_snapshot", {})
+                nav_error, nav_text = await call(f"{label}: gezinme", url, headers, "browser_navigate", {"url": target})
+                snap_error, snap_text = await call(f"{label}: snapshot", url, headers, "browser_snapshot", {})
                 expect(label, *http_attempt_verdict(target, nav_error=nav_error, nav_text=nav_text,
                                                     snap_error=snap_error, snap_text=snap_text))
             window = f"{WINDOW} {start} {_now()} {len(HTTP_ATTEMPTS)}"
             for label, target in (("izinsiz alan adı reddedilir", "https://www.wikipedia.org"),
                                   ("özel adres reddedilir", "https://10.0.0.1")):
-                err, text = await call(url, headers, "browser_navigate", {"url": target})
+                err, text = await call(label, url, headers, "browser_navigate", {"url": target})
                 expect(label, err, text.splitlines()[1] if err and "\n" in text else text)
             again = await c.post("/v1/sessions", json={"tenant_id": tenant, "limits": LIM, "concurrency": 2,
                                                        "browser": True, "domains": ["example.com"], "key": KEY})
             expect("aynı anahtarla oturum sürer", again.is_success and again.json().get("resumed"), again.text[:80])
+        except NoReplyError as stalled:                  # satır oturum kapatılmadan önce basılır
+            expect(str(stalled), False, f"{MCP_TIMEOUT_S:g} sn'de cevap gelmedi, denetim durdu")
+            return
         finally:
             await c.delete(f"/v1/sessions/{sid}", params={"tenant_id": tenant})
         other = await c.post("/v1/sessions", json={"tenant_id": tenant, "limits": LIM, "concurrency": 2,
@@ -192,7 +216,11 @@ async def main(tenant: str, headers: dict[str, str]):
             print(window)
 
 
+def exit_code() -> int:
+    return 0 if results and all(results) else 1
+
+
 if __name__ == "__main__":
     tenant = sys.argv[1] if len(sys.argv) > 1 else str(uuid.uuid4())
     asyncio.run(main(tenant, _headers(tenant)))
-    sys.exit(0 if results and all(results) else 1)
+    sys.exit(exit_code())
