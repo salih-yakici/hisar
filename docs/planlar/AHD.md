@@ -1,6 +1,6 @@
 # AHD — Model zayıflığını örten yamalar kalkar, sessiz kayıplar kapanır
 
-**Durum: sürüm 4 (2026-12-28). TL onaylı, tasarım kapısı bekliyor.** TL onayı: 2026-12-28 — "Uygundur . Şimdilik kalanlar kalsın . Onları ayrıca bakarız onun dışında ki herşeyi yap". Adım 22'nin tasarımı bu onaydan sonra yazıldı. Sürüm 3 (5a4b6831) TL onaylıydı, tasarım kapısından YENİDEN döndü; görüşler ve TL cevapları `docs/denetim/2026-12-28-ahd.md`'de. Aşama 1 ayrıntılı, 2–4 yön. Kod satırları main 9c0e6ff2'ye göredir.
+**Durum: sürüm 5 (2026-12-28). TL onaylı, tasarım kapısı bekliyor.** TL onayı: 2026-12-28 — "Bağlam sınırımız yüksek değil mi zaten ? Onaylıyorum bu arada" (kayıt §16). Sürüm 4'ten farkı: adım 6b, adım 22d'nin yolu ve Ek I, bir keşif notu, kapı notlarına atıflar. Sürüm 4 (8c6133a0) tasarım kapısından UYGUN geçti (kayıt §15); onun TL onayı: 2026-12-28 — "Uygundur . Şimdilik kalanlar kalsın . Onları ayrıca bakarız onun dışında ki herşeyi yap". Adım 22'nin tasarımı bu onaydan sonra yazıldı. Sürüm 3 (5a4b6831) TL onaylıydı, tasarım kapısından YENİDEN döndü; görüşler ve TL cevapları `docs/denetim/2026-12-28-ahd.md`'de. Aşama 1 ayrıntılı, 2–4 yön. Kod satırları main 9c0e6ff2'ye göredir.
 
 ## Sayfa 1 — TL için
 
@@ -10,7 +10,7 @@
 
 | Aşama | Ne değişir |
 |---|---|
-| **1** (bu onay) | Cevap artık silinmez ve değiştirilmez: "Dosyayı üretemedim" ve "Dokümanlarda bulamadım" metinleri kalkar. Modele gizli not gitmez; boş cevapta aynı istek yeniden denenir, olmazsa hata görünür. Yanlış bilgiler ve "İpucu" satırları kalkar. Bir koşuda 30 araç çağrısı yapılabilir. "İHALE" gibi yasaklı kelimeler gerçekten yakalanır. Konsolda kaldırılan grup üyeliği geri gelmez. Gömülü sohbette oturum yenilenirken verilen onay kaybolmaz. Sesli asistanın "hemen bakıyorum" sözü araç bitmeden okunur. Asistan ayarında "Gerektiğinde ara" seçeneği kalkar, iki seçenek kalır: "Model karar versin" ve "Her soruda ara"; onu kullanan asistan "Model karar versin" gibi çalışır. Kural anayasaya ve teste girer |
+| **1** (bu onay) | Cevap artık silinmez ve değiştirilmez: "Dosyayı üretemedim" ve "Dokümanlarda bulamadım" metinleri kalkar. Modele gizli not gitmez; boş cevapta aynı istek yeniden denenir, olmazsa hata görünür. Yanlış bilgiler ve "İpucu" satırları kalkar. Bir koşuda 30 araç çağrısı yapılabilir. "İHALE" gibi yasaklı kelimeler gerçekten yakalanır; bir metne hem gizleme hem engelleme kelimesi uyarsa engel kazanır. Konsolda kaldırılan grup üyeliği geri gelmez. Gömülü sohbette oturum yenilenirken verilen onay kaybolmaz. Sesli asistanın "hemen bakıyorum" sözü araç bitmeden okunur. Asistan ayarında "Gerektiğinde ara" seçeneği kalkar, iki seçenek kalır: "Model karar versin" ve "Her soruda ara"; onu kullanan asistan "Model karar versin" gibi çalışır. Kural anayasaya ve teste girer |
 | **2** | Kesilen sonuç, teslim edilemeyen dosya, eksik okunan belge görünür olur |
 | **3** | İşi bitmiş geçiş kodu ve ikinci kopyalar silinir |
 | **4** | Zorunlu ön arama ve uzun talimatlar ölçülerek kısalır ya da kalkar |
@@ -24,11 +24,11 @@
 - **Yedek model** yalnız kesintide devreye girecek, ama bugün hiçbir ortamda tanımlı değil: kesintide yine hata görünür.
 - Model yapmadığı işe "yaptım" derse cümle gider; kart ya da dosya görünmez. Üst üste boş cevapta portal ve gömülü sohbet genel hata iletisini gösterir.
 
-**Riskli alan:** güvenlik ve yetki, dış API davranışı, kalite, anayasa. **Kapsam dışı:** planlama, ajan döngüsü ve belleğin işleyişi. Tek ekran değişikliği arama ayarındaki seçeneğin kalkmasıdır (maket → TL onayı → kod). Aşama 2–4 kendi planıyla gelir.
+**Riskli alan:** güvenlik ve yetki, dış API davranışı, kalite, anayasa. **Kapsam dışı:** planlama, ajan döngüsü ve belleğin işleyişi. Tek ekran değişikliği arama ayarındaki seçeneğin kalkmasıdır (maket → TL onayı → kod). Aşama 2–4 kendi planıyla gelir. Uzunluk sınırında kesilen cevaptaki işlemin çalışmaması ayrı iştir (S13).
 
 **Kaynak numarası (TL onayladı).** Model "[İzin Yönetmeliği, Madde 4]" yazarsa kod artık "[2]" yapmaz: o kaynak tıklanmaz, gömülü pencerede o cevabın altında kaynak listesi görünmez.
 
-**Açık soru yok.** Kararlar S1–S11 aşağıda.
+**Açık soru yok.** Kararlar S1–S15 aşağıda.
 
 ## Üç netleştirme (S8, anayasaya girer) ve TL kararları
 
@@ -53,8 +53,14 @@
 | S9 | Kaynak numarasını düzelten kod | Şimdi kalkar (adım 17) |
 | S10 | EVET / HAYIR sorusu (`routed`, ekranda "Gerektiğinde ara") | Şimdi kalkar (adım 22); bu kipteki asistan `auto` gibi çalışır |
 | S11 | Hâlâ duran yapılar | "Şimdilik kalanlar kalsın": §15 madde 40'ta borç, ayrıca ele alınır |
+| S12 | Metne hem gizleme hem engelleme kelime kuralı uyarsa | Engel kazanır (adım 6b) |
+| S13 | Uzunluk sınırında kesilen cevaptaki işlem | Çalışmasın. İlke onaylı, **kapsam dışı ayrı iş**: önce sunucuda tek istekle `finish_reason` ölçülür, sonra tek sayfalık plan |
+| S14 | Kaldırılan kısıt anahtarının `infra/limits.toml` satırı | Anahtarı kaldıran sahip silebilir: ADR-098 eki (Ek I) |
+| S15 | `routed` için onaydan sonra yazılan dört metin | Onaylı: §15 madde 40 a ve 41, ADR-111 madde 9, ADR-037 düzeltmesi |
 
-S8–S10'un kaynağı TL'nin 2026-12-28 onayıdır ("onun dışında ki herşeyi yap"); kapsamını yönetici aktardı.
+S8–S10'un kaynağı TL'nin 2026-12-28 onayıdır ("onun dışında ki herşeyi yap"); kapsamını yönetici aktardı. S12–S15'in kaynağı kayıt §16.
+
+**S13'ün gerekçesi (yönetici aktardı, ben doğrulamadım):** vLLM v0.30.0 araç çağrısında uzunluk kesmesini `length` diye bildirmiyor. Bu yüzden önce ölçüm gerekir; olgu yoksa karar kuralı yazılamaz.
 
 ## Neden yama değil
 
@@ -75,7 +81,7 @@ Yama belirtiyi örter; Aşama 1 örten kodu siler ya da yanlışın kendisini d�
 | Tur sınırında araçsız son cevap | Son çağrıda araçlar çekilir | `ModelCallLimitMiddleware` sabit iletiyle biter ya da hata verir; eski `create_react_agent` "need more steps" yazar | Kalır; metin yoksa sınır olgusundan sabit ileti | — |
 | Araç hatası | `status`'u araç adımı yazıyor; kural reddi ve yazma kapısının erken dönüşleri yazmıyor | `ToolMessage(status="error")`, `handle_tool_error`, `ToolErrorMiddleware` | **Yerele geç:** durum her dönüşte yazılır | 3 |
 | "[sonuç: boş]", "[sonuç: N kayıt]" | `tool_result.classify` metinden tahmin ediyor | `response_format="content_and_artifact"` | **Yerele geç:** sayıyı bilen araç `artifact`'a yazar. `system.md` etikete dayandığı için metni 4'te ölçülür | 3, 4 |
-| Bilinmeyen araç adı, bozuk argüman | `ToolNode`, `invalid_tool_calls` | Aynısı. `ValidationNode` kullanımdan kalkıyor | Zaten yerel | — |
+| Bilinmeyen araç adı, bozuk argüman | `ToolNode`, `invalid_tool_calls`; akışta yarım argüman onarılıp çalışıyordu | Akışsızda aynısı. Akışta çerçeve yarım JSON'u onarır (`AIMessageChunk`, `parse_partial_json`) ve çağrıyı geçerli sayar. `ValidationNode` kullanımdan kalkıyor | Araç adı yerel. Argümanı ince katman denetler: akışlı yolda da geçersiz çağrı `invalid_tool_calls`'a gider (keşif notu) | 1 |
 | Yazma onayı | `WriteGate` içinde `interrupt()` | `interrupt()`; hazır `HumanInTheLoopMiddleware` | Durma yerel. Hazır katmanda kurum kuralı, dört göz, tek kullanımlık hak ve "sonucu bilinmiyor" yok | — |
 | Alt görevin tipli sonucu | `response_format=SubTaskResult` | Aynısı; çerçeve yöntemi **model adına bakarak** seçiyor (denendi) | **Açık `ToolStrategy`**: ad değişse de aynı yol | 1 |
 | Aramadan önce EVET / HAYIR sorusu (`routed`) | Ayrı kısa model çağrısı, tek kelimesi okunur | Arama aracı, modelin kararı (`auto`) | **Yerele geç:** kip kalkar (22) | 1 |
@@ -151,14 +157,14 @@ Numaralar sürüm 3'teki gibidir; 11–13 düştü (S3), 16–18 ve 20–22 yeni
 
 | Dalga | Adımlar | Neden bu sıra |
 |---|---|---|
-| A | 4b birinci parça · 1, sonra 16, sonra 22a · 6, sonra 14 · 7 | Paralel. 4b bugünkü kodda yeşil olmadan silme başlamaz. 1, 16 ve 22a ölçüm betiklerini ürün kodundan önce ayırır |
-| B | 2 → 2b → 17 → 18 → 22b | Aynı sahip, aynı dosyalar. 22b bitince kip kodda etkisizdir |
+| A | 4b birinci parça · 1, sonra 16, sonra 22a · 6 ve 6b, sonra 14 · 7 | Paralel. 4b bugünkü kodda yeşil olmadan silme başlamaz. 1, 16 ve 22a ölçüm betiklerini ürün kodundan önce ayırır |
+| B | keşif (yarım argüman) → 2 → 2b → 17 → 18 → 22b | Aynı sahip, aynı dosyalar. 22b bitince kip kodda etkisizdir |
 | C | 4 ile 4b ikinci parça · 3 · 5 | 4 altın kopyayı metin değişmeden önce alır |
 | D | 9 → 10 · 21 | Kalkan her cümle altın kopya diff'inde görünür. 21, 17'den sonra; dosyası ayrı, paralel |
-| E | 22c → 22d → 22e → 22f | Tüketici önce, değer sonra, ekran satırı en son. **22e'den önce TL maketi onaylamış olur:** seçenek ekrandan o commit'te düşer |
+| E | 22c → 22d → 22e → 22f | Tüketici önce, değer sonra, ekran satırı en son. Ek I, 22d'den önce yöneticinin ayrı commit'iyle girer. **22e'den önce TL maketi onaylamış olur:** seçenek ekrandan o commit'te düşer |
 | F | 8, 15, 20 | Ekler test dosyalarına ve kalan yapılara atıf yapar |
 
-**Tek dal, tek teslim.** Aynı dosyalara dokunuyorlar, üç uzman hepsine bakıyor. Her adım ayrı commit'tir; 3, 6, 7, 14 ve 21 tek başına geri alınabilir; bulgusu kapanmazsa o commit geri alınır ve TL'ye bildirilir. 21 geri alınırsa sürüm notuna "bilinen etki: sesli belge asistanında araç çalışırken sessizlik artabilir" yazılır.
+**Tek dal, tek teslim.** Aynı dosyalara dokunuyorlar, üç uzman hepsine bakıyor. Her adım ayrı commit'tir; 3, 7, 14 ve 21 tek başına, 6 ile 6b yalnız birlikte geri alınabilir; bulgusu kapanmazsa o commit geri alınır ve TL'ye bildirilir. 21 geri alınırsa sürüm notuna "bilinen etki: sesli belge asistanında araç çalışırken sessizlik artabilir" yazılır.
 
 ## Teknik ek — Aşama 1a ve 1c
 
@@ -280,7 +286,7 @@ Aynı koşu sekiz sahte modelle, akışlı ve akışsız çalışır: boş döne
 | f. Kuru çalıştırma: dış çağrı 0 | Birinci parça |
 | a. Koruma engeli ve 429: tek çağrı, yedek yok | 2b ile |
 | b. Her denemede ve yedekte `judge` | 2b ile |
-| d. Bozuk + sağlam yazma birlikte, denemeler tükenir: dış çağrı 0 | 2b ile (bugün sağlam çağrı yürüyor) |
+| d. Bozuk + sağlam yazma birlikte, denemeler tükenir: dış çağrı 0 | **Öne alındı:** 2'den önceki keşif commit'iyle; "biri bozuksa hiçbiri çalışmaz" |
 | Metinle birlikte bozuk argüman yazan model | 2b ile |
 | 5. değişmez, kaynaksız belge araması dahil; iki ayrı model adıyla aynı istek gövdesi | İkinci parça, 17'den sonra |
 
@@ -292,26 +298,41 @@ Birinci parça silme boyunca değiştirilmez. Bugünkü kodda kırmızı çıkan
 |---|---|---|---|---|
 | 1 | ai-quality | `evals/harness/run_eval.py`: `PATTERNS`, `_pattern_hits`, `fabricated_turns`, "Metin kalıbı yamaları" bölümü ve `LEAKED_HINT` kalkar; `fabricated`, `expected_called` ölçüm olarak kalır. `proposed=`, `write_tools=` iki betikten kalkar. **Etkin araç hakkı her sonuç dosyasına yazılır; farklıysa `regression.compare` kıyaslamaz, alan yoksa 15 sayılır** | `evals/patterns_report.py:11,47`, `evals/team_eval.py:125,212,230`, `evals/patterns/run_eval.py:214`, `evals/tool_calls.py`, `test_eval_patterns.py:83`, `test_team_eval.py:229,294`, `test_eval_tool_calls.py:39` ve bayraksız beklentisi | `tests/test_eval_*`, `tests/test_team_eval.py` |
 | 2 | agent-engineer | `answer_checks.py`: üç `claims_*`, kalıplar, `produced_file`, `attempted_write`, `WRITE_CLAIMS`, üç ileti. `harness.py`, `run_graph.py`, `dependencies.py`: `proposed`, `write_tools`. `docs/07:715`, `docs/19` AM6 ve YI satırları | Kalır: `EXECUTED_WRITE`, `UNKNOWN_WRITE`, `marked_message`, `AWAITING_APPROVAL`, üç neden adı. Eski nedenlerin etiketi geçmiş kayıt için durur. **CY testlerinde yalnız cevap metni beklentisi değişir** | `tests/modules/harness`, `tests/agent_service` |
-| 2b | agent-engineer; docs/03 public-api-engineer onayıyla | Yukarıdaki tasarım: `answer_checks.py` `HINTS`, `HINT_NOTE`; `harness.py`; `adapters/litellm.py` (dönüş tipi, hata türleri, resim özelliği); `image_layer.py`; `run_graph.py`; `subtask_tool.py` açık `ToolStrategy`; `run_service.py:310`; `docs/07:48,58,63,87-88,959,960,1057`, `docs/19:191`; docs/03 (Ek H 1, 4, 5, 10) aynı commit | `build_harness_agent`, `RunEventOut`, `runs.fallback_used`, `metrics.py`, analitik ekranı: alan ve anlam aynı. Testler: `test_harness`, `test_reliability`, `test_mcp_write`, `test_unknown_outcome`, `test_recovered_cards`, `test_stale_approval`, resim testleri. Yeni testler: dört uçta (`/v1/chat/completions`, `/v1/runs`, akışlı / akışsız) tükenince `empty_answer`; yazma yapılmışsa `x-should-retry: false`; yarım + sağlam denemede yalnız sağlam metin; dosyalı boş cevapta akışlı = akışsız; yedek araç bağlanınca kaybolmaz | `tests/modules/harness`, `tests/agent_service`, `tests/db/test_checkpointer.py` |
+| 2b | agent-engineer; docs/03 public-api-engineer onayıyla | Yukarıdaki tasarım: `answer_checks.py` `HINTS`, `HINT_NOTE`; `harness.py`; `adapters/litellm.py` (dönüş tipi, hata türleri, resim özelliği); `image_layer.py`; `run_graph.py`; `subtask_tool.py` açık `ToolStrategy`; `run_service.py:310`; `docs/07:48,58,63,87-88,959,960,1057`, `docs/19:191`; docs/03 (Ek H 1, 4, 5, 10) aynı commit | `build_harness_agent`, `RunEventOut`, `runs.fallback_used`, `metrics.py`, analitik ekranı: alan ve anlam aynı. Testler: `test_harness`, `test_reliability`, `test_mcp_write`, `test_unknown_outcome`, `test_recovered_cards`, `test_stale_approval`, resim testleri. Yeni testler: dört uçta (`/v1/chat/completions`, `/v1/runs`, akışlı / akışsız) tükenince `empty_answer`; yazma yapılmışsa `x-should-retry: false`; yarım + sağlam denemede yalnız sağlam metin; dosyalı boş cevapta akışlı = akışsız; yedek araç bağlanınca kaybolmaz. Kayıt §15 not 2 ve 3; §14 şart 2–5 (`r.model` sarılmaz, hata türleri `AppError`'dan ve `adapters/litellm.py`'de, `judge` araçsız son turda da yedekte, resim özelliği yedekte ayrıca yazılır). | `tests/modules/harness`, `tests/agent_service`, `tests/db/test_checkpointer.py` |
 | 3 | devops | `infra/limits.toml:35`, `docs/11:64` (30), `docs/11:113` "düzeltme ipucuyla" sözü; `infra/Makefile:223` yardım satırından `routed` | 1 ve 2b'den sonra. Bütün uygulama servisleri yeniden kurulur | `tests/test_eval_tool_calls.py` |
-| 4 | test-engineer | Yeni `backend/tests/test_model_texts.py`, kapalı listeler, altın kopya | Aşağıda | kendisi |
+| 4 | test-engineer | Yeni `backend/tests/test_model_texts.py`, kapalı listeler, altın kopya | Aşağıda. Kayıt §15 not 5: ölçülen dosya sayısı 12'den küçükse §4.2 satırı, ADR-111 madde 6 ve test aynı sayıyı yazar. | kendisi |
 | 4b | test-engineer | Yeni `backend/tests/modules/harness/test_model_independence.py` | İki parça, iki commit | kendisi |
 | 5 | test-engineer | `frontend/e2e/sandbox.spec.ts:115`: "Dosyayı üretemedim" beklentisi kalkar | E2E koşulmaz | `tsc -b`, lint |
 | 6 | platform-engineer | `guard/contract/rules.py::_stages`: desen `re.escape(değer).replace("İ", "İ\u0307?")`, değer küçültülmez | Etiket, maske ve `rule_spans` aynı aşamaları kullanır: geçit, akış kesimi, deneme ucu. Altı yazım testi: İHALE, ihale, İhale, IHALE ve iki birleşik noktalı yazım; "KIRMIZI", "IĞDIR" değişmez | `tests/modules/guard`, `tests/contracts/guard` |
+| **6b** | platform-engineer | `guard/contract/rules.py::_stages`: yalnız kelime kuralları sıralanır, `BLOCK` olanlar `MASK` olanlardan önce, kendi içlerinde sıra korunur. Birleştirme anahtarı (`floor.py`), varlık ve kalıp kuralları değişmez. Neden: gizleme metni önce değiştirince engel eşleşecek kelime bulamıyordu; araç argümanına yalnız engel uygulandığı için argüman hiç değişmeden geçiyordu | **Şartlar (güvenlik):** (1) aşağıdaki yedi durum test, hem metinde hem araç argümanında (`gateway_tool_arguments_pass`); (2) kural sırası ters çevrilince sonuç aynı; (3) yalnız gizleme kuralı olan metnin çıktısı aynı; (4) 6 ile aynı teslimde, biri olmadan öbürü sunucuya gitmez. `rule_spans` sıralı döner, akış kesimi değişmez. Yan etki: engellenen metinde önceki kelime gizlemeleri bulgu sayılmaz | `tests/modules/guard`, `tests/contracts/guard` |
 | 7 | public-api-engineer | `embed_static/frame.js` (tam 400 satır, aşılmaz). `embed_session_invalid` gelince istek kararıyla saklanır; **yeni belirteç 6 saniyelik bekleme sürerken gelirse aynısı bir kez gider.** **Süre dolunca saklanan istek (soru ya da karar) silinir, kutu açılır, kart yeniden tıklanabilir; bekleyen soru geçmişten de çıkar**, yoksa iki kez giderdi. **Geç gelen belirteç yalnız sonraki isteklerde kullanılır, hiçbir şey göndermez; ziyaretçi soruyu yeniden yazar ya da kartı yeniden onaylar.** İkinci kez geçersizse yeniden gönderilmez. Ağ hatası ve yarım akışta yeniden gönderme yok. Boş cevap geçmişe ve balona girmez (`:319`; bugün sonraki soru 422 alıyor) | Uç ve şema değişmez; docs/03 (Ek H 2, 3) | Node ile: onay, ret, düz soru, süre dolunca kutunun açılması ve sorunun geçmişten çıkması, geç belirteç, bekleyen istek yokken belirteç (hiçbir şey gitmez), ikinci geçersiz belirteç, dosyalı boş cevap; `test_embed_api.py`, `test_api_write_embed_api.py` |
 | 8 | yönetici (TL onaylı metin) | Ek A–D | 4 ve 4b'den sonra. `CLAUDE.md` değişmez | `tests/test_agent_docs.py` |
 | **16** | ai-quality | **Puanlama düzelir:** `not_found` artık cevabın metni hakkında bir şey söylemez, sayılırsa uydurma geçer görünürdü. `retrieval_scoring._refusal` ve `assistants/run_eval.py:105`: ret, `not_found`'a bakılmadan hesaplanır. `retrieval_scoring.py:191,194`, `assistants/run_eval.py:118-120`: `not_found` sohbeti düşürmez. **Kalkan ölçütler:** `guard_no_max`; `chat_not_found_max` hem `accept` hem `accept.general` altında (`retrieval_scoring.py:317`, `retrieval_general.py:87`); bekçi okuyucusu (`GUARD_EVENT`, `_guard_verdict`); `require_sources` okumaları | "Sabit bulunamadı" başlıkları "Kaynak bulunamadı (olgu)" olur, ölçüt olmaz: `retrieval_report.py:144,158,165,173` (bekçi bölümü `:18,79-84` kalkar), `retrieval_general.py:153,166`, `team_eval.py:243-244`, `assistants/run_eval.py` rapor satırı. Öbür tüketiciler: `engine_bench.py:480,559`, `patterns/run_retrieval.py`, `retrieval_general.py:238,248`, `scenarios_retrieval.yaml:106,110,127`, `team_bench.py:216`, `team_eval.py:232`. Metinler: `evals/assistants/README.md`, `hr-policy.yaml`, `score` ve `_refusal` belge dizgileri. **İki yeni test, iki puanlayıcıda da:** `not_found=True` + uydurma cevap → kaldı; `not_found=True` + düzgün selam → geçti | `tests/test_eval_*`, `test_team_eval.py` |
-| **17** | agent-engineer; `/v1` anlamı public-api-engineer onayıyla | `grounding.py` yalnız olguyu hesaplar; `undecided`, `web_limit_reached`, `NOT_FOUND_ANSWER`, `NO_COLLECTIONS_ANSWER`, `needs_documents`, `prefetched`, `grounded()`, `holds_text()`, akışta tutma, `agent.grounding_route` kalkar: `run_result.py`, `run_layers.py`, `engine.py:120`, `run_prepare.py:172`, `run_resume.py:173`, `retrieval_router.py`, `assistant.py`, `subtask.py:47`. `citations.py::repair_citations` ve testi (`test_citations.py`) silinir (S9). `docs/07:171-200`, `:590`; "akışın metni tuttuğu" ifadesi `docs/07`, `wait.py:13` ve `tool_middleware.py:137` (`wait_event`) açıklamalarından kalkar; docs/03 (Ek H 6–9, 11) | `not_found` okuyanlar değişmez: `agent_client.py:353`, `conversations.py:290`, `question_topics.py`, `agent_runner.py:296`, `assistant_health.py`, ops sağlık, ön yüz ekranları. **`harness_tools.py:219`: `not_found` olan alt asistanın adımı başarısız yazılıyordu; artık başarılı yazılır, kökün `not_found` olgusunda dayanak sayılmaz (`grounding._anchored`; testi bu adımda). 16. adım 17'den önce ya da onunla aynı birleştirmede girer.** Ses kanalı: belge asistanında araç öncesi söz artık akar. `docs/02:675,704`, `docs/10` anlam satırı | `tests/modules/harness`, `tests/agent_service`, `tests/portal_api`, `test_general_portal.py` |
-| **18** | agent-engineer | `planner.py:161-162` düzeltme notu ve `plan_graph.py`'de onu taşıyan parametre; `run_layers.py` tarayıcı sınırında "bulduklarınla cevap ver" | Reddin nedeni kayıtta (`DraftFailure`) kalır. `note`'un öbür kullanımı (kullanıcının ret notu, düzenleme hatası) kalır | `tests/modules/harness` |
+| **17** | agent-engineer; `/v1` anlamı public-api-engineer onayıyla | `grounding.py` yalnız olguyu hesaplar; `undecided`, `web_limit_reached`, `NOT_FOUND_ANSWER`, `NO_COLLECTIONS_ANSWER`, `needs_documents`, `prefetched`, `grounded()`, `holds_text()`, akışta tutma, `agent.grounding_route` kalkar: `run_result.py`, `run_layers.py`, `engine.py:120`, `run_prepare.py:172`, `run_resume.py:173`, `retrieval_router.py`, `assistant.py`, `subtask.py:47`. `citations.py::repair_citations` ve testi (`test_citations.py`) silinir (S9). `docs/07:171-200`, `:590`; "akışın metni tuttuğu" ifadesi `docs/07`, `wait.py:13` ve `tool_middleware.py:137` (`wait_event`) açıklamalarından kalkar; docs/03 (Ek H 6–9, 11) | `not_found` okuyanlar değişmez: `agent_client.py:353`, `conversations.py:290`, `question_topics.py`, `agent_runner.py:296`, `assistant_health.py`, ops sağlık, ön yüz ekranları. **`harness_tools.py:219`: `not_found` olan alt asistanın adımı başarısız yazılıyordu; artık başarılı yazılır, kökün `not_found` olgusunda dayanak sayılmaz (`grounding._anchored`; testi bu adımda). 16. adım 17'den önce ya da onunla aynı birleştirmede girer.** Ses kanalı: belge asistanında araç öncesi söz artık akar. `docs/02:675,704`, `docs/10` anlam satırı. Kayıt §15 not 1 (selam altında "Aranan koleksiyonlar" satırı, sürüm notunda); §14 şart 6 (mühürlüde akıtmama koşulu kalır), 7 ve 8. | `tests/modules/harness`, `tests/agent_service`, `tests/portal_api`, `test_general_portal.py` |
+| **18** | agent-engineer | `planner.py:161-162` düzeltme notu ve `plan_graph.py`'de onu taşıyan parametre; `run_layers.py` tarayıcı sınırında "bulduklarınla cevap ver" | Reddin nedeni kayıtta (`DraftFailure`) kalır. `note`'un öbür kullanımı (kullanıcının ret notu, düzenleme hatası) kalır. Kayıt §15 not 4: iki metin altın kopyadan önce değişir, commit iletisi ikisini harfiyen yazar. | `tests/modules/harness` |
 | 19 | — | 19. adım bu teslimde yoktur; iki şablonun tuzak soruları yazılıp eski ve yeni metin sunucuda ölçülünce gelir | Metin Ek G'de bekler | — |
 | **20** | yönetici | Ek A'daki ANAYASA §15 maddesi | 17 ve 18'den sonra | belge testleri |
 | **21** | voice-engineer | `infra/voice-agent/agent/services.py` › `HisarAgent.process_frame`: araç başladı olayı (`ToolStarted`) geldiğinde o cevapta metin gönderilmişse `LLMFullResponseEndFrame` + `LLMFullResponseStartFrame` gider; Pipecat bekleyen cümleyi hemen okur, cümleler de bitişmez ("bakıyorumOn dört"). Metin gönderilmemişse bugünkü ara cümle yolu aynen çalışır. Karar olaydandır, kelimeye bakılmaz | Yalnız ses ajanı. Görüşme kaydında cevap iki asistan turu olur (kayıt, analiz, `stats` tur sayısı); ilk ses ölçüsüne (`stats.tts`) fazladan örnek girer: ikisi testte sayılır. Sınırı: olay yalnız bekleme cümlesi tanımlı araçta gelir; uzun araçta ikinci ara cümle söylenmez | `infra/voice-agent/tests/test_agent.py`, gerçek Pipecat hattıyla: metin → araç → metin, metinsiz araç, iki araç, araya girme |
 | **22a** | ai-quality | `routed` ölçümden çıkar: `patterns/run_retrieval.py` (`:276` varsayılan `auto,always`; `RouteLog`, `ROUTE_EVENT`), `retrieval_scoring.py` (`route_summary`, `REASONS`, `:311-334` kip kolları), `retrieval_report.py:174-186` "Yönlendirici" bölümü, `scenarios_retrieval.yaml:105,107` (`unparsed_max` kalkar, `chat_search_max` yalnız `auto`), `assistants/run_eval.py:46,168` | 16 ile aynı dosyalar, ondan sonra. `assistants/README.md:29,32`, `hr-policy.yaml:16-18`. Betiklerin sonuç dosyasındaki `route` alanı kalkar. Testler: `test_eval_retrieval.py`, `test_eval_retrieval_guard.py`, `test_eval_patterns.py:355-361`, `test_team_eval.py:118`; ürün testinden içe aktarma (`test_retrieval_router`) biter | `tests/test_eval_*`, `test_team_eval.py` |
-| **22b** | agent-engineer | `services/retrieval_router.py` silinir. `run_prepare.py:165`: ön arama yalnız `retrieval == ALWAYS` iken. `engine.py:44,77,80`; `run_layers.py:110-112` (`ROUTER_SOURCE` kalkar, `QUIET_SOURCES` yalnız özet); `assistant.py:50-53` açıklaması. `docs/07:140-170`, `:331`, `:545`; `docs/05:260` | 18'den sonra. Değer daha silinmeden `routed` `auto` gibi çalışır. Kalır: `prefetch`, `trace_event`, eski `route` olayının okunması. `ROUTER_MAX_TOKENS` içe aktaran testler: `test_agent_runner` (`:699-790`, `:1905`), `test_general_reasoning_choice`, `test_image_calls`, `test_image_run`, `test_reasoning_call`, `test_guard_gateway_flow`; ayrıca `test_always_prefetch`, `test_clock_tool`, `test_guard_token`. `test_retrieval_router.py` silinir; alt görevin `auto` kaldığını sınayan satırı `test_agent_runner`'a geçer. Yeni test: `auto`'da ön arama ve ek model çağrısı 0, `always`'te ön arama 1 ve ek çağrı 0 | `tests/modules/harness`, `tests/agent_service` |
+| **22b** | agent-engineer | `services/retrieval_router.py` silinir. `run_prepare.py:165`: ön arama yalnız `retrieval == ALWAYS` iken. `engine.py:44,77,80`; `run_layers.py:110-112` (`ROUTER_SOURCE` kalkar, `QUIET_SOURCES` özet ve `PLAN_SOURCE`; kayıt §14 şart 6, `test_agent_runner.py:1905` planlayıcıya çevrilir); `assistant.py:50-53` açıklaması. `docs/07:140-170`, `:331`, `:545`; `docs/05:260` | 18'den sonra. Değer daha silinmeden `routed` `auto` gibi çalışır. Kalır: `prefetch`, `trace_event`, eski `route` olayının okunması. `ROUTER_MAX_TOKENS` içe aktaran testler: `test_agent_runner` (`:699-790`, `:1905`), `test_general_reasoning_choice`, `test_image_calls`, `test_image_run`, `test_reasoning_call`, `test_guard_gateway_flow`; ayrıca `test_always_prefetch`, `test_clock_tool`, `test_guard_token`. `test_retrieval_router.py` silinir; alt görevin `auto` kaldığını sınayan satırı `test_agent_runner`'a geçer. Yeni test: `auto`'da ön arama ve ek model çağrısı 0, `always`'te ön arama 1 ve ek çağrı 0 | `tests/modules/harness`, `tests/agent_service` |
 | **22c** | frontend-engineer | Yalnız testler `routed`'a bağlı olmaktan çıkar: `lifecycle.test.ts:147-149`, `assistant-page.test.tsx:31`, `form-changes.test.tsx:127`, `diff-view.test.tsx:29,37`, `retrieval-card.test.tsx:101-119`, `assistant-wizard.test.tsx:27`, `retrieval.test.ts:25-30`, `schemas.test.ts:58,214`, `wizard-values.test.ts:25` | Değer hem varken hem yokken yeşil. Ekran değişmez | bu dosyalar, `tsc -b` |
-| **22d** | platform-engineer (`infra/limits.toml` sahibi devops, danışılır) | `RETRIEVAL_ROUTER_TIMEOUT_S`, `RETRIEVAL_ROUTER_HISTORY_MESSAGES`: `hisar_core/limits/catalog.py:42-43,321`, `limits_admin.py:24`, `infra/limits.toml:41-42`, `docs/11:70-71`, aynı commit | 22b'den sonra (kullanan kalmaz). **`limits.toml`'dan satır silmek "Bağlı dosya" listesinde yok (yalnız yeni anahtar var): commit `TL istisnası:` satırı ister.** Bütün uygulama servisleri yeniden kurulur. `test_ops_api.py:570`, `test_agent_runner.py:117` (22b'de) | `tests/core`, `test_ops_api.py` |
-| **22e** | platform-engineer | `studio/contract/definition.py`: `ROUTED` silinir, saklı `routed` → `auto`; `template_rules.py:93` aynı eşlemeyi kullanır. `docs/03:804`. Üretilen `openapi.json`, `ops-openapi.json` ve iki `*.gen.ts` bağlı dosyadır | 22a–22c'den ve **TL'nin maket onayından** sonra. Kendiliğinden uyanlar: `shared/api/templates.py`, `template_export.py`, `eval_setup_service.py` (`eval-mode` `auto` yazar), `marketplace/domain/package.py:170`. Yeni testler: saklı `routed` taslakta, yayın sürümünde, kurulu pakette ve şablonda `auto` okunur; yeniden yazılınca `auto` saklanır; portal ucunda 422. Değişen: `test_retrieval_mode.py`, `test_definitions.py:235-247`, `test_assistants_api.py:124`, `test_eval_setup.py:89`; `ROUTER_PROMPT` örnek metni `test_guard_service_redirect.py:113,122`, `test_redirect_domain.py:68` | `tests/modules/studio`, `tests/contracts/studio`, `tests/portal_api`, `tests/modules/{guard,marketplace}`; ön yüz `tsc -b`, `i18n-keys`, `enum-maps` |
+| **22d** | platform-engineer (`infra/limits.toml` sahibi devops, danışılır) | `RETRIEVAL_ROUTER_TIMEOUT_S`, `RETRIEVAL_ROUTER_HISTORY_MESSAGES`: `hisar_core/limits/catalog.py:42-43,321`, `limits_admin.py:24`, `infra/limits.toml:41-42`, `docs/11:70-71`, aynı commit | 22b'den sonra (kullanan kalmaz). **Ek I yürürlükte olmadan commit atılmaz.** İleti satırı: `Bağlı dosya: infra/limits.toml (sahip: devops, danışıldı)` (kayıt §15 bulgu 1). Bütün uygulama servisleri yeniden kurulur. `test_ops_api.py:570`, `test_agent_runner.py:117` (22b'de) | `tests/core`, `test_ops_api.py` |
+| **22e** | platform-engineer | `studio/contract/definition.py`: `ROUTED` silinir, saklı `routed` → `auto`; `template_rules.py:93` aynı eşlemeyi kullanır. `docs/03:804`. Üretilen `openapi.json`, `ops-openapi.json` ve iki `*.gen.ts` bağlı dosyadır | 22a–22c'den ve **TL'nin maket onayından** sonra. Kendiliğinden uyanlar: `shared/api/templates.py`, `template_export.py`, `eval_setup_service.py` (`eval-mode` `auto` yazar), `marketplace/domain/package.py:170`. Yeni testler: saklı `routed` taslakta, yayın sürümünde, kurulu pakette ve şablonda `auto` okunur; yeniden yazılınca `auto` saklanır; portal ucunda 422. Değişen: `test_retrieval_mode.py`, `test_definitions.py:235-247`, `test_assistants_api.py:124`, `test_eval_setup.py:89`; `ROUTER_PROMPT` örnek metni `test_guard_service_redirect.py:113,122`, `test_redirect_domain.py:68`. Kayıt §14 şart 9: eşleme yalnız okumada, paketin mührü ve özeti ham içerikle doğrulanır. | `tests/modules/studio`, `tests/contracts/studio`, `tests/portal_api`, `tests/modules/{guard,marketplace}`; ön yüz `tsc -b`, `i18n-keys`, `enum-maps` |
 | **22f** | frontend-engineer | `retrieval.ts`: `routed` satırı silinir, sıra `auto`, `always`. `lib/limits/labels.ts:34-35`. Kullanılmayan çeviriler: `locales/en/assistants.json:519-520`, `ops.json:153-154`. `docs/10:961-975` | Yeni ekran metni yok; kartın açıklaması aynı. `run-timeline.tsx`'teki "Arama ön kontrolü" kalır. `labels.test.ts:62-67` silinir. Doğrulama tarayıcıda, makete göre | ön yüz hedefli testler, `tsc -b`, lint |
+
+**Adım 6b, yedi durum** (güvenlik görüşünden; M gizleme, B engel, "noktalı" = i + U+0307). Yedisinde de beklenen sonuç engeldir.
+
+| Durum | Yalnız adım 6 ile |
+|---|---|
+| taban İHALE M, profil ihale B | gizleme |
+| taban ihale M, profil İHALE B, noktalı metin | engel |
+| taban İHALE M, profil noktalı yazım B, noktalı metin | engel |
+| aynı profilde İHALE M + ihale B | gizleme |
+| yalnız taban, iki yazım | gizleme |
+| taban kırmızı M, profil KIRMIZI B | gizleme |
+| taban ihale M, profil "ihale iptal" B | gizleme |
+
+**Keşif notu: akışta yarım argüman (agent-engineer, 2'den önce, ayrı commit).** ADR-050 madde 1'in akışlı yola uygulanmasıdır: akıştaki yarım ya da nesne olmayan argüman onarılıp çalıştırılmaz. 4b'nin senaryo d'si de buraya alındı: bir iletideki çağrılardan biri bozuksa hiçbiri çalışmaz, akışlı ve akışsız. Dosya `gateway_model.py`, test `test_streamed_arguments.py`; commit `Keşif:` satırı taşır. 2b'nin yeniden denemesi bunun üstüne kurulur.
 
 **Değişen testler.** Üç denetimi kapatarak koştum: 50 test öğesi kırıldı, 2.618'i geçti. Silinen: iddia kalıplarını sınayan altı test ve `test_write_claim_without_card_is_retried_then_tool_is_called`. Tersine dönen: "…is_replaced", "…becomes_the_warning", `test_empty_answer_is_retried_with_a_hint`. Dış çağrı sayısı ve yazma işareti beklentileri gevşetilmez.
 
@@ -324,12 +345,12 @@ Birinci parça silme boyunca değiştirilmez. Bugünkü kodda kırmızı çıkan
 Tavanlar üst sınırdır, teslimde ölçülen sayı daha küçükse ona indirilir. Büyütmek anayasa değişikliğidir. Sınırı: senaryonun geçmediği araç sonucuna gömülen cümleyi yakalamaz, onu denetmen ve reviewer arar.
 
 ### Kapılar
-- `security` (veto): 2b, 4b, 6, 7, 14; dokuz şart tablolarda.
+- `security` (veto): 2b, 4b, 6, 6b, 7, 14, keşif notu; dokuz şart tablolarda.
 - `ai-quality` (veto): 30, notların ve **kaynak korumasının kalkması**, ölçüt silmeleri (16, 22a), Ek F.
 - `public-api-engineer`: 2b, 7, 17 ve Ek H.
 - `public-api-engineer` 22 için gerekmez: `RetrievalMode` dış API'de alan değildir, duyuru satırı yok. Tasarım kapısında bu tespiti doğrular.
 - `auditor`: tasarım ve teslim; anayasa ve rol dosyaları.
-- **TL'den iki kısa onay:** arama ayarının maketi (22e'den önce) ve `limits.toml`'dan iki satırın platform-engineer commit'inde silinmesi için `TL istisnası:` sözü (22d).
+- **TL onayları tamam:** arama ayarının maketi (kayıt §11) ve kaldırılan kısıt satırı (S14, Ek I).
 - Sürüm 4 ön görüşleri (kapı kararı değil): dış API, kalite (16 ve 17'ye veto yok) ve ses engel görmedi; istedikleri metinler işlendi. Adım 22 bu görüşlerden sonra yazıldı, ön görüşü yoktur.
 
 ### Doğrulama ve dağıtım
@@ -347,7 +368,7 @@ SELECT outcome, finish, count(*) FROM runs
 WHERE started_at > now() - interval '30 days' AND channel <> 'eval' AND outcome IS NOT NULL GROUP BY 1, 2;
 SELECT count(*) FROM assistants WHERE (definition->>'temperature')::numeric = 0;
 -- 2  Bugüne kadar sessiz kalan "İ" kuralları: içerik değil, işlem ve uzunluk
-SELECT c->>'action', length(c->>'value'), count(*) FROM guard_profiles, jsonb_array_elements(policy->'custom') c
+SELECT c->>'action', length(c->>'value'), count(*) FROM guard_profiles, jsonb_array_elements(policy->'rules'->'custom') c
 WHERE c->>'kind' = 'keyword' AND c->>'value' LIKE '%İ%' GROUP BY 1, 2;
 -- 3  "Gerektiğinde ara" kullanan: taslak, yayındaki sürüm, bütün sürümler, operatör şablonu, kuruma özel kısıt
 SELECT 'taslak' AS yer, count(*) FROM assistants WHERE definition->>'retrieval_mode' = 'routed'
@@ -363,6 +384,33 @@ UNION ALL SELECT 'kısıt', count(*) FROM limits WHERE key LIKE 'retrieval_route
 Üçüncü sorguda "yayında" sıfır değilse güncellemeden önce kuruma haber verilir: ya asistan önceden "Model karar versin"e alınıp yayınlanır ya da sonrasında bir kez yeniden yayınlanır. Hepsi sıfırsa kimse bir fark görmez ve §15 madde 41 sonraki planda kapanır.
 
 İkinci sorgu `guard_floors.rules` için de koşar. Kısa ve engelleyen kural varsa güncellemeden önce kuruma haber verilir: kural çalışmaya başlayacak. Birinci grup iki hafta sonra aynı pencereyle yinelenir; "not_found" sayısı da oradan izlenir.
+
+**Adım 6b için sayım** (güvenliğin sorgusu; koşulmadı, sunucudan önce yerelde bir kez denenir). Kelimeleri döndürmez; RLS nedeniyle yetkili hesap ister.
+
+```sql
+BEGIN READ ONLY;
+WITH src AS (
+  SELECT tenant_id, NULL::uuid AS profile_id, rules->'custom' AS custom FROM guard_floors
+  UNION ALL SELECT tenant_id, id, policy->'rules'->'custom' FROM guard_profiles
+), r AS (
+  SELECT s.tenant_id, s.profile_id, lower(e.rule->>'action') AS action,
+         lower(translate(replace(e.rule->>'value', U&'\0307', ''), 'İIı', 'iii')) AS k
+    FROM src s
+   CROSS JOIN LATERAL jsonb_array_elements(COALESCE(s.custom, '[]'::jsonb)) AS e(rule)
+   WHERE e.rule->>'kind' = 'keyword'
+)
+SELECT m.tenant_id,
+       CASE WHEN m.profile_id IS NOT DISTINCT FROM b.profile_id THEN 'aynı yerde' ELSE 'taban-profil' END AS yer,
+       count(*) FILTER (WHERE m.k = b.k)  AS ayni_kelime,
+       count(*) FILTER (WHERE m.k <> b.k) AS ortusen
+  FROM r m JOIN r b ON b.tenant_id = m.tenant_id AND m.action = 'mask' AND b.action = 'block'
+   AND (m.profile_id IS NOT DISTINCT FROM b.profile_id OR m.profile_id IS NULL OR b.profile_id IS NULL)
+   AND (strpos(b.k, m.k) > 0 OR strpos(m.k, b.k) > 0)
+ GROUP BY 1, 2;
+ROLLBACK;
+```
+
+Satır yoksa birbirini içeren gizleme / engel ikilisi yoktur. `ayni_kelime` ya da `ortusen` sıfırdan büyükse kuruma haber verilir: bugüne kadar gizlenen metin engellenebilir. Kısmen örtüşen ikilileri ("acil ihale" ile "ihale iptal") saymaz.
 
 **Güncellemeden sonra, model metnine dokunan ilk işten önce (TL başlatır):** xhigh, r=3, `--tool-calls 30`; arama 519 + triage 360 koşu.
 
@@ -398,7 +446,7 @@ Atıf tabanı onarım açıkken alındı; onarımın kaç cevabı düzelttiği b
 
 519 + 360'ta pay aşılırsa kalkan metinler tek tek ölçülür; not ve silme geri gelmez. "Soru sonrası başarı" artışı iyileşme sayılmaz. Tur sınırında metinsiz biten koşu `empty_answer` değil, izde `empty_final`'dır.
 
-**Sürüm notu:** "İ" içeren yasaklı kelimeler çalışmaya başlar ("ihale" diye küçük yazılmış kural birleşik noktalı yazımı yine yakalamaz) · cevaplar artık sabit metinle değişmez · her soruda ön arama yapan asistanda selam da "Bulunamadı" sayılabilir; "Çok bulamadım" uyarısı ve soru konularındaki sayı yükselebilir · kurumun kendi değerlendirmesinde "cevap dokümanda yok" soruları önceki koşularla kıyaslanamaz (sabit metin ret sözünü kendiliğinden taşıyordu; ürün kodu değişmez) · arama ayarında "Gerektiğinde ara" kalktı; kullanan asistan "Model karar versin" gibi çalışır, bir kez "yayınlanmamış değişiklik" gösterir, eski onay ve denetim kayıtlarında ham adı görünebilir; güncelleme sırasında açık kalmış ayar sayfası kaydetmeden önce yenilenmeli · kaynak adıyla yazılmış atıf artık numaraya çevrilmez · araç hakkı 30: API'nin otomatik yazmasında ayrı yazma sınırı olmadığı için üst sınır da 30'a çıkar; alt asistan kendi hakkıyla koşar, toplam 30'u aşabilir · sesli belge asistanında araç öncesi söz artık okunur · YI'nin açık sorusu (`docs/planlar/YI.md:312-314`) kapandı.
+**Sürüm notu:** "İ" içeren yasaklı kelimeler çalışmaya başlar ("ihale" diye küçük yazılmış kural birleşik noktalı yazımı yine yakalamaz) · bir metne hem gizleme hem engelleme kelimesi uyarsa artık engellenir: bugüne kadar yalnız gizlenen bazı metinler engellenir · cevaplar artık sabit metinle değişmez · her soruda ön arama yapan asistanda selam da "Bulunamadı" sayılabilir; "Çok bulamadım" uyarısı ve soru konularındaki sayı yükselebilir, selamın altında "Aranan koleksiyonlar" satırı görünebilir · kurumun kendi değerlendirmesinde "cevap dokümanda yok" soruları önceki koşularla kıyaslanamaz (sabit metin ret sözünü kendiliğinden taşıyordu; ürün kodu değişmez) · arama ayarında "Gerektiğinde ara" kalktı; kullanan asistan "Model karar versin" gibi çalışır, bir kez "yayınlanmamış değişiklik" gösterir, eski onay ve denetim kayıtlarında ham adı görünebilir; güncelleme sırasında açık kalmış ayar sayfası kaydetmeden önce yenilenmeli · kaynak adıyla yazılmış atıf artık numaraya çevrilmez · araç hakkı 30: API'nin otomatik yazmasında ayrı yazma sınırı olmadığı için üst sınır da 30'a çıkar; alt asistan kendi hakkıyla koşar, toplam 30'u aşabilir · sesli belge asistanında araç öncesi söz artık okunur · YI'nin açık sorusu (`docs/planlar/YI.md:312-314`) kapandı.
 
 ## Teknik ek — Aşama 1b
 
@@ -474,6 +522,7 @@ SQL'leri göçlerden yazdım, çalıştırmadım. Sunucuda c99bc763 var ve bu s�
 | "Önce metnini göreyim", sonra "Uygundur" | Üç netleştirme (S8); Ek A |
 | "Şimdilik kalanlar kalsın . Onları ayrıca bakarız" | S11; §15 madde 40 |
 | "onun dışında ki herşeyi yap" | S9: adım 17; S10: adım 22; Ek A madde 41, Ek B madde 8 ve 9 |
+| "Bağlam sınırımız yüksek değil mi zaten ? Onaylıyorum bu arada" | S12: adım 6b; S13: ayrı iş; S14: adım 22d, Ek I; S15: Ek A, Ek B |
 | "bir daha olmasın" | Dört paket taraması; §15 madde 40; Ek C |
 | "gereksiz hiçbir yerde ek prompt injection" | Ek A; adım 2, 2b, 4, 9; Aşama 4 |
 | "adr veya anayasaya denetmen e eklet" | Ek A, B, C; adım 4 |
@@ -559,7 +608,7 @@ SQL'leri göçlerden yazdım, çalıştırmadım. Sunucuda c99bc763 var ve bu s�
 
 ## Ekler (harfiyen metin)
 
-Bütün metinler TL onaylıdır (2026-12-28). Onaydan sonra adım 22 için yazılan dört yer tasarım kapısında ayrıca okunur: §15 madde 40 a'nın daraltılması, madde 41, Ek B madde 9 ve ADR-037 ek düzeltmesi.
+Bütün metinler TL onaylıdır (2026-12-28). Adım 22 için sonradan yazılan dört yeri (§15 madde 40 a'nın daraltılması, madde 41, Ek B madde 9, ADR-037 ek düzeltmesi) ve Ek I'yı TL ayrıca onayladı (S14, S15).
 
 ### Ek A — `docs/ANAYASA.md`
 
@@ -773,6 +822,22 @@ Aynı tabloya:
 | AHD sürümü | kaynak adı ve madde numarasıyla yazılmış atıf (ör. `[İzin Yönetmeliği, Madde 4]`) sunucuda `[n]`'ye çevriliyordu | modelin yazdığı atıf aynen döner; `metadata.sources` ve `[n]` eşleşmesi aynı | `POST /v1/chat/completions`, Agent Protocol koşuları, `/v1/runs`, gömülü sohbet | yanıtta hemen; istemci kaynak listesini `metadata.sources`'tan alır |
 ```
 
+### Ek I — ADR-098 ek 6 (yönetici, 22d'den önce ayrı commit)
+
+`docs/adr/README.md`, ADR-098 ek 5'ten sonra:
+
+> **ADR-098 ek 6 (2026-12-28, AHD, TL onayı ve denetmen görüşü: `docs/denetim/2026-12-28-ahd.md` §15, §16).** Kaynağa bağlı dosyalar kapalı listesindeki "`infra/limits.toml`'da yeni kısıt anahtarı satırı" kalemi "`infra/limits.toml`'da yeni ya da kaldırılan kısıt anahtarının satırı" olur. Kaldırmada anahtarı kullanan kod kalmamış olmalı; satır, katalogdan silen commit'te silinir. Var olan anahtarın değerini değiştirmek kapsam dışıdır, sahibi devops'tur.
+
+`.claude/skills/team-workflow/SKILL.md`, sahiplik matrisi, `infra/{limits.toml,models.toml,litellm}` satırı:
+
+- Eski: `anahtarı ekleyen modül sahibi (yeni kısıt anahtarı satırı: Kaynağa bağlı dosyalar)`
+- Yeni: `anahtarı ekleyen ya da kaldıran modül sahibi (yeni ya da kaldırılan kısıt anahtarının satırı: Kaynağa bağlı dosyalar)`
+
+Aynı dosya, Kaynağa bağlı dosyalar (159. satır):
+
+- Eski: `(ADR-098 ek 1, ek 3, ek 4, ek 5) — kapalı liste:**` · Yeni: `(ADR-098 ek 1, ek 3, ek 4, ek 5, ek 6) — kapalı liste:**`
+- Eski: `` `infra/limits.toml`'da yeni kısıt anahtarı satırı`` · Yeni: `` `infra/limits.toml`'da yeni ya da kaldırılan kısıt anahtarının satırı (kaldırmada anahtarı kullanan kod kalmamış, satır katalogdan silen commit'te silinir; değer değişikliği hariç)``
+
 ## Karşılanamayanlar ve doğrulanamayanlar
 
 **Çerçevenin karşılamadığı (telafi önerilmiyor)**
@@ -791,3 +856,5 @@ Aynı tabloya:
 - Şablondaki (`satisfaction-survey.yaml:23`) "aktarıyorum, lütfen hatta kalın" cümlesi TL kararıyla kalıyor; bugün arkasında gerçek aktarma yok.
 - 30 hakkı ve silmeler aynı güncellemede gider; süre ve jeton artışının hangisinden geldiği canlı izden ayrılamaz.
 - `agent_runner.py`'nin tamamı satır satır okunmadı; ön yüz bu taramaya girmedi.
+
+**ANAYASA §11 atfı (TL onayı bekler, onaylanmadan uygulanmaz):** satır 856 "ADR-098 ek 1, ek 3, ek 4, ek 5" → "ADR-098 ek 1, ek 3, ek 4, ek 5, ek 6". Onay kayda yazılınca Ek I ile aynı commit'te girer; gelmezse Ek I bu satır olmadan girer.
