@@ -11,7 +11,7 @@ import { evalTargetValues } from "@/lib/api-types.gen"
 import { formatList, formatNumber } from "@/lib/format"
 import { oneOf } from "@/lib/lookup"
 import { useEvalEstimate, useStartEvalPair } from "../hooks/use-evaluations"
-import { enoughQuestions, REPEATS, toMinutes } from "../report"
+import { ENOUGH_QUESTIONS, REPEATS, type Repeats, repeatsOf, toMinutes } from "../report"
 import type { EvalChange, EvalChanges, EvalDraft, EvalEnvironments, EvalEstimate, EvalRun, EvalTarget } from "../types"
 import { ArmMark } from "./compare-criteria"
 
@@ -35,8 +35,8 @@ export function CompareSetup({
   changes: EvalChanges
   environments?: EvalEnvironments
   caseCount: number
-  repeats: number
-  onRepeats: (n: number) => void
+  repeats: Repeats
+  onRepeats: (n: Repeats) => void
   notes?: ReactNode
   /** Başka koşu sürüyor */
   disabled: boolean
@@ -48,7 +48,7 @@ export function CompareSetup({
   const [base, setBase] = useState<EvalTarget>(production === null ? "draft" : "production")
   const estimate = useEvalEstimate(assistantId, repeats).data
   const start = useStartEvalPair(assistantId)
-  const enough = enoughQuestions(repeats)
+  const enough = ENOUGH_QUESTIONS[repeats]
   const noQuota = estimate !== undefined && estimate.runs_left < PAIR_RUNS
   return (
     <section aria-label={t("İki ayarı karşılaştır")} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
@@ -111,7 +111,10 @@ export function CompareSetup({
                 size="sm"
                 aria-label={t("Tekrar")}
                 value={repeats}
-                onChange={(e) => onRepeats(Number(e.target.value))}
+                onChange={(e) => {
+                  const next = repeatsOf(e.target.value)
+                  if (next) onRepeats(next)
+                }}
               >
                 {REPEATS.map((n) => (
                   <NativeSelectOption key={n} value={n}>

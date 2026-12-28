@@ -20,7 +20,7 @@ import {
   useRunsSettled,
   useStartEvalRun,
 } from "../hooks/use-evaluations"
-import { baseArm, newestFirst, previousDone, score } from "../report"
+import { baseArm, newestFirst, previousDone, type Repeats, score } from "../report"
 import { RUN_STATUS } from "../run-status"
 import {
   EVAL_TABS,
@@ -87,7 +87,7 @@ export function EvalPanel({
   const [accepted, setAccepted] = useState(0)
   const start = useStartEvalRun(assistantId)
   const [target, setTarget] = useState<EvalTarget>("draft")
-  const [repeats, setRepeats] = useState(1)
+  const [repeats, setRepeats] = useState<Repeats>(1)
   const [recordQuestion, setRecordQuestion] = useState<string | undefined>()
   const active = runs.data?.some(isActive) ?? false
   useRunsSettled(assistantId, active, onRunsSettled)

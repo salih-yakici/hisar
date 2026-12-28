@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { isActive } from "../api"
-import { REPEATS, toMinutes } from "../report"
+import { REPEATS, type Repeats, repeatsOf, toMinutes } from "../report"
 import { useCancelEvalRun, useEvalEstimate, type useStartEvalRun } from "../hooks/use-evaluations"
 import type { EvalDraft, EvalEnvironments, EvalRun, EvalTarget } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
@@ -39,8 +39,8 @@ export function RunBar({
   onStart: () => void
   target: EvalTarget
   onTarget: (t: EvalTarget) => void
-  repeats: number
-  onRepeats: (n: number) => void
+  repeats: Repeats
+  onRepeats: (n: Repeats) => void
   environments?: EvalEnvironments
   /** Başlatmadan önce bilinmesi gerekenler (DAK); koşu sürerken görünmez */
   notes?: ReactNode
@@ -114,7 +114,10 @@ export function RunBar({
             <select
               className="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
               value={repeats}
-              onChange={(e) => onRepeats(Number(e.target.value))}
+              onChange={(e) => {
+                const next = repeatsOf(e.target.value)
+                if (next) onRepeats(next)
+              }}
               aria-describedby="retry-help"
             >
               {REPEATS.map((n) => (
