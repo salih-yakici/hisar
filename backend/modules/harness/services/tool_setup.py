@@ -127,7 +127,7 @@ class ToolSetup:
         domains: tuple[str, ...] = ()
         if self._sandbox_domains is not None and code_network_allowed(ctx.channel,
                                                                       assistant_network=assistant.code_network):
-            domains = (await self._sandbox_domains.list(tenant))[:await get(tenant, Limit.SANDBOX_DOMAINS_PER_TENANT)]
+            domains = tuple(await self._sandbox_domains.list(tenant))     # kesilmez: sondaki engel düşerdi (KGD)
         workspace = None
         # Kalıcı alan yalnızca kök çalıştırmada: alt asistanlar (paralel olabilir) konuşmanın alanına yazmaz
         workspace_id = ctx.workspace_id if depth == 0 else None
@@ -149,7 +149,7 @@ class ToolSetup:
                                              recording=ctx.record_mode):
             return None
         tenant, get = ctx.caller.tenant_id, self._limits.get
-        domains = (await self._sandbox_domains.list(tenant))[:await get(tenant, Limit.SANDBOX_DOMAINS_PER_TENANT)]
+        domains = tuple(await self._sandbox_domains.list(tenant))         # kesilmez, kod oturumuyla aynı
         if not domains:
             log.info("agent.browser_no_domains")
             return None
@@ -159,7 +159,7 @@ class ToolSetup:
                   "exec_timeout_s": await get(tenant, Limit.SANDBOX_EXEC_TIMEOUT_S),
                   "ttl_s": await get(tenant, Limit.SANDBOX_SESSION_TTL_S)}
         return BrowserTools(self._sandbox, self._browser, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY),
-                            tuple(domains), await get(tenant, Limit.BROWSER_RESULT_CHARS), write=write)
+                            domains, await get(tenant, Limit.BROWSER_RESULT_CHARS), write=write)
 
     async def web_search(self, ctx: RunContext, assistant: AssistantDefinition, timeout_s: int) -> WebSearchTool | None:
         """Web araması (WA, ADR-107): hepsi birlikte — kurulumda açık (bayrak, anahtar, vekil ve maskeleyici:

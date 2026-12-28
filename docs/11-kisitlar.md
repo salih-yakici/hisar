@@ -118,7 +118,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `connection_slow_ms` | tenant | 3000 | Bundan uzun süren yanıtta bağlantı ya da uç "yavaş" görünür (ms, 100–60000). Ölçülmedi, önerilen varsayılan | **ARC — uygulanıyor** |
 | `connection_check_timeout_s` | tenant | 10 | Sağlık denetiminde tek çağrının zaman aşımı (sn, 1–30). Ölçülmedi, önerilen varsayılan | **ARC — uygulanıyor** |
 | `connection_checks_per_hour` | tenant | 60 | Kurumun saatte "Şimdi denetle" sayısı (1–1000); dış çağrıdan önce sayılır. Ölçülmedi, önerilen varsayılan | **ARC — uygulanıyor** |
-| `sandbox_domains_per_tenant` | tenant | 200 | Sandbox ağ izin listesindeki alan adı (`sandbox_domain_limit_reached`; ADR-053). IE: liste oturum belirtecinde taşındığı için toplam uzunluk da sınırlı (vekil başlığı 24 KiB; aşarsa aynı hata, `details.reason = size`) | **H13 — uygulanıyor** |
+| `sandbox_domains_per_tenant` | tenant | 200 | Sandbox ağ izin listesindeki alan adı (`sandbox_domain_limit_reached`; ADR-053). Yalnızca yeni kaydı durdurur, kayıtlı listeyi kesmez (KGD). IE: liste oturum belirtecinde taşındığı için toplam uzunluk da sınırlı (vekil başlığı 24 KiB; aşarsa aynı hata, `details.reason = size`) | **H13 — uygulanıyor** |
 | `browser_result_chars` | tenant | 12000 | Tarayıcı aracının modele dönen metni (sayfa ağacı kısaltılır; ADR-078) | **TA — uygulanıyor** |
 | `browser_history_tokens` | tenant | 30000 | Konuşma bunu aşınca son üç araç sonucu dışındaki tarayıcı sonuçları modele gitmez (`ClearToolUsesEdit`); kayıtta durur | **TA — uygulanıyor** |
 | `browser_steps_per_run` | tenant | 30 | Bir koşuda en çok tarayıcı aracı çağrısı (aşan çağrı modele hata) | **TA — uygulanıyor** |

@@ -507,6 +507,9 @@ listeyle açılır; `run_code` açıklaması izinli alanları söyler (vekil ort
 Değerlendirme kanalında (kayıt kipi dahil) ayar açık olsa da oturum ağsız açılır ve araç açıklaması "Ağ yok" der
 (`domain/policy.py` › `code_network_allowed`, DAK): değerlendirme yalnız ölçer. Alt asistan, alt görev ve plan adımı
 kökün kanalıyla koştuğu için onlarda da aynı; portal sohbeti, önizleme, API, gömülü pencere ve görev değişmez.
+Kayıtlı liste kod ve tarayıcı oturumuna kesilmeden gider (KGD): `sandbox_domains_per_tenant` yalnızca yeni kaydı
+durdurur. Sınır sonradan düşürülürse önceden kaydedilen engeller de izinli adlar da geçerli kalır; bir adı kapatmak
+için listeden silinir. sandbox-service oturumda en çok 1024 desen kabul eder; aşan liste kesilmez, oturum açılmaz.
 Portal sohbetinde `metadata.hisar_workspace` (konuşma kimliği) varsa açılışta önceki arşiv geri yüklenir (önceki
 `output/` → `previous/`), kapanışta `/workspace` saklanır; açıklamaya "çalışma alanı bu konuşma boyunca korunur" eklenir.
 
