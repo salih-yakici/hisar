@@ -731,9 +731,12 @@ belleğinde (`lib/session-state`, sessionStorage; sekme kapanınca gider): gönd
 yeni asistan sihirbazı formu, liste arama kutuları (asistanlar, katalog, koleksiyonlar); koleksiyon sohbetinde açık konuşma.
 Taslak anahtarı oturum sahibiyle (kurum + e-posta) önek alır: aynı sekmede başka kullanıcı girerse (çıkış yapılmadan süresi
 dolan oturum dahil) öncekinin taslağını görmez, öncekinin taslakları silinir; çıkışta bütün taslaklar silinir (DZ3 B6). Süren koşu sekmede tutulur (`use-chat-run`; depo
-uygulama kökündeki `ChatRunProvider` bağlamında, modül globali yok): başka sayfaya gidip dönünce canlı
-adımlar ve metin kaldığı yerden; kimse bakmazken bittiyse konuşma açılır. Asistan düzenlerken kaydedilmemiş değişiklikle
-başka sayfaya geçmek ya da sekmeyi kapatmak sorar (`UnsavedGuard`). Taslak denemesinin turları sekmede kalır, yenilemede gider.
+uygulama kökündeki `ChatRunProvider` bağlamında, modül globali yok): sohbetin ilk iletisinde de sonrakilerde de başka
+sayfaya gidip dönünce soru, canlı adımlar ve metin kaldığı yerden; kimse bakmazken bittiyse konuşma açılır, sonraki
+ileti aynı konuşmaya gider. Kimse bakmazken hata aldıysa dönünce soru, hata ve (yazmadan sonra ve girdi engelinde değilse)
+"Tekrar dene" bir kez görünür; soru metni sekme belleğine yazılmaz, yenilemede gider. Cevap sürerken yeni sohbete ya da
+başka konuşmaya geçildiyse geç gelen cevap ekranı değiştirmez, kendi konuşmasına yazılır (SSD).
+Asistan düzenlerken kaydedilmemiş değişiklikle başka sayfaya geçmek ya da sekmeyi kapatmak sorar (`UnsavedGuard`). Taslak denemesinin turları sekmede kalır, yenilemede gider.
 Bütün depolama anahtarları `lib/storage.ts` `STORAGE_KEYS`'te (`hisar.<alan>.<ad>`, İngilizce; local ve session tek
 kayıt); kalıcı tercih `readLocal` / `writeLocal` (tema, dil, son e-posta, kılavuzu gizle). Anahtar adı değişince tercih bir
 kez varsayılana döner (DZ5, TL 2026-11-22; geçiş kodu yok): eski anahtarlar okunmaz, silinmez.

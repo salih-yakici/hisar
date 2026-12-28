@@ -47,3 +47,35 @@ describe("Koleksiyon sohbeti › Yeni sohbet ve saklama notu (SBN)", () => {
     expect(within(dialog).getByRole("listitem")).toHaveTextContent("Kurum notu.")
   })
 })
+
+describe("Koleksiyon sohbeti › geç gelen cevap (SSD)", () => {
+  it("cevap sürerken Yeni sohbet: ekran boş kalır, sonraki ileti yeni konuşma açar; açık sohbette sonraki ileti sürer", async () => {
+    const streams: { body: unknown; finish: (answer: string) => void }[] = []
+    const read = stubApi({ "/conversations": [] }).getMockImplementation()
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return read?.(url)
+      let stream: ReadableStreamDefaultController<Uint8Array> | undefined
+      const body = new ReadableStream<Uint8Array>({ start: (c) => void (stream = c) })
+      const done = { type: "done", duration_ms: 0, sources: [], steps: [], conversation_id: "k-1" }
+      streams.push({
+        body: JSON.parse(String(init.body)),
+        finish: (answer) =>
+          stream?.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ ...done, answer })}\n\n`)),
+      })
+      return Promise.resolve(new Response(body))
+    })
+    renderPanel()
+    const ask = async (text: string) => userEvent.type(await screen.findByRole("textbox"), `${text}{Enter}`)
+    await ask("Bir")
+    streams[0].finish("Birinci cevap")
+    expect(await screen.findByText("Birinci cevap")).toBeInTheDocument()
+    await ask("İki")
+    expect(streams[1].body).toEqual({ message: "İki", conversation_id: "k-1" })
+    await userEvent.click(screen.getByRole("button", { name: "Yeni sohbet" }))
+    streams[1].finish("Geç cevap")
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByRole("list", { name: "Sohbet" })).toBeNull()
+    await ask("Üç")
+    expect(streams[2].body).toEqual({ message: "Üç" })
+  })
+})

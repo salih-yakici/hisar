@@ -79,7 +79,8 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
           composerNotice={(pending) => <BudgetNotice pending={pending} />}
           initialTurns={chat.initialTurns}
           runKey={`collection.${collectionId}.${activeId ?? "new"}`}
-          onConversation={chat.open}
+          fresh={chat.fresh}
+          onConversation={chat.adopt}
           speaker={{
             name: t("Doküman asistanı"),
             avatar: <AssistantAvatar seed={DOCUMENT_ASSISTANT} name={t("Doküman asistanı")} size="sm" />,

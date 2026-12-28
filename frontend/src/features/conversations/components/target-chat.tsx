@@ -105,7 +105,8 @@ export function TargetChat({
       initialTurns={chat.initialTurns}
       // Süren koşu ve yazılmış mesaj sekmede kalır: başka sayfaya gidip dönünce kaldığı yerden
       runKey={`chat.${target.kind !== "general" ? target.id : target.projectId ? `project-${target.projectId}` : "general"}.${activeId ?? "new"}`}
-      onConversation={onActive}
+      fresh={chat.fresh}
+      onConversation={chat.adopt}
       notice={[
         notice,
         !attach

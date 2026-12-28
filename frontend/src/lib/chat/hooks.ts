@@ -45,16 +45,20 @@ export function useOpenConversation(id: string | null) {
   return history.data?.find((c) => c.id === id) ?? (history.data ? detail.data?.conversation : undefined)
 }
 
+const FIRST_CHAT = "new-0"
+
 /**
  * Bir hedefin (asistan / koleksiyon) konuşmalı sohbet durumu: liste, seçili konuşma, yeni sohbet, gönderme.
  * `chatKey` yalnızca kullanıcı başka konuşma açınca ya da yeni sohbet başlatınca değişir (sohbet bileşeni
- * yeniden kurulur); gönderimle açılan konuşmada değişmez — ekrandaki turlar korunur.
+ * yeniden kurulur); gönderimle açılan konuşmada (`adopt`) değişmez — ekrandaki turlar korunur. `send` konuşmayı
+ * kendisi etkin yapmaz: cevap gelene kadar ekran başka sohbete geçmiş olabilir; kimliği koşunun ekranı alır
+ * (`ChatConversation` › `onConversation`).
  */
 export function useConversationChat(target: ConversationTarget, initialId: string | null = null) {
   const queryClient = useQueryClient()
   const list = useQuery(conversationsQueryOptions(target))
   const [selected, setSelected] = useState<string | null>(initialId)
-  const [chatKey, setChatKey] = useState(initialId ? `c-${initialId}` : "yeni-0")
+  const [chatKey, setChatKey] = useState(initialId ? `c-${initialId}` : FIRST_CHAT)
   const activeRef = useRef<string | null>(initialId)
   const [activeId, setActiveId] = useState<string | null>(initialId)
   const detail = useQuery({ ...conversationQueryOptions(selected ?? ""), enabled: selected !== null })
@@ -91,8 +95,10 @@ export function useConversationChat(target: ConversationTarget, initialId: strin
       action,
       signal,
     })
-    if (reply.conversation_id) activate(reply.conversation_id)
     void refreshList()
+    // Açık konuşmanın saklanan turları da eskidi: çıkıp dönünce son soru ve cevap eksik açılmasın
+    if (reply.conversation_id)
+      void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(reply.conversation_id) })
     return reply
   }
   /** Silinen konuşma açıksa yeni sohbete geçilir. */
@@ -118,11 +124,14 @@ export function useConversationChat(target: ConversationTarget, initialId: strin
     list,
     activeId,
     chatKey,
+    /** Kullanıcı yeni sohbet istedi (ekranın ilk açılışı değil) */
+    fresh: selected === null && chatKey !== FIRST_CHAT,
     /** Seçili konuşmanın turları; yükleniyorsa undefined (sohbet beklesin), yeni sohbette boş. */
     initialTurns: selected === null ? [] : detail.data ? turnsOf(detail.data) : undefined,
     detail,
     open,
     startNew,
+    adopt: activate,
     send,
     forget,
     giveFeedback,
