@@ -15,6 +15,7 @@ from modules.guard.contract import (
     Side,
     Topic,
     Verdict,
+    evaluate_rules,
 )
 from modules.guard.domain.decision import countable, decide
 from modules.guard.domain.engine import Judgement, enforced_targets, gateway_tool_arguments_pass, rule_pass, targets
@@ -196,6 +197,58 @@ def test_rule_order_checksum_then_pattern_then_custom_pattern_then_keyword():
     assert _decide(policy, text.replace(TCKN, ""), floor=EMPTY_FLOOR).blocked_by == "EPOSTA"
     assert _decide(policy, "kartal PRJ-1234", floor=EMPTY_FLOOR).blocked_by == "KOD"  # kalıp kelimeden önce
     assert _decide(policy, "kartal", floor=EMPTY_FLOOR).blocked_by == "word"
+
+
+def _words(*rules: tuple[str, str]) -> tuple[CustomRule, ...]:
+    return tuple(CustomRule("keyword", f"Kelime {i}", value, action) for i, (value, action) in enumerate(rules))
+
+
+DOTTED = "i\u0307hale"                 # birleşik noktalı yazım (i + U+0307)
+
+
+@pytest.mark.parametrize("floor,profile,text", [
+    ([("İHALE", "MASK")], [("ihale", "BLOCK")], "ihale iptal"),
+    ([("ihale", "MASK")], [("İHALE", "BLOCK")], f"{DOTTED} iptal"),
+    ([("İHALE", "MASK")], [(DOTTED, "BLOCK")], f"{DOTTED} iptal"),
+    ([], [("İHALE", "MASK"), ("ihale", "BLOCK")], "ihale iptal"),
+    ([("İHALE", "MASK"), ("ihale", "BLOCK")], [], "ihale iptal"),
+    ([("kırmızı", "MASK")], [("KIRMIZI", "BLOCK")], "kırmızı liste"),
+    ([("ihale", "MASK")], [("ihale iptal", "BLOCK")], "ihale iptal"),
+], ids=["taban-gizler", "noktali-metin", "noktali-kural", "ayni-profil", "yalniz-taban", "kirmizi", "ortusen"])
+def test_block_keyword_wins_over_mask_in_any_order(floor, profile, text):
+    """AHD 6b: gizleme metni önce değiştirince engel eşleşecek kelime bulamıyordu. Sıra ve yer (taban / profil) sonucu
+    değiştirmez; araç argümanında da engellenir (orada yalnızca engel uygulanır)."""
+    for a, b in ((floor, profile), (floor[::-1], profile[::-1]), (profile, floor), (profile[::-1], floor[::-1])):
+        eff = effective(Policy(Rules(custom=_words(*b), scan_output=True), Mode.ENFORCE), Rules(custom=_words(*a)),
+                        semantic=True)
+        for side in Side:
+            assert rule_pass(eff, PACK, text, side).applied.blocked_by, (a, b, side)
+        arguments = gateway_tool_arguments_pass(eff, PACK, f'{{"konu": "{text}"}}').applied
+        assert arguments.blocked is not None and arguments.blocked.block_label == "word", (a, b)
+
+
+def test_mask_only_keywords_keep_order_and_output():
+    """AHD 6b: gizleme kurallarının kendi sırası ve çıktısı aynı; eşleşmeyen engel kuralı metni değiştirmez."""
+    masks = _words(("ihale", "MASK"), ("ihale iptal", "MASK"), ("kartal", "MASK"))
+    for custom in (masks, (*masks, *_words(("şahin", "BLOCK")))):
+        out = _decide(Policy(Rules(custom=custom), Mode.ENFORCE), "ihale iptal, kartal", floor=EMPTY_FLOOR)
+        assert out.text == "[KEYWORD_REDACTED] iptal, [KEYWORD_REDACTED]" and out.blocked_by is None
+    longer_first = Rules(custom=(masks[1], masks[0]))
+    assert _decide(Policy(longer_first, Mode.ENFORCE), "ihale iptal", floor=EMPTY_FLOOR).text == "[KEYWORD_REDACTED]"
+
+
+def test_storage_mask_keeps_rule_order_when_an_action_is_block():
+    """AHD 6b: saklama maskesinde bütün kelimeler gizlenir, kurumun yazdığı sıra ve çıktı aynı kalır."""
+    floor, profile = Rules(custom=_words(("ihale", "MASK"))), Rules(custom=_words(("ihale iptal", "BLOCK")))
+    out = evaluate_rules(storage_rules(profile, floor, PACK), PACK, "ihale iptal", Side.INPUT)
+    assert out.text == "[KEYWORD_REDACTED] iptal" and out.blocked is None
+
+
+def test_pattern_mask_still_runs_before_keyword_block():
+    """AHD 6b sınırı: engel yalnızca kelime kuralları arasında öne geçer."""
+    custom = (CustomRule("pattern", "Kod", "PRJ-####", "MASK"), *_words(("PRJ-1234", "BLOCK")))
+    out = _decide(Policy(Rules(custom=custom), Mode.ENFORCE), "PRJ-1234", floor=EMPTY_FLOOR)
+    assert out.text == "[KOD_REDACTED]" and out.blocked_by is None
 
 
 def test_argument_text_keys_values_raw_numbers_and_fallback():

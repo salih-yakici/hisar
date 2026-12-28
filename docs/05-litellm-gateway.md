@@ -216,9 +216,10 @@ katmanı sayılır. Değerlendirme sırası:
    `hisar_guard_checks_total{outcome="disabled"}` (kurum etiketi yok); `redirect` aşaması da dahil. Anahtar açılınca koruma en geç 10 sn içinde
    geri gelir. Takımsız çağrı kuralı (madde 1) ve yargıç anahtarının korumadan çıkışı değişmez. Dene, dış koruma API'si
    ve saklama maskesi anahtara bakmaz (TL K4, K5).
-3. **Kural katmanı** her turda bütün metne (sağlamalı varlık → desen varlık → özel kalıp → özel kelime). Araç sonucu
-   iletisi `scan_documents`, çıktı `scan_output` ile. Uygulanan engelde yargıca gidilmez:
-   `BLOCKED` + `Content blocked: <ETİKET> (<input|output>)` (varlık ya da özel kural etiketi, kelimede `word`; ek
+3. **Kural katmanı** her turda bütün metne (sağlamalı varlık → desen varlık → özel kalıp → özel kelime;
+   kelimede engel, gizlemeden önce — yalnızca kelime kuralları arasında, kişisel veri ve kalıp gizlemesi kelime
+   engelinden önce çalışır). Araç sonucu iletisi `scan_documents`, çıktı `scan_output` ile. Uygulanan
+   engelde yargıca gidilmez: `BLOCKED` + `Content blocked: <ETİKET> (<input|output>)` (varlık ya da özel kural etiketi, kelimede `word`; ek
    engelin tarafı, cevaptaki araç argümanı engelinde `output`). Harness ve ortak hata eşlemesi ekten `side` ayrıntısını
    okur; eksiz eski biçim de tanınır (taraf yok). **Kurumun ret metni** (KYR, ADR-104 Ek 6 madde 4): profilde o taraf
    için metin varsa iletinin sonuna `: <metin>` eklenir (girdide `refusal`, cevapta `refusal_output`, boşsa

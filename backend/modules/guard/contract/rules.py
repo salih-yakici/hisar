@@ -3,7 +3,8 @@ kendi kuralı (kelime / kalıp), kalıp → desen, maskeleme etiketi ve sağlama
 
 Saf kural motoru `evaluate_rules` da burada (sözleşmeden dışa açık: saklama maskesi, ölçüm betiği, guard alanı).
 Sıra bugünkü LiteLLM içerik filtresininki: sağlamalı varlık → desen varlık (paket sırası) → özel kalıp → özel kelime;
-ilk engelleyen kural döner, engel metni değiştirmez. Bu dosya yan etkisizdir.
+kelimede engel, gizlemeden önce (AHD). Bu öncelik yalnızca kelime kuralları arasında: kişisel veri ve kalıp gizlemesi
+kelime engelinden önce çalışır. İlk engelleyen kural döner, engel metni değiştirmez. Bu dosya yan etkisizdir.
 """
 from __future__ import annotations
 
@@ -222,9 +223,11 @@ def _stages(rules: RuleSet, pack: Pack) -> list[_Stage]:
             name = pattern_name(c.label)
             stages.append(_Stage(re.compile(template_regex(c.value), re.IGNORECASE), c.action, name, name,
                                  LABEL_FORMAT.format(pattern_name=name.upper()), False))
+    # Engel önce: gizleme metni değiştirince engel kelimesini bulamaz (sıralama kararlı, tür içinde sıra korunur)
+    keywords = sorted((c for c in rules.custom if c.kind == "keyword"), key=lambda c: c.action != "BLOCK")
     stages += [_Stage(re.compile(keyword_regex(c.value), re.IGNORECASE), c.action, c.value.lower(),
                       pattern_name(c.label), KEYWORD_TAG, False, keyword=True)
-               for c in rules.custom if c.kind == "keyword"]
+               for c in keywords]
     return stages
 
 
