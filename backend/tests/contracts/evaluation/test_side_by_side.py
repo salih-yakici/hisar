@@ -181,6 +181,21 @@ async def test_cancel_from_either_arm_ends_both(ev, cancel_with):  # noqa: F811
     await s.start(owner, a.id, draft=FORM, base="draft")                              # etkin koşu kalmadı
 
 
+async def test_cancel_during_the_last_answer_stays_cancelled(ev):  # noqa: F811
+    """Son cevaptan sonra iptal denetlenmez; bitiş, iptal edilmiş kolları "bitti"ye çevirmez."""
+    side, owner = ev.side, ev.side.actor()
+    a = await _ready(ev)
+    run = await ev.svc.start(owner, a.id, draft=FORM, base="draft")
+    probe = Probe()
+
+    async def cancel(asked: int) -> None:
+        if asked == 2 * len(CASES) - 1:
+            await ev.svc.cancel(owner, a.id, run.id)
+    probe.before = cancel
+    await _runner(side, probe).execute(side.acme, run.id)
+    assert [(r.status, r.done) for r in await _arms(side, run.id)] == [(RunStatus.CANCELLED, len(CASES))] * 2
+
+
 async def test_fatal_error_and_abort_end_both(ev):  # noqa: F811
     side, owner, s = ev.side, ev.side.actor(), ev.svc
     a = await _ready(ev)
@@ -200,7 +215,7 @@ async def test_estimate_from_finished_runs(ev):  # noqa: F811
     assert await _runner(side, Probe()).execute(side.acme, run.id) is RunStatus.DONE
     async with side.scope(side.acme) as uow:
         job, = await uow.evals.job_costs(a.id, 5)                                     # iki kol tek koşu
-        assert (job.answers, sorted(job.tokens)) == (4, [100] * 4) and job.wall_ms >= 0
+        assert (job.answers, job.mean_tokens) == (4, 100) and job.wall_ms > 0
     found = await s.estimate(owner, a.id, 3)
     assert (found.questions, found.tokens, found.runs_left) == (2, 1200, 8)           # 100 × 2 soru × 3 tekrar × 2
     await _fails(s.estimate(side.actor(role=Role.MEMBER), a.id, 1), ("forbidden", 403))

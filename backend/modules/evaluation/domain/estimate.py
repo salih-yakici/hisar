@@ -11,19 +11,17 @@ RECENT_JOBS = 5                           # kaç koşuya bakılır (yan yana ko�
 
 @dataclass(frozen=True)
 class JobCost:
-    """Biten bir koşunun ölçüleri: baştan sona süresi ve cevap başına değerler."""
-    wall_ms: int
+    """Biten bir koşunun ölçüleri."""
+    wall_ms: int                          # baştan sona; yargıcın süresi dahil
     answers: int
-    durations: Sequence[int]
-    tokens: Sequence[int]
+    mean_tokens: float | None             # cevap başına ortalama; hiçbir cevapta token yazılı değilse None
 
 
 def estimate_costs(jobs: Sequence[JobCost], questions: int, repeats: int) -> tuple[int | None, int | None]:
-    """(süre ms, token); geçmişte ölçü yoksa None. Yargıcın süresi koşunun toplamından gelir: cevap süreleri çıkınca
-    kalan. Yargıcın tokeni kaydedilmiyor, tahminde yok."""
+    """(süre ms, token); geçmişte ölçü yoksa None. Koşu içinde ortalama alınır (toplam, uzun cevapları da taşır),
+    koşular arasında ortanca (tek sapan koşu tahmini bozmaz). Yargıcın tokeni kaydedilmiyor, tahminde yok."""
     answers = questions * repeats * ARMS
-    durations = [d for j in jobs for d in j.durations]
-    tokens = [t for j in jobs for t in j.tokens]
-    rest = [max(0, j.wall_ms - sum(j.durations)) / j.answers for j in jobs if j.answers]
-    return (round((median(durations) + median(rest)) * answers) if durations else None,
+    durations = [j.wall_ms / j.answers for j in jobs if j.wall_ms and j.answers]
+    tokens = [j.mean_tokens for j in jobs if j.mean_tokens is not None]
+    return (round(median(durations) * answers) if durations else None,
             round(median(tokens) * answers) if tokens else None)

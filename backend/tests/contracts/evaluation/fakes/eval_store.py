@@ -106,8 +106,8 @@ class FakeEvalStore:
         for form in sorted(forms, key=lambda r: r.finished_at, reverse=True)[:limit]:
             rows = [x for arm in await self.run_group(form.id) for x in await self.results(arm.id)]
             wall = (form.finished_at - (form.started_at or form.finished_at)).total_seconds()
-            jobs.append(JobCost(round(wall * 1000), len(rows), [r.duration_ms for r in rows if r.duration_ms],
-                                [r.tokens for r in rows if r.tokens]))
+            tokens = [r.tokens for r in rows if r.tokens]
+            jobs.append(JobCost(round(wall * 1000), len(rows), sum(tokens) / len(tokens) if tokens else None))
         return jobs
 
     async def active_run(self, assistant_id):

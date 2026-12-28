@@ -179,13 +179,12 @@ class PgEvalStore:
         rows = await self._s.execute(text("""
             SELECT max(extract(epoch FROM r.finished_at - r.started_at) * 1000)::bigint AS wall_ms,
                    count(e.position) AS answers,
-                   COALESCE(array_agg(e.duration_ms) FILTER (WHERE e.duration_ms > 0), '{}') AS durations,
-                   COALESCE(array_agg(e.tokens) FILTER (WHERE e.tokens > 0), '{}') AS tokens
+                   (avg(e.tokens) FILTER (WHERE e.tokens > 0))::float8 AS mean_tokens
               FROM eval_runs r LEFT JOIN eval_results e ON e.tenant_id = r.tenant_id AND e.run_id = r.id
              WHERE r.tenant_id = :t AND r.assistant_id = :a AND r.status = 'done'
              GROUP BY COALESCE(r.base_for_run_id, r.id)
              ORDER BY max(r.finished_at) DESC NULLS LAST LIMIT :n"""), {"t": self._t, "a": assistant_id, "n": limit})
-        return [JobCost(r.wall_ms or 0, r.answers, r.durations, r.tokens) for r in rows]
+        return [JobCost(r.wall_ms or 0, r.answers, r.mean_tokens) for r in rows]
 
     async def runs(self, assistant_id: UUID, limit: int) -> list[EvalRun]:
         rows = await self._s.execute(text(f"""

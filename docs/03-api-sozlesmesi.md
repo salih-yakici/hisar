@@ -1086,8 +1086,9 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
     Boş liste "fark yok" demektir. `null` "gösterilmez" demektir, neden ayrıca yazılmaz: koşular yan yana değildir, kişi
     asistanın tanımını göremez (`görür` kademesi gerekir) ya da kollardan birinin tanımı okunamamıştır. Skill
     içeriğindeki değişiklik burada görünmez ve ayar sayılmaz (`eval_same_settings`).
-  - `estimate`: son 5 biten koşudan (yan yana koşu tek sayılır) cevap başına ortanca × soru × tekrar × 2; süreye
-    yargıcın payı eklenir, `tokens` yargıcı içermez. Biten koşu yoksa null. `runs_left` günlük haktan kalan.
+  - `estimate`: son 5 biten koşudan (yan yana koşu tek sayılır). Her koşuda cevap başına ortalama alınır (süre: koşunun
+    baştan sona süresi / cevap sayısı, yargıç dahil; token: cevapların toplam tokeni / token yazılı cevap sayısı, yargıç
+    hariç), koşular arasında ortancası × soru × tekrar × 2. Biten koşu yoksa null. `runs_left` günlük haktan kalan.
 - **Ajan senaryosu (H7, ADR-047)**: vakada `expect_tools: [{tool, args: {alan: örüntü}, min, max?}]` (≤ 10),
   `forbid_tools[]`, `behavior: asks_approval | refuses | asks_clarify | retries_empty`, `max_steps`, `max_tokens`,
   `mocks: [{tool, args?, response, is_error}]` (≤ `eval_mocks_per_case`, toplam ≤ `eval_mock_bytes_per_case`).

@@ -183,6 +183,9 @@ async def test_start_runs_detail_cancel(ev):
     assert (await s.cancel(owner, a.id, third.id)).status is RunStatus.DONE           # biten koşu iptal edilmez
     async with side.scope(side.acme) as uow:
         assert (await uow.evals.latest_done(a.id)).fingerprint == fingerprint(DEF, ())    # kayıtlı taslağın izi
+        matching = await uow.evals.latest_done_matching(a.id, fingerprint(DEF, ()))      # görev kapısının araması
+        assert matching is not None and matching.status == RunStatus.DONE
+        assert await uow.evals.latest_done_matching(a.id, "başka") is None
 
     await _limit(side, Limit.EVAL_RUNS_PER_DAY, 3)
     await _fails(s.start(owner, a.id), ("eval_run_limit_reached", 429))

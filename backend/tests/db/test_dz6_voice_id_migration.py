@@ -8,6 +8,7 @@ silinir."""
 import json
 import subprocess
 import uuid
+from typing import NamedTuple
 
 import pytest
 from sqlalchemy import text
@@ -15,9 +16,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
-from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.platform.contract import digest
-from modules.studio.adapters.pg_assistants import PgAssistantRepository
 from modules.studio.contract import Definition, fingerprint
 from modules.voice.contract import DEFAULT_VOICE
 from tests.fixtures.db import BACKEND, _alembic, _url, restore_head
@@ -155,14 +154,35 @@ async def _cleanup(engine, tenant) -> None:
                                "(SELECT id FROM assistants WHERE tenant_id = :t)")
 
 
-async def _record(engine, tenant, assistant):
-    async with tenant_session(async_sessionmaker(engine), tenant) as s:
-        return await PgAssistantRepository(s, tenant).get(assistant)
+class _Record(NamedTuple):
+    """Göçten sonraki asistan. Depolar değil bu testin SQL'i okur: şema 0111'dedir, bugünkü depo sorgusu sonraki
+    göçlerin sütunlarını ister."""
+    definition: Definition
+    draft_fingerprint: str
+    published_fingerprint: str
+
+    @property
+    def has_unpublished_changes(self) -> bool:
+        return self.published_fingerprint != self.draft_fingerprint
 
 
-async def _gate_run(engine, tenant, assistant, published: str):
-    async with tenant_session(async_sessionmaker(engine), tenant) as s:
-        return await PgEvalStore(s, tenant).latest_done_matching(assistant, published)
+async def _record(engine, tenant, assistant) -> _Record:
+    [row] = await _run(engine, tenant, """
+        SELECT a.definition, v.fingerprint, ARRAY(SELECT collection_id FROM assistant_collections c
+                                                   WHERE c.tenant_id = :t AND c.assistant_id = a.id) AS collections
+          FROM assistants a JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
+                                                     AND v.version = a.published_version
+         WHERE a.tenant_id = :t AND a.id = :a""", a=assistant)
+    definition = Definition.from_dict(row.definition)
+    return _Record(definition, fingerprint(definition, row.collections), row.fingerprint)
+
+
+async def _gate_run(engine, tenant, assistant, published: str) -> uuid.UUID | None:
+    """Görev kapısının araması: yayındaki sürümün özetiyle biten son koşu."""
+    rows = await _run(engine, tenant, """SELECT id FROM eval_runs WHERE tenant_id = :t AND assistant_id = :a
+                      AND status = 'done' AND fingerprint = :f ORDER BY finished_at DESC NULLS LAST LIMIT 1""",
+                      a=assistant, f=published)
+    return rows[0].id if rows else None
 
 
 async def test_voice_id_and_dependent_prints_migrated_and_downgraded(migrated, owner_engine, app_engine, tenants):
@@ -190,10 +210,9 @@ async def test_voice_id_and_dependent_prints_migrated_and_downgraded(migrated, o
             assert not a.has_unpublished_changes and not b.has_unpublished_changes                       # (i)
             assert not c.has_unpublished_changes and c.definition.voice.voice == CUSTOM
             assert d.published_fingerprint == STALE and d.has_unpublished_changes                         # (iv)
-            run = await _gate_run(app_engine, tenant, ids["voiced"], a.published_fingerprint)             # (ii)
-            assert run is not None and run.id == s["run"]
+            assert await _gate_run(app_engine, tenant, ids["voiced"], a.published_fingerprint) == s["run"]     # (ii)
             alone = await _gate_run(app_engine, tenant, ids["keyless"], b.published_fingerprint)       # (ii)
-            assert alone is not None and alone.id == s["run_without_draft"] and after["runs"][1][0] is None
+            assert alone == s["run_without_draft"] and after["runs"][1][0] is None
             draft = json.loads(after["runs"][0][0])                                                      # (v)
             assert draft["definition"]["voice"]["voice"] == DEFAULT_VOICE
             assert after["runs"][0][1] == fingerprint(Definition.from_dict(draft["definition"]), [s["collection"]])
