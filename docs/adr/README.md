@@ -1857,8 +1857,8 @@ olarak duruyor" cümlesi geçersizdir.
 **Ek düzeltmesi (AHD2, 2026-12-28, ADR-111 Ek 1).** Yerleşik genel asistanın temel talimatında kimlik, üslup, dil ve
 davranış öğüdü yoktur; kimliği kurum yazar. Kalan: belge yoksa "erişimin yok" olgusu, belge varsa `[n]` atıf biçimi,
 bellek açıksa notların kurum bilgisi kaynağı olmadığı. Madde 2'deki "kuruma özgü bilgiyi bilmediğini söyler" ile GY
-ekindeki "talimat kuruma özgü soruda önce aramayı ister" geçersizdir; ne zaman aranacağı aracın tarifindedir. Yanlış
-bilgi riski için talimatta yalnız ortak "uydurma" kuralı kalır.
+ekindeki "talimat kuruma özgü soruda önce aramayı ister" geçersizdir; ne zaman aranacağı aracın tarifindedir.
+"Uydurma" kuralı kurumun talimat alanındaki varsayılan metindedir; kurum değiştirebilir ya da silebilir.
 
 ## ADR-038 — Sohbete dosya ekleme; memnuniyet her asistanda
 
@@ -6765,8 +6765,10 @@ asistan talimatında ve olgudan gösterimde aranır; kelime kalıbı ve cevap si
 **Ek 1 (AHD2, 2026-12-28).** TL: "Birşey ölçemeyeceğim . Bu yamaları ölçtükçe ekledin zaten . Pratik ne ise ona göre
 bunları da kaldır". Harness'ın sabit metinlerinden genel öğütler, vaka cümleleri ve tekrarlar kalkar; araç tarifi,
 olgu satırı, görev tarifi, dış içerik uyarısı, sır ve kişisel veri yasağı, yazma sonucu bildirimi ve mühürlü asistan
-kuralları kalır. Platform asistana kimlik, üslup ve dil yazmaz; TL: "Asistan kimliğini kurum özelinde kurum belirler
-böyle talimatlara gerek yok". Uydurmama talimatı `system.md`'de tek cümledir (madde 4'ün dayanağı).
+kuralları kalır. Platform koda kimlik, üslup ve dil yazmaz; kurumun değiştirebildiği talimat alanındaki varsayılan
+metin bu kuralın dışındadır. TL: "Asistan kimliğini kurum özelinde kurum belirler böyle talimatlara gerek yok".
+Uydurmama talimatı da kodda durmaz: genel asistanın ve yeni asistanın talimat alanında, kurumun değiştirip silebildiği
+varsayılan metindir (madde 4'ün dayanağı).
 
 Ölçüm şartı kalkar: Ç8'in "önce ölçülür" ve "güncellemeden hemen sonra ölçülür" cümleleri, §15 madde 40 b ve AHD
 planının güncelleme sonrası ölçümleri (519 + 360 koşu, belge asistanı kolu, atıf ölçüsü, `make eval-harness`) ile
