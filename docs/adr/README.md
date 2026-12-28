@@ -2139,6 +2139,11 @@ tekrar 409.
 **Ek (H9, ADR-049).** `PolicyHook` kancası kurum kurallarıyla doldu: bağlı sistem çağrısından önce kurallar
 değerlendirilir; `deny` aracı çalıştırmaz, `approve` onay akışını zorunlu kılar. Yalnızca daraltır.
 
+**Ek (KGD, 2026-12-28, TL: "maket uygun devam et"; plan `docs/planlar/KGD.md` sürüm 1 @ 6d45ca4d).** Form taslağında
+yazma yasağı kökle sınırlı değildir: alt görev, plan adımı, alt asistan ve tarayıcının yazan araçları da yazma
+önermez; değerlendirme kanalında hepsi kuru kalır. Taslakta asistan belleği ve güvenilmeyen içerik sonrası kişisel not
+kartı açılmaz, not onaysız da yazılmaz. Taslak koşusu onay kararı almaz.
+
 ## ADR-045 — Skill deposu: biçim ve görev skill'leri, aşamalı yükleme, kurum skill'i
 
 > **Kısmen geçersiz — ANAYASA §14, ADR-055.** Madde 3'teki "çerçeve araçlarını izin listesiyle kapalı tut, `SkillsMiddleware` yerine kendi aracımız" kısmı §6.1 Ç1–Ç2 ile geçersizdir; harness taşınırken çerçevenin skill ara katmanı değerlendirilir.
@@ -2420,6 +2425,12 @@ kanalında kaydedilir; değerlendirmede iki tur — önce `allow` / `approve` / 
 `approve` eşleştiyse o geçerlidir; ancak sonra `auto`. Yani bir `auto` kuralı, sırası ne olursa olsun, bir `deny` ya da
 `approve` kuralını aşamaz. Onayı kaldırması ayrıca kademe 3 görevini (dört göz + ölçüm + kullanıcı kimliği) ister.
 
+**Ek (KGD, 2026-12-28, TL: "maket uygun devam et"; plan `docs/planlar/KGD.md` sürüm 1 @ 6d45ca4d).** Kaydedilmemiş
+ayarla denemede asistana özel kural, denenen kayıtlı asistanın adıyla eşleşir; ad portal-api'nin kaydından gelir ve
+yalnız kural eşleştirmede kullanılır. Alt asistana kendi kuralı uygulanır. Asistana özel kural kesin sınır değildir:
+taslakla deneme izni olan kişi tanımı adsız ya da başka asistanın adıyla deneyebilir. Kesin yasak bütün asistanlara
+yazılır.
+
 ## ADR-050 — Güvenilirlik ve gözlem: boş cevap koruması, yedek model, içeriksiz koşu izi
 
 **Sorun.** Yerel küçük modelde ajan ara sıra **adımsız boş cevap** döndürüyordu; çalıştırma yine `answered` /
@@ -2642,6 +2653,11 @@ yalnızca etkileşimli portal sohbetinde, kök çalıştırmada). Ağ genel sohb
 
 **Ek (DAK, 2026-12-28, TL: "başla uygundur."; plan `docs/planlar/DAK.md` sürüm 1 @ ad22ddbd).** Değerlendirme kanalında
 (kayıt kipi dahil) `code_network` açık olsa da oturum ağsız açılır: değerlendirme yalnız ölçer (DAK).
+
+**Ek (KGD, 2026-12-28, TL: "maket uygun devam et"; plan `docs/planlar/KGD.md` sürüm 1 @ 6d45ca4d).** Pencere
+önizlemesinde `code_network` açık olsa da kod oturumu ağsız açılır. Kayıtlı alan listesi oturuma kesilmeden gider:
+`sandbox_domains_per_tenant` yalnız yeni kaydı durdurur; sınır düşürülürse eski engeller ve izinli adlar geçerli
+kalır. 1024 deseni aşan listede oturum açılmaz.
 
 ## ADR-054 — Alt asistan: onaylı yazma, derinlik 2, paralel
 
