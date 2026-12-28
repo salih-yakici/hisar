@@ -22,6 +22,7 @@ from modules.evaluation.contract import (
     EVAL_WORKFLOW,
     TARGETS,
     AssistantProbe,
+    Comparison,
     EvalAssistant,
     EvalCase,
     EvalRun,
@@ -32,6 +33,7 @@ from modules.evaluation.contract import (
     RunStatus,
 )
 from modules.evaluation.domain.cases import AgentRules, clean_cases
+from modules.evaluation.domain.comparison import Arm, compare
 from modules.evaluation.domain.suggest import (
     SUGGEST_FLOOR_CHARS,
     SUGGEST_MIN_CHARS,
@@ -199,23 +201,42 @@ class EvaluationService:
         actor.require(Perm.EVALUATION_VIEW)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, actor, assistant_id)
-            run = await unit.evals.run(run_id)
-            if run is None or run.assistant_id != assistant_id:
-                raise AppError("not_found", 404, "Değerlendirme bulunamadı")
+            run = _own_run(await unit.evals.run(run_id), assistant_id)
             return RunDetail(run, await unit.evals.results(run_id))
+
+    async def compare(self, actor: Principal, assistant_id: UUID, base_run: UUID, other_run: UUID) -> Comparison:
+        actor.require(Perm.EVALUATION_VIEW)
+        async with self._scope(actor.tenant_id) as unit:
+            await _assistant(unit, actor, assistant_id)
+            base = _own_run(await unit.evals.run(base_run), assistant_id)
+            other = _own_run(await unit.evals.run(other_run), assistant_id)
+            if base.id == other.id:
+                raise AppError("eval_compare_same_run", 422, "Karşılaştırmak için iki farklı koşu seç")
+            if any(r.status is not RunStatus.DONE for r in (base, other)):
+                raise AppError("eval_run_not_done", 409, "Yalnızca biten değerlendirmeler karşılaştırılır")
+            arms = [Arm(await unit.evals.run_cases(r.id), await unit.evals.results(r.id), r.repeats)
+                    for r in (base, other)]
+        # Aşama 1: iki koşu hep ayrı zamanda yapılır, süreye karar verilmez
+        return compare(*arms, same_settings=base.fingerprint is not None and base.fingerprint == other.fingerprint,
+                       side_by_side=False)
 
     async def cancel(self, actor: Principal, assistant_id: UUID, run_id: UUID) -> EvalRun:
         actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, actor, assistant_id)
-            run = await unit.evals.run(run_id, lock=True)
-            if run is None or run.assistant_id != assistant_id:
-                raise AppError("not_found", 404, "Değerlendirme bulunamadı")
+            run = _own_run(await unit.evals.run(run_id, lock=True), assistant_id)
             if run.status in ACTIVE:
                 await unit.evals.set_status(run_id, RunStatus.CANCELLED)
             updated = await unit.evals.run(run_id)
         assert updated is not None
         return updated
+
+
+def _own_run(run: EvalRun | None, assistant_id: UUID) -> EvalRun:
+    """Olmayan, başka kurumun ve başka asistanın koşusu aynı 404."""
+    if run is None or run.assistant_id != assistant_id:
+        raise AppError("not_found", 404, "Değerlendirme bulunamadı")
+    return run
 
 
 async def _assistant(unit: EvalUnit, actor: Principal, assistant_id: UUID) -> EvalAssistant:

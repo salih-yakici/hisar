@@ -1021,6 +1021,13 @@ GET    /assistants/{id}/eval/mock-tools       → [{connection, tool, recorded_a
 GET    /assistants/{id}/eval/runs/{run}       → {run, results: [{position, question, expected, refuse, answer,
                                                  verdict, reason, must_include_ok, source_ok, refuse_ok, passed,
                                                  sources[], duration_ms, attempt, problems[]}]} (soru, deneme sırasıyla)
+GET    /assistants/{id}/eval/compare?base=&other=  (`evaluation.view`) → biten iki koşu, soru başına (IAK):
+                                                 {same_settings, side_by_side, repeats, repeats_differ, min_questions,
+                                                 unanswered_base, unanswered_other,
+                                                 excluded: {changed, only_base, only_other, no_answer},
+                                                 criteria: [{criterion, decision, reason, questions, base, other,
+                                                 base_higher, other_higher, equal}],
+                                                 questions: [{position, question, checks, overall}]}
 POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan iptal olur)
 ```
 
@@ -1047,7 +1054,21 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
   kontroller (ifadeler, kaynağa atıf, "bulunamadı"). Geçme: `correct` ve kesin kontrollerin hiçbiri başarısız
   değil; "cevabı yok" sorusunda "bulunamadı" demiş olmak. Asistan ya da yargıç cevap veremezse `error`
   (koşu sürer); asistan silindi / kurum askıda / taslak geçersizse koşu `failed`.
+  `duration_ms` yalnızca cevap alınan denemenin süresidir; dakikalık sınır beklemesi girmez.
 - Sonuç yalnızca bilgi verir; asistan kaydını engellemez.
+- **Karşılaştırma (IAK, ADR-024 eki 1)**: `base` eski, `other` yeni koşu. Sorular metinle eşleşir; kimlik ve etiket
+  dışında bir alanı (beklenti, kayıtlı yanıt) değişen soru girmez (`excluded.changed`). İki koldan ortak tekrarların
+  (`repeats`) ikisinde de cevap alınan denemeleri alınır; cevap alınamayan denemeler kol kol sayılır.
+  - `criterion`: `checks` (yazılı kesin kontrollerin hepsi), `overall` (genel puan; yargıç kullanan soru yoksa satır
+    yok), `duration` (ms), `tokens`. `base` / `other` puanda 0–1, süre ve tokenda soru başına ortanca; soru yoksa null.
+  - `decision` yeni koşuya göredir: `better`, `worse`, `unclear` (şanstan ayrılamıyor), `too_small` (süre ve token: soru
+    başına oranın ortancası %5'ten az değişti), `not_decided`. Karar iki yönlü kesin işaret testiyledir (p < 0,05).
+  - `reason` yalnızca `not_decided`'da: `same_settings` (aynı ayar), `judge_unverified` (genel puanda hep),
+    `different_times` (süre; koşular birlikte yapılmadı), `too_many_errors` (denemelerin %10'undan çoğu düştü),
+    `too_few_questions` (`questions` < `min_questions`).
+  - `questions[]` yeni koşunun sırasıyla; `checks` / `overall` `{base, other, trials}` geçen sayısı ya da null.
+  - Olmayan, başka asistanın ya da başka kurumun koşusu aynı 404 `not_found`; `eval_run_not_done`,
+    `eval_compare_same_run`.
 - **Ajan senaryosu (H7, ADR-047)**: vakada `expect_tools: [{tool, args: {alan: örüntü}, min, max?}]` (≤ 10),
   `forbid_tools[]`, `behavior: asks_approval | refuses | asks_clarify | retries_empty`, `max_steps`, `max_tokens`,
   `mocks: [{tool, args?, response, is_error}]` (≤ `eval_mocks_per_case`, toplam ≤ `eval_mock_bytes_per_case`).
@@ -2011,6 +2032,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_set_empty` | 422 | Değerlendirme seti boşken koşu başlatıldı |
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |
 | `eval_run_limit_reached` | 429 | Kiracının son 24 saatteki koşu sınırı (`eval_runs_per_day`) doldu |
+| `eval_run_not_done` | 409 | Karşılaştırılan koşulardan biri bitmedi (IAK) |
+| `eval_compare_same_run` | 422 | Karşılaştırmada iki koşu da aynı (IAK) |
 | `eval_no_documents` | 422 | Soru önerisi: asistana bağlı koleksiyonda hazır doküman yok |
 | `eval_no_text` | 422 | Soru önerisi: hazır doküman var ama bütün parçaları çok kısa (< 40 karakter; SOS) |
 | `eval_candidate_closed` | 409 | Değerlendirme adayı zaten sete eklendi ya da yoksayıldı (ADR-036) |

@@ -9,6 +9,16 @@
 
 Sözleşme paketi (knowledge, studio gibi; 400 satır sınırı): alt dosyalar aynı kurala tabidir.
 """
+from modules.evaluation.contract.comparison import (
+    Comparison,
+    Criterion,
+    CriterionResult,
+    Decision,
+    ExcludedQuestions,
+    PassCount,
+    QuestionComparison,
+    UndecidedReason,
+)
 from modules.evaluation.contract.core import (
     ACTIVE,
     BEHAVIORS,
@@ -64,6 +74,14 @@ __all__ = [
     "TARGETS",
     "TYPE_PREFIXES",
     "WORKFLOW_CLASSES",
+    "Comparison",
+    "Criterion",
+    "CriterionResult",
+    "Decision",
+    "ExcludedQuestions",
+    "PassCount",
+    "QuestionComparison",
+    "UndecidedReason",
     "AssistantFacts",
     "AssistantProbe",
     "CaseResult",

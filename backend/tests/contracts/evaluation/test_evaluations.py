@@ -23,6 +23,9 @@ Kullanıcı tarafı — portalın Değerlendirme ekranı (studio) ve işçideki 
   yoksa `forbidden` 403, koşu açılmaz, denetime ve kuyruğa bir şey girmez; test / üretim hedefinde taslak yok
   sayılır, izin aranmaz;
 - koşular en yeni önce; ayrıntı ve iptal yalnızca o asistanın koşusunda (`not_found` 404), biten koşu iptal edilmez;
+- karşılaştırma (IAK) biten iki farklı koşuyla: aynı koşu `eval_compare_same_run` 422, bitmemiş koşu
+  `eval_run_not_done` 409; olmayan, başka asistanın ve başka kurumun koşusu hangi parametrede olursa olsun aynı
+  `not_found` 404; süreye karar verilmez, aynı ayarda (parmak izi) hiç karar verilmez;
 - kayıt kipi soruyu bir kez çalıştırır, okunan yanıtlardan senaryo önerir (KAYDETMEZ), araç şemalarını saklar
   (bağlantı ve araç adına göre sıralı);
 - izin: görüntüleme / yönetim modül izni (`forbidden` 403); olmayan ya da başka kurumun asistanı `assistant_not_found` 404.
@@ -42,7 +45,19 @@ from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from modules.conversations.contract import ChatAnswer, ChatUsage
 from modules.evaluation.adapters.spreadsheet_case_importer import SpreadsheetCaseImporter
-from modules.evaluation.contract import EVAL_WORKFLOW, EvalCase, Evaluations, RunStatus, ToolExpectation
+from modules.evaluation.contract import (
+    EVAL_WORKFLOW,
+    CaseResult,
+    Criterion,
+    Decision,
+    EvalCase,
+    Evaluations,
+    MockSpec,
+    RunStatus,
+    ToolExpectation,
+    UndecidedReason,
+    Verdict,
+)
 from modules.evaluation.services.evaluation_service import EvaluationService
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.studio.adapters.assistant_facts import AssistantFactsAdapter
@@ -172,6 +187,51 @@ async def test_start_runs_detail_cancel(ev):
     await _limit(side, Limit.EVAL_RUNS_PER_DAY, 3)
     await _fails(s.start(owner, a.id), ("eval_run_limit_reached", 429))
     assert [r.id for r in await s.runs(owner, b.id)] == [second.id]
+
+
+async def _finished(ev, tenant, assistant, *, ok: bool, draft=None):
+    """Biten koşu: her soruda bütün kesin kontroller geçti ya da kaldı."""
+    run = await ev.svc.start(ev.side.actor(tenant), assistant.id, draft=draft)
+    async with ev.side.scope(tenant) as uow:
+        for i, c in enumerate(await uow.evals.run_cases(run.id)):
+            await uow.evals.add_result(run.id, CaseResult(
+                i, c.id, c.question, c.expected, c.refuse, "cevap", Verdict.CORRECT if ok else Verdict.INCORRECT, "",
+                ok, None, None, ok, duration_ms=1000, tokens=500))
+        await uow.evals.set_status(run.id, RunStatus.DONE)
+    return run
+
+
+async def test_compare_two_finished_runs(ev):
+    side, m = ev.side, ev.made
+    s: Evaluations = ev.svc
+    owner = side.actor()
+    a, b, foreign = await m.new(), await m.new(), await m.new(side.globex)
+    cases = [EvalCase(f"Soru {i}?", "x", ("ifade",), mocks=(MockSpec("crm", "yanıt", {"q": "Ada"}),))
+             for i in range(8)]
+    for tenant, assistant in ((side.acme, a), (side.acme, b), (side.globex, foreign)):
+        await s.replace_cases(side.actor(tenant), assistant.id, cases)
+    old = await _finished(ev, side.acme, a, ok=False)
+    again = await _finished(ev, side.acme, a, ok=True)
+    new = await _finished(ev, side.acme, a, ok=True, draft=(Definition("strong", "Başka", ()), []))
+    others = [await _finished(ev, side.acme, b, ok=True), await _finished(ev, side.globex, foreign, ok=True)]
+
+    c = await s.compare(owner, a.id, old.id, new.id)
+    rows = {r.criterion: r for r in c.criteria}
+    assert (c.same_settings, c.side_by_side, c.repeats, len(c.questions)) == (False, False, 1, 8)
+    assert (rows[Criterion.CHECKS].decision, rows[Criterion.CHECKS].other_higher) == (Decision.BETTER, 8)
+    assert rows[Criterion.DURATION].reason is UndecidedReason.DIFFERENT_TIMES
+    same = await s.compare(owner, a.id, old.id, again.id)
+    assert same.same_settings and {r.decision for r in same.criteria} == {Decision.NOT_DECIDED}
+
+    active = await s.start(owner, a.id)
+    for x, y in ((old.id, active.id), (active.id, old.id)):
+        await _fails(s.compare(owner, a.id, x, y), ("eval_run_not_done", 409))
+    await _fails(s.compare(owner, a.id, old.id, old.id), ("eval_compare_same_run", 422))
+    for missing in (*(r.id for r in others), uuid4()):                # başka asistan, başka kurum, olmayan
+        for x, y in ((old.id, missing), (missing, old.id), (missing, missing)):
+            await _fails(s.compare(owner, a.id, x, y), ("not_found", 404))
+    await _fails(s.compare(side.actor(role=Role.MEMBER), a.id, old.id, new.id), ("forbidden", 403))
+    await _fails(s.compare(owner, foreign.id, old.id, new.id), ("assistant_not_found", 404))
 
 
 async def test_start_guard_off_draft_requires_assistant_permission(ev):

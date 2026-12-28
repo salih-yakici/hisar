@@ -28,7 +28,7 @@ from modules.evaluation.contract import (
 from modules.evaluation.domain.cases import clean_cases, norm
 
 _RUN_COLUMNS = """id, assistant_id, status, draft, actor, total, done, passed, partial, failed, error,
-                  created_at, started_at, finished_at, target, version, repeats"""
+                  created_at, started_at, finished_at, target, version, repeats, fingerprint"""
 # DG: denemelerinde hem geçen hem kalan soru (kilitli okumada sorgulanmaz: toplama FOR UPDATE ile kullanılamaz)
 _UNSTABLE = """, (SELECT count(*) FROM (SELECT 1 FROM eval_results er
                                        WHERE er.tenant_id = eval_runs.tenant_id AND er.run_id = eval_runs.id
@@ -66,7 +66,7 @@ def _run(r: Row[Any]) -> EvalRun:
                      UUID(a["user_id"]) if a.get("user_id") else None)
     return EvalRun(r.id, r.assistant_id, RunStatus(r.status), r.draft, actor, r.total, r.done, r.passed, r.partial,
                    r.failed, r.error, r.created_at, r.started_at, r.finished_at, EvalTarget(r.target), r.version,
-                   r.repeats, getattr(r, "unstable", 0) or 0)
+                   r.repeats, getattr(r, "unstable", 0) or 0, r.fingerprint)
 
 
 class PgEvalStore:

@@ -49,7 +49,7 @@ class FakeEvalStore:
     async def create_run(self, assistant_id, actor, cases, draft, fingerprint=None, target="draft", version=None,
                          repeats=1):
         run = EvalRun(uuid4(), assistant_id, RunStatus.QUEUED, draft, actor, len(cases) * repeats,
-                      created_at=datetime.now(UTC), target=target, version=version, repeats=repeats)
+                      created_at=datetime.now(UTC), target=target, version=version, repeats=repeats, fingerprint=fingerprint)
         self._w.eval_runs[run.id] = (self._t, run, list(cases))
         self._w.__dict__.setdefault("eval_fingerprints", {})[run.id] = fingerprint
         return run.id

@@ -1,4 +1,5 @@
 """HTTP sözleşmesi: asistan değerlendirmesi (ADR-024, docs/03 › Değerlendirme) + işçideki çalıştırıcı."""
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
@@ -120,13 +121,15 @@ async def test_run_executes_scores_and_reports(client, idp, world, gateway, assi
 
 
 async def test_draft_run_rate_limit_retry_cancel_and_daily_limit(client, idp, world, gateway, assistants, chat_keys,
-                                                                 limiter):
+                                                                 limiter, monkeypatch):
     t, a = await _ready(client, idp, world)
     base = f"/assistants/{a['id']}/eval/runs"
     draft = {"definition": {**a["definition"], "temperature": 0.9}, "collection_ids": []}
     run = (await client.post(base, json={"draft": draft}, headers=CSRF)).json()
     assert run["draft"] is True
     runner, sleeps = _runner(world, gateway, assistants, chat_keys, limiter)
+    # Saat yalnızca beklemeyle ilerler
+    monkeypatch.setattr("modules.evaluation.services.runner.time", SimpleNamespace(monotonic=lambda: sum(sleeps)))
     limiter.counts[f"agent:{t.id}"] = 30                       # dakikalık sınır dolu: bekleyip yeniden dener
 
     original = limiter.hit
@@ -138,6 +141,8 @@ async def test_draft_run_rate_limit_retry_cancel_and_daily_limit(client, idp, wo
     limiter.hit = hit
     assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
     assert sleeps == [15.0]                                      # bir kez bekledi
+    durations = [r["duration_ms"] for r in (await client.get(f"{base}/{run['id']}")).json()["results"]]
+    assert durations == [0, 0, 0]                                # bekleme cevabın süresi değil
     assert any(c["metadata"].get("draft", {}).get("definition", {}).get("temperature") == 0.9 for c in assistants.calls)
 
     second = (await client.post(base, json={}, headers=CSRF)).json()
@@ -253,3 +258,35 @@ async def test_repeated_run_scores_every_attempt_and_limits_repeats(client, idp,
     assert detail["run"]["done"] == 6
     assert [(r["position"], r["attempt"]) for r in detail["results"]] == [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)]
     assert all(r["problems"] == [] for r in detail["results"])
+
+
+async def test_compare_endpoint_returns_every_row(client, idp, world, gateway, assistants, chat_keys, limiter):
+    t, a = await _ready(client, idp, world)
+    base = f"/assistants/{a['id']}/eval"
+    runner, _ = _runner(world, gateway, assistants, chat_keys, limiter)
+    ids = []
+    for repeats in (1, 2):
+        assistants.judge_replies = ['{"verdict": "correct", "reason": "Doğru."}'] * 6
+        run = (await client.post(f"{base}/runs", json={"repeats": repeats}, headers=CSRF)).json()
+        assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
+        ids.append(run["id"])
+    r = await client.get(f"{base}/compare", params={"base": ids[0], "other": ids[1]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["same_settings"], body["side_by_side"], body["repeats"], body["repeats_differ"],
+            body["min_questions"]) == (True, False, 1, True, 6)
+    assert body["excluded"] == {"changed": 0, "only_base": 0, "only_other": 0, "no_answer": 0}
+    assert [(c["criterion"], c["decision"], c["reason"], c["questions"]) for c in body["criteria"]] == [
+        ("checks", "not_decided", "same_settings", 2), ("overall", "not_decided", "judge_unverified", 3),
+        ("duration", "not_decided", "same_settings", 3), ("tokens", "not_decided", "same_settings", 3)]
+    assert body["questions"][0] == {"position": 0, "question": "Yıllık izin kaç gün?",
+                                    "checks": {"base": 1, "other": 1, "trials": 1},
+                                    "overall": {"base": 1, "other": 1, "trials": 1}}
+    assert body["questions"][2]["checks"] is None                       # yalnızca beklenen cevabı olan soru
+    assert (await client.get(f"{base}/compare", params={"base": ids[0]})).status_code == 422
+    r = await client.get(f"{base}/compare", params={"base": ids[0], "other": ids[0]})
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "eval_compare_same_run")
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye"))
+    r = await client.get(f"{base}/compare", params={"base": ids[0], "other": ids[1]})
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")

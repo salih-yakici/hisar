@@ -523,6 +523,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/eval/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare
+         * @description Biten iki koşuyu soru başına karşılaştırır (IAK): `base` eski, `other` yeni.
+         */
+        get: operations["compare_assistants__assistant_id__eval_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/{assistant_id}/eval/mock-tools": {
         parameters: {
             query?: never;
@@ -7090,6 +7110,11 @@ export interface components {
             /** Deleted */
             deleted: number;
         };
+        /**
+         * Criterion
+         * @enum {string}
+         */
+        Criterion: "checks" | "overall" | "duration" | "tokens";
         /** DayOut */
         DayOut: {
             /** Calls */
@@ -7107,6 +7132,12 @@ export interface components {
              */
             left: number;
         };
+        /**
+         * Decision
+         * @description Yeni kolun eskiye göre durumu; süre ve tokenda az olan iyidir.
+         * @enum {string}
+         */
+        Decision: "better" | "worse" | "unclear" | "too_small" | "not_decided";
         /** DefinitionIO */
         DefinitionIO: {
             /** Api Auto Tools */
@@ -7596,6 +7627,57 @@ export interface components {
             /** Cases */
             cases: components["schemas"]["EvalCaseIO"][];
         };
+        /** EvalComparisonOut */
+        EvalComparisonOut: {
+            /** Criteria */
+            criteria: components["schemas"]["EvalCriterionOut"][];
+            excluded: components["schemas"]["EvalExcludedOut"];
+            /** Min Questions */
+            min_questions: number;
+            /** Questions */
+            questions: components["schemas"]["EvalQuestionComparisonOut"][];
+            /** Repeats */
+            repeats: number;
+            /** Repeats Differ */
+            repeats_differ: boolean;
+            /** Same Settings */
+            same_settings: boolean;
+            /** Side By Side */
+            side_by_side: boolean;
+            /** Unanswered Base */
+            unanswered_base: number;
+            /** Unanswered Other */
+            unanswered_other: number;
+        };
+        /** EvalCriterionOut */
+        EvalCriterionOut: {
+            /** Base */
+            base: number | null;
+            /** Base Higher */
+            base_higher: number;
+            criterion: components["schemas"]["Criterion"];
+            decision: components["schemas"]["Decision"];
+            /** Equal */
+            equal: number;
+            /** Other */
+            other: number | null;
+            /** Other Higher */
+            other_higher: number;
+            /** Questions */
+            questions: number;
+            reason: components["schemas"]["UndecidedReason"] | null;
+        };
+        /** EvalExcludedOut */
+        EvalExcludedOut: {
+            /** Changed */
+            changed: number;
+            /** No Answer */
+            no_answer: number;
+            /** Only Base */
+            only_base: number;
+            /** Only Other */
+            only_other: number;
+        };
         /**
          * EvalMockIO
          * @description Kayıtlı bağlı sistem yanıtı: araç, isteğe bağlı argüman örüntüleri, yanıt metni.
@@ -7626,6 +7708,24 @@ export interface components {
             recorded_at: string;
             /** Tool */
             tool: string;
+        };
+        /** EvalPassCountOut */
+        EvalPassCountOut: {
+            /** Base */
+            base: number;
+            /** Other */
+            other: number;
+            /** Trials */
+            trials: number;
+        };
+        /** EvalQuestionComparisonOut */
+        EvalQuestionComparisonOut: {
+            checks: components["schemas"]["EvalPassCountOut"] | null;
+            overall: components["schemas"]["EvalPassCountOut"] | null;
+            /** Position */
+            position: number;
+            /** Question */
+            question: string;
         };
         /**
          * EvalRecordIn
@@ -11620,6 +11720,11 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * UndecidedReason
+         * @enum {string}
+         */
+        UndecidedReason: "same_settings" | "judge_unverified" | "different_times" | "too_many_errors" | "too_few_questions";
         /** UpgradeIn */
         UpgradeIn: {
             /** Config */
@@ -13338,6 +13443,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvalCaseIO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_assistants__assistant_id__eval_compare_get: {
+        parameters: {
+            query: {
+                base: string;
+                other: string;
+            };
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalComparisonOut"];
                 };
             };
             /** @description Validation Error */
@@ -22878,6 +23017,8 @@ export const collectionOutAccessValues: ReadonlyArray<FlattenedDeepRequired<comp
 export const connectionKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectionKind"]> = ["mcp", "api"];
 export const connectionStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectionStatus"]> = ["pending", "approved", "rejected"];
 export const consentStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentStatus"]> = ["pending", "verified", "accepted", "declined", "expired"];
+export const criterionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Criterion"]> = ["checks", "overall", "duration", "tokens"];
+export const decisionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Decision"]> = ["better", "worse", "unclear", "too_small", "not_decided"];
 export const definitionIOApi_writeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DefinitionIO"]["api_write"]> = ["off", "approve", "auto"];
 export const definitionIOOutput_formatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DefinitionIO"]["output_format"]> = ["markdown", "text"];
 export const deliveryStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DeliveryStatus"]> = ["pending", "delivered", "failed"];
@@ -22979,6 +23120,7 @@ export const toolRuleOutEffectValues: ReadonlyArray<FlattenedDeepRequired<compon
 export const toolRuleTestInChannelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ToolRuleTestIn"]["channel"]> = ["portal", "api", "embed", "preview", "eval", "task", "voice"];
 export const toolRuleTestOutEffectAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ToolRuleTestOut"]["effect"]> = ["allow", "approve", "deny", "auto", "second"];
 export const turnOutRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TurnOut"]["role"]> = ["user", "assistant"];
+export const undecidedReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UndecidedReason"]> = ["same_settings", "judge_unverified", "different_times", "too_many_errors", "too_few_questions"];
 export const usageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageKind"]> = ["", "customer", "portal", "embed"];
 export const usageLimitOutGroupValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageLimitOut"]["group"]> = ["user_budget", "platform"];
 export const usageLimitOutSet_byAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageLimitOut"]["set_by"]> = ["tenant", "operator"];

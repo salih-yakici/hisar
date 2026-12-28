@@ -11,6 +11,7 @@ from uuid import UUID
 
 from hisar_core.identity import Principal
 from hisar_core.resource_access import Grants
+from modules.evaluation.contract.comparison import Comparison
 from modules.studio.contract import Definition
 
 BEHAVIORS = ("asks_approval", "refuses", "asks_clarify", "retries_empty")
@@ -120,6 +121,7 @@ class EvalRun:
     version: int | None = None        # test / üretimde çalışan sürüm
     repeats: int = 1                  # DG: set kaç kez koştu (soru başına oran ve kararsızlık)
     unstable: int = 0                 # denemelerinde hem geçen hem kalan soru sayısı
+    fingerprint: str | None = None    # hangi ayarla koştu (yayın kuralları ADR-043, karşılaştırma)
 
 
 @dataclass(frozen=True)
@@ -282,6 +284,10 @@ class Evaluations(Protocol):
     async def runs(self, actor: Principal, assistant_id: UUID) -> list[EvalRun]: ...
 
     async def detail(self, actor: Principal, assistant_id: UUID, run_id: UUID) -> RunDetail: ...
+
+    async def compare(self, actor: Principal, assistant_id: UUID, base_run: UUID, other_run: UUID) -> Comparison:
+        """Biten iki koşu, soru başına (IAK): `base_run` eski, `other_run` yeni kol."""
+        ...
 
     async def cancel(self, actor: Principal, assistant_id: UUID, run_id: UUID) -> EvalRun: ...
 

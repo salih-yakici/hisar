@@ -11,7 +11,7 @@ from apps.portal_api.api.conversations.schemas import (
 )
 from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.api.studio.schemas import AssistantDraftIn
-from modules.evaluation.contract import EvalTarget, RunStatus
+from modules.evaluation.contract import Criterion, Decision, EvalTarget, RunStatus, UndecidedReason
 
 
 # --- asistan değerlendirmesi (ADR-024) ---
@@ -136,6 +136,52 @@ class EvalResultOut(OutModel):
 class EvalRunDetailOut(OutModel):
     run: EvalRunOut
     results: list[EvalResultOut]
+
+
+# --- iki koşunun karşılaştırması (IAK; anlamı `modules/evaluation/contract/comparison.py`) ---
+class EvalCriterionOut(OutModel):
+    criterion: Criterion
+    decision: Decision
+    reason: UndecidedReason | None         # yalnızca `not_decided`
+    questions: int
+    base: float | None                     # puan 0–1, süre ms, token adet
+    other: float | None
+    base_higher: int
+    other_higher: int
+    equal: int
+
+
+class EvalExcludedOut(OutModel):
+    changed: int
+    only_base: int
+    only_other: int
+    no_answer: int
+
+
+class EvalPassCountOut(OutModel):
+    base: int
+    other: int
+    trials: int
+
+
+class EvalQuestionComparisonOut(OutModel):
+    position: int                          # yeni koşudaki sıra
+    question: str
+    checks: EvalPassCountOut | None
+    overall: EvalPassCountOut | None
+
+
+class EvalComparisonOut(OutModel):
+    same_settings: bool
+    side_by_side: bool
+    repeats: int
+    repeats_differ: bool
+    min_questions: int
+    unanswered_base: int
+    unanswered_other: int
+    excluded: EvalExcludedOut
+    criteria: list[EvalCriterionOut]       # genel puan satırı yalnızca yargıçlı soru varsa
+    questions: list[EvalQuestionComparisonOut]
 
 
 class EvalCandidateOut(OutModel):

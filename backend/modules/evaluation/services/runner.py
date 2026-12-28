@@ -72,20 +72,18 @@ class EvalRunner:
     async def _evaluate(self, actor: Principal, assistant_id: UUID, draft: tuple[Definition, list[UUID]] | None,
                         position: int, case: EvalCase, version: int | None = None,
                         tools: list[dict[str, Any]] | None = None) -> CaseResult:
-        started = time.monotonic()
         # Bağlı sistem yanıtları kayıttan (ADR-047): koşu dış sisteme gitmez
         eval_data = {"tools": tools or [],
                      "mocks": [{"tool": m.tool, "args": m.args or None, "response": m.response, "is_error": m.is_error}
                                for m in case.mocks]}
         try:
-            reply = await self._retrying(lambda: self._probe.ask(actor, assistant_id, case.question, draft, version,
-                                                                 eval_data))
+            reply, duration = await self._retrying(
+                lambda: _timed(self._probe.ask(actor, assistant_id, case.question, draft, version, eval_data)))
         except AppError as exc:
             if exc.code in _FATAL:
                 raise
             return _error_result(position, case, f"Asistan cevap veremedi ({exc.code})")
         sources = list(reply.sources)
-        duration = round((time.monotonic() - started) * 1000)
         steps = list(reply.steps)
         agent = agent_checks(case, steps, reply.answer, reply.tokens) if case.agentic or case.mocks else None
         c = checks(case, reply.answer, sources)
@@ -142,6 +140,12 @@ class EvalRunner:
             run = await unit.evals.run(run_id, lock=True)
             if run and run.status in ACTIVE:                 # iptal edildiyse iptal kalır
                 await unit.evals.set_status(run_id, status, error)
+
+
+async def _timed[T](call: Awaitable[T]) -> tuple[T, int]:
+    """Yalnızca bu denemenin süresi (ms): dakikalık sınır beklemesi cevabın süresi değildir."""
+    started = time.monotonic()
+    return await call, round((time.monotonic() - started) * 1000)
 
 
 def _error_result(position: int, case: EvalCase, reason: str) -> CaseResult:

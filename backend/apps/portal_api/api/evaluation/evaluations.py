@@ -11,6 +11,7 @@ from apps.portal_api.api.evaluation.schemas import (
     EvalCandidateOut,
     EvalCaseIO,
     EvalCasesIn,
+    EvalComparisonOut,
     EvalMockToolOut,
     EvalRecordIn,
     EvalRecordOut,
@@ -124,6 +125,13 @@ async def mock_tools(assistant_id: UUID, principal: Principal = Depends(current_
     """Değerlendirmede kullanılan kayıtlı araç şemaları (bağlı sisteme gidilmeden araç listesi)."""
     return [EvalMockToolOut(connection=t["connection"], tool=t["tool"], recorded_at=t["recorded_at"])
             for t in await svc.mock_tools(principal, assistant_id)]
+
+
+@router.get("/compare", response_model=EvalComparisonOut)
+async def compare(assistant_id: UUID, base: UUID, other: UUID, principal: Principal = Depends(current_principal),
+                  svc: Evaluations = Depends(get_evaluation_service)):
+    """Biten iki koşuyu soru başına karşılaştırır (IAK): `base` eski, `other` yeni."""
+    return EvalComparisonOut.of(await svc.compare(principal, assistant_id, base, other))
 
 
 @router.get("/runs/{run_id}", response_model=EvalRunDetailOut)

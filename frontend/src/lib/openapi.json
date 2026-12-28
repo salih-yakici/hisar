@@ -5685,6 +5685,16 @@
         "title": "ConversationsDeletedOut",
         "type": "object"
       },
+      "Criterion": {
+        "enum": [
+          "checks",
+          "overall",
+          "duration",
+          "tokens"
+        ],
+        "title": "Criterion",
+        "type": "string"
+      },
       "DayOut": {
         "properties": {
           "calls": {
@@ -5713,6 +5723,18 @@
         ],
         "title": "DayOut",
         "type": "object"
+      },
+      "Decision": {
+        "description": "Yeni kolun eskiye göre durumu; süre ve tokenda az olan iyidir.",
+        "enum": [
+          "better",
+          "worse",
+          "unclear",
+          "too_small",
+          "not_decided"
+        ],
+        "title": "Decision",
+        "type": "string"
       },
       "DefinitionIO": {
         "properties": {
@@ -7049,6 +7071,168 @@
         "title": "EvalCasesIn",
         "type": "object"
       },
+      "EvalComparisonOut": {
+        "properties": {
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/EvalCriterionOut"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "excluded": {
+            "$ref": "#/components/schemas/EvalExcludedOut"
+          },
+          "min_questions": {
+            "title": "Min Questions",
+            "type": "integer"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/EvalQuestionComparisonOut"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "repeats": {
+            "title": "Repeats",
+            "type": "integer"
+          },
+          "repeats_differ": {
+            "title": "Repeats Differ",
+            "type": "boolean"
+          },
+          "same_settings": {
+            "title": "Same Settings",
+            "type": "boolean"
+          },
+          "side_by_side": {
+            "title": "Side By Side",
+            "type": "boolean"
+          },
+          "unanswered_base": {
+            "title": "Unanswered Base",
+            "type": "integer"
+          },
+          "unanswered_other": {
+            "title": "Unanswered Other",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "same_settings",
+          "side_by_side",
+          "repeats",
+          "repeats_differ",
+          "min_questions",
+          "unanswered_base",
+          "unanswered_other",
+          "excluded",
+          "criteria",
+          "questions"
+        ],
+        "title": "EvalComparisonOut",
+        "type": "object"
+      },
+      "EvalCriterionOut": {
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "base_higher": {
+            "title": "Base Higher",
+            "type": "integer"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/Criterion"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "equal": {
+            "title": "Equal",
+            "type": "integer"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other"
+          },
+          "other_higher": {
+            "title": "Other Higher",
+            "type": "integer"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndecidedReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "criterion",
+          "decision",
+          "reason",
+          "questions",
+          "base",
+          "other",
+          "base_higher",
+          "other_higher",
+          "equal"
+        ],
+        "title": "EvalCriterionOut",
+        "type": "object"
+      },
+      "EvalExcludedOut": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "no_answer": {
+            "title": "No Answer",
+            "type": "integer"
+          },
+          "only_base": {
+            "title": "Only Base",
+            "type": "integer"
+          },
+          "only_other": {
+            "title": "Only Other",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed",
+          "only_base",
+          "only_other",
+          "no_answer"
+        ],
+        "title": "EvalExcludedOut",
+        "type": "object"
+      },
       "EvalMockIO": {
         "description": "Kayıtlı bağlı sistem yanıtı: araç, isteğe bağlı argüman örüntüleri, yanıt metni.",
         "properties": {
@@ -7105,6 +7289,69 @@
           "recorded_at"
         ],
         "title": "EvalMockToolOut",
+        "type": "object"
+      },
+      "EvalPassCountOut": {
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "integer"
+          },
+          "other": {
+            "title": "Other",
+            "type": "integer"
+          },
+          "trials": {
+            "title": "Trials",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "base",
+          "other",
+          "trials"
+        ],
+        "title": "EvalPassCountOut",
+        "type": "object"
+      },
+      "EvalQuestionComparisonOut": {
+        "properties": {
+          "checks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvalPassCountOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvalPassCountOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "question",
+          "checks",
+          "overall"
+        ],
+        "title": "EvalQuestionComparisonOut",
         "type": "object"
       },
       "EvalRecordIn": {
@@ -17635,6 +17882,17 @@
         "title": "TurnOut",
         "type": "object"
       },
+      "UndecidedReason": {
+        "enum": [
+          "same_settings",
+          "judge_unverified",
+          "different_times",
+          "too_many_errors",
+          "too_few_questions"
+        ],
+        "title": "UndecidedReason",
+        "type": "string"
+      },
       "UpgradeIn": {
         "properties": {
           "config": {
@@ -20833,6 +21091,67 @@
           }
         },
         "summary": "Import Cases"
+      }
+    },
+    "/assistants/{assistant_id}/eval/compare": {
+      "get": {
+        "description": "Biten iki koşuyu soru başına karşılaştırır (IAK): `base` eski, `other` yeni.",
+        "operationId": "compare_assistants__assistant_id__eval_compare_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "base",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Base",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "other",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Other",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalComparisonOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compare"
       }
     },
     "/assistants/{assistant_id}/eval/mock-tools": {
