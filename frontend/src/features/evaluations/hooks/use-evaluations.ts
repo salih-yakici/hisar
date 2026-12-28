@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
   acceptCandidate,
@@ -7,12 +7,14 @@ import {
   dismissCandidate,
   casesQueryOptions,
   compareQueryOptions,
+  estimateQueryOptions,
   evalKeys,
   importCases,
   recordCase,
   runQueryOptions,
   runsQueryOptions,
   saveCases,
+  startPair,
   startRun,
   suggestCases,
 } from "../api"
@@ -28,6 +30,10 @@ export const useEvalComparison = (assistantId: string, baseRun: string | undefin
     ...compareQueryOptions(assistantId, baseRun ?? "", otherRun ?? ""),
     enabled: !!baseRun && !!otherRun && baseRun !== otherRun,
   })
+
+/** Tekrar değişince yenilenir; yenisi gelene kadar önceki tahmin durur. */
+export const useEvalEstimate = (assistantId: string, repeats: number, enabled = true) =>
+  useQuery({ ...estimateQueryOptions(assistantId, repeats), enabled, placeholderData: keepPreviousData })
 
 export function useUpdateEvalCases(assistantId: string) {
   const queryClient = useQueryClient()
@@ -55,6 +61,7 @@ function useRunsMutation<TVars, TData>(assistantId: string, fn: (vars: TVars) =>
 }
 
 export const useStartEvalRun = (assistantId: string) => useRunsMutation(assistantId, startRun)
+export const useStartEvalPair = (assistantId: string) => useRunsMutation(assistantId, startPair)
 export const useCancelEvalRun = (assistantId: string) => useRunsMutation(assistantId, cancelRun)
 
 export const useEvalCandidates = (assistantId: string) => useQuery(candidatesQueryOptions(assistantId))

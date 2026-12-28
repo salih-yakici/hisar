@@ -718,5 +718,7 @@
   "Araçlarda ara": "Search tools",
   "Bağlı sistemin yok. “Yeni araç bağla” ile İK, ERP ya da destek sistemini bağla.": "You have no connected systems. Use “Connect a new tool” to connect your HR, ERP or support system.",
   "Bağlı sistem yok. Kurum yöneticisi Araçlar sayfasından bağlayınca burada görünür.": "No connected systems. They appear here once an organization administrator connects them on the Tools page.",
-  "Eşleşen araç yok.": "No matching tools."
+  "Eşleşen araç yok.": "No matching tools.",
+  "{{name}} değişti": "{{name}} changed",
+  "Tarayıcı sayfa açmaz, kayıtlı yanıt kullanılır.": "The browser does not open pages; saved replies are used."
 }

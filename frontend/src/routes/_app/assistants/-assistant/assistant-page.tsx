@@ -106,11 +106,10 @@ export function AssistantPage() {
         presentationsAvailable={me.features?.presentations ?? false}
         canManagePresentations={can(me, "docgen.templates.manage")}
         browserNoDomains={networkClosed}
-        evaluation={(draft, notes) => (
+        evaluation={(slot) => (
           <EvalPanel
             assistantId={current.id}
-            draft={draft}
-            notes={notes}
+            {...slot}
             search={{ tab, base, other }}
             onSearch={(next) =>
               navigate({ search: (prev) => ({ ...prev, ...next }), replace: true, resetScroll: false })

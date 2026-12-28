@@ -4,14 +4,17 @@ import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
+import { InlineError } from "@/components/shared/inline-error"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { WarningNote } from "@/components/shared/warning-note"
 import { Button } from "@/components/ui/button"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { definitionFieldLabel } from "@/lib/definition-fields"
 import { messageForCode } from "@/lib/errors"
 import { dateFormat } from "@/lib/format"
+import { isActive } from "../api"
 import { useEvalComparison } from "../hooks/use-evaluations"
-import { comparedRuns } from "../report"
+import { baseArm, comparedRuns, runSource } from "../report"
 import type { EvalComparison, EvalRun, EvalSearch } from "../types"
 import { ArmMark, CompareCriteria } from "./compare-criteria"
 import { CompareQuestions } from "./compare-questions"
@@ -37,18 +40,30 @@ export function ComparePanel({
 }) {
   const { t } = useTranslation()
   const pair = comparedRuns(runs, selected)
+  // Yan yana koşu sürerken eski sonuç gösterilmez: puanlar iki taraf da bitince gelir (ilerleme koşu çubuğunda)
+  const pairRunning = runs.some((r) => r.base_for_run_id && isActive(r))
   const comparison = useEvalComparison(assistantId, pair?.base.id, pair?.other.id)
+  if (pairRunning) return null
+  const failed = runs.find((r) => r.id === selected.other && r.status === "failed")
+  const failure = failed && (
+    <InlineError>
+      {t("Koşu tamamlanamadı:")} {messageForCode(failed.error ?? "")}
+    </InlineError>
+  )
   if (!pair) {
-    return hasCases ? (
-      <EmptyState
-        title={t("Karşılaştırmak için ikinci bir koşu gerekir")}
-        description={t("Bir ayarı değiştir, değerlendirmeyi yeniden çalıştır; iki sonucu burada yan yana görürsün.")}
-        action={
-          <Button type="button" onClick={onStart} disabled={startDisabled}>
-            {t("Değerlendirmeyi başlat")}
-          </Button>
-        }
-      />
+    return failure || hasCases ? (
+      <>
+        {failure}
+        <EmptyState
+          title={t("Karşılaştırmak için ikinci bir koşu gerekir")}
+          description={t("Bir ayarı değiştir, değerlendirmeyi yeniden çalıştır; iki sonucu burada yan yana görürsün.")}
+          action={
+            <Button type="button" onClick={onStart} disabled={startDisabled}>
+              {t("Değerlendirmeyi başlat")}
+            </Button>
+          }
+        />
+      </>
     ) : (
       <EmptyState
         description={t("Önce soru setine soru ekle ve kaydet.")}
@@ -63,6 +78,7 @@ export function ComparePanel({
   const { done, base, other } = pair
   return (
     <div className="flex flex-col gap-4">
+      {failure}
       <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
         <RunSelect
           label={
@@ -92,7 +108,7 @@ export function ComparePanel({
       ) : comparison.isError ? (
         <ErrorState error={comparison.error} onRetry={() => void comparison.refetch()} />
       ) : (
-        <Result comparison={comparison.data} />
+        <Result comparison={comparison.data} base={base} />
       )}
     </div>
   )
@@ -112,9 +128,9 @@ function RunSelect({
   const { t } = useTranslation()
   const when = dateFormat({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
   const source = (r: EvalRun) => {
-    if (r.target === "production") return t("Yayındaki v{{v}}", { v: r.version ?? "—" })
-    if (r.target === "test") return t("Test v{{v}}", { v: r.version ?? "—" })
-    return r.draft ? t("Kaydedilmemiş ayarlar") : t("Taslak")
+    if (r.draft) return baseArm(runs, r) ? t("Formdaki ayar") : t("Kaydedilmemiş ayarlar")
+    const { label, v } = runSource(r)
+    return t(label, { v })
   }
   return (
     <label className="flex min-w-0 flex-col gap-1.5 text-label">
@@ -130,11 +146,12 @@ function RunSelect({
   )
 }
 
-function Result({ comparison: c }: { comparison: EvalComparison }) {
+function Result({ comparison: c, base }: { comparison: EvalComparison; base: EvalRun }) {
   const { t } = useTranslation()
   const checks = c.criteria.find((x) => x.criterion === "checks")
   return (
     <>
+      {c.side_by_side && <SideBySide changed={c.changed_settings ?? []} version={base.target !== "draft"} />}
       <Excluded comparison={c} />
       {c.repeats_differ && (
         <Note>{t("Tekrar sayıları farklı; adil olsun diye ortak {{n}} tekrar kullanıldı.", { n: c.repeats })}</Note>
@@ -174,6 +191,28 @@ function Result({ comparison: c }: { comparison: EvalComparison }) {
       )}
       <CompareQuestions questions={c.questions} />
     </>
+  )
+}
+
+/** Birlikte koşan iki ayar: değişen ayarların yalnız adı; ad gelmediyse (yetki, okunamayan tanım) o cümle yok. */
+function SideBySide({ changed, version }: { changed: string[]; version: boolean }) {
+  const { t } = useTranslation()
+  const names = [...new Set(changed.map((field) => t(definitionFieldLabel(field))))]
+  return (
+    <Note>
+      {t("İki ayar birlikte koştu; sorular dönüşümlü soruldu.")}
+      {names.length > 0 && (
+        <>
+          {" "}
+          {t("Değişen ayar:")} <strong className="font-semibold">{names.join(", ")}</strong>
+          {version && (
+            <span className="block text-xs text-muted-foreground">
+              {t("Skill içeriğindeki değişiklik burada yazmaz.")}
+            </span>
+          )}
+        </>
+      )}
+    </Note>
   )
 }
 

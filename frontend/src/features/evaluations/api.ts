@@ -6,6 +6,7 @@ import type {
   EvalCase,
   EvalComparison,
   EvalDraft,
+  EvalEstimate,
   EvalRecord,
   EvalRun,
   EvalRunDetail,
@@ -24,6 +25,7 @@ export const evalKeys = {
   run: (assistantId: string, runId: string) => ["evals", assistantId, "runs", runId] as const,
   compare: (assistantId: string, baseRun: string, otherRun: string) =>
     ["evals", assistantId, "compare", baseRun, otherRun] as const,
+  estimate: (assistantId: string, repeats: number) => ["evals", assistantId, "estimate", repeats] as const,
   candidates: (assistantId: string) => ["evals", assistantId, "candidates"] as const,
   all: (assistantId: string) => ["evals", assistantId] as const,
 }
@@ -62,6 +64,13 @@ export const compareQueryOptions = (assistantId: string, baseRun: string, otherR
       ),
   })
 
+/** Yan yana koşunun süre ve token tahmini (iki kol birlikte) ve kalan günlük hak. */
+export const estimateQueryOptions = (assistantId: string, repeats: number) =>
+  queryOptions({
+    queryKey: evalKeys.estimate(assistantId, repeats),
+    queryFn: ({ signal }) => api.get<EvalEstimate>(`${base(assistantId)}/estimate?repeats=${repeats}`, { signal }),
+  })
+
 export const saveCases = ({ assistantId, cases }: { assistantId: string; cases: EvalCase[] }) =>
   api.put<EvalCase[]>(`${base(assistantId)}/cases`, { cases })
 
@@ -88,6 +97,18 @@ export const startRun = ({
     ...(target !== "draft" ? { target } : draft ? { draft } : {}),
     ...(repeats > 1 ? { repeats } : {}),
   })
+
+/** Yan yana koşu (IAK): formdaki ayar tabanla birlikte koşar. Form değişmemiş olsa da tanımı gider; dönen koşu
+ * formunkidir. */
+export const startPair = ({
+  assistantId,
+  ...body
+}: {
+  assistantId: string
+  draft: EvalDraft
+  base: EvalTarget
+  repeats: number
+}) => api.post<EvalRun>(`${base(assistantId)}/runs`, body)
 
 /** Kayıt (ADR-047): soru kayıtlı taslakla bir kez çalışır (okumalar canlı, yazma kuru); senaryo önerir, KAYDETMEZ. */
 export const recordCase = ({ assistantId, question }: { assistantId: string; question: string }) =>

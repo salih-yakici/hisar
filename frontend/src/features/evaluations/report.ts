@@ -7,21 +7,44 @@ import type { EvalCase, EvalResult, EvalRun } from "./types"
 
 export const score = (run: Pick<EvalRun, "passed" | "total">) => (run.total ? run.passed / run.total : 0)
 
-/** Önceki biten koşu (seçilenden eski olan ilk "done"); karşılaştırma için. */
+/** Yan yana koşunun taban kolu (IAK): `run` formdaki ayarla koşan kolsa onunla birlikte koşan taban. */
+export const baseArm = (runs: EvalRun[], run: Pick<EvalRun, "id"> | undefined) =>
+  run && runs.find((r) => r.base_for_run_id === run.id)
+
+/** Yeniden eskiye; yan yana iki kolun zamanı aynıdır, form kolu tabanından önce gelir. */
+export const newestFirst = (runs: EvalRun[]) =>
+  [...runs].sort(
+    (a, b) => b.created_at.localeCompare(a.created_at) || Number(!!a.base_for_run_id) - Number(!!b.base_for_run_id)
+  )
+
+/** Karşılaştırılacak eski koşu: yan yana koşuda kendi taban kolu, değilse seçilenden eski ilk biten koşu. */
 export function previousDone(runs: EvalRun[], current: EvalRun): EvalRun | undefined {
-  const older = runs.filter((r) => r.status === "done" && r.created_at < current.created_at)
-  return older.sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+  const done = newestFirst(runs.filter((r) => r.status === "done"))
+  return baseArm(done, current) ?? done.find((r) => r.created_at < current.created_at)
 }
 
 /** Karşılaştırılan koşular: seçim (URL) biten bir koşuysa o, değilse son iki biten koşu; iki koşu yoksa undefined. */
 export function comparedRuns(runs: EvalRun[], selected: { base?: string; other?: string }) {
-  const done = runs.filter((r) => r.status === "done").sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const done = newestFirst(runs.filter((r) => r.status === "done"))
   if (done.length < 2) return undefined
   const pick = (id: string | undefined) => done.find((r) => r.id === id)
   const other = pick(selected.other) ?? done[0]
   const base = pick(selected.base) ?? previousDone(done, other) ?? done[0]
   return { done, base, other }
 }
+
+/** Tekrar seçenekleri (koşu çubuğu ve yan yana kurma) */
+export const REPEATS = [1, 2, 3, 5]
+
+const MINUTE_MS = 60_000
+/** Tahmini süre dakika olarak; bir dakikadan azı 1 yazılır. */
+export const toMinutes = (ms: number) => Math.max(1, Math.round(ms / MINUTE_MS))
+
+/** Koşunun ayar kaynağı: sürüm ya da taslak (çeviri anahtarı ve sürümü). */
+export const runSource = (run: Pick<EvalRun, "target" | "version">) => ({
+  label: run.target === "production" ? k("Yayındaki v{{v}}") : run.target === "test" ? k("Test v{{v}}") : k("Taslak"),
+  v: run.version ?? "—",
+})
 
 type StepTree = { tool: string; steps?: StepTree[] }
 const searched = (steps: StepTree[] | undefined): boolean =>

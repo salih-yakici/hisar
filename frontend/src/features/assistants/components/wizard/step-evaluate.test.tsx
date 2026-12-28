@@ -1,12 +1,11 @@
 /** Değerlendir adımı (SAS): kayıtsız asistanda yönlendiren not; kayıtlıda yayın kuralları kutusu (yayın penceresiyle
  * aynı bileşen) ve değerlendirme yuvası; yuvaya kirli formda taslak, temizde null gider. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
-import type { ReactNode } from "react"
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { StepEvaluate } from "@/features/assistants/components/wizard/step-evaluate"
-import type { Assistant, AssistantCard, AssistantDraft } from "@/features/assistants/types"
+import { type EvaluationSlot, StepEvaluate } from "@/features/assistants/components/wizard/step-evaluate"
+import type { Assistant, AssistantCard } from "@/features/assistants/types"
 import type { WizardValues } from "@/features/assistants/schemas"
 import { assistantsQueryOptions } from "@/lib/assistants/api"
 import { fromAssistant } from "@/features/assistants/wizard-values"
@@ -39,12 +38,14 @@ function renderStep(
     canPublish?: boolean
     values?: Partial<WizardValues>
     webSearch?: boolean
+    browser?: boolean
     list?: unknown
   } = {},
-  slot = vi.fn((draft: AssistantDraft | null, notes: ReactNode) => (
+  slot = vi.fn(({ draft, notes, compareNotes }: EvaluationSlot) => (
     <div>
       <p>{draft ? "yuva: taslak" : "yuva: kayıtlı"}</p>
       {notes}
+      <section aria-label="kurma">{compareNotes}</section>
     </div>
   ))
 ) {
@@ -59,6 +60,7 @@ function renderStep(
         canManage={over.canManage ?? true}
         canPublish={over.canPublish ?? true}
         webSearchAvailable={over.webSearch ?? true}
+        browserAvailable={over.browser ?? true}
         evaluation={slot}
       />
     </QueryClientProvider>
@@ -101,7 +103,7 @@ describe("sihirbaz › Değerlendir adımı (SAS)", () => {
   it("kirli formda yuvaya taslak gider, temizde null", () => {
     const slot = renderStep({ dirty: true })
     expect(screen.getByText("yuva: taslak")).toBeInTheDocument()
-    const draft = slot.mock.calls[0][0]
+    const { draft } = slot.mock.calls[0][0]
     expect(draft?.collection_ids).toEqual(["c1"])
     expect(draft?.definition.system_prompt).toBe("Kaynak göster.")
   })
@@ -134,7 +136,7 @@ describe("sihirbaz › Değerlendir adımı › uyarılar (DAK)", () => {
 
   it("web araması seçiliyse hak uyarısı; kurulumda kapalıysa arama yapılmaz, uyarı yok", () => {
     renderStep({ values: { tools: ["web_search"] } })
-    expect(screen.getByText(WEB)).toBeInTheDocument()
+    expect(screen.getAllByText(WEB)).toHaveLength(2) // koşu çubuğu ve yan yana kurma
     expect(screen.queryByText(CODE)).toBeNull()
     cleanup()
     renderStep({ values: { tools: ["web_search"] }, webSearch: false })
@@ -160,5 +162,36 @@ describe("sihirbaz › Değerlendir adımı › uyarılar (DAK)", () => {
     expect(screen.getByText("yuva: kayıtlı")).toBeInTheDocument()
     expect(screen.queryByText(CODE)).toBeNull()
     expect(screen.queryByRole("alert")).toBeNull()
+  })
+})
+
+describe("sihirbaz › Değerlendir adımı › yan yana koşu (IAK)", () => {
+  const BROWSER = "Tarayıcı sayfa açmaz, kayıtlı yanıt kullanılır."
+  const last = (slot: ReturnType<typeof renderStep>) => slot.mock.lastCall![0]
+
+  it("değişmemiş formda da formun tanımı yuvaya gider", () => {
+    const slot = renderStep()
+    expect(last(slot).draft).toBeNull()
+    expect(last(slot).form.definition.system_prompt).toBe("Kaynak göster.")
+    expect(last(slot).form.collection_ids).toEqual(["c1"])
+  })
+
+  it("tarayıcı uyarısı yalnız kurmada; kurulumda tarayıcı yoksa ya da kapalıysa yok", () => {
+    const slot = renderStep({ values: { browser: true } })
+    expect(within(screen.getByRole("region", { name: "kurma" })).getByText(BROWSER)).toBeInTheDocument()
+    expect(last(slot).browser).toBe(true)
+    cleanup()
+    expect(last(renderStep({ values: { browser: true }, browser: false })).browser).toBe(false)
+    expect(screen.queryByText(BROWSER)).toBeNull()
+    cleanup()
+    expect(last(renderStep()).browser).toBe(false)
+  })
+
+  it("doğrudan alt asistan tarayıcı kullanıyorsa uyarı", async () => {
+    renderStep({
+      values: { delegates: [{ assistant: "politika", when: "Politika soruları" }] },
+      list: [{ id: "a2", slug: "politika", access: "view", definition: { model: "strong", browser: true } }],
+    })
+    expect(await screen.findByText(BROWSER)).toBeInTheDocument()
   })
 })

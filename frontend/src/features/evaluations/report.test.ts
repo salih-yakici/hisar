@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { comparedRuns, previousDone, rowProblems, score, usedWebSearch } from "./report"
+import { comparedRuns, newestFirst, previousDone, rowProblems, score, usedWebSearch } from "./report"
 import type { EvalResult, EvalRun } from "./types"
 
 const run = (id: string, created_at: string, status = "done", passed = 1, total = 2) =>
@@ -35,6 +35,25 @@ describe("değerlendirme raporu", () => {
     expect(ids({ other: "b" })).toEqual(["a", "b"])
     expect(ids({ base: "yok", other: "d" })).toEqual(["b", "c"]) // bilinmeyen ve sürmekte olan seçim düşer
     expect(comparedRuns(runs.slice(0, 2), {})).toBeUndefined()
+  })
+
+  it("yan yana çift: sunucunun sırası ne olursa olsun form kolu önce, tabanı kendi kolu (IAK)", () => {
+    const at = "2026-12-28T10:20:00Z"
+    const form = run("form", at)
+    const arm = { ...run("taban", at), base_for_run_id: "form" }
+    const old = run("eski", "2026-12-27T10:00:00Z")
+    for (const runs of [
+      [form, arm, old],
+      [arm, form, old],
+    ]) {
+      expect(newestFirst(runs).map((r) => r.id)).toEqual(["form", "taban", "eski"])
+      expect(previousDone(runs, form)?.id).toBe("taban")
+      expect(previousDone(runs, arm)?.id).toBe("eski")
+      const pair = comparedRuns(runs, {})
+      expect([pair?.base.id, pair?.other.id]).toEqual(["taban", "form"])
+    }
+    // Sonraki koşunun öncekisi çiftin form koludur
+    expect(previousDone([arm, form], run("yeni", "2026-12-29T10:00:00Z"))?.id).toBe("form")
   })
 
   it("satır sorunları sunucu kuralıyla aynı", () => {

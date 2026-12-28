@@ -29,6 +29,19 @@ const TOKENS = enumMap(decisionValues)<Badge>({
   too_small: TOO_SMALL,
   not_decided: UNDECIDED,
 })
+const DURATION = enumMap(decisionValues)<Badge>({
+  better: { label: k("Yeni daha hızlı"), tone: "success" },
+  worse: { label: k("Yeni daha yavaş"), tone: "danger" },
+  unclear: UNCLEAR,
+  too_small: TOO_SMALL,
+  not_decided: UNDECIDED,
+})
+const DECISION = enumMap(criterionValues)<typeof CHECKS>({
+  checks: CHECKS,
+  overall: CHECKS,
+  duration: DURATION,
+  tokens: TOKENS,
+})
 
 const REASON = enumMap(undecidedReasonValues)<{ label: string; text: string | null }>({
   same_settings: { label: k("Aynı ayar"), text: null },
@@ -81,8 +94,7 @@ export function CompareCriteria({ comparison: c }: { comparison: EvalComparison 
 function Row({ row }: { row: EvalCriterion }) {
   const { t } = useTranslation()
   const detail = useDetail(row)
-  // Süre kararı yalnız yan yana koşuda verilir (Aşama 2); buraya hep nedeniyle, kararsız gelir
-  const decided = (row.criterion === "tokens" ? TOKENS : CHECKS)[row.decision]
+  const decided = DECISION[row.criterion][row.decision]
   const badge = row.reason ? { label: REASON[row.reason].label, tone: "neutral" as const } : decided
   return (
     <div role="row" className={cn(COLUMNS, "items-center border-t py-3.5 max-md:nth-2:border-t-0")}>
@@ -148,6 +160,12 @@ function useDetail(row: EvalCriterion): string | null {
     return row.other_higher > row.base_higher
       ? t("{{newer}} soruda yeni daha çok harcıyor, ama fark %5’in altında", sides)
       : t("{{older}} soruda yeni daha az harcıyor, ama fark %5’in altında", sides)
+  }
+  if (row.criterion === "duration") {
+    if (row.decision !== "too_small") return t("{{newer}} soruda yeni, {{older}} soruda eski daha yavaş", sides)
+    return row.other_higher > row.base_higher
+      ? t("{{newer}} soruda yeni daha yavaş, ama fark %5’in altında", sides)
+      : t("{{older}} soruda yeni daha hızlı, ama fark %5’in altında", sides)
   }
   return row.decision === "unclear"
     ? t("{{newer}} soruda yeni, {{older}} soruda eski daha iyi; bu farkı şanstan ayıramıyoruz", sides)

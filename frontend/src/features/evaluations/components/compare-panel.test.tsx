@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { setLanguage } from "@/lib/i18n"
 import { apiError, PENDING, stubApi } from "@/test/app-router"
-import type { EvalComparison, EvalCriterion, EvalRun, EvalSearch } from "../types"
+import type { EvalComparison, EvalCriterion, EvalDraft, EvalRun, EvalSearch } from "../types"
 import { EvalPanel } from "./eval-panel"
 
 const run = (id: string, day: number, over: Partial<EvalRun> = {}): EvalRun => ({
@@ -83,6 +83,7 @@ function renderPanel({
     "/assistants/a1/eval/cases": cases,
     "/assistants/a1/eval/runs": runs,
     "/assistants/a1/eval/candidates": [],
+    "/assistants/a1/eval/estimate": { questions: 1, duration_ms: null, tokens: null, runs_left: 10 },
     "/assistants/a1/eval/compare": compare,
     "/assistants/a1/eval/runs/r3": { run: runs[0], results: [] },
   })
@@ -93,6 +94,8 @@ function renderPanel({
       <EvalPanel
         assistantId="a1"
         draft={null}
+        form={{} as EvalDraft}
+        changes={() => null}
         search={state}
         onSearch={(next) => {
           onSearch(next)

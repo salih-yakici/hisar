@@ -173,3 +173,35 @@ describe("diffDefinitions › plan (PY)", () => {
     expect(d.workflow).toEqual({ added: ["Bülteni oku (zorunlu)"], removed: ["Bülteni oku"] })
   })
 })
+
+describe("diffDefinitions › sekiz alan (IAK)", () => {
+  const diff = (a: Partial<Definition>, b: Partial<Definition>) =>
+    diffDefinitions({ definition: { ...base, ...a } }, { definition: { ...base, ...b } })
+
+  it.each(["subtasks", "user_memory", "assistant_memory"] as const)("%s: yok = kapalı", (field) => {
+    expect(diff({ [field]: undefined }, {}).empty).toBe(true)
+    expect(diff({}, { [field]: true }).settings).toEqual([{ field, from: "false", to: "true" }])
+  })
+
+  it.each(["guard_enabled", "semantic_guard"] as const)("%s: yok = açık", (field) => {
+    expect(diff({}, { [field]: true }).empty).toBe(true)
+    expect(diff({}, { [field]: false }).settings).toEqual([{ field, from: "true", to: "false" }])
+  })
+
+  it.each([
+    ["guard_profile", "p1", "p2"],
+    ["voice", { greeting: "a" }, { greeting: "b" }],
+    ["outcome", { name: "a", record_when: null }, { name: "a", record_when: { field: "x", equals: true } }],
+  ])("%s: yalnız adı; null ile yok aynı", (field, from, to) => {
+    const changed = diff({ [field]: from }, { [field]: to })
+    expect(changed.content).toEqual([field])
+    expect(changed.empty).toBe(false)
+    expect(diff({}, { [field]: null }).empty).toBe(true)
+  })
+
+  it("iç içe alanda anahtar sırası ve boş alan fark değil", () => {
+    const a = { outcome: { name: "a", enabled: true, record_when: null } } as unknown as Partial<Definition>
+    const b = { outcome: { enabled: true, name: "a" } } as unknown as Partial<Definition>
+    expect(diff(a, b).empty).toBe(true)
+  })
+})

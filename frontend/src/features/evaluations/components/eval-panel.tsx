@@ -8,31 +8,31 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { messageForCode } from "@/lib/errors"
-import { runStatusValues } from "@/lib/api-types.gen"
-import { enumMap } from "@/lib/enum-map"
-import { formatDateTime, formatPercent } from "@/lib/format"
+import { formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { oneOf } from "@/lib/lookup"
 import { isActive } from "../api"
 import { useEvalCandidates, useEvalCases, useEvalRun, useEvalRuns, useStartEvalRun } from "../hooks/use-evaluations"
-import { previousDone, score } from "../report"
-import { EVAL_TABS, type EvalDraft, type EvalRun, type EvalSearch, type EvalTarget } from "../types"
+import { baseArm, newestFirst, previousDone, score } from "../report"
+import { RUN_STATUS } from "../run-status"
+import {
+  EVAL_TABS,
+  type EvalChanges,
+  type EvalDraft,
+  type EvalEnvironments,
+  type EvalRun,
+  type EvalSearch,
+  type EvalTarget,
+} from "../types"
 import { CandidateList } from "./candidate-list"
 import { CaseEditor } from "./case-editor"
 import { ChecksBadge } from "./checks-badge"
 import { ComparePanel } from "./compare-panel"
+import { CompareSetup } from "./compare-setup"
 import { RunBar } from "./run-bar"
+import { RunHistory } from "./run-history"
 import { RunResults } from "./run-results"
 import { InlineError } from "@/components/shared/inline-error"
-import type { StatusTone } from "@/components/shared/status-badge"
-
-const STATUS = enumMap(runStatusValues)<{ label: string; tone: StatusTone }>({
-  queued: { label: k("Sırada"), tone: "neutral" },
-  running: { label: k("Sürüyor"), tone: "warning" },
-  done: { label: k("Bitti"), tone: "success" },
-  failed: { label: k("Hata"), tone: "danger" },
-  cancelled: { label: k("İptal edildi"), tone: "neutral" },
-})
 
 /**
  * Asistan değerlendirmesi (ADR-024): kurumun kendi soru seti (altın cevaplar), arka planda koşu, rapor ve
@@ -41,6 +41,10 @@ const STATUS = enumMap(runStatusValues)<{ label: string; tone: StatusTone }>({
 export function EvalPanel({
   assistantId,
   draft,
+  form,
+  changes,
+  compareNotes,
+  browser,
   search,
   onSearch,
   environments,
@@ -49,11 +53,18 @@ export function EvalPanel({
 }: {
   assistantId: string
   draft: EvalDraft | null
+  /** Formun tanımı, değişmemişken de (yan yana koşu hep bununla başlar) */
+  form: EvalDraft
+  changes: EvalChanges
+  /** Yan yana koşunun uyarıları */
+  compareNotes?: ReactNode
+  /** Asistan tarayıcı kullanıyor */
+  browser?: boolean
   /** Sekme ve karşılaştırılan koşular URL'de (rota verir); sekme yoksa sonuçlar ya da soru seti */
   search: EvalSearch
   onSearch: (next: EvalSearch) => void
   /** Ortam sürümleri (ADR-047): varsa test / üretim sürümü de değerlendirilebilir */
-  environments?: { test: number | null; production: number | null }
+  environments?: EvalEnvironments
   /** Koşu çubuğundaki uyarılar (DAK): asistanın ayarını bilen adım verir */
   notes?: ReactNode
   /** Etkin koşu (sırada / sürüyor) bitince bir kez çağrılır (ör. yayın kuralları kutusunu tazelemek için) */
@@ -95,13 +106,15 @@ export function EvalPanel({
   if (cases.isPending || runs.isPending) return <LoadingSkeleton rows={3} />
   if (cases.isError) return <ErrorState error={cases.error} onRetry={() => cases.refetch()} />
   if (runs.isError) return <ErrorState error={runs.error} onRetry={() => runs.refetch()} />
-  const runId = selected ?? runs.data[0]?.id ?? null
-  const current = runs.data.find((r) => r.id === runId)
-  const hasRuns = runs.data.length > 0
+  const list = newestFirst(runs.data)
+  const latest = list.at(0)
+  const runId = selected ?? latest?.id ?? null
+  const current = list.find((r) => r.id === runId)
+  const hasRuns = list.length > 0
   // Koşu yokken Sonuçlar ve Geçmiş kapalı: URL'den gelse de soru seti açılır
   const activeTab =
     search.tab && (hasRuns || !["results", "history"].includes(search.tab)) ? search.tab : hasRuns ? "results" : "set"
-  const cannotStart = start.isPending || (runs.data[0] != null && isActive(runs.data[0]))
+  const cannotStart = start.isPending || active
   return (
     <section aria-labelledby="evaluation-title" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -118,7 +131,8 @@ export function EvalPanel({
         assistantId={assistantId}
         draft={draft}
         caseCount={cases.data.length}
-        latest={runs.data[0]}
+        latest={latest}
+        arm={baseArm(list, latest)}
         start={start}
         onStart={() => void startRun()}
         target={target}
@@ -139,7 +153,7 @@ export function EvalPanel({
           </TabsTrigger>
           <TabsTrigger value="compare">{t("Karşılaştır")}</TabsTrigger>
           <TabsTrigger value="set">{t("Soru seti ({{count}})", { count: cases.data.length })}</TabsTrigger>
-          <TabsTrigger value="history" disabled={!runs.data.length}>
+          <TabsTrigger value="history" disabled={!hasRuns}>
             {t("Geçmiş")}
           </TabsTrigger>
           <TabsTrigger value="candidates">
@@ -151,15 +165,32 @@ export function EvalPanel({
             <RunReport
               assistantId={assistantId}
               run={current}
-              runs={runs.data}
+              runs={list}
               onCompare={(base) => onSearch({ tab: "compare", base, other: current.id })}
             />
           )}
         </TabsContent>
-        <TabsContent value="compare">
+        <TabsContent value="compare" className="flex flex-col gap-4">
+          {cases.data.length > 0 && (
+            <CompareSetup
+              assistantId={assistantId}
+              form={form}
+              changes={changes}
+              environments={environments}
+              caseCount={cases.data.length}
+              repeats={repeats}
+              onRepeats={setRepeats}
+              notes={compareNotes}
+              disabled={cannotStart}
+              onStarted={(run) => {
+                setSelected(run.id)
+                onSearch({ tab: "compare", base: undefined, other: run.id })
+              }}
+            />
+          )}
           <ComparePanel
             assistantId={assistantId}
-            runs={runs.data}
+            runs={list}
             selected={search}
             onSelect={onSearch}
             hasCases={cases.data.length > 0}
@@ -174,6 +205,7 @@ export function EvalPanel({
             assistantId={assistantId}
             cases={cases.data}
             recordQuestion={recordQuestion}
+            browser={browser}
           />
         </TabsContent>
         <TabsContent value="candidates" className="flex flex-col gap-3">
@@ -203,7 +235,7 @@ export function EvalPanel({
         </TabsContent>
         <TabsContent value="history">
           <RunHistory
-            runs={runs.data}
+            runs={list}
             selected={runId}
             onSelect={(id) => {
               setSelected(id)
@@ -233,7 +265,7 @@ function RunReport({
   if (detail.isPending) return <LoadingSkeleton rows={3} />
   if (detail.isError) return <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
   const d = detail.data
-  const status = STATUS[d.run.status]
+  const status = RUN_STATUS[d.run.status]
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -291,41 +323,5 @@ function Stat({ label, value }: { label: string; value: number }) {
       <dt className="text-muted-foreground">{t(label)}</dt>
       <dd className="font-semibold tabular-nums">{value}</dd>
     </div>
-  )
-}
-
-function RunHistory({
-  runs,
-  selected,
-  onSelect,
-}: {
-  runs: EvalRun[]
-  selected: string | null
-  onSelect: (id: string) => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <ul className="flex flex-col divide-y rounded-lg border bg-card" aria-label={t("Geçmiş")}>
-      {runs.map((r) => {
-        const status = STATUS[r.status]
-        return (
-          <li key={r.id}>
-            <button
-              type="button"
-              onClick={() => onSelect(r.id)}
-              aria-current={r.id === selected ? "true" : undefined}
-              className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left text-sm outline-none hover:bg-secondary/50 focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-primary/5"
-            >
-              <span className="w-28 font-semibold tabular-nums">
-                {r.status === "done" ? formatPercent(score(r)) : `${r.done}/${r.total}`}
-              </span>
-              <StatusBadge tone={status.tone}>{t(status.label)}</StatusBadge>
-              {r.draft && <StatusBadge tone="neutral">{t("Kaydedilmemiş ayarlar")}</StatusBadge>}
-              <span className="ml-auto text-xs text-muted-foreground tabular-nums">{formatDateTime(r.created_at)}</span>
-            </button>
-          </li>
-        )
-      })}
-    </ul>
   )
 }

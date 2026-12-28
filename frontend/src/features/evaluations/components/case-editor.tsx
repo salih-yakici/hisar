@@ -49,11 +49,14 @@ export function CaseEditor({
   assistantId,
   cases,
   recordQuestion,
+  browser,
 }: {
   assistantId: string
   cases: EvalCase[]
   /** Sohbet adayından "Senaryo olarak kaydet" (DG): kayıt alanına gelir */
   recordQuestion?: string
+  /** Asistan tarayıcı kullanıyor (kayıt paneli uyarısı) */
+  browser?: boolean
 }) {
   const { t } = useTranslation()
   const [rows, setRows] = useState<Row[]>(() => cases.map(toRow))
@@ -150,6 +153,7 @@ export function CaseEditor({
         key={recordQuestion ?? ""}
         assistantId={assistantId}
         initialQuestion={recordQuestion}
+        browser={browser}
         onAdd={(c) => {
           setRows((cur) => [...cur, toRow(c, cur.length)])
           setDirty(true)

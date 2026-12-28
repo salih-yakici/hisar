@@ -26,14 +26,14 @@ import {
 import { wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import { WIZARD_STEPS, type WizardStepId } from "../wizard-steps"
-import type { Assistant, AssistantDraft, Template } from "../types"
+import type { Assistant, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
 import { LifecycleStrip } from "@/features/assistants/components/lifecycle-strip"
 import { StepBasics, StepKnowledge } from "./wizard/step-basics"
 import { StepBehavior, type GuardSlot } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
 import type { ToolSource } from "./wizard/tools-section"
-import { StepEvaluate } from "./wizard/step-evaluate"
+import { type EvaluationSlot, StepEvaluate } from "./wizard/step-evaluate"
 import { StepTry, Summary } from "./wizard/step-try"
 import {
   SERVER_ERROR_FIELDS,
@@ -71,7 +71,7 @@ type WizardProps = {
    * etmez */
   guard?: (slot: GuardSlot) => ReactNode
   /** "Değerlendir" adımındaki değerlendirme paneli (rota katmanı verir); taslak: kaydedilmemiş ayarlar, notes: başlatma uyarıları (DAK) */
-  evaluation?: (draft: AssistantDraft | null, notes: ReactNode) => ReactNode
+  evaluation?: (slot: EvaluationSlot) => ReactNode
   /** Yeni asistanda başlangıcı (sıfırdan / şablon) değiştir: seçim ekranına döner */
   onChangeStart?: () => void
   /** Yetenekler › Araçlar: yeni araç bağlama ve sistem sağlığı (rota verir, ARC) */
@@ -345,6 +345,7 @@ function WizardBody({
               canManage={canManage}
               canPublish={canPublish}
               webSearchAvailable={webSearchAvailable}
+              browserAvailable={browserAvailable}
               evaluation={evaluation}
             />
           )}

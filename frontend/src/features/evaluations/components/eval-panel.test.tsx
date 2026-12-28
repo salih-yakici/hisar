@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { evalKeys } from "@/features/evaluations/api"
 import { EvalPanel } from "@/features/evaluations/components/eval-panel"
+import type { EvalDraft } from "@/features/evaluations/types"
 import { stubApi } from "@/test/app-router"
 
 const run = (status: string) => ({
@@ -37,7 +38,16 @@ async function renderPanel(statuses: string[], notes?: ReactNode) {
   const settled = vi.fn()
   render(
     <QueryClientProvider client={client}>
-      <EvalPanel assistantId="a1" draft={null} search={{}} onSearch={vi.fn()} notes={notes} onRunsSettled={settled} />
+      <EvalPanel
+        assistantId="a1"
+        draft={null}
+        form={{} as EvalDraft}
+        changes={() => null}
+        search={{}}
+        onSearch={vi.fn()}
+        notes={notes}
+        onRunsSettled={settled}
+      />
     </QueryClientProvider>
   )
   await screen.findByRole("heading", { name: "Değerlendirme" })

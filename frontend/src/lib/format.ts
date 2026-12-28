@@ -28,6 +28,9 @@ export function numberFormat(options: Intl.NumberFormatOptions = {}): Intl.Numbe
   return f
 }
 
+/** "A, B ve C" / "A, B, and C" */
+export const formatList = (items: string[]) => new Intl.ListFormat(intlLocale(), { type: "conjunction" }).format(items)
+
 export const formatDateTime = (v: string | Date | null | undefined) =>
   v ? dateFormat({ dateStyle: "medium", timeStyle: "short" }).format(new Date(v)) : "—"
 export const formatDate = (v: string | Date | null | undefined) =>

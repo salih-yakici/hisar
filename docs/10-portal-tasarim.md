@@ -439,6 +439,17 @@ farklı zamanda yapıldığı için karar yok), token. Fark ve karar sunucudan g
 kesin kontrol ve aynı ayar (yalnız puan satırları) üstte yazılır. Altta soru soru geçen sayısı: farklı sonuç verenler
 önce, renksiz. Sonuçlar'da önceki biten koşuya göre yalnız kesin kontrollerin rozeti ("Kesin kontrollerde: fark
 belirsiz"; karar yoksa çıkmaz) ve "Karşılaştır" düğmesi; soru satırında "düzeldi / bozuldu" yazılmaz.
+Aynı sekmede üstte **iki ayarı birlikte koşturma** (IAK Aşama 2): eski taraf yayındaki sürüm (varsayılan), kayıtlı
+taslak ya da test sürümü; yeni taraf her zaman formdaki ayarlar. Değişen ayarların adı yazılır; "önce → sonra" değeri
+yalnız model, düşünme, yaratıcılık ve açık / kapalı ayarlarda, öteki her alanda (talimat, sonuç şeması, ses, alt
+asistan, sonradan eklenen alan) yalnız ad. Taban okunamazsa fark satırı çıkmaz. Başlatmadan önce soru, tekrar, tahmini
+süre ve token (önceki koşulardan; yoksa "Tahmin yok") ve günlük hak (karşılaştırma 2 hak kullanır); uyarılar: 30'dan az
+soru, birden çok ayar, web araması, tarayıcı. İki taraf aynıysa, hak yetmiyorsa ya da başka koşu sürüyorsa düğme kapalı.
+Koşu arka planda rolün yetkisiyle sürer: izinleri yalnız özel rolden gelen kişi yan yana koşu başlatamaz
+(`eval_role_insufficient`). İlerleme koşu çubuğunda iki tarafın toplamıdır; Durdur ikisini birden durdurur, puanlar ikisi
+de bitince görünür. Sonuçta değişen ayarların adı ve süre kararı ("Yeni daha yavaş") vardır; skill içeriğindeki
+değişiklik ayar sayılmaz. **Geçmiş**'te çift art arda iki satırdır: "Yan yana · yeni", "Yan yana · eski"; her satırda
+tarih, kaynak (Taslak, Yayındaki vN, Test vN) ve tekrar.
 ⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Sesli dene** · **API ile kullan**
 (model adı, curl — anahtar `FABREON_API_KEY` değişkeninden; Playground bağlantısı) · **Sitene göm** · **Sürümler**. Ayrı
 deneme sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑤ ve ⑥ yalnızca "oluşturduktan sonra
@@ -490,6 +501,8 @@ düğmesi "Onaya gönder"; işlemler 202 dönünce "Onaya gönderildi…" bildir
 isteyen ve tarih, son gün, not, değişiklik tablosu (alan, önce, sonra), gerekçe; Onayla ve uygula / Reddet (gerekçe
 alanı) / kendi isteğinde Geri çek. **Asistan işlemi (ikinci onay, KK-B):** değişiklik tablosu yerine işlemin kendisi,
 sohbetteki onay kartıyla aynı görünümde (okunur alanlar, biçimli açıklama, teknik alanlar katlı), salt okunur.
+Fark listesi (yayın, üretime alma, şablon güncelleme, Sürümler) korumayı, anlamsal denetimi, belleği ve alt görevi "önce →
+sonra" ile; koruma profili, sesli görüşme ve görüşme sonucunu yalnız "… değişti" olarak yazar (IAK).
 
 **Dört gözlü onay kartı (KK-B):** kurum kuralı "İkinci kişi onaylar" eşleşince sohbetteki ve görev onay kutusundaki
 kart: "Kurum kuralı: bu işlemi başka bir yönetici de onaylamalı. Onaylayabilecekler: …"; **İkinci onaya gönder**
@@ -964,7 +977,8 @@ ver" anahtarı (yalnızca asistanda onaylı yazma açıkken; ziyaretçi kimliği
 **Ajan değerlendirmesi, alt asistan, ortamlar (H7, ADR-047):** Sihirbaz › Değerlendir › Soru seti'nde her sorunun altında
 açılır "Ajan beklentileri" (beklenen araçlar + girdi örüntüsü, yasak araçlar, davranış, adım / token sınırı, kayıtlı
 yanıtlar); üstte "Bağlı sistemden kaydet" (soru bir kez çalışır, önerilen senaryo düzenleyiciye eklenir; "Okuma
-işlemleri gerçek sistemde çalışır." uyarısıyla, DAK). Sonuç
+işlemleri gerçek sistemde çalışır." uyarısıyla, DAK; asistan ya da doğrudan alt asistanı tarayıcı kullanıyorsa ayrıca
+"Tarayıcı kullanan soruların yanıtını elle yazman gerekir."). Sonuç
 ayrıntısında ajan kontrolleri rozet olarak ve adım listesi. Koşu çubuğunda hedef (Taslak / Test vN / Üretim vN)
 ve **Tekrar** (1 / 2 / 3 / 5 kez, DG): sonuçta soru başına "2/3" ve "kararsız" rozeti, deneme numarası, ajan
 katmanının yakaladığı sorunlar; özet satırında "Kararsız soru". Adaylar'da **Senaryo olarak kaydet** (soru "Bağlı

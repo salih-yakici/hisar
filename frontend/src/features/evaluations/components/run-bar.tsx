@@ -5,8 +5,9 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { isActive } from "../api"
-import { useCancelEvalRun, type useStartEvalRun } from "../hooks/use-evaluations"
-import type { EvalDraft, EvalRun, EvalTarget } from "../types"
+import { REPEATS, toMinutes } from "../report"
+import { useCancelEvalRun, useEvalEstimate, type useStartEvalRun } from "../hooks/use-evaluations"
+import type { EvalDraft, EvalEnvironments, EvalRun, EvalTarget } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
 import { oneOf } from "@/lib/lookup"
 
@@ -18,6 +19,7 @@ export function RunBar({
   draft,
   caseCount,
   latest,
+  arm,
   start,
   onStart,
   target,
@@ -31,19 +33,23 @@ export function RunBar({
   draft: EvalDraft | null
   caseCount: number
   latest?: EvalRun
+  /** Son koşu yan yanaysa taban kolu: ilerleme iki kolun toplamı, durdurma ikisini birden durdurur */
+  arm?: EvalRun
   start: ReturnType<typeof useStartEvalRun>
   onStart: () => void
   target: EvalTarget
   onTarget: (t: EvalTarget) => void
   repeats: number
   onRepeats: (n: number) => void
-  environments?: { test: number | null; production: number | null }
+  environments?: EvalEnvironments
   /** Başlatmadan önce bilinmesi gerekenler (DAK); koşu sürerken görünmez */
   notes?: ReactNode
 }) {
   const { t } = useTranslation()
   const cancel = useCancelEvalRun(assistantId)
   const active = latest && isActive(latest)
+  const done = (latest?.done ?? 0) + (arm?.done ?? 0)
+  const total = (latest?.total ?? 0) + (arm?.total ?? 0)
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border bg-secondary/40 p-4">
@@ -53,7 +59,7 @@ export function RunBar({
             <span className="font-medium">
               {latest.status === "queued"
                 ? t("Sırada bekliyor…")
-                : t("{{done}} / {{total}} cevap değerlendirildi", { done: latest.done, total: latest.total })}
+                : t("{{done}} / {{total}} cevap değerlendirildi", { done, total })}
             </span>
             <Button
               type="button"
@@ -66,12 +72,16 @@ export function RunBar({
             </Button>
           </div>
           <Progress
-            value={latest.total ? Math.round((latest.done / latest.total) * 100) : 0}
-            aria-label={t("Değerlendirme ilerlemesi")}
+            value={total ? Math.round((done / total) * 100) : 0}
+            aria-label={arm ? t("Karşılaştırma ilerlemesi") : t("Değerlendirme ilerlemesi")}
           />
-          <p className="text-xs text-muted-foreground">
-            {t("Arka planda sürüyor; sayfadan ayrılabilirsin. Soru başına yaklaşık bir dakika.")}
-          </p>
+          {arm ? (
+            <PairProgress assistantId={assistantId} repeats={latest.repeats} left={total ? 1 - done / total : 1} />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t("Arka planda sürüyor; sayfadan ayrılabilirsin. Soru başına yaklaşık bir dakika.")}
+            </p>
+          )}
         </>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
@@ -107,7 +117,7 @@ export function RunBar({
               onChange={(e) => onRepeats(Number(e.target.value))}
               aria-describedby="retry-help"
             >
-              {[1, 2, 3, 5].map((n) => (
+              {REPEATS.map((n) => (
                 <option key={n} value={n}>
                   {n === 1 ? t("1 kez") : t("{{n}} kez", { n })}
                 </option>
@@ -133,5 +143,17 @@ export function RunBar({
       {!active && notes}
       {(start.isError || cancel.isError) && <InlineError error={start.error ?? cancel.error} />}
     </div>
+  )
+}
+
+/** Yan yana koşunun kalan süresi: tahminin kalan payı; tahmin yoksa süre yazılmaz. */
+function PairProgress({ assistantId, repeats, left }: { assistantId: string; repeats: number; left: number }) {
+  const { t } = useTranslation()
+  const duration = useEvalEstimate(assistantId, repeats).data?.duration_ms
+  return (
+    <p className="text-xs text-muted-foreground">
+      {duration != null && `${t("Yaklaşık {{count}} dakika kaldı.", { count: toMinutes(duration * left) })} `}
+      {t("Sayfadan ayrılabilirsin; arka planda sürer. Puanlar iki taraf da bitince görünür.")}
+    </p>
   )
 }

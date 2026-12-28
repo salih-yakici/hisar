@@ -8,6 +8,12 @@ export const EVALUATION_ERRORS: Record<string, string> = {
   eval_run_limit_reached: k("Günlük değerlendirme sınırına ulaşıldı. Yarın tekrar dene ya da destekle iletişime geç."),
   eval_run_not_done: k("Yalnızca biten değerlendirmeler karşılaştırılır. Koşunun bitmesini bekle."),
   eval_compare_same_run: k("Karşılaştırmak için iki farklı koşu seç."),
+  eval_same_settings: k(
+    "İki taraf aynı ayarda; formda bir ayarı değiştir. Skill içeriğindeki değişiklik burada ayar sayılmaz."
+  ),
+  eval_role_insufficient: k(
+    "Karşılaştırma arka planda rolünün yetkisiyle koşar; rolün bu asistanı denemeye yetmiyor. Kurum yöneticinden iste."
+  ),
   eval_no_documents: k("Asistanın bağlı koleksiyonlarında hazır doküman yok. Önce doküman yükle ve asistana bağla."),
   eval_no_text: k(
     "Bağlı dokümanlarda soru çıkarmaya yetecek metin yok. Daha ayrıntılı bir doküman bağla ya da soruları elle ekle."

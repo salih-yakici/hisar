@@ -19,11 +19,14 @@ export function RecordPanel({
   assistantId,
   onAdd,
   initialQuestion = "",
+  browser = false,
 }: {
   assistantId: string
   onAdd: (c: EvalCase) => void
   /** Sohbet adayından gelen soru (DG): doldurulur, kayıt yöneticinin "Kaydet"iyle başlar */
   initialQuestion?: string
+  /** Asistan tarayıcı kullanıyor: kayıtta tarayıcı açılmaz (DAK), yanıtı kişi yazar */
+  browser?: boolean
 }) {
   const { t } = useTranslation()
   const [question, setQuestion] = useState(initialQuestion)
@@ -54,6 +57,7 @@ export function RecordPanel({
         )}
       </p>
       <WarningNote>{t("Okuma işlemleri gerçek sistemde çalışır.")}</WarningNote>
+      {browser && <WarningNote>{t("Tarayıcı kullanan soruların yanıtını elle yazman gerekir.")}</WarningNote>}
       <form
         className="flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {
