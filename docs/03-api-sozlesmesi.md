@@ -868,8 +868,11 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   API anahtarıyla çağrılan asistan bağlı koleksiyonların hepsinde arar (grubu olsa da). Portalda
   kullanıcı yalnızca kendi gruplarının gördüğü bağlı koleksiyonlarda; yönetici hepsinde.
 - **Test sohbeti** kayıtlı asistanla ya da `draft` ile (yalnızca owner/admin): kaydedilmemiş tanım
-  agent-service'e `assistant:taslak` + `metadata.draft` olarak gider; agent-service taslağı yalnızca
-  portal sohbet anahtarından kabul eder.
+  agent-service'e `assistant:draft` + `metadata.draft` (`{definition, collection_ids, assistant?}`) olarak gider;
+  agent-service taslağı yalnızca portal sohbet anahtarından kabul eder. `assistant` denenen kayıtlı asistanın kısa
+  adıdır (KGD): portal-api kayıttan yazar, istek gövdesinden alınmaz; yalnız o asistana yazılmış araç kuralları
+  denemede ve değerlendirmede de uygulanır. Hiç kaydedilmemiş tanımın denemesinde (`/assistants/preview/chat`) alan
+  yoktur, ona yalnız bütün asistanlara yazılmış kurallar uygulanır.
 
 ### Kod çalıştırma ve dosyalar (H5, ADR-042)
 

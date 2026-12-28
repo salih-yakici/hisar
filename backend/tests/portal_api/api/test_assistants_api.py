@@ -296,6 +296,11 @@ async def test_draft_chat_sends_unsaved_definition_and_bound_groups(client, idp,
     assert call["metadata"]["draft"]["definition"]["system_prompt"] == "Taslak talimat"
     assert call["metadata"]["draft"]["collection_ids"] == [ik["id"]]
     assert call["groups"] == ("yonetim", "ik")                                # yönetici bağlı koleksiyonu görür
+    # Araç kuralının adı kayıttan (KGD): gövdede gelen ad yok sayılır, kayıtsız denemede ad yoktur
+    forged = {"messages": [{"role": "user", "content": "x"}], "draft": draft | {"assistant": "baska-asistan"}}
+    for path, expected in ((f"/assistants/{a['id']}/chat", a["slug"]), ("/assistants/preview/chat", None)):
+        assert (await client.post(path, json=forged, headers=CSRF)).status_code == 200
+        assert assistants.calls[-1]["metadata"]["draft"].get("assistant") == expected
     # Kaydedilmedi
     assert (await client.get(f"/assistants/{a['id']}")).json()["definition"]["system_prompt"] != "Taslak talimat"
 

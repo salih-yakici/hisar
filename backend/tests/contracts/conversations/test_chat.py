@@ -11,10 +11,10 @@ Kullanıcı tarafı — portal router'ları şuna dayanır:
 - koleksiyonda "Asistana sor" (`api/knowledge/collections.py` `ask` / `stream`): yerleşik doküman asistanı o
   koleksiyonla çağrılır; akış önce adım, sonra metin parçaları, sonda yetkili cevap (parçaların toplamı cevap);
 - asistan sohbeti (`api/studio/assistants.py` `ask_assistant` / `stream_assistant`): yayın sürümü asistanın kısa
-  adıyla çalışır; taslak (kaydedilmemiş form, yalnızca owner/admin) taslak kısa adıyla, tanım ve koleksiyonlar
-  metadata'da, ekler modele gider; taslak yayınlanmamış asistanda da çalışır;
-- adım adım formun "Dene"si (`ask_preview` / `stream_preview`): kaydedilmemiş tanım taslak kısa adıyla, yalnızca
-  owner/admin;
+  adıyla çalışır; taslak (kaydedilmemiş form, yalnızca owner/admin) taslak kısa adıyla, tanım, koleksiyonlar ve denenen
+  asistanın kısa adı (KGD; araç kuralı onunla eşleşir) metadata'da, ekler modele gider; taslak yayınlanmamış asistanda da çalışır;
+- adım adım formun "Dene"si (`ask_preview` / `stream_preview`): kaydedilmemiş tanım taslak kısa adıyla, asistan
+  adı olmadan, yalnızca owner/admin;
 - genel asistan (`ask_general` / `stream_general`, konuşma servisi üzerinden): genel model, koleksiyonsuz;
 - erişim hataları: olmayan / başka kurumun koleksiyonu `not_found`, asistanı `assistant_not_found` 404; arşivdeki asistan
   `assistant_archived` 409; yayınlanmamış asistan (taslaksız) `assistant_not_published` 409; kullanır listesi dışı
@@ -118,9 +118,11 @@ async def test_assistant_published_and_draft(chat):
         assert call["assistant"] == f"assistant:{DRAFT_SLUG}"
         assert call["metadata"]["draft"]["definition"]["system_prompt"] == "Taslak talimatı"
         assert call["metadata"]["draft"]["collection_ids"] == [str(side.collection)]
+        assert call["metadata"]["draft"]["assistant"] == unpublished.slug
         assert call["metadata"]["attachments"] == attachments
         _assert_stream(await _streamed(s.stream_assistant(owner, unpublished.id, ASK, (DRAFT, []))))
         assert gw.calls[-1]["metadata"]["draft"]["collection_ids"] == []
+        assert gw.calls[-1]["metadata"]["draft"]["assistant"] == unpublished.slug
 
 
 async def test_preview_and_general(chat):
@@ -131,7 +133,9 @@ async def test_preview_and_general(chat):
     call = gw.calls[-1]
     assert call["assistant"] == f"assistant:{DRAFT_SLUG}"
     assert call["metadata"]["draft"]["collection_ids"] == [str(side.collection)]
+    assert "assistant" not in call["metadata"]["draft"]                          # kayıtlı asistan yok
     _assert_stream(await _streamed(s.stream_preview(owner, DRAFT, [], ASK)))
+    assert "assistant" not in gw.calls[-1]["metadata"]["draft"]
     assert gw.calls[-1]["metadata"]["draft"]["definition"]["system_prompt"] == "Taslak talimatı"
 
     await s.ask_general(owner, ASK)

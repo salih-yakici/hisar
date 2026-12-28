@@ -20,6 +20,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm, permissions_for_role
+from modules.connections.contract import ToolRule, evaluate
 from modules.evaluation.contract import (
     EVAL_WORKFLOW,
     Criterion,
@@ -30,9 +31,12 @@ from modules.evaluation.contract import (
     UndecidedReason,
 )
 from modules.evaluation.services.runner import EvalRunner
+from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.run_context import run_context, split_version
 from modules.studio.adapters.assistant_facts import AssistantFactsAdapter
 from modules.studio.contract import Definition, fingerprint
 from tests.contracts.conversations.support import audit_actions
+from tests.contracts.evaluation.support import fake_probe
 from tests.contracts.evaluation.test_evaluations import _fails, _limit, ev  # noqa: F401  (aynı fikstür)
 from tests.contracts.studio.support import DEF
 
@@ -205,6 +209,23 @@ async def test_fatal_error_and_abort_end_both(ev):  # noqa: F811
     run = await s.start(owner, a.id, draft=FORM, base="draft")
     await _runner(side, Probe()).abort(side.acme, run.id)
     assert [(r.status, r.error) for r in await _arms(side, run.id)] == [(RunStatus.FAILED, "internal_error")] * 2
+
+
+@pytest.mark.parametrize("base", ["draft", "test", "production"])
+async def test_assistant_tool_rule_applies_to_both_arms(ev, base):  # noqa: F811
+    """Yalnız bu asistana yazılmış araç kuralı iki kolda da eşleşir (KGD): çağrı planı gerçek, ad harness'in kuralıyla."""
+    side, owner = ev.side, ev.side.actor()
+    a, other = await _ready(ev, publish=True), await ev.made.new()
+    run = await ev.svc.start(owner, a.id, draft=FORM, base=base)
+    assert await _runner(side, fake_probe(side, ev.gw)).execute(side.acme, run.id) is RunStatus.DONE
+    caller = CallerKey("sk", side.acme, "acme/portal", "t", purpose="portal-chat", user=owner.subject)
+    effects = []
+    for call in ev.gw.calls:
+        ctx = run_context(caller, {"model": call["assistant"], "metadata": call["metadata"]}, approvals_possible=False)
+        name = ctx.rule_slug(split_version(call["assistant"].removeprefix("assistant:"))[0])
+        effects.append([evaluate([ToolRule(None, "Yasak", "jira", "*", (), "deny", assistants=(slug,))], "jira", "ara", {},
+                                 name, ctx.channel, write=False).effect for slug in (a.slug, other.slug)])
+    assert effects == [["deny", None]] * (2 * len(CASES))
 
 
 async def test_estimate_from_finished_runs(ev):  # noqa: F811

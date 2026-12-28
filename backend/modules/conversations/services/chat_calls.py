@@ -118,7 +118,9 @@ class ChatCalls:
             # Asistan belleği önerisi yalnızca düzenleyebilene (AM5): agent-service kurum belirtecinden okur (SG F2)
             return Call(actor, team, slug, per_minute, groups, f"assistant:{assistant.slug}", messages, {},
                         stream=assistant.definition.stream)
-        metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections]}}
+        # `assistant`: asistana özel araç kuralı denemede de uygulansın diye (KGD); ad yukarıda okunan kayıttan
+        metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections],
+                              "assistant": assistant.slug}}
         return Call(actor, team, slug, per_minute, groups, f"assistant:{DRAFT_SLUG}", messages, metadata,
                     stream=definition.stream)
 
