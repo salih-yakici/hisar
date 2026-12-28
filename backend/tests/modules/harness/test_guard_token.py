@@ -147,14 +147,13 @@ async def test_runner_calls_carry_the_assistant_definition_and_eval_channel_is_t
     assert model.guards == [GuardSelection(PROFILE, False, JUDGE)] * 2      # her koşunun ilk turu girdiyi yargılatır
 
 
-async def test_builtin_assistant_without_profile_and_router_call_carry_a_selection(monkeypatch):
-    """Profilsiz asistan: belirteç yine gider (kurum varsayılanı, anlamsal açık); arama kipi ön kararı da aynı
-    seçimle (asistanın kendi çağrısı), girdi kipi `skip` (KSD K2: yalnızca ana çağrının ilk turu `judge`)."""
+async def test_builtin_assistant_without_profile_carries_a_selection(monkeypatch):
+    """Profilsiz asistan: belirteç yine gider (kurum varsayılanı, anlamsal açık); ilk tur `judge` (KSD K2)."""
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant",
-                        replace(assistants.DOCUMENT_ASSISTANT, retrieval=RetrievalMode.ROUTED, tracks_sources=False))
-    model = _Recording(answer("HAYIR"), answer("Merhaba"))
+                        replace(assistants.DOCUMENT_ASSISTANT, retrieval=RetrievalMode.AUTO, tracks_sources=False))
+    model = _Recording(answer("Merhaba"))
     await runner(model).handle(CALLER, body(messages=[{"role": "user", "content": "merhaba"}]))
-    assert model.guards == [GuardSelection(), GuardSelection(input=JUDGE)]
+    assert model.guards == [GuardSelection(input=JUDGE)]
 
 
 async def test_sub_assistant_uses_its_own_selection():

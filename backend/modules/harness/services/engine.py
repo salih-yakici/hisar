@@ -41,7 +41,6 @@ from modules.harness.ports import (
 )
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.long_memory import open_memory
-from modules.harness.services.retrieval_router import RetrievalRouter
 from modules.harness.services.run_graph import RunGraph
 from modules.harness.services.run_layers import RunState, Sink
 from modules.harness.services.run_prepare import RunPreparation
@@ -77,8 +76,8 @@ class AgentEngine:
         self._stores, self._members, self._directory = stores, members, mcp_directory
         self._prepare = RunPreparation(
             limits=limits, setup=setup, search=search, library=library, mcp_tools=mcp_tools, calculator=calculator,
-            resolver=resolver, store=store, harness=harness, router=RetrievalRouter(models, limits, model_name),
-            wait_phrases=wait_phrases, pending=pending, mcp_directory=mcp_directory, autonomy=autonomy)
+            resolver=resolver, store=store, harness=harness, wait_phrases=wait_phrases,
+            pending=pending, mcp_directory=mcp_directory, autonomy=autonomy)
         self._graph = RunGraph(models=models, limits=limits, setup=setup, resolver=resolver, model_name=model_name,
                                model_fallback=model_fallback, run=self.run, model_sampling=model_sampling,
                                model_reasoning=model_reasoning, model_vision=model_vision,

@@ -12,12 +12,10 @@ from modules.harness.domain import assistant as assistants
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.image_input import ImageInput
-from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
 from modules.harness.services.run_service import Accepted
 from modules.studio.contract import Definition, Delegate, PlanMode, RetrievalMode
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import (
-    COL,
     Library,
     ScriptedModel,
     Search,
@@ -103,19 +101,6 @@ async def test_summary_call_gets_no_image(monkeypatch):
     summary, main = bodies(model)
     assert SUMMARY_MARK in summary["messages"][-1]["content"] and addresses(summary) == []
     assert len(addresses(main)) == 1
-
-
-async def test_routed_pre_decision_gets_no_image(monkeypatch):
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", replace(
-        assistants.DOCUMENT_ASSISTANT, model="strong", tracks_sources=False, retrieval=RetrievalMode.ROUTED,
-        tools=("search_documents",)))
-    model = ScriptedModel(answer("HAYIR"), answer("Kırmızı."))
-    await runner(model).handle(CALLER, api_body(png()) | {"model": "assistant:document-assistant",
-                                                         "metadata": {"collection_ids": [str(COL)]}})
-    router = [b for b in bodies(model) if b.get("max_tokens") == ROUTER_MAX_TOKENS]
-    main = [b for b in bodies(model) if b.get("max_tokens") != ROUTER_MAX_TOKENS]
-    assert len(router) == 1 and addresses(router[0]) == []
-    assert [len(addresses(b)) for b in main] == [1]
 
 
 def _plan_call(*steps):

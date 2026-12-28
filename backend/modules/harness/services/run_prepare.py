@@ -34,7 +34,6 @@ from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.context_summary import fit_history
 from modules.harness.services.harness_tools import CURRENT_TIME, CURRENT_TIME_SCHEMA, READ_TOOL_RESULT_SCHEMA
 from modules.harness.services.long_memory import PROPOSE_MEMORY, RECALL, REMEMBER, REMEMBER_USER, memory_context
-from modules.harness.services.retrieval_router import RetrievalRouter
 from modules.harness.services.run_layers import RunState, Sink, prompt_hints
 from modules.harness.services.subtask_tool import scoped_browser
 from modules.harness.services.token_budget import TOKEN_CHARS, TOKEN_COUNTER
@@ -48,7 +47,7 @@ from modules.harness.services.tool_setup import (
     fit_tool_schemas,
 )
 from modules.harness.services.toolbox import Toolbox
-from modules.studio.contract import WaitPhraseSource
+from modules.studio.contract import RetrievalMode, WaitPhraseSource
 
 log = logging.getLogger("hisar.agent")
 ATTACHMENT_MIN_RESERVE = 500        # doküman aracı olmayan asistanda ek varken model cevabı dışında bırakılan pay
@@ -57,12 +56,12 @@ ATTACHMENT_MIN_RESERVE = 500        # doküman aracı olmayan asistanda ek varke
 class RunPreparation:
     def __init__(self, *, limits: TenantLimits, setup: ToolSetup, search: SearchGateway, library: Library,
                  mcp_tools: McpTools | None, calculator: Calculator | None, resolver: AssistantResolver,
-                 store: AssistantCatalog, harness: HarnessPrompt | None, router: RetrievalRouter,
-                 wait_phrases: WaitPhraseSource | None, pending: PendingActions | None,
-                 mcp_directory: ToolCatalog | None, autonomy: TaskAutonomy | None) -> None:
+                 store: AssistantCatalog, harness: HarnessPrompt | None, wait_phrases: WaitPhraseSource | None,
+                 pending: PendingActions | None, mcp_directory: ToolCatalog | None,
+                 autonomy: TaskAutonomy | None) -> None:
         self._limits, self._setup, self._search, self._library = limits, setup, search, library
         self._mcp_tools, self._calculator, self._resolver, self._store = mcp_tools, calculator, resolver, store
-        self._harness, self._router, self._wait_phrases = harness, router, wait_phrases
+        self._harness, self._wait_phrases = harness, wait_phrases
         self._pending, self._mcp_directory, self._autonomy = pending, mcp_directory, autonomy
 
     async def select_tools(self, r: RunState, messages: list[dict[str, Any]],
@@ -162,7 +161,7 @@ class RunPreparation:
                              wait=await self._wait_phrases.effective(tenant)
                              if sink is not None and self._wait_phrases is not None else {})
         if action is not None or "search_documents" not in assistant.tools or r.sub.resuming or r.recovered \
-                or not await self._router.wants_search(r, messages):       # arama kipi (RM): tek karar yeri
+                or assistant.retrieval != RetrievalMode.ALWAYS:       # arama kipi (RM): ötekilerde model karar verir
             return messages
         if sink is not None and (event := r.tool_run.started_event("search_documents")):   # ön arama da duyurulur
             await sink(event)

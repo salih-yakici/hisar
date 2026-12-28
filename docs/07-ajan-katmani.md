@@ -150,17 +150,11 @@ selama da arıyordu. Kip asistan ayarıdır (studio `RetrievalMode`), arama arac
   kurulmuş olanlar yalnızca güncelleme bildirimi görür (gizli şablonda o da yok, SOS). Şablon ölçümü
   (`make eval-assistant`) kipi asistanın yayındaki sürümünden okur (ops CLI `eval-mode`).
   Ön arama boş dönerse selamlaşmada da `not_found` yazılır (aşağıda › Kaynak bulunamadı).
-- `routed` — kısa ön karar (`services/retrieval_router.py`, LangGraph "routing" deseni): aynı rolle, müşterinin
-  anahtarıyla, araçsız, `temperature 0`, `ROUTER_MAX_TOKENS = 3`; girdi `ROUTER_PROMPT` (asistanın adı; asistan
-  talimatı geçmez) ve son `retrieval_router_history_messages` kullanıcı / asistan iletisi (her biri son 500 karakter,
-  araç iletileri yok). İlk kelime tam `HAYIR` ise arama yok; `EVET` ön arama; başka her şey (boş, kesik), zaman aşımı
-  (`retrieval_router_timeout_s`) ve geçit hatası aramaya düşer (güvenli yön). Kullanım koşunun `usage`'ına eklenir
-(zaman aşımında kesilen çağrının kullanımı yazılmaz: yanıt gelmeden iptal edilir, geçitte harcanmış olabilir),
-  karar koşu izine (`k: "route"`) ve `hisar.agent` › `agent.retrieval_route` loguna (`mode`, `search`, `reason`;
-  içeriksiz). Çağrı akışa düşmez (`lc_source: retrieval_router`). **Bağımlılık:** 3 jeton modelin düşünme kipinin
-  kapalı olmasına dayanır (sunucu `enable_thinking: false`); açılırsa her karar `unparsed` → arama olur.
 - `auto` — ön arama yok; model araç çağrısıyla karar verir (LangGraph agentic RAG; araç açıklaması "kuruma özgü bilgi
   gerektiren her soruda"). Küçük modelde aramadan cevap verebilir (14B notu yukarıda).
+
+Modele ayrıca "arama gerekli mi" diye sorulmaz (AHD, ADR-111: `routed` kipinin ön kararı kalktı); değer şemadan
+kalkana dek saklı `routed`, `auto` gibi çalışır. Eski koşu izindeki `route` olayı okunmaya devam eder.
 Onay devamı, kurtarma ve alt görev / alt asistan devamında kip sorulmaz (ön arama koşmaz); alt görev (`narrowed`) her
 zaman `auto`. Kaynağı olmayan `[n]` atıfları portal göstermez.
 Kök şablon `general-document` sürüm 3'te talimatın "önce ara" maddesi bilgi sorusuyla sınırlandı (selamlaşma ve
@@ -307,7 +301,7 @@ kayıpsız temizleme çalışır (yukarıda); özet ancak ondan sonra hâlâ eş
 - N = eşik × yüzde, en çok `eşik − context_summary_tokens`, en az 1; özet ile kalan kısım birlikte eşiğin altında
   kalır, özet bir sonraki çağrıda yeniden tetiklenmez (eski "son 8 ileti" kuralında kalan kısım eşiği aşıyor, özet
   her çağrıda yeniden tetikleniyordu). İstisna ön aramalı tur;
-- ön aramalı turda (`always`, `routed` evet) kalan kısım en az bu turun sorusu + ön arama çağrısı + sonucu kadardır
+- ön aramalı turda (`always`) kalan kısım en az bu turun sorusu + ön arama çağrısı + sonucu kadardır
   (N = max(taban, tur), koşu başına; KSD2 K1): soru özete girmez, model soruyu aynen görür, girdi koruması özeti değil
   soruyu yargılar. Ön arama sonucu tek başına büyükse o koşuda özet ile kalan kısım eşiğin üstünde kalabilir (bağlam
   taşmaz; bütçe kesmesi geçerli). Kayıpsız temizlemenin hedefi taban N'dir. Sonraki araç turlarında kesim sorunun
@@ -521,8 +515,8 @@ ve insana aktarmayı söyle). Kanalı yalnızca portal sohbet anahtarı işaretl
 **Araç başladı (göç 0096):** akışlı koşuda adım katmanı (`ToolSteps`) her araç çalışmaya başlarken LangGraph akış
 yazıcısıyla `{"type": "step_started", "kind", "status", "say"}` yazar: tür araçtan (`domain/wait.py`; plan aracı
 hariç), durum satırı ve sıradaki sesli cümle kurumun bekleme ifadesinden (studio `WaitPhraseSource`, 60 sn önbellek).
-Ön arama (arama kipi `always` ya da `routed` + EVET iken döngüden önceki `search_documents`) da aynı olayı arama
-adımından önce yazar; ön kararın kendisi olay yazmaz.
+Ön arama (arama kipi `always` iken döngüden önceki `search_documents`) da aynı olayı arama
+adımından önce yazar.
 Araç adı taşımaz (mühürlü ajanda da sızmaz). Yazı modu durum satırını, sesli görüşme cümleyi kullanır; prompt yalnızca
 akışı yönlendirir, ara cümle deterministik katalogdan gelir.
 Asistan ayarı `browser_read_only`: yazan araçlar verilmez, alt görev kapsamı da açamaz. Sayfa içeriği güvenilmez

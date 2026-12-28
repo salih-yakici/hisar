@@ -11,8 +11,7 @@ from hisar_core.limits import Limit
 from modules.harness.services import assistant_resolver
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.long_memory import settings_prefix
-from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
-from modules.studio.contract import Definition, Delegate, RetrievalMode, VoiceChannel
+from modules.studio.contract import Definition, Delegate, VoiceChannel
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import (
     CALLER,
@@ -159,20 +158,10 @@ async def test_summary_and_fallback_stay_plain(person, tenant):
 
 
 def _general_with(monkeypatch, **fields):
-    """Genel sohbetin bugün taşımadığı alanlar (routed kip, alt asistan) kişiden gelen seviyeyle denensin diye."""
+    """Genel sohbetin bugün taşımadığı alanlar (alt asistan) kişiden gelen seviyeyle denensin diye."""
     build = assistant_resolver.portal_general_assistant
     monkeypatch.setattr(assistant_resolver, "portal_general_assistant",
                         lambda *args, **kw: replace(build(*args, **kw), **fields))
-
-
-@pytest.mark.parametrize(("person", "tenant"), SOURCES)
-async def test_routed_pre_decision_does_not_think(monkeypatch, person, tenant):
-    _general_with(monkeypatch, retrieval=RetrievalMode.ROUTED)
-    model = ScriptedModel(answer("HAYIR"), answer("Merhaba!"))
-    await runner(model, Saved(person), tenant, settings=replace(ALL_OFF, documents=True), collections=(COL,)).handle(
-        PORTAL, body(model=GENERAL, messages=[{"role": "user", "content": "merhaba"}]))
-    seen = [(b.get("max_tokens") == ROUTER_MAX_TOKENS, level(b)) for _, b in model.calls]
-    assert seen == [(True, None), (False, "high")]
 
 
 @pytest.mark.parametrize("own", [None, LOW])

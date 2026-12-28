@@ -29,8 +29,10 @@ from modules.harness.domain.plan import PLAN_TOOL
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.prompt import VOICE_HINT
 from modules.harness.domain.run_context import RunContext
+from modules.harness.services.context_summary import SUMMARY_SOURCE
 from modules.harness.services.harness import Layer
 from modules.harness.services.plan_view import RunStart
+from modules.harness.services.planner import PLAN_SOURCE
 from modules.harness.services.tool_middleware import SubRun
 from modules.harness.services.tool_setup import CODE_ENVIRONMENT
 from modules.harness.services.toolbox import McpBinding, Toolbox
@@ -105,9 +107,7 @@ class BrowserStepLimit(AgentMiddleware):
 DRY_RUN_HINT = ("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
                 "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.")
 Sink = Callable[[dict[str, Any]], Awaitable[None]]          # akış olayları (agent_runner kuyruğu)
-# Burada, retrieval_router'da değil: o modül RunState için bunu içe aktarır (tersi döngüsel içe aktarma olurdu)
-ROUTER_SOURCE = "retrieval_router"          # arama kipi ön kararı (RM): çağrının akış işareti, kullanıcıya akmaz
-QUIET_SOURCES = ("summarization", ROUTER_SOURCE)             # özet (AM2, çerçevenin işareti) ve ön karar
+QUIET_SOURCES = (SUMMARY_SOURCE, PLAN_SOURCE)     # özet (AM2, çerçevenin işareti) ve planlayıcı kullanıcıya akmaz
 
 
 @dataclass
@@ -183,7 +183,7 @@ async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[s
             continue
         chunk, meta = payload
         info: dict[str, Any] = meta or {}
-        # Özet çağrısı ve arama kipi ön kararı (alt asistanınki de) kullanıcıya akmaz. Mühürlü ajanda hiç akıtılmaz:
+        # Özet ve planlayıcı çağrısı (alt asistanınki de) kullanıcıya akmaz. Mühürlü ajanda hiç akıtılmaz:
         # cevap kanarya denetiminden sonra tek parça gider (MP adım 5)
         if info.get("lc_source") in QUIET_SOURCES or not isinstance(chunk, AIMessageChunk) or r.assistant.canary:
             continue

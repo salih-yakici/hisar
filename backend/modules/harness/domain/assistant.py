@@ -49,8 +49,8 @@ class AssistantDefinition:
     temperature: float = 0.2
     max_tool_calls: int = 8
     # Arama kipi (RM, docs/07 › Arama kipi): `always` döngüden önce kullanıcının sorusuyla arama (küçük modeller
-    # talimata rağmen aramadan "bilgiden" cevap uydurur, 1.5'te yerel 14B'de ölçüldü), `routed` kısa ön kararla,
-    # `auto` model araç çağrısıyla karar verir. Arama aracı yoksa etkisiz.
+    # talimata rağmen aramadan "bilgiden" cevap uydurur, 1.5'te yerel 14B'de ölçüldü); `auto`:
+    # model araç çağrısıyla karar verir. Arama aracı yoksa etkisiz.
     retrieval: RetrievalMode = DEFAULT_RETRIEVAL_MODE
     # Belge araması kaynak bulamazsa `metadata.not_found` yazılır (docs/07 › Kaynak bulunamadı); cevap değişmez
     tracks_sources: bool = True

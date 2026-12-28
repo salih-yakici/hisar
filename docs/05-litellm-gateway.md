@@ -257,8 +257,8 @@ katmanı sayılır. Değerlendirme sırası:
      `guard:redirect:<kurum>:<profil>:<ilk sistem iletisinin özeti>:<son kullanıcı metninin özeti>` altında 10 dk
      tutulur (değer yalnızca konu kimlikleri; metin ve kullanıcı yok). Yönlendirme yoksa anahtar silinir.
      Yargılanacak metni olmayan çağrı (`skip`, araçla biten istek) aynı özetlerle belleğe bakar; isabette talimat
-     şimdiki profilin konularından yeniden kurulur, yargı ve sayım yok. Sistem iletisi farklı olan çağrı (ön arama
-     yönlendiricisi ve kaynak denetimi `ROUTER_PROMPT`, alt asistan) ya da sistem iletisiz özet çağrısı ıskalar,
+     şimdiki profilin konularından yeniden kurulur, yargı ve sayım yok. Sistem iletisi farklı olan çağrı (ör. alt
+     asistan) ya da sistem iletisiz özet çağrısı ıskalar,
      talimat almaz.
    - **Satırsız istek** (`/v1/completions`, yalnızca iç ağdan — dışarıya kapalı, LHR; `structured_messages` yok):
      girdi anlamı yine bu aşamada koşar ve engel uygulanır; talimat eklenemediği için yönlendirme bulgusu

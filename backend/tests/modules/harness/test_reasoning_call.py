@@ -15,7 +15,6 @@ from modules.harness.domain import assistant as assistants
 from modules.harness.domain.assistant import GENERAL_ASSISTANT, AssistantDefinition, portal_general_assistant
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
-from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
 from modules.inference.contract import ReasoningEffort, ReasoningSpec
 from modules.studio.contract import (
     GENERAL_ROLE,
@@ -30,7 +29,6 @@ from modules.studio.contract import (
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import (
     CALLER,
-    COL,
     Library,
     Limits,
     ScriptedModel,
@@ -151,17 +149,6 @@ async def test_summary_copy_sends_no_level(monkeypatch):
     summary, main = model.calls[0][1], model.calls[1][1]
     assert SUMMARY_MARK in summary["messages"][-1]["content"] and level(summary) is None
     assert SUMMARY_MARK not in json.dumps(main["messages"], ensure_ascii=False) and level(main) == "high"
-
-
-async def test_routed_pre_decision_sends_no_level(monkeypatch):
-    builtin(monkeypatch, HIGH, retrieval=RetrievalMode.ROUTED, tools=("search_documents",))
-    model = ScriptedModel(answer("HAYIR"), answer("Merhaba!"))
-    await runner(model).handle(CALLER, body(messages=[{"role": "user", "content": "merhaba"}],
-                                            metadata={"collection_ids": [str(COL)]}))
-    router = [b for _, b in model.calls if b.get("max_tokens") == ROUTER_MAX_TOKENS]
-    main = [b for _, b in model.calls if b.get("max_tokens") != ROUTER_MAX_TOKENS]
-    assert len(router) == 1 and level(router[0]) is None
-    assert [level(b) for b in main] == ["high"]
 
 
 # --- planlayıcı, alt görev, alt asistan -------------------------------------------------------------------------

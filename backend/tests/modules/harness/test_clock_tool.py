@@ -19,7 +19,6 @@ from tests.modules.harness.test_agent_runner import (
     ScriptedModel,
     Search,
     Store,
-    _routed_calls,
     answer,
     body,
     tool_call,
@@ -93,7 +92,7 @@ async def test_empty_model_search_plus_clock_still_records_not_found(monkeypatch
     model = ScriptedModel(tool_call("search_documents", {"query": "izin"}), tool_call("current_time", {}, cid="c2"),
                           answer("Genellikle yirmi gün."))
     out = await _runner(model, search=EmptySearch()).handle(CALLER, body())
-    assert _routed_calls(model) == []
+    assert len(model.calls) == 3
     assert [s["tool"] for s in out.body["metadata"]["steps"]] == ["search_documents", "current_time"]
     assert out.body["choices"][0]["message"]["content"] == "Genellikle yirmi gün."
     assert out.body["metadata"]["not_found"]["reason"] == "no_match"

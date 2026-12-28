@@ -23,7 +23,6 @@ from tests.modules.harness.test_agent_runner import (
     Store,
     _deltas,
     _events,
-    _routed_calls,
     answer,
     tool_call,
 )
@@ -95,17 +94,16 @@ async def _final(out, stream):
 
 
 @pytest.mark.parametrize("stream", [False, True])
-@pytest.mark.parametrize("mode, script, routed", [
-    (RetrievalMode.ALWAYS, [], 0),
-    (RetrievalMode.ROUTED, [answer("EVET")], 1),
-    (RetrievalMode.AUTO, [tool_call("search_documents", {"query": "izin"})], 0),
+@pytest.mark.parametrize("mode, script", [
+    (RetrievalMode.ALWAYS, []),
+    (RetrievalMode.AUTO, [tool_call("search_documents", {"query": "izin"})]),
 ])
-async def test_empty_search_never_changes_the_answer_or_asks_the_model_again(stream, mode, script, routed):
+async def test_empty_search_never_changes_the_answer_or_asks_the_model_again(stream, mode, script):
     """AHD: arama boş döndü, model metin yazdı. Metin aynen gider, cevabın sonunda ek çağrı yapılmaz; aramanın kaynak
     bulamadığı `not_found`'da. Akışlı ve akışsız aynı."""
     stored = replace(ALWAYS, definition=replace(ALWAYS_DEF, retrieval_mode=mode))
-    model = ScriptedModel(*script, answer("Genellikle 14 gündür."), answer("HAYIR"))
+    model = ScriptedModel(*script, answer("Genellikle 14 gündür."), answer("fazla çağrı"))
     out = await _runner(model, EmptySearch(), McpClient(), stored).handle(CALLER, _body(stream=stream))
     text, meta = await _final(out, stream)
     assert text.strip() == "Genellikle 14 gündür." and meta["not_found"]["reason"] == "no_match"
-    assert len(_routed_calls(model)) == routed and len(model.calls) == len(script) + 1
+    assert len(model.calls) == len(script) + 1
