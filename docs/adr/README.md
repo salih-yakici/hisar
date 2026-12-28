@@ -351,8 +351,14 @@ ALTER TABLE <tablo> FORCE ROW LEVEL SECURITY;
 **Doğrulama.** CI'da bir test: `hisar_app` ile bağlan, `app.tenant_id`
 ayarlamadan `SELECT` çalıştır, sıfır satır dönmeli. Dönerse RLS kurulu değildir.
 
----
+**Ek (DKD, 2026-12-28, TL).** `hisar_ro` artık bütün kiracı verisini okuyamaz; yukarıdaki tablonun "tüm kiracı verisini
+okuyabilir" ifadesi geçerli değildir. Göç 0136 içerik taşıyan on tabloyu ve `conversations`'ın `title` / `metadata`
+sütunlarını kapatır. `infra/postgres/init/00-roles.sh`'teki varsayılan `SELECT` yetkisini de kaldırır: betik yalnız boş
+kurulumda koşar, sonuç 0136 ile aynı olur. Bundan sonra oluşturulan tablo bu role kapalı doğar; açmak göçte açık `GRANT` ve
+gerekçe ister. Okunabilen tablo ve sütunların tam listesi testte sabittir. Kişisel veri taşıyan bazı eski sütunlar hâlâ
+açıktır ve ayrı işte ele alınır (`docs/denetim/2026-12-28-dkd.md` §6).
 
+---
 ## ADR-011 — Gömme modeli geçiş yolu
 
 **Sorun.** `chunks.embedding` sütunu `vector(1024)` olarak sabit. Gömme modeli
