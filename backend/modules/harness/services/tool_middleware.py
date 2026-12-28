@@ -272,7 +272,7 @@ class ToolRules(AgentMiddleware):
             return await handler(request)
         args, ctx = call_args(request), call_context(request)
         verdict = evaluate_rules(await run.rules(ctx), binding.connection_slug, binding.tool, args,
-                                      run.assistant.slug, ctx.channel, write=binding.write)
+                                      ctx.rule_slug(run.assistant.slug), ctx.channel, write=binding.write)
         if verdict.effect in ("approve", "second"):
             self.forced.add(str(request.tool_call.get("id") or ""))
             if verdict.effect == "second" and verdict.rule is not None:

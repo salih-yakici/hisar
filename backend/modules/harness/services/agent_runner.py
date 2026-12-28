@@ -215,15 +215,15 @@ class AgentRunner:
         # İzin katmanı (ADR-044): yazma araçlarının bu kanaldaki kaderi (`domain/policy.py`: kanal, form taslağı).
         # Tarayıcının yazan araçları (TA) da aynı katmandan; MCP yazma araçları ayrıca asistanın etkin kümesiyle
         own_write = bool(assistant.write_connections or assistant.browser) and draft_write_allowed(
-            channel, draft=assistant.slug == DRAFT_SLUG)
+            channel, draft=ctx.draft)
         write = write_mode(channel, assistant_write=own_write, has_user=caller.user is not None,
                            approvals_available=self._pending is not None and self._checkpoints is not None,
                            api_write=assistant.api_write, embed_write=ctx.embed_write, task_level=caller.task_level)
         decision = action(body)
-        # Alt asistanın yazma önerisi (ADR-054) üst çalıştırmanın kartıdır: kendi yazması olmayan asistan da karar alır
-        if decision is not None and write != "approve" and not (
+        # Alt koşunun önerisi (ADR-054) kökün kartıdır: yazması olmayan asistan da karar alır; form taslağı almaz (KGD)
+        if decision is not None and (ctx.draft or write != "approve" and not (
                 (assistant.delegates or assistant.subtasks or assistant.plans or assistant.user_memory
-                 or assistant.assistant_memory) and ctx.approvals_ready):
+                 or assistant.assistant_memory) and ctx.approvals_ready)):
             raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
         try:
             await self._check_budget(caller, resuming=decision is not None)

@@ -110,6 +110,11 @@ varsayımı gözden geçirip bir kez yeniden denemeyi söyler.
 `PgCheckpointSaver`'ımızda (RLS); karar gelince aynı thread sürer. Önizleme ve değerlendirmede yazma kuru çalışır.
 Form taslağı (kaydedilmemiş tanım) yalnızca değerlendirme kanalında yazma aracı alır, kuru; portal "Dene" sohbetinde
 almaz (`draft_write_allowed`, IAK 0b). Böylece form ölçümü kayıtlı asistanınkiyle aynı araçları görür.
+Yasak kökle sınırlı değildir (KGD): kökün taslak olduğu koşu bağlamında taşınır (`RunContext.draft`) ve alt görev, plan
+adımı, alt asistan ile tarayıcının yazan araçları için de geçerlidir (`AssistantResolver.sub_write`); değerlendirmede
+dördü de kuru kalır. Taslakta bellek kartı da açılmaz: asistan belleği önerilmez, güvenilmeyen içerikten sonraki kişisel
+not yazılmaz (öncesinde kişinin kendi notu yazılır). "Planı önce bana sor" kartı değişmez. Taslak koşusu onay kararı
+almaz (`mcp_action_not_found`): eski bir kart onaylansa da dış çağrı yapılmaz.
 
 **Adım şeffaflığı (H1).** Bağlı sistem adımında girdinin tamamı (değer ≤ 200 karakter, en çok 10 alan) ve sonuç
 özeti (`count`, `empty`) kullanıcının kendi adımında — portal ve API; gömülü pencerede girdi yok. Loglanmaz, koşu
@@ -974,6 +979,17 @@ modele "kurum kuralı engelledi" sonucu, adım `policy_denied` (kural adı + mes
 `tool_rule.applied` (argümansız). `approve` (yalnızca yazma aracı): API `auto` kipinde bile onay akışına girer.
 `allow`: istisna, sonraki kurallar atlanır, olağan izin değişmez. Kuru çalıştırma ve kayıtlı yanıtlı değerlendirme de
 aynı kuralları uygular.
+
+**Kaydedilmemiş ayarla deneme (KGD).** Form taslağı `draft` kısa adıyla koşar; kural denenen kayıtlı asistanın adıyla
+eşleşir (`RunContext.rule_slug`). Adı portal-api kayıttan `metadata.draft.assistant` ile verir; yalnız portal sohbet
+anahtarından okunur, geçersizse istek 422 alır. Alt görev ve plan adımı aynı adı, alt asistan kendi adını kullanır. Ad
+yalnız kural eşleştirmede kullanılır: koşu kaydı, bellek ve dosyalar `draft` kalır. Hiç kaydedilmemiş asistanın adı
+yoktur, ona yalnız bütün asistanlara yazılmış kurallar uygulanır.
+
+**Sınır.** Asistana özel kural kesin sınır değildir: taslakla deneme izni (`conversations.chat.draft`) olan kişi aynı
+tanımı adsız önizleme ucundan ya da kullanabildiği başka bir asistanın adıyla deneyebilir; yalnız zaten erişebildiği
+bağlı sistemi okur, yazamaz. Kesin yasak bütün asistanlara yazılır. Koşu kaydı hangi kurallarla koştuğunu tutmaz: kural
+değişince özel kuralı olan asistanda eski puanlarla karşılaştırma yanıltabilir.
 
 **`second` — İkinci kişi onaylar (KK-B, ADR-085):** yalnızca yazma aracında; kanala göre: portal ve görevde ikinci onay,
 önizleme / değerlendirmede `approve` (kuru çalışır), API ve gömmede `deny`. Eşleşen çağrı `approve` gibi onaya düşer;

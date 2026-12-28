@@ -17,13 +17,13 @@ from hisar_core.json_values import is_object
 from modules.conversations.contract import PROJECT_INSTRUCTIONS_MAX
 from modules.harness.contract import Channel
 from modules.harness.domain import recorded as recorded_mod
-from modules.harness.domain.assistant import ProjectInstructions
+from modules.harness.domain.assistant import ASSISTANT_PREFIX, ProjectInstructions
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.decision import Decision
 from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.run import end_user_if_valid
 from modules.harness.domain.run_images import RunImages
-from modules.studio.contract import Environment
+from modules.studio.contract import DRAFT_SLUG, RESERVED_SLUGS, SLUG_PATTERN, Environment
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,15 @@ class RunContext:
     # Kişisel projenin kalıcı talimatı (KPA, ADR-110): portal-api kayıttan okur; yalnızca portal sohbet anahtarı ve
     # portal kanalında okunur, istemde yalnızca genel hedefte kullanılır (`AssistantResolver`). None → proje yok
     project_instructions: ProjectInstructions | None = None
+    # Kök form taslağı mı (kaydedilmemiş ayarla deneme): alt görev, plan adımı ve alt asistan da bu bağlamla koşar,
+    # yazma yasağı onlara da iner (`draft_write_allowed`). Addan ayrı: hiç kaydedilmemiş asistanın adı yoktur (KGD)
+    draft: bool = False
+    draft_assistant: str | None = None          # denenen kayıtlı asistanın kısa adı; yalnızca `rule_slug` okur
+
+    def rule_slug(self, slug: str) -> str:
+        """Kurum araç kurallarının (ADR-049) eşleştiği ad: taslakta denenen asistanın adı (kökte, alt görevde, plan
+        adımında), değilse koşan asistanın kendi adı — alt asistana kökün kuralı değil kendi kuralı uygulanır."""
+        return self.draft_assistant or slug if slug == DRAFT_SLUG else slug
 
 
 def run_context(caller: CallerKey, body: dict[str, Any], *, approvals_possible: bool, run_id: uuid.UUID | None = None,
@@ -62,6 +71,7 @@ def run_context(caller: CallerKey, body: dict[str, Any], *, approvals_possible: 
                 recovering: bool = False, thread: str | None = None) -> RunContext:
     """İstek gövdesinden bağlam. Çağıranın onaylayan öznesi (ADR-046) bağlamdaki `caller.user`'a yazılır."""
     slug = str(body.get("model", "")).partition(":")[2]
+    draft = str(body.get("model", "")).removeprefix(ASSISTANT_PREFIX) == DRAFT_SLUG
     channel = channel_of(caller, body)
     if caller.background and channel != Channel.EVAL:
         # SG F2 §10.1: kullanıcısız portal işi (belirteçsiz, kimlik iş kaydından) yalnızca değerlendirme kanalında —
@@ -82,8 +92,24 @@ def run_context(caller: CallerKey, body: dict[str, Any], *, approvals_possible: 
         recovering and durable and run_id is not None, thread,
         end_user_if_valid(body.get("user")) if channel == Channel.API else None,
         conversation_summary(caller, body) if channel == Channel.PORTAL else None,
-        channel == Channel.PORTAL and caller.is_portal_chat and caller.manager,     # yönetici: belirteçten (SG F2)
-        project_instructions=project_instructions(caller, body) if channel == Channel.PORTAL else None)
+        # yönetici: belirteçten (SG F2); taslakta öneri yok, kart açılmaz (KGD)
+        channel == Channel.PORTAL and caller.is_portal_chat and caller.manager and not draft,
+        project_instructions=project_instructions(caller, body) if channel == Channel.PORTAL else None,
+        draft=draft, draft_assistant=draft_assistant(caller, body) if draft else None)
+
+
+def draft_assistant(caller: CallerKey, body: dict[str, Any]) -> str | None:
+    """metadata.draft.assistant: denenen kayıtlı asistanın kısa adı (KGD). Yalnızca portal sohbet anahtarından (gövdeyi
+    portal-api kurar, ad kayıttan). Alan yoksa None (hiç kaydedilmemiş asistan); varsa ve geçersizse istek reddedilir:
+    sessizce adsız sayılsa kural atlanırdı."""
+    meta = meta if is_object(meta := body.get("metadata")) else {}
+    raw = meta.get("draft")
+    if not caller.is_portal_chat or not is_object(raw) or "assistant" not in raw:
+        return None
+    slug = raw["assistant"]
+    if not isinstance(slug, str) or not SLUG_PATTERN.fullmatch(slug) or slug in RESERVED_SLUGS:
+        raise AppError("validation_error", 422, "Taslağın asistan adı geçersiz")
+    return slug
 
 
 SUMMARY_MAX_CHARS = 12000          # saklı özetin modele giden tavanı (özet tavanı token × karakter, pay ile)

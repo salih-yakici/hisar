@@ -237,7 +237,8 @@ class WriteGate(AgentMiddleware):
                 return tool_message(request, NOT_ALLOWED)
             return await self._card_approval(MEMORY_BINDING, request, handler)
         if name == REMEMBER_USER and request.tool is not None and untrusted_seen(request.state["messages"]):
-            if not call_context(request).approvals_ready or run.pending is None or run.thread is None:
+            ctx = call_context(request)      # form taslağı kart açmaz, not onaysız da yazılmaz (KGD)
+            if ctx.draft or not ctx.approvals_ready or run.pending is None or run.thread is None:
                 return tool_message(request, NOT_ALLOWED)
             return await self._card_approval(USER_MEMORY_BINDING, request, handler)
         return _NOT_CARD
@@ -297,7 +298,7 @@ class WriteGate(AgentMiddleware):
     async def _denied(self, binding: McpBinding, args: dict[str, Any], ctx: RunContext) -> str | None:
         """Düzenlenen argüman kurum kuralına takılırsa (yalnızca `deny`) çalışmaz; mesaj modele döner."""
         verdict = evaluate_rules(await self._run.rules(ctx), binding.connection_slug, binding.tool, args,
-                                 self._run.assistant.slug, ctx.channel, write=True)
+                                 ctx.rule_slug(self._run.assistant.slug), ctx.channel, write=True)
         if verdict.effect != "deny" or verdict.rule is None:
             return None
         await self._run.add_step(Step(binding.step, step_args(binding.step, args, ctx.caller), False,

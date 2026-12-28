@@ -24,7 +24,7 @@ from modules.harness.domain.assistant import (
     portal_general_assistant,
 )
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.policy import Decision, write_mode
+from modules.harness.domain.policy import Decision, draft_write_allowed, write_mode
 from modules.harness.domain.run_context import RunContext, split_version
 from modules.harness.ports import AssistantCatalog, Library, SavedReasoning, TenantLimits
 from modules.harness.services.agent_sources import AgentSources
@@ -201,8 +201,10 @@ class AssistantResolver:
     def sub_write(ctx: RunContext, sub: AssistantDefinition, *, approvals: bool) -> Decision:
         """Alt asistanın yazma kipi (ADR-054): kanal ve onaylayan özne üstten; açıp açmamak alt asistanın kendi
         ayarı (onaylı yazma, API kipi). Yalnız kipi belirler; hangi bağlı sistemde yazılabildiği `write_connections`'ta
-        (ARC). Onay için üst çalıştırma durdurulabilir olmalı (`approvals`)."""
-        decision = write_mode(ctx.channel, assistant_write=sub.mcp_write, has_user=ctx.approvals_ready,
+        (ARC). Onay için üst çalıştırma durdurulabilir olmalı (`approvals`). Kök form taslağıysa kökteki yasak
+        (`draft_write_allowed`) burada da geçerli (KGD)."""
+        own_write = sub.mcp_write and draft_write_allowed(ctx.channel, draft=ctx.draft)
+        decision = write_mode(ctx.channel, assistant_write=own_write, has_user=ctx.approvals_ready,
                               approvals_available=ctx.approvals_ready,
                               api_write=sub.api_write, embed_write=ctx.embed_write,
                               task_level=ctx.caller.task_level)
