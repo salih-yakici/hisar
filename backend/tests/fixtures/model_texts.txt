@@ -12,7 +12,7 @@ Araç kullanımı
 Araç sonucu
 - Her araç sonucu bir etiketle gelir: [sonuç: N kayıt], [sonuç: boş] ya da [hata].
 - [sonuç: boş] gelirse hemen "yok" deme: varsayımını (alan adı, durum adı, dil, yazım, kapsam) gözden geçir ve
-  bir kez farklı girdiyle tekrar dene; varsa "İpucu" satırını izle. İkinci denemede de boşsa bunu açıkça söyle ve
+  bir kez farklı girdiyle tekrar dene. İkinci denemede de boşsa bunu açıkça söyle ve
   hangi aramayı yaptığını belirt.
 - [hata] gelirse tahmin yürütme ya da genel bilgi verme: işlemin yapılamadığını ve sistemin döndürdüğü hatayı
   kısaca söyle. Aynı hatayı veren aracı benzer girdiyle tekrar tekrar çağırma; elindeki sonuçlarla cevap ver.
@@ -55,7 +55,6 @@ Yardım et
 === portal, araçlar · tool
 [sonuç: boş]
 Erişilebilir koleksiyon yok.
-İpucu: Farklı anahtar kelimelerle ya da daha genel bir ifadeyle bir kez daha ara.
 
 === portal, araçlar · araç tarifi · search_documents
 {
@@ -1539,7 +1538,7 @@ PDF'i sıfırdan yazma; hazır betiği kullan. Betik Türkçe fontu (DejaVu) ken
                    "series": {"Toplam (USD)": [345000, 1065000]}, "unit": "USD"}],
     "assumptions": ["Aylık kalemler 60 ayla, yıllık kalemler 5 yılla çarpıldı."]}
    ```
-   Grafik türü: `cubuk`, `cizgi` ya da `pasta`.
+   Grafik türü: `bar`, `line` ya da `pie`.
 2. **PDF'i üret** (`run_code`, `language: "bash"`):
    `python skills/pdf-report/scripts/report.py input/report.json output/<ad>.pdf`
 3. **Cevapta** ana rakamları ve sonucu metin olarak da yaz; dosya indirme olarak ayrıca görünür.
@@ -1547,11 +1546,11 @@ PDF'i sıfırdan yazma; hazır betiği kullan. Betik Türkçe fontu (DejaVu) ken
 - Betik hata verirse çıktıdaki mesaja göre JSON'u düzelt ve bir kez tekrar dene.
 - Kişisel veri (TC kimlik, telefon, IBAN) rapora koyma.
 - Dosya adı kısa: `output/teklif-kiyaslama.pdf`.
-Ek dosyalar (`dosya` ile oku):
+Ek dosyalar (`file` ile oku):
 - scripts/report.py
 
 === portal, araçlar · tool
-scripts/report.py (betik; bu ortamda çalıştırılamaz, yalnızca okunur)
+scripts/report.py
 """JSON tanımından grafikli, Türkçe karakterleri doğru PDF rapor (Hisar pdf-report skill'i; sandbox'ta, ağ yok).
 Kullanım:
   python report.py input/report.json output/report.pdf
@@ -1582,6 +1581,7 @@ FONTS = os.path.join(matplotlib.get_data_path(), "fonts/ttf")
 pdfmetrics.registerFont(TTFont("DejaVu", os.path.join(FONTS, "DejaVuSans.ttf")))      # Helvetica ğ, ş, ı, İ basmaz
 pdfmetrics.registerFont(TTFont("DejaVu-Bold", os.path.join(FONTS, "DejaVuSans-Bold.ttf")))
 plt.rcParams["font.family"] = "DejaVu Sans"
+CHART_TYPES = ("bar", "line", "pie")
 COLORS = ["#2563eb", "#0891b2", "#65a30d", "#ea580c", "#9333ea", "#dc2626"]
 def build_styles() -> dict[str, ParagraphStyle]:
     s = getSampleStyleSheet()
@@ -1605,8 +1605,10 @@ def _cell(v: object) -> str:
         return f"{v:,}".replace(",", ".")
     return str(v)
 def build_chart(g: dict, input_path: Path) -> Path:
-    fig, ax = plt.subplots(figsize=(7, 3.4), dpi=150)
     chart_labels, series, chart_type = g.get("labels", []), g.get("series", {}), g.get("type", "bar")
+    if chart_type not in CHART_TYPES:
+        sys.exit(f"Bilinmeyen grafik türü: {chart_type}. Geçerli: {', '.join(CHART_TYPES)}")
+    fig, ax = plt.subplots(figsize=(7, 3.4), dpi=150)
     if chart_type == "pie":
         chart_name, values = next(iter(series.items()))
         ax.pie(values, labels=chart_labels, autopct="%1.0f%%", colors=COLORS[: len(values)])
@@ -1641,7 +1643,7 @@ def main() -> None:
         sys.exit(f"Tanım dosyası yok: {spec}")
     r = json.loads(spec.read_text(encoding="utf-8"))
     if not r.get("title"):
-        sys.exit("JSON'da 'baslik' gerekli")
+        sys.exit("JSON'da 'title' gerekli")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     st, story = build_styles(), []
     subtitle = r.get("subtitle") or datetime.now(UTC).date().strftime("%d.%m.%Y")
@@ -1665,11 +1667,9 @@ if __name__ == "__main__":
 
 === portal, araçlar · tool
 Hazır doküman yok.
-İpucu: Asistanın erişebildiği hazır doküman yok; bunu kullanıcıya söyle.
 
 === portal, araçlar · tool
 {"data": {"issues": []}}
-İpucu: Jira'da durum adları sitenin diline göre değişir (ör. "Yapılacak", "Devam Ediyor"); durum adı yerine statusCategory kullan (açık kayıtlar: statusCategory != Done). Proje anahtarını bağlantı bilgisinden al.
 
 === portal, araçlar · system
 Sen talep asistanısın.
@@ -1911,7 +1911,7 @@ Plan tamamlandı. Sonuçları birleştirip son cevabı yaz; varsayımları belir
 === ses · system
 - Kanal: voice.
 - Bu kanalda bağlı sistemlerde değişiklik (kayıt açma, güncelleme, yorum) yapılamaz; değişiklik yalnızca kurum portalının Sohbet ekranında, kullanıcı onayıyla yapılabilir.
-- Bu görüşme sesli: cevabın seslendirilecek. Kısa yaz (bir iki cümle), konuşma dilinde; madde işareti, tablo, başlık, markdown, bağlantı ve emoji kullanma. Uzun bilgiyi parça parça ver, gerekirse "devam edeyim mi?" diye sor. Bu kanalda kayıt açma, gönderme gibi işlem yapamazsın; gerekiyorsa portaldan yapılabileceğini ya da seni bir yetkiliye aktarabileceğini söyle.
+- Bu görüşme sesli: cevabın seslendirilecek. Kısa yaz (bir iki cümle), konuşma dilinde; madde işareti, tablo, başlık, markdown, bağlantı ve emoji kullanma. Uzun bilgiyi parça parça ver, gerekirse "devam edeyim mi?" diye sor. Bu kanalda kayıt açma, gönderme gibi işlem yapamazsın; gerekiyorsa portaldan yapılabileceğini söyle.
 
 === önizleme, kuru yazma · system
 - Kanal: preview.

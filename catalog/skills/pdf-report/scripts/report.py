@@ -33,6 +33,7 @@ FONTS = os.path.join(matplotlib.get_data_path(), "fonts/ttf")
 pdfmetrics.registerFont(TTFont("DejaVu", os.path.join(FONTS, "DejaVuSans.ttf")))      # Helvetica ğ, ş, ı, İ basmaz
 pdfmetrics.registerFont(TTFont("DejaVu-Bold", os.path.join(FONTS, "DejaVuSans-Bold.ttf")))
 plt.rcParams["font.family"] = "DejaVu Sans"
+CHART_TYPES = ("bar", "line", "pie")
 COLORS = ["#2563eb", "#0891b2", "#65a30d", "#ea580c", "#9333ea", "#dc2626"]
 
 
@@ -64,8 +65,10 @@ def _cell(v: object) -> str:
 
 
 def build_chart(g: dict, input_path: Path) -> Path:
-    fig, ax = plt.subplots(figsize=(7, 3.4), dpi=150)
     chart_labels, series, chart_type = g.get("labels", []), g.get("series", {}), g.get("type", "bar")
+    if chart_type not in CHART_TYPES:
+        sys.exit(f"Bilinmeyen grafik türü: {chart_type}. Geçerli: {', '.join(CHART_TYPES)}")
+    fig, ax = plt.subplots(figsize=(7, 3.4), dpi=150)
     if chart_type == "pie":
         chart_name, values = next(iter(series.items()))
         ax.pie(values, labels=chart_labels, autopct="%1.0f%%", colors=COLORS[: len(values)])
@@ -102,7 +105,7 @@ def main() -> None:
         sys.exit(f"Tanım dosyası yok: {spec}")
     r = json.loads(spec.read_text(encoding="utf-8"))
     if not r.get("title"):
-        sys.exit("JSON'da 'baslik' gerekli")
+        sys.exit("JSON'da 'title' gerekli")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     st, story = build_styles(), []
     subtitle = r.get("subtitle") or datetime.now(UTC).date().strftime("%d.%m.%Y")

@@ -8,7 +8,7 @@ metadata:
   title: PDF rapor
   kind: task
   category: Veri
-  version: '1'
+  version: '2'
 ---
 
 # PDF rapor
@@ -27,7 +27,7 @@ PDF'i sıfırdan yazma; hazır betiği kullan. Betik Türkçe fontu (DejaVu) ken
                    "series": {"Toplam (USD)": [345000, 1065000]}, "unit": "USD"}],
     "assumptions": ["Aylık kalemler 60 ayla, yıllık kalemler 5 yılla çarpıldı."]}
    ```
-   Grafik türü: `cubuk`, `cizgi` ya da `pasta`.
+   Grafik türü: `bar`, `line` ya da `pie`.
 2. **PDF'i üret** (`run_code`, `language: "bash"`):
    `python skills/pdf-report/scripts/report.py input/report.json output/<ad>.pdf`
 3. **Cevapta** ana rakamları ve sonucu metin olarak da yaz; dosya indirme olarak ayrıca görünür.

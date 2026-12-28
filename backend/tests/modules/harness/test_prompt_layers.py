@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from modules.harness.adapters.catalog_files import load_harness, load_mcp_hints
+from modules.harness.adapters.catalog_files import load_harness
 from modules.harness.domain import tool_result
 from modules.harness.domain.prompt import (
     Connection,
@@ -88,13 +88,7 @@ def test_empty_detection_is_conservative(text, status, count):
     assert (outcome.status, outcome.count) == (status, count)
 
 
-def test_render_labels_and_hint_only_when_useful():
-    assert tool_result.render(tool_result.ToolOutcome("empty", 0), "{}", "statusCategory kullan").splitlines() == [
-        "[sonuç: boş]", "{}", "İpucu: statusCategory kullan"]
-    assert tool_result.render(tool_result.ToolOutcome("ok", 4), "x", "ipucu").splitlines() == ["[sonuç: 4 kayıt]", "x"]
+def test_render_adds_only_a_label():
+    assert tool_result.render(tool_result.ToolOutcome("empty", 0), "{}") == "[sonuç: boş]\n{}"
+    assert tool_result.render(tool_result.ToolOutcome("ok", 4), "x") == "[sonuç: 4 kayıt]\nx"
     assert tool_result.render(tool_result.classify("", failed=True), "Araç başarısız: 401").startswith("[hata]")
-
-
-def test_catalog_card_hints_loaded():
-    hints = load_mcp_hints(CATALOG / "mcp" / "catalog.yaml")
-    assert "statusCategory" in hints["atlassian-cloud"]["empty"]

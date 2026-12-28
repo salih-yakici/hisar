@@ -231,6 +231,6 @@ class SubTaskTool:
         await run.add_step(Step(step_name, shown, ok, error, children=children,
                                 **step_detail(ctx.caller, output, started)))
         log.info("agent.tool", extra={"tool": "sub_task", "ok": ok})
-        rendered = tool_result.render(tool_result.classify(output, failed=not ok), output, None)
+        rendered = tool_result.render(tool_result.classify(output, failed=not ok), output)
         # Yazma yürütüldüyse (hata / zaman aşımıyla bitse de) kökün iletisi işaretli
         return marked_message(rendered, tool_call_id=call_id, name=SUB_TASK_TOOL, executed=wrote, unknown=unknown)

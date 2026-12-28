@@ -38,7 +38,7 @@ Bizim yazdığımız **middleware**'ler (harness'i değiştirmeden takılır):
 - **Kiracı ve kimlik**: her çağrı kiracı süzgeçli; model ve MCP çağrıları müşterinin anahtarıyla.
 - **İzin politikası**: her araç çağrısından önce izinli / onay gerekli / yasak (§4).
 - **Doküman dayanağı**: doküman araçları kullanıldıysa arama kaynak bulamadıysa yalnız olgu yazılır (`not_found`; cevap değişmez, AHD).
-- **Araç sonucu biçimi**: boş sonuç ve hata modele açık metin + ipucu (bağlantı kartından / skill'den).
+- **Araç sonucu biçimi**: boş sonuç ve hata modele açık metin; öğüt eklenmez (AHD).
 - **Olaylar**: delta, araç başladı/bitti (girdi özeti dahil), onay gerekli, bitti — portal ve API aynı olaylar.
 - **Koruma (ADR-019)** ve **koşu özeti (ADR-031)**: bugünkü gibi, içeriksiz.
 
@@ -74,7 +74,7 @@ parametreleri) uygulamadan önce sürüm sabitlenip doğrulanır.
 - **Kaynaklar**: yerleşik (doküman ara/oku, hesap, dosya oluştur…), MCP (bağlantılar, LiteLLM üzerinden),
   sandbox (dosya sistemi, betik çalıştırma), harness (todo, alt ajan, kullanıcıya sor).
 - **Çok araç**: araç dizini + araç seçimi middleware'i; şemalar ihtiyaç anında. Kırpma kalkar.
-- **Sonuç sözleşmesi**: `{durum: ok|bos|hata, ozet, veri, ipucu?}`. Bağlam için kısaltılan ya da özetle düşen
+- **Sonuç sözleşmesi**: `{durum: ok|bos|hata, ozet, veri}`. Bağlam için kısaltılan ya da özetle düşen
   çıktı koşunun grafik durumunda kalır (her kanalda; sandbox dosyası yok); modele başvurulu yer tutucu gider, tamamı
   `read_tool_result(ref)` ile aynen okunur (BG). Koşu içinde önce eski çıktılar durumda kayıpsız temizlenir, özet
   ancak sonra (BGD sürüm 5; docs/07 › Bağlam bütçesi).

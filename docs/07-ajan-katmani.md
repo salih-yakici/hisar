@@ -102,8 +102,7 @@ sayıları bu değişiklikten önceki raporlarla birebir karşılaştırılamaz.
 
 **Araç sonucu sözleşmesi (H1, docs/19 §3.3).** Her araç sonucu modele etiketle gider: `[sonuç: N kayıt]`,
 `[sonuç: boş]`, `[hata]` (`domain/tool_result.py`); boş tespiti temkinli (JSON'da bilinen liste alanı — issues,
-results… — boşsa; tanınmayan çıktı "boş" sayılmaz). Boş / hata sonucunda `İpucu:` satırı: bağlı sistemde katalog
-kartının `hints` alanından (Atlassian: statusCategory), yerleşik araçta sabit. Harness talimatı boş sonuçta
+results… — boşsa; tanınmayan çıktı "boş" sayılmaz). Sonuca öğüt satırı eklenmez (AHD). Harness talimatı boş sonuçta
 varsayımı gözden geçirip bir kez yeniden denemeyi söyler.
 
 **İzin katmanı ve kesintili çalıştırma (H2, ADR-044).** `domain/policy.py` her araç çağrısına karar verir
@@ -510,8 +509,8 @@ açık kalır (claim `b-<thread anahtarı>`, MCP oturumu claim üst verisinde): 
 sürer; koşu bitince pod silinir. Sınırlar `browser_steps_per_run` (grafiğin durumunda sayılır; aşan çağrı yürütülmez,
 modele hata; alt görev kendi grafiğinde kendi sayacıyla), `browser_result_chars`, `browser_history_tokens`.
 **Ses kanalı (SES S6, ADR-089):** sesli görüşmede koşu `voice` kanalında — yazma kararı bu kanalda `deny` (araç modele
-hiç verilmez), tarayıcı yok; ortam bölümüne `VOICE_HINT` (kısa, konuşma dilinde, markdown'sız; işlem yapılamayacağını
-ve insana aktarmayı söyle). Kanalı yalnızca portal sohbet anahtarı işaretleyebilir.
+hiç verilmez), tarayıcı yok; ortam bölümüne `VOICE_HINT` (kısa, konuşma dilinde, markdown'sız; işlem yapılamaz,
+gerekiyorsa portaldan yapılır; aktarma sözü yok, AHD). Kanalı yalnızca portal sohbet anahtarı işaretleyebilir.
 **Araç başladı (göç 0096):** akışlı koşuda adım katmanı (`ToolSteps`) her araç çalışmaya başlarken LangGraph akış
 yazıcısıyla `{"type": "step_started", "kind", "status", "say"}` yazar: tür araçtan (`domain/wait.py`; plan aracı
 hariç), durum satırı ve sıradaki sesli cümle kurumun bekleme ifadesinden (studio `WaitPhraseSource`, 60 sn önbellek).

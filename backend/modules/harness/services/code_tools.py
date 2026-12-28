@@ -15,7 +15,6 @@ from __future__ import annotations
 import logging
 import mimetypes
 import posixpath
-import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID
@@ -160,7 +159,7 @@ class CodeTools:
             raise CodeToolError("kod boş olamaz")
         if len(code) > CODE_MAX:
             raise CodeToolError("Kod çok uzun; parçalara böl")
-        lang = "bash" if args.get("language") == "bash" or _looks_like_shell(code) else "python"
+        lang = "bash" if args.get("language") == "bash" else "python"
         self._runs += 1
         script = f".hisar/run_{self._runs}.{'sh' if lang == 'bash' else 'py'}"
         await self._sandbox.put_files(self._t, session, {script: code.encode()})
@@ -225,16 +224,6 @@ class CodeTools:
             await self._persist(session)
             await self._sandbox.close(self._t, session)
         return saved
-
-
-_SHELL = re.compile(r"^\s*(python3?|bash|sh|ls|cat|head|tail|wc|find|mkdir|cp|mv)\s")
-
-
-def _looks_like_shell(code: str) -> bool:
-    """Model kabuk komutunu Python diye gönderirse (ör. `python skills/…/report.py input/x.xlsx`) kabukta çalışır.
-    Yalnızca tek satır ve bilinen komutla başlıyorsa; gerçek Python kodu (import, atama) etkilenmez."""
-    lines = [ln for ln in code.strip().splitlines() if ln.strip()]
-    return len(lines) == 1 and bool(_SHELL.match(lines[0])) and "=" not in lines[0].split(" ", 1)[0]
 
 
 # İnce imajda mimetypes ofis türlerini bilmeyebilir: sık türler açıkça (indirmede tarayıcı doğru uygulamayı seçer)

@@ -17,7 +17,7 @@ from modules.inference.contract import ReasoningEffort
 def _state():
     store = object()
     return SimpleNamespace(sessions=object(), http=object(), agent_gate=object(), skills={}, harness=None,
-                           mcp_hints={}, limit_defaults={}, checkpointers=SimpleNamespace(store=store)), store
+                           limit_defaults={}, checkpointers=SimpleNamespace(store=store)), store
 
 
 def _wiring(runner: AgentRunner) -> dict:

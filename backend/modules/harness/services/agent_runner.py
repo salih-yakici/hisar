@@ -134,7 +134,6 @@ class AgentRunner:
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
                  model_context: Callable[[str], int] | None = None, pending: PendingActions | None = None,
                  harness: HarnessPrompt | None = None, checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
-                 mcp_hints: dict[str, dict[str, str]] | None = None,
                  now: Callable[[], datetime] = lambda: datetime.now(UTC), sandbox_domains: SandboxPolicy | None = None,
                  sandbox: Sandbox | None = None, files: FileStore | None = None,
                  model_fallback: Callable[[str], str | None] = lambda role: None,
@@ -167,7 +166,6 @@ class AgentRunner:
         self._model_context = model_context
         self._pending = pending              # onaylı yazma (ADR-040); yoksa yazma araçları verilmez
         self._checkpoints = checkpoints      # kiracı → checkpointer (kesintili çalıştırma, ADR-044 / ADR-064)
-        self._mcp_hints = mcp_hints or {}    # katalog kartı → {empty, error} ipucu (araç sonucu sözleşmesi)
         self._sandbox, self._files = sandbox, files   # kod çalıştırma (ADR-042); yoksa kod araçları verilmez
         self._sandbox_domains = sandbox_domains       # ağ izin listesi (ADR-053); yoksa sandbox hep ağsız
         # Ajan kaynakları (HS 4b): verilmezse yalnızca studio asistanı
@@ -175,7 +173,7 @@ class AgentRunner:
         self._assistant_models = assistant_models   # taslakta izinli roller (inference kataloğu, H18)
         self._resolver = AssistantResolver(store, library, limits, self._skills, self._sources, assistant_models,
                                            saved_reasoning=saved_reasoning, model_reasoning=model_reasoning)
-        setup = ToolSetup(models, limits, model_name, mcp_directory, mcp_tools, self._mcp_hints, sandbox, files,
+        setup = ToolSetup(models, limits, model_name, mcp_directory, mcp_tools, sandbox, files,
                           sandbox_domains, browser,     # tarayıcı (TA): sandbox + MCP istemcisi varsa
                           web_search, self._clock.local,   # web araması (WA): kurulumda açıksa; ay kurumun saatiyle
                           presentation)                    # sunum (SM): docgen bağlıysa

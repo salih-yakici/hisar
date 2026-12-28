@@ -26,7 +26,6 @@ from modules.harness.services.presentation_tool import PresentationFailedError, 
 from modules.harness.services.web_search_tool import WebSearchFailedError, WebSearchTool
 from modules.studio.contract import Skill
 
-SCRIPT_SUFFIXES = (".py", ".sh", ".js", ".ts")   # H5'e (sandbox) kadar çalıştırılmaz
 SEARCH_TOP_K_MAX = 8
 
 SCHEMAS: dict[str, dict[str, Any]] = {
@@ -252,11 +251,9 @@ class Toolbox:
             if text is None:
                 raise ToolError(f"{skill.slug} içinde '{path[:80]}' yok. Dosyalar: "
                                 + (", ".join(p for p, _ in skill.files) or "yok"))
-            if path.endswith(SCRIPT_SUFFIXES):
-                return f"{path} (betik; bu ortamda çalıştırılamaz, yalnızca okunur)\n\n{text}"
             return f"{path}\n\n{text}"
         listing = "".join(f"\n- {p}" for p, _ in skill.files)
-        return f"# {skill.name}\n\n{skill.instruction}" + (f"\n\nEk dosyalar (`dosya` ile oku):{listing}"
+        return f"# {skill.name}\n\n{skill.instruction}" + (f"\n\nEk dosyalar (`file` ile oku):{listing}"
                                                              if listing else "")
 
     def restore_sources(self, sources: list[Source]) -> None:

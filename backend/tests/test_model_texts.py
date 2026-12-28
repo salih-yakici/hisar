@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from modules.harness.adapters.catalog_files import load_harness, load_mcp_hints
+from modules.harness.adapters.catalog_files import load_harness
 from modules.harness.domain.chat import Stream
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
@@ -84,7 +84,6 @@ REGEX_FILES = {
     f"{HARNESS}/domain/web_search.py": "arama sonucundaki HTML etiketi",
     f"{HARNESS}/services/agent_runner.py": "koşu özetinin kısa adları",
     f"{HARNESS}/services/browser_tools.py": "tarayıcı çıktısındaki dosya satırı",
-    f"{HARNESS}/services/code_tools.py": "tek satırlık kabuk komutu (AHD adım 9'da kalkar)",
     f"{HARNESS}/services/run_result.py": "alt asistanın atıf numarası (§15 madde 40)",
     f"{HARNESS}/services/tool_setup.py": "araç ve dosya adı, araç arama sözcükleri",
 }
@@ -211,7 +210,7 @@ PREVIEWER = replace(PORTAL, purpose="embed", user=None, embed_assistant="jira-as
 
 
 class Atlassian(Dir):
-    """Kataloğun Atlassian kartıyla bağlı sistem: kartın ipuçları da kopyaya girer."""
+    """Kataloğun Atlassian kartıyla bağlı sistem."""
 
     async def approved(self, tenant_id, slugs):
         return [replace(SERVER, catalog_slug="atlassian-cloud")] if "jira" in slugs else []
@@ -251,7 +250,7 @@ def full_runner(model, definition=FULL):
         Store(StoredAssistant("jira-asistani", "Deneme", definition, ()), StoredAssistant("alt", "Alt", SUB, ())),
         load_skills(CATALOG / "skills"), Atlassian(), NoIssues(), pending=Pending(),
         harness=load_harness(CATALOG / "harness" / "system.md"),
-        mcp_hints=load_mcp_hints(CATALOG / "mcp" / "catalog.yaml"), checkpoints=checkpoints_of(InMemorySaver()),
+        checkpoints=checkpoints_of(InMemorySaver()),
         now=lambda: NOW, zones=FakeTenantTimezones({TENANT: "Europe/Istanbul"}), sandbox=code_sandbox(),
         sandbox_domains=FakeDomains("form.firma.com.tr"), files=Files(), browser=Mcp(), stores=memory,
         web_search=web_ports(), presentation=presentation_ports(), model_context=lambda role: 65536)

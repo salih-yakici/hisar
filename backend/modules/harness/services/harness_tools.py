@@ -226,7 +226,7 @@ class DelegateTool:
         await run.add_step(Step(step_name, shown, ok, error, children=children,
                                 not_found=child.not_found is not None, **step_detail(caller, output, started)))
         log.info("agent.tool", extra={"tool": "delegate", "ok": ok})
-        rendered = tool_result.render(tool_result.classify(output, failed=not ok), output, None)
+        rendered = tool_result.render(tool_result.classify(output, failed=not ok), output)
         # Yazma yürütüldüyse (hata / zaman aşımıyla bitse de) kökün iletisi işaretli
         return marked_message(rendered, tool_call_id=call_id, name=DELEGATE_TOOL, executed=child.executed_write,
                               unknown=child.unknown_write)

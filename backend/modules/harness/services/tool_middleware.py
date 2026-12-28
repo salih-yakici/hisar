@@ -110,7 +110,6 @@ class ToolRun:
     thread: str | None = None
     pending: PendingActions | None = None
     directory: ToolCatalog | None = None
-    hint: Callable[[McpBinding | None, str, str], str | None] = lambda binding, name, status: None
     harness_tools: frozenset[str] = frozenset()     # adımını kendisi yazan araçlar (alt asistan, search_tools)
     autonomy: TaskAutonomy | None = None             # görevin onaysız yazmaları (OT O3)
     auto_calls: set[str] = field(default_factory=set[str])   # bu koşuda onaysız çalışan çağrılar ("kendisi yaptı")
@@ -370,7 +369,7 @@ class ToolSteps(AgentMiddleware):
         kind = "mcp" if step.startswith("mcp:") else "skill" if step.startswith("skill:") else step
         log.info("agent.tool", extra={"tool": kind, "ok": ok, "outcome": outcome.status,
                                       **({"decision": "approved"} if binding is not None and binding.write else {})})
-        rendered = tool_result.render(outcome, output, run.hint(binding, name, outcome.status))
+        rendered = tool_result.render(outcome, output)
         return ToolMessage(content=rendered, tool_call_id=request.tool_call["id"], name=name,
                            status="success" if ok else "error")
 

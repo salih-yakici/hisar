@@ -28,7 +28,7 @@ from hisar_core.db import (
 from hisar_core.images import BoundedImageCleaner
 from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
-from modules.harness.adapters.catalog_files import load_harness, load_mcp_hints
+from modules.harness.adapters.catalog_files import load_harness
 from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
 from modules.inference.adapters.toml_catalog import catalog
 from modules.studio.adapters.catalog_files import load_skills
@@ -47,7 +47,6 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         app.state.image_cleaner = BoundedImageCleaner(concurrency=settings.image_clean_concurrency,   # GR
                                                       timeout_s=settings.image_clean_timeout_s)
         app.state.harness = load_harness(settings.catalog_dir / "harness" / "system.md")       # ADR-041
-        app.state.mcp_hints = load_mcp_hints(settings.catalog_dir / "mcp" / "catalog.yaml")
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         # ADR-064

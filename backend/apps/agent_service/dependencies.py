@@ -157,7 +157,7 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        run_log=(log := PgRunLog(state.sessions)), user_tokens=log,
                        pending=PgPendingActions(state.sessions, PgAuditLog),
                        checkpoints=state.checkpointers,
-                       harness=state.harness, mcp_hints=state.mcp_hints, sandbox=getattr(state, "sandbox", None),
+                       harness=state.harness, sandbox=getattr(state, "sandbox", None),
                        files=getattr(state, "file_store", None), sandbox_domains=PgSandboxPolicy(state.sessions),
                        sources=agent_sources(state, store),
                        assistant_models=assistant_roles(s),

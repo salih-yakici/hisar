@@ -70,24 +70,19 @@ SEARCH_TOOLS_SCHEMA = {"type": "function", "function": {
                     "'müşteri sözleşmesi bul'). Bulunan araçlar bir sonraki adımda kullanılabilir olur."),
     "parameters": {"type": "object", "properties": {"query": {"type": "string", "description": "Yapılacak iş"}},
                    "required": ["query"]}}}
-BUILTIN_HINTS: dict[str, dict[str, str]] = {
-    "search_documents": {"empty": "Farklı anahtar kelimelerle ya da daha genel bir ifadeyle bir kez daha ara."},
-    "list_documents": {"empty": "Asistanın erişebildiği hazır doküman yok; bunu kullanıcıya söyle."},
-}
 
 
 class ToolSetup:
     def __init__(self, models: ModelGateway, limits: TenantLimits, model_name: Callable[[str], str],
                  mcp_directory: ToolCatalog | None, mcp_tools: McpTools | None,
-                 mcp_hints: dict[str, dict[str, str]], sandbox: Sandbox | None,
-                 files: FileStore | None, sandbox_domains: SandboxPolicy | None,
+                 sandbox: Sandbox | None, files: FileStore | None, sandbox_domains: SandboxPolicy | None,
                  browser: BrowserMcp | None = None, web_search: WebSearchPorts | None = None,
                  local_now: Callable[[uuid.UUID], Awaitable[datetime]] | None = None,
                  presentation: PresentationPorts | None = None) -> None:
         """`web_search`: kurulumun web araması (WA); `local_now`: kurumun saati (sayaç dönemi); `presentation`:
         kurulumun sunum motoru bağı (SM; docgen bağlı değilse None)."""
         self._models, self._limits, self._model_name = models, limits, model_name
-        self._mcp_directory, self._mcp_tools, self._mcp_hints = mcp_directory, mcp_tools, mcp_hints
+        self._mcp_directory, self._mcp_tools = mcp_directory, mcp_tools
         self._sandbox, self._files, self._sandbox_domains = sandbox, files, sandbox_domains
         self._browser = browser
         self._web_search, self._local_now = web_search, local_now
@@ -298,14 +293,6 @@ class ToolSetup:
         hits = [k for k, b in reserve.items() if any(w in f"{b.tool} {b.description}".lower() for w in words)]
         return hits[:top]
 
-    def hint(self, binding: McpBinding | None, name: str, status: str) -> str | None:
-        """Boş sonuç / hata ipucu: bağlı sistemde katalog kartından, yerleşik araçta sabit."""
-        if status not in (ToolStatus.EMPTY, ToolStatus.ERROR):
-            return None
-        if binding is not None:
-            return self._mcp_hints.get(binding.catalog_slug or "", {}).get(status)
-        return BUILTIN_HINTS.get(name, {}).get(status)
-
     @staticmethod
     async def prefetch(toolbox: Toolbox, result: AgentResult, messages: list[dict[str, Any]], timeout_s: int,
                        run: str | None = None) -> list[dict[str, Any]]:
@@ -318,7 +305,7 @@ class ToolSetup:
             output, ok = f"Araç başarısız: {getattr(exc, 'message', None) or exc or 'zaman aşımı'}", False
             error = "timeout" if isinstance(exc, TimeoutError) else "failed"
         outcome = tool_result.classify(output, failed=not ok)
-        output = tool_result.render(outcome, output, BUILTIN_HINTS["search_documents"].get(outcome.status))
+        output = tool_result.render(outcome, output)
         step = Step("search_documents", public_args(args), ok, error, empty=outcome.status == ToolStatus.EMPTY)
         result.steps.append(step)
         log.info("agent.tool", extra={"tool": "search_documents", "ok": ok, "prefetch": True})

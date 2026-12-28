@@ -149,7 +149,7 @@ def skills_text(skills: tuple[tuple[str, str, str], ...]) -> str:
 VOICE_HINT = ("Bu görüşme sesli: cevabın seslendirilecek. Kısa yaz (bir iki cümle), konuşma dilinde; madde işareti, "
               "tablo, başlık, markdown, bağlantı ve emoji kullanma. Uzun bilgiyi parça parça ver, gerekirse "
               "\"devam edeyim mi?\" diye sor. Bu kanalda kayıt açma, gönderme gibi işlem yapamazsın; gerekiyorsa "
-              "portaldan yapılabileceğini ya da seni bir yetkiliye aktarabileceğini söyle.")
+              "portaldan yapılabileceğini söyle.")
 
 
 def compose(harness: HarnessPrompt | None, tenant_instructions: str, assistant_prompt: str,

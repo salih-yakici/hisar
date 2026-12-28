@@ -1295,7 +1295,7 @@ async def test_connection_context_goes_to_system_prompt():
 
 async def test_mcp_step_shows_inputs_and_count_except_in_embed():
     """Adım şeffaflığı (H1): bağlı sistem çağrısının girdisi ve sonuç sayısı kullanıcının kendi adımında; gömülü
-    pencerede girdi gösterilmez. Boş sonuç modele etiket + karttan ipucuyla gider."""
+    pencerede girdi gösterilmez. Boş sonuç modele etiketle gider, öğüt eklenmez."""
     jql = {"cloudId": "x.atlassian.net", "jql": "project = SCRUM AND status = Open"}
 
     class Empty(McpClient):
@@ -1307,12 +1307,12 @@ async def test_mcp_step_shows_inputs_and_count_except_in_embed():
                           (replace(CALLER, purpose="embed", embed_assistant="ik"), {})):
         model = ScriptedModel(tool_call("ik-sistemi__izin_bakiyesi", jql), answer("Kayıt yok."))
         r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(MCP_STORED), {},
-                        McpDir(servers=(server,)), Empty(), mcp_hints={"atlassian-cloud": {"empty": "statusCategory"}}, model_context=lambda role: 16384)
+                        McpDir(servers=(server,)), Empty(), model_context=lambda role: 16384)
         out = await r.handle(caller, body(model="assistant:ik"))
         step = out.body["metadata"]["steps"][0]
         assert step["arguments"] == shown and step["empty"] is True
         reply = model.calls[1][1]["messages"][-1]["content"]
-        assert reply.startswith("[sonuç: boş]") and reply.endswith("İpucu: statusCategory")
+        assert reply == '[sonuç: boş]\n{"data": {"issues": []}}'
 
 
 async def test_user_mode_connection_without_link_asks_user_to_connect():
@@ -1636,12 +1636,14 @@ async def test_api_key_never_sees_code_step_output():
     assert "files" not in out.body["metadata"] and sandbox.closed == [sandbox.opened[0].id]
 
 
-def test_single_line_shell_command_runs_in_bash():
-    from modules.harness.services.code_tools import _looks_like_shell
-    assert _looks_like_shell("python skills/excel-report/scripts/report.py input/a.xlsx output/b.xlsx --grup bolge")
-    assert _looks_like_shell("ls girdi")
-    assert not _looks_like_shell("import pandas as pd\nprint(pd.__version__)")
-    assert not _looks_like_shell("print('python x')") and not _looks_like_shell("x = 1")
+@pytest.mark.parametrize("language, runner_name", [("bash", "bash"), ("python", "python"), (None, "python")])
+async def test_the_models_language_decides_the_interpreter(language, runner_name):
+    """AHD: komuta bakıp dil tahmin edilmez; `language` ne diyorsa o, yoksa Python."""
+    sandbox = code_sandbox()
+    args = {"code": "python skills/x/scripts/x.py input/a.xlsx"} | ({"language": language} if language else {})
+    await code_runner(ScriptedModel(tool_call("run_code", args), answer("ok")), sandbox, FakeFiles()).handle(
+        replace(CALLER, purpose="portal-chat"), body(model="assistant:veri"))
+    assert [argv[0] for argv, _ in sandbox.execs if ".hisar/run_1" in argv[-1]] == [runner_name]
 
 
 def test_output_content_types_are_known_without_system_mime_db():

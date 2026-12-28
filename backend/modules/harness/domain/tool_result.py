@@ -1,7 +1,7 @@
 """Araç sonucu sözleşmesi (docs/19 §3.3): her sonuç modele tek biçimde gider.
 
-`[sonuç: N kayıt]`, `[sonuç: boş]` ya da `[hata]` etiketi + çıktı + varsa `İpucu:` satırı. Boş sonuç ayrı
-işaretlenir: model "yok" demeden önce varsayımını gözden geçirip yeniden dener (harness talimatı). Boş tespiti
+`[sonuç: N kayıt]`, `[sonuç: boş]` ya da `[hata]` etiketi + çıktı; öğüt eklenmez (AHD). Boş sonuç
+ayrı işaretlenir: model "yok" demeden önce varsayımını gözden geçirip yeniden dener (harness talimatı). Boş tespiti
 temkinli: tanınmayan çıktı "ok" sayılır (yanlış "boş" demektense).
 """
 from __future__ import annotations
@@ -49,7 +49,7 @@ def classify(text: str, *, failed: bool = False) -> ToolOutcome:
     return ToolOutcome(ToolStatus.EMPTY, 0) if count == 0 else ToolOutcome(ToolStatus.OK, count)
 
 
-def render(outcome: ToolOutcome, text: str, hint: str | None = None) -> str:
+def render(outcome: ToolOutcome, text: str) -> str:
     if outcome.status == ToolStatus.ERROR:
         label = "[hata]"
     elif outcome.status == ToolStatus.EMPTY:
@@ -58,10 +58,7 @@ def render(outcome: ToolOutcome, text: str, hint: str | None = None) -> str:
         label = f"[sonuç: {outcome.count} kayıt]"
     else:
         label = "[sonuç]"
-    out = f"{label}\n{text}" if text else label
-    if hint and outcome.status in (ToolStatus.EMPTY, ToolStatus.ERROR):
-        out += f"\nİpucu: {hint}"
-    return out
+    return f"{label}\n{text}" if text else label
 
 
 def _list_length(value: object, depth: int) -> int | None:

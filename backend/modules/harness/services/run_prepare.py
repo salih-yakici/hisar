@@ -153,7 +153,6 @@ class RunPreparation:
         assistant, tenant = r.assistant, r.ctx.caller.tenant_id
         r.tool_run = ToolRun(assistant, r.write, r.toolbox, r.result, r.timeout_s, self._limits, r.approvals,
                              thread=r.thread, pending=self._pending, directory=self._mcp_directory,
-                             hint=self._setup.hint,
                              harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, PLAN_TOOL, SEARCH_TOOLS, REMEMBER,
                                                       RECALL, REMEMBER_USER, PROPOSE_MEMORY, READ_TOOL_RESULT,
                                                       CURRENT_TIME}),
