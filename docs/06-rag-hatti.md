@@ -201,8 +201,11 @@ Her sorguda zorunlu:
 [Kaynak 2] ...
 ```
 
-Sistem promptunda modele talimat: her iddia için kaynak numarası ver, dokümanda
-olmayan bilgiyi uydurma, emin değilsen "dokümanda bulunamadı" de.
+Modele giden sabit metin: kullanıcının sözünde, araç sonucunda ya da dokümanda olmayan
+bilgiyi uydurma (bütün asistanlar, `catalog/harness/system.md`). Hazır genel asistan ve
+doküman asistanı ayrıca kaynağın numarasını yazar (`[1]`); doküman asistanı yalnızca
+araçlardan gelen doküman içeriğine dayanır (`backend/modules/harness/domain/assistant.py`).
+Kurumun kendi asistanında kaynak numarası asistanın talimatına bağlıdır.
 
 ## Kalite ölçümü
 
