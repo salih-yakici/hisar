@@ -479,6 +479,23 @@ def test_sandbox_workload_cannot_outrank_its_managers():
     assert t["spec"]["podTemplate"]["spec"]["priorityClassName"] == "hisar-sandbox-workload"
 
 
+def test_kernel_kills_user_code_before_the_sandbox_service():
+    """Çekirdeğin öldürme sırası QoS'tan gelir (öncelik yalnız kubelet'in tahliyesinde): servis Guaranteed (istek =
+    sınır, bütün konteynerlerde), kullanıcı alanı değil."""
+    from modules.sandbox.domain import k8s
+    from modules.sandbox.domain.spec import Limits
+
+    def guaranteed(pod: dict) -> bool:
+        sizes = [c["resources"] for c in pod["containers"] + pod.get("initContainers", [])]
+        return all(r["requests"] == r["limits"] and {"cpu", "memory"} <= r["limits"].keys() for r in sizes)
+
+    service = next(yaml.safe_load_all((K8S_DIR / "sandbox-service.yaml").read_text(encoding="utf-8")))
+    assert guaranteed(service["spec"]["template"]["spec"])
+    for options in ({}, {"network": True}, {"network": True, "browser": True}):
+        area = k8s.template("t", Limits(2000, 2048, 64, 64, 8, 300), k8s.Images("a", "b", browser="c"), **options)
+        assert not guaranteed(area["spec"]["podTemplate"]["spec"]), options
+
+
 def test_prometheus_reads_the_cluster_with_least_privilege():
     """M1 adım 6: Prometheus'un servis hesabı yalnızca okur; kubelet'e `nodes/proxy` değil `nodes/metrics`, pod
     vekili yalnızca yönetici namespace'lerinde (kurum namespace'lerindeki sandboxd'ye erişemez)."""

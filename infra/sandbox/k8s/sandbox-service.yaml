@@ -42,8 +42,9 @@ spec:
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true,
                             capabilities: {drop: ["ALL"]}}
           resources:
-            limits: {cpu: "1", memory: 384Mi}
-            requests: {cpu: 100m, memory: 128Mi}
+            # İstek = sınır (Guaranteed): düğüm belleği dolunca çekirdek önce kullanıcı alanlarını öldürür (CAK)
+            limits: {cpu: "1", memory: 768Mi}
+            requests: {cpu: "1", memory: 768Mi}
           readinessProbe: {httpGet: {path: /health, port: 8400}, periodSeconds: 10}
           livenessProbe: {httpGet: {path: /health, port: 8400}, periodSeconds: 20, initialDelaySeconds: 20}
           volumeMounts: [{name: tmp, mountPath: /tmp}]
