@@ -1200,7 +1200,7 @@ otonom iş akışları, Voice, araç kataloğu, FineTune Lab, faturalama, çok b
 | FineTune Lab | finetune (yeni) | Veri knowledge sözleşmesinden, iş GPU zamanlayıcı portundan, model inference kataloğuna | yok | 2028 |
 | Çok dilli / ayrı dağıtım birimli olay yayını | platform | `Jobs` portuna RabbitMQ adaptörü + outbox aktarıcısı (§8) | yok | farklı dilde tüketici ya da ölçülen sınır (iş/s, bekleme p95, DB yükü; değerler H17 ADR'sinde) |
 | Faturalama | platform | `usage.recorded` olayı + fiyat (inference) | LiteLLM bütçesi | 2027 1Y |
-| Sandbox ölçeği | sandbox | `SandboxCluster` portu (agent-sandbox): çok düğüm, Kata, pod anlık görüntüsü, boyut uygulayan disk sağlayıcı (kalıcı alanın çalıştırma içi sınırı), `sandboxd` kimlik doğrulaması (proje eklerse) | tek düğüm k3s, `local-path`, gVisor | ölçülen eşzamanlılık / düğüm belleği ya da kurum talebi + TL kararı |
+| Sandbox ölçeği | sandbox | `SandboxCluster` portu (agent-sandbox): çok düğüm, Kata, pod anlık görüntüsü, boyut uygulayan disk sağlayıcı, `sandboxd` kimlik doğrulaması (proje eklerse) | tek düğüm k3s, `local-path`, gVisor | ölçülen eşzamanlılık / düğüm belleği ya da kurum talebi + TL kararı |
 | Çok bölge, kurum içi kurulum | dağıtım (modül değil) | Bölge başına tam yığın, kiracı bir bölgeye sabit (`tenant_directory`), §7.15 | tek bölge | 2029 |
 
 Gelecekteki modüller (catalog, finetune; voice 2026-11-07'de açıldı) açıldıklarında §2 tablosuna tablolarıyla eklenir; o güne kadar
